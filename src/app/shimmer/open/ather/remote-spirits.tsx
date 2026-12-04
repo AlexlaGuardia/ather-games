@@ -12,7 +12,8 @@ import { heldDue, newHeldSend } from '../shared/held-gun'
 import { bodyRadius, spiritNavSize } from './obstacles'
 import { followIds, setFollowing, subscribeFollow } from './spirit-follow'
 import { speciesOf } from './spirit-seeds'
-import { useBook } from './spirit-panels'
+import { getBook, setBook, useBook } from './spirit-panels'
+import { meetForms } from './grimoire-book'
 import { useOwnerFlag } from './use-owner-flag'
 import { SpiritFigure, useSpiritRig } from './spirit-model'
 import { rigLook } from './spirit-models'
@@ -45,7 +46,9 @@ export function useShareTrio(net: Net, on: boolean) {
   useEffect(() => {
     if (!on) return
     const off = net.onRelay(m => { if (m.kind !== TRIO_KIND) return; const t = decodeTrio(m.data); if (!t) return
-      const was = heard.get(m.from); heard.set(m.from, t); if (!was || trioKey(was) !== trioKey(t)) bump() })
+      const was = heard.get(m.from); heard.set(m.from, t); if (!was || trioKey(was) !== trioKey(t)) bump()
+      // M203 s3: a form walking with another keeper is a form you have MET: its grimoire page, Seen (same book = no write)
+      const bk = getBook(), nb = meetForms(bk, t, Date.now()); if (nb !== bk) setBook(nb) })
     const st = newHeldSend()
     const tick = setInterval(() => {
       const now = performance.now(), live = [...(net.peers.current?.values() ?? [])].filter(p => now - p.lastSeen <= STALE_MS).map(p => p.id)

@@ -7,7 +7,7 @@ import { GAME_DAY_MS } from './nodes'
 import { freshBank, putIn, bankCount, bankCap } from './garden-bank'
 import { give, countOf, SLOTS, type Inv } from '../shared/inventory'
 const freshInv = (): Inv => ({ v: 1, slots: Array(SLOTS).fill(null) }) as Inv
-import { freshBook, see, bond, seenCount, baseCount, seenSet, parseBook, seeForm, syncForms, formCount } from './grimoire-book'
+import { freshBook, see, bond, seenCount, baseCount, seenSet, parseBook, seeForm, syncForms, formCount, bondForm, meetForms, awakenedCount } from './grimoire-book'
 import { RING_PAGES, GRIMOIRE_SIZE } from './plot'
 let pass = 0, fail = 0
 const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
@@ -144,7 +144,7 @@ ok(seenCount(parseBook(null)) === 0, 'null = fresh book')
   let g = see(see(freshBook(), 'bat', 1), 'owl', 2)
   g = { ...g, pots: { a: bloomedPot('bat', 'water'), b: bloomedPot('owl') } }
   const g1 = syncForms(g, 10)
-  ok(g1.pages.length === 3 && g1.pages[2].species === 'bat' && g1.pages[2].form === 'water' && g1.pages[2].stage === 'seen' && g1.pages[2].at === 10, 'M203: an evolved spirit takes the next page, seen, her form')
+  ok(g1.pages.length === 3 && g1.pages[2].species === 'bat' && g1.pages[2].form === 'water' && g1.pages[2].stage === 'bonded' && g1.pages[2].at === 10, 'M203 (s3: Bonded, was Seen): an evolved spirit takes the next page, Bonded, her form')
   ok(syncForms(g1, 20) === g1, 'M203: nothing owed = same book (no write)')
   const g2 = syncForms({ ...g1, pots: { ...g1.pots, c: bloomedPot('bat', 'water') } }, 30)
   ok(g2.pages.length === 3, 'M203: a second keeper of the same form does not double the page')
@@ -174,6 +174,36 @@ ok(seenCount(parseBook(null)) === 0, 'null = fresh book')
   ok(seenCount(syncForms(syncForms(r10, 5), 6)) === 10, 'M203 s2: syncing again does not add a page')
   ok(seenCount(parseBook({ ...r10, pages: [...r10.pages, { ...r10.pages[9] }, { ...r10.pages[0] }] })) === 10, 'M203 s2: a page saved twice (form or base) counts once')
   ok(seenCount(parseBook({ ...r9, pages: [...r9.pages, { species: 'fox', stage: 'seen', at: 3, form: 'mana' }, { species: 'fox', stage: 'seen', at: 4, form: 'storm' }] })) === 11, 'M203 s2: two forms of one species = two pages')
+}
+
+// M203 s3 (Alex 12-04 + the seat lean): a FORM page (second or awakened) is SEEN when met on another keeper's spirit,
+// BONDED when your own spirit becomes it; awakened forms get their own pages, same rules, discovery order
+{
+  type El = 'mana' | 'storm' | 'earth' | 'water'
+  const pot = (sp: (typeof SPECIES)[number], element?: El, awakened?: 'champion' | 'virtuoso' | 'ace' | 'enigma') => ({ seed: seedOf(sp), at: 1, bloomed: true as const, ...(element ? { element } : {}), ...(awakened ? { awakened } : {}) })
+  const b0 = see(see(freshBook(), 'fox', 1), 'owl', 2)
+  // met: a peer's trio (spirit-share TrioEntry): base entries leave the book alone; a form = a Seen page; awakened = 2 Seen pages
+  const m1 = meetForms(b0, [{ sp: 'bat' }, { sp: 'owl', el: 'storm' }], 5)
+  ok(m1.pages.length === 3 && m1.pages[2].form === 'storm' && m1.pages[2].species === 'owl' && m1.pages[2].stage === 'seen' && !m1.pages[2].aw, 'M203 s3: a form met on another keeper takes the next page, Seen')
+  ok(baseCount(m1) === 2 && !seenSet(m1).has('bat'), 'M203 s3: meeting a peer\'s base spirit leaves the base pages unchanged')
+  ok(meetForms(m1, [{ sp: 'owl', el: 'storm' }], 6) === m1, 'M203 s3: meeting the same form again = same book (no write)')
+  ok(meetForms(m1, [{ sp: 'owl', el: 'fire' as El }], 6) === m1, 'M203 s3: a junk element meets nothing')
+  const m2 = meetForms(m1, [{ sp: 'fox', el: 'earth', aw: 'champion' }], 7)
+  ok(m2.pages.length === 5 && m2.pages[3].form === 'earth' && !m2.pages[3].aw && m2.pages[4].aw === 'champion' && m2.pages.slice(3).every(p => p.stage === 'seen'), 'M203 s3: an awakened spirit met = her form page + her awakened page, both Seen, in that order')
+  // bonded: your own spirit becomes the form; a Seen page turns Bonded and keeps its number
+  const own = syncForms({ ...m2, pots: { a: pot('owl', 'storm') } }, 9)
+  ok(own.pages.length === 5 && own.pages[2].stage === 'bonded' && own.pages[2].at === 5, 'M203 s3: your own spirit takes a form you had met: the same page turns Bonded, number + date kept')
+  ok(own.pages[4].stage === 'seen', 'M203 s3: the other met pages stay Seen')
+  const aw = syncForms({ ...own, pots: { ...own.pots, b: pot('fox', 'earth', 'champion'), c: pot('bat', 'water', 'ace') } }, 11)
+  ok(aw.pages[3].stage === 'bonded' && aw.pages[4].stage === 'bonded', 'M203 s3: your own spirit awakens: her form page AND her awakened page Bonded')
+  ok(aw.pages.length === 7 && aw.pages[5].species === 'bat' && aw.pages[5].form === 'water' && !aw.pages[5].aw && aw.pages[6].aw === 'ace' && aw.pages.slice(5).every(p => p.stage === 'bonded' && p.at === 11), 'M203 s3: a form never met, taken: its pages are written Bonded, numbered after (form, then awakened)')
+  ok(syncForms(aw, 12) === aw, 'M203 s3: nothing owed = same book')
+  ok(meetForms(aw, [{ sp: 'bat', el: 'water', aw: 'ace' }], 13) === aw, 'M203 s3: meeting a form already Bonded changes nothing (never back to Seen)')
+  ok(bondForm(aw, 'bat', 'water', 14) === aw, 'M203 s3: bonding a Bonded page = same book')
+  ok(formCount(aw) === 5 && awakenedCount(aw) === 2 && baseCount(aw) === 2 && seenCount(aw) === 7, 'M203 s3: awakened pages are form pages and count toward the tiers, one each')
+  ok(JSON.stringify(parseBook(JSON.parse(JSON.stringify(aw)))) === JSON.stringify(aw), 'M203 s3: awakened + bonded form pages round-trip through save')
+  ok(parseBook({ pages: [{ species: 'fox', stage: 'seen', at: 1, form: 'earth', aw: 'boss' }, { species: 'fox', stage: 'seen', at: 1, aw: 'ace' }] }).pages.length === 0, 'M203 s3: a bad branch, or a branch with no form, drops the page')
+  ok(parseBook({ pages: [{ species: 'fox', stage: 'seen', at: 1, form: 'earth' }, { species: 'fox', stage: 'seen', at: 2, form: 'earth', aw: 'ace' }, { species: 'fox', stage: 'seen', at: 3, form: 'earth', aw: 'ace' }] }).pages.length === 2, 'M203 s3: a form page and its awakened page are two pages; an awakened page saved twice is kept once')
 }
 
 console.log(`spirit-seeds: ${pass} pass, ${fail} fail`)

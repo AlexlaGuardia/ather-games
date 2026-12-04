@@ -11,7 +11,7 @@
 //
 // ★ PURE but for the guarded localStorage load/save (as plot.ts).
 import { gardenKey } from '@/lib/keeper-local'
-import type { Species } from '../../spirits/spirit'
+import type { AwakenedBranch, Species } from '../../spirits/spirit'
 import type { Pot, Pots } from './spirit-seeds'
 import { isSeed, speciesOf } from './seed-items'
 import type { FormElement } from '../../spirits/second-form-gate'
@@ -20,7 +20,7 @@ import { parseLessons } from './clash-lessons'   // M233 v2c
 
 export type Stage = 'seen' | 'bonded'
 /** form = a second-form page (M203): the species' form in that element. No form = the base page. */
-export interface Page { species: Species; stage: Stage; at: number; form?: FormElement }
+export interface Page { species: Species; stage: Stage; at: number; form?: FormElement; /** M203 s3: an AWAKENED page (rides a form) */ aw?: AwakenedBranch }
 /** The book + the garden's spirit state that lives with it: the planters' pots and the Anemonyx visits already met. */
 export interface Book { v: 1; pages: Page[]; pots: Pots; met: number[]; /** the absolute game day this book began (the Anemonyx counts her visits from it) */ since?: number; /** M124: each spirit bed's featured spirit (bed piece id -> spirit pots key) */ featured?: Record<string, string> }
 export const freshBook = (): Book => ({ v: 1, pages: [], pots: {}, met: [] })
@@ -34,18 +34,44 @@ export function bond(b: Book, species: Species): Book {
   if (!b.pages.some(p => p.species === species && !p.form && p.stage === 'seen')) return b
   return { ...b, pages: b.pages.map(p => (p.species === species && !p.form ? { ...p, stage: 'bonded' } : p)) }
 }
-/** M203: a second form seen for the first time takes the next page; a second keeper of the same form changes nothing. */
-export function seeForm(b: Book, species: Species, form: FormElement, now: number): Book {
-  if (b.pages.some(p => p.species === species && p.form === form)) return b
-  return { ...b, pages: [...b.pages, { species, stage: 'seen', at: now, form }] }
+// M203 s3 (Alex 12-04: awakened forms get pages too; the seat lean pending Alex's word): a FORM page (second or awakened) is
+// SEEN when you met it (another keeper's spirit walking with her), BONDED when your own spirit becomes it. Bonded keeps the
+// page's number (a page met first, then taken, is the same page); a page taken first is Bonded the moment it is written.
+const samePage = (p: Page, species: Species, form: FormElement, aw?: AwakenedBranch) => p.species === species && p.form === form && p.aw === aw
+/** M203: a form seen for the first time takes the next page; a second keeper of the same form changes nothing. `aw` = its awakened page. */
+export function seeForm(b: Book, species: Species, form: FormElement, now: number, aw?: AwakenedBranch): Book {
+  if (b.pages.some(p => samePage(p, species, form, aw))) return b
+  return { ...b, pages: [...b.pages, { species, stage: 'seen', at: now, form, ...(aw ? { aw } : {}) }] }
 }
-/** M203: every bloomed spirit that has taken her form gets its form page (the hook every book write runs through, so an
- *  evolve by any path, and a spirit evolved before M203, both land). Same book back when nothing is owed. */
+/** M203 s3: your own spirit became this form: its page Bonded (written Bonded, or a Seen page turned, number kept). */
+export function bondForm(b: Book, species: Species, form: FormElement, now: number, aw?: AwakenedBranch): Book {
+  const i = b.pages.findIndex(p => samePage(p, species, form, aw))
+  if (i < 0) return { ...b, pages: [...b.pages, { species, stage: 'bonded', at: now, form, ...(aw ? { aw } : {}) }] }
+  if (b.pages[i].stage === 'bonded') return b
+  return { ...b, pages: b.pages.map((p, j) => (j === i ? { ...p, stage: 'bonded' } : p)) }
+}
+/** M203: every bloomed spirit that has taken her form gets its form page, Bonded (s3), and her awakened page once she
+ *  awakens (the hook every book write runs through, so an evolve by any path, and a spirit evolved before M203, both
+ *  land). Same book back when nothing is owed. */
 export function syncForms(b: Book, now: number): Book {
   let next = b
-  for (const p of Object.values(b.pots)) if (p.bloomed && p.element) next = seeForm(next, speciesOf(p.seed), p.element, now)
+  for (const p of Object.values(b.pots)) if (p.bloomed && p.element) {
+    next = bondForm(next, speciesOf(p.seed), p.element, now)
+    if (p.awakened) next = bondForm(next, speciesOf(p.seed), p.element, now, p.awakened)
+  }
   return next
 }
+/** M203 s3: what walks with another keeper (her shared trio, spirit-share.ts): each form you meet takes a Seen page (her
+ *  base species is left alone: base pages stay as they were). Same book back when nothing is new. */
+export function meetForms(b: Book, met: readonly { sp: Species; el?: string; aw?: AwakenedBranch }[], now: number): Book {
+  let next = b
+  for (const e of met) if (e.el && FORM_ELS.includes(e.el)) {
+    next = seeForm(next, e.sp, e.el as FormElement, now)
+    if (e.aw) next = seeForm(next, e.sp, e.el as FormElement, now, e.aw)
+  }
+  return next
+}
+const FORM_ELS: readonly string[] = ['mana', 'storm', 'earth', 'water']
 /** Seen pages = every filled page, base AND form, each one page (a bonded page was seen first). What the plot tiers count
  *  (M203 s2, RULED 142d15d: form pages count like base pages). */
 export const seenCount = (b: Book) => b.pages.length
@@ -54,17 +80,21 @@ export const baseCount = (b: Book) => b.pages.filter(p => !p.form).length
 export const seenSet = (b: Book) => new Set(b.pages.filter(p => !p.form).map(p => p.species))
 /** M203: the form pages filled. */
 export const formCount = (b: Book) => b.pages.filter(p => p.form).length
+/** M203 s3: of those, the awakened pages. */
+export const awakenedCount = (b: Book) => b.pages.filter(p => p.form && p.aw).length
 
 const KEY = 'ather.grimoire.v1'
 export function parseBook(v: unknown): Book {
   const o = v as Partial<Book> | null
   if (!o || typeof o !== 'object') return freshBook()
-  const FORMS = ['mana', 'storm', 'earth', 'water']
+  const FORMS = ['mana', 'storm', 'earth', 'water'], AWS = ['champion', 'virtuoso', 'ace', 'enigma']
   const pages = Array.isArray(o.pages) ? o.pages.filter((p): p is Page => !!p && typeof p.species === 'string' && (p.stage === 'seen' || p.stage === 'bonded'))
     // M203: a bad form is dropped (the page is kept as nothing it was not); a good one rides
     .filter(p => p.form === undefined || FORMS.includes(p.form))
-    // M203 s2: every page counts toward the tiers, so a page saved twice (same species + form) is kept once, the first
-    .filter((p, i, all) => all.findIndex(q => q.species === p.species && q.form === p.form) === i) : []
+    // M203 s3: an awakened page needs its form and a real branch; a bad one is dropped whole (never read as its form's page)
+    .filter(p => p.aw === undefined || (p.form !== undefined && AWS.includes(p.aw)))
+    // M203 s2: every page counts toward the tiers, so a page saved twice (same species + form + branch) is kept once, the first
+    .filter((p, i, all) => all.findIndex(q => q.species === p.species && q.form === p.form && q.aw === p.aw) === i) : []
   const pots: Record<string, Pots[string]> = {}
   for (const [id, p] of Object.entries(o.pots ?? {})) if (p && isSeed(p.seed) && typeof p.at === 'number') {
     // M106: v 2 = the day rule, with the game days it was tended on; no v = an M76 pot (keeps its 16-min promise)
