@@ -82,7 +82,8 @@ try {
   const tgt = await p.evaluate(() => (window as any).__spine?.target())
   ok(tgt === 'course-start', `go!: the marker points at the course start (${tgt})`)
   // the course from Veyra's spot, out the side door
-  await tp(vx, vz, face(F.ax, F.az), -0.05); await sleep(2500); await shot('c-course-from-veyra.jpg')
+  { const [sx, sz] = toW(F, F.w / 2 - 3, 0); await tp(sx, sz, face(F.ax, F.az), -0.05) }   // a step from Veyra's counter, looking out the side door
+  await sleep(2500); await shot('c-course-from-veyra.jpg')
   // run it start -> finish (gates by teleport, plates by the check hook, as the s1 check)
   const g = course.gates, yaw = Math.atan2(-course.fx, -course.fz)
   await tp(g[0].x, g[0].z, yaw); await poll(async () => !!(await p.evaluate(() => (window as any).__course.run())), 6000)
