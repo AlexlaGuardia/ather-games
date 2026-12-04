@@ -727,7 +727,9 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       ids: () => c.current.hollows.map(h => ({ id: h.id, kind: h.kind, x: +h.x.toFixed(1), y: +h.y.toFixed(2), z: +h.z.toFixed(1), hp: Math.ceil(h.hp) })),
       eye: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),   // where a round starts (checks aim from here)
       champ: () => { const h = c.current.champ; return h ? { node: h.nodeId, bar: h.bar, hp: Math.ceil(h.hp), state: h.state, x: h.x, y: h.y, z: h.z, remote: !!c.current.remote } : null },   // M156 s3
-      drops: () => c.current.drops.length, hp: () => Math.ceil(c.current.keeper.hp), others: () => (c.current.others ?? []).map(o => o.id) }   // checks' hook: READ only (#1651: hp, others)
+      drops: () => c.current.drops.length, hp: () => Math.ceil(c.current.keeper.hp), others: () => (c.current.others ?? []).map(o => o.id) ,
+      // M407 s3 check hook (scripts/m407-grey-arena-check.mts): what `dmg` costs this Hollow through the live hit path (applyNetHit: vulnerable x1.3)
+      hitTest: (id: number, dmg: number) => { const h = c.current.hollows.find(o => o.id === id); if (!h) return null; const b = h.hp; applyNetHit(c.current, id, dmg); return b - h.hp } }   // checks' hook: READ only (#1651: hp, others)
     // BETA M364 s1: a tap-ping (shared/party-ping.ts › aimPick) can land on a live Hollow: its body as an aim sphere, near the ray's start
     setAimSource('hollows', (x, z, r) => c.current.hollows.filter(h => h.hp > 0 && Math.hypot(h.x - x, h.z - z) <= r)
       .map(h => ({ kind: 'hollow' as const, x: h.x, y: h.kind === 'floater' ? h.y : h.y + 1.2, z: h.z, r: h.kind === 'floater' ? 0.7 : 0.9 })))
