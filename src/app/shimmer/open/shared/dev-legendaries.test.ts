@@ -20,7 +20,9 @@ ok(!!s && s.h >= 1.2 && s.h <= 2.2 && s.walkV < s.runV, `Stillwyrm has a model r
 let gloss = ''; try { gloss = readFileSync('/root/athernyx/CANON/glossary.md', 'utf8') } catch { /* canon not on this box: skip */ }
 if (gloss) ok(gloss.includes(`| **${DEV_LEGENDARIES[0].name}** |`), 'the name matches the glossary entry')
 // no drop / shop / earn code names it: only these files may
-const allowed = ['dev-legendaries.ts', 'dev-legendaries.test.ts', 'manamal-models.ts', 'companion-slot.tsx', 'ManamalGallery.tsx']
+// M273 s4 (014f84f6, 11-29): the swimmer pick names it (swimmer.ts ride row, swimmer-view.tsx draw) and lists only OWNED water-able
+// Mana'mals; M304 asset ledger (c2947203) + the owner's dev tuning save (shimmers.json) are data rows, not a drop / shop / earn path
+const allowed = ['dev-legendaries.ts', 'dev-legendaries.test.ts', 'manamal-models.ts', 'companion-slot.tsx', 'ManamalGallery.tsx', 'swimmer.ts', 'swimmer-view.tsx', 'assets-ledger.json', 'shimmers.json']
 import { execSync } from 'child_process'
 const hits = execSync(`grep -rl "stillwyrm" ${join(ROOT, 'src')} || true`).toString().trim().split('\n').filter(Boolean).map(p => p.split('/').pop()!)
 ok(hits.every(h => allowed.includes(h) || h.endsWith('.test.ts')), `only the dev list, the model row and the owner's views name it (${hits.join(' ')})`)
