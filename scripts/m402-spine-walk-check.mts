@@ -195,6 +195,8 @@ try {
   ok(/Take the Courser back to Veyra\. Tell her\./.test(await text()) && (await T()) === 'courser', `act 3: quest + marker on the Courser (${await T()})`)
   // S8C SEAM: a reload in act 3 BEFORE the drive used to seat the keeper AT THE WHEEL (the continent's own start) by the yard,
   // skipping T8's prompt by the car. Now (spine.ts spineLoadStart): on foot, by Kael's Courser at his gate; and no road-start card
+  // T8's caption can come and go during the reload's own waits (a few fps here): a recorder on the new document notes it the moment it shows
+  await p.evaluateOnNewDocument(() => { const w = window as any; const t = setInterval(() => { if (/Your Courser\. Keys are in your pack\./.test(document.body?.textContent ?? '')) { w.__t8seen = true; clearInterval(t) } }, 200); setTimeout(() => clearInterval(t), 180000) })
   await handoff('act 3 (the Courser)', 3, 'courser', true, [], true)
   await p.waitForFunction(() => !!(window as any).__drive?.foot, { timeout: 120000 }).catch(() => {})
   await sleep(2000)
@@ -203,7 +205,7 @@ try {
   ok(!/Press any key to drive/.test(await text()), "S8C SEAM: no road-start card after the reload (it hid the HUD)")
   ok(await poll(async () => (await text()).includes('Take the Courser back to Veyra. Tell her.'), 10000), 'S8C SEAM: the HUD is up: the act 3 quest line shows')
   // T8's prompt is said ONCE per page, the first time she is in reach of the car with the keys: after this reload she is (on foot by it)
-  const t8AtReload = await poll(async () => /Your Courser\. Keys are in your pack\./.test(await text()), 15000)
+  const t8AtReload = await poll(async () => /Your Courser\. Keys are in your pack\./.test(await text()) || await p.evaluate(() => (window as any).__t8seen === true), 15000)
   ok(t8AtReload, 'S8C SEAM: T8\'s prompt by the Courser after the reload (not skipped): "Your Courser. Keys are in your pack."')
   await shot('e0-act3-reload-on-foot.png')
   const stDesk = await p.evaluate(() => (window as any).__spine.spot('veyra'))
