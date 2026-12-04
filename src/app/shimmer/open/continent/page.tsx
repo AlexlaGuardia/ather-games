@@ -919,7 +919,9 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     return out
   }
   const mode = useRef<'drive' | 'foot'>('drive')
-  const loadSeat = useRef(false)   // M402 s8c: a load with no ?at= owes the spine its seat (spineSeatAtLoad, first HUD tick)
+  // M402 s8c: a load with no ?at= owes the spine its seat (spineSeatAtLoad, first HUD tick). Read from the URL HERE: the frame loop
+  // ticks before the scene's mount effect runs (prod 12-04: courserTick had already noted 'at the wheel' by then)
+  const loadSeat = useRef(typeof window !== 'undefined' && !new URLSearchParams(window.location.search).has('at'))
   const loco = useRef<LocoState | null>(null)
   const view = useRef({ yaw: 0, pitch: -0.08 })
   const glide = useRef<{ t: number; pos: THREE.Vector3; quat: THREE.Quaternion } | null>(null)
