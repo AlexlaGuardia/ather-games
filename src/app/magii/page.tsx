@@ -15,6 +15,7 @@ import {
   drawFromDeck, drawFromDiscard, discardCard, callMagii,
 } from './lib/engine'
 import { useTable, reduceMove, tableSeats, type TableMove } from './lib/table'
+import { useQuickMatch } from './lib/quick-client'
 import { chooseDrawAction, chooseDiscardAction, shouldCallMagii, getNPCDifficulty } from './lib/npc'
 import { getMagiiAudio, type SoundName } from './lib/audio'
 import { getHubAudio } from '@/lib/hub-audio'
@@ -97,6 +98,17 @@ export default function MagiiPage() {
   const table = useTable(tableCode, myName, session?.user_id ?? null, myDeck?.ref ?? selectedId)
   const tableDeck = useTableDeck(tableCode !== null ? table.collection : null)
   const netMode = tableCode !== null
+  // M391 quick match: the line hands back a table code, and from there it is a party table (regulars fill)
+  const quick = useQuickMatch(myName, code => {
+    const audio = getMagiiAudio(); audio.init(); audio.play('game-start')
+    setNpcProcessing(false); setMarksDelta(0); setTableFullNote(false)
+    setTableCode(code)
+  })
+  // probe for the m391 check: which table, which chair, how many real players
+  useEffect(() => {
+    (window as unknown as { __magiTable?: unknown }).__magiTable = tableCode === null ? null
+      : { code: tableCode, seat: table.seat, players: table.roster.filter(r => r.occupied).length, dealer: table.dealer }
+  }, [tableCode, table.seat, table.roster, table.dealer])
   const mySeat = netMode ? table.seat : 0
 
   // Who is in which chair. Rebuilt from the roster, so a friend arriving or dropping shows
@@ -155,7 +167,7 @@ export default function MagiiPage() {
   // four chairs is the design. Drop back to the start screen and say so.
   const [tableFullNote, setTableFullNote] = useState(false)
   useEffect(() => {
-    if (table.full) { setTableCode(null); setNet(null); setTableFullNote(true) }
+    if (table.full) { setTableCode(null); setNet(null); setTableFullNote(true); if (quick.ticket !== null) quick.release() }
   }, [table.full])
 
   useEffect(() => {
@@ -279,6 +291,7 @@ export default function MagiiPage() {
   /** Leave the table. Networked: stand up so the chair goes back to a regular. */
   function leaveTable() {
     getMagiiAudio().destroy()
+    if (quick.ticket !== null) quick.release()
     setTableCode(null)
     setNet(null)
     setSoloState(null)
@@ -567,6 +580,34 @@ export default function MagiiPage() {
     color: '#fbbf24',
   }
 
+  // --- M391: in the quick-match line ---
+  if (!netMode && (quick.ticket === 'joining' || quick.ticket?.state === 'waiting')) {
+    const t = quick.ticket
+    const left = t !== 'joining' && t.state === 'waiting' ? Math.max(0, Math.ceil((t.waitMs - t.waited) / 1000)) : null
+    const inLine = t !== 'joining' && t.state === 'waiting' ? t.inLine : 1
+    return (
+      <div className="min-h-[calc(100vh-80px)] flex items-center justify-center px-6" data-magi-quick-wait>
+        <div className="magii-table rounded-2xl p-10 max-w-sm w-full text-center relative overflow-hidden">
+          <div className="magii-table-circuits" />
+          <div className="magii-table-edge" />
+          <div className="relative z-10">
+            <p className="font-display text-lg text-text mb-1">Finding a table…</p>
+            <p className="text-text-faint text-[11px] font-display tracking-widest uppercase mb-2" data-quick-inline={inLine}>
+              {inLine} at the table so far
+            </p>
+            <p className="text-text-faint/60 text-[11px] font-display mb-5" data-quick-left={left ?? ''}>
+              {left === null ? '…' : `the regulars take the empty chairs in ${left}s`}
+            </p>
+            <button onClick={quick.cancel} data-magi-quick-cancel
+              className="text-[11px] text-text-faint/50 hover:text-text-dim transition-colors font-display">
+              never mind
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   // --- Taking a seat (networked) ---
   // The gap between clicking Sit Down and the table answering with a seat. Brief, but it must
   // not look like the start screen ignored the click.
@@ -666,6 +707,16 @@ export default function MagiiPage() {
               className="w-full sm:w-auto px-6 sm:px-10 py-3.5 rounded-lg bg-gold text-black font-display font-semibold text-lg hover:brightness-110 transition-all shadow-lg shadow-gold/30 magii-glow mb-2">
               Sit Down &middot; {myDeck ? deckName(myDeck.ref, myDeck.ref) : getCollectionEntry(selectedId).collection.name}
             </button>
+
+            {/* M391: quick match, one line for both sides of the game; the regulars fill after the wait */}
+            {!party.party && (
+              <div className="mb-2">
+                <button onClick={quick.start} data-magi-quick
+                  className="w-full sm:w-auto px-6 sm:px-10 py-2.5 rounded-lg border border-gold/60 text-[#d4a843] font-display font-semibold text-base hover:bg-gold/10 transition-all">
+                  Quick match
+                </button>
+              </div>
+            )}
 
             {/* The party is already here — it came from the world, or from an invite link.
                 Say so plainly, because the button now means something different: your friends
