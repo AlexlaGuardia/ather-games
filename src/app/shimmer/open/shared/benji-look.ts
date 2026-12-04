@@ -174,6 +174,7 @@ export function dressBenji(k: KeeperBody) {
   const head = g.getObjectByName('head')!, headR = 0.575 * 0.5 * head.scale.x, [, oy] = at(0.97, 0, 1)
   owl.position.set(headR + 0.085, oy - 0.03, -0.04); owl.rotation.y = -0.25; owl.userData.strixen = { collar: false }; body.add(owl)
   const O = 0.115   // the owl's body radius
+  const TALON = new THREE.ConeGeometry(1, 1, 6), BEAK = new THREE.ConeGeometry(1, 1, 8)   // one talon cone for all six, built once per dressing (not in the loop)
   put(owl, SPH, C.owl, [0, O * 1.05, 0], [O, O * 1.12, O * 0.92])                                  // the body
   put(owl, SPH, C.owlBelly, [0, O * 0.95, O * 0.42], [O * 0.72, O * 0.85, O * 0.55], undefined, false)
   for (const s of [-1, 1]) put(owl, SPH, C.owlWing, [s * O * 0.88, O * 1.0, -O * 0.05], [O * 0.32, O * 0.82, O * 0.62], [0.12, 0, s * 0.18])   // the folded wings
@@ -185,9 +186,9 @@ export function dressBenji(k: KeeperBody) {
     put(owl, SPH, C.owlEye, [s * HR * 0.42, hy - HR * 0.05, HR * 0.74], [HR * 0.27, HR * 0.27, HR * 0.14], undefined, false)
     put(owl, SPH, '#141214', [s * HR * 0.42, hy - HR * 0.05, HR * 0.8], [HR * 0.2, HR * 0.2, HR * 0.12], undefined, false)
     put(owl, SPH, '#ffffff', [s * HR * 0.42 + HR * 0.06, hy + HR * 0.06, HR * 0.9], [HR * 0.055, HR * 0.055, HR * 0.03], undefined, false)
-    for (const t of [-1, 0, 1]) put(owl, new THREE.ConeGeometry(1, 1, 6), C.owlBeak, [s * O * 0.32 + t * O * 0.1, O * 0.04, O * 0.58], [O * 0.06, O * 0.18, O * 0.06], [Math.PI / 2 + 0.6, 0, 0], false)   // the talons, gripping
+    for (const t of [-1, 0, 1]) put(owl, TALON, C.owlBeak, [s * O * 0.32 + t * O * 0.1, O * 0.04, O * 0.58], [O * 0.06, O * 0.18, O * 0.06], [Math.PI / 2 + 0.6, 0, 0], false)   // the talons, gripping
   }
-  put(owl, new THREE.ConeGeometry(1, 1, 8), C.owlBeak, [0, hy - HR * 0.3, HR * 0.86], [HR * 0.13, HR * 0.32, HR * 0.12], [Math.PI - 0.35, 0, 0])   // the beak, down
+  put(owl, BEAK, C.owlBeak, [0, hy - HR * 0.3, HR * 0.86], [HR * 0.13, HR * 0.32, HR * 0.12], [Math.PI - 0.35, 0, 0])   // the beak, down
   put(owl, RING, C.owlMark, [0, hy + HR * 0.42, HR * 0.8], [HR * 0.17, HR * 0.1, HR * 0.08], [-0.5, 0, 0], false)     // the eye mark on the brow
   put(owl, SPH, '#6d6a80', [0, hy + HR * 0.42, HR * 0.84], [HR * 0.05, HR * 0.05, HR * 0.03], [-0.5, 0, 0], false)
   // the HAIR: the Spiky set is a small crown; the book's is big, messy and untamed. More spikes round the crown and the sides,
