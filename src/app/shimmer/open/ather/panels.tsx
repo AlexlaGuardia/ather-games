@@ -30,6 +30,7 @@ export type Dest =
   | { kind: 'glade' }   // M67 s1b (Alex 11-22): the closed Glade stays on the Ather map, under your garden, for every keeper
   | { kind: 'waymark'; w: Waymark }
   | { kind: 'landing'; id: string; name: string }
+  | { kind: 'lingston' }   // BETA M402 s7 (spine only): the ATC's Green at Lingston
 
 /** Rune Hold's public gate-landing (gates.md 08-12): the first pitstop door, open from the start. THE HALLWAY
  *  (gates.md 11-14) adds a door per city the keeper has visited; the list comes from continent/pitstops.ts. */
@@ -145,7 +146,9 @@ function areaKinds(area: { cx: number; cz: number }, inWilds: boolean, quest?: r
 // BETA M73: The Dig's pulse (the flip button, then Rune Hold's door): an ember ring that breathes
 const DIG_PULSE_CSS = '@keyframes dig-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,154,74,0)}50%{box-shadow:0 0 0 4px rgba(255,154,74,.55),0 0 14px rgba(255,154,74,.7)}}'
 
-export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWilds, onTravel, tile, pitstops, nodes = [], regions = [], onClose, onFlip, area, goal, flipPulse, digGoal, quest, lost, hasPlot = true, unlock = ALL_OPEN }: {
+export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWilds, onTravel, tile, pitstops, nodes = [], regions = [], onClose, onFlip, area, goal, flipPulse, digGoal, quest, lost, hasPlot = true, unlock = ALL_OPEN, lingstonGo = false }: {
+  /** BETA M402 s7: on the spine (?spine=1) the Lingston place is a stop that travels (act 7); off it, a place row as before */
+  lingstonGo?: boolean
   /** M403 s1 (map-unlock.ts): the toggle shows once the keeper has visited Greg; the Stops list opens in story order */
   unlock?: MapUnlock
   /** BETA M384 s1 (?lostgrounds=1): the season's lost grounds, pinned in world coords (labels UNSIGNED placeholders) */
@@ -271,7 +274,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
               </>}
               {unlock.places.has('garden') && hasPlot && <div data-map-place="garden" style={{ display: 'contents' }}>{stop('Your plot', 'home', { kind: 'home' }, '#f2d88a')}</div>}
               {unlock.places.has('friends') && <div data-map-place="friends" style={{ display: 'contents' }}><FriendDoor onGo={onClose} /></div>}   {/* M188 s4: friends online to visit, a brewing host's garden */}
-              {unlock.places.has('lingston') && place('lingston', 'Lingston')}
+              {unlock.places.has('lingston') && (lingstonGo ? <div data-map-place="lingston" data-lingston-stop style={{ display: 'contents' }}>{stop('Lingston', 'the Ather Trading Co.', { kind: 'lingston' }, '#c9b37a')}</div> : place('lingston', 'Lingston'))}
               {area && <MapIconLegend kinds={areaKinds(area, inWilds, quest, lost)} />}
               {regions.length > 1 && (
                 <SpreadLegend />

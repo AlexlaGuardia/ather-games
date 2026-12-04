@@ -13,7 +13,7 @@
 // Checks READ window.__spine; they never write through it.
 import { useEffect, useSyncExternalStore } from 'react'
 import { keeperKey, gardenKey } from '@/lib/keeper-local'
-import { SPINE_KEY, freshSpine, isSpineNewborn, parseSpine, spineAt, spineTarget, type Act, type Spine, type SpineTarget } from './spine'
+import { SPINE_KEY, PIECES, freshSpine, isSpineNewborn, parseSpine, spineAt, spineTarget, type Act, type Spine, type SpineTarget } from './spine'
 import { seedTutAt } from '../ather/tutorial-script'
 import { parseTut, saveTut, freshTut, TUT_KEY } from '../ather/glade-tutorial'
 import { setTutGuide, tutGuide, TUT_OFF } from './tut-guide'
@@ -112,6 +112,9 @@ export function useSpineGuide(zone: Zone) {
  *  Lamps Out gift (12-03k: cut; Greg hands those at the fold). Earlier acts: a newborn's save on the strict map order. */
 function tutForAct(n: Act) {
   if (n < 6) return { ...freshTut(), mapOpen: {} }
+  // BETA M402 s7: act 7 = act 6 walked: the garden folded + walked in (the old script's last beat done), the M282 chain done, the
+  // gifts handed; the map on Brightstead + the garden only (act 7's own start opens friends + Lingston, spine-atc.ts)
+  if (n === 7) return { ...(seedTutAt('garden') ?? freshTut()), folded: true, garden: 'done' as const, mapOpen: { brightstead: 'open' as const } }
   const t = seedTutAt('fold') ?? freshTut()
   return { ...t, folded: false, gifts: t.gifts.filter(g => g !== 'm70pack' && g !== 'grimoire'), mapOpen: { brightstead: 'open' as const } }
 }
@@ -126,7 +129,7 @@ export function spineJump(): void {
   void fetch('/api/owner', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then((d: { owner?: boolean } | null) => {
     if (!d?.owner) return
     saveTut(tutForAct(n as Act))
-    cur = undefined; putSpine(spineAt(n as Act))
+    cur = undefined; putSpine(n === 7 ? { ...spineAt(7), gifted: true, told: true, piece: PIECES.length } : spineAt(n as Act))   // s7: act 6's own facts closed
     q.delete('spinejump'); const qs = q.toString()
     window.location.replace(window.location.pathname + (qs ? `?${qs}` : ''))
   }).catch(() => {})

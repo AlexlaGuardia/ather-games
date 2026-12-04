@@ -114,7 +114,7 @@ import { wildsBase, wilds2FromUrl, v2Spot } from './wilds-base'   // M396 s1: ?w
 import { stageIdle } from '../shared/staged-mount'   // M44: the veil waits for staged pieces
 import { FogCull } from '../shared/fog-cull-group'   // M293 s5
 import { LingstonHall } from './lingston-hall'   // M228 s1: the Grand Exchange's trade hall (stand-in spot)
-import { LINGSTON, LINGSTON_NAME, EXCHANGE_NAME, attendantAt, attendantSpots, onLingston, keptPoints, ATC } from './lingston'
+import { LINGSTON, LINGSTON_NAME, EXCHANGE_NAME, attendantAt, attendantSpots, onLingston, keptPoints, ATC, WEND } from './lingston'
 import { ExchangeHallPanel } from './exchange-hall-panel'
 import { HALL_TALK, counterName } from './exchange-hall-lines'
 import { FoldMap, GregPanel, LANDING, type Dest } from './panels'
@@ -253,7 +253,9 @@ import { PadBridge, usePadKind, usePadGlyph, padPrompt } from '../shared/pad-bri
 import { BoopLayer } from './boop-layer'   // M232
 import { useMenuLock } from '../shared/menu-lock'
 import { BirthGate, useBirthGateUp, BORN_EVENT } from '../birth-gate'
-import { spineEntry, spineFlagOn, getSpine, putSpine, useSpine, setSpineSpot, spineSpot, useSpineGuide, spineJump } from '../shared/spine-store'   // BETA M402 s1 (+ s6: act 6's fold, the garden pieces, ?spinejump)
+import { spineEntry, spineFlagOn, getSpine, putSpine, useSpine, setSpineSpot, spineSpot, useSpineGuide, spineJump, spineKeeperName } from '../shared/spine-store'
+import { inAtc, openAtcMap, WEND_FRONT, wendT7Start, wendT7Node, hallHello, finishAtc, atcLanding } from './spine-atc'   // BETA M402 s7: act 7, Lingston
+import { MAP_LINGSTON, ATC_QUEST } from '../shared/spine-atc-lines'   // BETA M402 s7   // BETA M402 s1 (+ s6: act 6's fold, the garden pieces, ?spinejump)
 import { spineFoldStart, spineFoldNode, spineFoldPay, FOLD_GIFT, PIECE_REACH, type SFoldCursor } from './spine-fold'   // BETA M402 s6
 import { PIECES, advance as spineAdvance, giveFoldGifts, heardFoldClose, reachPiece } from '../shared/spine'   // BETA M402 s6
 import { teachPadSpots, type PadId, type PadSpot } from './glade-teach-pads'   // BETA M404 s1: the Glade pads (?spine=1)
@@ -1030,6 +1032,13 @@ function AtherSliceGame() {
         if (w !== w0) { await streamIn(ww, x, z, w.tile); setWrev(ww.rev) }
         setHereTile(w.tile); arrive({ kind: 'wilds', tile: w.tile }, besideStone({ x, z }, openAtRef.current, ww.heightAt))
       })
+      return
+    }
+    if (d.kind === 'lingston') {   // BETA M402 s7 (spine only): the map's Lingston stop sets the keeper down on the ATC's Green
+      if (!ww) { setToast('The Wilds are still loading.'); return }
+      const l = atcLanding(), tile = ww.at(tileOf(l.x, l.z).tx, tileOf(l.x, l.z).ty)?.name
+      if (!tile) return
+      streamIn(ww, l.x, l.z, tile).then(ok => { setWrev(ww.rev); if (!ok) { setToast('The Wilds are still loading.'); return } setHereTile(tile); arrive({ kind: 'wilds', tile }, l) })
       return
     }
     // Athernyx: out through a city's door off the hall (hub's ?at= sets you down at that pitstop).
@@ -2198,6 +2207,11 @@ function AtherSliceGame() {
   const hallNode = useMemo<TalkNode>(() => ({ line: HALL_TALK.hello, options: [   // M228 s1: an attendant's answers (one node: TalkChoices keeps its pick)
     { label: HALL_TALK.offers, pick: () => setPanel({ kind: 'exchange', tab: 'offers' }) }, { label: HALL_TALK.search, pick: () => setPanel({ kind: 'exchange', tab: 'search' }) },
     { label: HALL_TALK.mine, pick: () => setPanel({ kind: 'exchange', tab: 'mine' }) }, { label: HALL_TALK.bye, pick: () => setPanel(null) }] }), [])
+  const wend7Step = panel?.kind === 'wend7' ? panel.step : null
+  const wend7Node = useMemo<TalkNode | null>(() => wend7Step === null ? null : wendT7Node(wend7Step, {   // BETA M402 s7: Wend's act-7 greeting
+    go: k => setPanel(k === null ? null : { kind: 'wend7', step: k }),
+    trade: () => { const s = getSpine(); if (s) putSpine(finishAtc(s)); setPanel({ kind: 'exchange', tab: 'offers' }) },
+  }, spineKeeperName()), [wend7Step])
   const [ledger, setLedger] = useLedger()   // M114 s2: a Shop zone's panel buys with the keeper's purse (the continent's own hook)
   const gFennel = useGladeFennel(panel?.kind === 'gfennel' ? panel.c : null, c => setPanel(c ? { kind: 'gfennel', c } : null), () => setPanel({ kind: 'folk', s: GLADE }), gladeZoneGround)   // M68 s3b
   const spiritTalk = useSpiritTalk(panel?.kind === 'spirit' ? panel.c : null, useCallback((c: SpiritTalkState | null) => setPanel(c ? { kind: 'spirit', c } : null), []), hudSize === 'phone')   // M109 s1
@@ -2620,7 +2634,8 @@ function AtherSliceGame() {
         {ww.tileAtPoint(LINGSTON.x, LINGSTON.z) && <LingstonHall ground={hallGround} />}   {/* M228 s1 */}
         {carnivalOn && ww.tileAtPoint(LINGSTON.x, LINGSTON.z) && <CarnivalView ground={hallGround} />}   {/* M384 carnival s1 */}
         </FogCull>}
-        {panel?.kind === 'hall' && ww && (() => { const a = attendantSpots()[panel.i]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(panel.i)} line={HALL_TALK.hello} /> })()}
+        {panel?.kind === 'hall' && ww && (() => { const a = attendantSpots()[panel.i]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(panel.i)} line={hallHello(spine, panel.i)} /> })()}
+        {panel?.kind === 'wend7' && ww && wend7Node && (() => { const a = attendantSpots()[WEND]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(WEND)} line={wend7Node.line} scene={wend7Node.scene} /> })()}   {/* BETA M402 s7 */}
         {terrain && (
           <CombatLayer spirits={spiritFight} T={fightTerrain!} roofs={roofs} nests={lostNests} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
             groundAt={ww ? (x: number, z: number) => biomeGround(ww.biomeAt(x, z)) : undefined}
@@ -2702,7 +2717,7 @@ function AtherSliceGame() {
       })()}
       {panel?.kind === 'map' && (
         <FoldMap view={panel.view} travel={panel.travel} W={W} fog={fog} waymarks={waymarks} infected={infectedSet} here={{ x: pos.current.x - hereOff.x, z: pos.current.z - hereOff.z }}
-          inWilds={zone.kind === 'wilds'} onTravel={gladeTravel} hasPlot={gardenOpen(loadTut())} unlock={mapUnlock(loadTut(), isOwner)} tile={hereTile} pitstops={mapDoors(pitstops, runeHoldOpen({ errand: errandStage, chain, cityDoors: pitstops.length - 1 }))}
+          inWilds={zone.kind === 'wilds'} onTravel={gladeTravel} hasPlot={gardenOpen(loadTut())} unlock={mapUnlock(loadTut(), isOwner)} lingstonGo={spineFlagOn()} tile={hereTile} pitstops={mapDoors(pitstops, runeHoldOpen({ errand: errandStage, chain, cityDoors: pitstops.length - 1 }))}
           nodes={allNodes.filter(n => n.tile === hereTile && infectedSet.has(n.id)).map(n => ({ ...n, x: n.x - hereOff.x, z: n.z - hereOff.z }))} regions={regions}
           area={ww ? { world: ww, regionsByTile, cx: hereOff.x, cz: hereOff.z, tileOff, nodes: nodes.filter(n => Math.abs(n.x - hereOff.x) < 1600 && Math.abs(n.z - hereOff.z) < 1600), here: { x: pos.current.x, z: pos.current.z, yaw: poseRef.current.yaw } } : undefined}
           onClose={() => setPanel(null)} quest={fsOn ? mapSpots(loadTut(), fsWorld.current()) : undefined} lost={lostSites.map(g => ({ id: g.id, x: g.x, z: g.z, label: lostGroundLabel(g.n) }))}
@@ -2720,6 +2735,7 @@ function AtherSliceGame() {
       {panel?.kind === 'greg' && <GregPanel garden={{ ...garden, pages: pagesNow }} onBuy={buy} onClose={() => setPanel(null)} />}
       {panel?.kind === 'cluster' && <ClusterPanel c={cl} onClose={() => setPanel(null)} />}
       {panel?.kind === 'hall' && <TalkChoices node={hallNode} phone={hudSize === 'phone'} />}   {/* M228 s1 */}
+      {panel?.kind === 'wend7' && wend7Node && <TalkChoices node={wend7Node} phone={hudSize === 'phone'} />}   {/* BETA M402 s7 */}
       {panel?.kind === 'smash' && <SmashPanel onClose={() => setPanel(null)} />}{/* M233 s1 */}
       {panel?.kind === 'dash' && <DashPanel onClose={() => setPanel(null)} />}{/* M233 s2 */}
       {panel?.kind === 'clash' && <ClashPanel tier={panel.tier} tent={panel.tent} ledger={ledger} setLedger={setLedger} onClose={() => setPanel(null)} />}{/* M233 s3 */}
