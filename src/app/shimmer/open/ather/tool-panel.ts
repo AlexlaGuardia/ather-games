@@ -14,7 +14,7 @@ import { easeOf } from './rinsticks'
 import { TREE_KINDS, TREE_NAME, SAPLING_CHANCE, MAST_CHANCE, GREENSCALE, GREENSCALE_CHANCE, logItem, saplingItem } from './forestry'
 import { CRYSTAL_KINDS, CRYSTAL_NAME, TIER, BLANKSTONE, CRYSTAL_ITEM, crystalDial, isSeep, isStone, isMetal, SEEP_SHARDS, STONE_BLANKS, METAL_YIELD } from './prospecting'
 import { DEWL, DEWLS_BY_TIER } from './dewl'
-import { edgeDial, edgeXp, edgeOn, edgeLeft, EDGE, type EdgeMetal } from './edges'
+import { edgeDial, edgeXp, edgeOn, edgeLeft, edgeUses, type EdgeMetal } from './edges'
 import type { EquippedTool } from '../../engine/tools'
 import { itemDef } from '../shared/inventory'
 
@@ -79,6 +79,6 @@ export function toolPanel(tools: EquippedTools, family: string): ToolPanel {
   return {
     family, held: d.held, name: d.name, stage: d.stage,
     uses: def && !def.basic ? t!.usesRemaining : null, durability: def && !def.basic ? def.durability : null,
-    xpMult: def ? edgeXp(eqp as EquippedTool) : 1, rung, edge: (() => { const m = edgeOn(eqp as EquippedTool); return m ? { metal: m, left: edgeLeft(eqp as EquippedTool, m), uses: EDGE[m].uses } : null })(), ease: family === 'rinning' && d.held ? easeOf(eqp as never) : null, rows,
+    xpMult: def ? edgeXp(eqp as EquippedTool) : 1, rung, edge: (() => { const m = edgeOn(eqp as EquippedTool); return m ? { metal: m, left: edgeLeft(eqp as EquippedTool, m), uses: edgeUses(eqp as EquippedTool, m) } : null })(), ease: family === 'rinning' && d.held ? easeOf(eqp as never) : null, rows,
   }
 }

@@ -95,7 +95,7 @@ import { play as sfx, statusOf as sfxStatus } from '../shared/sfx'
 import { BREW } from './alchemy'
 import { RINSTICKS, makeRinstick, loadTools, saveTools, rinstickName, easeOf } from './rinsticks'
 import { FOCUSES, BENCH, makeFocus, reachOf, focusName, levelWhy, type FocusSkill } from './focuses'
-import { EDGE, EDGE_METALS, EDGE_TOOLS, FIT_METAL, EDGE_TEXT, canTakeEdge, edgeOn, edgeLeft, fitEdge, warnAt, type EdgeFamily, repairCost, repairEdge, repairAllPlan, repairAll, costText, REPAIR_TEXT } from './edges'   // M134 s1 + s2
+import { EDGE, EDGE_METALS, EDGE_TOOLS, FIT_METAL, EDGE_TEXT, canTakeEdge, edgeOn, edgeLeft, edgeUses, edgeMaxAt, fitEdge, warnAt, type EdgeFamily, repairCost, repairEdge, repairAllPlan, repairAll, costText, REPAIR_TEXT } from './edges'   // M134 s1 + s2
 import { METAL_RING } from '../../ui/tool-stage'
 import { TOOL_DEFS } from '../../engine/tools'
 import { isBuilding, useBuildMode, enterBuild, exitBuild, buildPoint, onBuildTap, setBuildTool, buildTool, useBuildTool, onBuildDraw, buildYaw, buildFocus, setPlanLift, setPlanInsets, viewTo, setBuildBounds, onBuildE } from './build-mode'
@@ -2394,37 +2394,39 @@ function EdgeList({ inv }: { inv: ReturnType<typeof useInv> }) {
       )}
       {(Object.keys(EDGE_TOOLS) as EdgeFamily[]).map(fam => {
         const cur = tools[fam], on = edgeOn(cur), top = TOOL_DEFS[EDGE_TOOLS[fam]].name
+        const lv = openLevel(fam), skill = fam === 'forestry' ? 'Forestry' : 'Prospecting'   // M417: the tool's own skill sets a new edge's uses
         return (
           <div key={fam} data-edge-family={fam} data-edge-on={on ?? ''} style={{ margin: '0 0 10px' }}>
             <div style={{ fontSize: 13.5, color: H.ink }}>
               {canTakeEdge(cur) ? top : `Needs a ${top}`}
-              {on && <span data-edge-left={edgeLeft(cur, on)} style={{ color: METAL_RING[on], fontWeight: 700 }}> · {EDGE[on].name} edge {edgeLeft(cur, on)} / {EDGE[on].uses}{edgeLeft(cur, on) <= warnAt(on) ? ' · wearing thin' : ''}</span>}
+              {on && <span data-edge-left={edgeLeft(cur, on)} style={{ color: METAL_RING[on], fontWeight: 700 }}> · {EDGE[on].name} edge {edgeLeft(cur, on)} / {edgeUses(cur, on)}{edgeLeft(cur, on) <= warnAt(on, edgeUses(cur, on)) ? ' · wearing thin' : ''}</span>}
               {canTakeEdge(cur) && !on && <span style={{ color: H.inkSoft, fontSize: 12 }}> · no edge</span>}
             </div>
+            {canTakeEdge(cur) && <div data-edge-milestone={fam} data-edge-level={lv} style={{ fontSize: 12, color: H.inkSoft, marginTop: 2 }}>{EDGE_TEXT.milestone(skill, lv)}</div>}
             {canTakeEdge(cur) && (
               <div style={{ display: 'grid', gap: 6, marginTop: 4 }}>
                 {EDGE_METALS.map(m => {
-                  const kept = edgeLeft(cur, m), have = inv ? countOf(inv, m) : 0, can = on !== m && (kept > 0 || have >= FIT_METAL)
+                  const kept = edgeLeft(cur, m), full = edgeUses(cur, m), fresh = edgeMaxAt(m, lv), have = inv ? countOf(inv, m) : 0, can = on !== m && (kept > 0 || have >= FIT_METAL)
                   return (
-                    <div key={m} data-edge-metal={m} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div key={m} data-edge-metal={m} data-edge-new-uses={fresh} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <span style={{ width: 10, height: 10, borderRadius: 5, border: `2px solid ${METAL_RING[m]}`, flex: 'none' }} />
                       <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: H.ink }}>
-                        {EDGE[m].name} <span style={{ color: H.inkSoft, fontSize: 12 }}>· {kept > 0 ? `kept, ${kept} / ${EDGE[m].uses} left` : `${FIT_METAL} ${EDGE[m].name} (${have}) · ${EDGE[m].uses} uses`} · XP ×{EDGE[m].xp}</span>
+                        {EDGE[m].name} <span style={{ color: H.inkSoft, fontSize: 12 }}>· {kept > 0 ? `kept, ${kept} / ${full} left` : `${FIT_METAL} ${EDGE[m].name} (${have}) · ${fresh} uses`} · XP ×{EDGE[m].xp}</span>
                       </span>
                       <HearthButton small disabled={!can} onClick={() => {
-                        const f = fitEdge(loadTools()[fam], m, getInv())
+                        const f = fitEdge(loadTools()[fam], m, getInv(), openLevel(fam))
                         if (!f.ok) { hudSay(f.why, 'info'); return }
                         const next = { ...loadTools(), [fam]: f.tool }
                         if (f.spent) setInv(f.inv)
                         saveTools(next, true); setTools(next); hudSay(EDGE_TEXT.fitted(m), 'item'); host.made()
                       }}>{on === m ? 'On' : 'Fit'}</HearthButton>
-                      {repairCost(m, kept) > 0 && (
-                        <span data-edge-repair={m}><HearthButton small disabled={have < repairCost(m, kept)} onClick={() => {
+                      {repairCost(m, kept, full) > 0 && (
+                        <span data-edge-repair={m}><HearthButton small disabled={have < repairCost(m, kept, full)} onClick={() => {
                           const r = repairEdge(loadTools()[fam], m, getInv())
                           if (!r.ok) { hudSay(r.why, 'info'); return }
                           const next = { ...loadTools(), [fam]: r.tool }
                           setInv(r.inv); saveTools(next, true); setTools(next); hudSay(REPAIR_TEXT.repaired(m), 'item')
-                        }}>Repair · {repairCost(m, kept)}</HearthButton></span>
+                        }}>Repair · {repairCost(m, kept, full)}</HearthButton></span>
                       )}
                     </div>
                   )

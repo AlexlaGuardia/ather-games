@@ -8,7 +8,7 @@
 //   ring belongs to a fitted metal TIP / EDGE (M134 s1, open/ather/edges.ts), in that metal's colour (METAL_RING), its arc the
 //   tip's wear. No edge fitted = no ring.
 import { TOOL_DEFS, type EquippedTools, type EquippedTool } from '../engine/tools'
-import { edgeOn, edgeLeft, EDGE } from '../open/ather/edges'
+import { edgeOn, edgeLeft, edgeUses } from '../open/ather/edges'
 
 export const OPEN_TOOL_FAMILIES = ['forestry', 'prospecting', 'rinning'] as const
 export type OpenToolFamily = typeof OPEN_TOOL_FAMILIES[number]
@@ -40,5 +40,5 @@ export function toolDial(tools: EquippedTools, family: string): ToolDial {
   const stage = def.basic ? 0 : Math.max(1, Math.min(3, def.tier))
   // steps 1-3 are tint only (Alex 11-26); the ring is the fitted edge / tip's (M134 s1): its metal's colour, the arc its wear left
   const m = edgeOn(t as EquippedTool)
-  return { held: true, toolId: t.toolId, name: def.name, stage, ringPct: m ? edgeLeft(t as EquippedTool, m) / EDGE[m].uses : null, ringColor: m ? METAL_RING[m] : null, tint: STAGE_TINT[stage] }
+  return { held: true, toolId: t.toolId, name: def.name, stage, ringPct: m ? edgeLeft(t as EquippedTool, m) / edgeUses(t as EquippedTool, m) : null, ringColor: m ? METAL_RING[m] : null, tint: STAGE_TINT[stage] }
 }

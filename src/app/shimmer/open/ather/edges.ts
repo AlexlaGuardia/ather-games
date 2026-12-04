@@ -22,7 +22,8 @@ import { countOf, take, type Inv } from '../shared/inventory'
 
 export type EdgeMetal = 'venium' | 'eurleen'
 export const EDGE_METALS: readonly EdgeMetal[] = ['venium', 'eurleen']
-export type EdgeState = { on: EdgeMetal | null; left: Partial<Record<EdgeMetal, number>> }
+/** `max` (M417): a kept edge's full uses, fixed when it was made (skill milestones at that moment); absent = the metal's base uses */
+export type EdgeState = { on: EdgeMetal | null; left: Partial<Record<EdgeMetal, number>>; max?: Partial<Record<EdgeMetal, number>> }
 export type EdgedTool = EquippedTool & { edge?: EdgeState }
 
 /** per metal: uses, how much faster the mana runs (drain ×), how much of the mana it takes (×), the XP multiplier */
@@ -34,10 +35,33 @@ export const EDGE: Readonly<Record<EdgeMetal, { name: string; uses: number; spee
 export const FIT_METAL = 3
 /** warn when this share of an edge's uses (or less) is left */
 export const WARN_FRAC = 0.2
-export const warnAt = (m: EdgeMetal) => Math.ceil(EDGE[m].uses * WARN_FRAC)
-/** the tools an edge fits: the top tier of each focus family */
+export const warnAt = (m: EdgeMetal, max: number = EDGE[m].uses) => Math.ceil(max * WARN_FRAC)
+/** the tools an edge fits: the top tier of each focus family. The KEY is also the keeper's skill that tool works (M417):
+ *  the pruner = Forestry, the spike = Prospecting (the mining skill; gather-dials.ts › NODE_SKILL). */
 export const EDGE_TOOLS = { forestry: 'starwillow_blade', prospecting: 'starwillow_spike' } as const
 export type EdgeFamily = keyof typeof EDGE_TOOLS
+
+// ── M417 EDGE DURABILITY MILESTONES (Alex 12-04; numbers = hub's default, Alex tunes HERE, the one table) ──
+// A new edge made while the keeper's skill for that tool (Forestry for the pruner, Prospecting for the spike) has reached a
+// milestone gets that many more uses. Fixed when it is FITTED (made): an edge already kept keeps its number; levelling later
+// raises the next new one. Repair brings a kept edge back to its own number.
+export const EDGE_MILESTONES: readonly { level: number; bonus: number }[] = [
+  { level: 10, bonus: 0.1 }, { level: 20, bonus: 0.1 }, { level: 30, bonus: 0.1 }, { level: 40, bonus: 0.1 }, { level: 50, bonus: 0.1 },
+]
+/** the extra share of uses a new edge gets at `level` (0 below the first milestone; +50% at 50 and beyond) */
+export const edgeBonus = (level: number): number => {
+  const lv = Number.isNaN(level) ? 0 : level
+  return EDGE_MILESTONES.reduce((b, s) => (lv >= s.level ? b + s.bonus : b), 0)
+}
+/** a new `m` edge's full uses at `level` of its tool's skill, e.g. Venium 30 -> 33 at 10 */
+export const edgeMaxAt = (m: EdgeMetal, level: number): number => Math.round(EDGE[m].uses * (1 + edgeBonus(level)))
+/** the most any edge of `m` can hold (every milestone) */
+export const edgeCap = (m: EdgeMetal): number => edgeMaxAt(m, Infinity)
+/** the next milestone above `level` (null = all reached) */
+export const nextMilestone = (level: number): { level: number; bonus: number } | null => {
+  const lv = Number.isNaN(level) ? 0 : level, n = EDGE_MILESTONES.find(s => lv < s.level)
+  return n ? { level: n.level, bonus: edgeBonus(n.level) } : null
+}
 
 export const canTakeEdge = (t: EquippedTool | undefined): boolean => !!t && (Object.values(EDGE_TOOLS) as string[]).includes(t.toolId)
 /** the metal on the tool now (null = no edge) */
@@ -47,23 +71,40 @@ export function edgeOn(t: EquippedTool | undefined): EdgeMetal | null {
   return (e.left[e.on] ?? 0) > 0 ? e.on : null
 }
 export const edgeLeft = (t: EquippedTool | undefined, m: EdgeMetal) => Math.max(0, (t as EdgedTool | undefined)?.edge?.left[m] ?? 0)
+/** M417: the kept `m` edge's full uses (its own number; the base uses when it has none, e.g. an edge made before M417) */
+export const edgeUses = (t: EquippedTool | undefined, m: EdgeMetal): number => maxOf((t as EdgedTool | undefined)?.edge, m)
+const maxOf = (e: EdgeState | undefined, m: EdgeMetal): number => {
+  const n = e?.max?.[m]
+  return typeof n === 'number' && Number.isFinite(n) ? Math.min(edgeCap(m), Math.max(EDGE[m].uses, Math.floor(n))) : EDGE[m].uses
+}
+/** the state with `m`'s own number dropped (it broke away: the next one is made fresh) */
+const dropMax = (max: EdgeState['max'], m: EdgeMetal): EdgeState['max'] => {
+  if (!max || !(m in max)) return max
+  const n = { ...max }; delete n[m]; return Object.keys(n).length ? n : undefined
+}
+const withMax = (e: EdgeState, max: EdgeState['max']): EdgeState => (max && Object.keys(max).length ? { ...e, max } : { on: e.on, left: e.left })
 
 /** a save's edge, cleaned (unknown metals, bad numbers dropped; a fitted metal with nothing left is off) */
 export function adoptEdge(v: unknown): EdgeState | undefined {
   if (!v || typeof v !== 'object') return undefined
-  const o = v as { on?: unknown; left?: unknown }, left: Partial<Record<EdgeMetal, number>> = {}
+  const o = v as { on?: unknown; left?: unknown; max?: unknown }, left: Partial<Record<EdgeMetal, number>> = {}, max: Partial<Record<EdgeMetal, number>> = {}
   if (o.left && typeof o.left === 'object') for (const m of EDGE_METALS) {
     const n = (o.left as Record<string, unknown>)[m]
-    if (typeof n === 'number' && Number.isFinite(n) && n > 0) left[m] = Math.min(EDGE[m].uses, Math.floor(n))
+    if (!(typeof n === 'number' && Number.isFinite(n) && n > 0)) continue
+    const mx = o.max && typeof o.max === 'object' ? (o.max as Record<string, unknown>)[m] : undefined
+    const full = maxOf({ on: null, left: {}, max: typeof mx === 'number' ? { [m]: mx } : undefined }, m)
+    if (full > EDGE[m].uses) max[m] = full
+    left[m] = Math.min(full, Math.floor(n))
   }
   const on = typeof o.on === 'string' && (EDGE_METALS as string[]).includes(o.on) && (left[o.on as EdgeMetal] ?? 0) > 0 ? o.on as EdgeMetal : null
   if (!on && !Object.keys(left).length) return undefined
-  return { on, left }
+  return withMax({ on, left }, max)
 }
 
 export type Fit = { ok: true; tool: EdgedTool; inv: Inv; spent: number } | { ok: false; why: string }
-/** Fit `metal` on the tool. Its own kept edge (wear left) goes back on for nothing; else a new edge takes FIT_METAL from the bag. */
-export function fitEdge(t: EquippedTool | undefined, metal: EdgeMetal, inv: Inv): Fit {
+/** Fit `metal` on the tool. Its own kept edge (wear left) goes back on for nothing; else a new edge takes FIT_METAL from the bag.
+ *  M417: a NEW edge's uses = edgeMaxAt(metal, `level`), `level` = the keeper's skill for this tool (EDGE_TOOLS key). */
+export function fitEdge(t: EquippedTool | undefined, metal: EdgeMetal, inv: Inv, level = 0): Fit {
   if (!t || !canTakeEdge(t)) return { ok: false, why: 'Only a Starwillow Pruner or Starwillow Spike takes an edge.' }
   const cur = adoptEdge((t as EdgedTool).edge) ?? { on: null, left: {} }
   if (cur.on === metal) return { ok: false, why: `The ${EDGE[metal].name} edge is already on.` }
@@ -71,7 +112,8 @@ export function fitEdge(t: EquippedTool | undefined, metal: EdgeMetal, inv: Inv)
   if (countOf(inv, metal) < FIT_METAL) return { ok: false, why: `Needs ${FIT_METAL} ${EDGE[metal].name}.` }
   const bag = take(inv, metal, FIT_METAL)
   if (!bag) return { ok: false, why: `Needs ${FIT_METAL} ${EDGE[metal].name}.` }
-  return { ok: true, tool: { ...t, edge: { on: metal, left: { ...cur.left, [metal]: EDGE[metal].uses } } }, inv: bag, spent: FIT_METAL }
+  const full = edgeMaxAt(metal, level), max = dropMax(cur.max, metal)
+  return { ok: true, tool: { ...t, edge: withMax({ on: metal, left: { ...cur.left, [metal]: full } }, full > EDGE[metal].uses ? { ...max, [metal]: full } : max) }, inv: bag, spent: FIT_METAL }
 }
 
 export type Wear = { tool: EdgedTool; event: 'none' | 'worn' | 'warn' | 'broke'; metal: EdgeMetal | null; left: number }
@@ -82,9 +124,9 @@ export function wearEdge(t: EquippedTool): Wear {
   const e = (t as EdgedTool).edge!, n = (e.left[m] ?? 0) - 1
   if (n <= 0) {
     const left = { ...e.left }; delete left[m]
-    return { tool: { ...t, edge: { on: null, left } }, event: 'broke', metal: m, left: 0 }
+    return { tool: { ...t, edge: withMax({ on: null, left }, dropMax(e.max, m)) }, event: 'broke', metal: m, left: 0 }
   }
-  return { tool: { ...t, edge: { on: m, left: { ...e.left, [m]: n } } }, event: n <= warnAt(m) ? 'warn' : 'worn', metal: m, left: n }
+  return { tool: { ...t, edge: withMax({ on: m, left: { ...e.left, [m]: n } }, e.max) }, event: n <= warnAt(m, maxOf(e, m)) ? 'warn' : 'worn', metal: m, left: n }
 }
 
 /** the node's dial with the fitted edge: Venium runs the mana faster (same total), Eurleen takes a little less */
@@ -98,18 +140,27 @@ export function edgeDial<D extends GatherDial>(d: D, t: EquippedTool | undefined
 export const edgeRung = (t: EquippedTool | undefined) => (edgeOn(t) ? 1 : 0)
 /** the XP multiplier with the edge on (else the tool's own) */
 export const edgeXp = (t: EquippedTool | undefined) => { const m = edgeOn(t); return m ? EDGE[m].xp : t?.xpBonus ?? 1 }
+/** M417: how long the wear warning / break stays up as a centre toast (the prompt stack), ms */
+export const EDGE_CALL_MS = 4500
 /** words (placeholders, @lark) */
 export const EDGE_TEXT = {
   warn: (m: EdgeMetal, n: number) => `Your ${EDGE[m].name} edge is wearing thin: ${n} ${n === 1 ? 'use' : 'uses'} left.`,
   broke: (m: EdgeMetal) => `Your ${EDGE[m].name} edge broke away. Fit a new one at the Smith Pad.`,
   fitted: (m: EdgeMetal) => `${EDGE[m].name} edge fitted.`,
+  /** M417 (placeholder, @lark): the Edges tab's milestone line for one tool's skill, e.g. 'Forestry 12: new edges last 10% longer. Next: 20% at 20.' */
+  milestone: (skill: string, level: number) => {
+    const b = Math.round(edgeBonus(level) * 100), n = nextMilestone(level)
+    const now = b > 0 ? `${skill} ${level}: new edges last ${b}% longer.` : `${skill} ${level}: new edges last their usual uses.`
+    return n ? `${now} Next: ${Math.round(n.bonus * 100)}% at ${n.level}.` : now
+  },
 }
 // ── s2: REPAIR + REPAIR ALL ──
 /** the most metal one repair takes (a nearly-broken edge); a new edge is FIT_METAL, so repairing before 0 is always cheaper */
 export const REPAIR_MAX = FIT_METAL - 1
-/** metal to bring `metal`'s edge back to full from `left` uses: ceil(REPAIR_MAX x the share worn). Full or broken (0) = 0. */
-export function repairCost(metal: EdgeMetal, left: number): number {
-  const u = EDGE[metal].uses, l = Math.floor(left)
+/** metal to bring `metal`'s edge back to full (`max`, its own number) from `left` uses: ceil(REPAIR_MAX x the share worn).
+ *  Full or broken (0) = 0. */
+export function repairCost(metal: EdgeMetal, left: number, max: number = EDGE[metal].uses): number {
+  const u = max, l = Math.floor(left)
   if (!(l > 0) || l >= u) return 0
   return Math.ceil(REPAIR_MAX * (u - l) / u)
 }
@@ -119,11 +170,11 @@ export function repairEdge(t: EquippedTool | undefined, metal: EdgeMetal, inv: I
   if (!t || !canTakeEdge(t)) return { ok: false, why: 'Only a Starwillow Pruner or Starwillow Spike takes an edge.' }
   const cur = adoptEdge((t as EdgedTool).edge), left = cur?.left[metal] ?? 0
   if (!cur || left <= 0) return { ok: false, why: `No ${EDGE[metal].name} edge to repair. Fit a new one.` }
-  const cost = repairCost(metal, left)
+  const full = maxOf(cur, metal), cost = repairCost(metal, left, full)
   if (!cost) return { ok: false, why: `The ${EDGE[metal].name} edge is whole.` }
   const bag = countOf(inv, metal) >= cost ? take(inv, metal, cost) : null
   if (!bag) return { ok: false, why: `Needs ${cost} ${EDGE[metal].name}.` }
-  return { ok: true, tool: { ...t, edge: { ...cur, left: { ...cur.left, [metal]: EDGE[metal].uses } } }, inv: bag, spent: cost }
+  return { ok: true, tool: { ...t, edge: { ...cur, left: { ...cur.left, [metal]: full } } }, inv: bag, spent: cost }
 }
 export type RepairLine = { fam: EdgeFamily; metal: EdgeMetal; left: number; cost: number }
 export type RepairPlan = { lines: RepairLine[]; total: Partial<Record<EdgeMetal, number>>; short: Partial<Record<EdgeMetal, number>> }
@@ -135,7 +186,7 @@ export function repairAllPlan(tools: EquippedTools, inv: Inv): RepairPlan {
     if (!canTakeEdge(t)) continue
     const e = adoptEdge((t as EdgedTool).edge)
     for (const metal of EDGE_METALS) {
-      const left = e?.left[metal] ?? 0, cost = repairCost(metal, left)
+      const left = e?.left[metal] ?? 0, cost = repairCost(metal, left, maxOf(e, metal))
       if (cost) { lines.push({ fam, metal, left, cost }); total[metal] = (total[metal] ?? 0) + cost }
     }
   }

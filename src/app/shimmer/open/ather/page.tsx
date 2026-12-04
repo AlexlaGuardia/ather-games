@@ -301,7 +301,7 @@ import { give, take, itemDef, countOf, NO_BAIT_LINE } from '../shared/inventory'
 import { isDish } from './cooking'
 import { DISH_UI, handFeedOf } from './spirit-dishes'   // M234 s2: food feeds spirits, potions heal keepers
 import { loadTools, saveTools, easeOf, xpOf, TOOLS_EVENT } from './rinsticks'
-import { edgeDial, wearEdge, EDGE_TEXT } from './edges'   // BETA M134 s1
+import { edgeDial, wearEdge, EDGE_TEXT, EDGE_CALL_MS } from './edges'   // BETA M134 s1 · M417
 import { useRinQuest, fennelTalk, FENNEL_NAME } from './use-rinquest'
 import { noStickLine, hasStick, fennelHere } from './rinquest'
 import { Fennel, fennelSpot, FENNEL_HEAD } from './fennel'
@@ -1661,6 +1661,13 @@ function AtherSliceGame() {
   //    touch); all of the roll and the XP land at the end.
   type Chan = ({ node: 'tree'; t: Tree } | { node: 'crystal'; c: Crystal }) & { w: Work; at: number; nextAt: number; savedAt: number }
   const tetherRef = useRef<TetherApi | null>(null), chanRef = useRef<Chan | null>(null), focusRef = useRef<FocusState>(freshFocus())
+  // M417: the edge's wear warning / break, also as a centre toast (the prompt stack, where 'Starwillow, regrowing' shows) for a while
+  const [edgeCall, setEdgeCall] = useState<{ text: string; broke: boolean } | null>(null), edgeCallT = useRef<number | undefined>(undefined)
+  const edgeCallSay = useCallback((text: string, broke: boolean) => {
+    setEdgeCall({ text, broke }); window.clearTimeout(edgeCallT.current)
+    edgeCallT.current = window.setTimeout(() => setEdgeCall(null), EDGE_CALL_MS)
+  }, [])
+  useEffect(() => () => window.clearTimeout(edgeCallT.current), [])
   const stopChannel = useCallback((why?: string) => {
     if (!chanRef.current) return
     chanRef.current = null; focusRef.current = { ...focusRef.current, node: null }
@@ -1765,7 +1772,9 @@ function AtherSliceGame() {
     let edgeSay = ''
     { const cur = toolsRef.current[sk]; const wr = cur ? wearEdge(cur) : null
       if (wr && wr.event !== 'none') { toolsRef.current = { ...toolsRef.current, [sk]: wr.tool }; saveTools(toolsRef.current, true)
-        if (wr.event === 'warn') edgeSay = ` ${EDGE_TEXT.warn(wr.metal!, wr.left)}`; else if (wr.event === 'broke') edgeSay = ` ${EDGE_TEXT.broke(wr.metal!)}` } }
+        // M417: its own clause in the log line (' · ', it ran into the '+N Forestry' before) AND a centre toast (the prompt stack)
+        const said = wr.event === 'warn' ? EDGE_TEXT.warn(wr.metal!, wr.left) : wr.event === 'broke' ? EDGE_TEXT.broke(wr.metal!) : ''
+        if (said) { edgeSay = ` · ${said}`; edgeCallSay(said, wr.event === 'broke') } } }
     const ex = ch.w.extra as { found?: string; perk?: string } | string | undefined
     const perk = typeof ex === 'string' ? ex : ex?.perk
     const egg = ch.node === 'crystal' && ch.c.kind === 'egg' && typeof ex === 'object' && ex?.found ? `It was ${CRYSTAL_NAME[ex.found as keyof typeof CRYSTAL_NAME]}! ` : ''
@@ -2758,6 +2767,7 @@ function AtherSliceGame() {
           ...(prompt && !panel && !building ? [(!isTouch && stance.kind === 'weapon' && chud?.reloadable) || !promptEff ? { text: padPrompt(!isTouch && stance.kind === 'weapon' && chud?.reloadable ? 'E · reload' : prompt, padGlyph) }
             : { text: padPrompt(prompt, padGlyph), color: NODE_EFF_COLOR[promptEff], data: { 'node-eff': promptEff } }] : []),   // M352: the node's mana colour
           ...(wmWhy && !panel && !fade ? [{ text: wmWhy, tone: 'warn' as const, data: { 'waymark-why': '' } }] : []),
+          ...(edgeCall && !panel ? [{ text: edgeCall.text, tone: 'warn' as const, data: { 'edge-call': edgeCall.broke ? 'broke' : 'warn' } }] : []),   // M417
         ]} />
       {zone.kind === 'wilds' && chud && <MorelBubble feed={chudRef} />}
       {zone.kind === 'wilds' && chud && (() => {

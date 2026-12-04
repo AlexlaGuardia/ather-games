@@ -11,7 +11,7 @@ import { readFileSync, mkdirSync } from 'fs'
 import { parseWilds, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import { type Zone } from '../src/app/shimmer/open/ather/forestry'
 import { benchOf, type Room } from '../src/app/shimmer/open/ather/rooms'
-import { EDGE, FIT_METAL, warnAt } from '../src/app/shimmer/open/ather/edges'
+import { FIT_METAL, warnAt, edgeMaxAt } from '../src/app/shimmer/open/ather/edges'
 import { METAL_RING } from '../src/app/shimmer/ui/tool-stage'
 import { aimAt } from './lib/aim.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -116,7 +116,7 @@ const fv = res.fitVenium as { panel: boolean; tab: boolean; fit: boolean; on: st
 const r1 = res.ring1 as { strokes: string[] }, r2 = res.ring2 as typeof r1, r3 = res.ring3 as typeof r1, r4 = res.ring4 as typeof r1
 const checks: [string, boolean][] = [
   ['Smithy panel + Edges tab + Fit Venium', fv.panel && fv.tab && fv.fit && fv.on === 'venium'],
-  ['Venium edge saved full', t1.forestry?.edge?.on === 'venium' && t1.forestry.edge.left.venium === EDGE.venium.uses],
+  ['Venium edge saved full', t1.forestry?.edge?.on === 'venium' && t1.forestry.edge.left.venium === edgeMaxAt('venium', 10)]   // M417: seeded Forestry 10 = the +10% milestone (33),
   [`${FIT_METAL} Venium spent`, res.veniumLeftInBag === 6 - FIT_METAL],
   ['purple ring on the dial', r1.strokes.includes(METAL_RING.venium)],
   ['prune 1 warns', (res.prune1 as { text: string }).text.includes(`wearing thin: ${warnAt('venium')} uses left`) && res.left1 === warnAt('venium')],
@@ -125,7 +125,7 @@ const checks: [string, boolean][] = [
   ['broken: no purple ring', !r2.strokes.includes(METAL_RING.venium)],
   ['home + Fit Eurleen', res.zoneHome === 'plot' && fe.panel && fe.tab && fe.fit && fe.on === 'eurleen'],
   ['gold ring', r3.strokes.includes(METAL_RING.eurleen) && res.eurleenLeftInBag === 6 - FIT_METAL],
-  ['reload keeps Eurleen + gold ring', t4.forestry?.edge?.on === 'eurleen' && t4.forestry.edge.left.eurleen === EDGE.eurleen.uses && r4.strokes.includes(METAL_RING.eurleen)],
+  ['reload keeps Eurleen + gold ring', t4.forestry?.edge?.on === 'eurleen' && t4.forestry.edge.left.eurleen === edgeMaxAt('eurleen', 10) &&   /* M417: 55 at Forestry 10 */ r4.strokes.includes(METAL_RING.eurleen)],
   ['0 page errors', errs.length === 0],
 ]
 for (const [n, c] of checks) console.log(`${c ? 'ok  ' : 'FAIL'} ${n}`)
