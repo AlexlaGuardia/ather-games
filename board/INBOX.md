@@ -392,3 +392,4 @@
 - 12-04 15:38 Alex (home): STILL: completing a level and moving to the next node slides the grid to the bottom right; clicking the menu reverted it to the small grid -> priority in play-M416s8stars
 - 12-04 15:40 Alex: DIRECTION: Ather cabinets hold a SLICE of each arcade game; each arcade game also grows into its OWN full mobile game, as a side project (basically as we are doing now with Mana'nana)
 - 12-04 15:52 Alex (in Creative, lost): 'we skipped a beat... a new map, same scale as the wilds but fits what we need'. Picked pic 2 = ather-map-v2.png (v2 landmass, 6 regions) over bands. -> M396 reopened
+- 12-04 16:07 hub: ather.games/?spine=1 lands a newborn at Greg's (flag lost on the root redirect); real entry = /shimmer/open/ather?spine=1. Carry ?spine (and ?spinejump) through the root redirect -> small fix, first free lane
