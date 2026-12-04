@@ -9,6 +9,7 @@ import { FOG_CELL, cellOrigin, type Fog } from './explored'
 import { GREG_WAYMARK, type Waymark } from './waymarks'
 import type { Wilds } from './wilds'
 import { STATE_LOOK, type AreaState } from './spread-map'
+import { bandsLive, bandsPicture, BAND_MAP_ALPHA } from './bands'   // M395 s0
 
 /** `state` = what it reads on the spread map (M121 s2: four states; Unseen is not drawn) */
 export type Region = { id: string; poly: { x: number; z: number }[]; state: AreaState; /** M235 s2: under threat (the fold map pulses it) */ threat?: boolean }
@@ -32,6 +33,13 @@ export function composeTilePicture(c: HTMLCanvasElement, W: Wilds, o: {
   const plate = o.lazy ? atherPlateLazy(W) : atherPlate(W)
   if (plate) ctx.drawImage(plate, 0, 0, N, N); else { ctx.fillStyle = '#c3d8a0'; ctx.fillRect(0, 0, N, N) }   // a plain meadow until the plate lands
   const P = (x: number, z: number): [number, number] => [(x + sx / 2) * k, (z + sz / 2) * (N / sz)]
+  // M395 s0 (?bands=1): the climate bands tint the plate (the band raster's cells under this tile, smoothed); off = not drawn
+  const bg = bandsLive()
+  if (bg) {
+    const pic = bandsPicture(bg), u0 = (o.ox - sx / 2 - bg.x0) / bg.cell, v0 = (o.oz - sz / 2 - bg.z0) / bg.cell
+    ctx.save(); ctx.globalAlpha = BAND_MAP_ALPHA; ctx.imageSmoothingEnabled = true
+    ctx.drawImage(pic, u0, v0, sx / bg.cell, sz / bg.cell, 0, 0, N, N); ctx.restore()
+  }
   if (o.regions.length > 1) for (const r of o.regions) {
     if (r.state === 'unseen') continue   // M70 s2: Unseen = the plain map
     ctx.beginPath(); r.poly.forEach((p, i) => { const [x, y] = P(p.x, p.z); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y) }); ctx.closePath()

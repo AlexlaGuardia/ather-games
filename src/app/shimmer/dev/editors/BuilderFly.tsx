@@ -17,6 +17,7 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { stepCam, lookCam, zoomCam, toggleTop, camOver, NO_KEYS, type Cam, type Keys } from './fly-cam'
 import { ramp } from './terrain-ramp'
+import { BAND_GROUND_MIX } from '../../open/ather/bands'   // M395 s0
 import { slopeShade, groundLines } from './fly-ground'   // M319: hillshade + the G grid / contours
 import { resample, POI_COLOR, lineColor, type Overlay } from './builder-pois'
 import { ZonePartsView } from '../../open/ather/zone-parts-view'   // M84 s3: each zone's build, the game's own PieceBody
@@ -51,7 +52,9 @@ export interface FlyTile { name: string; ox: number; oz: number; nx: number; nz:
   full?: boolean
   /** M408 (the Wilds maps): draw the tile's water as the game does (masked sea, painted ponds, falls, void haze: fly-wilds-water.tsx)
    *  instead of the one flat sea plane; `voidDrop` / `voided` = the game parse's void pit, so its cliff goes dark the game's way */
-  wilds?: boolean; voidDrop?: Float32Array; voided?: Uint8Array }
+  wilds?: boolean; voidDrop?: Float32Array; voided?: Uint8Array
+  /** M395 s0 (World Builder, Wilds bands): the climate band's sRGB colour at world (x, z); the ground leans toward it. Absent = as before */
+  band?: (x: number, z: number) => [number, number, number] | null }
 interface Props {
   tiles: FlyTile[]
   /** the draft's height deltas per tile (dm), read live each rev */
@@ -154,7 +157,9 @@ function TileMesh({ t, deltas, rev, tileRev, heightAt, onDown, onMoveP, grid }: 
     const N = (geo.getAttribute('normal') as THREE.BufferAttribute).array as Float32Array
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
       const v = j * cols + i, k = Math.min(t.nz - 1, j * stride) * t.nx + Math.min(t.nx - 1, i * stride), y = P[v * 3 + 1]
-      const [r, g, b] = t.sand ? dashSandAt(y, 1) : y < t.waterY ? [0.30, 0.48, 0.66] : ramp(y - t.waterY)   // M260 s3: the Dash floor is sand
+      let [r, g, b] = t.sand ? dashSandAt(y, 1) : y < t.waterY ? [0.30, 0.48, 0.66] : ramp(y - t.waterY)   // M260 s3: the Dash floor is sand
+      const bq = t.band && y >= t.waterY ? t.band(P[v * 3], P[v * 3 + 2]) : null   // M395 s0: the band tint (sRGB, like the ramp)
+      if (bq) { r += (bq[0] - r) * BAND_GROUND_MIX; g += (bq[1] - g) * BAND_GROUND_MIX; b += (bq[2] - b) * BAND_GROUND_MIX }
       const tint = (E?.[k] ? 1.12 : 1) * (y < t.waterY ? 1 : slopeShade(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]))   // edited ground reads a touch brighter, like the 2D view's tint
       const dk = t.voidDrop ? Math.min(1, t.voidDrop[k] / CLIFF_BLACK) : 0   // M408: a void pit's cliff fades to black with depth (wilds-scene chunkGeometry)
       if (dk > 0) { const f = Math.sqrt(dk); C[v * 3] = lin(r * tint) * (1 - f) + VOID_FLOOR.r * f; C[v * 3 + 1] = lin(g * tint) * (1 - f) + VOID_FLOOR.g * f; C[v * 3 + 2] = lin(b * tint) * (1 - f) + VOID_FLOOR.b * f; continue }
@@ -163,7 +168,7 @@ function TileMesh({ t, deltas, rev, tileRev, heightAt, onDown, onMoveP, grid }: 
       C[v * 3] = lin(r * tint); C[v * 3 + 1] = lin(g * tint); C[v * 3 + 2] = lin(b * tint)
     }
     col.needsUpdate = true
-  }, [geo, edited])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [geo, edited, t.band])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!grid) return
     const P = (geo.getAttribute('position') as THREE.BufferAttribute).array as Float32Array, V = t.voidV

@@ -2,6 +2,7 @@
 
 // The Wilds' scene: the biome-tinted tile, water, instanced trees and the waymark stones. Split out of page.tsx.
 
+import { bandColourAt, useBands, BAND_GROUND_MIX, type BandGrid } from './bands'   // M395 s0
 import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react'
 import * as THREE from 'three'
 import { BIOME, type Wilds, type BiomeId, type Tree } from './wilds'
@@ -40,7 +41,7 @@ function chunkPlan(W: Wilds): ChunkPlan[] {
   }
   return out
 }
-function chunkGeometry(W: Wilds, { i0, i1, j0, j1 }: ChunkPlan): THREE.BufferGeometry {
+function chunkGeometry(W: Wilds, { i0, i1, j0, j1 }: ChunkPlan, bands?: { g: BandGrid; off: { x: number; z: number } } | null): THREE.BufferGeometry {
   const { nx, cell, sizeX, sizeZ } = W.meta
   const hx = sizeX / 2, hz = sizeZ / 2
   const c = new THREE.Color(), cv = new THREE.Color(), dr = W.voidDrop
@@ -64,6 +65,7 @@ function chunkGeometry(W: Wilds, { i0, i1, j0, j1 }: ChunkPlan): THREE.BufferGeo
       else if (b === BIOME.rock) c.copy(P.rock)
       else if (b === BIOME.woods) c.copy(P.woods).lerp(P.woodsHi, n * 0.5)
       else c.copy(P.grass).lerp(P.grassHi, n * 0.45).lerp(P.gold, ((i * 3 + j) % 17) / 17 * 0.15)
+      if (bands && !isVoid && b !== BIOME.water) { const q = bandColourAt(bands.g, bands.off.x + (x0 + x1) / 2, bands.off.z + (z0 + z1) / 2); if (q) c.lerp(cv.setRGB(q[0], q[1], q[2], THREE.SRGBColorSpace), BAND_GROUND_MIX) }   // M395 s0 (?bands=1): the climate band's tint
       if (rim > 0) c.lerp(VOID_FLOOR, Math.min(RIM_DARK, rim * 1.8))
       const tri = tris[t]
       for (let k = 0; k < 9; k++) pos[o + k] = tri[k]
@@ -128,12 +130,14 @@ function Ground({ W, focus, off }: { W: Wilds; focus: Focus; off: { x: number; z
   const group = useRef<THREE.Group>(null)
   const built = useRef<(THREE.Mesh | null)[]>([])
   const matRef = useRef(mat); matRef.current = mat
+  const bandG = useBands()   // M395 s0: ?bands=1 tints the ground by climate band (null = off: the ground exactly as before)
+  const bandsRef = useRef<{ g: BandGrid; off: { x: number; z: number } } | null>(null); bandsRef.current = bandG ? { g: bandG, off } : null
   // build the nearest still-missing piece; false when none is left
   const buildNext = (lx: number, lz: number, any = false, build = GROUND_BUILD_R, drop = GROUND_DROP_R) => {
     let best = -1, bd = Infinity
     plan.forEach((k, i) => { if (built.current[i]) return; const d = Math.hypot(k.cx - lx, k.cz - lz); if (d < bd) { bd = d; best = i } })
     if (best < 0 || !group.current || (!any && groundReach(bd, plan[best].r, build, drop) !== 'build')) return false
-    const m = new THREE.Mesh(chunkGeometry(W, plan[best]), matRef.current)
+    const m = new THREE.Mesh(chunkGeometry(W, plan[best], bandsRef.current), matRef.current)
     built.current[best] = m; group.current.add(m)
     return true
   }
@@ -143,7 +147,7 @@ function Ground({ W, focus, off }: { W: Wilds; focus: Focus; off: { x: number; z
     const g = group.current
     return () => { for (const m of built.current) if (m) { g?.remove(m); m.geometry.dispose() } built.current = [] }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan])
+  }, [plan, bandG])
   useEffect(() => { for (const m of built.current) if (m) m.material = mat }, [mat])
   useEffect(() => {
     const f = () => { const q = focus.current, lx = q.x - off.x, lz = q.z - off.z; let n = 0; const R = drawROf(qualityTier()); plan.forEach((k, i) => { if (!built.current[i] && Math.hypot(k.cx - lx, k.cz - lz) - k.r < R) n++ }); return n }

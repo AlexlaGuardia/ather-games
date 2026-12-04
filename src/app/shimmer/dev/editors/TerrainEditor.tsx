@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { loadWilds, type WildsMeta } from '../../open/ather/wilds'
 import { loadIndex, makeWorld, zonesOf, tileOf, TILE_M, type WildsWorld } from '../../open/ather/wilds-world'
-import { WILDS_BASE, WILDS2_BASE, wilds2FromUrl } from '../../open/ather/wilds-base'   // M396 s1
+import { bandsFromUrl, bandColourAt, useBands } from '../../open/ather/bands'   // M395 s0
 import { loadNetwork, clearing, roadField, routeSettlementDraft } from '../../open/ather/network'
 import { makeVoids, type IndexLike } from '../../open/ather/wilds-voids'
 import { paintVoids, cellKey, cellOf, VCELL, type VoidEdits } from '../../open/ather/void-edits'
@@ -69,8 +69,8 @@ interface BSnap { draft: Layer; draftAt: number | null; index: Index; state: 'un
 // M83 s2a: which map. The Wilds = its exported tiles (pick one, the 3x3 ring parses); the Glade = ONE virtual tile sampled from
 // its ground function (world/glade-builder.ts), so everything below works on it unchanged.
 // M83 s3: the Nyx continent = virtual 1 km tiles cut from its one exported region (world/nyx-builder.ts), on the Wilds' tile grid.
-const MAP_NAME: Record<BuilderMap, string> = { wilds: 'the Wilds', glade: 'Moonwell Glade', nyx: 'Nyx continent', dash: 'Dash course', green: 'Home Green', wilds2: 'Ather v2' }   // M396 s1: 'Ather v2' = the new map (?wilds2=1), its own draft + live layer
-const LOAD_NAME: Record<BuilderMap, string> = { wilds: 'Wilds', glade: 'Glade', nyx: 'continent', dash: 'Dash course', green: 'trip home', wilds2: 'Ather v2' }
+const MAP_NAME: Record<BuilderMap, string> = { wilds: 'the Wilds', glade: 'Moonwell Glade', nyx: 'Nyx continent', dash: 'Dash course', green: 'Home Green' }
+const LOAD_NAME: Record<BuilderMap, string> = { wilds: 'Wilds', glade: 'Glade', nyx: 'continent', dash: 'Dash course', green: 'trip home' }
 // M260 s1: the Dash tent floor is a builder map like the Glade (world/dash-builder.ts: one virtual tile), every tool here works on
 // it; it adds the SPRAY CAN (dash-spray.tsx: M247's course layer) and the PLAY panel (DashPlayPanel: a test run from the race's cam)
 const DashPlayPanel = dynamic(() => import('./DashPlayPanel'), { ssr: false })
@@ -141,7 +141,7 @@ export default function TerrainEditor() {
   // read ?map= after mount (reading window in the state initialiser made the server render the Wilds and the client the Glade:
   // a hydration error, caught by builder-glade-check)
   const [map, setMap] = useState<BuilderMap | null>(null)
-  useEffect(() => { try { const q = new URLSearchParams(window.location.search).get('map'); setMap(isBuilderMap(q) ? q : wilds2FromUrl(window.location.search) ? 'wilds2' : 'wilds') } catch { setMap('wilds') } }, [])   // M272 s1b: every builder map opens from its link (the Green's was falling back to the Wilds)
+  useEffect(() => { try { const q = new URLSearchParams(window.location.search).get('map'); setMap(isBuilderMap(q) ? q : 'wilds') } catch { setMap('wilds') } }, [])   // M272 s1b: every builder map opens from its link (the Green's was falling back to the Wilds)
   const pick = (m: BuilderMap) => {
     setMap(m)
     try { const u = new URL(window.location.href); u.searchParams.set('map', m); window.history.replaceState(null, '', u) } catch { /* */ }
@@ -151,7 +151,13 @@ export default function TerrainEditor() {
 
 function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => void }) {
   const glade = map === 'glade', nyx = map === 'nyx', dash = map === 'dash', green = map === 'green'
-  const WBASE = map === 'wilds2' ? WILDS2_BASE : WILDS_BASE   // M396 s1: the tiled maps' root (the v2 map = public/open/wilds2; every Wilds path below reads it)
+  // M395 s0 (Alex 12-04: see the climate-band map before locking it): the Wilds with the 5 bands tinted (Fly ground + the whole-map
+  // overview, labels + the Glade / Brightstead / Lingston). Read after mount (hydration); 'Wilds bands' in the map row turns it on.
+  const [bandsOn, setBandsOn] = useState(false)
+  useEffect(() => { setBandsOn(map === 'wilds' && bandsFromUrl(window.location.search)) }, [map])
+  const bandG = useBands(bandsOn)
+  const bandFn = useMemo(() => (bandG ? (x: number, z: number) => bandColourAt(bandG, x, z) : undefined), [bandG])
+  const toggleBands = () => { try { const u = new URL(window.location.href); u.searchParams.set('map', 'wilds'); if (bandsOn) u.searchParams.delete('bands'); else u.searchParams.set('bands', '1'); window.location.assign(u.toString()) } catch { /* */ } }
   const canPaint = paintOn({ green, solo: glade || dash || green, nyx, dash })   // M367 s2: Paint on every comic-ground map (not the Dash floor)
   const solo = glade || dash || green, SOLO = dash ? DASH_LAYER_TILE : green ? GREEN_LAYER_TILE : GLADE_LAYER_TILE   // M260 s1: the one-virtual-tile maps (the Glade, the Dash floor; M272 s1b the home Green)
   const [status, setStatus] = useState(glade ? 'sampling the Glade…' : dash ? 'laying the Dash floor…' : green ? 'sampling the Green…' : nyx ? 'loading the continent…' : 'loading the Wilds index…')
@@ -297,7 +303,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       }).catch(err => setStatus(`failed to load: ${String(err)}`))
       return () => { dead = true }
     }
-    Promise.all([loadIndex(WBASE), loadNetwork(undefined, WBASE, false), builderCall(map)]).then(([idx, nw, b]) => {
+    Promise.all([loadIndex(), loadNetwork(undefined, undefined, false), builderCall('wilds')]).then(([idx, nw, b]) => {
       if (dead) return
       if (!b) { setStatus('could not read the builder draft (owner only)'); return }
       const layer = { edits: b.draft.tiles, water: b.draft.water, falls: b.draft.falls }
@@ -356,13 +362,13 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     const need = want.filter(n => !bases.current.has(n))
     if (need.length) setStatus(`parsing ${need.length} tile${need.length > 1 ? 's' : ''}…`)
     Promise.all(need.map(async n => {
-      const W = await loadWilds(n, WBASE, zonesOf(W0, n), W0.clear, W0.roads, W0.voids, null)
+      const W = await loadWilds(n, '/open/wilds', zonesOf(W0, n), W0.clear, W0.roads, W0.voids, null)
       const t = W0.byName.get(n)!
       bases.current.set(n, { meta: W.meta, tx: t.tx, ty: t.ty, ox: t.tx * TILE_M, oz: t.ty * TILE_M, h: W.h, voided: W.voided, voidDrop: W.voidDrop })   // M408: + the pit depth (Fly darkens the cliff, masks the sea)
     })).then(() => { if (!dead) { setStatus(''); setReady(true); setRev(r => r + 1) } })
       .catch(err => { if (!dead) setStatus(`parse failed: ${String(err)}`) })
     return () => { dead = true }
-  }, [tile, tiles, voidRev, WBASE])
+  }, [tile, tiles, voidRev])
 
   // ── M83 overview: every Wilds tile's raw heights, a few at a time (glade/nyx have theirs in memory already) ──
   useEffect(() => {
@@ -371,12 +377,12 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     const todo = tiles.map(t => t.name).filter(n => !rawRef.current.has(n))
     const worker = async () => {
       for (let n = todo.shift(); n && !dead; n = todo.shift()) {
-        try { const r = await fetch(`${WBASE}/${n}.bin`); if (r.ok) { rawRef.current.set(n, new Int16Array(await r.arrayBuffer())); if (!dead) setRawN(c => c + 1) } } catch { /* drawn when opened */ }
+        try { const r = await fetch(`/open/wilds/${n}.bin`); if (r.ok) { rawRef.current.set(n, new Int16Array(await r.arrayBuffer())); if (!dead) setRawN(c => c + 1) } } catch { /* drawn when opened */ }
       }
     }
     for (let i = 0; i < 6; i++) worker()
     return () => { dead = true }
-  }, [tiles, glade, nyx, WBASE])
+  }, [tiles, glade, nyx])
   const ovTiles = useMemo((): OvTile[] => solo ? [{ name: SOLO, tx: 0, ty: 0 }] : tiles, [solo, SOLO, tiles])
   const ovSource = useCallback((t: OvTile): OvSource | null => {
     const B = bases.current.get(t.name)
@@ -910,7 +916,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             </div>
           )}
           {/* the 3x3 ring only: bases caches every tile opened this session (builder-fly-check saw 18 meshes after two tiles) */}
-          <BuilderFly tiles={[...bases.current.entries()].filter(([, b]) => Math.abs(b.tx - B.tx) <= 1 && Math.abs(b.ty - B.ty) <= 1).map(([name, b]): FlyTile => ({ name, ox: b.ox, oz: b.oz, nx: b.meta.nx, nz: b.meta.nz, cell: b.meta.cell, sizeX: b.meta.sizeX, sizeZ: b.meta.sizeZ, h: b.h, waterY: b.meta.waterY, voidV: b.voidV, noSea: solo, full: solo, sand: dash, wilds: !solo && !nyx, voidDrop: b.voidDrop, voided: b.voided }))}
+          <BuilderFly tiles={[...bases.current.entries()].filter(([, b]) => Math.abs(b.tx - B.tx) <= 1 && Math.abs(b.ty - B.ty) <= 1).map(([name, b]): FlyTile => ({ name, ox: b.ox, oz: b.oz, nx: b.meta.nx, nz: b.meta.nz, cell: b.meta.cell, sizeX: b.meta.sizeX, sizeZ: b.meta.sizeZ, h: b.h, waterY: b.meta.waterY, voidV: b.voidV, noSea: solo, full: solo, sand: dash, wilds: !solo && !nyx, voidDrop: b.voidDrop, voided: b.voided, band: bandFn }))}
             deltas={n => (dashSwim && n === DASH_LAYER_TILE ? dashSwim.ground ?? undefined : edits.current[n])} rev={rev + swimN.current * 100000} tileRev={tileRev} heightAt={heightAt} radius={radius} focus={glade ? GLADE_FOCUS : { x: B.ox, z: B.oz }}
             onBegin={beginAt} onMove={moveAt} onEnd={endStroke} lockLook={lockLook} onLock={setLocked} overlay={flyOv} parts={flyParts} pool={glade}
             place={canPlace ? place.api : undefined} placing={placing} fixed={glade}
@@ -974,7 +980,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         <div>
           <div className={label}>Map</div>
           <div className="flex flex-wrap gap-1">
-            {(['wilds', 'wilds2', 'glade', 'nyx', 'dash', 'green'] as const).map(m => <button key={m} className={`${btn} ${map === m ? on : off}`} onClick={() => map !== m && onMap(m)} data-testid={`map-${m}`}>{MAP_NAME[m]}</button>)}
+            {(['wilds', 'glade', 'nyx', 'dash', 'green'] as const).map(m => <button key={m} className={`${btn} ${map === m && !(m === 'wilds' && bandsOn) ? on : off}`} onClick={() => (map !== m ? onMap(m) : m === 'wilds' && bandsOn ? toggleBands() : undefined)} data-testid={`map-${m}`}>{MAP_NAME[m]}</button>)}
+            <button className={`${btn} ${bandsOn ? on : off}`} onClick={() => !bandsOn && toggleBands()} data-testid="map-bands" title="The Wilds with the 5 climate bands tinted (look only, M395)">Wilds bands</button>
           </div>
         </div>
         <div>
@@ -1132,7 +1139,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         {(solo ? ready : tiles.length > 0) && <BuilderOverview tiles={ovTiles} tile={tile} onPick={n => n !== tile && setTile(n)} source={ovSource}
           edits={n => edits.current[n]} waterY={glade ? GLADE_WATER_Y : dash ? DASH_WATER_Y : green ? GREEN_WATER_Y : nyx ? NYX_WATER_Y : 0} rev={rev + rawN} tint={showEdits} sand={dash}
           overlay={showOv ? { data: ovAll, c0: glade ? GLADE_TILE_CENTER : dash ? DASH_TILE_CENTER : green ? GREEN_TILE_CENTER : { x: 0, z: 0 }, tileM: glade ? GLADE_SIZE : dash ? DASH_SIZE : green ? GREEN_SIZE : nyx ? NYX_TILE_M : TILE_M } : undefined}
-          px={solo ? 128 : 32} maxW={248} note={!solo && !nyx && rawN < tiles.length ? `loading tiles ${rawN}/${tiles.length}…` : undefined} />}
+          bands={bandG ?? undefined} px={solo ? 128 : 32} maxW={bandG ? 520 : 248} note={!solo && !nyx && rawN < tiles.length ? `loading tiles ${rawN}/${tiles.length}…` : undefined} />}
         {dash && ready && <DashPlayPanel course={dashCourse.course} shape={dashShape} ground={heightAt} rev={rev} props={propList}
           pools={{ ground: edits.current[DASH_LAYER_TILE] ?? null, water: (edits.current[wkey(DASH_LAYER_TILE)] as WaterMap | undefined) ?? null }} />}
       </div>

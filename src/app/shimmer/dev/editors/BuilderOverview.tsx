@@ -5,6 +5,8 @@
 // after each stroke / undo (rev), not per brush tick. Pure half: builder-overview.ts.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { POI_COLOR, ROAD_COLOR, OVERVIEW_MINOR, overviewLabels, overviewLabelText, type Overlay } from './builder-pois'
+import { BAND_IDS, BAND_LABEL, BAND_PLACES, BAND_MAP_ALPHA, bandsDataURL, type BandGrid } from '../../open/ather/bands'   // M395 s0
+import { TILE_M } from '../../open/ather/wilds-world'
 import { overviewLayout, overviewHeights, overviewRGBA, tileAtPixel, tileBox, type OvTile, type OvSource } from './builder-overview'
 
 export interface OverviewProps {
@@ -24,9 +26,11 @@ export interface OverviewProps {
   note?: string
   /** M105: the POI + roads overlay in world coords. `c0` = the world centre of tile (0, 0), `tileM` = a tile's side (m) */
   overlay?: { data: Overlay; c0: { x: number; z: number }; tileM: number }
+  /** M395 s0: the Wilds' climate bands over the map (world coords; the Wilds' tile (0, 0) is centred on the origin) */
+  bands?: BandGrid
 }
 
-export default function BuilderOverview({ tiles, tile, onPick, source, edits, waterY, rev, px = 32, tint = true, maxW = 520, note, overlay, sand = false }: OverviewProps) {
+export default function BuilderOverview({ tiles, tile, onPick, source, edits, waterY, rev, px = 32, tint = true, maxW = 520, note, overlay, sand = false, bands }: OverviewProps) {
   const cv = useRef<HTMLCanvasElement>(null)
   const L = useMemo(() => overviewLayout(tiles, px), [tiles, px])
   const [hover, setHover] = useState<OvTile | null>(null)
@@ -86,6 +90,22 @@ export default function BuilderOverview({ tiles, tile, onPick, source, edits, wa
           {hb && <rect x={hb.x} y={hb.y} width={hb.w} height={hb.h} fill="white" fillOpacity={0.12} stroke="white" strokeOpacity={0.6} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />}
           {box && <rect x={box.x} y={box.y} width={box.w} height={box.h} fill="#fbbf24" fillOpacity={0.12} stroke="#fbbf24" strokeWidth={2.5} vectorEffect="non-scaling-stroke" data-testid="overview-lit" />}
         </svg>
+        {bands && (() => {
+          // M395 s0: one pixel a 64 m cell, stretched over the cells' world box; labels = plain directions; the three places
+          const T = TILE_M, X0 = (L.tx0 - 0.5) * T, Z0 = (L.ty0 - 0.5) * T, W = L.cols * T, H = L.rows * T, f = W / 12000
+          return (
+            <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox={`${X0} ${Z0} ${W} ${H}`} preserveAspectRatio="none" data-testid="ov-bands">
+              <image href={bandsDataURL(bands)} x={bands.x0} y={bands.z0} width={bands.nx * bands.cell} height={bands.nz * bands.cell} preserveAspectRatio="none" opacity={BAND_MAP_ALPHA + 0.1} style={{ imageRendering: 'pixelated' }} />
+              {BAND_IDS.map(b => { const p = bands.labels[b]; return p ? <text key={b} x={p[0]} y={p[1]} data-band={b} textAnchor="middle" fontSize={300 * f} fontWeight={800} fill="#fff" stroke="#000" strokeWidth={50 * f} paintOrder="stroke" fontFamily="ui-sans-serif, system-ui">{BAND_LABEL[b]}</text> : null })}
+              {BAND_PLACES.map((p, k) => (
+                <g key={p.id} data-band-place={p.id}>
+                  <circle cx={p.x} cy={p.z} r={70 * f} fill="#ffe07a" stroke="#1a1410" strokeWidth={18 * f} />
+                  <text x={p.x + 100 * f} y={p.z + (k === 1 ? 220 : -90) * f} fontSize={180 * f} fontWeight={700} fill="#fff" stroke="#000" strokeWidth={36 * f} paintOrder="stroke" fontFamily="ui-sans-serif, system-ui">{p.name}</text>
+                </g>
+              ))}
+            </svg>
+          )
+        })()}
         {overlay && (() => {
           // world coords straight in: the box is the tile grid's extent, so a marker sits where the game puts it
           const T = overlay.tileM, X0 = overlay.c0.x + (L.tx0 - 0.5) * T, Z0 = overlay.c0.z + (L.ty0 - 0.5) * T, W = L.cols * T, H = L.rows * T

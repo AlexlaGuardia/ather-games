@@ -8,6 +8,7 @@ import { useEffect, useRef } from 'react'
 import { useMountSound } from '../shared/ui-sounds'   // M339
 import { tileCentreWorld, type Wilds } from './wilds'
 import { atherPlate } from './plate'
+import { useBands, BAND_IDS, BAND_LABEL, BAND_PLACES, type BandGrid } from './bands'   // M395 s0
 import { composeTilePicture, mapSettlementsRev, getMapSettlements, type Region } from './tile-picture'
 import { AREA_STATES, STATE_LOOK, STATE_WORD } from './spread-map'   // M70 s2, M121 s2
 import { TILE_M, type WildsWorld } from './wilds-world'
@@ -55,6 +56,7 @@ export function AreaView({ world, regionsByTile, cx, cz, fog, tileOff, waymarks 
   // M236 s2: each tile's picture is kept while its inputs are the same (same regions array, fog + rev, waymarks, plate), so a
   // change on one tile (Greg's ripple, a zone turning) recomposes that tile only
   const tiles = useRef(new Map<string, { c: HTMLCanvasElement; key: unknown[] }>())
+  const bandG = useBands()   // M395 s0 (?bands=1): the tiles tint by band (tile-picture.ts); labels + places drawn over (null = off)
   useEffect(() => {
     const c = ref.current; if (!c) return
     const PER = 500; c.width = PER * 3; c.height = PER * 3
@@ -64,7 +66,7 @@ export function AreaView({ world, regionsByTile, cx, cz, fog, tileOff, waymarks 
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const t = world.at(tx0 + dx, ty0 + dy), W = t && world.loaded.get(t.name)
       if (!t || !W) continue
-      const regions = regionsByTile.get(t.name) ?? [], key = [W, regions, fog, fog?.rev, tileOff.x, tileOff.z, waymarks, mapSettlementsRev()]
+      const regions = regionsByTile.get(t.name) ?? [], key = [W, regions, fog, fog?.rev, tileOff.x, tileOff.z, waymarks, mapSettlementsRev(), bandG]
       let e = tiles.current.get(t.name)
       if (!e || e.key.length !== key.length || e.key.some((v, i) => v !== key[i])) {
         const tmp = e?.c ?? document.createElement('canvas')
@@ -74,7 +76,7 @@ export function AreaView({ world, regionsByTile, cx, cz, fog, tileOff, waymarks 
       keep.add(t.name); ctx.drawImage(e.c, (dx + 1) * PER, (dy + 1) * PER)
     }
     for (const k of [...tiles.current.keys()]) if (!keep.has(k)) tiles.current.delete(k)
-  }, [world, regionsByTile, cx, cz, fog, fog?.rev, tileOff, waymarks])
+  }, [world, regionsByTile, cx, cz, fog, fog?.rev, tileOff, waymarks, bandG])
   // M235 s2: over the picture, the zones lost (void, outlined) and the one under threat (pulses), in world metres
   const tx0 = Math.round(cx / TILE_M), ty0 = Math.round(cz / TILE_M)
   const marks = [...regionsByTile].flatMap(([name, rs]) => { const t = world.byName.get(name); return t && Math.abs(t.tx - tx0) <= 1 && Math.abs(t.ty - ty0) <= 1 ? rs.filter(r => r.threat || r.state === 'lost').map(r => ({ ...r, key: `${name}|${r.id}|${r.poly[0]?.x}`, pts: r.poly.map(p => `${p.x + t.tx * TILE_M},${p.z + t.ty * TILE_M}`).join(' ') })) : [] })
@@ -91,7 +93,25 @@ export function AreaView({ world, regionsByTile, cx, cz, fog, tileOff, waymarks 
           ))}
         </svg>
       )}
+      {bandG && <BandMarks g={bandG} x0={(tx0 - 1.5) * TILE_M} z0={(ty0 - 1.5) * TILE_M} span={3 * TILE_M} />}
     </div>
+  )
+}
+
+/** M395 s0 (?bands=1): the band labels (plain directions) and the three places, over the fold map, in world metres */
+function BandMarks({ g, x0, z0, span }: { g: BandGrid; x0: number; z0: number; span: number }) {
+  const inView = (x: number, z: number) => x >= x0 && x <= x0 + span && z >= z0 && z <= z0 + span
+  const f = span / 3000
+  return (
+    <svg viewBox={`${x0} ${z0} ${span} ${span}`} preserveAspectRatio="none" data-bands-map style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
+      {BAND_IDS.map(b => { const p = g.labels[b]; return p && inView(p[0], p[1]) ? <text key={b} x={p[0]} y={p[1]} data-band={b} textAnchor="middle" fontSize={110 * f} fontWeight={800} fill="#fff" stroke="#000" strokeWidth={22 * f} paintOrder="stroke" fontFamily="ui-sans-serif, system-ui">{BAND_LABEL[b]}</text> : null })}
+      {BAND_PLACES.map((p, k) => inView(p.x, p.z) && (
+        <g key={p.id} data-band-place={p.id}>
+          <circle cx={p.x} cy={p.z} r={26 * f} fill="#ffe07a" stroke="#1a1410" strokeWidth={8 * f} />
+          <text x={p.x + 36 * f} y={p.z + (k === 1 ? 70 : -30) * f} fontSize={64 * f} fontWeight={700} fill="#fff" stroke="#000" strokeWidth={14 * f} paintOrder="stroke" fontFamily="ui-sans-serif, system-ui">{p.name}</text>
+        </g>
+      ))}
+    </svg>
   )
 }
 
