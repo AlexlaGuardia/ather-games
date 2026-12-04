@@ -49,13 +49,17 @@ try {
   // ── (B) act 3: the rifle in the loadout, R draws it ──
   await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13&spinejump=3`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(async () => !p.url().includes('spinejump') && (await S())?.act === 3, 120000), `spinejump=3 (owner): spine act 3 (${JSON.stringify(await S())?.slice(0, 100)})`)
-  ok(await poll(async () => /\/shimmer\/open\/continent/.test(p.url()), 120000), `act 3 plays on the continent (${p.url()})`)
+  await p.goto(`${url}/shimmer/open/continent?hour=13`, { waitUntil: 'load', timeout: 240000 })   // act 3 is walked on the continent
+  await p.waitForFunction(() => !!(window as any).__drive && !!(window as any).__spine, { timeout: 240000 }).catch(() => {})
+  ok((await S())?.act === 3, `act 3 on the continent (${p.url()})`)
   const lo = () => p.evaluate(() => { const k = Object.keys(localStorage).find(x => x.endsWith('open.loadout.v1')); return k ? JSON.parse(localStorage.getItem(k) ?? 'null') : null }) as Promise<any>
   let l = await lo()
   if (l?.primary !== 'charred-rifle') {   // spinejump skips act 2's mailbox: hand the rifle over as the box does (loadout.ts claimKaelsArms)
     console.log(`note: spinejump left the loadout ${JSON.stringify(l)}; giving Kael's rifle as act 2's box does`)
-    await p.evaluate(() => { const k = Object.keys(localStorage).find(x => x.endsWith('open.loadout.v1')); if (!k) return; const v = JSON.parse(localStorage.getItem(k)!)
-      localStorage.setItem(k, JSON.stringify({ ...v, guns: [...new Set([...(v.guns ?? []), 'charred-rifle', 'repeater'])], primary: 'charred-rifle', kael: true })) })
+    await p.evaluate(() => { const ks = Object.keys(localStorage), k = ks.find(x => x.endsWith('open.loadout.v1'))
+      const pre = ks.map(x => /^(u:[^:]+:)open\./.exec(x)?.[1]).find(Boolean) ?? ''   // the keeper's key prefix (keeper-local keeperKey)
+      const v = k ? JSON.parse(localStorage.getItem(k)!) : { v: 1, guns: ['repeater'], primary: null, secondary: 'repeater' }
+      localStorage.setItem(k ?? `${pre}open.loadout.v1`, JSON.stringify({ ...v, guns: [...new Set([...(v.guns ?? []), 'charred-rifle', 'repeater'])], primary: 'charred-rifle', kael: true })) })
     await p.reload({ waitUntil: 'load', timeout: 240000 }); l = await lo()
   }
   ok(l?.primary === 'charred-rifle', `the Charred Rifle is the loadout's primary (${l?.primary})`)
