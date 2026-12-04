@@ -382,3 +382,4 @@
 - 12-04 10:39 Alex: if nothing else, look at the arcade to improve Mana'nana -> M416
 - 12-04 10:40 Alex: each arcade game becomes a cabinet the player can purchase or win in Ather -> arcade work counts as Ather work (M416 note)
 - 12-04 10:44 Alex: M134 looks good; milestones in Mining and Forestry that improve edge durability -> M417
+- 12-04 10:51 Alex: Mana'nana on phone, bigger grid so the orbs don't look so small -> M416 #13 (s2)
