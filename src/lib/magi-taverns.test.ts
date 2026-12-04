@@ -3,7 +3,7 @@
 import { readFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { TAVERNS, getTavern, tavernsFor, tavernSeat, tavernOfTable, tavernLabel, lockedLine } from './magi-taverns'
+import { TAVERNS, getTavern, tavernsFor, tavernSeat, tavernOfTable, tavernLabel, lockedLine, tavernRoom, tavernOfRoom, sharedTavernTableId, TAVERN_LINES, tavernLine, tavernMid } from './magi-taverns'
 import { STAKES } from './purse-rules'
 import { _openAt, upsertGoogleAccount } from './accounts/db'
 import * as P from './accounts/purse'
@@ -22,9 +22,12 @@ ok(TAVERNS.filter(t => t.placeholder).every(t => tavernLabel(t) === `${t.town} t
 // the canon names + towns are read from the canon files, word for word
 {
   let canon = ''
-  try { canon = readFileSync('/root/athernyx/CANON/CANON_GAPS.md', 'utf8') + readFileSync('/root/athernyx/CANON/world/locations.md', 'utf8') } catch { /* canon repo absent: skip */ }
+  try { canon = readFileSync('/root/athernyx/CANON/CANON_GAPS.md', 'utf8') + readFileSync('/root/athernyx/CANON/world/locations.md', 'utf8') + readFileSync('/root/athernyx/CANON/glossary.md', 'utf8') } catch { /* canon repo absent: skip */ }
   if (canon) {
     ok(/Ashfeld's Magi tavern = the FALLEN CAP/.test(canon), 'canon rules the Fallen Cap as Ashfeld\'s Magi tavern')
+    ok(/Gale Haven's Magi tavern = the Slack Sail/.test(canon) && getTavern('gale-haven')?.name === 'The Slack Sail', '★ canon: Gale Haven = the Slack Sail, word for word')
+    ok(/Michivile's = the Mooring Post/.test(canon) && getTavern('michivile')?.name === 'The Mooring Post', '★ canon: Michivile = the Mooring Post, word for word')
+    ok(/\| \*\*Slack Sail, the\*\* \| Gale Haven's Magi tavern/.test(canon) && /\| \*\*Mooring Post, the\*\* \| Michivile's Magi tavern/.test(canon), 'glossary carries both')
     ok(TAVERNS.every(t => canon.includes(t.town)), 'every tavern town is a canon town, canon spelling')
     ok(TAVERNS.filter(t => t.name).every(t => canon.toLowerCase().includes(t.name!.toLowerCase().replace(/^the /, ''))), 'every named tavern is a canon name')
   }
@@ -57,7 +60,7 @@ ok(TAVERNS.every((t, i) => i === 0 || t.unlockGames > TAVERNS[i - 1].unlockGames
   ok(!tavernSeat('nowhere', 99, 0, 'n').ok, 'no such tavern refused')
   const locked = tavernSeat('gale-haven', 2, 10, 'n')
   ok(!locked.ok && locked.error === lockedLine(TAVERNS[1], 2), '★ a locked tavern refuses with the hidden line')
-  ok(!locked.ok && /still hidden/.test(locked.error) && locked.error.includes(`Finish ${TAVERNS[1].unlockGames - 2} more games`), 'the refusal says how many games are left')
+  ok(!locked.ok && /still hidden/.test(locked.error) && locked.error.includes(`Play ${TAVERNS[1].unlockGames - 2} more games`), 'the refusal says how many games are left')
   ok(lockedLine(TAVERNS[1], TAVERNS[1].unlockGames - 1).includes('1 more game of'), 'singular: 1 more game')
 }
 
@@ -85,5 +88,58 @@ ok(TAVERNS.every((t, i) => i === 0 || t.unlockGames > TAVERNS[i - 1].unlockGames
   try { unlinkSync(path) } catch { /* fine */ }
 }
 
+// ── s2: the shared room gate (the quick-match route's check) ──
+{
+  const fc = tavernRoom('fallen-cap', 0, 10)
+  ok(fc.ok && fc.room === 'tav:fallen-cap:10', '★ the Fallen Cap room opens at 0 games, keyed by tier')
+  const fc0 = tavernRoom('fallen-cap', 0, 0)
+  ok(fc0.ok && fc.ok && fc0.room !== fc.room, 'two tiers = two rooms')
+  const hid = tavernRoom('michivile', 14, 50)
+  ok(!hid.ok && hid.status === 403 && /still hidden/.test(hid.error), '★ unlock still enforced at the room: a hidden tavern is 403')
+  const hid2 = tavernRoom('michivile', 14, 999)
+  ok(!hid2.ok && hid2.status === 403, 'hidden beats a bad stake (never leaks which buy-ins it takes)')
+  const open = tavernRoom('michivile', 15, 50)
+  ok(open.ok, 'Michivile room opens at 15 games')
+  const bad = tavernRoom('fallen-cap', 99, 100)
+  ok(!bad.ok && bad.status === 400 && /does not take that buy-in/.test(bad.error), 'a buy-in the tavern does not take = 400')
+  ok(!tavernRoom('nowhere', 99, 0).ok, 'unknown tavern refused')
+  const back = tavernOfRoom('tav:gale-haven:50')
+  ok(back?.tavern.id === 'gale-haven' && back.stake === 50 && tavernOfRoom('quick') === null, 'room key reads back')
+  const id = sharedTavernTableId(getTavern('gale-haven')!, 'QMAB12CD34', 3)
+  ok(id === 'tav-gale-haven-QMAB12CD34g3' && tavernOfTable(id)?.id === 'gale-haven', '★ shared table id = tavern + code + deal, read back by the purse gate')
+  ok(sharedTavernTableId(getTavern('fallen-cap')!, 'X', 0) !== sharedTavernTableId(getTavern('fallen-cap')!, 'X', 1), 'one buy-in per deal')
+}
+
+
+// the SIGNED batch's MAIN column, by line id (lark 12-03m, Alex 12-03: MAIN as is)
+function batchMain(): Record<string, string> | null {
+  let md = ''
+  try { md = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-03m.md', 'utf8') } catch { return null }
+  const out: Record<string, string> = {}
+  for (const line of md.split('\n')) {
+    const m = /^\| `([a-z]+\.[a-z]+)` \|([^|]*)\|([^|]*)\|([^|]*)\|/.exec(line)
+    if (m) out[m[1]] = m[4].trim()
+  }
+  return /SIGNED by Alex/.test(md) ? out : null
+}
+
+// ── the signed words (lark 12-03m MAIN), word for word, + the build notes (singular at 1, 'The' starts a sentence) ──
+{
+  const main = batchMain()
+  if (main) {
+    const keys = Object.keys(TAVERN_LINES) as (keyof typeof TAVERN_LINES)[]
+    ok(keys.length === 7 && keys.every(k => main[k] === TAVERN_LINES[k]), '★ every tavern line = the signed MAIN, word for word')
+    ok(main['tavern.hidden'] === '{tavern} is still hidden. Play {n} more games of Magi to find it.', 'tavern.hidden is the Play line')
+  } else console.log('  (canon batch absent: word-for-word check skipped)')
+  const ss = getTavern('gale-haven')!, mp = getTavern('michivile')!
+  ok(lockedLine(ss, 4) === 'The Slack Sail is still hidden. Play 1 more game of Magi to find it.', '★ hidden line: capital The + singular at 1')
+  ok(lockedLine(mp, 0) === 'The Mooring Post is still hidden. Play 15 more games of Magi to find it.', 'hidden line plural')
+  ok(tavernLine('tavern.sit', { tavern: tavernMid(ss) }) === 'Sit down at the Slack Sail', '★ sit: lower-case the mid-line')
+  ok(tavernLine('tavern.locked', { n: 1 }) === 'Locked · 1 more game' && tavernLine('tavern.locked', { n: 3 }) === 'Locked · 3 more games', 'locked badge singular/plural')
+  ok(tavernLine('tavern.played', { n: 1 }) === '1 game played' && tavernLine('tavern.played', { n: 0 }) === '0 games played', 'played line singular/plural')
+  const r = tavernSeat('fallen-cap', 0, 100, 'x')
+  ok(!r.ok && r.error === 'The Fallen Cap does not take that buy-in.', 'buy-in refusal = tavern.buyin')
+  ok(tavernLabel(ss) === 'The Slack Sail' && tavernLabel(mp) === 'The Mooring Post', 'tile names = canon')
+}
 console.log(`\nmagi-taverns: ${passes} passed, ${failures} failed`)
 if (failures) process.exit(1)

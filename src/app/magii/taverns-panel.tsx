@@ -1,14 +1,14 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { tavernsFor, lockedLine, getTavern, type TavernView } from '@/lib/magi-taverns'
+import { tavernsFor, lockedLine, getTavern, tavernLine, tavernMid, type TavernView } from '@/lib/magi-taverns'
 
 // MAGI TAVERNS (BETA M392 s1). The lobby's tavern list: each tavern a named room with its table and its buy-ins, found by
 // playing (lib/magi-taverns.ts = the one unlock rule; the server purse refuses a hidden tavern's buy-in). Signed in, the games
 // count is the server's (/api/magi/tavern); signed out, the card save's gamesPlayed.
-// Player-read words: "The Fallen Cap" is canon (Ashfeld, RULED 12-03). Everything else is a plain UI label, placeholders for
-// @lark: "Taverns", "<town> tavern" (a placeholder name until Magii names it), "Locked", "Found", "Sit down at {tavern}",
-// "{n} games played", the hidden line in lockedLine().
+// Player-read words: the tavern names are canon (RULED 12-03, athernyx e035880); every label is the SIGNED lark batch 12-03m
+// MAIN (TAVERN_LINES in lib/magi-taverns.ts, by line id). Still unsigned here: the stake chips ('Free' / '⬡ n'), 'Buy-in'.
+// s2: Sit down = wait in the tavern's SHARED room (same tavern + buy-in = same table; see app/magii/lib/quick-match.ts).
 
 export function TavernsPanel({ real, localGames, busy, refusal, onSit }: {
   real: boolean
@@ -47,8 +47,8 @@ export function TavernsPanel({ real, localGames, busy, refusal, onSit }: {
   return (
     <div className="bg-black/20 rounded-xl p-3 sm:p-4 border border-white/5 mb-4 text-left" data-magi-taverns>
       <div className="flex items-baseline justify-between mb-2">
-        <p className="font-display font-semibold text-text text-sm">Taverns</p>
-        <p className="text-[10px] font-display text-text-faint/60" data-tavern-games={games}>{games} {games === 1 ? 'game' : 'games'} played</p>
+        <p className="font-display font-semibold text-text text-sm">{tavernLine('tavern.title')}</p>
+        <p className="text-[10px] font-display text-text-faint/60" data-tavern-games={games}>{tavernLine('tavern.played', { n: games })}</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         {taverns.map(t => {
@@ -60,17 +60,19 @@ export function TavernsPanel({ real, localGames, busy, refusal, onSit }: {
               style={chosen ? { borderColor: t.accent } : undefined}>
               <div className="flex items-center gap-1.5 mb-1">
                 <span className="w-2 h-2 rounded-full shrink-0" style={{ background: t.open ? t.accent : '#555' }} />
-                <span className="font-display text-[12px] font-semibold text-text leading-tight">{t.open ? t.label : `${t.town} tavern`}</span>
+                <span className="font-display text-[12px] font-semibold text-text leading-tight">{t.label}</span>
               </div>
               <p className="text-[10px] text-text-faint leading-snug mb-1.5">{t.town}</p>
               {t.open
-                ? <span className="text-[10px] font-display text-text-dim">Found · {t.stakes.map(s => (s === 0 ? 'Free' : `⬡ ${s}`)).join(' / ')}</span>
-                : <span className="text-[10px] font-display text-red-400/70" data-tavern-locked>Locked · {t.gamesLeft} more {t.gamesLeft === 1 ? 'game' : 'games'}</span>}
+                ? <span className="text-[10px] font-display text-text-dim">{tavernLine('tavern.found')} · {t.stakes.map(s => (s === 0 ? 'Free' : `⬡ ${s}`)).join(' / ')}</span>
+                : <span className="text-[10px] font-display text-red-400/70" data-tavern-locked>{tavernLine('tavern.locked', { n: t.gamesLeft })}</span>}
             </button>
           )
         })}
       </div>
       {lockedNote && <p className="text-[11px] text-red-400/70 font-display mt-2" data-tavern-refused>{lockedNote}</p>}
+      {/* s2: the line's refusal (server: hidden tavern / wrong buy-in) lands after the panel remounts with no room open */}
+      {!pick && !lockedNote && refusal && <p className="text-[11px] text-red-400/70 font-display mt-2" data-tavern-seat-refused>{refusal}</p>}
       {pick && (() => {
         const t = taverns.find(x => x.id === pick)
         if (!t || !t.open) return null
@@ -89,7 +91,7 @@ export function TavernsPanel({ real, localGames, busy, refusal, onSit }: {
             <button disabled={busy} onClick={() => onSit(t.id, st, games)} data-tavern-sit={t.id}
               className="w-full sm:w-auto px-6 py-2.5 rounded-lg text-black font-display font-semibold text-base hover:brightness-110 transition-all disabled:opacity-50"
               style={{ background: t.accent }}>
-              Sit down at {t.label}
+              {tavernLine('tavern.sit', { tavern: tavernMid(getTavern(t.id)!) })}
             </button>
             {refusal && <p className="text-[11px] text-red-400/70 font-display" data-tavern-seat-refused>{refusal}</p>}
           </div>

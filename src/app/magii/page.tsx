@@ -16,8 +16,9 @@ import {
 } from './lib/engine'
 import { useTable, reduceMove, tableSeats, type TableMove } from './lib/table'
 import { useQuickMatch } from './lib/quick-client'
+import { QM_LINES } from './lib/quick-match'
 import { TavernsPanel } from './taverns-panel'
-import { tavernSeat, tavernLabel, type Tavern } from '@/lib/magi-taverns'
+import { tavernSeat, tavernLabel, sharedTavernTableId, type Tavern } from '@/lib/magi-taverns'
 import { chooseDrawAction, chooseDiscardAction, shouldCallMagii, getNPCDifficulty } from './lib/npc'
 import { getMagiiAudio, type SoundName } from './lib/audio'
 import { getHubAudio } from '@/lib/hub-audio'
@@ -74,8 +75,10 @@ export default function MagiiPage() {
   const [buyInNote, setBuyInNote] = useState(false)
   const tableIdRef = useRef<string | null>(null)
   const stakeRef = useRef(0)
-  // M392: the tavern this solo table sits in (null = the main table); Play Again stays in the room
+  // M392: the tavern this table sits in (null = the main table). s2: a tavern table is SHARED: the quick-match line has
+  // one room per tavern + buy-in, so players at the same tavern and tier sit together (regulars fill after the wait).
   const [tavernAt, setTavernAt] = useState<Tavern | null>(null)
+  const tavernPaidRef = useRef<string | null>(null)
   const [tavernNote, setTavernNote] = useState<string | null>(null)
   const [tavernBusy, setTavernBusy] = useState(false)
 
@@ -113,8 +116,9 @@ export default function MagiiPage() {
   // probe for the m391 check: which table, which chair, how many real players
   useEffect(() => {
     (window as unknown as { __magiTable?: unknown }).__magiTable = tableCode === null ? null
-      : { code: tableCode, seat: table.seat, players: table.roster.filter(r => r.occupied).length, dealer: table.dealer }
-  }, [tableCode, table.seat, table.roster, table.dealer])
+      : { code: tableCode, seat: table.seat, players: table.roster.filter(r => r.occupied).length, dealer: table.dealer,
+          tavern: tavernAt?.id ?? null, stake: tavernAt ? stakeRef.current : null, room: quick.room ? `${quick.room.tavern}:${quick.room.stake}` : null }
+  }, [tableCode, table.seat, table.roster, table.dealer, tavernAt, quick.room])
   const mySeat = netMode ? table.seat : 0
 
   // Who is in which chair. Rebuilt from the roster, so a friend arriving or dropping shows
@@ -173,7 +177,7 @@ export default function MagiiPage() {
   // four chairs is the design. Drop back to the start screen and say so.
   const [tableFullNote, setTableFullNote] = useState(false)
   useEffect(() => {
-    if (table.full) { setTableCode(null); setNet(null); setTableFullNote(true); if (quick.ticket !== null) quick.release() }
+    if (table.full) { setTableCode(null); setNet(null); setTableFullNote(true); setTavernAt(null); if (quick.ticket !== null) quick.release() }
   }, [table.full])
 
   useEffect(() => {
@@ -241,22 +245,34 @@ export default function MagiiPage() {
     }
   }, [wallet.loading, wallet.real, statsReady, wallet.marks, isSignedIn, save])
 
-  /** M392: sit at a tavern's table. The rule (found? that stake?) is lib/magi-taverns.ts; the server purse checks it again. */
+  /** M392: sit at a tavern's table. The rule (found? that stake?) is lib/magi-taverns.ts; the server checks it again at the
+   *  line (/api/magi/quick refuses a hidden tavern / a buy-in it does not take) and at the purse (buyIn, per deal).
+   *  s2: the tavern is a SHARED room: this joins the quick-match line for that tavern + buy-in. */
   async function sitTavern(tavernId: string, st: number, games: number) {
     setTavernNote(null)
-    const entry0 = getCollectionEntry(owned.includes(selectedId) ? selectedId : 'tavern')
-    const pre = startPlaying(initGame(myDeck?.list ?? entry0.collection))
-    const seat = tavernSeat(tavernId, games, st, `${String(pre.seed).slice(0, 30)}${Date.now().toString(36)}`)
+    const seat = tavernSeat(tavernId, games, st, 'room')
     if (!seat.ok) { setTavernNote(seat.error); getMagiiAudio().play('button-click'); return }
-    setTavernBusy(true)
-    const paid = await wallet.buyIn(seat.tableId, st)
-    setTavernBusy(false)
-    if (!paid) { setTavernNote('Not enough for that buy-in.'); getMagiiAudio().play('button-click'); return }
-    markDeal(pre, myDeck?.ref ?? entry0.id)
-    tableIdRef.current = seat.tableId; stakeRef.current = st
+    if (st > wallet.marks) { setTavernNote('Not enough for that buy-in.'); getMagiiAudio().play('button-click'); return }
+    stakeRef.current = st; tavernPaidRef.current = null
     setTavernAt(seat.tavern)
-    dealSolo(entry0, pre)
+    quick.start({ tavern: seat.tavern.id, stake: st, games })
   }
+
+  // M392 s2: at a shared tavern table each player pays the buy-in once per DEAL (the table id names the code and the deal),
+  // and the game-over settle pays that row. Not enough for the next deal = stand up with the note.
+  useEffect(() => {
+    if (!netMode || !tavernAt || !tableCode || table.seat === null || !table.seed) return
+    const id = sharedTavernTableId(tavernAt, tableCode, table.gen)
+    if (tavernPaidRef.current === id) return
+    tavernPaidRef.current = id
+    const st = stakeRef.current
+    void wallet.buyIn(id, st).then(ok => {
+      if (ok) { tableIdRef.current = id; return }
+      setTavernNote('Not enough for that buy-in.')
+      if (quick.ticket !== null) quick.release()
+      setTableCode(null); setNet(null); setTavernAt(null)
+    })
+  }, [netMode, tavernAt, tableCode, table.seat, table.seed, table.gen, wallet, quick])
 
   async function newGame() {
     setTavernAt(null)
@@ -309,7 +325,6 @@ export default function MagiiPage() {
       table.dealAgain()
       return
     }
-    if (tavernAt) { void sitTavern(tavernAt.id, stakeRef.current, Number.MAX_SAFE_INTEGER); return }
     void newGame()
   }
 
@@ -580,7 +595,7 @@ export default function MagiiPage() {
       // A party table is a free table (buy-in 0), seated here so it has a row to settle.
       void (async () => {
         let id = tableIdRef.current, st = stakeRef.current
-        if (netMode || !id) {
+        if (!id || (netMode && !tavernAt)) {
           id = `party-${String(tableCode ?? 'x').replace(/[^A-Za-z0-9]/g, '')}-${table.gen}-${Date.now().toString(36)}`; st = 0
           await wallet.buyIn(id, 0)
         }
@@ -595,7 +610,7 @@ export default function MagiiPage() {
       }
     }
     prevPhase.current = gameState.phase
-  }, [gameState?.phase, gameState?.winner, mySeat, isSignedIn, save, submitScore, wallet, netMode, tableCode, table.gen])
+  }, [gameState?.phase, gameState?.winner, mySeat, isSignedIn, save, submitScore, wallet, netMode, tableCode, table.gen, tavernAt])
 
   // Example card for the start screen guide
   const exampleCard: CardType = {
@@ -617,16 +632,21 @@ export default function MagiiPage() {
           <div className="magii-table-circuits" />
           <div className="magii-table-edge" />
           <div className="relative z-10">
-            <p className="font-display text-lg text-text mb-1">Finding a table…</p>
+            {tavernAt && (
+              <p className="font-display text-[11px] tracking-widest uppercase mb-1" style={{ color: tavernAt.accent }} data-magi-wait-tavern={tavernAt.id}>
+                {tavernLabel(tavernAt)} · {stakeRef.current === 0 ? 'Free' : `⬡ ${stakeRef.current}`}
+              </p>
+            )}
+            <p className="font-display text-lg text-text mb-1">{QM_LINES['qm.finding']}</p>
             <p className="text-text-faint text-[11px] font-display tracking-widest uppercase mb-2" data-quick-inline={inLine}>
-              {inLine} at the table so far
+              {QM_LINES['qm.count'].replace('{n}', String(inLine))}
             </p>
             <p className="text-text-faint/60 text-[11px] font-display mb-5" data-quick-left={left ?? ''}>
-              {left === null ? '…' : `the regulars take the empty chairs in ${left}s`}
+              {left === null ? '…' : QM_LINES['qm.fill'].replace('{s}', String(left))}
             </p>
-            <button onClick={quick.cancel} data-magi-quick-cancel
+            <button onClick={() => { quick.cancel(); setTavernAt(null) }} data-magi-quick-cancel
               className="text-[11px] text-text-faint/50 hover:text-text-dim transition-colors font-display">
-              never mind
+              {QM_LINES['qm.cancel']}
             </button>
           </div>
         </div>
@@ -644,6 +664,7 @@ export default function MagiiPage() {
           <div className="magii-table-circuits" />
           <div className="magii-table-edge" />
           <div className="relative z-10">
+            {tavernAt && <p className="font-display text-[11px] tracking-widest uppercase mb-1" style={{ color: tavernAt.accent }}>{tavernLabel(tavernAt)}</p>}
             <p className="font-display text-lg text-text mb-1">Pulling up a chair…</p>
             <p className="text-text-faint text-[11px] font-display tracking-widest uppercase mb-5">
               Table {tableCode}
@@ -737,9 +758,9 @@ export default function MagiiPage() {
             {/* M391: quick match, one line for both sides of the game; the regulars fill after the wait */}
             {!party.party && (
               <div className="mb-2">
-                <button onClick={quick.start} data-magi-quick
+                <button onClick={() => { setTavernAt(null); quick.start() }} data-magi-quick
                   className="w-full sm:w-auto px-6 sm:px-10 py-2.5 rounded-lg border border-gold/60 text-[#d4a843] font-display font-semibold text-base hover:bg-gold/10 transition-all">
-                  Quick match
+                  {QM_LINES['qm.title']}
                 </button>
               </div>
             )}
@@ -767,7 +788,7 @@ export default function MagiiPage() {
 
             {/* M392 s1: the taverns (found by playing; each its own table + buy-ins) */}
             {!party.party && (
-              <TavernsPanel real={wallet.real} localGames={statsRef.current.gamesPlayed} busy={tavernBusy} refusal={tavernNote}
+              <TavernsPanel real={wallet.real} localGames={statsRef.current.gamesPlayed} busy={tavernBusy} refusal={tavernNote ?? quick.refused}
                 onSit={(id, st, g) => { void sitTavern(id, st, g) }} />
             )}
 
@@ -859,7 +880,7 @@ export default function MagiiPage() {
                 a guest at someone else's table is playing their collection. */}
             · {(netMode ? deckName(table.collection, myDeck?.ref) : myDeck ? 'Your deck' : getCollectionEntry(selectedId).collection.name)}
           </span>
-          {tavernAt && !netMode && (
+          {tavernAt && (
             <span className="normal-case tracking-normal text-[#d4a843]/70" data-magi-tavern-at={tavernAt.id}> · {tavernLabel(tavernAt)}</span>
           )}
         </span>

@@ -16,6 +16,11 @@
 // drops the key from the line (and forgets a table it was given); joining after that is a fresh wait.
 // A waiter that stops polling for STALE_MS is dropped, so a closed tab never holds a chair.
 //
+// ROOMS (M392 s2): the line is split into rooms. The public line is room 'quick'; a tavern + buy-in is its own room
+// (roomKey('fallen-cap', 10) = 'tav:fallen-cap:10'), so players at the same tavern and tier sit together and two tiers
+// (or two taverns) never share a table. A player is in ONE room at a time: joining another room is a fresh wait there.
+// Who may enter a tavern room (found? that buy-in?) is lib/magi-taverns.ts, checked by the route before join().
+//
 // Pure: the clock is passed in and the state is a plain object, so the test drives it with no timers.
 
 export const QUICK = {
@@ -28,16 +33,33 @@ export const QUICK = {
   SEATS: 4,
 } as const
 
-export interface Waiter { key: string; name: string; since: number; seen: number }
-export interface Seated { code: string; at: number; names: string[] }
+export interface Waiter { key: string; name: string; since: number; seen: number; room: string }
+export interface Seated { code: string; at: number; names: string[]; room: string }
 export interface QueueState { waiting: Waiter[]; seated: Map<string, Seated> }
 
 export type Ticket =
-  | { state: 'waiting'; waited: number; waitMs: number; inLine: number }
-  | { state: 'seated'; code: string; players: number; names: string[] }
+  | { state: 'waiting'; waited: number; waitMs: number; inLine: number; room: string }
+  | { state: 'seated'; code: string; players: number; names: string[]; room: string }
   | { state: 'left' }
 
 export const newQueue = (): QueueState => ({ waiting: [], seated: new Map() })
+
+// The player-read quick-match words: SIGNED lark batch 12-03m MAIN (athernyx CANON/game/shimmer-lines-batch-2026-12-03m.md),
+// word for word by line id (quick-match.test reads the canon file). qm.seated 'Table {code}' was ruled 12-03 (Magii abe5b9f).
+export const QM_LINES = {
+  'qm.title': 'Quick match',
+  'qm.finding': 'Finding a table…',
+  'qm.count': '{n} at the table so far',
+  'qm.fill': 'The regulars take the empty chairs in {s}s',
+  'qm.cancel': 'Never mind',
+} as const
+
+/** the public line (the lobby's Quick match button) */
+export const QUICK_ROOM = 'quick'
+/** a tavern's room for one buy-in tier: same tavern + same tier = same line */
+export const roomKey = (tavernId: string, stake: number): string => `tav:${tavernId}:${stake}`
+const ROOM_RE = /^(quick|tav:[a-z0-9-]{1,32}:\d{1,6})$/
+export const isRoom = (r: unknown): r is string => typeof r === 'string' && ROOM_RE.test(r)
 
 const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 /** QM + 8 = 10 chars: survives the table server's sanitize_code (alnum, upper, 4 to 12) */
@@ -52,7 +74,7 @@ export const isQueueKey = (k: unknown): k is string => typeof k === 'string' && 
 
 function seat(q: QueueState, group: Waiter[], now: number, code: string) {
   const names = group.map(w => w.name)
-  for (const w of group) q.seated.set(w.key, { code, at: now, names })
+  for (const w of group) q.seated.set(w.key, { code, at: now, names, room: w.room })
   const keys = new Set(group.map(w => w.key))
   q.waiting = q.waiting.filter(w => !keys.has(w.key))
 }
@@ -61,23 +83,35 @@ function seat(q: QueueState, group: Waiter[], now: number, code: string) {
 export function tick(q: QueueState, now: number, code: () => string = () => newTableCode()) {
   q.waiting = q.waiting.filter(w => now - w.seen <= QUICK.STALE_MS)
   for (const [k, s] of q.seated) if (now - s.at > QUICK.SEATED_KEEP_MS) q.seated.delete(k)
-  while (q.waiting.length >= QUICK.SEATS) seat(q, q.waiting.slice(0, QUICK.SEATS), now, code())
-  if (q.waiting.length && now - q.waiting[0].since >= QUICK.WAIT_MS) seat(q, q.waiting.slice(), now, code())
+  // each room is its own line (order kept: the oldest in a room is first in it)
+  const rooms = [...new Set(q.waiting.map(w => w.room))]
+  for (const room of rooms) {
+    const line = () => q.waiting.filter(w => w.room === room)
+    while (line().length >= QUICK.SEATS) seat(q, line().slice(0, QUICK.SEATS), now, code())
+    const l = line()
+    if (l.length && now - l[0].since >= QUICK.WAIT_MS) seat(q, l, now, code())
+  }
 }
 
 function read(q: QueueState, key: string, now: number): Ticket {
   const s = q.seated.get(key)
-  if (s) return { state: 'seated', code: s.code, players: s.names.length, names: s.names }
-  const i = q.waiting.findIndex(w => w.key === key)
-  if (i < 0) return { state: 'left' }
-  return { state: 'waiting', waited: now - q.waiting[0].since, waitMs: QUICK.WAIT_MS, inLine: q.waiting.length }
+  if (s) return { state: 'seated', code: s.code, players: s.names.length, names: s.names, room: s.room }
+  const me = q.waiting.find(w => w.key === key)
+  if (!me) return { state: 'left' }
+  const line = q.waiting.filter(w => w.room === me.room)
+  return { state: 'waiting', waited: now - line[0].since, waitMs: QUICK.WAIT_MS, inLine: line.length, room: me.room }
 }
 
-/** Join the line, or (already in it / already seated) read your ticket. Idempotent: this is also the poll. */
-export function join(q: QueueState, key: string, name: string, now: number, code?: () => string): Ticket {
+/** Join the line of `room`, or (already in it / already seated from it) read your ticket. Idempotent: this is also the
+ *  poll. Joining a DIFFERENT room than the one you wait in (or were seated from) is a fresh wait in the new room. */
+export function join(q: QueueState, key: string, name: string, now: number, code?: () => string, room: string = QUICK_ROOM): Ticket {
+  const w0 = q.waiting.find(x => x.key === key)
+  if (w0 && w0.room !== room) q.waiting = q.waiting.filter(x => x.key !== key)
+  const s0 = q.seated.get(key)
+  if (s0 && s0.room !== room) q.seated.delete(key)
   const w = q.waiting.find(x => x.key === key)
   if (w) w.seen = now
-  else if (!q.seated.has(key)) q.waiting.push({ key, name: (name || 'Traveler').slice(0, 24), since: now, seen: now })
+  else if (!q.seated.has(key)) q.waiting.push({ key, name: (name || 'Traveler').slice(0, 24), since: now, seen: now, room })
   tick(q, now, code)
   return read(q, key, now)
 }
