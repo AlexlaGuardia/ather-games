@@ -31,6 +31,7 @@ import { load as loadBindings } from '@/lib/input/bindings'
 import { hintFor, padName } from '@/lib/input/hints'
 import type { ActionId } from '@/lib/input/actions'
 import { RESET_WILDS_TEXT } from './reset-wilds-text'   // lark 12-04d A4
+import { SpineTimeline } from './shared/spine-timeline'   // BETA M424
 
 function Toggle({ label, on, onFlip, sub, id }: { label: string; on: boolean; onFlip: () => void; sub?: string; id: string }) {
   return (
@@ -274,6 +275,7 @@ export function OpenOptions({ onClose, keys = WALK_KEYS, extraGame, inGarden = f
           <SeedGrant />
           <GunGrant />
           <ResetWilds />
+          <SpineTimeline />{/* BETA M424: the spine timeline (test keeper) */}
         </>}
       />
     </div>

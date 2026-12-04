@@ -26,6 +26,8 @@
 import { useEffect } from 'react'
 import { setSaveOwner, adoptAnonSlots } from '@/lib/save-slot'
 import { adoptAnonKeeperState } from '@/lib/keeper-local'
+import '@/lib/spine-sandbox'   // BETA M424: loading it puts the sandbox's server write guard up in a sandboxed tab
+import SpineSandboxBar from './SpineSandboxBar'
 
 export default function SaveOwnerBoot() {
   useEffect(() => {
@@ -53,5 +55,5 @@ export default function SaveOwnerBoot() {
     })()
     return () => { cancelled = true }
   }, [])
-  return null
+  return <SpineSandboxBar />   // BETA M424: nothing outside the owner's spine sandbox
 }

@@ -19,6 +19,7 @@ import { parseTut, saveTut, freshTut, TUT_KEY } from '../ather/glade-tutorial'
 import { setTutGuide, tutGuide, TUT_OFF } from './tut-guide'
 import type { Zone } from './journal'
 import { KEEPER_NAME_KEY, cleanKeeperName } from '@/lib/keeper-roster'
+import { spineSandboxOn } from '@/lib/save-slot'
 
 const FLAG = 'open.spine.flag'   // device key (keeper-local.test DEVICE_KEYS): the dev/owner toggle, not progress
 
@@ -27,6 +28,7 @@ let flag: boolean | null = null
 export function spineFlagOn(): boolean {
   if (typeof window === 'undefined') return false
   if (flag !== null) return flag
+  if (spineSandboxOn()) return (flag = true)   // BETA M424: the owner's spine sandbox IS the spine (and leaves the device flag alone)
   try {
     const q = new URLSearchParams(window.location.search).get('spine')
     if (q === '1') localStorage.setItem(FLAG, '1')

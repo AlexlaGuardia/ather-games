@@ -71,9 +71,24 @@ let resolved = false
  * session fetch after the world phase, and do not read a save during `loading`.
  */
 export function setSaveOwner(userId: string | null): void {
+  // ★ THE SPINE SANDBOX (BETA M424): while the owner's timeline tool holds this TAB, every boot answer is the sandbox
+  // owner, so every keeper + garden key lands under `u:<SANDBOX_OWNER>:` and the real keeper's keys are never touched
+  if (spineSandboxOn()) userId = SANDBOX_OWNER
   // ★ PINNED (a dev bench): the boot's answer is held, not applied, and lands when the pin lifts
   if (pin) { pin.held = userId; return }
   applyOwner(userId)
+}
+
+// ── THE SPINE SANDBOX (BETA M424, Alex 12-04) ───────────────────────────────────────────────────────────────────────
+// The owner's spine timeline (open/shared/spine-timeline.tsx) steps into a story act on a THROWAWAY keeper. The switch is
+// a sessionStorage record (per TAB, gone when the tab closes, never synced), and the owner it answers has no colon (a
+// key scan splits `u:<owner>:<base>` on the first colon) and is not a user id the server could ever hold. The rest of the
+// sandbox (enter / exit / the server write guard) lives in lib/spine-sandbox.ts.
+export const SANDBOX_OWNER = 'sbx_spine'
+export const SANDBOX_SESSION_KEY = 'ather.spine-sandbox.v1'
+export function spineSandboxOn(): boolean {
+  if (typeof window === 'undefined') return false
+  try { return sessionStorage.getItem(SANDBOX_SESSION_KEY) !== null } catch { return false }
 }
 function applyOwner(userId: string | null): void {
   const changed = ownerId !== userId || !resolved
