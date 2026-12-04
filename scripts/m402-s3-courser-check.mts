@@ -75,7 +75,7 @@ try {
   const car = () => p.evaluate(() => { const s = (window as any).__drive.state(); const f = (window as any).__drive.foot(); return { x: s.x, z: s.z, y: s.y, mode: f.mode } })
   { const c0 = await car()
     await tp(c0.x + 2.2, c0.z, 0); await sleep(1500); await p.keyboard.press('KeyE'); await sleep(2500)
-    ok((await car()).mode === 'foot' && !/E · Get in/.test(await text()), `act 1: E at the parked Courser does not get in (walked; ${JSON.stringify(await car())})`) }
+    ok((await car()).mode === 'foot' && !/E · Get in/i.test(await text()), `act 1: E at the parked Courser does not get in (walked; ${JSON.stringify(await car())})`) }
   ok(await talkTo(/Berths are full\. They're always full\./), 'act 1: T1 at the desk')
   await through('…', 3)
   const course = await p.evaluate(() => (window as any).__course.course())
@@ -155,7 +155,7 @@ try {
   console.log('  keeper name:', who)
   const c1 = await car()
   ok(await standAt(c1.x + 2.2, c1.z, 0, async () => /Your Courser\. Keys are in your pack\./.test(await text()), 30000), 'T8 prompt by the Courser: "Your Courser. Keys are in your pack."')
-  ok(/E · Get in/.test(await text()), 'with the keys: "E · Get in"')
+  ok(/E · Get in/i.test(await text()), 'with the keys: "E · Get in"')
   await sleep(800); await shot('f-courser-keys.png')
   await p.keyboard.press('KeyE')
   ok(await poll(async () => (await car()).mode === 'drive', 8000), 'E: at the wheel (keys in the pack)')
