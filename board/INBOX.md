@@ -378,3 +378,4 @@
 - 12-04 20:00 Alex: landing-page LOBBY (hidden right panel on the Ather hero, keeper swap/create, chord slots + invites, spirit trio behind, Ready + green light) -> M411
 - 12-04 06:xx Alex: Magi card game BACKGROUND on desktop = 3D, four players stand round a table, camera control to look around; must match the Magi table in Ather (Mug) -> M413
 - 12-04 06:20 Alex: Magi DESKTOP: hand too clumped, spread evenly if space allows; bottom-left play-by-play -> turn counter + last 3 moves, bright->dull by age -> M414
+- 12-04 06:23 Alex: paint the 4 storm-fox awakened tiles like the rest -> M415
