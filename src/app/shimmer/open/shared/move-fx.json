@@ -99,6 +99,65 @@
   "dur": 2.2,
   "sound": ""
  },
+ "keeper:grey-arena": {
+  "status": "tuned",
+  "note": "M407 s4 starting grey dome (play lane): Grey Arena held field, radius locked to its 3.5 m hold, lasts the field; Alex tunes",
+  "base": "puff",
+  "fx": {
+   "id": "puff",
+   "count": 10,
+   "life": [
+    0.5,
+    0.8
+   ],
+   "spread": [
+    0,
+    0.15
+   ],
+   "floor": 0,
+   "converge": 0,
+   "speed": [
+    0.3,
+    0.8
+   ],
+   "rise": [
+    0,
+    0.2
+   ],
+   "lift": 0.8,
+   "gravity": 0,
+   "swirl": 0,
+   "size": [
+    1,
+    2
+   ],
+   "color": [
+    "#a9a9b2",
+    "#c8c8d0"
+   ],
+   "whiten": 0.2,
+   "alpha": [
+    0.5,
+    0
+   ],
+   "emissive": 0.3,
+   "hardness": 0,
+   "dist": "random"
+  },
+  "scale": 0.8,
+  "at": "target",
+  "dur": 1.5,
+  "sound": "",
+  "shape": {
+   "kind": "dome",
+   "radius": 3.5,
+   "duration": 10,
+   "churn": 0.15,
+   "density": 10,
+   "color": "#a9a9b2",
+   "opacity": 0.22
+  }
+ },
  "keeper:hush": {
   "status": "tuned",
   "note": "M409 s2 starting cloud (sprites lane): Alex tunes",
