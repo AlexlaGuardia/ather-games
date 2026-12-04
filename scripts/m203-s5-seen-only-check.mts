@@ -26,18 +26,21 @@ let fails = 0
 let p!: Page
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 
-// F first (no browser): the play3d route's JS must not carry the stale hint
+// F first (no browser): the play3d route's JS, crawled chunk to chunk (the party panel is a lazy chunk), must not carry the
+// stale hint; the same crawl must find 'Infusions' (a party-panel word), or it is blind
 {
-  const origin = new URL(url).origin
+  const origin = new URL(url).origin, RX = /static\/chunks\/[\w\-./]+?\.js/g
   const html = await fetch(`${origin}/shimmer/play3d`).then(r => r.text()).catch(() => '')
-  const chunks = [...new Set([...html.matchAll(/\/_next\/static\/chunks\/[^"'\s]+\.js/g)].map(m => m[0]))]
-  let hit = '', read = 0
-  for (const c of chunks) { const t = await fetch(origin + c).then(r => r.ok ? r.text() : '').catch(() => ''); if (t) read++; if (t.includes('signature move at 50')) hit = c }
-  ok(read > 3 && !hit, `F play3d bundle (${read}/${chunks.length} chunks read) carries no 'signature move at 50' ${hit}`)
-  // instrument check: the same scan finds a string that IS in the party panel
-  let seen = false
-  for (const c of chunks) { const t = await fetch(origin + c).then(r => r.ok ? r.text() : '').catch(() => ''); if (t.includes('Infusions')) { seen = true; break } }
-  ok(seen, `F the scan can see the party panel (finds 'Infusions')`)
+  const q = [...new Set([...html.matchAll(RX)].map(m => m[0]))], seen = new Set(q)
+  let sig = 0, inf = 0, read = 0
+  while (q.length) {
+    const t = await fetch(`${origin}/_next/${q.shift()}`).then(r => r.ok ? r.text() : '').catch(() => ''); if (t) read++
+    if (t.includes('signature move at 50')) sig++; if (t.includes('Infusions')) inf++
+    for (const m of t.matchAll(RX)) if (!seen.has(m[0])) { seen.add(m[0]); q.push(m[0]) }
+    for (const m of t.matchAll(/"([\w\-]+\.js)"/g)) { const k = 'static/chunks/' + m[1]; if (!seen.has(k)) { seen.add(k); q.push(k) } }
+  }
+  ok(inf > 0, `F the crawl sees the party panel ('Infusions' in ${inf} of ${read} chunks)`)
+  ok(read > 3 && sig === 0, `F no 'signature move at 50' in the play3d JS (${sig} hits)`)
 }
 
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
