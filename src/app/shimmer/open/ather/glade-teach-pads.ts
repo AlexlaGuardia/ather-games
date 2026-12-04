@@ -11,6 +11,7 @@
 import type { RoomKind } from './rooms'
 import { RINQUEST_STEPS, hasStick, type RinQuest } from './rinquest'
 import type { Station } from './station-queue'
+import { parsePadFarm, type PadFarm } from './visit-farm'
 
 export type PadId = 'woodwork' | 'stone' | 'rinn' | 'hearth' | 'herb' | 'smith'
 export type Teacher = 'hazel' | 'sax' | 'yarrow' | 'fennel' | 'tess' | 'mallow' | 'otto'
@@ -40,7 +41,7 @@ export const PAD_LINES: Readonly<Record<string, { who: string | null; text: stri
   'yarrow.t4.stick.1': { who: 'Yarrow', text: 'My old one. It is worn, but it will do the work.' },
   'yarrow.t4.stick.2': { who: 'Yarrow', text: 'A rinn is not a pet, Keeper. That stick is for the filleting, and the filleting is yours.' },
   'yarrow.t4.stick.bark': { who: 'Yarrow', text: 'It is worn, not weak. Go and cast it.' },
-  'fennel.b1.teach': { who: 'Fennel', text: 'A crop on the pad, and let the hearth do the rest.' },
+  'fennel.b1.teach': { who: 'Fennel', text: 'A catch on the pad, and let the hearth do the rest.' },
   'fennel.b1.done': { who: 'Fennel', text: 'There. The spirits will be asking for more.' },
   'tess.b1.teach': { who: 'Tess', text: 'A seed in the pad, and look in on it. Beds like being noticed.' },
   'mallow.b1.done': { who: 'Mallow', text: 'Something grew. Bring it to my counter and I will take a look.' },
@@ -94,7 +95,7 @@ export function nearestPad(pads: readonly PadSpot[], x: number, z: number, reach
 // ── the pad's lesson: teach line on the first visit, done line on the first use ─────────────────────────────────────
 /** `used` = pads whose FIRST REAL CRAFT is done (s2: the done line fires on it, not on a bare Use); `handed` = pads whose teacher
  *  has handed the starter inputs (visit-station.ts handStarter, once); `st` = each visiting bench's station state (M404 s2) */
-export interface PadsSave { v: 1; used: PadId[]; handed?: PadId[]; st?: Partial<Record<PadId, Station>> }
+export interface PadsSave { v: 1; used: PadId[]; handed?: PadId[]; st?: Partial<Record<PadId, Station>>; /** M404 s3: the Herb pad's own bed (visit-farm.ts), keyed to the PAD */ fm?: { herb?: PadFarm } }
 export const PADS_KEY = 'open.gladepads.v1'
 export const freshPads = (): PadsSave => ({ v: 1, used: [] })
 export function parsePads(raw: unknown): PadsSave {
@@ -103,7 +104,8 @@ export function parsePads(raw: unknown): PadsSave {
   if (!(o && o.v === 1 && Array.isArray(o.used))) return freshPads()
   const handed = Array.isArray(o.handed) ? [...new Set(o.handed.filter(u => ids.has(u)))] : []
   const st = o.st && typeof o.st === 'object' ? Object.fromEntries(Object.entries(o.st).filter(([k, v]) => ids.has(k as PadId) && v && typeof v === 'object')) as PadsSave['st'] : undefined
-  return { v: 1, used: [...new Set(o.used.filter(u => ids.has(u)))], ...(handed.length ? { handed } : {}), ...(st && Object.keys(st).length ? { st } : {}) }
+  const herb = o.fm && typeof o.fm === 'object' ? parsePadFarm(o.fm.herb) : null
+  return { v: 1, used: [...new Set(o.used.filter(u => ids.has(u)))], ...(handed.length ? { handed } : {}), ...(st && Object.keys(st).length ? { st } : {}), ...(herb ? { fm: { herb } } : {}) }
 }
 export const padUsed = (s: PadsSave, id: PadId) => s.used.includes(id)
 /** the keeper uses the pad: the first use fires its done line (`fresh`), a repeat changes nothing */

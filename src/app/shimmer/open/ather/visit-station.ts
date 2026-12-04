@@ -47,7 +47,7 @@ export function visitTouch(w: Works, kind: RoomKind, now: number): Works {
 // ── the pad's FIRST recipe and the teacher's starter hand (once) ───────────────────────────────────────────────────────
 /** The first basic recipe each pad teaches (a job id in the station's own lists, or the instant bait cut), and the minimal
  *  inputs its teacher hands over once if the keeper has none. Smith: the station opens (edges.ts), but binding metal is a
- *  later row (fc3d9c3), so Otto hands nothing. Herb: the Farm's beds keep their own save (farmroom.ts), not visited yet. */
+ *  later row (fc3d9c3), so Otto hands nothing. Herb: a visiting FARM of its own instead (visit-farm.ts, M404 s3: Tess hands one seed). */
 export const PAD_FIRST: Readonly<Partial<Record<PadId, { job: string; starter: readonly Stack[] }>>> = {
   woodwork: { job: 'goldwood-plank', starter: [{ id: 'goldwood_log', n: 1 }] },
   stone: { job: 'stone-brick', starter: [{ id: 'blankstone', n: 1 }] },

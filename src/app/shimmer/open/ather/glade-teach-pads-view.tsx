@@ -14,7 +14,12 @@ import { yarrowGiveStick } from './use-rinquest'
 import { BenchPanel, StationHostCtx, type StationHost } from './workshop'
 import { VISIT_KIND, handStarter, visitRoom, visitStation, visitTick, visitWorks } from './visit-station'
 import { getInv, setInv } from '../shared/bag'
+import { CROPS, type CropId } from './farming'
+const CROP_NAME = (c: CropId) => CROPS[c].name
 import { itemDef, type Stack } from '../shared/inventory'
+import { hudSay } from '../shared/hud-say'
+import { padFarm, padBed, padPlant, padHarvest, handSeed, bagSeeds } from './visit-farm'
+import { useInv } from '../shared/bag'
 
 const TINT: Record<PadId, string> = { woodwork: '#b0884f', stone: '#a9a090', rinn: '#5aa9c8', hearth: '#d9774a', herb: '#6fae4f', smith: '#77726c' }
 const WHO: Record<string, string> = { hazel: 'Hazel', sax: 'Sax', yarrow: 'Yarrow', fennel: 'Fennel', tess: 'Tess', mallow: 'Mallow', otto: 'Otto' }
@@ -26,7 +31,7 @@ function savePads(s: PadsSave) { try { localStorage.setItem(keeperKey(PADS_KEY),
 export function GladeTeachPads({ pads, ground }: { pads: readonly PadSpot[]; ground: (x: number, z: number) => number }) {
   useEffect(() => {
     const g = window as unknown as { __gladePads?: unknown }
-    g.__gladePads = { spots: () => pads.map(p => ({ ...p })), used: () => loadPads().used }
+    g.__gladePads = { spots: () => pads.map(p => ({ ...p })), used: () => loadPads().used, save: () => loadPads() }
   }, [pads])
   return <group>{pads.map(p => { const y = ground(p.x, p.z), h = Number.isFinite(y) ? y : 0
     return (
@@ -57,7 +62,7 @@ const gaveLine = (who: string, gave: readonly Stack[]) => `${who} hands you ${ga
 /** E at a pad. A pad with a station: the real bench (visiting) + the teacher's line under it; the first real craft = the done
  *  line (the Rinn pad's = Yarrow's worn rinstick too). The Herb pad (no visiting farm yet): the s1 lesson panel. */
 export function GladePadPanel({ pad, onClose }: { pad: PadId; onClose: () => void }) {
-  return VISIT_KIND[pad] ? <GladePadBench pad={pad} onClose={onClose} /> : <GladePadLesson pad={pad} onClose={onClose} />
+  return pad === 'herb' ? <GladePadFarm onClose={onClose} /> : VISIT_KIND[pad] ? <GladePadBench pad={pad} onClose={onClose} /> : <GladePadLesson pad={pad} onClose={onClose} />
 }
 function GladePadBench({ pad, onClose }: { pad: PadId; onClose: () => void }) {
   const p = padOf(pad), kind = VISIT_KIND[pad]!
@@ -91,6 +96,47 @@ function GladePadBench({ pad, onClose }: { pad: PadId; onClose: () => void }) {
         {extra.map(id => { const l = PAD_LINES[id]; return <p key={id} data-gpad-extra={id} style={{ margin: '6px 0 0', lineHeight: 1.45, ...(l.who ? {} : { fontStyle: 'italic', color: H.inkSoft }) }}>{l.who ? <><b>{l.who}:</b> {l.text}</> : l.text}</p> })}
       </div>
     </StationHostCtx.Provider>
+  )
+}
+
+// M404 s3: the Herb pad = a VISITING FARM (visit-farm.ts): ONE bed of its own, saved in the pads save keyed to the pad, never
+// the plot's farm save (open.farm.v1) and never the plot's FarmPanel. Tess hands one seed once; plant from the bag; the lesson
+// planting grows in 20 s (the tutorial shortcut, spine only); harvest goes to the bag; the first harvest = Mallow's done line.
+const PHASE = ['Planted', 'Sprout', 'Growing', 'Ready'] as const
+const mmss = (ms: number) => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` }
+function GladePadFarm({ onClose }: { onClose: () => void }) {
+  const p = padOf('herb'), def = ROOMS[p.room], inv = useInv()
+  const [s, setS] = useState(loadPads)
+  const [gift, setGift] = useState('')
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t) }, [])
+  useEffect(() => {   // Tess's seed, once
+    const cur = loadPads(), h = handSeed(cur, getInv()); if (!h.gave.length) return
+    setInv(h.inv); savePads(h.s); setS(h.s); setGift(gaveLine(padSays(cur, 'herb').who ?? '', h.gave))
+  }, [])
+  const f = padFarm(s), b = padBed(f, now), seeds = bagSeeds(inv), say = padSays(s, 'herb')
+  const plantSeed = (id: string) => { const m = padPlant(loadPads(), getInv(), id, Date.now()); if (!m.ok) { hudSay(m.why, 'info'); return } setInv(m.inv); savePads(m.s); setS(m.s) }
+  const reap = () => { const m = padHarvest(loadPads(), getInv(), Date.now(), Math.random); if (!m.ok) { hudSay(m.why, 'info'); return } setInv(m.inv); savePads(m.s); setS(m.s); hudSay(m.say, 'item', 4) }
+  return (
+    <HearthFrame title={def.name} maxWidth={440} onClose={onClose} fixed dataPanel="gpad">
+      <div data-gpad="herb" data-gpad-used={padUsed(s, 'herb') ? '1' : '0'} data-gpad-visit="farm">
+        <p style={{ margin: '2px 0 6px', fontSize: 12, color: H.inkSoft }}>{p.teachers.map(t => WHO[t]).join(' and ')}</p>
+        <p data-gpad-line style={{ margin: '0 0 8px', lineHeight: 1.45 }}><b>{say.who}:</b> {say.text}</p>
+        {gift && <p data-gpad-gift style={{ margin: '0 0 8px', fontSize: 12.5, color: H.inkSoft, fontStyle: 'italic' }}>{gift}</p>}
+        <div data-pad-bed={b.bed ? b.phase : 'empty'} style={{ border: `1px solid ${H.rule}`, borderRadius: 10, padding: '10px 12px', margin: '0 0 12px', background: 'rgba(120,90,50,.08)' }}>
+          {!b.bed ? (<>
+            <div style={{ fontSize: 13, marginBottom: 8 }}>The bed is empty.{seeds.length ? ' Plant a seed:' : ' You have no seeds.'}</div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{seeds.map(x => (
+              <span key={x.id} data-act="gpad-plant" data-seed={x.id}><HearthButton small onClick={() => plantSeed(x.id)}>{itemDef(x.id).name} × {x.n}</HearthButton></span>))}</div>
+          </>) : (
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+              <span style={{ flex: 1, fontSize: 13 }}><b>{CROP_NAME(b.bed.crop)}</b> · {PHASE[b.phase]}{b.phase < 3 ? <span className="tabular-nums" style={{ color: H.inkSoft }}> · {mmss(b.msLeft)}</span> : null}</span>
+              {b.phase === 3 && <span data-act="gpad-harvest"><HearthButton primary small onClick={reap}>Harvest</HearthButton></span>}
+            </div>)}
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}><HearthButton onClick={onClose}>Close</HearthButton></div>
+      </div>
+    </HearthFrame>
   )
 }
 
