@@ -376,3 +376,4 @@
 - 12-03 14:1x Alex: all the map editors (corner of the screen): the player avatar standing on the ground for reference, movable (click + set down elsewhere); drop the move part if too much -> M400
 
 - 12-04 20:00 Alex: landing-page LOBBY (hidden right panel on the Ather hero, keeper swap/create, chord slots + invites, spirit trio behind, Ready + green light) -> M411
+- 12-04 06:xx Alex: Magi card game BACKGROUND on desktop = 3D, four players stand round a table, camera control to look around; must match the Magi table in Ather (Mug) -> M413
