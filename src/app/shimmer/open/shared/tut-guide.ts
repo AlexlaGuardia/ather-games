@@ -7,6 +7,7 @@
 // which guides actually drew this frame, for the read-only probe `window.__tutBeat()` (scripts/m251-director-check.mts).
 import { useSyncExternalStore } from 'react'
 import { holdJournal } from './journal'
+import { QUEST_T5_TITLE } from './spine-champion-lines'
 import type { GuideKind } from '../ather/tutorial-script'
 import type { Zone } from './journal'
 
@@ -30,7 +31,7 @@ export function setTutGuide(g: TutGuideNow) {
   if (same(now, g)) return
   now = g
   // M350: the '!' spot (bang / trail beat) is also the compass's one mark
-  holdJournal(g.on ? { source: 'first-steps', trail: g.kind === 'trail' ? g.spot : null, mark: g.kind === 'bang' || g.kind === 'trail' ? g.spot : null } : null)
+  holdJournal(g.on ? { source: 'first-steps', ...(g.beat?.startsWith('spine:') && g.n === 5 ? { title: QUEST_T5_TITLE } : {}), trail: g.kind === 'trail' ? g.spot : null, mark: g.kind === 'bang' || g.kind === 'trail' ? g.spot : null } : null)
   subs.forEach(f => f())
 }
 export const tutGuide = () => now

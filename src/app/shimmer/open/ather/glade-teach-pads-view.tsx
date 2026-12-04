@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { keeperKey } from '@/lib/keeper-local'
 import { HearthFrame, HearthButton, H } from '../../ui/hearth'
 import { ROOMS, type Works } from './rooms'
-import { PADS_KEY, PAD_W, PAD_D, STICK_SCRIPT, padLine, PAD_LINES, padOf, padSays, padUsed, parsePads, usePad, type PadId, type PadSpot, type PadsSave } from './glade-teach-pads'
+import { PADS_KEY, PAD_W, PAD_D, STICK_SCRIPT, padLine, PAD_LINES, padOf, padSays, padUsed, parsePads, usePad, hearPad, type PadId, type PadSpot, type PadsSave } from './glade-teach-pads'
 import { yarrowGiveStick } from './use-rinquest'
 import { BenchPanel, StationHostCtx, type StationHost } from './workshop'
 import { VISIT_KIND, handStarter, visitRoom, visitStation, visitTick, visitWorks } from './visit-station'
@@ -62,6 +62,9 @@ const gaveLine = (who: string, gave: readonly Stack[]) => `${who} hands you ${ga
 /** E at a pad. A pad with a station: the real bench (visiting) + the teacher's line under it; the first real craft = the done
  *  line (the Rinn pad's = Yarrow's worn rinstick too). The Herb pad (no visiting farm yet): the s1 lesson panel. */
 export function GladePadPanel({ pad, onClose }: { pad: PadId; onClose: () => void }) {
+  // M404 s5 (Alex 12-04, ruling A): opening the pad = its teach line HEARD (Otto's counts as the Smith pad visited for act 4 -> 5).
+  // Saved before the children mount (state initialiser, idempotent) so every child's loadPads() already carries it.
+  useState(() => { savePads(hearPad(loadPads(), pad)); return true })
   return pad === 'herb' ? <GladePadFarm onClose={onClose} /> : VISIT_KIND[pad] ? <GladePadBench pad={pad} onClose={onClose} /> : <GladePadLesson pad={pad} onClose={onClose} />
 }
 function GladePadBench({ pad, onClose }: { pad: PadId; onClose: () => void }) {
@@ -125,7 +128,7 @@ function GladePadFarm({ onClose }: { onClose: () => void }) {
         {gift && <p data-gpad-gift style={{ margin: '0 0 8px', fontSize: 12.5, color: H.inkSoft, fontStyle: 'italic' }}>{gift}</p>}
         <div data-pad-bed={b.bed ? b.phase : 'empty'} style={{ border: `1px solid ${H.rule}`, borderRadius: 10, padding: '10px 12px', margin: '0 0 12px', background: 'rgba(120,90,50,.08)' }}>
           {!b.bed ? (<>
-            <div style={{ fontSize: 13, marginBottom: 8 }}>The bed is empty.{seeds.length ? ' Plant a seed:' : ' You have no seeds.'}</div>
+            <div style={{ fontSize: 13, marginBottom: 8 }}>The bed is empty.{seeds.length ? ' Plant a seed:' : ' You have no seeds yet.'}</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{seeds.map(x => (
               <span key={x.id} data-act="gpad-plant" data-seed={x.id}><HearthButton small onClick={() => plantSeed(x.id)}>{itemDef(x.id).name} × {x.n}</HearthButton></span>))}</div>
           </>) : (
@@ -147,7 +150,7 @@ function GladePadLesson({ pad, onClose }: { pad: PadId; onClose: () => void }) {
   const [extra, setExtra] = useState<string[]>([])
   const say = padSays(s, pad)
   const use = () => {
-    const r = usePad(s, pad); if (r.fresh) { savePads(r.s); setS(r.s) }
+    const r = usePad(loadPads(), pad); if (r.fresh) { savePads(r.s); setS(r.s) }
     if (pad === 'rinn' && yarrowGiveStick()) setExtra(STICK_SCRIPT.slice(1).map(id => id))
   }
   return (

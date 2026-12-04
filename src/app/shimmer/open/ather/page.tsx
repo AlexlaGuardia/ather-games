@@ -264,7 +264,7 @@ import { throughGate, chooseSplit, spineLeadsGuide } from '../shared/spine'   //
 import { heardWelcome } from './glade-tutorial'   // BETA M402 s4: "Lead on." hands into the live Beat 1 hub
 import { GladeTeachPads, GladePadPanel, gpadPrompt } from './glade-teach-pads-view'
 import { loadPads } from './glade-teach-pads-view'   // BETA M402 s5: Otto's pad done = the tour's end (read-only)
-import { padUsed } from './glade-teach-pads'
+import { padVisited } from './glade-teach-pads'   // M404 s5: Otto's teach line heard = the Smith pad visited (ruling A)
 import { tourDone } from './glade-tutorial'
 import { champEnter, heardAsk, reachDoor, reachRoof, fellBigOne, heardBack, champTowerOn, brightsteadGo, champTowerSeed, onTowerRoof, doorSpot, topSpot, spineChampStart, spineChampNode, type SChampCursor } from './spine-champion'   // BETA M402 s5: act 5, Brightstead's tower
 import { MAP_BRIGHTSTEAD, QUEST_FIND, QUEST_CLIMB, QUEST_DEFEAT, QUEST_BACK, ZONE_CLEARED, GROUND_CLEAR } from '../shared/spine-champion-lines'
@@ -2025,7 +2025,7 @@ function AtherSliceGame() {
   const spiritsDev = useSpiritsDev()
   const openGreg = () => { setGregSaid(null); const t0 = loadTut(), t = endFirstSteps(t0); if (t !== t0) saveTut(t); setTutState(t)
     // BETA M402 s5: on the tour, the tour walked + Otto's pad done -> act 5 (the ask); act 5 / act 6's first E talk here first
-    { const s0 = getSpine(); if (s0) { const s1 = champEnter(s0, tourDone(t), padUsed(loadPads(), 'smith')); if (s1 !== s0) putSpine(s1) } }
+    { const s0 = getSpine(); if (s0) { const s1 = champEnter(s0, tourDone(t), padVisited(loadPads(), 'smith')); if (s1 !== s0) putSpine(s1) } }
     const sch = spineChampStart(getSpine()); setSchampC(sch)
     if (sch) { setSgregC(null); setSfoldC(null); setTutC(null); setFoldC(null); setPanel({ kind: 'talk', step: 0 }); return }
     const sg = spineGregStart(getSpine()); setSgregC(sg); const sc = sg ? null : spineFoldStart(getSpine(), t); setSfoldC(sc); const c = sc || sg ? null : tutStart(t); setTutC(c); setFoldC(!sg && !sc && !c && foldOffered(t) ? 'offer' : null); setPanel({ kind: 'talk', step: 0 }) }

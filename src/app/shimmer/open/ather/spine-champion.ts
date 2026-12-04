@@ -2,7 +2,7 @@
 // Plan docs/plans/tutorial-spine-2026-12-03.md act 5 + 'Champion tower = the GENERATOR (M360)'. Lines: lark 12-03k ACT 5, signed
 // (shared/spine-champion-lines.ts, word for word).
 //   enter  act 4 on the tour (split 'tour') -> act 5 when the tour is DONE (the signed quest.b1.done: glade-tutorial tourDone)
-//          AND Otto's pad has fired its done line (the hub's ruling: the ask comes after the whole tour, Otto the last pad). The
+//          AND Otto's pad VISITED (M404 s5, Alex 12-04 ruling A: his teach line heard at the pad counts; binding stays tier 3). The
 //          act-4 slice has no spine-level 'tour done' signal yet, so this reads both live saves (read-only). Checked at E on Greg.
 //   ask    E at Greg: greg.b2.ask.1-2, t5.ask.3-5, the scene + b2.ask.5, t5.ask.6 > I'll go. / > Not yet. Either answer = the ask
 //          heard (Spine.asked): the map opens Brightstead (M403 openMapPlace) + 'Map updated. Brightstead.'; then b2.go / b2.wait.

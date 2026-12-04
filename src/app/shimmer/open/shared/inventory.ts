@@ -40,8 +40,8 @@ export const OPEN_ITEMS: Record<string, ItemDef> = {
   sigil_blank: { name: 'Unattuned sigil', blurb: SIGIL_BLANK_BLURB, icon: '/open/icons/keepstone.svg', stack: 99, kind: 'material' },
   // M402 s2: what Kael's mailbox holds. The rifle is a gun (owned via the loadout the moment it is taken: mailbox-store.ts; a bag
   // never keeps it, dropGuns); the keys are a plain bag item. Names = the signed T6 item lines (lark 12-03i); blurbs @lark.
-  'charred-rifle': { name: 'Charred Rifle', blurb: '', icon: '', stack: 1, kind: 'gun' },
-  courser_keys: { name: 'Courser keys', blurb: '', icon: '', stack: 1, kind: 'material' },
+  'charred-rifle': { name: 'Charred Rifle', blurb: "Kael's first gun, blistered and kept. One shot after a short charge, and it hits hard.", icon: '', stack: 1, kind: 'gun' },
+  courser_keys: { name: 'Courser keys', blurb: 'Keys to your own courser. Kael left them with the rifle.', icon: '', stack: 1, kind: 'material' },
   waymark: { name: 'Waymark Stone', blurb: 'Plant it on open ground in the Wilds and the fold map can take you back. Lift it to carry it again.', icon: '/open/icons/waymark.svg', stack: 12, kind: 'placeable' },
 }
 /** Which skill an item comes from: the garden bank's tabs (ather/garden-bank.ts). Filled beside each table below, so a
@@ -127,9 +127,10 @@ OPEN_ITEMS[DEWL] = { name: 'Dewl', blurb: DEWL_FIRST, icon: '/open/icons/dewl.sv
 OPEN_ITEMS.stone_brick = { name: 'Stone Brick', blurb: 'A blankstone, cut square. Houses are laid from them.', icon: '/open/icons/stone-brick.svg', stack: 99, kind: 'material' }
 // BETA M134 s1: the Smithy's two metals. ★ M223 (RULED athernyx e3c310e, 11-27): MANA-GROWN Ather metals (glossary.md: "A
 // mana-grown metal, purple / gold"), mined from the seams the owner paints (ather/prospecting.ts METAL_KINDS); Spine/Valkara
-// retired, the Co. no longer sells them. Fitted as an edge / tip at the Smithy (ather/edges.ts). No group. Blurbs = PLACEHOLDERS for @lark.
-OPEN_ITEMS.venium = { name: 'Venium', blurb: 'A mana-grown metal, purple. The Smith Pad fits it as an edge.', icon: '/open/icons/venium.svg', stack: 99, kind: 'material' }
-OPEN_ITEMS.eurleen = { name: 'Eurleen', blurb: 'A mana-grown metal, gold. The Smith Pad fits it as an edge.', icon: '/open/icons/eurleen.svg', stack: 99, kind: 'material' }
+// retired, the Co. no longer sells them. Fitted as an edge / tip at the Smithy (ather/edges.ts). No group. ★ 12-03 ruling: MANA CRYSTALS
+// with metal-like properties; blurbs = lark 12-04b item.venium/eurleen.blurb, SIGNED MAIN (athernyx 873e88a), word for word.
+OPEN_ITEMS.venium = { name: 'Venium', blurb: 'A purple mana crystal from the Sadlands. Set it as a tool\'s edge on the Smith Pad and the pruning goes faster.', icon: '/open/icons/venium.svg', stack: 99, kind: 'material' }
+OPEN_ITEMS.eurleen = { name: 'Eurleen', blurb: 'A gold mana crystal from the north-east islands. Light in the hand, and the Smith Pad can fit it as an edge that lasts.', icon: '/open/icons/eurleen.svg', stack: 99, kind: 'material' }
 OPEN_ITEMS.crystal_pane = { name: 'Crystal Pane', blurb: 'A shard of crystal cut flat and clear, for a window.', icon: '/open/icons/crystal-pane.svg', stack: 99, kind: 'material' }
 OPEN_ITEMS.stucco = { name: 'Stucco', blurb: 'Blankstone ground and mixed to a plaster. Walls are rendered with it, and it takes any colour.', icon: '/open/icons/stucco.svg', stack: 99, kind: 'material' }
 ITEM_GROUP.stone_brick = 'prospecting'; ITEM_GROUP.crystal_pane = 'prospecting'; ITEM_GROUP.stucco = 'prospecting'

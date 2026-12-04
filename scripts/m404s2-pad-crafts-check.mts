@@ -3,8 +3,9 @@
 //     the pad's kind) on a VISITING station; the teacher hands the first recipe's inputs once (data-gpad-gift); the keeper crafts
 //     it with the real controls (stock from the Pack, pick, Focus, Collect; or Make bait), the output lands in the BAG, and only
 //     THEN the signed done line plays (a bare open never fires it). Rinn: the first bait = Yarrow's worn rinstick too. Smith: the
-//     station opens with no crash (binding metal = a later row: nothing to craft yet). Herb: the s1 lesson panel (no visiting farm
-//     yet). The plot save (open.works) is byte-identical before and after. 0 page errors.
+//     station opens with no crash (binding metal = a later row: nothing to craft yet). Herb (since s3): the VISITING
+//     FARM opens (data-gpad-visit="farm"; planting -> harvest is scripts/m404s3-herb-pad-check.mts). M404 s5: every opened pad is
+//     HEARD (save.heard), the smith too, while smith stays un-used (binding is tier 3). The plot save (open.works) is byte-identical before and after. 0 page errors.
 // (B) no flag: no pads.
 // (s1 header kept below for the shared helpers)
 // (A) ?spine=1, a tutorial keeper Greg has sent (old-flow save, so the spine leaves them in the Glade), no rinstick, a Glowfin
@@ -122,10 +123,9 @@ try {
     } else if (tp.pad === 'smith') {
       ok(await p.evaluate(() => !!document.querySelector('[data-edges]')), 'A3. smith: the Smithy bench, its Edges tab (binding metal = a later row)')
       await shot(p, 'pad-smith-a-open')
-    } else {
-      await p.click('[data-act="gpad-use"] button')
-      ok(await poll(async () => (await said()).includes(T(tp.done)), 5000), `A3. ${tp.pad}: lesson panel (no visiting farm yet), Use -> the done line`)
-      await shot(p, `pad-${tp.pad}-a-lesson`)
+    } else {   // herb: the s3 visiting farm (its bed + Tess's seed; the full grow is the s3 check)
+      ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-gpad="herb"][data-gpad-visit="farm"] [data-pad-bed]')), 8000), `A3. ${tp.pad}: the visiting farm opens with its bed (s3)`)
+      await shot(p, `pad-${tp.pad}-a-farm`)
     }
     await p.keyboard.press('Escape'); await sleep(300)
     if (await p.$('[data-gpad]')) { await p.mouse.click(6, 400); await sleep(400) }
@@ -135,7 +135,9 @@ try {
   }
   ok((await works(p)) === plot0, 'A7. the plot save (open.works) is byte-identical: no plot write')
   const used = await p.evaluate(() => (window as any).__gladePads.used()) as string[]
-  ok(['woodwork', 'stone', 'rinn', 'hearth', 'herb'].every(u => used.includes(u)) && !used.includes('smith'), `A7. done saved for the five crafted pads, not the smith (${used.join(',')})`)
+  ok(['woodwork', 'stone', 'rinn', 'hearth'].every(u => used.includes(u)) && !used.includes('smith') && !used.includes('herb'), `A7. done saved for the four crafted pads, not the smith / unharvested herb (${used.join(',')})`)
+  const heard = await p.evaluate(() => (window as any).__gladePads.save().heard ?? []) as string[]
+  ok(TEACH_PADS.every(t => heard.includes(t.pad)), `A7. s5: every opened pad heard, Otto's too (${heard.join(',')})`)
   // re-open the woodwork pad: no second hand-out, the done line stays
   {
     const s = pads.find(x => x.pad === 'woodwork')!, x = s.x + Math.sin(s.yaw) * 2.2, z = s.z + Math.cos(s.yaw) * 2.2

@@ -131,8 +131,18 @@ const G = '/root/athernyx/CANON/glossary.md'
 if (existsSync(G)) {
   const g = readFileSync(G, 'utf8')
   for (const [k, col] of [['venium', 'purple'], ['eurleen', 'gold']] as const) {
-    ok(new RegExp(`\\| \\*\\*${OPEN_ITEMS[k].name}\\*\\* \\|[^|]*A \\*\\*mana-grown metal\\*\\*, ${col}`).test(g), `canon: glossary no longer calls ${k} a mana-grown metal, ${col}`)
-    ok(OPEN_ITEMS[k].blurb.startsWith(`A mana-grown metal, ${col}.`) && !/continent|Nyx|Spine|Valkara/.test(OPEN_ITEMS[k].blurb), `${k} blurb drifted from canon (${OPEN_ITEMS[k].blurb})`)
+    ok(new RegExp(`\\| \\*\\*${OPEN_ITEMS[k].name}\\*\\* \\|[^|]*A \\*\\*mana crystal with metal-like properties\\*\\*[^|]*?\\), ${col}`).test(g), `canon: glossary no longer calls ${k} a mana crystal, ${col} (amended 12-03 from 'mana-grown metal')`)
+    ok(!/continent|Nyx|Spine|Valkara|metal|ore|mined|bought/.test(OPEN_ITEMS[k].blurb), `${k} blurb drifted from canon (${OPEN_ITEMS[k].blurb})`)
+  }
+}
+// M404 s5: the blurbs are lark 12-04b MAIN, SIGNED (athernyx 873e88a): `item.<k>.blurb` row, MAIN column, word for word
+const B = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-04b.md'
+if (existsSync(B)) {
+  const b = readFileSync(B, 'utf8')
+  ok(/SIGNED by Alex 2026-12-04[^\n]*MAIN on every row/.test(b), '12-04b is signed MAIN')
+  for (const k of ['venium', 'eurleen'] as const) {
+    const row = b.split('\n').find(l => l.startsWith(`| \`item.${k}.blurb\``))?.split('|').map(c => c.trim())
+    ok(!!row && row[4] === OPEN_ITEMS[k].blurb, `${k} blurb = 12-04b MAIN (${row?.[4]} vs ${OPEN_ITEMS[k].blurb})`)
   }
 }
 

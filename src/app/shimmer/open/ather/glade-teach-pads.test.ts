@@ -3,6 +3,9 @@
 // Your First Catch steps (12-03l), and every shipped line read word for word from the SIGNED canon files.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { hearPad, padVisited, padUsed } from './glade-teach-pads'
+import { champEnter } from './spine-champion'
+import { spineAt } from '../shared/spine'
 import { TEACH_PADS, PAD_LINES, catchTalk, padOfTeacher, teachPadSpots, nearestPad, usePad, padSays, freshPads, parsePads, padBeside, yarrowHandsStick, shedScaleQuestOn, firstCatchEntry, CATCH_STEP, STICK_SCRIPT, CATCH_CLOSE, PAD_SIDE, PAD_REACH } from './glade-teach-pads'
 import { ROOMS } from './rooms'
 import { fresh, migrate, doStep, hasStick, currentStep } from './rinquest'
@@ -93,6 +96,20 @@ for (const [id, l] of Object.entries(PAD_LINES)) {
 }
 ok(L.includes('FENNEL: "Oh, look at you. First catch, and it\'s a good one."') && L.includes('FENNEL: "Pot\'s on. It\'s always on."'), 'Step C kept lines are in the file as shipped')
 ok(!Object.values(PAD_LINES).some(l => /scale|gives itself|Moonwell at dusk/i.test(l.text)), 'no retired shed-scale words ship')
+
+// M404 s5 (Alex 12-04, ruling A): Otto's teach line HEARD = the Smith pad visited for act 4 -> 5; binding stays tier 3
+{ const f = freshPads(), h = hearPad(f, 'smith')
+  ok(!padVisited(f, 'smith'), 's5 fresh: smith not visited')
+  ok(padVisited(h, 'smith') && !padUsed(h, 'smith'), 's5 heard: smith visited, NOT used (no bind)')
+  ok(hearPad(h, 'smith') === h, 's5 hear twice: same save')
+  ok(padVisited(usePad(f, 'smith').s, 'smith'), 's5 a pre-s5 used pad still counts')
+  ok(!padVisited(h, 'stone'), 's5 hearing Otto visits only the Smith pad')
+  ok(JSON.stringify(parsePads(JSON.parse(JSON.stringify(h))).heard) === '["smith"]', 's5 heard survives the save')
+  ok(parsePads({ v: 1, used: [], heard: ['smith', 'nope', 'smith'] }).heard?.join() === 'smith', 's5 parse drops junk + dupes')
+  ok(parsePads(JSON.parse(JSON.stringify(f))).heard === undefined, 's5 no heard key on a fresh save')
+  const a4 = { ...spineAt(4), glade: true, split: 'tour' as const }
+  ok(champEnter(a4, true, padVisited(h, 'smith')).act === 5, 's5 tour walked + Otto heard (no bind) -> act 5')
+  ok(champEnter(a4, true, padVisited(f, 'smith')).act === 4, 's5 tour walked, Otto unheard -> stays act 4') }
 
 console.log(`glade-teach-pads: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

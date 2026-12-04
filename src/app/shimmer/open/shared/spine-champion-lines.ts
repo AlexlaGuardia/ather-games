@@ -37,6 +37,8 @@ export const QUEST_FIND = 'Find the tower the big one holds.'
 export const QUEST_CLIMB = 'Climb to the top.'
 export const QUEST_DEFEAT = 'Defeat the big one.'
 export const QUEST_BACK = 'Go back to Greg at the Glade.'
+/** lark 12-04a quest.t5.title, SIGNED MAIN (athernyx 8b95b77): act 5's quest title (the compass mark's name while the spine guides act 5) */
+export const QUEST_T5_TITLE = 'Climb Brightstead'
 /** 5.4 [trigger: zone:cleared | the big one falls; HUD toast, once] */
 export const ZONE_CLEARED = 'Zone cleared'
 export const GROUND_CLEAR = 'This ground is clear.'

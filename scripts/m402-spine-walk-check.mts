@@ -6,8 +6,9 @@
 //   acts 1-3 BY PLAY on the continent, as scripts/m402-s3-courser-check.mts (teleports: footTp between the Station desk, the course
 //     gates and Kael's yard ~1.4 km out; the Courser drive is 4 s of throttle, then the car is stood by the Station)
 //   act 4: the Rune Hold gate (E) -> the Glade -> T11-T12, the split TOUR ('What is this place?' -> T14 -> Lead on. -> the hub)
-//   act 4 -> 5 (s8c, NO BRIDGE): the split takes the TOUR (Lead on.); the tour's stops + teach pads are STOOD IN (seedTutAt('gate-ask'),
-//     every pad used: each walked by its own check); E at Greg = act 5's ask -> the map's Brightstead stop -> the tower (door + roof by
+//   act 4 -> 5 (s8c, NO BRIDGE): the split takes the TOUR (Lead on.); the tour's stops are STOOD IN (seedTutAt('gate-ask')); M404 s5
+//     (Alex 12-04 ruling A): the six teach pads are PLAYED (no pads save written): E at each pad by the real prompt = its signed teach
+//     line HEARD; E at Greg BEFORE Otto's pad stays act 4; after hearing Otto (no binding: smith never 'used') E at Greg = E at Greg = act 5's ask -> the map's Brightstead stop -> the tower (door + roof by
 //     TELEPORT, the wave + the big one by the roofClear / roofFell check hooks, as s5's check) -> act 6 at Greg
 //   act 6: Greg's fold talk -> home -> the table, tablet, planters (check-only __ather.plotAt/placeAt, as s6) -> act 7
 //   act 7: the map's Lingston stop -> the Wilds -> Wend greet.1-3 -> the Exchange -> the spine FINISHED; a reload keeps it.
@@ -36,6 +37,9 @@ import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, SPLIT_MAIN, SPLIT_ASK, T14, 
 import { FOLD_LINES, FOLD_SCRIPT, CLOSE_SCRIPT } from '../src/app/shimmer/open/shared/spine-fold-lines'
 import { CHAMP_LINES, BACK_SCRIPT, ASK_SCENE, ASK_SCRIPT, CHOICE_GO, CHOICE_WAIT, MAP_BRIGHTSTEAD, QUEST_FIND, QUEST_CLIMB, QUEST_DEFEAT, ZONE_CLEARED } from '../src/app/shimmer/open/shared/spine-champion-lines'
 import { WEND_LINES, GREET_SCRIPT, MAP_LINGSTON, ATC_QUEST } from '../src/app/shimmer/open/shared/spine-atc-lines'
+import { TEACH_PADS, PAD_LINES } from '../src/app/shimmer/open/ather/glade-teach-pads'
+import { ROOMS } from '../src/app/shimmer/open/ather/rooms'
+import { aimAt } from './lib/aim.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s8c-2026-12-04'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -334,20 +338,44 @@ try {
   await p.evaluate((a: any) => {
     const tk = Object.keys(localStorage).find(x => x.endsWith('open.tutorial.v1')) ?? a.pre + 'open.tutorial.v1'
     localStorage.setItem(tk, JSON.stringify(a.T5))
-    localStorage.setItem(a.pre + 'open.gladepads.v1', JSON.stringify({ v: 1, used: ['woodwork', 'stone', 'rinn', 'hearth', 'herb', 'smith'] }))
     localStorage.setItem(a.pre + 'open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 }))
   }, { pre, T5 } as any)
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__spine, { timeout: 240000 }).catch(() => {})
   await sleep(2000); await dismissStartCard(p).catch(() => false)
   if ((await A('zone')) !== 'glade') { await A('travel', { kind: 'glade' }) }
   ok(await poll(async () => (await A('zone')) === 'glade', 90000), `the tour walked: in the Glade (zone ${await A('zone')})`)
   ok((await S())?.act === 4 && (await S())?.split === 'tour', `still act 4 on the tour (${JSON.stringify(await S())?.slice(0, 80)})`)
 
+  // ── M404 s5: the teach pads PLAYED (Alex 12-04 ruling A: Otto's teach line heard at his pad = the Smith pad visited) ──
+  ok(await poll(() => p.evaluate(() => !!(window as any).__gladePads), 30000), 'pads: __gladePads up (the spine draws the pads)')
+  await sleep(3000)
+  const pads5 = await p.evaluate(() => (window as any).__gladePads.spots()) as { pad: string; x: number; z: number; yaw: number }[]
+  ok(pads5.length === 6 && JSON.stringify((await p.evaluate(() => (window as any).__gladePads.save()))?.used ?? []) === '[]', `pads: six, none used yet (${pads5.map(x => x.pad).join(',')})`)
+  const greg4 = async () => { await A('open', 'greg'); await poll(async () => !!(await bubble()), 10000); await sleep(600); for (let i = 0; i < 6 && (await bubble()) !== null; i++) { await p.keyboard.press('Escape'); await sleep(600) } }
+  const atPad = async (pad: string) => {
+    const tp5 = TEACH_PADS.find(t => t.pad === pad)!, sp = pads5.find(x => x.pad === pad)!
+    const x = sp.x + Math.sin(sp.yaw) * 2.2, z = sp.z + Math.cos(sp.yaw) * 2.2
+    await A('gladeAt', x, z, Math.atan2(-(sp.x - x), -(sp.z - z))); await sleep(2500); await aimAt(p, sp.x, sp.z, 0.5)
+    const name = ROOMS[tp5.room].name
+    ok(await poll(async () => (await text()).includes(`E · ${name}`), 15000), `pad ${pad}: the prompt 'E · ${name}'`)
+    await p.keyboard.press('KeyE')
+    const line = PAD_LINES[tp5.teach].text
+    ok(await poll(async () => ((await p.evaluate(() => document.querySelector('[data-gpad-line]')?.textContent ?? '')) as string).includes(line), 10000), `pad ${pad}: E opens it, ${tp5.at}'s teach line "${line}"`)
+    if (pad === 'smith') await shot('f1-otto-pad-heard.png')
+    for (let i = 0; i < 4 && await p.$('[data-gpad]'); i++) { await p.keyboard.press('Escape'); await sleep(400); if (await p.$('[data-gpad]')) await p.evaluate(() => { for (const b of document.querySelectorAll('button')) if (b.textContent?.trim() === 'Close') { (b as HTMLElement).click(); return } }) }
+    ok(!(await p.$('[data-gpad]')), `pad ${pad}: the panel closes`)
+  }
+  for (const pad of ['woodwork', 'stone', 'rinn', 'hearth', 'herb']) await atPad(pad)
+  await greg4()
+  ok((await S())?.act === 4, `RULING A: E at Greg before Otto's pad: still act 4 (${(await S())?.act})`)
+  await atPad('smith')
+  { const sv = await p.evaluate(() => (window as any).__gladePads.save())
+    ok((sv?.heard ?? []).includes('smith') && !(sv?.used ?? []).includes('smith'), `RULING A: Otto's teach line heard, NO binding (heard ${JSON.stringify(sv?.heard)}, used ${JSON.stringify(sv?.used)})`) }
   // ── act 5 (s5): E at Greg after the tour + Otto's pad -> the ask -> Brightstead's tower -> the roof -> the big one ──
   const greg5 = async () => { await A('open', 'greg'); await poll(async () => !!(await bubble()), 10000); await sleep(400); return (await bubble()) ?? '' }
   await greg5()
-  ok(await poll(async () => (await S())?.act === 5, 8000), "E at Greg after the tour + Otto's pad: act 5 (the ask)")
+  ok(await poll(async () => (await S())?.act === 5, 8000), "E at Greg after the tour + Otto's teach line HEARD (no binding): act 5 (the ask)")
   { const heard: string[] = []; let sc = ''
     for (let k = 0; k < ASK_SCRIPT.length; k++) {
       heard.push((await bubble()) ?? ''); if (k === ASK_SCRIPT.indexOf('greg.b2.ask.5')) sc = await scene()

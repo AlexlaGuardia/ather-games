@@ -2250,7 +2250,7 @@ function WorkView({ r }: { r: Room }) {
         </div>
       )}
       {!fj && stock.length > 0 && (
-        <div style={{ fontSize: 12, color: H.inkSoft }}>{who.moglin ? `${who.moglin.name} keeps ${RESERVE} of each raw material for you and refines the rest into a stack of ${OUT_CAP} of each product.` : host.visiting ? 'Put materials in the store, pick a recipe and Focus it.' : `A Moglin keeping this pad refines whatever is above ${RESERVE} of each raw material into a stack of ${OUT_CAP} of each product.`}</div>
+        <div style={{ fontSize: 12, color: H.inkSoft }}>{who.moglin ? `${who.moglin.name} keeps ${RESERVE} of each raw material for you and refines the rest into a stack of ${OUT_CAP} of each product.` : host.visiting ? 'Put materials in the store, pick a recipe, then Focus.' : `A Moglin keeping this pad refines whatever is above ${RESERVE} of each raw material into a stack of ${OUT_CAP} of each product.`}</div>
       )}
       {who.moglin && liveStock.length > 0 && (
         <div data-stockpile style={{ display: 'grid', gap: 4 }}>

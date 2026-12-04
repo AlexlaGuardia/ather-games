@@ -95,23 +95,30 @@ export function nearestPad(pads: readonly PadSpot[], x: number, z: number, reach
 // ── the pad's lesson: teach line on the first visit, done line on the first use ─────────────────────────────────────
 /** `used` = pads whose FIRST REAL CRAFT is done (s2: the done line fires on it, not on a bare Use); `handed` = pads whose teacher
  *  has handed the starter inputs (visit-station.ts handStarter, once); `st` = each visiting bench's station state (M404 s2) */
-export interface PadsSave { v: 1; used: PadId[]; handed?: PadId[]; st?: Partial<Record<PadId, Station>>; /** M404 s3: the Herb pad's own bed (visit-farm.ts), keyed to the PAD */ fm?: { herb?: PadFarm } }
+export interface PadsSave { v: 1; used: PadId[]; /** M404 s5: pads whose teach line the keeper has HEARD (the pad's panel opened) */ heard?: PadId[]; handed?: PadId[]; st?: Partial<Record<PadId, Station>>; /** M404 s3: the Herb pad's own bed (visit-farm.ts), keyed to the PAD */ fm?: { herb?: PadFarm } }
 export const PADS_KEY = 'open.gladepads.v1'
 export const freshPads = (): PadsSave => ({ v: 1, used: [] })
 export function parsePads(raw: unknown): PadsSave {
   const o = raw as PadsSave | null
   const ids = new Set(TEACH_PADS.map(p => p.pad))
   if (!(o && o.v === 1 && Array.isArray(o.used))) return freshPads()
+  const heard = Array.isArray(o.heard) ? [...new Set(o.heard.filter(u => ids.has(u)))] : []
   const handed = Array.isArray(o.handed) ? [...new Set(o.handed.filter(u => ids.has(u)))] : []
   const st = o.st && typeof o.st === 'object' ? Object.fromEntries(Object.entries(o.st).filter(([k, v]) => ids.has(k as PadId) && v && typeof v === 'object')) as PadsSave['st'] : undefined
   const herb = o.fm && typeof o.fm === 'object' ? parsePadFarm(o.fm.herb) : null
-  return { v: 1, used: [...new Set(o.used.filter(u => ids.has(u)))], ...(handed.length ? { handed } : {}), ...(st && Object.keys(st).length ? { st } : {}), ...(herb ? { fm: { herb } } : {}) }
+  return { v: 1, used: [...new Set(o.used.filter(u => ids.has(u)))], ...(heard.length ? { heard } : {}), ...(handed.length ? { handed } : {}), ...(st && Object.keys(st).length ? { st } : {}), ...(herb ? { fm: { herb } } : {}) }
 }
 export const padUsed = (s: PadsSave, id: PadId) => s.used.includes(id)
 /** the keeper uses the pad: the first use fires its done line (`fresh`), a repeat changes nothing */
 export function usePad(s: PadsSave, id: PadId): { s: PadsSave; fresh: boolean } {
   return padUsed(s, id) ? { s, fresh: false } : { s: { ...s, used: [...s.used, id] }, fresh: true }
 }
+/** M404 s5 (Alex 12-04, ruling A): the keeper HEARD the pad's teach line (its panel opened). Idempotent. */
+export function hearPad(s: PadsSave, id: PadId): PadsSave {
+  return (s.heard ?? []).includes(id) ? s : { ...s, heard: [...(s.heard ?? []), id] }
+}
+/** the pad counts as VISITED: its teach line heard, or its first real craft done (a pre-s5 save that used it) */
+export const padVisited = (s: PadsSave, id: PadId) => padUsed(s, id) || (s.heard ?? []).includes(id)
 /** the lines the pad's panel shows: the teach line until used, then the done line */
 export const padSays = (s: PadsSave, id: PadId) => { const p = padOf(id); return PAD_LINES[padUsed(s, id) ? p.done : p.teach] }
 

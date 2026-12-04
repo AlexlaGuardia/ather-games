@@ -39,8 +39,27 @@ export interface Studio {
 // Magii c064acb: HIGHSUN = a 4th studio (synth city-pop; act Cherry Span, name open), NO host yet: on the roster here, not on air
 // until lark writes its host (a station with no host and no record yet would play nothing). Foxglove Works is the game SCORE: never
 // on a station.
-export const PENDING_STUDIOS: readonly { station: string; genre: string; roster: readonly string[] }[] = [
-  { station: 'Highsun', genre: 'synth city-pop', roster: ['Cherry Span'] },
+// ★ M404 s5: lark 12-04b SIGNED MAIN (athernyx 873e88a): the host = JORY HALLORAN and the on-air set B1-B8, word for word (the
+// 12-04b file is the test's source). Still OFF AIR: no record yet, the voice + sign are G4/G5 (Alex/Jin). B5 stays a PLACEHOLDER
+// (null): 12-04b G1, two concert starts (08, 20) miss the six calendar words, so B5 must not fire until a word is ruled.
+export interface PendingStudio { station: string; genre: string; roster: readonly string[]; host?: string; lines?: Omit<LineSet, 'b5'> & { b5: string | null } }
+export const PENDING_STUDIOS: readonly PendingStudio[] = [
+  { station: 'Highsun', genre: 'synth city-pop', roster: ['Cherry Span'], host: 'Jory Halloran',
+    lines: {
+      b1: 'Highsun. The road is open and so is the radio.',
+      b2: 'Here is ${title}, by ${act}. Keep your foot light.',
+      b3: 'That was ${title}, by ${act}. Told you it was good.',
+      b4: [
+        { text: 'Whoever is out driving, whatever the sky is doing, this is your station.' },
+        { text: 'Nothing wrong with a long road and a good song. Here is another.' },
+        { text: 'Somebody asked if Highsun ever slows down. Next song.' },
+        { text: 'If you are stuck on something, drive past it and come back. Works every time.' },
+      ],
+      b5: null,
+      b6: '${act} is on at the Ember Bowl right now. Go. Go now.',
+      b7: 'New in the shops, a Sorbz of ${album}, by ${act}. Take one home.',
+      b8: 'That is me for a while. Keep the road wide.',
+    } },
 ]
 export const STUDIOS: readonly Studio[] = [
   { id: 'lastdark', station: 'Lastdark', blurb: 'Soft folk for whoever is still up before first light.',
