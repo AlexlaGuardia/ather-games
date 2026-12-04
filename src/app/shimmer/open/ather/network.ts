@@ -29,7 +29,8 @@ export const SETTLEMENT_GATHERS: Readonly<Record<SettlementBiome, readonly strin
 }
 /** `pts[k][2]` = the PATH'S OWN HEIGHT there (BETA M18, scripts/bake-path-profiles.mts): the ground smoothed along the path and
  *  held to a trail grade. Older bakes lack it, and then the land is not sculpted (relief.ts falls back to the M16 mask). */
-export interface Path { a: string; b: string; pts: [number, number, number?][] }
+/** `hw` (BETA M395 s2, ?athercret=1 only): a ROAD piece's half width for the sculpt + clearing (athercret-roads.ts); absent = PATH_HALF */
+export interface Path { a: string; b: string; pts: [number, number, number?][]; hw?: number }
 export interface Fair { x: number; z: number; yaw: number; path: string }
 /** BETA M233 (Alex 11-27, RULED Magii b4f51aa): the one troupe pitches SEVERAL tents a season, ONE contest each. */
 export const CONTESTS = ['clash', 'dash', 'smash'] as const
@@ -218,7 +219,7 @@ export function clearing(n: Network): (x: number, z: number) => boolean {
   }
   for (const p of n.paths) for (let k = 1; k < p.pts.length; k++) {
     const [ax, az] = p.pts[k - 1], [bx, bz] = p.pts[k], m = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2))
-    for (let s = 0; s <= m; s++) disc(ax + ((bx - ax) * s) / m, az + ((bz - az) * s) / m, PATH_CLEAR)
+    for (let s = 0; s <= m; s++) disc(ax + ((bx - ax) * s) / m, az + ((bz - az) * s) / m, p.hw ? p.hw + 1 : PATH_CLEAR)   // M395 s2: a road clears its width
   }
   for (const s of n.settlements) disc(s.x, s.z, SETTLEMENT_CLEAR)
   for (const t of tentsOf(n)) disc(t.x, t.z, FAIR_CLEAR)
@@ -250,11 +251,11 @@ export const PAD_W = 13.5, PAD_D = 8.5, PAD_APRON = 4.5, PAD_REACH = 20
 export function roadField(n: Network, reach = 70): RoadField | null {
   if (!n.paths.length || n.paths.some(p => p.pts.some(q => typeof q[2] !== 'number'))) return null
   const C = 32, key = (i: number, j: number) => i * 100003 + j
-  type Seg = { ax: number; az: number; ay: number; bx: number; bz: number; by: number }
+  type Seg = { ax: number; az: number; ay: number; bx: number; bz: number; by: number; hw: number }
   const segs: Seg[] = [], cells = new Map<number, number[]>()
   for (const p of n.paths) for (let k = 1; k < p.pts.length; k++) {
     const [ax, az, ay] = p.pts[k - 1], [bx, bz, by] = p.pts[k]
-    const id = segs.push({ ax, az, ay: ay!, bx, bz, by: by! }) - 1
+    const id = segs.push({ ax, az, ay: ay!, bx, bz, by: by!, hw: p.hw ?? PATH_HALF }) - 1
     for (let j = Math.floor((Math.min(az, bz) - reach) / C); j <= Math.floor((Math.max(az, bz) + reach) / C); j++)
       for (let i = Math.floor((Math.min(ax, bx) - reach) / C); i <= Math.floor((Math.max(ax, bx) + reach) / C); i++) { const kk = key(i, j); const l = cells.get(kk); if (l) l.push(id); else cells.set(kk, [id]) }
   }
@@ -283,7 +284,7 @@ export function roadField(n: Network, reach = 70): RoadField | null {
         const g = segs[id], dx = g.bx - g.ax, dz = g.bz - g.az, L = dx * dx + dz * dz || 1
         const t = Math.max(0, Math.min(1, ((x - g.ax) * dx + (z - g.az) * dz) / L))
         const d = Math.hypot(g.ax + dx * t - x, g.az + dz * t - z)
-        if (d <= r && (!best || d < best.d)) best = { d, y: g.ay + (g.by - g.ay) * t, hw: PATH_HALF }
+        if (d <= r && (!best || d < best.d)) best = { d, y: g.ay + (g.by - g.ay) * t, hw: g.hw }
       }
       return best
     },
