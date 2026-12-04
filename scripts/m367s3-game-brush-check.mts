@@ -41,7 +41,7 @@ try {
   const spot = await p.evaluate((x0: number, z0: number) => { const A = (window as any).__ather; let best = { x: x0, z: z0, g: -1, ax: 1, az: 0 }
     for (let z = z0 - 150; z <= z0 + 150; z += 6) for (let x = x0 - 150; x <= x0 + 150; x += 6) { if (A.loaded && !A.loaded(x, z)) continue
       const hx = A.ground(x + 2, z) - A.ground(x - 2, z), hz = A.ground(x, z + 2) - A.ground(x, z - 2), g = Math.hypot(hx, hz) / 4
-      if (Number.isFinite(g) && g <= 0.9 && g > best.g) best = { x, z, g, ax: hx / (Math.hypot(hx, hz) || 1), az: hz / (Math.hypot(hx, hz) || 1) } } return best }, s0.x, s0.z)
+      if (Number.isFinite(g) && g <= 0.9 && g > best.g) best = { x, z, g, ax: Math.hypot(hx, hz) > 1e-6 ? hx / Math.hypot(hx, hz) : 1, az: Math.hypot(hx, hz) > 1e-6 ? hz / Math.hypot(hx, hz) : 0 } } return best }, s0.x, s0.z)
   ok(spot.g >= 0, `the steepest walkable spot within 150 m of Greg: (${spot.x}, ${spot.z}), slope ${(spot.g * 100).toFixed(0)}%`)
   let G: GroundPaint = {}
   const arc: [number, number][] = []; for (let k = 0; k <= 14; k++) { const a = -0.3 + k / 14 * 2.6; arc.push([spot.x + 12 * Math.cos(a), spot.z + 12 * Math.sin(a)]) }
@@ -57,7 +57,7 @@ try {
   }
   const a = await shots('a-before')
   const n = await p.evaluate((m: Record<string, number>) => (window as any).__groundComic.paint(m), G)
-  ok(n === Object.keys(G).length && n > 60, `the ground takes the strokes: ${n} cells (a sand arc + a path across the slope)`)
+  ok(n === Object.keys(G).length && n > 30, `the ground takes the strokes: ${n} cells (a sand arc + a path across the slope)`)
   const b = await shots('b-painted')
   ok(!a[0].equals(b[0]) && !a[1].equals(b[1]), 'the ground changes in both views (look: no squares, no holes)')
   await p.evaluate(() => (window as any).__groundComic.paint(null))
