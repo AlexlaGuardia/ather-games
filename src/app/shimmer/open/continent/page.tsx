@@ -919,6 +919,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     return out
   }
   const mode = useRef<'drive' | 'foot'>('drive')
+  const loadSeat = useRef(false)   // M402 s8c: a load with no ?at= owes the spine its seat (spineSeatAtLoad, first HUD tick)
   const loco = useRef<LocoState | null>(null)
   const view = useRef({ yaw: 0, pitch: -0.08 })
   const glide = useRef<{ t: number; pos: THREE.Vector3; quat: THREE.Quaternion } | null>(null)
@@ -952,6 +953,16 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
   }
 
   ctl.current.tp = (x: number, z: number, yaw: number) => place(x, z, yaw)
+  /** BETA M402 s8c: a spine keeper's RELOAD (no ?at=) in acts 1-3 stands ON FOOT (the continent's own start put her at the wheel);
+   *  act 3 before the drive: on foot by Kael's Courser at his gate, where T8's prompt waits (unless she was already at the wheel) */
+  const spineSeatAtLoad = () => {
+    const how = spineLoadStart(spineNow0(), courserWheelWas())
+    if (how === 'by-courser') { const k = kaelCourserSpot(R, spineSpot('veyra')); if (k) place(k.x, k.z, k.yaw) }
+    if (how === 'as-ever') return
+    const c = car.current, sx = Math.cos(c.yaw) * 2.6, sz = -Math.sin(c.yaw) * 2.6
+    const spot = exitSpot(fw, R, c) ?? { x: c.x + sx, y: R.groundAt(c.x + sx, c.z + sz) + 0.05, z: c.z + sz }
+    loco.current = stepOut(spot, { vx: 0, vz: 0 }); view.current = { yaw: c.yaw, pitch: -0.08 }; mode.current = 'foot'
+  }
   ctl.current.car = () => { const c = car.current; return { x: c.x, y: c.y, z: c.z, yaw: c.yaw, speed: Math.hypot(c.vx, c.vz), foot: mode.current === 'foot' } }
   const place = (x: number, z: number, yaw: number, speed = 0) => {
     // a spot inside a bore is ON ITS FLOOR (a teleport or an R-respawn there put the car on the summit above it)
@@ -1051,15 +1062,8 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     if (pk) { place(pk.x, pk.z, pk.yaw); car.current.y = pk.y }
     // BETA M402 s8c: a spine keeper's RELOAD (no ?at=) in acts 1-3 stands ON FOOT (the continent's own start put her at the wheel);
     // act 3 before the drive: on foot by Kael's Courser at his gate, where T8's prompt waits (unless she was already at the wheel)
-    if (at === null) {
-      const how = spineLoadStart(spineNow0(), courserWheelWas())
-      if (how === 'by-courser') { const k = kaelCourserSpot(R, spineSpot('veyra')); if (k) place(k.x, k.z, k.yaw) }
-      if (how !== 'as-ever') {
-        const c = car.current, sx = Math.cos(c.yaw) * 2.6, sz = -Math.sin(c.yaw) * 2.6
-        const spot = exitSpot(fw, R, c) ?? { x: c.x + sx, y: R.groundAt(c.x + sx, c.z + sz) + 0.05, z: c.z + sz }
-        loco.current = stepOut(spot, { vx: 0, vz: 0 }); view.current = { yaw: c.yaw, pitch: -0.08 }; mode.current = 'foot'
-      }
-    }
+    // (decided on the first HUD tick, spineSeatAtLoad: at this mount the spine store does not read the save yet, prod 12-04)
+    loadSeat.current = at === null
     return () => {
       offIdle()
       window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur)
@@ -1305,7 +1309,8 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       }
       const reach = loco.current && canEnter(loco.current, c)
       const taken = !!ctl.current.eTaken?.()
-      courserTick({ R, onFoot, reach: !!reach, car: { x: c.x, z: c.z, speed: Math.hypot(c.vx, c.vz) }, place })   // M402 s3 (spine only)
+      if (loadSeat.current && spineNow0()) { loadSeat.current = false; spineSeatAtLoad() }   // M402 s8c: once the store has the save; before courserTick notes the wheel
+      else courserTick({ R, onFoot, reach: !!reach, car: { x: c.x, z: c.z, speed: Math.hypot(c.vx, c.vz) }, place })   // M402 s3 (spine only)
       const prompt = taken ? null : onFoot ? (reach && spineMayDrive() ? 'E · Get in' : null) : Math.hypot(c.vx, c.vz) < 1.5 && !c.airborne ? 'E · Get out' : null
       camera.getWorldDirection(hudDir)
       onHud({ fx: focus.current.x, fz: focus.current.z, fyaw: Math.atan2(-hudDir.x, -hudDir.z), foot: onFoot, prompt, x: c.x, z: c.z, yaw: c.yaw, mph: Math.hypot(fwd, lat) * 2.23694, frac: Math.abs(fwd) / tuneRef.current.top, drift: c.drift || (slipAngle(c) > 0.26 && !c.airborne), air: c.airborne ? c.airT : 0, gearR: fwd < -0.5,
