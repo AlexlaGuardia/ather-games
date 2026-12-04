@@ -77,13 +77,16 @@ async function keeper(spineQ: '1' | '0', tag: string) {
   const hello = await bubble()
   const picked = await p.evaluate((l: string) => { const b = [...document.querySelectorAll<HTMLButtonElement>('[data-talk-option]')].find(e => (e.textContent ?? '').replace(/^›/, '').trim() === l); b?.click(); return !!b }, HALL_TALK.offers)
   ok(picked && await poll(async () => !!(await p.$('[data-panel="exchange"]')), 8000), `${tag}: Wend (${(hello ?? '').slice(0, 40)}) -> "${HALL_TALK.offers}" -> the Exchange`)
+  // DOM-driven (a click by coordinates can land on the 3D bubble over the panel): tab, search, pick, side, place
+  const click = (sel: string) => p.evaluate((q: string) => { const e = document.querySelector<HTMLElement>(q); e?.click(); return !!e }, sel)
   const sell = async () => {
-    await (await p.$('[data-x-tab="offers"]'))!.click(); await sleep(300)   // clears the picked item (a second sale starts fresh)
-    await (await p.$('[data-x-tab="search"]'))!.click(); await sleep(400)
-    const s = await p.$('[data-x-search]'); await s!.click({ clickCount: 3 }); await p.keyboard.press('Backspace'); await s!.type('blankst'); await sleep(500)
-    await (await p.$('[data-x-pick="blankstone"]'))!.click(); await sleep(1200)
-    await (await p.$('[data-x-side="sell"]'))!.click(); await sleep(200)
-    await (await p.$('[data-x-place]'))!.click(); await sleep(1500)
+    await click('[data-x-tab="offers"]'); await sleep(300)   // clears the picked item (a second sale starts fresh)
+    await click('[data-x-tab="search"]'); await sleep(400)
+    await p.evaluate(() => { const i = document.querySelector<HTMLInputElement>('[data-x-search]')!; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(i, 'blankst'); i.dispatchEvent(new Event('input', { bubbles: true })) }); await sleep(500)
+    if (!await poll(() => click('[data-x-pick="blankstone"]'), 5000)) return 'no Blankstone pick'
+    await sleep(1200)
+    await click('[data-x-side="sell"]'); await sleep(200)
+    await click('[data-x-place]'); await sleep(1500)
     return p.evaluate(() => document.querySelector('[data-x-msg]')?.textContent ?? '')
   }
   return { p, S, bubble, shot, sell }
