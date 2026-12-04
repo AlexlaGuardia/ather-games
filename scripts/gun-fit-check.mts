@@ -1,7 +1,7 @@
 // M81 s2: the Character tab FITS a sight per gun. A keeper with the Backbone primary: drawn (R), it aims through its default
 // fitting (M178: its irons, key backbone:irons-long:sirons; was the 2x before M178). Pack (P) -> Armory -> the primary slot -> Fitted sight -> the
 // Issue hood: the Armory window names it, the save holds it; drawn again, the gun in hand is the hood model and aims through
-// the 1x (key backbone:reddot:shood). A RELOAD keeps it. Then the 390x844 phone shot of the fitting row. 0 page errors.
+// the 1x (key backbone:reddot:shood). A RELOAD keeps it. Then the fitting row fits the 1280 window (was a 390 phone leg until M305). 0 page errors.
 //   npx tsx scripts/gun-fit-check.mts [--url https://ather.games] [--out dir]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -16,10 +16,9 @@ const errs: string[] = []
 const results: [string, boolean, string][] = []
 const check = (n: string, c: boolean, d = '') => { results.push([n, c, d]); console.log(c ? '✓' : '✗', n, d) }
 const poll = async (fn: () => Promise<boolean>, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(250) } return false }
-async function open(phone = false): Promise<Page> {
+async function open(): Promise<Page> {
   const p = await (await br.createBrowserContext()).newPage()
-  if (phone) await p.emulate({ viewport: { width: 390, height: 844, deviceScaleFactor: 1 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' })
-  else await p.setViewport({ width: 1280, height: 760 })
+  await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((lo: string) => { if (sessionStorage.getItem('gf')) return; sessionStorage.setItem('gf', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.loadout.v1', lo) }, JSON.stringify(LOADOUT))
@@ -60,17 +59,15 @@ await p.screenshot({ path: `${out}/3-hood-in-hand.png` })
 await go(p); await p.mouse.click(640, 380); await sleep(800); await tapR(p)
 check('after a reload the fitting holds', await poll(async () => (await G(p))?.key === 'backbone:reddot:shood'), JSON.stringify(await G(p)))
 check('and the save still says hood', (await fitSaved(p)) === 'hood')
-// phone: the fitting row at 390x844
-const ph = await open(true)
-await ph.touchscreen.tap(195, 600).catch(() => {}); await sleep(1200)
-const packBtn = await ph.$('[data-hud="pack"], [aria-label*="ack"]')
-if (packBtn) await packBtn.tap(); else await ph.keyboard.press('KeyP')
-await sleep(1200)
-await ph.click('[data-slot-id="primary"] button').catch(() => {}); await sleep(700)
-await ph.evaluate(() => document.querySelector('[data-fit="backbone"]')?.scrollIntoView({ block: 'center' })); await sleep(500)
-const fitBox = await ph.evaluate(() => { const r = document.querySelector('[data-fit="backbone"]')?.getBoundingClientRect(); return r ? { l: r.left, r: r.right, w: innerWidth } : null })
-check('phone: the fitting row shows and fits the width', !!fitBox && fitBox.l >= 0 && fitBox.r <= fitBox.w + 0.5, JSON.stringify(fitBox))
-await ph.screenshot({ path: `${out}/4-phone-fitting.png` })
+// M149 close-out (12-04) REWROTE the 390x844 phone leg: since M305 (11-30, DESKTOP ONLY) an iPhone UA on /shimmer is rewritten to the
+// /desktop-only card, so that second load could never reach the Wilds (it hit the 240 s wait every run). Same assert, at the desktop size:
+// the fitting row shows in the Pack and fits the window width.
+await p.keyboard.press('KeyP'); await sleep(1200)
+await p.click('[data-slot-id="primary"] button').catch(() => {}); await sleep(700)
+await p.evaluate(() => document.querySelector('[data-fit="backbone"]')?.scrollIntoView({ block: 'center' })); await sleep(500)
+const fitBox = await p.evaluate(() => { const r = document.querySelector('[data-fit="backbone"]')?.getBoundingClientRect(); return r ? { l: r.left, r: r.right, w: innerWidth } : null })
+check('desktop: the fitting row shows and fits the width', !!fitBox && fitBox.l >= 0 && fitBox.r <= fitBox.w + 0.5, JSON.stringify(fitBox))
+await p.screenshot({ path: `${out}/4-desktop-fitting.png` })
 check('no page errors', errs.length === 0, errs.join(' | '))
 const pass = results.every(r => r[1])
 console.log(pass ? `PASS: ${results.length} checks, shots in ${out}` : `FAIL: ${results.filter(r => !r[1]).map(r => r[0]).join(', ')}`)
