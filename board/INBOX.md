@@ -384,3 +384,4 @@
 - 12-04 10:44 Alex: M134 looks good; milestones in Mining and Forestry that improve edge durability -> M417
 - 12-04 10:51 Alex: Mana'nana on phone, bigger grid so the orbs don't look so small -> M416 #13 (s2)
 - 12-04 11:1x Alex (via Magii #22639): each spirit should have a bond meter that fills up, for a spirit's info panel, not the grimoire -> M418
+- 12-04 12:57 Alex (phone): Mana'nana Story: beat level 1, on level 2 the grid was glitched to the right instead of centred -> M416, folded into play-M416s4look
