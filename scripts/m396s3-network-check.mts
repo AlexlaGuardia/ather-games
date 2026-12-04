@@ -101,8 +101,13 @@ try {
 
   // ── n4: the Thistledown Fair ──
   const f = file!.fair!
-  const fg = await groundAt(p, f.x, f.z)
-  ok(Number.isFinite(fg) && fg > 0.5, `n4. the Thistledown Fair's big top at (${f.x}, ${f.z}) on dry land (ground ${fg.toFixed(2)} m) beside ${f.path}`)
+  // the ground read 40 m out in front of the big top's door (the top itself is a solid): a 2 km jump streams new tiles, so wait long
+  const fx = f.x + Math.sin(f.yaw) * 40, fz = f.z + Math.cos(f.yaw) * 40
+  await p.evaluate((a: number, b: number) => (window as any).__ather.tp(a, b, 0), fx, fz)
+  await p.waitForFunction((a: number, b: number) => Number.isFinite((window as any).__ather.ground(a, b)), { timeout: 180000, polling: 1000 }, fx, fz).catch(() => {})
+  const fg = await p.evaluate((a: number, b: number) => (window as any).__ather.ground(a, b), fx, fz) as number
+  const tentsLive = (await netOf(p))?.tents?.length ?? 0
+  ok(Number.isFinite(fg) && fg > 0.5 && tentsLive === 7, `n4. the Thistledown Fair's big top at (${f.x}, ${f.z}) beside ${f.path}: dry land at its door (ground ${fg.toFixed(2)} m), ${tentsLive} tents in the page's network`)
   await p.evaluate((x: number, z: number, yw: number) => { const X = (window as any).__ather; X.tp(x + Math.sin(yw) * 60, z + Math.cos(yw) * 60, yw); X.look?.(yw, -0.15) }, f.x, f.z, f.yaw)
   await sleep(6000); await p.screenshot({ path: `${out}/c-fair.jpg`, type: 'jpeg', quality: 82 })
 
@@ -110,7 +115,9 @@ try {
   await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, Math.PI), GREG.x + 40, GREG.z - 60); await sleep(5000)
   await p.screenshot({ path: `${out}/d-minimap.jpg`, type: 'jpeg', quality: 82 })
   let opened = false
-  for (let i = 0; i < 6 && !opened; i++) { await p.keyboard.press('KeyM'); await sleep(2500); opened = await p.evaluate(() => /Stops/.test(document.body.innerText)) }
+  const BOX = '[data-panel="fold-map"] [data-panzoom]'   // m399-waypoints-check's selector
+  await p.mouse.click(640, 480); await sleep(800)
+  for (let i = 0; i < 6 && !opened; i++) { await p.keyboard.press('KeyM'); await sleep(2500); opened = !!(await p.$(BOX)) }
   ok(opened, 'n5. M opens the fold map')
   await sleep(2500); await p.screenshot({ path: `${out}/e-fold-map.jpg`, type: 'jpeg', quality: 82 })
   await p.keyboard.press('Escape'); await sleep(800)
