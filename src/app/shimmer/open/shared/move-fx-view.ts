@@ -8,7 +8,7 @@
 import { useEffect } from 'react'
 import * as THREE from 'three'
 import { fxPoolFor } from './fx-pool'
-import { keeperShapeAt, savedMoveFx, shapeRadius, spiritCastsIn, type CastLogEvent } from './move-fx'
+import { keeperShapeAt, savedMoveFx, shapeRadius, spiritCastsIn, isPlacedKeeper, type CastLogEvent, type MoveFxEntry } from './move-fx'
 import { EYE_STAND } from './locomotion'
 import { shapeLayerFor } from './move-shape'
 import { HF } from './hit-feel-fx'
@@ -23,13 +23,33 @@ export const announceCast = (moveId: string) => {
 
 type Last = { key: string; count: number; base: string; at: string; particles: number }
 type KShape = { key: string; kind: string; radius: number; x: number; y: number; z: number }
-type W = Window & { __moveFx?: { last: Last | null; fired: number; keeperShapes?: number; keeperShape?: KShape | null; shapeLive?: () => { ring: boolean; dome: boolean; puffs: number }; spirit?: { seen: string[]; fired: number; last: Last | null; shapes?: number } } }
+type Held = { key: string; targeting: string; secs: number; x: number; y: number; z: number; t0: number; emits: number; live: boolean }
+type W = Window & { __moveFx?: { last: Last | null; fired: number; held?: Held | null; keeperShapes?: number; keeperShape?: KShape | null; shapeLive?: () => { ring: boolean; dome: boolean; puffs: number }; spirit?: { seen: string[]; fired: number; last: Last | null; shapes?: number } } }
 
 export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: THREE.Vector3) => THREE.Vector3) {
   useEffect(() => {
     const w = window as W
     w.__moveFx = w.__moveFx ?? { last: null, fired: 0 }
     const at = new THREE.Vector3(), fwd = new THREE.Vector3()
+    // M426: a move saved as a LOCATION (on the ground at the aim point, where the game places it) or SELF effect with a duration
+    // keeps re-firing its burst there for that many seconds (the cast.ts areaSecs it now carries: benchCastSpec). One at a time.
+    let hold = 0
+    const linger = (key: string, e: MoveFxEntry, id: string) => {
+      if (hold) { clearInterval(hold); hold = 0 }
+      const t = e.targeting, secs = e.areaSecs
+      if (!secs || (t !== 'self' && !(t === 'location' && isPlacedKeeper(key)))) return
+      const spot = new THREE.Vector3()
+      if (t === 'location') { camera.getWorldDirection(fwd); const g = keeperShapeAt(id, camera.position, fwd, camera.position.y - EYE_STAND); spot.set(g.x, g.y + 0.1, g.z) }
+      const h: Held = { key, targeting: t, secs, x: spot.x, y: spot.y, z: spot.z, t0: performance.now(), emits: 0, live: true }
+      const st = w.__moveFx!; st.held = h
+      const every = Math.max(150, e.fx.life[1] * 600)   // a fresh burst before the last one has gone
+      const fire = () => {
+        if (performance.now() - h.t0 >= secs * 1000) { clearInterval(hold); hold = 0; h.live = false; return }
+        if (t === 'self') { hand(spot); h.x = spot.x; h.y = spot.y; h.z = spot.z }
+        fxPoolFor(scene).emit(e.fx, { x: spot.x, y: spot.y, z: spot.z, scale: e.scale }); h.emits++
+      }
+      fire(); hold = window.setInterval(fire, every)
+    }
     const on = (ev: Event) => {
       const id = (ev as CustomEvent<CastEventDetail>).detail?.moveId
       const key = `keeper:${id}`, e = id ? savedMoveFx(key) : null
@@ -41,6 +61,7 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
       pool.emit(e.fx, { x: at.x, y: at.y, z: at.z, scale: e.scale })
       const st = w.__moveFx!
       st.fired++; st.last = { key, count: e.fx.count, base: e.base, at: e.at, particles: pool.stats.particles - p0 }
+      linger(key, e, id!)
       // M409 s2: a KEEPER move's shape (a cloud dome on Monsoon Veil / Hush, a ring on any AoE) stands on the ground at the cast's
       // aim point, at the move's own area (shapeRadius: Monsoon Veil's zone 3.5 m). A LOOK only: cast.ts owns the hide.
       if (e.shape) {
@@ -52,7 +73,7 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
       }
     }
     window.addEventListener(CAST_EVENT, on)
-    return () => window.removeEventListener(CAST_EVENT, on)
+    return () => { window.removeEventListener(CAST_EVENT, on); if (hold) clearInterval(hold) }
   }, [scene, camera, hand])
 }
 

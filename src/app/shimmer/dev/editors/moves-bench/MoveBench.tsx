@@ -15,7 +15,8 @@ import { Timeline, type AnimClock } from '../anim/timeline'
 import { EYE_STAND } from '../../../open/shared/locomotion'
 import { FxPool } from '../../../open/shared/fx-pool'
 import { FX_PARAMS, FX_PRESETS, FX_CAP, parsePreset, type FxPreset } from '../../../open/shared/fx-pool-core'
-import { baseKeyOf, cleanEntry, copySettings, defaultEntry, moveArea, shapeRadius, MOVE_SHARED, MOVE_STATUS, variantKeyFor, type MoveFxEntry, type MoveStatus } from '../../../open/shared/move-fx'
+import { baseKeyOf, cleanEntry, copySettings, defaultEntry, moveArea, shapeRadius, MOVE_SHARED, MOVE_STATUS, variantKeyFor, type MoveFxEntry, type MoveStatus,
+  AREA_SECS, MOVE_TARGETING, areaSecsOf, atFor, clipLength, codeAreaSecs, isPlacedKeeper, previewSchedule, targetingFor, targetingOf, type MoveTargeting } from '../../../open/shared/move-fx'
 import { cleanShape, inDome, shapeKindsFor, SHAPE_DEFAULTS, SHAPE_PARAMS, type MoveShape, type ShapeKind } from '../../../open/shared/move-shape-core'
 import { ShapeLayer } from '../../../open/shared/move-shape'
 import { flashAt, HIT_FEEL, MOVE_HIT_PARAMS, shakeAt, StopClocks, type HitFeel } from '../../../open/shared/hit-feel'
@@ -66,8 +67,16 @@ function Stage({ target: tRef }: { target?: React.MutableRefObject<THREE.Mesh | 
 }
 
 /** fires + pins the move's burst; reads the cost (live particles, draw calls over both panels) */
-function FxDriver({ entry, clock, loop, low, gen, cost }: {
-  entry: React.MutableRefObject<MoveFxEntry>; clock: React.MutableRefObject<AnimClock>; loop: React.MutableRefObject<boolean>
+/** M426: what the top section picked (targeting + the clip it plays over), read by the drivers each frame */
+export interface BenchPlan { targeting: MoveTargeting; secs: number; clip: number }
+const lerp3 = (a: readonly number[], b: readonly number[], k: number) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
+/** M426: where each preview burst stands: a LOCATION on the ground at the target spot, SELF round the caster's chest, a PROJECTILE
+ *  k of the way from the casting hand to the target dummy */
+const GROUND_SPOT = [AT_POS.target[0], 0.1, AT_POS.target[2]] as const, CASTER_SPOT = [0, 1.0, 0] as const
+const emitPos = (at: 'ground' | 'caster' | 'path', k: number) => at === 'ground' ? [...GROUND_SPOT] : at === 'caster' ? [...CASTER_SPOT] : lerp3(AT_POS.hand, AT_POS.target, k)
+
+function FxDriver({ entry, plan, clock, loop, low, gen, cost }: {
+  entry: React.MutableRefObject<MoveFxEntry>; plan: React.MutableRefObject<BenchPlan>; clock: React.MutableRefObject<AnimClock>; loop: React.MutableRefObject<boolean>
   low: boolean; gen: React.MutableRefObject<number>; cost: React.MutableRefObject<{ live: number; calls: number; tris: number }>
 }) {
   const scene = useThree(s => s.scene), gl = useThree(s => s.gl)
@@ -77,20 +86,26 @@ function FxDriver({ entry, clock, loop, low, gen, cost }: {
     return () => { scene.remove(pool.points); pool.points.geometry.dispose(); (pool.points.material as THREE.Material).dispose() }
   }, [pool, scene])
   useEffect(() => { gl.info.autoReset = false; return () => { gl.info.autoReset = true; delete (window as W).__fxNow } }, [gl])
-  const fired = useRef({ id: 0, gen: -1, cycle: -1, pool: null as FxPool | null }), cycle = useRef(0), frame = useRef(0)
+  const fired = useRef({ ids: [] as number[], gen: -1, cycle: -1, pool: null as FxPool | null }), cycle = useRef(0), frame = useRef(0)
   useFrame((_, dt) => {
-    const c = clock.current, e = entry.current, w = window as W
+    const c = clock.current, e = entry.current, w = window as W, pl = plan.current, len = pl.clip
     if (c.playing) {
       c.t += Math.min(dt, 0.1) * c.rate
-      if (c.t >= e.dur) { if (loop.current) { c.t %= e.dur; cycle.current++ } else { c.t = e.dur; c.playing = false } }
+      if (c.t >= len) { if (loop.current) { c.t %= len; cycle.current++ } else { c.t = len; c.playing = false } }
     }
-    c.t = Math.min(e.dur, Math.max(0, c.t))
+    c.t = Math.min(len, Math.max(0, c.t))
     const f = fired.current
     if (f.gen !== gen.current || f.cycle !== cycle.current || f.pool !== pool) {
-      pool.kill(f.id)
-      w.__fxNow = EPOCH
-      const p = AT_POS[e.at]
-      f.id = pool.emit(e.fx, { x: p[0], y: p[1], z: p[2], scale: e.scale, density: low ? LOW_DENSITY : 1 })
+      for (const id of f.ids) pool.kill(id)
+      // M426: the whole clip's bursts, each born at its own clip second (the pool's clock is pinned, so a scrub replays it exactly)
+      const sched = previewSchedule(pl.targeting, len, e.fx.life[1])
+      f.ids = sched.map(s => {
+        w.__fxNow = EPOCH + s.t
+        const p = emitPos(s.at, s.k)
+        return pool.emit(e.fx, { x: p[0], y: p[1], z: p[2], scale: e.scale, density: (low ? LOW_DENSITY : 1) * s.density })
+      })
+      const a = sched[0], z = sched[sched.length - 1]
+      w.__moveBench = { ...w.__moveBench, plan: { targeting: pl.targeting, secs: pl.secs, clip: len, emits: sched.length, first: a && emitPos(a.at, a.k), last: z && emitPos(z.at, z.k), lastT: z?.t ?? 0 } }
       f.gen = gen.current; f.cycle = cycle.current; f.pool = pool
     }
     w.__fxNow = EPOCH + c.t
@@ -185,7 +200,7 @@ function Knobs({ d, set }: { d: MoveFxEntry; set: (d: MoveFxEntry) => void }) {
   const setFx = (k: string, v: unknown) => set({ ...d, fx: parsePreset({ ...d.fx, [k]: v }, d.fx) })
   return (
     <div style={{ display: 'grid', gap: 6 }}>
-      {MOVE_SHARED.map(s => s.kind === 'num'
+      {(MOVE_SHARED.filter(s => s.key !== 'at') as typeof MOVE_SHARED).map(s => s.kind === 'num'
         ? <Slider key={s.key} k={s.key} label={s.label} min={s.min} max={s.max} step={s.step} value={d[s.key]} onChange={v => set({ ...d, [s.key]: v })} />
         : <label key={s.key} style={{ fontSize: 11, color: '#9a94a8' }}>{s.label}{' '}
           <select data-knob={s.key} style={ui} value={d.at} onChange={ev => set({ ...d, at: ev.target.value as MoveFxEntry['at'] })}>{s.options.map(o => <option key={o}>{o}</option>)}</select></label>)}
@@ -251,6 +266,39 @@ function ShapeKnobs({ d, set, area, moveKey }: { d: MoveFxEntry; set: (d: MoveFx
   )
 }
 
+const TARGET_LABEL: Record<MoveTargeting, string> = { location: 'Location', projectile: 'Projectile', self: 'Self' }
+const TARGET_HINT: Record<MoveTargeting, string> = { location: 'placed on the ground at a spot', projectile: 'travels from caster to target', self: 'on and around the caster' }
+/** M426 (Alex 12-04: "SELECTING what I'm fine-tuning is missing"): the TOP of the bench. Pick the move's particle FAMILY and its
+ *  TARGETING first (that sets where the preview spawns and how it travels), then the DURATION a location / self effect stays;
+ *  the sliders below shape that. Saved on the move (targeting, areaSecs). Damage is not here (balance testing / the sim). */
+function MoveSetup({ moveKey, draft, set, targeting, secs, tag }: { moveKey: string; draft: MoveFxEntry; set: (d: MoveFxEntry) => void; targeting: MoveTargeting; secs: number; tag: string }) {
+  const own = targetingFor(moveKey, tag), placed = isPlacedKeeper(moveKey), code = codeAreaSecs(moveKey)
+  const pickT = (t: MoveTargeting) => { const n = { ...draft, targeting: t, at: atFor(t) }; set(n) }
+  const live = targeting === 'location' ? placed : false
+  return (
+    <section data-move-setup style={{ flex: '1 1 100%', display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center', background: '#1a1922', border: '1px solid #3a3156', borderRadius: 6, padding: '8px 10px' }}>
+      <label style={{ fontSize: 11, color: '#e8b04a', display: 'flex', gap: 6, alignItems: 'center' }}>Family
+        <select data-knob="base" style={{ ...ui, padding: '3px 4px' }} value={draft.base} onChange={e => { const b = e.target.value; set({ ...draft, base: b, fx: parsePreset(FX_PRESETS[b], FX_PRESETS[b]) as FxPreset }) }}>
+          {Object.keys(FX_PRESETS).map(k => <option key={k}>{k}</option>)}</select></label>
+      <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+        <span style={{ fontSize: 11, color: '#e8b04a', marginRight: 2 }}>Targeting</span>
+        {MOVE_TARGETING.map(t => <button key={t} data-targeting={t} data-on={t === targeting ? 1 : 0} title={TARGET_HINT[t]} onClick={() => pickT(t)}
+          style={{ ...chip, background: t === targeting ? '#3a3156' : '#211f2b', borderColor: t === targeting ? '#a08ae0' : '#38344a', fontWeight: t === targeting ? 600 : 400 }}>
+          {TARGET_LABEL[t]}{t === own ? ' ·' : ''}</button>)}
+      </div>
+      {targeting === 'projectile'
+        ? <span data-duration="none" style={{ fontSize: 11, color: '#9a94a8' }}>Duration: none (it travels from caster to target)</span>
+        : <label data-duration={secs} style={{ fontSize: 11, color: '#e8b04a', display: 'flex', gap: 6, alignItems: 'center' }}>Duration
+          <input data-knob="areaSecs" type="range" min={AREA_SECS.min} max={AREA_SECS.max} step={AREA_SECS.step} value={secs} onChange={e => set({ ...draft, areaSecs: Number(e.target.value) })} />
+          <b style={{ color: '#ddd6ea', fontVariantNumeric: 'tabular-nums', minWidth: 34 }}>{secs} s</b>
+          {draft.areaSecs !== undefined && <button data-act="duration-reset" style={{ ...chip, padding: '1px 6px', fontSize: 10 }} onClick={() => { const n = { ...draft }; delete n.areaSecs; set(n) }}>reset</button>}</label>}
+      <span data-setup-note data-game-reads={live ? 1 : 0} style={{ fontSize: 10, color: '#8d86a0', flex: '1 1 220px' }}>
+        {TARGET_HINT[targeting]} · move&apos;s own: {TARGET_LABEL[own]}{placed ? ` · game default ${code} s` : ''}
+        {targeting === 'projectile' ? '' : live ? ' · the game uses this duration' : ' · preview only: the game does not place this move'}</span>
+    </section>
+  )
+}
+
 export default function MoveBench() {
   const moves = useMemo(() => benchMoves(), [])
   const [saved, setSaved] = useState<Record<string, MoveFxEntry>>({})
@@ -268,6 +316,11 @@ export default function MoveBench() {
   const [loopOn, setLoopOn] = useState(true)
   const entry = useRef(draft), gen = useRef(0), loop = useRef(true), selRef = useRef(sel)
   selRef.current = sel
+  // M426: the top section's picks (saved on the entry, else the move's own from the game's data)
+  const tag = moves.find(m => m.key === baseKeyOf(sel))?.tag ?? ''
+  const targeting = targetingOf(sel, draft, tag), secs = areaSecsOf(sel, draft), clip = clipLength(targeting, draft, secs)
+  const plan = useRef<BenchPlan>({ targeting, secs, clip })
+  plan.current = { targeting, secs, clip }
   const clock = useRef<AnimClock>({ t: 0, playing: true, rate: 1 })
   const cost = useRef({ live: 0, calls: 0, tris: 0 })
   const fp = useRef<FpEye>({ pos: [0, EYE_STAND, 0], pitch: 0.12 })
@@ -337,6 +390,7 @@ export default function MoveBench() {
   return (
     <div data-move-bench style={{ display: 'flex', flexWrap: 'wrap', gap: 10, color: '#ddd6ea', fontSize: 12 }}>
       <style>{'.mb-col{max-height:86dvh}@media (max-width:700px){.mb-col{max-height:30dvh;max-width:none!important}}'}</style>
+      <MoveSetup moveKey={sel} draft={draft} set={setDraft} targeting={targeting} secs={secs} tag={tag} />
       <aside data-collection className="mb-col" style={{ flex: '1 1 220px', maxWidth: 260, minWidth: 200, overflowY: 'auto', background: '#1a1922', border: '1px solid #2c2a38', borderRadius: 6, padding: 8 }}>
         <input data-knob="filter" placeholder="filter: name, element, species" value={filter} onChange={e => setFilter(e.target.value)} style={{ ...ui, width: '100%', padding: 4, boxSizing: 'border-box', marginBottom: 6 }} />
         <div data-chips style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginBottom: 4 }}>
@@ -370,15 +424,15 @@ export default function MoveBench() {
           <div ref={shakeEl} data-shake style={{ width: '100%', height: '100%' }}>
             <TwinView fp={fp} orbit={orbit}>
               <Stage target={targetRef} />
-              <FxDriver entry={entry} clock={clock} loop={loop} low={low} gen={gen} cost={cost} />
+              <FxDriver entry={entry} plan={plan} clock={clock} loop={loop} low={low} gen={gen} cost={cost} />
               <ShapeDriver entry={entry} sel={selRef} clock={clock} gen={gen} target={targetRef} />
               <HitPreview feel={feel} clock={clock} target={targetRef} shakeEl={shakeEl} />
             </TwinView>
           </div>
         </div>
-        <Timeline clip={{ dur: draft.dur, loop: loopOn, tracks: {} }} tracks={[]} track="" sel={null} clock={clock}
-          onClip={c => { loop.current = c.loop; setLoopOn(c.loop); if (c.dur !== draft.dur) setDraft({ ...draft, dur: Math.min(4, Math.max(0.3, c.dur)) }) }}
-          onTrack={() => {}} onSel={() => {}} onTick={() => { if (clock.current.playing && clock.current.t >= draft.dur) clock.current.t = 0; bump(n => n + 1) }} />
+        <Timeline clip={{ dur: clip, loop: loopOn, tracks: {} }} tracks={[]} track="" sel={null} clock={clock}
+          onClip={c => { loop.current = c.loop; setLoopOn(c.loop); if (c.dur !== clip) setDraft(targeting === 'projectile' ? { ...draft, dur: Math.min(4, Math.max(0.3, c.dur)) } : { ...draft, areaSecs: Math.min(AREA_SECS.max, Math.max(AREA_SECS.min, c.dur)) }) }}
+          onTrack={() => {}} onSel={() => {}} onTick={() => { if (clock.current.playing && clock.current.t >= clip) clock.current.t = 0; bump(n => n + 1) }} />
         {(i => <div data-move-info={i?.desc ? 'desc' : 'none'} style={{ background: '#1a1922', border: '1px solid #2c2a38', borderRadius: 6, padding: '6px 8px', fontSize: 11, lineHeight: 1.45 }}>
           <div data-move-desc style={{ color: i?.desc ? '#ddd6ea' : '#8d86a0', fontStyle: i?.desc ? 'normal' : 'italic' }}>{i?.desc ?? 'No description yet'}</div>
           {i && <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 10px', marginTop: 4, color: '#9a94a8' }}>{i.facts.map(([k, v]) => <span key={k}><span style={{ color: '#7d778c' }}>{k}</span> {v}</span>)}</div>}
@@ -401,9 +455,6 @@ export default function MoveBench() {
               {MOVE_STATUS.map(s => <option key={s}>{s}</option>)}</select></label>
         </div>
         <div data-msg style={{ fontSize: 10, color: '#9a94a8', minHeight: 12, wordBreak: 'break-all' }}>{msg}</div>
-        <label style={{ fontSize: 11, color: '#9a94a8' }}>family (reset to){' '}
-          <select data-knob="base" style={ui} value={draft.base} onChange={e => { const b = e.target.value; setDraft({ ...draft, base: b, fx: parsePreset(FX_PRESETS[b], FX_PRESETS[b]) as FxPreset }) }}>
-            {Object.keys(FX_PRESETS).map(k => <option key={k}>{k}</option>)}</select></label>
         <label style={{ fontSize: 11, color: '#9a94a8' }}>note
           <input data-knob="note" value={draft.note} maxLength={200} onChange={e => setDraft({ ...draft, note: e.target.value })} style={{ ...ui, width: '100%', padding: 3, boxSizing: 'border-box' }} /></label>
         <label style={{ fontSize: 11, color: '#9a94a8', display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>copy settings from{' '}

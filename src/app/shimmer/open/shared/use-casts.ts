@@ -16,6 +16,7 @@ import { useLoadout } from './loadout'
 import { hudSay, type Mana } from './game-hud'
 import { manaTick } from './vitals-economy'
 import { announceCast } from './move-fx-view'
+import { benchCastSpec } from './move-fx'
 
 export interface CastChip { key: string; name: string | null; cool: number; tooDear: boolean }
 interface VitalsLike { hp: number; hpMax: number }
@@ -87,7 +88,7 @@ export function useCasts(o: {
     paint(performance.now())   // the chip shows the cooldown at once, not a frame later
     handsCastAt.current = performance.now()   // the glove comes up (open-hands.tsx)
     announceCast(v.spec.moveId)   // M292: open-hands plays the move's saved workbench look (move-fx-view.ts); none saved = nothing new
-    const sp = v.spec, fight = oRef.current.fightHere()
+    const sp = benchCastSpec(v.spec), fight = oRef.current.fightHere()   // M426: a Workbench-saved LOCATION move stays its saved duration (areaSecs)
     if (sp.archetype === 'surge') { surge.current = { until: performance.now() + sp.surgeSecs * 1000, mult: sp.surgeMult || 1.5 }; hudSay(sp.label, 'item'); return }
     if (sp.archetype === 'gate') { gateReq.current = sp; hudSay(sp.label, 'item'); return }
     if (sp.archetype === 'impulse') { impulse.current = sp; hudSay(sp.label, 'item'); return }

@@ -86,6 +86,8 @@ export const FX_PRESETS: Readonly<Record<string, FxPreset>> = {
   ring: P({ id: 'ring', count: 32, life: [0.45, 0.5], spread: [0.2, 0.2], speed: [3, 3], rise: [0, 0], lift: 0, size: [1, 0.5], dist: 'even' }),
   puff: P({ id: 'puff', count: 10, life: [0.5, 0.8], spread: [0, 0.15], speed: [0.3, 0.8], rise: [0, 0.2], lift: 0.8, size: [1, 2], alpha: [0.5, 0], emissive: 0.9, whiten: 0.6 }),
   sparks: P({ id: 'sparks', count: 14, life: [0.15, 0.3], speed: [3, 6], rise: [-0.2, 0.4], lift: 2, gravity: 9, size: [0.6, 0.2], hardness: 0.6, emissive: 1.8 }),
+  // M426: a FIRE family (Alex 12-04: "pick family fire"): licks that rise and narrow, gold to ember red, a soft fade. Motion only, like the rest.
+  flame: P({ id: 'flame', count: 22, life: [0.5, 0.9], spread: [0.05, 0.5], floor: 0.05, converge: 0.6, speed: [0, 0.2], rise: [0, 0.2], lift: 1.6, gravity: -0.6, swirl: 0.8, size: [1.1, 0.3], color: ['#ffd36a', '#d8401c'], alpha: [0.9, 0], emissive: 2 }),
   'mana-motes': P({ id: 'mana-motes', count: 16, life: [0.9, 1.4], spread: [0.1, 0.5], speed: [0.1, 0.4], rise: [-0.2, 0.2], lift: 0.7, swirl: 1.5, size: [0.5, 1], alpha: [0.9, 0], color: ['#ffe39a', '#ffb84a'], emissive: 1.6 }),
 }
 

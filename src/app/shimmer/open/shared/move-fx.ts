@@ -52,6 +52,80 @@ export interface MoveFxEntry {
   hit?: HitFeel
   /** M409: an optional SHAPE layer beside the particles (move-shape-core: a shockwave RING or a cloud DOME); absent = as before */
   shape?: MoveShape
+  /** M426: the move's TARGETING, picked at the top of the bench: placed at a ground spot, thrown from the caster to the target, or
+   *  on the caster. Absent = the move's own (targetingFor: cast.ts archetype / castRange). It also sets `at` (where the burst plays). */
+  targeting?: MoveTargeting
+  /** M426: how long a LOCATION or SELF effect stays (s). It is cast.ts's own `areaSecs` (the placed thing persists areaSecs): on a
+   *  keeper move the game places, the open world runs THIS number in place of the code's (benchCastSpec). Absent = the code's. */
+  areaSecs?: number
+}
+
+// ── M426: TARGETING + DURATION (the bench's top section) ───────────────────────────────────────────────────────────────────
+export const MOVE_TARGETING = ['location', 'projectile', 'self'] as const
+export type MoveTargeting = typeof MOVE_TARGETING[number]
+/** the bounds of the saved duration (s) */
+export const AREA_SECS = { min: 0.5, max: 30, step: 0.5 } as const
+/** where a targeting plays the burst (the old `at` knob): a location and a projectile land on the target, a self effect on the caster */
+export const atFor = (t: MoveTargeting): MoveAt => t === 'self' ? 'hand' : 'target'
+const PLACED = new Set(['field', 'status', 'terrain', 'veil'])
+/** a keeper move the game PLACES on the ground (cast.ts: a field / status / terrain / veil cast with a reach). The saved duration plays
+ *  in the game for these only. */
+export function isPlacedKeeper(key: string): boolean {
+  const [side, id] = baseKeyOf(key).split(':')
+  if (side !== 'keeper') return false
+  const sp = castForMove(id)
+  return PLACED.has(sp.archetype) && (sp.castRange > 0 || sp.archetype === 'field')
+}
+/** the move's own targeting, read from the game's data: keeper = cast.ts (a projectile cast, a placed cast, else on the keeper);
+ *  spirit = the bench's old default `at` (a target-state move travels to the foe, the rest play on her). */
+export function targetingFor(key: string, tag = ''): MoveTargeting {
+  const [side, id] = baseKeyOf(key).split(':')
+  if (side === 'keeper') {
+    const sp = castForMove(id)
+    return sp.archetype === 'projectile' ? 'projectile' : isPlacedKeeper(key) ? 'location' : 'self'
+  }
+  return TARGET_TAGS.has(tag) ? 'projectile' : 'self'
+}
+/** the code's duration for the move (what the bench shows before Alex sets one): cast.ts areaSecs for a placed cast, surgeSecs for a
+ *  timed self cast, else 2 s */
+export function codeAreaSecs(key: string): number {
+  const [side, id] = baseKeyOf(key).split(':')
+  const sp = side === 'keeper' ? castForMove(id) : null
+  const v = sp ? (isPlacedKeeper(key) ? sp.areaSecs : sp.surgeSecs) : 0
+  return v > 0 ? Math.min(AREA_SECS.max, Math.max(AREA_SECS.min, v)) : 2
+}
+/** the entry's targeting (saved, or the move's own) and its duration (saved, or the code's) */
+export const targetingOf = (key: string, e: MoveFxEntry, tag = ''): MoveTargeting => e.targeting ?? targetingFor(key, tag)
+export const areaSecsOf = (key: string, e: MoveFxEntry): number => e.areaSecs ?? codeAreaSecs(key)
+
+/** M426, the bench's preview: the bursts one clip fires, in clip seconds. `at` = where: on the ground at the target spot (location),
+ *  on the caster (self), or `k` of the way from the casting hand to the target (projectile: a thin trail, then the full burst on
+ *  arrival). A location / self clip re-fires every `step` s for its whole duration (`clip` = the duration), so the effect STAYS. */
+export interface PreviewEmit { t: number; at: 'ground' | 'caster' | 'path'; k: number; density: number }
+export const PREVIEW_MAX_EMITS = 60
+export function previewSchedule(t: MoveTargeting, clip: number, lifeMax: number): PreviewEmit[] {
+  const out: PreviewEmit[] = []
+  if (t === 'projectile') {
+    const travel = projectileTravel(clip)
+    for (let s = 0; s < travel - 1e-6 && out.length < PREVIEW_MAX_EMITS - 1; s += 0.05) out.push({ t: s, at: 'path', k: s / travel, density: 0.35 })
+    out.push({ t: travel, at: 'path', k: 1, density: 1 })
+    return out
+  }
+  const step = Math.max(0.15, lifeMax * 0.6)
+  for (let s = 0; s < clip - 1e-6 && out.length < PREVIEW_MAX_EMITS; s += step) out.push({ t: s, at: t === 'self' ? 'caster' : 'ground', k: 1, density: 1 })
+  return out
+}
+/** how long a projectile preview takes from the hand to the target (s) */
+export const projectileTravel = (clip: number): number => Math.min(0.6, Math.max(0.1, clip * 0.4))
+/** the bench clip's length: a location / self effect's duration, else the move's own clip length */
+export const clipLength = (t: MoveTargeting, e: MoveFxEntry, secs: number): number => t === 'projectile' ? e.dur : secs
+
+/** M426, the game's half: a keeper cast's spec with the bench's saved duration in place of the code's `areaSecs`, when the move was
+ *  saved as a LOCATION move and the game places it (isPlacedKeeper). Anything else = the spec untouched. `saved` = the table (tests). */
+export function benchCastSpec<S extends { moveId: string; areaSecs: number }>(spec: S, saved: (k: string) => MoveFxEntry | null = savedMoveFx): S {
+  const key = `keeper:${spec.moveId}`, e = spec.moveId ? saved(key) : null
+  if (!e || e.targeting !== 'location' || e.areaSecs === undefined || !isPlacedKeeper(key)) return spec
+  return { ...spec, areaSecs: e.areaSecs }
 }
 
 type SharedNum = { key: 'scale' | 'dur'; kind: 'num'; min: number; max: number; step: number; label: string }
@@ -100,6 +174,9 @@ export function cleanEntry(raw: unknown, key?: string): MoveFxEntry {
   }
   if (r.hit && typeof r.hit === 'object' && !Array.isArray(r.hit)) out.hit = cleanHitFeel(r.hit)
   const sh = cleanShape(r.shape, key); if (sh) out.shape = sh
+  // M426: a known targeting sets where the burst plays (`at`); the duration is kept in bounds, to the half second
+  if (MOVE_TARGETING.includes(r.targeting as MoveTargeting)) { out.targeting = r.targeting as MoveTargeting; out.at = atFor(out.targeting) }
+  if (typeof r.areaSecs === 'number' && Number.isFinite(r.areaSecs)) out.areaSecs = clamp(Math.round(r.areaSecs / AREA_SECS.step) * AREA_SECS.step, AREA_SECS.min, AREA_SECS.max)
   out.fx.id = base
   return out
 }
@@ -111,6 +188,8 @@ export function copySettings(from: MoveFxEntry, into: MoveFxEntry, intoKey?: str
   const out: MoveFxEntry = { ...f, status: into.status, note: into.note, sound: into.sound }
   if (!f.hit) delete out.hit
   if (!f.shape) delete out.shape
+  if (!f.targeting) delete out.targeting
+  if (f.areaSecs === undefined) delete out.areaSecs
   return out
 }
 export function cleanMoves(raw: unknown): Record<string, MoveFxEntry> {
