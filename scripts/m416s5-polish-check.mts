@@ -43,7 +43,7 @@ const pick = (p: Page) => p.evaluate(() => {
 const hud = (p: Page, k: string) => p.evaluate((k) => Number((document.querySelector(`[data-hud="${k}"]`)?.lastElementChild?.textContent ?? 'NaN').replace(/,/g, '')), k)
 const drag = async (p: Page, mv: { a: number[]; b: number[] }) => { await p.mouse.move(mv.a[0], mv.a[1]); await p.mouse.down(); await p.mouse.move(mv.b[0], mv.b[1], { steps: 4 }); await p.mouse.up() }
 // wait until the board is idle (the grid carries data-live) or the run ended
-const idle = async (p: Page) => { for (let t = 0; t < 80; t++) { if (await p.evaluate(() => !!document.querySelector('[data-board] .grid[data-live]') || !!document.querySelector('[data-run-stats]'))) return true; await sleep(150) } return false }
+const idle = async (p: Page) => { for (let t = 0; t < 80; t++) { if (await p.evaluate(() => !!document.querySelector('[data-board] .grid[data-live]') || /OUT OF MOVES/.test(document.body.innerText))) return true; await sleep(150) } return false }
 const has = (p: Page, sel: string) => p.evaluate((s) => !!document.querySelector(s), sel)
 
 {
@@ -108,7 +108,8 @@ const has = (p: Page, sel: string) => p.evaluate((s) => !!document.querySelector
 
   // play the run out
   let moves = 0
-  for (; moves < 160 && !(await has(p, '[data-run-stats]')); moves++) {
+  const ended = () => p.evaluate(() => !!document.querySelector('[data-run-stats]') || /OUT OF MOVES/.test(document.body.innerText))
+  for (; moves < 160 && !(await ended()); moves++) {
     const m = await pick(p); if (!m) { await sleep(500); continue }
     await drag(p, m); await sleep(350); await idle(p); await sleep(250)
   }
