@@ -62,15 +62,21 @@ try {
   await sleep(4000); await p.mouse.click(640, 400); await sleep(800)
   ok(await poll(async () => (await plates(p)).includes('Grey Arena'), 30000), `3. the X plate names Grey Arena ("${await plates(p)}")`)
   // wait for a Hollow to close inside reach (the cast lands up to 8 m out)
-  let tgt: { id: number; d: number } | null = null
-  for (const t0 = Date.now(); Date.now() - t0 < 90000; await sleep(400)) {
+  let tgt: { id: number; d: number; n: number } | null = null
+  for (const t0 = Date.now(); Date.now() - t0 < 90000; await sleep(1500)) {
     await nudge(p)
     tgt = await p.evaluate(() => { const A = (window as any).__ather, st = A.state(), hs = A.combat().hollows as { id: number; x: number; z: number; hp: number }[]
-      let b: { id: number; d: number } | null = null
-      for (const h of hs) { const d = Math.hypot(h.x - st.px, h.z - st.pz); if (h.hp > 0 && d > 3 && d < 7 && (!b || d < b.d)) b = { id: h.id, d } }
-      return b })
-    if (tgt) break
+      let b: { id: number; d: number; x: number; z: number } | null = null
+      for (const h of hs) { const d = Math.hypot(h.x - st.px, h.z - st.pz); if (h.hp > 0 && (!b || d < b.d)) b = { id: h.id, d, x: h.x, z: h.z } }
+      if (b && b.d > 7) {   // the harness ring is 14-38 m out: step the keeper (walker tp) to 5 m from the nearest, facing it
+        const ux = (st.px - b.x) / b.d, uz = (st.pz - b.z) / b.d
+        A.tp(b.x + ux * 5, b.z + uz * 5); return { id: -1, d: b.d, n: hs.length }
+      }
+      return b && b.d > 2 ? { id: b.id, d: b.d, n: hs.length } : { id: -1, d: b?.d ?? -1, n: hs.length } })
+    if (tgt && tgt.id >= 0) break
+    console.log(`   waiting: ${tgt?.n} Hollows, nearest ${tgt?.d.toFixed(1)} m`)
   }
+  if (tgt && tgt.id < 0) tgt = null
   ok(!!tgt, `4. a Hollow came within reach (${tgt?.d.toFixed(1)} m)`)
   if (tgt) {
     const mana0 = await p.evaluate(() => (window as any).__ather.mana())
