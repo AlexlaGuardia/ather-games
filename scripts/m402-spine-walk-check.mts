@@ -222,9 +222,10 @@ try {
   ok(await standAt(c1.x + 2.2, c1.z, 0, async () => /E · Get in/i.test(await text()), 30000), 'in reach of the Courser again (T8 seen at the reload)')
   ok(/E · Get in/i.test(await text()), 'with the keys: "E · Get in"')
   // S8D SEAM: the E prompt row and the quest line are STACKED (the prompt drew over the quest line, s8c's e0 shot)
-  { const r = await p.evaluate(() => { const q = document.querySelector('[data-hud="objective"]'), e = document.querySelector('[data-hud="prompt"]')
-      const b = (x: Element | null) => { if (!x) return null; const k = x.getBoundingClientRect(); return { top: Math.round(k.top), bottom: Math.round(k.bottom), h: Math.round(k.height) } }
-      return { q: b(q), e: b(e), eText: e?.textContent ?? '' } })
+  { // (no named function inside evaluate: tsx's __name helper is not defined in the page)
+    const r = await p.evaluate(() => { const q = document.querySelector('[data-hud="objective"]'), e = document.querySelector('[data-hud="prompt"]')
+      const qk = q?.getBoundingClientRect(), ek = e?.getBoundingClientRect()
+      return { q: qk ? { top: Math.round(qk.top), bottom: Math.round(qk.bottom) } : null, e: ek ? { top: Math.round(ek.top), bottom: Math.round(ek.bottom) } : null, eText: e?.textContent ?? '' } })
     ok(!!r.q && !!r.e && /E · Get in/i.test(r.eText) && r.e.bottom <= r.q.top, `S8D SEAM: 'E · Get in' stacked above the quest line, no overlap (prompt ${JSON.stringify(r.e)}, quest ${JSON.stringify(r.q)})`) }
   await sleep(800); await shot('f-courser-keys.png')
   await p.keyboard.press('KeyE')
