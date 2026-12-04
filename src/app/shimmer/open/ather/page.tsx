@@ -263,6 +263,13 @@ import { spineGregStart, spineGregNode, type SGregCursor } from './spine-greg'  
 import { throughGate, chooseSplit } from '../shared/spine'   // BETA M402 s4
 import { heardWelcome } from './glade-tutorial'   // BETA M402 s4: "Lead on." hands into the live Beat 1 hub
 import { GladeTeachPads, GladePadPanel, gpadPrompt } from './glade-teach-pads-view'
+import { loadPads } from './glade-teach-pads-view'   // BETA M402 s5: Otto's pad done = the tour's end (read-only)
+import { padUsed } from './glade-teach-pads'
+import { tourDone } from './glade-tutorial'
+import { champEnter, heardAsk, reachDoor, reachRoof, fellBigOne, heardBack, champTowerOn, brightsteadGo, champTowerSeed, onTowerRoof, doorSpot, topSpot, spineChampStart, spineChampNode, type SChampCursor } from './spine-champion'   // BETA M402 s5: act 5, Brightstead's tower
+import { MAP_BRIGHTSTEAD, QUEST_FIND, QUEST_CLIMB, QUEST_DEFEAT, QUEST_BACK, ZONE_CLEARED, GROUND_CLEAR } from '../shared/spine-champion-lines'
+import { openMapPlace } from './map-unlock'
+import { saveOwner } from '@/lib/save-slot'
 import { gladePeople } from './glade-cluster'
 import { isRoom } from '../../world/builder-props'
 import { MorelBubble } from '../shared/morel-bubble'   // BETA M33: the glove's gem speaks (ammo)
@@ -456,6 +463,7 @@ function AtherSliceGame() {
   const chudRef = useRef(chud); chudRef.current = chud
   // ── THE HUD (shared/game-hud.tsx): the same hearth HUD as every open-world page ──
   const hudSize = useGameHudSize(isTouch)
+  const feetY = useRef(0)   // BETA M402 s5
   const poseRef = useRef<CompassPose>({ x: HOME_LANDING.x, z: HOME_LANDING.z, yaw: HOME_LANDING.yaw })
   const marksRef = useRef<CompassMark[]>([])
   const compassMarks = useMemo(() => ({ get current() { const pm = pingMarks(poseRef.current); return pm.length ? [...marksRef.current, ...pm] : marksRef.current } }) as React.RefObject<readonly CompassMark[]>, [])   // M347 s1: + the party's pings
@@ -1034,6 +1042,17 @@ function AtherSliceGame() {
       })
       return
     }
+    if (d.kind === 'brightstead') {   // BETA M402 s5 (spine act 5 only): the map's Brightstead stop sets the keeper down at the tower's door
+      if (!ww) { setToast('The Wilds are still loading.'); return }
+      const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
+      streamIn(ww, gx, gz, GREG_WAYMARK.tile).then(ok => {
+        setWrev(ww.rev); if (!ok) { setToast('The Wilds are still loading.'); return }
+        const t = buildTower(champTowerSeed(saveOwner() ?? spineKeeperName()), towerSite.current ?? towerSiteOf(ww), ww.heightAt), out = t.route[0], dr = t.door
+        const tile = ww.at(tileOf(out.x, out.z).tx, tileOf(out.x, out.z).ty)?.name ?? GREG_WAYMARK.tile
+        setHereTile(tile); arrive({ kind: 'wilds', tile }, { x: out.x, z: out.z, yaw: Math.atan2(out.x - dr.x, out.z - dr.z) })
+      })
+      return
+    }
     if (d.kind === 'lingston') {   // BETA M402 s7 (spine only): the map's Lingston stop sets the keeper down on the ATC's Green
       if (!ww) { setToast('The Wilds are still loading.'); return }
       const l = atcLanding(), tile = ww.at(tileOf(l.x, l.z).tx, tileOf(l.x, l.z).ty)?.name
@@ -1202,19 +1221,23 @@ function AtherSliceGame() {
   // M360 s1: ?tower=1 stands ONE generated graybox tower near Greg's waymark (the Wilds arrival): its parts are the walker's solids
   const [towerOn, setTowerOn] = useState(false)
   useEffect(() => setTowerOn(towerFromUrl(location.search)), [])
+  // BETA M402 s5 (?spine=1): once Greg has asked (act 5), BRIGHTSTEAD'S TOWER stands at this same site (reused, not a second one),
+  // seeded per keeper (spine-champion.ts champTowerSeed); ?tower=1 keeps its own seed. No city with it (that is ?tower=1's look).
+  const champOn = champTowerOn(useSpine())
   const tower = useMemo<Tower | null>(() => {
-    if (!towerOn || zone.kind !== 'wilds' || !ww || !ww.byName.has(GREG_WAYMARK.tile)) return null
-    return buildTower(towerSeedFromUrl(location.search), towerSite.current ?? towerSiteOf(ww), ww.heightAt)   // M360 s7: the site picked before the city cleared its trees
-  }, [towerOn, zone.kind, ww])
+    if (!(towerOn || champOn) || zone.kind !== 'wilds' || !ww || !ww.byName.has(GREG_WAYMARK.tile)) return null
+    const seed = towerOn ? towerSeedFromUrl(location.search) : champTowerSeed(saveOwner() ?? spineKeeperName())
+    return buildTower(seed, towerSite.current ?? towerSiteOf(ww), ww.heightAt)   // M360 s7: the site picked before the city cleared its trees
+  }, [towerOn, champOn, zone.kind, ww])
   // M360 s6: the graybox CITY round the tower (?tower=1; &city=0 = the tower alone): a street maze of 1-3 storey blocks, Greg's
   // arrival and busy land kept open, the first gate the one nearest the arrival
   const city = useMemo<City | null>(() => {
-    if (!tower || !ww || !cityFromUrl(location.search)) return null
+    if (!tower || !ww || !towerOn || !cityFromUrl(location.search)) return null
     const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
     // ★ solids() may return boxes that only share a bucket with the query (the Shape contract): count only the ones that touch the lot
     const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).filter(b => b.x0 < x + r && b.x1 > x - r && b.z0 < z + r && b.z1 > z - r && b.y1 - b.y0 < 300).length
     return buildCity(tower.seed, tower, ww.heightAt, { busy, clear: [{ x: gx, z: gz, r: 24 }], from: { x: gx, z: gz } })
-  }, [tower, ww])
+  }, [tower, ww, towerOn])
   // ★ BETA M384 s1 (?lostgrounds=1): THE LOST GROUNDS, five abandoned carnival sites laid out by the SEASON (lost-grounds.ts: the
   // design's spot rules on the real Wilds data, never hard-coded; Magii 1a7e0d8: they share the cities' fate). A ruin stands once
   // its tile is loaded (heightAt is -Infinity off the loaded land) and is then kept; the two far ones nest Hollows.
@@ -1383,7 +1406,7 @@ function AtherSliceGame() {
       if (!sp.keepMomentum) { lc.hvx = 0; lc.hvz = 0 }
     }
     gateStepRef.current(lc, yaw, dt, heightRef.current)   // a standing Gate (shared/use-casts.ts): bills, and carries the keeper through an end
-    poseRef.current = { x: lc.px, z: lc.pz, yaw }
+    poseRef.current = { x: lc.px, z: lc.pz, yaw }; feetY.current = lc.py   // BETA M402 s5: the roof check reads the feet's height
     { const now = performance.now(), L = mpLand.current   // M248: what the others see (real feet height + a state code)
       if (L.air && !lc.airborne) L.at = now
       L.air = lc.airborne
@@ -2006,13 +2029,19 @@ function AtherSliceGame() {
   const [tut, setTutState] = useState<Tut | null>(null)
   const [tutC, setTutC] = useState<TutCursor | null>(null)
   const [sgregC, setSgregC] = useState<SGregCursor | null>(null)   // BETA M402 s4: the spine's act 4 talk (spine-greg.ts), in front of all his talk
+  const [schampC, setSchampC] = useState<SChampCursor | null>(null)   // BETA M402 s5: act 5's ask / bark, act 6's welcome back (spine-champion.ts)
   const [sfoldC, setSfoldC] = useState<SFoldCursor | null>(null)   // BETA M402 s6: the spine's act 6 fold talk (spine-fold.ts), in front of all his talk
   const spine = useSpine()
   const [foldC, setFoldC] = useState<FoldStep | null>(null)   // M71 s1: Greg's fold offer (garden-fold.ts), in front of his usual talk
   const setTut = (t: Tut) => { saveTut(t); setTutState(t) }
   const [gregSaid, setGregSaid] = useState<string | null>(null)   // M123 s1: his line after handing the grimoire over
   const spiritsDev = useSpiritsDev()
-  const openGreg = () => { setGregSaid(null); const t0 = loadTut(), t = endFirstSteps(t0); if (t !== t0) saveTut(t); setTutState(t); const sg = spineGregStart(getSpine()); setSgregC(sg); const sc = sg ? null : spineFoldStart(getSpine(), t); setSfoldC(sc); const c = sc || sg ? null : tutStart(t); setTutC(c); setFoldC(!sg && !sc && !c && foldOffered(t) ? 'offer' : null); setPanel({ kind: 'talk', step: 0 }) }
+  const openGreg = () => { setGregSaid(null); const t0 = loadTut(), t = endFirstSteps(t0); if (t !== t0) saveTut(t); setTutState(t)
+    // BETA M402 s5: on the tour, the tour walked + Otto's pad done -> act 5 (the ask); act 5 / act 6's first E talk here first
+    { const s0 = getSpine(); if (s0) { const s1 = champEnter(s0, tourDone(t), padUsed(loadPads(), 'smith')); if (s1 !== s0) putSpine(s1) } }
+    const sch = spineChampStart(getSpine()); setSchampC(sch)
+    if (sch) { setSgregC(null); setSfoldC(null); setTutC(null); setFoldC(null); setPanel({ kind: 'talk', step: 0 }); return }
+    const sg = spineGregStart(getSpine()); setSgregC(sg); const sc = sg ? null : spineFoldStart(getSpine(), t); setSfoldC(sc); const c = sc || sg ? null : tutStart(t); setTutC(c); setFoldC(!sg && !sc && !c && foldOffered(t) ? 'offer' : null); setPanel({ kind: 'talk', step: 0 }) }
   /** Hub call (M68): ONE Grimoire Pedestal per keeper. One already crafted (the old recipe) or placed or banked counts. */
   const ownsPedestal = () => countOf(getInv(), 'grimoire_pedestal') > 0 || currentWorks().pieces.some(p => p.item === 'grimoire_pedestal') || bankCount(currentBank(), 'grimoire_pedestal') > 0
   /** M71 s2: a bought waymark: into the bag first (a full bag refuses, nothing spent), then the garden's grey */
@@ -2024,6 +2053,16 @@ function AtherSliceGame() {
   const talkNode = useMemo(() => {
     if (talkStep < 0) return null
     // BETA M402 s4 (?spine=1, act 4): Greg surprised (T11), Gale Haven (T12), THE SPLIT (T13 / T14); "Lead on." -> the live Beat 1 hub
+    // BETA M402 s5 (?spine=1, act 5): the ask (the map opens Brightstead), the bark; act 6's first E: the welcome back, then the fold
+    if (schampC) return spineChampNode(schampC, {
+      go: c => { setSchampC(c); if (!c) setPanel(null) },
+      asked: () => {
+        const s = getSpine(); if (!s || s.asked) return
+        putSpine(heardAsk(s)); const t0 = loadTut(), t = openMapPlace(t0, 'brightstead'); if (t !== t0) setTut(t)
+        hudSay(MAP_BRIGHTSTEAD, 'info', 6); hudSay(QUEST_FIND, 'caption')
+      },
+      back: () => { const s = getSpine(); if (s) putSpine(heardBack(s)); const t = loadTut(); setTutState(t); setSchampC(null); const sc = spineFoldStart(getSpine(), t); setSfoldC(sc); if (!sc) setPanel(null) },
+    })
     if (sgregC) return spineGregNode(sgregC, {
       go: c => { setSgregC(c); if (!c) setPanel(null) },
       split: w => { const s = getSpine(); if (s) putSpine(chooseSplit(s, w)) },
@@ -2098,7 +2137,7 @@ function AtherSliceGame() {
       buy: tut && open ? { label: FOLD_TEXT.buyAsk, pick: () => buyPick(tut, { grey: () => gardenRef.current.grey, pay: () => {}, go: s => { setFoldC(s); if (!s) setPanel(null) }, home: () => goHome(), buy: grey => buyWaymark(grey) }) } : undefined,
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [talkStep, errandStage, birth, given, tut, tutC, foldC, spiritsDev, gregSaid, ww, sfoldC, sgregC, spine])
+  }, [talkStep, errandStage, birth, given, tut, tutC, foldC, spiritsDev, gregSaid, ww, sfoldC, sgregC, schampC, spine])
   // BETA M402 s4 (?spine=1, act 4): the marker's Glade spots (Greg, then his garden gate on the main line), and T11 at glade:arrive
   useEffect(() => {
     if (!spine) return
@@ -2130,6 +2169,25 @@ function AtherSliceGame() {
     tick(); const id = setInterval(tick, 500)
     return () => { clearInterval(id); for (const k of PIECES) setSpineSpot(k, null) }
   }, [spineAct6])   // eslint-disable-line react-hooks/exhaustive-deps
+  // BETA M402 s5 (?spine=1, act 5 asked): the marker on the tower's door, then its roof; reaching each moves the quest on (signed
+  // 12-03k 5.2 lines on the HUD); the big one's fall on the roof (CombatLayer onRoofFell) closes act 5 -> act 6, marker on Greg
+  const spineAct5 = !!spine && !spine.done && spine.act === 5 && spine.asked && zone.kind === 'wilds' && !!tower
+  useEffect(() => {
+    if (!spineAct5 || !tower) return
+    setSpineSpot('champion', { zone: 'wilds', ...doorSpot(tower) }); setSpineSpot('tower-top', { zone: 'wilds', ...topSpot(tower) })
+    const tick = () => {
+      const s = getSpine(); if (!s || s.act !== 5) return
+      const p = poseRef.current, d = doorSpot(tower)
+      if (!s.found) { const n = reachDoor(s, Math.hypot(p.x - d.x, p.z - d.z)); if (n !== s) { putSpine(n); hudSay(QUEST_CLIMB, 'caption') } return }
+      if (!s.climbed && onTowerRoof(tower, p.x, feetY.current, p.z)) { putSpine(reachRoof(s)); hudSay(QUEST_DEFEAT, 'caption') }
+    }
+    tick(); const id = setInterval(tick, 500)
+    return () => { clearInterval(id); setSpineSpot('champion', null); setSpineSpot('tower-top', null) }
+  }, [spineAct5, tower])   // eslint-disable-line react-hooks/exhaustive-deps
+  const onRoofFell = useCallback(() => {
+    const s = getSpine(); if (!s || s.act !== 5 || !s.asked || s.felled) return
+    putSpine(fellBigOne(s)); hudSay(ZONE_CLEARED, 'info', 6); hudSay(GROUND_CLEAR, 'info', 6); hudSay(QUEST_BACK, 'caption')
+  }, [])
   // BETA M402 s7 (?spine=1, act 7): the act opens friends + Lingston on the places list (once: 'Map updated. Lingston.' and the
   // quest line), the marker stands at Wend's counter in the Wilds (spine-atc.ts)
   const spineAct7 = inAtc(spine)
@@ -2637,7 +2695,7 @@ function AtherSliceGame() {
         {panel?.kind === 'hall' && ww && (() => { const a = attendantSpots()[panel.i]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(panel.i)} line={hallHello(spine, panel.i)} /> })()}
         {panel?.kind === 'wend7' && ww && wend7Node && (() => { const a = attendantSpots()[WEND]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(WEND)} line={wend7Node.line} scene={wend7Node.scene} /> })()}   {/* BETA M402 s7 */}
         {terrain && (
-          <CombatLayer spirits={spiritFight} T={fightTerrain!} roofs={roofs} nests={lostNests} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
+          <CombatLayer spirits={spiritFight} T={fightTerrain!} roofs={roofs} onRoofFell={onRoofFell} nests={lostNests} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
             groundAt={ww ? (x: number, z: number) => biomeGround(ww.biomeAt(x, z)) : undefined}
             paused={walkPause} safe={WILDS_SAFE} onEvents={onCombat} onHud={onCombatHud} reviveKey={reviveKey} armed={stance.kind === 'weapon' && !!held} gunId={stance.kind === 'weapon' ? held : null} reloadTick={reloadTick} mana={manaRef.current} skin={skinRef.current} nodes={fightNodes} ownerOf={groundOwner} casts={castQueue} onCast={onCast} eats={eatQueue} sight={sightRef} channel={castChannel} />
         )}
@@ -2717,7 +2775,7 @@ function AtherSliceGame() {
       })()}
       {panel?.kind === 'map' && (
         <FoldMap view={panel.view} travel={panel.travel} W={W} fog={fog} waymarks={waymarks} infected={infectedSet} here={{ x: pos.current.x - hereOff.x, z: pos.current.z - hereOff.z }}
-          inWilds={zone.kind === 'wilds'} onTravel={gladeTravel} hasPlot={gardenOpen(loadTut())} unlock={mapUnlock(loadTut(), isOwner)} lingstonGo={spineFlagOn()} tile={hereTile} pitstops={mapDoors(pitstops, runeHoldOpen({ errand: errandStage, chain, cityDoors: pitstops.length - 1 }))}
+          inWilds={zone.kind === 'wilds'} onTravel={gladeTravel} hasPlot={gardenOpen(loadTut())} unlock={mapUnlock(loadTut(), isOwner)} lingstonGo={spineFlagOn()} brightsteadGo={brightsteadGo(spine)} tile={hereTile} pitstops={mapDoors(pitstops, runeHoldOpen({ errand: errandStage, chain, cityDoors: pitstops.length - 1 }))}
           nodes={allNodes.filter(n => n.tile === hereTile && infectedSet.has(n.id)).map(n => ({ ...n, x: n.x - hereOff.x, z: n.z - hereOff.z }))} regions={regions}
           area={ww ? { world: ww, regionsByTile, cx: hereOff.x, cz: hereOff.z, tileOff, nodes: nodes.filter(n => Math.abs(n.x - hereOff.x) < 1600 && Math.abs(n.z - hereOff.z) < 1600), here: { x: pos.current.x, z: pos.current.z, yaw: poseRef.current.yaw } } : undefined}
           onClose={() => setPanel(null)} quest={fsOn ? mapSpots(loadTut(), fsWorld.current()) : undefined} lost={lostSites.map(g => ({ id: g.id, x: g.x, z: g.z, label: lostGroundLabel(g.n) }))}

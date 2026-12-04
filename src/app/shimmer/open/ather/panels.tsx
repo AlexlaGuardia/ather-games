@@ -31,6 +31,7 @@ export type Dest =
   | { kind: 'waymark'; w: Waymark }
   | { kind: 'landing'; id: string; name: string }
   | { kind: 'lingston' }   // BETA M402 s7 (spine only): the ATC's Green at Lingston
+  | { kind: 'brightstead' }   // BETA M402 s5 (spine act 5 only): Brightstead's tower door
 
 /** Rune Hold's public gate-landing (gates.md 08-12): the first pitstop door, open from the start. THE HALLWAY
  *  (gates.md 11-14) adds a door per city the keeper has visited; the list comes from continent/pitstops.ts. */
@@ -146,7 +147,9 @@ function areaKinds(area: { cx: number; cz: number }, inWilds: boolean, quest?: r
 // BETA M73: The Dig's pulse (the flip button, then Rune Hold's door): an ember ring that breathes
 const DIG_PULSE_CSS = '@keyframes dig-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,154,74,0)}50%{box-shadow:0 0 0 4px rgba(255,154,74,.55),0 0 14px rgba(255,154,74,.7)}}'
 
-export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWilds, onTravel, tile, pitstops, nodes = [], regions = [], onClose, onFlip, area, goal, flipPulse, digGoal, quest, lost, hasPlot = true, unlock = ALL_OPEN, lingstonGo = false }: {
+export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWilds, onTravel, tile, pitstops, nodes = [], regions = [], onClose, onFlip, area, goal, flipPulse, digGoal, quest, lost, hasPlot = true, unlock = ALL_OPEN, lingstonGo = false, brightsteadGo = false }: {
+  /** BETA M402 s5: the Brightstead row is a stop (to the tower's door) while the spine's act 5 is open */
+  brightsteadGo?: boolean
   /** BETA M402 s7: on the spine (?spine=1) the Lingston place is a stop that travels (act 7); off it, a place row as before */
   lingstonGo?: boolean
   /** M403 s1 (map-unlock.ts): the toggle shows once the keeper has visited Greg; the Stops list opens in story order */
@@ -269,7 +272,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
                 ? <div data-quest-stop style={{ borderRadius: 6, boxShadow: '0 0 0 2px #ff9a4a' }}>{stop('Moonwell Glade', "Gregory's garden", { kind: 'glade' }, '#ff9a4a')}</div>
                 : stop('Moonwell Glade', "Gregory's garden", { kind: 'glade' }, '#9fd27a')}</div>
               {unlock.places.has('brightstead') && <>
-                {place('brightstead', 'Brightstead', 'the Spirit Meadows')}
+                {brightsteadGo ? <div data-map-place="brightstead" data-brightstead-stop style={{ display: 'contents' }}>{stop('Brightstead', 'the Spirit Meadows', { kind: 'brightstead' }, '#c9b37a')}</div> : place('brightstead', 'Brightstead', 'the Spirit Meadows')}
                 {stop("Gregory's waymark", 'the Wilds · meadow', { kind: 'waymark', w: GREG_WAYMARK }, '#e7c766')}
               </>}
               {unlock.places.has('garden') && hasPlot && <div data-map-place="garden" style={{ display: 'contents' }}>{stop('Your plot', 'home', { kind: 'home' }, '#f2d88a')}</div>}

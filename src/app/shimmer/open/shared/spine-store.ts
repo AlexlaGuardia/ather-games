@@ -111,6 +111,9 @@ export function useSpineGuide(zone: Zone) {
  *  (seedTutAt('fold'): Greg's welcome, the folk, First Steps done), Brightstead open on the map (M403), NO garden yet and no
  *  Lamps Out gift (12-03k: cut; Greg hands those at the fold). Earlier acts: a newborn's save on the strict map order. */
 function tutForAct(n: Act) {
+  // BETA M402 s5: act 5 = the tour walked, Greg's ask owed (seedTutAt('gate-ask'): welcome, the folk, every stop; the old gate
+  // favour NOT answered), the map on the strict order with nothing past the Glade yet (the ask opens Brightstead)
+  if (n === 5) return { ...(seedTutAt('gate-ask') ?? freshTut()), mapOpen: {} }
   if (n < 6) return { ...freshTut(), mapOpen: {} }
   // BETA M402 s7: act 7 = act 6 walked: the garden folded + walked in (the old script's last beat done), the M282 chain done, the
   // gifts handed; the map on Brightstead + the garden only (act 7's own start opens friends + Lingston, spine-atc.ts)

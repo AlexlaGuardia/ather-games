@@ -12,6 +12,7 @@
 //   is untouched. RULED G5 (Alex 12-03): a course run over par = RUN IT AGAIN; act 1 holds until a run beats par.
 
 import { T5_QUEST, T7_QUEST, T8_QUEST } from './spine-yard-lines'
+import { QUEST_BACK, QUEST_CLIMB, QUEST_DEFEAT, QUEST_FIND } from './spine-champion-lines'
 
 export const SPINE_KEY = 'open.spine.v1'
 export const ACTS = ['course', 'yard', 'courser', 'gate', 'champion', 'fold', 'atc'] as const
@@ -52,10 +53,17 @@ export interface Spine {
    *  (Greg's hub, then the folk: the live Beat 1 + tour carry it) */
   glade: boolean
   split: Split | null
+  /** act 5 (s5, Brightstead's tower): Greg's ask heard (the map opens Brightstead), the tower's door reached, the roof reached,
+   *  the big one on the roof FELL (= act 5's end); `back` = act 6: Greg's greg.t5.back.1-2 heard (once, before the fold) */
+  asked: boolean
+  found: boolean
+  climbed: boolean
+  felled: boolean
+  back: boolean
 }
 export type Split = 'main' | 'tour'
 
-export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false, drove: false, galeHaven: false, gifted: false, told: false, piece: 0, glade: false, split: null })
+export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false, drove: false, galeHaven: false, gifted: false, told: false, piece: 0, glade: false, split: null, asked: false, found: false, climbed: false, felled: false, back: false })
 
 export function parseSpine(v: unknown): Spine | null {
   if (!v || typeof v !== 'object') return null
@@ -70,6 +78,7 @@ export function parseSpine(v: unknown): Spine | null {
     drove: o.drove === true, galeHaven: o.galeHaven === true,
     gifted: o.gifted === true, told: o.told === true, piece: Math.max(0, Math.min(PIECES.length, Math.floor(num(o.piece) ?? 0))),
     glade: o.glade === true, split: o.split === 'main' || o.split === 'tour' ? o.split : null,
+    asked: o.asked === true, found: o.found === true, climbed: o.climbed === true, felled: o.felled === true, back: o.back === true,
   }
 }
 
@@ -151,7 +160,7 @@ export const reachPiece = (s: Spine, p: Piece): Spine => (s.act !== 6 || !s.told
 // ── the order ──────────────────────────────────────────────────────────────────────────────────────────────────────
 /** has `from` met its own end condition? act 1 = a run under par, heard at the desk (the pass verdict). Later acts: their
  *  slices call advance() at their own end beat, so only being IN the act is asked here. */
-const actEnded = (s: Spine, from: Act) => (from === 1 ? s.verdict === 'pass' : from === 2 ? s.inspected : from === 3 ? s.galeHaven : from === 6 ? s.piece >= PIECES.length : true)
+const actEnded = (s: Spine, from: Act) => (from === 1 ? s.verdict === 'pass' : from === 2 ? s.inspected : from === 3 ? s.galeHaven : from === 5 ? s.felled : from === 6 ? s.piece >= PIECES.length : true)
 /** close act `from` and open the next. Strict: only the CURRENT act can close (no skipping), act 1 only on a pass. */
 export function advance(s: Spine, from: Act): Spine {
   if (s.done || s.act !== from || !actEnded(s, from)) return s
@@ -167,11 +176,12 @@ export function spineAt(n: Act): Spine {
   if (n > 2) s = { ...s, arrived: true, noteRead: true, inspected: true }
   if (n > 3) s = { ...s, drove: true, galeHaven: true }
   if (n > 4) s = { ...s, glade: true, split: 'tour' }
+  if (n > 5) s = { ...s, asked: true, found: true, climbed: true, felled: true }
   return { ...s, act: n, verdict: null }
 }
 
 // ── the quest marker: what the spine points at now (the store maps a target to a world spot per page) ──────────────────
-export type SpineTarget = 'veyra' | 'courser' | 'course-start' | 'course' | 'yard' | 'mailbox' | 'ship' | 'station' | 'rune-gate' | 'greg-gate' | 'tour' | 'champion' | 'greg' | Piece | 'atc'
+export type SpineTarget = 'veyra' | 'courser' | 'course-start' | 'course' | 'yard' | 'mailbox' | 'ship' | 'station' | 'rune-gate' | 'greg-gate' | 'tour' | 'champion' | 'greg' | 'tower-top' | Piece | 'atc'
 /** `running` = act 1: a run is under way (the marker follows the course's next gate); act 3: the keeper is at the wheel */
 export function spineTarget(s: Spine, running = false): SpineTarget | null {
   if (s.done) return null
@@ -183,7 +193,8 @@ export function spineTarget(s: Spine, running = false): SpineTarget | null {
     // s4: the gate, then Greg (T11-T12, the split), then: main = Greg's garden gate (the Gale Haven leg is a later slice);
     // tour = 'tour', which no page gives a spot: the live Beat 1 hub + tour lead (Greg's hub, then Bonn's marker, M155)
     case 4: return !s.glade ? 'rune-gate' : !s.split ? 'greg' : s.split === 'main' ? 'greg-gate' : 'tour'
-    case 5: return 'champion'
+    // s5: Greg (the ask), then the tower's door in Brightstead ('champion'), then its roof (climb, then the big one up there)
+    case 5: return !s.asked ? 'greg' : !s.found ? 'champion' : 'tower-top'
     case 6: return !s.told ? 'greg' : PIECES[Math.min(s.piece, PIECES.length - 1)]
     case 7: return 'atc'
   }
@@ -194,6 +205,9 @@ export function spineQuest(s: Spine): string | null {
   if (s.done) return null
   if (s.act === 2) return !s.arrived ? null : !s.noteRead ? T5_QUEST : T7_QUEST
   if (s.act === 3) return T8_QUEST
+  // s5 (12-03k 5.2, signed): find -> climb -> defeat; act 6 until Greg's welcome back: 'Go back to Greg at the Glade.'
+  if (s.act === 5) return !s.asked ? null : !s.found ? QUEST_FIND : !s.climbed ? QUEST_CLIMB : QUEST_DEFEAT
+  if (s.act === 6 && s.felled && !s.back) return QUEST_BACK
   return null
 }
 

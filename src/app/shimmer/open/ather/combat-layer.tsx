@@ -620,7 +620,9 @@ export interface SightLink { aiming: boolean; ads: boolean; firedAt: number; cha
 
 const NO_ROOFS: readonly RoofZone[] = []   // M360 s2
 const NO_NESTS: readonly LostGround[] = []   // M384 s1
-export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents, onHud, reviveKey, nodes = [], ownerOf, armed = true, gunId, reloadTick = 0, casts, onCast, eats, sight, channel, groundAt, mana, skin, spirits = false, roofs = NO_ROOFS, nests = NO_NESTS }: {
+export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents, onHud, reviveKey, nodes = [], ownerOf, armed = true, gunId, reloadTick = 0, casts, onCast, eats, sight, channel, groundAt, mana, skin, spirits = false, roofs = NO_ROOFS, nests = NO_NESTS, onRoofFell }: {
+  /** BETA M402 s5: a roof's big one FELL on this page (once per fall; the spine's act 5 closes on it) */
+  onRoofFell?: (roofId: string) => void
   /** BETA M384 s1 (?lostgrounds=1): the lost grounds that nest Hollows (lost-grounds.ts nestRaise: a pack once per visit) */
   nests?: readonly LostGround[]
   /** M360 s2 (?tower=1): the tower roofs, each its own zone in the book (shared/zone-roof.ts); [] = none */
@@ -789,7 +791,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       // the rooftop boss I run takes `dmg` through the one hurt path (as a round's damage lands); `fell`: its last bar, then down
       roofHurt: (dmg: number) => { const ch = allChamps(c.current).find(x => isRoofBoss(x.nodeId) && x.by === undefined); if (!ch) return null; hurtChampion(c.current, T, ch, dmg); return { bar: ch.bar, hp: Math.ceil(ch.hp), state: ch.state } },
       roofFell: () => { const ch = allChamps(c.current).find(x => isRoofBoss(x.nodeId) && x.by === undefined); if (!ch) return false; ch.state = 'idle'; ch.bar = 2; ch.hp = 1; hurtChampion(c.current, T, ch, 1e6); return true } }
-    zonesApi.current = zones; if (Z.on) gz.__zones = zones   // world-flagsync: (un)set again when the party's bubbles flag flips
+    zonesApi.current = zones; if (Z.on) gz.__zones = zones; (window as unknown as { __roofHook?: unknown }).__roofHook = zones   // BETA M402 s5: the roof hooks for a solo check (spine tower), bubbles or not   // world-flagsync: (un)set again when the party's bubbles flag flips
     // world-flagsync checks' hook: READ only. The flags this page runs, its url's, and whose they are (url = its own, host = the host's word)
     const gf = window as unknown as { __flags?: unknown }
     gf.__flags = () => { const F = pf.current, N = net.current; return { ...F.eff, local: { ...F.local }, from: N.share && N.hostId && N.hostId !== openNet()?.self && F.heard.has(N.hostId) ? 'host' : 'url', hostId: N.hostId, said: F.said, heard: Object.fromEntries([...F.heard].map(([k, v]) => [k, encodeFlags(v).f])) } }
@@ -841,6 +843,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
   const nestsRef = useRef(nests); nestsRef.current = nests   // M384 s1
   const nestRaised = useRef(new Set<string>())
   const roofFill = useRef(newRoofFill()).current   // M360 s2
+  const roofFellSaid = useRef(new Set<string>()), onRoofFellRef = useRef(onRoofFell); onRoofFellRef.current = onRoofFell   // BETA M402 s5
   const roofBoss = useRef(newRoofBossBook()).current, roofSteps = useRef<Record<string, RoofStep>>({})   // M360 s5
   const spent = useRef(new Set<string>())   // cleared this visit: never re-woken before the page drops it
   // once the page's list has caught up (the cleared node dropped out, or the spread brought one back), forget the bridge
@@ -1083,6 +1086,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
         if (!holding && alive) roofFill.filled.add(r.id)   // its holder raised the wave: a hand-over to me does not raise a second
         const rs = stepRoofBoss(roofBoss, r.id, { holding, held: C.bubbles ? !!own[r.id] : holding, raised: roofFill.filled.has(r.id), alive, up, fell: spent.current.has(bid) })
         roofSteps.current[r.id] = rs
+        if (spent.current.has(bid) && !roofFellSaid.current.has(bid)) { roofFellSaid.current.add(bid); onRoofFellRef.current?.(r.id) } else if (!spent.current.has(bid)) roofFellSaid.current.delete(bid)   // BETA M402 s5
         if (rs.reset) { roofFill.filled.delete(r.id); spent.current.delete(bid); if (C.dormant) delete C.dormant[bid]; if (C.dormantHp) delete C.dormantHp[bid] }
         if (rs.raise && C.keeper.hp > 0 && settled.current > SETTLE) topUpRoof(roofFill, r, C.hollows, performance.now() / 1000, Math.random, (x, z, k) => spawnHollow(C, T, x, z, k), false)
         if (rs.wake && C.keeper.hp > 0 && settled.current > SETTLE && (C.bubbles || !C.champ)) {
