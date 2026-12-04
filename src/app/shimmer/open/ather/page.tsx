@@ -337,6 +337,7 @@ import { GatherBar, type GatherView } from './gather-bar'
 import { ChannelFocus, focusAt, freshFocus, type FocusState } from './channel-fx'
 import { GatherTether, type TetherApi } from './gather-tether'
 import { GameHud, useGameHudSize, hudSay, type CompassMark, type CompassPose, type Mana } from '../shared/game-hud'
+import { useWaypoints, waypointMarks } from '../shared/waypoints'   // BETA M399 s1
 import { hudSayHeld } from '../shared/hud-say'   // M402 s8
 import { ECON, potionCdLeft, potionWaitLine, RELOAD_DRY_LINE } from '../shared/vitals-economy'
 import { useSkinCharge, type SkinPool } from '../shared/use-skin-charge'
@@ -1938,6 +1939,7 @@ function AtherSliceGame() {
   const gregMark = useGregMark()   // M155: one marker at a time
   const fsOn = useFirstSteps()   // M146: First Steps is on: the current step's marks and nothing else
   const tg = useTutGuide()   // M251 s2: the director's one guide (tutorial-script.ts); while on, no compass marks at all
+  const wps = useWaypoints()   // BETA M399 s1: player waypoints; the picked one is a compass mark
   useEffect(() => { markDrawn('diamond', gregMark && zone.kind === 'glade') }, [gregMark, zone.kind])
   useEffect(() => {
     marksRef.current = fsOn || tg.on ? [] : zone.kind === 'glade'
@@ -1956,8 +1958,9 @@ function AtherSliceGame() {
           ...waymarks.filter(w => ww?.byName.has(w.tile)).map(w => { const o = ww!.offsetOf(w.tile); return { x: w.x + o.x, z: w.z + o.z, color: '#6fd3c4', title: 'your waymark' } }),
         ]
     marksRef.current = [...marksRef.current, ...questMarks(zone.kind === 'plot' ? 'ather' : zone.kind)]   // the journal's waymarks (pack.tsx); M67 s1b-2: the Glade has its own (the pool, Greg)
+    if (zone.kind === 'wilds' && !tg.on) marksRef.current = [...marksRef.current, ...waypointMarks(wps)]   // BETA M399 s1: the keeper's picked waypoint (fold map dropdown); the player's own pick shows under First Steps too
     markDrawn('compass', marksRef.current.some(m => (m as { glare?: boolean }).glare))   // M251 s2 probe
-  }, [zone, nearNodes, waymarks, journal, ww, net, standing, fsOn, gladeLayer, tg, carnivalOn])
+  }, [zone, nearNodes, waymarks, journal, ww, net, standing, fsOn, gladeLayer, tg, carnivalOn, wps])
   // THE FIRST ERRAND (business/errand.ts, Magii + Alex 11-16): Greg hands the birth letter's gems; the journal points to
   // the school's runesmith, then the Enchant Temple in the Citadel (those waymarks light on the continent page)
   const birth = useBirth(), loadoutNow = useLoadout()

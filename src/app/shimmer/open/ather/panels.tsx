@@ -25,6 +25,7 @@ import type { MapIconKind } from '../../ui/map-filter'
 import { GRID, sqId, ringOf, canBuy, RING_PAGES, GRIMOIRE_SIZE, type Garden } from './plot'
 import { FriendDoor } from './brewing-card'   // M188 s4
 import { MapPings, PingHint } from '../shared/party-ping-map'   // M347 s1: party pings on the fold map
+import { MapWaypoints, WaypointPicker } from '../shared/waypoint-map'   // BETA M399 s1: player waypoints (own dropdown)
 import { ALL_OPEN, type MapUnlock } from './map-unlock'   // M403 s1
 
 export type Dest =
@@ -254,6 +255,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
                   <>
                     <AreaView world={area.world} regionsByTile={area.regionsByTile} cx={area.cx} cz={area.cz} fog={fog} tileOff={area.tileOff} waymarks={waymarks} />
                     <MapPings x0={area.cx - span / 2} z0={area.cz - span / 2} span={span} />   {/* M347 s1: click pings (in a party); the party's pings */}
+                    <MapWaypoints x0={area.cx - span / 2} z0={area.cz - span / 2} span={span} />   {/* M399 s1: the keeper's waypoints; Add arms a click */}
                     {/* M397: ONE icon family (ui/map-icons.tsx): hover tooltips, labels fade in with zoom, the legend filters a kind */}
                     {[{ w: GREG_WAYMARK, col: '#e7c766', t: "Gregory's waymark", l: "Gregory's waymark" }, ...waymarks.map((w, k) => ({ w, col: lit(w) ? '#6fd3c4' : '#5c6066', t: `Your waymark · ${BIOME_NAME[w.biome]}${lit(w) ? '' : ` · ${UNLIT_LABEL}`}`, l: `Waymark ${k + 1}` }))].map(({ w, col, t, l }) => {
                       const o = offOf(w.tile); if (!o || !inA(w.x + o.x, w.z + o.z)) return null
@@ -300,6 +302,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
               {unlock.places.has('garden') && hasPlot && <div data-map-place="garden" style={{ display: 'contents' }}>{stop('Your plot', 'home', { kind: 'home' }, '#f2d88a')}</div>}
               {unlock.places.has('friends') && <div data-map-place="friends" style={{ display: 'contents' }}><FriendDoor onGo={onClose} /></div>}   {/* M188 s4: friends online to visit, a brewing host's garden */}
               {unlock.places.has('lingston') && (lingstonGo ? <div data-map-place="lingston" data-lingston-stop style={{ display: 'contents' }}>{stop('Lingston', 'the Ather Trading Co.', { kind: 'lingston' }, '#c9b37a')}</div> : place('lingston', 'Lingston'))}
+              {area && <WaypointPicker labelStyle={label} />}   {/* M399 s1 (Alex 12-03): the waypoints' OWN dropdown, apart from the Stops */}
               {area && <MapIconLegend kinds={areaKinds(area, inWilds, quest, lost)} />}
               {regions.length > 1 && (
                 <SpreadLegend />

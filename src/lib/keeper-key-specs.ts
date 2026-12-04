@@ -57,6 +57,7 @@ export const KEEPER_KEY_SPECS: readonly { base: string; worldTied: boolean }[] =
   { base: 'open.arrows.v1',          worldTied: false },  // M145: the first-time arrows armed + done (shared/first-arrow.ts): a done arrow never comes back
   { base: 'open.burrSeen.v1',        worldTied: false },  // M112 s3: the stock each Burrfolk stall had when this keeper last looked (ather/burrfolk.ts): the newstock bark
   { base: 'open.mapfilter.v1',       worldTied: false },  // M397: the map legend's icon kinds switched off (ui/map-filter.ts)
+  { base: 'open.waypoints.v1',       worldTied: false },  // M399 s1: the keeper's own named map waypoints + the picked one (open/shared/waypoints.ts)
   { base: 'open.mail.v1',            worldTied: false },  // M405: the keeper's mailbox (shared/mailbox.ts): Station post waiting, letters kept, keys ever delivered
 ]
 
