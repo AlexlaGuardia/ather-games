@@ -1,9 +1,9 @@
 // ── COURSER RADIO: THE STUDIOS AND THEIR HOSTS' WORDS (BETA M332, 11-30) ── pure data, no imports ────────────────────────────────
 // Canon: athernyx CANON_GAPS › [RULED] stations are STUDIOS with hosts (4d72ff3) + [RULED-AFK] lark 11-30e G1/G4 (3e72ab0).
 // Station names + blurbs + HUD chrome: SIGNED lark batch 11-30d (Alex 11-30 15:5x, MAIN), word for word.
-// Hosts + on-air lines + studio signs: lark batch 11-30e (athernyx 20ff2d3). HOSTS PICKED by Alex 11-30 16:2x (Marta Lowe, DEZ HARLOW
-// = lark's Duskfall ALT name, the drafted voice, Ambrose Vantry); the LINES are pending his sign-off: every line is a template with
-// slots, so a signed change swaps text here and `scripts/m332-radio-render.mts` re-renders the voice. radio.test.ts diffs every
+// Hosts + on-air lines + studio signs: lark batch 11-30e, SIGNED by Alex 12-03 eve (athernyx 8077130, BETA M410): Marta Lowe, Dez
+// Harlow (the Duskfall set relabelled from Augie), Ambrose Vantry; the venue is the Ember Bowl in every B5/B6 (c9b1f5d); ALTs Marta B5,
+// Dez B4a, Ambrose B8 swapped in; signs MAIN. Every line is a template with slots, so a signed change swaps text here and `scripts/m332-radio-render.mts` re-renders the voice. radio.test.ts diffs every
 // line against the canon file.
 //   Slots: ${title} a track · ${act} an act · ${album} an album · ${when} one of the six calendar words (first light, Highsun, Lowsun,
 //   Duskfall, deep night, Lastdark; lower-case mid-line as 11-30e writes them).
@@ -56,8 +56,8 @@ export const STUDIOS: readonly Studio[] = [
         { text: 'Nothing to say for a minute. Here is another one.' },
         { text: 'If you are building something, keep at it. Nobody sees the slow part.' },
       ],
-      b5: '${act} plays the stage at Fernhollow, come ${when}. Bring something warm.',
-      b6: '${act} is on at Fernhollow right now. If you are close, go.',
+      b5: '${act} at the Ember Bowl, come ${when}. Worth staying up for.',
+      b6: '${act} is on at the Ember Bowl right now. If you are close, go.',
       b7: 'New in the shops, a Sorbz of ${album}, by ${act}. Take one home.',
       b8: 'That is me for a while. The songs will stay up with you.',
     } },
@@ -69,13 +69,13 @@ export const STUDIOS: readonly Studio[] = [
       b2: 'This is ${title}, by ${act}. Hold on to your drink.',
       b3: 'That was ${act}, with ${title}. Next one is already pouring.',
       b4: [
-        { text: 'Somebody asked if Ivory Ash ever paid that tab. Next song.' },
+        { text: 'Ivory Ash says the tab is paid. Ivory Ash says a lot of things.' },
         { text: 'If you are driving, both hands on the wheel. If you are dancing, same advice.' },
         { text: 'Duskfall. The piano is out of tune on purpose — mostly.' },
         { text: 'Slow hour, quick hands. Here we go.' },
       ],
-      b5: '${act} has the stage at Fernhollow, come ${when}. Get there early for a seat.',
-      b6: '${act} just took the stage at Fernhollow. Go on, I will keep your stool.',
+      b5: '${act} has the Ember Bowl, come ${when}. Get there early for a seat.',
+      b6: '${act} just took the stage at the Ember Bowl. Go on, I will keep your stool.',
       b7: 'Fresh Sorbz in the shops. ${album}, by ${act}. Lasts longer than a drink.',
       b8: 'That is my shift. Play nice and pay your tabs.',
     } },
@@ -92,10 +92,10 @@ export const STUDIOS: readonly Studio[] = [
         { text: 'Deep Night. Quiet voices — loud songs.' },
         { text: 'If something in your courser rattles, that is the song. Probably.' },
       ],
-      b5: '${act}, live at Fernhollow, come ${when}. Stand close. You will feel it.',
-      b6: 'It has started. ${act}, live at Fernhollow. Go.',
+      b5: '${act}, live at the Ember Bowl, come ${when}. Stand close. You will feel it.',
+      b6: 'It has started. ${act}, live at the Ember Bowl. Go.',
       b7: 'A new Sorbz is in the shops. ${album}, by ${act}. Worth every Mark.',
-      b8: 'I am going quiet now. Leave it loud.',
+      b8: 'That is all from me. Keep the music box wound.',
     } },
 ]
 

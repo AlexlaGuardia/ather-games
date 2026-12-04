@@ -105,6 +105,12 @@ if (existsSync(BATCH)) {
   eq(S.sorbzBoughtToast('${album}'), main('C2'), 'C2 buy toast')
   ok(S.sorbzBlurb('Wind Me Down', 'Juniper Wells') === 'A Sorbz of Wind Me Down, by Juniper Wells. Set it in a Sorbz Cradle and your plot plays it.', 'C1 slot read (the doc\'s own example)')
   ok(!/;|—/.test([S.CRADLE_BLURB, S.CRADLE_EMPTY, S.CRADLE_IDLE, S.cradleSetToast('a', 'b'), S.CRADLE_OUT_TOAST, S.sorbzBlurb('a', 'b'), S.sorbzBoughtToast('a')].join(' ')), 'Ather side + side-neutral: no semicolon, no em dash')
+  // C3 (11-30f 2b: wire word for word): the block's three lines, speaker -> act
+  const c3 = doc.slice(doc.indexOf('**C3'), doc.indexOf('Lantern Hour keeps no'))
+  for (const [id, sp] of [['lantern-hour', 'LANTERN HOUR'], ['ivory-ash', 'IVORY ASH'], ['juniper-wells', 'JUNIPER WELLS']]) ok(c3.includes(`${sp}: ${S.FIRST_BUY[id]}\n`), `C3 ${id} word for word ("${S.FIRST_BUY[id]}")`)
+  const said = new Set<string>()
+  ok(S.firstBuyLine('ivory-ash', said) === S.FIRST_BUY['ivory-ash'] && S.firstBuyLine('ivory-ash', said) === null, 'C3 once per visit per act')
+  ok(S.firstBuyLine('lantern-hour', said) === S.FIRST_BUY['lantern-hour'] && S.firstBuyLine(null, said) === null && S.firstBuyLine('nobody', said) === null, 'C3: another act still has its line; no show = no line')
   ok((S.CRADLE_NAME as string) !== 'Sorbz Stand' && (S.CRADLE_BLURB as string) !== 'A carved cradle for one Sorbz. It plays for the whole plot.', 'the ALT name + blurb do not ship')
 } else console.log('SKIP canon diff: athernyx canon not on this machine')
 

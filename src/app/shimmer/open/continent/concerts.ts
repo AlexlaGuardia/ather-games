@@ -177,7 +177,7 @@ export function concertLine(act: string, hour: number, greeted: Set<string>, day
   return line
 }
 /** the talk node (the page's talk system, shared/npc-talk.tsx): the line, then goodbye */
-/** BETA M333: the Sorbz stall's door in the talk (canon 105786e: Sorbz are sold at the concerts). PLACEHOLDER (functional label, owed to @lark) */
+/** BETA M333: the Sorbz stall's door in the talk (canon 105786e: Sorbz are sold at the concerts). SIGNED lark 11-30f 2a MAIN (athernyx 8077130) */
 export const BUY_SORBZ = 'Buy a Sorbz'
 /** the talk node (the page's talk system, shared/npc-talk.tsx): the line, then (M333) the Sorbz stall, then goodbye */
 export const concertTalk = (line: string, bye: () => void, stall?: () => void): TalkNode => ({ line, options: [...(stall ? [{ label: BUY_SORBZ, pick: stall }] : []), { label: BYE, pick: bye }] })

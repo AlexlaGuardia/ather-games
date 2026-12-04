@@ -55,6 +55,19 @@ export const CRADLE_NAME = 'Sorbz Cradle'
 /** C1 */ export const sorbzBlurb = (album: string, act: string) => `A Sorbz of ${album}, by ${act}. Set it in a Sorbz Cradle and your plot plays it.`
 /** C1 tile / card label */ export const sorbzLabel = (album: string) => `Sorbz · ${album}`
 /** C2 */ export const sorbzBoughtToast = (album: string) => `${album} is yours. Take it home and set it playing.`
+/** C3 (SIGNED 11-30d, wired by lark 11-30f 2b, BETA M410): the act on stage says this when the first Sorbz is bought at its show,
+ *  once per visit. Keyed by concerts.ts act id; spoken on the mortal side, so Ivory Ash keeps the signed em dash. */
+export const FIRST_BUY: Readonly<Record<string, string>> = {
+  'lantern-hour': 'Take it home. It sounds best late.',
+  'ivory-ash': 'Paid in full — first time this bar has seen that.',
+  'juniper-wells': 'Play it after dark. It was never meant for daylight.',
+}
+/** the C3 line for a buy at `act`'s live show (null = no show on, or that act already said it this visit; `said` is updated) */
+export function firstBuyLine(act: string | null | undefined, said: Set<string>): string | null {
+  if (!act || said.has(act) || !FIRST_BUY[act]) return null
+  said.add(act)
+  return FIRST_BUY[act]
+}
 
 // ── the plot's ear: where the Cradle is heard ──
 /** past the plot's edge the album fades to nothing over this many metres (the bus crossfades it out as you cross) */

@@ -36,6 +36,8 @@ export interface SceneryKind {
   model: { glb: string; fit: number; look?: string; yaw?: number; glow?: number } | { crystal: string } | { piece: string } | { filler: string } | { node: string } | { room: GladeRoom } | { decor: string }
   /** M272 s2: the one garden map this kind is placed on (a decor tree); absent = the usual rules. M335 s1: 'nyx' (the cash register) */
   only?: GardenMap | 'nyx'
+  /** M410: the catalog card's one-line description (SIGNED lark 11-30f 3b for the station) */
+  desc?: string
   /** M332: what a piece of this kind MEANS (builder-props Prop.role, M330) when the piece has no role of its own: 'studio' */
   role?: string
 }
@@ -78,7 +80,7 @@ export const FILLER: Readonly<Record<string, Omit<SceneryKind, 'k' | 'model'>>> 
   register: { group: 'Props', label: 'Cash register', w: 1.4, d: 0.68, h: 1.41, solid: true, only: 'nyx', role: 'shop' },
   // BETA M336: the TRAVELERS STATION (props as POI s2, world/prop-roles.ts 'station'): a flagstone pad under a two-post sign frame; on Nyx
   // only. The first published one is the new keeper's landing, Veyra stands at it and the first pitstop points at it. Blocks at its posts.
-  station: { group: 'Props', label: 'Travelers Station', w: 2.6, d: 1.6, h: 2.6, solid: true, only: 'nyx', role: 'station', arms: [{ x: -1.05, z: -0.4, w: 0.2, d: 0.2, h: 2.4 }, { x: 1.05, z: -0.4, w: 0.2, d: 0.2, h: 2.4 }] },
+  station: { group: 'Props', label: 'Travelers Station', desc: 'Rune Hold\'s way out. Ships leave from here.', w: 2.6, d: 1.6, h: 2.6, solid: true, only: 'nyx', role: 'station', arms: [{ x: -1.05, z: -0.4, w: 0.2, d: 0.2, h: 2.4 }, { x: 1.05, z: -0.4, w: 0.2, d: 0.2, h: 2.4 }] },
   // BETA M345: the CARD TABLE (props as POI s2, world/prop-roles.ts 'cards'): a baize table and four stools; on Nyx only, where E at a
   // placed one sits you down at Magii (the tavern card game, /magii). Blocks at the table, not the stools.
   'card-table': { group: 'Props', label: 'Card table', w: 2.2, d: 2.2, h: 0.85, solid: true, only: 'nyx', role: 'cards', box: { w: 1.1, d: 1.1, h: 0.8 } },

@@ -38,6 +38,8 @@ export interface PoiUse { name: string; chip: string; open: string }
 export interface RoleDef {
   /** the builder's word for the role */
   label: string
+  /** the picker's empty choice (SIGNED lark 11-30f 1c: 'pick a shop') */
+  empty?: string
   /** the builder's picker: the targets this role takes (stored on the piece: shop -> shopId) */
   choices?: () => { ref: string; name: string }[]
   /** the piece's current target (the picker's value) */
@@ -51,6 +53,7 @@ export interface RoleDef {
 export const PROP_ROLES: Readonly<Record<string, RoleDef>> = {
   [SHOP_ROLE]: {
     label: 'Shop',
+    empty: 'pick a shop',
     choices: registerShops,
     target: p => p.shopId,
     pick: ref => ({ role: SHOP_ROLE, shopId: ref ?? undefined }),
@@ -75,6 +78,8 @@ export function propPois(ps: readonly Prop[]): PropPoi[] {
   }
   return out
 }
+/** SIGNED lark 11-30f 1d (BETA M410): the builder's say after a piece with a picker goes down unpicked (`piece` = its catalog label) */
+export const pickSay = (piece: string, d: Pick<RoleDef, 'label'>) => `${piece}: Shift + left selects it, then pick its ${d.label.toLowerCase()}`
 /** the E prompt (the doors' own shape: business/market-view.tsx, ather/zone-tags.ts zonePrompt) */
 export const poiPrompt = (u: Pick<PoiUse, 'name'>) => `E · ${u.name}`
 

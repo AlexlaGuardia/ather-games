@@ -10,11 +10,13 @@ const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.lo
 // ── words: every line word for word in the canon files ──
 const E = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-11-30e.md', 'utf8')
 const D = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-11-30d.md', 'utf8')
-const SPEAKER: Record<string, string> = { lastdark: 'MARTA', duskfall: 'AUGIE', 'deep-night': 'AMBROSE' }   // 11-30e labels (Dez = lark's ALT name for AUGIE's set)
+const SPEAKER: Record<string, string> = { lastdark: 'MARTA', duskfall: 'DEZ', 'deep-night': 'AMBROSE' }   // 11-30e labels (SIGNED 12-03: the Duskfall set relabelled DEZ)
+// a canon line as the B section writes it (the speaker label is padded to line up: `B1  DEZ:   You found ...`)
+const inSet = (k: string, sp: string, t: string) => new RegExp(`^${k} +${sp}: +${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm').test(E)
 for (const st of STUDIOS) {
   const L = st.lines, sp = SPEAKER[st.id]
-  for (const [k, t] of [['B1', L.b1], ['B2', L.b2], ['B3', L.b3], ['B5', L.b5], ['B6', L.b6], ['B7', L.b7], ['B8', L.b8]] as const) ok(E.includes(`${k}  ${sp}: ${t}\n`), `${st.id} ${k} word for word`)
-  L.b4.forEach((b, j) => ok(E.includes(`B4${'abcd'[j]} ${sp}: ${b.night ? '[night] ' : ''}${b.text}\n`), `${st.id} B4${'abcd'[j]} word for word (night tag kept)`))
+  for (const [k, t] of [['B1', L.b1], ['B2', L.b2], ['B3', L.b3], ['B5', L.b5], ['B6', L.b6], ['B7', L.b7], ['B8', L.b8]] as const) ok(inSet(k, sp, t), `${st.id} ${k} word for word`)
+  L.b4.forEach((b, j) => ok(inSet(`B4${'abcd'[j]}`, sp, `${b.night ? '[night] ' : ''}${b.text}`), `${st.id} B4${'abcd'[j]} word for word (night tag kept)`))
   ok(E.includes(`**MAIN: ${st.host}**`) || E.includes(`**${st.host}**`), `${st.host} is a host name in 11-30e`)
   ok(E.includes(`\`${st.voice.name}\`, \`--rate=${st.voice.rate} --pitch=${st.voice.pitch}\``) || st.id === 'duskfall' && E.includes(`\`${st.voice.name}\`, \`--rate=${st.voice.rate} --pitch=${st.voice.pitch}\``), `${st.id} voice settings as 11-30e A`)
   ok(D.includes(`| **${st.station}** |`) && D.includes(`\`${st.blurb}\``), `${st.station} name + blurb SIGNED 11-30d`)
@@ -68,12 +70,12 @@ ok(L(1, 6, 0, 5.6, 5.2) === null, 'the first light hour: the host is quiet, the 
 ok(L(1, 4, 0, 6.2, 5.8)!.kind !== 'b8' && L(1, 4, 0, 6.2, 5.8) !== null, 'back on air after it')
 // B6: Ivory Ash goes live at Duskfall (18): Dez says it, the other hosts do not (G4: own acts only)
 const b6 = L(1, 7, 0, 18.1, 17.9)!
-ok(b6.kind === 'b6' && b6.text === 'Ivory Ash just took the stage at Fernhollow. Go on, I will keep your stool.', `Dez announces Ivory Ash going live (${b6.text})`)
+ok(b6.kind === 'b6' && b6.text === 'Ivory Ash just took the stage at the Ember Bowl. Go on, I will keep your stool.', `Dez announces Ivory Ash going live (${b6.text})`)
 ok(L(0, 7, 0, 18.1, 17.9)!.kind !== 'b6' && L(2, 7, 0, 18.1, 17.9)!.kind !== 'b6', 'other hosts never announce another studio\'s act')
 ok(L(1, 7, 0, 18.3, 18.1)!.kind !== 'b6', 'B6 fires once')
 // B5: Juniper Wells at Highsun (12) comes within the next slot: Ambrose says it with the calendar word
 const b5 = L(2, 9, 0, 9.5, 7.9)!
-ok(b5.kind === 'b5' && b5.text === 'Juniper Wells, live at Fernhollow, come Highsun. Stand close. You will feel it.', `Ambrose: B5 with the word (${b5.text})`)
+ok(b5.kind === 'b5' && b5.text === 'Juniper Wells, live at the Ember Bowl, come Highsun. Stand close. You will feel it.', `Ambrose: B5 with the word (${b5.text})`)
 ok(L(2, 9, 0, 10, 9.5)!.kind !== 'b5', 'B5 fires once per set')
 const ld = L(0, 9, 0, 0.5, 23.6)!
 ok(ld.kind === 'b5' && ld.text.includes('come Lastdark'), `Marta: Lantern Hour at Lastdark (${ld.text})`)

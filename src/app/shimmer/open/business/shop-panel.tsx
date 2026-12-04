@@ -24,7 +24,9 @@ import { itemDef } from '../shared/inventory'
 import { getInv, setInv, useInv } from '../shared/bag'
 import { buyDecor } from './decor-shop'
 import { buySorbz } from './sorbz-stall'   // BETA M333
-import { ALBUMS, sorbzItem, sorbzLabel, sorbzBlurb, sorbzBoughtToast, SORBZ_PRICE, SORBZ_STALL } from '../shared/sorbz'
+import { ALBUMS, sorbzItem, sorbzLabel, sorbzBlurb, sorbzBoughtToast, SORBZ_PRICE, SORBZ_STALL, firstBuyLine } from '../shared/sorbz'
+import { setAt } from '../continent/concerts'
+import { dayProgress } from '../../engine/day-cycle'
 import { buyBundle } from './smokehouse'
 import { bottlesIn, sellBottles } from './corkhouse'
 import { SMOKEHOUSE_STOCK } from '../ather/cooking'
@@ -186,6 +188,8 @@ function DecorShop({ id, ledger, setLedger, onClose }: { id: string; ledger: Led
 
 /** THE SORBZ STALL (BETA M333; canon 105786e: sold in the Nyx, for Marks, at the concerts): the three acts' Sorbz (one album each) and
  *  the Sorbz Cradle that plays one on the plot. Words: lark 11-30d SIGNED (C1 label + blurb, C2 toast; the Cradle's B1/B2 via furniture.ts). */
+/** M410 (lark 11-30d C3): acts that already said their first-buy line this page visit */
+const firstBuySaid = new Set<string>()
 function SorbzStall({ ledger, setLedger, onClose }: { ledger: Ledger; setLedger: (l: Ledger) => void; onClose: () => void }) {
   const shop = FRONT_SHOPS.sorbz, inv = useInv()
   const [msg, setMsg] = useState<string | null>(null)
@@ -198,6 +202,8 @@ function SorbzStall({ ledger, setLedger, onClose }: { ledger: Ledger; setLedger:
       if (a) { const b = buySorbz(s.ledger.marks, s.inv, a.id); return b.ok ? { ok: true, s: { ledger: { ...s.ledger, marks: b.marks }, inv: b.inv } } : { ok: false, why: b.why } }
       const b = buyDecor(s.ledger, s.inv, pid, SORBZ_STALL); return b.ok ? { ok: true, s: { ledger: b.ledger, inv: b.inv } } : { ok: false, why: b.why } },
     commit: (s, lines) => { setLedger(s.ledger); setInv(s.inv); const a = lines.length === 1 ? albumOf(lines[0].id) : undefined
+      if (lines.some(x => albumOf(x.id))) { const set = setAt(dayProgress() * 24), c3 = firstBuyLine(set.live ? set.artist.id : null, firstBuySaid)   // M410: C3, the act on stage
+        if (c3) hudSay(`${set.artist.name}: ${c3}`, 'chat') }
       if (a) { const t = sorbzBoughtToast(a.title); setMsg(t); hudSay(t, 'item', 4); return }
       const t = boughtLine(lines, x => { const al = albumOf(x); return al ? sorbzLabel(al.title) : FURNITURE[x].name }); setMsg(t); hudSay(t, 'item') },
   }

@@ -24,7 +24,7 @@ import { SceneryView } from '../../open/ather/scenery-view'
 import { SCATTER_KINDS, SCATTER_DEFAULT_MIX, SCATTER_MAX, DENSITY_STEPS, RADIUS_STEP, clampRadius, eraseScatter, paintScatter, scatterCount } from '../../world/scatter-brush'   // M85 s2
 import { STAMPS_KEY, addStamp, loadStamps, placeStamp, stampOf, stampSpots, stampable, type Stamp, type StampPiece } from '../../world/stamps'   // M85 s3
 import { tiltMatrix } from '../../open/ather/scenery-filler'
-import { KIND_ROLE, roleDef } from '../../world/prop-roles'   // M335 props as POI
+import { KIND_ROLE, roleDef, pickSay } from '../../world/prop-roles'   // M335 props as POI
 import { GladeLots, useGladeStanding } from '../../open/ather/glade-lots-view'
 import { GladeHome } from '../../open/ather/glade-home-view'
 import { gladeHomeY } from '../../open/ather/glade-home'
@@ -119,7 +119,7 @@ export function usePlace(on: boolean, props: readonly Prop[], setProps: (ps: Pro
     if (c.moving) { go.current.setProps(changeProp(c.props, c.moving, at)); setMoving(null); setHeld({ q: 0, s: 1 }); return }
     const n = addProp(c.props, { k: c.hand.k, ...at, ...(c.hand.id ? { id: c.hand.id } : {}) })
     if (n) { go.current.setProps(n); if (c.hand.id) setHeld(({ id: _id, ...h }) => h)
-      const d = roleDef({ k: c.hand.k, role: at.role }); if (d?.choices && !at.shopId) go.current.say(`${SCENERY_BY.get(c.hand.k)?.label ?? 'piece'}: Shift + left it to pick its ${d.label.toLowerCase()}`) }   // M335
+      const d = roleDef({ k: c.hand.k, role: at.role }); if (d?.choices && !at.shopId) go.current.say(pickSay(SCENERY_BY.get(c.hand.k)?.label ?? 'piece', d)) }   // M335; words SIGNED 11-30f 1d
     else go.current.say(`the map holds ${PROPS_MAX} pieces at most`)
   }, [])
   const handOf = (p: Prop) => ({ q: p.q, s: p.s, ...(isNode(p) ? { id: p.id, w: p.w } : {}), ...(p.turned ? { turned: true } : {}), ...(p.solid === undefined ? {} : { solid: p.solid }), ...(p.role ? { role: p.role } : {}), ...(p.shopId ? { shopId: p.shopId } : {}) })
@@ -381,7 +381,7 @@ export function PlaceHud({ place, locked, count, status }: { place: ReturnType<t
         {SCENERY_GROUPS.filter(g => PAL.some(s => s.group === g)).map(g => { const item = (s: typeof SCENERY[number]) =>
             <button key={s.k} onClick={() => choose(s.k)} data-testid={`place-item-${s.k}`} className={`text-left rounded border px-2 py-1.5 text-[11px] leading-tight ${s.sub ? 'flex items-center gap-1.5' : ''} ${slots[slot] === s.k ? 'border-amber-400 bg-amber-500/20' : 'border-white/10 bg-white/5 hover:bg-white/10'}`}>
               {s.sub ? <BuildIcon id={s.k.slice(6)} size={30} /> : <span className="inline-block w-2 h-2 rounded-sm mr-1.5" style={{ background: COLOR[g] }} />}<span className="min-w-0">{s.label}
-              <span className="block text-[9px] font-mono text-white/40">{s.w.toFixed(1)} x {s.d.toFixed(1)} x {s.h.toFixed(1)} m{s.solid ? ' · blocks' : ''}{isNode(s) ? ' · gathered' : s.floats ? ' · on water' : ''}</span></span>
+              <span className="block text-[9px] font-mono text-white/40">{s.w.toFixed(1)} x {s.d.toFixed(1)} x {s.h.toFixed(1)} m{s.solid ? ' · blocks' : ''}{isNode(s) ? ' · gathered' : s.floats ? ' · on water' : ''}</span>{s.desc && <span className="block text-[9px] text-white/60" data-testid={`place-desc-${s.k}`}>{s.desc}</span>}</span>
             </button>
           const grid = (list: typeof SCENERY) => <div className="grid grid-cols-[repeat(auto-fill,minmax(118px,1fr))] gap-1">{list.map(item)}</div>
           return <div key={g} className="mb-3" data-testid={`place-group-${g}`}>
@@ -411,7 +411,7 @@ export function PlaceHud({ place, locked, count, status }: { place: ReturnType<t
         <button onClick={saveStamp} data-testid="stamp-save" className="h-7 rounded border border-sky-400/60 bg-sky-500/20 px-2 text-white">Save as stamp</button>
         {one && poi?.choices && <label className="flex items-center gap-1 text-amber-200" data-testid="poi-hud">{poi.label}
           <select value={poi.target?.(one) ?? ''} onChange={e => setPoi(one.id, e.target.value || null)} data-testid="poi-ref" className="h-7 rounded border border-amber-400/60 bg-black/80 px-1 text-white">
-            <option value="">pick one</option>{poi.choices().map(c => <option key={c.ref} value={c.ref}>{c.name}</option>)}</select></label>}
+            <option value="">{poi.empty ?? 'pick one'}</option>{poi.choices().map(c => <option key={c.ref} value={c.ref}>{c.name}</option>)}</select></label>}
         <button onClick={() => setSel([])} data-testid="select-clear" className="h-7 rounded border border-white/20 bg-black/60 px-2 text-white/70">Clear</button>
       </div>}
       {!scat && stamps.length > 0 && <div className="flex flex-wrap justify-center gap-1 pointer-events-auto w-full max-w-[720px]" data-testid="stamp-shelf">
