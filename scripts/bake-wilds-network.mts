@@ -18,8 +18,13 @@ import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const DIR = join(dirname(fileURLToPath(import.meta.url)), '../public/open/wilds')
 const argv = process.argv.slice(2)
+// M396 s3 (Alex 12-04: v2 IS the Wilds): `--base ather2` bakes public/open/ather2/network-s<N>.json on the v2 tiles. Same routing,
+// fair and tents; the hubs (Greg, Lingston, the six cities of regions.json) and the plan §A3 trunk are fixed, and the season's
+// settlements are the v1 bake's own (same ids, names, biomes: same stalls, lots, shop doors) RE-SITED onto v2 land (V2_SITES).
+const BASE = argv.includes('--base') ? argv[argv.indexOf('--base') + 1] : 'wilds'
+const V2 = BASE === 'ather2'
+const DIR = join(dirname(fileURLToPath(import.meta.url)), `../public/open/${BASE}`)
 const SEASON = Number(argv[argv.indexOf('--season') + 1]) || 1
 const DRY = argv.includes('--dry')
 const W = { water: 0, shore: 1, meadow: 2, woods: 3, rock: 4 }
@@ -151,10 +156,10 @@ const nameFor = () => {
     if (!used.has(n) && ![...CANON].some(c => n.toLowerCase().includes(c))) { used.add(n); return n }
   }
 }
-const settlements = sites.map((s, k) => ({ id: `s${SEASON}-${k}`, name: nameFor(), x: Math.round(s.x), z: Math.round(s.z), biome: biomeOf(k) }))
+let settlements: { id: string; name: string; x: number; z: number; biome: SB }[] = sites.map((s, k) => ({ id: `s${SEASON}-${k}`, name: nameFor(), x: Math.round(s.x), z: Math.round(s.z), biome: biomeOf(k) }))
 
 // ── the graph: Greg's stone + every settlement; a spanning tree on distance, then each node's next-nearest for loops ─
-const P = [{ id: 'greg', x: GREG.x, z: GREG.z }, ...settlements]
+let P: { id: string; x: number; z: number }[] = [{ id: 'greg', x: GREG.x, z: GREG.z }, ...settlements]
 const edges: [number, number][] = []
 {
   const inT = new Set([0])
@@ -170,6 +175,73 @@ const edges: [number, number][] = []
     const near = P.map((p, b) => ({ b, d: Math.hypot(p.x - P[a].x, p.z - P[a].z) })).filter(o => o.b !== a).sort((u, v) => u.d - v.d)
     const o = near.find(o => !has(a, o.b))
     if (o && o.d < 2600 && rnd() < 0.5) edges.push([a, o.b])
+  }
+}
+
+// ── M396 s3: THE V2 NETWORK (docs/plans/m395-ather-map-v2.md §A3/§B3/§B4) ───────────────────────────────────────────
+// Each v1 settlement keeps its id, name and biome (its trade, stalls, lots and shop doors key on those) and gets a v2 ANCHOR:
+// the three Meadows ones at the plan's pockets (§B3: west meadow, north bowl, south slopes), the rest spread one or two to a
+// region, a shore one by a coast, the rock one in the caverns, the woods one in the Thicket. The site is the nearest good
+// ground to the anchor (dry, flat r 40, clear of nodes, the hubs and each other). Placement is Alex's final call (he moves
+// them in the World Builder after).
+const V2_SITES: Record<string, { x: number; z: number }> = {
+  's1-10': { x: -975, z: 675 },    // Bryonydell: the south slopes, on the south-coast path out of Greg (DIGGER_SURE: the first road)
+  's1-9': { x: -950, z: -350 },    // Plantainbank: the west meadow (the big one)
+  's1-8': { x: -650, z: -1750 },   // Plantainbrake: the north bowl, on the Arid border
+  's1-3': { x: -2350, z: -1650 },  // Brambledelve (shore): between Lingston and Wellspire
+  's1-2': { x: -3100, z: 1150 },   // Cressdelve (shore): the Wooded Trails' south coast
+  's1-5': { x: -2500, z: -100 },   // Elderdelve: the Wooded Trails, on the Springs-Trails way
+  's1-6': { x: -3200, z: -900 },   // Fernbrake: Mana Springs
+  's1-4': { x: -700, z: -3000 },   // Rushwarth: Arid Fields, west
+  's1-7': { x: 1300, z: -3100 },   // Sloemead: Arid Fields, east
+  's1-1': { x: 2000, z: -2000 },   // Betonydelve (rock): the caverns
+  's1-0': { x: 1700, z: 300 },     // Tansybrake (woods): the Twilight Thicket, by the Thicket road
+}
+/** the plan's §A3 trunk between the hubs (place ids of regions.json + greg): every city 2+ links, Lingston 2, Greg 2 */
+const V2_TRUNK: [string, string][] = [
+  ['greg', 'brightstead'], ['brightstead', 'lingston'], ['lingston', 'city-springs'], ['brightstead', 'city-arid'], ['brightstead', 'city-thicket'],
+  ['greg', 'city-trails'], ['city-springs', 'city-trails'], ['city-springs', 'city-arid'], ['city-arid', 'city-caverns'], ['city-thicket', 'city-caverns'],
+]
+let hubsV2: { x: number; z: number }[] = []   // the fair keeps 400 m off every hub (Lingston's square, the cities)
+if (V2) {
+  const regions = JSON.parse(readFileSync(join(DIR, 'regions.json'), 'utf8')) as { places: { id: string; name: string; x: number; z: number }[] }
+  const hubs = [{ id: 'greg', x: GREG.x, z: GREG.z }, ...regions.places.filter(p => p.id !== 'glade').map(p => ({ id: p.id, x: p.x, z: p.z }))]
+  const v1 = JSON.parse(readFileSync(join(DIR, '../wilds', `network-s${SEASON}.json`), 'utf8')) as { settlements: { id: string; name: string; biome: SB }[] }
+  const placed: { x: number; z: number }[] = []
+  settlements = v1.settlements.map(s => {
+    const a = V2_SITES[s.id]; if (!a) throw new Error(`no v2 anchor for ${s.id}`)
+    let best: { x: number; z: number; d: number } | null = null
+    const ai = gx(a.x), aj = gz(a.z), R = Math.ceil(900 / G)
+    for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
+      const i = ai + di, j = aj + dj, x = wx(i), z = wz(j), d = Math.hypot(x - a.x, z - a.z)
+      if (d > 900 || (best && d >= best.d) || !dry(i, j)) continue
+      if (hubs.some(h => Math.hypot(h.x - x, h.z - z) < (h.id === 'brightstead' ? 700 : h.id === 'greg' ? 600 : 400))) continue
+      if (placed.some(p => Math.hypot(p.x - x, p.z - z) < 900) || nodes.some(n => Math.hypot(n.x - x, n.z - z) < 120)) continue
+      if (!goodSite(i, j, 40, b => b === W.meadow || b === W.woods)) continue
+      best = { x, z, d }
+    }
+    if (!best) throw new Error(`no v2 site within 900 m of ${s.id} ${s.name}'s anchor (${a.x}, ${a.z})`)
+    placed.push(best)
+    console.log(`  v2 ${s.id} ${s.name.padEnd(14)} anchor (${a.x}, ${a.z}) -> (${Math.round(best.x)}, ${Math.round(best.z)}), ${Math.round(best.d)} m off`)
+    return { id: s.id, name: s.name, x: Math.round(best.x), z: Math.round(best.z), biome: s.biome }
+  })
+  hubsV2 = hubs
+  P = [...hubs, ...settlements]
+  const ix = (id: string) => P.findIndex(p => p.id === id)
+  edges.length = 0
+  for (const [a, b] of V2_TRUNK) { if (ix(a) < 0 || ix(b) < 0) throw new Error(`trunk ${a}-${b}: no such hub`); edges.push([ix(a), ix(b)]) }
+  // each settlement: a spur to its nearest node already on the network, then (a loop) its next-nearest within 1.5 km
+  const has = (a: number, b: number) => edges.some(([p, q]) => (p === a && q === b) || (p === b && q === a))
+  const on = new Set(hubs.map((_, k) => k))
+  const todo = settlements.map((_, k) => hubs.length + k)
+  while (todo.length) {
+    let pick = -1, to = -1, bd = Infinity
+    for (const s of todo) for (const t of on) { const d = Math.hypot(P[s].x - P[t].x, P[s].z - P[t].z); if (d < bd) { bd = d; pick = s; to = t } }
+    edges.push([to, pick]); on.add(pick); todo.splice(todo.indexOf(pick), 1)
+  }
+  for (let s = hubs.length; s < P.length; s++) {
+    const near = P.map((p, b) => ({ b, d: Math.hypot(p.x - P[s].x, p.z - P[s].z) })).filter(o => o.b !== s && !has(s, o.b)).sort((u, v) => u.d - v.d)[0]
+    if (near && near.d < 1500) edges.push([s, near.b])
   }
 }
 
@@ -222,6 +294,7 @@ let fair: { x: number; z: number; yaw: number; path: string } | null = null
   for (const p of paths) for (let k = 3; k < p.pts.length - 3; k += 4) {
     const [x, z] = p.pts[k], d = Math.hypot(x - GREG.x, z - GREG.z)
     if (d < 1200 || d > 3000) continue
+    if (hubsV2.some(h => Math.hypot(h.x - x, h.z - z) < 400)) continue
     const [x1, z1] = p.pts[k + 1], tx = x1 - x, tz = z1 - z, l = Math.hypot(tx, tz) || 1
     for (const side of [1, -1]) {   // set back off the path, door facing it
       const cx = x + (-tz / l) * 38 * side, cz = z + (tx / l) * 38 * side
@@ -231,6 +304,7 @@ let fair: { x: number; z: number; yaw: number; path: string } | null = null
   if (spots.length) fair = spots[Math.floor(rnd() * spots.length)]
 }
 
+if (V2) { const lost = settlements.filter(s => !kept.includes(s)); if (lost.length || unrouted) { console.error(`FAIL: v2 ${unrouted} unroutable, unreachable ${lost.map(s => s.name).join(', ')}; nothing written`); process.exit(1) } }
 const out = { v: 1, season: SEASON, baked: 'scripts/bake-wilds-network.mts', settlements: kept, paths, fair }
 const km = paths.reduce((s, p) => s + p.pts.slice(1).reduce((a, q, k) => a + Math.hypot(q[0] - p.pts[k][0], q[1] - p.pts[k][1]), 0), 0) / 1000
 console.log(`season ${SEASON}: ${kept.length} settlements (${settlements.length - kept.length} unreachable dropped), ${paths.length} paths (${unrouted} unroutable), ${km.toFixed(1)} km of path, fair ${fair ? `at (${fair.x}, ${fair.z})` : 'NOT PLACED'}`)
@@ -238,4 +312,4 @@ for (const s of kept) console.log(`  ${s.name.padEnd(16)} (${s.x}, ${s.z})  ${Ma
 const missing = SEED.map(s => s.biome).filter(b => !kept.some(k => k.biome === b))
 console.log(`biomes: ${SEED.map(sd => `${sd.biome} ${kept.filter(k => k.biome === sd.biome).length}`).join(' · ')}`)
 if (missing.length) { console.error(`FAIL: no reachable settlement in ${missing.join(', ')}; nothing written`); process.exit(1) }
-if (!DRY) { writeFileSync(join(DIR, `network-s${SEASON}.json`), JSON.stringify(out)); console.log(`wrote public/open/wilds/network-s${SEASON}.json`) }
+if (!DRY) { writeFileSync(join(DIR, `network-s${SEASON}.json`), JSON.stringify(out)); console.log(`wrote public/open/${BASE}/network-s${SEASON}.json`) }

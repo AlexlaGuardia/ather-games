@@ -10,8 +10,10 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pickTents, TENT_PLAN, type Network } from '../src/app/shimmer/open/ather/network'
 
-const DIR = join(dirname(fileURLToPath(import.meta.url)), '../public/open/wilds')
 const argv = process.argv.slice(2)
+// M396 s3: `--base ather2` = the v2 Wilds (public/open/ather2), after bake-wilds-network --base ather2
+const BASE = argv.includes('--base') ? argv[argv.indexOf('--base') + 1] : 'wilds'
+const DIR = join(dirname(fileURLToPath(import.meta.url)), `../public/open/${BASE}`)
 const SEASON = Number(argv[argv.indexOf('--season') + 1]) || 1
 const DRY = argv.includes('--dry')
 const W = { water: 0, meadow: 2 }
@@ -44,7 +46,10 @@ function slopeAt(i: number, j: number): number {
   for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (dry(i + di, j + dj)) m = Math.max(m, Math.abs(H[(j + dj) * GW + i + di] - h) / G)
   return m
 }
+// M396 s3: on v2 no tent pitches within 400 m of a hub (Lingston's square, the six cities: regions.json places, the Glade aside)
+const HUBS = BASE === 'ather2' ? (JSON.parse(readFileSync(join(DIR, 'regions.json'), 'utf8')) as { places: { id: string; x: number; z: number }[] }).places.filter(p => p.id !== 'glade') : []
 function siteOk(x: number, z: number, r = 28): boolean {
+  if (HUBS.some(h => Math.hypot(h.x - x, h.z - z) < 400)) return false
   const i = Math.floor((x - X0) / G), j = Math.floor((z - Z0) / G), k = Math.ceil(r / G)
   for (let dj = -k; dj <= k; dj++) for (let di = -k; di <= k; di++) {
     if (di * di + dj * dj > k * k) continue

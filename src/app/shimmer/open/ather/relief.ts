@@ -159,8 +159,8 @@ export const BANK = 0.5, VERGE_MIN = 3, PATH_EDGE = 0.6, ROAD_REACH = 70
 
 /** The relieved height of a vertex at a world point. Never below the water line where the raw ground was above it.
  *  With `roads` the land is sculpted to meet the paths (M18); without, the M16 path mask (`clear`) applies. */
-export function relieve(x: number, z: number, rawH: number, waterY: number, clear?: (x: number, z: number) => boolean, roads?: RoadField | null): number {
-  const h = relieveBase(x, z, rawH, waterY, clear, roads)
+export function relieve(x: number, z: number, rawH: number, waterY: number, clear?: (x: number, z: number) => boolean, roads?: RoadField | null, hills = true): number {
+  const h = relieveBase(x, z, rawH, waterY, clear, roads, hills)
   const pads = roads?.pads(x, z)
   return pads?.length ? padGround(pads, h) : h
 }
@@ -182,12 +182,14 @@ export function padGround(pads: { d: number; y: number }[], land: number): numbe
   if (!wsum) return land
   return land + (wy / wsum - land) * hold
 }
-function relieveBase(x: number, z: number, rawH: number, waterY: number, clear?: (x: number, z: number) => boolean, roads?: RoadField | null): number {
+/** `hills` = false (M396 s3, the v2 Wilds: its land carries its own relief): no M16 hills/ridges/outcrops, only the road sculpt,
+ *  the kept square's level and the lot pads */
+function relieveBase(x: number, z: number, rawH: number, waterY: number, clear?: (x: number, z: number) => boolean, roads?: RoadField | null, hills = true): number {
   if (roads) {
     // the land as it would be with no path here: relief everywhere but water, the arrival and settlement/fair ground
     let m = ramp(waterY + 1.5, waterY + 7, rawH) * ramp(ARRIVAL_FLAT, ARRIVAL_FLAT + ARRIVAL_FADE, Math.hypot(x - ARRIVAL.x, z - ARRIVAL.z))
     if (m > 0) m *= 1 - roads.flat(x, z)
-    let land = m > 0 ? rawH + reliefRaw(x, z) * m : rawH
+    let land = m > 0 && hills ? rawH + reliefRaw(x, z) * m : rawH
     if (land < waterY + 1 && rawH > waterY + 1) land = waterY + 1
     // M383 s2: a KEPT garden's square (Lingston, the ATC) is laid LEVEL at its y, easing back to the land across KEPT_FADE m
     // outside its edge. Low ground by water keeps its bank (the hold eases off with the raw height), so no pond is filled.

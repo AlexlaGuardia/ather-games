@@ -10,7 +10,7 @@
 import { LINGSTON_CLEAR, LINGSTON_CLEARING, inKeptGround, keptEdge, KEPT_FADE } from './lingston'
 import { GLADE } from './moonwell-glade'
 import { applySettlementEdits, type SettlementEdits } from './settlement-edits'   // M237
-import { wildsBase } from './wilds-base'   // M396 s1: ?ather2=1 = the v2 map (no network baked yet: loadNetwork answers null)
+import { wildsBase } from './wilds-base'   // M396 s3: the v2 Wilds has its own network-s1.json (bake-wilds-network --base ather2)
 import { ensureEdits, settlementEditsLive } from './wilds-edits'
 export const SEASON = 1   // until the season clock exists, the network is season 1's
 export type SettlementBiome = 'shore' | 'meadow' | 'woods' | 'rock'

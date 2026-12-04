@@ -107,7 +107,8 @@ function* parseSteps(meta: WildsMeta, dm: Int16Array, biomes: Uint8Array, zoneAt
   for (let k = 0; k < dm.length; k++) raw[k] = dm[k] / 10
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i
-    h[k] = relief ? relieve(-hx + i * cell + ox, -hz + j * cell + oz, raw[k], meta.waterY, clear, roads) : raw[k]
+    // M396 s3: the v2 land (relief = false) takes no M16 hills, but still meets its roads, the kept square and the lot pads
+    h[k] = relief || roads ? relieve(-hx + i * cell + ox, -hz + j * cell + oz, raw[k], meta.waterY, clear, roads, relief) : raw[k]
     if (voids) {   // M41: the crust is gone between zones (v2 11-23: a real pit, wilds-voids VOID_DEPTH)
       const c = voids.carve(-hx + i * cell + ox, -hz + j * cell + oz, h[k], meta.waterY)
       if (c < h[k]) { voidDrop ??= new Float32Array(dm.length); voidDrop[k] = h[k] - c }

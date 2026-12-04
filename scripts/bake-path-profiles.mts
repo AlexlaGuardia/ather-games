@@ -18,8 +18,10 @@ import type { Settlement } from '../src/app/shimmer/open/ather/network'
 import { GLADE_ID } from '../src/app/shimmer/open/ather/moonwell-glade'
 import { TILE_M } from '../src/app/shimmer/open/ather/wilds-world'
 
-const DIR = join(dirname(fileURLToPath(import.meta.url)), '../public/open/wilds')
 const argv = process.argv.slice(2)
+// M396 s3: `--base ather2` = the v2 Wilds (public/open/ather2), after bake-wilds-network --base ather2
+const BASE = argv.includes('--base') ? argv[argv.indexOf('--base') + 1] : 'wilds'
+const DIR = join(dirname(fileURLToPath(import.meta.url)), `../public/open/${BASE}`)
 const SEASON = Number(argv[argv.indexOf('--season') + 1]) || 1, DRY = argv.includes('--dry')
 // MAX_GRADE = the continent's 'trail' cap (export_region.py). MAX_CUT: a path never cuts or fills more than this; where the land
 // is steeper than the cap for longer than that allows (a ridge in the far west climbs 0.42), the path climbs it as it is.
@@ -104,4 +106,4 @@ for (const p of net.paths) {
   console.log(`levelled ${np} lot pads; the biggest cut/fill under a footprint ${worstCut.toFixed(2)} m`)
 }
 console.log(`profiled ${net.paths.length} paths, ${n} points; steepest 2 m step after the cap: ${worst.toFixed(3)} (cap ${MAX_GRADE}); deepest cut/fill vs raw ${deep.toFixed(2)} m; ends off the ground by at most ${pinned.toFixed(2)} m; held at the ${MAX_CUT} m cut limit ${(100 * clamped / total).toFixed(1)} % of the length`)
-if (!DRY) { writeFileSync(join(DIR, `network-s${SEASON}.json`), JSON.stringify(net)); console.log(`wrote public/open/wilds/network-s${SEASON}.json`) }
+if (!DRY) { writeFileSync(join(DIR, `network-s${SEASON}.json`), JSON.stringify(net)); console.log(`wrote public/open/${BASE}/network-s${SEASON}.json`) }
