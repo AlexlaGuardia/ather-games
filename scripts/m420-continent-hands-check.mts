@@ -58,7 +58,7 @@ try {
     console.log(`note: spinejump left the loadout ${JSON.stringify(l)}; giving Kael's rifle as act 2's box does`)
     await p.evaluate(() => { const ks = Object.keys(localStorage), k = ks.find(x => x.endsWith('open.loadout.v1'))
       const pre = ks.map(x => /^(u:[^:]+:)open\./.exec(x)?.[1]).find(Boolean) ?? ''   // the keeper's key prefix (keeper-local keeperKey)
-      const v = k ? JSON.parse(localStorage.getItem(k)!) : { v: 1, guns: ['repeater'], primary: null, secondary: 'repeater' }
+      const v = k ? JSON.parse(localStorage.getItem(k)!) : { v: 1, guns: ['repeater'], primary: null, secondary: 'repeater', vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: null }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: null }], tactical: 'starter-bracelet', signature: 'starter-glove' }   // loadout.ts newLoadout
       localStorage.setItem(k ?? `${pre}open.loadout.v1`, JSON.stringify({ ...v, guns: [...new Set([...(v.guns ?? []), 'charred-rifle', 'repeater'])], primary: 'charred-rifle', kael: true })) })
     await p.reload({ waitUntil: 'load', timeout: 240000 }); l = await lo()
   }
