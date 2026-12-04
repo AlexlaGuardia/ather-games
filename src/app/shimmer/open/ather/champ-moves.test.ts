@@ -111,7 +111,8 @@ const aimAt = (ch: Champion, x: number, z: number) => { const l = Math.hypot(x -
   const walker = readFileSync('src/app/shimmer/open/ather/walker.tsx', 'utf8'), layer = readFileSync('src/app/shimmer/open/ather/combat-layer.tsx', 'utf8')
   ok(/takeKick\(\)[\s\S]{0,200}launchKeeper\(lc, kb\.x, kb\.z, kb\.pull \? pullSpeed\(kb\.m\) : kickSpeed\(kb\.m\), KNOCK\.up\)/.test(walker), 'the walker shoves itself (its own collision; M131 s1: a snatch\'s pull at pullSpeed)')
   ok(addKick({ x: 1, z: 0, m: 1.8 }, { x: 0, z: 1, m: 3, pull: true }).m === 3 && addKick({ x: 0, z: 1, m: 3, pull: true }, { x: 1, z: 0, m: 1.8 }).pull === true && pullSpeed(3) > kickSpeed(3), 'M131 s1: a pull is never capped or out-shoved')
-  ok(/stepCombat\(C, T, feet, dt\)\n\s*if \(C\.kick\) \{ sendKick\(C\.kick\); C\.kick = undefined \}/.test(layer), 'the layer hands my shove to the walker')
+  // M361 (d8a4d2eb, 12-01) put the ?hollowtest sim timer (noteSim) between the step and the hand-off: allow up to 2 lines between, same tick
+  ok(/stepCombat\(C, T, feet, dt\)\n(?:[^\n]*\n){0,2}\s*if \(C\.kick\) \{ sendKick\(C\.kick\); C\.kick = undefined \}/.test(layer), 'the layer hands my shove to the walker')
   ok(/relay\(HURT_KIND, \{ \.\.\.encodeHurt\(e\.dmg\), \.\.\.encodeKick\(e\.k\) \}/.test(layer) && /decodeKick\(m\.data\); if \(kk\) sendKick\(kk\)/.test(layer), 'a mate\'s shove rides the hurt row both ways')
   ok(/<VolleyMarks c=\{c\}/.test(layer), 'the landing marks are drawn')
 }
