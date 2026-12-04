@@ -385,3 +385,4 @@
 - 12-04 10:51 Alex: Mana'nana on phone, bigger grid so the orbs don't look so small -> M416 #13 (s2)
 - 12-04 11:1x Alex (via Magii #22639): each spirit should have a bond meter that fills up, for a spirit's info panel, not the grimoire -> M418
 - 12-04 12:57 Alex (phone): Mana'nana Story: beat level 1, on level 2 the grid was glitched to the right instead of centred -> M416, folded into play-M416s4look
+- 12-04 13:52 Alex: Mana'nana: a few different backgrounds, change every ~15 levels for now. Hub: Story is 14 levels in 8 canon zones, so tie a backdrop to each zone (+ Endless rotates on Extra Moves targets) -> M416 s6 proposal, awaiting Alex go
