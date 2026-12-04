@@ -140,12 +140,12 @@ function Messages({ style, align }: { style: React.CSSProperties; align: 'left' 
 
 /** BETA M218: the page's world prompts (E verbs, the waymark refusal), out of the centre box (shared/hud-prompt.ts says
  *  where and why). A plate, never raw text on the scene; dims after a moment of the same text, full again when it changes. */
-function HudPrompts({ lines, size, vw, vh }: { lines: readonly HudPromptLine[]; size: HudSize; vw: number; vh: number }) {
+function HudPrompts({ lines, size, vw, vh, lift = 0 }: { lines: readonly HudPromptLine[]; size: HudSize; vw: number; vh: number; lift?: number }) {
   const sig = lines.map(l => l.text).join('\n')
   const [dim, setDim] = React.useState(false)
   useEffect(() => { setDim(false); if (!sig) return; const t = setTimeout(() => setDim(true), PROMPT_HOLD_MS); return () => clearTimeout(t) }, [sig])
   if (!lines.length) return null
-  const p = promptPlace(size, vw, vh)
+  const p = promptPlace(size, vw, vh, lift)
   return (
     <div data-hud="prompt" data-dim={dim ? '1' : '0'} className={`pointer-events-none flex ${p.anchor === 'bottom' ? 'flex-col-reverse' : 'flex-col'} ${p.align === 'left' ? 'items-start' : 'items-center'}`}
       style={{ position: 'fixed', zIndex: 34, gap: 6, left: p.left, top: p.top, bottom: p.bottom, transform: p.transform, maxWidth: p.maxWidth, opacity: dim ? PROMPT_DIM : 1, transition: 'opacity .6s' }}>
@@ -252,7 +252,7 @@ function FirstArrow({ entries, sel, show, phone }: { entries: readonly (HotbarEn
   )
 }
 
-export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entries, sel, onSelect, onEquip, casts, dimmed, input, fight, minimap, status = [], prompts = [], cutscene }: {
+export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entries, sel, onSelect, onEquip, casts, dimmed, input, fight, minimap, status = [], prompts = [], promptLift = 0, cutscene }: {
   size: HudSize
   pose: React.RefObject<CompassPose | null>
   marks?: React.RefObject<readonly CompassMark[]>
@@ -279,6 +279,8 @@ export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entrie
   status?: readonly Status[]
   /** BETA M218: the world prompts for right now (E verbs, refusals); the template places them off the centre. [] = none */
   prompts?: readonly HudPromptLine[]
+  /** BETA M402 s8d: desktop px the prompt stack starts higher, over a page's own bottom-centre line (hud-prompt.ts objectiveLift) */
+  promptLift?: number
   /** BETA M251 s3a: the running cutscene (cutscene-overlay.tsx useCutscene + the page's panels and words); it covers the HUD */
   cutscene?: CutsceneHudProps
 }) {
@@ -406,7 +408,7 @@ export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entrie
         {vh < 520 && vw > vh
           ? <Messages align="left" style={{ left: 'max(16px, env(safe-area-inset-left))', top: 12, maxWidth: phoneCompassX - compassWidth('phone') / 2 - 16 - 12 }} />
           : <Messages align="center" style={{ left: '50%', transform: 'translateX(-50%)', top: PHONE_ROW_TOP + 48 }} />}
-        <HudPrompts lines={allPrompts} size={size} vw={vw} vh={vh} />
+        <HudPrompts lines={allPrompts} size={size} vw={vw} vh={vh} lift={promptLift} />
         {cutscene && <CutsceneOverlay {...cutscene} />}
       </div>
     )
@@ -430,7 +432,7 @@ export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entrie
       <div className="contents" style={{ zIndex: 32 }}><CornerFixed size={size} mana={mana} readouts={readouts} onPick={pick} picked={picked} hint={hint} /></div>
       {picked && T.current && <ToolPanelView panel={toolPanel(T.current, picked)} phone={false} onClose={closePanel} />}
       {casts && <CastPlates casts={casts} />}
-      <HudPrompts lines={allPrompts} size={size} vw={vw} vh={vh} />
+      <HudPrompts lines={allPrompts} size={size} vw={vw} vh={vh} lift={promptLift} />
       {cutscene && <CutsceneOverlay {...cutscene} />}
     </div>
   )

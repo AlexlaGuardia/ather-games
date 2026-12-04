@@ -18,6 +18,11 @@ import type { HudSize } from '../../ui/hud-flag'
 export type HudPromptLine = { text: string; tone?: 'warn' | 'verb'; /** M352: a text colour over the tone's (a node's mana-efficiency nametag) */ color?: string; /** data-* hooks a check reads, e.g. { 'waymark-why': '' } → data-waymark-why */ data?: Readonly<Record<string, string>> }
 
 export const PROMPT_DESK_BOTTOM = 112
+/** BETA M402 s8d: a page's own bottom-centre OBJECTIVE line (the continent's trade-ui TradeHud: a contract's or the spine's quest,
+ *  '▲ text · km') sits at bottom OBJECTIVE_BOTTOM, ~OBJECTIVE_H tall: right where the prompt stack starts, so 'E · Get in' drew
+ *  over the quest line. While one is up the page passes `lift` = objectiveLift(): the stack starts PROMPT_GAP above it. */
+export const OBJECTIVE_BOTTOM = 104, OBJECTIVE_H = 32, PROMPT_GAP = 6
+export const objectiveLift = () => OBJECTIVE_BOTTOM + OBJECTIVE_H + PROMPT_GAP - PROMPT_DESK_BOTTOM
 export const PROMPT_HOLD_MS = 2600
 export const PROMPT_DIM = 0.5
 /** the share of the screen (each axis) a prompt must stay out of */
@@ -25,8 +30,9 @@ export const CENTRE_SHARE = 0.3
 
 export type PromptPlace = { left?: number | string; right?: number | string; top?: number | string; bottom?: number | string; transform?: string; maxWidth: number; align: 'left' | 'center'; anchor: 'bottom' | 'middle' | 'top' }
 
-export function promptPlace(size: HudSize, vw: number, vh: number): PromptPlace {
-  if (size !== 'phone') return { left: '50%', transform: 'translateX(-50%)', bottom: PROMPT_DESK_BOTTOM, maxWidth: Math.min(520, Math.round(vw * 0.6)), align: 'center', anchor: 'bottom' }
+/** `lift` (desktop): px the stack starts above PROMPT_DESK_BOTTOM, for a page line under it (objectiveLift) */
+export function promptPlace(size: HudSize, vw: number, vh: number, lift = 0): PromptPlace {
+  if (size !== 'phone') return { left: '50%', transform: 'translateX(-50%)', bottom: PROMPT_DESK_BOTTOM + Math.max(0, lift), maxWidth: Math.min(520, Math.round(vw * 0.6)), align: 'center', anchor: 'bottom' }
   // the left third: everything left of the centre box's edge, minus the gutter
   const leftThird = Math.floor(vw * (0.5 - CENTRE_SHARE / 2)) - 12 - 8
   if (vh < 520 && vw > vh) return { left: 12, top: '50%', transform: 'translateY(-50%)', maxWidth: Math.max(140, leftThird), align: 'left', anchor: 'middle' }

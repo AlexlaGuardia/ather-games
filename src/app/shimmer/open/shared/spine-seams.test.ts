@@ -5,7 +5,7 @@
 // Run: npx tsx src/app/shimmer/open/shared/spine-seams.test.ts   (reads page SOURCE for 2-3: the pages cannot be imported under node)
 import { readFileSync } from 'fs'
 import { firstStepsUnderSpine } from '../ather/first-steps'
-import { spineAt, spineLoadStart, spineSkipsStartCard } from './spine'
+import { spineAt, spineLoadStart, spineSkipsStartCard, spineLeadsGuide } from './spine'
 
 let pass = 0
 const fails: string[] = []
@@ -48,6 +48,16 @@ ok(/setSpineRunning\(!e\.onFoot\); noteWheel\(!e\.onFoot\)/.test(cour), 'act 3 n
 // 5. s8c: the road-start card never on the spine (it hid the whole HUD after a reload)
 ok(!spineSkipsStartCard(null) && spineSkipsStartCard(spineAt(1)) && spineSkipsStartCard(spineAt(4)), 'the start card: off the spine as ever, never on it')
 ok(/has\('at'\) \|\| spineSkipsStartCard\(spineNow0\(\)\)\) setStarted\(true\)/.test(cont), 'the continent skips the start card on the spine')
+
+// 6. s8d: the spine leads the guide where it has no spot (act 5 after the ask: the old 'gate-ask' '!' yielded nowhere)
+ok(!spineLeadsGuide(null), 'off the spine: the old director as ever')
+ok(spineLeadsGuide({ ...spineAt(5), asked: true }), "act 5 after the ask: the spine leads (no 'gate-ask' '!' on Greg)")
+for (const n of [1, 2, 3, 6, 7] as const) ok(spineLeadsGuide(spineAt(n)), `act ${n}: the spine leads`)
+ok(spineLeadsGuide({ ...spineAt(4), split: null }) && spineLeadsGuide({ ...spineAt(4), split: 'main' as const }), 'act 4 before the split / main: the spine leads')
+ok(!spineLeadsGuide({ ...spineAt(4), split: 'tour' as const }), "act 4 'Lead on.' (the tour): the live director leads")
+ok(!spineLeadsGuide({ ...spineAt(7), done: true }), 'the spine finished: the old director as ever')
+const atherSrc = src('../ather/page.tsx')
+ok(/if \(spineFlagOn\(\) && spineLeadsGuide\(getSpine\(\)\)\) \{ if \(tutGuide\(\)\.on\) setTutGuide\(TUT_OFF\); return \}/.test(atherSrc), 'the Ather director yields to spineLeadsGuide (flag on)')
 
 console.log(fails.length ? `FAIL ${fails.length}\n  ${fails.join('\n  ')}` : `ALL PASS ${pass}`)
 process.exit(fails.length ? 1 : 0)

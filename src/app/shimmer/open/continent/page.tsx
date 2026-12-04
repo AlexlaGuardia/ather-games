@@ -35,6 +35,7 @@ import { OpenOptions, useOptionsKeys, useOptionsOpen, setOptionsOpen, WALK_KEYS,
 import { getSettings, useSettings, pixelRatioCap } from '../shared/settings'
 import { useJournal, postEntries, questMarks } from '../shared/journal'
 import { GameHud, useGameHudSize, openMapBox, hudSay, type CompassPose, type Mana } from '../shared/game-hud'
+import { objectiveLift } from '../shared/hud-prompt'   // BETA M402 s8d
 import { ECON } from '../shared/vitals-economy'
 import { useSkinCharge, type SkinPool } from '../shared/use-skin-charge'
 import type { SkinVitals } from '../../ui/hearth-hud'
@@ -2006,6 +2007,7 @@ function ContinentRideGame() {
         ]}
         // M218: the world prompt (F) and the yard's E verb sat at 62% of the height, in the middle of the view; the template places
         // them now. The yard verb is desktop-only (11-22: phones have it as a touch pill) and stacks above the world prompt
+        promptLift={objective ? objectiveLift() : 0}   // M402 s8d: 'E · Get in' drew over the quest line (spine + a contract's)
         prompts={[
           ...(hud.prompt && !bagOpen && !vesselShop && !deed && !optionsOpen ? [{ text: padPrompt(hud.prompt, padGlyph), tone: 'verb' as const }] : []),   // never over a menu
           ...(gateReach && spine && spine.act >= 4 && hud.foot && !deed && !talk && !showMap && !bagOpen && !vesselShop && !optionsOpen ? [{ text: padPrompt(GATE_E, padGlyph), tone: 'verb' as const, data: { 'gate-prompt': '1' } }] : []),   // M402 s8: the gate's E, held while in reach

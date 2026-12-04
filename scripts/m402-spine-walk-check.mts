@@ -221,6 +221,11 @@ try {
   // (T8's prompt is once per page and this page already said it at the reload, asserted above: here only stand in reach)
   ok(await standAt(c1.x + 2.2, c1.z, 0, async () => /E · Get in/i.test(await text()), 30000), 'in reach of the Courser again (T8 seen at the reload)')
   ok(/E · Get in/i.test(await text()), 'with the keys: "E · Get in"')
+  // S8D SEAM: the E prompt row and the quest line are STACKED (the prompt drew over the quest line, s8c's e0 shot)
+  { const r = await p.evaluate(() => { const q = document.querySelector('[data-hud="objective"]'), e = document.querySelector('[data-hud="prompt"]')
+      const b = (x: Element | null) => { if (!x) return null; const k = x.getBoundingClientRect(); return { top: Math.round(k.top), bottom: Math.round(k.bottom), h: Math.round(k.height) } }
+      return { q: b(q), e: b(e), eText: e?.textContent ?? '' } })
+    ok(!!r.q && !!r.e && /E · Get in/i.test(r.eText) && r.e.bottom <= r.q.top, `S8D SEAM: 'E · Get in' stacked above the quest line, no overlap (prompt ${JSON.stringify(r.e)}, quest ${JSON.stringify(r.q)})`) }
   await sleep(800); await shot('f-courser-keys.png')
   await p.keyboard.press('KeyE')
   ok(await poll(async () => (await car()).mode === 'drive', 8000), 'E: at the wheel (keys in the pack)')
@@ -358,6 +363,11 @@ try {
   // s8b ON PROD: Greg's old diamond yields to the spine after the ask (handoff's no-diamond assert above, said out loud here)
   { const tb = await p.evaluate(() => (window as any).__tutBeat?.())
     ok(!(tb?.guides ?? []).includes('diamond') && tb?.beat !== 'greg', `S8B: no old diamond on Greg after act 5's ask (beat ${tb?.beat}, guides ${JSON.stringify(tb?.guides)})`) }
+  // S8D SEAM: and the old tutorial's 'gate-ask' '!' yields too: the Glade has no spot for the tower, so no marker here at all (the map's
+  // Brightstead stop + the quest line lead); before s8d the director's 'gate-ask' beat put its bang back over Greg
+  { const quiet = await poll(async () => { const tb = await p.evaluate(() => (window as any).__tutBeat?.()); return !tb?.on || (String(tb.beat ?? '').startsWith('spine:') && tb.beat !== 'spine:greg') }, 8000)
+    const tb = await p.evaluate(() => (window as any).__tutBeat?.())
+    ok(quiet && tb?.beat !== 'gate-ask' && !(tb?.guides ?? []).includes('bang'), `S8D SEAM: no old 'gate-ask' '!' over Greg after act 5's ask (on ${tb?.on}, beat ${tb?.beat}, guides ${JSON.stringify(tb?.guides)})`) }
   await shot('f2-act5-asked.png')
   ok((await text()).includes(QUEST_FIND) || (await T()) === 'champion', `act 5 quest: "${QUEST_FIND}" (as s5: or the target, the Glade has no champion spot; ${await T()})`)
   await A('open', 'gate'); await sleep(2500)

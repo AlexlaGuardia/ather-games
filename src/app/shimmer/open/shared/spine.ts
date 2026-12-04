@@ -217,6 +217,14 @@ export function spineTarget(s: Spine, running = false): SpineTarget | null {
   }
 }
 
+/** BETA M402 s8d: does the spine LEAD the guide on every page (the old tutorial director's beats yield, even where the spine's
+ *  target has no spot on this page: act 5 after the ask points at Brightstead's tower, which no Glade spot names, and the old
+ *  'gate-ask' beat put its '!' back over Greg)? On the spine and not finished, EXCEPT act 4's tour (Lead on.: the live Beat 1
+ *  hub + tour lead it by design, s4). In the Glade the map's Brightstead stop + the quest line lead instead. */
+export function spineLeadsGuide(s: Spine | null): boolean {
+  return !!s && !s.done && !(s.act === 4 && s.split === 'tour')
+}
+
 /** the quest line the HUD keeps up now (signed QUEST lines, lark 12-03i); null = none (the marker alone leads) */
 export function spineQuest(s: Spine): string | null {
   if (s.done) return null

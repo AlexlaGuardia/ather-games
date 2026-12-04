@@ -9,6 +9,7 @@ import { GOODS, NEW_LEDGER, migrateLedger, crates, type Contract, type Ledger } 
 
 const KEY = 'ather:trade:trial-ledger'
 import { HearthFrame, H } from '../ui/hearth'
+import { OBJECTIVE_BOTTOM } from './shared/hud-prompt'   // BETA M402 s8d: the prompt stack lifts over this line
 import { gardenKey } from '@/lib/keeper-local'
 import { PurseMirror, PURSE_CREDITED_EVENT } from '@/lib/purse-mirror'
 import { saveOwnerResolved, SAVE_OWNER_EVENT } from '@/lib/save-slot'
@@ -163,7 +164,7 @@ export function TradeHud({ ledger, objective, toast, purse = true }: { ledger: L
         <div style={{ fontSize: 9, opacity: 0.5, letterSpacing: '0.2em', marginTop: 2 }}>TRIAL LEDGER</div>
       </div>}
       {objective && (
-        <div style={{ position: 'absolute', left: '50%', bottom: 104, /* over the speedometer; the bar is top-left in the template */ transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 14px', borderRadius: 999,
+        <div data-hud="objective" style={{ position: 'absolute', left: '50%', bottom: OBJECTIVE_BOTTOM, /* over the speedometer; the bar is top-left in the template */ transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 14px', borderRadius: 999,
           background: 'rgba(10,12,18,0.7)', color: '#f4efe2', font: '600 12px system-ui', pointerEvents: 'none' }}>
           <span style={{ display: 'inline-block', transform: `rotate(${objective.turn}rad)`, color: GOLD, fontSize: 16, lineHeight: 1 }}>▲</span>
           {objective.text} · {objective.km < 0.1 ? 'here' : `${objective.km.toFixed(1)} km`}

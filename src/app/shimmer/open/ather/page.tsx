@@ -261,7 +261,7 @@ import { spineFoldStart, spineFoldNode, spineFoldPay, FOLD_GIFT, PIECE_REACH, ty
 import { PIECES, advance as spineAdvance, giveFoldGifts, heardFoldClose, reachPiece } from '../shared/spine'   // BETA M402 s6
 import { teachPadSpots, type PadId, type PadSpot } from './glade-teach-pads'   // BETA M404 s1: the Glade pads (?spine=1)
 import { spineGregStart, spineGregNode, type SGregCursor } from './spine-greg'   // BETA M402 s4: act 4 at Greg (T11-T14, the split)
-import { throughGate, chooseSplit } from '../shared/spine'   // BETA M402 s4
+import { throughGate, chooseSplit, spineLeadsGuide } from '../shared/spine'   // BETA M402 s4 (+ s8d spineLeadsGuide)
 import { heardWelcome } from './glade-tutorial'   // BETA M402 s4: "Lead on." hands into the live Beat 1 hub
 import { GladeTeachPads, GladePadPanel, gpadPrompt } from './glade-teach-pads-view'
 import { loadPads } from './glade-teach-pads-view'   // BETA M402 s5: Otto's pad done = the tour's end (read-only)
@@ -2423,6 +2423,9 @@ function AtherSliceGame() {
       setBigOneNode(b && t.m70 !== 'down' && t.m70 !== 'thanked' ? (t.m70node ?? pickTarget(nodesRef0.current)?.id ?? null) : null)
       // BETA M402 s4: while the spine's marker has a spot here (spine-store useSpineGuide, beat 'spine:*') it owns the pointer
       if (tutGuide().beat?.startsWith('spine:')) return
+      // BETA M402 s8d: and where the spine leads but has no spot on this page (act 5 after the ask: the tower), the old beats yield
+      // too ('gate-ask' put its '!' back over Greg): no marker in the Glade, the map's Brightstead stop + the quest line lead
+      if (spineFlagOn() && spineLeadsGuide(getSpine())) { if (tutGuide().on) setTutGuide(TUT_OFF); return }
       if (!b) { setTutGuide(TUT_OFF); return }
       // beat 3: the arrow at the grimoire's slot, 8 s of free play at most (Part B), then it retires for good
       if (b.id === 'grimoire' && !tutPanel.current && !c.cutscene) { beat3At.current ??= Date.now(); if (Date.now() - beat3At.current > 8000) retireArrow('grimoire') } else beat3At.current = null

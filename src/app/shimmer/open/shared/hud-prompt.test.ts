@@ -5,7 +5,7 @@
 
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { promptPlace, promptRect, overlapsCentre, centreBox, PROMPT_DESK_BOTTOM } from './hud-prompt'
+import { promptPlace, promptRect, overlapsCentre, centreBox, PROMPT_DESK_BOTTOM, objectiveLift, OBJECTIVE_BOTTOM, OBJECTIVE_H } from './hud-prompt'
 import type { HudSize } from '../../ui/hud-flag'
 
 let pass = 0, fail = 0
@@ -48,6 +48,17 @@ const hud = readFileSync(join(__dirname, 'game-hud.tsx'), 'utf8')
 ok((hud.match(/<HudPrompts lines=\{allPrompts\}/g) ?? []).length === 2, 'game-hud: the slot is drawn in both layouts (phone + desktop)')
 // M194: the slot carries the page's prompts plus the tutorial's tool beat (never the beat alone)
 ok(/allPrompts[^\n]*=[^\n]*\n?[^\n]*\[\.\.\.prompts, \{ text: toolBeatLine/.test(hud) && /: prompts\n/.test(hud), 'game-hud: allPrompts = the page prompts (+ the M194 beat line)')
+
+// BETA M402 s8d: the continent's objective line (trade-ui, bottom OBJECTIVE_BOTTOM) under the prompt stack: lifted clear of it
+for (const [vw, vh] of [[1280, 800], [1920, 1080], [1366, 768]] as const) {
+  const p = promptPlace('wide', vw, vh, objectiveLift()), r = promptRect(p, vw, vh, 2, 300)
+  ok(vh - r.y - r.h >= OBJECTIVE_BOTTOM + OBJECTIVE_H, `${vw}x${vh}: 'E · Get in' sits above the quest line (stack bottom ${vh - r.y - r.h} >= ${OBJECTIVE_BOTTOM + OBJECTIVE_H})`)
+  ok(!overlapsCentre(r, vw, vh), `${vw}x${vh}: lifted, still out of the centre box`)
+}
+ok(promptPlace('wide', 1280, 800).bottom === PROMPT_DESK_BOTTOM && promptPlace('wide', 1280, 800, 0).bottom === PROMPT_DESK_BOTTOM, 'no objective: the stack where it was')
+ok(readFileSync(join(__dirname, '../trade-ui.tsx'), 'utf8').includes('bottom: OBJECTIVE_BOTTOM,'), 'trade-ui draws the objective line at OBJECTIVE_BOTTOM')
+ok(/promptLift=\{objective \? objectiveLift\(\) : 0\}/.test(readFileSync(join(__dirname, '../continent/page.tsx'), 'utf8')), 'the continent lifts the prompts while its objective line is up')
+ok((hud.match(/<HudPrompts lines=\{allPrompts\} size=\{size\} vw=\{vw\} vh=\{vh\} lift=\{promptLift\} \/>/g) ?? []).length === 2, 'game-hud passes the lift in both layouts')
 
 console.log(`hud-prompt: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
