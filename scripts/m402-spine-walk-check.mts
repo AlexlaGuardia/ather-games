@@ -1,0 +1,373 @@
+// BETA M402 s8 (world, 12-04): THE SPINE SEAMS PASS, behind ?spine=1. ONE fresh newborn walks the whole tutorial spine as ONE keeper.
+// Non-owner (EliteDesk: the act 7 leg renders the Wilds). Every act slice shipped its own check from a written save; this walks them
+// end to end and asserts at every HAND-OFF: the right spine act + target, ONE marker (the guide's '!' + trail = the spine's target, no
+// old-tutorial diamond beside it), no old-tutorial quest line (First Steps) competing, the map's places open in M403 story order
+// (none -> Brightstead -> + friends + Lingston), 0 page errors, and the save surviving a reload.
+//   acts 1-3 BY PLAY on the continent, as scripts/m402-s3-courser-check.mts (teleports: footTp between the Station desk, the course
+//     gates and Kael's yard ~1.4 km out; the Courser drive is 4 s of throttle, then the car is stood by the Station)
+//   act 4: the Rune Hold gate (E) -> the Glade -> T11-T13, the split MAIN ('Take care.') -> marker on Greg's garden gate
+//   BRIDGE 4 -> 6: act 5 (Brightstead's tower) is being built in another lane; the save is written where act 5 leaves it, the way the
+//     owner's ?spinejump=6 writes it (spine-store tutForAct(6) + spineAt(6)), on THIS keeper's keys (no owner key on the EliteDesk)
+//   act 6: Greg's fold talk -> home -> the table, tablet, planters (check-only __ather.plotAt/placeAt, as s6) -> act 7
+//   act 7: the map's Lingston stop -> the Wilds -> Wend greet.1-3 -> the Exchange -> the spine FINISHED; a reload keeps it.
+// Seams it guards (s8 fixes): the gate's E prompt stays up while the keeper stands in the gate (was an 8 s caption); act 7's
+// 'Map updated. Lingston.' + quest line said at a LOAD are held until the keeper clicks in (they faded under the start card).
+//   npx tsx scripts/m402-spine-walk-check.mts [--url https://ather.games] [--out docs/looks/m402-s8-2026-12-04]
+//   tools/edesk-check.sh scripts/m402-spine-walk-check.mts --out <dir>
+//   npx tsx scripts/m402-s1-course-check.mts [--url https://ather.games] [--out docs/looks/m402-s1-2026-12-03]
+import puppeteer, { type Page } from 'puppeteer-core'
+import { mkdirSync } from 'node:fs'
+import { dismissStartCard } from './lib/start-card.mts'
+import { passBirthKit } from './lib/birth-kit.mts'
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
+import { doorsCached } from '../src/app/shimmer/open/business/doors'
+import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
+import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
+import { FOLD_TEXT } from '../src/app/shimmer/open/ather/garden-fold'
+import { HALL_TALK } from '../src/app/shimmer/open/ather/exchange-hall-lines'
+import { COUNTER, WEND_X, toWorld } from '../src/app/shimmer/open/ather/lingston'
+import { seedTutAt } from '../src/app/shimmer/open/ather/tutorial-script'
+import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, SPLIT_MAIN, SPLIT_ASK, T13, GATE_PROMPT } from '../src/app/shimmer/open/shared/spine-gate-lines'
+import { FOLD_LINES, FOLD_SCRIPT, CLOSE_SCRIPT } from '../src/app/shimmer/open/shared/spine-fold-lines'
+import { WEND_LINES, GREET_SCRIPT, MAP_LINGSTON, ATC_QUEST } from '../src/app/shimmer/open/shared/spine-atc-lines'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s8-2026-12-04'); mkdirSync(out, { recursive: true })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
+const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
+const PAR = 32
+const errs: string[] = []
+const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
+
+async function born(p: Page) {
+  await dismissStartCard(p).catch(() => false)
+  const tapText = (re: RegExp) => p.evaluate((src: string) => { const r = new RegExp(src); const el = [...document.querySelectorAll('button,[role=button],div')].find(e => r.test((e as HTMLElement).innerText?.trim() ?? '')) as HTMLElement | undefined; el?.click(); return !!el }, re.source)
+  if (await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)) {
+    await tapText(/^BE BORN/)
+    await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 45000)
+    await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p))
+  }
+}
+try {
+  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+  p.on('pageerror', e => errs.push(String(e).slice(0, 300)))
+  await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await born(p)
+  ok(await poll(async () => /\/shimmer\/open\/continent/.test(p.url()), 120000), `newborn on the spine is sent to the continent (${p.url()})`)
+  await p.waitForFunction(() => !!(window as any).__drive && !!(window as any).__spine && !!(window as any).__course, { timeout: 240000 }).catch(() => {})
+  await dismissStartCard(p).catch(() => false)
+  const S = () => p.evaluate(() => (window as any).__spine?.state())
+  const T = () => p.evaluate(() => (window as any).__spine?.target())
+  const tp = (x: number, z: number, yaw = 0, dy?: number) => p.evaluate((a: number, b: number, c: number, d: number | null) => d === null ? (window as any).__drive.footTp(a, b, c) : (window as any).__drive.footTp(a, b, c, d), x, z, yaw, dy ?? null)
+  const text = () => p.evaluate(() => document.body.innerText)
+  const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}` }) } catch { /* slow frame */ } }
+  // ── s8: the walk's own helpers (the Ather page's talk, as s4/s6/s7 checks) + THE HAND-OFF ASSERT ──
+  const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)
+  const bubble = () => p.evaluate(() => { const b = document.querySelector('[data-talk-bubble]'); if (!b) return null; const sc = b.querySelector('[data-talk-scene]')?.textContent ?? ''; return (b.firstElementChild?.textContent ?? '').slice(sc.length) }) as Promise<string | null>
+  const scene = () => p.evaluate(() => document.querySelector('[data-talk-bubble] [data-talk-scene]')?.textContent ?? '') as Promise<string>
+  const opts = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-talk-option]')].map(e => (e.textContent ?? '').replace(/^›/, '').replace(/short$/i, '').trim())) as Promise<string[]>
+  const pick = async (label: string) => { const r = await p.evaluate((l: string) => { const b = [...document.querySelectorAll<HTMLButtonElement>('[data-talk-option]')].find(e => (e.textContent ?? '').replace(/^›/, '').replace(/short$/i, '').trim() === l); b?.click(); return !!b }, label); await sleep(800); return r }
+  const hear = async (want: string) => { await poll(async () => (await bubble()) === want, 8000); return (await bubble()) ?? '' }
+  const tut = () => p.evaluate(() => { const k = Object.keys(localStorage).find(x => x.endsWith('open.tutorial.v1')); return k ? JSON.parse(localStorage.getItem(k)!) : null }) as Promise<any>
+  let shotN = 0
+  /** at every hand-off: the right act + target; ONE marker (the guide's beat = the spine's target where it stands on this page, and
+   *  no old-tutorial marker drawn beside it: Greg's diamond); no old-tutorial quest line (First Steps) in the journal; the map's places
+   *  open exactly `places` (M403 story order); 0 page errors so far; and (`reload`) the save survives a reload. */
+  const handoff = async (label: string, act: number, target: string | null, here: boolean, places: string[], reload: boolean) => {
+    ok(await poll(async () => (await S())?.act === act && (await T()) === target, 10000), `[${label}] spine act ${act}, target ${target} (${(await S())?.act} · ${await T()})`)
+    if (here) ok(await poll(async () => (await p.evaluate(() => (window as any).__tutBeat?.()))?.beat === `spine:${target}`, 12000), `[${label}] the one '!' + trail = spine:${target} (${(await p.evaluate(() => (window as any).__tutBeat?.()))?.beat})`)
+    const tb = await p.evaluate(() => (window as any).__tutBeat?.())
+    ok(!(tb?.guides ?? []).includes('diamond'), `[${label}] no old-tutorial marker beside it (guides ${JSON.stringify(tb?.guides)})`)
+    const fs = await p.evaluate(() => ((window as any).__journal?.()?.entries ?? []).filter((e: any) => e.id === 'first-steps').map((e: any) => e.note))
+    ok(fs.length === 0, `[${label}] no old-tutorial quest line (First Steps) competing (${JSON.stringify(fs)})`)
+    const mo = Object.keys((await tut())?.mapOpen ?? {}).sort()
+    ok(JSON.stringify(mo) === JSON.stringify([...places].sort()), `[${label}] map places open = ${JSON.stringify(places)} (${JSON.stringify(mo)})`)
+    ok(errs.length === 0, `[${label}] 0 page errors so far${errs.length ? ': ' + errs.join(' | ') : ''}`)
+    await shot(`hand-${++shotN}-${label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`)
+    if (reload) {
+      await p.reload({ waitUntil: 'load', timeout: 240000 })
+      await p.waitForFunction(() => !!(window as any).__spine?.state(), { timeout: 240000 }).catch(() => {})
+      await sleep(3000); await dismissStartCard(p).catch(() => false)
+      ok(await poll(async () => (await S())?.act === act && (await T()) === target, 20000), `[${label}] a reload keeps the save (act ${(await S())?.act}, target ${await T()})`)
+    }
+  }
+  await handoff('act 1 (newborn at the Station)', 1, 'veyra', true, [], true)
+  // ── act 1, as s1's check (fast run only) ──
+  const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
+  const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
+  const R = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
+  const station = doorsCached(R, 'rune-hold').find(d => d.key === 'front:station')!
+  const sfx = Math.cos(station.b.yaw), sfz = Math.sin(station.b.yaw), syaw = Math.atan2(sfx, sfz)
+  const talkTo = async (until: RegExp) => {
+    await tp(station.at.x + sfx * 0.8, station.at.z + sfz * 0.8, syaw)
+    await poll(async () => await p.evaluate(() => (window as any).__market?.reach()) === 'front:station', 20000)
+    await p.keyboard.press('KeyE')
+    return poll(async () => until.test(await text()), 8000)
+  }
+  const click = (label: string) => p.evaluate((l: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => (e as HTMLElement).innerText.replace(/^\s*›?\s*/, '').trim() === l) as HTMLElement | undefined; b?.click(); return !!b }, label)
+  const through = async (last: string, n: number) => { for (let i = 0; i < n; i++) { await click('…'); await sleep(350) } await click(last); await sleep(600) }
+  const car = () => p.evaluate(() => { const s = (window as any).__drive.state(); const f = (window as any).__drive.foot(); return { x: s.x, z: s.z, y: s.y, mode: f.mode } })
+  { const c0 = await car()
+    await tp(c0.x + 2.2, c0.z, 0); await sleep(1500); await p.keyboard.press('KeyE'); await sleep(2500)
+    ok((await car()).mode === 'foot' && !/E · Get in/i.test(await text()), `act 1: E at the parked Courser does not get in (walked; ${JSON.stringify(await car())})`) }
+  ok(await talkTo(/Berths are full\. They're always full\./), 'act 1: T1 at the desk')
+  await through('…', 3)
+  const course = await p.evaluate(() => (window as any).__course.course())
+  const g = course.gates
+  await tp(g[0].x, g[0].z, Math.atan2(-course.fx, -course.fz))
+  await poll(async () => !!(await p.evaluate(() => (window as any).__course.run())), 6000)
+  const nextIs = () => p.evaluate(() => (window as any).__course.run()?.next ?? -1)
+  for (let i = 1; i < g.length - 1; i++) { await tp(g[i].x, g[i].z, Math.atan2(-course.fx, -course.fz)); await poll(async () => (await nextIs()) > i, 10000) }
+  for (let k = 0; k < 4; k++) await p.evaluate((id: number) => (window as any).__course.shoot(id), k)
+  await sleep(300); await tp(g[g.length - 1].x, g[g.length - 1].z, 0)
+  await poll(async () => !(await p.evaluate(() => (window as any).__course.run())), 6000)
+  ok((await S())?.verdict === 'pass', `act 1: fast run passes (${JSON.stringify(await p.evaluate(() => (window as any).__course.last()))})`)
+  ok(/par 0:32 · plates 4\/4/.test(await text()), 'finish label: par shown m:ss (signed label)')
+  await talkTo(/Not bad\./); await through('…', 3)
+  const a2 = await S()
+  ok(a2?.act === 2 && !a2.arrived && (await T()) === 'yard', `act 2, marker on Kael's yard (${await T()})`)
+  await handoff('act 2 (to the yard)', 2, 'yard', true, [], true)
+
+  // ── act 2: walk into the yard ──
+  await p.waitForFunction(() => !!(window as any).__spineYard && !!(window as any).__mailbox?.at(), { timeout: 60000 }).catch(() => {})
+  const at = await p.evaluate(() => (window as any).__mailbox.at()) as { x: number; z: number; y: number; stand: { x: number; z: number; yaw: number } }
+  const box = () => p.evaluate(() => ((window as any).__mail?.box() ?? []).map((m: any) => m.mid)) as Promise<string[]>
+  ok((await box()).length === 0, 'before the yard: the mailbox is empty')
+  // the yard is far from Rune Hold: the ground there streams in after the jump, so stand again until the walker is on the yard floor
+  const standAt = async (x: number, z: number, yaw: number, until: () => Promise<boolean>, ms = 60000) => { const t0 = Date.now()
+    while (Date.now() - t0 < ms) { await tp(x, z, yaw, -0.3); if (await poll(until, 8000)) return true } return false }
+  ok(await standAt(at.stand.x, at.stand.z, at.stand.yaw, async () => (await S())?.arrived === true), 'T5: walking into the yard arrives (spine.arrived)')
+  if (!(await S())?.arrived) console.log('  diag foot:', JSON.stringify(await p.evaluate(() => (window as any).__drive.foot?.())), 'box', JSON.stringify(at))
+  ok(await poll(async () => /Nobody home\. He comes and goes\./.test(await text()), 8000), 'T5: "Nobody home. He comes and goes."')
+  await sleep(1500); await shot('a-yard-arrive.png')
+  ok(JSON.stringify(await box()) === '["spine:kael-rifle","spine:courser-keys","spine:kael-note"]', `the mailbox has 3: ${JSON.stringify(await box())}`)
+  ok((await T()) === 'mailbox' && /Look around the yard\./.test(await text()), `marker on the mailbox, quest "Look around the yard." (${await T()})`)
+  ok(await standAt(at.stand.x, at.stand.z, at.stand.yaw, () => p.evaluate(() => (window as any).__mailbox.reach() === true), 30000), 'in reach of the box')
+  ok(/Mailbox\. Something's in it\./.test(await text()), 'T6 prompt: "Mailbox. Something\'s in it."')
+  await p.keyboard.press('KeyE')
+  ok(await poll(async () => p.evaluate(() => document.querySelectorAll('[data-panel="mailbox"] [data-mail]').length === 3), 15000), 'E opens the mailbox: 3 entries listed')
+  await sleep(800); await shot('b-mailbox-three.png')
+  await p.click('[data-mail-take-all] button')
+  ok(await poll(async () => p.evaluate(() => !!document.querySelector('[data-panel="kael-note"]')), 15000), 'Take all: the note opens')
+  ok(await poll(() => p.evaluate(() => !document.querySelector('[data-panel="mailbox"]')), 8000), 'the mailbox panel gave way to the note')
+  ok((await box()).length === 0, 'the box is empty')
+  const kit = await p.evaluate(() => { let rifle = false, keys = 0
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!
+      if (k.endsWith('open.loadout.v1')) { const l = JSON.parse(localStorage.getItem(k)!); rifle ||= l.guns?.includes('charred-rifle') && l.primary === 'charred-rifle' }
+      if (k.endsWith('open.inv.v1')) for (const s of JSON.parse(localStorage.getItem(k)!).slots) { if (s?.id === 'courser_keys') keys += s.n; if (s?.id === 'charred-rifle') keys += 100 } }
+    return { rifle, keys } })
+  ok(kit.rifle && kit.keys === 1, `rifle OWNED + worn as primary, Courser keys in the bag, no rifle in the bag (${JSON.stringify(kit)})`)
+  const note = await p.evaluate(() => (document.querySelector('[data-note-body]') as HTMLElement)?.innerText ?? '')
+  ok(/If you're reading this, I'm not back yet\./.test(note) && /Fallen Cap/.test(note) && /Tell her you don't know\./.test(note) && /— Kael/.test(note), "Kael's note reads the signed text")
+  await shot('c-kael-note.png')
+  await p.click('[data-note-close] button')
+  ok(await poll(async () => (await S())?.noteRead === true, 8000), 'closing the note = read (T7)')
+  ok(await poll(async () => (await T()) === 'ship', 4000) && /Kael's gone\. Find out what's wrong with the ship\./.test(await text()), `T7 quest, marker on the ship (${await T()})`)
+  // the guide re-points on its own half-second tick (a few fps here): wait for it
+  const beatIs = async (b: string) => { await poll(async () => (await p.evaluate(() => (window as any).__tutBeat?.()))?.beat === b, 8000); return p.evaluate(() => (window as any).__tutBeat?.()) }
+  const b2 = await beatIs('spine:ship')
+  ok(b2?.beat === 'spine:ship', `the '!' + trail points at the ship (${b2?.beat})`)
+  const st = await p.evaluate(() => (window as any).__spineYard.stand())
+  ok(await standAt(st.x, st.z, 0, async () => (await p.evaluate(() => (window as any).__spineYard.at().ship)) === true, 30000), 'at the outlined ship: in reach')
+  await sleep(1500); await shot('d-ship-outlined.png')
+  { const f = await p.evaluate(() => (window as any).__drive.foot()), sp = await p.evaluate(() => (window as any).__spine.spot('ship'))
+    const d = Math.hypot(f.px - sp.x, f.pz - sp.z)
+    ok(d < 50 && /Kael's gone\. Find out what's wrong with the ship\. · here/.test(await text()), `s2 fix: at the ship the quest line measures from the walker: ${d.toFixed(1)} m, reads "here"`) }
+  await p.keyboard.press('KeyE')
+  ok(await poll(async () => (await S())?.act === 3, 8000), 'E at the ship (T8) -> act 3')
+  ok(/It's not going anywhere like this\./.test(await text()) && /Take the Courser back to Veyra\. Tell her\./.test(await text()), 'T8 narration + quest back to Veyra')
+  // s3: act 3's marker is the Courser now (s2's 'marker on Veyra' moved to after the drive, below)
+  // ── act 3 (s3): the Courser home ──
+  ok(/Take the Courser back to Veyra\. Tell her\./.test(await text()) && (await T()) === 'courser', `act 3: quest + marker on the Courser (${await T()})`)
+  await handoff('act 3 (the Courser)', 3, 'courser', true, [], true)
+  const stDesk = await p.evaluate(() => (window as any).__spine.spot('veyra'))
+  ok(await poll(async () => { const c = await car(); return Math.hypot(c.x - stDesk.x, c.z - stDesk.z) > 1000 }, 10000), `the Courser waits by Kael's yard, ${(Math.hypot((await car()).x - stDesk.x, (await car()).z - stDesk.z) / 1000).toFixed(2)} km from the Station`)
+  const b4 = await beatIs('spine:courser')
+  ok(b4?.beat === 'spine:courser', `the '!' + trail points at the Courser (${b4?.beat})`)
+  await shot('e-act3-courser.png')
+  // the keeper's name for the scene boxes (the birth kit may leave none: set one the way the roster does)
+  const who = await p.evaluate(() => { let pre = ''; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.spine.v1')) pre = k.slice(0, -'open.spine.v1'.length) }
+    const have = localStorage.getItem(pre + 'open.keeper.name.v1'); if (!have) localStorage.setItem(pre + 'open.keeper.name.v1', 'Ash'); return localStorage.getItem(pre + 'open.keeper.name.v1') })
+  console.log('  keeper name:', who)
+  const c1 = await car()
+  ok(await standAt(c1.x + 2.2, c1.z, 0, async () => /Your Courser\. Keys are in your pack\./.test(await text()), 30000), 'T8 prompt by the Courser: "Your Courser. Keys are in your pack."')
+  ok(/E · Get in/i.test(await text()), 'with the keys: "E · Get in"')
+  await sleep(800); await shot('f-courser-keys.png')
+  await p.keyboard.press('KeyE')
+  ok(await poll(async () => (await car()).mode === 'drive', 8000), 'E: at the wheel (keys in the pack)')
+  ok(await poll(async () => /W \/ S drive · A D steer · Space handbrake · E get out/.test(await text()), 6000), 'the drive hint shows (driving mini tutorial)')
+  ok(await poll(async () => (await T()) === 'station', 4000), `at the wheel the marker is the Station (${await T()})`)
+  await p.evaluate(() => (window as any).__drive.input({ throttle: 1, steer: 0 })); await sleep(4000)
+  const sp1 = await p.evaluate(() => (window as any).__drive.state()); await p.evaluate(() => (window as any).__drive.input(null))
+  ok(Math.hypot(sp1.vx, sp1.vz) > 1 || Math.hypot(sp1.x - c1.x, sp1.z - c1.z) > 3, `she drives (moved ${Math.hypot(sp1.x - c1.x, sp1.z - c1.z).toFixed(1)} m)`)
+  await shot('g-driving.png')
+  // the 1.4 km run to the Station is stood in: the car is placed by the Station, stopped, at the wheel
+  const sx = station.at.x + sfx * 25, sz = station.at.z + sfz * 25
+  for (let i = 0; i < 6 && !(await S())?.drove; i++) { await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.tp(x, z, y, 0), sx, sz, Math.atan2(-(station.at.x - sx), -(station.at.z - sz))); await poll(async () => (await S())?.drove === true, 8000) }
+  ok((await S())?.drove === true && (await S())?.act === 3, 'stopped at the Station at the wheel: drove (still act 3)')
+  ok(await poll(async () => (await T()) === 'veyra', 4000), `marker on Veyra (${await T()})`)
+  // the map, BEFORE T10: Gale Haven not uncovered
+  await p.evaluate(() => (document.querySelector('[data-map="mini"]') as HTMLElement)?.click())
+  ok(await poll(async () => p.evaluate(() => !!document.querySelector('[data-map="base"]')), 8000), 'the map opens (minimap click)')
+  const marks0 = await p.evaluate(() => document.querySelector('[data-map="base"]')?.getAttribute('data-shop-marks') ?? '')
+  ok(!/gale-haven/.test(marks0), 'before T10 Gale Haven is not on the map')
+  await p.keyboard.press('Escape'); await sleep(800)
+  if (await p.evaluate(() => !!document.querySelector('[data-map="base"]'))) { await p.keyboard.press('KeyM'); await sleep(800) }
+  ok(!(await p.evaluate(() => !!document.querySelector('[data-map="base"]'))), 'map closed')
+  await p.evaluate(() => (window as any).__drive.seat()); await poll(async () => (await car()).mode === 'foot', 6000)
+  ok(await talkTo(/Did he say where\?/), 'T9 at the desk: "Did he say where?"')
+  const t9 = await text()
+  ok(t9.includes(`She sees ${who} coming and puts the pen down.`) && !/the Player/.test(t9), `T9 scene with the chosen name (${who})`)
+  await sleep(600); await shot('h-t9.png')
+  ok(await click('No.'), 'the Player answers "No."'); await sleep(600)
+  ok(/No\. He wouldn't\. Not to me\./.test(await text()), 'T9: "No. He wouldn\'t. Not to me."')
+  for (let i = 0; i < 4; i++) { await click('…'); await sleep(450) }
+  ok(/The parts for a ship are sold in Gale Haven, at the Sky Port\./.test(await text()), 'T10: Gale Haven, the Sky Port')
+  await click('…'); await sleep(450)
+  ok(/The old gate in the square skips you across\./.test(await text()), 'T10: the old gate in the square')
+  await click('…'); await sleep(600)
+  const t10 = await text()
+  ok(t10.includes(`She taps the map on her desk, once, in a place ${who} can't read.`), 'T10 scene with the chosen name')
+  await shot('i-t10.png')
+  await click('…')
+  ok(await poll(async () => p.evaluate(() => !!document.querySelector('[data-map="base"]')), 8000), 'T10 done: the map opens')
+  ok(await poll(async () => /Map updated\. Gale Haven\./.test(await text()), 5000), '"Map updated. Gale Haven."')
+  const marks1 = await p.evaluate(() => document.querySelector('[data-map="base"]')?.getAttribute('data-shop-marks') ?? '')
+  ok(/front:gunshop:gale-haven/.test(marks1), `Gale Haven uncovered on the map (its shops marked: ${marks1.split(',').filter(k => /gale/.test(k)).join(',')})`)
+  await sleep(1200); await shot('j-map-gale-haven.png')
+  const s4 = await S()
+  ok(s4?.act === 4 && s4.galeHaven, `spine = act 4 (${JSON.stringify({ act: s4?.act, drove: s4?.drove, galeHaven: s4?.galeHaven })})`)
+  ok(await poll(async () => (await T()) === 'rune-gate', 4000), `marker on the Rune Hold gate (${await T()})`)
+  await p.keyboard.press('Escape'); await sleep(800)
+  if (await p.evaluate(() => !!document.querySelector('[data-map="base"]'))) { await p.keyboard.press('KeyM'); await sleep(800) }
+  const b5 = await beatIs('spine:rune-gate')
+  ok(b5?.beat === 'spine:rune-gate', `the '!' + trail points at the gate (${b5?.beat})`)
+  await shot('k-act4-gate.png')
+  ok(await talkTo(/Hollis\. Then the gate\. Go on\./), 'act 4: Veyra\'s T10 bark')
+  await click('…'); await sleep(400)
+  await p.reload({ waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__spine && !!(window as any).__drive, { timeout: 240000 }).catch(() => {})
+  await sleep(3000)
+  ok((await S())?.act === 4 && (await S())?.galeHaven === true, 'a reload: still act 4, Gale Haven kept')
+  await handoff('act 4 (continent)', 4, 'rune-gate', true, [], false)
+
+  // ── act 4: the Rune Hold gate (s4) ──
+  await p.waitForFunction(() => !!(window as any).__spineGate, { timeout: 120000 }).catch(() => {})
+  const gate = await p.evaluate(() => (window as any).__spineGate.at())
+  let near = false
+  for (let i = 0; i < 6 && !near; i++) { await p.evaluate((x: number, z: number) => (window as any).__drive.footTp(x + 2, z, 0), gate.x, gate.z); near = await poll(() => p.evaluate(() => (window as any).__spineGate.near() === true), 8000) }
+  ok(near, 'act 4: standing in the Rune Hold gate (in reach)')
+  ok(await poll(async () => (await text()).includes(`E · ${GATE_PROMPT}`), 6000), `the prompt "E · ${GATE_PROMPT}"`)
+  await sleep(10000)
+  ok((await text()).includes(`E · ${GATE_PROMPT}`), 'S8 SEAM: the gate prompt is still up 10 s later while the keeper stands in the gate (was an 8 s caption)')
+  await dismissStartCard(p).catch(() => false); await sleep(800); await shot('d-act4-gate-prompt.png')
+  await p.keyboard.press('KeyE')
+  ok(await poll(async () => /\/shimmer\/open\/ather/.test(p.url()), 60000), `E: through the gate to the Ather page (${p.url()})`)
+  await p.waitForFunction(() => !!(window as any).__ather?.zone, { timeout: 240000 }).catch(() => {})
+  ok(await poll(async () => (await A('zone')) === 'glade', 90000), `in the Glade (zone ${await A('zone')})`)
+  ok((await hear(T11[0])) === T11[0] && (await scene()) === T11_SCENE, 'T11 opens on its own (scene + line 1)')
+  await dismissStartCard(p).catch(() => false); await shot('e-act4-t11.png')
+  await pick(ANSWERS.more); await pick(ANSWERS.more)
+  ok((await hear(WHERE_BOUND)) === WHERE_BOUND, 'where bound?')
+  await pick(WHERE_ANSWER); await pick(ANSWERS.more)
+  ok(JSON.stringify(await opts()) === JSON.stringify([SPLIT_MAIN, SPLIT_ASK]), `THE SPLIT: ${JSON.stringify(await opts())}`)
+  await pick(SPLIT_MAIN); await pick(ANSWERS.more)
+  ok((await hear(T13[1])) === T13[1], 'Take care. -> T13')
+  await pick(ANSWERS.bye); await sleep(1500)
+  await handoff('act 4 (Glade, split main)', 4, 'greg-gate', true, [], true)
+  await shot('f-act4-garden-gate.png')
+
+  // ── BRIDGE 4 -> 6: act 5 (Brightstead's tower) is in flight in another lane. This keeper's save is put where act 5 leaves it, the
+  //    way the owner's ?spinejump=6 writes it (spine-store.ts tutForAct(6) + spine.ts spineAt(6)), on THIS keeper's own keys. ──
+  const pre = await p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.spine.v1')) return k.slice(0, -'open.spine.v1'.length) } return null })
+  ok(pre !== null, `bridge: found this keeper's spine key (prefix '${pre}')`)
+  const tutKey = await p.evaluate(() => Object.keys(localStorage).find(x => x.endsWith('open.tutorial.v1')) ?? null)
+  const T6 = (() => { const t = seedTutAt('fold') as any; return { ...t, folded: false, gifts: (t.gifts ?? []).filter((g: string) => g !== 'm70pack' && g !== 'grimoire'), mapOpen: { brightstead: 'open' } } })()
+  const was = await S()
+  const SP6 = { ...was, act: 6, verdict: null, glade: true, split: was.split ?? 'main', asked: true, found: true, climbed: true, felled: true, back: false, gifted: false, told: false, piece: 0 }
+  await p.evaluate((a: any) => { localStorage.setItem(a.pre + 'open.spine.v1', JSON.stringify(a.SP6)); localStorage.setItem(a.tutKey ?? (a.pre + 'open.tutorial.v1'), JSON.stringify(a.T6)) }, { pre, tutKey, SP6, T6 } as any)
+  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__spine, { timeout: 240000 }).catch(() => {})
+  await sleep(2000); await dismissStartCard(p).catch(() => false)
+  ok(await poll(async () => (await A('zone')) === 'glade', 90000), `bridged: in the Glade (zone ${await A('zone')})`)
+  await handoff('act 6 (bridged)', 6, 'greg', true, ['brightstead'], true)
+
+  // ── act 6: Greg folds the garden (s6) ──
+  const greg = async () => { await A('open', 'greg'); await poll(async () => !!(await bubble()), 10000); await sleep(400); return (await bubble()) ?? '' }
+  const hear6 = async () => { await poll(async () => !!(await bubble()), 6000); return (await bubble()) ?? '' }
+  const L6 = (id: string) => FOLD_LINES[id] ?? GLADE_LINES[id]?.text ?? id
+  const heard: string[] = [await greg()]
+  for (let k = 1; k < FOLD_SCRIPT.length; k++) { await pick(ANSWERS.more); heard.push(await hear6()) }
+  ok(heard.join('|') === FOLD_SCRIPT.map(L6).join('|'), `act 6: fold.1-3, gift.1-4, table.1 word for word (${heard.map(s => s.slice(0, 12)).join(' | ')})`)
+  for (let k = 0; k < 6; k++) await pick(ANSWERS.more)
+  ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="seed-pick"]')), 8000), 'the seed pick panel')
+  const seed = await p.evaluate(() => document.querySelector<HTMLButtonElement>('button[data-seed]')?.dataset.seed ?? '')
+  await p.evaluate((s: string) => (document.querySelector(`button[data-seed="${s}"]`) as HTMLButtonElement)?.click(), seed); await sleep(700)
+  await p.evaluate(() => (document.querySelector('[data-seed-confirm] button') as HTMLButtonElement)?.click()); await sleep(900)
+  await pick(ANSWERS.more); await pick(ANSWERS.more)
+  for (let k = 0; k < CLOSE_SCRIPT.length; k++) await pick(ANSWERS.more)
+  ok((await S())?.told === true && (await T()) === 'table', `act 6: told, the marker on the planning table (${await T()})`)
+  await pick(FOLD_TEXT.go)
+  ok(await poll(async () => (await A('zone')) === 'plot', 40000), `home (zone ${await A('zone')})`)
+  await sleep(4000); await dismissStartCard(p).catch(() => false)
+  await handoff('act 6 (the garden: table)', 6, 'table', true, ['brightstead'], false)
+  const tb = await A('tableSpot') as { x: number; z: number }
+  await A('plotAt', tb.x + 1.5, tb.z + 1.5, 0)
+  ok(await poll(async () => (await T()) === 'tablet', 15000), `the marker -> the tablet (${await T()})`)
+  await A('placeAt', 'grimoire_pedestal', tb.x + 7, tb.z); await sleep(1500)
+  await A('plotAt', tb.x + 7, tb.z + 1.5, 0)
+  ok(await poll(async () => (await T()) === 'planters', 15000), `the marker -> the planters (${await T()})`)
+  await A('placeAt', 'spirit_planter', tb.x - 7, tb.z); await sleep(1500)
+  await A('plotAt', tb.x - 7, tb.z + 1.5, 0)
+  ok(await poll(async () => (await S())?.act === 7, 15000), 'all three pieces reached: act 7')
+  await sleep(1500)
+  ok((await text()).includes(MAP_LINGSTON), `act 7 opens (keeper at play): "${MAP_LINGSTON}" on the HUD`)
+  await shot('g-act7-start.png')
+  await handoff('act 7 (the plot)', 7, 'atc', false, ['brightstead', 'friends', 'lingston'], false)
+
+  // ── S8 SEAM: act 7's start lines said at a LOAD (an act-7 keeper whose places were not opened yet) must wait for the keeper ──
+  await p.evaluate((a: any) => { const k = Object.keys(localStorage).find(x => x.endsWith('open.tutorial.v1'))!; const t = JSON.parse(localStorage.getItem(k)!); localStorage.setItem(k, JSON.stringify({ ...t, mapOpen: { brightstead: 'open' } })) }, {} as any)
+  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__spine, { timeout: 240000 }).catch(() => {})
+  ok(await poll(async () => (await tut())?.mapOpen?.lingston === 'open', 60000), 'at load: act 7 re-opens friends + Lingston')
+  await sleep(14000)   // no input: longer than both lines' ttl (6 s / 8 s)
+  const held = await text()
+  ok(held.includes(MAP_LINGSTON) && held.includes(ATC_QUEST), `S8 SEAM: 14 s after load, no input yet: "${MAP_LINGSTON}" + the quest line still up`)
+  await dismissStartCard(p).catch(() => false); await sleep(1500)
+  ok((await text()).includes(MAP_LINGSTON), 'after the keeper clicks in: the line is still there to read')
+  await shot('h-act7-held-lines.png')
+  await sleep(10000)
+  ok(!(await text()).includes(MAP_LINGSTON), 'then it fades on its own ttl')
+
+  // ── act 7: Lingston (s7) ──
+  await A('open', 'gate'); await sleep(2500)
+  ok(await p.evaluate(() => !!document.querySelector('[data-lingston-stop] button')), 'the map: a Lingston stop')
+  await p.evaluate(() => (document.querySelector('[data-lingston-stop] button') as HTMLButtonElement | null)?.click())
+  ok(await poll(async () => (await A('zone')) === 'wilds', 120000), `the Lingston stop: into the Wilds (zone ${await A('zone')})`)
+  await sleep(6000); await dismissStartCard(p).catch(() => false)
+  await handoff('act 7 (Lingston)', 7, 'atc', true, ['brightstead', 'friends', 'lingston'], false)
+  const face = (from: { x: number; z: number }, to: { x: number; z: number }) => Math.atan2(-(to.x - from.x), -(to.z - from.z))
+  const wat = toWorld(WEND_X, COUNTER.z + 1.4), look = toWorld(WEND_X, COUNTER.z - 2)
+  await p.evaluate((a: any) => { const X = (window as any).__ather; X.tp(a.x, a.z, a.yaw); X.look?.(a.yaw, -0.06) }, { ...wat, yaw: face(wat, look) }); await sleep(3000)
+  ok(await poll(async () => (await text()).includes('E · Wend'), 10000), 'standing at Wend: "E · Wend"')
+  await p.keyboard.press('KeyE'); await sleep(1200)
+  const wh: string[] = []
+  for (let k = 0; k < GREET_SCRIPT.length; k++) { await poll(async () => !!(await bubble()), 6000); wh.push((await bubble()) ?? ''); if (k < GREET_SCRIPT.length - 1) await pick(ANSWERS.more) }
+  ok(wh.join('|') === GREET_SCRIPT.map(id => WEND_LINES[id]).join('|'), 'wend.t7.greet.1-3 word for word')
+  ok(await pick(HALL_TALK.offers), `"${HALL_TALK.offers}"`)
+  ok(await poll(async () => !!(await p.$('[data-panel="exchange"]')), 8000), 'the Exchange opens')
+  await shot('i-act7-exchange.png')
+  await p.keyboard.press('Escape'); await sleep(900)
+  const fin = await S()
+  ok(fin?.done === true && (await T()) === null, `THE SPINE IS FINISHED, no marker (${JSON.stringify(fin)?.slice(0, 60)})`)
+  const fb = await p.evaluate(() => (window as any).__tutBeat?.())
+  ok(!fb?.on || !String(fb.beat ?? '').startsWith('spine:'), `finished: no spine beat left on the guide (${fb?.beat})`)
+  await p.reload({ waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__ather?.zone, { timeout: 240000 }).catch(() => {})
+  await sleep(4000)
+  ok((await S())?.done === true, 'a reload: the spine stays finished')
+  ok(errs.length === 0, `0 page errors over the whole walk${errs.length ? ': ' + errs.join(' | ') : ''}`)
+} catch (e) { ok(false, `crashed: ${String(e).slice(0, 400)}`) } finally { await br.close() }
+console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)
