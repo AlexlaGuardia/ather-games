@@ -70,7 +70,7 @@ ok(rows.every(r => r.picks?.length || new Set((resolveTake(r, r.source === 'synt
 // row holding Kenney + el takes) is the same row with its picks taken away; its picked self plays its pick
 const sandRow = rows.find(r => r.id === 'step-sand')!
 ok(!!sandRow.picks?.length && sandRow.files!.some(f => f.startsWith('/sfx/kenney/')) && sandRow.files!.some(f => f.startsWith('/sfx/el/')), 'step-sand still holds Kenney + el takes (the mixed-source subject)')
-const sand = { ...sandRow, picks: undefined }
+const sand: R = { ...sandRow, picks: undefined }
 ok(!sand.picks?.length && (resolveTake(sand, false)?.files ?? []).length > 0 && (resolveTake(sand, false)?.files ?? []).every(f => f.startsWith('/sfx/kenney/')), 'sounds.json: unpicked step-sand plays only its Kenney takes')
 ok(rows.every(r => (!r.picks || validKeys(r, r.picks)) && (!r.nays || validKeys(r, r.nays))), 'sounds.json: every pick / nay names a take of its row')
 
