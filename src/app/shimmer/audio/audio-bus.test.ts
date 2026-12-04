@@ -109,7 +109,10 @@ const FILES = walk(SHIMMER).filter(f => !/\.test\.tsx?$/.test(f))
 // `gather-fx.ts` and `rin-fx.ts` held byte-identical private copies — a hand-kept mirror in the
 // layer least likely to be read. Two copies agree until someone edits one.
 {
-  const defs = FILES.filter(f => /function\s+tone\s*\(/.test(codeOnly(readFileSync(f, 'utf8'))))
+  // an AUDIO tone(): a file that defines tone() AND makes an oscillator. scenery-filler.ts's tone()
+  // (M153, 11-25) tints vertex colours and makes no sound; it is not the duplicate this hunts.
+  const defs = FILES.filter(f => { const c = codeOnly(readFileSync(f, 'utf8')); return /function\s+tone\s*\(/.test(c) && /createOscillator\s*\(/.test(c) })
+  ok(!/createOscillator/.test(codeOnly(readFileSync(join(SHIMMER, 'open/ather/scenery-filler.ts'), 'utf8'))), 'scenery-filler tone() is a colour tint (no oscillator), so it is out of this count')
   const rel = defs.map(f => f.slice(SHIMMER.length))
   ok(defs.length === 1, `exactly one tone() implementation (${defs.length}: ${rel.join(', ')})`)
   ok(rel[0] === 'audio/bus.ts', 'and it lives on the bus')
