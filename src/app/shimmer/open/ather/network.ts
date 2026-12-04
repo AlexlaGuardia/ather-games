@@ -10,7 +10,6 @@
 import { LINGSTON_CLEAR, LINGSTON_CLEARING, inKeptGround, keptEdge, KEPT_FADE } from './lingston'
 import { GLADE } from './moonwell-glade'
 import { applySettlementEdits, type SettlementEdits } from './settlement-edits'   // M237
-import { wildsBase } from './wilds-base'   // M396 s1: ?wilds2=1 = the v2 map (no network baked yet: loadNetwork answers null)
 import { ensureEdits, settlementEditsLive } from './wilds-edits'
 export const SEASON = 1   // until the season clock exists, the network is season 1's
 export type SettlementBiome = 'shore' | 'meadow' | 'woods' | 'rock'
@@ -59,7 +58,7 @@ export const SETTLEMENT_R = 45, FAIR_R = 34, FAIR_DOOR_R = 9
 
 /** `layer` (BETA M237): the owner's published settlement edits (World Builder > Settlements, settlement-edits.ts) applied on top of
  *  the baked file; the World Builder itself reads the bake bare (layer = false) and draws its draft's edits over it. */
-export async function loadNetwork(season = SEASON, base = wildsBase(), layer = true): Promise<Network | null> {
+export async function loadNetwork(season = SEASON, base = '/open/wilds', layer = true): Promise<Network | null> {
   try {
     const r = await fetch(`${base}/network-s${season}.json`); if (!r.ok) return null
     const n = withGlade((await r.json()) as Network); if (!layer) return n
@@ -73,12 +72,12 @@ export async function loadNetwork(season = SEASON, base = wildsBase(), layer = t
 
 /** M237 s4 (World Builder): the bake + a DRAFT's settlement edits routed the way the game routes the published layer (the same
  *  withRoutes: spurs to moved/added settlements, pads), so the builder draws the paths the game will. No edits = the bake. */
-export async function routeSettlementEdits(baked: Network, edits: SettlementEdits | null | undefined, base = wildsBase()): Promise<Network> {
+export async function routeSettlementEdits(baked: Network, edits: SettlementEdits | null | undefined, base = '/open/wilds'): Promise<Network> {
   return (await routeSettlementDraft(baked, edits, base)).net
 }
 /** M237 s5: the same routing + the moved/added settlements NO path reaches (settlement-routes islandIds: no way over the ground,
  *  an island). islands = null when the routing itself failed (tiles did not load): unknown, never a false warning. */
-export async function routeSettlementDraft(baked: Network, edits: SettlementEdits | null | undefined, base = wildsBase()): Promise<{ net: Network; islands: string[] | null }> {
+export async function routeSettlementDraft(baked: Network, edits: SettlementEdits | null | undefined, base = '/open/wilds'): Promise<{ net: Network; islands: string[] | null }> {
   const m = applySettlementEdits(baked, edits)
   if (m === baked) return { net: baked, islands: [] }
   const r = await withRoutes(baked, m, base)

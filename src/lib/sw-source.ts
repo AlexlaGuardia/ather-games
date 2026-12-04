@@ -19,7 +19,7 @@
 export function isCacheableAsset(pathname: string, search: string): boolean {
   if (search) return false   // editors cache-bust with ?t=...; leave those to the network
   if (/^\/icon-(192|512)\.png$/.test(pathname)) return true
-  if (/^\/open\/wilds2?\/[^/]+\.(biome|bin)$/.test(pathname)) return true   // the Wilds' baked tiles (M396 s1: + the v2 map's) (no runtime writer; json stays network)
+  if (/^\/open\/wilds\/[^/]+\.(biome|bin)$/.test(pathname)) return true   // the Wilds' baked tiles (no runtime writer; json stays network)
   return /^\/open\/.+\.(glb|gltf|png|jpe?g|webp|avif|ktx2|svg|ogg|mp3|wav|m4a|woff2?)$/.test(pathname)
 }
 
