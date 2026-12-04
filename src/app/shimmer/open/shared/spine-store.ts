@@ -13,7 +13,8 @@
 // Checks READ window.__spine; they never write through it.
 import { useEffect, useSyncExternalStore } from 'react'
 import { keeperKey, gardenKey } from '@/lib/keeper-local'
-import { SPINE_KEY, freshSpine, isSpineNewborn, parseSpine, spineTarget, type Spine, type SpineTarget } from './spine'
+import { SPINE_KEY, freshSpine, isSpineNewborn, parseSpine, spineAt, spineTarget, type Act, type Spine, type SpineTarget } from './spine'
+import { seedTutAt } from '../ather/tutorial-script'
 import { parseTut, saveTut, freshTut, TUT_KEY } from '../ather/glade-tutorial'
 import { setTutGuide, tutGuide, TUT_OFF } from './tut-guide'
 import type { Zone } from './journal'
@@ -103,4 +104,30 @@ export function useSpineGuide(zone: Zone) {
     ;(window as unknown as { __spine?: unknown }).__spine = { flag: () => spineFlagOn(), state: () => { const s = getSpine(); return s && { ...s } }, target: spineNow, spot: (t: SpineTarget) => spots.get(t) ?? null, running: () => running }
     return () => { clearInterval(id); if (mine) setTutGuide(TUT_OFF) }
   }, [zone])
+}
+
+// ── OWNER DEBUG: ?spinejump=N (BETA M402 s6, for checks only) ───────────────────────────────────────────────────────────
+/** the tutorial save as it stands when spine act `n` begins. Act 6 (s6): after act 5, before the fold: the old tour walked
+ *  (seedTutAt('fold'): Greg's welcome, the folk, First Steps done), Brightstead open on the map (M403), NO garden yet and no
+ *  Lamps Out gift (12-03k: cut; Greg hands those at the fold). Earlier acts: a newborn's save on the strict map order. */
+function tutForAct(n: Act) {
+  if (n < 6) return { ...freshTut(), mapOpen: {} }
+  const t = seedTutAt('fold') ?? freshTut()
+  return { ...t, folded: false, gifts: t.gifts.filter(g => g !== 'm70pack' && g !== 'grimoire'), mapOpen: { brightstead: 'open' as const } }
+}
+let jumped = false
+/** ?spinejump=N with the flag on, the OWNER only (/api/owner): this keeper's spine jumps to the start of act N (spine.ts spineAt)
+ *  and the tutorial save to match, then the page reloads without the param. Never a player path. */
+export function spineJump(): void {
+  if (jumped || typeof window === 'undefined' || !spineFlagOn()) return
+  const q = new URLSearchParams(window.location.search), n = Number(q.get('spinejump'))
+  if (!Number.isInteger(n) || n < 1 || n > 7) return
+  jumped = true
+  void fetch('/api/owner', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then((d: { owner?: boolean } | null) => {
+    if (!d?.owner) return
+    saveTut(tutForAct(n as Act))
+    cur = undefined; putSpine(spineAt(n as Act))
+    q.delete('spinejump'); const qs = q.toString()
+    window.location.replace(window.location.pathname + (qs ? `?${qs}` : ''))
+  }).catch(() => {})
 }

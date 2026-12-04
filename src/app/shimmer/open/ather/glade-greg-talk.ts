@@ -85,6 +85,9 @@ export interface TutActs {
   /** M282 s4: hand Greg's spirit bed (a Spirit Bed into the bag, then record it: bedGiven). Returns false if it could not (bag
    *  full: the talk stays put, the caller says why). Absent = no bed here (the talk does not move on). */
   bed?: () => boolean
+  /** BETA M402 s6 (the spine's act 6, ?spine=1): greg.bed.2's answer is "And then?" into the spine's close (greg.t6.bed.3 on,
+   *  ather/spine-fold.ts) instead of the way home. Absent = today's chain, unchanged. */
+  afterBed?: () => void
 }
 
 const id = (b: Beat1, i: number) => `greg.b1.${b}.${BRANCH_IDS[b][i]}`
@@ -131,7 +134,7 @@ function tutNode0(t: Tut, c: TutCursor, act: TutActs): TalkNode {
   if (c.b === 'bed') {   // M282 s4: greg.bed.1-2. The bed goes into the bag as the reaction is answered (the script's trigger); a
     // keeper who walked off before that starts here (tutStart) and gets it as .1 is answered instead. Handed once (bedGiven).
     if (c.i < BED_LINES - 1) return { line: line('greg.bed.1'), scene: line('greg.bed.scene'), options: [{ label: ANSWERS.more, pick: () => { if (handBed(t, act)) act.go({ b: 'bed', i: 1 }) } }] }
-    return { line: line('greg.bed.2'), options: endOpts(act) }
+    return { line: line('greg.bed.2'), options: act.afterBed ? [{ label: ANSWERS.more, pick: act.afterBed }] : endOpts(act) }
   }
   if (c.b === 'go' || c.b === 'wait') return { line: line(`greg.b2.${c.b}`), options: [{ label: ANSWERS.bye, pick: () => act.go(null) }] }
   if (c.b === 'ask') {

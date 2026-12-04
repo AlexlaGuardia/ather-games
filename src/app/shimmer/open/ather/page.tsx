@@ -85,7 +85,7 @@ import { currentFarm, setFarm, currentWater, setWater, farmNow } from './farm-ro
 import { farmsByRoom, withFarms } from './farmroom'
 import { BuildPointer, stepBuildCam, useBuildMode, useBuildKeys, isBuilding, exitBuild } from './build-mode'
 import { tick as villageTick, loadVillage, saveVillage } from './moglins'
-import { workPickables, type WorkNear } from './rooms'
+import { workPickables, tableAt, type WorkNear } from './rooms'
 import { callNearest, withLifts } from './lift'
 import { ClusterScene } from './cluster-scene'
 import { cycleLook, LookChip, setGroundPaint } from './ground-look'
@@ -253,7 +253,9 @@ import { PadBridge, usePadKind, usePadGlyph, padPrompt } from '../shared/pad-bri
 import { BoopLayer } from './boop-layer'   // M232
 import { useMenuLock } from '../shared/menu-lock'
 import { BirthGate, useBirthGateUp, BORN_EVENT } from '../birth-gate'
-import { spineEntry, spineFlagOn } from '../shared/spine-store'   // BETA M402 s1
+import { spineEntry, spineFlagOn, getSpine, putSpine, useSpine, setSpineSpot, spineSpot, useSpineGuide, spineJump } from '../shared/spine-store'   // BETA M402 s1 (+ s6: act 6's fold, the garden pieces, ?spinejump)
+import { spineFoldStart, spineFoldNode, spineFoldPay, FOLD_GIFT, PIECE_REACH, type SFoldCursor } from './spine-fold'   // BETA M402 s6
+import { PIECES, advance as spineAdvance, giveFoldGifts, heardFoldClose, reachPiece } from '../shared/spine'   // BETA M402 s6
 import { teachPadSpots, type PadId, type PadSpot } from './glade-teach-pads'   // BETA M404 s1: the Glade pads (?spine=1)
 import { GladeTeachPads, GladePadPanel, gpadPrompt } from './glade-teach-pads-view'
 import { gladePeople } from './glade-cluster'
@@ -547,6 +549,7 @@ function AtherSliceGame() {
   // ritual must be here too. Its screen drives on arrows/Enter/Space, so the walker freezes under it.
   const birthUp = useBirthGateUp()
   // BETA M402 s1: THE SPINE (?spine=1 only): a newborn on it starts at Veyra's Travelers Station (act 1), not in the Glade
+  useEffect(() => { spineJump() }, [])   // BETA M402 s6: ?spinejump=N (owner only, checks)
   useEffect(() => { if (birthUp) return; const sp = spineEntry(); if (sp && sp.act === 1) window.location.replace('/shimmer/open/continent?at=rune-hold') }, [birthUp])
   // BUILD MODE (build-mode.tsx, Alex 11-18): the planning table's flying planner. The keeper freezes where they stand,
   // the mouse is freed (you click the ground), and the lens flies from the walker's tick below
@@ -1974,11 +1977,13 @@ function AtherSliceGame() {
   //   as its hello until the four are heard. The tutorial is re-read at every E (a sign-in switches keeper).
   const [tut, setTutState] = useState<Tut | null>(null)
   const [tutC, setTutC] = useState<TutCursor | null>(null)
+  const [sfoldC, setSfoldC] = useState<SFoldCursor | null>(null)   // BETA M402 s6: the spine's act 6 fold talk (spine-fold.ts), in front of all his talk
+  const spine = useSpine()
   const [foldC, setFoldC] = useState<FoldStep | null>(null)   // M71 s1: Greg's fold offer (garden-fold.ts), in front of his usual talk
   const setTut = (t: Tut) => { saveTut(t); setTutState(t) }
   const [gregSaid, setGregSaid] = useState<string | null>(null)   // M123 s1: his line after handing the grimoire over
   const spiritsDev = useSpiritsDev()
-  const openGreg = () => { setGregSaid(null); const t0 = loadTut(), t = endFirstSteps(t0); if (t !== t0) saveTut(t); setTutState(t); const c = tutStart(t); setTutC(c); setFoldC(!c && foldOffered(t) ? 'offer' : null); setPanel({ kind: 'talk', step: 0 }) }
+  const openGreg = () => { setGregSaid(null); const t0 = loadTut(), t = endFirstSteps(t0); if (t !== t0) saveTut(t); setTutState(t); const sc = spineFoldStart(getSpine(), t); setSfoldC(sc); const c = sc ? null : tutStart(t); setTutC(c); setFoldC(!sc && !c && foldOffered(t) ? 'offer' : null); setPanel({ kind: 'talk', step: 0 }) }
   /** Hub call (M68): ONE Grimoire Pedestal per keeper. One already crafted (the old recipe) or placed or banked counts. */
   const ownsPedestal = () => countOf(getInv(), 'grimoire_pedestal') > 0 || currentWorks().pieces.some(p => p.item === 'grimoire_pedestal') || bankCount(currentBank(), 'grimoire_pedestal') > 0
   /** M71 s2: a bought waymark: into the bag first (a full bag refuses, nothing spent), then the garden's grey */
@@ -1989,6 +1994,21 @@ function AtherSliceGame() {
   const talkStep = panel?.kind === 'talk' ? panel.step : -1
   const talkNode = useMemo(() => {
     if (talkStep < 0) return null
+    // BETA M402 s6 (?spine=1, act 6): Greg folds the garden with the 12-03k lines, hands the starter gifts once, then the M282 chain
+    if (tut && sfoldC) return spineFoldNode(sfoldC, {
+      pay: () => { const r = spineFoldPay(loadTut(), gardenRef.current.grey); if (!r) return; const g = { ...gardenRef.current, grey: r.grey }; setGarden(g); saveGarden(g); setTut(r.t); hudSay(FOLD_TEXT.folded(r.grey), 'item') },
+      gifts: () => {
+        const s = getSpine(); if (!s || s.gifted) return true
+        let inv = getInv()
+        for (const st of FOLD_GIFT) { const r = give(inv, st.id, st.n); if (r.left) { hudSay('Your bag is full. Make room for the bundle.', 'info'); return false } inv = r.inv }
+        setInv(inv); hudSay('Health Salve ×3 · a bundle of bits and pieces · in your bag', 'item'); hudSay(`${ALC_SET_ITEMS.map(id => itemDef(id).name).join(' · ')} · in your bag`, 'item')
+        putSpine(giveFoldGifts(s)); return true
+      },
+      told: () => { const s = getSpine(); if (s) putSpine(heardFoldClose(s)) },
+      go: c => { setSfoldC(c); if (!c) setPanel(null) },
+      chain: () => { const t = loadTut(); setTutState(t); const c = tutStart(t); setSfoldC(null); setTutC(c); if (!c) setPanel(null) },
+      home: () => goHome(),
+    })
     if (tut && tutC) return tutNode(tut, tutC, {
       set: setTut,
       go: c => {
@@ -2016,6 +2036,8 @@ function AtherSliceGame() {
         if (r.left) { hudSay(`Your bag is full. Make room for the ${FURNITURE.spirit_planter.name}.`, 'info'); return false }
         setInv(r.inv); hudSay(`${FURNITURE.spirit_planter.name} · in your bag`, 'item'); setTut(bedGiven(tut)); return true
       },
+      // BETA M402 s6: under the spine's act 6, greg.bed.2 runs on into greg.t6.bed.3 / .close / act 7's by-the-way
+      afterBed: spine && spine.act === 6 && !spine.told ? () => { setTutC(null); setSfoldC({ seg: 'close', i: 0 }) } : undefined,
     })
     if (tut && foldC) return foldNode(tut, foldC, {
       grey: () => gardenRef.current.grey,
@@ -2040,7 +2062,26 @@ function AtherSliceGame() {
       buy: tut && open ? { label: FOLD_TEXT.buyAsk, pick: () => buyPick(tut, { grey: () => gardenRef.current.grey, pay: () => {}, go: s => { setFoldC(s); if (!s) setPanel(null) }, home: () => goHome(), buy: grey => buyWaymark(grey) }) } : undefined,
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [talkStep, errandStage, birth, given, tut, tutC, foldC, spiritsDev, gregSaid, ww])
+  }, [talkStep, errandStage, birth, given, tut, tutC, foldC, spiritsDev, gregSaid, ww, sfoldC, spine])
+  // BETA M402 s6 (?spine=1, act 6 after Greg's talk): the marker walks the garden pieces in turn, the planning table, the grimoire
+  // tablet (its pedestal, once placed), the spirit planter (once placed); reaching each moves it on; the third closes act 6 (act 7)
+  useSpineGuide(zone.kind === 'plot' ? 'ather' : zone.kind)
+  const spineAct6 = !!spine && spine.act === 6 && spine.told && zone.kind === 'plot' && !visitNow
+  useEffect(() => {
+    if (!spineAct6) return
+    const tick = () => {
+      const w = currentWorks(), tb = tableAt(w), at = (id: string) => w.pieces.find(p => p.item === id)
+      const tablet = at('grimoire_pedestal'), bed = at('spirit_planter')
+      setSpineSpot('table', tb ? { zone: 'ather', x: tb.x, z: tb.z } : null)
+      setSpineSpot('tablet', tablet ? { zone: 'ather', x: tablet.x, z: tablet.z } : null)
+      setSpineSpot('planters', bed ? { zone: 'ather', x: bed.x, z: bed.z } : null)
+      const s = getSpine(); if (!s || s.act !== 6 || !s.told) return
+      const k = PIECES[s.piece], sp = k ? spineSpot(k) : null, p = poseRef.current
+      if (k && sp && Math.hypot(p.x - sp.x, p.z - sp.z) <= PIECE_REACH) putSpine(spineAdvance(reachPiece(s, k), 6))
+    }
+    tick(); const id = setInterval(tick, 500)
+    return () => { clearInterval(id); for (const k of PIECES) setSpineSpot(k, null) }
+  }, [spineAct6])   // eslint-disable-line react-hooks/exhaustive-deps
   /** M282 s3: a Mana Seed picked from Greg's bag: into the bag (a full bag refuses, the panel stays), the bag done, then
    *  greg.seeds.react. Closing the panel instead leaves the bag owed: his next E starts on greg.seeds.1. */
   const pickGregSeed = (sp: SeedSpot) => {

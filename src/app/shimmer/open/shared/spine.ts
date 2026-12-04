@@ -41,9 +41,15 @@ export interface Spine {
   /** act 3 (s3): the keeper DROVE the Courser back to the Station (keys in the pack); Gale Haven uncovered on the map (T10 heard) */
   drove: boolean
   galeHaven: boolean
+  /** act 6 (s6): Greg's starter gifts handed at the fold (draughts, the bundle, the alchemy basics: once); his talk heard to its
+   *  close (greg.t6.close, then act 7's by-the-way); the garden pieces reached in turn (0 = the planning table next, 1 = the
+   *  grimoire tablet, 2 = the spirit planters, 3 = all three = act 6's end) */
+  gifted: boolean
+  told: boolean
+  piece: number
 }
 
-export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false, drove: false, galeHaven: false })
+export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false, drove: false, galeHaven: false, gifted: false, told: false, piece: 0 })
 
 export function parseSpine(v: unknown): Spine | null {
   if (!v || typeof v !== 'object') return null
@@ -56,6 +62,7 @@ export function parseSpine(v: unknown): Spine | null {
     verdict: o.verdict === 'slow' || o.verdict === 'pass' ? o.verdict : null,
     arrived: o.arrived === true, noteRead: o.noteRead === true, inspected: o.inspected === true,
     drove: o.drove === true, galeHaven: o.galeHaven === true,
+    gifted: o.gifted === true, told: o.told === true, piece: Math.max(0, Math.min(PIECES.length, Math.floor(num(o.piece) ?? 0))),
   }
 }
 
@@ -114,10 +121,21 @@ export function arriveStation(s: Spine, driving: boolean, distToDesk: number): S
  *  once per keeper). Only after the drive. */
 export const openGaleHaven = (s: Spine): Spine => (s.act !== 3 || !s.drove || s.galeHaven ? s : { ...s, galeHaven: true })
 
+// ── act 6: Greg folds the keeper's garden (s6; lines shared/spine-fold-lines.ts, the talk ather/spine-fold.ts) ─────────
+/** the three garden pieces the marker walks after Greg's talk, in order (12-03k 6.2 / 6.3 / 6.5) */
+export const PIECES = ['table', 'tablet', 'planters'] as const
+export type Piece = typeof PIECES[number]
+/** greg.t6.fold.3 finished: the starter gifts are in the pack. Once. */
+export const giveFoldGifts = (s: Spine): Spine => (s.act !== 6 || s.gifted ? s : { ...s, gifted: true })
+/** greg.t6.close answered (the gifts handed first): the talk is done, the marker walks the garden pieces */
+export const heardFoldClose = (s: Spine): Spine => (s.act !== 6 || !s.gifted || s.told ? s : { ...s, told: true })
+/** the keeper reached garden piece `p`: only the piece the marker is on, only after the talk, one at a time */
+export const reachPiece = (s: Spine, p: Piece): Spine => (s.act !== 6 || !s.told || PIECES[s.piece] !== p ? s : { ...s, piece: s.piece + 1 })
+
 // ── the order ──────────────────────────────────────────────────────────────────────────────────────────────────────
 /** has `from` met its own end condition? act 1 = a run under par, heard at the desk (the pass verdict). Later acts: their
  *  slices call advance() at their own end beat, so only being IN the act is asked here. */
-const actEnded = (s: Spine, from: Act) => (from === 1 ? s.verdict === 'pass' : from === 2 ? s.inspected : from === 3 ? s.galeHaven : true)
+const actEnded = (s: Spine, from: Act) => (from === 1 ? s.verdict === 'pass' : from === 2 ? s.inspected : from === 3 ? s.galeHaven : from === 6 ? s.piece >= PIECES.length : true)
 /** close act `from` and open the next. Strict: only the CURRENT act can close (no skipping), act 1 only on a pass. */
 export function advance(s: Spine, from: Act): Spine {
   if (s.done || s.act !== from || !actEnded(s, from)) return s
@@ -125,8 +143,18 @@ export function advance(s: Spine, from: Act): Spine {
   return { ...s, act: (from + 1) as Act, verdict: null }
 }
 
+/** OWNER DEBUG (?spinejump=N, spine-store.ts, for checks): the spine as it stands when act `n` has just begun, every act before
+ *  it closed by its own rules (act 1 a pass at par, act 2 the ship inspected, act 3 the drive + Gale Haven). Never a player path. */
+export function spineAt(n: Act): Spine {
+  let s: Spine = freshSpine()
+  if (n > 1) s = { ...s, intro: true, runs: 1, best: COURSE_PAR, last: COURSE_PAR, verdict: 'pass' }
+  if (n > 2) s = { ...s, arrived: true, noteRead: true, inspected: true }
+  if (n > 3) s = { ...s, drove: true, galeHaven: true }
+  return { ...s, act: n, verdict: null }
+}
+
 // ── the quest marker: what the spine points at now (the store maps a target to a world spot per page) ──────────────────
-export type SpineTarget = 'veyra' | 'courser' | 'course-start' | 'course' | 'yard' | 'mailbox' | 'ship' | 'station' | 'rune-gate' | 'champion' | 'greg' | 'atc'
+export type SpineTarget = 'veyra' | 'courser' | 'course-start' | 'course' | 'yard' | 'mailbox' | 'ship' | 'station' | 'rune-gate' | 'champion' | 'greg' | Piece | 'atc'
 /** `running` = act 1: a run is under way (the marker follows the course's next gate); act 3: the keeper is at the wheel */
 export function spineTarget(s: Spine, running = false): SpineTarget | null {
   if (s.done) return null
@@ -137,7 +165,7 @@ export function spineTarget(s: Spine, running = false): SpineTarget | null {
     case 3: return s.drove ? 'veyra' : running ? 'station' : 'courser'
     case 4: return 'rune-gate'
     case 5: return 'champion'
-    case 6: return 'greg'
+    case 6: return !s.told ? 'greg' : PIECES[Math.min(s.piece, PIECES.length - 1)]
     case 7: return 'atc'
   }
 }

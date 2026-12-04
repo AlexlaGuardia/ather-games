@@ -13,6 +13,13 @@ import { emptyMail, deliver, takeAll } from './mailbox'
 import { newInv, itemDef } from './inventory'
 import { newLoadout, receiveGun } from './loadout'
 import { placesOpen } from '../ather/map-unlock'
+import { spineAt, giveFoldGifts, heardFoldClose, reachPiece, PIECES } from './spine'
+import { spineFoldStart, spineFoldNode, spineFoldPay, sfoldId, FOLD_GIFT, GIFT_AT, TABLE_AT, type SFoldCursor } from '../ather/spine-fold'
+import { FOLD_LINES, FOLD_SCRIPT, CLOSE_SCRIPT, FOLD_SCENE, GIFT_SCENE, GARDEN_COST } from './spine-fold-lines'
+import { FOLD_COST } from '../ather/garden-fold'
+import { M70_POTIONS, M70_PACK } from '../ather/first-settlement'
+import { ALC_SET_ITEMS } from '../ather/m70-alchemist'
+import { give, countOf } from './inventory'
 
 let fails = 0, n = 0
 const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log(`✗ ${m}`) } }
@@ -43,7 +50,7 @@ ok(advance(two, 1) === two, 'act 1 cannot close twice')
 for (const a of [3, 4, 5, 6, 7] as Act[]) ok(advance(two, a) === two, `act 2 cannot skip to close act ${a}`)
 ok(advance(freshSpine(), 2) .act === 1, 'a newborn cannot close act 2')
 let w: Spine = inspectShip(readNote(arriveYard(two)))   // s2: act 2 closes only on the ship inspected (section I)
-for (const a of [2, 3, 4, 5, 6] as Act[]) w = advance(a === 3 ? openGaleHaven(arriveStation(w, true, 0)) : w, a)   // s3: act 3 closes on the drive + T10 (section I)
+for (const a of [2, 3, 4, 5, 6] as Act[]) w = advance(a === 3 ? openGaleHaven(arriveStation(w, true, 0)) : a === 6 ? PIECES.reduce(reachPiece, heardFoldClose(giveFoldGifts(w))) : w, a)   // s3: act 3 closes on the drive + T10 (section I); s6: act 6 on its three garden pieces (S6)
 ok(w.act === 7 && !w.done, 'acts 2-6 in order land on 7')
 w = advance(w, 7)
 ok(w.done && spineTarget(w) === null && advance(w, 7) === w, 'act 7 closes the spine')
@@ -192,6 +199,83 @@ if (existsSync(CANON)) {
   ok(t10.includes(`PROMPT: ${T10_MAP}`), 'T10 map prompt')
   ok(sceneFor(T9_RETURN[0].scene!, 'Ash') === 'She sees Ash coming and puts the pen down.', 'T9 scene takes the chosen name')
 }
+
+// ── (S6) act 6: Greg folds the keeper's garden (BETA M402 s6) ───────────────────────────────────────────────────────────
+{
+  const six = spineAt(6)
+  ok(six.act === 6 && six.inspected && six.galeHaven && six.verdict === null && !six.gifted && !six.told && six.piece === 0, 'S6 spineAt(6): act 6, acts 1-3 closed by their own flags')
+  ok(spineAt(1).act === 1 && JSON.stringify(spineAt(1)) === JSON.stringify(freshSpine()), 'S6 spineAt(1) = a newborn')
+  ok(advance(six, 6) === six && advance(six, 5) === six && advance(six, 7) === six, 'S6 act 6 cannot close before its pieces, nor another act')
+  ok(spineTarget(six) === 'greg', 'S6 marker: Greg until his talk is told')
+  ok(heardFoldClose(six) === six, 'S6 the close needs the gifts first')
+  ok(reachPiece(six, 'table') === six, 'S6 no piece before the talk')
+  const g1 = giveFoldGifts(six), g2 = giveFoldGifts(g1)
+  ok(g1.gifted && g2 === g1, 'S6 gifts: once only (a second give is the same spine)')
+  ok(giveFoldGifts(spineAt(5)).gifted === false, 'S6 gifts only in act 6')
+  const told = heardFoldClose(g1)
+  ok(told.told && heardFoldClose(told) === told, 'S6 told once')
+  // the three pieces, pointed in order: table -> tablet -> planters
+  const walk: string[] = []
+  let w6 = told
+  walk.push(String(spineTarget(w6)))
+  ok(reachPiece(w6, 'tablet') === w6 && reachPiece(w6, 'planters') === w6, 'S6 out of order: the tablet or planters before the table do nothing')
+  for (const k of PIECES) { w6 = reachPiece(w6, k); walk.push(String(spineTarget(w6))) }
+  ok(walk.slice(0, 3).join() === 'table,tablet,planters', `S6 marker walks table -> tablet -> planters (${walk.join()})`)
+  ok(reachPiece(w6, 'planters') === w6 && w6.piece === 3, 'S6 a piece reached twice counts once')
+  const seven = advance(w6, 6)
+  ok(seven.act === 7 && spineTarget(seven) === 'atc' && advance(told, 6) === told, 'S6 all three reached -> act 7 (marker toward Lingston); not before')
+  const rt = parseSpine(JSON.parse(JSON.stringify({ ...told, piece: 9 })))
+  ok(!!rt && rt.gifted && rt.told && rt.piece === 3, 'S6 parse keeps gifted/told, clamps piece')
+  ok(parseSpine({ v: 1, act: 6 })?.piece === 0, 'S6 an older save reads piece 0, not gifted')
+
+  // the talk: fold.1-3, gift.1-4, table.1, then the M282 chain; pay once on the way to .3, gifts once on the way to gift.1
+  const t0 = { ...freshTut(), fs: 'done' as const, mapOpen: { brightstead: 'open' as const } }
+  ok(spineFoldStart(null, t0) === null && spineFoldStart(spineAt(5), t0) === null, 'S6 no spine / not act 6: the live fold is untouched (null)')
+  ok(JSON.stringify(spineFoldStart(six, { ...t0, folded: false })) === JSON.stringify({ seg: 'fold', i: 0 }), 'S6 starts on greg.t6.fold.1')
+  let cur: SFoldCursor | null = { seg: 'fold', i: 0 }, pays = 0, gifts = 0, chained = 0, toldN = 0, homes = 0
+  let sp: Spine = six
+  const heard: string[] = [], scenesSeen: string[] = []
+  const acts = { pay: () => { pays++ }, gifts: () => { if (!sp.gifted) { gifts++; sp = giveFoldGifts(sp) } return true }, told: () => { toldN++; sp = heardFoldClose(sp) }, go: (c: SFoldCursor | null) => { cur = c }, chain: () => { chained++; cur = null }, home: () => { homes++ } }
+  for (let k = 0; k < 20 && cur; k++) { const c: SFoldCursor = cur; heard.push(sfoldId(c)); const nd = spineFoldNode(c, acts); if (nd.scene) scenesSeen.push(nd.scene); nd.options[0].pick() }
+  ok(heard.join() === FOLD_SCRIPT.join(), `S6 the fold talk walks fold.1-3, gift.1-4, table.1 (${heard.join()})`)
+  ok(pays === 1 && gifts === 1 && chained === 1, `S6 pay once, gifts once, then the M282 chain (${pays}/${gifts}/${chained})`)
+  ok(scenesSeen.join('|') === [FOLD_SCENE, GIFT_SCENE].join('|'), 'S6 the fold scene on fold.1, the gift scene on gift.1')
+  // a re-talk after the fold but before the gifts starts on fold.3 (the gifts come next), never pays again
+  ok(JSON.stringify(spineFoldStart(six, { ...t0, folded: true })) === JSON.stringify({ seg: 'fold', i: GIFT_AT - 1 }), 'S6 re-talk mid-way: fold.3 then the gifts')
+  ok(JSON.stringify(spineFoldStart(g1, { ...t0, folded: true })) === JSON.stringify({ seg: 'fold', i: TABLE_AT }), 'S6 re-talk with the grimoire owed: the table line')
+  ok(spineFoldStart(g1, { ...t0, folded: true, gifts: ['grimoire'], bag: 'owed' }) === null, 'S6 mid M282 chain: tutStart carries it')
+  ok(JSON.stringify(spineFoldStart(g1, { ...t0, folded: true, gifts: ['grimoire'], bag: 'done', bed: 'done' })) === JSON.stringify({ seg: 'close', i: 0 }), 'S6 the bed handed: the close')
+  ok(spineFoldStart(told, { ...t0, folded: true }) === null, 'S6 told: his usual talk')
+  // the close: bed.3, close (answered = told), btw.1-3 (Greg names Lingston), then home
+  cur = { seg: 'close', i: 0 }; sp = g1; const closeHeard: string[] = []
+  for (let k = 0; k < 20 && cur; k++) { const c: SFoldCursor = cur; closeHeard.push(sfoldId(c)); spineFoldNode(c, acts).options[0].pick() }
+  ok(closeHeard.join() === CLOSE_SCRIPT.join() && toldN === 1 && sp.told && homes === 1, `S6 the close walks bed.3, close, btw.1-3, then home (${closeHeard.join()})`)
+  ok(/Lingston/.test(FOLD_LINES['greg.t7.btw.2']) && !Object.values(FOLD_LINES).some(l => /ATC garden/i.test(l)), 'S6 Greg names Lingston, never "ATC garden"')
+  // the fold: 100 from what is carried, never below 0, never twice; the map lists the garden
+  const pf = spineFoldPay(t0, 250)!
+  ok(pf.grey === 150 && pf.t.folded && pf.t.garden === 'owed' && spineFoldPay(pf.t, 999) === null, 'S6 fold spends 100, never twice')
+  ok(spineFoldPay(t0, 40)!.grey === 0, 'S6 under 100: takes what is carried, never below 0')
+  ok(GARDEN_COST === FOLD_COST, 'S6 {GARDEN_COST} = FOLD_COST')
+  ok(!placesOpen(t0).has('garden') && placesOpen(pf.t).has('garden'), 'S6 the garden is listed on the map once folded (M403)')
+  // the three gifts: existing ids, given once
+  const gid = FOLD_GIFT.map(g => g.id)
+  ok(gid.includes(M70_POTIONS.id) && FOLD_GIFT.find(g => g.id === M70_POTIONS.id)!.n === 3 && M70_PACK.every(p => gid.includes(p.id)) && ALC_SET_ITEMS.length > 0 && ALC_SET_ITEMS.every(a => gid.includes(a)), 'S6 gifts = draughts (Health Salve x3) + the bundle (M70_PACK) + the alchemy basics (ALC_SET_ITEMS)')
+  ok(FOLD_GIFT.every(g => !!itemDef(g.id)?.name), 'S6 every gift id is a real item')
+  let bag = newInv(), gs = spineAt(6)
+  for (let k = 0; k < 3; k++) if (!gs.gifted) { for (const g of FOLD_GIFT) bag = give(bag, g.id, g.n).inv; gs = giveFoldGifts(gs) }
+  ok(countOf(bag, M70_POTIONS.id) === 3 && countOf(bag, ALC_SET_ITEMS[0]) === 1, 'S6 three tries, one set of gifts in the bag')
+}
+const CANON_K = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-03k.md'
+if (existsSync(CANON_K)) {
+  const md = readFileSync(CANON_K, 'utf8')
+  ok(/^\*\*SIGNED by Alex 2026-12-03/m.test(md) && /all else MAIN/.test(md), 'S6 12-03k SIGNED, MAIN')
+  for (const [id, text] of Object.entries(FOLD_LINES)) {
+    const m = md.match(new RegExp('`' + id.replace(/\./g, '\\.') + '` GREG: (.+?) \\*\\('))   // the FIRST = MAIN (btw.2's ALT comes after)
+    ok(!!m && m[1].replace('{GARDEN_COST}', String(GARDEN_COST)) === text, `S6 ${id} word for word`)
+  }
+  ok(md.includes(`[SCENE: ${FOLD_SCENE}]`) && md.includes(`[SCENE: ${GIFT_SCENE}] `), 'S6 the fold + gift scenes word for word')
+  ok(/Lamps Out is CUT/.test(md), 'S6 ruling: Lamps Out cut (gifts at the fold)')
+} else console.log('SKIP (S6): athernyx canon not on this machine')
 
 console.log(fails ? `${fails}/${n} FAILED` : `spine: ${n} passed`)
 process.exit(fails ? 1 : 0)
