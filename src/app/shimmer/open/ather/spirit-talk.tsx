@@ -25,7 +25,7 @@ import { FURNITURE } from './furniture'
 import { SHEET_LABEL } from './spirit-sheet'
 import { secondFormView, SECOND_FORM_UI, ELEMENT_LABEL, recStatOf } from './second-form-view'   // M201: the second-form stat bar
 import { settleForm, mealsOf, mealCounts, mealLean, BAR_SLOTS, MEALS_FOR_FORM, MEAL_UI } from './infusions'   // M204: spiced meals fill her bar; she evolves
-import { feedDish, dishOf, bondOf, bondToday, SPIRIT_DISH_IDS, DISH_UI } from './spirit-dishes'   // M234 s2: every hearth dish feeds her (steep + bond)
+import { feedDish, dishOf, bondOf, bondFrac, bondToday, SPIRIT_DISH_IDS, DISH_UI } from './spirit-dishes'   // M234 s2: every hearth dish feeds her (steep + bond)
 import { gameDay } from './spirit-seeds'
 import { countOf } from '../shared/inventory'
 import { useBook, getPots, setPots } from './spirit-panels'
@@ -166,9 +166,18 @@ export function SpiritPanel({ sp, id, phone, onClose }: { sp: Parameters<typeof 
             </div>
           </div>
         )}
-        {/* M234 s2: her BOND from dishes (capped per game day; spirit-dishes.ts). Plain UI label, for @lark. */}
+        {/* M234 s2 -> M418: her BOND meter, the stored bond (spirit-dishes.ts, 0..BOND_MAX, meals under the day cap) as a fill.
+            Words = lark 12-04c Part C MAIN (UNSIGNED): label, hover tip, hint. No number on the face (the tip states none). */}
         {id && pot && (
-          <div data-bond={bond} data-bond-today={today} className="mb-2 text-center text-[12px] font-bold tabular-nums" style={{ color: H.inkSoft }}>{DISH_UI.bondLine(bond, today)}</div>
+          <div data-bond={bond} data-bond-today={today} data-bond-frac={bondFrac(pot).toFixed(4)} title={DISH_UI.bondTip} className="mb-2">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span data-bond-label className="text-[13px] font-bold" style={{ color: H.inkSoft }}>{DISH_UI.bond}</span>
+              <div data-bond-meter style={{ flex: 1, height: 8, borderRadius: 4, background: 'rgba(58,39,22,.12)', overflow: 'hidden' }}>
+                <div data-bond-fill style={{ width: `${(bondFrac(pot) * 100).toFixed(2)}%`, height: '100%', background: '#c0392b', transition: 'width .4s' }} />
+              </div>
+            </div>
+            <div data-bond-hint className="mt-0.5 text-[11px]" style={{ color: H.inkFaint }}>{DISH_UI.bondHint}</div>
+          </div>
         )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
           {look && <SpiritAvatar sp={sp} look={look} size={phone ? 124 : 132} meals={meals} id={id} />}

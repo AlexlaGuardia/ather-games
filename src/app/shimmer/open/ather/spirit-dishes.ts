@@ -57,6 +57,8 @@ export const SPIRIT_DISH_IDS: readonly string[] = [...Object.keys(GRILLED), ...P
 /** M244: her lifetime meals eaten (Pot.mealsEaten; unset or bad = 0). Hidden: a future awakening feat's condition. */
 export const mealsEatenOf = (p: Pot | undefined) => Math.max(0, Math.floor(Number(p?.mealsEaten) || 0))
 export const bondOf = (p: Pot | undefined) => Math.max(0, Math.min(BOND_MAX, Math.floor(Number(p?.bond) || 0)))
+/** M418: how full her bond meter is (0..1), her stored bond over the hidden stat's ceiling */
+export const bondFrac = (p: Pot | undefined) => bondOf(p) / BOND_MAX
 /** bond already gained today (a pot last fed on another day = 0) */
 export const bondToday = (p: Pot | undefined, day: number) => (p && p.bondDay === day ? Math.max(0, Math.floor(Number(p.bondToday) || 0)) : 0)
 /** bond she can still gain today */
@@ -94,6 +96,9 @@ export function handFeedOf(held: string | null | undefined, aimed: { kind: strin
 export const DISH_UI = {
   bond: 'Bond',
   bondLine: (n: number, today: number) => `Bond ${n} · today ${today}/${BOND_DAY_CAP}`,
+  /** M418: the bond meter on her info panel, lark 12-04c Part C MAIN (athernyx c0c69d0, UNSIGNED, built on MAIN) */
+  bondTip: 'Fills as you feed her. A good meal adds a little, up to a limit each day.',
+  bondHint: 'Fills a little with every meal.',
   fed: (dish: string, bond: number, steep: string) => `${dish}${steep ? ` · ${steep}` : ''}${bond > 0 ? ` · bond +${bond}` : ''}`,
   full: 'She has had her fill today.',
   /** M240: the E prompt with a dish in hand, aimed at her */
