@@ -53,7 +53,7 @@ export function WaypointPicker({ labelStyle }: { labelStyle: React.CSSProperties
     <div data-waypoints style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
       <div style={labelStyle}>Waypoints <span style={{ opacity: 0.7 }}>{s.list.length} / {MAX_WAYPOINTS}</span></div>
       {naming !== null && cur ? (
-        <input data-waypoint-name autoFocus value={naming} maxLength={WAYPOINT_NAME_MAX} onChange={e => setNaming(e.target.value)}
+        <input data-waypoint-name autoFocus onFocus={e => e.currentTarget.select()} value={naming} maxLength={WAYPOINT_NAME_MAX} onChange={e => setNaming(e.target.value)}
           onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') setNaming(null) }}
           style={{ font: 'inherit', fontSize: 12, padding: '4px 6px', borderRadius: 6, border: `1px solid ${H.rule}`, background: '#fffaf0', color: H.ink }} />
       ) : (

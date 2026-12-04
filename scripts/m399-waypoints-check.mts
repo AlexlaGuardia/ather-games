@@ -71,7 +71,7 @@ for (const leg of ['', '?athercret=1']) {
     ok(!!w && Number.isFinite(w.x) && Number.isFinite(w.z), `saved under the keeper key (${JSON.stringify(w)})`)
     // 3
     await p.click(`${PANEL} [data-waypoint-rename]`); await wait(300)
-    await p.click(`${PANEL} [data-waypoint-name]`, { clickCount: 3 })
+    ok(await p.evaluate(() => { const e = document.activeElement as HTMLInputElement | null; return !!e?.matches('[data-waypoint-name]') && e.selectionStart === 0 && e.selectionEnd === e.value.length }), 'Rename opens the name field focused, its name selected (typing replaces it)')
     await p.keyboard.type(NAME); await p.keyboard.press('Enter'); await wait(500)
     const o2 = await options()
     ok(!!(await p.$(BOX)), 'typing the name did not close the map or move the keeper (keys stay in the box)')
