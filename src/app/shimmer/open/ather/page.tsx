@@ -2704,7 +2704,6 @@ function AtherSliceGame() {
         </FogCull>}
         {panel?.kind === 'hall' && ww && (() => { const a = attendantSpots()[panel.i]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(panel.i)} line={hallHello(spine, panel.i)} /> })()}
         {panel?.kind === 'wend7' && ww && wend7Node && (() => { const a = attendantSpots()[WEND]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(WEND)} line={wend7Node.line} scene={wend7Node.scene} /> })()}   {/* BETA M402 s7 */}
-        {wendSaid && panel?.kind !== 'wend7' && panel?.kind !== 'hall' && ww && (() => { const a = attendantSpots()[WEND]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(WEND)} line={wendSaid} /> })()}   {/* BETA M402 s7b */}
         {terrain && (
           <CombatLayer spirits={spiritFight} T={fightTerrain!} roofs={roofs} onRoofFell={onRoofFell} nests={lostNests} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
             groundAt={ww ? (x: number, z: number) => biomeGround(ww.biomeAt(x, z)) : undefined}
@@ -2809,7 +2808,7 @@ function AtherSliceGame() {
       {panel?.kind === 'dash' && <DashPanel onClose={() => setPanel(null)} />}{/* M233 s2 */}
       {panel?.kind === 'clash' && <ClashPanel tier={panel.tier} tent={panel.tent} ledger={ledger} setLedger={setLedger} onClose={() => setPanel(null)} />}{/* M233 s3 */}
       {panel?.kind === 'seedpick' && <SeedPickPanel bag={panel.bag} onClose={() => setPanel(null)} onPick={pickGregSeed} />}   {/* M282 s3 */}
-      {panel?.kind === 'exchange' && <ExchangeHallPanel ledger={ledger} setLedger={setLedger} startTab={panel.tab} onClose={() => setPanel(null)} />}
+      {panel?.kind === 'exchange' && <ExchangeHallPanel ledger={ledger} setLedger={setLedger} startTab={panel.tab} onClose={() => setPanel(null)} say={wendSaid ? { name: counterName(WEND), line: wendSaid } : null} />}
       {panel?.kind === 'shop' && <ShopPanel id={panel.id} ledger={ledger} setLedger={setLedger} onClose={() => setPanel(null)} isTouch={isTouch} />}   {/* M114 s2: a Shop zone */}
       {panel?.kind === 'brew' && <BrewingPanel station={panel.station} onClose={() => setPanel(null)} />}
       {panel?.kind === 'chordstone' && <ChordstonePanel cluster={cl} onClose={() => setPanel(null)} />}   {/* M188 s2 */}

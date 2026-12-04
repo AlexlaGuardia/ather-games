@@ -1,6 +1,6 @@
 // BETA M402 s7b on prod, desktop 1280x800 (EDESK, non-owner: renders the Wilds; tools/edesk-check.sh): WEND'S FIRST-SALE LINE.
 // The Exchange fires a 'sale closed' event once per sale (ather/exchange-sale.ts); under ?spine=1 (act 7) the keeper's FIRST sale
-// plays wend.t7.sale over Wend's counter, once (the spine keeps `sold`). NOTHING IS SAVED to the server: every non-GET is answered
+// plays wend.t7.sale ('Wend: ...' at the top of the Exchange panel), once (the spine keeps `sold`). NOTHING IS SAVED to the server: every non-GET is answered
 // locally, and /api/exchange is answered by a stand-in shaped like the server's (a signed-in book; a sell placed = filled at once,
 // as a sell under the clerks' standing buy is on prod, m228b-market-check B7). Two seeded throwaway keepers (anonymous keys):
 //   A ?spine=1, spine act 7 FINISHED (Wend's greeting done), not sold: the Wilds at Wend -> E -> 'Current offers' -> Exchange ->
@@ -89,7 +89,8 @@ async function keeper(spineQ: '1' | '0', tag: string) {
     await click('[data-x-place]'); await sleep(1500)
     return p.evaluate(() => document.querySelector('[data-x-msg]')?.textContent ?? '')
   }
-  return { p, S, bubble, shot, sell }
+  const said = () => p.evaluate(() => document.querySelector('[data-x-say]')?.textContent ?? null) as Promise<string | null>
+  return { p, S, bubble, said, shot, sell }
 }
 
 try {
@@ -98,14 +99,14 @@ try {
   ok((await a.S('state'))?.done === true && (await a.S('state'))?.sold === false, `A seeded: spine finished, not sold (${JSON.stringify(await a.S('state'))?.slice(0, 50)})`)
   const m1 = await a.sell()
   ok(/traded at once/.test(m1), `A first sale traded (${m1})`)
-  const heard = await poll(async () => (await a.bubble()) === SALE, 6000)
-  ok(heard, `A first sale: Wend says wend.t7.sale word for word (${await a.bubble()})`)
+  const heard = await poll(async () => (await a.said()) === `Wend: ${SALE}`, 6000)
+  ok(heard, `A first sale: Wend says wend.t7.sale word for word, over the Exchange (${await a.said()})`)
   await a.shot('a-first-sale.png')
   ok((await a.S('state'))?.sold === true, 'A the spine keeps it heard (sold)')
-  ok(await poll(async () => (await a.bubble()) === null, 12000), 'A the line goes after a few seconds')
+  ok(await poll(async () => (await a.said()) === null, 12000), 'A the line goes after a few seconds')
   const m2 = await a.sell()
   ok(/traded at once/.test(m2), `A second sale traded (${m2})`)
-  let again = false; for (let t = 0; t < 4000; t += 400) { if ((await a.bubble()) === SALE) again = true; await sleep(400) }
+  let again = false; for (let t = 0; t < 4000; t += 400) { if ((await a.said()) !== null) again = true; await sleep(400) }
   ok(!again && (await a.p.evaluate(() => (window as any).__sales)) === 2, 'A second sale: no line (2 sales placed)')
   await a.shot('b-second-sale.png')
   await a.p.browserContext().close()
@@ -114,7 +115,7 @@ try {
   ok(!(await b.S('state')), 'B flag off: no spine read')
   const m3 = await b.sell()
   ok(/traded at once/.test(m3), `B a sale traded (${m3})`)
-  let said = false; for (let t = 0; t < 5000; t += 400) { if ((await b.bubble()) === SALE) said = true; await sleep(400) }
+  let said = false; for (let t = 0; t < 5000; t += 400) { if ((await b.said()) !== null) said = true; await sleep(400) }
   ok(!said, 'B flag off: no line')
   await b.shot('c-noflag-sale.png')
   ok(errs.length === 0, `0 page errors (${errs.slice(0, 3).join(' | ')})`)

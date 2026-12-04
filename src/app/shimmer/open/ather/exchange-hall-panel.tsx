@@ -25,7 +25,9 @@ interface Market { item: string; guide: number | null; stats: Stats | null }
 /** the shop key the Co.'s standing decor stock is sold under (furniture.ts › sold.at) */
 export const CO_STOCK_AT = 'lingston'
 
-export function ExchangeHallPanel({ ledger, setLedger, onClose, startTab = 'offers' }: { ledger: Ledger; setLedger: (l: Ledger) => void; onClose: () => void; startTab?: Tab }) {
+export function ExchangeHallPanel({ ledger, setLedger, onClose, startTab = 'offers', say = null }: { ledger: Ledger; setLedger: (l: Ledger) => void; onClose: () => void; startTab?: Tab
+  /** BETA M402 s7b: a line the attendant says over the counter (the spine's first-sale line); null = nothing shown */
+  say?: { name: string; line: string } | null }) {
   const inv = useInv()
   const [tab, setTab] = useState<Tab>(startTab)
   const [book, setBook] = useState<BookRow[] | null>(null), [signedIn, setSignedIn] = useState(false)
@@ -123,6 +125,7 @@ export function ExchangeHallPanel({ ledger, setLedger, onClose, startTab = 'offe
     <HearthFrame title="The Grand Exchange" maxWidth={460} onClose={onClose} fixed dataPanel="exchange"
       head={<div style={{ display: 'flex', gap: 6, padding: '22px 14px 6px' }}>{tabBtn('offers', 'Current offers')}{tabBtn('search', 'Search')}{tabBtn('mine', 'Your orders')}{tabBtn('claim', claimRows.length ? `Claim (${claimRows.length})` : 'Claim')}</div>}>
       <div style={{ padding: '6px 14px 14px', fontSize: 13, color: H.ink }}>
+        {say && <div data-x-say style={{ marginBottom: 8, padding: '7px 10px', borderRadius: 6, background: H.paperHi, border: `1px solid ${H.rule}` }}><b>{say.name}</b>: {say.line}</div>}
         {tab === 'search' && (
           <div style={{ marginBottom: 8 }}>
             <input data-x-search onKeyDown={e => e.stopPropagation()} value={q} placeholder="Item name" onChange={e => { setQ(e.target.value); setItem(null) }}

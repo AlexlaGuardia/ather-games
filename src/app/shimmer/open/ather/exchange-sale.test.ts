@@ -61,6 +61,7 @@ ok(said.length === 0, 'P no flag: a sale says nothing')
 off2()
 const page = readFileSync(new URL('./page.tsx', import.meta.url), 'utf8')
 ok(/onSale\(\(\) => \{ const r = wendSale\(getSpine\(\)\); if \(!r\) return; putSpine\(r\.spine\)/.test(page), 'P the page plays it from getSpine() and saves the spine')
+ok(/say=\{wendSaid \? \{ name: counterName\(WEND\), line: wendSaid \} : null\}/.test(page), 'P the line shows inside the Exchange panel (the 3D bubble sits under its backdrop)')
 
 console.log(`exchange-sale: ${n - fails}/${n}${fails ? ` (${fails} FAILED)` : ' ok'}`)
 process.exit(fails ? 1 : 0)
