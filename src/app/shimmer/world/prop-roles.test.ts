@@ -75,7 +75,7 @@ ok(/data-testid="poi-ref"/.test(pm) && /KIND_ROLE\[c\.hand\.k\]/.test(pm), 'buil
   const tt = nyxTestCardTable(5, 6); ok(!!tt && tt.k === CARD_TABLE_KIND && propPois([tt])[0]?.open === MAGII_DEED, '?nyxtestcards makes one card table')
   ok(/deed === MAGII_DEED && <CardTableView onClose=\{\(\) => setDeed\(null\)\} \/>/.test(page), 'page: the cards deed opens the card table view')
   const v = rd('../open/continent/card-table-view.tsx')
-  ok(/<iframe[^>]*src="\/magii"/.test(v) && /data-testid="card-table-leave"/.test(v) && /Escape/.test(v), 'the view frames /magii, with Leave and Esc') }
+  ok(/<iframe[^>]*src="\/magi"/.test(v) && /data-testid="card-table-leave"/.test(v) && /Escape/.test(v), 'the view frames /magi (M368 s2 renamed /magii), with Leave and Esc') }
 
 if (fails) { console.log(`\n${fails} FAILED`); process.exit(1) }
 console.log('\nALL PASS')
