@@ -8,11 +8,11 @@ import { FX_PRESETS } from './fx-pool-core'
 import { benchMoves } from '../../dev/editors/moves-bench/move-list'
 import { KEEPER_MOVES } from '../../play3d/keeper-moves'
 import SAVED_JSON from './move-fx.json'
-import { moveArea, shapeRadius } from './move-fx'
-import { cleanShape, domeAlpha, domeBlinds, domeHides, puffSeat, ringAt, shapeLife, shapeStart, DOME_BLIND_SECS, DOME_MAX_PUFFS, DOME_MIN_PUFFS, SHAPE_DEFAULTS, SHAPE_PARAMS, type DomeShape, type RingShape } from './move-shape-core'
+import { moveArea, shapeRadius, keeperShapeAt } from './move-fx'
+import { castForMove } from '../../play3d/cast'
+import { cleanShape, domeAlpha, inDome, puffSeat, ringAt, shapeKindsFor, shapeLife, shapeStart, DOME_MAX_PUFFS, DOME_MIN_PUFFS, SHAPE_DEFAULTS, SHAPE_PARAMS, type DomeShape, type RingShape } from './move-shape-core'
 import { ALL_MOVES } from '../../engine/moves'
 import { stateAoe } from '../../engine/arena-moves'
-import { emptyBag, hasStatus } from '../../engine/statuses'
 
 let pass = 0
 const fails: string[] = []
@@ -98,10 +98,11 @@ ok(so.some(o => o.id === 'move-static-burst-cast' && o.status === 'needed'), 'so
 
 // ── M409: SHAPE LAYERS ──
 {
-  // a no-shape entry is unchanged: every saved entry today has no shape, and cleaning one never invents a shape
+  // a no-shape entry is unchanged: cleaning one never invents a shape (M409 s2: the two keeper clouds are the only saved shapes)
   for (const [k, raw] of Object.entries(SAVED_JSON as Record<string, Record<string, unknown>>)) {
-    const c = cleanEntry(raw)
-    ok(!('shape' in c), `${k}: no saved shape -> no shape key`)
+    const c = cleanEntry(raw, k)
+    ok(('shape' in raw) === ('shape' in c), `${k}: a saved shape kept, no saved shape -> no shape key`)
+    if (!('shape' in raw)) ok(['keeper:monsoon-veil', 'keeper:hush'].every(x => x !== k), `${k}: no shape`)
     ok(JSON.stringify(cleanEntry(JSON.parse(JSON.stringify(c)))) === JSON.stringify(c), `${k}: re-clean is identical (no drift)`)
     ok(JSON.stringify(savedMoveFx(k)) === JSON.stringify(c), `${k}: the game reads it exactly as before`)
   }
@@ -142,16 +143,36 @@ ok(so.some(o => o.id === 'move-static-burst-cast' && o.status === 'needed'), 'so
   const expanding = Object.values(ALL_MOVES).filter(m => m.state === 'expanding')
   ok(expanding.length > 0 && expanding.every(m => moveArea(`spirit:${m.id}`) === stateAoe('expanding') && stateAoe('expanding') > 0), `expanding spirit moves have the arena area (${expanding.map(m => m.id).join(',')})`)
   ok(Object.values(ALL_MOVES).filter(m => m.state !== 'expanding').every(m => moveArea(`spirit:${m.id}`) === null), 'no other spirit state has an area')
-  ok(moveArea('keeper:static-burst') === null && moveArea('spirit:nope') === null, 'keeper / unknown: no area read here')
+  ok(moveArea('keeper:static-burst') === null && moveArea('spirit:nope') === null && moveArea('keeper:nope') === null, 'a keeper bolt / unknown: no area')
   ok(shapeRadius(`spirit:${expanding[0].id}~2`, R) === stateAoe('expanding'), 'a ring on an area move plays the area radius (variants too)')
-  ok(shapeRadius('spirit:mana_shard', R) === R.radius && shapeRadius(`spirit:${expanding[0].id}`, D) === D.radius, 'no area / a dome: its own knob')
-  // the dome hook (Hush's hide rule + blinded)
-  const dm = [{ x: 0, z: 0, radius: 3, until: 10_000 }]
-  ok(domeHides(dm, 5000, 1, 0, 6, 0) && !domeHides(dm, 5000, 1, 0, -1, 0), 'inside hidden from outside, not from inside')
-  ok(!domeHides(dm, 11_000, 1, 0, 6, 0), 'a gone dome hides nothing')
-  const bl = domeBlinds(emptyBag(), dm, [{ id: 'mob', x: 1, z: 1, hostile: true }, { id: 'ally', x: 0, z: 0, hostile: false }, { id: 'far', x: 9, z: 0, hostile: true }], 5000)
-  ok(bl.blinded.join() === 'mob' && hasStatus(bl.bag, 'mob', 'blinded', 5500) && !hasStatus(bl.bag, 'ally', 'blinded', 5500) && !hasStatus(bl.bag, 'far', 'blinded', 5500), 'hostiles inside get blinded, allies and outsiders do not')
-  ok(!hasStatus(bl.bag, 'mob', 'blinded', 5000 + DOME_BLIND_SECS * 1000 + 1), 'blind lapses after it walks out')
+  ok(shapeRadius('spirit:mana_shard', R) === R.radius && shapeRadius('keeper:static-burst', D) === D.radius, 'no area: its own knob')
+  // ── M409 s2 (Alex 12-04): spirits = RING ONLY (a spirit move never hinders the player); the CLOUD is the keeper's ──
+  ok(shapeKindsFor('spirit:mana_shard').join() === 'ring' && shapeKindsFor('spirit:mana_shard~3').join() === 'ring', 'a spirit move (and its variants) may carry the ring only')
+  ok(shapeKindsFor('keeper:monsoon-veil').join() === 'ring,dome', 'a keeper move may carry ring or cloud')
+  const sCloud = cleanEntry({ base: 'puff', shape: { kind: 'dome', radius: 4 } }, `spirit:${expanding[0].id}`)
+  ok(!('shape' in sCloud), 'a cloud on a spirit entry is dropped by the cleaner')
+  ok(cleanEntry({ base: 'puff', shape: { kind: 'ring' } }, 'spirit:mana_shard').shape?.kind === 'ring', 'a ring on a spirit entry is kept')
+  const mv = cleanMoves({ 'spirit:mana_shard': { base: 'puff', shape: { kind: 'dome' } }, 'keeper:monsoon-veil': { base: 'puff', shape: { kind: 'dome', density: 99, opacity: 7, duration: 0 } } })
+  ok(!('shape' in mv['spirit:mana_shard']), 'the moves file: a saved spirit cloud is stripped on read (the game never plays one)')
+  const kc = mv['keeper:monsoon-veil'].shape as DomeShape
+  ok(kc?.kind === 'dome' && kc.density === DOME_MAX_PUFFS && kc.opacity === 1 && kc.duration === 0.5, 'a keeper cloud is saved, clamped to its declared bounds')
+  ok(copySettings(cleanEntry({ base: 'puff', shape: { kind: 'dome' } }, 'keeper:hush'), cleanEntry({ base: 'puff' }), 'spirit:mana_shard').shape === undefined, 'copying a keeper cloud onto a spirit move leaves the cloud behind')
+  ok(copySettings(cleanEntry({ base: 'puff', shape: { kind: 'dome' } }, 'keeper:hush'), cleanEntry({ base: 'puff' }), 'keeper:monsoon-veil').shape?.kind === 'dome', 'keeper to keeper: the cloud copies')
+  // the cloud dome is sized to the keeper's existing HIDE zone (cast.ts areaSize, read, never changed here)
+  for (const id of ['monsoon-veil', 'hush']) {
+    const sp = castForMove(id)
+    ok(sp.hides && sp.areaSize > 0 && moveArea(`keeper:${id}`) === sp.areaSize, `${id}: area = its hide zone (${sp.areaSize} m)`)
+    ok(shapeRadius(`keeper:${id}`, D) === sp.areaSize && shapeRadius(`keeper:${id}`, R) === sp.areaSize, `${id}: dome + ring play at the hide radius, not the knob`)
+  }
+  ok(moveArea('keeper:monsoon-veil') === 7 && moveArea('keeper:hush') === 5, 'Monsoon Veil 7 m, Hush 5 m (M406 s2 numbers)')
+  for (const id of ['monsoon-veil', 'hush']) ok(savedMoveFx(`keeper:${id}`)?.shape?.kind === 'dome', `${id}: the game reads a saved cloud dome`)
+  ok(Object.keys(SAVED_JSON).filter(k => k.startsWith('spirit:')).every(k => savedMoveFx(k)?.shape?.kind !== 'dome'), 'no saved spirit move carries a cloud')
+  // where it stands: the aim point on the ground (flattened forward, castRange out from the feet)
+  const at = keeperShapeAt('monsoon-veil', { x: 1, z: 2 }, { x: 0, z: -3 }, 10)
+  ok(Math.abs(at.x - 1) < 1e-9 && Math.abs(at.z - (2 - castForMove('monsoon-veil').castRange)) < 1e-9 && at.y === 10, 'keeper shape at castRange down the flattened aim, on the feet')
+  const flat = keeperShapeAt('hush', { x: 4, z: 4 }, { x: 0, z: 0 }, 0)
+  ok(flat.x === 4 && flat.z === 4, 'a straight-down look: at the feet')
+  ok(inDome({ x: 0, z: 0, radius: 3 }, 1, 2) && !inDome({ x: 0, z: 0, radius: 3 }, 3, 1), 'inDome (the bench hide preview)')
 }
 
 console.log(fails.length ? `❌ ${pass} passed, ${fails.length} FAILED` : `✅ ${pass} passed`)

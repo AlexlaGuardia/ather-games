@@ -1,21 +1,22 @@
-// BETA M409 s1 (sprites, 2026-12-03): SPIRIT MOVE SHAPE LAYERS, pure half (no three, no react: tsx tests it, the save route cleans
-// with it). Alex 12-03: particles alone do not give spirit moves enough room; TWO shapes, no more:
+// BETA M409 s1 (sprites, 2026-12-03): MOVE SHAPE LAYERS, pure half (no three, no react: tsx tests it, the save route cleans
+// with it). Alex 12-03: particles alone do not give moves enough room; TWO shapes, no more:
 //  · RING  (shockwave): a flat glowing ring that grows from the impact point to `radius` over `grow` s, `thickness` wide, a bright
 //          rim, fading out. `afterBeam` = it starts where the beam lands (on the target, `delay` s in). Where the move has an AREA in
-//          the engine (arena-moves stateAoe), THAT number is the radius (move-fx.ts shapeRadius): the ring is the hit area.
+//          the engine, THAT number is the radius (move-fx.ts shapeRadius): the ring is the hit area.
 //  · DOME  (cloud): 8-12 soft billboard puffs in a dome, `radius`, lingering `duration` s, `churn` speed, `density` (puff count),
-//          colour. Gameplay hook (domeHides / domeBlinds below) = the keeper's Hush/Monsoon Veil hide rule + the existing
-//          `blinded` status (engine/statuses.ts), reused, no new system. Wired to NO live move yet: no spirit move's design restricts
-//          vision (M409 report), so the hook ships behind the shape and the bench preview.
+//          colour. A LOOK only: the gameplay behind it is the keeper cast's own (play3d/cast.ts `hides`, Hush / Monsoon Veil).
+// ★ M409 s2 (Alex 12-04: "the cloud was for the keeper ... keep the spirits from having moves that would hinder the player in a
+//   fight"): SPIRIT moves take the RING only, never a cloud (shapeKindsFor); KEEPER moves take either. No spirit move hides or blinds.
 // Every knob is DECLARED (SHAPE_PARAMS) so the Move Workbench generates its sliders, like FX_PARAMS. A move entry with no `shape`
 // plays exactly what it did before.
-import { applyStatus, type StatusBag } from '../../engine/statuses'
 
 export const SHAPE_KINDS = ['ring', 'dome'] as const
 export type ShapeKind = typeof SHAPE_KINDS[number]
 export interface RingShape { kind: 'ring'; radius: number; grow: number; thickness: number; color: string; rim: number; fade: number; afterBeam: boolean; delay: number }
 export interface DomeShape { kind: 'dome'; radius: number; duration: number; churn: number; density: number; color: string; opacity: number }
 export type MoveShape = RingShape | DomeShape
+/** the shapes a move key may carry: `spirit:` = ring only (a spirit move never hinders the player: no cloud); `keeper:` = both */
+export const shapeKindsFor = (key: string): readonly ShapeKind[] => key.startsWith('spirit:') ? ['ring'] : SHAPE_KINDS
 
 type NumSpec = { key: string; kind: 'num' | 'int'; min: number; max: number; step: number; label: string }
 type ColSpec = { key: 'color'; kind: 'color'; label: string }
@@ -53,10 +54,12 @@ export const SHAPE_DEFAULTS: Readonly<{ ring: RingShape; dome: DomeShape }> = {
 const HEX = /^#[0-9a-f]{6}$/i
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 /** untrusted -> an in-bounds shape, or undefined (no shape = the move plays as before). A bad field keeps its default. */
-export function cleanShape(raw: unknown): MoveShape | undefined {
+/** `key` (a move key) narrows the kinds to shapeKindsFor(key): a cloud on a spirit move is dropped. */
+export function cleanShape(raw: unknown, key?: string): MoveShape | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
   const r = raw as Record<string, unknown>
   if (r.kind !== 'ring' && r.kind !== 'dome') return undefined
+  if (key !== undefined && !shapeKindsFor(key).includes(r.kind)) return undefined
   const out = { ...SHAPE_DEFAULTS[r.kind] } as unknown as Record<string, unknown>
   for (const s of SHAPE_PARAMS[r.kind]) {
     const v = r[s.key]
@@ -97,23 +100,6 @@ export function puffSeat(i: number, n: number): [number, number, number] {
   return [Math.cos(a) * rr * 0.8, Math.sin(el) * 0.85, Math.sin(a) * rr * 0.8]
 }
 
-// ── the CLOUD DOME gameplay hook (pure; reuse of the Hush / Monsoon Veil hide rule + engine/statuses `blinded`) ──────────────
-export interface Dome { x: number; z: number; radius: number; until: number }
+// ── where a dome stands (the bench's preview of the keeper hide: cast.ts owns the real rule) ──────────────────────────────
+export interface Dome { x: number; z: number; radius: number }
 export const inDome = (d: Dome, x: number, z: number): boolean => (x - d.x) ** 2 + (z - d.z) ** 2 <= d.radius * d.radius
-/** Hush's rule: a spirit / ally INSIDE a live dome cannot be targeted by a hostile OUTSIDE it (both inside = they see each other). */
-export function domeHides(domes: readonly Dome[], now: number, tx: number, tz: number, ax: number, az: number): boolean {
-  for (const d of domes) if (d.until > now && inDome(d, tx, tz) && !inDome(d, ax, az)) return true
-  return false
-}
-/** how long a hostile stays blinded after it leaves the cloud (a zone status: re-laid each tick while inside, so it walks out of it) */
-export const DOME_BLIND_SECS = 1
-/** every HOSTILE mob inside a live dome gets the existing `blinded` status (zone rule: no hard-lock window, it can walk out).
- *  Returns the new bag (statuses.ts is immutable) and the ids it blinded this tick. `now` is ms, like the bag. */
-export function domeBlinds(bag: StatusBag, domes: readonly Dome[], mobs: readonly { id: string; x: number; z: number; hostile: boolean }[], now: number): { bag: StatusBag; blinded: string[] } {
-  const blinded: string[] = []
-  for (const m of mobs) {
-    if (!m.hostile) continue
-    if (domes.some(d => d.until > now && inDome(d, m.x, m.z))) { bag = applyStatus(bag, m.id, 'blinded', DOME_BLIND_SECS, now, { zone: true }); blinded.push(m.id) }
-  }
-  return { bag, blinded }
-}

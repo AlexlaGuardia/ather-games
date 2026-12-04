@@ -16,7 +16,7 @@ import { EYE_STAND } from '../../../open/shared/locomotion'
 import { FxPool } from '../../../open/shared/fx-pool'
 import { FX_PARAMS, FX_PRESETS, FX_CAP, parsePreset, type FxPreset } from '../../../open/shared/fx-pool-core'
 import { baseKeyOf, cleanEntry, copySettings, defaultEntry, moveArea, shapeRadius, MOVE_SHARED, MOVE_STATUS, variantKeyFor, type MoveFxEntry, type MoveStatus } from '../../../open/shared/move-fx'
-import { cleanShape, domeHides, SHAPE_DEFAULTS, SHAPE_KINDS, SHAPE_PARAMS, type MoveShape, type ShapeKind } from '../../../open/shared/move-shape-core'
+import { cleanShape, inDome, shapeKindsFor, SHAPE_DEFAULTS, SHAPE_PARAMS, type MoveShape, type ShapeKind } from '../../../open/shared/move-shape-core'
 import { ShapeLayer } from '../../../open/shared/move-shape'
 import { flashAt, HIT_FEEL, MOVE_HIT_PARAMS, shakeAt, StopClocks, type HitFeel } from '../../../open/shared/hit-feel'
 import { levelOf } from '../cost-meter'
@@ -109,7 +109,7 @@ function FxDriver({ entry, clock, loop, low, gen, cost }: {
 
 /** M409: plays the entry's SHAPE layer (ring / dome) on the bench floor, fired at EPOCH like the burst so the timeline scrubs it.
  *  A ring 'after beam' lands on the target dummy; otherwise it (and a dome) sits under where the burst plays. The dummy turns
- *  see-through while a live dome hides it from the caster (move-shape-core domeHides: the hook's preview). */
+ *  see-through while a live dome holds it and not the caster (a preview of the keeper hide, Hush's rule; cast.ts owns the real one). */
 function ShapeDriver({ entry, sel, clock, gen, target }: {
   entry: React.MutableRefObject<MoveFxEntry>; sel: React.MutableRefObject<string>; clock: React.MutableRefObject<AnimClock>
   gen: React.MutableRefObject<number>; target: React.MutableRefObject<THREE.Mesh | null>
@@ -134,7 +134,8 @@ function ShapeDriver({ entry, sel, clock, gen, target }: {
     const m = target.current
     if (sh?.kind === 'dome') {
       const p = AT_POS[e.at], r = shapeRadius(sel.current, sh)
-      hidden = domeHides([{ x: p[0], z: p[2], radius: r, until: sh.duration }], t, AT_POS.target[0], AT_POS.target[2], 0, 0)
+      const d = { x: p[0], z: p[2], radius: r }
+      hidden = t >= 0 && t <= sh.duration && inDome(d, AT_POS.target[0], AT_POS.target[2]) && !inDome(d, 0, 0)
     }
     if (m) { const mat = m.material as THREE.MeshStandardMaterial; if (!mat.transparent) { mat.transparent = true; mat.needsUpdate = true } mat.opacity = hidden ? 0.25 : 1 }
     w.__moveBench = { ...w.__moveBench, shape: sh ? { kind: sh.kind, radius: shapeRadius(sel.current, sh), area: moveArea(sel.current), hidden, ring: layer.ring.visible, dome: layer.dome.visible, puffs: layer.dome.count } : null }
@@ -227,23 +228,23 @@ function HitKnobs({ d, set }: { d: MoveFxEntry; set: (d: MoveFxEntry) => void })
 }
 
 /** M409: the SHAPE layer group, generated from move-shape-core SHAPE_PARAMS. none = the move plays its particles only (as before).
- *  A RING on a move with an engine AREA shows its radius locked to that number (the ring is the hit area). */
-function ShapeKnobs({ d, set, area }: { d: MoveFxEntry; set: (d: MoveFxEntry) => void; area: number | null }) {
+ *  On a move with an engine AREA its radius shows locked to that number (a ring = the hit area, a keeper cloud = its hide zone). */
+function ShapeKnobs({ d, set, area, moveKey }: { d: MoveFxEntry; set: (d: MoveFxEntry) => void; area: number | null; moveKey: string }) {
   const sh = d.shape, o = sh as unknown as Record<string, unknown> | undefined
   const setKind = (k: string) => { const n = { ...d }; if (k === 'ring' || k === 'dome') n.shape = { ...SHAPE_DEFAULTS[k as ShapeKind] }; else delete n.shape; set(n) }
-  const setK = (k: string, v: unknown) => set({ ...d, shape: cleanShape({ ...sh, [k]: v }) as MoveShape })
+  const setK = (k: string, v: unknown) => set({ ...d, shape: cleanShape({ ...sh, [k]: v }, moveKey) as MoveShape })
   return (
     <div data-shape-group style={{ display: 'grid', gap: 6 }}>
       <label style={{ fontSize: 11, color: '#e8b04a' }}>shape layer{' '}
         <select data-knob="shape.kind" style={ui} value={sh?.kind ?? ''} onChange={e => setKind(e.target.value)}>
-          <option value="">none (particles only)</option>{SHAPE_KINDS.map(k => <option key={k} value={k}>{k === 'ring' ? 'shockwave ring' : 'cloud dome'}</option>)}</select></label>
+          <option value="">none (particles only)</option>{shapeKindsFor(moveKey).map(k => <option key={k} value={k}>{k === 'ring' ? 'shockwave ring' : 'cloud dome'}</option>)}</select></label>
       {sh && o && SHAPE_PARAMS[sh.kind].map(p => {
         if (p.kind === 'color') return <label key={p.key} style={{ fontSize: 11, color: '#9a94a8', display: 'flex', gap: 6, alignItems: 'center' }}>{p.label}
           <input data-knob="shape.color" type="color" value={sh.color} onChange={e => setK('color', e.target.value)} /></label>
         if (p.kind === 'bool') return <label key={p.key} style={{ fontSize: 11, color: '#9a94a8', display: 'flex', gap: 6, alignItems: 'center' }}>
           <input data-knob={`shape.${p.key}`} type="checkbox" checked={!!o[p.key]} onChange={e => setK(p.key, e.target.checked)} />{p.label}</label>
-        if (p.key === 'radius' && sh.kind === 'ring' && area !== null) return <div key={p.key} data-shape-area={area} style={{ fontSize: 11, color: '#9a94a8' }}>
-          radius <b style={{ color: '#ddd6ea' }}>{area} m</b>: locked to this move&apos;s hit area</div>
+        if (p.key === 'radius' && area !== null) return <div key={p.key} data-shape-area={area} style={{ fontSize: 11, color: '#9a94a8' }}>
+          radius <b style={{ color: '#ddd6ea' }}>{area} m</b>: locked to this move&apos;s {sh.kind === 'dome' ? 'hide zone' : 'hit area'}</div>
         return <Slider key={p.key} k={`shape.${p.key}`} label={p.label} min={p.min} max={p.max} step={p.step} value={o[p.key] as number} onChange={v => setK(p.key, v)} />
       })}
     </div>
@@ -409,7 +410,7 @@ export default function MoveBench() {
           <select data-knob="copy-from" style={{ ...ui, maxWidth: 150 }} value={copyFrom} onChange={e => setCopyFrom(e.target.value)}>
             <option value="">(a saved move)</option>
             {Object.keys(saved).filter(k => k !== sel).sort().map(k => <option key={k} value={k}>{(moves.find(m => m.key === baseKeyOf(k))?.name ?? k) + (k.includes('~') ? ` · variant ${k.split('~')[1]}` : '')}</option>)}</select>
-          <button data-act="copy" style={chip} disabled={!copyFrom || !saved[copyFrom]} onClick={() => { setDraft(copySettings(saved[copyFrom], draft)); setMsg(`copied ${copyFrom}'s settings (not saved yet)`) }}>Copy</button></label>
+          <button data-act="copy" style={chip} disabled={!copyFrom || !saved[copyFrom]} onClick={() => { setDraft(copySettings(saved[copyFrom], draft, sel)); setMsg(`copied ${copyFrom}'s settings (not saved yet)`) }}>Copy</button></label>
         <label style={{ fontSize: 11, color: '#9a94a8' }}>sound slot (M298, sounds.json)
           <select data-knob="sound" style={{ ...ui, width: '100%' }} value={draft.sound} onChange={e => setDraft({ ...draft, sound: e.target.value })}>
             <option value="">none yet</option>
@@ -420,7 +421,7 @@ export default function MoveBench() {
           </select>
           {(s => s ? <span data-sound-status={s.status} style={{ fontSize: 10, color: s.status === 'needed' ? '#e8b04a' : '#6fcf7f' }}>{s.status === 'needed' ? 'needed: no recording yet (M298)' : s.status}</span> : null)(sounds.find(o => o.id === draft.sound))}</label>
         <HitKnobs d={draft} set={setDraft} />
-        {sel.startsWith('spirit:') && <><div style={{ borderTop: '1px solid #2c2a38', margin: '2px 0' }} /><ShapeKnobs d={draft} set={setDraft} area={moveArea(sel)} /></>}
+        <div style={{ borderTop: '1px solid #2c2a38', margin: '2px 0' }} /><ShapeKnobs d={draft} set={setDraft} area={moveArea(sel)} moveKey={sel} />
         <div style={{ borderTop: '1px solid #2c2a38', margin: '2px 0' }} />
         <Knobs d={draft} set={setDraft} />
       </aside>

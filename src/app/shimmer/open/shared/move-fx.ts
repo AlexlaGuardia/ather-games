@@ -15,6 +15,7 @@ import { cleanHitFeel, type HitFeel } from './hit-feel'
 import { cleanShape, type MoveShape } from './move-shape-core'
 import { ALL_MOVES } from '../../engine/moves'
 import { stateAoe } from '../../engine/arena-moves'
+import { castForMove } from '../../play3d/cast'
 
 /** the status pill: untuned (nothing saved), tuned (saved), locked (Alex signed it off) */
 export const MOVE_STATUS = ['untuned', 'tuned', 'locked'] as const
@@ -81,8 +82,9 @@ export function defaultEntry(key: string, tag: string): MoveFxEntry {
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const SOUND_RE = /^[A-Za-z0-9_./-]{0,80}$/
-/** untrusted (saved JSON / a POST body) -> an entry that is always in bounds; a bad field keeps the default */
-export function cleanEntry(raw: unknown): MoveFxEntry {
+/** untrusted (saved JSON / a POST body) -> an entry that is always in bounds; a bad field keeps the default.
+ *  `key` (M409 s2): the move it is for; a shape that move may not carry (a cloud on a spirit move) is dropped. */
+export function cleanEntry(raw: unknown, key?: string): MoveFxEntry {
   const r = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>
   const base = typeof r.base === 'string' && FX_PRESETS[r.base] ? r.base : 'burst'
   const out: MoveFxEntry = {
@@ -97,15 +99,15 @@ export function cleanEntry(raw: unknown): MoveFxEntry {
     else if (s.options.includes(v as MoveAt)) out.at = v as MoveAt
   }
   if (r.hit && typeof r.hit === 'object' && !Array.isArray(r.hit)) out.hit = cleanHitFeel(r.hit)
-  const sh = cleanShape(r.shape); if (sh) out.shape = sh
+  const sh = cleanShape(r.shape, key); if (sh) out.shape = sh
   out.fx.id = base
   return out
 }
 
 /** s2 "copy settings from": `from`'s LOOK (family, preset, shared knobs, hit feel) onto `into`; `into` keeps its own status pill,
  *  note and sound slot (those say something about THAT move, not about how it looks) */
-export function copySettings(from: MoveFxEntry, into: MoveFxEntry): MoveFxEntry {
-  const f = cleanEntry(from)
+export function copySettings(from: MoveFxEntry, into: MoveFxEntry, intoKey?: string): MoveFxEntry {
+  const f = cleanEntry(from, intoKey)   // a keeper's cloud copied onto a spirit move stays behind (M409 s2)
   const out: MoveFxEntry = { ...f, status: into.status, note: into.note, sound: into.sound }
   if (!f.hit) delete out.hit
   if (!f.shape) delete out.shape
@@ -114,23 +116,36 @@ export function copySettings(from: MoveFxEntry, into: MoveFxEntry): MoveFxEntry 
 export function cleanMoves(raw: unknown): Record<string, MoveFxEntry> {
   const out: Record<string, MoveFxEntry> = {}
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
-  for (const [k, v] of Object.entries(raw)) if (isMoveKey(k)) out[k] = cleanEntry(v)
+  for (const [k, v] of Object.entries(raw)) if (isMoveKey(k)) out[k] = cleanEntry(v, k)
   return out
 }
 
 // ── M409: the move's AREA (the ring IS the hit area) ─────────────────────────────────────────────────────────────────────────
 /** the engine's area radius for a move key, or null where the move has none. Spirit moves: the arena's per-state aoe
- *  (engine/arena-moves stateAoe: today only the EXPANDING state has one). Keeper moves: not read here (cast.ts owns theirs). */
+ *  (engine/arena-moves stateAoe: today only the EXPANDING state has one). Keeper moves (M409 s2): the placed DISC of a field or
+ *  status cast (play3d/cast.ts areaSize, its effect radius; a line / lane cast is not a disc, so none): Hush 5, Monsoon Veil 7. */
 export function moveArea(key: string): number | null {
   const [side, id] = baseKeyOf(key).split(':')
+  if (side === 'keeper') {
+    const sp = castForMove(id)
+    return (sp.archetype === 'status' || sp.archetype === 'field') && sp.areaSize > 0 && !sp.line && !sp.lane ? sp.areaSize : null
+  }
   if (side !== 'spirit') return null
   const mv = ALL_MOVES[id]; if (!mv) return null
   const a = stateAoe(mv.state)
   return a > 0 ? a : null
 }
-/** the radius a shape plays at: a RING on a move with an engine area takes THAT number (the ring = the hit area), otherwise its
- *  own saved knob */
-export const shapeRadius = (key: string, s: MoveShape): number => (s.kind === 'ring' ? moveArea(key) : null) ?? s.radius
+/** the radius a shape plays at: on a move with an engine area, THAT number (a ring = the hit area; a keeper's cloud = its hide
+ *  zone, e.g. Monsoon Veil 7 m), otherwise its own saved knob. (A spirit move carries only a ring, so a spirit cloud never arises.) */
+export const shapeRadius = (key: string, s: MoveShape): number => moveArea(key) ?? s.radius
+
+/** M409 s2: where a KEEPER cast's shape stands in the open world: on the ground at the cast's own aim point, the eye's forward
+ *  flattened and walked `castForMove(id).castRange` from the feet (the same rule as Shimmer3D / VoxelWorld's placed casts;
+ *  castRange 0 = at the feet). `feetY` = eye y minus the eye height. A flat camera forward falls back to straight ahead. */
+export function keeperShapeAt(moveId: string, eye: { x: number; z: number }, fwd: { x: number; z: number }, feetY: number): { x: number; y: number; z: number } {
+  const r = castForMove(moveId).castRange, l = Math.hypot(fwd.x, fwd.z)
+  return l < 1e-6 ? { x: eye.x, y: feetY, z: eye.z } : { x: eye.x + (fwd.x / l) * r, y: feetY, z: eye.z + (fwd.z / l) * r }
+}
 
 // ── the game's reader ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const BUNDLED = cleanMoves(SAVED)

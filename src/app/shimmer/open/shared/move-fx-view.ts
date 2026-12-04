@@ -8,7 +8,8 @@
 import { useEffect } from 'react'
 import * as THREE from 'three'
 import { fxPoolFor } from './fx-pool'
-import { savedMoveFx, shapeRadius, spiritCastsIn, type CastLogEvent } from './move-fx'
+import { keeperShapeAt, savedMoveFx, shapeRadius, spiritCastsIn, type CastLogEvent } from './move-fx'
+import { EYE_STAND } from './locomotion'
 import { shapeLayerFor } from './move-shape'
 import { HF } from './hit-feel-fx'
 
@@ -21,7 +22,8 @@ export const announceCast = (moveId: string) => {
 }
 
 type Last = { key: string; count: number; base: string; at: string; particles: number }
-type W = Window & { __moveFx?: { last: Last | null; fired: number; spirit?: { seen: string[]; fired: number; last: Last | null; shapes?: number } } }
+type KShape = { key: string; kind: string; radius: number; x: number; y: number; z: number }
+type W = Window & { __moveFx?: { last: Last | null; fired: number; keeperShapes?: number; keeperShape?: KShape | null; shapeLive?: () => { ring: boolean; dome: boolean; puffs: number }; spirit?: { seen: string[]; fired: number; last: Last | null; shapes?: number } } }
 
 export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: THREE.Vector3) => THREE.Vector3) {
   useEffect(() => {
@@ -39,6 +41,15 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
       pool.emit(e.fx, { x: at.x, y: at.y, z: at.z, scale: e.scale })
       const st = w.__moveFx!
       st.fired++; st.last = { key, count: e.fx.count, base: e.base, at: e.at, particles: pool.stats.particles - p0 }
+      // M409 s2: a KEEPER move's shape (a cloud dome on Monsoon Veil / Hush, a ring on any AoE) stands on the ground at the cast's
+      // aim point, at the move's own area (shapeRadius: Monsoon Veil's hide zone 7 m). A LOOK only: cast.ts owns the hide.
+      if (e.shape) {
+        camera.getWorldDirection(fwd)
+        const g = keeperShapeAt(id!, camera.position, fwd, camera.position.y - EYE_STAND), r = shapeRadius(key, e.shape)
+        const l = shapeLayerFor(scene); l.play(e.shape, g.x, g.y, g.z, r)
+        st.shapeLive = () => ({ ring: l.ring.visible, dome: l.dome.visible, puffs: l.dome.count })
+        st.keeperShapes = (st.keeperShapes ?? 0) + 1; st.keeperShape = { key, kind: e.shape.kind, radius: r, x: g.x, y: g.y, z: g.z }
+      }
     }
     window.addEventListener(CAST_EVENT, on)
     return () => window.removeEventListener(CAST_EVENT, on)

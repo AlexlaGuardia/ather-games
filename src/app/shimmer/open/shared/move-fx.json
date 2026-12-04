@@ -99,6 +99,124 @@
   "dur": 2.2,
   "sound": ""
  },
+ "keeper:hush": {
+  "status": "tuned",
+  "note": "M409 s2 starting cloud (sprites lane): Alex tunes",
+  "base": "puff",
+  "fx": {
+   "id": "puff",
+   "count": 10,
+   "life": [
+    0.5,
+    0.8
+   ],
+   "spread": [
+    0,
+    0.15
+   ],
+   "floor": 0,
+   "converge": 0,
+   "speed": [
+    0.3,
+    0.8
+   ],
+   "rise": [
+    0,
+    0.2
+   ],
+   "lift": 0.8,
+   "gravity": 0,
+   "swirl": 0,
+   "size": [
+    1,
+    2
+   ],
+   "color": [
+    "#ffffff",
+    "#ffffff"
+   ],
+   "whiten": 0.6,
+   "alpha": [
+    0.5,
+    0
+   ],
+   "emissive": 0.9,
+   "hardness": 0,
+   "dist": "random"
+  },
+  "scale": 0.8,
+  "at": "target",
+  "dur": 1.5,
+  "sound": "",
+  "shape": {
+   "kind": "dome",
+   "radius": 5,
+   "duration": 6,
+   "churn": 0.35,
+   "density": 12,
+   "color": "#d6d2e2",
+   "opacity": 0.45
+  }
+ },
+ "keeper:monsoon-veil": {
+  "status": "tuned",
+  "note": "M409 s2 starting cloud (sprites lane): Alex tunes",
+  "base": "puff",
+  "fx": {
+   "id": "puff",
+   "count": 10,
+   "life": [
+    0.5,
+    0.8
+   ],
+   "spread": [
+    0,
+    0.15
+   ],
+   "floor": 0,
+   "converge": 0,
+   "speed": [
+    0.3,
+    0.8
+   ],
+   "rise": [
+    0,
+    0.2
+   ],
+   "lift": 0.8,
+   "gravity": 0,
+   "swirl": 0,
+   "size": [
+    1,
+    2
+   ],
+   "color": [
+    "#ffffff",
+    "#ffffff"
+   ],
+   "whiten": 0.6,
+   "alpha": [
+    0.5,
+    0
+   ],
+   "emissive": 0.9,
+   "hardness": 0,
+   "dist": "random"
+  },
+  "scale": 0.8,
+  "at": "target",
+  "dur": 1.5,
+  "sound": "",
+  "shape": {
+   "kind": "dome",
+   "radius": 7,
+   "duration": 12,
+   "churn": 0.35,
+   "density": 12,
+   "color": "#b9c4d0",
+   "opacity": 0.55
+  }
+ },
  "keeper:static-burst": {
   "status": "tuned",
   "note": "M292 check: proof save (retune or remove); s2 proof hit feel: stop 100 ms, shake 6 px (retune or remove)",
