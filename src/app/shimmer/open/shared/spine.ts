@@ -38,9 +38,12 @@ export interface Spine {
   arrived: boolean
   noteRead: boolean
   inspected: boolean
+  /** act 3 (s3): the keeper DROVE the Courser back to the Station (keys in the pack); Gale Haven uncovered on the map (T10 heard) */
+  drove: boolean
+  galeHaven: boolean
 }
 
-export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false })
+export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false, drove: false, galeHaven: false })
 
 export function parseSpine(v: unknown): Spine | null {
   if (!v || typeof v !== 'object') return null
@@ -52,6 +55,7 @@ export function parseSpine(v: unknown): Spine | null {
     runs: num(o.runs) ?? 0, best: num(o.best), last: num(o.last),
     verdict: o.verdict === 'slow' || o.verdict === 'pass' ? o.verdict : null,
     arrived: o.arrived === true, noteRead: o.noteRead === true, inspected: o.inspected === true,
+    drove: o.drove === true, galeHaven: o.galeHaven === true,
   }
 }
 
@@ -93,10 +97,27 @@ export const readNote = (s: Spine): Spine => (s.act !== 2 || !s.arrived || s.not
 /** T8: the broken ship inspected. Only after the note. This is act 2's end condition (advance(s, 2)). */
 export const inspectShip = (s: Spine): Spine => (s.act !== 2 || !s.noteRead || s.inspected ? s : { ...s, inspected: true })
 
+// ── act 3: the Courser back to the Station (s3) ──────────────────────────────────────────────────────────────────────
+/** how near the Station's desk (m) the Courser must be stopped for 'drove it back' */
+export const STATION_REACH = 70
+/** may the keeper take the wheel? OFF the spine: always (today's game). ON it: not before act 3 (acts 1-2 are walked, the
+ *  Courser is Kael's); in act 3 only with the Courser keys in the pack (T8: 'Keys are in your pack.'); after act 3, always. */
+export function canDrive(s: Spine | null, hasKeys: boolean): boolean {
+  if (!s || s.done) return true
+  return s.act > 3 || (s.act === 3 && hasKeys)
+}
+/** the Courser stopped near the Station with the keeper at the wheel: act 3's drive is done (once) */
+export function arriveStation(s: Spine, driving: boolean, distToDesk: number): Spine {
+  return s.act !== 3 || s.drove || !driving || !(distToDesk <= STATION_REACH) ? s : { ...s, drove: true }
+}
+/** T10 heard: the map opens on Gale Haven. Returns the SAME spine when nothing is new (the page reveals the map only on a change:
+ *  once per keeper). Only after the drive. */
+export const openGaleHaven = (s: Spine): Spine => (s.act !== 3 || !s.drove || s.galeHaven ? s : { ...s, galeHaven: true })
+
 // ── the order ──────────────────────────────────────────────────────────────────────────────────────────────────────
 /** has `from` met its own end condition? act 1 = a run under par, heard at the desk (the pass verdict). Later acts: their
  *  slices call advance() at their own end beat, so only being IN the act is asked here. */
-const actEnded = (s: Spine, from: Act) => (from === 1 ? s.verdict === 'pass' : from === 2 ? s.inspected : true)
+const actEnded = (s: Spine, from: Act) => (from === 1 ? s.verdict === 'pass' : from === 2 ? s.inspected : from === 3 ? s.galeHaven : true)
 /** close act `from` and open the next. Strict: only the CURRENT act can close (no skipping), act 1 only on a pass. */
 export function advance(s: Spine, from: Act): Spine {
   if (s.done || s.act !== from || !actEnded(s, from)) return s
@@ -105,14 +126,15 @@ export function advance(s: Spine, from: Act): Spine {
 }
 
 // ── the quest marker: what the spine points at now (the store maps a target to a world spot per page) ──────────────────
-export type SpineTarget = 'veyra' | 'course-start' | 'course' | 'yard' | 'mailbox' | 'ship' | 'station' | 'rune-gate' | 'champion' | 'greg' | 'atc'
-/** `running` = a run is under way (the marker follows the course's next gate) */
+export type SpineTarget = 'veyra' | 'courser' | 'course-start' | 'course' | 'yard' | 'mailbox' | 'ship' | 'station' | 'rune-gate' | 'champion' | 'greg' | 'atc'
+/** `running` = act 1: a run is under way (the marker follows the course's next gate); act 3: the keeper is at the wheel */
 export function spineTarget(s: Spine, running = false): SpineTarget | null {
   if (s.done) return null
   switch (s.act) {
     case 1: return !s.intro || s.verdict ? 'veyra' : running ? 'course' : 'course-start'
     case 2: return !s.arrived ? 'yard' : !s.noteRead ? 'mailbox' : 'ship'
-    case 3: return 'veyra'   // s2: T8 'Take the Courser back to Veyra. Tell her.' (the act 3 slice drives it)
+    // s3: T8 'Take the Courser back to Veyra.': on foot the marker is the car; at the wheel (`running`) it is the Station
+    case 3: return s.drove ? 'veyra' : running ? 'station' : 'courser'
     case 4: return 'rune-gate'
     case 5: return 'champion'
     case 6: return 'greg'

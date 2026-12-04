@@ -117,7 +117,10 @@ import { theStation, stationDoor, stationLanding, STATION_DOOR, MAGII_DEED } fro
 import { StationCourse } from './station-course-view'
 import { layCourse, courseBoxes } from './station-course'   // BETA M402 s1: the spine's act 1 (behind ?spine=1)
 import { spineEntry, useSpine, putSpine, setSpineSpot, useSpineGuide, getSpine as spineNow0 } from '../shared/spine-store'
-import { heardIntro, runAgain, advance, fmtTime, sceneFor, spineQuest } from '../shared/spine'
+import { heardIntro, runAgain, advance, fmtTime, sceneFor, spineQuest, openGaleHaven } from '../shared/spine'
+import { courserTick, spineMayDrive } from './spine-courser'   // BETA M402 s3: act 3, the Courser home
+import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK, GALE_HAVEN_ID, type StationLine } from '../shared/spine-station-lines'
+import { T8_QUEST } from '../shared/spine-yard-lines'
 import { SpineYard, SpineNote } from './spine-yard'   // BETA M402 s2: act 2, Kael's yard
 import { spineKeeperName, spineSpot, spineNow as spineTargetNow } from '../shared/spine-store'
 import { shipyardSites as spineYards, KAEL_SHIPYARD as SPINE_KAEL_YARD } from '../business/shipyards'
@@ -848,7 +851,8 @@ export interface RideHud { x: number; z: number; yaw: number; mph: number; frac:
 /** Where the Hallway lets you out when the asked-for door is not yours yet: the 08-12 public landing (gates.md). */
 const LANDING = 'rune-hold'
 /** BETA M402 s1: what Veyra says on the spine right now (null = not on the spine's act 1-2 desk beats: her old talk / panel) */
-function spineTalk(): { lines: readonly CourseLine[]; i: number; end: 'intro' | 'again' | 'advance' | 'close' } | null {
+type SpineEnd = 'intro' | 'again' | 'advance' | 'close' | 'gale' | 'quest'
+function spineTalk(): { lines: readonly StationLine[]; i: number; end: SpineEnd } | null {
   const s = spineNow0()
   if (!s) return null
   if (s.act === 1) {
@@ -858,6 +862,9 @@ function spineTalk(): { lines: readonly CourseLine[]; i: number; end: 'intro' | 
     return { lines: [{ line: T1_BARK }], i: 0, end: 'close' }
   }
   if (s.act === 2) return { lines: [{ line: T4_BARK }], i: 0, end: 'close' }
+  // M402 s3: act 3 = T9 + T10 once the Courser is home (before that the quest line says what is owed); act 4 = T10's bark
+  if (s.act === 3) return s.drove ? { lines: [...T9_RETURN, ...T10_GATE], i: 0, end: 'gale' } : { lines: [], i: 0, end: 'quest' }
+  if (s.act === 4) return { lines: [{ line: T10_BARK }], i: 0, end: 'close' }
   return null
 }
 /** the yard's E verbs as the desktop prompt reads them (place: a tap sets it, holding E turns it; the touch row has its own turn pill) */
@@ -932,7 +939,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       lock()
     } else {
       const s = loco.current
-      if (!s || !canEnter(s, c)) return
+      if (!s || !canEnter(s, c) || !spineMayDrive()) return   // M402 s3: on the spine the wheel waits for act 3 + Kael's keys
       startGlide()
       // the chase camera picks up from right behind the car, not from wherever it was left
       const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw)
@@ -1286,7 +1293,8 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       }
       const reach = loco.current && canEnter(loco.current, c)
       const taken = !!ctl.current.eTaken?.()
-      const prompt = taken ? null : onFoot ? (reach ? 'E · Get in' : null) : Math.hypot(c.vx, c.vz) < 1.5 && !c.airborne ? 'E · Get out' : null
+      courserTick({ R, onFoot, reach: !!reach, car: { x: c.x, z: c.z, speed: Math.hypot(c.vx, c.vz) }, place })   // M402 s3 (spine only)
+      const prompt = taken ? null : onFoot ? (reach && spineMayDrive() ? 'E · Get in' : null) : Math.hypot(c.vx, c.vz) < 1.5 && !c.airborne ? 'E · Get out' : null
       camera.getWorldDirection(hudDir)
       onHud({ fx: focus.current.x, fz: focus.current.z, fyaw: Math.atan2(-hudDir.x, -hudDir.z), foot: onFoot, prompt, x: c.x, z: c.z, yaw: c.yaw, mph: Math.hypot(fwd, lat) * 2.23694, frac: Math.abs(fwd) / tuneRef.current.top, drift: c.drift || (slipAngle(c) > 0.26 && !c.airborne), air: c.airborne ? c.airT : 0, gearR: fwd < -0.5,
         rush: rush.current.meter, rushOn: rushPunch(rush.current, dials), off: offRoad,
@@ -1398,6 +1406,11 @@ function ContinentRideGame() {
     setSpineSpot('veyra', st ? { zone: 'continent', x: st.x, z: st.z } : null)
     return () => setSpineSpot('veyra', null)
   }, [R, stationTalker])
+  useEffect(() => {   // M402 s3: act 4's marker, the Rune Hold gate = the square's Ather gate (ruling af389ff): Rune Hold's square
+    const q = R?.meta.places.find(p => p.id === LANDING)
+    setSpineSpot('rune-gate', q ? { zone: 'continent', x: q.x, z: q.z } : null)
+    return () => setSpineSpot('rune-gate', null)
+  }, [R])
   useEffect(() => {   // act 2's marker: Kael's yard (the plot's centre); the act-2 slice may point it at the mailbox instead
     const y = R ? spineYards(R).find(q => q.key === SPINE_KAEL_YARD) : null
     setSpineSpot('yard', y ? { zone: 'continent', x: y.plot.frame.x, z: y.plot.frame.z } : null)
@@ -1653,8 +1666,9 @@ function ContinentRideGame() {
     /** M108 s1: Hollis at the manatech shop. phase: first (Unit 3 shop:first, line i) · quote (shop:quote, line i) · counter (pay or leave) · short (refused) · idle (ambient) */
     hollis?: { phase: 'first' | 'quote' | 'counter' | 'short' | 'idle'; i: number }
     /** M317: a concert act's line for this talk (concerts.ts concertLine) */ concert?: string
-    /** M402 s1: Veyra on the spine (signed lark 12-03i): the lines, where we are, what the last line does */ spine?: { lines: readonly CourseLine[]; i: number; end: 'intro' | 'again' | 'advance' | 'close' } }
+    /** M402 s1: Veyra on the spine (signed lark 12-03i): the lines, where we are, what the last line does */ spine?: { lines: readonly StationLine[]; i: number; end: SpineEnd } }
   const [talk, setTalk] = useState<Talk | null>(null)
+  const galeRef = useRef<() => void>(() => {})   // M402 s3: set below, once the map state exists
   const talkFocus = useRef<{ x: number; y: number; z: number } | null>(null)
   const openDoor = useCallback((key: string) => {
     // M73 s3: the Travelers Station TALKS while Veyra has something for the keeper (Unit 1 v2, then her bark); else its panel
@@ -1664,6 +1678,7 @@ function ContinentRideGame() {
     const sd = key === STATION_DOOR ? stationDRef.current : null   // M336 s2: the Travelers Station piece is the Station's door
     const d = R && (key.startsWith('smith:') || key === 'front:enchant-temple' || key === 'front:trade-co' || key === 'front:manatech' || due || sp) ? (sd ? sd as unknown as Door : doorByKey(R, key)) : undefined
     if (!d) { setDeed(key); return }
+    if (sp?.end === 'quest') { hudSay(T8_QUEST, 'caption'); return }   // M402 s3: the Courser is not home yet
     if (sp && d) { const st = standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), spine: sp }); return }
     if (due) { const st = standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), veyra: veyraOpen(due) }); return }
     if (key === 'front:manatech') {   // M108 s1: Hollis talks (the door is only reachable owner + ?ship=gate)
@@ -1701,9 +1716,10 @@ function ContinentRideGame() {
         if (s && v.end === 'intro') putSpine(heardIntro(s))
         if (s && v.end === 'again') putSpine(runAgain(s))
         if (s && v.end === 'advance') putSpine(advance(s, 1))
+        if (s && v.end === 'gale') { const g = openGaleHaven(s); if (g !== s) { galeRef.current(); putSpine(advance(g, 3)) } }   // M402 s3: T10 -> the map, once
         setTalk(null)
       }
-      return { line: b.line, scene: b.scene && sceneFor(b.scene, spineKeeperName()), options: [{ label: lastLine && v.end === 'again' ? T3_AGAIN : COURSE_NEXT, pick: () => {
+      return { line: b.line, scene: b.scene && sceneFor(b.scene, spineKeeperName()), options: [{ label: b.reply ?? (lastLine && v.end === 'again' ? T3_AGAIN : COURSE_NEXT), pick: () => {
         if (lastLine) { end(); return }
         setTalk(t => (t && t.spine ? { ...t, spine: { ...t.spine, i: t.spine.i + 1 } } : t))
       } }] }
@@ -1778,6 +1794,12 @@ function ContinentRideGame() {
   const track = useRef<Track>({ x: 0, z: 0, yaw: 0 })
   const mapState = useMemo(() => (R ? makeMapState(R) : null), [R])
   const [showMap, setShowMap] = useState(false)
+  // M402 s3: T10 heard: Gale Haven uncovered on the Nyx map (the walked-ground bitmap, a SEE_M disc round the town), the map opens
+  galeRef.current = () => {
+    const g = R?.meta.places.find(p => p.id === GALE_HAVEN_ID)
+    if (mapState && g) { reveal(mapState, g.x, g.z); persist(mapState) }
+    setShowMap(true); hudSay(T10_MAP, 'item')
+  }
   useEffect(() => {
     if (!mapState) return
     let dirty = false

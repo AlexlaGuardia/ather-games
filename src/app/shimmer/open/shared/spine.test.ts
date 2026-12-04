@@ -1,6 +1,8 @@
 // THE TUTORIAL SPINE (BETA M402 s1): act order, no skipping, run-again holds act 1, the marker, the newborn rule, and the
 // signed act-1 lines word for word (lark 12-03i).   npx tsx src/app/shimmer/open/shared/spine.test.ts
 import { existsSync, readFileSync } from 'node:fs'
+import { canDrive, arriveStation, openGaleHaven, STATION_REACH } from './spine'
+import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK } from './spine-station-lines'
 import { ACTS, COURSE_PAR, MISS_PENALTY, advance, arriveYard, readNote, inspectShip, sceneFor, spineQuest, fmtPar, courseOpen, finishRun, fmtTime, freshSpine, heardIntro, isSpineNewborn, parseSpine, runAgain, scoredTime, spineTarget, type Act, type Spine } from './spine'
 import { T1_INTRO, T1_START, T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T4_MARKER, T4_BARK } from './station-course-lines'
 import { courseAt, courseBoxes, layCourse, startRun, stepRun, runFinished, hitPlate, missedPlates, PLATE_COUNT } from '../continent/station-course'
@@ -41,7 +43,7 @@ ok(advance(two, 1) === two, 'act 1 cannot close twice')
 for (const a of [3, 4, 5, 6, 7] as Act[]) ok(advance(two, a) === two, `act 2 cannot skip to close act ${a}`)
 ok(advance(freshSpine(), 2) .act === 1, 'a newborn cannot close act 2')
 let w: Spine = inspectShip(readNote(arriveYard(two)))   // s2: act 2 closes only on the ship inspected (section I)
-for (const a of [2, 3, 4, 5, 6] as Act[]) w = advance(w, a)
+for (const a of [2, 3, 4, 5, 6] as Act[]) w = advance(a === 3 ? openGaleHaven(arriveStation(w, true, 0)) : w, a)   // s3: act 3 closes on the drive + T10 (section I)
 ok(w.act === 7 && !w.done, 'acts 2-6 in order land on 7')
 w = advance(w, 7)
 ok(w.done && spineTarget(w) === null && advance(w, 7) === w, 'act 7 closes the spine')
@@ -58,7 +60,7 @@ ok(y2.noteRead && spineTarget(y2) === 'ship' && spineQuest(y2) === T7_QUEST && r
 const y3 = inspectShip(y2)
 ok(y3.inspected && inspectShip(y3) === y3, 'T8 inspect, once')
 const three = advance(y3, 2)
-ok(three.act === 3 && spineTarget(three) === 'veyra' && spineQuest(three) === T8_QUEST, 'act 2 closes on the ship: act 3, marker on Veyra, "Take the Courser back to Veyra. Tell her."')
+ok(three.act === 3 && spineTarget(three) === 'courser' && spineQuest(three) === T8_QUEST, 'act 2 closes on the ship: act 3, marker on the Courser (s3), "Take the Courser back to Veyra. Tell her."')
 ok(JSON.stringify(parseSpine(JSON.parse(JSON.stringify(y2)))) === JSON.stringify(y2), 'act 2 progress round-trips the save')
 ok(parseSpine({ v: 1, act: 2 })?.arrived === false, 'an s1 save (no act 2 fields) loads with act 2 unstarted')
 // the box: three, in T6's order, delivered once only, taken: rifle OWNED (loadout), keys in the bag, the note kept
@@ -144,6 +146,52 @@ if (existsSync(CANON)) {
   ok(JSON.stringify(field(t8, 'PROMPT')) === JSON.stringify([T8_PROMPT, T8_COURSER]) && JSON.stringify(scenes(t8)) === JSON.stringify([T8_SCENE]) && JSON.stringify(field(t8, 'NARRATION')) === JSON.stringify([T8_NARRATION]) && JSON.stringify(field(t8, 'QUEST')) === JSON.stringify([T8_QUEST]), 'T8 prompts, scene, narration, quest')
   ok(![...YARD_MAIL.map(d => d.title + (d.body ?? '')), T5_SCENE, T6_SCENE].some(t => /journal|invite|second paper/i.test(t)), 'no yard text mentions a second paper (G4)')
 } else console.log('SKIP (H): athernyx canon not on this machine')
+
+// (I) act 3 (s3): the Courser home. Keys required to drive; drove before T9/T10; Gale Haven revealed ONCE; then act 4 at the gate
+{
+  let a = freshSpine()
+  ok(canDrive(null, false), 'off the spine the wheel is always free (today\'s game)')
+  ok(!canDrive(a, true), 'act 1: no driving even with keys (walked)')
+  a = advance(heardIntro(a), 1); a = finishRun(heardIntro(freshSpine()), 10); a = advance(a, 1)
+  ok(a.act === 2 && !canDrive(a, true), 'act 2: walked to the yard, no wheel')
+  ok(arriveStation(a, true, 1) === a && openGaleHaven(a) === a, 'act 2: no drove, no map')
+  a = advance(inspectShip(readNote(arriveYard(a))), 2)
+  ok(a.act === 3 && !a.drove && !a.galeHaven, 'act 3 opens with the Courser not home')
+  ok(!canDrive(a, false) && canDrive(a, true), 'act 3: the keys are REQUIRED to drive')
+  ok(spineTarget(a) === 'courser' && spineTarget(a, true) === 'station', 'act 3 marker: the car on foot, the Station at the wheel')
+  ok(advance(a, 3) === a, 'act 3 cannot close before the drive')
+  ok(openGaleHaven(a) === a, 'no map before the Courser is home')
+  ok(arriveStation(a, false, 1) === a, 'walking back does not count (at the wheel only)')
+  ok(arriveStation(a, true, STATION_REACH + 1) === a, 'too far from the desk: not home')
+  const home = arriveStation(a, true, STATION_REACH - 1)
+  ok(home.drove && home.act === 3 && spineTarget(home) === 'veyra', 'driven home: marker on Veyra (T9)')
+  ok(arriveStation(home, true, 0) === home, 'arrival is once')
+  ok(advance(home, 3) === home, 'act 3 still open until T10 is heard')
+  const g = openGaleHaven(home)
+  ok(g !== home && g.galeHaven, 'T10: Gale Haven revealed')
+  ok(openGaleHaven(g) === g, 'the map reveal fires ONCE (same spine back = the page does nothing)')
+  const four = advance(g, 3)
+  ok(four.act === 4 && spineTarget(four) === 'rune-gate' && canDrive(four, false), 'act 4: marker on the Rune Hold gate, the wheel free')
+  ok(openGaleHaven(four) === four && advance(four, 3) === four, 'act 4: act 3 beats are closed')
+  const rt = parseSpine(JSON.parse(JSON.stringify(g)))
+  ok(!!rt && rt.drove && rt.galeHaven, 'drove + galeHaven survive a save round trip')
+  ok(parseSpine({ v: 1, act: 3 })!.drove === false, 'an s2 save reads drove = false')
+}
+// (J) T9 + T10 word for word (lark 12-03i MAIN)
+if (existsSync(CANON)) {
+  const md = readFileSync(CANON, 'utf8')
+  const sec = (h: string) => { const i = md.indexOf(`### ${h}`); const j = md.indexOf('\n### ', i + 4); return md.slice(i, j < 0 ? undefined : j) }
+  const veyra = (t: string) => [...t.matchAll(/^VEYRA: (.+)$/gm)].map(m => m[1])
+  const scenes = (t: string) => [...t.matchAll(/^\[SCENE: (.+)\]$/gm)].map(m => m[1])
+  const t9 = sec('T9 '), t10 = sec('T10 ').split('\n---')[0]
+  ok(JSON.stringify(veyra(t9)) === JSON.stringify(T9_RETURN.map(l => l.line)), 'T9 lines')
+  ok(JSON.stringify(scenes(t9)) === JSON.stringify(T9_RETURN.filter(l => l.scene).map(l => l.scene)), 'T9 scene')
+  ok(T9_RETURN[0].reply === 'No.' && t9.includes('> No.') && T9_RETURN.filter(l => l.reply).length === 1, 'T9 the Player\'s "No."')
+  ok(JSON.stringify(veyra(t10)) === JSON.stringify([...T10_GATE.map(l => l.line), T10_BARK]), 'T10 lines + bark')
+  ok(JSON.stringify(scenes(t10)) === JSON.stringify(T10_GATE.filter(l => l.scene).map(l => l.scene)), 'T10 scene')
+  ok(t10.includes(`PROMPT: ${T10_MAP}`), 'T10 map prompt')
+  ok(sceneFor(T9_RETURN[0].scene!, 'Ash') === 'She sees Ash coming and puts the pen down.', 'T9 scene takes the chosen name')
+}
 
 console.log(fails ? `${fails}/${n} FAILED` : `spine: ${n} passed`)
 process.exit(fails ? 1 : 0)
