@@ -1,0 +1,53 @@
+{
+ "note": "M396 s1 ather2 bake stats",
+ "land_km2": 35.93,
+ "region_km2_64m": {
+  "meadows": 8.01,
+  "trails": 6.46,
+  "springs": 5.49,
+  "arid": 6.01,
+  "thicket": 5.51,
+  "caverns": 4.5
+ },
+ "tiles": 58,
+ "tx": [
+  -6,
+  5
+ ],
+ "ty": [
+  -5,
+  3
+ ],
+ "bbox_km": [
+  10.6,
+  6.1
+ ],
+ "h_max": 149.0,
+ "anchors": {
+  "greg": {
+   "x": -300.0,
+   "z": 300.0,
+   "y": 18.5,
+   "coast_m": 939.6
+  },
+  "glade": {
+   "x": -75.0,
+   "z": 140.0,
+   "y": 18.5,
+   "coast_m": 966.5
+  },
+  "lingston": {
+   "x": -1700.0,
+   "z": -1260.0,
+   "y": 5.0,
+   "coast_m": 1139.5
+  },
+  "brightstead": {
+   "x": 450.0,
+   "z": -950.0,
+   "y": 18.0,
+   "coast_m": 1569.0
+  }
+ },
+ "woods_pct": 23.1
+}

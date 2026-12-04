@@ -111,6 +111,7 @@ import { LostGroundsView } from './lost-grounds-view'
 import { carnivalFromUrl, onCarnivalGround, carnivalTentAt, carnivalCentre, carnivalTentsLocal, carnivalSpokes, carnivalClashes, CARNIVAL_PLOTS, CARNIVAL_HUB } from './carnival'   // M384 carnival s1: ?carnival=1
 import { CarnivalView, carnivalDrawn } from './carnival-view'
 import { WILDS_RIM } from './wilds-rim'
+import { wildsBase, ather2FromUrl, v2Spot } from './wilds-base'   // M396 s1: ?ather2=1 = the v2 Ather map
 import { stageIdle } from '../shared/staged-mount'   // M44: the veil waits for staged pieces
 import { FogCull } from '../shared/fog-cull-group'   // M293 s5
 import { LingstonHall } from './lingston-hall'   // M228 s1: the Grand Exchange's trade hall (stand-in spot)
@@ -1038,12 +1039,19 @@ function AtherSliceGame() {
       if (!ww) { setToast('The Wilds are still loading.'); return }
       // M75 s2 (Magii d3bf5e9): a waymark whose ground went grey again is DARK: no travel until the ground is cleared again
       const v = canTravel(d.w, infectedSet, infectionRef.current.lost); if (!v.ok) { setToast(v.why); return }
+      // M396 s1 (?ather2=1): a waymark bound on v1 land that is not on the v2 map lands at Greg's stone (§A4 respawn rule)
+      const v2 = ather2FromUrl(location.search), w0 = v2Spot(v2, d.w, ww.byName.has(d.w.tile), GREG_WAYMARK)
       // a waymark is saved in its tile's own coords; the world is one space, so place it, load round it, then arrive
-      const o = ww.offsetOf(d.w.tile), x = d.w.x + o.x, z = d.w.z + o.z
+      const o = ww.offsetOf(w0.tile), x0 = w0.x + o.x, z0 = w0.z + o.z
       // M147: beside the stone on clear ground, facing it, never in it
       // P1 11-30: a tile fetch that failed (a deploy's restart window) left the stone's tile unloaded and the keeper under the map:
       // retry the stream, and never arrive on ground that is not in (the walker also holds a spawn until its ground answers)
-      streamIn(ww, x, z, d.w.tile).then(ok => { setWrev(ww.rev); if (!ok) { setToast('The Wilds are still loading.'); return } setHereTile(d.w.tile); arrive({ kind: 'wilds', tile: d.w.tile }, besideStone({ x, z }, openAtRef.current, ww.heightAt)) })
+      streamIn(ww, x0, z0, w0.tile).then(async ok => {
+        setWrev(ww.rev); if (!ok) { setToast('The Wilds are still loading.'); return }
+        const g = ww.offsetOf(GREG_WAYMARK.tile), w = v2Spot(v2, w0, ww.walkable(x0, z0), GREG_WAYMARK), x = w === w0 ? x0 : GREG_WAYMARK.x + g.x, z = w === w0 ? z0 : GREG_WAYMARK.z + g.z
+        if (w !== w0) { await streamIn(ww, x, z, w.tile); setWrev(ww.rev) }
+        setHereTile(w.tile); arrive({ kind: 'wilds', tile: w.tile }, besideStone({ x, z }, openAtRef.current, ww.heightAt))
+      })
       return
     }
     if (d.kind === 'brightstead') {   // BETA M402 s5 (spine act 5 only): the map's Brightstead stop sets the keeper down at the tower's door
@@ -1113,18 +1121,25 @@ function AtherSliceGame() {
     setResuming(true)
     // M187: the load screen's percent = the Wilds bytes this resume fetches (shared/load-progress.ts): the index, the ring
     // at Greg's waymark the page always streams, the ring at the spot. Reserved now; what is not fetched is released below.
-    loadMeter.reserve('wilds', hintFor('/open/wilds/tiles.json') + 18 * TILE_BYTES)
+    loadMeter.reserve('wilds', hintFor(`${wildsBase()}/tiles.json`) + 18 * TILE_BYTES)   // M396 s1: the v2 index under ?ather2=1
     const cap = setTimeout(() => { loadMeter.release('wilds'); setResuming(false) }, 20000)
     return () => { clearTimeout(cap); loadMeter.release('wilds') }
   }, [])
   useEffect(() => {
     if (landed.current || !ww) return
-    const sp = resumeFrom(window.location.search, loadSpot(), n => !!ww.byName.get(n))
+    const v2 = ather2FromUrl(window.location.search)   // M396 s1: on the v2 map a v1 spot off its land wakes at Greg's stone (§A4)
+    const sp = resumeFrom(window.location.search, loadSpot(), n => v2 ? n !== GLADE_TILE : !!ww.byName.get(n))
     if (!sp || sp.tile === GLADE_TILE) { loadMeter.release('wilds'); setResuming(false); return }
     landed.current = true
     // M187: Greg's ring is in; what is left is exactly the spot's tiles not loaded yet, so the budget becomes that
     loadMeter.budgetTo('wilds', wanted(ww, sp.x, sp.z).filter(n => !ww.loaded.has(n)).length * TILE_BYTES)
-    stream(ww, sp.x, sp.z).then(() => { loadMeter.release('wilds'); setWrev(ww.rev); setHereTile(sp.tile); arrive({ kind: 'wilds', tile: sp.tile }, { x: sp.x, z: sp.z, yaw: sp.yaw }); setResuming(false) })
+    stream(ww, sp.x, sp.z).then(() => {
+      loadMeter.release('wilds'); setWrev(ww.rev)
+      const ok = ww.byName.has(sp.tile) && ww.walkable(sp.x, sp.z), g = GREG_WAYMARK
+      const at = v2Spot(v2, { tile: sp.tile, x: sp.x, z: sp.z, yaw: sp.yaw }, ok, { tile: g.tile, ...besideStone({ x: g.x, z: g.z }, openAtRef.current, ww.heightAt) })
+      const go = () => { setHereTile(at.tile); arrive({ kind: 'wilds', tile: at.tile }, { x: at.x, z: at.z, yaw: at.yaw }); setResuming(false) }
+      if (at.tile === sp.tile) go(); else stream(ww, at.x, at.z).then(() => { setWrev(ww.rev); go() })
+    })
   }, [ww, arrive])
   const hereTileRef = useRef(hereTile); hereTileRef.current = hereTile
   const fadeRef = useRef(fade); fadeRef.current = fade

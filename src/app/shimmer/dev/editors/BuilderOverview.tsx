@@ -5,7 +5,7 @@
 // after each stroke / undo (rev), not per brush tick. Pure half: builder-overview.ts.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { POI_COLOR, ROAD_COLOR, OVERVIEW_MINOR, overviewLabels, overviewLabelText, type Overlay } from './builder-pois'
-import { BAND_IDS, BAND_LABEL, BAND_PLACES, BAND_MAP_ALPHA, bandsDataURL, type BandGrid } from '../../open/ather/bands'   // M395 s0
+import { BAND_MAP_ALPHA, bandsDataURL, type BandGrid, type BandId } from '../../open/ather/bands'   // M395 s0
 import { TILE_M } from '../../open/ather/wilds-world'
 import { overviewLayout, overviewHeights, overviewRGBA, tileAtPixel, tileBox, type OvTile, type OvSource } from './builder-overview'
 
@@ -96,8 +96,8 @@ export default function BuilderOverview({ tiles, tile, onPick, source, edits, wa
           return (
             <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox={`${X0} ${Z0} ${W} ${H}`} preserveAspectRatio="none" data-testid="ov-bands">
               <image href={bandsDataURL(bands)} x={bands.x0} y={bands.z0} width={bands.nx * bands.cell} height={bands.nz * bands.cell} preserveAspectRatio="none" opacity={BAND_MAP_ALPHA + 0.1} style={{ imageRendering: 'pixelated' }} />
-              {BAND_IDS.map(b => { const p = bands.labels[b]; return p ? <text key={b} x={p[0]} y={p[1]} data-band={b} textAnchor="middle" fontSize={300 * f} fontWeight={800} fill="#fff" stroke="#000" strokeWidth={50 * f} paintOrder="stroke" fontFamily="ui-sans-serif, system-ui">{BAND_LABEL[b]}</text> : null })}
-              {BAND_PLACES.map((p, k) => (
+              {bands.ids.map(b => { const p = bands.labels[b as BandId]; return p ? <text key={b} x={p[0]} y={p[1]} data-band={b} textAnchor="middle" fontSize={300 * f} fontWeight={800} fill="#fff" stroke="#000" strokeWidth={50 * f} paintOrder="stroke" fontFamily="ui-sans-serif, system-ui">{bands.names[b]}</text> : null })}
+              {bands.places.map((p, k) => (
                 <g key={p.id} data-band-place={p.id}>
                   <circle cx={p.x} cy={p.z} r={70 * f} fill="#ffe07a" stroke="#1a1410" strokeWidth={18 * f} />
                   <text x={p.x + 100 * f} y={p.z + (k === 1 ? 220 : -90) * f} fontSize={180 * f} fontWeight={700} fill="#fff" stroke="#000" strokeWidth={36 * f} paintOrder="stroke" fontFamily="ui-sans-serif, system-ui">{p.name}</text>

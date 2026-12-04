@@ -12,6 +12,8 @@ ok(isCacheableAsset('/open/music/garden-day-1.ogg', ''), 'a music track is cache
 ok(isCacheableAsset('/open/icons/x.svg', '') && isCacheableAsset('/icon-512.png', ''), 'icons are cached')
 ok(!isCacheableAsset('/open/spirits/voltbear.glb', '?t=1'), 'a cache-busted url is not')
 ok(isCacheableAsset('/open/wilds/w1_-1.biome', '') && isCacheableAsset('/open/wilds/w0_1.bin', ''), 'the Wilds baked tiles are cached')
+ok(isCacheableAsset('/open/ather2/w-1_0.bin', '') && isCacheableAsset('/open/ather2/first-wilds.biome', ''), 'M396 s1: the v2 map tiles are cached')
+ok(!isCacheableAsset('/open/ather2/tiles.json', '') && !isCacheableAsset('/open/wilds3/a.bin', ''), '... not its index, nor a made-up root')
 ok(!isCacheableAsset('/open/wilds/tiles.json', '') && !isCacheableAsset('/open/corridor.bin', ''), '... but not their json index, nor other bins')
 for (const p of ['/', '/shimmer', '/api/saves', '/api/build-id', '/_next/static/chunks/a.js', '/open/continent.json', '/open/wilds/sub/t.bin', '/open/continent.bin.gz', '/sw.js', '/manifest.webmanifest', '/spirits/a.png'])
   ok(!isCacheableAsset(p, ''), `never cached: ${p}`)

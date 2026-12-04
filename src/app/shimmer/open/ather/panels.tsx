@@ -8,7 +8,7 @@ import { useEffect, useRef } from 'react'
 import { useMountSound } from '../shared/ui-sounds'   // M339
 import { tileCentreWorld, type Wilds } from './wilds'
 import { atherPlate } from './plate'
-import { useBands, BAND_IDS, BAND_LABEL, BAND_PLACES, type BandGrid } from './bands'   // M395 s0
+import { useBands, type BandGrid, type BandId } from './bands'   // M395 s0
 import { useAthercret } from './athercret'   // M395 s1: the paved cells grey on the fold map (tile-picture.ts)
 import { composeTilePicture, mapSettlementsRev, getMapSettlements, type Region } from './tile-picture'
 import { AREA_STATES, STATE_LOOK, STATE_WORD } from './spread-map'   // M70 s2, M121 s2
@@ -107,8 +107,8 @@ function BandMarks({ g, x0, z0, span }: { g: BandGrid; x0: number; z0: number; s
   const f = span / 3000
   return (
     <svg viewBox={`${x0} ${z0} ${span} ${span}`} preserveAspectRatio="none" data-bands-map style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
-      {BAND_IDS.map(b => { const p = g.labels[b]; return p && inView(p[0], p[1]) ? <text key={b} x={p[0]} y={p[1]} data-band={b} textAnchor="middle" fontSize={110 * f} fontWeight={800} fill="#fff" stroke="#000" strokeWidth={22 * f} paintOrder="stroke" fontFamily="ui-sans-serif, system-ui">{BAND_LABEL[b]}</text> : null })}
-      {BAND_PLACES.map((p, k) => inView(p.x, p.z) && (
+      {g.ids.map(b => { const p = g.labels[b as BandId]; return p && inView(p[0], p[1]) ? <text key={b} x={p[0]} y={p[1]} data-band={b} textAnchor="middle" fontSize={110 * f} fontWeight={800} fill="#fff" stroke="#000" strokeWidth={22 * f} paintOrder="stroke" fontFamily="ui-sans-serif, system-ui">{g.names[b]}</text> : null })}
+      {g.places.map((p, k) => inView(p.x, p.z) && (
         <g key={p.id} data-band-place={p.id}>
           <circle cx={p.x} cy={p.z} r={26 * f} fill="#ffe07a" stroke="#1a1410" strokeWidth={8 * f} />
           <text x={p.x + 36 * f} y={p.z + (k === 1 ? 70 : -30) * f} fontSize={64 * f} fontWeight={700} fill="#fff" stroke="#000" strokeWidth={14 * f} paintOrder="stroke" fontFamily="ui-sans-serif, system-ui">{p.name}</text>

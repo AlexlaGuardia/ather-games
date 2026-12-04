@@ -1,0 +1,26 @@
+{
+ "name": "w-2_1",
+ "cell": 4.0,
+ "nx": 251,
+ "nz": 251,
+ "sizeX": 1000.0,
+ "sizeZ": 1000.0,
+ "waterY": 0.0,
+ "source": {
+  "x0": 570,
+  "y0": 520,
+  "x1": 670,
+  "y1": 620,
+  "mPerPx": 10.0
+ },
+ "biomes": {
+  "water": 54160,
+  "shore": 2423,
+  "meadow": 4998,
+  "woods": 919,
+  "rock": 0
+ },
+ "tx": -2,
+ "ty": 1,
+ "note": "M396 s1 ather2: the v2 Ather landmass (tools/worldmap/m396/bake_ather2.py from land.py, seed 396)."
+}

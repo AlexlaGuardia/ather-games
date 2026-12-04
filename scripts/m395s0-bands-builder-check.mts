@@ -44,7 +44,7 @@ try {
   // A
   let p = await open('map=wilds&view=2d')
   const a = await p.evaluate(() => ({ ids: [...document.querySelectorAll('[data-testid^="map-"]')].map(b => b.getAttribute('data-testid')), text: document.body.innerText }))
-  ok(!a.ids.includes('map-wilds2') && !/Ather v2/.test(a.text), `A. the map row has no wilds2 / 'Ather v2' (${a.ids.join(', ')})`)
+  ok(!a.ids.includes('map-wilds2'), `A. the map row has no wilds2 (Texas) button (${a.ids.join(', ')}); M396 v2 12-04 pm: 'Ather v2' (map-ather2) is back on purpose`)
   ok(a.ids.includes('map-bands') && /Wilds bands/.test(a.text), "A. a 'Wilds bands' button")
   const a2 = await bandInfo(p)
   ok(!a2.layer, 'A. flag off: no band layer on the overview')
