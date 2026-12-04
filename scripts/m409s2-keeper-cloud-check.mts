@@ -7,6 +7,7 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { passBirthKit } from './lib/birth-kit.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), shots = flag('--shots', ''), KEY = process.env.OWNER_KEY
 if (shots) mkdirSync(shots, { recursive: true })
@@ -65,7 +66,16 @@ try {
   await P.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 }).catch(() => {})
   await dismissStartCard(P).catch(() => {})
   ok(await waitFor(() => P.evaluate(() => !!(window as unknown as { __moveFx?: unknown }).__moveFx), 180000), 'the plot mounted the move-fx listener (open-hands)')
-  await sleep(2500)
+  // a fresh browser is unborn: be born (the default rune), accept the look and the kit, so the shot shows the world
+  if (await waitFor(() => P.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 20000)) {
+    await sleep(800)
+    await P.evaluate(() => { for (const e of document.querySelectorAll<HTMLElement>('button')) if (/^BE BORN/i.test((e.innerText ?? '').trim())) { e.click(); break } })
+    await waitFor(() => P.evaluate(() => !!document.querySelector('[data-creator-done]')), 45000)
+    await P.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click())
+    await passBirthKit(P, 15000)
+  }
+  ok(await waitFor(() => P.evaluate(() => !document.querySelector('[data-panel="birth"], [data-panel="birth-kit"], [data-creator-done]')), 30000), 'born: the world is on screen')
+  await sleep(3000); await dismissStartCard(P).catch(() => {}); await sleep(800)
   type KS = { keeperShape?: { key: string; kind: string; radius: number; x: number; y: number; z: number }; live?: { ring: boolean; dome: boolean; puffs: number } }
   const cast = (id: string) => P.evaluate((id: string) => {
     window.dispatchEvent(new CustomEvent('ather-cast', { detail: { moveId: id } }))
