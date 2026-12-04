@@ -1518,6 +1518,9 @@ function AtherSliceGame() {
       seepRoll: (u: number | null) => _forceSeepRoll(u),   // CHECK-ONLY (m281-seep-drops-check): force the large-seep rare roll
       // CHECK-ONLY (glade-cluster-check): set the keeper down somewhere in the closed Glade (only while in it), to walk the last steps to the gate
       gladeAt: (x: number, z: number, yaw: number) => { if (zone.kind === 'glade') arrive({ kind: 'glade' }, { x, z, yaw }) },
+      // CHECK-ONLY (BETA M402 s6 m402s6-fold-check): set the keeper down on her own plot (only while on it), and where the planning table stands
+      plotAt: (x: number, z: number, yaw: number) => { if (zone.kind === 'plot') arrive({ kind: 'plot' }, { x, z, yaw }) }, tableSpot: () => tableAt(currentWorks()),
+      placeAt: (item: string, x: number, z: number) => { if (zone.kind !== 'plot') return false; const inv = take(getInv(), item, 1); if (!inv) return false; setInv(inv); const w = currentWorks(); setWorks({ ...w, pieces: [...w.pieces, { id: `chk-${item}-${Date.now()}`, item, x, z, q: 0, placedAt: Date.now() }] }); return true },   // CHECK-ONLY (M402 s6): stand a bag piece
       zoneDoors: () => zoneRef0.current === 'wilds' ? wildsDoorsRef.current : gladeDoorsRef.current, near: () => near.current, panel: () => panelRef.current?.kind ?? null,   // read-only probes (M114 s2 zone-tags-check): the tagged zones' E points, what E would act on
       falling: () => (fallSt.current ? { t: fallSt.current.t, done: fallSt.current.done } : null),   // read-only probe (void-fall-check): the fall into a void
       // read-only probe (M131 s2b fix): the void weight under (x, z) (cloud voids + the lost zones, M235) and the fall lip, so a check
