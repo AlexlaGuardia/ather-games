@@ -18,7 +18,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const rows = JSON.parse(readFileSync('src/app/shimmer/open/shared/sounds.json', 'utf8')) as { id: string; files?: string[] }[]
 const fileOf = (id: string) => rows.find(r => r.id === id)?.files?.find(f => f.startsWith('/sfx/')) ?? ''
 const ENG = fileOf('courser-engine'), STAT = fileOf('radio-static')
-const COURSER = ['courser-engine', 'courser-tyre-squeal', 'courser-wind', 'courser-impact']
+const COURSER = ['courser-engine', 'courser-tyre-squeal', 'courser-impact']   // M425: courser-wind removed
 ok(!!ENG && !!STAT, `rows carry recorded takes: ${ENG} · ${STAT}`)
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser',
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
@@ -55,7 +55,7 @@ try {
   ok(A.radio?.staticTake === STAT && A.got.includes(STAT), `A: radio static = the recorded take, fetched (${A.radio?.staticTake})`)
   const B = await leg(COURSER.map(id => `&take=${id}:synth`).join('') + '&take=radio-static:synth')
   console.log(`  B takes ${JSON.stringify(B.r?.takes)} rec ${JSON.stringify(B.r?.rec)} live ${JSON.stringify(B.r?.live)} radio ${JSON.stringify(B.radio)}`)
-  ok(!!B.r?.built && COURSER.every((_, i) => B.r?.takes?.[['engine', 'squeal', 'wind', 'impact'][i]] === 'synth'), `B: every courser layer resolves to the code voice`)
+  ok(!!B.r?.built && COURSER.every((_, i) => B.r?.takes?.[['engine', 'squeal', 'impact'][i]] === 'synth'), `B: every courser layer resolves to the code voice`)
   ok(!!B.r?.rec && Object.keys(B.r.rec).length === 0, 'B: no recorded loop exists')
   ok(!B.got.some(f => f.includes('courser-')), `B: no courser take fetched (${B.got.filter(f => f.includes('courser')).join(', ') || 'none'})`)
   ok((B.r?.live?.engineGain ?? 0) > 0.03, `B: the synth engine sounds as before (${B.r?.live?.engineGain.toFixed(4)})`)

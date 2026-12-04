@@ -1,6 +1,9 @@
-// M321 the courser's voice, the pure half (shared/audio-engine.ts › CarVoiceModel): gears, rpm, squeal, wind, impact, echo.
+// M321 the courser's voice, the pure half (shared/audio-engine.ts › CarVoiceModel): gears, rpm, squeal, impact, echo.
+// M425: the wind layer is gone (asserted below) + the debounced terrain switch (SurfaceSwitch).
 // Run: npx tsx src/app/shimmer/open/courser-audio.test.ts
-import { CarVoiceModel, gearFor, rpmFor, engineHzFor, carSoundFlag, CAR_GEARS, CAR_IDLE_RPM, CAR_SHIFT_RPM, type CarFrame } from './shared/audio-engine'
+import { CarVoiceModel, SurfaceSwitch, courserSurface, surfaceSoundId, COURSER_SURFACES, SURFACE_HOLD_S, SURFACE_COOLDOWN_S, gearFor, rpmFor, engineHzFor, carSoundFlag, CAR_GEARS, CAR_IDLE_RPM, CAR_SHIFT_RPM, type CarFrame, type CourserSurface } from './shared/audio-engine'
+import { readFileSync } from 'fs'
+import { join } from 'path'
 import { DARTER } from './courser'
 import { SOUNDS } from './shared/sfx'
 
@@ -13,9 +16,9 @@ const fr = (o: Partial<CarFrame>): CarFrame => ({ driving: true, speed: 0, top, 
 {
   const m = new CarVoiceModel()
   const s = m.update(fr({ driving: false, speed: 20 }))
-  ok(s.on === 0 && s.engineGain === 0 && s.squeal === 0 && s.wind === 0, 'on foot: every layer at 0')
+  ok(s.on === 0 && s.engineGain === 0 && s.squeal === 0, 'on foot: every layer at 0')
   const i = m.update(fr({}))
-  ok(i.on === 1 && i.rpm === CAR_IDLE_RPM && i.engineGain > 0 && i.wind === 0, `in the seat at rest: idle ${i.rpm} rpm, engine audible, no wind`)
+  ok(i.on === 1 && i.rpm === CAR_IDLE_RPM && i.engineGain > 0, `in the seat at rest: idle ${i.rpm} rpm, engine audible`)
 }
 // 2. a full-throttle run 0 -> top: every gear in order, rpm saw-tooths, pitch + level higher at speed than at idle
 {
@@ -32,7 +35,7 @@ const fr = (o: Partial<CarFrame>): CarFrame => ({ driving: true, speed: 0, top, 
   ok(drops === CAR_GEARS.length - 1 && m.shifts === CAR_GEARS.length - 1, `the fake gearbox: ${drops} rpm drops / ${m.shifts} shifts for ${CAR_GEARS.length} gears`)
   ok(maxRpm <= CAR_SHIFT_RPM * 1.05, `never past the shift point (${maxRpm.toFixed(0)} rpm)`)
   ok(fast.engineHz > idle.engineHz * 3 && fast.engineGain > idle.engineGain, `pitch ${idle.engineHz.toFixed(0)} -> ${fast.engineHz.toFixed(0)} Hz, level ${idle.engineGain.toFixed(3)} -> ${fast.engineGain.toFixed(3)}`)
-  ok(fast.wind > 0.1 && fast.windHz > 1500, `wind at top speed ${fast.wind.toFixed(3)} @ ${fast.windHz.toFixed(0)} Hz`)
+  ok(!('wind' in fast) && !('windHz' in fast), 'M425: the model has no wind layer at top speed')
 }
 // 3. hysteresis: sitting on a shift point does not flutter
 {
@@ -77,9 +80,51 @@ const fr = (o: Partial<CarFrame>): CarFrame => ({ driving: true, speed: 0, top, 
   const m = new CarVoiceModel()
   ok(m.update(fr({ inTunnel: true })).echo === 1 && m.update(fr({})).echo === 0, 'echo: on in a bore, off in the open')
   ok(carSoundFlag('?hour=13&carsound=1') && !carSoundFlag('?carsound=0') && !carSoundFlag(''), '?carsound=1 flag')
-  for (const id of ['courser-engine', 'courser-tyre-squeal', 'courser-wind', 'courser-impact']) {
+  for (const id of ['courser-engine', 'courser-tyre-squeal', 'courser-impact']) {
     const r = SOUNDS.find(s => s.id === id)
     ok(!!r && r.source === 'synth' && (r.status === 'proposed' || r.status === 'yay' || r.status === 'nay'), `${id}: a synth row for Alex's vote (${r?.status})`)
+  }
+}
+// 7. M425: the wind is gone everywhere (registry, sfx recipe, the voice graph)
+{
+  ok(!SOUNDS.some(s => s.id === 'courser-wind'), 'M425: no courser-wind row in sounds.json')
+  const src = (f: string) => readFileSync(join(process.cwd(), 'src/app/shimmer/open', f), 'utf-8')
+  ok(!/'courser-wind'/.test(src('shared/sfx.ts')), 'M425: no courser-wind recipe in sfx.ts')
+  const ca = src('courser-audio.ts')
+  ok(!/courser-wind|wBp|windRateFor|\bq\.wind\b|rec\.wind|R\.wind/.test(ca), 'M425: courser-audio.ts builds no wind layer')
+}
+// 8. M425: the terrain switch: the drive code's surfaces, one debounced sound per change, never per frame
+{
+  ok(courserSurface('paved', 20, 0) === 'paved' && courserSurface('road', 20, 0) === 'dirt' && courserSurface('trail', 0.5, 0.9) === 'dirt' && courserSurface('pass', 300, 1) === 'dirt', 'on a road: paved, or packed dirt (road / trail / pass)')
+  ok(courserSurface(null, 1, 0) === 'sand' && courserSurface(null, 20, 0.9) === 'rock' && courserSurface(null, 20, 0.2) === 'grass', 'off road: sand by the water, rock on the steep, grass the rest')
+  const dt = 1 / 60
+  const run = (sw: SurfaceSwitch, surface: CourserSurface | null, secs: number, o: { speed?: number; airborne?: boolean; driving?: boolean } = {}) => {
+    const out: CourserSurface[] = []
+    for (let t = 0; t < secs; t += dt) { const r = sw.update({ driving: o.driving ?? true, surface, speed: o.speed ?? 20, airborne: !!o.airborne, dt }); if (r) out.push(r) }
+    return out
+  }
+  const a = new SurfaceSwitch()
+  ok(run(a, 'paved', 2).length === 0, 'getting in on a road: no sound (the first ground is taken silently)')
+  const g = run(a, 'grass', 2)
+  ok(g.length === 1 && g[0] === 'grass', `road -> grass held 2 s: exactly ONE switch (${g.join(',')})`)
+  ok(run(a, 'grass', 3).length === 0, 'staying on grass: nothing more (not every frame)')
+  // chatter along the verge: alternate every 3 frames (shorter than the hold) -> no switch at all
+  let chat = 0; for (let i = 0; i < 120; i++) chat += run(a, i % 2 ? 'dirt' : 'grass', 3 * dt).length
+  ok(chat === 0, `verge chatter (flips every 50 ms for 6 s): ${chat} switches`)
+  // a weave across a road faster than the cooldown: the second crossing is quiet
+  const b = new SurfaceSwitch(); run(b, 'grass', 1)
+  const w1 = run(b, 'dirt', SURFACE_HOLD_S + 0.05), w2 = run(b, 'grass', SURFACE_HOLD_S + 0.05)
+  ok(w1.length === 1 && w2.length === 0 && b.cur === 'grass', `a quick weave inside ${SURFACE_COOLDOWN_S} s: one sound, the ground still tracked (${b.cur})`)
+  run(b, 'grass', SURFACE_COOLDOWN_S)   // sit out the cooldown
+  ok(run(b, 'sand', 1).length === 1, 'after the cooldown the next change sounds')
+  const c = new SurfaceSwitch(); run(c, 'paved', 1)
+  ok(run(c, 'grass', 1, { speed: 1 }).length === 0 && c.cur === 'grass', 'creeping (< 3 m/s): switches quietly')
+  ok(run(c, 'dirt', 1, { airborne: true }).length === 0 && c.cur === 'grass', 'airborne: no ground, no switch')
+  ok(run(c, 'dirt', 1, { driving: false }).length === 0 && c.cur === null, 'on foot: forgets the ground')
+  ok(run(c, 'sand', 1).length === 0, 'back in the seat: first ground silent again')
+  for (const s of COURSER_SURFACES) {
+    const r = SOUNDS.find(x => x.id === surfaceSoundId(s))
+    ok(!!r && r.area === 'courser' && (r.files?.length ?? 0) > 0 && ['proposed', 'yay', 'nay'].includes(r.status), `${surfaceSoundId(s)}: a row with takes for Alex's vote (${r?.status})`)
   }
 }
 if (fails) { console.log(`\n${fails} FAILED`); process.exit(1) }

@@ -90,7 +90,7 @@ const ov = takeOverrides('?carsound=1&take=courser-engine:synth&take=amb-water:/
 ok(eq([...ov.entries()], [['courser-engine', [SYNTH]], ['amb-water', ['/sfx/el/a.mp3', '/sfx/el/b.mp3']]]), 'takeOverrides: ?take=id:key, repeatable, malformed dropped')
 ok(takeOverrides('').size === 0, 'takeOverrides: none on a plain URL')
 // the shipped data: Alex's courser / radio picks reach the game through bespokeTake
-for (const id of ['courser-engine', 'courser-tyre-squeal', 'courser-wind', 'courser-impact', 'radio-static']) {
+for (const id of ['courser-engine', 'courser-tyre-squeal', 'courser-impact', 'radio-static']) {
   const r = rows.find(x => x.id === id)!, want = r.picks?.filter(k => k !== SYNTH) ?? []
   ok(eq(bespokeTake(r), want.length ? { files: want } : { synth: true }), `sounds.json: ${id} in game = ${want.length ? 'its picked take' : 'its code voice'}`)
 }

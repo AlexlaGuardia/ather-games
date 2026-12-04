@@ -96,7 +96,8 @@ import { GaragePanel, useCourserBuild } from '../garage'
 import { BoardPanel, TradeHud, useLedger } from '../trade-ui'
 import { postBoard, accept, arrive, abandon, buy, GOODS, type Contract, type Supply } from '../trade'
 import { tuneFromSpec } from '../courser'
-import { tickCourserAudio } from '../courser-audio'   // M321: the courser's voice (engine, tyres, wind, tunnel echo, wall thumps)
+import { tickCourserAudio } from '../courser-audio'   // M321: the courser's voice (engine, tyres, tunnel echo, wall thumps; M425 wind removed)
+import { courserSurface } from '../shared/audio-engine'   // M425: the wheels' ground, for the terrain-switch sound
 import { tickRadio } from '../radio/radio-player'   // M332: the courser radio (?radio=1)
 import { RadioHud } from '../radio/radio-hud'
 import { carPropsOn, carHitProps, newPropRun, PostFall, signGrid, postGrid, treeGridOf, type PropGrid } from '../car-props'   // M334 ?carprops=1
@@ -1191,7 +1192,10 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     const { fwd, lat } = bodySpeeds(c)
     // M321: the courser's voice, eased toward the car each frame (silent on foot; gated: sounds.json yay or ?carsound=1)
     { const tA = R.tunnelAt(c.x, c.z)
-      tickCourserAudio({ driving: !onFoot, speed: fwd, top: tuneRef.current.top, throttle, slip: slipAngle(c), vx: c.vx, vz: c.vz, airborne: c.airborne, inTunnel: !!tA && c.y < tA.y + TUNNEL_H, dt: frameDt }) }
+      // M425: what the wheels are on (the grip's own road reading; off road the ground layer: sand / rock / grass), for the switch sound
+      const gy = R.groundAt(c.x, c.z), sl = offRoad ? Math.hypot(R.groundAt(c.x + 2, c.z) - R.groundAt(c.x - 2, c.z), R.groundAt(c.x, c.z + 2) - R.groundAt(c.x, c.z - 2)) / 4 : 0
+      const surf = tA && c.y < tA.y + TUNNEL_H ? 'paved' as const : courserSurface(offRoad ? null : under.road!.kind, gy, sl)
+      tickCourserAudio({ driving: !onFoot, speed: fwd, top: tuneRef.current.top, throttle, slip: slipAngle(c), vx: c.vx, vz: c.vz, airborne: c.airborne, inTunnel: !!tA && c.y < tA.y + TUNNEL_H, dt: frameDt, surface: surf }) }
     // M332: the courser radio (?radio=1): tuned stations, the host, static on the frontier; silent on foot
     tickRadio(!onFoot, under.road && under.d < 150 ? under.road.kind : null, frameDt)
     if (g) {

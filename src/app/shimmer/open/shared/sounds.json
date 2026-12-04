@@ -7769,22 +7769,6 @@
   ]
  },
  {
-  "id": "courser-wind",
-  "area": "courser",
-  "status": "yay",
-  "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL | M338: ElevenLabs take folded in from courser-wind-el",
-  "desc": "Wind rushing past the courser, rising with the square of the speed",
-  "source": "synth",
-  "bus": "sfx",
-  "files": [
-   "/sfx/el/courser-wind-el-1.mp3"
-  ],
-  "licence": "ElevenLabs Creator plan (commercial)",
-  "picks": [
-   "/sfx/el/courser-wind-el-1.mp3"
-  ]
- },
- {
   "id": "courser-impact",
   "area": "courser",
   "status": "yay",
@@ -7799,6 +7783,81 @@
   "picks": [
    "/sfx/el/courser-impact-el-1.mp3"
   ]
+ },
+ {
+  "id": "courser-surface-paved",
+  "area": "courser",
+  "status": "proposed",
+  "batch": "12-04",
+  "note": "M425 (Alex 12-04): one short sound when the courser's wheels cross onto this ground (debounced, never per frame). PLACEHOLDER: existing Kenney CC0 footstep/impact chops; a bespoke tyre take is wanted. Silent in play until yay, or ?carsound=1 on the continent URL",
+  "desc": "Courser wheels switch onto paved: paved Citadel stone: a firm knock as the tyres climb onto it",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/step-stone-sprint-k-1.ogg",
+   "/sfx/kenney/step-stone-sprint-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney audio packs)"
+ },
+ {
+  "id": "courser-surface-dirt",
+  "area": "courser",
+  "status": "proposed",
+  "batch": "12-04",
+  "note": "M425 (Alex 12-04): one short sound when the courser's wheels cross onto this ground (debounced, never per frame). PLACEHOLDER: existing Kenney CC0 footstep/impact chops; a bespoke tyre take is wanted. Silent in play until yay, or ?carsound=1 on the continent URL",
+  "desc": "Courser wheels switch onto dirt: a packed-dirt road, trail or pass: a short earthy crunch",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/dig-k-1.ogg",
+   "/sfx/kenney/dig-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney audio packs)"
+ },
+ {
+  "id": "courser-surface-grass",
+  "area": "courser",
+  "status": "proposed",
+  "batch": "12-04",
+  "note": "M425 (Alex 12-04): one short sound when the courser's wheels cross onto this ground (debounced, never per frame). PLACEHOLDER: existing Kenney CC0 footstep/impact chops; a bespoke tyre take is wanted. Silent in play until yay, or ?carsound=1 on the continent URL",
+  "desc": "Courser wheels switch onto grass: off the road onto grass: a soft brushy swish",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/step-grass-sprint-k-1.ogg",
+   "/sfx/kenney/step-grass-sprint-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney audio packs)"
+ },
+ {
+  "id": "courser-surface-sand",
+  "area": "courser",
+  "status": "proposed",
+  "batch": "12-04",
+  "note": "M425 (Alex 12-04): one short sound when the courser's wheels cross onto this ground (debounced, never per frame). PLACEHOLDER: existing Kenney CC0 footstep/impact chops; a bespoke tyre take is wanted. Silent in play until yay, or ?carsound=1 on the continent URL",
+  "desc": "Courser wheels switch onto sand: sand by the water: a grainy hiss",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/step-sand-k-1.ogg",
+   "/sfx/kenney/step-sand-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney audio packs)"
+ },
+ {
+  "id": "courser-surface-rock",
+  "area": "courser",
+  "status": "proposed",
+  "batch": "12-04",
+  "note": "M425 (Alex 12-04): one short sound when the courser's wheels cross onto this ground (debounced, never per frame). PLACEHOLDER: existing Kenney CC0 footstep/impact chops; a bespoke tyre take is wanted. Silent in play until yay, or ?carsound=1 on the continent URL",
+  "desc": "Courser wheels switch onto rock: bare rock past a cart's grade: a hard gritty rattle",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/impactMining_000.ogg",
+   "/sfx/kenney/impactMining_001.ogg"
+  ],
+  "licence": "CC0 (Kenney audio packs)"
  },
  {
   "id": "radio-host-lastdark",

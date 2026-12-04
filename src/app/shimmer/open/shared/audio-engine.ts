@@ -143,9 +143,10 @@ export class MusicPlan {
 export const fadeRamp = (now: number, fade: number, from: number, to: number) => ({ t0: now, v0: from, t1: now + fade, v1: to })
 
 // ── COURSER DRIVING AUDIO (BETA M321) ─ the pure half: what the car should sound like this frame. open/courser-audio.ts
-// turns it into one small WebAudio graph (engine, tyres, wind, the tunnel's echo, wall thumps). Synthesized, no files.
+// turns it into one small WebAudio graph (engine, tyres, the tunnel's echo, wall thumps). Synthesized, no files.
 // Toward a Need for Speed feel: the engine pitch follows the speed through a FAKE gearbox (rpm climbs to the shift point,
-// drops a gear, climbs again), the tyres squeal from the slip angle, the wind rises with the square of the speed.
+// drops a gear, climbs again), the tyres squeal from the slip angle. M425 (Alex 12-04 'the wind doesn't work'): the wind layer
+// is REMOVED (model, graph, take, sounds.json row); it is in git history before M425 if it comes back.
 export const CAR_IDLE_RPM = 950, CAR_SHIFT_RPM = 6600, CAR_CYL = 4
 /** upshift points as a fraction of the courser's top speed (5 gears; top gear ends at top speed) */
 export const CAR_GEARS = [0.17, 0.33, 0.5, 0.7, 1]
@@ -156,7 +157,7 @@ export const IMPACT_ACCEL = 80           // m/s² of horizontal velocity change 
 export const IMPACT_MIN_DV = 2.5         // m/s: smaller kinks are scrapes, not thumps
 export const IMPACT_MAX_DV = 45          // m/s: bigger = a teleport (a reset onto the road), not a hit
 export interface CarFrame { driving: boolean; speed: number; top: number; throttle: number; slip: number; vx: number; vz: number; airborne: boolean; inTunnel: boolean; dt: number }
-export interface CarSound { on: number; gear: number; rpm: number; engineHz: number; engineGain: number; engineCut: number; squeal: number; squealHz: number; wind: number; windHz: number; echo: number; impact: number }
+export interface CarSound { on: number; gear: number; rpm: number; engineHz: number; engineGain: number; engineCut: number; squeal: number; squealHz: number; echo: number; impact: number }
 const c01 = (v: number) => Math.max(0, Math.min(1, v))
 
 /** the gear a speed fraction sits in, with downshift hysteresis from the gear you were in (1-based) */
@@ -183,7 +184,7 @@ export class CarVoiceModel {
   update(f: CarFrame): CarSound {
     const dt = Math.max(0, Math.min(0.1, f.dt))
     if (!f.driving) { this.had = false; this.gear = 1; this.dipT = 0
-      return { on: 0, gear: 1, rpm: 0, engineHz: engineHzFor(CAR_IDLE_RPM), engineGain: 0, engineCut: 400, squeal: 0, squealHz: 2400, wind: 0, windHz: 400, echo: f.inTunnel ? 1 : 0, impact: 0 } }
+      return { on: 0, gear: 1, rpm: 0, engineHz: engineHzFor(CAR_IDLE_RPM), engineGain: 0, engineCut: 400, squeal: 0, squealHz: 2400, echo: f.inTunnel ? 1 : 0, impact: 0 } }
     const fr = c01(Math.abs(f.speed) / Math.max(1, f.top))
     const g = gearFor(fr, this.gear)
     if (g > this.gear) { this.dipT = SHIFT_DIP_S; this.shifts++ }
@@ -196,7 +197,6 @@ export class CarVoiceModel {
     // tyres: slip past SQUEAL_SLIP, and only with speed (a slow skid is silent); in the air nothing grips, nothing sings
     const squeal = f.airborne ? 0 : c01((f.slip - SQUEAL_SLIP) / 0.4) * c01((Math.abs(f.speed) - 5) / 12) * 0.16
     const squealHz = 2100 + 900 * c01((f.slip - SQUEAL_SLIP) / 0.5)
-    const wind = 0.16 * fr * fr, windHz = 350 + 1700 * fr
     // impact: a one-frame velocity change no brake or drift can make
     let impact = 0
     this.coolT = Math.max(0, this.coolT - dt)
@@ -205,7 +205,7 @@ export class CarVoiceModel {
       if (dv / dt > IMPACT_ACCEL && dv > IMPACT_MIN_DV && dv < IMPACT_MAX_DV && this.coolT === 0) { impact = c01((dv - IMPACT_MIN_DV) / 16); this.coolT = 0.25; this.impacts++ }
     }
     this.pvx = f.vx; this.pvz = f.vz; this.had = true
-    return { on: 1, gear: g, rpm, engineHz: engineHzFor(rpm), engineGain, engineCut, squeal, squealHz, wind, windHz, echo: f.inTunnel ? 1 : 0, impact }
+    return { on: 1, gear: g, rpm, engineHz: engineHzFor(rpm), engineGain, engineCut, squeal, squealHz, echo: f.inTunnel ? 1 : 0, impact }
   }
 }
 /** `?carsound=1` turns the courser's voice on before Alex's yay (the M36 gate: proposed sounds are silent in play) */
@@ -215,10 +215,44 @@ export const carSoundFlag = (search: string) => new URLSearchParams(search).get(
 /** playback rate of a recorded engine loop: 0.6x at idle up to 1.9x at the shift point (the recording stands in for mid revs) */
 export const REC_RATE_IDLE = 0.6, REC_RATE_SHIFT = 1.9
 export const engineRateFor = (rpm: number) => REC_RATE_IDLE + (REC_RATE_SHIFT - REC_RATE_IDLE) * c01((rpm - CAR_IDLE_RPM) / (CAR_SHIFT_RPM - CAR_IDLE_RPM))
-/** wind loop rate: rises a little with the speed fraction (the synth's bandpass climbs 350 -> 2050 Hz) */
-export const windRateFor = (fr: number) => 0.85 + 0.4 * c01(fr)
 /** tyre loop rate: follows the synth's squeal pitch around its 2400 Hz centre */
 export const squealRateFor = (hz: number) => Math.max(0.7, Math.min(1.4, hz / 2400))
 /** the synth's layer levels are tuned for raw oscillators/noise; a normalised recording sits this much louder per unit, so a recorded
  *  layer is driven at level x REC_GAIN (engine 0.05..0.17 -> ~0.15..0.5). A feel number for Alex's look, not a measurement. */
-export const REC_GAIN: Record<'engine' | 'squeal' | 'wind' | 'impact', number> = { engine: 3, squeal: 3, wind: 3, impact: 0.9 }
+export const REC_GAIN: Record<'engine' | 'squeal' | 'impact', number> = { engine: 3, squeal: 3, impact: 0.9 }
+
+// ── M425 TERRAIN SWITCH (Alex 12-04) ─ one short sound when the wheels cross onto a different ground, never per frame ──
+/** what the wheels are on: the drive code's own reading (continent page: the road kind under the car for grip, the ground
+ *  layer off road: sand by the water, rock past a cart's grade, grass the rest). road / trail / pass all read as packed dirt. */
+export type CourserSurface = 'paved' | 'dirt' | 'grass' | 'sand' | 'rock'
+export const COURSER_SURFACES: readonly CourserSurface[] = ['paved', 'dirt', 'grass', 'sand', 'rock']
+export function courserSurface(roadKind: 'paved' | 'road' | 'trail' | 'pass' | null, y: number, slope: number): CourserSurface {
+  if (roadKind) return roadKind === 'paved' ? 'paved' : 'dirt'
+  return y < 1.6 ? 'sand' : slope > 0.75 ? 'rock' : 'grass'   // the same cuts as the continent's groundLayer()
+}
+export const SURFACE_HOLD_S = 0.2       // a new surface must hold this long under the wheels (no chatter along a road's edge)
+export const SURFACE_COOLDOWN_S = 0.6   // and at most one switch sound this often (a weave across a verge = one sound, not ten)
+export const SURFACE_MIN_SPEED = 3      // m/s: rolling, not creeping
+/** Debounced surface switches for one car. update() returns the NEW surface on the frame a switch is confirmed, else null.
+ *  The first reading after getting in (or landing from the air) is taken silently; on foot it forgets the surface. */
+export class SurfaceSwitch {
+  cur: CourserSurface | null = null; private cand: CourserSurface | null = null; private held = 0; private cool = 0
+  switches = 0
+  update(o: { driving: boolean; surface: CourserSurface | null | undefined; speed: number; airborne: boolean; dt: number }): CourserSurface | null {
+    const dt = Math.max(0, Math.min(0.1, o.dt))
+    this.cool = Math.max(0, this.cool - dt)
+    if (!o.driving || !o.surface) { this.cur = null; this.cand = null; this.held = 0; return null }
+    if (o.airborne) { this.cand = null; this.held = 0; return null }   // in the air nothing touches; keep the last ground
+    if (this.cur === null) { this.cur = o.surface; return null }
+    if (o.surface === this.cur) { this.cand = null; this.held = 0; return null }
+    if (o.surface !== this.cand) { this.cand = o.surface; this.held = 0 }
+    this.held += dt
+    if (this.held < SURFACE_HOLD_S) return null
+    this.cur = o.surface; this.cand = null; this.held = 0
+    if (Math.abs(o.speed) < SURFACE_MIN_SPEED || this.cool > 0) return null   // switched, quietly (too slow, or one just sounded)
+    this.cool = SURFACE_COOLDOWN_S; this.switches++
+    return o.surface
+  }
+}
+/** the sounds.json row a switch onto `s` plays */
+export const surfaceSoundId = (s: CourserSurface) => `courser-surface-${s}`

@@ -1,6 +1,6 @@
 // M298 s2 cheap-audio engine: voice cap + stealing, remote cull, decode-once cache, music crossfade + combat + rest.
 // Run: npx tsx src/app/shimmer/open/shared/audio-engine.test.ts
-import { VoicePool, RemoteGate, BufferCache, MusicPlan, VOICE_CAP, REMOTE_RANGE, REMOTE_PER_SEC, HEAR_MAX, XFADE_S, REST_MIN_S, REST_MAX_S, type Voice, type VoiceKind, engineRateFor, windRateFor, squealRateFor, CAR_IDLE_RPM, CAR_SHIFT_RPM, REC_RATE_IDLE, REC_RATE_SHIFT } from './audio-engine'
+import { VoicePool, RemoteGate, BufferCache, MusicPlan, VOICE_CAP, REMOTE_RANGE, REMOTE_PER_SEC, HEAR_MAX, XFADE_S, REST_MIN_S, REST_MAX_S, type Voice, type VoiceKind, engineRateFor, squealRateFor, CAR_IDLE_RPM, CAR_SHIFT_RPM, REC_RATE_IDLE, REC_RATE_SHIFT } from './audio-engine'
 
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -121,10 +121,10 @@ const run = async () => {
     const up = ramps.filter(r => r.v === 1), down = ramps.filter(r => r.v === 0)
     ok(up.length === 2 && down.length === 1 && down[0].g === up[0].g && down[0].t === 10 + XFADE_S && up[1].t === 10 + XFADE_S && up[1].g !== down[0].g, 'crossfade: A ramps to 0 and B ramps to 1 over the same window on the audio clock')
   }
-  // M338 s2: a recorded courser take follows the model: rpm -> rate (monotone, idle..shift), wind/squeal rates bounded
+  // M338 s2: a recorded courser take follows the model: rpm -> rate (monotone, idle..shift), squeal rate bounded (M425: wind removed)
   ok(engineRateFor(CAR_IDLE_RPM) === REC_RATE_IDLE && engineRateFor(CAR_SHIFT_RPM) === REC_RATE_SHIFT, 'recorded engine: idle rate / shift rate')
   ok(engineRateFor(3000) > engineRateFor(2000) && engineRateFor(0) === REC_RATE_IDLE && engineRateFor(99999) === REC_RATE_SHIFT, 'recorded engine: rate climbs with rpm, clamped')
-  ok(windRateFor(1) > windRateFor(0) && squealRateFor(9999) === 1.4 && squealRateFor(0) === 0.7, 'recorded wind / squeal rates bounded')
+  ok(squealRateFor(9999) === 1.4 && squealRateFor(0) === 0.7, 'recorded squeal rate bounded')
   console.log(fails ? `FAIL (${fails})` : 'PASS')
   process.exit(fails ? 1 : 0)
 }

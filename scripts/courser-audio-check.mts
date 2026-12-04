@@ -3,7 +3,7 @@
 // them silent without the flag). Reads window.__courserAudio (open/courser-audio.ts): the graph's LIVE AudioParam values.
 //   npx tsx scripts/courser-audio-check.mts [--url https://ather.games] [--out dir]
 // Asserts: the graph exists while driving and the context runs · at speed the engine's pitch AND level are above idle, the gearbox
-// shifted, wind rose · in the Passage bore the echo send is up, in the open it is down · on foot the car's voice is silent ·
+// shifted (M425: no wind layer) · in the Passage bore the echo send is up, in the open it is down · on foot the car's voice is silent ·
 // WITHOUT the flag (rows still proposed) no graph is built at all · 0 page errors. Read-only: writes nothing.
 import puppeteer from 'puppeteer-core'
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -52,7 +52,7 @@ try {
   const idle = await read()
   ok(!!idle?.built && idle.state === 'running', `graph built while driving, context ${idle?.state}`)
   ok((idle?.live?.out ?? 0) > 0.5, `the car's voice is UP while driving: out ${idle?.live?.out.toFixed(3)}`)
-  ok(!!idle?.gate.engine && !!idle?.gate.squeal && !!idle?.gate.wind && !!idle?.gate.impact, '?carsound=1 opens all four layers')
+  ok(!!idle?.gate.engine && !!idle?.gate.squeal && !!idle?.gate.impact && !('wind' in (idle?.gate ?? {})), '?carsound=1 opens all three layers (M425: no wind)')
   // full throttle down the patch
   await input({ throttle: 1, steer: 0, handbrake: false })
   let fast = idle, sp = 0
@@ -67,7 +67,7 @@ try {
   ok(!!li && !!lf && lf.engineGain > li.engineGain * 1.3, `engine LEVEL rises with speed: ${li?.engineGain.toFixed(3)} -> ${lf?.engineGain.toFixed(3)}`)
   ok((lf?.out ?? 0) > 0.5, `still up at speed: out ${lf?.out.toFixed(3)}`)
   ok((fast?.shifts ?? 0) >= 1, `the fake gearbox shifted (${fast?.shifts} upshifts, gear ${fast?.target?.gear})`)
-  ok(!!li && !!lf && lf.wind > li.wind + 0.005, `wind rises with speed: ${li?.wind.toFixed(4)} -> ${lf?.wind.toFixed(4)}`)
+  ok(!!lf && !('wind' in lf), 'M425: the live graph has no wind layer')
   ok(!!lf && lf.echo < 0.05, `no tunnel echo in the open (${lf?.echo.toFixed(3)})`)
   // the Passage bore
   const t = meta.network.tunnels[0], mid = t.pts[Math.floor(t.pts.length / 2)], nx = t.pts[Math.floor(t.pts.length / 2) + 2]
