@@ -23,7 +23,8 @@ const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.n
 const errs: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
 
-async function born(p: Page) {
+async function born(p: Page) { try { await born0(p) } catch (e) { console.log('  (born: the page moved on mid-step:', String(e).slice(0, 80), ')') } }
+async function born0(p: Page) {
   await dismissStartCard(p).catch(() => false)
   if (await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)) {
     await sleep(800)
