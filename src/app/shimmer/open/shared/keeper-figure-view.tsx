@@ -96,7 +96,7 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
   const player = useRef(newPlayer()), pose = useRef(restPose()), scratch = useRef(restPose())   // M295
   useEffect(() => () => { if (probe) CLIP_PROBE.delete(probe) }, [probe])
   useEffect(() => () => { disposeMergedKeeper(body.group); body.group.clear() }, [body])   // merged geometry is the figure's own; materials are shared
-  const wp = useRef(new THREE.Vector3())
+  const wp = useRef(new THREE.Vector3()), handR = useRef(new THREE.Vector3())   // handR: the scratch d.handR is written into (never a new one in the frame)
   useFrame((st, dt) => {
     t.current += Math.min(dt, 0.1)
     const h = host.current; if (!h) return
@@ -116,7 +116,7 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
       const f = probe ? CLIP_FORCE.get(probe) : undefined, want = f && performance.now() < f.until ? f.id : d.clip
       if (want) applyClipPose(body.group, stepPlayer(player.current, want, f && want === f.id ? 1 : d.clipRate ?? d.rate, dt, pose.current, scratch.current))   // M295
       else poseKeeper(body, t.current, d.action === 'run' ? 1 : d.action === 'walk' ? 0.6 : 0)
-      d.handR = body.group.getObjectByName('hand-r')?.getWorldPosition(d.handR ?? new THREE.Vector3())   // M136: the gather tether starts here
+      d.handR = body.group.getObjectByName('hand-r')?.getWorldPosition(d.handR ?? handR.current)   // M136: the gather tether starts here
     } else {
       if (spin) h.rotation.y += dt * spin
       const c = clip?.current
