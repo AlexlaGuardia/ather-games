@@ -89,6 +89,63 @@ for (const vp of [{ w: 1280, h: 800, tag: '1280' }, { w: 390, h: 844, tag: '390'
   chk(`${vp.tag} 0 page errors`, errs.length === 0, errs.join(' | '))
   await ctx.close()
 }
+// --- Story L1 -> L2 centring (Alex's phone 12-04: level 2's board sat shifted right after clearing level 1).
+// Phone emulation at 390 and 360: clear level 1 for real (a goal-colour bot, the Ather Surge when ready,
+// retry on a loss), check the trail cannot pan sideways, open level 2, assert the board is centred.
+const pickGoal = (p: Page, goal: string) => p.evaluate((goal) => {
+  const g = document.querySelector('[data-board] .grid') as HTMLElement; const cells = [...g.children] as HTMLElement[]
+  const lab = cells.map(c => c.getAttribute('aria-label') ?? ''); const locked = cells.map(c => c.tagName !== 'BUTTON' || !!c.querySelector('.border-\\[\\#e7c878\\]'))
+  const W = 8
+  const score = (b: string[]) => { const m = new Set<number>(); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const c = b[y * W + x]; if (!c || c === 'Cloud-puff') continue
+      let k = x; while (k < 8 && b[y * W + k] === c) k++; if (k - x >= 3) for (let q = x; q < k; q++) m.add(y * W + q)
+      k = y; while (k < 8 && b[k * W + x] === c) k++; if (k - y >= 3) for (let q = y; q < k; q++) m.add(q * W + x) }
+    let gs = 0; m.forEach(i => { if (b[i] === goal) gs++ }); return gs * 10 + m.size }
+  let best: [number, number, number] | null = null
+  for (let i = 0; i < 64; i++) for (const j of [i + 1, i + W]) { if (j >= 64 || (j === i + 1 && j % W === 0) || locked[i] || locked[j]) continue
+    const b = lab.slice(); [b[i], b[j]] = [b[j], b[i]]; const sc = score(b); if (sc && (!best || sc > best[2])) best = [i, j, sc] }
+  if (!best) return null
+  const ctr = (i: number) => { const r = cells[i].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }
+  return { a: ctr(best[0]), b: ctr(best[1]) }
+}, goal)
+const boardGeo = (p: Page) => p.evaluate(() => { const b = document.querySelector('[data-board]') as HTMLElement | null; const r = b?.getBoundingClientRect()
+  const root = document.querySelector('.gx-chrome') as HTMLElement | null
+  return { vw: innerWidth, ctr: r ? r.x + r.width / 2 : null, w: r?.width ?? 0, sx: scrollX, rootSL: root?.scrollLeft ?? 0, vvl: window.visualViewport?.offsetLeft ?? 0 } })
+for (const w of [390, 360]) {
+  console.log(`== ${w} story: clear level 1, open level 2`)
+  const ctx = await br.createBrowserContext()
+  const p = await ctx.newPage(); await p.setViewport({ width: w, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 3 })
+  const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.goto(`${url}/manana`, { waitUntil: 'networkidle2', timeout: 120000 }); await sleep(1000)
+  await clickText(p, 'Story'); await sleep(1300)
+  await p.evaluate(() => (document.querySelector('[data-pitstop="0"]') as HTMLButtonElement)?.click()); await sleep(1600)
+  let won = false
+  const t0 = Date.now()
+  while (!won && Date.now() - t0 < 300000) {
+    if (await p.evaluate(() => !!document.querySelector('[data-trail-scroll]'))) { won = true; break }
+    if (await p.evaluate(() => /OUT OF MOVES/.test(document.body.innerText))) { await clickText(p, 'Retry level'); await sleep(1500); continue }
+    if (!(await p.evaluate(() => !!document.querySelector('[data-board] .grid[data-live]')))) { await sleep(200); continue }
+    if (await p.evaluate(() => document.querySelector('[data-surge-bar]')?.getAttribute('data-surge-ready') === '1')) { await p.evaluate(() => (document.querySelector('[data-surge-bar]') as HTMLButtonElement).click()); await sleep(1500); continue }
+    const mv = await pickGoal(p, 'Water'); if (!mv) { await sleep(300); continue }
+    await p.mouse.move(mv.a[0], mv.a[1]); await p.mouse.down(); await p.mouse.move(mv.b[0], mv.b[1], { steps: 4 }); await p.mouse.up()
+    await sleep(400)
+  }
+  chk(`${w} story: level 1 cleared by play, back on the trail`, won)
+  await sleep(2500)
+  const trail = await p.evaluate(() => { const sc = document.querySelector('[data-trail-scroll]') as HTMLElement | null; return sc ? { sw: sc.scrollWidth, cw: sc.clientWidth, ox: getComputedStyle(sc).overflowX } : null })
+  chk(`${w} trail: cannot pan sideways (no x overflow, or clipped)`, !!trail && (trail.sw <= trail.cw || trail.ox === 'hidden' || trail.ox === 'clip'), JSON.stringify(trail))
+  const here = await p.evaluate(() => document.querySelector('[data-here]')?.getAttribute('data-pitstop'))
+  chk(`${w} trail: level 2 is the current pitstop`, here === '1', String(here))
+  await p.evaluate(() => (document.querySelector('[data-here]') as HTMLButtonElement)?.click())
+  await sleep(2000)
+  const g = await boardGeo(p)
+  chk(`${w} level 2: board centred (within 4 px)`, g.ctr !== null && Math.abs(g.ctr - g.vw / 2) <= 4 && g.w > 200, JSON.stringify(g))
+  chk(`${w} level 2: nothing scrolled sideways`, g.sx === 0 && g.rootSL === 0 && g.vvl === 0, JSON.stringify(g))
+  await p.screenshot({ path: `${out}/${w}-c-story-level2.png` })
+  chk(`${w} story: 0 page errors`, errs.length === 0, errs.join(' | '))
+  await ctx.close()
+}
+
 await br.close()
 console.log(`m416s4-look: ${pass} ok, ${fail} fail`)
 process.exit(fail ? 1 : 0)
