@@ -1,7 +1,7 @@
 // ── BETA M367 s3: the PAINT BRUSH THAT PAINTS, in the World Builder's Fly view (sprites lane on loan, 12-04) ───────────────────
 // Alex 12-04: "spraying squares with gaps in them on uneven terrain ... even the paths". s3 = a soft round spray stroke (solid core,
 // feathered rim, swept between ticks) and the Fly view drapes the paint on the terrain with the game's own soft read (GP_GLSL).
-// PASS = on the owner's wilds2 draft, in Fly: the steepest spot near the tile centre; a CURVED Sand stroke (14 dabs, each swept
+// PASS = on the owner's Wilds draft (map 'wilds'; M396 12-04: was the removed 'wilds2'), in Fly: the steepest spot near the tile centre; a CURVED Sand stroke (14 dabs, each swept
 //   from the last) and a Path stroke straight ACROSS the slope; every cell under each stroke's centreline painted (no holes);
 //   __flyPaint says draped (no flat quads); before / after shots (overhead + oblique). NEVER saves: the draft on disk and the
 //   LIVE layer are byte-identical at the end (and the draft is put back if anything changed). 0 page / shader errors.
@@ -24,10 +24,10 @@ const owner = await br.createBrowserContext(), op = await owner.newPage()
 await op.evaluateOnNewDocument('window.__name = (f) => f')
 await op.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
 await op.goto(`${url}/shimmer/open/wilds-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-const draftRaw = () => op.evaluate(async () => { for (let i = 0; i < 6; i++) { const r = await fetch('/shimmer/save-builder?map=wilds2', { cache: 'no-store' }); if (r.ok) return r.text(); await new Promise(z => setTimeout(z, 1500)) } return null }) as Promise<string | null>
-const liveRaw = async () => { const r = await fetch(`${url}/shimmer/open/wilds-edits?map=wilds2`, { cache: 'no-store' }); return r.text() }
+const draftRaw = () => op.evaluate(async () => { for (let i = 0; i < 6; i++) { const r = await fetch('/shimmer/save-builder?map=wilds', { cache: 'no-store' }); if (r.ok) return r.text(); await new Promise(z => setTimeout(z, 1500)) } return null }) as Promise<string | null>
+const liveRaw = async () => { const r = await fetch(`${url}/shimmer/open/wilds-edits`, { cache: 'no-store' }); return r.text() }
 const d0 = await draftRaw(), l0 = await liveRaw()
-ok(!!d0, `owner: the wilds2 draft read (${d0?.length ?? 0} bytes), live ${l0.length} bytes`)
+ok(!!d0, `owner: the Wilds draft read (${d0?.length ?? 0} bytes), live ${l0.length} bytes`)
 if (!d0) { await br.close(); process.exit(1) }
 const T = (p: Page, f: string, ...a: unknown[]) => p.evaluate((f, a) => { const t = (window as any).__terrain; const v = t[f]; return typeof v === 'function' ? v(...a) : v }, f, a) as Promise<any>
 try {
@@ -35,7 +35,7 @@ try {
   ed.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   ed.on('console', m => { if (m.type() === 'error' && /shader|WebGLProgram|program not valid|THREE\.WebGL/i.test(m.text())) errs.push('shader: ' + m.text().slice(0, 300)) })
   await ed.evaluateOnNewDocument('window.__name = (f) => f')
-  await ed.goto(`${url}/shimmer/dev?mode=builder&map=wilds2`, { waitUntil: 'load', timeout: 240000 })
+  await ed.goto(`${url}/shimmer/dev?mode=builder&map=wilds`, { waitUntil: 'load', timeout: 240000 })
   await ed.waitForFunction('window.__terrain?.ready === true', { timeout: 240000, polling: 500 })
   await sleep(1500)
   await ed.evaluate(() => { const b = [...document.querySelectorAll('button')].find(b => /^Fly \(3D\)/.test(b.textContent ?? '')); b?.click() }); await sleep(6000)
@@ -106,9 +106,9 @@ try {
   await kc.close()
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) } finally {
   const d1 = await draftRaw()
-  if (d1 !== d0) { const r = await op.evaluate(async (b: string) => (await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: 'wilds2', action: 'draft', layer: JSON.parse(b).draft }) })).status, d0); console.log(`  draft changed: put back (${r})`) }
-  ok((await draftRaw()) === d0, 'the owner\'s wilds2 draft byte-identical (the check never saves)')
-  ok((await liveRaw()) === l0, 'the LIVE wilds2 layer byte-identical')
+  if (d1 !== d0) { const r = await op.evaluate(async (b: string) => (await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: 'wilds', action: 'draft', layer: JSON.parse(b).draft }) })).status, d0); console.log(`  draft changed: put back (${r})`) }
+  ok((await draftRaw()) === d0, 'the owner\'s Wilds draft byte-identical (the check never saves)')
+  ok((await liveRaw()) === l0, 'the LIVE Wilds layer byte-identical')
   ok(errs.length === 0, `0 page / shader errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
   await br.close()
   console.log(fails ? `FAIL ${fails}` : 'ALL PASS'); process.exit(fails ? 1 : 0)

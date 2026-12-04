@@ -1,16 +1,16 @@
 // ── BETA M367 s1: the World Builder's PAINT brush on the COMIC ground (world lane, 12-03) ──────────────────────────────────────
 // Alex 12-03 ~15:3x: the brush paints the comic ground (M286 s5 ?ground2=comic) with a Terrain / Paths toggle; saves per map.
-//   A. owner, World Builder map 'wilds2' (2D tile view: box-safe, never the Wilds game): Paint tool, Terrain mode, Sand, a real
+//   A. owner, World Builder map 'wilds' (M396 12-04: was the removed 'wilds2') (2D tile view: box-safe, never the Wilds game): Paint tool, Terrain mode, Sand, a real
 //      mouse stroke on the tile -> painted cells are terrain 6 (sand), path 0. Paths mode, Path, a crossing stroke -> path cells
 //      set, every cell's terrain bits as they were (terrain-only cells untouched). Save: the draft on disk carries exactly the
 //      editor's cells; the LIVE layer is unchanged (players see it after Publish). RELOAD the editor: the same cells come back.
 //   B. a fresh keeper's garden with ?ground2=comic (box-safe, same page A/B): __groundComic.paint(cells round the keeper) as Sand
 //      changes the ground's pixels; Path over it changes them again; null puts them back (= the unpainted frame).
-//   C. ALWAYS: the owner's wilds2 draft put back exactly; the live wilds2 layer byte-for-byte as at the start. 0 page errors.
+//   C. ALWAYS: the owner's Wilds draft put back exactly; the live Wilds layer byte-for-byte as at the start. 0 page errors.
 //   D. (M367 s2, --maps glade,nyx,green) the same brush on every other comic-ground map: per map, a Terrain stroke (sand, path 0) and
 //      a crossing Paths stroke (terrain bits kept) in the 2D view; Save = the draft on disk carries the cells; the map's LIVE route
 //      byte-for-byte unchanged; RELOAD brings the cells back; the owner's draft for that map put back exactly. The Dash course
-//      offers no Paint (its floor is not the comic ground). With --maps, A/B/C (wilds2) do not run.
+//      offers no Paint (its floor is not the comic ground). With --maps, A/B/C (wilds) do not run.
 // SETUP: OWNER_KEY from .env or env (BOX; take the browser lock).
 //   npx tsx scripts/m367-paint-check.mts [--url https://ather.games] [--out dir] [--maps glade,nyx,green]
 import puppeteer, { type Browser, type Page } from 'puppeteer-core'
@@ -29,7 +29,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const terr = (v: number) => v & 15, path = (v: number) => (v >> 4) & 15
 
 type Snap = { draft: Record<string, unknown>; draftAt: number | null; index: { live: number | null } }
-const pubRaw = async () => { const r = await fetch(`${url}/shimmer/open/wilds-edits?map=wilds2`, { cache: 'no-store' }); if (!r.ok) throw new Error(`wilds2 live ${r.status}`); return r.text() }
+const pubRaw = async () => { const r = await fetch(`${url}/shimmer/open/wilds-edits`, { cache: 'no-store' }); if (!r.ok) throw new Error(`wilds live ${r.status}`); return r.text() }
 
 const br: Browser = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
 const errs: string[] = []
@@ -38,28 +38,28 @@ const op = await owner.newPage()
 await op.evaluateOnNewDocument('window.__name = (f) => f')
 await op.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
 await op.goto(`${url}/shimmer/open/wilds-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-const bget = (map = 'wilds2') => op.evaluate(async (map: string) => {
+const bget = (map = 'wilds') => op.evaluate(async (map: string) => {
   for (let i = 0; i < 6; i++) { const r = await fetch(`/shimmer/save-builder?map=${map}`, { cache: 'no-store' }); if (r.ok) return r.json(); await new Promise(z => setTimeout(z, 1500)) }
   return null }, map) as Promise<Snap | null>
-const bpost = (body: Record<string, unknown>, map = 'wilds2') => op.evaluate(async (b: Record<string, unknown>) => { const r = await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status } }, { map, ...body })
+const bpost = (body: Record<string, unknown>, map = 'wilds') => op.evaluate(async (b: Record<string, unknown>) => { const r = await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status } }, { map, ...body })
 const liveRaw = async (map: string) => { const r = await fetch(`${url}${LIVE_ROUTE[map]}`, { cache: 'no-store' }); if (!r.ok) throw new Error(`${map} live ${r.status}`); return r.text() }
 const start = MAPS.length ? null : await bget()
-if (!MAPS.length) ok(!!start, `owner: GET the wilds2 draft (${start?.draftAt ? 'saved ' + new Date(start.draftAt).toISOString() : 'none saved yet'}; live v${start?.index.live ?? '-'})`)
+if (!MAPS.length) ok(!!start, `owner: GET the Wilds draft (${start?.draftAt ? 'saved ' + new Date(start.draftAt).toISOString() : 'none saved yet'}; live v${start?.index.live ?? '-'})`)
 if (!MAPS.length && !start) { await br.close(); process.exit(1) }
 const live0 = MAPS.length ? '' : await pubRaw()
 
-async function openEditor(map = 'wilds2') {
+async function openEditor(map = 'wilds') {
   const p = await owner.newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push('editor: ' + String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
-  await p.goto(`${url}/shimmer/dev?mode=builder&map=${map}${MAPS.length ? '&view=2d' : ''}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/dev?mode=builder&map=${map}&view=2d`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction('window.__terrain?.ready === true', { timeout: 240000, polling: 500 })
   await sleep(1500)
   return p
 }
 const T = (p: Page, f: string, ...a: unknown[]) => p.evaluate((f, a) => { const t = (window as any).__terrain; const v = t[f]; return typeof v === 'function' ? v(...a) : v }, f, a) as Promise<any>
 const tileRect = (p: Page) => p.evaluate(() => {
-  // the tile view: the biggest visible square-ish canvas (its pixel size varies by map: the wilds2 tiles are not the Wilds' 251)
+  // the tile view: the biggest visible square-ish canvas (its pixel size varies by map)
   const cs = [...document.querySelectorAll('canvas')].map(c => ({ c, r: c.getBoundingClientRect() })).filter(o => o.r.width > 200 && Math.abs(o.r.width - o.r.height) < o.r.width * 0.1 && !o.c.closest('[data-testid="overview-wrap"]'))
   cs.sort((a, b) => b.r.width * b.r.height - a.r.width * a.r.height); const o = cs[0]; if (!o) return null
   return { x: o.r.left, y: o.r.top, w: o.r.width, h: o.r.height, px: o.c.width } }) as Promise<{ x: number; y: number; w: number; h: number; px: number } | null>
@@ -143,12 +143,12 @@ if (MAPS.length) {
 }
 
 try {
-  // ── A. the brush in the World Builder (wilds2) ──
+  // ── A. the brush in the World Builder (the Wilds) ──
   let ed = await openEditor()
   await toMap(ed)
-  ok((await T(ed, 'map')) === 'wilds2' || /Ather v2/.test(await ed.evaluate(() => document.body.innerText)), `A. the builder opens the 'wilds2' map (tile ${await T(ed, 'tile')})`)
+  ok((await T(ed, 'map')) === 'wilds', `A. the builder opens the 'wilds' map (tile ${await T(ed, 'tile')})`)
   const c0 = await T(ed, 'paintCells') as Record<string, number>
-  ok(await click(ed, 'brush-paint'), 'A. the Paint tool is on the tool bar and usable on wilds2')
+  ok(await click(ed, 'brush-paint'), 'A. the Paint tool is on the tool bar and usable on the Wilds')
   await sleep(400)
   ok(await click(ed, 'paint-mode-terrain') && await click(ed, 'paint-sand'), 'A. Terrain mode, Sand')
   ok(!!(await ed.$('[data-testid="paint-panel"]')), 'A. the paint panel shows (Terrain / Paths, types, Eraser, Spray)')
@@ -179,7 +179,7 @@ try {
   const disk = (s1?.draft as { gpaint?: Record<string, number> } | undefined)?.gpaint ?? {}
   const now = await T(ed, 'paintCells') as Record<string, number>
   ok(JSON.stringify(Object.entries(disk).sort()) === JSON.stringify(Object.entries(now).sort()), `A. the draft on disk carries the editor's ${Object.keys(now).length} paint cells`)
-  ok((await pubRaw()) === live0, 'A. LIVE wilds2 layer unchanged after Save (players see it after Publish)')
+  ok((await pubRaw()) === live0, 'A. LIVE Wilds layer unchanged after Save (players see it after Publish)')
   // reload
   await ed.close(); ed = await openEditor()
   const back = await T(ed, 'paintCells') as Record<string, number>
@@ -238,10 +238,10 @@ try {
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) } finally {
   // ── C. put the owner's draft back ──
   const r2 = await bpost({ action: 'draft', layer: start!.draft })
-  ok(r2.status === 200, 'C. the wilds2 draft put back')
+  ok(r2.status === 200, 'C. the Wilds draft put back')
   const end = await bget()
-  ok(JSON.stringify(end?.draft) === JSON.stringify(start!.draft), 'C. wilds2 draft exactly as at the start')
-  ok((await pubRaw()) === live0, `C. wilds2 LIVE layer byte-for-byte as at the start (${live0.length} bytes)`)
+  ok(JSON.stringify(end?.draft) === JSON.stringify(start!.draft), 'C. Wilds draft exactly as at the start')
+  ok((await pubRaw()) === live0, `C. Wilds LIVE layer byte-for-byte as at the start (${live0.length} bytes)`)
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
   await br.close()
   console.log(fails ? `FAIL ${fails}` : 'ALL PASS')

@@ -1,12 +1,12 @@
 // ── BETA M408: CREATIVE FLY WATER (world lane, 12-03; Alex: "an elevated pond ... brushed the water in and nothing ... in the topdown
 // view it fills ... back to fly nothing") ──────────────────────────────────────────────────────────────────────────────────────────
-// Owner, World Builder map 'wilds2' (Ather v2), Fly view (the default), 1280x800:
+// Owner, World Builder map 'wilds' (M396 12-04: was the removed 'wilds2' / Ather v2), Fly view (the default), 1280x800:
 //   A. a dry flat spot near Greg's waymark; the Lower brush carves a hollow there (well above the sea).
 //   B. the REAL Water tool in Fly: the Water hint shows; Pick, lock the view, click the RIM at the crosshair (= the level), then hold
 //      left at the hollow's centre (the brush). The level is above the sea and the draft has water at the centre at that level.
 //   C. Fly DRAWS it: the tile's water group holds ponds at that level (__builderFly.wildsWater) and the game's own Ponds piece built a
 //      sheet (__wildsPonds). Shot fly-pond.jpg. Then the 2D map view (shot 2d-pond.jpg) reads the same water.
-//   D. "after Publish": the game route (?wilds2=1, a fresh keeper at Greg's waymark) is served the LIVE wilds2 layer + exactly this
+//   D. "after Publish": the game route (a fresh keeper at Greg's waymark in the Wilds) is served the LIVE Wilds layer + exactly this
 //      scratch (sculpt + water), by request interception, as a Publish would serve it. The game draws a pond on that tile at the same
 //      level (__wildsPonds). Shot game-pond.jpg.
 //   ALWAYS: NOTHING IS WRITTEN. Every POST to /shimmer/save-builder is ABORTED in the browser (save, autosave, publish), so the
@@ -36,11 +36,11 @@ const owner = await br.createBrowserContext()
 const op = await owner.newPage()
 await op.evaluateOnNewDocument('window.__name = (f) => f')
 await op.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-await op.goto(`${url}/shimmer/open/wilds-edits?map=wilds2`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-const draftRaw = () => op.evaluate(async () => { for (let i = 0; i < 6; i++) { const r = await fetch('/shimmer/save-builder?map=wilds2', { cache: 'no-store' }); if (r.ok) return r.text(); await new Promise(z => setTimeout(z, 1500)) } return null }) as Promise<string | null>
-const liveRaw = async () => { const r = await fetch(`${url}/shimmer/open/wilds-edits?map=wilds2`, { cache: 'no-store' }); if (!r.ok) throw new Error(`wilds2 live ${r.status}`); return r.text() }
+await op.goto(`${url}/shimmer/open/wilds-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })
+const draftRaw = () => op.evaluate(async () => { for (let i = 0; i < 6; i++) { const r = await fetch('/shimmer/save-builder?map=wilds', { cache: 'no-store' }); if (r.ok) return r.text(); await new Promise(z => setTimeout(z, 1500)) } return null }) as Promise<string | null>
+const liveRaw = async () => { const r = await fetch(`${url}/shimmer/open/wilds-edits`, { cache: 'no-store' }); if (!r.ok) throw new Error(`wilds live ${r.status}`); return r.text() }
 const d0 = await draftRaw(), live0 = await liveRaw()
-ok(!!d0, `owner: the wilds2 draft answers (${d0?.length} B); live layer ${live0.length} B`)
+ok(!!d0, `owner: the Wilds draft answers (${d0?.length} B); live layer ${live0.length} B`)
 if (!d0) { await br.close(); process.exit(1) }
 const start = JSON.parse(d0) as { draft: LayerJ }
 
@@ -58,14 +58,14 @@ const T = (f: string, ...a: unknown[]) => p.evaluate((f, a) => { const t = (wind
 const F = (f: string, ...a: unknown[]) => p.evaluate((f, a) => { const t = (window as any).__builderFly; const v = t[f]; return typeof v === 'function' ? v(...a) : v }, f, a) as Promise<any>
 let tile = '', P = { x: 0, z: 0 }, level = NaN, waterY = 0, flyCells = 0
 try {
-  const r = await p.goto(`${url}/shimmer/dev?mode=builder&map=wilds2`, { waitUntil: 'load', timeout: 240000 })
-  await p.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "wilds2"', { timeout: 300000, polling: 500 })
+  const r = await p.goto(`${url}/shimmer/dev?mode=builder&map=wilds`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "wilds"', { timeout: 300000, polling: 500 })
   await p.waitForFunction('!!window.__builderFly?.cam() && !!window.__builderFly?.centre', { timeout: 180000, polling: 500 })
   tile = await T('tile') as string
   const o = await T('origin') as { x: number; z: number }
-  const meta = await (await fetch(`${url}/open/wilds2/${tile}.json`)).json() as { waterY: number }
+  const meta = await (await fetch(`${url}/open/wilds/${tile}.json`)).json() as { waterY: number }
   waterY = meta.waterY
-  ok(r?.status() === 200 && !!o, `the builder opens wilds2 in Fly (${r?.status()}), tile ${tile} at (${o?.x}, ${o?.z}), sea ${waterY} m`)
+  ok(r?.status() === 200 && !!o, `the builder opens the Wilds in Fly (${r?.status()}), tile ${tile} at (${o?.x}, ${o?.z}), sea ${waterY} m`)
 
   // ── A. a dry flat spot 50-150 m from Greg's waymark, then carve a hollow ──
   const hAt = (x: number, z: number) => T('heightAt', x - o.x, z - o.z) as Promise<number>
@@ -88,7 +88,7 @@ try {
   // ── B. the REAL Water tool in Fly: hint, Pick at the rim, brush at the centre ──
   await T('setBrush', 'water'); await sleep(600)
   const hint = await p.$eval('[data-testid="water-hint"]', e => e.textContent ?? '').catch(() => '')
-  ok(/Pick/.test(hint) && /Fly/.test(hint), `the Water hint shows on Ather v2: "${hint.slice(0, 90)}..."`)
+  ok(/Pick/.test(hint) && /Fly/.test(hint), `the Water hint shows on the Wilds: "${hint.slice(0, 90)}..."`)
   const pick = (await p.$$('[data-testid="water-level"] button')).at(0)
   ok(!!pick && (await pick!.evaluate(e => e.textContent)) === 'Pick', 'the Pick button is there')
   await pick!.click(); await sleep(300)
@@ -155,14 +155,14 @@ if (sb?.layer && tile && Number.isFinite(level)) {
   await g.setRequestInterception(true)
   let served1 = 0
   g.on('request', rq => {
-    if (rq.method() === 'GET' && /\/shimmer\/open\/wilds-edits\?map=wilds2/.test(rq.url())) { served1++; rq.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(served) }).catch(() => {}); return }
+    if (rq.method() === 'GET' && /\/shimmer\/open\/wilds-edits(\?|$)/.test(rq.url())) { served1++; rq.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(served) }).catch(() => {}); return }
     rq.continue().catch(() => {})
   })
   await g.evaluateOnNewDocument('window.__name = (f) => f')
   await g.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70m: 'none', owned: true })); localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 })) })
   try {
-    await g.goto(`${url}/shimmer/open/ather?hour=11&waymark=greg&wilds2=1`, { waitUntil: 'load', timeout: 240000 })
-    ok(await until(() => g.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'the game: on the Meadows plane (?wilds2=1) at Greg\'s waymark')
+    await g.goto(`${url}/shimmer/open/ather?hour=11&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+    ok(await until(() => g.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'the game: in the Wilds at Greg\'s waymark')
     await sleep(6000); await dismissStartCard(g).catch(() => false)
     for (let i = 0; i < 4 && await g.evaluate(() => /Resume[\s\S]{0,40}Tooltips/.test(document.body.innerText)); i++) { await g.keyboard.press('Escape'); await sleep(600) }
     const got = await until(async () => ((await g.evaluate((t: string) => (window as any).__wildsPonds?.[t]?.cells ?? 0, tile)) as number) > 0, 120000)
@@ -180,13 +180,13 @@ if (sb?.layer && tile && Number.isFinite(level)) {
 
 // ── ALWAYS: nothing moved ──
 const d1 = await draftRaw(), live1 = await liveRaw()
-if (d1 === d0) ok(true, `the owner's wilds2 draft is byte-identical (${d0.length} B)`)
+if (d1 === d0) ok(true, `the owner's Wilds draft is byte-identical (${d0.length} B)`)
 else {   // Alex may be building at the same time: his own save moves the draft. Ours cannot (every write from this check was aborted)
   const w = (JSON.parse(d1 ?? '{}') as { draft?: LayerJ }).draft?.water?.[tile] ?? {}, lv = Math.round(level * 10)
   const ours = P.x !== 0 && Object.values(w).some(v => v === lv) && JSON.stringify(start.draft?.water?.[tile] ?? {}) !== JSON.stringify(w)
-  ok(!ours, `the owner's wilds2 draft MOVED during the run (${d0.length} -> ${d1?.length} B) by another session; this check wrote nothing (${blocked} writes aborted) and the scratch level is not in it`)
+  ok(!ours, `the owner's Wilds draft MOVED during the run (${d0.length} -> ${d1?.length} B) by another session; this check wrote nothing (${blocked} writes aborted) and the scratch level is not in it`)
 }
-ok(live1 === live0, `the live wilds2 layer is byte-identical (${live0.length} -> ${live1.length} B)`)
+ok(live1 === live0, `the live Wilds layer is byte-identical (${live0.length} -> ${live1.length} B)`)
 ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
 await br.close()
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS'); process.exit(fails ? 1 : 0)

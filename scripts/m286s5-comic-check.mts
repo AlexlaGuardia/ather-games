@@ -3,8 +3,8 @@
 // s5 = flat cel fill (3 flat bands from a world-space macro field) + sparse ink marks per ~1.5 m cell (grass: hatch ticks (A) /
 // V tufts + dots (B) / both (comic); path pebble outlines; stone cracks; loam/soil dashes), no tile pixels, no new texture.
 // Legs: live, comic, comicA, comicB. Each visits the garden, the Glade lawn and the Wilds meadow (v1), shoots CLOSE + MID, reads
-// rAF frame time, GL draws per frame and texture upload bytes; then a 4th zone: the NEW Meadows plane (?wilds2=1, Greg's waymark)
-// on its own load. The 'comic' leg also runs a SAME-PAGE A/B per zone (window.__groundComic.on off/on, alternated, 3x, medians).
+// rAF frame time, GL draws per frame and texture upload bytes; (the 4th zone, the ?wilds2 Meadows plane, was retired
+// with the map, M396 12-04). The 'comic' leg also runs a SAME-PAGE A/B per zone (window.__groundComic.on off/on, alternated, 3x, medians).
 // Asserts: bare url has no __groundComic (default unchanged); each comic leg has it with its mode (0/1/2) and the 16 KB noise;
 // 0 page / 0 shader errors; same-page comic frame time <= off + 3 ms per zone; comic texture bytes <= live + 64 KB; the garden
 // lawn differs on screen from live. Draws/frame are READ, not asserted (separate loads drift).
@@ -25,7 +25,7 @@ const ok = (c: boolean, m: string) => { if (c) { pass++; console.log('  ok  ', m
 const until = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now() + ms; while (Date.now() < t) { if (await f().catch(() => false)) return true; await sleep(1000) } return false }
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70m: 'none' }
 const MEADOW = { x: -330, z: 1520 }
-const ZONES = ['garden', 'glade', 'wilds', 'meadows'] as const
+const ZONES = ['garden', 'glade', 'wilds'] as const
 const LEGS = ['live', 'comic', 'comicA', 'comicB'] as const
 const MODE: Record<string, number> = { comic: 0, comicA: 1, comicB: 2 }
 const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
@@ -152,32 +152,14 @@ async function run(leg: string) {
     await spot(p, leg, 'wilds', 0.6)
   } catch (e) { ok(false, `${leg}: crashed ${String(e).slice(0, 300)}`) }
   await p.close()
-  // the NEW Meadows plane (M396 ?wilds2=1): its own load, landing at Greg's waymark
-  const m = await (await br.createBrowserContext()).newPage()
-  m.on('pageerror', e => errs.push(`${leg} meadows: ${String(e).slice(0, 200)}`))
-  m.on('console', c => { if (c.type() === 'error' && /shader|WebGLProgram|program not valid|THREE\.WebGL/i.test(c.text())) shaderErrs.push(`${leg} meadows: ${c.text().slice(0, 240)}`) })
-  await m.setViewport({ width: VW, height: VH })
-  await m.evaluateOnNewDocument('window.__name = (f) => f')
-  await m.evaluateOnNewDocument(HOOK)
-  await m.evaluateOnNewDocument((tut: unknown) => {
-    localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', JSON.stringify(tut))
-    localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 }))
-  }, { ...TUT, owned: true })
-  try {
-    await m.goto(`${url}/shimmer/open/ather?hour=11&waymark=greg&wilds2=1${leg === 'live' ? '' : '&ground2=' + leg}`, { waitUntil: 'load', timeout: 240000 })
-    ok(await until(() => m.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), `${leg}: on the Meadows plane (?wilds2=1)`)
-    await sleep(8000); await dismissStartCard(m).catch(() => false)
-    for (let i = 0; i < 4 && await m.evaluate(() => /Resume[\s\S]{0,40}Tooltips/.test(document.body.innerText)); i++) { await m.keyboard.press('Escape'); await sleep(600) }
-    await spot(m, leg, 'meadows', 0.6)
-  } catch (e) { ok(false, `${leg} meadows: crashed ${String(e).slice(0, 300)}`) }
-  await m.close()
+  // (M396 12-04: the 4th zone, the ?wilds2 Meadows plane, was retired with the map; the Wilds meadow above is the Wilds leg)
 }
 
 async function sheet() {
   const cell = (f: string) => existsSync(`${out}/${f}`) ? `data:image/jpeg;base64,${readFileSync(`${out}/${f}`).toString('base64')}` : ''
   const W = 460, H = 288
   const NAME: Record<string, string> = { live: 'LIVE today (bare url)', comic: 'COMIC mix (?ground2=comic)', comicA: 'COMIC A hatch ticks (?ground2=comicA)', comicB: 'COMIC B V tufts + dots (?ground2=comicB)' }
-  let html = `<html><body style="margin:0;background:#15120f;color:#eee;font:15px system-ui"><div style="padding:8px 10px;font-size:19px">M286 s5: COMIC GROUND vs live on ${url.replace(/^https?:\/\//, '')} (${gl}, 1280x800 game camera, hour 11). Flat cel bands + a few ink marks per cell, no tile pixels. Meadows = the new ?wilds2=1 plane at Greg.</div><table style="border-collapse:collapse"><tr><td></td>`
+  let html = `<html><body style="margin:0;background:#15120f;color:#eee;font:15px system-ui"><div style="padding:8px 10px;font-size:19px">M286 s5: COMIC GROUND vs live on ${url.replace(/^https?:\/\//, '')} (${gl}, 1280x800 game camera, hour 11). Flat cel bands + a few ink marks per cell, no tile pixels.</div><table style="border-collapse:collapse"><tr><td></td>`
   for (const l of LEGS) html += `<td style="text-align:center;padding:4px">${NAME[l]}</td>`
   html += '</tr>'
   for (const z of ZONES) for (const d of ['close', 'mid']) {

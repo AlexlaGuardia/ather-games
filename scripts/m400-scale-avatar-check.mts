@@ -8,12 +8,12 @@
 //   4. pick up + move + Esc puts him back where he was
 //   ALWAYS: every map's draft + live unchanged; 0 page errors. Nothing is saved or published.
 // SETUP: OWNER_KEY from .env or env (run on the BOX inside `coord.sh browser run`).
-//   npx tsx scripts/m400-scale-avatar-check.mts [--url https://ather.games] [--out docs/looks/m400-2026-12-03] [--maps glade,nyx,dash,green,wilds,wilds2]
+//   npx tsx scripts/m400-scale-avatar-check.mts [--url https://ather.games] [--out docs/looks/m400-2026-12-03] [--maps glade,nyx,dash,green,wilds]   (M396 12-04: the 'wilds2' map was removed)
 import puppeteer from 'puppeteer-core'
 import { readFileSync, mkdirSync, existsSync } from 'node:fs'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m400-2026-12-03')
-const MAPS = flag('--maps', 'glade,nyx,dash,green,wilds,wilds2').split(',')
+const MAPS = flag('--maps', 'glade,nyx,dash,green,wilds').split(',')
 mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
 if (!KEY) { console.log('no OWNER_KEY (env or .env)'); process.exit(2) }
@@ -44,7 +44,7 @@ try {
     p.on('pageerror', e => errs.push(`${m}: ${String(e).slice(0, 200)}`))
     await p.evaluateOnNewDocument('window.__name = (f) => f')
     try {
-      await p.goto(`${url}/shimmer/dev?mode=builder&map=${m}${m === 'wilds2' ? '&wilds2=1' : ''}`, { waitUntil: 'load', timeout: 240000 })
+      await p.goto(`${url}/shimmer/dev?mode=builder&map=${m}`, { waitUntil: 'load', timeout: 240000 })
       await p.waitForFunction(`window.__terrain?.ready === true && window.__terrain?.map === "${m}"`, { timeout: 240000, polling: 500 })
       await p.click('[data-testid="view-fly"]')
       await p.waitForFunction('!!window.__builderFly?.cam() && window.__scaleAvatar?.()?.visible === true', { timeout: 120000, polling: 300 }).catch(() => {})

@@ -1,4 +1,4 @@
-// ── BETA M367 s3: the soft paint brush, read by the GAME's comic ground on the v2 map (?wilds2=1&ground2=comic) ───────────────
+// ── BETA M367 s3: the soft paint brush, read by the GAME's comic ground in the Wilds (?ground2=comic; M396 12-04: was the removed ?wilds2 map) ───
 // PROD, 1280x800 DESKTOP, a fresh keeper (no account, saves stubbed). RUN ON THE ELITEDESK (it renders the Wilds).
 // PASS = the steepest walkable spot near Greg's stone; the editor's own paintStroke lays a CURVED Sand stroke and a Path straight
 //   ACROSS the slope (cells built here, handed to the ground with __groundComic.paint: nothing is saved or published); overhead +
@@ -31,7 +31,7 @@ try {
     localStorage.setItem('open.tutorial.v1', s)
     localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 }))
   }, JSON.stringify(TUT))
-  await p.goto(`${url}/shimmer/open/ather?hour=14&waymark=greg&wilds2=1&ground2=comic`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?hour=14&waymark=greg&ground2=comic`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000, polling: 1000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function' && typeof (window as any).__ather?.ground === 'function', { timeout: 60000, polling: 500 })
   await sleep(4000); await dismissStartCard(p).catch(() => false)
