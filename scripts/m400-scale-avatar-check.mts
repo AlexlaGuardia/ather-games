@@ -62,7 +62,11 @@ try {
       const tall = a.maxY - a.ground
       ok(Math.abs(tall - a.crown) / a.crown <= 0.06, `${m}: his size is the game's keeper: ${tall.toFixed(3)} m drawn vs crown ${a.crown.toFixed(3)} m${a.sculpt ? ' (wearing the sculpt)' : ''}`)
       // look at him from close: 9 m back, 5 m up, looking down at him
-      await p.evaluate(`window.__builderFly.setCam({ x: ${a.x}, y: ${a.y + 5}, z: ${a.z + 9}, yaw: 0, pitch: -0.45, top: false })`); await sleep(900)
+      // setCam only sets the camera's target pose; the drawn camera takes it on the next frame. A software-GL frame can outlast a fixed
+      // sleep (12-04: nyx/wilds 'was 0.0 m away' = the probe read his page spot off the OLD camera, the click landed after the frame
+      // moved it, and missed), so wait for real frames before reading where he is on the page
+      const frames = () => p.evaluate('new Promise(r => { let n = 0; const f = () => (++n >= 3 ? r(n) : requestAnimationFrame(f)); requestAnimationFrame(f) })')
+      await p.evaluate(`window.__builderFly.setCam({ x: ${a.x}, y: ${a.y + 5}, z: ${a.z + 9}, yaw: 0, pitch: -0.45, top: false })`); await frames(); await sleep(900)
       await p.screenshot({ path: `${out}/${m}-a-stands.png` })
       a = (await A())!
       const s0 = { x: a.x, z: a.z }
@@ -73,7 +77,10 @@ try {
       ok(a.carrying && !lockedAfter && (await p.evaluate('window.__terrain.dirty()') as string[]).length === 0, `${m}: a click on him picks him up (carrying ${a.carrying}, pointer locked ${lockedAfter}, nothing sculpted)`)
       // ── move + set down ──
       for (let i = 1; i <= 8; i++) { await p.mouse.move(a.page.x + i * 22, a.page.y - i * 6); await sleep(40) }
-      await sleep(400)
+      // he follows the cursor in useFrame: on the Wilds a software-GL frame can take longer than a fixed sleep (12-04: 'was 0.0 m away'
+      // = no frame had run yet), so wait (capped) for the frame that moves him; the asserts below are unchanged
+      const carried = (sx: number, sz: number, d: number) => p.waitForFunction(`(() => { const a = window.__scaleAvatar?.(); return !!a && a.carrying && Math.hypot(a.x - ${sx}, a.z - ${sz}) > ${d} })()`, { timeout: 20000, polling: 100 }).catch(() => {})
+      await carried(s0.x, s0.z, 3); await sleep(400)
       const mid = (await A())!
       await p.screenshot({ path: `${out}/${m}-b-carried.png` })
       await p.mouse.down(); await p.mouse.up(); await sleep(400)
@@ -85,11 +92,11 @@ try {
       await p.screenshot({ path: `${out}/${m}-c-set-down.png` })
       // ── Esc puts him back ──
       const s1 = { x: a.x, z: a.z }
-      await p.evaluate(`window.__builderFly.setCam({ x: ${a.x}, y: ${a.y + 5}, z: ${a.z + 9}, yaw: 0, pitch: -0.45, top: false })`); await sleep(700)
+      await p.evaluate(`window.__builderFly.setCam({ x: ${a.x}, y: ${a.y + 5}, z: ${a.z + 9}, yaw: 0, pitch: -0.45, top: false })`); await frames(); await sleep(700)
       a = (await A())!
       await p.mouse.move(a.page.x, a.page.y); await p.mouse.down(); await p.mouse.up(); await sleep(200)
       for (let i = 1; i <= 6; i++) { await p.mouse.move(a.page.x - i * 25, a.page.y + i * 4); await sleep(40) }
-      await sleep(300)
+      await carried(s1.x, s1.z, 1); await sleep(300)
       const away = (await A())!
       await p.keyboard.press('Escape'); await sleep(300)
       a = (await A())!
