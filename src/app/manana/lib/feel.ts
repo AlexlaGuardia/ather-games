@@ -55,15 +55,18 @@ export function popupSize(gained: number, mult: number): number {
   return Math.round(Math.min(40, base + (Math.max(1, mult) - 1) * 12))
 }
 
-// ── labels (placeholders, one place; @lark owes the final words) ─────────────
+// ── labels: ONE place. lark batch 12-04c MAIN (UNSIGNED, CANON/game/shimmer-lines-batch-
+// 2026-12-04c.md Part A); Alex's sign-off (or an ALT) is a swap of these lines only.
 export const LABELS = {
-  bonusBar: (n: number, at: number) => `+${n} moves at ${at.toLocaleString()}`,
-  bonusCallout: (n: number) => `+${n} MOVES`,
+  bonusBar: (n: number, at: number) => `+${n} moves at ${at.toLocaleString()}`, // manana.endless.bar
+  bonusCallout: (n: number) => `+${n} MOVES`, // manana.endless.callout
+  barName: 'Extra Moves', // manana.bar.name
+  homeEndless: 'chase a high score, earn more moves as you climb', // manana.home.endless
   heat: (m: number) => `HEAT ×${m.toFixed(1)}`,
-  surgeName: 'Ather Surge',
-  surgeCharging: (pct: number) => `charging ${pct}%`,
-  surgeReadyKey: 'ready · Space or click',
-  surgeReadyTap: 'ready · tap',
+  surgeName: 'Ather Surge', // manana.surge.name
+  surgeCharging: (pct: number) => `Charging, ${pct}%`, // manana.surge.charging
+  surgeReady: 'Ready. Press Space or click.', // manana.surge.ready
+  surgeFirstReady: 'ATHER SURGE READY', // manana.surge.firstReady
   surgeCallout: 'ATHER SURGE!',
   storyBest: 'LV BEST',
 } as const

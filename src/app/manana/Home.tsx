@@ -3,6 +3,8 @@
 // MANA'NANA — home / front door. Three ways in (Story · Endless · Daily) + records.
 // The arrival the game was missing; keeps gameplay one tap away, not in-your-face.
 
+import { LABELS } from './lib/feel'
+
 interface HomeProps {
   best: number
   dailyBest: number
@@ -35,7 +37,7 @@ export default function Home({ best, dailyBest, muted, onStory, onEndless, onDai
         <button onClick={onEndless}
           className="rounded-2xl border border-white/12 bg-white/6 px-5 py-3.5 text-left font-bold active:scale-[0.98] transition-transform">
           <div className="flex items-center justify-between text-base">Endless <span className="text-xs font-medium text-amber-200/70">best {best.toLocaleString()}</span></div>
-          <div className="text-[11px] font-medium text-slate-400">chase a high score, no limit</div>
+          <div className="text-[11px] font-medium text-slate-400">{LABELS.homeEndless}</div>
         </button>
         <button onClick={onDaily}
           className="rounded-2xl border border-white/12 bg-white/6 px-5 py-3.5 text-left font-bold active:scale-[0.98] transition-transform">

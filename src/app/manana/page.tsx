@@ -148,6 +148,7 @@ export default function MananaPage() {
   const [compact, setCompact] = useState(false) // phone portrait: tighter board padding + HUD
   const [questBest, setQuestBest] = useState<Record<string, number>>({})
   const boardElRef = useRef<HTMLDivElement>(null) // the board square, for the Star/Prism shake
+  const surgeAnnouncedRef = useRef(false) // the first-fill 'ready' callout fires once per run
   const [dailyBest, setDailyBest] = useState(0)
   const [view, setView] = useState<'home' | 'roadmap' | 'board'>('home') // home = front door
   const [boardBloom, setBoardBloom] = useState(false) // board entered from a pitstop → bloom, else gentle
@@ -229,6 +230,7 @@ export default function MananaPage() {
     setMilestones(0)
     atherChargeRef.current = 0
     setAtherCharge(0)
+    surgeAnnouncedRef.current = false
     setSelected(null)
     setPopping(new Map())
     setHeat(1)
@@ -317,7 +319,7 @@ export default function MananaPage() {
     movesRef.current = lv.moves; setMovesState(lv.moves)
     questGotRef.current = 0; setQuestGot(0)
     milestonesRef.current = 0; setMilestones(0)
-    atherChargeRef.current = 0; setAtherCharge(0)
+    atherChargeRef.current = 0; setAtherCharge(0); surgeAnnouncedRef.current = false
     setSelected(null); setPopping(new Map()); setHeat(1); setReward(0)
     setOver(false); setBusy(false)
     lowWarnedRef.current = false
@@ -565,6 +567,10 @@ export default function MananaPage() {
       if (atherChargeRef.current < ATHER_MAX) {
         atherChargeRef.current = Math.min(ATHER_MAX, atherChargeRef.current + step.colorCounts.reduce((a, c) => a + c, 0))
         setAtherCharge(atherChargeRef.current)
+        if (atherChargeRef.current >= ATHER_MAX && !surgeAnnouncedRef.current) {
+          surgeAnnouncedRef.current = true // first fill of the run: one callout
+          calloutNonce.current += 1; setCallout({ text: LABELS.surgeFirstReady, key: calloutNonce.current })
+        }
       }
       if (modeRef.current === 'quests') {
         questGotRef.current = trackStep(questGotRef.current, levelAt(levelRef.current).goal, step)
@@ -820,12 +826,13 @@ export default function MananaPage() {
             <div className="text-[8px] text-slate-500 mt-1 tracking-wider text-center uppercase">{goalLabel(lvl.goal)}</div>
           </div>
         ) : (
-          <div className="mb-2 sm:mb-3" data-bonus-bar>
+          <div className="mb-2 sm:mb-3" data-bonus-bar title={LABELS.barName} aria-label={LABELS.barName}>
             <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
               <div className="h-full rounded-full transition-all duration-300" style={{ width: `${barPct}%`, background: 'linear-gradient(90deg,#a4e7bb,#ffd884)' }} />
             </div>
-            <div className="text-right text-[10px] text-slate-400 mt-1 tracking-wider tabular-nums" data-bonus-target={nextAt}>
-              {LABELS.bonusBar(MOVES_PER_MILESTONE, nextAt)}
+            <div className="flex justify-between text-[10px] text-slate-400 mt-1 tracking-wider tabular-nums">
+              <span data-bar-name>{LABELS.barName}</span>
+              <span data-bonus-target={nextAt}>{LABELS.bonusBar(MOVES_PER_MILESTONE, nextAt)}</span>
             </div>
           </div>
         )}
@@ -1004,7 +1011,7 @@ export default function MananaPage() {
         {(() => {
           const pct = Math.round((atherCharge / ATHER_MAX) * 100)
           const ready = atherCharge >= ATHER_MAX
-          const status = ready ? (compact ? LABELS.surgeReadyTap : LABELS.surgeReadyKey) : LABELS.surgeCharging(pct)
+          const status = ready ? LABELS.surgeReady : LABELS.surgeCharging(pct)
           const fill = 'linear-gradient(90deg,#ffd884,#f0a526)'
           return (
             <button

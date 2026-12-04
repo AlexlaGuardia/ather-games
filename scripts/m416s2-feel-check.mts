@@ -67,6 +67,8 @@ for (const vp of [{ tag: '1280', width: 1280, height: 800 }, { tag: '390', width
   chk(`${vp.tag} bonus bar shows a target number`, bar.target > 0 && bar.text.includes(bar.target.toLocaleString('en-US')), JSON.stringify(bar))
   const body = await p.evaluate(() => document.body.innerText.toLowerCase())
   chk(`${vp.tag} no 'ather meter' text`, !body.includes('ather meter'))
+  const barName = await p.evaluate(() => document.querySelector('[data-bar-name]')?.textContent ?? '')
+  chk(`${vp.tag} the moves bar is named, and not 'ather'`, barName.length > 0 && !/ather/i.test(barName), JSON.stringify(barName))
   const surge = await p.evaluate(() => { const b = document.querySelector('[data-surge-bar]') as HTMLElement | null; if (!b) return null; const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, vis: r.width > 20 && r.height > 20 && r.bottom <= innerHeight && r.right <= innerWidth, text: b.textContent ?? '' } })
   chk(`${vp.tag} Surge bar visible + labelled`, !!surge && surge.vis && /surge/i.test(surge.text), JSON.stringify(surge))
   const geo = await p.evaluate(() => { const r = (document.querySelector('[data-board]') as HTMLElement).getBoundingClientRect(); return { w: r.width, vw: innerWidth, bottom: r.bottom, vh: innerHeight } })
