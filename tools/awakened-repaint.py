@@ -15,6 +15,9 @@ docs/looks/m415-spend-ledger.jsonl the moment Replicate hands back a prediction 
 call the ledger total + PRICE is checked against the cap (default $18.50, --cap to override);
 past it the script REFUSES and exits 3 without touching the network.
 
+METHODS (--method, default "portrait" since the 12-04 v2 slice): icon | multi | portrait | flux2,
+each booked at its own usd; --run-cap caps what ONE run may add to the ledger (exit 3 past it).
+
 usage:
   python3 tools/awakened-repaint.py --out docs/looks/m415-pilot-2026-12-04 vulnarkor arcvex ...
   python3 tools/awakened-repaint.py --cap 0.32 --dry-run vulnarkor      # cap test, no network
@@ -29,9 +32,26 @@ LEDGER_ST3 = "/root/athernyx/assets/stage3/grimoire-ledger-stage3.json"
 ICONS = os.path.join(REPO, "public/open/spirits")
 GRIMOIRE = os.path.join(REPO, "public/spirits/grimoire")
 SPEND = os.path.join(REPO, "docs/looks/m415-spend-ledger.jsonl")
-PRICE = 0.04
+PRICE = 0.04  # kontext-pro, the pilot method
 DEFAULT_CAP = 18.50  # Alex topped Replicate to ~$19 (hub 12-04); was 9.50
 MODEL = "black-forest-labs/flux-kontext-pro"
+STAGE3 = "/root/athernyx/assets/stage3"
+# METHODS (v2 slice 12-04). usd = what the ledger books per call: the listed price, rounded UP where
+# the model also bills compute seconds (multi-image app) or per megapixel in+out (flux-2-pro).
+METHODS = {
+    "icon":      {"model": MODEL, "usd": 0.04, "doc": "pilot: Kontext Pro off the model icon only"},
+    "multi":     {"model": "flux-kontext-apps/multi-image-kontext-pro", "usd": 0.05,
+                  "doc": "(a) img1 = painted portrait (style), img2 = model icon (subject)"},
+    "portrait":  {"model": MODEL, "usd": 0.04,
+                  "doc": "(b) Kontext Pro ON the painted portrait, prompted with the canon changes"},
+    "flux2":     {"model": "black-forest-labs/flux-2-pro", "usd": 0.05,
+                  "doc": "(c) FLUX.2 pro, input_images = [portrait, model icon]"},
+}
+# v2 WINNER (12-04 method slice, sheet docs/looks/m415-v2-2026-12-04/sheet-v2.jpg): "portrait".
+# multi returned image 1 almost untouched (drums kept on Vulnarceth); flux2 blended but drifted the
+# palette/background and painted a fake signature on Mesathar; icon (pilot) = washed 3D facets.
+# A form whose ledger row names no canon change keeps its locked portrait: no call, no spend.
+DEFAULT_METHOD = "portrait"
 FORBIDDEN = ("/root/akatskii-web/public",)
 
 HOUSE = (
@@ -60,10 +80,15 @@ def spent(path=SPEND):
     return round(tot, 2), n
 
 
-def may_spend(cap, path=SPEND):
-    """True when one more PRICE call keeps the ledger total <= cap."""
+def may_spend(cap, path=SPEND, price=PRICE):
+    """True when one more `price` call keeps the ledger total <= cap."""
     tot, _ = spent(path)
-    return round(tot + PRICE, 2) <= round(cap, 2) + 1e-9
+    return round(tot + price, 2) <= round(cap, 2) + 1e-9
+
+
+def run_may_spend(run_spent, run_cap, price=PRICE):
+    """Per-RUN cap: True when this run's spend + one more call stays <= run_cap (None = no run cap)."""
+    return run_cap is None or round(run_spent + price, 2) <= round(run_cap, 2) + 1e-9
 
 
 def append(entry, path=SPEND):
@@ -110,21 +135,91 @@ def data_uri(path):
     return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
 
 
-def run_one(name, lock, out, cap):
+def style_ref(lock):
+    """The form's locked PAINTED portrait (full-res, athernyx stage3): its own `file`, or for the
+    model-locked foxes the painted riff named in `method` ('painted riff X stays private reference')."""
+    f = lock.get("file", "")
+    m = re.search(r"painted riff (\S+\.png)", lock.get("method", ""))
+    cand = f if f.endswith(".png") and "/" not in f else (m.group(1) if m else None)
+    if not cand:
+        return None
+    p = os.path.join(STAGE3, cand)
+    return p if os.path.exists(p) else None
+
+
+STYLE_WORDS = (
+    "a soft painterly storybook illustration in watercolour and coloured pencil on warm cream "
+    "paper: visible brush strokes, pencil linework, paper grain, soft diffuse lighting, colour "
+    "soaking into the paper, matte hand-painted surfaces, never a 3D render, no hard facets, "
+    "no plastic shine"
+)
+
+
+def method_prompt(method, lock):
+    mot = re.sub(r"\s*\([^)]*\)", "", lock.get("canon_motifs") or "").strip().rstrip(".")
+    if method == "icon":
+        return prompt_for(lock)
+    if method in ("multi", "flux2"):
+        a, b = ("image 1", "image 2") if method == "multi" else ("the first image", "the second image")
+        return (f"{a} is the canonical painted portrait of this creature; {b} is a 3D model of the "
+                f"same creature. Paint ONE new picture of the creature as {STYLE_WORDS}, matching "
+                f"{a}'s painting style, paper texture, brushwork, light and warm cream background "
+                f"exactly. Take the creature's colours, materials, markings, glow and fur or shell "
+                f"texture from {a}; take its body shape, proportions, pose and silhouette from {b}. "
+                f"Full body, centred, filling most of the picture, one soft shadow pool beneath it."
+                + (f" Its canon look: {mot}." if mot else ""))
+    if method == "portrait":
+        if not mot:
+            return None  # the portrait IS the canon: nothing to change, keep it (no spend)
+        return ("Edit this painting so the creature matches its final canon design: " + mot + ". "
+                "Wherever the creature or its props differ from that design, change them: replace "
+                "any object the design does not name with the one it does, and add every named "
+                "feature that is missing, clearly visible. "
+                "Keep the painting itself unchanged: the same watercolour and coloured pencil style, "
+                "brushwork, paper grain, soft light, warm cream background and framing. Change only "
+                "what the design needs; it stays the same species, same character, same palette.")
+    raise SystemExit(f"unknown method {method}")
+
+
+def method_input(method, lock, name):
+    icon, ref = data_uri(icon_path(name)), style_ref(lock)
+    if method == "icon":
+        return {"input_image": icon, "safety_tolerance": 2}
+    if not ref:
+        raise SystemExit(f"{name}: no painted portrait for method {method}")
+    if method == "multi":
+        return {"input_image_1": data_uri(ref), "input_image_2": icon, "safety_tolerance": 2}
+    if method == "portrait":
+        return {"input_image": data_uri(ref), "safety_tolerance": 2}
+    if method == "flux2":
+        return {"input_images": [data_uri(ref), icon], "resolution": "1 MP", "safety_tolerance": 2}
+
+
+RUN = {"spent": 0.0}
+
+
+def run_one(name, lock, out, cap, method=DEFAULT_METHOD, run_cap=None):
     import requests
-    if not may_spend(cap):
+    M = METHODS[method]; price = M["usd"]
+    if not may_spend(cap, price=price) or not run_may_spend(RUN["spent"], run_cap, price):
         tot, n = spent()
-        print(f"REFUSED {name}: ledger ${tot:.2f} ({n} calls) + ${PRICE:.2f} would pass cap ${cap:.2f}", flush=True)
+        print(f"REFUSED {name}: ledger ${tot:.2f} ({n} calls), this run ${RUN['spent']:.2f}; + ${price:.2f} "
+              f"would pass cap ${cap:.2f} / run cap {run_cap}", flush=True)
         sys.exit(3)
+    prompt = method_prompt(method, lock)
+    if prompt is None:
+        print(f"  {name}: method {method}: no canon change on a locked portrait, keep it (no spend)"); return None
     h = {"Authorization": f"Bearer {token()}", "Content-Type": "application/json"}
-    body = {"input": {"prompt": prompt_for(lock), "input_image": data_uri(icon_path(name)),
-                      "aspect_ratio": "1:1", "output_format": "png", "safety_tolerance": 2}}
-    r = requests.post(f"https://api.replicate.com/v1/models/{MODEL}/predictions", headers=h, json=body, timeout=60)
-    r.raise_for_status()
+    body = {"input": {"prompt": prompt, "aspect_ratio": "1:1", "output_format": "png",
+                      **method_input(method, lock, name)}}
+    r = requests.post(f"https://api.replicate.com/v1/models/{M['model']}/predictions", headers=h, json=body, timeout=60)
+    if r.status_code >= 400:
+        print(f"  {name}: HTTP {r.status_code} {r.text[:300]}", flush=True); r.raise_for_status()
     p = r.json()
-    entry = {"form": name, "prediction": p["id"], "usd": PRICE, "model": MODEL,
+    entry = {"form": name, "prediction": p["id"], "usd": price, "model": M["model"], "method": method,
              "time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "status": "created"}
     append(entry)  # counted from the moment it exists: conservative (failed runs are not billed)
+    RUN["spent"] = round(RUN["spent"] + price, 2)
     t0 = time.time()
     while p["status"] not in ("succeeded", "failed", "canceled") and time.time() - t0 < 300:
         time.sleep(3)
@@ -155,22 +250,27 @@ def old_portrait(lock):
     return None
 
 
-def sheet(names, out, fl):
+def sheet(names, out, fl, pilot=None):
+    """v2 sheet: grimoire today | pilot take (icon method) | v2 (out/<n>.png, else the kept portrait)."""
     from PIL import Image, ImageDraw
     S, L = 320, 22
-    cols = ["grimoire today", "model icon (subject)", "new take"]
+    cols = ["grimoire today", "pilot (model icon)", "v2 (painted portrait + canon edit)"]
     W = Image.new("RGB", (S * 3, (S + L) * len(names) + L), (250, 247, 240))
     d = ImageDraw.Draw(W)
     for c, t in enumerate(cols):
         d.text((c * S + 8, 4), t, fill=(60, 50, 40))
     for i, n in enumerate(names):
         y = L + i * (S + L)
-        d.text((8, y + 4), f"{fl[n]['name']}  ({fl[n]['spirit']} {fl[n]['element']} {fl[n]['branch']})", fill=(30, 30, 30))
-        srcs = [old_portrait(fl[n]), icon_path(n), os.path.join(out, f"{n}.png")]
+        new = os.path.join(out, f"{n}.png")
+        kept = not os.path.exists(new)
+        d.text((8, y + 4), f"{fl[n]['name']}  ({fl[n]['spirit']} {fl[n]['element']} {fl[n]['branch']})"
+               + ("   v2 = portrait KEPT (no canon change, $0)" if kept else ""), fill=(30, 30, 30))
+        srcs = [old_portrait(fl[n]), os.path.join(pilot, f"{n}.png") if pilot else None,
+                style_ref(fl[n]) if kept else new]
         for c, s in enumerate(srcs):
             if s and os.path.exists(s):
                 W.paste(Image.open(s).convert("RGB").resize((S, S), Image.LANCZOS), (c * S, y + L))
-    p = os.path.join(out, "sheet.png"); W.save(p); print("sheet", p)
+    p = os.path.join(out, "sheet-v2.jpg"); W.save(p, quality=88); print("sheet", p)
 
 
 def main():
@@ -178,8 +278,11 @@ def main():
     ap.add_argument("forms", nargs="*")
     ap.add_argument("--out", default=os.path.join(REPO, "docs/looks", f"m415-{datetime.now():%Y-%m-%d}"))
     ap.add_argument("--cap", type=float, default=DEFAULT_CAP)
+    ap.add_argument("--run-cap", type=float, default=None, help="max $ THIS run may add to the ledger")
+    ap.add_argument("--method", choices=sorted(METHODS), default=DEFAULT_METHOD)
     ap.add_argument("--dry-run", action="store_true", help="check the cap + inputs, no network")
     ap.add_argument("--sheet", action="store_true", help="only (re)build the side-by-side sheet")
+    ap.add_argument("--pilot", default=os.path.join(REPO, "docs/looks/m415-pilot-2026-12-04"))
     a = ap.parse_args()
     fl = forms()
     bad = [n for n in a.forms if n.lower() not in fl]
@@ -188,19 +291,22 @@ def main():
     names = [n.lower() for n in a.forms]
     os.makedirs(a.out, exist_ok=True)
     if a.sheet:
-        return sheet(names, a.out, fl)
+        return sheet(names, a.out, fl, a.pilot)
     for n in names:
         icon_path(n)
         if a.dry_run:
-            if not may_spend(a.cap):
+            price = METHODS[a.method]["usd"]
+            if not may_spend(a.cap, price=price) or not run_may_spend(RUN["spent"], a.run_cap, price):
                 tot, k = spent()
-                print(f"REFUSED {n}: ledger ${tot:.2f} ({k} calls) + ${PRICE:.2f} would pass cap ${a.cap:.2f}")
+                print(f"REFUSED {n}: ledger ${tot:.2f} ({k} calls), run ${RUN['spent']:.2f} + ${price:.2f} "
+                      f"would pass cap ${a.cap:.2f} / run cap {a.run_cap}")
                 sys.exit(3)
-            print(f"ok {n}: would spend ${PRICE:.2f} (ledger ${spent()[0]:.2f}, cap ${a.cap:.2f})")
+            RUN["spent"] = round(RUN["spent"] + price, 2)  # dry-run books it against the run cap only
+            print(f"ok {n}: would spend ${price:.2f} via {a.method} (ledger ${spent()[0]:.2f}, cap ${a.cap:.2f})")
             continue
         if os.path.exists(os.path.join(a.out, f"{n}.png")):
             print(f"  {n}: already in {a.out}, skipped (no spend)"); continue
-        run_one(n, fl[n], a.out, a.cap)
+        run_one(n, fl[n], a.out, a.cap, a.method, a.run_cap)
         time.sleep(2)
     tot, k = spent()
     print(f"ledger: ${tot:.2f} over {k} calls (cap ${a.cap:.2f})")

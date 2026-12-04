@@ -6,3 +6,25 @@
 {"form": "hibernyx", "prediction": "w24j3jnfkhrmt0d2838832k37g", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "time": "2026-12-04T11:29:08+00:00", "status": "created"}
 {"form": "lumaris", "prediction": "nx84z26gehrmw0d28388gpmsfc", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "time": "2026-12-04T11:29:16+00:00", "status": "created"}
 {"form": "noctarceth", "prediction": "a0zctyfhfxrmw0d2838azr8yym", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "time": "2026-12-04T11:29:24+00:00", "status": "created"}
+{"form": "vulnarkor", "prediction": "txm9kfj5fnrmy0d283e8rj6dsr", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "portrait", "time": "2026-12-04T11:41:47+00:00", "status": "created"}
+{"form": "vulnarkor", "prediction": "4shhwwa5j1rmy0d283eb1gs3m4", "usd": 0.05, "model": "flux-kontext-apps/multi-image-kontext-pro", "method": "multi", "time": "2026-12-04T11:41:47+00:00", "status": "created"}
+{"form": "vulnarkor", "prediction": "q305ket5ehrmw0d283e96w85cg", "usd": 0.05, "model": "black-forest-labs/flux-2-pro", "method": "flux2", "time": "2026-12-04T11:41:47+00:00", "status": "created"}
+{"form": "vulnarcelle", "prediction": "efysk0v921rmt0d283e9v17kyc", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "portrait", "time": "2026-12-04T11:41:56+00:00", "status": "created"}
+{"form": "vulnarcelle", "prediction": "6k8vc73nc9rmr0d283e8tfq1qr", "usd": 0.05, "model": "flux-kontext-apps/multi-image-kontext-pro", "method": "multi", "time": "2026-12-04T11:41:59+00:00", "status": "created"}
+{"form": "arcvex", "prediction": "5czc3ewcp5rmy0d283e88bfe9c", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "portrait", "time": "2026-12-04T11:42:05+00:00", "status": "created"}
+{"form": "vulnarcelle", "prediction": "gct7ymwd6nrmw0d283ebt0vxm0", "usd": 0.05, "model": "black-forest-labs/flux-2-pro", "method": "flux2", "time": "2026-12-04T11:42:05+00:00", "status": "created"}
+{"form": "arcvex", "prediction": "e1z8b2msbdrmw0d283eafersac", "usd": 0.05, "model": "flux-kontext-apps/multi-image-kontext-pro", "method": "multi", "time": "2026-12-04T11:42:08+00:00", "status": "created"}
+{"form": "vulnarceth", "prediction": "fyqbqtnfh9rmw0d283e91ke3zw", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "portrait", "time": "2026-12-04T11:42:14+00:00", "status": "created"}
+{"form": "vulnarceth", "prediction": "fbnqrnxx3nrmy0d283eb1s1sam", "usd": 0.05, "model": "flux-kontext-apps/multi-image-kontext-pro", "method": "multi", "time": "2026-12-04T11:42:17+00:00", "status": "created"}
+{"form": "arcvex", "prediction": "2dndnw6m8hrmw0d283e8xzc7bm", "usd": 0.05, "model": "black-forest-labs/flux-2-pro", "method": "flux2", "time": "2026-12-04T11:42:23+00:00", "status": "created"}
+{"form": "mesathar", "prediction": "m1y9paf0a1rmy0d283e9mzr1mr", "usd": 0.05, "model": "flux-kontext-apps/multi-image-kontext-pro", "method": "multi", "time": "2026-12-04T11:42:27+00:00", "status": "created"}
+{"form": "hibernyx", "prediction": "pch0s5r4c1rmt0d283er71k0nc", "usd": 0.05, "model": "flux-kontext-apps/multi-image-kontext-pro", "method": "multi", "time": "2026-12-04T11:42:36+00:00", "status": "created"}
+{"form": "vulnarceth", "prediction": "ahbgbq8w11rmt0d283et6p34g4", "usd": 0.05, "model": "black-forest-labs/flux-2-pro", "method": "flux2", "time": "2026-12-04T11:42:42+00:00", "status": "created"}
+{"form": "lumaris", "prediction": "dxw1jhh8cnrmt0d283esqdg6p8", "usd": 0.05, "model": "flux-kontext-apps/multi-image-kontext-pro", "method": "multi", "time": "2026-12-04T11:42:45+00:00", "status": "created"}
+{"form": "noctarceth", "prediction": "6az6qnarn9rmy0d283et6v4eqg", "usd": 0.05, "model": "flux-kontext-apps/multi-image-kontext-pro", "method": "multi", "time": "2026-12-04T11:42:57+00:00", "status": "created"}
+{"form": "mesathar", "prediction": "pkha4vb4bhrmy0d283esrprqdw", "usd": 0.05, "model": "black-forest-labs/flux-2-pro", "method": "flux2", "time": "2026-12-04T11:43:00+00:00", "status": "created"}
+{"form": "hibernyx", "prediction": "bk87wbdv4hrmt0d283evz96bz8", "usd": 0.05, "model": "black-forest-labs/flux-2-pro", "method": "flux2", "time": "2026-12-04T11:43:22+00:00", "status": "created"}
+{"form": "lumaris", "prediction": "tyq0sr86sxrmt0d283fbqnfq00", "usd": 0.05, "model": "black-forest-labs/flux-2-pro", "method": "flux2", "time": "2026-12-04T11:43:42+00:00", "status": "created"}
+{"form": "noctarceth", "prediction": "8zd5x1tg6srmy0d283fbbn0ser", "usd": 0.05, "model": "black-forest-labs/flux-2-pro", "method": "flux2", "time": "2026-12-04T11:44:01+00:00", "status": "created"}
+{"form": "vulnarceth", "prediction": "3favpt0n6nrmt0d283fvbaysdm", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "portrait", "time": "2026-12-04T11:44:51+00:00", "status": "created"}
+{"form": "vulnarcelle", "prediction": "zjca8a9v5nrmt0d283ftg0tr9c", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "portrait", "time": "2026-12-04T11:45:01+00:00", "status": "created"}
