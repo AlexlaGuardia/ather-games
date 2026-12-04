@@ -47,6 +47,18 @@ try {
   ok(await poll(async () => (await foot()) === 'foot', 30000), `on foot at the Station (mode ${await foot()}, act ${(await S())?.act})`)
   ok(await poll(async () => (await hands()) === true, 30000), `the hands are drawn on the continent (__openHands.visible ${await hands()})`)
   await sleep(1500); await shot('a-station-hands.png')
+  // ── M421 (wired 12-04): the Station's Veyra in Alex's pick B, face to face (door-folk front:station) ──
+  const vy = await p.evaluate(() => ((window as any).__doorFolk?.all?.() ?? []).find((t: any) => t.key === 'front:station') ?? null) as { x: number; z: number } | null
+  ok(!!vy, `the Station's Veyra stands at her door (${JSON.stringify(vy)})`)
+  if (vy) {
+    const vout = flag('--vout', 'docs/looks/m421-2026-12-04-wired'); mkdirSync(vout, { recursive: true })
+    for (const [n, a] of [['front', 0], ['34', 0.7]] as const) {
+      const x = vy.x + Math.sin(a) * 2.6, z = vy.z + Math.cos(a) * 2.6
+      await p.evaluate((x, z, yaw) => (window as any).__drive.footTp(x, z, yaw, -0.12), x, z, Math.atan2(-(vy.x - x), -(vy.z - z)))
+      await sleep(2500); ok(await p.evaluate(() => ((window as any).__doorFolk?.drawn?.() ?? []).includes('front:station')), `Veyra drawn (${n})`)
+      try { await p.screenshot({ path: `${vout}/veyra-${n}.png` }) } catch { /* slow frame */ }
+    }
+  }
   // ── (B) act 3: the rifle in the loadout, R draws it ──
   await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13&spinejump=3`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(async () => !p.url().includes('spinejump') && (await S())?.act === 3, 120000), `spinejump=3 (owner): spine act 3 (${JSON.stringify(await S())?.slice(0, 100)})`)
