@@ -158,13 +158,14 @@ ok(so.some(o => o.id === 'move-static-burst-cast' && o.status === 'needed'), 'so
   ok(kc?.kind === 'dome' && kc.density === DOME_MAX_PUFFS && kc.opacity === 1 && kc.duration === 0.5, 'a keeper cloud is saved, clamped to its declared bounds')
   ok(copySettings(cleanEntry({ base: 'puff', shape: { kind: 'dome' } }, 'keeper:hush'), cleanEntry({ base: 'puff' }), 'spirit:mana_shard').shape === undefined, 'copying a keeper cloud onto a spirit move leaves the cloud behind')
   ok(copySettings(cleanEntry({ base: 'puff', shape: { kind: 'dome' } }, 'keeper:hush'), cleanEntry({ base: 'puff' }), 'keeper:monsoon-veil').shape?.kind === 'dome', 'keeper to keeper: the cloud copies')
-  // the cloud dome is sized to the keeper's existing HIDE zone (cast.ts areaSize, read, never changed here)
+  // the cloud dome is sized to the keeper's zone as the OPEN WORLD applies it (M409 s3: cast.ts openAreaRadius, areaSize is a WIDTH;
+  // s2 read it as a radius and drew 2x). The combat-side equality is keeper-shape-zone.test.ts.
   for (const id of ['monsoon-veil', 'hush']) {
-    const sp = castForMove(id)
-    ok(sp.hides && sp.areaSize > 0 && moveArea(`keeper:${id}`) === sp.areaSize, `${id}: area = its hide zone (${sp.areaSize} m)`)
-    ok(shapeRadius(`keeper:${id}`, D) === sp.areaSize && shapeRadius(`keeper:${id}`, R) === sp.areaSize, `${id}: dome + ring play at the hide radius, not the knob`)
+    const sp = castForMove(id), r = sp.areaSize / 2
+    ok(sp.hides && sp.areaSize > 0 && moveArea(`keeper:${id}`) === r, `${id}: area = its zone (${sp.areaSize} across = ${r} m)`)
+    ok(shapeRadius(`keeper:${id}`, D) === r && shapeRadius(`keeper:${id}`, R) === r, `${id}: dome + ring play at the zone radius, not the knob`)
   }
-  ok(moveArea('keeper:monsoon-veil') === 7 && moveArea('keeper:hush') === 5, 'Monsoon Veil 7 m, Hush 5 m (M406 s2 numbers)')
+  ok(moveArea('keeper:monsoon-veil') === 3.5 && moveArea('keeper:hush') === 2.5, 'Monsoon Veil 3.5 m, Hush 2.5 m radius (7 / 5 across, M406 s2 numbers)')
   for (const id of ['monsoon-veil', 'hush']) ok(savedMoveFx(`keeper:${id}`)?.shape?.kind === 'dome', `${id}: the game reads a saved cloud dome`)
   ok(Object.keys(SAVED_JSON).filter(k => k.startsWith('spirit:')).every(k => savedMoveFx(k)?.shape?.kind !== 'dome'), 'no saved spirit move carries a cloud')
   // where it stands: the aim point on the ground (flattened forward, castRange out from the feet)

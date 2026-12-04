@@ -228,7 +228,7 @@ function HitKnobs({ d, set }: { d: MoveFxEntry; set: (d: MoveFxEntry) => void })
 }
 
 /** M409: the SHAPE layer group, generated from move-shape-core SHAPE_PARAMS. none = the move plays its particles only (as before).
- *  On a move with an engine AREA its radius shows locked to that number (a ring = the hit area, a keeper cloud = its hide zone). */
+ *  On a move with an engine AREA its radius shows locked to that number (a ring = the hit area, a keeper cloud = its zone, cast.ts openAreaRadius). */
 function ShapeKnobs({ d, set, area, moveKey }: { d: MoveFxEntry; set: (d: MoveFxEntry) => void; area: number | null; moveKey: string }) {
   const sh = d.shape, o = sh as unknown as Record<string, unknown> | undefined
   const setKind = (k: string) => { const n = { ...d }; if (k === 'ring' || k === 'dome') n.shape = { ...SHAPE_DEFAULTS[k as ShapeKind] }; else delete n.shape; set(n) }
@@ -244,7 +244,7 @@ function ShapeKnobs({ d, set, area, moveKey }: { d: MoveFxEntry; set: (d: MoveFx
         if (p.kind === 'bool') return <label key={p.key} style={{ fontSize: 11, color: '#9a94a8', display: 'flex', gap: 6, alignItems: 'center' }}>
           <input data-knob={`shape.${p.key}`} type="checkbox" checked={!!o[p.key]} onChange={e => setK(p.key, e.target.checked)} />{p.label}</label>
         if (p.key === 'radius' && area !== null) return <div key={p.key} data-shape-area={area} style={{ fontSize: 11, color: '#9a94a8' }}>
-          radius <b style={{ color: '#ddd6ea' }}>{area} m</b>: locked to this move&apos;s {sh.kind === 'dome' ? 'hide zone' : 'hit area'}</div>
+          radius <b style={{ color: '#ddd6ea' }}>{area} m</b>: locked to this move&apos;s {sh.kind === 'dome' ? 'zone' : 'hit area'}</div>
         return <Slider key={p.key} k={`shape.${p.key}`} label={p.label} min={p.min} max={p.max} step={p.step} value={o[p.key] as number} onChange={v => setK(p.key, v)} />
       })}
     </div>

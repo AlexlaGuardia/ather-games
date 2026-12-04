@@ -123,15 +123,16 @@ export function cleanMoves(raw: unknown): Record<string, MoveFxEntry> {
 // ── M409: the move's AREA (the ring IS the hit area) ─────────────────────────────────────────────────────────────────────────
 /** the engine's area radius for a move key, or null where the move has none. Spirit moves: the arena's per-state aoe
  *  (engine/arena-moves stateAoe: today only the EXPANDING state has one). Keeper moves (M409 s2): the placed DISC of a field or
- *  status cast (play3d/cast.ts areaSize, its effect radius; a line / lane cast is not a disc, so none): Hush 5, Monsoon Veil 7. */
+ *  status cast, at the radius the open world's combat sim applies it (cast.ts openAreaRadius = areaSize / 2, floored): Hush 2.5,
+ *  Monsoon Veil 3.5 (M409 s3; s2 read areaSize as a radius and drew 2x). */
 export function moveArea(key: string): number | null {
   const [side, id] = baseKeyOf(key).split(':')
   if (side === 'keeper') {
     const sp = castForMove(id)
-    // M407 s4: a HELD cast (Grey Arena) stands only in the open world, whose combat sim reads areaSize as the disc's WIDTH: its
-    // dome plays at the radius that actually holds (openAreaRadius: 7 -> 3.5), so the dome's edge is the edge that slows you
-    if (sp.holds && sp.areaSize > 0) return openAreaRadius(sp)
-    return (sp.archetype === 'status' || sp.archetype === 'field') && sp.areaSize > 0 && !sp.line && !sp.lane ? sp.areaSize : null
+    // M409 s3 (M407 s4 rule, now for every keeper shape): a keeper shape plays only in the OPEN WORLD, whose combat sim reads
+    // areaSize as the disc's WIDTH (combat-casts: r = openAreaRadius). So the shape's edge is the zone's edge: Grey Arena 7 -> 3.5,
+    // Monsoon Veil 7 -> 3.5, Hush 5 -> 2.5. A line / lane cast is not a disc, so none.
+    return (sp.holds || sp.archetype === 'status' || sp.archetype === 'field') && sp.areaSize > 0 && !sp.line && !sp.lane ? openAreaRadius(sp) : null
   }
   if (side !== 'spirit') return null
   const mv = ALL_MOVES[id]; if (!mv) return null
@@ -139,7 +140,7 @@ export function moveArea(key: string): number | null {
   return a > 0 ? a : null
 }
 /** the radius a shape plays at: on a move with an engine area, THAT number (a ring = the hit area; a keeper's cloud = its hide
- *  zone, e.g. Monsoon Veil 7 m), otherwise its own saved knob. (A spirit move carries only a ring, so a spirit cloud never arises.) */
+ *  zone, e.g. Monsoon Veil 3.5 m), otherwise its own saved knob. (A spirit move carries only a ring, so a spirit cloud never arises.) */
 export const shapeRadius = (key: string, s: MoveShape): number => moveArea(key) ?? s.radius
 
 /** M409 s2: where a KEEPER cast's shape stands in the open world: on the ground at the cast's own aim point, the eye's forward

@@ -42,7 +42,7 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
       const st = w.__moveFx!
       st.fired++; st.last = { key, count: e.fx.count, base: e.base, at: e.at, particles: pool.stats.particles - p0 }
       // M409 s2: a KEEPER move's shape (a cloud dome on Monsoon Veil / Hush, a ring on any AoE) stands on the ground at the cast's
-      // aim point, at the move's own area (shapeRadius: Monsoon Veil's hide zone 7 m). A LOOK only: cast.ts owns the hide.
+      // aim point, at the move's own area (shapeRadius: Monsoon Veil's zone 3.5 m). A LOOK only: cast.ts owns the hide.
       if (e.shape) {
         camera.getWorldDirection(fwd)
         const g = keeperShapeAt(id!, camera.position, fwd, camera.position.y - EYE_STAND), r = shapeRadius(key, e.shape)

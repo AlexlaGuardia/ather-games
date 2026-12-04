@@ -28,7 +28,7 @@
 //
 // ★ PURE. No React, no three: it reads and writes the Combat, and returns where to draw the flash.
 
-import { castForMove, OPEN_MIN_AREA_M, type CastSpec } from '../../play3d/cast'
+import { castForMove, openAreaRadius, type CastSpec } from '../../play3d/cast'   // M409 s3: every disc's radius = openAreaRadius, the same rule move-fx moveArea draws the keeper shape at
 import { beginSustain, sustainStep, type Sustain, type SustainEnd } from '../../play3d/sustain'
 import { shapeCells } from '../../engine/conjured-terrain'
 import { FIELD_TICK_MS } from '../../engine/field-effects'
@@ -40,7 +40,6 @@ const HOLLOW_FX: ReadonlySet<string> = new Set<HollowFx>(['rooted', 'disarmed', 
 /** the open world draws every bolt this far at least (some canon bolts are a short throw: Tidal Arms reaches 14 m) */
 const MIN_BOLT_M = 8
 /** a status cast's ring is never smaller than this across, so a pin-point cast can still be landed on a body */
-const MIN_AREA_M = OPEN_MIN_AREA_M   // M407 s4: one number with move-fx's held-dome radius (cast.ts openAreaRadius)
 
 export interface CastHit { kind: 'bolt' | 'area' | 'self'; x: number; y: number; z: number; r: number; hit: number; to?: V3[] }
 
@@ -139,7 +138,7 @@ export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec,
     }
     case 'status': {
       const p = aimPoint(T, eye, dir, Math.max(spec.castRange, 2))
-      const r = Math.max(MIN_AREA_M, spec.areaSize) / 2
+      const r = openAreaRadius(spec)
       let hit = 0
       if (spec.holds) {   // M407 s3 GREY ARENA: the cloud stays placed and HOLDS its statuses on whoever is inside (stepFields), never after
         const now = c.clock ?? 0
@@ -155,7 +154,7 @@ export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec,
     }
     case 'field': {
       const p = spec.castRange > 0 ? aimPoint(T, eye, dir, spec.castRange) : { x: eye.x, y: T.heightAt(eye.x, eye.z), z: eye.z }
-      const r = Math.max(MIN_AREA_M, spec.areaSize) / 2, now = c.clock ?? 0
+      const r = openAreaRadius(spec), now = c.clock ?? 0
       const f: CombatField = { id: c.nextId++, moveId: spec.moveId, x: p.x, y: p.y, z: p.z, r, until: now + spec.areaSecs, nextTick: now,
         dps: spec.fieldDps, hps: spec.fieldHps, cage: spec.cage, stopsShots: spec.fieldStopsShots, colour: spec.cage ? '#d8e0ff' : spec.fieldHps > 0 ? '#9be59b' : '#ffd9a0',
         ...(spec.fieldHp > 0 ? { shell: spec.fieldHp, shellMax: spec.fieldHp } : {}) }   // M59: the Mana Skin a keeper inside wears
@@ -174,7 +173,7 @@ export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec,
       let hit = 0
       if (foe) { if (layStatuses(foe, statuses, Math.max(spec.areaSecs, 1))) hit = 1 }
       else if (statuses.length) for (const h of c.hollows) if (h.hp > 0 && shapeInside(spec.shape, at, spec.areaSize, h) && layStatuses(h, statuses, Math.max(spec.areaSecs, 1))) hit++   // Cordon: foes sealed inside
-      return { kind: 'area', ...p, r: Math.max(MIN_AREA_M, spec.areaSize) / 2, hit }
+      return { kind: 'area', ...p, r: openAreaRadius(spec), hit }
     }
     case 'veil': {
       const l = Math.hypot(dir.x, dir.z) || 1, now = c.clock ?? 0
