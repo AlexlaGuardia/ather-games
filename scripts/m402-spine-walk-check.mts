@@ -160,7 +160,7 @@ try {
   ok(JSON.stringify(await box()) === '["spine:kael-rifle","spine:courser-keys","spine:kael-note"]', `the mailbox has 3: ${JSON.stringify(await box())}`)
   ok((await T()) === 'mailbox' && /Look around the yard\./.test(await text()), `marker on the mailbox, quest "Look around the yard." (${await T()})`)
   ok(await standAt(at.stand.x, at.stand.z, at.stand.yaw, () => p.evaluate(() => (window as any).__mailbox.reach() === true), 30000), 'in reach of the box')
-  ok(/Mailbox\. Something's in it\./.test(await text()), 'T6 prompt: "Mailbox. Something\'s in it."')
+  ok(await poll(async () => /Mailbox\. Something's in it\./.test(await text()), 6000), 'T6 prompt: "Mailbox. Something\'s in it."')
   await p.keyboard.press('KeyE')
   ok(await poll(async () => p.evaluate(() => document.querySelectorAll('[data-panel="mailbox"] [data-mail]').length === 3), 15000), 'E opens the mailbox: 3 entries listed')
   await sleep(800); await shot('b-mailbox-three.png')
@@ -458,10 +458,11 @@ try {
   const tb = await A('tableSpot') as { x: number; z: number }
   await A('plotAt', tb.x + 1.5, tb.z + 1.5, 0)
   ok(await poll(async () => (await T()) === 'tablet', 15000), `the marker -> the tablet (${await T()})`)
-  await A('placeAt', 'grimoire_pedestal', tb.x + 7, tb.z); await sleep(1500)
+  const bag = () => p.evaluate(() => { const k = Object.keys(localStorage).find(x => x.endsWith('open.inv.v1')); const v = k ? JSON.parse(localStorage.getItem(k)!) : null; const sl = (v?.slots ?? []) as ({ id: string; n: number } | null)[]; return `${sl.filter(Boolean).length}/${sl.length} used: ${sl.filter(Boolean).map(x => x!.id + 'x' + x!.n).join(',')}` }) as Promise<string>
+  ok(await A('placeAt', 'grimoire_pedestal', tb.x + 7, tb.z) === true, `the grimoire pedestal is in the bag and stands (bag ${await bag()})`); await sleep(1500)
   await A('plotAt', tb.x + 7, tb.z + 1.5, 0)
   ok(await poll(async () => (await T()) === 'planters', 15000), `the marker -> the planters (${await T()})`)
-  await A('placeAt', 'spirit_planter', tb.x - 7, tb.z); await sleep(1500)
+  ok(await A('placeAt', 'spirit_planter', tb.x - 7, tb.z) === true, `the spirit bed is in the bag and stands (bag ${await bag()})`); await sleep(1500)
   await A('plotAt', tb.x - 7, tb.z + 1.5, 0)
   ok(await poll(async () => (await S())?.act === 7, 15000), 'all three pieces reached: act 7')
   await sleep(1500)
