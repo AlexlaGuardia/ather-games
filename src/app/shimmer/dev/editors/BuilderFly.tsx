@@ -35,6 +35,7 @@ import { WalkTest, CostProbe, CostMeter } from './walk-test-view'   // M87: walk
 import { FlyWildsWater } from './fly-wilds-water'   // M408: the Wilds maps' water + voids, the game's own meshes
 import { VOID_FLOOR, CLIFF_BLACK } from '../../open/ather/void-look'
 import { FALLS_PREFIX } from '../../open/ather/wilds-edits'
+import { GP_GLSL, groundPaintTexture } from '../../open/ather/ground-paint'   // M367 s3: the Fly view drapes the paint
 import { ScaleAvatar } from './scale-avatar'   // M400: the keeper standing on the ground, a size reference (click to move)
 import type { Sample } from './cost-meter'
 import type { Walk } from './walk-test'
@@ -84,7 +85,7 @@ interface Props {
   dashWater?: { ground: Record<string, number> | null; water: WaterMap | null }
   /** M260 s4: each swim stretch's own pool (dash-track swimPools): the carved floor + its water cells */
   dashSwim?: { ground: Record<string, number> | null; pool: WaterMap | null }
-  /** M367 s1: the comic-ground paint cells (ground-paint.ts) + a count that moves when they change; drawn as flat colour cells */
+  /** M367 s1: the comic-ground paint cells (ground-paint.ts) + a count that moves when they change; s3: draped on the terrain by its own material (GP_GLSL) */
   gpaint?: { cells: Record<string, number>; rev: number; rgb: (v: number) => [number, number, number] }
 }
 // sRGB -> linear (three's own SRGBToLinear is not exported from the package root at runtime, though the types say it is)
@@ -171,7 +172,7 @@ function TileMesh({ t, deltas, rev, tileRev, heightAt, onDown, onMoveP, grid }: 
     for (const key of ['grid', 'contour', 'major'] as const) { lines[key].setAttribute('position', new THREE.BufferAttribute(L[key], 3)); lines[key].computeBoundingSphere() }
   }, [grid, geo, lines, edited])   // eslint-disable-line react-hooks/exhaustive-deps
   return <>
-    <mesh geometry={geo} onPointerDown={onDown} onPointerMove={onMoveP} userData={{ terrain: true, tile: t.name, stride }}><meshLambertMaterial vertexColors polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} /></mesh>
+    <mesh geometry={geo} onPointerDown={onDown} onPointerMove={onMoveP} userData={{ terrain: true, tile: t.name, stride }}><meshLambertMaterial vertexColors polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} onBeforeCompile={flyPaintPatch} /></mesh>
     {grid && <>
       <lineSegments geometry={lines.grid} userData={{ groundLines: 'grid' }} renderOrder={1}><lineBasicMaterial color="#ffffff" transparent opacity={0.28} depthWrite={false} /></lineSegments>
       <lineSegments geometry={lines.contour} userData={{ groundLines: 'contour' }} renderOrder={1}><lineBasicMaterial color="#3a2f1e" transparent opacity={0.45} depthWrite={false} /></lineSegments>
@@ -381,26 +382,33 @@ function OverlayLayer({ overlay, heightAt, rev }: { overlay: Overlay; heightAt: 
   return <primitive object={group} />
 }
 
-// M367 s1: the Paint brush's cells, one flat 2 m quad each just over the ground (instanced; never takes a click: the brush ray and
-// the M400 scale avatar see the terrain under it). Capped so a huge layer cannot stall the view.
-const PAINT_MAX = 60_000, PAINT_CELL = 2
-const paintQuad = (() => { const g = new THREE.PlaneGeometry(PAINT_CELL, PAINT_CELL); g.rotateX(-Math.PI / 2); return g })()
-function PaintCells({ cells, rev, rgb, heightAt }: { cells: Record<string, number>; rev: number; rgb: (v: number) => [number, number, number]; heightAt: Props['heightAt'] }) {
-  const mesh = useMemo(() => {
-    const ks = Object.keys(cells), n = Math.min(PAINT_MAX, ks.length); if (!n) return null
-    const m = new THREE.InstancedMesh(paintQuad, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), n)
-    const M = new THREE.Matrix4(), C = new THREE.Color()
-    for (let q = 0; q < n; q++) {
-      const k = ks[q], u = k.indexOf('_'), x = (+k.slice(0, u) + 0.5) * PAINT_CELL, z = (+k.slice(u + 1) + 0.5) * PAINT_CELL
-      M.makeTranslation(x, heightAt(x, z) + 0.25, z); m.setMatrixAt(q, M)
-      const [r, g, b] = rgb(cells[k]); m.setColorAt(q, C.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace))
-    }
-    m.raycast = () => {}; m.frustumCulled = false; m.renderOrder = 2
-    if (typeof window !== 'undefined') (window as unknown as { __flyPaint?: unknown }).__flyPaint = { cells: n, rev }
-    return m
-  }, [cells, rev, rgb, heightAt])   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { if (mesh) { (mesh.material as THREE.Material).dispose(); mesh.dispose() } }, [mesh])
-  return mesh ? <primitive object={mesh} /> : null
+// M367 s1: the Paint brush's cells in the Fly view. s3 (Alex 12-04 "squares with gaps on uneven terrain"): no more flat 2 m quads
+// floating over the slope; the terrain's own material reads the paint (GP_GLSL, the SAME soft round read the game's comic ground
+// runs), so a stroke lies ON the ground, follows every slope and has the game's feathered edge. One shared uniform set: no new
+// meshes, no new draw calls; the brush ray and the M400 scale avatar see the terrain as before.
+const FP = { uGP: { value: null as THREE.DataTexture | null }, uGPOn: { value: 0 }, uGPRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+  uGPCol: { value: Array.from({ length: 8 }, () => new THREE.Color()) } }
+const flyPaintPatch = (sh: THREE.WebGLProgramParametersWithUniforms) => {
+  Object.assign(sh.uniforms, FP)
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGPW;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvGPW = (modelMatrix * vec4(transformed, 1.0)).xz;')
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGPW;\nuniform sampler2D uGP;\nuniform float uGPOn;\nuniform vec4 uGPRect;\nuniform vec3 uGPCol[8];\n' + GP_GLSL)
+    .replace('#include <color_fragment>', '#include <color_fragment>\n  if (uGPOn > 0.5) { vec2 gq = gpPick(uGP, uGPRect, vGPW); int gc = gq.y > 0.5 ? 0 : int(gq.x + 0.5);\n' +
+      '    if (gq.y > 0.5 || gc > 0) diffuseColor.rgb = mix(diffuseColor.rgb, uGPCol[gc], 0.85); }')
+}
+function PaintCells({ cells, rev, rgb }: { cells: Record<string, number>; rev: number; rgb: (v: number) => [number, number, number] }) {
+  useEffect(() => {
+    const t = groundPaintTexture(cells), old = FP.uGP.value
+    for (let c = 0; c < 8; c++) { const [r, g, b] = rgb(c === 0 ? 0x10 : c); FP.uGPCol.value[c].setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace) }   // slot 0 = the path colour
+    if (t) {
+      const tex = new THREE.DataTexture(t.data, t.w, t.h, THREE.RGBAFormat); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true
+      FP.uGP.value = tex; FP.uGPOn.value = 1; FP.uGPRect.value.set(t.x0, t.z0, t.w * t.cell, t.h * t.cell)
+    } else FP.uGPOn.value = 0
+    if (old && old !== FP.uGP.value) old.dispose()
+    if (typeof window !== 'undefined') (window as unknown as { __flyPaint?: unknown }).__flyPaint = { cells: Object.keys(cells).length, rev, draped: true, tex: t ? [t.w, t.h] : null }
+  }, [cells, rev, rgb])
+  useEffect(() => () => { FP.uGPOn.value = 0 }, [])
+  return null
 }
 
 export default function BuilderFly(p: Props) {
@@ -531,7 +539,7 @@ export default function BuilderFly(p: Props) {
       {p.pool && <PoolWater heightAt={p.heightAt} rev={p.rev} />}
       {p.dashWater && <DashWater ground={p.dashWater.ground} water={p.dashWater.water} rev={p.rev} />}
       {p.dashSwim && <DashWater ground={p.dashSwim.ground} water={p.dashSwim.pool} rev={p.rev} tag="dashSwim" />}
-      {p.gpaint && <PaintCells cells={p.gpaint.cells} rev={p.gpaint.rev} rgb={p.gpaint.rgb} heightAt={p.heightAt} />}
+      {p.gpaint && <PaintCells cells={p.gpaint.cells} rev={p.gpaint.rev} rgb={p.gpaint.rgb} />}
       {!p.placing && !walking && <Cursor at={hover} radius={p.radius} heightAt={p.heightAt} />}
       {p.place && <PlaceLayer api={p.place} active={!!p.placing} heightAt={p.heightAt} rev={p.rev} label={labelTex} solids={solids} />}
       {p.fixed && <GladeDraft place={p.place} deltas={p.deltas} rev={p.rev} heightAt={p.heightAt} />}

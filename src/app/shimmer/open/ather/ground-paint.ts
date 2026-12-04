@@ -30,17 +30,31 @@ export function terrainLayer(code: number): number {
   return code <= 0 ? -1 : code <= 3 ? 0 : [1, 5, 4, 3][code - 4] ?? -1
 }
 
-/** the cells a dab sets: in `mode` only, to `code` (0 = the eraser, back to procedural for that layer only). `density` (0..1) is
- *  the spray: each cell under the brush takes the dab with that chance (rnd injectable for tests). Returns ONLY the cells whose
- *  packed value changes, with their NEW value (0 = remove the key), so the editor merges it as one undo step. */
+/** the cells a dab sets: in `mode` only, to `code` (0 = the eraser, back to procedural for that layer only). Returns ONLY the
+ *  cells whose packed value changes, with their NEW value (0 = remove the key), so the editor merges it as one undo step.
+ *  M367 s3 (Alex 12-04 "spraying squares with gaps"): a dab is a SOFT ROUND stroke, never per-cell holes. Every cell whose centre
+ *  is inside the solid CORE takes the dab; `density` (0..1, the spray %) only sets how wide the feathered rim is and how thickly
+ *  it fills: core = R * (0.45 + 0.55 * density), and a rim cell takes the dab with a chance that falls off to 0 at R (rnd
+ *  injectable for tests). Holding the brush keeps dabbing (the 50 ms tick), so the rim fills in like a spray can. The ground
+ *  shader (GP_GLSL) then rounds and feathers the cell edges, so a stroke never reads as squares. */
 export function paintGround(cur: GroundPaint | undefined, x: number, z: number, r: number, mode: GpMode, code: number, density = 1, rnd: () => number = Math.random): GroundPaint {
-  const d: GroundPaint = {}, R = Math.max(r, GP_CELL / 2)
+  return paintStroke(cur, x, z, x, z, r, mode, code, density, rnd)
+}
+
+/** M367 s3: a dab swept from (x0, z0) to (x1, z1) (a capsule), so a fast drag between two brush ticks lays ONE continuous stroke
+ *  instead of a dotted line of dabs. paintGround = a zero-length stroke. */
+export function paintStroke(cur: GroundPaint | undefined, x0: number, z0: number, x1: number, z1: number, r: number, mode: GpMode, code: number, density = 1, rnd: () => number = Math.random): GroundPaint {
+  const d: GroundPaint = {}, R = Math.max(r, GP_CELL * 0.75)
   const max = mode === 'terrain' ? GP_TERRAIN.length : GP_PATHS.length
   const c = Math.max(0, Math.min(max, Math.round(code)))
-  for (let j = gpCell(z - R); j <= gpCell(z + R); j++) for (let i = gpCell(x - R); i <= gpCell(x + R); i++) {
+  const dn = Math.max(0, Math.min(1, density)), core = Math.max(GP_CELL, R * (0.45 + 0.55 * dn))
+  const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz
+  for (let j = gpCell(Math.min(z0, z1) - R); j <= gpCell(Math.max(z0, z1) + R); j++) for (let i = gpCell(Math.min(x0, x1) - R); i <= gpCell(Math.max(x0, x1) + R); i++) {
     const cx = (i + 0.5) * GP_CELL, cz = (j + 0.5) * GP_CELL
-    if (Math.hypot(cx - x, cz - z) > R) continue
-    if (density < 1 && rnd() >= density) continue
+    const h = L2 > 0 ? Math.max(0, Math.min(1, ((cx - x0) * dx + (cz - z0) * dz) / L2)) : 0
+    const dist = Math.hypot(cx - (x0 + dx * h), cz - (z0 + dz * h))
+    if (dist > R) continue
+    if (dist > core && rnd() >= dn * (1 - (dist - core) / Math.max(1e-6, R - core))) continue   // the feathered rim
     const k = gpKey(i, j), old = cur?.[k] ?? 0
     const nv = mode === 'terrain' ? (old & 0xf0) | c : (old & 0x0f) | (c << 4)
     if (nv !== old) d[k] = nv
@@ -79,4 +93,65 @@ export function groundPaintTexture(m: GroundPaint): { data: Uint8Array; w: numbe
     const o = (b * w + a) * 4; data[o] = terrainOf(v); data[o + 1] = pathOf(v); data[o + 3] = 255
   }
   return { data, w, h, x0: i0 * GP_CELL, z0: j0 * GP_CELL, cell: GP_CELL }
+}
+
+// ── M367 s3: how the ground READS the cells (the game's comic shader AND the Fly preview run this one GLSL; gpPick is its JS twin,
+// which the unit test walks). A painted spot is never a texel square: the four cells around a point are blended (smoothstep
+// bilinear, so a cell's corner rounds off), the lookup is warped by a low noise (no straight cell rows), and the blend is cut at a
+// noisy threshold with a finer noise grain on top (smooth, never pixel steps): a soft, speckled spray-paint rim. Inside a stroke every weight is 1, so the cut can
+// never open a hole there. Texture: R = terrain code, G = path code (groundPaintTexture); sampled with texelFetch (no filtering).
+export const GP_WARP = 0.5, GP_CUT_N = 0.5, GP_CUT_G = 0.3
+const gl = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : String(v))
+export const GP_GLSL = [
+  'float gpH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }',
+  'float gpN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
+  '  return mix(mix(gpH(i), gpH(i + vec2(1.0, 0.0)), f.x), mix(gpH(i + vec2(0.0, 1.0)), gpH(i + vec2(1.0, 1.0)), f.x), f.y); }',
+  // returns (terrain code, path 0/1) at world xz `wp`; rect = (x0, z0, width m, height m) of the texture
+  'vec2 gpPick(sampler2D t, vec4 rect, vec2 wp) {',
+  '  ivec2 sz = textureSize(t, 0); float cell = rect.z / float(sz.x);',
+  `  vec2 wv = vec2(gpN(wp * 0.45 + 3.1), gpN(wp * 0.45 + 17.7)) - 0.5;`,
+  `  vec2 g = (wp - rect.xy) / cell - 0.5 + wv * ${gl(GP_WARP)};`,
+  '  ivec2 i0 = ivec2(floor(g)); vec2 f = fract(g); f = f * f * (3.0 - 2.0 * f);',
+  '  float w[4] = float[4]((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);',
+  '  int tc[4]; float P = 0.0, T = 0.0;',
+  '  for (int k = 0; k < 4; k++) {',
+  '    ivec2 c = i0 + ivec2(k - (k / 2) * 2, k / 2);',
+  '    vec4 q = (c.x >= 0 && c.y >= 0 && c.x < sz.x && c.y < sz.y) ? texelFetch(t, c, 0) * 255.0 : vec4(0.0);',
+  '    tc[k] = int(q.r + 0.5); if (q.g > 0.5) P += w[k]; if (tc[k] > 0) T += w[k];',
+  '  }',
+  `  float cut = 0.5 + (gpN(wp * 1.3 + 7.3) - 0.5) * ${gl(GP_CUT_N)} + (gpN(wp * 3.7 + 11.1) - 0.5) * ${gl(GP_CUT_G)};`,
+  '  int best = 0; float bw = 0.0;',
+  '  for (int k = 0; k < 4; k++) { if (tc[k] == 0) continue; float s = 0.0;',
+  '    for (int m = 0; m < 4; m++) if (tc[m] == tc[k]) s += w[m];',
+  '    if (s > bw) { bw = s; best = tc[k]; } }',
+  '  return vec2(T > cut ? float(best) : 0.0, P > cut ? 1.0 : 0.0);',
+  '}',
+].join('\n') + '\n'
+
+const fr = (v: number) => v - Math.floor(v)
+function gpH(x: number, y: number) {
+  let a = fr(x * 0.1031), b = fr(y * 0.1031), c = fr(x * 0.1031)
+  const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d
+  return fr((a + b) * c)
+}
+function gpN(x: number, y: number) {
+  const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g)
+  const m = (p: number, q: number, t: number) => p + (q - p) * t
+  return m(m(gpH(i, j), gpH(i + 1, j), f), m(gpH(i, j + 1), gpH(i + 1, j + 1), f), g)
+}
+/** the JS twin of GP_GLSL's gpPick over a groundPaintTexture result: [terrain code, path 0/1] at world (x, z) */
+export function gpPick(t: NonNullable<ReturnType<typeof groundPaintTexture>>, x: number, z: number): [number, number] {
+  const wv = [gpN(x * 0.45 + 3.1, z * 0.45 + 3.1) - 0.5, gpN(x * 0.45 + 17.7, z * 0.45 + 17.7) - 0.5]
+  const gx = (x - t.x0) / t.cell - 0.5 + wv[0] * GP_WARP, gz = (z - t.z0) / t.cell - 0.5 + wv[1] * GP_WARP
+  const i0 = Math.floor(gx), j0 = Math.floor(gz); let f = gx - i0, g = gz - j0; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g)
+  const w = [(1 - f) * (1 - g), f * (1 - g), (1 - f) * g, f * g], tc = [0, 0, 0, 0]; let P = 0, T = 0
+  for (let k = 0; k < 4; k++) {
+    const ci = i0 + (k % 2), cj = j0 + (k >> 1)
+    if (ci < 0 || cj < 0 || ci >= t.w || cj >= t.h) continue
+    const o = (cj * t.w + ci) * 4; tc[k] = t.data[o]; if (t.data[o + 1] > 0) P += w[k]; if (tc[k] > 0) T += w[k]
+  }
+  const cut = 0.5 + (gpN(x * 1.3 + 7.3, z * 1.3 + 7.3) - 0.5) * GP_CUT_N + (gpN(x * 3.7 + 11.1, z * 3.7 + 11.1) - 0.5) * GP_CUT_G
+  let best = 0, bw = 0
+  for (let k = 0; k < 4; k++) { if (!tc[k]) continue; let s = 0; for (let m = 0; m < 4; m++) if (tc[m] === tc[k]) s += w[m]; if (s > bw) { bw = s; best = tc[k] } }
+  return [T > cut ? best : 0, P > cut ? 1 : 0]
 }

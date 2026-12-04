@@ -18,7 +18,7 @@ import { useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import { paintFor, TOP } from '../../voxel3d/tex/tiles'
 import { MAT } from '../../voxel/depth'
-import { groundPaintTexture, type GroundPaint } from './ground-paint'   // M367 s1
+import { groundPaintTexture, GP_GLSL, type GroundPaint } from './ground-paint'   // M367 s1 (s3: GP_GLSL, the soft read)
 import { calmNoise, CALM_RES, COMIC_CELL_M, COMIC_DENS, comicDensity, defaultGrass2Weights, dominantShare, groundCalm, groundComic, grass2Tint, grass2Url, WMAP_RES, WMAP_M } from './ground2-weights'
 
 export type Look = 'flat' | 'toon' | 'tiles'
@@ -279,6 +279,7 @@ const COMIC_DECL = '\nuniform float uComic;\nuniform float uComicMode;\nuniform 
   'vec2 cr(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }\n' +
   'float kh(vec2 c) { vec3 p3 = fract(vec3(c.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\n' +
   'float kseg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }\n' +
+  GP_GLSL +   // M367 s3: the paint's soft round read (ground-paint.ts; the Fly preview runs the same)
   'const float KDENS[6] = float[6](' + COMIC_DENS.map(glf).join(', ') + ');\n' +
   'const float KCELL[6] = float[6](' + COMIC_CELL_M.map(glf).join(', ') + ');\n'
 // replaces F_TILE's mix line (p, f, gn, L, t, tinted, W in scope)
@@ -288,10 +289,10 @@ const COMIC_MIX = [
   // M367 s1: a painted cell wears the painted ground (paths over terrain); L is shadowed for the rest of the block
   '    int gpL = L; float gpBand = -1.0;',
   '    if (uGPOn > 0.5) {',
-  '      vec2 guv = (wp - uGPRect.xy) / uGPRect.zw;',
-  '      if (guv.x >= 0.0 && guv.y >= 0.0 && guv.x < 1.0 && guv.y < 1.0) {',
-  '        vec4 gq = texture(uGP, guv) * 255.0;',
-  '        int tc = int(gq.r + 0.5), pc = int(gq.g + 0.5);',
+  '      vec2 gm = vec2(4.0 * uGPRect.z / float(textureSize(uGP, 0).x)), gr = wp - uGPRect.xy;',   // M367 s3: a 4-cell rim (the soft edge reaches past the box)
+  '      if (gr.x >= -gm.x && gr.y >= -gm.y && gr.x < uGPRect.z + gm.x && gr.y < uGPRect.w + gm.y) {',
+  '        vec2 gq = gpPick(uGP, uGPRect, wp);',
+  '        int tc = int(gq.x + 0.5), pc = int(gq.y + 0.5);',
   '        if (pc > 0) gpL = 2;',
   '        else if (tc > 0 && tc <= 3) { gpL = 0; gpBand = float(tc); }',
   '        else if (tc == 4) gpL = 1; else if (tc == 5) gpL = 5; else if (tc == 6) gpL = 4; else if (tc == 7) gpL = 3;',

@@ -18,7 +18,7 @@ import { WILDS_BASE, WILDS2_BASE, wilds2FromUrl } from '../../open/ather/wilds-b
 import { loadNetwork, clearing, roadField, routeSettlementDraft } from '../../open/ather/network'
 import { makeVoids, type IndexLike } from '../../open/ather/wilds-voids'
 import { paintVoids, cellKey, cellOf, VCELL, type VoidEdits } from '../../open/ather/void-edits'
-import { paintGround, gpCell, gpKey, terrainOf, pathOf, GP_CELL, GP_TERRAIN, type GpMode, type GpTerrain, type GroundPaint } from '../../open/ather/ground-paint'   // M367 s1
+import { paintStroke, gpCell, gpKey, terrainOf, pathOf, GP_CELL, GP_TERRAIN, type GpMode, type GpTerrain, type GroundPaint } from '../../open/ather/ground-paint'   // M367 s1
 import { paintNodeZones, zoneCode, zoneOf, nzCell, nzKey, NZ_CELL, NZ_STEPS, FOREST_PER_CELL, CRYSTAL_PER_CELL, KIND_PER_CELL, NODE_KIND_ZONES, isKindZone, type NodeZoneType, type NodeKindZone } from '../../open/ather/node-zones'   // M86
 import type { Network } from '../../open/ather/network'
 import { applyBrush, mergeEdits, EditHistory, BRUSHES, paintWater, foldWater, WATER_PREFIX, FALLS_PREFIX, addFall, removeFallsNear, fallLines, fallSheets, ponds, type Brush, type Edits, type BrushTile, type WaterMap } from '../../open/ather/wilds-edits'
@@ -507,6 +507,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const markDirty = (names: string[]) => { if (!names.length) return; for (const n of names) { dirtyRef.current.add(n); touchN.current.set(n, (touchN.current.get(n) ?? 0) + 1) } setDirty([...dirtyRef.current]) }
 
   // ── the brush ──
+  const gpLast = useRef<{ x: number; z: number } | null>(null)   // M367 s3: the paint stroke's last dab
   const applyAt = useCallback((x: number, z: number, target?: number) => {
     const o = opts.current
     if (o.brush === 'water' || o.brush === 'dry') {
@@ -527,7 +528,9 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       markDirty(mergeEdits(edits.current, { [NODES_KEY]: paintNodeZones(x, z, o.radius, o.nzType === 'erase' ? null : zoneCode(o.nzType, o.nzStep)) }))
     } else if (o.brush === 'paint') {   // M367 s1: the comic-ground paint; the toggle picks the ONE layer it writes (s2: every comic-ground map)
       if (!canPaint) return
-      markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: paintGround(edits.current[GPAINT_KEY], x, z, o.radius, o.gpMode, gpCodeOf(o.gpMode, o.gpType, o.gpPath), o.gpDensity) }))
+      // M367 s3: sweep from the last dab to this one (a fast drag = one continuous stroke, not a dotted line of dabs)
+      const a = gpLast.current ?? { x, z }; gpLast.current = { x, z }
+      markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: paintStroke(edits.current[GPAINT_KEY], a.x, a.z, x, z, o.radius, o.gpMode, gpCodeOf(o.gpMode, o.gpType, o.gpPath), o.gpDensity) }))
     } else if (o.brush !== 'falls' && o.brush !== 'zone' && o.brush !== 'place' && o.brush !== 'settle' && o.brush !== 'spray') {
       const d = applyBrush(heightAt, brushTiles(), edits.current, { kind: o.brush, x, z, r: o.radius, s: o.strength, target })
       markDirty(mergeEdits(edits.current, d))
@@ -582,6 +585,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     let target = opts.current.brush === 'flatten' ? heightAt(p.x, p.z) : undefined
     if (opts.current.brush === 'water' && opts.current.level === null) { target = Math.round((heightAt(p.x, p.z) + (dash ? DASH_POOL_DEPTH : 1)) * 10) / 10; setLevel(target) }
     else if (opts.current.brush === 'water') target = opts.current.level ?? undefined
+    gpLast.current = null   // M367 s3: a new stroke starts at the click
     applyAt(p.x, p.z, target)
     const timer = window.setInterval(() => { const q = paint.current; if (q) applyAt(q.x, q.z, q.target) }, TICK_MS)
     paint.current = { x: p.x, z: p.z, target, timer }
@@ -832,10 +836,10 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       },
       nodeCells: () => ({ ...(edits.current[NODES_KEY] ?? {}) }),
       /** M367 s1: the Paint brush at tile-local (lx, lz): mode terrain (code 1..7, 0 = eraser) or path (1, 0 = eraser), one undo step */
-      paintStroke: (lx: number, lz: number, r: number, mode: GpMode, code: number, density = 1) => {
+      paintStroke: (lx: number, lz: number, r: number, mode: GpMode, code: number, density = 1, tx?: number, tz?: number) => {   // s3: + an optional segment end
         const b = B(); if (!b || !canPaint) return false
         hist.current.begin(edits.current, allKeys())
-        markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: paintGround(edits.current[GPAINT_KEY], b.ox + lx, b.oz + lz, r, mode, code, density) }))
+        markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: paintStroke(edits.current[GPAINT_KEY], b.ox + lx, b.oz + lz, b.ox + (tx ?? lx), b.oz + (tz ?? lz), r, mode, code, density) }))
         hist.current.commit(); setRev(v => v + 1); return true
       },
       paintCells: () => ({ ...(edits.current[GPAINT_KEY] ?? {}) }),

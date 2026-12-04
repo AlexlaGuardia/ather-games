@@ -1,5 +1,6 @@
 // M367 s1: npx tsx src/app/shimmer/open/ather/ground-paint.test.ts
-import { paintGround, cleanGroundPaint, groundPaintTexture, terrainOf, pathOf, terrainLayer, isGpCode, gpKey, GP_CELL, GP_TERRAIN, type GroundPaint } from './ground-paint'
+import { paintGround, paintStroke, gpPick, GP_GLSL, cleanGroundPaint, groundPaintTexture, terrainOf, pathOf, terrainLayer, isGpCode, gpKey, GP_CELL, GP_TERRAIN, type GroundPaint } from './ground-paint'
+import { gpCell } from './ground-paint'
 import { mergeEdits, type Edits } from './wilds-edits'
 import { readFileSync } from 'node:fs'
 import { cleanLayer, sameLayer, layerSize } from '../../world/builder'
@@ -40,8 +41,51 @@ ok(Object.keys(paintGround(undefined, 10, 10, 4, 'terrain', 0)).length === 0, 'e
 // spray density: about that share of cells, deterministic with an injected rnd
 let s = 1; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
 const full = Object.keys(paintGround(undefined, 0, 0, 20, 'terrain', 2)).length
-const sp = Object.keys(paintGround(undefined, 0, 0, 20, 'terrain', 2, 0.3, rnd)).length
-ok(sp > full * 0.2 && sp < full * 0.4, `spray at 0.3: ${sp} of ${full} cells`)
+const spD = paintGround(undefined, 0, 0, 20, 'terrain', 2, 0.3, rnd), sp = Object.keys(spD).length
+// M367 s3 (meaning changed: spray % = the soft rim, never holes): the solid core (R * (0.45 + 0.55 * 0.3) = 12.3 m) is EVERY cell
+let coreN = 0, coreMiss = 0
+for (let j = gpCell(-12); j <= gpCell(12); j++) for (let i = gpCell(-12); i <= gpCell(12); i++) if (Math.hypot((i + 0.5) * GP_CELL, (j + 0.5) * GP_CELL) <= 12) { coreN++; if (!(gpKey(i, j) in spD)) coreMiss++ }
+ok(coreN > 100 && coreMiss === 0, `spray at 0.3: the core is solid (${coreN} cells, ${coreMiss} missing)`)
+ok(sp < full && sp > coreN, `spray at 0.3: a feathered rim (${sp} cells: more than the core ${coreN}, fewer than the full disc ${full})`)
+// M367 s3: a fast drag = ONE stroke (paintStroke sweeps a capsule), and the shader read (gpPick, GP_GLSL's twin) has no holes
+const stroke = paintStroke(undefined, 0, 0, 40, 18, 3, 'terrain', 6)
+const dots = { ...paintGround(undefined, 0, 0, 3, 'terrain', 6), ...paintGround(undefined, 40, 18, 3, 'terrain', 6) }
+ok(Object.keys(stroke).length > Object.keys(dots).length * 4, `a 44 m drag between two ticks lays ${Object.keys(stroke).length} cells, not 2 dabs (${Object.keys(dots).length})`)
+// a curved stroke the way the editor lays it: a dab every tick, each swept from the last
+const curve: GroundPaint = {}, pts: [number, number][] = []
+for (let k = 0; k <= 24; k++) { const a = k / 24 * Math.PI; pts.push([30 * Math.cos(a), 30 * Math.sin(a) * 0.6]) }
+for (let k = 0; k < pts.length; k++) Object.assign(curve, paintStroke(curve, ...(pts[Math.max(0, k - 1)]), ...pts[k], 2.5, 'terrain', 6, 0.5, rnd))
+const ct = groundPaintTexture(curve)!
+let inN = 0, inHole = 0, outN = 0, outHit = 0, edgeOn = 0, edgeN = 0
+const segD = (x: number, z: number) => { let d = 1e9; for (let k = 1; k < pts.length; k++) { const [ax, az] = pts[k - 1], [bx, bz] = pts[k], dx = bx - ax, dz = bz - az, h = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); d = Math.min(d, Math.hypot(x - ax - dx * h, z - az - dz * h)) } return d }
+for (let z = -6; z <= 26; z += 0.13) for (let x = -36; x <= 36; x += 0.13) {
+  const d = segD(x, z), [tc] = gpPick(ct, x, z)
+  if (d < 0.6) { inN++; if (tc !== 6) inHole++ }
+  else if (d > 6.5) { outN++; if (tc) outHit++ }
+  else if (d > 1.8 && d < 4.5) { edgeN++; if (tc) edgeOn++ }
+}
+ok(inN > 3000 && inHole === 0, `a curved drag read like the shader: ${inN} samples down the stroke, ${inHole} holes`)
+ok(outN > 3000 && outHit === 0, `nothing painted away from the stroke (${outHit} of ${outN})`)
+ok(edgeOn > edgeN * 0.1 && edgeOn < edgeN * 0.9, `the rim is soft (a mix, not a hard square edge): ${edgeOn} of ${edgeN} rim samples painted`)
+// a single 2 m cell never reads as a square: its painted footprint is round-ish (rounded corners: the cell corners stay bare)
+const one = groundPaintTexture({ [gpKey(0, 0)]: 0x10 })!
+let cornerOn = 0, mid = 0
+for (const [x, z] of [[0.05, 0.05], [1.95, 0.05], [0.05, 1.95], [1.95, 1.95]]) if (gpPick(one, x, z)[1]) cornerOn++
+for (let z = 0.8; z <= 1.2; z += 0.05) for (let x = 0.8; x <= 1.2; x += 0.05) if (gpPick(one, x, z)[1]) mid++
+ok(cornerOn <= 1 && mid >= 60, `one path cell reads as a soft blob, not a square: centre ${mid}/81, corners ${cornerOn}/4`)
+// ...and over 40 lone cells the square's CORNER zones (past 1 m from the centre, inside the cell) stay mostly bare: a nearest-texel
+// read paints ~55% of them (a square), the soft read ~31% (a round blob)
+let czN = 0, czOn = 0
+for (let ci = 0; ci < 40; ci++) { const i = ci * 5, t1c = groundPaintTexture({ [gpKey(i, 3)]: 0x10 })!
+  for (let z = 6; z < 8; z += 0.05) for (let x = i * 2; x < i * 2 + 2; x += 0.05) if (Math.hypot(x - i * 2 - 1, z - 7) > 1) { czN++; czOn += gpPick(t1c, x, z)[1] } }
+ok(czOn / czN < 0.42, `lone cells read round, not square: ${(100 * czOn / czN).toFixed(0)}% of the corner zones painted (a square = ~55%)`)
+// the twin is the shader: the GLSL carries the same constants + steps
+ok(/vec2 gpPick\(sampler2D t, vec4 rect, vec2 wp\)/.test(GP_GLSL) && /texelFetch/.test(GP_GLSL) && /wv \* 0\.5/.test(GP_GLSL) && /\* 0\.5 \+ \(gpN\(wp \* 3\.7 \+ 11\.1\) - 0\.5\) \* 0\.3/.test(GP_GLSL), 'GP_GLSL = gpPick (texelFetch, warp 0.5, cut noise 0.5 + grain 0.3)')
+// OLD DATA (s1/s2 layers, 2 m cells) still loads and reads the same cells
+const OLD = { v: 1, tiles: {}, water: {}, falls: {}, gpaint: { '4_4': 6, '5_4': 6, '6_4': 0x16, '7_4': 0x10 } }
+const oc = cleanGroundPaint(OLD), ot = groundPaintTexture(oc)!
+ok(JSON.stringify(oc) === JSON.stringify(OLD.gpaint) && ot.cell === GP_CELL && GP_CELL === 2, 'an s1/s2 layer loads as it was saved (2 m cells, same keys)')
+ok(gpPick(ot, 9, 9)[0] === 6 && gpPick(ot, 11, 9)[0] === 6 && gpPick(ot, 13, 9).join() === '6,1' && gpPick(ot, 15, 9)[1] === 1, 'old cells read at their centres: sand, sand, sand+path, path')
 
 // codes clamp, clean drops junk
 ok(Object.values(paintGround(undefined, 0, 0, 1, 'terrain', 99)).every(v => v === GP_TERRAIN.length), 'terrain code clamps to the last type')
@@ -64,7 +108,9 @@ ok(groundPaintTexture({}) === null, 'nothing painted = no texture')
 // the comic GLSL reads the layer (ground-look.tsx): the terrain codes map to the same ground layers as terrainLayer
 const src = readFileSync('src/app/shimmer/open/ather/ground-look.tsx', 'utf8')
 const mix = src.slice(src.indexOf('const COMIC_MIX'), src.indexOf("].join('\\n')", src.indexOf('const COMIC_MIX')))
-ok(/texture\(uGP, guv\)/.test(mix) && /uniform sampler2D uGP;/.test(src), 'comic GLSL samples uGP')
+ok(/gpPick\(uGP, uGPRect, wp\)/.test(mix) && /uniform sampler2D uGP;/.test(src) && /GP_GLSL \+/.test(src), 'comic GLSL reads uGP through GP_GLSL (s3: the soft read, not a nearest texel)')
+const fly = readFileSync('src/app/shimmer/dev/editors/BuilderFly.tsx', 'utf8')
+ok(/gpPick\(uGP, uGPRect, vGPW\)/.test(fly) && /\+ GP_GLSL/.test(fly) && /onBeforeCompile=\{flyPaintPatch\}/.test(fly) && !/PlaneGeometry\(PAINT_CELL/.test(fly), 'the Fly view drapes the same read on the terrain (no flat quads)')
 ok(/if \(pc > 0\) gpL = 2;/.test(mix), 'a painted path wears the path layer (2), over any terrain')
 const glslMap = [4, 5, 6, 7].map(c => +(new RegExp(`tc == ${c}\\) gpL = (\\d)`).exec(mix)?.[1] ?? -9))
 ok(glslMap.join() === [4, 5, 6, 7].map(terrainLayer).join(), `GLSL terrain codes 4..7 -> layers ${glslMap} = terrainLayer`)
