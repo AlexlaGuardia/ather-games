@@ -31,6 +31,7 @@ const GRID = '[data-panel="gun-shop"]'
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const ctx = await br.createBrowserContext()
 const p = await ctx.newPage(); await p.setViewport({ width: 1280, height: 800 })
+await p.evaluateOnNewDocument('window.__name = (f) => f')   // tsx's name helper inside evaluate callbacks
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 const res: Record<string, unknown> = { url, door: door.key }
 const text = () => p.evaluate(() => (document.body?.innerText ?? '').replace(/\s*\n\s*/g, ' | ').slice(0, 900)).catch(() => '?')
@@ -56,7 +57,9 @@ await p.evaluate(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
 await p.evaluate(() => localStorage.setItem('open.loadout.v1', JSON.stringify({ v: 1, guns: ['charred-rifle', 'repeater'], primary: 'charred-rifle', secondary: 'repeater', kael: true,
   vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: null }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: null }], tactical: 'starter-bracelet', signature: 'starter-glove' })))
 await p.goto(`${url}/shimmer/open/continent?hour=12`, { waitUntil: 'load', timeout: 240000 })
-await p.waitForFunction(() => !!(window as any).__drive?.state && !!(window as any).__market, { timeout: 240000 }); await sleep(2000)
+res.loaded = await p.waitForFunction(() => !!(window as any).__drive?.state && !!(window as any).__market, { timeout: 240000 }).then(() => true, () => false)
+if (!res.loaded) { res.at = p.url(); res.page = await text(); await p.screenshot({ path: `${out}/gunshop-load.png` }).catch(() => {}); await done(false, 'FAIL: the continent never came up (no __drive / __market)') }
+await sleep(2000)
 await p.keyboard.press('KeyW'); await sleep(500)
 // 2 · to the gun shop door (movement hooks), then the real E
 const b = door.b, fx = Math.cos(b.yaw), fz = Math.sin(b.yaw), yaw = Math.atan2(fx, fz)
