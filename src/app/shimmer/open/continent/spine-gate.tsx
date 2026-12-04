@@ -36,7 +36,7 @@ export function SpineGate({ at, groundY, focus, enabled }: { at: { x: number; z:
   useFrame(() => {
     const c = focus.current
     const n = !!c && enabledRef.current && gateOpens(getSpine()) && Math.hypot(c.x - at.x, c.z - at.z) <= GATE_REACH
-    if (n !== near.current) { near.current = n; if (n) hudSay(`E · ${GATE_PROMPT}`, 'item') }
+    if (n !== near.current) { near.current = n; if (n) hudSay(`E · ${GATE_PROMPT}`, 'caption') }   // caption (8 s): an 'item' line (1.8 s) is gone before a slow frame shows it
   })
   return (
     <mesh position={[at.x, groundY + 0.05, at.z]} rotation={[-Math.PI / 2, 0, 0]}>
