@@ -62,7 +62,7 @@ export function RinningFX({ waterY, isWater, roll, rarer, ease, api, holding, ou
   const rod = useRef<THREE.Mesh>(null), float = useRef<THREE.Mesh>(null), rise = useRef<THREE.Mesh>(null), splash = useRef<THREE.Mesh>(null), aimRing = useRef<THREE.Mesh>(null)
   // built once per mount (a useRef initialiser is evaluated on EVERY render, so it made a geometry per render)
   const lineGeo = useMemo(() => ({ current: new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]) }), [])
-  const lineObj = useMemo(() => ({ current: new THREE.Line(lineGeo.current, new THREE.LineBasicMaterial({ color: '#f4efe0' })) as THREE.Line | null }), [lineGeo])
+  const lineObj = useMemo(() => ({ current: new THREE.Line(lineGeo.current, new THREE.LineBasicMaterial({ color: '#f4efe0' })) }), [lineGeo])
   const s = useRef<{ phase: RinPhase; t0: number; target: THREE.Vector3; goneAt: THREE.Vector3; cast: RinCast | null; reel: Reel | null; rinn: Rinn | null; aim: THREE.Vector3 | null; wasTaking: boolean; splashAt: THREE.Vector3; splashT: number }>(
     { phase: 'idle', t0: 0, target: new THREE.Vector3(), goneAt: new THREE.Vector3(), cast: null, reel: null, rinn: null, aim: null, wasTaking: false, splashT: -9, splashAt: new THREE.Vector3(NaN, 0, 0) })
   const lastReel = useRef(0)
