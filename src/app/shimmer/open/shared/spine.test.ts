@@ -1,7 +1,7 @@
 // THE TUTORIAL SPINE (BETA M402 s1): act order, no skipping, run-again holds act 1, the marker, the newborn rule, and the
 // signed act-1 lines word for word (lark 12-03i).   npx tsx src/app/shimmer/open/shared/spine.test.ts
 import { existsSync, readFileSync } from 'node:fs'
-import { canDrive, arriveStation, openGaleHaven, STATION_REACH, grantCourser, parkCourser } from './spine'
+import { canDrive, arriveStation, openGaleHaven, STATION_REACH, grantCourser, parkCourser, lateCourser, spineLoadStart } from './spine'
 import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK } from './spine-station-lines'
 import { ACTS, COURSE_PAR, MISS_PENALTY, advance, arriveYard, readNote, inspectShip, sceneFor, spineQuest, fmtPar, courseOpen, finishRun, fmtTime, freshSpine, heardIntro, isSpineNewborn, parseSpine, runAgain, scoredTime, spineTarget, type Act, type Spine } from './spine'
 import { T1_INTRO, T1_START, T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T4_MARKER, T4_BARK } from './station-course-lines'
@@ -355,6 +355,21 @@ if (existsSync(CANON_K)) {
   ok(JSON.stringify(back?.courser) === JSON.stringify(moved.courser), 'S3b the save keeps the courser (reload: still hers, where she left it)')
   ok(parseSpine({ ...moved, courser: { x: 'a', z: 1, yaw: 0 } })?.courser === null && parseSpine({ ...moved, courser: undefined })?.courser === null, 'S3b a junk/missing courser field reads as none (old saves)')
   ok(canDrive(own, true) && !canDrive(own, false), 'S3b the keys still drive it (act 3)')
+}
+
+// (S3c) past act 3: a keeper with no courser (?spinejump past act 3 / a pre-s3b save) is granted it at the act-3 spot, once;
+// a reload in acts 4+ seats her on foot by her own courser (none: the continent's own start)
+{
+  const gate = { x: 100, z: -40, yaw: 0.5 }
+  for (const a of [4, 5, 6, 7] as const) {
+    const j = spineAt(a), g = lateCourser(j, gate)
+    ok(j.courser === null && JSON.stringify(g.courser) === JSON.stringify(gate), `S3c spinejump ${a}: no courser, then granted at the act-3 spot`)
+    ok(lateCourser(g, { x: 0, z: 0, yaw: 0 }) === g, `S3c act ${a}: granted once (kept where she parked it)`)
+    ok(spineLoadStart(j, false) === 'as-ever' && spineLoadStart(g, false) === 'by-courser' && spineLoadStart(g, true) === 'by-courser', `S3c act ${a} reload: by her courser when she owns one, else as ever`)
+  }
+  for (const a of [1, 2, 3] as const) { const j = spineAt(a); ok(lateCourser(j, gate) === j, `S3c act ${a}: no late grant (act 3 grants it itself)`) }
+  const done = { ...spineAt(7), done: true }
+  ok(lateCourser(done, gate) === done && spineLoadStart({ ...done, courser: gate }, false) === 'as-ever', 'S3c the spine finished: no grant, as ever')
 }
 
 console.log(fails ? `${fails}/${n} FAILED` : `spine: ${n} passed`)

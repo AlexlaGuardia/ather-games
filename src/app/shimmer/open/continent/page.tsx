@@ -119,7 +119,7 @@ import { StationCourse } from './station-course-view'
 import { layCourse, courseBoxes } from './station-course'   // BETA M402 s1: the spine's act 1 (behind ?spine=1)
 import { spineEntry, useSpine, putSpine, setSpineSpot, useSpineGuide, getSpine as spineNow0 } from '../shared/spine-store'
 import { heardIntro, runAgain, advance, fmtTime, sceneFor, spineQuest, openGaleHaven, spineLoadStart, spineSkipsStartCard } from '../shared/spine'
-import { courserTick, spineMayDrive, courserWheelWas, ownCourserSpot } from './spine-courser'   // BETA M402 s3: act 3, the Courser home
+import { courserTick, spineMayDrive, courserWheelWas, ownCourserSpot, courserLate } from './spine-courser'   // BETA M402 s3: act 3, the Courser home
 import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK, GALE_HAVEN_ID, type StationLine } from '../shared/spine-station-lines'
 import { T8_QUEST } from '../shared/spine-yard-lines'
 import { SpineYard, SpineNote } from './spine-yard'   // BETA M402 s2: act 2, Kael's yard
@@ -959,6 +959,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
   /** BETA M402 s8c: a spine keeper's RELOAD (no ?at=) in acts 1-3 stands ON FOOT (the continent's own start put her at the wheel);
    *  act 3 before the drive: on foot by Kael's Courser at his gate, where T8's prompt waits (unless she was already at the wheel) */
   const spineSeatAtLoad = () => {
+    courserLate(R)   // M402 s3c: a keeper past act 3 owns her courser before the seat is decided
     const how = spineLoadStart(spineNow0(), courserWheelWas())
     if (how === 'by-courser') { const k = ownCourserSpot(R, spineSpot('veyra')); if (k) place(k.x, k.z, k.yaw) }   // s3b: the keeper's own courser, where she parked it
     if (how === 'as-ever') return

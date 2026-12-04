@@ -11,7 +11,7 @@
 import type { Region } from '../region'
 import { hudSay } from '../shared/game-hud'
 import { getSpine, putSpine, setSpineSpot, setSpineRunning, spineSpot } from '../shared/spine-store'
-import { arriveStation, canDrive, grantCourser, parkCourser, type CourserSpot } from '../shared/spine'
+import { arriveStation, canDrive, grantCourser, lateCourser, parkCourser, type CourserSpot } from '../shared/spine'
 import { COURSER_KEYS, T8_COURSER } from '../shared/spine-yard-lines'
 import { countOf } from '../shared/inventory'
 import { getInv } from '../shared/bag'
@@ -39,6 +39,12 @@ export function ownCourserSpot(R: Region, toward: { x: number; z: number } | nul
   return getSpine()?.courser ?? kaelCourserSpot(R, toward)
 }
 
+/** M402 s3c: past act 3 with no courser of her own (?spinejump past act 3, a pre-s3b save): grant it at Kael's gate, once */
+export function courserLate(R: Region) {
+  const s = getSpine(); if (!s || s.done || s.act < 4 || s.courser) return
+  const at = kaelCourserSpot(R, spineSpot('veyra')); if (at) putSpine(lateCourser(s, at))
+}
+
 /** M402 s8c: was the keeper at the wheel in act 3 (before the drive) when the page went? Kept for the tab's session only, so a
  *  reload mid-drive keeps her at the wheel and a reload on foot puts her back by the Courser (spine.ts spineLoadStart). */
 const WHEEL_KEY = 'open.spine.wheel'
@@ -50,6 +56,7 @@ export interface CourserEnv { R: Region; onFoot: boolean; reach: boolean; car: {
 const once = { placed: false, prompt: false, hint: false, wasFoot: true }
 /** the act-3 beat, called from the Driver's HUD tick (~8/s) */
 export function courserTick(e: CourserEnv) {
+  courserLate(e.R)   // s3c (acts 4+ only; a no-op once she owns one)
   const s = getSpine()
   if (!s || s.act !== 3 || s.drove) return
   const desk = spineSpot('veyra')

@@ -235,6 +235,8 @@ try {
   await sleep(3000)
   ok((await S())?.act === 4 && (await S())?.galeHaven === true, 'a reload: still act 4, Gale Haven kept')
   ok(!!(await S())?.courser, `s3b: act 4 reload: the courser is still hers (${JSON.stringify((await S())?.courser)})`)
+  { const o = (await S())?.courser, c = await car()
+    ok(!!o && c.mode === 'foot' && Math.hypot(c.x - o.x, c.z - o.z) < 2, `s3c: act 4 reload = on foot by her courser where she parked it (${JSON.stringify(c)} vs ${JSON.stringify(o)})`) }
   ok(errs.length === 0, `0 page errors (spine)${errs.length ? ': ' + errs.join(' | ') : ''}`)
 
   // ── (B) no flag: today's tutorial ──

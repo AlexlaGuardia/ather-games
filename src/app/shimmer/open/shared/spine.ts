@@ -145,6 +145,9 @@ function parseCourserSpot(v: unknown): CourserSpot | null {
 /** M402 s3b: the keys' courser becomes the keeper's own, parked at `at` (Kael's yard gate). Once: from act 3 on, never twice
  *  (returns the SAME spine when nothing is new) */
 export const grantCourser = (s: Spine, at: CourserSpot): Spine => (s.act < 3 || s.courser ? s : { ...s, courser: { x: at.x, z: at.z, yaw: at.yaw } })
+/** M402 s3c: a keeper past act 3 with no courser of her own (an ?spinejump past act 3, or a save from before s3b) is granted it
+ *  at the act-3 spot `at` (Kael's yard gate), once. The SAME spine otherwise (acts 1-3: act 3 grants it itself; the spine finished) */
+export const lateCourser = (s: Spine, at: CourserSpot): Spine => (s.done || s.act < 4 || s.courser ? s : grantCourser(s, at))
 /** M402 s3b: the keeper got out: her courser now stands at `at`. Only once she owns one; the SAME spine when it barely moved (< 0.5 m) */
 export function parkCourser(s: Spine, at: CourserSpot): Spine {
   const c = s.courser
@@ -158,12 +161,14 @@ export function arriveStation(s: Spine, driving: boolean, distToDesk: number): S
 /** BETA M402 s8c: how the continent seats a spine keeper at a LOAD with no ?at= arrival (a reload). Without this the continent's
  *  own start put her AT THE WHEEL: in acts 1-2 that is Kael's car (walked acts), and in act 3 before the drive it skipped T8's
  *  prompt by the Courser. 'on-foot' = step out where the car stands; 'by-courser' = the Courser at Kael's gate, on foot beside
- *  it; 'as-ever' = the continent's own start (off the spine, done, act 3 already at the wheel / driven, acts 4+). */
+ *  it (s3c: acts 4+ too, by her own parked courser); 'as-ever' = the continent's own start (off the spine, done, act 3 already at
+ *  the wheel / driven, acts 4+ with no courser). */
 export type SpineLoadStart = 'as-ever' | 'on-foot' | 'by-courser'
 export function spineLoadStart(s: Spine | null, wasAtWheel: boolean): SpineLoadStart {
   if (!s || s.done) return 'as-ever'
   if (s.act < 3) return 'on-foot'
   if (s.act === 3 && !s.drove) return wasAtWheel ? 'as-ever' : 'by-courser'
+  if (s.act >= 4) return s.courser ? 'by-courser' : 'as-ever'   // M402 s3c: acts 4+: on foot by her own courser where she parked it
   return 'as-ever'
 }
 /** BETA M402 s8c: on the spine the continent's road-start card ('The Darter · Ashfeld … Press any key to drive') never shows: it
