@@ -46,7 +46,7 @@ try {
     ok(!!h0 && h0.targeting === 'location' && h0.secs === GAME && h0.live, `Firewall cast: a location effect held ${h0?.secs} s (want ${GAME}), live`)
     await shot('game-a-cast')
     await sleep(Math.max(0, (GAME - 1.2) * 1000)); const h1 = await held()
-    ok(!!h1 && h1.live && h1.emits > (h0?.emits ?? 0) + 2, `still on the ground at ${GAME - 0.6} s: ${h1?.emits} bursts fired (was ${h0?.emits})`)
+    ok(!!h1 && h1.live && h1.emits >= 3 && h1.emits > (h0?.emits ?? 0), `still on the ground at ${GAME - 0.6} s: ${h1?.emits} bursts fired (was ${h0?.emits})`)
     await shot('game-b-late')
     await sleep(2200); const h2 = await held()
     ok(!!h2 && !h2.live, `gone after ${GAME} s (live ${h2?.live}, ${h2?.emits} bursts)`)
@@ -81,7 +81,9 @@ try {
       await shot(`bench-${t}`)
     }
     const L = seen.location, J = seen.projectile, S = seen.self
-    ok(!!L && L.targeting === 'location' && Math.abs(L.first[2] - 6) < 0.01 && L.first[1] < 0.2 && L.clip === L.secs && L.lastT > L.secs - 1, `Location: on the ground at the target spot (z ${L?.first[2]}, y ${L?.first[1]}), re-fired for ${L?.secs} s (${L?.emits} bursts)`)
+    // the last burst + its particles' longest life must reach the end of the duration (Alex's Firewall particles live 5 s: a burst every 3 s)
+    const lifeMax = await P.evaluate(async (m: string) => ((await (await fetch('/shimmer/save-moves', { cache: 'no-store' })).json()).moves?.[m]?.fx?.life?.[1] ?? 0.6) as number, MOVE)
+    ok(!!L && L.targeting === 'location' && Math.abs(L.first[2] - 6) < 0.01 && L.first[1] < 0.2 && L.clip === L.secs && L.lastT + lifeMax >= L.secs, `Location: on the ground at the target spot (z ${L?.first[2]}, y ${L?.first[1]}), ${L?.emits} bursts cover ${L?.secs} s (last at ${L?.lastT} s + life ${lifeMax} s)`)
     ok(!!J && J.targeting === 'projectile' && J.first[2] < 1 && Math.abs(J.last[2] - 6) < 0.01 && J.emits > 3, `Projectile: travels from the hand (z ${J?.first[2]}) to the target (z ${J?.last[2]}) in ${J?.lastT} s`)
     ok(!!S && S.targeting === 'self' && Math.abs(S.first[2]) < 0.01 && Math.abs(S.first[0]) < 0.01, `Self: on the caster (z ${S?.first[2]})`)
     ok(await P.evaluate(() => document.querySelector('[data-duration]')?.getAttribute('data-duration') !== 'none'), 'Self keeps a duration')

@@ -45,9 +45,11 @@
    "dist": "random"
   },
   "scale": 3,
-  "at": "hand",
+  "at": "target",
   "dur": 4,
-  "sound": ""
+  "sound": "",
+  "targeting": "location",
+  "areaSecs": 10
  },
  "keeper:flame-infusion": {
   "status": "tuned",
