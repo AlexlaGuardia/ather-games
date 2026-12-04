@@ -132,6 +132,13 @@ export default function MananaPage() {
   const atherChargeRef = useRef(0)
   const [busy, setBusy] = useState(false)
   const [over, setOver] = useState(false)
+  const [touchUi, setTouchUi] = useState(false) // last pointer anywhere was touch (before any input: a coarse pointer) -> 'Tap to Surge'
+  useEffect(() => {
+    setTouchUi(window.matchMedia?.('(pointer: coarse)').matches ?? false)
+    const on = (e: PointerEvent) => setTouchUi(e.pointerType === 'touch')
+    window.addEventListener('pointerdown', on, true)
+    return () => window.removeEventListener('pointerdown', on, true)
+  }, [])
   const [mousePtr, setMousePtr] = useState(false) // last board pointer was a mouse -> hover lift on
   const [paused, setPaused] = useState(false) // Esc pause menu (M416 s5 #8): blocks board input
   const pausedRef = useRef(false); pausedRef.current = paused
@@ -1043,7 +1050,7 @@ export default function MananaPage() {
         {(() => {
           const pct = Math.round((atherCharge / ATHER_MAX) * 100)
           const ready = atherCharge >= ATHER_MAX
-          const status = ready ? LABELS.surgeReady : LABELS.surgeCharging(pct)
+          const status = ready ? (touchUi ? LABELS.surgeReadyTap : LABELS.surgeReady) : LABELS.surgeCharging(pct)
           const fill = 'linear-gradient(90deg,#ffd884,#f0a526)'
           return (
             <button

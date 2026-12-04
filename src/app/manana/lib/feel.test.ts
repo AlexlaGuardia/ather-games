@@ -67,6 +67,7 @@ chk('bonus bar shows the target number', LABELS.bonusBar(4, 3050) === '+4 moves 
 chk('no label says "ather meter"', !JSON.stringify(Object.values(LABELS).map((v) => (typeof v === 'function' ? (v as (a: number, b: number) => string)(4, 100) : v))).toLowerCase().includes('ather meter'))
 chk('heat pill no longer says Ather', !LABELS.heat(1.5).toLowerCase().includes('ather'))
 chk('the moves bar is Extra Moves (lark 12-04c MAIN)', LABELS.barName === 'Extra Moves' && !/ather/i.test(LABELS.barName))
+chk('surge ready tap line is the lark 12-04d wording', LABELS.surgeReadyTap === 'Ready. Tap to Surge.')
 chk('surge ready line has no "tap" (desktop wording)', !/tap/i.test(LABELS.surgeReady))
 chk('home Endless line no longer promises no limit', !/no limit/i.test(LABELS.homeEndless))
 

@@ -94,6 +94,7 @@ export const LABELS = {
   surgeName: 'Ather Surge', // manana.surge.name
   surgeCharging: (pct: number) => `Charging, ${pct}%`, // manana.surge.charging
   surgeReady: 'Ready. Press Space or click.', // manana.surge.ready
+  surgeReadyTap: 'Ready. Tap to Surge.', // manana.surge.readyTap (lark 12-04d, unsigned)
   surgeFirstReady: 'ATHER SURGE READY', // manana.surge.firstReady
   surgeCallout: 'ATHER SURGE!',
   storyBest: 'LV BEST',
