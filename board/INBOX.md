@@ -381,3 +381,4 @@
 - 12-04 06:23 Alex: paint the 4 storm-fox awakened tiles like the rest -> M415
 - 12-04 10:39 Alex: if nothing else, look at the arcade to improve Mana'nana -> M416
 - 12-04 10:40 Alex: each arcade game becomes a cabinet the player can purchase or win in Ather -> arcade work counts as Ather work (M416 note)
+- 12-04 10:44 Alex: M134 looks good; milestones in Mining and Forestry that improve edge durability -> M417
