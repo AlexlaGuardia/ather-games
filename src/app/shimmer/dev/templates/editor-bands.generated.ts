@@ -6,7 +6,7 @@
  * drifted, so this file is a CACHE OF A COMPUTATION rather than a hand-kept list somebody has to
  * remember to update. `band-derive.ts` says why that distinction is the entire point.
  *
- * Derived against: voxel3d closure 445 files, play3d closure 369 files.
+ * Derived against: voxel3d closure 612 files, play3d closure 379 files.
  */
 export type Band = 'live' | 'legacy' | 'orphan' | 'tool' | 'opaque'
 
@@ -52,7 +52,7 @@ export const EDITOR_BANDS: EditorBand[] = [
   { id: "spirits", file: "SpiritGallery.tsx", band: "live", deployable: false,
     live: ["spirits/spirit"], legacy: [], orphan: [] },
   { id: "terrain", file: "TerrainEditor.tsx", band: "orphan", deployable: false,
-    live: ["world/builder-props","world/glade-builder"], legacy: [], orphan: ["world/builder","world/builder-flush","world/builder-zones","world/nyx-builder"] },
+    live: ["world/builder-props","world/glade-builder"], legacy: [], orphan: ["world/builder","world/builder-flush","world/builder-zones","world/dash-builder","world/green-builder","world/nyx-builder","world/prop-roles"] },
   { id: "tools", file: "ToolsEditor.tsx", band: "live", deployable: true,
     live: ["engine/tools","sprites/items"], legacy: [], orphan: [] },
 ]

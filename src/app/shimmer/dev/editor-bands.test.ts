@@ -52,7 +52,14 @@ ok(EDITOR_BANDS.length > 0, 'BLIND: the generated cache is empty, so every compa
  */
 const pageSrc = readFileSync(join(SRC, 'app/shimmer/dev/page.tsx'), 'utf8')
 const mapBody = pageSrc.slice(pageSrc.indexOf('EDITOR_MAP'))
-const entryCount = [...mapBody.matchAll(/^\s*\w+:\s*\{\s*component:\s*\w+\s*,\s*deployable:/gm)].length
+// M296 s1 (56d75823, 11-29): `anim` is a HOP, not an editor: its component is an inline stub that
+// window.location.replace()s to the full-screen /shimmer/dev/anim page, so there is no editor file to
+// band. An entry whose component is defined that way is out of the count; every other entry stays in.
+const isHop = (comp: string) => new RegExp(`const\\s+${comp}\\s*=[^\\n]*location\\.replace\\(`).test(pageSrc)
+const mapEntries = [...mapBody.matchAll(/^\s*\w+:\s*\{\s*component:\s*(\w+)\s*,\s*deployable:/gm)]
+const hops = mapEntries.filter(m => isHop(m[1]))
+ok(hops.length <= 1, `at most one EDITOR_MAP entry is a page hop (got ${hops.map(m => m[1]).join(', ')}) — a second one is worth a look`)
+const entryCount = mapEntries.length - hops.length
 ok(entryCount > 0, 'BLIND: independent count of EDITOR_MAP entries is zero — this cross-check cannot see its subject')
 ok(readEditorRoster().length === entryCount, `ROSTER SHORT: banded ${readEditorRoster().length} editors but EDITOR_MAP has ${entryCount} entries — a regex in band-derive has drifted off page.tsx`)
 
