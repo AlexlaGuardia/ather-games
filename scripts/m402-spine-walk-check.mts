@@ -310,7 +310,7 @@ try {
   const heard: string[] = [await greg()]
   for (let k = 1; k < SCRIPT6.length; k++) { await pick(ANSWERS.more); heard.push(await hear6()) }
   ok(heard.join('|') === SCRIPT6.map(L6).join('|'), `act 6: back.1-2 (act 5's), fold.1-3, gift.1-4, table.1 word for word (${heard.map(s => s.slice(0, 12)).join(' | ')})`)
-  for (let k = 0; k < 6; k++) await pick(ANSWERS.more)
+  for (let k = 0; k < 7; k++) await pick(ANSWERS.more)   // grimoire.1-4, then the seeds' two lines, then the bag (as s6's check)
   ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="seed-pick"]')), 8000), 'the seed pick panel')
   const seed = await p.evaluate(() => document.querySelector<HTMLButtonElement>('button[data-seed]')?.dataset.seed ?? '')
   await p.evaluate((s: string) => (document.querySelector(`button[data-seed="${s}"]`) as HTMLButtonElement)?.click(), seed); await sleep(700)
