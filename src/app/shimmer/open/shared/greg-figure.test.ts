@@ -59,7 +59,7 @@ ok(JSON.stringify(FRIEND_IDS.map(id => { const F = friendFigure(id); return [Obj
 ok(!isFriend('gregory') && !isFriend('greg'), 'Greg is not one of the three friends (the Glade view draws him himself)')
 // the folk rig: Greg's old look stays for the folk bench; unnamed folk draw from their id as ever (door folk, players)
 ok(JSON.stringify(NAMED_LOOKS.gregory) === '{"skin":"#eccdab","hair":"#dcd7cb","shirt":"#e9dfc6","vest":"#5f6b4a","apron":null,"trouser":"#5a4632","boot":"#3a2a1c","hat":"none","beard":false,"specs":true,"pencil":true,"crinkle":true,"build":{"girth":1.28,"height":0.9}}', 'the folk rig\'s gregory look is untouched')
-ok(Object.keys(NAMED_LOOKS).length === 1, 'no new named folk look')
+ok(Object.keys(NAMED_LOOKS).sort().join() === 'gregory,veyra', 'named folk looks: gregory + veyra (M421, Alex\'s pick) and no other')
 const FOLK = Array.from({ length: 60 }, (_, k) => [`keeper:p${k}`, `clerk${k}`, `smith:${k * 7}`]).flat()   // signature taken with folk-model.tsx as on fe11e870
 ok(createHash('sha1').update(JSON.stringify(FOLK.map(folkLook))).digest('hex').slice(0, 12) === '4a4b132c89aa', 'folk looks drawn from an id: as before (re-signed M303 s2: the grey hair / slate cloth warmed, same draw)')
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')

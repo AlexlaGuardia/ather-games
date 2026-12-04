@@ -111,7 +111,7 @@ import { OpenHands, type OpenHandsApi } from '../shared/open-hands'   // BETA M4
 import { FpGun, type FpGunApi } from '../shared/fp-gun'
 import { HeldItem } from '../ather/held-item'
 import { RANGE_GUNS } from '../shared/gunplay'
-import { fpRigView } from './fp-rig'
+import { fpRigView, CONTINENT_FP_ON } from './fp-rig'
 import { footWorld, tickFoot, exitSpot, canEnter, stepOut, EXIT_MAX_SPEED } from '../on-foot'
 import { eyeY, WALK_SPEED, SPEED_CAP, type LocoState } from '../shared/locomotion'
 import { DarterModel, DriftFx, RoadPosts, SpeedStreaks, SpeedBlur, chaseShape, speedRumble } from '../darter-view'
@@ -1910,10 +1910,10 @@ function ContinentRideGame() {
   // a rack gun is in hand (gun-range.tsx) and E reloads it, so the stance stands aside while you hold one.
   const [stance, setStance] = useState<Stance>(STOWED)
   continentStance.current = stance
-  // BETA M420: the hands + held gun, behind the spine flag for now (the row's look call); off it the continent is as before
+  // BETA M420: the hands + held gun, on every continent walk (Alex 12-04: hands everywhere, not only on the spine)
   const fpHands = useRef<OpenHandsApi | null>(null), fpGun = useRef<FpGunApi | null>(null)
   const fpRig = useMemo<FpRig>(() => ({ hands: fpHands, gun: fpGun }), [])
-  const fpOn = !!spine
+  const fpOn = CONTINENT_FP_ON
   useEffect(() => { setStance(st => settle(st, inv)) }, [inv])
   const slot = litSlot(stance, inv)
   const setSlot = (i: number) => setStance(st => selectSlot(st, i, getInv()))

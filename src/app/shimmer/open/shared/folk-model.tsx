@@ -20,6 +20,7 @@ import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
 import { FIGURE_BONES, figureSkinned, figureSphere, jointSkeleton, jointSkinned } from './figure-skin'   // BETA M303 s2: 3 skinned draws
 import { NPC_INK } from './moglin-dials'   // BETA M303 s2: the one NPC ink
 import { folkFigure } from './folk-figure'
+import { VEYRA_LOOK } from './veyra-looks'   // BETA M421: Alex's pick, option B
 import type { JointName } from './friend-figure'
 
 export type FolkPose = 'stand' | 'sit'
@@ -68,6 +69,9 @@ export const NAMED_LOOKS: Readonly<Record<string, FolkLook>> = {
   // LOCKED 11-18 (design-briefs/gregory-look.md, "shopkeeper-uncle"): round, short, spectacles, crinkly eyes, waistcoat over
   // shirtsleeves, a pencil behind one ear. No staff, no robe, no beard, no hat, no weapon. Colours are Jin's within that.
   gregory: { skin: '#eccdab', hair: '#dcd7cb', shirt: '#e9dfc6', vest: '#5f6b4a', apron: null, trouser: '#5a4632', boot: '#3a2a1c', hat: 'none', beard: false, specs: true, pencil: true, crinkle: true, build: { girth: 1.28, height: 0.9 } },
+  // BETA M421 (Alex picked 12-04): option B, the harbor-master's long charcoal coat over a crimson vest, on her LOCKED canon
+  // colours (shared/veyra-looks.ts). Every Veyra spot that draws folkLook('veyra') (the continent Station door) wears it.
+  veyra: VEYRA_LOOK,
 }
 /** An NPC's look: its named look, else colours drawn from its id (fixed for life, the same everywhere). */
 export function folkLook(id: string): FolkLook {

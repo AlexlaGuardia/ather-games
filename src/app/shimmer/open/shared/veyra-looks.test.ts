@@ -17,7 +17,9 @@ if (existsSync(CANON)) {
     ok(!!o.look.hairLong && !!o.look.streak && !!o.look.bracer && !!o.look.lash, `${o.id}: long streaked hair, bracers, lashes`)
   }
 } else console.log('  SKIP canon read (no athernyx tree here)')
-ok(VEYRA_OPTIONS.find(o => o.id === 'current')?.look.hat === folkLook('veyra').hat, 'NOW is what the game draws (folkLook veyra)')
+// M421 wired (Alex picked B 12-04): the game draws option B for Veyra, no longer the id-drawn colours
+ok(JSON.stringify(folkLook('veyra')) === JSON.stringify(VEYRA_OPTIONS.find(o => o.id === 'b')?.look), "the game draws option B (folkLook('veyra') = the harbor-master's coat)")
+ok(folkLook('veyra').hat !== VEYRA_OPTIONS.find(o => o.id === 'current')?.look.hat, 'the old id-drawn cap is gone')
 // a position signature (every 7th coordinate, 0.1 mm) over every joint's toon + ink; pinned from the PRE-M421 builder
 // (git show HEAD~:folk-figure.ts, measured 12-04), so a change that moves a plain folk's geometry goes red here
 const sig = (f: ReturnType<typeof folkFigure>) => { let h = 0; for (const j of Object.values(f.joints) as unknown as { toon?: { attributes: { position: { array: ArrayLike<number> } } }; ink?: { attributes: { position: { array: ArrayLike<number> } } } }[]) for (const g of [j.toon, j.ink]) { const a = g?.attributes.position.array; if (a) for (let k = 0; k < a.length; k += 7) h = (h * 31 + Math.round(a[k] * 1e4)) | 0 } return h }

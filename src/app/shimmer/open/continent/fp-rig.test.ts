@@ -1,5 +1,5 @@
 // continent/fp-rig.ts (BETA M420): the continent's hands + held gun follow the Ather walker's rules.
-import { fpRigView } from './fp-rig'
+import { fpRigView, CONTINENT_FP_ON } from './fp-rig'
 import { STOWED, type Stance } from '../shared/stance'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
@@ -13,4 +13,5 @@ ok(fpRigView(W, 'charred-rifle', true, true).gunId === null && fpRigView(STOWED,
 const i = fpRigView(I, 'acorn', true, false)
 ok(!i.hidden && i.holding && i.gunId === null, 'an item out: the right mitt presents it')
 ok(!fpRigView(I, null, true, false).holding, 'an empty item slot presents nothing')
+ok(CONTINENT_FP_ON === true, 'hands everywhere on the continent: the rig is not gated on the spine (Alex 12-04)')
 console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)

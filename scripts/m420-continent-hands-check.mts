@@ -5,6 +5,7 @@
 //   (B) ?spine=1&spinejump=3 (act 3; the rifle in the loadout, taken from Kael's box in act 2 = loadout.primary): R draws it ->
 //       the held gun is shown and is the Charred Rifle (__fpGun.key), the free mitts hidden under it (the gun draws its own).
 // Before M420 both legs FAIL (no __openHands / __fpGun on the continent).
+//   (C) 12-04 ungate: the continent OFF the spine (?spine=0) draws the hands too, and R still draws the rifle. FAILs on the spine-gated build.
 //   OWNER_KEY=... npx tsx scripts/m420-continent-hands-check.mts [--url https://ather.games] [--out docs/looks/m420-2026-12-04]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
@@ -72,6 +73,18 @@ try {
   ok(await poll(async () => { const g = await gun(); return !!g?.shown && /charred/.test(g.key) }, 15000), `R draws the rifle: held in first person (${JSON.stringify(await gun())})`)
   ok((await hands()) === false, `the free mitts hide under the drawn gun (its own mitts hold it) (${await hands()})`)
   await sleep(1200); await shot('b-rifle-held.png')
+  // ── (C) Alex 12-04 "hands EVERYWHERE on the continent": OFF the spine (?spine=0 clears the sticky flag), hands + R still draws ──
+  await p.goto(`${url}/shimmer/open/continent?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__drive && !!(window as any).__fpGun, { timeout: 240000 }).catch(() => {})
+  await dismissStartCard(p).catch(() => false)
+  ok(await p.evaluate(() => localStorage.getItem('open.spine.flag') === null && !/[?&]spine=1/.test(location.search)), `no spine flag on this walk (${p.url()})`)
+  ok(await poll(async () => (await foot()) === 'foot', 30000), `no spine: on foot (mode ${await foot()})`)
+  ok(await poll(async () => (await hands()) === true, 30000), `no spine: the hands are drawn on the continent (${await hands()})`)
+  await sleep(1000); await shot('c-nospine-hands.png')
+  await p.click('canvas').catch(() => {}); await sleep(400)
+  await p.keyboard.down('KeyR'); await sleep(80); await p.keyboard.up('KeyR')
+  ok(await poll(async () => { const g = await gun(); return !!g?.shown && /charred/.test(g.key) }, 15000), `no spine: R draws the rifle (${JSON.stringify(await gun())})`)
+  await sleep(1200); await shot('c-nospine-rifle.png')
   ok(errs.length === 0, `no page errors (${errs.slice(0, 3).join(' | ')})`)
 } finally { await br.close() }
 console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)
