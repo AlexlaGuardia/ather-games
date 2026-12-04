@@ -21,7 +21,7 @@ export function loadSpot(): Spot | null { try { const v = JSON.parse(localStorag
 /** what a fresh load should do: resume the saved spot, or not (and why not) */
 export function resumeFrom(search: string, spot: Spot | null, tileKnown: (name: string) => boolean): Spot | null {
   const q = new URLSearchParams(search)
-  if (q.get('waymark') || q.get('home') === '1') return null
+  if (q.get('waymark') || q.get('home') === '1' || q.get('spinegate') === '1') return null   // BETA M402 s4: the Rune Hold gate lands in the Glade
   if (!spot || !tileKnown(spot.tile)) return null
   return spot
 }

@@ -47,9 +47,15 @@ export interface Spine {
   gifted: boolean
   told: boolean
   piece: number
+  /** act 4 (s4): the keeper stepped through the Rune Hold gate into the Glade (the keeper's blood opens it: T11 owed); THE SPLIT
+   *  answered at Greg: 'main' = "Take care." (or "Another time.": on to Gale Haven through Greg's garden gate), 'tour' = "Lead on."
+   *  (Greg's hub, then the folk: the live Beat 1 + tour carry it) */
+  glade: boolean
+  split: Split | null
 }
+export type Split = 'main' | 'tour'
 
-export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false, drove: false, galeHaven: false, gifted: false, told: false, piece: 0 })
+export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false, drove: false, galeHaven: false, gifted: false, told: false, piece: 0, glade: false, split: null })
 
 export function parseSpine(v: unknown): Spine | null {
   if (!v || typeof v !== 'object') return null
@@ -63,6 +69,7 @@ export function parseSpine(v: unknown): Spine | null {
     arrived: o.arrived === true, noteRead: o.noteRead === true, inspected: o.inspected === true,
     drove: o.drove === true, galeHaven: o.galeHaven === true,
     gifted: o.gifted === true, told: o.told === true, piece: Math.max(0, Math.min(PIECES.length, Math.floor(num(o.piece) ?? 0))),
+    glade: o.glade === true, split: o.split === 'main' || o.split === 'tour' ? o.split : null,
   }
 }
 
@@ -121,6 +128,15 @@ export function arriveStation(s: Spine, driving: boolean, distToDesk: number): S
  *  once per keeper). Only after the drive. */
 export const openGaleHaven = (s: Spine): Spine => (s.act !== 3 || !s.drove || s.galeHaven ? s : { ...s, galeHaven: true })
 
+// ── act 4: the Rune Hold gate, Greg's Glade, the split (s4; lines shared/spine-gate-lines.ts, the talk ather/spine-greg.ts) ─
+/** may the keeper use the Rune Hold gate (the square's Ather gate, a travelers' shortcut into the Glade)? Only ON the spine and
+ *  from act 4 (Veyra's T10 sends the keeper there). Off the spine it is not a door (today's game). */
+export const gateOpens = (s: Spine | null): boolean => !!s && (s.done || s.act >= 4)
+/** glade:arrive: through the gate into the Glade (once; T11 is owed at Greg) */
+export const throughGate = (s: Spine): Spine => (s.act !== 4 || s.glade ? s : { ...s, glade: true })
+/** THE SPLIT answered at Greg (after T12): once, only after the keeper came through the gate */
+export const chooseSplit = (s: Spine, which: Split): Spine => (s.act !== 4 || !s.glade || s.split ? s : { ...s, split: which })
+
 // ── act 6: Greg folds the keeper's garden (s6; lines shared/spine-fold-lines.ts, the talk ather/spine-fold.ts) ─────────
 /** the three garden pieces the marker walks after Greg's talk, in order (12-03k 6.2 / 6.3 / 6.5) */
 export const PIECES = ['table', 'tablet', 'planters'] as const
@@ -150,11 +166,12 @@ export function spineAt(n: Act): Spine {
   if (n > 1) s = { ...s, intro: true, runs: 1, best: COURSE_PAR, last: COURSE_PAR, verdict: 'pass' }
   if (n > 2) s = { ...s, arrived: true, noteRead: true, inspected: true }
   if (n > 3) s = { ...s, drove: true, galeHaven: true }
+  if (n > 4) s = { ...s, glade: true, split: 'tour' }
   return { ...s, act: n, verdict: null }
 }
 
 // ── the quest marker: what the spine points at now (the store maps a target to a world spot per page) ──────────────────
-export type SpineTarget = 'veyra' | 'courser' | 'course-start' | 'course' | 'yard' | 'mailbox' | 'ship' | 'station' | 'rune-gate' | 'champion' | 'greg' | Piece | 'atc'
+export type SpineTarget = 'veyra' | 'courser' | 'course-start' | 'course' | 'yard' | 'mailbox' | 'ship' | 'station' | 'rune-gate' | 'greg-gate' | 'tour' | 'champion' | 'greg' | Piece | 'atc'
 /** `running` = act 1: a run is under way (the marker follows the course's next gate); act 3: the keeper is at the wheel */
 export function spineTarget(s: Spine, running = false): SpineTarget | null {
   if (s.done) return null
@@ -163,7 +180,9 @@ export function spineTarget(s: Spine, running = false): SpineTarget | null {
     case 2: return !s.arrived ? 'yard' : !s.noteRead ? 'mailbox' : 'ship'
     // s3: T8 'Take the Courser back to Veyra.': on foot the marker is the car; at the wheel (`running`) it is the Station
     case 3: return s.drove ? 'veyra' : running ? 'station' : 'courser'
-    case 4: return 'rune-gate'
+    // s4: the gate, then Greg (T11-T12, the split), then: main = Greg's garden gate (the Gale Haven leg is a later slice);
+    // tour = 'tour', which no page gives a spot: the live Beat 1 hub + tour lead (Greg's hub, then Bonn's marker, M155)
+    case 4: return !s.glade ? 'rune-gate' : !s.split ? 'greg' : s.split === 'main' ? 'greg-gate' : 'tour'
     case 5: return 'champion'
     case 6: return !s.told ? 'greg' : PIECES[Math.min(s.piece, PIECES.length - 1)]
     case 7: return 'atc'

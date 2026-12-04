@@ -122,6 +122,7 @@ import { courserTick, spineMayDrive } from './spine-courser'   // BETA M402 s3: 
 import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK, GALE_HAVEN_ID, type StationLine } from '../shared/spine-station-lines'
 import { T8_QUEST } from '../shared/spine-yard-lines'
 import { SpineYard, SpineNote } from './spine-yard'   // BETA M402 s2: act 2, Kael's yard
+import { SpineGate } from './spine-gate'   // BETA M402 s4: act 4, the Rune Hold gate into the Glade
 import { spineKeeperName, spineSpot, spineNow as spineTargetNow } from '../shared/spine-store'
 import { shipyardSites as spineYards, KAEL_SHIPYARD as SPINE_KAEL_YARD } from '../business/shipyards'
 import { T1_INTRO, T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T4_MARKER, T4_BARK, COURSE_NEXT, type CourseLine } from '../shared/station-course-lines'
@@ -1406,11 +1407,12 @@ function ContinentRideGame() {
     setSpineSpot('veyra', st ? { zone: 'continent', x: st.x, z: st.z } : null)
     return () => setSpineSpot('veyra', null)
   }, [R, stationTalker])
-  useEffect(() => {   // M402 s3: act 4's marker, the Rune Hold gate = the square's Ather gate (ruling af389ff): Rune Hold's square
-    const q = R?.meta.places.find(p => p.id === LANDING)
-    setSpineSpot('rune-gate', q ? { zone: 'continent', x: q.x, z: q.z } : null)
+  // M402 s3: act 4's marker, the Rune Hold gate = the square's Ather gate (ruling af389ff): Rune Hold's square (s4: E there = SpineGate)
+  const runeGate = useMemo(() => { const q = R?.meta.places.find(p => p.id === LANDING); return q ? { x: q.x, z: q.z } : null }, [R])
+  useEffect(() => {
+    setSpineSpot('rune-gate', runeGate ? { zone: 'continent', ...runeGate } : null)
     return () => setSpineSpot('rune-gate', null)
-  }, [R])
+  }, [runeGate])
   useEffect(() => {   // act 2's marker: Kael's yard (the plot's centre); the act-2 slice may point it at the mailbox instead
     const y = R ? spineYards(R).find(q => q.key === SPINE_KAEL_YARD) : null
     setSpineSpot('yard', y ? { zone: 'continent', x: y.plot.frame.x, z: y.plot.frame.z } : null)
@@ -1950,6 +1952,8 @@ function ContinentRideGame() {
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />   {/* M405 s1 */}
           {spine?.act === 2 && <SpineYard R={R} focus={focus} mailOpen={deed === MAIL_DEED}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}   {/* M402 s2 */}
+          {spine && spine.act >= 4 && runeGate && <SpineGate at={runeGate} groundY={R.groundAt(runeGate.x, runeGate.z)} focus={focus}
+            enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}   {/* M402 s4 */}
           <MarketView R={R} focus={focus} owned={tycoon.t?.owned ?? []} enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} onOpen={openDoor} onReach={setDeedReach} open={deed} onWalkOff={() => setDeed(null)} hide={hideDoor} />
           <ShipyardPlots R={R} focus={focus} track={track} held={hud.foot ? heldOf(stance, inv) : null} onState={setYardState} owned={ledger.shipyards} ownAll={isOwner && ownAllFlag} car={carLink} shipGate={shipOn} onShip={onShip}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />

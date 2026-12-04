@@ -257,6 +257,9 @@ import { spineEntry, spineFlagOn, getSpine, putSpine, useSpine, setSpineSpot, sp
 import { spineFoldStart, spineFoldNode, spineFoldPay, FOLD_GIFT, PIECE_REACH, type SFoldCursor } from './spine-fold'   // BETA M402 s6
 import { PIECES, advance as spineAdvance, giveFoldGifts, heardFoldClose, reachPiece } from '../shared/spine'   // BETA M402 s6
 import { teachPadSpots, type PadId, type PadSpot } from './glade-teach-pads'   // BETA M404 s1: the Glade pads (?spine=1)
+import { spineGregStart, spineGregNode, type SGregCursor } from './spine-greg'   // BETA M402 s4: act 4 at Greg (T11-T14, the split)
+import { throughGate, chooseSplit } from '../shared/spine'   // BETA M402 s4
+import { heardWelcome } from './glade-tutorial'   // BETA M402 s4: "Lead on." hands into the live Beat 1 hub
 import { GladeTeachPads, GladePadPanel, gpadPrompt } from './glade-teach-pads-view'
 import { gladePeople } from './glade-cluster'
 import { isRoom } from '../../world/builder-props'
@@ -339,7 +342,7 @@ type Spawn = { x: number; z: number; yaw: number }
 /** the Wilds' safe ground round the arrival: where the Glade's green stood until M67 s1b-2 (30.75 m north of Greg's waymark) */
 const WILDS_SAFE = { x: GREG_WAYMARK.x, z: GREG_WAYMARK.z - 30.75, r: 50 }
 const gregAt = gregSpot()   // at load only (gregLive's first frame); M153 s1c-1: anything later asks gregSpot(). BETA M30 part 2: where Gregory sits (Moonwell Glade); the plot keeps only its old anchor numbers (plot.ts GREG)
-type Panel = null | { kind: 'smash' } | { kind: 'dash' } | { kind: 'clash'; tier: ClashLevel; tent: number } | { kind: 'map'; view: 'ather' | 'athernyx'; travel: boolean } | { kind: 'greg' } | { kind: 'talk'; step: number } | { kind: 'pack'; tab: PackTab } | { kind: 'cluster' } | { kind: 'work'; near: WorkNear } | { kind: 'folk'; s: Settlement } | { kind: 'fennel'; page: number } | { kind: 'brew'; station: AlcStation } | { kind: 'friend'; c: FriendCursor } | { kind: 'gfennel'; c: FennelCursor } | { kind: 'idlemog'; c: { id: string; screen: IdleScreen } } | { kind: 'spirit'; c: SpiritTalkState } | { kind: 'shop'; id: string } | { kind: 'settler'; c: SettlerCursor | AngelicaCursor } | { kind: 'adesk' } | { kind: 'chordstone' } | { kind: 'hall'; i: number } | { kind: 'exchange'; tab: 'offers' | 'search' | 'mine' } | { kind: 'nodeask'; node: 'tree' | 'crystal'; id: string; name: string } | { kind: 'gpad'; pad: PadId }
+type Panel = null | { kind: 'smash' } | { kind: 'dash' } | { kind: 'clash'; tier: ClashLevel; tent: number } | { kind: 'map'; view: 'ather' | 'athernyx'; travel: boolean } | { kind: 'greg' } | { kind: 'talk'; step: number } | { kind: 'pack'; tab: PackTab } | { kind: 'cluster' } | { kind: 'work'; near: WorkNear } | { kind: 'folk'; s: Settlement } | { kind: 'fennel'; page: number } | { kind: 'brew'; station: AlcStation } | { kind: 'friend'; c: FriendCursor } | { kind: 'gfennel'; c: FennelCursor } | { kind: 'idlemog'; c: { id: string; screen: IdleScreen } } | { kind: 'spirit'; c: SpiritTalkState } | { kind: 'shop'; id: string } | { kind: 'settler'; c: SettlerCursor | AngelicaCursor } | { kind: 'adesk' } | { kind: 'chordstone' } | { kind: 'hall'; i: number } | { kind: 'wend7'; step: number } | { kind: 'exchange'; tab: 'offers' | 'search' | 'mine' } | { kind: 'nodeask'; node: 'tree' | 'crystal'; id: string; name: string } | { kind: 'gpad'; pad: PadId }
   | { kind: 'seedpick'; bag: SeedSpot[] }   // M282 s3: Greg's seed bag, the pick panel
 type Near = null | { kind: 'gate' } | { kind: 'greg' } | { kind: 'friend'; f: GardenFriend } | { kind: 'fennel' } | { kind: 'gfennel' } | { kind: 'idlemog'; id: string; name: string } | { kind: 'anemonyx' } | { kind: 'work'; near: WorkNear } | { kind: 'waymark'; w: Waymark; own: boolean } | { kind: 'folk'; s: Settlement; id?: string } | { kind: 'spirit'; id: string; name: string } | { kind: 'zone'; u: ZoneUse } | { kind: 'forage'; s: ForageSpot } | { kind: 'settler'; id: SettlerId; name: string } | { kind: 'adesk' } | { kind: 'chordstone' } | { kind: 'gpad'; pad: PadId }
 
@@ -1037,6 +1040,19 @@ function AtherSliceGame() {
   // THE HALLWAY (gates.md, ruled 11-14): any door to any door. Arriving from the continent map with ?waymark=<id>
   // sets the keeper down at that bound waymark. An id the keeper has not bound is refused (the threshold instead).
   const landed = useRef(false)
+  // BETA M402 s4 (?spine=1, act 4): through the Rune Hold gate (continent/spine-gate.tsx sends ?spinegate=1): the keeper steps out
+  // in the Glade (glade:arrive), the spine records it, and Greg's T11 opens (below). Off the spine the param is dropped.
+  const [gateArrived, setGateArrived] = useState(false)
+  useEffect(() => {
+    if (landed.current || !ww) return
+    const q = new URLSearchParams(window.location.search)
+    if (q.get('spinegate') !== '1') return
+    landed.current = true
+    const url = new URL(window.location.href); url.searchParams.delete('spinegate'); window.history.replaceState(null, '', url)
+    const s = getSpine(); if (!s || s.act < 4) return
+    if (s.act === 4) putSpine(throughGate(s))
+    arriveGlade(); setGateArrived(true)
+  }, [ww, arriveGlade])
   useEffect(() => {
     if (landed.current || !ww) return
     const id = new URLSearchParams(window.location.search).get('waymark')
@@ -1980,13 +1996,14 @@ function AtherSliceGame() {
   //   as its hello until the four are heard. The tutorial is re-read at every E (a sign-in switches keeper).
   const [tut, setTutState] = useState<Tut | null>(null)
   const [tutC, setTutC] = useState<TutCursor | null>(null)
+  const [sgregC, setSgregC] = useState<SGregCursor | null>(null)   // BETA M402 s4: the spine's act 4 talk (spine-greg.ts), in front of all his talk
   const [sfoldC, setSfoldC] = useState<SFoldCursor | null>(null)   // BETA M402 s6: the spine's act 6 fold talk (spine-fold.ts), in front of all his talk
   const spine = useSpine()
   const [foldC, setFoldC] = useState<FoldStep | null>(null)   // M71 s1: Greg's fold offer (garden-fold.ts), in front of his usual talk
   const setTut = (t: Tut) => { saveTut(t); setTutState(t) }
   const [gregSaid, setGregSaid] = useState<string | null>(null)   // M123 s1: his line after handing the grimoire over
   const spiritsDev = useSpiritsDev()
-  const openGreg = () => { setGregSaid(null); const t0 = loadTut(), t = endFirstSteps(t0); if (t !== t0) saveTut(t); setTutState(t); const sc = spineFoldStart(getSpine(), t); setSfoldC(sc); const c = sc ? null : tutStart(t); setTutC(c); setFoldC(!sc && !c && foldOffered(t) ? 'offer' : null); setPanel({ kind: 'talk', step: 0 }) }
+  const openGreg = () => { setGregSaid(null); const t0 = loadTut(), t = endFirstSteps(t0); if (t !== t0) saveTut(t); setTutState(t); const sg = spineGregStart(getSpine()); setSgregC(sg); const sc = sg ? null : spineFoldStart(getSpine(), t); setSfoldC(sc); const c = sc || sg ? null : tutStart(t); setTutC(c); setFoldC(!sg && !sc && !c && foldOffered(t) ? 'offer' : null); setPanel({ kind: 'talk', step: 0 }) }
   /** Hub call (M68): ONE Grimoire Pedestal per keeper. One already crafted (the old recipe) or placed or banked counts. */
   const ownsPedestal = () => countOf(getInv(), 'grimoire_pedestal') > 0 || currentWorks().pieces.some(p => p.item === 'grimoire_pedestal') || bankCount(currentBank(), 'grimoire_pedestal') > 0
   /** M71 s2: a bought waymark: into the bag first (a full bag refuses, nothing spent), then the garden's grey */
@@ -1997,6 +2014,13 @@ function AtherSliceGame() {
   const talkStep = panel?.kind === 'talk' ? panel.step : -1
   const talkNode = useMemo(() => {
     if (talkStep < 0) return null
+    // BETA M402 s4 (?spine=1, act 4): Greg surprised (T11), Gale Haven (T12), THE SPLIT (T13 / T14); "Lead on." -> the live Beat 1 hub
+    if (sgregC) return spineGregNode(sgregC, {
+      go: c => { setSgregC(c); if (!c) setPanel(null) },
+      split: w => { const s = getSpine(); if (s) putSpine(chooseSplit(s, w)) },
+      hub: b => { const t = heardWelcome(loadTut()); setTut(t); setSgregC(null); setTutC({ b, i: 0 }) },
+      hubLabels: { a: gladeLine('greg.b1.choice.a'), b: gladeLine('greg.b1.choice.b') },
+    })
     // BETA M402 s6 (?spine=1, act 6): Greg folds the garden with the 12-03k lines, hands the starter gifts once, then the M282 chain
     if (tut && sfoldC) return spineFoldNode(sfoldC, {
       pay: () => { const r = spineFoldPay(loadTut(), gardenRef.current.grey); if (!r) return; const g = { ...gardenRef.current, grey: r.grey }; setGarden(g); saveGarden(g); setTut(r.t); hudSay(FOLD_TEXT.folded(r.grey), 'item') },
@@ -2065,7 +2089,19 @@ function AtherSliceGame() {
       buy: tut && open ? { label: FOLD_TEXT.buyAsk, pick: () => buyPick(tut, { grey: () => gardenRef.current.grey, pay: () => {}, go: s => { setFoldC(s); if (!s) setPanel(null) }, home: () => goHome(), buy: grey => buyWaymark(grey) }) } : undefined,
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [talkStep, errandStage, birth, given, tut, tutC, foldC, spiritsDev, gregSaid, ww, sfoldC, spine])
+  }, [talkStep, errandStage, birth, given, tut, tutC, foldC, spiritsDev, gregSaid, ww, sfoldC, sgregC, spine])
+  // BETA M402 s4 (?spine=1, act 4): the marker's Glade spots (Greg, then his garden gate on the main line), and T11 at glade:arrive
+  useEffect(() => {
+    if (!spine) return
+    const g = gregInGlade()
+    setSpineSpot('greg', { zone: 'glade', x: g.x, z: g.z }); setSpineSpot('greg-gate', { zone: 'glade', x: GLADE_GATE.x, z: GLADE_GATE.z })
+    return () => { setSpineSpot('greg', null); setSpineSpot('greg-gate', null) }
+  }, [!!spine])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!gateArrived || zone.kind !== 'glade') return
+    const id = setTimeout(() => { setGateArrived(false); const s = getSpine(); if (s && s.act === 4 && s.glade && !s.split && !panelRef.current) openGreg() }, 1500)
+    return () => clearTimeout(id)
+  }, [gateArrived, zone.kind])   // eslint-disable-line react-hooks/exhaustive-deps
   // BETA M402 s6 (?spine=1, act 6 after Greg's talk): the marker walks the garden pieces in turn, the planning table, the grimoire
   // tablet (its pedestal, once placed), the spirit planter (once placed); reaching each moves it on; the third closes act 6 (act 7)
   useSpineGuide(zone.kind === 'plot' ? 'ather' : zone.kind)
@@ -2085,6 +2121,16 @@ function AtherSliceGame() {
     tick(); const id = setInterval(tick, 500)
     return () => { clearInterval(id); for (const k of PIECES) setSpineSpot(k, null) }
   }, [spineAct6])   // eslint-disable-line react-hooks/exhaustive-deps
+  // BETA M402 s7 (?spine=1, act 7): the act opens friends + Lingston on the places list (once: 'Map updated. Lingston.' and the
+  // quest line), the marker stands at Wend's counter in the Wilds (spine-atc.ts)
+  const spineAct7 = inAtc(spine)
+  useEffect(() => {
+    if (!spineAct7) return
+    setSpineSpot('atc', { zone: 'wilds', x: WEND_FRONT.x, z: WEND_FRONT.z })
+    const t0 = loadTut(), t = openAtcMap(t0)
+    if (t !== t0) { setTut(t); hudSay(MAP_LINGSTON, 'info', 6); hudSay(ATC_QUEST, 'caption') }
+    return () => setSpineSpot('atc', null)
+  }, [spineAct7])   // eslint-disable-line react-hooks/exhaustive-deps
   /** M282 s3: a Mana Seed picked from Greg's bag: into the bag (a full bag refuses, the panel stays), the bag done, then
    *  greg.seeds.react. Closing the panel instead leaves the bag owed: his next E starts on greg.seeds.1. */
   const pickGregSeed = (sp: SeedSpot) => {
@@ -2293,6 +2339,8 @@ function AtherSliceGame() {
       if (t.garden === 'owed' && t.folded && zk === 'plot') { saveTut({ ...t, garden: 'done' }); return }   // beat 24: home
       const b = currentBeat(t, c)
       setBigOneNode(b && t.m70 !== 'down' && t.m70 !== 'thanked' ? (t.m70node ?? pickTarget(nodesRef0.current)?.id ?? null) : null)
+      // BETA M402 s4: while the spine's marker has a spot here (spine-store useSpineGuide, beat 'spine:*') it owns the pointer
+      if (tutGuide().beat?.startsWith('spine:')) return
       if (!b) { setTutGuide(TUT_OFF); return }
       // beat 3: the arrow at the grimoire's slot, 8 s of free play at most (Part B), then it retires for good
       if (b.id === 'grimoire' && !tutPanel.current && !c.cutscene) { beat3At.current ??= Date.now(); if (Date.now() - beat3At.current > 8000) retireArrow('grimoire') } else beat3At.current = null
@@ -2429,7 +2477,7 @@ function AtherSliceGame() {
         setPanel({ kind: 'clash', tier: 'easy', tent: 0 }); return   // s1: the first bracket; s2 = the 5-bracket pick at the door
       }
       if (e.code === 'KeyE' && !n && zone.kind === 'wilds' && lostAtHub(lostSitesRef.current, pos.current.x, pos.current.z)) { wakeLost(lostAtHub(lostSitesRef.current, pos.current.x, pos.current.z)!); return }   // M384 s1
-      if (e.code === 'KeyE' && !n && zone.kind === 'wilds' && attendantAt(pos.current.x, pos.current.z) >= 0) { setPanel({ kind: 'hall', i: attendantAt(pos.current.x, pos.current.z) }); return }   // M228 s1
+      if (e.code === 'KeyE' && !n && zone.kind === 'wilds' && attendantAt(pos.current.x, pos.current.z) >= 0) { const i = attendantAt(pos.current.x, pos.current.z), w7 = wendT7Start(getSpine(), i); setPanel(w7 !== null ? { kind: 'wend7', step: w7 } : { kind: 'hall', i }); return }   // M228 s1; BETA M402 s7: Wend's act-7 greeting first (spine only)
       if (e.code === 'KeyE' && n) {
         if (n.kind === 'greg') openGreg()
         else if (n.kind === 'friend') openFriend(n.f)

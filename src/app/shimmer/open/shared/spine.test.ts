@@ -20,6 +20,10 @@ import { FOLD_COST } from '../ather/garden-fold'
 import { M70_POTIONS, M70_PACK } from '../ather/first-settlement'
 import { ALC_SET_ITEMS } from '../ather/m70-alchemist'
 import { give, countOf } from './inventory'
+import { gateOpens, throughGate, chooseSplit } from './spine'
+import { spineGregStart, spineGregNode, type SGregCursor, type SGregActs } from '../ather/spine-greg'
+import { ANSWERS } from '../ather/greg-talk'
+import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, T12, T12_SCENE, SPLIT_MAIN, SPLIT_ASK, T13, T13_SCENE, TAKECARE_BARK, T14, T14_SCENE, STAY, STAY_YES, STAY_NO, STAY_NO_LINE, HUB_OPEN } from './spine-gate-lines'
 
 let fails = 0, n = 0
 const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log(`✗ ${m}`) } }
@@ -276,6 +280,61 @@ if (existsSync(CANON_K)) {
   ok(md.includes(`[SCENE: ${FOLD_SCENE}]`) && md.includes(`[SCENE: ${GIFT_SCENE}] `), 'S6 the fold + gift scenes word for word')
   ok(/Lamps Out is CUT/.test(md), 'S6 ruling: Lamps Out cut (gifts at the fold)')
 } else console.log('SKIP (S6): athernyx canon not on this machine')
+
+
+// ── (S4) act 4: the Rune Hold gate, Greg surprised, THE SPLIT (BETA M402 s4) ─────────────────────────────────────────────
+{
+  // the gate needs act 4: never off the spine, never in acts 1-3
+  ok(!gateOpens(null), 'S4 off the spine the Rune Hold gate is not a door')
+  ok(([1, 2, 3] as Act[]).every(a => !gateOpens(spineAt(a))) && gateOpens(spineAt(4)) && gateOpens(spineAt(5)), 'S4 the gate opens from act 4, never before')
+  ok(throughGate(spineAt(3)) === spineAt(3) || !throughGate(spineAt(3)).glade, 'S4 throughGate ignored before act 4')
+  const a4 = spineAt(4)
+  ok(!a4.glade && a4.split === null && spineTarget(a4) === 'rune-gate', 'S4 act 4 starts at the gate (marker rune-gate)')
+  ok(chooseSplit(a4, 'main') === a4, 'S4 no split before the keeper came through the gate')
+  const g = throughGate(a4)
+  ok(g.glade && spineTarget(g) === 'greg' && throughGate(g) === g, 'S4 through the gate: marker on Greg, once')
+  ok(spineGregStart(a4) === null && spineGregStart(spineAt(6)) === null && spineGregStart(null) === null, 'S4 act-4 Greg talk only after the gate, only in act 4')
+  // walk the intro: T11 (+ scene), where-bound > Gale Haven., T12 (+ arch scene), the split
+  const walk = (s0: Spine, picks: string[]) => {
+    let s = s0, c: SGregCursor | null = spineGregStart(s0), lines: string[] = [], scenes: string[] = [], hub: string | null = null, guard = 0
+    const act: SGregActs = { go: x => { c = x }, split: w => { s = chooseSplit(s, w) }, hub: b => { hub = b; c = null }, hubLabels: { a: 'Moglins?', b: 'Spirits?' } }
+    while (c && guard++ < 40) {
+      const node = spineGregNode(c, act); lines.push(node.line); if (node.scene) scenes.push(node.scene)
+      const want = picks.find(p => node.options.some(o => o.label === p))
+      const o = want ? node.options.find(o => o.label === want)! : node.options[0]
+      if (want) picks = picks.filter(p => p !== want)
+      if (o.label === ANSWERS.bye) { o.pick(); break }
+      o.pick()
+    }
+    return { s, lines, scenes, hub }
+  }
+  const main = walk(g, [WHERE_ANSWER, SPLIT_MAIN])
+  ok(main.lines.join('|') === [...T11, WHERE_BOUND, ...T12, ...T13].join('|'), 'S4 main: T11, where bound, T12, T13 in order')
+  ok(main.scenes.join('|') === [T11_SCENE, T12_SCENE, T13_SCENE].join('|'), 'S4 main: the three scenes')
+  ok(main.s.split === 'main' && spineTarget(main.s) === 'greg-gate', 'S4 main: split=main, marker on Greg\'s garden gate')
+  ok(spineGregStart(main.s)?.seg === 'bark' && spineGregNode(spineGregStart(main.s)!, { go: () => {}, split: () => {}, hub: () => {}, hubLabels: { a: '', b: '' } }).line === TAKECARE_BARK, 'S4 main: a re-talk = the take-care bark')
+  ok(chooseSplit(main.s, 'tour') === main.s, 'S4 the split is answered once')
+  const tour = walk(g, [WHERE_ANSWER, SPLIT_ASK, STAY_YES, 'Spirits?'])
+  ok(tour.lines.join('|') === [...T11, WHERE_BOUND, ...T12, ...T14, STAY, HUB_OPEN].join('|'), 'S4 ask: T11, T12, T14, stay, the hub opener')
+  ok(tour.scenes.includes(T14_SCENE) && tour.s.split === 'tour' && tour.hub === 'spirits', 'S4 Lead on: split=tour, the hub hands into the live Beat 1 (Spirits?)')
+  ok(spineTarget(tour.s) === 'tour' && spineGregStart(tour.s) === null, 'S4 tour sub-state: the live Beat 1 + tour lead (no spine spot, no spine talk)')
+  const no = walk(g, [WHERE_ANSWER, SPLIT_ASK, STAY_NO])
+  ok(no.lines[no.lines.length - 1] === STAY_NO_LINE && no.s.split === 'main' && spineTarget(no.s) === 'greg-gate', 'S4 Another time. rejoins the main line')
+  ok(parseSpine(JSON.parse(JSON.stringify(tour.s)))!.split === 'tour' && parseSpine({ ...tour.s, split: 'x' })!.split === null && parseSpine(JSON.parse(JSON.stringify(g)))!.glade, 'S4 glade + split survive the save')
+  ok(spineAt(5).glade && spineAt(5).split === 'tour', 'S4 spinejump past act 4 = through the gate, on the tour')
+  // Greg never names Kael in act 4 (G6); Ather side: no em dashes, no semicolons
+  const all = [T11_SCENE, ...T11, WHERE_BOUND, WHERE_ANSWER, ...T12, T12_SCENE, SPLIT_MAIN, SPLIT_ASK, ...T13, T13_SCENE, TAKECARE_BARK, ...T14, T14_SCENE, STAY, STAY_YES, STAY_NO, STAY_NO_LINE, HUB_OPEN]
+  ok(all.every(l => !/Kael|—|;/.test(l)), 'S4 no Kael, no em dash, no semicolon')
+  if (existsSync(CANON)) {
+    const md = readFileSync(CANON, 'utf8'), act4 = md.slice(md.indexOf('## ACT 4'), md.indexOf('## Counts'))
+    const g4 = (l: string) => act4.includes(`GREG: ${l}\n`)
+    ok(/T11 = MAIN/.test(md) && [...T11, WHERE_BOUND, ...T12, ...T13, TAKECARE_BARK, ...T14, STAY, STAY_NO_LINE].every(g4), 'S4 every Greg line word for word (12-03i ACT 4, T11 MAIN)')
+    ok(act4.indexOf(`GREG: ${T11[0]}`) < act4.indexOf('**ALT'), 'S4 T11 = the MAIN pair (before the ALT)')
+    ok([T11_SCENE, T12_SCENE, T13_SCENE, T14_SCENE].every(sc => act4.includes(`[SCENE: ${sc}]`)), 'S4 the four scenes word for word')
+    ok([WHERE_ANSWER, SPLIT_MAIN, SPLIT_ASK, STAY_YES, STAY_NO].every(o => act4.includes(`> ${o}\n`)), 'S4 the keeper\'s choices word for word')
+  }
+  if (existsSync(CANON_K)) ok(readFileSync(CANON_K, 'utf8').includes(`\`greg.t4.hub.open\` GREG: ${HUB_OPEN} *(new)*`), 'S4 greg.t4.hub.open word for word (12-03k)')
+}
 
 console.log(fails ? `${fails}/${n} FAILED` : `spine: ${n} passed`)
 process.exit(fails ? 1 : 0)
