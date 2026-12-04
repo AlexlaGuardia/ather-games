@@ -398,3 +398,4 @@
 - 12-04 17:39 Alex: Courser driving WIND doesn't work -> remove it for now; a sound when switching terrain (road/grass/gravel...) would be nice
 - 12-04 18:29 Alex: Move Workbench nit: sliders good, but missing a way to SELECT what you're tuning: a top section that sets the particle FAMILY + the TARGETING (location / projectile / self); e.g. Fire Wall: pick location, shape with sliders, set duration (or tune duration with damage in testing)
 - 12-04 18:31 Alex: idle lane -> revisit the arcade game VORANYX
+- 12-04 18:45 Alex Voranyx notes: (1) worm back to planning: skins, snapping motion, head looks like a wiener; (2) imagine HUGE serpents for limit-pushers; (3) desktop sees the WHOLE arena (advantage); (4) AFK hotkey: serpentine loop 5 min
