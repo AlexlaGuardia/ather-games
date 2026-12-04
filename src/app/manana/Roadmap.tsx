@@ -31,9 +31,10 @@ interface RoadmapProps {
   onPlay: (i: number) => void
   onHome: () => void
   advancedFrom?: number | null
+  stars?: Record<string, number> // M416 s8: best stars per level id (1-3 small stars under a cleared node)
 }
 
-export default function Roadmap({ current, onPlay, onHome, advancedFrom }: RoadmapProps) {
+export default function Roadmap({ current, onPlay, onHome, advancedFrom, stars = {} }: RoadmapProps) {
   const colRef = useRef<HTMLDivElement>(null)
   const nodeRefs = useRef<(HTMLButtonElement | null)[]>([])
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -196,8 +197,14 @@ export default function Roadmap({ current, onPlay, onHome, advancedFrom }: Roadm
                   }>
                   {state === 'cleared' ? '✓' : n.lv.id}
                 </div>
+                {(stars[n.lv.id] ?? 0) > 0 && (
+                  <div data-node-stars={stars[n.lv.id]} aria-label={`${stars[n.lv.id]} of 3 stars`}
+                    className="pointer-events-none absolute left-1/2 -translate-x-1/2 flex gap-[2px] leading-none" style={{ top: 56 * k, fontSize: desk ? 16 : 13 }}>
+                    {[1, 2, 3].map((s) => <span key={s} style={{ color: s <= (stars[n.lv.id] ?? 0) ? '#ffd884' : 'rgba(255,255,255,0.25)', textShadow: s <= (stars[n.lv.id] ?? 0) ? '0 0 4px #ffb020, 0 1px 2px #000' : '0 1px 2px #000' }}>★</span>)}
+                  </div>
+                )}
                 </div>
-                <div style={{ top: 58 * k, width: 86 * k, fontSize: desk ? 12 : 9 }} className={`absolute left-1/2 -translate-x-1/2 text-center leading-tight ${state === 'locked' ? 'text-slate-500' : 'text-slate-100/85'}`}>
+                <div style={{ top: (stars[n.lv.id] ? 74 : 58) * k, width: 86 * k, fontSize: desk ? 12 : 9 }} className={`absolute left-1/2 -translate-x-1/2 text-center leading-tight ${state === 'locked' ? 'text-slate-500' : 'text-slate-100/85'}`}>
                   {state === 'locked' ? <LockIcon size={desk ? 14 : 11} /> : n.lv.name}
                 </div>
               </button>

@@ -31,6 +31,7 @@ export interface Level {
   puffs: number // cloud-puffs seeded at board start
   collars?: number // collared orbs seeded at board start
   tip?: string // M416 s7: one-line how-to on a zone's first level (placeholder copy, owed to @lark)
+  stars?: [number, number, number] // M416 s8: 1/2/3-star scores (1 star = the score needed to clear); see STARS below
 }
 
 // the ladder — element-themed, escalating. collect colours cycle the elements,
@@ -59,6 +60,40 @@ export const LEVELS: Level[] = [
   // Ather Winds: everything at once
   { id: 14, name: 'Stormfront', blurb: 'the sky breaks', goal: { kind: 'collect', target: 36, color: 0 }, moves: 17, puffs: 6, collars: 4 },
 ]
+
+// ── M416 s8: score requirement + stars ───────────────────────────────────────
+// Per-level [1, 2, 3]-star scores, set from the s7 greedy bot (scripts/m416s8-stars.mts prints the table):
+// 1 star = the highest score near the bot's median score-at-goal that drops the bot's clear rate by <= 3 points
+// per zone (a score-goal level's 1 star IS its target); 2 stars ~ bot 75th pct; 3 stars ~ bot 92nd pct.
+// A level clears only when its goal is met AND score >= its 1-star score. Alex tunes on the look.
+export const STARS: Record<number, [number, number, number]> = {
+  1: [1200, 1450, 1800],
+  2: [1350, 1750, 2100],
+  3: [550, 800, 1250],
+  4: [750, 1200, 1550],
+  5: [550, 950, 1500],
+  6: [1550, 2100, 2800],
+  7: [700, 1100, 1550],
+  8: [2200, 2450, 2700],
+  9: [3200, 3500, 3850],
+  10: [2200, 3000, 3400],
+  11: [2400, 3150, 3650],
+  12: [2250, 3100, 3400],
+  13: [1150, 1500, 1800],
+  14: [2850, 3750, 4150],
+}
+for (const lv of LEVELS) if (STARS[lv.id]) lv.stars = STARS[lv.id]
+
+/** the score a level needs to clear (its 1-star score; 0 when the level has no stars) */
+export const starsNeeded = (lv: Level): number => lv.stars?.[0] ?? 0
+/** stars a finished score earns on a level: 0..3 */
+export const starsFor = (score: number, lv: Level): number => (lv.stars ? lv.stars.filter((t) => score >= t).length : 0)
+/** a Story level is complete: the goal is met AND the score reaches the 1-star score */
+export const levelCleared = (got: number, lv: Level, score: number): boolean => goalMet(got, lv.goal, score) && score >= starsNeeded(lv)
+/** merge a run's stars into the saved best map; never lowers */
+export function mergeStars(m: Record<string, number>, id: number, n: number): Record<string, number> {
+  return n > (m[id] ?? 0) ? { ...m, [id]: Math.min(3, n) } : m
+}
 
 export const levelAt = (i: number): Level => LEVELS[Math.max(0, Math.min(LEVELS.length - 1, i))]
 export const isLastLevel = (i: number) => i >= LEVELS.length - 1

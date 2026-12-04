@@ -8,10 +8,12 @@ import {
   W, H, idx, xy, reshuffle, swapped, swapMakesMatch, swapDetonation, resolve, anyMove,
   isPuff, isCollared, isSpecial, seedPuffs, spreadPuffs, countPuffs, seedCollars, atherSurge, type Cell, type ResolveStep,
 } from './match3'
-import { trackStep, goalMet, type Level } from './quests'
+import { HEAT_MAX } from './feel'
+import { trackStep, goalMet, starsNeeded, type Level } from './quests'
 
-// keep equal to page.tsx
-export const SIM_ATHER_MAX = 48
+// keep equal to page.tsx (M416 s8: the Surge is the meter's combo heat now, HEAT_MAX in feel.ts; the bot plays
+// fast, so heat never decays for it: it fires the moment the meter is full, as the page does)
+export const SIM_ATHER_MAX = HEAT_MAX
 export const SIM_ATHER_FORGE = 3
 export const SIM_PUFF_SEED = 3
 
@@ -39,8 +41,10 @@ function swapStart(b: Cell[], a: number, c: number, rng: Rng): { start: Cell[]; 
   return { start: swapped(b, a, c), opts: { swapAt: c } }
 }
 
-/** play one Story level to its end with the greedy bot. Deterministic per (level, seed). */
-export function simLevel(lv: Level, seed: number): SimResult {
+/** play one Story level to its end with the greedy bot. Deterministic per (level, seed).
+ *  M416 s8: a level clears when its goal is met AND score >= minScore (default: the level's 1-star score);
+ *  pass minScore 0 for the goal-only rule (the s7 curve, and the score-at-clear the star tuning reads). */
+export function simLevel(lv: Level, seed: number, minScore = starsNeeded(lv)): SimResult {
   const rng = mulberry32(seed)
   const evalRng = mulberry32(seed ^ 0x5bd1e995)
   let board = seedPuffs(reshuffle(rng), rng, lv.puffs)
@@ -56,7 +60,7 @@ export function simLevel(lv: Level, seed: number): SimResult {
       const r = resolve(start, evalRng, opts)
       let g = 0, s = 0
       for (const st of r.steps) { g = trackStep(g, lv.goal, st); s += st.gained }
-      const v = (lv.goal.kind === 'score' ? s : g * 1000 + s)
+      const v = (lv.goal.kind === 'score' || goalMet(got, lv.goal, score) ? s : g * 1000 + s) // goal met: chase the score
       if (v > bestV) { bestV = v; best = [a, c] }
     }
     const { start, opts } = swapStart(board, best[0], best[1], rng)
@@ -70,16 +74,16 @@ export function simLevel(lv: Level, seed: number): SimResult {
     board = res.board
     if (res.puffs === 0 && countPuffs(board) > 0) board = spreadPuffs(board, rng)
     if (!anyMove(board)) board = seedPuffs(reshuffle(rng), rng, SIM_PUFF_SEED)
-    if (goalMet(got, lv.goal, score)) return { cleared: true, movesLeft: moves, got, score }
+    if (goalMet(got, lv.goal, score) && score >= minScore) return { cleared: true, movesLeft: moves, got, score }
   }
   return { cleared: false, movesLeft: 0, got, score }
 }
 
 /** clear rate + mean moves left (over clears) for a level across seeds 1..n */
-export function simRate(lv: Level, n: number, seed0 = 1): { rate: number; movesLeft: number; meanGot: number } {
+export function simRate(lv: Level, n: number, seed0 = 1, minScore = starsNeeded(lv)): { rate: number; movesLeft: number; meanGot: number } {
   let wins = 0, left = 0, gotSum = 0
   for (let s = 0; s < n; s++) {
-    const r = simLevel(lv, seed0 + s * 7919)
+    const r = simLevel(lv, seed0 + s * 7919, minScore)
     if (r.cleared) { wins++; left += r.movesLeft }
     gotSum += r.got
   }

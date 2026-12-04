@@ -125,7 +125,7 @@ for (const w of [390, 360]) {
     if (await p.evaluate(() => !!document.querySelector('[data-trail-scroll]'))) { won = true; break }
     if (await p.evaluate(() => /OUT OF MOVES/.test(document.body.innerText))) { await clickText(p, 'Retry level'); await sleep(1500); continue }
     if (!(await p.evaluate(() => !!document.querySelector('[data-board] .grid[data-live]')))) { await sleep(200); continue }
-    if (await p.evaluate(() => document.querySelector('[data-surge-bar]')?.getAttribute('data-surge-ready') === '1')) { await p.evaluate(() => (document.querySelector('[data-surge-bar]') as HTMLButtonElement).click()); await sleep(1500); continue }
+    // M416 s8: the Surge bar is gone (the meter's heat fires the Surge itself), so the bot no longer clicks it
     const mv = await pickGoal(p, 'Water'); if (!mv) { await sleep(300); continue }
     await p.mouse.move(mv.a[0], mv.a[1]); await p.mouse.down(); await p.mouse.move(mv.b[0], mv.b[1], { steps: 4 }); await p.mouse.up()
     await sleep(400)

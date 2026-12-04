@@ -26,27 +26,28 @@ import { RuneMark } from './runes'
 import { PIECES, orbBackground } from './pieces'
 import { SpecialMark, iconOfKind, SPECIAL_CSS } from './specials'
 import { showcaseSpecials, wantsSpecialsShowcase } from './lib/look'
-import { LEVELS, levelAt, trackStep, goalMet, goalProgress, goalLabel } from './lib/quests'
-import { START_MOVES, MOVES_PER_MILESTONE, milestoneTarget, findMove, hintsOn, HINT_IDLE_MS, popupSize, LABELS, emptyRunStats, addMove, fromBest, keyAction, type RunStats } from './lib/feel'
+import { LEVELS, levelAt, trackStep, goalProgress, goalLabel, levelCleared, starsFor, starsNeeded, mergeStars } from './lib/quests'
+import { START_MOVES, MOVES_PER_MILESTONE, milestoneTarget, findMove, hintsOn, HINT_IDLE_MS, popupSize, LABELS, emptyRunStats, addMove, fromBest, keyAction, type RunStats,
+  abbrev, meterPct, HEAT_MAX, HEAT_STEPS, HEAT_HOLD_MS, heatStep, decayHeat, heatGain } from './lib/feel'
 import { SpeakerIcon } from './icons'
 
 // shared view-enter animation (home / roadmap / board all fade+rise in on switch)
 const VIEW_ANIM = '@keyframes manana-viewin{from{opacity:0;transform:translateY(10px) scale(.984)}to{opacity:1;transform:none}}'
 
 const PUFF_SEED = 3 // cloud-puffs seeded at board start; they spread if ignored
-const ATHER_MAX = 48 // orbs to clear to charge one Ather Surge (forges 3 specials)
-const ATHER_FORGE = 3 // specials the surge forges
+const ATHER_FORGE = 3 // specials the Ather Surge forges (M416 s8: it fires itself when the meter's heat is full, HEAT_MAX)
 const QUEST_BEST_KEY = 'manana.quest.best' // { [level id]: best score } (Story BEST is per level, not the Endless best)
 const loadQuestBest = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(QUEST_BEST_KEY) ?? '{}') ?? {} } catch { return {} } }
 const saveQuestBest = (id: number, v: number) => { const m = loadQuestBest(); if (v > (m[id] ?? 0)) { m[id] = v; localStorage.setItem(QUEST_BEST_KEY, JSON.stringify(m)) } }
+const QUEST_STARS_KEY = 'manana.quest.stars' // { [level id]: best stars 1..3 } (M416 s8; never lowers)
+const loadQuestStars = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(QUEST_STARS_KEY) ?? '{}') ?? {} } catch { return {} } }
+const saveQuestStars = (id: number, n: number) => { const m = loadQuestStars(); const next = mergeStars(m, id, n); if (next !== m) localStorage.setItem(QUEST_STARS_KEY, JSON.stringify(next)) }
 
 // the six orbs (canon element runes) live in ./pieces since M416 s4 (the home orb cluster draws them too)
 
 // board padding + gap (px). Phone portrait trims both so the orbs fill the width (M416 #13).
 const boardGeom = (compact: boolean) => (compact ? { pad: 6, gap: 4 } : { pad: 10, gap: 6 })
-const COMPACT_MAX_W = 640 // below this width = the phone layout (Surge bar under the board)
-const SURGE_SIDE_W = 64 // desktop: the Surge bar's column beside the board (bar + gap)
-const SURGE_BELOW_H = 46 // phone: the Surge bar's row under the board
+const COMPACT_MAX_W = 640 // below this width = the phone layout
 const DESK_MIN_W = 1024 // at/above this width = the desktop layout (M416 s3 #5)
 const DESK_BOARD_MAX = 640 // desktop board cap (px)
 
@@ -129,17 +130,12 @@ export default function MananaPage() {
   const [reward, setReward] = useState(0)
   const [callout, setCallout] = useState<{ text: string; key: number } | null>(null)
   const calloutNonce = useRef(0)
-  const [atherCharge, setAtherCharge] = useState(0) // 0..ATHER_MAX; full = surge ready
-  const atherChargeRef = useRef(0)
+  const [surgeHeat, setSurgeHeat] = useState(0) // M416 s8 combo heat 0..HEAT_MAX: the meter glows; full = the Surge fires itself
+  const surgeHeatRef = useRef(0)
+  const lastMatchRef = useRef(0) // ms of the last match/cascade (heat holds HEAT_HOLD_MS after it, then fades)
+  const [heatFading, setHeatFading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [over, setOver] = useState(false)
-  const [touchUi, setTouchUi] = useState(false) // last pointer anywhere was touch (before any input: a coarse pointer) -> 'Tap to Surge'
-  useEffect(() => {
-    setTouchUi(window.matchMedia?.('(pointer: coarse)').matches ?? false)
-    const on = (e: PointerEvent) => setTouchUi(e.pointerType === 'touch')
-    window.addEventListener('pointerdown', on, true)
-    return () => window.removeEventListener('pointerdown', on, true)
-  }, [])
   const [mousePtr, setMousePtr] = useState(false) // last board pointer was a mouse -> hover lift on
   const [paused, setPaused] = useState(false) // Esc pause menu (M416 s5 #8): blocks board input
   const pausedRef = useRef(false); pausedRef.current = paused
@@ -156,8 +152,9 @@ export default function MananaPage() {
   const [compact, setCompact] = useState(false) // phone portrait: tighter board padding + HUD
   const [desk, setDesk] = useState(false) // >= DESK_MIN_W: left HUD panel, board, right Surge + legend panel (M416 #5)
   const [questBest, setQuestBest] = useState<Record<string, number>>({})
+  const [questStars, setQuestStars] = useState<Record<string, number>>({}) // best stars per level id (trail nodes)
+  const [winStars, setWinStars] = useState(0) // stars earned on the clear just made (banner)
   const boardElRef = useRef<HTMLDivElement>(null) // the board square, for the Star/Prism shake
-  const surgeAnnouncedRef = useRef(false) // the first-fill 'ready' callout fires once per run
   const [dailyBest, setDailyBest] = useState(0)
   const [view, setView] = useState<'home' | 'roadmap' | 'board'>('home') // home = front door
   const [boardBloom, setBoardBloom] = useState(false) // board entered from a pitstop → bloom, else gentle
@@ -244,9 +241,7 @@ export default function MananaPage() {
     setMovesState(START_MOVES)
     milestonesRef.current = 0
     setMilestones(0)
-    atherChargeRef.current = 0
-    setAtherCharge(0)
-    surgeAnnouncedRef.current = false
+    surgeHeatRef.current = 0; setSurgeHeat(0); setHeatFading(false)
     setSelected(null)
     setPopping(new Map())
     setHeat(1)
@@ -265,6 +260,7 @@ export default function MananaPage() {
     setBest(Number(localStorage.getItem('manana.best') ?? 0))
     setDailyBest(loadDailyBest('manana'))
     setQuestBest(loadQuestBest())
+    setQuestStars(loadQuestStars())
     setMuted(sfx.isMuted())
     vo.setMuted(sfx.isMuted()); void vo.ensure() // one mute toggle governs both; warm the clips
     music.setMuted(sfx.isMuted()); void music.ensure() // decode the bed ahead of the first gesture
@@ -291,17 +287,23 @@ export default function MananaPage() {
     const el = boardWrapRef.current
     if (!el) return
     const update = () => {
-      const r = el.getBoundingClientRect()
+      // M416 s8 bug fix (Alex 12-04: after a Story clear the next board came up the wrong size/place, and a
+      // menu reflow changed it again): measure LAYOUT boxes, never getBoundingClientRect. The board view
+      // enters with a scale(.8) bloom (and a 10 px rise), so a transformed rect read 512 px instead of 640
+      // at 1280 and a mid-animation offset; offsetTop/clientWidth ignore transforms.
+      let top = 0
+      for (let n: HTMLElement | null = el; n; n = n.offsetParent as HTMLElement | null) top += n.offsetTop
+      const r = { top: top - window.scrollY, width: el.clientWidth }
       // available height from the wrapper's top to the viewport bottom, minus footer room.
       // (measuring r.height would feed back — the board inflates its own wrapper.)
       const phone = window.innerWidth < COMPACT_MAX_W
       const wide = window.innerWidth >= DESK_MIN_W // desktop: side panels, Surge in the right one
       setCompact(phone)
       setDesk(wide)
-      const avail = window.innerHeight - r.top - (wide ? 24 : 52) - (phone ? SURGE_BELOW_H : 0)
+      const avail = window.innerHeight - r.top - (wide ? 24 : 52)
       const s = wide
         ? Math.floor(Math.min(r.width, avail, DESK_BOARD_MAX))
-        : Math.floor(Math.min(r.width - (phone ? 0 : SURGE_SIDE_W), avail))
+        : Math.floor(Math.min(r.width, avail))
       if (s > 80) setBoardPx(s)
     }
     update()
@@ -313,8 +315,10 @@ export default function MananaPage() {
     // useNoScroll. Recompute on viewport resize too (visualViewport catches the mobile URL bar).
     window.addEventListener('resize', update)
     window.visualViewport?.addEventListener('resize', update)
+    const late = window.setTimeout(update, 700) // after the view's entry animation (belt and braces)
     return () => {
       ro.disconnect()
+      window.clearTimeout(late)
       window.removeEventListener('resize', update)
       window.visualViewport?.removeEventListener('resize', update)
     }
@@ -349,7 +353,7 @@ export default function MananaPage() {
     movesRef.current = lv.moves; setMovesState(lv.moves)
     questGotRef.current = 0; setQuestGot(0)
     milestonesRef.current = 0; setMilestones(0)
-    atherChargeRef.current = 0; setAtherCharge(0); surgeAnnouncedRef.current = false
+    surgeHeatRef.current = 0; setSurgeHeat(0); setHeatFading(false)
     setSelected(null); setPopping(new Map()); setHeat(1); setReward(0)
     setOver(false); setBusy(false)
     runGenRef.current += 1; setPaused(false)
@@ -357,6 +361,7 @@ export default function MananaPage() {
     lowWarnedRef.current = false
     music.start()
     vo.reset(); vo.play('start')
+    setWinStars(0)
   }
 
   // the current goal was met — clear the level and remember the next one.
@@ -366,6 +371,8 @@ export default function MananaPage() {
     vo.play('big')
     const clearedIdx = levelRef.current
     saveQuestBest(levelAt(clearedIdx).id, scoreRef.current); setQuestBest(loadQuestBest())
+    const earned = starsFor(scoreRef.current, levelAt(clearedIdx)) // M416 s8: 1..3 (a clear always has >= 1)
+    saveQuestStars(levelAt(clearedIdx).id, earned); setQuestStars(loadQuestStars()); setWinStars(earned)
     advancedFromRef.current = clearedIdx
     const progress = clearedIdx + 1 // may reach LEVELS.length = whole ladder walked
     localStorage.setItem('manana.quest.level', String(Math.min(progress, LEVELS.length - 1)))
@@ -380,7 +387,7 @@ export default function MananaPage() {
       setLevel(progress)
       setBusy(false)
       setView('roadmap')
-    }, 1500)
+    }, 2100) // M416 s8: a beat longer so the stars land
   }
 
   const endGame = () => {
@@ -400,8 +407,9 @@ export default function MananaPage() {
   // quests: check the goal (win) before the out-of-moves loss.
   const settle = () => {
     if (modeRef.current === 'quests') {
-      if (goalMet(questGotRef.current, levelAt(levelRef.current).goal, scoreRef.current)) return win()
-      if (movesRef.current <= 0) endGame() // ran out before the goal — lose the level
+      // M416 s8: goal AND the 1-star score; goal met but score short with moves left = play on
+      if (levelCleared(questGotRef.current, levelAt(levelRef.current), scoreRef.current)) return win()
+      if (movesRef.current <= 0) endGame() // ran out before the goal (or the score) — lose the level
       return
     }
     if (movesRef.current <= 0) endGame()
@@ -598,14 +606,11 @@ export default function MananaPage() {
       const voTier = voTierFor(step, s)
       if (voTier) vo.play(voTier)
       if (step.freed) sfx.play('reward') // a collar snapped
-      // charge the Ather Surge by orbs cleared this cascade (caps when full)
-      if (atherChargeRef.current < ATHER_MAX) {
-        atherChargeRef.current = Math.min(ATHER_MAX, atherChargeRef.current + step.colorCounts.reduce((a, c) => a + c, 0))
-        setAtherCharge(atherChargeRef.current)
-        if (atherChargeRef.current >= ATHER_MAX && !surgeAnnouncedRef.current) {
-          surgeAnnouncedRef.current = true // first fill of the run: one callout
-          calloutNonce.current += 1; setCallout({ text: LABELS.surgeFirstReady, key: calloutNonce.current })
-        }
+      // combo heat (M416 s8): every orb cleared heats the meter; full fires the Surge after this cascade
+      lastMatchRef.current = Date.now(); setHeatFading(false)
+      if (surgeHeatRef.current < HEAT_MAX) {
+        surgeHeatRef.current = Math.min(HEAT_MAX, surgeHeatRef.current + heatGain(step))
+        setSurgeHeat(surgeHeatRef.current)
       }
       if (modeRef.current === 'quests') {
         questGotRef.current = trackStep(questGotRef.current, levelAt(levelRef.current).goal, step)
@@ -650,6 +655,8 @@ export default function MananaPage() {
       if (gen !== runGenRef.current) return
       await runResolve(det.board, { forced: det.forced })
       if (gen !== runGenRef.current) return
+      await fireAtherSurge()
+      if (gen !== runGenRef.current) return
       setBusy(false)
       settle()
     } else if (swapMakesMatch(before, a, c)) {
@@ -660,6 +667,8 @@ export default function MananaPage() {
       await sleep(120)
       if (gen !== runGenRef.current) return
       await runResolve(nb, { swapAt: c })
+      if (gen !== runGenRef.current) return
+      await fireAtherSurge()
       if (gen !== runGenRef.current) return
       setBusy(false)
       settle()
@@ -673,20 +682,36 @@ export default function MananaPage() {
     }
   }
 
-  // ATHER SURGE — spend a full charge to forge random specials onto the board (no move cost).
+  // ATHER SURGE (M416 s8: folded into the meter) — when a move's cascade leaves the heat full, it fires on its
+  // own: special orbs rain onto the board (no move cost). Called inside trySwap while the board is still busy.
   const fireAtherSurge = async () => {
-    if (busy || over || pausedRef.current || atherChargeRef.current < ATHER_MAX) return
-    sfx.ensure(); setBusy(true)
-    atherChargeRef.current = 0; setAtherCharge(0)
+    if (surgeHeatRef.current < HEAT_MAX) return
+    surgeHeatRef.current = 0; setSurgeHeat(0); setHeatFading(false)
     calloutNonce.current += 1; setCallout({ text: LABELS.surgeCallout, key: calloutNonce.current })
     sfx.play('bloom')
     vo.play('big')
-    const surged = atherSurge(boardRef.current, rngRef.current, ATHER_FORGE)
+    const before = boardRef.current
+    const surged = atherSurge(before, rngRef.current, ATHER_FORGE)
     apply(surged)
+    // the rain: each forged special drops in from above the board (the gravity pass animates a fall distance)
+    fallDataRef.current = surged.map((c, i) => (c.kind !== 'none' && c.kind !== before[i]?.kind ? xy(i).y + 2 : 0))
+    setFallTick((t) => t + 1)
     setSelected(null)
-    await sleep(260)
-    setBusy(false)
+    await sleep(620)
   }
+
+  // heat fade (M416 s8): no new match for HEAT_HOLD_MS and the meter's purple drains away
+  useEffect(() => {
+    if (view !== 'board' || paused || over) return
+    const TICK = 100
+    const t = window.setInterval(() => {
+      if (busy || surgeHeatRef.current <= 0) return
+      const since = Date.now() - lastMatchRef.current
+      const next = decayHeat(surgeHeatRef.current, since, TICK)
+      if (next !== surgeHeatRef.current) { surgeHeatRef.current = next; setSurgeHeat(next); setHeatFading(true) }
+    }, TICK)
+    return () => window.clearInterval(t)
+  }, [view, paused, over, busy])
 
   const onPiece = (i: number) => {
     if (busy || over || paused || isPuff(boardRef.current[i]) || isCollared(boardRef.current[i])) return
@@ -731,17 +756,15 @@ export default function MananaPage() {
     return () => clearTimeout(t)
   }, [board, busy, over, paused, selected, view, mode, winFlash])
 
-  // desktop keys (M416 s5 #8): Esc pause menu, R restart, M mute, Space fires a ready Ather Surge.
-  // keyAction (feel.ts) decides; a ref keeps the listener on the latest closure. Paused / over: Space is
-  // left to the focused button so it acts once, never twice.
+  // desktop keys (M416 s5 #8): Esc pause menu, R restart, M mute (s8: Space no longer fires the Surge).
+  // keyAction (feel.ts) decides; a ref keeps the listener on the latest closure.
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {})
   keyRef.current = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement | null
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return
     const act = keyAction(e, { paused, over })
     if (!act) return
-    if (act === 'surge') { e.preventDefault(); void fireAtherSurge() }
-    else if (act === 'pause') { if (!winFlash) { setSelected(null); dragRef.current = null; setPaused((v) => !v) } }
+    if (act === 'pause') { if (!winFlash) { setSelected(null); dragRef.current = null; setPaused((v) => !v) } }
     else if (act === 'restart') { if (!winFlash) restartRun() }
     else if (act === 'mute') toggleMuteRef.current()
   }
@@ -758,7 +781,6 @@ export default function MananaPage() {
 
   const prevAt = milestones > 0 ? milestoneTarget(milestones - 1) : 0
   const nextAt = milestoneTarget(milestones)
-  const barPct = Math.max(0, Math.min(100, ((score - prevAt) / (nextAt - prevAt)) * 100))
 
   // quest HUD
   const lvl = levelAt(level)
@@ -783,7 +805,7 @@ export default function MananaPage() {
       <style>{VIEW_ANIM}</style>
       <SiteNav gameId="manana" wall={1} gameHome={goHome} homeLabel="Mana'nana Home" soundOn={!muted} onToggleSound={toggleMute} />
       <div style={{ height: '100svh', animation: 'manana-viewin .3s ease-out' }}>
-        <Roadmap current={level} advancedFrom={advancedFromRef.current} onPlay={playLevel} onHome={goHome} />
+        <Roadmap current={level} advancedFrom={advancedFromRef.current} onPlay={playLevel} onHome={goHome} stars={questStars} />
       </div>
     </div>
   )
@@ -804,20 +826,60 @@ export default function MananaPage() {
             ><SpeakerIcon muted={muted} size={20} /></button>          </div>
         </header>
   </>)
-  const hudStats = (<>
-        <div data-hud-grid className={desk ? 'grid grid-cols-1 gap-2 mb-4 text-center' : 'grid grid-cols-3 gap-1.5 sm:gap-2 mb-2 text-center'}>
-          {[
-            { k: 'SCORE', v: score, c: '#ffd884' },
-            { k: 'MOVES', v: moves, c: moves <= 4 ? '#f9a8a2' : '#a6d8f7' },
-            mode === 'quests'
-              ? { k: LABELS.storyBest, v: questBest[lvl.id] ?? 0, c: '#a4e7bb' }
-              : { k: 'BEST', v: mode === 'daily' ? dailyBest : best, c: '#a4e7bb' },
-          ].map((s) => (
-            <div key={s.k} data-hud={s.k} className="rounded-xl bg-white/[0.04] border border-white/[0.06] py-1 sm:py-2">
-              <div className="gx-label text-[9px] text-slate-500">{s.k}</div>
-              <div className={`${desk ? 'text-3xl' : 'text-lg'} font-bold tabular-nums`} style={{ color: s.c }}>{s.v.toLocaleString()}</div>
-            </div>
+  // M416 s8 SCORE METER: fills left->right with score, an abbreviated counter at its right end. Story: runs to
+  // the level's 3-star score with 1/2/3-star notches. Endless/Daily: runs to the next Extra Moves target (it
+  // replaced that bar). Combo heat glows it purple in HEAT_STEPS steps; full = the Surge rains specials in.
+  const meterFrom = mode === 'quests' ? 0 : prevAt
+  const meterTo = mode === 'quests' ? (lvl.stars?.[2] ?? lvl.goal.target) : nextAt
+  const hs = heatStep(surgeHeat)
+  const heatA = hs / HEAT_STEPS // 0..1
+  const meterEl = (
+    <div data-hud="SCORE" data-score-meter data-heat-step={hs} data-heat={Math.round(surgeHeat)} data-heat-fading={heatFading ? '1' : '0'}
+      title={`${LABELS.meterName} ${score.toLocaleString()}`} aria-label={`${LABELS.meterName} ${score.toLocaleString()}`}
+      className={`relative rounded-xl border ${desk ? 'px-3 py-2' : 'px-2 py-1.5'} transition-[box-shadow,border-color,background-color] duration-500`}
+      style={{
+        background: `rgba(${Math.round(255 - 120 * heatA)},${Math.round(255 - 170 * heatA)},255,${0.04 + 0.08 * heatA})`,
+        borderColor: hs ? `rgba(176,120,255,${0.25 + 0.5 * heatA})` : 'rgba(255,255,255,0.06)',
+        boxShadow: hs ? `0 0 ${6 + 16 * heatA}px rgba(168,85,247,${0.25 + 0.55 * heatA})` : undefined,
+        opacity: heatFading && hs ? 0.92 : 1,
+      }}>
+      <div className="flex items-center gap-2">
+        <div className="relative h-3 flex-1 rounded-full bg-white/[0.07] overflow-visible" data-meter-track>
+          <div data-meter-fill={Math.round(meterPct(score, meterFrom, meterTo))} className="h-full rounded-full transition-all duration-300"
+            style={{ width: `${meterPct(score, meterFrom, meterTo)}%`,
+              background: hs ? `linear-gradient(90deg,#ffd884,${['#ffd884', '#e9a8ff', '#c77dff', '#a855f7', '#9333ea'][hs]})` : 'linear-gradient(90deg,#a4e7bb,#ffd884)',
+              boxShadow: hs ? `0 0 ${4 + 8 * heatA}px #c77dff` : undefined }} />
+          {mode === 'quests' && lvl.stars && lvl.stars.map((t, k) => (
+            <span key={k} data-star-notch={k + 1} data-star-lit={score >= t ? '1' : '0'}
+              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-[11px] leading-none"
+              style={{ left: `${meterPct(t, 0, meterTo)}%`, color: score >= t ? '#ffd884' : 'rgba(255,255,255,0.35)', textShadow: score >= t ? '0 0 6px #ffb020' : undefined }}>★</span>
           ))}
+        </div>
+        <span data-meter-count className={`${desk ? 'text-2xl' : 'text-lg'} font-bold tabular-nums leading-none`} style={{ color: '#ffd884', minWidth: '2.6em', textAlign: 'right' }}>{abbrev(score)}</span>
+      </div>
+      {mode !== 'quests' && (
+        <div className="flex justify-end text-[9px] text-slate-400 mt-1 tracking-wider tabular-nums" data-bonus-bar title={LABELS.barName} aria-label={LABELS.barName}>
+          <span data-bonus-target={nextAt}>{LABELS.meterNextMoves(MOVES_PER_MILESTONE)} · {abbrev(nextAt)}</span>
+        </div>
+      )}
+    </div>
+  )
+  const hudStats = (<>
+        <div className={desk ? 'flex flex-col gap-2 mb-4' : 'flex items-stretch gap-1.5 mb-2'}>
+          <div className={desk ? '' : 'flex-1 min-w-0'}>{meterEl}</div>
+          <div data-hud-grid className={desk ? 'grid grid-cols-2 gap-2 text-center' : 'flex gap-1.5 text-center'}>
+            {[
+              { k: 'MOVES', v: moves, c: moves <= 4 ? '#f9a8a2' : '#a6d8f7' },
+              mode === 'quests'
+                ? { k: LABELS.storyBest, v: questBest[lvl.id] ?? 0, c: '#a4e7bb' }
+                : { k: 'BEST', v: mode === 'daily' ? dailyBest : best, c: '#a4e7bb' },
+            ].map((st) => (
+              <div key={st.k} data-hud={st.k} className={`rounded-xl bg-white/[0.04] border border-white/[0.06] ${desk ? 'py-1' : 'px-2 py-0.5 min-w-[52px]'}`}>
+                <div className="gx-label text-[8px] text-slate-500">{st.k}</div>
+                <div className={`${desk ? 'text-lg' : 'text-sm'} font-bold tabular-nums`} style={{ color: st.c }}>{st.k === 'MOVES' ? st.v : abbrev(st.v)}</div>
+              </div>
+            ))}
+          </div>
         </div>
   </>)
   const hudGoal = (<>
@@ -832,19 +894,15 @@ export default function MananaPage() {
               <div className="h-full rounded-full transition-all duration-300" style={{ width: `${questBarPct}%`, background: 'linear-gradient(90deg,#a4e7bb,#ffd884)' }} />
             </div>
             <div className="text-[8px] text-slate-500 mt-1 tracking-wider text-center uppercase">{goalLabel(lvl.goal)}</div>
+            {starsNeeded(lvl) > 0 && lvl.goal.kind !== 'score' && (
+              <div data-score-needed={starsNeeded(lvl)} data-score-met={score >= starsNeeded(lvl) ? '1' : '0'}
+                className={`text-[10px] mt-1 text-center tabular-nums ${score >= starsNeeded(lvl) ? 'text-emerald-300' : 'text-amber-200/90'}`}>
+                {LABELS.scoreNeeded(starsNeeded(lvl))}{score >= starsNeeded(lvl) ? ' ✓' : ''}
+              </div>
+            )}
             {lvl.tip && <div data-level-tip className="text-[10px] text-slate-300/80 mt-1 text-center">{lvl.tip}</div>}
           </div>
-        ) : (
-          <div className="mb-2 sm:mb-3" data-bonus-bar title={LABELS.barName} aria-label={LABELS.barName}>
-            <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
-              <div className="h-full rounded-full transition-all duration-300" style={{ width: `${barPct}%`, background: 'linear-gradient(90deg,#a4e7bb,#ffd884)' }} />
-            </div>
-            <div className="flex justify-between text-[10px] text-slate-400 mt-1 tracking-wider tabular-nums">
-              <span data-bar-name>{LABELS.barName}</span>
-              <span data-bonus-target={nextAt}>{LABELS.bonusBar(MOVES_PER_MILESTONE, nextAt)}</span>
-            </div>
-          </div>
-        )}
+        ) : null}
   </>)
   // end-screen run stats (M416 s5 #11)
   const statsEl = (
@@ -891,6 +949,11 @@ export default function MananaPage() {
             <div className="pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center gap-1">
               <div className="manana-winkicker text-[11px] font-bold uppercase tracking-[0.35em] text-emerald-300" style={{ textShadow: '0 0 10px rgba(52,211,153,.6)' }}>Level Cleared</div>
               <div className="manana-winbanner text-3xl sm:text-4xl font-black tracking-wide text-white" style={{ textShadow: '0 0 22px #ffd884, 0 0 6px #ffb020, 0 2px 8px rgba(0,0,0,0.75)' }}>✦ {lvl.name} ✦</div>
+              {winStars > 0 && (
+                <div data-win-stars={winStars} aria-label={LABELS.starsEarned(winStars)} className="manana-winstars mt-2 flex gap-3 text-5xl leading-none">
+                  {[1, 2, 3].map((k) => <span key={k} style={{ color: k <= winStars ? '#ffd884' : 'rgba(255,255,255,0.28)', textShadow: k <= winStars ? '0 0 16px #ffb020, 0 2px 6px rgba(0,0,0,.8)' : '0 2px 6px rgba(0,0,0,.8)', animationDelay: `${250 + k * 160}ms` }} className="manana-winstar inline-block">★</span>)}
+                </div>
+              )}
             </div>
           )}
 
@@ -987,6 +1050,9 @@ export default function MananaPage() {
                   <div className="gx-label text-amber-200 text-sm mb-1">OUT OF MOVES</div>
                   <div className="text-3xl font-bold text-white mb-1 tabular-nums">{score.toLocaleString()}</div>
                   <div className="text-[11px] text-slate-400 mb-4">Lv {lvl.id} · {goalLabel(lvl.goal)} · {questProg}/{lvl.goal.target}</div>
+                  {questProg >= lvl.goal.target && score < starsNeeded(lvl) && (
+                    <div data-score-short={starsNeeded(lvl) - score} className="-mt-3 mb-3 text-[12px] font-semibold text-amber-200/90">{LABELS.scoreShort(starsNeeded(lvl) - score)}</div>
+                  )}
                   {statsEl}
                   <div className="flex items-center gap-2">
                     <button
@@ -1047,43 +1113,6 @@ export default function MananaPage() {
             </div>
           )}
         </div>
-  </>)
-  const surgeBar = (<>
-        {/* ATHER SURGE (M416 #3): a labelled charge bar beside the board (under it on a phone).
-            Click / tap / Space fires it when full. 'Ather' names the Surge only (#4). */}
-        {(() => {
-          const pct = Math.round((atherCharge / ATHER_MAX) * 100)
-          const ready = atherCharge >= ATHER_MAX
-          const status = ready ? (touchUi ? LABELS.surgeReadyTap : LABELS.surgeReady) : LABELS.surgeCharging(pct)
-          const fill = 'linear-gradient(90deg,#ffd884,#f0a526)'
-          return (
-            <button
-              data-surge-bar data-surge-ready={ready ? '1' : '0'}
-              onClick={fireAtherSurge}
-              disabled={!ready || busy}
-              aria-label={`${LABELS.surgeName} · ${status}`}
-              className={`relative shrink-0 overflow-hidden rounded-xl border transition-all ${ready ? 'border-amber-300/80 cursor-pointer manana-charged' : 'border-white/[0.08] cursor-default'}`}
-              style={desk
-                ? { width: '100%', height: 76, background: 'rgba(0,0,0,0.3)', boxShadow: ready ? '0 0 16px #ffd884aa' : undefined }
-                : compact
-                ? { width: boardPx ?? '100%', height: SURGE_BELOW_H - 8, background: 'rgba(0,0,0,0.3)', boxShadow: ready ? '0 0 14px #ffd884aa' : undefined }
-                : { width: SURGE_SIDE_W - 12, height: boardPx ?? 320, background: 'rgba(0,0,0,0.3)', boxShadow: ready ? '0 0 16px #ffd884aa' : undefined }}
-            >
-              <span className="absolute transition-all duration-300" style={compact || desk
-                ? { left: 0, top: 0, bottom: 0, width: `${pct}%`, background: fill, opacity: ready ? 1 : 0.55 }
-                : { left: 0, right: 0, bottom: 0, height: `${pct}%`, background: fill.replace('90deg', '0deg'), opacity: ready ? 1 : 0.55 }} />
-              <span className={`relative z-10 flex items-center justify-center font-bold tracking-wider ${desk ? 'flex-col gap-1' : 'gap-2'} ${ready ? 'text-[#1a1228]' : 'text-amber-100'}`}
-                style={desk
-                  ? { height: '100%', fontSize: 14 }
-                  : compact
-                  ? { height: '100%', fontSize: 12 }
-                  : { height: '100%', fontSize: 12, writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
-                <span className="uppercase">{LABELS.surgeName}</span>
-                <span className="font-semibold opacity-80 normal-case">{status}</span>
-              </span>
-            </button>
-          )
-        })()}
   </>)
   // desktop (>= DESK_MIN_W): the specials legend lives in the right panel (replaces the 10 px footer line)
   const legend = (
@@ -1150,9 +1179,13 @@ export default function MananaPage() {
         @keyframes manana-score{ 0%{ opacity:0; transform:translate(-50%,-30%) scale(.6) } 18%{ opacity:1; transform:translate(-50%,-60%) scale(1.1) } 70%{ opacity:1 } 100%{ opacity:0; transform:translate(-50%,-140%) scale(1) } }
         .manana-score{ position:absolute; font-weight:900; color:#fff; white-space:nowrap; text-shadow:0 0 10px #ffd884, 0 2px 4px rgba(0,0,0,.8); animation:manana-score .9s ease-out forwards; }
         @keyframes manana-winbanner{ 0%{ transform:scale(.4) rotate(-4deg); opacity:0 } 24%{ transform:scale(1.14) rotate(1deg); opacity:1 } 44%{ transform:scale(1) rotate(0) } 82%{ transform:scale(1); opacity:1 } 100%{ transform:scale(1.06); opacity:0 } }
-        .manana-winbanner{ animation:manana-winbanner 1.5s cubic-bezier(.3,1.3,.4,1) forwards; }
+        .manana-winbanner{ animation:manana-winbanner 2.1s cubic-bezier(.3,1.3,.4,1) forwards; }
+        @keyframes manana-winstars{ 0%,88%{ opacity:1 } 100%{ opacity:0 } }
+        .manana-winstars{ animation:manana-winstars 2.1s linear forwards; }
+        @keyframes manana-winstar{ 0%{ transform:scale(0) rotate(-40deg); opacity:0 } 60%{ transform:scale(1.35) rotate(8deg); opacity:1 } 100%{ transform:scale(1) rotate(0); opacity:1 } }
+        .manana-winstar{ animation:manana-winstar .45s cubic-bezier(.3,1.4,.5,1) backwards; }
         @keyframes manana-winkicker{ 0%,12%{ opacity:0; transform:translateY(6px) } 30%{ opacity:1; transform:none } 82%{ opacity:1 } 100%{ opacity:0 } }
-        .manana-winkicker{ animation:manana-winkicker 1.5s ease-out forwards; }
+        .manana-winkicker{ animation:manana-winkicker 2.1s ease-out forwards; }
       `}</style>
 
       {desk ? (
@@ -1167,7 +1200,6 @@ export default function MananaPage() {
           {boardEl}
         </div>
         <aside data-panel="right" className="flex w-[240px] shrink-0 flex-col gap-4 pt-14">
-          {surgeBar}
           {legend}
         </aside>
       </div>
@@ -1184,7 +1216,6 @@ export default function MananaPage() {
             100cqmin = the smaller of the wrapper's w/h, so the square never overflows either axis */}
         <div ref={boardWrapRef} className="flex-1 min-h-0 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3 w-full">
         {boardEl}
-        {surgeBar}
         </div>
 
         <footer className="mt-3 shrink-0 text-center text-[10px] text-slate-600">

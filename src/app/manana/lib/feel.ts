@@ -23,6 +23,36 @@ export function simulateRun(pointsPerMove: number, cap = 500): { refills: number
   return { refills, moves: used, score }
 }
 
+// ── M416 s8: the score meter + combo heat ────────────────────────────────────
+/** the meter's counter: 950 · 1.2k · 12k · 1.2M (rounds DOWN so it never shows a score not yet reached) */
+export function abbrev(n: number): string {
+  const v = Math.max(0, Math.floor(n))
+  const cut = (x: number) => { const t = Math.floor(x * 10) / 10; return t >= 10 ? String(Math.floor(t)) : String(t).replace(/\.0$/, '') }
+  if (v < 1000) return String(v)
+  if (v < 1_000_000) return `${cut(v / 1000)}k`
+  return `${cut(v / 1_000_000)}M`
+}
+/** meter fill, 0..100: score between `from` and `to` */
+export const meterPct = (score: number, from: number, to: number): number =>
+  to > from ? Math.max(0, Math.min(100, ((score - from) / (to - from)) * 100)) : 100
+
+// Combo heat (replaces the s2/s3 Surge bar): every orb a match or cascade clears adds 1 heat (same rate the old
+// Surge charge filled at, so the s7 bot curve holds). The meter glows more purple in HEAT_STEPS visible steps;
+// full = the Surge fires on its own and special orbs rain in. No new match for HEAT_HOLD_MS and the heat fades.
+export const HEAT_MAX = 48
+export const HEAT_STEPS = 4
+export const HEAT_HOLD_MS = 4000
+export const HEAT_FADE_PER_S = 12 // one visible step a second once it starts fading
+/** visible glow step 0..HEAT_STEPS */
+export const heatStep = (h: number): number => Math.max(0, Math.min(HEAT_STEPS, Math.floor((h / HEAT_MAX) * HEAT_STEPS + 1e-9)))
+/** heat after one tick: holds for HEAT_HOLD_MS after the last match, then fades */
+export function decayHeat(h: number, sinceMatchMs: number, dtMs: number): number {
+  if (sinceMatchMs < HEAT_HOLD_MS || h <= 0) return h
+  return Math.max(0, h - (HEAT_FADE_PER_S * dtMs) / 1000)
+}
+/** heat gained from one resolve step (orbs cleared); full heat = the Surge */
+export const heatGain = (step: { colorCounts: number[] }): number => step.colorCounts.reduce((a, c) => a + c, 0)
+
 // ── idle hint ────────────────────────────────────────────────────────────────
 export const HINT_IDLE_MS = 5000
 
@@ -70,16 +100,15 @@ export function addMove(s: RunStats, steps: { spawned: unknown[]; puffs: number 
 export const fromBest = (score: number, best: number): number | null => (best > 0 && score < best ? best - score : null)
 
 // ── desktop keys (M416 s5 #8) ────────────────────────────────────────────────
-export type KeyAct = 'pause' | 'restart' | 'mute' | 'surge' | null
-/** Map a keydown to a board action. Paused: Space is left to the focused button (no double act);
- *  over: no pause and no Surge. Modifier chords (Ctrl+R reload) are never ours. */
+export type KeyAct = 'pause' | 'restart' | 'mute' | null
+/** Map a keydown to a board action. Over: no pause. Modifier chords (Ctrl+R reload) are never ours.
+ *  M416 s8: Space no longer fires the Surge (it fires itself when the meter's heat is full). */
 export function keyAction(e: { code: string; key: string; repeat?: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean },
   st: { paused: boolean; over: boolean }): KeyAct {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return null
   if (e.key === 'Escape') return st.over ? null : 'pause'
   if (e.code === 'KeyR') return 'restart'
   if (e.code === 'KeyM') return 'mute'
-  if (e.code === 'Space') return st.paused || st.over ? null : 'surge'
   return null
 }
 
@@ -92,10 +121,11 @@ export const LABELS = {
   homeEndless: 'chase a high score, earn more moves as you climb', // manana.home.endless
   heat: (m: number) => `HEAT ×${m.toFixed(1)}`,
   surgeName: 'Ather Surge', // manana.surge.name
-  surgeCharging: (pct: number) => `Charging, ${pct}%`, // manana.surge.charging
-  surgeReady: 'Ready. Press Space or click.', // manana.surge.ready
-  surgeReadyTap: 'Ready. Tap to Surge.', // manana.surge.readyTap (lark 12-04d, unsigned)
-  surgeFirstReady: 'ATHER SURGE READY', // manana.surge.firstReady
+  // RETIRED M416 s8 (the Surge bar + button went; the meter's heat fires the Surge itself). Kept for @lark:
+  // surgeCharging: (pct: number) => `Charging, ${pct}%`, // manana.surge.charging
+  // surgeReady: 'Ready. Press Space or click.', // manana.surge.ready
+  // surgeReadyTap: 'Ready. Tap to Surge.', // manana.surge.readyTap (lark 12-04d, unsigned)
+  // surgeFirstReady: 'ATHER SURGE READY', // manana.surge.firstReady
   surgeCallout: 'ATHER SURGE!',
   storyBest: 'LV BEST',
   // M416 s3 desktop (>= 1024 wide). legend items reuse the phone footer's words; legendTitle is NEW (placeholder, @lark).
@@ -116,9 +146,15 @@ export const LABELS = {
   pauseResume: 'Resume', // manana.pause.resume (NEW)
   pauseRestart: 'Restart', // manana.pause.restart (NEW)
   pauseHome: 'Home', // manana.pause.home (NEW)
-  keysHint: 'Esc pause · R restart · M mute · Space Surge', // manana.keys.hint (NEW)
+  keysHint: 'Esc pause · R restart · M mute', // manana.keys.hint (NEW; s8 dropped 'Space Surge')
   statCascade: 'Biggest cascade', // manana.end.cascade (NEW)
   statSpecials: 'Specials forged', // manana.end.specials (NEW)
   statPuffs: 'Puffs cleared', // manana.end.puffs (NEW)
   fromBest: (n: number) => `${n.toLocaleString()} from your best`, // manana.end.fromBest (NEW)
+  // M416 s8 score meter + stars: ALL NEW placeholders (@lark)
+  meterName: 'Score', // manana.meter.name (NEW)
+  meterNextMoves: (n: number) => `+${n} moves`, // manana.meter.endlessEnd (NEW): the Endless meter's end mark
+  scoreNeeded: (n: number) => `Score needed ${n.toLocaleString()}`, // manana.goal.scoreNeeded (NEW)
+  scoreShort: (n: number) => `${n.toLocaleString()} short of the score needed`, // manana.end.scoreShort (NEW)
+  starsEarned: (n: number) => (n === 1 ? '1 star' : `${n} stars`), // manana.clear.stars (NEW, aria + end line)
 } as const

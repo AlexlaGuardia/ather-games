@@ -39,7 +39,7 @@ async function playOut(p: Page, ms: number): Promise<number> {
     if (await p.evaluate(() => !!document.querySelector('[data-trail-scroll]'))) return retries
     if (await p.evaluate(() => /OUT OF MOVES/.test(document.body.innerText))) { retries++; await clickText(p, 'Retry level'); await sleep(1500); continue }
     if (!(await p.evaluate(() => !!document.querySelector('[data-board] .grid[data-live]')))) { await sleep(200); continue }
-    if (await p.evaluate(() => document.querySelector('[data-surge-bar]')?.getAttribute('data-surge-ready') === '1')) { await p.evaluate(() => (document.querySelector('[data-surge-bar]') as HTMLButtonElement).click()); await sleep(1500); continue }
+    // M416 s8: the Surge bar is gone (the meter's heat fires the Surge itself), so the bot no longer clicks it
     const el = (await goalText(p)).split(' ').pop() ?? 'Water'
     const mv = await pickGoal(p, el); if (!mv) { await sleep(300); continue }
     await p.mouse.move(mv.a[0], mv.a[1]); await p.mouse.down(); await p.mouse.move(mv.b[0], mv.b[1], { steps: 4 }); await p.mouse.up()

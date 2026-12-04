@@ -1,6 +1,6 @@
 // MANA'NANA quest-engine verification — run: npx tsx src/app/manana/lib/quests.test.ts
 import { W, H, idx, gem, swapped, resolve, type Cell, type ResolveStep } from './match3'
-import { LEVELS, levelAt, isLastLevel, trackStep, goalMet, goalProgress, goalLabel, type Goal } from './quests'
+import { LEVELS, levelAt, isLastLevel, trackStep, goalMet, goalProgress, goalLabel, starsFor, starsNeeded, levelCleared, mergeStars, type Goal } from './quests'
 import { simRate, simLevel } from './sim'
 import { ZONES } from './zones'
 
@@ -102,6 +102,27 @@ chk('collect label reads element', goalLabel({ kind: 'collect', target: 22, colo
     const [first, second] = z.levels.map((l) => LEVELS[l])
     chk(`${z.id}: first level has a tip`, !!first.tip)
     if (second) chk(`${z.id}: second level tests (target >= first)`, second.goal.target >= first.goal.target && !second.tip)
+  }
+}
+
+// ── M416 s8: score requirement + stars ──────────────────────────────────────
+chk('every level has 1/2/3-star scores', LEVELS.every((l) => !!l.stars && l.stars.length === 3))
+for (const l of LEVELS) chk(`L${l.id} stars strictly rise 1<2<3`, !!l.stars && l.stars[0] > 0 && l.stars[0] < l.stars[1] && l.stars[1] < l.stars[2], JSON.stringify(l.stars))
+chk('a score level needs exactly its target for 1 star', LEVELS.filter((l) => l.goal.kind === 'score').every((l) => starsNeeded(l) === l.goal.target))
+{
+  const lv = LEVELS[0], [a, b, c] = lv.stars!
+  chk('starsFor counts thresholds reached', starsFor(a - 1, lv) === 0 && starsFor(a, lv) === 1 && starsFor(b, lv) === 2 && starsFor(c + 999, lv) === 3)
+  const full = lv.goal.target
+  chk('clear needs the goal AND the score', !levelCleared(full, lv, a - 1) && !levelCleared(full - 1, lv, c) && levelCleared(full, lv, a))
+  chk('best stars never lower', mergeStars({ 1: 3 }, 1, 1)[1] === 3 && mergeStars({ 1: 1 }, 1, 2)[1] === 2 && mergeStars({}, 4, 3)[4] === 3)
+  chk('best stars cap at 3', mergeStars({}, 1, 7)[1] === 3)
+}
+{ // the score requirement costs the bot <= ~3 points per zone (vs the s7 goal-only rule), and L0-L3 stay >= 0.9 (above)
+  const N = 160
+  const goalOnly = LEVELS.map((lv) => simRate(lv, N, 1, 0).rate), withScore = LEVELS.map((lv) => simRate(lv, N).rate)
+  for (const z of ZONES) {
+    const m = (r: number[]) => z.levels.reduce((x, l) => x + r[l], 0) / z.levels.length
+    chk(`${z.id}: the score requirement drops the clear rate <= 3 points`, m(goalOnly) - m(withScore) <= 0.0301, `${m(goalOnly).toFixed(3)} -> ${m(withScore).toFixed(3)}`)
   }
 }
 

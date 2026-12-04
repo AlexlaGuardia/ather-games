@@ -1,6 +1,7 @@
 // MANA'NANA feel pass (M416 s2) — run: npx tsx src/app/manana/lib/feel.test.ts
 import { W, H, idx, gem, empty, puffCell, swapped, swapMakesMatch, isSpecial, anyMove, genBoard, type Cell } from './match3'
-import { START_MOVES, MOVES_PER_MILESTONE, milestoneTarget, simulateRun, findMove, hintsOn, popupSize, LABELS, emptyRunStats, addMove, fromBest, keyAction } from './feel'
+import { START_MOVES, MOVES_PER_MILESTONE, milestoneTarget, simulateRun, findMove, hintsOn, popupSize, LABELS, emptyRunStats, addMove, fromBest, keyAction,
+  abbrev, meterPct, HEAT_MAX, HEAT_STEPS, HEAT_HOLD_MS, heatStep, decayHeat, heatGain } from './feel'
 
 let ok = 0, bad = 0
 const chk = (n: string, c: boolean, x = '') => { c ? ok++ : (bad++, console.error('  FAIL:', n, x)) }
@@ -67,8 +68,8 @@ chk('bonus bar shows the target number', LABELS.bonusBar(4, 3050) === '+4 moves 
 chk('no label says "ather meter"', !JSON.stringify(Object.values(LABELS).map((v) => (typeof v === 'function' ? (v as (a: number, b: number) => string)(4, 100) : v))).toLowerCase().includes('ather meter'))
 chk('heat pill no longer says Ather', !LABELS.heat(1.5).toLowerCase().includes('ather'))
 chk('the moves bar is Extra Moves (lark 12-04c MAIN)', LABELS.barName === 'Extra Moves' && !/ather/i.test(LABELS.barName))
-chk('surge ready tap line is the lark 12-04d wording', LABELS.surgeReadyTap === 'Ready. Tap to Surge.')
-chk('surge ready line has no "tap" (desktop wording)', !/tap/i.test(LABELS.surgeReady))
+// M416 s8: the Surge bar's ready/charging lines were retired with the bar (kept commented in feel.ts for @lark)
+chk('retired Surge bar lines are gone from LABELS', !('surgeReady' in LABELS) && !('surgeReadyTap' in LABELS) && !('surgeCharging' in LABELS))
 chk('home Endless line no longer promises no limit', !/no limit/i.test(LABELS.homeEndless))
 
 // ── M416 s3 desktop labels ───────────────────────────────────────────────────
@@ -95,10 +96,26 @@ const live = { paused: false, over: false }, paused = { paused: true, over: fals
 chk('Esc pauses (and resumes) in play', keyAction(K('Escape', 'Escape'), live) === 'pause' && keyAction(K('Escape', 'Escape'), paused) === 'pause')
 chk('Esc does nothing on the end screen', keyAction(K('Escape', 'Escape'), over) === null)
 chk('R restarts, M mutes', keyAction(K('KeyR', 'r'), live) === 'restart' && keyAction(K('KeyM', 'm'), live) === 'mute' && keyAction(K('KeyR', 'r'), over) === 'restart')
-chk('Space fires the Surge in play', keyAction(K('Space', ' '), live) === 'surge')
-chk('Space is left to the focused button when paused / over (no double act)', keyAction(K('Space', ' '), paused) === null && keyAction(K('Space', ' '), over) === null)
+chk('s8: Space no longer acts (the Surge fires itself)', keyAction(K('Space', ' '), live) === null && keyAction(K('Space', ' '), paused) === null && keyAction(K('Space', ' '), over) === null)
+chk('s8: keys hint no longer offers Space Surge', !/space/i.test(LABELS.keysHint))
 chk('Ctrl+R / Cmd+R stay the browser reload', keyAction(K('KeyR', 'r', { ctrlKey: true }), live) === null && keyAction(K('KeyR', 'r', { metaKey: true }), live) === null)
 chk('held keys do not repeat-act', keyAction(K('KeyM', 'm', { repeat: true }), live) === null)
+
+// ── M416 s8: the score meter counter + combo heat ───────────────────────────
+for (const [n, want] of [[0, '0'], [950, '950'], [999, '999'], [1000, '1k'], [1200, '1.2k'], [1250, '1.2k'], [1999, '1.9k'], [9999, '9.9k'],
+  [12000, '12k'], [12999, '12k'], [999999, '999k'], [1_000_000, '1M'], [1_250_000, '1.2M'], [12_400_000, '12M'], [-5, '0'], [950.7, '950']] as const)
+  chk(`abbrev(${n}) = ${want}`, abbrev(n) === want, abbrev(n))
+chk('abbrev never rounds up past the score', abbrev(1999) !== '2k' && abbrev(999_999) !== '1M')
+chk('meter fill: 0 at from, 100 at to, clamped', meterPct(100, 100, 300) === 0 && meterPct(200, 100, 300) === 50 && meterPct(900, 100, 300) === 100 && meterPct(0, 100, 300) === 0)
+chk('heat shows 4 visible steps', HEAT_STEPS === 4 && heatStep(0) === 0 && heatStep(HEAT_MAX / 4 - 1) === 0 && heatStep(HEAT_MAX / 4) === 1 && heatStep(HEAT_MAX * 0.75) === 3 && heatStep(HEAT_MAX) === 4)
+chk('heat step is monotone', Array.from({ length: HEAT_MAX + 1 }, (_, h) => heatStep(h)).every((v, i, a) => i === 0 || v >= a[i - 1]))
+chk('heat holds inside the follow-up window', decayHeat(30, HEAT_HOLD_MS - 1, 1000) === 30)
+chk('heat fades after the window, never below 0', decayHeat(30, HEAT_HOLD_MS, 1000) < 30 && decayHeat(5, HEAT_HOLD_MS + 9000, 9000) === 0)
+{ // a full meter left alone drains in a few seconds (one visible step a second or so)
+  let h = HEAT_MAX, t = HEAT_HOLD_MS; while (h > 0 && t < 60000) { h = decayHeat(h, t, 100); t += 100 }
+  chk('a full meter fades out within ~4-8 s after the hold', t - HEAT_HOLD_MS >= 3000 && t - HEAT_HOLD_MS <= 8000, `${t - HEAT_HOLD_MS} ms`)
+}
+chk('heat gain = orbs cleared in the step', heatGain({ colorCounts: [3, 0, 4, 0, 0, 0] }) === 7)
 
 console.log(`feel: ${ok} ok, ${bad} failed`)
 if (bad) process.exit(1)
