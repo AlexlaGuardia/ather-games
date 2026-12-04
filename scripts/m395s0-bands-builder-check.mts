@@ -59,6 +59,10 @@ try {
   await sleep(1500)
   await p.screenshot({ path: `${out}/builder-b-bands-2d.png` })
   const ov = await p.$('[data-testid="overview-wrap"]'); if (ov) await ov.screenshot({ path: `${out}/builder-b-overview-topdown.png` })
+  // a big top-down for the look: the same overview, its box widened in place (display only; the band layer is vector)
+  await p.evaluate(() => { const w = document.querySelector<HTMLElement>('[data-testid="overview-wrap"]'); if (!w) return; Object.assign(w.style, { position: 'fixed', left: '0', top: '0', width: '1260px', zIndex: '9999', background: '#0b0f1a', padding: '10px' }); const box = w.children[1] as HTMLElement; if (box) box.style.maxWidth = '1240px' })
+  await sleep(800)
+  const big = await p.$('[data-testid="overview-wrap"]'); if (big) await big.screenshot({ path: `${out}/builder-b-overview-topdown-big.png` })
   await p.close()
   // C
   p = await open('map=wilds&bands=1')
