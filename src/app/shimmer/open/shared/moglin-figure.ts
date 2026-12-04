@@ -56,6 +56,11 @@ const BOOTFOOT = (() => { const g = new THREE.SphereGeometry(1, 10, 8), P = g.at
   for (let k = 0; k < P.count; k++) if (P.getY(k) < -0.15) P.setY(k, -0.15)
   g.computeVertexNormals(); return g })()
 const ball = (m: Mould, color: string, pos: V3, scale: V3, rot?: V3, ink = true) => m.add(BALL, color, pos, scale, rot, ink)
+/** a unit box for the planks, the stone, the board (Mould.add clones what it is given, so one shared box serves every figure) */
+const BOX1 = new THREE.BoxGeometry(1, 1, 1)
+/** a ring / a smooth cord through points: built once per figure build, merged by Mould (never drawn as itself) */
+function ringGeo(r: number, t: number, rs: number, ts: number) { return new THREE.TorusGeometry(r, t, rs, ts) }
+function cordGeo(pts: THREE.Vector3[], seg: number, r: number, rs: number) { return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), seg, r, rs) }
 
 // ── the head: one surface S(yaw, lat) the mask, eyes, nose and mouth are laid on ────────────────────────────────────────────
 const RX = 0.285, RY = 0.222, RZ = 0.225, HC = 0.228
@@ -87,7 +92,7 @@ function maskGeo() {
   for (let u = 0; u < U; u++) for (let v = 0; v < V; v++) { const A = u * (V + 1) + v, B = A + V + 1; i.push(A, B, A + 1, B, B + 1, A + 1) }
   const g = buf(p, i); g.computeVertexNormals(); return g
 }
-const line = (pts: readonly (readonly [number, number])[], r: number, lift = 0.005, seg = 6) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([a, b]) => new THREE.Vector3(...S(a, b, lift)))), seg, r, 4)
+function line(pts: readonly (readonly [number, number])[], r: number, lift = 0.005, seg = 6) { return cordGeo(pts.map(([a, b]) => new THREE.Vector3(...S(a, b, lift))), seg, r, 4) }
 /** a lock of fur: root at `at`, its tip along `dir` */
 function lock(m: Mould, color: string, at: V3, dir: V3, len: number, w: number, ink = true) {
   const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...dir).normalize()))
@@ -147,7 +152,7 @@ const at = (P: Prof, a: number, y: number, d = 0): V3 => { const r = radAt(P, y)
 function cloth(m: Mould, pr: Prof, color: string, a0 = 0, a1 = Math.PI * 2) {
   const loop: Prof = [...pr, ...[...pr].reverse().map(([r, y]) => [r - 0.012, y] as const), pr[0]]
   m.add(turn(loop, a0, a1, 18), color, [0, 0, 0], [1, 1, ZS])
-  if (a1 - a0 < 6.2) for (const a of [a0, a1]) m.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pr.map(([r, y]) => new THREE.Vector3(Math.sin(a) * (r - 0.006), y, Math.cos(a) * (r - 0.006) * ZS))), 6, 0.008, 4), color)   // its turned edge
+  if (a1 - a0 < 6.2) for (const a of [a0, a1]) m.add(cordGeo(pr.map(([r, y]) => new THREE.Vector3(Math.sin(a) * (r - 0.006), y, Math.cos(a) * (r - 0.006) * ZS)), 6, 0.008, 4), color)   // its turned edge
 }
 /** a row of stitches at height y */
 function stitch(m: Mould, pr: Prof, y: number, color: string, a0: number, a1: number, n: number) { for (let k = 0; k < n; k++) { const a = a0 + (k + 0.5) / n * (a1 - a0), p = at(pr, a, y, 0.001); m.add(NUB, color, p, [0.0075, 0.0022, 0.003], [0, a, 0], false) } }
@@ -188,12 +193,12 @@ const DRESS: Record<MoglinLook, Look> = {
     for (const s of [-1, 1]) { strap(m, C.cloth, s, 0.02, P, 0.335, 0.33); toggle(m, C.toggle, at(P, s * 0.56, 0.335, 0.03)) }
     m.add(band(grow(P, 1, 0.014), ZS, () => 0.212, 0.036, 0.012, 20), C.belt)
     const k = at(P, 0.16, 0.212, 0.034)
-    for (const [dx, dy, r] of [[-0.024, 0.006, 0.5], [0.022, 0.004, -0.5]] as const) m.add(new THREE.TorusGeometry(0.022, 0.008, 5, 10), C.cord, [k[0] + dx, k[1] + dy, k[2]], [1.25, 0.8, 1], [0, 0.15, r])
+    for (const [dx, dy, r] of [[-0.024, 0.006, 0.5], [0.022, 0.004, -0.5]] as const) m.add(ringGeo(0.022, 0.008, 5, 10), C.cord, [k[0] + dx, k[1] + dy, k[2]], [1.25, 0.8, 1], [0, 0.15, r])
     ball(m, C.cord, k, [0.016, 0.016, 0.014]); tassel(m, C.cord, [k[0] + 0.004, k[1], k[2] + 0.004], 0.06, 0.05); tassel(m, C.cord, [k[0] + 0.036, k[1], k[2]], 0.048, -0.1)
     // the planks: three square boards, stacked flat
     for (let q = 0; q < 3; q++) {
       const y = 0.283 + q * 0.026, z = 0.228, ry = [0.06, -0.12, 0.16][q]
-      m.add(new THREE.BoxGeometry(1, 1, 1), q === 1 ? C.plankEdge : C.plank, [0, y, z], [0.195, 0.022, 0.185], [0.04, ry, 0])
+      m.add(BOX1, q === 1 ? C.plankEdge : C.plank, [0, y, z], [0.195, 0.022, 0.185], [0.04, ry, 0])
       if (q === 2) for (const gx of [-0.05, 0.015, 0.065]) m.add(NUB, C.plankEdge, [gx, y + 0.0115, z], [0.0025, 0.001, 0.078], [0.04, ry, 0], false)
     }
   } },
@@ -205,12 +210,12 @@ const DRESS: Record<MoglinLook, Look> = {
     m.add(band(grow(P, 1, 0.014), ZS, () => 0.212, 0.032, 0.012, 20), C.belt)
     // the sling: right shoulder (-x) to the left hip behind, so it goes round the back half only
     const q: V3[] = [[-0.1, 0.375, 0.07], [-0.11, 0.405, 0.0], [-0.06, 0.36, -0.115], [0.06, 0.28, -0.175], [0.15, 0.22, -0.145], [0.2, 0.205, -0.06]]
-    m.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(q.map(v => new THREE.Vector3(...v))), 12, 0.014, 5), C.belt)
+    m.add(cordGeo(q.map(v => new THREE.Vector3(...v)), 12, 0.014, 5), C.belt)
     const h = at(P, -1.1, 0.185, 0.045)   // the coil at his right hip
-    for (const [dy, r, rx] of [[0, 0.046, 0.2], [0.014, 0.04, -0.15], [-0.016, 0.05, 0.4]] as const) m.add(new THREE.TorusGeometry(r, 0.0095, 5, 12), C.belt, [h[0], h[1] + dy, h[2]], [1, 0.55, 1], [rx, -0.9, 0.2])
+    for (const [dy, r, rx] of [[0, 0.046, 0.2], [0.014, 0.04, -0.15], [-0.016, 0.05, 0.4]] as const) m.add(ringGeo(r, 0.0095, 5, 12), C.belt, [h[0], h[1] + dy, h[2]], [1, 0.55, 1], [rx, -0.9, 0.2])
     m.add(tube([[0.011, 0], [0.013, 0.07]], 6), C.belt, [h[0] + 0.01, h[1] - 0.095, h[2] + 0.025], [1, 1, 1], [0, 0, 0.12])
     const p = at(SK, -0.62, 0.15, 0.004); m.add(ROUND, C.cloth, p, [0.05, 0.036, 0.008], [-0.15, -0.62, 0])   // the pocket
-    m.add(new THREE.BoxGeometry(1, 1, 1), C.stone, [0, 0.262, 0.242], [0.185, 0.18, 0.062], [-0.08, 0, 0])
+    m.add(BOX1, C.stone, [0, 0.262, 0.242], [0.185, 0.18, 0.062], [-0.08, 0, 0])
   } },
   // a short open vest, a jar in its pocket, a cord belt of corked clay jars
   yarrow: { wide: 0.96, stride: 1, holds: null, dress: (m, P) => {
@@ -256,23 +261,23 @@ const DRESS: Record<MoglinLook, Look> = {
     const CAPE: Prof = [[0.176, 0.222], [0.172, 0.262], [0.15, 0.318], [0.118, 0.366], [0.094, 0.402]]
     const shawl = (pr: Prof, color: string, ink = true) => { const loop: Prof = [...pr, ...[...pr].reverse().map(([r, y]) => [r - 0.012, y] as const), pr[0]]; m.add(turn(loop, G, Math.PI * 2 - G, 18), color, [0, 0, 0], [1.2, 1, 0.98], [0, 0, 0], ink) }
     shawl(CAPE, C.cloth)
-    for (const a of [G, Math.PI * 2 - G]) m.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(CAPE.map(([r, y]) => new THREE.Vector3(Math.sin(a) * (r - 0.006) * 1.2, y, Math.cos(a) * (r - 0.006) * 0.98))), 6, 0.009, 4), C.cloth)
-    for (let k = 0; k < 5; k++) { const a = Math.PI + (k - 2) * 0.42; m.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.105, 0.39], [0.14, 0.34], [0.171, 0.275], [0.177, 0.23]].map(([r, y]) => new THREE.Vector3(Math.sin(a) * (r + 0.001) * 1.2, y, Math.cos(a) * (r + 0.001) * 0.98))), 6, 0.004, 3), C.clothDark, undefined, undefined, undefined, false) }   // its folds
+    for (const a of [G, Math.PI * 2 - G]) m.add(cordGeo(CAPE.map(([r, y]) => new THREE.Vector3(Math.sin(a) * (r - 0.006) * 1.2, y, Math.cos(a) * (r - 0.006) * 0.98)), 6, 0.009, 4), C.cloth)
+    for (let k = 0; k < 5; k++) { const a = Math.PI + (k - 2) * 0.42; m.add(cordGeo([[0.105, 0.39], [0.14, 0.34], [0.171, 0.275], [0.177, 0.23]].map(([r, y]) => new THREE.Vector3(Math.sin(a) * (r + 0.001) * 1.2, y, Math.cos(a) * (r + 0.001) * 0.98)), 6, 0.004, 3), C.clothDark, undefined, undefined, undefined, false) }   // its folds
     m.add(band(grow(P, 1, 0.016), ZS, a => 0.396 - 0.014 * Math.cos(a), 0.044, 0.02, 20), C.cloth)   // the roll at her neck
     const kz = at(P, 0, 0.375, 0.046)[2]
-    ball(m, C.cloth, [0, 0.374, kz], [0.022, 0.02, 0.018]); m.add(new THREE.TorusGeometry(0.011, 0.004, 4, 8), C.clothDark, [0, 0.374, kz + 0.016], [1, 1, 1], [0, 0, 0], false)
+    ball(m, C.cloth, [0, 0.374, kz], [0.022, 0.02, 0.018]); m.add(ringGeo(0.011, 0.004, 4, 8), C.clothDark, [0, 0.374, kz + 0.016], [1, 1, 1], [0, 0, 0], false)
     for (const s of [-1, 1]) m.add(ROUND, C.cloth, [s * 0.018, 0.338, kz - 0.004], [0.014, 0.03, 0.008], [0.1, 0, s * 0.35])
     // the satchel at her right hip (-x), its strap over that shoulder
     const b = at(P, -1.5, 0.19, 0.062), yaw = -1.5
     m.add(ROUND, C.leather, b, [0.062, 0.052, 0.03], [0, yaw, 0.05])
     m.add(ROUND, C.leatherDark, [b[0] + Math.sin(yaw) * 0.022, b[1] + 0.022, b[2] + Math.cos(yaw) * 0.022], [0.066, 0.032, 0.016], [0, yaw, 0.05])
     const tg: V3 = [b[0] + Math.sin(yaw) * 0.04, b[1] - 0.002, b[2] + Math.cos(yaw) * 0.04]
-    m.add(tube([[0.006, -0.018], [0.008, 0], [0.006, 0.018]], 6), C.toggle, tg, [1, 1, 1], [Math.PI / 2, 0, 0.2]); m.add(new THREE.TorusGeometry(0.012, 0.0035, 4, 8), C.leatherDark, tg, [1, 1.3, 1], [0, yaw, 0], false)
+    m.add(tube([[0.006, -0.018], [0.008, 0], [0.006, 0.018]], 6), C.toggle, tg, [1, 1, 1], [Math.PI / 2, 0, 0.2]); m.add(ringGeo(0.012, 0.0035, 4, 8), C.leatherDark, tg, [1, 1.3, 1], [0, yaw, 0], false)
     const q: V3[] = [[b[0] + 0.012, b[1] + 0.045, b[2] + 0.05], [-0.186, 0.33, 0.07], [-0.152, 0.398, 0.012], [-0.17, 0.34, -0.085], [b[0] + 0.012, b[1] + 0.045, b[2] - 0.05]]
-    m.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(q.map(v => new THREE.Vector3(...v))), 12, 0.011, 5), C.leather, undefined, [1, 1, 1])
+    m.add(cordGeo(q.map(v => new THREE.Vector3(...v)), 12, 0.011, 5), C.leather, undefined, [1, 1, 1])
     // the tally board: a grid on its top half, three lines under it
     const T0: V3 = [0, 0.255, 0.186], rx = -0.13, R = new THREE.Matrix4().makeRotationX(rx)
-    m.add(new THREE.BoxGeometry(1, 1, 1), C.board, T0, [0.132, 0.2, 0.014], [rx, 0, 0])
+    m.add(BOX1, C.board, T0, [0.132, 0.2, 0.014], [rx, 0, 0])
     const on = (x: number, y: number, w: number, h: number) => { const v = new THREE.Vector3(x, y, 0.0076).applyMatrix4(R); m.add(NUB, C.mark, [T0[0] + v.x, T0[1] + v.y, T0[2] + v.z], [w, h, 0.0006], [rx, 0, 0], false) }
     for (let k = 0; k < 5; k++) { on(-0.04 + k * 0.02, 0.042, 0.0013, 0.04); on(0, 0.002 + k * 0.02, 0.041, 0.0013) }
     for (const [y, w] of [[-0.036, 0.038], [-0.054, 0.03], [-0.072, 0.038]] as const) on(0, y, w, 0.0011)
