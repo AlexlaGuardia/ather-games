@@ -267,6 +267,14 @@ export default function MananaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // every view switch starts unscrolled (M416 s4 bug: Alex's phone showed Story level 2's board shifted
+  // right after clearing level 1). The three views share ONE root node (React reuses the .gx-chrome div),
+  // so a sideways offset picked up on the trail or during the win fanfare would carry into the next board.
+  useLayoutEffect(() => {
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0)
+    document.querySelectorAll<HTMLElement>('.gx-chrome').forEach((el) => { if (el.scrollLeft) el.scrollLeft = 0; if (el.scrollTop) el.scrollTop = 0 })
+  }, [view])
+
   // size the board to the largest square that fits its slot (width AND height) —
   // pure-CSS aspect/cqmin can't read a flex-grown height reliably, so measure it.
   useEffect(() => {

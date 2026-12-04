@@ -113,7 +113,8 @@ export default function Roadmap({ current, onPlay, onHome, advancedFrom }: Roadm
         <div className="text-right text-xs text-slate-300/70 tabular-nums shrink-0">Lv {Math.min(current + 1, LEVELS.length)}<span className="text-slate-500"> / {LEVELS.length}</span></div>
       </div>
 
-      <div ref={scrollRef} data-trail-scroll className="relative flex-1 overflow-y-auto">
+      {/* overflow-x clipped: the zone glows run ~4 px past a phone edge and made the trail pannable sideways (M416 s4 bug) */}
+      <div ref={scrollRef} data-trail-scroll className="relative flex-1 overflow-y-auto overflow-x-hidden">
         <div ref={colRef} data-trail-col className="relative mx-auto" style={{ height, maxWidth: desk ? DESK_COL_W : 460 }}>
           {/* per-region ambient glow — the atmosphere of each canon place */}
           {w > 0 && BANDS.map((b) => {
