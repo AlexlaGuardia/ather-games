@@ -1081,7 +1081,7 @@ export default function MananaPage() {
       <ul className="flex flex-col gap-2.5 text-[13px] text-slate-300">
         {LABELS.legend.map((it) => (
           <li key={it.text} className="flex items-center gap-3">
-            <span className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full" style={{ background: 'radial-gradient(circle at 35% 30%,#ffe6a8,#c9892c)' }}>
+            <span className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full overflow-hidden" style={{ background: 'radial-gradient(circle at 35% 30%,#ffe6a8,#c9892c)' }}>
               {(it.icon === 'surge' || it.icon === 'prism' || it.icon === 'star') && <SpecialMark icon={it.icon} light="#ffe6a8" />}
               {it.icon === 'drag' && <span className="text-[#5a3d10] text-[13px] font-black leading-none">⇄</span>}
               {it.icon === 'combo' && <span className="text-[#5a3d10] text-[12px] font-black leading-none">++</span>}
