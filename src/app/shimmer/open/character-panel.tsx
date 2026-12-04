@@ -26,6 +26,7 @@ import { useBirth } from './birth-gate'
 import { RUNES, ELEMENTS } from '../play3d/birth/runes.data'
 import { RuneMark } from '../play3d/birth/RuneMark'
 import { CompanionSlot } from './companion-slot'
+import { KeysSlot } from './keys-slot'   // BETA M422: worn courser keys
 import { moveCardLine } from './shared/move-cards'
 import { KeepersSection } from './keepers-section'
 import { castMoves } from './shared/casting'
@@ -307,6 +308,7 @@ export function CharacterBody() {
         </div>
         {l.primary && <GunStats id={l.primary} />}
         {l.secondary && <GunStats id={l.secondary} />}
+        <div className="mt-2"><KeysSlot /></div>
       </Section>
       <Section id="vessels" title="Vessels">
         <div className="grid gap-2 sm:grid-cols-2">

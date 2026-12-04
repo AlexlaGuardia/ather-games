@@ -36,6 +36,8 @@ export interface Loadout {
   lent?: string[]
   /** M81 s2: what each gun is fitted with, by gun id (shared/gun-fit.ts). Absent = the gun's default fitting. Sigils join here (M93). */
   fit?: Record<string, { sight?: string; owned?: string[]; sigil?: string[] }>   // owned = sights BOUGHT for this gun (M81 s3); sigil = rune ids cut by Idris, in order (M93 s3, business/idris.ts)
+  /** BETA M422: the courser keys WORN (a bag item id, shared/courser-keys.ts): the courser they open is the one that comes to the keeper. Absent/null = none worn */
+  keys?: string | null
 }
 
 /** A Slate's HOME slot: where a gun lands by itself when it is bought or handed over into an empty slot (the sidearm the

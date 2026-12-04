@@ -11,10 +11,14 @@
 import type { Region } from '../region'
 import { hudSay } from '../shared/game-hud'
 import { getSpine, putSpine, setSpineSpot, setSpineRunning, spineSpot } from '../shared/spine-store'
-import { arriveStation, canDrive, grantCourser, lateCourser, parkCourser, type CourserSpot } from '../shared/spine'
+import { arriveStation, canDrive, grantCourser, lateCourser, parkCourser, summonCourser, type CourserSpot } from '../shared/spine'
 import { COURSER_KEYS, T8_COURSER } from '../shared/spine-yard-lines'
 import { countOf } from '../shared/inventory'
 import { getInv } from '../shared/bag'
+import { getLoadout } from '../shared/loadout'
+import { wornKeys, courserOfKeys, besideKeeper } from '../shared/courser-keys'   // BETA M422: worn keys pick the courser
+import { getFleet, setFleet } from '../shared/fleet'
+import { pickCourser } from '../business/courser-lot'
 import { shipyardSites, KAEL_SHIPYARD } from '../business/shipyards'
 import { plotToWorld, PLOT } from '../business/shipyard-plots'
 
@@ -23,8 +27,26 @@ import { plotToWorld, PLOT } from '../business/shipyard-plots'
 export const DRIVE_HINT = 'W / S drive · A D steer · Space handbrake · E get out'
 
 export const hasCourserKeys = () => countOf(getInv(), COURSER_KEYS) > 0
-/** may E put the keeper at the wheel now? (off the spine: always) */
-export const spineMayDrive = () => canDrive(getSpine(), hasCourserKeys())
+/** BETA M422: the keys the keeper WEARS (Character › Keys), null = none (keys only in the bag do not count) */
+export const keysWorn = () => wornKeys(getLoadout(), getInv())
+/** may E put the keeper at the wheel now? (off the spine: always). M422: on the spine only with the keys WORN */
+export const spineMayDrive = () => canDrive(getSpine(), keysWorn() !== null)
+/** the HUD line when the keys are in the pack but not worn (functional build label, @lark) */
+export const WEAR_KEYS_HINT = 'Wear the Courser keys: P · Character · Keys'
+/** the worn keys' courser is the one driven (when the fleet owns it) */
+function driveWorn(k: string) { const id = courserOfKeys(k), f = id ? pickCourser(getFleet(), id) : null; if (f && f.active !== getFleet().active) setFleet(f) }
+
+/** BETA M422: where the courser stands when the continent loads on the spine. Keys worn: it came with her (it stays where the load put
+ *  it, by the keeper, and that spot is saved as hers). None worn: it waits parked (where she last left it, else outside Kael's yard
+ *  gate) and does NOT come to her: the act-1 newborn at the Station sees no courser there. Off the spine / spine done: untouched. */
+export function courserAtLoad(R: Region, car: CourserSpot, place: (x: number, z: number, yaw: number) => void) {
+  const s = getSpine(); if (!s || s.done) return
+  const k = keysWorn()
+  if (k) { driveWorn(k); const n = summonCourser(s, car); if (n !== s) putSpine(n); return }
+  const at = ownCourserSpot(R, spineSpot('veyra'))
+  if (at && Math.hypot(at.x - car.x, at.z - car.z) > 1) place(at.x, at.z, at.yaw)
+}
+
 
 /** where Kael's Courser waits in act 3: on the ground 12 m out from his yard's gate (past the landing + ramps), facing the Station */
 export function kaelCourserSpot(R: Region, toward: { x: number; z: number } | null): { x: number; z: number; yaw: number } | null {
@@ -52,11 +74,21 @@ let wheelNoted: boolean | null = null
 export function courserWheelWas(): boolean { try { return sessionStorage.getItem(WHEEL_KEY) === '1' } catch { return false } }
 function noteWheel(on: boolean) { if (wheelNoted === on) return; wheelNoted = on; try { sessionStorage.setItem(WHEEL_KEY, on ? '1' : '0') } catch { /* private mode */ } }
 
-export interface CourserEnv { R: Region; onFoot: boolean; reach: boolean; car: { x: number; z: number; speed: number; yaw: number }; place: (x: number, z: number, yaw: number) => void }
-const once = { placed: false, prompt: false, hint: false, wasFoot: true }
+export interface CourserEnv { R: Region; onFoot: boolean; reach: boolean; car: { x: number; z: number; speed: number; yaw: number }; place: (x: number, z: number, yaw: number) => void; /** M422: the walker on foot (null = at the wheel) */ foot?: { x: number; z: number; yaw: number } | null }
+const once = { placed: false, prompt: false, hint: false, wasFoot: true, wear: false, keys: undefined as string | null | undefined }
+/** BETA M422: keys PUT ON while on foot (any act, the spine): that courser comes to the keeper, beside her, and is hers there */
+function keysTick(e: CourserEnv) {
+  const s = getSpine(); if (!s || s.done) return
+  const k = keysWorn(), was = once.keys; once.keys = k
+  if (was === undefined || k === was || !k || !e.onFoot || !e.foot) return
+  driveWorn(k)
+  const at = besideKeeper(e.foot); e.place(at.x, at.z, at.yaw)
+  putSpine(summonCourser(s, at)); once.placed = true
+}
 /** the act-3 beat, called from the Driver's HUD tick (~8/s) */
 export function courserTick(e: CourserEnv) {
   courserLate(e.R)   // s3c (acts 4+ only; a no-op once she owns one)
+  keysTick(e)   // M422: wearing keys calls the courser
   const s = getSpine()
   if (!s || s.act !== 3 || s.drove) return
   const desk = spineSpot('veyra')
@@ -73,6 +105,7 @@ export function courserTick(e: CourserEnv) {
   if (e.onFoot && !once.wasFoot) { const n = parkCourser(s, { x: e.car.x, z: e.car.z, yaw: e.car.yaw }); if (n !== s) putSpine(n) }   // s3b: got out = parked
   once.wasFoot = e.onFoot
   if (e.onFoot && e.reach && hasCourserKeys() && !once.prompt) { once.prompt = true; hudSay(T8_COURSER, 'caption') }
+  else if (e.onFoot && e.reach && once.prompt && !once.wear && hasCourserKeys() && !keysWorn()) { once.wear = true; hudSay(WEAR_KEYS_HINT, 'item') }   // M422: in the pack is not worn
   if (!e.onFoot && !once.hint) { once.hint = true; hudSay(DRIVE_HINT, 'item') }
   if (!e.onFoot && desk && e.car.speed < 4) {
     const n = arriveStation(s, true, Math.hypot(e.car.x - desk.x, e.car.z - desk.z))

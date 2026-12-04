@@ -148,6 +148,13 @@ export const grantCourser = (s: Spine, at: CourserSpot): Spine => (s.act < 3 || 
 /** M402 s3c: a keeper past act 3 with no courser of her own (an ?spinejump past act 3, or a save from before s3b) is granted it
  *  at the act-3 spot `at` (Kael's yard gate), once. The SAME spine otherwise (acts 1-3: act 3 grants it itself; the spine finished) */
 export const lateCourser = (s: Spine, at: CourserSpot): Spine => (s.done || s.act < 4 || s.courser ? s : grantCourser(s, at))
+/** BETA M422 (Alex 12-04): the keeper WORE the keys (the Character tab's Keys slot) and her courser came to her: it is hers and stands
+ *  at `at` (beside her). Any act once the keys are hers (the act 2 mailbox); the SAME spine when it is already there. */
+export function summonCourser(s: Spine, at: CourserSpot): Spine {
+  const c = s.courser
+  if (c && Math.hypot(at.x - c.x, at.z - c.z) < 0.5 && Math.abs(at.yaw - c.yaw) < 0.05) return s
+  return { ...s, courser: { x: at.x, z: at.z, yaw: at.yaw } }
+}
 /** M402 s3b: the keeper got out: her courser now stands at `at`. Only once she owns one; the SAME spine when it barely moved (< 0.5 m) */
 export function parkCourser(s: Spine, at: CourserSpot): Spine {
   const c = s.courser

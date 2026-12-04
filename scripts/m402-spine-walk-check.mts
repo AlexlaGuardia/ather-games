@@ -109,6 +109,9 @@ try {
     }
   }
   await handoff('act 1 (newborn at the Station)', 1, 'veyra', true, [], true)
+  // M422 (Alex 12-04): no courser at the Station for the newborn: it waits parked at Kael's yard (> 1 km out)
+  { const st = await p.evaluate(() => (window as any).__spine.spot('veyra')), c = await p.evaluate(() => (window as any).__drive.state())
+    ok(!!st && Math.hypot(c.x - st.x, c.z - st.z) > 1000, `M422: act 1: no courser at the Station (${st ? (Math.hypot(c.x - st.x, c.z - st.z) / 1000).toFixed(2) : '?'} km out)`) }
   // ── act 1, as s1's check (fast run only) ──
   const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
   const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
@@ -223,10 +226,16 @@ try {
   const who = await p.evaluate(() => { let pre = ''; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.spine.v1')) pre = k.slice(0, -'open.spine.v1'.length) }
     const have = localStorage.getItem(pre + 'open.keeper.name.v1'); if (!have) localStorage.setItem(pre + 'open.keeper.name.v1', 'Ash'); return localStorage.getItem(pre + 'open.keeper.name.v1') })
   console.log('  keeper name:', who)
+  // M422 (Alex 12-04): the keys are WORN to drive: P · Character · Keys; wearing them calls the courser to her side
+  await p.keyboard.press('KeyP'); await poll(() => p.evaluate(() => !!document.querySelector('[data-slot-id="keys"]')), 10000)
+  await p.click('[data-slot-id="keys"] > button'); await sleep(400)
+  await p.click('[data-slot-id="keys"] [data-option="courser_keys"]').catch(() => {}); await sleep(400)
+  await p.keyboard.press('KeyP'); await sleep(800)
+  ok(await poll(async () => { const f = await p.evaluate(() => (window as any).__drive.foot()), c = await car(); return Math.hypot(f.px - c.x, f.pz - c.z) < 6 }, 8000), 'M422: keys worn (Character › Keys): the Courser is beside her')
   const c1 = await car()
   // (T8's prompt is once per page and this page already said it at the reload, asserted above: here only stand in reach)
   ok(await standAt(c1.x + 2.2, c1.z, 0, async () => /E · Get in/i.test(await text()), 30000), 'in reach of the Courser again (T8 seen at the reload)')
-  ok(/E · Get in/i.test(await text()), 'with the keys: "E · Get in"')
+  ok(/E · Get in/i.test(await text()), 'with the keys WORN: "E · Get in"')
   // S8D SEAM: the E prompt row and the quest line are STACKED (the prompt drew over the quest line, s8c's e0 shot)
   { // (no named function inside evaluate: tsx's __name helper is not defined in the page)
     const r = await p.evaluate(() => { const q = document.querySelector('[data-hud="objective"]'), e = document.querySelector('[data-hud="prompt"]')
