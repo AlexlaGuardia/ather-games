@@ -841,7 +841,9 @@ export interface RideHud { x: number; z: number; yaw: number; mph: number; frac:
   /** On foot (the courser parked); prompt = the F verb on offer right now, if any. */
   foot?: boolean; prompt?: string | null
   /** M326 RUSH (?rush=1): the meter 0..1, the burst's punch 0..1, and no road under the car */
-  rush?: number; rushOn?: number; off?: boolean }
+  rush?: number; rushOn?: number; off?: boolean
+  /** M402 s2: where the PLAYER stands (the walker on foot, else the car) and the view's heading: quest lines point from here */
+  fx?: number; fz?: number; fyaw?: number }
 // on foot: the walker's own feel numbers (open/hillside/page.tsx), and the get-in/get-out glide
 /** Where the Hallway lets you out when the asked-for door is not yours yet: the 08-12 public landing (gates.md). */
 const LANDING = 'rune-hold'
@@ -860,6 +862,7 @@ function spineTalk(): { lines: readonly CourseLine[]; i: number; end: 'intro' | 
 }
 /** the yard's E verbs as the desktop prompt reads them (place: a tap sets it, holding E turns it; the touch row has its own turn pill) */
 const YARD_PROMPT: Record<NonNullable<DeedYardState['action']>, string> = { 'take out': 'E · Take out', board: 'E · Board', place: 'E · Place · hold E to turn', 'pick up': 'E · Pick up', look: 'E · Change the look' }
+const hudDir = new THREE.Vector3()   // M402 s2: the view's heading for the HUD (scratch)
 const FOOT_FOV = 75, FOOT_FOV_KICK = 8, SENS = 0.0022, SEAT_GLIDE = 0.38
 
 interface DriverCtl { /** M80: another E target holds the key right now (a ferry while driving, the yard / a deed on foot): E leaves the car alone */ eTaken?: () => boolean; tp?: (x: number, z: number, yaw: number) => void; car?: () => { x: number; y: number; z: number; yaw: number; speed: number; foot: boolean } }
@@ -1284,7 +1287,8 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       const reach = loco.current && canEnter(loco.current, c)
       const taken = !!ctl.current.eTaken?.()
       const prompt = taken ? null : onFoot ? (reach ? 'E · Get in' : null) : Math.hypot(c.vx, c.vz) < 1.5 && !c.airborne ? 'E · Get out' : null
-      onHud({ foot: onFoot, prompt, x: c.x, z: c.z, yaw: c.yaw, mph: Math.hypot(fwd, lat) * 2.23694, frac: Math.abs(fwd) / tuneRef.current.top, drift: c.drift || (slipAngle(c) > 0.26 && !c.airborne), air: c.airborne ? c.airT : 0, gearR: fwd < -0.5,
+      camera.getWorldDirection(hudDir)
+      onHud({ fx: focus.current.x, fz: focus.current.z, fyaw: Math.atan2(-hudDir.x, -hudDir.z), foot: onFoot, prompt, x: c.x, z: c.z, yaw: c.yaw, mph: Math.hypot(fwd, lat) * 2.23694, frac: Math.abs(fwd) / tuneRef.current.top, drift: c.drift || (slipAngle(c) > 0.26 && !c.airborne), air: c.airborne ? c.airT : 0, gearR: fwd < -0.5,
         rush: rush.current.meter, rushOn: rushPunch(rush.current, dials), off: offRoad,
         sign, place: near, road: nr.junction && JUNCTION_LABEL[nr.junction.kind] ? `j:${nr.junction.kind}` : nr.d < (nr.road?.width ?? 7) / 2 + 1 ? nr.road!.kind : null })
     }
@@ -1548,8 +1552,9 @@ function ContinentRideGame() {
       const text = spineQuest(spine), t = spineTargetNow(), at = t ? spineSpot(t) : null
       if (!text) return null
       if (!at || at.zone !== 'continent') return { text, km: 0, turn: 0 }
-      let d = Math.atan2(-(at.x - hud.x), -(at.z - hud.z)) - hud.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI
-      return { text, km: Math.hypot(at.x - hud.x, at.z - hud.z) / 1000, turn: -d }
+      const mx = hud.fx ?? hud.x, mz = hud.fz ?? hud.z
+      let d = Math.atan2(-(at.x - mx), -(at.z - mz)) - (hud.fyaw ?? hud.yaw); while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI
+      return { text, km: Math.hypot(at.x - mx, at.z - mz) / 1000, turn: -d }
     }
     if (!a || !R) return null
     const target = R.meta.places.find(p => p.id === (a.loaded ? a.to : a.from)); if (!target) return null
@@ -1558,7 +1563,7 @@ function ContinentRideGame() {
     return { text: a.loaded ? `Deliver ${a.qty} ${GOODS[a.good].name} to ${placeName(a.to)}` : `Load ${a.qty} ${GOODS[a.good].name} at ${placeName(a.from)}`,
       km: Math.hypot(target.x - hud.x, target.z - hud.z) / 1000, turn: -d }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ledger.active, R, hud.x, hud.z, hud.yaw, spine])
+  }, [ledger.active, R, hud.x, hud.z, hud.yaw, hud.fx, hud.fz, hud.fyaw, spine])
   // ── SHELLBACK FERRIES (canon: Shellbacks pull ferries across rivers). Stop at a landing, E, pay the fare, and the
   // ferry carries you to the far landing. The crossing itself is a fade for now: the ferry's look is a brief for later.
   const ctl = useRef<DriverCtl>({})
