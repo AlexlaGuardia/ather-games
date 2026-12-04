@@ -1,0 +1,157 @@
+PASS newborn on the spine is sent to the continent (https://ather.games/shimmer/open/continent)
+PASS [act 1 (newborn at the Station)] spine act 1, target veyra (1 · veyra)
+PASS [act 1 (newborn at the Station)] the one '!' + trail = spine:veyra (spine:veyra)
+PASS [act 1 (newborn at the Station)] no old-tutorial marker beside it (guides ["bang","trail"])
+PASS [act 1 (newborn at the Station)] no old-tutorial quest line (First Steps) competing ([])
+PASS [act 1 (newborn at the Station)] map places open = [] ([])
+PASS [act 1 (newborn at the Station)] 0 page errors so far
+PASS [act 1 (newborn at the Station)] a reload keeps the save (act 1, target veyra)
+PASS act 1: E at the parked Courser does not get in (walked; {"x":314.0271877766694,"z":-1995.484762530341,"y":26.077693602815437,"mode":"foot"})
+PASS act 1: T1 at the desk
+PASS act 1: fast run passes ({"raw":11.65390000000596,"scored":11.7,"missed":0})
+PASS finish label: par shown m:ss (signed label)
+PASS act 2, marker on Kael's yard (yard)
+PASS [act 2 (to the yard)] spine act 2, target yard (2 · yard)
+PASS [act 2 (to the yard)] the one '!' + trail = spine:yard (spine:yard)
+PASS [act 2 (to the yard)] no old-tutorial marker beside it (guides ["bang","trail"])
+PASS [act 2 (to the yard)] no old-tutorial quest line (First Steps) competing ([])
+PASS [act 2 (to the yard)] map places open = [] ([])
+PASS [act 2 (to the yard)] 0 page errors so far
+PASS before the yard: the mailbox is empty
+PASS T5: walking into the yard arrives (spine.arrived)
+PASS T5: "Nobody home. He comes and goes."
+PASS the mailbox has 3: ["spine:kael-rifle","spine:courser-keys","spine:kael-note"]
+PASS marker on the mailbox, quest "Look around the yard." (mailbox)
+PASS in reach of the box
+PASS T6 prompt: "Mailbox. Something's in it."
+PASS E opens the mailbox: 3 entries listed
+PASS Take all: the note opens
+PASS the mailbox panel gave way to the note
+PASS the box is empty
+PASS rifle OWNED + worn as primary, Courser keys in the bag, no rifle in the bag ({"rifle":true,"keys":1})
+PASS Kael's note reads the signed text
+PASS closing the note = read (T7)
+PASS T7 quest, marker on the ship (ship)
+PASS [act 2 (note read: the ship)] spine act 2, target ship (2 · ship)
+PASS [act 2 (note read: the ship)] the one '!' + trail = spine:ship (spine:ship)
+PASS [act 2 (note read: the ship)] no old-tutorial marker beside it (guides ["bang","trail"])
+PASS [act 2 (note read: the ship)] no old-tutorial quest line (First Steps) competing ([])
+PASS [act 2 (note read: the ship)] map places open = [] ([])
+PASS [act 2 (note read: the ship)] 0 page errors so far
+PASS [act 2 (note read: the ship)] a reload keeps the save (act 2, target ship)
+PASS the '!' + trail points at the ship (spine:ship)
+PASS at the outlined ship: in reach
+PASS s2 fix: at the ship the quest line measures from the walker: 5.0 m, reads "here"
+PASS E at the ship (T8) -> act 3
+PASS T8 narration + quest back to Veyra
+PASS act 3: quest + marker on the Courser (courser)
+PASS [act 3 (the Courser)] spine act 3, target courser (3 · courser)
+PASS [act 3 (the Courser)] the one '!' + trail = spine:courser (spine:courser)
+PASS [act 3 (the Courser)] no old-tutorial marker beside it (guides [])
+PASS [act 3 (the Courser)] no old-tutorial quest line (First Steps) competing ([])
+PASS [act 3 (the Courser)] map places open = [] ([])
+PASS [act 3 (the Courser)] 0 page errors so far
+PASS the Courser waits by Kael's yard, 1.38 km from the Station
+PASS the '!' + trail points at the Courser (spine:courser)
+  keeper name: Ash
+PASS T8 prompt by the Courser: "Your Courser. Keys are in your pack."
+PASS with the keys: "E · Get in"
+PASS E: at the wheel (keys in the pack)
+PASS the drive hint shows (driving mini tutorial)
+PASS at the wheel the marker is the Station (station)
+PASS she drives (moved 0.6 m)
+PASS stopped at the Station at the wheel: drove (still act 3)
+PASS marker on Veyra (veyra)
+PASS the map opens (minimap click)
+PASS before T10 Gale Haven is not on the map
+PASS map closed
+PASS T9 at the desk: "Did he say where?"
+PASS T9 scene with the chosen name (Ash)
+PASS the Player answers "No."
+PASS T9: "No. He wouldn't. Not to me."
+PASS T10: Gale Haven, the Sky Port
+PASS T10: the old gate in the square
+PASS T10 scene with the chosen name
+PASS T10 done: the map opens
+PASS "Map updated. Gale Haven."
+PASS Gale Haven uncovered on the map (its shops marked: front:gunshop:gale-haven,front:courseryard:gale-haven)
+PASS spine = act 4 ({"act":4,"drove":true,"galeHaven":true})
+PASS marker on the Rune Hold gate (rune-gate)
+PASS the '!' + trail points at the gate (spine:rune-gate)
+PASS act 4: Veyra's T10 bark
+PASS a reload: still act 4, Gale Haven kept
+PASS [act 4 (continent)] spine act 4, target rune-gate (4 · rune-gate)
+PASS [act 4 (continent)] the one '!' + trail = spine:rune-gate (spine:rune-gate)
+PASS [act 4 (continent)] no old-tutorial marker beside it (guides ["bang","trail"])
+PASS [act 4 (continent)] no old-tutorial quest line (First Steps) competing ([])
+PASS [act 4 (continent)] map places open = [] ([])
+PASS [act 4 (continent)] 0 page errors so far
+PASS the intro card is gone (a key)
+PASS act 4: standing in the Rune Hold gate (in reach)
+PASS the prompt "E · Step through the gate"
+PASS S8 SEAM: the gate prompt is still up 10 s later while the keeper stands in the gate (was an 8 s caption)
+PASS E: through the gate to the Ather page (https://ather.games/shimmer/open/ather?spinegate=1)
+PASS in the Glade (zone glade)
+PASS T11 opens on its own (scene + line 1)
+PASS where bound?
+PASS THE SPLIT: ["Take care.","What is this place?"]
+PASS Take care. -> T13
+PASS [act 4 (Glade, split main)] spine act 4, target greg-gate (4 · greg-gate)
+PASS [act 4 (Glade, split main)] the one '!' + trail = spine:greg-gate (spine:greg-gate)
+PASS [act 4 (Glade, split main)] no old-tutorial marker beside it (guides ["compass","bang","trail"])
+PASS [act 4 (Glade, split main)] no old-tutorial quest line (First Steps) competing ([])
+PASS [act 4 (Glade, split main)] map places open = [] ([])
+PASS [act 4 (Glade, split main)] 0 page errors so far
+PASS [act 4 (Glade, split main)] a reload keeps the save (act 4, target greg-gate)
+PASS bridge: found this keeper's spine key (prefix '')
+PASS bridged: in the Glade (zone glade)
+PASS [act 6 (bridged)] spine act 6, target greg (6 · greg)
+PASS [act 6 (bridged)] the one '!' + trail = spine:greg (spine:greg)
+PASS [act 6 (bridged)] no old-tutorial marker beside it (guides ["compass","bang","trail"])
+PASS [act 6 (bridged)] no old-tutorial quest line (First Steps) competing ([])
+PASS [act 6 (bridged)] map places open = ["brightstead"] (["brightstead"])
+PASS [act 6 (bridged)] 0 page errors so far
+PASS [act 6 (bridged)] a reload keeps the save (act 6, target greg)
+PASS act 6: back.1-2 (act 5's), fold.1-3, gift.1-4, table.1 word for word (You did it.  | Now then. I  | A corner of  | Ground costs | Grow what yo | A few draugh | And this. Bi | And the basi | Desk first,  | That is your)
+PASS the seed pick panel
+PASS act 6: told, the marker on the planning table (table)
+PASS home (zone plot)
+PASS [act 6 (the garden: table)] spine act 6, target table (6 · table)
+PASS [act 6 (the garden: table)] the one '!' + trail = spine:table (spine:table)
+PASS [act 6 (the garden: table)] no old-tutorial marker beside it (guides ["compass","bang","trail"])
+PASS [act 6 (the garden: table)] no old-tutorial quest line (First Steps) competing ([])
+PASS [act 6 (the garden: table)] map places open = ["brightstead"] (["brightstead"])
+PASS [act 6 (the garden: table)] 0 page errors so far
+PASS the marker -> the tablet (tablet)
+PASS the marker -> the planters (planters)
+PASS all three pieces reached: act 7
+PASS act 7 opens (keeper at play): "Map updated. Lingston." on the HUD
+PASS [act 7 (the plot)] spine act 7, target atc (7 · atc)
+PASS [act 7 (the plot)] no old-tutorial marker beside it (guides [])
+PASS [act 7 (the plot)] no old-tutorial quest line (First Steps) competing ([])
+PASS [act 7 (the plot)] map places open = ["brightstead","friends","lingston"] (["brightstead","friends","lingston"])
+PASS [act 7 (the plot)] 0 page errors so far
+PASS at load: act 7 re-opens friends + Lingston
+PASS S8 SEAM: 14 s after load, no input yet: "Map updated. Lingston." + the quest line still up
+PASS after the keeper clicks in: the line is still there to read
+PASS then it fades on its own ttl
+PASS the map: a Lingston stop
+PASS the Lingston stop: into the Wilds (zone wilds)
+PASS [act 7 (Lingston)] spine act 7, target atc (7 · atc)
+PASS [act 7 (Lingston)] the one '!' + trail = spine:atc (spine:atc)
+PASS [act 7 (Lingston)] no old-tutorial marker beside it (guides ["compass","bang","trail"])
+PASS [act 7 (Lingston)] no old-tutorial quest line (First Steps) competing ([])
+PASS [act 7 (Lingston)] map places open = ["brightstead","friends","lingston"] (["brightstead","friends","lingston"])
+PASS [act 7 (Lingston)] 0 page errors so far
+PASS standing at Wend: "E · Wend"
+PASS wend.t7.greet.1-3 word for word
+PASS "Current offers"
+PASS the Exchange opens
+PASS THE SPINE IS FINISHED, no marker ({"v":1,"act":7,"done":true,"intro":true,"runs":1,"best":11.7)
+PASS finished: no spine beat left on the guide (null)
+PASS a reload: the spine stays finished
+PASS 0 page errors over the whole walk
+ALL PASS
+EDESK_RUN=m402-spine-walk-check-world-1204-034550-2286486
+EDESK_EXIT=0
+rc=0
