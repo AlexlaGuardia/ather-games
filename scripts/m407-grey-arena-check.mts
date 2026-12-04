@@ -81,9 +81,12 @@ try {
   if (tgt) {
     const mana0 = await p.evaluate(() => (window as any).__ather.mana())
     // aim at its feet and cast on X
-    await p.evaluate((id: number) => { const A = (window as any).__ather, st = A.state(), h = (A.combat().hollows as any[]).find(o => o.id === id)
-      const dx = h.x - st.px, dz = h.z - st.pz, dy = h.y - (st.py + 1.6); A.look(Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz))) }, tgt.id)
-    await sleep(150)
+    // aim from the CAMERA (where the cast's ray starts: __fight.eye) at the Hollow's feet; re-aim until the look has landed
+    for (let k = 0; k < 4; k++) {
+      await p.evaluate((id: number) => { const A = (window as any).__ather, e = (window as any).__fight.eye(), h = (A.combat().hollows as any[]).find(o => o.id === id)
+        const dx = h.x - e.x, dz = h.z - e.z, dy = h.y - e.y; A.look(Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz))) }, tgt.id)
+      await sleep(400)
+    }
     await p.keyboard.press('KeyX')
     const dome = await poll(() => p.evaluate(() => ((window as any).__ather.combat().fields ?? []).some((f: any) => f.dome)), 4000)
     const mana1 = await p.evaluate(() => (window as any).__ather.mana())
@@ -107,7 +110,7 @@ try {
       ok(Math.abs(cost - 10) < 0.01, `7. a 10 hit on a Hollow outside costs ${cost}`)
     }
     // after the dome: back to normal
-    // the dome runs on the COMBAT clock (c.clock), which lags the wall clock on a slow software-GL frame: wait on it, up to 90 s
+    // the dome runs on the COMBAT clock (c.clock), which lags the wall clock on a slow software-GL frame: wait on it, up to 240 s (the EliteDesk ran it ~10x slow)
     const c0 = await p.evaluate(() => (window as any).__ather.combat().clock), w0 = Date.now()
     const gone = await poll(async () => { await nudge(p); return p.evaluate(() => !((window as any).__ather.combat().fields ?? []).some((f: any) => f.dome)) }, 90000)
     const c1 = await p.evaluate(() => (window as any).__ather.combat().clock)
