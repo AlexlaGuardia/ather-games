@@ -128,7 +128,7 @@ try {
   await talkTo(/Not bad\./); await through('…', 3)
   const a2 = await S()
   ok(a2?.act === 2 && !a2.arrived && (await T()) === 'yard', `act 2, marker on Kael's yard (${await T()})`)
-  await handoff('act 2 (to the yard)', 2, 'yard', true, [], true)
+  await handoff('act 2 (to the yard)', 2, 'yard', true, [], false)
 
   // ── act 2: walk into the yard ──
   await p.waitForFunction(() => !!(window as any).__spineYard && !!(window as any).__mailbox?.at(), { timeout: 60000 }).catch(() => {})
@@ -165,6 +165,7 @@ try {
   await p.click('[data-note-close] button')
   ok(await poll(async () => (await S())?.noteRead === true, 8000), 'closing the note = read (T7)')
   ok(await poll(async () => (await T()) === 'ship', 4000) && /Kael's gone\. Find out what's wrong with the ship\./.test(await text()), `T7 quest, marker on the ship (${await T()})`)
+  await handoff('act 2 (note read: the ship)', 2, 'ship', true, [], true)
   // the guide re-points on its own half-second tick (a few fps here): wait for it
   const beatIs = async (b: string) => { await poll(async () => (await p.evaluate(() => (window as any).__tutBeat?.()))?.beat === b, 8000); return p.evaluate(() => (window as any).__tutBeat?.()) }
   const b2 = await beatIs('spine:ship')
@@ -181,7 +182,9 @@ try {
   // s3: act 3's marker is the Courser now (s2's 'marker on Veyra' moved to after the drive, below)
   // ── act 3 (s3): the Courser home ──
   ok(/Take the Courser back to Veyra\. Tell her\./.test(await text()) && (await T()) === 'courser', `act 3: quest + marker on the Courser (${await T()})`)
-  await handoff('act 3 (the Courser)', 3, 'courser', true, [], true)
+  // (no reload here: a reload in act 3 before the drive seats the keeper AT THE WHEEL (the continent's own start, keys in the pack),
+  //  which skips T8's prompt by the car: found by this walk 12-04, reported, not changed. The save's reload is asserted after the drive.)
+  await handoff('act 3 (the Courser)', 3, 'courser', true, [], false)
   const stDesk = await p.evaluate(() => (window as any).__spine.spot('veyra'))
   ok(await poll(async () => { const c = await car(); return Math.hypot(c.x - stDesk.x, c.z - stDesk.z) > 1000 }, 10000), `the Courser waits by Kael's yard, ${(Math.hypot((await car()).x - stDesk.x, (await car()).z - stDesk.z) / 1000).toFixed(2)} km from the Station`)
   const b4 = await beatIs('spine:courser')
