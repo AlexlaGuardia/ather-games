@@ -51,7 +51,7 @@ export const cartoonHead = (head: number): CartoonHead | null => CARTOON_HEADS[h
 export const CARTOON = { eyeX: 0.19, eyeY: 0.0, eyeW: 0.22, eyeH: 0.14, browUp: 0.15, browW: 0.15, browTh: 0.032, mouthY: -0.24 } as const
 
 const FLAT = new Map<string, THREE.MeshBasicMaterial>()
-const flat = (c: string) => { let m = FLAT.get(c); if (!m) { m = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }); FLAT.set(c, m) } return m }
+const flatMat = (c: string) => { let m = FLAT.get(c); if (!m) { m = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }); FLAT.set(c, m) } return m }
 const GEOS = new Map<string, THREE.BufferGeometry>()
 const memo = (k: string, make: () => THREE.BufferGeometry) => { let g = GEOS.get(k); if (!g) { g = make(); GEOS.set(k, g) } return g }
 const DISC = new THREE.CircleGeometry(1, 16)
@@ -93,7 +93,7 @@ export function drawCartoonFace(g: THREE.Group, head: number, H: number, hair: s
     const ex = s * (H * CARTOON.eyeX + d.gap), ey = H * CARTOON.eyeY + d.y, cs = surf(H, f, ex, ey)
     const eye = new THREE.Group(); eye.name = s < 0 ? 'eye-r' : 'eye-l'; eye.position.set(ex, ey, cs.z); g.add(eye)
     const decal = (geo: THREE.BufferGeometry, color: string, x: number, y: number, dz: number, sx = 1, sy = 1, rotZ = 0) => {
-      const p = surf(H, f, x, y), m = new THREE.Mesh(geo, flat(color))
+      const p = surf(H, f, x, y), m = new THREE.Mesh(geo, flatMat(color))
       m.position.set(x - ex, y - ey, p.z - cs.z + H * dz); m.rotation.set(p.pitch, p.yaw, rotZ, 'YXZ'); m.scale.set(sx, sy, 1); eye.add(m)
       return m
     }
@@ -120,7 +120,7 @@ export function drawCartoonFace(g: THREE.Group, head: number, H: number, hair: s
   const mouth = new THREE.Group(); mouth.name = 'mouth'; mouth.position.set(0, my, ms.z); mouth.userData.mouth = true; g.add(mouth)
   const lip = '#' + new THREE.Color(skin).lerp(new THREE.Color('#c0565a'), 0.5).getHexString()
   const md = (geo: THREE.BufferGeometry, color: string, x: number, y: number, dz: number, sx = 1, sy = 1, rotZ = 0) => {
-    const p = surf(H, f, x, my + y), m = new THREE.Mesh(geo, flat(color))
+    const p = surf(H, f, x, my + y), m = new THREE.Mesh(geo, flatMat(color))
     m.position.set(x, y, p.z - ms.z + H * dz); m.rotation.set(p.pitch, p.yaw, rotZ, 'YXZ'); m.scale.set(sx, sy, 1); m.userData.mouth = true; mouth.add(m)
   }
   if (c.mouth === 'line') md(memo(`ml${H}`, () => strip(H * 0.085, H * 0.018, -0.12)), INK, 0, 0, 0.02)
