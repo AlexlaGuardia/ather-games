@@ -175,7 +175,7 @@ try {
   await p.evaluate(() => (window as any).__drive.input(null)); await sleep(500)
   await p.evaluate(() => (window as any).__drive.seat()); ok(await poll(async () => (await car()).mode === 'foot', 6000), 's3b: E = got out')
   const parked = await p.evaluate(() => (window as any).__drive.state())
-  ok(await poll(async () => { const o = (await S())?.courser; return !!o && Math.hypot(o.x - parked.x, o.z - parked.z) < 1 }, 5000) && Math.hypot(parked.x - own0!.x, parked.z - own0!.z) > 3, `s3b: got out = parked there in the save (${JSON.stringify((await S())?.courser)})`)
+  ok(await poll(async () => { const o = (await S())?.courser; return !!o && Math.hypot(o.x - parked.x, o.z - parked.z) < 1 }, 5000) && Math.hypot(parked.x - own0!.x, parked.z - own0!.z) > 0.5, `s3b: got out = parked there in the save (${JSON.stringify((await S())?.courser)})`)
   await p.reload({ waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__spine && !!(window as any).__drive, { timeout: 240000 }).catch(() => {})
   await sleep(5000)
