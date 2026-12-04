@@ -862,8 +862,9 @@ export default function MagiiPage() {
   }
 
   // --- Game View ---
+  // M414: wide screens (>= 1536) get a wider table so the desktop hand can spread out (phone + up to 1535 unchanged)
   return (
-    <div className="max-w-6xl mx-auto px-2 py-2 md:px-4 md:py-4">
+    <div className="max-w-6xl 2xl:max-w-[1440px] mx-auto px-2 py-2 md:px-4 md:py-4">
       <Table3dGate />
       {roomDest && (
         <a

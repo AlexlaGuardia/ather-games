@@ -170,3 +170,16 @@ export function choiceSlotIdx(handLen: number, isDiscardPhase: boolean): number 
 export function handIdxWithoutChoice(handLen: number, choice: number | null): number[] {
   return [...Array(handLen).keys()].filter(i => i !== choice)
 }
+
+/** M414 (Alex 12-04, desktop >= 1024): the hand SPREADS evenly across the free width instead of clumping. Same left-to-right
+ *  order as layoutHand (stacks, then loose), every card the same step apart; the gap grows with the free width up to
+ *  maxGap, and cards overlap (evenly) only when n whole cards do not fit. Returns null when there is nothing to lay out. */
+export function spreadHand(base: { slots: HandSlot[] }, cardW: number, avail: number, maxGap: number): { slots: HandSlot[]; width: number; step: number } | null {
+  const n = base.slots.length
+  if (n === 0 || !(avail > 0)) return null
+  if (n === 1) return { slots: base.slots.map(s => ({ ...s, x: 0, visible: cardW })), width: cardW, step: 0 }
+  const fit = (avail - cardW) / (n - 1)
+  const step = Math.max(Math.round(cardW * SHOW_BURIED), Math.floor(Math.min(cardW + maxGap, fit)))
+  const slots = base.slots.map((s, k) => ({ ...s, x: k * step, visible: k === n - 1 ? cardW : Math.min(cardW, step) }))
+  return { slots, width: (n - 1) * step + cardW, step }
+}

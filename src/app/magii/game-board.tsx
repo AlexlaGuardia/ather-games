@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useSyncExternalStore, type ReactNode } from 'react'
+import { useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { Card as CardType, ELEMENTS } from './lib/data'
 
 function useIsMobile() {
@@ -19,7 +19,8 @@ import { getMagiiAudio } from './lib/audio'
 import { getSpiritImage, getRuneImage } from './lib/card-art'
 import { CardBack2, BACK_DIMS, CardFace2, useCards2 } from './card-face2'
 import { PhoneTable } from './phone-table'
-import { sortHandIntoSets, layoutHand, choiceSlotIdx, handIdxWithoutChoice } from './lib/hand-groups'
+import { lastMoves } from './lib/log-view'
+import { sortHandIntoSets, layoutHand, spreadHand, choiceSlotIdx, handIdxWithoutChoice } from './lib/hand-groups'
 import { tallyAt } from './lib/feel2'
 
 // --- Hand sorting: lib/hand-groups sortHandIntoSets (M387: set stacks, then partial-group stacks (s1b), then true singles) ---
@@ -356,7 +357,23 @@ function PlayerArea({
   // M387: the hand as melds, each card over the one before (a stack shows a quarter, a quarter, a half of its top
   // card; a loose card a half; the last card whole). Same layout as the phone table, at the full card size.
   const cardW = 96, cardH = 132, STEP_Y = 8
-  const lay = layoutHand(melds, cardW)
+  // M414 (Alex 12-04): at a desktop width (>= 1024) the hand spreads evenly across the free width (gap capped at
+  // HAND_MAX_GAP); cards overlap only when they do not fit. Narrower desktop widths keep the M387 meld overlap.
+  const handBoxRef = useRef<HTMLDivElement>(null)
+  const [handAvail, setHandAvail] = useState(0)
+  useEffect(() => {
+    const el = handBoxRef.current
+    if (!el) return
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const upd = () => setHandAvail(mq.matches ? el.clientWidth : 0)
+    upd()
+    const ro = new ResizeObserver(upd)
+    ro.observe(el); mq.addEventListener('change', upd)
+    return () => { ro.disconnect(); mq.removeEventListener('change', upd) }
+  }, [])
+  const stacked = layoutHand(melds, cardW)
+  const spread = handAvail > 0 ? spreadHand(stacked, cardW, handAvail, HAND_MAX_GAP) : null
+  const lay = spread ?? stacked
   const slotOf = new Map(lay.slots.map((sl, n) => [sl.i, { ...sl, n }]))
   // M401 s5: each card knows its set (the coach lights the Triad's cards; the 3 px bar alone is too thin to ring)
   const meldOf = new Map(melds.stacks.flatMap(g => g.idx.map(i => [i, g.set ?? ''] as const)))
@@ -428,11 +445,11 @@ function PlayerArea({
       </div>
 
       {/* Your Hand — fanned, overlapping, lifts on hover/tap */}
-      <div className="flex flex-col items-center gap-1.5 w-full">
+      <div ref={handBoxRef} className="flex flex-col items-center gap-1.5 w-full">
         <span className="text-[9px] text-text-faint/30 font-display tracking-widest uppercase">
           Your Hand ({handIdx.length})
         </span>
-        <div className="relative" data-testid="m387-hand" style={{ width: lay.width, height: cardH + 2 * STEP_Y, marginTop: 24 }}>
+        <div className="relative" data-testid="m387-hand" data-spread={spread ? spread.step - cardW : ''} style={{ width: lay.width, height: cardH + 2 * STEP_Y, marginTop: 24 }}>
           {/* a set's colour bar; a partial group (M387 s1b, set null) gets the marker but no bar */}
           {melds.stacks.map((g, gi) => (
             <div key={`bar${gi}`} data-testid="m376-group" data-size={g.idx.length} data-set={g.set ?? ''}
@@ -452,7 +469,7 @@ function PlayerArea({
                 data-meld={meldOf.get(sl.i) ?? ''}
                 className={`absolute magii-card-enter transition-all duration-150 ease-out
                   hover:-translate-y-2 ${isSelected ? '-translate-y-4 scale-[1.12]' : ''}`}
-                style={{ left: sl.x, top: sl.depth * STEP_Y, zIndex: isSelected ? 40 : 10 + slotOf.get(sl.i)!.n }}
+                style={{ left: sl.x, top: spread ? STEP_Y : sl.depth * STEP_Y, zIndex: isSelected ? 40 : 10 + slotOf.get(sl.i)!.n }}
               >
                 <Card
                   card={card}
@@ -488,15 +505,21 @@ function PlayerArea({
   )
 }
 
-// --- Game Log (subtle overlay at bottom) ---
+// --- Game Log (bottom left) ---
+// M414 (Alex 12-04): a TURN COUNTER over the last 3 moves, newest brightest, the oldest dullest.
 
-function GameLog({ log }: { log: string[] }) {
-  const recent = log.slice(-2)
+/** M414: the hand's widest gap between cards on desktop (px) */
+const HAND_MAX_GAP = 72
+
+function GameLog({ log, turn }: { log: string[]; turn: number }) {
+  const recent = lastMoves(log)
   return (
-    <div className="absolute bottom-3 left-4 right-4 pointer-events-none">
-      {recent.map((msg, i) => (
-        <p key={i} className={`text-[10px] ${i === recent.length - 1 ? 'text-text-dim/60' : 'text-text-faint/30'}`}>
-          {msg}
+    // sits above the hand row (bottom ~170 px of the table): the M414 spread hand reaches the table's left edge
+    <div className="absolute bottom-[188px] left-4 md:left-6 max-w-[300px] pointer-events-none z-10" data-testid="magii-log">
+      <p className="text-[13px] font-display font-bold tracking-wider text-gold/80 mb-1" data-testid="magii-log-turn">Turn {turn}</p>
+      {recent.map((m, i) => (
+        <p key={log.length - recent.length + i} data-testid="magii-log-move" className="text-[11px] leading-snug text-text-dim" style={{ opacity: m.opacity }}>
+          {m.msg}
         </p>
       ))}
     </div>
@@ -716,11 +739,6 @@ export function GameBoard({
         <VolumeControl />
       </div>
 
-      {/* Turn indicator */}
-      <div className="absolute top-2 right-2 md:top-3 md:right-4 z-10">
-        <span className="text-[10px] text-text-faint/50 font-display">Turn {state.turn}</span>
-      </div>
-
       {/* Your turn flash */}
       {turnFlashKey !== undefined && turnFlashKey > 0 && (
         <div key={turnFlashKey} className="absolute inset-0 pointer-events-none rounded-2xl magii-your-turn z-30" />
@@ -775,7 +793,7 @@ export function GameBoard({
       </div>
 
       {/* Game log */}
-      <GameLog log={state.log} />
+      <GameLog log={state.log} turn={state.turn} />
     </div>
   )
 }

@@ -88,7 +88,10 @@ try {
   ok(/^S+P+$/.test(kinds), `full sets first, then partial groups (${kinds})`)
   const cw = hand[0]?.w ?? 0
   const near = (v: number, want: number) => Math.abs(v - want) <= 1.5
-  const bad = hand.filter(c => !(c.last ? near(c.vis, cw) : near(c.vis, cw * (c.depth > 0 ? 0.25 : 0.5))))
+  // M414 (Alex 12-04): at 1280 the desktop hand SPREADS evenly (no overlap when it fits); the 1/4 1/4 1/2 overlap is the phone's
+  // now. The desktop leg asserts the even spread instead (scripts/m414-magi-desktop-polish-check.mts measures the gaps).
+  const bad = phone ? hand.filter(c => !(c.last ? near(c.vis, cw) : near(c.vis, cw * (c.depth > 0 ? 0.25 : 0.5))))
+    : hand.filter(c => !near(c.vis, cw))
   ok(hand.length === 8 || hand.length === 9, `hand of ${hand.length}`)
   ok(cw >= (phone ? 60 : 90) && bad.length === 0,
     `overlap: card ${Math.round(cw)} px, shown ${hand.map(c => `${c.depth}:${Math.round(c.vis)}`).join(' ')} (depth:px; 2/1 = 1/4, 0 = 1/2, last whole)`)
