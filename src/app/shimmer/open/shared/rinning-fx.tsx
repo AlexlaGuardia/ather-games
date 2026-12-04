@@ -7,7 +7,7 @@
 // ★ BOTH WORLDS: the page hands it what water IS here and what bites where (the Wilds: ather/page.tsx; the waking
 //   continent: continent/rinning-nyx.ts), so the rod, the wait and the reel are one thing on both sides.
 
-import { useRef, type MutableRefObject } from 'react'
+import { useMemo, useRef, type MutableRefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { newReel, stepReel, landed, gone, CAST_RANGE, type Reel, type Rinn } from './reel'
@@ -28,6 +28,8 @@ export interface RinningApi {
   castAt(): number
 }
 const CAST_S = 0.7
+/** read-only offsets for the frame loop (never mutated: only ever the argument of add / setFromUnitVectors) */
+const HAND_DROP = new THREE.Vector3(0, -0.3, 0), TIP_DROP = new THREE.Vector3(0, -0.02, 0), UP = new THREE.Vector3(0, 1, 0)
 /** the phases a new cast may start from */
 const READY = (p: RinPhase) => p === 'idle' || p === 'landed' || p === 'gone'
 /** an unanswered take has gone by: the rinn circles and comes again. Read off the CLOCK, not off a frame having seen the
@@ -58,13 +60,13 @@ export function RinningFX({ waterY, isWater, roll, rarer, ease, api, holding, ou
   const WATER_Y = waterY
   const { camera } = useThree()
   const rod = useRef<THREE.Mesh>(null), float = useRef<THREE.Mesh>(null), rise = useRef<THREE.Mesh>(null), splash = useRef<THREE.Mesh>(null), aimRing = useRef<THREE.Mesh>(null)
-  const lineGeo = useRef(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]))
-  const lineObj = useRef<THREE.Line | null>(null)
-  if (!lineObj.current) lineObj.current = new THREE.Line(lineGeo.current, new THREE.LineBasicMaterial({ color: '#f4efe0' }))
+  // built once per mount (a useRef initialiser is evaluated on EVERY render, so it made a geometry per render)
+  const lineGeo = useMemo(() => ({ current: new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]) }), [])
+  const lineObj = useMemo(() => ({ current: new THREE.Line(lineGeo.current, new THREE.LineBasicMaterial({ color: '#f4efe0' })) as THREE.Line | null }), [lineGeo])
   const s = useRef<{ phase: RinPhase; t0: number; target: THREE.Vector3; goneAt: THREE.Vector3; cast: RinCast | null; reel: Reel | null; rinn: Rinn | null; aim: THREE.Vector3 | null; wasTaking: boolean; splashAt: THREE.Vector3; splashT: number }>(
     { phase: 'idle', t0: 0, target: new THREE.Vector3(), goneAt: new THREE.Vector3(), cast: null, reel: null, rinn: null, aim: null, wasTaking: false, splashT: -9, splashAt: new THREE.Vector3(NaN, 0, 0) })
   const lastReel = useRef(0)
-  const tmp = useRef({ o: new THREE.Vector3(), d: new THREE.Vector3(), tip: new THREE.Vector3(), hand: new THREE.Vector3() })
+  const tmp = useRef({ o: new THREE.Vector3(), d: new THREE.Vector3(), tip: new THREE.Vector3(), hand: new THREE.Vector3(), right: new THREE.Vector3(), eye: new THREE.Vector3() })
 
   const castAt = useRef(-Infinity)
   api.current = {
@@ -101,16 +103,16 @@ export function RinningFX({ waterY, isWater, roll, rarer, ease, api, holding, ou
       }
     }
     // the rod: from the hand (low right of the eye) out and up, the line from its tip to the float
-    const right = new THREE.Vector3().crossVectors(T.d, camera.up).normalize()
+    const right = T.right.crossVectors(T.d, camera.up).normalize()
     // a held rinstick, low in the lower right of the view (the first cut reached 1.5 m ahead and stood up the middle
     // of the screen like a fence post)
-    T.hand.copy(T.o).addScaledVector(T.d, 0.32).addScaledVector(right, 0.26).add(new THREE.Vector3(0, -0.3, 0))
-    T.tip.copy(T.o).addScaledVector(T.d, 0.95).addScaledVector(right, 0.42).add(new THREE.Vector3(0, -0.02, 0))
+    T.hand.copy(T.o).addScaledVector(T.d, 0.32).addScaledVector(right, 0.26).add(HAND_DROP)
+    T.tip.copy(T.o).addScaledVector(T.d, 0.95).addScaledVector(right, 0.42).add(TIP_DROP)
     // M82 s2: a rinstick in the right mitt (held-rod.tsx) is THE rod: the line leaves its tip and the camera rod stands down
     const inHand = out && heldRodTip(T.tip)
     if (rod.current) {
       rod.current.visible = out && !inHand
-      if (out && !inHand) { const mid = T.hand.clone().lerp(T.tip, 0.5), len = T.hand.distanceTo(T.tip); rod.current.position.copy(mid); rod.current.scale.set(1, len, 1); rod.current.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), T.tip.clone().sub(T.hand).normalize()) }
+      if (out && !inHand) { const mid = T.hand.clone().lerp(T.tip, 0.5), len = T.hand.distanceTo(T.tip); rod.current.position.copy(mid); rod.current.scale.set(1, len, 1); rod.current.quaternion.setFromUnitVectors(UP, T.tip.clone().sub(T.hand).normalize()) }
     }
     if (aimRing.current) { aimRing.current.visible = !!st.aim && READY(st.phase); if (st.aim) aimRing.current.position.set(st.aim.x, WATER_Y + 0.03, st.aim.z) }
     if (!out && st.phase !== 'idle') { st.phase = 'idle'; st.cast = null; st.reel = null }   // stowed: the line comes in
@@ -133,7 +135,7 @@ export function RinningFX({ waterY, isWater, roll, rarer, ease, api, holding, ou
       const splashed0 = st.reel.splashes ?? 0
       for (let k = 0, n = Math.ceil(el / 0.05); k < n && st.reel.state === 'on'; k++) { const h = holding.current; st.reel = stepReel(st.reel, el / n, typeof h === 'function' ? h(st.reel) : h, Math.random) }
       const splashedNow = (st.reel.splashes ?? 0) > splashed0 && st.reel.state === 'on'   // M90: a strain-out the rinn shrugged off
-      const shore = new THREE.Vector3(T.o.x, WATER_Y, T.o.z).lerp(st.target, 0.12)
+      const shore = T.eye.set(T.o.x, WATER_Y, T.o.z).lerp(st.target, 0.12)
       const fighting = st.reel.zoneV < -0.02
       fp = st.target.clone().lerp(shore, st.reel.progress)
       fp.y = WATER_Y - (fighting ? 0.12 + Math.abs(Math.sin(now / 70)) * 0.08 : 0.03)
@@ -144,7 +146,7 @@ export function RinningFX({ waterY, isWater, roll, rarer, ease, api, holding, ou
     } else if (st.phase === 'gone') {
       // the line goes slack: the float rocks where the rinn left it, then drifts back in
       const u = Math.min(1, (now - st.t0) / 900)
-      if (u < 1) { fp = st.goneAt.clone().lerp(new THREE.Vector3(T.o.x, WATER_Y, T.o.z), u * 0.5); fp.y = WATER_Y + Math.sin(now / 160) * 0.05 * (1 - u) }
+      if (u < 1) { fp = st.goneAt.clone().lerp(T.eye.set(T.o.x, WATER_Y, T.o.z), u * 0.5); fp.y = WATER_Y + Math.sin(now / 160) * 0.05 * (1 - u) }
     } else if (st.phase === 'landed') {
       const u = Math.min(1, (now - st.t0) / 450)
       if (u < 1) { fp = st.target.clone().lerp(T.o, u); fp.y += Math.sin(u * Math.PI) * 1.2 }
@@ -163,7 +165,7 @@ export function RinningFX({ waterY, isWater, roll, rarer, ease, api, holding, ou
       const rp = st.cast && st.phase === 'rising' ? riseProgress(st.cast, Date.now()) : 0
       rise.current.visible = rp > 0
       if (rp > 0) {
-        const out2 = st.target.clone().sub(new THREE.Vector3(T.o.x, WATER_Y, T.o.z)).setY(0).normalize().multiplyScalar(4.5 * (1 - rp))
+        const out2 = st.target.clone().sub(T.eye.set(T.o.x, WATER_Y, T.o.z)).setY(0).normalize().multiplyScalar(4.5 * (1 - rp))
         rise.current.position.set(st.target.x + out2.x, WATER_Y - 0.05, st.target.z + out2.z)
         const k = 0.5 + rp * 0.6; rise.current.scale.set(k, k, k)
       }
