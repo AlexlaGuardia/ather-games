@@ -3,7 +3,7 @@
 // Your First Catch steps (12-03l), and every shipped line read word for word from the SIGNED canon files.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { TEACH_PADS, PAD_LINES, padOfTeacher, teachPadSpots, nearestPad, usePad, padSays, freshPads, parsePads, padBeside, yarrowHandsStick, shedScaleQuestOn, firstCatchEntry, CATCH_STEP, STICK_SCRIPT, CATCH_CLOSE, PAD_SIDE, PAD_REACH } from './glade-teach-pads'
+import { TEACH_PADS, PAD_LINES, catchTalk, padOfTeacher, teachPadSpots, nearestPad, usePad, padSays, freshPads, parsePads, padBeside, yarrowHandsStick, shedScaleQuestOn, firstCatchEntry, CATCH_STEP, STICK_SCRIPT, CATCH_CLOSE, PAD_SIDE, PAD_REACH } from './glade-teach-pads'
 import { ROOMS } from './rooms'
 import { fresh, migrate, doStep, hasStick, currentStep } from './rinquest'
 import { parseGladeLayer } from './glade-layer'
@@ -72,6 +72,13 @@ ok(shedScaleQuestOn(false) && !shedScaleQuestOn(true), 'shed-scale quest only of
   const d = doStep(h.q, { kind: 'talk', who: 'fennel', hasCatch: true }).q
   ok(d.state === 'done' && hasStick(d), 'Fennel takes the catch: quest done, stick kept')
   ok(firstCatchEntry(d)?.struck && firstCatchEntry(d)?.note === PAD_LINES['rinstick.log.done'].text, 'journal: done line, struck') }
+{ let page = 0, took = 0, closed = false
+  const acts = { goto: (p: number) => { page = p }, close: () => { closed = true }, take: () => { took++ } }, labels = { more: 'And then?', bye: 'Bye' }
+  const seen: string[] = []
+  for (let i = 0; i < 6 && !closed; i++) { const n = catchTalk(page, true, acts, labels); seen.push(n.line); if (i === 0) ok(n.scene === PAD_LINES['fennel.rinstick.close.scene'].text, 'catch talk opens on the scene'); ok(took === 0 || closed, 'never takes mid-talk'); n.options[0].pick() }
+  ok(JSON.stringify(seen) === JSON.stringify([CATCH_CLOSE.lines[0], CATCH_CLOSE.lines[1], CATCH_CLOSE.thanks, CATCH_CLOSE.leave].map(id => PAD_LINES[id].text)), `catch talk walks Step C in order (${seen.length})`)
+  ok(took === 1 && closed, 'the last goodbye takes the catch once and closes')
+  const none = catchTalk(0, false, acts, labels); ok(none.line === PAD_LINES['fennel.rinstick.b3'].text, 'no catch = B3') }
 ok(STICK_SCRIPT.every(id => PAD_LINES[id]), 'stick script ids all shipped')
 ok([CATCH_CLOSE.scene, ...CATCH_CLOSE.lines, CATCH_CLOSE.thanks, CATCH_CLOSE.leave, CATCH_CLOSE.none].every(id => PAD_LINES[id]), 'catch close ids all shipped')
 

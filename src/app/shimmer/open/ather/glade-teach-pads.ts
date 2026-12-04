@@ -130,13 +130,13 @@ export function firstCatchEntry(q: RinQuest): { title: string; note: string; str
 }
 
 /** 12-03l Step C as a talk (shared/npc-talk TalkNode shape). `page`: 0 she takes it (scene + .1), 1 .2, 2 the thanks, 3 Pot's on.
- *  `take` commits the quest (Fennel has the catch) on 'Thank you.' / '(leave)'; no catch = the B3 bark. Answer labels: 'Thank
+ *  `take` commits the quest (Fennel has the catch) on the last goodbye, never mid-talk (the old fennelTalk's shape); no catch = the B3 bark. Answer labels: 'Thank
  *  you.' and '(leave)' are the signed choices; `more` / `bye` = the shipped ANSWERS.more / fennelBye. */
 export function catchTalk(page: number, hasCatch: boolean, acts: { goto: (p: number) => void; close: () => void; take: () => void }, labels: { more: string; bye: string }) {
   const bye = { label: labels.bye, pick: acts.close }
   if (!hasCatch) return { line: padLine(CATCH_CLOSE.none), options: [bye] }
   if (page <= 0) return { scene: padLine(CATCH_CLOSE.scene), line: padLine(CATCH_CLOSE.lines[0]), options: [{ label: labels.more, pick: () => acts.goto(1) }] }
-  if (page === 1) return { line: padLine(CATCH_CLOSE.lines[1]), options: [{ label: 'Thank you.', pick: () => { acts.take(); acts.goto(2) } }, { label: '(leave)', pick: () => { acts.take(); acts.goto(3) } }] }
+  if (page === 1) return { line: padLine(CATCH_CLOSE.lines[1]), options: [{ label: 'Thank you.', pick: () => acts.goto(2) }, { label: '(leave)', pick: () => acts.goto(3) }] }
   if (page === 2) return { line: padLine(CATCH_CLOSE.thanks), options: [{ label: '(leave)', pick: () => acts.goto(3) }] }
-  return { line: padLine(CATCH_CLOSE.leave), options: [bye] }
+  return { line: padLine(CATCH_CLOSE.leave), options: [{ label: labels.bye, pick: () => { acts.take(); acts.close() } }] }
 }

@@ -110,7 +110,7 @@ try {
     const steps: [string, string][] = [['fennel.rinstick.close.1', ANSWERS.more], ['fennel.rinstick.close.2', 'Thank you.'], ['fennel.rinstick.close.thanks', '(leave)'], ['fennel.rinstick.close.leave', fennelBye]]
     let seen = 0
     for (const [id, ans] of steps) {
-      if (await poll(async () => (await body()).includes(T(id)), 10000)) seen++
+      if (await poll(async () => (await body()).includes(T(id)), 10000)) seen++; else console.log(`   missing bubble ${id}`)
       if (id === 'fennel.rinstick.close.1') { ok((await body()).includes(T('fennel.rinstick.close.scene')), 'A5. the scene box'); await shot(p, 'first-catch-fennel') }
       await tapText(p, ans); await sleep(700)
     }
