@@ -12,7 +12,9 @@
 //                  cage       Hollows inside are held (rooted)  fieldStopsShots  eats Hollow spit crossing it
 //                  fieldHp    M59 MANA SKIN: the keeper standing inside wears it; blows drain it before health (combat.ts
 //                             hurtKeeper), it pops at 0 and the field goes. Overpressure's wardMend / flaw / backlash: not here.
-//                No open-world meaning, so not done: fieldShps (the keeper has no shield), hides (Hollows do not track by sight), surgeMult (Exhale's surge is the page's).
+//                No open-world meaning, so not done: fieldShps (the keeper has no shield), surgeMult (Exhale's surge is the page's).
+//   hides      — M406 s3: a status OR field cast whose spec hides (Monsoon Veil, Hush) also lays a hiding cloud (c.hides) at its disc,
+//                openAreaRadius across, for areaSecs: a keeper inside is lost to Hollows outside it (combat.ts hiddenFrom / stepCombat).
 //   terrain    — the spec's shape (wall / ring / block / ledge, engine/conjured-terrain.ts shapeCells) rises at the aim point, shapeHeight
 //                tiers (1 tier = 1 m here) tall, for areaSecs. Hollows cannot step into its cells and Hollow spit stops on it.
 //                Pillar Tomb also lays its statuses on the Hollow nearest the aim and rises around it. NOT done (no hook here):
@@ -140,6 +142,7 @@ export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec,
       const p = aimPoint(T, eye, dir, Math.max(spec.castRange, 2))
       const r = openAreaRadius(spec)
       let hit = 0
+      if (spec.hides) layHide(c, spec, p, r)   // M406 s3
       if (spec.holds) {   // M407 s3 GREY ARENA: the cloud stays placed and HOLDS its statuses on whoever is inside (stepFields), never after
         const now = c.clock ?? 0
         const f: CombatField = { id: c.nextId++, moveId: spec.moveId, x: p.x, y: p.y, z: p.z, r, until: now + spec.areaSecs, nextTick: now,
@@ -149,7 +152,14 @@ export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec,
         holdFx(c, f)
         return { kind: 'area', ...p, r, hit: c.hollows.filter(h => h.hp > 0 && inField(f, h)).length }
       }
-      for (const h of c.hollows) if (h.hp > 0 && Math.hypot(h.x - p.x, h.z - p.z) <= r + 0.5 && layStatuses(h, statuses, secs)) hit++
+      // M406 s3: the land statuses (Monsoon Veil's stagger, Stormbank's jam) last the spec's landSecs, not the cloud's areaSecs (a 12 s
+      // stagger held every Hollow in the storm frozen and harmless); the cloud's own statuses keep the longest secs as before
+      const lingering = [...spec.statuses, ...spec.splashStatuses], landing = spec.landSecs > 0 ? spec.landStatuses : []
+      const longSecs = landing.length ? Math.max(spec.areaSecs, spec.splashSecs, 1) : secs
+      for (const h of c.hollows) if (h.hp > 0 && Math.hypot(h.x - p.x, h.z - p.z) <= r + 0.5) {
+        const a = layStatuses(h, landing.length ? lingering : statuses, longSecs), b = landing.length ? layStatuses(h, landing, spec.landSecs) : false
+        if (a || b) hit++
+      }
       return { kind: 'area', ...p, r, hit }
     }
     case 'field': {
@@ -159,6 +169,7 @@ export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec,
         dps: spec.fieldDps, hps: spec.fieldHps, cage: spec.cage, stopsShots: spec.fieldStopsShots, colour: spec.cage ? '#d8e0ff' : spec.fieldHps > 0 ? '#9be59b' : '#ffd9a0',
         ...(spec.fieldHp > 0 ? { shell: spec.fieldHp, shellMax: spec.fieldHp } : {}) }   // M59: the Mana Skin a keeper inside wears
       c.fields = [...(c.fields ?? []), f]
+      if (spec.hides) layHide(c, spec, p, r)   // M406 s3
       return { kind: 'area', ...p, r, hit: c.hollows.filter(h => h.hp > 0 && Math.hypot(h.x - p.x, h.z - p.z) <= r + 0.5).length }
     }
     case 'terrain': {
@@ -199,6 +210,11 @@ export function channelTick(run: ChannelRun, dt: number, mana: number, holding: 
 export const channelAim = (T: Terrain, eye: V3, dir: V3, range = 12) => aimPoint(T, eye, dir, range)
 
 export const MAX_PIECES = 6
+
+/** M406 s3: lay a hiding cloud (combat.ts HideZone) at the cast's disc for the spec's areaSecs. Spirits never cast here: keepers only. */
+function layHide(c: Combat, spec: CastSpec, p: { x: number; z: number }, r: number) {
+  c.hides = [...(c.hides ?? []), { x: p.x, z: p.z, r, until: (c.clock ?? 0) + Math.max(1, spec.areaSecs), moveId: spec.moveId }]
+}
 
 // ── M407 s3 GREY ARENA (RULED athernyx b4c76b7) ─────────────────────────────────────────────────────────────────────────
 /** a held status lasts this long past the last frame it was laid: one frame's worth plus slack, so leaving the dome is leaving it */

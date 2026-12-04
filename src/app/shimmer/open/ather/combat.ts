@@ -235,6 +235,19 @@ export function solidTop(c: Combat, x: number, z: number): number | null {
 }
 /** A veil's false keeper: foes that would aim at the keeper aim here until `until` (c.clock seconds). Heat Mirage: decoySecs, decoyOffset. */
 export interface CombatDecoy { x: number; z: number; y: number; until: number; moveId: string }
+/** M406 s3: a hiding cloud on the ground (see Combat.hides). */
+export interface HideZone { x: number; z: number; r: number; until: number; moveId: string }
+/** M406 s3: is a keeper standing at `at` hidden from Hollow `h`? Yes when `at` is inside a live hiding cloud and `h` is inside NONE
+ *  of the clouds that hold `at` (a foe in the same fog still sees you). Pure. */
+export function hiddenFrom(zones: readonly HideZone[] | undefined, now: number, at: { x: number; z: number }, h: { x: number; z: number }): boolean {
+  let held = false
+  for (const zn of zones ?? []) {
+    if (zn.until <= now || Math.hypot(at.x - zn.x, at.z - zn.z) > zn.r) continue
+    if (Math.hypot(h.x - zn.x, h.z - zn.z) <= zn.r) return false
+    held = true
+  }
+  return held
+}
 export interface Combat {
   hollows: Hollow[]; rounds: Round[]; drops: Drop[]; spits: Spit[]
   /** M78: the keeper's mana bar (the page's manaRef object). A reload pays ECON.reloadMana from it; unset = reloads are free. */
@@ -272,6 +285,10 @@ export interface Combat {
   pieces?: CombatPiece[]
   /** The veil's decoy (combat-casts.ts › runCast 'veil'): Hollows target it instead of the keeper while it lasts. */
   decoy?: CombatDecoy | null
+  /** M406 s3: HIDING clouds (a cast whose spec `hides`: Monsoon Veil, Hush), laid by combat-casts.ts › runCast. A keeper (me or a
+   *  party mate) standing inside one is lost to every Hollow OUTSIDE it (no acquire, a chase drops); a Hollow inside sees them as
+   *  ever. Radius = cast.ts openAreaRadius (the one rule). Gone at `until` (c.clock s); stepCombat expires them. */
+  hides?: HideZone[]
   /** M176: the clips of the guns not in hand, and how long the current gun has been stowed (seconds) */
   rack?: Record<string, { gun: Combat['gun']; ammo: number; reloading: number; away: number }>
   away?: number
@@ -783,6 +800,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
   c.events = []
   c.clock = (c.clock ?? 0) + dt
   const k = c.keeper
+  if (c.hides?.length && c.hides.some(zn => zn.until <= (c.clock ?? 0))) c.hides = c.hides.filter(zn => zn.until > (c.clock ?? 0))   // M406 s3
   k.at = { x: feet.x, z: feet.z }   // M59: the skin under the keeper is read from here (hurtKeeper)
   k.sinceShot += dt; k.sinceHurt += dt
   k.bloom = bloomAfterRest(c.gun, k.bloom, dt)
@@ -884,13 +902,16 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     }
     const held = fxOn(h, 'rooted') || fxOn(h, 'staggered'), blind = fxOn(h, 'blinded'), unarmed = fxOn(h, 'disarmed')
     // a veil's decoy stands in for the keeper: foes close on it, face it and spit at it (the real keeper is still hit by what reaches them)
-    let tgt: { x: number; y: number; z: number } = c.decoy && c.decoy.until > (c.clock ?? 0) ? c.decoy : feet
-    let ty = feet.y, alive = k.hp > 0
+    const decoyed = !!c.decoy && c.decoy.until > (c.clock ?? 0)
+    let tgt: { x: number; y: number; z: number } = decoyed ? c.decoy! : feet
+    // M406 s3: a keeper inside a hiding cloud this Hollow is not in is no target for it (the decoy, when up, still is)
+    let ty = feet.y, alive = k.hp > 0 && (decoyed || !hiddenFrom(c.hides, c.clock ?? 0, feet, h))
     // #1651: in a party the host's Hollows hunt the NEAREST keeper (a downed one goes home and leaves `others`)
     if (c.others?.length) {
       let best = alive ? Math.hypot(tgt.x - h.x, tgt.z - h.z) : Infinity
-      for (const o of c.others) { const od = Math.hypot(o.x - h.x, o.z - h.z); if (od < best) { best = od; tgt = o; ty = o.y; alive = true } }
+      for (const o of c.others) { if (hiddenFrom(c.hides, c.clock ?? 0, o, h)) continue; const od = Math.hypot(o.x - h.x, o.z - h.z); if (od < best) { best = od; tgt = o; ty = o.y; alive = true } }
     }
+    const lost = !alive && k.hp > 0   // M406 s3: everyone it could hunt is hidden from it
     if (h.root) { if (!held) stepRootwalker(c, T, h, feet, tgt, alive, fxOn(h, 'slowed') ? dt * FX.slowMult : dt); continue }   // BETA M131 s1: its own mind (rootwalkers.ts)
     const dx = tgt.x - h.x, dz = tgt.z - h.z, d = Math.hypot(dx, dz)
     if (h.kind === 'floater') {
@@ -899,7 +920,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
       continue
     }
     // blinded: it has lost you, and blunders about; disarmed: it will not wind up to lunge
-    if (blind && (h.state === 'chase' || h.state === 'windup')) { h.state = 'wander'; h.t = 0 }
+    if ((blind || lost) && (h.state === 'chase' || h.state === 'windup')) { h.state = 'wander'; h.t = 0 }   // M406 s3: hidden = lost, like blind
     if (unarmed && h.state === 'windup') { h.state = 'chase' }
     let speed = 0, mx = 0, mz = 0
     const W = c.hollows2 ? h2Walker(walkerOf(h), h.kind === 'pooler' ? Math.max(1, h.mass ?? 1) : 0, walks(h) && h2Stray(c, h), h2Bit(c, h)) : walkerOf(h)   // M358 s1: longer reach, longer tell
@@ -1145,5 +1166,5 @@ const performanceSafeNow = (c: Combat) => (c.clock = (c.clock ?? 0))
 /** After the fold returns a downed keeper home: full health, a full clip, the Wilds' crowd forgets them. */
 export function revive(c: Combat) {
   c.keeper.hp = c.keeper.maxHp; c.keeper.sinceHurt = 99; c.keeper.ammo = c.gun.clip; c.keeper.reloading = 0; c.rack = undefined
-  c.hollows = []; c.rounds = []; c.spits = []; c.fields = []; c.pieces = []; c.decoy = null; c.champ = undefined; c.champs = undefined; c.crumbles = []
+  c.hollows = []; c.rounds = []; c.spits = []; c.fields = []; c.pieces = []; c.hides = []; c.decoy = null; c.champ = undefined; c.champs = undefined; c.crumbles = []
 }
