@@ -8,6 +8,7 @@ import { FX_PRESETS } from './fx-pool-core'
 import { benchMoves } from '../../dev/editors/moves-bench/move-list'
 import { KEEPER_MOVES } from '../../play3d/keeper-moves'
 import SAVED_JSON from './move-fx.json'
+import SOUNDS_JSON from './sounds.json'
 import { moveArea, shapeRadius, keeperShapeAt } from './move-fx'
 import { castForMove } from '../../play3d/cast'
 import { cleanShape, domeAlpha, inDome, puffSeat, ringAt, shapeKindsFor, shapeLife, shapeStart, DOME_MAX_PUFFS, DOME_MIN_PUFFS, SHAPE_DEFAULTS, SHAPE_PARAMS, type DomeShape, type RingShape } from './move-shape-core'
@@ -94,7 +95,11 @@ const els = benchElements(benchMoves())
 ok(els[0] === 'keeper' && els.length >= 4 && new Set(els).size === els.length, `element chips unique, keeper first (${els.join(',')})`)
 ok(benchMoves().every(m => els.includes(m.element)), 'every move falls under a chip')
 const so = soundOptions()
-ok(so.some(o => o.id === 'move-static-burst-cast' && o.status === 'needed'), 'sound slot lists the M298 move ids with their status')
+// the status is READ from sounds.json, never fixed here: 'needed' when 15ae2212 shipped, 'yay' after Alex's 11-30 votes
+const SOUND_ROWS = SOUNDS_JSON as { id: string; status?: string }[]
+const sbRow = SOUND_ROWS.find(r => r.id === 'move-static-burst-cast')
+ok(!!sbRow?.status && so.some(o => o.id === 'move-static-burst-cast' && o.status === sbRow.status), 'sound slot lists the M298 move ids with their status')
+ok(SOUND_ROWS.length > 0 && SOUND_ROWS.every(r => so.find(o => o.id === r.id)?.status === (r.status ?? '')), 'every sound slot carries its sounds.json status')
 
 // ── M409: SHAPE LAYERS ──
 {
