@@ -20,7 +20,8 @@ import { vo, type VoTrigger } from './lib/vo'
 import { music } from './lib/music'
 import Home from './Home'
 import Roadmap from './Roadmap'
-import AtherBackdrop from './AtherBackdrop'
+import ZoneBackdrop from './ZoneBackdrop'
+import { boardZone, zoneOverride } from './lib/zones'
 import { RuneMark } from './runes'
 import { PIECES, orbBackground } from './pieces'
 import { SpecialMark, iconOfKind, SPECIAL_CSS } from './specials'
@@ -166,6 +167,8 @@ export default function MananaPage() {
   const [muted, setMuted] = useState(false)
   const [mounted, setMounted] = useState(false)
   const [boardPx, setBoardPx] = useState<number | null>(null)
+  const [zonePin, setZonePin] = useState<number | null>(null) // ?zone=<id> shot hook (M416 s6)
+  useEffect(() => { setZonePin(zoneOverride(location.search)) }, [])
   const [fx, setFx] = useState<Fx[]>([])
   const fxIdRef = useRef(0)
   const cellRefs = useRef<(HTMLSpanElement | null)[]>([]) // per-cell gem spans, for the gravity animation
@@ -1102,8 +1105,8 @@ export default function MananaPage() {
 
   return (
     <div className="gx-chrome relative min-h-[100svh] overflow-hidden text-slate-200 font-sans" style={{ touchAction: 'manipulation', overscrollBehavior: 'none', animation: boardBloom ? 'manana-bloom .42s cubic-bezier(.2,.7,.3,1.25)' : 'manana-viewin .32s ease-out', ['--gx-accent' as string]: '#ffd884' } as React.CSSProperties}>
-      <AtherBackdrop />
-      {/* full-bleed board (its own AtherBackdrop) — deliberately NOT a cabinet; just
+      <ZoneBackdrop zone={zonePin ?? boardZone(mode, { level, targetsHit: milestones, day: dailyNumber() })} />
+      {/* full-bleed board (its own zone backdrop, M416 s6) — deliberately NOT a cabinet; just
           the room tie so back lands facing the Arcade arch. */}
       <SiteNav gameId="manana" wall={1} gameHome={goHome} homeLabel="Mana'nana Home" soundOn={!muted} onToggleSound={toggleMute} />
       <style>{`

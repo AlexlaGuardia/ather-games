@@ -11,18 +11,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LEVELS } from './lib/quests'
 import { LABELS } from './lib/feel'
+import { ZONES } from './lib/zones'
 import { LockIcon, FlagIcon, PawIcon } from './icons'
 
-const BANDS: { zone: string; note: string; levels: number[]; accent: string }[] = [
-  { zone: 'Moonwell Glade', note: 'the tended heart', levels: [0, 1], accent: '#8fb7ff' },
-  { zone: 'Mycelial Path', note: 'the corridor west', levels: [2, 3], accent: '#7fd6a0' },
-  { zone: 'Mana Springs', note: 'the ascent begins', levels: [4, 5], accent: '#5fe0d0' },
-  { zone: 'Spirit Meadows', note: 'the first hold', levels: [6], accent: '#c79bff' },
-  { zone: 'Gloview Village', note: 'the free village', levels: [7, 8], accent: '#ffcf7a' },
-  { zone: 'The Outfields', note: "the garden's frayed edge", levels: [9, 10], accent: '#ff9f6a' },
-  { zone: 'Voranyx Caverns', note: 'the eastern deep', levels: [11, 12], accent: '#9a8cff' },
-  { zone: 'Ather Winds', note: 'the sealed gate', levels: [13], accent: '#ffe9a8' },
-]
+// zone names, level split and accents live in lib/zones (shared with the board backdrops, M416 s6)
+const NOTES = ['the tended heart', 'the corridor west', 'the ascent begins', 'the first hold', 'the free village', "the garden's frayed edge", 'the eastern deep', 'the sealed gate']
+const BANDS: { zone: string; note: string; levels: number[]; accent: string }[] = ZONES.map((z, i) => ({ zone: z.name, note: NOTES[i], levels: z.levels, accent: z.accent }))
 
 const ROW_GAP = 142
 const TOP_PAD = 62
