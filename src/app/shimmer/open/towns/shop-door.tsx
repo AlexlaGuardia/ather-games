@@ -97,7 +97,7 @@ function Lantern({ lit }: { lit: boolean }) {
   )
 }
 
-export function ShopDoor({ b, lit = false }: { b: Pick<Building, 'x' | 'z' | 'yaw' | 'w' | 'd' | 'y1'>; lit?: boolean }) {
+export function ShopDoor({ b, lit = false, open = false }: { b: Pick<Building, 'x' | 'z' | 'yaw' | 'w' | 'd' | 'y1'>; lit?: boolean; /** M423: no slab (a walk-in doorway: the Station hall) */ open?: boolean }) {
   const ry = Math.PI / 2 - b.yaw, u = doorU(b.w), z0 = b.d / 2
   const JAMB = 0.18, OUT = 0.14   // jamb width, how far the frame stands proud of the wall
   return (
@@ -110,11 +110,11 @@ export function ShopDoor({ b, lit = false }: { b: Pick<Building, 'x' | 'z' | 'ya
         <mesh position={[0, DOOR_H + 0.12, OUT / 2 + 0.02]}><boxGeometry args={[DOOR_W + JAMB * 2 + 0.24, 0.24, OUT + 0.04]} /><meshLambertMaterial color={TIMBER} /></mesh>
         <mesh position={[0, DOOR_H + 0.27, OUT / 2 + 0.06]}><boxGeometry args={[DOOR_W + JAMB * 2 + 0.4, 0.06, OUT + 0.12]} /><meshLambertMaterial color={TIMBER_DARK} /></mesh>
         {/* the slab, set INTO the frame (its face behind the jambs'), with two raised panels and a ring pull */}
-        <mesh position={[0, DOOR_H / 2, 0.03]}><boxGeometry args={[DOOR_W, DOOR_H, 0.06]} /><meshLambertMaterial color={SLAB} /></mesh>
-        {[0.62, 1.62].map(y => (
+        {!open && <mesh position={[0, DOOR_H / 2, 0.03]}><boxGeometry args={[DOOR_W, DOOR_H, 0.06]} /><meshLambertMaterial color={SLAB} /></mesh>}
+        {!open && [0.62, 1.62].map(y => (
           <mesh key={y} position={[0, y, 0.065]}><boxGeometry args={[DOOR_W - 0.34, y < 1 ? 0.9 : 0.95, 0.025]} /><meshLambertMaterial color={PANEL} /></mesh>
         ))}
-        <mesh position={[DOOR_W / 2 - 0.2, 1.05, 0.09]} rotation={[0, 0, 0]}><torusGeometry args={[0.06, 0.014, 6, 12]} /><meshLambertMaterial color={IRON} /></mesh>
+        {!open && <mesh position={[DOOR_W / 2 - 0.2, 1.05, 0.09]} rotation={[0, 0, 0]}><torusGeometry args={[0.06, 0.014, 6, 12]} /><meshLambertMaterial color={IRON} /></mesh>}
         {/* the step stone: from the floor's edge down to the street (one 0.15 step), wider than the frame */}
         <mesh position={[0, -STEP / 2 - 0.04, 0.32]}><boxGeometry args={[DOOR_W + JAMB * 2 + 0.3, STEP + 0.1, 0.64]} /><meshLambertMaterial color={STONE} flatShading /></mesh>
         {/* the lantern on its bracket, on the door's right, at head height */}

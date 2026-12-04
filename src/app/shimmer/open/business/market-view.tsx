@@ -14,6 +14,7 @@ import { BusinessDress } from './business-dress'
 import { marketFor, offerById, type Offer } from './market'
 import { doorsCached, doorByKey, type Door } from './doors'
 import { ShopDoor } from '../towns/shop-door'
+import { stationCutOf } from '../continent/station-cut'   // M423: the walk-in Station's door stands open
 import { BIZ, MAX_OWNED, RESALE, rateOf, canBuy, type Owned, type Tycoon } from '../economy/tycoon'
 import { hudSay } from '../shared/game-hud'
 import { HearthFrame, H, hearthDisplay, HearthButton } from '../../ui/hearth'
@@ -88,7 +89,7 @@ export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, on
 
   return (
     <group>
-      {doors.map(d => <ShopDoor key={`door-${d.key}`} b={d.b} lit />)}
+      {doors.map(d => <ShopDoor key={`door-${d.key}`} b={d.b} lit open={d.key === 'front:station' && !!stationCutOf(R)} />)}
       {doors.filter(d => d.offer).map(({ offer: o }) => (
         <BusinessDress key={o!.lot.id} b={o!.b} kind={o!.kind} name={o!.name} owned={ownedIds.has(o!.lot.id)} forSale={!ownedIds.has(o!.lot.id)} price={o!.price} />
       ))}

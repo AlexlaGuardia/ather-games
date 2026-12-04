@@ -121,8 +121,10 @@ import { PropPois } from './prop-pois'
 import { Mailbox, MailboxPanel, MAIL_DEED } from './mailbox'   // M405 s1: the mailbox at Kael's yard
 import { theStation, stationDoor, stationLanding, STATION_DOOR, MAGII_DEED } from '../../world/prop-roles'   // M336 s2: the Travelers Station piece
 import { StationCourse } from './station-course-view'
+import { cutStationFor, stationCutOf, hallVeyra } from './station-cut'   // M423: the Station cut into the hill + its walk-in hall
+import { StationHall } from './station-hall'
 import { layCourse, courseBoxes } from './station-course'   // BETA M402 s1: the spine's act 1 (behind ?spine=1)
-import { spineEntry, useSpine, putSpine, setSpineSpot, useSpineGuide, getSpine as spineNow0 } from '../shared/spine-store'
+import { spineEntry, useSpine, putSpine, setSpineSpot, useSpineGuide, getSpine as spineNow0, spineFlagOn } from '../shared/spine-store'
 import { heardIntro, runAgain, advance, fmtTime, sceneFor, spineQuest, openGaleHaven, spineLoadStart, spineSkipsStartCard } from '../shared/spine'
 import { courserTick, spineMayDrive, courserWheelWas, ownCourserSpot, courserLate, courserAtLoad } from './spine-courser'   // BETA M402 s3: act 3, the Courser home
 import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK, GALE_HAVEN_ID, type StationLine } from '../shared/spine-station-lines'
@@ -1438,6 +1440,8 @@ function ContinentRideGame() {
   const station = useMemo(() => (R ? theStation(nyxScenery, R.meta.places.map(q => ({ id: q.id, x: q.x, z: q.z, r: townRadius(q) }))) : null), [R, nyxScenery])
   const stationD = useMemo(() => (station ? stationDoor(station) : null), [station])
   const stationTalker = useMemo(() => (stationD ? standOf(stationD as unknown as Door) : null), [stationD])
+  const hallTalker = useMemo(() => { const c = R ? stationCutOf(R) : null; return c ? hallVeyra(c.frame) : null }, [R])   // M423: Veyra behind her counter
+  const hallTalkerRef = useRef(hallTalker); hallTalkerRef.current = hallTalker
   const stationLand = useMemo(() => (station ? stationLanding(station) : null), [station])
   const stationDRef = useRef(stationD); stationDRef.current = stationD
   useEffect(() => { setStationPitstop(station); return () => setStationPitstop(null) }, [station])
@@ -1448,15 +1452,16 @@ function ContinentRideGame() {
   useSpineGuide('continent')
   const course = useMemo(() => {
     const q = R?.meta.places.find(p => p.id === LANDING)
+    if (R && spine && stationCutOf(R)) return stationCutOf(R)!.course   // M423: on the strip cut along the Station's left
     return R && q && spine ? layCourse(q.x, q.z, townRadius(q), R.meta.roads.map(r => r.pts.map(q => [q[0], q[1]] as [number, number]))) : null
   }, [R, !!spine])   // eslint-disable-line react-hooks/exhaustive-deps
   const courseGround = useCallback((x: number, z: number) => (R ? R.groundAt(x, z) : 0), [R])
   const driverBoxes = useMemo(() => (course && spine?.act === 1 ? [...nyxBoxes, ...courseBoxes(course, courseGround)] : nyxBoxes), [nyxBoxes, course, spine?.act, courseGround])
   useEffect(() => {
-    const st = stationTalker ?? (R ? (() => { const d = doorByKey(R, 'front:station'); return d ? standOf(d) : null })() : null)
+    const st = hallTalker ?? stationTalker ?? (R ? (() => { const d = doorByKey(R, 'front:station'); return d ? standOf(d) : null })() : null)
     setSpineSpot('veyra', st ? { zone: 'continent', x: st.x, z: st.z } : null)
     return () => setSpineSpot('veyra', null)
-  }, [R, stationTalker])
+  }, [R, stationTalker, hallTalker])
   // M402 s3: act 4's marker, the Rune Hold gate = the square's Ather gate (ruling af389ff): Rune Hold's square (s4: E there = SpineGate)
   const runeGate = useMemo(() => { const q = R?.meta.places.find(p => p.id === LANDING); return q ? { x: q.x, z: q.z } : null }, [R])
   const runeGateFace = useMemo(() => (R && runeGate ? gateFace(runeGate, R.meta.roads) : 0), [R, runeGate])   // M402 gate model: faces the road in
@@ -1732,8 +1737,8 @@ function ContinentRideGame() {
     const d = R && (key.startsWith('smith:') || key === 'front:enchant-temple' || key === 'front:trade-co' || key === 'front:manatech' || due || sp) ? (sd ? sd as unknown as Door : doorByKey(R, key)) : undefined
     if (!d) { setDeed(key); return }
     if (sp?.end === 'quest') { hudSay(T8_QUEST, 'caption'); return }   // M402 s3: the Courser is not home yet
-    if (sp && d) { const st = standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), spine: sp }); return }
-    if (due) { const st = standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), veyra: veyraOpen(due) }); return }
+    if (sp && d) { const st = (key === 'front:station' && hallTalkerRef.current) || standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), spine: sp }); return }
+    if (due) { const st = (key === 'front:station' && hallTalkerRef.current) || standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), veyra: veyraOpen(due) }); return }
     if (key === 'front:manatech') {   // M108 s1: Hollis talks (the door is only reachable owner + ?ship=gate)
       const step = repairStep(getShipRepairFlag(), getRepair()), st = standOf(d)
       const phase = step === 'open' ? 'first' : step === 'quoted' ? (ledgerRef.current.marks >= CELL_HOUSING_PRICE ? 'counter' : 'short') : 'idle'
@@ -1959,6 +1964,7 @@ function ContinentRideGame() {
     loadRegion(name).then(async r => {
       // M83 s3: the World Builder's published edits go into the height grid before anything reads it (continent/nyx-layer.ts)
       const { moved, zones, props, gpaint } = await applyPublishedNyxLayer(r)
+      if (spineFlagOn()) cutStationFor(r)   // M423 (Alex 12-04 "cut the hill"): the Station's terrace + course strip, into the grid before the first read
       setGroundPaint(gpaint)   // M367 s2: the continent's comic-ground paint (comic ground only; a no-op otherwise)
       ;(window as unknown as { __nyxLayer?: number }).__nyxLayer = moved
       setNyxZones(zones); setNyxProps(props)   // M330   // M84 s3b (M317 s2: the concert venue is one of them, published through the World Builder)
@@ -1986,6 +1992,7 @@ function ContinentRideGame() {
           {cave && <CavernView cave={cave} R={R} />}
           {cave && <GunRange cave={cave} mana={manaRef.current} />}
           {course && spine?.act === 1 && <StationCourse course={course} ground={courseGround} focus={focus} />}
+          {R && stationCutOf(R) && <StationHall cut={stationCutOf(R)!} hurdles={spine?.act === 1} enabled={!!hud.foot && !deed && !talk && !showMap && !bagOpen && !vesselShop && !optionsOpen} onOpen={openDoor} onReach={setPoiReach} />}
           {cave && <VesselCounter cave={cave} enabled={!vesselShop && !bagOpen && !showMap} onOpen={() => setVesselShop(true)} />}
           {R && <QuestGuide zone="continent" ground={(x, z) => (cave && cave.inside(x, z) ? cave.y : R.groundAt(x, z))} water={(x, z) => R.heightAt(x, z) < -0.15 && !R.deckAt(x, z)} roads={questRoads} />}
           {/* the Mana'mal companion walks with you on foot; in a vessel it rides along and steps out beside you after.
@@ -1994,7 +2001,7 @@ function ContinentRideGame() {
           <Water R={R} />
           {rin.fx}
           <Towns R={R} focus={focus} />
-          <DoorFolk R={R} focus={focus} talking={talk?.key ?? null} station={stationTalker} />
+          <DoorFolk R={R} focus={focus} talking={talk?.key ?? null} station={hallTalker ?? stationTalker} />
           {R.meta.name === NYX_REGION && <ConcertVenue zones={nyxZones} ground={(x, z) => R.groundAt(x, z)} focus={focus} talking={talk?.key ?? null} onTalk={c => setTalk({ key: `concert:${c.id}`, name: c.name, at: c.at, face: c.face, concert: c.line })}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}
           <RemoteKeepers peers={mp.peers} me={() => focus.current} />

@@ -131,10 +131,9 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
   return (
     <group>
       {course.gates.map((g, i) => <Gate key={g.id} x={g.x} z={g.z} r={g.r} y={ground(g.x, g.z)} col={GATE_COL[g.kind]} lit={i === 0 || i === next} />)}
-      {course.hurdles.map((h, i) => {
-        const ax = Math.abs(course.fx) > 0.5
-        return <mesh key={i} position={[h.x, ground(h.x, h.z) + h.h / 2, h.z]}><boxGeometry args={[ax ? h.d : h.w, h.h, ax ? h.w : h.d]} /><meshBasicMaterial color="#8a6a46" /></mesh>
-      })}
+      {course.hurdles.map((h, i) => (   // M423: turned to the lane (local x runs along it), so a lane at any bearing works
+        <mesh key={i} position={[h.x, ground(h.x, h.z) + h.h / 2, h.z]} rotation-y={Math.atan2(-course.fz, course.fx)}><boxGeometry args={[h.d, h.h, h.w]} /><meshBasicMaterial color="#8a6a46" /></mesh>
+      ))}
       {course.plates.map((p, i) => (
         <group key={p.id} ref={el => { groups.current[i] = el }} position={[p.x, ground(p.x, p.z), p.z]} rotation-y={p.yaw}>
           <mesh position-y={PLATE.cy}><boxGeometry args={[PLATE.w, PLATE.h, 0.05]} /><meshBasicMaterial color="#e8dcc2" /></mesh>

@@ -67,6 +67,8 @@ export function courseAt(x: number, z: number, fx: number, fz: number): Course {
 
 /** the hurdles as walker Boxes (axis-aligned: the lane runs on an axis, so the hurdle's width runs across it) */
 export function courseBoxes(c: Course, ground: (x: number, z: number) => number): Box[] {
+  // M423: a lane off an axis (the Station's cut strip runs along the hall's left) has no axis-aligned hurdle: courseOBoxes
+  if (Math.abs(c.fx) > 1e-6 && Math.abs(c.fz) > 1e-6) return []
   return c.hurdles.map(h => {
     const ax = Math.abs(c.fx) > 0.5   // lane along x: the hurdle is thin in x, wide in z
     const hx = ax ? h.d / 2 : h.w / 2, hz = ax ? h.w / 2 : h.d / 2, y = ground(h.x, h.z)
@@ -87,3 +89,7 @@ export function stepRun(c: Course, run: Run, x: number, z: number): Run {
 export const runFinished = (c: Course, run: Run) => run.next >= c.gates.length
 export const hitPlate = (run: Run, id: number): Run => (run.hit.includes(id) ? run : { ...run, hit: [...run.hit, id] })
 export const missedPlates = (run: Run) => PLATE_COUNT - run.hit.length
+/** M423: the hurdles as turned boxes (foot-solids OBox: u along the lane, v across it), for a lane at any bearing */
+export function courseOBoxes(c: Course, ground: (x: number, z: number) => number): { cx: number; cz: number; ux: number; uz: number; vx: number; vz: number; hu: number; hv: number; y0: number; y1: number }[] {
+  return c.hurdles.map(h => { const y = ground(h.x, h.z); return { cx: h.x, cz: h.z, ux: c.fx, uz: c.fz, vx: -c.fz, vz: c.fx, hu: h.d / 2, hv: h.w / 2, y0: y - 0.5, y1: y + h.h } })
+}

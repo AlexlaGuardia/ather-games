@@ -17,6 +17,7 @@ import { planTown, townRadius, FLOOR_H, type TownPlan, type Building } from './t
 import { runeHoldStation, type StationSite } from './towns/rune-hold-core'
 import { STATION, STATION_COLS, STATION_ROWS, T } from '../play3d/station-field'
 import { BODY_H, BODY_R } from './shared/locomotion'
+import { stationCutOf } from './continent/station-cut'
 import { nyxClearOn, keepsDoor, keepsFront, clearsWhole } from '../world/nyx-clear'
 // a cycle on purpose (doors.ts reads fullPlan from here): both sides only call each other inside functions
 import { doorsFull } from './business/doors'
@@ -125,7 +126,16 @@ function clearedPlan(R: Region, i: number): TownPlan {
 }
 /** the plan the world shows, collides and lists: the full plan, or the cleared one when ?nyxclear=1 (M323) */
 export function cachedPlan(R: Region, i: number): TownPlan {
-  return nyxClearOn() ? clearedPlan(R, i) : fullPlan(R, i)
+  const p = nyxClearOn() ? clearedPlan(R, i) : fullPlan(R, i)
+  return stationCutOf(R) && R.meta.places[i].id === 'rune-hold' ? withoutHall(p) : p
+}
+/** M423: with the Station cut laid (continent/station-cut.ts), the walk-in hall (station-hall.tsx) stands where the Station
+ *  block stood: the block is neither drawn nor solid. Its door still binds on the full plan (doors.ts). */
+const hallless = new WeakMap<TownPlan, TownPlan>()
+function withoutHall(p: TownPlan): TownPlan {
+  let q = hallless.get(p)
+  if (!q) hallless.set(p, q = { ...p, buildings: p.buildings.filter(b => b.front !== 'station') })
+  return q
 }
 
 /** How far past a town's reach a building may stand, before its plan says exactly (lanes run out past the disc). */
