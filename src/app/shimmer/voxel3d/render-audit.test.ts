@@ -217,6 +217,63 @@ function isIIFE(src: string, open: number): boolean {
   return /^\s*\)\s*\(\s*\)/.test(src.slice(i + 1, i + 40))
 }
 
+/** The offset of the `}` matching the `{` at `open` (src.length if it never closes). */
+function closeOf(src: string, open: number): number {
+  let d = 0
+  for (let i = open; i < src.length; i++) {
+    if (src[i] === '{') d++
+    else if (src[i] === '}') { d--; if (d === 0) return i }
+  }
+  return src.length
+}
+
+/**
+ * ── ★ A MEMOISED GETTER IS NOT A PER-CALL BUILD (2026-12-04) ─────────────────────────────────────
+ * § 1 credited every named function holding a construction as a FACTORY, and § 1b then judged every
+ * call of it as if each call built a resource. Three getters read as the context-loss bug that way
+ * (held-gun-prop `matOf`, keeper-merge `vcMaterial`, held-gun-prop `gunProp`): each builds only on
+ * a cache MISS and hands back the cached one after, so calling it per mesh is the point of it.
+ * Same doctrine as `isCacheGuardedLoop` — § 1's "an explicit cache keyed by something bounded" —
+ * asked of the getter's own body instead of the loop around it. Three shapes, each structural:
+ *   A. `let v = C.get(k)` … `if (!v) { v = new THREE.X(); C.set(k, v) }`, C a MODULE-SCOPE
+ *      Map/WeakMap (a Map built inside the getter is rebuilt per call and memoises nothing).
+ *   B. `if (!R.current) { R.current = … new THREE.X() … }` — a lazy ref slot, filled once.
+ *   C. `if (R.current.key === key …) return` … `R.current = { key, … }` — a single keyed slot.
+ * ⚠ B and C must also RELEASE the slot (`R.current…dispose(` somewhere in the file): a slot that is
+ * refilled per key and never released is a leak with a guard on it. A's key boundedness is the
+ * caller's (a part colour, a material kind, a gun id); the shape cannot prove it, so this credits
+ * the shape and names the limit. Remove the get, the set, or the dispose and it goes red again.
+ */
+function isMemoGuarded(src: string, at: number): boolean {
+  let fnOpen = -1
+  for (const open of enclosingScopes(src, at)) {
+    if (scopeAt(src, open).kind === 'fn') { fnOpen = open; break }
+    const g = /if\s*\(\s*!\s*([A-Za-z_$][\w$]*(?:\.current)?)\s*\)\s*$/.exec(src.slice(Math.max(0, open - 120), open))
+    if (!g) continue
+    const v = g[1], block = src.slice(open, closeOf(src, open))
+    const esc = v.replace(/[.$]/g, '\\$&')
+    if (v.endsWith('.current')) {   // B
+      if (new RegExp(`${esc}\\s*=(?!=)`).test(block) && new RegExp(`${esc}\\??\\.[\\w$.?]*dispose\\s*\\(`).test(src)) return true
+      continue
+    }
+    // A: the slot was read from a Map before this block, and the block writes it back
+    const before = src.slice(0, open)
+    const reads = [...before.matchAll(new RegExp(`\\b${esc}\\s*=\\s*([A-Za-z_$][\\w$]*)\\.get\\s*\\(`, 'g'))]
+    const C = reads.at(-1)?.[1]
+    if (!C) continue
+    const decl = new RegExp(`(?:const|let|var)\\s+${C}\\s*(?::[^=]+)?=\\s*new\\s+(?:Weak)?Map\\b`).exec(src)
+    if (decl && isModuleScope(src, decl.index) && new RegExp(`\\b${C}\\.set\\s*\\([^;]*,\\s*${esc}\\s*\\)`).test(block)) return true
+  }
+  if (fnOpen < 0) return false
+  // C: an early return on the slot's key, a write of the new key after, and a release of the old
+  const head = src.slice(fnOpen, at), tail = src.slice(at, closeOf(src, fnOpen))
+  const k = /if\s*\(\s*([A-Za-z_$][\w$]*\.current)\.key\s*===\s*([A-Za-z_$][\w$]*)[^)]*\)\s*return\b/.exec(head)
+  if (!k) return false
+  const esc = k[1].replace(/[.$]/g, '\\$&')
+  return new RegExp(`${esc}\\s*=\\s*\\{\\s*key\\b|${esc}\\.key\\s*=\\s*${k[2]}\\b`).test(tail) &&
+    new RegExp(`${esc}\\??\\.[\\w$.?]*dispose\\s*\\(`).test(src)
+}
+
 /**
  * Does this call site run more than once per owner? This asks the thing actually feared —
  * *is it called PER OBJECT* — instead of a proxy for it. A loop between the call and its enclosing
@@ -294,6 +351,26 @@ const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
   ok(!at('function f() { return (() => { return new THREE.BoxGeometry() })() }\n'), 'module scope: an IIFE inside a function is NOT module scope')
 }
 
+// isMemoGuarded on fixtures: a get-then-set getter, a lazy ref slot and a keyed ref slot run once per key; break any part -> per call
+{
+  const at = (src: string) => isMemoGuarded(src, src.indexOf('new THREE'))
+  const MAP = 'const C = new Map<string, THREE.Material>()\n'
+  ok(at(MAP + 'const matOf = (c: string) => { let m = C.get(c); if (!m) { m = new THREE.MeshLambertMaterial(); C.set(c, m) } return m }\n'), 'memo: a module Map get-then-set getter is guarded')
+  ok(at('const C = new WeakMap<object, THREE.Material>()\nfunction f(k: object) { let m = C.get(k)\n if (!m) {\n m = new THREE.MeshBasicMaterial()\n C.set(k, m)\n }\n return m }\n'), 'memo: a WeakMap getter is guarded')
+  ok(!at(MAP + 'const matOf = (c: string) => { let m = C.get(c); if (!m) { m = new THREE.MeshLambertMaterial() } return m }\n'), 'memo: no set back into the Map is NOT guarded')
+  ok(!at(MAP + 'const matOf = (c: string) => { let m; if (!m) { m = new THREE.MeshLambertMaterial(); C.set(c, m) } return m }\n'), 'memo: no get from the Map is NOT guarded')
+  ok(!at('const matOf = (c: string) => { const C = new Map(); let m = C.get(c); if (!m) { m = new THREE.MeshLambertMaterial(); C.set(c, m) } return m }\n'), 'memo: a Map built inside the getter is NOT guarded')
+  ok(!at(MAP + 'const matOf = (c: string) => { let m = C.get(c); if (!x) { m = new THREE.MeshLambertMaterial(); C.set(c, m) } return m }\n'), 'memo: a guard on another name is NOT guarded')
+  ok(!at(MAP + 'const matOf = (c: string) => { let m = C.get(c); { m = new THREE.MeshLambertMaterial(); C.set(c, m) } return m }\n'), 'memo: no guard at all is NOT guarded')
+  const LAZY = 'const draw = () => { if (!eye.current) { eye.current = { rt: new THREE.WebGLRenderTarget(4, 4) } } }\n'
+  ok(at(LAZY + 'useEffect(() => () => { eye.current?.rt.dispose() })\n'), 'memo: a lazy ref slot that is released is guarded')
+  ok(!at(LAZY), 'memo: a lazy ref slot never released is NOT guarded')
+  const KEYED = 'const setMark = (key: string) => { if (mark.current.key === key) return\n const t = new THREE.CanvasTexture(c); mark.current = { key, t } }\n'
+  ok(at(KEYED + 'mark.current.t?.dispose()\n'), 'memo: a keyed ref slot that is released is guarded')
+  ok(!at(KEYED), 'memo: a keyed ref slot never released is NOT guarded')
+  ok(!at('const setMark = (key: string) => { if (mark.current.key === key) return\n const t = new THREE.CanvasTexture(c) }\nmark.current.t?.dispose()\n'), 'memo: a keyed slot that never stores the new key is NOT guarded')
+}
+
 // open/shared holds the sky and the walker since 11-14 (moved out of voxel3d). day-night.tsx builds GPU resources,
 // so it stays under this audit at its new address; paths there read as '../open/shared/…'.
 const SHARED = join(process.cwd(), 'src/app/shimmer/open/shared')
@@ -363,10 +440,12 @@ for (const file of files) {
     // asks containment rather than spelling, and what the two earlier versions each got wrong.
     const owner = enclosingFunction(src, idx)
     const inFactory = !!owner
-    if (owner) factories.set(owner, (factories.get(owner) ?? new Set()).add(m[1]))
+    // a construction behind a memo guard runs once per KEY, not per call: the getter is not a factory (see isMemoGuarded)
+    const memoGuard = isMemoGuarded(src, idx)
+    if (owner && !memoGuard) factories.set(owner, (factories.get(owner) ?? new Set()).add(m[1]))
 
     const moduleLevel = isModuleScope(src, idx)
-    ok(memoised || cached || inFactory || moduleLevel,
+    ok(memoised || cached || inFactory || moduleLevel || memoGuard,
       `${file}:${lineNo} constructs THREE.${m[1]} outside a useMemo/cache/factory/module scope — a GPU resource per object is the context-loss bug (${line.trim().slice(0, 80)})`)
   }
 
