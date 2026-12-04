@@ -91,7 +91,7 @@ async function stallLeg() {
   await p.evaluate(() => [...document.querySelectorAll('button')].find(e => (e.textContent ?? '').includes('Buy a Sorbz'))?.click())
   ok(await poll(async () => !!(await p.$('[data-shop="sorbz"]')), 15000), 'the stall opens')
   const click = (sel: string) => p.evaluate((q: string) => { const e = document.querySelector<HTMLElement>(q); e?.click(); return !!e }, sel)
-  await click('[data-sorbz-item="wind-me-down"]'); await sleep(600); await click(`[data-buy="${sorbzItem('wind-me-down')}"] button`); await sleep(600); await click('[data-checkout] button, button[data-checkout]')   // M381: Add to the cart, then check out
+  await click('[data-sorbz-item="wind-me-down"]'); await sleep(600); await click(`[data-cart-add="${sorbzItem('wind-me-down')}"] button`); await sleep(600); await click('[data-checkout] button, button[data-checkout]')   // M381: Add to the cart, then check out
   const want = `${act.name}: ${FIRST_BUY[act.id]}`
   console.log('  after buy:', JSON.stringify(await p.evaluate(() => ({ ledger: JSON.parse(localStorage.getItem('ather:trade:trial-ledger') ?? 'null')?.marks, cart: document.querySelector('[data-cart]')?.getAttribute('data-cart'), buy: [...document.querySelectorAll('[data-buy]')].map(e => e.getAttribute('data-buy')), co: !!document.querySelector('[data-checkout]'), panel: (document.querySelector('[data-shop="sorbz"]') as HTMLElement | null)?.innerText.slice(-200) }))))
   const said = await poll(() => p.evaluate((w: string) => document.body.innerText.includes(w), want), 10000)
