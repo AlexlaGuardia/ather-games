@@ -1992,7 +1992,7 @@ function ContinentRideGame() {
           {cave && <CavernView cave={cave} R={R} />}
           {cave && <GunRange cave={cave} mana={manaRef.current} />}
           {course && spine?.act === 1 && <StationCourse course={course} ground={courseGround} focus={focus} />}
-          {R && stationCutOf(R) && <StationHall cut={stationCutOf(R)!} hurdles={spine?.act === 1} enabled={!!hud.foot && !deed && !talk && !showMap && !bagOpen && !vesselShop && !optionsOpen} onOpen={openDoor} onReach={setPoiReach} />}
+          {R && stationCutOf(R) && <StationHall cut={stationCutOf(R)!} focus={focus} hurdles={spine?.act === 1} enabled={!!hud.foot && !deed && !talk && !showMap && !bagOpen && !vesselShop && !optionsOpen} onOpen={openDoor} onReach={setPoiReach} />}
           {cave && <VesselCounter cave={cave} enabled={!vesselShop && !bagOpen && !showMap} onOpen={() => setVesselShop(true)} />}
           {R && <QuestGuide zone="continent" ground={(x, z) => (cave && cave.inside(x, z) ? cave.y : R.groundAt(x, z))} water={(x, z) => R.heightAt(x, z) < -0.15 && !R.deckAt(x, z)} roads={questRoads} />}
           {/* the Mana'mal companion walks with you on foot; in a vessel it rides along and steps out beside you after.

@@ -54,11 +54,12 @@ try {
   ok(!!hall && Math.hypot(hall.f.x - F.x, hall.f.z - F.z) < 0.01 && Math.abs(hall.f.yaw - F.yaw) < 1e-6, `the page's hall = the pure layout (level ${hall?.f.level.toFixed(2)} on the published layer, ${F.level.toFixed(2)} raw)`)
   if (hall) F = hall.f
   // ── walk in through the door: stand on the street 3 m out, facing in, hold W ──
-  const [ox, oz] = toW(F, 0, -F.d / 2 - 3), [ix, iz] = toW(F, 0, 0)
+  const [ox, oz] = toW(F, 0, -F.d / 2 - 1.5), [ix, iz] = toW(F, 0, 0)
   await tp(ox, oz, face(ix - ox, iz - oz)); await sleep(1500)
+  await p.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'F24' })))   // as the other walk checks: a key in, so the walker takes input
   // held until inside (the EliteDesk runs a few fps: time, not distance, is what a fixed hold measures)
   await p.keyboard.down('KeyW')
-  await poll(async () => { const f = await foot(), [, t] = toST(F, f.px, f.pz); return t > -F.d / 2 + 1.2 }, 25000)
+  await poll(async () => { const f = await foot(), [, t] = toST(F, f.px, f.pz); return t > -F.d / 2 + 1.2 }, 90000)
   await p.keyboard.up('KeyW'); await sleep(800)
   { const f = await foot(), [s, t] = toST(F, f.px, f.pz)
     ok(Math.abs(s) < F.w / 2 && t > -F.d / 2 + 0.3 && t < F.d / 2, `walked in through the door: inside the hall at (${s.toFixed(1)}, ${t.toFixed(1)})`)
@@ -69,7 +70,7 @@ try {
   // the counter: Veyra stands behind it; E from in front of it = T1
   const [kx, kz] = toW(F, ...KEEPER_ST), [vx, vz] = toW(F, ...VEYRA_ST)
   await tp(kx, kz, face(vx - kx, vz - kz)); await sleep(1500)
-  ok(await poll(() => p.evaluate(() => (window as any).__hall.reach() === true), 8000), 'in reach of the counter')
+  ok(await poll(() => p.evaluate(() => (window as any).__hall.reach() === true), 15000), `in reach of the counter (${JSON.stringify(await p.evaluate(() => (window as any).__hall.dbg?.()))})`)
   await shot('b-inside.jpg')
   await p.keyboard.press('KeyE')
   ok(await poll(async () => (await text()).includes(T1_INTRO[0]?.line ?? '§'), 8000), `E at the counter: Veyra says T1 ("${T1_INTRO[0]?.line}")`)

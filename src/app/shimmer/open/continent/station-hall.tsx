@@ -4,7 +4,7 @@
 // the counter), the stone retaining walls along the cut, and registers them with the walker (foot-extras.ts) and the
 // courser. E at the counter talks to Veyra (the page's openDoor('front:station'), the same door the street step opens).
 import { useEffect, useMemo, useRef } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { useFrame } from '@react-three/fiber'
 import { setFootExtra } from '../foot-extras'
 import type { OBox } from '../foot-solids'
 import { hudSay } from '../shared/game-hud'
@@ -22,8 +22,10 @@ function BoxMesh({ b, color }: { b: OBox; color: string }) {
   )
 }
 
-export function StationHall({ cut, enabled, onOpen, onReach, hurdles }: {
+export function StationHall({ cut, enabled, onOpen, onReach, hurdles, focus }: {
   cut: StationCut
+  /** the walker (feet) on foot, the courser otherwise */
+  focus: React.MutableRefObject<{ x: number; y: number; z: number }>
   /** on foot and no menu over the world */
   enabled: boolean
   onOpen: (key: string) => void
@@ -33,7 +35,6 @@ export function StationHall({ cut, enabled, onOpen, onReach, hurdles }: {
   hurdles: boolean
 }) {
   const F = cut.frame
-  const { camera } = useThree()
   const boxes = useMemo(() => hallBoxes(F), [F])
   const hurdle = useMemo(() => (hurdles ? courseOBoxes(cut.course, () => F.level) : []), [hurdles, cut.course, F.level])
   useEffect(() => {
@@ -58,15 +59,15 @@ export function StationHall({ cut, enabled, onOpen, onReach, hurdles }: {
   }, [onOpen])
   useEffect(() => () => onReach?.(null), [onReach])
   useFrame(() => {
-    const p = camera.position
-    const r = enabledRef.current && Math.abs(p.y - 1.6 - F.floor) < 1.5 && atCounter(F, p.x, p.z)
+    const p = focus.current   // the walker's feet (the camera may sit on a rig)
+    const r = enabledRef.current && Math.abs(p.y - F.floor) < 1.5 && atCounter(F, p.x, p.z)
     if (r !== reach.current) {
       reach.current = r
       onReach?.(r ? 'talk' : null)
       if (r) hudSay('Veyra · E to talk', 'item')
     }
   })
-  useEffect(() => { (window as unknown as { __hall?: unknown }).__hall = { frame: () => F, walls: () => cut.walls.length, moved: () => cut.moved, reach: () => reach.current } }, [F, cut])
+  useEffect(() => { (window as unknown as { __hall?: unknown }).__hall = { frame: () => F, walls: () => cut.walls.length, moved: () => cut.moved, reach: () => reach.current, dbg: () => ({ at: { ...focus.current }, enabled: enabledRef.current, counter: atCounter(F, focus.current.x, focus.current.z) }) } }, [F, cut, focus])
 
   return (
     <group>
