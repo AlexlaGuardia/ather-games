@@ -96,7 +96,7 @@ try {
   ok((await S())?.split === 'main' && (await T()) === 'greg-gate', `split=main, marker on Greg's garden gate (${await T()})`)
   await pick(ANSWERS.bye); await sleep(800)
   ok((await beatIs('spine:greg-gate')) === 'spine:greg-gate', 'the \'!\' + trail points at his garden gate')
-  await sleep(1500); await shot('e-marker-garden-gate.png')
+  await dismissStartCard(p).catch(() => false); await sleep(1500); await shot('e-marker-garden-gate.png')
   await A('open', 'greg'); ok((await hear(TAKECARE_BARK)) === TAKECARE_BARK, 'a re-talk: the take-care bark')
   await pick(ANSWERS.bye)
   // the split again, the other branch
