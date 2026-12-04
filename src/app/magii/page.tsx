@@ -18,6 +18,7 @@ import { useTable, reduceMove, tableSeats, type TableMove } from './lib/table'
 import { useQuickMatch } from './lib/quick-client'
 import { QM_LINES } from './lib/quick-match'
 import { TavernsPanel } from './taverns-panel'
+import { Table3dGate } from './table-3d-gate'   // BETA M413 s1: ?table3d=1, desktop only
 import { tavernSeat, tavernLabel, sharedTavernTableId, type Tavern } from '@/lib/magi-taverns'
 import { chooseDrawAction, chooseDiscardAction, shouldCallMagii, getNPCDifficulty } from './lib/npc'
 import { getMagiiAudio, type SoundName } from './lib/audio'
@@ -863,6 +864,7 @@ export default function MagiiPage() {
   // --- Game View ---
   return (
     <div className="max-w-6xl mx-auto px-2 py-2 md:px-4 md:py-4">
+      <Table3dGate />
       {roomDest && (
         <a
           href={roomDest}
