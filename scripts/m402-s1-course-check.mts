@@ -97,6 +97,8 @@ try {
     await poll(async () => !(await p.evaluate(() => (window as any).__course.run())), 6000)
     return p.evaluate(() => (window as any).__course.last())
   }
+  await tp(course.x - course.fx * 9, course.z - course.fz * 9, Math.atan2(-course.fx, -course.fz)); await sleep(4000)
+  await p.screenshot({ path: `${out}/b2-course-from-start.png` })
   const slow = await runCourse(PAR + 2)
   const s1 = await S()
   ok(!!slow && slow.scored > PAR && s1?.verdict === 'slow' && s1.act === 1, `SLOW run ${slow?.scored}s (par ${PAR}) -> verdict slow, act 1 (${JSON.stringify(s1)})`)
