@@ -4,12 +4,12 @@
 import { readFileSync, existsSync } from 'fs'
 import { createHash } from 'crypto'
 import { join } from 'path'
-import { WILDS_BASE, ATHER2_BASE, wildsBase, ather2FromUrl, wildsEditsName, wildsEditsUrl, wildsRelief, v2Spot } from './wilds-base'
+import { WILDS_BASE, ATHER2_BASE, wildsBase, ather2FromUrl, wilds1FromUrl, wildsEditsName, wildsEditsUrl, wildsRelief, v2Spot } from './wilds-base'
 import { parseWilds, BIOME, type WildsMeta } from './wilds'
 import { GREG_WAYMARK } from './waymarks'
 import { GLADE_ANCHOR } from './moonwell'
 import { ATC, ATC_LEVEL_Y } from './lingston'
-import { parseBands, bandAt, bandsFromUrl, bandsUrlFor, BANDS_URL, REGIONS_URL, BAND_LABEL } from './bands'
+import { parseBands, bandAt, bandsFromUrl, bandsUrlFor, REGIONS_URL } from './bands'
 import { isBuilderMap } from '../../world/builder'
 import { isCacheableAsset } from '../../../../lib/sw-source'
 
@@ -19,27 +19,27 @@ const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
 const ROOT = process.cwd(), V1 = join(ROOT, 'public/open/wilds'), V2 = join(ROOT, 'public/open/ather2')
 const sha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('hex')
 
-// 1. the switch: ?ather2=1 only; flag off = the v1 values exactly (node has no window: v1)
-ok(ather2FromUrl('?ather2=1') && ather2FromUrl('?a=b&ather2=1') && !ather2FromUrl('') && !ather2FromUrl('?ather2=0') && !ather2FromUrl('?wilds2=1'), 'the flag is ?ather2=1 only')
-ok(wildsBase('?ather2=1') === '/open/ather2' && wildsBase('') === '/open/wilds' && wildsBase('?bands=1') === '/open/wilds' && wildsBase() === WILDS_BASE, 'wildsBase: v2 behind the flag, v1 otherwise (and in node)')
-ok(wildsEditsName(ATHER2_BASE) === 'ather2' && wildsEditsName(WILDS_BASE) === 'wilds' && wildsEditsName() === 'wilds', 'the edit layer follows the base')
-ok(wildsEditsUrl('wilds') === '/shimmer/open/wilds-edits' && wildsEditsUrl() === '/shimmer/open/wilds-edits' && wildsEditsUrl('ather2') === '/shimmer/open/wilds-edits?map=ather2', 'v1 keeps its exact layer URL; v2 reads its own')
+// 1. the switch (M396 s2 SWAP, was 'v2 behind ?ather2=1'): v2 is the default Wilds (no flag, and in node); the old map only under
+//    ?wilds1=1 (a one-cycle fallback)
+ok(ather2FromUrl('') && ather2FromUrl('?ather2=1') && ather2FromUrl('?ather2=0') && ather2FromUrl('?wilds2=1') && ather2FromUrl('?wilds1=0') && !ather2FromUrl('?wilds1=1') && !ather2FromUrl('?a=b&wilds1=1'), 'v2 by default; only ?wilds1=1 leaves it')
+ok(wilds1FromUrl('?wilds1=1') && !wilds1FromUrl('') && !wilds1FromUrl('?wilds1=true'), 'the fallback is ?wilds1=1 only')
+ok(wildsBase('') === '/open/ather2' && wildsBase('?bands=1') === '/open/ather2' && wildsBase('?wilds1=1') === '/open/wilds' && wildsBase() === ATHER2_BASE, 'wildsBase: v2 by default (and in node), v1 under ?wilds1=1')
+ok(wildsEditsName(ATHER2_BASE) === 'ather2' && wildsEditsName(WILDS_BASE) === 'wilds' && wildsEditsName() === 'ather2', 'the edit layer follows the base (default = the v2 layer; the old map keeps world/wilds-edits.json)')
+ok(wildsEditsUrl('wilds') === '/shimmer/open/wilds-edits' && wildsEditsUrl() === '/shimmer/open/wilds-edits?map=ather2' && wildsEditsUrl('ather2') === '/shimmer/open/wilds-edits?map=ather2', 'v1 keeps its exact layer URL; v2 (the default) reads its own')
 ok(wildsRelief(WILDS_BASE) && !wildsRelief(ATHER2_BASE), 'the M16 relief applies to v1 only (v2 bakes its own)')
 ok(isBuilderMap('ather2') && isBuilderMap('wilds'), 'the World Builder knows the v2 map')
 ok(isCacheableAsset('/open/ather2/first-wilds.bin', '') && !isCacheableAsset('/open/ather2/tiles.json', ''), 'the service worker caches v2 tiles, not its index')
 const greg = { tile: 'first-wilds', x: -300, z: 300 }, spot = { tile: 'w-9_9', x: -9000, z: 9000 }
 ok(v2Spot(true, spot, false, greg) === greg && v2Spot(true, spot, true, greg) === spot && v2Spot(false, spot, false, greg) === spot, 'v2: off-land spot -> Greg; on land kept; flag off: always the spot')
-// the region raster rides the bands reader: ?ather2=1 reads regions.json, ?bands=1 still the bands, neither = nothing
-ok(bandsFromUrl('?ather2=1') && bandsFromUrl('?bands=1') && !bandsFromUrl(''), 'the raster loads under ?ather2=1 or ?bands=1 only')
-ok(bandsUrlFor('?ather2=1') === REGIONS_URL && bandsUrlFor('?bands=1') === BANDS_URL && bandsUrlFor('?bands=1&ather2=1') === REGIONS_URL, 'which raster')
+// the region raster rides the bands reader (M396 s2: the ?bands=1 climate bands are gone): regions.json on the v2 Wilds, nothing on ?wilds1=1
+ok(bandsFromUrl('') && bandsFromUrl('?bands=1') && !bandsFromUrl('?wilds1=1'), 'the regions load on the v2 Wilds, not on the old-map fallback')
+ok(bandsUrlFor('') === REGIONS_URL && bandsUrlFor('?bands=1') === REGIONS_URL, 'the only raster is the v2 regions')
+ok(!existsSync(join(ROOT, 'public/open/wilds/bands.json')) && !existsSync(join(ROOT, 'public/open/wilds/athercret-s1.json')), 'the bands map + its athercret paving are removed (M396 s2)')
 
 // 2. flag-off digest: the v1 tiles are byte for byte what shipped before M396
 ok(sha(join(V1, 'tiles.json')) === 'a3d2625f4a42ec290e049f164ad01b2098e2157e206b30167d7b1566f9e78336', 'v1 tiles.json unchanged')
 ok(sha(join(V1, 'first-wilds.bin')) === 'b3d0293ed38771746adc935f89bfb84ee3d8ec27ae54b29744b5dd42eab5f4ec', 'v1 first-wilds.bin unchanged')
 ok(sha(join(V1, 'first-wilds.biome')) === '48296f61c66db611d809777aacf8ff16185b8f8b56efa30be0bfca9380291bb8', 'v1 first-wilds.biome unchanged')
-// the bands file still parses to exactly its 5 direction labels (no names in it)
-const bg = parseBands(JSON.parse(readFileSync(join(V1, 'bands.json'), 'utf8')))!
-ok(bg.ids.join() === '1,2,3,4,5' && bg.ids.every(k => bg.names[k] === BAND_LABEL[k as 1]) && bg.places.length === 3, 'the bands keep their own labels + 3 places')
 
 // 3. the tiles (recomputed here from the raw files, not from the bake's own stats)
 const idx = JSON.parse(readFileSync(join(V2, 'tiles.json'), 'utf-8')) as { v: number; tileM: number; tiles: { name: string; tx: number; ty: number; land: number; nodes: { zone?: string }[] }[] }

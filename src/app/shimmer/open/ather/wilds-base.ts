@@ -6,14 +6,17 @@
 //   · the tiles + index:       wildsBase()                       '/open/wilds' | '/open/ather2'
 //   · the owner's edit layer:  wildsEditsName()                  'wilds' | 'ather2' (world/<name>-edits.json, builder map <name>)
 //   · the M16 relief at parse: wildsRelief(base)                 v1 only (v2 carries its own generated relief)
-// PURE apart from reading window.location (absent in node: v1).
+// PURE apart from reading window.location (absent in node: v2, the default since M396 s2).
+// M396 s2 (12-04): SWAPPED. v2 = the Wilds (no flag); v1 = `?wilds1=1` only, kept one cycle as a fallback.
 
 export const WILDS_BASE = '/open/wilds'
 export const ATHER2_BASE = '/open/ather2'
 export type WildsEditsName = 'wilds' | 'ather2'
 
-/** is the v2 map asked for in this query string (`?ather2=1`) */
-export const ather2FromUrl = (search: string): boolean => { try { return new URLSearchParams(search).get('ather2') === '1' } catch { return false } }
+/** M396 s2 (Alex 12-04: v2 REPLACES the Wilds): v2 is the default Wilds; the old map answers only `?wilds1=1` (a one-cycle
+ *  fallback, listed nowhere). Name kept: true = the v2 map. (`?ather2=1` is now simply the default.) */
+export const wilds1FromUrl = (search: string): boolean => { try { return new URLSearchParams(search).get('wilds1') === '1' } catch { return false } }
+export const ather2FromUrl = (search: string): boolean => !wilds1FromUrl(search)
 const here = (): string => (typeof window !== 'undefined' && window.location ? window.location.search : '')
 /** the Wilds tile root for this page (or for a given query string) */
 export const wildsBase = (search: string = here()): string => ather2FromUrl(search) ? ATHER2_BASE : WILDS_BASE

@@ -1,4 +1,6 @@
-// ── THE CLIMATE BANDS, LOOK ONLY (BETA M395 s0, behind `?bands=1`, default off) ───────────────────────────────────────────
+// ── THE ZONE-REGION RASTER (was THE CLIMATE BANDS, M395 s0; since M396 s2 only the v2 map's regions.json rides this reader) ──
+// M396 s2: the ?bands=1 climate-band look and public/open/wilds/bands.json are REMOVED (Alex killed the bands map 12-04); the notes
+// below describe the original reader, whose parse / colour / picture code the regions reuse.
 // Alex 12-04: the map = 5 climate bands on the live Wilds (docs/plans/m395-whole-map-plan.md §2a, Magii 6f831ab: plain direction
 // labels, no names). The bands are baked by tools/worldmap/m395/bake_bands.py (the same rules as the plan sketch) into
 // public/open/wilds/bands.json: 64 m cells over the Wilds tile grid, one digit a cell (0 = no land, 1..5 = a band).
@@ -10,6 +12,7 @@ import { useEffect, useState } from 'react'
 import { GLADE_ANCHOR } from './moonwell'
 import { GREG_WAYMARK } from './waymarks'
 import { LINGSTON, LINGSTON_NAME } from './lingston'
+import { ather2FromUrl } from './wilds-base'
 
 export type BandId = 1 | 2 | 3 | 4 | 5
 export interface BandGrid {
@@ -36,10 +39,11 @@ export const BAND_PLACES: readonly { id: string; name: string; x: number; z: num
   { id: 'brightstead', name: 'Brightstead', x: GREG_WAYMARK.x + 55, z: GREG_WAYMARK.z },
   { id: 'lingston', name: LINGSTON_NAME, x: LINGSTON.x, z: LINGSTON.z },
 ]
-export const bandsFromUrl = (search: string): boolean => { try { const q = new URLSearchParams(search); return q.get('bands') === '1' || q.get('ather2') === '1' } catch { return false } }
-/** M396 s1: which raster a page reads: the v2 map's zone regions under ?ather2=1, else the climate bands (?bands=1) */
-export const BANDS_URL = '/open/wilds/bands.json', REGIONS_URL = '/open/ather2/regions.json'
-export const bandsUrlFor = (search: string): string => { try { return new URLSearchParams(search).get('ather2') === '1' ? REGIONS_URL : BANDS_URL } catch { return BANDS_URL } }
+/** M396 s2 (Alex killed the bands map 12-04; v2 = the Wilds): the raster is the v2 map's 6 zone regions, on whenever the page is on
+ *  the v2 Wilds (the default; off only under the ?wilds1=1 fallback). The ?bands=1 climate-band look is gone (git history: M395 s0). */
+export const bandsFromUrl = (search: string): boolean => ather2FromUrl(search)
+export const REGIONS_URL = '/open/ather2/regions.json'
+export const bandsUrlFor = (_search: string): string => REGIONS_URL
 const here = () => (typeof window === 'undefined' ? '' : window.location.search)
 
 export function parseBands(j: unknown): BandGrid | null {

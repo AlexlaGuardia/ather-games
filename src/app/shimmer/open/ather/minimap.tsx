@@ -28,7 +28,6 @@ import { D, type Frame } from './cluster'
 import { guides } from '../shared/journal'
 import { MEADOW_CELL, type Meadow } from './meadow'
 import { useBands, bandsRev } from './bands'   // M395 s0: ?bands=1 tints the tiles (tile-picture.ts)
-import { useAthercret, athercretRev } from './athercret'   // M395 s1: ?athercret=1 greys the paved cells (tile-picture.ts)
 
 /** The cluster meadow as a picture, one pixel a cell: grass lighter up the hills, dirt paths, the square; the void and
  *  the islands clear (each island draws its own plate over it). Cached per meadow. */
@@ -73,7 +72,6 @@ export function AtherMiniMap({ size, zone, world, wrev, fog, tileOff, pose, waym
   const platePending = useRef(false), prvRef = useRef(0), [prv, setPrv] = useState(0)   // M44 part 3: lazy plates (plate.ts atherPlateLazy)
   const ver = useRef(0)
   const bandG = useBands()   // M395 s0: recompose once the bands land (null without ?bands=1)
-  const acG = useAthercret()   // M395 s1: recompose once the paving lands (null without ?athercret=1)
   const questRef = useRef(quest); questRef.current = quest
   const clusterRef = useRef(cluster); clusterRef.current = cluster
   const wmRef = useRef(waymarks); wmRef.current = waymarks   // M397: the nearest-waymark readout
@@ -88,7 +86,7 @@ export function AtherMiniMap({ size, zone, world, wrev, fog, tileOff, pose, waym
       keep.add(name)
       // the fog moves only where you walk: only YOUR tile recomposes on a fog change; the rest when their borders,
       // pins or the loaded set change (a full redraw of nine tiles every quarter-second would stutter)
-      const sig = `${plateReady(name) ? 'P' : 'p'}|${wrev}|${regionsByTile.get(name)?.map(r => r.state.charAt(0)).join('') ?? ''}|${waymarks.length}|${mapSettlementsRev()}${bandsRev() ? `|b${bandsRev()}` : ''}${athercretRev() ? `|a${athercretRev()}` : ''}${name === here ? `|${fog?.rev ?? 0}` : ''}`
+      const sig = `${plateReady(name) ? 'P' : 'p'}|${wrev}|${regionsByTile.get(name)?.map(r => r.state.charAt(0)).join('') ?? ''}|${waymarks.length}|${mapSettlementsRev()}${bandsRev() ? `|b${bandsRev()}` : ''}${name === here ? `|${fog?.rev ?? 0}` : ''}`
       if (sigs.current.get(name) === sig && comps.current.has(name)) continue
       sigs.current.set(name, sig)
       const c = comps.current.get(name) ?? document.createElement('canvas'); comps.current.set(name, c)
@@ -98,7 +96,7 @@ export function AtherMiniMap({ size, zone, world, wrev, fog, tileOff, pose, waym
     platePending.current = missing
     for (const n of [...comps.current.keys()]) if (!keep.has(n)) { comps.current.delete(n); sigs.current.delete(n) }
     ver.current++
-  }, [zone, world, wrev, fog, fog?.rev, tileOff, waymarks, regionsByTile, pose, prv, bandG, acG])
+  }, [zone, world, wrev, fog, fog?.rev, tileOff, waymarks, regionsByTile, pose, prv, bandG])
   // M44 part 3: a new tile's plate is built a slice at a time (plate.ts); recompose when one lands
   useEffect(() => { const t = setInterval(() => { if (platePending.current && plateRev() !== prvRef.current) { prvRef.current = plateRev(); setPrv(prvRef.current) } }, 150); return () => clearInterval(t) }, [])
 

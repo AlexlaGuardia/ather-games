@@ -15,7 +15,7 @@ import dynamic from 'next/dynamic'
 import { loadWilds, type WildsMeta } from '../../open/ather/wilds'
 import { loadIndex, makeWorld, zonesOf, tileOf, TILE_M, type WildsWorld } from '../../open/ather/wilds-world'
 import { WILDS_BASE, ATHER2_BASE, ather2FromUrl } from '../../open/ather/wilds-base'   // M396 s1 (v2): the 'Ather v2' map reads public/open/ather2
-import { bandsFromUrl, bandColourAt, useBands, BANDS_URL, REGIONS_URL } from '../../open/ather/bands'   // M395 s0
+import { bandColourAt, useBands, REGIONS_URL } from '../../open/ather/bands'   // M396 s1/s2: the v2 Wilds' zone regions (the M395 bands map is gone)
 import { loadNetwork, clearing, roadField, routeSettlementDraft } from '../../open/ather/network'
 import { makeVoids, type IndexLike } from '../../open/ather/wilds-voids'
 import { paintVoids, cellKey, cellOf, VCELL, type VoidEdits } from '../../open/ather/void-edits'
@@ -70,8 +70,8 @@ interface BSnap { draft: Layer; draftAt: number | null; index: Index; state: 'un
 // M83 s2a: which map. The Wilds = its exported tiles (pick one, the 3x3 ring parses); the Glade = ONE virtual tile sampled from
 // its ground function (world/glade-builder.ts), so everything below works on it unchanged.
 // M83 s3: the Nyx continent = virtual 1 km tiles cut from its one exported region (world/nyx-builder.ts), on the Wilds' tile grid.
-const MAP_NAME: Record<BuilderMap, string> = { wilds: 'the Wilds', glade: 'Moonwell Glade', nyx: 'Nyx continent', dash: 'Dash course', green: 'Home Green', ather2: 'Ather v2' }   // M396 s1: 'Ather v2' = the new map (?ather2=1), its own draft + live layer
-const LOAD_NAME: Record<BuilderMap, string> = { wilds: 'Wilds', glade: 'Glade', nyx: 'continent', dash: 'Dash course', green: 'trip home', ather2: 'Ather v2' }
+const MAP_NAME: Record<BuilderMap, string> = { wilds: 'old Wilds (v1)', glade: 'Moonwell Glade', nyx: 'Nyx continent', dash: 'Dash course', green: 'Home Green', ather2: 'The Wilds' }   // M396 s2: v2 IS the Wilds (key 'ather2' kept: its draft/live layer world/ather2-edits.json); 'wilds' = the old v1 map, reachable only by ?map=wilds for one cycle (not listed)
+const LOAD_NAME: Record<BuilderMap, string> = { wilds: 'old Wilds', glade: 'Glade', nyx: 'continent', dash: 'Dash course', green: 'trip home', ather2: 'Wilds' }
 // M260 s1: the Dash tent floor is a builder map like the Glade (world/dash-builder.ts: one virtual tile), every tool here works on
 // it; it adds the SPRAY CAN (dash-spray.tsx: M247's course layer) and the PLAY panel (DashPlayPanel: a test run from the race's cam)
 const DashPlayPanel = dynamic(() => import('./DashPlayPanel'), { ssr: false })
@@ -153,13 +153,10 @@ export default function TerrainEditor() {
 function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => void }) {
   const glade = map === 'glade', nyx = map === 'nyx', dash = map === 'dash', green = map === 'green'
   const WBASE = map === 'ather2' ? ATHER2_BASE : WILDS_BASE   // M396 s1: the tiled maps' root (the v2 map = public/open/ather2; every Wilds path below reads it)
-  // M395 s0 (Alex 12-04: see the climate-band map before locking it): the Wilds with the 5 bands tinted (Fly ground + the whole-map
-  // overview, labels + the Glade / Brightstead / Lingston). Read after mount (hydration); 'Wilds bands' in the map row turns it on.
-  const [bandsOn, setBandsOn] = useState(false)
-  useEffect(() => { setBandsOn(map === 'wilds' && bandsFromUrl(window.location.search)) }, [map])
-  const bandG = useBands(bandsOn || map === 'ather2', map === 'ather2' ? REGIONS_URL : BANDS_URL)   // M396 s1: 'Ather v2' always shows its 6 zone regions (tint + labels)
+  // M396 s1/s2: the Wilds (v2) always shows its 6 zone regions (Fly ground tint + the overview's labels and places). The M395
+  // 'Wilds bands' look (?bands=1) was removed in M396 s2 (Alex killed the bands map 12-04).
+  const bandG = useBands(map === 'ather2', REGIONS_URL)
   const bandFn = useMemo(() => (bandG ? (x: number, z: number) => bandColourAt(bandG, x, z) : undefined), [bandG])
-  const toggleBands = () => { try { const u = new URL(window.location.href); u.searchParams.set('map', 'wilds'); if (bandsOn) u.searchParams.delete('bands'); else u.searchParams.set('bands', '1'); window.location.assign(u.toString()) } catch { /* */ } }
   const canPaint = paintOn({ green, solo: glade || dash || green, nyx, dash })   // M367 s2: Paint on every comic-ground map (not the Dash floor)
   const solo = glade || dash || green, SOLO = dash ? DASH_LAYER_TILE : green ? GREEN_LAYER_TILE : GLADE_LAYER_TILE   // M260 s1: the one-virtual-tile maps (the Glade, the Dash floor; M272 s1b the home Green)
   const [status, setStatus] = useState(glade ? 'sampling the Glade…' : dash ? 'laying the Dash floor…' : green ? 'sampling the Green…' : nyx ? 'loading the continent…' : 'loading the Wilds index…')
@@ -982,8 +979,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         <div>
           <div className={label}>Map</div>
           <div className="flex flex-wrap gap-1">
-            {(['wilds', 'ather2', 'glade', 'nyx', 'dash', 'green'] as const).map(m => <button key={m} className={`${btn} ${map === m && !(m === 'wilds' && bandsOn) ? on : off}`} onClick={() => (map !== m ? onMap(m) : m === 'wilds' && bandsOn ? toggleBands() : undefined)} data-testid={`map-${m}`}>{MAP_NAME[m]}</button>)}
-            <button className={`${btn} ${bandsOn ? on : off}`} onClick={() => !bandsOn && toggleBands()} data-testid="map-bands" title="The Wilds with the 5 climate bands tinted (look only, M395)">Wilds bands</button>
+            {/* M396 s2: one Wilds = v2 ('ather2'); the old v1 map is not listed (?map=wilds opens it for one cycle) */}
+            {(['ather2', 'glade', 'nyx', 'dash', 'green'] as const).map(m => <button key={m} className={`${btn} ${map === m ? on : off}`} onClick={() => (map !== m ? onMap(m) : undefined)} data-testid={`map-${m}`}>{MAP_NAME[m]}</button>)}
           </div>
         </div>
         <div>

@@ -1,5 +1,5 @@
 // BETA M399 s1: PLAYER WAYPOINTS on the Ather Wilds fold map (Alex 12-03: player-only, NAMEABLE, their OWN dropdown), 1280x800.
-// A fresh keeper (no owner key) stands in the Wilds, opens the fold map (M) and, once with ?athercret=1 off and once on:
+// A fresh keeper (no owner key) stands in the Wilds, opens the fold map (M) and, once on the Wilds (v2, M396 s2) and once on the ?wilds1=1 old-map fallback (was ?athercret off/on; athercret removed in M396 s2):
 //   1. the waypoints dropdown is there, apart from the Stops, holding only 'None'
 //   2. Add arms the map; a click on the map drops 'Waypoint 1' there (a pin + a dropdown row, picked)
 //   3. Rename -> 'Old Oak' (Enter): the dropdown row + the pin say so
@@ -24,8 +24,8 @@ const NAME = 'Old Oak'
 
 const br = await puppeteer.launch({ protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
 const errs: string[] = []
-for (const leg of ['', '?athercret=1']) {
-  const tag = leg ? 'athercret on' : 'athercret off'
+for (const leg of ['', '?wilds1=1']) {
+  const tag = leg ? 'old Wilds (wilds1)' : 'Wilds v2'
   console.log(`── leg: ${tag}`)
   const ctx = await br.createBrowserContext(), p: Page = await ctx.newPage()
   try {
