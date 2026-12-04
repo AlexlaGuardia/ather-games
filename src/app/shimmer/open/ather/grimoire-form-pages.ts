@@ -15,7 +15,7 @@ export const formPageArtKey = (sp: Species, form: FormElement, aw?: AwakenedBran
 export const FORM_PAGE_UI = {
   /** an awakened page's type line, e.g. 'Awakened Earth form of the Vulnore.' (form.awakened.type) */
   awakenedOf: (element: string, secondForm: string) => `Awakened ${element} form of the ${secondForm}.`,
-  /** a form page whose Seen line is not written yet (every awakened form for now) (form.description.pending) */
+  /** a form page whose Seen line is not written yet (awakened forms past #040) (form.description.pending) */
   description: 'Only a glimpse so far.',
 }
 /** form.<second form>.seen: the Seen description under the grey picture, keyed by the second form's name, lower case */
@@ -61,5 +61,52 @@ export const FORM_SEEN: Readonly<Record<string, string>> = {
   noctore: 'A big-eared, shadow-dwelling spirit in moss and amber, its wings wrapped close around it.',
   noctix: 'A big-eared, shadow-dwelling spirit in aqua and teal, its wings wrapped close and dewy.',
 }
-/** the Seen line a form page shows: the second form's own line; an awakened page (no lines yet) and an unwritten one = pending */
-export const formSeenLine = (secondForm: string, awakened?: boolean) => (!awakened && FORM_SEEN[secondForm.toLowerCase()]) || FORM_PAGE_UI.description
+/** form.<awakened form>.seen (#001-040): the Seen description under an awakened page's grey picture, keyed by the awakened
+ *  name, lower case. Lines = lark 12-04d Part B (UNSIGNED, built on MAIN). An awakened form past #040 keeps the pending line. */
+export const AWAKENED_SEEN: Readonly<Record<string, string>> = {
+  vulnarok: 'A tall, upright, muscled spirit of violet crystal with gold rune-marks on shoulder and forearm, a gold blaze on its chest, and four gold-lit copies of itself standing behind.',
+  vulnalys: 'A big, heavy spirit of violet crystal with a brow gem and a bright gold throat-ruff, violet spiral sigils hanging in the air beside its head.',
+  vulnavex: 'A lean spirit of violet crystal with a brow gem and a gold throat-ruff, whole gold copies of itself running behind in the space it just crossed.',
+  vulnamyr: 'A spirit of violet crystal under a gold crown-halo, gold chevron marks down its legs and shoulders, and eight separate crystal tails.',
+  vulnarkor: 'An upright, heavy-armed spirit with claws, steel to ice blue with cream-white shards, a crystal mantle over neck and shoulders, its brush swept up and bolts round its chest.',
+  vulnarcelle: 'A steel-and-ice-blue spirit with its head held high inside a round mane of crystal points, bolts running through the mane and a plume raised behind.',
+  arcvex: 'A long, low, ice-blue racer with a jagged crystal crest from crown to spine, a bolt-kinked brush, and two see-through copies running beside it.',
+  vulnarceth: 'A steel-blue spirit with huge ears, a full chest ruff, a crest and a curled brush, standing in a storm cloud between two six-sided crystal discs.',
+  orethar: 'A hulking spirit in stone-and-crystal armour, orange and green, with cracking claws, a snarl, and a small gold gem on its brow.',
+  vulnoraya: 'A moss-and-amber spirit in a mantle of leaves, a crown of crystal flowers on its head.',
+  vulnoris: 'A quick moss-and-amber spirit with whole copies of itself bunched at its side.',
+  vulnorun: 'A calm moss-and-amber spirit with a small tree growing from its back, flowers on it and vines for legs.',
+  vulnitar: 'A teal spirit of liquid, bared teeth and a clear cyan brow gem, ringed by a burst of splash.',
+  marelle: 'An aqua spirit with long drooping ears tipped in mist and a tail of trailing mist.',
+  vulnisk: 'A teal spirit riding a rolling wave, with three see-through water copies running behind it.',
+  vulnixeth: 'An aqua spirit with a single tail, standing in a still pool with water streaming off its body.',
+  luminok: 'A winged spirit of living light with violet eyes and a radiant gold ringed disc on its belly.',
+  lumilys: 'A gold-banded winged spirit of light with violet eyes, gold constellations woven around it.',
+  lumivex: 'A winged spirit of light with violet eyes, dashing forward with a long ribbon of gold light behind it.',
+  elhae: 'A violet-eyed spirit around a blazing gold core, rays of light spreading from it like roots.',
+  luminthar: 'A broad, armoured spirit of crystal with a fierce grin, thin bolts of lightning around it.',
+  lumicelle: 'A grown spirit of storm light, conducting a ring of six bright lightning orbs.',
+  arcet: 'A fierce racer seen side-on, with two same-sized fading copies strung out behind it.',
+  lumiceth: 'A spirit with its wings folded round its body like a cloak, a storm-lit core glowing inside.',
+  croakarkor: 'An armoured, bolt-fisted spirit with bared teeth and a white-cyan bulb lure.',
+  croakarielle: 'A spirit juggling glowing lightning orbs in an arc.',
+  arcvik: 'A spirit caught in a long diagonal leap, one jagged bolt running down to the flash where it takes off and lands.',
+  croakarcun: 'A spirit with its eyes shut beneath a floating white-cyan ball of lightning, tied to it by one thread of current.',
+  orebrak: 'A heavy, four-legged spirit in armour, with horns, gold plates down its back, a tuft of amber at its tail and brown hide.',
+  lumoraya: 'A two-legged spirit with a big amber frill fanned out behind its head.',
+  lumorvex: 'A beaked, two-legged runner with a swept gold crest, vanes on its arms and a finned tail.',
+  lumorun: 'A sprawled, four-legged spirit with a long neck hanging low, eyes shut, plates and moss along its back and an amber glow.',
+  croakgulp: 'An enormous, heavy-bellied spirit with lilac eyes and a glowing lure, plates and bowls and bones about it.',
+  croakalys: 'A tall spirit with arms flung wide, a glowing belly, and small motes of light drifting about it.',
+  croakavis: 'A spirit caught mid-leap, a see-through violet copy of itself where it was, a bulb lure on its brow.',
+  araeth: 'A spirit with a copper pot and three potion bottles hanging from its lure on chains.',
+  oregrak: 'A stone-plated, armoured spirit with its fist slammed into the ground, rings of cracked earth around it, an orange bulb lure.',
+  croakorelle: 'A spirit sitting proud on wet mud, glowing lures worn like long hair.',
+  croakoris: 'An upright spirit with two glowing lures cracked like whips.',
+  croakormyr: 'A round tangle of glowing-tipped lures with a cheeky face peeking out, little teeth, and four long legs curling at the ends.',
+}
+/** the Seen line a form page shows: a second form's own line; an awakened page = its awakened name's line (#001-040, 12-04d);
+ *  an awakened form with no line yet (past #040) and an unwritten one = pending. `awakened` = the awakened NAME (or null when
+ *  the page is awakened but the name is unknown); omit it for a second-form page. */
+export const formSeenLine = (secondForm: string, awakened?: string | null) =>
+  (awakened === undefined ? FORM_SEEN[secondForm.toLowerCase()] : awakened ? AWAKENED_SEEN[awakened.toLowerCase()] : undefined) || FORM_PAGE_UI.description

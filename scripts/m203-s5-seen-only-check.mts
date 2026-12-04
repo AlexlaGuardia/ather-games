@@ -3,7 +3,7 @@
 // NON-OWNER, throwaway context (edesk-safe): book = 9 base pages (fox BONDED = a bloom page), page 10 = owl/storm saved
 // BONDED by s3 (must load Seen), a bloomed fox seeded Earth + awakened Champion (syncForms writes Vulnore + Orethar, Seen).
 //   A. unseen forms are locked (empty, disabled slots; no page for a form never seen).
-//   B. every form page: Seen, grey tile, opens with a grey picture + its form.<id>.seen line (Orethar: the pending line), no Bonded.
+//   B. every form page: Seen, grey tile, opens with a grey picture + its form.<id>.seen line (Orethar: its 12-04d awakened line), no Bonded.
 //   C. the bloom page (fox) still shows Bonded + its ribbon.  D. roster names the awakened fox 'Orethar' (s4).  E. reload: same.
 //   F. the play3d party panel's bundle carries no 'signature move at 50'.  0 page errors.
 //   npx tsx scripts/m203-s5-seen-only-check.mts [--url https://ather.games] [--out docs/looks/m203-s5-2026-12-04]
@@ -12,7 +12,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { mkdirSync } from 'fs'
 import { BLOOM_MS } from '../src/app/shimmer/open/ather/spirit-seeds'
 import { aimAt } from './lib/aim.mts'
-import { FORM_SEEN, FORM_PAGE_UI } from '../src/app/shimmer/open/ather/grimoire-form-pages'
+import { FORM_SEEN, AWAKENED_SEEN } from '../src/app/shimmer/open/ather/grimoire-form-pages'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m203-s5-2026-12-04')
 mkdirSync(out, { recursive: true })
@@ -78,7 +78,7 @@ async function verify(tag: string) {
   // B: Seen only, grey
   ok(forms.every(t => t.stage === 'seen' && t.grey && !t.ribbon), `${tag} B every form page Seen, grey tile, no ribbon (incl. page 10 saved Bonded by s3)`)
   ok(filled.filter(t => !t.form).every(t => !t.grey), `${tag} B base tiles keep their colour`)
-  const want: Record<number, [string, string]> = { 10: ['Voltowl', FORM_SEEN.voltowl], 11: ['Vulnore', FORM_SEEN.vulnore], 12: ['Orethar', FORM_PAGE_UI.description] }
+  const want: Record<number, [string, string]> = { 10: ['Voltowl', FORM_SEEN.voltowl], 11: ['Vulnore', FORM_SEEN.vulnore], 12: ['Orethar', AWAKENED_SEEN.orethar] }   // lark 12-04d (sprites-wire1204d): Orethar #009 has its own awakened line now (was the pending line)
   for (const n of [10, 11, 12]) {
     const o = await openPage(n)
     ok(!!o && o.t.includes(want[n][0]) && o.t.includes('Seen') && !o.t.includes('Bonded') && o.pic && o.picGrey && o.desc === want[n][1] && !o.entry,

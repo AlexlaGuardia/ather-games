@@ -220,9 +220,9 @@ export function GrimoirePanel({ onClose, footer }: { onClose: () => void; footer
               <span style={lab}>{page.stage === 'bonded' ? 'Bonded' : 'Seen'}</span>
             </div>
             {page.form && <div data-form-of={page.species} data-form-type={page.aw ? 'awakened' : 'second'} style={{ fontSize: 12.5, color: H.inkSoft }}>{page.aw ? FORM_PAGE_UI.awakenedOf(ELEMENT_LABEL[page.form], secondFormName(page, page.form)) : `${ELEMENT_LABEL[page.form]} form of the ${nameOf(page.species)}.`}</div>}{/* M203: neutral, UNSIGNED (@lark) */}
-            {/* M203 s5: a form page = Seen only: the grey picture + its Seen line (lark 12-04c, UNSIGNED); no Bonded entry */}
+            {/* M203 s5: a form page = Seen only: the grey picture + its Seen line (lark 12-04c second / 12-04d awakened #001-040, UNSIGNED); no Bonded entry */}
             {page.form && (img => img ? <img data-form-pic data-grey="1" src={img} alt="" width={96} height={96} style={{ objectFit: 'contain', filter: GREY, justifySelf: 'center' }} /> : null)(pageImg(page, null))}
-            {page.form && <div data-form-desc style={{ fontSize: 12.5, color: H.inkSoft, fontStyle: 'italic' }}>{formSeenLine(secondFormName(page, page.form), !!page.aw)}</div>}
+            {page.form && <div data-form-desc style={{ fontSize: 12.5, color: H.inkSoft, fontStyle: 'italic' }}>{formSeenLine(secondFormName(page, page.form), page.aw ? awakenedName(page.species, { element: page.form }, page.aw) : undefined)}</div>}
             {card && !page.form && <div style={{ fontSize: 12.5, color: H.inkSoft }}>Like {/^[aeiou]/i.test(card.analog) ? 'an' : 'a'} {card.analog}. {card.quirk.charAt(0).toUpperCase() + card.quirk.slice(1)}.</div>}
             {card && !page.form && page.stage === 'bonded' && card.entry && <div style={{ fontSize: 13 }}>{card.entry}</div>}
           </div>
