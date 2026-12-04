@@ -12,6 +12,9 @@
 import SAVED from './move-fx.json'
 import { FX_PRESETS, parsePreset, type FxPreset } from './fx-pool-core'
 import { cleanHitFeel, type HitFeel } from './hit-feel'
+import { cleanShape, type MoveShape } from './move-shape-core'
+import { ALL_MOVES } from '../../engine/moves'
+import { stateAoe } from '../../engine/arena-moves'
 
 /** the status pill: untuned (nothing saved), tuned (saved), locked (Alex signed it off) */
 export const MOVE_STATUS = ['untuned', 'tuned', 'locked'] as const
@@ -46,6 +49,8 @@ export interface MoveFxEntry {
   sound: string
   /** s2: this move's own HIT FEEL (every hit-feel.ts knob, in bounds); absent = its hits use the global table (HIT_FEEL) */
   hit?: HitFeel
+  /** M409: an optional SHAPE layer beside the particles (move-shape-core: a shockwave RING or a cloud DOME); absent = as before */
+  shape?: MoveShape
 }
 
 type SharedNum = { key: 'scale' | 'dur'; kind: 'num'; min: number; max: number; step: number; label: string }
@@ -92,6 +97,7 @@ export function cleanEntry(raw: unknown): MoveFxEntry {
     else if (s.options.includes(v as MoveAt)) out.at = v as MoveAt
   }
   if (r.hit && typeof r.hit === 'object' && !Array.isArray(r.hit)) out.hit = cleanHitFeel(r.hit)
+  const sh = cleanShape(r.shape); if (sh) out.shape = sh
   out.fx.id = base
   return out
 }
@@ -102,6 +108,7 @@ export function copySettings(from: MoveFxEntry, into: MoveFxEntry): MoveFxEntry 
   const f = cleanEntry(from)
   const out: MoveFxEntry = { ...f, status: into.status, note: into.note, sound: into.sound }
   if (!f.hit) delete out.hit
+  if (!f.shape) delete out.shape
   return out
 }
 export function cleanMoves(raw: unknown): Record<string, MoveFxEntry> {
@@ -110,6 +117,20 @@ export function cleanMoves(raw: unknown): Record<string, MoveFxEntry> {
   for (const [k, v] of Object.entries(raw)) if (isMoveKey(k)) out[k] = cleanEntry(v)
   return out
 }
+
+// ── M409: the move's AREA (the ring IS the hit area) ─────────────────────────────────────────────────────────────────────────
+/** the engine's area radius for a move key, or null where the move has none. Spirit moves: the arena's per-state aoe
+ *  (engine/arena-moves stateAoe: today only the EXPANDING state has one). Keeper moves: not read here (cast.ts owns theirs). */
+export function moveArea(key: string): number | null {
+  const [side, id] = baseKeyOf(key).split(':')
+  if (side !== 'spirit') return null
+  const mv = ALL_MOVES[id]; if (!mv) return null
+  const a = stateAoe(mv.state)
+  return a > 0 ? a : null
+}
+/** the radius a shape plays at: a RING on a move with an engine area takes THAT number (the ring = the hit area), otherwise its
+ *  own saved knob */
+export const shapeRadius = (key: string, s: MoveShape): number => (s.kind === 'ring' ? moveArea(key) : null) ?? s.radius
 
 // ── the game's reader ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const BUNDLED = cleanMoves(SAVED)

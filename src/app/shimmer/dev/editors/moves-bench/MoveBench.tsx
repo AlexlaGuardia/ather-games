@@ -15,7 +15,9 @@ import { Timeline, type AnimClock } from '../anim/timeline'
 import { EYE_STAND } from '../../../open/shared/locomotion'
 import { FxPool } from '../../../open/shared/fx-pool'
 import { FX_PARAMS, FX_PRESETS, FX_CAP, parsePreset, type FxPreset } from '../../../open/shared/fx-pool-core'
-import { baseKeyOf, cleanEntry, copySettings, defaultEntry, MOVE_SHARED, MOVE_STATUS, variantKeyFor, type MoveFxEntry, type MoveStatus } from '../../../open/shared/move-fx'
+import { baseKeyOf, cleanEntry, copySettings, defaultEntry, moveArea, shapeRadius, MOVE_SHARED, MOVE_STATUS, variantKeyFor, type MoveFxEntry, type MoveStatus } from '../../../open/shared/move-fx'
+import { cleanShape, domeHides, SHAPE_DEFAULTS, SHAPE_KINDS, SHAPE_PARAMS, type MoveShape, type ShapeKind } from '../../../open/shared/move-shape-core'
+import { ShapeLayer } from '../../../open/shared/move-shape'
 import { flashAt, HIT_FEEL, MOVE_HIT_PARAMS, shakeAt, StopClocks, type HitFeel } from '../../../open/shared/hit-feel'
 import { levelOf } from '../cost-meter'
 import { benchMoves, benchElements, GROUP_LABEL, moveInfo, soundOptions, type BenchGroup, type BenchMove } from './move-list'
@@ -105,6 +107,41 @@ function FxDriver({ entry, clock, loop, low, gen, cost }: {
   return null
 }
 
+/** M409: plays the entry's SHAPE layer (ring / dome) on the bench floor, fired at EPOCH like the burst so the timeline scrubs it.
+ *  A ring 'after beam' lands on the target dummy; otherwise it (and a dome) sits under where the burst plays. The dummy turns
+ *  see-through while a live dome hides it from the caster (move-shape-core domeHides: the hook's preview). */
+function ShapeDriver({ entry, sel, clock, gen, target }: {
+  entry: React.MutableRefObject<MoveFxEntry>; sel: React.MutableRefObject<string>; clock: React.MutableRefObject<AnimClock>
+  gen: React.MutableRefObject<number>; target: React.MutableRefObject<THREE.Mesh | null>
+}) {
+  const scene = useThree(s => s.scene)
+  const layer = useMemo(() => new ShapeLayer(), [])
+  useEffect(() => { layer.addTo(scene); return () => layer.dispose() }, [layer, scene])
+  const fired = useRef({ gen: -1, t: -1 })
+  useFrame(() => {
+    const e = entry.current, sh = e.shape, f = fired.current, t = clock.current.t, w = window as W
+    if (f.gen !== gen.current || t < f.t) {   // a knob changed, or the clock went back (loop / scrub): re-fire at EPOCH
+      layer.stop()
+      if (sh) {
+        const p = sh.kind === 'ring' && sh.afterBeam ? AT_POS.target : AT_POS[e.at]
+        layer.play(sh, p[0], 0, p[2], shapeRadius(sel.current, sh), EPOCH)
+      }
+      f.gen = gen.current
+    }
+    f.t = t
+    if (sh) layer.wake()
+    let hidden = false
+    const m = target.current
+    if (sh?.kind === 'dome') {
+      const p = AT_POS[e.at], r = shapeRadius(sel.current, sh)
+      hidden = domeHides([{ x: p[0], z: p[2], radius: r, until: sh.duration }], t, AT_POS.target[0], AT_POS.target[2], 0, 0)
+    }
+    if (m) { const mat = m.material as THREE.MeshStandardMaterial; if (!mat.transparent) { mat.transparent = true; mat.needsUpdate = true } mat.opacity = hidden ? 0.25 : 1 }
+    w.__moveBench = { ...w.__moveBench, shape: sh ? { kind: sh.kind, radius: shapeRadius(sel.current, sh), area: moveArea(sel.current), hidden, ring: layer.ring.visible, dome: layer.dome.visible, puffs: layer.dome.count } : null }
+  }, 0)
+  return null
+}
+
 /** s2: plays the move's HIT FEEL on the dummy, driven by the timeline (so 0.25x and scrubbing show it exactly): the dummy's
  *  sway HOLDS through the hit-stop, it flashes, and the panels shake by the same screen px the game shakes (hit-feel.ts). */
 function HitPreview({ feel, clock, target, shakeEl }: {
@@ -189,6 +226,30 @@ function HitKnobs({ d, set }: { d: MoveFxEntry; set: (d: MoveFxEntry) => void })
   )
 }
 
+/** M409: the SHAPE layer group, generated from move-shape-core SHAPE_PARAMS. none = the move plays its particles only (as before).
+ *  A RING on a move with an engine AREA shows its radius locked to that number (the ring is the hit area). */
+function ShapeKnobs({ d, set, area }: { d: MoveFxEntry; set: (d: MoveFxEntry) => void; area: number | null }) {
+  const sh = d.shape, o = sh as unknown as Record<string, unknown> | undefined
+  const setKind = (k: string) => { const n = { ...d }; if (k === 'ring' || k === 'dome') n.shape = { ...SHAPE_DEFAULTS[k as ShapeKind] }; else delete n.shape; set(n) }
+  const setK = (k: string, v: unknown) => set({ ...d, shape: cleanShape({ ...sh, [k]: v }) as MoveShape })
+  return (
+    <div data-shape-group style={{ display: 'grid', gap: 6 }}>
+      <label style={{ fontSize: 11, color: '#e8b04a' }}>shape layer{' '}
+        <select data-knob="shape.kind" style={ui} value={sh?.kind ?? ''} onChange={e => setKind(e.target.value)}>
+          <option value="">none (particles only)</option>{SHAPE_KINDS.map(k => <option key={k} value={k}>{k === 'ring' ? 'shockwave ring' : 'cloud dome'}</option>)}</select></label>
+      {sh && o && SHAPE_PARAMS[sh.kind].map(p => {
+        if (p.kind === 'color') return <label key={p.key} style={{ fontSize: 11, color: '#9a94a8', display: 'flex', gap: 6, alignItems: 'center' }}>{p.label}
+          <input data-knob="shape.color" type="color" value={sh.color} onChange={e => setK('color', e.target.value)} /></label>
+        if (p.kind === 'bool') return <label key={p.key} style={{ fontSize: 11, color: '#9a94a8', display: 'flex', gap: 6, alignItems: 'center' }}>
+          <input data-knob={`shape.${p.key}`} type="checkbox" checked={!!o[p.key]} onChange={e => setK(p.key, e.target.checked)} />{p.label}</label>
+        if (p.key === 'radius' && sh.kind === 'ring' && area !== null) return <div key={p.key} data-shape-area={area} style={{ fontSize: 11, color: '#9a94a8' }}>
+          radius <b style={{ color: '#ddd6ea' }}>{area} m</b>: locked to this move&apos;s hit area</div>
+        return <Slider key={p.key} k={`shape.${p.key}`} label={p.label} min={p.min} max={p.max} step={p.step} value={o[p.key] as number} onChange={v => setK(p.key, v)} />
+      })}
+    </div>
+  )
+}
+
 export default function MoveBench() {
   const moves = useMemo(() => benchMoves(), [])
   const [saved, setSaved] = useState<Record<string, MoveFxEntry>>({})
@@ -204,7 +265,8 @@ export default function MoveBench() {
   const [low, setLow] = useState(false)
   const [msg, setMsg] = useState('')
   const [loopOn, setLoopOn] = useState(true)
-  const entry = useRef(draft), gen = useRef(0), loop = useRef(true)
+  const entry = useRef(draft), gen = useRef(0), loop = useRef(true), selRef = useRef(sel)
+  selRef.current = sel
   const clock = useRef<AnimClock>({ t: 0, playing: true, rate: 1 })
   const cost = useRef({ live: 0, calls: 0, tris: 0 })
   const fp = useRef<FpEye>({ pos: [0, EYE_STAND, 0], pitch: 0.12 })
@@ -308,6 +370,7 @@ export default function MoveBench() {
             <TwinView fp={fp} orbit={orbit}>
               <Stage target={targetRef} />
               <FxDriver entry={entry} clock={clock} loop={loop} low={low} gen={gen} cost={cost} />
+              <ShapeDriver entry={entry} sel={selRef} clock={clock} gen={gen} target={targetRef} />
               <HitPreview feel={feel} clock={clock} target={targetRef} shakeEl={shakeEl} />
             </TwinView>
           </div>
@@ -357,6 +420,7 @@ export default function MoveBench() {
           </select>
           {(s => s ? <span data-sound-status={s.status} style={{ fontSize: 10, color: s.status === 'needed' ? '#e8b04a' : '#6fcf7f' }}>{s.status === 'needed' ? 'needed: no recording yet (M298)' : s.status}</span> : null)(sounds.find(o => o.id === draft.sound))}</label>
         <HitKnobs d={draft} set={setDraft} />
+        {sel.startsWith('spirit:') && <><div style={{ borderTop: '1px solid #2c2a38', margin: '2px 0' }} /><ShapeKnobs d={draft} set={setDraft} area={moveArea(sel)} /></>}
         <div style={{ borderTop: '1px solid #2c2a38', margin: '2px 0' }} />
         <Knobs d={draft} set={setDraft} />
       </aside>

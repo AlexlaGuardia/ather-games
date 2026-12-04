@@ -7,6 +7,12 @@ import { benchElements, soundOptions } from '../../dev/editors/moves-bench/move-
 import { FX_PRESETS } from './fx-pool-core'
 import { benchMoves } from '../../dev/editors/moves-bench/move-list'
 import { KEEPER_MOVES } from '../../play3d/keeper-moves'
+import SAVED_JSON from './move-fx.json'
+import { moveArea, shapeRadius } from './move-fx'
+import { cleanShape, domeAlpha, domeBlinds, domeHides, puffSeat, ringAt, shapeLife, shapeStart, DOME_BLIND_SECS, DOME_MAX_PUFFS, DOME_MIN_PUFFS, SHAPE_DEFAULTS, SHAPE_PARAMS, type DomeShape, type RingShape } from './move-shape-core'
+import { ALL_MOVES } from '../../engine/moves'
+import { stateAoe } from '../../engine/arena-moves'
+import { emptyBag, hasStatus } from '../../engine/statuses'
 
 let pass = 0
 const fails: string[] = []
@@ -89,6 +95,64 @@ ok(els[0] === 'keeper' && els.length >= 4 && new Set(els).size === els.length, `
 ok(benchMoves().every(m => els.includes(m.element)), 'every move falls under a chip')
 const so = soundOptions()
 ok(so.some(o => o.id === 'move-static-burst-cast' && o.status === 'needed'), 'sound slot lists the M298 move ids with their status')
+
+// ── M409: SHAPE LAYERS ──
+{
+  // a no-shape entry is unchanged: every saved entry today has no shape, and cleaning one never invents a shape
+  for (const [k, raw] of Object.entries(SAVED_JSON as Record<string, Record<string, unknown>>)) {
+    const c = cleanEntry(raw)
+    ok(!('shape' in c), `${k}: no saved shape -> no shape key`)
+    ok(JSON.stringify(cleanEntry(JSON.parse(JSON.stringify(c)))) === JSON.stringify(c), `${k}: re-clean is identical (no drift)`)
+    ok(JSON.stringify(savedMoveFx(k)) === JSON.stringify(c), `${k}: the game reads it exactly as before`)
+  }
+  ok(!('shape' in cleanEntry({ base: 'puff', shape: { kind: 'cone' } })) && !('shape' in cleanEntry({ shape: [1] })) && !('shape' in cleanEntry({ shape: null })), 'unknown / bad shape -> no shape')
+  // knobs clamp to their declared bounds, bad fields keep the default
+  const R = cleanShape({ kind: 'ring', radius: 999, grow: -1, thickness: NaN, color: '#ABCDEF', rim: 'x', fade: 0, afterBeam: 'yes', delay: 9, junk: 1 }) as RingShape
+  const rs = (k: string) => SHAPE_PARAMS.ring.find(p => p.key === k) as { min: number; max: number }
+  ok(R.radius === rs('radius').max && R.grow === rs('grow').min && R.fade === rs('fade').min && R.delay === rs('delay').max, 'ring knobs clamp to declared bounds')
+  ok(R.thickness === SHAPE_DEFAULTS.ring.thickness && R.rim === SHAPE_DEFAULTS.ring.rim && R.afterBeam === SHAPE_DEFAULTS.ring.afterBeam, 'ring bad fields keep defaults')
+  ok(R.color === '#abcdef' && !('junk' in R), 'ring colour kept (lowercased), unknown dropped')
+  const D = cleanShape({ kind: 'dome', density: 40.6, radius: 0, duration: 99, churn: -2, color: 'red', opacity: 2 }) as DomeShape
+  ok(D.density === DOME_MAX_PUFFS && cleanShape({ kind: 'dome', density: 1 })!.kind === 'dome' && (cleanShape({ kind: 'dome', density: 1 }) as DomeShape).density === DOME_MIN_PUFFS, 'dome puffs clamp to 8..12')
+  ok(D.radius === 0.5 && D.duration === 20 && D.churn === 0 && D.opacity === 1 && D.color === SHAPE_DEFAULTS.dome.color, 'dome knobs clamp, bad colour keeps default')
+  ok(Number.isInteger((cleanShape({ kind: 'dome', density: 9.4 }) as DomeShape).density), 'puff count is an int')
+  for (const k of ['ring', 'dome'] as const) for (const p of SHAPE_PARAMS[k]) if (p.kind === 'num' || p.kind === 'int') {
+    const dv = (SHAPE_DEFAULTS[k] as unknown as Record<string, number>)[p.key]
+    ok(dv >= p.min && dv <= p.max, `${k}.${p.key} default inside its bounds`)
+  }
+  // an entry carries it through clean + copy
+  const E = cleanEntry({ base: 'ring', shape: { kind: 'ring', radius: 3 } })
+  ok(E.shape?.kind === 'ring' && E.shape.radius === 3, 'entry keeps a cleaned shape')
+  ok(copySettings(E, cleanEntry({ base: 'puff' })).shape?.kind === 'ring', 'copy settings carries the shape (it is look)')
+  ok(copySettings(cleanEntry({ base: 'puff' }), E).shape === undefined, 'copy from a no-shape move drops it')
+  // ring timing: grows to radius, then fades; nothing before the beam lands
+  const ring = { ...SHAPE_DEFAULTS.ring, grow: 0.5, fade: 0.5, afterBeam: true, delay: 0.25 }
+  ok(ringAt(ring, 2, 0.2).a === 0, 'after beam: nothing before it lands')
+  ok(ringAt(ring, 2, 0.25 + 0.25).r > 1 && ringAt(ring, 2, 0.25 + 0.25).r < 2, 'grows (ease-out: past half at half time)')
+  ok(Math.abs(ringAt(ring, 2, 0.75).r - 2) < 1e-9 && ringAt(ring, 2, 0.75).a === 1, 'reaches the radius at grow')
+  ok(ringAt(ring, 2, 1.0).a > 0 && ringAt(ring, 2, 1.0).a < 1 && ringAt(ring, 2, 1.3).a === 0, 'fades out, then gone')
+  ok(ringAt({ ...ring, afterBeam: false }, 2, 0.01).a === 1, 'not after beam: starts at once')
+  ok(shapeLife(ring) === 1 && shapeStart(ring) === 0.25, 'life + start')
+  const dome = { ...SHAPE_DEFAULTS.dome, duration: 5, opacity: 0.5 }
+  ok(domeAlpha(dome, 0) === 0 && domeAlpha(dome, 2) === 0.5 && domeAlpha(dome, 4.8) < 0.5 && domeAlpha(dome, 5.1) === 0, 'dome swells, lingers, fades')
+  const seats = Array.from({ length: 12 }, (_, i) => puffSeat(i, 12))
+  ok(seats.every(([x, y, z]) => y > 0 && y <= 1 && Math.hypot(x, z) <= 1), 'puffs sit in a unit dome')
+  ok(new Set(seats.map(s => s.map(v => v.toFixed(3)).join())).size === 12, 'puffs do not overlap')
+  // the ring IS the hit area: spirit moves with an engine area take THAT radius
+  const expanding = Object.values(ALL_MOVES).filter(m => m.state === 'expanding')
+  ok(expanding.length > 0 && expanding.every(m => moveArea(`spirit:${m.id}`) === stateAoe('expanding') && stateAoe('expanding') > 0), `expanding spirit moves have the arena area (${expanding.map(m => m.id).join(',')})`)
+  ok(Object.values(ALL_MOVES).filter(m => m.state !== 'expanding').every(m => moveArea(`spirit:${m.id}`) === null), 'no other spirit state has an area')
+  ok(moveArea('keeper:static-burst') === null && moveArea('spirit:nope') === null, 'keeper / unknown: no area read here')
+  ok(shapeRadius(`spirit:${expanding[0].id}~2`, R) === stateAoe('expanding'), 'a ring on an area move plays the area radius (variants too)')
+  ok(shapeRadius('spirit:mana_shard', R) === R.radius && shapeRadius(`spirit:${expanding[0].id}`, D) === D.radius, 'no area / a dome: its own knob')
+  // the dome hook (Hush's hide rule + blinded)
+  const dm = [{ x: 0, z: 0, radius: 3, until: 10_000 }]
+  ok(domeHides(dm, 5000, 1, 0, 6, 0) && !domeHides(dm, 5000, 1, 0, -1, 0), 'inside hidden from outside, not from inside')
+  ok(!domeHides(dm, 11_000, 1, 0, 6, 0), 'a gone dome hides nothing')
+  const bl = domeBlinds(emptyBag(), dm, [{ id: 'mob', x: 1, z: 1, hostile: true }, { id: 'ally', x: 0, z: 0, hostile: false }, { id: 'far', x: 9, z: 0, hostile: true }], 5000)
+  ok(bl.blinded.join() === 'mob' && hasStatus(bl.bag, 'mob', 'blinded', 5500) && !hasStatus(bl.bag, 'ally', 'blinded', 5500) && !hasStatus(bl.bag, 'far', 'blinded', 5500), 'hostiles inside get blinded, allies and outsiders do not')
+  ok(!hasStatus(bl.bag, 'mob', 'blinded', 5000 + DOME_BLIND_SECS * 1000 + 1), 'blind lapses after it walks out')
+}
 
 console.log(fails.length ? `❌ ${pass} passed, ${fails.length} FAILED` : `✅ ${pass} passed`)
 for (const f of fails) console.log(`   · ${f}`)

@@ -68,6 +68,9 @@ const STATE_PROFILE: Record<MoveState, { range: number; aoe: number }> = {
   scatter:   { range: 2.0, aoe: 0 },
   bind:      { range: 1.8, aoe: 0 },
 }
+/** M409: a move state's AREA (the aoe radius above, 0 = single target). The Move Workbench's SHOCKWAVE RING reads this same
+ *  number for its radius, so the ring a player sees is the area the arena hits (move-fx.ts moveArea). */
+export const stateAoe = (s: MoveState): number => STATE_PROFILE[s]?.aoe ?? 0
 
 export interface ArenaMove {
   id: string; name: string
