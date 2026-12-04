@@ -31,6 +31,7 @@ import { COUNTER, WEND_X, toWorld } from '../src/app/shimmer/open/ather/lingston
 import { seedTutAt } from '../src/app/shimmer/open/ather/tutorial-script'
 import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, SPLIT_MAIN, SPLIT_ASK, T13, GATE_PROMPT } from '../src/app/shimmer/open/shared/spine-gate-lines'
 import { FOLD_LINES, FOLD_SCRIPT, CLOSE_SCRIPT } from '../src/app/shimmer/open/shared/spine-fold-lines'
+import { CHAMP_LINES, BACK_SCRIPT } from '../src/app/shimmer/open/shared/spine-champion-lines'
 import { WEND_LINES, GREET_SCRIPT, MAP_LINGSTON, ATC_QUEST } from '../src/app/shimmer/open/shared/spine-atc-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s8-2026-12-04'); mkdirSync(out, { recursive: true })
@@ -300,10 +301,12 @@ try {
   // ── act 6: Greg folds the garden (s6) ──
   const greg = async () => { await A('open', 'greg'); await poll(async () => !!(await bubble()), 10000); await sleep(400); return (await bubble()) ?? '' }
   const hear6 = async () => { await poll(async () => !!(await bubble()), 6000); return (await bubble()) ?? '' }
-  const L6 = (id: string) => FOLD_LINES[id] ?? GLADE_LINES[id]?.text ?? id
+  const L6 = (id: string) => FOLD_LINES[id] ?? CHAMP_LINES[id] ?? GLADE_LINES[id]?.text ?? id
+  // act 5 (s5, Brightstead's tower) leaves `back` owed: Greg's welcome back (greg.t5.back.1-2) runs on into the fold
+  const SCRIPT6 = [...BACK_SCRIPT, ...FOLD_SCRIPT]
   const heard: string[] = [await greg()]
-  for (let k = 1; k < FOLD_SCRIPT.length; k++) { await pick(ANSWERS.more); heard.push(await hear6()) }
-  ok(heard.join('|') === FOLD_SCRIPT.map(L6).join('|'), `act 6: fold.1-3, gift.1-4, table.1 word for word (${heard.map(s => s.slice(0, 12)).join(' | ')})`)
+  for (let k = 1; k < SCRIPT6.length; k++) { await pick(ANSWERS.more); heard.push(await hear6()) }
+  ok(heard.join('|') === SCRIPT6.map(L6).join('|'), `act 6: back.1-2 (act 5's), fold.1-3, gift.1-4, table.1 word for word (${heard.map(s => s.slice(0, 12)).join(' | ')})`)
   for (let k = 0; k < 6; k++) await pick(ANSWERS.more)
   ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="seed-pick"]')), 8000), 'the seed pick panel')
   const seed = await p.evaluate(() => document.querySelector<HTMLButtonElement>('button[data-seed]')?.dataset.seed ?? '')
