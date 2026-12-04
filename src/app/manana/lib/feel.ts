@@ -1,0 +1,69 @@
+// MANA'NANA feel pass (M416 s2): Endless run length, the idle hint solver, the
+// score-popup size, and every new visible label in ONE place (plain placeholders;
+// lark writes the final words, Magii #22627). Pure: no DOM, no React.
+
+import { W, H, idx, xy, isSpecial, isPuff, isCollared, swapMakesMatch, type Cell } from './match3'
+
+// ── Endless run length ───────────────────────────────────────────────────────
+// Was 20 moves + targets 1200 / 3050 / 5600 (quadratic): a decent run ended at
+// 17% of the first bar. Now 25 moves and a gentler curve so a decent run
+// (~100 points a move) earns 3-5 refills. Alex tunes the numbers on the look.
+export const START_MOVES = 25
+export const MOVES_PER_MILESTONE = 4
+export const milestoneTarget = (n: number) => Math.round(800 + n * 900 + n * n * 100)
+
+/** Play a run at a flat points-per-move rate; returns the refills earned + moves played. */
+export function simulateRun(pointsPerMove: number, cap = 500): { refills: number; moves: number; score: number } {
+  let avail = START_MOVES, used = 0, score = 0, refills = 0
+  while (used < avail && used < cap) {
+    used++
+    score += pointsPerMove
+    while (score >= milestoneTarget(refills)) { refills++; avail += MOVES_PER_MILESTONE }
+  }
+  return { refills, moves: used, score }
+}
+
+// ── idle hint ────────────────────────────────────────────────────────────────
+export const HINT_IDLE_MS = 5000
+
+const swappable = (c: Cell | undefined) => !!c && !isPuff(c) && !isCollared(c)
+
+/** One valid swap [a, b] (a plain match first, else a special to fire), or null. Same rules as anyMove. */
+export function findMove(b: Cell[]): [number, number] | null {
+  let special: [number, number] | null = null
+  for (let i = 0; i < W * H; i++) {
+    const { x, y } = xy(i)
+    const nbrs: number[] = []
+    if (x < W - 1) nbrs.push(idx(x + 1, y))
+    if (y < H - 1) nbrs.push(idx(x, y + 1))
+    for (const j of nbrs) {
+      if (!swappable(b[i]) || !swappable(b[j])) continue
+      if (swapMakesMatch(b, i, j)) return [i, j]
+      if (!special && (isSpecial(b[i]) || isSpecial(b[j]))) special = [i, j]
+    }
+  }
+  return special
+}
+
+/** Hints are off in Daily (keep the shared board pure). */
+export const hintsOn = (mode: 'endless' | 'daily' | 'quests') => mode !== 'daily'
+
+// ── score popup ──────────────────────────────────────────────────────────────
+/** Font size (px) of the floating "+N" at the match centre: grows with heat and with the gain. */
+export function popupSize(gained: number, mult: number): number {
+  const base = 18 + Math.min(8, Math.log10(Math.max(1, gained)) * 3)
+  return Math.round(Math.min(40, base + (Math.max(1, mult) - 1) * 12))
+}
+
+// ── labels (placeholders, one place; @lark owes the final words) ─────────────
+export const LABELS = {
+  bonusBar: (n: number, at: number) => `+${n} moves at ${at.toLocaleString()}`,
+  bonusCallout: (n: number) => `+${n} MOVES`,
+  heat: (m: number) => `HEAT ×${m.toFixed(1)}`,
+  surgeName: 'Ather Surge',
+  surgeCharging: (pct: number) => `charging ${pct}%`,
+  surgeReadyKey: 'ready · Space or click',
+  surgeReadyTap: 'ready · tap',
+  surgeCallout: 'ATHER SURGE!',
+  storyBest: 'LV BEST',
+} as const

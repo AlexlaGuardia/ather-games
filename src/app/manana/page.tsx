@@ -22,17 +22,18 @@ import Home from './Home'
 import Roadmap from './Roadmap'
 import AtherBackdrop from './AtherBackdrop'
 import { RuneMark, type RuneId } from './runes'
-import { LEVELS, levelAt, isLastLevel, trackStep, goalMet, goalProgress, goalLabel } from './lib/quests'
+import { LEVELS, levelAt, trackStep, goalMet, goalProgress, goalLabel } from './lib/quests'
+import { START_MOVES, MOVES_PER_MILESTONE, milestoneTarget, findMove, hintsOn, HINT_IDLE_MS, popupSize, LABELS } from './lib/feel'
 
 // shared view-enter animation (home / roadmap / board all fade+rise in on switch)
 const VIEW_ANIM = '@keyframes manana-viewin{from{opacity:0;transform:translateY(10px) scale(.984)}to{opacity:1;transform:none}}'
 
-const START_MOVES = 20
 const PUFF_SEED = 3 // cloud-puffs seeded at board start; they spread if ignored
-const MOVES_PER_MILESTONE = 4
 const ATHER_MAX = 48 // orbs to clear to charge one Ather Surge (forges 3 specials)
 const ATHER_FORGE = 3 // specials the surge forges
-const milestoneTarget = (n: number) => Math.round(1200 + n * 1500 + n * n * 350)
+const QUEST_BEST_KEY = 'manana.quest.best' // { [level id]: best score } (Story BEST is per level, not the Endless best)
+const loadQuestBest = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(QUEST_BEST_KEY) ?? '{}') ?? {} } catch { return {} } }
+const saveQuestBest = (id: number, v: number) => { const m = loadQuestBest(); if (v > (m[id] ?? 0)) { m[id] = v; localStorage.setItem(QUEST_BEST_KEY, JSON.stringify(m)) } }
 
 // The six orbs map to canon: the 4 elements (Mana/Storm/Earth/Water) + Ather
 // (the raw substance) + Love. Colours unchanged; `rune` picks the mark, `mark`
@@ -47,6 +48,12 @@ const PIECES: Piece[] = [
   { name: 'Love', base: '#e8554e', light: '#f9a8a2', edge: '#9c2f2a', rune: 'love', mark: 'rgba(255,255,255,0.92)' },
   { name: 'Ather', base: '#c9d2e6', light: '#ffffff', edge: '#7e879b', rune: 'ather', mark: 'rgba(64,68,92,0.9)' },
 ]
+
+// board padding + gap (px). Phone portrait trims both so the orbs fill the width (M416 #13).
+const boardGeom = (compact: boolean) => (compact ? { pad: 6, gap: 4 } : { pad: 10, gap: 6 })
+const COMPACT_MAX_W = 640 // below this width = the phone layout (Surge bar under the board)
+const SURGE_SIDE_W = 64 // desktop: the Surge bar's column beside the board (bar + gap)
+const SURGE_BELOW_H = 46 // phone: the Surge bar's row under the board
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -79,6 +86,7 @@ type FxSpec =
   | { t: 'ring'; x: number; y: number; color: string }
   | { t: 'flash' }
   | { t: 'mote'; x: number; y: number; dx: number; dy: number; color: string; delay?: number }
+  | { t: 'score'; x: number; y: number; text: string; size: number }
 type Fx = FxSpec & { id: number }
 
 const RAINBOW = 'conic-gradient(from 210deg, #f0a526, #e8554e, #9b5ad2, #37a3e6, #48b56f, #f0a526)'
@@ -136,7 +144,10 @@ export default function MananaPage() {
   const levelRef = useRef(0)
   const [questGot, setQuestGot] = useState(0) // progress toward the current goal
   const questGotRef = useRef(0)
-  const [won, setWon] = useState(false) // the over-overlay is a WIN (quest cleared) not a loss
+  const [hint, setHint] = useState<[number, number] | null>(null) // idle hint: one valid swap wobbles
+  const [compact, setCompact] = useState(false) // phone portrait: tighter board padding + HUD
+  const [questBest, setQuestBest] = useState<Record<string, number>>({})
+  const boardElRef = useRef<HTMLDivElement>(null) // the board square, for the Star/Prism shake
   const [dailyBest, setDailyBest] = useState(0)
   const [view, setView] = useState<'home' | 'roadmap' | 'board'>('home') // home = front door
   const [boardBloom, setBoardBloom] = useState(false) // board entered from a pitstop → bloom, else gentle
@@ -162,7 +173,8 @@ export default function MananaPage() {
     const fall = fallDataRef.current
     const bp = boardPx ?? 0
     if (!bp) return
-    const pitch = (bp - 20 - 7 * 6) / 8 + 6 // one row of travel in px (cell + gap)
+    const { pad, gap } = boardGeom(compact)
+    const pitch = (bp - 2 * pad - 7 * gap) / 8 + gap // one row of travel in px (cell + gap)
     for (let i = 0; i < fall.length; i++) {
       const d = fall[i]
       if (!d) continue
@@ -181,7 +193,7 @@ export default function MananaPage() {
         { duration: 300 + d * 40, delay: stagger, easing: 'linear', fill: 'backwards' },
       )
     }
-  }, [fallTick, boardPx])
+  }, [fallTick, boardPx, compact])
 
   // clear the special/combo callout after it flashes
   useEffect(() => {
@@ -232,6 +244,7 @@ export default function MananaPage() {
     rngRef.current = mulberry32((Date.now() & 0xffffffff) >>> 0)
     setBest(Number(localStorage.getItem('manana.best') ?? 0))
     setDailyBest(loadDailyBest('manana'))
+    setQuestBest(loadQuestBest())
     setMuted(sfx.isMuted())
     vo.setMuted(sfx.isMuted()); void vo.ensure() // one mute toggle governs both; warm the clips
     music.setMuted(sfx.isMuted()); void music.ensure() // decode the bed ahead of the first gesture
@@ -253,8 +266,10 @@ export default function MananaPage() {
       const r = el.getBoundingClientRect()
       // available height from the wrapper's top to the viewport bottom, minus footer room.
       // (measuring r.height would feed back — the board inflates its own wrapper.)
-      const avail = window.innerHeight - r.top - 52
-      const s = Math.floor(Math.min(r.width, avail))
+      const phone = window.innerWidth < COMPACT_MAX_W
+      setCompact(phone)
+      const avail = window.innerHeight - r.top - 52 - (phone ? SURGE_BELOW_H : 0)
+      const s = Math.floor(Math.min(r.width - (phone ? 0 : SURGE_SIDE_W), avail))
       if (s > 80) setBoardPx(s)
     }
     update()
@@ -304,7 +319,7 @@ export default function MananaPage() {
     milestonesRef.current = 0; setMilestones(0)
     atherChargeRef.current = 0; setAtherCharge(0)
     setSelected(null); setPopping(new Map()); setHeat(1); setReward(0)
-    setWon(false); setOver(false); setBusy(false)
+    setOver(false); setBusy(false)
     lowWarnedRef.current = false
     music.start()
     vo.reset(); vo.play('start')
@@ -316,6 +331,7 @@ export default function MananaPage() {
     sfx.play('reward')
     vo.play('big')
     const clearedIdx = levelRef.current
+    saveQuestBest(levelAt(clearedIdx).id, scoreRef.current); setQuestBest(loadQuestBest())
     advancedFromRef.current = clearedIdx
     const progress = clearedIdx + 1 // may reach LEVELS.length = whole ladder walked
     localStorage.setItem('manana.quest.level', String(Math.min(progress, LEVELS.length - 1)))
@@ -335,11 +351,12 @@ export default function MananaPage() {
 
   const endGame = () => {
     setOver(true)
-    setWon(false)
     sfx.play('over')
     vo.play('over')
     if (modeRef.current === 'daily') {
       setDailyBest(saveDailyBest('manana', scoreRef.current))
+    } else if (modeRef.current === 'quests') {
+      saveQuestBest(levelAt(levelRef.current).id, scoreRef.current); setQuestBest(loadQuestBest())
     } else if (modeRef.current === 'endless' && scoreRef.current > best) {
       setBest(scoreRef.current)
       localStorage.setItem('manana.best', String(scoreRef.current))
@@ -414,10 +431,11 @@ export default function MananaPage() {
     }
   }
 
-  // cell-center geometry inside the board (p-2.5 = 10px pad, gap-1.5 = 6px)
+  // cell-center geometry inside the board (pad + gap from boardGeom: 10/6 desktop, 6/4 phone)
   const cellCenter = (n: number, bp: number) => {
-    const cell = (bp - 20 - 7 * 6) / 8
-    return 10 + n * (cell + 6) + cell / 2
+    const { pad, gap } = boardGeom(compact)
+    const cell = (bp - 2 * pad - 7 * gap) / 8
+    return pad + n * (cell + gap) + cell / 2
   }
 
   // radial ripple: cells nearest the match's centre pop first, the clear washes outward.
@@ -485,6 +503,24 @@ export default function MananaPage() {
     spawnFx(items, 560)
   }
 
+  // floating "+N" at the match centre — bigger with heat (M416 #7)
+  const scorePopup = (matched: number[], gained: number, mult: number) => {
+    const bp = boardPx
+    if (!bp || !matched.length || gained <= 0) return
+    let sx = 0, sy = 0
+    for (const i of matched) { const p = xy(i); sx += cellCenter(p.x, bp); sy += cellCenter(p.y, bp) }
+    spawnFx([{ t: 'score', x: sx / matched.length, y: sy / matched.length, text: `+${gained.toLocaleString()}`, size: popupSize(gained, mult) }], 900)
+  }
+  // a small board shake on a Star / Burst / Prism detonation
+  const shakeBoard = () => {
+    const el = boardElRef.current
+    if (!el?.animate) return
+    el.animate(
+      [{ transform: 'translate(0,0)' }, { transform: 'translate(-4px,2px)' }, { transform: 'translate(4px,-2px)' }, { transform: 'translate(-3px,-1px)' }, { transform: 'translate(2px,1px)' }, { transform: 'translate(0,0)' }],
+      { duration: 280, easing: 'ease-out' },
+    )
+  }
+
   // level-cleared fanfare — a burst wave rolling out from the board's centre + a
   // big gold ring + a full flash. Pure garnish, reuses the detonation FX layer.
   const fireWinCelebration = () => {
@@ -517,6 +553,8 @@ export default function MananaPage() {
       await sleep(270) // hold for the ripple pop before the board falls (tight = less sluggish)
       scoreRef.current += step.gained
       setScore(scoreRef.current)
+      scorePopup(step.matched, step.gained, step.mult)
+      if (step.fired.some((k) => k === 'star' || k === 'burst' || k === 'prism')) shakeBoard()
       awardMilestones()
       const call = calloutFor(step)
       if (call) { calloutNonce.current += 1; setCallout({ text: call, key: calloutNonce.current }) }
@@ -592,7 +630,7 @@ export default function MananaPage() {
     if (busy || over || atherChargeRef.current < ATHER_MAX) return
     sfx.ensure(); setBusy(true)
     atherChargeRef.current = 0; setAtherCharge(0)
-    calloutNonce.current += 1; setCallout({ text: 'ATHER SURGE!', key: calloutNonce.current })
+    calloutNonce.current += 1; setCallout({ text: LABELS.surgeCallout, key: calloutNonce.current })
     sfx.play('bloom')
     vo.play('big')
     const surged = atherSurge(boardRef.current, rngRef.current, ATHER_FORGE)
@@ -635,6 +673,31 @@ export default function MananaPage() {
     dragRef.current = null
     if (d && !busy && !over) onPiece(d.i)
   }
+
+  // idle hint (M416 #1): after HINT_IDLE_MS with the board still, wobble one valid swap.
+  // Any board change / selection / busy beat clears it and restarts the clock. Off in Daily.
+  useEffect(() => {
+    setHint(null)
+    if (view !== 'board' || busy || over || selected !== null || !hintsOn(mode) || winFlash) return
+    const t = setTimeout(() => setHint(findMove(boardRef.current)), HINT_IDLE_MS)
+    return () => clearTimeout(t)
+  }, [board, busy, over, selected, view, mode, winFlash])
+
+  // Space fires a ready Ather Surge (desktop). A ref keeps the listener on the latest closure.
+  const surgeRef = useRef<() => void>(() => {})
+  surgeRef.current = () => { void fireAtherSurge() }
+  useEffect(() => {
+    if (view !== 'board') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return
+      e.preventDefault()
+      surgeRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [view])
 
   if (!mounted) return <div className="min-h-screen bg-[#0d0a14]" />
 
@@ -705,38 +768,23 @@ export default function MananaPage() {
           animation:manana-mote .5s ease-out forwards; }
         @keyframes manana-callout{ 0%{ transform:scale(.5); opacity:0 } 18%{ transform:scale(1.12); opacity:1 } 70%{ transform:scale(1); opacity:1 } 100%{ transform:scale(1.04); opacity:0 } }
         .manana-callout{ animation:manana-callout .85s ease-out forwards; }
+        @keyframes manana-hint{ 0%,100%{ transform:rotate(0) scale(1) } 20%{ transform:rotate(-9deg) scale(1.06) } 40%{ transform:rotate(8deg) scale(1.06) } 60%{ transform:rotate(-5deg) scale(1.03) } 80%{ transform:rotate(0) scale(1) } }
+        .manana-hint{ animation: manana-hint 1.1s ease-in-out infinite; z-index:5 }
+        @keyframes manana-score{ 0%{ opacity:0; transform:translate(-50%,-30%) scale(.6) } 18%{ opacity:1; transform:translate(-50%,-60%) scale(1.1) } 70%{ opacity:1 } 100%{ opacity:0; transform:translate(-50%,-140%) scale(1) } }
+        .manana-score{ position:absolute; font-weight:900; color:#fff; white-space:nowrap; text-shadow:0 0 10px #ffd884, 0 2px 4px rgba(0,0,0,.8); animation:manana-score .9s ease-out forwards; }
         @keyframes manana-winbanner{ 0%{ transform:scale(.4) rotate(-4deg); opacity:0 } 24%{ transform:scale(1.14) rotate(1deg); opacity:1 } 44%{ transform:scale(1) rotate(0) } 82%{ transform:scale(1); opacity:1 } 100%{ transform:scale(1.06); opacity:0 } }
         .manana-winbanner{ animation:manana-winbanner 1.5s cubic-bezier(.3,1.3,.4,1) forwards; }
         @keyframes manana-winkicker{ 0%,12%{ opacity:0; transform:translateY(6px) } 30%{ opacity:1; transform:none } 82%{ opacity:1 } 100%{ opacity:0 } }
         .manana-winkicker{ animation:manana-winkicker 1.5s ease-out forwards; }
       `}</style>
 
-      <div className="relative z-10 max-w-[560px] mx-auto px-4 py-6 min-h-[100svh] flex flex-col">
-        <header className="flex items-center justify-between mb-4 pr-[3.75rem]">
+      <div className="relative z-10 max-w-[620px] mx-auto px-1.5 sm:px-4 py-3 sm:py-6 min-h-[100svh] flex flex-col">
+        <header className="flex items-center justify-between mb-2 sm:mb-4 pr-[3.75rem] pl-1.5 sm:pl-0">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight" style={{ color: '#ffd884' }}>Mana&apos;nana</h1>
-            <p className="text-[11px] text-slate-400/70 mt-0.5">match · bloom · detonate</p>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight" style={{ color: '#ffd884' }}>Mana&apos;nana</h1>
+            <p className="hidden sm:block text-[11px] text-slate-400/70 mt-0.5">match · bloom · detonate</p>
           </div>
           <div className="flex items-center gap-3">
-            {(() => {
-              const pct = Math.round((atherCharge / ATHER_MAX) * 100)
-              const ready = atherCharge >= ATHER_MAX
-              return (
-                <button
-                  onClick={fireAtherSurge}
-                  disabled={!ready || busy}
-                  title={ready ? 'Ather Surge — forge specials' : `Ather Surge · charging ${pct}%`}
-                  aria-label="Ather Surge"
-                  className={`relative w-8 h-8 rounded-full flex items-center justify-center text-sm leading-none transition-all ${ready ? 'text-[#1a1228] animate-pulse cursor-pointer' : 'text-slate-400 cursor-default'}`}
-                  style={{
-                    background: ready ? 'radial-gradient(circle,#ffe6a8,#f0a526)' : `conic-gradient(#ffd884 ${pct}%, rgba(255,255,255,0.07) ${pct}%)`,
-                    boxShadow: ready ? '0 0 12px #ffd884aa' : 'inset 0 0 0 1px rgba(255,255,255,0.08)',
-                  }}
-                >
-                  <span className={ready ? '' : 'opacity-70'}>{'⚡'}</span>
-                </button>
-              )
-            })()}
             <button
               onClick={() => { sfx.ensure(); const m = !muted; sfx.setMuted(m); vo.setMuted(m); music.setMuted(m); setMuted(m); if (!m) sfx.play('swap') }}
               title={muted ? 'sound off' : 'sound on'}
@@ -744,13 +792,15 @@ export default function MananaPage() {
             >{muted ? '\u{1F507}' : '\u{1F50A}'}</button>          </div>
         </header>
 
-        <div className="grid grid-cols-3 gap-2 mb-2 text-center">
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mb-2 text-center">
           {[
             { k: 'SCORE', v: score, c: '#ffd884' },
             { k: 'MOVES', v: moves, c: moves <= 4 ? '#f9a8a2' : '#a6d8f7' },
-            { k: 'BEST', v: best, c: '#a4e7bb' },
+            mode === 'quests'
+              ? { k: LABELS.storyBest, v: questBest[lvl.id] ?? 0, c: '#a4e7bb' }
+              : { k: 'BEST', v: mode === 'daily' ? dailyBest : best, c: '#a4e7bb' },
           ].map((s) => (
-            <div key={s.k} className="rounded-xl bg-white/[0.04] border border-white/[0.06] py-2">
+            <div key={s.k} data-hud={s.k} className="rounded-xl bg-white/[0.04] border border-white/[0.06] py-1 sm:py-2">
               <div className="gx-label text-[9px] text-slate-500">{s.k}</div>
               <div className="text-lg font-bold tabular-nums" style={{ color: s.c }}>{s.v.toLocaleString()}</div>
             </div>
@@ -770,30 +820,31 @@ export default function MananaPage() {
             <div className="text-[8px] text-slate-500 mt-1 tracking-wider text-center uppercase">{goalLabel(lvl.goal)}</div>
           </div>
         ) : (
-          <div className="mb-3">
+          <div className="mb-2 sm:mb-3" data-bonus-bar>
             <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
               <div className="h-full rounded-full transition-all duration-300" style={{ width: `${barPct}%`, background: 'linear-gradient(90deg,#a4e7bb,#ffd884)' }} />
             </div>
-            <div className="flex justify-between text-[8px] text-slate-500 mt-1 tracking-wider">
-              <span>ather meter</span>
-              <span>next +{MOVES_PER_MILESTONE} moves</span>
+            <div className="text-right text-[10px] text-slate-400 mt-1 tracking-wider tabular-nums" data-bonus-target={nextAt}>
+              {LABELS.bonusBar(MOVES_PER_MILESTONE, nextAt)}
             </div>
           </div>
         )}
 
         {/* board fits the leftover height — the whole 8x8 stays on screen, no scroll.
             100cqmin = the smaller of the wrapper's w/h, so the square never overflows either axis */}
-        <div ref={boardWrapRef} className="flex-1 min-h-0 flex items-center justify-center w-full">
-        <div className="relative rounded-2xl bg-black/30 border border-white/[0.06] p-2.5 shadow-2xl shadow-black/40" style={boardPx ? { width: boardPx, height: boardPx } : { width: '100%' }}>
+        <div ref={boardWrapRef} className="flex-1 min-h-0 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3 w-full">
+        <div ref={boardElRef} data-board className="relative rounded-2xl bg-black/30 border border-white/[0.06] shadow-2xl shadow-black/40" style={{ padding: boardGeom(compact).pad, ...(boardPx ? { width: boardPx, height: boardPx } : { width: '100%' }) }}>
           {/* heat multiplier */}
           {heat > 1 && (
             <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wider text-[#1a1228]" style={{ background: 'linear-gradient(180deg,#ffe09a,#f0a526)' }}>
-              ✦ ATHER HEAT ×{heat.toFixed(1)}
+              ✦ {LABELS.heat(heat)}
             </div>
           )}
           {reward > 0 && (
-            <div className="absolute top-2 right-2 z-20 px-2 py-0.5 rounded-full text-[11px] font-bold text-emerald-200 bg-emerald-500/20 border border-emerald-400/30 animate-pulse">
-              +{reward} moves
+            <div className="pointer-events-none absolute inset-x-0 bottom-[18%] z-30 flex justify-center">
+              <span data-moves-callout className="manana-callout text-2xl sm:text-3xl font-black tracking-wider text-emerald-200" style={{ textShadow: '0 0 14px #34d399, 0 2px 6px rgba(0,0,0,0.7)', animationDuration: '1.3s' }}>
+                {LABELS.bonusCallout(reward)}
+              </span>
             </div>
           )}
 
@@ -816,7 +867,8 @@ export default function MananaPage() {
 
           {/* detonation effects layer — never eats clicks */}
           {boardPx && fx.length > 0 && (() => {
-            const cell = (boardPx - 20 - 7 * 6) / 8
+            const { pad, gap } = boardGeom(compact)
+            const cell = (boardPx - 2 * pad - 7 * gap) / 8
             const beamT = cell * 0.78
             return (
               <div className="absolute inset-0 z-20 pointer-events-none overflow-hidden rounded-2xl">
@@ -825,6 +877,7 @@ export default function MananaPage() {
                   if (f.t === 'beamV') return <span key={f.id} className="manana-beamV" style={{ left: f.x, width: beamT, transformOrigin: `center ${f.oy - 8}px`, ['--c' as string]: f.color } as React.CSSProperties} />
                   if (f.t === 'ring') return <span key={f.id} className="manana-ring" style={{ left: f.x, top: f.y, width: boardPx * 1.1, height: boardPx * 1.1, ['--c' as string]: f.color } as React.CSSProperties} />
                   if (f.t === 'flash') return <span key={f.id} className="manana-flash" />
+                  if (f.t === 'score') return <span key={f.id} data-score-popup className="manana-score" style={{ left: f.x, top: f.y, fontSize: f.size }}>{f.text}</span>
                   return <span key={f.id} className="manana-mote" style={{ left: f.x, top: f.y, animationDelay: `${f.delay ?? 0}ms`, ['--c' as string]: f.color, ['--dx' as string]: `${f.dx}px`, ['--dy' as string]: `${f.dy}px` } as React.CSSProperties} />
                 })}
               </div>
@@ -832,8 +885,8 @@ export default function MananaPage() {
           })()}
 
           <div
-            className="grid gap-1.5"
-            style={{ gridTemplateColumns: `repeat(${W}, 1fr)`, touchAction: 'none' }}
+            className="grid"
+            style={{ gridTemplateColumns: `repeat(${W}, 1fr)`, gap: boardGeom(compact).gap, touchAction: 'none' }}
             onPointerMove={onMove}
             onPointerUp={onUp}
             onPointerLeave={() => { dragRef.current = null }}
@@ -849,15 +902,17 @@ export default function MananaPage() {
               }
               const p = PIECES[cell.color] ?? PIECES[0]
               const isSel = selected === i
+              const isHint = !!hint && (hint[0] === i || hint[1] === i)
               const k = cell.kind
               const bg = k === 'prism' ? RAINBOW : `radial-gradient(circle at 32% 28%, ${p.light}, ${p.base} 58%, ${p.edge})`
               return (
                 <button
                   key={i}
                   onPointerDown={(e) => onDown(i, e)}
-                  className="relative aspect-square rounded-full"
+                  className={`relative aspect-square rounded-full ${isHint ? 'manana-hint' : ''}`}
                   style={{ touchAction: 'none' }}
                   aria-label={p.name}
+                  data-hint={isHint ? '1' : undefined}
                 >
                   <span
                     ref={(el) => { cellRefs.current[i] = el }}
@@ -898,22 +953,7 @@ export default function MananaPage() {
           {over && (
             <div className="absolute inset-0 z-30 overflow-y-auto rounded-2xl bg-black/70 backdrop-blur-sm">
              <div className="min-h-full flex flex-col items-center justify-center py-4 px-4 text-center">
-              {mode === 'quests' && won ? (
-                <>
-                  <div className="gx-label text-emerald-300 text-sm mb-1 tracking-wide">
-                    {isLastLevel(level) ? 'MANA’NANA CLEARED ✦' : 'LEVEL CLEARED ✦'}
-                  </div>
-                  <div className="text-3xl font-bold text-white mb-1 tabular-nums">{score.toLocaleString()}</div>
-                  <div className="text-[11px] text-slate-400 mb-4">
-                    {isLastLevel(level) ? 'you cleared every level of the ladder' : `Lv ${lvl.id} · ${goalLabel(lvl.goal)}`}
-                  </div>
-                  <button
-                    onClick={() => { sfx.ensure(); sfx.play('shuffle'); startLevel(isLastLevel(level) ? 0 : level + 1) }}
-                    className="px-5 py-2 rounded-full text-sm font-semibold tracking-wide text-[#1a1228]"
-                    style={{ background: 'linear-gradient(180deg,#b6f2c8,#48b56f)' }}
-                  >{isLastLevel(level) ? 'Play from Lv 1' : 'Next level →'}</button>
-                </>
-              ) : mode === 'quests' ? (
+              {mode === 'quests' ? (
                 <>
                   <div className="gx-label text-amber-200 text-sm mb-1">OUT OF MOVES</div>
                   <div className="text-3xl font-bold text-white mb-1 tabular-nums">{score.toLocaleString()}</div>
@@ -959,6 +999,37 @@ export default function MananaPage() {
             </div>
           )}
         </div>
+        {/* ATHER SURGE (M416 #3): a labelled charge bar beside the board (under it on a phone).
+            Click / tap / Space fires it when full. 'Ather' names the Surge only (#4). */}
+        {(() => {
+          const pct = Math.round((atherCharge / ATHER_MAX) * 100)
+          const ready = atherCharge >= ATHER_MAX
+          const status = ready ? (compact ? LABELS.surgeReadyTap : LABELS.surgeReadyKey) : LABELS.surgeCharging(pct)
+          const fill = 'linear-gradient(90deg,#ffd884,#f0a526)'
+          return (
+            <button
+              data-surge-bar data-surge-ready={ready ? '1' : '0'}
+              onClick={fireAtherSurge}
+              disabled={!ready || busy}
+              aria-label={`${LABELS.surgeName} · ${status}`}
+              className={`relative shrink-0 overflow-hidden rounded-xl border transition-all ${ready ? 'border-amber-300/80 cursor-pointer manana-charged' : 'border-white/[0.08] cursor-default'}`}
+              style={compact
+                ? { width: boardPx ?? '100%', height: SURGE_BELOW_H - 8, background: 'rgba(0,0,0,0.3)', boxShadow: ready ? '0 0 14px #ffd884aa' : undefined }
+                : { width: SURGE_SIDE_W - 12, height: boardPx ?? 320, background: 'rgba(0,0,0,0.3)', boxShadow: ready ? '0 0 16px #ffd884aa' : undefined }}
+            >
+              <span className="absolute transition-all duration-300" style={compact
+                ? { left: 0, top: 0, bottom: 0, width: `${pct}%`, background: fill, opacity: ready ? 1 : 0.55 }
+                : { left: 0, right: 0, bottom: 0, height: `${pct}%`, background: fill.replace('90deg', '0deg'), opacity: ready ? 1 : 0.55 }} />
+              <span className={`relative z-10 flex items-center justify-center gap-2 font-bold tracking-wider ${ready ? 'text-[#1a1228]' : 'text-amber-100'}`}
+                style={compact
+                  ? { height: '100%', fontSize: 12 }
+                  : { height: '100%', fontSize: 12, writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
+                <span className="uppercase">{LABELS.surgeName}</span>
+                <span className="font-semibold opacity-80 normal-case">{status}</span>
+              </span>
+            </button>
+          )
+        })()}
         </div>
 
         <footer className="mt-3 shrink-0 text-center text-[10px] text-slate-600">
