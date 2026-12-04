@@ -11,6 +11,7 @@ import { FolkModel, folkLook, type FolkAction } from '../../open/shared/folk-mod
 import { MoglinModel } from '../../open/shared/moglin-model'
 import { KeeperDoll } from '../../open/shared/keeper-doll'
 import { EYE_STAND } from '../../open/shared/locomotion'
+import { veyraOption } from '../../open/shared/veyra-looks'   // BETA M421: ?veyra=<id>&yaw=<rad> = one candidate beside a keeper (the sheet's shots)
 
 const chip: React.CSSProperties = { background: '#211f2b', border: '1px solid #38344a', color: '#ddd6ea', padding: '5px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer' }
 const IDS = ['gregory', 'co-clerk-rune-hold', 'runesmith-rune-hold', 'smithy-citadel', 'cafe-veradyn']
@@ -32,8 +33,33 @@ function EyeCam({ dist }: { dist: number }) {
   return null
 }
 
+/** M421: the shot's camera, level at chest height between the keeper and the candidate */
+function VeyraCam() {
+  const cam = useThree(s => s.camera)
+  useEffect(() => { cam.lookAt(-0.35, 0.92, 0) }, [cam])
+  return null
+}
+
 export default function FolkBench() {
   const [action, setAction] = useState<FolkAction>('idle'), [eye, setEye] = useState(false)
+  const [vq, setVq] = useState<{ id: string; yaw: number } | null>(null)
+  useEffect(() => { const q = new URLSearchParams(location.search), id = q.get('veyra'); if (id) setVq({ id, yaw: Number(q.get('yaw') ?? 0) }) }, [])
+  const vo = vq ? veyraOption(vq.id) : null
+  if (vq && vo) return (   // M421: the Veyra sheet's shot, one candidate (idle, frozen pose) beside a keeper at true scale
+    <div style={{ height: '100dvh', background: '#cfe3ef' }} data-bench="veyra">
+      <Canvas camera={{ position: [-0.35, 1.05, 3.4], fov: 38 }} gl={{ preserveDrawingBuffer: true }}>
+        <color attach="background" args={['#cfe3ef']} />
+        <hemisphereLight args={['#cfe3ef', '#7d9455', 0.9]} />
+        <directionalLight position={[3, 6, 4]} intensity={1.15} />
+        <directionalLight position={[-2, 2, 5]} intensity={0.35} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[40, 40]} /><meshStandardMaterial color="#7d9455" roughness={1} /></mesh>
+        <group position={[0, 0, 0]} rotation={[0, vq.yaw, 0]}><FolkModel look={vo.look} action="idle" seed={0} speed={0.0001} /></group>
+        <group position={[-0.85, 0, 0]} rotation={[0, 0.25, 0]}><KeeperDoll action="idle" limbs fps={0} speed={1} /></group>
+        <VeyraCam />
+        <BenchProbe />
+      </Canvas>
+    </div>
+  )
   return (
     <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: '#14131a' }}>
       <header style={{ padding: '10px 14px', borderBottom: '1px solid #2c2a38' }}>

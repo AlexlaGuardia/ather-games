@@ -42,6 +42,14 @@ function build(L: FolkLook): FolkFigure {
     for (let k = -3; k <= 3; k++) body.add(NUB, STITCH, [k * 0.04, 0.56, front(0.82, 0.026)], [0.012, 0.0025, 0.002], undefined, false)
     body.add(ROUND, L.apron, [0.06, 0.74, front(0.82, 0.026)], [0.06, 0.05, 0.006])
   }
+  if (L.cloak) {   // M421: a cloak hung from the shoulders down the back, a little flare at the hem
+    body.add(ROUND, L.cloak, [0, 0.8, -0.2], [0.2, 0.44, 0.026], [0.09, 0, 0])
+  }
+  if (L.scarf) {   // M421: a scarf wrapped high round the neck and over the shoulders, one tail down the chest
+    body.add(new THREE.TorusGeometry(1, 0.42, 8, 18), L.scarf, [0, 1.275, 0], [0.105, 0.11, 0.095], [Math.PI / 2 - 0.12, 0, 0])
+    body.ball(L.scarf, [0, 1.215, -0.02], [0.2, 0.06, 0.15])
+    body.add(ROUND, L.scarf, [-0.075, 1.07, front(1.07, 0.03)], [0.048, 0.13, 0.016], [0.08, 0, 0.12])
+  }
   if (L.robe) body.add(tube([[0.25, 0.1], [0.23, 0.36], [0.2, HIP + 0.04]], 20), L.shirt)   // a robe's skirt, the legs swing under it
   const leg = (sit: boolean) => () => { const m = new Mould(ink)
     m.add(tube([[0.07, -0.5], [0.08, -0.42], [0.088, -0.2], [0.09, 0], ...(sit ? [] : [[0.08, 0.04] as const])]), L.trouser)
@@ -54,8 +62,14 @@ function build(L: FolkLook): FolkFigure {
   const arm = (s: number) => { const m = new Mould(ink)   // a sleeve to the wrist, a cuff, a hand
     m.add(tube([[0.05, -0.5], [0.058, -0.38], [0.064, -0.16], [0.066, 0], [0.05, 0.04], [0.02, 0.055]]), L.shirt)
     m.add(tube([[0.054, -0.53], [0.06, -0.52], [0.06, -0.49], [0.054, -0.48]]), L.vest ?? L.shirt)
+    if (L.plates) {   // M421: a light plate over the shoulder cap, a second lame under it
+      m.add(CAP(Math.PI * 0.42), L.plates, [0, -0.005, 0], [0.088, 0.07, 0.084], [0, 0, -s * 0.25])
+      m.add(CAP(Math.PI * 0.38), L.plates, [0, -0.06, 0], [0.08, 0.055, 0.078], [0, 0, -s * 0.3])
+    }
+    if (L.bracer) m.add(tube([[0.062, -0.47], [0.069, -0.44], [0.07, -0.34], [0.064, -0.3]]), L.bracer)   // M421: a forearm bracer
+    if (L.bracer && L.marks) m.add(tube([[0.0712, -0.405], [0.0712, -0.385]], 12), L.marks, [0, 0, 0], [1, 1, 1], [0, 0, 0], false)   // its rune line, mana-lit
     hand(m, L.skin, -0.575, 0.05, s); return m }
-  const F = face(head, { rx: RX, ry: RY, skin: L.skin, hair: L.hair, eye: '#3a2a20', eyeW: 0.032, eyeH: 0.036, brow: 0.012, lash: false, mouth: 'smile', nose: 1.2 }, 0.1)
+  const F = face(head, { rx: RX, ry: RY, skin: L.skin, hair: L.hair, eye: L.eye ?? '#3a2a20', eyeW: 0.032, eyeH: 0.036, brow: 0.012, lash: !!L.lash, mouth: L.mouth ?? 'smile', nose: 1.2 }, 0.1)
   const rz = RX * 0.98
   for (const s of [-1, 1]) F.on.ball(BLUSH, [s * 0.1, -0.07, rz * 0.86], [0.03, 0.016, 0.006], undefined, false)   // blush
   ears(head, L.skin, RX, -0.01, 1.2)
@@ -70,6 +84,15 @@ function build(L: FolkLook): FolkFigure {
   for (let k = 0; k < 4; k++) lock(-0.45 + k * 0.3, 0.5, 0.08 + (k % 2) * 0.012, 0.09, 0.35, 0.8)   // off the brow
   for (const s of [-1, 1]) for (let k = 0; k < 2; k++) lock(s * (1.7 + k * 0.35), 1.2 + k * 0.12, 0.07, 0.08, -0.15, 0.55)   // over the ears
   for (let k = 0; k < 5; k++) lock(Math.PI - 0.7 + k * 0.35, 1.62, 0.08, 0.09, -1.2, 0.3)   // the nape
+  if (L.hairLong) {   // M421: long hair falling past the shoulders, uneven (wild), every third lock in the streak colour
+    const fall = (a: number, y: number, len: number, w: number, out: number, k: number) => {
+      const n = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), dir = new THREE.Vector3(n.x * out, -1, n.z * out * 0.8 - 0.12).normalize()
+      const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir))
+      head.add(LOCK, L.streak && k % 3 === 1 ? L.streak : L.hair, [n.x * RX * 0.9, y, n.z * RX * 0.92 - 0.04], [w, len, w * 0.8], [e.x, e.y, e.z])
+    }
+    for (let k = 0; k < 9; k++) { const a = Math.PI - 1.25 + k * (2.5 / 8); fall(a, 0.02, 0.42 + 0.06 * Math.sin(k * 2.3), 0.13, 0.42 + 0.16 * Math.cos(k * 1.7), k) }   // the back
+    for (const s of [-1, 1]) for (let k = 0; k < 2; k++) fall(s * (1.38 + k * 0.28), 0.04, 0.32 + k * 0.04, 0.1, 0.5, k + (s > 0 ? 1 : 0))   // framing the face
+  }
   if (L.beard) {   // short and full under the jaw
     head.ball(L.hair, [0, -RY * 0.62, 0.05], [RX * 0.85, RY * 0.45, RX * 0.7])
     for (let k = 0; k < 7; k++) { const a = -1.1 + k * 0.366; head.add(LOCK, L.hair, [Math.sin(a) * RX * 0.72, -RY * 0.72, 0.03 + Math.cos(a) * RX * 0.6], [0.07, 0.07, 0.06], [Math.PI - 0.1, 0, Math.sin(a) * 0.35]) }

@@ -38,6 +38,18 @@ export interface FolkLook {
   crinkle?: boolean
   /** body build: girth widens x/z, height scales y (1 = the standard rig) */
   build?: { girth?: number; height?: number }
+  /** BETA M421 (Veyra's sheet; additive, absent = the folk as before): eye colour, lashes, the mouth, long hair past the
+   *  shoulders (+ streak locks in a second colour), a scarf at the neck, a cloak down the back, shoulder plates, bracers, mana marks */
+  eye?: string
+  lash?: boolean
+  mouth?: 'grin' | 'smile' | 'small'
+  hairLong?: boolean
+  streak?: string
+  scarf?: string
+  cloak?: string
+  plates?: string
+  bracer?: string
+  marks?: string
 }
 
 const SKINS = ['#e8b98f', '#f1d2b6', '#c99470', '#a8734f', '#7d5236', '#f4dcc8']
