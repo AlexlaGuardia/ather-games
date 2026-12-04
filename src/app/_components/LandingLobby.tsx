@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react'
 import { saveOwner, saveOwnerResolved, SAVE_OWNER_EVENT } from '@/lib/save-slot'
 import { ensureRoster, readRoster, addKeeper, swapKeeper, keeperBirthRune, keeperName, ROSTER_CAP, type Roster } from '@/lib/keeper-roster'
 import { RUNES } from '@/app/shimmer/play3d/birth/runes.data'
+import { carrySpine } from './spine-carry'
 import { CHORD_SLOTS_PER_SIDE, lobbyKeepers, showLobby, type LobbyKeeper } from './landing-lobby-model'
 
 const GOLD = '#d4a843'
@@ -69,7 +70,7 @@ export default function LandingLobby({ playHref }: { playHref: string }) {
   if (!showLobby(owner, isOwner) || !owner || !roster) return null
   const cards = lobbyKeepers(roster, id => keeperName(id, owner), runeOf(owner))
   const active = cards[0]
-  const enter = () => { window.location.href = playHref }
+  const enter = () => { window.location.href = carrySpine(playHref, window.location.search) }   // BETA M402: ?spine rides in
   const pick = (id: string) => {
     if (id !== roster.active && swapKeeper(id, owner)) setRoster(readRoster(owner))
     setPicking(false)

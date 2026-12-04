@@ -3,6 +3,7 @@ import Image from "next/image";
 import OnlineCount from "./_components/OnlineCount";
 import AccountWidget from "./_components/AccountWidget";
 import LandingLobby from "./_components/LandingLobby";
+import SpineCarry from "./_components/SpineCarry";
 
 // The front door of ather.games (2026-11-13). The open-world game is the hero; the Arcade and
 // the Kindled Mug are places INSIDE it (their cards link to where they live today until they move
@@ -240,6 +241,7 @@ export default function Home() {
         </div>
         {/* M411 s1: the lobby tab on the hero's right edge (signed-in owner only; renders nothing for anyone else) */}
         <LandingLobby playHref={PLAY_HREF} />
+        <SpineCarry />{/* BETA M402: ?spine / ?spinejump ride from the root into the game */}
       </section>
 
       {/* ── Magi: leads the scroll (M370) ── */}
