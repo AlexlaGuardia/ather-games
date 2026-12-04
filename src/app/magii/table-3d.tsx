@@ -8,16 +8,9 @@ import { useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { fillerGeometry } from '../shimmer/open/ather/scenery-filler'
 import { buildKeeper, poseKeeper, type KeeperBody } from '../shimmer/open/shared/keeper-figure'
-import { DEFAULT_LOOK, type Look } from '../shimmer/open/shared/keeper-look'
-import { seatSpot, SEATS, orbitStart, orbitDrag, orbitZoom, orbitEye, TABLE_TOP_Y, type Orbit } from './lib/table3d'
+import { mergeKeeper } from '../shimmer/open/shared/keeper-merge'
+import { seatSpot, SEATS, orbitStart, orbitDrag, orbitZoom, orbitEye, TABLE_TOP_Y, TABLE_LOOKS, type Orbit } from './lib/table3d'
 
-/** four keepers from the creator's own options (palette indices only), so the seats read apart */
-const LOOKS: Look[] = [
-  DEFAULT_LOOK,
-  { ...DEFAULT_LOOK, torso: 1, skin: 3, hair: 0, topColor: 2, scarf: 1, hairStyle: 2 },
-  { ...DEFAULT_LOOK, skin: 0, hair: 4, topColor: 3, scarf: 2, hairStyle: 0 },
-  { ...DEFAULT_LOOK, torso: 1, skin: 4, hair: 7, topColor: 1, scarf: 3, hairStyle: 3 },
-]
 /** a pointer-down on anything the 2D UI answers is the UI's, never a drag */
 const UI_HIT = 'button,a,input,select,textarea,label,[role="button"],[data-closes],.cursor-pointer'
 
@@ -43,7 +36,7 @@ export default function Table3d() {
     // the four keepers, standing at the seats (seat 0 = you, nearest the camera)
     const keepers: KeeperBody[] = []
     for (let i = 0; i < SEATS; i++) {
-      const s = seatSpot(i), k = buildKeeper(LOOKS[i])
+      const s = seatSpot(i), k = mergeKeeper(buildKeeper(TABLE_LOOKS[i]))   // M413 s2a: ~70 meshes -> ~14 draws a keeper, same look (keeper-merge.ts)
       k.group.position.set(s.x, 0, s.z); k.group.rotation.y = s.yaw; k.group.userData.seat = i
       scene.add(k.group); keepers.push(k)
     }

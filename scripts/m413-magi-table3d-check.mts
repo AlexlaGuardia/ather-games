@@ -67,6 +67,7 @@ try {
     ok(k.scr.every(s => s.inView), `all four keepers in view (${JSON.stringify(k.scr.map(s => [Math.round(s.x), Math.round(s.y)]))})`)
     ok(k.scr[0].y > Math.max(k.scr[1].y, k.scr[2].y, k.scr[3].y), 'your keeper (seat 0) is nearest the camera (lowest on screen)')
     console.log(`   calls ${k.calls} · tris ${k.tris} · cam ${JSON.stringify(k.cam)}`)
+    ok(k.calls > 0 && k.calls <= 80, `★ M413 s2a: the merged keepers keep the table at <= 80 draw calls (${k.calls})`)
     await p.screenshot({ path: `${out}/a-desk-table3d.png` })
     // a drag on open space (the left margin, outside the board) turns the camera
     await p.mouse.move(30, 420); await p.mouse.down(); for (let i = 1; i <= 12; i++) { await p.mouse.move(30 + i * 25, 420 - i * 4); await sleep(16) } await p.mouse.up()

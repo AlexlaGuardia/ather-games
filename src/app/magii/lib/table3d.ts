@@ -2,6 +2,7 @@
 // round a table and the player controls the camera; it must MATCH the in-Ather card table (the Kindled Mug, M345/M359: the Nyx
 // kit's 'card-table' piece + the keeper figure). Behind ?table3d=1 (default off), desktop widths only; phones never mount it.
 // Pure helpers only (the view is table-3d.tsx): the flag, the seats and the orbit camera's clamps.
+import { DEFAULT_LOOK, type Look } from '../../shimmer/open/shared/keeper-look'
 
 /** On only with ?table3d=1 (or true/on). Default off. */
 export function parseTable3d(search: string): boolean {
@@ -41,3 +42,11 @@ export function orbitEye(o: Orbit): { x: number; y: number; z: number } {
   const h = Math.cos(o.elev) * o.dist
   return { x: Math.sin(o.az) * h, y: TABLE_TOP_Y + Math.sin(o.elev) * o.dist, z: Math.cos(o.az) * h }
 }
+
+/** four keepers from the creator's own options (palette indices only), so the seats read apart */
+export const TABLE_LOOKS: Look[] = [
+  DEFAULT_LOOK,
+  { ...DEFAULT_LOOK, torso: 1, skin: 3, hair: 0, topColor: 2, scarf: 1, hairStyle: 2 },
+  { ...DEFAULT_LOOK, skin: 0, hair: 4, topColor: 3, scarf: 2, hairStyle: 0 },
+  { ...DEFAULT_LOOK, torso: 1, skin: 4, hair: 7, topColor: 1, scarf: 3, hairStyle: 3 },
+]
