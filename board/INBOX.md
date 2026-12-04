@@ -371,3 +371,8 @@
 - 12-03 08:5x Alex (M384 carnival): the fair grounds = PLOTS connected to the CENTER, which has the THREE TENTS for the default CLASH / DASH / SMASH events; plus RESERVED AREAS for SPECIAL EVENTS that ROTATE WEEKLY with tougher challenges, to keep it looking fresh. Magi feel2 -> DEFAULT.
 - 12-03 09:42 Alex: tested Magi, sees only the layout, no cards or anything else (suspect M376 feel2 default 610a2a51, live today)
 - 12-03 10:49 Alex: courser driving isn't right: accelerate = RIGHT TRIGGER (controller, analog) and SPACE (keyboard), so players can feather the gas for cleaner drifts
+- 12-03 11:4x Alex (city -> WHOLE MAP): the map is massive and needs REASON. Before more city: plan a new RIBBON system across the Ather connecting ALL settlements in one interconnected network; the map becomes ~60% ATHERCRET (concrete); under the zones, split the map into large BIOMES (1 of each covering the whole island), each planned as a massive city with spots of nature and paths to explore for nodes.
+- 12-03 13:3x Alex (map/travel): Greg's portal no longer goes to his first waypoint: it links to the GATE OF BRIGHTSTEAD. EVERY settlement gets a GATE that OPENS ONCE CLEARED (the settlement's travel point). WAYPOINTS become PLAYER-ONLY, NAMEABLE, with their own DROPDOWN. Plus: a POLISH PASS on the map so it looks + feels nicer (hub to propose ideas).
+- 12-03 14:1x Alex: all the map editors (corner of the screen): the player avatar standing on the ground for reference, movable (click + set down elsewhere); drop the move part if too much -> M400
+
+- 12-04 20:00 Alex: landing-page LOBBY (hidden right panel on the Ather hero, keeper swap/create, chord slots + invites, spirit trio behind, Ready + green light) -> M411
