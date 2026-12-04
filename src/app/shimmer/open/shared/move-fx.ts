@@ -15,7 +15,7 @@ import { cleanHitFeel, type HitFeel } from './hit-feel'
 import { cleanShape, type MoveShape } from './move-shape-core'
 import { ALL_MOVES } from '../../engine/moves'
 import { stateAoe } from '../../engine/arena-moves'
-import { castForMove } from '../../play3d/cast'
+import { castForMove, openAreaRadius } from '../../play3d/cast'
 
 /** the status pill: untuned (nothing saved), tuned (saved), locked (Alex signed it off) */
 export const MOVE_STATUS = ['untuned', 'tuned', 'locked'] as const
@@ -128,6 +128,9 @@ export function moveArea(key: string): number | null {
   const [side, id] = baseKeyOf(key).split(':')
   if (side === 'keeper') {
     const sp = castForMove(id)
+    // M407 s4: a HELD cast (Grey Arena) stands only in the open world, whose combat sim reads areaSize as the disc's WIDTH: its
+    // dome plays at the radius that actually holds (openAreaRadius: 7 -> 3.5), so the dome's edge is the edge that slows you
+    if (sp.holds && sp.areaSize > 0) return openAreaRadius(sp)
     return (sp.archetype === 'status' || sp.archetype === 'field') && sp.areaSize > 0 && !sp.line && !sp.lane ? sp.areaSize : null
   }
   if (side !== 'spirit') return null

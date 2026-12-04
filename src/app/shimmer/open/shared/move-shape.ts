@@ -121,6 +121,12 @@ export class ShapeLayer {
   }
   /** stop both now (the bench re-fires on a scrub / a knob change) */
   stop() { this.ring.visible = false; this.ringEnd = -1e9; this.domeShape = null; this.dome.visible = false }
+  /** M407 s4: end the dome now, only if `s` (the exact object handed to play) is still the one playing: a HELD field's dome
+   *  (Grey Arena) lasts the field, not its saved `duration`, and must not stop a newer cast's dome */
+  stopDome(s: MoveShape) { if (this.domeShape === s) { this.domeShape = null; this.dome.visible = false } }
+  /** what the dome is playing now (the checks) */
+  get domePlaying(): DomeShape | null { return this.domeShape }
+  get domeRadius(): number { return this.du.uR.value }
   /** force visible again after a scrub back in time (the bench) */
   wake() { this.ring.visible = this.ringEnd > -1e9; this.dome.visible = !!this.domeShape }
   addTo(scene: THREE.Object3D) { scene.add(this.ring, this.dome) }

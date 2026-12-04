@@ -6,6 +6,7 @@ import { runCast, stepFields, regenMultAt } from './combat-casts'
 import { castForMove, isBuilt } from '../../play3d/cast'
 import { KEEPER_MOVES } from '../../play3d/keeper-moves'
 import { DEMO_POOL } from '../../play3d/birth-pick'
+import { moveArea, savedMoveFx, shapeRadius } from '../shared/move-fx'   // M407 s4: the dome's saved shape
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  ✗', m) } }
 const T: Terrain = { heightAt: () => 0, walkable: () => true } as unknown as Terrain
@@ -33,6 +34,10 @@ ok(card.effect === 'A grey dome. Everything inside it slows and softens. Your si
   ok(fxOn(h, 'slowed') && fxOn(h, 'vulnerable'), 'cast: Hollow inside not slowed + vulnerable at once')
   const f = c.fields?.[0]
   ok(!!f && f.dome === true && f.side === 'me' && Math.abs((f.until ?? 0) - spec.areaSecs) < 1e-9, `dome: placed wrong (${JSON.stringify(f)})`)
+  // M407 s4: the dome the shape layer draws (move-fx moveArea / shapeRadius) has the SAME edge as the one that holds
+  const ga = savedMoveFx('keeper:grey-arena')?.shape
+  ok(!!f && f.r === 3.5 && moveArea('keeper:grey-arena') === f.r, `s4: the held radius ${f?.r} = the shape's area ${moveArea('keeper:grey-arena')} (7 across)`)
+  ok(ga?.kind === 'dome' && shapeRadius('keeper:grey-arena', ga) === f?.r, `s4: a saved grey dome shape plays at the hold radius (${JSON.stringify(ga)})`)
   const hp0 = h.hp; applyNetHit(c, h.id, 10)
   ok(Math.abs((hp0 - h.hp) - 10 * FX.vulnerableMult) < 1e-6, `inside: a 10 hit cost ${hp0 - h.hp}, want ${10 * FX.vulnerableMult}`)
   h.x = 0; h.z = -6

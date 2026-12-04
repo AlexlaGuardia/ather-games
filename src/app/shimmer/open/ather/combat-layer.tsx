@@ -7,6 +7,9 @@ import { frameStats } from '../shared/keeper-look'
 import { getLook } from '../shared/look-store'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
+import { savedMoveFx } from '../shared/move-fx'   // M407 s4: a held field's dome = the move's saved shape
+import { shapeLayerFor } from '../shared/move-shape'
+import type { DomeShape } from '../shared/move-shape-core'
 import * as THREE from 'three'
 import { RANGE_GUNS, type RangeGun } from '../shared/gunplay'
 import { roundLook, streakOf } from '../shared/round-look'   // M177
@@ -447,8 +450,27 @@ const CAST_COLOUR: Record<string, string> = { terrain: '#b8b8c0', field: '#ffd9a
 /** The placed fields (combat-casts.ts › stepFields): a faint disc and a ring on the ground for as long as each lasts. */
 function FieldDiscs({ c }: { c: React.MutableRefObject<Combat> }) {
   const discs = useRef<(THREE.Mesh | null)[]>([]), rings = useRef<(THREE.Mesh | null)[]>([]), domes = useRef<(THREE.Mesh | null)[]>([])
+  const scene = useThree(s => s.scene)
+  // M407 s4: the held dome (Grey Arena) also plays the move's SAVED dome shape (move-fx.json keeper:grey-arena, tuned in the Move
+  // Workbench) on the scene's shape layer: at the field, at the field's own radius (= move-fx moveArea, the hold), for as long as
+  // the field stands on the COMBAT clock (its opacity follows the field's fade; it stops when the field ends). The grey shell above
+  // stays: the shape's dome is soft billboard puffs (a cloud), the shell is the see-through edge you walk in and out of.
+  const held = useRef<{ id: number; s: DomeShape; base: number } | null>(null)
   useFrame(() => {
     const fs = c.current.fields ?? [], now = c.current.clock ?? 0
+    let hf: (typeof fs)[number] | undefined
+    for (const f of fs) if (f.dome) hf = f
+    const h = held.current
+    if (h && (!hf || hf.id !== h.id)) { shapeLayerFor(scene).stopDome(h.s); held.current = null }
+    if (hf && held.current?.id !== hf.id) {
+      const sh = savedMoveFx(`keeper:${hf.moveId}`)?.shape
+      if (sh?.kind === 'dome') {
+        const s: DomeShape = { ...sh, duration: 1e4 }   // lasts the FIELD (stopped above), not the saved seconds
+        shapeLayerFor(scene).play(s, hf.x, hf.y, hf.z, hf.r)
+        held.current = { id: hf.id, s, base: sh.opacity }
+      }
+    }
+    if (held.current && hf) held.current.s.opacity = held.current.base * Math.min(1, Math.max(0, (hf.until - now) / 0.8))
     for (let i = 0; i < 4; i++) {
       const f = fs[fs.length - 1 - i], d = discs.current[i], r = rings.current[i]
       if (d) d.visible = !!f
@@ -468,6 +490,14 @@ function FieldDiscs({ c }: { c: React.MutableRefObject<Combat> }) {
       }
     }
   })
+  useEffect(() => {   // the check hook (scripts/m407-grey-arena-check.mts): what the shape layer is drawing for the held field
+    const w = window as unknown as { __greyDome?: () => unknown }
+    w.__greyDome = () => {
+      const l = shapeLayerFor(scene), p = l.domePlaying, hh = held.current
+      return hh && p === hh.s ? { field: hh.id, x: l.dome.position.x, z: l.dome.position.z, r: l.domeRadius, puffs: l.dome.count, visible: l.dome.visible, color: p.color, opacity: p.opacity } : null
+    }
+    return () => { delete w.__greyDome; if (held.current) shapeLayerFor(scene).stopDome(held.current.s); held.current = null }   // never outlive the fight
+  }, [scene])
   return (
     <>
       {[0, 1, 2, 3].map(i => (

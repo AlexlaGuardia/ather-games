@@ -28,7 +28,7 @@
 //
 // ★ PURE. No React, no three: it reads and writes the Combat, and returns where to draw the flash.
 
-import { castForMove, type CastSpec } from '../../play3d/cast'
+import { castForMove, OPEN_MIN_AREA_M, type CastSpec } from '../../play3d/cast'
 import { beginSustain, sustainStep, type Sustain, type SustainEnd } from '../../play3d/sustain'
 import { shapeCells } from '../../engine/conjured-terrain'
 import { FIELD_TICK_MS } from '../../engine/field-effects'
@@ -40,7 +40,7 @@ const HOLLOW_FX: ReadonlySet<string> = new Set<HollowFx>(['rooted', 'disarmed', 
 /** the open world draws every bolt this far at least (some canon bolts are a short throw: Tidal Arms reaches 14 m) */
 const MIN_BOLT_M = 8
 /** a status cast's ring is never smaller than this across, so a pin-point cast can still be landed on a body */
-const MIN_AREA_M = 3
+const MIN_AREA_M = OPEN_MIN_AREA_M   // M407 s4: one number with move-fx's held-dome radius (cast.ts openAreaRadius)
 
 export interface CastHit { kind: 'bolt' | 'area' | 'self'; x: number; y: number; z: number; r: number; hit: number; to?: V3[] }
 

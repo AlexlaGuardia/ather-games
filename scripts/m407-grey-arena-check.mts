@@ -4,6 +4,7 @@
 // inside cast reach, aim at its feet, press X. A grey dome stands (~10 s); the Hollow inside is slowed + vulnerable; a 10 hit on it
 // costs 13 through the live hit path (one outside costs 10); after the dome ends it is back to normal. 0 page errors.
 // Runs on the EliteDesk (the Wilds never render in the box browser): tools/edesk-check.sh scripts/m407-grey-arena-check.mts
+// M407 s4 adds 5b / 8b: the dome also draws from the move-shape layer (keeper:grey-arena's saved dome) at the hold radius.
 //   npx tsx scripts/m407-grey-arena-check.mts [--url https://ather.games] [--out docs/looks/m407-s3-2026-12-03]
 import { mkdirSync } from 'node:fs'
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -98,6 +99,12 @@ try {
     console.log(`   dome ${JSON.stringify(r.f)}`)
     await p.screenshot({ path: `${out}/b-dome.png` })
     ok(!!r.f && r.f.left > 8 && r.f.left <= 10 && r.f.side === 'me' && r.f.drain === true, `5. the dome lasts ~10 s (left ${r.f?.left.toFixed(1)} s), is mine, drains a foe keeper's regen`)
+    // M407 s4: the dome ALSO draws from the move-shape layer (move-fx.json keeper:grey-arena, the Move Workbench's saved dome), at the
+    // field and at the field's own hold radius (3.5 m = 7 m across)
+    const gd = await p.evaluate(() => (window as any).__greyDome?.() ?? null) as { x: number; z: number; r: number; puffs: number; visible: boolean; color: string } | null
+    console.log(`   shape dome ${JSON.stringify(gd)}`)
+    ok(!!gd && !!r.f && gd.visible && gd.puffs >= 8 && Math.abs(gd.r - r.f.r) < 1e-6 && r.f.r === 3.5 && Math.hypot(gd.x - r.f.x, gd.z - r.f.z) < 0.01,
+      `5b. the shape layer draws the saved dome at the field, radius ${gd?.r} = hold ${r.f?.r} (7 m across), ${gd?.puffs} puffs`)
     const inside = r.hs.filter(h => h.d <= (r.f?.r ?? 0) + 0.5), outside = r.hs.filter(h => h.d > (r.f?.r ?? 0) + 1.5)
     ok(inside.length > 0 && inside.every(h => h.slowed && h.vuln), `6. Hollows inside slowed + vulnerable (${JSON.stringify(inside)})`)
     ok(outside.every(h => !h.slowed && !h.vuln), `6. Hollows outside untouched (${outside.length} outside)`)
@@ -118,6 +125,8 @@ try {
     const after = await read()
     console.log(`   after: combat clock +${(c1 - c0).toFixed(1)} s over ${((Date.now() - w0) / 1000).toFixed(1)} s wall; ${JSON.stringify(after)}`)
     ok(gone && !after.f && after.hs.every(h => !h.slowed && !h.vuln), `8. the dome is gone and no Hollow is still slowed / vulnerable`)
+    const gd2 = await p.evaluate(() => (window as any).__greyDome?.() ?? null)
+    ok(gd2 === null, `8b. the shape layer's dome ended with the field (${JSON.stringify(gd2)})`)
     await p.screenshot({ path: `${out}/c-after.png` })
   }
   ok(errs.length === 0, `9. page errors: ${errs.length} ${errs.join(' | ')}`)

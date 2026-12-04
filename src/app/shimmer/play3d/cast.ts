@@ -809,6 +809,12 @@ export function wardOf(spec: Pick<CastSpec, 'wardMend' | 'wardFlaw' | 'wardBackl
   return spec.wardFlaw > 0 ? { mend: spec.wardMend, flaw: spec.wardFlaw, backlash: spec.wardBacklash } : undefined
 }
 
+/** M407 s4: the OPEN WORLD's disc for an area cast (open/ather/combat-casts.ts): `areaSize` is the disc's WIDTH there (play3d /
+ *  voxel read it as a radius), floored at OPEN_MIN_AREA_M. Grey Arena (7) = a 3.5 m radius. One rule, read by the combat sim and
+ *  by the move shape that draws the held dome (move-fx.ts moveArea). */
+export const OPEN_MIN_AREA_M = 3
+export const openAreaRadius = (spec: Pick<CastSpec, 'areaSize'>): number => Math.max(OPEN_MIN_AREA_M, spec.areaSize) / 2
+
 export function isBuilt(moveId: string | null | undefined): boolean {
   return castForMove(moveId).archetype !== 'unbuilt'
 }
