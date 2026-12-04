@@ -202,6 +202,9 @@ try {
     ok(f.mode === 'foot' && Math.hypot(f.px - c.x, f.pz - c.z) < 8, `S8C SEAM: after a reload in act 3 the keeper stands ON FOOT by the Courser (${f.mode}, ${Math.hypot(f.px - c.x, f.pz - c.z).toFixed(1)} m)`) }
   ok(!/Press any key to drive/.test(await text()), "S8C SEAM: no road-start card after the reload (it hid the HUD)")
   ok(await poll(async () => (await text()).includes('Take the Courser back to Veyra. Tell her.'), 10000), 'S8C SEAM: the HUD is up: the act 3 quest line shows')
+  // T8's prompt is said ONCE per page, the first time she is in reach of the car with the keys: after this reload she is (on foot by it)
+  const t8AtReload = await poll(async () => /Your Courser\. Keys are in your pack\./.test(await text()), 15000)
+  ok(t8AtReload, 'S8C SEAM: T8\'s prompt by the Courser after the reload (not skipped): "Your Courser. Keys are in your pack."')
   await shot('e0-act3-reload-on-foot.png')
   const stDesk = await p.evaluate(() => (window as any).__spine.spot('veyra'))
   ok(await poll(async () => { const c = await car(); return Math.hypot(c.x - stDesk.x, c.z - stDesk.z) > 1000 }, 10000), `the Courser waits by Kael's yard, ${(Math.hypot((await car()).x - stDesk.x, (await car()).z - stDesk.z) / 1000).toFixed(2)} km from the Station`)
@@ -213,7 +216,8 @@ try {
     const have = localStorage.getItem(pre + 'open.keeper.name.v1'); if (!have) localStorage.setItem(pre + 'open.keeper.name.v1', 'Ash'); return localStorage.getItem(pre + 'open.keeper.name.v1') })
   console.log('  keeper name:', who)
   const c1 = await car()
-  ok(await standAt(c1.x + 2.2, c1.z, 0, async () => /Your Courser\. Keys are in your pack\./.test(await text()), 30000), 'T8 prompt by the Courser: "Your Courser. Keys are in your pack."')
+  // (T8's prompt is once per page and this page already said it at the reload, asserted above: here only stand in reach)
+  ok(await standAt(c1.x + 2.2, c1.z, 0, async () => /E · Get in/i.test(await text()), 30000), 'in reach of the Courser again (T8 seen at the reload)')
   ok(/E · Get in/i.test(await text()), 'with the keys: "E · Get in"')
   await sleep(800); await shot('f-courser-keys.png')
   await p.keyboard.press('KeyE')
@@ -278,7 +282,8 @@ try {
   // S8C SEAM: the continent's road-start card ('Press any key to drive') no longer comes up on the spine after a reload, so the
   // HUD (marker + quest line) shows at once
   ok(!/Press any key to drive/.test(await text()), 'S8C SEAM: after the act 4 reload: no road-start card, no key pressed')
-  { const q = spineQuest((await S())!); ok(!!q && await poll(async () => (await text()).includes(q), 10000), `S8C SEAM: the HUD's quest line is up under no card: "${q}"`) }
+  // (act 4 on the continent has no quest line, spineQuest = null: the HUD = the minimap + the marker's '!' (handoff below))
+  { const q = spineQuest((await S())!); ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-map="mini"]')), 10000) && (!q || (await text()).includes(q)), `S8C SEAM: the HUD is up under no card (minimap shown; quest line ${JSON.stringify(q)})`) }
   await p.waitForFunction(() => !!(window as any).__spineGate, { timeout: 120000 }).catch(() => {})
   const gate = await p.evaluate(() => (window as any).__spineGate.at())
   let near = false
