@@ -106,6 +106,7 @@ export function courserTick(e: CourserEnv) {
   once.wasFoot = e.onFoot
   if (e.onFoot && e.reach && hasCourserKeys() && !once.prompt) { once.prompt = true; hudSay(T8_COURSER, 'caption') }
   else if (e.onFoot && e.reach && once.prompt && !once.wear && hasCourserKeys() && !keysWorn()) { once.wear = true; hudSay(WEAR_KEYS_HINT, 'item') }   // M422: in the pack is not worn
+  else if (!e.reach && once.wear) once.wear = false   // said again the next time she comes up to it
   if (!e.onFoot && !once.hint) { once.hint = true; hudSay(DRIVE_HINT, 'item') }
   if (!e.onFoot && desk && e.car.speed < 4) {
     const n = arriveStation(s, true, Math.hypot(e.car.x - desk.x, e.car.z - desk.z))

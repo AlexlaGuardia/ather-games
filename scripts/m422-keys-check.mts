@@ -102,12 +102,14 @@ try {
   { const c = await seat(); ok(d2(c, parked) < 2 && d2(c, { x: c.px, z: c.pz }) > 30, `(D) a reload does not bring it: parked where she left it (${d2(c, parked).toFixed(1)} m off its spot, ${d2(c, { x: c.px, z: c.pz }).toFixed(0)} m from her)`) }
   await shot('e-keys-off-reload-no-courser.png')
   // ── (E) act 3: the wheel wants the keys WORN ──
+  // the hint is a passing HUD line and can come and go during the reload's own waits: a recorder on the new document notes it
+  await p.evaluateOnNewDocument(() => { const w = window as any; const t = setInterval(() => { if (/Wear the Courser keys: P · Character · Keys/.test(document.body?.textContent ?? '')) { w.__wearSeen = true; clearInterval(t) } }, 200); setTimeout(() => clearInterval(t), 180000) })
   await p.evaluate((sp: string) => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.spine.v1')) localStorage.setItem(k, sp) } }, JSON.stringify(spineAt(3)))
   await reload()
   ok((await S())?.act === 3, `(E) act 3 (${(await S())?.act})`)
   { const c = await seat(); await tp(c.x + 2.2, c.z, 0); await sleep(3000)
     ok(!/E · Get in/i.test(await text()), '(E) keys only in the pack: no "E · Get in"')
-    ok(await poll(async () => /Wear the Courser keys: P · Character · Keys/.test(await text()), 8000), '(E) the hint says to wear them') }
+    ok(await poll(async () => /Wear the Courser keys: P · Character · Keys/.test(await text()) || await p.evaluate(() => (window as any).__wearSeen === true), 8000), '(E) the hint says to wear them') }
   await shot('f-act3-keys-in-pack-not-worn.png')
   await p.keyboard.press('KeyP'); await sleep(600)
   await p.click('[data-slot-id="keys"] > button'); await sleep(400)
