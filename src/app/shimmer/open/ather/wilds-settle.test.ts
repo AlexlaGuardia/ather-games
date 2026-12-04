@@ -38,11 +38,17 @@ const seeds = Array.from({ length: 100 }, (_, i) => 3 + i * 7), off = (r: number
   ok(a.length === b.length && a.every((d, i) => Math.abs(d - b[i]) < 1e-6), 'how many and where they ring is unchanged')
 }
 {
-  const src = readFileSync(new URL('./combat-layer.tsx', import.meta.url), 'utf8'), gate = 'if (topUpDue(popT.current, settled.current)) { popT.current = 1.5; populate('
-  ok(src.split('populate(C,').length === 2 && src.includes(gate + 'C,'), 'combat-layer gates its top-up on it (its one populate call)')
+  // M348 s3 (6cd11737, 12-01) + M361 split the top-up into branches (?bubbles zone owner / ?hollowtest / normal): two populate calls
+  // now, so the guard is that EVERY populate(C, call sits inside the one topUpDue block, not that there is exactly one call
+  const src = readFileSync(new URL('./combat-layer.tsx', import.meta.url), 'utf8'), gate = 'if (topUpDue(popT.current, settled.current)) { popT.current = 1.5'
+  const g0 = src.indexOf(gate)
+  let depth = 0, g1 = -1
+  for (let i = src.indexOf('{', g0); g0 >= 0 && i < src.length; i++) { if (src[i] === '{') depth++; else if (src[i] === '}' && --depth === 0) { g1 = i; break } }
+  const calls = [...src.matchAll(/populate\(C,/g)].map(m => m.index!)
+  ok(src.split(gate).length === 2 && g1 > g0 && calls.length >= 1 && calls.every(i => i > g0 && i < g1), `combat-layer gates its top-up on it (every populate call, ${calls.length}, inside the one topUpDue block)`)
   // the ground reading (poolers pool on it) does NOT wait for the settle: it was null for the first seconds on prod (aad114fd, m120-merge-check)
-  const at = src.indexOf('C.drained = infested'), open = src.lastIndexOf('if (!C.remote && popT.current <= 0) {', at)
-  ok(at > 0 && open > 0 && at < src.indexOf(gate) && !src.slice(open, at).includes('topUpDue'), 'C.drained is set before the gate')
+  const at = src.indexOf('C.drained = infested'), open = src.lastIndexOf('if ((C.bubbles || !C.remote) && popT.current <= 0) {', at)   // M348 s3: a ?bubbles zone owner reads the ground too
+  ok(at > 0 && open > 0 && at < g0 && !src.slice(open, at).includes('topUpDue'), 'C.drained is set before the gate')
 }
 console.log(`wilds-settle: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
