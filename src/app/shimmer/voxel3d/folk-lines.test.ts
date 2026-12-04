@@ -55,7 +55,11 @@ export function canonRenames(src: string): [string, string][] {
 }
 const RENAMES = canonRenames(readFileSync(ALCHEMY, 'utf8'))
 ok(RENAMES.length === 5, `canon's rename package reads as 5 pairs (got ${JSON.stringify(RENAMES)})`)
-const renamed = (src: string) => RENAMES.reduce((t, [a, b]) => t.split(a).join(b), src)
+// Magii ruling #22438 (12-04): one more rename the archive predates. Canon made the forestry tool the PRUNER
+// (glossary.md:349, "the old blade tiers are pruner tiers", 43fef80, M69), so Hazel's lent 'blade' reads as 'pruner'.
+// Scoped to HAZEL's lines: Thistle's 'every blade of it' is grass, not the tool.
+export const pruned = (src: string) => src.replace(/^(HAZEL:.*)$/gm, l => l.replace(/\bblade\b/g, 'pruner'))
+const renamed = (src: string) => pruned(RENAMES.reduce((t, [a, b]) => t.split(a).join(b), src))
 const canon = parse(renamed(readFileSync(CANON, 'utf8')))
 const ours = SCRIPT as Record<string, readonly Beat[]>
 
