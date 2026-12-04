@@ -189,6 +189,35 @@ function enclosingFunction(src: string, at: number): string | null {
 }
 
 /**
+ * ── ★ MODULE SCOPE RUNS ONCE, AND § 1 ALWAYS SAID SO (2026-12-04) ──────────────────────────────
+ * § 1's own comment lists "a module-level const" among the accepted homes, but the code never
+ * honoured it: `enclosingFunction` answers `null` both for module level AND for a React component
+ * (on purpose, see `isComponent`), so a shared `const SPH = new THREE.SphereGeometry(...)` at the
+ * top of a file read exactly like a construction per render. 34 of the 81 reds after d646c975
+ * pulled open/shared into the audit were that shape: correct code, reported as the bug.
+ *
+ * So ask the containment question directly: is there ANY function between this construction and
+ * the top of the file? Not an arrow body (concise or braced, named or not), not a declared
+ * function, not a component, not a method. Loops, branches and object literals at module level
+ * still run once, because a module is evaluated once. Anything inside a function body is judged
+ * exactly as before.
+ */
+function isModuleScope(src: string, at: number): boolean {
+  if (arrowBodyAt(src, at) !== null) return false
+  for (const open of enclosingScopes(src, at)) if (scopeAt(src, open).kind === 'fn' && !isIIFE(src, open)) return false
+  return true
+}
+/** `const G = (() => { ... })()` — a body invoked where it stands runs as often as the scope holding it (at module level: once). */
+function isIIFE(src: string, open: number): boolean {
+  let d = 0, i = open
+  for (; i < src.length; i++) {
+    if (src[i] === '{') d++
+    else if (src[i] === '}') { d--; if (d === 0) break }
+  }
+  return /^\s*\)\s*\(\s*\)/.test(src.slice(i + 1, i + 40))
+}
+
+/**
  * Does this call site run more than once per owner? This asks the thing actually feared —
  * *is it called PER OBJECT* — instead of a proxy for it. A loop between the call and its enclosing
  * function is literally per-iteration; an anonymous callback that is not a memo initialiser is the
@@ -251,6 +280,19 @@ const factories = new Map<string, Set<string>>()
 let pass = 0
 const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
+
+// isModuleScope on fixtures: the module-scope home is honoured, and ONLY at module scope
+{
+  const at = (src: string) => isModuleScope(src, src.indexOf('new THREE'))
+  ok(at('const SPH = new THREE.SphereGeometry(1, 8, 6)\n'), 'module scope: a top-of-file shared geometry is accepted')
+  ok(at('const MATS = { a: new THREE.MeshBasicMaterial() }\n'), 'module scope: an object literal at top level runs once')
+  ok(at('const G = (() => { const g = new THREE.BoxGeometry(); return g })()\n'), 'module scope: a module-level IIFE runs once')
+  ok(!at('function build() { const g = new THREE.BoxGeometry(); return g }\n'), 'module scope: inside a function body is NOT module scope')
+  ok(!at('export function Moglin() { const g = new THREE.BoxGeometry(); return null }\n'), 'module scope: inside a component is NOT module scope')
+  ok(!at('const xs = [1, 2].map(() => new THREE.BoxGeometry())\n'), 'module scope: inside a concise callback is NOT module scope')
+  ok(!at('const f = (n: number) => { for (let i = 0; i < n; i++) { const g = new THREE.BoxGeometry() } }\n'), 'module scope: a loop inside an arrow is NOT module scope')
+  ok(!at('function f() { return (() => { return new THREE.BoxGeometry() })() }\n'), 'module scope: an IIFE inside a function is NOT module scope')
+}
 
 // open/shared holds the sky and the walker since 11-14 (moved out of voxel3d). day-night.tsx builds GPU resources,
 // so it stays under this audit at its new address; paths there read as '../open/shared/…'.
@@ -323,8 +365,9 @@ for (const file of files) {
     const inFactory = !!owner
     if (owner) factories.set(owner, (factories.get(owner) ?? new Set()).add(m[1]))
 
-    ok(memoised || cached || inFactory,
-      `${file}:${lineNo} constructs THREE.${m[1]} outside a useMemo/cache/factory — a GPU resource per object is the context-loss bug (${line.trim().slice(0, 80)})`)
+    const moduleLevel = isModuleScope(src, idx)
+    ok(memoised || cached || inFactory || moduleLevel,
+      `${file}:${lineNo} constructs THREE.${m[1]} outside a useMemo/cache/factory/module scope — a GPU resource per object is the context-loss bug (${line.trim().slice(0, 80)})`)
   }
 
   // (§ 1b now runs after this loop — it needs the whole registry before it can judge.)
