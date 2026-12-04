@@ -226,7 +226,7 @@ const publish = () => {
 }
 export const fpGunAds = () => ({ t: adsT, optic })
 
-function buildModel(m: Model, color: string, o: Optic, mats: Record<Part['c'], THREE.Material>, pair = false): THREE.Group {
+function buildModel(m: Model, color: string, o: Optic, mats: Record<Part['c'], THREE.Material>, pair: boolean, flash: Record<'left' | 'right', THREE.MeshBasicMaterial>): THREE.Group {
   const g = new THREE.Group()
   if (pair && m.merge && m.parts.length > RIGHT_PARTS) {   // M269: the Twins as TWO guns (each kicks and flashes on its own shot)
     ;(mats.body as THREE.MeshStandardMaterial).color.set(color)
@@ -235,7 +235,8 @@ function buildModel(m: Model, color: string, o: Optic, mats: Record<Part['c'], T
       const t = new THREE.Group(), sub = side === 'right' ? m.parts.slice(0, RIGHT_PARTS) : m.parts.slice(RIGHT_PARTS)
       for (const [c, geo] of modelGeometry({ ...m, parts: sub })) { const mesh = new THREE.Mesh(geo, mats[c]); mesh.renderOrder = ORDER; mesh.frustumCulled = false; t.add(mesh) }
       // the flash: a small additive star at THIS gun's muzzle, lit only for a beat after its own shot
-      const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.07), new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }))
+      // its material is the component's own per side (render-audit 12-04: a new one per rebuild leaked two per aim step, ~40 per ADS cycle)
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.07), flash[side])
       fl.position.set(mz[side][0], mz[side][1], mz[side][2] - 0.02); fl.renderOrder = ORDER + 0.5; fl.frustumCulled = false; t.add(fl)
       g.add(t); twins[side] = { g: t, flash: fl, pivot: piv[side] }
     }
@@ -310,6 +311,11 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       view: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
     } as unknown as Record<Part['c'], THREE.Material>
   }, [])
+  // M269: the Twins' muzzle flashes, one per gun (each fades on its own shot); shared across rebuilds, released with `mats`
+  const flash = useMemo(() => {
+    const flashMat = () => new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })
+    return { left: flashMat(), right: flashMat() }
+  }, [])
   const rig = useMemo(() => {
     const root = new THREE.Group(), held = new THREE.Group()
     const sentinel = new THREE.Mesh(new THREE.PlaneGeometry(0.001, 0.001), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }))
@@ -375,7 +381,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       const key = `${i.gun.id}:${o.id}${preview[i.gun.id] ? `:p${previewStamp}` : fs ? `:s${fs}` : i.gun.id === 'twins' ? `:a${twinsAimBlend(adsT)}` : ''}`   // M152 LIVE: the pair's aim step
       if (rig.key !== key) {
         if (rig.model) { rig.held.remove(rig.model); rig.model.traverse(x => { if (x instanceof THREE.Mesh) x.geometry.dispose() }) }
-        rig.model = buildModel(m, i.gun.color, o, mats, !!i.gun.pair); rig.held.add(rig.model); rig.key = key
+        rig.model = buildModel(m, i.gun.color, o, mats, !!i.gun.pair, flash); rig.held.add(rig.model); rig.key = key
       }
       // the gloves on the gun (every frame, so the tuner moves them): the right fist wraps the grip from behind and below, the
       // left cups the foregrip, both under the sight line, never over it
@@ -451,7 +457,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       if (m.lens) drawLens(m, o)
       rig.root.visible = !throughScope(o, adsT)   // the scope ring takes the screen; the model gives way
     },
-  }), [camera, rig, mats])
+  }), [camera, rig, mats, flash])
   useEffect(() => { loadGunTune() }, [])   // this browser's tune from /shimmer/dev/guns
   useEffect(() => {
     ;(window as unknown as { __fpGun?: unknown }).__fpGun = { ads: () => adsT, optic: () => optic?.id ?? null, shown: () => rig.root.visible, key: () => rig.key, mark: () => (look ? `${look.mark}:${look.tint}` : null), glow: () => glow, kick: () => st.current.punch, hands: () => firedHands.join(''), model: () => { let tris = 0, draws = 0; rig.model?.traverse(x => { if (x instanceof THREE.Mesh && x.visible) { draws++; tris += (x.geometry.index ? x.geometry.index.count : x.geometry.attributes.position.count) / 3 } })
@@ -459,9 +465,9 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     return () => {
       adsT = 0; optic = null; publish()
       rig.root.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
-      Object.values(mats).forEach(m => m.dispose()); markTex.current.tex?.dispose(); eye.current?.rt.dispose(); eye.current = null
+      Object.values(mats).forEach(m => m.dispose()); flash.left.dispose(); flash.right.dispose(); markTex.current.tex?.dispose(); eye.current?.rt.dispose(); eye.current = null
     }
-  }, [rig, mats])
+  }, [rig, mats, flash])
   return <primitive object={rig.root} />
 })
 
