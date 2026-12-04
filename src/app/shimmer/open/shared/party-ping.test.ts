@@ -49,7 +49,10 @@ ok([...allPings()].length === 2 && [...allPings()].find(q => q.from === 'a')!.x 
 ok(pingRev() > r0, 'the store bumps its rev')
 
 // the key: on the keymap (Options lists it), on a key no other open-world action holds
-const pingKey = ACTIONS.find(a => /ping/.test(a.label))
+// M364 (28ea853d, 12-02): F's line now reads 'tap: ping for your chord  hold: raise your mana skin', so 'ping' anywhere hit F first;
+// the ping key is the action whose line STARTS with ping (exactly one)
+const pingKeys = ACTIONS.filter(a => /^ping\b/.test(a.label)), pingKey = pingKeys[0]
+ok(pingKeys.length === 1, `one dedicated ping action (${pingKeys.length})`)
 ok(!!pingKey && pingKey.code === 'KeyZ', 'the ping key is on the keymap: Z')
 ok(ACTIONS.filter(a => a.code === pingKey?.code).length === 1 && !RESERVED.has(pingKey!.code), 'no other action defaults to it')
 
