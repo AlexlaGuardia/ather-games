@@ -55,7 +55,7 @@ const SCENES: Record<string, () => ReactNode> = {
     <>
       <defs>{sky('my-s', '#0f1d1a', '#08100e')}{glow('my-g', '#7fd6a0', 0.3)}</defs>
       <rect width="1600" height="1000" fill="url(#my-s)" />
-      <circle cx="800" cy="420" r="380" fill="url(#my-g)" opacity="0.6" />
+      <circle cx="800" cy="420" r="380" fill="url(#my-g)" opacity="0.35" />
       {[60, 220, 1340, 1500].map((x, i) => <rect key={i} x={x} y="0" width={70 + (i % 2) * 40} height="1000" rx="30" fill="#07110e" opacity="0.9" />)}
       <g fill="none" stroke="#7fd6a0" strokeWidth="2" opacity="0.22">
         <path d="M0 880 C200 820 360 940 560 870 S920 820 1100 900 S1400 860 1600 890" />
@@ -73,7 +73,7 @@ const SCENES: Record<string, () => ReactNode> = {
   ),
   springs: () => (
     <>
-      <defs>{sky('sp-s', '#0c2026', '#071216')}{glow('sp-g', '#5fe0d0', 0.26)}</defs>
+      <defs>{sky('sp-s', '#0c2026', '#071216')}{glow('sp-g', '#5fe0d0', 0.14)}</defs>
       <rect width="1600" height="1000" fill="url(#sp-s)" />
       <circle cx="800" cy="300" r="460" fill="url(#sp-g)" />
       {[0, 1, 2, 3].map(i => (
@@ -90,7 +90,7 @@ const SCENES: Record<string, () => ReactNode> = {
   ),
   meadows: () => (
     <>
-      <defs>{sky('me-s', '#221a3c', '#16122a')}{glow('me-g', '#ffd9a0', 0.22)}</defs>
+      <defs>{sky('me-s', '#221a3c', '#16122a')}{glow('me-g', '#ffd9a0', 0.15)}</defs>
       <rect width="1600" height="1000" fill="url(#me-s)" />
       <circle cx="420" cy="560" r="420" fill="url(#me-g)" />
       <g className="mz-anim" style={{ animation: 'mz-drift 24s ease-in-out infinite alternate' }}>
@@ -108,7 +108,7 @@ const SCENES: Record<string, () => ReactNode> = {
   ),
   gloview: () => (
     <>
-      <defs>{sky('gv-s', '#2a1a22', '#140d14')}{glow('gv-g', '#ffcf7a', 0.24)}</defs>
+      <defs>{sky('gv-s', '#2a1a22', '#140d14')}{glow('gv-g', '#ffcf7a', 0.16)}</defs>
       <rect width="1600" height="1000" fill="url(#gv-s)" />
       <circle cx="800" cy="760" r="560" fill="url(#gv-g)" />
       <path d="M0 760 L80 700 L160 760 L200 690 L260 650 L320 690 L360 740 L460 670 L560 740 L620 700 L700 760 L900 760 L960 700 L1040 650 L1120 700 L1180 740 L1260 680 L1340 720 L1400 660 L1480 720 L1600 690 V1000 H0Z" fill="#120b12" />
