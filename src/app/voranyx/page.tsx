@@ -30,6 +30,7 @@ import {
   segCount,
   BOOST_MAX,
   MAGNET_R,
+  advanceWave,
   type World,
   type Wyrm,
   type Element,
@@ -574,6 +575,7 @@ const SLITHER_LAMBDA = 9 // wavelength, in body radii
 const SLITHER_NECK = 5 // radii over which the wave ramps in from the head
 const BEAD_STEP = 0.55 // bead spacing, in body radii
 const TAIL_TAPER = 0.3 // last fraction of the body that thins
+const WAVE = new WeakMap<object, { phase: number; dist: number }>() // per-wyrm slither phase, carried frame to frame
 const SWALLOW_W = (br: number) => Math.max(14, br * 2.2) // half-width of a swallow bulge, world units
 function slitherPoints(
   s: { trail: number[]; dist: number; boosting: boolean; boost: number; swallows: number[] },
@@ -592,6 +594,11 @@ function slitherPoints(
   const stepLen = Math.max(1.5, BEAD_STEP * br)
   const lambda = Math.max(48, SLITHER_LAMBDA * br)
   const k = (Math.PI * 2) / lambda
+  // carry the wave's phase by distance moved (k*dist would jump on every growth step); the fallen pass dist 0 = phase 0
+  let ph = 0
+  const wv = WAVE.get(s)
+  if (wv) { ph = advanceWave(wv.phase, s.dist - wv.dist, lambda); wv.phase = ph; wv.dist = s.dist }
+  else if (s.dist > 0) { ph = (s.dist * k) % (Math.PI * 2); WAVE.set(s, { phase: ph, dist: s.dist }) }
   const pts: number[] = [] // world-space [x, y, d] along the spine at even d
   let seg = 1, segStart = 0
   let sx = tr[0], sy = tr[1], ex = tr[2] ?? tr[0], ey = tr[3] ?? tr[1]
@@ -615,7 +622,7 @@ function slitherPoints(
     const tl = Math.hypot(tx, ty) || 1
     tx /= tl; ty /= tl
     const ramp = Math.min(1, d / (SLITHER_NECK * br))
-    const amp = SLITHER_AMP * br * ramp * Math.sin(k * (s.dist - d))
+    const amp = SLITHER_AMP * br * ramp * Math.sin(ph - k * d)
     const taper = total > 0 ? Math.min(1, 0.3 + 0.7 * ((total - d) / (TAIL_TAPER * total))) : 1
     // the swallow bulges: each meal is a lump riding down the body (a parabolic bump ~2 radii wide)
     let bulge = 0

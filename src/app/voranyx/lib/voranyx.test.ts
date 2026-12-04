@@ -25,6 +25,8 @@ import {
   SPEED,
   ARENA_R0,
   type World,
+  advanceWave,
+  bodyRadius as _bodyRadius,
 } from './voranyx'
 
 let pass = 0
@@ -242,6 +244,32 @@ function ok(name: string, cond: boolean) {
   ok('at BOOST_MIN_START the surge starts', p.surging)
   tick(w, 0.016)
   ok('…and keeps going below the start threshold (hysteresis)', p.surging && p.boost < BOOST_MIN_START)
+}
+
+// M427: the slither wave must not snap when the body grows. The render's wavelength is 9 body radii; a swallow
+// landing at the tail grows the radius a hair, and the old phase k*dist (dist in the thousands) jumped by radians.
+{
+  const w = makeWorld(11, 0)
+  const p = player(w)!
+  p.x = 0; p.y = 0; p.angle = 0; p.dist = 6000; steer(w, 0); w.food = []
+  for (let i = 1; i < 120; i++) w.food.push({ x: i * 9, y: 0, kind: 'dross' }) // a line of dross straight ahead
+  const lam = (g: number) => Math.max(48, 9 * _bodyRadius(g))
+  const wrap = (a: number) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))
+  let minG = p.grown
+  let ph = (p.dist * 2 * Math.PI) / lam(p.grown), last = p.dist, maxNew = 0, maxOld = 0, grew = 0
+  let oldPrev = (p.dist * 2 * Math.PI) / lam(p.grown)
+  for (let f = 0; f < 600; f++) {
+    const g0 = p.grown
+    tick(w, 1 / 60)
+    if (p.grown > g0) grew++
+    minG = Math.min(minG, p.grown)
+    const nph = advanceWave(ph, p.dist - last, lam(p.grown)); maxNew = Math.max(maxNew, wrap(nph - ph)); ph = nph; last = p.dist
+    const old = (p.dist * 2 * Math.PI) / lam(p.grown); maxOld = Math.max(maxOld, wrap(old - oldPrev)); oldPrev = old
+  }
+  ok(`growth happened while eating (${grew} growth steps)`, grew >= 5)
+  const bound = (2 * Math.PI * (96 / 60)) / lam(minG) + 1e-6 // one frame's travel at cruise, in the shortest wavelength seen
+  ok(`the carried wave phase only advances by the distance moved (max ${maxNew.toFixed(3)} <= ${bound.toFixed(3)} rad/frame)`, maxNew <= bound)
+  ok(`the old k*dist phase did snap on growth (max ${maxOld.toFixed(2)} rad/frame)`, maxOld > 1)
 }
 
 console.log(`\nVORANYX sim: ${pass} passed, ${fail} failed`)

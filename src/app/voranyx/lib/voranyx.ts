@@ -509,6 +509,13 @@ export function score(w: World): number {
   return p ? Math.round(p.mass) : 0
 }
 
+// the slither wave's phase (render helper, pure): advanced by the distance moved, in the CURRENT wavelength.
+// The render used to take the phase as k*dist, with k from the body radius; dist runs to thousands of units,
+// so every swallow that landed at the tail (a tiny change in k) jumped the whole body's wave: the snap.
+export function advanceWave(phase: number, moved: number, lambda: number): number {
+  return (phase + (moved * Math.PI * 2) / lambda) % (Math.PI * 2)
+}
+
 // localStorage best
 const HS_KEY = 'voranyx.best'
 export function loadBest(): number {
