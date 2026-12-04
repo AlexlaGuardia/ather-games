@@ -1967,7 +1967,7 @@ function AtherSliceGame() {
           ...waymarks.filter(w => ww?.byName.has(w.tile)).map(w => { const o = ww!.offsetOf(w.tile); return { x: w.x + o.x, z: w.z + o.z, color: '#6fd3c4', title: 'your waymark' } }),
         ]
     marksRef.current = [...marksRef.current, ...questMarks(zone.kind === 'plot' ? 'ather' : zone.kind)]   // the journal's waymarks (pack.tsx); M67 s1b-2: the Glade has its own (the pool, Greg)
-    if (zone.kind === 'wilds' && !tg.on) marksRef.current = [...marksRef.current, ...waypointMarks(wps)]   // BETA M399 s1: the keeper's picked waypoint (fold map dropdown); the player's own pick shows under First Steps too
+    if (zone.kind === 'wilds') marksRef.current = [...marksRef.current, ...waypointMarks(wps)]   // BETA M399 s1: the keeper's picked waypoint (fold map dropdown): the player's own pick, so it shows under First Steps + the director too (None clears it)
     markDrawn('compass', marksRef.current.some(m => (m as { glare?: boolean }).glare))   // M251 s2 probe
   }, [zone, nearNodes, waymarks, journal, ww, net, standing, fsOn, gladeLayer, tg, carnivalOn, wps])
   // THE FIRST ERRAND (business/errand.ts, Magii + Alex 11-16): Greg hands the birth letter's gems; the journal points to

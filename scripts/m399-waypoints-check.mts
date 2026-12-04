@@ -95,6 +95,7 @@ for (const leg of ['', '?athercret=1']) {
     await p.select(SEL, ''); await wait(300)
     ok(await waitMark(false), 'None: no compass mark for it')
     await p.select(SEL, w!.id); await wait(300)
+    console.log(`  (diag: zone=${await p.evaluate(() => (window as any).__ather.zone?.())} tut=${JSON.stringify(await p.evaluate(() => (window as any).__tutBeat?.()?.on))} marks=${JSON.stringify((await marks()).map(k => k.title))})`)
     ok(await waitMark(true), `picking it marks the compass`)
     const m = (await marks()).find(k => k.title === NAME)
     ok(!!m && Math.abs(m.x - w!.x) < 0.01 && Math.abs(m.z - w!.z) < 0.01, `the compass points at its point (${m?.x},${m?.z} vs ${w?.x},${w?.z})`)
