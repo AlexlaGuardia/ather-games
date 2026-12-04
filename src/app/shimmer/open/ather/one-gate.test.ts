@@ -6,6 +6,8 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ClusterScene } from './cluster-scene'
+import { context as R3F } from '@react-three/fiber'
+import * as THREE from 'three'
 import { PlotIsland } from './plot-scene'
 import { clusterFrame, type Mate } from './cluster'
 import { toWorld } from './meadow'
@@ -36,7 +38,10 @@ for (const mine of Q) {
       const g = toWorld(m.x, m.z, m.rot, GATE.x, GATE.z)
       ok(Math.hypot(g.x - GATE.x, g.z - GATE.z) < 1e-3, `${mine}/${m.quarter}: a mate's gate corner stands on the one gate (${g.x.toFixed(2)}, ${g.z.toFixed(2)})`)
     }
-    const html = quiet(() => renderToStaticMarkup(createElement(ClusterScene, { frame: f })))
+    // M272 s1 (2daa139b, 11-29): ClusterScene reads useThree(s => s.scene) for its garden probe, so it renders inside an R3F
+    // store now; a stand-in store hands it a bare scene (the probe's effect never runs in a static render)
+    const store = Object.assign((sel: (s: unknown) => unknown) => sel({ scene: new THREE.Scene() }), { getState: () => ({}) })
+    const html = quiet(() => renderToStaticMarkup(createElement(R3F.Provider, { value: store as never }, createElement(ClusterScene, { frame: f }))))
     ok(html.length > 0, `${mine} + [${mates.map(m => m.quarter)}]: the cluster scene renders`)
     ok(rings(html) === 0 && lights(html) === 0, `${mine} + [${mates.map(m => m.quarter)}]: no mate island draws a gate (${rings(html)} rings, ${lights(html)} lights)`)
     ok(rings(own) + rings(html) === 1, `${mine} + [${mates.map(m => m.quarter)}]: one gate on the Green in all`)
