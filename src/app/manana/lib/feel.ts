@@ -69,4 +69,17 @@ export const LABELS = {
   surgeFirstReady: 'ATHER SURGE READY', // manana.surge.firstReady
   surgeCallout: 'ATHER SURGE!',
   storyBest: 'LV BEST',
+  // M416 s3 desktop (>= 1024 wide). legend items reuse the phone footer's words; legendTitle is NEW (placeholder, @lark).
+  specialsLine: 'drag to a neighbour · 4→Surge · 5→Prism · 7→Star · swap two specials to combo', // phone footer (pre-s3 words)
+  legendTitle: 'Specials', // manana.legend.title (NEW, placeholder)
+  legend: [
+    { icon: 'drag', text: 'drag to a neighbour' },
+    { icon: 'surge', text: '4 → Surge' },
+    { icon: 'prism', text: '5 → Prism' },
+    { icon: 'star', text: '7 → Star' },
+    { icon: 'combo', text: 'swap two specials to combo' },
+  ],
+  // story trail footer: lark 12-04c manana.trail.footer MAIN on desktop; the phone keeps its tap line.
+  trailFooterDesk: 'click your glowing pitstop to play', // manana.trail.footer
+  trailFooterPhone: 'tap your glowing pitstop to play',
 } as const

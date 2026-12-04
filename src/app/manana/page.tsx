@@ -54,6 +54,8 @@ const boardGeom = (compact: boolean) => (compact ? { pad: 6, gap: 4 } : { pad: 1
 const COMPACT_MAX_W = 640 // below this width = the phone layout (Surge bar under the board)
 const SURGE_SIDE_W = 64 // desktop: the Surge bar's column beside the board (bar + gap)
 const SURGE_BELOW_H = 46 // phone: the Surge bar's row under the board
+const DESK_MIN_W = 1024 // at/above this width = the desktop layout (M416 s3 #5)
+const DESK_BOARD_MAX = 640 // desktop board cap (px)
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -146,6 +148,7 @@ export default function MananaPage() {
   const questGotRef = useRef(0)
   const [hint, setHint] = useState<[number, number] | null>(null) // idle hint: one valid swap wobbles
   const [compact, setCompact] = useState(false) // phone portrait: tighter board padding + HUD
+  const [desk, setDesk] = useState(false) // >= DESK_MIN_W: left HUD panel, board, right Surge + legend panel (M416 #5)
   const [questBest, setQuestBest] = useState<Record<string, number>>({})
   const boardElRef = useRef<HTMLDivElement>(null) // the board square, for the Star/Prism shake
   const surgeAnnouncedRef = useRef(false) // the first-fill 'ready' callout fires once per run
@@ -269,9 +272,13 @@ export default function MananaPage() {
       // available height from the wrapper's top to the viewport bottom, minus footer room.
       // (measuring r.height would feed back — the board inflates its own wrapper.)
       const phone = window.innerWidth < COMPACT_MAX_W
+      const wide = window.innerWidth >= DESK_MIN_W // desktop: side panels, Surge in the right one
       setCompact(phone)
-      const avail = window.innerHeight - r.top - 52 - (phone ? SURGE_BELOW_H : 0)
-      const s = Math.floor(Math.min(r.width - (phone ? 0 : SURGE_SIDE_W), avail))
+      setDesk(wide)
+      const avail = window.innerHeight - r.top - (wide ? 24 : 52) - (phone ? SURGE_BELOW_H : 0)
+      const s = wide
+        ? Math.floor(Math.min(r.width, avail, DESK_BOARD_MAX))
+        : Math.floor(Math.min(r.width - (phone ? 0 : SURGE_SIDE_W), avail))
       if (s > 80) setBoardPx(s)
     }
     update()
@@ -292,7 +299,7 @@ export default function MananaPage() {
     // [mounted] alone, this ran once on the 'home' front door with a null ref, bailed, and
     // never re-ran on entering a game — so boardPx stayed null and the board fell back to
     // width:100% (a width-square that overflows short viewports). Re-run when view flips.
-  }, [mounted, view])
+  }, [mounted, view, desk])
 
   // iOS locks to the board: React touch handlers are passive, so kill the page's
   // rubber-band scroll/bounce with a real non-passive listener on the board.
@@ -738,54 +745,8 @@ export default function MananaPage() {
     </div>
   )
 
-  return (
-    <div className="gx-chrome relative min-h-[100svh] overflow-hidden text-slate-200 font-sans" style={{ touchAction: 'manipulation', overscrollBehavior: 'none', animation: boardBloom ? 'manana-bloom .42s cubic-bezier(.2,.7,.3,1.25)' : 'manana-viewin .32s ease-out', ['--gx-accent' as string]: '#ffd884' } as React.CSSProperties}>
-      <AtherBackdrop />
-      {/* full-bleed board (its own AtherBackdrop) — deliberately NOT a cabinet; just
-          the room tie so back lands facing the Arcade arch. */}
-      <SiteNav gameId="manana" wall={1} gameHome={goHome} homeLabel="Mana'nana Home" soundOn={!muted} onToggleSound={toggleMute} />
-      <style>{`
-        @keyframes manana-viewin { from{opacity:0;transform:translateY(10px) scale(.984)} to{opacity:1;transform:none} }
-        @keyframes manana-bloom { from{opacity:0;transform:scale(.8)} 60%{opacity:1} to{opacity:1;transform:none} }
-        @keyframes manana-pop { 0%{transform:scale(1);filter:brightness(1)} 32%{transform:scale(1.4);filter:brightness(1.9)} 100%{transform:scale(0);opacity:0;filter:brightness(1.4)} }
-        @keyframes manana-drop { 0%{transform:translateY(-14px) scale(0.9);opacity:0.2} 100%{transform:translateY(0) scale(1);opacity:1} }
-        @keyframes manana-charged { 0%,100%{ filter:brightness(1) } 50%{ filter:brightness(1.4) } }
-        .manana-gem{ transition: transform .12s ease, box-shadow .12s ease; animation: manana-drop .18s ease; }
-        .manana-pop{ animation: manana-pop .24s ease var(--pd,0s) forwards !important; }
-        .manana-charged{ animation: manana-charged 1.1s ease-in-out infinite; }
-
-        /* --- special-piece detonations (clean arcade) --- */
-        @keyframes manana-beamH { 0%{opacity:0;transform:translateY(-50%) scaleX(0)} 22%{opacity:1;transform:translateY(-50%) scaleX(1)} 65%{opacity:0.8} 100%{opacity:0;transform:translateY(-50%) scaleX(1)} }
-        @keyframes manana-beamV { 0%{opacity:0;transform:translateX(-50%) scaleY(0)} 22%{opacity:1;transform:translateX(-50%) scaleY(1)} 65%{opacity:0.8} 100%{opacity:0;transform:translateX(-50%) scaleY(1)} }
-        @keyframes manana-ring { 0%{opacity:0.9;transform:translate(-50%,-50%) scale(0.12)} 100%{opacity:0;transform:translate(-50%,-50%) scale(1)} }
-        @keyframes manana-flash { 0%{opacity:0} 18%{opacity:0.45} 100%{opacity:0} }
-        @keyframes manana-mote { 0%{opacity:1;transform:translate(-50%,-50%)} 100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy)))} }
-        .manana-beamH{ position:absolute; left:8px; right:8px; border-radius:9999px; mix-blend-mode:screen;
-          background:linear-gradient(180deg,transparent,var(--c),#fff 50%,var(--c),transparent); box-shadow:0 0 16px var(--c);
-          animation:manana-beamH .42s ease-out forwards; }
-        .manana-beamV{ position:absolute; top:8px; bottom:8px; border-radius:9999px; mix-blend-mode:screen;
-          background:linear-gradient(90deg,transparent,var(--c),#fff 50%,var(--c),transparent); box-shadow:0 0 16px var(--c);
-          animation:manana-beamV .42s ease-out forwards; }
-        .manana-ring{ position:absolute; border-radius:9999px; border:3px solid var(--c); box-shadow:0 0 22px var(--c),inset 0 0 18px var(--c); mix-blend-mode:screen;
-          animation:manana-ring .52s ease-out forwards; }
-        .manana-flash{ position:absolute; inset:0; border-radius:1rem; background:radial-gradient(circle,#fff,rgba(255,255,255,0.15)); mix-blend-mode:screen;
-          animation:manana-flash .3s ease-out forwards; }
-        .manana-mote{ position:absolute; width:7px; height:7px; border-radius:9999px; background:var(--c); box-shadow:0 0 8px var(--c); mix-blend-mode:screen;
-          animation:manana-mote .5s ease-out forwards; }
-        @keyframes manana-callout{ 0%{ transform:scale(.5); opacity:0 } 18%{ transform:scale(1.12); opacity:1 } 70%{ transform:scale(1); opacity:1 } 100%{ transform:scale(1.04); opacity:0 } }
-        .manana-callout{ animation:manana-callout .85s ease-out forwards; }
-        @keyframes manana-hint{ 0%,100%{ transform:rotate(0) scale(1) } 20%{ transform:rotate(-9deg) scale(1.06) } 40%{ transform:rotate(8deg) scale(1.06) } 60%{ transform:rotate(-5deg) scale(1.03) } 80%{ transform:rotate(0) scale(1) } }
-        .manana-hint{ animation: manana-hint 1.1s ease-in-out infinite; z-index:5 }
-        @keyframes manana-score{ 0%{ opacity:0; transform:translate(-50%,-30%) scale(.6) } 18%{ opacity:1; transform:translate(-50%,-60%) scale(1.1) } 70%{ opacity:1 } 100%{ opacity:0; transform:translate(-50%,-140%) scale(1) } }
-        .manana-score{ position:absolute; font-weight:900; color:#fff; white-space:nowrap; text-shadow:0 0 10px #ffd884, 0 2px 4px rgba(0,0,0,.8); animation:manana-score .9s ease-out forwards; }
-        @keyframes manana-winbanner{ 0%{ transform:scale(.4) rotate(-4deg); opacity:0 } 24%{ transform:scale(1.14) rotate(1deg); opacity:1 } 44%{ transform:scale(1) rotate(0) } 82%{ transform:scale(1); opacity:1 } 100%{ transform:scale(1.06); opacity:0 } }
-        .manana-winbanner{ animation:manana-winbanner 1.5s cubic-bezier(.3,1.3,.4,1) forwards; }
-        @keyframes manana-winkicker{ 0%,12%{ opacity:0; transform:translateY(6px) } 30%{ opacity:1; transform:none } 82%{ opacity:1 } 100%{ opacity:0 } }
-        .manana-winkicker{ animation:manana-winkicker 1.5s ease-out forwards; }
-      `}</style>
-
-      <div className="relative z-10 max-w-[620px] mx-auto px-1.5 sm:px-4 py-3 sm:py-6 min-h-[100svh] flex flex-col">
-        <header className="flex items-center justify-between mb-2 sm:mb-4 pr-[3.75rem] pl-1.5 sm:pl-0">
+  const hudHeader = (<>
+        <header className={desk ? 'flex items-center justify-between mb-5' : 'flex items-center justify-between mb-2 sm:mb-4 pr-[3.75rem] pl-1.5 sm:pl-0'}>
           <div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight" style={{ color: '#ffd884' }}>Mana&apos;nana</h1>
             <p className="hidden sm:block text-[11px] text-slate-400/70 mt-0.5">match · bloom · detonate</p>
@@ -797,8 +758,9 @@ export default function MananaPage() {
               className="text-lg text-slate-500 hover:text-amber-300 transition-colors"
             >{muted ? '\u{1F507}' : '\u{1F50A}'}</button>          </div>
         </header>
-
-        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mb-2 text-center">
+  </>)
+  const hudStats = (<>
+        <div data-hud-grid className={desk ? 'grid grid-cols-1 gap-2 mb-4 text-center' : 'grid grid-cols-3 gap-1.5 sm:gap-2 mb-2 text-center'}>
           {[
             { k: 'SCORE', v: score, c: '#ffd884' },
             { k: 'MOVES', v: moves, c: moves <= 4 ? '#f9a8a2' : '#a6d8f7' },
@@ -808,11 +770,12 @@ export default function MananaPage() {
           ].map((s) => (
             <div key={s.k} data-hud={s.k} className="rounded-xl bg-white/[0.04] border border-white/[0.06] py-1 sm:py-2">
               <div className="gx-label text-[9px] text-slate-500">{s.k}</div>
-              <div className="text-lg font-bold tabular-nums" style={{ color: s.c }}>{s.v.toLocaleString()}</div>
+              <div className={`${desk ? 'text-3xl' : 'text-lg'} font-bold tabular-nums`} style={{ color: s.c }}>{s.v.toLocaleString()}</div>
             </div>
           ))}
         </div>
-
+  </>)
+  const hudGoal = (<>
         {/* quests → goal tracker · endless/daily → milestone (+moves) bar */}
         {mode === 'quests' ? (
           <div className="mb-3">
@@ -836,10 +799,8 @@ export default function MananaPage() {
             </div>
           </div>
         )}
-
-        {/* board fits the leftover height — the whole 8x8 stays on screen, no scroll.
-            100cqmin = the smaller of the wrapper's w/h, so the square never overflows either axis */}
-        <div ref={boardWrapRef} className="flex-1 min-h-0 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3 w-full">
+  </>)
+  const boardEl = (<>
         <div ref={boardElRef} data-board className="relative rounded-2xl bg-black/30 border border-white/[0.06] shadow-2xl shadow-black/40" style={{ padding: boardGeom(compact).pad, ...(boardPx ? { width: boardPx, height: boardPx } : { width: '100%' }) }}>
           {/* heat multiplier */}
           {heat > 1 && (
@@ -919,6 +880,7 @@ export default function MananaPage() {
                   className={`relative aspect-square rounded-full ${isHint ? 'manana-hint' : ''}`}
                   style={{ touchAction: 'none' }}
                   aria-label={p.name}
+                  data-kind={k !== 'none' ? k : undefined}
                   data-hint={isHint ? '1' : undefined}
                 >
                   <span
@@ -1006,6 +968,8 @@ export default function MananaPage() {
             </div>
           )}
         </div>
+  </>)
+  const surgeBar = (<>
         {/* ATHER SURGE (M416 #3): a labelled charge bar beside the board (under it on a phone).
             Click / tap / Space fires it when full. 'Ather' names the Surge only (#4). */}
         {(() => {
@@ -1020,15 +984,19 @@ export default function MananaPage() {
               disabled={!ready || busy}
               aria-label={`${LABELS.surgeName} · ${status}`}
               className={`relative shrink-0 overflow-hidden rounded-xl border transition-all ${ready ? 'border-amber-300/80 cursor-pointer manana-charged' : 'border-white/[0.08] cursor-default'}`}
-              style={compact
+              style={desk
+                ? { width: '100%', height: 76, background: 'rgba(0,0,0,0.3)', boxShadow: ready ? '0 0 16px #ffd884aa' : undefined }
+                : compact
                 ? { width: boardPx ?? '100%', height: SURGE_BELOW_H - 8, background: 'rgba(0,0,0,0.3)', boxShadow: ready ? '0 0 14px #ffd884aa' : undefined }
                 : { width: SURGE_SIDE_W - 12, height: boardPx ?? 320, background: 'rgba(0,0,0,0.3)', boxShadow: ready ? '0 0 16px #ffd884aa' : undefined }}
             >
-              <span className="absolute transition-all duration-300" style={compact
+              <span className="absolute transition-all duration-300" style={compact || desk
                 ? { left: 0, top: 0, bottom: 0, width: `${pct}%`, background: fill, opacity: ready ? 1 : 0.55 }
                 : { left: 0, right: 0, bottom: 0, height: `${pct}%`, background: fill.replace('90deg', '0deg'), opacity: ready ? 1 : 0.55 }} />
-              <span className={`relative z-10 flex items-center justify-center gap-2 font-bold tracking-wider ${ready ? 'text-[#1a1228]' : 'text-amber-100'}`}
-                style={compact
+              <span className={`relative z-10 flex items-center justify-center font-bold tracking-wider ${desk ? 'flex-col gap-1' : 'gap-2'} ${ready ? 'text-[#1a1228]' : 'text-amber-100'}`}
+                style={desk
+                  ? { height: '100%', fontSize: 14 }
+                  : compact
                   ? { height: '100%', fontSize: 12 }
                   : { height: '100%', fontSize: 12, writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
                 <span className="uppercase">{LABELS.surgeName}</span>
@@ -1037,12 +1005,110 @@ export default function MananaPage() {
             </button>
           )
         })()}
+  </>)
+  // desktop (>= DESK_MIN_W): the specials legend lives in the right panel (replaces the 10 px footer line)
+  const legend = (
+    <div data-legend className="rounded-xl bg-white/[0.04] border border-white/[0.06] p-4">
+      <div className="gx-label text-[11px] text-slate-400 mb-3">{LABELS.legendTitle}</div>
+      <ul className="flex flex-col gap-2.5 text-[13px] text-slate-300">
+        {LABELS.legend.map((it) => (
+          <li key={it.text} className="flex items-center gap-3">
+            <span className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full" style={{ background: 'radial-gradient(circle at 35% 30%,#ffe6a8,#c9892c)' }}>
+              {it.icon === 'surge' && <span className="absolute left-[14%] right-[14%] top-1/2 -translate-y-1/2 h-[26%] rounded-full bg-white/80" />}
+              {it.icon === 'prism' && <span className="absolute inset-[32%] rounded-full bg-white/85" />}
+              {it.icon === 'star' && <span className="text-white text-[13px] leading-none drop-shadow-[0_0_4px_white]">✦</span>}
+              {it.icon === 'drag' && <span className="text-[#5a3d10] text-[13px] font-black leading-none">⇄</span>}
+              {it.icon === 'combo' && <span className="text-[#5a3d10] text-[12px] font-black leading-none">++</span>}
+            </span>
+            <span>{it.text}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+
+  return (
+    <div className="gx-chrome relative min-h-[100svh] overflow-hidden text-slate-200 font-sans" style={{ touchAction: 'manipulation', overscrollBehavior: 'none', animation: boardBloom ? 'manana-bloom .42s cubic-bezier(.2,.7,.3,1.25)' : 'manana-viewin .32s ease-out', ['--gx-accent' as string]: '#ffd884' } as React.CSSProperties}>
+      <AtherBackdrop />
+      {/* full-bleed board (its own AtherBackdrop) — deliberately NOT a cabinet; just
+          the room tie so back lands facing the Arcade arch. */}
+      <SiteNav gameId="manana" wall={1} gameHome={goHome} homeLabel="Mana'nana Home" soundOn={!muted} onToggleSound={toggleMute} />
+      <style>{`
+        @keyframes manana-viewin { from{opacity:0;transform:translateY(10px) scale(.984)} to{opacity:1;transform:none} }
+        @keyframes manana-bloom { from{opacity:0;transform:scale(.8)} 60%{opacity:1} to{opacity:1;transform:none} }
+        @keyframes manana-pop { 0%{transform:scale(1);filter:brightness(1)} 32%{transform:scale(1.4);filter:brightness(1.9)} 100%{transform:scale(0);opacity:0;filter:brightness(1.4)} }
+        @keyframes manana-drop { 0%{transform:translateY(-14px) scale(0.9);opacity:0.2} 100%{transform:translateY(0) scale(1);opacity:1} }
+        @keyframes manana-charged { 0%,100%{ filter:brightness(1) } 50%{ filter:brightness(1.4) } }
+        .manana-gem{ transition: transform .12s ease, box-shadow .12s ease; animation: manana-drop .18s ease; }
+        .manana-pop{ animation: manana-pop .24s ease var(--pd,0s) forwards !important; }
+        .manana-charged{ animation: manana-charged 1.1s ease-in-out infinite; }
+
+        /* --- special-piece detonations (clean arcade) --- */
+        @keyframes manana-beamH { 0%{opacity:0;transform:translateY(-50%) scaleX(0)} 22%{opacity:1;transform:translateY(-50%) scaleX(1)} 65%{opacity:0.8} 100%{opacity:0;transform:translateY(-50%) scaleX(1)} }
+        @keyframes manana-beamV { 0%{opacity:0;transform:translateX(-50%) scaleY(0)} 22%{opacity:1;transform:translateX(-50%) scaleY(1)} 65%{opacity:0.8} 100%{opacity:0;transform:translateX(-50%) scaleY(1)} }
+        @keyframes manana-ring { 0%{opacity:0.9;transform:translate(-50%,-50%) scale(0.12)} 100%{opacity:0;transform:translate(-50%,-50%) scale(1)} }
+        @keyframes manana-flash { 0%{opacity:0} 18%{opacity:0.45} 100%{opacity:0} }
+        @keyframes manana-mote { 0%{opacity:1;transform:translate(-50%,-50%)} 100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy)))} }
+        .manana-beamH{ position:absolute; left:8px; right:8px; border-radius:9999px; mix-blend-mode:screen;
+          background:linear-gradient(180deg,transparent,var(--c),#fff 50%,var(--c),transparent); box-shadow:0 0 16px var(--c);
+          animation:manana-beamH .42s ease-out forwards; }
+        .manana-beamV{ position:absolute; top:8px; bottom:8px; border-radius:9999px; mix-blend-mode:screen;
+          background:linear-gradient(90deg,transparent,var(--c),#fff 50%,var(--c),transparent); box-shadow:0 0 16px var(--c);
+          animation:manana-beamV .42s ease-out forwards; }
+        .manana-ring{ position:absolute; border-radius:9999px; border:3px solid var(--c); box-shadow:0 0 22px var(--c),inset 0 0 18px var(--c); mix-blend-mode:screen;
+          animation:manana-ring .52s ease-out forwards; }
+        .manana-flash{ position:absolute; inset:0; border-radius:1rem; background:radial-gradient(circle,#fff,rgba(255,255,255,0.15)); mix-blend-mode:screen;
+          animation:manana-flash .3s ease-out forwards; }
+        .manana-mote{ position:absolute; width:7px; height:7px; border-radius:9999px; background:var(--c); box-shadow:0 0 8px var(--c); mix-blend-mode:screen;
+          animation:manana-mote .5s ease-out forwards; }
+        @keyframes manana-callout{ 0%{ transform:scale(.5); opacity:0 } 18%{ transform:scale(1.12); opacity:1 } 70%{ transform:scale(1); opacity:1 } 100%{ transform:scale(1.04); opacity:0 } }
+        .manana-callout{ animation:manana-callout .85s ease-out forwards; }
+        @keyframes manana-hint{ 0%,100%{ transform:rotate(0) scale(1) } 20%{ transform:rotate(-9deg) scale(1.06) } 40%{ transform:rotate(8deg) scale(1.06) } 60%{ transform:rotate(-5deg) scale(1.03) } 80%{ transform:rotate(0) scale(1) } }
+        .manana-hint{ animation: manana-hint 1.1s ease-in-out infinite; z-index:5 }
+        @keyframes manana-score{ 0%{ opacity:0; transform:translate(-50%,-30%) scale(.6) } 18%{ opacity:1; transform:translate(-50%,-60%) scale(1.1) } 70%{ opacity:1 } 100%{ opacity:0; transform:translate(-50%,-140%) scale(1) } }
+        .manana-score{ position:absolute; font-weight:900; color:#fff; white-space:nowrap; text-shadow:0 0 10px #ffd884, 0 2px 4px rgba(0,0,0,.8); animation:manana-score .9s ease-out forwards; }
+        @keyframes manana-winbanner{ 0%{ transform:scale(.4) rotate(-4deg); opacity:0 } 24%{ transform:scale(1.14) rotate(1deg); opacity:1 } 44%{ transform:scale(1) rotate(0) } 82%{ transform:scale(1); opacity:1 } 100%{ transform:scale(1.06); opacity:0 } }
+        .manana-winbanner{ animation:manana-winbanner 1.5s cubic-bezier(.3,1.3,.4,1) forwards; }
+        @keyframes manana-winkicker{ 0%,12%{ opacity:0; transform:translateY(6px) } 30%{ opacity:1; transform:none } 82%{ opacity:1 } 100%{ opacity:0 } }
+        .manana-winkicker{ animation:manana-winkicker 1.5s ease-out forwards; }
+      `}</style>
+
+      {desk ? (
+      <div data-desk-layout className="relative z-10 mx-auto flex h-[100svh] max-w-[1200px] gap-6 px-4 py-6">
+        <aside data-panel="left" className="flex w-[240px] shrink-0 flex-col">
+          {hudHeader}
+          {hudStats}
+          {hudGoal}
+        </aside>
+        <div ref={boardWrapRef} className="flex min-w-0 flex-1 items-center justify-center">
+          {boardEl}
+        </div>
+        <aside data-panel="right" className="flex w-[240px] shrink-0 flex-col gap-4 pt-14">
+          {surgeBar}
+          {legend}
+        </aside>
+      </div>
+      ) : (
+      <div className="relative z-10 max-w-[620px] mx-auto px-1.5 sm:px-4 py-3 sm:py-6 min-h-[100svh] flex flex-col">
+        {hudHeader}
+
+        {hudStats}
+
+        {hudGoal}
+
+
+        {/* board fits the leftover height — the whole 8x8 stays on screen, no scroll.
+            100cqmin = the smaller of the wrapper's w/h, so the square never overflows either axis */}
+        <div ref={boardWrapRef} className="flex-1 min-h-0 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3 w-full">
+        {boardEl}
+        {surgeBar}
         </div>
 
         <footer className="mt-3 shrink-0 text-center text-[10px] text-slate-600">
-          drag to a neighbour · 4→Surge · 5→Prism · 7→Star · swap two specials to combo
+          {LABELS.specialsLine}
         </footer>
       </div>
+      )}
     </div>
   )
 }

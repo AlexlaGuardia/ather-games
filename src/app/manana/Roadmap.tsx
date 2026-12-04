@@ -10,6 +10,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LEVELS } from './lib/quests'
+import { LABELS } from './lib/feel'
 
 const BANDS: { zone: string; note: string; levels: number[]; accent: string }[] = [
   { zone: 'Moonwell Glade', note: 'the tended heart', levels: [0, 1], accent: '#8fb7ff' },
@@ -24,6 +25,11 @@ const BANDS: { zone: string; note: string; levels: number[]; accent: string }[] 
 
 const ROW_GAP = 142
 const TOP_PAD = 62
+// M416 s3 #10 desktop trail (>= DESK_MIN_W): a wider column, nodes x1.3, and each zone's name
+// sits BESIDE its row (on the side the path leans away from) instead of above it.
+const DESK_MIN_W = 1024
+const DESK_SCALE = 1.3
+const DESK_COL_W = 760
 
 interface RoadmapProps {
   current: number
@@ -35,16 +41,21 @@ interface RoadmapProps {
 export default function Roadmap({ current, onPlay, onHome, advancedFrom }: RoadmapProps) {
   const colRef = useRef<HTMLDivElement>(null)
   const nodeRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const scrollRef = useRef<HTMLDivElement>(null)
   const [w, setW] = useState(0)
+  const [desk, setDesk] = useState(false)
+  const k = desk ? DESK_SCALE : 1
+  const rowGap = ROW_GAP * k
 
   useLayoutEffect(() => {
     const el = colRef.current
     if (!el) return
-    const measure = () => setW(el.clientWidth)
+    const measure = () => { setW(el.clientWidth); setDesk(window.innerWidth >= DESK_MIN_W) }
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
-    return () => ro.disconnect()
+    window.addEventListener('resize', measure)
+    return () => { ro.disconnect(); window.removeEventListener('resize', measure) }
   }, [])
 
   // one region per row; legs lean left/right by parity for the meander.
@@ -52,18 +63,20 @@ export default function Roadmap({ current, onPlay, onHome, advancedFrom }: Roadm
     const out: { i: number; lv: typeof LEVELS[number]; x: number; y: number; region: number }[] = new Array(LEVELS.length)
     BANDS.forEach((b, r) => {
       const side = r % 2 // 0 = lean left, 1 = lean right
-      const y = TOP_PAD + r * ROW_GAP
-      const lanes = b.levels.length === 1 ? [side ? 0.66 : 0.34] : side ? [0.5, 0.74] : [0.26, 0.5]
+      const y = TOP_PAD + r * rowGap
+      const lanes = desk
+        ? (b.levels.length === 1 ? [side ? 0.6 : 0.4] : side ? [0.5, 0.68] : [0.32, 0.5]) // path stays central; the zone name gets the far side
+        : b.levels.length === 1 ? [side ? 0.66 : 0.34] : side ? [0.5, 0.74] : [0.26, 0.5]
       b.levels.forEach((li, j) => { out[li] = { i: li, lv: LEVELS[li], x: lanes[j] * w, y, region: r } })
     })
     return out
-  }, [w])
+  }, [w, desk, rowGap])
   // the trail ends at a finish-line marker below the last pitstop — Ather Winds'
   // "sealed gate". It sits at the foot of the path; the token crosses it on the
   // full-ladder clear. posFor maps a token index past the last level onto it.
-  const height = TOP_PAD + BANDS.length * ROW_GAP + 118
+  const height = TOP_PAD + BANDS.length * rowGap + 118
   const finishX = w * 0.5
-  const finishY = TOP_PAD + BANDS.length * ROW_GAP - 16
+  const finishY = TOP_PAD + BANDS.length * rowGap - 16
   const posFor = (i: number) => (i >= LEVELS.length ? { x: finishX, y: finishY } : { x: nodes[i].x, y: nodes[i].y })
 
   const [tokenAt, setTokenAt] = useState(advancedFrom ?? current)
@@ -79,10 +92,14 @@ export default function Roadmap({ current, onPlay, onHome, advancedFrom }: Roadm
 
   const finishRef = useRef<HTMLDivElement>(null)
   const done = current >= LEVELS.length
+  // centre the current pitstop (or the finish) in the trail's own scroller. Set scrollTop on the
+  // scroller rather than scrollIntoView, which also scrolls the (overflow-hidden) page itself.
   useEffect(() => {
-    if (done) finishRef.current?.scrollIntoView({ block: 'center' })
-    else nodeRefs.current[Math.min(current, LEVELS.length - 1)]?.scrollIntoView({ block: 'center' })
-  }, [current, w, done])
+    const sc = scrollRef.current
+    if (!sc || !w) return
+    const ty = done ? finishY : nodes[Math.min(current, LEVELS.length - 1)].y
+    sc.scrollTop = Math.max(0, ty - sc.clientHeight / 2)
+  }, [current, w, done, desk, nodes, finishY])
 
   return (
     <div className="flex h-full w-full flex-col" style={{ background: 'radial-gradient(130% 90% at 50% -5%,#33244c 0%,#1c1430 50%,#100b1a 100%)', color: '#f4ecdf' }}>
@@ -95,18 +112,18 @@ export default function Roadmap({ current, onPlay, onHome, advancedFrom }: Roadm
         <div className="text-right text-xs text-slate-300/70 tabular-nums shrink-0">Lv {Math.min(current + 1, LEVELS.length)}<span className="text-slate-500"> / {LEVELS.length}</span></div>
       </div>
 
-      <div className="relative flex-1 overflow-y-auto">
-        <div ref={colRef} className="relative mx-auto" style={{ height, maxWidth: 460 }}>
+      <div ref={scrollRef} data-trail-scroll className="relative flex-1 overflow-y-auto">
+        <div ref={colRef} data-trail-col className="relative mx-auto" style={{ height, maxWidth: desk ? DESK_COL_W : 460 }}>
           {/* per-region ambient glow — the atmosphere of each canon place */}
           {w > 0 && BANDS.map((b) => {
             const ns = b.levels.map((i) => nodes[i])
             const xs = ns.map((n) => n.x)
             const cx = (Math.min(...xs) + Math.max(...xs)) / 2
             const cy = ns[0].y
-            const rw = Math.max(...xs) - Math.min(...xs) + 210
+            const rw = (Math.max(...xs) - Math.min(...xs) + 210) * k
             return (
               <div key={b.zone} className="pointer-events-none absolute z-[1]"
-                style={{ left: cx, top: cy, width: rw, height: 150, transform: 'translate(-50%,-50%)', background: `radial-gradient(ellipse at center, ${b.accent}30, transparent 66%)`, filter: 'blur(28px)', mixBlendMode: 'screen', opacity: 0.5 }} />
+                style={{ left: cx, top: cy, width: rw, height: 150 * k, transform: 'translate(-50%,-50%)', background: `radial-gradient(ellipse at center, ${b.accent}30, transparent 66%)`, filter: 'blur(28px)', mixBlendMode: 'screen', opacity: 0.5 }} />
             )
           })}
 
@@ -139,9 +156,21 @@ export default function Roadmap({ current, onPlay, onHome, advancedFrom }: Roadm
           )}
 
           {/* region headers — one per row, centered over its pitstops; can't collide */}
-          {w > 0 && BANDS.map((b) => {
+          {w > 0 && BANDS.map((b, r) => {
             const ns = b.levels.map((i) => nodes[i])
             const cx = ns.reduce((s, n) => s + n.x, 0) / ns.length
+            if (desk) {
+              // beside the row: path leans left (r even) -> name on the right, and vice versa
+              const right = r % 2 === 0
+              const edge = right ? Math.max(...ns.map((n) => n.x)) + 70 : Math.min(...ns.map((n) => n.x)) - 70
+              return (
+                <div key={b.zone} data-zone-label className={`pointer-events-none absolute z-[5] whitespace-nowrap ${right ? 'text-left' : 'text-right'}`}
+                  style={{ left: right ? edge : undefined, right: right ? undefined : w - edge, top: ns[0].y, transform: 'translateY(-50%)' }}>
+                  <div className="text-[15px] font-bold uppercase tracking-wider" style={{ color: b.accent }}>{b.zone}</div>
+                  <div className="text-[12px] italic text-slate-300/55 leading-tight">{b.note}</div>
+                </div>
+              )
+            }
             return (
               <div key={b.zone} className="pointer-events-none absolute z-[5] whitespace-nowrap text-center"
                 style={{ left: cx, top: ns[0].y - 52, transform: 'translateX(-50%)' }}>
@@ -157,12 +186,13 @@ export default function Roadmap({ current, onPlay, onHome, advancedFrom }: Roadm
             const state = n.i < current ? 'cleared' : n.i === current ? 'here' : 'locked'
             const playable = state !== 'locked'
             return (
-              <button key={n.i} ref={(el) => { nodeRefs.current[n.i] = el }}
+              <button key={n.i} ref={(el) => { nodeRefs.current[n.i] = el }} data-pitstop={n.i} data-here={state === 'here' ? '1' : undefined}
                 onClick={() => playable && onPlay(n.i)} disabled={!playable}
                 className="absolute z-[6] -translate-x-1/2 -translate-y-1/2 transition-transform active:scale-90"
                 style={{ left: n.x, top: n.y, cursor: playable ? 'pointer' : 'default' }}
                 aria-label={`${n.lv.name}${playable ? '' : ' (locked)'}`}>
-                <div className="relative flex h-[54px] w-[54px] items-center justify-center rounded-full text-sm font-black"
+                <div className="relative flex items-center justify-center rounded-full font-black" style={{ width: 54 * k, height: 54 * k, fontSize: desk ? 18 : 14 }}>
+                <div className="flex h-full w-full items-center justify-center rounded-full"
                   style={
                     state === 'cleared' ? { background: 'radial-gradient(circle at 35% 28%,#ffe6a8,#dfa646)', color: '#5a3d10', boxShadow: `0 2px 10px rgba(224,169,75,.4), 0 0 0 2px ${b.accent}44` }
                     : state === 'here' ? { background: 'radial-gradient(circle at 35% 28%,#fff2cf,#ffb020)', color: '#5a3d10', boxShadow: `0 0 0 4px ${b.accent}55, 0 0 22px rgba(255,176,32,.7)`, animation: 'manana-pit-pulse 1.6s ease-in-out infinite' }
@@ -170,7 +200,8 @@ export default function Roadmap({ current, onPlay, onHome, advancedFrom }: Roadm
                   }>
                   {state === 'cleared' ? '✓' : n.lv.id}
                 </div>
-                <div className={`absolute left-1/2 top-[58px] w-[86px] -translate-x-1/2 text-center text-[9px] leading-tight ${state === 'locked' ? 'text-slate-500' : 'text-slate-100/85'}`}>
+                </div>
+                <div style={{ top: 58 * k, width: 86 * k, fontSize: desk ? 12 : 9 }} className={`absolute left-1/2 -translate-x-1/2 text-center leading-tight ${state === 'locked' ? 'text-slate-500' : 'text-slate-100/85'}`}>
                   {state === 'locked' ? '🔒' : n.lv.name}
                 </div>
               </button>
@@ -202,7 +233,7 @@ export default function Roadmap({ current, onPlay, onHome, advancedFrom }: Roadm
             const t = posFor(Math.min(tokenAt, LEVELS.length))
             return (
               <div className="pointer-events-none absolute z-10"
-                style={{ left: t.x, top: t.y - 36, transform: 'translate(-50%,-50%)', transition: 'left .55s cubic-bezier(.5,0,.3,1), top .55s cubic-bezier(.34,1.5,.5,1)' }}>
+                style={{ left: t.x, top: t.y - 36 * k, transform: 'translate(-50%,-50%)', transition: 'left .55s cubic-bezier(.5,0,.3,1), top .55s cubic-bezier(.34,1.5,.5,1)' }}>
                 <div style={{ animation: landing ? 'manana-token-land .5s ease-out' : 'manana-token-idle 2.6s ease-in-out infinite' }}>
                   <div className="text-2xl leading-none" style={{ filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.55))' }}>🐾</div>
                   <div className="mx-auto mt-[1px] h-[5px] w-[18px] rounded-full" style={{ background: 'radial-gradient(ellipse at center, rgba(255,216,132,.55), transparent 72%)', filter: 'blur(1px)' }} />
@@ -214,7 +245,7 @@ export default function Roadmap({ current, onPlay, onHome, advancedFrom }: Roadm
       </div>
 
       <div className="shrink-0 px-4 py-2 text-center text-[11px] text-slate-400/70 border-t border-white/5">
-        {done ? 'The whole garden, walked ✦' : 'tap your glowing pitstop to play'}
+        <span data-trail-footer>{done ? 'The whole garden, walked ✦' : desk ? LABELS.trailFooterDesk : LABELS.trailFooterPhone}</span>
       </div>
 
       <style>{`

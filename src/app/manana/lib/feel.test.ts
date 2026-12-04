@@ -70,5 +70,12 @@ chk('the moves bar is Extra Moves (lark 12-04c MAIN)', LABELS.barName === 'Extra
 chk('surge ready line has no "tap" (desktop wording)', !/tap/i.test(LABELS.surgeReady))
 chk('home Endless line no longer promises no limit', !/no limit/i.test(LABELS.homeEndless))
 
+// ── M416 s3 desktop labels ───────────────────────────────────────────────────
+const squash = (t: string) => t.replace(/\s+/g, '')
+chk('desktop legend reuses the footer words (no new wording beyond the title)', LABELS.legend.every((it) => squash(LABELS.specialsLine).includes(squash(it.text))))
+chk('desktop legend names Surge, Prism and Star', ['Surge', 'Prism', 'Star'].every((k) => LABELS.legend.some((it) => it.text.includes(k))))
+chk('desktop trail footer says click, never tap', /click/i.test(LABELS.trailFooterDesk) && !/tap/i.test(LABELS.trailFooterDesk))
+chk('desktop trail footer = lark 12-04c MAIN', LABELS.trailFooterDesk === 'click your glowing pitstop to play')
+
 console.log(`feel: ${ok} ok, ${bad} failed`)
 if (bad) process.exit(1)
