@@ -153,7 +153,7 @@ const SCENES: Record<string, () => ReactNode> = {
   ),
   winds: () => (
     <>
-      <defs>{sky('wd-s', '#3a3550', '#1c1a2c')}{glow('wd-g', '#ffe9a8', 0.2)}</defs>
+      <defs>{sky('wd-s', '#2e2a42', '#17151f')}{glow('wd-g', '#ffe9a8', 0.13)}</defs>
       <rect width="1600" height="1000" fill="url(#wd-s)" />
       <circle cx="800" cy="520" r="520" fill="url(#wd-g)" />
       <g className="mz-anim" style={{ animation: 'mz-drift 12s ease-in-out infinite alternate' }}>

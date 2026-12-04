@@ -3,7 +3,7 @@
 // Per viewport (1280x800 + 390x844, throwaway context each): Story level 1 -> data-zone=moonwell; a Voranyx
 // Caverns level (ladder 11) -> caverns; Endless starts on moonwell and moves to mycelial after the first
 // Extra Moves target, with a crossfade (2 layers seen, then 1); Daily = the day's zone; reduced motion stops the
-// scene animation; the board keeps its own dark panel and its padding strip stays dark in all 8 zones (?zone=);
+// scene animation; the board keeps its own dark panel and the backdrop seen through it stays dark in all 8 zones (?zone=);
 // fps with the 5 specials >= floor (s4 measured 59.9; brief: within 2). 0 page errors.
 // Shots: 1280 + 390 board per zone (?zone=<id>&look=specials) -> contact sheets.
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -44,11 +44,14 @@ const pick = (p: Page) => p.evaluate(() => {
   const ctr = (i: number) => { const r = cells[i].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }
   return { a: ctr(best[0]), b: ctr(best[1]) }
 })
-// mean luminance (0..1) of the board panel's top padding strip, from a real screenshot
+// mean luminance (0..1) of the board panel with its orbs hidden: what the backdrop shows THROUGH the panel
+// (orb glows vary per board, so the orbs are hidden for the reading and restored after)
 const padLum = async (p: Page) => {
   const r = await p.evaluate(() => { const b = document.querySelector('[data-board]') as HTMLElement; const g = b.querySelector('.grid') as HTMLElement
-    const br = b.getBoundingClientRect(), gr = g.getBoundingClientRect(); return { x: gr.x, y: br.y + 1, w: gr.width, h: Math.max(2, gr.y - br.y - 2) } })
+    g.style.visibility = 'hidden'; const br = b.getBoundingClientRect(); return { x: br.x + 2, y: br.y + 2, w: br.width - 4, h: br.height - 4 } })
+  await sleep(100)
   const buf = await p.screenshot({ clip: { x: r.x, y: r.y, width: r.w, height: r.h } }) as Buffer
+  await p.evaluate(() => { (document.querySelector('[data-board] .grid') as HTMLElement).style.visibility = '' })
   const { data, info } = await sharp(buf).raw().toBuffer({ resolveWithObject: true })
   let s = 0, n = 0
   for (let i = 0; i < data.length; i += info.channels) { s += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255; n++ }
@@ -121,7 +124,7 @@ for (const vp of [{ w: 1280, h: 800, tag: '1280' }, { w: 390, h: 844, tag: '390'
     const panel = await p.evaluate(() => getComputedStyle(document.querySelector('[data-board]')!).backgroundColor)
     const alpha = Number(/rgba?\([^)]*,\s*([\d.]+)\)/.exec(panel)?.[1] ?? 1)
     const l = await padLum(p); lums.push(`${z.id} ${l.toFixed(3)}`)
-    chk(`${vp.tag} ${z.id}: board panel kept + padding stays dark (lum < 0.16)`, alpha >= 0.3 && l < 0.16, `${panel} lum ${l.toFixed(3)}`)
+    chk(`${vp.tag} ${z.id}: board panel kept + backdrop behind it stays dark (lum < 0.12)`, alpha >= 0.3 && l < 0.12, `${panel} lum ${l.toFixed(3)}`)
     const f = `${out}/${vp.tag}-zone-${ZONES.indexOf(z) + 1}-${z.id}.png`
     await p.screenshot({ path: f }); shots[vp.tag].push(f)
     if (z.id === 'caverns' || z.id === 'winds') {
