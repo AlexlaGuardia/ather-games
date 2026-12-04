@@ -68,6 +68,21 @@ try {
   ok((await S())?.act === 4 && !(await S())?.glade && (await T()) === 'rune-gate', `act 4, marker on the Rune Hold gate (${await T()})`)
   ok((await beatIs('spine:rune-gate')) === 'spine:rune-gate', 'the \'!\' + trail points at the gate')
   const gate = await p.evaluate(() => (window as any).__spineGate.at())
+  // M402 gate model: the framed gate + spiral stand where the stand-in ring was; a shot from the road side, facing it
+  if (await p.evaluate(() => typeof (window as any).__spineGate.model === 'function')) {
+    const m0 = await p.evaluate(() => (window as any).__spineGate.model())
+    ok(m0.mounted && m0.visible && m0.meshes >= 20, `the gate MODEL stands on the square (${JSON.stringify(m0)})`)
+    await sleep(700)
+    const m1 = await p.evaluate(() => (window as any).__spineGate.model())
+    ok(m1.t > m0.t, `the spiral turns (t ${m0.t.toFixed(2)} -> ${m1.t.toFixed(2)})`)
+    const face = await p.evaluate(() => (window as any).__spineGate.face())
+    const sx = gate.x + Math.sin(face) * 16, sz = gate.z + Math.cos(face) * 16
+    await p.evaluate((x: number, z: number, yaw: number) => (window as any).__drive.footTp(x, z, yaw, 0.08), sx, sz, Math.atan2(sx - gate.x, sz - gate.z))
+    await sleep(2500); await shot('g-gate-model.png')
+    const bx = gate.x - Math.sin(face) * 12, bz = gate.z - Math.cos(face) * 12
+    await p.evaluate((x: number, z: number, yaw: number) => (window as any).__drive.footTp(x, z, yaw, 0.05), bx, bz, Math.atan2(bx - gate.x, bz - gate.z))
+    await sleep(2000); await shot('g-gate-model-back.png')
+  } else ok(false, 'the gate MODEL probe (__spineGate.model) is missing: the stand-in ring is still up')
   let near = false
   for (let i = 0; i < 6 && !near; i++) { await p.evaluate((x: number, z: number) => (window as any).__drive.footTp(x + 2, z, 0), gate.x, gate.z); near = await poll(() => p.evaluate(() => (window as any).__spineGate.near() === true), 8000) }
   ok(near, 'standing in the gate: in reach')
