@@ -375,10 +375,17 @@ for (const file of files) {
   // ── 2. no CPU churn inside a useFrame body ─────────────────────────────────────────────────
   // Not fatal, but 240 throwaway Vector3 per second is the exact GC pressure the mesher and carver
   // were both rewritten to avoid. Same rule, applied to the frame loop.
-  const frameStart = src.indexOf('useFrame(')
-  if (frameStart >= 0) {
-    // Crude but adequate: from useFrame to the end of the component.
-    const body = src.slice(frameStart)
+  // ★ 2026-12-04: the scan ran from the FIRST useFrame to the END OF THE FILE ("crude but adequate"), so a useMemo in the
+  // next component, a debug hook or a `?? new` cache fill read as per-frame garbage (7 of the reds after open/shared joined
+  // the audit), while a second useFrame was only covered by accident. Now: every useFrame call, exactly its own parens.
+  for (const fm of src.matchAll(/\buseFrame\(/g)) {
+    const frameStart = fm.index ?? 0
+    let depth = 0, end = src.length
+    for (let i = frameStart + 'useFrame'.length; i < src.length; i++) {
+      if (src[i] === '(') depth++
+      else if (src[i] === ')') { depth--; if (depth === 0) { end = i; break } }
+    }
+    const body = src.slice(frameStart, end)
     for (const m of body.matchAll(CPU_CHURN)) {
       const lineNo = src.slice(0, frameStart + (m.index ?? 0)).split('\n').length
       fails.push(`${file}:${lineNo} allocates THREE.${m[1]} inside useFrame — hoist it to a ref (per-frame garbage)`)
