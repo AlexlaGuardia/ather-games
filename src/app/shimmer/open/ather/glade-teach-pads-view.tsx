@@ -2,12 +2,19 @@
 // BETA M404 s1: the Glade pads, drawn + their panel (rules: glade-teach-pads.ts). Only with the spine flag (?spine=1); page.tsx
 // adds each pad to the Glade's E candidates ({ kind: 'gpad' }) and opens GladePadPanel. Code-drawn filler (a low slab + the
 // station's bench in its colour), Alex's look call. Probe window.__gladePads (read: spots/used; the check presses E for real).
-import { useEffect, useState } from 'react'
+// M404 s2: a pad with a station (visit-station.ts VISIT_KIND) opens the REAL bench panel (workshop.tsx BenchPanel) on a
+// VISITING station: its own one-room Works, saved with the pads, never the plot. The teacher stands at the bottom of the screen
+// with the teach line, hands the first recipe's inputs once (bag.ts give), and says the done line on the first real craft.
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { keeperKey } from '@/lib/keeper-local'
 import { HearthFrame, HearthButton, H } from '../../ui/hearth'
-import { ROOMS } from './rooms'
+import { ROOMS, type Works } from './rooms'
 import { PADS_KEY, PAD_W, PAD_D, STICK_SCRIPT, padLine, PAD_LINES, padOf, padSays, padUsed, parsePads, usePad, type PadId, type PadSpot, type PadsSave } from './glade-teach-pads'
 import { yarrowGiveStick } from './use-rinquest'
+import { BenchPanel, StationHostCtx, type StationHost } from './workshop'
+import { VISIT_KIND, handStarter, visitRoom, visitStation, visitTick, visitWorks } from './visit-station'
+import { getInv, setInv } from '../shared/bag'
+import { itemDef, type Stack } from '../shared/inventory'
 
 const TINT: Record<PadId, string> = { woodwork: '#b0884f', stone: '#a9a090', rinn: '#5aa9c8', hearth: '#d9774a', herb: '#6fae4f', smith: '#77726c' }
 const WHO: Record<string, string> = { hazel: 'Hazel', sax: 'Sax', yarrow: 'Yarrow', fennel: 'Fennel', tess: 'Tess', mallow: 'Mallow', otto: 'Otto' }
@@ -29,8 +36,63 @@ export function GladeTeachPads({ pads, ground }: { pads: readonly PadSpot[]; gro
       </group>) })}</group>
 }
 
-/** E at a pad: the teacher's signed line, the station's blurb, and Use. The Rinn pad's first use = Yarrow's worn rinstick. */
+/** the visiting station's host: a one-room Works of its own (subscribable), saved into the pads save on every write */
+function useVisitHost(pad: PadId, onMade: () => void): StationHost | null {
+  const made = useRef(onMade); made.current = onMade
+  return useMemo(() => {
+    const kind = VISIT_KIND[pad]; if (!kind) return null
+    let w: Works = visitWorks(visitRoom(kind, loadPads().st?.[pad]))
+    const subs = new Set<() => void>()
+    const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
+    const set = (n: Works) => { w = n; const s = loadPads(); savePads({ ...s, st: { ...(s.st ?? {}), [pad]: visitStation(w, kind) } }); subs.forEach(f => f()) }
+    return {
+      get: () => w, set, visiting: true, made: () => made.current(),
+      use: function useVisitWorks() { return useSyncExternalStore(subscribe, () => w, () => w) },
+      tick: () => { const t = visitTick(w, kind, Date.now()); if (t.works !== w) set(t.works); if (t.made.length) made.current() },
+    }
+  }, [pad])
+}
+const gaveLine = (who: string, gave: readonly Stack[]) => `${who} hands you ${gave.map(g => `${g.n} ${itemDef(g.id).name}`).join(' and ')}.`   // plain label, @lark
+
+/** E at a pad. A pad with a station: the real bench (visiting) + the teacher's line under it; the first real craft = the done
+ *  line (the Rinn pad's = Yarrow's worn rinstick too). The Herb pad (no visiting farm yet): the s1 lesson panel. */
 export function GladePadPanel({ pad, onClose }: { pad: PadId; onClose: () => void }) {
+  return VISIT_KIND[pad] ? <GladePadBench pad={pad} onClose={onClose} /> : <GladePadLesson pad={pad} onClose={onClose} />
+}
+function GladePadBench({ pad, onClose }: { pad: PadId; onClose: () => void }) {
+  const p = padOf(pad), kind = VISIT_KIND[pad]!
+  const [s, setS] = useState(loadPads)
+  const [extra, setExtra] = useState<string[]>([])
+  const [gift, setGift] = useState('')
+  const host = useVisitHost(pad, () => {
+    const cur = loadPads(), r = usePad(cur, pad); if (!r.fresh) return
+    savePads(r.s); setS(r.s)
+    if (pad === 'rinn' && yarrowGiveStick()) setExtra(STICK_SCRIPT.slice(1).map(id => id))
+  })!
+  useEffect(() => {   // the teacher's starter hand, once
+    const cur = loadPads(), st = cur.st?.[pad]?.store ?? []
+    const h = handStarter(getInv(), pad, cur.handed ?? [], id => st.reduce((a, x) => a + (x.id === id ? x.n : 0), 0))
+    if (!h.gave.length) return
+    setInv(h.inv); const nx = { ...cur, handed: [...(cur.handed ?? []), pad] }; savePads(nx); setS(nx)
+    setGift(gaveLine(padSays(cur, pad).who ?? '', h.gave))
+  }, [pad])
+  const say = padSays(s, pad)
+  return (
+    <StationHostCtx.Provider value={host}>
+      <BenchPanel room={visitRoom(kind)} onClose={onClose} />
+      <div data-gpad={pad} data-gpad-used={padUsed(s, pad) ? '1' : '0'} data-gpad-visit={kind}
+        style={{ position: 'fixed', left: '50%', bottom: 14, transform: 'translateX(-50%)', zIndex: 70, maxWidth: 620, width: 'calc(100vw - 40px)', pointerEvents: 'none',
+          background: 'rgba(255,248,232,.96)', borderRadius: 12, boxShadow: '0 4px 18px rgba(0,0,0,.28)', padding: '10px 16px', color: H.ink, fontSize: 14 }}>
+        <p data-gpad-line style={{ margin: 0, lineHeight: 1.45 }}><b>{say.who}:</b> {say.text}</p>
+        {gift && <p data-gpad-gift style={{ margin: '6px 0 0', fontSize: 12.5, color: H.inkSoft, fontStyle: 'italic' }}>{gift}</p>}
+        {extra.map(id => { const l = PAD_LINES[id]; return <p key={id} data-gpad-extra={id} style={{ margin: '6px 0 0', lineHeight: 1.45, ...(l.who ? {} : { fontStyle: 'italic', color: H.inkSoft }) }}>{l.who ? <><b>{l.who}:</b> {l.text}</> : l.text}</p> })}
+      </div>
+    </StationHostCtx.Provider>
+  )
+}
+
+/** the s1 lesson panel (the Herb pad until a visiting farm lands): the teacher's signed line, the station's blurb, and Use */
+function GladePadLesson({ pad, onClose }: { pad: PadId; onClose: () => void }) {
   const p = padOf(pad), def = ROOMS[p.room]
   const [s, setS] = useState(loadPads)
   const [extra, setExtra] = useState<string[]>([])

@@ -9,7 +9,8 @@
 // The page mounts five things (kept small on purpose, page.tsx is the hub's integration surface):
 //   useWorks() · workWalls(works) into plotShape · <WorkshopScene pose owned /> in the plot · nearWork() for E ·
 //   <WorkshopPanel near owned onClose /> + <PlacingBar /> (and usePlacingKeys()).
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { liveRoom } from './visit-station'
 import { getPrefs, setPrefs, subscribePrefs, nextSnap, nextStep, snapLabel, turnQ, DEFAULT_PREFS, anchorSnap, getAnchor, setAnchor, subscribeAnchor } from './build-prefs'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
@@ -1956,10 +1957,18 @@ function FarmHost({ room, onClose }: { room: Room; onClose: () => void }) {
 // ── M43: THE STATION = a work panel + its own STORE panel beside it (desktop side by side; phone stacked) ─────────────
 let openBench: string | null = null   // the room whose panel is open: with no Moglin, the keeper works a focus only then
 /** Re-start a station's clock at now (its worker or its stock changed): idle or unstaffed time is never banked. */
-function touchWork(roomId: string) {
-  const w = getW(), r = w.rooms.find(x => x.id === roomId); if (!r) return
-  setWorks(setStation(w, roomId, touch(stationOf(r), Date.now())))
+function touchWork(roomId: string, host: StationHost = PLOT_HOST) {
+  const w = host.get(), r = w.rooms.find(x => x.id === roomId); if (!r) return
+  host.set(setStation(w, roomId, touch(stationOf(r), Date.now())))
 }
+/** BETA M404 s2: WHERE A BENCH PANEL'S ROOM LIVES. The plot (default): the keeper's own Works. A Glade pad (visit-station.ts):
+ *  a one-room Works of its own, saved with the pads, never the plot. Every bench read/write goes through this, so a panel
+ *  opened on a room that is not on the plot no longer crashes (it used `getW().rooms.find(...)!`). `made` = a real craft
+ *  landed (the pad's done line); `tick` = run the station to now. */
+export interface StationHost { get: () => Works; set: (w: Works) => void; use: () => Works; tick: () => void; made: () => void; visiting: boolean }
+const PLOT_HOST: StationHost = { get: getW, set: setWorks, use: useWorks, tick: () => stationTick(), made: () => {}, visiting: false }
+export const StationHostCtx = React.createContext<StationHost>(PLOT_HOST)
+export { BenchPanel }
 /** Who works a room and how fast: its Moglin (its CRAFT score, M65), else the keeper while the panel is open (a focus only), else nobody (0). */
 function workerOf(r: Room, v: Village): { moglin?: Village['moglins'][number]; speed: number } {
   const m = v.moglins.find(x => x.room === r.id && WORKS_IN[x.profession].includes(r.kind))
@@ -2022,14 +2031,14 @@ function TabRail({ tabs, on, go }: { tabs: BenchTab[]; on: BenchTab; go: (t: Ben
 }
 
 function BenchPanel({ room, onClose }: { room: Room; onClose: () => void }) {
-  const inv = useInv(), w = useWorks(), def = ROOMS[room.kind], bankNow = useBank(), lay = useWideLayout(), narrow = !lay.wide
+  const host = useContext(StationHostCtx), inv = useInv(), w = host.use(), def = ROOMS[room.kind], bankNow = useBank(), lay = useWideLayout(), narrow = !lay.wide
   const spirits3d = useSpiritsDev()   // M110 s1 / M123 s2: training pieces for every keeper (true)
   const r = w.rooms.find(x => x.id === room.id) ?? room   // the live room (its store moves under the panel)
   const [pick, setPick] = useState<Pick>({ job: null, qty: 10 })
-  const tabs = benchTabs(r.kind)
+  const tabs = benchTabs(r.kind).filter(t => !host.visiting || t !== 'keeper')   // M404 s2: no Moglin keeps a visiting pad
   const [tab, setTab] = useState<BenchTab>(() => { const t = lastTab.get(r.id); return t && tabs.includes(t) ? t : tabs[0] })
   const go = (t: BenchTab) => { lastTab.set(r.id, t); setTab(t); setPick(p => ({ ...p, job: null })) }
-  useEffect(() => { stationTick(); openBench = room.id; touchWork(room.id); return () => { if (openBench === room.id) openBench = null } }, [room.id])
+  useEffect(() => { host.tick(); openBench = room.id; touchWork(room.id, host); return () => { if (openBench === room.id) openBench = null } }, [room.id])
   const foods = Object.keys(BAIT_FROM).filter(id => benchCount(r, inv, id) > 0)
   const inBank = (id: string) => bankCount(bankNow, id)
   const reach = (id: string) => benchCount(r, inv, id) + inBank(id)
@@ -2061,7 +2070,7 @@ function BenchPanel({ room, onClose }: { room: Room; onClose: () => void }) {
                   <div key={id} data-filet-from={id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <span style={{ flex: 1, fontSize: 13.5, color: H.ink }}>{itemDef(id).name} <span style={{ color: H.inkSoft }}>× {benchCount(r, inv, id)}</span>
                       <span style={{ display: 'block', fontSize: 12, color: H.inkSoft }}>{FILET[id].map(o => itemDef(o.id).name).join(' + ')}</span></span>
-                    <HearthButton small onClick={() => { const m = filetAt(getW(), r.id, getInv(), id); if (m) { setWorks(m.works); setInv(m.inv); hudSay(m.made.map(o => itemDef(o.id).name).join(' + '), 'item', 3) } else hudSay('No room in your bag. Clear a slot.', 'info') }}>Filet</HearthButton>
+                    <HearthButton small onClick={() => { const m = filetAt(host.get(), r.id, getInv(), id); if (m) { host.set(m.works); setInv(m.inv); hudSay(m.made.map(o => itemDef(o.id).name).join(' + '), 'item', 3); host.made() } else hudSay('No room in your bag. Clear a slot.', 'info') }}>Filet</HearthButton>
                   </div>
                 ))}
               </div>
@@ -2078,7 +2087,7 @@ function BenchPanel({ room, onClose }: { room: Room; onClose: () => void }) {
               {foods.map(id => (
                 <div key={id} data-bait-from={id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <span style={{ flex: 1, fontSize: 13.5, color: H.ink }}>{itemDef(id).name} <span style={{ color: H.inkSoft }}>× {benchCount(r, inv, id)}</span></span>
-                  <HearthButton small onClick={() => { const m = makeBaitAt(getW(), r.id, getInv(), id); if (m) { setWorks(m.works); setInv(m.inv) } else hudSay('No room for the bait. Clear a slot in your bag.', 'info') }}>Make bait +{baitYield(inv, id)}</HearthButton>
+                  <HearthButton small onClick={() => { const m = makeBaitAt(host.get(), r.id, getInv(), id); if (m) { host.set(m.works); setInv(m.inv); host.made() } else hudSay('No room for the bait. Clear a slot in your bag.', 'info') }}>Make bait +{baitYield(inv, id)}</HearthButton>
                 </div>
               ))}
             </div>
@@ -2122,6 +2131,7 @@ function BenchPanel({ room, onClose }: { room: Room; onClose: () => void }) {
 /** The store panel: the station's own store, and a SOURCE (your pack, or the Keepstone) to move things in from. Whatever the
  *  selected job needs is lit, with have / need. One tap moves 1 / 10 / all of an item. */
 function StorePanel({ r, pick, narrow, width = 400, onClose }: { r: Room; pick: Pick; narrow: boolean; width?: number; onClose: () => void }) {
+  const host = useContext(StationHostCtx)
   const inv = useInv(), bank = useBank(), store = roomStore(r)
   const [src, setSrc] = useState<'pack' | 'bank'>('pack')
   const need = new Map<string, number>()
@@ -2134,11 +2144,11 @@ function StorePanel({ r, pick, narrow, width = 400, onClose }: { r: Room; pick: 
     return [...m].filter(([id]) => roomAccepts(r.kind, id) || need.has(id)).sort((a, b) => (need.has(b[0]) ? 1 : 0) - (need.has(a[0]) ? 1 : 0) || itemDef(a[0]).name.localeCompare(itemDef(b[0]).name))
   })()
   const mv = (id: string, n: number) => {
-    touchWork(r.id)
-    if (src === 'pack') { const m = stockItemFromBag(getW(), r.id, getInv(), id, n); if (m.moved) { setWorks(m.works); setInv(m.inv) } else if ('why' in m && m.why) hudSay(m.why, 'info') }
-    else { const m = stockItemFromBank(getW(), r.id, getB(), id, n); if (m.moved) { setWorks(m.works); setBank(m.bank) } else if (m.why) hudSay(m.why, 'info') }
+    touchWork(r.id, host)
+    if (src === 'pack') { const m = stockItemFromBag(host.get(), r.id, getInv(), id, n); if (m.moved) { host.set(m.works); setInv(m.inv) } else if ('why' in m && m.why) hudSay(m.why, 'info') }
+    else { const m = stockItemFromBank(host.get(), r.id, getB(), id, n); if (m.moved) { host.set(m.works); setBank(m.bank) } else if (m.why) hudSay(m.why, 'info') }
   }
-  const back = (k: number) => { touchWork(r.id); const m = takeFromRoom(getW(), r.id, k, getInv()); if (m.moved) { setWorks(m.works); setInv(m.inv) } else if ('why' in m && m.why) hudSay(m.why, 'info') }
+  const back = (k: number) => { touchWork(r.id, host); const m = takeFromRoom(host.get(), r.id, k, getInv()); if (m.moved) { host.set(m.works); setInv(m.inv) } else if ('why' in m && m.why) hudSay(m.why, 'info') }
   const tab = (on: boolean): React.CSSProperties => ({ border: 0, borderRadius: 10, height: 32, padding: '0 14px', cursor: 'pointer', font: '700 12px system-ui', letterSpacing: '.06em', textTransform: 'uppercase', background: on ? H.ink : 'rgba(58,39,22,.08)', color: on ? '#fff' : H.ink })
   return (
     <HearthFrame title="Store" maxWidth={narrow ? 520 : width} onClose={onClose} fixed dataPanel="station-store" backdrop={false} bodyClass={narrow ? '!max-h-none' : STORE_FIT}>
@@ -2195,6 +2205,7 @@ function Bar({ frac, tone = '#c8902f', h = 10, ...rest }: { frac: number; tone?:
  *  Moglin's stockpile, and the finished output to collect. Redraws 4x a second; when the bar fills it runs the station tick
  *  so the item lands now, not at the next minute tick. */
 function WorkView({ r }: { r: Room }) {
+  const host = useContext(StationHostCtx)
   const [, force] = useState(0)
   useEffect(() => { const t = setInterval(() => force(n => n + 1), 250); return () => clearInterval(t) }, [])
   const st = stationOf(r), w = st.work, v = loadVillage(), who = workerOf(r, v), stock = stockJobs(r.kind)
@@ -2202,11 +2213,11 @@ function WorkView({ r }: { r: Room }) {
   const fj = w?.focus && jobById(w.focus.job)
   const prog = runProgress(st, Date.now(), who.speed)
   const landed = useRef(0)
-  useEffect(() => { if (prog && prog.frac >= 1 && Date.now() - landed.current > 400) { landed.current = Date.now(); stationTick() } })
+  useEffect(() => { if (prog && prog.frac >= 1 && Date.now() - landed.current > 400) { landed.current = Date.now(); host.tick() } })
   const collect = (id: string, n?: number) => {
-    touchWork(r.id)
-    const cur = stationOf(getW().rooms.find(x => x.id === r.id)!), t = takeOut(cur, id, n), g = give(getInv(), id, t.took)
-    setWorks(setStation(getW(), r.id, putOut(t.station, id, g.left))); setInv(g.inv)
+    touchWork(r.id, host)
+    const cur = stationOf(liveRoom(host.get(), r)), t = takeOut(cur, id, n), g = give(getInv(), id, t.took)
+    host.set(setStation(host.get(), r.id, putOut(t.station, id, g.left))); setInv(g.inv)
     if (g.left > 0) hudSay('Your bag is full. The rest waits in the station.', 'info')
   }
   const liveStock = stock.filter(j => st.store?.some(x => x.id === j.in[0].id) || (st.out ?? []).some(x => x.id === j.out.id))
@@ -2233,7 +2244,7 @@ function WorkView({ r }: { r: Room }) {
         <div data-focus-line={fj.id} data-left={w.focus.left} style={{ display: 'grid', gap: 5 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, color: H.ink }}>
             <span style={{ flex: 1, minWidth: 0 }}><b>Focus:</b> {itemDef(fj.out.id).name} <span className="tabular-nums" style={{ color: H.inkSoft }}>· {w.focus.left * fj.out.n} to go</span></span>
-            <span data-act="cancel-focus"><HearthButton small onClick={() => { touchWork(r.id); setWorks(setStation(getW(), r.id, cancelFocus(stationOf(getW().rooms.find(x => x.id === r.id)!)))) }}>Stop</HearthButton></span>
+            <span data-act="cancel-focus"><HearthButton small onClick={() => { touchWork(r.id, host); host.set(setStation(host.get(), r.id, cancelFocus(stationOf(liveRoom(host.get(), r))))) }}>Stop</HearthButton></span>
           </div>
           {of ? <Bar frac={done / of} h={6} tone="#7fa35a" data-focus-bar={fj.id} /> : null}
         </div>
@@ -2270,6 +2281,7 @@ function WorkView({ r }: { r: Room }) {
 /** The Rinnshop's rinsticks (ather/rinsticks.ts): canon's three, built from rinn. Making one equips it (it comes out when you
  *  hold bait); the one in hand is shown first. */
 function RinstickList({ r, inv }: { r: Room; inv: ReturnType<typeof useInv> }) {
+  const host = useContext(StationHostCtx)
   const [tools, setTools] = useState(() => loadTools())
   const cur = tools.rinning
   const quest = useQuest(), step = currentStep(quest)   // M22: the first rinstick is earned here
@@ -2297,9 +2309,9 @@ function RinstickList({ r, inv }: { r: Room; inv: ReturnType<typeof useInv> }) {
                 {d.name} <span style={{ color: H.inkSoft, fontSize: 12 }}>· {locked ? <b data-rinstick-need>{locked}</b> : null}{locked ? ' · ' : null}{d.recipe.map(c => `${c.count} ${itemDef(c.itemId).name} (${benchCount(r, inv, c.itemId)})`).join(' + ')} · reel ×{easeOf({ toolId: id, usesRemaining: 1 }).toFixed(2)}</span>
               </span>
               <HearthButton small disabled={!have || !!locked} onClick={() => {
-                const m = makeRinstick(getW(), r.id, getInv(), loadTools(), id, openLevel('rinning'))
+                const m = makeRinstick(host.get(), r.id, getInv(), loadTools(), id, openLevel('rinning'))
                 if (!m.ok) { if (m.why) hudSay(m.why, 'info'); return }
-                setWorks(m.works); setInv(m.inv); saveTools(m.tools, true); setTools(m.tools); hudSay(`${d.name} · in hand when you hold bait.`, 'item')
+                host.set(m.works); setInv(m.inv); saveTools(m.tools, true); setTools(m.tools); hudSay(`${d.name} · in hand when you hold bait.`, 'item')
               }}>Make</HearthButton>
             </div>
           )
@@ -2313,6 +2325,7 @@ function RinstickList({ r, inv }: { r: Room; inv: ReturnType<typeof useInv> }) {
  *  Magii). The engine's three tiers; making one equips it (it comes out when your hands are stowed at a tree or a crystal). A
  *  focus works its reach at a node's own mana, double above it. */
 function FocusList({ r, inv, skill }: { r: Room; inv: ReturnType<typeof useInv>; skill: FocusSkill }) {
+  const host = useContext(StationHostCtx)
   const [tools, setTools] = useState(() => loadTools())
   const cur = tools[skill]
   const fam = skill === 'forestry' ? 'Pruners' : 'Spikes', node = skill === 'forestry' ? 'tree' : 'crystal'
@@ -2332,9 +2345,9 @@ function FocusList({ r, inv, skill }: { r: Room; inv: ReturnType<typeof useInv>;
                 {d.name} <span style={{ color: H.inkSoft, fontSize: 12 }}>· {locked ? <b data-focus-need>{locked}</b> : null}{locked ? ' · ' : null}{d.recipe.map(c => `${c.count} ${itemDef(c.itemId).name} (${benchCount(r, inv, c.itemId)})`).join(' + ')} · reaches tier {d.tier + 1} · XP ×{d.xpBonus}</span>
               </span>
               <HearthButton small disabled={!have || !!locked} onClick={() => {
-                const m = makeFocus(getW(), r.id, getInv(), loadTools(), id, openLevel(skill))
+                const m = makeFocus(host.get(), r.id, getInv(), loadTools(), id, openLevel(skill))
                 if (!m.ok) { if (m.why) hudSay(m.why, 'info'); return }
-                setWorks(m.works); setInv(m.inv); saveTools(m.tools, true); setTools(m.tools); hudSay(`${d.name} · in hand when you work a ${node}.`, 'item')
+                host.set(m.works); setInv(m.inv); saveTools(m.tools, true); setTools(m.tools); hudSay(`${d.name} · in hand when you work a ${node}.`, 'item')
               }}>Make</HearthButton>
             </div>
           )
@@ -2347,6 +2360,7 @@ function FocusList({ r, inv, skill }: { r: Room; inv: ReturnType<typeof useInv>;
 /** THE SMITHY'S EDGES (BETA M134 s1, edges.ts): fit a metal edge / tip on the Starwillow Pruner / Spike. One kept edge per metal
  *  (its own wear); a new one takes FIT_METAL from the bag. Words = plain labels for @lark. */
 function EdgeList({ inv }: { inv: ReturnType<typeof useInv> }) {
+  const host = useContext(StationHostCtx)
   const [tools, setTools] = useState(() => loadTools())
   useEffect(() => { const on = () => setTools(loadTools()); addEventListener('open:tools', on); return () => removeEventListener('open:tools', on) }, [])
   // M134 s2: REPAIR ALL shows its total first (confirm), then charges it whole
@@ -2402,7 +2416,7 @@ function EdgeList({ inv }: { inv: ReturnType<typeof useInv> }) {
                         if (!f.ok) { hudSay(f.why, 'info'); return }
                         const next = { ...loadTools(), [fam]: f.tool }
                         if (f.spent) setInv(f.inv)
-                        saveTools(next, true); setTools(next); hudSay(EDGE_TEXT.fitted(m), 'item')
+                        saveTools(next, true); setTools(next); hudSay(EDGE_TEXT.fitted(m), 'item'); host.made()
                       }}>{on === m ? 'On' : 'Fit'}</HearthButton>
                       {repairCost(m, kept) > 0 && (
                         <span data-edge-repair={m}><HearthButton small disabled={have < repairCost(m, kept)} onClick={() => {
@@ -2427,6 +2441,7 @@ function EdgeList({ inv }: { inv: ReturnType<typeof useInv> }) {
 /** WHO WORKS THIS ROOM (moglins.ts; the hub recruits in the Wilds' settlements, play puts them to work). One Moglin to a
  *  room, its trade must fit. Its grades never change (canon); its dream is lark's line. */
 function MoglinDuty({ r }: { r: Room }) {
+  const host = useContext(StationHostCtx)
   const [v, setV] = useState<Village>(() => loadVillage())
   const here = v.moglins.find(m => m.room === r.id)
   const fits = v.moglins.filter(m => m.id !== here?.id && WORKS_IN[m.profession].includes(r.kind))
@@ -2439,8 +2454,8 @@ function MoglinDuty({ r }: { r: Room }) {
   const cardFor = (m: Village['moglins'][number]) => card === m.id
     ? <div data-moglin-card-for={m.id} style={{ marginTop: 6, maxWidth: 340 }}><MoglinCard card={recordCard(m)} id={m.id} phone={phone} /></div> : null
   const put = (id: string, room: string | null) => {
-    const nv = assign(loadVillage(), getW(), id, room); if (!nv) { hudSay('Their trade does not suit this pad.', 'info'); return }
-    saveVillage(nv); setV(nv); touchWork(r.id)
+    const nv = assign(loadVillage(), host.get(), id, room); if (!nv) { hudSay('Their trade does not suit this pad.', 'info'); return }
+    saveVillage(nv); setV(nv); touchWork(r.id, host)
   }
   // M65 s2: the SCORES (0-10) of the skills THIS room reads (its craft + idle-yield skill, once when they are the same)
   const grades = (m: Village['moglins'][number]) => { const st = statsOf(m), u = SKILL_OF_ROOM[r.kind]
@@ -2476,6 +2491,7 @@ function MoglinDuty({ r }: { r: Room }) {
 
 /** A bench's craft list (M43): each job shows its time per item; tap one to set how many (1 / 10 / 99 / max) and Focus it. */
 function CraftList({ note, jobs, r, pick, setPick, empty }: { note: string; jobs: readonly Job[]; r: Room; pick: Pick; setPick: (p: Pick) => void; empty?: string }) {
+  const host = useContext(StationHostCtx)
   const inv = useInv(), bank = useBank()
   const reachOf = (j: Job) => Math.min(...j.in.map(c => Math.floor((benchCount(r, inv, c.id) + bankCount(bank, c.id)) / c.n)))
   const j = pick.job && jobs.some(x => x.id === pick.job!.id) ? pick.job : null
@@ -2513,7 +2529,7 @@ function CraftList({ note, jobs, r, pick, setPick, empty }: { note: string; jobs
               <button key={q} type="button" data-qty={q} aria-pressed={pick.qty === q} onClick={() => setPick({ ...pick, qty: q })}
                 style={{ border: 0, borderRadius: 8, height: 30, minWidth: 38, padding: '0 9px', cursor: 'pointer', font: '700 12px system-ui', background: pick.qty === q ? H.ink : 'rgba(58,39,22,.1)', color: pick.qty === q ? '#fff' : H.ink }}>{q === 'max' ? `Max${afford ? ` ${afford}` : ''}` : q}</button>
             ))}
-            <span data-act="focus"><HearthButton small primary disabled={qty < 1} onClick={() => { touchWork(r.id); const w = getW(); setWorks(setStation(w, r.id, setFocus(stationOf(w.rooms.find(x => x.id === r.id)!), j.id, qty, Date.now()))) }}>Focus {qty || ''}</HearthButton></span>
+            <span data-act="focus"><HearthButton small primary disabled={qty < 1} onClick={() => { touchWork(r.id, host); const w = host.get(); host.set(setStation(w, r.id, setFocus(stationOf(liveRoom(w, r)), j.id, qty, Date.now()))) }}>Focus {qty || ''}</HearthButton></span>
           </div>
           <span style={{ fontSize: 11.5, color: H.inkSoft }}>{qty ? `${fmtSecs(runsFor(j, qty) * runMs(j))} at base pace · ignores the reserve and the cap` : 'Put material in the store first.'}</span>
         </div>
