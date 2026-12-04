@@ -438,7 +438,12 @@ cmd_build() {
   acquire_lock || exit 1
   trap release_lock EXIT
   echo ">> build lock acquired by '$WIN'"
-  cmd_memgate 2800 900 "build: $msg" $$ || exit 1
+  # ── ★ THE BUILD GETS A 3 GB JS HEAP (2026-12-04, serb) ─────────────────────────────────────────
+  # Node 24's default heap here is 2240 MB. 12-04 two builds in 30 min (world M402 s3, sprites M404 s2)
+  # died in next build's "Running TypeScript" worker at ~2040 MB: V8 heap OOM, not a box OOM (3.7 GB
+  # available, no kernel kill). The type-check outgrew the default. The worker inherits NODE_OPTIONS.
+  # The gate reserves 3200 (was 2800) so the bigger ceiling is paid for before the build starts.
+  cmd_memgate 3200 900 "build: $msg" $$ || exit 1
   # ── ★★ THE BUILD CARRIES ITS OWN OBSERVATION, TAKEN HERE (2026-08-20, second incident) ────────
   # The post-deploy warning below tells you what you just shipped. That is one line too late by
   # design, and the fix for it is NOT "remember to run `git status` first" — the same seat DID run
@@ -596,7 +601,7 @@ cmd_build() {
   # sprites' M202 sha 080d83b6 FAILED twice and then deployed OK on a third identical run: a flake, and
   # nobody could say what failed, because the output only ever reached the lane's own terminal. tee keeps
   # it (pipefail is on, so npm's exit still decides); on failure it is kept as build-fail-<ts>.log (last 10).
-  if NEXT_DIST_DIR="$target" npm run build 2>&1 | tee "$COORD_DIR/build-last.log" && { [ "$bdir" = "$REPO" ] || {
+  if NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=3072" NEXT_DIST_DIR="$target" npm run build 2>&1 | tee "$COORD_DIR/build-last.log" && { [ "$bdir" = "$REPO" ] || {
         rm -rf "$REPO/$target" && mv "$bdir/$target" "$REPO/$target" &&
         sed -i "s#$bdir#$REPO#g" "$REPO/$target"/required-server-files.json "$REPO/$target"/required-server-files.js 2>/dev/null; true; }; }; then
     cd "$REPO"; [ "$bdir" != "$REPO" ] && rm -rf "$bdir"
@@ -740,7 +745,7 @@ cmd_status() {
     fi
   fi
   echo "--- memory ---"
-  echo "  $(mem_avail_mb) MB available, $(mem_pending_mb) MB reserved by running jobs (peaks: build/sweep 2800, dev server 2200, tsc 1900, browser 1500, blender 1200; +${MEM_FLOOR} floor)"
+  echo "  $(mem_avail_mb) MB available, $(mem_pending_mb) MB reserved by running jobs (peaks: build 3200, sweep 2800, dev server 2200, tsc 1900, browser 1500, blender 1200; +${MEM_FLOOR} floor)"
   echo "--- build lock ---"
   if [ -d "$LOCKDIR" ]; then
     echo "  HELD — $(lock_owner_info | tr '\n' ' ')  age=$(lock_age)s"
