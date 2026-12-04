@@ -49,9 +49,6 @@ async function ground(): Promise<{ pages: number; ring: number }> {
   return { pages, ring: RING_PAGES.filter(r => pages >= r).length - 1 }
 }
 const filled = (d: Ped) => d.pages.map(x => `${x.n}:${x.sp}${x.form ? '/' + x.form : ''}${x.aw ? '/' + x.aw : ''}:${x.stage}`).join(' ')
-try {
-  p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
-  const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 const rosterName = () => p.evaluate(() => document.querySelector('[data-roster-spirit="vx-check"]')?.getAttribute('data-roster-name') ?? null)
 try {
   p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
