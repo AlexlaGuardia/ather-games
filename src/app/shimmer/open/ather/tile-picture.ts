@@ -20,6 +20,9 @@ export type Region = { id: string; poly: { x: number; z: number }[]; state: Area
 let mapSettlements: readonly { x: number; z: number }[] = [], settleRev = 0
 export function setMapSettlements(s: readonly { x: number; z: number }[]) { if (s.length !== mapSettlements.length) { mapSettlements = s; settleRev++ } }
 export const mapSettlementsRev = () => settleRev
+// M395 s2 (?athercret=1 only; never set = nothing drawn): the path network v2 on the maps, trails tan, avenues pale athercret
+let mapTrails: readonly { pts: readonly (readonly [number, number, number?])[] }[] = [], mapRoads: typeof mapTrails = []
+export function setMapRoads(trails: typeof mapTrails, roads: typeof mapRoads) { mapTrails = trails; mapRoads = roads; settleRev++ }
 /** M397: the fold map pins each settlement with the map icon family (ui/map-icons.tsx), World coords */
 export const getMapSettlements = () => mapSettlements
 export function composeTilePicture(c: HTMLCanvasElement, W: Wilds, o: {
@@ -47,6 +50,14 @@ export function composeTilePicture(c: HTMLCanvasElement, W: Wilds, o: {
     const pic = athercretPicture(ag), u0 = (o.ox - sx / 2 - ag.x0) / ag.cell, v0 = (o.oz - sz / 2 - ag.z0) / ag.cell
     ctx.save(); ctx.globalAlpha = ATHERCRET_MAP_ALPHA; ctx.imageSmoothingEnabled = true
     ctx.drawImage(pic, u0, v0, sx / ag.cell, sz / ag.cell, 0, 0, N, N); ctx.restore()
+  }
+  if (mapTrails.length || mapRoads.length) {
+    const stroke = (ls: typeof mapTrails, col: string, w: number) => {
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+      for (const l of ls) { ctx.beginPath(); l.pts.forEach((q, i) => { const [x, y] = P(q[0] - o.ox, q[1] - o.oz); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y) }); ctx.stroke() }
+    }
+    stroke(mapTrails, '#d6c08e', Math.max(1.5, 3.2 * k * 2))
+    stroke(mapRoads, '#3e3e3a', Math.max(3.5, 20 * k * 1.4)); stroke(mapRoads, '#cfcdc4', Math.max(2, 20 * k))
   }
   if (o.regions.length > 1) for (const r of o.regions) {
     if (r.state === 'unseen') continue   // M70 s2: Unseen = the plain map

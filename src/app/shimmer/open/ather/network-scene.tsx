@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Wilds } from './wilds'
-import { pathsIn, PATH_W, FAIR_NAME, SEASON, type Network, type Settlement, type Fair } from './network'
+import { pathsIn, PATH_W, FAIR_NAME, SEASON, type Network, type Settlement, type Fair, type Path } from './network'
 import { folkOf, stillHome } from './settlement-folk'
 import { loadVillage } from './moglins'
 import { type Spot } from './folk-spots'
@@ -26,7 +26,9 @@ import { MoglinModel, furOf } from '../shared/moglin-model'
 import { Staged, tilePri } from '../shared/staged-mount'   // M44
 import { groundMat, groundOrder } from '../shared/ground-layers'
 import { atherRibbonsOn } from '../shared/road-ribbon'
-import { tilePathRibbons } from './path-ribbons'
+import { tilePathRibbons, split4, PATH_STEP, PATH_LIFT } from './path-ribbons'
+import { ribbonXZ, drape } from '../shared/road-ribbon'
+import { kerbTriangles, ROAD_HW, KERB_W, ROAD_COLOUR, ROAD_EDGE_COLOUR, KERB_COLOUR } from './athercret-roads'   // M395 s2
 import { mergeStatic, staticMaterial, type MergedStatic, type StaticPart } from '../shared/static-merge'   // M293 s3
 import { bigTopParts, SIGN_AT } from './bigtop-parts'   // M293 s4
 import { h01, settlementParts, stallParts, heapParts } from './settlement-props'
@@ -54,6 +56,30 @@ function TilePathRibbons({ net, W, off }: { net: Network; W: Wilds; off: { x: nu
 export function TilePaths(props: { net: Network; W: Wilds; off: { x: number; z: number } }) {
   // M44: a streaming tile's path ribbons take their own React commit (shared/staged-mount.tsx), nearest tile first
   return <Staged pri={tilePri(keeperNow, props.off) + 2}>{RIBBONS ? <TilePathRibbons {...props} /> : <TilePathStrips {...props} />}</Staged>
+}
+// M395 s2 (?athercret=1 only): a tile's AVENUES (the network's paved runs, athercret-roads.ts): a 20 m athercret surface over a darker
+// rim, draped on the sculpted (level) ground like the paths, + a raised kerb each side (lit, real height). Staged like the paths.
+const ROAD_PASSES = [{ key: 'edge', layer: 'edge', col: ROAD_EDGE_COLOUR, hw: ROAD_HW + KERB_W }, { key: 'surf', layer: 'path', col: ROAD_COLOUR, hw: ROAD_HW }] as const
+export function TileRoads(props: { roads: readonly Path[]; W: Wilds; off: { x: number; z: number } }) {
+  return <Staged pri={tilePri(keeperNow, props.off) + 2}><TileRoadMeshes {...props} /></Staged>
+}
+function TileRoadMeshes({ roads, W, off }: { roads: readonly Path[]; W: Wilds; off: { x: number; z: number } }) {
+  const geos = useMemo(() => {
+    const hx = W.meta.sizeX / 2, hz = W.meta.sizeZ / 2, m = PATH_STEP + 0.01
+    const lines = pathsIn({ paths: roads } as Network, off.x - hx - m, off.z - hz - m, off.x + hx + m, off.z + hz + m, PATH_STEP).map(L => L.map(([x, z]) => [x - off.x, z - off.z] as [number, number]))
+    if (!lines.length) return null
+    const y = (x: number, z: number) => W.heightAt(x, z) + PATH_LIFT
+    const mk = (pos: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g }
+    const passes = ROAD_PASSES.map(p => mk(drape(split4(lines.flatMap(L => ribbonXZ(L, p.hw)), 1), y)))
+    const kerb = mk(lines.flatMap(L => kerbTriangles(L, W.heightAt)))
+    return { passes, kerb }
+  }, [roads, W, off.x, off.z])
+  useEffect(() => () => { geos?.passes.forEach(g => g.dispose()); geos?.kerb.dispose() }, [geos])
+  if (!geos) return null
+  return <>
+    {ROAD_PASSES.map((p, k) => <mesh key={p.key} geometry={geos.passes[k]} renderOrder={groundOrder(p.layer, true)}><meshLambertMaterial color={p.col} side={THREE.DoubleSide} {...groundMat(p.layer, undefined, true)} /></mesh>)}
+    <mesh geometry={geos.kerb}><meshLambertMaterial color={KERB_COLOUR} side={THREE.DoubleSide} /></mesh>
+  </>
 }
 function TilePathStrips({ net, W, off }: { net: Network; W: Wilds; off: { x: number; z: number } }) {
   const geo = useMemo(() => {

@@ -218,7 +218,9 @@ import { SPECIES_NAMES } from '../../spirits/spirit'
 import { useMeleeReady, lastSwingAt, lastSwingAction } from './melee-view'
 import { reportAway } from './away-report'
 import { folkOf } from './settlement-folk'   // M84 s3b: a Wilds Home zone's resident -> their settlement's talk
-import { TilePaths, Settlements, BigTop, folkDrawn, stallDrawn, gleanerPost, FirstSettlement, campDrawn } from './network-scene'
+import { loadAthercretNetwork, type AthercretNetwork } from './athercret-roads'   // M395 s2
+import { setMapRoads } from './tile-picture'   // M395 s2
+import { TilePaths, TileRoads, Settlements, BigTop, folkDrawn, stallDrawn, gleanerPost, FirstSettlement, campDrawn } from './network-scene'
 import { CAMP_POSTS, burrfolkOf as burrOf, idleDue, BURRFOLK_BARKS as BURR_BARKS } from './burrfolk'   // M112 s3: the camp's stalls + idle bark
 import { SETTLERS, settlerAt, speakerOf, inSettlement, settlerStart, settlerNode, pickTarget, m70Down, m70Quest, M70_GIFT, SETTLEMENT, type SettlerId, type SettlerCursor } from './first-settlement'   // M70 s1
 import { angelicaTalks, deskOpen, angelicaStart, angelicaNode, bottleToHand, brewed, sideQuest, M70SIDE_TEXT, ALC_SET_ITEMS, ANGELICA_DESK, type AngelicaCursor } from './m70-alchemist'   // M70 s3
@@ -500,6 +502,7 @@ function AtherSliceGame() {
   }, [])
   useEffect(() => { runVillage(true); const id = setInterval(() => runVillage(false), 60_000); return () => clearInterval(id) }, [runVillage])
   const eatQueue = useRef<number[]>([])   // meals spent, healed on the combat layer's next frame (ather/cooking.ts)
+  const [acRoads, setAcRoads] = useState<AthercretNetwork | null>(null)   // M395 s2: ?athercret=1 only
   const [net, setNet] = useState<Network | null>(null), netRef = useRef<Network | null>(null), placeRef = useRef<string | null>(null)
   const atFairDoor = (x: number, z: number) => { const n = netRef.current; return n && zoneRef0.current === 'wilds' ? tentAtDoor(n, x, z) : null }   // M233: which tent's door
   const zoneRef0 = useRef<string>('plot')
@@ -532,8 +535,12 @@ function AtherSliceGame() {
   }, [])
   useEffect(() => {
     // the season's path network first (network.ts): no tree may stand on a path, so it must be known before a tile parses
-    Promise.all([loadIndex(), loadNetwork()]).then(async ([idx, nw]) => {
-      const w = makeWorld(idx); if (nw) { w.clear = clearing(nw); w.roads = roadField(nw); setNet(nw); netRef.current = nw }
+    Promise.all([loadIndex(), loadNetwork()]).then(async ([idx, nw0]) => {
+      // M395 s2 (?athercret=1): the path network v2 (new links + 20 m avenues over the paving); the sculpt + clearing read the split
+      // field, every other reader the merged network. No flag = nothing fetched, nw is the season network as it was.
+      const acn = nw0 && athercretFromUrl(location.search) ? await loadAthercretNetwork(nw0) : null, nw = acn?.net ?? nw0
+      if (acn) { setAcRoads(acn); setMapRoads(acn.trails.paths, acn.roads); (window as unknown as { __atherAcRoads?: () => AthercretNetwork }).__atherAcRoads = () => acn }   // checks: READ only
+      const w = makeWorld(idx); if (nw) { w.clear = clearing(acn?.field ?? nw); w.roads = roadField(acn?.field ?? nw); setNet(nw); netRef.current = nw }
       if (w.clear && carnivalFromUrl(location.search)) { const base = w.clear; w.clear = (x, z) => base(x, z) || onCarnivalGround(x, z) }   // M384 carnival s1: no tree on the fair's ground
       await ensureEdits()   // M104: the live layer BEFORE the voids (its void brush cells are applied over the generated field)
       w.keepOut = zoneKeepOut(zoneClearRects(publishedZones(zonesJsonLive())))   // M84 11-30: a published zone's ground grows no tree / node
@@ -2676,7 +2683,7 @@ function AtherSliceGame() {
         {zone.kind === 'wilds' && <><ChannelFocus focus={focusRef} /><GatherTether ref={tetherRef} /></>}
         {zone.kind === 'wilds' && ww && <ProspectingFX ww={ww} aim={cAimRef} fx={cFxRef} ground={ground} mineable={c => mineCheck(c.kind, c.id).ok} />}
         {zone.kind === 'wilds' && ww && <RinningFX ease={easeOf(toolsRef.current.rinning)} waterY={WILDS_WATER_Y} isWater={rinWaterAt} roll={rinRoll} rarer={rinRarer} api={rinApi} holding={reelHold} out={held === BAIT && !!toolsRef.current.rinning} onCatch={onCatch} onGone={onGone} />}
-        {zone.kind === 'wilds' && ww && [...ww.loaded].map(([name, T]) => { const t = ww.byName.get(name)!; return <group key={name} position={[t.tx * TILE_M, 0, t.ty * TILE_M]}><WildsScene W={T} waymarks={waymarks} infected={infectedSet} focus={poseRef} off={{ x: t.tx * TILE_M, z: t.ty * TILE_M }} />{net && <TilePaths net={net} W={T} off={{ x: t.tx * TILE_M, z: t.ty * TILE_M }} />}</group> })}
+        {zone.kind === 'wilds' && ww && [...ww.loaded].map(([name, T]) => { const t = ww.byName.get(name)!; return <group key={name} position={[t.tx * TILE_M, 0, t.ty * TILE_M]}><WildsScene W={T} waymarks={waymarks} infected={infectedSet} focus={poseRef} off={{ x: t.tx * TILE_M, z: t.ty * TILE_M }} />{net && <TilePaths net={acRoads?.trails ?? net} W={T} off={{ x: t.tx * TILE_M, z: t.ty * TILE_M }} />}{acRoads && <TileRoads roads={acRoads.roads} W={T} off={{ x: t.tx * TILE_M, z: t.ty * TILE_M }} />}</group> })}
         {ww && <DeathPack active={zone.kind === 'wilds'} />}
         {zone.kind === 'wilds' && ww && held === 'waymark' && !panel && <WaymarkGhost pose={plantPose} height={ww.heightAt} verdict={(x, z) => plantVerdict({ x, z })} onWhy={setWmWhy} />}
         {zone.kind === 'wilds' && ww && <GroundLoot keeper={lootKeeper} ground={ground} can={lootCan} />}
