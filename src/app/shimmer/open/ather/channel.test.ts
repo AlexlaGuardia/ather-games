@@ -12,7 +12,7 @@ const g = globalThis as unknown as Record<string, any>, bus = new EventTarget()
 g.window = g; g.addEventListener = bus.addEventListener.bind(bus); g.removeEventListener = bus.removeEventListener.bind(bus); g.dispatchEvent = bus.dispatchEvent.bind(bus)
 g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, String(v)) }, removeItem: (k: string) => { store.delete(k) }, key: (i: number) => [...store.keys()][i] ?? null, get length() { return store.size } }
 g.setInterval = (() => 0) as unknown
-const KEY = 'u:alex:open.gather.v1', PK = 'u:alex:open.pruned.v1'
+const KEY = 'u:alex:open.gather.v1.ather2', PK = 'u:alex:open.pruned.v1.ather2'   // M396 s2b: v2 (the default) keeps its own node state
 
 async function main() {
   const { setSaveOwner } = await import('@/lib/save-slot'); setSaveOwner('alex')

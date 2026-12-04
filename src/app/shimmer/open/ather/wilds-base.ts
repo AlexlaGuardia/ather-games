@@ -30,3 +30,12 @@ export const wildsEditsUrl = (name: WildsEditsName = wildsEditsName()): string =
 /** §A4 respawn rule: on the v2 map, a spot saved on the v1 land (its tile not in the v2 index, the sea, a block) sets the keeper down
  *  at Greg's stone instead. Flag off (v2 = false) = the spot, always. */
 export function v2Spot<T>(v2: boolean, spot: T, onLand: boolean, greg: T): T { return v2 && !onLand ? greg : spot }
+
+// ── M396 s2b (Alex 12-04: "FREE + RESET, nothing erased from saves"): the Wilds' NODE STATE is per map ─────────────────────────
+// v2 reuses the v1 tile names (w0_1 ...) for different land, so a v1 record keyed `<tile>:…` would land on some other v2 node.
+// On v2 these garden keys read and write their own copy (`<base>.ather2`): every v2 node starts fresh, and the v1 record stays
+// in the save byte for byte, still read on `?wilds1=1`. No migration, no delete. Each v2 copy is its own GARDEN_KEY_SPECS row.
+export const WILDS_STATE_KEYS = ['ather.nodes.v2', 'open.pruned.v1', 'open.gather.v1', 'open.mined.v1', 'open.loot.v1'] as const
+export const V2_STATE_SUFFIX = '.ather2'
+/** the storage base for a Wilds node-state key on this page's map (v1 = the base itself, v2 = `<base>.ather2`) */
+export const wildsStateKey = (base: string, search: string = here()): string => (ather2FromUrl(search) ? base + V2_STATE_SUFFIX : base)

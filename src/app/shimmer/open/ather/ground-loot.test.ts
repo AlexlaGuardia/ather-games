@@ -13,7 +13,7 @@ let quota = false
 g.window = g; g.addEventListener = bus.addEventListener.bind(bus); g.removeEventListener = bus.removeEventListener.bind(bus); g.dispatchEvent = bus.dispatchEvent.bind(bus)
 g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { if (quota) throw new Error('quota'); store.set(k, String(v)) }, removeItem: (k: string) => { store.delete(k) }, key: (i: number) => [...store.keys()][i] ?? null, get length() { return store.size } }
 g.setInterval = (() => 0) as unknown
-const KEY = 'u:alex:open.loot.v1'
+const KEY = 'u:alex:open.loot.v1.ather2'   // M396 s2b: the v2 Wilds (the default) keeps its own node state
 
 async function main() {
   const { setSaveOwner } = await import('@/lib/save-slot'); setSaveOwner('alex')

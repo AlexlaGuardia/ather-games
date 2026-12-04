@@ -75,6 +75,12 @@ export const GARDEN_KEY_SPECS: readonly { base: string; worldTied: boolean }[] =
   { base: 'open.gather.v1',           worldTied: false },  // M136: nodes part-worked (progress, roll, reset time), beside the two above
   { base: 'open.loot.v1',             worldTied: false },  // M141: what finished nodes dropped, still on the ground (ather/ground-loot.ts)
   { base: 'ather.nodes.v2',           worldTied: false },  // node spread state
+  // M396 s2b: the v2 Wilds' own copy of the five node-state keys (ather/wilds-base.ts wildsStateKey); the v1 rows above stay for ?wilds1=1
+  { base: 'ather.nodes.v2.ather2',    worldTied: false },
+  { base: 'open.pruned.v1.ather2',    worldTied: false },
+  { base: 'open.mined.v1.ather2',     worldTied: false },
+  { base: 'open.gather.v1.ather2',    worldTied: false },
+  { base: 'open.loot.v1.ather2',      worldTied: false },
   { base: 'ather.nodes.skew',         worldTied: false },
   { base: 'ather.spreadmap.v1',       worldTied: false },  // M70 s2: the spread map: which node areas the keeper has uncovered + when each was last tended (ather/spread-map.ts)
   { base: 'ather.infection.v1',       worldTied: false },  // M128 s1: the weekly settlement infections: held / saved / lost + clues told (ather/infection.ts)

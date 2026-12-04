@@ -22,7 +22,7 @@ g.localStorage = {
 const realSetInterval = setInterval
 g.setInterval = (() => 0) as unknown   // the 10 s regrow sweep would keep the process alive
 
-const SK = 'open.skills.v1', MK = 'open.mined.v1', CK = 'open.companion.v1'
+const SK = 'open.skills.v1', MK = 'open.mined.v1.ather2' /* M396 s2b: v2 (the default) */, CK = 'open.companion.v1'
 const A = (b: string) => `u:alex:${b}`, B = (b: string) => `u:bob:${b}`
 const skillsAt = (forestry: number, xp: number) => JSON.stringify([
   { id: 'farming', level: 1, xp: 0 }, { id: 'forestry', level: forestry, xp }, { id: 'prospecting', level: 1, xp: 20 },

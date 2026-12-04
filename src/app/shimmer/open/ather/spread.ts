@@ -7,6 +7,7 @@
 
 import { type WildsNode } from './nodes'
 import { gardenKey } from '@/lib/keeper-local'
+import { wildsStateKey } from './wilds-base'   // M396 s2b: v2 keeps its own node state (v1 record untouched)
 
 export interface SpreadState { v: 2; epoch: number; at: number; clean: string[] }
 
@@ -19,12 +20,12 @@ export const infectedIds = (s: SpreadState, nodes: WildsNode[]) => nodes.filter(
 
 const KEY = 'ather.nodes.v2', SKEW = 'ather.nodes.skew'
 /** this keeper's garden has a spread ledger saved (M121: no ledger and no map = a fresh save) */
-export function hasSpread(): boolean { try { return localStorage.getItem(gardenKey(KEY)) !== null } catch { return false } }
+export function hasSpread(): boolean { try { return localStorage.getItem(gardenKey(wildsStateKey(KEY))) !== null } catch { return false } }
 export function loadSpread(now: number): SpreadState {
-  try { const v = JSON.parse(localStorage.getItem(gardenKey(KEY)) ?? 'null'); if (v?.v === 2 && Array.isArray(v.clean)) return v } catch { /* private window */ }
+  try { const v = JSON.parse(localStorage.getItem(gardenKey(wildsStateKey(KEY))) ?? 'null'); if (v?.v === 2 && Array.isArray(v.clean)) return v } catch { /* private window */ }
   return freshSpread(now)
 }
-export function saveSpread(s: SpreadState) { try { localStorage.setItem(gardenKey(KEY), JSON.stringify(s)) } catch { /* private window */ } }
+export function saveSpread(s: SpreadState) { try { localStorage.setItem(gardenKey(wildsStateKey(KEY)), JSON.stringify(s)) } catch { /* private window */ } }
 /** Tuning only (`?tune=1`): extra ms added to the clock, so ] can skip game days. 0 in normal play. */
 export function loadSkew(): number { try { return Number(localStorage.getItem(gardenKey(SKEW))) || 0 } catch { return 0 } }
 export function saveSkew(ms: number) { try { localStorage.setItem(gardenKey(SKEW), String(ms)) } catch { /* private window */ } }

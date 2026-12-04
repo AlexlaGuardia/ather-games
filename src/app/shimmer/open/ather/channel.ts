@@ -10,6 +10,7 @@
 // Saved per garden (GARDEN_KEY_SPECS), beside open.pruned.v1 / open.mined.v1: a node is the plot's, every keeper of an account
 // sees the same trees, so a per-keeper record would let two keepers take two yields out of one cycle.
 import { gardenKey, keeperKey } from '@/lib/keeper-local'
+import { wildsStateKey } from './wilds-base'   // M396 s2b: v2 keeps its own node state (v1 record untouched)
 import { ownerSlot, type OwnerSlot } from '../shared/owner-store'
 import { isKeeperNode } from './keeper-nodes'
 import { manaNeed, type GatherDial } from './gather-dials'
@@ -25,7 +26,7 @@ const keyOf = (node: NodeKind, id: string) => `${node}:${id}`
 const KKEY = 'open.gladework.v1'
 interface Shelf { works: Record<string, Work>; slot: OwnerSlot; get(): string | null; put(s: string): void }
 const shelf = (keyOf: () => string, get: () => string | null, put: (s: string) => void): Shelf => { const h: Shelf = { works: {}, slot: ownerSlot(keyOf, () => { h.works = {} }), get, put }; return h }
-const garden = shelf(() => gardenKey(KEY), () => localStorage.getItem(gardenKey(KEY)), s => localStorage.setItem(gardenKey(KEY), s))
+const garden = shelf(() => gardenKey(wildsStateKey(KEY)), () => localStorage.getItem(gardenKey(wildsStateKey(KEY))), s => localStorage.setItem(gardenKey(wildsStateKey(KEY)), s))
 const keeper = shelf(() => keeperKey(KKEY), () => localStorage.getItem(keeperKey(KKEY)), s => localStorage.setItem(keeperKey(KKEY), s))
 const of = (id: string) => (isKeeperNode(id) ? keeper : garden)
 const valid = (w: unknown): w is Work => {

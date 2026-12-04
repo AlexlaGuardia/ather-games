@@ -27,6 +27,7 @@ import { CRYSTAL_DIAL, HIGH_GEM_DIAL, SEEP_DIAL, STONE_DIAL, METAL_DIAL, type Ga
 import { addOpenXp, type Zone } from './forestry'
 import { perkFires, passiveOf, perkLabel, GEM_DROP_CHANCE, GEM_ITEM } from '../shared/companion'
 import { gardenKey } from '@/lib/keeper-local'
+import { wildsStateKey } from './wilds-base'   // M396 s2b: v2 keeps its own node state (v1 record untouched)
 import { ownerSlot } from '../shared/owner-store'
 import { isKeeperNode, onKeeperNodes, setSpent, spentUntil, waitClock } from './keeper-nodes'   // M153 s1b
 import { withDewls } from './dewl'
@@ -198,16 +199,16 @@ const bump = () => { rev++; subs.forEach(f => f()) }
 export const subscribeProspecting = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 export const prospectingRev = () => rev
 // ★ LAZY + OWNER-AWARE (11-22, same defect as forestry.ts: an eager read at module evaluation read the anonymous garden).
-const minedSlot = ownerSlot(() => gardenKey(MINED_KEY), () => { mined = {}; bump() })
+const minedSlot = ownerSlot(() => gardenKey(wildsStateKey(MINED_KEY)), () => { mined = {}; bump() })
 function load(): void {
   if (!minedSlot.due()) return
   mined = {}
-  try { const m = JSON.parse(localStorage.getItem(gardenKey(MINED_KEY)) ?? 'null'); if (m && typeof m === 'object' && !Array.isArray(m)) mined = m } catch { /* fresh */ }
+  try { const m = JSON.parse(localStorage.getItem(gardenKey(wildsStateKey(MINED_KEY))) ?? 'null'); if (m && typeof m === 'object' && !Array.isArray(m)) mined = m } catch { /* fresh */ }
 }
 const save = (now = Date.now()) => {
   load()
   for (const k of Object.keys(mined)) if (mined[k] <= now) delete mined[k]
-  if (minedSlot.writable()) try { localStorage.setItem(gardenKey(MINED_KEY), JSON.stringify(mined)) } catch { /* private window */ }
+  if (minedSlot.writable()) try { localStorage.setItem(gardenKey(wildsStateKey(MINED_KEY)), JSON.stringify(mined)) } catch { /* private window */ }
 }
 onKeeperNodes(bump)
 if (typeof window !== 'undefined') {

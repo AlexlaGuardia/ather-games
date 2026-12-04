@@ -23,6 +23,7 @@ import { NODE_DEFS } from '../../world/resources'
 import { TREE_DIAL } from './gather-dials'
 import { createSkillSet, addSkillXP, skillSetToSave, skillSetFromSave, type SkillSet, type SkillId } from '../../engine/skills'
 import { keeperKey, gardenKey } from '@/lib/keeper-local'
+import { wildsStateKey } from './wilds-base'   // M396 s2b: v2 keeps its own node state (v1 record untouched)
 import { ownerSlot } from '../shared/owner-store'
 import { emitXp } from '../shared/xp-feed'
 import { isKeeperNode, onKeeperNodes, setSpent, spentUntil, waitClock } from './keeper-nodes'   // M153 s1b: a Glade node's record is the keeper's
@@ -77,7 +78,7 @@ export const forestryRev = () => rev
 //   slot as level 1 and the first prune wrote that over Alex's level 6). shared/owner-store.ts: read once the owner is known,
 //   re-read when the owner or the active keeper changes, write only to the slot the value came from.
 const skillSlot = ownerSlot(() => keeperKey(SKILL_KEY), () => { skills = createSkillSet(); bump() })
-const pruneSlot = ownerSlot(() => gardenKey(PRUNE_KEY), () => { pruned = {}; bump() })
+const pruneSlot = ownerSlot(() => gardenKey(wildsStateKey(PRUNE_KEY)), () => { pruned = {}; bump() })
 function load(): void {
   if (skillSlot.due()) {
     skills = createSkillSet()
@@ -85,7 +86,7 @@ function load(): void {
   }
   if (pruneSlot.due()) {
     pruned = {}
-    try { const p = JSON.parse(localStorage.getItem(gardenKey(PRUNE_KEY)) ?? 'null'); if (p && typeof p === 'object' && !Array.isArray(p)) pruned = p } catch { /* fresh */ }
+    try { const p = JSON.parse(localStorage.getItem(gardenKey(wildsStateKey(PRUNE_KEY))) ?? 'null'); if (p && typeof p === 'object' && !Array.isArray(p)) pruned = p } catch { /* fresh */ }
   }
 }
 onKeeperNodes(bump)
@@ -97,7 +98,7 @@ const save = (now = Date.now()) => {
   load()
   if (skillSlot.writable()) try { localStorage.setItem(keeperKey(SKILL_KEY), JSON.stringify(skillSetToSave(skills))) } catch { /* private window */ }
   for (const k of Object.keys(pruned)) if (pruned[k] <= now) delete pruned[k]   // the SAME clock prune used (a test's, or the real one)
-  if (pruneSlot.writable()) try { localStorage.setItem(gardenKey(PRUNE_KEY), JSON.stringify(pruned)) } catch { /* private window */ }
+  if (pruneSlot.writable()) try { localStorage.setItem(gardenKey(wildsStateKey(PRUNE_KEY)), JSON.stringify(pruned)) } catch { /* private window */ }
 }
 export const forestryLevel = () => { load(); return skills.forestry.level }
 /** Any open-world skill's level, and XP granted to it (saved with Forestry's: one open-world skill set). Rinning uses it. */

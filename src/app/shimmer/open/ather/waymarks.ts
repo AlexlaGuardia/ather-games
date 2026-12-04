@@ -161,11 +161,57 @@ export function parseWaymarks(raw: string | null): Waymark[] {
     return Array.isArray(v) ? v.filter(w => w && typeof w.id === 'string' && typeof w.tile === 'string' && typeof w.x === 'number' && typeof w.z === 'number') : []
   } catch { return [] }
 }
-export function loadWaymarks(): Waymark[] {
+/** Every stone in the ledger, stranded ones included (M396 s2b). */
+export function loadAllWaymarks(): Waymark[] {
   try { return parseWaymarks(localStorage.getItem(gardenKey(KEY))) } catch { return [] }
 }
+/** The keeper's stones on this map: the ledger less any stone stranded off it (M396 s2b). */
+export function loadWaymarks(): Waymark[] { return activeWaymarks(loadAllWaymarks()) }
+/** Writes the keeper's stones; a stranded stone the page never saw is written back where it stood, untouched (M396 s2b). */
 export function saveWaymarks(list: readonly Waymark[]): void {
-  try { localStorage.setItem(gardenKey(KEY), JSON.stringify(list)) } catch { /* private window: the session keeps them */ }
+  try { localStorage.setItem(gardenKey(KEY), JSON.stringify(strandedIds.size ? keepStranded(loadAllWaymarks(), list, strandedIds) : list)) } catch { /* private window: the session keeps them */ }
+}
+
+// ── M396 s2b (Alex 12-04: "FREE + RESET, nothing erased from saves"): STRANDED STONES ON THE v2 WILDS ────────────────────────────
+// A stone planted on the old map whose tile v2 does not have, or that stands in v2 water, is STRANDED on v2: it takes no slot
+// (canPlant's cap counts the page's list, which leaves it out), it is not drawn and no fold goes to it. Read time only: the record
+// stays in the ledger as it was, in its place, and `?wilds1=1` (where nothing is stranded) shows it again. A stone planted on v2
+// is a normal stone.
+let strandedIds: ReadonlySet<string> = new Set()
+/** The page names the stranded stones once it knows the v2 map (empty on ?wilds1=1, so nothing changes there). */
+export function setStranded(ids: Iterable<string>): void { strandedIds = new Set(ids) }
+export const activeWaymarks = (list: readonly Waymark[], stranded: ReadonlySet<string> = strandedIds): Waymark[] => list.filter(w => !stranded.has(w.id))
+/** The ledger to write: the stored order kept, each stranded stone as stored, each live stone as the page has it (a lifted
+ *  one gone), then the page's new stones. A page that changed nothing writes back the stored list exactly. */
+export function keepStranded(stored: readonly Waymark[], active: readonly Waymark[], stranded: ReadonlySet<string>): Waymark[] {
+  const live = new Map(active.map(w => [w.id, w])), out: Waymark[] = []
+  for (const w of stored) {
+    if (stranded.has(w.id)) { out.push(w); continue }
+    const a = live.get(w.id); if (a) { out.push(a); live.delete(w.id) }
+  }
+  return [...out, ...live.values()]
+}
+/** Which stones are stranded on a map: a tile the map does not have, or a point its biome grid calls water. `biomeOf(tile)`
+ *  answers a tile's biome sampler (null = unknown: the stone is kept, never stranded on a failed read). */
+export async function strandedOn(list: readonly Waymark[], hasTile: (tile: string) => boolean,
+  biomeOf: (tile: string) => Promise<((x: number, z: number) => number) | null>): Promise<Set<string>> {
+  const out = new Set<string>(), samplers = new Map<string, Promise<((x: number, z: number) => number) | null>>()
+  for (const w of list) {
+    if (w.id === GREG_WAYMARK.id) continue
+    if (!hasTile(w.tile)) { out.add(w.id); continue }
+    if (!samplers.has(w.tile)) samplers.set(w.tile, biomeOf(w.tile).catch(() => null))
+    const at = await samplers.get(w.tile)!
+    if (at && at(w.x, w.z) === BIOME.water) out.add(w.id)
+  }
+  return out
+}
+/** A tile's raw biome grid (wilds.ts layout: (nx-1) x (nz-1) cells of `cell` m, tile-local coords centred) as a sampler. */
+export function biomeSampler(meta: { cell: number; nx: number; nz: number; sizeX: number; sizeZ: number }, biomes: Uint8Array): (x: number, z: number) => number {
+  const hx = meta.sizeX / 2, hz = meta.sizeZ / 2
+  return (x, z) => {
+    const i = Math.min(meta.nx - 2, Math.max(0, Math.floor((x + hx) / meta.cell))), j = Math.min(meta.nz - 2, Math.max(0, Math.floor((z + hz) / meta.cell)))
+    return biomes[j * (meta.nx - 1) + i]
+  }
 }
 
 // ── world coordinates (for the continent map's Ather tab; hub reads these read-only) ──────────────────────────

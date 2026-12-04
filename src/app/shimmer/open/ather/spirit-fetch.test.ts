@@ -31,7 +31,7 @@ async function main() {
   /** M287: many drops at (nearly) one spot to beat a chance roll. dropLoot would STACK them into one (same item within 1.5 m), so
    *  they go straight into the save, as an old save or another tab would leave them */
   const many = (pre: string, count: number, at: (i: number) => Spot, item = 'goldwood_log', t = T0) => {
-    L.flushLoot(); const k = [...store.keys()].find(x => x.endsWith('open.loot.v1')) ?? 'u:alex:open.loot.v1', old = JSON.parse(store.get(k) ?? '{"drops":[]}').drops
+    L.flushLoot(); const k = [...store.keys()].find(x => x.endsWith('open.loot.v1.ather2')) ?? 'u:alex:open.loot.v1.ather2', old = JSON.parse(store.get(k) ?? '{"drops":[]}').drops
     store.set(k, JSON.stringify({ v: 1, drops: [...old, ...Array.from({ length: count }, (_, i) => ({ id: `tree:${pre}${i}:9:0`, item, n: 1, ...at(i), at: t }))] })); reload()
   }
   let hollow = false, fight = new Set<string>(), can = true, full = false, now = T0 + 5000, vSeen = 0

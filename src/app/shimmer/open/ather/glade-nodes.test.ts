@@ -81,7 +81,7 @@ async function main() {
 
   // ── the Wilds' own records do not move ────────────────────────────────────────────────────────────────────────
   F.pruneCommit('goldwood', 'first-wilds:7', now); const wc = C.beginWork('crystal', 'first-wilds:c9', () => ({ drops: [] }), 120_000, now); ok(wc.p === 0, 'a Wilds crystal is begun')
-  ok(!!get('open.pruned.v1')?.['first-wilds:7'] && !!get('open.gather.v1')?.['crystal:first-wilds:c9'] && Object.keys(get('open.gladespent.v1')).every((k: string) => k.startsWith('glade:')), 'the Wilds\' are the garden\'s still')
+  ok(!!get('open.pruned.v1.ather2')?.['first-wilds:7'] && !!get('open.gather.v1.ather2')?.['crystal:first-wilds:c9'] && Object.keys(get('open.gladespent.v1')).every((k: string) => k.startsWith('glade:')), 'the Wilds\' are the garden\'s still')
 
   // ── loot: by place, by keeper ─────────────────────────────────────────────────────────────────────────────────
   const spot = [{ x: 1, y: 2, z: 3 }, { x: 4, y: 2, z: 3 }, { x: 7, y: 2, z: 3 }]   // M287: 3 m apart, or the piles stack into one

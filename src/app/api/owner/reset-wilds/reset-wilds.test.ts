@@ -32,6 +32,7 @@ function check(label: string, ok: boolean, detail = '') {
 // ── the pure reset ───────────────────────────────────────────────────────────────────────────────────────────────────
 const WILDS = {
   'ather.nodes.v2': '{"v":2,"epoch":1,"at":5,"clean":["n1","n2"]}',
+  'ather.nodes.v2.ather2': '{"v":2,"epoch":1,"at":6,"clean":["w0_1:1,1"]}',   // M396 s2b: the v2 Wilds' own ledger
   'ather.nodes.skew': '86400000',
   'ather.spreadmap.v1': '{"v":1,"seen":{"a":1},"first":true,"grey":{"a":2},"rule":{"seed":9,"day":3,"since":1}}',
   'ather.infection.v1': '{"v":1,"season":4,"next":null,"active":{"id":"s1","at":1,"online":0,"clue":1,"sent":[]},"saved":[],"lost":["s2"],"told":1,"assigned":1}',
@@ -100,7 +101,7 @@ async function main() {
 
   // dry run writes nothing
   const dry = await ownerReq({ username: 'testwilds_a', dry: true }), dj = await dry.json()
-  check('dry run lists the five keys', dry.status === 200 && dj.removed.length === 5 && dj.dry === true, JSON.stringify(dj))
+  check('dry run lists the Wilds keys (M396 s2b: + the v2 ledger)', dry.status === 200 && dj.removed.length === WILDS_KEYS.length && dj.dry === true, JSON.stringify(dj))
   check('dry run wrote nothing', getOpenSave(a.user_id)!.rev === 1)
 
   // the reset, with A's page OPEN on device dA holding rev 1 and the lease

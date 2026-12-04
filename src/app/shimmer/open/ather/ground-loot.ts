@@ -14,6 +14,7 @@
 //   inside that window is not seen, outside it every change still reads the save first).
 // Garden-tied like the node work (GARDEN_KEY_SPECS; the Glade's: keeper-tied): never networked, a party mate has their own. Pure; the look = ground-loot-view.tsx.
 import { gardenKey, keeperKey } from '@/lib/keeper-local'
+import { wildsStateKey } from './wilds-base'   // M396 s2b: v2 keeps its own node state (v1 record untouched)
 import { ownerSlot, type OwnerSlot } from '../shared/owner-store'
 import { KEEPER_NODE, isKeeperNode } from './keeper-nodes'
 import type { NodeKind, Stack } from './channel'
@@ -54,10 +55,10 @@ const shelf = (keyOf: () => string, get: () => string | null, mine: (id: string)
 }
 /** a drop's id is <node>:<node id>:... */
 const keepers = (id: string) => id.startsWith(`tree:${KEEPER_NODE}`) || id.startsWith(`crystal:${KEEPER_NODE}`)
-const wildsLoot = shelf(() => gardenKey(KEY), () => localStorage.getItem(gardenKey(KEY)), id => !keepers(id))
+const wildsLoot = shelf(() => gardenKey(wildsStateKey(KEY)), () => localStorage.getItem(gardenKey(wildsStateKey(KEY))), id => !keepers(id))
 const gladeLoot = shelf(() => keeperKey(KKEY), () => localStorage.getItem(keeperKey(KKEY)), keepers)
 /** where a pending write lands: the gardenKey()/keeperKey() it was read from (h.pk), even if the keeper changed since */
-function lootSlotKey(h: Shelf): string { return h.pk ?? (h === gladeLoot ? keeperKey(KKEY) : gardenKey(KEY)) }
+function lootSlotKey(h: Shelf): string { return h.pk ?? (h === gladeLoot ? keeperKey(KKEY) : gardenKey(wildsStateKey(KEY))) }
 function flush(h: Shelf): void {
   if (h.timer) { clearTimeout(h.timer); h.timer = null }
   if (h.pk === null) return

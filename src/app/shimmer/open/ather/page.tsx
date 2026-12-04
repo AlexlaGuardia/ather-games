@@ -233,7 +233,7 @@ import { guestInfection, guestMap } from './guest-wilds'   // M156 s2
 import { useGuestWilds } from './use-guest-wilds'
 import { builtFolkSpots } from './settlement-lots'
 import { live as liveSolids } from './dynamic-solids'
-import { canPlant, plant, lift, loadWaymarks, saveWaymarks, groundOf, canTravel, isLit, lastLit, WAY_TEXT, besideStone, plantSpot, GREG_WAYMARK, MAX_WAYMARKS, type Waymark, type PlantVerdict } from './waymarks'
+import { canPlant, plant, lift, loadWaymarks, loadAllWaymarks, saveWaymarks, setStranded, activeWaymarks, strandedOn, biomeSampler, groundOf, canTravel, isLit, lastLit, WAY_TEXT, besideStone, plantSpot, GREG_WAYMARK, MAX_WAYMARKS, type Waymark, type PlantVerdict } from './waymarks'
 import { loadFog, saveFog, reveal, type Fog } from './explored'
 import { WildsSpirits, useSpiritFight } from './wilds-spirits'   // M127 s1
 import { useShareTrio, RemoteSpirits } from './remote-spirits'   // M259 s1: every keeper's spirits on everyone's screen
@@ -526,6 +526,18 @@ function AtherSliceGame() {
   const clock = () => Date.now() + skew.current
 
   useEffect(() => { setWaymarks(loadWaymarks()); setGarden(loadGarden()); setFog(loadFog()); skew.current = loadSkew(); setTuneAsk(tuneAsked(location.search)) }, [])
+  // M396 s2b (Alex 12-04 FREE + RESET): on the v2 Wilds a stone from the old map on a tile v2 lacks, or in v2 water, is stranded:
+  // no slot, not drawn, no fold to it. Read time only (waymarks.ts setStranded); the ledger keeps it as stored for ?wilds1=1.
+  useEffect(() => {
+    if (!ww || !ather2FromUrl(location.search)) return
+    let live = true
+    const base = wildsBase()
+    strandedOn(loadAllWaymarks(), n => ww.byName.has(n), async n => {
+      const [m, b] = await Promise.all([fetch(`${base}/${n}.json`).then(r => (r.ok ? r.json() : null)), fetch(`${base}/${n}.biome`).then(r => (r.ok ? r.arrayBuffer() : null))])
+      return m && b ? biomeSampler(m, new Uint8Array(b)) : null
+    }).then(ids => { if (!live || !ids.size) return; setStranded(ids); setWaymarks(cur => activeWaymarks(cur, ids)) })
+    return () => { live = false }
+  }, [ww])
   // the Hallway's city doors: the ones the keeper has unlocked by visiting (hub's continent/pitstops.ts)
   useEffect(() => {
     fetch('/open/continent.json').then(r => r.json()).then(m => setPitstops(pitstopsUnlocked(m.places as PlaceLike[])))
