@@ -34,7 +34,9 @@ ok(Math.abs(back.x - 3) < 1e-9 && Math.abs(back.z + 7) < 1e-9, 'the square frame
 const front = toWorld(ATTENDANT_X[1], COUNTER.z + 1.2), behind = toWorld(ATTENDANT_X[1], COUNTER.z - 2), far = toWorld(0, 12)
 ok(attendantAt(front.x, front.z) === 1, 'a keeper in front of the middle attendant speaks to them')
 ok(attendantAt(behind.x, behind.z) === -1 && attendantAt(far.x, far.z) === -1, 'not from behind the counter, not from across the square')
-ok(attendantSpots().length === 3 && onLingston(LINGSTON.x, LINGSTON.z) && !onLingston(LINGSTON.x + 80, LINGSTON.z), 'three attendants; the square names itself')
+// M383 s1 (282eb759, 12-03): Lingston is the ATC's 300 m square and BENJI keeps the counter (spot 3); M385 s5 (7e09257d): WEND is spot 4.
+// Still three Moglin attendants; the counter has 5 spots; 80 m off is now inside the square, 250 m off is not
+ok(ATTENDANT_X.length === 3 && attendantSpots().length === 5 && attendantSpots().map(a => a.i).join() === '0,1,2,3,4' && onLingston(LINGSTON.x, LINGSTON.z) && onLingston(LINGSTON.x + 80, LINGSTON.z) && !onLingston(LINGSTON.x + 250, LINGSTON.z) && !onLingston(LINGSTON.x, LINGSTON.z - 250), 'three attendants + Benji + Wend at the counter; the square names itself')
 
 // ── the book ──
 const path = join(tmpdir(), `exchange-${process.pid}.db`)
