@@ -17,6 +17,7 @@ import { SPIRIT_ART } from './spirit-art'
 import { SPECIES_NAMES } from '../spirits/spirit'
 import { stage3Source } from './spirit-art-source'
 import sharp from 'sharp'
+import { createHash } from 'node:crypto'
 
 const ATHERNYX = '/root/athernyx'
 const PUBLIC = join(process.cwd(), 'public')
@@ -73,7 +74,12 @@ ok(extra.length === 0, `${extra.length} portrait(s) name a form no ledger locks 
 // tell apart.
 for (const [key, path] of Object.entries(SPIRIT_ART)) {
   ok(path.startsWith('/spirits/grimoire/'), `${key} points outside the grimoire art dir: ${path}`)
-  ok(existsSync(join(PUBLIC, path)), `${key}: ${path} is referenced but not in public/ — regenerate`)
+  const [file, query] = path.split('?')
+  ok(existsSync(join(PUBLIC, file)), `${key}: ${path} is referenced but not in public/ — regenerate`)
+  // ★ M415: /spirits is served immutable for a year, so the url must change when the picture does.
+  const v = /^v=([0-9a-f]{10})$/.exec(query ?? '')?.[1]
+  ok(!!v && existsSync(join(PUBLIC, file)) && createHash('sha256').update(readFileSync(join(PUBLIC, file))).digest('hex').startsWith(v),
+     `${key}: ${path} does not carry the file's content hash — a repainted tile would stay stale behind the immutable cache`)
 }
 
 // ── 4. ⚠ THE LICENSING BOUNDARY, ASSERTED STRUCTURALLY ────────────────────────────────────────
@@ -148,7 +154,7 @@ async function portraitPixels(): Promise<void> {
   for (const l of portraitRows) {
     const c = speciesOf(l.spirit); if (!c) continue
     const key = `${c}:${l.element}:${l.branch}`
-    const shipped = SPIRIT_ART[key] && join(PUBLIC, SPIRIT_ART[key])
+    const shipped = SPIRIT_ART[key] && join(PUBLIC, SPIRIT_ART[key].split('?')[0])
     const src = stage3Source(l, ATHERNYX, process.cwd())
     if (!shipped || !existsSync(shipped) || !existsSync(src)) { fails.push(`${l.name}: cannot compare, shipped or source missing`); continue }
     // Same pipeline as the generator, then decode both: equal raw pixels = this tile came from that file.
