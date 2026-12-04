@@ -1,8 +1,8 @@
 // lark 12-04d wire (sprites, 12-04): the batch (athernyx 2b4c9d3, UNSIGNED, built on MAIN) in the Ather game.
 //   A. Part B: an awakened form page #001-040 shows ITS 12-04d Seen line (Vulnarok #001, word for word); an awakened form
 //      past #040 (Lumixok, #045) keeps the pending line; 0 page errors. NON-OWNER, throwaway context, garden only (edesk-safe).
-//   B. --owner (box only, needs OWNER_KEY): the owner Options > Dev > Reset Wilds DRY RUN on test keeper dummy_ash (in a
-//      cluster) shows the 12-04d A4 line '<n> parts to reset, and the cluster'. A real (non-dry) reset is blocked in-page.
+//   B. --owner (needs OWNER_KEY: this box or the EliteDesk owner.env): the owner Options > Dev > Reset Wilds DRY RUN on test keeper dummy_fern (in a
+//      cluster; --keeper) shows the 12-04d A4 line '<n> parts to reset, and the cluster'. A real (non-dry) reset is blocked in-page.
 //   npx tsx scripts/lark-1204d-wire-check.mts [--url https://ather.games] [--owner] [--out docs/looks/lark-1204d-2026-12-04]
 import puppeteer, { type Page, type Browser } from 'puppeteer-core'
 import { dismissStartCard } from './lib/start-card.mts'
@@ -12,7 +12,7 @@ import { aimAt } from './lib/aim.mts'
 import { AWAKENED_SEEN, FORM_PAGE_UI } from '../src/app/shimmer/open/ather/grimoire-form-pages'
 import { RESET_WILDS_TEXT } from '../src/app/shimmer/open/reset-wilds-text'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/lark-1204d-2026-12-04'), OWNER = process.argv.includes('--owner')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/lark-1204d-2026-12-04'), OWNER = process.argv.includes('--owner'), KEEPER = flag('--keeper', 'dummy_fern')
 const OWNER_KEY = process.env.OWNER_KEY
 if (OWNER && !OWNER_KEY) { console.log('FAIL --owner needs OWNER_KEY'); process.exit(1) }
 mkdirSync(out, { recursive: true })
@@ -90,7 +90,7 @@ async function partOwner() {
   const tab = await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(e => e.textContent?.trim() === 'Dev'); if (!b) return false; (b as HTMLElement).click(); return true })
   await sleep(800)
   ok(tab, `B the owner Options shows a Dev tab (owner ${await p.evaluate(() => fetch('/api/owner').then(r => r.json()).then(j => j.owner).catch(() => '?'))}, tabs: ${await p.evaluate(() => [...document.querySelectorAll('button')].map(b => b.textContent?.trim()).filter(t => t && t.length < 12).slice(0, 12).join('|'))})`)
-  await click(p, '[data-reset-wilds-name]'); await p.keyboard.type('dummy_ash'); await sleep(300)
+  await click(p, '[data-reset-wilds-name]'); await p.keyboard.type(KEEPER); await sleep(300)
   const row = await p.evaluate(() => { const r = document.querySelector('[data-owner-tool="reset-wilds"] button, [data-owner-tool="reset-wilds"] [role="button"]') as HTMLElement | null; if (!r) return false; r.click(); return true })
   let said = ''
   for (let k = 0; k < 20; k++) { await sleep(500); said = await p.evaluate(() => document.querySelector('[data-owner-tool="reset-wilds"]')?.textContent ?? ''); if (/parts to reset|nothing to reset|failed|error/i.test(said)) break }
