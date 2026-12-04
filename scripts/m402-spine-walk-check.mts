@@ -262,9 +262,9 @@ try {
   let near = false
   for (let i = 0; i < 6 && !near; i++) { await p.evaluate((x: number, z: number) => (window as any).__drive.footTp(x + 2, z, 0), gate.x, gate.z); near = await poll(() => p.evaluate(() => (window as any).__spineGate.near() === true), 8000) }
   ok(near, 'act 4: standing in the Rune Hold gate (in reach)')
-  ok(await poll(async () => (await text()).includes(`E · ${GATE_PROMPT}`), 6000), `the prompt "E · ${GATE_PROMPT}"`)
+  ok(await poll(async () => (await p.evaluate(() => document.body.textContent ?? '')).includes(`E · ${GATE_PROMPT}`), 6000), `the prompt "E · ${GATE_PROMPT}"`)
   await sleep(10000)
-  ok((await text()).includes(`E · ${GATE_PROMPT}`), 'S8 SEAM: the gate prompt is still up 10 s later while the keeper stands in the gate (was an 8 s caption)')
+  ok((await p.evaluate(() => document.body.textContent ?? '')).includes(`E · ${GATE_PROMPT}`), 'S8 SEAM: the gate prompt is still up 10 s later while the keeper stands in the gate (was an 8 s caption)')
   await dismissStartCard(p).catch(() => false); await sleep(800); await shot('d-act4-gate-prompt.png')
   await p.keyboard.press('KeyE')
   ok(await poll(async () => /\/shimmer\/open\/ather/.test(p.url()), 60000), `E: through the gate to the Ather page (${p.url()})`)

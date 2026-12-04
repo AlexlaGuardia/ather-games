@@ -6,6 +6,7 @@
 //     MAIN: Take care. -> T13 (+ scene), split=main, the marker on his garden gate; a re-talk = the bark. Then the save is put back to
 //     the split and reloaded: What is this place? -> T14 (+ scene) -> stay > Lead on. -> greg.t4.hub.open -> Spirits? -> the live
 //     Beat 1 (greg.b1.spirits.1); split=tour, the welcome heard.
+// (s8 12-04: the gate prompt is now the continent's E-prompt row, a caps 'verb' plate: innerText is upper-cased, so read textContent)
 // (B) NO flag: born in the Glade, Greg opens on his live welcome (no T11).
 //   npx tsx scripts/m402-s4-gate-check.mts [--url https://ather.games] [--out docs/looks/m402-s4-2026-12-04]
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -70,7 +71,7 @@ try {
   let near = false
   for (let i = 0; i < 6 && !near; i++) { await p.evaluate((x: number, z: number) => (window as any).__drive.footTp(x + 2, z, 0), gate.x, gate.z); near = await poll(() => p.evaluate(() => (window as any).__spineGate.near() === true), 8000) }
   ok(near, 'standing in the gate: in reach')
-  ok(await poll(async () => (await text()).includes(`E · ${GATE_PROMPT}`), 6000), `the prompt "E · ${GATE_PROMPT}"`)
+  ok(await poll(async () => (await p.evaluate(() => document.body.textContent ?? '')).includes(`E · ${GATE_PROMPT}`), 6000), `the prompt "E · ${GATE_PROMPT}"`)
   await sleep(1200); await shot('a-rune-gate.png')
   await p.keyboard.press('KeyE')
   ok(await poll(async () => /\/shimmer\/open\/ather/.test(p.url()), 60000), `E: through the gate to the Ather page (${p.url()})`)
