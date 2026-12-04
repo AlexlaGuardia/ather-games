@@ -383,3 +383,4 @@
 - 12-04 10:40 Alex: each arcade game becomes a cabinet the player can purchase or win in Ather -> arcade work counts as Ather work (M416 note)
 - 12-04 10:44 Alex: M134 looks good; milestones in Mining and Forestry that improve edge durability -> M417
 - 12-04 10:51 Alex: Mana'nana on phone, bigger grid so the orbs don't look so small -> M416 #13 (s2)
+- 12-04 11:1x Alex (via Magii #22639): each spirit should have a bond meter that fills up, for a spirit's info panel, not the grimoire -> M418
