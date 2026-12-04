@@ -66,7 +66,9 @@ ok(makeClipOffsets('spirit:none', ['idle'], () => undefined, CL) === null, 'noth
 // wiring: both glb model paths call the layer round their mixer
 const here = (f: string) => readFileSync(join(__dirname, f), 'utf-8')
 const body = here('../ather/spirit-rig-body.ts'), mm = here('manamal-model.tsx'), sm = here('../ather/spirit-model.tsx')
-ok(/off\?\.before\(\)\n\s*mixer\.update\(dt\)\n\s*nq\.copy[^\n]*\n\s*off\?\.after\(actList\)/.test(body), 'spirit-rig-body: before -> mixer.update -> (neck kept) -> after')
+// M314 s2 (035b61a3, 11-30): the idle-variant pick (a wrap = next idle loop) now sits between the neck copy and after(), and after() gets the action list
+// with the playing variant standing in for idle: allow up to 4 lines there, the order and the actList hand-off still pinned
+ok(/off\?\.before\(\)\n\s*mixer\.update\(dt\)\n\s*nq\.copy[^\n]*\n(?:[^\n]*\n){0,4}\s*off\?\.after\((?:iv < 0 \? )?actList/.test(body), 'spirit-rig-body: before -> mixer.update -> (neck kept) -> after')
 ok(/off\?\.before\(\); mixer\.update\([^)]*\)\); off\?\.after\(actList\)/.test(mm), 'manamal-model: before -> mixer.update -> after')
 ok(/makeClipOffsets\(glbRig\('manamal', spec\.url\)/.test(mm), 'manamal-model: offsets resolved once in its useMemo by its glb rig name')
 ok(/look\.glow\?\.part, glbRig\('spirit', look\.url\)\)/.test(sm), 'spirit-model: passes her glb rig name to the body')
