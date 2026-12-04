@@ -4,26 +4,62 @@
 // The arrival the game was missing; keeps gameplay one tap away, not in-your-face.
 
 import { LABELS } from './lib/feel'
-import { SpeakerIcon } from './icons'
+import { PIECES, orbBackground } from './pieces'
+import { RuneMark } from './runes'
+import { SpecialMark, SPECIAL_CSS, type SpecialIcon } from './specials'
+
+// M416 s4 #9: an idle orb cluster above the title (the game's own orbs, two of them charged
+// specials), each bobbing on its own beat. CSS only; holds still under prefers-reduced-motion.
+// [piece index, size px, x offset px, y offset px, bob delay s, special?]
+const CLUSTER: [number, number, number, number, number, SpecialIcon | null][] = [
+  [2, 46, -112, 22, 0.0, null],
+  [0, 58, -60, -6, 0.6, 'surge'],
+  [5, 50, 0, 18, 1.3, null],
+  [1, 62, 58, -10, 0.3, 'star'],
+  [4, 44, 112, 20, 0.9, null],
+  [3, 38, -20, -40, 1.7, null],
+]
+const HOME_CSS = `
+@keyframes manana-orb-bob { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-7px) } }
+.manana-orb-bob{ animation:manana-orb-bob 3.2s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce){ .manana-orb-bob{ animation:none } }
+${SPECIAL_CSS}`
+
+function OrbCluster() {
+  return (
+    <div data-home-orbs aria-hidden className="pointer-events-none relative mb-6 h-[96px] w-[300px]">
+      {CLUSTER.map(([pi, size, x, y, delay, special], n) => {
+        const p = PIECES[pi]
+        return (
+          <span key={n} className="manana-orb-bob absolute" style={{ left: `calc(50% + ${x - size / 2}px)`, top: 30 + y, width: size, height: size, animationDelay: `${delay}s` }}>
+            <span data-orb className="absolute inset-0 flex items-center justify-center rounded-full"
+              style={{ background: orbBackground(p), boxShadow: `inset 0 -3px 6px ${p.edge}88, 0 0 ${special ? 14 : 8}px ${p.light}${special ? 'cc' : '55'}, 0 4px 10px rgba(0,0,0,.45)` }}>
+              <span className="absolute rounded-full" style={{ top: '14%', left: '20%', width: '32%', height: '24%', background: 'rgba(255,255,255,0.55)', filter: 'blur(2px)' }} />
+              {special && <SpecialMark icon={special} light={p.light} ink={p.mark} />}
+              <span className="relative flex"><RuneMark rune={p.rune} color={p.mark} size={Math.round(size * 0.42)} /></span>
+            </span>
+          </span>
+        )
+      })}
+    </div>
+  )
+}
 
 interface HomeProps {
   best: number
   dailyBest: number
-  muted: boolean
   onStory: () => void
   onEndless: () => void
   onDaily: () => void
-  onToggleMute: () => void
 }
 
-export default function Home({ best, dailyBest, muted, onStory, onEndless, onDaily, onToggleMute }: HomeProps) {
+export default function Home({ best, dailyBest, onStory, onEndless, onDaily }: HomeProps) {
   return (
     <div className="relative flex h-full w-full flex-col items-center justify-center px-6"
       style={{ background: 'radial-gradient(130% 100% at 50% 15%,#33224a 0%,#1c1430 55%,#120c1c 100%)', color: '#f4ecdf' }}>
-      <button onClick={onToggleMute} aria-label={muted ? 'Unmute' : 'Mute'}
-        className="absolute right-[4.5rem] top-4 rounded-lg border border-white/12 bg-white/5 px-3 py-1.5 text-sm active:scale-95">
-        <SpeakerIcon muted={muted} size={16} />
-      </button>
+      {/* no home mute (M416 s4 #9): SiteNav carries sound; the old button sat under its MENU */}
+      <style>{HOME_CSS}</style>
+      <OrbCluster />
 
       <div className="mb-1 text-4xl font-black tracking-wide" style={{ textShadow: '0 0 20px rgba(255,176,32,.4)' }}>Mana&apos;nana</div>
       <div className="mb-10 text-xs uppercase tracking-[0.3em] text-amber-200/50">match the ather</div>

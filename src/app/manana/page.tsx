@@ -21,7 +21,10 @@ import { music } from './lib/music'
 import Home from './Home'
 import Roadmap from './Roadmap'
 import AtherBackdrop from './AtherBackdrop'
-import { RuneMark, type RuneId } from './runes'
+import { RuneMark } from './runes'
+import { PIECES, orbBackground } from './pieces'
+import { SpecialMark, iconOfKind, SPECIAL_CSS } from './specials'
+import { showcaseSpecials, wantsSpecialsShowcase } from './lib/look'
 import { LEVELS, levelAt, trackStep, goalMet, goalProgress, goalLabel } from './lib/quests'
 import { START_MOVES, MOVES_PER_MILESTONE, milestoneTarget, findMove, hintsOn, HINT_IDLE_MS, popupSize, LABELS, emptyRunStats, addMove, fromBest, keyAction, type RunStats } from './lib/feel'
 import { SpeakerIcon } from './icons'
@@ -36,19 +39,7 @@ const QUEST_BEST_KEY = 'manana.quest.best' // { [level id]: best score } (Story 
 const loadQuestBest = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(QUEST_BEST_KEY) ?? '{}') ?? {} } catch { return {} } }
 const saveQuestBest = (id: number, v: number) => { const m = loadQuestBest(); if (v > (m[id] ?? 0)) { m[id] = v; localStorage.setItem(QUEST_BEST_KEY, JSON.stringify(m)) } }
 
-// The six orbs map to canon: the 4 elements (Mana/Storm/Earth/Water) + Ather
-// (the raw substance) + Love. Colours unchanged; `rune` picks the mark, `mark`
-// is its colour (light on dark orbs, ink on the pale Ather orb). Order is fixed —
-// the index is the board's colour id, so renames must stay in place.
-type Piece = { name: string; base: string; light: string; edge: string; rune: RuneId; mark: string }
-const PIECES: Piece[] = [
-  { name: 'Storm', base: '#f0a526', light: '#ffd884', edge: '#9c6510', rune: 'storm', mark: 'rgba(255,255,255,0.9)' },
-  { name: 'Water', base: '#37a3e6', light: '#a6d8f7', edge: '#1d5f8e', rune: 'water', mark: 'rgba(255,255,255,0.92)' },
-  { name: 'Mana', base: '#9b5ad2', light: '#d8b3f2', edge: '#5e3088', rune: 'mana', mark: 'rgba(255,255,255,0.92)' },
-  { name: 'Earth', base: '#48b56f', light: '#a4e7bb', edge: '#236e3f', rune: 'earth', mark: 'rgba(255,255,255,0.9)' },
-  { name: 'Love', base: '#e8554e', light: '#f9a8a2', edge: '#9c2f2a', rune: 'love', mark: 'rgba(255,255,255,0.92)' },
-  { name: 'Ather', base: '#c9d2e6', light: '#ffffff', edge: '#7e879b', rune: 'ather', mark: 'rgba(64,68,92,0.9)' },
-]
+// the six orbs (canon element runes) live in ./pieces since M416 s4 (the home orb cluster draws them too)
 
 // board padding + gap (px). Phone portrait trims both so the orbs fill the width (M416 #13).
 const boardGeom = (compact: boolean) => (compact ? { pad: 6, gap: 4 } : { pad: 10, gap: 6 })
@@ -215,6 +206,7 @@ export default function MananaPage() {
 
   const boardWrapRef = useRef<HTMLDivElement>(null)
   const boardRef = useRef<Cell[]>([])
+  const showcaseRef = useRef(false) // this Endless run opened with ?look=specials: no best saved
   const movesRef = useRef(START_MOVES)
   const scoreRef = useRef(0)
   const milestonesRef = useRef(0)
@@ -230,7 +222,11 @@ export default function MananaPage() {
   const newGame = () => {
     // daily = the same board + luck sequence for everyone today; endless = random.
     rngRef.current = mulberry32(modeRef.current === 'daily' ? dailySeed() : ((Date.now() & 0xffffffff) >>> 0))
-    apply(seedPuffs(reshuffle(rngRef.current), rngRef.current, PUFF_SEED))
+    const b0 = seedPuffs(reshuffle(rngRef.current), rngRef.current, PUFF_SEED)
+    // ?look=specials (Endless only): one of each special on the opening board, for look checks/shots;
+    // that run never saves a best (M416 s4)
+    showcaseRef.current = modeRef.current === 'endless' && wantsSpecialsShowcase(window.location.search)
+    apply(showcaseRef.current ? showcaseSpecials(b0) : b0)
     setShared(false)
     scoreRef.current = 0
     setScore(0)
@@ -377,7 +373,7 @@ export default function MananaPage() {
       setDailyBest(saveDailyBest('manana', scoreRef.current))
     } else if (modeRef.current === 'quests') {
       saveQuestBest(levelAt(levelRef.current).id, scoreRef.current); setQuestBest(loadQuestBest())
-    } else if (modeRef.current === 'endless' && scoreRef.current > best) {
+    } else if (modeRef.current === 'endless' && !showcaseRef.current && scoreRef.current > best) {
       setBest(scoreRef.current)
       localStorage.setItem('manana.best', String(scoreRef.current))
     }
@@ -759,8 +755,8 @@ export default function MananaPage() {
       <style>{VIEW_ANIM}</style>
       <SiteNav gameId="manana" wall={1} soundOn={!muted} onToggleSound={toggleMute} />
       <div style={{ height: '100svh', animation: 'manana-viewin .3s ease-out' }}>
-        <Home best={best} dailyBest={dailyBest} muted={muted}
-          onStory={openStory} onEndless={() => startCasual('endless')} onDaily={() => startCasual('daily')} onToggleMute={toggleMute} />
+        <Home best={best} dailyBest={dailyBest}
+          onStory={openStory} onEndless={() => startCasual('endless')} onDaily={() => startCasual('daily')} />
       </div>
     </div>
   )
@@ -920,7 +916,8 @@ export default function MananaPage() {
               const isSel = selected === i
               const isHint = !!hint && (hint[0] === i || hint[1] === i)
               const k = cell.kind
-              const bg = k === 'prism' ? RAINBOW : `radial-gradient(circle at 32% 28%, ${p.light}, ${p.base} 58%, ${p.edge})`
+              const bg = k === 'prism' ? RAINBOW : orbBackground(p)
+              const icon = iconOfKind(k)
               return (
                 <button
                   key={i}
@@ -946,13 +943,9 @@ export default function MananaPage() {
                     } as React.CSSProperties}
                   >
                     <span className="absolute rounded-full" style={{ top: '14%', left: '20%', width: '32%', height: '24%', background: 'rgba(255,255,255,0.55)', filter: 'blur(2px)' }} />
-                    {/* special markings */}
-                    {k === 'surgeH' && <span className="absolute left-[6%] right-[6%] top-1/2 -translate-y-1/2 h-[26%] rounded-full bg-white/70" />}
-                    {k === 'surgeV' && <span className="absolute top-[6%] bottom-[6%] left-1/2 -translate-x-1/2 w-[26%] rounded-full bg-white/70" />}
-                    {k === 'star' && <span className="relative text-white text-[16px] sm:text-[20px] leading-none drop-shadow-[0_0_4px_white]">✦</span>}
-                    {k === 'prism' && <span className="absolute inset-[34%] rounded-full bg-white/85" />}
-                    {k === 'burst' && <span className="absolute inset-[30%] rounded-[4px] bg-white/85 rotate-45" />}
-                    {k === 'none' && <RuneMark rune={p.rune} color={p.mark} />}
+                    {/* special = a living mark (M416 s4 #6) UNDER the colour rune, so the colour still reads */}
+                    {icon && <SpecialMark icon={icon} vertical={k === 'surgeV'} light={k === 'prism' ? '#ffffff' : p.light} ink={k === 'prism' ? '#ffffff' : p.mark} />}
+                    <span data-rune={p.rune} className="relative flex items-center justify-center"><RuneMark rune={p.rune} color={k === 'prism' ? 'rgba(255,255,255,0.95)' : p.mark} /></span>
                     {/* collar — a gold band locking the orb (canon: free the spirit) */}
                     {isCollared(cell) && (
                       <>
@@ -1081,9 +1074,7 @@ export default function MananaPage() {
         {LABELS.legend.map((it) => (
           <li key={it.text} className="flex items-center gap-3">
             <span className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full" style={{ background: 'radial-gradient(circle at 35% 30%,#ffe6a8,#c9892c)' }}>
-              {it.icon === 'surge' && <span className="absolute left-[14%] right-[14%] top-1/2 -translate-y-1/2 h-[26%] rounded-full bg-white/80" />}
-              {it.icon === 'prism' && <span className="absolute inset-[32%] rounded-full bg-white/85" />}
-              {it.icon === 'star' && <span className="text-white text-[13px] leading-none drop-shadow-[0_0_4px_white]">✦</span>}
+              {(it.icon === 'surge' || it.icon === 'prism' || it.icon === 'star') && <SpecialMark icon={it.icon} light="#ffe6a8" />}
               {it.icon === 'drag' && <span className="text-[#5a3d10] text-[13px] font-black leading-none">⇄</span>}
               {it.icon === 'combo' && <span className="text-[#5a3d10] text-[12px] font-black leading-none">++</span>}
             </span>
@@ -1109,6 +1100,7 @@ export default function MananaPage() {
         .manana-gem{ transition: transform .12s ease, box-shadow .12s ease; animation: manana-drop .18s ease; }
         .manana-pop{ animation: manana-pop .24s ease var(--pd,0s) forwards !important; }
         .manana-charged{ animation: manana-charged 1.1s ease-in-out infinite; }
+        ${SPECIAL_CSS}
         /* desktop hover lift (M416 s5 #8): only on a live board, only while a MOUSE is the pointer
            (data-mouse, from pointerType; a touch tap never leaves a sticky lift) */
         [data-live][data-mouse] > button:hover > .manana-gem:not(.manana-pop){ transform: translateY(-3px) scale(1.07); filter: brightness(1.12); }
