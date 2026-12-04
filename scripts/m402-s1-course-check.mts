@@ -70,7 +70,7 @@ try {
     await p.keyboard.press('KeyE')
     return poll(async () => until.test(await text()), 8000)
   }
-  const click = (label: string) => p.evaluate((l: string) => { const b = [...document.querySelectorAll('button')].find(e => (e as HTMLElement).innerText.trim() === l) as HTMLElement | undefined; b?.click(); return !!b }, label)
+  const click = (label: string) => p.evaluate((l: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => (e as HTMLElement).innerText.replace(/^\s*›?\s*/, '').trim() === l) as HTMLElement | undefined; b?.click(); return !!b }, label)
   const through = async (last: string, n: number, shot?: string) => { for (let i = 0; i < n; i++) { if (shot && i === 1) await p.screenshot({ path: `${out}/${shot}` }); await click('…'); await sleep(350) } await click(last); await sleep(600) }
   ok(await talkTo(/Berths are full\. They're always full\./), 'T1 at the desk: "Berths are full. They\'re always full."')
   await through('…', 3, 'b-t1-veyra.png')
