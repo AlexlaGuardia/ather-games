@@ -59,6 +59,7 @@ function chunkGeometry(W: Wilds, { i0, i1, j0, j1 }: ChunkPlan, bands?: { g: Ban
     const vd = W.voided, isVoid = !!vd?.[j * (nx - 1) + i]
     const rim = vd && !isVoid ? voidShare(vd, nx - 1, W.meta.nz - 1, i, j) : 0   // the 11-23 void look: the lip rolls into the dark
     for (let t = 0; t < 2; t++) {
+      let paved = false   // M395 s1: the triangle wears the stone tile once it reads paved (the tiles look's grass texture kept it green)
       const n = ((i * 7 + j * 13 + t * 5) % 11) / 11
       if (isVoid) c.copy(VOID_FLOOR).offsetHSL(0, 0, (n - 0.5) * 0.008)   // M41 + the 11-23 void look: matte near-black
       else if (b === BIOME.water) c.copy(P.bed)
@@ -67,7 +68,7 @@ function chunkGeometry(W: Wilds, { i0, i1, j0, j1 }: ChunkPlan, bands?: { g: Ban
       else if (b === BIOME.woods) c.copy(P.woods).lerp(P.woodsHi, n * 0.5)
       else c.copy(P.grass).lerp(P.grassHi, n * 0.45).lerp(P.gold, ((i * 3 + j) % 17) / 17 * 0.15)
       if (bands && !isVoid && b !== BIOME.water) { const q = bandColourAt(bands.g, bands.off.x + (x0 + x1) / 2, bands.off.z + (z0 + z1) / 2); if (q) c.lerp(cv.setRGB(q[0], q[1], q[2], THREE.SRGBColorSpace), BAND_GROUND_MIX) }   // M395 s0 (?bands=1): the climate band's tint
-      if (ac && !isVoid && b !== BIOME.water) { const w = pavedWeight(ac.g, ac.off.x + (x0 + x1) / 2, ac.off.z + (z0 + z1) / 2); if (w > 0) c.lerp(cv.setRGB(ATHERCRET_RGB[0] / 255, ATHERCRET_RGB[1] / 255, ATHERCRET_RGB[2] / 255, THREE.SRGBColorSpace).offsetHSL(0, 0, (n - 0.5) * 0.035), w * ATHERCRET_GROUND_MIX) }   // M395 s1 (?athercret=1): paved = athercret grey
+      if (ac && !isVoid && b !== BIOME.water) { const w = pavedWeight(ac.g, ac.off.x + (x0 + x1) / 2, ac.off.z + (z0 + z1) / 2); paved = w > 0.5; if (w > 0) c.lerp(cv.setRGB(ATHERCRET_RGB[0] / 255, ATHERCRET_RGB[1] / 255, ATHERCRET_RGB[2] / 255, THREE.SRGBColorSpace).offsetHSL(0, 0, (n - 0.5) * 0.035), w * ATHERCRET_GROUND_MIX) }   // M395 s1 (?athercret=1): paved = athercret grey
       if (rim > 0) c.lerp(VOID_FLOOR, Math.min(RIM_DARK, rim * 1.8))
       const tri = tris[t]
       for (let k = 0; k < 9; k++) pos[o + k] = tri[k]
@@ -79,7 +80,7 @@ function chunkGeometry(W: Wilds, { i0, i1, j0, j1 }: ChunkPlan, bands?: { g: Ban
         else { col[o + k * 3] = c.r; col[o + k * 3 + 1] = c.g; col[o + k * 3 + 2] = c.b }
       }
       const cliff = dr ? (dr[tvi[t][0]] + dr[tvi[t][1]] + dr[tvi[t][2]]) / 3 > CLIFF_UNTILED : false   // void v2: no stretched tile on the wall
-      const L = isVoid || cliff || rim > RIM_UNTILED ? GROUND.void : b === BIOME.water || b === BIOME.shore ? GROUND.sand : b === BIOME.rock ? GROUND.stone : b === BIOME.woods ? GROUND.loam : GROUND.grass
+      const L = isVoid || cliff || rim > RIM_UNTILED ? GROUND.void : paved ? GROUND.stone : b === BIOME.water || b === BIOME.shore ? GROUND.sand : b === BIOME.rock ? GROUND.stone : b === BIOME.woods ? GROUND.loam : GROUND.grass
       lay[o / 3] = L; lay[o / 3 + 1] = L; lay[o / 3 + 2] = L
       o += 9
     }
