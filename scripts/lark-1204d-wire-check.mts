@@ -81,11 +81,15 @@ async function partOwner() {
       return f(u, i)
     }
   })
+  await p.evaluateOnNewDocument((tut: unknown) => {   // a settled keeper (no tutorial talk holding the page busy, so O opens Options)
+    if (sessionStorage.getItem('l1204d-o')) return; sessionStorage.setItem('l1204d-o', '1')
+    localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', JSON.stringify(tut))
+  }, TUT)
   await load(p)
   await p.keyboard.press('o'); await sleep(1200)
   const tab = await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(e => e.textContent?.trim() === 'Dev'); if (!b) return false; (b as HTMLElement).click(); return true })
   await sleep(800)
-  ok(tab, 'B the owner Options shows a Dev tab')
+  ok(tab, `B the owner Options shows a Dev tab (owner ${await p.evaluate(() => fetch('/api/owner').then(r => r.json()).then(j => j.owner).catch(() => '?'))}, tabs: ${await p.evaluate(() => [...document.querySelectorAll('button')].map(b => b.textContent?.trim()).filter(t => t && t.length < 12).slice(0, 12).join('|'))})`)
   await click(p, '[data-reset-wilds-name]'); await p.keyboard.type('dummy_ash'); await sleep(300)
   const row = await p.evaluate(() => { const r = document.querySelector('[data-owner-tool="reset-wilds"] button, [data-owner-tool="reset-wilds"] [role="button"]') as HTMLElement | null; if (!r) return false; r.click(); return true })
   let said = ''
