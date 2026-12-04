@@ -10,7 +10,7 @@
 //     (Alex 12-04 ruling A): the six teach pads are PLAYED (no pads save written): E at each pad by the real prompt = its signed teach
 //     line HEARD; E at Greg BEFORE Otto's pad stays act 4; after hearing Otto (no binding: smith never 'used') E at Greg = E at Greg = act 5's ask -> the map's Brightstead stop -> the tower (door + roof by
 //     TELEPORT, the wave + the big one by the roofClear / roofFell check hooks, as s5's check) -> act 6 at Greg
-//   act 6: Greg's fold talk -> home -> the table, tablet, planters (check-only __ather.plotAt/placeAt, as s6) -> act 7
+//   act 6: Greg's fold talk -> home -> the table, tablet, planters (check-only __ather.placeAt + tp, as s6) -> act 7
 //   act 7: the map's Lingston stop -> the Wilds -> Wend greet.1-3 -> the Exchange -> the spine FINISHED; a reload keeps it.
 // Seams it guards (s8 fixes): the gate's E prompt stays up while the keeper stands in the gate (was an 8 s caption); act 7's
 // 'Map updated. Lingston.' + quest line said at a LOAD are held until the keeper clicks in (they faded under the start card).
@@ -456,14 +456,18 @@ try {
   await sleep(4000); await dismissStartCard(p).catch(() => false)
   await handoff('act 6 (the garden: table)', 6, 'table', true, ['brightstead'], false)
   const tb = await A('tableSpot') as { x: number; z: number }
-  await A('plotAt', tb.x + 1.5, tb.z + 1.5, 0)
+  // ★ walk the plot with __ather.tp (the keeper's own pose, same zone), NOT plotAt: plotAt re-arrives through the zone veil, and
+  // arrive() DROPS a call made while the last veil is still up (up to ~6.5 s on the EliteDesk): 12-04 two walks stuck at
+  // tablet / planters with the keeper never moved
+  const walkTo = (x: number, z: number) => p.evaluate((a: any) => (window as any).__ather.tp(a.x, a.z, 0), { x, z })
+  await walkTo(tb.x + 1.5, tb.z + 1.5)
   ok(await poll(async () => (await T()) === 'tablet', 15000), `the marker -> the tablet (${await T()})`)
   const bag = () => p.evaluate(() => { const k = Object.keys(localStorage).find(x => x.endsWith('open.inv.v1')); const v = k ? JSON.parse(localStorage.getItem(k)!) : null; const sl = (v?.slots ?? []) as ({ id: string; n: number } | null)[]; return `${sl.filter(Boolean).length}/${sl.length} used: ${sl.filter(Boolean).map(x => x!.id + 'x' + x!.n).join(',')}` }) as Promise<string>
   ok(await A('placeAt', 'grimoire_pedestal', tb.x + 7, tb.z) === true, `the grimoire pedestal is in the bag and stands (bag ${await bag()})`); await sleep(1500)
-  await A('plotAt', tb.x + 7, tb.z + 1.5, 0)
+  await walkTo(tb.x + 7, tb.z + 1.5)
   ok(await poll(async () => (await T()) === 'planters', 15000), `the marker -> the planters (${await T()})`)
   ok(await A('placeAt', 'spirit_planter', tb.x - 7, tb.z) === true, `the spirit bed is in the bag and stands (bag ${await bag()})`); await sleep(1500)
-  await A('plotAt', tb.x - 7, tb.z + 1.5, 0)
+  await walkTo(tb.x - 7, tb.z + 1.5)
   ok(await poll(async () => (await S())?.act === 7, 15000), 'all three pieces reached: act 7')
   await sleep(1500)
   ok((await text()).includes(MAP_LINGSTON), `act 7 opens (keeper at play): "${MAP_LINGSTON}" on the HUD`)
