@@ -7,6 +7,8 @@
 //   ALWAYS: 0 page errors.
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
+import { passBirthKit } from './lib/birth-kit.mts'
+import { wildsAt } from './lib/wilds-tp.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m395-s0-2026-12-04')
 mkdirSync(out, { recursive: true })
@@ -23,9 +25,16 @@ async function leg(on: boolean) {
   let fetched = 0; p.on('request', r => { if (/\/open\/wilds\/bands\.json/.test(r.url())) fetched++ })
   try {
     await p.goto(`${url}/shimmer/open/ather?hour=11&waymark=greg${on ? '&bands=1' : ''}`, { waitUntil: 'load', timeout: 240000 })
-    const zoneOk = await p.waitForFunction('window.__ather?.zone?.() === "wilds"', { timeout: 240000, polling: 1000 }).then(() => true, () => false)
-    ok(zoneOk, `${tag}: on the Wilds at Greg's waymark`)
-    await sleep(15000)
+    await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
+    // a fresh keeper: the birth gate (BE BORN), the creator (Looks good), the kit (Ready)
+    for (let t = 0; t < 90000 && !(await p.evaluate(() => !!document.querySelector('[data-panel="birth"]')).catch(() => false)); t += 500) await sleep(500)
+    await p.evaluate(() => { const b = [...document.querySelectorAll<HTMLElement>('button')].find(e => /^BE BORN/i.test((e.innerText ?? '').trim())); b?.click() })
+    for (let t = 0; t < 45000 && !(await p.evaluate(() => !!document.querySelector('[data-creator-done]')).catch(() => false)); t += 500) await sleep(500)
+    await (await p.$('[data-creator-done]'))?.click(); await passBirthKit(p)
+    await sleep(3000)
+    // M395 plan: Greg + the Glade are East; the South band starts south of them. Stand on the East/South border looking south
+    const at = await wildsAt(p, -260, 790, { yaw: Math.PI, settle: 12000 }).catch(e => { console.log('  wildsAt:', String(e).slice(0, 200)); return null })
+    ok(!!at && at.zone === 'wilds', `${tag}: in the Wilds near the East/South border (${at?.x.toFixed(0)}, ${at?.z.toFixed(0)}, tile ${at?.tile})`)
     await p.screenshot({ path: `${out}/game-${tag}-a-ground.png` })
     await p.screenshot({ path: `${out}/game-${tag}-b-minimap.png`, clip: { x: 1280 - 330, y: 0, width: 330, height: 330 } })
     ok(on ? fetched === 1 : fetched === 0, `${tag}: bands.json fetched ${fetched}x (${on ? 'once' : 'never'})`)
@@ -36,7 +45,7 @@ async function leg(on: boolean) {
     const m = await p.evaluate(() => { const s = document.querySelector('[data-bands-map]'); return { layer: !!s, labels: [...(s?.querySelectorAll('text[data-band]') ?? [])].map(t => t.textContent), places: [...(s?.querySelectorAll('[data-band-place]') ?? [])].map(g => g.getAttribute('data-band-place')) } })
     if (on) {
       ok(m.layer, 'on: the fold map carries the band layer')
-      ok(m.labels.includes('East') && m.labels.every(l => ['South', 'The Spine', 'Northwest', 'Northeast', 'East'].includes(l ?? '')), `on: band labels in view are plain directions (${m.labels.join(', ')})`)
+      ok(m.labels.includes('East') && m.labels.includes('South') && m.labels.every(l => ['South', 'The Spine', 'Northwest', 'Northeast', 'East'].includes(l ?? '')), `on: band labels in view are plain directions (${m.labels.join(', ')})`)
       ok(m.places.includes('glade') && m.places.includes('brightstead'), `on: the Glade + Brightstead marked (${m.places.join(', ')})`)
     } else ok(!m.layer, 'off: no band layer on the fold map')
     await p.screenshot({ path: `${out}/game-${tag}-c-foldmap.png` })
