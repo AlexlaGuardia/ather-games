@@ -10,6 +10,10 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { passBirthKit } from './lib/birth-kit.mts'
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
+import { doorsCached } from '../src/app/shimmer/open/business/doors'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s1-2026-12-03'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -53,8 +57,16 @@ try {
   await p.screenshot({ path: `${out}/a-spawn-station.png` })
 
   // talk to Veyra: stand by her, E, then click through ('…' / 'Again.')
+  // the Station's door (as m73-chain-check): stand on its step facing it until E reaches it, then E
+  const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
+  const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
+  const R = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
+  const station = doorsCached(R, 'rune-hold').find(d => d.key === 'front:station')!
+  const sfx = Math.cos(station.b.yaw), sfz = Math.sin(station.b.yaw), syaw = Math.atan2(sfx, sfz)
   const talkTo = async (until: RegExp) => {
-    const v = await spot('veyra'); await tp(v.x + 1.2, v.z + 1.2, Math.atan2(1.2, 1.2)); await sleep(1200)
+    await tp(station.at.x + sfx * 0.8, station.at.z + sfz * 0.8, syaw)
+    const r = await poll(async () => await p.evaluate(() => (window as any).__market?.reach()) === 'front:station', 20000)
+    if (!r) console.log('  diag reach:', await p.evaluate(() => (window as any).__market?.reach()))
     await p.keyboard.press('KeyE')
     return poll(async () => until.test(await text()), 8000)
   }
