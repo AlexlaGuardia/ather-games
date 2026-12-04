@@ -938,6 +938,7 @@ export default function MagiiPage() {
         turnFlashKey={turnFlashKey}
         seat={mySeat ?? 0}
         playerName={myName}
+        place={tavernAt ? { label: tavernLabel(tavernAt), accent: tavernAt.accent, id: tavernAt.id } : null}
         phoneMenu={(
           // M376: on a phone the header lives behind the table's menu button
           <>

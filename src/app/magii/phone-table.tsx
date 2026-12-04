@@ -148,12 +148,13 @@ function SeatDiscard({ player, seatIdx, active, canTake, onTake, turn, w, style,
 
 export function PhoneTable({
   state, seat, onDrawDeck, onDrawDiscard, onDiscard, onCallMagii, npcProcessing, npcAction, turnFlashKey,
-  playerName, menu,
+  playerName, menu, place,
 }: {
   state: GameState; seat: number
   onDrawDeck: () => void; onDrawDiscard: (targetId: number) => void; onDiscard: (cardIdx: number) => void; onCallMagii: () => void
   npcProcessing: boolean; npcAction?: string; turnFlashKey?: number
   playerName: string; menu?: ReactNode
+  place?: { label: string; accent: string; id: string } | null
 }) {
   const me = state.players[seat]
   const isPlayerTurn = state.currentPlayer === seat && state.phase === 'playing'
@@ -295,6 +296,7 @@ export function PhoneTable({
           className="w-10 h-10 rounded-md bg-black/40 border border-white/10 flex flex-col items-center justify-center gap-[4px]">
           <span className="block w-5 h-[2px] bg-text-dim rounded" /><span className="block w-5 h-[2px] bg-text-dim rounded" /><span className="block w-5 h-[2px] bg-text-dim rounded" />
         </button>
+        {place && <span className="text-[10px] font-display" style={{ color: place.accent }} data-magi-phone-tavern={place.id}>{place.label}</span>}
         <span className="text-[10px] text-text-faint/50 font-display">Turn {state.turn}</span>
         {menuOpen && (
           <div className="mt-1 min-w-[180px] rounded-lg bg-[#13111d]/95 backdrop-blur-sm border border-white/10 p-3 text-[12px] flex flex-col gap-2"

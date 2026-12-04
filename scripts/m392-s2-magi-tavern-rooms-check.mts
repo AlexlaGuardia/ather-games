@@ -101,6 +101,7 @@ async function run(phone: boolean) {
   ok(pa && pb && pa.code === pb.code, `${L} ★ same tavern + same tier = the SAME table (${pa?.code})`)
   ok(pa?.players === 2 && pb?.players === 2 && pa.seat !== pb.seat, `${L} 2 real players, different chairs`)
   ok(pa?.tavern === 'fallen-cap' && pa.stake === 0, `${L} the table knows its tavern + tier`)
+  if (phone) ok(await poll(async () => (await A.p.$eval('[data-magi-phone-tavern="fallen-cap"]', e => e.textContent ?? '').catch(() => '')) === 'The Fallen Cap', 15000), `${L} ★ the phone table shows the tavern name`)
   ok(await poll(async () => (await header(A.p)).startsWith('fallen-cap|') && (await header(A.p)).includes('The Fallen Cap'), 15000), `${L} ★ header names the tavern ("${await header(A.p)}")`)
   await sleep(2500)
   await A.p.screenshot({ path: `${out}/${L}-c-table-A.png` })

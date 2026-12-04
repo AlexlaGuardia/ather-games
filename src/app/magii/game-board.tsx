@@ -661,9 +661,11 @@ function VolumeControl() {
 
 export function GameBoard({
   state, onDrawDeck, onDrawDiscard, onDiscard, onCallMagii,
-  npcProcessing, npcAction, turnFlashKey, seat = 0, playerName = 'You', phoneMenu,
+  npcProcessing, npcAction, turnFlashKey, seat = 0, playerName = 'You', phoneMenu, place,
 }: {
   state: GameState
+  /** M392 s2: the tavern this table sits in, shown on the phone table (desktop shows it in the page header) */
+  place?: { label: string; accent: string; id: string } | null
   onDrawDeck: () => void
   onDrawDiscard: (targetId: number) => void
   onDiscard: (cardIdx: number) => void
@@ -697,7 +699,7 @@ export function GameBoard({
     return (
       <PhoneTable state={state} seat={seat} onDrawDeck={onDrawDeck} onDrawDiscard={onDrawDiscard} onDiscard={onDiscard}
         onCallMagii={onCallMagii} npcProcessing={!!npcProcessing} npcAction={npcAction} turnFlashKey={turnFlashKey}
-        playerName={playerName} menu={<>{phoneMenu}<VolumeControl /></>} />
+        playerName={playerName} menu={<>{phoneMenu}<VolumeControl /></>} place={place} />
     )
   }
 
