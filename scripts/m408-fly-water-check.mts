@@ -67,10 +67,13 @@ try {
   waterY = meta.waterY
   ok(r?.status() === 200 && !!o, `the builder opens the Wilds in Fly (${r?.status()}), tile ${tile} at (${o?.x}, ${o?.z}), sea ${waterY} m`)
 
-  // ── A. a dry flat spot 50-150 m from Greg's waymark, then carve a hollow ──
+  // ── A. a dry flat spot 60-180 m from Greg's waymark, then carve a hollow ──
   const hAt = (x: number, z: number) => T('heightAt', x - o.x, z - o.z) as Promise<number>
   let best: { x: number; z: number; h: number; spread: number } | null = null
-  for (const [dx, dz] of [[70, 0], [0, 70], [-70, 0], [0, -70], [100, 60], [-100, 60], [100, -60], [-100, -60], [140, 0], [0, 140]]) {
+  // M396 12-04: the candidates ring Greg at 60..180 m in 12 directions (the old 10 fixed offsets were picked on the removed wilds2 plane;
+  // the Wilds round Greg is rougher, so the search is wider). The flatness bound below is unchanged.
+  const cands: [number, number][] = []; for (const rr of [60, 90, 120, 150, 180]) for (let k = 0; k < 12; k++) cands.push([Math.round(Math.cos(k * Math.PI / 6) * rr), Math.round(Math.sin(k * Math.PI / 6) * rr)])
+  for (const [dx, dz] of cands) {
     const x = GREG.x + dx, z = GREG.z + dz, hs: number[] = []
     for (let a = 0; a < 8; a++) for (const rr of [0, 15, 30]) hs.push(await hAt(x + Math.cos(a * Math.PI / 4) * rr, z + Math.sin(a * Math.PI / 4) * rr))
     if (!hs.every(Number.isFinite)) continue
