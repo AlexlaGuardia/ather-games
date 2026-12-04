@@ -35,14 +35,15 @@ async function readPerf(p: Page): Promise<Perf> {
   }
   return r
 }
-/** share of greyish pixels in the fold map's canvases (low saturation, mid lightness) */
+/** mean saturation of the fold map's lit pixels (the unseen dark left out): paving greys the map, so it must DROP with the flag on
+ *  (12-04 first run: a grey-pixel window missed the darker athercret; the shots' crop read sat 0.144 on vs 0.227 off) */
 const greyShare = (p: Page) => p.evaluate(() => {
-  let g = 0, n = 0
+  let s = 0, n = 0
   for (const c of document.querySelectorAll<HTMLCanvasElement>('[data-wilds-map] canvas')) {
     const d = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data; if (!d) continue
-    for (let k = 0; k < d.length; k += 16) { if (d[k + 3] < 200) continue; n++; const mx = Math.max(d[k], d[k + 1], d[k + 2]), mn = Math.min(d[k], d[k + 1], d[k + 2]); if (mx - mn < 22 && mx > 100 && mx < 200) g++ }
+    for (let k = 0; k < d.length; k += 16) { if (d[k + 3] < 200) continue; const mx = Math.max(d[k], d[k + 1], d[k + 2]), mn = Math.min(d[k], d[k + 1], d[k + 2]); if (mx > 60) { s += (mx - mn) / mx; n++ } }
   }
-  return n ? g / n : 0
+  return n ? s / n : 0
 })
 const maps: Record<string, number> = {}
 async function leg(on: boolean) {
@@ -112,7 +113,7 @@ async function leg(on: boolean) {
   } finally { await ctx.close() }
 }
 try { await leg(true); await leg(false) } finally {
-  if (maps.on != null && maps.off != null) ok(maps.on > maps.off * 2 && maps.on > maps.off + 0.01, `the fold map is greyer with the paving (grey share on ${(maps.on * 100).toFixed(1)}% vs off ${(maps.off * 100).toFixed(1)}%)`)
+  if (maps.on != null && maps.off != null) ok(maps.off > 0 && maps.on < maps.off * 0.85, `the fold map is greyer with the paving (mean saturation on ${maps.on.toFixed(3)} vs off ${maps.off.toFixed(3)})`)
   if (perf.on && perf.off) {
     const dc = perf.on.calls - perf.off.calls, dv = perf.on.verts - perf.off.verts
     console.log(`  PERF same session at P: on ${perf.on.calls} calls / ${Math.round(perf.on.verts / 1000)}k verts / ${perf.on.ms} ms · off ${perf.off.calls} / ${Math.round(perf.off.verts / 1000)}k / ${perf.off.ms} ms · delta ${dc} calls, ${Math.round(dv / 1000)}k verts`)
