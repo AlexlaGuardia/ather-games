@@ -90,6 +90,8 @@ try {
   await p.waitForFunction(() => !!(window as any).__drive && !!(window as any).__fpGun, { timeout: 240000 }).catch(() => {})
   await dismissStartCard(p).catch(() => false)
   ok(await p.evaluate(() => localStorage.getItem('open.spine.flag') === null && !/[?&]spine=1/.test(location.search)), `no spine flag on this walk (${p.url()})`)
+  // off the spine a load arrives at the wheel (mode drive: no hands there by design); step out beside the courser
+  if ((await foot()) !== 'foot') await p.evaluate(() => { const d = (window as any).__drive, c = d.state(); d.footTp(c.x + 2.5, c.z, 0, -0.08) })
   ok(await poll(async () => (await foot()) === 'foot', 30000), `no spine: on foot (mode ${await foot()})`)
   ok(await poll(async () => (await hands()) === true, 30000), `no spine: the hands are drawn on the continent (${await hands()})`)
   await sleep(1000); await shot('c-nospine-hands.png')
