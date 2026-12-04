@@ -10,6 +10,7 @@ import { GREG_WAYMARK, type Waymark } from './waymarks'
 import type { Wilds } from './wilds'
 import { STATE_LOOK, type AreaState } from './spread-map'
 import { bandsLive, bandsPicture, BAND_MAP_ALPHA } from './bands'   // M395 s0
+import { athercretLive, athercretPicture, ATHERCRET_MAP_ALPHA } from './athercret'   // M395 s1
 
 /** `state` = what it reads on the spread map (M121 s2: four states; Unseen is not drawn) */
 export type Region = { id: string; poly: { x: number; z: number }[]; state: AreaState; /** M235 s2: under threat (the fold map pulses it) */ threat?: boolean }
@@ -39,6 +40,13 @@ export function composeTilePicture(c: HTMLCanvasElement, W: Wilds, o: {
     const pic = bandsPicture(bg), u0 = (o.ox - sx / 2 - bg.x0) / bg.cell, v0 = (o.oz - sz / 2 - bg.z0) / bg.cell
     ctx.save(); ctx.globalAlpha = BAND_MAP_ALPHA; ctx.imageSmoothingEnabled = true
     ctx.drawImage(pic, u0, v0, sx / bg.cell, sz / bg.cell, 0, 0, N, N); ctx.restore()
+  }
+  // M395 s1 (?athercret=1): the paved cells read athercret grey over the plate (and over the band tint); off = not drawn
+  const ag = athercretLive()
+  if (ag) {
+    const pic = athercretPicture(ag), u0 = (o.ox - sx / 2 - ag.x0) / ag.cell, v0 = (o.oz - sz / 2 - ag.z0) / ag.cell
+    ctx.save(); ctx.globalAlpha = ATHERCRET_MAP_ALPHA; ctx.imageSmoothingEnabled = true
+    ctx.drawImage(pic, u0, v0, sx / ag.cell, sz / ag.cell, 0, 0, N, N); ctx.restore()
   }
   if (o.regions.length > 1) for (const r of o.regions) {
     if (r.state === 'unseen') continue   // M70 s2: Unseen = the plain map

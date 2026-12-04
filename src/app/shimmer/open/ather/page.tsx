@@ -103,6 +103,7 @@ import { WildsScene } from './wilds-scene'
 import { buildTower, pickTowerSite, towerFromUrl, withTower, roofHole, towerSeedFromUrl, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower (s8: &tseed= another seed)
 import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M360 s2: its roof = its own Hollow zone
 import { TowerView } from './tower-view'
+import { athercretFromUrl, athercretKeepOut, loadAthercret, athercretLive, pavedAt, pavedShare } from './athercret'   // M395 s1: ?athercret=1 East paving (no node on a paved cell)
 import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, type City } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
 import { CityView } from './city-view'
 import { pickLostGrounds, buildLostRuin, withLostGrounds, lostGroundsFromUrl, lostAtHub, lostGroundLabel, wakeRide, wakeAngle, awake, WAKE_MANA, type LostGround as LostSite, type LostRuin, type Wake } from './lost-grounds'   // M384 s1: ?lostgrounds=1
@@ -536,6 +537,7 @@ function AtherSliceGame() {
       if (w.clear && carnivalFromUrl(location.search)) { const base = w.clear; w.clear = (x, z) => base(x, z) || onCarnivalGround(x, z) }   // M384 carnival s1: no tree on the fair's ground
       await ensureEdits()   // M104: the live layer BEFORE the voids (its void brush cells are applied over the generated field)
       w.keepOut = zoneKeepOut(zoneClearRects(publishedZones(zonesJsonLive())))   // M84 11-30: a published zone's ground grows no tree / node
+      if (athercretFromUrl(location.search)) w.keepOut = athercretKeepOut(w.keepOut, await loadAthercret(true))   // M395 s1: a paved cell grows no tree / crystal / stone (no flag = untouched)
       w.voids = voidsRef.current = baseVoids.current = makeVoids(idx, nw ?? null, [], voidEditsLive())   // M41: the cloud voids between zones, carved as each tile parses
       await stream(w, GREG_WAYMARK.x, GREG_WAYMARK.z)
       // M360 s7: ?tower=1 with its city: the site is read on the trees as they first stood (s6's pick), then the city's ground
@@ -1562,7 +1564,9 @@ function AtherSliceGame() {
       // never stands a keeper where the game drops her into the fog (12-03: the rim spot by Greg's waymark went lost, she fell home)
       voidAt: (x: number, z: number) => ({ w: voidsRef.current?.weight(x, z) ?? 0, lip: FALL_LIP }),
       marks: () => marksRef.current.map(m => ({ x: m.x, z: m.z, title: m.title })),   // read-only probe (M383 atc-check): the compass + map marks
-      wildsLoaded: () => [...(wwRef.current?.loaded.keys() ?? [])],   // read-only probe (M9 wilds-release-check): the parsed Wilds tiles held now
+      wildsLoaded: () => [...(wwRef.current?.loaded.keys() ?? [])],
+      // read-only probe (M395 s1 m395s1-athercret-check): the paving's share, the cell under (x, z) and the trees/crystals of the loaded tiles on paved cells (must be 0)
+      athercret: (x?: number, z?: number) => { const g = athercretLive(), w = wwRef.current; if (!g) return null; let trees = 0, crystals = 0, onT = 0, onC = 0; if (w) for (const [name, W] of w.loaded) { const o = w.offsetOf(name); for (const t of W.trees) { trees++; if (pavedAt(g, t.x + o.x, t.z + o.z)) onT++ } for (const c of W.crystals) { crystals++; if (pavedAt(g, c.x + o.x, c.z + o.z)) onC++ } } return { ...pavedShare(g), here: x == null || z == null ? null : pavedAt(g, x, z), trees, crystals, onPavedTrees: onT, onPavedCrystals: onC, tiles: w ? w.loaded.size : 0 } },   // read-only probe (M9 wilds-release-check): the parsed Wilds tiles held now
       open: (k: 'gate' | 'greg' | 'athernyx') => { if (k === 'greg') openGreg(); else setPanel({ kind: 'map', view: k === 'athernyx' ? 'athernyx' : 'ather', travel: true }) },
       travel: (d: Dest) => travel(d),
       clusterMates: () => clusterRef.current.mates.map(m => m.name),   // M262 check: whose gardens stand round my Green
