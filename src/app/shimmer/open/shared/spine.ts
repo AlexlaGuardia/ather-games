@@ -136,6 +136,20 @@ export function canDrive(s: Spine | null, hasKeys: boolean): boolean {
 export function arriveStation(s: Spine, driving: boolean, distToDesk: number): Spine {
   return s.act !== 3 || s.drove || !driving || !(distToDesk <= STATION_REACH) ? s : { ...s, drove: true }
 }
+/** BETA M402 s8c: how the continent seats a spine keeper at a LOAD with no ?at= arrival (a reload). Without this the continent's
+ *  own start put her AT THE WHEEL: in acts 1-2 that is Kael's car (walked acts), and in act 3 before the drive it skipped T8's
+ *  prompt by the Courser. 'on-foot' = step out where the car stands; 'by-courser' = the Courser at Kael's gate, on foot beside
+ *  it; 'as-ever' = the continent's own start (off the spine, done, act 3 already at the wheel / driven, acts 4+). */
+export type SpineLoadStart = 'as-ever' | 'on-foot' | 'by-courser'
+export function spineLoadStart(s: Spine | null, wasAtWheel: boolean): SpineLoadStart {
+  if (!s || s.done) return 'as-ever'
+  if (s.act < 3) return 'on-foot'
+  if (s.act === 3 && !s.drove) return wasAtWheel ? 'as-ever' : 'by-courser'
+  return 'as-ever'
+}
+/** BETA M402 s8c: on the spine the continent's road-start card ('The Darter · Ashfeld … Press any key to drive') never shows: it
+ *  hid the whole HUD (marker + quest line) after a reload, and its road start is not where a spine keeper stands. As an ?at= arrival. */
+export const spineSkipsStartCard = (s: Spine | null): boolean => !!s
 /** T10 heard: the map opens on Gale Haven. Returns the SAME spine when nothing is new (the page reveals the map only on a change:
  *  once per keeper). Only after the drive. */
 export const openGaleHaven = (s: Spine): Spine => (s.act !== 3 || !s.drove || s.galeHaven ? s : { ...s, galeHaven: true })

@@ -5,9 +5,10 @@
 // (none -> Brightstead -> + friends + Lingston), 0 page errors, and the save surviving a reload.
 //   acts 1-3 BY PLAY on the continent, as scripts/m402-s3-courser-check.mts (teleports: footTp between the Station desk, the course
 //     gates and Kael's yard ~1.4 km out; the Courser drive is 4 s of throttle, then the car is stood by the Station)
-//   act 4: the Rune Hold gate (E) -> the Glade -> T11-T13, the split MAIN ('Take care.') -> marker on Greg's garden gate
-//   BRIDGE 4 -> 6: act 5 (Brightstead's tower) is being built in another lane; the save is written where act 5 leaves it, the way the
-//     owner's ?spinejump=6 writes it (spine-store tutForAct(6) + spineAt(6)), on THIS keeper's keys (no owner key on the EliteDesk)
+//   act 4: the Rune Hold gate (E) -> the Glade -> T11-T12, the split TOUR ('What is this place?' -> T14 -> Lead on. -> the hub)
+//   act 4 -> 5 (s8c, NO BRIDGE): the split takes the TOUR (Lead on.); the tour's stops + teach pads are STOOD IN (seedTutAt('gate-ask'),
+//     every pad used: each walked by its own check); E at Greg = act 5's ask -> the map's Brightstead stop -> the tower (door + roof by
+//     TELEPORT, the wave + the big one by the roofClear / roofFell check hooks, as s5's check) -> act 6 at Greg
 //   act 6: Greg's fold talk -> home -> the table, tablet, planters (check-only __ather.plotAt/placeAt, as s6) -> act 7
 //   act 7: the map's Lingston stop -> the Wilds -> Wend greet.1-3 -> the Exchange -> the spine FINISHED; a reload keeps it.
 // Seams it guards (s8 fixes): the gate's E prompt stays up while the keeper stands in the gate (was an 8 s caption); act 7's
@@ -29,12 +30,14 @@ import { FOLD_TEXT } from '../src/app/shimmer/open/ather/garden-fold'
 import { HALL_TALK } from '../src/app/shimmer/open/ather/exchange-hall-lines'
 import { COUNTER, WEND_X, toWorld } from '../src/app/shimmer/open/ather/lingston'
 import { seedTutAt } from '../src/app/shimmer/open/ather/tutorial-script'
-import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, SPLIT_MAIN, SPLIT_ASK, T13, GATE_PROMPT } from '../src/app/shimmer/open/shared/spine-gate-lines'
+import { spineQuest } from '../src/app/shimmer/open/shared/spine'
+import { champTowerSeed } from '../src/app/shimmer/open/ather/spine-champion'
+import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, SPLIT_MAIN, SPLIT_ASK, T14, T14_SCENE, STAY, STAY_YES, STAY_NO, HUB_OPEN, GATE_PROMPT } from '../src/app/shimmer/open/shared/spine-gate-lines'
 import { FOLD_LINES, FOLD_SCRIPT, CLOSE_SCRIPT } from '../src/app/shimmer/open/shared/spine-fold-lines'
-import { CHAMP_LINES, BACK_SCRIPT } from '../src/app/shimmer/open/shared/spine-champion-lines'
+import { CHAMP_LINES, BACK_SCRIPT, ASK_SCENE, ASK_SCRIPT, CHOICE_GO, CHOICE_WAIT, MAP_BRIGHTSTEAD, QUEST_FIND, QUEST_CLIMB, QUEST_DEFEAT, ZONE_CLEARED } from '../src/app/shimmer/open/shared/spine-champion-lines'
 import { WEND_LINES, GREET_SCRIPT, MAP_LINGSTON, ATC_QUEST } from '../src/app/shimmer/open/shared/spine-atc-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s8-2026-12-04'); mkdirSync(out, { recursive: true })
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s8c-2026-12-04'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
@@ -76,13 +79,20 @@ try {
   /** at every hand-off: the right act + target; ONE marker (the guide's beat = the spine's target where it stands on this page, and
    *  no old-tutorial marker drawn beside it: Greg's diamond); no old-tutorial quest line (First Steps) in the journal; the map's places
    *  open exactly `places` (M403 story order); 0 page errors so far; and (`reload`) the save survives a reload. */
-  const handoff = async (label: string, act: number, target: string | null, here: boolean, places: string[], reload: boolean) => {
+  const handoff = async (label: string, act: number, target: string | null, here: boolean, places: string[], reload: boolean, tour = false) => {
     ok(await poll(async () => (await S())?.act === act && (await T()) === target, 10000), `[${label}] spine act ${act}, target ${target} (${(await S())?.act} · ${await T()})`)
+    if (tour) {   // s8c: act 4 'Lead on.' = Greg's tour: BY DESIGN the live tutorial leads it (its own guide + First Steps, s4/s8), not the spine
+      const tb = await p.evaluate(() => (window as any).__tutBeat?.())
+      const fs = await p.evaluate(() => ((window as any).__journal?.()?.entries ?? []).filter((e: any) => e.id === 'first-steps').map((e: any) => e.note))
+      ok(!String(tb?.beat ?? '').startsWith('spine:'), `[${label}] the tour: the live tutorial leads, no spine beat on the guide (beat ${tb?.beat}, guides ${JSON.stringify(tb?.guides)}, First Steps ${JSON.stringify(fs)})`)
+    }
     if (here) ok(await poll(async () => (await p.evaluate(() => (window as any).__tutBeat?.()))?.beat === `spine:${target}`, 12000), `[${label}] the one '!' + trail = spine:${target} (${(await p.evaluate(() => (window as any).__tutBeat?.()))?.beat})`)
+    if (!tour) {
     const tb = await p.evaluate(() => (window as any).__tutBeat?.())
     ok(!(tb?.guides ?? []).includes('diamond'), `[${label}] no old-tutorial marker beside it (guides ${JSON.stringify(tb?.guides)})`)
     const fs = await p.evaluate(() => ((window as any).__journal?.()?.entries ?? []).filter((e: any) => e.id === 'first-steps').map((e: any) => e.note))
     ok(fs.length === 0, `[${label}] no old-tutorial quest line (First Steps) competing (${JSON.stringify(fs)})`)
+    }
     const mo = Object.keys((await tut())?.mapOpen ?? {}).sort()
     ok(JSON.stringify(mo) === JSON.stringify([...places].sort()), `[${label}] map places open = ${JSON.stringify(places)} (${JSON.stringify(mo)})`)
     ok(errs.length === 0, `[${label}] 0 page errors so far${errs.length ? ': ' + errs.join(' | ') : ''}`)
@@ -183,9 +193,16 @@ try {
   // s3: act 3's marker is the Courser now (s2's 'marker on Veyra' moved to after the drive, below)
   // ── act 3 (s3): the Courser home ──
   ok(/Take the Courser back to Veyra\. Tell her\./.test(await text()) && (await T()) === 'courser', `act 3: quest + marker on the Courser (${await T()})`)
-  // (no reload here: a reload in act 3 before the drive seats the keeper AT THE WHEEL (the continent's own start, keys in the pack),
-  //  which skips T8's prompt by the car: found by this walk 12-04, reported, not changed. The save's reload is asserted after the drive.)
-  await handoff('act 3 (the Courser)', 3, 'courser', true, [], false)
+  // S8C SEAM: a reload in act 3 BEFORE the drive used to seat the keeper AT THE WHEEL (the continent's own start) by the yard,
+  // skipping T8's prompt by the car. Now (spine.ts spineLoadStart): on foot, by Kael's Courser at his gate; and no road-start card
+  await handoff('act 3 (the Courser)', 3, 'courser', true, [], true)
+  await p.waitForFunction(() => !!(window as any).__drive?.foot, { timeout: 120000 }).catch(() => {})
+  await sleep(2000)
+  { const f = await p.evaluate(() => (window as any).__drive.foot()), c = await car()
+    ok(f.mode === 'foot' && Math.hypot(f.px - c.x, f.pz - c.z) < 8, `S8C SEAM: after a reload in act 3 the keeper stands ON FOOT by the Courser (${f.mode}, ${Math.hypot(f.px - c.x, f.pz - c.z).toFixed(1)} m)`) }
+  ok(!/Press any key to drive/.test(await text()), "S8C SEAM: no road-start card after the reload (it hid the HUD)")
+  ok(await poll(async () => (await text()).includes('Take the Courser back to Veyra. Tell her.'), 10000), 'S8C SEAM: the HUD is up: the act 3 quest line shows')
+  await shot('e0-act3-reload-on-foot.png')
   const stDesk = await p.evaluate(() => (window as any).__spine.spot('veyra'))
   ok(await poll(async () => { const c = await car(); return Math.hypot(c.x - stDesk.x, c.z - stDesk.z) > 1000 }, 10000), `the Courser waits by Kael's yard, ${(Math.hypot((await car()).x - stDesk.x, (await car()).z - stDesk.z) / 1000).toFixed(2)} km from the Station`)
   const b4 = await beatIs('spine:courser')
@@ -258,9 +275,10 @@ try {
   await handoff('act 4 (continent)', 4, 'rune-gate', true, [], false)
 
   // ── act 4: the Rune Hold gate (s4) ──
-  // the continent's intro card ('Press any key to drive') is up after the reload and the HUD mounts behind it: a key, as a player does
-  for (let i = 0; i < 5 && /Press any key to drive/.test(await text()); i++) { await p.keyboard.press('ShiftLeft'); await sleep(1200) }
-  ok(!/Press any key to drive/.test(await text()), 'the intro card is gone (a key)')
+  // S8C SEAM: the continent's road-start card ('Press any key to drive') no longer comes up on the spine after a reload, so the
+  // HUD (marker + quest line) shows at once
+  ok(!/Press any key to drive/.test(await text()), 'S8C SEAM: after the act 4 reload: no road-start card, no key pressed')
+  { const q = spineQuest((await S())!); ok(!!q && await poll(async () => (await text()).includes(q), 10000), `S8C SEAM: the HUD's quest line is up under no card: "${q}"`) }
   await p.waitForFunction(() => !!(window as any).__spineGate, { timeout: 120000 }).catch(() => {})
   const gate = await p.evaluate(() => (window as any).__spineGate.at())
   let near = false
@@ -280,26 +298,95 @@ try {
   ok((await hear(WHERE_BOUND)) === WHERE_BOUND, 'where bound?')
   await pick(WHERE_ANSWER); await pick(ANSWERS.more)
   ok(JSON.stringify(await opts()) === JSON.stringify([SPLIT_MAIN, SPLIT_ASK]), `THE SPLIT: ${JSON.stringify(await opts())}`)
-  await pick(SPLIT_MAIN); await pick(ANSWERS.more)
-  ok((await hear(T13[1])) === T13[1], 'Take care. -> T13')
+  // s8c: the walk takes the TOUR ('What is this place?' -> Lead on.): only the tour leads on to act 5 (main = the Gale Haven leg, unbuilt)
+  ok(await pick(SPLIT_ASK), 'What is this place?')
+  ok((await hear(T14[0])) === T14[0], 'T14 line 1')
+  await pick(ANSWERS.more); await pick(ANSWERS.more)
+  ok((await hear(T14[2])) === T14[2] && (await scene()) === T14_SCENE, 'T14 line 3 + scene')
+  await pick(ANSWERS.more); ok((await hear(STAY)) === STAY && JSON.stringify(await opts()) === JSON.stringify([STAY_YES, STAY_NO]), 'glade:stay > Lead on. / Another time.')
+  await pick(STAY_YES); ok((await hear(HUB_OPEN)) === HUB_OPEN, 'Lead on. -> greg.t4.hub.open (the live hub)')
   await pick(ANSWERS.bye); await sleep(1500)
-  await handoff('act 4 (Glade, split main)', 4, 'greg-gate', true, [], true)
-  await shot('f-act4-garden-gate.png')
+  await handoff('act 4 (Glade, Lead on: the tour)', 4, 'tour', false, [], true, true)
+  await shot('f-act4-tour.png')
 
-  // ── BRIDGE 4 -> 6: act 5 (Brightstead's tower) is in flight in another lane. This keeper's save is put where act 5 leaves it, the
-  //    way the owner's ?spinejump=6 writes it (spine-store.ts tutForAct(6) + spine.ts spineAt(6)), on THIS keeper's own keys. ──
+  if (await bubble() !== null) { await p.keyboard.press('Escape'); await sleep(700) }
+
+  // ── the tour (s8c, STAND-IN, as s5's check seeds it): Greg's hub, the eight stops (Bonn, Hazel, Otto, Sax, Tess, Yarrow, Mallow,
+  //    Fennel) and the Glade's teach pads (Otto's smith pad = a first real craft) are the live Beat 1 + M155 tour + M404 pads, each
+  //    walked by its own check (glade-friends-check, m155, m404). Written on THIS keeper's keys where they leave the save:
+  //    tutorial-script seedTutAt('gate-ask') (the tour walked, the gate ask owed), every pad used, Yarrow's rinquest done. ──
   const pre = await p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.spine.v1')) return k.slice(0, -'open.spine.v1'.length) } return null })
-  ok(pre !== null, `bridge: found this keeper's spine key (prefix '${pre}')`)
-  const tutKey = await p.evaluate(() => Object.keys(localStorage).find(x => x.endsWith('open.tutorial.v1')) ?? null)
-  const T6 = (() => { const t = seedTutAt('fold') as any; return { ...t, folded: false, gifts: (t.gifts ?? []).filter((g: string) => g !== 'm70pack' && g !== 'grimoire'), mapOpen: { brightstead: 'open' } } })()
-  const was = await S()
-  const SP6 = { ...was, act: 6, verdict: null, glade: true, split: was.split ?? 'main', asked: true, found: true, climbed: true, felled: true, back: false, gifted: false, told: false, piece: 0 }
-  await p.evaluate((a: any) => { localStorage.setItem(a.pre + 'open.spine.v1', JSON.stringify(a.SP6)); localStorage.setItem(a.tutKey ?? (a.pre + 'open.tutorial.v1'), JSON.stringify(a.T6)) }, { pre, tutKey, SP6, T6 } as any)
+  ok(pre !== null, `tour stand-in: found this keeper's spine key (prefix '${pre}')`)
+  const T5 = { ...(seedTutAt('gate-ask') as object), mapOpen: {} }
+  await p.evaluate((a: any) => {
+    const tk = Object.keys(localStorage).find(x => x.endsWith('open.tutorial.v1')) ?? a.pre + 'open.tutorial.v1'
+    localStorage.setItem(tk, JSON.stringify(a.T5))
+    localStorage.setItem(a.pre + 'open.gladepads.v1', JSON.stringify({ v: 1, used: ['woodwork', 'stone', 'rinn', 'hearth', 'herb', 'smith'] }))
+    localStorage.setItem(a.pre + 'open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 }))
+  }, { pre, T5 } as any)
   await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__spine, { timeout: 240000 }).catch(() => {})
   await sleep(2000); await dismissStartCard(p).catch(() => false)
-  ok(await poll(async () => (await A('zone')) === 'glade', 90000), `bridged: in the Glade (zone ${await A('zone')})`)
-  await handoff('act 6 (bridged)', 6, 'greg', true, ['brightstead'], true)
+  if ((await A('zone')) !== 'glade') { await A('travel', { kind: 'glade' }) }
+  ok(await poll(async () => (await A('zone')) === 'glade', 90000), `the tour walked: in the Glade (zone ${await A('zone')})`)
+  ok((await S())?.act === 4 && (await S())?.split === 'tour', `still act 4 on the tour (${JSON.stringify(await S())?.slice(0, 80)})`)
+
+  // ── act 5 (s5): E at Greg after the tour + Otto's pad -> the ask -> Brightstead's tower -> the roof -> the big one ──
+  const greg5 = async () => { await A('open', 'greg'); await poll(async () => !!(await bubble()), 10000); await sleep(400); return (await bubble()) ?? '' }
+  await greg5()
+  ok(await poll(async () => (await S())?.act === 5, 8000), "E at Greg after the tour + Otto's pad: act 5 (the ask)")
+  { const heard: string[] = []; let sc = ''
+    for (let k = 0; k < ASK_SCRIPT.length; k++) {
+      heard.push((await bubble()) ?? ''); if (k === ASK_SCRIPT.indexOf('greg.b2.ask.5')) sc = await scene()
+      if (k < ASK_SCRIPT.length - 1) await pick(ANSWERS.more)
+    }
+    ok(heard.join('|') === ASK_SCRIPT.map(id => CHAMP_LINES[id]).join('|'), `act 5: the ask word for word (${heard.map(s => s.slice(0, 12)).join(' | ')})`)
+    ok(sc === ASK_SCENE, `act 5: the scene box with greg.b2.ask.5 (${sc.slice(0, 30)})`)
+    const o = await opts(); ok(o.includes(CHOICE_GO) && o.includes(CHOICE_WAIT), `act 5 answers: ${o.join(' | ')}`)
+    await pick(CHOICE_GO)
+    ok((await bubble()) === CHAMP_LINES['greg.b2.go'], `I'll go. -> greg.b2.go (${await bubble()})`) }
+  ok(await poll(async () => (await text()).includes(MAP_BRIGHTSTEAD), 6000), `HUD: "${MAP_BRIGHTSTEAD}"`)
+  await p.keyboard.press('Escape'); await sleep(900)
+  await handoff('act 5 (the ask heard, Glade)', 5, 'champion', false, ['brightstead'], true)
+  // s8b ON PROD: Greg's old diamond yields to the spine after the ask (handoff's no-diamond assert above, said out loud here)
+  { const tb = await p.evaluate(() => (window as any).__tutBeat?.())
+    ok(!(tb?.guides ?? []).includes('diamond') && tb?.beat !== 'greg', `S8B: no old diamond on Greg after act 5's ask (beat ${tb?.beat}, guides ${JSON.stringify(tb?.guides)})`) }
+  await shot('f2-act5-asked.png')
+  ok((await text()).includes(QUEST_FIND) || (await T()) === 'champion', `act 5 quest: "${QUEST_FIND}" (as s5: or the target, the Glade has no champion spot; ${await T()})`)
+  await A('open', 'gate'); await sleep(2500)
+  ok(await p.evaluate(() => !!document.querySelector('[data-brightstead-stop] button')), 'the fold map: a Brightstead stop')
+  await p.evaluate(() => (document.querySelector('[data-brightstead-stop] button') as HTMLButtonElement | null)?.click())
+  ok(await poll(async () => (await A('zone')) === 'wilds', 120000), `the Brightstead stop: into the Wilds (zone ${await A('zone')})`)
+  ok(await poll(() => p.evaluate(() => !!(window as any).__tower), 60000), "Brightstead's tower stands")
+  const TW = await p.evaluate(() => { const t = (window as any).__tower; return { seed: t.seed, route: t.route, roofY: t.roofY, floors: t.floors } }) as any
+  ok(TW.seed === champTowerSeed(who), `the keeper's own tower seed (${TW.seed}, ${TW.floors} floors)`)
+  await sleep(4000); await dismissStartCard(p).catch(() => false)
+  if (!(await S())?.found) await handoff('act 5 (Brightstead: the tower door)', 5, 'champion', true, ['brightstead'], false)
+  // TELEPORT (as s5's check): the landing at route[0] is >8 m from the door, so stand at the doorway; then up to the roof
+  if (!(await poll(async () => (await S())?.found === true, 12000))) { const d = TW.route[1]; await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), d.x, d.z - 3, d.y + 0.3) }
+  ok(await poll(async () => (await S())?.found === true, 30000), 'at the door: tower found')
+  ok((await text()).includes(QUEST_CLIMB), `quest "${QUEST_CLIMB}"`)
+  await handoff('act 5 (found: the roof)', 5, 'tower-top', true, ['brightstead'], false)
+  const top = TW.route[TW.route.length - 1]
+  const upTop = () => p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), top.x + 3, top.z, TW.roofY + 0.3)
+  for (let i = 0; i < 4 && !(await S())?.climbed; i++) { await upTop(); await sleep(2500) }
+  ok((await S())?.climbed === true && (await text()).includes(QUEST_DEFEAT), `on the roof: climbed, quest "${QUEST_DEFEAT}"`)
+  // the fight is HOOKED (as s5's check): roofClear clears the wave, roofFell = the big one's last bar through the one hurt path
+  const RF = () => p.evaluate(() => (window as any).__roofHook?.roofs?.()?.[0] ?? null) as Promise<any>
+  ok(await poll(async () => ((await RF())?.hollows?.length ?? 0) > 0, 60000), `the roof's wave rises (${(await RF())?.hollows?.length})`)
+  let bigUp = false
+  for (let i = 0; i < 12 && !bigUp; i++) { await p.evaluate(() => (window as any).__roofHook.roofClear()); await upTop(); bigUp = await poll(async () => !!(await RF())?.boss, 5000) }
+  ok(bigUp, 'the wave cleared (hook): the big one rises')
+  await poll(async () => { const b = (await RF())?.boss; return !!b && b.state !== 'rise' }, 40000)
+  await shot('f3-act5-bigone.png')
+  ok(await p.evaluate(() => (window as any).__roofHook.roofFell()), 'it falls (hook: its last bar)')
+  ok(await poll(async () => (await S())?.act === 6, 60000), `act 5 done -> act 6 (${JSON.stringify(await S())?.slice(0, 50)})`)
+  ok(await poll(async () => (await text()).includes(ZONE_CLEARED), 6000), `HUD: "${ZONE_CLEARED}"`)
+  await handoff('act 6 (the big one fell, Wilds)', 6, 'greg', false, ['brightstead'], false)
+  await A('travel', { kind: 'glade' })
+  ok(await poll(async () => (await A('zone')) === 'glade', 90000), `back to the Glade (zone ${await A('zone')})`)
+  await sleep(2500); await dismissStartCard(p).catch(() => false)
+  await handoff('act 6 (back at Greg)', 6, 'greg', true, ['brightstead'], true)
 
   // ── act 6: Greg folds the garden (s6) ──
   const greg = async () => { await A('open', 'greg'); await poll(async () => !!(await bubble()), 10000); await sleep(400); return (await bubble()) ?? '' }

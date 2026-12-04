@@ -32,6 +32,13 @@ export function kaelCourserSpot(R: Region, toward: { x: number; z: number } | nu
   return { ...p, yaw: Math.atan2(-(t.x - p.x), -(t.z - p.z)) }
 }
 
+/** M402 s8c: was the keeper at the wheel in act 3 (before the drive) when the page went? Kept for the tab's session only, so a
+ *  reload mid-drive keeps her at the wheel and a reload on foot puts her back by the Courser (spine.ts spineLoadStart). */
+const WHEEL_KEY = 'open.spine.wheel'
+let wheelNoted: boolean | null = null
+export function courserWheelWas(): boolean { try { return sessionStorage.getItem(WHEEL_KEY) === '1' } catch { return false } }
+function noteWheel(on: boolean) { if (wheelNoted === on) return; wheelNoted = on; try { sessionStorage.setItem(WHEEL_KEY, on ? '1' : '0') } catch { /* private mode */ } }
+
 export interface CourserEnv { R: Region; onFoot: boolean; reach: boolean; car: { x: number; z: number; speed: number }; place: (x: number, z: number, yaw: number) => void }
 const once = { placed: false, prompt: false, hint: false }
 /** the act-3 beat, called from the Driver's HUD tick (~8/s) */
@@ -39,7 +46,7 @@ export function courserTick(e: CourserEnv) {
   const s = getSpine()
   if (!s || s.act !== 3 || s.drove) return
   const desk = spineSpot('veyra')
-  setSpineRunning(!e.onFoot)
+  setSpineRunning(!e.onFoot); noteWheel(!e.onFoot)
   setSpineSpot('courser', { zone: 'continent', x: e.car.x, z: e.car.z })
   setSpineSpot('station', desk)
   if (!once.placed && e.onFoot) {   // the Courser waits at Kael's gate (a car already near the yard stays where it is)

@@ -5,7 +5,7 @@
 // Run: npx tsx src/app/shimmer/open/shared/spine-seams.test.ts   (reads page SOURCE for 2-3: the pages cannot be imported under node)
 import { readFileSync } from 'fs'
 import { firstStepsUnderSpine } from '../ather/first-steps'
-import { spineAt } from './spine'
+import { spineAt, spineLoadStart, spineSkipsStartCard } from './spine'
 
 let pass = 0
 const fails: string[] = []
@@ -32,6 +32,21 @@ ok(/onReach=\{setGateReach\}/.test(cont) && /gateReach && spine && spine\.act >=
 
 // 3. act 7's lines held
 ok(/hudSayHeld\(MAP_LINGSTON, 'info', 6\); hudSayHeld\(ATC_QUEST, 'caption'\)/.test(ather), "act 7's start lines are said held")
+
+// 4. s8c: a RELOAD on the continent (no ?at=) seats a spine keeper the way her act wants
+ok(spineLoadStart(null, false) === 'as-ever' && spineLoadStart(null, true) === 'as-ever', "off the spine: the continent's own start")
+ok(spineLoadStart(spineAt(1), false) === 'on-foot' && spineLoadStart(spineAt(2), true) === 'on-foot', 'acts 1-2 (walked, Kael\'s car): on foot, whatever was noted')
+ok(spineLoadStart(spineAt(3), false) === 'by-courser', 'act 3 before the drive, on foot when the page went: by the Courser (T8\'s prompt waits)')
+ok(spineLoadStart(spineAt(3), true) === 'as-ever', 'act 3 at the wheel when the page went: stays at the wheel')
+ok(spineLoadStart({ ...spineAt(3), drove: true }, false) === 'as-ever', 'act 3 after the drive: as ever')
+for (const n of [4, 5, 6, 7] as const) ok(spineLoadStart(spineAt(n), false) === 'as-ever', `act ${n}: as ever`)
+ok(spineLoadStart({ ...spineAt(2), done: true }, false) === 'as-ever', 'the spine finished: as ever')
+ok(/if \(at === null\) \{\s*const how = spineLoadStart\(spineNow0\(\), courserWheelWas\(\)\)/.test(cont) && /how === 'by-courser'\) \{ const k = kaelCourserSpot\(R/.test(cont) && /how !== 'as-ever'\) \{[\s\S]{0,400}mode\.current = 'foot'/.test(cont), 'the continent reads spineLoadStart at a load with no ?at= and stands her on foot')
+const cour = src('../continent/spine-courser.ts')
+ok(/setSpineRunning\(!e\.onFoot\); noteWheel\(!e\.onFoot\)/.test(cour), 'act 3 notes the wheel for the tab (courserTick)')
+// 5. s8c: the road-start card never on the spine (it hid the whole HUD after a reload)
+ok(!spineSkipsStartCard(null) && spineSkipsStartCard(spineAt(1)) && spineSkipsStartCard(spineAt(4)), 'the start card: off the spine as ever, never on it')
+ok(/has\('at'\) \|\| spineSkipsStartCard\(spineNow0\(\)\)\) setStarted\(true\)/.test(cont), 'the continent skips the start card on the spine')
 
 console.log(fails.length ? `FAIL ${fails.length}\n  ${fails.join('\n  ')}` : `ALL PASS ${pass}`)
 process.exit(fails.length ? 1 : 0)

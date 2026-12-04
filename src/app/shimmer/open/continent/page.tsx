@@ -117,8 +117,8 @@ import { theStation, stationDoor, stationLanding, STATION_DOOR, MAGII_DEED } fro
 import { StationCourse } from './station-course-view'
 import { layCourse, courseBoxes } from './station-course'   // BETA M402 s1: the spine's act 1 (behind ?spine=1)
 import { spineEntry, useSpine, putSpine, setSpineSpot, useSpineGuide, getSpine as spineNow0 } from '../shared/spine-store'
-import { heardIntro, runAgain, advance, fmtTime, sceneFor, spineQuest, openGaleHaven } from '../shared/spine'
-import { courserTick, spineMayDrive } from './spine-courser'   // BETA M402 s3: act 3, the Courser home
+import { heardIntro, runAgain, advance, fmtTime, sceneFor, spineQuest, openGaleHaven, spineLoadStart, spineSkipsStartCard } from '../shared/spine'
+import { courserTick, spineMayDrive, courserWheelWas, kaelCourserSpot } from './spine-courser'   // BETA M402 s3: act 3, the Courser home
 import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK, GALE_HAVEN_ID, type StationLine } from '../shared/spine-station-lines'
 import { T8_QUEST } from '../shared/spine-yard-lines'
 import { SpineYard, SpineNote } from './spine-yard'   // BETA M402 s2: act 2, Kael's yard
@@ -1049,6 +1049,17 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     // M49 s5: a courser parked in a shipyard's garage waits in its bay (the plot mounts later: stand it on the floor now)
     const pk = parkedCourserSpot(R, getFleet().active)
     if (pk) { place(pk.x, pk.z, pk.yaw); car.current.y = pk.y }
+    // BETA M402 s8c: a spine keeper's RELOAD (no ?at=) in acts 1-3 stands ON FOOT (the continent's own start put her at the wheel);
+    // act 3 before the drive: on foot by Kael's Courser at his gate, where T8's prompt waits (unless she was already at the wheel)
+    if (at === null) {
+      const how = spineLoadStart(spineNow0(), courserWheelWas())
+      if (how === 'by-courser') { const k = kaelCourserSpot(R, spineSpot('veyra')); if (k) place(k.x, k.z, k.yaw) }
+      if (how !== 'as-ever') {
+        const c = car.current, sx = Math.cos(c.yaw) * 2.6, sz = -Math.sin(c.yaw) * 2.6
+        const spot = exitSpot(fw, R, c) ?? { x: c.x + sx, y: R.groundAt(c.x + sx, c.z + sz) + 0.05, z: c.z + sz }
+        loco.current = stepOut(spot, { vx: 0, vz: 0 }); view.current = { yaw: c.yaw, pitch: -0.08 }; mode.current = 'foot'
+      }
+    }
     return () => {
       offIdle()
       window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur)
@@ -1650,7 +1661,7 @@ function ContinentRideGame() {
   // the start card ("You start on the road out of Ashfeld") is for a real first start on the road. A door / travel arrival
   // (?at=: the Hallway, Rune Hold's door in M73's chain, the map's pitstops) lands the keeper on foot in a town square,
   // so the card would be wrong: the drive is already started. Read at mount, before the scene strips ?at= from the URL.
-  useEffect(() => { if (new URLSearchParams(window.location.search).has('at')) setStarted(true) }, [])
+  useEffect(() => { if (new URLSearchParams(window.location.search).has('at') || spineSkipsStartCard(spineNow0())) setStarted(true) }, [])   // M402 s8c: never on the spine (it hid the HUD after a reload)
   const [isTouch, setIsTouch] = useState(false)
   useEffect(() => setIsTouch(isTouchOnly()), [])
   // a Mana'mal companion joins at a skill's 15 / 100 (shared/companion.ts): say so (rinning here can bring Wakepup)
