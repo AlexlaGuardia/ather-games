@@ -78,6 +78,7 @@ async function keeper(spineQ: '1' | '0', tag: string) {
   const picked = await p.evaluate((l: string) => { const b = [...document.querySelectorAll<HTMLButtonElement>('[data-talk-option]')].find(e => (e.textContent ?? '').replace(/^›/, '').trim() === l); b?.click(); return !!b }, HALL_TALK.offers)
   ok(picked && await poll(async () => !!(await p.$('[data-panel="exchange"]')), 8000), `${tag}: Wend (${(hello ?? '').slice(0, 40)}) -> "${HALL_TALK.offers}" -> the Exchange`)
   const sell = async () => {
+    await (await p.$('[data-x-tab="offers"]'))!.click(); await sleep(300)   // clears the picked item (a second sale starts fresh)
     await (await p.$('[data-x-tab="search"]'))!.click(); await sleep(400)
     const s = await p.$('[data-x-search]'); await s!.click({ clickCount: 3 }); await p.keyboard.press('Backspace'); await s!.type('blankst'); await sleep(500)
     await (await p.$('[data-x-pick="blankstone"]'))!.click(); await sleep(1200)
