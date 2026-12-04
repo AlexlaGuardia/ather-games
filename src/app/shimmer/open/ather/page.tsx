@@ -555,7 +555,7 @@ function AtherSliceGame() {
   const birthUp = useBirthGateUp()
   // BETA M402 s1: THE SPINE (?spine=1 only): a newborn on it starts at Veyra's Travelers Station (act 1), not in the Glade
   useEffect(() => { spineJump() }, [])   // BETA M402 s6: ?spinejump=N (owner only, checks)
-  useEffect(() => { if (birthUp) return; const sp = spineEntry(); if (sp && sp.act === 1) window.location.replace('/shimmer/open/continent?at=rune-hold') }, [birthUp])
+  useEffect(() => { if (birthUp) return; const sp = spineEntry(); if (sp && sp.act === 1 && !new URLSearchParams(window.location.search).has('spinejump')) window.location.replace('/shimmer/open/continent?at=rune-hold') }, [birthUp])   // BETA M402 s7: the owner's ?spinejump runs first (it reloads)
   // BUILD MODE (build-mode.tsx, Alex 11-18): the planning table's flying planner. The keeper freezes where they stand,
   // the mouse is freed (you click the ground), and the lens flies from the walker's tick below
   const building = useBuildMode()

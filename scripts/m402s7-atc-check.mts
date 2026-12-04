@@ -13,6 +13,7 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { passBirthKit } from './lib/birth-kit.mts'
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { HALL_TALK } from '../src/app/shimmer/open/ather/exchange-hall-lines'
 import { COUNTER, WEND_X, toWorld } from '../src/app/shimmer/open/ather/lingston'
@@ -50,8 +51,17 @@ try {
     await sleep(1500)
     await p.evaluateOnNewDocument(() => { const f = window.fetch.bind(window)
       window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i)
-      navigator.sendBeacon = () => true
-      localStorage.setItem('ather:shimmer:birthRune', 'star') })
+      navigator.sendBeacon = () => true })
+    // born WITHOUT the flag first (as m402s6-fold-check): a flagged newborn is sent to the continent before the jump can run
+    await p.goto(`${url}/shimmer/open/ather?hour=13&spine=0`, { waitUntil: 'load', timeout: 240000 })
+    await p.waitForFunction(() => !!(window as any).__ather?.zone, { timeout: 240000 })
+    if (await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 60000)) {
+      await sleep(800)
+      await p.evaluate(() => { for (const e of document.querySelectorAll<HTMLElement>('button')) if (/^BE BORN/i.test((e.innerText ?? '').trim())) { e.click(); break } })
+      await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 45000)
+      await p.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()); await passBirthKit(p, 15000)
+    }
+    await sleep(2000)
     await p.goto(`${url}/shimmer/open/ather?hour=13&spine=1&spinejump=7`, { waitUntil: 'load', timeout: 240000 })
     ok(await poll(async () => !p.url().includes('spinejump') && (await S('state'))?.act === 7, 120000), `spinejump=7 (owner): spine act 7 (${JSON.stringify(await S('state'))?.slice(0, 160)})`)
     const s = await S('state')
