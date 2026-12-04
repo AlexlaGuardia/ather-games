@@ -1,4 +1,4 @@
-// ── BETA M203 s3: FORM PAGES SEEN / BONDED + AWAKENED PAGES (play-M203s3, 2026-12-04) ───────────────────────────────────────
+// ── BETA M203 s3: FORM PAGES + AWAKENED PAGES (play-M203s3, 2026-12-04; C moved to SEEN ONLY by s5, Alex RULED 12-04) ───────────────────────────────────────
 // Alex 12-04: awakened forms get their own pages too. Seat lean (Alex owes the word): a FORM page (second or awakened) is
 // SEEN when you met it on another keeper's spirit, BONDED when your own spirit becomes it. Desktop 1280x800, prod.
 // LEG 1 (OWNER, throwaway context, never Alex's save): book = 9 base pages; a bloomed fox (party, following) whose Earth bar
@@ -114,20 +114,20 @@ try {
   const c = await pedestal()
   const p10 = c.pages.find(x => x.n === 10), p11 = c.pages.find(x => x.n === 11)
   ok(c.pages.length === 11 && c.count === '11' && c.forms === '2', `C after a reload: 11 pages, 2 form pages (${filled(c)})`)
-  ok(p10?.sp === 'fox' && p10.form === 'earth' && !p10.aw && p10.stage === 'bonded', `C page 10 = her Earth form, BONDED (${JSON.stringify(p10)})`)
-  ok(p11?.sp === 'fox' && p11.form === 'earth' && p11.aw === 'champion' && p11.stage === 'bonded', `C page 11 = her awakened Champion form, BONDED (${JSON.stringify(p11)})`)
+  ok(p10?.sp === 'fox' && p10.form === 'earth' && !p10.aw && p10.stage === 'seen', `C page 10 = her Earth form, SEEN (s5: form pages Seen only) (${JSON.stringify(p10)})`)
+  ok(p11?.sp === 'fox' && p11.form === 'earth' && p11.aw === 'champion' && p11.stage === 'seen', `C page 11 = her awakened Champion form, SEEN (s5) (${JSON.stringify(p11)})`)
   ok(!!p11?.img && p11.img.startsWith('/spirits/grimoire/fox-earth-alpha.webp?v='), `C page 11's picture is the painted awakened portrait, hashed (${p11?.img})`)
   ok(!!p10?.img && p10.img.startsWith('/spirits/grimoire/fox-earth.webp'), `C page 10's picture is the form portrait (${p10?.img})`)
   ok(baseOk(c), 'C pages 1-9 unchanged (the same 9 base pages, Seen)')
   await click('[data-page="11"]'); await sleep(700)
   const o11 = await p.evaluate(() => { const e = document.querySelector('[data-page-open="11"]'); return e ? { t: e.textContent ?? '', entry: !!e.querySelector('[data-form-entry]'), desc: !!e.querySelector('[data-form-desc]'), type: e.querySelector('[data-form-type]')?.getAttribute('data-form-type') } : null })
-  ok(!!o11 && o11.t.includes('Orethar') && o11.t.includes('Bonded') && o11.entry && o11.desc && o11.type === 'awakened', `C page 11 opens: Orethar, Bonded, description + entry slots (${o11?.t.slice(0, 120)})`)
+  ok(!!o11 && o11.t.includes('Orethar') && o11.t.includes('Seen') && !o11.t.includes('Bonded') && !o11.entry && o11.desc && o11.type === 'awakened', `C page 11 opens: Orethar, Seen, the description, no entry (s5) (${o11?.t.slice(0, 120)})`)
   const ribbons = await p.evaluate(() => [10, 11].map(n => [...document.querySelectorAll(`[data-page="${n}"] span`)].some(e => getComputedStyle(e).backgroundColor === 'rgb(192, 57, 43)')))
-  ok(ribbons.every(Boolean), `C both form tiles carry the Bonded ribbon (${ribbons})`)
+  ok(!ribbons.some(Boolean), `C no form tile carries the Bonded ribbon (s5) (${ribbons})`)
   await shot('c-awakened-bonded')
   await click('[data-page="10"]'); await sleep(600)
   const o10 = await p.evaluate(() => document.querySelector('[data-page-open="10"]')?.textContent ?? '')
-  ok(o10.includes('Vulnore') && o10.includes('Bonded'), `C page 10 opens: Vulnore, Bonded (${o10.slice(0, 100)})`)
+  ok(o10.includes('Vulnore') && o10.includes('Seen') && !o10.includes('Bonded'), `C page 10 opens: Vulnore, Seen (s5) (${o10.slice(0, 100)})`)
   await shot('c-form-bonded')
   ok(errs.length === 0, `leg 1: 0 page errors ${errs.join(' | ')}`)
 } finally { await br.close() }

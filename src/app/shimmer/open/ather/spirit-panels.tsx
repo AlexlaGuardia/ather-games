@@ -17,7 +17,7 @@ import { secondFormName } from '../../spirits/evolution'
 import { ELEMENT_LABEL } from './second-form-view'
 import { awakenedName } from './spirit-awaken'
 import { SPIRIT_ART } from '../../voxel3d/spirit-art'
-import { FORM_PAGE_UI, formPageArtKey } from './grimoire-form-pages'
+import { FORM_PAGE_UI, formPageArtKey, formSeenLine } from './grimoire-form-pages'
 import { GRIMOIRE_SIZE } from './plot'
 import { SpiritRoster } from './spirit-roster'
 import { BED_UI } from './planter-lines'
@@ -81,6 +81,8 @@ const nameOf = (s: Species) => SPECIES_NAMES[s]
  *  s3: an awakened page = her awakened name + its painted portrait (spirit-art.ts, the hashed URL). */
 const pageName = (p: Page) => p.form && p.aw ? (awakenedName(p.species, { element: p.form }, p.aw) ?? secondFormName(p, p.form))
   : p.form ? secondFormName(p, p.form) : nameOf(p.species)
+/** M203 s5 (Alex 12-04): a form page's picture is GREY (Seen only); a base page keeps its colour */
+const GREY = 'grayscale(1)'
 const pageImg = (p: Page, c: Man | null) => p.form ? (SPIRIT_ART[formPageArtKey(p.species, p.form, p.aw)] ?? `/spirits/grimoire/${p.species}-${p.form}.webp`) : c?.img ?? null
 const lab: React.CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: H.inkSoft }
 
@@ -206,7 +208,7 @@ export function GrimoirePanel({ onClose, footer }: { onClose: () => void; footer
             const p = b.pages[i], c = p && m ? m[nameOf(p.species)] : null, img = p ? pageImg(p, c) : null
             return <button key={i} data-page={i + 1} data-species={p?.species ?? ''} data-form={p?.form ?? ''} data-aw={p?.aw ?? ''} data-stage={p?.stage ?? 'empty'} disabled={!p} onClick={() => setOpen(i)}
               style={{ background: 'none', border: 0, padding: 0, cursor: p ? 'pointer' : 'default', opacity: p ? 1 : 0.4, position: 'relative' }}>
-              <Well size={56}>{img ? <img src={img} alt="" width={44} height={44} style={{ objectFit: 'contain' }} /> : <span style={{ fontSize: 11, color: H.inkSoft }}>{i + 1}</span>}</Well>
+              <Well size={56}>{img ? <img src={img} alt="" width={44} height={44} data-grey={p?.form ? '1' : undefined} style={{ objectFit: 'contain', filter: p?.form ? GREY : undefined }} /> : <span style={{ fontSize: 11, color: H.inkSoft }}>{i + 1}</span>}</Well>
               {p?.stage === 'bonded' && <span style={{ position: 'absolute', top: 2, right: 4, width: 6, height: 14, background: '#c0392b', borderRadius: 1 }} />}
             </button>
           })}
@@ -218,9 +220,9 @@ export function GrimoirePanel({ onClose, footer }: { onClose: () => void; footer
               <span style={lab}>{page.stage === 'bonded' ? 'Bonded' : 'Seen'}</span>
             </div>
             {page.form && <div data-form-of={page.species} data-form-type={page.aw ? 'awakened' : 'second'} style={{ fontSize: 12.5, color: H.inkSoft }}>{page.aw ? FORM_PAGE_UI.awakenedOf(ELEMENT_LABEL[page.form], secondFormName(page, page.form)) : `${ELEMENT_LABEL[page.form]} form of the ${nameOf(page.species)}.`}</div>}{/* M203: neutral, UNSIGNED (@lark) */}
-            {/* M203 s3: a form page's description slot (Seen) and its entry (Bonded): neutral placeholders, UNSIGNED (@lark batch) */}
-            {page.form && <div data-form-desc style={{ fontSize: 12.5, color: H.inkSoft, fontStyle: 'italic' }}>{FORM_PAGE_UI.description}</div>}
-            {page.form && page.stage === 'bonded' && <div data-form-entry style={{ fontSize: 13 }}>{FORM_PAGE_UI.entry}</div>}
+            {/* M203 s5: a form page = Seen only: the grey picture + its Seen line (lark 12-04c, UNSIGNED); no Bonded entry */}
+            {page.form && (img => img ? <img data-form-pic data-grey="1" src={img} alt="" width={96} height={96} style={{ objectFit: 'contain', filter: GREY, justifySelf: 'center' }} /> : null)(pageImg(page, null))}
+            {page.form && <div data-form-desc style={{ fontSize: 12.5, color: H.inkSoft, fontStyle: 'italic' }}>{formSeenLine(secondFormName(page, page.form), !!page.aw)}</div>}
             {card && !page.form && <div style={{ fontSize: 12.5, color: H.inkSoft }}>Like {/^[aeiou]/i.test(card.analog) ? 'an' : 'a'} {card.analog}. {card.quirk.charAt(0).toUpperCase() + card.quirk.slice(1)}.</div>}
             {card && !page.form && page.stage === 'bonded' && card.entry && <div style={{ fontSize: 13 }}>{card.entry}</div>}
           </div>

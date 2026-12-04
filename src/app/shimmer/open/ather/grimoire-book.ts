@@ -34,30 +34,23 @@ export function bond(b: Book, species: Species): Book {
   if (!b.pages.some(p => p.species === species && !p.form && p.stage === 'seen')) return b
   return { ...b, pages: b.pages.map(p => (p.species === species && !p.form ? { ...p, stage: 'bonded' } : p)) }
 }
-// M203 s3 (Alex 12-04: awakened forms get pages too; the seat lean pending Alex's word): a FORM page (second or awakened) is
-// SEEN when you met it (another keeper's spirit walking with her), BONDED when your own spirit becomes it. Bonded keeps the
-// page's number (a page met first, then taken, is the same page); a page taken first is Bonded the moment it is written.
+// M203 s3 + s5 (Alex RULED 12-04, CANON_GAPS 3ff08dd): a FORM page (second or awakened) is SEEN only, shown as a grey
+// image; BONDED is for blooms (base pages) alone. A form page is written when you meet it (another keeper's spirit walking
+// with her) or when your own spirit takes it; either way it is Seen, numbered in discovery order, once.
 const samePage = (p: Page, species: Species, form: FormElement, aw?: AwakenedBranch) => p.species === species && p.form === form && p.aw === aw
 /** M203: a form seen for the first time takes the next page; a second keeper of the same form changes nothing. `aw` = its awakened page. */
 export function seeForm(b: Book, species: Species, form: FormElement, now: number, aw?: AwakenedBranch): Book {
   if (b.pages.some(p => samePage(p, species, form, aw))) return b
   return { ...b, pages: [...b.pages, { species, stage: 'seen', at: now, form, ...(aw ? { aw } : {}) }] }
 }
-/** M203 s3: your own spirit became this form: its page Bonded (written Bonded, or a Seen page turned, number kept). */
-export function bondForm(b: Book, species: Species, form: FormElement, now: number, aw?: AwakenedBranch): Book {
-  const i = b.pages.findIndex(p => samePage(p, species, form, aw))
-  if (i < 0) return { ...b, pages: [...b.pages, { species, stage: 'bonded', at: now, form, ...(aw ? { aw } : {}) }] }
-  if (b.pages[i].stage === 'bonded') return b
-  return { ...b, pages: b.pages.map((p, j) => (j === i ? { ...p, stage: 'bonded' } : p)) }
-}
-/** M203: every bloomed spirit that has taken her form gets its form page, Bonded (s3), and her awakened page once she
+/** M203: every bloomed spirit that has taken her form gets its form page, Seen (s5), and her awakened page once she
  *  awakens (the hook every book write runs through, so an evolve by any path, and a spirit evolved before M203, both
  *  land). Same book back when nothing is owed. */
 export function syncForms(b: Book, now: number): Book {
   let next = b
   for (const p of Object.values(b.pots)) if (p.bloomed && p.element) {
-    next = bondForm(next, speciesOf(p.seed), p.element, now)
-    if (p.awakened) next = bondForm(next, speciesOf(p.seed), p.element, now, p.awakened)
+    next = seeForm(next, speciesOf(p.seed), p.element, now)
+    if (p.awakened) next = seeForm(next, speciesOf(p.seed), p.element, now, p.awakened)
   }
   return next
 }
@@ -94,7 +87,9 @@ export function parseBook(v: unknown): Book {
     // M203 s3: an awakened page needs its form and a real branch; a bad one is dropped whole (never read as its form's page)
     .filter(p => p.aw === undefined || (p.form !== undefined && AWS.includes(p.aw)))
     // M203 s2: every page counts toward the tiers, so a page saved twice (same species + form + branch) is kept once, the first
-    .filter((p, i, all) => all.findIndex(q => q.species === p.species && q.form === p.form && q.aw === p.aw) === i) : []
+    .filter((p, i, all) => all.findIndex(q => q.species === p.species && q.form === p.form && q.aw === p.aw) === i)
+    // M203 s5: a form page is Seen only; a page saved Bonded under s3 reads back Seen (number kept)
+    .map(p => (p.form && p.stage === 'bonded' ? { ...p, stage: 'seen' as const } : p)) : []
   const pots: Record<string, Pots[string]> = {}
   for (const [id, p] of Object.entries(o.pots ?? {})) if (p && isSeed(p.seed) && typeof p.at === 'number') {
     // M106: v 2 = the day rule, with the game days it was tended on; no v = an M76 pot (keeps its 16-min promise)

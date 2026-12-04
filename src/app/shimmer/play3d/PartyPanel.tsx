@@ -293,14 +293,13 @@ function Detail({ spirit, index, resting, salves, infusionsHeld, onMend, onInfus
         </div>
       )}
 
-      {/* the quiet numbers — bond gates the signature move, infusions decide the form */}
+      {/* the quiet numbers: bond (M203 s5: the 'signature move at 50' hint is gone, ruled away 11-24, lark 12-04c C-G1), infusions decide the form */}
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 130px', minWidth: 120 }}>
           <div className="hk-soft" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', font: `700 11px ${FACE}`, marginBottom: 3 }}>
             <span className="hk-label" style={{ fontSize: 13 }}>Bond</span><span style={{ fontVariantNumeric: 'tabular-nums' }}>{spirit.bond}/255</span>
           </div>
           <Meter frac={spirit.bond / 255} color={H.ember} h={5} />
-          {spirit.bond < 50 && <div className="hk-faint" style={{ font: `400 11px ${FACE}`, marginTop: 3 }}>signature move at 50</div>}
         </div>
         <div style={{ flex: '1 1 130px', minWidth: 120 }}>
           <div className="hk-soft" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', font: `700 11px ${FACE}`, marginBottom: 3 }}>
