@@ -23,7 +23,8 @@ import Roadmap from './Roadmap'
 import AtherBackdrop from './AtherBackdrop'
 import { RuneMark, type RuneId } from './runes'
 import { LEVELS, levelAt, trackStep, goalMet, goalProgress, goalLabel } from './lib/quests'
-import { START_MOVES, MOVES_PER_MILESTONE, milestoneTarget, findMove, hintsOn, HINT_IDLE_MS, popupSize, LABELS } from './lib/feel'
+import { START_MOVES, MOVES_PER_MILESTONE, milestoneTarget, findMove, hintsOn, HINT_IDLE_MS, popupSize, LABELS, emptyRunStats, addMove, fromBest, keyAction, type RunStats } from './lib/feel'
+import { SpeakerIcon } from './icons'
 
 // shared view-enter animation (home / roadmap / board all fade+rise in on switch)
 const VIEW_ANIM = '@keyframes manana-viewin{from{opacity:0;transform:translateY(10px) scale(.984)}to{opacity:1;transform:none}}'
@@ -140,6 +141,12 @@ export default function MananaPage() {
   const atherChargeRef = useRef(0)
   const [busy, setBusy] = useState(false)
   const [over, setOver] = useState(false)
+  const [mousePtr, setMousePtr] = useState(false) // last board pointer was a mouse -> hover lift on
+  const [paused, setPaused] = useState(false) // Esc pause menu (M416 s5 #8): blocks board input
+  const pausedRef = useRef(false); pausedRef.current = paused
+  const [runStats, setRunStats] = useState<RunStats>(emptyRunStats()) // end-screen stats (M416 s5 #11)
+  const runStatsRef = useRef<RunStats>(emptyRunStats())
+  const runGenRef = useRef(0) // bumped on restart / home: an in-flight cascade from the old run stops applying
   const [mode, setMode] = useState<'endless' | 'daily' | 'quests'>('endless')
   const modeRef = useRef(mode); modeRef.current = mode
   const [level, setLevel] = useState(0) // quest ladder index
@@ -240,6 +247,8 @@ export default function MananaPage() {
     setReward(0)
     setOver(false)
     setBusy(false)
+    runGenRef.current += 1; setPaused(false)
+    runStatsRef.current = emptyRunStats(); setRunStats(runStatsRef.current)
     lowWarnedRef.current = false
     music.start()
     vo.reset(); vo.play('start')
@@ -329,6 +338,8 @@ export default function MananaPage() {
     atherChargeRef.current = 0; setAtherCharge(0); surgeAnnouncedRef.current = false
     setSelected(null); setPopping(new Map()); setHeat(1); setReward(0)
     setOver(false); setBusy(false)
+    runGenRef.current += 1; setPaused(false)
+    runStatsRef.current = emptyRunStats(); setRunStats(runStatsRef.current)
     lowWarnedRef.current = false
     music.start()
     vo.reset(); vo.play('start')
@@ -359,7 +370,7 @@ export default function MananaPage() {
   }
 
   const endGame = () => {
-    setOver(true)
+    setOver(true); setPaused(false)
     sfx.play('over')
     vo.play('over')
     if (modeRef.current === 'daily') {
@@ -383,7 +394,7 @@ export default function MananaPage() {
   }
 
   // ---- view navigation (home ↔ roadmap ↔ board) ----
-  const goHome = () => { setOver(false); setView('home') }
+  const goHome = () => { runGenRef.current += 1; setPaused(false); setBusy(false); setOver(false); setView('home') }
   const openStory = () => {
     modeRef.current = 'quests'; setMode('quests'); sfx.ensure(); music.start()
     advancedFromRef.current = null
@@ -549,7 +560,9 @@ export default function MananaPage() {
   }
 
   const runResolve = async (start: Cell[], opts: { swapAt?: number; forced?: Set<number> }) => {
+    const gen = runGenRef.current
     const { steps, puffs } = resolve(start, rngRef.current, opts)
+    runStatsRef.current = addMove(runStatsRef.current, steps); setRunStats(runStatsRef.current)
     for (let s = 0; s < steps.length; s++) {
       const step = steps[s]
       setPopping(rippleDelays(step.matched))
@@ -560,6 +573,7 @@ export default function MananaPage() {
       if (big) sfx.play(big)
       else sfx.play(s === 0 ? 'pop' : 'combo')
       await sleep(270) // hold for the ripple pop before the board falls (tight = less sluggish)
+      if (gen !== runGenRef.current) return // restarted / left mid-cascade
       scoreRef.current += step.gained
       setScore(scoreRef.current)
       scorePopup(step.matched, step.gained, step.mult)
@@ -589,6 +603,7 @@ export default function MananaPage() {
       setFallTick((t) => t + 1) // fires the gravity pass in useLayoutEffect
       const maxFall = step.fall.reduce((m, d) => (d > m ? d : m), 0)
       await sleep(maxFall > 0 ? Math.min(700, 360 + maxFall * 44) : 140) // savour the fall before the next link
+      if (gen !== runGenRef.current) return
     }
     setHeat(1)
     // the spread rule: clear no puff this move and the cloud creeps one cell.
@@ -610,6 +625,7 @@ export default function MananaPage() {
 
   const trySwap = async (a: number, c: number) => {
     music.start() // first gem tap also gets the bed going (idempotent)
+    const gen = runGenRef.current
     const before = boardRef.current
     const det = swapDetonation(before, a, c, rngRef.current)
     if (det) {
@@ -617,7 +633,9 @@ export default function MananaPage() {
       apply(det.board)
       spendMove()
       await sleep(120)
+      if (gen !== runGenRef.current) return
       await runResolve(det.board, { forced: det.forced })
+      if (gen !== runGenRef.current) return
       setBusy(false)
       settle()
     } else if (swapMakesMatch(before, a, c)) {
@@ -626,13 +644,16 @@ export default function MananaPage() {
       apply(nb)
       spendMove()
       await sleep(120)
+      if (gen !== runGenRef.current) return
       await runResolve(nb, { swapAt: c })
+      if (gen !== runGenRef.current) return
       setBusy(false)
       settle()
     } else {
       sfx.ensure(); sfx.play('bad'); setBusy(true)
       apply(swapped(before, a, c))
       await sleep(165)
+      if (gen !== runGenRef.current) return
       apply(before)
       setBusy(false)
     }
@@ -640,7 +661,7 @@ export default function MananaPage() {
 
   // ATHER SURGE — spend a full charge to forge random specials onto the board (no move cost).
   const fireAtherSurge = async () => {
-    if (busy || over || atherChargeRef.current < ATHER_MAX) return
+    if (busy || over || pausedRef.current || atherChargeRef.current < ATHER_MAX) return
     sfx.ensure(); setBusy(true)
     atherChargeRef.current = 0; setAtherCharge(0)
     calloutNonce.current += 1; setCallout({ text: LABELS.surgeCallout, key: calloutNonce.current })
@@ -654,7 +675,7 @@ export default function MananaPage() {
   }
 
   const onPiece = (i: number) => {
-    if (busy || over || isPuff(boardRef.current[i]) || isCollared(boardRef.current[i])) return
+    if (busy || over || paused || isPuff(boardRef.current[i]) || isCollared(boardRef.current[i])) return
     if (selected === null) { sfx.ensure(); setSelected(i) }
     else if (selected === i) setSelected(null)
     else if (areAdjacent(selected, i)) { const a = selected; setSelected(null); trySwap(a, i) }
@@ -663,13 +684,13 @@ export default function MananaPage() {
 
   const DRAG_THRESH = 14
   const onDown = (i: number, e: React.PointerEvent) => {
-    if (busy || over) return
+    if (busy || over || paused) return
     sfx.ensure()
     dragRef.current = { i, x: e.clientX, y: e.clientY }
   }
   const onMove = (e: React.PointerEvent) => {
     const d = dragRef.current
-    if (!d || busy || over) return
+    if (!d || busy || over || paused) return
     if (isCollared(boardRef.current[d.i])) { dragRef.current = null; return } // can't drag a locked orb
     const dx = e.clientX - d.x
     const dy = e.clientY - d.y
@@ -684,30 +705,37 @@ export default function MananaPage() {
   const onUp = () => {
     const d = dragRef.current
     dragRef.current = null
-    if (d && !busy && !over) onPiece(d.i)
+    if (d && !busy && !over && !paused) onPiece(d.i)
   }
 
   // idle hint (M416 #1): after HINT_IDLE_MS with the board still, wobble one valid swap.
   // Any board change / selection / busy beat clears it and restarts the clock. Off in Daily.
   useEffect(() => {
     setHint(null)
-    if (view !== 'board' || busy || over || selected !== null || !hintsOn(mode) || winFlash) return
+    if (view !== 'board' || busy || over || paused || selected !== null || !hintsOn(mode) || winFlash) return
     const t = setTimeout(() => setHint(findMove(boardRef.current)), HINT_IDLE_MS)
     return () => clearTimeout(t)
-  }, [board, busy, over, selected, view, mode, winFlash])
+  }, [board, busy, over, paused, selected, view, mode, winFlash])
 
-  // Space fires a ready Ather Surge (desktop). A ref keeps the listener on the latest closure.
-  const surgeRef = useRef<() => void>(() => {})
-  surgeRef.current = () => { void fireAtherSurge() }
+  // desktop keys (M416 s5 #8): Esc pause menu, R restart, M mute, Space fires a ready Ather Surge.
+  // keyAction (feel.ts) decides; a ref keeps the listener on the latest closure. Paused / over: Space is
+  // left to the focused button so it acts once, never twice.
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {})
+  keyRef.current = (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement | null
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return
+    const act = keyAction(e, { paused, over })
+    if (!act) return
+    if (act === 'surge') { e.preventDefault(); void fireAtherSurge() }
+    else if (act === 'pause') { if (!winFlash) { setSelected(null); dragRef.current = null; setPaused((v) => !v) } }
+    else if (act === 'restart') { if (!winFlash) restartRun() }
+    else if (act === 'mute') toggleMuteRef.current()
+  }
+  const toggleMuteRef = useRef<() => void>(() => {})
+  const restartRun = () => { sfx.ensure(); sfx.play('shuffle'); if (modeRef.current === 'quests') startLevel(levelRef.current); else newGame() }
   useEffect(() => {
     if (view !== 'board') return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || e.repeat) return
-      const t = e.target as HTMLElement | null
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return
-      e.preventDefault()
-      surgeRef.current()
-    }
+    const onKey = (e: KeyboardEvent) => keyRef.current(e)
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [view])
@@ -724,6 +752,7 @@ export default function MananaPage() {
   const questBarPct = Math.min(100, (questProg / lvl.goal.target) * 100)
 
   const toggleMute = () => { sfx.ensure(); const m = !muted; sfx.setMuted(m); vo.setMuted(m); music.setMuted(m); setMuted(m); if (!m) sfx.play('swap') }
+  toggleMuteRef.current = toggleMute
 
   if (view === 'home') return (
     <div className="gx-chrome relative overflow-hidden" style={{ touchAction: 'manipulation', overscrollBehavior: 'none' }}>
@@ -753,10 +782,12 @@ export default function MananaPage() {
           </div>
           <div className="flex items-center gap-3">
             <button
-              onClick={() => { sfx.ensure(); const m = !muted; sfx.setMuted(m); vo.setMuted(m); music.setMuted(m); setMuted(m); if (!m) sfx.play('swap') }}
+              onClick={toggleMute}
+              data-mute={muted ? '1' : '0'}
               title={muted ? 'sound off' : 'sound on'}
+              aria-label={muted ? 'Unmute' : 'Mute'}
               className="text-lg text-slate-500 hover:text-amber-300 transition-colors"
-            >{muted ? '\u{1F507}' : '\u{1F50A}'}</button>          </div>
+            ><SpeakerIcon muted={muted} size={20} /></button>          </div>
         </header>
   </>)
   const hudStats = (<>
@@ -800,6 +831,21 @@ export default function MananaPage() {
           </div>
         )}
   </>)
+  // end-screen run stats (M416 s5 #11)
+  const statsEl = (
+    <div data-run-stats className="mb-4 grid grid-cols-3 gap-2 w-full max-w-[340px]">
+      {[
+        { k: 'cascade', l: LABELS.statCascade, v: runStats.biggestCascade },
+        { k: 'specials', l: LABELS.statSpecials, v: runStats.specialsForged },
+        { k: 'puffs', l: LABELS.statPuffs, v: runStats.puffsCleared },
+      ].map((st) => (
+        <div key={st.k} data-stat={st.k} className="rounded-xl bg-white/[0.06] border border-white/[0.08] px-1 py-2">
+          <div className="text-xl font-bold tabular-nums text-white">{st.v.toLocaleString()}</div>
+          <div className="text-[10px] leading-tight text-slate-400">{st.l}</div>
+        </div>
+      ))}
+    </div>
+  )
   const boardEl = (<>
         <div ref={boardElRef} data-board className="relative rounded-2xl bg-black/30 border border-white/[0.06] shadow-2xl shadow-black/40" style={{ padding: boardGeom(compact).pad, ...(boardPx ? { width: boardPx, height: boardPx } : { width: '100%' }) }}>
           {/* heat multiplier */}
@@ -854,8 +900,10 @@ export default function MananaPage() {
 
           <div
             className="grid"
+            data-live={!busy && !over && !paused ? '1' : undefined}
+            data-mouse={mousePtr ? '1' : undefined}
             style={{ gridTemplateColumns: `repeat(${W}, 1fr)`, gap: boardGeom(compact).gap, touchAction: 'none' }}
-            onPointerMove={onMove}
+            onPointerMove={(e) => { const m = e.pointerType === 'mouse'; if (m !== mousePtr) setMousePtr(m); onMove(e) }}
             onPointerUp={onUp}
             onPointerLeave={() => { dragRef.current = null }}
           >
@@ -927,6 +975,7 @@ export default function MananaPage() {
                   <div className="gx-label text-amber-200 text-sm mb-1">OUT OF MOVES</div>
                   <div className="text-3xl font-bold text-white mb-1 tabular-nums">{score.toLocaleString()}</div>
                   <div className="text-[11px] text-slate-400 mb-4">Lv {lvl.id} · {goalLabel(lvl.goal)} · {questProg}/{lvl.goal.target}</div>
+                  {statsEl}
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => { sfx.ensure(); sfx.play('shuffle'); startLevel(level) }}
@@ -948,6 +997,9 @@ export default function MananaPage() {
                       ? `daily #${dailyNumber()} · ${score >= dailyBest ? 'today’s best!' : `best ${dailyBest.toLocaleString()}`}`
                       : (score >= best ? 'a new best!' : `best ${best.toLocaleString()}`)}
                   </div>
+                  {(() => { const gap = fromBest(score, mode === 'daily' ? dailyBest : best); return gap !== null && (
+                    <div data-from-best={gap} className="-mt-3 mb-3 text-[12px] font-semibold text-amber-200/90">{LABELS.fromBest(gap)}</div>) })()}
+                  {statsEl}
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => { sfx.ensure(); sfx.play('shuffle'); newGame() }}
@@ -965,6 +1017,21 @@ export default function MananaPage() {
                 </>
               )}
              </div>
+            </div>
+          )}
+
+          {/* pause menu (M416 s5 #8): Esc opens/closes; board input is blocked while it is up */}
+          {paused && !over && (
+            <div data-pause className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 rounded-2xl bg-black/70 backdrop-blur-sm">
+              <div className="gx-label text-amber-200 text-sm mb-1">{LABELS.pauseTitle}</div>
+              <button autoFocus data-pause-act="resume" onClick={() => setPaused(false)}
+                className="w-44 px-5 py-2 rounded-full text-sm font-semibold tracking-wide text-[#1a1228]"
+                style={{ background: 'linear-gradient(180deg,#ffe09a,#f0a526)' }}>{LABELS.pauseResume}</button>
+              <button data-pause-act="restart" onClick={restartRun}
+                className="w-44 px-5 py-2 rounded-full text-sm font-semibold tracking-wide text-amber-200 border border-amber-300/40 hover:border-amber-300 transition-colors">{LABELS.pauseRestart}</button>
+              <button data-pause-act="home" onClick={goHome}
+                className="w-44 px-5 py-2 rounded-full text-sm font-semibold tracking-wide text-slate-300 border border-white/20 hover:border-white/50 transition-colors">{LABELS.pauseHome}</button>
+              {desk && <div className="mt-2 text-[11px] text-slate-400">{LABELS.keysHint}</div>}
             </div>
           )}
         </div>
@@ -1042,6 +1109,10 @@ export default function MananaPage() {
         .manana-gem{ transition: transform .12s ease, box-shadow .12s ease; animation: manana-drop .18s ease; }
         .manana-pop{ animation: manana-pop .24s ease var(--pd,0s) forwards !important; }
         .manana-charged{ animation: manana-charged 1.1s ease-in-out infinite; }
+        /* desktop hover lift (M416 s5 #8): only on a live board, only while a MOUSE is the pointer
+           (data-mouse, from pointerType; a touch tap never leaves a sticky lift) */
+        [data-live][data-mouse] > button:hover > .manana-gem:not(.manana-pop){ transform: translateY(-3px) scale(1.07); filter: brightness(1.12); }
+        [data-live][data-mouse] > button{ cursor: pointer; }
 
         /* --- special-piece detonations (clean arcade) --- */
         @keyframes manana-beamH { 0%{opacity:0;transform:translateY(-50%) scaleX(0)} 22%{opacity:1;transform:translateY(-50%) scaleX(1)} 65%{opacity:0.8} 100%{opacity:0;transform:translateY(-50%) scaleX(1)} }
@@ -1079,6 +1150,7 @@ export default function MananaPage() {
           {hudHeader}
           {hudStats}
           {hudGoal}
+          <div data-keys-hint className="mt-auto text-[11px] leading-relaxed text-slate-500">{LABELS.keysHint}</div>
         </aside>
         <div ref={boardWrapRef} className="flex min-w-0 flex-1 items-center justify-center">
           {boardEl}

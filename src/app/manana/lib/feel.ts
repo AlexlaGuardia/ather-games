@@ -55,6 +55,34 @@ export function popupSize(gained: number, mult: number): number {
   return Math.round(Math.min(40, base + (Math.max(1, mult) - 1) * 12))
 }
 
+// ── run stats (M416 s5 #11): shown on the end screen ─────────────────────────
+export type RunStats = { biggestCascade: number; specialsForged: number; puffsCleared: number }
+export const emptyRunStats = (): RunStats => ({ biggestCascade: 0, specialsForged: 0, puffsCleared: 0 })
+/** Fold one move's resolve into the run: cascade = links in this move's chain. */
+export function addMove(s: RunStats, steps: { spawned: unknown[]; puffs: number }[]): RunStats {
+  return {
+    biggestCascade: Math.max(s.biggestCascade, steps.length),
+    specialsForged: s.specialsForged + steps.reduce((a, st) => a + st.spawned.length, 0),
+    puffsCleared: s.puffsCleared + steps.reduce((a, st) => a + st.puffs, 0),
+  }
+}
+/** Points short of the best, or null when this run tied/beat it (or there is no best yet). */
+export const fromBest = (score: number, best: number): number | null => (best > 0 && score < best ? best - score : null)
+
+// ── desktop keys (M416 s5 #8) ────────────────────────────────────────────────
+export type KeyAct = 'pause' | 'restart' | 'mute' | 'surge' | null
+/** Map a keydown to a board action. Paused: Space is left to the focused button (no double act);
+ *  over: no pause and no Surge. Modifier chords (Ctrl+R reload) are never ours. */
+export function keyAction(e: { code: string; key: string; repeat?: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean },
+  st: { paused: boolean; over: boolean }): KeyAct {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return null
+  if (e.key === 'Escape') return st.over ? null : 'pause'
+  if (e.code === 'KeyR') return 'restart'
+  if (e.code === 'KeyM') return 'mute'
+  if (e.code === 'Space') return st.paused || st.over ? null : 'surge'
+  return null
+}
+
 // ── labels: ONE place. lark batch 12-04c MAIN (UNSIGNED, CANON/game/shimmer-lines-batch-
 // 2026-12-04c.md Part A); Alex's sign-off (or an ALT) is a swap of these lines only.
 export const LABELS = {
@@ -82,4 +110,14 @@ export const LABELS = {
   // story trail footer: lark 12-04c manana.trail.footer MAIN on desktop; the phone keeps its tap line.
   trailFooterDesk: 'click your glowing pitstop to play', // manana.trail.footer
   trailFooterPhone: 'tap your glowing pitstop to play',
+  // M416 s5 polish: ALL NEW placeholders (@lark): pause menu, key hint, end-screen stats + nudge.
+  pauseTitle: 'Paused', // manana.pause.title (NEW)
+  pauseResume: 'Resume', // manana.pause.resume (NEW)
+  pauseRestart: 'Restart', // manana.pause.restart (NEW)
+  pauseHome: 'Home', // manana.pause.home (NEW)
+  keysHint: 'Esc pause · R restart · M mute · Space Surge', // manana.keys.hint (NEW)
+  statCascade: 'Biggest cascade', // manana.end.cascade (NEW)
+  statSpecials: 'Specials forged', // manana.end.specials (NEW)
+  statPuffs: 'Puffs cleared', // manana.end.puffs (NEW)
+  fromBest: (n: number) => `${n.toLocaleString()} from your best`, // manana.end.fromBest (NEW)
 } as const

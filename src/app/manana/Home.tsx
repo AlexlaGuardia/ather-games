@@ -4,6 +4,7 @@
 // The arrival the game was missing; keeps gameplay one tap away, not in-your-face.
 
 import { LABELS } from './lib/feel'
+import { SpeakerIcon } from './icons'
 
 interface HomeProps {
   best: number
@@ -21,7 +22,7 @@ export default function Home({ best, dailyBest, muted, onStory, onEndless, onDai
       style={{ background: 'radial-gradient(130% 100% at 50% 15%,#33224a 0%,#1c1430 55%,#120c1c 100%)', color: '#f4ecdf' }}>
       <button onClick={onToggleMute} aria-label={muted ? 'Unmute' : 'Mute'}
         className="absolute right-[4.5rem] top-4 rounded-lg border border-white/12 bg-white/5 px-3 py-1.5 text-sm active:scale-95">
-        {muted ? '🔇' : '🔊'}
+        <SpeakerIcon muted={muted} size={16} />
       </button>
 
       <div className="mb-1 text-4xl font-black tracking-wide" style={{ textShadow: '0 0 20px rgba(255,176,32,.4)' }}>Mana&apos;nana</div>

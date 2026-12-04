@@ -1,6 +1,6 @@
 // MANA'NANA feel pass (M416 s2) — run: npx tsx src/app/manana/lib/feel.test.ts
 import { W, H, idx, gem, empty, puffCell, swapped, swapMakesMatch, isSpecial, anyMove, genBoard, type Cell } from './match3'
-import { START_MOVES, MOVES_PER_MILESTONE, milestoneTarget, simulateRun, findMove, hintsOn, popupSize, LABELS } from './feel'
+import { START_MOVES, MOVES_PER_MILESTONE, milestoneTarget, simulateRun, findMove, hintsOn, popupSize, LABELS, emptyRunStats, addMove, fromBest, keyAction } from './feel'
 
 let ok = 0, bad = 0
 const chk = (n: string, c: boolean, x = '') => { c ? ok++ : (bad++, console.error('  FAIL:', n, x)) }
@@ -76,6 +76,28 @@ chk('desktop legend reuses the footer words (no new wording beyond the title)', 
 chk('desktop legend names Surge, Prism and Star', ['Surge', 'Prism', 'Star'].every((k) => LABELS.legend.some((it) => it.text.includes(k))))
 chk('desktop trail footer says click, never tap', /click/i.test(LABELS.trailFooterDesk) && !/tap/i.test(LABELS.trailFooterDesk))
 chk('desktop trail footer = lark 12-04c MAIN', LABELS.trailFooterDesk === 'click your glowing pitstop to play')
+
+// ── M416 s5 polish: run stats, best nudge, keys ─────────────────────────────
+const st = (spawned: number, puffs: number) => ({ spawned: Array(spawned).fill(0), puffs })
+let rs = emptyRunStats()
+rs = addMove(rs, [st(1, 0), st(0, 2), st(0, 0)])
+rs = addMove(rs, [st(0, 1)])
+rs = addMove(rs, [st(2, 0), st(0, 0)])
+chk('biggest cascade = the longest chain, not the sum', rs.biggestCascade === 3, JSON.stringify(rs))
+chk('specials forged sum every spawn', rs.specialsForged === 3, JSON.stringify(rs))
+chk('puffs cleared sum every burst', rs.puffsCleared === 3, JSON.stringify(rs))
+chk('fromBest: short of the best = the gap', fromBest(1200, 2000) === 800)
+chk('fromBest: tie / beat / no best = null', fromBest(2000, 2000) === null && fromBest(2500, 2000) === null && fromBest(10, 0) === null)
+chk('fromBest label carries the number', LABELS.fromBest(800).includes('800'))
+const K = (code: string, key = '', x: Record<string, boolean> = {}) => ({ code, key, ...x })
+const live = { paused: false, over: false }, paused = { paused: true, over: false }, over = { paused: false, over: true }
+chk('Esc pauses (and resumes) in play', keyAction(K('Escape', 'Escape'), live) === 'pause' && keyAction(K('Escape', 'Escape'), paused) === 'pause')
+chk('Esc does nothing on the end screen', keyAction(K('Escape', 'Escape'), over) === null)
+chk('R restarts, M mutes', keyAction(K('KeyR', 'r'), live) === 'restart' && keyAction(K('KeyM', 'm'), live) === 'mute' && keyAction(K('KeyR', 'r'), over) === 'restart')
+chk('Space fires the Surge in play', keyAction(K('Space', ' '), live) === 'surge')
+chk('Space is left to the focused button when paused / over (no double act)', keyAction(K('Space', ' '), paused) === null && keyAction(K('Space', ' '), over) === null)
+chk('Ctrl+R / Cmd+R stay the browser reload', keyAction(K('KeyR', 'r', { ctrlKey: true }), live) === null && keyAction(K('KeyR', 'r', { metaKey: true }), live) === null)
+chk('held keys do not repeat-act', keyAction(K('KeyM', 'm', { repeat: true }), live) === null)
 
 console.log(`feel: ${ok} ok, ${bad} failed`)
 if (bad) process.exit(1)

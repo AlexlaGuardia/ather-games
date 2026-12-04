@@ -336,7 +336,13 @@ export default function SiteNav({
                 </Link>
                 {onToggleSound && (
                   <button type="button" onClick={onToggleSound} className="flex items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm transition hover:bg-white/5" style={{ color: "#cfcfe0" }}>
-                    <span aria-hidden className="w-5 text-center" style={{ color: GOLD }}>{soundOn ? "🔊" : "🔇"}</span>
+                    <span aria-hidden className="w-5 text-center" style={{ color: GOLD }}>
+                      {/* inline SVG, not the speaker emoji: machines with no emoji font drew an empty box */}
+                      <svg viewBox="0 0 24 24" width={15} height={15} fill="currentColor" style={{ display: "inline-block", verticalAlign: "middle" }}>
+                        <path d="M3 9 H7 L12 4.5 V19.5 L7 15 H3 Z" />
+                        <path d={soundOn ? "M15.5 8.5 A5 5 0 0 1 15.5 15.5 M18 5.5 A9 9 0 0 1 18 18.5" : "M15.5 9 L21 14.5 M21 9 L15.5 14.5"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" />
+                      </svg>
+                    </span>
                     <span>Sound {soundOn ? "on" : "off"}</span>
                   </button>
                 )}

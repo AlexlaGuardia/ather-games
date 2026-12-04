@@ -11,6 +11,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LEVELS } from './lib/quests'
 import { LABELS } from './lib/feel'
+import { LockIcon, FlagIcon, PawIcon } from './icons'
 
 const BANDS: { zone: string; note: string; levels: number[]; accent: string }[] = [
   { zone: 'Moonwell Glade', note: 'the tended heart', levels: [0, 1], accent: '#8fb7ff' },
@@ -202,7 +203,7 @@ export default function Roadmap({ current, onPlay, onHome, advancedFrom }: Roadm
                 </div>
                 </div>
                 <div style={{ top: 58 * k, width: 86 * k, fontSize: desk ? 12 : 9 }} className={`absolute left-1/2 -translate-x-1/2 text-center leading-tight ${state === 'locked' ? 'text-slate-500' : 'text-slate-100/85'}`}>
-                  {state === 'locked' ? '🔒' : n.lv.name}
+                  {state === 'locked' ? <LockIcon size={desk ? 14 : 11} /> : n.lv.name}
                 </div>
               </button>
             )
@@ -217,7 +218,7 @@ export default function Roadmap({ current, onPlay, onHome, advancedFrom }: Roadm
                 style={done
                   ? { background: 'linear-gradient(180deg,#fff2cf,#ffb020)', boxShadow: '0 0 0 3px #ffe9a855, 0 0 26px rgba(255,176,32,.75)', animation: 'manana-finish-glow 1.8s ease-in-out infinite' }
                   : { background: 'rgba(255,255,255,.04)', border: '1px dashed #ffe9a83a', filter: 'grayscale(.4) opacity(.8)' }}>
-                🏁
+                <FlagIcon size={26} className={done ? 'text-[#5a3d10]' : 'text-[#8a7fa6]'} />
               </div>
               <div className="mt-1.5 text-center leading-tight">
                 <div className="text-[11px] font-black uppercase tracking-wider" style={{ color: done ? '#ffe9a8' : '#8a7fa6' }}>{done ? 'Journey’s End' : 'The Gate'}</div>
@@ -227,7 +228,7 @@ export default function Roadmap({ current, onPlay, onHome, advancedFrom }: Roadm
           )}
 
           {/* game-piece token — hops to the current pitstop, idles with a gentle bob,
-              pops on landing. TODO(art): swap the 🐾 glyph for Alex's bonded-Mana'mal
+              pops on landing. TODO(art): swap the paw icon for Alex's bonded-Mana'mal
               sprite (Momo/Duskpuff) — the wrapper already carries motion + ground-shadow. */}
           {w > 0 && (() => {
             const t = posFor(Math.min(tokenAt, LEVELS.length))
@@ -235,7 +236,7 @@ export default function Roadmap({ current, onPlay, onHome, advancedFrom }: Roadm
               <div className="pointer-events-none absolute z-10"
                 style={{ left: t.x, top: t.y - 36 * k, transform: 'translate(-50%,-50%)', transition: 'left .55s cubic-bezier(.5,0,.3,1), top .55s cubic-bezier(.34,1.5,.5,1)' }}>
                 <div style={{ animation: landing ? 'manana-token-land .5s ease-out' : 'manana-token-idle 2.6s ease-in-out infinite' }}>
-                  <div className="text-2xl leading-none" style={{ filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.55))' }}>🐾</div>
+                  <div className="text-2xl leading-none text-[#ffe9c4]" style={{ filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.55))' }}><PawIcon size={26} /></div>
                   <div className="mx-auto mt-[1px] h-[5px] w-[18px] rounded-full" style={{ background: 'radial-gradient(ellipse at center, rgba(255,216,132,.55), transparent 72%)', filter: 'blur(1px)' }} />
                 </div>
               </div>
