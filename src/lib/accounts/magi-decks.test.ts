@@ -7,7 +7,7 @@ import * as P from './purse'
 import * as C from './magi-collection'
 import * as D from './magi-decks'
 import { STARTER, HOUSE_IDS, deckSize } from '../../app/magii/lib/deck'
-import { STARTER_GRID, ELEMENT_ORDER, ownsFrom, rowRune, type Grid, type GridSlot } from '../../app/magii/lib/deck-grid'
+import { STARTER_GRID, ELEMENT_ORDER, ownsFrom, rowRune, GRID_LINES, cardName, type Grid, type GridSlot } from '../../app/magii/lib/deck-grid'
 import { POOL, poolCard } from '../../app/magii/lib/packets'
 import { makeRng } from '../../app/magii/lib/rng'
 
@@ -56,7 +56,9 @@ ok(!rb.ok && D.getMyDeck(B).starter, '★ a grid with cards you do not own is re
 // forged finish: a shimmer of a house card nobody owns
 const forged = STARTER_GRID.slice(); forged[0] = { ...forged[0]!, finish: 'shimmer' }
 const rf = D.saveDeck(A, forged)
-ok(!rf.ok && rf.errors.some(e => e.includes('do not own')), `★ forged finish refused: ${!rf.ok && rf.errors[0]}`)
+// the refusal reads the SIGNED owned line (M390 s2b 23852811a retired the old 'do not own' wording)
+const forgedLine = GRID_LINES.slot(1, GRID_LINES.owned(cardName(forged[0]!.id), 'shimmer'))
+ok(!rf.ok && rf.errors.includes(forgedLine) && D.getMyDeck(A).starter, `★ forged finish refused with the signed line, nothing saved: ${!rf.ok && rf.errors[0]}`)
 ok(D.getMyDeck(A).starter && D.getMyDeck(A).grid?.length === 24, 'refused save left the starter (with its grid)')
 
 // a legal save: the starter grid always; A's own grid when its packets made a full row
