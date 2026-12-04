@@ -15,6 +15,8 @@ import { readFileSync, existsSync } from 'node:fs'
 import { join, normalize } from 'node:path'
 import { SPIRIT_ART } from './spirit-art'
 import { SPECIES_NAMES } from '../spirits/spirit'
+import { stage3Source } from './spirit-art-source'
+import sharp from 'sharp'
 
 const ATHERNYX = '/root/athernyx'
 const PUBLIC = join(process.cwd(), 'public')
@@ -122,6 +124,41 @@ for (const [key, path] of Object.entries(SPIRIT_ART)) {
   }
 }
 
+// ── 6. ★ M415: a row carrying `grimoire_portrait` SHIPS IT, over the model-icon fallback ────────
+// The storm-fox forms are locked as 3D models, so the fallback gave them grey render icons. Magii
+// then locked painted portraits into the same rows. Asserted twice: the rule (synthetic row, so it
+// cannot pass by a ledger happening to lack the field) and the output (the shipped webp IS the
+// resize of that painted file, compared after decoding so it proves pixels, not a path string).
+const portraitRows = (st3.locks as { file: string; grimoire_portrait?: string; name: string; spirit: string; element: string; branch: string }[])
+  .filter(l => typeof l.grimoire_portrait === 'string' && l.grimoire_portrait)
+{
+  const modelFile = 'ather-games public/open/spirits/x-rigged.glb (+ x-icon.png)'
+  ok(stage3Source({ file: modelFile, grimoire_portrait: 'm415/x-portrait.png' }, '/A', '/R') === '/A/assets/stage3/m415/x-portrait.png',
+     'a stage-3 row with grimoire_portrait does not resolve to it — the model-icon fallback is winning')
+  ok(stage3Source({ file: modelFile }, '/A', '/R') === '/R/public/open/spirits/x-icon.png',
+     'a model-locked row without grimoire_portrait no longer falls back to its icon')
+  ok(stage3Source({ file: '009-x.png' }, '/A', '/R') === '/A/assets/stage3/009-x.png', 'a painted row no longer resolves to its file')
+  ok(portraitRows.length >= 8, `only ${portraitRows.length} stage-3 rows carry grimoire_portrait — M415 locked 8 (#001-008)`)
+  for (const l of portraitRows) {
+    const src = stage3Source(l, ATHERNYX, process.cwd())
+    ok(src.includes('/assets/stage3/') && existsSync(src), `${l.name}: grimoire_portrait ${l.grimoire_portrait} is not on disk under assets/stage3`)
+  }
+}
+async function portraitPixels(): Promise<void> {
+  for (const l of portraitRows) {
+    const c = speciesOf(l.spirit); if (!c) continue
+    const key = `${c}:${l.element}:${l.branch}`
+    const shipped = SPIRIT_ART[key] && join(PUBLIC, SPIRIT_ART[key])
+    const src = stage3Source(l, ATHERNYX, process.cwd())
+    if (!shipped || !existsSync(shipped) || !existsSync(src)) { fails.push(`${l.name}: cannot compare, shipped or source missing`); continue }
+    // Same pipeline as the generator, then decode both: equal raw pixels = this tile came from that file.
+    const want = await sharp(await sharp(src).resize(256, 256, { fit: 'cover' }).webp({ quality: 82 }).toBuffer()).raw().toBuffer()
+    const got = await sharp(shipped).raw().toBuffer()
+    ok(want.equals(got), `${l.name} (${key}): the shipped grimoire tile is NOT the resize of its grimoire_portrait — regenerate`)
+  }
+}
+
+portraitPixels().then(() => {
 console.log(`\nspirit-art — ${have.size} portraits, re-derived from ${base.spirits.length} base + ${st2.locks.length} second + ${st3.locks.length} awakened locks`)
 if (fails.length) {
   console.log(`\n❌ ${pass} passed, ${fails.length} FAILED\n`)
@@ -129,3 +166,4 @@ if (fails.length) {
   process.exit(1)
 }
 console.log(`✅ ${pass} asserts passed — the manifest still matches the ledgers\n`)
+})

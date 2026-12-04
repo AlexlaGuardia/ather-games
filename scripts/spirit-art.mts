@@ -24,6 +24,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, statSync } 
 import { join, normalize, dirname } from 'node:path'
 import sharp from 'sharp'
 import { SPECIES_NAMES } from '../src/app/shimmer/spirits/spirit'
+import { stage3Source } from '../src/app/shimmer/voxel3d/spirit-art-source'
 
 const ATHERNYX = '/root/athernyx'
 const OUT_DIR = join(process.cwd(), 'public/spirits/grimoire')
@@ -68,8 +69,8 @@ const locks: Lock[] = []
     // ★ A form LOCKED AS A 3D MODEL (M244 on) has no painted file: its ledger `file` reads
     // `ather-games public/open/spirits/<x>-rigged.glb (+ <x>-icon.png)`, and the icon named there
     // is the locked flat art. Joining that string onto assets/stage3 made the whole run refuse.
-    const model = /^ather-games (public\/\S+?)-rigged\.glb \(\+ (\S+-icon\.png)\)$/.exec(l.file)
-    const src = model ? join(process.cwd(), dirname(model[1]), model[2]) : join(ATHERNYX, 'assets/stage3', l.file)
+    // ★ A row carrying `grimoire_portrait` (M415) ships THAT painted file over the model icon.
+    const src = stage3Source(l, ATHERNYX, process.cwd())
     locks.push({ key: `${speciesOf(l.spirit)}:${l.element}:${l.branch}`, name: l.name, src })
   }
 }
