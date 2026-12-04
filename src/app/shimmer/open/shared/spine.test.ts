@@ -1,7 +1,7 @@
 // THE TUTORIAL SPINE (BETA M402 s1): act order, no skipping, run-again holds act 1, the marker, the newborn rule, and the
 // signed act-1 lines word for word (lark 12-03i).   npx tsx src/app/shimmer/open/shared/spine.test.ts
 import { existsSync, readFileSync } from 'node:fs'
-import { canDrive, arriveStation, openGaleHaven, STATION_REACH } from './spine'
+import { canDrive, arriveStation, openGaleHaven, STATION_REACH, grantCourser, parkCourser } from './spine'
 import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK } from './spine-station-lines'
 import { ACTS, COURSE_PAR, MISS_PENALTY, advance, arriveYard, readNote, inspectShip, sceneFor, spineQuest, fmtPar, courseOpen, finishRun, fmtTime, freshSpine, heardIntro, isSpineNewborn, parseSpine, runAgain, scoredTime, spineTarget, type Act, type Spine } from './spine'
 import { T1_INTRO, T1_START, T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T4_MARKER, T4_BARK } from './station-course-lines'
@@ -334,6 +334,27 @@ if (existsSync(CANON_K)) {
     ok([WHERE_ANSWER, SPLIT_MAIN, SPLIT_ASK, STAY_YES, STAY_NO].every(o => act4.includes(`> ${o}\n`)), 'S4 the keeper\'s choices word for word')
   }
   if (existsSync(CANON_K)) ok(readFileSync(CANON_K, 'utf8').includes(`\`greg.t4.hub.open\` GREG: ${HUB_OPEN} *(new)*`), 'S4 greg.t4.hub.open word for word (12-03k)')
+}
+
+// (S3b) act 3: Kael's keys open the keeper's OWN courser (ruling athernyx 8b95b77): granted once from act 3, re-parked on get-out,
+// kept in the save (parse round-trip), no courser before act 3, a junk save field reads as none
+{
+  const gate = { x: 100, z: -40, yaw: 0.5 }
+  const f = freshSpine()
+  ok(f.courser === null, 'S3b a newborn owns no courser')
+  ok(grantCourser(f, gate) === f && grantCourser({ ...f, act: 2 }, gate).courser === null, 'S3b no courser before act 3 (acts 1-2 are walked)')
+  const three: Spine = { ...f, act: 3, arrived: true, noteRead: true, inspected: true }
+  const own = grantCourser(three, gate)
+  ok(own !== three && JSON.stringify(own.courser) === JSON.stringify(gate), 'S3b act 3: the keys\' courser is granted, parked at the gate')
+  ok(grantCourser(own, { x: 0, z: 0, yaw: 0 }) === own, 'S3b granted ONCE (a second grant changes nothing)')
+  ok(parkCourser(own, { x: 100.2, z: -40.1, yaw: 0.51 }) === own, 'S3b a get-out where it already stands: same spine (no save write)')
+  const moved = parkCourser(own, { x: 300, z: 20, yaw: 2 })
+  ok(moved.courser?.x === 300 && moved.courser?.z === 20 && moved.courser?.yaw === 2, 'S3b got out elsewhere: parked there')
+  ok(parkCourser(three, { x: 1, z: 1, yaw: 0 }) === three, 'S3b no courser of her own: nothing to park')
+  const back = parseSpine(JSON.parse(JSON.stringify(moved)))
+  ok(JSON.stringify(back?.courser) === JSON.stringify(moved.courser), 'S3b the save keeps the courser (reload: still hers, where she left it)')
+  ok(parseSpine({ ...moved, courser: { x: 'a', z: 1, yaw: 0 } })?.courser === null && parseSpine({ ...moved, courser: undefined })?.courser === null, 'S3b a junk/missing courser field reads as none (old saves)')
+  ok(canDrive(own, true) && !canDrive(own, false), 'S3b the keys still drive it (act 3)')
 }
 
 console.log(fails ? `${fails}/${n} FAILED` : `spine: ${n} passed`)

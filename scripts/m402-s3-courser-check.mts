@@ -6,6 +6,9 @@
 // (uncovered) -> act 4, marker on the Rune Hold gate; Veyra's T10 bark. Also s2's quest-line fix: at the ship the quest reads
 // "here" and the marker spot is < 50 m from the walker. (B) NO flag: born in the Glade, no spine.
 //   npx tsx scripts/m402-s3-courser-check.mts [--url https://ather.games] [--out docs/looks/m402-s3-2026-12-04]
+// s3b (play, 12-04, ruling athernyx 8b95b77): the keys open the keeper's OWN courser: act 3 grants it into the save (spine.courser)
+// parked by Kael's gate; she drives a little, gets out = parked there; a RELOAD stands her on foot by it, at the parked spot, still
+// hers; she drives it home; it is parked by the Station; the act-4 reload keeps it.
 // ---- s2's header, kept:
 // BETA M402 s2 (world, 12-04): THE TUTORIAL SPINE, act 2 = Kael's shipyard, behind ?spine=1. Act 1 is walked as s1's check does
 // (fast run only), then: walk into Kael's yard (T5) -> the mailbox holds rifle + keys + note (once) -> Take all (rifle OWNED, keys in
@@ -146,6 +149,8 @@ try {
   ok(/Take the Courser back to Veyra\. Tell her\./.test(await text()) && (await T()) === 'courser', `act 3: quest + marker on the Courser (${await T()})`)
   const stDesk = await p.evaluate(() => (window as any).__spine.spot('veyra'))
   ok(await poll(async () => { const c = await car(); return Math.hypot(c.x - stDesk.x, c.z - stDesk.z) > 1000 }, 10000), `the Courser waits by Kael's yard, ${(Math.hypot((await car()).x - stDesk.x, (await car()).z - stDesk.z) / 1000).toFixed(2)} km from the Station`)
+  const own0 = (await S())?.courser, cc0 = await car()
+  ok(!!own0 && Math.hypot(cc0.x - own0.x, cc0.z - own0.z) < 3, `s3b: the keeper's OWN courser is in the save, parked where the car stands (${JSON.stringify(own0)})`)
   const b4 = await beatIs('spine:courser')
   ok(b4?.beat === 'spine:courser', `the '!' + trail points at the Courser (${b4?.beat})`)
   await shot('e-act3-courser.png')
@@ -165,10 +170,26 @@ try {
   const sp1 = await p.evaluate(() => (window as any).__drive.state()); await p.evaluate(() => (window as any).__drive.input(null))
   ok(Math.hypot(sp1.vx, sp1.vz) > 1 || Math.hypot(sp1.x - c1.x, sp1.z - c1.z) > 3, `she drives (moved ${Math.hypot(sp1.x - c1.x, sp1.z - c1.z).toFixed(1)} m)`)
   await shot('g-driving.png')
+  // s3b: get out here = parked here; a reload finds it where she left it, on foot beside it, still hers
+  await p.evaluate(() => (window as any).__drive.input({ throttle: 0, steer: 0, handbrake: true })); await poll(async () => { const s = await p.evaluate(() => (window as any).__drive.state()); return Math.hypot(s.vx, s.vz) < 0.5 }, 8000)
+  await p.evaluate(() => (window as any).__drive.input(null)); await sleep(500)
+  await p.evaluate(() => (window as any).__drive.seat()); ok(await poll(async () => (await car()).mode === 'foot', 6000), 's3b: E = got out')
+  const parked = await p.evaluate(() => (window as any).__drive.state())
+  ok(await poll(async () => { const o = (await S())?.courser; return !!o && Math.hypot(o.x - parked.x, o.z - parked.z) < 1 }, 5000) && Math.hypot(parked.x - own0!.x, parked.z - own0!.z) > 3, `s3b: got out = parked there in the save (${JSON.stringify((await S())?.courser)})`)
+  await p.reload({ waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__spine && !!(window as any).__drive, { timeout: 240000 }).catch(() => {})
+  await sleep(5000)
+  { const c = await car(), o = (await S())?.courser
+    ok((await S())?.act === 3 && !!o && c.mode === 'foot' && Math.hypot(c.x - o.x, c.z - o.z) < 2 && Math.hypot(c.x - parked.x, c.z - parked.z) < 2, `s3b: reload = on foot, her courser where she parked it, still hers (${JSON.stringify({ c, o })})`) }
+  await shot('g2-reload-own-courser.png')
+  { const c = await car()
+    ok(await standAt(c.x + 2.2, c.z, 0, async () => /E · Get in/i.test(await text()), 30000), 's3b: after the reload the keys still get her in')
+    await p.keyboard.press('KeyE'); ok(await poll(async () => (await car()).mode === 'drive', 8000), 's3b: at the wheel of her own courser again') }
   // the 1.4 km run to the Station is stood in: the car is placed by the Station, stopped, at the wheel
   const sx = station.at.x + sfx * 25, sz = station.at.z + sfz * 25
   for (let i = 0; i < 6 && !(await S())?.drove; i++) { await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.tp(x, z, y, 0), sx, sz, Math.atan2(-(station.at.x - sx), -(station.at.z - sz))); await poll(async () => (await S())?.drove === true, 8000) }
   ok((await S())?.drove === true && (await S())?.act === 3, 'stopped at the Station at the wheel: drove (still act 3)')
+  { const o = (await S())?.courser; ok(!!o && Math.hypot(o.x - sx, o.z - sz) < 10, `s3b: home, her courser parked by the Station (${JSON.stringify(o)})`) }
   ok(await poll(async () => (await T()) === 'veyra', 4000), `marker on Veyra (${await T()})`)
   // the map, BEFORE T10: Gale Haven not uncovered
   await p.evaluate(() => (document.querySelector('[data-map="mini"]') as HTMLElement)?.click())
@@ -213,6 +234,7 @@ try {
   await p.waitForFunction(() => !!(window as any).__spine && !!(window as any).__drive, { timeout: 240000 }).catch(() => {})
   await sleep(3000)
   ok((await S())?.act === 4 && (await S())?.galeHaven === true, 'a reload: still act 4, Gale Haven kept')
+  ok(!!(await S())?.courser, `s3b: act 4 reload: the courser is still hers (${JSON.stringify((await S())?.courser)})`)
   ok(errs.length === 0, `0 page errors (spine)${errs.length ? ': ' + errs.join(' | ') : ''}`)
 
   // ── (B) no flag: today's tutorial ──

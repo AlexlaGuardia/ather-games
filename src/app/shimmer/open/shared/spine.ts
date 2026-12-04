@@ -42,6 +42,10 @@ export interface Spine {
   /** act 3 (s3): the keeper DROVE the Courser back to the Station (keys in the pack); Gale Haven uncovered on the map (T10 heard) */
   drove: boolean
   galeHaven: boolean
+  /** act 3 (M402 s3b, ruling athernyx 8b95b77): the keeper's OWN courser, the one the keys open (not Kael's). Given once, the
+   *  first time act 3 runs, parked by Kael's yard gate; where it stands parked (moved each time the keeper gets out in act 3).
+   *  null = not given yet. Kept for good: the save says the courser is theirs. */
+  courser: CourserSpot | null
   /** act 6 (s6): Greg's starter gifts handed at the fold (draughts, the bundle, the alchemy basics: once); his talk heard to its
    *  close (greg.t6.close, then act 7's by-the-way); the garden pieces reached in turn (0 = the planning table next, 1 = the
    *  grimoire tablet, 2 = the spirit planters, 3 = all three = act 6's end) */
@@ -64,8 +68,9 @@ export interface Spine {
   sold: boolean
 }
 export type Split = 'main' | 'tour'
+export interface CourserSpot { x: number; z: number; yaw: number }
 
-export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false, drove: false, galeHaven: false, gifted: false, told: false, piece: 0, glade: false, split: null, asked: false, found: false, climbed: false, felled: false, back: false, sold: false })
+export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false, drove: false, galeHaven: false, courser: null, gifted: false, told: false, piece: 0, glade: false, split: null, asked: false, found: false, climbed: false, felled: false, back: false, sold: false })
 
 export function parseSpine(v: unknown): Spine | null {
   if (!v || typeof v !== 'object') return null
@@ -77,7 +82,7 @@ export function parseSpine(v: unknown): Spine | null {
     runs: num(o.runs) ?? 0, best: num(o.best), last: num(o.last),
     verdict: o.verdict === 'slow' || o.verdict === 'pass' ? o.verdict : null,
     arrived: o.arrived === true, noteRead: o.noteRead === true, inspected: o.inspected === true,
-    drove: o.drove === true, galeHaven: o.galeHaven === true,
+    drove: o.drove === true, galeHaven: o.galeHaven === true, courser: parseCourserSpot(o.courser),
     gifted: o.gifted === true, told: o.told === true, piece: Math.max(0, Math.min(PIECES.length, Math.floor(num(o.piece) ?? 0))),
     glade: o.glade === true, split: o.split === 'main' || o.split === 'tour' ? o.split : null,
     asked: o.asked === true, found: o.found === true, climbed: o.climbed === true, felled: o.felled === true, back: o.back === true,
@@ -126,11 +131,25 @@ export const inspectShip = (s: Spine): Spine => (s.act !== 2 || !s.noteRead || s
 // ── act 3: the Courser back to the Station (s3) ──────────────────────────────────────────────────────────────────────
 /** how near the Station's desk (m) the Courser must be stopped for 'drove it back' */
 export const STATION_REACH = 70
-/** may the keeper take the wheel? OFF the spine: always (today's game). ON it: not before act 3 (acts 1-2 are walked, the
- *  Courser is Kael's); in act 3 only with the Courser keys in the pack (T8: 'Keys are in your pack.'); after act 3, always. */
+/** may the keeper take the wheel? OFF the spine: always (today's game). ON it: not before act 3 (acts 1-2 are walked; the
+ *  keeper has no courser of her own until Kael's keys, ruling 8b95b77); in act 3 only with the Courser keys in the pack (T8: 'Keys are in your pack.'); after act 3, always. */
 export function canDrive(s: Spine | null, hasKeys: boolean): boolean {
   if (!s || s.done) return true
   return s.act > 3 || (s.act === 3 && hasKeys)
+}
+function parseCourserSpot(v: unknown): CourserSpot | null {
+  if (!v || typeof v !== 'object') return null
+  const o = v as Partial<CourserSpot>, f = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
+  return f(o.x) && f(o.z) && f(o.yaw) ? { x: o.x, z: o.z, yaw: o.yaw } : null
+}
+/** M402 s3b: the keys' courser becomes the keeper's own, parked at `at` (Kael's yard gate). Once: from act 3 on, never twice
+ *  (returns the SAME spine when nothing is new) */
+export const grantCourser = (s: Spine, at: CourserSpot): Spine => (s.act < 3 || s.courser ? s : { ...s, courser: { x: at.x, z: at.z, yaw: at.yaw } })
+/** M402 s3b: the keeper got out: her courser now stands at `at`. Only once she owns one; the SAME spine when it barely moved (< 0.5 m) */
+export function parkCourser(s: Spine, at: CourserSpot): Spine {
+  const c = s.courser
+  if (!c || (Math.hypot(at.x - c.x, at.z - c.z) < 0.5 && Math.abs(at.yaw - c.yaw) < 0.05)) return s
+  return { ...s, courser: { x: at.x, z: at.z, yaw: at.yaw } }
 }
 /** the Courser stopped near the Station with the keeper at the wheel: act 3's drive is done (once) */
 export function arriveStation(s: Spine, driving: boolean, distToDesk: number): Spine {

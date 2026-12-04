@@ -119,7 +119,7 @@ import { StationCourse } from './station-course-view'
 import { layCourse, courseBoxes } from './station-course'   // BETA M402 s1: the spine's act 1 (behind ?spine=1)
 import { spineEntry, useSpine, putSpine, setSpineSpot, useSpineGuide, getSpine as spineNow0 } from '../shared/spine-store'
 import { heardIntro, runAgain, advance, fmtTime, sceneFor, spineQuest, openGaleHaven, spineLoadStart, spineSkipsStartCard } from '../shared/spine'
-import { courserTick, spineMayDrive, courserWheelWas, kaelCourserSpot } from './spine-courser'   // BETA M402 s3: act 3, the Courser home
+import { courserTick, spineMayDrive, courserWheelWas, ownCourserSpot } from './spine-courser'   // BETA M402 s3: act 3, the Courser home
 import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK, GALE_HAVEN_ID, type StationLine } from '../shared/spine-station-lines'
 import { T8_QUEST } from '../shared/spine-yard-lines'
 import { SpineYard, SpineNote } from './spine-yard'   // BETA M402 s2: act 2, Kael's yard
@@ -960,7 +960,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
    *  act 3 before the drive: on foot by Kael's Courser at his gate, where T8's prompt waits (unless she was already at the wheel) */
   const spineSeatAtLoad = () => {
     const how = spineLoadStart(spineNow0(), courserWheelWas())
-    if (how === 'by-courser') { const k = kaelCourserSpot(R, spineSpot('veyra')); if (k) place(k.x, k.z, k.yaw) }
+    if (how === 'by-courser') { const k = ownCourserSpot(R, spineSpot('veyra')); if (k) place(k.x, k.z, k.yaw) }   // s3b: the keeper's own courser, where she parked it
     if (how === 'as-ever') return
     const c = car.current, sx = Math.cos(c.yaw) * 2.6, sz = -Math.sin(c.yaw) * 2.6
     const spot = exitSpot(fw, R, c) ?? { x: c.x + sx, y: R.groundAt(c.x + sx, c.z + sz) + 0.05, z: c.z + sz }
@@ -1313,7 +1313,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       const reach = loco.current && canEnter(loco.current, c)
       const taken = !!ctl.current.eTaken?.()
       if (loadSeat.current && spineNow0()) { loadSeat.current = false; spineSeatAtLoad() }   // M402 s8c: once the store has the save; before courserTick notes the wheel
-      else courserTick({ R, onFoot, reach: !!reach, car: { x: c.x, z: c.z, speed: Math.hypot(c.vx, c.vz) }, place })   // M402 s3 (spine only)
+      else courserTick({ R, onFoot, reach: !!reach, car: { x: c.x, z: c.z, speed: Math.hypot(c.vx, c.vz), yaw: c.yaw }, place })   // M402 s3 (spine only)
       const prompt = taken ? null : onFoot ? (reach && spineMayDrive() ? 'E · Get in' : null) : Math.hypot(c.vx, c.vz) < 1.5 && !c.airborne ? 'E · Get out' : null
       camera.getWorldDirection(hudDir)
       onHud({ fx: focus.current.x, fz: focus.current.z, fyaw: Math.atan2(-hudDir.x, -hudDir.z), foot: onFoot, prompt, x: c.x, z: c.z, yaw: c.yaw, mph: Math.hypot(fwd, lat) * 2.23694, frac: Math.abs(fwd) / tuneRef.current.top, drift: c.drift || (slipAngle(c) > 0.26 && !c.airborne), air: c.airborne ? c.airT : 0, gearR: fwd < -0.5,
