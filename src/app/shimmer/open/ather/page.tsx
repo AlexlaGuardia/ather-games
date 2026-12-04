@@ -54,7 +54,7 @@ import { WarmProxies } from './warm-proxies'
 import { OpenHands, type OpenHandsApi } from '../shared/open-hands'
 import { HeldRod } from '../shared/held-rod'   // M82 s2: the rinstick in the mitt
 import { ACTIONS, oneShot } from '../shared/fp-actions'
-import { FpGun, ScopeRing, fpGunAds, ADS_TIGHT, type FpGunApi } from '../shared/fp-gun'
+import { FpGun, fpGunAds, ADS_TIGHT, type FpGunApi } from '../shared/fp-gun'
 import { RANGE_GUNS } from '../shared/gunplay'
 import { ThirdPersonBody, dollAction, pullBack, newDrive, THIRD } from '../shared/third-person'
 import { clipForLocal } from '../shared/keeper-clips'   // BETA M295: the doll's placeholder clips (the peers play the same)
@@ -2756,7 +2756,6 @@ function AtherSliceGame() {
             : { text: padPrompt(prompt, padGlyph), color: NODE_EFF_COLOR[promptEff], data: { 'node-eff': promptEff } }] : []),   // M352: the node's mana colour
           ...(wmWhy && !panel && !fade ? [{ text: wmWhy, tone: 'warn' as const, data: { 'waymark-why': '' } }] : []),
         ]} />
-      <ScopeRing />
       {zone.kind === 'wilds' && chud && <MorelBubble feed={chudRef} />}
       {zone.kind === 'wilds' && chud && (() => {
         const now = performance.now() / 1000, hurt = Math.max(0, 1 - (now - chud.hurtAt) / 0.6), hit = now - chud.hitAt < 0.12

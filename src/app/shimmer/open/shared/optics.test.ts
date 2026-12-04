@@ -19,7 +19,10 @@ ok(isIrons('irons') && isIrons('irons-long') && !isIrons('reddot') && !isIrons('
 for (const o of [OPTICS.irons, OPTICS['irons-long']]) ok(o.zoom > 1.05 && o.zoom <= 1.35 && o.mag === 1, `${o.id}: a modest punch-in (${o.zoom})`)
 ok(OPTICS['irons-long'].zoom > OPTICS.irons.zoom, "a long gun's irons punch in further than a short gun's")
 // the better sights are still there for s2 (bought), worn by no gun by default
-ok(OPTICS.scope2.scoped && OPTICS.scope3.scoped && !!OPTICS.prism3 && !!OPTICS.reddot, 'the red dot, scopes and prism code paths stay')
+ok(!!OPTICS.scope2 && !!OPTICS.scope3 && !!OPTICS.prism3 && !!OPTICS.reddot, 'the red dot, the 2x / 3x and prism code paths stay')
+// M149 s2 (Alex 12-04): the scope ring is gone for EVERY optic; an owned 2x / 3x is a prism (its zoom inside the glass, the view punches in 1.1)
+ok(Object.values(OPTICS).every(o => !o.scoped), 'no optic is scoped (no scope ring, ever)')
+ok([OPTICS.scope2, OPTICS.scope3, OPTICS.prism3].every(o => o.view === 1.1) && OPTICS.scope2.mag === 2 && OPTICS.scope2.zoom === 2 && OPTICS.scope3.zoom === 3, 'the 2x / 3x keep their zoom, drawn as a prism')
 ok(OPTIC_OF_SLATE_M149.LONGBARREL === 'scope2' && OPTIC_OF_SLATE_M149.REACHER === 'scope3', "11-18's defaults kept for s2, not worn")
 // the swap is data: a gun naming its own optic (the per-gun sight field) wins over its Slate
 ok(opticOf({ slot: 'LONGBARREL', optic: 'reddot' }).id === 'reddot', "a gun's own optic beats its Slate's default")
@@ -47,7 +50,7 @@ ok(near(adsFov(70, OPTICS.scope3, 2), adsFov(70, OPTICS.scope3)), 't past 1 clam
 
 // the scope ring takes the screen only near full ADS, and never on a red dot
 ok(!throughScope(OPTICS.reddot, 1), 'a red dot never goes through a scope ring')
-ok(!throughScope(OPTICS.scope2, SCOPE_IN - 0.01) && throughScope(OPTICS.scope2, SCOPE_IN), 'a scope ring only at full ADS')
+ok(Object.values(OPTICS).every(o => !throughScope(o, 1) && !throughScope(o, SCOPE_IN)), 'M149 s2: nothing goes through a scope ring, even at full ADS (was: the 2x at SCOPE_IN)')
 
 console.log(`optics: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

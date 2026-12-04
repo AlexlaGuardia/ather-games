@@ -15,7 +15,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { FpGun, ScopeRing, fpGunAds, VM, GUN_DEFAULTS, setGunTune, resetGunTune, loadGunTune, selectGunTune, defaultsFor, dialedGun, rhythmDefaultsFor, previewGunModel, todayModelOf, setRhythm, noteCycle, type FpGunApi, type GunTune } from '../../open/shared/fp-gun'
+import { FpGun, fpGunAds, VM, GUN_DEFAULTS, setGunTune, resetGunTune, loadGunTune, selectGunTune, defaultsFor, dialedGun, rhythmDefaultsFor, previewGunModel, todayModelOf, setRhythm, noteCycle, type FpGunApi, type GunTune } from '../../open/shared/fp-gun'
 import { RHYTHM_DIALS, burstCycle, holdGun, stepGun, type GunState, type RangeGun } from '../../open/shared/gunplay'
 import { playShot } from '../../open/shared/gun-sound'
 import { OPTICS, viewFov, opticOf } from '../../open/shared/optics'
@@ -303,7 +303,6 @@ export default function GunTuner() {
           <Driver api={api} gun={gun} preview={preview} paused={paused} />
           <AimBlend on={aimOn} set={setAimE} />
         </Canvas>
-        <ScopeRing />
         {kit && built && <CompareStrip today={todayModelOf(row)} fresh={built} body={row.color} />}
         {/* where the HUD's mana orb + Q/X chips sit at 1100x700 (bottom right), so the gun can stay clear of them */}
         <div style={{ position: 'absolute', right: 56, bottom: 24, width: 136, height: 136, borderRadius: '50%', border: '1px dashed rgba(60,40,90,0.6)', pointerEvents: 'none' }} />

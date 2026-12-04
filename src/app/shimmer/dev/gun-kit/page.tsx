@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { FpGun, ScopeRing, loadGunTune, previewGunModel, type FpGunApi } from '../../open/shared/fp-gun'
+import { FpGun, loadGunTune, previewGunModel, type FpGunApi } from '../../open/shared/fp-gun'
 import { RANGE_GUNS } from '../../open/shared/gunplay'
 import { EYE_STAND } from '../../open/shared/locomotion'
 import { Family } from './family'
@@ -139,7 +139,6 @@ function Kit({ q }: { q: URLSearchParams }) {
               <FpGun ref={api} />
               <Driver api={api} gunId={gunId} aiming={view === 'aim'} />
             </Canvas>
-            <ScopeRing />
           </>
         )}
       </div>

@@ -5,7 +5,7 @@
 //   · THE SIGHT is the one the keeper has FITTED (gun-fit.ts, kit guns only; the other three are on irons): a family sight (iron /
 //     holo / prism / ring) is drawn as the family draws it; an older fitted piece the family has no version of (issue hood, open lens,
 //     2x scope) sits on the family rail as it was built. Never two sights: the body is drawn sightless under a non-family piece.
-//   · THE OPTIC (zoom, scope ring) stays today's: the fitted sight's optic, and on irons the gun's own irons (a long gun's 1.3x).
+//   · THE OPTIC (zoom; M149 s2: no scope ring, an owned 2x is drawn as the prism) stays today's: the fitted sight's optic, and on irons the gun's own irons (a long gun's 1.3x).
 //   · THE OLD MODELS stay one cycle behind `?guns=old` (any page with the rig), so Alex can compare.
 // PURE (no three, no React).
 import { KIT_SIGHTS, type KitSightId, type Model, type Part } from './gun-kit'
@@ -25,9 +25,12 @@ export function oldGuns(search?: string): boolean {
 }
 
 /** the family sight a fitted kit sight is drawn as (null = the family has no version of it) */
-const AS_FAMILY: Partial<Record<KitSightId, V2SightId>> = { irons: 'iron', holo: 'holo', prism: 'prism', ring: 'ring' }
+const AS_FAMILY: Partial<Record<KitSightId, V2SightId>> = { irons: 'iron', holo: 'holo', prism: 'prism', ring: 'ring', scope2: 'prism' }
+/** M149 s2 (Alex 12-04): the scope ring is gone, so an owned 2x scope is REDRAWN as the prism on whatever family gun wears it (its own
+ *  2x optic in the glass: KIT_SIGHTS.scope2.optic); it is an old save's piece, so the gun's own sight list does not gate it */
+const ANY_RAIL: ReadonlySet<KitSightId> = new Set<KitSightId>(['scope2'])
 export const familySightOf = (id: V2GunId, fitted: KitSightId): V2SightId | null => {
-  const v = AS_FAMILY[fitted]; return v && V2_GUNS[id].sights.includes(v) ? v : null
+  const v = AS_FAMILY[fitted]; return v && (ANY_RAIL.has(fitted) || V2_GUNS[id].sights.includes(v)) ? v : null
 }
 
 const familyModels = new WeakSet<Model>()

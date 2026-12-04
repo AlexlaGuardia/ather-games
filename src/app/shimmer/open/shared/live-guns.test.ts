@@ -5,7 +5,7 @@ import { builtModel, bakedBuild, gameBuild, GAME_BUILDS, BUILD_BAKED, cleanBuild
 import { V2_GUNS, V2_SIGHTS } from './gun-kit-v2'
 import { KIT_SIGHTS, kitModel } from './gun-kit'
 import { RANGE_GUNS } from './gunplay'
-import { opticOf } from './optics'
+import { opticOf, OPTICS as OPTICS_ } from './optics'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 
@@ -36,7 +36,15 @@ for (const id of LIVE_FAMILY) {
   }
 }
 // a fitted piece the family has no version of sits on the family rail, the body sightless (never doubled)
-for (const f of ['hood', 'lens', 'scope2'] as const) {
+// M149 s2 (Alex 12-04, the scope ring gone): an owned 2x is REDRAWN as the family prism on any family gun, keeping its own 2x optic,
+// the prism's lens in the glass, no scope tube (was: the old tube on a sightless body, in the loop below)
+for (const id of ['backbone', 'charred-rifle', 'lance'] as const) {
+  const m = liveModel(id, 'scope2', 'irons-long'), want = builtModel(id, 'prism', gameBuild(id))
+  ok(familySightOf(id, 'scope2') === 'prism', `${id}: an owned 2x is drawn as the prism`)
+  ok(m.parts.length === want.parts.length && m.eye === want.eye && !!m.lens && m.adsK === V2_SIGHTS.prism.adsK, `${id}+scope2: the prism, once, its lens in the glass`)
+  ok(m.optic === 'scope2' && !OPTICS_.scope2.scoped, `${id}+scope2: its own 2x optic, never a scope ring`)
+}
+for (const f of ['hood', 'lens'] as const) {
   const m = liveModel('backbone', f, 'irons-long'), body = builtModel('backbone', null, gameBuild('backbone'))
   ok(familySightOf('backbone', f) === null, `${f}: no family version`)
   ok(m.parts.length === body.parts.length + KIT_SIGHTS[f].parts.length, `backbone+${f}: sightless body + the old piece, once`)

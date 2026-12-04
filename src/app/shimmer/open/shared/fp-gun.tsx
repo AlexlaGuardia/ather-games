@@ -8,7 +8,8 @@
 //     (open-hands' buildHand: the right on the grip, the left on the foregrip), so drawing a gun no longer makes the hands vanish.
 //   · THE SIGHT on top (shared/optics.ts): a red dot is a short tube with a lens and a dot ON THE GLASS; aiming carries the gun up so
 //     the optic's sight line lies exactly on the camera's axis, which puts the dot dead centre by construction (no HUD crosshair).
-//     A 2x / 3x is a scope tube; near full ADS the model gives way to the scope ring (<ScopeRing/>), the cheap read on a phone.
+//     M149 s2 (Alex 12-04): NO SCOPE RING. A 2x / 3x is a prism: its zoomed picture sits inside the sight's own glass (drawLens),
+//     the gun stays in view at every ADS.
 //   · ADS is owned HERE: `step()` eases adsT from `aiming`, and the page asks `fpGunAds()` for the zoom (adsFov), the look slow-down
 //     (adsLookScale) and the tighter cone (adsT > ADS_TIGHT). One source, so the gun, the zoom and the spread can never disagree.
 //   · Pose like open-hands: the page calls step() from the walker's onTick AFTER the camera is placed (never a frame behind), and
@@ -20,16 +21,16 @@
 // texture on it whose glow is markGlow() (faint while drawn, a flare as a round leaves or a charge builds). Copy: none.
 import { useLook } from './look-store'
 import { OPT } from './keeper-look'
-import { useEffect, useImperativeHandle, useMemo, useRef, forwardRef, useSyncExternalStore } from 'react'
+import { useEffect, useImperativeHandle, useMemo, useRef, forwardRef } from 'react'
 import * as THREE from 'three'
 import { useThree } from '@react-three/fiber'
 import { buildHand, tintMittens, ORDER, SEAT_COLOR } from './open-hands'
 import { gemGlow } from './morel'   // M33: the gem on the gun hand pulses as the rounds change
-import { OPTICS, opticOf, throughScope, lensFov, isIrons, type Optic } from './optics'
+import { OPTICS, opticOf, lensFov, isIrons, type Optic } from './optics'
 import { ironsFor, type IronStyle } from './irons'
 import { box, type Part, type Model } from './gun-kit'
 import { modelGeometry, KIT_MATS } from './gun-kit-geo'
-import { MARKS, TINTS, drawMark, markGlow, defaultLook, type SightLook } from './sight-marks'
+import { TINTS, drawMark, markGlow, type SightLook } from './sight-marks'
 import { getSightLooks, lookFor } from './sight-looks'
 import { withRhythm, M265_RHYTHM, type RangeGun } from './gunplay'
 import { fittedModel, fittedSight, isKitGun } from './gun-fit'
@@ -210,20 +211,13 @@ export const sightOf = (m: Model, o: Optic) => ({ y: m.eye ?? m.top + (o.scoped 
 /** Where the gun group sits so its sight lies on the camera axis ADS_DIST ahead: the dot is dead centre by construction. */
 export const adsPos = (m: Model, o: Optic) => { const s = sightOf(m, o); return [0, -s.y * VM.S, -VM.ADS_DIST * (m.adsK ?? 1) - s.z * VM.S] as const }
 
-// ── the ADS store the page reads (zoom, look slow-down, the cone) and the scope ring renders from ──
+// ── the ADS store the page reads (zoom, look slow-down, the cone); M149 s2: no scope ring renders from it any more ──
 let lastSight = { y: 0, z: 0 }   // the sight line in the gun's frame, as last aimed (the tuner check reads where it lands on screen)
 let lastModel: Model | null = null   // M150 s6: the model in hand (__fpGun.model)
 let lastPost: [number, number] | null = null   // M178: the front post's tip in the gun's frame, when the gun is on its irons
 /** M152 LIVE: the gun of each recent round the rig kicked for ('l' / 'r' a Twin, '-' a single gun), newest last (__fpGun.hands) */
 const firedHands: string[] = []
 let adsT = 0, optic: Optic | null = null, look: SightLook | null = null, glow = 0
-const subs = new Set<() => void>()
-let snap = { t: 0, optic: null as Optic | null, look: null as SightLook | null, glow: 0 }
-// re-render the ring only when it appears / goes, or its mark or glow moves enough to see
-const publish = () => {
-  const scoped = !!optic && throughScope(optic, adsT), was = !!snap.optic && throughScope(snap.optic, snap.t)
-  if (scoped !== was || (scoped && (look !== snap.look || Math.abs(glow - snap.glow) > 0.04))) { snap = { t: adsT, optic, look, glow }; subs.forEach(f => f()) }
-}
 export const fpGunAds = () => ({ t: adsT, optic })
 
 function buildModel(m: Model, color: string, o: Optic, mats: Record<Part['c'], THREE.Material>, pair: boolean, flash: Record<'left' | 'right', THREE.MeshBasicMaterial>): THREE.Group {
@@ -373,7 +367,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     step: (i, dt) => {
       rig.gem.emissiveIntensity = 0.4 + 2.2 * gemGlow(performance.now() / 1000)
       const d = Math.min(dt, 0.1), s = st.current
-      if (!i.gun) { adsT = Math.max(0, adsT - d / VM.ADS_OUT); s.run = 0; stepReload(rl.current, '', null, d); rlOut.current = { ...RELOAD_REST }; optic = null; glow = 0; publish(); rig.root.visible = false; return }
+      if (!i.gun) { adsT = Math.max(0, adsT - d / VM.ADS_OUT); s.run = 0; stepReload(rl.current, '', null, d); rlOut.current = { ...RELOAD_REST }; optic = null; glow = 0; rig.root.visible = false; return }
       selectGunTune(i.gun.id)   // this gun's own tune (per gun since 11-19)
       const m = modelOf(i.gun), o = opticIn(m, i.gun)
       // (re)build when the gun changes
@@ -394,7 +388,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       look = i.look ?? lookFor(getSightLooks(), i.gun.id, o.scoped || m.cut === 'cross'); setMark(look, !!m.lens)   // the keeper's own cut (Character tab), else the plain default
       // the etching lights faintly while mana runs through a drawn gun, and flares as a round leaves or a charge builds
       glow = markGlow(true, i.now, i.firedAt, i.charging ?? 0); (mats.dot as THREE.MeshBasicMaterial).opacity = glow
-      optic = o; publish()
+      optic = o
       lastSight = { y: sightOf(m, o).y, z: sightOf(m, o).z }; lastPost = m.post ?? null
       lastModel = m
       // recoil: a fresh round kicks, then it springs home
@@ -455,7 +449,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       }
       rig.root.position.copy(camera.position); rig.root.quaternion.copy(camera.quaternion)   // this frame's camera
       if (m.lens) drawLens(m, o)
-      rig.root.visible = !throughScope(o, adsT)   // the scope ring takes the screen; the model gives way
+      rig.root.visible = true   // M149 s2: no scope ring takes the screen; the gun stays in view at every ADS
     },
   }), [camera, rig, mats, flash])
   useEffect(() => { loadGunTune() }, [])   // this browser's tune from /shimmer/dev/guns
@@ -463,29 +457,10 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     ;(window as unknown as { __fpGun?: unknown }).__fpGun = { ads: () => adsT, optic: () => optic?.id ?? null, shown: () => rig.root.visible, key: () => rig.key, mark: () => (look ? `${look.mark}:${look.tint}` : null), glow: () => glow, kick: () => st.current.punch, hands: () => firedHands.join(''), model: () => { let tris = 0, draws = 0; rig.model?.traverse(x => { if (x instanceof THREE.Mesh && x.visible) { draws++; tris += (x.geometry.index ? x.geometry.index.count : x.geometry.attributes.position.count) / 3 } })
       return lastModel && rig.root.visible !== undefined ? { family: isFamilyModel(lastModel), old: oldGuns(), parts: lastModel.parts.length, tris: Math.round(tris), draws } : null }, twins: () => { const tw = rig.model?.userData.twins as Record<'left' | 'right', { flash: THREE.Mesh }> | undefined; if (!tw) return null; const scr = (o: THREE.Object3D) => { const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }; const op = (o: THREE.Mesh) => Math.round((o.material as THREE.MeshBasicMaterial).opacity * 100) / 100; return { kick: { left: st.current.kickL, right: st.current.kickR }, at: { left: st.current.atL, right: st.current.atR }, flash: { left: op(tw.left.flash), right: op(tw.right.flash) }, muzzle: { left: scr(tw.left.flash), right: scr(tw.right.flash) }, rigKick: st.current.kick } },   /* M269 */ twinsRunes: () => twinRunes(sigilOf(getLoadout(), 'twins').runes),   /* M152 s2: the pair's one core, rune 1 left, rune 2 right */ aimStep: () => twinsAimBlend(adsT), run: () => st.current.run,   /* M369: the run pose, 0 up .. 1 low ready */ reload: () => ({ gun: rl.current.gun, style: rl.current.gun ? styleOf(rl.current.gun) : null, u: Math.round(rl.current.u * 1e3) / 1e3, w: Math.round(rl.current.w * 1e3) / 1e3, mag: Math.round(poseMag(rlOut.current) * 1e4) / 1e4, held: rig.held.rotation.toArray().slice(0, 3), L: rig.L.position.toArray(), R: rig.R.position.toArray() }),   /* M369 s2: the reload pose */ lens: () => lensCost.current, ...(process.env.NODE_ENV !== 'production' ? { preview: previewGunModel, info: () => ({ ...gl.info.render }) } : {}), pos: () => rig.held.position.toArray(), aim: () => { const v = new THREE.Vector3(0, lastSight.y, lastSight.z); rig.model?.localToWorld(v); v.project(camera); return [v.x, v.y] }, post: () => { if (!lastPost || !rig.model) return null; const v = new THREE.Vector3(0, lastPost[0], lastPost[1]); rig.model.localToWorld(v); v.project(camera); return [v.x, v.y] }, irons: () => isIrons(optic?.id), vm: () => ({ S: VM.S, HAND: VM.HAND, HIP_Z: VM.HIP_Z }) }   // M190: the hold in use (read only)
     return () => {
-      adsT = 0; optic = null; publish()
+      adsT = 0; optic = null
       rig.root.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
       Object.values(mats).forEach(m => m.dispose()); flash.left.dispose(); flash.right.dispose(); markTex.current.tex?.dispose(); eye.current?.rt.dispose(); eye.current = null
     }
   }, [rig, mats, flash])
   return <primitive object={rig.root} />
 })
-
-/** The scope ring (DOM, over the canvas): only while a scoped gun is at full ADS. A dark mask with a round window of crystal, the
- *  owner's ETCHED MARK at its glow (the same strokes as the lens, sight-marks.ts), the magnification under it. Mount once by the HUD. */
-export function ScopeRing() {
-  const s = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => snap, () => snap)
-  if (!s.optic || !throughScope(s.optic, s.t)) return null
-  const lk = s.look ?? defaultLook(true), hex = TINTS[lk.tint].hex, w = 0.045
-  return (
-    <div data-hud="scope" data-mark={lk.mark} aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 4,
-      background: 'radial-gradient(circle at 50% 50%, rgba(207,232,242,0.06) 0, rgba(207,232,242,0.06) min(36vh, 40vw), rgba(8,7,6,0.97) calc(min(36vh, 40vw) + 2px))' }}>
-      <svg viewBox="-1 -1 2 2" style={{ position: 'absolute', left: '50%', top: '50%', width: 'min(18vh, 20vw)', height: 'min(18vh, 20vw)', transform: 'translate(-50%, -50%)', opacity: 0.25 + 0.75 * s.glow, filter: `drop-shadow(0 0 3px ${hex})` }}>
-        {MARKS[lk.mark].strokes.map((k, n) => k.k === 'dot' ? <circle key={n} r={k.r} fill={hex} />
-          : k.k === 'ring' ? <circle key={n} r={k.r} fill="none" stroke={hex} strokeWidth={w} />
-          : <line key={n} x1={k.a[0]} y1={-k.a[1]} x2={k.b[0]} y2={-k.b[1]} stroke={hex} strokeWidth={w} strokeLinecap="round" />)}
-      </svg>
-      <div style={{ position: 'absolute', left: '50%', top: 'calc(50% + min(30vh, 33vw))', transform: 'translateX(-50%)', font: '600 11px system-ui', letterSpacing: '0.2em', color: 'rgba(207,232,242,0.45)' }}>{s.optic.mag}×</div>
-    </div>
-  )
-}

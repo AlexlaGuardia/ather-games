@@ -28,7 +28,7 @@ for (const id of Object.keys(KIT_GUNS) as KitGunId[]) {
     ok(m.eye! > g.railTop && m.optic === sight.optic, `${id}+${s}: the sight line sits above the rail and names the sight's optic`)
     // the dot of a non-scope sight lies ON the sight line, so ADS puts it dead centre
     const dot = m.parts.filter(p => p.c === 'dot')
-    ok(OPTICS[sight.optic].scoped || (dot.length === 1 && Math.abs(dot[0].o[1] - m.eye!) < (s === 'irons' ? 0.005 : 1e-9)), `${id}+${s}: the etched mark is on the sight line (irons: the pip at the post's tip)`)
+    ok(s === 'scope2' /* the old tube, drawn only under ?guns=old (live: the prism, live-guns) */ || (dot.length === 1 && Math.abs(dot[0].o[1] - m.eye!) < (s === 'irons' ? 0.005 : 1e-9)), `${id}+${s}: the etched mark is on the sight line (irons: the pip at the post's tip)`)
     ok(Math.abs(sightOf(m, OPTICS[sight.optic]).y - m.eye!) < 1e-9 && Number.isFinite(adsPos(m, OPTICS[sight.optic])[1]), `${id}+${s}: the rig aims down this sight line`)
   }
 }
@@ -77,7 +77,9 @@ for (const g of Object.values(V2_GUNS)) {
 // the prism: the view only punches in, the glass makes up the rest to a TRUE 3x; every optic worn today sees exactly adsFov
 const tanH = (d: number) => Math.tan(d * Math.PI / 360), P = OPTICS.prism3
 ok(Math.abs(tanH(75) / tanH(viewFov(75, P)) * (0.05 / 2 / 0.16) / tanH(lensFov(0.05, 0.16, P.mag / P.view!)) - 3) < 1e-9, 'prism: what is in the glass is a true 3x')
-for (const o of ['reddot', 'scope2', 'scope3'] as const) ok(viewFov(75, OPTICS[o], 0.7) === adsFov(75, OPTICS[o], 0.7), `${o}: the view is unchanged`)
+for (const o of ['reddot', 'irons', 'irons-long'] as const) ok(viewFov(75, OPTICS[o], 0.7) === adsFov(75, OPTICS[o], 0.7), `${o}: the view is unchanged`)
+// M149 s2: an owned 2x is a prism now: the view punches in only 1.1, the glass makes up a true 2x
+{ const Q = OPTICS.scope2; ok(Math.abs(viewFov(75, Q) - viewFov(75, P)) < 1e-9 && Math.abs(tanH(75) / tanH(viewFov(75, Q)) * (0.05 / 2 / 0.16) / tanH(lensFov(0.05, 0.16, Q.mag / Q.view!)) - 2) < 1e-9, 'scope2: a prism, a true 2x in the glass') }
 // an untuned gun's preview hold sits UNDER a saved or baked tune and goes when the preview goes
 // M265: every family gun is baked now (Alex's bench), so an untuned id stands in for the untuned gun (was the Charred Rifle)
 selectGunTune('m265-untuned'); previewGunModel('m265-untuned', v2Model('charred-rifle', 'ring'), V2_GUNS['charred-rifle'].hold)

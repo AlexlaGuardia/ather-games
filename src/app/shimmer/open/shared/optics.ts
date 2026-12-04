@@ -9,14 +9,14 @@
 // ★ Zoom is a FOCAL-LENGTH ratio, not a field-of-view ratio. A 2x makes things look twice as big, which is tan(fov/2) halved,
 // NOT fov halved (at a 70° base, fov/2 = 35° but true 2x = 38.6°; the error grows with the base). adsFov does the trig.
 
-export type OpticId = 'irons' | 'irons-long' | 'reddot' | 'scope2' | 'scope3' | 'prism3'   // prism3: M149, worn by no gun until slice 2
+export type OpticId = 'irons' | 'irons-long' | 'reddot' | 'scope2' | 'scope3' | 'prism3'   // prism3: M149 (the Lance / Backbone's bought 3x)
 export interface Optic {
   id: OpticId
   /** the magnification a player reads on it */
   mag: number
   /** the zoom actually applied in the sights. A 1x red dot still PUNCHES IN a touch: aiming with no zoom at all reads as broken */
   zoom: number
-  /** true = full ADS looks through a scope ring (the model gives way); false = you look over the gun at a dot on its glass */
+  /** WAS: true = full ADS looked through a scope ring. M149 s2: false on every optic (no ring, ever); kept so a stale read stays false */
   scoped: boolean
   /** M149: the zoom is shown INSIDE the sight's own lens (fp-gun draws it); the keeper's view only punches in this much (viewFov) */
   view?: number
@@ -29,8 +29,11 @@ export const OPTICS: Record<OpticId, Optic> = {
   irons: { id: 'irons', mag: 1, zoom: 1.1, scoped: false, name: 'Iron sights' },
   'irons-long': { id: 'irons-long', mag: 1, zoom: 1.3, scoped: false, name: 'Iron sights' },
   reddot: { id: 'reddot', mag: 1, zoom: 1.1, scoped: false, name: 'Red dot (1x)' },
-  scope2: { id: 'scope2', mag: 2, zoom: 2, scoped: true, name: 'Scope (2x)' },
-  scope3: { id: 'scope3', mag: 3, zoom: 3, scoped: true, name: 'Scope (3x)' },
+  // M149 s2 (Alex 12-04 "wire them"): THE SCOPE RING IS GONE. A 2x / 3x a keeper already owns is drawn as the prism (live-guns.ts):
+  // its zoom lives inside the sight's own glass, the view only punches in `view`. Power unchanged: zoom, the look slow-down
+  // (adsLookScale reads the full zoom, as the prism's does) and the spread are what they were.
+  scope2: { id: 'scope2', mag: 2, zoom: 2, scoped: false, view: 1.1, name: 'Prism (2x)' },
+  scope3: { id: 'scope3', mag: 3, zoom: 3, scoped: false, view: 1.1, name: 'Prism (3x)' },
   prism3: { id: 'prism3', mag: 3, zoom: 3, scoped: false, view: 1.1, name: 'Prism (3x)' },
 }
 /** WAS Alex's 11-18 defaults (M178 replaced them with irons), by Slate: breachers (shotguns), shortbarrels (SMGs) and sidearms get the red dot; longbarrels a 2x; reachers
@@ -60,6 +63,6 @@ export const lensFov = (h: number, dist: number, mag: number) => (2 * Math.atan(
 /** How much to slow the look in the sights so a zoomed view does not whip: the ratio of the two half-angle tangents (the
  *  "same feel at every zoom" rule, which is 1/zoom exactly). */
 export const adsLookScale = (baseFov: number, o: Optic, t = 1) => Math.tan((adsFov(baseFov, o, t) * RAD) / 2) / Math.tan((baseFov * RAD) / 2)
-/** The scope ring takes the screen only near full ADS; before that you see the gun come up. */
+/** WAS the scope ring's cue (near full ADS the model gave way). M149 s2: no optic is `scoped`, so this is false for every gun. */
 export const SCOPE_IN = 0.85
 export const throughScope = (o: Optic, t: number) => o.scoped && t >= SCOPE_IN
