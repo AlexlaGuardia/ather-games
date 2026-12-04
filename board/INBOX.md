@@ -380,3 +380,4 @@
 - 12-04 06:20 Alex: Magi DESKTOP: hand too clumped, spread evenly if space allows; bottom-left play-by-play -> turn counter + last 3 moves, bright->dull by age -> M414
 - 12-04 06:23 Alex: paint the 4 storm-fox awakened tiles like the rest -> M415
 - 12-04 10:39 Alex: if nothing else, look at the arcade to improve Mana'nana -> M416
+- 12-04 10:40 Alex: each arcade game becomes a cabinet the player can purchase or win in Ather -> arcade work counts as Ather work (M416 note)
