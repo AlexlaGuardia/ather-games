@@ -76,6 +76,9 @@ function GladePadBench({ pad, onClose }: { pad: PadId; onClose: () => void }) {
     setInv(h.inv); const nx = { ...cur, handed: [...(cur.handed ?? []), pad] }; savePads(nx); setS(nx)
     setGift(gaveLine(padSays(cur, pad).who ?? '', h.gave))
   }, [pad])
+  // the keeper works the visiting focus while the panel is open: run it each half second (the plot's stationTick never sees it;
+  // the bench's own tick only fires when a run's bar fills, so without this a focus would never START a run)
+  useEffect(() => { const t = setInterval(() => host.tick(), 500); return () => clearInterval(t) }, [host])
   const say = padSays(s, pad)
   return (
     <StationHostCtx.Provider value={host}>
