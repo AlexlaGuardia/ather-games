@@ -20,13 +20,15 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 for (const t of TRADES) { const f = `world/house-blueprints/${tradeBlueprintId(t)}.json`; if (existsSync(f)) setTradeBlueprint(t, parseHouse(JSON.parse(readFileSync(f, 'utf8')))) }
-const net = withGlade(JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network)
+// M396 s3: the Wilds = the v2 map (public/open/ather2) since M396 s2; `--base wilds` = the old map under ?wilds1=1
+const BASE = flag('--base', 'ather2'), Q = BASE === 'wilds' ? '&wilds1=1' : ''
+const net = withGlade(JSON.parse(readFileSync(`public/open/${BASE}/network-s1.json`, 'utf8')) as Network)
 const want = flag('--settlement', '')
 const st = net.settlements.find(s => (want ? s.id === want : s.id !== 'moonwell' && settlementLots(s, net.season).length >= 4))!
 const lots = settlementLots(st, net.season), folk = folkOf(st, net.season)
 console.log(`settlement ${st.name} (${st.id}, ${st.biome}): ${folk.length} folk, trades ${lots.map(l => l.profession).join(', ')}`)
 const tx = Math.floor((st.x + 500) / 1000), tz = Math.floor((st.z + 500) / 1000)
-const tiles = JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }
+const tiles = JSON.parse(readFileSync(`public/open/${BASE}/tiles.json`, 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }
 const tile = tiles.tiles.find(t => t.tx === tx && t.ty === tz)!
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
@@ -37,7 +39,7 @@ try {
   const poll = async (fn: () => Promise<boolean>, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(300) } return false }
   const stt = () => p.evaluate(() => { const a = (window as any).__ather.state(); return { x: a.px, y: a.py, z: a.pz } }) as Promise<{ x: number; y: number; z: number }>
   const tp = async (x: number, z: number, yaw = 0) => { await p.evaluate((a: number, b: number, c: number) => (window as any).__ather.tp(a, b, c), x, z, yaw); await poll(async () => { const s = await stt(); return Math.hypot(s.x - x, s.z - z) < 0.5 }, 8000); await sleep(400) }
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?hour=13${Q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 240000 }); await sleep(2000)
   for (let i = 0; i < 40 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds'; i++) {
     await p.evaluate((T, x, z) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'settlement-check', tile: T, x, y: 0, z, biome: 2, made: 0 } }), tile.name, st.x - tx * 1000, st.z - tz * 1000)
