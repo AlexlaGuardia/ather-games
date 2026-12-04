@@ -108,10 +108,14 @@ try {
       ok(Math.abs(cost - 10) < 0.01, `7. a 10 hit on a Hollow outside costs ${cost}`)
     }
     // after the dome: back to normal
-    await poll(() => p.evaluate(() => !((window as any).__ather.combat().fields ?? []).some((f: any) => f.dome)), 14000)
-    await sleep(600)
+    // the dome runs on the COMBAT clock (c.clock), which lags the wall clock on a slow software-GL frame: wait on it, up to 90 s
+    const c0 = await p.evaluate(() => (window as any).__ather.combat().clock), w0 = Date.now()
+    const gone = await poll(async () => { await nudge(p); return p.evaluate(() => !((window as any).__ather.combat().fields ?? []).some((f: any) => f.dome)) }, 90000)
+    const c1 = await p.evaluate(() => (window as any).__ather.combat().clock)
+    await sleep(1500)
     const after = await read()
-    ok(!after.f && after.hs.every(h => !h.slowed && !h.vuln), `8. the dome is gone and no Hollow is still slowed / vulnerable`)
+    console.log(`   after: combat clock +${(c1 - c0).toFixed(1)} s over ${((Date.now() - w0) / 1000).toFixed(1)} s wall; ${JSON.stringify(after)}`)
+    ok(gone && !after.f && after.hs.every(h => !h.slowed && !h.vuln), `8. the dome is gone and no Hollow is still slowed / vulnerable`)
     await p.screenshot({ path: `${out}/c-after.png` })
   }
   ok(errs.length === 0, `9. page errors: ${errs.length} ${errs.join(' | ')}`)
