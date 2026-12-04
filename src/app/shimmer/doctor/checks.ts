@@ -221,39 +221,18 @@ function setDiff(a: string[], b: string[]): string[] {
 
 type Add = (f: Finding) => void
 
-async function checkPlayerFrameMaps(add: Add) {
-  const route = await read('save-sprite/route.ts')
-  const editor = await read('dev/editors/PlayerEditor.tsx')
-  if (!route || !editor) return
-  const routeKeys = objectKeys(exportBlock(route, 'PLAYER_FRAME_MAP') ?? '')
-  const editorKeys = objectKeys(exportBlock(editor, 'FRAME_CONST_MAP') ?? '')
-  if (!routeKeys.length || !editorKeys.length) {
-    add({ severity: 'info', domain: 'framemaps', check: 'player-map-sync', message: 'Could not parse PLAYER_FRAME_MAP or FRAME_CONST_MAP — parser drift, update doctor.' })
-    return
-  }
-  for (const k of setDiff(editorKeys, routeKeys))
-    add({ severity: 'error', domain: 'framemaps', check: 'player-map-sync', file: 'save-sprite/route.ts', message: `Anim '${k}' exists in PlayerEditor FRAME_CONST_MAP but not route PLAYER_FRAME_MAP — saving it returns "Unknown animation".` })
-  for (const k of setDiff(routeKeys, editorKeys))
-    add({ severity: 'warn', domain: 'framemaps', check: 'player-map-sync', file: 'dev/editors/PlayerEditor.tsx', message: `Anim '${k}' exists in route PLAYER_FRAME_MAP but not PlayerEditor FRAME_CONST_MAP — invisible in the editor.` })
-}
-
+// M214 (678999f3) removed dev/editors/PlayerEditor.tsx with no replacement: the player-map-sync check (editor
+// FRAME_CONST_MAP vs route PLAYER_FRAME_MAP) went with its subject, and character-registry keeps only its route/page halves.
 async function checkCharacterRegistries(add: Add) {
   const route = await read('save-sprite/route.ts')
-  const editor = await read('dev/editors/PlayerEditor.tsx')
   const page = await read('page.tsx')
-  if (!route || !editor || !page) return
+  if (!route || !page) return
   const routeIds = Object.keys(stringPairs(exportBlock(route, 'PLAYER_FILES') ?? ''))
-  const charBlock = exportBlock(editor, 'CHARACTERS', '[', ']') ?? ''
-  const editorIds = [...charBlock.matchAll(/\bid:\s*'([\w-]+)'/g)].map(m => m[1])
   const pageBlock = exportBlock(page, 'PLAYABLE_CHARACTERS', '[', ']') ?? ''
   const pageIds = [...pageBlock.matchAll(/\bid:\s*'([\w-]+)'/g)].map(m => m[1])
   if (!routeIds.length) return
-  for (const id of setDiff(editorIds, routeIds))
-    add({ severity: 'error', domain: 'registries', check: 'character-registry', file: 'save-sprite/route.ts', message: `Character '${id}' is in PlayerEditor CHARACTERS but not route PLAYER_FILES — all saves for it fail.` })
   for (const id of setDiff(pageIds, routeIds))
     add({ severity: 'error', domain: 'registries', check: 'character-registry', file: 'page.tsx', message: `Character '${id}' is playable in page.tsx but missing from route PLAYER_FILES.` })
-  for (const id of setDiff(routeIds, editorIds))
-    add({ severity: 'warn', domain: 'registries', check: 'character-registry', file: 'dev/editors/PlayerEditor.tsx', message: `Character '${id}' is in route PLAYER_FILES but not editable in PlayerEditor.` })
   // file existence
   const files = stringPairs(exportBlock(route, 'PLAYER_FILES') ?? '')
   for (const [id, f] of Object.entries(files))
@@ -608,7 +587,6 @@ export async function runDoctor(): Promise<DoctorReport> {
   const spiritFiles = route ? stringPairs(exportBlock(route, 'SPIRIT_FILES') ?? '') : {}
 
   const checks: [string, () => Promise<void>][] = [
-    ['player-framemaps', () => checkPlayerFrameMaps(add)],
     ['character-registries', () => checkCharacterRegistries(add)],
     ['item-maps', () => checkItemMaps(add)],
     ['spirit-palettes', () => checkSpiritPalettes(add)],
