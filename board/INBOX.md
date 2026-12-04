@@ -387,3 +387,4 @@
 - 12-04 12:57 Alex (phone): Mana'nana Story: beat level 1, on level 2 the grid was glitched to the right instead of centred -> M416, folded into play-M416s4look
 - 12-04 13:52 Alex: Mana'nana: a few different backgrounds, change every ~15 levels for now. Hub: Story is 14 levels in 8 canon zones, so tie a backdrop to each zone (+ Endless rotates on Extra Moves targets) -> M416 s6 proposal, awaiting Alex go
 - 12-04 13:59 Alex: Mana'nana difficulty too high, esp. early levels: players should feel like they got it -> M416 s7 (after s6)
+- 12-04 14:23 Alex: the Stupendo Spinner (abandoned carnivals, 99 dewls a spin) has the collection of arcade CABINETS in its prize pool -> Magii to rule the pool add; build after (spinner is in M384 abandoned sites)
