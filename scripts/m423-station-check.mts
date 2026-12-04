@@ -22,7 +22,8 @@ const errs: string[] = []
 const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
 const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
 const R = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
-const cut = cutStationFor(R)!, F = cut.frame
+const cut = cutStationFor(R)!
+let F = cut.frame   // the pure layout on the raw continent; the page's (on the published builder layer) replaces it below
 const face = (dx: number, dz: number) => Math.atan2(-dx, -dz)
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
 async function born(p: Page) {
@@ -50,11 +51,15 @@ try {
   ok((await S())?.act === 1, `act 1 (${(await S())?.act})`)
   const hall = await p.evaluate(() => { const h = (window as any).__hall; return h ? { f: h.frame(), walls: h.walls(), moved: h.moved() } : null })
   ok(!!hall && hall.moved > 100 && hall.walls >= 20, `the cut is laid in the page: ${hall?.moved} grid vertices, ${hall?.walls} retaining wall masses`)
-  ok(!!hall && Math.hypot(hall.f.x - F.x, hall.f.z - F.z) < 0.01 && Math.abs(hall.f.level - F.level) < 0.01, `the page's hall = the pure layout (level ${hall?.f.level.toFixed(2)})`)
+  ok(!!hall && Math.hypot(hall.f.x - F.x, hall.f.z - F.z) < 0.01 && Math.abs(hall.f.yaw - F.yaw) < 1e-6, `the page's hall = the pure layout (level ${hall?.f.level.toFixed(2)} on the published layer, ${F.level.toFixed(2)} raw)`)
+  if (hall) F = hall.f
   // ── walk in through the door: stand on the street 3 m out, facing in, hold W ──
   const [ox, oz] = toW(F, 0, -F.d / 2 - 3), [ix, iz] = toW(F, 0, 0)
   await tp(ox, oz, face(ix - ox, iz - oz)); await sleep(1500)
-  await p.keyboard.down('KeyW'); await sleep(2600); await p.keyboard.up('KeyW'); await sleep(800)
+  // held until inside (the EliteDesk runs a few fps: time, not distance, is what a fixed hold measures)
+  await p.keyboard.down('KeyW')
+  await poll(async () => { const f = await foot(), [, t] = toST(F, f.px, f.pz); return t > -F.d / 2 + 1.2 }, 25000)
+  await p.keyboard.up('KeyW'); await sleep(800)
   { const f = await foot(), [s, t] = toST(F, f.px, f.pz)
     ok(Math.abs(s) < F.w / 2 && t > -F.d / 2 + 0.3 && t < F.d / 2, `walked in through the door: inside the hall at (${s.toFixed(1)}, ${t.toFixed(1)})`)
     ok(Math.abs(f.py - F.floor) < 0.2, `standing on the hall's floor (${f.py.toFixed(2)} vs ${F.floor.toFixed(2)})`) }
