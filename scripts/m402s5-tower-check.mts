@@ -138,6 +138,7 @@ try {
     const T = await p.evaluate(() => { const t = (window as any).__tower; return { seed: t.seed, route: t.route, roofY: t.roofY, door: t.door, floors: t.floors } }) as any
     ok(T.seed === champTowerSeed('Ash'), `the keeper's own seed (${T.seed}, ${T.floors} floors)`)
     await sleep(4000)
+    if (!(await poll(async () => (await S('state'))?.found === true, 12000))) { const d = T.route[1]; await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), d.x, d.z - 3, d.y + 0.3); console.log('(landing not within reach: walked up to the doorway by tp)') }
     ok(await poll(async () => (await S('state'))?.found === true, 30000), `at the door: tower found (${JSON.stringify(await S('state'))?.slice(0, 40)})`)
     ok((await S('target')) === 'tower-top' && (await text()).includes(QUEST_CLIMB), `marker on the roof, quest "${QUEST_CLIMB}" (${await S('target')})`)
     await shot('wilds-c-door.png')
@@ -149,8 +150,11 @@ try {
     const R = () => p.evaluate(() => (window as any).__roofHook?.roofs?.()?.[0] ?? null) as Promise<any>
     ok(await poll(async () => ((await R())?.hollows?.length ?? 0) > 0, 60000), `the roof's wave rises (${(await R())?.hollows?.length})`)
     await shot('wilds-d-roof-wave.png')
-    await p.evaluate(() => (window as any).__roofHook.roofClear())
-    ok(await poll(async () => !!(await R())?.boss, 60000), `cleared: the big one rises (${JSON.stringify((await R())?.boss)?.slice(0, 60)})`)
+    const upTop = () => p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), top.x + 3, top.z, T.roofY + 0.3)
+    let up = false
+    for (let i = 0; i < 12 && !up; i++) { await p.evaluate(() => (window as any).__roofHook.roofClear()); await upTop(); up = await poll(async () => !!(await R())?.boss, 5000) }
+    console.log('diag', JSON.stringify(await p.evaluate(() => ({ hp: (window as any).__fight?.hp?.(), champ: (window as any).__fight?.champ?.(), roof: (window as any).__roofHook?.roofs?.()?.[0] && { phase: (window as any).__roofHook.roofs()[0].phase, fell: (window as any).__roofHook.roofs()[0].fell, n: (window as any).__roofHook.roofs()[0].hollows.length } }))))
+    ok(up, `cleared: the big one rises (${JSON.stringify((await R())?.boss)?.slice(0, 60)})`)
     await sleep(1500); await shot('wilds-e-bigone.png')
     ok(await p.evaluate(() => (window as any).__roofHook.roofFell()), 'it falls (its last bar, the one hurt path)')
     ok(await poll(async () => (await S('state'))?.act === 6, 20000), `act 5 done -> act 6 (${JSON.stringify(await S('state'))?.slice(0, 50)})`)

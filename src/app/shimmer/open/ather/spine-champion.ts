@@ -29,7 +29,7 @@ export function champEnter(s: Spine, tourDone: boolean, ottoDone: boolean): Spin
 }
 export const heardAsk = (s: Spine): Spine => (s.act !== 5 || s.asked ? s : { ...s, asked: true })
 /** how near (m, flat) the tower's door counts as found */
-export const DOOR_REACH = 8
+export const DOOR_REACH = 12
 export const reachDoor = (s: Spine, dist: number): Spine => (s.act !== 5 || !s.asked || s.found || !(dist <= DOOR_REACH) ? s : { ...s, found: true })
 /** on the roof (a keeper who came up without the door still found the tower) */
 export const reachRoof = (s: Spine): Spine => (s.act !== 5 || !s.asked || s.climbed ? s : { ...s, found: true, climbed: true })

@@ -2180,8 +2180,10 @@ function AtherSliceGame() {
     const tick = () => {
       const s = getSpine(); if (!s || s.act !== 5) return
       const p = poseRef.current, d = doorSpot(tower)
-      if (!s.found) { const n = reachDoor(s, Math.hypot(p.x - d.x, p.z - d.z)); if (n !== s) { putSpine(n); hudSay(QUEST_CLIMB, 'caption') } return }
-      if (!s.climbed && onTowerRoof(tower, p.x, feetY.current, p.z)) { putSpine(reachRoof(s)); hudSay(QUEST_DEFEAT, 'caption') }
+      // the roof first (a keeper up there found the tower too); the door: near it, or already inside the footprint
+      if (!s.climbed && onTowerRoof(tower, p.x, feetY.current, p.z)) { putSpine(reachRoof(s)); hudSay(QUEST_DEFEAT, 'caption'); return }
+      const inside = p.x >= tower.x0 && p.x <= tower.x0 + tower.w && p.z >= tower.z0 && p.z <= tower.z0 + tower.d
+      if (!s.found) { const n = reachDoor(s, inside ? 0 : Math.hypot(p.x - d.x, p.z - d.z)); if (n !== s) { putSpine(n); hudSay(QUEST_CLIMB, 'caption') } }
     }
     tick(); const id = setInterval(tick, 500)
     return () => { clearInterval(id); setSpineSpot('champion', null); setSpineSpot('tower-top', null) }
