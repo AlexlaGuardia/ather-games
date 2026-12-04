@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto'
 import { STUDIOS, voiceKey } from '../src/app/shimmer/open/radio/radio'
 import { fill } from '../src/app/shimmer/open/radio/radio-lines'
 import { ARTISTS, STAGE_SPOT, setAt } from '../src/app/shimmer/open/continent/concerts'
-import { FIRST_BUY } from '../src/app/shimmer/open/shared/sorbz'
+import { FIRST_BUY, sorbzItem } from '../src/app/shimmer/open/shared/sorbz'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m410-2026-12-04'), legs = flag('--leg', 'radio,stall').split(',')
 mkdirSync(out, { recursive: true })
@@ -91,10 +91,10 @@ async function stallLeg() {
   await p.evaluate(() => [...document.querySelectorAll('button')].find(e => (e.textContent ?? '').includes('Buy a Sorbz'))?.click())
   ok(await poll(async () => !!(await p.$('[data-shop="sorbz"]')), 15000), 'the stall opens')
   const click = (sel: string) => p.evaluate((q: string) => { const e = document.querySelector<HTMLElement>(q); e?.click(); return !!e }, sel)
-  await click('[data-sorbz-item="wind-me-down"]'); await sleep(600); await click('[data-buy="sorbz-wind-me-down"] button, [data-buy*="wind-me-down"] button')
+  await click('[data-sorbz-item="wind-me-down"]'); await sleep(600); await click(`[data-buy="${sorbzItem('wind-me-down')}"] button`)
   const want = `${act.name}: ${FIRST_BUY[act.id]}`
   const said = await poll(() => p.evaluate((w: string) => document.body.innerText.includes(w), want), 10000)
-  ok(said, `C3 said on the buy: "${want}"`)
+  ok(said, `C3 said on the buy: "${want}" (HUD chat: ${JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('[data-say]')].map(e => `${e.getAttribute('data-say')}: ${e.textContent}`)))})`)
   await shot(p, 'c-stall-c3-first-buy')
   await p.browserContext().close()
 }
