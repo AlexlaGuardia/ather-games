@@ -27,7 +27,15 @@ try {
   const read = () => kp.evaluate(() => (window as any).__courserAudio?.read() ?? null) as Promise<A | null>
   const asked = () => kp.evaluate(() => (window as any).__sfx?.asked?.() ?? {}) as Promise<Record<string, number>>
   const input = (i: object | null) => kp.evaluate((j: object | null) => (window as any).__drive.input(j), i)
-  await kp.evaluate(() => (window as any).__drive.seat?.()); await sleep(800)
+  // a fresh keeper lands on foot in the square: walk up beside the parked courser and get in (E)
+  for (let i = 0; i < 3; i++) {
+    const m = await kp.evaluate(() => (window as any).__drive.foot().mode) as string
+    if (m === 'drive') break
+    await kp.evaluate(() => { const d = (window as any).__drive, s = d.state(); d.footTp(s.x + 2.2, s.z, 0) }); await sleep(800)
+    await kp.evaluate(() => (window as any).__drive.seat()); await sleep(1500)
+  }
+  const mode = await kp.evaluate(() => (window as any).__drive.foot().mode) as string
+  ok(mode === 'drive', `in the courser's seat (mode ${mode})`)
   // a road point with flat dry grass (> 1.6 m up, gentle) 12..45 m to one side, square to the road
   const roads = (JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as { roads: { kind: string; width: number; pts: number[][] }[] }).roads
   const spot = await kp.evaluate((rs: { kind: string; width: number; pts: number[][] }[]) => {
