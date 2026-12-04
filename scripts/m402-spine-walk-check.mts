@@ -258,6 +258,9 @@ try {
   await handoff('act 4 (continent)', 4, 'rune-gate', true, [], false)
 
   // ── act 4: the Rune Hold gate (s4) ──
+  // the continent's intro card ('Press any key to drive') is up after the reload and the HUD mounts behind it: a key, as a player does
+  for (let i = 0; i < 5 && /Press any key to drive/.test(await text()); i++) { await p.keyboard.press('ShiftLeft'); await sleep(1200) }
+  ok(!/Press any key to drive/.test(await text()), 'the intro card is gone (a key)')
   await p.waitForFunction(() => !!(window as any).__spineGate, { timeout: 120000 }).catch(() => {})
   const gate = await p.evaluate(() => (window as any).__spineGate.at())
   let near = false
