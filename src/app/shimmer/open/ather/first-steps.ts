@@ -64,6 +64,10 @@ export function mapSpots(t: Tut, w: FirstStepsWorld) {
   const s = firstStep(t), side: Zone = s === 'gate' || s === 'bigone' || s === 'settlers' ? 'wilds' : 'glade'
   return stepSpots(t, w).filter(x => x.zone === side)
 }
+/** BETA M402 s8: on the tutorial spine (?spine=1) the old opening quest (First Steps) never posts beside the spine's own marker: one
+ *  quest line, one '!'. Except while the keeper walks Greg's tour (act 4 'Lead on.': the live Beat 1 + tour carry the spine there).
+ *  `s` = the keeper's spine (null = not on it: today's game, unchanged). */
+export const firstStepsUnderSpine = (s: { act: number; split: string | null; done: boolean } | null): boolean => !s || s.done || (s.act === 4 && s.split === 'tour')
 export function firstStepsEntries(t: Tut, w: FirstStepsWorld): JournalEntry[] {
   const tools = toolQuestEntries(t, w)
   if (!firstStepsOn(t)) return tools

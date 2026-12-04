@@ -8,16 +8,18 @@
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type * as THREE from 'three'
-import { hudSay } from '../shared/game-hud'
 import { gateOpens } from '../shared/spine'
 import { getSpine } from '../shared/spine-store'
 import { GATE_PROMPT } from '../shared/spine-gate-lines'
+/** the E-prompt row while the keeper stands in the gate (continent/page.tsx prompts) */
+export const GATE_E = `E · ${GATE_PROMPT}`
 
 /** how near (m) the gate's spot E works */
 export const GATE_REACH = 6
 export const GATE_URL = '/shimmer/open/ather?spinegate=1'
 
-export function SpineGate({ at, groundY, focus, enabled }: { at: { x: number; z: number }; groundY: number; focus: React.RefObject<THREE.Vector3>; enabled: boolean }) {
+export function SpineGate({ at, groundY, focus, enabled, onReach }: { at: { x: number; z: number }; groundY: number; focus: React.RefObject<THREE.Vector3>; enabled: boolean; onReach?: (near: boolean) => void }) {
+  const onReachRef = useRef(onReach); onReachRef.current = onReach
   const enabledRef = useRef(enabled); enabledRef.current = enabled
   const near = useRef(false)
   const step = () => {
@@ -36,7 +38,8 @@ export function SpineGate({ at, groundY, focus, enabled }: { at: { x: number; z:
   useFrame(() => {
     const c = focus.current
     const n = !!c && enabledRef.current && gateOpens(getSpine()) && Math.hypot(c.x - at.x, c.z - at.z) <= GATE_REACH
-    if (n !== near.current) { near.current = n; if (n) hudSay(`E · ${GATE_PROMPT}`, 'caption') }   // caption (8 s): an 'item' line (1.8 s) is gone before a slow frame shows it
+    // M402 s8: the prompt is the page's E-prompt row while in reach (it was an 8 s caption: it faded while the keeper stood there)
+    if (n !== near.current) { near.current = n; onReachRef.current?.(n) }
   })
   return (
     <mesh position={[at.x, groundY + 0.05, at.z]} rotation={[-Math.PI / 2, 0, 0]}>

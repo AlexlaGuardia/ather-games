@@ -134,7 +134,7 @@ import { line as gladeLine } from './glade-tutorial-lines'
 import { endFirstSteps, peekFirstSteps, skipTried } from './glade-tutorial'   // M72: skipTried = the skip path's tool quests' try step
 import { firstStepsHello } from './glade-greg-talk'
 import { walkedTour, type Stop } from './glade-tutorial'   // M155: the guided tour
-import { FIRST_STEPS_ID, firstStepsEntries, mapSpots, type FirstStepsWorld } from './first-steps'   // M146: the one opening quest
+import { FIRST_STEPS_ID, firstStepsEntries, firstStepsUnderSpine, mapSpots, type FirstStepsWorld } from './first-steps'   // M146: the one opening quest
 import { useFirstSteps, useGregMark } from './use-first-steps'
 import { gregSpot, gladeSpots, GLADE } from './moonwell-glade'   // M30 part 2: Greg lives at the Glade
 import { GladeLots } from './glade-lots-view'
@@ -334,6 +334,7 @@ import { GatherBar, type GatherView } from './gather-bar'
 import { ChannelFocus, focusAt, freshFocus, type FocusState } from './channel-fx'
 import { GatherTether, type TetherApi } from './gather-tether'
 import { GameHud, useGameHudSize, hudSay, type CompassMark, type CompassPose, type Mana } from '../shared/game-hud'
+import { hudSayHeld } from '../shared/hud-say'   // M402 s8
 import { ECON, potionCdLeft, potionWaitLine, RELOAD_DRY_LINE } from '../shared/vitals-economy'
 import { useSkinCharge, type SkinPool } from '../shared/use-skin-charge'
 import { SKIN_HOLDS } from '../shared/touch-controls'
@@ -2195,7 +2196,7 @@ function AtherSliceGame() {
     if (!spineAct7) return
     setSpineSpot('atc', { zone: 'wilds', x: WEND_FRONT.x, z: WEND_FRONT.z })
     const t0 = loadTut(), t = openAtcMap(t0)
-    if (t !== t0) { setTut(t); hudSay(MAP_LINGSTON, 'info', 6); hudSay(ATC_QUEST, 'caption') }
+    if (t !== t0) { setTut(t); hudSayHeld(MAP_LINGSTON, 'info', 6); hudSayHeld(ATC_QUEST, 'caption') }   // M402 s8: said at mount: held until the page is interactive
     return () => setSpineSpot('atc', null)
   }, [spineAct7])   // eslint-disable-line react-hooks/exhaustive-deps
   /** M282 s3: a Mana Seed picked from Greg's bag: into the bag (a full bag refuses, the panel stays), the bag done, then
@@ -2382,7 +2383,7 @@ function AtherSliceGame() {
       bigone: t.m70node ? allNodes.find(n => n.id === t.m70node) ?? null : null }
   }
   useEffect(() => {
-    const post = () => postEntries('first-steps', firstStepsEntries(loadTut(), fsWorld.current()))   // off = [] (M72: the tool quests stay until tried)
+    const post = () => postEntries('first-steps', firstStepsUnderSpine(getSpine()) ? firstStepsEntries(loadTut(), fsWorld.current()) : [])   // off = [] (M72: the tool quests stay until tried; M402 s8: none beside the spine)
     post(); const id = setInterval(post, 1000); return () => clearInterval(id)
   }, [allNodes, fsOn])
   // ── M251 s2: THE TUTORIAL DIRECTOR. Twice a second: the current beat (tutorial-script.ts, read off the save + where you stand), and

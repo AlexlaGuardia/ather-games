@@ -1,0 +1,33 @@
+// BETA M402 s8: THE SPINE SEAMS (one keeper walking acts 1-7 end to end, scripts/m402-spine-walk-check.mts). Guards the s8 fixes:
+//   1. First Steps (the old opening quest) never posts beside the spine's marker, except on Greg's tour (first-steps.ts)
+//   2. the Rune Hold gate's E prompt is the continent's E-prompt row while in reach, not an 8 s caption (spine-gate.tsx + page)
+//   3. act 7's start lines are said HELD (hud-say.ts hudSayHeld): said at mount, they wait for the keeper (hud-say-hold.test.ts)
+// Run: npx tsx src/app/shimmer/open/shared/spine-seams.test.ts   (reads page SOURCE for 2-3: the pages cannot be imported under node)
+import { readFileSync } from 'fs'
+import { firstStepsUnderSpine } from '../ather/first-steps'
+import { spineAt } from './spine'
+
+let pass = 0
+const fails: string[] = []
+const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
+const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
+
+// 1. First Steps under the spine
+ok(firstStepsUnderSpine(null), 'off the spine: First Steps as ever')
+for (const n of [1, 2, 3, 4, 5, 6, 7] as const) ok(!firstStepsUnderSpine(spineAt(n)), `act ${n} (as it starts; 5-7 carry split 'tour'): no First Steps beside the spine`)
+ok(!firstStepsUnderSpine({ ...spineAt(4), glade: true, split: 'main' }), "act 4 'Take care.' (main): none")
+ok(firstStepsUnderSpine({ ...spineAt(4), glade: true, split: 'tour' }), "act 4 'Lead on.' (the tour): the live tour's First Steps")
+ok(firstStepsUnderSpine({ ...spineAt(7), done: true }), 'the spine finished: as ever')
+const ather = src('../ather/page.tsx')
+ok(/postEntries\('first-steps', firstStepsUnderSpine\(getSpine\(\)\) \?/.test(ather), 'the Ather page posts First Steps through firstStepsUnderSpine')
+
+// 2. the gate prompt
+const gate = src('../continent/spine-gate.tsx'), cont = src('../continent/page.tsx')
+ok(!/hudSay\(/.test(gate), 'spine-gate.tsx says nothing on the message line (no fading caption)')
+ok(/onReach=\{setGateReach\}/.test(cont) && /gateReach && spine && spine\.act >= 4[^\n]*padPrompt\(GATE_E/.test(cont), 'the continent shows GATE_E in its prompt row while in reach')
+
+// 3. act 7's lines held
+ok(/hudSayHeld\(MAP_LINGSTON, 'info', 6\); hudSayHeld\(ATC_QUEST, 'caption'\)/.test(ather), "act 7's start lines are said held")
+
+console.log(fails.length ? `FAIL ${fails.length}\n  ${fails.join('\n  ')}` : `ALL PASS ${pass}`)
+process.exit(fails.length ? 1 : 0)

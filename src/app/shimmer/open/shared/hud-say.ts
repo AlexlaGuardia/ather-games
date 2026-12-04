@@ -13,7 +13,7 @@
 // ★ PURE (no React here): the hook lives in game-hud.tsx. Node tests drive this file directly.
 
 export type SayKind = 'zone' | 'item' | 'info' | 'chat' | 'morel' | 'caption'
-export interface Line { id: number; text: string; kind: SayKind; at: number; ttl: number }
+export interface Line { id: number; text: string; kind: SayKind; at: number; ttl: number; hold?: boolean }
 
 export const TTL: Record<SayKind, number> = { zone: 4.5, item: 1.8, info: 4, chat: 10, morel: 4, caption: 8 }
 export const MAX_LINES = 5
@@ -36,8 +36,31 @@ export function hudSay(text: string, kind: SayKind = 'info', ttl = TTL[kind], at
   lines = next.slice(-MAX_LINES)
   subs.forEach(f => f())
 }
-/** Lines still showing at time t (seconds). */
-export const linesAt = (t = now()) => lines.filter(l => t - l.at < l.ttl)
+/** BETA M402 s8: a line said while the page is still loading (an act's start, said at mount) is lost: it fades under the
+ *  "Click to play" card before the keeper can read it. `hudSayHeld` keeps such a line up, its clock stopped, until the page is
+ *  INTERACTIVE (the keeper's first click or key on it, `sayReady`); then it lives its usual ttl. Plain `hudSay` is unchanged. */
+let readyAt: number | null = null
+let armed = false
+export function sayReady(at = now()) {
+  if (readyAt !== null) return
+  readyAt = at
+  lines = lines.map(l => (l.hold ? { ...l, at: Math.max(l.at, at) } : l))
+  subs.forEach(f => f())
+}
+export const sayIsReady = () => readyAt !== null
+export function hudSayHeld(text: string, kind: SayKind = 'info', ttl = TTL[kind]) {
+  if (!text) return
+  if (readyAt !== null) { hudSay(text, kind, ttl); return }
+  if (!armed && typeof window !== 'undefined') {
+    armed = true
+    const go = () => { sayReady(); window.removeEventListener('pointerdown', go, true); window.removeEventListener('keydown', go, true) }
+    window.addEventListener('pointerdown', go, true); window.addEventListener('keydown', go, true)
+  }
+  hudSay(text, kind, ttl)
+  lines = lines.map(l => (l.text === text && l.kind === kind && l.id === nextId - 1 ? { ...l, hold: true } : l))
+}
+/** Lines still showing at time t (seconds). A held line (said before the page was interactive) never ages until it is. */
+export const linesAt = (t = now()) => lines.filter(l => (l.hold && readyAt === null) || t - l.at < l.ttl)
 export function subscribe(f: () => void) { subs.add(f); return () => { subs.delete(f) } }
 /** M339: the UI sound a NEW line makes (game-hud.tsx plays it once per line): Morel's chime, the bag-full knock for
  *  'Your bag is full' (every place that says it), the toast blip for any other info line. Items, zones, chat, captions: none. */
@@ -48,4 +71,4 @@ export function saySound(l: Pick<Line, 'kind' | 'text'>): 'morel-chime' | 'bag-f
   return null
 }
 /** Tests only. */
-export function _resetSay() { lines = []; nextId = 1 }
+export function _resetSay() { lines = []; nextId = 1; readyAt = null; armed = false }

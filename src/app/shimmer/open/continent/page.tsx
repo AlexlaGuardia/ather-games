@@ -122,7 +122,7 @@ import { courserTick, spineMayDrive } from './spine-courser'   // BETA M402 s3: 
 import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK, GALE_HAVEN_ID, type StationLine } from '../shared/spine-station-lines'
 import { T8_QUEST } from '../shared/spine-yard-lines'
 import { SpineYard, SpineNote } from './spine-yard'   // BETA M402 s2: act 2, Kael's yard
-import { SpineGate } from './spine-gate'   // BETA M402 s4: act 4, the Rune Hold gate into the Glade
+import { SpineGate, GATE_E } from './spine-gate'   // BETA M402 s4: act 4, the Rune Hold gate into the Glade
 import { spineKeeperName, spineSpot, spineNow as spineTargetNow } from '../shared/spine-store'
 import { shipyardSites as spineYards, KAEL_SHIPYARD as SPINE_KAEL_YARD } from '../business/shipyards'
 import { T1_INTRO, T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T4_MARKER, T4_BARK, COURSE_NEXT, type CourseLine } from '../shared/station-course-lines'
@@ -1377,6 +1377,7 @@ function ContinentRideGame() {
   const [zoneReach, setZoneReach] = useState<string | null>(null)
   const [poiReach, setPoiReach] = useState<string | null>(null)   // M335: the E chip's word at a placed register
   const [mailReach, setMailReach] = useState(false)   // M405: at the mailbox
+  const [gateReach, setGateReach] = useState(false)   // M402 s8: in the Rune Hold gate (spine act 4+)
   const closeMailForNote = useCallback(() => setDeed(d => (d === MAIL_DEED ? null : d)), [])   // M402 s2: the note opens over the box
   const nyxParts = useMemo<ZonePart[]>(() => R && nyxZones.length ? zoneParts(nyxZones, (x, z) => R.groundAt(x, z)) : [], [R, nyxZones])
   // M330: the pieces placed on Nyx (World Builder Place mode): on the region's ground, drawn, and the solid ones block the walker
@@ -1952,7 +1953,7 @@ function ContinentRideGame() {
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />   {/* M405 s1 */}
           {spine?.act === 2 && <SpineYard R={R} focus={focus} mailOpen={deed === MAIL_DEED}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}   {/* M402 s2 */}
-          {spine && spine.act >= 4 && runeGate && <SpineGate at={runeGate} groundY={R.groundAt(runeGate.x, runeGate.z)} focus={focus}
+          {spine && spine.act >= 4 && runeGate && <SpineGate at={runeGate} groundY={R.groundAt(runeGate.x, runeGate.z)} focus={focus} onReach={setGateReach}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}   {/* M402 s4 */}
           <MarketView R={R} focus={focus} owned={tycoon.t?.owned ?? []} enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} onOpen={openDoor} onReach={setDeedReach} open={deed} onWalkOff={() => setDeed(null)} hide={hideDoor} />
           <ShipyardPlots R={R} focus={focus} track={track} held={hud.foot ? heldOf(stance, inv) : null} onState={setYardState} owned={ledger.shipyards} ownAll={isOwner && ownAllFlag} car={carLink} shipGate={shipOn} onShip={onShip}
@@ -1989,6 +1990,7 @@ function ContinentRideGame() {
         // them now. The yard verb is desktop-only (11-22: phones have it as a touch pill) and stacks above the world prompt
         prompts={[
           ...(hud.prompt && !bagOpen && !vesselShop && !deed && !optionsOpen ? [{ text: padPrompt(hud.prompt, padGlyph), tone: 'verb' as const }] : []),   // never over a menu
+          ...(gateReach && spine && spine.act >= 4 && hud.foot && !deed && !talk && !showMap && !bagOpen && !vesselShop && !optionsOpen ? [{ text: padPrompt(GATE_E, padGlyph), tone: 'verb' as const, data: { 'gate-prompt': '1' } }] : []),   // M402 s8: the gate's E, held while in reach
           ...(!isTouch && hud.foot && yardState.action && !deed && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen
             ? [{ text: padPrompt(yardState.action === 'board' && shipAct === 'fit' ? REPAIR_LABEL.fitPrompt : yardState.action === 'board' && shipAct === 'charge' ? REPAIR_LABEL.chargePrompt : YARD_PROMPT[yardState.action], padGlyph), tone: 'verb' as const, data: { 'yard-prompt': yardState.action } }] : []),
         ]} />}
