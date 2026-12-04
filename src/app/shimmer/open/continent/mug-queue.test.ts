@@ -26,7 +26,7 @@ ok(Math.abs(p0 - 1) < 1e-9 && p1 < p0 && Math.abs(pb - 1) < 1e-6, `the pulse bea
 // source pins: the table branches on the flag; the room has the four parts Alex picked
 { const v = readFileSync(new URL('./card-table-view.tsx', import.meta.url), 'utf8'), r = readFileSync(new URL('./mug-room.tsx', import.meta.url), 'utf8')
   ok(/mugRoomOn\(window\.location\.search\)/.test(v) && /mug \? <MugTable onClose=\{onClose\} \/> : <MagiiFrame onClose=\{onClose\} \/>/.test(v), 'card table: ?mugroom=1 -> the queue panel, off -> Magii in a frame')
-  ok(/emissive: MANA/.test(r) && /rimMats\.push/.test(r) && /condMats\.push/.test(r) && /pulseAt\(t\)/.test(r) && /src="\/magii"/.test(r), 'room: emissive top, seat rims, conduits, pulse, /magii on the table')
+  ok(/emissive: MANA/.test(r) && /rimMats\.push/.test(r) && /condMats\.push/.test(r) && /pulseAt\(t\)/.test(r) && /src="\/magi"/.test(r), 'room: emissive top, seat rims, conduits, pulse, /magi on the table (M368 s2 db47f7f8: the game\'s route is /magi, /magii 308s)')
   ok(/L\.join/.test(r) && /L\.leave/.test(r) && /L\.rules/.test(r) && /L\.play\b/.test(r) && /L\.playSub/.test(r) && /fillsLine\(left\)/.test(r), 'panel: JOIN/LEAVE, HOW TO PLAY, PLAY + subline, the fill clock') }
 
 // the labels are lark's MAIN column, word for word

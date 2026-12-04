@@ -76,7 +76,7 @@ ok(nyxLayerProps(null).length === 0 && nyxLayerProps({ v: 1 }).length === 0, 'no
 { const src = readFileSync(new URL('./page.tsx', import.meta.url), 'utf8')
   ok(/setNyxProps\(props\)/.test(src), 'the page keeps the layer\'s props')
   ok(/<SceneryView items=\{nyxScenery\}/.test(src), 'the page draws them (SceneryView)')
-  ok(/nyxBoxes = useMemo\(\(\) => \[\.\.\.zonePartBoxes\(nyxParts\), \.\.\.sceneryBoxes\(nyxScenery\)\]/.test(src) && /zoneBoxes=\{nyxBoxes\}/.test(src), 'the solid ones go to the Driver with the zones\' boxes')
+  ok(/nyxBoxes = useMemo\(\(\) => \[\.\.\.zonePartBoxes\(nyxParts\), \.\.\.sceneryBoxes\(nyxScenery\)\]/.test(src) && /driverBoxes = useMemo\(\(\) => \(course && spine\?\.act === 1 \? \[\.\.\.nyxBoxes, \.\.\.courseBoxes\(course, courseGround\)\] : nyxBoxes\)/.test(src) && /zoneBoxes=\{driverBoxes\}/.test(src), 'the solid ones go to the Driver with the zones\' boxes (M402 s1 bdfa85a2: + the act-1 course boxes, nyxBoxes in both branches)')
   ok(!/nyxClearOn\(\)[^\n]*nyxScenery|nyxScenery[^\n]*nyxClearOn\(\)/.test(src), 'shown with and without ?nyxclear=1 (no flag gate)') }
 { const ed = readFileSync(new URL('../../dev/editors/TerrainEditor.tsx', import.meta.url), 'utf8')
   ok(/const canPlace = solo \|\| map === 'wilds' \|\| nyx\b/.test(ed) && /nyx \? 'nyx' : 'wilds'/.test(ed), 'the World Builder offers Place on Nyx, with the Nyx kit') }
