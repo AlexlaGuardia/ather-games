@@ -101,7 +101,7 @@ try {
   await sleep(800); await shot('b-mailbox-three.png')
   await p.click('[data-mail-take-all] button')
   ok(await poll(async () => p.evaluate(() => !!document.querySelector('[data-panel="kael-note"]')), 15000), 'Take all: the note opens')
-  ok(await p.evaluate(() => !document.querySelector('[data-panel="mailbox"]')), 'the mailbox panel gave way to the note')
+  ok(await poll(() => p.evaluate(() => !document.querySelector('[data-panel="mailbox"]')), 8000), 'the mailbox panel gave way to the note')
   ok((await box()).length === 0, 'the box is empty')
   const kit = await p.evaluate(() => { let rifle = false, keys = 0
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!
@@ -115,7 +115,9 @@ try {
   await p.click('[data-note-close] button')
   ok(await poll(async () => (await S())?.noteRead === true, 8000), 'closing the note = read (T7)')
   ok(await poll(async () => (await T()) === 'ship', 4000) && /Kael's gone\. Find out what's wrong with the ship\./.test(await text()), `T7 quest, marker on the ship (${await T()})`)
-  const b2 = await p.evaluate(() => (window as any).__tutBeat?.())
+  // the guide re-points on its own half-second tick (a few fps here): wait for it
+  const beatIs = async (b: string) => { await poll(async () => (await p.evaluate(() => (window as any).__tutBeat?.()))?.beat === b, 8000); return p.evaluate(() => (window as any).__tutBeat?.()) }
+  const b2 = await beatIs('spine:ship')
   ok(b2?.beat === 'spine:ship', `the '!' + trail points at the ship (${b2?.beat})`)
   const st = await p.evaluate(() => (window as any).__spineYard.stand())
   ok(await standAt(st.x, st.z, 0, async () => (await p.evaluate(() => (window as any).__spineYard.at().ship)) === true, 30000), 'at the outlined ship: in reach')
@@ -124,7 +126,7 @@ try {
   ok(await poll(async () => (await S())?.act === 3, 8000), 'E at the ship (T8) -> act 3')
   ok(/It's not going anywhere like this\./.test(await text()) && /Take the Courser back to Veyra\. Tell her\./.test(await text()), 'T8 narration + quest back to Veyra')
   ok((await T()) === 'veyra', `marker on Veyra (${await T()})`)
-  const b3 = await p.evaluate(() => (window as any).__tutBeat?.())
+  const b3 = await beatIs('spine:veyra')
   ok(b3?.beat === 'spine:veyra', `the '!' + trail points at Veyra (${b3?.beat})`)
   await sleep(1000); await shot('e-act3-veyra.png')
   await p.reload({ waitUntil: 'load', timeout: 240000 })
