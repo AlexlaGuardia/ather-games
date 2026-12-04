@@ -23,12 +23,14 @@ for (const k of CRYSTAL_KINDS) for (const r of [0, 0.3, 0.6, 0.999]) {
 }
 ok(of(prunePlan('goldwood')) === 0, 'a tree gives none')
 // the bag row
-ok(itemDef(DEWL).name === 'Dewl' && itemDef(DEWL).kind === 'material' && itemDef(DEWL).stack === 99, 'a bag item that stacks')
-const g = give(newInv(0), DEWL, 100); ok(g.left === 0 && g.inv.slots.filter(s => s?.id === DEWL).length === 2 && countOf(take(g.inv, DEWL, 100)!, DEWL) === 0, '100 = two slots, and spends whole')
+// M381 (4f843ead, Alex 12-03): dewls ONLY stack to 999 (was 99)
+ok(itemDef(DEWL).name === 'Dewl' && itemDef(DEWL).kind === 'material' && itemDef(DEWL).stack === 999, 'a bag item that stacks to 999')
+const g = give(newInv(0), DEWL, 1000); ok(g.left === 0 && g.inv.slots.filter(s => s?.id === DEWL).length === 2 && countOf(take(g.inv, DEWL, 1000)!, DEWL) === 0, '1000 = two slots, and spends whole')
+const g1 = give(newInv(0), DEWL, 999); ok(g1.left === 0 && g1.inv.slots.filter(s => s?.id === DEWL).length === 1, '999 = one slot')
 const full: Inv = { v: 1, slots: Array.from({ length: SLOTS }, (_, i) => ({ id: `junk${i}`, n: 1 })) }
 ok(give(full, DEWL, 1).left === 1, 'a full bag takes none')
 // death: with the pack, and back
-const d = dropPack(g.inv, 1, 2, 3, 0); ok(countOf(d.inv, DEWL) === 0 && of(d.pack!.items) === 100 && countOf(reclaim(d.inv, d.pack!, 1000).inv, DEWL) === 100, 'a fall drops them with the pack; the touch brings them back')
+const d = dropPack(g.inv, 1, 2, 3, 0); ok(countOf(d.inv, DEWL) === 0 && of(d.pack!.items) === 1000 && countOf(reclaim(d.inv, d.pack!, 1000).inv, DEWL) === 1000, 'a fall drops them with the pack; the touch brings them back')
 // not a gem: no group, no room, no bench, no source that names it
 ok(!(DEWL in ITEM_GROUP), 'no item group')
 for (const r of ['rinnshop', 'farm', 'cooking', 'alchemy', 'smith', 'carpentry', 'stonemason'] as RoomKind[]) ok(!roomAccepts(r, DEWL), `${r} does not take it`)
