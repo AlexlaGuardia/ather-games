@@ -71,7 +71,11 @@ ok(!allHeard(t) && t.heard.length === 3, 'Otto, Tess, Bonn heard; Fennel still o
 // ── M155: the batch, word for word (canon file), in order, with the node placed
 const rows = new Map(readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-11-25a.md', 'utf8').split('\n').map(r => r.split('|').map(c => c.trim())).filter(c => c.length >= 6 && c[1].startsWith('`')).map(c => [c[1].match(/`([^`]+)`/)![1], { today: c[2], main: c[3] }] as const))
 const old = readFileSync('/root/athernyx/CANON/game/shimmer-quest-glade-tutorial.md', 'utf8')
+// M378 (7e05c21d, 12-03): signed batch 12-03a re-cut the room lines to PADS (ids kept, words only). A re-cut id is canon when
+// the game says the 12-03a NEW main AND that row's OLD is the 11-25a main word for word (same line, re-cut, not a new one).
+const recut = new Map(readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-03a.md', 'utf8').split('\n').map(r => r.split('|').map(c => c.trim())).filter(c => c.length >= 7 && /^`[^`]+`/.test(c[2])).map(c => [c[2].match(/`([^`]+)`/)![1], { was: c[4], now: c[5] }] as const))
 const isCanon = (id: string) => { const r = rows.get(id), t = GLADE_LINES[id]?.text; if (!r || !t) return false
+  const rc = recut.get(id); if (rc) return t === rc.now && r.main === `**${rc.was}**`
   return r.main.startsWith('**(kept') ? (id.endsWith('.scene') ? r.today === `[SCENE: ${t}]` : old.includes(`: ${t}`)) : r.main.startsWith(id.endsWith('.scene') ? `**[SCENE: ${t}]**` : `**${t}**`) }
 const WANT: Record<string, string> = {
   bonn: 'greet.1 greet.2 momo.1 stay.1 gift.1 try.1 gift.2 rooms.1 rooms.2', hazel: 'greet.1 room.1 point.1', otto: 'greet.1 greet.2 gift.1 gift.2 gift.3 gift.4', sax: 'greet.1 room.1 point.1',
