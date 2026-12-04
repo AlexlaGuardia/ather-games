@@ -253,6 +253,7 @@ import { PadBridge, usePadKind, usePadGlyph, padPrompt } from '../shared/pad-bri
 import { BoopLayer } from './boop-layer'   // M232
 import { useMenuLock } from '../shared/menu-lock'
 import { BirthGate, useBirthGateUp, BORN_EVENT } from '../birth-gate'
+import { spineEntry } from '../shared/spine-store'   // BETA M402 s1
 import { MorelBubble } from '../shared/morel-bubble'   // BETA M33: the glove's gem speaks (ammo)
 import { markMet } from '../shared/met'
 import { morelAtNode, useMorelHints } from '../shared/morel-hints'   // BETA M33 S2: stuck hints on the errand
@@ -541,6 +542,8 @@ function AtherSliceGame() {
   // the birth gate (Jin 1's birth-gate.tsx): a keeper with no birth rune is born on first entry; Play lands here, so the
   // ritual must be here too. Its screen drives on arrows/Enter/Space, so the walker freezes under it.
   const birthUp = useBirthGateUp()
+  // BETA M402 s1: THE SPINE (?spine=1 only): a newborn on it starts at Veyra's Travelers Station (act 1), not in the Glade
+  useEffect(() => { if (birthUp) return; const sp = spineEntry(); if (sp && sp.act === 1) window.location.replace('/shimmer/open/continent?at=rune-hold') }, [birthUp])
   // BUILD MODE (build-mode.tsx, Alex 11-18): the planning table's flying planner. The keeper freezes where they stand,
   // the mouse is freed (you click the ground), and the lens flies from the walker's tick below
   const building = useBuildMode()

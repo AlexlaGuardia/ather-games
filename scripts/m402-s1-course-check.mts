@@ -1,0 +1,120 @@
+// BETA M402 s1 (world, 12-03): THE TUTORIAL SPINE, act 1 = Veyra's course, behind ?spine=1.
+// (A) ?spine=1, a fresh keeper: born -> sent to the continent at Rune Hold (the Station), spine act 1, marker on Veyra; T1 at her
+//     desk (signed lines); a deliberately SLOW run (over par) -> T3 run-again at the desk, still act 1; 'Again.' -> a FAST run
+//     (gates in order, 4 plates shot) -> T2 + T4 ALT at the desk -> act 2, the marker on Kael's yard.
+// (B) NO flag, a fresh keeper: born in the Glade (today's tutorial), no spine.
+// The run is scripted: the walker is stood in each gate in turn (__drive.footTp) and the plates are shot through the course's
+// hit-scan probe (__course.shoot). Continent at 1280x800; run on the EliteDesk (tools/edesk-check.sh) or the box.
+//   npx tsx scripts/m402-s1-course-check.mts [--url https://ather.games] [--out docs/looks/m402-s1-2026-12-03]
+import puppeteer, { type Page } from 'puppeteer-core'
+import { mkdirSync } from 'node:fs'
+import { dismissStartCard } from './lib/start-card.mts'
+import { passBirthKit } from './lib/birth-kit.mts'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s1-2026-12-03'); mkdirSync(out, { recursive: true })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
+const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
+const PAR = 32
+const errs: string[] = []
+const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
+
+async function born(p: Page) {
+  await dismissStartCard(p).catch(() => false)
+  const tapText = (re: RegExp) => p.evaluate((src: string) => { const r = new RegExp(src); const el = [...document.querySelectorAll('button,[role=button],div')].find(e => r.test((e as HTMLElement).innerText?.trim() ?? '')) as HTMLElement | undefined; el?.click(); return !!el }, re.source)
+  if (await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)) {
+    await tapText(/^BE BORN/)
+    await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 45000)
+    await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p))
+  }
+}
+try {
+  // ── (A) the spine ──
+  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+  p.on('pageerror', e => errs.push(String(e).slice(0, 300)))
+  await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await born(p)
+  ok(await poll(async () => /\/shimmer\/open\/continent/.test(p.url()), 120000), `newborn on the spine is sent to the continent (${p.url()})`)
+  await p.waitForFunction(() => !!(window as any).__drive && !!(window as any).__spine && !!(window as any).__course, { timeout: 240000 }).catch(() => {})
+  await dismissStartCard(p).catch(() => false)
+  const S = () => p.evaluate(() => (window as any).__spine?.state())
+  const T = () => p.evaluate(() => (window as any).__spine?.target())
+  const spot = (t: string) => p.evaluate((x: string) => (window as any).__spine?.spot(x), t)
+  const tp = (x: number, z: number, yaw = 0) => p.evaluate((a: number, b: number, c: number) => (window as any).__drive.footTp(a, b, c), x, z, yaw)
+  const text = () => p.evaluate(() => document.body.innerText)
+  const s0 = await S()
+  ok(s0?.act === 1 && !s0.intro && (await T()) === 'veyra', `spine act 1, marker on Veyra (${JSON.stringify(s0)} · ${await T()})`)
+  const where = await p.evaluate(() => { const d = (window as any).__drive, w = (window as any).__station; return { me: d?.pos?.() ?? null, land: w?.land?.() ?? null, veyra: w?.veyra?.() ?? null } })
+  const vy = await spot('veyra')
+  console.log('spawn', JSON.stringify(where), 'veyra spot', JSON.stringify(vy))
+  ok(!!vy, 'Veyra has a marker spot (the Station)')
+  const beat = await p.evaluate(() => (window as any).__tutBeat?.())
+  ok(beat?.beat === 'spine:veyra' && beat?.kind === 'trail', `the '!' + trail points at Veyra (${beat?.beat})`)
+  await p.screenshot({ path: `${out}/a-spawn-station.png` })
+
+  // talk to Veyra: stand by her, E, then click through ('…' / 'Again.')
+  const talkTo = async (until: RegExp) => {
+    const v = await spot('veyra'); await tp(v.x + 1.2, v.z + 1.2, Math.atan2(1.2, 1.2)); await sleep(1200)
+    await p.keyboard.press('KeyE')
+    return poll(async () => until.test(await text()), 8000)
+  }
+  const click = (label: string) => p.evaluate((l: string) => { const b = [...document.querySelectorAll('button')].find(e => (e as HTMLElement).innerText.trim() === l) as HTMLElement | undefined; b?.click(); return !!b }, label)
+  const through = async (last: string, n: number, shot?: string) => { for (let i = 0; i < n; i++) { if (shot && i === 1) await p.screenshot({ path: `${out}/${shot}` }); await click('…'); await sleep(350) } await click(last); await sleep(600) }
+  ok(await talkTo(/Berths are full\. They're always full\./), 'T1 at the desk: "Berths are full. They\'re always full."')
+  await through('…', 3, 'b-t1-veyra.png')
+  ok((await S())?.intro === true && (await T()) === 'course-start', `T1 heard: marker on the course start (${await T()})`)
+  const course = await p.evaluate(() => (window as any).__course.course())
+  console.log('course', JSON.stringify({ x: course.x, z: course.z, fx: course.fx, fz: course.fz }))
+  // a run: stand in each gate in turn; shoot the plates at the firing line; `hold` = seconds to wait before the finish gate
+  const runCourse = async (hold: number, shots = 4) => {
+    const g = course.gates
+    await tp(g[0].x, g[0].z, Math.atan2(-course.fx, -course.fz));
+    ok(await poll(async () => !!(await p.evaluate(() => (window as any).__course.run())), 6000), 'standing in the start gate starts the clock')
+    for (let i = 1; i < g.length - 1; i++) { await tp(g[i].x, g[i].z, Math.atan2(-course.fx, -course.fz)); await sleep(700) }
+    for (let k = 0; k < shots; k++) await p.evaluate((id: number) => (window as any).__course.shoot(id), k)
+    await sleep(300)
+    const r = await p.evaluate(() => (window as any).__course.run())
+    console.log('run before finish', JSON.stringify(r))
+    if (hold > 0) await sleep(hold * 1000)
+    await tp(g[g.length - 1].x, g[g.length - 1].z, 0)
+    await poll(async () => !(await p.evaluate(() => (window as any).__course.run())), 6000)
+    return p.evaluate(() => (window as any).__course.last())
+  }
+  const slow = await runCourse(PAR + 2)
+  const s1 = await S()
+  ok(!!slow && slow.scored > PAR && s1?.verdict === 'slow' && s1.act === 1, `SLOW run ${slow?.scored}s (par ${PAR}) -> verdict slow, act 1 (${JSON.stringify(s1)})`)
+  await p.screenshot({ path: `${out}/c-slow-finish.png` })
+  ok((await T()) === 'veyra', 'slow: the marker goes back to Veyra')
+  ok(await talkTo(/I've seen dockhands do it faster\./), 'T3 at the desk: run again')
+  await p.screenshot({ path: `${out}/d-t3-again.png` })
+  await through('Again.', 1)
+  const s2 = await S()
+  ok(s2?.act === 1 && s2.verdict === null && (await T()) === 'course-start', `'Again.' -> act 1, the course open again (${await T()})`)
+  const fast = await runCourse(0)
+  const s3 = await S()
+  ok(!!fast && fast.scored <= PAR && fast.missed === 0 && s3?.verdict === 'pass', `FAST run ${fast?.scored}s, 4/4 plates -> pass (${JSON.stringify(s3)})`)
+  ok(await talkTo(/Not bad\./), 'T2 at the desk: "<time>. Not bad."')
+  await through('…', 3, 'e-t2-done.png')
+  const tx = await text()
+  const s4 = await S()
+  ok(s4?.act === 2 && (await T()) === 'yard', `T2 + T4 heard -> act 2, marker on the yard (${JSON.stringify(s4)} · ${await T()})`)
+  const b2 = await p.evaluate(() => (window as any).__tutBeat?.())
+  ok(b2?.beat === 'spine:yard' && !!b2.spot, `the '!' + trail points at Kael's yard (${JSON.stringify(b2?.spot)})`)
+  await p.evaluate(() => (window as any).__drive.footTp((window as any).__course.course().x, (window as any).__course.course().z, 0)); await sleep(1500)
+  await p.screenshot({ path: `${out}/f-act2-marker.png` })
+  void tx
+  ok(errs.length === 0, `0 page errors (spine)${errs.length ? ': ' + errs.join(' | ') : ''}`)
+
+  // ── (B) no flag: today's tutorial ──
+  const q: Page = await (await br.createBrowserContext()).newPage(); await q.setViewport({ width: 1280, height: 800 })
+  const errs2: string[] = []; q.on('pageerror', e => errs2.push(String(e).slice(0, 300)))
+  await q.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await q.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
+  await born(q)
+  ok(await poll(async () => (await q.evaluate(() => (window as any).__ather?.zone?.())) === 'glade', 90000), 'no flag: born in the Glade (today\'s tutorial)')
+  await sleep(4000)
+  ok(/\/shimmer\/open\/ather/.test(q.url()) && !(await q.evaluate(() => !!(window as any).__spine || localStorage.getItem('open.spine.flag') !== null)), `no flag: still on the Ather page, no spine (${q.url()})`)
+  await q.screenshot({ path: `${out}/g-noflag-glade.png` })
+  ok(errs2.length === 0, `0 page errors (no flag)${errs2.length ? ': ' + errs2.join(' | ') : ''}`)
+} finally { await br.close() }
+console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)

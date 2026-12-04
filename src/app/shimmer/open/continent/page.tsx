@@ -114,6 +114,12 @@ import { NyxZones } from './nyx-zones'   // M84 s3b + M114 s3: published zone bu
 import { PropPois } from './prop-pois'
 import { Mailbox, MailboxPanel, MAIL_DEED } from './mailbox'   // M405 s1: the mailbox at Kael's yard
 import { theStation, stationDoor, stationLanding, STATION_DOOR, MAGII_DEED } from '../../world/prop-roles'   // M336 s2: the Travelers Station piece
+import { StationCourse } from './station-course-view'
+import { layCourse, courseBoxes } from './station-course'   // BETA M402 s1: the spine's act 1 (behind ?spine=1)
+import { spineEntry, useSpine, putSpine, setSpineSpot, useSpineGuide, getSpine as spineNow0 } from '../shared/spine-store'
+import { heardIntro, runAgain, advance, fmtTime } from '../shared/spine'
+import { shipyardSites as spineYards, KAEL_SHIPYARD as SPINE_KAEL_YARD } from '../business/shipyards'
+import { T1_INTRO, T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T4_MARKER, T4_BARK, COURSE_NEXT, type CourseLine } from '../shared/station-course-lines'
 import { setStationPitstop } from './pitstops'   // M335: placed pieces with a role (a cash register) are E points
 import { sceneryPlaced, sceneryBoxes } from '../ather/scenery'   // M330: scenery placed on Nyx in the World Builder (drawn + solid)
 import { SceneryView } from '../ather/scenery-view'
@@ -837,6 +843,19 @@ export interface RideHud { x: number; z: number; yaw: number; mph: number; frac:
 // on foot: the walker's own feel numbers (open/hillside/page.tsx), and the get-in/get-out glide
 /** Where the Hallway lets you out when the asked-for door is not yours yet: the 08-12 public landing (gates.md). */
 const LANDING = 'rune-hold'
+/** BETA M402 s1: what Veyra says on the spine right now (null = not on the spine's act 1-2 desk beats: her old talk / panel) */
+function spineTalk(): { lines: readonly CourseLine[]; i: number; end: 'intro' | 'again' | 'advance' | 'close' } | null {
+  const s = spineNow0()
+  if (!s) return null
+  if (s.act === 1) {
+    if (!s.intro) return { lines: T1_INTRO, i: 0, end: 'intro' }
+    if (s.verdict === 'slow') return { lines: T3_SLOW(fmtTime(s.last ?? 0)), i: 0, end: 'again' }
+    if (s.verdict === 'pass') return { lines: [...T2_DONE(fmtTime(s.last ?? 0)), ...T4_MARKER], i: 0, end: 'advance' }
+    return { lines: [{ line: T1_BARK }], i: 0, end: 'close' }
+  }
+  if (s.act === 2) return { lines: [{ line: T4_BARK }], i: 0, end: 'close' }
+  return null
+}
 /** the yard's E verbs as the desktop prompt reads them (place: a tap sets it, holding E turns it; the touch row has its own turn pill) */
 const YARD_PROMPT: Record<NonNullable<DeedYardState['action']>, string> = { 'take out': 'E · Take out', board: 'E · Board', place: 'E · Place · hold E to turn', 'pick up': 'E · Pick up', look: 'E · Change the look' }
 const FOOT_FOV = 75, FOOT_FOV_KICK = 8, SENS = 0.0022, SEAT_GLIDE = 0.38
@@ -1357,6 +1376,26 @@ function ContinentRideGame() {
   const stationDRef = useRef(stationD); stationDRef.current = stationD
   useEffect(() => { setStationPitstop(station); return () => setStationPitstop(null) }, [station])
   useEffect(() => { const w = window as unknown as { __station?: unknown }; w.__station = { piece: () => station && { id: station.id, x: station.x, z: station.z, q: station.q }, land: () => stationLand, veyra: () => stationTalker && { x: stationTalker.x, z: stationTalker.z } } }, [station, stationLand, stationTalker])
+  // BETA M402 s1: THE SPINE (?spine=1). A newborn on it starts here, at act 1; Veyra's course lies just outside Rune Hold
+  useEffect(() => { spineEntry() }, [])
+  const spine = useSpine()
+  useSpineGuide('continent')
+  const course = useMemo(() => {
+    const q = R?.meta.places.find(p => p.id === LANDING)
+    return R && q && spine ? layCourse(q.x, q.z, townRadius(q), R.meta.roads.map(r => r.pts.map(q => [q[0], q[1]] as [number, number]))) : null
+  }, [R, !!spine])   // eslint-disable-line react-hooks/exhaustive-deps
+  const courseGround = useCallback((x: number, z: number) => (R ? R.groundAt(x, z) : 0), [R])
+  const driverBoxes = useMemo(() => (course && spine?.act === 1 ? [...nyxBoxes, ...courseBoxes(course, courseGround)] : nyxBoxes), [nyxBoxes, course, spine?.act, courseGround])
+  useEffect(() => {
+    const st = stationTalker ?? (R ? (() => { const d = doorByKey(R, 'front:station'); return d ? standOf(d) : null })() : null)
+    setSpineSpot('veyra', st ? { zone: 'continent', x: st.x, z: st.z } : null)
+    return () => setSpineSpot('veyra', null)
+  }, [R, stationTalker])
+  useEffect(() => {   // act 2's marker: Kael's yard (the plot's centre); the act-2 slice may point it at the mailbox instead
+    const y = R ? spineYards(R).find(q => q.key === SPINE_KAEL_YARD) : null
+    setSpineSpot('yard', y ? { zone: 'continent', x: y.plot.frame.x, z: y.plot.frame.z } : null)
+    return () => setSpineSpot('yard', null)
+  }, [R])
   const nyxKeepOut = useMemo(() => zoneKeepOut(zoneClearRects(nyxZones)), [nyxZones])   // M84 11-30: no tree on a published zone's ground
   const openZoneShop = useCallback((id: string) => setDeed(`zone:${id}`), [])
   // M205 s1: a supplier zone with a kind opens its buy panel, titled with the zone's own tag name
@@ -1597,15 +1636,19 @@ function ContinentRideGame() {
     /** M73 s3: Veyra at the Travelers Station (opening-chain.ts › VeyraTalk) */ veyra?: VeyraTalk
     /** M108 s1: Hollis at the manatech shop. phase: first (Unit 3 shop:first, line i) · quote (shop:quote, line i) · counter (pay or leave) · short (refused) · idle (ambient) */
     hollis?: { phase: 'first' | 'quote' | 'counter' | 'short' | 'idle'; i: number }
-    /** M317: a concert act's line for this talk (concerts.ts concertLine) */ concert?: string }
+    /** M317: a concert act's line for this talk (concerts.ts concertLine) */ concert?: string
+    /** M402 s1: Veyra on the spine (signed lark 12-03i): the lines, where we are, what the last line does */ spine?: { lines: readonly CourseLine[]; i: number; end: 'intro' | 'again' | 'advance' | 'close' } }
   const [talk, setTalk] = useState<Talk | null>(null)
   const talkFocus = useRef<{ x: number; y: number; z: number } | null>(null)
   const openDoor = useCallback((key: string) => {
     // M73 s3: the Travelers Station TALKS while Veyra has something for the keeper (Unit 1 v2, then her bark); else its panel
-    const due = key === 'front:station' ? veyraDue(getChain()) : null
+    // M402 s1: on the spine Veyra speaks the course's lines first (T1 intro, T3 run again, T2 + T4 the pass, the barks)
+    const sp = (key === 'front:station' || key === STATION_DOOR) ? spineTalk() : null
+    const due = !sp && key === 'front:station' ? veyraDue(getChain()) : null
     const sd = key === STATION_DOOR ? stationDRef.current : null   // M336 s2: the Travelers Station piece is the Station's door
-    const d = R && (key.startsWith('smith:') || key === 'front:enchant-temple' || key === 'front:trade-co' || key === 'front:manatech' || due) ? (sd ? sd as unknown as Door : doorByKey(R, key)) : undefined
+    const d = R && (key.startsWith('smith:') || key === 'front:enchant-temple' || key === 'front:trade-co' || key === 'front:manatech' || due || sp) ? (sd ? sd as unknown as Door : doorByKey(R, key)) : undefined
     if (!d) { setDeed(key); return }
+    if (sp && d) { const st = standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), spine: sp }); return }
     if (due) { const st = standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), veyra: veyraOpen(due) }); return }
     if (key === 'front:manatech') {   // M108 s1: Hollis talks (the door is only reachable owner + ?ship=gate)
       const step = repairStep(getShipRepairFlag(), getRepair()), st = standOf(d)
@@ -1635,6 +1678,20 @@ function ContinentRideGame() {
       })
     }
     if (deed) return null   // a counter's panel is open: the talk waits behind it
+    if (talk.spine) {   // M402 s1: Veyra's course lines word for word (station-course-lines.ts); the last line moves the spine
+      const v = talk.spine, b = v.lines[v.i], lastLine = v.i + 1 >= v.lines.length
+      const end = () => {
+        const s = spineNow0()
+        if (s && v.end === 'intro') putSpine(heardIntro(s))
+        if (s && v.end === 'again') putSpine(runAgain(s))
+        if (s && v.end === 'advance') putSpine(advance(s, 1))
+        setTalk(null)
+      }
+      return { line: b.line, scene: b.scene, options: [{ label: lastLine && v.end === 'again' ? T3_AGAIN : COURSE_NEXT, pick: () => {
+        if (lastLine) { end(); return }
+        setTalk(t => (t && t.spine ? { ...t, spine: { ...t.spine, i: t.spine.i + 1 } } : t))
+      } }] }
+    }
     if (talk.veyra) {   // M73 s3: Veyra's lines word for word (veyra-lines.ts); the send line sets the ship-repair flag
       const v = talk.veyra, b = VEYRA_UNIT1[v.at]
       return { line: b.line, scene: b.scene, options: veyraOptions(v).map(p => ({ label: VEYRA_PICK[p], pick: () => {
@@ -1833,6 +1890,7 @@ function ContinentRideGame() {
           <Tunnels R={R} cave={cave} />
           {cave && <CavernView cave={cave} R={R} />}
           {cave && <GunRange cave={cave} mana={manaRef.current} />}
+          {course && spine?.act === 1 && <StationCourse course={course} ground={courseGround} focus={focus} />}
           {cave && <VesselCounter cave={cave} enabled={!vesselShop && !bagOpen && !showMap} onOpen={() => setVesselShop(true)} />}
           {R && <QuestGuide zone="continent" ground={(x, z) => (cave && cave.inside(x, z) ? cave.y : R.groundAt(x, z))} water={(x, z) => R.heightAt(x, z) < -0.15 && !R.deckAt(x, z)} roads={questRoads} />}
           {/* the Mana'mal companion walks with you on foot; in a vessel it rides along and steps out beside you after.
@@ -1858,7 +1916,7 @@ function ContinentRideGame() {
           <Posts R={R} />
           <Roadside R={R} />
           <Trees R={R} focus={focus} keepOut={nyxKeepOut} />
-          <Driver castFx={casts} R={R} cave={cave} onHud={setHud} focus={focus} tuneRef={tuneRef} ctl={ctl} track={track} talkFocus={talkFocus} zoneBoxes={nyxBoxes} landing={stationLand} />
+          <Driver castFx={casts} R={R} cave={cave} onHud={setHud} focus={focus} tuneRef={tuneRef} ctl={ctl} track={track} talkFocus={talkFocus} zoneBoxes={driverBoxes} landing={stationLand} />
           {talk && talkNode && <TalkBubble at={[talk.at.x, talk.at.y, talk.at.z]} name={talk.name} line={talkNode.line} scene={(talkNode as { scene?: string }).scene} />}
           <GateRings gate={casts.gate} />
         </Canvas>

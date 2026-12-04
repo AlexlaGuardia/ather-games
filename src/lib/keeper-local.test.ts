@@ -125,6 +125,7 @@ const DEVICE_KEYS = [
   'open:gun-build.v1',            // M150 s4 gun-build.ts GUN_BUILD_KEY: the tuner's new-model build dials, a dev tool on this machine
   'open:twins-place.v1',          // M266 twins-place.ts TWINS_PLACE_KEY: the tuner's per-twin placement dials, a dev tool on this machine
   'open:gun-stats.v1',            // M150 s5 gun-bench.ts GUN_STATS_KEY: the tuner's bench-only gun stats (damage, clip...), a dev tool on this machine
+  'open.spine.flag',              // spine-store.ts: the ?spine=1 dev/owner toggle for this browser (M402), not progress
   'open:gun-tune.v1',             // fp-gun.tsx GUN_TUNE_KEY: the /shimmer/dev/guns tuner's live numbers, a dev tool on this machine
   'ather:shimmer:justBorn',       // read and cleared inside one boot
   'ather:shimmer:birthPending',   // vestigial, cleared only so an old latch does not look meaningful
@@ -422,6 +423,7 @@ const OWNERS: Record<string, string> = {
   'open.inv.v1': 'open/shared/inventory.ts', 'open.loadout.v1': 'open/shared/loadout.ts', 'open.fleet.v1': 'open/shared/fleet.ts', 'open.pack.v1': 'open/ather/backpack.ts', 'open.rinquest.v1': 'open/ather/rinquest.ts', 'open.look.v1': 'open/shared/keeper-look.ts', 'open.sights.v1': 'open/shared/sight-looks.ts', 'open.skills.v1': 'open/ather/forestry.ts',   // M12 step 1
   'open.gladespent.v1': 'open/ather/keeper-nodes.ts', 'open.gladework.v1': 'open/ather/channel.ts', 'open.gladeloot.v1': 'open/ather/ground-loot.ts',   // M153 s1b
   'open.chain.v1': 'open/shared/opening-chain.ts',   // BETA M73: the opening chain
+  'open.spine.v1': 'open/shared/spine.ts',   // BETA M402: the tutorial spine
   'open.mail.v1': 'open/shared/mailbox.ts',   // BETA M405: the mailbox
   'open.morelintro.v1': 'open/shared/morel-intro.ts',   // BETA M155 s2
   'open.repair.v1': 'open/shared/ship-repair.ts',   // BETA M108: Kael's ship repair, stage 1

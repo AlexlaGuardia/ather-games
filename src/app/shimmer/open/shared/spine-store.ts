@@ -1,0 +1,99 @@
+'use client'
+// THE TUTORIAL SPINE's store + flag + quest marker (BETA M402 s1). Rules: spine.ts (pure, tested). Saved per keeper
+// (SPINE_KEY in KEEPER_KEY_SPECS), so it rides keeper swaps and the cloud like the chain.
+//   ★ THE FLAG   spineFlagOn()   ?spine=1 turns it on for this browser, ?spine=0 off (the owner's toggle: a device key, never
+//                                 progress). OFF = nothing here is read or written and every page runs today's tutorial.
+//   the entry    spineEntry()    flag on: the keeper's spine, or a NEWBORN (spine.ts › isSpineNewborn) gets act 1 + the map's
+//                                 strict order (tutorial save `mapOpen: {}`, M403 map-unlock.ts). A keeper already on the old
+//                                 flow gets null and stays on it.
+//   the moves    putSpine(rule(getSpine()!))  with spine.ts's rules (advance / finishRun / runAgain / heardIntro)
+//   ★ THE MARKER setSpineSpot(target, spot)  each page (and each act slice) says where a target stands in its zone;
+//                useSpineGuide(zone)           draws the '!' + trail (QuestGuide, via the tutorial director's tut-guide.ts)
+//                                              at the spine's current target when that target has a spot in this zone.
+// Checks READ window.__spine; they never write through it.
+import { useEffect, useSyncExternalStore } from 'react'
+import { keeperKey, gardenKey } from '@/lib/keeper-local'
+import { SPINE_KEY, freshSpine, isSpineNewborn, parseSpine, spineTarget, type Spine, type SpineTarget } from './spine'
+import { parseTut, saveTut, freshTut, TUT_KEY } from '../ather/glade-tutorial'
+import { setTutGuide, tutGuide, TUT_OFF } from './tut-guide'
+import type { Zone } from './journal'
+
+const FLAG = 'open.spine.flag'   // device key (keeper-local.test DEVICE_KEYS): the dev/owner toggle, not progress
+
+let flag: boolean | null = null
+/** ?spine=1 / ?spine=0 sets it for this browser; read once per page */
+export function spineFlagOn(): boolean {
+  if (typeof window === 'undefined') return false
+  if (flag !== null) return flag
+  try {
+    const q = new URLSearchParams(window.location.search).get('spine')
+    if (q === '1') localStorage.setItem(FLAG, '1')
+    else if (q === '0') localStorage.removeItem(FLAG)
+    flag = localStorage.getItem(FLAG) === '1'
+  } catch { flag = false }
+  return flag
+}
+
+let cur: Spine | null | undefined   // undefined = not read yet; null = this keeper is not on the spine
+const subs = new Set<() => void>()
+function read(): Spine | null {
+  try { return parseSpine(JSON.parse(localStorage.getItem(keeperKey(SPINE_KEY)) ?? 'null')) } catch { return null }
+}
+export function getSpine(): Spine | null {
+  if (typeof window === 'undefined' || !spineFlagOn()) return null
+  if (cur === undefined) cur = read()
+  return cur
+}
+export function putSpine(s: Spine) {
+  if (!spineFlagOn() || s === cur) return
+  cur = s
+  try { localStorage.setItem(keeperKey(SPINE_KEY), JSON.stringify(s)) } catch { /* private window */ }
+  subs.forEach(f => f())
+}
+/** flag on: this keeper's spine, starting a NEWBORN on act 1 (and the map's strict order). Null = not on the spine. */
+export function spineEntry(): Spine | null {
+  if (!spineFlagOn()) return null
+  cur = undefined
+  const have = getSpine()
+  if (have) return have
+  try {
+    const raw = parseTut(JSON.parse(localStorage.getItem(gardenKey(TUT_KEY)) ?? 'null'))
+    const played = localStorage.getItem(gardenKey('ather.garden.v1')) !== null || localStorage.getItem(gardenKey('open.works.v1')) !== null
+    if (!isSpineNewborn(raw, played)) return null
+    const t = raw ?? freshTut()
+    if (!t.mapOpen) saveTut({ ...t, mapOpen: {} })   // M403: a keeper on the spine walks the map in strict story order
+  } catch { return null }
+  const s = freshSpine(); putSpine(s)
+  return s
+}
+
+const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
+export const useSpine = () => useSyncExternalStore(subscribe, getSpine, () => null)
+
+// ── the quest marker ────────────────────────────────────────────────────────────────────────────────────────────────
+const spots = new Map<SpineTarget, { zone: Zone; x: number; z: number }>()
+let running = false
+/** a page / act slice: where `target` stands in `zone` (null = gone) */
+export function setSpineSpot(target: SpineTarget, spot: { zone: Zone; x: number; z: number } | null) {
+  if (spot) spots.set(target, spot); else spots.delete(target)
+}
+/** the course: a run is under way (the marker follows the next gate, 'course') */
+export const setSpineRunning = (on: boolean) => { running = on }
+export const spineNow = (): SpineTarget | null => { const s = getSpine(); return s ? spineTarget(s, running) : null }
+
+/** draw the spine's marker in `zone` (twice a second). Flag off / not on the spine = it never touches the director. */
+export function useSpineGuide(zone: Zone) {
+  useEffect(() => {
+    if (!spineFlagOn()) return
+    let mine = false
+    const tick = () => {
+      const t = spineNow(), spot = t ? spots.get(t) : undefined
+      if (t && spot && spot.zone === zone) { mine = true; setTutGuide({ on: true, beat: `spine:${t}`, n: getSpine()!.act, kind: 'trail', spot }) }
+      else if (mine && tutGuide().beat?.startsWith('spine:')) { mine = false; setTutGuide(TUT_OFF) }
+    }
+    tick()
+    const id = setInterval(tick, 500)
+    ;(window as unknown as { __spine?: unknown }).__spine = { flag: () => spineFlagOn(), state: () => { const s = getSpine(); return s && { ...s } }, target: spineNow, spot: (t: SpineTarget) => spots.get(t) ?? null, running: () => running }
+    return () => { clearInterval(id); if (mine) setTutGuide(TUT_OFF) }
+  }, [zone])
+}

@@ -1,0 +1,108 @@
+// ── THE TUTORIAL SPINE (BETA M402, Alex 12-03; plan docs/plans/tutorial-spine-2026-12-03.md) ─────────────────────────
+// ONE progress record for the whole spine: acts 1-7 as named steps, walked strictly in order (no skipping). PURE: the store
+// (spine-store.ts) owns storage, the flag and the quest marker; each act slice moves the spine only through these rules.
+//   1 course    Veyra's Travelers Station: the timed + scored course (THIS slice, s1)
+//   2 yard      walk to Kael's shipyard: the mailbox, the note (M405)
+//   3 courser   drive the Courser back to the Station; Veyra sends the keeper to the Rune Hold gate
+//   4 gate      Rune Hold gate -> Greg's Glade (the split)
+//   5 champion  Greg sends the keeper to Brightstead's champion
+//   6 fold      Greg folds the keeper's garden
+//   7 atc       visit the ATC garden (Lingston)
+// ★ Behind the flag only (?spine=1 / the owner toggle, spine-store.ts): with it off nothing here is read and the live tutorial
+//   is untouched. RULED G5 (Alex 12-03): a course run over par = RUN IT AGAIN; act 1 holds until a run beats par.
+
+export const SPINE_KEY = 'open.spine.v1'
+export const ACTS = ['course', 'yard', 'courser', 'gate', 'champion', 'fold', 'atc'] as const
+export type ActName = typeof ACTS[number]
+export type Act = 1 | 2 | 3 | 4 | 5 | 6 | 7
+export const actName = (a: Act): ActName => ACTS[a - 1]
+
+/** a course run's verdict, waiting at Veyra's desk: 'slow' = T3 (run again), 'pass' = T2 + T4 (act 2) */
+export type Verdict = 'slow' | 'pass'
+
+export interface Spine {
+  v: 1
+  act: Act
+  /** the spine walked to its end (act 7 closed) */
+  done: boolean
+  /** act 1: T1 heard (Veyra's intro at the desk) */
+  intro: boolean
+  /** act 1: runs finished, best scored time (s), the last run (s), the verdict owed at the desk (null = none) */
+  runs: number
+  best: number | null
+  last: number | null
+  verdict: Verdict | null
+}
+
+export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null })
+
+export function parseSpine(v: unknown): Spine | null {
+  if (!v || typeof v !== 'object') return null
+  const o = v as Partial<Spine>
+  if (o.v !== 1 || typeof o.act !== 'number' || o.act < 1 || o.act > 7 || !Number.isInteger(o.act)) return null
+  const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : null)
+  return {
+    v: 1, act: o.act as Act, done: o.done === true, intro: o.intro === true,
+    runs: num(o.runs) ?? 0, best: num(o.best), last: num(o.last),
+    verdict: o.verdict === 'slow' || o.verdict === 'pass' ? o.verdict : null,
+  }
+}
+
+// ── act 1: the course ────────────────────────────────────────────────────────────────────────────────────────────────
+/** par (s, scored time). Jin's graybox number for the s1 layout (station-course.ts): a clean run is ~20-24 s. Alex's call. */
+export const COURSE_PAR = 32
+/** seconds added per target left standing at the finish (the "scored" half of timed + scored) */
+export const MISS_PENALTY = 5
+export const scoredTime = (raw: number, missed: number) => Math.round((raw + MISS_PENALTY * Math.max(0, missed)) * 10) / 10
+/** `{time}` in Veyra's lines: m:ss.s (build format; @lark) */
+export function fmtTime(s: number): string {
+  const t = Math.max(0, Math.round(s * 10) / 10), m = Math.floor(t / 60), r = t - m * 60
+  return `${m}:${r < 10 ? '0' : ''}${r.toFixed(1)}`
+}
+
+/** T1 heard at the desk: the course opens */
+export const heardIntro = (s: Spine): Spine => (s.act !== 1 || s.intro ? s : { ...s, intro: true })
+/** may a run start? act 1, intro heard, no verdict waiting at the desk */
+export const courseOpen = (s: Spine) => s.act === 1 && s.intro && s.verdict === null
+/** a run crossed the finish: over par = 'slow' (stays in act 1), at or under par = 'pass'. Ignored unless a run could start. */
+export function finishRun(s: Spine, scored: number): Spine {
+  if (!courseOpen(s)) return s
+  return { ...s, runs: s.runs + 1, last: scored, best: s.best === null ? scored : Math.min(s.best, scored), verdict: scored <= COURSE_PAR ? 'pass' : 'slow' }
+}
+/** T3's "> Again.": the slow verdict is heard, the course opens again (still act 1) */
+export const runAgain = (s: Spine): Spine => (s.act === 1 && s.verdict === 'slow' ? { ...s, verdict: null } : s)
+
+// ── the order ──────────────────────────────────────────────────────────────────────────────────────────────────────
+/** has `from` met its own end condition? act 1 = a run under par, heard at the desk (the pass verdict). Later acts: their
+ *  slices call advance() at their own end beat, so only being IN the act is asked here. */
+const actEnded = (s: Spine, from: Act) => (from === 1 ? s.verdict === 'pass' : true)
+/** close act `from` and open the next. Strict: only the CURRENT act can close (no skipping), act 1 only on a pass. */
+export function advance(s: Spine, from: Act): Spine {
+  if (s.done || s.act !== from || !actEnded(s, from)) return s
+  if (from === 7) return { ...s, done: true }
+  return { ...s, act: (from + 1) as Act, verdict: null }
+}
+
+// ── the quest marker: what the spine points at now (the store maps a target to a world spot per page) ──────────────────
+export type SpineTarget = 'veyra' | 'course-start' | 'course' | 'yard' | 'station' | 'rune-gate' | 'champion' | 'greg' | 'atc'
+/** `running` = a run is under way (the marker follows the course's next gate) */
+export function spineTarget(s: Spine, running = false): SpineTarget | null {
+  if (s.done) return null
+  switch (s.act) {
+    case 1: return !s.intro || s.verdict ? 'veyra' : running ? 'course' : 'course-start'
+    case 2: return 'yard'
+    case 3: return 'station'
+    case 4: return 'rune-gate'
+    case 5: return 'champion'
+    case 6: return 'greg'
+    case 7: return 'atc'
+  }
+}
+
+/** the new spine's newborn: who starts at act 1. A keeper who has met Greg, has a garden, or has played the Ather is NOT moved
+ *  (they keep the flow they are in). `tut` = the tutorial save (null = none yet). */
+export function isSpineNewborn(tut: { live: boolean; folded: boolean; greg: { welcome: boolean }; heard: readonly string[] } | null, playedBefore: boolean): boolean {
+  if (playedBefore) return false
+  if (!tut) return true
+  return tut.live && !tut.folded && !tut.greg.welcome && tut.heard.length === 0
+}
