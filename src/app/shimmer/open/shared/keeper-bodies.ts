@@ -75,9 +75,11 @@ export function torsoRadius(i: number, y: number) {
   for (let k = 1; k < pr.length; k++) if (t <= pr[k][1]) { const [r0, y0] = pr[k - 1], [r1, y1] = pr[k]; return r0 + (r1 - r0) * ((t - y0) / (y1 - y0 || 1)) }
   return pr[pr.length - 1][0]
 }
-const ring = (tube: number) => cached(`ring${tube}`, () => new THREE.TorusGeometry(1, tube, 10, 24))
+function makeRing(tube: number) { return new THREE.TorusGeometry(1, tube, 10, 24) }
+const ring = (tube: number) => cached(`ring${tube}`, () => makeRing(tube))
 /** a downward triangle (3-sided cone, point at the bottom, one corner facing +z); flattened in z by its scale = the bib */
-const bibGeo = () => cached('bib', () => new THREE.CylinderGeometry(1, 0, 1, 3))
+function makeBib() { return new THREE.CylinderGeometry(1, 0, 1, 3) }
+const bibGeo = () => cached('bib', makeBib)
 
 type Put = (g: THREE.Object3D, geo: THREE.BufferGeometry, color: string, pos: [number, number, number], scale: [number, number, number], rot?: [number, number, number] | null) => unknown
 const SPH = new THREE.SphereGeometry(1, 14, 10), BOX = new THREE.BoxGeometry(1, 1, 1)
@@ -86,10 +88,11 @@ const SPH = new THREE.SphereGeometry(1, 14, 10), BOX = new THREE.BoxGeometry(1, 
 /** BETA M154: a work apron = the SAME torso outline's front arc, stood a touch proud and stopped short of the shoulders (shares
  *  in the unit box, so the torso's dials size it exactly as they size the torso) */
 export const APRON = { arc: 1.15, proud: 1.05, top: 0.8 } as const
-export const apronGeo = (i: number) => cached(`apron${i}`, () => {
+export const apronGeo = (i: number) => cached(`apron${i}`, () => makeApron(i))
+function makeApron(i: number) {
   const prof = (TORSO_SHAPES[i] ?? TORSO_SHAPES[0]).prof.filter(([, y]) => y > 0 && y <= APRON.top)
   return new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r * TORSO_R * APRON.proud, y)), 16, -APRON.arc, APRON.arc * 2)
-})
+}
 export function drawScarf(body: THREE.Object3D, put: Put, i: number, color: string, topY: number, tw: number, sf: number) {
   const st = SCARF_STYLES[i] ?? SCARF_STYLES[0], R = SCARF.ring * tw * sf, y = topY - SCARF.drop
   put(body, ring(st.wrap === 'thin' ? SCARF.thin : SCARF.thick), color, [0, y, 0], [R, R, SCARF.rise * sf], [Math.PI / 2, 0, 0])

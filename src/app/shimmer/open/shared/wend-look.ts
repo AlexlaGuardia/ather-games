@@ -11,6 +11,10 @@ import * as THREE from 'three'
 import { turn, tube, band, type Prof, type V3, type Mould } from './friend-figure'
 import { buildMoglinLook, MOGLIN_KIT as K, type MoglinFigure, type MoglinLookSpec } from './moglin-figure'
 import { moglinDialGen } from './moglin-dials'
+/** Wend's cord ring, the spectacle rims and cords, the pencil tip: built per figure build and merged by Mould (never drawn as themselves) */
+function ringGeo(r: number, t: number, rs: number, ts: number) { return new THREE.TorusGeometry(r, t, rs, ts) }
+function cordGeo(pts: THREE.Vector3[], seg: number, r: number, rs: number, closed = false) { return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed), seg, r, rs, closed) }
+function coneGeo(r: number, h: number, seg: number) { return new THREE.ConeGeometry(r, h, seg) }
 
 export const WEND_COLOR = {
   fur: '#dcc39b',      // pale oatmeal / cream-buff (warm, never white-grey, never silver)
@@ -61,7 +65,7 @@ const LOOK: MoglinLookSpec = { wide: 1.08, stride: 0.55, holds: WEND_POSE.paws, 
   // the big wooden toggles on his left front edge, their cord loops on the right
   for (const y of [0.315, 0.26]) {
     K.toggle(m, C.toggle, K.at(P, G + 0.06, y, 0.03)); const q = K.at(P, -G - 0.05, y, 0.026)
-    m.add(new THREE.TorusGeometry(0.016, 0.004, 4, 8), C.cord, q, [1.2, 0.8, 1], [0, -G, 0], false)
+    m.add(ringGeo(0.016, 0.004, 4, 8), C.cord, q, [1.2, 0.8, 1], [0, -G, 0], false)
   }
   // deep pockets on the skirt, a stitched lip on each
   for (const s of [-1, 1]) { const p = K.at(SKIRT, s * 1.05, 0.13, 0.006); m.add(K.ROUND, C.cloth, p, [0.06, 0.05, 0.01], [-0.12, s * 1.05, 0]); m.add(K.NUB, C.clothDark, [p[0], p[1] + 0.045, p[2]], [0.05, 0.004, 0.006], [0, s * 1.05, 0], false) }
@@ -83,20 +87,20 @@ const LOOK: MoglinLookSpec = { wide: 1.08, stride: 0.55, holds: WEND_POSE.paws, 
     // the spectacles: a small round horn rim round each eye, a glint on the glass
     const ring: THREE.Vector3[] = []
     for (let q = 0; q < 14; q++) { const th = q / 14 * Math.PI * 2; ring.push(new THREE.Vector3(...K.S(s * EA + Math.cos(th) * 0.25 * k, EB + 0.02 + Math.sin(th) * 0.29 * k, 0.028))) }
-    m.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring, true), 18, 0.0055, 4, true), C.rim, undefined, undefined, undefined, false)
+    m.add(cordGeo(ring, 18, 0.0055, 4, true), C.rim, undefined, undefined, undefined, false)
     K.ball(m, C.glass, K.S(s * (EA - 0.1 * k), EB + 0.17 * k, 0.03), [0.016, 0.01, 0.004], undefined, false)
     // the arm of each to behind the ear, and the cord from there down to the nape
     const arm = [K.S(s * (EA + 0.25 * k), EB + 0.02, 0.026), K.S(s * 1.2, 0.08, 0.02), K.S(s * 1.65, 0.1, 0.01)].map(v => new THREE.Vector3(...v))
-    m.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arm), 6, 0.005, 4), C.rim, undefined, undefined, undefined, false)
+    m.add(cordGeo(arm, 6, 0.005, 4), C.rim, undefined, undefined, undefined, false)
     const cord = [K.S(s * 1.65, 0.1, 0.01), K.S(s * 2.2, -0.45, 0.02), K.S(Math.PI, -0.85, 0.03)].map(v => new THREE.Vector3(...v))
-    m.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cord), 8, 0.0035, 3), C.cord, undefined, undefined, undefined, false)
+    m.add(cordGeo(cord, 8, 0.0035, 3), C.cord, undefined, undefined, undefined, false)
   }
   K.ball(m, C.rim, K.S(0, EB + 0.03, 0.03), [0.02, 0.006, 0.006], undefined, false)   // the bridge
   // a pencil stub behind his RIGHT ear (-x), tip forward-down
   const pp = K.S(-1.3, 0.2, 0.02), tilt: V3 = [1.2, 0, 0.6]
   m.add(tube([[0.011, -0.06], [0.011, 0.05]], 6), C.pencil, pp, [1, 1, 1], tilt)
   const tip = new THREE.Vector3(0, 0.06, 0).applyEuler(new THREE.Euler(...tilt)).add(new THREE.Vector3(...pp))
-  m.add(new THREE.ConeGeometry(0.011, 0.024, 6), C.pencilTip, [tip.x, tip.y, tip.z], [1, 1, 1], tilt, false)
+  m.add(coneGeo(0.011, 0.024, 6), C.pencilTip, [tip.x, tip.y, tip.z], [1, 1, 1], tilt, false)
 } }
 function radAtTop(p: Prof) { return p[0][0] }
 
