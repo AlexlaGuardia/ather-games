@@ -13,7 +13,7 @@ export const WEND_LINES: Readonly<Record<string, string>> = {
   'wend.t7.greet.1': 'Greg sent you? Come in, come in.',
   'wend.t7.greet.2': 'Bring me what you gather and I will pay you in Marks.',
   'wend.t7.greet.3': 'An honest price, and an honest weight. That is all the Co. has ever sold.',
-  /** [trigger: trade:first-sale | the Keeper's first sale closes] (not wired yet: the Exchange has no sale-closed hook) */
+  /** [trigger: trade:first-sale | the Keeper's first sale closes] (s7b: ather/exchange-sale.ts fires it; spine-atc.ts › wendSale plays it once) */
   'wend.t7.sale': 'Fair goods, fair Marks. Come again.',
   /** [trigger: talk to Wend, repeat] */
   'wend.t7.bark': 'Show me what you have. I am always here.',

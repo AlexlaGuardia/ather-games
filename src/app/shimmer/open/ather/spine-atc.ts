@@ -52,3 +52,11 @@ export function wendT7Node(step: number, act: WendActs, name?: string | null): T
 
 /** trade introduced: act 7 closes and the spine is FINISHED (done; no marker). Only in act 7. */
 export const finishAtc = (s: Spine): Spine => (s.act === 7 ? advance(s, 7) : s)
+
+/** BETA M402 s7b: a sale closed at the Exchange (exchange-sale.ts). The keeper's FIRST sale once act 7 is reached (finished or not)
+ *  plays wend.t7.sale ONCE: the spine marks it heard (persisted with the spine). Null = nothing to say (no spine, before act 7, or
+ *  heard already); without the flag getSpine() is null, so nothing shows. */
+export function wendSale(s: Spine | null): { spine: Spine; line: string } | null {
+  if (!s || s.act !== 7 || s.sold) return null
+  return { spine: { ...s, sold: true }, line: WEND_LINES['wend.t7.sale'] }
+}

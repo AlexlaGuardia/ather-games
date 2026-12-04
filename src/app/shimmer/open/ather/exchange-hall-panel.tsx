@@ -15,6 +15,7 @@ import { checkOrder, feeOf, searchBook, sortBook, EXCHANGE_FEE, NOT_GOODS, type 
 import { CLAIM_MARKS, type Stats } from './exchange-market'
 import { PURSE_CREDITED_EVENT } from '@/lib/purse-mirror'
 import { awaitPursePour } from '../trade-ui'
+import { saleOf, emitSale } from './exchange-sale'
 
 /** every good a keeper can name at the counter (bag items of a skill group, never tools / guns / keepsakes) */
 const GOODS_IDS = Object.keys(OPEN_ITEMS).filter(id => ITEM_GROUP[id] && !NOT_GOODS.test(id))
@@ -67,6 +68,7 @@ export function ExchangeHallPanel({ ledger, setLedger, onClose, startTab = 'offe
     }
     if (typeof r.order.marks === 'number') window.dispatchEvent(new CustomEvent(PURSE_CREDITED_EVENT, { detail: { marks: r.order.marks } }))
     const filled = (r.order.fills ?? []).reduce((s, f) => s + f.n, 0)
+    const sale = saleOf(o.side, o.item, r.order.fills); if (sale) emitSale(sale)   // BETA M402 s7b: the 'sale closed' notice (once per sale)
     if (filled > 0) { setMsg(`${filled} of ${o.n} ${nameOf(o.item)} traded at once. Collect it under Claim.${r.order.n > 0 ? ` ${r.order.n} still on the book.` : ''}`); setTab('claim'); return }
     setMsg(o.side === 'sell' ? `Sell order placed: ${o.n} ${nameOf(o.item)} at ${o.price} each.` : `Buy order placed: ${o.n} ${nameOf(o.item)} at ${o.price} each. ${total.toLocaleString('en-US')} Marks held.`)
     setTab('mine')

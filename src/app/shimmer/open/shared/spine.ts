@@ -60,10 +60,12 @@ export interface Spine {
   climbed: boolean
   felled: boolean
   back: boolean
+  /** act 7 (s7b): Wend's first-sale line heard (the keeper's first sale at the Exchange closed; once) */
+  sold: boolean
 }
 export type Split = 'main' | 'tour'
 
-export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false, drove: false, galeHaven: false, gifted: false, told: false, piece: 0, glade: false, split: null, asked: false, found: false, climbed: false, felled: false, back: false })
+export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false, drove: false, galeHaven: false, gifted: false, told: false, piece: 0, glade: false, split: null, asked: false, found: false, climbed: false, felled: false, back: false, sold: false })
 
 export function parseSpine(v: unknown): Spine | null {
   if (!v || typeof v !== 'object') return null
@@ -79,6 +81,7 @@ export function parseSpine(v: unknown): Spine | null {
     gifted: o.gifted === true, told: o.told === true, piece: Math.max(0, Math.min(PIECES.length, Math.floor(num(o.piece) ?? 0))),
     glade: o.glade === true, split: o.split === 'main' || o.split === 'tour' ? o.split : null,
     asked: o.asked === true, found: o.found === true, climbed: o.climbed === true, felled: o.felled === true, back: o.back === true,
+    sold: o.sold === true,
   }
 }
 

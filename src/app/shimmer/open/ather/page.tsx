@@ -254,7 +254,8 @@ import { BoopLayer } from './boop-layer'   // M232
 import { useMenuLock } from '../shared/menu-lock'
 import { BirthGate, useBirthGateUp, BORN_EVENT } from '../birth-gate'
 import { spineEntry, spineFlagOn, getSpine, putSpine, useSpine, setSpineSpot, spineSpot, useSpineGuide, spineJump, spineKeeperName } from '../shared/spine-store'
-import { inAtc, openAtcMap, WEND_FRONT, wendT7Start, wendT7Node, hallHello, finishAtc, atcLanding } from './spine-atc'   // BETA M402 s7: act 7, Lingston
+import { inAtc, openAtcMap, WEND_FRONT, wendT7Start, wendT7Node, hallHello, finishAtc, atcLanding, wendSale } from './spine-atc'   // BETA M402 s7: act 7, Lingston
+import { onSale } from './exchange-sale'   // BETA M402 s7b
 import { MAP_LINGSTON, ATC_QUEST } from '../shared/spine-atc-lines'   // BETA M402 s7   // BETA M402 s1 (+ s6: act 6's fold, the garden pieces, ?spinejump)
 import { spineFoldStart, spineFoldNode, spineFoldPay, FOLD_GIFT, PIECE_REACH, type SFoldCursor } from './spine-fold'   // BETA M402 s6
 import { PIECES, advance as spineAdvance, giveFoldGifts, heardFoldClose, reachPiece } from '../shared/spine'   // BETA M402 s6
@@ -2271,6 +2272,12 @@ function AtherSliceGame() {
     go: k => setPanel(k === null ? null : { kind: 'wend7', step: k }),
     trade: () => { const s = getSpine(); if (s) putSpine(finishAtc(s)); setPanel({ kind: 'exchange', tab: 'offers' }) },
   }, spineKeeperName()), [wend7Step])
+  // BETA M402 s7b (?spine=1): the keeper's FIRST sale at the Exchange (exchange-sale.ts) -> Wend says wend.t7.sale over his counter,
+  // once (the spine keeps it heard). Without the flag getSpine() is null: nothing.
+  const [wendSaid, setWendSaid] = useState<string | null>(null)
+  useEffect(() => { let t: ReturnType<typeof setTimeout> | undefined
+    const off = onSale(() => { const r = wendSale(getSpine()); if (!r) return; putSpine(r.spine); setWendSaid(r.line); clearTimeout(t); t = setTimeout(() => setWendSaid(null), 7000) })
+    return () => { off(); clearTimeout(t) } }, [])
   const [ledger, setLedger] = useLedger()   // M114 s2: a Shop zone's panel buys with the keeper's purse (the continent's own hook)
   const gFennel = useGladeFennel(panel?.kind === 'gfennel' ? panel.c : null, c => setPanel(c ? { kind: 'gfennel', c } : null), () => setPanel({ kind: 'folk', s: GLADE }), gladeZoneGround)   // M68 s3b
   const spiritTalk = useSpiritTalk(panel?.kind === 'spirit' ? panel.c : null, useCallback((c: SpiritTalkState | null) => setPanel(c ? { kind: 'spirit', c } : null), []), hudSize === 'phone')   // M109 s1
@@ -2695,6 +2702,7 @@ function AtherSliceGame() {
         </FogCull>}
         {panel?.kind === 'hall' && ww && (() => { const a = attendantSpots()[panel.i]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(panel.i)} line={hallHello(spine, panel.i)} /> })()}
         {panel?.kind === 'wend7' && ww && wend7Node && (() => { const a = attendantSpots()[WEND]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(WEND)} line={wend7Node.line} scene={wend7Node.scene} /> })()}   {/* BETA M402 s7 */}
+        {wendSaid && panel?.kind !== 'wend7' && panel?.kind !== 'hall' && ww && (() => { const a = attendantSpots()[WEND]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(WEND)} line={wendSaid} /> })()}   {/* BETA M402 s7b */}
         {terrain && (
           <CombatLayer spirits={spiritFight} T={fightTerrain!} roofs={roofs} onRoofFell={onRoofFell} nests={lostNests} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
             groundAt={ww ? (x: number, z: number) => biomeGround(ww.biomeAt(x, z)) : undefined}
