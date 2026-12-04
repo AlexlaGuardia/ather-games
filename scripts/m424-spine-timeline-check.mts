@@ -20,6 +20,9 @@ const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 const poll = async (f: () => Promise<boolean>, ms = 60000) => { for (let t = 0; t < ms; t += 500) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
 const SBX = 'u:sbx_spine:'
+// the load screen's last tip + fruit: DEVICE keys (keeper-local.test.ts DEVICE_KEYS), rotated by EVERY page load on this
+// browser, so not the keeper's save. Everything else outside the sandbox is compared byte for byte.
+const DEVICE = ['ather:shimmer:loadTipLast', 'ather:shimmer:loadFruitLast']
 try {
   const p: Page = await (await br.createBrowserContext()).newPage()
   await p.setViewport({ width: 1280, height: 800 })
@@ -28,17 +31,17 @@ try {
   // ★ THE LIVE KEEPER AS ITS OWN PAGE LEFT IT, and as the next page finds it BEFORE any game code runs. The live game writes
   // its own keys as it plays and as it leaves (open.lastspot.v1, open.village.v1: the keeper's own position, not the tool),
   // so the 'before' is the moment the live page is gone, and the 'after' is document start of the page exit lands on.
-  await p.evaluateOnNewDocument((pre: string) => {
-    const snap = () => { const o: Record<string, string> = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (!k.startsWith(pre) && !k.startsWith('ph_')) o[k] = localStorage.getItem(k)! } return JSON.stringify(o) }
+  await p.evaluateOnNewDocument((pre: string, DEVICE: string[]) => {
+    const snap = () => { const o: Record<string, string> = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (!k.startsWith(pre) && !k.startsWith('ph_') && !DEVICE.includes(k)) o[k] = localStorage.getItem(k)! } return JSON.stringify(o) }
     try { if (sessionStorage.getItem('m424.exit') === '1' && sessionStorage.getItem('m424.l3') === null) sessionStorage.setItem('m424.l3', snap()) } catch { /* fine */ }
     ;(window as any).__m424arm = () => {   // on the live page, just before the jump: every write from here is recorded, and the live state kept
       const set = Storage.prototype.setItem, rm = Storage.prototype.removeItem, w: string[] = []
-      const after = (k: string) => { if (!k.startsWith(pre) && !k.startsWith('ph_') && !k.startsWith('m424.') && !k.startsWith('ather.spine-sandbox')) w.push(k); try { set.call(sessionStorage, 'm424.l0', snap()); set.call(sessionStorage, 'm424.w', JSON.stringify(w)) } catch { /* fine */ } }
+      const after = (k: string) => { if (!k.startsWith(pre) && !k.startsWith('ph_') && !DEVICE.includes(k) && !k.startsWith('m424.') && !k.startsWith('ather.spine-sandbox')) w.push(k); try { set.call(sessionStorage, 'm424.l0', snap()); set.call(sessionStorage, 'm424.w', JSON.stringify(w)) } catch { /* fine */ } }
       Storage.prototype.setItem = function (k: string, v: string) { set.call(this, k, v); if (this === localStorage) after(k) }
       Storage.prototype.removeItem = function (k: string) { rm.call(this, k); if (this === localStorage) after(k) }
       set.call(sessionStorage, 'm424.l0', snap())
     }
-  }, SBX)
+  }, SBX, DEVICE)
   // every request that LEFT the browser: a write to /api while sandboxed is the account being touched
   const wire: { url: string; method: string; sbx: boolean }[] = []
   let inSbx = false
@@ -46,7 +49,7 @@ try {
   await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
   await sleep(1500)
   const S = (fn: string) => p.evaluate((f: string) => (window as any).__spine?.[f]?.(), fn) as Promise<any>
-  const live = () => p.evaluate((pre: string) => { const o: Record<string, string> = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (!k.startsWith(pre) && !k.startsWith('ph_')) o[k] = localStorage.getItem(k)! } return o }, SBX) as Promise<Record<string, string>>
+  const live = () => p.evaluate((pre: string, DEVICE: string[]) => { const o: Record<string, string> = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (!k.startsWith(pre) && !k.startsWith('ph_') && !DEVICE.includes(k)) o[k] = localStorage.getItem(k)! } return o }, SBX, DEVICE) as Promise<Record<string, string>>
   const sbxKeys = () => p.evaluate((pre: string) => Object.keys(localStorage).filter(k => k.startsWith(pre)).length, SBX) as Promise<number>
   const diff = (a: Record<string, string>, b: Record<string, string>) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => a[k] !== b[k])
   const rec = () => p.evaluate(() => sessionStorage.getItem('ather.spine-sandbox.v1')) as Promise<string | null>
