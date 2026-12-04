@@ -1,6 +1,8 @@
 // MANA'NANA quest-engine verification — run: npx tsx src/app/manana/lib/quests.test.ts
 import { W, H, idx, gem, swapped, resolve, type Cell, type ResolveStep } from './match3'
 import { LEVELS, levelAt, isLastLevel, trackStep, goalMet, goalProgress, goalLabel, type Goal } from './quests'
+import { simRate, simLevel } from './sim'
+import { ZONES } from './zones'
 
 let seed = 424242
 const rng = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
@@ -76,6 +78,31 @@ chk('collect label reads element', goalLabel({ kind: 'collect', target: 22, colo
   const sumMatched = res.steps.reduce((a, s) => a + s.matched.length, 0)
   const sumColors = res.steps.reduce((a, s) => a + s.colorCounts.reduce((x, y) => x + y, 0), 0)
   chk('colour totals ≤ matched totals (puffs excluded)', sumColors <= sumMatched)
+}
+
+// ── M416 s7: the difficulty curve + mechanic drip (greedy bot, seeded, deterministic) ──
+{
+  const N = 160
+  const rates = LEVELS.map((lv) => simRate(lv, N).rate)
+  console.log('  bot clear %:', rates.map((r, i) => `L${i} ${Math.round(r * 100)}`).join(' · '))
+  for (let i = 0; i <= 3; i++) chk(`L${i} bot clear rate >= 0.9`, rates[i] >= 0.9, `${rates[i]}`)
+  const zoneRate = ZONES.map((z) => z.levels.reduce((a, l) => a + rates[l], 0) / z.levels.length)
+  for (let z = 1; z < zoneRate.length; z++)
+    chk(`zone ${ZONES[z].id} no easier than ${ZONES[z - 1].id}`, zoneRate[z] <= zoneRate[z - 1], `${zoneRate[z - 1].toFixed(3)} -> ${zoneRate[z].toFixed(3)}`)
+  chk('the finale is still a challenge (< 0.8)', zoneRate[zoneRate.length - 1] < 0.8, `${zoneRate[zoneRate.length - 1]}`)
+  chk('sim is deterministic', JSON.stringify(simLevel(LEVELS[5], 77)) === JSON.stringify(simLevel(LEVELS[5], 77)))
+  // drip: each zone's levels share ONE new idea, and its first level carries the how-to tip where it is new
+  const idea = (l: (typeof LEVELS)[number]) => l.goal.kind
+  chk('Moonwell teaches colour collect', ZONES[0].levels.every((l) => idea(LEVELS[l]) === 'collect' && !LEVELS[l].puffs && !LEVELS[l].collars))
+  chk('Mycelial teaches clouds', ZONES[1].levels.every((l) => idea(LEVELS[l]) === 'puffs'))
+  chk('Mana Springs teaches specials', ZONES[2].levels.every((l) => idea(LEVELS[l]) === 'bloom'))
+  chk('Spirit Meadows teaches collars', ZONES[3].levels.every((l) => idea(LEVELS[l]) === 'free'))
+  chk('no collars before Spirit Meadows', LEVELS.slice(0, ZONES[3].levels[0]).every((l) => !l.collars))
+  for (const z of ZONES.slice(0, 5)) {
+    const [first, second] = z.levels.map((l) => LEVELS[l])
+    chk(`${z.id}: first level has a tip`, !!first.tip)
+    if (second) chk(`${z.id}: second level tests (target >= first)`, second.goal.target >= first.goal.target && !second.tip)
+  }
 }
 
 console.log(`\nquests: ${ok} passed, ${bad} failed`)

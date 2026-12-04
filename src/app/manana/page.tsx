@@ -832,6 +832,7 @@ export default function MananaPage() {
               <div className="h-full rounded-full transition-all duration-300" style={{ width: `${questBarPct}%`, background: 'linear-gradient(90deg,#a4e7bb,#ffd884)' }} />
             </div>
             <div className="text-[8px] text-slate-500 mt-1 tracking-wider text-center uppercase">{goalLabel(lvl.goal)}</div>
+            {lvl.tip && <div data-level-tip className="text-[10px] text-slate-300/80 mt-1 text-center">{lvl.tip}</div>}
           </div>
         ) : (
           <div className="mb-2 sm:mb-3" data-bonus-bar title={LABELS.barName} aria-label={LABELS.barName}>
