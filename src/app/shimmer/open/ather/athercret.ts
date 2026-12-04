@@ -16,9 +16,9 @@ const KIND: Record<string, number> = { '0': AC.none, c: AC.coast, n: AC.nature, 
 export interface AthercretGrid { band: number; cell: number; x0: number; z0: number; nx: number; nz: number; data: Uint8Array; pockets: { id: string; x: number; z: number; r: number }[] }
 
 /** athercret grey (sRGB 0..255): the plan sketch's city wash, a touch warm */
-export const ATHERCRET_RGB: [number, number, number] = [150, 149, 142]
+export const ATHERCRET_RGB: [number, number, number] = [112, 112, 107]   // 12-04 s1 first edesk look: 150 washed into the day fog; darker reads as paving
 /** how far a fully paved ground goes to athercret grey (the rest keeps a hint of the land under it) */
-export const ATHERCRET_GROUND_MIX = 0.88
+export const ATHERCRET_GROUND_MIX = 0.92
 /** the map's grey opacity over the plate (minimap, fold map) */
 export const ATHERCRET_MAP_ALPHA = 0.78
 

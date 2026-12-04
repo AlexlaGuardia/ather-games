@@ -62,9 +62,9 @@ async function leg(on: boolean) {
     }
     const raf = window.requestAnimationFrame.bind(window)
     window.requestAnimationFrame = (cb: FrameRequestCallback) => raf((t) => {
-      cb(t)
-      if (s.calls) { s.frames.push({ calls: s.calls, verts: s.verts, dt: s.last ? t - s.last : 0 }); if (s.frames.length > 60) s.frames.shift() }
-      s.last = t; s.calls = 0; s.verts = 0
+      cb(t)   // the scene's one rAF callback is the one that draws; dt = time between DRAWING callbacks (the others draw nothing)
+      if (s.calls) { s.frames.push({ calls: s.calls, verts: s.verts, dt: s.last ? t - s.last : 0 }); if (s.frames.length > 60) s.frames.shift(); s.last = t }
+      s.calls = 0; s.verts = 0
     })
   })
   let fetched = 0; p.on('request', r => { if (/\/open\/wilds\/athercret-s1\.json/.test(r.url())) fetched++ })
@@ -112,7 +112,7 @@ async function leg(on: boolean) {
   } finally { await ctx.close() }
 }
 try { await leg(true); await leg(false) } finally {
-  if (maps.on != null && maps.off != null) ok(maps.on > maps.off + 0.05, `the fold map is greyer with the paving (grey share on ${(maps.on * 100).toFixed(1)}% vs off ${(maps.off * 100).toFixed(1)}%)`)
+  if (maps.on != null && maps.off != null) ok(maps.on > maps.off * 2 && maps.on > maps.off + 0.01, `the fold map is greyer with the paving (grey share on ${(maps.on * 100).toFixed(1)}% vs off ${(maps.off * 100).toFixed(1)}%)`)
   if (perf.on && perf.off) {
     const dc = perf.on.calls - perf.off.calls, dv = perf.on.verts - perf.off.verts
     console.log(`  PERF same session at P: on ${perf.on.calls} calls / ${Math.round(perf.on.verts / 1000)}k verts / ${perf.on.ms} ms · off ${perf.off.calls} / ${Math.round(perf.off.verts / 1000)}k / ${perf.off.ms} ms · delta ${dc} calls, ${Math.round(dv / 1000)}k verts`)
