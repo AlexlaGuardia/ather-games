@@ -65,7 +65,12 @@ const locks: Lock[] = []
   for (const l of st3.locks) {
     // ★ Awakened is keyed by BRANCH, not by a second element — a stage-3 form is one of four
     // branches off a stage-2 form, so `<species>:<element>:<branch>` is the whole coordinate.
-    locks.push({ key: `${speciesOf(l.spirit)}:${l.element}:${l.branch}`, name: l.name, src: join(ATHERNYX, 'assets/stage3', l.file) })
+    // ★ A form LOCKED AS A 3D MODEL (M244 on) has no painted file: its ledger `file` reads
+    // `ather-games public/open/spirits/<x>-rigged.glb (+ <x>-icon.png)`, and the icon named there
+    // is the locked flat art. Joining that string onto assets/stage3 made the whole run refuse.
+    const model = /^ather-games (public\/\S+?)-rigged\.glb \(\+ (\S+-icon\.png)\)$/.exec(l.file)
+    const src = model ? join(process.cwd(), dirname(model[1]), model[2]) : join(ATHERNYX, 'assets/stage3', l.file)
+    locks.push({ key: `${speciesOf(l.spirit)}:${l.element}:${l.branch}`, name: l.name, src })
   }
 }
 
