@@ -107,6 +107,11 @@ import { buildCavern, caveRoomAt, type Cavern } from '../cavern'
 import { CavernView } from '../cavern-view'
 import { GROUND, useGroundMaterial, cycleLook, LookChip, setGroundPaint } from '../ather/ground-look'
 import { GunRange, useGunHud, rangeHolds, rangeFov, rangeLookScale, rangeAds, rangeGun, AIM_CODE } from '../gun-range'
+import { OpenHands, type OpenHandsApi } from '../shared/open-hands'   // BETA M420: the Ather walker's hands, on the continent (spine)
+import { FpGun, type FpGunApi } from '../shared/fp-gun'
+import { HeldItem } from '../ather/held-item'
+import { RANGE_GUNS } from '../shared/gunplay'
+import { fpRigView } from './fp-rig'
 import { footWorld, tickFoot, exitSpot, canEnter, stepOut, EXIT_MAX_SPEED } from '../on-foot'
 import { eyeY, WALK_SPEED, SPEED_CAP, type LocoState } from '../shared/locomotion'
 import { DarterModel, DriftFx, RoadPosts, SpeedStreaks, SpeedBlur, chaseShape, speedRumble } from '../darter-view'
@@ -875,7 +880,7 @@ const hudDir = new THREE.Vector3()   // M402 s2: the view's heading for the HUD 
 const FOOT_FOV = 75, FOOT_FOV_KICK = 8, SENS = 0.0022, SEAT_GLIDE = 0.38
 
 interface DriverCtl { /** M80: another E target holds the key right now (a ferry while driving, the yard / a deed on foot): E leaves the car alone */ eTaken?: () => boolean; tp?: (x: number, z: number, yaw: number) => void; car?: () => { x: number; y: number; z: number; yaw: number; speed: number; foot: boolean } }
-function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus, zoneBoxes, landing }: { /** M336 s2: the published Travelers Station piece's landing spot (null = Rune Hold's square, as before) */ landing?: { x: number; z: number; yaw: number } | null; zoneBoxes?: readonly Box[]; talkFocus?: React.MutableRefObject<{ x: number; y: number; z: number } | null>; castFx: { surge: React.MutableRefObject<{ until: number; mult: number }>; impulse: React.MutableRefObject<CastSpec | null>; gateStep: (lc: Parameters<ReturnType<typeof useCasts>['gateStep']>[0], yaw: number, dt: number, groundAt: (x: number, z: number) => number) => void }; track: React.MutableRefObject<Track>; R: Region; cave: Cavern | null; onHud: (h: RideHud) => void; focus: React.MutableRefObject<THREE.Vector3>; tuneRef: React.MutableRefObject<CourserTune>; ctl: React.MutableRefObject<DriverCtl> }) {
+function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus, zoneBoxes, landing, fp }: { /** BETA M420: the first-person hands + held gun (null = none: off the spine) */ fp?: FpRig | null; /** M336 s2: the published Travelers Station piece's landing spot (null = Rune Hold's square, as before) */ landing?: { x: number; z: number; yaw: number } | null; zoneBoxes?: readonly Box[]; talkFocus?: React.MutableRefObject<{ x: number; y: number; z: number } | null>; castFx: { surge: React.MutableRefObject<{ until: number; mult: number }>; impulse: React.MutableRefObject<CastSpec | null>; gateStep: (lc: Parameters<ReturnType<typeof useCasts>['gateStep']>[0], yaw: number, dt: number, groundAt: (x: number, z: number) => number) => void }; track: React.MutableRefObject<Track>; R: Region; cave: Cavern | null; onHud: (h: RideHud) => void; focus: React.MutableRefObject<THREE.Vector3>; tuneRef: React.MutableRefObject<CourserTune>; ctl: React.MutableRefObject<DriverCtl> }) {
   const { camera, gl } = useThree()
   // M49 s5: the courser's ground = the region's, raised where a shipyard plot stands (its floor + ramps: foot-extras.ts)
   const cg = (x: number, z: number, y?: number) => Math.max(R.groundAt(x, z, y), extraCarGround(x, z))
@@ -1290,6 +1295,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     const ads = onFoot ? rangeFov(stv.fov) : null
     if (ads !== null) { if (Math.abs(cam.fov - ads) > 0.01) { cam.fov = ads; cam.updateProjectionMatrix() } }
     else if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * (1 - Math.exp(-frameDt * 5)); cam.updateProjectionMatrix() }
+    if (fp) stepFpRig(fp, onFoot ? loco.current : null, frameDt)   // BETA M420: posed against THIS frame's camera (placed above)
 
     // the map's "you": every frame, so the minimap turns with you rather than at the HUD's 8 Hz
     if (onFoot && loco.current) { track.current.x = loco.current.px; track.current.z = loco.current.pz; track.current.yaw = view.current.yaw }
@@ -1363,6 +1369,20 @@ const TOWNS = ['ashfeld', 'millbrook', 'rune-hold', 'passage']
 const ROAD_FACTOR = 1.3
 /** the page's stance, read by Driver's frame (stowed = quicker on foot) */
 const continentStance: { current: Stance } = { current: STOWED }
+
+// ── BETA M420 (Alex 12-04 spine walk: "the keeper has no hands"): THE ATHER WALKER'S HANDS, ON THE CONTINENT ──
+// Reuse, not a rebuild: the same OpenHands (two mitts, the held item floated over the right) and FpGun (a drawn gun in
+// both mitts) the Ather page mounts, stepped the way it steps them: from the frame loop AFTER the camera is placed.
+// Hidden at the wheel, with a gun drawn (FpGun draws its own mitts) and while a shop rack gun is in hand (gun-range.tsx).
+// On the continent nothing is shot yet, so the gun only rides: no aim, no recoil, no reload.
+type FpRig = { hands: React.MutableRefObject<OpenHandsApi | null>; gun: React.MutableRefObject<FpGunApi | null> }
+function stepFpRig(fp: FpRig, lc: LocoState | null, dt: number) {
+  const now = performance.now(), st = continentStance.current, v = fpRigView(st, heldOf(st, getInv()), !!lc, rangeHolds())
+  const speed = lc ? Math.hypot(lc.hvx, lc.hvz) : 0, airborne = !!lc?.airborne
+  fp.hands.current?.step({ now, speed, airborne, hidden: v.hidden, castAt: -Infinity, working: false, holding: v.holding }, dt)
+  const gun = v.gunId ? RANGE_GUNS.find(g => g.id === v.gunId) ?? null : null
+  fp.gun.current?.step({ gun, aiming: false, speed, firedAt: -Infinity, reloading: false, now }, dt)
+}
 const FERRY_FARE = 8
 // the Veradyn crossing is a RINNING BOAT (transportation.md: short coastal or island hops), ~2 km against a river's
 // width, so it costs more; everything else on the network is a Shellback ferry
@@ -1881,6 +1901,10 @@ function ContinentRideGame() {
   // a rack gun is in hand (gun-range.tsx) and E reloads it, so the stance stands aside while you hold one.
   const [stance, setStance] = useState<Stance>(STOWED)
   continentStance.current = stance
+  // BETA M420: the hands + held gun, behind the spine flag for now (the row's look call); off it the continent is as before
+  const fpHands = useRef<OpenHandsApi | null>(null), fpGun = useRef<FpGunApi | null>(null)
+  const fpRig = useMemo<FpRig>(() => ({ hands: fpHands, gun: fpGun }), [])
+  const fpOn = !!spine
   useEffect(() => { setStance(st => settle(st, inv)) }, [inv])
   const slot = litSlot(stance, inv)
   const setSlot = (i: number) => setStance(st => selectSlot(st, i, getInv()))
@@ -1982,7 +2006,9 @@ function ContinentRideGame() {
           <Posts R={R} />
           <Roadside R={R} />
           <Trees R={R} focus={focus} keepOut={nyxKeepOut} />
-          <Driver castFx={casts} R={R} cave={cave} onHud={setHud} focus={focus} tuneRef={tuneRef} ctl={ctl} track={track} talkFocus={talkFocus} zoneBoxes={driverBoxes} landing={stationLand} />
+          <Driver castFx={casts} R={R} cave={cave} onHud={setHud} focus={focus} tuneRef={tuneRef} ctl={ctl} track={track} talkFocus={talkFocus} zoneBoxes={driverBoxes} landing={stationLand} fp={fpOn ? fpRig : null} />
+          {fpOn && <OpenHands ref={fpHands} held={<HeldItem id={hud.foot && stance.kind === 'item' ? heldOf(stance, inv) : null} />} />}
+          {fpOn && <FpGun ref={fpGun} />}
           {talk && talkNode && <TalkBubble at={[talk.at.x, talk.at.y, talk.at.z]} name={talk.name} line={talkNode.line} scene={(talkNode as { scene?: string }).scene} />}
           <GateRings gate={casts.gate} />
         </Canvas>
