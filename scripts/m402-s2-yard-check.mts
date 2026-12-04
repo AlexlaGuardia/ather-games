@@ -85,13 +85,16 @@ try {
   const at = await p.evaluate(() => (window as any).__mailbox.at()) as { x: number; z: number; y: number; stand: { x: number; z: number; yaw: number } }
   const box = () => p.evaluate(() => ((window as any).__mail?.box() ?? []).map((m: any) => m.mid)) as Promise<string[]>
   ok((await box()).length === 0, 'before the yard: the mailbox is empty')
-  await tp(at.stand.x, at.stand.z, at.stand.yaw, -0.3)
-  ok(await poll(async () => (await S())?.arrived === true, 20000), 'T5: walking into the yard arrives (spine.arrived)')
+  // the yard is far from Rune Hold: the ground there streams in after the jump, so stand again until the walker is on the yard floor
+  const standAt = async (x: number, z: number, yaw: number, until: () => Promise<boolean>, ms = 60000) => { const t0 = Date.now()
+    while (Date.now() - t0 < ms) { await tp(x, z, yaw, -0.3); if (await poll(until, 8000)) return true } return false }
+  ok(await standAt(at.stand.x, at.stand.z, at.stand.yaw, async () => (await S())?.arrived === true), 'T5: walking into the yard arrives (spine.arrived)')
+  if (!(await S())?.arrived) console.log('  diag foot:', JSON.stringify(await p.evaluate(() => (window as any).__drive.foot?.())), 'box', JSON.stringify(at))
   ok(await poll(async () => /Nobody home\. He comes and goes\./.test(await text()), 8000), 'T5: "Nobody home. He comes and goes."')
   await sleep(1500); await shot('a-yard-arrive.png')
   ok(JSON.stringify(await box()) === '["spine:kael-rifle","spine:courser-keys","spine:kael-note"]', `the mailbox has 3: ${JSON.stringify(await box())}`)
   ok((await T()) === 'mailbox' && /Look around the yard\./.test(await text()), `marker on the mailbox, quest "Look around the yard." (${await T()})`)
-  ok(await poll(async () => p.evaluate(() => (window as any).__mailbox.reach() === true), 20000), 'in reach of the box')
+  ok(await standAt(at.stand.x, at.stand.z, at.stand.yaw, () => p.evaluate(() => (window as any).__mailbox.reach() === true), 30000), 'in reach of the box')
   ok(/Mailbox\. Something's in it\./.test(await text()), 'T6 prompt: "Mailbox. Something\'s in it."')
   await p.keyboard.press('KeyE')
   ok(await poll(async () => p.evaluate(() => document.querySelectorAll('[data-panel="mailbox"] [data-mail]').length === 3), 15000), 'E opens the mailbox: 3 entries listed')
@@ -115,8 +118,7 @@ try {
   const b2 = await p.evaluate(() => (window as any).__tutBeat?.())
   ok(b2?.beat === 'spine:ship', `the '!' + trail points at the ship (${b2?.beat})`)
   const st = await p.evaluate(() => (window as any).__spineYard.stand())
-  await tp(st.x, st.z, 0, -0.3)
-  ok(await poll(async () => (await p.evaluate(() => (window as any).__spineYard.at().ship)) === true, 20000), 'at the outlined ship: in reach')
+  ok(await standAt(st.x, st.z, 0, async () => (await p.evaluate(() => (window as any).__spineYard.at().ship)) === true, 30000), 'at the outlined ship: in reach')
   await sleep(1500); await shot('d-ship-outlined.png')
   await p.keyboard.press('KeyE')
   ok(await poll(async () => (await S())?.act === 3, 8000), 'E at the ship (T8) -> act 3')
