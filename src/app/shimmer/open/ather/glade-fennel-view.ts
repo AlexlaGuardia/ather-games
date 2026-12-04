@@ -10,8 +10,9 @@ import { resetIndex } from '../../engine/day-cycle'
 import { MOGLIN_HEIGHT } from '../shared/moglin-model'
 import { loadTut, saveTut } from './glade-tutorial'
 import { fennelStart, fennelNode, type FennelCursor } from './glade-fennel-talk'
-import { currentQuest, gladeStartQuest } from './use-rinquest'
-import { hasStick } from './rinquest'
+import { currentQuest, gladeStartQuest, firstCatch, gladeTakeCatch } from './use-rinquest'
+import { hasStick, currentStep } from './rinquest'
+import { spineFlagOn } from '../shared/spine-store'   // M404 s1
 import { gladeFolkDrawn } from './glade-cluster-view'
 import { GLADE_ID } from './moonwell-glade'
 
@@ -30,13 +31,18 @@ export function useGladeFennel(c: FennelCursor | null, setC: (c: FennelCursor | 
       setInv(r.inv); hudSay(`Bait ×${n} · in your bag`, 'item'); return true
     },
     folk,
+    hasCatch: () => !!firstCatch(getInv()),
+    takeCatch: () => { gladeTakeCatch() },
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [c])
   const at = c ? gladeFolkDrawn.find(f => f.id === FENNEL_FOLK_ID) ?? null : null
   const head = at ? { x: at.x, y: ground(at.x, at.z) + MOGLIN_HEIGHT, z: at.z } : null
   /** E on Fennel in the Glade: her own talk, or (before Greg sends a live keeper) her ordinary Moglin talk */
   const open = () => {
-    const n = fennelStart(loadTut(), hasStick(currentQuest()), today())
+    const q = currentQuest(), spine = spineFlagOn()
+    // M404 s1 (flag): with Yarrow's worn stick in hand and the quest at its catch step, Fennel's talk is Your First Catch (12-03l Step C)
+    if (spine && q.stick && currentStep(q)?.id === 'catch') { setC({ mode: 'catch', stick: true, full: false, day: today(), i: 0, home: false, spine }); return }
+    const n = { ...fennelStart(loadTut(), hasStick(q), today()), ...(spine ? { spine } : {}) }
     if (n.mode === 'folk') folk(); else setC(n)
   }
   return { node, head, open }

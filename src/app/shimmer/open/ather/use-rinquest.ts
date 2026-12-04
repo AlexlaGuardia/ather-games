@@ -22,6 +22,8 @@ import { fennelBye } from './glade-fennel-talk'   // lark bye.fennel
 import { loadTut, fennelInGlade } from './glade-tutorial'
 import { morelPing } from '../shared/morel-ping'   // BETA M33 S3: Fennel calls through the gem
 import { MOREL_PING } from '../shared/morel-lines'
+import { spineFlagOn } from '../shared/spine-store'   // M404 s1: the shed-scale quest is retired under the flag
+import { firstCatchEntry, padLine, shedScaleQuestOn, yarrowHandsStick } from './glade-teach-pads'
 
 let q: RinQuest | null = null
 const get = () => (q ??= loadQuest())
@@ -49,7 +51,7 @@ export function questEvent(ev: QuestEvent): boolean {
   put(r.q)
   const d = currentStep(before)?.do
   if (r.granted) hudSay(RINQUEST_LINES.got, 'info')
-  else if (r.q.state === 'done') hudSay(RINQUEST_LINES.done, 'info')
+  else if (r.q.state === 'done') hudSay(spineFlagOn() ? padLine('rinstick.log.done') : RINQUEST_LINES.done, 'info')
   else if (d?.kind === 'wait') hudSay(RINQUEST_LINES.surfaced, 'info')
   else if (d?.kind === 'pickup') hudSay(RINQUEST_LINES.picked, 'item')
   return true
@@ -82,8 +84,17 @@ export function fennelTalk(quest: RinQuest, page: number, inv: Inv, acts: { goto
   return { line: 'Back to the kitchen with me. Feed those spirits!', options: [bye] }
 }
 
+/** M404 s1: the Rinn pad's first use, Yarrow hands over her worn rinstick (12-03k/l). True = handed now (toast said). */
+export function yarrowGiveStick(): boolean {
+  const r = yarrowHandsStick(get()); if (!r.handed) return false
+  put(r.q); hudSay(padLine('rinstick.t1.toast'), 'item', 5); return true
+}
+/** M404 s1: Fennel in the Glade takes the first catch (the quest's catch step) */
+export const gladeTakeCatch = () => questEvent({ kind: 'talk', who: 'fennel', hasCatch: true })
+
 /** M68 s3b: Fennel's gift .3 in the Glade (glade-fennel-talk.ts) starts the quest at the Moonwell wait. */
 export function gladeStartQuest(): void {
+  if (!shedScaleQuestOn(spineFlagOn())) return   // M404 s1: retired under the flag (Yarrow hands the worn stick instead)
   const before = get(), n = startAtGlade(before)
   if (n !== before) put(n)
 }
@@ -95,11 +106,15 @@ export function useRinQuest() {
     const g = window as unknown as { __rinquest?: Record<string, unknown> }
     g.__rinquest = { quest: () => get(), journal: () => getJournal().entries.map(e => ({ id: e.id, title: e.title, struck: !!e.struck })), said: () => linesAt().map(l => l.text), moonwell: () => MOONWELL }
   }, [])
-  useEffect(() => { postEntries('rinquest', questEntries(quest, MOONWELL, fennelSpot(currentWorks()))) }, [quest])
+  useEffect(() => {
+    if (spineFlagOn()) { const e = firstCatchEntry(quest); postEntries('rinquest', e ? [{ id: 'rinquest', hand: 'keeper', title: e.title, note: e.note, where: null, ...(e.struck ? { struck: true } : {}) }] : []); return }   // M404 s1: Your First Catch (12-03l)
+    postEntries('rinquest', questEntries(quest, MOONWELL, fennelSpot(currentWorks())))
+  }, [quest])
   useEffect(() => {
     if (quest.state !== 'none') return
     const tick = () => {
       const shop = currentWorks().rooms.some(r => r.kind === 'rinnshop' && raised(r))
+      if (!shedScaleQuestOn(spineFlagOn())) return   // M404 s1: no Rinnshop-starts-the-quest under the flag
       if (fennelInGlade(loadTut())) return   // M68 s3b: a tutorial keeper's quest starts at Fennel in the Glade, not at the Rinnshop
       const n = onShop(get(), shop)
       if (n !== get()) { put(n); hudSay(RINQUEST_LINES.started, 'info'); morelPing('rinquest', MOREL_PING.fennel_rinstick, FENNEL_NAME, true) }   // intro: her first call IS how you meet her (pending hub/Alex)   // the first Rinnshop: Fennel calls (her meeting's marker lights)

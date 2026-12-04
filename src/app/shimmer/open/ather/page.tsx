@@ -253,7 +253,11 @@ import { PadBridge, usePadKind, usePadGlyph, padPrompt } from '../shared/pad-bri
 import { BoopLayer } from './boop-layer'   // M232
 import { useMenuLock } from '../shared/menu-lock'
 import { BirthGate, useBirthGateUp, BORN_EVENT } from '../birth-gate'
-import { spineEntry } from '../shared/spine-store'   // BETA M402 s1
+import { spineEntry, spineFlagOn } from '../shared/spine-store'   // BETA M402 s1
+import { teachPadSpots, type PadId, type PadSpot } from './glade-teach-pads'   // BETA M404 s1: the Glade pads (?spine=1)
+import { GladeTeachPads, GladePadPanel, gpadPrompt } from './glade-teach-pads-view'
+import { gladePeople } from './glade-cluster'
+import { isRoom } from '../../world/builder-props'
 import { MorelBubble } from '../shared/morel-bubble'   // BETA M33: the glove's gem speaks (ammo)
 import { markMet } from '../shared/met'
 import { morelAtNode, useMorelHints } from '../shared/morel-hints'   // BETA M33 S2: stuck hints on the errand
@@ -333,9 +337,9 @@ type Spawn = { x: number; z: number; yaw: number }
 /** the Wilds' safe ground round the arrival: where the Glade's green stood until M67 s1b-2 (30.75 m north of Greg's waymark) */
 const WILDS_SAFE = { x: GREG_WAYMARK.x, z: GREG_WAYMARK.z - 30.75, r: 50 }
 const gregAt = gregSpot()   // at load only (gregLive's first frame); M153 s1c-1: anything later asks gregSpot(). BETA M30 part 2: where Gregory sits (Moonwell Glade); the plot keeps only its old anchor numbers (plot.ts GREG)
-type Panel = null | { kind: 'smash' } | { kind: 'dash' } | { kind: 'clash'; tier: ClashLevel; tent: number } | { kind: 'map'; view: 'ather' | 'athernyx'; travel: boolean } | { kind: 'greg' } | { kind: 'talk'; step: number } | { kind: 'pack'; tab: PackTab } | { kind: 'cluster' } | { kind: 'work'; near: WorkNear } | { kind: 'folk'; s: Settlement } | { kind: 'fennel'; page: number } | { kind: 'brew'; station: AlcStation } | { kind: 'friend'; c: FriendCursor } | { kind: 'gfennel'; c: FennelCursor } | { kind: 'idlemog'; c: { id: string; screen: IdleScreen } } | { kind: 'spirit'; c: SpiritTalkState } | { kind: 'shop'; id: string } | { kind: 'settler'; c: SettlerCursor | AngelicaCursor } | { kind: 'adesk' } | { kind: 'chordstone' } | { kind: 'hall'; i: number } | { kind: 'exchange'; tab: 'offers' | 'search' | 'mine' } | { kind: 'nodeask'; node: 'tree' | 'crystal'; id: string; name: string }
+type Panel = null | { kind: 'smash' } | { kind: 'dash' } | { kind: 'clash'; tier: ClashLevel; tent: number } | { kind: 'map'; view: 'ather' | 'athernyx'; travel: boolean } | { kind: 'greg' } | { kind: 'talk'; step: number } | { kind: 'pack'; tab: PackTab } | { kind: 'cluster' } | { kind: 'work'; near: WorkNear } | { kind: 'folk'; s: Settlement } | { kind: 'fennel'; page: number } | { kind: 'brew'; station: AlcStation } | { kind: 'friend'; c: FriendCursor } | { kind: 'gfennel'; c: FennelCursor } | { kind: 'idlemog'; c: { id: string; screen: IdleScreen } } | { kind: 'spirit'; c: SpiritTalkState } | { kind: 'shop'; id: string } | { kind: 'settler'; c: SettlerCursor | AngelicaCursor } | { kind: 'adesk' } | { kind: 'chordstone' } | { kind: 'hall'; i: number } | { kind: 'exchange'; tab: 'offers' | 'search' | 'mine' } | { kind: 'nodeask'; node: 'tree' | 'crystal'; id: string; name: string } | { kind: 'gpad'; pad: PadId }
   | { kind: 'seedpick'; bag: SeedSpot[] }   // M282 s3: Greg's seed bag, the pick panel
-type Near = null | { kind: 'gate' } | { kind: 'greg' } | { kind: 'friend'; f: GardenFriend } | { kind: 'fennel' } | { kind: 'gfennel' } | { kind: 'idlemog'; id: string; name: string } | { kind: 'anemonyx' } | { kind: 'work'; near: WorkNear } | { kind: 'waymark'; w: Waymark; own: boolean } | { kind: 'folk'; s: Settlement; id?: string } | { kind: 'spirit'; id: string; name: string } | { kind: 'zone'; u: ZoneUse } | { kind: 'forage'; s: ForageSpot } | { kind: 'settler'; id: SettlerId; name: string } | { kind: 'adesk' } | { kind: 'chordstone' }
+type Near = null | { kind: 'gate' } | { kind: 'greg' } | { kind: 'friend'; f: GardenFriend } | { kind: 'fennel' } | { kind: 'gfennel' } | { kind: 'idlemog'; id: string; name: string } | { kind: 'anemonyx' } | { kind: 'work'; near: WorkNear } | { kind: 'waymark'; w: Waymark; own: boolean } | { kind: 'folk'; s: Settlement; id?: string } | { kind: 'spirit'; id: string; name: string } | { kind: 'zone'; u: ZoneUse } | { kind: 'forage'; s: ForageSpot } | { kind: 'settler'; id: SettlerId; name: string } | { kind: 'adesk' } | { kind: 'chordstone' } | { kind: 'gpad'; pad: PadId }
 
 // ★ held until the save owner is known (shared/owner-ready.tsx: the 11-18 'rooms vanished on refresh' fix)
 /** M61: a mate's island alone on the Green (the frame nobody is linked into) */
@@ -601,7 +605,10 @@ function AtherSliceGame() {
   const gladeLand = useMemo(() => gladeLayerGround(gladeLayer.edits), [gladeLayer]), gladeZoneGround = useMemo(() => padGround(gladeLayer.props, gladeLand), [gladeLayer, gladeLand])   // M153 s1c-2: the land; what stands also stands on a moved house's pad
   const gladeMeshLift = useMemo(() => gladeLift(gladeLayer.edits), [gladeLayer])
   const gladeParts = useMemo(() => zoneParts(gladeLayer.zones ?? [], gladeLand), [gladeLayer, gladeLand])   // M84 s3
-  const gladeScenery = useMemo(() => sceneryPlaced(gladeLayer.props ?? [], gladeZoneGround, gladeLand, gladeWaterAt(gladeLayer)), [gladeLayer, gladeZoneGround, gladeLand])   // M153 s1a
+  const gladePadsOn = zone.kind === 'glade' && spineFlagOn()   // BETA M404 s1: the flag hides the old Glade rooms (never deleted from the layer) and sets a pad beside each teaching Moglin
+  const gladePadSpots = useMemo<PadSpot[]>(() => gladePadsOn ? teachPadSpots(gladePeople()) : [], [gladePadsOn, gladeLayer])
+  const gladePadsRef = useRef<PadSpot[]>([]); gladePadsRef.current = gladePadSpots
+  const gladeScenery = useMemo(() => sceneryPlaced((gladeLayer.props ?? []).filter(p => !gladePadsOn || !isRoom(p)), gladeZoneGround, gladeLand, gladeWaterAt(gladeLayer)), [gladeLayer, gladeZoneGround, gladeLand, gladePadsOn])   // M153 s1a
   const gladeForage = useMemo(() => placedSpots(gladeScenery, 'g'), [gladeScenery])   // M241: the Glade's placed moonberry bush(es)
   const gladeOwnNodes = useMemo(() => gladeNodes(gladeLayer.props ?? [], gladeZoneGround), [gladeLayer, gladeZoneGround]), gladeDecor = useMemo(() => gladeScenery.filter(p => !isNode(p)), [gladeScenery])   // M153 s1b
   // M114 s2: each tagged zone's ONE E point (zone-tags.ts: front edge; locked / shop panel / home label + talk / supplier line)
@@ -1370,6 +1377,7 @@ function AtherSliceGame() {
       const gl = gregLive.current
       if (!tourRef.current) cands.push(cap(gl.x, gl.z, 0.45, 1.8, { kind: 'greg' }))
       for (const k of gladeFriendsAt()) cands.push(cap(k.x, k.z, 0.45, 1.8, { kind: 'friend', f: k.id }))   // M68 s3a
+      for (const p of gladePadsRef.current) cands.push(cap(p.x, p.z, 0.9, 1.3, { kind: 'gpad', pad: p.pad }))   // M404 s1
       if (tourRef.current && !tourRef.current.talk && Math.hypot(gl.x - lc.px, gl.z - lc.pz) > 30) setTour(null)   // M32: walked off = the tour is skipped
       for (const f of gladeFolkDrawn) cands.push(cap(f.x, f.z, 0.4, MOGLIN_HEIGHT + 0.1, f.id === FENNEL_FOLK_ID ? { kind: 'gfennel' } : { kind: 'folk', s: GLADE, id: f.id }))   // M68 s3b
       for (const s of forageRef.current) if (Math.abs(s.x - lc.px) < 6 && Math.abs(s.z - lc.pz) < 6 && !foragePicked(getPicks(), s.id, Date.now())) cands.push(cap(s.x, s.z, 0.55, 1.1, { kind: 'forage', s }))   // M241
@@ -1423,6 +1431,7 @@ function AtherSliceGame() {
         : n?.kind === 'chordstone' ? 'E · the Chordstone'   // M188 s2
         : n?.kind === 'greg' ? 'E · Gregory (buy ground)'
         : n?.kind === 'gfennel' ? moglinPrompt('fennel') : n?.kind === 'fennel' ? 'E · Fennel'
+        : n?.kind === 'gpad' ? gpadPrompt(n.pad)   // M404 s1
         : n?.kind === 'spirit' && handFeedOf(heldRef.current, n) ? DISH_UI.handFeed(itemDef(heldRef.current!).name)   // M240: a dish in hand feeds her
         : n?.kind === 'idlemog' || n?.kind === 'spirit' || n?.kind === 'settler' ? `E · ${n.name}`
         : n?.kind === 'friend' ? `E · ${FRIEND_NAME[n.f]}`
@@ -2382,6 +2391,7 @@ function AtherSliceGame() {
         else if (n.kind === 'friend') openFriend(n.f)
         else if (n.kind === 'fennel') setPanel({ kind: 'fennel', page: 0 })
         else if (n.kind === 'gfennel') gFennel.open()   // M68 s3b
+        else if (n.kind === 'gpad') setPanel({ kind: 'gpad', pad: n.pad })   // M404 s1
         else if (n.kind === 'settler') openSettler(n.id)   // M70 s1
         else if (n.kind === 'adesk') setPanel({ kind: 'adesk' })   // M70 s3
         else if (n.kind === 'chordstone') setPanel({ kind: 'chordstone' })   // M188 s2
@@ -2488,6 +2498,7 @@ function AtherSliceGame() {
         {zone.kind === 'plot' && <AnemonyxIfHere clock={clock} />}
         {zone.kind === 'plot' && <WorkshopScene pose={poseRef} owned={owned} stowed={stowedNow} />}
         {zone.kind === 'plot' && <ClusterScene frame={cl.frame} />}
+        {zone.kind === 'glade' && gladePadSpots.length > 0 && <GladeTeachPads pads={gladePadSpots} ground={ground} />}   {/* M404 s1 */}
         {zone.kind === 'glade' && <><PlotScene owned={GLADE_OWNED} pages={0} linked lift={gladeMeshLift} gate={false} /><ClusterScene frame={gladeFrame(gladeLayer)} lift={gladeMeshLift} /><GladeCluster ground={ground} blocked={momoBlocked} marker={gregMark} /><GladeWater layer={gladeLayer} /><ZonePartsView parts={gladeParts} /><SceneryView items={gladeDecor} /></>}   {/* M67 s1a */}
         {zone.kind === 'glade' && <><GladeNodesView nodes={gladeOwnNodes} focus={poseRef} /><ForestryFX ww={gladeOwnNodes} aim={aimRef} fx={fxRef} ground={ground} /><ChannelFocus focus={focusRef} /><GatherTether ref={tetherRef} /><ProspectingFX ww={gladeOwnNodes} aim={cAimRef} fx={cFxRef} ground={ground} mineable={c => mineCheck(c.kind, c.id).ok} /><GroundLoot place="glade" keeper={lootKeeper} ground={ground} can={lootCan} /></>}   {/* M153 s1b */}
         {!!mpZone && <RemoteKeepers peers={mp.peers} me={() => poseRef.current} ground={ground} />}
@@ -2625,6 +2636,7 @@ function AtherSliceGame() {
       {panel?.kind === 'shop' && <ShopPanel id={panel.id} ledger={ledger} setLedger={setLedger} onClose={() => setPanel(null)} isTouch={isTouch} />}   {/* M114 s2: a Shop zone */}
       {panel?.kind === 'brew' && <BrewingPanel station={panel.station} onClose={() => setPanel(null)} />}
       {panel?.kind === 'chordstone' && <ChordstonePanel cluster={cl} onClose={() => setPanel(null)} />}   {/* M188 s2 */}
+      {panel?.kind === 'gpad' && <GladePadPanel pad={panel.pad} onClose={() => setPanel(null)} />}   {/* M404 s1 */}
       {panel?.kind === 'nodeask' && (() => { const a = panel; return (   /* M352 s1b: a red node asks first (lark 12-01b) */
         <HearthFrame maxWidth={420} onClose={() => setPanel(null)} fixed dataPanel="nodeask">
           <p data-node-ask style={{ margin: '4px 0 14px', lineHeight: 1.45 }}>{nodeAskLine(`the ${a.name}`)}</p>

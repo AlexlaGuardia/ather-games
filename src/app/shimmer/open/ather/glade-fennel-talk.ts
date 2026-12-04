@@ -14,17 +14,21 @@
 import type { TalkNode } from '../shared/npc-talk'
 import { ANSWERS } from './greg-talk'
 import { line } from './glade-tutorial-lines'
+import { catchTalk } from './glade-teach-pads'
 import { firstStepsOn, gift, hearFriend, claimJar, jarFull, stopDone, TOUR, type Tut } from './glade-tutorial'
 
 export const FENNEL_THANKS = "Thanks. I'll bring something good back."   // SIGNED (Alex, athernyx ef704e7) batch item 3
 export const FENNEL_MORE = 'How are you, Fennel?'   // SIGNED (Alex, athernyx ef704e7) batch item 3
 export const fennelBye = 'Save me a seat, Fennel.'  // lark bye.fennel, SIGNED by Alex (athernyx 7a25a8e) (the Rinnshop talk uses it too)
 
-export type FennelMode = 'folk' | 'first' | 'jar'
+export type FennelMode = 'folk' | 'first' | 'jar' | 'catch'   // M404 s1: 'catch' = 12-03l Step C under the spine flag (glade-teach-pads catchTalk)
 /** `stick` and `full` are read at open, with the mode: what the talk walks never changes under the bubble. */
 export interface FennelCursor { mode: FennelMode; stick: boolean; full: boolean; day: number; i: number
   /** M155: she is the tour's last stop (decided at open): she sends the keeper back to Greg */
-  home: boolean }
+  home: boolean
+  /** BETA M404 s1: the spine flag (read at open): Fennel's first-rinstick gift .1-.3 and done .1 are RETIRED (lark 12-03k / 12-03l,
+   *  the shed-scale quest is gone; Yarrow hands the worn stick at the Rinn pad, glade-teach-pads.ts). Absent = the live tutorial. */
+  spine?: boolean }
 
 export function fennelStart(t: Tut, stick: boolean, day: number): FennelCursor {
   const mode: FennelMode = t.live && !t.greg.wilds ? 'folk' : t.live && !t.heard.includes('fennel') ? 'first' : 'jar'
@@ -33,7 +37,7 @@ export function fennelStart(t: Tut, stick: boolean, day: number): FennelCursor {
 /** The line ids the talk walks ('folk' walks none: the caller opens her Moglin talk). */
 export function fennelScript(c: FennelCursor): string[] {
   if (c.mode === 'first') return ['fennel.b1.greet.1', 'fennel.b1.greet.2', 'fennel.b1.room.1',
-    ...(c.stick ? ['fennel.b1.done.1'] : ['fennel.b1.gift.1', 'fennel.b1.gift.2', 'fennel.b1.gift.3']),
+    ...(c.spine ? [] : c.stick ? ['fennel.b1.done.1'] : ['fennel.b1.gift.1', 'fennel.b1.gift.2', 'fennel.b1.gift.3']),
     'fennel.b1.gift.4', 'fennel.b1.gift.5', ...(c.home ? ['fennel.b1.point.1'] : [])]
   if (c.mode === 'jar') return [c.full ? 'fennel.bait.ready' : 'fennel.bait.empty']
   return []
@@ -53,10 +57,14 @@ export interface FennelActs {
   giveBait: (n: number) => boolean
   /** open her ordinary Moglin talk */
   folk: () => void
+  /** M404 s1 ('catch' mode): does the bag hold a catch, and hand it over (the first-rinstick quest's catch step closes) */
+  hasCatch?: () => boolean
+  takeCatch?: () => void
 }
 
 export function fennelNode(t: Tut, c: FennelCursor, act: FennelActs): TalkNode {
   const s = fennelScript(c), k = Math.max(0, Math.min(c.i, s.length - 1))
+  if (c.mode === 'catch') return catchTalk(c.i, !!act.hasCatch?.(), { goto: i => act.go(i), close: () => act.go(null), take: () => act.takeCatch?.() }, { more: ANSWERS.more, bye: fennelBye })
   if (c.mode === 'jar') {
     if (c.full) return { line: line(s[0]), options: [{ label: FENNEL_THANKS, pick: () => { if (takeJar(t, c, act)) act.go(null) } }, { label: FENNEL_MORE, pick: act.folk }] }
     return { line: line(s[0]), options: [{ label: FENNEL_MORE, pick: act.folk }, { label: fennelBye, pick: () => act.go(null) }] }

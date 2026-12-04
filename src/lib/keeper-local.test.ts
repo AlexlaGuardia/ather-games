@@ -421,7 +421,7 @@ const OWNERS: Record<string, string> = {
   'voxel3d:mist:': 'voxel3d/mist-encounter.ts', 'voxel3d:pots:': 'voxel3d/VoxelWorld.tsx',
   'voxel3d:saplings:': 'voxel3d/VoxelWorld.tsx', 'voxel3d:grown:': 'voxel3d/VoxelWorld.tsx', 'voxel3d:leafdecay:': 'voxel3d/VoxelWorld.tsx',
   'open.inv.v1': 'open/shared/inventory.ts', 'open.loadout.v1': 'open/shared/loadout.ts', 'open.fleet.v1': 'open/shared/fleet.ts', 'open.pack.v1': 'open/ather/backpack.ts', 'open.rinquest.v1': 'open/ather/rinquest.ts', 'open.look.v1': 'open/shared/keeper-look.ts', 'open.sights.v1': 'open/shared/sight-looks.ts', 'open.skills.v1': 'open/ather/forestry.ts',   // M12 step 1
-  'open.gladespent.v1': 'open/ather/keeper-nodes.ts', 'open.gladework.v1': 'open/ather/channel.ts', 'open.gladeloot.v1': 'open/ather/ground-loot.ts',   // M153 s1b
+  'open.gladespent.v1': 'open/ather/keeper-nodes.ts', 'open.gladework.v1': 'open/ather/channel.ts', 'open.gladeloot.v1': 'open/ather/ground-loot.ts', 'open.gladepads.v1': 'open/ather/glade-teach-pads.ts',   // M153 s1b
   'open.chain.v1': 'open/shared/opening-chain.ts',   // BETA M73: the opening chain
   'open.spine.v1': 'open/shared/spine.ts',   // BETA M402: the tutorial spine
   'open.mail.v1': 'open/shared/mailbox.ts',   // BETA M405: the mailbox

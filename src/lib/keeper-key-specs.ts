@@ -49,6 +49,7 @@ export const KEEPER_KEY_SPECS: readonly { base: string; worldTied: boolean }[] =
   { base: 'open.gladespent.v1',      worldTied: false },  // M153 s1b: the Glade's tutorial nodes, per keeper: when each grows back (ather/keeper-nodes.ts)
   { base: 'open.gladework.v1',       worldTied: false },  // ...the ones part-worked (ather/channel.ts)
   { base: 'open.gladeloot.v1',       worldTied: false },  // ...what they dropped, still on the ground (ather/ground-loot.ts)
+  { base: 'open.gladepads.v1',       worldTied: false },  // BETA M404 s1: the Glade pads the keeper has used (ather/glade-teach-pads.ts, ?spine=1)
   { base: 'open.chain.v1',           worldTied: false },  // the opening chain, Ather to Nyx (BETA M73, 11-23): the note read, the first death, Morel's ping once
   { base: 'open.spine.v1',           worldTied: false },  // the tutorial spine, acts 1-7 (BETA M402, 12-03): behind ?spine=1 until it replaces the live tutorial
   { base: 'open.morelintro.v1',      worldTied: false },  // M155: the player was told who Morel is, once ever (shared/morel-intro.ts)
