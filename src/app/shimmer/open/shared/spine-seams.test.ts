@@ -15,11 +15,15 @@ const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 // 1. First Steps under the spine
 ok(firstStepsUnderSpine(null), 'off the spine: First Steps as ever')
 for (const n of [1, 2, 3, 4, 5, 6, 7] as const) ok(!firstStepsUnderSpine(spineAt(n)), `act ${n} (as it starts; 5-7 carry split 'tour'): no First Steps beside the spine`)
-ok(!firstStepsUnderSpine({ ...spineAt(4), glade: true, split: 'main' }), "act 4 'Take care.' (main): none")
-ok(firstStepsUnderSpine({ ...spineAt(4), glade: true, split: 'tour' }), "act 4 'Lead on.' (the tour): the live tour's First Steps")
+ok(!firstStepsUnderSpine({ ...spineAt(4), split: 'main' as const }), "act 4 'Take care.' (main): none")
+ok(firstStepsUnderSpine({ ...spineAt(4), split: 'tour' as const }), "act 4 'Lead on.' (the tour): the live tour's First Steps")
 ok(firstStepsUnderSpine({ ...spineAt(7), done: true }), 'the spine finished: as ever')
 const ather = src('../ather/page.tsx')
 ok(/postEntries\('first-steps', firstStepsUnderSpine\(getSpine\(\)\) \?/.test(ather), 'the Ather page posts First Steps through firstStepsUnderSpine')
+
+// 1b. Greg's old diamond never stands beside the spine (12-04 hub: it stayed on Greg after act 5's ask)
+const ufs = src('../ather/use-first-steps.ts')
+ok(/const gregStep = \(\) => \{ if \(tutGuide\(\)\.on\) return false; if \(!firstStepsUnderSpine\(getSpine\(\)\)\) return false;/.test(ufs), "Greg's diamond yields to the spine (use-first-steps gregStep)")
 
 // 2. the gate prompt
 const gate = src('../continent/spine-gate.tsx'), cont = src('../continent/page.tsx')
