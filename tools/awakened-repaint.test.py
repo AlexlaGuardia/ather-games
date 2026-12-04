@@ -37,4 +37,15 @@ ok(ar.style_ref(fl["vulnarceth"]).endswith("vulnarc-enigma_01.png") and ar.style
 r = subprocess.run([sys.executable, os.path.join(HERE, "awakened-repaint.py"), "--run-cap", "0.05", "--dry-run", "--method", "multi",
                     "--out", tempfile.mkdtemp(), "vulnarkor", "arcvex"], capture_output=True, text=True)
 ok(r.returncode == 3 and r.stdout.count("ok ") == 1 and "REFUSED arcvex" in r.stdout, f"CLI run cap $0.05 allows 1 multi call then refuses (rc={r.returncode})")
+# final slice (12-04): the redo method edits the current take, keeps earlier takes, max 2 redos per form
+pf = ar.method_prompt("fix", fl["vulnalys"])
+ok("violet" in pf and "no teal" in pf and "crystal mane" not in pf, "fix prompt = violet eyes (no mane on a form that has none)")
+ok("round crystal mane" in ar.method_prompt("fix", fl["vulnarcelle"]), "vulnarcelle fix carries its canon round crystal mane")
+ok(ar.MAX_REDOS == 2 and ar.METHODS["fix"]["usd"] == 0.04, "max 2 redos, fix booked at $0.04")
+with tempfile.TemporaryDirectory() as d:
+    for f in ("arcvex.png", "arcvex.take0.png", "arcvex.take1.png", "vulnarok.take0.png"): open(os.path.join(d, f), "w").close()
+    ok(len(ar.redos(d, "arcvex")) == 2 and len(ar.redos(d, "vulnarok")) == 1 and ar.redos(d, "vulnarkor") == [], "redos counted per form from <name>.take<N>.png")
+    r = subprocess.run([sys.executable, os.path.join(HERE, "awakened-repaint.py"), "--method", "fix", "--cap", "0.00",
+                        "--out", d, "arcvex"], capture_output=True, text=True)
+    ok(r.returncode == 0 and "already 2 redos" in r.stdout and ar.spent(os.path.join(d, "x"))[0] == 0, f"a 3rd redo is skipped before any network (rc={r.returncode})")
 print(f"{'ALL PASS' if not fails else str(fails)+' FAIL'}"); sys.exit(1 if fails else 0)

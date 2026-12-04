@@ -28,3 +28,13 @@
 {"form": "noctarceth", "prediction": "8zd5x1tg6srmy0d283fbbn0ser", "usd": 0.05, "model": "black-forest-labs/flux-2-pro", "method": "flux2", "time": "2026-12-04T11:44:01+00:00", "status": "created"}
 {"form": "vulnarceth", "prediction": "3favpt0n6nrmt0d283fvbaysdm", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "portrait", "time": "2026-12-04T11:44:51+00:00", "status": "created"}
 {"form": "vulnarcelle", "prediction": "zjca8a9v5nrmt0d283ftg0tr9c", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "portrait", "time": "2026-12-04T11:45:01+00:00", "status": "created"}
+{"form": "vulnarok", "prediction": "x5vh0c0a1srmy0d283ha67wak4", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "portrait", "time": "2026-12-04T11:48:05+00:00", "status": "created"}
+{"form": "vulnalys", "prediction": "cx4b0mhsa5rmy0d283hb1vas3w", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "portrait", "time": "2026-12-04T11:48:17+00:00", "status": "created"}
+{"form": "vulnavex", "prediction": "rnv0x4axh5rmr0d283h9xd2g7c", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "portrait", "time": "2026-12-04T11:48:26+00:00", "status": "created"}
+{"form": "vulnamyr", "prediction": "07kw5fc071rmr0d283h9thmty4", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "portrait", "time": "2026-12-04T11:48:35+00:00", "status": "created"}
+{"form": "vulnalys", "prediction": "1d534194enrmw0d283hv7qtmcr", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "fix", "time": "2026-12-04T11:49:17+00:00", "status": "created"}
+{"form": "vulnamyr", "prediction": "hxz0bmt8a9rmy0d283hs4da6sw", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "fix", "time": "2026-12-04T11:49:26+00:00", "status": "created"}
+{"form": "vulnarkor", "prediction": "5zpmw2kb25rmt0d283hsdjcrdg", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "fix", "time": "2026-12-04T11:49:35+00:00", "status": "created"}
+{"form": "vulnarcelle", "prediction": "19c6784dvxrmt0d283hswqvkh4", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "fix", "time": "2026-12-04T11:49:44+00:00", "status": "created"}
+{"form": "vulnarceth", "prediction": "mesrc5dh21rmr0d283ht7mkg0g", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "fix", "time": "2026-12-04T11:49:53+00:00", "status": "created"}
+{"form": "vulnarcelle", "prediction": "0jnfw908rhrmy0d283j9ezqc38", "usd": 0.04, "model": "black-forest-labs/flux-kontext-pro", "method": "fix", "time": "2026-12-04T11:50:16+00:00", "status": "created"}

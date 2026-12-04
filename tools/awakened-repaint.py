@@ -46,6 +46,21 @@ METHODS = {
                   "doc": "(b) Kontext Pro ON the painted portrait, prompted with the canon changes"},
     "flux2":     {"model": "black-forest-labs/flux-2-pro", "usd": 0.05,
                   "doc": "(c) FLUX.2 pro, input_images = [portrait, model icon]"},
+    "fix":       {"model": MODEL, "usd": 0.04,
+                  "doc": "redo: Kontext Pro ON the current take in --out, a targeted canon fix (eyes, mane)"},
+}
+# REDO (final slice 12-04): the current take is edited in place; each earlier take is kept as
+# <name>.take<N>.png, and a form gets at most MAX_REDOS fixes (hub brief: max 2 redos per form).
+MAX_REDOS = 2
+EYES_FIX = ("Recolour the creature's eyes: both irises a clear saturated violet purple "
+            "(amethyst), the same violet as its brow gem; no teal, no cyan, no blue, no brown in the eyes.")
+FIXES = {  # extra per-form fix, from the ledger's canon_motifs (no new design)
+    "vulnarcelle": ("Give it its canon round crystal mane: a full ring of large pointed ice-crystal "
+                    "shards standing out all round the head and over the shoulders like a lion's mane, "
+                    "pale ice blue and cream-white, clearly visible against the background, with small "
+                    "cyan lightning bolts running through the mane. The shard ring is big and bold: it "
+                    "frames the whole face and spills down over the neck, chest and both shoulders. The face stays open, head held high, "
+                    "tail plume up."),
 }
 # v2 WINNER (12-04 method slice, sheet docs/looks/m415-v2-2026-12-04/sheet-v2.jpg): "portrait".
 # multi returned image 1 almost untouched (drums kept on Vulnarceth); flux2 blended but drifted the
@@ -168,6 +183,10 @@ def method_prompt(method, lock):
                 f"texture from {a}; take its body shape, proportions, pose and silhouette from {b}. "
                 f"Full body, centred, filling most of the picture, one soft shadow pool beneath it."
                 + (f" Its canon look: {mot}." if mot else ""))
+    if method == "fix":
+        return (EYES_FIX + " " + FIXES.get(lock["name"].lower(), "") +
+                " Keep everything else in this painting exactly as it is: the same creature, pose, "
+                "palette, watercolour and coloured pencil style, paper grain and background.").replace("  ", " ")
     if method == "portrait":
         if not mot:
             return None  # the portrait IS the canon: nothing to change, keep it (no spend)
@@ -185,6 +204,8 @@ def method_input(method, lock, name):
     icon, ref = data_uri(icon_path(name)), style_ref(lock)
     if method == "icon":
         return {"input_image": icon, "safety_tolerance": 2}
+    if method == "fix":
+        return {"input_image": data_uri(FIX_SRC[name]), "safety_tolerance": 2}
     if not ref:
         raise SystemExit(f"{name}: no painted portrait for method {method}")
     if method == "multi":
@@ -196,6 +217,12 @@ def method_input(method, lock, name):
 
 
 RUN = {"spent": 0.0}
+FIX_SRC = {}  # name -> the take being fixed (set by main for --method fix)
+
+
+def redos(out, name):
+    """Earlier takes of <name> kept in out as <name>.take<N>.png = redos already done."""
+    return sorted(f for f in os.listdir(out) if re.fullmatch(re.escape(name) + r"\.take\d+\.png", f))
 
 
 def run_one(name, lock, out, cap, method=DEFAULT_METHOD, run_cap=None):
@@ -304,7 +331,19 @@ def main():
             RUN["spent"] = round(RUN["spent"] + price, 2)  # dry-run books it against the run cap only
             print(f"ok {n}: would spend ${price:.2f} via {a.method} (ledger ${spent()[0]:.2f}, cap ${a.cap:.2f})")
             continue
-        if os.path.exists(os.path.join(a.out, f"{n}.png")):
+        cur = os.path.join(a.out, f"{n}.png")
+        if a.method == "fix":
+            if not os.path.exists(cur):
+                print(f"  {n}: no take in {a.out} to fix, skipped"); continue
+            k = len(redos(a.out, n))
+            if k >= MAX_REDOS:
+                print(f"  {n}: already {k} redos (max {MAX_REDOS}), skipped (no spend)"); continue
+            keep = os.path.join(a.out, f"{n}.take{k}.png")
+            os.rename(cur, keep); FIX_SRC[n] = keep
+            if run_one(n, fl[n], a.out, a.cap, a.method, a.run_cap) is None and not os.path.exists(cur):
+                os.rename(keep, cur)  # failed: the old take stays current
+            time.sleep(2); continue
+        if os.path.exists(cur):
             print(f"  {n}: already in {a.out}, skipped (no spend)"); continue
         run_one(n, fl[n], a.out, a.cap, a.method, a.run_cap)
         time.sleep(2)
