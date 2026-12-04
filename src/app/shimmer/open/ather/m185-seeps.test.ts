@@ -77,11 +77,15 @@ const main = async () => {
   ok(rows.slice(4).join() === 'Aqual,Dinloid,Fuli,Rhyloid,Pure Mana Core,Ather Crystal,Venium,Eurleen', `panel gems moved ${rows}`)
   ok(crystalRows(goldwood).find(r => r.name === 'Large Mana Seep')!.drops.startsWith('Raw Mana Shard 4-7'), 'large seep drops line')
 
-  // 7. a seep is the Wilds' only: no placed scenery / keeper node of one (no model yet)
-  const { SCENERY } = await import('./scenery').catch(() => ({ SCENERY: null as unknown as { k: string }[] }))
-  if (Array.isArray(SCENERY)) ok(!SCENERY.some(s => /seep/.test(s.k)), 'a seep turned up in the scenery catalog')
+  // 7. M355 s2 (6e3ef744, Alex 12-01: a mana seep is placeable, the Glade's raw node became one): every seep size is a keeper
+  //    node AND a palette entry in the Nodes group (node:seep_*); no other scenery entry is a seep
+  const { SCENERY } = await import('./scenery').catch(() => ({ SCENERY: null as unknown as { k: string; group?: string }[] }))
+  if (Array.isArray(SCENERY)) {
+    const seepRows = SCENERY.filter(s => /seep/.test(s.k))
+    ok(seepRows.map(s => s.k).sort().join() === P.SEEPS.map(k => `node:${k}`).sort().join() && seepRows.every(s => s.group === 'Nodes'), `the scenery catalog carries the 3 seeps as Nodes and nothing else seep (${seepRows.map(s => s.k)})`)
+  }
   const { NODE_CRYSTALS } = await import('./glade-nodes')
-  ok(!NODE_CRYSTALS.some(k => k.startsWith('seep')), 'a seep turned up as a glade keeper node')
+  ok(P.SEEPS.every(k => (NODE_CRYSTALS as string[]).includes(k)) && NODE_CRYSTALS.filter(k => k.startsWith('seep')).length === 3, 'every seep size is a placeable glade keeper node')
 
   console.log(`m185-seeps: ${pass} pass, ${fails.length} fail`)
   for (const f of fails) console.log(`  ✗ ${f}`)
