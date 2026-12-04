@@ -14,7 +14,13 @@ const CANON = '/root/athernyx/CANON/world/spirits-species.md'
 ok(existsSync(LEDGER), `ledger present (${LEDGER})`)
 ok(existsSync(CANON), `canon base table present (${CANON})`)
 
-ok(GALLERY.length === 138, `138 rows: 10 base + 40 forms + 88 awakened (got ${GALLERY.length})`)
+// 138 (88 awakened) was the count at M253 s0 (11-28); M244's sheets kept landing until every form had its line (11-30)
+ok(GALLERY.length === 210, `210 rows: 10 base + 40 forms + 160 awakened (got ${GALLERY.length})`)
+{
+  const per = new Map<string, Set<string>>()
+  for (const r of GALLERY.filter(r => r.aw)) { const k = `${r.sp}/${r.el}`; if (!per.has(k)) per.set(k, new Set()); per.get(k)!.add(r.aw!.branch) }
+  ok(per.size === 40 && [...per.values()].every(b => b.size === 4), `every one of the 40 forms has its 4 awakened branches once (${per.size} forms)`)
+}
 GALLERY.forEach((r, i) => ok(r.num === i + 1, `row ${i} numbered ${i + 1} (got ${r.num})`))
 ok(GALLERY.slice(0, 10).every(r => r.el === null) && GALLERY.slice(10).every(r => r.el !== null), 'base 10 first, then the 40 forms')
 ok(new Set(GALLERY.map(r => r.name)).size === GALLERY.length, 'every name unique')
