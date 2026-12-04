@@ -9,6 +9,8 @@ import { useSyncExternalStore } from 'react'
 import { saveOwner } from '@/lib/save-slot'
 import { keeperKey } from '@/lib/keeper-local'
 import { getInv, setInv } from './bag'
+import { itemDef, type Inv } from './inventory'
+import { getLoadout, setLoadout, receiveGun } from './loadout'
 import { MAIL_KEY, emptyMail, loadMail, saveMail, deliver, deliverTo, takeMail, takeAll, type Delivery, type MailBox, type MailAttach } from './mailbox'
 
 const EMPTY = emptyMail()
@@ -36,12 +38,18 @@ export function deliverMail(d: Delivery, owner: string | null = saveOwner()): Ma
   return deliverTo(owner, d, s, Date.now())
 }
 
+/** M402 s2: a gun taken from the box is OWNED (the loadout), never left as a bag stack (guns are equipment, Alex 11-18) */
+function armGuns(inv: Inv, took: readonly MailAttach[]): Inv {
+  const guns = took.filter(a => itemDef(a.id).kind === 'gun').map(a => a.id); if (!guns.length) return inv
+  let l = getLoadout(); for (const g of guns) l = receiveGun(l, g); setLoadout(l)
+  return { ...inv, slots: inv.slots.map(x => (x && guns.includes(x.id) ? null : x)) }
+}
 export function takeMailNow(mid: string): { took: MailAttach[]; full: boolean } | null {
   const r = takeMail(get(), getInv(), mid); if (!r) return null
-  setInv(r.inv); put(r.mail); return { took: r.took, full: r.full }
+  setInv(armGuns(r.inv, r.took)); put(r.mail); return { took: r.took, full: r.full }
 }
 export function takeAllNow(): { took: MailAttach[]; full: boolean } {
-  const r = takeAll(get(), getInv()); setInv(r.inv); put(r.mail); return { took: r.took, full: r.full }
+  const r = takeAll(get(), getInv()); setInv(armGuns(r.inv, r.took)); put(r.mail); return { took: r.took, full: r.full }
 }
 
 function installProbe() {

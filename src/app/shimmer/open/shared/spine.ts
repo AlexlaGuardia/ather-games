@@ -2,7 +2,7 @@
 // ONE progress record for the whole spine: acts 1-7 as named steps, walked strictly in order (no skipping). PURE: the store
 // (spine-store.ts) owns storage, the flag and the quest marker; each act slice moves the spine only through these rules.
 //   1 course    Veyra's Travelers Station: the timed + scored course (THIS slice, s1)
-//   2 yard      walk to Kael's shipyard: the mailbox, the note (M405)
+//   2 yard      walk to Kael's shipyard: the mailbox (M405), Kael's note, the broken ship (s2)
 //   3 courser   drive the Courser back to the Station; Veyra sends the keeper to the Rune Hold gate
 //   4 gate      Rune Hold gate -> Greg's Glade (the split)
 //   5 champion  Greg sends the keeper to Brightstead's champion
@@ -10,6 +10,8 @@
 //   7 atc       visit the ATC garden (Lingston)
 // ★ Behind the flag only (?spine=1 / the owner toggle, spine-store.ts): with it off nothing here is read and the live tutorial
 //   is untouched. RULED G5 (Alex 12-03): a course run over par = RUN IT AGAIN; act 1 holds until a run beats par.
+
+import { T5_QUEST, T7_QUEST, T8_QUEST } from './spine-yard-lines'
 
 export const SPINE_KEY = 'open.spine.v1'
 export const ACTS = ['course', 'yard', 'courser', 'gate', 'champion', 'fold', 'atc'] as const
@@ -32,9 +34,13 @@ export interface Spine {
   best: number | null
   last: number | null
   verdict: Verdict | null
+  /** act 2 (s2): the yard reached (T5, the mailbox filled), Kael's note read (T7), the broken ship inspected (T8 = the act's end) */
+  arrived: boolean
+  noteRead: boolean
+  inspected: boolean
 }
 
-export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null })
+export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false })
 
 export function parseSpine(v: unknown): Spine | null {
   if (!v || typeof v !== 'object') return null
@@ -45,6 +51,7 @@ export function parseSpine(v: unknown): Spine | null {
     v: 1, act: o.act as Act, done: o.done === true, intro: o.intro === true,
     runs: num(o.runs) ?? 0, best: num(o.best), last: num(o.last),
     verdict: o.verdict === 'slow' || o.verdict === 'pass' ? o.verdict : null,
+    arrived: o.arrived === true, noteRead: o.noteRead === true, inspected: o.inspected === true,
   }
 }
 
@@ -60,6 +67,12 @@ export function fmtTime(s: number): string {
   return `${m}:${r < 10 ? '0' : ''}${r.toFixed(1)}`
 }
 
+/** the par as the finish line shows it: m:ss (lark 12-03 build labels, SIGNED athernyx 96224c1) */
+export function fmtPar(s: number): string {
+  const t = Math.max(0, Math.round(s)), m = Math.floor(t / 60), r = t - m * 60
+  return `${m}:${r < 10 ? '0' : ''}${r}`
+}
+
 /** T1 heard at the desk: the course opens */
 export const heardIntro = (s: Spine): Spine => (s.act !== 1 || s.intro ? s : { ...s, intro: true })
 /** may a run start? act 1, intro heard, no verdict waiting at the desk */
@@ -72,10 +85,18 @@ export function finishRun(s: Spine, scored: number): Spine {
 /** T3's "> Again.": the slow verdict is heard, the course opens again (still act 1) */
 export const runAgain = (s: Spine): Spine => (s.act === 1 && s.verdict === 'slow' ? { ...s, verdict: null } : s)
 
+// ── act 2: the shipyard (s2) ─────────────────────────────────────────────────────────────────────────────────────────
+/** T5: the keeper walks into Kael's yard (he is away); the page fills the mailbox (spine-yard-lines.ts › YARD_MAIL, once per key) */
+export const arriveYard = (s: Spine): Spine => (s.act !== 2 || s.arrived ? s : { ...s, arrived: true })
+/** T7: Kael's note read and closed: the keeper knows he is gone. Only after the yard was reached. */
+export const readNote = (s: Spine): Spine => (s.act !== 2 || !s.arrived || s.noteRead ? s : { ...s, noteRead: true })
+/** T8: the broken ship inspected. Only after the note. This is act 2's end condition (advance(s, 2)). */
+export const inspectShip = (s: Spine): Spine => (s.act !== 2 || !s.noteRead || s.inspected ? s : { ...s, inspected: true })
+
 // ── the order ──────────────────────────────────────────────────────────────────────────────────────────────────────
 /** has `from` met its own end condition? act 1 = a run under par, heard at the desk (the pass verdict). Later acts: their
  *  slices call advance() at their own end beat, so only being IN the act is asked here. */
-const actEnded = (s: Spine, from: Act) => (from === 1 ? s.verdict === 'pass' : true)
+const actEnded = (s: Spine, from: Act) => (from === 1 ? s.verdict === 'pass' : from === 2 ? s.inspected : true)
 /** close act `from` and open the next. Strict: only the CURRENT act can close (no skipping), act 1 only on a pass. */
 export function advance(s: Spine, from: Act): Spine {
   if (s.done || s.act !== from || !actEnded(s, from)) return s
@@ -84,19 +105,27 @@ export function advance(s: Spine, from: Act): Spine {
 }
 
 // ── the quest marker: what the spine points at now (the store maps a target to a world spot per page) ──────────────────
-export type SpineTarget = 'veyra' | 'course-start' | 'course' | 'yard' | 'station' | 'rune-gate' | 'champion' | 'greg' | 'atc'
+export type SpineTarget = 'veyra' | 'course-start' | 'course' | 'yard' | 'mailbox' | 'ship' | 'station' | 'rune-gate' | 'champion' | 'greg' | 'atc'
 /** `running` = a run is under way (the marker follows the course's next gate) */
 export function spineTarget(s: Spine, running = false): SpineTarget | null {
   if (s.done) return null
   switch (s.act) {
     case 1: return !s.intro || s.verdict ? 'veyra' : running ? 'course' : 'course-start'
-    case 2: return 'yard'
-    case 3: return 'station'
+    case 2: return !s.arrived ? 'yard' : !s.noteRead ? 'mailbox' : 'ship'
+    case 3: return 'veyra'   // s2: T8 'Take the Courser back to Veyra. Tell her.' (the act 3 slice drives it)
     case 4: return 'rune-gate'
     case 5: return 'champion'
     case 6: return 'greg'
     case 7: return 'atc'
   }
+}
+
+/** the quest line the HUD keeps up now (signed QUEST lines, lark 12-03i); null = none (the marker alone leads) */
+export function spineQuest(s: Spine): string | null {
+  if (s.done) return null
+  if (s.act === 2) return !s.arrived ? null : !s.noteRead ? T5_QUEST : T7_QUEST
+  if (s.act === 3) return T8_QUEST
+  return null
 }
 
 /** the new spine's newborn: who starts at act 1. A keeper who has met Greg, has a garden, or has played the Ather is NOT moved
@@ -105,4 +134,12 @@ export function isSpineNewborn(tut: { live: boolean; folded: boolean; greg: { we
   if (playedBefore) return false
   if (!tut) return true
   return tut.live && !tut.folded && !tut.greg.welcome && tut.heard.length === 0
+}
+
+// ── scene boxes: the keeper's chosen name (Alex, athernyx 96224c1) ──────────────────────────────────────────────────────
+/** a signed scene box with 'the Player' put as the keeper's CHOSEN NAME ('Veyra takes Ash in'); no name set yet = the script's
+ *  own words. Every scene box of lark 12-03i/k/l goes through this (act 1 T1, act 2's, and the later acts). */
+export function sceneFor(scene: string, name: string | null | undefined): string {
+  const n = (name ?? '').trim()
+  return n ? scene.replace(/\b[Tt]he Player\b/g, n) : scene
 }

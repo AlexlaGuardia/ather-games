@@ -117,7 +117,9 @@ import { theStation, stationDoor, stationLanding, STATION_DOOR, MAGII_DEED } fro
 import { StationCourse } from './station-course-view'
 import { layCourse, courseBoxes } from './station-course'   // BETA M402 s1: the spine's act 1 (behind ?spine=1)
 import { spineEntry, useSpine, putSpine, setSpineSpot, useSpineGuide, getSpine as spineNow0 } from '../shared/spine-store'
-import { heardIntro, runAgain, advance, fmtTime } from '../shared/spine'
+import { heardIntro, runAgain, advance, fmtTime, sceneFor, spineQuest } from '../shared/spine'
+import { SpineYard, SpineNote } from './spine-yard'   // BETA M402 s2: act 2, Kael's yard
+import { spineKeeperName, spineSpot, spineNow as spineTargetNow } from '../shared/spine-store'
 import { shipyardSites as spineYards, KAEL_SHIPYARD as SPINE_KAEL_YARD } from '../business/shipyards'
 import { T1_INTRO, T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T4_MARKER, T4_BARK, COURSE_NEXT, type CourseLine } from '../shared/station-course-lines'
 import { setStationPitstop } from './pitstops'   // M335: placed pieces with a role (a cash register) are E points
@@ -1362,6 +1364,7 @@ function ContinentRideGame() {
   const [zoneReach, setZoneReach] = useState<string | null>(null)
   const [poiReach, setPoiReach] = useState<string | null>(null)   // M335: the E chip's word at a placed register
   const [mailReach, setMailReach] = useState(false)   // M405: at the mailbox
+  const closeMailForNote = useCallback(() => setDeed(d => (d === MAIL_DEED ? null : d)), [])   // M402 s2: the note opens over the box
   const nyxParts = useMemo<ZonePart[]>(() => R && nyxZones.length ? zoneParts(nyxZones, (x, z) => R.groundAt(x, z)) : [], [R, nyxZones])
   // M330: the pieces placed on Nyx (World Builder Place mode): on the region's ground, drawn, and the solid ones block the walker
   const [nyxProps, setNyxProps] = useState<Prop[]>([])
@@ -1540,14 +1543,22 @@ function ContinentRideGame() {
   const questMarksRef = useRef<{ x: number; z: number; color: string; title?: string }[]>([])
   questMarksRef.current = useMemo(() => questMarks('continent'), [journal])  // eslint-disable-line react-hooks/exhaustive-deps
   const objective = useMemo(() => {
-    const a = ledger.active; if (!a || !R) return null
+    const a = ledger.active
+    if (!a && spine) {   // M402 s2: the spine's quest line (signed), pointed at the marker's spot
+      const text = spineQuest(spine), t = spineTargetNow(), at = t ? spineSpot(t) : null
+      if (!text) return null
+      if (!at || at.zone !== 'continent') return { text, km: 0, turn: 0 }
+      let d = Math.atan2(-(at.x - hud.x), -(at.z - hud.z)) - hud.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI
+      return { text, km: Math.hypot(at.x - hud.x, at.z - hud.z) / 1000, turn: -d }
+    }
+    if (!a || !R) return null
     const target = R.meta.places.find(p => p.id === (a.loaded ? a.to : a.from)); if (!target) return null
     const bearing = Math.atan2(-(target.x - hud.x), -(target.z - hud.z))
     let d = bearing - hud.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI
     return { text: a.loaded ? `Deliver ${a.qty} ${GOODS[a.good].name} to ${placeName(a.to)}` : `Load ${a.qty} ${GOODS[a.good].name} at ${placeName(a.from)}`,
       km: Math.hypot(target.x - hud.x, target.z - hud.z) / 1000, turn: -d }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ledger.active, R, hud.x, hud.z, hud.yaw])
+  }, [ledger.active, R, hud.x, hud.z, hud.yaw, spine])
   // ── SHELLBACK FERRIES (canon: Shellbacks pull ferries across rivers). Stop at a landing, E, pay the fare, and the
   // ferry carries you to the far landing. The crossing itself is a fade for now: the ferry's look is a brief for later.
   const ctl = useRef<DriverCtl>({})
@@ -1687,7 +1698,7 @@ function ContinentRideGame() {
         if (s && v.end === 'advance') putSpine(advance(s, 1))
         setTalk(null)
       }
-      return { line: b.line, scene: b.scene, options: [{ label: lastLine && v.end === 'again' ? T3_AGAIN : COURSE_NEXT, pick: () => {
+      return { line: b.line, scene: b.scene && sceneFor(b.scene, spineKeeperName()), options: [{ label: lastLine && v.end === 'again' ? T3_AGAIN : COURSE_NEXT, pick: () => {
         if (lastLine) { end(); return }
         setTalk(t => (t && t.spine ? { ...t, spine: { ...t.spine, i: t.spine.i + 1 } } : t))
       } }] }
@@ -1910,6 +1921,8 @@ function ContinentRideGame() {
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}   {/* M335: a register opens its shop */}
           <Mailbox R={R} focus={focus} isOwner={isOwner} open={deed} onOpen={setDeed} onReach={setMailReach} onWalkOff={() => setDeed(null)}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />   {/* M405 s1 */}
+          {spine?.act === 2 && <SpineYard R={R} focus={focus} mailOpen={deed === MAIL_DEED}
+            enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}   {/* M402 s2 */}
           <MarketView R={R} focus={focus} owned={tycoon.t?.owned ?? []} enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} onOpen={openDoor} onReach={setDeedReach} open={deed} onWalkOff={() => setDeed(null)} hide={hideDoor} />
           <ShipyardPlots R={R} focus={focus} track={track} held={hud.foot ? heldOf(stance, inv) : null} onState={setYardState} owned={ledger.shipyards} ownAll={isOwner && ownAllFlag} car={carLink} shipGate={shipOn} onShip={onShip}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />
@@ -1962,6 +1975,7 @@ function ContinentRideGame() {
       {deed?.startsWith('zone:') && <ShopPanel id={deed.slice(5)} ledger={ledger} setLedger={setLedger} onClose={() => setDeed(null)} isTouch={isTouch} />}   {/* M114 s3: a Shop zone's storefront panel */}
       {deed?.startsWith('supplier:') && <SupplierPanel kind={deed.slice(9)} name={supplierName || 'Supplier'} ledger={ledger} setLedger={setLedger} onClose={() => setDeed(null)} />}   {/* M205 s1 */}
       {deed === MAIL_DEED && <MailboxPanel onClose={() => setDeed(null)} />}   {/* M405 s1 */}
+      {spine?.act === 2 && <SpineNote onShow={closeMailForNote} />}   {/* M402 s2: Kael's note, opened as it is taken */}
       {deed === 'ship:franky' && shipGate && R && <DestinationMapPanel places={R.meta.places} onClose={() => setDeed(null)} />}
       {deed && deed !== 'idony' && deed !== 'idris' && !deed.startsWith('front:') && !deed.startsWith('smith:') && !deed.startsWith('ship:') && deed !== MAIL_DEED && R && tycoon.t && (
         <DeedCard R={R} lotId={deed} t={tycoon.t} marks={ledger.marks} onClose={() => setDeed(null)}

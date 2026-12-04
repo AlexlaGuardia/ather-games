@@ -1,0 +1,145 @@
+// BETA M402 s2 (world, 12-04): THE TUTORIAL SPINE, act 2 = Kael's shipyard, behind ?spine=1. Act 1 is walked as s1's check does
+// (fast run only), then: walk into Kael's yard (T5) -> the mailbox holds rifle + keys + note (once) -> Take all (rifle OWNED, keys in
+// the bag) -> the note opens; close it (T7) -> the ship is outlined, marker on it -> E at the ship (T8) -> act 3, marker on Veyra.
+// (B) NO flag: born in the Glade, no spine, no spine mail.
+// ---- s1's header, kept:
+// (A) ?spine=1, a fresh keeper: born -> sent to the continent at Rune Hold (the Station), spine act 1, marker on Veyra; T1 at her
+//     desk (signed lines); a deliberately SLOW run (over par) -> T3 run-again at the desk, still act 1; 'Again.' -> a FAST run
+//     (gates in order, 4 plates shot) -> T2 + T4 ALT at the desk -> act 2, the marker on Kael's yard.
+// (B) NO flag, a fresh keeper: born in the Glade (today's tutorial), no spine.
+// The run is scripted: the walker is stood in each gate in turn (__drive.footTp) and the plates are shot through the course's
+// hit-scan probe (__course.shoot). Continent at 1280x800; run on the EliteDesk (tools/edesk-check.sh) or the box.
+//   npx tsx scripts/m402-s1-course-check.mts [--url https://ather.games] [--out docs/looks/m402-s1-2026-12-03]
+import puppeteer, { type Page } from 'puppeteer-core'
+import { mkdirSync } from 'node:fs'
+import { dismissStartCard } from './lib/start-card.mts'
+import { passBirthKit } from './lib/birth-kit.mts'
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
+import { doorsCached } from '../src/app/shimmer/open/business/doors'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s2-2026-12-04'); mkdirSync(out, { recursive: true })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
+const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
+const PAR = 32
+const errs: string[] = []
+const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
+
+async function born(p: Page) {
+  await dismissStartCard(p).catch(() => false)
+  const tapText = (re: RegExp) => p.evaluate((src: string) => { const r = new RegExp(src); const el = [...document.querySelectorAll('button,[role=button],div')].find(e => r.test((e as HTMLElement).innerText?.trim() ?? '')) as HTMLElement | undefined; el?.click(); return !!el }, re.source)
+  if (await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)) {
+    await tapText(/^BE BORN/)
+    await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 45000)
+    await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p))
+  }
+}
+try {
+  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+  p.on('pageerror', e => errs.push(String(e).slice(0, 300)))
+  await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await born(p)
+  ok(await poll(async () => /\/shimmer\/open\/continent/.test(p.url()), 120000), `newborn on the spine is sent to the continent (${p.url()})`)
+  await p.waitForFunction(() => !!(window as any).__drive && !!(window as any).__spine && !!(window as any).__course, { timeout: 240000 }).catch(() => {})
+  await dismissStartCard(p).catch(() => false)
+  const S = () => p.evaluate(() => (window as any).__spine?.state())
+  const T = () => p.evaluate(() => (window as any).__spine?.target())
+  const tp = (x: number, z: number, yaw = 0, dy?: number) => p.evaluate((a: number, b: number, c: number, d: number | null) => d === null ? (window as any).__drive.footTp(a, b, c) : (window as any).__drive.footTp(a, b, c, d), x, z, yaw, dy ?? null)
+  const text = () => p.evaluate(() => document.body.innerText)
+  const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}` }) } catch { /* slow frame */ } }
+  // ── act 1, as s1's check (fast run only) ──
+  const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
+  const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
+  const R = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
+  const station = doorsCached(R, 'rune-hold').find(d => d.key === 'front:station')!
+  const sfx = Math.cos(station.b.yaw), sfz = Math.sin(station.b.yaw), syaw = Math.atan2(sfx, sfz)
+  const talkTo = async (until: RegExp) => {
+    await tp(station.at.x + sfx * 0.8, station.at.z + sfz * 0.8, syaw)
+    await poll(async () => await p.evaluate(() => (window as any).__market?.reach()) === 'front:station', 20000)
+    await p.keyboard.press('KeyE')
+    return poll(async () => until.test(await text()), 8000)
+  }
+  const click = (label: string) => p.evaluate((l: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => (e as HTMLElement).innerText.replace(/^\s*›?\s*/, '').trim() === l) as HTMLElement | undefined; b?.click(); return !!b }, label)
+  const through = async (last: string, n: number) => { for (let i = 0; i < n; i++) { await click('…'); await sleep(350) } await click(last); await sleep(600) }
+  ok(await talkTo(/Berths are full\. They're always full\./), 'act 1: T1 at the desk')
+  await through('…', 3)
+  const course = await p.evaluate(() => (window as any).__course.course())
+  const g = course.gates
+  await tp(g[0].x, g[0].z, Math.atan2(-course.fx, -course.fz))
+  await poll(async () => !!(await p.evaluate(() => (window as any).__course.run())), 6000)
+  const nextIs = () => p.evaluate(() => (window as any).__course.run()?.next ?? -1)
+  for (let i = 1; i < g.length - 1; i++) { await tp(g[i].x, g[i].z, Math.atan2(-course.fx, -course.fz)); await poll(async () => (await nextIs()) > i, 10000) }
+  for (let k = 0; k < 4; k++) await p.evaluate((id: number) => (window as any).__course.shoot(id), k)
+  await sleep(300); await tp(g[g.length - 1].x, g[g.length - 1].z, 0)
+  await poll(async () => !(await p.evaluate(() => (window as any).__course.run())), 6000)
+  ok((await S())?.verdict === 'pass', `act 1: fast run passes (${JSON.stringify(await p.evaluate(() => (window as any).__course.last()))})`)
+  ok(/par 0:32 · plates 4\/4/.test(await text()), 'finish label: par shown m:ss (signed label)')
+  await talkTo(/Not bad\./); await through('…', 3)
+  const a2 = await S()
+  ok(a2?.act === 2 && !a2.arrived && (await T()) === 'yard', `act 2, marker on Kael's yard (${await T()})`)
+
+  // ── act 2: walk into the yard ──
+  await p.waitForFunction(() => !!(window as any).__spineYard && !!(window as any).__mailbox?.at(), { timeout: 60000 }).catch(() => {})
+  const at = await p.evaluate(() => (window as any).__mailbox.at()) as { x: number; z: number; y: number; stand: { x: number; z: number; yaw: number } }
+  const box = () => p.evaluate(() => ((window as any).__mail?.box() ?? []).map((m: any) => m.mid)) as Promise<string[]>
+  ok((await box()).length === 0, 'before the yard: the mailbox is empty')
+  await tp(at.stand.x, at.stand.z, at.stand.yaw, -0.3)
+  ok(await poll(async () => (await S())?.arrived === true, 20000), 'T5: walking into the yard arrives (spine.arrived)')
+  ok(await poll(async () => /Nobody home\. He comes and goes\./.test(await text()), 8000), 'T5: "Nobody home. He comes and goes."')
+  await sleep(1500); await shot('a-yard-arrive.png')
+  ok(JSON.stringify(await box()) === '["spine:kael-rifle","spine:courser-keys","spine:kael-note"]', `the mailbox has 3: ${JSON.stringify(await box())}`)
+  ok((await T()) === 'mailbox' && /Look around the yard\./.test(await text()), `marker on the mailbox, quest "Look around the yard." (${await T()})`)
+  ok(await poll(async () => p.evaluate(() => (window as any).__mailbox.reach() === true), 20000), 'in reach of the box')
+  ok(/Mailbox\. Something's in it\./.test(await text()), 'T6 prompt: "Mailbox. Something\'s in it."')
+  await p.keyboard.press('KeyE')
+  ok(await poll(async () => p.evaluate(() => document.querySelectorAll('[data-panel="mailbox"] [data-mail]').length === 3), 15000), 'E opens the mailbox: 3 entries listed')
+  await sleep(800); await shot('b-mailbox-three.png')
+  await p.click('[data-mail-take-all] button')
+  ok(await poll(async () => p.evaluate(() => !!document.querySelector('[data-panel="kael-note"]')), 15000), 'Take all: the note opens')
+  ok(await p.evaluate(() => !document.querySelector('[data-panel="mailbox"]')), 'the mailbox panel gave way to the note')
+  ok((await box()).length === 0, 'the box is empty')
+  const kit = await p.evaluate(() => { let rifle = false, keys = 0
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!
+      if (k.endsWith('open.loadout.v1')) { const l = JSON.parse(localStorage.getItem(k)!); rifle ||= l.guns?.includes('charred-rifle') && l.primary === 'charred-rifle' }
+      if (k.endsWith('open.inv.v1')) for (const s of JSON.parse(localStorage.getItem(k)!).slots) { if (s?.id === 'courser_keys') keys += s.n; if (s?.id === 'charred-rifle') keys += 100 } }
+    return { rifle, keys } })
+  ok(kit.rifle && kit.keys === 1, `rifle OWNED + worn as primary, Courser keys in the bag, no rifle in the bag (${JSON.stringify(kit)})`)
+  const note = await p.evaluate(() => (document.querySelector('[data-note-body]') as HTMLElement)?.innerText ?? '')
+  ok(/If you're reading this, I'm not back yet\./.test(note) && /Fallen Cap/.test(note) && /Tell her you don't know\./.test(note) && /— Kael/.test(note), "Kael's note reads the signed text")
+  await shot('c-kael-note.png')
+  await p.click('[data-note-close] button')
+  ok(await poll(async () => (await S())?.noteRead === true, 8000), 'closing the note = read (T7)')
+  ok(await poll(async () => (await T()) === 'ship', 4000) && /Kael's gone\. Find out what's wrong with the ship\./.test(await text()), `T7 quest, marker on the ship (${await T()})`)
+  const b2 = await p.evaluate(() => (window as any).__tutBeat?.())
+  ok(b2?.beat === 'spine:ship', `the '!' + trail points at the ship (${b2?.beat})`)
+  const st = await p.evaluate(() => (window as any).__spineYard.stand())
+  await tp(st.x, st.z, 0, -0.3)
+  ok(await poll(async () => (await p.evaluate(() => (window as any).__spineYard.at().ship)) === true, 20000), 'at the outlined ship: in reach')
+  await sleep(1500); await shot('d-ship-outlined.png')
+  await p.keyboard.press('KeyE')
+  ok(await poll(async () => (await S())?.act === 3, 8000), 'E at the ship (T8) -> act 3')
+  ok(/It's not going anywhere like this\./.test(await text()) && /Take the Courser back to Veyra\. Tell her\./.test(await text()), 'T8 narration + quest back to Veyra')
+  ok((await T()) === 'veyra', `marker on Veyra (${await T()})`)
+  const b3 = await p.evaluate(() => (window as any).__tutBeat?.())
+  ok(b3?.beat === 'spine:veyra', `the '!' + trail points at Veyra (${b3?.beat})`)
+  await sleep(1000); await shot('e-act3-veyra.png')
+  await p.reload({ waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__spine && !!(window as any).__mail, { timeout: 240000 }).catch(() => {})
+  await sleep(3000)
+  ok((await S())?.act === 3 && (await box()).length === 0, 'a reload: still act 3, nothing delivered again')
+  ok(errs.length === 0, `0 page errors (spine)${errs.length ? ': ' + errs.join(' | ') : ''}`)
+
+  // ── (B) no flag: today's tutorial ──
+  const q: Page = await (await br.createBrowserContext()).newPage(); await q.setViewport({ width: 1280, height: 800 })
+  const errs2: string[] = []; q.on('pageerror', e => errs2.push(String(e).slice(0, 300)))
+  await q.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await q.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
+  await born(q)
+  ok(await poll(async () => (await q.evaluate(() => (window as any).__ather?.zone?.())) === 'glade', 90000), 'no flag: born in the Glade (today\'s tutorial)')
+  await sleep(4000)
+  ok(/\/shimmer\/open\/ather/.test(q.url()) && !(await q.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.includes('open.spine') || (k.endsWith('open.mail.v1') && localStorage.getItem(k)!.includes('spine:'))) return true } return false })), `no flag: no spine, no spine mail (${q.url()})`)
+  ok(errs2.length === 0, `0 page errors (no flag)${errs2.length ? ': ' + errs2.join(' | ') : ''}`)
+} finally { await br.close() }
+console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)

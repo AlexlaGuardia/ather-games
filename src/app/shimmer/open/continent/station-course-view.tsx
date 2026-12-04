@@ -10,7 +10,7 @@ import * as THREE from 'three'
 import { RANGE_GUNS, holdGun, stepGun, hitscan, stepPlates, PLATE, type GunState, type Round, type Target } from '../shared/gunplay'
 import { Tracers, type TracerShot } from '../shared/tracers'
 import { hudSay } from '../shared/game-hud'
-import { COURSE_PAR, courseOpen, finishRun, fmtTime, scoredTime } from '../shared/spine'
+import { COURSE_PAR, courseOpen, finishRun, fmtPar, fmtTime, scoredTime } from '../shared/spine'   // labels SIGNED (athernyx 96224c1)
 import { getSpine, putSpine, setSpineRunning, setSpineSpot, useSpine } from '../shared/spine-store'
 import { T1_START } from '../shared/station-course-lines'
 import { VEYRA_NAME } from '../shared/veyra-lines'
@@ -68,7 +68,7 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
     const r = run.current; if (!r) return
     const raw = (now - r.t0) / 1000, missed = missedPlates(r), scored = scoredTime(raw, missed)
     const s = getSpine(); if (s) putSpine(finishRun(s, scored))
-    hudSay(`Finish · ${fmtTime(scored)} · par ${fmtTime(COURSE_PAR)} · plates ${PLATE_COUNT - missed}/${PLATE_COUNT}`, 'info', 8)
+    hudSay(`Finish · ${fmtTime(scored)} · par ${fmtPar(COURSE_PAR)} · plates ${PLATE_COUNT - missed}/${PLATE_COUNT}`, 'info', 8)
     run.current = null; gun.current = null; trigger.current = false; setSpineRunning(false); setSpineSpot('course', null); setNext(1)
     last.current = { raw, scored, missed }
   }

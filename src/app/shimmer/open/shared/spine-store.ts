@@ -17,6 +17,7 @@ import { SPINE_KEY, freshSpine, isSpineNewborn, parseSpine, spineTarget, type Sp
 import { parseTut, saveTut, freshTut, TUT_KEY } from '../ather/glade-tutorial'
 import { setTutGuide, tutGuide, TUT_OFF } from './tut-guide'
 import type { Zone } from './journal'
+import { KEEPER_NAME_KEY, cleanKeeperName } from '@/lib/keeper-roster'
 
 const FLAG = 'open.spine.flag'   // device key (keeper-local.test DEVICE_KEYS): the dev/owner toggle, not progress
 
@@ -76,6 +77,12 @@ let running = false
 /** a page / act slice: where `target` stands in `zone` (null = gone) */
 export function setSpineSpot(target: SpineTarget, spot: { zone: Zone; x: number; z: number } | null) {
   if (spot) spots.set(target, spot); else spots.delete(target)
+}
+/** where `target` stands now (null = no spot in any zone) */
+export const spineSpot = (t: SpineTarget) => spots.get(t) ?? null
+/** the playing keeper's chosen name (null = none set yet): scene boxes use it (spine.ts › sceneFor) */
+export function spineKeeperName(): string | null {
+  try { return cleanKeeperName(localStorage.getItem(keeperKey(KEEPER_NAME_KEY)) ?? '') || null } catch { return null }
 }
 /** the course: a run is under way (the marker follows the next gate, 'course') */
 export const setSpineRunning = (on: boolean) => { running = on }

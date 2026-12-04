@@ -94,6 +94,15 @@ export function claimKaelsArms(l: Loadout): { ok: boolean; loadout: Loadout } {
   return { ok: true, loadout: out }
 }
 
+/** M402 s2: a gun that arrives by post (the mailbox, mailbox-store.ts) is OWNED, never a bag item: Kael's Charred Rifle is his
+ *  chest's hand-over (claimKaelsArms, once per keeper); any other lands in its home slot if that slot is empty. Pure. */
+export function receiveGun(l: Loadout, id: string): Loadout {
+  if (id === KAEL_PRIMARY) return claimKaelsArms(l).loadout
+  const g = RANGE_GUNS.find(x => x.id === id); if (!g || l.guns.includes(id)) return l
+  const slot = slotOfGun(g)
+  return { ...l, guns: [...l.guns, id], [slot]: l[slot] ?? id }
+}
+
 /** M407 (birth-kit.tsx): the ultimate picked at creation is written on the starter glove, only while its seat is blank. Pure. */
 export function gloveWith(l: Loadout, m: { id: string; name: string } | undefined): Loadout {
   const g = l.vessels.find(v => v.id === 'starter-glove')

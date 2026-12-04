@@ -1,10 +1,15 @@
 // THE TUTORIAL SPINE (BETA M402 s1): act order, no skipping, run-again holds act 1, the marker, the newborn rule, and the
 // signed act-1 lines word for word (lark 12-03i).   npx tsx src/app/shimmer/open/shared/spine.test.ts
 import { existsSync, readFileSync } from 'node:fs'
-import { ACTS, COURSE_PAR, MISS_PENALTY, advance, courseOpen, finishRun, fmtTime, freshSpine, heardIntro, isSpineNewborn, parseSpine, runAgain, scoredTime, spineTarget, type Act, type Spine } from './spine'
+import { ACTS, COURSE_PAR, MISS_PENALTY, advance, arriveYard, readNote, inspectShip, sceneFor, spineQuest, fmtPar, courseOpen, finishRun, fmtTime, freshSpine, heardIntro, isSpineNewborn, parseSpine, runAgain, scoredTime, spineTarget, type Act, type Spine } from './spine'
 import { T1_INTRO, T1_START, T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T4_MARKER, T4_BARK } from './station-course-lines'
 import { courseAt, courseBoxes, layCourse, startRun, stepRun, runFinished, hitPlate, missedPlates, PLATE_COUNT } from '../continent/station-course'
 import { freshTut, legacyTut } from '../ather/glade-tutorial'
+import { YARD_MAIL, MAIL_RIFLE, MAIL_KEYS, MAIL_NOTE, COURSER_KEYS, T5_SCENE, T5_NARRATION, T5_QUEST, T6_PROMPT, T6_SCENE, T6_RIFLE, T6_KEYS, T6_NOTE,
+  T7_NOTE, T7_SIGN, T7_DESC, T7_QUEST, T8_PROMPT, T8_SCENE, T8_NARRATION, T8_QUEST, T8_COURSER } from './spine-yard-lines'
+import { emptyMail, deliver, takeAll } from './mailbox'
+import { newInv, itemDef } from './inventory'
+import { newLoadout, receiveGun } from './loadout'
 import { placesOpen } from '../ather/map-unlock'
 
 let fails = 0, n = 0
@@ -35,11 +40,46 @@ ok(two.act === 2 && spineTarget(two) === 'yard', 'pass heard: act 2, marker on t
 ok(advance(two, 1) === two, 'act 1 cannot close twice')
 for (const a of [3, 4, 5, 6, 7] as Act[]) ok(advance(two, a) === two, `act 2 cannot skip to close act ${a}`)
 ok(advance(freshSpine(), 2) .act === 1, 'a newborn cannot close act 2')
-let w: Spine = two
+let w: Spine = inspectShip(readNote(arriveYard(two)))   // s2: act 2 closes only on the ship inspected (section I)
 for (const a of [2, 3, 4, 5, 6] as Act[]) w = advance(w, a)
 ok(w.act === 7 && !w.done, 'acts 2-6 in order land on 7')
 w = advance(w, 7)
 ok(w.done && spineTarget(w) === null && advance(w, 7) === w, 'act 7 closes the spine')
+
+// (I) act 2 (s2): yard -> mailbox -> note -> ship -> act 3 on Veyra; strict order inside the act; the box fills once
+ok(advance(two, 2) === two, 'act 2 cannot close before the yard')
+ok(readNote(two) === two && inspectShip(two) === two, 'no note read / ship inspect before the yard is reached')
+const y1 = arriveYard(two)
+ok(y1.arrived && spineTarget(y1) === 'mailbox' && spineQuest(y1) === T5_QUEST && arriveYard(y1) === y1, 'T5 arrive: marker on the mailbox, quest "Look around the yard.", once')
+ok(spineQuest(two) === null && arriveYard(freshSpine()).arrived === false, 'before the yard: no quest line; act 1 cannot arrive')
+ok(inspectShip(y1) === y1 && advance(y1, 2) === y1, 'no ship inspect before the note')
+const y2 = readNote(y1)
+ok(y2.noteRead && spineTarget(y2) === 'ship' && spineQuest(y2) === T7_QUEST && readNote(y2) === y2, 'T7 note read: marker on the ship, the quest says Kael is gone')
+const y3 = inspectShip(y2)
+ok(y3.inspected && inspectShip(y3) === y3, 'T8 inspect, once')
+const three = advance(y3, 2)
+ok(three.act === 3 && spineTarget(three) === 'veyra' && spineQuest(three) === T8_QUEST, 'act 2 closes on the ship: act 3, marker on Veyra, "Take the Courser back to Veyra. Tell her."')
+ok(JSON.stringify(parseSpine(JSON.parse(JSON.stringify(y2)))) === JSON.stringify(y2), 'act 2 progress round-trips the save')
+ok(parseSpine({ v: 1, act: 2 })?.arrived === false, 'an s1 save (no act 2 fields) loads with act 2 unstarted')
+// the box: three, in T6's order, delivered once only, taken: rifle OWNED (loadout), keys in the bag, the note kept
+ok(YARD_MAIL.map(d => d.key).join() === [MAIL_RIFLE, MAIL_KEYS, MAIL_NOTE].join() && YARD_MAIL.map(d => d.title).join('|') === [T6_RIFLE, T6_KEYS, T6_NOTE].join('|'), 'the mailbox holds rifle, keys, note (T6 order + names)')
+let mb = emptyMail(); for (let k = 0; k < 3; k++) for (const d of YARD_MAIL) mb = deliver(mb, d, k)
+ok(mb.box.length === 3 && mb.sent.length === 3, 'delivered three times over = three entries (once per key)')
+const took = takeAll(mb, newInv())
+let again2 = took.mail; for (const d of YARD_MAIL) again2 = deliver(again2, d, 9)
+ok(again2.box.length === 0, 'taken, then re-delivered: the box stays empty (never doubles the rifle)')
+ok(took.mail.kept.find(m => m.key === MAIL_NOTE)?.body === [...T7_NOTE, T7_SIGN].join('\n\n'), 'the note is kept with the signed text as its body')
+ok(took.inv.slots.some(x => x?.id === COURSER_KEYS) && itemDef(COURSER_KEYS).name === T6_KEYS, 'the Courser keys land in the bag')
+ok(itemDef('charred-rifle').kind === 'gun', 'the rifle is a gun (mailbox-store routes it to the loadout, never the bag)')
+const lo = receiveGun(newLoadout(), 'charred-rifle')
+ok(lo.guns.includes('charred-rifle') && lo.primary === 'charred-rifle' && lo.kael === true && receiveGun(lo, 'charred-rifle') === lo, "the rifle by post = Kael's arms, owned + worn as the primary, once")
+ok(receiveGun(newLoadout(), 'nope') .guns.length === newLoadout().guns.length, 'an unknown gun id changes nothing')
+
+// (J) scene boxes: the keeper's chosen name (athernyx 96224c1)
+ok(sceneFor('She looks up, takes the Player in, and the pen stops.', 'Ash') === 'She looks up, takes Ash in, and the pen stops.', "scene: 'the Player' -> the chosen name")
+ok(sceneFor('The Player waits.', 'Ash') === 'Ash waits.' && sceneFor('the Player', null) === 'the Player' && sceneFor('the Player', '  ') === 'the Player', 'no name yet = the script as written')
+ok(sceneFor(T5_SCENE, 'Ash') === T5_SCENE, 'a scene without the Player is unchanged')
+ok(fmtPar(COURSE_PAR) === '0:32' && fmtPar(65) === '1:05', 'par shown m:ss (signed label)')
 
 // (D) save round-trip + junk
 ok(JSON.stringify(parseSpine(JSON.parse(JSON.stringify(pass)))) === JSON.stringify(pass), 'save round-trips')
@@ -92,6 +132,17 @@ if (existsSync(CANON)) {
   ok(JSON.stringify(veyra(alt.slice(0, alt.indexOf('[trigger')))) === JSON.stringify(T4_MARKER.map(l => l.line)), 'T4 = the ALT block')
   ok(!T4_MARKER.some(l => l.line.startsWith('Now go')), 'T4 MAIN not shipped')
   ok(veyra(alt.slice(alt.indexOf('[trigger'))).join() === T4_BARK, 'T4 marker bark')
+  // act 2 (s2): T5-T8 word for word
+  const field = (t: string, k: string) => [...t.matchAll(new RegExp(`^${k}: (.+)$`, 'gm'))].map(m => m[1])
+  const t5 = sec('T5'), t6 = sec('T6'), t7 = sec('T7'), t8 = sec('T8')
+  ok(JSON.stringify(scenes(t5)) === JSON.stringify([T5_SCENE]) && JSON.stringify(field(t5, 'NARRATION')) === JSON.stringify([T5_NARRATION]) && JSON.stringify(field(t5, 'QUEST')) === JSON.stringify([T5_QUEST]), 'T5 scene, narration, quest')
+  ok(JSON.stringify(field(t6, 'PROMPT')) === JSON.stringify([T6_PROMPT]) && JSON.stringify(scenes(t6)) === JSON.stringify([T6_SCENE]) && JSON.stringify(field(t6, 'ITEM')) === JSON.stringify([T6_RIFLE, T6_KEYS, T6_NOTE]), 'T6 prompt, scene, the three items')
+  const main = t7.slice(t7.indexOf('**MAIN'), t7.indexOf('> **Superseded'))
+  const note = [...main.matchAll(/^> (.+)$/gm)].map(m => m[1])
+  ok(JSON.stringify(note) === JSON.stringify([...T7_NOTE, T7_SIGN]), "T7 Kael's note, MAIN, word for word")
+  ok(t7.includes(`*${T7_DESC}*`) && JSON.stringify(field(t7, 'QUEST')) === JSON.stringify([T7_QUEST]), 'T7 item description + quest')
+  ok(JSON.stringify(field(t8, 'PROMPT')) === JSON.stringify([T8_PROMPT, T8_COURSER]) && JSON.stringify(scenes(t8)) === JSON.stringify([T8_SCENE]) && JSON.stringify(field(t8, 'NARRATION')) === JSON.stringify([T8_NARRATION]) && JSON.stringify(field(t8, 'QUEST')) === JSON.stringify([T8_QUEST]), 'T8 prompts, scene, narration, quest')
+  ok(![...YARD_MAIL.map(d => d.title + (d.body ?? '')), T5_SCENE, T6_SCENE].some(t => /journal|invite|second paper/i.test(t)), 'no yard text mentions a second paper (G4)')
 } else console.log('SKIP (H): athernyx canon not on this machine')
 
 console.log(fails ? `${fails}/${n} FAILED` : `spine: ${n} passed`)
