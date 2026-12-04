@@ -112,7 +112,7 @@ try {
     // after the dome: back to normal
     // the dome runs on the COMBAT clock (c.clock), which lags the wall clock on a slow software-GL frame: wait on it, up to 240 s (the EliteDesk ran it ~10x slow)
     const c0 = await p.evaluate(() => (window as any).__ather.combat().clock), w0 = Date.now()
-    const gone = await poll(async () => { await nudge(p); return p.evaluate(() => !((window as any).__ather.combat().fields ?? []).some((f: any) => f.dome)) }, 90000)
+    const gone = await poll(async () => { await nudge(p); return p.evaluate(() => !((window as any).__ather.combat().fields ?? []).some((f: any) => f.dome)) }, 240000)
     const c1 = await p.evaluate(() => (window as any).__ather.combat().clock)
     await sleep(1500)
     const after = await read()
