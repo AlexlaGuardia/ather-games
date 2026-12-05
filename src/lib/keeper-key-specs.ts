@@ -59,6 +59,7 @@ export const KEEPER_KEY_SPECS: readonly { base: string; worldTied: boolean }[] =
   { base: 'open.mapfilter.v1',       worldTied: false },  // M397: the map legend's icon kinds switched off (ui/map-filter.ts)
   { base: 'open.waypoints.v1',       worldTied: false },  // M399 s1: the keeper's own named map waypoints + the picked one (open/shared/waypoints.ts)
   { base: 'open.mail.v1',            worldTied: false },  // M405: the keeper's mailbox (shared/mailbox.ts): Station post waiting, letters kept, keys ever delivered
+  { base: 'open.gates.v1',           worldTied: false },  // M399 s3: the settlements whose Hollows this keeper cleared = their gates open (open/ather/settlement-gates-save.ts)
 ]
 
 // ── THE GARDEN: what the account's plot owns, shared by every keeper on it (M12 step 1, 2026-11-17) ───────────

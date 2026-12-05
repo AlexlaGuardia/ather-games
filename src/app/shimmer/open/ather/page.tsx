@@ -228,7 +228,8 @@ import { aimPick, lookDir, type Pickable } from '../shared/aim-pick'
 import { MOGLIN_HEIGHT } from '../shared/moglin-model'
 import { useInfections } from './use-infection'   // M128 s1
 import { infectNodes, NO_NODES, infectedGround, championSpot } from './infection'
-import { allGates, gateArrival } from './settlement-gates'   // BETA M399 s2: Greg's portal -> Brightstead's gate; settlement gates open once cleared
+import { allGates, gateArrival, withCleared } from './settlement-gates'   // BETA M399 s2: Greg's portal -> Brightstead's gate; s3: a settlement's gate opens when its Hollows are cleared
+import { loadCleared, saveCleared } from './settlement-gates-save'   // BETA M399 s3
 import { GATE_REFUSED } from './settlement-gate-words'
 import { SettlementGateView } from './settlement-gate-view'
 import { infectId, INFECT_R } from './infect-id'
@@ -521,8 +522,9 @@ function AtherSliceGame() {
   useEffect(() => { runVillage(true); const id = setInterval(() => runVillage(false), 60_000); return () => clearInterval(id) }, [runVillage])
   const eatQueue = useRef<number[]>([])   // meals spent, healed on the combat layer's next frame (ather/cooking.ts)
   const [net, setNet] = useState<Network | null>(null), netRef = useRef<Network | null>(null), placeRef = useRef<string | null>(null)
-  /** BETA M399 s2: the v2 Wilds' gates now (settlement-gates.ts): open = Brightstead's + every settlement the keeper's infection has SAVED (cleared), read through use-infection (ONE switch: owner-only today, so a keeper's settlement gates stay shut until infections ship). v1 = none. */
-  const gatesNow = () => { const n = netRef.current; return n && ather2FromUrl(location.search) ? allGates(n, infectionRef.current.state) : [] }
+  /** BETA M399 s2+s3: the v2 Wilds' gates now (settlement-gates.ts): open = Brightstead's + every settlement whose Hollows THIS keeper cleared (the per-keeper list, settlement-gates-save.ts; every keeper, not owner-only). v1 = none. */
+  const [gatesCleared, setGatesCleared] = useState<readonly string[]>(() => (typeof window === 'undefined' ? [] : loadCleared())), gatesClearedRef = useRef(gatesCleared); gatesClearedRef.current = gatesCleared
+  const gatesNow = () => { const n = netRef.current; return n && ather2FromUrl(location.search) ? allGates(n, gatesClearedRef.current) : [] }
   const atFairDoor = (x: number, z: number) => { const n = netRef.current; return n && zoneRef0.current === 'wilds' ? tentAtDoor(n, x, z) : null }   // M233: which tent's door
   const zoneRef0 = useRef<string>('plot')
   const aimRef = useRef<Aim>({ tree: null, dist: Infinity }), fxRef = useRef<ForestryFx | null>(null)
@@ -947,6 +949,13 @@ function AtherSliceGame() {
     const { tx, ty } = tileOf(x, z), t = ww.at(tx, ty); if (!t) return undefined
     return zoneId(ownerOf(nodesByTile.get(t.name) ?? [], x, z)?.id) ?? undefined
   } : undefined, [ww, allNodes, nodesByTile, fused])
+  // BETA M399 s3: a settlement's Hollows = the zone its middle stands in; that zone clean in the keeper's OWN ledger (champion down) =
+  // the settlement cleared, saved in the keeper's list (only grows: a gate once open stays open). A guest in a party writes none.
+  useEffect(() => {
+    if (!spread || !net || !nodeOwner || guest.ledger) return
+    const next = withCleared(net, gatesClearedRef.current, nodeOwner, spread.clean)
+    if (next !== gatesClearedRef.current) { gatesClearedRef.current = next; saveCleared(next); setGatesCleared(next) }
+  }, [spread, net, nodeOwner, guest.ledger])
   // what the fight and the plumes need: the infected nodes near you (963 mounds would sink the frame rate)
   const [nearKey, setNearKey] = useState('')
   const nearNodes = useMemo(() => { const p = pos.current; return nodes.filter(n => Math.abs(n.x - p.x) < 450 && Math.abs(n.z - p.z) < 450) }, [nodes, nearKey]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -1632,6 +1641,7 @@ function AtherSliceGame() {
       open: (k: 'gate' | 'greg' | 'athernyx') => { if (k === 'greg') openGreg(); else setPanel({ kind: 'map', view: k === 'athernyx' ? 'athernyx' : 'ather', travel: true }) },
       travel: (d: Dest) => travel(d),
       gates: () => gatesNow().map(g => ({ id: g.id, x: g.x, z: g.z, open: g.open })),   // READ (BETA M399 s2 m399-gates-check)
+      gatesCleared: () => [...gatesClearedRef.current],   // READ (BETA M399 s3)
       clusterMates: () => clusterRef.current.mates.map(m => m.name),   // M262 check: whose gardens stand round my Green
       grant: (grey = 0, pages = 0) => updateGarden({ ...garden, grey: garden.grey + grey, pages: garden.pages + pages }),
       resetGarden: () => updateGarden(freshGarden()),
@@ -1694,6 +1704,7 @@ function AtherSliceGame() {
       wmLit: () => wayRef.current.map(w => ({ id: w.id, node: w.node ?? null, lit: isLit(w, infectedSet) })),
       wmGrey: (id: string) => { const cur = spreadRef.current; if (!cur || !cur.clean.includes(id)) return false; const s = { ...cur, clean: cur.clean.filter(c => c !== id) }; saveSpread(s); setSpread(s); setSmap({ ...smapRef.current, grey: { ...smapRef.current.grey, [id]: clock() } }); return true },
       wmClear: (id: string) => { const cur = spreadRef.current; if (!cur || !allNodes.some(n => n.id === id)) return false; const s = clearAt(cur, id, clock()); saveSpread(s); setSpread(s); setSmap(tend(smapRef.current, id, clock())); return true },
+      gateZone: (id: string) => { const st = netRef.current?.settlements.find(q => q.id === id), z = st && nodeOwner ? nodeOwner(st.x, st.z) : null, n = z ? allNodes.find(q => q.id === z) : null; return n ? { id: n.id, x: n.x, z: n.z, clean: !!spreadRef.current?.clean.includes(n.id) } : null },   // READ (BETA M399 s3): the zone that holds a settlement's Hollows
       wmClearHere: () => { const p = pos.current, id = nodeOwner?.(p.x, p.z), cur = spreadRef.current; if (!id || !cur) return null; const s = clearAt(cur, id, clock()); saveSpread(s); setSpread(s); setSmap(tend(smapRef.current, id, clock())); return id },
     }
   }, [plantHere, liftWaymark, nodeOwner, groundOwner, infectedSet, allNodes, ww, travel])

@@ -4,12 +4,15 @@
 //   · Brightstead's gate is where Greg's road comes in: the fold map's old "Gregory's waymark" stop now sets the keeper down there.
 //     It is always open (Greg sends the keeper there).
 //   · Each season settlement of the v2 Wilds (network-s1.json, ids s1-N) has a gate on the first road out of it. It is SHUT until
-//     the settlement is CLEARED; cleared = its infection's champion went down (infection.ts `saved`, "saved for good"): the one
-//     clear record the game keeps per settlement id. Shut = no travel, the map shows it greyed. Open = a stop on the fold map.
+//     the settlement is CLEARED. Shut = no travel, the map shows it greyed. Open = a stop on the fold map.
+//   · s3 (Alex 12-05, Magii d722cca): CLEARED = the settlement's HOLLOWS are cleared (it replaced s2's "infection saved": most
+//     places are never infected, and infections are owner-only). The settlement's Hollows = the Wilds ZONE its middle stands in
+//     (the fused node: one champion + its Hollows; the zone id the spread ledger keeps). That zone going clean in the keeper's
+//     spread ledger (its champion down: spread.ts clearAt) adds the settlement id to the keeper's own CLEARED list
+//     (settlement-gates-save.ts, per keeper, every keeper). The list only grows: a gate once opened stays open.
 // Where a gate stands is build (Jin's), not canon: the road in, GATE_R out from the middle. No words in here (labels: panels.tsx).
 // ★ PURE.
 import type { Network, Settlement } from './network'
-import type { Infection } from './infection'
 
 /** Brightstead's middle on the v2 Wilds (page.tsx BRIGHTSTEAD_V2, the network's `brightstead` path end) */
 export const BRIGHTSTEAD_AT = { x: 450, z: -950 }
@@ -45,8 +48,16 @@ function roadOut(net: Network, id: string, prefer?: string): Pt[] | null {
   return p.a === id ? pts : [...pts].reverse()
 }
 
-/** cleared = the settlement's infection was beaten (saved for good). No record = nothing cleared. */
-export const isCleared = (id: string, inf: Pick<Infection, 'saved'> | null): boolean => !!inf && inf.saved.includes(id)
+/** cleared = the id is in the keeper's cleared list. No list = nothing cleared. */
+export const isCleared = (id: string, cleared: readonly string[] | null): boolean => !!cleared && cleared.includes(id)
+
+/** The keeper's cleared list after the spread ledger `clean`: every gated settlement whose zone (`zoneAt` its middle) is clean is
+ *  added; nothing is ever taken out. Returns `prev` itself when nothing was added (no save, no re-render). */
+export function withCleared(net: Network, prev: readonly string[], zoneAt: (x: number, z: number) => string | null | undefined, clean: readonly string[]): readonly string[] {
+  const c = new Set(clean), add: string[] = []
+  for (const s of net.settlements) if (hasGate(s) && !prev.includes(s.id)) { const z = zoneAt(s.x, s.z); if (z && c.has(z)) add.push(s.id) }
+  return add.length ? [...prev, ...add].sort() : prev
+}
 
 /** Brightstead's gate: on Greg's road, BRIGHTSTEAD_GATE_R out. Always open. null = the network has no Greg road to it. */
 export function brightsteadGate(net: Network): Gate | null {
@@ -57,17 +68,17 @@ export function brightsteadGate(net: Network): Gate | null {
 
 /** a season settlement's gate (generated ids only: never Greg's stone, the Glade, a camp) */
 export const hasGate = (s: Settlement): boolean => /^s\d+-\d+$/.test(s.id)
-export function settlementGate(net: Network, s: Settlement, inf: Pick<Infection, 'saved'> | null): Gate | null {
+export function settlementGate(net: Network, s: Settlement, cleared: readonly string[] | null): Gate | null {
   const pts = roadOut(net, s.id); if (!pts) return null
   const a = along(pts, s.x, s.z, GATE_R)
-  return a && { id: s.id, ...a, open: isCleared(s.id, inf) }
+  return a && { id: s.id, ...a, open: isCleared(s.id, cleared) }
 }
 
 /** Every gate on the map: Brightstead's first, then each settlement's in the network's order. */
-export function allGates(net: Network, inf: Pick<Infection, 'saved'> | null): Gate[] {
+export function allGates(net: Network, cleared: readonly string[] | null): Gate[] {
   const out: Gate[] = []
   const b = brightsteadGate(net); if (b) out.push(b)
-  for (const s of net.settlements) if (hasGate(s)) { const g = settlementGate(net, s, inf); if (g) out.push(g) }
+  for (const s of net.settlements) if (hasGate(s)) { const g = settlementGate(net, s, cleared); if (g) out.push(g) }
   return out
 }
 

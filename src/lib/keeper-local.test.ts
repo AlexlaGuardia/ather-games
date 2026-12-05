@@ -431,6 +431,7 @@ const OWNERS: Record<string, string> = {
   'open.burrSeen.v1': 'open/ather/burrfolk.ts',   // BETA M112 s3: Burrfolk stall stock last seen (newstock bark)
   'open.mapfilter.v1': 'ui/map-filter.ts',   // BETA M397: map legend filters
   'open.waypoints.v1': 'open/shared/waypoints.ts',   // BETA M399 s1: player waypoints
+  'open.gates.v1': 'open/ather/settlement-gates-save.ts',   // BETA M399 s3: cleared settlements (gates)
   'open.keeper.name.v1': '../../lib/keeper-roster.ts',   // M66 s3: the name a player gives a keeper (KEEPER_NAME_KEY)
 }
 ok(Object.keys(OWNERS).length === KEEPER_KEYS.length,

@@ -1,103 +1,148 @@
-// BETA M399 s2: GATES (Alex 12-03). On prod, owner (infections are owner-only: the ONE switch, use-infection.tsx), fresh profile, the v2
-// Wilds (default), every non-GET fetch stubbed. The infection record is seeded: s1-2 SAVED (cleared), s1-6 LOST, s1-9 never infected.
+// BETA M399 s2+s3: GATES (Alex 12-03; s3 Alex 12-05: a settlement's gate opens when its HOLLOWS are cleared). On prod, fresh profiles,
+// the v2 Wilds (default), every non-GET fetch stubbed. Two keepers: the OWNER, then a NON-owner (s3: gates work for every keeper).
+// OWNER: the keeper's cleared list (open.gates.v1) is seeded with s1-2; the infection record has s1-9 SAVED (s3: that opens nothing).
 //  a  Greg's portal: the fold map's old "Gregory's waymark" stop is gone; its stop is Brightstead's gate and it sets the keeper down
 //     outside Brightstead's gate (settlement-gates.ts gateArrival)
-//  b  an uncleared settlement's gate (s1-9, and the lost s1-6) is SHUT: no stop for it on the map, and travel to it is refused
-//  c  a cleared one (s1-2) is an open stop and travels; then s1-9 is cleared in the record (saved) and after a reload ITS gate is open
-//     and travels too.   d  0 page errors.  Shots of the graybox gates for alex-look.
-//   npx tsx scripts/m399-gates-check.mts [--url https://ather.games] [--out dir]      (OWNER_KEY from env or .env; run on the EliteDesk)
+//  b  s1-9's gate is SHUT (infection-saved no longer counts): no stop, travel refused with the signed 12-05b toast
+//  c  the cleared s1-2 is an open stop and travels. Then s1-9's Hollows: the keeper goes to the zone its middle stands in and fells
+//     that zone's champion through the live fight (m128's bar loop) -> the gate opens (no reload), the id is in the keeper's list,
+//     it is a stop on the map and travel lands at it; after a reload it is still open.
+//  n  NON-owner keeper, nothing seeded: s1-9 shut + refused; fell its zone's champion -> open, a stop, travel lands.   d  0 page errors.
+//   npx tsx scripts/m399-gates-check.mts [--url https://ather.games] [--out dir] [--only owner|guest]   (OWNER_KEY from env or .env; EliteDesk)
 import puppeteer, { type Page } from 'puppeteer-core'
 import { existsSync, readFileSync, mkdirSync } from 'node:fs'
 import { STARTING_SQUARES } from '../src/app/shimmer/open/ather/plot'
 import { LAYOUT } from '../src/app/shimmer/open/ather/garden-snapshot'
 import { allGates, gateArrival } from '../src/app/shimmer/open/ather/settlement-gates'
+import { GATE_REFUSED } from '../src/app/shimmer/open/ather/settlement-gate-words'
 import type { Network } from '../src/app/shimmer/open/ather/network'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m399-gates'); mkdirSync(out, { recursive: true })
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m399-gates'), only = flag('--only', ''); mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /^OWNER_KEY=(.+)$/m.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
-if (!KEY) { console.error('no OWNER_KEY'); process.exit(2) }
+if (!KEY && only !== 'guest') { console.error('no OWNER_KEY'); process.exit(2) }
 const net = JSON.parse(readFileSync('public/open/ather2/network-s1.json', 'utf8')) as Network
-const SEED = { v: 1, season: 1, next: null, active: null, saved: ['s1-2'], lost: ['s1-6'], told: 1, assigned: 1 }
-const want = (id: string, saved: string[]) => gateArrival(allGates(net, { saved }).find(g => g.id === id)!)!
+const INF = { v: 1, season: 1, next: null, active: null, saved: ['s1-9'], lost: ['s1-6'], told: 1, assigned: 1 }
+const want = (id: string) => gateArrival(allGates(net, [id]).find(g => g.id === id)!)!
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const poll = async (f: () => Promise<boolean>, ms = 60000) => { for (let t = 0; t < ms; t += 500) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 const errs: string[] = []
-try {
+
+async function keeper(owner: boolean) {
+  const L = owner ? '' : 'n. ', tag = owner ? 'owner' : 'guest'
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
-  p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
-  await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
+  if (owner) await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
   await p.goto(`${url}/api/owner`, { waitUntil: 'load', timeout: 60000 })
-  ok(await p.evaluate(() => fetch('/api/owner', { cache: 'no-store' }).then(r => r.json()).then(d => !!d.owner)), '0. the OWNER')
+  ok(await p.evaluate(() => fetch('/api/owner', { cache: 'no-store' }).then(r => r.json()).then(d => !!d.owner)) === owner, owner ? '0. the OWNER' : 'n. NOT the owner')
   await p.evaluateOnNewDocument((s: any) => {
     const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true
     if (sessionStorage.getItem('m399g')) return; sessionStorage.setItem('m399g', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     localStorage.setItem('ather.garden.v1', JSON.stringify({ owned: s.owned, grey: 50, pages: 10, layout: s.layout }))
     localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait'] }))
-    localStorage.setItem('ather.infection.v1', JSON.stringify(s.save))
-  }, { owned: [...STARTING_SQUARES], layout: LAYOUT, save: SEED })
+    if (s.inf) localStorage.setItem('ather.infection.v1', JSON.stringify(s.inf))
+    if (s.cleared) localStorage.setItem('open.gates.v1', JSON.stringify({ v: 1, cleared: s.cleared }))
+  }, { owned: [...STARTING_SQUARES], layout: LAYOUT, inf: owner ? INF : null, cleared: owner ? ['s1-2'] : null })
   const G = (f: string, ...a: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), f, a) as Promise<any>
   const at = async () => { const s = await G('state'); return { zone: await G('zone'), x: s?.x ?? s?.px, z: s?.z ?? s?.pz } }
   const arrived = (w: { x: number; z: number }) => poll(async () => { const h = await at(); return h.zone === 'wilds' && Math.hypot(h.x - w.x, h.z - w.z) < 8 }, 90000)
   const openMap = async () => { await G('open', 'gate'); await p.waitForSelector('[data-panel="fold-map"]', { timeout: 20000 }); await sleep(800) }
   const closeMap = async () => { await p.keyboard.press('Escape'); await sleep(600) }
   const stopBtn = (id: string) => p.$(`[data-panel="fold-map"] button[data-gate-stop="${id}"]`)
+  const said = () => p.evaluate(() => [...document.querySelectorAll('[data-say]')].map(e => (e.textContent ?? '').trim())) as Promise<string[]>
   const load = async () => {
     await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.gates && ((window as any).__ather.gates()?.length ?? 0) > 0, { timeout: 240000 }); await sleep(4000)
   }
+  const goto = async (x: number, z: number, near = 120) => poll(async () => { const s = await G('state'); if ((await G('zone')) === 'wilds' && s && Math.hypot((s.x ?? s.px) - x, (s.z ?? s.pz) - z) < near) return true; await G('wmGoto', x, z); await sleep(5000); return false }, 120000)
+  const tp = async (x: number, z: number) => { await p.evaluate((x, z) => (window as any).__ather.tp(x, z), x, z); await sleep(1500) }
+  const alive = () => p.evaluate(() => { if ((window as any).__m399hp) return; (window as any).__m399hp = setInterval(() => { const c = (window as any).__ather?.combat?.(); if (c) c.keeper.hp = c.keeper.maxHp }, 200) })
+  const champ = () => p.evaluate(() => { const c = (window as any).__ather.combat?.()?.champ; return c ? { nodeId: c.nodeId, state: c.state, bar: c.bar } : null }) as Promise<any>
+  const shutRefused = async (id: string, what: string) => {   // travel to a shut gate: the keeper stays, the signed toast shows
+    const here = await at(); await G('travel', { kind: 'gate', id })
+    const told = await poll(async () => (await said()).includes(GATE_REFUSED), 5000); await sleep(3000)
+    const after = await at(), w = want(id)
+    ok(Math.hypot(after.x - here.x, after.z - here.z) < 20 && Math.hypot(after.x - w.x, after.z - w.z) > 200, `${L}b. travel to ${what} refused (stayed at ${after.x?.toFixed(0)},${after.z?.toFixed(0)})`)
+    ok(told, `${L}b. the toast reads the signed 12-05b line "${GATE_REFUSED}" (${JSON.stringify(await said())})`)
+  }
+  /** s3: fell the champion of the zone s1-9's middle stands in, through the live fight (m128-infection-check's bar loop) */
+  const fellHollows = async (sid: string) => {
+    const zn = await G('gateZone', sid) as { id: string; x: number; z: number; clean: boolean } | null
+    ok(!!zn && !zn.clean, `${L}c. ${sid}'s Hollows = the zone its middle stands in, infected (${JSON.stringify(zn)})`); if (!zn) return
+    ok(await goto(zn.x, zn.z), `${L}c. walked to that zone`); await alive(); await tp(zn.x, zn.z)
+    if (!(await poll(async () => (await champ())?.nodeId === zn.id, 15000))) for (let k = 0; k < 8 && (await champ())?.nodeId !== zn.id; k++) { await tp(zn.x + Math.cos(k * 0.785) * 20, zn.z + Math.sin(k * 0.785) * 20); await sleep(5000) }
+    const c0 = await champ(); ok(c0?.nodeId === zn.id, `${L}c. its champion rose (${JSON.stringify(c0)})`)
+    await poll(async () => (await champ())?.state !== 'rise', 90000); await p.screenshot({ path: `${out}/${tag}-c-champion.png` })
+    for (let bar = 0; bar < 3; bar++) {
+      await p.waitForFunction((n: number) => { const ch = (window as any).__ather.combat().champ; return !ch || (ch.state !== 'submerge' && ch.state !== 'rise' && ch.bar >= n) }, { timeout: 90000 }, bar)
+      await p.evaluate(() => { const ch = (window as any).__ather.combat().champ; if (ch) { ch.hp = 1; ch.state = 'recover'; ch.t = 30 } })
+      await p.waitForFunction((n: number) => { const c = (window as any).__ather.combat(), ch = c.champ; if (!ch || ch.state === 'submerge' || ch.bar > n) return true
+        c.keeper.hp = c.keeper.maxHp; c.rounds.push({ x: ch.x, y: ch.y + 1.7, z: ch.z + 6, vx: 0, vy: 0, vz: -40, life: 1, dmg: 10, crit: 16 }); return false }, { timeout: 60000, polling: 400 }, bar)
+    }
+    ok(await poll(async () => !!(await G('gateZone', sid))?.clean, 20000), `${L}c. the zone is clean in the keeper's ledger`)
+  }
+
   await load()
-  // ── 0 · the gates the page sees ──
   const g0 = await G('gates') as { id: string; open: boolean }[], open0 = g0.filter(g => g.open).map(g => g.id).join()
-  ok(g0.length === 12 && open0 === 'brightstead,s1-2', `0. 12 gates; open = Brightstead + the cleared s1-2 (got ${g0.length}: ${open0})`)
-  // ── a · Greg's portal -> Brightstead's gate ──
-  await openMap()
-  const texts = await p.$$eval('[data-panel="fold-map"] button', bs => bs.map(b => (b as HTMLElement).innerText.split('\n')[0].trim()))
-  ok(!texts.includes("Gregory's waymark"), `a. the old "Gregory's waymark" stop is gone (${texts.join(' | ')})`)
-  const bBtn = await stopBtn('brightstead')
-  ok(!!bBtn && (await bBtn.evaluate(b => (b as HTMLElement).innerText.split('\n')[0].trim())) === 'Brightstead gate', 'a. its stop is Brightstead gate')
-  await bBtn?.click()
-  const wb = want('brightstead', SEED.saved)
-  ok(await arrived(wb), `a. Greg's portal set the keeper down outside Brightstead's gate (${JSON.stringify(await at())} want ${wb.x.toFixed(1)},${wb.z.toFixed(1)})`)
-  await sleep(4000); await p.screenshot({ path: `${out}/a-brightstead-gate.png` })
+  const want0 = owner ? 'brightstead,s1-2' : 'brightstead'
+  ok(g0.length === 12 && open0 === want0, `${L}0. 12 gates; open = ${want0} (got ${g0.length}: ${open0})${owner ? ': s1-9 SAVED in the infection record opens nothing' : ''}`)
+  if (owner) {
+    // ── a · Greg's portal -> Brightstead's gate ──
+    await openMap()
+    const texts = await p.$$eval('[data-panel="fold-map"] button', bs => bs.map(b => (b as HTMLElement).innerText.split('\n')[0].trim()))
+    ok(!texts.includes("Gregory's waymark"), `a. the old "Gregory's waymark" stop is gone (${texts.join(' | ')})`)
+    const bBtn = await stopBtn('brightstead')
+    ok(!!bBtn && (await bBtn.evaluate(b => (b as HTMLElement).innerText.split('\n')[0].trim())) === 'Brightstead gate', 'a. its stop is Brightstead gate')
+    await bBtn?.click()
+    const wb = want('brightstead')
+    ok(await arrived(wb), `a. Greg's portal set the keeper down outside Brightstead's gate (${JSON.stringify(await at())} want ${wb.x.toFixed(1)},${wb.z.toFixed(1)})`)
+    await sleep(4000); await p.screenshot({ path: `${out}/a-brightstead-gate.png` })
+  } else {
+    await openMap(); const bBtn = await stopBtn('brightstead'); await bBtn?.click()
+    ok(await arrived(want('brightstead')), 'n. Brightstead gate travels for a non-owner')
+  }
   // ── b · an uncleared settlement's gate is shut ──
   await openMap()
-  ok(!(await stopBtn('s1-9')) && !(await stopBtn('s1-6')), 'b. no travel stop for s1-9 (never cleared) or s1-6 (lost)')
+  ok(!(await stopBtn('s1-9')), `${L}b. no travel stop for s1-9 (Hollows not cleared)`)
   const shutRows = await p.$$eval('[data-panel="fold-map"] [data-gate-open="0"]', es => es.map(e => (e as HTMLElement).dataset.gateStop ?? (e as HTMLElement).dataset.gatePin))
-  ok(shutRows.every(id => id !== 's1-2' && id !== 'brightstead'), `b. shut rows/pins are uncleared ones only (${shutRows.join()})`)
+  ok(shutRows.every(id => id !== 's1-2' || !owner) && !shutRows.includes('brightstead'), `${L}b. shut rows/pins are uncleared ones only (${shutRows.join()})`)
   await closeMap()
-  const here = await at()
-  await G('travel', { kind: 'gate', id: 's1-9' }); await sleep(6000)
-  const after = await at(), w9 = want('s1-9', ['s1-9'])
-  ok(Math.hypot(after.x - here.x, after.z - here.z) < 20 && Math.hypot(after.x - w9.x, after.z - w9.z) > 200, `b. travel to s1-9's shut gate refused (stayed at ${after.x?.toFixed(0)},${after.z?.toFixed(0)})`)
-  await G('travel', { kind: 'gate', id: 's1-6' }); await sleep(4000)
-  const after6 = await at(); ok(Math.hypot(after6.x - here.x, after6.z - here.z) < 20, 'b. travel to the lost s1-6 gate refused')
-  // ── c · a cleared settlement's gate is an open travel point ──
-  await openMap()
-  const c2 = await stopBtn('s1-2')
-  ok(!!c2 && (await c2.evaluate(b => (b as HTMLElement).dataset.gateOpen)) === '1', 'c. the cleared s1-2 gate is a stop on the map')
-  await c2?.click()
-  const w2 = want('s1-2', SEED.saved)
-  ok(await arrived(w2), `c. travelled to s1-2's gate (${JSON.stringify(await at())} want ${w2.x.toFixed(1)},${w2.z.toFixed(1)})`)
-  await sleep(4000); await p.screenshot({ path: `${out}/c-open-gate-s1-2.png` })
-  // clear s1-9 in the record (its champion down = saved), reload: its gate opens
-  await p.evaluate(() => { const k = 'ather.infection.v1', s = JSON.parse(localStorage.getItem(k)!); s.saved = [...s.saved, 's1-9']; localStorage.setItem(k, JSON.stringify(s)) })
-  await load()
-  // the reload RESUMES the keeper at the s1-2 gate (last-spot.ts); that arrival closes any panel (arrive -> setPanel(null)), so the
-  // map is opened only once the keeper is set back down, not raced against the resume (12-05: the map shut under the probe)
-  ok(await arrived(w2), `c. the reload resumed the keeper at s1-2's gate (${JSON.stringify(await at())})`); await sleep(3000)
-  const g1 =await G('gates') as { id: string; open: boolean }[]
-  ok(!!g1.find(g => g.id === 's1-9')?.open, `c. once s1-9 is cleared its gate is open (${g1.filter(g => g.open).map(g => g.id).join()})`)
-  await openMap()
+  await shutRefused('s1-9', "s1-9's shut gate")
+  if (owner) {
+    // ── c · a cleared settlement's gate is an open travel point ──
+    await openMap()
+    const c2 = await stopBtn('s1-2')
+    ok(!!c2 && (await c2.evaluate(b => (b as HTMLElement).dataset.gateOpen)) === '1', 'c. the cleared s1-2 gate is a stop on the map')
+    await c2?.click()
+    ok(await arrived(want('s1-2')), `c. travelled to s1-2's gate (${JSON.stringify(await at())})`)
+    await sleep(4000); await p.screenshot({ path: `${out}/c-open-gate-s1-2.png` })
+  }
+  // ── c · kill s1-9's Hollows: its gate opens, becomes a stop, travel lands ──
+  await fellHollows('s1-9')
+  ok(await poll(async () => !!((await G('gates')) as any[]).find(g => g.id === 's1-9')?.open, 15000), `${L}c. s1-9's Hollows cleared -> its gate is OPEN (no reload)`)
+  const list = await G('gatesCleared') as string[], stored = await p.evaluate(() => JSON.parse(localStorage.getItem('open.gates.v1') ?? 'null'))
+  ok(list.includes('s1-9') && !!stored?.cleared?.includes('s1-9'), `${L}c. s1-9 saved in the keeper's own cleared list (${JSON.stringify(stored)})`)
+  await p.screenshot({ path: `${out}/${tag}-c-cleared.png` })
+  await openMap(); await sleep(500)
   const c9 = await stopBtn('s1-9')
-  const diag = c9 ? '' : ` (${JSON.stringify(await p.evaluate(() => ({ map: !!document.querySelector('[data-panel="fold-map"]'), stops: [...document.querySelectorAll('[data-panel="fold-map"] [data-gate-stop],[data-panel="fold-map"] [data-gate-pin]')].map(e => `${e.tagName}:${(e as HTMLElement).dataset.gateStop ?? (e as HTMLElement).dataset.gatePin}:${(e as HTMLElement).dataset.gateOpen}`), zone: (window as any).__ather?.zone?.() })))})`
-  ok(!!c9, `c. s1-9 gate now a stop on the map${diag}`)
+  ok(!!c9 && (await c9.evaluate(b => (b as HTMLElement).dataset.gateOpen)) === '1', `${L}c. s1-9 gate now a stop on the map`)
+  await p.screenshot({ path: `${out}/${tag}-c-map-s1-9-stop.png` })
   await c9?.click()
-  ok(await arrived(w9), `c. travelled to s1-9's gate (${JSON.stringify(await at())} want ${w9.x.toFixed(1)},${w9.z.toFixed(1)})`)
-  await sleep(4000); await p.screenshot({ path: `${out}/c-opened-gate-s1-9.png` })
-} catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) } finally { await br.close() }
+  const w9 = want('s1-9')
+  ok(await arrived(w9), `${L}c. travelled to s1-9's gate (${JSON.stringify(await at())} want ${w9.x.toFixed(1)},${w9.z.toFixed(1)})`)
+  await sleep(4000); await p.screenshot({ path: `${out}/${tag}-c-opened-gate-s1-9.png` })
+  if (owner) {
+    await load(); await arrived(w9); await sleep(2000)
+    ok(!!((await G('gates')) as any[]).find(g => g.id === 's1-9')?.open, 'c. after a reload s1-9 is still open')
+  }
+  await p.close()
+}
+try {
+  if (only !== 'guest') await keeper(true).catch(e => ok(false, `owner threw: ${String(e).slice(0, 300)}`))
+  if (only !== 'owner') await keeper(false).catch(e => ok(false, `guest threw: ${String(e).slice(0, 300)}`))
+} finally { await br.close() }
 ok(errs.length === 0, `d. 0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
 console.log(fails ? `FAIL (${fails})` : 'ALL PASS'); process.exit(fails ? 1 : 0)

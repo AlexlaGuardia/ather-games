@@ -2,8 +2,8 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import type { Network } from './network'
-import { allGates, brightsteadGate, gateArrival, isCleared, BRIGHTSTEAD_AT, BRIGHTSTEAD_GATE_R, GATE_R, GATE_OUT } from './settlement-gates'
-import { freshInfection } from './infection'
+import { allGates, brightsteadGate, gateArrival, isCleared, withCleared, BRIGHTSTEAD_AT, BRIGHTSTEAD_GATE_R, GATE_R, GATE_OUT } from './settlement-gates'
+import { parseCleared } from './settlement-gates-save'
 
 let pass = 0
 const fails: string[] = []
@@ -28,7 +28,7 @@ ok(b && b.open && !!b.city, "Brightstead's gate is open with no record at all")
 ok(b && (b.ox * (-300 - BRIGHTSTEAD_AT.x) + b.oz * (300 - BRIGHTSTEAD_AT.z)) > 0, "Brightstead's way out faces Greg's side")
 
 // 2. every season settlement has a gate GATE_R out on a road of its own, shut with no record
-const none = allGates(net, null), fresh = allGates(net, freshInfection(1))
+const none = allGates(net, null), fresh = allGates(net, [])
 ok(none.length === 12 && none[0].id === 'brightstead', `12 gates: Brightstead + 11 settlements (got ${none.length})`)
 for (const s of net.settlements) {
   const g = none.find(q => q.id === s.id)
@@ -38,17 +38,35 @@ for (const s of net.settlements) {
   const roads = net.paths.filter(p => p.a === s.id || p.b === s.id)
   ok(roads.some(p => onRoad(g.x, g.z, p.pts)), `${s.id} gate on one of its roads`)
   ok(!g.open, `${s.id} gate shut with no record`)
-  ok(!fresh.find(q => q.id === s.id)!.open, `${s.id} gate shut on a fresh record`)
+  ok(!fresh.find(q => q.id === s.id)!.open, `${s.id} gate shut on an empty cleared list`)
 }
 
-// 3. cleared = saved: that gate opens, the rest stay shut; held / lost do NOT open a gate
-const inf = { ...freshInfection(1), saved: ['s1-3'], lost: ['s1-6'], active: { id: 's1-2', at: 0, online: 0, clue: 1, sent: [] } }
-const gs = allGates(net, inf)
-ok(gs.find(g => g.id === 's1-3')!.open, 'a saved settlement (s1-3) opens its gate')
-ok(!gs.find(g => g.id === 's1-6')!.open, 'a lost settlement (s1-6) stays shut')
-ok(!gs.find(g => g.id === 's1-2')!.open, 'a held settlement (s1-2) stays shut')
+// 3. cleared = in the keeper's cleared list: that gate opens, the rest stay shut (s3: the infection record no longer opens anything)
+const gs = allGates(net, ['s1-3'])
+ok(gs.find(g => g.id === 's1-3')!.open, 'a cleared settlement (s1-3) opens its gate')
+ok(!gs.find(g => g.id === 's1-6')!.open && !gs.find(g => g.id === 's1-2')!.open, 'the others stay shut')
 ok(gs.filter(g => g.open).map(g => g.id).join() === 'brightstead,s1-3', `open = Brightstead + s1-3 (got ${gs.filter(g => g.open).map(g => g.id)})`)
-ok(isCleared('s1-3', inf) && !isCleared('s1-2', inf) && !isCleared('s1-3', null), 'isCleared reads saved only')
+ok(isCleared('s1-3', ['s1-3']) && !isCleared('s1-2', ['s1-3']) && !isCleared('s1-3', null), 'isCleared reads the list only')
+
+// 3b. withCleared: a settlement's Hollows = the zone its middle stands in; that zone clean = the settlement cleared
+const zoneOf = (x: number, z: number) => `z:${Math.round(x)},${Math.round(z)}`   // a stand-in zone field: one zone per settlement middle
+const s9 = net.settlements.find(s => s.id === 's1-9')!, s5 = net.settlements.find(s => s.id === 's1-5')!
+const z9 = zoneOf(s9.x, s9.z)
+const c0: readonly string[] = []
+ok(withCleared(net, c0, zoneOf, []) === c0, 'nothing clean: the same list back (no save)')
+ok(withCleared(net, c0, zoneOf, ['z:1,1', 'other']) === c0, 'a clean zone holding no settlement clears none')
+const c1 = withCleared(net, c0, zoneOf, [z9])
+ok(c1.join() === 's1-9', `s1-9's zone clean -> s1-9 cleared (got ${c1.join()})`)
+ok(allGates(net, c1).find(g => g.id === 's1-9')!.open, "and s1-9's gate opens")
+ok(withCleared(net, c1, zoneOf, [z9]) === c1, 'already cleared: the same list back')
+const c2 = withCleared(net, c1, zoneOf, [zoneOf(s5.x, s5.z)])
+ok(c2.join() === 's1-5,s1-9', `only grows: s1-9 stays when its zone greys again, s1-5 added (got ${c2.join()})`)
+ok(withCleared(net, c0, () => null, [z9]) === c0, 'no zone known at the middle (tiles not indexed): nothing cleared')
+const shared = withCleared(net, c0, () => 'one', ['one'])
+ok(shared.length === 11 && !shared.includes('greg') && !shared.includes('brightstead'), `every gated settlement in a clean zone, never a gateless place (got ${shared.length})`)
+// the stored list: junk dropped, sorted, unique
+ok(parseCleared({ v: 1, cleared: ['s1-9', 's1-2', 's1-9', 7, 'greg', null] }).join() === 's1-2,s1-9', 'parseCleared drops junk, sorts, dedups')
+ok(parseCleared(null).length === 0 && parseCleared({ cleared: 'x' }).length === 0, 'parseCleared: no list = none')
 
 // 4. arrival: a shut gate refuses; an open one sets down GATE_OUT outside, facing the gate (yaw = bearing gate -> keeper)
 ok(gateArrival(none.find(g => g.id === 's1-3')!) === null, 'travel to a shut gate is refused')
