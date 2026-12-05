@@ -222,7 +222,7 @@ export interface CastSpec {
   /** projectile: also Revealed this long on whatever it strikes, beside `statuses` (Forked Bolt jams 1s, marks 4s) */
   markSecs: number
   // ── MOVE-JOBS PASS 2, STEP 9 (09-29): amp — what a cast adds to the keeper's ROUNDS ─────────────────────
-  /** infusion: each round goes on through this many more bodies (Pressure Lance, Keenshard) */
+  /** infusion: each round goes on through this many more bodies (Keenshard; Pressure Lance's pierce job is retired, M441/M443) */
   ampPierce: number
   /** infusion: rounds pass thin cover: conjured walls and field shells (never the map's own walls) */
   ampCover: boolean

@@ -22,7 +22,7 @@ export const MOVE_CARD: Record<string, string> = {
   'living-architecture': 'Grow living wood into structure. Barrier used to SHAPE, not to defend.',
   'tidal-arms': 'Ribbons of water worn as extensions of yourself. They move like limbs, strike like whips, grab like hands.',
   'flash-freeze': 'Shape water, then crystallize it instantly: walls, weapons, restraints. Costs the water it uses.',
-  'pressure-lance': 'Water compressed to a cutting stream. Pure focus, no combination. A needle of water harder than steel.',
+  'pressure-lance': 'Water squeezed into a hard jet, and you ride it forward like a lance. Pure focus, no combination. You go where you aim and stop at the first wall.',   // lark 12-05h (M441 dash)
   'glacial-path': 'Ice anchored into earth: bridges, ramps, terrain that did not exist a second ago, fused to bedrock.',
   'flashpoint': "Ignition delivered at lightning's speed. The fire appears THERE rather than travelling to it.",
   'forge-fist': 'A weapon heated to glowing and held stable. Strikes that cauterize, blades that cut and burn at once.',

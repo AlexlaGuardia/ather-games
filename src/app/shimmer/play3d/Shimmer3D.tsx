@@ -3395,7 +3395,7 @@ function FiringRange({ zoneId, firingRef, adsRef, weaponIdxRef, gridRef, heights
       // wall / OOB / a conjured slab stops it — Stonewall is cover for BOTH sides, or it isn't cover.
       // A Firewall eats what crosses it, which is the "cover" half of its canon line.
       if (cell === undefined || isWallId(cell)) { p.life = 0; continue }
-      // thin cover (a conjured wall, a field's shell) stops a round unless an amp pierces it (Pressure Lance, Keenshard)
+      // thin cover (a conjured wall, a field's shell) stops a round unless an amp pierces it (Keenshard)
       // ...but a TOMB is not thin cover: nothing reaches a sealed foe (Pillar Tomb, step 11)
       if ((!p.cover || tombAt(p.pos.x, p.pos.z)) && conjuredBlockedAt(conjuredRef.current, p.pos.x, p.pos.z, nowFrame, p.pos.y / STEP)) { p.life = 0; continue }
       // the hold's walls are the mortal block (103), which this predicate cannot see — the hold says
@@ -3457,7 +3457,7 @@ function FiringRange({ zoneId, firingRef, adsRef, weaponIdxRef, gridRef, heights
           if (!st?.alive || p.lastId === `guard:${st.id}` || p.pos.distanceToSquared(b.pos) >= HUNTER_HIT_R2) continue
           const crit = p.pos.y > b.pos.y + CRIT_Y
           const gd = (crit ? wCrit : wDmg) * vm(`guard:${st.id}`)
-          // pass 2: a guard-piercing amp (Pressure Lance) goes through a raised barrier at full weight
+          // pass 2: a guard-piercing amp (ampShield: none since M441, Pressure Lance is a dash) goes through a raised barrier at full weight
           const r = damageGuard(guardSim.current.enc, st.id, gd, rangeCfgRef.current.tune, p.shield)
           guardSim.current.enc = r.state
           landed(p, `guard:${st.id}`, b.pos.x, b.pos.z, gd)
@@ -8073,7 +8073,7 @@ export default function Shimmer3D() {
         infusionRef.current = spec.statuses.length
           ? { until: now + spec.surgeSecs * 1000, mult: 1, onHit: spec.statuses[0], onHitSecs: spec.areaSecs }
           : { until: now + spec.surgeSecs * 1000, mult: spec.surgeMult,
-              // pass 2: an amp that changes where a round goes (Pressure Lance, Keenshard, Chain Lightning)
+              // pass 2: an amp that changes where a round goes (Keenshard, Chain Lightning)
               pierce: spec.ampPierce, cover: spec.ampCover, shield: spec.ampShield, shots: spec.ampShots || undefined, arc: spec.ampArc, arcRange: spec.chainRange }
         castCdRef.current[slot] = now + spec.cooldownMs
         setHarvestToast(`${spec.label} — ${spec.statuses.length ? `your shots ${spec.statuses[0] === 'vulnerable' ? 'shred' : 'burn'}`

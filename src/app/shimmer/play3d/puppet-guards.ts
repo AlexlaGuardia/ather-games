@@ -246,7 +246,7 @@ export function stepEncounter(
 export function damageGuard(
   state: EncounterState, id: GuardId, amount: number,
   tuning: Readonly<GuardTuning> = GUARD_TUNING,
-  /** the hit pierces a raised barrier (Pressure Lance, pass 2): full weight lands, the guard is still staggered */
+  /** the hit pierces a raised barrier (an amp with ampShield; none sets it since Pressure Lance became a dash, M441): full weight lands, the guard is still staggered */
   pierce = false,
 ): { state: EncounterState; returned: number } {
   const guards = state.guards.map((g) => ({ ...g }))

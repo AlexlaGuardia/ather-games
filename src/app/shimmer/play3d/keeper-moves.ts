@@ -215,7 +215,7 @@ export const KEEPER_MOVES: KeeperMove[] = [
     // `shackle` — *"clamp a foe in iron"*). No body is the mechanism; ice is.
     collar: 'opens' },
   { id: 'pressure-lance', name: 'Pressure Lance', tier: 'tactical', runes: ['hydro'],
-    effect: 'Water compressed to a cutting stream — pure focus, no combination. A needle of water harder than steel.', collar: 'opens' },
+    effect: 'Water squeezed into a hard jet at your back — pure focus, no combination. You ride it forward like a lance and stop at the first wall; masters aim it mid-stride and cross a room in a breath.', collar: 'opens' },   // amended Alex 12-05 (M441: a dash, the pierce job retired)
   { id: 'fog-bank', name: 'Fog Bank', tier: 'tactical', runes: ['mist', 'breeze'],
     effect: 'Vapor expanded and steered to fill a space with blinding white. Masters anchor it in zones.', collar: 'opens' },
   { id: 'drowning-grasp', name: 'Drowning Grasp', tier: 'tactical', runes: ['fluid', 'mist'],
