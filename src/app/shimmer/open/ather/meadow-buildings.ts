@@ -413,7 +413,7 @@ export const MEADOW_PLANS: readonly MPlan[] = [
     openings: [op('door', 'taproom', 's', -6, 2.6, OUT), op('window', 'taproom', 'n', -6, 2, OUT), op('window', 'taproom', 'w', 2, 2, OUT), op('arch', 'taproom', 'e', -3, 3, 'kitchen'),
       op('door', 'kitchen', 'e', -4, 2.6, OUT), op('door', 'upper', 'e', -3, 2.6, 'chamber'), op('window', 'chamber', 'e', -4, 2, OUT)],
     links: [link('stair', 'taproom', 'upper', -11.6, -7.5, -10, 0.5, { dir: 'n', broken: true }), link('ramp', 'taproom', 'upper', -4, -6, 0, 4, { dir: 'n' })],
-    sockets: [loot('chamber', 8, -4), loot('kitchen', 9, -6), hollow('taproom', -8, 2), hollow('upper', -8, 3)],
+    sockets: [loot('chamber', 8, -4), loot('kitchen', 9, -6), hollow('taproom', -8, 2), hollow('upper', -7, -5)],
     yard: { x0: -16, z0: -12, x1: 16, z1: 10 },
   },
   { // 12 smithy: forge room + a covered yard open along one side
