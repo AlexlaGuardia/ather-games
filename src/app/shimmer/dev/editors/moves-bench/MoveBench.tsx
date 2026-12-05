@@ -325,7 +325,7 @@ function WallShapeKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveF
         <label style={lab}>Height
           <input data-knob="lineHeight" type="range" min={LINE_HEIGHT.min} max={LINE_HEIGHT.max} step={LINE_HEIGHT.step} value={hgt} onChange={e => set({ ...draft, wallShape: 'line', lineHeight: Number(e.target.value) })} />
           <b style={{ color: '#ddd6ea', fontVariantNumeric: 'tabular-nums', minWidth: 34 }}>{hgt} m</b></label>
-        {keeper && <label style={lab}><input data-knob="lineSolid" type="checkbox" checked={!!draft.lineSolid}
+        {keeper && <label style={lab} title="Stands as cover for its Duration."><input data-knob="lineSolid" type="checkbox" checked={!!draft.lineSolid}
           onChange={e => { const d: MoveFxEntry = { ...draft, wallShape: 'line' }; if (e.target.checked) d.lineSolid = true; else delete d.lineSolid; set(d) }} />Solid</label>}
       </>}
     </div>
