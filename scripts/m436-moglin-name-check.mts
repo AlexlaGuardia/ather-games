@@ -31,7 +31,7 @@ let fails = 0
 const OUT = flag('--out', 'docs/looks/m436-2026-12-05'); mkdirSync(OUT, { recursive: true })
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
 const poll = async (fn: () => Promise<boolean>, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(500) } return false }
-const net = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network
+const net = JSON.parse(readFileSync('public/open/ather2/network-s1.json', 'utf8')) as Network   // M396 s2: v2 IS the Wilds (v1 = ?wilds1=1 only)
 const st = net.settlements.find(s => s.id === DIGGER_SURE[0])!
 const folk = folkOf(st, net.season)
 const again = (name: string) => (REMEMBER.again as readonly string[]).map(l => fillKeeper(l, name))
