@@ -74,10 +74,13 @@ const bubble = () => p.evaluate(() => document.querySelector('[data-talk-bubble]
 const talk = async (leg: string) => {
   await wildsAt(p, st.x, st.z)
   await sleep(6000)
+  await p.evaluate((x, z) => (window as any).__ather.tp(x, z), st.x, st.z); await sleep(4000)
+  await p.mouse.click(200, 420); await sleep(800)   // as m108's Digger leg: focus the canvas before E
   const s0 = nearestSpot(builtFolkSpots(st, folk, net.season), st.x, st.z)!, L = Math.hypot(st.x - s0.x, st.z - s0.z), ux = L > 0.1 ? (st.x - s0.x) / L : 0, uz = L > 0.1 ? (st.z - s0.z) / L : 1
   await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look(y, -Math.atan2(1.1, 2)) }, s0.x + ux * 2, s0.z + uz * 2, Math.atan2(ux, uz)); await sleep(1500)
   { const t0 = Date.now(); for (; Date.now() - t0 < 20000; await sleep(250)) if (((await p.evaluate(() => (window as any).__stage?.pending?.() ?? 0)) as number) === 0) break }
-  await poll(() => p.evaluate(() => document.body.innerText.includes('talk to the folk')), 15000)
+  const hint = await poll(() => p.evaluate(() => document.body.innerText.includes('talk to the folk')), 15000)
+  if (!hint) console.log(`  [${leg}] no 'talk to the folk' hint · zone ${await p.evaluate(() => (window as any).__ather?.zone?.())}`)
   await p.keyboard.press('KeyE'); await p.mouse.move(5, 5)
   const up = await poll(async () => !!(await p.$('[data-talk-choices]')) && !!(await bubble()), 30000)
   const on = await p.evaluate(() => (window as any).__folkTalk?.on ?? null) as string | null
