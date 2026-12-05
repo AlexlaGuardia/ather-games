@@ -170,9 +170,13 @@ try {
       const end = (await sticks(a2))!.log.find(e => e.id === st?.id)
       console.log(`   WALL stick ${JSON.stringify(st)} end ${JSON.stringify(end)} · C's wall had ${leftC0.toFixed(2)} s left at the stick`)
       ok(!!end && !!st && end.why === 'broke' && Math.abs((end.at - st.born) - (st.until - st.born)) < 0.25, `4. it BROKE the wall at the wall-break time (${end?.why}, after ${end && st ? (end.at - st.born).toFixed(2) : '?'} s, break ${st ? (st.until - st.born).toFixed(2) : '?'} s)`)
-      const goneA2 = await poll(async () => (await slabs(a2)).length === 0 && !(await wallOn(a2, true)), 5000, 100)
+      // the BORED wall by its own field id (run 1205-234521: A2 still ran leg 3's NON-solid 30 s Firewall on its own clock, which crawls at
+      // swiftshader frame rates (dt capped 1/20 a frame), so "no heard Firewall at all" named the wrong wall)
+      const bored = st?.on.field ?? -1
+      const standsOnA2 = (id: number) => a2.evaluate((i: number) => { const C = (window as any).__ather.combat(); return (C.fields ?? []).some((f: any) => f.id === i && f.until > C.clock) }, id)
+      const goneA2 = await poll(async () => (await slabs(a2)).length === 0 && !(await standsOnA2(bored)), 5000, 100)
       if (!goneA2) console.log(`   A2 still holds: slabs ${JSON.stringify(await slabs(a2))} fields ${JSON.stringify(await a2.evaluate(() => { const C = (window as any).__ather.combat(); return (C.fields ?? []).map((f: any) => ({ id: f.id, m: f.moveId, from: f.from, rid: f.rid, left: +(f.until - C.clock).toFixed(2), solid: f.solid ?? null })) }))}`)
-      ok(goneA2, '4. the wall is gone on A2 (no slab, no field)')
+      ok(goneA2 && bored >= 0, `4. the wall is gone on A2 (no slab, no field #${bored})`)
       ok(await poll(async () => !(await wallOn(c, false)), 15000, 100) && ((await sticks(c))?.heard ?? 0) >= 1 && (await sticks(a2))!.sent >= 1, `4. ...and gone on C by the relayed break (C heard ${(await sticks(c))?.heard}, A2 sent ${(await sticks(a2))?.sent}) with ${leftC0.toFixed(1)} s of its own left`)
       await sleep(600); await a2.screenshot({ path: `${shots}/c-wall-broken.jpg`, type: 'jpeg', quality: 85 })
     }
