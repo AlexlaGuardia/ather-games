@@ -228,13 +228,16 @@ import { aimPick, lookDir, type Pickable } from '../shared/aim-pick'
 import { MOGLIN_HEIGHT } from '../shared/moglin-model'
 import { useInfections } from './use-infection'   // M128 s1
 import { infectNodes, NO_NODES, infectedGround, championSpot } from './infection'
+import { allGates, gateArrival } from './settlement-gates'   // BETA M399 s2: Greg's portal -> Brightstead's gate; settlement gates open once cleared
+import { GATE_REFUSED } from './settlement-gate-words'
+import { SettlementGateView } from './settlement-gate-view'
 import { infectId, INFECT_R } from './infect-id'
 import { guestInfection, guestMap } from './guest-wilds'   // M156 s2
 import { useGuestWilds } from './use-guest-wilds'
 import { builtFolkSpots } from './settlement-lots'
 import { live as liveSolids } from './dynamic-solids'
 import { canPlant, plant, lift, loadWaymarks, loadAllWaymarks, saveWaymarks, setStranded, activeWaymarks, strandedOn, biomeSampler, groundOf, canTravel, isLit, lastLit, WAY_TEXT, besideStone, plantSpot, GREG_WAYMARK, MAX_WAYMARKS, type Waymark, type PlantVerdict } from './waymarks'
-import { loadFog, saveFog, reveal, type Fog } from './explored'
+import { loadFog, saveFog, reveal, isRevealed, type Fog } from './explored'
 import { WildsSpirits, useSpiritFight } from './wilds-spirits'   // M127 s1
 import { useShareTrio, RemoteSpirits } from './remote-spirits'   // M259 s1: every keeper's spirits on everyone's screen
 import { CombatLayer, type CombatHud, type SightLink } from './combat-layer'
@@ -518,6 +521,8 @@ function AtherSliceGame() {
   useEffect(() => { runVillage(true); const id = setInterval(() => runVillage(false), 60_000); return () => clearInterval(id) }, [runVillage])
   const eatQueue = useRef<number[]>([])   // meals spent, healed on the combat layer's next frame (ather/cooking.ts)
   const [net, setNet] = useState<Network | null>(null), netRef = useRef<Network | null>(null), placeRef = useRef<string | null>(null)
+  /** BETA M399 s2: the v2 Wilds' gates now (settlement-gates.ts): open = Brightstead's + every settlement the keeper's infection has SAVED (cleared), read through use-infection (ONE switch: owner-only today, so a keeper's settlement gates stay shut until infections ship). v1 = none. */
+  const gatesNow = () => { const n = netRef.current; return n && ather2FromUrl(location.search) ? allGates(n, infectionRef.current.state) : [] }
   const atFairDoor = (x: number, z: number) => { const n = netRef.current; return n && zoneRef0.current === 'wilds' ? tentAtDoor(n, x, z) : null }   // M233: which tent's door
   const zoneRef0 = useRef<string>('plot')
   const aimRef = useRef<Aim>({ tree: null, dist: Infinity }), fxRef = useRef<ForestryFx | null>(null)
@@ -1090,6 +1095,15 @@ function AtherSliceGame() {
       })
       return
     }
+    if (d.kind === 'gate') {   // BETA M399 s2: a gate: Brightstead's (Greg's portal) or a cleared settlement's. A shut one refuses.
+      if (!ww) { setToast('The Wilds are still loading.'); return }
+      const g = gatesNow().find(q => q.id === d.id), at = g && gateArrival(g)
+      if (!at) { setToast(GATE_REFUSED); return }
+      const tile = ww.at(tileOf(at.x, at.z).tx, tileOf(at.x, at.z).ty)?.name
+      if (!tile) return
+      streamIn(ww, at.x, at.z, tile).then(ok => { setWrev(ww.rev); if (!ok) { setToast('The Wilds are still loading.'); return } setHereTile(tile); arrive({ kind: 'wilds', tile }, at) })
+      return
+    }
     if (d.kind === 'lingston') {   // BETA M402 s7 (spine only): the map's Lingston stop sets the keeper down on the ATC's Green
       if (!ww) { setToast('The Wilds are still loading.'); return }
       const l = atcLanding(), tile = ww.at(tileOf(l.x, l.z).tx, tileOf(l.x, l.z).ty)?.name
@@ -1617,6 +1631,7 @@ function AtherSliceGame() {
       wildsLoaded: () => [...(wwRef.current?.loaded.keys() ?? [])],
       open: (k: 'gate' | 'greg' | 'athernyx') => { if (k === 'greg') openGreg(); else setPanel({ kind: 'map', view: k === 'athernyx' ? 'athernyx' : 'ather', travel: true }) },
       travel: (d: Dest) => travel(d),
+      gates: () => gatesNow().map(g => ({ id: g.id, x: g.x, z: g.z, open: g.open })),   // READ (BETA M399 s2 m399-gates-check)
       clusterMates: () => clusterRef.current.mates.map(m => m.name),   // M262 check: whose gardens stand round my Green
       grant: (grey = 0, pages = 0) => updateGarden({ ...garden, grey: garden.grey + grey, pages: garden.pages + pages }),
       resetGarden: () => updateGarden(freshGarden()),
@@ -2736,6 +2751,7 @@ function AtherSliceGame() {
         {zone.kind === 'wilds' && ww && <ProspectingFX ww={ww} aim={cAimRef} fx={cFxRef} ground={ground} mineable={c => mineCheck(c.kind, c.id).ok} />}
         {zone.kind === 'wilds' && ww && <RinningFX ease={easeOf(toolsRef.current.rinning)} waterY={WILDS_WATER_Y} isWater={rinWaterAt} roll={rinRoll} rarer={rinRarer} api={rinApi} holding={reelHold} out={held === BAIT && !!toolsRef.current.rinning} onCatch={onCatch} onGone={onGone} />}
         {zone.kind === 'wilds' && ww && [...ww.loaded].map(([name, T]) => { const t = ww.byName.get(name)!; return <group key={name} position={[t.tx * TILE_M, 0, t.ty * TILE_M]}><WildsScene W={T} waymarks={waymarks} infected={infectedSet} focus={poseRef} off={{ x: t.tx * TILE_M, z: t.ty * TILE_M }} />{net && <TilePaths net={net} W={T} off={{ x: t.tx * TILE_M, z: t.ty * TILE_M }} />}</group> })}
+        {zone.kind === 'wilds' && ww && net && ather2FromUrl(location.search) && <SettlementGateView gates={gatesNow()} heightAt={ww.heightAt} focus={pos} />}
         {ww && <DeathPack active={zone.kind === 'wilds'} />}
         {zone.kind === 'wilds' && ww && held === 'waymark' && !panel && <WaymarkGhost pose={plantPose} height={ww.heightAt} verdict={(x, z) => plantVerdict({ x, z })} onWhy={setWmWhy} />}
         {zone.kind === 'wilds' && ww && <GroundLoot keeper={lootKeeper} ground={ground} can={lootCan} />}
@@ -2836,7 +2852,7 @@ function AtherSliceGame() {
       })()}
       {panel?.kind === 'map' && (
         <FoldMap view={panel.view} travel={panel.travel} W={W} fog={fog} waymarks={waymarks} infected={infectedSet} here={{ x: pos.current.x - hereOff.x, z: pos.current.z - hereOff.z }}
-          inWilds={zone.kind === 'wilds'} onTravel={gladeTravel} hasPlot={gardenOpen(loadTut())} unlock={mapUnlock(loadTut(), isOwner)} lingstonGo={spineFlagOn()} brightsteadGo={brightsteadGo(spine)} tile={hereTile} pitstops={mapDoors(pitstops, runeHoldOpen({ errand: errandStage, chain, cityDoors: pitstops.length - 1 }))}
+          inWilds={zone.kind === 'wilds'} onTravel={gladeTravel} hasPlot={gardenOpen(loadTut())} unlock={mapUnlock(loadTut(), isOwner)} lingstonGo={spineFlagOn()} brightsteadGo={brightsteadGo(spine)} gates={(() => { const n = netRef.current; if (!n || !ather2FromUrl(location.search)) return undefined; const name = (id: string) => id === 'brightstead' ? 'Brightstead' : n.settlements.find(q => q.id === id)?.name ?? id; return gatesNow().map(g => ({ id: g.id, name: name(g.id), x: g.x, z: g.z, open: g.open, seen: g.open || (!!fog && isRevealed(fog, g.x + tileOff.x, g.z + tileOff.z)) })) })()} tile={hereTile} pitstops={mapDoors(pitstops, runeHoldOpen({ errand: errandStage, chain, cityDoors: pitstops.length - 1 }))}
           nodes={allNodes.filter(n => n.tile === hereTile && infectedSet.has(n.id)).map(n => ({ ...n, x: n.x - hereOff.x, z: n.z - hereOff.z }))} regions={regions}
           area={ww ? { world: ww, regionsByTile, cx: hereOff.x, cz: hereOff.z, tileOff, nodes: nodes.filter(n => Math.abs(n.x - hereOff.x) < 1600 && Math.abs(n.z - hereOff.z) < 1600), here: { x: pos.current.x, z: pos.current.z, yaw: poseRef.current.yaw } } : undefined}
           onClose={() => setPanel(null)} quest={fsOn ? mapSpots(loadTut(), fsWorld.current()) : undefined} lost={lostSites.map(g => ({ id: g.id, x: g.x, z: g.z, label: lostGroundLabel(g.n) }))}

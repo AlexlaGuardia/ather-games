@@ -26,6 +26,8 @@ import { FriendDoor } from './brewing-card'   // M188 s4
 import { MapPings, PingHint } from '../shared/party-ping-map'   // M347 s1: party pings on the fold map
 import { MapWaypoints, WaypointPicker } from '../shared/waypoint-map'   // BETA M399 s1: player waypoints (own dropdown)
 import { ALL_OPEN, type MapUnlock } from './map-unlock'   // M403 s1
+import { BRIGHTSTEAD_GATE_ID } from './settlement-gates'   // BETA M399 s2
+import { gateName, GATE_SHUT } from './settlement-gate-words'
 
 export type Dest =
   | { kind: 'home' }
@@ -34,6 +36,7 @@ export type Dest =
   | { kind: 'landing'; id: string; name: string }
   | { kind: 'lingston' }   // BETA M402 s7 (spine only): the ATC's Green at Lingston
   | { kind: 'brightstead' }   // BETA M402 s5 (spine act 5 only): Brightstead's tower door
+  | { kind: 'gate'; id: string }   // BETA M399 s2: a gate (settlement-gates.ts): Brightstead's (Greg's portal), or a cleared settlement's
 
 /** Rune Hold's public gate-landing (gates.md 08-12): the first pitstop door, open from the start. THE HALLWAY
  *  (gates.md 11-14) adds a door per city the keeper has visited; the list comes from continent/pitstops.ts. */
@@ -155,10 +158,11 @@ export function SpreadLegend({ style }: { style?: React.CSSProperties }) {
 }
 
 /** M397: the icon kinds this Ather map shows, for its legend (gates / shops / nodes join when the map carries them, M399) */
-function areaKinds(area: { cx: number; cz: number }, inWilds: boolean, quest?: readonly { zone: string }[], lost?: readonly unknown[]): MapIconKind[] {
+function areaKinds(area: { cx: number; cz: number }, inWilds: boolean, quest?: readonly { zone: string }[], lost?: readonly unknown[], gates?: readonly { x: number; z: number }[]): MapIconKind[] {
   const span = 3 * TILE_M, inA = (x: number, z: number) => Math.abs(x - area.cx) < span / 2 && Math.abs(z - area.cz) < span / 2
   const k: MapIconKind[] = ['waymark', 'mate']
   if (inWilds) k.push('player')
+  if (gates?.some(g => inA(g.x, g.z))) k.push('gate')
   if (getMapSettlements().some(st => inA(st.x, st.z))) k.push('settlement')
   if (quest?.some(q => q.zone === 'wilds')) k.push('quest')
   if (lost?.length) k.push('lost')
@@ -168,7 +172,10 @@ function areaKinds(area: { cx: number; cz: number }, inWilds: boolean, quest?: r
 // BETA M73: The Dig's pulse (the flip button, then Rune Hold's door): an ember ring that breathes
 const DIG_PULSE_CSS = '@keyframes dig-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,154,74,0)}50%{box-shadow:0 0 0 4px rgba(255,154,74,.55),0 0 14px rgba(255,154,74,.7)}}'
 
-export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWilds, onTravel, tile, pitstops, nodes = [], regions = [], onClose, onFlip, area, goal, flipPulse, digGoal, quest, lost, hasPlot = true, unlock = ALL_OPEN, lingstonGo = false, brightsteadGo = false }: {
+export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWilds, onTravel, tile, pitstops, nodes = [], regions = [], onClose, onFlip, area, goal, flipPulse, digGoal, quest, lost, hasPlot = true, unlock = ALL_OPEN, lingstonGo = false, brightsteadGo = false, gates }: {
+  /** BETA M399 s2 (v2 Wilds only): the gates (settlement-gates.ts) with their place names; `seen` = the fog shows it. Set = the old
+   *  "Gregory's waymark" stop becomes Brightstead's gate (Greg's portal), open gates are stops, shut seen ones show greyed */
+  gates?: readonly { id: string; name: string; x: number; z: number; open: boolean; seen: boolean }[]
   /** BETA M402 s5: the Brightstead row is a stop (to the tower's door) while the spine's act 5 is open */
   brightsteadGo?: boolean
   /** BETA M402 s7: on the spine (?spine=1) the Lingston place is a stop that travels (act 7); off it, a place row as before */
@@ -260,6 +267,8 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
                       return <MapIcon key={w.id} kind="waymark" fill={col} tip={t} label={l} onClick={() => go({ kind: 'waymark', w })} at={ap(w.x + o.x, w.z + o.z)} />
                     })}
                     {getMapSettlements().filter(st => inA(st.x, st.z)).map((st, k) => <MapIcon key={`st${k}`} kind="settlement" tip="Settlement" at={ap(st.x, st.z)} />)}
+                    {/* M399 s2: gates; a shut one is grey and does nothing (it opens once its settlement is cleared) */}
+                    {(gates ?? []).filter(g => (g.open || g.seen) && inA(g.x, g.z)).map(g => <MapIcon key={`gate-${g.id}`} kind="gate" fill={g.open ? undefined : '#6b6672'} tip={`${gateName(g.name)}${g.open ? '' : ` · ${GATE_SHUT}`}`} label={gateName(g.name)} data={{ 'data-gate-pin': g.id, 'data-gate-open': g.open ? '1' : '0' }} onClick={g.open ? () => go({ kind: 'gate', id: g.id }) : undefined} at={ap(g.x, g.z)} />)}
                     {(quest ?? []).filter(q => q.zone === 'wilds' && inA(q.x, q.z)).map((q, k) => <MapIcon key={`q${k}`} kind="quest" tip="Your next step" label="Your step" data={{ 'data-quest-pin': '' }} at={ap(q.x, q.z)} />)}
                     {(lost ?? []).filter(g => inA(g.x, g.z)).map(g => <MapIcon key={g.id} kind="lost" tip={g.label} label={g.label} data={{ 'data-lost-pin': g.id }} at={ap(g.x, g.z)} />)}
                     {/* no node blots: the player tracks the champion (Alex 11-18); the section tint shows infected ground */}
@@ -295,13 +304,21 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
                 : stop('Moonwell Glade', "Gregory's garden", { kind: 'glade' }, '#9fd27a')}</div>
               {unlock.places.has('brightstead') && <>
                 {brightsteadGo ? <div data-map-place="brightstead" data-brightstead-stop style={{ display: 'contents' }}>{stop('Brightstead', 'the Spirit Meadows', { kind: 'brightstead' }, '#c9b37a')}</div> : place('brightstead', 'Brightstead', 'the Spirit Meadows')}
-                {stop("Gregory's waymark", 'the Wilds · meadow', { kind: 'waymark', w: GREG_WAYMARK }, '#e7c766')}
+                {gates ? (() => { const b = gates.find(g => g.id === BRIGHTSTEAD_GATE_ID); return b && stop(gateName(b.name), 'the Wilds', { kind: 'gate', id: b.id }, '#e7c766', { 'data-gate-stop': b.id, 'data-gate-open': '1' }) })()
+                  : stop("Gregory's waymark", 'the Wilds · meadow', { kind: 'waymark', w: GREG_WAYMARK }, '#e7c766')}
               </>}
+              {/* M399 s2: each settlement's gate: open once the settlement is cleared (a stop), shut + seen = a greyed row */}
+              {gates && unlock.places.has('brightstead') && gates.filter(g => g.id !== BRIGHTSTEAD_GATE_ID && (g.open || g.seen)).map(g => g.open
+                ? stop(gateName(g.name), 'the Wilds', { kind: 'gate', id: g.id }, '#c9a0ff', { 'data-gate-stop': g.id, 'data-gate-open': '1' })
+                : <div key={`gate-${g.id}`} data-gate-stop={g.id} data-gate-open="0" title={GATE_SHUT} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderRadius: 6, border: `1px dashed ${H.rule}`, background: 'rgba(120,115,125,0.18)', color: H.ink, fontWeight: 600, opacity: 0.6 }}>
+                    <span style={{ width: 9, height: 9, borderRadius: 9, background: '#6b6672', flex: 'none' }} />
+                    <span style={{ flex: 1 }}>{gateName(g.name)}<br /><span style={{ opacity: 0.7, fontSize: 11 }}>{GATE_SHUT}</span></span>
+                  </div>)}
               {unlock.places.has('garden') && hasPlot && <div data-map-place="garden" style={{ display: 'contents' }}>{stop('Your plot', 'home', { kind: 'home' }, '#f2d88a')}</div>}
               {unlock.places.has('friends') && <div data-map-place="friends" style={{ display: 'contents' }}><FriendDoor onGo={onClose} /></div>}   {/* M188 s4: friends online to visit, a brewing host's garden */}
               {unlock.places.has('lingston') && (lingstonGo ? <div data-map-place="lingston" data-lingston-stop style={{ display: 'contents' }}>{stop('Lingston', 'the Ather Trading Co.', { kind: 'lingston' }, '#c9b37a')}</div> : place('lingston', 'Lingston'))}
               {area && <WaypointPicker labelStyle={label} />}   {/* M399 s1 (Alex 12-03): the waypoints' OWN dropdown, apart from the Stops */}
-              {area && <MapIconLegend kinds={areaKinds(area, inWilds, quest, lost)} />}
+              {area && <MapIconLegend kinds={areaKinds(area, inWilds, quest, lost, gates?.filter(g => g.open || g.seen))} />}
               {regions.length > 1 && (
                 <SpreadLegend />
               )}

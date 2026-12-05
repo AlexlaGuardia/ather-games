@@ -14,7 +14,9 @@ export async function pickStop(p: Page, name: string, phone = false) {
   }
   return false
 }
-export const pickWilds = (p: Page, phone = false) => pickStop(p, "Gregory's waymark", phone)
+// BETA M399 s2: on the v2 Wilds Greg's portal is "Brightstead gate" (it sets down outside Brightstead's gate, not at Greg's stone);
+// ?wilds1=1 keeps "Gregory's waymark". Either one takes the keeper into the Wilds.
+export const pickWilds = async (p: Page, phone = false) => (await pickStop(p, "Gregory's waymark", phone)) || pickStop(p, 'Brightstead gate', phone)
 // M251 s2 (17bccc5c): while First Steps runs, the Glade's gate reads 'E · the gate' and goes STRAIGHT to the Wilds, no map.
 // After E at the gate: pick the Wilds on the map if one opens, else ride the straight walk. True when either happened.
 export async function gateToWilds(p: Page, phone = false) {
