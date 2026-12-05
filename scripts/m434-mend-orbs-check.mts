@@ -4,11 +4,11 @@
 //   tools/edesk-check.sh scripts/m434-mend-orbs-check.mts
 // PASS =
 //   1. both live in the Wilds, each sees the other
-//   2. A (full health) presses Q: A holds 3 orbs it owns (their shares sum to Mend's heal), standing ~5 s; B holds the SAME 3 within 2 s
+//   2. A (full health) presses Q: A holds 3 orbs it owns (their shares sum to Mend's heal); B holds the SAME 3 within 2 s
 //   3. A at FULL health walks onto orb 0 (tp): it stays (A's and B's lists), A's health unchanged
 //   4. B (hurt) walks onto orb 1: B heals by that orb's share (capped at full), orb 1 is gone on A and B; A granted it
 //   5. take-once: A hurt too, A and B onto orb 0 at the same moment: exactly ONE of them takes it, it is gone on both
-//   6. lifetime: orb 2 (untouched) stood ~5 s on A (4.5..6 s by A's own page clock) and went on B too
+//   6. lifetime: a fresh untouched cast stands 5 s: ~5 s on B (the mate) and never past 5 s on A; legs 2-5 hold orbs 40 s (__mendOrbs.secs) for a slow box
 //   7. shots: a second cast, A's and B's view of the orbs (docs/looks/m434-2026-12-05/)
 //   8. 0 page errors
 // Hooks: __mendOrbs (list / stats / vitals: READ), __mp (READ), __ather.tp (moves a keeper), __fight.hurt (automation-only: a keeper below full).
@@ -64,57 +64,66 @@ try {
   ok(await poll(async () => { const v = await hp(b); return !!v && v.hp < v.hpMax }, 10000), `setup: B below full (${JSON.stringify(await hp(b))})`)
   const ha0 = await hp(a)
   ok(!!ha0 && ha0.hp === ha0.hpMax, `setup: A at full (${JSON.stringify(ha0)})`)
-  // page-side samplers: when each orb was first / last seen, on each page's own clock
-  for (const p of [a, b]) await p.evaluate(() => { const w = window as any; w.__orbLog = {}; setInterval(() => { const t = performance.now() / 1000; for (const o of w.__mendOrbs.list()) { const e = w.__orbLog[o.key] ??= { first: t, last: t, pending: false }; e.last = t; e.pending ||= o.pending } }, 100) })
+  // the EliteDesk's swiftshader Wilds draws a frame every 1-3 s with two pages up (12-05 run 1: an orb laid in one frame had 1.7 s
+  // left by the next). The touch legs (2-5) hold orbs 40 s (__mendOrbs.secs, automation only); leg 6 measures the real 5 s.
+  const secs = async (n: number) => { for (const p of [a, b]) await p.evaluate((n: number) => (window as any).__mendOrbs.secs(n), n) }
+  await secs(40)
   // 2
   const s0a = await stats(a), s0b = await stats(b)
-  await key(a, 'KeyQ')
-  ok(await poll(async () => (await orbs(a)).length === 3, 5000, 100), `2. A holds 3 orbs after Q (${(await orbs(a)).length})`)
+  await key(a, 'KeyQ'); let castAt = Date.now()
+  ok(await poll(async () => (await orbs(a)).length === 3, 20000, 100), `2. A holds 3 orbs after Q (${(await orbs(a)).length})`)
   const la = await orbs(a)
   ok(la.every(o => o.owner === idA), '2. A owns them')
   ok(la.reduce((s, o) => s + o.amount, 0) === MEND_HEAL, `2. their shares sum to Mend's heal (${la.map(o => o.amount).join('+')} = ${MEND_HEAL})`)
-  ok(la.every(o => o.left > 3.5 && o.left <= 5), `2. each standing ~5 s (left ${la.map(o => o.left).join(', ')})`)
   const t2 = Date.now()
   const gotB = await poll(async () => { const lb = await orbs(b); return la.every(o => lb.some(q => q.key === o.key)) }, 2000, 100)
   ok(gotB, `2. B holds the same 3 orbs within 2 s (${((Date.now() - t2) / 1000).toFixed(2)} s)`)
-  const [o0, o1, o2] = la
+  const [o0, o1] = la
   // 3 + 4 at once: A (full) onto orb 0, B (hurt) onto orb 1
   const hb0 = (await hp(b))!
   await Promise.all([tp(a, o0.x, o0.z), tp(b, o1.x, o1.z)])
-  await poll(async () => ((await stats(b))?.taken ?? 0) > s0b!.taken && !(await orbs(a)).some(o => o.key === o1.key), 4000, 100)
-  await sleep(300)
+  await poll(async () => ((await stats(b))?.taken ?? 0) > s0b!.taken && !(await orbs(a)).some(o => o.key === o1.key), 20000, 200)
+  await poll(async () => ((await hp(b))?.hp ?? 0) >= Math.min(hb0.hpMax, hb0.hp + o1.amount), 20000, 200)   // the Wilds heal lands on B's next combat frame
   const la3 = await orbs(a), lb3 = await orbs(b), ha3 = (await hp(a))!
   ok(la3.some(o => o.key === o0.key) && lb3.some(o => o.key === o0.key), '3. A at full health walked onto orb 0: it stays (A and B)')
   ok(ha3.hp === ha3.hpMax && ha3.hp === ha0!.hp, `3. A's health unchanged (${ha3.hp}/${ha3.hpMax})`)
   const hb4 = (await hp(b))!, healed = (await stats(b))!.healed - s0b!.healed
-  ok(healed === o1.amount && hb4.hp >= Math.min(hb0.hpMax, hb0.hp + o1.amount), `4. B healed by orb 1's share (${hb0.hp} -> ${hb4.hp}, healed ${healed}, share ${o1.amount}; Wilds regen may add)`)
+  ok(healed === o1.amount && hb4.hp >= Math.min(hb0.hpMax, hb0.hp + o1.amount), `4. B healed by orb 1's share (${hb0.hp.toFixed(1)} -> ${hb4.hp.toFixed(1)}, healed ${healed}, share ${o1.amount}; Wilds regen may add)`)
   ok(!la3.some(o => o.key === o1.key) && !lb3.some(o => o.key === o1.key), '4. orb 1 is gone on A and B')
   const s4a = (await stats(a))!, s4b = (await stats(b))!
   ok(s4b.taken - s0b!.taken === 1 && s4a.granted - s0a!.granted === 1, `4. B took 1, A (the owner) granted 1 (B taken ${s4b.taken}, A granted ${s4a.granted})`)
   // 5 race: A hurt, both onto orb 0 at the same moment
   await a.evaluate(() => (window as any).__fight.hurt(30))
-  await poll(async () => { const v = await hp(a); return !!v && v.hp < v.hpMax }, 3000, 100)
+  await poll(async () => { const v = await hp(a); return !!v && v.hp < v.hpMax }, 20000, 200)
   await Promise.all([tp(a, o0.x, o0.z + 0.1), tp(b, o0.x, o0.z - 0.1)])
-  await sleep(1500)
+  const gone0 = async () => !(await orbs(a)).some(o => o.key === o0.key) && !(await orbs(b)).some(o => o.key === o0.key && !o.pending)
+  await poll(gone0, 20000, 200); await sleep(4000)   // any late second take would land in this window
   const s5a = (await stats(a))!, s5b = (await stats(b))!, takers = (s5a.taken - s4a.taken) + (s5b.taken - s4b.taken)
   ok(takers === 1, `5. exactly one keeper took orb 0 (A +${s5a.taken - s4a.taken}, B +${s5b.taken - s4b.taken})`)
-  ok(!(await orbs(a)).some(o => o.key === o0.key) && !(await orbs(b)).some(o => o.key === o0.key && !o.pending), '5. orb 0 is gone on both')
-  // 6 lifetime of the untouched orb 2
-  await sleep(Math.max(0, 6500 - (Date.now() - t2)))
+  ok(await gone0(), '5. orb 0 is gone on both')
+  // 6 the real lifetime (5 s): a fresh cast nobody touches; B (the mate) and A sample them on their own page clocks
+  await secs(5)
+  await tp(b, (await mp(a, 'me')).x + 6, (await mp(a, 'me')).z); await sleep(1500)
+  for (const p of [a, b]) await p.evaluate(() => { const w = window as any; w.__orbLog = {}; clearInterval(w.__orbIv); w.__orbIv = setInterval(() => { const t = performance.now() / 1000; for (const o of w.__mendOrbs.list()) { const e = w.__orbLog[o.key] ??= { first: t, last: t, left0: o.left }; e.last = t } }, 100) })
+  await sleep(Math.max(0, 7000 - (Date.now() - castAt)))
+  await key(a, 'KeyQ'); castAt = Date.now()
+  const six = await poll(async () => (await orbs(a)).length === 3, 20000, 100) ? await orbs(a) : []
+  ok(six.length === 3 && six.every(o => o.left <= 5), `6. a fresh cast stands 5 s at most (left ${six.map(o => o.left).join(', ')})`)
+  ok(await poll(async () => (await orbs(a)).length === 0 && (await orbs(b)).length === 0, 30000, 200), '6. all gone on A and B')
   const logA = await a.evaluate(() => (window as any).__orbLog), logB = await b.evaluate(() => (window as any).__orbLog)
-  const ea = logA[o2.key], eb = logB[o2.key], stood = ea ? ea.last - ea.first : 0
-  ok(!!ea && stood >= 4.5 && stood <= 6, `6. orb 2 stood ${stood.toFixed(2)} s on A (4.5..6)`)
-  ok(!!eb && !(await orbs(b)).some(o => o.key === o2.key), `6. and B saw it ${eb ? (eb.last - eb.first).toFixed(2) : '?'} s, then it went`)
-  ok((await orbs(a)).length === 0 && (await orbs(b)).length === 0, '6. no orbs left on either page')
-  // 7 shots: B (still hurt? doesn't matter, B stays 3 m off) sees A's second cast; A looks at its own ring
+  const stB = six.map(o => logB[o.key] ? logB[o.key].last - logB[o.key].first : -1)
+  ok(stB.every(d => d >= 3.8 && d <= 6.5), `6. on B (the mate) each stood ~5 s (${stB.map(d => d.toFixed(2)).join(', ')}; 3.8..6.5 for a frame-starved page)`)
+  const stA = six.map(o => logA[o.key] ? logA[o.key].last - logA[o.key].first + 0.15 >= logA[o.key].left0 - 0.4 && logA[o.key].last - logA[o.key].first <= 5.3 : false)
+  ok(stA.every(Boolean), `6. on A each stood until its own clock ran out, never past 5 s (${six.map(o => logA[o.key] ? `${(logA[o.key].last - logA[o.key].first).toFixed(2)}/${logA[o.key].left0}` : '?').join(', ')})`)
+  // 7 shots: B 4 m off facing A sees A's third cast; A looks at its own ring
+  await secs(40)
   const pa = await mp(a, 'me') as { x: number; z: number }
-  await tp(b, pa.x + 4, pa.z, Math.atan2(4, 0)); await sleep(800)
-  await a.evaluate(() => (window as any).__ather.tp((window as any).__mp.me().x, (window as any).__mp.me().z))
-  await sleep(1200)
+  await tp(b, pa.x + 4, pa.z, Math.atan2(4, 0)); await sleep(1500)
+  await sleep(Math.max(0, 7000 - (Date.now() - castAt)))
   await key(a, 'KeyQ')
-  await poll(async () => (await orbs(b)).length >= 2, 3000, 100)
-  await Promise.all([a.screenshot({ path: `${out}/a-own-orbs.png` }), b.screenshot({ path: `${out}/b-mates-orbs.png` })])
-  console.log(`7. shots in ${out} (B holds ${(await orbs(b)).length} orbs at the shot)`)
+  await poll(async () => (await orbs(b)).length >= 3, 20000, 100); await sleep(4000)
+  await a.screenshot({ path: `${out}/a-own-orbs.png` }); await b.screenshot({ path: `${out}/b-mates-orbs.png` })
+  console.log(`7. shots in ${out} (A holds ${(await orbs(a)).length}, B ${(await orbs(b)).length} orbs at the shot)`)
   ok(errs.length === 0, `8. page errors: ${errs.length} ${errs.join(' | ')}`)
 } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)

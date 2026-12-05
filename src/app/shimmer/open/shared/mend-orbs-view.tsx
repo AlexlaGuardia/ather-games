@@ -11,7 +11,7 @@ import { openNet } from './open-mp'
 import { play } from './sfx'
 import { hudSay } from './game-hud'
 import { freshOrbs, spawnOrbs, liveOrbs, touched, grant, healOf, orbAlpha, encodeOrb, decodeOrb, hearOrb, idOf, byOf, orbKey,
-  ORB_KIND, TAKE_KIND, GONE_KIND, type Orb } from './mend-orbs'
+  ORB_KIND, TAKE_KIND, GONE_KIND, MEND_ORBS, type Orb } from './mend-orbs'
 
 const now = () => performance.now() / 1000
 const st = freshOrbs()
@@ -52,7 +52,9 @@ export function MendOrbs({ me, ground, vitals, heal, net }: {
     mounted++
     const g = window as unknown as { __mendOrbs?: unknown }
     g.__mendOrbs = { list: () => liveOrbs(st, now()).map(o => ({ key: o.key, owner: o.owner, x: o.x, y: o.y, z: o.z, amount: o.amount, left: +(o.expiresAt - now()).toFixed(2), pending: !!o.pending })),
-      stats: () => ({ ...stats }), self: () => self(), vitals: () => { const v = p.current.vitals(); return { hp: v.hp, hpMax: v.hpMax } } }   // checks READ only (m434-mend-orbs-check)
+      stats: () => ({ ...stats }), self: () => self(),
+      secs: (n: number) => { if (navigator.webdriver && n > 0 && n <= 60) MEND_ORBS.secs = n; return MEND_ORBS.secs },   // automation only: a slow check box (EliteDesk swiftshader frames take seconds) holds orbs longer for its touch legs
+      vitals: () => { const v = p.current.vitals(); return { hp: v.hp, hpMax: v.hpMax } } }   // checks READ only (m434-mend-orbs-check)
     return () => { mounted--; waiting = []; st.orbs.clear(); if (!mounted) delete g.__mendOrbs }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
