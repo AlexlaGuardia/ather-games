@@ -105,7 +105,8 @@ try {
   ok(!!wa?.line && !!wb?.line && Math.abs(wa.line.ang - wb.line.ang) < 0.01 && Math.abs(wa.line.len - wb.line.len) < 0.05 && Math.abs(wa.line.w - wb.line.w) < 0.05, `3. the same line (A ${JSON.stringify(wa?.line)}, B ${JSON.stringify(wb?.line)})`)
   ok(!!wa && !!wb && Math.abs(wa.left - wb.left) <= 0.5, `3. the same seconds left (A ${wa?.left.toFixed(2)}, B ${wb?.left.toFixed(2)})`)
   // 4. B's look
-  await sleep(1500)
+  // the look re-fires every max(150 ms, life x 0.6) (Firewall ~1.8 s): wait for its second burst
+  await poll(async () => { await nudge(b); return b.evaluate(() => ((((window as any).__moveFx?.remote ?? []).slice(-1)[0]?.emits) ?? 0) >= 2) }, 6000, 250)
   const rl = await b.evaluate(() => ((window as any).__moveFx?.remote ?? []).slice(-1)[0] ?? null)
   ok(!!rl && rl.live && rl.key === 'keeper:firewall' && rl.spots >= 2 && rl.emits >= 2 && !!wb && Math.hypot(rl.x - wb.x, rl.z - wb.z) < 0.5, `4. B plays Firewall's look along the wall (${JSON.stringify(rl)})`)
   await b.screenshot({ path: `${out}/b-sees-a-wall.png` }); await a.screenshot({ path: `${out}/a-cast.png` })
