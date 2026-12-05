@@ -8,7 +8,7 @@
 import { useEffect } from 'react'
 import * as THREE from 'three'
 import { fxPoolFor } from './fx-pool'
-import { keeperShapeAt, savedMoveFx, shapeRadius, spiritCastsIn, isPlacedKeeper, heldDelay, lineOf, type CastLogEvent, type MoveFxEntry } from './move-fx'
+import { keeperShapeAt, puffLineOf, savedMoveFx, shapeRadius, spiritCastsIn, isPlacedKeeper, heldDelay, lineOf, type CastLogEvent, type MoveFxEntry } from './move-fx'
 import { lineAngleAcross, wallLineScale, wallLineSpots, type WallLine } from './wall-line'
 import { EYE_STAND } from './locomotion'
 import { shapeLayerFor } from './move-shape'
@@ -46,7 +46,7 @@ export function pinHeld(moveId: string, x: number, y: number, z: number, left: (
 let wallLook: ((moveId: string, x: number, y: number, z: number, left: () => number, line?: WallLine) => boolean) | null = null
 export const playWallLook = (moveId: string, x: number, y: number, z: number, left: () => number, line?: WallLine): boolean => wallLook?.(moveId, x, y, z, left, line) ?? false
 type Remote = { key: string; x: number; z: number; line: WallLine | null; emits: number; live: boolean; spots: number }
-type W = Window & { __moveFx?: { last: Last | null; fired: number; held?: Held | null; keeperShapes?: number; keeperShape?: KShape | null; remote?: Remote[]; shapeLive?: () => { ring: boolean; dome: boolean; puffs: number }; spirit?: { seen: string[]; fired: number; last: Last | null; shapes?: number } } }
+type W = Window & { __moveFx?: { last: Last | null; fired: number; held?: Held | null; keeperShapes?: number; keeperShape?: KShape | null; remote?: Remote[]; shapeLive?: () => { ring: boolean; dome: boolean; puffs: number; puff?: unknown }; spirit?: { seen: string[]; fired: number; last: Last | null; shapes?: number } } }
 
 export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: THREE.Vector3) => THREE.Vector3) {
   useEffect(() => {
@@ -128,8 +128,9 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
       if (e.shape) {
         camera.getWorldDirection(fwd)
         const g = keeperShapeAt(id!, camera.position, fwd, camera.position.y - EYE_STAND), r = shapeRadius(key, e.shape)
-        const l = shapeLayerFor(scene); l.play(e.shape, g.x, g.y, g.z, r)
-        st.shapeLive = () => ({ ring: l.ring.visible, dome: l.dome.visible, puffs: l.dome.count })
+        const PL = puffLineOf(key, e)   // M443: puff + Line = the cloud laid along the line, across the aim (as runCast lays a line wall)
+        const l = shapeLayerFor(scene); l.play(e.shape, g.x, g.y, g.z, r, undefined, PL ? { ang: lineAngleAcross(fwd.x, fwd.z), ...PL } : null)
+        st.shapeLive = () => ({ ring: l.ring.visible, dome: l.dome.visible, puffs: l.dome.count, puff: l.puffNow })
         st.keeperShapes = (st.keeperShapes ?? 0) + 1; st.keeperShape = { key, kind: e.shape.kind, radius: r, x: g.x, y: g.y, z: g.z }
       }
     }

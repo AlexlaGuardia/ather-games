@@ -15,7 +15,7 @@ import { Timeline, type AnimClock } from '../anim/timeline'
 import { EYE_STAND } from '../../../open/shared/locomotion'
 import { FxPool } from '../../../open/shared/fx-pool'
 import { FX_PARAMS, FX_PRESETS, FX_CAP, parsePreset, type FxPreset } from '../../../open/shared/fx-pool-core'
-import { baseKeyOf, cleanEntry, copySettings, defaultEntry, moveArea, shapeRadius, MOVE_SHARED, MOVE_STATUS, variantKeyFor, type MoveFxEntry, type MoveStatus,
+import { baseKeyOf, cleanEntry, copySettings, defaultEntry, moveArea, puffLineOf, shapeRadius, MOVE_SHARED, MOVE_STATUS, variantKeyFor, type MoveFxEntry, type MoveStatus,
   AREA_SECS, MOVE_TARGETING, areaSecsOf, atFor, clipLength, codeAreaSecs, isPlacedKeeper, previewSchedule, targetingFor, targetingOf, type MoveTargeting,
   WALL_SHAPES, LINE_LEN, LINE_WIDTH, codeWallShape, lineOf, lineLenOf, lineWidthOf, wallShapeOf, type WallShape,
   LINE_HEIGHT, lineHeightOf, solidLineOf, DASH_DIST, DASH_SPEED, isDashKeeper, dashOf } from '../../../open/shared/move-fx'
@@ -173,7 +173,8 @@ function ShapeDriver({ entry, sel, clock, gen, target }: {
       layer.stop()
       if (sh) {
         const p = sh.kind === 'ring' && sh.afterBeam ? AT_POS.target : AT_POS[e.at]
-        layer.play(sh, p[0], 0, p[2], shapeRadius(sel.current, sh), EPOCH)
+        const PL = puffLineOf(sel.current, e)   // M443: puff + Line = the cloud along the line wall, across the caster (as the game lays it)
+        layer.play(sh, p[0], 0, p[2], shapeRadius(sel.current, sh), EPOCH, PL ? { ang: BENCH_LINE_ANG, ...PL } : null)
       }
       f.gen = gen.current
     }
@@ -187,7 +188,7 @@ function ShapeDriver({ entry, sel, clock, gen, target }: {
       hidden = t >= 0 && t <= sh.duration && inDome(d, AT_POS.target[0], AT_POS.target[2]) && !inDome(d, 0, 0)
     }
     if (m) { const mat = m.material as THREE.MeshStandardMaterial; if (!mat.transparent) { mat.transparent = true; mat.needsUpdate = true } mat.opacity = hidden ? 0.25 : 1 }
-    w.__moveBench = { ...w.__moveBench, shape: sh ? { kind: sh.kind, radius: shapeRadius(sel.current, sh), area: moveArea(sel.current), hidden, ring: layer.ring.visible, dome: layer.dome.visible, puffs: layer.dome.count } : null }
+    w.__moveBench = { ...w.__moveBench, shape: sh ? { kind: sh.kind, radius: shapeRadius(sel.current, sh), area: moveArea(sel.current), hidden, ring: layer.ring.visible, dome: layer.dome.visible, puffs: layer.dome.count, puff: sh.kind === 'dome' ? layer.puffNow : null } : null }
   }, 0)
   return null
 }
@@ -287,6 +288,7 @@ function ShapeKnobs({ d, set, area, moveKey }: { d: MoveFxEntry; set: (d: MoveFx
       <label style={{ fontSize: 11, color: '#e8b04a' }}>shape layer{' '}
         <select data-knob="shape.kind" style={ui} value={sh?.kind ?? ''} onChange={e => setKind(e.target.value)}>
           <option value="">none (particles only)</option>{shapeKindsFor(moveKey).map(k => <option key={k} value={k}>{k === 'ring' ? 'shockwave ring' : 'cloud dome'}</option>)}</select></label>
+      {sh?.kind === 'dome' && puffLineOf(moveKey, d) && <div data-puff-line style={{ fontSize: 11, color: '#9a94a8' }}>puffs laid along the Line ({lineOf(moveKey, d)!.len} m)</div>}
       {sh && o && SHAPE_PARAMS[sh.kind].map(p => {
         if (p.kind === 'color') return <label key={p.key} style={{ fontSize: 11, color: '#9a94a8', display: 'flex', gap: 6, alignItems: 'center' }}>{p.label}
           <input data-knob="shape.color" type="color" value={sh.color} onChange={e => setK('color', e.target.value)} /></label>

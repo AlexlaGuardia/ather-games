@@ -492,7 +492,7 @@ function FieldDiscs({ c }: { c: React.MutableRefObject<Combat> }) {
       const sh = savedMoveFx(`keeper:${hf.moveId}`)?.shape
       if (sh?.kind === 'dome') {
         const s: DomeShape = { ...sh, duration: 1e4 }   // lasts the FIELD (stopped above), not the saved seconds
-        shapeLayerFor(scene).play(s, hf.x, hf.y, hf.z, hf.r)
+        shapeLayerFor(scene).play(s, hf.x, hf.y, hf.z, hf.r, undefined, hf.line ?? null)   // M443: a line field's cloud lies along it
         held.current = { id: hf.id, s, base: sh.opacity }
       }
     }

@@ -119,7 +119,7 @@ ok(SOUND_ROWS.length > 0 && SOUND_ROWS.every(r => so.find(o => o.id === r.id)?.s
   ok(R.thickness === SHAPE_DEFAULTS.ring.thickness && R.rim === SHAPE_DEFAULTS.ring.rim && R.afterBeam === SHAPE_DEFAULTS.ring.afterBeam, 'ring bad fields keep defaults')
   ok(R.color === '#abcdef' && !('junk' in R), 'ring colour kept (lowercased), unknown dropped')
   const D = cleanShape({ kind: 'dome', density: 40.6, radius: 0, duration: 99, churn: -2, color: 'red', opacity: 2 }) as DomeShape
-  ok(D.density === DOME_MAX_PUFFS && cleanShape({ kind: 'dome', density: 1 })!.kind === 'dome' && (cleanShape({ kind: 'dome', density: 1 }) as DomeShape).density === DOME_MIN_PUFFS, 'dome puffs clamp to 8..12')
+  ok(D.density === DOME_MAX_PUFFS && cleanShape({ kind: 'dome', density: 1 })!.kind === 'dome' && (cleanShape({ kind: 'dome', density: 1 }) as DomeShape).density === DOME_MIN_PUFFS, 'dome puffs clamp to 8..24 (M443)')
   ok(D.radius === 0.5 && D.duration === 20 && D.churn === 0 && D.opacity === 1 && D.color === SHAPE_DEFAULTS.dome.color, 'dome knobs clamp, bad colour keeps default')
   ok(Number.isInteger((cleanShape({ kind: 'dome', density: 9.4 }) as DomeShape).density), 'puff count is an int')
   for (const k of ['ring', 'dome'] as const) for (const p of SHAPE_PARAMS[k]) if (p.kind === 'num' || p.kind === 'int') {

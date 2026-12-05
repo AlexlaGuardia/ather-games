@@ -132,6 +132,10 @@ export function dashOf(key: string, e: MoveFxEntry | null): { dist: number; spee
 /** the saved entry's line ({len, w}) when its wall is a line, else null (a disc) */
 export const lineOf = (key: string, e: MoveFxEntry): { len: number; w: number } | null =>
   wallShapeOf(key, e) === 'line' ? { len: lineLenOf(key, e), w: lineWidthOf(e) } : null
+/** ★ M443 PUFF + LINE (Alex 12-05: "if i do puff plus line"): a CLOUD on a move saved as a LOCATION with the Line wall shape lays its
+ *  puffs along that line (a mist wall, move-shape-core puffLineSeat) in place of a dome. null = a dome (no cloud, or not a line). */
+export const puffLineOf = (key: string, e: MoveFxEntry): { len: number; w: number } | null =>
+  e.shape?.kind === 'dome' && e.targeting === 'location' ? lineOf(key, e) : null
 
 // ── M426: TARGETING + DURATION (the bench's top section) ───────────────────────────────────────────────────────────────────
 export const MOVE_TARGETING = ['location', 'projectile', 'self'] as const
