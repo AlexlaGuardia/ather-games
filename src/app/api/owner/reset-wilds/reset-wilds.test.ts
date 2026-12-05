@@ -37,6 +37,8 @@ const WILDS = {
   'ather.spreadmap.v1': '{"v":1,"seen":{"a":1},"first":true,"grey":{"a":2},"rule":{"seed":9,"day":3,"since":1}}',
   'ather.infection.v1': '{"v":1,"season":4,"next":null,"active":{"id":"s1","at":1,"online":0,"clue":1,"sent":[]},"saved":[],"lost":["s2"],"told":1,"assigned":1}',
   'ather.infection-told.v1': '{"v":1,"season":4,"said":["x"],"clueOf":{},"met":[],"heard":[1],"open":true}',
+  'ather.zones.v1': '{"v":1,"cleared":["d:brightstead:A"],"grey":{},"calm":{},"rule":{"seed":1,"day":2,"since":3}}',   // M445 s2: the zone state
+  'ather.zones.v1.ather2': '{"v":1,"cleared":[],"grey":{"z1,1":{"at":1,"city":"brightstead"}},"calm":{},"rule":{"seed":1,"day":2,"since":3}}',
 }
 const KEEP = {
   'ather.fog.v2': 'FOG-bytes', 'ather.waymarks.v1': '[{"x":1}]', 'ather.garden.v1': 'GARDEN', 'open.tutorial.v1': '{"m70":"down"}',

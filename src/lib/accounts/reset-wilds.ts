@@ -22,6 +22,8 @@ export const WILDS_KEYS: readonly string[] = [
   'ather.nodes.v2.ather2',   // M396 s2b: the v2 Wilds' own spread ledger (ather/wilds-base.ts wildsStateKey)
   'ather.nodes.skew',
   'ather.spreadmap.v1',
+  'ather.zones.v1',          // M445 s2: the zone rules' state (ather/district-wire.ts)
+  'ather.zones.v1.ather2',
   'ather.infection.v1',
   'ather.infection-told.v1',
 ]

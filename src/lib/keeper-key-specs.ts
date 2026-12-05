@@ -83,7 +83,9 @@ export const GARDEN_KEY_SPECS: readonly { base: string; worldTied: boolean }[] =
   { base: 'open.gather.v1.ather2',    worldTied: false },
   { base: 'open.loot.v1.ather2',      worldTied: false },
   { base: 'ather.nodes.skew',         worldTied: false },
-  { base: 'ather.spreadmap.v1',       worldTied: false },  // M70 s2: the spread map: which node areas the keeper has uncovered + when each was last tended (ather/spread-map.ts)
+  { base: 'ather.spreadmap.v1',       worldTied: false },
+  { base: 'ather.zones.v1',           worldTied: false },  // M445 s2: the zone rules' state: cleared districts/camps, the creep's grey (ather/district-wire.ts)
+  { base: 'ather.zones.v1.ather2',    worldTied: false },  // its v2 Wilds copy (wildsStateKey)  // M70 s2: the spread map: which node areas the keeper has uncovered + when each was last tended (ather/spread-map.ts)
   { base: 'ather.infection.v1',       worldTied: false },  // M128 s1: the weekly settlement infections: held / saved / lost + clues told (ather/infection.ts)
   { base: 'ather.infection-told.v1',  worldTied: false },  // M128 s2: which of the infections' lines this garden was told, clues heard (ather/infect-tell.ts)
   { base: 'open.tycoon.v1',           worldTied: false },  // businesses

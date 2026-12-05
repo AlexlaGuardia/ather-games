@@ -80,7 +80,7 @@ const behind = toWorld(BENJI_X, COUNTER.z - 1); ok(attendantAt(behind.x, behind.
   ok(run(kept) === 0, 'over 4000 game days the grey never takes Lingston back')
   ok(run(new Set()) > 0, 'control: without the exemption the same zones DO turn (the guard is live)')
 }
-{ const src = readFileSync('src/app/shimmer/open/ather/page.tsx', 'utf8'); ok(/\.\.\.keptPoints\(\)\]\.map\(k => ownerAt/.test(src) && /never: zs\(\[[^\]]*\.\.\.keptPoints\(\)\]\)/.test(src), 'the page feeds keptPoints to the spread roll AND to neglect') }
+{ const src = readFileSync('src/app/shimmer/open/ather/page.tsx', 'utf8'); ok(/\.\.\.keptPoints\(\)\]\.map\(k => ownerAt/.test(src) && /rollCreep\(zs, CITIES, m\.wilds, now, exempt\)/.test(src), 'the page feeds keptPoints to the creep\'s exempt (M445 s2: the creep replaced the spread roll + neglect)') }
 
 // 6. THE CLOCK RUNS (Magii 583a95c): the hands keep the open world's day
 const h0 = clockHands(0), h1 = clockHands(GAME_DAY_MS / 48), h2 = clockHands(GAME_DAY_MS / 2)
