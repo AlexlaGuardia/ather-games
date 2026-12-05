@@ -23,7 +23,7 @@ import type { Region } from '../region'
 import { WATER_Y } from '../on-foot'
 import { emptySeen, isSeen, see, loadSeen, saveSeen, CELL, type Seen } from '../../voxel3d/discovery'
 import { drawCloud, drawDoor, drawDoorPinned, drawKeeper, PARCHMENT, ATHER_CLOUD } from '../../ui/map-kit'
-import { loadFog, FOG_CELL, type Fog } from '../ather/explored'
+import { loadFog, walkedShare, WORLD, FOG_CELL, type Fog } from '../ather/explored'
 import { waymarksInWorld } from '../ather/waymarks'
 import { doorsCached } from '../business/doors'
 import { allPitstops, loadVisited, FIRST_PITSTOP, stationPitstop } from './pitstops'
@@ -298,10 +298,9 @@ export function ContinentMap({ map, track, onClose, atherTab = true }: { map: Co
   const pic = useMemo(() => {
     if (side === 'ather') {
       // the other state of this land: you are not there, so no marker; only what you have walked, opened
+      // M396: the fog grid runs on east past the continent (the v2 Wilds); the share counts the continent's own rectangle only
       const fog = loadFog()
-      let on = 0
-      for (let i = 0; i < fog.bits.length; i++) { let b = fog.bits[i]; while (b) { on += b & 1; b >>= 1 } }
-      return { img: composeAther(map, fog), pct: (on / (fog.cw * fog.ch)) * 100 }
+      return { img: composeAther(map, fog), pct: walkedShare(fog, -WORLD.sizeX / 2, -WORLD.sizeZ / 2, WORLD.sizeX / 2, WORLD.sizeZ / 2) * 100 }
     }
     compose(map)
     let on = 0

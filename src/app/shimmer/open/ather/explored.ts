@@ -5,7 +5,7 @@
 // (continent/map.tsx reads this same store). Shape matches voxel3d/discovery.ts `Seen` (16 m cells, one bit per
 // cell, row-major, `rev` bumped on change) so ui/map-kit.ts drawCloud paints it directly.
 //
-// World coords: continent.json, origin at the centre, x east, z south, 11670 × 7830 m.
+// World coords: continent.json, origin at the centre, x east, z south, 11670 × 7830 m (the grid runs on east past it: FOG_COLS).
 // Storage: localStorage 'ather.fog.v2' = base64 of the packed bits. Per browser (the trial ledger, not the account).
 
 import { gardenKey } from '@/lib/keeper-local'
@@ -14,11 +14,34 @@ export const REVEAL_R = 64
 export const WORLD = { sizeX: 11670, sizeZ: 7830 }
 const X0 = -WORLD.sizeX / 2, Z0 = -WORLD.sizeZ / 2
 
+// ── M396 (12-05): THE V2 WILDS REACH PAST THE CONTINENT'S EAST EDGE ────────────────────────────────────────────────────────────
+// The v2 tiles (public/open/ather2, tx -6..5 / ty -4..2, 1 km each, world = tile frame + the anchor's tileCentreWorld (2365, 785))
+// span world x -4135..7865, z -3715..3285. The continent grid stops at x 5835, so tiles w3/w4/w5 east of it never cleared.
+// The grid now keeps the SAME origin (X0, Z0) and cell, and adds columns east: every continent cell keeps its (cx, cy), so the
+// continent map (drawCloud at 0,0) lines up exactly as before; the new columns simply fall off its canvas. Rows are unchanged.
+// FOG_COLS covers world x up to X0 + 880·16 = 8245 (v2's east land + the reveal radius + 300 m slack).
+/** the continent's own grid (the layout every saved ather.fog.v2 had before this change) */
+export const CONTINENT_COLS = Math.ceil(WORLD.sizeX / FOG_CELL), FOG_ROWS = Math.ceil(WORLD.sizeZ / FOG_CELL)
+export const FOG_COLS = 880
+
 export interface Fog { cw: number; ch: number; bits: Uint8Array; rev: number }
 
 export function newFog(): Fog {
-  const cw = Math.ceil(WORLD.sizeX / FOG_CELL), ch = Math.ceil(WORLD.sizeZ / FOG_CELL)
+  const cw = FOG_COLS, ch = FOG_ROWS
   return { cw, ch, bits: new Uint8Array(Math.ceil((cw * ch) / 8)), rev: 0 }
+}
+
+/** A saved fog in the old continent-only layout (CONTINENT_COLS wide) re-packed into the wider grid: same (cx, cy) per bit,
+ *  only the row stride changes. Returns null when `old` is not that layout's byte length. */
+export function migrateFogBits(old: Uint8Array, into: Fog = newFog()): Fog | null {
+  const ow = CONTINENT_COLS, n = ow * FOG_ROWS
+  if (old.length !== Math.ceil(n / 8)) return null
+  for (let i = 0; i < n; i++) {
+    if (!(old[i >> 3] & (1 << (i & 7)))) continue
+    const cx = i % ow, cy = (i - cx) / ow, j = cy * into.cw + cx
+    into.bits[j >> 3] |= 1 << (j & 7)
+  }
+  return into
 }
 
 export const cellOf = (x: number, z: number) => ({ cx: Math.floor((x - X0) / FOG_CELL), cy: Math.floor((z - Z0) / FOG_CELL) })
@@ -59,7 +82,15 @@ export function loadFog(): Fog {
   const f = newFog()
   try {
     const raw = localStorage.getItem(gardenKey(FOG_KEY))
-    if (raw) { const bin = atob(raw); if (bin.length === f.bits.length) for (let k = 0; k < bin.length; k++) f.bits[k] = bin.charCodeAt(k) }
+    if (raw) {
+      const bin = atob(raw)
+      if (bin.length === f.bits.length) for (let k = 0; k < bin.length; k++) f.bits[k] = bin.charCodeAt(k)
+      else {
+        // M396: a fog saved before the grid grew east: re-pack it (nothing walked is lost); the next saveFog writes the new layout
+        const old = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) old[k] = bin.charCodeAt(k)
+        migrateFogBits(old, f)
+      }
+    }
   } catch { /* fresh fog */ }
   return f
 }

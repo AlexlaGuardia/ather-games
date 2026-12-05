@@ -19,7 +19,7 @@ import { clusterFrame, clusterGround, mateWalls, mateAt, inMiddle, onPath, onMea
 import { pathDist, PATH_W, meadowHeightAt, MEADOW_TREES } from './meadow'
 import { makeWorld, stream, tileOf, TILE_M, SEA_FLOOR, type TileIndex } from './wilds-world'
 import { atherPlatePixels, ATHER_HUE, plotPlatePixels, PLOT_MPP } from './plate'
-import { reveal, newFog, isRevealed, REVEAL_R } from './explored'
+import { reveal, newFog, isRevealed, isSeenCell, migrateFogBits, cellOrigin, CONTINENT_COLS, FOG_COLS, FOG_ROWS, REVEAL_R } from './explored'
 import { canPlant, plant, lift, reachedBiomes, waymarksInWorld, TILE_CENTRE, GREG_WAYMARK, PER_BIOME, MIN_SPACING, MAX_WAYMARKS, type Waymark } from './waymarks'
 
 let pass = 0
@@ -197,7 +197,31 @@ for (const [n, p] of [['greg', GREG], ['threshold', THRESHOLD]] as const) {
 // the fog: walking reveals a disc, not the tile
 {
   const f = newFog()
-  ok(f.cw === 730 && f.ch === 490, `fog: grid ${f.cw}x${f.ch} (hub's continent map expects 730x490 at 16 m)`)
+  // M396 (12-05): the grid runs on east past the continent so the v2 Wilds' east tiles clear; the continent's 730x490 block keeps
+  // its origin + cells (the continent map draws the same cells at the same place), so the pin moves to CONTINENT_COLS + FOG_COLS
+  ok(CONTINENT_COLS === 730 && FOG_ROWS === 490 && f.cw === FOG_COLS && f.cw > 730 && f.ch === 490, `fog: grid ${f.cw}x${f.ch} (continent block 730x490 at 16 m, wider east)`)
+  ok(cellOrigin.x === -11670 / 2 && cellOrigin.z === -7830 / 2, 'fog: origin moved (the continent map would shift)')
+  // every walkable v2 tile's land clears: corners of every tile in public/open/ather2/tiles.json, in world coords (tileOff + tile frame)
+  {
+    const idx = JSON.parse(readFileSync(process.cwd() + '/public/open/ather2/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; land: number }[] }
+    const off = tileCentreWorld({ source: { x0: 770, y0: 420, x1: 870, y1: 520, mPerPx: 10 } } as never)
+    const miss: string[] = []
+    for (const t of idx.tiles) if (t.land > 0) for (const [dx, dz] of [[-499, -499], [499, -499], [-499, 499], [499, 499]]) {
+      const g = newFog(), x = off.x + t.tx * 1000 + dx, z = off.z + t.ty * 1000 + dz
+      if (!reveal(g, x, z) || !isRevealed(g, x, z)) miss.push(`${t.name}@${dx},${dz}`)
+    }
+    ok(miss.length === 0, `fog: v2 land outside the fog grid (never clears): ${miss.slice(0, 6).join(' ')}${miss.length > 6 ? ' ...' : ''}`)
+  }
+  // a fog saved in the old 730-wide layout migrates bit for bit: same (cx, cy) walked, nothing else
+  {
+    const old = new Uint8Array(Math.ceil(730 * 490 / 8)), mark = [[0, 0], [729, 0], [5, 7], [729, 489], [0, 489], [400, 250]]
+    for (const [cx, cy] of mark) { const i = cy * 730 + cx; old[i >> 3] |= 1 << (i & 7) }
+    const m = migrateFogBits(old)!
+    let on = 0; for (const b of m.bits) { let v = b; while (v) { on += v & 1; v >>= 1 } }
+    ok(!!m && mark.every(([cx, cy]) => isSeenCell(m, cx, cy)) && on === mark.length, `fog: old-layout migration lost or moved cells (${on} on)`)
+    ok(!isSeenCell(m, 730, 0) && !isSeenCell(m, 0, 1) && !isSeenCell(m, 1, 1), 'fog: migration kept the old row stride (cells spilled)')
+    ok(migrateFogBits(new Uint8Array(10)) === null && migrateFogBits(new Uint8Array(m.bits.length)) === null, 'fog: migration took a wrong-length save')
+  }
   ok(reveal(f, 100, -40) && !reveal(f, 100, -40) && f.rev === 1, 'fog: reveal reports change once')
   ok(isRevealed(f, 100, -40) && isRevealed(f, 100 + REVEAL_R - 20, -40) && !isRevealed(f, 100 + REVEAL_R + 30, -40), 'fog: reveal radius wrong')
   ok(!isRevealed(f, -100, 40), 'fog: reveal leaked')
