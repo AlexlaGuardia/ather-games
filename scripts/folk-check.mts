@@ -10,6 +10,7 @@ import { goodsText, ASK, giveLabel } from '../src/app/shimmer/open/ather/folk-ta
 import { withGlade, type Network } from '../src/app/shimmer/open/ather/network'
 import { nearestSpot } from '../src/app/shimmer/open/ather/folk-spots'   // M19: where each Moglin stands
 import { builtFolkSpots } from '../src/app/shimmer/open/ather/settlement-lots'   // M39 s3: a trade's Moglin stands at its house door, the rest on the green's fan
+import { GREETS, moglinLine } from '../src/app/shimmer/open/ather/moglin-name-lines'   // M436: a first hello = a named greeting + the dream
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
@@ -75,13 +76,17 @@ const talkOn = () => p.evaluate(() => (window as any).__folkTalk ?? null) as Pro
 const t0 = await talkOn()
 ok(t0?.on === first.id && !!t0.at && Math.hypot(t0.at.x - nearest.x, t0.at.z - nearest.z) < 0.01, `E picks the nearest Moglin (${first.name}) and the camera aims at it (${JSON.stringify(t0)})`)
 const at0 = folk.indexOf(first), others = folk.filter(f => f !== first), second = others.find((_, k) => k >= at0) ?? others[0]   // folk-talk.ts' "who else" order
-ok(await bubble() === first.dream && await nameOver() === first.name, `a Moglin's dream in the bubble over its name (${first.name})`)
+// M446 (moved, M436 changed its meaning): a first hello is a named greeting ({KEEPER} = 'Keeper', this keeper is unnamed) + the dream
+const hi = (f: { dream: string }, b: string) => GREETS.some(k => b === `${moglinLine(k, 'Keeper')} ${f.dream}`)
+const b1 = await bubble()
+ok(hi(first, b1) && await nameOver() === first.name, `a Moglin's greeting + dream in the bubble over its name (${first.name}: "${b1}")`)
 const hello = await answers()
 ok(hello.includes(ASK.needs) === first.employed && hello.includes(ASK.room) && hello.includes(ASK.others) && hello.includes(ASK.bye), `answers: ${hello.join(' | ')}`)
 ok(!(await bubble()).includes(second.dream), 'only this Moglin speaks, not the settlement')
 // "Who else lives here?" turns to the next Moglin
 ok(await pick(hello.find(a => /else/.test(a))!), 'ask who else lives here')
-ok(await bubble() === second.dream && await nameOver() === second.name, `the next Moglin answers (${second.name})`)
+const b2 = await bubble()
+ok(hi(second, b2) && await nameOver() === second.name, `the next Moglin answers (${second.name}: "${b2}")`)
 ok((await talkOn())?.on === second.id, `the camera turns to ${second.name}`)
 // the employed Moglin: "What do you need?" names its goods and offers only what is in the bag (empty: only Go on)
 const goTo = async (m: typeof folk[0]) => { for (let k = 0; k < folk.length && await nameOver() !== m.name; k++) { if (!(await pick(ASK.others))) break } return await nameOver() === m.name }
