@@ -410,3 +410,4 @@
 - 12-05 08:24 Alex (Move Bench, more moves saved 01c7aa68): stuck on STONEWALL: Firewall worked since it isn't solid, but Stonewall needs a SHAPE option (or one large mote): basically instant cover
 - 12-05 09:31 Alex: walked the new Wilds map, cleaned up all the VOID LINES + sculpted them more open (bridges etc.)
 - 12-05 10:09 Alex (creative mode, path brush): painting CITY LAYOUTS as foundations: ~52 m radius path patches = structure foundations, BIGGER SQUARES = towers; lanes later read the painted marks to place buildings. Can't see zones/settlement rings in creative (Plantainbank = s1-9, separate, ~300 m N of Brightstead).
+- 12-05 10:46 Alex: painted city layout (ather2 draft gpaint, ~1 km SW of Brightstead's marker, N of Cressdelve) IS BRIGHTSTEAD: move Brightstead (centre, gate, tower) into it. Round ~52 m paint lots = structure foundations, big squares = towers. Same method for the other cities.
