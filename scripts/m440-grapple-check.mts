@@ -77,7 +77,12 @@ try {
   await a.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
   await a.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
   ok(await poll(() => a.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000), '0. A: the birth gate shows')
-  await sleep(800); await tapText(a, /^BE BORN/)
+  // Tidal Arms is a Fluid move: the kit offers it to a keeper born Fluid (water wheel)
+  await sleep(800); await a.click('button[aria-label="Water"]').catch(() => {}); await sleep(400)
+  for (let i = 0; i < 6; i++) { if (await a.evaluate(() => [...document.querySelectorAll('button')].some(b => /Be born Fluid/i.test(b.textContent ?? '')))) break
+    await a.click('button[aria-label="next rune"]').catch(() => {}); await sleep(350) }
+  ok(await a.evaluate(() => [...document.querySelectorAll('button')].some(b => /Be born Fluid/i.test(b.textContent ?? ''))), '0. A: the Fluid rune is up')
+  await tapText(a, /^Be born Fluid/)
   ok(await poll(() => a.evaluate(() => !!document.querySelector('[data-creator-done]')), 45000), '0. A: the look follows the birth')
   await (await a.$('[data-creator-done]'))?.click()
   ok(await poll(() => a.evaluate(() => !!document.querySelector('[data-panel="birth-kit"]')), 20000), '0. A: the kit follows the look')
