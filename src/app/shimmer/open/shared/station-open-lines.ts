@@ -4,6 +4,9 @@
 // ★ The course's Repeater HUD line: SIGNED lark 12-05e (athernyx 0023eda), MAIN, by the active device.
 // Test: shared/lines-12-05c.test.ts reads both canon files.
 
+import { padName } from '@/lib/input/hints'
+import type { PadKind } from '@/lib/input/gamepad'
+
 /** station:open-1 — the first frame after character creation, Veyra already talking */
 export const OPEN_1 = '...and the berths are always full. Nobody gets one for the asking.'
 /** station:open-2 — directly after open-1 */
@@ -37,6 +40,10 @@ export const LOOK_CARD_KEY = 'Move the mouse to look around'
 export const LOOK_CARD_PAD = 'Push "Right Stick" to look around'
 /** station:open-menu-card */
 export const MENU_CARD = 'Press "O" to open the menu'
+/** station:open-menu-card (controller), lark 12-05f SIGNED (athernyx 3a164bb): the Start button (pad.ts START = KeyO), named by the
+ *  pad's family through the same name map as every pad hint: "Menu" on an Xbox pad (the signed line), "Options" on a PlayStation pad.
+ *  A generic pad reads the signed "Menu" too (its fallback name, "Start", is not the signed word). */
+export const menuCardPad = (kind: PadKind | null) => `Press "${padName('START', kind === 'playstation' ? 'playstation' : 'xbox')}" to open the menu`
 
 // ── lark 12-05e: station:course-repeater-hud (the run starts, the Repeater goes in hand), by the active device ──
 export const REPEATER_HUD_MOUSE = 'Repeater · click fires, right click aims'

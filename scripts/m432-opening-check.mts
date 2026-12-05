@@ -33,7 +33,8 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
     const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
     const gp = { id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons }
     let seen = false
-    W.__fake = { axis: (i: number, v: number) => { gp.axes[i] = v; if (v) seen = true; gp.timestamp++ } }
+    W.__fake = { axis: (i: number, v: number) => { gp.axes[i] = v; if (v) seen = true; gp.timestamp++ },
+      button: (i: number, on: boolean) => { buttons[i] = { pressed: on, touched: on, value: on ? 1 : 0 }; if (on) seen = true; gp.timestamp++ } }
     Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, value: () => [seen ? gp : null, null, null, null] })
   })
   // reads + fake-pad writes WITHOUT a user gesture (a gesture would hand the game back to the mouse), as m433
@@ -96,14 +97,20 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   ok(turned, `${tag}. turning the view clears the look card (${await step()})`)
   // MOREL + O
   ok(await poll(async () => (await step()) === 'menu', 150000), `${tag}. Morel's line + the O card (${await step()})`)
-  ok(await card() === L.MENU_CARD, `${tag}. O card text "${await card()}"`)
+  ok(await card() === (pad ? L.menuCardPad('xbox') : L.MENU_CARD), `${tag}. menu card text "${await card()}"`)   // lark 12-05f: the pad reads "Menu"
   ok(await ev(() => document.querySelector('[data-open-line]')?.getAttribute('data-open-line')) === 'morel', `${tag}. the menu line is Morel's (no figure)`)
   await sleep(900); await shot('d-morel-menu.jpg')
   if (!pad) {
     await p.keyboard.press('KeyO')
     ok(await poll(async () => (await step()) === 'exit-1', 4000), `${tag}. O clears the O card at once (${await step()})`)
     await sleep(600); await p.keyboard.press('Escape'); await sleep(300); if (await ev(() => !!document.querySelector('[data-panel="options"]'))) await p.keyboard.press('KeyO')
-  } else ok(await poll(async () => (await step()) !== 'menu', 90000), `${tag}. never pressed, the O card clears on its own (${await step()})`)
+  } else {   // lark 12-05f: the pad's Start (Xbox "Menu", pad.ts START = KeyO) clears it as O does
+    await ev(() => (window as any).__fake.button(9, true)); await sleep(250); await ev(() => (window as any).__fake.button(9, false))
+    ok(await poll(async () => (await step()) === 'exit-1', 4000), `${tag}. a Start press clears the menu card at once (${await step()})`)
+    const opened = await poll(() => ev(() => !!document.querySelector('[data-panel="options"]')), 3000)   // the press landed (a timeout would not open the menu)
+    ok(opened, `${tag}. the Start press opened the menu (not the card's own timeout)`)
+    await sleep(600); if (opened) { await ev(() => (window as any).__fake.button(9, true)); await sleep(250); await ev(() => (window as any).__fake.button(9, false)) }
+  }
   // she turns and walks in
   ok(await at('exit-2'), `${tag}. exit-2 as she turns`)
   ok(await poll(async () => (await ev(() => (window as any).__spine.state()))?.intro === true, 8000), `${tag}. the spine's intro is heard`)

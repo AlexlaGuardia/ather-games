@@ -13,7 +13,7 @@ import { usePadKind } from '../shared/pad-bridge'
 import { load as loadBindings } from '@/lib/input/bindings'
 import { hintFor } from '@/lib/input/hints'
 import { VEYRA_NAME } from '../shared/veyra-lines'
-import { MOREL_NAME, moveCardKeys, MOVE_CARD_PAD, LOOK_CARD_KEY, LOOK_CARD_PAD, MENU_CARD } from '../shared/station-open-lines'
+import { MOREL_NAME, moveCardKeys, MOVE_CARD_PAD, LOOK_CARD_KEY, LOOK_CARD_PAD, MENU_CARD, menuCardPad } from '../shared/station-open-lines'
 import { freshOpen, stepOpen, OPEN_LINE, cardOf, walking, introHeard, walkPathST, alongPath, besideSpawn, type OpenState, type OpenCard, type Speaker } from './station-open'
 import { toW, SIDE_T, COUNTER_W, VEYRA_ST, type HallFrame } from './station-cut'
 
@@ -84,7 +84,7 @@ export function StationOpenHud({ ui }: { ui: OpenUi | null }) {
   if (!ui) return null
   const m = loadBindings(), key = (id: Parameters<typeof hintFor>[1], d: string) => hintFor(m, id, 'key') ?? d
   const card = ui.card === 'move' ? (pad ? MOVE_CARD_PAD : moveCardKeys(key('move.forward', 'W'), key('move.left', 'A'), key('move.back', 'S'), key('move.right', 'D')))
-    : ui.card === 'look' ? (pad ? LOOK_CARD_PAD : LOOK_CARD_KEY) : ui.card === 'menu' ? MENU_CARD : null
+    : ui.card === 'look' ? (pad ? LOOK_CARD_PAD : LOOK_CARD_KEY) : ui.card === 'menu' ? (pad ? menuCardPad(pad) : MENU_CARD) : null
   return (
     <div data-open={ui.step} style={{ position: 'absolute', left: 0, right: 0, bottom: 120, display: 'grid', justifyItems: 'center', gap: 10, pointerEvents: 'none', zIndex: 30 }}>
       {card && <div data-open-card={ui.card} style={{ padding: '8px 16px', borderRadius: 10, background: 'rgba(243,227,195,.94)', color: '#2a2118', font: '700 16px system-ui', boxShadow: '0 4px 18px rgba(0,0,0,.35)' }}>{card}</div>}
