@@ -5,6 +5,7 @@
 // far NORTH v2 land (points from public/open/ather2/*.biome):
 //   G1  the seeded disc near Greg is still walked after the page has loaded + saved (old saves migrate, nothing shifts)
 //   E/W/N-a  the page's saved fog has the spot walked   E/W/N-b  the minimap is clear round the keeper   E/W/N-c  the fold map too
+//   (12-05 fail-before on prod: E-a not walked, E-c 11.1% fog-dark; the minimap read 0% before too: past the grid it drew no cloud)
 //   C1  control: the minimap's corner is still fog (the cloud is drawn at all)   C2  0 page errors
 // Run on the EliteDesk (it renders the Wilds): tools/edesk-check.sh scripts/m396-fogv2-edge-check.mts
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -99,7 +100,7 @@ try {
       // the fold map's canvas spans 3 tiles round the keeper's tile: (tx0 - 1.5) km .. (tx0 + 1.5) km
       const tx0 = Math.round(s.x / 1000), ty0 = Math.round(s.z / 1000), u = (s.x - (tx0 - 1.5) * 1000) / 3000, v = (s.z - (ty0 - 1.5) * 1000) / 3000
       const fold = await darkShare(p, FOLD, u, v, 0.006)
-      ok(fold >= 0 && fold < 0.1, `${s.tag}-c. the fold map is clear at the keeper (${(fold * 100).toFixed(1)}% fog-dark px round it)`)
+      ok(fold >= 0 && fold < 0.02, `${s.tag}-c. the fold map is clear at the keeper (${(fold * 100).toFixed(1)}% fog-dark px round it)`)
       await p.screenshot({ path: `${out}/${s.tag.toLowerCase()}-fold-map.jpg`, type: 'jpeg', quality: 85 })
       for (let i = 0; i < 4 && await p.$(FOLD); i++) { await p.keyboard.press('Escape'); await sleep(800) }
     } else ok(false, `${s.tag}-c. M opened the fold map`)
