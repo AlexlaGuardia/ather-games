@@ -23,7 +23,7 @@ import { cleanShape, inDome, shapeKindsFor, SHAPE_DEFAULTS, SHAPE_PARAMS, type M
 import { ShapeLayer } from '../../../open/shared/move-shape'
 import { flashAt, HIT_FEEL, MOVE_HIT_PARAMS, shakeAt, StopClocks, type HitFeel } from '../../../open/shared/hit-feel'
 import { levelOf } from '../cost-meter'
-import { benchMoves, benchElements, GROUP_LABEL, moveInfo, soundOptions, type BenchGroup, type BenchMove } from './move-list'
+import { benchMoves, benchElements, GROUP_LABEL, moveInfo, shelfOf, SHELF_LABEL, SHELVES, soundOptions, type BenchGroup, type BenchMove } from './move-list'
 
 const EPOCH = 1000
 /** where the burst plays: the caster's right hand (caster at the origin facing +Z) or on the target dummy */
@@ -441,21 +441,28 @@ export default function MoveBench() {
         <div data-chips style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginBottom: 4 }}>
           {['', ...elements].map(x => <button key={x || 'all'} data-chip={x || 'all'} onClick={() => setEl(x)} style={{ ...chip, padding: '2px 6px', fontSize: 10, background: el === x ? '#3a3156' : '#211f2b', borderColor: el === x ? '#6a5aa0' : '#38344a' }}>{x || 'all'}</button>)}
         </div>
-        {groups.map(g => {
-          const list = moves.filter(m => m.group === g && shown(m))
-          return <div key={g} data-group={g}>
-            <div style={{ fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#e8b04a', margin: '8px 0 4px' }}>{GROUP_LABEL[g]} ({list.length})</div>
-            {list.map((m, i) => <div key={m.key}>
-              {g === 'spirits' && m.list !== list[i - 1]?.list ? <div style={{ fontSize: 10, color: '#8d86a0', margin: '4px 0 2px' }}>{m.list}</div> : null}
-              <button data-move={m.key} onClick={() => pick(m.key)} style={{ display: 'flex', width: '100%', gap: 6, alignItems: 'center', textAlign: 'left', padding: '3px 5px', marginBottom: 2, borderRadius: 4, cursor: 'pointer',
-                background: m.key === sel ? '#2c2840' : 'transparent', border: '1px solid ' + (m.key === sel ? '#5a5080' : 'transparent'), color: m.unbuilt ? '#7d778c' : '#ddd6ea', fontSize: 11 }}>
-                <span style={{ flex: 1 }}>{m.name}</span>
-                <span style={{ fontSize: 9, color: '#8d86a0' }}>{g === 'spirits' ? m.element : m.tag}</span>
-                <span data-pill={status(m.key)} style={{ fontSize: 9, padding: '1px 5px', borderRadius: 8, background: PILL[status(m.key)], color: '#fff' }}>{status(m.key)}</span>
-              </button>
-              {variantsOf(m.key).map(v => <button key={v} data-move={v} data-variant-of={m.key} onClick={() => pick(v)} style={{ display: 'flex', width: 'calc(100% - 12px)', marginLeft: 12, gap: 6, padding: '2px 5px', marginBottom: 2, borderRadius: 4, cursor: 'pointer', fontSize: 10, textAlign: 'left',
-                background: v === sel ? '#2c2840' : 'transparent', border: '1px solid ' + (v === sel ? '#5a5080' : 'transparent'), color: '#b8b0c8' }}><span style={{ flex: 1 }}>{m.name} · variant {v.split('~')[1]}</span></button>)}
-            </div>)}
+        {SHELVES.map(sh => {
+          const inShelf = moves.filter(m => shelfOf(m) === sh && shown(m))
+          return <div key={sh} data-shelf={sh} data-shelf-count={inShelf.length}>
+            <div style={{ fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase', color: sh === 'in-game' ? '#6fcf7f' : '#8d86a0', margin: '10px 0 2px', paddingBottom: 2, borderBottom: '1px solid #2c2a38' }}>{SHELF_LABEL[sh]} ({inShelf.length})</div>
+            {groups.map(g => {
+              const list = inShelf.filter(m => m.group === g)
+              if (!list.length) return null
+              return <div key={g} data-group={g}>
+                <div style={{ fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#e8b04a', margin: '8px 0 4px' }}>{GROUP_LABEL[g]} ({list.length})</div>
+                {list.map((m, i) => <div key={m.key}>
+                  {g === 'spirits' && m.list !== list[i - 1]?.list ? <div style={{ fontSize: 10, color: '#8d86a0', margin: '4px 0 2px' }}>{m.list}</div> : null}
+                  <button data-move={m.key} onClick={() => pick(m.key)} style={{ display: 'flex', width: '100%', gap: 6, alignItems: 'center', textAlign: 'left', padding: '3px 5px', marginBottom: 2, borderRadius: 4, cursor: 'pointer',
+                    background: m.key === sel ? '#2c2840' : 'transparent', border: '1px solid ' + (m.key === sel ? '#5a5080' : 'transparent'), color: m.unbuilt ? '#7d778c' : '#ddd6ea', fontSize: 11 }}>
+                    <span style={{ flex: 1 }}>{m.name}</span>
+                    <span style={{ fontSize: 9, color: '#8d86a0' }}>{g === 'spirits' ? m.element : m.tag}</span>
+                    <span data-pill={status(m.key)} style={{ fontSize: 9, padding: '1px 5px', borderRadius: 8, background: PILL[status(m.key)], color: '#fff' }}>{status(m.key)}</span>
+                  </button>
+                  {variantsOf(m.key).map(v => <button key={v} data-move={v} data-variant-of={m.key} onClick={() => pick(v)} style={{ display: 'flex', width: 'calc(100% - 12px)', marginLeft: 12, gap: 6, padding: '2px 5px', marginBottom: 2, borderRadius: 4, cursor: 'pointer', fontSize: 10, textAlign: 'left',
+                    background: v === sel ? '#2c2840' : 'transparent', border: '1px solid ' + (v === sel ? '#5a5080' : 'transparent'), color: '#b8b0c8' }}><span style={{ flex: 1 }}>{m.name} · variant {v.split('~')[1]}</span></button>)}
+                </div>)}
+              </div>
+            })}
           </div>
         })}
       </aside>

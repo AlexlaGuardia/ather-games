@@ -63,6 +63,22 @@ try {
     await P.goto(`${url}/shimmer/dev/move-bench`, { waitUntil: 'domcontentloaded', timeout: 90000 }).catch(() => {})
     await dismissStartCard(P).catch(() => {})
     ok(await waitFor(async () => !!(await plan()) && await P.evaluate(() => document.querySelectorAll('[data-move]').length > 0), 120000), 'the workbench opened and plays')
+    // M426 split (Alex 12-05): two groups, In game first, counts add to the whole list, and the In game set is the source's
+    // (move-list liveMoveKeys: the live casters' wiring; move-list-shelf.test walks the cast paths behind it)
+    const split = await P.evaluate(() => {
+      const sh = [...document.querySelectorAll('[data-shelf]')]
+      return { order: sh.map(s => s.getAttribute('data-shelf')), heads: sh.map(s => s.firstElementChild?.textContent ?? ''), counts: sh.map(s => Number(s.getAttribute('data-shelf-count'))),
+        rows: sh.map(s => s.querySelectorAll('[data-move]:not([data-variant-of])').length), all: document.querySelectorAll('[data-move]:not([data-variant-of])').length,
+        inGame: [...(sh[0]?.querySelectorAll('[data-move]:not([data-variant-of])') ?? [])].map(e => e.getAttribute('data-move')!),
+        keys: [...document.querySelectorAll('[data-move]:not([data-variant-of])')].map(e => e.getAttribute('data-move')!) }
+    })
+    const { liveMoveKeys } = await import('../src/app/shimmer/dev/editors/moves-bench/move-list.ts')
+    const want = liveMoveKeys()
+    const wantHere = split.keys.filter(k => want.has(k)).sort().join()
+    console.log('   split', JSON.stringify({ ...split, inGame: split.inGame.length, keys: split.keys.length }))
+    ok(split.order.join(',') === 'in-game,shelf' && /^In game \(\d+\)$/.test(split.heads[0]) && /^On the shelf \(\d+\)$/.test(split.heads[1]), `two groups, in game first: ${split.heads.join(' | ')}`)
+    ok(split.counts[0] + split.counts[1] === split.all && split.rows.join() === split.counts.join(), `counts ${split.counts.join(' + ')} = ${split.all} moves`)
+    ok(split.inGame.length > 0 && [...split.inGame].sort().join() === wantHere, `In game = exactly the source's live moves (${split.inGame.length} shown; source ${wantHere.split(',').length})`)
     ok(await tap(`[data-move="${MOVE}"]`), `picked ${MOVE}`); await sleep(1500)
     const top = await P.evaluate(() => {
       const s = document.querySelector('[data-move-setup]'), sl = document.querySelector('[data-sliders]')

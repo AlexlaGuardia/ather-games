@@ -9,6 +9,13 @@ import { SPECIES_SIGNATURES, ALL_MOVES } from '../../../engine/moves'
 /** s2: the sub-list of spirit moves learned (not a species signature) */
 export const LEARNED = 'learned (any species)'
 import SOUNDS from '../../../open/shared/sounds.json'
+// M426 split: the live casters' wiring, read (never listed here)
+import { creationOptions } from '../../../play3d/birth-pick'
+import { RUNES } from '../../../play3d/birth/runes.data'
+import { baselineShelf } from '../../../open/shared/vessel-shelf'
+import { castsHere } from '../../../open/shared/casting'
+import { knownMoves, KNOWN_ALL_LEVEL } from '../../../open/ather/clash-fight'
+import type { Element } from '../../../spirits/spirit'
 
 export type BenchGroup = 'tacticals' | 'signatures' | 'spirits'
 export const GROUP_LABEL: Record<BenchGroup, string> = { tacticals: 'Tacticals', signatures: 'Signatures', spirits: 'Spirit movelists' }
@@ -24,14 +31,36 @@ export interface BenchMove {
   element: string
   /** keeper move with no sim shape yet (castForMove archetype 'unbuilt') */
   unbuilt: boolean
+  /** M426 split (Alex 12-05): a live caster can cast it in the game today (liveMoveKeys); false = on the shelf */
+  inGame: boolean
 }
 
-export function benchMoves(): BenchMove[] {
+/** M426 split (Alex 12-05): EVERY move a live caster can cast in the game today, DERIVED from the wiring the game reads, so a
+ *  newly wired move changes group by itself:
+ *   keeper = a word a keeper can get on a vessel (creation: birth-pick creationOptions tactical + ultimate for every birth rune,
+ *            the tactical going on the blank bracelet and the ultimate on the starter glove; the Passage shelf's bracelets,
+ *            vessel-shelf baselineShelf) AND whose cast the open world carries out (casting.ts castsHere: press() refuses the rest)
+ *   spirit = a move a spirit can throw in a Clash (clash-fight knownMoves, the list the bonded move is drawn from), for every
+ *            species in every form, at KNOWN_ALL_LEVEL (the level the game reads a spirit's known list at)
+ *  Keys are bench keys (`keeper:<id>` / `spirit:<id>`). Pure. */
+export const BENCH_FORMS: readonly Element[] = ['base', 'mana', 'storm', 'earth', 'water']
+export function liveMoveKeys(): Set<string> {
+  const out = new Set<string>()
+  const words = new Set<string>()
+  for (const r of RUNES) for (const kind of ['tactical', 'ultimate'] as const) for (const m of creationOptions(r.id, kind)) words.add(m.id)
+  for (const it of baselineShelf()) if (it.word) words.add(it.word)
+  for (const id of words) if (castsHere(castForMove(id))) out.add(`keeper:${id}`)
+  for (const sp of Object.keys(SPECIES_SIGNATURES) as (keyof typeof SPECIES_SIGNATURES)[])
+    for (const form of BENCH_FORMS) for (const mv of knownMoves(sp, form, KNOWN_ALL_LEVEL)) out.add(`spirit:${mv.id}`)
+  return out
+}
+
+export function benchMoves(live: ReadonlySet<string> = liveMoveKeys()): BenchMove[] {
   const out: BenchMove[] = []
   for (const m of KEEPER_MOVES) {
     if (m.tier !== 'tactical' && m.tier !== 'ultimate') continue
     const a = castForMove(m.id).archetype
-    out.push({ key: `keeper:${m.id}`, name: m.name, group: m.tier === 'tactical' ? 'tacticals' : 'signatures', list: '', tag: a, element: 'keeper', unbuilt: a === 'unbuilt' })
+    out.push({ key: `keeper:${m.id}`, name: m.name, group: m.tier === 'tactical' ? 'tacticals' : 'signatures', list: '', tag: a, element: 'keeper', unbuilt: a === 'unbuilt', inGame: live.has(`keeper:${m.id}`) })
   }
   const seen = new Set<string>()
   for (const [species, sigs] of Object.entries(SPECIES_SIGNATURES)) {
@@ -39,7 +68,7 @@ export function benchMoves(): BenchMove[] {
       const key = `spirit:${mv.id}`
       if (seen.has(key) || !/^[a-z0-9_-]{1,48}$/.test(mv.id)) continue
       seen.add(key)
-      out.push({ key, name: mv.name, group: 'spirits', list: species, tag: mv.state, element: mv.element, unbuilt: false })
+      out.push({ key, name: mv.name, group: 'spirits', list: species, tag: mv.state, element: mv.element, unbuilt: false, inGame: live.has(key) })
     }
   }
   // s2: the moves a spirit LEARNS (engine/moves ALL_MOVES beyond the signatures): the Clash throws these as her bonded move, so a
@@ -48,10 +77,16 @@ export function benchMoves(): BenchMove[] {
     const key = `spirit:${mv.id}`
     if (seen.has(key) || !/^[a-z0-9_-]{1,48}$/.test(mv.id)) continue
     seen.add(key)
-    out.push({ key, name: mv.name, group: 'spirits', list: LEARNED, tag: mv.state, element: mv.element, unbuilt: false })
+    out.push({ key, name: mv.name, group: 'spirits', list: LEARNED, tag: mv.state, element: mv.element, unbuilt: false, inGame: live.has(key) })
   }
   return out
 }
+
+/** M426 split: the two outer groups, in game first. Headings = Alex's words (placeholders, @lark). */
+export type BenchShelf = 'in-game' | 'shelf'
+export const SHELVES: readonly BenchShelf[] = ['in-game', 'shelf']
+export const SHELF_LABEL: Record<BenchShelf, string> = { 'in-game': 'In game', shelf: 'On the shelf' }
+export const shelfOf = (m: Pick<BenchMove, 'inGame'>): BenchShelf => (m.inGame ? 'in-game' : 'shelf')
 
 /** s2: the element chips over the collection, in the order the collection first shows them ('keeper' = the keeper's own moves) */
 export function benchElements(moves: readonly BenchMove[]): string[] {
