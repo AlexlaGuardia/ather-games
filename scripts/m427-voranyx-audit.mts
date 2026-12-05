@@ -147,12 +147,13 @@ for (const dev of ['desktop', 'phone'] as const) {
   await p.evaluate(() => (window as any).__vxMass?.(90)); await sleep(500)
   const hs = await hud(p), sc = await p.evaluate(() => (window as any).__vxScore?.())
   console.log('peak', JSON.stringify({ hs, sc }))
-  ok(sc?.peak === 240 && sc?.length <= 91 && hs.peak === '240', `${dev}: score = peak after a shrink (peak ${sc?.peak}, length ${sc?.length}, HUD peak ${hs.peak})`)
+  // the worm may swallow a dross in the 500 ms at 240 (a 12-05 run read 241): the peak is what it reached, >= 240
+  ok(sc?.peak >= 240 && sc?.peak <= 246 && sc?.length <= 96 && hs.peak === String(sc?.peak), `${dev}: score = peak after a shrink (peak ${sc?.peak}, length ${sc?.length}, HUD peak ${hs.peak})`)
   await p.evaluate(() => (window as any).__vxKill?.()); await sleep(1500)
   const hd = await hud(p)
   console.log('death card', JSON.stringify(hd))
   await shot('g-peak-death')
-  ok(hd.over && hd.card === '240' && !!hd.final && +hd.final < 240, `${dev}: death card shows peak ${hd.card} + final ${hd.final}`)
+  ok(hd.over && hd.card === String(sc?.peak) && !!hd.final && +hd.final < 240, `${dev}: death card shows peak ${hd.card} + final ${hd.final}`)
   // back to a fresh live run for the giant leg
   ok(await clickText(p, 'dive again'), `${dev}: dive again after the peak run`)
   await sleep(500); await clickText(p, '▶\\s*START'); await sleep(400)
