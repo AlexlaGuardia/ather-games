@@ -2,7 +2,8 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import type { Network } from './network'
-import { allGates, brightsteadGate, gateArrival, isCleared, withCleared, BRIGHTSTEAD_AT, BRIGHTSTEAD_GATE_R, GATE_R, GATE_OUT } from './settlement-gates'
+import { allGates, brightsteadGate, gateArrival, isCleared, withCleared, champTowerSite, BRIGHTSTEAD_AT, BRIGHTSTEAD_RING, BRIGHTSTEAD_CROSS, CHAMP_TOWER_SIZE, GATE_R, GATE_OUT } from './settlement-gates'
+import { GP_CELL, pathOf } from './ground-paint'
 import { parseCleared } from './settlement-gates-save'
 
 let pass = 0
@@ -11,10 +12,11 @@ const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
 const near = (a: number, b: number, e = 0.01) => Math.abs(a - b) < e
 const net = JSON.parse(readFileSync(join(process.cwd(), 'public/open/ather2/network-s1.json'), 'utf8')) as Network
 
-// 1. Brightstead's gate: on Greg's road, BRIGHTSTEAD_GATE_R out from the middle, toward Greg, always open
+// 1. Brightstead's gate (M438 s1): on Greg's road where it leaves the painted city's ring, toward the old crossroads, always open
 const b = brightsteadGate(net)!
+const R = BRIGHTSTEAD_RING, dRing = (x: number, z: number) => Math.hypot(x - R.x, z - R.z)
 ok(!!b, 'Brightstead has a gate')
-ok(b && near(Math.hypot(b.x - BRIGHTSTEAD_AT.x, b.z - BRIGHTSTEAD_AT.z), BRIGHTSTEAD_GATE_R, 0.5), `Brightstead's gate ${BRIGHTSTEAD_GATE_R} m out (got ${b && Math.hypot(b.x - BRIGHTSTEAD_AT.x, b.z - BRIGHTSTEAD_AT.z)})`)
+ok(b && near(dRing(b.x, b.z), R.r, 0.5), `Brightstead's gate on its ring's edge (${R.r} m; got ${b && dRing(b.x, b.z)})`)
 const greg = net.paths.find(p => p.a === 'greg' && p.b === 'brightstead')!
 const onRoad = (x: number, z: number, pts: readonly (readonly (number | undefined)[])[]) => pts.some((p, k) => {
   if (!k) return false
@@ -24,8 +26,46 @@ const onRoad = (x: number, z: number, pts: readonly (readonly (number | undefine
 })
 ok(b && onRoad(b.x, b.z, greg.pts), "Brightstead's gate stands on Greg's road")
 ok(b && b.open && !!b.city, "Brightstead's gate is open with no record at all")
-// its way out points toward Greg (-300, 300), not away
-ok(b && (b.ox * (-300 - BRIGHTSTEAD_AT.x) + b.oz * (300 - BRIGHTSTEAD_AT.z)) > 0, "Brightstead's way out faces Greg's side")
+ok(dRing(-300, 300) < R.r && dRing(BRIGHTSTEAD_CROSS.x, BRIGHTSTEAD_CROSS.z) > R.r, "Greg's stone is inside the city's ring, the old crossroads outside")
+// its way out points away from the city, toward the old crossroads
+ok(b && (b.ox * (BRIGHTSTEAD_CROSS.x - b.x) + b.oz * (BRIGHTSTEAD_CROSS.z - b.z)) > 0, "Brightstead's way out faces the old crossroads")
+ok(b && (b.ox * (BRIGHTSTEAD_AT.x - b.x) + b.oz * (BRIGHTSTEAD_AT.z - b.z)) < 0, "and away from the plaza")
+
+// 1b. M438 s1: Alex's paint (ather2 v0002 gpaint, Paths layer) IS Brightstead: the plaza, the tower's square, the gate and the ring
+const gp = (JSON.parse(readFileSync(join(process.cwd(), 'src/app/shimmer/world/builder/ather2/v0002.json'), 'utf8')) as { gpaint: Record<string, number> }).gpaint
+const painted = (x: number, z: number) => pathOf(gp[`${Math.floor(x / GP_CELL)}_${Math.floor(z / GP_CELL)}`]) > 0
+let sq = 0, sqN = 0
+for (let dz = -30; dz <= 30; dz += 3) for (let dx = -30; dx <= 30; dx += 3) if (Math.hypot(dx, dz) <= 30) { sqN++; if (painted(BRIGHTSTEAD_AT.x + dx, BRIGHTSTEAD_AT.z + dz)) sq++ }
+ok(sq === sqN, `the plaza is a big painted square: all of 30 m round it painted (${sq}/${sqN})`)
+const ts = champTowerSite(); let tw = 0, twN = 0
+for (let dz = 0; dz <= CHAMP_TOWER_SIZE; dz += 4) for (let dx = 0; dx <= CHAMP_TOWER_SIZE; dx += 4) { twN++; if (painted(ts.x + dx, ts.z + dz)) tw++ }
+ok(tw / twN >= 0.95, `the act 5 tower's footprint stands on the painted square (${tw}/${twN})`)
+ok(near(ts.x + CHAMP_TOWER_SIZE / 2, BRIGHTSTEAD_AT.x) && near(ts.z + CHAMP_TOWER_SIZE / 2, BRIGHTSTEAD_AT.z), 'the tower is centred on the plaza')
+ok(b && painted(b.x, b.z), "the gate stands on Alex's painted road")
+// no network road runs through the tower's footprint (the walk check's own rule)
+let thru = 0
+for (const q of net.paths) for (let k = 1; k < q.pts.length; k++) for (let t = 0; t <= 1; t += 0.05) {
+  const x = q.pts[k - 1][0] + (q.pts[k][0] - q.pts[k - 1][0]) * t, z = q.pts[k - 1][1] + (q.pts[k][1] - q.pts[k - 1][1]) * t
+  if (x > ts.x - 4 && x < ts.x + CHAMP_TOWER_SIZE + 8 && z > ts.z - 4 && z < ts.z + CHAMP_TOWER_SIZE + 8) thru++
+}
+ok(thru === 0, `no network road through the tower's footprint (${thru})`)
+// the ring covers the painted city: every LOT cell (a painted cell with its whole 30 m square painted: lots and squares, never a
+// street) in the city's box is inside, and the ring is tight (a lot within 60 m of its edge). Box = the city's, not the far-west paint.
+{ const box = { x0: -1500, x1: 400, z0: -1300, z1: 1000 }, H = 7   // 7 cells a side = the 30 m window
+  const i0 = Math.floor(box.x0 / GP_CELL), j0 = Math.floor(box.z0 / GP_CELL), W = Math.floor(box.x1 / GP_CELL) - i0 + 1, D = Math.floor(box.z1 / GP_CELL) - j0 + 1
+  const S = new Int32Array((W + 1) * (D + 1))
+  for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) S[(j + 1) * (W + 1) + i + 1] = (pathOf(gp[`${i + i0}_${j + j0}`]) > 0 ? 1 : 0) + S[j * (W + 1) + i + 1] + S[(j + 1) * (W + 1) + i] - S[j * (W + 1) + i]
+  const sum = (a: number, c: number, b2: number, d: number) => S[d * (W + 1) + b2] - S[c * (W + 1) + b2] - S[d * (W + 1) + a] + S[c * (W + 1) + a]
+  let lots = 0, outside = 0, far = 0, edge = Infinity
+  for (let j = H; j < D - H; j++) for (let i = H; i < W - H; i++) {
+    if (sum(i - H, j - H, i + H + 1, j + H + 1) !== (2 * H + 1) ** 2) continue
+    const x = (i + i0 + 0.5) * GP_CELL, z = (j + j0 + 0.5) * GP_CELL
+    if (Math.hypot(x - BRIGHTSTEAD_CROSS.x, z - BRIGHTSTEAD_CROSS.z) < 60) continue   // the old crossroads' roundabout: a hub, not the city
+    lots++; const d = dRing(x, z); if (d > R.r) { outside++; far = Math.max(far, d) } else edge = Math.min(edge, R.r - d)
+  }
+  ok(lots > 1000, `the city's painted lots found (${lots} lot cells)`)
+  ok(outside === 0, `every painted lot inside Brightstead's ring (${outside} out, farthest ${far.toFixed(0)} m)`)
+  ok(edge < 60, `the ring is tight: a lot ${edge.toFixed(0)} m inside its edge`) }
 
 // 2. every season settlement has a gate GATE_R out on a road of its own, shut with no record
 const none = allGates(net, null), fresh = allGates(net, [])
@@ -76,7 +116,7 @@ ok(!!ar && near(Math.hypot(ar.x - g3.x, ar.z - g3.z), GATE_OUT), `arrives ${GATE
 ok(!!ar && Math.hypot(ar.x - s3.x, ar.z - s3.z) > GATE_R, 'arrives OUTSIDE the gate (farther from the middle)')
 ok(!!ar && near(ar.yaw, Math.atan2(ar.x - g3.x, ar.z - g3.z)), 'faces the gate')
 const ab = gateArrival(b)!
-ok(!!ab && Math.hypot(ab.x - BRIGHTSTEAD_AT.x, ab.z - BRIGHTSTEAD_AT.z) > BRIGHTSTEAD_GATE_R, "Greg's portal sets down outside Brightstead's gate")
+ok(!!ab && dRing(ab.x, ab.z) > R.r && near(Math.hypot(ab.x - b.x, ab.z - b.z), GATE_OUT), "Greg's portal sets down just outside Brightstead's gate")
 
 console.log(`settlement-gates: ${pass} pass, ${fails.length} fail`)
 if (fails.length) { for (const f of fails) console.log('  FAIL ' + f); process.exit(1) }

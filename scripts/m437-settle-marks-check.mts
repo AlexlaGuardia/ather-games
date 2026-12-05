@@ -3,7 +3,7 @@
 // same overlay data through BuilderFly's OverlayLayer). READ-ONLY: GET save-builder only, nothing saved or published.
 //   A. ?mode=builder&map=ather2&view=2d: the marks are ON from the start: __terrain.marks.list() = Brightstead + every settlement of
 //      /open/ather2/network-s1.json (names match), each with a gate; the overview draws one named pin + one gate pin per mark; the
-//      tile with Brightstead (w0_-1) draws its ring lines + its name + its gate
+//      tile with Brightstead's gate (w0_-1) draws its ring lines + its gate (M438 s1: the ring = the painted city's, BRIGHTSTEAD_RING)
 //   B. the 'Settlements' button (data-testid marks-toggle) hides them (no ring, no pin, overview layer gone), a second click brings
 //      them back
 //   C. the ather2 + wilds drafts byte-identical before/after; 0 page errors
@@ -11,6 +11,7 @@
 //   npx tsx scripts/m437-settle-marks-check.mts [--url https://ather.games] [--out docs/looks/m437-2026-12-05] [--game]
 import puppeteer from 'puppeteer-core'
 import { readFileSync, mkdirSync, existsSync } from 'node:fs'
+import { BRIGHTSTEAD_RING } from '../src/app/shimmer/open/ather/settlement-gates'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m437-2026-12-05'), game = process.argv.includes('--game')
 mkdirSync(out, { recursive: true })
@@ -68,7 +69,10 @@ try {
   ok(JSON.stringify(names) === JSON.stringify(want), `A. ${s.list.length} marks = Brightstead + ${net.settlements.length} settlements (${names.join(', ')})`)
   ok(s.list.every(m => !!m.gate && m.r > 0), `A. every mark has a ring radius + a gate (${s.list.map(m => `${m.id}:${m.r}`).join(' ')})`)
   ok(s.ovSettle === want.length && s.ovGate === want.length, `A. overview: ${s.ovSettle} named pins + ${s.ovGate} gate pins (want ${want.length})`)
-  ok(s.tileRings.includes('brightstead') && s.tileNames.includes('Brightstead') && s.tileGates >= 1, `A. tile w0_-1: rings ${s.tileRings.join(',')} · names ${s.tileNames.join(',')} · gates ${s.tileGates}`)
+  // M438 s1: Brightstead = Alex's painted city: its ring is BRIGHTSTEAD_RING (centre in the next tile west); w0_-1 holds its gate + ring edge
+  const Bm = s.list.find(m => m.id === 'brightstead')
+  ok(!!Bm && Bm.x === BRIGHTSTEAD_RING.x && Bm.z === BRIGHTSTEAD_RING.z && Bm.r === BRIGHTSTEAD_RING.r, `A. Brightstead's mark = the painted city ring (${Bm && `${Bm.x},${Bm.z} r ${Bm.r}`})`)
+  ok(s.tileRings.includes('brightstead') && s.tileGates >= 1, `A. tile w0_-1: rings ${s.tileRings.join(',')} · names ${s.tileNames.join(',')} · gates ${s.tileGates}`)
   await p.screenshot({ path: `${out}/a-marks-on.png` })
   await p.evaluate(() => { const w = document.querySelector<HTMLElement>('[data-testid="overview-wrap"]'); if (!w) return; Object.assign(w.style, { position: 'fixed', left: '0', top: '0', width: '1260px', zIndex: '9999', background: '#0b0f1a', padding: '10px' }) })
   await sleep(1200)

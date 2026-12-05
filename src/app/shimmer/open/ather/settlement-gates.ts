@@ -3,6 +3,10 @@
 // OPENS ONCE CLEARED (the settlement's travel point)."
 //   · Brightstead's gate is where Greg's road comes in: the fold map's old "Gregory's waymark" stop now sets the keeper down there.
 //     It is always open (Greg sends the keeper there).
+//   · M438 s1 (Alex 12-05: "this is Brightstead"): Brightstead MOVED INTO HIS PAINTED CITY (World Builder Paths paint, ather2
+//     v0002 gpaint). Its middle = the plaza (the big square where the painted city's two diagonal avenues cross), its footprint =
+//     the smallest ring round every painted lot, and its gate = where Greg's road (which his paint traces) leaves that ring, on the
+//     way to the network's old crossroads (450, -950: the road hub the network bake still calls 'brightstead', kept as a hub).
 //   · Each season settlement of the v2 Wilds (network-s1.json, ids s1-N) has a gate on the first road out of it. It is SHUT until
 //     the settlement is CLEARED. Shut = no travel, the map shows it greyed. Open = a stop on the fold map.
 //   · s3 (Alex 12-05, Magii d722cca): CLEARED = the settlement's HOLLOWS are cleared (it replaced s2's "infection saved": most
@@ -14,11 +18,20 @@
 // ★ PURE.
 import type { Network, Settlement } from './network'
 
-/** Brightstead's middle on the v2 Wilds (page.tsx BRIGHTSTEAD_V2, the network's `brightstead` path end) */
-export const BRIGHTSTEAD_AT = { x: 450, z: -950 }
+/** M438 s1: Brightstead's middle on the v2 Wilds = the PLAZA of Alex's painted city (its biggest central square, where the two
+ *  diagonal avenues cross). The map stop, the region label and the act 5 tower all stand here. */
+export const BRIGHTSTEAD_AT = { x: -425, z: -7 }
+/** M438 s1: the painted city's FOOTPRINT: the smallest ring round all its painted lots (measured off ather2 v0002 gpaint; the
+ *  builder's Brightstead mark, settlement-gates.test re-measures it). Not centred on the plaza: the city runs further north-west. */
+export const BRIGHTSTEAD_RING = { x: -655, z: -150, r: 1100 }
+/** the network's old 'brightstead' road hub (the five baked roads meet there; Alex's paint runs from it into the city) */
+export const BRIGHTSTEAD_CROSS = { x: 450, z: -950 }
 export const BRIGHTSTEAD_GATE_ID = 'brightstead'
-/** how far out from the middle a gate stands along its road (m): Brightstead's champion rings reach 140 m, a settlement's pads ~25 m */
-export const BRIGHTSTEAD_GATE_R = 170, GATE_R = 48
+/** M438 s1: the act 5 tower's footprint (m, the page's CHAMP_SIZE) and its corner: the tower stands centred on the plaza square */
+export const CHAMP_TOWER_SIZE = 52
+export const champTowerSite = (): { x: number; z: number } => ({ x: BRIGHTSTEAD_AT.x - CHAMP_TOWER_SIZE / 2, z: BRIGHTSTEAD_AT.z - CHAMP_TOWER_SIZE / 2 })
+/** how far out from a settlement's middle its gate stands along its road (m): a settlement's pads ~25 m */
+export const GATE_R = 48
 /** the keeper is set down this far outside the gate, on the road, facing it */
 export const GATE_OUT = 6
 
@@ -59,10 +72,12 @@ export function withCleared(net: Network, prev: readonly string[], zoneAt: (x: n
   return add.length ? [...prev, ...add].sort() : prev
 }
 
-/** Brightstead's gate: on Greg's road, BRIGHTSTEAD_GATE_R out. Always open. null = the network has no Greg road to it. */
+/** Brightstead's gate (M438 s1): on Greg's road, walking out from Greg (inside the painted city) toward the old crossroads, where it
+ *  leaves the city's ring. Always open. null = the network has no Greg-to-'brightstead' road. */
 export function brightsteadGate(net: Network): Gate | null {
-  const pts = roadOut(net, 'brightstead', 'greg'); if (!pts) return null
-  const a = along(pts, BRIGHTSTEAD_AT.x, BRIGHTSTEAD_AT.z, BRIGHTSTEAD_GATE_R)
+  const p = net.paths.find(q => (q.a === 'greg' && q.b === 'brightstead') || (q.a === 'brightstead' && q.b === 'greg')); if (!p) return null
+  const pts = p.a === 'greg' ? p.pts as unknown as Pt[] : [...(p.pts as unknown as Pt[])].reverse()
+  const a = along(pts, BRIGHTSTEAD_RING.x, BRIGHTSTEAD_RING.z, BRIGHTSTEAD_RING.r)
   return a && { id: BRIGHTSTEAD_GATE_ID, ...a, open: true, city: true }
 }
 

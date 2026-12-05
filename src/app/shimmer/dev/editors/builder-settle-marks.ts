@@ -3,10 +3,10 @@
 // as a ring on the ground at its footprint, its name above it, and its GATE (M399, settlement-gates.ts) marked. READ-ONLY: drawn
 // as overlay lines + pins (builder-pois.ts shapes, the same three views draw them), never placed or saved; builder only.
 // Footprint: a season settlement = SETTLEMENT_R (network.ts, the radius the game treats as "in the settlement"); Brightstead = its
-// gate radius (BRIGHTSTEAD_GATE_R: the gate stands on its edge). Names are the data's own (no words invented; 'gate' = a label).
+// painted city's ring (M438 s1: BRIGHTSTEAD_RING, round every painted lot; its gate stands on its edge, its name at the plaza). Names are the data's own (no words invented; 'gate' = a label).
 // Run the test: npx tsx src/app/shimmer/dev/editors/builder-settle-marks.test.ts
 import { SETTLEMENT_R, type Network } from '../../open/ather/network'
-import { BRIGHTSTEAD_AT, BRIGHTSTEAD_GATE_R, brightsteadGate, hasGate, settlementGate } from '../../open/ather/settlement-gates'
+import { BRIGHTSTEAD_RING, brightsteadGate, hasGate, settlementGate } from '../../open/ather/settlement-gates'
 import { BAND_PLACES } from '../../open/ather/bands'
 import type { Overlay, Poi, OvRoad } from './builder-pois'
 
@@ -28,7 +28,7 @@ export function settleMarks(net: Network | null): SettleMark[] {
   const bg = brightsteadGate(net)
   if (net.paths.some(p => p.a === 'brightstead' || p.b === 'brightstead')) {
     const name = BAND_PLACES.find(p => p.id === 'brightstead')?.name ?? 'brightstead'
-    out.push({ id: 'brightstead', name, x: BRIGHTSTEAD_AT.x, z: BRIGHTSTEAD_AT.z, r: BRIGHTSTEAD_GATE_R, gate: bg && { x: bg.x, z: bg.z } })
+    out.push({ id: 'brightstead', name, x: BRIGHTSTEAD_RING.x, z: BRIGHTSTEAD_RING.z, r: BRIGHTSTEAD_RING.r, gate: bg && { x: bg.x, z: bg.z } })
   }
   for (const s of net.settlements) {
     const g = hasGate(s) ? settlementGate(net, s, null) : null

@@ -109,12 +109,12 @@ const want: Record<string, number> = { meadows: 8.0, trails: 6.5, springs: 5.5, 
 const n = new Array(10).fill(0); for (const v of rg.data) n[v]++
 for (const k of rg.ids) { const z = RJ.zones[String(k)] as string, a = n[k] * rg.cell * rg.cell / 1e6; ok(Math.abs(a - want[z]) <= 0.4, `${rg.names[k]} ${a.toFixed(2)} km2 ~ plan ${want[z]}`) }
 const zoneAt = (x: number, z: number) => RJ.zones[String(bandAt(rg, x, z))]
-ok(zoneAt(GREG_WAYMARK.x, GREG_WAYMARK.z) === 'meadows' && zoneAt(GLADE_ANCHOR.x, GLADE_ANCHOR.z) === 'meadows' && zoneAt(ATC.x, ATC.z) === 'meadows' && zoneAt(450, -950) === 'meadows', 'Greg, the Glade, Lingston, Brightstead are in the Spirit Meadows')
+ok(zoneAt(GREG_WAYMARK.x, GREG_WAYMARK.z) === 'meadows' && zoneAt(GLADE_ANCHOR.x, GLADE_ANCHOR.z) === 'meadows' && zoneAt(ATC.x, ATC.z) === 'meadows' && zoneAt(-425, -7) === 'meadows', 'Greg, the Glade, Lingston, Brightstead are in the Spirit Meadows')
 for (const k of rg.ids) { const p = rg.labels[k as 1]; ok(!!p && bandAt(rg, p[0], p[1]) === k, `${rg.names[k]}'s label sits inside it`) }
-// every city place sits inside its own region (Brightstead exactly at (450,-950))
+// every city place sits inside its own region (M438 s1: Brightstead exactly at its painted city's plaza (-425,-7))
 const cityOf: Record<string, string> = Object.fromEntries(Object.entries(RJ.cities as Record<string, string>).map(([k, c]) => [c, RJ.zones[k]]))
 for (const p of rg.places) if (cityOf[p.name]) ok(zoneAt(p.x, p.z) === cityOf[p.name], `${p.name} sits in its region (${zoneAt(p.x, p.z)})`)
-ok(rg.places.some(p => p.name === 'Brightstead' && p.x === 450 && p.z === -950), 'Brightstead at placement A (450,-950)')
+ok(rg.places.some(p => p.name === 'Brightstead' && p.x === -425 && p.z === -7), 'Brightstead at its painted city plaza (-425,-7), M438 s1')
 ok(Object.keys(cityOf).length === 6 && rg.places.filter(p => cityOf[p.name]).length === 6, 'all six cities placed')
 // on-screen words = canon: the region names (forestry.ts ZONE_NAME / glossary) and the six city names (glossary, Magii 9c2f59b)
 const GLOSS = '/root/athernyx/CANON/glossary.md'

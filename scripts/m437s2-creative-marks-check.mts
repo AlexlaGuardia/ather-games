@@ -76,11 +76,13 @@ try {
     return { x: r.left + ((x - x0) / w) * r.width, y: r.top + ((z - z0) / h) * r.height }
   }, x, z)
   const tag = () => p.evaluate(() => ({ tag: document.querySelector('[data-testid="settle-here"]')?.textContent ?? null, panel: document.querySelector('[data-testid="settle-here-panel"]')?.textContent ?? null }))
-  let q = await px(B.x, B.z); await p.mouse.move(q.x, q.y); await sleep(500)
+  // M438 s1: the ring is the painted city's (2.2 km): its middle is off this tile, so the brush goes 60 m inside / 40 m outside its gate
+  const G = B.gate!, gl = Math.hypot(G.x - B.x, G.z - B.z), ux = (G.x - B.x) / gl, uz = (G.z - B.z) / gl
+  let q = await px(G.x - ux * 60, G.z - uz * 60); await p.mouse.move(q.x, q.y); await sleep(500)
   const t1 = await tag()
-  ok(t1.tag === 'in Brightstead' && t1.panel === 'in Brightstead', `B. brush on Brightstead's middle: tag "${t1.tag}", panel "${t1.panel}"`)
+  ok(t1.tag === 'in Brightstead' && t1.panel === 'in Brightstead', `B. brush 60 m inside Brightstead's gate: tag "${t1.tag}", panel "${t1.panel}"`)
   await p.screenshot({ path: `${out}/a-paint-in-brightstead.png` })
-  q = await px(B.x - B.r - 40, B.z); await p.mouse.move(q.x, q.y); await sleep(500)
+  q = await px(G.x + ux * 40, G.z + uz * 40); await p.mouse.move(q.x, q.y); await sleep(500)
   const t2 = await tag()
   ok(!!t2.tag && /^outside · nearest Brightstead \d+ m$/.test(t2.tag), `B. 40 m outside the ring: "${t2.tag}"`)
   await p.screenshot({ path: `${out}/b-paint-outside.png` })

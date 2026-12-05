@@ -2,7 +2,7 @@
 // Run: npx tsx src/app/shimmer/dev/editors/builder-settle-marks.test.ts
 import { readFileSync } from 'node:fs'
 import { SETTLEMENT_R, type Network } from '../../open/ather/network'
-import { BRIGHTSTEAD_AT, BRIGHTSTEAD_GATE_R, GATE_R, allGates } from '../../open/ather/settlement-gates'
+import { BRIGHTSTEAD_AT, BRIGHTSTEAD_RING, GATE_R, allGates } from '../../open/ather/settlement-gates'
 import { settleMarks, settleMarksOverlay, withMarks, ringPts, RING_KIND, GATE_LABEL, hereAt, hereLabel, overlaps } from './builder-settle-marks'
 import { lineColor, ROAD_COLOR, type Overlay } from './builder-pois'
 
@@ -15,8 +15,10 @@ const N = net.settlements.length
 
 ok(N >= 10, `the v2 network has its season settlements (${N})`)
 ok(marks.length === N + 1, `one mark per settlement + Brightstead (${marks.length} vs ${N}+1)`)
-ok(marks[0].id === 'brightstead' && marks[0].name === 'Brightstead' && marks[0].x === BRIGHTSTEAD_AT.x && marks[0].z === BRIGHTSTEAD_AT.z, 'Brightstead first, at its middle, by its own name')
-ok(marks[0].r === BRIGHTSTEAD_GATE_R, 'Brightstead ring = its gate radius')
+ok(marks[0].id === 'brightstead' && marks[0].name === 'Brightstead' && marks[0].x === BRIGHTSTEAD_RING.x && marks[0].z === BRIGHTSTEAD_RING.z, 'Brightstead first, at its painted city ring, by its own name')
+ok(marks[0].r === BRIGHTSTEAD_RING.r, 'Brightstead ring = the painted city ring (M438 s1)')
+ok(Math.hypot(BRIGHTSTEAD_AT.x - marks[0].x, BRIGHTSTEAD_AT.z - marks[0].z) < marks[0].r / 2, 'the plaza stands well inside the ring')
+ok(Math.abs(Math.hypot(marks[0].gate!.x - marks[0].x, marks[0].gate!.z - marks[0].z) - marks[0].r) < 0.5, 'Brightstead gate on its ring edge')
 for (const s of net.settlements) {
   const m = marks.find(q => q.id === s.id)
   ok(!!m && m.name === s.name && m.x === s.x && m.z === s.z && m.r === SETTLEMENT_R, `${s.id}: name + middle are the network's own, ring = SETTLEMENT_R`)
@@ -60,8 +62,9 @@ ok(!both.pois.some(p => p.name === 'X') && both.pois.some(p => p.kind === 'neck'
 const B = marks[0], P = marks.find(m => m.name === 'Plantainbank')!
 ok(hereLabel(hereAt(marks, B.x, B.z)) === 'in Brightstead', 'Brightstead middle reads "in Brightstead"')
 ok(hereLabel(hereAt(marks, B.x + B.r - 1, B.z)) === 'in Brightstead' && !hereLabel(hereAt(marks, B.x + B.r + 1, B.z)).startsWith('in '), 'the edge is the ring (r-1 in, r+1 out)')
-ok(!!P && hereLabel(hereAt(marks, P.x, P.z)) === 'in Plantainbank', 'Plantainbank middle reads "in Plantainbank" (its own footprint, not Brightstead)')
-ok(!!P && !overlaps(P, B), 'Plantainbank does not overlap Brightstead on the v2 network')
+// M438 s1: Brightstead moved into Alex's painted city, which he painted round Plantainbank (s1-9): it now stands INSIDE Brightstead
+ok(!!P && hereLabel(hereAt(marks, P.x, P.z)) === 'in Plantainbank · in Brightstead', `Plantainbank middle reads "in Plantainbank · in Brightstead" (${P && hereLabel(hereAt(marks, P.x, P.z))})`)
+ok(!!P && overlaps(P, B), 'Plantainbank overlaps Brightstead (M438: inside the painted city)')
 const far = hereAt(marks, B.x + B.r + 30, B.z)
 ok(far.inside.length === 0 && far.nearest?.id === 'brightstead' && Math.abs(far.gap - 30) < 0.01, `30 m out of Brightstead: nearest Brightstead, gap 30 (${far.nearest?.id} ${far.gap})`)
 ok(hereLabel(far) === 'outside · nearest Brightstead 30 m', `the outside line (${hereLabel(far)})`)

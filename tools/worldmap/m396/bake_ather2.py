@@ -37,6 +37,9 @@ RGB = {'meadows': [196, 214, 120], 'thicket': [78, 92, 140], 'trails': [92, 150,
 WOODS_T = {'meadows': 1.05, 'thicket': -0.55, 'trails': 0.0, 'springs': 0.65, 'arid': None, 'caverns': None}
 ROCK_T = {'meadows': None, 'thicket': None, 'trails': 1.7, 'springs': None, 'arid': 1.0, 'caverns': -0.35}
 GREG, GLADE, LING, BRIGHT = (-300.0, 300.0), (-75.0, 140.0), (-1700.0, -1260.0), (450.0, -950.0)
+# M438 s1 (Alex 12-05): Brightstead moved into his painted city: the map place = its plaza (settlement-gates BRIGHTSTEAD_AT);
+# BRIGHT stays the road hub (the network's old 'brightstead' crossroads) so a re-bake keeps the roads.
+BRIGHT_PLAZA = (-425.0, -7.0)
 FLATS = [  # (x, z, inner r, outer r, level m)
     (GLADE[0], GLADE[1], 380.0, 640.0, 18.5),
     (GREG[0], GREG[1], 120.0, 300.0, 18.5),
@@ -153,7 +156,7 @@ for name, d in RID.items():
     j, i = cand[np.argmin(np.hypot(cand[:, 0] - jj, cand[:, 1] - ii))]
     labels[str(d)] = [round(float(cx[i]), 1), round(float(cz[j]), 1)]
 CITY = json.load(open(os.path.join(tmp, 'cities.json'))); CITY['meadows'] = list(BRIGHT)
-places = [dict(id='glade', name='Moonwell Glade', x=GLADE[0], z=GLADE[1]), dict(id='brightstead', name='Brightstead', x=BRIGHT[0], z=BRIGHT[1]),
+places = [dict(id='glade', name='Moonwell Glade', x=GLADE[0], z=GLADE[1]), dict(id='brightstead', name='Brightstead', x=BRIGHT_PLAZA[0], z=BRIGHT_PLAZA[1]),
           dict(id='lingston', name='Lingston', x=LING[0], z=LING[1])]
 places += [dict(id=f'city-{k}', name=CITY_NAME[k], x=round(float(CITY[k][0]), 1), z=round(float(CITY[k][1]), 1)) for k in ('springs', 'thicket', 'arid', 'caverns', 'trails')]
 reg = dict(note='M396 s1: the v2 map zone regions (bake_ather2.py); 64 m cells, digit = region, 0 = sea', cell=G, x0=gx0, z0=gz0, nx=gnx, nz=gnz,

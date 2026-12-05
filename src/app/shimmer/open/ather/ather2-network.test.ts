@@ -3,6 +3,7 @@
 // the v1 season's 11 settlements re-sited onto v2 land (same ids, names, biomes), the Thistledown Fair and its tents, all on land.
 // Plus relief.ts on v2 (no M16 hills, but the land still meets its roads).
 // Run: npx tsx src/app/shimmer/open/ather/ather2-network.test.ts
+import { BRIGHTSTEAD_AT, BRIGHTSTEAD_CROSS } from './settlement-gates'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { roadField, tentsOf, type Network } from './network'
@@ -47,10 +48,12 @@ ok(adj.get('greg')!.has('brightstead'), 'the front-door path: Greg -> Brightstea
 ok(adj.get('brightstead')!.has('lingston') && adj.get('lingston')!.has('city-springs'), 'Brightstead -> Lingston -> Wellspire')
 const end = (p: Network['paths'][number], id: string) => (p.a === id ? p.pts[0] : p.pts[p.pts.length - 1])
 for (const p of net.paths) for (const id of [p.a, p.b]) {
-  const want = id === 'greg' ? { x: -300, z: 300 } : regions.places.find(q => q.id === id) ?? net.settlements.find(s => s.id === id)!
+  // M438 s1: the roads' 'brightstead' end is the old crossroads hub (BRIGHTSTEAD_CROSS); the city itself moved into Alex's paint
+  const want = id === 'greg' ? { x: -300, z: 300 } : id === 'brightstead' ? BRIGHTSTEAD_CROSS : regions.places.find(q => q.id === id) ?? net.settlements.find(s => s.id === id)!
   const e = end(p, id); ok(Math.hypot(e[0] - want.x, e[1] - want.z) < 1, `${p.a}-${p.b} ends at ${id}`)
 }
-ok(at('brightstead').x === 450 && at('brightstead').z === -950, 'Brightstead stands at (450, -950)')
+ok(at('brightstead').x === BRIGHTSTEAD_AT.x && at('brightstead').z === BRIGHTSTEAD_AT.z, `Brightstead's map place = its painted city's plaza (${at('brightstead').x}, ${at('brightstead').z})`)
+ok(BRIGHTSTEAD_CROSS.x === 450 && BRIGHTSTEAD_CROSS.z === -950, "the roads' Brightstead hub stays the old crossroads (450, -950)")
 
 // 3. on land: every path point, settlement, tent on a v2 tile, never on water (no bridges on v2)
 const index = JSON.parse(readFileSync(join(V2, 'tiles.json'), 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }

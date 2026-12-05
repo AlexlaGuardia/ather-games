@@ -101,7 +101,7 @@ import { ClusterPanel, useCluster } from './cluster-panel'
 import { clusterGained } from './cluster-poll'   // P1 11-30: a failed cluster poll is not a merge
 import { clusterGround, mateWalls, mateAt, inMiddle, onPath, onMeadow } from './cluster'
 import { WildsScene } from './wilds-scene'
-import { buildTower, pickTowerSite, pathHits, towerFromUrl, withTower, roofHole, towerSeedFromUrl, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower (s8: &tseed= another seed)
+import { buildTower, pickTowerSite, towerFromUrl, withTower, roofHole, towerSeedFromUrl, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower (s8: &tseed= another seed)
 import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M360 s2: its roof = its own Hollow zone
 import { TowerView } from './tower-view'
 import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, type City } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
@@ -229,7 +229,7 @@ import { aimPick, lookDir, type Pickable } from '../shared/aim-pick'
 import { MOGLIN_HEIGHT } from '../shared/moglin-model'
 import { useInfections } from './use-infection'   // M128 s1
 import { infectNodes, NO_NODES, infectedGround, championSpot } from './infection'
-import { allGates, gateArrival, withCleared } from './settlement-gates'   // BETA M399 s2: Greg's portal -> Brightstead's gate; s3: a settlement's gate opens when its Hollows are cleared
+import { allGates, gateArrival, withCleared, champTowerSite, BRIGHTSTEAD_AT, CHAMP_TOWER_SIZE } from './settlement-gates'   // BETA M399 s2: Greg's portal -> Brightstead's gate; s3: a settlement's gate opens when its Hollows are cleared
 import { loadCleared, saveCleared } from './settlement-gates-save'   // BETA M399 s3
 import { GATE_REFUSED } from './settlement-gate-words'
 import { SettlementGateView } from './settlement-gate-view'
@@ -408,20 +408,16 @@ function towerSiteOf(ww: WildsWorld): { x: number; z: number } {
   const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).length
   return pickTowerSite(gx, gz, ww.heightAt, busy)
 }
-/** M396 s4: Brightstead's centre on the v2 map (regions.json place 'brightstead'; plan §B2: the M360 tower moves to its plaza) */
-const BRIGHTSTEAD_V2 = { x: 450, z: -950 }, CHAMP_RINGS = [60, 80, 100, 120, 140], CHAMP_SIZE = 52
-/** M396 s4: the spine's act 5 tower site. v2: by Brightstead's plaza, on the flattest clear spot OFF its streets (the four main
- *  paths meet there); null until every tile under the candidate ring is loaded, so the site never depends on what streamed first.
- *  The ?wilds1=1 fallback keeps the old site beside Greg (v1 has no Brightstead). */
+/** M396 s4 -> M438 s1 (Alex 12-05: his painted city IS Brightstead): the spine's act 5 tower site. v2: centred on the painted
+ *  city's plaza square (settlement-gates champTowerSite); null until the tiles under it are loaded, so the tower never stands on
+ *  half-streamed ground. The ?wilds1=1 fallback keeps the old site beside Greg (v1 has no Brightstead). */
 function champSiteOf(ww: WildsWorld, net: Network | null): { x: number; z: number } | null {
   if (!ather2FromUrl(location.search)) return towerSiteOf(ww)
   if (!net) return null
-  const c = BRIGHTSTEAD_V2, R = CHAMP_RINGS[CHAMP_RINGS.length - 1] + CHAMP_SIZE
-  const a = tileOf(c.x - R, c.z - R), b = tileOf(c.x + R, c.z + R)
+  const s = champTowerSite(), m = CHAMP_TOWER_SIZE + 8
+  const a = tileOf(s.x - 8, s.z - 8), b = tileOf(s.x + m, s.z + m)
   for (let ty = a.ty; ty <= b.ty; ty++) for (let tx = a.tx; tx <= b.tx; tx++) { const e = ww.at(tx, ty); if (e && !ww.loaded.has(e.name)) return null }
-  const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).filter(q => q.x0 < x + r && q.x1 > x - r && q.z0 < z + r && q.z1 > z - r && q.y1 - q.y0 < 300).length
-    + pathHits(net.paths, x, z, r) * 25
-  return pickTowerSite(c.x, c.z, ww.heightAt, busy, CHAMP_SIZE, CHAMP_RINGS)
+  return s
 }
 function AtherSliceGame() {
   const locked = useRef(false), frozen = useRef(false)
@@ -1092,8 +1088,8 @@ function AtherSliceGame() {
     }
     if (d.kind === 'brightstead') {   // BETA M402 s5 (spine act 5 only): the map's Brightstead stop sets the keeper down at the tower's door
       if (!ww) { setToast('The Wilds are still loading.'); return }
-      // M396 s4: v2 = Brightstead's plaza (450, -950): stream ITS tile; ?wilds1=1 = beside Greg's stone as before
-      const v2 = ather2FromUrl(location.search), o = ww.offsetOf(GREG_WAYMARK.tile), gx = v2 ? BRIGHTSTEAD_V2.x : o.x + GREG_WAYMARK.x, gz = v2 ? BRIGHTSTEAD_V2.z : o.z + GREG_WAYMARK.z
+      // M396 s4: v2 = Brightstead's plaza (M438 s1: the painted city's, settlement-gates BRIGHTSTEAD_AT): stream ITS tile; ?wilds1=1 = beside Greg's stone as before
+      const v2 = ather2FromUrl(location.search), o = ww.offsetOf(GREG_WAYMARK.tile), gx = v2 ? BRIGHTSTEAD_AT.x : o.x + GREG_WAYMARK.x, gz = v2 ? BRIGHTSTEAD_AT.z : o.z + GREG_WAYMARK.z
       const bt = v2 ? ww.at(tileOf(gx, gz).tx, tileOf(gx, gz).ty)?.name : GREG_WAYMARK.tile
       if (!bt) return
       streamIn(ww, gx, gz, bt).then(ok => {

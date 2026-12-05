@@ -35,6 +35,7 @@ import { spineQuest } from '../src/app/shimmer/open/shared/spine'
 import { champTowerSeed } from '../src/app/shimmer/open/ather/spine-champion'
 import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, SPLIT_MAIN, SPLIT_ASK, T14, T14_SCENE, STAY, STAY_YES, STAY_NO, HUB_OPEN, GATE_PROMPT } from '../src/app/shimmer/open/shared/spine-gate-lines'
 import { FOLD_LINES, FOLD_SCRIPT, CLOSE_SCRIPT } from '../src/app/shimmer/open/shared/spine-fold-lines'
+import { BRIGHTSTEAD_AT } from '../src/app/shimmer/open/ather/settlement-gates'
 import { CHAMP_LINES, BACK_SCRIPT, ASK_SCENE, ASK_SCRIPT, CHOICE_GO, CHOICE_WAIT, MAP_BRIGHTSTEAD, QUEST_FIND, QUEST_CLIMB, QUEST_DEFEAT, ZONE_CLEARED } from '../src/app/shimmer/open/shared/spine-champion-lines'
 import { WEND_LINES, GREET_SCRIPT, MAP_LINGSTON, ATC_QUEST } from '../src/app/shimmer/open/shared/spine-atc-lines'
 import { TEACH_PADS, PAD_LINES } from '../src/app/shimmer/open/ather/glade-teach-pads'
@@ -424,9 +425,9 @@ try {
   ok(await poll(async () => (await A('zone')) === 'wilds', 120000), `the Brightstead stop: into the Wilds (zone ${await A('zone')})`)
   ok(await poll(() => p.evaluate(() => !!(window as any).__tower), 60000), "Brightstead's tower stands")
   const TW = await p.evaluate(() => { const t = (window as any).__tower; return { seed: t.seed, route: t.route, roofY: t.roofY, floors: t.floors, x0: t.x0, z0: t.z0, w: t.w, d: t.d } }) as any
-  // M396 s4: the tower stands IN Brightstead (plan §B2: by its plaza at (450, -950), the core r 650), and no street runs through it
-  { const cx = TW.x0 + TW.w / 2, cz = TW.z0 + TW.d / 2, off = Math.hypot(cx - 450, cz + 950)
-    ok(off < 200, `M396 s4: the tower stands in Brightstead (centre ${cx.toFixed(0)}, ${cz.toFixed(0)}: ${off.toFixed(0)} m off the plaza)`)
+  // M396 s4 -> M438 s1: the tower stands IN Brightstead, on Alex's painted plaza square (BRIGHTSTEAD_AT), and no street runs through it
+  { const cx = TW.x0 + TW.w / 2, cz = TW.z0 + TW.d / 2, off = Math.hypot(cx - BRIGHTSTEAD_AT.x, cz - BRIGHTSTEAD_AT.z)
+    ok(off < 12, `M438 s1: the tower stands on Brightstead's plaza square (centre ${cx.toFixed(0)}, ${cz.toFixed(0)}: ${off.toFixed(0)} m off ${BRIGHTSTEAD_AT.x}, ${BRIGHTSTEAD_AT.z})`)
     const crossed = await p.evaluate(async (x0: number, z0: number, w: number, d: number) => {
       const n = await (await fetch('/open/ather2/network-s1.json')).json() as { paths: { pts: number[][] }[] }; let c = 0
       for (const q of n.paths) for (let k = 1; k < q.pts.length; k++) for (let t = 0; t <= 1; t += 0.05) {
