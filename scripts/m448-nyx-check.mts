@@ -1,0 +1,133 @@
+// ── M448 check (Alex 12-05): Nyx's surface shows the Travelers Station only, and the Passage sits right under his sculpt ──
+// A fresh Star-born keeper on the continent (no spine): (1) at Rune Hold / Ashfeld / Gale Haven the towns stand with no
+// building but the Station (window.__towns), the Station's door is lit, shots: an overview of Rune Hold + the Station;
+// (2) THE PASSAGE: the bore's east mouth was fitted to the published ground (window.__passageFit), the keeper stands on
+// the road outside it, walks IN on foot (steered down the bore's centre line), with no drop or climb at the mouth, to the
+// market's side door, walks into the hall, and E at the vessel counter opens it. 0 page errors.
+//   npx tsx scripts/m448-nyx-check.mts [--url https://ather.games] [--out docs/looks/m448-2026-12-05]
+import puppeteer, { type Page } from 'puppeteer-core'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { dismissStartCard } from './lib/start-card.mts'
+import { makeRegion, boreAt, type RegionMeta } from '../src/app/shimmer/open/region'
+import { doorsCached } from '../src/app/shimmer/open/business/doors'
+import { cleanEdits } from '../src/app/shimmer/open/ather/wilds-edits'
+import { applyNyxLayer } from '../src/app/shimmer/world/nyx-builder'
+import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
+import { buildCavern } from '../src/app/shimmer/open/cavern'
+
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m448-2026-12-05'); mkdirSync(out, { recursive: true })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
+const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
+
+// the world as the page builds it: the export + Alex's published layer + the M448 fit (the bore + the market in node)
+const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
+const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
+const R = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
+applyNyxLayer(R.meta as never, R.h, cleanEdits(JSON.parse(readFileSync('src/app/shimmer/world/nyx-edits.json', 'utf8'))))
+fitBoreMouths(R)
+const T = R.meta.network!.tunnels![0], LEN = T.pts.slice(1).reduce((a, p, k) => a + Math.hypot(p[0] - T.pts[k][0], p[1] - T.pts[k][1]), 0)
+const cave = buildCavern(R)!
+const doorMid = (cave.doorS[0] + cave.doorS[1]) / 2
+const station = doorsCached(R, 'rune-hold').find(d => d.key === 'front:station')!
+const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz)   // the walker faces (dx, dz)
+
+const errs: string[] = []
+const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
+try {
+  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+  p.on('pageerror', e => errs.push(String(e).slice(0, 300)))
+  await p.goto(`${url}/shimmer/open/continent?hour=13`, { waitUntil: 'domcontentloaded', timeout: 240000 })
+  await p.evaluate(() => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.removeItem('open.loadout.v1') })
+  await p.reload({ waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction('!!window.__drive && !!window.__towns', { timeout: 240000 })
+  await dismissStartCard(p).catch(() => false)
+  await sleep(3000); await p.mouse.click(640, 380).catch(() => {}); await sleep(500)
+  const foot = () => p.evaluate(() => (window as any).__drive.foot()) as Promise<{ mode: string; px: number; py: number; pz: number }>
+  const tp = (x: number, z: number, yaw: number, pitch = -0.08) => p.evaluate(`window.__drive.footTp(${x}, ${z}, ${yaw}, ${pitch})`)
+  const towns = () => p.evaluate(() => (window as any).__towns.shown()) as Promise<{ place: string; buildings: number; station: boolean }[]>
+
+  // ── 1. THE SURFACE: only the Station
+  ok(await p.evaluate(() => (window as any).__towns.nyxClear === true), 'the clear is on by default (no ?nyxclear)')
+  for (const id of ['ashfeld', 'gale-haven', 'rune-hold']) {
+    const q = meta.places.find(x => x.id === id)!
+    await tp(q.x + 30, q.z + 30, yawTo(-1, -1), -0.12)
+    const seen = await poll(async () => (await towns()).some(t => t.place === id), 30000)
+    const t = (await towns()).find(x => x.place === id)
+    ok(seen && !!t && t.buildings === (id === 'rune-hold' ? 1 : 0), `${id}: ${t?.buildings ?? '?'} building(s) drawn (${id === 'rune-hold' ? 'the Station only' : 'none'})`)
+    await sleep(2500); await p.screenshot({ path: `${out}/a-${id}.jpg`, quality: 80 })
+  }
+  const all = await towns()
+  ok(all.every(t => t.buildings === (t.place === 'rune-hold' ? 1 : 0)) && all.find(t => t.place === 'rune-hold')?.station === true, `every town drawn: no building but the Station, its field stands (${JSON.stringify(all)})`)
+  // the overview: Rune Hold from 70 m up the road, looking down on the Station
+  const sx = station.b.x, sz = station.b.z, ox = station.at.x - station.b.x, oz = station.at.z - station.b.z, ol = Math.hypot(ox, oz) || 1
+  await tp(sx + (ox / ol) * 70, sz + (oz / ol) * 70, yawTo(-ox, -oz), -0.18); await sleep(3500)
+  await p.screenshot({ path: `${out}/b-overview-rune-hold.jpg`, quality: 80 })
+  await tp(station.at.x + (ox / ol) * 9, station.at.z + (oz / ol) * 9, yawTo(-ox, -oz), -0.05); await sleep(3000)
+  await p.screenshot({ path: `${out}/c-the-station.jpg`, quality: 80 })
+  await tp(station.at.x + (ox / ol) * 1.2, station.at.z + (oz / ol) * 1.2, yawTo(-ox, -oz));
+  ok(await poll(async () => (await p.evaluate(() => (window as any).__market?.reach?.())) === 'front:station', 15000), `the Station's door is lit (reach ${await p.evaluate(() => (window as any).__market?.reach?.())})`)
+
+  // ── 2. THE PASSAGE: the fitted east mouth, walked in from the road
+  const fit = await p.evaluate(() => (window as any).__passageFit) as { end: number; rise: number; ramp: number }[]
+  ok(Array.isArray(fit) && fit.length === 1 && fit[0].end === 1 && fit[0].rise > 3, `the page fitted the east mouth to Alex's ground (${JSON.stringify(fit)})`)
+  const e = boreAt(T, LEN), outX = e.x + e.ux * 14, outZ = e.z + e.uz * 14
+  await tp(outX, outZ, yawTo(-e.ux, -e.uz), -0.05); await sleep(3000)
+  const f0 = await foot()
+  ok(Math.abs(f0.py - R.groundAt(outX, outZ)) < 1, `on the road outside the east mouth (y ${f0.py.toFixed(2)} vs ground ${R.groundAt(outX, outZ).toFixed(2)})`)
+  await p.screenshot({ path: `${out}/d-passage-mouth.jpg`, quality: 80 })
+  // steer down the centre line: every 0.4 s face the point 10 m further in from where the walker is
+  const sOf = (x: number, z: number) => { let best = 0, bd = Infinity; for (let s = 0; s <= LEN; s += 1) { const b = boreAt(T, s), d = Math.hypot(b.x - x, b.z - z); if (d < bd) { bd = d; best = s } } return { s: best, d: bd } }
+  await p.keyboard.down('KeyW')
+  let prev = f0.py, worst = 0, worstAt = '', inBore = false, floorErr = 0, shotIn = false, reached = false
+  const t0 = Date.now()
+  while (Date.now() - t0 < 150000) {
+    const f = await foot(), { s, d } = sOf(f.px, f.pz)
+    const jump = Math.abs(f.py - prev); if (jump > worst) { worst = jump; worstAt = `s ${s.toFixed(0)}` }
+    prev = f.py
+    if (s < LEN - 2 && d < 4) { inBore = true; floorErr = Math.max(floorErr, Math.abs(f.py - boreAt(T, s).y)) }
+    if (!shotIn && s < LEN - 40) { shotIn = true; await p.screenshot({ path: `${out}/e-passage-bore.jpg`, quality: 80 }) }
+    if (s <= doorMid + 1) { reached = true; break }
+    const g = boreAt(T, Math.max(0, s - 10))
+    await p.evaluate(`window.__drive.look(${yawTo(g.x - f.px, g.z - f.pz)}, -0.05)`)
+    await sleep(400)
+  }
+  await p.keyboard.up('KeyW')
+  ok(inBore, 'walked INTO the bore from the road')
+  ok(worst < 1.2, `no drop or climb on the way in (worst ${worst.toFixed(2)} m between samples at ${worstAt})`)
+  ok(floorErr < 1, `on the bore's floor all the way (worst ${floorErr.toFixed(2)} m off it)`)
+  ok(reached, `reached the market's side door (s ${sOf((await foot()).px, (await foot()).pz).s.toFixed(0)} of door ${doorMid.toFixed(0)})`)
+  // through the side door into the hall: face the hall's centre and walk
+  const hall = cave.rooms.find(r => r.id === 'hall')!
+  const f1 = await foot()
+  await p.evaluate(`window.__drive.look(${yawTo(hall.x - f1.px, hall.z - f1.pz)}, -0.05)`)
+  await p.keyboard.down('KeyW')
+  let inCave = false
+  const t1 = Date.now()
+  while (Date.now() - t1 < 60000) {
+    const f = await foot()
+    if (Math.hypot(f.px - hall.x, f.pz - hall.z) < 10) { inCave = true; break }
+    await p.evaluate(`window.__drive.look(${yawTo(hall.x - f.px, hall.z - f.pz)}, -0.05)`)
+    await sleep(400)
+  }
+  await p.keyboard.up('KeyW')
+  const f2 = await foot()
+  ok(inCave && Math.abs(f2.py - cave.y) < 0.6, `walked through the side door into the market hall (${Math.hypot(f2.px - hall.x, f2.pz - hall.z).toFixed(1)} m from its middle, y ${f2.py.toFixed(2)} vs floor ${cave.y.toFixed(2)})`)
+  await sleep(1500); await p.screenshot({ path: `${out}/f-passage-hall.jpg`, quality: 80 })
+  // the vessel counter
+  const counter = await p.evaluate(() => { const c = (window as any).__vesselCounter; return c ? c() : null }) as { x: number; z: number } | null
+  ok(!!counter, 'the vessel counter is in the market')
+  if (counter) {
+    await tp(counter.x + 1.4, counter.z, Math.atan2(1.4, 0), -0.2); await sleep(2000)
+    await poll(async () => /E at the counter/i.test(await p.evaluate(() => document.body.innerText)), 20000)
+    await p.keyboard.press('KeyE')
+    ok(await poll(async () => !!(await p.$('[data-panel="vessel-shop"]')), 12000), 'E at the vessel counter opens it')
+    await sleep(800); await p.screenshot({ path: `${out}/g-vessel-counter.jpg`, quality: 80 })
+    await p.keyboard.press('Escape'); await sleep(600)
+  }
+  ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
+} finally { await br.close() }
+console.log(fails ? `M448: ${fails} FAIL` : 'M448: ALL PASS')
+process.exit(fails ? 1 : 0)

@@ -18,7 +18,7 @@ import { runeHoldStation, type StationSite } from './towns/rune-hold-core'
 import { STATION, STATION_COLS, STATION_ROWS, T } from '../play3d/station-field'
 import { BODY_H, BODY_R } from './shared/locomotion'
 import { stationCutOf } from './continent/station-cut'
-import { nyxClearOn, keepsDoor, keepsFront, clearsWhole } from '../world/nyx-clear'
+import { nyxClearOn, keepsDoor, keepsFront, clearsWhole, NYX_CLEAR } from '../world/nyx-clear'
 // a cycle on purpose (doors.ts reads fullPlan from here): both sides only call each other inside functions
 import { doorsFull } from './business/doors'
 
@@ -120,6 +120,10 @@ function clearedPlan(R: Region, i: number): TownPlan {
     const stand = new Set(doorsFull(R, id).filter(d => keepsDoor(id, d.key)).map(d => d.b))
     p = { ...full, buildings: full.buildings.filter(b => stand.has(b) || keepsFront(id, b.front)) }
     if (clearsWhole(id)) delete p.station
+    if (!NYX_CLEAR.structures) {   // M448: the temple, the wall and the port's buildings go too; the piers stay (they are docks)
+      delete p.temple; delete p.wall
+      if (p.port) p.port = { ...p.port, towers: [], cranes: [], stalls: [] }
+    }
     m.set(i, p)
   }
   return p

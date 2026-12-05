@@ -1,0 +1,84 @@
+// M448: the Passage's bore fitted to Alex's PUBLISHED Nyx sculpt (world/nyx-edits.json, v0075 raised the east mouth's ground).
+//   npx tsx src/app/shimmer/open/continent/passage-fit.test.ts
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { makeRegion, boreAt, TUNNEL_H, type RegionMeta, type Region } from '../region'
+import { buildCavern } from '../cavern'
+import { cleanEdits } from '../ather/wilds-edits'
+import { applyNyxLayer } from '../../world/nyx-builder'
+import { fitBoreMouths, mouthGround, FIT_TOL, MAX_ADDED_GRADE } from './passage-fit'
+
+let pass = 0, fail = 0
+const ok = (c: boolean, m: string) => { if (process.env.V) console.log(c ? '  ok' : '  FAIL', m); if (c) pass++; else { fail++; if (!process.env.V) console.log('  FAIL', m) } }
+const metaText = readFileSync('public/open/continent.json', 'utf8')
+const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
+const region = (published: boolean): Region => {
+  const meta = JSON.parse(metaText) as RegionMeta                   // a fresh meta each time: the fit mutates pts in place
+  const R = makeRegion(meta, new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)))
+  if (published) applyNyxLayer(R.meta as never, R.h, cleanEdits(JSON.parse(readFileSync('src/app/shimmer/world/nyx-edits.json', 'utf8'))))
+  return R
+}
+const lenOf = (R: Region) => { const t = R.meta.network!.tunnels![0]; return t.pts.slice(1).reduce((a, p, k) => a + Math.hypot(p[0] - t.pts[k][0], p[1] - t.pts[k][1]), 0) }
+/** walk the bore's centre line out through a mouth with a height hint (the walker / car way): the biggest step per 0.5 m */
+function worstStep(R: Region, end: 0 | 1): { step: number; at: number } {
+  const t = R.meta.network!.tunnels![0], len = lenOf(R)
+  const s0 = end === 1 ? len - 140 : 140, dir = end === 1 ? 1 : -1
+  let b = boreAt(t, s0), y = b.y, worst = { step: 0, at: s0 }
+  for (let m = 0.5; m <= 160; m += 0.5) {
+    const s = s0 + dir * m, e = boreAt(t, Math.max(0, Math.min(len, s))), over = s > len ? s - len : s < 0 ? -s : 0
+    const x = e.x + (end === 1 ? e.ux : -e.ux) * over, z = e.z + (end === 1 ? e.uz : -e.uz) * over
+    const ny = R.groundAt(x, z, y + 0.5)
+    if (Math.abs(ny - y) > worst.step) worst = { step: Math.abs(ny - y), at: s }
+    y = ny
+  }
+  return worst
+}
+
+// ── the exported continent: both mouths already meet their road, the fit moves nothing
+{
+  const R = region(false), t = R.meta.network!.tunnels![0]
+  ok(Math.abs(mouthGround(R, t, 0) - t.pts[0][2]) <= FIT_TOL && Math.abs(mouthGround(R, t, 1) - t.pts[t.pts.length - 1][2]) <= FIT_TOL, 'export: both mouths meet the road')
+  ok(fitBoreMouths(R).length === 0, 'export: the fit moves nothing')
+  ok(worstStep(R, 1).step < 0.6 && worstStep(R, 0).step < 0.6, `export: walking out either mouth is smooth (${worstStep(R, 1).step.toFixed(2)} / ${worstStep(R, 0).step.toFixed(2)} m)`)
+}
+
+// ── Alex's published sculpt, UNFITTED: the east mouth is under the ground (the glitch this fixes)
+const U = region(true), tU = U.meta.network!.tunnels![0]
+const eastRise = mouthGround(U, tU, 1) - tU.pts[tU.pts.length - 1][2]
+ok(eastRise > 3, `published: the east mouth's road is ${eastRise.toFixed(2)} m over the bore's floor (the glitch)`)
+ok(worstStep(U, 1).step > 2, `published, unfitted: walking out east drops/climbs ${worstStep(U, 1).step.toFixed(2)} m in one step`)
+const caveU = buildCavern(U)
+
+// ── Alex's published sculpt, FITTED
+const F = region(true), tF = F.meta.network!.tunnels![0], lenF = lenOf(F)
+const before = tF.pts.map(p => p[2])
+const fits = fitBoreMouths(F)
+ok(fits.length === 1 && fits[0].end === 1 && fits[0].tunnel === tF.id, `published: the fit moves the east mouth only (${JSON.stringify(fits.map(f => ({ end: f.end, rise: +f.rise.toFixed(2), ramp: +f.ramp.toFixed(0) })))})`)
+ok(Math.abs(mouthGround(F, tF, 1) - tF.pts[tF.pts.length - 1][2]) <= 0.05, 'fitted: the east mouth\'s floor = the road\'s ground')
+ok(tF.pts[0][2] === before[0], 'fitted: the west mouth untouched')
+// the ramp's grade: no worse than the bore's own + the added cap
+let maxAdded = 0
+{ let c = 0; for (let k = 1; k < tF.pts.length; k++) { const L = Math.hypot(tF.pts[k][0] - tF.pts[k - 1][0], tF.pts[k][1] - tF.pts[k - 1][1]); c += L; if (L > 0.5) maxAdded = Math.max(maxAdded, Math.abs((tF.pts[k][2] - before[k]) - (tF.pts[k - 1][2] - before[k - 1])) / L) } }
+ok(maxAdded <= MAX_ADDED_GRADE + 0.01, `fitted: the ramp adds at most ${(maxAdded * 100).toFixed(1)}% grade`)
+ok(worstStep(F, 1).step < 0.6 && worstStep(F, 0).step < 0.6, `fitted: walking out either mouth is smooth (${worstStep(F, 1).step.toFixed(2)} / ${worstStep(F, 0).step.toFixed(2)} m per 0.5 m)`)
+// the hill stays a roof over the fitted bore wherever it was one (no crown poking out of Alex's ground past the mouth cut)
+{
+  let poke = 0
+  for (let s = 0; s <= lenF; s += 2.5) { const b = boreAt(tF, s), cov = F.heightAt(b.x, b.z) - b.y; if (cov > 0.5 && cov < TUNNEL_H - 2 && Math.min(s, lenF - s) > 40) poke++ }
+  ok(poke === 0, `fitted: no stretch away from the mouths where the crown breaks the ground (${poke})`)
+}
+// the market (cavern.ts) is not moved: same door, same floor, still deep in the hill
+const caveF = buildCavern(F)
+ok(!!caveU && !!caveF && caveF.doorS[0] === caveU.doorS[0] && caveF.side === caveU.side && Math.abs(caveF.y - caveU.y) < 1e-6, `fitted: the Passage market's side door + floor unchanged (s ${caveF?.doorS[0].toFixed(1)}, y ${caveF?.y.toFixed(2)})`)
+if (caveF) {
+  let thin = Infinity
+  for (let k = 0; k < caveF.mask.length; k++) if (caveF.mask[k]) { const x = caveF.x0 + ((k % caveF.nx) + 0.5) * 0.75, z = caveF.z0 + (Math.floor(k / caveF.nx) + 0.5) * 0.75; thin = Math.min(thin, F.heightAt(x, z) - caveF.y - caveF.roof[k]) }
+  ok(thin > 8, `fitted: the market's roof stays ${thin.toFixed(1)} m under Alex's ground`)
+  const door = boreAt(tF, (caveF.doorS[0] + caveF.doorS[1]) / 2)
+  ok(Math.abs(F.groundAt(door.x, door.z, caveF.y + 0.5) - caveF.y) < 0.05, 'fitted: the bore floor at the side door = the market floor (walk straight in)')
+}
+// idempotent: a second fit (a re-render, a second load path) moves nothing
+ok(fitBoreMouths(F).length === 0, 'fitted: a second fit moves nothing')
+
+console.log(`passage-fit: ${pass} pass, ${fail} fail`)
+if (fail) process.exit(1)

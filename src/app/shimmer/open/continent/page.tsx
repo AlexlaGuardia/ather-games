@@ -121,6 +121,8 @@ import { applyPublishedNyxLayer } from './nyx-layer'   // M83 s3: the World Buil
 import { NyxZones } from './nyx-zones'   // M84 s3b + M114 s3: published zone builds + tags on the continent
 import { PropPois } from './prop-pois'
 import { Mailbox, MailboxPanel, MAIL_DEED } from './mailbox'   // M405 s1: the mailbox at Kael's yard
+import { zonesShown } from '../../world/nyx-clear'   // M448: Nyx's buildings off but the Station
+import { fitBoreMouths } from './passage-fit'   // M448: the Passage under Alex's sculpt
 import { theStation, stationDoor, stationLanding, STATION_DOOR, MAGII_DEED } from '../../world/prop-roles'   // M336 s2: the Travelers Station piece
 import { StationCourse } from './station-course-view'
 import { cutStationFor, stationCutOf, hallVeyra, hallGround } from './station-cut'   // M423: the Station cut into the hill + its walk-in hall
@@ -1991,10 +1993,12 @@ function ContinentRideGame() {
     loadRegion(name).then(async r => {
       // M83 s3: the World Builder's published edits go into the height grid before anything reads it (continent/nyx-layer.ts)
       const { moved, zones, props, gpaint } = await applyPublishedNyxLayer(r)
+      const fits = fitBoreMouths(r)   // M448: the Passage's bore meets Alex's sculpted ground at both mouths (passage-fit.ts)
+      ;(window as unknown as { __passageFit?: unknown }).__passageFit = fits
       if (spineFlagOn()) cutStationFor(r)   // M423 (Alex 12-04 "cut the hill"): the Station's terrace + course strip, into the grid before the first read
       setGroundPaint(gpaint)   // M367 s2: the continent's comic-ground paint (comic ground only; a no-op otherwise)
       ;(window as unknown as { __nyxLayer?: number }).__nyxLayer = moved
-      setNyxZones(zones); setNyxProps(props)   // M330   // M84 s3b (M317 s2: the concert venue is one of them, published through the World Builder)
+      setNyxZones(zonesShown(zones)); setNyxProps(props)   // M448: no builder zone while Nyx's buildings are off (world/nyx-clear.ts)   // M330   // M84 s3b (M317 s2: the concert venue is one of them, published through the World Builder)
       // the rinning boat to Veradyn's isles joins the network's ferries (towns/veradyn.ts); the exported map stays as is
       const vf = veradynFerry(r)
       if (vf && r.meta.network && !(r.meta.network.ferries ?? []).some(f => f.id === vf.id)) r.meta.network.ferries = [...(r.meta.network.ferries ?? []), vf]

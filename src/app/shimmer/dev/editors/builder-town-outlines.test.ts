@@ -34,12 +34,13 @@ const s0 = rhPlan.station ? stationBoxes(rhPlan.station)[0] : null, so = full.fi
 ok(!!s0 && !!so && Math.abs((so.pts[0][0] + so.pts[2][0]) / 2 - s0.cx) < 1e-6 && Math.abs((so.pts[0][1] + so.pts[2][1]) / 2 - s0.cz) < 1e-6
   && Math.abs(Math.hypot(so.pts[1][0] - so.pts[0][0], so.pts[1][1] - so.pts[0][1]) - 2 * s0.hu) < 1e-6, 'a Station outline = its wall box (centre + length)')
 
-// 2. ?nyxclear=1: Rune Hold empty (Station too), the kept fronts still stand, the rest only stand-ins
+// 2. the clear (M448: on in the browser): the Travelers Station stands, nothing else
 setNyxClear(true)
 const cl = townOutlines(R)
 let wantCl = 0
 meta.places.forEach((p, i) => { if (townRadius(p) > 0) { const pl = cachedPlan(R, i); wantCl += pl.buildings.length + (pl.station ? stationBoxes(pl.station).length : 0) } })
-ok(by(cl, 'rune-hold') === 0, `nyxclear: Rune Hold shows 0 outlines (${by(cl, 'rune-hold')})`)
+// M448 (12-05): the clear keeps ONLY the Travelers Station: its building + its field's walls are Rune Hold's only outlines
+ok(by(cl, 'rune-hold', 'building') === 1 && by(cl, 'rune-hold', 'station') === stationBoxes(rhPlan.station!).length && cl.length === by(cl, 'rune-hold'), `nyxclear: only the Station outlined (${by(cl, 'rune-hold', 'building')} building + ${by(cl, 'rune-hold', 'station')} field walls; ${cl.length} in all)`)
 ok(cl.length === wantCl && cl.length < full.length / 4 && cl.length > 0, `nyxclear: only what stands (${cl.length} of ${full.length})`)
 for (const f of NYX_CLEAR.keepFronts) {
   const i = meta.places.findIndex((_, k) => townRadius(meta.places[k]) > 0 && fullPlan(R, k).buildings.some(b => b.front === f))

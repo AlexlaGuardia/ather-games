@@ -291,7 +291,10 @@ try {
   ok(await poll(async () => p.evaluate(() => !!document.querySelector('[data-map="base"]')), 8000), 'T10 done: the map opens')
   ok(await poll(() => drawn('Map updated. Gale Haven.'), 5000), '"Map updated. Gale Haven." (drawn: an item line, 1.8 s)')
   const marks1 = await p.evaluate(() => document.querySelector('[data-map="base"]')?.getAttribute('data-shop-marks') ?? '')
-  ok(/front:gunshop:gale-haven/.test(marks1), `Gale Haven uncovered on the map (its shops marked: ${marks1.split(',').filter(k => /gale/.test(k)).join(',')})`)
+  // M448 (Alex 12-05): with Nyx's buildings off (the browser default; ?nyxclear=0 = the old towns) Gale Haven has no gun shop
+  // to mark: the map is uncovered (the spine's galeHaven, asserted below) with no shop mark on it at all
+  const nyxOff = await p.evaluate(() => !!(window as any).__towns?.nyxClear)
+  ok(nyxOff ? marks1 === '' : /front:gunshop:gale-haven/.test(marks1), `Gale Haven uncovered on the map (${nyxOff ? 'Nyx buildings off: no shop marks' : 'its shops marked'}: ${marks1.split(',').filter(k => /gale/.test(k)).join(',') || '(none)'})`)
   await sleep(1200); await shot('j-map-gale-haven.png')
   const s4 = await S()
   ok(s4?.act === 4 && s4.galeHaven, `spine = act 4 (${JSON.stringify({ act: s4?.act, drove: s4?.drove, galeHaven: s4?.galeHaven })})`)
