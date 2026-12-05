@@ -42,7 +42,7 @@ const plate = (p: Page) => p.evaluate(() => document.querySelector('[data-hud="c
 const slabs = (p: Page) => p.evaluate(() => (window as any).__solidWalls?.() ?? []) as Promise<Slab[]>
 /** the Firewall field this page holds (its own: heard = false; a mate's: heard = true) */
 const wallOn = (p: Page, heard: boolean) => p.evaluate((hd: boolean) => { const C = (window as any).__ather?.combat(); if (!C) return null
-  const f = (C.fields ?? []).find((x: any) => x.moveId === 'firewall' && x.wall && !!x.from === hd && x.until > C.clock)
+  const f = [...(C.fields ?? [])].reverse().find((x: any) => x.moveId === 'firewall' && x.wall && !!x.from === hd && x.until > C.clock)   // the newest
   return f ? { id: f.id as number, x: f.x as number, y: f.y as number, z: f.z as number, left: (f.until - C.clock) as number, solid: (f.solid ?? null) as number | null } : null }, heard)
 async function qReady(p: Page) { return poll(async () => { const h = await p.evaluate(() => (window as any).__casts?.hud?.() ?? []) as { key: string; cool: number; tooDear: boolean }[]
   const q = h.find(c => c.key === 'Q'); return !!q && q.cool <= 0 && !q.tooDear }, 120000, 500) }
@@ -142,6 +142,9 @@ try {
     await poll(async () => !(await wallOn(c, false)) && !(await wallOn(a2, true)), 120000, 500)
   }
   // 4. STONEWALL (a SOLID line: C reloads with ?solidtest=1)
+  // a NEW net id for C: her wall ids restart on a reload, and a mate keeps each (caster, id) it heard once (wall-sync wallKey), so the
+  // reloaded C under her old id would be heard as the old wall again and dropped
+  console.log(`   C mp ids dropped: ${await c.evaluate(() => { const ks = Object.keys(localStorage).filter(k => k.includes('mp:id')); ks.forEach(k => localStorage.removeItem(k)); return ks.join(',') })}`)
   await toWilds(c, 'C (solid)', '&solidtest=1')
   await sleep(5000)   // C back in the party room
   {
