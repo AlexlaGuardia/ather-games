@@ -25,6 +25,10 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { doorsCached } from '../src/app/shimmer/open/business/doors'
+import { cleanEdits } from '../src/app/shimmer/open/ather/wilds-edits'
+import { applyNyxLayer } from '../src/app/shimmer/world/nyx-builder'
+import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
+import { cutStationFor } from '../src/app/shimmer/open/continent/station-cut'
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 import { FOLD_TEXT } from '../src/app/shimmer/open/ather/garden-fold'
@@ -125,6 +129,11 @@ try {
   const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
   const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
   const R = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
+  // M448: the world AS THE PAGE BUILDS IT: Alex's live published Nyx layer (served, no build) + the bore fit + the Station cut.
+  // Rune Hold is planned off the ground, so a sculpt moves its Station: v0075 (12-05 19:13Z) moved the door 5.3 m and a check
+  // reading the raw export stood the keeper beside it ('T1 at the desk' FAIL from then on)
+  applyNyxLayer(R.meta as never, R.h, cleanEdits(await (await fetch(`${url}/shimmer/open/nyx-edits`, { cache: 'no-store' })).json()))
+  fitBoreMouths(R); cutStationFor(R)
   const station = doorsCached(R, 'rune-hold').find(d => d.key === 'front:station')!
   const sfx = Math.cos(station.b.yaw), sfz = Math.sin(station.b.yaw), syaw = Math.atan2(sfx, sfz)
   const talkTo = async (until: RegExp) => {
