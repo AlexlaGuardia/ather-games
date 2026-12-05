@@ -14,6 +14,7 @@ const ok = (c: boolean, l: string) => { if (c) pass++; else fails.push(l) }
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9
 const J = JSON.parse(readFileSync(new URL('../../../../../docs/looks/m265-2026-11-28/alex-bench-values.json', import.meta.url), 'utf8')) as Record<string, Record<string, Record<string, number>>>
 const stats = J['open:gun-stats.v1'], tune = J['open:gun-tune.v2'], builds = J['open:gun-build.v1']
+const M444_LANCE = JSON.parse(readFileSync(new URL('../../../../../docs/tuning/lance-2026-12-05.json', import.meta.url), 'utf8')) as { STATS: Record<string, number> }   // M444 supersedes the Lance's rhythm + stats
 const gun = (id: string) => firedGun(BENCH_GUNS.find(g => g.id === id)!)
 
 // (1) stats: every key Alex set, as the bench shows the gun with nobody's moves (benchGun(fired, {}) is the same object)
@@ -21,6 +22,7 @@ for (const [id, s] of Object.entries(stats)) {
   const g = gun(id)
   ok(benchGun(g, {}) === g, `${id}: the bench with no moves = the gun as fired`)
   for (const [k, v] of Object.entries(s)) {
+    if (id === 'lance' && k in M444_LANCE.STATS) continue   // M444 (Alex 12-05): the Lance's stats are his 12-05 paste now (m444-lance-baked.test)
     // M369 (Alex 12-02): a bolt-action gun's clip is its bolt's (1), and the bench clip it had is kept as `was` (its reload's mana share)
     if (k === 'clip' && M369_BOLT[id]) { ok(g.clip === M369_BOLT[id].clip && M369_BOLT[id].was === v, `${id}: bolt action clip ${g.clip} (bench ${v} kept as was)`); continue }
     ok(near((g as unknown as Record<string, number>)[k], v), `${id}: ${k} ${(g as unknown as Record<string, number>)[k]} = Alex's ${v}`)
@@ -31,7 +33,7 @@ ok(near(gun('lance').projSpeed * gun('lance').projLife, 129.6) && near(gun('back
 // (2) rhythm: each gun's FIRE_INTERVAL / BURST_GAP + BURST_DELAY
 for (const [id, t] of Object.entries(tune)) {
   const g = gun(id)
-  if (t.FIRE_INTERVAL !== undefined) ok(g.burst === 1 && near(g.fireCd, t.FIRE_INTERVAL), `${id}: fire interval ${g.fireCd} = ${t.FIRE_INTERVAL}`)
+  if (t.FIRE_INTERVAL !== undefined && id !== 'lance') ok(g.burst === 1 && near(g.fireCd, t.FIRE_INTERVAL), `${id}: fire interval ${g.fireCd} = ${t.FIRE_INTERVAL}`)
   if (t.BURST_GAP !== undefined) ok(g.burst > 1 && near(g.burstGap, t.BURST_GAP) && near(g.fireCd, t.BURST_DELAY), `${id}: burst ${g.burstGap} / ${g.fireCd} = ${t.BURST_GAP} / ${t.BURST_DELAY}`)
 }
 // only the keys he set move: the Spitter / Roar keep their row's rhythm and damage; the Roar's stats are all its row's

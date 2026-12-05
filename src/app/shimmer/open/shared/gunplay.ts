@@ -45,7 +45,7 @@ export const M195_BACKBONE_RHYTHM = { BURST_GAP: 0.07, BURST_DELAY: 0.6 }
  *  A rhythm keeps the gun's damage a second (withRhythm), exactly as the bench showed it while he dialled; Spitter / Roar keep their rows. */
 export const M265_RHYTHM: Readonly<Record<string, { BURST_GAP?: number; BURST_DELAY?: number; FIRE_INTERVAL?: number }>> = {
   backbone: { ...M195_BACKBONE_RHYTHM },   // M195, unchanged on the M265 bench (0.07 / 0.6)
-  repeater: { FIRE_INTERVAL: 0.35 }, 'charred-rifle': { FIRE_INTERVAL: 0.7 }, lance: { FIRE_INTERVAL: 1.5 },
+  repeater: { FIRE_INTERVAL: 0.35 }, 'charred-rifle': { FIRE_INTERVAL: 0.7 }, lance: { FIRE_INTERVAL: 1.31 },   // M444 (Alex 12-05, docs/tuning/lance-2026-12-05.json; was 1.5)
   grinder: { FIRE_INTERVAL: 0.32 },   // bench only
   twins: { FIRE_INTERVAL: 0.54 },   // M266 bake (Alex 11-28 18:04, alex-twins-values.json): bench only; one interval between consecutive shots (M269)
 }
@@ -56,7 +56,7 @@ export const M265_STATS: Readonly<Record<string, Partial<Pick<RangeGun, 'damage'
   repeater: { projSpeed: 100 },
   spitter: { projSpeed: 98, reloadTime: 1.25 },
   backbone: { damage: 22.1, burst: 4, projSpeed: 110, clip: 28 },   // M150 s6 (Alex 11-29 'ship his stats too'): damage 22.1 a round as fired (was the anchored BACKBONE_DAMAGE 24); head = x HEAD_MULT
-  lance: { damage: 98.1, crit: 209.9, projSpeed: 199, clip: 6, reloadTime: 2.45 },
+  lance: { damage: 98.1, crit: 209.9, projSpeed: 199, clip: 6, reloadTime: 1.3 },   // M444 (Alex 12-05 lance-2026-12-05.json): reload 1.3 (was 2.45); clip 6 = the bench clip M369_BOLT keeps as `was`, the gun fires clip 1 (his paste's 1)
   'charred-rifle': { damage: 68.5, crit: 133.7, projSpeed: 107, clip: 21 },
   grinder: { damage: 30.5, projSpeed: 105 },   // bench only; head = body x HEAD_MULT (he did not move it)
   twins: { damage: 48.8, crit: 91.3, pellets: 2, projSpeed: 94 },   // M266 bake (Alex 11-28 18:04, alex-twins-values.json STATS); bench only
