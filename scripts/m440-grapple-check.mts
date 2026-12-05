@@ -98,6 +98,31 @@ try {
   ok(await poll(async () => !!(await peerA()), 60000), `0. B sees A (${ida})`)
   ok(await poll(async () => (await a.evaluate(() => document.querySelector('[data-hud="casts"]')?.textContent ?? '')).includes('Tidal Arms'), 30000), '1. A: the Q plate names Tidal Arms')
 
+  // 5. a Hollow: yanked toward A, A stays put
+  type H = { id: number; x: number; y: number; z: number; hp: number; kind: string }
+  const near = async () => { const f = await feet(a), hs = ((await a.evaluate(() => (window as any).__fight?.ids?.() ?? [])) as H[]).filter(h => h.hp > 0)
+    return f ? hs.map(h => ({ h, d: Math.hypot(h.x - f.x, h.z - f.z) })).filter(o => o.d > 3 && o.d < 10).sort((p, q) => p.d - q.d)[0] ?? null : null }
+  let tgt: { h: H; d: number } | null = null
+  console.log(`   hollows on A: ${JSON.stringify(await a.evaluate(() => (window as any).__fight?.ids?.() ?? []))} feet ${JSON.stringify(await feet(a))} host ${await a.evaluate(() => (window as any).__fight?.host?.())}`)
+  ok(await poll(async () => !!(tgt = await near()), 90000, 500), `5. a Hollow 3-10 m from A (${(tgt as { d: number } | null)?.d?.toFixed(1)})`)
+  if (tgt) {
+    let hit = false
+    for (let tries = 0; tries < 4 && !hit; tries++) {
+      const t = (await near()) ?? tgt, f = await feet(a), eye = await a.evaluate(() => (window as any).__fight.eye()) as { x: number; y: number; z: number }
+      if (!f) break
+      const cy = t.h.kind === 'floater' ? t.h.y : t.h.y + 1.2, dx = t.h.x - eye.x, dz = t.h.z - eye.z
+      await look(a, Math.atan2(-dx, -dz), Math.atan2(cy - eye.y, Math.hypot(dx, dz))); await sleep(150)
+      const l0 = (await G(a))!, before = Math.hypot(t.h.x - f.x, t.h.z - f.z)
+      await a.keyboard.press('KeyQ'); await sleep(900)
+      const after = ((await a.evaluate(() => (window as any).__fight?.ids?.() ?? [])) as H[]).find(h => h.id === t.h.id), f2 = await feet(a), l1 = await G(a)
+      const da = after && f2 ? Math.hypot(after.x - f2.x, after.z - f2.z) : Infinity
+      console.log(`   hollow ${t.h.id} ${before.toFixed(2)} -> ${da.toFixed(2)} m; log casts ${l0.casts}->${l1?.casts} latched ${l0.latched}->${l1?.latched}`)
+      if (da < before - 2) { hit = true; ok(l1?.latched === l0.latched && !l1?.live && f2 && Math.hypot(f2.x - f.x, f2.z - f.z) < 1, `5. the Hollow was yanked ${(before - da).toFixed(2)} m toward A, and A was not reeled`) }
+      else await sleep(4000)
+    }
+    ok(hit, '5. a Tidal Arms hit on a Hollow yanks it toward A')
+  }
+  await sleep(4000)   // the cooldown (3.5 s)
   // 2. find a face (a ledge first) round A within reach
   await sleep(3000)
   let best: { yaw: number; pitch: number; a: Anchor; score: number } | null = null
@@ -134,7 +159,8 @@ try {
     const an = l1?.anchor
     const hd = an && f1 ? Math.hypot(an.x - f1.x, an.z - f1.z) : Infinity, moved = f0 && f1 ? Math.hypot(f1.x - f0.x, f1.z - f0.z) : 0
     ok(hd < 1.6 && moved > 2, `3. A ends at it: ${hd.toFixed(2)} m from the latch, carried ${moved.toFixed(2)} m`)
-    if (best.a.lip !== null && f1) ok(Math.abs(f1.y - best.a.lip) < 0.35 && l1?.lip !== null, `3. on the ledge: feet ${f1.y.toFixed(2)} at its lip ${best.a.lip.toFixed(2)} (hop ${l1?.lip})`)
+    if (best.a.lip !== null && f1) { await sleep(1000); const f2 = await feet(a)   // standing ON it: above the lip (a rock's top may rise past it), and settled there
+      ok(!!f2 && f2.y >= best.a.lip - 0.3 && Math.abs(f2.y - f1.y) < 0.05 && l1?.lip !== null, `3. on the ledge: feet ${f1.y.toFixed(2)} -> ${f2?.y.toFixed(2)} (settled), its lip ${best.a.lip.toFixed(2)}, hop ${l1?.lip?.toFixed(2)}`) }
     else console.log('   (no ledge in reach here: the wall leg only)')
     await a.screenshot({ path: `${shots}/b-landed.jpg`, type: 'jpeg', quality: 85 })
     // 4. B sees her there
@@ -146,31 +172,6 @@ try {
     }
   }
 
-  // 5. a Hollow: yanked toward A, A stays put
-  await sleep(4000)   // the cooldown (3.5 s)
-  type H = { id: number; x: number; y: number; z: number; hp: number; kind: string }
-  const near = async () => { const f = await feet(a), hs = ((await a.evaluate(() => (window as any).__fight?.ids?.() ?? [])) as H[]).filter(h => h.hp > 0)
-    return f ? hs.map(h => ({ h, d: Math.hypot(h.x - f.x, h.z - f.z) })).filter(o => o.d > 3 && o.d < 13.5).sort((p, q) => p.d - q.d)[0] ?? null : null }
-  let tgt: { h: H; d: number } | null = null
-  console.log(`   hollows on A: ${JSON.stringify(await a.evaluate(() => (window as any).__fight?.ids?.() ?? []))} feet ${JSON.stringify(await feet(a))} host ${await a.evaluate(() => (window as any).__fight?.host?.())}`)
-  ok(await poll(async () => !!(tgt = await near()), 90000, 500), `5. a Hollow 3-13.5 m from A (${(tgt as { d: number } | null)?.d?.toFixed(1)})`)
-  if (tgt) {
-    let hit = false
-    for (let tries = 0; tries < 4 && !hit; tries++) {
-      const t = (await near()) ?? tgt, f = await feet(a), eye = await a.evaluate(() => (window as any).__fight.eye()) as { x: number; y: number; z: number }
-      if (!f) break
-      const cy = t.h.kind === 'floater' ? t.h.y : t.h.y + 1.0, dx = t.h.x - eye.x, dz = t.h.z - eye.z
-      await look(a, Math.atan2(-dx, -dz), Math.atan2(cy - eye.y, Math.hypot(dx, dz))); await sleep(150)
-      const l0 = (await G(a))!, before = Math.hypot(t.h.x - f.x, t.h.z - f.z)
-      await a.keyboard.press('KeyQ'); await sleep(900)
-      const after = ((await a.evaluate(() => (window as any).__fight?.ids?.() ?? [])) as H[]).find(h => h.id === t.h.id), f2 = await feet(a), l1 = await G(a)
-      const da = after && f2 ? Math.hypot(after.x - f2.x, after.z - f2.z) : Infinity
-      console.log(`   hollow ${t.h.id} ${before.toFixed(2)} -> ${da.toFixed(2)} m; log casts ${l0.casts}->${l1?.casts} latched ${l0.latched}->${l1?.latched}`)
-      if (da < before - 2) { hit = true; ok(l1?.latched === l0.latched && !l1?.live && f2 && Math.hypot(f2.x - f.x, f2.z - f.z) < 1, `5. the Hollow was yanked ${(before - da).toFixed(2)} m toward A, and A was not reeled`) }
-      else await sleep(4000)
-    }
-    ok(hit, '5. a Tidal Arms hit on a Hollow yanks it toward A')
-  }
   ok(errs.length === 0, `6. page errors: ${errs.length} ${errs.join(' | ')}`)
 } finally { for (const br of brs) await br.close().catch(() => {}) }
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)
