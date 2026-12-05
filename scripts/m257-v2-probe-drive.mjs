@@ -110,7 +110,10 @@ async function guard(ps, tag) {
   log(`ABORT [${tag}] ${bad.join('; ')} -- this run is NOT a reading`); await mark(`ABORT ${tag}`)
   await restoreParty(ps).catch(() => {}); ps.forEach(p => p.close()); process.exit(3)
 }
-async function idle(ps, secs, tag) { await guard(ps, tag); const t0 = Date.now(); while (Date.now() - t0 < secs * 1000) { await sample(ps, tag); await sleep(15000) } }
+// s5: M257_SAMPLE_S (default 15) = in-page sample period in idles and still/page legs; a large value leaves only the guards
+//   (2 evaluates a leg) = the no-instrument control for the probe's own sampling
+const SAMPLE_MS = 1000 * +(process.env.M257_SAMPLE_S ?? 15)
+async function idle(ps, secs, tag) { await guard(ps, tag); const t0 = Date.now(); while (Date.now() - t0 < secs * 1000) { if (SAMPLE_MS <= 15000) await sample(ps, tag); await sleep(Math.min(SAMPLE_MS, secs * 1000)) } }
 const tp = (p, x, z, dx = 0) => p.ev(`window.__ather.tp(${x + dx}, ${z + dx}, 0)`)
 
 async function loadAll(ps, q) {
@@ -138,7 +141,7 @@ async function walk(ps, tag, pts) {
     return
   }
   const st = steps(pts), t0 = Date.now(); let done = false
-  const sampler = (async () => { while (!done) { await sleep(15000); if (!done) await sample(ps, tag) } })()
+  const sampler = (async () => { while (!done) { await sleep(Math.min(SAMPLE_MS, 2000 + st.length * STEP_MS)); if (!done && SAMPLE_MS <= 15000) await sample(ps, tag) } })()
   if (DRIVE === 'page') {   // the leg's steps were installed by installLegs(); this evaluate is the same string every leg
     const leg = tag.endsWith('out') ? 'out' : 'back'
     const r = await all(ps, p => p.ev(`window.__m257go('${leg}')`)); log(`page leg ${leg}: ${JSON.stringify(r)} steps ${st.length}`)
