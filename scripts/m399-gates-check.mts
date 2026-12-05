@@ -95,7 +95,12 @@ async function keeper(owner: boolean) {
     const texts = await p.$$eval('[data-panel="fold-map"] button', bs => bs.map(b => (b as HTMLElement).innerText.split('\n')[0].trim()))
     ok(!texts.includes("Gregory's waymark"), `a. the old "Gregory's waymark" stop is gone (${texts.join(' | ')})`)
     const bBtn = await stopBtn('brightstead')
-    ok(!!bBtn && (await bBtn.evaluate(b => (b as HTMLElement).innerText.split('\n')[0].trim())) === 'Brightstead gate', 'a. its stop is Brightstead gate')
+    // M455 (Alex 12-05: one Brightstead row, lands at the gate): the gate's stop is THE Brightstead row now, named 'Brightstead'
+    ok(!!bBtn && (await bBtn.evaluate(b => (b as HTMLElement).innerText.split('\n')[0].trim())) === 'Brightstead', 'a. its stop is the one Brightstead row')
+    // the Stops rows only (a map pin is a button too, labelled 'Brightstead gate': not a row)
+    const rows = await p.$$eval('[data-panel="fold-map"] button:not([data-map-icon]), [data-panel="fold-map"] [data-map-place]:not(:has(button))', bs => bs.map(b => (b as HTMLElement).innerText.split('\n')[0].trim()))
+    ok(rows.filter(t => /Brightstead/.test(t)).length === 1, `a. ONE Brightstead row on the Stops (${rows.filter(t => /Brightstead/.test(t)).join(' | ')})`)
+    await p.screenshot({ path: `${out}/a0-stops-one-brightstead.png` })
     await bBtn?.click()
     const wb = want('brightstead')
     ok(await arrived(wb), `a. Greg's portal set the keeper down outside Brightstead's gate (${JSON.stringify(await at())} want ${wb.x.toFixed(1)},${wb.z.toFixed(1)})`)

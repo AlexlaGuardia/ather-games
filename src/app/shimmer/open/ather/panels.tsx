@@ -27,6 +27,7 @@ import { MapPings, PingHint } from '../shared/party-ping-map'   // M347 s1: part
 import { MapWaypoints, WaypointPicker } from '../shared/waypoint-map'   // BETA M399 s1: player waypoints (own dropdown)
 import { ALL_OPEN, type MapUnlock } from './map-unlock'   // M403 s1
 import { BRIGHTSTEAD_GATE_ID } from './settlement-gates'   // BETA M399 s2
+import { brightsteadRow } from './brightstead-stop'   // BETA M455
 import { districtEdges } from './district-edits'   // BETA M445 s3
 import type { City } from './districts'
 import { gateName, GATE_SHUT } from './settlement-gate-words'
@@ -323,11 +324,13 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
               <div data-map-place="glade" style={{ display: 'contents' }}>{quest?.some(q => q.zone === 'glade')
                 ? <div data-quest-stop style={{ borderRadius: 6, boxShadow: '0 0 0 2px #ff9a4a' }}>{stop('Moonwell Glade', "Gregory's garden", { kind: 'glade' }, '#ff9a4a')}</div>
                 : stop('Moonwell Glade', "Gregory's garden", { kind: 'glade' }, '#9fd27a')}</div>
-              {unlock.places.has('brightstead') && <>
-                {brightsteadGo ? <div data-map-place="brightstead" data-brightstead-stop style={{ display: 'contents' }}>{stop('Brightstead', 'the Spirit Meadows', { kind: 'brightstead' }, '#c9b37a')}</div> : place('brightstead', 'Brightstead', 'the Spirit Meadows')}
-                {gates ? (() => { const b = gates.find(g => g.id === BRIGHTSTEAD_GATE_ID); return b && stop(gateName(b.name), 'the Wilds', { kind: 'gate', id: b.id }, '#e7c766', { 'data-gate-stop': b.id, 'data-gate-open': '1' }) })()
-                  : stop("Gregory's waymark", 'the Wilds · meadow', { kind: 'waymark', w: GREG_WAYMARK }, '#e7c766')}
-              </>}
+              {/* BETA M455 (Alex 12-05): ONE Brightstead row: to the gate on Greg's road; while spine act 5 is open, to the tower door */}
+              {(() => { const b = brightsteadRow(unlock.places.has('brightstead'), gates, brightsteadGo); if (!b) return null
+                const row = !b.dest ? place('brightstead', b.name, b.sub)
+                  : <div data-map-place="brightstead" data-brightstead-stop={b.tower ? '' : undefined} style={{ display: 'contents' }}>{b.dest.kind === 'gate'
+                    ? stop(b.name, b.sub, b.dest, '#e7c766', { 'data-gate-stop': b.dest.id, 'data-gate-open': '1' })
+                    : stop(b.name, b.sub, b.dest, '#c9b37a')}</div>
+                return <>{row}{!gates && stop("Gregory's waymark", 'the Wilds · meadow', { kind: 'waymark', w: GREG_WAYMARK }, '#e7c766')}</> })()}
               {/* M399 s2: each settlement's gate: open once the settlement is cleared (a stop), shut + seen = a greyed row */}
               {gates && unlock.places.has('brightstead') && gates.filter(g => g.id !== BRIGHTSTEAD_GATE_ID && (g.open || g.seen)).map(g => g.open
                 ? stop(gateName(g.name), 'the Wilds', { kind: 'gate', id: g.id }, '#c9a0ff', { 'data-gate-stop': g.id, 'data-gate-open': '1' })
