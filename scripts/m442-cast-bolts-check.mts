@@ -2,6 +2,8 @@
 // The Wilds never render in the box browser: run on the EliteDesk
 //   tools/edesk-check.sh scripts/m442-cast-bolts-check.mts [--url https://ather.games] [--shots dir]
 // A = an anonymous Lightning-born keeper who picked Forked Bolt (ather:shimmer:birthMove), ?hollowtest=4 (Hollows stand round, she runs them)
+//   ?hollowtest Hollows CHARGE the keeper, so the check ROOTS the ones it aims at (automation-only __fight.hold) and steps the dodge
+//   leg's Hollow aside in SIM time (__fight.cue: the frame the bolt has flown d - 4 m), never on a poll: every leg is deterministic
 //   1. A's Q plate names Forked Bolt
 //   2. SLOW (automation-only __fight.boltSpeed(6)): the bolt is IN FLIGHT a while (seen live), lands on the aimed Hollow about
 //      distance / 6 game-s after it left, AT the Hollow; a second Hollow set 3 m beside it is struck by the chain HOP then
@@ -97,21 +99,25 @@ try {
     const e = await eyeOf(a), dx = t.x - e.x, dz = t.z - e.z, L = Math.hypot(dx, dz), px = -dz / L, pz = dx / L
     const mate = (await hollows(a)).filter(h => h.id !== t!.id).sort((p, q) => Math.hypot(p.x - t!.x, p.z - t!.z) - Math.hypot(q.x - t!.x, q.z - t!.z))[0]
     if (mate) await a.evaluate((id: number, x: number, z: number) => (window as any).__fight.shift(id, x, z), mate.id, t.x + px * 3, t.z + pz * 3)
+    const held = await a.evaluate((ids: number[]) => ids.map(id => (window as any).__fight.hold(id, true)), [t.id, ...(mate ? [mate.id] : [])])
+    ok(held.every(Boolean), `2. the aimed Hollow #${t.id} and its partner #${mate?.id} are held still (${held})`)
     await sleep(800)
     // 2. SLOW
     await a.evaluate(() => (window as any).__fight.boltSpeed(6))
     t = (await hollows(a)).find(h => h.id === t!.id) ?? t
     let shot = false
-    const s = await castAt(a, t, async (l, n) => { if (!shot && l.went > 3) { shot = true; await a.screenshot({ path: `${shots}/a-slow-bolt-in-flight.jpg`, type: 'jpeg', quality: 85 }) } })
+    const s0d = Math.hypot(t.x - e.x, t.z - e.z)
+    let shot2 = false
+    const s = await castAt(a, t, async (l, n) => { if (!shot && l.went > 3) { shot = true; await a.screenshot({ path: `${shots}/a-slow-bolt-in-flight.jpg`, type: 'jpeg', quality: 85 }) }
+      else if (shot && !shot2 && l.went > s0d / 2 + 1) { shot2 = true; await a.screenshot({ path: `${shots}/a2-slow-bolt-halfway.jpg`, type: 'jpeg', quality: 85 }) } })
     const tNow = (await hollows(a)).find(h => h.id === t!.id) ?? t
     console.log(`   SLOW: ${JSON.stringify(s)}`)
     const flight = s.land ? s.land.at - s.land.born : 0
     ok(s.launched && s.seen >= 3 && !!s.land && s.land.speed === 6, `2. SLOW: the bolt was in flight across ${s.seen} polls at ${s.land?.speed} m/s`)
     ok(!!s.land && s.land.struck[0] === t.id, `2. SLOW: it struck the aimed Hollow #${t.id} (struck ${s.land?.struck})`)
-    // the ?hollowtest Hollows chase A, so the aimed one walks INTO the bolt: it lands sooner than d / 6, never later (and never at once)
-    ok(flight > 0.8 && flight < (s.d + 1) / 6 * 1.2, `2. SLOW: it landed ${flight.toFixed(2)} game-s after it left (the aimed Hollow was ${s.d.toFixed(1)} m off at 6 m/s, walking in: <= ${((s.d - 0.75) / 6).toFixed(2)} s)`)
+    ok(flight > (s.d - 1.5) / 6 * 0.85 && flight < (s.d + 1) / 6 * 1.2, `2. SLOW: it landed ${flight.toFixed(2)} game-s after it left (the aimed Hollow ${s.d.toFixed(1)} m off at 6 m/s ~ ${((s.d - 0.75) / 6).toFixed(2)} s)`)
     ok(!!s.land && Math.hypot(s.land.x - tNow.x, s.land.z - tNow.z) < 1.5, `2. SLOW: it struck AT the Hollow (${s.land && Math.hypot(s.land.x - tNow.x, s.land.z - tNow.z).toFixed(2)} m off its feet)`)
-    ok(!!s.land && s.land.hops >= 1 && s.land.struck.length === 1 + s.land.hops, `2. SLOW: the chain hopped on landing (hops ${s.land?.hops}, struck ${s.land?.struck})`)
+    ok(!!s.land && s.land.hops >= 1 && !!mate && s.land.struck.includes(mate.id), `2. SLOW: the chain hopped on landing (hops ${s.land?.hops}, struck ${s.land?.struck}, partner #${mate?.id})`)
     await a.screenshot({ path: `${shots}/b-landed-chain.jpg`, type: 'jpeg', quality: 85 })
     // 3. OWN SPEED
     await a.evaluate(() => (window as any).__fight.boltSpeed(0)); await sleep(500)
@@ -119,21 +125,21 @@ try {
     const f = await castAt(a, t)
     const ff = f.land ? f.land.at - f.land.born : 99
     console.log(`   OWN: ${JSON.stringify(f)}`)
-    ok(!!f.land && f.land.speed === 72 && f.land.hit >= 1 && ff < flight / 4, `3. OWN SPEED (72 m/s): landed ${ff.toFixed(3)} game-s after it left (slow: ${flight.toFixed(2)} s), on #${f.land?.struck[0]}`)
+    ok(!!f.land && f.land.speed === 72 && f.land.struck[0] === t.id && ff < flight / 4, `3. OWN SPEED (72 m/s): landed ${ff.toFixed(3)} game-s after it left (slow: ${flight.toFixed(2)} s), on #${f.land?.struck[0]}`)
     const r = (await bolts(a))!
     // 4. DODGE
     await a.evaluate(() => (window as any).__fight.boltSpeed(4)); await sleep(500)
     const t2 = (await pick(a, 6, 14)) ?? (await hollows(a)).find(h => h.id === t!.id) ?? t
-    let moved = false
-    const dg = await castAt(a, t2, async l => {
-      if (moved) return
-      const e2 = await eyeOf(a), dd = Math.hypot(t2.x - e2.x, t2.z - e2.z)
-      void dd; if (l.went > 0.3) { const h = (await hollows(a)).find(o => o.id === t2.id); if (h) { moved = await a.evaluate((id: number, x: number, z: number) => (window as any).__fight.shift(id, x, z), h.id, h.x + px * 15, h.z + pz * 15) } }
-    })
-    console.log(`   DODGE: moved ${moved} ${JSON.stringify(dg)}`)
-    ok(moved && !!dg.land && dg.land.struck[0] !== t2.id, `4. DODGE: the aimed Hollow #${t2.id} stepped 15 m aside mid-flight and the bolt did not strike it (struck ${dg.land?.struck})`)
+    await a.evaluate((id: number) => (window as any).__fight.hold(id, true), t2.id)
+    const e2 = await eyeOf(a), d2 = Math.hypot(t2.x - e2.x, t2.z - e2.z), qx = -(t2.z - e2.z) / d2, qz = (t2.x - e2.x) / d2
+    // the frame the bolt is 4 m short of it, the Hollow steps 6 m aside (across the line)
+    await a.evaluate((id: number, w: number, x: number, z: number) => (window as any).__fight.cue(id, w, x, z), t2.id, d2 - 4, t2.x + qx * 6, t2.z + qz * 6)
+    const dg = await castAt(a, t2)
+    const cue = await a.evaluate(() => (window as any).__fight.cue()) as { fired: number | null } | null, moved = cue?.fired != null
+    console.log(`   DODGE: cue ${JSON.stringify(cue)} ${JSON.stringify(dg)}`)
+    ok(moved && !!dg.land && dg.land.born < cue!.fired! && !dg.land.struck.includes(t2.id), `4. DODGE: the Hollow stepped 6 m aside mid-flight and the bolt did not strike it (struck ${dg.land?.struck})`)
     await a.evaluate(() => (window as any).__fight.boltSpeed(0))
-    void r
+    void r; void px; void pz
   }
   await a.close().catch(() => {}); await brs[0].close().catch(() => {}); brs.length = 0
 
