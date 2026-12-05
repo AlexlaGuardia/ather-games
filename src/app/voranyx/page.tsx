@@ -270,7 +270,7 @@ export default function VoranyxPage() {
 
   // DECK steering: the cabinet stick gives a -1..1 vector; steer the worm toward it past a deadzone.
   // Releasing the stick leaves the last heading (the worm keeps gliding). Steers only once launched.
-  // M427 s4 AFK: F (or the deck's AFK button) starts a 5-min serpentine loop; any steer/boost/key ends it.
+  // M427 s4 AFK: F (or the header's afk button) starts a 5-min serpentine loop; any steer/boost/key ends it.
   // Zoom does not end it (it only moves the camera). The worm stays live: it eats, burns and can die.
   const endAfk = useCallback(() => { if (afkRef.current) { afkRef.current = null; setAfk(false) } }, [])
   const toggleAfk = useCallback(() => {
@@ -291,8 +291,6 @@ export default function VoranyxPage() {
   const boostOn = useCallback(() => { if (!startedRef.current || overRef.current) return; endAfk(); if (worldRef.current) setBoost(worldRef.current, true) }, [endAfk])
   const boostOff = useCallback(() => { if (worldRef.current) setBoost(worldRef.current, false) }, [])
   const zoomBy = useCallback((deltaY: number) => { const z = zoomRef.current; z.target = zoomTarget(z.target, deltaY) }, [])
-  const deckPress = useCallback((id: string) => { if (id === 'afk') toggleAfk(); else boostOn() }, [toggleAfk, boostOn])
-  const deckRelease = useCallback((id: string) => { if (id !== 'afk') boostOff() }, [boostOff])
   useEffect(() => {
     const kd = (e: KeyboardEvent) => {
       if (e.code === 'Space') { e.preventDefault(); boostOn(); return }
@@ -348,7 +346,8 @@ export default function VoranyxPage() {
   return (
     <ArcadeCabinet gameId="voranyx" accent="#37e6ff" wall={1} maxWidth={cabinetMaxW(360, 480)}>
       <div className="w-full flex items-center justify-between mb-3" style={{ maxWidth: cabinetMaxW(360, 480) }}>
-        <span aria-hidden className="w-10" />
+        {/* M427 s4: AFK toggle (phone + desktop; F on a keyboard) — a header button, so the deck keeps one button */}
+        <button aria-label="AFK" onClick={toggleAfk} className={`text-[10px] tracking-[0.2em] uppercase font-mono w-10 text-left ${afk ? 'text-[#37e6ff]' : 'text-[#37e6ff]/50 hover:text-[#37e6ff]'}`}>afk</button>
         <div className="text-center">
           <div className="gx-title text-[#37e6ff] text-sm tracking-[0.35em] uppercase" style={{ textShadow: '0 0 8px #37e6ff80' }}>Voranyx</div>
           <div className="gx-label text-[9px] text-[#7fd8e6]/40 mt-0.5">worms of the silt</div>
@@ -438,9 +437,9 @@ export default function VoranyxPage() {
         maxWidth={deckMaxW}
         stick
         onStick={deckStick}
-        buttons={[{ id: 'boost', label: 'Boost', glyph: '»', hint: 'space', size: 'lg' }, { id: 'afk', label: afk ? 'AFK on' : 'AFK', glyph: '∞' }]}
-        onPress={deckPress}
-        onRelease={deckRelease}
+        buttons={[{ id: 'boost', label: 'Boost', glyph: '»', hint: 'space', size: 'lg' }]}
+        onPress={boostOn}
+        onRelease={boostOff}
         hint="drag the stick to steer · hold boost to surge"
         keyLegend={[{ keys: 'W A S D / mouse', label: 'steer' }, { keys: 'Space / click', label: 'boost' }, { keys: 'F', label: 'afk 5 min' }, { keys: 'wheel / + -', label: 'zoom' }]}
       />
