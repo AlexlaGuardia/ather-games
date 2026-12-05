@@ -35,7 +35,9 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
     const rec = (n: Node) => { const els = n instanceof Element ? [...(n.matches('[data-say]') ? [n] : []), ...n.querySelectorAll('[data-say]')] : []; for (const e of els) w.__say.push({ at: performance.now(), kind: e.getAttribute('data-say'), text: e.textContent ?? '' }) }
     const go = () => new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(rec) }).observe(document.documentElement, { childList: true, subtree: true })
     if (document.documentElement) go(); else document.addEventListener('DOMContentLoaded', go)
-    setInterval(() => { if (w.__runAt === null && w.__course?.run?.()) w.__runAt = performance.now() }, 50)
+    // the Repeater line still up 2.5 s into the run, read by a page timer (a CDP read after a screenshot lands seconds late)
+    w.__upLate = undefined
+    setInterval(() => { if (w.__runAt === null && w.__course?.run?.()) { w.__runAt = performance.now(); setTimeout(() => { w.__upLate = [...document.querySelectorAll('[data-say="item"]')].map(e => e.textContent).find(t => /^Repeater/.test(t ?? '')) ?? null }, 2500) } }, 50)
   })
   if (pad) await p.evaluateOnNewDocument(() => {
     const W = window as any
@@ -131,8 +133,8 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   let runShot = false, upLate: string | null = null
   const atRun = async () => {
     runShot = true; await shot('g-repeater-hud.jpg')
-    await poll(() => ev(() => performance.now() - (window as any).__runAt > 2500), 8000)
-    upLate = await ev(() => [...document.querySelectorAll('[data-say="item"]')].map(e => e.textContent).find(t => /^Repeater/.test(t ?? '')) ?? null)
+    await poll(() => ev(() => (window as any).__upLate !== undefined), 8000)
+    upLate = await ev(() => (window as any).__upLate ?? null)
   }
   const home = await poll(async () => { if (!runShot && await ev(() => (window as any).__runAt !== null)) await atRun()
     const v = await ev(() => (window as any).__open?.veyra?.() ?? null); if (v) lastV = v; return !(await ev(() => !!(window as any).__open?.veyra?.())) || (!!v && Math.hypot(v.x - hv.x, v.z - hv.z) < 0.3) }, 240000)
