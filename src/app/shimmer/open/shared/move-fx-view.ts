@@ -23,7 +23,19 @@ export const announceCast = (moveId: string) => {
 
 type Last = { key: string; count: number; base: string; at: string; particles: number }
 type KShape = { key: string; kind: string; radius: number; x: number; y: number; z: number }
-type Held = { key: string; targeting: string; secs: number; x: number; y: number; z: number; t0: number; emits: number; live: boolean }
+type Held = { key: string; targeting: string; secs: number; x: number; y: number; z: number; t0: number; emits: number; live: boolean; pinned?: boolean }
+/** M428: the held LOCATION look now (one at a time), and the combat field's clock when a fight pins it (pinHeld) */
+let heldNow: (Held & { left?: () => number; kick?: () => void }) | null = null
+/** M428 LASTING WALLS: the Wilds' combat layer pins the held look of a just-cast location move to the WALL it placed: the look plays
+ *  at the field's centre (the sim's aim point, not this view's estimate) and lasts as long as the field (`left` = combat seconds left),
+ *  so the look and the effect start, stand and end together even when the combat clock lags the wall clock. */
+export function pinHeld(moveId: string, x: number, y: number, z: number, left: () => number): boolean {
+  const h = heldNow
+  if (!h || !h.live || h.pinned || h.targeting !== 'location' || h.key !== `keeper:${moveId}`) return false
+  h.x = x; h.y = y; h.z = z; h.left = left; h.pinned = true
+  h.kick?.()   // a burst at the wall at once, not at the next re-fire
+  return true
+}
 type W = Window & { __moveFx?: { last: Last | null; fired: number; held?: Held | null; keeperShapes?: number; keeperShape?: KShape | null; shapeLive?: () => { ring: boolean; dome: boolean; puffs: number }; spirit?: { seen: string[]; fired: number; last: Last | null; shapes?: number } } }
 
 export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: THREE.Vector3) => THREE.Vector3) {
@@ -36,21 +48,24 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
     let hold = 0
     const linger = (key: string, e: MoveFxEntry, id: string) => {
       if (hold) { clearInterval(hold); hold = 0 }
+      if (heldNow) { heldNow.live = false; heldNow = null }   // M428: a new cast replaces the held look
       const t = e.targeting, secs = e.areaSecs
       if (!secs || (t !== 'self' && !(t === 'location' && isPlacedKeeper(key)))) return
       const spot = new THREE.Vector3()
       if (t === 'location') { camera.getWorldDirection(fwd); const g = keeperShapeAt(id, camera.position, fwd, camera.position.y - EYE_STAND); spot.set(g.x, g.y + 0.1, g.z) }
-      const h: Held = { key, targeting: t, secs, x: spot.x, y: spot.y, z: spot.z, t0: performance.now(), emits: 0, live: true }
-      const st = w.__moveFx!; st.held = h
+      const h: Held & { left?: () => number; kick?: () => void } = { key, targeting: t, secs, x: spot.x, y: spot.y, z: spot.z, t0: performance.now(), emits: 0, live: true }
+      const st = w.__moveFx!; st.held = h; heldNow = h
       const every = Math.max(150, e.fx.life[1] * 600)   // a fresh burst before the last one has gone
       const fire = () => {
-        const el = (performance.now() - h.t0) / 1000
-        if (el >= secs) { clearInterval(hold); hold = 0; h.live = false; return }
+        const left = h.left ? h.left() : secs - (performance.now() - h.t0) / 1000   // M428: a pinned look runs on its wall's clock
+        if (left <= 0) { clearInterval(hold); hold = 0; h.live = false; return }
         if (t === 'self') { hand(spot); h.x = spot.x; h.y = spot.y; h.z = spot.z }
+        else spot.set(h.x, h.y, h.z)
         // M428: anchored at the placed spot (location) for the whole duration; a burst that would outlive it starts older, so the
         // look fades out with the wall (HELD_FADE_S) instead of hanging on for the preset's life
-        fxPoolFor(scene).emit(e.fx, { x: spot.x, y: spot.y, z: spot.z, scale: e.scale, delay: heldDelay(e.fx.life[1], el, secs) }); h.emits++
+        fxPoolFor(scene).emit(e.fx, { x: spot.x, y: spot.y, z: spot.z, scale: e.scale, delay: heldDelay(e.fx.life[1], secs - left, secs) }); h.emits++
       }
+      h.kick = fire
       fire(); hold = window.setInterval(fire, every)
     }
     const on = (ev: Event) => {
@@ -76,7 +91,7 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
       }
     }
     window.addEventListener(CAST_EVENT, on)
-    return () => { window.removeEventListener(CAST_EVENT, on); if (hold) clearInterval(hold) }
+    return () => { window.removeEventListener(CAST_EVENT, on); if (hold) clearInterval(hold); heldNow = null }
   }, [scene, camera, hand])
 }
 

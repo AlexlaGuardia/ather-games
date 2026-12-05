@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { savedMoveFx } from '../shared/move-fx'   // M407 s4: a held field's dome = the move's saved shape
 import { shapeLayerFor } from '../shared/move-shape'
+import { pinHeld } from '../shared/move-fx-view'   // M428: a lasting wall's look plays at the wall, for as long as it stands
 import type { DomeShape } from '../shared/move-shape-core'
 import * as THREE from 'three'
 import { RANGE_GUNS, type RangeGun } from '../shared/gunplay'
@@ -456,8 +457,13 @@ function FieldDiscs({ c }: { c: React.MutableRefObject<Combat> }) {
   // the field stands on the COMBAT clock (its opacity follows the field's fade; it stops when the field ends). The grey shell above
   // stays: the shape's dome is soft billboard puffs (a cloud), the shell is the see-through edge you walk in and out of.
   const held = useRef<{ id: number; s: DomeShape; base: number } | null>(null)
+  const pinned = useRef(0)   // M428: the last wall field whose look was pinned to it
   useFrame(() => {
     const fs = c.current.fields ?? [], now = c.current.clock ?? 0
+    for (const f of fs) if (f.wall && f.id > pinned.current) {   // M428 LASTING WALL: the cast's held look moves onto the wall and lives on its clock
+      pinned.current = f.id
+      pinHeld(f.moveId, f.x, f.y + 0.1, f.z, () => (c.current.fields ?? []).includes(f) ? f.until - (c.current.clock ?? 0) : 0)
+    }
     let hf: (typeof fs)[number] | undefined
     for (const f of fs) if (f.dome) hf = f
     const h = held.current
