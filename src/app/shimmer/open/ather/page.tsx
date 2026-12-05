@@ -2063,7 +2063,7 @@ function AtherSliceGame() {
   const { castSlot, gate: castGate, gateStep, closeGate, channel: castChannel, castQueue, castHud, surge, impulse, handsCastAt, grapple } = useCasts({ manaRef, vitalsRef, fightHere: () => zoneRef.current === 'wilds', flow: () => flowMult(buffsRef.current), gateHere: () => true, grappleHere: () => true })
   // BETA M440 TIDAL ARMS GRAPPLE (shared/grapple.ts): a bolt that caught no Hollow latches the first solid thing on the aim within
   // reach and the Walker hands the body to the reel (its `reel` slot) until it arrives, is blocked, times out or is let go
-  const reelRun = useRef<GrappleReel | null>(null), reelLog = useRef({ casts: 0, latched: 0, ends: [] as string[], lip: null as number | null, anchor: null as null | { x: number; y: number; z: number; face: boolean } })
+  const reelRun = useRef<GrappleReel | null>(null), reelLog = useRef({ casts: 0, latched: 0, yanks: 0, ends: [] as string[], lip: null as number | null, anchor: null as null | { x: number; y: number; z: number; face: boolean } })
   const grappleReelRef = useRef<((lc: Loco, dt: number, jump: boolean) => boolean) | null>(null)
   grappleReelRef.current = (lc, dt, jump) => {
     const G = grapple.current, W = world
@@ -2114,6 +2114,7 @@ function AtherSliceGame() {
   const onCast = useCallback((sp: CastSpec, hit: CastHit | null) => {
     if (!hit) return
     const n = hit.hit
+    if (sp.grapple && n) reelLog.current.yanks++   // M440 harness count: a bolt that caught a Hollow (it is yanked, combat-casts.ts)
     if (sp.grapple && !n) { grapple.current.req = sp; return }   // M440: no Hollow caught: the line latches what the aim meets (the reel says its own)
     hudSay(sp.archetype === 'restore' ? `${sp.label} · +${sp.heal}` : sp.archetype === 'infusion' ? `${sp.label} · the gun hits harder` : sp.archetype === 'field' || sp.archetype === 'terrain' ? `${sp.label} · set down` : n ? `${sp.label} · ${n} held` : `${sp.label} · nothing caught`, 'item')
   }, [grapple])

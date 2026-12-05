@@ -23,7 +23,7 @@ const launch = () => puppeteer.launch({ protocolTimeout: 600000, executablePath:
 const poll = async (f: () => Promise<boolean>, ms = 60000, every = 400) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(every)) { if (await f().catch(() => false)) return true } return false }
 const CODE = `m440${Math.random().toString(36).slice(2, 8)}`
 type Anchor = { x: number; y: number; z: number; face: boolean; lip: number | null; dist: number }
-type Log = { casts: number; latched: number; ends: string[]; lip: number | null; anchor: { x: number; y: number; z: number; face: boolean } | null; live: boolean }
+type Log = { casts: number; latched: number; yanks: number; ends: string[]; lip: number | null; anchor: { x: number; y: number; z: number; face: boolean } | null; live: boolean }
 
 const brs = [await launch(), await launch()]
 const mp = (p: Page, f: string) => p.evaluate((k: string) => (window as any).__mp?.[k]?.(), f)
@@ -120,12 +120,12 @@ try {
       await a.keyboard.press('KeyQ')
       // the desk's software GL draws a frame every 1-3 s: wait for the cast to resolve (the Hollow moved, or the line was asked for)
       await poll(async () => { const h = ((await a.evaluate(() => (window as any).__fight?.ids?.() ?? [])) as H[]).find(o => o.id === t.h.id), l = await G(a)
-        return (!!h && Math.hypot(h.x - t.h.x, h.z - t.h.z) > 1) || (!!l && l.casts > l0.casts) }, 12000, 250)
+        return !!l && (l.yanks > l0.yanks || l.casts > l0.casts) }, 20000, 250)
       await quiet()
       const after = ((await a.evaluate(() => (window as any).__fight?.ids?.() ?? [])) as H[]).find(h => h.id === t.h.id), f2 = await feet(a), l1 = await G(a)
       const da = after && f2 ? Math.hypot(after.x - f2.x, after.z - f2.z) : Infinity
       console.log(`   hollow ${t.h.id} ${before.toFixed(2)} -> ${da.toFixed(2)} m; log casts ${l0.casts}->${l1?.casts} latched ${l0.latched}->${l1?.latched}`)
-      if (da < before - 2) { hit = true; ok(l1?.latched === l0.latched && !l1?.live && f2 && Math.hypot(f2.x - f.x, f2.z - f.z) < 1, `5. the Hollow was yanked ${(before - da).toFixed(2)} m toward A, and A was not reeled`) }
+      if (l1 && l1.yanks > l0.yanks) { hit = true; ok(da < before - 2 && l1.latched === l0.latched && l1.casts === l0.casts && !!f2 && Math.hypot(f2.x - f.x, f2.z - f.z) < 1, `5. the bolt caught the Hollow: it came ${(before - da).toFixed(2)} m toward A, and A was not reeled (latched ${l0.latched}->${l1.latched})`) }
       else await sleep(4000)
     }
     ok(hit, '5. a Tidal Arms hit on a Hollow yanks it toward A')
@@ -167,7 +167,8 @@ try {
     const an = l1?.anchor
     const hd = an && f1 ? Math.hypot(an.x - f1.x, an.z - f1.z) : Infinity, moved = f0 && f1 ? Math.hypot(f1.x - f0.x, f1.z - f0.z) : 0
     ok(hd < 1.6 && moved > 2, `3. A ends at it: ${hd.toFixed(2)} m from the latch, carried ${moved.toFixed(2)} m`)
-    if (best.a.lip !== null && f1) { await sleep(1000); const f2 = await feet(a)   // standing ON it: above the lip (a rock's top may rise past it), and settled there
+    if (best.a.lip !== null && f1) {   // standing ON it: above the lip (a rock's top may rise past it), and settled there (the desk's walker steps at most 1/20 s a frame: wait out frames, not seconds)
+      let f2 = f1, prev = f1; await poll(async () => { prev = f2; f2 = (await feet(a)) ?? f2; return Math.abs(f2.y - prev.y) < 0.02 && Math.hypot(f2.x - prev.x, f2.z - prev.z) < 0.02 }, 60000, 3000)
       ok(!!f2 && f2.y >= best.a.lip - 0.3 && Math.abs(f2.y - f1.y) < 0.05 && l1?.lip !== null, `3. on the ledge: feet ${f1.y.toFixed(2)} -> ${f2?.y.toFixed(2)} (settled), its lip ${best.a.lip.toFixed(2)}, hop ${l1?.lip?.toFixed(2)}`) }
     else console.log('   (no ledge in reach here: the wall leg only)')
     await a.screenshot({ path: `${shots}/b-landed.jpg`, type: 'jpeg', quality: 85 })
