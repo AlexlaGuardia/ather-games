@@ -3,6 +3,9 @@
 // M427 s4: zoom eases + clamps, AFK runs then stops on input, score = peak after a shrink (death card peak + final).
 // M427 s3 (?probe=1 hooks; a probed run never saves a best): the crested head on you + every rival, the first-node
 // marking after a seed, fps with a giant (length ~1000) serpent, + a desktop shot per sheet skin (?skin=).
+// M427 s5 (desktop): skins unlock by peak 1000/2000/3000 (fresh = default open + 3 locked with lengths; a run past
+// 1000 opens tier 1, it survives reload + is pickable + persists) and the daily streak (1 after a run; seeded
+// yesterday -> 2; seeded 2 days ago -> 1). ONLY=s5 runs just that leg.
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 const out = process.argv[2] ?? '/tmp/m427'; mkdirSync(out, { recursive: true })
@@ -12,6 +15,7 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: '/u
 let fails = 0
 // the exact rules ArcadeCabinet's `@media (hover: hover) and (pointer: fine)` block writes on a real desktop
 const DESKTOP_CSS = `document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = ':root{--ac-reserve:116px;--ac-wscale:2.2;--ac-vwcap:94vw} .ac-deck.ac-has-keys{display:none} .ac-keys{display:flex !important}'; document.head.appendChild(st) })`
+const ONLY_S5 = process.env.ONLY === 's5'
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const fpsProbe = (p: any) => p.evaluate(() => new Promise<{ fps: number; worst: number }>(res => { let n = 0, last = performance.now(), worst = 0; const s = last; const f = () => { const t = performance.now(); worst = Math.max(worst, t - last); last = t; n++; if (t - s < 2000) requestAnimationFrame(f); else res({ fps: Math.round(n / ((t - s) / 1000)), worst: Math.round(worst) }) }; requestAnimationFrame(f) }))
 const hud = (p: any) => p.evaluate(() => { const t = document.body.innerText; return { len: t.match(/length\s*(\d+)/i)?.[1], peak: t.match(/peak\s*(\d+)/i)?.[1], best: t.match(/best\s*(\d+)/i)?.[1], over: /scattered/i.test(t), card: t.match(/peak length\s*(\d+)/i)?.[1], final: t.match(/final\s*(\d+)/i)?.[1] } })
@@ -22,7 +26,7 @@ const layout = (p: any) => p.evaluate(() => {
 })
 const clickText = (p: any, re: string) => p.evaluate((re: string) => { const b = [...document.querySelectorAll('button')].find(x => new RegExp(re, 'i').test(x.textContent ?? '')); (b as HTMLButtonElement | undefined)?.click(); return !!b }, re)
 
-for (const dev of ['desktop', 'phone'] as const) {
+for (const dev of (ONLY_S5 ? [] : ['desktop', 'phone']) as ('desktop' | 'phone')[]) {
   const ctx = await br.createBrowserContext(); const p = await ctx.newPage()
   if (dev === 'desktop') { await p.setViewport({ width: 1280, height: 800 }); await p.evaluateOnNewDocument(DESKTOP_CSS) } // headless chromium answers hover:none/pointer:none (CDP cannot override it), so apply the cabinet's desktop block as a real mouse would
   else await p.emulate({ viewport: { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' })
@@ -172,7 +176,7 @@ for (const dev of ['desktop', 'phone'] as const) {
   await ctx.close()
 }
 // M427 s3: the two sheet skins as data on the one skeleton (desktop, preview param; not unlockable yet)
-for (const skin of ['banded', 'speckled']) {
+for (const skin of ONLY_S5 ? [] : ['banded', 'speckled']) {
   const ctx = await br.createBrowserContext(); const p = await ctx.newPage()
   await p.setViewport({ width: 1280, height: 800 }); await p.evaluateOnNewDocument(DESKTOP_CSS); await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.goto(`${url}/voranyx?probe=1&skin=${skin}`, { waitUntil: 'networkidle2', timeout: 120000 }); await sleep(1200)
@@ -183,6 +187,60 @@ for (const skin of ['banded', 'speckled']) {
   ok(you?.skin === skin && you?.head === 'crested' && you?.marking === 'chevrons', `skin ${skin}: your serpent wears it on the crested skeleton, head keeps the earth chevrons (${JSON.stringify(you)})`)
   await p.screenshot({ path: `${out}/desktop-skin-${skin}.png` })
   await ctx.close()
+}
+// ── M427 s5: skin unlocks by peak length + the daily streak (desktop 1280, fresh profiles) ──────────────────
+{
+  const skins = (p: any) => p.evaluate(() => [...document.querySelectorAll('[data-skin]')].map((b) => ({ id: b.getAttribute('data-skin'), locked: b.getAttribute('data-locked') === '1', on: /bg-\[#37e6ff\]/.test(b.className), text: (b.textContent ?? '').trim() })))
+  const prog = (p: any) => p.evaluate(() => (window as any).__vxProgress?.())
+  const text = (p: any) => p.evaluate(() => document.body.innerText)
+  const page = async (ctx: any) => { const p = await ctx.newPage(); await p.setViewport({ width: 1280, height: 800 }); await p.evaluateOnNewDocument(DESKTOP_CSS); await p.evaluateOnNewDocument('window.__name = (f) => f'); return p }
+  const load = async (p: any) => { await p.goto(`${url}/voranyx?probe=1`, { waitUntil: 'networkidle2', timeout: 120000 }); await sleep(1200) }
+  // one finished run: start, set the length (a probe), end it (head past the ring), wait for the card
+  const run = async (p: any, mass: number) => { await clickText(p, '▶\\s*START'); await sleep(500); if (mass) { await p.evaluate((m: number) => (window as any).__vxMass?.(m), mass); await sleep(600) } await p.evaluate(() => (window as any).__vxKill?.()); await sleep(1800) }
+  const ctx = await br.createBrowserContext(); const p = await page(ctx)
+  const errs: string[] = []; p.on('pageerror', (e: unknown) => errs.push(String(e).slice(0, 200)))
+  await load(p)
+  const S0 = await skins(p); console.log('s5 fresh skins', JSON.stringify(S0))
+  await p.screenshot({ path: `${out}/desktop-s5-a-fresh.png` })
+  const lockedNeeds = S0.filter((s: any) => s.locked).map((s: any) => s.text.match(/\d+/)?.[0])
+  ok(S0.length === 4 && S0[0].id === 'default' && !S0[0].locked && S0[0].on, `s5: fresh profile, default open + picked (${S0.length} skins)`)
+  ok(lockedNeeds.join() === '1000,2000,3000', `s5: fresh profile, 3 locked showing their lengths (${lockedNeeds.join()})`)
+  const P0 = await prog(p)
+  ok(P0?.top === 0 && P0?.streak === 0 && !/streak \d/.test(await text(p)), `s5: fresh profile, top 0, streak 0, no streak line (${JSON.stringify(P0)})`)
+  await run(p, 1200)
+  const T1 = await text(p), P1 = await prog(p); console.log('s5 after 1200 run', JSON.stringify(P1))
+  await p.screenshot({ path: `${out}/desktop-s5-b-unlock-card.png` })
+  ok(P1?.top >= 1200 && /skin unlocked: banded/.test(T1), `s5: a run peaking past 1000 unlocks tier 1 (top ${P1?.top}, card says '${T1.match(/skin unlocked: [^\n]*/)?.[0]}')`)
+  ok(P1?.streak === 1 && /streak 1 day/.test(T1), `s5: streak 1 after a run (store ${P1?.streak}, card '${T1.match(/streak \d+ days?/)?.[0]}')`)
+  await load(p)
+  const S1 = await skins(p); console.log('s5 reload skins', JSON.stringify(S1))
+  ok(S1.find((s: any) => s.id === 'banded')?.locked === false && S1.find((s: any) => s.id === 'speckled')?.locked === true, 's5: after reload banded is open, speckled still locked')
+  ok(/streak 1 day/.test(await text(p)), 's5: the start card shows streak 1 day')
+  await p.evaluate(() => (document.querySelector('[data-skin="banded"]') as HTMLButtonElement)?.click()); await sleep(300)
+  await p.evaluate(() => (document.querySelector('[data-skin="speckled"]') as HTMLButtonElement)?.click()); await sleep(300) // locked: refused
+  ok((await prog(p))?.skin === 'banded', 's5: banded is pickable and a locked pick is refused')
+  await load(p)
+  const S2 = await skins(p), P2 = await prog(p)
+  await p.screenshot({ path: `${out}/desktop-s5-c-picked.png` })
+  ok(P2?.skin === 'banded' && P2?.wearing === 'banded' && S2.find((s: any) => s.id === 'banded')?.on, `s5: the pick persists across reload (${JSON.stringify(P2)})`)
+  await clickText(p, '▶\\s*START'); await sleep(700)
+  const you = (await p.evaluate(() => (window as any).__vxLook?.()))?.drawn?.find((d: any) => d.isPlayer)
+  ok(you?.skin === 'banded', `s5: your serpent wears the picked skin in game (${you?.skin})`)
+  ok(errs.length === 0, `s5: 0 page errors ${JSON.stringify(errs.slice(0, 3))}`)
+  await ctx.close()
+  // seeded streaks: yesterday -> 2, two days ago -> 1 (local dates, computed in the page)
+  for (const [back, n0, want] of [[1, 1, 2], [2, 5, 1]] as const) {
+    const c = await br.createBrowserContext(); const q = await page(c)
+    await load(q)
+    await q.evaluate((back: number, n: number) => { const d = new Date(); d.setDate(d.getDate() - back); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; localStorage.setItem('voranyx.streak', JSON.stringify({ last: k, n })) }, back, n0)
+    await load(q)
+    const before = (await prog(q))?.streak
+    await run(q, 0)
+    const after = await prog(q), T = await text(q)
+    if (want === 2) await q.screenshot({ path: `${out}/desktop-s5-d-streak2.png` })
+    ok(before === (back === 1 ? n0 : 0) && after?.streak === want && new RegExp(`streak ${want} days?`).test(T), `s5: seeded ${back} day(s) ago (n ${n0}) reads ${before} before, ${after?.streak} after a run (want ${want}; ${after?.streakRaw})`)
+    await c.close()
+  }
 }
 await br.close()
 console.log(fails ? `FAILS ${fails}` : 'ALL PASS')

@@ -49,7 +49,7 @@ ok('colour mapping kept (blank until the first node, then the element colour)', 
 ok('the game colours are unchanged', ELEM_COLOR.mana === '#37e6ff' && ELEM_COLOR.storm === '#ffd54a' && ELEM_COLOR.earth === '#54ffae' && ELEM_COLOR.water === '#5d9eff')
 
 console.log('skins are data')
-ok('three skins ship: default + the sheet\'s banded + speckled', Object.keys(SKINS).sort().join() === 'banded,default,speckled')
+ok('four skins ship: default + the sheet\'s banded + speckled + the s5 ringed tier', Object.keys(SKINS).sort().join() === 'banded,default,ringed,speckled')
 ok('unknown / missing skin id falls back to default', skinById('nope').id === DEFAULT_SKIN && skinById(null).id === DEFAULT_SKIN && skinById('__proto__').id === DEFAULT_SKIN)
 const def = SKINS.default as Skin, band = SKINS.banded as Skin, spk = SKINS.speckled as Skin
 ok('default skin = the body in the element colour (today\'s look)', ELEMENTS.every((e) => beadColor(def, ELEM_COLOR[e], 7) === ELEM_COLOR[e]) && accentColor(def, ELEM_COLOR.storm) === ELEM_COLOR.storm)

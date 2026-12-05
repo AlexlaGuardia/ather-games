@@ -43,6 +43,7 @@ import {
 import { sfx } from './lib/sfx'
 import { ELEM_COLOR, BLANK, HOT, SKELETON, SKINS, DEFAULT_SKIN, elementColor, skinById, markingFor, type Marking, type Skin } from './lib/serpent'
 import { drawSerpent } from './lib/serpent-draw'
+import { SKIN_TIERS, loadTop, loadSkin, saveSkin, isUnlocked, recordPeak, loadStreak, recordRunDay } from './lib/progress'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import ArcadeControls from '../_components/ArcadeControls'
@@ -97,6 +98,12 @@ export default function VoranyxPage() {
   const modeRef = useRef(mode); modeRef.current = mode
   const [dailyBest, setDailyBest] = useState(0)
   const [shared, setShared] = useState(false)
+  // M427 s5: skin unlocks by peak length + the daily streak (device store, beside the best)
+  const [top, setTop] = useState(0)
+  const [skinId, setSkinId] = useState<string>(DEFAULT_SKIN)
+  const [streak, setStreak] = useState(0)
+  const [opened, setOpened] = useState<string[]>([])
+  const previewRef = useRef(false) // ?skin= preview: shows that skin, never saves a pick
 
   useNoScroll()
 
@@ -114,6 +121,7 @@ export default function VoranyxPage() {
     overRef.current = false
     setOver(false)
     setShared(false)
+    setOpened([])
     setLen(length(w))
     setPeak(score(w))
   }, [])
@@ -137,7 +145,14 @@ export default function VoranyxPage() {
     setMuted(sfx.isMuted())
     setBest(loadBest())
     setDailyBest(loadDailyBest('voranyx'))
+    setTop(loadTop(localStorage))
+    setStreak(loadStreak(localStorage))
+    if (!previewRef.current) { const id = loadSkin(localStorage); skinRef.current = SKINS[id]; setSkinId(id) }
   }, [boot])
+  const pickSkin = (id: string) => {
+    if (!isUnlocked(id, top) || !saveSkin(localStorage, id as keyof typeof SKINS)) return
+    skinRef.current = skinById(id); setSkinId(id); previewRef.current = false
+  }
 
   // ── render + sim loop ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -172,6 +187,11 @@ export default function VoranyxPage() {
           if (probedRef.current) { /* a probed run never saves */ }
           else if (modeRef.current === 'daily') setDailyBest(saveDailyBest('voranyx', score(w)))
           else setBest(saveBest(score(w)))
+          // every finished run counts toward skins + the streak (cosmetic, this device only)
+          try {
+            const r = recordPeak(localStorage, score(w)); setTop(r.top); setOpened(r.opened)
+            setStreak(recordRunDay(localStorage))
+          } catch { /* storage unavailable */ }
           setLen(length(w)); setPeak(score(w))
           const dead = w
           window.setTimeout(() => { if (worldRef.current === dead) setOver(true) }, OVER_DELAY_MS)
@@ -197,11 +217,13 @@ export default function VoranyxPage() {
     const ro = window as unknown as Record<string, unknown>
     ro.__vxAfk = () => { const w = worldRef.current, a = afkRef.current; return { on: !!a, left: a && w ? AFK_TIME - (w.t - a.t0) : 0 } }
     ro.__vxZoom = () => { const w = worldRef.current, p = w && player(w); const z = zoomRef.current; return { user: z.user, target: z.target, view: viewZoom(p?.mass, z.user) } }
+    // M427 s5: what the device store holds now (top peak, picked skin, streak today) + the skin you wear
+    ro.__vxProgress = () => ({ top: loadTop(localStorage), skin: loadSkin(localStorage), wearing: skinRef.current.id, streak: loadStreak(localStorage), streakRaw: localStorage.getItem('voranyx.streak') })
     ro.__vxScore = () => { const w = worldRef.current, p = w && player(w); return p ? { length: Math.round(p.mass), peak: Math.round(p.peak) } : null }
     // M427 s3: ?skin=<id> previews a skin on your serpent (skins are data; unlocks are a later slice).
     // ?probe=1 arms the prod check's hooks; a probed run never saves a best.
     const q = new URLSearchParams(window.location.search)
-    skinRef.current = skinById(q.get('skin'))
+    if (q.get('skin')) { previewRef.current = true; skinRef.current = skinById(q.get('skin')); setSkinId(skinRef.current.id) }
     if (q.get('probe') === '1') {
       const hook = window as unknown as Record<string, unknown>
       // what the last frame drew: head kind + first-node marking + skin per serpent
@@ -402,6 +424,20 @@ export default function VoranyxPage() {
               ))}
             </div>
             {mode === 'daily' && <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider -mt-1">same silt for everyone today</div>}
+            {/* M427 s5: skins open by peak length; a locked one shows the length it needs */}
+            <div data-vx-skins className="gx-label pointer-events-auto flex items-center gap-1.5 text-[9px]">
+              {SKIN_TIERS.map((t) => {
+                const open = top >= t.need, on = skinId === t.id
+                return (
+                  <button key={t.id} data-skin={t.id} data-locked={open ? '0' : '1'} disabled={!open} onClick={() => pickSkin(t.id)}
+                    title={open ? t.id : `reach length ${t.need}`}
+                    className={`px-2 py-1 rounded-sm border transition-colors ${on ? 'text-[#04040a] bg-[#37e6ff] border-[#37e6ff]' : open ? 'text-[#37e6ff]/70 border-[#37e6ff]/30 hover:text-[#37e6ff]' : 'text-[#7fd8e6]/30 border-[#7fd8e6]/15 cursor-not-allowed'}`}>
+                    {open ? SKINS[t.id].name : `locked · ${t.need}`}
+                  </button>
+                )
+              })}
+            </div>
+            {streak > 0 && <div data-vx-streak className="text-[9px] font-mono text-[#7fd8e6]/55 tracking-wider -mt-1">streak {streak} {streak === 1 ? 'day' : 'days'}</div>}
             <div className="mt-1"><StartButton accent={ATHER} onStart={start} hint="then steer to dive" /></div>
           </div>
         )}
@@ -419,6 +455,8 @@ export default function VoranyxPage() {
                 ? <>daily #{dailyNumber()} · best {dailyBest}{peak >= dailyBest && peak > 0 ? ' ✦ today’s best' : ''}</>
                 : <>best {best}{peak >= best && peak > 0 ? ' ✦ new best' : ''}</>}
             </div>
+            {opened.length > 0 && <div data-vx-opened className="text-[10px] font-mono text-[#f0c860] tracking-wider">skin unlocked: {opened.map((id) => SKINS[id as keyof typeof SKINS].name).join(', ')}</div>}
+            {streak > 0 && <div data-vx-streak className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider -mt-1">streak {streak} {streak === 1 ? 'day' : 'days'}</div>}
             <div className="flex items-center gap-2 mt-1">
               <button onClick={restart} className="gx-label text-[11px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-5 py-2 rounded-[2px]" style={{ boxShadow: '0 0 18px #37e6ff80' }}>dive again →</button>
               {mode === 'daily' && (

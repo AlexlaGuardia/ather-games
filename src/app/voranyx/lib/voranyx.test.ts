@@ -1,4 +1,6 @@
 // VORANYX sim sanity — run with: npx tsx src/app/voranyx/lib/voranyx.test.ts
+import * as P from './progress'
+import { SKINS as SKINS_ } from './serpent'
 import {
   makeWorld,
   player,
@@ -410,6 +412,49 @@ function ok(name: string, cond: boolean) {
   ok(`zoom eases (${mids} in-between frames, monotonic, lands)`, mids >= 6 && mono && Math.abs(z - 1.5) < 0.01)
   ok('a single frame never jumps the whole gap', easeZoom(1, 1.5, 1 / 60) < 1.15)
   ok('view zoom = growth zoom x user zoom', Math.abs(viewZoom(60, 1.3) - zoomFor(60) * 1.3) < 1e-12)
+}
+
+// ── M427 s5: skin unlocks by peak length + the daily streak ──────────────────────────────────────────────────
+{
+  const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v) }, m } }
+  const s = mem()
+  ok('fresh: only the default is open', P.unlockedSkins(P.loadTop(s)).join() === 'default')
+  ok('tiers are 1000 / 2000 / 3000, one skin each', P.SKIN_TIERS.map((t) => t.need).join() === '0,1000,2000,3000' && new Set(P.SKIN_TIERS.map((t) => t.id)).size === 4)
+  ok('every tier names a real skin', P.SKIN_TIERS.every((t) => t.id in SKINS_))
+  let r = P.recordPeak(s, 999)
+  ok('peak 999 opens nothing', r.opened.length === 0 && r.top === 999)
+  r = P.recordPeak(s, 1000)
+  ok('peak 1000 opens tier 1 exactly', r.opened.join() === 'banded' && P.isUnlocked('banded', P.loadTop(s)) && !P.isUnlocked('speckled', P.loadTop(s)))
+  r = P.recordPeak(s, 400)
+  ok('a lower peak never re-locks or re-announces', r.top === 1000 && r.opened.length === 0)
+  r = P.recordPeak(s, 3200)
+  ok('one run past 3000 opens both remaining tiers', r.opened.join() === 'speckled,ringed')
+  const old = mem(); old.setItem('voranyx.best', '2100')
+  ok('an old save\'s best counts toward unlocks', P.unlockedSkins(P.loadTop(old)).join() === 'default,banded,speckled')
+  const k = mem()
+  ok('a locked skin cannot be picked', !P.saveSkin(k, 'banded') && P.loadSkin(k) === 'default')
+  P.recordPeak(k, 1500)
+  ok('an unlocked skin is picked and persists', P.saveSkin(k, 'banded') && P.loadSkin(k) === 'banded')
+  k.setItem('voranyx.skin', 'ringed')
+  ok('a stored pick that is still locked falls back to default', P.loadSkin(k) === 'default')
+  // streak: local calendar days
+  ok('dayGap counts calendar days (across a month end)', P.dayGap('2026-11-30', '2026-12-01') === 1 && P.dayGap('2026-12-03', '2026-12-05') === 2)
+  ok('dayGap is DST-safe (US spring-forward)', P.dayGap('2026-03-07', '2026-03-08') === 1 && P.dayGap('2026-03-08', '2026-03-09') === 1)
+  const st = mem()
+  ok('no runs: streak 0', P.loadStreak(st, '2026-12-05') === 0)
+  ok('first run: streak 1', P.recordRunDay(st, '2026-12-05') === 1)
+  ok('a second run the same day keeps 1', P.recordRunDay(st, '2026-12-05') === 1)
+  ok('a run the next day: 2', P.recordRunDay(st, '2026-12-06') === 2 && P.loadStreak(st, '2026-12-06') === 2)
+  ok('the streak still shows the morning after (not yet played)', P.loadStreak(st, '2026-12-07') === 2)
+  ok('a missed day reads 0 before playing', P.loadStreak(st, '2026-12-08') === 0)
+  ok('and the next run restarts at 1', P.recordRunDay(st, '2026-12-08') === 1)
+  const y = mem(); y.setItem('voranyx.streak', JSON.stringify({ last: '2026-12-04', n: 1 }))
+  ok('seeded yesterday-run -> 2', P.recordRunDay(y, '2026-12-05') === 2)
+  const y2 = mem(); y2.setItem('voranyx.streak', JSON.stringify({ last: '2026-12-03', n: 4 }))
+  ok('seeded 2-days-ago -> 1', P.recordRunDay(y2, '2026-12-05') === 1)
+  const bad = mem(); bad.setItem('voranyx.streak', '{oops')
+  ok('a garbled streak reads 0 and restarts at 1', P.loadStreak(bad, '2026-12-05') === 0 && P.recordRunDay(bad, '2026-12-05') === 1)
+  ok('localDay is the LOCAL date', P.localDay(new Date(2026, 0, 2, 23, 30)) === '2026-01-02')
 }
 
 console.log(`\nVORANYX sim: ${pass} passed, ${fail} failed`)

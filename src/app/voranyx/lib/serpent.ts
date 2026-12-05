@@ -62,10 +62,12 @@ export const SKINS = {
   default: { id: 'default', name: 'default', body: 'element', bandLen: 1, accent: 'element', head: 'element', speckle: null },
   banded: { id: 'banded', name: 'banded', body: ['#2a0f14', '#ff6a2a'], bandLen: 3, accent: '#ff6a2a', head: '#2a0f14', speckle: null },
   speckled: { id: 'speckled', name: 'speckled', body: ['#16224a'], bandLen: 1, accent: '#7aa8ff', head: '#16224a', speckle: { color: '#e8f3ff', every: 3, size: 0.13 } },
+  // M427 s5: the 3000 tier, data only: a dark body with a thin gold ring every 4th bead
+  ringed: { id: 'ringed', name: 'ringed', body: ['#1a1030', '#1a1030', '#1a1030', '#f0c860'], bandLen: 1, accent: '#f0c860', head: '#1a1030', speckle: null },
 } as const satisfies Record<string, Skin>
 export type SkinId = keyof typeof SKINS
 export const DEFAULT_SKIN: SkinId = 'default'
-// not unlockable yet (a later slice: length 1k/2k/3k + daily streaks); a ?skin= preview param only
+// unlocks by peak length live in progress.ts (M427 s5); ?skin= stays a preview param
 export function skinById(id: string | null | undefined): Skin {
   return (id && Object.prototype.hasOwnProperty.call(SKINS, id) ? SKINS[id as SkinId] : SKINS[DEFAULT_SKIN]) as Skin
 }
