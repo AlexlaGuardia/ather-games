@@ -65,8 +65,14 @@ export function fitBoreMouths(R: Pick<Region, 'heightAt' | 'meta'>): MouthFit[] 
  *  sized from exactly these quads (5 m ones), so the stone always covers the hole. */
 export function boreHole(R: Pick<Region, 'meta' | 'tunnelAt' | 'vertex'>, ia: number, ja: number, ib: number, jb: number) {
   const { cell, sizeX, sizeZ } = R.meta
-  const t = R.tunnelAt((ia + ib) / 2 * cell - sizeX / 2, (ja + jb) / 2 * cell - sizeZ / 2)
+  const cx = (ia + ib) / 2 * cell - sizeX / 2, cz = (ja + jb) / 2 * cell - sizeZ / 2
+  const t = R.tunnelAt(cx, cz)
   if (!t) return null
+  // M448 s2 (the blue patch, for real): tunnelAt clamps each inner segment to its end point, so its footprint bulges in a
+  // half-disc PAST the square mouth; a quad centred out there (up to 5.8 m past the east end on v0076) was holed with no portal
+  // or lining in front of it, and the sky showed through. A quad whose centre lies past either mouth is never holed.
+  const q = t.tunnel.pts, past = (a: number[], b: number[]) => (cx - a[0]) * (a[0] - b[0]) + (cz - a[1]) * (a[1] - b[1]) > 0
+  if (q.length >= 2 && (past(q[q.length - 1], q[q.length - 2]) || past(q[0], q[1]))) return null
   const ys = [R.vertex(ia, ja), R.vertex(ib, ja), R.vertex(ia, jb), R.vertex(ib, jb)]
   const hi = Math.max(...ys)
   return hi > t.y + 0.4 && Math.min(...ys) < t.y + TUNNEL_H + 1.5 ? { s: t.s, len: t.len, top: hi - t.y, tunnel: t.tunnel } : null

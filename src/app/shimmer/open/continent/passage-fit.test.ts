@@ -103,6 +103,16 @@ for (const [name, R] of [['export', region(false)], ['v0076 fitted', F]] as cons
   ok(!!m.east && m.east.out - m.east.portal <= 1.5, `${name}: the east portal stands at the outermost hole (hole ${m.east?.out.toFixed(1)}, portal ${m.east?.portal.toFixed(1)}; s / 2.5 put it at ${old.east?.portal.toFixed(1)})`)
   ok(!!m.west && m.west.portal - m.west.out <= 1.5, `${name}: the west portal stands at the outermost hole (hole ${m.west?.out.toFixed(1)}, portal ${m.west?.portal.toFixed(1)})`)
 }
+// the half-disc past the mouths: no holed quad's centre lies past either end of the bore (v0076: 4 did, up to 5.8 m past the east end)
+for (const [name, R] of [['export', region(false)], ['v0076 fitted', F]] as const) {
+  const t = R.meta.network!.tunnels![0], q = t.pts, { cell, sizeX, sizeZ, nx, nz } = R.meta
+  let worst = -Infinity
+  for (let j = 0; j < nz - 1; j++) { const cz = (j + 0.5) * cell - sizeZ / 2; if (Math.abs(cz - q[q.length - 1][1]) > 40 && Math.abs(cz - q[0][1]) > 40) continue
+    for (let i = 0; i < nx - 1; i++) { const cx = (i + 0.5) * cell - sizeX / 2; if (Math.hypot(cx - q[q.length - 1][0], cz - q[q.length - 1][1]) > 40 && Math.hypot(cx - q[0][0], cz - q[0][1]) > 40) continue
+      if (!boreHole(R, i, j, i + 1, j + 1)) continue
+      for (const [a, b] of [[q[q.length - 1], q[q.length - 2]], [q[0], q[1]]]) { const L = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; worst = Math.max(worst, ((cx - a[0]) * (a[0] - b[0]) + (cz - a[1]) * (a[1] - b[1])) / L) } } }
+  ok(worst <= 0, `${name}: no holed quad centred past a mouth (worst ${worst.toFixed(1)} m past)`)
+}
 { const old = mouthsOf(F, true); ok(!!old.east && old.east.out - old.east.portal > 5, `v0076: the old s / 2.5 index left the east portal ${old.east ? (old.east.out - old.east.portal).toFixed(1) : '?'} m inside its outermost hole (the blue patch)`) }
 
 console.log(`passage-fit: ${pass} pass, ${fail} fail`)
