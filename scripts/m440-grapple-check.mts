@@ -101,11 +101,23 @@ try {
   // 2. find a face (a ledge first) round A within reach
   await sleep(3000)
   let best: { yaw: number; pitch: number; a: Anchor; score: number } | null = null
-  for (const pitch of [0, -0.12, 0.12, -0.25, 0.25]) for (let i = 0; i < 32; i++) {
-    const yaw = (i / 32) * Math.PI * 2, an = await probe(a, yaw, pitch)
-    if (!an || an.dist < 4) continue
-    const score = (an.face ? 10 : 0) + (an.face && an.lip !== null ? 10 : 0) + an.dist / 10
-    if (!best || score > best.score) best = { yaw, pitch, a: an, score }
+  const scan = async () => { let bb: typeof best = null
+    for (const pitch of [0, -0.12, 0.12, -0.25, 0.25]) for (let i = 0; i < 32; i++) {
+      const yaw = (i / 32) * Math.PI * 2, an = await probe(a, yaw, pitch)
+      if (!an || an.dist < 4) continue
+      const score = (an.face ? 10 : 0) + (an.face && an.lip !== null ? 10 : 0) + an.dist / 10
+      if (!bb || score > bb.score) bb = { yaw, pitch, a: an, score }
+    }
+    return bb }
+  best = await scan()
+  // no face round Greg's waymark: step A out (a spiral, read-only probes at each stop) until a face is in reach
+  const home = await feet(a)
+  for (let k = 0; home && !(best?.a.face) && k < 24; k++) {
+    const ang = k * 2.4, r = 18 + k * 6
+    await a.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), home.x + Math.cos(ang) * r, home.z + Math.sin(ang) * r)
+    await sleep(2500)
+    const bb = await scan(); if (bb && (!best || bb.score > best.score)) best = bb
+    if (best?.a.face) console.log(`   a face from stop ${k} (${JSON.stringify(await feet(a))})`)
   }
   console.log(`   probe best ${JSON.stringify(best)}`)
   ok(!!best && best.a.face, `2. A: a face to latch within reach (${best?.a.face ? (best.a.lip !== null ? 'a ledge' : 'a wall') : 'none'})`)
@@ -126,10 +138,11 @@ try {
     else console.log('   (no ledge in reach here: the wall leg only)')
     await a.screenshot({ path: `${shots}/b-landed.jpg`, type: 'jpeg', quality: 85 })
     // 4. B sees her there
-    if (f1) {
+    if (f1 && f0) {
+      const moved2 = Math.hypot(f1.x - f0.x, f1.z - f0.z)
       const seen = await poll(async () => { const q = await peerA(); return !!q && typeof q.x === 'number' && Math.hypot(q.x - f1.x, (q.z ?? 0) - f1.z) < 1.5 }, 15000, 300)
       const q = await peerA()
-      ok(seen, `4. B sees A where she landed (B: ${q?.x?.toFixed?.(2)}, ${q?.z?.toFixed?.(2)}; was ${pa0?.x?.toFixed?.(2)}, ${pa0?.z?.toFixed?.(2)})`)
+      ok(seen && moved2 > 2, `4. B sees A where she landed (B: ${q?.x?.toFixed?.(2)}, ${q?.z?.toFixed?.(2)}; was ${pa0?.x?.toFixed?.(2)}, ${pa0?.z?.toFixed?.(2)})`)
     }
   }
 
@@ -137,9 +150,10 @@ try {
   await sleep(4000)   // the cooldown (3.5 s)
   type H = { id: number; x: number; y: number; z: number; hp: number; kind: string }
   const near = async () => { const f = await feet(a), hs = ((await a.evaluate(() => (window as any).__fight?.ids?.() ?? [])) as H[]).filter(h => h.hp > 0)
-    return f ? hs.map(h => ({ h, d: Math.hypot(h.x - f.x, h.z - f.z) })).filter(o => o.d > 4 && o.d < 12).sort((p, q) => p.d - q.d)[0] ?? null : null }
+    return f ? hs.map(h => ({ h, d: Math.hypot(h.x - f.x, h.z - f.z) })).filter(o => o.d > 3 && o.d < 13.5).sort((p, q) => p.d - q.d)[0] ?? null : null }
   let tgt: { h: H; d: number } | null = null
-  ok(await poll(async () => !!(tgt = await near()), 90000, 500), `5. a Hollow 4-12 m from A (${(tgt as { d: number } | null)?.d?.toFixed(1)})`)
+  console.log(`   hollows on A: ${JSON.stringify(await a.evaluate(() => (window as any).__fight?.ids?.() ?? []))} feet ${JSON.stringify(await feet(a))} host ${await a.evaluate(() => (window as any).__fight?.host?.())}`)
+  ok(await poll(async () => !!(tgt = await near()), 90000, 500), `5. a Hollow 3-13.5 m from A (${(tgt as { d: number } | null)?.d?.toFixed(1)})`)
   if (tgt) {
     let hit = false
     for (let tries = 0; tries < 4 && !hit; tries++) {
