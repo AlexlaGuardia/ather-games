@@ -89,7 +89,9 @@ try {
   const g1 = await G('gates') as { id: string; open: boolean }[]
   ok(!!g1.find(g => g.id === 's1-9')?.open, `c. once s1-9 is cleared its gate is open (${g1.filter(g => g.open).map(g => g.id).join()})`)
   await openMap()
-  const c9 = await stopBtn('s1-9'); ok(!!c9, 'c. s1-9 gate now a stop on the map')
+  const c9 = await stopBtn('s1-9')
+  const diag = c9 ? '' : ` (${JSON.stringify(await p.evaluate(() => ({ map: !!document.querySelector('[data-panel="fold-map"]'), stops: [...document.querySelectorAll('[data-panel="fold-map"] [data-gate-stop],[data-panel="fold-map"] [data-gate-pin]')].map(e => `${e.tagName}:${(e as HTMLElement).dataset.gateStop ?? (e as HTMLElement).dataset.gatePin}:${(e as HTMLElement).dataset.gateOpen}`), zone: (window as any).__ather?.zone?.() })))})`
+  ok(!!c9, `c. s1-9 gate now a stop on the map${diag}`)
   await c9?.click()
   ok(await arrived(w9), `c. travelled to s1-9's gate (${JSON.stringify(await at())} want ${w9.x.toFixed(1)},${w9.z.toFixed(1)})`)
   await sleep(4000); await p.screenshot({ path: `${out}/c-opened-gate-s1-9.png` })
