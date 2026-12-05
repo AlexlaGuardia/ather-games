@@ -21,6 +21,7 @@ import { DIGGER_LABEL, DIGGER_TRADE } from '../src/app/shimmer/open/ather/digger
 import { ASK } from '../src/app/shimmer/open/ather/folk-talk'
 import { INV_KEY } from '../src/app/shimmer/open/shared/inventory'
 import { fillKeeper } from '../src/app/shimmer/open/ather/folk-memory'
+import { stallSpot } from '../src/app/shimmer/open/ather/burrfolk'
 import type { Network } from '../src/app/shimmer/open/ather/network'
 import { wildsAt } from './lib/wilds-tp.mts'
 
@@ -90,6 +91,7 @@ const talk = async (leg: string, at?: string) => {   // at: aim at this Moglin's
   const mem = await p.evaluate(() => (window as any).__folkMemory ?? null) as { sid: string; n: number; name: string } | null
   const line = await bubble()
   console.log(`  [${leg}] on ${f?.name} · memory ${JSON.stringify(mem)} · "${line}"`)
+  if (!f) console.log(`  [${leg}] DIAG aimed ${JSON.stringify(s0)} · stall(node) ${JSON.stringify(stallSpot(st))} · ${JSON.stringify(await p.evaluate((id: string) => { const f = (window as any).__folk, a = (window as any).__ather; return { keeper: f?.keeper?.(), drawn: f?.drawn?.()?.[id] ?? null, stalls: f?.stalls?.(), zone: a?.zone?.(), near: a?.near?.() ?? null, village: Object.keys(localStorage).filter(k => /village/.test(k)).map(k => k + '=' + localStorage.getItem(k)!.slice(0, 200)) } }, s0.id))}`)
   ok(up && !!f, `${leg}: E opens a talk with a Moglin of ${st.name}`)
   return { line, mem, f }
 }
