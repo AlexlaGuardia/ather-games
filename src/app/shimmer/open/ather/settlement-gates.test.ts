@@ -32,8 +32,8 @@ ok(dRing(-300, 300) < R.r && dRing(BRIGHTSTEAD_CROSS.x, BRIGHTSTEAD_CROSS.z) > R
 ok(b && (b.ox * (BRIGHTSTEAD_CROSS.x - b.x) + b.oz * (BRIGHTSTEAD_CROSS.z - b.z)) > 0, "Brightstead's way out faces the old crossroads")
 ok(b && (b.ox * (BRIGHTSTEAD_AT.x - b.x) + b.oz * (BRIGHTSTEAD_AT.z - b.z)) < 0, "and away from the plaza")
 
-// 1b. M438 s1: Alex's paint (ather2 v0002 gpaint, Paths layer) IS Brightstead: the plaza, the tower's square, the gate and the ring
-const gp = (JSON.parse(readFileSync(join(process.cwd(), 'src/app/shimmer/world/builder/ather2/v0002.json'), 'utf8')) as { gpaint: Record<string, number> }).gpaint
+// 1b. M438 s1: Alex's paint (the LIVE ather2 layer's gpaint, Paths layer; painted in v0002) IS Brightstead: the plaza, the tower's square, the gate and the ring
+const gp = (JSON.parse(readFileSync(join(process.cwd(), 'src/app/shimmer/world/ather2-edits.json'), 'utf8')) as { gpaint: Record<string, number> }).gpaint
 const painted = (x: number, z: number) => pathOf(gp[`${Math.floor(x / GP_CELL)}_${Math.floor(z / GP_CELL)}`]) > 0
 let sq = 0, sqN = 0
 for (let dz = -30; dz <= 30; dz += 3) for (let dx = -30; dx <= 30; dx += 3) if (Math.hypot(dx, dz) <= 30) { sqN++; if (painted(BRIGHTSTEAD_AT.x + dx, BRIGHTSTEAD_AT.z + dz)) sq++ }
