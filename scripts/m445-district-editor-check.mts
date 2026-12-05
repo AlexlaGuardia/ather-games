@@ -85,7 +85,6 @@ try {
   }
   await o.screenshot({ path: `${out}/a-districts-tool.png` }).catch(() => {})
   ok(!posts.includes('publish') && !posts.includes('rollback'), `5. nothing published (POSTs answered in-page: ${posts.join(',') || 'none'})`)
-  await o.setRequestInterception(false)
   const h1 = hashes(await store())
   ok(JSON.stringify(h1) === JSON.stringify(h0), `5. the REAL store did not move (${JSON.stringify(h1)})`)
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
