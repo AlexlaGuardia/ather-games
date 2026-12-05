@@ -76,6 +76,7 @@ try {
   const la = await list(a)
   ok(la.length === 1 && la[0].wearer === idB && la[0].caster === idA && (await worn(a)) === null, `2. A's list: one bubble, on B; A wears none (${JSON.stringify(la)})`)
   const w0 = (await worn(b))!
+  await b.bringToFront(); await sleep(1500)   // the wearer tells the room on ITS next frame; a background tab's frames nearly stop (run 3: A never heard)
   // 3 a blow inside the bubble
   const r3 = await blow(b, 12)
   ok(!!r3 && r3.hp === r3.hp0 && r3.bubble !== null && r3.bubble > 0 && r3.bubble < w0.hp, `3. a 12 blow (the frame's defence applies first, combat.ts blowCost): health ${r3?.hp0} -> ${r3?.hp}, bubble ${w0.hp} -> ${r3?.bubble}`)
@@ -85,6 +86,7 @@ try {
   ok(await poll(async () => (await worn(b)) === null, 5000, 150), '4. B wears none')
   ok(await poll(async () => (await list(a)).length === 0, 8000, 200), `4. A heard the break: gone on A (${JSON.stringify(await list(a))})`)
   // 5 nobody under the aim: herself
+  await a.bringToFront(); await sleep(1000)
   await tp(a, me.x, me.z, Math.PI / 2)   // facing -x, away from B
   ok(await poll(async () => (await aim(a)) === idA, 15000, 300), `5. nobody under A's crosshair (aim pick ${await aim(a)})`)
   await sleep(Math.max(0, COOL - (Date.now() - castAt)))
@@ -108,7 +110,7 @@ try {
   ok(Math.abs(h0.left - HUSH_SECS) <= 0.6, `7. it stands the bench cloud's ${HUSH_SECS} s (left at first read ${h0.left}), not cast.ts 6 s`)
   // the cloud's clock is the fight's (c.clock, frame-stepped): wait until 6.5 s of IT have passed, then it must still stand
   let h1: { left: number } | undefined, gone = false
-  await poll(async () => { h1 = ((await b.evaluate(() => (window as any).__fight.hides())) as { moveId: string; left: number }[]).find(h => h.moveId === 'hush'); if (!h1) { gone = true; return true } return h0.left - h1.left >= 6.5 }, 90000, 250)
+  await poll(async () => { h1 = ((await b.evaluate(() => (window as any).__fight.hides())) as { moveId: string; left: number }[]).find(h => h.moveId === 'hush'); if (!h1) { gone = true; return true } return h0.left - h1.left >= 6.5 }, 360000, 500)   // the fight clock is frame-stepped: run 3 saw 2.4 s of it in 90 s on this box
   ok(!gone && !!h1 && h0.left - h1.left >= 6.5 && h1.left > 0, `7. still standing ${h1 ? (h0.left - h1.left).toFixed(1) : '?'} s on (past the old 6 s): left ${h1?.left}`)
   await b.screenshot({ path: `${out}/c-hush-cloud.png` })
   ok(errs.length === 0, `9. page errors: ${errs.length} ${errs.join(' | ')}`)
