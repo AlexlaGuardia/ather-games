@@ -49,7 +49,10 @@
   "dur": 4,
   "sound": "",
   "targeting": "location",
-  "areaSecs": 10
+  "areaSecs": 10,
+  "wallShape": "line",
+  "lineLen": 9,
+  "lineWidth": 1.8
  },
  "keeper:flame-infusion": {
   "status": "tuned",

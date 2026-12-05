@@ -68,6 +68,8 @@ try {
     const orig = await P.evaluate(async (m: string) => (await (await fetch('/shimmer/save-moves', { cache: 'no-store' })).json()).moves?.[m] ?? null, MOVE) as Record<string, unknown> | null
     await tap(`[data-move="${MOVE}"]`); await sleep(800)
     await tap('[data-targeting="location"]'); await sleep(300); await tap('[data-shape-pick="line"]'); await sleep(300)
+    // a slider set to the value it already shows fires no change (React), so step off it first: the saved entry carries both numbers
+    await setInput('[data-knob="lineLen"]', String(LEN + 1)); await setInput('[data-knob="lineWidth"]', String(WID + 0.5)); await sleep(300)
     await setInput('[data-knob="lineLen"]', String(LEN)); await setInput('[data-knob="lineWidth"]', String(WID)); await sleep(500)
     await tap('[data-act="save"]')
     ok(await waitFor(() => P.evaluate(() => (document.querySelector('[data-msg]')?.textContent ?? '').startsWith('saved keeper:firewall')), 20000), `5. saved ${MOVE}`)
