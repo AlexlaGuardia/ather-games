@@ -31,19 +31,37 @@ import { isGleaner, gleanerMem, afterBuy, gleanerLeave } from './gleaner'
 import { gardenKey } from '@/lib/keeper-local'
 import { saveOwner } from '@/lib/save-slot'
 import { readRoster, keeperName } from '@/lib/keeper-roster'
-import { FOLK_MEMORY_KEY, ANON_KEEPER, parseMemory, noteVisit, spokenName, rememberLine } from './folk-memory'
+import { FOLK_MEMORY_KEY, ANON_KEEPER, parseMemory, noteVisit, spokenName, rememberLine, hasMet, withMet } from './folk-memory'
+import { isGlade } from './moonwell-glade'
+import { moglinNameKey, moglinLine, type MoglinNameKey } from './moglin-name-lines'
+
+/** M436: what the named lines said this page (checks read window.__moglinSaid). */
+function noteSaid(key: MoglinNameKey, line: string) {
+  const w = window as unknown as { __moglinSaid?: { key: MoglinNameKey; line: string; at: number }[] }
+  ;(w.__moglinSaid ??= []).push({ key, line, at: Date.now() }); if (w.__moglinSaid.length > 40) w.__moglinSaid.shift()
+}
+/** M436: the named line for a hello: met = this keeper talked to this Moglin before (garden folk memory `m`). Marks it met. */
+function namedNow(keeper: string, name: string, folkId: string, rep: number, remembered: boolean): { key: MoglinNameKey; line: string } | null {
+  let met = false
+  try {
+    const m = parseMemory(localStorage.getItem(gardenKey(FOLK_MEMORY_KEY))); met = hasMet(m, keeper, folkId)
+    if (!met) localStorage.setItem(gardenKey(FOLK_MEMORY_KEY), JSON.stringify(withMet(m, keeper, folkId)))
+  } catch { /* private window: never met */ }
+  const key = moglinNameKey(folkId, rep, met, remembered)
+  return key ? { key, line: moglinLine(key, name) } : null
+}
 
 // M158: visits already counted on this page (a reload = a new visit). Module scope: one per page, like folk-talk.ts's `heard`.
 const visitsSeen = new Set<string>()
 /** M158: count this keeper's visit to `sid` (garden key, reload-safe) and say who they are + which visit this is. */
-function visitNow(sid: string): { n: number; prevLast: number | null; name: string; at: number } {
+function visitNow(sid: string): { n: number; prevLast: number | null; name: string; at: number; keeper: string } {
   const owner = saveOwner(), r = readRoster(owner), keeper = r && !r.pending ? r.active : ANON_KEEPER
   const name = spokenName(r && !r.pending ? keeperName(r.active, owner) : null), at = Date.now()
   try {
     const v = noteVisit(parseMemory(localStorage.getItem(gardenKey(FOLK_MEMORY_KEY))), sid, keeper, at, visitsSeen)
     if (v.counted) localStorage.setItem(gardenKey(FOLK_MEMORY_KEY), JSON.stringify(v.mem))
-    return { n: v.n, prevLast: v.prevLast, name, at }
-  } catch { return { n: 1, prevLast: null, name, at } }   // private window: nobody remembers
+    return { n: v.n, prevLast: v.prevLast, name, at, keeper }
+  } catch { return { n: 1, prevLast: null, name, at, keeper } }   // private window: nobody remembers
 }
 
 export function useFolkTalk(s: Settlement | null, ground: (x: number, z: number) => number, onClose: () => void, /** M128: its settlement is infected, trade stopped */ stopped = false, /** M128 s2: what the infections have folk say, and who got away to here (null = off) */ infect: InfectTalk | null = null) {
@@ -61,8 +79,15 @@ export function useFolkTalk(s: Settlement | null, ground: (x: number, z: number)
   const folk = useMemo(() => s ? folkOf(s, SEASON) : [], [s])
   const tick = stockTick(Date.now())   // M112 s3: the camp's graded pick turns over on the stock tick (one game day)
   const burr = useMemo(() => s ? burrfolkOf(s, SEASON, folk, tick * STOCK_TICK_MS) : null, [s, folk, tick])   // M112: the settlement's stall (never one of folk)
+  // M436: each hello's named line, fixed once (keyed settlement|Moglin|rep), so marking the Moglin met cannot flip it to `return`
+  const namedRef = useRef(new Map<string, { key: MoglinNameKey; line: string } | null>())
+  // M436: who the open talk is with (a settlement Moglin at home), for the leave line when it closes
+  const leaveRef = useRef<{ who: string; name: string } | null>(null)
   useEffect(() => {   // a new conversation: re-read the garden, start with the first Moglin still at home
+    const was = leaveRef.current; leaveRef.current = null
+    if (was) { const l = moglinLine('leave', was.name); hudSay(`${was.who}: ${l}`, 'info', 4); noteSaid('leave', l) }   // M436: the talk closed
     if (!s) { setSt(null); return }
+    namedRef.current.clear()
     const v = loadVillage(), t = loadTrust(); setVillage(v); setTrust(t)
     const vis = visitNow(s.id); setVisit(vis)   // M158
     ;(window as unknown as { __folkMemory?: unknown }).__folkMemory = { sid: s.id, ...vis }   // checks read the visit
@@ -96,7 +121,13 @@ export function useFolkTalk(s: Settlement | null, ground: (x: number, z: number)
       return true
     }
     const n = folkTalk({ folk, home, trust, have: id => countOf(invRef.current, id), room, homeName: s.name, yarrow: { canTeach, hasCatch }, burr, burrNew, stopped, infect: say, refugee,
-      greet: f => visit ? rememberLine(f.id, visit.n, visit.prevLast, visit.at, visit.name) : null }, st, {
+      greet: f => visit ? rememberLine(f.id, visit.n, visit.prevLast, visit.at, visit.name) : null,
+      named: (f, rep, remembered) => {   // M436
+        if (!visit) return null
+        const k = `${s.id}|${f.id}|${rep}`
+        if (!namedRef.current.has(k)) { const r = namedNow(visit.keeper, visit.name, f.id, rep, remembered); namedRef.current.set(k, r); if (r) noteSaid(r.key, r.line) }
+        return namedRef.current.get(k)?.line ?? null
+      } }, st, {
       go: setSt,
       bye: () => {   // M112: signed leave bark (Gleaner: the camp bark, once the camp is told)
         if (burr && st.fid === burr.id) { const l = isGleaner(burr.id) ? gleanerLeave(gleanerMem) : BURRFOLK_BARKS.leave; if (l) hudSay(`${burr.name}: ${l}`, 'info', 4) }
@@ -113,12 +144,14 @@ export function useFolkTalk(s: Settlement | null, ground: (x: number, z: number)
         const left = wantsLeft(f, trust).find(w => w.id === id)?.n ?? 0, k = Math.min(left, n, countOf(getInv(), id)); if (k <= 0) return
         const next = take(getInv(), id, k); if (!next) return
         const r = bring(trust, f, id, k); setInv(next); saveTrust(r.trust); setTrust(r.trust)
+        if (visit && !isGlade(f.home)) { const l = moglinLine('thanks', visit.name); hudSay(`${f.name}: ${l}`, 'info', 4); noteSaid('thanks', l) }   // M436: a favour
         setSt({ fid: f.id, screen: 'needs' })
       },
-      trade: () => { if (stopped) return   // M108 s3: the Digger's barter (refused = nothing changes, a line says why)
+      trade: f => { if (stopped) return   // M108 s3: the Digger's barter (refused = nothing changes, a line says why)
         const r = diggerTrade(getInv())
         if (!r.ok) { hudSay(r.why === 'short' ? DIGGER_LABEL.short : DIGGER_LABEL.full, 'info', 4); return }
         setInv(r.inv); hudSay(DIGGER_LABEL.done, 'item', 4)
+        if (visit && !isGlade(f.home)) { const l = moglinLine('thanks', visit.name); hudSay(`${f.name}: ${l}`, 'info', 4); noteSaid('thanks', l) }   // M436: a trade
       },
       recruit: f => {
         const v = recruit(village, f, trust, plotStage(currentWorks()), Date.now(), s.name); if (!v) return
@@ -155,6 +188,9 @@ export function useFolkTalk(s: Settlement | null, ground: (x: number, z: number)
   const at = s ? (spot && home ? { x: spot.x, z: spot.z, y: ground(spot.x, spot.z) } : { x: s.x, z: s.z, y: ground(s.x, s.z) }) : null
   const head = spot && home ? MOGLIN_HEIGHT : 1.3
   const onId = node && spot && home ? spot.id : null
+  // M436: a settlement Moglin at home (not the stall, not a refugee, not one just recruited) says the leave line when the talk closes
+  // (set only while a settlement is open: the render that closes the talk must not clear it before the [s] effect reads it)
+  if (s) leaveRef.current = node && f && home && !ref && !atBurr && visit && !isGlade(f.home) ? { who: f.name, name: visit.name } : null
   useEffect(() => {   // checks read who the talk is on and where the camera aims (folk-check)
     (window as unknown as { __folkTalk?: unknown }).__folkTalk = { on: onId, at: at && node ? { x: at.x, z: at.z } : null }
   }, [onId, node, at?.x, at?.z])   // eslint-disable-line react-hooks/exhaustive-deps

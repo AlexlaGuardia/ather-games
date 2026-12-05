@@ -15,6 +15,7 @@ import { nearestSpot } from '../src/app/shimmer/open/ather/folk-spots'
 import { builtFolkSpots } from '../src/app/shimmer/open/ather/settlement-lots'
 import { REMEMBER } from '../src/app/shimmer/open/ather/folk-memory-lines'
 import { fillKeeper } from '../src/app/shimmer/open/ather/folk-memory'
+import { GREETS, moglinLine } from '../src/app/shimmer/open/ather/moglin-name-lines'
 import type { Network } from '../src/app/shimmer/open/ather/network'
 import { wildsAt } from './lib/wilds-tp.mts'
 
@@ -95,7 +96,8 @@ await p.evaluate((o: string) => localStorage.setItem(`u:${o}:open.keeper.name.v1
 // 1. first visit: nobody remembers you yet
 const v1 = await talk('visit 1')
 ok(v1.mem?.sid === st.id && v1.mem?.n === 1 && v1.mem?.name === 'Wren', `visit 1 counted for Wren (${JSON.stringify(v1.mem)})`)
-ok(!!v1.f && v1.line === v1.f.dream && !v1.line.includes('Wren'), 'visit 1: the dream alone, no name')
+// M436 (12-05) moved this assert: a first visit now opens with a signed NAMED greeting (greet1/greet2/sit), never M158's remembered one
+ok(!!v1.f && GREETS.some(k => v1.line === `${moglinLine(k, 'Wren')} ${v1.f!.dream}`) && !again('Wren').some(g => v1.line.startsWith(g)), `visit 1: a named greeting + the dream, no remembered greeting ("${v1.line}")`)
 const stored = await p.evaluate((o: string) => localStorage.getItem(`u:${o}:open.folkMemory.v1`), owner)
 ok(!!stored && stored.includes(st.id) && stored.includes(r0!.r.active) && !stored.includes('Wren'), `the garden key holds the visit by keeper id, no name (${stored})`)
 

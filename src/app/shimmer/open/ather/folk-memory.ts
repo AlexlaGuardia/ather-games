@@ -15,7 +15,8 @@ import { REMEMBER, type RememberSlot } from './folk-memory-lines'
 
 export const FOLK_MEMORY_KEY = 'open.folkMemory.v1'
 export interface Visit { n: number; last: number }
-export interface FolkMemory { v: 1; s: Record<string, Record<string, Visit>> }   // settlement id -> keeper id -> visits
+export interface FolkMemory { v: 1; s: Record<string, Record<string, Visit>>   // settlement id -> keeper id -> visits
+  /** M436: keeper id -> the Moglin (folk) ids this keeper has talked to, oldest first (who a Moglin has MET) */ m?: Record<string, string[]> }
 export const freshMemory = (): FolkMemory => ({ v: 1, s: {} })
 
 /** A new visit if this keeper's last one here is at least this old (a long play session that comes back later). */
@@ -40,7 +41,11 @@ export function parseMemory(raw: string | null): FolkMemory {
         if (v && Number.isFinite(v.n) && v.n > 0 && Number.isFinite(v.last)) (s[sid] ??= {})[kid] = { n: Math.floor(v.n), last: v.last }
       }
     }
-    return { v: 1, s }
+    const met: Record<string, string[]> = {}
+    if (m.m && typeof m.m === 'object') for (const [kid, ids] of Object.entries(m.m as Record<string, unknown>)) {
+      if (Array.isArray(ids)) { const ok = ids.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length < 120); if (ok.length) met[kid] = ok.slice(-MET_CAP) }
+    }
+    return Object.keys(met).length ? { v: 1, s, m: met } : { v: 1, s }
   } catch { return freshMemory() }
 }
 
@@ -53,7 +58,17 @@ export function noteVisit(m: FolkMemory, sid: string, keeper: string, now: numbe
   seen.add(tag)
   if (!counted) return { mem: m, n: old.n, prevLast: old.n > 1 ? old.last : null, counted }
   const n = (old?.n ?? 0) + 1
-  return { mem: { v: 1, s: { ...m.s, [sid]: { ...m.s[sid], [keeper]: { n, last: now } } } }, n, prevLast: old?.last ?? null, counted }
+  return { mem: { ...m, v: 1, s: { ...m.s, [sid]: { ...m.s[sid], [keeper]: { n, last: now } } } }, n, prevLast: old?.last ?? null, counted }
+}
+
+/** M436: the most Moglin ids kept per keeper (oldest dropped). */
+export const MET_CAP = 400
+/** M436: has this keeper talked to this Moglin before? */
+export const hasMet = (m: FolkMemory, keeper: string, folkId: string) => !!m.m?.[keeper]?.includes(folkId)
+/** M436: the record with this Moglin met by this keeper (the same object when it already was). */
+export function withMet(m: FolkMemory, keeper: string, folkId: string): FolkMemory {
+  if (hasMet(m, keeper, folkId)) return m
+  return { ...m, m: { ...m.m, [keeper]: [...(m.m?.[keeper] ?? []), folkId].slice(-MET_CAP) } }
 }
 
 // A short list of words no Moglin will say back (build list, not canon). Three tests, all on the lower-cased name:
