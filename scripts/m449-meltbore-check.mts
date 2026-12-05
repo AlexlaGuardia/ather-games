@@ -92,9 +92,19 @@ try {
     t = (await hollows(a)).find(h => h.id === t!.id) ?? t
     await aimAtPt(a, t.x, t.kind === 'floater' ? t.y : t.y + 1.05, t.z)
     const s0 = (await sticks(a))!
-    ok(await castQ(a), '2. A: Q loosed a Meltbore bolt (__fight.bolts launched)')
-    ok(await poll(async () => ((await sticks(a))?.live ?? []).some(s => s.on.kind === 'hollow' && s.on.id === t!.id), 60000, 100), `2. it STUCK on the held Hollow #${t.id}`)
-    const st = (await sticks(a))!.live.find(s => s.on.kind === 'hollow')!
+    // up to 3 casts (a bolt that lands short on a rise in the ground is a miss, said and re-aimed): the leg is about what a STUCK bolt does
+    let stuckOn = false, loosed = false
+    for (let k = 0; k < 3 && !stuckOn; k++) {
+      t = (await hollows(a)).find(h => h.id === t!.id) ?? t
+      await aimAtPt(a, t.x, t.kind === 'floater' ? t.y : t.y + 1.05 + 0.3 * k, t.z)
+      loosed = (await castQ(a)) || loosed
+      stuckOn = await poll(async () => ((await sticks(a))?.live ?? []).some(s => s.on.kind === 'hollow' && s.on.id === t!.id), 20000, 100)
+      if (!stuckOn) console.log(`   cast ${k + 1} missed: landed ${JSON.stringify((await a.evaluate(() => (window as any).__fight.bolts().log)).slice(-1))} · Hollow ${JSON.stringify(t)} · eye ${JSON.stringify(await eyeOf(a))}`)
+    }
+    ok(loosed, '2. A: Q loosed a Meltbore bolt (__fight.bolts launched)')
+    ok(stuckOn, `2. it STUCK on the held Hollow #${t.id}`)
+    const st = (await sticks(a))!.live.find(s => s.on.kind === 'hollow')
+    if (!st) throw new Error('no stick on the Hollow')
     const hp1 = (await hollows(a)).find(h => h.id === t!.id)?.hp ?? 0
     await sleep(700); await a.screenshot({ path: `${shots}/a-stuck-burning.jpg`, type: 'jpeg', quality: 85 })
     ok(await poll(async () => { const s = await sticks(a); return !!s && (s.live.find(x => x.id === st.id)?.paid ?? 0) > 0 }, 60000, 200), '2. it burns while stuck (paid > 0)')
