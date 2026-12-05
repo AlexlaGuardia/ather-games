@@ -34,7 +34,7 @@ try {
   ok(await p.evaluate(() => fetch('/api/owner', { cache: 'no-store' }).then(r => r.json()).then(d => !!d.owner)), '0. the OWNER')
   await p.evaluateOnNewDocument((s: any) => {
     const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true
-    ;(window as any).__pings = []; window.addEventListener('ather-infection', e => (window as any).__pings.push((e as CustomEvent).detail))
+    ;(window as any).__m396ev = []; window.addEventListener('ather-infection', e => (window as any).__m396ev.push((e as CustomEvent).detail))
     if (sessionStorage.getItem('m396i')) return; sessionStorage.setItem('m396i', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     localStorage.setItem('ather.garden.v1', JSON.stringify({ owned: s.owned, grey: 50, pages: 10, layout: s.layout }))
@@ -43,7 +43,7 @@ try {
   }, { owned: [...STARTING_SQUARES], layout: LAYOUT, save: SEED })
   const G = (f: string, ...a: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), f, a) as Promise<any>
   const I = (f: string, ...a: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__infect?.[f]?.(...a), f, a) as Promise<any>
-  const pings = () => p.evaluate(() => (window as any).__pings) as Promise<any[]>
+  const pings = () => p.evaluate(() => (window as any).__m396ev) as Promise<any[]>
   const goto = async (x: number, z: number, near = 120) => poll(async () => { const s = await G('state'); if ((await G('zone')) === 'wilds' && s && Math.hypot((s.x ?? s.px) - x, (s.z ?? s.pz) - z) < near) return true; await G('wmGoto', x, z); await sleep(5000); return false }, 180000)
   await p.goto(`${url}/shimmer/open/ather?hour=13&infect=1`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.wm, { timeout: 240000 }); await sleep(5000)
