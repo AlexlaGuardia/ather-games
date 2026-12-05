@@ -82,6 +82,8 @@ async function loadAll(ps, q) {
   for (let i = 0; i < 80; i++) { const ok = await all(ps, p => p.ev(`window.__ather?.zone?.() === 'wilds' && typeof window.__ather?.tp === 'function'`)); if (ok.every(Boolean)) break; await sleep(3000) }
   for (let i = 0; i < 40; i++) { const pend = await all(ps, p => p.ev(`window.__groundPending?.() ?? 0`)); if (pend.every(n => !n)) break; await sleep(3000) }
 }
+// after a far tp the ring streams in: give it up to 30 s to build ground before the guard reads it
+async function groundWait(ps) { await sleep(3000); for (let i = 0; i < 9; i++) { const g = await all(ps, p => p.ev(`window.__groundBuilt?.() ?? 0`)); if (g.every(n => n > 0)) return; await sleep(3000) } }
 async function moments(ps, label, net) {
   const fd = net.paths.find(p => p.a === 'greg' && p.b === 'brightstead'), city = net.paths.find(p => p.a === 'brightstead' && p.b === 'city-arid')
   const G = fd.pts[0], C = city.pts[city.pts.length - 1]
@@ -95,8 +97,12 @@ async function moments(ps, label, net) {
     if (Date.now() - last > 15000) { await sample(ps, `${label} walk`); last = Date.now() }
   }
   await mark(`${label} at Brightstead`); await sample(ps, `${label} brightstead`)
-  await all(ps, (p, i) => tp(p, C[0] + 30, C[1] + 30, i * 3)); await sleep(3000)
-  await mark(`${label} near city-arid`); log(`== ${label} city`); await idle(ps, IDLE, `${label} city`)
+  // city-arid is a v2 network point (z ~ -3270): the old (?wilds1=1) map has no tiles there, so the 12-05 run's v1 city guard read
+  // ground 0 and aborted. v1 skips the city moment (marked, not sampled) instead of reading empty ground.
+  if (label === 'v2') {
+    await all(ps, (p, i) => tp(p, C[0] + 30, C[1] + 30, i * 3)); await groundWait(ps)
+    await mark(`${label} near city-arid`); log(`== ${label} city`); await idle(ps, IDLE, `${label} city`)
+  } else { await mark(`${label} city skipped (v2-only point)`); log(`== ${label} city skipped: v2-only point`) }
   await all(ps, (p, i) => tp(p, G[0] + 20, G[1] - 20, i * 3)); await sleep(3000)
   await mark(`${label} back at Greg`); log(`== ${label} back`); await idle(ps, IDLE, `${label} back`)
 }
