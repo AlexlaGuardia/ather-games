@@ -69,7 +69,7 @@ export interface MoveFxEntry {
    *  cover for the Duration (blocks the walker, Hollows, rounds and spit: shared/solid-wall.ts); off/absent = the M428 line as before. */
   lineHeight?: number
   lineSolid?: boolean
-  /** BETA M451 (Alex 12-05, Threshold = an instant bubble): the bubble's time (s), its strength (shell HP) and how far off a mate may be
+  /** BETA M451 (Alex 12-05, Threshold = an instant bubble): the bubble's time (s), its strength (skin HP) and how far off a mate may be
    *  (m). Only a bubble move carries them (cast.ts `bubble`); absent = the code's (areaSecs / fieldHp / castRange). */
   bubbleSecs?: number
   bubbleHp?: number

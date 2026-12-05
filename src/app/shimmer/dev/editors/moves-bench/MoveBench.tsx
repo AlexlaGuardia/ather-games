@@ -421,7 +421,7 @@ function StickKnobs({ draft, set }: { draft: MoveFxEntry; set: (d: MoveFxEntry) 
     </div>
   )
 }
-/** BETA M451 (Alex 12-05, Threshold = an instant bubble): the bubble's Duration, its Shell HP and the Range a mate may stand at. Saved on
+/** BETA M451 (Alex 12-05, Threshold = an instant bubble): the bubble's Duration, its Skin HP and the Range a mate may stand at. Saved on
  *  the move (bubbleSecs, bubbleHp, bubbleRange); the game throws the bubble with them (benchCastSpec, shared/bubble.ts). Unsaved = the code's. */
 function BubbleKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveFxEntry; set: (d: MoveFxEntry) => void }) {
   const b = bubbleOf(moveKey, draft), own = bubbleOf(moveKey, null)
@@ -432,7 +432,7 @@ function BubbleKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveFxEn
       <label style={lab}>Bubble duration
         <input data-knob="bubbleSecs" type="range" min={BUBBLE_SECS.min} max={BUBBLE_SECS.max} step={BUBBLE_SECS.step} value={b.secs} onChange={e => set({ ...draft, bubbleSecs: Number(e.target.value) })} />
         <b style={val}>{b.secs} s</b></label>
-      <label style={lab}>Shell HP
+      <label style={lab}>Skin HP
         <input data-knob="bubbleHp" type="range" min={BUBBLE_HP.min} max={BUBBLE_HP.max} step={BUBBLE_HP.step} value={b.hp} onChange={e => set({ ...draft, bubbleHp: Number(e.target.value) })} />
         <b style={val}>{b.hp}</b></label>
       <label style={lab}>Range

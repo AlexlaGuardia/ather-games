@@ -309,11 +309,12 @@ export const KEEPER_MOVES: KeeperMove[] = [
   // what a fresh keeper of each carousel rune actually seats (`birth-tactical.test.ts`), not by
   // reading the coverage tables, which called Barrier COMPLETE by counting Living Architecture.
   // Magii derived it by subtraction from Part I — the held shell and the standing wall are the
-  // passives, flare-and-disperse is Backlash, protecting-many is Overpressure — leaving *"blocking
-  // doorways"*: the shell with nobody inside it. `no-contest` for the Waymark reason: a shield set
-  // down declines the contest rather than winning it, and it renders on a DOORWAY, not a body.
+  // passives, flare-and-disperse is Backlash, protecting-many is Overpressure. Since 2026-12-05 (M451, canon
+  // amended, lark 12-05k signed) it is an instant bubble of mana skin thrown around one keeper: the ally under
+  // your aim, or you. `no-contest` (Alex 12-05k): a protective cast on your own side never reaches the collar,
+  // like the heal.
   { id: 'threshold', name: 'Threshold', tier: 'tactical', runes: ['barrier'],
-    effect: 'The shell set down instead of worn — across a doorway, over a companion, wherever you are not. Paid once at the cast, then it holds itself where it was put until it has dispersed all it can.', collar: 'no-contest' },
+    effect: 'A bubble of mana skin thrown whole around one keeper, the ally under your aim or you when nobody is. It is not solid, and it takes the hits meant for the one inside until its time or its strength runs out.', collar: 'no-contest' },
 
   // Ultimates — signature, high pool cost.
   { id: 'chain-lightning', name: 'Chain Lightning', tier: 'ultimate', runes: ['lightning'],
