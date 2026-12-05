@@ -95,7 +95,11 @@ try {
   const n1 = await p.evaluate(() => (window as any).__ather.wm().length)
   const led = await p.evaluate(() => localStorage.getItem('ather.nodes.v2'))
   ok(n1 === 12, `s3. ?wilds1=1: all ${n1}/12 old stones are back`)
-  ok(!!led && ['w0_1:2,2', 'w0_1:3,2', 'first-wilds:1,1'].every(id => JSON.parse(led).clean.includes(id)), `s3. ?wilds1=1 reads the old spread ledger (its clean ids held)`)
+  // the old ledger is READ (epoch 1 as seeded; a fresh one is stamped now). Its clean ids are then v1's own business: the M235 zone
+  // conversion folds node ids into zones (a zone counts only when every member is clean), so the ids themselves are not asserted.
+  const pr1 = await p.evaluate(() => localStorage.getItem('open.pruned.v1')), v2l = s['ather.nodes.v2.ather2']
+  ok(!!led && JSON.parse(led).epoch === 1 && (v2l === null || JSON.parse(v2l).epoch !== 1), `s3. ?wilds1=1 reads the old spread ledger (epoch ${led ? JSON.parse(led).epoch : 'none'}; the v2 copy's ${v2l ? JSON.parse(v2l).epoch : 'absent'}) [${led}]`)
+  ok(pr1 === OLD['open.pruned.v1'], `s3. ?wilds1=1: the old pruned-tree record is still there as seeded`)
 } catch (e) { ok(false, `run: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `s4. page errors: ${errs.length}${errs.length ? ` (${errs.slice(0, 3).join(' | ')})` : ''}`)
 await br.close()
