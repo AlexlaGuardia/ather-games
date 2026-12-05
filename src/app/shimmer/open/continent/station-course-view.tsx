@@ -11,6 +11,8 @@ import * as THREE from 'three'
 import { RANGE_GUNS, holdGun, stepGun, hitscan, stepPlates, PLATE, type GunState, type Round, type Target } from '../shared/gunplay'
 import { Tracers, type TracerShot } from '../shared/tracers'
 import { hudSay } from '../shared/game-hud'
+import { touch } from '../shared/touch'   // BETA M433: the pad's trigger + sights (pad-bridge.tsx writes touch.fire / touch.aim)
+import { stepSights, dropSights } from '../gun-range'   // BETA M433: the one ADS the page zooms the camera for
 import { COURSE_PAR, courseOpen, finishRun, fmtPar, fmtTime, scoredTime } from '../shared/spine'   // labels SIGNED (athernyx 96224c1)
 import { getSpine, putSpine, setSpineRunning, setSpineSpot, useSpine } from '../shared/spine-store'
 import { T1_START } from '../shared/station-course-lines'
@@ -84,6 +86,7 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
   const [next, setNext] = useState(1)
   const gun = useRef<GunState | null>(null)
   const trigger = useRef(false)
+  const aimHeld = useRef(false), adsNow = useRef(0)   // M433: right mouse held (the pad's LT is touch.aim)
   const rounds = useRef<Round[]>([])
   const shots = useMemo<TracerShot[]>(() => [], [])
   const seed = useRef(11)
@@ -123,19 +126,20 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
     const raw = (now - r.t0) / 1000, missed = missedPlates(r), scored = scoredTime(raw, missed)
     const s = getSpine(); if (s) putSpine(finishRun(s, scored))
     hudSay(`Finish · ${fmtTime(scored)} · par ${fmtPar(COURSE_PAR)} · plates ${PLATE_COUNT - missed}/${PLATE_COUNT}`, 'info', 8)
-    run.current = null; gun.current = null; trigger.current = false; setSpineRunning(false); setSpineSpot('course', null); setNext(1)
+    run.current = null; gun.current = null; trigger.current = false; aimHeld.current = false; adsNow.current = 0; dropSights(); setSpineRunning(false); setSpineSpot('course', null); setNext(1)
     last.current = { raw, scored, missed }
   }
   const last = useRef<{ raw: number; scored: number; missed: number } | null>(null)
 
   useEffect(() => {
     const locked = () => document.pointerLockElement === gl.domElement
-    const down = (e: MouseEvent) => { if (e.button === 0 && gun.current && locked()) trigger.current = true }
-    const up = (e: MouseEvent) => { if (e.button === 0) trigger.current = false }
+    const down = (e: MouseEvent) => { if (e.button === 0 && gun.current && locked()) trigger.current = true; if (e.button === 2 && gun.current && locked()) aimHeld.current = true }
+    const up = (e: MouseEvent) => { if (e.button === 0) trigger.current = false; if (e.button === 2) aimHeld.current = false }
     window.addEventListener('mousedown', down); window.addEventListener('mouseup', up)
     // probe for the scripted prod check (scripts/m402-s1-course-check.mts): read the run; shoot(id) fires ONE round from the
     // eye at a plate (the same hit-scan a click takes; the script stands in for the aim)
     ;(window as unknown as { __course?: unknown }).__course = {
+      ads: () => adsNow.current, held: () => gun.current && { id: gun.current.gun.id, ammo: gun.current.ammo },   // M433: the sights (0..1) + the gun in hand (m433-pad-guns-check)
       course: () => course, run: () => run.current && { ...run.current, secs: (performance.now() - run.current.t0) / 1000 }, last: () => last.current,
       plates: () => targets.current.map(t => ({ id: t.id, x: t.x, z: t.z, down: t.hits > 0 })),   // M431: where each plate is now
       shoot: (id: number) => {
@@ -145,7 +149,7 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
         return shootAlong(t.x - eye.x, t.y + PLATE.cy - eye.y, t.z - eye.z)
       },
     }
-    return () => { window.removeEventListener('mousedown', down); window.removeEventListener('mouseup', up) }
+    return () => { window.removeEventListener('mousedown', down); window.removeEventListener('mouseup', up); if (adsNow.current > 0) dropSights() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gl, course])
 
@@ -178,7 +182,9 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
     const G = gun.current
     if (G) {
       camera.getWorldPosition(eye); camera.getWorldDirection(aim)
-      stepGun(G, dt, trigger.current, eye, aim, rand, rounds.current)
+      // M433: the pad plays the course too: RT = touch.fire, LT = touch.aim (the Ather side's map), right mouse aims
+      adsNow.current = stepSights((aimHeld.current || touch.aim) && G.reloading <= 0, G.gun.slot, dt)
+      stepGun(G, dt, trigger.current || touch.fire, eye, aim, rand, rounds.current, adsNow.current > 0.6)
       for (const r of rounds.current) shootAlong(r.vx, r.vy, r.vz)
       rounds.current.length = 0
     }

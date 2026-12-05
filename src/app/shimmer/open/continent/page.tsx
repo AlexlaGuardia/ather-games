@@ -151,6 +151,7 @@ import { TUNNEL_H, TUNNEL_WALK, boreAt, tunnelWall, bridgeRail, drivable, ferryL
 import { touch, TOUCH_LOOK_SENS, isTouchOnly } from '../shared/touch'
 import { courserControls } from '../shared/drive-input'   // M386: keys + pad triggers -> the courser's input
 import { PadBridge, usePadKind, usePadGlyph, padPrompt } from '../shared/pad-bridge'   // BETA M186: the controller (s2: prompts name its button)
+import { poll as padPoll } from '@/lib/input/gamepad'   // BETA M433: a pad press passes 'Press any key to drive'
 import { TouchControls, PHONE_ROW_TOP, SKIN_HOLDS, type TouchAction } from '../shared/touch-controls'
 import { useMorelHints } from '../shared/morel-hints'   // BETA M33 S2: Morel's stuck hints on the errand
 import { groundMat, groundOrder, type GroundLayer } from '../shared/ground-layers'
@@ -1706,6 +1707,7 @@ function ContinentRideGame() {
     return () => window.removeEventListener('keydown', g)
   }, [])
   const [started, setStarted] = useState(false)
+  const startedRef = useRef(false); startedRef.current = started   // M433: the start card's pad poll stops once the drive is on (two pollers would split poll()'s edges with the PadBridge)
   // the start card ("You start on the road out of Ashfeld") is for a real first start on the road. A door / travel arrival
   // (?at=: the Hallway, Rune Hold's door in M73's chain, the map's pitstops) lands the keeper on foot in a town square,
   // so the card would be wrong: the drive is already started. Read at mount, before the scene strips ?at= from the URL.
@@ -1978,9 +1980,13 @@ function ContinentRideGame() {
       if (vf && r.meta.network && !(r.meta.network.ferries ?? []).some(f => f.id === vf.id)) r.meta.network.ferries = [...(r.meta.network.ferries ?? []), vf]
       setR(r)
     }).catch(e => setErr(String(e)))
-    const go = () => { setStarted(true); sfx('start-card-tap') }   // M339
+    // BETA M433: a pad press passes the card too (the PadBridge mounts only once started, so the card polls the pad itself;
+    // the press's edge is spent here, so it does not also act in the drive)
+    let padT: ReturnType<typeof setInterval> | null = null
+    const go = () => { if (padT) { clearInterval(padT); padT = null } window.removeEventListener('keydown', go); setStarted(true); sfx('start-card-tap') }   // M339
     window.addEventListener('keydown', go, { once: true })
-    return () => window.removeEventListener('keydown', go)
+    padT = setInterval(() => { if (startedRef.current) { if (padT) clearInterval(padT); padT = null; return } const pad = padPoll(); if (pad && pad.pressed.size > 0) go() }, 50)
+    return () => { window.removeEventListener('keydown', go); if (padT) clearInterval(padT) }
   }, [])
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#a9c6d6' }}>

@@ -56,6 +56,15 @@ export const rangeAds = () => adsT > 0.6
 export const rangeGun = () => hudState.gun ?? null
 /** The phone's aim button code (a held touch key, same mechanism as jump/slide). */
 export const AIM_CODE = 'GunAim'
+/** BETA M433: another gun in the keeper's hands on the continent (the spine course's Repeater) drives THESE sights, so the
+ *  page's one FOV / look-scale / walker-speed read (rangeFov, rangeLookScale, rangeAds) zooms for it too. Returns adsT. */
+export function stepSights(aiming: boolean, slot: string, dt: number): number {
+  adsT = Math.max(0, Math.min(1, adsT + (aiming ? dt / 0.15 : -dt / 0.11)))
+  adsFov = ADS_FOV_OF[slot] ?? 50
+  return adsT
+}
+/** BETA M433: that gun went away (the run ended): out of the sights at once */
+export const dropSights = () => { adsT = 0 }
 /** Sights per class: how far each zooms. The Lance is the scope; the Roar barely zooms at all. */
 const ADS_FOV_OF: Record<string, number> = { SIDEARM: 58, SHORTBARREL: 55, LONGBARREL: 48, BREACHER: 62, REACHER: 28 }
 const cap = (s: string) => s[0] + s.slice(1).toLowerCase()
@@ -246,7 +255,7 @@ export function GunRange({ cave, mana }: { cave: Cavern; mana?: { cur: number } 
     if (!g) adsT = Math.max(0, adsT - dt / 0.11)
     if (g) {
       // the sights: ease in over ~0.15 s, out a touch faster; reloading drops you out of them
-      const aiming = (aimHeld.current || touch.held.has(AIM_CODE)) && g.reloading <= 0
+      const aiming = (aimHeld.current || touch.held.has(AIM_CODE) || touch.aim) && g.reloading <= 0   // M433: touch.aim = the pad's sights (LT), pad-bridge.tsx
       adsT = Math.max(0, Math.min(1, adsT + (aiming ? dt / 0.15 : -dt / 0.11)))
       adsFov = ADS_FOV_OF[g.gun.slot] ?? 50
       const before = rounds.current.length
