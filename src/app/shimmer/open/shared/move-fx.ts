@@ -71,11 +71,6 @@ export interface MoveFxEntry {
    *  runs these in place of cast.ts's dashDist / dashSpeed (benchCastSpec); absent = the code's. Only a keeper dash move keeps them. */
   dashDist?: number
   dashSpeed?: number
-  /** BETA M440 (Alex 12-05, Tidal Arms = a grappling hook): the line's reach (m), its pull speed (m/s) and the launch up at the end
-   *  (m/s). Only a grapple move carries them (cast.ts `grapple`); absent = the code's (shared/grapple.ts GRAPPLE). */
-  grappleReach?: number
-  grapplePull?: number
-  grappleLaunch?: number
 }
 
 // ── M428 s2: WALL SHAPE (Disc / Line), a property of a location move ───────────────────────────────────────────────────────
