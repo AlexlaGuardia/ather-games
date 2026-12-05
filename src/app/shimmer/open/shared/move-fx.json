@@ -1,4 +1,56 @@
 {
+ "keeper:enlighten": {
+  "status": "tuned",
+  "note": "",
+  "base": "puff",
+  "fx": {
+   "id": "puff",
+   "count": 10,
+   "life": [
+    0.15,
+    0.5
+   ],
+   "spread": [
+    2.03,
+    4
+   ],
+   "floor": 0,
+   "converge": 0,
+   "speed": [
+    0.02,
+    0.02
+   ],
+   "rise": [
+    -0.5,
+    0.56
+   ],
+   "lift": 0.04,
+   "gravity": 0,
+   "swirl": 0,
+   "size": [
+    4,
+    1
+   ],
+   "color": [
+    "#ffffff",
+    "#c98bda"
+   ],
+   "whiten": 0.2,
+   "alpha": [
+    1,
+    0.2
+   ],
+   "emissive": 0.9,
+   "hardness": 0.15,
+   "dist": "random"
+  },
+  "scale": 2,
+  "at": "hand",
+  "dur": 1.5,
+  "sound": "",
+  "targeting": "self",
+  "areaSecs": 1.5
+ },
  "keeper:firewall": {
   "status": "tuned",
   "note": "",
