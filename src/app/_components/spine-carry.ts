@@ -10,3 +10,13 @@ export function carrySpine(href: string, search: string): string {
   for (const k of hit) if (!to.has(k)) to.set(k, from.get(k)!)
   return `${path}?${to.toString()}${hash ? `#${hash}` : ''}`
 }
+
+// The spine's device flag (spine-store.ts spineFlagOn reads it). The root REMEMBERS ?spine=1 / ?spine=0 on load, the same way the
+// game does, so the flag survives any way off the front door (a nav jump, a typed URL, the back button), not only the Play click.
+// ?spinejump is NOT remembered: it is the owner's one-shot jump and rides only on the click (carrySpine).
+export const SPINE_FLAG_KEY = 'open.spine.flag'
+export function rememberSpineFlag(search: string, store: Pick<Storage, 'setItem' | 'removeItem'>): void {
+  const q = new URLSearchParams(search).get('spine')
+  if (q === '1') store.setItem(SPINE_FLAG_KEY, '1')
+  else if (q === '0') store.removeItem(SPINE_FLAG_KEY)
+}

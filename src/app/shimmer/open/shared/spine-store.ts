@@ -13,6 +13,7 @@
 // Checks READ window.__spine; they never write through it.
 import { useEffect, useSyncExternalStore } from 'react'
 import { keeperKey, gardenKey } from '@/lib/keeper-local'
+import { SPINE_FLAG_KEY } from '@/app/_components/spine-carry'
 import { SPINE_KEY, PIECES, freshSpine, isSpineNewborn, parseSpine, spineAt, spineTarget, type Act, type Spine, type SpineTarget } from './spine'
 import { seedTutAt } from '../ather/tutorial-script'
 import { parseTut, saveTut, freshTut, TUT_KEY } from '../ather/glade-tutorial'
@@ -21,7 +22,7 @@ import type { Zone } from './journal'
 import { KEEPER_NAME_KEY, cleanKeeperName } from '@/lib/keeper-roster'
 import { spineSandboxOn } from '@/lib/save-slot'
 
-const FLAG = 'open.spine.flag'   // device key (keeper-local.test DEVICE_KEYS): the dev/owner toggle, not progress
+const FLAG = SPINE_FLAG_KEY   // 'open.spine.flag', shared with the root's rememberSpineFlag; device key (keeper-local.test DEVICE_KEYS): the dev/owner toggle, not progress
 
 let flag: boolean | null = null
 /** ?spine=1 / ?spine=0 sets it for this browser; read once per page */
