@@ -404,3 +404,4 @@
 - 12-05 06:03 Alex: settlement gates open when that settlement's Hollows are cleared
 - 12-05 06:12 Alex (in Move Bench): the list of 46 abilities: separate the IN-GAME ones from the ones still on the shelf
 - 12-05 06:24 Alex: Mana'nana meter good; can't earn >1 star normally -> per-level star conditions (rec shape agreed)
+- 12-05 06:30 Alex (spine walk, controller): 'click to resume' prompt sits center screen and forces mouse+keyboard
