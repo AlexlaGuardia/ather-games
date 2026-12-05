@@ -80,6 +80,16 @@ const talk = async (leg: string, at?: string) => {   // at: aim at this Moglin's
   const spots = builtFolkSpots(st, folk, net.season), s0 = (at && spots.find(q => q.id === at)) || nearestSpot(spots, st.x, st.z)!, L = Math.hypot(st.x - s0.x, st.z - s0.z), ux = L > 0.1 ? (st.x - s0.x) / L : 0, uz = L > 0.1 ? (st.z - s0.z) / L : 1
   await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look(y, -Math.atan2(1.1, 2)) }, s0.x + ux * 2, s0.z + uz * 2, Math.atan2(ux, uz)); await sleep(1500)
   { const t0 = Date.now(); for (; Date.now() - t0 < 20000; await sleep(250)) if (((await p.evaluate(() => (window as any).__stage?.pending?.() ?? 0)) as number) === 0) break }
+  // the game's folk stand where IT drew them: a lot Moglin moves to its trade blueprint's door once that blueprint loads (async,
+  // settlement-lots setTradeBlueprint), which Node's builtFolkSpots (the blockout door) cannot know. Re-aim at the drawn spot.
+  { const t0 = Date.now(); let d: { x: number; z: number } | null = null
+    for (; Date.now() - t0 < 15000 && !d; await sleep(500)) d = await p.evaluate((sid: string, id: string) => (((window as any).__folk?.drawn?.()?.[sid] ?? []) as { id: string; x: number; z: number }[]).find(q => q.id === id) ?? null, st.id, s0.id)
+    if (d && Math.hypot(d.x - s0.x, d.z - s0.z) > 0.5) {
+      console.log(`  [${leg}] ${s0.id} drawn at (${d.x.toFixed(1)}, ${d.z.toFixed(1)}), ${Math.hypot(d.x - s0.x, d.z - s0.z).toFixed(1)} m off the blockout door: re-aimed`)
+      const L2 = Math.hypot(st.x - d.x, st.z - d.z), vx = L2 > 0.1 ? (st.x - d.x) / L2 : 0, vz = L2 > 0.1 ? (st.z - d.z) / L2 : 1
+      await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look(y, -Math.atan2(1.1, 2)) }, d.x + vx * 2, d.z + vz * 2, Math.atan2(vx, vz)); await sleep(1500)
+    } else if (!d) console.log(`  [${leg}] ${s0.id} not in __folk.drawn after 15 s: aiming at the computed spot`)
+  }
   const hint = await poll(() => p.evaluate(() => document.body.innerText.includes('talk to the folk')), 15000)
   if (!hint) console.log(`  [${leg}] no 'talk to the folk' hint · ${JSON.stringify(await p.evaluate((id: string) => { const a = (window as any).__ather, f = (window as any).__folk
     return { zone: a?.zone?.(), near: a?.near?.() ?? null, ground: a?.wmGround?.(), keeper: f?.keeper?.(), drawn: f?.drawn?.()?.[id] ?? null, drawnIds: Object.keys(f?.drawn?.() ?? {}), stance: a?.stance?.(), aim: a?.aim?.(), panel: a?.panel?.(), vis: document.visibilityState,
