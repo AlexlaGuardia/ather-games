@@ -1,6 +1,10 @@
 // M427 s1: headless bot runs of the Voranyx sim (lib/voranyx.ts) for numbers: run length, deaths by
 // cause, growth curve, kills, power-up uptime. Pure sim, no browser. `npx tsx scripts/m427-voranyx-sim.mts [runs]`
-import { makeWorld, player, steer, setBoost, tick, bodyRadius, type World, type Wyrm } from '../src/app/voranyx/lib/voranyx'
+// M427 s4: VX_LIB=<path> runs the same bots against another copy of the lib (the before/after decay numbers)
+const L = await import(process.env.VX_LIB ?? '../src/app/voranyx/lib/voranyx')
+const { makeWorld, player, steer, setBoost, tick, bodyRadius } = L
+type World = import('../src/app/voranyx/lib/voranyx').World
+type Wyrm = import('../src/app/voranyx/lib/voranyx').Wyrm
 
 const RUNS = +(process.argv[2] ?? 120)
 const CAP = 600 // s of game time per run
@@ -9,10 +13,12 @@ const DT = 1 / 60
 type Policy = 'idle' | 'grazer' | 'hunter'
 // grazer = a careful player: food, edge, body avoidance (roughly the rivals' own brain, with a wider look)
 // hunter = grazer + boosts across a rival's head when one is close and smaller (cut-off attempts)
+const EDGE = 160 // u: the bot turns home this far inside the void ring (was 260; food out there was a trap)
+const TURN_R = 40 // u: the eased turn's tightest circle at cruise (SPEED / TURN_RATE ~28, padded for the ease)
 function think(w: World, p: Wyrm, pol: Policy) {
   if (pol === 'idle') return
   const dC = Math.hypot(p.x, p.y)
-  if (dC > w.radius - 260) { steer(w, Math.atan2(-p.y, -p.x)); setBoost(w, false); return }
+  if (dC > w.radius - EDGE) { steer(w, Math.atan2(-p.y, -p.x)); setBoost(w, false); return }
   const look = 70 + bodyRadius(p.grown) * 4
   for (const sgn of [0, 1, -1, 2, -2, 3, -3]) {
     const a = p.angle + sgn * 0.5
@@ -40,6 +46,10 @@ function think(w: World, p: Wyrm, pol: Policy) {
   let best = -1, bd = 900 * 900
   for (let i = 0; i < w.food.length; i++) {
     const f = w.food[i]; const dx = f.x - p.x, dy = f.y - p.y; let d = dx * dx + dy * dy
+    // M427 s4: skip food inside the turning circle (an eased turn can't reach it; the bot used to orbit it, starving)
+    // and food past the edge band (the bot turns home there, so it used to dither at the band, starving by the hour)
+    if (Math.hypot(f.x, f.y) > w.radius - EDGE - 30) continue
+    if (Math.sqrt(d) < 2 * TURN_R * Math.abs(Math.sin(Math.atan2(dy, dx) - p.angle)) && d > (bodyRadius(p.grown) + 9) ** 2) continue
     if (f.kind === 'seed' || f.kind === 'magnet' || f.kind === 'stasis') d *= 0.4
     if (d < bd) { bd = d; best = i }
   }
@@ -78,6 +88,8 @@ for (const pol of ['idle', 'grazer', 'hunter'] as Policy[]) {
   console.log(`\n== ${pol} x${RUNS} (cap ${CAP}s)`)
   console.log(`run s: p10 ${pct(ts, 0.1).toFixed(0)} p50 ${pct(ts, 0.5).toFixed(0)} p90 ${pct(ts, 0.9).toFixed(0)} | deaths ${JSON.stringify(causes)}`)
   console.log(`peak mass p10/p50/p90/max ${pct(peaks, 0.1).toFixed(0)}/${pct(peaks, 0.5).toFixed(0)}/${pct(peaks, 0.9).toFixed(0)}/${Math.max(...peaks).toFixed(0)} | end p50 ${pct(rs.map(r => r.end), 0.5).toFixed(0)}`)
+  const kept = rs.filter(r => r.cause === 'alive').map(r => r.end / r.peak)
+  console.log(`alive at ${CAP}s: ${kept.length} | their final/peak p10/p50/p90 ${[0.1, 0.5, 0.9].map(q => pct(kept, q).toFixed(2)).join('/')} (M427 s4: how much of its size a careful run holds)`)
   console.log(`mass at 30/60/120/180/300/600 s: ${[30, 60, 120, 180, 300, 600].map(at).join(' / ')}`)
   console.log(`kills/run mean ${(rs.reduce((a, r) => a + r.kills, 0) / RUNS).toFixed(2)} | runs w/ a kill ${rs.filter(r => r.kills).length} | food/min p50 ${pct(rs.map(r => r.ate / (r.t / 60)), 0.5).toFixed(0)}`)
   console.log(`uptime s/run: magnet ${(rs.reduce((a, r) => a + r.magnetT, 0) / RUNS).toFixed(1)} stasis ${(rs.reduce((a, r) => a + r.stasisT, 0) / RUNS).toFixed(1)} boost ${(rs.reduce((a, r) => a + r.boostT, 0) / RUNS).toFixed(1)}`)

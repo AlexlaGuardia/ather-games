@@ -48,9 +48,20 @@ export const SWALLOW_SPEED = 260 // units/sec the bulge travels down the body
 export const SWALLOW_BULGE = 0.22 // of radius, per unit of mass in the bulge (capped in the render)
 
 // metabolism: bigger worms burn faster, so growth has a ceiling you must feed —
-// gentle enough that steady eating WINS, harsh enough that idling shrinks you
+// gentle enough that steady eating WINS, harsh enough that idling shrinks you.
+// M427 s4 (Alex 12-05: "feels too much like swimming against the current"): the burn is gated by HUNGER.
+// A worm that ate within METAB_GRACE s burns at METAB_FED of the full rate; one that has gone hungry
+// longer (idling, or a dry stretch) burns at the full rate, and a SURGE burns METAB_SURGE x on top.
+// So a careful grazer holds its size; idling and boosting are what bleed length.
 export const METAB_FLAT = 0.15
 export const METAB_PROP = 0.004
+export const METAB_GRACE = 8 // s after a meal the worm counts as fed
+export const METAB_FED = 0.2 // share of the full burn while fed
+export const METAB_SURGE = 2 // x the burn while surging (boost costs length)
+export function metabRate(mass: number, hunger: number, surging: boolean): number {
+  const full = METAB_FLAT + mass * METAB_PROP
+  return full * (surging ? METAB_SURGE : hunger <= METAB_GRACE ? METAB_FED : 1)
+}
 
 // ── power-up motes (rare finds) ──────────────────────────────────────────────────
 export const MAGNET_TIME = 15 // s — pulls nearby motes to you
@@ -94,6 +105,8 @@ export interface Wyrm {
   boosting: boolean // the INPUT: boost is held
   surging: boolean // the RESULT this tick: actually moving at BOOST_SPEED (the render reads this)
   grown: number // the mass the body's length + radius reflect (lags `mass` by the swallow; never above it)
+  peak: number // the most mass this run (M427 s4: the SCORE is the peak, not the length at death)
+  hunger: number // s since the last meal (dross/seed); gates the metabolism (metabRate)
   swallows: number[] // flat [distFromHead, massInBulge, ...], head-first — render draws the bulges
   alive: boolean
   trail: number[] // flat [x0,y0,x1,y1,...], head-first
@@ -170,6 +183,8 @@ function spawnWyrm(w: World, isPlayer: boolean): Wyrm {
     boosting: false,
     surging: false,
     grown: 0, // set below — equals mass at birth
+    peak: 0, // set below
+    hunger: 0,
     swallows: [],
     alive: true,
     trail: [x, y],
@@ -180,6 +195,7 @@ function spawnWyrm(w: World, isPlayer: boolean): Wyrm {
     _wander: 0,
   }
   s.grown = s.mass
+  s.peak = s.mass
   return s
 }
 
@@ -443,8 +459,9 @@ export function tick(w: World, dt: number): TickEvents {
     }
 
     // metabolism — sublimate toward the blank thread unless fed. STASIS ("infinity") freezes the drain.
+    s.hunger += dt
     if (s.stasisT <= 0) {
-      s.mass = Math.max(BASE_MASS, s.mass - (METAB_FLAT + s.mass * METAB_PROP) * dt)
+      s.mass = Math.max(BASE_MASS, s.mass - metabRate(s.mass, s.hunger, canBoost) * dt)
       if (s.mass <= BASE_MASS + 0.01) s.element = null // reverted to blank
     }
 
@@ -481,6 +498,8 @@ export function tick(w: World, dt: number): TickEvents {
 
     // eat
     const e = eatFoodNear(w, s)
+    if (e.ate) s.hunger = 0
+    if (s.mass > s.peak) s.peak = s.mass
     if (s.isPlayer) { ev.ate += e.ate; if (e.seed) ev.seed = true }
   }
 
@@ -520,10 +539,47 @@ export function tick(w: World, dt: number): TickEvents {
   return ev
 }
 
-// length score = mass rounded (the readable "how big did you get")
+// M427 s4 (Alex 12-05): the SCORE is the PEAK length this run (best + daily records use it), not the
+// length at death; length() is the live length the HUD shows beside it
 export function score(w: World): number {
   const p = player(w)
+  return p ? Math.round(p.peak) : 0
+}
+export function length(w: World): number {
+  const p = player(w)
   return p ? Math.round(p.mass) : 0
+}
+
+// ── AFK autopilot (M427 s4, Alex: live) ─────────────────────────────────────────────
+// One key starts a serpentine loop for AFK_TIME s: a wiggle (AFK_WAVE rad, AFK_PERIOD s) around a heading
+// that turns AFK_LOOP rad/s, so the worm draws a slow wavy circle (~300 u across) and stays where it was.
+// The worm stays fully live: it eats what it passes, burns, and can be killed. Near the void it heads home.
+export const AFK_TIME = 300
+export const AFK_WAVE = 1.1
+export const AFK_PERIOD = 2.4
+export const AFK_LOOP = 0.22
+export const AFK_EDGE = 420 // u from the void ring at which the loop turns for the centre
+export function afkHeading(t: number, base: number, x: number, y: number, radius: number): number {
+  if (Math.hypot(x, y) > radius - AFK_EDGE) return Math.atan2(-y, -x)
+  return base + AFK_LOOP * t + AFK_WAVE * Math.sin((t * Math.PI * 2) / AFK_PERIOD)
+}
+
+// ── camera zoom (M427 s4): the player's own zoom, client-only (never touches the sim, so it is safe for
+// multiplayer). It multiplies the growth zoom (zoomFor), eases toward its target, and is clamped.
+export const ZOOM_MIN = 0.5 // user factor: see ~2x more of the Silt
+export const ZOOM_MAX = 1.6 // user factor: close in on the head
+export const ZOOM_NOTCH = 1.15 // factor per wheel notch (deltaY 100) / per +/- key
+export const ZOOM_EASE = 9 // 1/s: the eased zoom closes ~1-e^-9dt of the gap each frame
+export function zoomTarget(cur: number, deltaY: number): number {
+  return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cur * ZOOM_NOTCH ** (-deltaY / 100)))
+}
+export function easeZoom(cur: number, target: number, dt: number): number {
+  const k = 1 - Math.exp(-ZOOM_EASE * dt)
+  const z = cur + (target - cur) * k
+  return Math.abs(target - z) < 1e-4 ? target : z
+}
+export function viewZoom(mass: number | undefined, user: number): number {
+  return zoomFor(mass) * user
 }
 
 // the slither wave's phase (render helper, pure): advanced by the distance moved, in the CURRENT wavelength.

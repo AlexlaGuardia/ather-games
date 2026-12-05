@@ -16,12 +16,17 @@ import {
   makeWorld,
   player,
   steer,
-  zoomFor,
   cursorHeading,
   keysHeading,
   setBoost,
   tick,
   score,
+  length,
+  afkHeading,
+  AFK_TIME,
+  zoomTarget,
+  easeZoom,
+  viewZoom,
   loadBest,
   saveBest,
   bodyRadius,
@@ -75,10 +80,16 @@ export default function VoranyxPage() {
   const keysRef = useRef<Set<string>>(new Set()) // WASD / arrows held right now (desktop)
   const skinRef = useRef<Skin>(SKINS[DEFAULT_SKIN]) // your serpent's skin (data on the one skeleton)
   const probedRef = useRef(false) // a prod-check hook touched this run: it never saves a best
+  // M427 s4 AFK: a 5-min serpentine-loop autopilot (t0 = world time it began, base = heading then); null = off
+  const afkRef = useRef<{ t0: number; base: number } | null>(null)
+  // M427 s4 zoom: the player's own camera zoom (client-only), eased toward its target, on top of the growth zoom
+  const zoomRef = useRef({ user: 1, target: 1 })
 
   const [started, setStarted] = useState(false)
   const [over, setOver] = useState(false)
-  const [len, setLen] = useState(0)
+  const [len, setLen] = useState(0) // live length
+  const [peak, setPeak] = useState(0) // the score: the peak length this run (M427 s4)
+  const [afk, setAfk] = useState(false)
   const [best, setBest] = useState(0)
   const [boostPct, setBoostPct] = useState(100)
   const [muted, setMuted] = useState(false)
@@ -96,12 +107,15 @@ export default function VoranyxPage() {
     const w = makeWorld(seed)
     worldRef.current = w
     probedRef.current = false
+    afkRef.current = null
+    setAfk(false)
     const p = player(w)!
     camRef.current = { x: p.x, y: p.y }
     overRef.current = false
     setOver(false)
     setShared(false)
-    setLen(score(w))
+    setLen(length(w))
+    setPeak(score(w))
   }, [])
 
   const pickMode = (m: 'endless' | 'daily') => {
@@ -111,7 +125,7 @@ export default function VoranyxPage() {
     boot()
   }
   const onShare = async () => {
-    if (await copyShare(dailyShare('Voranyx', len))) {
+    if (await copyShare(dailyShare('Voranyx', peak))) {
       setShared(true)
       window.setTimeout(() => setShared(false), 1800)
     }
@@ -142,6 +156,11 @@ export default function VoranyxPage() {
         // stick held at its rim); the cursor and the stick steer on their own events. Last input wins.
         const kh = keysHeading(keysRef.current)
         if (kh !== null) steer(w, kh)
+        const afkNow = afkRef.current, pa = player(w)
+        if (afkNow && pa) {
+          if (w.t - afkNow.t0 >= AFK_TIME) { afkRef.current = null; setAfk(false) }
+          else steer(w, afkHeading(w.t - afkNow.t0, afkNow.base, pa.x, pa.y, w.radius))
+        }
         const ev = tick(w, dt)
         if (ev.ate) sfx.play('eat')
         if (ev.seed) sfx.play('seed')
@@ -149,20 +168,24 @@ export default function VoranyxPage() {
         if (ev.died) {
           sfx.play('death')
           overRef.current = true // the sim stops now; the overlay waits for the body to dissolve
+          afkRef.current = null; setAfk(false)
           if (probedRef.current) { /* a probed run never saves */ }
           else if (modeRef.current === 'daily') setDailyBest(saveDailyBest('voranyx', score(w)))
           else setBest(saveBest(score(w)))
-          setLen(score(w))
+          setLen(length(w)); setPeak(score(w))
           const dead = w
           window.setTimeout(() => { if (worldRef.current === dead) setOver(true) }, OVER_DELAY_MS)
         }
         const p = player(w)
         if (p && p.surging) sfx.play('boost')
         syncT.current += dt
-        if (syncT.current >= 0.1) { syncT.current = 0; setLen(score(w)); if (p) setBoostPct((p.boost / BOOST_MAX) * 100) }
+        if (syncT.current >= 0.1) { syncT.current = 0; setLen(length(w)); setPeak(score(w)); if (p) setBoostPct((p.boost / BOOST_MAX) * 100) }
       }
 
-      render(canvas, w, ts, camRef.current, startedRef.current && !overRef.current, skinRef.current)
+      const zr = zoomRef.current
+      zr.user = easeZoom(zr.user, zr.target, dt)
+      const afkLeft = afkRef.current ? Math.max(0, AFK_TIME - (w.t - afkRef.current.t0)) : null
+      render(canvas, w, ts, camRef.current, startedRef.current && !overRef.current, skinRef.current, zr.user, afkLeft)
     }
     raf = requestAnimationFrame(draw)
     // read-only probe for the prod turn check (M427 s2): the player's heading + eased turn rate
@@ -170,6 +193,11 @@ export default function VoranyxPage() {
       const w = worldRef.current, p = w && player(w)
       return p ? { a: p.angle, v: p.angVel, t: w!.t } : null
     }
+    // read-only probes for the M427 s4 prod check: the AFK autopilot + the eased camera zoom
+    const ro = window as unknown as Record<string, unknown>
+    ro.__vxAfk = () => { const w = worldRef.current, a = afkRef.current; return { on: !!a, left: a && w ? AFK_TIME - (w.t - a.t0) : 0 } }
+    ro.__vxZoom = () => { const w = worldRef.current, p = w && player(w); const z = zoomRef.current; return { user: z.user, target: z.target, view: viewZoom(p?.mass, z.user) } }
+    ro.__vxScore = () => { const w = worldRef.current, p = w && player(w); return p ? { length: Math.round(p.mass), peak: Math.round(p.peak) } : null }
     // M427 s3: ?skin=<id> previews a skin on your serpent (skins are data; unlocks are a later slice).
     // ?probe=1 arms the prod check's hooks; a probed run never saves a best.
     const q = new URLSearchParams(window.location.search)
@@ -190,6 +218,21 @@ export default function VoranyxPage() {
         return true
       }
       // a giant: mass + a coiled body laid behind the head, stasis so it holds while the fps is read
+      // M427 s4: set your length (a shrink after a peak), and end the run (your head past the void ring)
+      hook.__vxMass = (mass: number) => {
+        const w = worldRef.current, p = w && player(w)
+        if (!w || !p || modeRef.current === 'daily') return false
+        probedRef.current = true
+        p.mass = p.grown = mass; p.swallows = []
+        return true
+      }
+      hook.__vxKill = () => {
+        const w = worldRef.current, p = w && player(w)
+        if (!w || !p || modeRef.current === 'daily') return false
+        probedRef.current = true
+        p.x = (w.radius + 50) * Math.cos(p.angle); p.y = (w.radius + 50) * Math.sin(p.angle)
+        return true
+      }
       hook.__vxGiant = (mass: number) => {
         const w = worldRef.current, p = w && player(w)
         if (!w || !p || modeRef.current === 'daily') return false // never on the shared daily board
@@ -227,18 +270,37 @@ export default function VoranyxPage() {
 
   // DECK steering: the cabinet stick gives a -1..1 vector; steer the worm toward it past a deadzone.
   // Releasing the stick leaves the last heading (the worm keeps gliding). Steers only once launched.
+  // M427 s4 AFK: F (or the deck's AFK button) starts a 5-min serpentine loop; any steer/boost/key ends it.
+  // Zoom does not end it (it only moves the camera). The worm stays live: it eats, burns and can die.
+  const endAfk = useCallback(() => { if (afkRef.current) { afkRef.current = null; setAfk(false) } }, [])
+  const toggleAfk = useCallback(() => {
+    const w = worldRef.current, p = w && player(w)
+    if (afkRef.current) { endAfk(); return }
+    if (!startedRef.current || overRef.current || !w || !p || !p.alive) return
+    setBoost(w, false)
+    afkRef.current = { t0: w.t, base: p.angle }
+    setAfk(true)
+  }, [endAfk])
+
   const deckStick = useCallback((x: number, y: number) => {
     if (!startedRef.current || overRef.current) return
-    if (Math.hypot(x, y) > 0.2 && worldRef.current) steer(worldRef.current, Math.atan2(y, x))
-  }, [])
+    if (Math.hypot(x, y) > 0.2 && worldRef.current) { endAfk(); steer(worldRef.current, Math.atan2(y, x)) }
+  }, [endAfk])
 
   // dedicated boost (touch thumb + Space) — acts only once launched
-  const boostOn = useCallback(() => { if (!startedRef.current || overRef.current) return; if (worldRef.current) setBoost(worldRef.current, true) }, [])
+  const boostOn = useCallback(() => { if (!startedRef.current || overRef.current) return; endAfk(); if (worldRef.current) setBoost(worldRef.current, true) }, [endAfk])
   const boostOff = useCallback(() => { if (worldRef.current) setBoost(worldRef.current, false) }, [])
+  const zoomBy = useCallback((deltaY: number) => { const z = zoomRef.current; z.target = zoomTarget(z.target, deltaY) }, [])
+  const deckPress = useCallback((id: string) => { if (id === 'afk') toggleAfk(); else boostOn() }, [toggleAfk, boostOn])
+  const deckRelease = useCallback((id: string) => { if (id !== 'afk') boostOff() }, [boostOff])
   useEffect(() => {
     const kd = (e: KeyboardEvent) => {
       if (e.code === 'Space') { e.preventDefault(); boostOn(); return }
       const k = e.key.toLowerCase()
+      if (k === 'f') { if (!e.repeat) toggleAfk(); return }
+      if (k === '=' || k === '+') { zoomBy(-100); return }
+      if (k === '-' || k === '_') { zoomBy(100); return }
+      endAfk()
       if (k.startsWith('arrow')) e.preventDefault() // arrows would scroll the page under the cabinet
       keysRef.current.add(k)
     }
@@ -246,7 +308,15 @@ export default function VoranyxPage() {
     const blur = () => keysRef.current.clear() // a key released in another window never sends keyup here
     window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('blur', blur)
     return () => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur) }
-  }, [boostOn, boostOff])
+  }, [boostOn, boostOff, toggleAfk, zoomBy, endAfk])
+  // wheel zoom on the screen (non-passive: the page must not scroll under it)
+  useEffect(() => {
+    const c = canvasRef.current
+    if (!c) return
+    const wh = (e: WheelEvent) => { e.preventDefault(); zoomBy(e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY) }
+    c.addEventListener('wheel', wh, { passive: false })
+    return () => c.removeEventListener('wheel', wh)
+  }, [zoomBy])
 
   // CURSOR steering (desktop): the worm chases the mouse, measured from its HEAD on screen (the camera
   // eases, so the head is near centre, not at it). Mouse only — a phone steers from the deck stick, and
@@ -255,12 +325,13 @@ export default function VoranyxPage() {
     if (e.pointerType !== 'mouse' || !startedRef.current || overRef.current) return
     const w = worldRef.current, p = w && player(w)
     if (!w || !p) return
+    if (Math.abs(e.movementX) + Math.abs(e.movementY) > 0) endAfk()
     const r = e.currentTarget.getBoundingClientRect()
-    const zoom = zoomFor(p.mass), cam = camRef.current
+    const zoom = viewZoom(p.mass, zoomRef.current.user), cam = camRef.current
     const head = { x: (p.x - cam.x) * zoom + r.width / 2, y: (p.y - cam.y) * zoom + r.height / 2 }
     const h = cursorHeading(head, { x: e.clientX - r.left, y: e.clientY - r.top })
     if (h !== null) steer(w, h)
-  }, [])
+  }, [endAfk])
   const onCanvasDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.pointerType !== 'mouse') return
     e.preventDefault()
@@ -288,6 +359,7 @@ export default function VoranyxPage() {
       <div className="w-full mb-2 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(360, 480) }}>
         <span className="gx-label text-[9px] text-[#7fd8e6]/40">length</span>
         <span className="gx-value text-[#e8feff] text-lg leading-none" style={{ textShadow: '0 0 8px #37e6ff70' }}>{len}</span>
+        <span className="gx-label text-[9px] text-[#7fd8e6]/40 ml-1">peak {peak}</span>
         <span className="gx-label text-[9px] text-[#7fd8e6]/30 ml-1">best {best}</span>
         <div className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden ml-auto max-w-[130px]">
           <div className="h-full rounded-full transition-all duration-100" style={{ width: `${boostPct}%`, background: lowBoost ? '#ff5d9e' : '#37e6ff', boxShadow: `0 0 10px ${lowBoost ? '#ff5d9e' : '#37e6ff'}` }} />
@@ -339,12 +411,14 @@ export default function VoranyxPage() {
           <div className="absolute inset-0 overflow-y-auto bg-[#04040a]/75 rounded-md">
            <div className="min-h-full flex flex-col items-center justify-center gap-2.5 text-center px-6 py-4">
             <div className="gx-title text-[#c86bff] text-lg tracking-[0.3em] uppercase" style={{ textShadow: '0 0 14px #c86bff' }}>Scattered</div>
-            <div className="gx-value font-mono text-[#e8feff] text-3xl leading-none" style={{ textShadow: '0 0 12px #37e6ff80' }}>{len}</div>
-            <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 italic max-w-[280px]">{taunt(len)}</p>
+            <div className="gx-label text-[9px] text-[#7fd8e6]/45 -mb-1">peak length</div>
+            <div className="gx-value font-mono text-[#e8feff] text-3xl leading-none" style={{ textShadow: '0 0 12px #37e6ff80' }}>{peak}</div>
+            {len !== peak && <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider -mt-1">final {len}</div>}
+            <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 italic max-w-[280px]">{taunt(peak)}</p>
             <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">
               {mode === 'daily'
-                ? <>daily #{dailyNumber()} · best {dailyBest}{len >= dailyBest && len > 0 ? ' ✦ today’s best' : ''}</>
-                : <>best {best}{len >= best && len > 0 ? ' ✦ new best' : ''}</>}
+                ? <>daily #{dailyNumber()} · best {dailyBest}{peak >= dailyBest && peak > 0 ? ' ✦ today’s best' : ''}</>
+                : <>best {best}{peak >= best && peak > 0 ? ' ✦ new best' : ''}</>}
             </div>
             <div className="flex items-center gap-2 mt-1">
               <button onClick={restart} className="gx-label text-[11px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-5 py-2 rounded-[2px]" style={{ boxShadow: '0 0 18px #37e6ff80' }}>dive again →</button>
@@ -352,7 +426,7 @@ export default function VoranyxPage() {
                 <button onClick={onShare} className="gx-label text-[11px] text-[#37e6ff] border border-[#37e6ff]/40 hover:border-[#37e6ff] px-5 py-2 rounded-[2px] transition-colors">{shared ? 'copied ✓' : 'share'}</button>
               )}
             </div>
-            {mode === 'daily' && <DailyLeaderboard gameId="voranyx" accent="#37e6ff" score={len} className="mt-1.5" />}
+            {mode === 'daily' && <DailyLeaderboard gameId="voranyx" accent="#37e6ff" score={peak} className="mt-1.5" />}
            </div>
           </div>
         )}
@@ -364,11 +438,11 @@ export default function VoranyxPage() {
         maxWidth={deckMaxW}
         stick
         onStick={deckStick}
-        buttons={[{ id: 'boost', label: 'Boost', glyph: '»', hint: 'space', size: 'lg' }]}
-        onPress={boostOn}
-        onRelease={boostOff}
+        buttons={[{ id: 'boost', label: 'Boost', glyph: '»', hint: 'space', size: 'lg' }, { id: 'afk', label: afk ? 'AFK on' : 'AFK', glyph: '∞' }]}
+        onPress={deckPress}
+        onRelease={deckRelease}
         hint="drag the stick to steer · hold boost to surge"
-        keyLegend={[{ keys: 'W A S D / mouse', label: 'steer' }, { keys: 'Space / click', label: 'boost' }]}
+        keyLegend={[{ keys: 'W A S D / mouse', label: 'steer' }, { keys: 'Space / click', label: 'boost' }, { keys: 'F', label: 'afk 5 min' }, { keys: 'wheel / + -', label: 'zoom' }]}
       />
 
 
@@ -387,7 +461,7 @@ export default function VoranyxPage() {
 }
 
 // ── rendering ───────────────────────────────────────────────────────────────────
-function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: number; y: number }, live: boolean, playerSkin: Skin) {
+function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: number; y: number }, live: boolean, playerSkin: Skin, userZoom: number, afkLeft: number | null) {
   const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
   const cw = canvas.clientWidth || 440
   const ch = canvas.clientHeight || 587
@@ -412,7 +486,8 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: numbe
   // zoom out harder as you grow so a mid-game worm sees room ahead of it (was 0.95 - mass*0.0019,
   // which barely backed off — 0.855 at mass 50). Steeper slope + lower floor: ~0.74 at mass 50,
   // floors at 0.5 (whole closing ring in view) from ~mass 96 up.
-  const zoom = zoomFor(p?.mass)
+  // M427 s4: x the player's own eased zoom (wheel / + -), client-only
+  const zoom = viewZoom(p?.mass, userZoom)
   const toX = (wx: number) => (wx - cam.x) * zoom + cw / 2
   const toY = (wy: number) => (wy - cam.y) * zoom + ch / 2
 
@@ -545,6 +620,12 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: numbe
     }
     if (pl.stasisT > 0) badge('stasis', 'STASIS ' + Math.ceil(pl.stasisT) + 's', STASIS_COL)
     if (pl.magnetT > 0) badge('magnet', 'MAGNET ' + Math.ceil(pl.magnetT) + 's', MAGNET_COL)
+    if (afkLeft !== null) {
+      const sec = Math.ceil(afkLeft)
+      ctx.shadowBlur = 6; ctx.shadowColor = ATHER
+      ctx.font = '600 11px ui-monospace, monospace'; ctx.textAlign = 'left'; ctx.fillStyle = ATHER
+      ctx.fillText('AFK ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'), 12, by); ctx.shadowBlur = 0; by += 17
+    }
   }
 }
 

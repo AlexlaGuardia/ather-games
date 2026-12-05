@@ -30,6 +30,18 @@ import {
   easeTurn,
   TURN_ACCEL,
   TURN_RATE,
+  length,
+  metabRate,
+  METAB_GRACE,
+  afkHeading,
+  AFK_LOOP,
+  AFK_PERIOD,
+  AFK_EDGE,
+  zoomTarget,
+  easeZoom,
+  ZOOM_MIN,
+  ZOOM_MAX,
+  viewZoom,
 } from './voranyx'
 
 let pass = 0
@@ -322,6 +334,82 @@ function ok(name: string, cond: boolean) {
   p.angle = 0; p.angVel = 0; steer(w, Math.PI / 2)
   tick(w, dt)
   ok(`tick eases the player's turn (first frame ${p.angle.toFixed(4)} rad <= ${(TURN_ACCEL * dt * dt).toFixed(4)})`, p.angle > 0 && p.angle <= TURN_ACCEL * dt * dt + 1e-9)
+}
+
+// 20. M427 s4: the SCORE is the peak length, not the length at death
+{
+  const w = makeWorld(31, 0)
+  const p = player(w)!
+  p.x = 0; p.y = 0; w.food = []
+  p.mass = p.grown = 80
+  tick(w, 0.016)
+  p.mass = p.grown = 30; w.food = []
+  tick(w, 0.016)
+  ok('score = peak after a shrink (80, not 30)', score(w) === 80 && length(w) === 30)
+  p.x = w.radius + 40; p.y = 0
+  tick(w, 0.016)
+  ok('after death the score still reads the peak', w.state === 'over' && score(w) === 80)
+}
+
+// 21. M427 s4: the burn is gated by hunger: fed < hungry < surging (Alex: "swimming against the current")
+{
+  const m = 120
+  const fed = metabRate(m, 0, false), hungry = metabRate(m, METAB_GRACE + 1, false), surge = metabRate(m, 0, true)
+  ok('a fed worm burns well under a hungry one', fed > 0 && fed <= hungry * 0.3)
+  ok('a surge burns more than idling', surge > hungry)
+  // in the sim: a worm fed one dross a second holds; the same worm idling (no food) bleeds
+  const run = (feed: boolean) => {
+    const w = makeWorld(5, 0); const p = player(w)!
+    p.x = 0; p.y = 0; p.angle = 0; steer(w, 0); p.mass = p.grown = 100
+    for (let i = 0; i < 60 * 60; i++) {
+      w.food = []
+      if (feed && i % 60 === 0) w.food.push({ x: p.x + Math.cos(p.angle) * 4, y: p.y + Math.sin(p.angle) * 4, kind: 'dross' })
+      if (Math.hypot(p.x, p.y) > 1500) { p.x = 0; p.y = 0 }
+      tick(w, 1 / 60)
+    }
+    return p.mass
+  }
+  const held = run(true), idled = run(false)
+  ok(`fed 1 dross/s for 60 s holds its size (100 -> ${held.toFixed(1)})`, held >= 100)
+  ok(`idling 60 s bleeds (100 -> ${idled.toFixed(1)})`, idled < 80)
+  // boosting bleeds faster than cruising
+  const burn = (boost: boolean) => {
+    const w = makeWorld(6, 0); const p = player(w)!
+    p.x = 0; p.y = 0; p.mass = p.grown = 100; p.hunger = 0
+    setBoost(w, boost)
+    for (let i = 0; i < 60; i++) { w.food = []; p.hunger = 0; p.boost = BOOST_MAX; tick(w, 1 / 60) }
+    return 100 - p.mass
+  }
+  ok('a fed surge burns more than fed cruising', burn(true) > burn(false) * 3)
+}
+
+// 22. M427 s4 AFK: a serpentine loop that turns slowly (stays local) and heads home near the void
+{
+  const w = makeWorld(9, 0); const p = player(w)!
+  p.x = 0; p.y = 0; p.angle = 0; p.target = 0
+  let maxD = 0, t = 0
+  for (let i = 0; i < 60 * 60; i++) { w.food = []; steer(w, afkHeading(t, 0, p.x, p.y, w.radius)); tick(w, 1 / 60); t += 1 / 60; maxD = Math.max(maxD, Math.hypot(p.x, p.y)) }
+  ok(`AFK loop stays local over 60 s (max ${maxD.toFixed(0)} u from start, < 900)`, maxD < 900 && w.state === 'playing')
+  const h0 = afkHeading(0, 0, 0, 0, 3000), h1 = afkHeading(AFK_PERIOD, 0, 0, 0, 3000)
+  ok('AFK heading: one wiggle later the loop has turned AFK_LOOP x period', Math.abs((h1 - h0) - AFK_LOOP * AFK_PERIOD) < 1e-9)
+  ok('AFK heading wiggles inside a period', Math.abs(afkHeading(AFK_PERIOD / 4, 0, 0, 0, 3000) - AFK_LOOP * AFK_PERIOD / 4) > 0.5)
+  const hx = 3000 - AFK_EDGE + 10
+  ok('AFK near the void heads for the centre', Math.abs(Math.cos(afkHeading(1, 0, hx, 0, 3000)) + 1) < 1e-9)
+}
+
+// 23. M427 s4 zoom: clamped, eased (in-between frames), client-only (view = growth zoom x user)
+{
+  let t = 1
+  for (let i = 0; i < 40; i++) t = zoomTarget(t, -100)
+  ok('zoom in clamps at ZOOM_MAX', t === ZOOM_MAX)
+  for (let i = 0; i < 40; i++) t = zoomTarget(t, 100)
+  ok('zoom out clamps at ZOOM_MIN', t === ZOOM_MIN)
+  ok('one notch moves the target', zoomTarget(1, 100) < 1 && zoomTarget(1, -100) > 1)
+  let z = 1, mids = 0, mono = true, prev = 1
+  for (let i = 0; i < 60; i++) { z = easeZoom(z, 1.5, 1 / 60); if (z > 1.02 && z < 1.48) mids++; if (z < prev) mono = false; prev = z }
+  ok(`zoom eases (${mids} in-between frames, monotonic, lands)`, mids >= 6 && mono && Math.abs(z - 1.5) < 0.01)
+  ok('a single frame never jumps the whole gap', easeZoom(1, 1.5, 1 / 60) < 1.15)
+  ok('view zoom = growth zoom x user zoom', Math.abs(viewZoom(60, 1.3) - zoomFor(60) * 1.3) < 1e-12)
 }
 
 console.log(`\nVORANYX sim: ${pass} passed, ${fail} failed`)

@@ -1,5 +1,6 @@
 // M427 s1: play Voranyx on prod at 1280x800 (mouse) and 390x844 phone (touch stick), throwaway contexts.
 // Shots: start card, a run, a death; layout boxes, overflow, fps, page errors. Usage: npx tsx scripts/m427-voranyx-audit.mts <outdir>
+// M427 s4: zoom eases + clamps, AFK runs then stops on input, score = peak after a shrink (death card peak + final).
 // M427 s3 (?probe=1 hooks; a probed run never saves a best): the crested head on you + every rival, the first-node
 // marking after a seed, fps with a giant (length ~1000) serpent, + a desktop shot per sheet skin (?skin=).
 import puppeteer from 'puppeteer-core'
@@ -13,7 +14,7 @@ let fails = 0
 const DESKTOP_CSS = `document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = ':root{--ac-reserve:116px;--ac-wscale:2.2;--ac-vwcap:94vw} .ac-deck.ac-has-keys{display:none} .ac-keys{display:flex !important}'; document.head.appendChild(st) })`
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const fpsProbe = (p: any) => p.evaluate(() => new Promise<{ fps: number; worst: number }>(res => { let n = 0, last = performance.now(), worst = 0; const s = last; const f = () => { const t = performance.now(); worst = Math.max(worst, t - last); last = t; n++; if (t - s < 2000) requestAnimationFrame(f); else res({ fps: Math.round(n / ((t - s) / 1000)), worst: Math.round(worst) }) }; requestAnimationFrame(f) }))
-const hud = (p: any) => p.evaluate(() => { const t = document.body.innerText; return { len: t.match(/length\s*(\d+)/i)?.[1], best: t.match(/best\s*(\d+)/i)?.[1], over: /scattered/i.test(t) } })
+const hud = (p: any) => p.evaluate(() => { const t = document.body.innerText; return { len: t.match(/length\s*(\d+)/i)?.[1], peak: t.match(/peak\s*(\d+)/i)?.[1], best: t.match(/best\s*(\d+)/i)?.[1], over: /scattered/i.test(t), card: t.match(/peak length\s*(\d+)/i)?.[1], final: t.match(/final\s*(\d+)/i)?.[1] } })
 const layout = (p: any) => p.evaluate(() => {
   const r = (el: Element | null) => { if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } }
   const btn = [...document.querySelectorAll('button')].find(b => /boost/i.test(b.getAttribute('aria-label') ?? ''))
@@ -106,6 +107,55 @@ for (const dev of ['desktop', 'phone'] as const) {
   // M427 s3 perf: a giant (length ~1000) on screen holds the frame rate
   await clickText(p, '▶\\s*START') // dive again relaunches straight into a live run; a start card only if one shows
   await sleep(400)
+  // ── M427 s4 legs ──────────────────────────────────────────────────────────────
+  // zoom (desktop wheel / phone has none: desktop-only game): eased, clamped, client-only
+  if (dev === 'desktop') {
+    const z = (): Promise<any> => p.evaluate(() => (window as any).__vxZoom?.())
+    await p.mouse.move(cx, cy)
+    const z0 = await z()
+    await p.mouse.wheel({ deltaY: -300 }) // three notches in
+    const zs: any[] = await p.evaluate(() => new Promise(res => { const out: any[] = []; const s0 = performance.now(); const f = () => { out.push((window as any).__vxZoom()); if (performance.now() - s0 < 900) requestAnimationFrame(f); else res(out) }; requestAnimationFrame(f) }))
+    const tgt = zs[zs.length - 1].target, mids = zs.filter(q => q.user > z0.user + 0.02 && q.user < tgt - 0.02).length
+    console.log('zoom', JSON.stringify({ z0, tgt, mids, end: zs[zs.length - 1] }))
+    ok(tgt > z0.target && mids >= 4 && Math.abs(zs[zs.length - 1].user - tgt) < 0.02, `desktop: wheel zoom eases in (target ${z0.target.toFixed(2)} -> ${tgt.toFixed(2)}, ${mids} in-between frames, lands ${zs[zs.length - 1].user.toFixed(3)})`)
+    for (let i = 0; i < 12; i++) await p.mouse.wheel({ deltaY: -200 })
+    await sleep(900); const zi = await z()
+    for (let i = 0; i < 16; i++) await p.keyboard.press('-')
+    await sleep(900); const zo = await z()
+    console.log('zoom clamps', JSON.stringify({ zi, zo }))
+    ok(Math.abs(zi.user - 1.6) < 0.01 && Math.abs(zo.user - 0.5) < 0.01, `desktop: zoom clamps in at ${zi.user.toFixed(2)} (1.6) and out at ${zo.user.toFixed(2)} (0.5, the - key)`)
+    await p.screenshot({ path: `${out}/desktop-e-zoomed-out.png` })
+    for (let i = 0; i < 5; i++) await p.keyboard.press('=')
+  }
+  // AFK: F (desktop) / the deck button (phone) starts the loop autopilot; the worm keeps moving; an input ends it
+  const tapBtn = async (re: string) => { const b = await p.evaluate((re: string) => { const x = [...document.querySelectorAll('button')].find(q => new RegExp(re, 'i').test(q.getAttribute('aria-label') ?? '')); const r = x?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }, re); if (b) await p.touchscreen.tap(b.x, b.y); return !!b }
+  if (dev === 'desktop') await p.keyboard.press('f')
+  else ok(await tapBtn('^afk'), 'phone: AFK deck button found')
+  const a0 = await p.evaluate(() => ({ afk: (window as any).__vxAfk?.(), turn: (window as any).__vxTurn?.() }))
+  await sleep(3000)
+  const a1 = await p.evaluate(() => ({ afk: (window as any).__vxAfk?.(), turn: (window as any).__vxTurn?.() }))
+  await shot('f-afk')
+  console.log('afk', JSON.stringify({ a0, a1 }))
+  ok(a0.afk?.on && a1.afk?.on && a1.afk.left < a0.afk.left && a0.afk.left > 290 && Math.abs(a1.turn.a - a0.turn.a) > 0.2, `${dev}: AFK runs (left ${a0.afk?.left?.toFixed(1)} -> ${a1.afk?.left?.toFixed(1)} s of 300, heading moved ${(a1.turn?.a - a0.turn?.a).toFixed(2)} rad)`)
+  if (dev === 'desktop') await p.keyboard.press('w')
+  else await tapBtn('boost')
+  await sleep(300)
+  const a2 = await p.evaluate(() => (window as any).__vxAfk?.())
+  ok(a2 && !a2.on, `${dev}: AFK stops on input (${dev === 'desktop' ? 'W key' : 'boost'}): on=${a2?.on}`)
+  // score = peak: grow, shrink, then end the run; the HUD + the death card read the peak, the card shows the final
+  await p.evaluate(() => (window as any).__vxMass?.(240)); await sleep(500)
+  await p.evaluate(() => (window as any).__vxMass?.(90)); await sleep(500)
+  const hs = await hud(p), sc = await p.evaluate(() => (window as any).__vxScore?.())
+  console.log('peak', JSON.stringify({ hs, sc }))
+  ok(sc?.peak === 240 && sc?.length <= 91 && hs.peak === '240', `${dev}: score = peak after a shrink (peak ${sc?.peak}, length ${sc?.length}, HUD peak ${hs.peak})`)
+  await p.evaluate(() => (window as any).__vxKill?.()); await sleep(1500)
+  const hd = await hud(p)
+  console.log('death card', JSON.stringify(hd))
+  await shot('g-peak-death')
+  ok(hd.over && hd.card === '240' && !!hd.final && +hd.final < 240, `${dev}: death card shows peak ${hd.card} + final ${hd.final}`)
+  // back to a fresh live run for the giant leg
+  ok(await clickText(p, 'dive again'), `${dev}: dive again after the peak run`)
+  await sleep(500); await clickText(p, '▶\\s*START'); await sleep(400)
   const baseF = await fpsProbe(p) // same-session baseline: the box's headless fps swings with peer load
   ok(await p.evaluate(() => (window as any).__vxGiant?.(1000)), `${dev}: giant probe armed`)
   await sleep(1500)
