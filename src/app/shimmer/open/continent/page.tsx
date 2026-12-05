@@ -511,7 +511,7 @@ function boreProfile(hw: number): [number, number][] {
 }
 function Tunnels({ R, cave }: { R: Region; cave: Cavern | null }) {
   const built = useMemo(() => {
-    const lining: number[] = [], lamps: number[] = []
+    const lining: number[] = [], lamps: number[] = [], floor: number[] = []   // M448 s2: the floor its own mesh (drawn over coplanar ground)
     const portals: { x: number; y: number; z: number; yaw: number; hw: number; top: number }[] = []
     const quad = (out: number[], a: number[], b: number[], c: number[], d: number[]) => out.push(...a, ...b, ...c, ...a, ...c, ...d)
     for (const t of R.meta.network?.tunnels ?? []) {
@@ -574,7 +574,7 @@ function Tunnels({ R, cave }: { R: Region; cave: Cavern | null }) {
         }
         // the floor, wall to wall: the road ribbon is only the carriageway, and the walkways either side had nothing
         // under them (Alex 11-14: "where the road meets the wall i can see right through")
-        quad(lining, at(A, -hw, 0.03), at(B, -hw, 0.03), at(B, hw, 0.03), at(A, hw, 0.03))
+        quad(floor, at(A, -hw, 0.03), at(B, -hw, 0.03), at(B, hw, 0.03), at(A, hw, 0.03))
         lampAcc += 2.5
         if (lampAcc >= 16) {
           lampAcc = 0; side = -side
@@ -598,12 +598,15 @@ function Tunnels({ R, cave }: { R: Region; cave: Cavern | null }) {
       g.translate(0, 0, -1.6)
       return g
     }
-    return { lining: mk(lining), lamps: mk(lamps), portals: portals.map(p => ({ ...p, geo: portalGeo(p.hw, p.top) })) }
+    return { lining: mk(lining), floor: mk(floor), lamps: mk(lamps), portals: portals.map(p => ({ ...p, geo: portalGeo(p.hw, p.top) })) }
   }, [R, cave])
-  useEffect(() => () => { built.lining.dispose(); built.lamps.dispose(); for (const p of built.portals) p.geo.dispose() }, [built])
+  useEffect(() => () => { built.lining.dispose(); built.floor.dispose(); built.lamps.dispose(); for (const p of built.portals) p.geo.dispose() }, [built])
   return (
     <>
       <mesh geometry={built.lining}><meshLambertMaterial color={BORE_COL} side={THREE.DoubleSide} /></mesh>
+      {/* M448 s2 (Alex 12-05 "glitched patches near it on the floor"): where the fitted floor meets the sculpted ground at a mouth the
+          two lie within a few cm of each other and z-fought; the floor wins the depth test by a polygon offset, no ground is moved */}
+      <mesh geometry={built.floor}><meshLambertMaterial color={BORE_COL} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} /></mesh>
       <mesh geometry={built.lamps}><meshBasicMaterial color={LAMP_COL} side={THREE.DoubleSide} /></mesh>
       {built.portals.map((p, i) => (
         <mesh key={i} geometry={p.geo} position={[p.x, p.y, p.z]} rotation={[0, p.yaw, 0]}>
