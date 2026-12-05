@@ -21,6 +21,7 @@ import { stepCrumbles, type Crumble } from './champ-crumble'
 import { easeRemote, NET_HIT_MAX } from '../shared/fight-share'   // M28: a non-host's Hollows ease to the host's snapshot
 import { ECON, payReload } from '../shared/vitals-economy'
 import { absorbBubble, type Bubble } from '../shared/bubble'   // BETA M451: Threshold's bubble takes a blow first
+import { skinCut, type BlowSrc } from '../shared/mana-skin-rule'   // BETA M452: a skin holding the keeper cuts a manalic blow 40%
 import { H2, h2Walker, h2Track, h2Chase, h2MayWind, h2Rise, h2Zips, h2EaseSink, h2Flinch, h2Creep, h2Stray, h2Brood, leadAim, h2Mass, h2Bit, h2Roam, h2Roams, walks, formWalker, formScale, mayFuse, h2DropTick, type H2Form } from './hollows2'   // BETA M358 s1 (?hollows2=1): the Hollows pass
 import { stepFlit, flitHit, type FlitStep } from './flit-pose'
 import { bodyBlocked, segmentHit, lineOfSight, steer, type Structures, type SteerMem } from './obstacles'
@@ -406,10 +407,10 @@ export function spawnHollow(c: Combat, T: Terrain, x: number, z: number, kind: H
  *  here: the next stepCombat gives a Hollow taken to 0 between steps its kill event + drop (1f0e15d2), so a guest's kill
  *  drops exactly once, and the host's drop-watch tells every keeper. Unknown or dead id = ignored (it died first). */
 /** #1651: the host says one of its Hollows reached ME (a guest). Raw damage; MY frame's defence applies, as if local. */
-export function applyNetHurt(c: Combat, raw: number) {
+export function applyNetHurt(c: Combat, raw: number, src?: BlowSrc) {   // M452: `src` = a relayed keeper's gun / cast (none = a Hollow)
   const k = c.keeper
   if (!(raw > 0) || raw > 50 || k.hp <= 0) return
-  hurtKeeper(c, raw)
+  hurtKeeper(c, raw, src)
 }
 /** M258 (Alex 11-28, live MP: the guest "kept playing at 0" with a stuck gun): the host's blows that reached me this frame, and
  *  what they did (hurt / skin / DOWN). The events are TAKEN OUT of c.events and handed back, because the frame loop applies these
@@ -445,18 +446,22 @@ function popSkin(c: Combat, f: CombatField) {
 /** THE one way a blow reaches the keeper. The frame's defence first (blowCost), then the Mana Skin holding them takes what
  *  it can ({kind:'skin'}), popping once at 0 ({kind:'skin-pop'}); only the rest reaches health ({kind:'hurt'}, regen
  *  delay restarts, {kind:'down'} at 0). A blow the skin swallows whole leaves health and its regen alone. */
-export function hurtKeeper(c: Combat, raw: number) {
+export function hurtKeeper(c: Combat, raw: number, src?: BlowSrc) {
   const k = c.keeper
   if (k.hp <= 0) return
   let cost = blowCost(k, raw)
   const b = c.bubble
-  if (b && b.hp > 0 && cost > 0) {   // M451: the bubble around me takes the blow first (M452's 40% rule = absorbBubble's share)
+  if (b && b.hp > 0 && cost > 0) {   // M451: the bubble around me takes the blow first, whole
     const r = absorbBubble(b, cost)
     cost = r.rest
     c.events.push({ kind: 'skin', absorbed: r.absorbed })
     if (r.popped) c.events.push({ kind: 'skin-pop' })
   }
   const f = skinField(c)
+  // BETA M452 THE MANA SKIN RULE (shared/mana-skin-rule.ts). ORDER (agreed with M451): bubble first (above), THEN while a skin still
+  // holds me (a field's shell or my own) a manalic blow (`src`: a gun / a cast) is cut by MANA_SKIN_DR before that skin and health.
+  // No `src` = a Hollow's blow: full, as before.
+  cost = skinCut(cost, src, !!f || !!(c.skin && c.skin.cur > 0))
   if (f) {
     const absorbed = Math.min(f.shell!, cost)
     f.shell! -= absorbed; cost -= absorbed
