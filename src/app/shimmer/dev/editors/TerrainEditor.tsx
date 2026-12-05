@@ -63,7 +63,7 @@ import { FURNITURE } from '../../open/ather/furniture'
 import { quad } from '../../open/ather/build-prefs'
 import { applySettlementEdits, addSettlementEdit, moveSettlementEdit, removeSettlementEdit, patchEdit, removedIds, type SettlementEdits, type EditedSettlement } from '../../open/ather/settlement-edits'   // M237
 import { SettlementMarkers, SettlementsPanel, namesForNextAdd, ISLAND_PUBLISH_ASK } from './settlements-tool'
-import { settleMarks, settleMarksOverlay, withMarks } from './builder-settle-marks'   // M437
+import { settleMarks, settleMarksOverlay, withMarks, hereAt, hereLabel } from './builder-settle-marks'   // M437
 
 // ── BETA M83 p1 s1a: the editor works on the World Builder DRAFT (world/builder.ts), never on the live layer. Save + autosave write
 // the draft; PUBLISH makes it a version and puts it live; the history rolls back to any version. Players see nothing until Publish.
@@ -227,6 +227,12 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   useEffect(() => { setShowMarks(map === 'ather2') }, [map])
   const marksList = useMemo(() => (showMarks && !solo && !nyx && baseNet ? settleMarks({ ...(routedNet ?? baseNet), settlements: settleList }) : []), [showMarks, solo, nyx, baseNet, routedNet, settleList])
   const marksOv = useMemo((): Overlay | null => (marksList.length ? settleMarksOverlay(marksList) : null), [marksList])
+  // M437 s2 (Alex painting in creative mode: "is Plantainbank a zone in Brightstead"): which footprint the brush stands in, read
+  // under the pointer in both views (2D hover, Fly raycast); off with the marks. M toggles the marks (fullscreen Fly has no panel).
+  const [here, setHere] = useState('')
+  const marksRef = useRef(marksList); marksRef.current = marksList
+  const noteHere = useCallback((x: number, z: number) => { const m = marksRef.current; setHere(m.length ? hereLabel(hereAt(m, x, z)) : '') }, [])
+  useEffect(() => { if (!marksList.length) setHere('') }, [marksList])
   const [selZone, setSelZone] = useState<string | null>(null)   // the zone whose tag popup is open
   const [buildZone, setBuildZone] = useState<string | null>(null)   // M84 s2: the zone whose build is open
   const zoneDrag = useRef<{ ax: number; az: number; bx: number; bz: number } | null>(null)
@@ -613,6 +619,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     const p = { x: px, z: pz }
     const B = bases.current.get(tileRef.current)
     setHover({ x: Math.round(p.x - (B ? B.ox : 0)), z: Math.round(p.z - (B ? B.oz : 0)), h: heightAt(p.x, p.z), d: 0 })
+    noteHere(p.x, p.z)   // M437 s2
     if (dashCourse.move(p.x, p.z)) return   // M260 s1
     if (paint.current) { paint.current.x = p.x; paint.current.z = p.z }
     const zd = zoneDrag.current; if (zd) { zd.bx = p.x; zd.bz = p.z; setZoneBox(normRect(zd.ax, zd.az, zd.bx, zd.bz)) }
@@ -748,6 +755,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const canPlace = solo || map === 'wilds' || nyx   // M85 s1: Scenery mode on the Wilds too; M260 s1 the Dash floor (its pieces draw in the race later); M330 Nyx (the continent draws them)
   const placing = canPlace && view === 'fly' && brush === 'place'
   const canPlaceRef = useRef(canPlace); canPlaceRef.current = canPlace
+  const marksAllowed = useRef(!solo && !nyx); marksAllowed.current = !solo && !nyx   // M437 s2: the M key's map gate (the button's own)
   // M168 s2: the draft's water as drawn (a lily's level); worked out only when asked
   // M260 s5: under the cursor, the hollow a Water click would fill (the tag says so before the click)
   const hoverFill = useMemo(() => dash && brush === 'water' && level === null && hover ? dashBasinFill((edits.current[DASH_LAYER_TILE] as Record<string, number> | undefined) ?? null, hover.x, hover.z) : null, [dash, brush, level, hover?.x, hover?.z, rev])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -776,6 +784,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       else if (e.key === ']') setRadius(r => Math.min(80, r + 4))
       else if (!mod && e.code === 'KeyF' && !e.repeat && viewRef.current === 'fly') setFull(f => !f)
       else if (!mod && e.code === 'KeyO' && !e.repeat) setShowOv(v => !v)   // M105: the POI + roads overlay
+      else if (!mod && e.code === 'KeyM' && !e.repeat && opts.current.brush !== 'place' && marksAllowed.current) setShowMarks(v => !v)   // M437 s2: the settlement marks (Place keeps M = move)
       else if (e.key === 'Escape') setFull(false)
     }
     window.addEventListener('keydown', onKey)
@@ -896,8 +905,9 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const on = 'bg-amber-500/20 border-amber-400 text-amber-200', off = 'bg-white/5 border-white/15 text-white/60 hover:text-white'
   const mk = { green, solo, nyx, dash }   // M324: which tools this map can use (builder-layout.ts)
   const toolList = TOOLS.filter(t => t !== 'spray' || dash)
+  const hereTag = <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none rounded bg-black/70 border border-amber-400/40 px-2 py-0.5 text-[11px] font-mono text-amber-200" data-testid="settle-here">{here}</div>   // M437 s2
   const keyHint = placing ? 'Place: click the view, right places, left picks up · E inventory · 1-9 hotbar · wheel size · R turn · T turn step · G snap · M move · X delete · B blocks or not · Ctrl+Z undo · K scatter brush · P back to the brushes · WASD move'
-    : `${lockLook ? 'click the view: mouse looks, crosshair = brush, left = sculpt, Esc frees' : 'right-drag look · left-drag sculpt'} · WASD move · Space/C up/down · Shift fast · wheel zoom · T top-down · - = strength · [ ] radius · F fullscreen · O POIs · 1-9 tools · ctrl+z undo · ctrl+s save`
+    : `${lockLook ? 'click the view: mouse looks, crosshair = brush, left = sculpt, Esc frees' : 'right-drag look · left-drag sculpt'} · WASD move · Space/C up/down · Shift fast · wheel zoom · T top-down · - = strength · [ ] radius · F fullscreen · O POIs · M settlements · 1-9 tools · ctrl+z undo · ctrl+s save`
   const published = [...(snapB?.index.versions ?? [])].reverse().filter(v => !isCheck(v.note))
   const histView = historyRows(published, histAll)
   const label = 'text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1'
@@ -929,11 +939,12 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
           {/* the 3x3 ring only: bases caches every tile opened this session (builder-fly-check saw 18 meshes after two tiles) */}
           <BuilderFly tiles={[...bases.current.entries()].filter(([, b]) => Math.abs(b.tx - B.tx) <= 1 && Math.abs(b.ty - B.ty) <= 1).map(([name, b]): FlyTile => ({ name, ox: b.ox, oz: b.oz, nx: b.meta.nx, nz: b.meta.nz, cell: b.meta.cell, sizeX: b.meta.sizeX, sizeZ: b.meta.sizeZ, h: b.h, waterY: b.meta.waterY, voidV: b.voidV, noSea: solo, full: solo, sand: dash, wilds: !solo && !nyx, voidDrop: b.voidDrop, voided: b.voided, band: bandFn }))}
             deltas={n => (dashSwim && n === DASH_LAYER_TILE ? dashSwim.ground ?? undefined : edits.current[n])} rev={rev + swimN.current * 100000} tileRev={tileRev} heightAt={heightAt} radius={radius} focus={glade ? GLADE_FOCUS : { x: B.ox, z: B.oz }}
-            onBegin={beginAt} onMove={moveAt} onEnd={endStroke} lockLook={lockLook} onLock={setLocked} overlay={flyOv} parts={flyParts} pool={glade}
+            onBegin={beginAt} onMove={moveAt} onHover={noteHere} onEnd={endStroke} lockLook={lockLook} onLock={setLocked} overlay={flyOv} parts={flyParts} pool={glade}
             place={canPlace ? place.api : undefined} placing={placing} fixed={glade}
             dashWater={dash ? { ground: edits.current[DASH_LAYER_TILE] ?? null, water: (edits.current[wkey(DASH_LAYER_TILE)] as WaterMap | undefined) ?? null } : undefined}
             dashSwim={dashSwim ? { ground: dashSwim.ground, pool: dashSwim.pool } : undefined}
             gpaint={canPaint && edits.current[GPAINT_KEY] ? { cells: edits.current[GPAINT_KEY], rev: tileRev(GPAINT_KEY), rgb: gpRgb } : undefined} />
+          {here && !placing && hereTag}
           {placing && <PlaceHud place={place} locked={locked} count={pieceCount(propList)} status={status} />}
           {!full && !placing && <div className="absolute left-2 bottom-2 rounded bg-black/60 px-2 py-1 text-[11px] font-mono text-white/75 tabular-nums pointer-events-none" data-testid="fly-hud">
             {TOOL_KEY[brush]} · strength {strength.toFixed(2)} m/tick (- =) · radius {radius} m ([ ]){lockLook ? (locked ? ' · Esc frees the mouse' : ' · click to lock the mouse') : ''}
@@ -945,6 +956,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         <canvas ref={canvas} className="w-full h-full block" style={{ cursor: 'none' }}
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={endStroke} onPointerCancel={endStroke}
           onPointerLeave={() => { setCursor(null); setHover(null) }} data-testid="terrain-canvas" />
+        {here && view !== 'fly' && hereTag}
         {cursor && B && brush === 'water' && hover && Number.isFinite(hover.h) && <div className="absolute pointer-events-none rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-mono text-sky-200" style={{ left: `${cursor.u * 100}%`, top: `${cursor.v * 100}%`, transform: 'translate(12px, 12px)' }} data-testid="water-level-tag">
           {hoverFill ? `fills the hollow · water ${hoverFill.level.toFixed(1)} m` : waterTag(level ?? Math.round((hover.h + (dash ? DASH_POOL_DEPTH : 1)) * 10) / 10, hover.h)}</div>}
         {cursor && B && (
@@ -1000,7 +1012,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
           <div className="flex flex-wrap gap-1">
             {(['2d', 'fly'] as const).map(v => <button key={v} className={`${btn} ${view === v ? on : off}`} onClick={() => setView(v)} data-testid={`view-${v}`} title={v === '2d' ? 'the whole tile from above' : 'fly over the ground in 3D'}>{v === '2d' ? 'Map (top-down)' : 'Fly (3D)'}</button>)}
             <button className={`${btn} ${showOv ? on : off}`} onClick={() => setShowOv(v => !v)} data-testid="overlay-toggle" title="POIs + roads, where the game puts them (read-only) (key O)">POIs + roads (O)</button>
-            {!solo && !nyx && <button className={`${btn} ${showMarks ? on : off}`} onClick={() => setShowMarks(v => !v)} data-testid="marks-toggle" title="every settlement's footprint ring, its name and its gate (read-only, builder only)">Settlements</button>}
+            {!solo && !nyx && <button className={`${btn} ${showMarks ? on : off}`} onClick={() => setShowMarks(v => !v)} data-testid="marks-toggle" title="every settlement's footprint ring, its name and its gate; the tag at the top says which one the brush is in (read-only, builder only) (key M)">Settlements (M)</button>}
             {view === 'fly' && canPlace && <button className={`${btn} ${placing ? on : off}`} onClick={() => setBrush(b => (b === 'place' ? 'raise' : 'place'))} data-testid="place-toggle" title="place props on the ground (key P)">{glade ? 'Place (P)' : 'Scenery (P)'}</button>}
             {view === 'fly' && <button className={`${btn} ${off}`} onClick={() => setFull(true)} data-testid="fly-full" title="the 3D view fills the window (key F, Esc leaves)">Fullscreen (F)</button>}
             {view === 'fly' && <button className={`${btn} ${lockLook ? on : off}`} onClick={() => setLockLook(v => !v)} data-testid="fly-lock" title="on: click the view to lock the mouse (look + crosshair brush, Esc frees it). off: left-drag sculpts at the pointer, right-drag looks">Mouse-look {lockLook ? 'on' : 'off'}</button>}
@@ -1145,6 +1157,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         <div className="text-xs font-mono text-white/55 space-y-0.5 tabular-nums">
           <div>{nEdits} edited vertices, {nWater} water cells, {nFalls} waterfall lines on {tile}</div>
           {hover && Number.isFinite(hover.h) && <div>({hover.x}, {hover.z}) · ground {hover.h.toFixed(1)} m{B && hover.h < B.meta.waterY ? ' · under the sea' : ''}</div>}
+          {here && <div className="text-amber-200/80" data-testid="settle-here-panel">{here}</div>}
           <div className="text-white/35 pt-1">Hold to paint. Brushes cross onto the neighbouring tiles so seams meet. You are editing the DRAFT: players see nothing until Publish (live on the next {LOAD_NAME[map]} load, no build).</div>
         </div>
         {/* M83: the whole map, the open tile lit, click to open (Alex 11-23) */}

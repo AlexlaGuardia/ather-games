@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { SETTLEMENT_R, type Network } from '../../open/ather/network'
 import { BRIGHTSTEAD_AT, BRIGHTSTEAD_GATE_R, GATE_R, allGates } from '../../open/ather/settlement-gates'
-import { settleMarks, settleMarksOverlay, withMarks, ringPts, RING_KIND, GATE_LABEL } from './builder-settle-marks'
+import { settleMarks, settleMarksOverlay, withMarks, ringPts, RING_KIND, GATE_LABEL, hereAt, hereLabel, overlaps } from './builder-settle-marks'
 import { lineColor, ROAD_COLOR, type Overlay } from './builder-pois'
 
 let pass = 0, fail = 0
@@ -55,5 +55,19 @@ ok(withMarks(O, null) === O, 'marks off = the overlay as it was')
 ok(withMarks(null, ov) === ov, 'overlay off = the marks alone')
 const both = withMarks(O, ov)!
 ok(!both.pois.some(p => p.name === 'X') && both.pois.some(p => p.kind === 'neck') && both.roads.length === 1 + ov.roads.length && !!both.outlines, 'both on: the overlay keeps its own, its settlement pins give way to the marks')
+
+// M437 s2: the HERE readout under the brush (creative mode, Alex: "is Plantainbank a zone in Brightstead")
+const B = marks[0], P = marks.find(m => m.name === 'Plantainbank')!
+ok(hereLabel(hereAt(marks, B.x, B.z)) === 'in Brightstead', 'Brightstead middle reads "in Brightstead"')
+ok(hereLabel(hereAt(marks, B.x + B.r - 1, B.z)) === 'in Brightstead' && !hereLabel(hereAt(marks, B.x + B.r + 1, B.z)).startsWith('in '), 'the edge is the ring (r-1 in, r+1 out)')
+ok(!!P && hereLabel(hereAt(marks, P.x, P.z)) === 'in Plantainbank', 'Plantainbank middle reads "in Plantainbank" (its own footprint, not Brightstead)')
+ok(!!P && !overlaps(P, B), 'Plantainbank does not overlap Brightstead on the v2 network')
+const far = hereAt(marks, B.x + B.r + 30, B.z)
+ok(far.inside.length === 0 && far.nearest?.id === 'brightstead' && Math.abs(far.gap - 30) < 0.01, `30 m out of Brightstead: nearest Brightstead, gap 30 (${far.nearest?.id} ${far.gap})`)
+ok(hereLabel(far) === 'outside · nearest Brightstead 30 m', `the outside line (${hereLabel(far)})`)
+// nested: a small mark inside a big one reads innermost first
+const nest = [{ ...B }, { id: 'x', name: 'Inner', x: B.x + 10, z: B.z, r: 20, gate: null }]
+ok(hereLabel(hereAt(nest, B.x + 10, B.z)) === 'in Inner · in Brightstead', 'nested footprints: innermost first')
+ok(hereLabel(hereAt([], 0, 0)) === '', 'no marks = no line')
 
 console.log(`${pass} pass / ${fail} fail`); process.exit(fail ? 1 : 0)

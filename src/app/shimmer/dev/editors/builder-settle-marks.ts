@@ -55,3 +55,22 @@ export function withMarks(ov: Overlay | null, marks: Overlay | null): Overlay | 
   if (!ov) return marks
   return { ...ov, pois: [...ov.pois.filter(p => p.kind !== 'settlement'), ...marks.pois], roads: [...ov.roads, ...marks.roads] }
 }
+
+// ── M437 s2 (Alex 12-05, painting city layouts in creative mode: "I can't see zones from here so I'm unsure if Plantainbank is a
+// zone in Brightstead"): a HERE readout under the brush. Which footprints the pointer stands in (innermost = smallest ring first),
+// else the nearest settlement and how far its ring is. Labels are plain UI ('in', 'outside', 'nearest'); names are the data's own.
+export interface Here { inside: SettleMark[]; nearest: SettleMark | null; gap: number }
+export function hereAt(marks: readonly SettleMark[], x: number, z: number): Here {
+  const d = (m: SettleMark) => Math.hypot(x - m.x, z - m.z)
+  const inside = marks.filter(m => d(m) <= m.r).sort((a, b) => a.r - b.r || d(a) - d(b))
+  let nearest: SettleMark | null = null, gap = Infinity
+  for (const m of marks) { const g = d(m) - m.r; if (g < gap) { gap = g; nearest = m } }
+  return { inside, nearest, gap: nearest ? Math.max(0, gap) : 0 }
+}
+/** the readout line: 'in Plantainbank · in Brightstead' / 'outside · nearest Plantainbank 40 m' / '' (no marks) */
+export function hereLabel(h: Here): string {
+  if (h.inside.length) return h.inside.map(m => `in ${m.name}`).join(' · ')
+  return h.nearest ? `outside · nearest ${h.nearest.name} ${Math.round(h.gap)} m` : ''
+}
+/** does footprint `a` overlap footprint `b` (rings cross or one holds the other) */
+export const overlaps = (a: SettleMark, b: SettleMark) => Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r
