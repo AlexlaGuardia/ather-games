@@ -36,6 +36,8 @@ import {
   type Element,
 } from './lib/voranyx'
 import { sfx } from './lib/sfx'
+import { ELEM_COLOR, BLANK, HOT, SKELETON, SKINS, DEFAULT_SKIN, elementColor, skinById, markingFor, type Marking, type Skin } from './lib/serpent'
+import { drawSerpent } from './lib/serpent-draw'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import ArcadeControls from '../_components/ArcadeControls'
@@ -43,17 +45,11 @@ import ArcadeControls from '../_components/ArcadeControls'
 const ATHER = '#37e6ff'
 const VOID_WARN = 520 // world units from the void edge at which the cue starts
 const OVER_DELAY_MS = 700 // the game-over overlay holds while your body dissolves
-const HOT = '#e8feff'
 const VOID_EDGE = '#c86bff'
 const MAGNET_COL = '#ff5cc8' // magnet power-up (pull)
 const STASIS_COL = '#ffe08a' // stasis / "infinity" power-up (no drain)
-const ELEM_COLOR: Record<Element, string> = {
-  mana: '#37e6ff',
-  storm: '#ffd54a',
-  earth: '#54ffae',
-  water: '#5d9eff',
-}
-const BLANK = '#dfe8f0'
+// what the last frame drew, per serpent (the prod probe reads it: head kind, first-node marking, skin)
+const DRAWN: { id: number; isPlayer: boolean; head: string; marking: Marking; skin: string; beads: number }[] = []
 
 // world-space ambient drift specks (parallax with the camera)
 const SPECKS = (() => {
@@ -77,6 +73,8 @@ export default function VoranyxPage() {
   const camRef = useRef({ x: 0, y: 0 })
   const syncT = useRef(0)
   const keysRef = useRef<Set<string>>(new Set()) // WASD / arrows held right now (desktop)
+  const skinRef = useRef<Skin>(SKINS[DEFAULT_SKIN]) // your serpent's skin (data on the one skeleton)
+  const probedRef = useRef(false) // a prod-check hook touched this run: it never saves a best
 
   const [started, setStarted] = useState(false)
   const [over, setOver] = useState(false)
@@ -97,6 +95,7 @@ export default function VoranyxPage() {
     else { seedRef.current = (seedRef.current * 1103515245 + 12345) >>> 0; seed = seedRef.current ^ (Date.now() >>> 0) }
     const w = makeWorld(seed)
     worldRef.current = w
+    probedRef.current = false
     const p = player(w)!
     camRef.current = { x: p.x, y: p.y }
     overRef.current = false
@@ -150,7 +149,8 @@ export default function VoranyxPage() {
         if (ev.died) {
           sfx.play('death')
           overRef.current = true // the sim stops now; the overlay waits for the body to dissolve
-          if (modeRef.current === 'daily') setDailyBest(saveDailyBest('voranyx', score(w)))
+          if (probedRef.current) { /* a probed run never saves */ }
+          else if (modeRef.current === 'daily') setDailyBest(saveDailyBest('voranyx', score(w)))
           else setBest(saveBest(score(w)))
           setLen(score(w))
           const dead = w
@@ -162,13 +162,55 @@ export default function VoranyxPage() {
         if (syncT.current >= 0.1) { syncT.current = 0; setLen(score(w)); if (p) setBoostPct((p.boost / BOOST_MAX) * 100) }
       }
 
-      render(canvas, w, ts, camRef.current, startedRef.current && !overRef.current)
+      render(canvas, w, ts, camRef.current, startedRef.current && !overRef.current, skinRef.current)
     }
     raf = requestAnimationFrame(draw)
     // read-only probe for the prod turn check (M427 s2): the player's heading + eased turn rate
     ;(window as unknown as { __vxTurn?: () => unknown }).__vxTurn = () => {
       const w = worldRef.current, p = w && player(w)
       return p ? { a: p.angle, v: p.angVel, t: w!.t } : null
+    }
+    // M427 s3: ?skin=<id> previews a skin on your serpent (skins are data; unlocks are a later slice).
+    // ?probe=1 arms the prod check's hooks; a probed run never saves a best.
+    const q = new URLSearchParams(window.location.search)
+    skinRef.current = skinById(q.get('skin'))
+    if (q.get('probe') === '1') {
+      const hook = window as unknown as Record<string, unknown>
+      // what the last frame drew: head kind + first-node marking + skin per serpent
+      hook.__vxLook = () => {
+        const w = worldRef.current, p = w && player(w)
+        return { drawn: DRAWN.map((d) => ({ ...d })), element: p?.element ?? null, expect: markingFor(p?.element ?? null), mass: p ? Math.round(p.mass) : 0 }
+      }
+      // a seed of this element right in front of your head (the real eat path paints you)
+      hook.__vxSeed = (element: Element) => {
+        const w = worldRef.current, p = w && player(w)
+        if (!w || !p || modeRef.current === 'daily') return false // never on the shared daily board
+        probedRef.current = true
+        for (const k of [12, 24, 36]) w.food.push({ x: p.x + Math.cos(p.angle) * k, y: p.y + Math.sin(p.angle) * k, kind: 'seed', element })
+        return true
+      }
+      // a giant: mass + a coiled body laid behind the head, stasis so it holds while the fps is read
+      hook.__vxGiant = (mass: number) => {
+        const w = worldRef.current, p = w && player(w)
+        if (!w || !p || modeRef.current === 'daily') return false // never on the shared daily board
+        probedRef.current = true
+        p.mass = p.grown = mass
+        p.stasisT = 60
+        p.swallows = []
+        const pts = segCount(mass)
+        const R = Math.min(1400, w.radius * 0.45)
+        // a circle through the head, tangent to the heading, curling one way: the body coils behind you
+        const cxw = p.x + Math.cos(p.angle + Math.PI / 2) * R, cyw = p.y + Math.sin(p.angle + Math.PI / 2) * R
+        const a0 = Math.atan2(p.y - cyw, p.x - cxw)
+        const tr: number[] = [p.x, p.y]
+        for (let i = 1; i < pts; i++) {
+          const rr = R * (1 - 0.35 * (i / pts)) // spiral in a little so the coil never lies on itself
+          const a = a0 - (i * 6) / R
+          tr.push(cxw + Math.cos(a) * rr, cyw + Math.sin(a) * rr)
+        }
+        p.trail = tr
+        return true
+      }
     }
     return () => cancelAnimationFrame(raf)
   }, [])
@@ -345,7 +387,7 @@ export default function VoranyxPage() {
 }
 
 // ── rendering ───────────────────────────────────────────────────────────────────
-function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: number; y: number }, live: boolean) {
+function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: number; y: number }, live: boolean, playerSkin: Skin) {
   const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
   const cw = canvas.clientWidth || 440
   const ch = canvas.clientHeight || 587
@@ -436,7 +478,7 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: numbe
     if (f._ts === undefined) f._ts = ts
     const k = (ts - f._ts) / 1000 / FALL_TIME
     if (k >= 1 || f.trail.length < 4) continue
-    const col = f.element ? ELEM_COLOR[f.element] : BLANK
+    const col = elementColor(f.element)
     const br = bodyRadius(f.grown)
     const pts = slitherPoints({ trail: f.trail, dist: 0, boosting: false, boost: 0, swallows: [] }, br, zoom, toX, toY, cw, ch)
     const flash = k < 0.18
@@ -454,55 +496,15 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: numbe
   }
   ctx.globalAlpha = 1; ctx.shadowBlur = 0
 
-  // wyrms — glowing serpents in their element colour
+  // wyrms: every serpent (you + every rival) on the ONE crested skeleton (M427 s3), skinned by data
+  DRAWN.length = 0
   for (const s of w.wyrms) {
     if (!s.alive || s.trail.length < 4) continue
-    const col = s.element ? ELEM_COLOR[s.element] : BLANK
     const br = bodyRadius(s.grown) // world units — what the swallow has landed, not what you scored
-    const bw = br * 2 * zoom
     const pts = slitherPoints(s, br, zoom, toX, toY, cw, ch)
-    // the glow: one blurred stroke through the waved spine (blur once, not per bead)
-    ctx.strokeStyle = col
-    ctx.globalAlpha = s.isPlayer ? 0.55 : 0.4
-    ctx.lineWidth = Math.max(2, bw)
-    ctx.shadowBlur = s.isPlayer ? 14 : 9
-    ctx.shadowColor = col
-    ctx.beginPath()
-    ctx.moveTo(pts[0], pts[1])
-    for (let i = 3; i < pts.length; i += 3) ctx.lineTo(pts[i], pts[i + 1])
-    ctx.stroke()
-    ctx.shadowBlur = 0
-    // the scales: overlapping beads tail→head so each scale sits on the one behind it, lit from
-    // the upper-left so the body reads as a tube; the boost shimmer is a hot core down the spine
-    const hot = s.surging
-    ctx.globalAlpha = s.isPlayer ? 0.95 : 0.8
-    for (let i = pts.length - 3; i >= 3; i -= 3) {
-      const x = pts[i], y = pts[i + 1], r = pts[i + 2]
-      if (x < -bw || x > cw + bw || y < -bw || y > ch + bw) continue
-      ctx.fillStyle = col; dot(ctx, x, y, r)
-      // a dark rim is what separates one scale from the one it overlaps — on the blank worm a white
-      // highlight alone vanishes into a white body
-      ctx.strokeStyle = 'rgba(4,4,10,0.4)'; ctx.lineWidth = Math.max(0.8, r * 0.14); ctx.stroke()
-      ctx.fillStyle = hot ? HOT : 'rgba(255,255,255,0.3)'; dot(ctx, x - r * 0.3, y - r * 0.3, r * 0.38)
-    }
-    // surging: a hot core down the spine — the light is INSIDE the worm — with a brighter glow;
-    // no streaks (they read as a different game). The wave itself already quickens with speed.
-    if (hot) {
-      ctx.strokeStyle = HOT; ctx.globalAlpha = 0.5 + 0.12 * Math.sin(t * 14); ctx.lineWidth = Math.max(1, bw * 0.3)
-      ctx.shadowBlur = 16; ctx.shadowColor = HOT
-      ctx.beginPath(); ctx.moveTo(pts[0], pts[1])
-      for (let i = 3; i < pts.length; i += 3) ctx.lineTo(pts[i], pts[i + 1])
-      ctx.stroke()
-      ctx.shadowBlur = 0
-    }
-    // head
-    const hx = pts[0], hy = pts[1]
-    ctx.globalAlpha = 1
-    ctx.fillStyle = HOT; ctx.shadowBlur = 14; ctx.shadowColor = col
-    dot(ctx, hx, hy, Math.max(2.5, bw * 0.62))
-    // eye-glint toward heading
-    ctx.fillStyle = col
-    dot(ctx, hx + Math.cos(s.angle) * bw * 0.3, hy + Math.sin(s.angle) * bw * 0.3, Math.max(1, bw * 0.22))
+    const skin = s.isPlayer ? playerSkin : SKINS[DEFAULT_SKIN]
+    const marking = drawSerpent(ctx, { pts, angle: s.angle, element: s.element, skin, isPlayer: s.isPlayer, hot: s.surging, t, cw, ch })
+    DRAWN.push({ id: s.id, isPlayer: s.isPlayer, head: SKELETON.head, marking, skin: skin.id, beads: pts.length / 3 })
   }
   ctx.globalAlpha = 1; ctx.shadowBlur = 0
 

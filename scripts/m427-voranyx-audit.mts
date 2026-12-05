@@ -1,5 +1,7 @@
 // M427 s1: play Voranyx on prod at 1280x800 (mouse) and 390x844 phone (touch stick), throwaway contexts.
 // Shots: start card, a run, a death; layout boxes, overflow, fps, page errors. Usage: npx tsx scripts/m427-voranyx-audit.mts <outdir>
+// M427 s3 (?probe=1 hooks; a probed run never saves a best): the crested head on you + every rival, the first-node
+// marking after a seed, fps with a giant (length ~1000) serpent, + a desktop shot per sheet skin (?skin=).
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 const out = process.argv[2] ?? '/tmp/m427'; mkdirSync(out, { recursive: true })
@@ -27,7 +29,7 @@ for (const dev of ['desktop', 'phone'] as const) {
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   const shot = (n: string) => p.screenshot({ path: `${out}/${dev}-${n}.png` })
   const t0 = Date.now()
-  await p.goto(`${url}/voranyx`, { waitUntil: 'networkidle2', timeout: 120000 }); console.log(`\n== ${dev} load ms ${Date.now() - t0}`)
+  await p.goto(`${url}/voranyx?probe=1`, { waitUntil: 'networkidle2', timeout: 120000 }); console.log(`\n== ${dev} load ms ${Date.now() - t0}`)
   await sleep(1500); await shot('a-start')
   const L = await layout(p); console.log('layout', JSON.stringify(L))
   ok(L.scrollW <= L.vw + 1, `${dev}: no horizontal overflow (scrollW ${L.scrollW} vs ${L.vw})`)
@@ -37,6 +39,20 @@ for (const dev of ['desktop', 'phone'] as const) {
   const c = L.canvas!; const cx = c.x + c.w / 2, cy = c.y + c.h / 2
   ok(await clickText(p, '▶\\s*START'), `${dev}: start button found`)
   await sleep(600)
+  // M427 s3: every serpent drawn on the crested skeleton; blank head before the first node, the element's marking after
+  const look = (): Promise<any> => p.evaluate(() => (window as any).__vxLook?.())
+  const L0 = await look()
+  const you0 = L0?.drawn?.find((d: any) => d.isPlayer)
+  console.log('look', JSON.stringify({ n: L0?.drawn?.length, you: you0, element: L0?.element }))
+  ok(!!L0 && L0.drawn.length >= 2 && L0.drawn.every((d: any) => d.head === 'crested'), `${dev}: crested head on you + ${L0 ? L0.drawn.length - 1 : 0} rivals (all ${L0 ? [...new Set(L0.drawn.map((d: any) => d.head))].join('/') : '?'})`)
+  ok(!!you0 && you0.marking === (L0.element ? L0.expect : 'none'), `${dev}: before a seed your head marking is ${you0?.marking} (element ${L0?.element})`)
+  const firstEl = L0?.element ?? (dev === 'desktop' ? 'storm' : 'water')
+  const want: Record<string, string> = { mana: 'diamond', storm: 'bolts', earth: 'chevrons', water: 'crescents' }
+  await p.evaluate((e: string) => (window as any).__vxSeed?.(e), dev === 'desktop' ? 'storm' : 'water')
+  await sleep(700)
+  const L1 = await look(); const you1 = L1?.drawn?.find((d: any) => d.isPlayer)
+  ok(!!you1 && L1.element === firstEl && you1.marking === want[firstEl], `${dev}: after the first seed (${firstEl}) the head draws ${you1?.marking} (want ${want[firstEl]})`)
+  await shot('a2-first-seed')
   const fps: unknown[] = []
   const tRun = Date.now()
   if (dev === 'desktop') {
@@ -87,9 +103,33 @@ for (const dev of ['desktop', 'phone'] as const) {
   const L2 = await layout(p); console.log('layout at death', JSON.stringify(L2))
   ok(await clickText(p, 'dive again'), `${dev}: dive again button`)
   await sleep(800); h = await hud(p); ok(!h.over, `${dev}: restart clears the death screen`)
+  // M427 s3 perf: a giant (length ~1000) on screen holds the frame rate
+  await clickText(p, '▶\\s*START') // dive again relaunches straight into a live run; a start card only if one shows
+  await sleep(400)
+  ok(await p.evaluate(() => (window as any).__vxGiant?.(1000)), `${dev}: giant probe armed`)
+  await sleep(1500)
+  const gf = await fpsProbe(p)
+  const LG = await look(); const youG = LG?.drawn?.find((d: any) => d.isPlayer)
+  console.log('giant', JSON.stringify({ fps: gf, mass: LG?.mass, beads: youG?.beads }))
+  await shot('d-giant')
+  ok((LG?.mass ?? 0) >= 950 && (youG?.beads ?? 0) > 300 && youG?.head === 'crested', `${dev}: giant drawn (mass ${LG?.mass}, ${youG?.beads} beads, ${youG?.head} head)`)
+  ok(gf.fps >= 55, `${dev}: giant holds ${gf.fps} fps headless (>= 55, worst frame ${gf.worst} ms)`)
   console.log('fps', JSON.stringify(fps))
   console.log('perf', JSON.stringify(await p.evaluate(() => ({ nodes: document.querySelectorAll('*').length, heap: (performance as any).memory?.usedJSHeapSize, transferKB: Math.round(performance.getEntriesByType('resource').reduce((a, r: any) => a + (r.transferSize || 0), 0) / 1024) }))))
   ok(errs.length === 0, `${dev}: 0 page errors ${JSON.stringify(errs.slice(0, 3))}`)
+  await ctx.close()
+}
+// M427 s3: the two sheet skins as data on the one skeleton (desktop, preview param; not unlockable yet)
+for (const skin of ['banded', 'speckled']) {
+  const ctx = await br.createBrowserContext(); const p = await ctx.newPage()
+  await p.setViewport({ width: 1280, height: 800 }); await p.evaluateOnNewDocument(DESKTOP_CSS); await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.goto(`${url}/voranyx?probe=1&skin=${skin}`, { waitUntil: 'networkidle2', timeout: 120000 }); await sleep(1200)
+  await clickText(p, '▶\\s*START'); await sleep(400)
+  await p.evaluate(() => (window as any).__vxSeed?.('earth')); await sleep(2500)
+  const L = await p.evaluate(() => (window as any).__vxLook?.())
+  const you = L?.drawn?.find((d: any) => d.isPlayer)
+  ok(you?.skin === skin && you?.head === 'crested' && you?.marking === 'chevrons', `skin ${skin}: your serpent wears it on the crested skeleton, head keeps the earth chevrons (${JSON.stringify(you)})`)
+  await p.screenshot({ path: `${out}/desktop-skin-${skin}.png` })
   await ctx.close()
 }
 await br.close()
