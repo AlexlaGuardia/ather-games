@@ -71,6 +71,12 @@ try {
   const tp = (x: number, z: number, yaw = 0, dy?: number) => p.evaluate((a: number, b: number, c: number, d: number | null) => d === null ? (window as any).__drive.footTp(a, b, c) : (window as any).__drive.footTp(a, b, c, d), x, z, yaw, dy ?? null)
   const text = () => p.evaluate(() => document.body.innerText)
   const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}` }) } catch { /* slow frame */ } }
+  // M396 s3b: a HUD line the game SAYS at an event (an 'item' line lives 1.8 s, a caption 8 s) can age out before a ~3 fps EliteDesk
+  // reads the page once: record every text the page draws from just before the act, then ask whether the line was drawn at all
+  const watchText = () => p.evaluate(() => { const w = window as any; w.__seenObs?.disconnect(); w.__seenTxt = ''
+    const o = new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') w.__seenTxt += '\n' + (m.target.textContent ?? ''); else m.addedNodes.forEach(nd => { w.__seenTxt += '\n' + (nd.textContent ?? '') }) } if (w.__seenTxt.length > 400000) w.__seenTxt = w.__seenTxt.slice(-200000) })
+    o.observe(document.body, { childList: true, subtree: true, characterData: true }); w.__seenObs = o })
+  const drawn = (t: string) => p.evaluate((x: string) => document.body.innerText.includes(x) || ((window as any).__seenTxt ?? '').includes(x), t) as Promise<boolean>
   // ── s8: the walk's own helpers (the Ather page's talk, as s4/s6/s7 checks) + THE HAND-OFF ASSERT ──
   const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)
   const bubble = () => p.evaluate(() => { const b = document.querySelector('[data-talk-bubble]'); if (!b) return null; const sc = b.querySelector('[data-talk-scene]')?.textContent ?? ''; return (b.firstElementChild?.textContent ?? '').slice(sc.length) }) as Promise<string | null>
@@ -279,9 +285,10 @@ try {
   const t10 = await text()
   ok(t10.includes(`She taps the map on her desk, once, in a place ${who} can't read.`), 'T10 scene with the chosen name')
   await shot('i-t10.png')
+  await watchText()
   await click('…')
   ok(await poll(async () => p.evaluate(() => !!document.querySelector('[data-map="base"]')), 8000), 'T10 done: the map opens')
-  ok(await poll(async () => /Map updated\. Gale Haven\./.test(await text()), 5000), '"Map updated. Gale Haven."')
+  ok(await poll(() => drawn('Map updated. Gale Haven.'), 5000), '"Map updated. Gale Haven." (drawn: an item line, 1.8 s)')
   const marks1 = await p.evaluate(() => document.querySelector('[data-map="base"]')?.getAttribute('data-shop-marks') ?? '')
   ok(/front:gunshop:gale-haven/.test(marks1), `Gale Haven uncovered on the map (its shops marked: ${marks1.split(',').filter(k => /gale/.test(k)).join(',')})`)
   await sleep(1200); await shot('j-map-gale-haven.png')
@@ -412,6 +419,7 @@ try {
   ok((await text()).includes(QUEST_FIND) || (await T()) === 'champion', `act 5 quest: "${QUEST_FIND}" (as s5: or the target, the Glade has no champion spot; ${await T()})`)
   await A('open', 'gate'); await sleep(2500)
   ok(await p.evaluate(() => !!document.querySelector('[data-brightstead-stop] button')), 'the fold map: a Brightstead stop')
+  await watchText()   // v2: the stop sets the keeper down within the door's reach, so 'found' + its caption can come at the landing
   await p.evaluate(() => (document.querySelector('[data-brightstead-stop] button') as HTMLButtonElement | null)?.click())
   ok(await poll(async () => (await A('zone')) === 'wilds', 120000), `the Brightstead stop: into the Wilds (zone ${await A('zone')})`)
   ok(await poll(() => p.evaluate(() => !!(window as any).__tower), 60000), "Brightstead's tower stands")
@@ -422,7 +430,7 @@ try {
   // TELEPORT (as s5's check): the landing at route[0] is >8 m from the door, so stand at the doorway; then up to the roof
   if (!(await poll(async () => (await S())?.found === true, 12000))) { const d = TW.route[1]; await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), d.x, d.z - 3, d.y + 0.3) }
   ok(await poll(async () => (await S())?.found === true, 30000), 'at the door: tower found')
-  ok((await text()).includes(QUEST_CLIMB), `quest "${QUEST_CLIMB}"`)
+  ok(await poll(() => drawn(QUEST_CLIMB), 4000), `quest "${QUEST_CLIMB}" (drawn when found; a caption, 8 s)`)
   await handoff('act 5 (found: the roof)', 5, 'tower-top', true, ['brightstead'], false)
   const top = TW.route[TW.route.length - 1]
   const upTop = () => p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), top.x + 3, top.z, TW.roofY + 0.3)

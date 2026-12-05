@@ -54,6 +54,7 @@ export function Walker({ world, ground, spawn, locked, fallY, onFall, onTick, fr
   // ★ P1 11-30 safe-spawn: an arrival whose ground is not streamed in yet (a tile fetch that failed mid-deploy) must not fall from
   // y -1000 or stand under the map: hold the body still until the ground under the spawn answers, then set it ON the ground
   const awaitGround = useRef(!Number.isFinite(ground(spawn.x, spawn.z)))
+  const tpHeld = useRef(false)   // the hold came from __ather.tp: keep ticking the page there so its tiles stream in
   const keys = useRef(new Set<string>())
   const look = useRef({ yaw: spawn.yaw, pitch: -0.05 })
   const pinned = useRef(false)   // __ather.pin (check-only)
@@ -77,7 +78,12 @@ export function Walker({ world, ground, spawn, locked, fallY, onFall, onTick, fr
     ;(window as unknown as { __ather?: Record<string, unknown> }).__ather = {
       ...((window as unknown as { __ather?: Record<string, unknown> }).__ather ?? {}),
       state: () => ({ ...loco.current, yaw: look.current.yaw }),
-      tp: (x: number, z: number, yaw = look.current.yaw, y?: number) => { loco.current = createLoco(x, y ?? ground(x, z), z); look.current.yaw = yaw },
+      // M396 s3b: a far tp lands on tiles not streamed yet (ground -Inf): hold the body there like a safe spawn until the ground
+      // answers, never drop it from -Inf (it fell past fallY and goHome put the keeper back on the Green)
+      tp: (x: number, z: number, yaw = look.current.yaw, y?: number) => {
+        const gy = y ?? ground(x, z), held = !Number.isFinite(gy)
+        loco.current = createLoco(x, held ? 0 : gy, z); awaitGround.current = held; tpHeld.current = held; look.current.yaw = yaw
+      },
       ground: (x: number, z: number) => ground(x, z),   // read-only: the ground the walker stands on (wilds-cover-check)
       look: (yaw: number, pitch: number) => { look.current.yaw = yaw; look.current.pitch = pitch },
       // check-only (M58 flicker shots): hold the keeper exactly where they are, no gravity / settle, so two frames 1 s apart
@@ -127,8 +133,8 @@ export function Walker({ world, ground, spawn, locked, fallY, onFall, onTick, fr
     if (pinned.current) { camera.position.set(lc.px, eyeY(lc), lc.pz); camera.rotation.set(pitch, yaw, 0, 'YXZ'); return }
     if (awaitGround.current) {
       const gy = ground(lc.px, lc.pz)
-      if (!Number.isFinite(gy)) { camera.rotation.set(pitch, yaw, 0, 'YXZ'); return }
-      awaitGround.current = false; loco.current = createLoco(lc.px, gy, lc.pz); return
+      if (!Number.isFinite(gy)) { camera.rotation.set(pitch, yaw, 0, 'YXZ'); if (tpHeld.current) onTick(lc, yaw, dt); return }
+      awaitGround.current = false; tpHeld.current = false; loco.current = createLoco(lc.px, gy, lc.pz); return
     }
     const sk = sink?.current
     if (sk) { sk(lc, dt); camera.position.set(lc.px, eyeY(lc), lc.pz); camera.rotation.set(pitch, yaw, 0, 'YXZ'); onTick(lc, yaw, dt); return }
