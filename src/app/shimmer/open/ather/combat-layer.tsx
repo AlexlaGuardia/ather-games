@@ -14,7 +14,7 @@ import { segmentHit } from './obstacles'   // M435 check hook
 import { setSolidWalls, noteKeeperAt, slabOfField, solidWalls, SLAB_SINK, type Slab } from '../shared/solid-wall'   // M435: a SOLID line wall stands as cover
 import { pinHeld, playWallLook, playBoltLook } from '../shared/move-fx-view'   // M428: a lasting wall's look plays at the wall, for as long as it stands
 import { boltColourOf } from './bolt-look'   // M442 s2: a flying bolt's streak is the move's own colour
-import { WALL_KIND, encodeWall, decodeWall, wallKey, isOwnWall, lateSends, WALL_BREAK_KIND, encodeWallBreak, wallOfBreak } from '../shared/wall-sync'   // M428 s3: walls cross the Wilds socket
+import { WALL_KIND, encodeWall, decodeWall, wallKey, isOwnWall, lateSends, WALL_BREAK_KIND, encodeWallBreak, wallOfBreak, loadOf } from '../shared/wall-sync'   // M428 s3: walls cross the Wilds socket
 import type { DomeShape } from '../shared/move-shape-core'
 import * as THREE from 'three'
 import { RANGE_GUNS, type RangeGun } from '../shared/gunplay'
@@ -461,7 +461,7 @@ const WS = { sent: 0, heard: 0, late: 0, dup: 0, bad: 0, t: 0, told: new Map<num
 if (typeof window !== 'undefined') (window as unknown as { __wallSync?: unknown }).__wallSync = { get: () => ({ sent: WS.sent, heard: WS.heard, late: WS.late, dup: WS.dup, bad: WS.bad }) }
 function hearWall(C: Combat, from: string, data: unknown) {
   if (openNet()?.zone !== 'open:wilds') return
-  const i = (data as { i?: unknown } | null)?.i, key = wallKey(from, typeof i === 'number' ? i : -1)
+  const i = (data as { i?: unknown } | null)?.i, key = wallKey(from, typeof i === 'number' ? i : -1, loadOf(data))   // M449 s2: + the caster's page-load tag (a reload is new walls)
   if (WS.keys.has(key)) { WS.dup++; return }
   const now = C.clock ?? 0, f = decodeWall(data, from, now, C.nextId)
   if (!f) { WS.bad++; return }

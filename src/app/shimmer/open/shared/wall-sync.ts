@@ -15,8 +15,14 @@ const MAX_COORD = 5000, MAX_SECS = 120, MAX_LEN = 60
 const FX_OK: ReadonlySet<string> = new Set<HollowFx>(['rooted', 'disarmed', 'blinded', 'slowed', 'staggered', 'vulnerable', 'burning'])
 const r2 = (v: number) => Math.round(v * 100) / 100
 
+/** this page load's tag on its walls (M449 s2): a reloaded page keeps its net id but restarts its wall ids, so without the tag a mate
+ *  who heard wall i before the reload would drop the new wall i as one already laid (wallKey). Fresh every load, never stored. */
+export const WALL_LOAD = Math.random().toString(36).slice(2, 10)
+
 /** the wire record */
 export interface WallMsg { i: number; m: string; x: number; y: number; z: number; r: number; s: number; fs: number; fx: string[]; ss: boolean; c: string
+  /** the caster's page-load tag (WALL_LOAD); absent on a record from an older client */
+  k?: string
   l?: { a: number; n: number; w: number }
   /** M435: a SOLID line's height (m); absent = not solid */
   b?: number }
@@ -25,8 +31,8 @@ export interface WallMsg { i: number; m: string; x: number; y: number; z: number
 export const isOwnWall = (f: CombatField, now: number): boolean => !!f.wall && !f.from && f.until > now
 
 /** the record for a wall, `now` = the caster's combat clock (s = its seconds LEFT) */
-export function encodeWall(f: CombatField, now: number): WallMsg {
-  return { i: f.id, m: f.moveId, x: r2(f.x), y: r2(f.y), z: r2(f.z), r: r2(f.r), s: r2(Math.max(0, f.until - now)), fs: r2(f.fxSecs ?? 0),
+export function encodeWall(f: CombatField, now: number, load: string = WALL_LOAD): WallMsg {
+  return { i: f.id, k: load, m: f.moveId, x: r2(f.x), y: r2(f.y), z: r2(f.z), r: r2(f.r), s: r2(Math.max(0, f.until - now)), fs: r2(f.fxSecs ?? 0),
     fx: [...(f.fx ?? [])], ss: !!f.stopsShots, c: f.colour, ...(f.line ? { l: { a: Math.round(f.line.ang * 1e4) / 1e4, n: r2(f.line.len), w: r2(f.line.w) } } : {}),
     ...(f.line && f.solid ? { b: r2(f.solid) } : {}) }
 }
@@ -56,8 +62,11 @@ export function decodeWall(data: unknown, from: string, now: number, id: number)
     side: from, drainsRegen: false, wall: true, fxSecs: fs || undefined, from, rid: i, ...(line ? { line } : {}), ...(solid ? { solid } : {}) }
 }
 
-/** the key a heard wall is known by (one per caster per wall: a re-send to a late joiner, or heard twice, is laid once) */
-export const wallKey = (from: string, i: number) => `${from}:${i}`
+/** the key a heard wall is known by (one per caster per page load per wall: a re-send to a late joiner, or heard twice, is laid once;
+ *  the same caster's wall i after a reload is a NEW wall) */
+export const wallKey = (from: string, i: number, load = '') => load ? `${from}:${load}:${i}` : `${from}:${i}`
+/** the load tag a heard record carries ('' = none, or not a sane one) */
+export const loadOf = (data: unknown): string => { const k = (data as { k?: unknown } | null)?.k; return typeof k === 'string' && /^[a-z0-9]{1,16}$/.test(k) ? k : '' }
 
 /** who to tell about my standing walls now: every live peer not told yet (a late joiner, or one back from a blink). `told` keeps,
  *  per wall id, the peers already told; returns [peer, wall] pairs and records them. Walls gone from `walls` are forgotten. */

@@ -6,7 +6,7 @@ import { newCombat, spawnHollow, stepCombat, fxOn, type Terrain } from './combat
 import { runCast, stepFields, regenMultAt } from './combat-casts'
 import { castForMove } from '../../play3d/cast'
 import { benchCastSpec, cleanEntry } from '../shared/move-fx'
-import { encodeWall, decodeWall, isOwnWall, lateSends, wallKey, WALL_KIND } from '../shared/wall-sync'
+import { encodeWall, decodeWall, isOwnWall, lateSends, wallKey, loadOf, WALL_LOAD, WALL_KIND } from '../shared/wall-sync'
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  ✗', m) } }
 const T: Terrain = { heightAt: () => 0, walkable: () => true } as unknown as Terrain
@@ -76,5 +76,16 @@ ok(wallKey('a', 3) !== wallKey('a', 4) && wallKey('a', 3) !== wallKey('b', 3), '
   ok(lateSends([fa], ['p1', 'p2'], told).length === 0, 'told once')
   lateSends([], ['p1', 'p2'], told)
   ok(told.size === 0, 'a wall gone is forgotten')
+}
+// M449 s2: a RELOADED caster keeps its net id and restarts its wall ids; its new wall i is a new wall to a mate who heard the old i
+{
+  ok(/^[a-z0-9]{1,16}$/.test(WALL_LOAD), 'this load has a tag')
+  const f = { id: 7, moveId: 'firewall', x: 1, y: 0, z: 2, r: 3, until: 10, nextTick: 0, dps: 0, hps: 0, cage: false, stopsShots: true, colour: '#ff9a50', fx: [], wall: true } as never
+  const before = encodeWall(f, 0, 'aaaa1111'), after = encodeWall(f, 0, 'bbbb2222')
+  ok(before.k === 'aaaa1111' && encodeWall(f, 0).k === WALL_LOAD, 'the record carries the load tag')
+  const heard = new Set([wallKey('C', before.i, loadOf(before))])
+  ok(!heard.has(wallKey('C', after.i, loadOf(after))), 'the reloaded caster\'s wall 7 is NOT the one heard before the reload')
+  ok(heard.has(wallKey('C', before.i, loadOf(before))), 'the same record heard twice is still one wall')
+  ok(loadOf({ k: 'X<script>' }) === '' && loadOf({}) === '' && loadOf(null) === '' && wallKey('C', 7, '') === wallKey('C', 7), 'no tag / a bad tag = the old key (an older client still dedups)')
 }
 console.log(`wall-sync: ${pass} pass, ${fail} fail`); process.exit(fail ? 1 : 0)
