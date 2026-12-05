@@ -3,7 +3,8 @@
 //   A = an anonymous Hydro-born keeper (no creation pick: the blank bracelet casts her own word, Pressure Lance)
 //   1. A is live in the Wilds and her Q plate names Pressure Lance
 //   2. OPEN: facing a clear run (scanned with the walker's own bodyFree, window.__lanceProbe), Q dashes her ~its distance along the aim
-//   3. WALL: facing the nearest wall 3-7 m off, Q stops her SHORT of it (never through), the dash reports blocked
+//   3. WALL: C (a Star-born party mate, ?solidtest=1) lays a SOLID Firewall line (M435) 7 m west; it reaches A's walker; A dashes at it
+//      and stops SHORT of it (never through), the dash reports blocked. (The Greg waymark field has no wall within a dash.)
 //   B = an anonymous Lightning-born keeper who picked Static Burst at creation (ather:shimmer:birthMove)
 //   4. B's Q plate names Static Burst and Q casts it (the plate's cooldown runs)
 //   5. 0 page errors (both)
@@ -32,7 +33,16 @@ const dashH = (p: Page) => p.evaluate(() => (window as any).__lanceDash ?? null)
 const plate = (p: Page) => p.evaluate(() => document.querySelector('[data-hud="casts"]')?.textContent ?? '')
 const msgs = (p: Page) => p.evaluate(() => ((document.querySelector('[data-hud="messages"]') as HTMLElement | null)?.innerText ?? '').replace(/\s+/g, ' ').slice(0, 200))
 /** Q, the way the page hears it (a real key press, then the window event if nothing came of it) */
-const pressQ = async (p: Page) => { await p.keyboard.press('KeyQ'); await sleep(250); console.log(`   after Q: messages "${await msgs(p)}" · focus ${await p.evaluate(() => document.activeElement?.tagName ?? '-')} · lock ${await p.evaluate(() => !!document.pointerLockElement)} · dash ${JSON.stringify(await dashH(p))} · probe dashing ${await p.evaluate(() => (window as any).__lanceProbe?.dashing?.())}`) }
+/** Q, retried (a first press can land before the page takes keys): up to 3 presses until `cast()` shows the cast happened */
+const pressQ = async (p: Page, cast: () => Promise<boolean>) => {
+  for (let k = 0; k < 3; k++) {
+    await p.keyboard.press('KeyQ')
+    if (await poll(cast, 2500, 100)) return true
+    console.log(`   Q #${k + 1} took no cast: messages "${await msgs(p)}" · lock ${await p.evaluate(() => !!document.pointerLockElement)}`)
+    await p.mouse.click(640, 400); await sleep(400)
+  }
+  return false
+}
 /** along yaw from the keeper: how far the body runs free (a half-step rise counts as free, like the dash), up to `max` m */
 const freeRun = (p: Page, yaw: number, max: number) => p.evaluate((yaw: number, max: number) => {
   const P = (window as any).__lanceProbe, q = P.pose(), dx = -Math.sin(yaw), dz = -Math.cos(yaw)
@@ -46,8 +56,8 @@ const freeRun = (p: Page, yaw: number, max: number) => p.evaluate((yaw: number, 
   return max
 }, yaw, max) as Promise<number>
 
-async function toWilds(p: Page, tag: string) {
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+async function toWilds(p: Page, tag: string, q = '') {
+  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p).catch(() => {})
   ok(await poll(async () => !!(await p.evaluate(() => (window as any).__fight && (window as any).__lanceProbe && (window as any).__ather?.look)) && !!(await pose(p)), 240000), `0. ${tag}: live in the Wilds`)
   await sleep(2500); await p.mouse.click(640, 400); await sleep(600)
@@ -61,60 +71,58 @@ async function newPage(br: Awaited<ReturnType<typeof launch>>, tag: string, stor
 }
 
 async function game() {
-  const br = await launch()
+  const brs = [await launch(), await launch()], CODE = 'LD' + Math.random().toString(36).slice(2, 8).toUpperCase()
+  const slabs = (p: Page) => p.evaluate(() => (window as any).__solidWalls?.() ?? []) as Promise<{ cx: number; cz: number; ang: number; w: number; t: number; h: number }[]>
   try {
-    // ── A: Pressure Lance ──
-    const a = await newPage(br, 'A', { 'ather:shimmer:birthRune': 'hydro' })
+    // A = Hydro-born (Pressure Lance); C = a Star-born party mate holding Firewall, ?solidtest=1: her Firewall stands as a SOLID line
+    // (M435, 6 x 0.8 m, 2.5 m tall, 8 s), relayed to A, whose walker (and so the dash) is blocked by it
+    const a = await newPage(brs[0], 'A', { 'ather:shimmer:birthRune': 'hydro', 'ather:mp:party': CODE })
+    const c = await newPage(brs[1], 'C', { 'ather:shimmer:birthRune': 'star', 'ather:shimmer:birthMove': JSON.stringify({ birth: 'star', tactical: 'firewall' }), 'ather:mp:party': CODE })
     await toWilds(a, 'A')
+    await toWilds(c, 'C', '&solidtest=1')
     ok(await poll(async () => (await plate(a)).includes('Pressure Lance'), 30000), `1. A: the Q plate names Pressure Lance (${(await plate(a)).replace(/\s+/g, ' ').slice(0, 80)})`)
-    // 2. OPEN: the clearest of 24 headings
+    // 3. WALL first (both stand at the waymark): C faces west and lays the wall 7 m off; A dashes at it
+    await c.evaluate(() => (window as any).__ather.look(Math.PI / 2, -0.3)); await sleep(600)
+    ok(await pressQ(c, async () => (await slabs(c)).length > 0), '3. C: the solid wall stands (her Firewall, ?solidtest)')
+    ok(await poll(async () => (await slabs(a)).length > 0, 8000, 150), '3. A: the wall reached her walker')
+    const W = (await slabs(a))[0], q0 = await pose(a)
+    if (W && q0) {
+      const yaw = Math.atan2(-(W.cx - q0.x), -(W.cz - q0.z)), run = await freeRun(a, yaw, 9)
+      console.log(`   wall ${JSON.stringify(W)} · A at ${q0.x.toFixed(1)},${q0.z.toFixed(1)} · heading ${yaw.toFixed(2)}: ${run.toFixed(1)} m free before it`)
+      await a.evaluate((y: number) => (window as any).__ather.look(y, -0.15), yaw); await sleep(300)
+      await a.screenshot({ path: `${shots}/a-wall-before.jpg`, type: 'jpeg', quality: 82 })
+      const p0 = await pose(a)
+      ok(await pressQ(a, async () => { const h = await dashH(a); return !!h && Math.hypot(h.from.x - p0!.x, h.from.z - p0!.z) < 0.5 }), '3. A: Q started the dash')
+      ok(await poll(async () => !!(await dashH(a))?.done, 8000, 100), '3. A: the dash ended')
+      const h2 = await dashH(a); await sleep(300); const q1 = await pose(a)
+      const along = p0 && q1 ? (q1.x - p0.x) * -Math.sin(yaw) + (q1.z - p0.z) * -Math.cos(yaw) : -1
+      console.log(`   wall dash ${JSON.stringify(h2)} · along the aim ${along.toFixed(2)} m (free run ${run.toFixed(1)} m)`)
+      ok(run < 8 && !!h2 && h2.blocked && h2.went < h2.dist, `3. WALL: the dash was stopped (blocked ${h2?.blocked}, went ${h2?.went} of ${h2?.dist} m)`)
+      ok(!!h2 && Math.abs(h2.went - run) <= 0.6 && along <= run + 0.3, `3. WALL: stopped SHORT of it (${along.toFixed(2)} m along, the wall face at ${run.toFixed(1)} m), never through`)
+      await a.screenshot({ path: `${shots}/b-wall-stopped.jpg`, type: 'jpeg', quality: 82 })
+    }
+    // 2. OPEN: the clearest heading, after the wall is gone and the cooldown is up
+    await poll(async () => (await slabs(a)).length === 0, 15000, 300); await sleep(1500)
     let best = { yaw: 0, run: -1 }
-    for (let i = 0; i < 24; i++) { const yaw = (i / 24) * Math.PI * 2, run = await freeRun(a, yaw, 14); if (run > best.run) best = { yaw, run } }
+    for (let i = 0; i < 12; i++) { const yaw = (i / 12) * Math.PI * 2, run = await freeRun(a, yaw, 14); if (run > best.run) best = { yaw, run } }
     console.log(`   clearest heading yaw ${best.yaw.toFixed(2)}: ${best.run.toFixed(1)} m free`)
-    await a.evaluate((y: number) => (window as any).__ather.look(y, -0.15), best.yaw); await sleep(800)
+    await a.evaluate((y: number) => (window as any).__ather.look(y, -0.15), best.yaw); await sleep(600)
     const p0 = await pose(a)
-    await pressQ(a)
-    ok(await poll(async () => !!(await dashH(a))?.done, 15000, 100), '2. A: Q started a dash and it ended')
+    ok(await pressQ(a, async () => { const h = await dashH(a); return !!h && Math.hypot(h.from.x - p0!.x, h.from.z - p0!.z) < 0.5 }), '2. A: Q started the open dash')
+    ok(await poll(async () => !!(await dashH(a))?.done, 8000, 100), '2. A: it ended')
     const h1 = await dashH(a), p1 = await pose(a)
-    const moved = p0 && p1 ? Math.hypot(p1.x - p0.x, p1.z - p0.z) : -1
     const along = p0 && p1 ? (p1.x - p0.x) * -Math.sin(best.yaw) + (p1.z - p0.z) * -Math.cos(best.yaw) : -1
-    console.log(`   open dash ${JSON.stringify(h1)} · moved ${moved.toFixed(2)} m (along the aim ${along.toFixed(2)})`)
+    console.log(`   open dash ${JSON.stringify(h1)} · along the aim ${along.toFixed(2)} m`)
     ok(!!h1 && best.run >= 10 && !h1.blocked && Math.abs(h1.went - h1.dist) < 0.05, `2. OPEN: went its full distance (${h1?.went} of ${h1?.dist} m), not blocked`)
     ok(!!h1 && along > h1.dist - 0.5 && along < h1.dist + 3, `2. OPEN: the keeper is ~${h1?.dist} m further along the aim (${along.toFixed(2)} m)`)
-    await a.screenshot({ path: `${shots}/a-open-dash.jpg`, type: 'jpeg', quality: 82 })
-    // 3. WALL: the nearest heading blocked 3-7 m off (re-scanned from where she stands now)
-    await sleep(3500)   // the cooldown (3 s)
-    let wall = { yaw: 0, run: 99 }
-    for (let i = 0; i < 72; i++) { const yaw = (i / 72) * Math.PI * 2, run = await freeRun(a, yaw, 7.5); if (run >= 3 && run < 7 && run < wall.run) wall = { yaw, run } }
-    if (wall.run > 7) {   // nothing near: walk the clearest way a few seconds and look again
-      for (let tries = 0; tries < 4 && wall.run > 7; tries++) {
-        await a.keyboard.down('KeyW'); await sleep(3000); await a.keyboard.up('KeyW'); await sleep(500)
-        for (let i = 0; i < 72; i++) { const yaw = (i / 72) * Math.PI * 2, run = await freeRun(a, yaw, 7.5); if (run >= 3 && run < 7 && run < wall.run) wall = { yaw, run } }
-      }
-    }
-    console.log(`   nearest wall: yaw ${wall.yaw.toFixed(2)}, ${wall.run.toFixed(1)} m free before it`)
-    ok(wall.run < 7, '3. found a wall 3-7 m off to dash at')
-    if (wall.run < 7) {
-      await a.evaluate((y: number) => (window as any).__ather.look(y, -0.15), wall.yaw); await sleep(800)
-      const q0 = await pose(a)
-      await a.screenshot({ path: `${shots}/b-wall-before.jpg`, type: 'jpeg', quality: 82 })
-      await pressQ(a)
-      ok(await poll(async () => { const h = await dashH(a); return !!h && h.done && Math.hypot(h.from.x - q0!.x, h.from.z - q0!.z) < 0.5 }, 15000, 100), '3. A: the second dash ran and ended')
-      const h2 = await dashH(a); await sleep(400); const q1 = await pose(a)
-      const along2 = q0 && q1 ? (q1.x - q0.x) * -Math.sin(wall.yaw) + (q1.z - q0.z) * -Math.cos(wall.yaw) : -1
-      console.log(`   wall dash ${JSON.stringify(h2)} · along the aim ${along2.toFixed(2)} m (wall ${wall.run.toFixed(1)} m)`)
-      ok(!!h2 && h2.blocked && h2.went < h2.dist, `3. WALL: the dash was stopped (blocked, went ${h2?.went} of ${h2?.dist} m)`)
-      ok(!!h2 && Math.abs(h2.went - wall.run) <= 0.6 && along2 <= wall.run + 0.3, `3. WALL: stopped SHORT of it (${along2.toFixed(2)} m along, the wall at ${wall.run.toFixed(1)} m), never through`)
-      await a.screenshot({ path: `${shots}/c-wall-stopped.jpg`, type: 'jpeg', quality: 82 })
-    }
-    await a.close()
+    await a.screenshot({ path: `${shots}/c-open-dash.jpg`, type: 'jpeg', quality: 82 })
+    await a.close(); await c.close()
     // ── B: Static Burst from the in-game set ──
-    const b = await newPage(br, 'B', { 'ather:shimmer:birthRune': 'lightning', 'ather:shimmer:birthMove': JSON.stringify({ birth: 'lightning', tactical: 'static-burst' }) })
+    const b = await newPage(brs[0], 'B', { 'ather:shimmer:birthRune': 'lightning', 'ather:shimmer:birthMove': JSON.stringify({ birth: 'lightning', tactical: 'static-burst' }) })
     await toWilds(b, 'B')
     ok(await poll(async () => (await plate(b)).includes('Static Burst'), 30000), `4. B: the Q plate names Static Burst (${(await plate(b)).replace(/\s+/g, ' ').slice(0, 80)})`)
-    await pressQ(b)
-    ok(await poll(async () => (await msgs(b)).includes('Static Burst'), 3000, 100), `4. B: Q casts it (the HUD says "${await msgs(b)}")`)
-  } finally { await br.close() }
+    ok(await pressQ(b, async () => (await msgs(b)).includes('Static Burst')), `4. B: Q casts it (the HUD says "${await msgs(b)}")`)
+  } finally { for (const br of brs) await br.close() }
   ok(errs.length === 0, `5. page errors: ${errs.length} ${errs.join(' | ')}`)
 }
 
