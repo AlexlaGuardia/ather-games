@@ -41,7 +41,7 @@ async function open(owner: boolean, seed: { save?: unknown; waymark?: unknown })
   ok(await p.evaluate(() => fetch('/api/owner', { cache: 'no-store' }).then(r => r.json()).then(d => !!d.owner)) === owner, owner ? '0. the OWNER' : '0. NOT the owner')
   await p.evaluateOnNewDocument((s: any) => {
     const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true
-    ;(window as any).__pings = []; window.addEventListener('ather-infection', e => (window as any).__pings.push((e as CustomEvent).detail))
+    ;(window as any).__infectEvents = []; window.addEventListener('ather-infection', e => (window as any).__infectEvents.push((e as CustomEvent).detail))
     if (sessionStorage.getItem('m128')) return; sessionStorage.setItem('m128', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     localStorage.setItem('ather.garden.v1', JSON.stringify({ owned: s.owned, grey: 50, pages: 10, layout: s.layout }))
@@ -102,7 +102,7 @@ try {
   // ── 3 · a week on ──
   ok(await o.home(), '3. home'); await I('pass', W + 1000)
   ok(await poll(async () => (await I('state'))?.active?.id === A.id, 30000), `3. a week on: ${A.name} is infected by the tick (${JSON.stringify((await I('state'))?.active)})`)
-  const ev = (await p.evaluate(() => (window as any).__pings)) as any[]
+  const ev = (await p.evaluate(() => (window as any).__infectEvents)) as any[]
   ok(ev.length === 1 && ev[0].kind === 'start' && ev[0].id === A.id && ev[0].name === A.name && !('text' in ev[0]) && !('line' in ev[0]), `3. the ping event, no text (${JSON.stringify(ev)})`)
   await sleep(1500); ok((await o.lit(w.id)) === false, '3. its waymark is dark')
   await G('travel', { kind: 'waymark', w }); const said = await poll(async () => (await p.evaluate(() => document.body.innerText)).includes(DARK_WHY), 4000); await sleep(3000)
@@ -116,7 +116,7 @@ try {
   await o.tp(A.x + 2, A.z + 16); await p.screenshot({ path: `${out}/2-held.png` }); await G('open', 'gate'); await sleep(2500); await p.screenshot({ path: `${out}/3-map-held.png` }); await p.keyboard.press('Escape')
   // ── 4 · reload ──
   await o.reload(); ok(await poll(async () => (await I('state'))?.active?.id === A.id, 30000) && (await poll(async () => (await o.lit(w.id)) === false, 20000)), '4. reload: still held, still dark')
-  ok((await p.evaluate(() => (window as any).__pings.length)) === 0, '4. no second start ping')
+  ok((await p.evaluate(() => (window as any).__infectEvents.length)) === 0, '4. no second start ping')
   // ── 5 · its champion ──
   ok(await o.goto(A.x, A.z), '5. in the settlement'); await o.alive()
   const champ = () => p.evaluate(() => (window as any).__ather.combat()?.champ ? { ...(window as any).__ather.combat().champ } : null) as Promise<any>
@@ -130,7 +130,7 @@ try {
       c.keeper.hp = c.keeper.maxHp; c.rounds.push({ x: ch.x, y: ch.y + 1.7, z: ch.z + 6, vx: 0, vy: 0, vz: -40, life: 1, dmg: 10, crit: 16 }); return false }, { timeout: 60000, polling: 400 }, bar)
   }
   ok(await poll(async () => { const s = await I('state'); return !s.active && s.saved.join() === A.id && s.told === 1 && !s.lost.length }, 20000), `5. beaten: saved, clue 1 (${JSON.stringify(await I('state'))})`)
-  ok((await p.evaluate(() => (window as any).__pings.some((e: any) => e.kind === 'saved'))), '5. the saved event')
+  ok((await p.evaluate(() => (window as any).__infectEvents.some((e: any) => e.kind === 'saved'))), '5. the saved event')
   await sleep(2500); ok((await o.lit(w.id)) === true, '5. its waymark relit')
   ok((await o.ground()).settlement === A.id && (await I('state')).active === null, `5. kept ground again (${JSON.stringify(await o.ground())})`)
   const t2 = await o.stallTalk(A); ok(t2.includes(BURR_LABEL.look), `5. trade back (${JSON.stringify(t2)})`)
@@ -145,7 +145,7 @@ try {
   await I('play', W / 2); const on2 = (await I('state')).active.online; await o.reload(); await poll(async () => !!(await I('state'))?.active, 30000)
   const on3 = (await I('state')).active.online; ok(on3 >= on2 && on3 < on2 + 40000, `6. reload in the middle: kept, the gap not counted (${on2} -> ${on3})`)
   await I('play', W / 2 + 1000); ok(await poll(async () => { const s = await I('state'); return !s.active && s.lost.join() === B.id }, 30000), `6. a played week: LOST (${JSON.stringify(await I('state'))})`)
-  ok((await p.evaluate(() => (window as any).__pings.filter((e: any) => e.kind === 'lost').length)) === 1, '6. the lost event, once')
+  ok((await p.evaluate(() => (window as any).__infectEvents.filter((e: any) => e.kind === 'lost').length)) === 1, '6. the lost event, once')
   ok((await I('state')).told === 1 && (await I('state')).assigned === 2, '6. its clue is carried')
   const lostIs = async (n: string) => {
     ok((await poll(async () => (await o.lit(wb.id)) === false, 20000)) && ((await G('wm')) as any[]).length === 2, `${n} its waymark is dark, the keeper's ledger untouched (${JSON.stringify(await G('wmLit'))} ${JSON.stringify(wb)} of ${((await G('wm')) as any[]).length})`)
@@ -167,7 +167,7 @@ try {
   const qa = await q.place(A); ok(qa.folk === before.folk && qa.homes === before.homes && (await q.ground()).settlement === A.id, '8. the same place')
   const t3 = await q.stallTalk(A); ok(t3.join('|') === t0.join('|'), `8. the same trade (${JSON.stringify(t3)})`)
   ok(await q.goto(B.x, B.z), '8. at the other'); ok(await poll(async () => !!(await q.place(B)).folk, 60000) && (await q.ground()).settlement === B.id, `8. ${B.name} stands`)
-  ok((await q.raw()) === r0 && (await q.p.evaluate(() => (window as any).__pings.length)) === 0, '8. the save byte-identical, no event')
+  ok((await q.raw()) === r0 && (await q.p.evaluate(() => (window as any).__infectEvents.length)) === 0, '8. the save byte-identical, no event')
   ok(errs.length === 0, `7. 0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'ALL PASS'); process.exit(fails ? 1 : 0)
