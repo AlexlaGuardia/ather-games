@@ -1,0 +1,59 @@
+// BETA M437: the builder's settlement footprints, read against the REAL v2 network (public/open/ather2/network-s1.json).
+// Run: npx tsx src/app/shimmer/dev/editors/builder-settle-marks.test.ts
+import { readFileSync } from 'node:fs'
+import { SETTLEMENT_R, type Network } from '../../open/ather/network'
+import { BRIGHTSTEAD_AT, BRIGHTSTEAD_GATE_R, GATE_R, allGates } from '../../open/ather/settlement-gates'
+import { settleMarks, settleMarksOverlay, withMarks, ringPts, RING_KIND, GATE_LABEL } from './builder-settle-marks'
+import { lineColor, ROAD_COLOR, type Overlay } from './builder-pois'
+
+let pass = 0, fail = 0
+const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('✗ ' + m) } }
+const net = JSON.parse(readFileSync('public/open/ather2/network-s1.json', 'utf8')) as Network
+const before = JSON.stringify(net)
+const marks = settleMarks(net)
+const N = net.settlements.length
+
+ok(N >= 10, `the v2 network has its season settlements (${N})`)
+ok(marks.length === N + 1, `one mark per settlement + Brightstead (${marks.length} vs ${N}+1)`)
+ok(marks[0].id === 'brightstead' && marks[0].name === 'Brightstead' && marks[0].x === BRIGHTSTEAD_AT.x && marks[0].z === BRIGHTSTEAD_AT.z, 'Brightstead first, at its middle, by its own name')
+ok(marks[0].r === BRIGHTSTEAD_GATE_R, 'Brightstead ring = its gate radius')
+for (const s of net.settlements) {
+  const m = marks.find(q => q.id === s.id)
+  ok(!!m && m.name === s.name && m.x === s.x && m.z === s.z && m.r === SETTLEMENT_R, `${s.id}: name + middle are the network's own, ring = SETTLEMENT_R`)
+}
+// every gate is the game's own gate (settlement-gates allGates), not a re-derivation
+const gates = allGates(net, null)
+ok(marks.every(m => m.gate !== null), 'every mark carries its gate')
+for (const g of gates) { const m = marks.find(q => q.id === g.id); ok(!!m?.gate && m.gate.x === g.x && m.gate.z === g.z, `${g.id}: gate = allGates' spot`) }
+ok(gates.length === marks.length, `gate count = mark count (${gates.length})`)
+for (const m of marks.slice(1)) ok(Math.abs(Math.hypot(m.gate!.x - m.x, m.gate!.z - m.z) - GATE_R) < 0.5, `${m.id}: gate stands ~GATE_R out (the road's first point may sit off the middle)`)
+ok(JSON.stringify(net) === before, 'the network is not touched')
+ok(settleMarks(null).length === 0, 'no network = no marks')
+const noB = { ...net, paths: net.paths.filter(p => p.a !== 'brightstead' && p.b !== 'brightstead') }
+ok(!settleMarks(noB).some(m => m.id === 'brightstead'), 'no road to Brightstead = no Brightstead mark')
+// a moved draft settlement: its ring follows the draft
+const moved = { ...net, settlements: net.settlements.map((s, i) => (i === 0 ? { ...s, x: s.x + 100 } : s)) }
+ok(settleMarks(moved).find(m => m.id === net.settlements[0].id)!.x === net.settlements[0].x + 100, 'the ring follows the draft list')
+
+// ring geometry
+const r = ringPts(10, 20, 45)
+ok(r.length === 73 && r[0][0] === r[72][0] && Math.abs(r[0][1] - r[72][1]) < 1e-9, 'ring closes')
+ok(r.every(([x, z]) => Math.abs(Math.hypot(x - 10, z - 20) - 45) < 1e-9), 'ring at radius')
+
+// overlay shapes
+const ov = settleMarksOverlay(marks)
+ok(ov.pois.filter(p => p.kind === 'settlement').length === marks.length, 'one named pin per mark')
+ok(ov.pois.filter(p => p.kind === 'gate' && p.name === GATE_LABEL).length === marks.length, 'one gate pin per mark')
+ok(ov.roads.filter(q => q.kind === RING_KIND && q.id && !q.id.endsWith(':gate')).length === marks.length * 3, 'three ring lines per mark')
+ok(ov.roads.filter(q => q.id?.endsWith(':gate')).length === marks.length, 'a small ring per gate')
+ok(lineColor(RING_KIND) !== ROAD_COLOR, 'the ring has its own colour (reads apart from a path)')
+
+// merge
+const O: Overlay = { pois: [{ kind: 'settlement', name: 'X', x: 0, z: 0 }, { kind: 'neck', name: 'n', x: 1, z: 1 }], roads: [{ kind: 'path', pts: [[0, 0], [1, 1]] }], outlines: [] }
+ok(withMarks(null, null) === null, 'neither on = nothing')
+ok(withMarks(O, null) === O, 'marks off = the overlay as it was')
+ok(withMarks(null, ov) === ov, 'overlay off = the marks alone')
+const both = withMarks(O, ov)!
+ok(!both.pois.some(p => p.name === 'X') && both.pois.some(p => p.kind === 'neck') && both.roads.length === 1 + ov.roads.length && !!both.outlines, 'both on: the overlay keeps its own, its settlement pins give way to the marks')
+
+console.log(`${pass} pass / ${fail} fail`); process.exit(fail ? 1 : 0)

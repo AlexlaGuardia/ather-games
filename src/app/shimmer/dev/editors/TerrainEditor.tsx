@@ -63,6 +63,7 @@ import { FURNITURE } from '../../open/ather/furniture'
 import { quad } from '../../open/ather/build-prefs'
 import { applySettlementEdits, addSettlementEdit, moveSettlementEdit, removeSettlementEdit, patchEdit, removedIds, type SettlementEdits, type EditedSettlement } from '../../open/ather/settlement-edits'   // M237
 import { SettlementMarkers, SettlementsPanel, namesForNextAdd, ISLAND_PUBLISH_ASK } from './settlements-tool'
+import { settleMarks, settleMarksOverlay, withMarks } from './builder-settle-marks'   // M437
 
 // ── BETA M83 p1 s1a: the editor works on the World Builder DRAFT (world/builder.ts), never on the live layer. Save + autosave write
 // the draft; PUBLISH makes it a version and puts it live; the history rolls back to any version. Players see nothing until Publish.
@@ -211,14 +212,21 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   // M237 s4: the paths as the game will route them with the DRAFT's settlements (network.ts routeSettlementEdits = the game's own
   // withRoutes: spurs to moved/added ones); drawn like the baked paths in every view. null = no edits (the bake's paths stand).
   const [routedRoads, setRoutedRoads] = useState<OvRoad[] | null>(null)
+  const [routedNet, setRoutedNet] = useState<Network | null>(null)   // M437: the same routed network (the gates sit on its roads)
   // M237 s5: the moved/added settlements no path reaches (islands): their marker, list line and panel warn; Publish asks first
   const [islands, setIslands] = useState<string[]>([])
   useEffect(() => {
-    if (solo || nyx || !baseNet || !settles.length) { setRoutedRoads(null); setIslands([]); return }
+    if (solo || nyx || !baseNet || !settles.length) { setRoutedRoads(null); setRoutedNet(null); setIslands([]); return }
     let dead = false
-    const t = setTimeout(() => { routeSettlementDraft(baseNet, settles).then(r => { if (dead) return; setRoutedRoads(r.net === baseNet ? null : wildsPathRoads(r.net)); setIslands(r.islands ?? []) }).catch(() => { /* the bake's paths stand */ }) }, 350)   // a drag settles first
+    const t = setTimeout(() => { routeSettlementDraft(baseNet, settles).then(r => { if (dead) return; setRoutedRoads(r.net === baseNet ? null : wildsPathRoads(r.net)); setRoutedNet(r.net === baseNet ? null : r.net); setIslands(r.islands ?? []) }).catch(() => { /* the bake's paths stand */ }) }, 350)   // a drag settles first
     return () => { dead = true; clearTimeout(t) }
   }, [baseNet, settles, glade, nyx])
+  // M437 (Alex 12-05): the settlement footprints (builder-settle-marks.ts): ring + name + gate for Brightstead and every season
+  // settlement, from the draft's list on the routed network. ON from the start on the v2 Wilds; the 'Settlements' button toggles.
+  const [showMarks, setShowMarks] = useState(false)
+  useEffect(() => { setShowMarks(map === 'ather2') }, [map])
+  const marksList = useMemo(() => (showMarks && !solo && !nyx && baseNet ? settleMarks({ ...(routedNet ?? baseNet), settlements: settleList }) : []), [showMarks, solo, nyx, baseNet, routedNet, settleList])
+  const marksOv = useMemo((): Overlay | null => (marksList.length ? settleMarksOverlay(marksList) : null), [marksList])
   const [selZone, setSelZone] = useState<string | null>(null)   // the zone whose tag popup is open
   const [buildZone, setBuildZone] = useState<string | null>(null)   // M84 s2: the zone whose build is open
   const zoneDrag = useRef<{ ax: number; az: number; bx: number; bz: number } | null>(null)
@@ -854,27 +862,31 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       voidRev, status: () => status,
       /** M105: the overlay: on/off, toggle, and the data it draws (the game's own) */
       overlay: { on: showOv, set: setShowOv, data: () => ovAll, doors: ovDoors },
+      /** M437: the settlement footprints: on/off, toggle, and each mark (id, name, middle, ring radius, gate) */
+      marks: { on: showMarks, set: setShowMarks, list: () => marksList.map(m => ({ ...m })) },
       /** M84 s1: the zones (tile-local helpers for the check), the open popup, and the actions the popup drives */
       zones: () => zonesRef.current.map(z => ({ id: z.id, x0: z.x0, z0: z.z0, x1: z.x1, z1: z.z1, h: z.h, tag: z.tag, n: Object.values(z.prev).reduce((a, m) => a + Object.keys(m).length, 0), build: z.build ?? [] })),
       selZone, deleteZone, tagZone, setBrush,
       /** M153 s1a: the placed pieces in the draft, what the hand holds, and the layer a save would send */
       props: () => propsOfStore(edits.current[PROPS_KEY]), place: { on: placing, slot: place.slot, slots: place.slots, snap: place.snap, turn: place.turn, hand: place.hand, target: place.target, moving: place.api.moving, inv: place.inv, put: place.api.put, /** M85 s2 */ scat: place.scat, setScat: place.setScat, radius: place.sRadius, density: place.sDensity, kinds: place.sKinds, dab: place.api.dab, /** M85 s3 */ sel: place.sel, stamps: place.stamps, stampHand: place.sHand, clip: place.clip, /** M335 */ choose: place.choose, select: place.api.select, setPoi: place.setPoi }, layer: () => layerRef.current(),
     }
-  }, [ready, tile, map, heightAt, brushTiles, undo, redo, save, publish, rollback, snapB, savedAt, strength, radius, brush, lockLook, showOv, ovAll, ovDoors, voidRev, status, glade, nyx, selZone, placing, place, dashShape])
+  }, [ready, tile, map, heightAt, brushTiles, undo, redo, save, publish, rollback, snapB, savedAt, strength, radius, brush, lockLook, showOv, ovAll, ovDoors, showMarks, marksList, voidRev, status, glade, nyx, selZone, placing, place, dashShape])
 
   // M105: the overlay cut to the open tile (tile view) and to its 3x3 ring (Fly); off = undefined, nothing drawn
   const Bt = bases.current.get(tile)
   const tileOv = useMemo((): Overlay | null => {
-    if (!showOv || !Bt) return null
+    if (!Bt) return null
+    if (!showOv) return withMarks(null, marksOv)   // M437: the settlement marks alone
     const x0 = Bt.ox - Bt.meta.sizeX / 2, z0 = Bt.oz - Bt.meta.sizeZ / 2, x1 = x0 + Bt.meta.sizeX, z1 = z0 + Bt.meta.sizeZ
-    return { pois: poisIn(ovAll, x0, z0, x1, z1), roads: roadsIn(ovAll, x0, z0, x1, z1), outlines: outlinesIn(ovAll, x0, z0, x1, z1) }
-  }, [showOv, Bt, ovAll])
+    return withMarks({ pois: poisIn(ovAll, x0, z0, x1, z1), roads: roadsIn(ovAll, x0, z0, x1, z1), outlines: outlinesIn(ovAll, x0, z0, x1, z1) }, marksOv)
+  }, [showOv, Bt, ovAll, marksOv])
   const flyOv = useMemo((): Overlay | undefined => {
     if (dash && dashShape.line.length >= 2) return { pois: [], roads: [{ kind: 'course', pts: dashShape.line }] }   // M260 s1: the sprayed line, draped in Fly
-    if (!showOv || !Bt) return undefined
+    if (!Bt) return undefined
+    if (!showOv) return withMarks(null, marksOv) ?? undefined   // M437: the settlement marks alone (drawn where the ground is loaded)
     const S = Bt.meta.sizeX, x0 = Bt.ox - S * 1.5, z0 = Bt.oz - Bt.meta.sizeZ * 1.5, x1 = Bt.ox + S * 1.5, z1 = Bt.oz + Bt.meta.sizeZ * 1.5
-    return { pois: poisIn(ovAll, x0, z0, x1, z1), roads: roadsIn(ovAll, x0, z0, x1, z1), outlines: outlinesIn(ovAll, x0, z0, x1, z1) }
-  }, [showOv, Bt, ovAll, dash, dashShape.line])
+    return withMarks({ pois: poisIn(ovAll, x0, z0, x1, z1), roads: roadsIn(ovAll, x0, z0, x1, z1), outlines: outlinesIn(ovAll, x0, z0, x1, z1) }, marksOv) ?? undefined
+  }, [showOv, Bt, ovAll, dash, dashShape.line, marksOv])
   const cur = tiles.find(t => t.name === tile)
   const step = (dx: number, dy: number) => { const w = gridRef.current; if (!w || !cur) return; const t = w.at(cur.tx + dx, cur.ty + dy); if (t) setTile(t.name) }
   const B = bases.current.get(tile)
@@ -942,7 +954,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             <circle cx={cursor.u} cy={cursor.v} r={0.0025} fill="white" />
           </svg>
         )}
-        {showOv && tileOv && B && (
+        {tileOv && B && (
           <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox={`${B.ox - B.meta.sizeX / 2} ${B.oz - B.meta.sizeZ / 2} ${B.meta.sizeX} ${B.meta.sizeZ}`} preserveAspectRatio="none" data-testid="ov-tile" data-routed={routedRoads ? routedRoads.length : 0}>
             {(tileOv.outlines ?? []).map((o, k) => <polygon key={`b${k}`} points={o.pts.map(q => `${q[0]},${q[1]}`).join(' ')} fill={lineColor(o.kind)} fillOpacity={0.12} stroke={lineColor(o.kind)} strokeOpacity={0.95} strokeWidth={1.5} vectorEffect="non-scaling-stroke" data-outline={o.place} data-kind={o.kind} />)}
             {tileOv.roads.map((r, k) => <polyline key={k} points={r.pts.map(q => `${q[0]},${q[1]}`).join(' ')} fill="none" stroke={lineColor(r.kind)} strokeOpacity={0.9} strokeWidth={r.kind === 'bridge' ? 4 : 2} vectorEffect="non-scaling-stroke" strokeDasharray={r.kind === 'ferry' ? '6 4' : undefined} data-road={r.kind} data-path={r.id} />)}
@@ -988,6 +1000,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
           <div className="flex flex-wrap gap-1">
             {(['2d', 'fly'] as const).map(v => <button key={v} className={`${btn} ${view === v ? on : off}`} onClick={() => setView(v)} data-testid={`view-${v}`} title={v === '2d' ? 'the whole tile from above' : 'fly over the ground in 3D'}>{v === '2d' ? 'Map (top-down)' : 'Fly (3D)'}</button>)}
             <button className={`${btn} ${showOv ? on : off}`} onClick={() => setShowOv(v => !v)} data-testid="overlay-toggle" title="POIs + roads, where the game puts them (read-only) (key O)">POIs + roads (O)</button>
+            {!solo && !nyx && <button className={`${btn} ${showMarks ? on : off}`} onClick={() => setShowMarks(v => !v)} data-testid="marks-toggle" title="every settlement's footprint ring, its name and its gate (read-only, builder only)">Settlements</button>}
             {view === 'fly' && canPlace && <button className={`${btn} ${placing ? on : off}`} onClick={() => setBrush(b => (b === 'place' ? 'raise' : 'place'))} data-testid="place-toggle" title="place props on the ground (key P)">{glade ? 'Place (P)' : 'Scenery (P)'}</button>}
             {view === 'fly' && <button className={`${btn} ${off}`} onClick={() => setFull(true)} data-testid="fly-full" title="the 3D view fills the window (key F, Esc leaves)">Fullscreen (F)</button>}
             {view === 'fly' && <button className={`${btn} ${lockLook ? on : off}`} onClick={() => setLockLook(v => !v)} data-testid="fly-lock" title="on: click the view to lock the mouse (look + crosshair brush, Esc frees it). off: left-drag sculpts at the pointer, right-drag looks">Mouse-look {lockLook ? 'on' : 'off'}</button>}
@@ -1137,7 +1150,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         {/* M83: the whole map, the open tile lit, click to open (Alex 11-23) */}
         {(solo ? ready : tiles.length > 0) && <BuilderOverview tiles={ovTiles} tile={tile} onPick={n => n !== tile && setTile(n)} source={ovSource}
           edits={n => edits.current[n]} waterY={glade ? GLADE_WATER_Y : dash ? DASH_WATER_Y : green ? GREEN_WATER_Y : nyx ? NYX_WATER_Y : 0} rev={rev + rawN} tint={showEdits} sand={dash}
-          overlay={showOv ? { data: ovAll, c0: glade ? GLADE_TILE_CENTER : dash ? DASH_TILE_CENTER : green ? GREEN_TILE_CENTER : { x: 0, z: 0 }, tileM: glade ? GLADE_SIZE : dash ? DASH_SIZE : green ? GREEN_SIZE : nyx ? NYX_TILE_M : TILE_M } : undefined}
+          overlay={showOv || marksOv ? { data: withMarks(showOv ? ovAll : null, marksOv)!, c0: glade ? GLADE_TILE_CENTER : dash ? DASH_TILE_CENTER : green ? GREEN_TILE_CENTER : { x: 0, z: 0 }, tileM: glade ? GLADE_SIZE : dash ? DASH_SIZE : green ? GREEN_SIZE : nyx ? NYX_TILE_M : TILE_M } : undefined}
           bands={bandG ?? undefined} px={solo ? 128 : 32} maxW={bandG ? 520 : 248} note={!solo && !nyx && rawN < tiles.length ? `loading tiles ${rawN}/${tiles.length}…` : undefined} />}
         {dash && ready && <DashPlayPanel course={dashCourse.course} shape={dashShape} ground={heightAt} rev={rev} props={propList}
           pools={{ ground: edits.current[DASH_LAYER_TILE] ?? null, water: (edits.current[wkey(DASH_LAYER_TILE)] as WaterMap | undefined) ?? null }} />}

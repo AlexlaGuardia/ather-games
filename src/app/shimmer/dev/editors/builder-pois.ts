@@ -66,7 +66,7 @@ export function overviewLabels(pois: readonly Poi[], mPerPx: number): (OvLabel |
 }
 export const ROAD_COLOR = '#fef3c7'
 /** M328: a line's colour by its kind (a bridge, a zone's edge and a building outline read apart from a road) */
-export const LINE_COLOR: Record<string, string> = { bridge: '#38bdf8', zone: '#e879f9', building: '#f97316', station: '#fb7185' }
+export const LINE_COLOR: Record<string, string> = { bridge: '#38bdf8', zone: '#e879f9', building: '#f97316', station: '#fb7185', /** M437 settlement footprint */ 'settle-ring': '#facc15' }
 export const lineColor = (kind: string) => LINE_COLOR[kind] ?? ROAD_COLOR
 
 /** the Wilds: the network (null = no network baked: no settlements, fair or paths) + the void field's crossings */
