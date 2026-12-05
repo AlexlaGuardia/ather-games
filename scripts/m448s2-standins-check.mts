@@ -66,7 +66,15 @@ try {
   ok(!/Press any key to drive/.test(await p.evaluate(() => document.body.innerText)), 'the drive card is gone (shots are clear)')
   const tp = (x: number, z: number, yaw: number, pitch = -0.08) => p.evaluate(`window.__drive.footTp(${x}, ${z}, ${yaw}, ${pitch})`)
   const reach = () => p.evaluate(() => (window as any).__market?.reach?.() ?? null) as Promise<string | null>
-  const shut = async () => { for (let k = 0; k < 4 && await p.evaluate(() => !!document.querySelector('[data-panel], [data-talk-bubble], [data-seat]')); k++) { await p.keyboard.press('Escape'); await sleep(700) } }
+  // close the counter (its x) and then the talk (Esc leaves it): a talk left open carried to the next stop and hid its door
+  const open = () => p.evaluate(() => !!document.querySelector('button[aria-label="close"], [data-talk-choices], [data-talk-bubble]'))
+  const shut = async () => {
+    for (let k = 0; k < 8 && await open(); k++) {
+      if (await p.$('button[aria-label="close"]')) await p.click('button[aria-label="close"]').catch(() => {}); else await p.keyboard.press('Escape')
+      await sleep(900)
+    }
+    ok(!(await open()), 'the counter and its talk are closed before the next stop')
+  }
   let n = 0
   for (const s of STOPS) {
     n++
