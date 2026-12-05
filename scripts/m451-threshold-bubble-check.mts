@@ -66,6 +66,8 @@ try {
   // A faces +x (yaw -pi/2 looks down +x), B 4 m ahead facing A
   const me = await mp(a, 'me') as { x: number; z: number }
   const faceB = async () => { await tp(a, me.x, me.z, -Math.PI / 2); await tp(b, me.x + 4, me.z, Math.PI / 2) }
+  // the EliteDesk draws a frame every 1-3 s with two pages up: legs 2-6 hold bubbles 30 s (__bubble.secs, automation only; run 2 lost a 5 s one between reads)
+  for (const p of [a, b]) await p.evaluate(() => (window as any).__bubble.secs(30))
   await faceB()
   ok(await poll(async () => (await aim(a)) === idB, 30000, 300), `2. A's crosshair is on B (aim pick ${await aim(a)})`)
   // 2

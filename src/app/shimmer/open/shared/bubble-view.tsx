@@ -16,6 +16,7 @@ import { freshBubbles, putBubble, liveBubbles, wornBy, pickWearer, dropBubble, b
 const now = () => performance.now() / 1000
 const st = freshBubbles()
 let mounted = 0, selfId = 'me'
+let checkSecs = 0   // automation only (__bubble.secs): a slow check box (EliteDesk swiftshader, a frame every 1-3 s) holds bubbles longer
 let cam: THREE.Camera | null = null, mates: () => Mate[] = () => []
 let waiting: { hp: number; secs: number; range: number; label: string }[] = []
 const stats = { thrown: 0, onMate: 0, onSelf: 0, popped: 0, heardPuts: 0, heardPops: 0 }
@@ -23,7 +24,7 @@ const stats = { thrown: 0, onMate: 0, onSelf: 0, popped: 0, heardPuts: 0, heardP
 /** use-casts calls this on a Threshold cast: true = the view is here and throws it; false = nothing here to hold it */
 export function throwBubble(sp: { fieldHp: number; areaSecs: number; castRange: number; label: string }): boolean {
   if (!mounted) return false
-  waiting.push({ hp: sp.fieldHp, secs: sp.areaSecs, range: sp.castRange, label: sp.label }); return true
+  waiting.push({ hp: sp.fieldHp, secs: checkSecs || sp.areaSecs, range: sp.castRange, label: sp.label }); return true
 }
 /** the bubble wrapping THIS keeper now (the store's object: a drain on it is the store's), or null. The Wilds' combat reads it each frame. */
 export function wornBubble(): Bubble | null { return mounted ? wornBy(st, selfId, now()) : null }
@@ -55,6 +56,7 @@ export function BubbleView({ me, ground, net, chord }: {
     g.__bubble = { list: () => liveBubbles(st, now()).map(b => ({ caster: b.caster, wearer: b.wearer, hp: +b.hp.toFixed(2), max: b.max, left: +(b.until - now()).toFixed(2) })),
       worn: () => { const b = wornBubble(); return b ? { caster: b.caster, hp: +b.hp.toFixed(2), max: b.max, left: +(b.until - now()).toFixed(2) } : null },
       stats: () => ({ ...stats }), self: () => self(),
+      secs: (n: number) => { if (navigator.webdriver && n >= 0 && n <= 30) checkSecs = n; return checkSecs },
       aim: (range = 6) => { const m = p.current.me(); if (!cam || !m) return null; const d = new THREE.Vector3(); cam.getWorldDirection(d); return pickWearer(mates(), cam.position, d, m, range, selfId) } }   // checks READ only (scripts/m451-threshold-bubble-check.mts)
     return () => { mounted--; waiting = []; st.bubbles.clear(); if (!mounted) delete g.__bubble }
     // eslint-disable-next-line react-hooks/exhaustive-deps
