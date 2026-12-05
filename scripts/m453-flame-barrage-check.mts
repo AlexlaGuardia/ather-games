@@ -68,7 +68,7 @@ try {
     const b = await bolts(a); if (!b) return false
     const mine = b.live.filter(l => l.move === 'flame-barrage' && l.id > n0)
     maxLive = Math.max(maxLive, mine.length)
-    for (const l of mine) { const t = tracks.get(l.id) ?? []; t.push({ x: l.x, z: l.z }); tracks.set(l.id, t) }
+    for (const l of mine) { const t = tracks.get(l.id) ?? [], q = t[t.length - 1]; if (!q || Math.hypot(l.x - q.x, l.z - q.z) > 0.05) t.push({ x: l.x, z: l.z }); tracks.set(l.id, t) }   // a poll can outrun a frame: keep only moved samples
     if (!shot && mine.length >= 4 && mine.some(l => l.went > 3)) { shot = true; await a.screenshot({ path: `${shots}/a-flock-in-flight.jpg`, type: 'jpeg', quality: 85 }) }
     return b.live.every(l => l.move !== 'flame-barrage') && b.log.some(x => x.id > n0 && x.move === 'flame-barrage')
   }, 120000, 80)
@@ -80,7 +80,7 @@ try {
   let curved = 0
   for (const [id, t] of tracks) {
     if (t.length < 4) continue
-    const a0 = heading(t[0], t[1]), a1 = heading(t[t.length - 2], t[t.length - 1])
+    const k = Math.max(1, Math.floor(t.length / 3)), a0 = heading(t[0], t[k]), a1 = heading(t[t.length - 1 - k], t[t.length - 1])   // first third's chord vs last third's
     const d = Math.abs(Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0))) * 180 / Math.PI
     console.log(`   bolt ${id}: ${t.length} samples, heading turned ${d.toFixed(1)} deg`)
     if (d > 4) curved++
