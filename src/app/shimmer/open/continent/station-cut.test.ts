@@ -45,7 +45,11 @@ const c = cut.course
 ok(Math.abs(c.fx - F.ax) < 1e-9 && Math.abs(c.fz - F.az) < 1e-9, 'the course runs off to the LEFT as you face the door')
 for (const p of [...c.gates, ...c.plates, ...c.hurdles]) ok(Math.abs(R.groundAt(p.x, p.z) - F.level) < 0.02, `course piece at level (${toST(F, p.x, p.z).map(v => v.toFixed(1))})`)
 { const [s, t] = toST(F, c.x, c.z); ok(Math.abs(s - START_S) < 1e-6 && Math.abs(t - LANE_T) < 1e-6, 'start where the strip begins') }
-{ const f = c.gates[c.gates.length - 1], [s] = toST(F, f.x, f.z); ok(Math.abs(s - START_S - COURSE_LEN) < 1e-6, 'finish 66 m on') }
+{ const f = c.gates[c.gates.length - 1]; ok(Math.hypot(f.x - c.x, f.z - c.z) < 1e-6, 'M431: the finish is the start gate (the path loops back)') }
+// M431: the whole loop (the path, every plate's loop, the spawn) lies on the level strip
+for (const q of [...c.path, c.spawn]) ok(Math.abs(R.groundAt(q.x, q.z) - F.level) < 0.02, `path point at level (${toST(F, q.x, q.z).map(v => v.toFixed(1))})`)
+for (const p of c.plates) if (p.loop) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, x = p.loop.cx + p.loop.ax * Math.cos(a) + p.loop.bx * Math.sin(a), z = p.loop.cz + p.loop.az * Math.cos(a) + p.loop.bz * Math.sin(a); ok(Math.abs(R.groundAt(x, z) - F.level) < 0.02, `mobile plate ${p.id} loop on level ground`) }
+{ const [s, t] = toST(F, c.spawn.x, c.spawn.z); ok(!(Math.abs(s) < F.w / 2 + 1 && Math.abs(t) < F.d / 2 + 1), `the spawn is clear of the hall (${s.toFixed(1)}, ${t.toFixed(1)})`) }
 // it was a real hill: the strip's far end stood tens of metres up
 { const [x, z] = toW(F, START_S + COURSE_LEN, LANE_T); ok(R0.heightAt(x, z) - F.level > 30, `cut ${(R0.heightAt(x, z) - F.level).toFixed(0)} m deep at the finish`) }
 // never under another building or a road

@@ -91,8 +91,9 @@ export function parseSpine(v: unknown): Spine | null {
 }
 
 // ── act 1: the course ────────────────────────────────────────────────────────────────────────────────────────────────
-/** par (s, scored time). Jin's graybox number for the s1 layout (station-course.ts): a clean run is ~20-24 s. Alex's call. */
-export const COURSE_PAR = 32
+/** par (s, scored time). Jin's graybox number for the M431 v2 loop (station-course.ts: ~109 m of path, 9 plates): a clean
+ *  run is ~30-35 s. Alex's call. (s1's slalom was 32.) */
+export const COURSE_PAR = 45
 /** seconds added per target left standing at the finish (the "scored" half of timed + scored) */
 export const MISS_PENALTY = 5
 export const scoredTime = (raw: number, missed: number) => Math.round((raw + MISS_PENALTY * Math.max(0, missed)) * 10) / 10

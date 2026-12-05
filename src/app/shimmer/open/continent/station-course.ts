@@ -1,36 +1,56 @@
 // ── ACT 1 OF THE SPINE: VEYRA'S COURSE, the layout + the run (BETA M402 s1; rules of the act: shared/spine.ts) ──────────
-// A GRAYBOX course just outside Rune Hold (the Travelers Station's town): start, a slalom of gates, a hurdle to jump, a firing
-// line with four plates to shoot with the Repeater, then the finish. Laid on one axis-aligned lane (the hurdle is a walker Box,
-// and Boxes are axis-aligned) pointing out of town along the side with the fewest roads. Placement + par = Jin's guess for
-// Alex's look (docs/looks/m402-s1-2026-12-03/). PURE: the view is station-course.tsx.
+// M431 v2 (Alex 12-05, the s1 slalom was "unplayable"): a PATH the keeper follows (a marked lane on the ground), THREE spots to
+// run to in order, a few plates to shoot from each with the Repeater (two standing + one MOBILE on a small loop), and the path
+// loops back to the start gate, which is the finish. Laid on the cut strip along the Station's left (station-cut.ts) or, off
+// the cut, on the axis lane out of town with the fewest roads. Placement + par = Jin's guess for Alex's look
+// (docs/looks/m431-2026-12-05/). PURE: the view is station-course-view.tsx.
 import type { Box } from '../terrain-world'
 
-export interface CourseGate { id: string; x: number; z: number; r: number; kind: 'start' | 'gate' | 'fire' | 'finish' }
-export interface CoursePlate { id: number; x: number; z: number; yaw: number }
+export interface CourseGate { id: string; x: number; z: number; r: number; kind: 'start' | 'spot' | 'finish'
+  /** M431: a spot's number on the path (1..3); 0 for the start / finish */ n: number }
+/** M431: a MOBILE plate runs a closed loop: centre (cx, cz) + a cos + b sin of (2 pi t / period + phase) */
+export interface PlateLoop { cx: number; cz: number; ax: number; az: number; bx: number; bz: number; period: number; phase: number }
+export interface CoursePlate { id: number; x: number; z: number; yaw: number
+  /** the spot (1..3) it is shot from */ spot: number; loop?: PlateLoop }
 export interface CourseHurdle { x: number; z: number; w: number; d: number; h: number }
 export interface Course {
   /** the lane: start point and its unit direction (axis-aligned) */
   x: number; z: number; fx: number; fz: number
   gates: CourseGate[]
+  /** M431 v2: none (Alex 12-05: "nothing crazy"); kept for the walker-box plumbing */
   hurdles: CourseHurdle[]
   plates: CoursePlate[]
+  /** M431: the path, a closed loop of world points (start -> spot 1 -> 2 -> 3 -> back to the start; last = first) */
+  path: { x: number; z: number }[]
+  /** M431: a clear spot just behind the start gate, facing down the course (M432's opening scene spawns here) */
+  spawn: { x: number; z: number; yaw: number }
 }
 
-/** lane length (m) from start to finish */
+/** the strip's length (m) the course is laid on (station-cut.ts sizes its cut from this) */
 export const COURSE_LEN = 66
-const GATE_R = 3
-/** (u along the lane, v to its right) */
-const GATES: readonly { id: string; u: number; v: number; kind: CourseGate['kind'] }[] = [
-  { id: 'start', u: 0, v: 0, kind: 'start' },
-  { id: 'g1', u: 12, v: 5, kind: 'gate' },
-  { id: 'g2', u: 24, v: -5, kind: 'gate' },
-  { id: 'g3', u: 38, v: 0, kind: 'gate' },
-  { id: 'fire', u: 44, v: 0, kind: 'fire' },
-  { id: 'finish', u: COURSE_LEN, v: 0, kind: 'finish' },
+const GATE_R = 3, SPOT_R = 2.5
+/** (u along the lane, v to its right). M431 (Alex 12-05): a LOOP: out along v < 0 to spot 1, on to spot 2 at the far end,
+ *  back along v > 0 to spot 3, then home to the start (the finish IS the start gate) */
+const GATES: readonly { id: string; u: number; v: number; kind: CourseGate['kind']; n: number }[] = [
+  { id: 'start', u: 0, v: 0, kind: 'start', n: 0 },
+  { id: 'spot1', u: 18, v: -3.5, kind: 'spot', n: 1 },
+  { id: 'spot2', u: 52, v: 0, kind: 'spot', n: 2 },
+  { id: 'spot3', u: 30, v: 3.5, kind: 'spot', n: 3 },
+  { id: 'finish', u: 0, v: 0, kind: 'finish', n: 0 },
 ]
-const HURDLES: readonly { u: number; v: number }[] = [{ u: 31, v: 0 }]
-const PLATES: readonly { u: number; v: number }[] = [{ u: 55, v: -9 }, { u: 59, v: -3 }, { u: 59, v: 3 }, { u: 55, v: 9 }]
+/** the path's corners (u, v), start to start through the spots in order */
+const PATH: readonly [number, number][] = [[0, 0], [6, -3.5], [18, -3.5], [44, -3.5], [52, 0], [44, 3.5], [30, 3.5], [6, 3.5], [0, 0]]
+/** the plates: two standing + one MOBILE on a loop per spot, each turned to face its spot. Spot 1 shoots to the lane's
+ *  left (v < 0), spot 2 down the lane, spot 3 to its right: no spot's fire crosses another spot's plates. Every piece keeps
+ *  |v| <= 9.5 (the cut strip is level to 11.5 either side) */
+const PLATES: readonly { u: number; v: number; spot: number; loop?: { ru: number; rv: number; period: number; phase: number } }[] = [
+  { u: 13, v: -9.5, spot: 1 }, { u: 23, v: -9.5, spot: 1 }, { u: 18, v: -8, spot: 1, loop: { ru: 4, rv: 0.6, period: 6, phase: 0 } },
+  { u: 66, v: -5, spot: 2 }, { u: 66, v: 5, spot: 2 }, { u: 62, v: 0, spot: 2, loop: { ru: 1, rv: 6, period: 7, phase: 1.3 } },
+  { u: 25, v: 9.5, spot: 3 }, { u: 35, v: 9.5, spot: 3 }, { u: 30, v: 8, spot: 3, loop: { ru: 4, rv: 0.6, period: 5, phase: 2.6 } },
+]
 export const PLATE_COUNT = PLATES.length
+/** the spawn (u, v): 4 m behind the start gate, on the lane */
+const SPAWN_U = -4
 
 const AXES: readonly [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 
@@ -56,13 +76,29 @@ export function layCourse(cx: number, cz: number, r: number, roads: readonly (re
 export function courseAt(x: number, z: number, fx: number, fz: number): Course {
   const rx = -fz, rz = fx   // the lane's right
   const at = (u: number, v: number) => ({ x: x + fx * u + rx * v, z: z + fz * u + rz * v })
-  const fire = at(44, 0)
+  const spotAt = (n: number) => { const g = GATES.find(q => q.n === n)!; return at(g.u, g.v) }
+  const face = (q: { x: number; z: number }, s: { x: number; z: number }) => Math.atan2(s.x - q.x, s.z - q.z)
+  const sp = at(SPAWN_U, 0)
   return {
     x, z, fx, fz,
-    gates: GATES.map(g => ({ id: g.id, kind: g.kind, r: GATE_R, ...at(g.u, g.v) })),
-    hurdles: HURDLES.map(h => ({ ...at(h.u, h.v), w: 6, d: 0.4, h: 0.55 })),
-    plates: PLATES.map((p, i) => { const q = at(p.u, p.v); return { id: i, ...q, yaw: Math.atan2(fire.x - q.x, fire.z - q.z) } }),
+    gates: GATES.map(g => ({ id: g.id, kind: g.kind, n: g.n, r: g.kind === 'spot' ? SPOT_R : GATE_R, ...at(g.u, g.v) })),
+    hurdles: [],
+    plates: PLATES.map((p, i) => {
+      const q = at(p.u, p.v), s = spotAt(p.spot)
+      const loop = p.loop && { cx: q.x, cz: q.z, ax: fx * p.loop.ru, az: fz * p.loop.ru, bx: rx * p.loop.rv, bz: rz * p.loop.rv, period: p.loop.period, phase: p.loop.phase }
+      return { id: i, ...q, yaw: face(q, s), spot: p.spot, ...(loop ? { loop } : {}) }
+    }),
+    path: PATH.map(([u, v]) => at(u, v)),
+    spawn: { ...sp, yaw: Math.atan2(-fx, -fz) },   // the walker's yaw convention (the checks' footTp): facing +f
   }
+}
+
+/** M431: where a plate stands at time `secs` (a standing plate never moves; a mobile one runs its loop) */
+export function plateAt(p: CoursePlate, secs: number): { x: number; z: number } {
+  const L = p.loop
+  if (!L) return { x: p.x, z: p.z }
+  const a = (2 * Math.PI * secs) / L.period + L.phase, c = Math.cos(a), s = Math.sin(a)
+  return { x: L.cx + L.ax * c + L.bx * s, z: L.cz + L.az * c + L.bz * s }
 }
 
 /** the hurdles as walker Boxes (axis-aligned: the lane runs on an axis, so the hurdle's width runs across it) */

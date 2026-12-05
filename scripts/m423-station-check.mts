@@ -89,7 +89,7 @@ try {
   await tp(g[0].x, g[0].z, yaw); await poll(async () => !!(await p.evaluate(() => (window as any).__course.run())), 6000)
   const nextIs = () => p.evaluate(() => (window as any).__course.run()?.next ?? -1)
   for (let i = 1; i < g.length - 1; i++) { await tp(g[i].x, g[i].z, yaw); await poll(async () => (await nextIs()) > i, 10000) }
-  for (let k = 0; k < 4; k++) await p.evaluate((id: number) => (window as any).__course.shoot(id), k)
+  for (const q of course.plates) for (let n = 0; n < 12 && !((await p.evaluate(() => (window as any).__course.run()))?.hit ?? []).includes(q.id); n++) { await p.evaluate((id: number) => (window as any).__course.shoot(id), q.id); await sleep(150) }   // M431: 9 plates, 3 mobile (one may cross another's line: shoot again)
   await sleep(300); await tp(g[g.length - 1].x, g[g.length - 1].z, 0)
   await poll(async () => !(await p.evaluate(() => (window as any).__course.run())), 6000)
   ok((await S())?.verdict === 'pass', `the run passes (${JSON.stringify(await p.evaluate(() => (window as any).__course.last()))})`)

@@ -19,7 +19,7 @@ const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag(
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
-const PAR = 32
+const PAR = 45   // M431 v2 (shared/spine.ts COURSE_PAR)
 const errs: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
 
@@ -78,7 +78,7 @@ try {
   const course = await p.evaluate(() => (window as any).__course.course())
   console.log('course', JSON.stringify({ x: course.x, z: course.z, fx: course.fx, fz: course.fz }))
   // a run: stand in each gate in turn; shoot the plates at the firing line; `hold` = seconds to wait before the finish gate
-  const runCourse = async (hold: number, shots = 4) => {
+  const runCourse = async (hold: number, shots: number = course.plates.length) => {
     const g = course.gates
     await tp(g[0].x, g[0].z, Math.atan2(-course.fx, -course.fz));
     ok(await poll(async () => !!(await p.evaluate(() => (window as any).__course.run())), 6000), 'standing in the start gate starts the clock')
@@ -88,7 +88,7 @@ try {
       await tp(g[i].x, g[i].z, Math.atan2(-course.fx, -course.fz))
       if (!(await poll(async () => (await nextIs()) > i, 10000))) console.log(`  gate ${g[i].id} not ticked (next ${await nextIs()})`)
     }
-    for (let k = 0; k < shots; k++) await p.evaluate((id: number) => (window as any).__course.shoot(id), k)
+    for (const q of course.plates.slice(0, shots)) for (let n = 0; n < 12 && !((await p.evaluate(() => (window as any).__course.run()))?.hit ?? []).includes(q.id); n++) { await p.evaluate((id: number) => (window as any).__course.shoot(id), q.id); await sleep(150) }   // M431: mobile plates may cross a line
     await sleep(300)
     const r = await p.evaluate(() => (window as any).__course.run())
     console.log('run before finish', JSON.stringify(r))
@@ -111,7 +111,7 @@ try {
   ok(s2?.act === 1 && s2.verdict === null && (await T()) === 'course-start', `'Again.' -> act 1, the course open again (${await T()})`)
   const fast = await runCourse(0)
   const s3 = await S()
-  ok(!!fast && fast.scored <= PAR && fast.missed === 0 && s3?.verdict === 'pass', `FAST run ${fast?.scored}s, 4/4 plates -> pass (${JSON.stringify(s3)})`)
+  ok(!!fast && fast.scored <= PAR && fast.missed === 0 && s3?.verdict === 'pass', `FAST run ${fast?.scored}s, all plates -> pass (${JSON.stringify(s3)})`)
   ok(await talkTo(/Not bad\./), 'T2 at the desk: "<time>. Not bad."')
   await through('…', 3, 'e-t2-done.png')
   const tx = await text()

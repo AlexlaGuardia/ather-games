@@ -1,9 +1,10 @@
 'use client'
 // ── ACT 1 OF THE SPINE: VEYRA'S COURSE, live (BETA M402 s1). Layout + run rules: station-course.ts; the act's rules: spine.ts.
 // Drawn only for a keeper on the spine (?spine=1) in act 1. Stand in the start gate (after Veyra's T1) and the clock runs and the
-// Repeater is in hand (click fires, hit-scan, the same sim as the gun shop: shared/gunplay.ts); take the gates in order, jump
-// the hurdle, knock the four plates from the firing line, cross the finish. The verdict waits at Veyra's desk (the page's talk).
-// GRAYBOX look (posts + banners + plates in plain colours): Jin's guess for Alex's call.
+// Repeater is in hand (click fires, hit-scan, the same sim as the gun shop: shared/gunplay.ts). M431 v2: follow the marked path
+// to spots 1, 2, 3 in order (the lit gate is the next one; a spot's banner carries its number in pips), knock its plates (two
+// standing + one MOBILE on its loop, the loop drawn on the ground), and the path brings you back to the start gate = the finish.
+// The verdict waits at Veyra's desk (the page's talk). GRAYBOX look (plain colours): Jin's guess for Alex's call.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -14,11 +15,52 @@ import { COURSE_PAR, courseOpen, finishRun, fmtPar, fmtTime, scoredTime } from '
 import { getSpine, putSpine, setSpineRunning, setSpineSpot, useSpine } from '../shared/spine-store'
 import { T1_START } from '../shared/station-course-lines'
 import { VEYRA_NAME } from '../shared/veyra-lines'
-import { startRun, stepRun, runFinished, hitPlate, missedPlates, PLATE_COUNT, type Course, type Run } from './station-course'
+import { startRun, stepRun, runFinished, hitPlate, missedPlates, plateAt, PLATE_COUNT, type Course, type Run } from './station-course'
 
-const GATE_COL: Record<string, string> = { start: '#3fae6a', gate: '#e0b23c', fire: '#c8553d', finish: '#3f7fd0' }
+const GATE_COL: Record<string, string> = { start: '#3fae6a', spot: '#e0b23c', finish: '#3fae6a' }
+const PATH_W = 2.2, PATH_COL = '#d9c79a', ARROW_COL = '#8a5a2b', LOOP_COL = '#c8553d'
 
-function Gate({ x, z, r, y, col, lit }: { x: number; z: number; r: number; y: number; col: string; lit: boolean }) {
+/** M431: the path, a flat lane on the (level) cut, with an arrow every few metres pointing the way round */
+function CoursePath({ path, ground }: { path: Course['path']; ground: (x: number, z: number) => number }) {
+  const segs = useMemo(() => {
+    const out: { x: number; z: number; y: number; len: number; yaw: number; arrows: number[] }[] = []
+    for (let i = 0; i + 1 < path.length; i++) {
+      const a = path[i], b = path[i + 1], dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz)
+      if (len < 0.01) continue
+      const n = Math.max(1, Math.floor(len / 4)), arrows: number[] = []
+      for (let k = 0; k < n; k++) arrows.push(-len / 2 + (k + 0.5) * (len / n))
+      const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2
+      out.push({ x, z, y: ground(x, z), len, yaw: Math.atan2(dx, dz), arrows })
+    }
+    return out
+  }, [path, ground])
+  return (
+    <group>
+      {segs.map((g, i) => (
+        <group key={i} position={[g.x, g.y, g.z]} rotation-y={g.yaw}>
+          {/* local +z runs along the segment; the lane overlaps the next one a little so the corners close */}
+          <mesh rotation-x={-Math.PI / 2} position-y={0.04}><planeGeometry args={[PATH_W, g.len + PATH_W * 0.6]} /><meshBasicMaterial color={PATH_COL} /></mesh>
+          {g.arrows.map((u, k) => (
+            <mesh key={k} rotation-x={-Math.PI / 2} position={[0, 0.06, u]}><circleGeometry args={[0.55, 3, -Math.PI / 2]} /><meshBasicMaterial color={ARROW_COL} /></mesh>
+          ))}
+        </group>
+      ))}
+    </group>
+  )
+}
+
+/** M431: a mobile plate's loop, traced on the ground */
+function PlateLoopLine({ loop, y }: { loop: NonNullable<Course['plates'][number]['loop']>; y: number }) {
+  const geo = useMemo(() => {
+    const pts: THREE.Vector3[] = []
+    for (let k = 0; k <= 48; k++) { const a = (k / 48) * Math.PI * 2; pts.push(new THREE.Vector3(loop.cx + loop.ax * Math.cos(a) + loop.bx * Math.sin(a), y + 0.07, loop.cz + loop.az * Math.cos(a) + loop.bz * Math.sin(a))) }
+    return new THREE.BufferGeometry().setFromPoints(pts)
+  }, [loop, y])
+  useEffect(() => () => geo.dispose(), [geo])
+  return <lineLoop geometry={geo}><lineBasicMaterial color={LOOP_COL} /></lineLoop>
+}
+
+function Gate({ x, z, r, y, col, lit, n = 0 }: { x: number; z: number; r: number; y: number; col: string; lit: boolean; /** M431: a spot's number, as pips on its banner */ n?: number }) {
   return (
     <group position={[x, y, z]}>
       {[-1, 1].map(k => (
@@ -26,6 +68,10 @@ function Gate({ x, z, r, y, col, lit }: { x: number; z: number; r: number; y: nu
       ))}
       <mesh position={[0, 2.7, 0]}><boxGeometry args={[r * 2 + 0.2, 0.36, 0.08]} /><meshBasicMaterial color={col} toneMapped={false} transparent opacity={lit ? 1 : 0.45} /></mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={0.06}><ringGeometry args={[r - 0.18, r, 32]} /><meshBasicMaterial color={col} toneMapped={false} transparent opacity={lit ? 0.9 : 0.35} /></mesh>
+      {lit && <mesh rotation-x={-Math.PI / 2} position-y={0.05}><circleGeometry args={[r - 0.18, 32]} /><meshBasicMaterial color={col} toneMapped={false} transparent opacity={0.22} /></mesh>}
+      {Array.from({ length: n }, (_, k) => (
+        <mesh key={k} position={[(k - (n - 1) / 2) * 0.5, 3.15, 0]}><sphereGeometry args={[0.16, 10, 8]} /><meshBasicMaterial color={col} toneMapped={false} /></mesh>
+      ))}
     </group>
   )
 }
@@ -47,6 +93,14 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
   useEffect(() => {
     targets.current = course.plates.map(p => ({ id: p.id, x: p.x, y: ground(p.x, p.z), z: p.z, yaw: p.yaw, swing: 0, swingV: 0, hits: 0, flash: 0, lastZone: null }))
   }, [course, ground])
+  /** M431: the mobile plates run their loops (from page load, run or not, so the keeper sees them moving) */
+  const movePlates = () => {
+    const secs = performance.now() / 1000
+    course.plates.forEach((p, i) => {
+      const t = targets.current[i]; if (!t || !p.loop) return
+      const q = plateAt(p, secs); t.x = q.x; t.z = q.z
+    })
+  }
   const eye = useMemo(() => new THREE.Vector3(), []), aim = useMemo(() => new THREE.Vector3(), [])
 
   // the start gate is the marker's spot for 'course-start'; 'course' follows the next gate during a run
@@ -83,7 +137,9 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
     // eye at a plate (the same hit-scan a click takes; the script stands in for the aim)
     ;(window as unknown as { __course?: unknown }).__course = {
       course: () => course, run: () => run.current && { ...run.current, secs: (performance.now() - run.current.t0) / 1000 }, last: () => last.current,
+      plates: () => targets.current.map(t => ({ id: t.id, x: t.x, z: t.z, down: t.hits > 0 })),   // M431: where each plate is now
       shoot: (id: number) => {
+        movePlates()
         const t = targets.current[id]; if (!t || !run.current) return false
         camera.getWorldPosition(eye)
         return shootAlong(t.x - eye.x, t.y + PLATE.cy - eye.y, t.z - eye.z)
@@ -95,8 +151,9 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20)
+    movePlates()
     stepPlates(targets.current, dt)
-    targets.current.forEach((t, i) => { const g = groups.current[i]; if (g) g.rotation.x = -(t.hits > 0 ? 1.35 : t.swing) })   // a plate hit lies down for the run
+    targets.current.forEach((t, i) => { const g = groups.current[i]; if (g) { g.position.x = t.x; g.position.z = t.z; g.rotation.x = -(t.hits > 0 ? 1.35 : t.swing) } })   // a plate hit lies down for the run
     const s = getSpine()
     if (!s || s.act !== 1) return
     const now = performance.now(), p = focus.current
@@ -130,12 +187,13 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
   if (!on) return null
   return (
     <group>
-      {course.gates.map((g, i) => <Gate key={g.id} x={g.x} z={g.z} r={g.r} y={ground(g.x, g.z)} col={GATE_COL[g.kind]} lit={i === 0 || i === next} />)}
-      {course.hurdles.map((h, i) => (   // M423: turned to the lane (local x runs along it), so a lane at any bearing works
-        <mesh key={i} position={[h.x, ground(h.x, h.z) + h.h / 2, h.z]} rotation-y={Math.atan2(-course.fz, course.fx)}><boxGeometry args={[h.d, h.h, h.w]} /><meshBasicMaterial color="#8a6a46" /></mesh>
-      ))}
+      <CoursePath path={course.path} ground={ground} />
+      {/* the finish IS the start gate (the path loops back): one gate drawn, lit before a run and on the way home */}
+      {course.gates.map((g, i) => (g.kind === 'finish' ? null : <Gate key={g.id} x={g.x} z={g.z} r={g.r} y={ground(g.x, g.z)} col={GATE_COL[g.kind]} n={g.n}
+        lit={i === 0 ? next === 1 || next === course.gates.length - 1 : i === next} />))}
+      {course.plates.map(p => (p.loop ? <PlateLoopLine key={`l${p.id}`} loop={p.loop} y={ground(p.x, p.z)} /> : null))}
       {course.plates.map((p, i) => (
-        <group key={p.id} ref={el => { groups.current[i] = el }} position={[p.x, ground(p.x, p.z), p.z]} rotation-y={p.yaw}>
+        <group key={p.id} ref={el => { groups.current[i] = el }} position={[p.x, ground(p.x, p.z), p.z]} rotation-y={p.yaw}>   {/* a mobile plate's x/z follow its loop (useFrame) */}
           <mesh position-y={PLATE.cy}><boxGeometry args={[PLATE.w, PLATE.h, 0.05]} /><meshBasicMaterial color="#e8dcc2" /></mesh>
           <mesh position={[0, PLATE.cy, 0.03]}><ringGeometry args={[0.12, 0.16, 20]} /><meshBasicMaterial color="#8c2f24" /></mesh>
           <mesh position-y={PLATE.cy / 2 - 0.2}><boxGeometry args={[0.08, PLATE.cy - 0.4, 0.08]} /><meshBasicMaterial color="#3b3530" /></mesh>

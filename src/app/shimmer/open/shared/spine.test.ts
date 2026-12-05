@@ -92,7 +92,7 @@ ok(receiveGun(newLoadout(), 'nope') .guns.length === newLoadout().guns.length, '
 ok(sceneFor('She looks up, takes the Player in, and the pen stops.', 'Ash') === 'She looks up, takes Ash in, and the pen stops.', "scene: 'the Player' -> the chosen name")
 ok(sceneFor('The Player waits.', 'Ash') === 'Ash waits.' && sceneFor('the Player', null) === 'the Player' && sceneFor('the Player', '  ') === 'the Player', 'no name yet = the script as written')
 ok(sceneFor(T5_SCENE, 'Ash') === T5_SCENE, 'a scene without the Player is unchanged')
-ok(fmtPar(COURSE_PAR) === '0:32' && fmtPar(65) === '1:05', 'par shown m:ss (signed label)')
+ok(fmtPar(32) === '0:32' && fmtPar(COURSE_PAR) === '0:45' && fmtPar(65) === '1:05', 'par shown m:ss (signed label)')
 
 // (D) save round-trip + junk
 ok(JSON.stringify(parseSpine(JSON.parse(JSON.stringify(pass)))) === JSON.stringify(pass), 'save round-trips')
@@ -110,7 +110,7 @@ const oldNew = freshTut()
 ok(oldNew.mapOpen === undefined && placesOpen({ ...oldNew, greg: { ...oldNew.greg, wilds: true } }).has('brightstead'), 'flag off: a fresh keeper keeps the old map rule (no mapOpen)')
 ok(!placesOpen({ ...oldNew, mapOpen: {}, greg: { ...oldNew.greg, wilds: true } }).has('brightstead'), 'spine newborn (mapOpen {}) = strict order')
 
-// (G) the course: gates in order, plates, hurdle box across the lane
+// (G) the course: gates in order, plates (M431 v2: the loop, no hurdle)
 const c = courseAt(0, 0, 1, 0)
 let r = startRun(0)
 r = stepRun(c, r, c.gates[2].x, c.gates[2].z)
@@ -118,11 +118,9 @@ ok(r.next === 1, 'gate 2 before gate 1 does not count')
 for (const g of c.gates.slice(1)) r = stepRun(c, r, g.x, g.z)
 ok(runFinished(c, r), 'all gates in order = finished')
 ok(missedPlates(r) === PLATE_COUNT && missedPlates(hitPlate(hitPlate(r, 1), 1)) === PLATE_COUNT - 1, 'plates count once')
-const b = courseBoxes(c, () => 0)[0]
-ok(b.x1 - b.x0 < 1 && b.z1 - b.z0 > 4, 'hurdle runs across an x lane')
-const bz = courseBoxes(courseAt(0, 0, 0, 1), () => 0)[0]
-ok(bz.z1 - bz.z0 < 1 && bz.x1 - bz.x0 > 4, 'hurdle runs across a z lane')
-for (const p of c.plates) { const f = c.gates.find(g => g.kind === 'fire')!; const nx = Math.sin(p.yaw), nz = Math.cos(p.yaw); ok((f.x - p.x) * nx + (f.z - p.z) * nz > 0, `plate ${p.id} faces the firing line`) }
+// M431 v2: no hurdle (courseBoxes empty), each plate faces the spot it is shot from (the rest: continent/station-course.test.ts)
+ok(courseBoxes(c, () => 0).length === 0, 'v2: no hurdle box')
+for (const p of c.plates) { const f = c.gates.find(g => g.kind === 'spot' && g.n === p.spot)!; const nx = Math.sin(p.yaw), nz = Math.cos(p.yaw); ok((f.x - p.x) * nx + (f.z - p.z) * nz > 0, `plate ${p.id} faces its spot`) }
 const away = layCourse(0, 0, 20, [[[0, 0], [100, 0]]])
 ok(away.fx === -1 || Math.abs(away.fz) === 1, 'the lane avoids the road')
 

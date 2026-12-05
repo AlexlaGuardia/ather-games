@@ -144,11 +144,11 @@ try {
   await poll(async () => !!(await p.evaluate(() => (window as any).__course.run())), 6000)
   const nextIs = () => p.evaluate(() => (window as any).__course.run()?.next ?? -1)
   for (let i = 1; i < g.length - 1; i++) { await tp(g[i].x, g[i].z, Math.atan2(-course.fx, -course.fz)); await poll(async () => (await nextIs()) > i, 10000) }
-  for (let k = 0; k < 4; k++) await p.evaluate((id: number) => (window as any).__course.shoot(id), k)
+  for (const q of course.plates) for (let n = 0; n < 12 && !((await p.evaluate(() => (window as any).__course.run()))?.hit ?? []).includes(q.id); n++) { await p.evaluate((id: number) => (window as any).__course.shoot(id), q.id); await sleep(150) }   // M431: 9 plates, 3 mobile (one may cross another's line: shoot again)
   await sleep(300); await tp(g[g.length - 1].x, g[g.length - 1].z, 0)
   await poll(async () => !(await p.evaluate(() => (window as any).__course.run())), 6000)
   ok((await S())?.verdict === 'pass', `act 1: fast run passes (${JSON.stringify(await p.evaluate(() => (window as any).__course.last()))})`)
-  ok(/par 0:32 · plates 4\/4/.test(await text()), 'finish label: par shown m:ss (signed label)')
+  ok(/par 0:45 · plates 9\/9/.test(await text()), 'finish label: par shown m:ss (signed label; M431 v2: par 0:45, 9 plates)')
   await talkTo(/Not bad\./); await through('…', 3)
   const a2 = await S()
   ok(a2?.act === 2 && !a2.arrived && (await T()) === 'yard', `act 2, marker on Kael's yard (${await T()})`)
