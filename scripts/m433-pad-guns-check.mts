@@ -56,8 +56,11 @@ try {
     const card = () => ev(() => /press any key to drive/i.test(document.body.innerText)) as Promise<boolean>
     ok(await poll(card, 180000), 'D. continent off the spine: "Press any key to drive" shows')
     await sleep(2000)
-    await press(BTN.A); await sleep(1500)
-    ok(await poll(async () => !(await card()), 6000), 'D. a pad press (A) clears the drive start card')
+    // swiftshader draws the scene behind the card at ~1 fps, so a timer sample can land after a short press: hold it 800 ms
+    // (a person's press at a real frame rate is sampled every 50 ms), and allow a second press
+    let gone = false
+    for (let n = 0; n < 2 && !gone; n++) { await press(BTN.A, 800); gone = await poll(async () => !(await card()), 6000) }
+    ok(gone, 'D. a pad press (A) clears the drive start card')
     ok(await poll(() => ev(() => !!(window as any).__pad), 6000), 'D. the drive started: the pad bridge is mounted')
     await p.screenshot({ path: `${out}/d-after-pad-press.png` }).catch(() => {})
     ok(errs.length === 0, `D. 0 page errors ${errs.slice(0, 2).join(' | ')}`)
@@ -101,7 +104,7 @@ try {
     // LT: the sights
     const ads0 = await ev(() => (window as any).__course.ads?.() ?? 0)
     await ev((i: number) => (window as any).__fake.set(i, true), BTN.LT)
-    const up = await poll(async () => (await ev(() => (window as any).__course.ads?.() ?? 0)) > 0.6, 8000)
+    const up = await poll(async () => (await ev(() => (window as any).__course.ads?.() ?? 0)) > 0.6, 40000)   // dt is capped at 1/20 s a frame: at swiftshader's ~1 fps the 0.15 s ease takes several s
     const adsUp = await ev(() => (window as any).__course.ads?.() ?? 0)
     ok(up, `C. the pad's LT brings the sights up (ADS ${Number(ads0).toFixed(2)} -> ${Number(adsUp).toFixed(2)})`)
     await p.screenshot({ path: `${out}/c-pad-ads.png` }).catch(() => {})

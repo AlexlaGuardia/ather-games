@@ -138,6 +138,7 @@ export function GunRange({ cave, mana }: { cave: Cavern; mana?: { cur: number } 
   const targets = useRef<Target[]>(shop.targets.map(t => ({ id: t.id, x: t.x, y: cave.y, z: t.z, yaw: t.yaw, swing: 0, swingV: 0, hits: 0, flash: 0, lastZone: null })))
   const trigger = useRef(false)
   const aimHeld = useRef(false)
+  const sightsMine = useRef(false)   // M433: adsT is shared with the spine course (stepSights)
   const near = useRef<string | null>(null)
   const tally = useRef({ shots: 0, hits: 0, heads: 0, best: 0, quiet: 0 })
   const kick = useRef(0)
@@ -252,7 +253,9 @@ export function GunRange({ cave, mana }: { cave: Cavern; mana?: { cur: number } 
     }
     // the gun
     const g = gun.current
-    if (!g) adsT = Math.max(0, adsT - dt / 0.11)
+    // M433: ease out only the sights THIS range brought up (a range mounted beside the spine course must not pull the course's down)
+    if (g) sightsMine.current = true
+    else if (sightsMine.current) { adsT = Math.max(0, adsT - dt / 0.11); if (adsT === 0) sightsMine.current = false }
     if (g) {
       // the sights: ease in over ~0.15 s, out a touch faster; reloading drops you out of them
       const aiming = (aimHeld.current || touch.held.has(AIM_CODE) || touch.aim) && g.reloading <= 0   // M433: touch.aim = the pad's sights (LT), pad-bridge.tsx
