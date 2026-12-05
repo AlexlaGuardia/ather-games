@@ -463,6 +463,9 @@ export const SHELVED_MOVES: ReadonlySet<string> = new Set([
   'flame-barrage',
 ])
 export const isShelved = (id: string): boolean => SHELVED_MOVES.has(id)
+/** M443: a shelved BIRTH word's stand-in, the move that replaced it in the in-game set. An old save of a keeper born on that
+ *  rune with no creation pick (birth-pick.ts) would otherwise have an EMPTY Q: it gets this word body-held instead. */
+export const SHELF_STAND_IN: Readonly<Record<string, string>> = { 'forked-bolt': 'static-burst' }   // M441 (Alex 12-05)
 /** every move the game may OFFER (book pages, racks, teachers, drops). The registry minus the shelf. */
 export const LIVE_KEEPER_MOVES: readonly KeeperMove[] = KEEPER_MOVES.filter((m) => !SHELVED_MOVES.has(m.id))
 

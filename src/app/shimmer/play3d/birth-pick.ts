@@ -13,7 +13,7 @@
 //   (isBodyHeld) can read the pick without an import cycle.
 // ★ OLD SAVES: no pick recorded = today's behaviour (the keeper's own one-rune tactical). A pick recorded for another birth
 //   rune (a rebirth) is ignored.
-import { KEEPER_MOVES, isShelved, type KeeperMove } from './keeper-moves'
+import { KEEPER_MOVES, SHELF_STAND_IN, isShelved, type KeeperMove } from './keeper-moves'
 import { RUNES } from './birth/runes.data'
 import { keeperKey } from '@/lib/keeper-local'
 
@@ -65,6 +65,15 @@ export function loadBirthPick(birth: string | null): string | null {
     const m = KEEPER_MOVES.find(x => x.id === p.tactical)
     return m && m.tier === 'tactical' && m.runes.length > 0 && m.runes.every(r => laneOf(birth, 'tactical').has(r)) ? m.id : null
   } catch { return null }
+}
+/** M443: the tactical an OLD save (no pick recorded) holds when its own one-rune word went to the shelf: the word's stand-in
+ *  (keeper-moves.ts SHELF_STAND_IN: a Lightning-born keeper's Forked Bolt -> Static Burst). null = its own word is live, or none. */
+export function standInTactical(birth: string | null, moves: readonly KeeperMove[] = KEEPER_MOVES): string | null {
+  if (!birth) return null
+  const own = moves.filter(m => m.tier === 'tactical' && m.runes.length === 1 && m.runes[0] === birth)
+  if (own.length === 0 || own.some(m => !isShelved(m.id))) return null
+  for (const m of own) { const s = SHELF_STAND_IN[m.id]; if (s && moves.some(x => x.id === s && !isShelved(s))) return s }
+  return null
 }
 /** Record the creation pick. Refuses a word creation does not offer this birth. */
 export function saveBirthPick(birth: string | null, tactical: string): boolean {

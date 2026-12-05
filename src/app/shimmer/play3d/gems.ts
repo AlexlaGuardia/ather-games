@@ -48,7 +48,7 @@
 import { ALL_BANDS, LANE_FOR_KIND, laneRunes, type SlotKind } from './cast'
 import { moveById, type KeeperMove } from './keeper-moves'
 import { keeperKey } from '@/lib/keeper-local'
-import { loadBirthPick } from './birth-pick'
+import { loadBirthPick, standInTactical } from './birth-pick'
 
 export const GEMS_KEY = 'ather:shimmer:gems'
 export const VESSELS_KEY = 'ather:shimmer:vessels'
@@ -86,6 +86,7 @@ export function isBodyHeld(m: KeeperMove, birth: string | null, pick: string | n
   if (m.tier === 'passive' || m.tier === 'trait') return true
   if (m.birthExclusive) return true
   if (pick && m.tier === 'tactical') return m.id === pick   // the pick replaces the one-rune TACTICAL only; an ultimate is untouched
+  if (m.tier === 'tactical' && m.id === standInTactical(birth)) return true   // M443: an old save whose own word is shelved
   return m.runes.length === 1 && m.runes[0] === birth
 }
 

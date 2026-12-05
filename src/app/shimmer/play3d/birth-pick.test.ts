@@ -2,8 +2,8 @@
 // Run: npx tsx src/app/shimmer/play3d/birth-pick.test.ts
 import { readFileSync } from 'node:fs'
 import { RUNES, runesOf, ELEMENTS } from './birth/runes.data'
-import { KEEPER_MOVES, LIVE_KEEPER_MOVES, isShelved, type KeeperMove } from './keeper-moves'
-import { DEMO_POOL, creationOptions, isCreationPick, loadBirthPick, saveBirthPick, BIRTH_MOVE_KEY } from './birth-pick'
+import { KEEPER_MOVES, LIVE_KEEPER_MOVES, SHELF_STAND_IN, isShelved, type KeeperMove } from './keeper-moves'
+import { DEMO_POOL, creationOptions, isCreationPick, loadBirthPick, saveBirthPick, standInTactical, BIRTH_MOVE_KEY } from './birth-pick'
 import { isBodyHeld, lettersOf } from './gems'
 import { GREG_BRACELET_RETIRED } from './vessels'
 import { birthTactical, castMoves } from '../open/shared/casting'
@@ -73,6 +73,17 @@ for (const r of birthable) {
 }
 chk('no pick: another element-lane word is NOT body-held', !isBodyHeld(mv('squall'), 'lightning'))
 chk('no pick: a new loadout\'s glove is blank', castMoves(newLoadout(), 'lightning').signature === null)
+
+console.log('── D2. M443: an OLD Lightning save (no pick) gets Static Burst on Q, its own word being shelved ──')
+wipe()
+chk('★ M443: the stand-in table maps Forked Bolt to Static Burst', SHELF_STAND_IN['forked-bolt'] === 'static-burst' && isShelved('forked-bolt') && !isShelved('static-burst'))
+chk('★ M443: old Lightning save: Q = Static Burst (was empty)', loadBirthPick('lightning') === null && birthTactical('lightning') === 'static-burst' && castMoves(newLoadout(), 'lightning').tactical === 'static-burst', String(birthTactical('lightning')))
+chk('★ M443: ...body-held, needs no letters', isBodyHeld(mv('static-burst'), 'lightning') && lettersOf(mv('static-burst'), 'lightning').length === 0)
+chk('M443: a real pick still wins over the stand-in', saveBirthPick('lightning', 'squall') && birthTactical('lightning') === 'squall' && !isBodyHeld(mv('static-burst'), 'lightning'))
+wipe()
+for (const r of birthable) if (r.id !== 'lightning') chk(`M443: ${r.name} has no stand-in (its own word is live, or none)`, standInTactical(r.id) === null, String(standInTactical(r.id)))
+chk('M443: a stand-in that is itself shelved is not handed out', standInTactical('lightning', KEEPER_MOVES.filter(m => m.id !== 'static-burst')) === null)
+chk('M443: no stand-in when the own word is live (a fake live Lightning word)', standInTactical('lightning', [...KEEPER_MOVES, { id: 'zz-live', name: 'Z', tier: 'tactical', runes: ['lightning'], effect: '' } as KeeperMove]) === null)
 
 console.log('── E. Greg\'s bracelet errand never fires for a new keeper ──')
 chk('both retire flags ship on', BRACELET_ERRAND_RETIRED && GREG_BRACELET_RETIRED)

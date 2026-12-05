@@ -12,7 +12,7 @@ import { castForMove, eligibleMoves, NO_CAST, type CastSpec } from '../../play3d
 import { KEEPER_MOVES } from '../../play3d/keeper-moves'
 import { keeperBook } from '../../play3d/book'
 import { isBodyHeld } from '../../play3d/gems'
-import { loadBirthPick } from '../../play3d/birth-pick'
+import { loadBirthPick, standInTactical } from '../../play3d/birth-pick'
 import type { Loadout } from './loadout'
 
 export type CastSlot = 'tactical' | 'signature'
@@ -35,7 +35,8 @@ export function moveOfWord(word: string | null): string | null {
 export function birthTactical(birth: string | null, pick: string | null = loadBirthPick(birth)): string | null {
   if (!birth) return null
   if (pick) return pick
-  return eligibleMoves([birth], birth, 'tactical', keeperBook([birth])).find(m => isBodyHeld(m, birth, null))?.id ?? null
+  // M443: an old save whose own one-rune word went to the shelf (Lightning: Forked Bolt) casts its stand-in (Static Burst)
+  return eligibleMoves([birth], birth, 'tactical', keeperBook([birth])).find(m => isBodyHeld(m, birth, null))?.id ?? standInTactical(birth)
 }
 
 /** The move each key holds now. */
