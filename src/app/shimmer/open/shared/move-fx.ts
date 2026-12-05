@@ -63,6 +63,10 @@ export interface MoveFxEntry {
   wallShape?: WallShape
   lineLen?: number
   lineWidth?: number
+  /** M435 (Alex 12-05, Stonewall: "instant cover"): a LINE wall's HEIGHT (m) and its SOLID toggle. Solid on = the line stands as
+   *  cover for the Duration (blocks the walker, Hollows, rounds and spit: shared/solid-wall.ts); off/absent = the M428 line as before. */
+  lineHeight?: number
+  lineSolid?: boolean
 }
 
 // ── M428 s2: WALL SHAPE (Disc / Line), a property of a location move ───────────────────────────────────────────────────────
@@ -87,6 +91,15 @@ export function codeLineLen(key: string): number {
 export const wallShapeOf = (key: string, e: MoveFxEntry): WallShape => e.wallShape ?? codeWallShape(key)
 export const lineLenOf = (key: string, e: MoveFxEntry): number => e.lineLen ?? codeLineLen(key)
 export const lineWidthOf = (e: MoveFxEntry): number => e.lineWidth ?? LINE_WIDTH_CODE
+/** M435: a line's height bounds (m) and its height when nothing is saved */
+export const LINE_HEIGHT = { min: 0.3, max: 6, step: 0.1 } as const
+export const LINE_HEIGHT_CODE = 2
+export const lineHeightOf = (e: MoveFxEntry): number => e.lineHeight ?? LINE_HEIGHT_CODE
+/** M435: the solid cover a saved entry stands as ({ len, w, h }): a LINE wall with Solid on, else null */
+export const solidLineOf = (key: string, e: MoveFxEntry): { len: number; w: number; h: number } | null => {
+  const l = e.lineSolid ? lineOf(key, e) : null
+  return l ? { ...l, h: lineHeightOf(e) } : null
+}
 /** the saved entry's line ({len, w}) when its wall is a line, else null (a disc) */
 export const lineOf = (key: string, e: MoveFxEntry): { len: number; w: number } | null =>
   wallShapeOf(key, e) === 'line' ? { len: lineLenOf(key, e), w: lineWidthOf(e) } : null
@@ -157,9 +170,13 @@ export const clipLength = (t: MoveTargeting, e: MoveFxEntry, secs: number): numb
  *  statuses on whoever is inside for the whole duration, not once at the cast). A field / terrain cast already stands areaSecs. */
 /** M428 s2: a lasting wall also carries its SHAPE: `wallLine` = { len, w } when the move's wall is a line (saved, or cast.ts `line`),
  *  absent = a disc. runCast lays the line across the caster's aim. */
-export function benchCastSpec<S extends { moveId: string; areaSecs: number }>(spec: S, saved: (k: string) => MoveFxEntry | null = savedMoveFx): S & { lasting?: boolean; wallLine?: { len: number; w: number } } {
+/** M435: a SOLID line (any placed keeper cast saved as a location Line with Solid on: Stonewall) comes back `wallSolid` = { len, w, h }:
+ *  runCast stands it as solid cover for the saved Duration in place of the cast's own effect. */
+export function benchCastSpec<S extends { moveId: string; areaSecs: number }>(spec: S, saved: (k: string) => MoveFxEntry | null = savedMoveFx): S & { lasting?: boolean; wallLine?: { len: number; w: number }; wallSolid?: { len: number; w: number; h: number } } {
   const key = `keeper:${spec.moveId}`, e = spec.moveId ? saved(key) : null
   if (!e || e.targeting !== 'location' || e.areaSecs === undefined || !isPlacedKeeper(key)) return spec
+  const solid = solidLineOf(key, e)
+  if (solid) return { ...spec, areaSecs: e.areaSecs, wallSolid: solid }
   if (castForMove(spec.moveId).archetype !== 'status') return { ...spec, areaSecs: e.areaSecs }
   const line = lineOf(key, e)
   return { ...spec, areaSecs: e.areaSecs, lasting: true, ...(line ? { wallLine: line } : {}) }
@@ -225,6 +242,10 @@ export function cleanEntry(raw: unknown, key?: string): MoveFxEntry {
   const ll = snap(r.lineLen, LINE_LEN), lw = snap(r.lineWidth, LINE_WIDTH)
   if (ll !== undefined) out.lineLen = ll
   if (lw !== undefined) out.lineWidth = lw
+  // M435: a line's height (in bounds, to its step) and its Solid toggle (a keeper move's only: no spirit ever lays cover)
+  const lh = snap(r.lineHeight, LINE_HEIGHT)
+  if (lh !== undefined) out.lineHeight = lh
+  if (r.lineSolid === true && (!key || baseKeyOf(key).startsWith('keeper:'))) out.lineSolid = true
   out.fx.id = base
   return out
 }
@@ -241,6 +262,8 @@ export function copySettings(from: MoveFxEntry, into: MoveFxEntry, intoKey?: str
   if (!f.wallShape) delete out.wallShape
   if (f.lineLen === undefined) delete out.lineLen
   if (f.lineWidth === undefined) delete out.lineWidth
+  if (f.lineHeight === undefined) delete out.lineHeight
+  if (!f.lineSolid) delete out.lineSolid
   return out
 }
 export function cleanMoves(raw: unknown): Record<string, MoveFxEntry> {

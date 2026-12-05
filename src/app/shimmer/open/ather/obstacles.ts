@@ -15,6 +15,7 @@ import { gladeLotBoxes, jettyBoxes, gladeBlueprintVersion } from './glade-lots'
 import { GLADE, WATER_DROP } from './relief'
 import { GROWN, type GrownSize } from '../../sprites/creature-size'
 import { HOVARI_UNIT } from './spirit-models'
+import { solidWallBoxes } from '../shared/solid-wall'   // M435: a standing SOLID line wall is a structure while it stands
 
 /** The boxes that may touch the ground rectangle [x0,x1] x [z0,z1] (extra boxes are fine; missing ones are a hole). */
 export type Structures = (x0: number, z0: number, x1: number, z1: number) => readonly Box[]
@@ -84,8 +85,8 @@ let parts: readonly Box[] = []
 export function setWildsPartBoxes(boxes: readonly Box[]) { parts = boxes }
 export const wildsStructures: Structures = (x0, z0, x1, z1) => {
   const s = settlementSolids(x0, z0, x1, z1)
-  const p = parts.filter(b => b.x0 <= x1 && b.x1 >= x0 && b.z0 <= z1 && b.z1 >= z0)
-  return p.length ? [...s, ...p] : s
+  const p = parts.filter(b => b.x0 <= x1 && b.x1 >= x0 && b.z0 <= z1 && b.z1 >= z0), w = solidWallBoxes(x0, z0, x1, z1)
+  return p.length || w.length ? [...s, ...p, ...w] : s
 }
 
 // ── M117 s1: the PLOT's footprints (planters, training pieces, decor) for a spirit's body ──────────────────────────────────

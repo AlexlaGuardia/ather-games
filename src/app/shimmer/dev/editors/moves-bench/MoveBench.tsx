@@ -17,7 +17,8 @@ import { FxPool } from '../../../open/shared/fx-pool'
 import { FX_PARAMS, FX_PRESETS, FX_CAP, parsePreset, type FxPreset } from '../../../open/shared/fx-pool-core'
 import { baseKeyOf, cleanEntry, copySettings, defaultEntry, moveArea, shapeRadius, MOVE_SHARED, MOVE_STATUS, variantKeyFor, type MoveFxEntry, type MoveStatus,
   AREA_SECS, MOVE_TARGETING, areaSecsOf, atFor, clipLength, codeAreaSecs, isPlacedKeeper, previewSchedule, targetingFor, targetingOf, type MoveTargeting,
-  WALL_SHAPES, LINE_LEN, LINE_WIDTH, codeWallShape, lineOf, lineLenOf, lineWidthOf, wallShapeOf, type WallShape } from '../../../open/shared/move-fx'
+  WALL_SHAPES, LINE_LEN, LINE_WIDTH, codeWallShape, lineOf, lineLenOf, lineWidthOf, wallShapeOf, type WallShape,
+  LINE_HEIGHT, lineHeightOf, solidLineOf } from '../../../open/shared/move-fx'
 import { lineAngleAcross, wallLineScale, wallLineSpots } from '../../../open/shared/wall-line'   // M428 s2: a LINE wall's preview
 import { cleanShape, inDome, shapeKindsFor, SHAPE_DEFAULTS, SHAPE_PARAMS, type MoveShape, type ShapeKind } from '../../../open/shared/move-shape-core'
 import { ShapeLayer } from '../../../open/shared/move-shape'
@@ -72,7 +73,9 @@ function Stage({ target: tRef }: { target?: React.MutableRefObject<THREE.Mesh | 
 /** M426: what the top section picked (targeting + the clip it plays over), read by the drivers each frame */
 export interface BenchPlan { targeting: MoveTargeting; secs: number; clip: number
   /** M428 s2: a LOCATION move whose wall is a LINE: { len, w }, laid across the caster's facing at the ground spot; null = a disc */
-  line?: { len: number; w: number } | null }
+  line?: { len: number; w: number } | null
+  /** M435: that line saved SOLID: it stands as an upright slab `h` m tall (the game's cover); null = not solid */
+  solid?: { len: number; w: number; h: number } | null }
 /** M428 s2: the bench caster faces +Z, so a line wall lies across it (along x) at the ground spot, as runCast lays it in the game */
 const BENCH_LINE_ANG = lineAngleAcross(0, 1)
 const lerp3 = (a: readonly number[], b: readonly number[], k: number) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
@@ -99,6 +102,12 @@ function FxDriver({ entry, plan, clock, loop, low, gen, cost }: {
     m.rotation.set(-Math.PI / 2, 0, -BENCH_LINE_ANG); m.position.set(GROUND_SPOT[0], 0.03, GROUND_SPOT[2]); m.visible = false; return m
   }, [])
   useEffect(() => { scene.add(strip); return () => { scene.remove(strip); strip.geometry.dispose(); (strip.material as THREE.Material).dispose() } }, [scene, strip])
+  // M435: a SOLID line's body: an upright slab along the line, in the move's colour, as the game draws it (combat-layer FieldDiscs)
+  const slab = useMemo(() => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: '#ff9a50', transparent: true, opacity: 0.95 }))
+    m.rotation.set(0, -BENCH_LINE_ANG, 0); m.visible = false; return m
+  }, [])
+  useEffect(() => { scene.add(slab); return () => { scene.remove(slab); slab.geometry.dispose(); (slab.material as THREE.Material).dispose() } }, [scene, slab])
   useFrame((_, dt) => {
     const c = clock.current, e = entry.current, w = window as W, pl = plan.current, len = pl.clip
     if (c.playing) {
@@ -122,9 +131,13 @@ function FxDriver({ entry, plan, clock, loop, low, gen, cost }: {
         return [pool.emit(e.fx, { x: p[0], y: p[1], z: p[2], scale: e.scale, density: d })]
       })
       strip.visible = !!L; if (L) strip.scale.set(L.len, L.w, 1)
+      const S = L ? pl.solid : null
+      slab.visible = !!S
+      if (S) { slab.scale.set(S.len, S.h, S.w); slab.position.set(GROUND_SPOT[0], S.h / 2, GROUND_SPOT[2])
+        const mat = slab.material as THREE.MeshLambertMaterial; mat.color.set(e.fx.color[0]); mat.emissive.set(e.fx.color[0]); mat.emissiveIntensity = 0.25 }
       const a = sched[0], z = sched[sched.length - 1]
       w.__moveBench = { ...w.__moveBench, plan: { targeting: pl.targeting, secs: pl.secs, clip: len, emits: sched.length, first: a && emitPos(a.at, a.k), last: z && emitPos(z.at, z.k), lastT: z?.t ?? 0,
-        line: L ? { ...L, spots: spots!.length, ends: [spots![0], spots![spots!.length - 1]] } : null } }
+        line: L ? { ...L, spots: spots!.length, ends: [spots![0], spots![spots!.length - 1]] } : null, solid: L && pl.solid ? { ...pl.solid } : null } }
       f.gen = gen.current; f.cycle = cycle.current; f.pool = pool
     }
     w.__fxNow = EPOCH + c.t
@@ -291,6 +304,7 @@ const SHAPE_LABEL: Record<WallShape, string> = { disc: 'Disc', line: 'Line' }
  *  Length and Width. Saved on the move (wallShape, lineLen, lineWidth); unsaved = the move's own (cast.ts `line`, areaSize long). */
 function WallShapeKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveFxEntry; set: (d: MoveFxEntry) => void }) {
   const shape = wallShapeOf(moveKey, draft), own = codeWallShape(moveKey), len = lineLenOf(moveKey, draft), wid = lineWidthOf(draft)
+  const hgt = lineHeightOf(draft), keeper = baseKeyOf(moveKey).startsWith('keeper:')
   const lab: React.CSSProperties = { fontSize: 11, color: '#e8b04a', display: 'flex', gap: 6, alignItems: 'center' }
   return (
     <div data-wall-shape={shape} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -307,6 +321,12 @@ function WallShapeKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveF
         <label style={lab}>Width
           <input data-knob="lineWidth" type="range" min={LINE_WIDTH.min} max={LINE_WIDTH.max} step={LINE_WIDTH.step} value={wid} onChange={e => set({ ...draft, wallShape: 'line', lineWidth: Number(e.target.value) })} />
           <b style={{ color: '#ddd6ea', fontVariantNumeric: 'tabular-nums', minWidth: 34 }}>{wid} m</b></label>
+        {/* M435 (Alex 12-05, Stonewall: "instant cover"): the line's Height, and Solid = it stands as cover for its Duration */}
+        <label style={lab}>Height
+          <input data-knob="lineHeight" type="range" min={LINE_HEIGHT.min} max={LINE_HEIGHT.max} step={LINE_HEIGHT.step} value={hgt} onChange={e => set({ ...draft, wallShape: 'line', lineHeight: Number(e.target.value) })} />
+          <b style={{ color: '#ddd6ea', fontVariantNumeric: 'tabular-nums', minWidth: 34 }}>{hgt} m</b></label>
+        {keeper && <label style={lab}><input data-knob="lineSolid" type="checkbox" checked={!!draft.lineSolid}
+          onChange={e => { const d: MoveFxEntry = { ...draft, wallShape: 'line' }; if (e.target.checked) d.lineSolid = true; else delete d.lineSolid; set(d) }} />Solid</label>}
       </>}
     </div>
   )
@@ -365,7 +385,7 @@ export default function MoveBench() {
   const tag = moves.find(m => m.key === baseKeyOf(sel))?.tag ?? ''
   const targeting = targetingOf(sel, draft, tag), secs = areaSecsOf(sel, draft), clip = clipLength(targeting, draft, secs)
   const plan = useRef<BenchPlan>({ targeting, secs, clip })
-  plan.current = { targeting, secs, clip, line: targeting === 'location' ? lineOf(sel, draft) : null }
+  plan.current = { targeting, secs, clip, line: targeting === 'location' ? lineOf(sel, draft) : null, solid: targeting === 'location' ? solidLineOf(sel, draft) : null }
   const clock = useRef<AnimClock>({ t: 0, playing: true, rate: 1 })
   const cost = useRef({ live: 0, calls: 0, tris: 0 })
   const fp = useRef<FpEye>({ pos: [0, EYE_STAND, 0], pitch: 0.12 })

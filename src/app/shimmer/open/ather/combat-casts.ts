@@ -106,9 +106,19 @@ export function aimPoint(T: Terrain, eye: V3, dir: V3, range: number): V3 {
 export const WALL_COLOUR = '#ff9a50'
 /** `lasting` (M428, set by move-fx benchCastSpec): a status cast saved as a LOCATION move in the Workbench stands as a wall for its areaSecs. */
 /** `wallLine` (M428 s2, benchCastSpec): that wall is a LINE { len, w } laid across the aim at the aim point, not a disc. */
-export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec & { lasting?: boolean; wallLine?: { len: number; w: number } }, side?: string): CastHit | null {
+/** `wallSolid` (M435, benchCastSpec): the move was saved a SOLID line: it stands as cover { len, w, h } across the aim for its areaSecs,
+ *  in place of the cast's own effect (Stonewall: instant cover). No statuses, no hp: it blocks, then it is gone. */
+export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec & { lasting?: boolean; wallLine?: { len: number; w: number }; wallSolid?: { len: number; w: number; h: number } }, side?: string): CastHit | null {
   const statuses = [...spec.statuses, ...spec.splashStatuses, ...spec.landStatuses]
   const secs = Math.max(spec.areaSecs, spec.splashSecs, spec.landSecs, 1)
+  if (spec.wallSolid) {
+    const p = aimPoint(T, eye, dir, Math.max(spec.castRange, 2)), now = c.clock ?? 0, S = spec.wallSolid
+    const f: CombatField = { id: c.nextId++, moveId: spec.moveId, x: p.x, y: p.y, z: p.z, r: S.len / 2, until: now + spec.areaSecs, nextTick: now,
+      line: { ang: lineAngleAcross(dir.x, dir.z), len: S.len, w: S.w }, solid: S.h, dps: 0, hps: 0, cage: false, stopsShots: true, colour: WALL_COLOUR,
+      fx: [], side: side ?? 'me', drainsRegen: false, wall: true }
+    c.fields = [...(c.fields ?? []), f]
+    return { kind: 'area', ...p, r: f.r, hit: 0 }
+  }
   switch (spec.archetype) {
     case 'restore': {
       const k = c.keeper; k.hp = Math.min(k.maxHp, k.hp + spec.heal)
@@ -264,7 +274,7 @@ export function stepFields(c: Combat, T: Terrain, feet: { x: number; z: number }
   if (!fs?.length) return
   const now = c.clock ?? 0
   for (const f of fs) {
-    if (f.stopsShots) c.spits = c.spits.filter(s => !inFieldAt(f, s.x, s.z))   // M428 s2: a line wall eats what crosses ITS footprint
+    if (f.stopsShots) c.spits = c.spits.filter(s => !inFieldAt(f, s.x, s.z) || (f.solid !== undefined && s.y > f.y + f.solid))   // M428 s2: a line wall eats what crosses ITS footprint (M435: a solid one, below its top)
     if (f.fx?.length && f.until > now) holdFx(c, f)   // M407 s3: held every frame, so walking out ends it at once
     if (now < f.nextTick) continue
     f.nextTick += FIELD_TICK_MS / 1000

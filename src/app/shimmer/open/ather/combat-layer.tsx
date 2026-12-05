@@ -9,6 +9,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { savedMoveFx } from '../shared/move-fx'   // M407 s4: a held field's dome = the move's saved shape
 import { shapeLayerFor } from '../shared/move-shape'
+import { segmentHit } from './obstacles'   // M435 check hook
+import { setSolidWalls, noteKeeperAt, slabOfField, solidWalls, SLAB_SINK, type Slab } from '../shared/solid-wall'   // M435: a SOLID line wall stands as cover
 import { pinHeld, playWallLook } from '../shared/move-fx-view'   // M428: a lasting wall's look plays at the wall, for as long as it stands
 import { WALL_KIND, encodeWall, decodeWall, wallKey, isOwnWall, lateSends } from '../shared/wall-sync'   // M428 s3: walls cross the Wilds socket
 import type { DomeShape } from '../shared/move-shape-core'
@@ -465,6 +467,7 @@ function hearWall(C: Combat, from: string, data: unknown) {
 /** The placed fields (combat-casts.ts › stepFields): a faint disc and a ring on the ground for as long as each lasts. */
 function FieldDiscs({ c }: { c: React.MutableRefObject<Combat> }) {
   const discs = useRef<(THREE.Mesh | null)[]>([]), rings = useRef<(THREE.Mesh | null)[]>([]), domes = useRef<(THREE.Mesh | null)[]>([])
+  const slabs = useRef<(THREE.Mesh | null)[]>([])   // M435: a SOLID line wall's body (an upright slab in the move's colour)
   const strips = useRef<(THREE.Mesh | null)[]>([])   // M428 s2: a LINE wall's footprint on the ground (in place of the disc + ring)
   const scene = useThree(s => s.scene)
   // M407 s4: the held dome (Grey Arena) also plays the move's SAVED dome shape (move-fx.json keeper:grey-arena, tuned in the Move
@@ -501,8 +504,16 @@ function FieldDiscs({ c }: { c: React.MutableRefObject<Combat> }) {
       const dm = domes.current[i], st = strips.current[i]
       if (dm) dm.visible = !!f?.dome
       if (st) st.visible = !!f?.line
+      const sb = slabs.current[i]
+      if (sb) sb.visible = !!f?.solid && !!f.line
       if (!f) continue
       const fade = Math.min(1, (f.until - now) / 0.8), pulse = 0.85 + 0.15 * Math.sin(now * 4)
+      if (sb && f.solid && f.line) {   // M435: the slab stands along the line's axis (box x = the axis after rotation-y -ang), sunk SLAB_SINK
+        const H = f.solid + SLAB_SINK
+        sb.position.set(f.x, f.y - SLAB_SINK + H / 2, f.z); sb.rotation.set(0, -f.line.ang, 0); sb.scale.set(f.line.len, H, f.line.w)
+        const mat = sb.material as THREE.MeshLambertMaterial, col = savedMoveFx(`keeper:${f.moveId}`)?.fx.color?.[0] ?? f.colour
+        mat.color.set(col); mat.emissive.set(col); mat.emissiveIntensity = 0.25; mat.opacity = 0.95 * fade
+      }
       if (st && f.line) {   // M428 s2: the strip lies along the line's axis (plane x = the axis after rotation-x -90 and rotation-z -ang)
         st.position.set(f.x, f.y + 0.07, f.z); st.rotation.set(-Math.PI / 2, 0, -f.line.ang); st.scale.set(f.line.len, f.line.w, 1)
         const mat = st.material as THREE.MeshBasicMaterial; mat.color.set(f.colour); mat.opacity = 0.32 * fade * pulse
@@ -525,7 +536,8 @@ function FieldDiscs({ c }: { c: React.MutableRefObject<Combat> }) {
       const l = shapeLayerFor(scene), p = l.domePlaying, hh = held.current
       return hh && p === hh.s ? { field: hh.id, x: l.dome.position.x, z: l.dome.position.z, r: l.domeRadius, puffs: l.dome.count, visible: l.dome.visible, color: p.color, opacity: p.opacity } : null
     }
-    return () => { delete w.__greyDome; if (held.current) shapeLayerFor(scene).stopDome(held.current.s); held.current = null }   // never outlive the fight
+    ;(window as unknown as { __solidWalls?: () => unknown }).__solidWalls = () => solidWalls().map(q => ({ ...q }))   // M435 check hook
+    return () => { delete w.__greyDome; setSolidWalls([]); if (held.current) shapeLayerFor(scene).stopDome(held.current.s); held.current = null }   // never outlive the fight
   }, [scene])
   return (
     <>
@@ -533,6 +545,7 @@ function FieldDiscs({ c }: { c: React.MutableRefObject<Combat> }) {
         <group key={i}>
           <mesh ref={el => { discs.current[i] = el }} rotation-x={-Math.PI / 2} visible={false}><circleGeometry args={[1, 32]} /><meshBasicMaterial transparent depthWrite={false} side={THREE.DoubleSide} /></mesh>
           <mesh ref={el => { rings.current[i] = el }} rotation-x={-Math.PI / 2} visible={false}><ringGeometry args={[0.92, 1, 40]} /><meshBasicMaterial transparent depthWrite={false} side={THREE.DoubleSide} /></mesh>
+          <mesh ref={el => { slabs.current[i] = el }} visible={false}><boxGeometry args={[1, 1, 1]} /><meshLambertMaterial transparent /></mesh>
           <mesh ref={el => { strips.current[i] = el }} visible={false}><planeGeometry args={[1, 1]} /><meshBasicMaterial transparent depthWrite={false} side={THREE.DoubleSide} /></mesh>
           <mesh ref={el => { domes.current[i] = el }} visible={false}><sphereGeometry args={[1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshBasicMaterial color="#a9a9b2" transparent depthWrite={false} side={THREE.DoubleSide} /></mesh>
         </group>
@@ -791,6 +804,9 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       eye: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),   // where a round starts (checks aim from here)
       champ: () => { const h = c.current.champ; return h ? { node: h.nodeId, bar: h.bar, hp: Math.ceil(h.hp), state: h.state, x: h.x, y: h.y, z: h.z, remote: !!c.current.remote } : null },   // M156 s3
       drops: () => c.current.drops.length, hp: () => Math.ceil(c.current.keeper.hp), others: () => (c.current.others ?? []).map(o => o.id) ,
+      // M435 check hook (scripts/m435-solid-wall-check.mts): READ only. Does the segment a->b meet a structure here (the query a round
+      // and a spit stop on: obstacles.ts, standing solid walls included)? t along it, or null
+      solidCut: (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => T.structures ? segmentHit(T.structures, ax, ay, az, bx, by, bz)?.t ?? null : null,
       hurt: (n: number) => { if (!navigator.webdriver) return; const k = c.current.keeper; if (k.hp > 0) k.hp = Math.max(1, k.hp - n) },   // M434 check hook (scripts/m434-mend-orbs-check.mts): automation only, a keeper below full to take Mend's orbs
       // M407 s3 check hook (scripts/m407-grey-arena-check.mts): what `dmg` costs this Hollow through the live hit path (applyNetHit: vulnerable x1.3)
       hitTest: (id: number, dmg: number) => { const h = c.current.hollows.find(o => o.id === id); if (!h) return null; const b = h.hp; applyNetHit(c.current, id, dmg); return b - h.hp } }   // checks' hook: READ only (#1651: hp, others)
@@ -1220,6 +1236,8 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       if (n && n.zone === 'open:wilds' && WS.t <= 0) { WS.t = 0.5; const now = C.clock ?? 0
         for (const [to, f] of lateSends((C.fields ?? []).filter(f => isOwnWall(f, now)), n.live(), WS.told)) { n.relay(WALL_KIND, encodeWall(f, now), to); WS.late++ } } }
     stepFields(C, T, feet); stepPieces(C)
+    { const now = C.clock ?? 0   // M435: the standing SOLID walls (mine + heard), for the walker and the Structures query (solid-wall.ts)
+      setSolidWalls((C.fields ?? []).filter(f => f.solid && f.until > now).map(slabOfField).filter((q): q is Slab => !!q)); noteKeeperAt(feet.x, feet.z, feet.y) }
     if (C.events.length) {
       const now = performance.now() / 1000
       for (const e of C.events) {

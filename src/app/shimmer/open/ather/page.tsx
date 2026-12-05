@@ -63,6 +63,7 @@ import { VoxelDayNight } from '../shared/day-night'
 import { sunShadowWanted } from '../shared/sun-shadow-view'   // BETA M286 s4
 import { terrainWorld } from '../terrain-world'
 import { withPieces } from './dynamic-solids'
+import { withSolidWalls } from '../shared/solid-wall'   // M435: a standing SOLID line wall stops the walker
 import { wildsStructures, setWildsPartBoxes, bodyBlocked } from './obstacles'   // M117 s3: Hollows steer round buildings, shots stop on walls
 import { GateRings } from '../shared/gate-rings'
 import { Walker, verbOf, type Loco } from './walker'
@@ -1352,7 +1353,7 @@ function AtherSliceGame() {
   // M360 s2: the roof is a zone of its own (first in holds it, M348); the fight stands its Hollows on it
   const roofs = useMemo<RoofZone[]>(() => tower ? [roofOf(tower, roofHole(tower))] : [], [tower])
   const fightTerrain = useMemo(() => { const t = terrain && roofs.length ? roofTerrain(terrain, roofs) : terrain; return t && city ? cityTerrain(t, city) : t }, [terrain, roofs, city])   // M360 s6: no Hollow in a building, a shot stops on its walls
-  const world = useMemo(() => zone.kind === 'plot' ? plotWorld : zone.kind === 'glade' ? gladeWorld : ww ? terrainWorld(withLostGrounds(withCity(withTower(withZoneParts(withPieces(ww.shape), [...zonePartBoxes(wildsParts), ...wildsSceneryBoxes]), tower), city), lostRuins)) : null, [zone, ww, plotWorld, gladeWorld, wildsParts, wildsSceneryBoxes, tower, city, lostRuins])   // ww.shape reads the live tiles
+  const world = useMemo(() => zone.kind === 'plot' ? plotWorld : zone.kind === 'glade' ? gladeWorld : ww ? withSolidWalls(terrainWorld(withLostGrounds(withCity(withTower(withZoneParts(withPieces(ww.shape), [...zonePartBoxes(wildsParts), ...wildsSceneryBoxes]), tower), city), lostRuins))) : null, [zone, ww, plotWorld, gladeWorld, wildsParts, wildsSceneryBoxes, tower, city, lostRuins])   // ww.shape reads the live tiles
   // ground cover preview (ground-cover.tsx, ?cover=): nothing on a path, the gate's pad or at Greg's feet
   const [cover, setCover] = useState<'none' | 'tufts' | 'meadow' | 'lush'>(COVER_DEFAULT)   // M272 s1: none
   useEffect(() => setCover(coverFromUrl()), [])

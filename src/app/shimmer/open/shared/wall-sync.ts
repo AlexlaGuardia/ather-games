@@ -17,7 +17,9 @@ const r2 = (v: number) => Math.round(v * 100) / 100
 
 /** the wire record */
 export interface WallMsg { i: number; m: string; x: number; y: number; z: number; r: number; s: number; fs: number; fx: string[]; ss: boolean; c: string
-  l?: { a: number; n: number; w: number } }
+  l?: { a: number; n: number; w: number }
+  /** M435: a SOLID line's height (m); absent = not solid */
+  b?: number }
 
 /** a wall of MINE worth telling about: a lasting wall this keeper laid (not one heard from a mate), still standing */
 export const isOwnWall = (f: CombatField, now: number): boolean => !!f.wall && !f.from && f.until > now
@@ -25,7 +27,8 @@ export const isOwnWall = (f: CombatField, now: number): boolean => !!f.wall && !
 /** the record for a wall, `now` = the caster's combat clock (s = its seconds LEFT) */
 export function encodeWall(f: CombatField, now: number): WallMsg {
   return { i: f.id, m: f.moveId, x: r2(f.x), y: r2(f.y), z: r2(f.z), r: r2(f.r), s: r2(Math.max(0, f.until - now)), fs: r2(f.fxSecs ?? 0),
-    fx: [...(f.fx ?? [])], ss: !!f.stopsShots, c: f.colour, ...(f.line ? { l: { a: Math.round(f.line.ang * 1e4) / 1e4, n: r2(f.line.len), w: r2(f.line.w) } } : {}) }
+    fx: [...(f.fx ?? [])], ss: !!f.stopsShots, c: f.colour, ...(f.line ? { l: { a: Math.round(f.line.ang * 1e4) / 1e4, n: r2(f.line.len), w: r2(f.line.w) } } : {}),
+    ...(f.line && f.solid ? { b: r2(f.solid) } : {}) }
 }
 
 const num = (v: unknown, lo: number, hi: number): number | null => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null
@@ -44,10 +47,13 @@ export function decodeWall(data: unknown, from: string, now: number, id: number)
     if (a === null || n === null || w === null) return null
     line = { ang: a, len: n, w }
   }
+  // M435: a solid line's height; a bad one = a bad record (never a wall that silently is not solid), solid without a line = not drawn
+  let solid: number | undefined
+  if (d.b !== undefined) { const b = num(d.b, 0.1, 20); if (b === null || !line) return null; solid = b }
   const fx = (Array.isArray(d.fx) ? d.fx : []).filter((k): k is HollowFx => typeof k === 'string' && FX_OK.has(k)).slice(0, 7)
   const colour = typeof d.c === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(d.c) ? d.c : '#ff9a50'
   return { id, moveId: d.m, x, y, z, r, until: now + s, nextTick: now, dps: 0, hps: 0, cage: false, stopsShots: d.ss === true, colour, fx,
-    side: from, drainsRegen: false, wall: true, fxSecs: fs || undefined, from, rid: i, ...(line ? { line } : {}) }
+    side: from, drainsRegen: false, wall: true, fxSecs: fs || undefined, from, rid: i, ...(line ? { line } : {}), ...(solid ? { solid } : {}) }
 }
 
 /** the key a heard wall is known by (one per caster per wall: a re-send to a late joiner, or heard twice, is laid once) */
