@@ -419,3 +419,4 @@
 - 12-05 14:20 Alex: sculpting roads is a challenge -> add a BUILD tool to creative with a ROADS tab (paint a road, ground levels along it) and a HOTBAR to fill with assets to decorate the world, for finishing touches.
 - 12-05 14:29 Alex: clean up the NYX map: remove every building from the GAME except the Travelers Station (and what the opening needs: landing pads, course), so he can focus on terrain. Reversible (keep the code, switch them off).
 - 12-05 14:33 Alex: not sold on the Nyx buildings: START FROM SCRATCH, he'll mark foundations (path paint) as he sculpts. PLUS the Passage (underground market) needs TLC: glitched under the map but still accessible.
+- 12-05 14:49 Alex: MELTBORE rework = DEFENCE BREAKER: a projectile that STICKS to the target and does continuous damage; the answer to a Stonewall (solid line wall). Alex amends the 09-28 'no damage moves' rule: some moves get reworked into damage dealers to keep players happy; more to come.
