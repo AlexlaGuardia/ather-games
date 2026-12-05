@@ -141,7 +141,8 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   // item line's own 1.8 s was gone before a keeper could read it; REPEATER_HUD_TTL keeps it)
   let runShot = false, upLate: string | null = null
   const atRun = async () => {
-    runShot = true; await shot('g-repeater-hud.jpg')
+    runShot = true   // the shot waits for the line in the DOM + a beat to paint (taken at the run's start it showed a frame before it)
+    await poll(() => ev(() => [...document.querySelectorAll('[data-say="item"]')].some(e => /^Repeater/.test(e.textContent ?? ''))), 3000); await sleep(700); await shot('g-repeater-hud.jpg')
     await poll(() => ev(() => (window as any).__upLate !== undefined), 8000)
     upLate = await ev(() => (window as any).__upLate ?? null)
   }
