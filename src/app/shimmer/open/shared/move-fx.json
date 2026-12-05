@@ -2,46 +2,46 @@
  "keeper:firewall": {
   "status": "tuned",
   "note": "",
-  "base": "ring",
+  "base": "flame",
   "fx": {
-   "id": "ring",
-   "count": 45,
+   "id": "flame",
+   "count": 4,
    "life": [
     5,
     5
    ],
    "spread": [
-    4,
+    0,
     4
    ],
-   "floor": 2,
-   "converge": 1,
+   "floor": 0,
+   "converge": 0,
    "speed": [
-    -1.04,
-    -1.04
+    0.79,
+    0.79
    ],
    "rise": [
     -1,
-    0.23
+    1.25
    ],
-   "lift": 1.17,
+   "lift": 0.33,
    "gravity": 0,
-   "swirl": 12,
+   "swirl": -0.05,
    "size": [
-    4,
-    4
-   ],
-   "color": [
-    "#c3040e",
-    "#f75802"
-   ],
-   "whiten": 0.06,
-   "alpha": [
-    1,
+    3.01,
     1
    ],
-   "emissive": 2.8,
-   "hardness": 0.03,
+   "color": [
+    "#c20000",
+    "#fbb828"
+   ],
+   "whiten": 0,
+   "alpha": [
+    0,
+    1
+   ],
+   "emissive": 1.9,
+   "hardness": 0,
    "dist": "random"
   },
   "scale": 3,
@@ -49,9 +49,9 @@
   "dur": 4,
   "sound": "",
   "targeting": "location",
-  "areaSecs": 10,
+  "areaSecs": 30,
   "wallShape": "line",
-  "lineLen": 9,
+  "lineLen": 15,
   "lineWidth": 1.8
  },
  "keeper:flame-infusion": {
@@ -60,49 +60,50 @@
   "base": "mana-motes",
   "fx": {
    "id": "mana-motes",
-   "count": 30,
+   "count": 5,
    "life": [
-    1.4,
-    4.05
+    1,
+    3
    ],
    "spread": [
-    0.67,
-    0.67
+    0.3,
+    0.3
    ],
-   "floor": 0.26,
-   "converge": 0.33,
+   "floor": 0,
+   "converge": 0,
    "speed": [
-    -2.52,
-    -1.34
+    0.14,
+    0.14
    ],
    "rise": [
-    -1.9,
-    0.2
+    -0.09,
+    0.19
    ],
-   "lift": 0.24,
+   "lift": 0.53,
    "gravity": 0,
-   "swirl": 3.95,
+   "swirl": 0.65,
    "size": [
-    3.81,
+    4,
     1
    ],
    "color": [
-    "#6b0000",
-    "#fb5e09"
+    "#eb0000",
+    "#fb9118"
    ],
-   "whiten": 0.3,
+   "whiten": 0,
    "alpha": [
-    0.9,
-    0
+    1,
+    0.2
    ],
-   "emissive": 1.6,
+   "emissive": 2,
    "hardness": 0,
    "dist": "random"
   },
-  "scale": 1,
+  "scale": 2,
   "at": "hand",
-  "dur": 2.2,
-  "sound": ""
+  "dur": 1.5,
+  "sound": "",
+  "areaSecs": 2
  },
  "keeper:grey-arena": {
   "status": "tuned",
