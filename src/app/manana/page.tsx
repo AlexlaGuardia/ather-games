@@ -26,7 +26,7 @@ import { RuneMark } from './runes'
 import { PIECES, orbBackground } from './pieces'
 import { SpecialMark, iconOfKind, SPECIAL_CSS } from './specials'
 import { showcaseSpecials, wantsSpecialsShowcase } from './lib/look'
-import { LEVELS, levelAt, trackStep, goalProgress, goalLabel, levelCleared, starsFor, starsNeeded, mergeStars } from './lib/quests'
+import { LEVELS, levelAt, trackStep, goalProgress, goalLabel, levelCleared, starsFor, starChecks, starLabels, noteMove, emptyRunFeats, mergeStars, type RunFeats } from './lib/quests'
 import { START_MOVES, MOVES_PER_MILESTONE, milestoneTarget, findMove, hintsOn, HINT_IDLE_MS, popupSize, LABELS, emptyRunStats, addMove, fromBest, keyAction, type RunStats,
   abbrev, meterPct, HEAT_MAX, HEAT_STEPS, HEAT_HOLD_MS, heatStep, decayHeat, heatGain } from './lib/feel'
 import { SpeakerIcon } from './icons'
@@ -154,6 +154,9 @@ export default function MananaPage() {
   const [questBest, setQuestBest] = useState<Record<string, number>>({})
   const [questStars, setQuestStars] = useState<Record<string, number>>({}) // best stars per level id (trail nodes)
   const [winStars, setWinStars] = useState(0) // stars earned on the clear just made (banner)
+  const [winChecks, setWinChecks] = useState<[boolean, boolean, boolean]>([false, false, false]) // M430: which conditions the clear met
+  const runFeatsRef = useRef<RunFeats>(emptyRunFeats()) // M430: this Story run's feats (★3 bonus)
+  const [runFeats, setRunFeats] = useState<RunFeats>(emptyRunFeats())
   const boardElRef = useRef<HTMLDivElement>(null) // the board square, for the Star/Prism shake
   const [dailyBest, setDailyBest] = useState(0)
   const [view, setView] = useState<'home' | 'roadmap' | 'board'>('home') // home = front door
@@ -250,6 +253,7 @@ export default function MananaPage() {
     setBusy(false)
     runGenRef.current += 1; setPaused(false)
     runStatsRef.current = emptyRunStats(); setRunStats(runStatsRef.current)
+    runFeatsRef.current = emptyRunFeats(); setRunFeats(runFeatsRef.current)
     lowWarnedRef.current = false
     music.start()
     vo.reset(); vo.play('start')
@@ -358,6 +362,7 @@ export default function MananaPage() {
     setOver(false); setBusy(false)
     runGenRef.current += 1; setPaused(false)
     runStatsRef.current = emptyRunStats(); setRunStats(runStatsRef.current)
+    runFeatsRef.current = emptyRunFeats(); setRunFeats(runFeatsRef.current)
     lowWarnedRef.current = false
     music.start()
     vo.reset(); vo.play('start')
@@ -371,8 +376,11 @@ export default function MananaPage() {
     vo.play('big')
     const clearedIdx = levelRef.current
     saveQuestBest(levelAt(clearedIdx).id, scoreRef.current); setQuestBest(loadQuestBest())
-    const earned = starsFor(scoreRef.current, levelAt(clearedIdx)) // M416 s8: 1..3 (a clear always has >= 1)
+    // M430: each star its own condition (goal · score · the level's bonus); a clear always has >= 1
+    const end = { got: questGotRef.current, score: scoreRef.current, movesLeft: movesRef.current, feats: runFeatsRef.current }
+    const earned = starsFor(levelAt(clearedIdx), end)
     saveQuestStars(levelAt(clearedIdx).id, earned); setQuestStars(loadQuestStars()); setWinStars(earned)
+    setWinChecks(starChecks(levelAt(clearedIdx), end))
     advancedFromRef.current = clearedIdx
     const progress = clearedIdx + 1 // may reach LEVELS.length = whole ladder walked
     localStorage.setItem('manana.quest.level', String(Math.min(progress, LEVELS.length - 1)))
@@ -407,9 +415,9 @@ export default function MananaPage() {
   // quests: check the goal (win) before the out-of-moves loss.
   const settle = () => {
     if (modeRef.current === 'quests') {
-      // M416 s8: goal AND the 1-star score; goal met but score short with moves left = play on
+      // M430: the goal alone clears (★1); score + bonus only add stars
       if (levelCleared(questGotRef.current, levelAt(levelRef.current), scoreRef.current)) return win()
-      if (movesRef.current <= 0) endGame() // ran out before the goal (or the score) — lose the level
+      if (movesRef.current <= 0) endGame() // ran out before the goal — lose the level
       return
     }
     if (movesRef.current <= 0) endGame()
@@ -585,6 +593,7 @@ export default function MananaPage() {
     const gen = runGenRef.current
     const { steps, puffs } = resolve(start, rngRef.current, opts)
     runStatsRef.current = addMove(runStatsRef.current, steps); setRunStats(runStatsRef.current)
+    runFeatsRef.current = noteMove(runFeatsRef.current, steps); setRunFeats(runFeatsRef.current)
     for (let s = 0; s < steps.length; s++) {
       const step = steps[s]
       setPopping(rippleDelays(step.matched))
@@ -629,6 +638,7 @@ export default function MananaPage() {
     if (puffs === 0 && countPuffs(boardRef.current) > 0) {
       const spread = spreadPuffs(boardRef.current, rngRef.current)
       if (spread !== boardRef.current) {
+        runFeatsRef.current = { ...runFeatsRef.current, spread: true }; setRunFeats(runFeatsRef.current) // M430: a cloud grew
         sfx.play('bad')
         apply(spread)
         await sleep(180)
@@ -687,6 +697,7 @@ export default function MananaPage() {
   const fireAtherSurge = async () => {
     if (surgeHeatRef.current < HEAT_MAX) return
     surgeHeatRef.current = 0; setSurgeHeat(0); setHeatFading(false)
+    runFeatsRef.current = noteMove(runFeatsRef.current, [], true); setRunFeats(runFeatsRef.current) // M430: the Surge fired
     calloutNonce.current += 1; setCallout({ text: LABELS.surgeCallout, key: calloutNonce.current })
     sfx.play('bloom')
     vo.play('big')
@@ -830,7 +841,7 @@ export default function MananaPage() {
   // the level's 3-star score with 1/2/3-star notches. Endless/Daily: runs to the next Extra Moves target (it
   // replaced that bar). Combo heat glows it purple in HEAT_STEPS steps; full = the Surge rains specials in.
   const meterFrom = mode === 'quests' ? 0 : prevAt
-  const meterTo = mode === 'quests' ? (lvl.stars?.[2] ?? lvl.goal.target) : nextAt
+  const meterTo = mode === 'quests' ? Math.round((lvl.score2 ?? lvl.goal.target) * 1.25) : nextAt // M430: the ★2 score sits at 80%
   const hs = heatStep(surgeHeat)
   const heatA = hs / HEAT_STEPS // 0..1
   const meterEl = (
@@ -849,8 +860,8 @@ export default function MananaPage() {
             style={{ width: `${meterPct(score, meterFrom, meterTo)}%`,
               background: hs ? `linear-gradient(90deg,#ffd884,${['#ffd884', '#e9a8ff', '#c77dff', '#a855f7', '#9333ea'][hs]})` : 'linear-gradient(90deg,#a4e7bb,#ffd884)',
               boxShadow: hs ? `0 0 ${4 + 8 * heatA}px #c77dff` : undefined }} />
-          {mode === 'quests' && lvl.stars && lvl.stars.map((t, k) => (
-            <span key={k} data-star-notch={k + 1} data-star-lit={score >= t ? '1' : '0'}
+          {mode === 'quests' && lvl.score2 && [lvl.score2].map((t) => (
+            <span key={t} data-star-notch={2} data-star-lit={score >= t ? '1' : '0'}
               className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-[11px] leading-none"
               style={{ left: `${meterPct(t, 0, meterTo)}%`, color: score >= t ? '#ffd884' : 'rgba(255,255,255,0.35)', textShadow: score >= t ? '0 0 6px #ffb020' : undefined }}>★</span>
           ))}
@@ -894,12 +905,26 @@ export default function MananaPage() {
               <div className="h-full rounded-full transition-all duration-300" style={{ width: `${questBarPct}%`, background: 'linear-gradient(90deg,#a4e7bb,#ffd884)' }} />
             </div>
             <div className="text-[8px] text-slate-500 mt-1 tracking-wider text-center uppercase">{goalLabel(lvl.goal)}</div>
-            {starsNeeded(lvl) > 0 && lvl.goal.kind !== 'score' && (
-              <div data-score-needed={starsNeeded(lvl)} data-score-met={score >= starsNeeded(lvl) ? '1' : '0'}
-                className={`text-[10px] mt-1 text-center tabular-nums ${score >= starsNeeded(lvl) ? 'text-emerald-300' : 'text-amber-200/90'}`}>
-                {LABELS.scoreNeeded(starsNeeded(lvl))}{score >= starsNeeded(lvl) ? ' ✓' : ''}
-              </div>
-            )}
+            {!!lvl.score2 && (() => { // M430 STAR CONDITIONS: ★1 goal · ★2 score · ★3 the level's bonus, ticking live
+              const met = starChecks(lvl, { got: questGot, score, movesLeft: moves, feats: runFeats })
+              // moves-to-spare + no-cloud hold until lost: on track (not done) until the clear, struck through once lost
+              const b = lvl.bonus, holding = !!b && (b.kind === 'moves' || b.kind === 'nocloud')
+              return (
+                <div data-star-checklist className="mt-1.5 flex flex-col gap-0.5">
+                  {starLabels(lvl).map((t, k) => {
+                    const state = k === 2 && holding ? (met[2] ? 'track' : 'lost') : met[k] ? 'met' : 'open'
+                    return (
+                      <div key={k} data-star-cond={k + 1} data-star-state={state} {...(k === 1 ? { 'data-score-needed': lvl.score2 } : {})}
+                        className={`flex items-center gap-1.5 text-[10px] tabular-nums ${state === 'met' ? 'text-emerald-300' : state === 'lost' ? 'text-slate-500 line-through' : 'text-slate-300/90'}`}>
+                        <span style={{ color: state === 'met' ? '#ffd884' : 'rgba(255,255,255,0.3)' }}>★</span>
+                        <span className="flex-1">{t}</span>
+                        <span className="w-3 text-center">{state === 'met' ? '✓' : ''}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })()}
             {lvl.tip && <div data-level-tip className="text-[10px] text-slate-300/80 mt-1 text-center">{lvl.tip}</div>}
           </div>
         ) : null}
@@ -952,6 +977,16 @@ export default function MananaPage() {
               {winStars > 0 && (
                 <div data-win-stars={winStars} aria-label={LABELS.starsEarned(winStars)} className="manana-winstars mt-2 flex gap-3 text-5xl leading-none">
                   {[1, 2, 3].map((k) => <span key={k} style={{ color: k <= winStars ? '#ffd884' : 'rgba(255,255,255,0.28)', textShadow: k <= winStars ? '0 0 16px #ffb020, 0 2px 6px rgba(0,0,0,.8)' : '0 2px 6px rgba(0,0,0,.8)', animationDelay: `${250 + k * 160}ms` }} className="manana-winstar inline-block">★</span>)}
+                </div>
+              )}
+              {winStars > 0 && ( // M430: which conditions this run met
+                <div data-win-checklist className="manana-winstars mt-2 flex flex-col items-start gap-0.5 rounded-lg bg-black/45 px-3 py-1.5">
+                  {starLabels(lvl).map((t, k) => (
+                    <div key={k} data-win-cond={k + 1} data-win-met={winChecks[k] ? '1' : '0'}
+                      className={`flex items-center gap-1.5 text-[12px] font-semibold ${winChecks[k] ? 'text-amber-100' : 'text-slate-400'}`}>
+                      <span style={{ color: winChecks[k] ? '#ffd884' : 'rgba(255,255,255,0.3)' }}>{winChecks[k] ? '★' : '☆'}</span>{t}
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -1050,9 +1085,6 @@ export default function MananaPage() {
                   <div className="gx-label text-amber-200 text-sm mb-1">OUT OF MOVES</div>
                   <div className="text-3xl font-bold text-white mb-1 tabular-nums">{score.toLocaleString()}</div>
                   <div className="text-[11px] text-slate-400 mb-4">Lv {lvl.id} · {goalLabel(lvl.goal)} · {questProg}/{lvl.goal.target}</div>
-                  {questProg >= lvl.goal.target && score < starsNeeded(lvl) && (
-                    <div data-score-short={starsNeeded(lvl) - score} className="-mt-3 mb-3 text-[12px] font-semibold text-amber-200/90">{LABELS.scoreShort(starsNeeded(lvl) - score)}</div>
-                  )}
                   {statsEl}
                   <div className="flex items-center gap-2">
                     <button

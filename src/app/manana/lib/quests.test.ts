@@ -1,6 +1,6 @@
 // MANA'NANA quest-engine verification — run: npx tsx src/app/manana/lib/quests.test.ts
 import { W, H, idx, gem, swapped, resolve, type Cell, type ResolveStep } from './match3'
-import { LEVELS, levelAt, isLastLevel, trackStep, goalMet, goalProgress, goalLabel, starsFor, starsNeeded, levelCleared, mergeStars, type Goal } from './quests'
+import { LEVELS, levelAt, isLastLevel, trackStep, goalMet, goalProgress, goalLabel, starsFor, starChecks, starLabels, bonusMet, noteMove, emptyRunFeats, levelCleared, mergeStars, CHAIN_FEAT, type Goal, type RunEnd } from './quests'
 import { simRate, simLevel } from './sim'
 import { ZONES } from './zones'
 
@@ -105,24 +105,67 @@ chk('collect label reads element', goalLabel({ kind: 'collect', target: 22, colo
   }
 }
 
-// ── M416 s8: score requirement + stars ──────────────────────────────────────
-chk('every level has 1/2/3-star scores', LEVELS.every((l) => !!l.stars && l.stars.length === 3))
-for (const l of LEVELS) chk(`L${l.id} stars strictly rise 1<2<3`, !!l.stars && l.stars[0] > 0 && l.stars[0] < l.stars[1] && l.stars[1] < l.stars[2], JSON.stringify(l.stars))
-chk('a score level needs exactly its target for 1 star', LEVELS.filter((l) => l.goal.kind === 'score').every((l) => starsNeeded(l) === l.goal.target))
-{
-  const lv = LEVELS[0], [a, b, c] = lv.stars!
-  chk('starsFor counts thresholds reached', starsFor(a - 1, lv) === 0 && starsFor(a, lv) === 1 && starsFor(b, lv) === 2 && starsFor(c + 999, lv) === 3)
-  const full = lv.goal.target
-  chk('clear needs the goal AND the score', !levelCleared(full, lv, a - 1) && !levelCleared(full - 1, lv, c) && levelCleared(full, lv, a))
-  chk('best stars never lower', mergeStars({ 1: 3 }, 1, 1)[1] === 3 && mergeStars({ 1: 1 }, 1, 2)[1] === 2 && mergeStars({}, 4, 3)[4] === 3)
-  chk('best stars cap at 3', mergeStars({}, 1, 7)[1] === 3)
+// ── M430: star conditions (★1 goal · ★2 score · ★3 rotating bonus) ───────────
+chk('every level has a ★2 score + a ★3 bonus', LEVELS.every((l) => (l.score2 ?? 0) > 0 && !!l.bonus))
+chk('no-cloud bonus only on levels with puffs', LEVELS.every((l) => l.bonus?.kind !== 'nocloud' || l.puffs > 0))
+chk('a score level\'s ★2 is above its goal', LEVELS.filter((l) => l.goal.kind === 'score').every((l) => l.score2! > l.goal.target))
+{ // the bonus rotates: no two neighbours share one, and all three kinds + all three feats appear
+  const key = (l: (typeof LEVELS)[number]) => JSON.stringify(l.bonus)
+  chk('★3 bonus rotates (no two neighbours alike)', LEVELS.every((l, i) => i === 0 || key(l) !== key(LEVELS[i - 1])))
+  const kinds = new Set(LEVELS.map((l) => l.bonus!.kind)), feats = new Set(LEVELS.map((l) => l.bonus!.kind === 'feat' ? l.bonus!.feat : ''))
+  chk('all three bonus kinds used', kinds.has('moves') && kinds.has('feat') && kinds.has('nocloud'))
+  chk('all three feats used', feats.has('surge') && feats.has('prism') && feats.has('chain4'))
 }
-{ // the score requirement costs the bot <= ~3 points per zone (vs the s7 goal-only rule), and L0-L3 stay >= 0.9 (above)
+{
+  const lv = LEVELS[0] // Still Waters: collect 15 Water · ★2 score · ★3 moves to spare
+  const n = lv.bonus!.kind === 'moves' ? lv.bonus!.n : -1
+  chk('L1 bonus is moves to spare', n > 0)
+  const base: RunEnd = { got: lv.goal.target, score: 0, movesLeft: 0, feats: emptyRunFeats() }
+  chk('goal only = 1 star', starsFor(lv, base) === 1)
+  chk('goal + score = 2 stars', starsFor(lv, { ...base, score: lv.score2! }) === 2)
+  chk('score one short = 1 star', starsFor(lv, { ...base, score: lv.score2! - 1 }) === 1)
+  chk('goal + bonus = 2 stars', starsFor(lv, { ...base, movesLeft: n }) === 2)
+  chk('bonus one move short = 1 star', starsFor(lv, { ...base, movesLeft: n - 1 }) === 1)
+  chk('goal + score + bonus = 3 stars', starsFor(lv, { ...base, score: lv.score2!, movesLeft: n }) === 3)
+  chk('no goal = 0 stars, whatever else', starsFor(lv, { ...base, got: lv.goal.target - 1, score: 99999, movesLeft: 99 }) === 0)
+  chk('checks list each condition', JSON.stringify(starChecks(lv, { ...base, score: lv.score2! })) === '[true,true,false]')
+  chk('the clear is the goal alone (no score gate)', levelCleared(lv.goal.target, lv, 0) && !levelCleared(lv.goal.target - 1, lv, 99999))
+  const [l1, l2, l3] = starLabels(lv)
+  chk('labels: goal / score / bonus', l1 === goalLabel(lv.goal) && l2.includes((lv.score2!).toLocaleString()) && l3.includes(String(n)), `${l1} | ${l2} | ${l3}`)
+}
+{ // each bonus kind reads its own feat
+  const r = (f: Partial<ReturnType<typeof emptyRunFeats>>): RunEnd => ({ got: 0, score: 0, movesLeft: 0, feats: { ...emptyRunFeats(), ...f } })
+  chk('surge feat', bonusMet({ kind: 'feat', feat: 'surge' }, r({ surged: true })) && !bonusMet({ kind: 'feat', feat: 'surge' }, r({ prism: true, chain: 9 })))
+  chk('prism feat', bonusMet({ kind: 'feat', feat: 'prism' }, r({ prism: true })) && !bonusMet({ kind: 'feat', feat: 'prism' }, r({ surged: true })))
+  chk('4-chain feat', bonusMet({ kind: 'feat', feat: 'chain4' }, r({ chain: CHAIN_FEAT })) && !bonusMet({ kind: 'feat', feat: 'chain4' }, r({ chain: CHAIN_FEAT - 1 })))
+  chk('no cloud spread', bonusMet({ kind: 'nocloud' }, r({})) && !bonusMet({ kind: 'nocloud' }, r({ spread: true })))
+  chk('no bonus = never', !bonusMet(undefined, r({ surged: true })))
+  // noteMove folds a move: prism spawned, longest chain, surge sticks
+  let f = noteMove(emptyRunFeats(), [{ spawned: [] }, { spawned: [{ kind: 'surgeH' }] }])
+  chk('noteMove: chain = links, a Surge orb is not a Prism', f.chain === 2 && !f.prism && !f.surged)
+  f = noteMove(f, [{ spawned: [{ kind: 'prism' }] }], true)
+  chk('noteMove: prism + surge stick, chain keeps the max', f.prism && f.surged && f.chain === 2)
+  f = noteMove(f, [{ spawned: [] }, { spawned: [] }, { spawned: [] }, { spawned: [] }])
+  chk('noteMove: a 4-link move sets the chain', f.chain === 4 && f.prism && f.surged)
+}
+chk('best stars never lower', mergeStars({ 1: 3 }, 1, 1)[1] === 3 && mergeStars({ 1: 1 }, 1, 2)[1] === 2 && mergeStars({}, 4, 3)[4] === 3)
+chk('best stars cap at 3', mergeStars({}, 1, 7)[1] === 3)
+chk('an old s8 save (count map) still merges', mergeStars({ 1: 2, 2: 1 }, 2, 3)[2] === 3 && mergeStars({ 1: 2, 2: 1 }, 1, 1)[1] === 2)
+{ // tuning: the greedy bot (never chases a star) earns each level's ★2 and ★3 on its own sometimes, but not always
   const N = 160
-  const goalOnly = LEVELS.map((lv) => simRate(lv, N, 1, 0).rate), withScore = LEVELS.map((lv) => simRate(lv, N).rate)
-  for (const z of ZONES) {
-    const m = (r: number[]) => z.levels.reduce((x, l) => x + r[l], 0) / z.levels.length
-    chk(`${z.id}: the score requirement drops the clear rate <= 3 points`, m(goalOnly) - m(withScore) <= 0.0301, `${m(goalOnly).toFixed(3)} -> ${m(withScore).toFixed(3)}`)
+  for (const lv of LEVELS) {
+    let clears = 0, s2 = 0, s3 = 0
+    for (let k = 0; k < N; k++) {
+      const r = simLevel(lv, 1 + k * 7919)
+      if (!r.cleared) continue
+      clears++
+      const [, b2, b3] = starChecks(lv, r)
+      if (b2) s2++
+      if (b3) s3++
+    }
+    const r2 = s2 / clears, r3 = s3 / clears
+    chk(`L${lv.id} ★2 earnable, not free (bot 35-75% of clears)`, r2 >= 0.35 && r2 <= 0.75, r2.toFixed(2))
+    chk(`L${lv.id} ★3 earnable, not free (bot 8-70% of clears)`, r3 >= 0.08 && r3 <= 0.7, r3.toFixed(2))
   }
 }
 

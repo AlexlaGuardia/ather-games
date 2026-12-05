@@ -9,7 +9,7 @@ import {
   isPuff, isCollared, isSpecial, seedPuffs, spreadPuffs, countPuffs, seedCollars, atherSurge, type Cell, type ResolveStep,
 } from './match3'
 import { HEAT_MAX } from './feel'
-import { trackStep, goalMet, starsNeeded, type Level } from './quests'
+import { trackStep, goalMet, noteMove, emptyRunFeats, type Level, type RunFeats } from './quests'
 
 // keep equal to page.tsx (M416 s8: the Surge is the meter's combo heat now, HEAT_MAX in feel.ts; the bot plays
 // fast, so heat never decays for it: it fires the moment the meter is full, as the page does)
@@ -17,7 +17,7 @@ export const SIM_ATHER_MAX = HEAT_MAX
 export const SIM_ATHER_FORGE = 3
 export const SIM_PUFF_SEED = 3
 
-export interface SimResult { cleared: boolean; movesLeft: number; got: number; score: number }
+export interface SimResult { cleared: boolean; movesLeft: number; got: number; score: number; feats: RunFeats }
 
 const swappable = (c: Cell) => !isPuff(c) && !isCollared(c)
 
@@ -42,14 +42,15 @@ function swapStart(b: Cell[], a: number, c: number, rng: Rng): { start: Cell[]; 
 }
 
 /** play one Story level to its end with the greedy bot. Deterministic per (level, seed).
- *  M416 s8: a level clears when its goal is met AND score >= minScore (default: the level's 1-star score);
- *  pass minScore 0 for the goal-only rule (the s7 curve, and the score-at-clear the star tuning reads). */
-export function simLevel(lv: Level, seed: number, minScore = starsNeeded(lv)): SimResult {
+ *  M430: a level clears when its goal is met (★1); minScore > 0 replays the retired s8 goal-AND-score rule.
+ *  `feats` mirrors what page.tsx folds into the ★3 bonus (Surge fired, Prism forged, longest chain, cloud spread). */
+export function simLevel(lv: Level, seed: number, minScore = 0): SimResult {
   const rng = mulberry32(seed)
   const evalRng = mulberry32(seed ^ 0x5bd1e995)
   let board = seedPuffs(reshuffle(rng), rng, lv.puffs)
   if (lv.collars) board = seedCollars(board, rng, lv.collars)
   let moves = lv.moves, got = 0, score = 0, charge = 0
+  let feats = emptyRunFeats()
   while (moves > 0) {
     if (charge >= SIM_ATHER_MAX) { charge = 0; board = atherSurge(board, rng, SIM_ATHER_FORGE) }
     const swaps = legalSwaps(board)
@@ -71,16 +72,22 @@ export function simLevel(lv: Level, seed: number, minScore = starsNeeded(lv)): S
       if (charge < SIM_ATHER_MAX) charge = Math.min(SIM_ATHER_MAX, charge + st.colorCounts.reduce((x, y) => x + y, 0))
       got = trackStep(got, lv.goal, st)
     })
+    // the page fires the Surge right after the move that fills the meter (before settle), so it counts on a clearing move
+    feats = noteMove(feats, res.steps, charge >= SIM_ATHER_MAX)
     board = res.board
-    if (res.puffs === 0 && countPuffs(board) > 0) board = spreadPuffs(board, rng)
+    if (res.puffs === 0 && countPuffs(board) > 0) {
+      const before = countPuffs(board)
+      board = spreadPuffs(board, rng)
+      if (countPuffs(board) > before) feats = { ...feats, spread: true }
+    }
     if (!anyMove(board)) board = seedPuffs(reshuffle(rng), rng, SIM_PUFF_SEED)
-    if (goalMet(got, lv.goal, score) && score >= minScore) return { cleared: true, movesLeft: moves, got, score }
+    if (goalMet(got, lv.goal, score) && score >= minScore) return { cleared: true, movesLeft: moves, got, score, feats }
   }
-  return { cleared: false, movesLeft: 0, got, score }
+  return { cleared: false, movesLeft: 0, got, score, feats }
 }
 
 /** clear rate + mean moves left (over clears) for a level across seeds 1..n */
-export function simRate(lv: Level, n: number, seed0 = 1, minScore = starsNeeded(lv)): { rate: number; movesLeft: number; meanGot: number } {
+export function simRate(lv: Level, n: number, seed0 = 1, minScore = 0): { rate: number; movesLeft: number; meanGot: number } {
   let wins = 0, left = 0, gotSum = 0
   for (let s = 0; s < n; s++) {
     const r = simLevel(lv, seed0 + s * 7919, minScore)

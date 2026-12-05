@@ -119,7 +119,7 @@ for (const [w, h, phone] of VPS) {
   chk(`${w} story opens`, await clickText(p, 'Story')); await sleep(1300)
   await p.evaluate(() => (document.querySelector('[data-pitstop="0"]') as HTMLButtonElement)?.click()); await sleep(1800)
   chk(`${w} L1 shows the score needed`, await p.evaluate(() => Number(document.querySelector('[data-score-needed]')?.getAttribute('data-score-needed')) > 0))
-  chk(`${w} L1 meter has 3 star notches`, await p.evaluate(() => document.querySelectorAll('[data-star-notch]').length === 3))
+  chk(`${w} L1 meter has the ★2 score notch`, await p.evaluate(() => document.querySelectorAll('[data-star-notch]').length === 1)) // M430: was 3 score notches
   await p.evaluate(() => { const W = window as unknown as { __win: number }; W.__win = 0
     new MutationObserver(() => { const e = document.querySelector('[data-win-stars]'); if (e) W.__win = Number(e.getAttribute('data-win-stars')) }).observe(document.body, { childList: true, subtree: true }) })
   const goal = ((await goalText(p)).split(' ').pop()) ?? 'Water'
@@ -133,7 +133,7 @@ for (const [w, h, phone] of VPS) {
     const mv = await pickMove(p, goal); if (!mv) { await sleep(300); continue }
     await drag(p, mv); await sleep(400)
   }
-  chk(`${w} L1 cleared by play (goal + score)`, won, `retries=${retries}`)
+  chk(`${w} L1 cleared by play (goal; M430)`, won, `retries=${retries}`)
   const winStars = await p.evaluate(() => (window as unknown as { __win: number }).__win)
   chk(`${w} the clear banner showed 1-3 stars`, winStars >= 1 && winStars <= 3, String(winStars))
   await sleep(2500)

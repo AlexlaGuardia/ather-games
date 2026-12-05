@@ -31,7 +31,8 @@ export interface Level {
   puffs: number // cloud-puffs seeded at board start
   collars?: number // collared orbs seeded at board start
   tip?: string // M416 s7: one-line how-to on a zone's first level (placeholder copy, owed to @lark)
-  stars?: [number, number, number] // M416 s8: 1/2/3-star scores (1 star = the score needed to clear); see STARS below
+  score2?: number // M430: the ★2 score target; see TUNING below
+  bonus?: Bonus // M430: the ★3 bonus condition
 }
 
 // the ladder — element-themed, escalating. collect colours cycle the elements,
@@ -61,38 +62,81 @@ export const LEVELS: Level[] = [
   { id: 14, name: 'Stormfront', blurb: 'the sky breaks', goal: { kind: 'collect', target: 36, color: 0 }, moves: 17, puffs: 6, collars: 4 },
 ]
 
-// ── M416 s8: score requirement + stars ───────────────────────────────────────
-// Per-level [1, 2, 3]-star scores, set from the s7 greedy bot (scripts/m416s8-stars.mts prints the table):
-// 1 star = the highest score near the bot's median score-at-goal that drops the bot's clear rate by <= 3 points
-// per zone (a score-goal level's 1 star IS its target); 2 stars ~ bot 75th pct; 3 stars ~ bot 92nd pct.
-// A level clears only when its goal is met AND score >= its 1-star score. Alex tunes on the look.
-export const STARS: Record<number, [number, number, number]> = {
-  1: [1200, 1450, 1800],
-  2: [1350, 1750, 2100],
-  3: [550, 800, 1250],
-  4: [750, 1200, 1550],
-  5: [550, 950, 1500],
-  6: [1550, 2100, 2800],
-  7: [700, 1100, 1550],
-  8: [2200, 2450, 2700],
-  9: [3200, 3500, 3850],
-  10: [2200, 3000, 3400],
-  11: [2400, 3150, 3650],
-  12: [2250, 3100, 3400],
-  13: [1150, 1500, 1800],
-  14: [2850, 3750, 4150],
+// ── M430: STAR CONDITIONS (Alex 12-05) ───────────────────────────────────────
+// Each star is its own condition, checked when the level clears (the moment its goal is met):
+//   ★1 = the level's goal (that alone clears the level), ★2 = the level's score target (score2),
+//   ★3 = a bonus that rotates level to level: moves to spare, a feat (fire the Ather Surge, forge a Prism,
+//        a 4-chain), or no cloud spread (only on levels with puffs). No clock anywhere.
+// score2 + bonus are tuned with the greedy bot (scripts/m430-stars-sim.mts prints the table; quests.test asserts
+// each one is earnable but not free). The saved best map (manana.quest.stars) keeps the COUNT, so old saves load.
+export type Feat = 'surge' | 'prism' | 'chain4'
+export type Bonus = { kind: 'moves'; n: number } | { kind: 'feat'; feat: Feat } | { kind: 'nocloud' }
+/** what one run did, folded move by move (page.tsx + sim.ts both feed it) */
+export interface RunFeats { surged: boolean; prism: boolean; chain: number; spread: boolean }
+export const emptyRunFeats = (): RunFeats => ({ surged: false, prism: false, chain: 0, spread: false })
+/** fold one move: its resolve steps (chain = links in the cascade; a Prism forged), and whether the Surge fired */
+export function noteMove(f: RunFeats, steps: { spawned: { kind: string }[] }[], surged = false): RunFeats {
+  return {
+    surged: f.surged || surged,
+    prism: f.prism || steps.some((st) => st.spawned.some((sp) => sp.kind === 'prism')),
+    chain: Math.max(f.chain, steps.length),
+    spread: f.spread,
+  }
 }
-for (const lv of LEVELS) if (STARS[lv.id]) lv.stars = STARS[lv.id]
+export const CHAIN_FEAT = 4 // links in one move's cascade for the 4-chain feat
 
-/** the score a level needs to clear (its 1-star score; 0 when the level has no stars) */
-export const starsNeeded = (lv: Level): number => lv.stars?.[0] ?? 0
-/** stars a finished score earns on a level: 0..3 */
-export const starsFor = (score: number, lv: Level): number => (lv.stars ? lv.stars.filter((t) => score >= t).length : 0)
-/** a Story level is complete: the goal is met AND the score reaches the 1-star score */
-export const levelCleared = (got: number, lv: Level, score: number): boolean => goalMet(got, lv.goal, score) && score >= starsNeeded(lv)
+const TUNING: Record<number, { score2: number; bonus: Bonus }> = {
+  1: { score2: 1200, bonus: { kind: 'moves', n: 10 } },
+  2: { score2: 1400, bonus: { kind: 'feat', feat: 'prism' } },
+  3: { score2: 550, bonus: { kind: 'nocloud' } },
+  4: { score2: 900, bonus: { kind: 'moves', n: 5 } },
+  5: { score2: 550, bonus: { kind: 'feat', feat: 'chain4' } },
+  6: { score2: 1500, bonus: { kind: 'feat', feat: 'prism' } },
+  7: { score2: 700, bonus: { kind: 'nocloud' } },
+  8: { score2: 2300, bonus: { kind: 'moves', n: 6 } },
+  9: { score2: 3300, bonus: { kind: 'nocloud' } },
+  10: { score2: 2500, bonus: { kind: 'feat', feat: 'prism' } },
+  11: { score2: 2750, bonus: { kind: 'moves', n: 5 } },
+  12: { score2: 2700, bonus: { kind: 'nocloud' } },
+  13: { score2: 1150, bonus: { kind: 'feat', feat: 'surge' } },
+  14: { score2: 3300, bonus: { kind: 'nocloud' } },
+}
+for (const lv of LEVELS) if (TUNING[lv.id]) Object.assign(lv, TUNING[lv.id])
+
+/** a Story level is complete: its goal is met (★1). M430: no score gate any more. */
+export const levelCleared = (got: number, lv: Level, score: number): boolean => goalMet(got, lv.goal, score)
+export interface RunEnd { got: number; score: number; movesLeft: number; feats: RunFeats }
+/** the bonus (★3) is met by this run */
+export function bonusMet(b: Bonus | undefined, r: RunEnd): boolean {
+  if (!b) return false
+  switch (b.kind) {
+    case 'moves':
+      return r.movesLeft >= b.n
+    case 'nocloud':
+      return !r.feats.spread
+    case 'feat':
+      return b.feat === 'surge' ? r.feats.surged : b.feat === 'prism' ? r.feats.prism : r.feats.chain >= CHAIN_FEAT
+  }
+}
+/** the three star conditions for this run: [goal, score, bonus] */
+export function starChecks(lv: Level, r: RunEnd): [boolean, boolean, boolean] {
+  return [goalMet(r.got, lv.goal, r.score), !!lv.score2 && r.score >= lv.score2, bonusMet(lv.bonus, r)]
+}
+/** stars a run earns: 0 until the goal is met (no clear), then 1 + each other condition met */
+export function starsFor(lv: Level, r: RunEnd): number {
+  const [g, s, b] = starChecks(lv, r)
+  return g ? 1 + (s ? 1 : 0) + (b ? 1 : 0) : 0
+}
 /** merge a run's stars into the saved best map; never lowers */
 export function mergeStars(m: Record<string, number>, id: number, n: number): Record<string, number> {
   return n > (m[id] ?? 0) ? { ...m, [id]: Math.min(3, n) } : m
+}
+// checklist labels (placeholders, @lark: manana.stars.*)
+const FEAT_LABEL: Record<Feat, string> = { surge: 'Fire the Ather Surge', prism: 'Forge a Prism', chain4: 'Chain 4 in one move' }
+export function starLabels(lv: Level): [string, string, string] {
+  const b = lv.bonus
+  const bonus = !b ? '' : b.kind === 'moves' ? `Finish with ${b.n} moves to spare` : b.kind === 'nocloud' ? 'Never let a cloud spread' : FEAT_LABEL[b.feat]
+  return [goalLabel(lv.goal), `Score ${(lv.score2 ?? 0).toLocaleString()}`, bonus]
 }
 
 export const levelAt = (i: number): Level => LEVELS[Math.max(0, Math.min(LEVELS.length - 1, i))]
