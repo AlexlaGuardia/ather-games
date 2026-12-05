@@ -28,7 +28,9 @@ for (const r of birthable) {
   const got = creationOptions(r.id, 'tactical')
   chk(`${r.name}: offers exactly its element's live tacticals`, got.map(m => m.id).sort().join() === want.join(), `${got.map(m => m.id)} vs ${want}`)
   chk(`${r.name}: 4-5 tacticals on the lane`, got.length >= 4 && got.length <= 5, String(got.length))
-  chk(`${r.name}: its own one-rune word first`, got[0]?.runes.join() === r.id, got[0]?.id)
+  // M441: Lightning's own word (Forked Bolt) is shelved; Static Burst (Static, a lost-state rune) stands on its list instead
+  if (r.id === 'lightning') chk('Lightning: no own word, Static Burst offered (M441)', !got.some(m => m.runes.join() === r.id) && got.some(m => m.id === 'static-burst'), got.map(m => m.id).join())
+  else chk(`${r.name}: its own one-rune word first`, got[0]?.runes.join() === r.id, got[0]?.id)
   const st = new Set(RUNES.filter(x => x.state === r.state).map(x => x.id))
   const ults = creationOptions(r.id, 'ultimate')
   chk(`${r.name}: at least one glove word, every one on the STATE lane and not shelved`, ults.length > 0 && ults.every(m => m.tier === 'ultimate' && !isShelved(m.id) && m.runes.every(x => st.has(x))), ults.map(m => m.id).join())
@@ -66,6 +68,7 @@ wipe()
 for (const r of birthable) {
   wipe()   // keeperBook seeds the book per keeper: one keeper per rune (birth-tactical.test's fixture rule)
   const own = KEEPER_MOVES.find(m => m.tier === 'tactical' && m.runes.length === 1 && m.runes[0] === r.id && !isShelved(m.id))
+  if (r.id === 'lightning') { chk('Lightning: no live own word to fall back on (M441: Forked Bolt shelved)', !own); continue }
   chk(`${r.name}: no pick = its own one-rune tactical, body-held, cast on Q`, !!own && isBodyHeld(own, r.id) && castMoves(newLoadout(), r.id).tactical === own.id, own?.id)
 }
 chk('no pick: another element-lane word is NOT body-held', !isBodyHeld(mv('squall'), 'lightning'))

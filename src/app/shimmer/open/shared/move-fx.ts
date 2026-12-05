@@ -67,6 +67,15 @@ export interface MoveFxEntry {
    *  cover for the Duration (blocks the walker, Hollows, rounds and spit: shared/solid-wall.ts); off/absent = the M428 line as before. */
   lineHeight?: number
   lineSolid?: boolean
+  /** M441 (Alex 12-05, Pressure Lance "shoots the player forward like a lance"): a DASH move's distance (m) and speed (m/s). The game
+   *  runs these in place of cast.ts's dashDist / dashSpeed (benchCastSpec); absent = the code's. Only a keeper dash move keeps them. */
+  dashDist?: number
+  dashSpeed?: number
+  /** BETA M440 (Alex 12-05, Tidal Arms = a grappling hook): the line's reach (m), its pull speed (m/s) and the launch up at the end
+   *  (m/s). Only a grapple move carries them (cast.ts `grapple`); absent = the code's (shared/grapple.ts GRAPPLE). */
+  grappleReach?: number
+  grapplePull?: number
+  grappleLaunch?: number
 }
 
 // ── M428 s2: WALL SHAPE (Disc / Line), a property of a location move ───────────────────────────────────────────────────────
@@ -99,6 +108,21 @@ export const lineHeightOf = (e: MoveFxEntry): number => e.lineHeight ?? LINE_HEI
 export const solidLineOf = (key: string, e: MoveFxEntry): { len: number; w: number; h: number } | null => {
   const l = e.lineSolid ? lineOf(key, e) : null
   return l ? { ...l, h: lineHeightOf(e) } : null
+}
+/** M441: a dash's distance / speed bounds (the Move Workbench sliders) */
+export const DASH_DIST = { min: 2, max: 20, step: 0.5 } as const
+export const DASH_SPEED = { min: 8, max: 60, step: 1 } as const
+/** M441: is this key a keeper DASH move (cast.ts motion 'dash': Pressure Lance)? Only those carry the Distance / Speed knobs. */
+export function isDashKeeper(key: string): boolean {
+  const [side, id] = baseKeyOf(key).split(':')
+  if (side !== 'keeper') return false
+  const sp = castForMove(id)
+  return sp.archetype === 'impulse' && sp.motion === 'dash'
+}
+/** M441: the dash a saved entry runs: its saved distance / speed, else the move's own (cast.ts) */
+export function dashOf(key: string, e: MoveFxEntry | null): { dist: number; speed: number } {
+  const sp = castForMove(baseKeyOf(key).split(':')[1] ?? '')
+  return { dist: e?.dashDist ?? sp.dashDist, speed: e?.dashSpeed ?? sp.dashSpeed }
 }
 /** the saved entry's line ({len, w}) when its wall is a line, else null (a disc) */
 export const lineOf = (key: string, e: MoveFxEntry): { len: number; w: number } | null =>
@@ -174,6 +198,8 @@ export const clipLength = (t: MoveTargeting, e: MoveFxEntry, secs: number): numb
  *  runCast stands it as solid cover for the saved Duration in place of the cast's own effect. */
 export function benchCastSpec<S extends { moveId: string; areaSecs: number }>(spec: S, saved: (k: string) => MoveFxEntry | null = savedMoveFx): S & { lasting?: boolean; wallLine?: { len: number; w: number }; wallSolid?: { len: number; w: number; h: number } } {
   const key = `keeper:${spec.moveId}`, e = spec.moveId ? saved(key) : null
+  // M441: a keeper DASH (Pressure Lance) runs its Workbench-saved distance / speed
+  if (e && isDashKeeper(key) && (e.dashDist !== undefined || e.dashSpeed !== undefined)) { const d = dashOf(key, e); return { ...spec, dashDist: d.dist, dashSpeed: d.speed } }
   if (!e || e.targeting !== 'location' || e.areaSecs === undefined || !isPlacedKeeper(key)) return spec
   const solid = solidLineOf(key, e)
   if (solid) return { ...spec, areaSecs: e.areaSecs, wallSolid: solid }
@@ -246,6 +272,12 @@ export function cleanEntry(raw: unknown, key?: string): MoveFxEntry {
   const lh = snap(r.lineHeight, LINE_HEIGHT)
   if (lh !== undefined) out.lineHeight = lh
   if (r.lineSolid === true && (!key || baseKeyOf(key).startsWith('keeper:'))) out.lineSolid = true
+  // M441: a dash's distance / speed (in bounds, to their step), kept on a keeper move only
+  if (!key || baseKeyOf(key).startsWith('keeper:')) {
+    const dd = snap(r.dashDist, DASH_DIST), ds = snap(r.dashSpeed, DASH_SPEED)
+    if (dd !== undefined) out.dashDist = dd
+    if (ds !== undefined) out.dashSpeed = ds
+  }
   out.fx.id = base
   return out
 }
@@ -264,6 +296,8 @@ export function copySettings(from: MoveFxEntry, into: MoveFxEntry, intoKey?: str
   if (f.lineWidth === undefined) delete out.lineWidth
   if (f.lineHeight === undefined) delete out.lineHeight
   if (!f.lineSolid) delete out.lineSolid
+  if (f.dashDist === undefined) delete out.dashDist
+  if (f.dashSpeed === undefined) delete out.dashSpeed
   return out
 }
 export function cleanMoves(raw: unknown): Record<string, MoveFxEntry> {

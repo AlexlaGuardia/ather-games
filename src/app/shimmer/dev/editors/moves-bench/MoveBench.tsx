@@ -18,7 +18,9 @@ import { FX_PARAMS, FX_PRESETS, FX_CAP, parsePreset, type FxPreset } from '../..
 import { baseKeyOf, cleanEntry, copySettings, defaultEntry, moveArea, shapeRadius, MOVE_SHARED, MOVE_STATUS, variantKeyFor, type MoveFxEntry, type MoveStatus,
   AREA_SECS, MOVE_TARGETING, areaSecsOf, atFor, clipLength, codeAreaSecs, isPlacedKeeper, previewSchedule, targetingFor, targetingOf, type MoveTargeting,
   WALL_SHAPES, LINE_LEN, LINE_WIDTH, codeWallShape, lineOf, lineLenOf, lineWidthOf, wallShapeOf, type WallShape,
-  LINE_HEIGHT, lineHeightOf, solidLineOf } from '../../../open/shared/move-fx'
+  LINE_HEIGHT, lineHeightOf, solidLineOf, DASH_DIST, DASH_SPEED, isDashKeeper, dashOf } from '../../../open/shared/move-fx'
+import { GRAPPLE_REACH, GRAPPLE_PULL, GRAPPLE_LAUNCH } from '../../../open/shared/grapple'   // M440
+import { grappleOf, isGrappleMove } from '../../../open/shared/move-fx'
 import { lineAngleAcross, wallLineScale, wallLineSpots } from '../../../open/shared/wall-line'   // M428 s2: a LINE wall's preview
 import { cleanShape, inDome, shapeKindsFor, SHAPE_DEFAULTS, SHAPE_PARAMS, type MoveShape, type ShapeKind } from '../../../open/shared/move-shape-core'
 import { ShapeLayer } from '../../../open/shared/move-shape'
@@ -331,6 +333,48 @@ function WallShapeKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveF
     </div>
   )
 }
+/** M441 (Alex 12-05, Pressure Lance "shoots the player forward like a lance"): a keeper DASH move's Distance and Speed. Saved on the
+ *  move (dashDist, dashSpeed); the game runs them in place of cast.ts's (benchCastSpec). Unsaved = the move's own. */
+function DashKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveFxEntry; set: (d: MoveFxEntry) => void }) {
+  const d = dashOf(moveKey, draft), own = dashOf(moveKey, null)
+  const lab: React.CSSProperties = { fontSize: 11, color: '#e8b04a', display: 'flex', gap: 6, alignItems: 'center' }
+  return (
+    <div data-dash-knobs style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+      <label style={lab}>Distance
+        <input data-knob="dashDist" type="range" min={DASH_DIST.min} max={DASH_DIST.max} step={DASH_DIST.step} value={d.dist} onChange={e => set({ ...draft, dashDist: Number(e.target.value) })} />
+        <b style={{ color: '#ddd6ea', fontVariantNumeric: 'tabular-nums', minWidth: 34 }}>{d.dist} m</b></label>
+      <label style={lab}>Speed
+        <input data-knob="dashSpeed" type="range" min={DASH_SPEED.min} max={DASH_SPEED.max} step={DASH_SPEED.step} value={d.speed} onChange={e => set({ ...draft, dashSpeed: Number(e.target.value) })} />
+        <b style={{ color: '#ddd6ea', fontVariantNumeric: 'tabular-nums', minWidth: 34 }}>{d.speed} m/s</b></label>
+      {(draft.dashDist !== undefined || draft.dashSpeed !== undefined) && <button data-act="dash-reset" style={{ ...chip, padding: '1px 6px', fontSize: 10 }}
+        onClick={() => { const n = { ...draft }; delete n.dashDist; delete n.dashSpeed; set(n) }}>reset</button>}
+      <span style={{ fontSize: 10, color: '#8d86a0' }}>move&apos;s own: {own.dist} m at {own.speed} m/s · the game uses these</span>
+    </div>
+  )
+}
+/** BETA M440 (Alex 12-05, Tidal Arms = a grappling hook): the line's Reach, its Pull speed and the Launch at the end. Saved on the
+ *  move (grappleReach, grapplePull, grappleLaunch); the game reels with them (shared/grapple.ts). Unsaved = the code's. */
+function GrappleKnobs({ draft, set }: { draft: MoveFxEntry; set: (d: MoveFxEntry) => void }) {
+  const g = grappleOf(draft), own = grappleOf(null)
+  const lab: React.CSSProperties = { fontSize: 11, color: '#e8b04a', display: 'flex', gap: 6, alignItems: 'center' }
+  const val: React.CSSProperties = { color: '#ddd6ea', fontVariantNumeric: 'tabular-nums', minWidth: 44 }
+  return (
+    <div data-grapple-knobs style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+      <label style={lab}>Reach
+        <input data-knob="grappleReach" type="range" min={GRAPPLE_REACH.min} max={GRAPPLE_REACH.max} step={GRAPPLE_REACH.step} value={g.reach} onChange={e => set({ ...draft, grappleReach: Number(e.target.value) })} />
+        <b style={val}>{g.reach} m</b></label>
+      <label style={lab}>Pull speed
+        <input data-knob="grapplePull" type="range" min={GRAPPLE_PULL.min} max={GRAPPLE_PULL.max} step={GRAPPLE_PULL.step} value={g.pull} onChange={e => set({ ...draft, grapplePull: Number(e.target.value) })} />
+        <b style={val}>{g.pull} m/s</b></label>
+      <label style={lab}>End launch
+        <input data-knob="grappleLaunch" type="range" min={GRAPPLE_LAUNCH.min} max={GRAPPLE_LAUNCH.max} step={GRAPPLE_LAUNCH.step} value={g.launch} onChange={e => set({ ...draft, grappleLaunch: Number(e.target.value) })} />
+        <b style={val}>{g.launch} m/s</b></label>
+      {(draft.grappleReach !== undefined || draft.grapplePull !== undefined || draft.grappleLaunch !== undefined) && <button data-act="grapple-reset" style={{ ...chip, padding: '1px 6px', fontSize: 10 }}
+        onClick={() => { const n = { ...draft }; delete n.grappleReach; delete n.grapplePull; delete n.grappleLaunch; set(n) }}>reset</button>}
+      <span style={{ fontSize: 10, color: '#8d86a0' }}>move&apos;s own: {own.reach} m, {own.pull} m/s, {own.launch} m/s up · the game uses these</span>
+    </div>
+  )
+}
 const TARGET_HINT: Record<MoveTargeting, string> = { location: 'placed on the ground at a spot', projectile: 'travels from caster to target', self: 'on and around the caster' }
 /** M426 (Alex 12-04: "SELECTING what I'm fine-tuning is missing"): the TOP of the bench. Pick the move's particle FAMILY and its
  *  TARGETING first (that sets where the preview spawns and how it travels), then the DURATION a location / self effect stays;
@@ -357,6 +401,8 @@ function MoveSetup({ moveKey, draft, set, targeting, secs, tag }: { moveKey: str
           <b style={{ color: '#ddd6ea', fontVariantNumeric: 'tabular-nums', minWidth: 34 }}>{secs} s</b>
           {draft.areaSecs !== undefined && <button data-act="duration-reset" style={{ ...chip, padding: '1px 6px', fontSize: 10 }} onClick={() => { const n = { ...draft }; delete n.areaSecs; set(n) }}>reset</button>}</label>}
       {targeting === 'location' && <WallShapeKnobs moveKey={moveKey} draft={draft} set={set} />}
+      {isGrappleMove(moveKey) && <GrappleKnobs draft={draft} set={set} />}
+      {isDashKeeper(moveKey) && <DashKnobs moveKey={moveKey} draft={draft} set={set} />}
       <span data-setup-note data-game-reads={live ? 1 : 0} style={{ fontSize: 10, color: '#8d86a0', flex: '1 1 220px' }}>
         {TARGET_HINT[targeting]} · move&apos;s own: {TARGET_LABEL[own]}{placed ? ` · game default ${code} s` : ''}
         {targeting === 'projectile' ? '' : live ? ' · the game uses this duration' : ' · preview only: the game does not place this move'}</span>

@@ -63,6 +63,7 @@ import { VoxelDayNight } from '../shared/day-night'
 import { sunShadowWanted } from '../shared/sun-shadow-view'   // BETA M286 s4
 import { terrainWorld } from '../terrain-world'
 import { withPieces } from './dynamic-solids'
+import { startDash, dashStep, DASH_EXIT_SPEED, type Dash, type DashWorld } from '../shared/lance-dash'   // M441: Pressure Lance's dash
 import { withSolidWalls } from '../shared/solid-wall'   // M435: a standing SOLID line wall stops the walker
 import { wildsStructures, setWildsPartBoxes, bodyBlocked } from './obstacles'   // M117 s3: Hollows steer round buildings, shots stop on walls
 import { GateRings } from '../shared/gate-rings'
@@ -1398,6 +1399,10 @@ function AtherSliceGame() {
   const thirdRef = useRef(false), dollDrive = useRef(newDrive()), camRef = useRef<Camera | null>(null), tetherHand = useRef(new Vector3()), tetherTo = useRef(new Vector3())
 
   const gateStepRef = useRef<(lc: Loco, yaw: number, dt: number, g: (x: number, z: number) => number) => void>(() => {})
+  const dashRef = useRef<Dash | null>(null), dashWorld = useRef<DashWorld | null>(null)   // M441: the running lance dash + the walker's world it collides with
+  dashWorld.current = world
+  useEffect(() => { (window as unknown as { __lanceProbe?: unknown }).__lanceProbe = {   // M441 read-only probe (m441-lance-dash-check): the walker's world + the keeper's pose
+    free: (x: number, z: number, y: number) => dashWorld.current?.bodyFree(x, z, y) ?? null, pose: () => ({ ...poseRef.current, y: feetY.current }), dashing: () => !!dashRef.current } }, [])
   const swimDef = useRef<SwimmerDef | null>(null), swimAt = useRef<SwimAt | null>(null)   // M273 s4: SwimmerView sets the def, the tick reports back
   const onTick = useCallback((lc: Loco, yaw: number, dt: number) => {
     pos.current = { x: lc.px, z: lc.pz, grounded: !lc.airborne, swimming: lc.swimming }
@@ -1462,8 +1467,20 @@ function AtherSliceGame() {
     speedLive.current = lc.speedMult
     if (impulse.current) {   // an impulse cast (Quickform): up, keeping the run
       const sp = impulse.current; impulse.current = null
-      lc.vy = Math.max(lc.vy, sp.impulseUp || 8); lc.airborne = true
-      if (!sp.keepMomentum) { lc.hvx = 0; lc.hvz = 0 }
+      if (sp.motion === 'dash') {   // M441: Pressure Lance, a straight dash along the aim (shared/lance-dash.ts)
+        dashRef.current = startDash(yaw, sp.dashDist, sp.dashSpeed)
+        if (dashRef.current) (window as unknown as { __lanceDash?: unknown }).__lanceDash = { from: { x: lc.px, z: lc.pz }, dist: sp.dashDist, speed: sp.dashSpeed, went: 0, blocked: false, done: false }
+      } else {
+        lc.vy = Math.max(lc.vy, sp.impulseUp || 8); lc.airborne = true
+        if (!sp.keepMomentum) { lc.hvx = 0; lc.hvz = 0 }
+      }
+    }
+    if (dashRef.current) {   // M441: the dash owns the body's run this frame; the first wall stops it short
+      const d = dashRef.current, on = !!dashWorld.current && dashStep(d, lc, dt, dashWorld.current)
+      if (on) { lc.hvx = 0; lc.hvz = 0 }   // moved here, not by the walker: it would add its own step on top
+      else { dashRef.current = null; const v = d.blocked ? 0 : DASH_EXIT_SPEED; lc.hvx = d.dirX * v; lc.hvz = d.dirZ * v }   // runs out of the lance; a wall stops it dead
+      const h = (window as unknown as { __lanceDash?: { went: number; blocked: boolean; done: boolean } }).__lanceDash
+      if (h) { h.went = Math.round(d.went * 100) / 100; h.blocked = d.blocked; h.done = !on }
     }
     gateStepRef.current(lc, yaw, dt, heightRef.current)   // a standing Gate (shared/use-casts.ts): bills, and carries the keeper through an end
     poseRef.current = { x: lc.px, z: lc.pz, yaw }; feetY.current = lc.py   // BETA M402 s5: the roof check reads the feet's height

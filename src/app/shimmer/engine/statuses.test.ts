@@ -128,7 +128,8 @@ ok(p3.includes("!hasStatus(fbag, `fleet:${r.member.index}`, 'silenced', nowFrame
 
 // M. PASS 2, STEP 9 (09-29): amp. What a cast adds to the keeper's rounds; none of these is a bolt of its own.
 const pl = castForMove('pressure-lance'), ks = castForMove('keenshard'), cl = castForMove('chain-lightning'), eg = castForMove('emberglass'), fp = castForMove('flashpoint')
-ok(pl.archetype === 'infusion' && pl.ampShield && pl.ampCover && pl.surgeSecs === 8 && pl.damage === 0, 'Pressure Lance: 8s of rounds through guards and thin cover')
+// M441 (Alex 12-05): Pressure Lance left the amp set: it is a DASH now (shared/lance-dash.ts), no longer 8s of guard-piercing rounds
+ok(pl.archetype === 'impulse' && pl.motion === 'dash' && pl.dashDist > 0 && pl.dashSpeed > 0 && !pl.ampShield && !pl.ampCover && pl.damage === 0, 'Pressure Lance: a dash, not an amp')
 ok(ks.archetype === 'infusion' && ks.ampShots === 3 && ks.ampPierce === 1 && ks.ampCover, 'Keenshard: the next 3 rounds pierce a body and thin cover')
 ok(cl.archetype === 'infusion' && cl.ampArc > 0 && cl.ampArc <= 0.5 && cl.surgeSecs === 10 && cl.chainRange > 0, 'Chain Lightning: 10s of rounds that arc to a second foe')
 ok(eg.archetype === 'status' && eg.linger && eg.ampZone && eg.statuses[0] === 'burning' && eg.areaSecs === 6, '★ Emberglass: a spot that sets YOUR ROUNDS burning, not the foes standing in it')

@@ -21,7 +21,8 @@ import { keeperKey } from '@/lib/keeper-local'
 export const DEMO_POOL: ReadonlySet<string> = new Set([
   // tacticals (17): one single-rune word per birth rune
   'firewall', 'mend', 'ice-dart', 'enlighten', 'stonewall', 'shackle', 'tidal-arms', 'pressure-lance', 'gale-cutter',
-  'quickform', 'waymark', 'forked-bolt', 'squall', 'keenshard', 'meltbore', 'hush', 'threshold',
+  // M441 (Alex 12-05): Static Burst in, Forked Bolt to the shelf
+  'quickform', 'waymark', 'static-burst', 'squall', 'keenshard', 'meltbore', 'hush', 'threshold',
   // ultimates (18): the 12 live after M406 + the six M406 s2 re-letters (hidden while shelved)
   'chain-lightning', 'gate', 'grey-arena', 'healing-stream', 'firestorm', 'pillar-tomb', 'overpressure', 'monolith',
   'shatterfield', 'stormbank', 'exhale', 'pyroclast',

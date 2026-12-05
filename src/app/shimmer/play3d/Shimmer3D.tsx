@@ -8103,7 +8103,7 @@ export default function Shimmer3D() {
         if (!tryCast(spec.manaCost)) return
         bodyCastRef.current = spec.motion === 'launch'
           ? { kind: 'launch', label: spec.label, fwd: spec.impulseFwd, up: spec.impulseUp, keepMomentum: spec.keepMomentum, airJumps: spec.airJumps, airJumpSecs: spec.airJumpSecs }
-          : { kind: 'blink', label: spec.label, range: spec.castRange }
+          : { kind: 'blink', label: spec.label, range: spec.motion === 'dash' ? spec.dashDist : spec.castRange }   // M441: a dash (Pressure Lance) is a blink of its distance in the arena
         castCdRef.current[slot] = now + spec.cooldownMs
         if (charge) { charge.n--; if (charge.at === 0) charge.at = now + spec.cooldownMs; castCdRef.current[slot] = now + 250 }
         break

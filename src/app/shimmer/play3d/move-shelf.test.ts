@@ -12,6 +12,7 @@ import { TEACHABLE, VESSEL_RACK_WORD_POOL } from './passage'
 import { wordPool } from './vessel-drops'
 import { baselineShelf } from '../open/shared/vessel-shelf'
 import { saveStowed, loadStowed, grownLetters } from './vessels'
+import { creationOptions } from './birth-pick'
 
 let ok = 0, bad = 0
 const chk = (n: string, c: boolean, x = '') => { c ? ok++ : (bad++, console.error('  FAIL:', n, x)) }
@@ -24,7 +25,8 @@ const store: Record<string, string> = {}
 }
 const wipe = () => { for (const k of Object.keys(store)) delete store[k] }
 
-const KEEP_TACTICAL = ['Quickform', 'Threshold', 'Firewall', 'Mend', 'Waymark', 'Forked Bolt', 'Squall', 'Gale Cutter', 'Enlighten',
+// M441 (Alex 12-05, Move Bench): Static Burst in, Forked Bolt to the shelf
+const KEEP_TACTICAL = ['Quickform', 'Threshold', 'Firewall', 'Mend', 'Waymark', 'Static Burst', 'Squall', 'Gale Cutter', 'Enlighten',
   'Stonewall', 'Keenshard', 'Meltbore', 'Shackle', 'Ice Dart', 'Pressure Lance', 'Hush', 'Tidal Arms']
 const KEEP_ULTIMATE = ['Pillar Tomb', 'Monolith', 'Shatterfield', 'Grey Arena', 'Overpressure', 'Firestorm', 'Pyroclast',
   'Healing Stream', 'Exhale', 'Gate', 'Chain Lightning', 'Stormbank',
@@ -37,6 +39,10 @@ const RELETTER: Record<string, string[]> = {
 }
 const names = (tier: string) => LIVE_KEEPER_MOVES.filter((m) => m.tier === tier).map((m) => m.name).sort()
 const stateOf = (r: string) => RUNES.find((x) => x.id === r)!.state
+// ★ M441 (Alex 12-05): Forked Bolt went to the shelf for Static Burst (Static: a lost-state rune nobody is born with), so LIGHTNING is the
+// one birth rune with no single-rune tactical of its own. Its creation list still holds the storm lane (Static Burst among them).
+// Un-shelve Forked Bolt (or give Lightning a word) and this set must go empty, or C fails.
+const NO_OWN = new Set(['lightning'])
 
 console.log('\n── A. the live set is exactly Alex\'s keep list ──')
 chk('★★ 17 live tacticals, exactly the keep list', names('tactical').join() === [...KEEP_TACTICAL].sort().join(), names('tactical').join())
@@ -66,7 +72,7 @@ const birthable = ELEMENTS.flatMap((e) => runesOf(e.id))
 for (const b of birthable) {
   clean(`${b.name}: learnable`, learnableMoves([b.id]))
   for (const tier of [0, 1, 2, 3] as const) { clean(`${b.name}: found bracelet t${tier}`, wordPool('bracelet', tier, b.id)); clean(`${b.name}: found glove t${tier}`, wordPool('focus', tier, b.id)) }
-  const s = starterFor([b.id]); chk(`${b.name}: Gregory's starter is live`, !!s && !isShelved(s), s)
+  const s = starterFor([b.id]); chk(`${b.name}: Gregory's starter is live`, NO_OWN.has(b.id) ? !s || !isShelved(s) : !!s && !isShelved(s), s)
 }
 
 console.log('\n── C. per birth rune: live tacticals on the element lane (>=3), live ultimates on the state lane ──')
@@ -79,6 +85,11 @@ for (const b of birthable) {
   perState[b.state] = ult.length
   chk(`★ ${b.name}: >=3 live tacticals on its element lane (${tac.length})`, tac.length >= 3)
   const own = LIVE_KEEPER_MOVES.filter((m) => m.tier === 'tactical' && m.runes.join() === b.id)
+  if (NO_OWN.has(b.id)) {
+    chk(`★ ${b.name}: no live single-rune tactical of its own (M441)`, own.length === 0, own.map((m) => m.id).join())
+    chk(`★ ${b.name}: Static Burst is on its creation list`, creationOptions(b.id, 'tactical').some((m) => m.id === 'static-burst'))
+    continue
+  }
   chk(`★ ${b.name}: exactly one live single-rune tactical of its own`, own.length === 1, own.map((m) => m.id).join())
   wipe()
   const seated = resolveLoadout([b.id], b.id, keeperBook([b.id])).slots[tIdx]

@@ -451,8 +451,9 @@ export const KEEPER_MOVES: KeeperMove[] = [
 // what is offered next, and a vessel on a keeper's wrist is CUT for its word, so swapping the word would
 // silently recut gear the keeper owns. `moveById` still resolves every id.
 export const SHELVED_MOVES: ReadonlySet<string> = new Set([
-  // tacticals (29): every two-rune word, plus the second single-rune word on Star and the Static one
-  'static-burst', 'flame-infusion',
+  // tacticals (29): every two-rune word, plus the second single-rune word on Star, and Forked Bolt (M441, Alex 12-05: Static
+  // Burst, the speed surge, came off the shelf in its place)
+  'forked-bolt', 'flame-infusion',
   'living-architecture', 'flash-freeze', 'fog-bank', 'drowning-grasp', 'glacial-path', 'lava-stride',
   'flashpoint', 'forge-fist', 'heat-mirage', 'volcano-spike', 'ember-trail', 'crystal-barrage',
   'grindstone', 'dust-lung', 'quake-step', 'shard-grenade', 'sandstorm-veil', 'overcharge', 'updraft',

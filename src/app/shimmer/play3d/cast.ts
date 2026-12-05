@@ -272,7 +272,11 @@ export interface CastSpec {
    * physics finish the sentence; a `blink` sets position outright. Keeping them separate archetypes
    * would put the same "which world can move a keeper" question in two `supports` entries.
    */
-  motion: 'launch' | 'blink'
+  motion: 'launch' | 'blink' | 'dash'
+  /** dash (M441, Alex 12-05: Pressure Lance "shoots the player forward like a lance"): a fast straight run along the aim, `dashDist` m
+   *  at `dashSpeed` m/s, stopped short by the first wall (open/shared/lance-dash.ts). The Move Workbench tunes both (move-fx.json). */
+  dashDist: number
+  dashSpeed: number
   /** launch: speed along the aim direction, world units/sec. Canon's *"body as the projectile"*. */
   impulseFwd: number
   /** launch: speed straight up, world units/sec. Updraft is almost all of this and no forward. */
@@ -342,7 +346,7 @@ const BASE: Omit<CastSpec, 'moveId' | 'label' | 'tier' | 'archetype'> = {
   ampPierce: 0, ampCover: false, ampShield: false, ampShots: 0, ampArc: 0, ampZone: false,
   hides: false, decoySecs: 0, decoyOffset: 0, trapKeep: false, landStatuses: [], landSecs: 0, volley: 0,
   entomb: false, cage: false, topple: 0,
-  motion: 'launch', impulseFwd: 0, impulseUp: 0,
+  motion: 'launch', impulseFwd: 0, impulseUp: 0, dashDist: 0, dashSpeed: 0,
   senseRadius: 0,
   cloakBurn: 0, cloakRebuild: 0,
   sustainDrain: 0,
@@ -475,9 +479,10 @@ const BUILDS: Record<string, Build> = {
                     trap: true, trapMax: 2, charges: 2, splashStatuses: ['slowed'], splashSecs: 3 },
   // "Pure focus, no combination... a needle of water harder than steel." Hydro's ONE keeper move, and
   // the starter a Hydro-born keeper now gets — so it has to feel like the rune: fast, thin, punishing.
-  // MOVE-JOBS PASS 2 (Magii ruled 09-28, "part plate armor"): 8s in which your rounds pierce armour, not bodies:
-  // through a raised guard at full weight and through thin cover. (Body-pierce measured +53% in a horde: that is Keenshard's.)
-  'pressure-lance': { archetype: 'infusion', manaCost: 12, cooldownMs: 16000, surgeSecs: 8, surgeMult: 1, ampCover: true, ampShield: true },
+  // M441 (Alex 12-05, Move Bench): a MOVEMENT move now, "shoots the player forward like a lance": a fast straight dash along the
+  // aim, a fixed distance, stopped short by the first wall (no clipping), on a short cooldown. (Was: 8s of rounds that pierce guards
+  // and thin cover, Magii 09-28.) Distance + speed are Workbench knobs (move-fx.json dashDist / dashSpeed).
+  'pressure-lance': { archetype: 'impulse', motion: 'dash', manaCost: 10, cooldownMs: 3000, dashDist: 8, dashSpeed: 32 },
   // "Fill a space with blinding white" — obscurement, no damage. The widest, longest blind in the book.
   'fog-bank': { archetype: 'status', manaCost: 18, cooldownMs: 12000, castRange: 10, areaSize: 8, areaSecs: 8, statuses: ['blinded'], linger: true },
   // "No visible flood, just a thin film and no breath." Canon aims it at ONE face; the sim's smallest

@@ -83,6 +83,7 @@ import { deedsTold, markDeedsTold, deedPointerEntries, TOLD_RADIUS } from '../bu
 import { doorByKey, type Door } from '../business/doors'
 import { useLoadout } from '../shared/loadout'
 import { useCasts } from '../shared/use-casts'
+import { startDash, dashStep, DASH_EXIT_SPEED, type Dash } from '../shared/lance-dash'   // M441: Pressure Lance's dash
 import { CAST_KEY } from '../shared/casting'
 import type { CastSpec } from '../../play3d/cast'
 import { useNyxRinning } from './nyx-rinning'
@@ -918,6 +919,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
   // ── ON FOOT (Alex 11-14): F steps out of the courser and back in, the camera GLIDING between the chase pose and the
   // eye in SEAT_GLIDE seconds (never a cut), the courser parked on its handbrake where you left it ──
   const fw = useMemo(() => footWorld(R, cave, zoneBoxes), [R, cave, zoneBoxes])   // M84 s3b: + the published zone builds
+  const lanceDash = useRef<Dash | null>(null)   // M441: the running Pressure Lance dash
   const zoneCarBoxes = useMemo(() => (zoneBoxes ?? []).map(aabbToOBox), [zoneBoxes])   // M84: the courser stops at the same zone parts the walker does
   // M334 ?carprops=1: trees, waystones and fingerposts are solid (slide / stop, M318); the roadside posts break away
   const propGrids = useMemo(() => (typeof window !== 'undefined' && carPropsOn(window.location.search) ? { signs: signGrid(signs), posts: postGrid(roadPostSpots(R), R.heightAt) } : null), [R, signs])
@@ -1176,8 +1178,15 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
         * (performance.now() < castFx.surge.current.until ? castFx.surge.current.mult : 1)   // a surge cast (Static Burst)
       if (castFx.impulse.current) {   // an impulse cast (Quickform): up, keeping the run (same as the Ather's walker)
         const sp = castFx.impulse.current; castFx.impulse.current = null
-        lc.vy = Math.max(lc.vy, sp.impulseUp || 8); lc.airborne = true
-        if (!sp.keepMomentum) { lc.hvx = 0; lc.hvz = 0 }
+        if (sp.motion === 'dash') lanceDash.current = startDash(view.current.yaw, sp.dashDist, sp.dashSpeed)   // M441: Pressure Lance
+        else {
+          lc.vy = Math.max(lc.vy, sp.impulseUp || 8); lc.airborne = true
+          if (!sp.keepMomentum) { lc.hvx = 0; lc.hvz = 0 }
+        }
+      }
+      if (lanceDash.current) {   // M441: the dash moves the body itself (shared/lance-dash.ts); the first wall stops it short
+        const d = lanceDash.current, on = dashStep(d, lc, Math.min(frameDt, 0.05), fw.world)
+        if (on) { lc.hvx = 0; lc.hvz = 0 } else { lanceDash.current = null; const v = d.blocked ? 0 : DASH_EXIT_SPEED; lc.hvx = d.dirX * v; lc.hvz = d.dirZ * v }
       }
       castFx.gateStep(lc, view.current.yaw, Math.min(frameDt, 0.05), R.groundAt)   // a standing Gate (M15c): bills, and carries the keeper through an end
       tickFoot(fw, R, lc, { mvX: mx, mvZ: mz, fwdX: fwx, fwdZ: fwz, rightX: rtx, rightZ: rtz,
