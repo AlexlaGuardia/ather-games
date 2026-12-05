@@ -65,7 +65,9 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   await sleep(2000); await ev(() => { const w = window as any; w.__seen = []; const rec = () => { const el = document.querySelector('[data-open]'); if (!el) return; const s = el.getAttribute('data-open')!, t = el.querySelector('[data-open-text]')?.textContent ?? '', who = el.querySelector('[data-open-line]')?.getAttribute('data-open-line') ?? ''
     const last = w.__seen[w.__seen.length - 1]; if (!last || last.s !== s || last.t !== t) w.__seen.push({ s, t, who }) }
     rec(); new MutationObserver(rec).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-open'] }) })
-  if (pad) await ev(() => (window as any).__fake.axis(3, 0.01))   // the pad's first input: it is seen (a hair of right stick, no move)
+  // the pad's first input during open-1 (a stick past PAD_TAKE_STICK takes the game: the cards then name the sticks). The right
+  // stick turns the view a little; only the LOOK step counts turning, so this clears nothing.
+  if (pad) { await ev(() => (window as any).__fake.axis(2, 0.7)); await sleep(700); await ev(() => (window as any).__fake.axis(2, 0)); ok(await poll(() => ev(() => (window as any).__pad?.kind?.() === 'xbox'), 8000), `P. the pad holds the game (${await ev(() => (window as any).__pad?.kind?.() ?? null)})`) }
   // the spawn: at course.spawn, Veyra beside
   const course = await ev(() => (window as any).__course.course())
   ok(await poll(async () => { const f = await ev(() => (window as any).__drive.foot()); return Math.hypot(f.px - course.spawn.x, f.pz - course.spawn.z) < 1.5 }, 30000),
@@ -123,7 +125,7 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
     await ev((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), kx, kz, Math.atan2(-(hv.x - kx), -(hv.z - kz))); await sleep(2500); await shot('f-veyra-at-counter.jpg') }
   // the course: the Repeater HUD line by device
   await ev(() => { const w = window as any; w.__txt = ''; new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(n => { w.__txt += '\n' + (n.textContent ?? '') }) }).observe(document.body, { childList: true, subtree: true }) })
-  if (pad) await ev(() => (window as any).__fake.axis(3, 0.01))
+  if (pad) { await ev(() => (window as any).__fake.axis(2, 0.7)); await sleep(500); await ev(() => (window as any).__fake.axis(2, 0)) }
   const g0 = course.gates[0]
   await ev((x: number, z: number) => (window as any).__drive.footTp(x, z, 0), g0.x, g0.z)
   ok(await poll(() => ev(() => !!(window as any).__course.run()), 15000), `${tag}. the start gate starts the run`)
