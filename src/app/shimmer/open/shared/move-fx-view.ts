@@ -8,7 +8,8 @@
 import { useEffect } from 'react'
 import * as THREE from 'three'
 import { fxPoolFor } from './fx-pool'
-import { keeperShapeAt, savedMoveFx, shapeRadius, spiritCastsIn, isPlacedKeeper, heldDelay, type CastLogEvent, type MoveFxEntry } from './move-fx'
+import { keeperShapeAt, savedMoveFx, shapeRadius, spiritCastsIn, isPlacedKeeper, heldDelay, lineOf, type CastLogEvent, type MoveFxEntry } from './move-fx'
+import { lineAngleAcross, wallLineScale, wallLineSpots, type WallLine } from './wall-line'
 import { EYE_STAND } from './locomotion'
 import { shapeLayerFor } from './move-shape'
 import { HF } from './hit-feel-fx'
@@ -23,16 +24,19 @@ export const announceCast = (moveId: string) => {
 
 type Last = { key: string; count: number; base: string; at: string; particles: number }
 type KShape = { key: string; kind: string; radius: number; x: number; y: number; z: number }
-type Held = { key: string; targeting: string; secs: number; x: number; y: number; z: number; t0: number; emits: number; live: boolean; pinned?: boolean }
+type Held = { key: string; targeting: string; secs: number; x: number; y: number; z: number; t0: number; emits: number; live: boolean; pinned?: boolean
+  /** M428 s2: a LINE wall's look lays out along the line (wall-line.ts), `spots` bursts a re-fire */
+  line?: WallLine; spots?: number }
 /** M428: the held LOCATION look now (one at a time), and the combat field's clock when a fight pins it (pinHeld) */
 let heldNow: (Held & { left?: () => number; kick?: () => void }) | null = null
 /** M428 LASTING WALLS: the Wilds' combat layer pins the held look of a just-cast location move to the WALL it placed: the look plays
  *  at the field's centre (the sim's aim point, not this view's estimate) and lasts as long as the field (`left` = combat seconds left),
  *  so the look and the effect start, stand and end together even when the combat clock lags the wall clock. */
-export function pinHeld(moveId: string, x: number, y: number, z: number, left: () => number): boolean {
+export function pinHeld(moveId: string, x: number, y: number, z: number, left: () => number, line?: WallLine): boolean {
   const h = heldNow
   if (!h || !h.live || h.pinned || h.targeting !== 'location' || h.key !== `keeper:${moveId}`) return false
   h.x = x; h.y = y; h.z = z; h.left = left; h.pinned = true
+  if (line) h.line = { ...line }   // M428 s2: the sim's own line (its angle, length, width), not this view's estimate
   h.kick?.()   // a burst at the wall at once, not at the next re-fire
   return true
 }
@@ -52,8 +56,12 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
       const t = e.targeting, secs = e.areaSecs
       if (!secs || (t !== 'self' && !(t === 'location' && isPlacedKeeper(key)))) return
       const spot = new THREE.Vector3()
-      if (t === 'location') { camera.getWorldDirection(fwd); const g = keeperShapeAt(id, camera.position, fwd, camera.position.y - EYE_STAND); spot.set(g.x, g.y + 0.1, g.z) }
-      const h: Held & { left?: () => number; kick?: () => void } = { key, targeting: t, secs, x: spot.x, y: spot.y, z: spot.z, t0: performance.now(), emits: 0, live: true }
+      let line: WallLine | undefined
+      if (t === 'location') {
+        camera.getWorldDirection(fwd); const g = keeperShapeAt(id, camera.position, fwd, camera.position.y - EYE_STAND); spot.set(g.x, g.y + 0.1, g.z)
+        const L = lineOf(key, e); if (L) line = { ang: lineAngleAcross(fwd.x, fwd.z), ...L }   // M428 s2: across the aim, as runCast lays it
+      }
+      const h: Held & { left?: () => number; kick?: () => void } = { key, targeting: t, secs, x: spot.x, y: spot.y, z: spot.z, t0: performance.now(), emits: 0, live: true, ...(line ? { line } : {}) }
       const st = w.__moveFx!; st.held = h; heldNow = h
       const every = Math.max(150, e.fx.life[1] * 600)   // a fresh burst before the last one has gone
       const fire = () => {
@@ -63,7 +71,13 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
         else spot.set(h.x, h.y, h.z)
         // M428: anchored at the placed spot (location) for the whole duration; a burst that would outlive it starts older, so the
         // look fades out with the wall (HELD_FADE_S) instead of hanging on for the preset's life
-        fxPoolFor(scene).emit(e.fx, { x: spot.x, y: spot.y, z: spot.z, scale: e.scale, delay: heldDelay(e.fx.life[1], secs - left, secs) }); h.emits++
+        const delay = heldDelay(e.fx.life[1], secs - left, secs)
+        if (h.line) {   // M428 s2: a LINE wall: the look laid end to end along it, each burst fitted to the line's width
+          const sc = wallLineScale(e.fx.spread[1], e.fx.floor, e.scale, h.line.w), pts = wallLineSpots(h.x, h.z, h.line)
+          for (const q of pts) fxPoolFor(scene).emit(e.fx, { x: q.x, y: spot.y, z: q.z, scale: sc, sizeScale: e.scale * 0.08, delay, density: Math.min(1, 4 / pts.length + 0.25) })
+          h.spots = pts.length
+        } else fxPoolFor(scene).emit(e.fx, { x: spot.x, y: spot.y, z: spot.z, scale: e.scale, delay })
+        h.emits++
       }
       h.kick = fire
       fire(); hold = window.setInterval(fire, every)

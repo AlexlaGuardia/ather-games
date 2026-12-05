@@ -58,7 +58,38 @@ export interface MoveFxEntry {
   /** M426: how long a LOCATION or SELF effect stays (s). It is cast.ts's own `areaSecs` (the placed thing persists areaSecs): on a
    *  keeper move the game places, the open world runs THIS number in place of the code's (benchCastSpec). Absent = the code's. */
   areaSecs?: number
+  /** M428 s2: a LOCATION wall's SHAPE on the ground: a disc (cast.ts openAreaRadius) or a LINE across the caster's aim, `lineLen` m
+   *  end to end and `lineWidth` m across. Absent = the move's own (cast.ts `line`: Firewall, Firestorm) at its own areaSize length. */
+  wallShape?: WallShape
+  lineLen?: number
+  lineWidth?: number
 }
+
+// ── M428 s2: WALL SHAPE (Disc / Line), a property of a location move ───────────────────────────────────────────────────────
+export const WALL_SHAPES = ['disc', 'line'] as const
+export type WallShape = typeof WALL_SHAPES[number]
+/** the bounds of a line's saved length and width (m) */
+export const LINE_LEN = { min: 2, max: 30, step: 0.5 } as const
+export const LINE_WIDTH = { min: 0.5, max: 6, step: 0.1 } as const
+/** a line's width when nothing is saved: Shimmer3D's line zone (play3d, MOVE-JOBS 09-29) is 0.9 m either side of its axis */
+export const LINE_WIDTH_CODE = 1.8
+/** the move's own wall shape: a keeper cast marked `line` in cast.ts (Firewall, Firestorm) is a line, every other a disc */
+export function codeWallShape(key: string): WallShape {
+  const [side, id] = baseKeyOf(key).split(':')
+  return side === 'keeper' && castForMove(id).line ? 'line' : 'disc'
+}
+/** the move's own line length: cast.ts areaSize (a line cast's length, "17-tile line": Firewall 9, Firestorm 17), in bounds */
+export function codeLineLen(key: string): number {
+  const [side, id] = baseKeyOf(key).split(':')
+  const a = side === 'keeper' ? castForMove(id).areaSize : 0
+  return a > 0 ? Math.min(LINE_LEN.max, Math.max(LINE_LEN.min, a)) : 9
+}
+export const wallShapeOf = (key: string, e: MoveFxEntry): WallShape => e.wallShape ?? codeWallShape(key)
+export const lineLenOf = (key: string, e: MoveFxEntry): number => e.lineLen ?? codeLineLen(key)
+export const lineWidthOf = (e: MoveFxEntry): number => e.lineWidth ?? LINE_WIDTH_CODE
+/** the saved entry's line ({len, w}) when its wall is a line, else null (a disc) */
+export const lineOf = (key: string, e: MoveFxEntry): { len: number; w: number } | null =>
+  wallShapeOf(key, e) === 'line' ? { len: lineLenOf(key, e), w: lineWidthOf(e) } : null
 
 // ── M426: TARGETING + DURATION (the bench's top section) ───────────────────────────────────────────────────────────────────
 export const MOVE_TARGETING = ['location', 'projectile', 'self'] as const
@@ -124,10 +155,14 @@ export const clipLength = (t: MoveTargeting, e: MoveFxEntry, secs: number): numb
  *  saved as a LOCATION move and the game places it (isPlacedKeeper). Anything else = the spec untouched. `saved` = the table (tests). */
 /** M428 LASTING WALLS: a saved location STATUS cast also comes back `lasting` (combat-casts runCast stands it as a wall that holds its
  *  statuses on whoever is inside for the whole duration, not once at the cast). A field / terrain cast already stands areaSecs. */
-export function benchCastSpec<S extends { moveId: string; areaSecs: number }>(spec: S, saved: (k: string) => MoveFxEntry | null = savedMoveFx): S & { lasting?: boolean } {
+/** M428 s2: a lasting wall also carries its SHAPE: `wallLine` = { len, w } when the move's wall is a line (saved, or cast.ts `line`),
+ *  absent = a disc. runCast lays the line across the caster's aim. */
+export function benchCastSpec<S extends { moveId: string; areaSecs: number }>(spec: S, saved: (k: string) => MoveFxEntry | null = savedMoveFx): S & { lasting?: boolean; wallLine?: { len: number; w: number } } {
   const key = `keeper:${spec.moveId}`, e = spec.moveId ? saved(key) : null
   if (!e || e.targeting !== 'location' || e.areaSecs === undefined || !isPlacedKeeper(key)) return spec
-  return { ...spec, areaSecs: e.areaSecs, ...(castForMove(spec.moveId).archetype === 'status' ? { lasting: true } : {}) }
+  if (castForMove(spec.moveId).archetype !== 'status') return { ...spec, areaSecs: e.areaSecs }
+  const line = lineOf(key, e)
+  return { ...spec, areaSecs: e.areaSecs, lasting: true, ...(line ? { wallLine: line } : {}) }
 }
 /** M428: the head start (FxEmit.delay, s, <= 0) for a burst a held LOCATION / SELF effect fires `elapsed` s into its `secs`: a burst that
  *  would outlive the effect starts that much older (mid-life, its motion untouched), so every particle is gone by `secs + HELD_FADE_S`
@@ -184,6 +219,12 @@ export function cleanEntry(raw: unknown, key?: string): MoveFxEntry {
   // M426: a known targeting sets where the burst plays (`at`); the duration is kept in bounds, to the half second
   if (MOVE_TARGETING.includes(r.targeting as MoveTargeting)) { out.targeting = r.targeting as MoveTargeting; out.at = atFor(out.targeting) }
   if (typeof r.areaSecs === 'number' && Number.isFinite(r.areaSecs)) out.areaSecs = clamp(Math.round(r.areaSecs / AREA_SECS.step) * AREA_SECS.step, AREA_SECS.min, AREA_SECS.max)
+  // M428 s2: the wall's shape, and a line's length / width in bounds (to their step)
+  if (WALL_SHAPES.includes(r.wallShape as WallShape)) out.wallShape = r.wallShape as WallShape
+  const snap = (v: unknown, b: { min: number; max: number; step: number }) => typeof v === 'number' && Number.isFinite(v) ? clamp(Math.round(Math.round(v / b.step) * b.step * 100) / 100, b.min, b.max) : undefined
+  const ll = snap(r.lineLen, LINE_LEN), lw = snap(r.lineWidth, LINE_WIDTH)
+  if (ll !== undefined) out.lineLen = ll
+  if (lw !== undefined) out.lineWidth = lw
   out.fx.id = base
   return out
 }
@@ -197,6 +238,9 @@ export function copySettings(from: MoveFxEntry, into: MoveFxEntry, intoKey?: str
   if (!f.shape) delete out.shape
   if (!f.targeting) delete out.targeting
   if (f.areaSecs === undefined) delete out.areaSecs
+  if (!f.wallShape) delete out.wallShape
+  if (f.lineLen === undefined) delete out.lineLen
+  if (f.lineWidth === undefined) delete out.lineWidth
   return out
 }
 export function cleanMoves(raw: unknown): Record<string, MoveFxEntry> {

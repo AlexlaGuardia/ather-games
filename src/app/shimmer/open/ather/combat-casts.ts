@@ -35,6 +35,7 @@ import { beginSustain, sustainStep, type Sustain, type SustainEnd } from '../../
 import { shapeCells } from '../../engine/conjured-terrain'
 import { FIELD_TICK_MS } from '../../engine/field-effects'
 import { M245_HOLLOW_SCALE } from '../shared/gunplay'
+import { inWallLine, lineAngleAcross } from '../shared/wall-line'   // M428 s2: a line wall's footprint
 import { HEAD_Y, BODY_Y, fxOn, dropGrey, type Combat, type CombatField, type CombatPiece, type Hollow, type HollowFx, type Terrain } from './combat'
 
 type V3 = { x: number; y: number; z: number }
@@ -104,7 +105,8 @@ export function aimPoint(T: Terrain, eye: V3, dir: V3, range: number): V3 {
 /** M428: the ground disc under a lasting wall */
 export const WALL_COLOUR = '#ff9a50'
 /** `lasting` (M428, set by move-fx benchCastSpec): a status cast saved as a LOCATION move in the Workbench stands as a wall for its areaSecs. */
-export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec & { lasting?: boolean }, side?: string): CastHit | null {
+/** `wallLine` (M428 s2, benchCastSpec): that wall is a LINE { len, w } laid across the aim at the aim point, not a disc. */
+export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec & { lasting?: boolean; wallLine?: { len: number; w: number } }, side?: string): CastHit | null {
   const statuses = [...spec.statuses, ...spec.splashStatuses, ...spec.landStatuses]
   const secs = Math.max(spec.areaSecs, spec.splashSecs, spec.landSecs, 1)
   switch (spec.archetype) {
@@ -151,12 +153,14 @@ export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec 
         // or stays inside wears its statuses, and keeps them its own splashSecs after leaving (Firewall: "Slowed and Revealed for 3s"). It
         // keeps eating shots (fieldStopsShots) and draws as the move's own bench look (move-fx-view.ts), not the grey dome.
         const now = c.clock ?? 0, wall = !spec.holds
-        const f: CombatField = { id: c.nextId++, moveId: spec.moveId, x: p.x, y: p.y, z: p.z, r, until: now + spec.areaSecs, nextTick: now,
+        // M428 s2: a LINE wall lies across the aim (perpendicular to the caster's facing), its bounding radius half its length
+        const line = wall && spec.wallLine ? { ang: lineAngleAcross(dir.x, dir.z), len: spec.wallLine.len, w: spec.wallLine.w } : undefined
+        const f: CombatField = { id: c.nextId++, moveId: spec.moveId, x: p.x, y: p.y, z: p.z, r: line ? line.len / 2 : r, until: now + spec.areaSecs, nextTick: now, ...(line ? { line } : {}),
           dps: 0, hps: 0, cage: false, stopsShots: wall && spec.fieldStopsShots, colour: wall ? WALL_COLOUR : '#a9a9b2', fx: statuses.filter(k => HOLLOW_FX.has(k)) as HollowFx[],
           dome: !wall, side: side ?? 'me', drainsRegen: spec.drainsRegen, ...(wall ? { wall: true, fxSecs: Math.max(HOLD_S, spec.splashSecs) } : {}) }
         c.fields = [...(c.fields ?? []), f]
         holdFx(c, f)
-        return { kind: 'area', ...p, r, hit: c.hollows.filter(h => h.hp > 0 && inField(f, h)).length }
+        return { kind: 'area', ...p, r: f.r, hit: c.hollows.filter(h => h.hp > 0 && inField(f, h)).length }
       }
       // M406 s3: the land statuses (Monsoon Veil's stagger, Stormbank's jam) last the spec's landSecs, not the cloud's areaSecs (a 12 s
       // stagger held every Hollow in the storm frozen and harmless); the cloud's own statuses keep the longest secs as before
@@ -225,7 +229,10 @@ function layHide(c: Combat, spec: CastSpec, p: { x: number; z: number }, r: numb
 // ── M407 s3 GREY ARENA (RULED athernyx b4c76b7) ─────────────────────────────────────────────────────────────────────────
 /** a held status lasts this long past the last frame it was laid: one frame's worth plus slack, so leaving the dome is leaving it */
 export const HOLD_S = 0.15
-const inField = (f: CombatField, h: { x: number; z: number }) => Math.hypot(h.x - f.x, h.z - f.z) <= f.r + 0.5
+/** M428 s2: is (x, z) inside a field's footprint (its disc, or its LINE: wall-line.ts), widened by `pad` m on every side */
+export const inFieldAt = (f: CombatField, x: number, z: number, pad = 0): boolean =>
+  f.line ? inWallLine(f.x, f.z, f.line, x, z, pad) : Math.hypot(x - f.x, z - f.z) <= f.r + pad
+const inField = (f: CombatField, h: { x: number; z: number }) => inFieldAt(f, h.x, h.z, 0.5)
 /** Lay a holding cloud's statuses on every Hollow inside it, for HOLD_S (never shortening a longer status from another cast).
  *  No hit flash: a body standing in the grey is not struck each frame. */
 function holdFx(c: Combat, f: CombatField) {
@@ -238,7 +245,7 @@ function holdFx(c: Combat, f: CombatField) {
 /** The mana-refill multiplier for a keeper of `side` standing at `at`: 0 inside a live drainsRegen cloud cast by ANOTHER side (PvP),
  *  1 otherwise. The caster's own side (caster + party, one side id) is never drained. Pure; a host multiplies its manaTick flow by it. */
 export function regenMultAt(fields: readonly CombatField[] | undefined, at: { x: number; z: number }, side: string, now: number): number {
-  for (const f of fields ?? []) if (f.drainsRegen && f.until > now && (f.side ?? 'me') !== side && Math.hypot(at.x - f.x, at.z - f.z) <= f.r) return 0
+  for (const f of fields ?? []) if (f.drainsRegen && f.until > now && (f.side ?? 'me') !== side && inFieldAt(f, at.x, at.z)) return 0
   return 1
 }
 /** Only a ring or block has an inside (a ring's radius / a block's side). */
@@ -257,14 +264,14 @@ export function stepFields(c: Combat, T: Terrain, feet: { x: number; z: number }
   if (!fs?.length) return
   const now = c.clock ?? 0
   for (const f of fs) {
-    if (f.stopsShots) c.spits = c.spits.filter(s => Math.hypot(s.x - f.x, s.z - f.z) > f.r)
+    if (f.stopsShots) c.spits = c.spits.filter(s => !inFieldAt(f, s.x, s.z))   // M428 s2: a line wall eats what crosses ITS footprint
     if (f.fx?.length && f.until > now) holdFx(c, f)   // M407 s3: held every frame, so walking out ends it at once
     if (now < f.nextTick) continue
     f.nextTick += FIELD_TICK_MS / 1000
     if (f.nextTick < now) f.nextTick = now + FIELD_TICK_MS / 1000   // a stalled tab does not burst-apply
-    if (f.hps > 0 && Math.hypot(feet.x - f.x, feet.z - f.z) <= f.r) c.keeper.hp = Math.min(c.keeper.maxHp, c.keeper.hp + f.hps)
+    if (f.hps > 0 && inFieldAt(f, feet.x, feet.z)) c.keeper.hp = Math.min(c.keeper.maxHp, c.keeper.hp + f.hps)
     for (const h of c.hollows) {
-      if (h.hp <= 0 || Math.hypot(h.x - f.x, h.z - f.z) > f.r + 0.5) continue
+      if (h.hp <= 0 || !inFieldAt(f, h.x, h.z, 0.5)) continue
       if (f.cage) layStatuses(h, ['rooted'], FIELD_TICK_MS / 1000 + 0.3)
       if (f.dps > 0) damage(c, T, h, f.dps)
     }

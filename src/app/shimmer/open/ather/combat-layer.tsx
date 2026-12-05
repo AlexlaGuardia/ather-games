@@ -451,6 +451,7 @@ const CAST_COLOUR: Record<string, string> = { terrain: '#b8b8c0', field: '#ffd9a
 /** The placed fields (combat-casts.ts › stepFields): a faint disc and a ring on the ground for as long as each lasts. */
 function FieldDiscs({ c }: { c: React.MutableRefObject<Combat> }) {
   const discs = useRef<(THREE.Mesh | null)[]>([]), rings = useRef<(THREE.Mesh | null)[]>([]), domes = useRef<(THREE.Mesh | null)[]>([])
+  const strips = useRef<(THREE.Mesh | null)[]>([])   // M428 s2: a LINE wall's footprint on the ground (in place of the disc + ring)
   const scene = useThree(s => s.scene)
   // M407 s4: the held dome (Grey Arena) also plays the move's SAVED dome shape (move-fx.json keeper:grey-arena, tuned in the Move
   // Workbench) on the scene's shape layer: at the field, at the field's own radius (= move-fx moveArea, the hold), for as long as
@@ -462,7 +463,7 @@ function FieldDiscs({ c }: { c: React.MutableRefObject<Combat> }) {
     const fs = c.current.fields ?? [], now = c.current.clock ?? 0
     for (const f of fs) if (f.wall && f.id > pinned.current) {   // M428 LASTING WALL: the cast's held look moves onto the wall and lives on its clock
       pinned.current = f.id
-      pinHeld(f.moveId, f.x, f.y + 0.1, f.z, () => (c.current.fields ?? []).includes(f) ? f.until - (c.current.clock ?? 0) : 0)
+      pinHeld(f.moveId, f.x, f.y + 0.1, f.z, () => (c.current.fields ?? []).includes(f) ? f.until - (c.current.clock ?? 0) : 0, f.line)
     }
     let hf: (typeof fs)[number] | undefined
     for (const f of fs) if (f.dome) hf = f
@@ -479,12 +480,18 @@ function FieldDiscs({ c }: { c: React.MutableRefObject<Combat> }) {
     if (held.current && hf) held.current.s.opacity = held.current.base * Math.min(1, Math.max(0, (hf.until - now) / 0.8))
     for (let i = 0; i < 4; i++) {
       const f = fs[fs.length - 1 - i], d = discs.current[i], r = rings.current[i]
-      if (d) d.visible = !!f
-      if (r) r.visible = !!f
-      const dm = domes.current[i]
+      if (d) d.visible = !!f && !f.line
+      if (r) r.visible = !!f && !f.line
+      const dm = domes.current[i], st = strips.current[i]
       if (dm) dm.visible = !!f?.dome
+      if (st) st.visible = !!f?.line
       if (!f) continue
       const fade = Math.min(1, (f.until - now) / 0.8), pulse = 0.85 + 0.15 * Math.sin(now * 4)
+      if (st && f.line) {   // M428 s2: the strip lies along the line's axis (plane x = the axis after rotation-x -90 and rotation-z -ang)
+        st.position.set(f.x, f.y + 0.07, f.z); st.rotation.set(-Math.PI / 2, 0, -f.line.ang); st.scale.set(f.line.len, f.line.w, 1)
+        const mat = st.material as THREE.MeshBasicMaterial; mat.color.set(f.colour); mat.opacity = 0.32 * fade * pulse
+        continue
+      }
       if (dm && f.dome) {   // M407 s3 GREY ARENA: a grey translucent dome over the ring, as wide as the cloud (no pulse: it stands)
         dm.position.set(f.x, f.y, f.z); dm.scale.set(f.r, f.r * 0.7, f.r)
         ;(dm.material as THREE.MeshBasicMaterial).opacity = 0.22 * fade
@@ -510,6 +517,7 @@ function FieldDiscs({ c }: { c: React.MutableRefObject<Combat> }) {
         <group key={i}>
           <mesh ref={el => { discs.current[i] = el }} rotation-x={-Math.PI / 2} visible={false}><circleGeometry args={[1, 32]} /><meshBasicMaterial transparent depthWrite={false} side={THREE.DoubleSide} /></mesh>
           <mesh ref={el => { rings.current[i] = el }} rotation-x={-Math.PI / 2} visible={false}><ringGeometry args={[0.92, 1, 40]} /><meshBasicMaterial transparent depthWrite={false} side={THREE.DoubleSide} /></mesh>
+          <mesh ref={el => { strips.current[i] = el }} visible={false}><planeGeometry args={[1, 1]} /><meshBasicMaterial transparent depthWrite={false} side={THREE.DoubleSide} /></mesh>
           <mesh ref={el => { domes.current[i] = el }} visible={false}><sphereGeometry args={[1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshBasicMaterial color="#a9a9b2" transparent depthWrite={false} side={THREE.DoubleSide} /></mesh>
         </group>
       ))}

@@ -16,7 +16,9 @@ import { EYE_STAND } from '../../../open/shared/locomotion'
 import { FxPool } from '../../../open/shared/fx-pool'
 import { FX_PARAMS, FX_PRESETS, FX_CAP, parsePreset, type FxPreset } from '../../../open/shared/fx-pool-core'
 import { baseKeyOf, cleanEntry, copySettings, defaultEntry, moveArea, shapeRadius, MOVE_SHARED, MOVE_STATUS, variantKeyFor, type MoveFxEntry, type MoveStatus,
-  AREA_SECS, MOVE_TARGETING, areaSecsOf, atFor, clipLength, codeAreaSecs, isPlacedKeeper, previewSchedule, targetingFor, targetingOf, type MoveTargeting } from '../../../open/shared/move-fx'
+  AREA_SECS, MOVE_TARGETING, areaSecsOf, atFor, clipLength, codeAreaSecs, isPlacedKeeper, previewSchedule, targetingFor, targetingOf, type MoveTargeting,
+  WALL_SHAPES, LINE_LEN, LINE_WIDTH, codeWallShape, lineOf, lineLenOf, lineWidthOf, wallShapeOf, type WallShape } from '../../../open/shared/move-fx'
+import { lineAngleAcross, wallLineScale, wallLineSpots } from '../../../open/shared/wall-line'   // M428 s2: a LINE wall's preview
 import { cleanShape, inDome, shapeKindsFor, SHAPE_DEFAULTS, SHAPE_PARAMS, type MoveShape, type ShapeKind } from '../../../open/shared/move-shape-core'
 import { ShapeLayer } from '../../../open/shared/move-shape'
 import { flashAt, HIT_FEEL, MOVE_HIT_PARAMS, shakeAt, StopClocks, type HitFeel } from '../../../open/shared/hit-feel'
@@ -68,7 +70,11 @@ function Stage({ target: tRef }: { target?: React.MutableRefObject<THREE.Mesh | 
 
 /** fires + pins the move's burst; reads the cost (live particles, draw calls over both panels) */
 /** M426: what the top section picked (targeting + the clip it plays over), read by the drivers each frame */
-export interface BenchPlan { targeting: MoveTargeting; secs: number; clip: number }
+export interface BenchPlan { targeting: MoveTargeting; secs: number; clip: number
+  /** M428 s2: a LOCATION move whose wall is a LINE: { len, w }, laid across the caster's facing at the ground spot; null = a disc */
+  line?: { len: number; w: number } | null }
+/** M428 s2: the bench caster faces +Z, so a line wall lies across it (along x) at the ground spot, as runCast lays it in the game */
+const BENCH_LINE_ANG = lineAngleAcross(0, 1)
 const lerp3 = (a: readonly number[], b: readonly number[], k: number) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
 /** M426: where each preview burst stands: a LOCATION on the ground at the target spot, SELF round the caster's chest, a PROJECTILE
  *  k of the way from the casting hand to the target dummy */
@@ -87,6 +93,12 @@ function FxDriver({ entry, plan, clock, loop, low, gen, cost }: {
   }, [pool, scene])
   useEffect(() => { gl.info.autoReset = false; return () => { gl.info.autoReset = true; delete (window as W).__fxNow } }, [gl])
   const fired = useRef({ ids: [] as number[], gen: -1, cycle: -1, pool: null as FxPool | null }), cycle = useRef(0), frame = useRef(0)
+  // M428 s2: the line wall's footprint on the bench floor (a flat strip along the line), shown while a LINE location move plays
+  const strip = useMemo(() => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ff9a50', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }))
+    m.rotation.set(-Math.PI / 2, 0, -BENCH_LINE_ANG); m.position.set(GROUND_SPOT[0], 0.03, GROUND_SPOT[2]); m.visible = false; return m
+  }, [])
+  useEffect(() => { scene.add(strip); return () => { scene.remove(strip); strip.geometry.dispose(); (strip.material as THREE.Material).dispose() } }, [scene, strip])
   useFrame((_, dt) => {
     const c = clock.current, e = entry.current, w = window as W, pl = plan.current, len = pl.clip
     if (c.playing) {
@@ -99,13 +111,20 @@ function FxDriver({ entry, plan, clock, loop, low, gen, cost }: {
       for (const id of f.ids) pool.kill(id)
       // M426: the whole clip's bursts, each born at its own clip second (the pool's clock is pinned, so a scrub replays it exactly)
       const sched = previewSchedule(pl.targeting, len, e.fx.life[1])
-      f.ids = sched.map(s => {
+      const L = pl.targeting === 'location' && pl.line ? { ang: BENCH_LINE_ANG, ...pl.line } : null
+      const spots = L ? wallLineSpots(GROUND_SPOT[0], GROUND_SPOT[2], L) : null
+      f.ids = sched.flatMap(s => {
         w.__fxNow = EPOCH + s.t
-        const p = emitPos(s.at, s.k)
-        return pool.emit(e.fx, { x: p[0], y: p[1], z: p[2], scale: e.scale, density: (low ? LOW_DENSITY : 1) * s.density })
+        const p = emitPos(s.at, s.k), d = (low ? LOW_DENSITY : 1) * s.density
+        // M428 s2: a LINE wall lays the look end to end along the line, each burst fitted to its width (as move-fx-view does in the game)
+        if (spots && L && s.at === 'ground') { const sc = wallLineScale(e.fx.spread[1], e.fx.floor, e.scale, L.w)
+          return spots.map(q => pool.emit(e.fx, { x: q.x, y: p[1], z: q.z, scale: sc, sizeScale: e.scale * 0.08, density: d * Math.min(1, 4 / spots.length + 0.25) })) }
+        return [pool.emit(e.fx, { x: p[0], y: p[1], z: p[2], scale: e.scale, density: d })]
       })
+      strip.visible = !!L; if (L) strip.scale.set(L.len, L.w, 1)
       const a = sched[0], z = sched[sched.length - 1]
-      w.__moveBench = { ...w.__moveBench, plan: { targeting: pl.targeting, secs: pl.secs, clip: len, emits: sched.length, first: a && emitPos(a.at, a.k), last: z && emitPos(z.at, z.k), lastT: z?.t ?? 0 } }
+      w.__moveBench = { ...w.__moveBench, plan: { targeting: pl.targeting, secs: pl.secs, clip: len, emits: sched.length, first: a && emitPos(a.at, a.k), last: z && emitPos(z.at, z.k), lastT: z?.t ?? 0,
+        line: L ? { ...L, spots: spots!.length, ends: [spots![0], spots![spots!.length - 1]] } : null } }
       f.gen = gen.current; f.cycle = cycle.current; f.pool = pool
     }
     w.__fxNow = EPOCH + c.t
@@ -267,6 +286,31 @@ function ShapeKnobs({ d, set, area, moveKey }: { d: MoveFxEntry; set: (d: MoveFx
 }
 
 const TARGET_LABEL: Record<MoveTargeting, string> = { location: 'Location', projectile: 'Projectile', self: 'Self' }
+const SHAPE_LABEL: Record<WallShape, string> = { disc: 'Disc', line: 'Line' }
+/** M428 s2 (Alex 12-05: "Firewall is a LINE"): a LOCATION move's wall SHAPE: a Disc, or a Line across the caster's aim with its
+ *  Length and Width. Saved on the move (wallShape, lineLen, lineWidth); unsaved = the move's own (cast.ts `line`, areaSize long). */
+function WallShapeKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveFxEntry; set: (d: MoveFxEntry) => void }) {
+  const shape = wallShapeOf(moveKey, draft), own = codeWallShape(moveKey), len = lineLenOf(moveKey, draft), wid = lineWidthOf(draft)
+  const lab: React.CSSProperties = { fontSize: 11, color: '#e8b04a', display: 'flex', gap: 6, alignItems: 'center' }
+  return (
+    <div data-wall-shape={shape} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+        <span style={{ fontSize: 11, color: '#e8b04a', marginRight: 2 }}>Shape</span>
+        {WALL_SHAPES.map(k => <button key={k} data-shape-pick={k} data-on={k === shape ? 1 : 0} onClick={() => set({ ...draft, wallShape: k })}
+          style={{ ...chip, background: k === shape ? '#3a3156' : '#211f2b', borderColor: k === shape ? '#a08ae0' : '#38344a', fontWeight: k === shape ? 600 : 400 }}>
+          {SHAPE_LABEL[k]}{k === own ? ' ·' : ''}</button>)}
+      </div>
+      {shape === 'line' && <>
+        <label style={lab}>Length
+          <input data-knob="lineLen" type="range" min={LINE_LEN.min} max={LINE_LEN.max} step={LINE_LEN.step} value={len} onChange={e => set({ ...draft, wallShape: 'line', lineLen: Number(e.target.value) })} />
+          <b style={{ color: '#ddd6ea', fontVariantNumeric: 'tabular-nums', minWidth: 34 }}>{len} m</b></label>
+        <label style={lab}>Width
+          <input data-knob="lineWidth" type="range" min={LINE_WIDTH.min} max={LINE_WIDTH.max} step={LINE_WIDTH.step} value={wid} onChange={e => set({ ...draft, wallShape: 'line', lineWidth: Number(e.target.value) })} />
+          <b style={{ color: '#ddd6ea', fontVariantNumeric: 'tabular-nums', minWidth: 34 }}>{wid} m</b></label>
+      </>}
+    </div>
+  )
+}
 const TARGET_HINT: Record<MoveTargeting, string> = { location: 'placed on the ground at a spot', projectile: 'travels from caster to target', self: 'on and around the caster' }
 /** M426 (Alex 12-04: "SELECTING what I'm fine-tuning is missing"): the TOP of the bench. Pick the move's particle FAMILY and its
  *  TARGETING first (that sets where the preview spawns and how it travels), then the DURATION a location / self effect stays;
@@ -292,6 +336,7 @@ function MoveSetup({ moveKey, draft, set, targeting, secs, tag }: { moveKey: str
           <input data-knob="areaSecs" type="range" min={AREA_SECS.min} max={AREA_SECS.max} step={AREA_SECS.step} value={secs} onChange={e => set({ ...draft, areaSecs: Number(e.target.value) })} />
           <b style={{ color: '#ddd6ea', fontVariantNumeric: 'tabular-nums', minWidth: 34 }}>{secs} s</b>
           {draft.areaSecs !== undefined && <button data-act="duration-reset" style={{ ...chip, padding: '1px 6px', fontSize: 10 }} onClick={() => { const n = { ...draft }; delete n.areaSecs; set(n) }}>reset</button>}</label>}
+      {targeting === 'location' && <WallShapeKnobs moveKey={moveKey} draft={draft} set={set} />}
       <span data-setup-note data-game-reads={live ? 1 : 0} style={{ fontSize: 10, color: '#8d86a0', flex: '1 1 220px' }}>
         {TARGET_HINT[targeting]} · move&apos;s own: {TARGET_LABEL[own]}{placed ? ` · game default ${code} s` : ''}
         {targeting === 'projectile' ? '' : live ? ' · the game uses this duration' : ' · preview only: the game does not place this move'}</span>
@@ -320,7 +365,7 @@ export default function MoveBench() {
   const tag = moves.find(m => m.key === baseKeyOf(sel))?.tag ?? ''
   const targeting = targetingOf(sel, draft, tag), secs = areaSecsOf(sel, draft), clip = clipLength(targeting, draft, secs)
   const plan = useRef<BenchPlan>({ targeting, secs, clip })
-  plan.current = { targeting, secs, clip }
+  plan.current = { targeting, secs, clip, line: targeting === 'location' ? lineOf(sel, draft) : null }
   const clock = useRef<AnimClock>({ t: 0, playing: true, rate: 1 })
   const cost = useRef({ live: 0, calls: 0, tris: 0 })
   const fp = useRef<FpEye>({ pos: [0, EYE_STAND, 0], pitch: 0.12 })

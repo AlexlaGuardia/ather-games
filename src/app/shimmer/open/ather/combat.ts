@@ -222,6 +222,9 @@ export interface CombatField {
   /** M428 LASTING WALL (a bench-saved location status cast, Firewall): `wall` marks it; `fxSecs` = how long its held statuses outlast
    *  the last frame a body stood inside (the move's splashSecs; absent = HOLD_S, the Grey Arena's leave-and-it-lapses). */
   wall?: boolean; fxSecs?: number
+  /** M428 s2: a LINE wall (Firewall): its axis angle on the ground, length and width (shared/wall-line.ts WallLine). Absent = a disc
+   *  of radius `r`; present = `r` is half its length (a bounding radius) and the footprint is the line's (combat-casts inFieldAt). */
+  line?: { ang: number; len: number; w: number }
 }
 /** A raised terrain piece (terrain casts): grid cells (1 m, the engine's rounding), each `base` to `base + rise` m tall, until `until`. The numbers are castForMove's. */
 export interface CombatPiece {

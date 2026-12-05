@@ -7,12 +7,15 @@
 // OUTSIDE is walked into the wall (its x/z set to the wall's centre, as if it walked in) and is slowed within a beat, while the
 // farthest Hollow (never near) is not; after the Duration the field is gone, the look has stopped. 0 page errors.
 // Before M428 Firewall laid its statuses ONCE at the cast and left no field: 3 / 5 / 6 fail.
+// M428 s2 (Alex 12-05, FIREWALL IS A LINE): the keeper faces NORTH (-z) and casts: the wall is an EAST-WEST line (field.line, its axis
+// along x) at the aim point; at t = 5 s a Hollow put on its MIDDLE is slowed, one 3 m past an END is not, one 3 m off its FACE is not
+// (a 4.5 m disc would hold it); a spit on the line stops, one 3 m off its face flies on. Before s2 (a 4.5 m disc): 3c / 6c / 6d / 6e fail.
 // Runs on the EliteDesk (the Wilds never render in the box browser): tools/edesk-check.sh scripts/m428-lasting-wall-check.mts
 //   npx tsx scripts/m428-lasting-wall-check.mts [--url https://ather.games] [--out docs/looks/m428-2026-12-04]
 import { mkdirSync } from 'node:fs'
 import puppeteer, { type Page } from 'puppeteer-core'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m428-2026-12-04')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m428-s2-2026-12-05')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -80,18 +83,22 @@ try {
         const dx = h.x - e.x, dz = h.z - e.z, dy = h.y - e.y; A.look(Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz))) }, tgt.id)
       await sleep(400)
     }
+    // M428 s2: face NORTH (-z), looking down at the ground a few metres ahead (yaw 0 = -z: A.look(atan2(-dx, -dz), pitch))
+    for (let k = 0; k < 3; k++) { await p.evaluate(() => (window as any).__ather.look(0, -0.3)); await sleep(300) }
     const mana0 = await p.evaluate(() => (window as any).__ather.mana())
     await p.keyboard.press('KeyQ')
     const wallUp = await poll(() => p.evaluate(() => ((window as any).__ather.combat().fields ?? []).some((f: any) => f.moveId === 'firewall' && f.wall)), 4000)
     const mana1 = await p.evaluate(() => (window as any).__ather.mana())
     const read = () => p.evaluate(() => { const C = (window as any).__ather.combat(), f = (C.fields ?? []).find((x: any) => x.moveId === 'firewall'), H = (window as any).__moveFx?.held
-      return { clock: C.clock as number, f: f ? { x: f.x, z: f.z, r: f.r, left: f.until - C.clock, wall: !!f.wall, shots: f.stopsShots, dps: f.dps } : null,
+      return { clock: C.clock as number, f: f ? { x: f.x, z: f.z, r: f.r, left: f.until - C.clock, wall: !!f.wall, shots: f.stopsShots, dps: f.dps, line: f.line ?? null } : null,
         held: H ? { live: H.live, x: H.x, z: H.z, secs: H.secs, emits: H.emits } : null,
         hs: (C.hollows as any[]).filter(h => h.hp > 0).map(h => ({ id: h.id, d: f ? Math.hypot(h.x - f.x, h.z - f.z) : 99, slowed: (h.fx?.slowed ?? 0) > 0 })) } })
     const r0 = await read()
     console.log(`   wall ${JSON.stringify(r0.f)} held ${JSON.stringify(r0.held)} (mana ${Number(mana0).toFixed(0)} -> ${Number(mana1).toFixed(0)})`)
     ok(wallUp && !!r0.f && r0.f.wall && r0.f.shots && r0.f.dps === 0, `3. Q cast Firewall: a wall stands (eats shots, no damage)`)
     const SECS = r0.f ? r0.f.left : 0
+    const LN = r0.f?.line as { ang: number; len: number; w: number } | null | undefined
+    ok(!!LN && Math.abs(Math.cos(LN.ang)) > 0.98 && LN.len > LN.w * 2, `3c. cast facing north: an EAST-WEST line (${JSON.stringify(LN)})`)
     ok(!!r0.held && r0.held.live && !!r0.f && Math.hypot(r0.held.x - r0.f.x, r0.held.z - r0.f.z) < 1.5, `3. the look holds at the wall (${r0.held && r0.f ? Math.hypot(r0.held.x - r0.f.x, r0.held.z - r0.f.z).toFixed(2) : '-'} m off)`)
     await p.screenshot({ path: `${out}/a-wall-cast.png` })
     // walk the keeper away a few metres: the wall (and its look) stays put
@@ -120,6 +127,29 @@ try {
       const far = stay && now.hs.find(h => h.id === stay.id)
       ok(!!far && !far.slowed && far.d > (now.f?.r ?? 0) + 1.5, `6. a Hollow outside is not (${JSON.stringify(far)})`)
       await p.screenshot({ path: `${out}/b-wall-t5-walked-in.png` })
+      // M428 s2: one 3 m past an END and one 3 m off the FACE (both outside a line, both inside a 4.5 m disc's +0.5 for the face one)
+      const L2 = now.f?.line as { ang: number; len: number; w: number } | null | undefined
+      const spare = pick.filter(h => h.id !== walker.id && h.id !== stay?.id)
+      const ux = L2 ? Math.cos(L2.ang) : 1, uz = L2 ? Math.sin(L2.ang) : 0, half = L2 ? L2.len / 2 : (now.f?.r ?? 4.5)
+      const endAt = { x: now.f!.x + ux * (half + 3), z: now.f!.z + uz * (half + 3) }, faceAt = { x: now.f!.x + uz * 3, z: now.f!.z - ux * 3 }
+      const endH = spare[0] ?? stay, faceH = spare[1] ?? (spare[0] ? stay : null)
+      ok(!!endH && !!faceH, `6c. two more unslowed Hollows to place (${spare.length} spare)`)
+      if (endH && faceH) {
+        await p.evaluate((a: number, ax: number, az: number, b: number, bx: number, bz: number) => { const hs = (window as any).__ather.combat().hollows as any[]
+          for (const [id, x, z] of [[a, ax, az], [b, bx, bz]]) { const h = hs.find(o => o.id === id); if (h) { h.x = x; h.z = z; h.fx = { ...(h.fx ?? {}), slowed: 0 } } } }, endH.id, endAt.x, endAt.z, faceH.id, faceAt.x, faceAt.z)
+        await sleep(350); await nudge(p)
+        const st2 = await p.evaluate((a: number, b: number) => { const hs = (window as any).__ather.combat().hollows as any[]
+          const g = (id: number) => { const h = hs.find(o => o.id === id); return h ? { x: +h.x.toFixed(2), z: +h.z.toFixed(2), slowed: (h.fx?.slowed ?? 0) > 0 } : null }; return { end: g(a), face: g(b) } }, endH.id, faceH.id)
+        ok(!!st2.end && !st2.end.slowed, `6d. a Hollow 3 m past the line's END is not slowed (${JSON.stringify(st2.end)})`)
+        ok(!!st2.face && !st2.face.slowed, `6e. a Hollow 3 m off its FACE is not slowed (${JSON.stringify(st2.face)})`)
+      }
+      // shots: a spit on the line is eaten, one 3 m off its face flies on (read within a beat, before it falls to the ground)
+      const shotsRes = await p.evaluate((ax: number, az: number, bx: number, bz: number) => {
+        const C = (window as any).__ather.combat(), y = C.hollows[0]?.y ?? 0
+        C.spits.push({ x: ax, y: y + 1.2, z: az, vx: 0, vy: 0, vz: 0, life: 3, dmg: 0, m428: 'on' }, { x: bx, y: y + 1.2, z: bz, vx: 0, vy: 0, vz: 0, life: 3, dmg: 0, m428: 'off' })
+        return new Promise<string[]>(res => setTimeout(() => res((C.spits as any[]).filter(s => s.m428).map(s => s.m428)), 250)) },
+        now.f!.x + ux * 1.5, now.f!.z + uz * 1.5, faceAt.x, faceAt.z)
+      ok(!shotsRes.includes('on') && shotsRes.includes('off'), `6f. a spit crossing the line stops, one off its face flies on (left: ${JSON.stringify(shotsRes)})`)
     }
     const gone = await poll(async () => { await nudge(p); return p.evaluate(() => !((window as any).__ather.combat().fields ?? []).some((f: any) => f.moveId === 'firewall')) }, 240000)
     const c1 = await p.evaluate(() => (window as any).__ather.combat().clock)
