@@ -1,4 +1,4 @@
-// BETA M128 s1: WEEKLY SETTLEMENT INFECTIONS, the engine, on prod at 390x844.
+// BETA M128 s1: WEEKLY SETTLEMENT INFECTIONS, the engine, on prod at 1280x800 (v2 Wilds map since M396).
 // SETUP (stated): fresh browser profiles, no account; every non-GET fetch + beacon stubbed, so no real save is read or written.
 // The hook (owner + ?infect=1): __infect.pass(ms) = days pass in the open world, .play(ms) = time played. An infection STARTS
 // through the game's own tick (one known settlement), never by a forced write.
@@ -23,7 +23,9 @@ const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); retu
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m128-infection'); mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /^OWNER_KEY=(.+)$/m.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
 if (!KEY) { console.error('no OWNER_KEY'); process.exit(2) }
-const net = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network
+// The map the page loads by default: the v2 Wilds (M396; ?wilds1=1 = the old map). Ids s1-0..s1-10 keep their names on both maps, at
+// new spots, so the spots come from the v2 bake; step 0 asserts the page's own __atherNet agrees, so a re-bake can't leave this check stale.
+const net = JSON.parse(readFileSync('public/open/ather2/network-s1.json', 'utf8')) as Network
 const A = net.settlements.find(s => s.id === 's1-9')!, B = net.settlements.find(s => s.id === 's1-5')!
 const SAVE = 'ather.infection.v1', sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
@@ -80,6 +82,10 @@ try {
   const o = await open(true, {}), { p, G, I } = o
   await o.boot()
   ok(await poll(async () => Array.isArray(await I('known')), 30000), '0. the engine is on'); if (!Array.isArray(await I('known'))) throw new Error('no engine on this build')
+  await poll(() => p.evaluate(() => !!(window as any).__atherNet?.()), 30000)
+  const live = (await p.evaluate(() => (window as any).__atherNet?.()?.settlements?.map((s: any) => ({ id: s.id, name: s.name, x: s.x, z: s.z })) ?? null)) as { id: string; name: string; x: number; z: number }[] | null
+  const same = (s: Settlement) => { const l = live?.find(m => m.id === s.id); return !!l && l.name === s.name && Math.hypot(l.x - s.x, l.z - s.z) < 1 }
+  ok(same(A) && same(B), `0. the page's map is the v2 bake (${A.id} ${A.name} ${A.x},${A.z}; ${B.id} ${B.name} ${B.x},${B.z}; page: ${JSON.stringify(live?.filter(m => m.id === A.id || m.id === B.id))})`); if (!same(A) || !same(B)) throw new Error('the page map is not the one this check reads')
   await sleep(11000)
   ok((await I('known')).length === 0 && (await o.raw()) === null, '1. nothing discovered: no clock, no save written')
   // ── 2 · discovered ──
