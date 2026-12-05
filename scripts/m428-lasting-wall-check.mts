@@ -115,11 +115,16 @@ try {
     console.log(`   t=5: ${JSON.stringify({ f: mid.f, held: mid.held })}`)
     ok(!!mid.f && mid.f.left > 0, `5. still standing at t = 5 s (left ${mid.f?.left.toFixed(1)} s of ${SECS.toFixed(1)})`)
     ok(!!mid.held && !!spot0 && Math.hypot(mid.held.x - spot0.x, mid.held.z - spot0.z) < 0.01 && Math.abs(mid.held.secs - SECS) < 1.5, `5. the look is anchored at the cast spot and runs the wall's Duration (${mid.held?.secs} s)`)
-    const pick = mid.f ? mid.hs.filter(h => h.d > mid.f!.r + 1.5 && !h.slowed).sort((a, b) => a.d - b.d) : []
-    const walker = pick[0], stay = pick.length > 1 ? pick[pick.length - 1] : null
-    ok(!!walker, `5. an unslowed Hollow outside to walk in (${pick.length} outside)`)
+    // s2: Hollows chase the keeper across the wall, so any may be slowed by t = 5: each one placed is cleared first (slowed 0) and the
+    // one that "stays out" is put 15 m off the wall's far face, so every read below is about where it now stands
+    const pick = mid.f ? [...mid.hs].sort((a, b) => b.d - a.d) : []
+    const walker = pick[0], stay = pick.length > 1 ? pick[1] : null
+    ok(!!walker, `5. a Hollow to walk in (${pick.length} alive)`)
     if (walker && mid.f) {
-      await p.evaluate((id: number, x: number, z: number) => { const h = ((window as any).__ather.combat().hollows as any[]).find(o => o.id === id); if (h) { h.x = x; h.z = z } }, walker.id, mid.f.x, mid.f.z)
+      const L1 = mid.f.line as { ang: number } | null, fx = L1 ? Math.sin(L1.ang) : 0, fz = L1 ? -Math.cos(L1.ang) : -1
+      await p.evaluate((id: number, x: number, z: number, sid: number, sx: number, sz: number) => { const hs = (window as any).__ather.combat().hollows as any[]
+        for (const [i, a, b] of [[id, x, z], [sid, sx, sz]]) { const h = hs.find(o => o.id === i); if (h) { h.x = a; h.z = b; h.fx = { ...(h.fx ?? {}), slowed: 0 } } } },
+        walker.id, mid.f.x, mid.f.z, stay?.id ?? -1, mid.f.x - fx * 15, mid.f.z - fz * 15)
       await sleep(600); await nudge(p)
       const got = await poll(() => p.evaluate((id: number) => { const h = ((window as any).__ather.combat().hollows as any[]).find(o => o.id === id); return (h?.fx?.slowed ?? 0) > 0 }, walker.id), 5000)
       const now = await read()
