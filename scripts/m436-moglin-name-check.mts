@@ -71,12 +71,12 @@ const roster = () => p.evaluate(() => {
 })
 const bubble = () => p.evaluate(() => document.querySelector('[data-talk-bubble]')?.firstElementChild?.textContent ?? '')
 /** into the Wilds at the settlement, 2 m off its nearest Moglin facing it, E: returns the hello + the visit as the hook saw it */
-const talk = async (leg: string) => {
+const talk = async (leg: string, at?: string) => {   // at: aim at this Moglin's spot (else the one nearest the centre)
   await wildsAt(p, st.x, st.z, { tol: 6 })   // a staging point only (the tp below stands her by the Moglin); after a reload she can slide ~3 m off the plaza centre
   await sleep(6000)
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z), st.x, st.z); await sleep(4000)
   await p.mouse.click(200, 420); await sleep(800)   // as m108's Digger leg: focus the canvas before E
-  const s0 = nearestSpot(builtFolkSpots(st, folk, net.season), st.x, st.z)!, L = Math.hypot(st.x - s0.x, st.z - s0.z), ux = L > 0.1 ? (st.x - s0.x) / L : 0, uz = L > 0.1 ? (st.z - s0.z) / L : 1
+  const spots = builtFolkSpots(st, folk, net.season), s0 = (at && spots.find(q => q.id === at)) || nearestSpot(spots, st.x, st.z)!, L = Math.hypot(st.x - s0.x, st.z - s0.z), ux = L > 0.1 ? (st.x - s0.x) / L : 0, uz = L > 0.1 ? (st.z - s0.z) / L : 1
   await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look(y, -Math.atan2(1.1, 2)) }, s0.x + ux * 2, s0.z + uz * 2, Math.atan2(ux, uz)); await sleep(1500)
   { const t0 = Date.now(); for (; Date.now() - t0 < 20000; await sleep(250)) if (((await p.evaluate(() => (window as any).__stage?.pending?.() ?? 0)) as number) === 0) break }
   const hint = await poll(() => p.evaluate(() => document.body.innerText.includes('talk to the folk')), 15000)
@@ -138,7 +138,7 @@ await p.screenshot({ path: `${OUT}/3-return.png` })
 const dig = folk.find(f => f.profession === 'digger')!
 await p.evaluate((k: string, id: string) => { const key = Object.keys(localStorage).find(x => x.endsWith(k))!; const inv = JSON.parse(localStorage.getItem(key)!); const i = inv.slots.findIndex((x: unknown) => !x); inv.slots[i] = { id, n: 4 }; localStorage.setItem(key, JSON.stringify(inv)) }, INV_KEY, DIGGER_TRADE.want.id)
 await p.reload({ waitUntil: 'load', timeout: 240000 }); await ready()
-await talk('4 to the Digger')
+await talk('4 to the Digger', dig.id)   // straight at the Digger, as m108's toDigger: from the centre the Burrfolk stall can take the aim
 for (let k = 0; k < folk.length && (await talkName()) !== dig.name; k++) { if (!(await pick(ASK.others))) break; await sleep(800) }
 ok((await talkName()) === dig.name, `4. talking to the Digger ${dig.name}`)
 const t4 = await p.evaluate(() => Date.now())
