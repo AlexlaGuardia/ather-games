@@ -38,10 +38,14 @@ async function cdp(port) {
   const t = list.find(x => x.type === 'page')
   const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j })
   let id = 0; const wait = new Map()
-  ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id) } }
+  ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id) }
+    else if (/^Inspector\.(targetCrashed|detached)|^Runtime\.executionContextDestroyed/.test(d.method ?? '')) log(`CDP EVENT port ${port}: ${d.method} ${JSON.stringify(d.params ?? {})}`) }
+  // s5: a closed socket leaves every pending evaluate unsettled (node exits 13, 12-05 page run): say so and exit 4 instead
+  let closing = false
+  ws.onclose = e => { if (closing) return; log(`CDP SOCKET CLOSED port ${port} code ${e.code} pending ${wait.size} -- this run is NOT a reading`); process.exit(4) }
   const send = (method, params = {}) => new Promise(r => { const i = ++id; wait.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
   const ev = async (expr) => { const d = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); return d.result?.result?.value }
-  return { port, send, ev, close: () => ws.close() }
+  return { port, send, ev, close: () => { closing = true; ws.close() } }
 }
 const SEED = (code) => `(() => { if (location.protocol !== 'https:') return
   { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET' && /save|garden|owner/.test(String(u))) ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i) }
@@ -191,7 +195,7 @@ async function moments(ps, label, net) {
 
 const ps = [await cdp(PORTS[0]), ...await Promise.all(PORTS.slice(1).map(n => cdp(n).catch(() => null)))].filter(Boolean)
 log(`windows ${ps.length}, party ${CODE}`)
-for (const p of ps) { await p.send('Page.enable'); await p.send('Runtime.enable'); await p.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__name = (f) => f;' + GLHOOK + ';' + SEED(CODE) }) }
+for (const p of ps) { await p.send('Page.enable'); await p.send('Runtime.enable'); await p.send('Inspector.enable'); await p.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__name = (f) => f;' + GLHOOK + ';' + SEED(CODE) }) }
 const Q = m => m === 'v1' ? '&wilds1=1' : ''
 await mark(`${MAPS[0]} load`); await loadAll(ps, DRY ? (process.env.M257_DRY_Q ?? '') : Q(MAPS[0]))   // M257_DRY_Q='&wilds1=1' dry-runs the old Wilds
 const net = await ps[0].ev(`fetch('/open/ather2/network-s1.json').then(r => r.json())`)
