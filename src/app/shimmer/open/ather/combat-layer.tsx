@@ -11,7 +11,7 @@ import { savedMoveFx } from '../shared/move-fx'   // M407 s4: a held field's dom
 import { shapeLayerFor } from '../shared/move-shape'
 import { segmentHit } from './obstacles'   // M435 check hook
 import { setSolidWalls, noteKeeperAt, slabOfField, solidWalls, SLAB_SINK, type Slab } from '../shared/solid-wall'   // M435: a SOLID line wall stands as cover
-import { pinHeld, playWallLook } from '../shared/move-fx-view'   // M428: a lasting wall's look plays at the wall, for as long as it stands
+import { pinHeld, playWallLook, playBoltLook } from '../shared/move-fx-view'   // M428: a lasting wall's look plays at the wall, for as long as it stands
 import { WALL_KIND, encodeWall, decodeWall, wallKey, isOwnWall, lateSends } from '../shared/wall-sync'   // M428 s3: walls cross the Wilds socket
 import type { DomeShape } from '../shared/move-shape-core'
 import * as THREE from 'three'
@@ -30,7 +30,7 @@ import { noteHollowNear, SKIT } from '../shared/idle-skits'   // M126 s2
 import { newSpiritFight, setLiveFight, stepSpirits, healthOf, noteKeeper, FIGHT, type SpiritFight } from '../shared/spirit-fight'   // M127 s1
 import { liveSpirits, followIds } from './spirit-follow'
 import { setAimSource } from '../shared/party-ping'   // BETA M364 s1: Hollows are aim-ping targets
-import { runCast, stepFields, stepPieces, channelAim, type ChannelRun, type CastHit } from './combat-casts'
+import { runCast, stepBolts, stepFields, stepPieces, channelAim, type ChannelRun, type CastHit } from './combat-casts'
 import type { CastSpec } from '../../play3d/cast'
 import { touch } from '../shared/touch'
 import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion, thereAt, champRemote, allChamps, wakeBeside, dropChamp, champDims, barOf, type Champion } from './champion'
@@ -614,6 +614,27 @@ function ChannelBeam({ channel, T }: { channel: React.MutableRefObject<ChannelRu
   return <mesh ref={m} visible={false}><cylinderGeometry args={[0.05, 0.05, 1, 6, 1, true]} /><meshBasicMaterial color="#ff8c50" transparent opacity={0.8} depthWrite={false} /></mesh>
 }
 
+/** M442: the cast-bolt harness counts (scripts/m442-cast-bolts-check.mts reads them through __fight.bolts) */
+const BL = { launched: 0, log: [] as { move: string; hit: number; hops: number; at: number; x: number; y: number; z: number }[] }
+/** M442: each cast bolt in flight, drawn where the sim has it: a short glowing streak behind its head (its first metres start from
+ *  the casting hand, below the eye, and ease onto the true line: the hit line stays the aim) */
+const BOLTS_DRAWN = 8
+function CastBolts({ c }: { c: React.MutableRefObject<Combat> }) {
+  const ms = useRef<(THREE.Mesh | null)[]>([])
+  const v = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), d: new THREE.Vector3() }), [])
+  useFrame(() => {
+    const bs = c.current.bolts ?? []
+    for (let i = 0; i < BOLTS_DRAWN; i++) {
+      const m = ms.current[i], b = bs[i]; if (!m) continue
+      m.visible = !!b; if (!b) continue
+      const drop = 0.25 * Math.max(0, 1 - b.went / 4), len = Math.max(0.2, Math.min(1.6, b.went))
+      v.b.set(b.x, b.y - drop, b.z); v.d.set(b.dir.x, b.dir.y, b.dir.z); v.a.copy(v.b).addScaledVector(v.d, -len)
+      m.position.copy(v.a).lerp(v.b, 0.5); m.quaternion.setFromUnitVectors(v.up, v.d); m.scale.set(1, len, 1)
+    }
+  })
+  return <>{Array.from({ length: BOLTS_DRAWN }, (_, i) => <mesh key={i} ref={el => { ms.current[i] = el }} visible={false}><cylinderGeometry args={[0.07, 0.07, 1, 6, 1, true]} /><meshBasicMaterial color={CAST_COLOUR.projectile} transparent opacity={0.95} depthWrite={false} /></mesh>)}</>
+}
+
 function CastFlash({ fx }: { fx: React.MutableRefObject<LiveFx[]> }) {
   const rings = useRef<(THREE.Mesh | null)[]>([]), lines = useRef<(THREE.Mesh | null)[]>([])
   const v = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), q: new THREE.Quaternion() }), [])
@@ -809,6 +830,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       solidCut: (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => T.structures ? segmentHit(T.structures, ax, ay, az, bx, by, bz)?.t ?? null : null,
       hurt: (n: number) => { if (!navigator.webdriver) return; const k = c.current.keeper; if (k.hp > 0) k.hp = Math.max(1, k.hp - n) },   // M434 check hook (scripts/m434-mend-orbs-check.mts): automation only, a keeper below full to take Mend's orbs
       // M407 s3 check hook (scripts/m407-grey-arena-check.mts): what `dmg` costs this Hollow through the live hit path (applyNetHit: vulnerable x1.3)
+      bolts: () => ({ launched: BL.launched, live: (c.current.bolts ?? []).map(b => ({ id: b.id, move: b.moveId, speed: b.speed, reach: b.reach, went: +b.went.toFixed(2), x: +b.x.toFixed(2), y: +b.y.toFixed(2), z: +b.z.toFixed(2) })), log: [...BL.log], clock: c.current.clock ?? 0 }),   // M442 check hook: READ only
       hitTest: (id: number, dmg: number) => { const h = c.current.hollows.find(o => o.id === id); if (!h) return null; const b = h.hp; applyNetHit(c.current, id, dmg); return b - h.hp } }   // checks' hook: READ only (#1651: hp, others)
     // BETA M364 s1: a tap-ping (shared/party-ping.ts › aimPick) can land on a live Hollow: its body as an aim sphere, near the ray's start
     setAimSource('hollows', (x, z, r) => c.current.hollows.filter(h => h.hp > 0 && Math.hypot(h.x - x, h.z - z) <= r)
@@ -1193,11 +1215,23 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
         const hit = runCast(C, T, camera.position, aim, spec)
         { const n = openNet(), now = C.clock ?? 0   // M428 s3: a wall I just laid: tell everyone in this Wilds room
           if (n && n.zone === 'open:wilds') for (const f of C.fields ?? []) if (f.id >= id0 && isOwnWall(f, now)) { n.relay(WALL_KIND, encodeWall(f, now)); WS.sent++ } }
+        if (hit?.launched !== undefined) { BL.launched++; continue }   // M442: a bolt that only LEFT: it strikes (and says so) on arrival, below
         if (hit) fx.current.push({ ...hit, at: performance.now() / 1000, from: { x: camera.position.x + aim.x * 0.6, y: camera.position.y - 0.25, z: camera.position.z + aim.z * 0.6 }, colour: CAST_COLOUR[spec.archetype] ?? '#ffffff' })
         for (const t of hit?.to ?? []) fx.current.push({ kind: 'bolt', ...t, r: 0.4, hit: 0, at: performance.now() / 1000, from: { x: hit!.x, y: hit!.y, z: hit!.z }, colour: CAST_COLOUR[spec.archetype] ?? '#ffffff' })
         onCast?.(spec, hit)
       }
       casts.current = []
+    }
+    // M442 CAST BOLTS TRAVEL: fly the cast bolts; each strikes on ARRIVAL (combat-casts stepBolts). The saved bench look rides the bolt
+    // (move-fx-view playBoltLook: a trail where it IS, the full burst where it lands), the impact ring + chain hops show on arrival.
+    for (const b of C.bolts ?? []) playBoltLook(b.moveId, b.id, b.x, b.y, b.z, false)
+    for (const { spec, hit } of stepBolts(C, T, dt)) {
+      const now = performance.now() / 1000, col = CAST_COLOUR[spec.archetype] ?? '#ffffff', d = hit.dir ?? { x: 0, y: 0, z: 0 }
+      playBoltLook(spec.moveId, -1, hit.x, hit.y, hit.z, true)
+      fx.current.push({ ...hit, at: now, from: { x: hit.x - d.x * 1.2, y: hit.y - d.y * 1.2, z: hit.z - d.z * 1.2 }, colour: col })
+      for (const t of hit.to ?? []) fx.current.push({ kind: 'bolt', ...t, r: 0.4, hit: 0, at: now, from: { x: hit.x, y: hit.y, z: hit.z }, colour: col })
+      BL.log.push({ move: spec.moveId, hit: hit.hit, hops: hit.to?.length ?? 0, at: C.clock ?? 0, x: +hit.x.toFixed(2), y: +hit.y.toFixed(2), z: +hit.z.toFixed(2) }); if (BL.log.length > 20) BL.log.shift()
+      onCast?.(spec, hit)
     }
     if (eats?.current.length) {
       const k = C.keeper
@@ -1331,6 +1365,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       <Champ2Bodies c={c} world={goopWorld} heightAt={T.heightAt} />{/* M357 model s2; ooze: the pool lies on the slope */}
       {bubOn && MORE_SLOTS.map(k => <ChampionBody key={'cb' + k} c={c} slot={k} />)}{/* M348 s6 */}
       <CastFlash fx={fx} />
+      <CastBolts c={c} />
       <HitFeelLayer />{/* M291 */}
       <FieldDiscs c={c} />
       <DecoyPillar c={c} />

@@ -77,6 +77,9 @@ export interface MoveFxEntry {
   grappleReach?: number
   grapplePull?: number
   grappleLaunch?: number
+  /** BETA M442 (Alex 12-05, "make it so i can tune the speed of projectiles"): a keeper PROJECTILE move's bolt speed (m/s). The game
+   *  flies the bolt at this in place of cast.ts projSpeed (benchCastSpec `boltSpeed`); its REACH stays the move's own. Absent = the code's. */
+  boltSpeed?: number
 }
 /** M440: a keeper move whose bolt latches and reels its caster (cast.ts `grapple`: Tidal Arms) */
 export const isGrappleMove = (key: string): boolean => { const [side, id] = baseKeyOf(key).split(':'); return side === 'keeper' && !!castForMove(id ?? '').grapple }
@@ -113,6 +116,17 @@ export const lineHeightOf = (e: MoveFxEntry): number => e.lineHeight ?? LINE_HEI
 export const solidLineOf = (key: string, e: MoveFxEntry): { len: number; w: number; h: number } | null => {
   const l = e.lineSolid ? lineOf(key, e) : null
   return l ? { ...l, h: lineHeightOf(e) } : null
+}
+/** M442: a cast bolt's Speed bounds (m/s, the Move Workbench slider) */
+export const BOLT_SPEED = { min: 4, max: 160, step: 1 } as const
+/** M442: is this key a keeper PROJECTILE move (cast.ts archetype 'projectile')? Only those carry the Speed knob. */
+export function isBoltKeeper(key: string): boolean {
+  const [side, id] = baseKeyOf(key).split(':')
+  return side === 'keeper' && castForMove(id ?? '').archetype === 'projectile'
+}
+/** M442: the speed a saved entry's bolt flies at: its saved Speed, else the move's own projSpeed */
+export function boltSpeedOf(key: string, e: MoveFxEntry | null): number {
+  return e?.boltSpeed ?? castForMove(baseKeyOf(key).split(':')[1] ?? '').projSpeed
 }
 /** M441: a dash's distance / speed bounds (the Move Workbench sliders) */
 export const DASH_DIST = { min: 2, max: 20, step: 0.5 } as const
@@ -180,10 +194,11 @@ export const areaSecsOf = (key: string, e: MoveFxEntry): number => e.areaSecs ??
  *  arrival). A location / self clip re-fires every `step` s for its whole duration (`clip` = the duration), so the effect STAYS. */
 export interface PreviewEmit { t: number; at: 'ground' | 'caster' | 'path'; k: number; density: number }
 export const PREVIEW_MAX_EMITS = 60
-export function previewSchedule(t: MoveTargeting, clip: number, lifeMax: number): PreviewEmit[] {
+/** M442: `travel` (s) = the bolt's own flight time to the target (benchTravel: distance / its Speed); absent = projectileTravel(clip) */
+export function previewSchedule(t: MoveTargeting, clip: number, lifeMax: number, travelS?: number): PreviewEmit[] {
   const out: PreviewEmit[] = []
   if (t === 'projectile') {
-    const travel = projectileTravel(clip)
+    const travel = travelS !== undefined && travelS > 0 ? Math.min(clip, travelS) : projectileTravel(clip)
     for (let s = 0; s < travel - 1e-6 && out.length < PREVIEW_MAX_EMITS - 1; s += 0.05) out.push({ t: s, at: 'path', k: s / travel, density: 0.35 })
     out.push({ t: travel, at: 'path', k: 1, density: 1 })
     return out
@@ -192,6 +207,8 @@ export function previewSchedule(t: MoveTargeting, clip: number, lifeMax: number)
   for (let s = 0; s < clip - 1e-6 && out.length < PREVIEW_MAX_EMITS; s += step) out.push({ t: s, at: t === 'self' ? 'caster' : 'ground', k: 1, density: 1 })
   return out
 }
+/** M442: a keeper bolt's bench flight from the hand to the dummy `dist` m out, at its Speed (boltSpeedOf): what the game flies */
+export const benchTravel = (key: string, e: MoveFxEntry | null, dist: number): number | undefined => isBoltKeeper(key) ? dist / Math.max(1, boltSpeedOf(key, e)) : undefined
 /** how long a projectile preview takes from the hand to the target (s) */
 export const projectileTravel = (clip: number): number => Math.min(0.6, Math.max(0.1, clip * 0.4))
 /** the bench clip's length: a location / self effect's duration, else the move's own clip length */
@@ -205,9 +222,10 @@ export const clipLength = (t: MoveTargeting, e: MoveFxEntry, secs: number): numb
  *  absent = a disc. runCast lays the line across the caster's aim. */
 /** M435: a SOLID line (any placed keeper cast saved as a location Line with Solid on: Stonewall) comes back `wallSolid` = { len, w, h }:
  *  runCast stands it as solid cover for the saved Duration in place of the cast's own effect. */
-export function benchCastSpec<S extends { moveId: string; areaSecs: number }>(spec: S, saved: (k: string) => MoveFxEntry | null = savedMoveFx): S & { lasting?: boolean; wallLine?: { len: number; w: number }; wallSolid?: { len: number; w: number; h: number } } {
+export function benchCastSpec<S extends { moveId: string; areaSecs: number }>(spec: S, saved: (k: string) => MoveFxEntry | null = savedMoveFx): S & { boltSpeed?: number; lasting?: boolean; wallLine?: { len: number; w: number }; wallSolid?: { len: number; w: number; h: number } } {
   const key = `keeper:${spec.moveId}`, e = spec.moveId ? saved(key) : null
   // M441: a keeper DASH (Pressure Lance) runs its Workbench-saved distance / speed
+  if (e && e.boltSpeed !== undefined && isBoltKeeper(key)) return { ...spec, boltSpeed: e.boltSpeed }   // M442: a keeper bolt flies at its saved Speed
   if (e && isDashKeeper(key) && (e.dashDist !== undefined || e.dashSpeed !== undefined)) { const d = dashOf(key, e); return { ...spec, dashDist: d.dist, dashSpeed: d.speed } }
   if (!e || e.targeting !== 'location' || e.areaSecs === undefined || !isPlacedKeeper(key)) return spec
   const solid = solidLineOf(key, e)
@@ -288,6 +306,8 @@ export function cleanEntry(raw: unknown, key?: string): MoveFxEntry {
     if (gp !== undefined) out.grapplePull = gp
     if (gl !== undefined) out.grappleLaunch = gl
   }
+  // M442: a bolt's speed (in bounds, to its step), on a keeper projectile move only (or an unkeyed entry)
+  if (!key || isBoltKeeper(key)) { const bs = snap(r.boltSpeed, BOLT_SPEED); if (bs !== undefined) out.boltSpeed = bs }
   // M441: a dash's distance / speed (in bounds, to their step), kept on a keeper move only
   if (!key || baseKeyOf(key).startsWith('keeper:')) {
     const dd = snap(r.dashDist, DASH_DIST), ds = snap(r.dashSpeed, DASH_SPEED)
@@ -317,6 +337,7 @@ export function copySettings(from: MoveFxEntry, into: MoveFxEntry, intoKey?: str
   if (f.grappleLaunch === undefined) delete out.grappleLaunch
   if (f.dashDist === undefined) delete out.dashDist
   if (f.dashSpeed === undefined) delete out.dashSpeed
+  if (f.boltSpeed === undefined) delete out.boltSpeed
   return out
 }
 export function cleanMoves(raw: unknown): Record<string, MoveFxEntry> {

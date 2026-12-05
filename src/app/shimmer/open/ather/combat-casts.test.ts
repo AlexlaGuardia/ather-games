@@ -1,6 +1,6 @@
 // npx tsx src/app/shimmer/open/ather/combat-casts.test.ts
 import { newCombat, spawnHollow, stepCombat, fxOn, type Terrain } from './combat'
-import { runCast } from './combat-casts'
+import { runCast, stepBolts } from './combat-casts'
 import { castForMove } from '../../play3d/cast'
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  ✗', m) } }
@@ -37,12 +37,14 @@ const fresh = (z = -6) => { const c = newCombat(1); const h = spawnHollow(c, T, 
 // projectile: Ice Dart strikes the first body on the line and slows it; Forked Bolt chains
 {
   const { c, h } = fresh(-6)
-  const hp = h.hp, hit = runCast(c, T, eye, { x: 0, y: -0.12, z: -1 }, castForMove('ice-dart'))
-  ok(!!hit && hit.hit === 1 && h.hp < hp && fxOn(h, 'slowed'), `ice dart: no hit / no slow (${JSON.stringify(hit)}, hp ${h.hp})`)
+  // M442: a bolt LEAVES on the cast and strikes on arrival (flyOut steps it to its end); the meaning of these asserts is unchanged
+  const flyOut = (c: ReturnType<typeof newCombat>) => { for (let i = 0; i < 200 && c.bolts?.length; i++) { const r = stepBolts(c, T, 0.02); if (r.length) return r[0].hit } return null }
+  const hp = h.hp, left = runCast(c, T, eye, { x: 0, y: -0.12, z: -1 }, castForMove('ice-dart')), hit = flyOut(c)
+  ok(!!left && left.launched !== undefined && !!hit && hit.hit === 1 && h.hp < hp && fxOn(h, 'slowed'), `ice dart: no hit / no slow (${JSON.stringify(hit)}, hp ${h.hp})`)
   const c2 = newCombat(1); spawnHollow(c2, T, 0, -6); spawnHollow(c2, T, 3, -7); spawnHollow(c2, T, 6, -8)
-  const fb = runCast(c2, T, eye, { x: 0, y: -0.12, z: -1 }, castForMove('forked-bolt'))
+  runCast(c2, T, eye, { x: 0, y: -0.12, z: -1 }, castForMove('forked-bolt')); const fb = flyOut(c2)
   ok(!!fb && fb.hit === 3, `forked bolt: chained to ${fb?.hit} (want 3)`)
-  const miss = runCast(newCombat(1), T, eye, fwd, castForMove('ice-dart'))
+  const c3 = newCombat(1); runCast(c3, T, eye, fwd, castForMove('ice-dart')); const miss = flyOut(c3)
   ok(!!miss && miss.hit === 0, 'a bolt at nothing claimed a hit')
 }
 // restore heals, infusion arms the gun

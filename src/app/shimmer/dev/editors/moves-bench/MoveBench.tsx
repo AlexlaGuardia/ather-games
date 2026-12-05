@@ -18,7 +18,7 @@ import { FX_PARAMS, FX_PRESETS, FX_CAP, parsePreset, type FxPreset } from '../..
 import { baseKeyOf, cleanEntry, copySettings, defaultEntry, moveArea, puffLineOf, shapeRadius, MOVE_SHARED, MOVE_STATUS, variantKeyFor, type MoveFxEntry, type MoveStatus,
   AREA_SECS, MOVE_TARGETING, areaSecsOf, atFor, clipLength, codeAreaSecs, isPlacedKeeper, previewSchedule, targetingFor, targetingOf, type MoveTargeting,
   WALL_SHAPES, LINE_LEN, LINE_WIDTH, codeWallShape, lineOf, lineLenOf, lineWidthOf, wallShapeOf, type WallShape,
-  LINE_HEIGHT, lineHeightOf, solidLineOf, DASH_DIST, DASH_SPEED, isDashKeeper, dashOf } from '../../../open/shared/move-fx'
+  LINE_HEIGHT, lineHeightOf, solidLineOf, DASH_DIST, DASH_SPEED, isDashKeeper, dashOf, BOLT_SPEED, isBoltKeeper, boltSpeedOf, benchTravel } from '../../../open/shared/move-fx'
 import { GRAPPLE_REACH, GRAPPLE_PULL, GRAPPLE_LAUNCH } from '../../../open/shared/grapple'   // M440
 import { grappleOf, isGrappleMove } from '../../../open/shared/move-fx'
 import { lineAngleAcross, wallLineScale, wallLineSpots } from '../../../open/shared/wall-line'   // M428 s2: a LINE wall's preview
@@ -73,7 +73,7 @@ function Stage({ target: tRef }: { target?: React.MutableRefObject<THREE.Mesh | 
 
 /** fires + pins the move's burst; reads the cost (live particles, draw calls over both panels) */
 /** M426: what the top section picked (targeting + the clip it plays over), read by the drivers each frame */
-export interface BenchPlan { targeting: MoveTargeting; secs: number; clip: number
+export interface BenchPlan { targeting: MoveTargeting; secs: number; clip: number; travel?: number
   /** M428 s2: a LOCATION move whose wall is a LINE: { len, w }, laid across the caster's facing at the ground spot; null = a disc */
   line?: { len: number; w: number } | null
   /** M435: that line saved SOLID: it stands as an upright slab `h` m tall (the game's cover); null = not solid */
@@ -83,6 +83,8 @@ const BENCH_LINE_ANG = lineAngleAcross(0, 1)
 const lerp3 = (a: readonly number[], b: readonly number[], k: number) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
 /** M426: where each preview burst stands: a LOCATION on the ground at the target spot, SELF round the caster's chest, a PROJECTILE
  *  k of the way from the casting hand to the target dummy */
+/** M442: the bench bolt's path, hand to dummy (m) */
+const HAND_TO_TARGET = Math.hypot(AT_POS.target[0] - AT_POS.hand[0], AT_POS.target[1] - AT_POS.hand[1], AT_POS.target[2] - AT_POS.hand[2])
 const GROUND_SPOT = [AT_POS.target[0], 0.1, AT_POS.target[2]] as const, CASTER_SPOT = [0, 1.0, 0] as const
 const emitPos = (at: 'ground' | 'caster' | 'path', k: number) => at === 'ground' ? [...GROUND_SPOT] : at === 'caster' ? [...CASTER_SPOT] : lerp3(AT_POS.hand, AT_POS.target, k)
 
@@ -121,7 +123,7 @@ function FxDriver({ entry, plan, clock, loop, low, gen, cost }: {
     if (f.gen !== gen.current || f.cycle !== cycle.current || f.pool !== pool) {
       for (const id of f.ids) pool.kill(id)
       // M426: the whole clip's bursts, each born at its own clip second (the pool's clock is pinned, so a scrub replays it exactly)
-      const sched = previewSchedule(pl.targeting, len, e.fx.life[1])
+      const sched = previewSchedule(pl.targeting, len, e.fx.life[1], pl.travel)   // M442: a keeper bolt crosses at its own Speed
       const L = pl.targeting === 'location' && pl.line ? { ang: BENCH_LINE_ANG, ...pl.line } : null
       const spots = L ? wallLineSpots(GROUND_SPOT[0], GROUND_SPOT[2], L) : null
       f.ids = sched.flatMap(s => {
@@ -354,6 +356,22 @@ function DashKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveFxEntr
     </div>
   )
 }
+/** BETA M442 (Alex 12-05, "make it so i can tune the speed of projectiles"): a keeper PROJECTILE move's bolt Speed. Saved on the move
+ *  (boltSpeed); the game flies the bolt at it (benchCastSpec, combat-casts stepBolts) and the preview crosses at it. Reach stays the move's own. */
+function BoltKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveFxEntry; set: (d: MoveFxEntry) => void }) {
+  const v = boltSpeedOf(moveKey, draft), own = boltSpeedOf(moveKey, null)
+  const lab: React.CSSProperties = { fontSize: 11, color: '#e8b04a', display: 'flex', gap: 6, alignItems: 'center' }
+  return (
+    <div data-bolt-knobs style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+      <label style={lab}>Speed
+        <input data-knob="boltSpeed" type="range" min={BOLT_SPEED.min} max={BOLT_SPEED.max} step={BOLT_SPEED.step} value={v} onChange={e => set({ ...draft, boltSpeed: Number(e.target.value) })} />
+        <b style={{ color: '#ddd6ea', fontVariantNumeric: 'tabular-nums', minWidth: 34 }}>{v} m/s</b></label>
+      {draft.boltSpeed !== undefined && <button data-act="bolt-reset" style={{ ...chip, padding: '1px 6px', fontSize: 10 }}
+        onClick={() => { const n = { ...draft }; delete n.boltSpeed; set(n) }}>reset</button>}
+      <span style={{ fontSize: 10, color: '#8d86a0' }}>move&apos;s own: {own} m/s · the game uses this · reach stays the move&apos;s own</span>
+    </div>
+  )
+}
 /** BETA M440 (Alex 12-05, Tidal Arms = a grappling hook): the line's Reach, its Pull speed and the Launch at the end. Saved on the
  *  move (grappleReach, grapplePull, grappleLaunch); the game reels with them (shared/grapple.ts). Unsaved = the code's. */
 function GrappleKnobs({ draft, set }: { draft: MoveFxEntry; set: (d: MoveFxEntry) => void }) {
@@ -405,6 +423,7 @@ function MoveSetup({ moveKey, draft, set, targeting, secs, tag }: { moveKey: str
       {targeting === 'location' && <WallShapeKnobs moveKey={moveKey} draft={draft} set={set} />}
       {isGrappleMove(moveKey) && <GrappleKnobs draft={draft} set={set} />}
       {isDashKeeper(moveKey) && <DashKnobs moveKey={moveKey} draft={draft} set={set} />}
+      {isBoltKeeper(moveKey) && <BoltKnobs moveKey={moveKey} draft={draft} set={set} />}
       <span data-setup-note data-game-reads={live ? 1 : 0} style={{ fontSize: 10, color: '#8d86a0', flex: '1 1 220px' }}>
         {TARGET_HINT[targeting]} · move&apos;s own: {TARGET_LABEL[own]}{placed ? ` · game default ${code} s` : ''}
         {targeting === 'projectile' ? '' : live ? ' · the game uses this duration' : ' · preview only: the game does not place this move'}</span>
@@ -433,7 +452,7 @@ export default function MoveBench() {
   const tag = moves.find(m => m.key === baseKeyOf(sel))?.tag ?? ''
   const targeting = targetingOf(sel, draft, tag), secs = areaSecsOf(sel, draft), clip = clipLength(targeting, draft, secs)
   const plan = useRef<BenchPlan>({ targeting, secs, clip })
-  plan.current = { targeting, secs, clip, line: targeting === 'location' ? lineOf(sel, draft) : null, solid: targeting === 'location' ? solidLineOf(sel, draft) : null }
+  plan.current = { targeting, secs, clip, travel: benchTravel(sel, draft, HAND_TO_TARGET), line: targeting === 'location' ? lineOf(sel, draft) : null, solid: targeting === 'location' ? solidLineOf(sel, draft) : null }
   const clock = useRef<AnimClock>({ t: 0, playing: true, rate: 1 })
   const cost = useRef({ live: 0, calls: 0, tris: 0 })
   const fp = useRef<FpEye>({ pos: [0, EYE_STAND, 0], pitch: 0.12 })

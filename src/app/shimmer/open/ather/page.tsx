@@ -2084,11 +2084,11 @@ function AtherSliceGame() {
   grappleReelRef.current = (lc, dt, jump) => {
     const G = grapple.current, W = world
     if (G.req) {
-      const sp = G.req; G.req = null; reelLog.current.casts++
+      const sp = G.req, aim = G.aim; G.req = null; G.aim = null; reelLog.current.casts++
       const cam = camRef.current
       if (cam && W && !frozen.current) {
-        const tune = grappleOf(savedMoveFx(`keeper:${sp.moveId}`)), d = cam.getWorldDirection(aimDirV)
-        const a = pickAnchor(cam.position, d, tune.reach, W), r = a ? startReel({ x: lc.px, y: lc.py, z: lc.pz }, a, tune, jump) : null
+        const tune = grappleOf(savedMoveFx(`keeper:${sp.moveId}`)), d = aim ? aimDirV.set(aim.dir.x, aim.dir.y, aim.dir.z) : cam.getWorldDirection(aimDirV)
+        const a = pickAnchor(aim?.eye ?? cam.position, d, tune.reach, W), r = a ? startReel({ x: lc.px, y: lc.py, z: lc.pz }, a, tune, jump) : null   // M442: along the line the bolt flew, from where it left
         if (a) reelLog.current.anchor = { x: a.x, y: a.y, z: a.z, face: a.face }
         if (r) { reelRun.current = r; G.live = true; reelLog.current.latched++; GRAPPLE_LINE.colour = savedMoveFx(`keeper:${sp.moveId}`)?.fx.color?.[0] ?? '#7fd4ff' }
         else if (!a) hudSay(`${sp.label} · nothing caught`, 'item')
@@ -2131,7 +2131,7 @@ function AtherSliceGame() {
     if (!hit) return
     const n = hit.hit
     if (sp.grapple && n) reelLog.current.yanks++   // M440 harness count: a bolt that caught a Hollow (it is yanked, combat-casts.ts)
-    if (sp.grapple && !n) { grapple.current.req = sp; return }   // M440: no Hollow caught: the line latches what the aim meets (the reel says its own)
+    if (sp.grapple && !n) { grapple.current.req = sp; grapple.current.aim = hit.eye && hit.dir ? { eye: hit.eye, dir: hit.dir } : null; return }   // M442: on arrival, along the line it flew   // M440: no Hollow caught: the line latches what the aim meets (the reel says its own)
     hudSay(sp.archetype === 'restore' ? `${sp.label} · +${sp.heal}` : sp.archetype === 'infusion' ? `${sp.label} · the gun hits harder` : sp.archetype === 'field' || sp.archetype === 'terrain' ? `${sp.label} · set down` : n ? `${sp.label} · ${n} held` : `${sp.label} · nothing caught`, 'item')
   }, [grapple])
   const [given, setGiven] = useState(false)

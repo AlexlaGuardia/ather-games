@@ -1,8 +1,12 @@
 // What a worn cast DOES to the Wilds' fight (Alex 11-16: "the tactical and signature keys" — Q and X). The cast's
 // numbers are play3d's (cast.ts › castForMove, one source for every host); this is the open world's hand for them.
 //
-//   projectile — instant along the aim (the open world's guns are hit-scan too): damage, the cast's statuses on what
-//                it strikes, a shove, a grapple, a chain to the nearest others
+//   projectile — M442 (Alex 12-05 "the move itself doesnt match the hit"): a REAL travelling bolt, like a gun round. runCast launches
+//                it (c.bolts) from the eye along the aim at its SPEED (boltSpeedOf: the Workbench-saved Speed, else cast.ts projSpeed);
+//                stepBolts flies it, and it strikes on ARRIVAL: the first live Hollow its path meets (one that stepped out of the path
+//                is missed), else the ground / a wall / its REACH (boltReach, cast.ts projSpeed x projLife, never the tuned speed: a
+//                slower bolt goes as far, later). On a strike: damage, the cast's statuses, a shove, a stagger, and the chain HOPS
+//                then (to the nearest others). A bolt that strikes nothing comes back hit 0 when it stops (Tidal Arms then latches).
 //   status     — the cast's statuses on every Hollow round the aim point (castRange out, areaSize across)
 //   restore    — the keeper heals
 //   infusion   — the gun hits harder for surgeSecs
@@ -36,7 +40,8 @@ import { shapeCells } from '../../engine/conjured-terrain'
 import { FIELD_TICK_MS } from '../../engine/field-effects'
 import { M245_HOLLOW_SCALE } from '../shared/gunplay'
 import { inWallLine, lineAngleAcross } from '../shared/wall-line'   // M428 s2: a line wall's footprint
-import { HEAD_Y, BODY_Y, fxOn, dropGrey, type Combat, type CombatField, type CombatPiece, type Hollow, type HollowFx, type Terrain } from './combat'
+import { segmentHit } from './obstacles'
+import { HEAD_Y, BODY_Y, fxOn, dropGrey, groundEntry, type Combat, type CombatField, type CombatPiece, type Hollow, type HollowFx, type Terrain } from './combat'
 
 type V3 = { x: number; y: number; z: number }
 const HOLLOW_FX: ReadonlySet<string> = new Set<HollowFx>(['rooted', 'disarmed', 'blinded', 'slowed', 'staggered', 'vulnerable', 'burning'])
@@ -44,7 +49,89 @@ const HOLLOW_FX: ReadonlySet<string> = new Set<HollowFx>(['rooted', 'disarmed', 
 const MIN_BOLT_M = 8
 /** a status cast's ring is never smaller than this across, so a pin-point cast can still be landed on a body */
 
-export interface CastHit { kind: 'bolt' | 'area' | 'self'; x: number; y: number; z: number; r: number; hit: number; to?: V3[] }
+/** `launched` (M442): a projectile cast that has only LEFT (the bolt's id in c.bolts): nothing struck yet, stepBolts says on arrival.
+ *  `eye` / `dir` (M442, a landed bolt): where it was loosed from and along what, so a grapple latches on the aim it was cast on. */
+export interface CastHit { kind: 'bolt' | 'area' | 'self'; x: number; y: number; z: number; r: number; hit: number; to?: V3[]; launched?: number; eye?: V3; dir?: V3 }
+
+// ── M442 CAST BOLTS TRAVEL ──────────────────────────────────────────────────────────────────────────────────────────────────
+/** a projectile cast in flight. `went` = metres flown; it stops at `reach`. `dir` is a unit vector. */
+export interface CastBolt { id: number; moveId: string; spec: CastSpec; x: number; y: number; z: number; dir: V3; eye: V3; speed: number; reach: number; went: number }
+/** how far a cast bolt flies: cast.ts's own reach (projSpeed x projLife), at least MIN_BOLT_M. The Speed knob never changes it. */
+export const boltReach = (spec: Pick<CastSpec, 'projSpeed' | 'projLife'>): number => Math.max(MIN_BOLT_M, spec.projSpeed * spec.projLife)
+/** a bolt's speed (m/s): the Workbench-saved Speed (benchCastSpec `boltSpeed`), else cast.ts projSpeed. Never below 1. */
+export const boltSpeedOf = (spec: Pick<CastSpec, 'projSpeed'> & { boltSpeed?: number }): number => Math.max(1, spec.boltSpeed && spec.boltSpeed > 0 ? spec.boltSpeed : spec.projSpeed)
+/** where along a->b (0..1) the segment passes within the cast hit sphere of a Hollow (firstOnRay's sphere), or null */
+function sphereAlong(h: Hollow, ax: number, ay: number, az: number, bx: number, by: number, bz: number): number | null {
+  const cy = h.kind === 'floater' ? h.y : h.y + (HEAD_Y + BODY_Y) / 2, rr = h.kind === 'floater' ? 0.6 : 0.75
+  const dx = bx - ax, dy = by - ay, dz = bz - az, L2 = dx * dx + dy * dy + dz * dz
+  const t = L2 > 1e-9 ? Math.max(0, Math.min(1, ((h.x - ax) * dx + (cy - ay) * dy + (h.z - az) * dz) / L2)) : 0
+  const px = ax + dx * t - h.x, py = ay + dy * t - cy, pz = az + dz * t - h.z
+  return px * px + py * py + pz * pz <= rr * rr ? t : null
+}
+/** what a bolt does where it strikes `first`: the old instant hit's body, now on arrival. Returns the struck (first, then the hops). */
+function strike(c: Combat, T: Terrain, first: Hollow, dir: V3, spec: CastSpec): Hollow[] {
+  const statuses = [...spec.statuses, ...spec.splashStatuses, ...spec.landStatuses]
+  const secs = Math.max(spec.areaSecs, spec.splashSecs, spec.landSecs, 1)
+  const struck: Hollow[] = [first]
+  for (let i = 0; i < spec.chain; i++) {   // the chain hops NOW, from where it landed, to the nearest others
+    const from = struck[struck.length - 1]
+    let next: Hollow | null = null, nd = spec.chainRange
+    for (const h of c.hollows) { if (h.hp <= 0 || struck.includes(h)) continue; const d = Math.hypot(h.x - from.x, h.z - from.z); if (d < nd) { nd = d; next = h } }
+    if (!next) break
+    struck.push(next)
+  }
+  for (const h of struck) {
+    damage(c, T, h, spec.damage)
+    layStatuses(h, statuses, secs)
+    if (spec.shove > 0) {   // away along the bolt, or toward the keeper (Tidal Arms' grasp)
+      const sgn = spec.shoveDir === 'toward' ? -1 : 1, l = Math.hypot(dir.x, dir.z) || 1
+      const nx = h.x + (dir.x / l) * spec.shove * sgn, nz = h.z + (dir.z / l) * spec.shove * sgn
+      if (T.walkable(nx, nz)) { h.x = nx; h.z = nz; h.y = T.heightAt(nx, nz) }
+    }
+    if (h.state === 'windup' || h.state === 'lunge') { h.state = 'stagger'; h.t = 0.4 }
+  }
+  return struck
+}
+/** Loose a cast bolt from `eye` along `dir` (M442). Returns it (also in c.bolts). */
+export function launchBolt(c: Combat, eye: V3, dir: V3, spec: CastSpec & { boltSpeed?: number }): CastBolt {
+  const l = Math.hypot(dir.x, dir.y, dir.z) || 1, d = { x: dir.x / l, y: dir.y / l, z: dir.z / l }
+  const b: CastBolt = { id: c.nextId++, moveId: spec.moveId, spec, x: eye.x, y: eye.y, z: eye.z, dir: d, eye: { x: eye.x, y: eye.y, z: eye.z }, speed: boltSpeedOf(spec), reach: boltReach(spec), went: 0 }
+  c.bolts = [...(c.bolts ?? []), b]
+  return b
+}
+/** Fly every cast bolt `dt` s (M442). A bolt strikes the first live Hollow its step passes (the ground or a wall in front of it
+ *  stops it first), else stops on the ground / a wall / at its reach. Returns what ARRIVED this step, each with its spec and its
+ *  CastHit (hit = bodies struck, `to` = the hops, eye/dir = where it was loosed). */
+export function stepBolts(c: Combat, T: Terrain, dt: number): { spec: CastSpec; hit: CastHit }[] {
+  const bs = c.bolts
+  if (!bs?.length) return []
+  const out: { spec: CastSpec; hit: CastHit }[] = []
+  for (const b of bs) {
+    const step = Math.min(b.speed * dt, b.reach - b.went)
+    const ax = b.x, ay = b.y, az = b.z
+    let bx = ax + b.dir.x * step, by = ay + b.dir.y * step, bz = az + b.dir.z * step
+    let stop = step >= b.reach - b.went - 1e-9   // at its reach
+    const dug = groundEntry(T, ax, ay, az, bx, by, bz)   // the ground (and a tower's slabs) clips the step: a body in front is still struck
+    let k = dug ?? 1
+    const wall = T.structures ? segmentHit(T.structures, ax, ay, az, bx, by, bz) : null
+    if (wall && wall.t < k) k = wall.t
+    if (k < 1) { bx = ax + (bx - ax) * k; by = ay + (by - ay) * k; bz = az + (bz - az) * k; stop = true }
+    let first: Hollow | null = null, ft = Infinity
+    for (const h of c.hollows) { if (h.hp <= 0 || h.crumble !== undefined) continue; const t = sphereAlong(h, ax, ay, az, bx, by, bz); if (t !== null && t < ft) { ft = t; first = h } }
+    if (first) {
+      const x = ax + (bx - ax) * ft, y = ay + (by - ay) * ft, z = az + (bz - az) * ft
+      const struck = strike(c, T, first, b.dir, b.spec)
+      b.went = b.reach + 1
+      out.push({ spec: b.spec, hit: { kind: 'bolt', x, y, z, r: 0.6, hit: struck.length, to: struck.slice(1).map(h => ({ x: h.x, y: h.y + 1, z: h.z })), eye: b.eye, dir: b.dir } })
+      continue
+    }
+    b.x = bx; b.y = by; b.z = bz; b.went += step * k
+    if (stop) { b.went = b.reach + 1; out.push({ spec: b.spec, hit: { kind: 'bolt', x: bx, y: by, z: bz, r: 0.6, hit: 0, to: [], eye: b.eye, dir: b.dir } }) }
+  }
+  c.bolts = bs.filter(b => b.went <= b.reach)
+  return out
+}
+
 
 export function layStatuses(h: Hollow, kinds: readonly string[], secs: number): boolean {
   let any = false
@@ -108,7 +195,7 @@ export const WALL_COLOUR = '#ff9a50'
 /** `wallLine` (M428 s2, benchCastSpec): that wall is a LINE { len, w } laid across the aim at the aim point, not a disc. */
 /** `wallSolid` (M435, benchCastSpec): the move was saved a SOLID line: it stands as cover { len, w, h } across the aim for its areaSecs,
  *  in place of the cast's own effect (Stonewall: instant cover). No statuses, no hp: it blocks, then it is gone. */
-export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec & { lasting?: boolean; wallLine?: { len: number; w: number }; wallSolid?: { len: number; w: number; h: number } }, side?: string): CastHit | null {
+export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec & { boltSpeed?: number; lasting?: boolean; wallLine?: { len: number; w: number }; wallSolid?: { len: number; w: number; h: number } }, side?: string): CastHit | null {
   const statuses = [...spec.statuses, ...spec.splashStatuses, ...spec.landStatuses]
   const secs = Math.max(spec.areaSecs, spec.splashSecs, spec.landSecs, 1)
   if (spec.wallSolid) {
@@ -128,30 +215,9 @@ export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec 
       c.keeper.ampUntil = (c.clock ?? 0) + Math.max(4, spec.surgeSecs)
       return { kind: 'self', x: eye.x, y: eye.y - 1.5, z: eye.z, r: 1, hit: 0 }
     }
-    case 'projectile': {
-      const range = Math.max(MIN_BOLT_M, spec.projSpeed * spec.projLife)
-      const first = firstOnRay(c, T, eye, dir, range)
-      const end = first ? { x: eye.x + dir.x * first.t, y: eye.y + dir.y * first.t, z: eye.z + dir.z * first.t } : aimPoint(T, eye, dir, range)
-      if (!first) return { kind: 'bolt', ...end, r: 0.6, hit: 0, to: [] }
-      const struck: Hollow[] = [first.h]
-      for (let i = 0; i < spec.chain; i++) {
-        const from = struck[struck.length - 1]
-        let next: Hollow | null = null, nd = spec.chainRange
-        for (const h of c.hollows) { if (h.hp <= 0 || struck.includes(h)) continue; const d = Math.hypot(h.x - from.x, h.z - from.z); if (d < nd) { nd = d; next = h } }
-        if (!next) break
-        struck.push(next)
-      }
-      for (const h of struck) {
-        damage(c, T, h, spec.damage)
-        layStatuses(h, statuses, secs)
-        if (spec.shove > 0) {   // away along the bolt, or toward the keeper (Tidal Arms' grasp)
-          const sgn = spec.shoveDir === 'toward' ? -1 : 1, l = Math.hypot(dir.x, dir.z) || 1
-          const nx = h.x + (dir.x / l) * spec.shove * sgn, nz = h.z + (dir.z / l) * spec.shove * sgn
-          if (T.walkable(nx, nz)) { h.x = nx; h.z = nz; h.y = T.heightAt(nx, nz) }
-        }
-        if (h.state === 'windup' || h.state === 'lunge') { h.state = 'stagger'; h.t = 0.4 }
-      }
-      return { kind: 'bolt', ...end, r: 0.6, hit: struck.length, to: struck.slice(1).map(h => ({ x: h.x, y: h.y + 1, z: h.z })) }
+    case 'projectile': {   // M442: it LEAVES now and strikes on arrival (stepBolts)
+      const b = launchBolt(c, eye, dir, spec)
+      return { kind: 'bolt', x: eye.x, y: eye.y, z: eye.z, r: 0.6, hit: 0, launched: b.id }
     }
     case 'status': {
       const p = aimPoint(T, eye, dir, Math.max(spec.castRange, 2))
@@ -183,6 +249,8 @@ export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec 
       return { kind: 'area', ...p, r, hit }
     }
     case 'field': {
+      // M451: Threshold is a BUBBLE on a keeper (shared/bubble.ts, bubble-view.tsx takes the cast in use-casts); it never sets a field down
+      if (spec.bubble) return { kind: 'self', x: eye.x, y: eye.y - 1.5, z: eye.z, r: 1, hit: 0 }
       const p = spec.castRange > 0 ? aimPoint(T, eye, dir, spec.castRange) : { x: eye.x, y: T.heightAt(eye.x, eye.z), z: eye.z }
       const r = openAreaRadius(spec), now = c.clock ?? 0
       const f: CombatField = { id: c.nextId++, moveId: spec.moveId, x: p.x, y: p.y, z: p.z, r, until: now + spec.areaSecs, nextTick: now,

@@ -65,7 +65,7 @@ export function useCasts(o: {
   const impulse = useRef<CastSpec | null>(null)
   /** M440 TIDAL ARMS GRAPPLE (shared/grapple.ts): `req` = a bolt that caught no Hollow, waiting for the host's walker frame to latch;
    *  `live` = the host is reeling (set by the host); `letGo` = a recast asked it to let go (the host clears it) */
-  const grapple = useRef<{ req: CastSpec | null; live: boolean; letGo: boolean }>({ req: null, live: false, letGo: false })
+  const grapple = useRef<{ req: CastSpec | null; live: boolean; letGo: boolean; aim?: { eye: { x: number; y: number; z: number }; dir: { x: number; y: number; z: number } } | null }>({ req: null, live: false, letGo: false })   // M442: aim = the line a landed bolt flew (latch along it)
   const handsCastAt = useRef(-Infinity)
   /** GATE: the one standing spiral (shared/gate-open.ts), and the cast waiting for the host's next walker frame to strike it where the keeper stands */
   const gate = useRef<GateSpiral | null>(null)
@@ -100,7 +100,7 @@ export function useCasts(o: {
     clocks.current[slot].clock = v.clock; manaRef.current.cur = v.mana
     paint(performance.now())   // the chip shows the cooldown at once, not a frame later
     handsCastAt.current = performance.now()   // the glove comes up (open-hands.tsx)
-    announceCast(v.spec.moveId)   // M292: open-hands plays the move's saved workbench look (move-fx-view.ts); none saved = nothing new
+    announceCast(v.spec.moveId, v.spec.archetype === 'projectile' && oRef.current.fightHere())   // M442: a fight's bolt carries its own look (ride)   // M292: open-hands plays the move's saved workbench look (move-fx-view.ts); none saved = nothing new
     const sp = benchCastSpec(v.spec, SOLID_TEST ? solidTestSaved : savedMoveFx), fight = oRef.current.fightHere()   // M426: a Workbench-saved LOCATION move stays its saved duration (areaSecs)
     if (sp.archetype === 'surge') { surge.current = { until: performance.now() + sp.surgeSecs * 1000, mult: sp.surgeMult || 1.5 }; hudSay(sp.label, 'item'); return }
     if (sp.archetype === 'gate') { gateReq.current = sp; hudSay(sp.label, 'item'); return }

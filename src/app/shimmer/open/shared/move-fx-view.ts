@@ -17,10 +17,18 @@ import { HF } from './hit-feel-fx'
 export const CAST_EVENT = 'ather-cast'
 /** where a 'target' move plays: this far along the aim (the bench's target dummy stands 6 m out) */
 export const AIM_DIST = 6
-export interface CastEventDetail { moveId: string }
-export const announceCast = (moveId: string) => {
-  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent<CastEventDetail>(CAST_EVENT, { detail: { moveId } }))
+/** `ride` (M442): this cast is a bolt the fight flies (combat-casts stepBolts): its look RIDES the bolt (playBoltLook), so the cast
+ *  fires no burst out along the aim (a 'hand' look still flashes at the glove as it leaves) */
+export interface CastEventDetail { moveId: string; ride?: boolean }
+export const announceCast = (moveId: string, ride = false) => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent<CastEventDetail>(CAST_EVENT, { detail: { moveId, ...(ride ? { ride } : {}) } }))
 }
+/** M442 CAST BOLTS TRAVEL: the Wilds' combat layer calls this each frame for every cast bolt in flight (`land` false: a thin trail
+ *  where the bolt IS, about every BOLT_TRAIL_S) and once where it arrives (`land` true: the full burst). The move's saved look; none
+ *  saved = nothing (the layer's own streak still shows). */
+let boltLook: ((moveId: string, id: number, x: number, y: number, z: number, land: boolean) => void) | null = null
+export const playBoltLook = (moveId: string, id: number, x: number, y: number, z: number, land: boolean): void => boltLook?.(moveId, id, x, y, z, land)
+export const BOLT_TRAIL_S = 0.05
 
 type Last = { key: string; count: number; base: string; at: string; particles: number }
 type KShape = { key: string; kind: string; radius: number; x: number; y: number; z: number }
@@ -46,7 +54,7 @@ export function pinHeld(moveId: string, x: number, y: number, z: number, left: (
 let wallLook: ((moveId: string, x: number, y: number, z: number, left: () => number, line?: WallLine) => boolean) | null = null
 export const playWallLook = (moveId: string, x: number, y: number, z: number, left: () => number, line?: WallLine): boolean => wallLook?.(moveId, x, y, z, left, line) ?? false
 type Remote = { key: string; x: number; z: number; line: WallLine | null; emits: number; live: boolean; spots: number }
-type W = Window & { __moveFx?: { last: Last | null; fired: number; held?: Held | null; keeperShapes?: number; keeperShape?: KShape | null; remote?: Remote[]; shapeLive?: () => { ring: boolean; dome: boolean; puffs: number; puff?: unknown }; spirit?: { seen: string[]; fired: number; last: Last | null; shapes?: number } } }
+type W = Window & { __moveFx?: { last: Last | null; fired: number; rides?: { trail: number; land: number }; held?: Held | null; keeperShapes?: number; keeperShape?: KShape | null; remote?: Remote[]; shapeLive?: () => { ring: boolean; dome: boolean; puffs: number; puff?: unknown }; spirit?: { seen: string[]; fired: number; last: Last | null; shapes?: number } } }
 
 export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: THREE.Vector3) => THREE.Vector3) {
   useEffect(() => {
@@ -111,15 +119,24 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
       fire(); t = window.setInterval(fire, every); loops.add(t)
       return true
     }
+    const trailAt = new Map<number, number>()
+    boltLook = (moveId, id, x, y, z, land) => {
+      const e = savedMoveFx(`keeper:${moveId}`); if (!e) return
+      const now = performance.now() / 1000, st = w.__moveFx!, r = (st.rides ??= { trail: 0, land: 0 })
+      if (land) { fxPoolFor(scene).emit(e.fx, { x, y, z, scale: e.scale }); r.land++; return }
+      if (now - (trailAt.get(id) ?? -1) < BOLT_TRAIL_S) return
+      trailAt.set(id, now); if (trailAt.size > 32) trailAt.delete(trailAt.keys().next().value!)
+      fxPoolFor(scene).emit(e.fx, { x, y, z, scale: e.scale, density: 0.35 }); r.trail++
+    }
     const on = (ev: Event) => {
-      const id = (ev as CustomEvent<CastEventDetail>).detail?.moveId
+      const id = (ev as CustomEvent<CastEventDetail>).detail?.moveId, ride = !!(ev as CustomEvent<CastEventDetail>).detail?.ride
       const key = `keeper:${id}`, e = id ? savedMoveFx(key) : null
       if (!e) return
       if (e.hit) HF.castMove(key, e.hit, e.dur)   // s2: its hits use its own saved hit feel while it plays
       if (e.at === 'hand') hand(at)
       else { camera.getWorldDirection(fwd); at.copy(camera.position).addScaledVector(fwd, AIM_DIST) }
       const pool = fxPoolFor(scene), p0 = pool.stats.particles
-      pool.emit(e.fx, { x: at.x, y: at.y, z: at.z, scale: e.scale, ...(e.areaSecs && (e.targeting === 'self' || (e.targeting === 'location' && isPlacedKeeper(key))) ? { delay: heldDelay(e.fx.life[1], 0, e.areaSecs) } : {}) })   // M428: never outlives a held effect
+      if (!ride || e.at === 'hand') pool.emit(e.fx, { x: at.x, y: at.y, z: at.z, scale: e.scale, ...(e.areaSecs && (e.targeting === 'self' || (e.targeting === 'location' && isPlacedKeeper(key))) ? { delay: heldDelay(e.fx.life[1], 0, e.areaSecs) } : {}) })   // M428: never outlives a held effect
       const st = w.__moveFx!
       st.fired++; st.last = { key, count: e.fx.count, base: e.base, at: e.at, particles: pool.stats.particles - p0 }
       linger(key, e, id!)
@@ -135,7 +152,7 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
       }
     }
     window.addEventListener(CAST_EVENT, on)
-    return () => { window.removeEventListener(CAST_EVENT, on); if (hold) clearInterval(hold); heldNow = null; for (const t of loops) clearInterval(t); loops.clear(); wallLook = null }
+    return () => { window.removeEventListener(CAST_EVENT, on); if (hold) clearInterval(hold); heldNow = null; for (const t of loops) clearInterval(t); loops.clear(); wallLook = null; boltLook = null }
   }, [scene, camera, hand])
 }
 

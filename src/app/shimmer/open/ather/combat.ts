@@ -289,6 +289,8 @@ export interface Combat {
   keeper: Keeper; gun: WeaponDef
   nextId: number; seed: number
   clock?: number
+  /** M442: projectile casts in flight (combat-casts.ts › launchBolt / stepBolts): each strikes on arrival. */
+  bolts?: import('./combat-casts').CastBolt[]
   /** Fields placed by field casts (combat-casts.ts › stepFields): each lasts its spec's secs and ticks on its own clock. */
   fields?: CombatField[]
   /** Terrain raised by terrain casts (combat-casts.ts, stepPieces): Hollows cannot step into a cell, spit stops on it. */
@@ -1176,5 +1178,5 @@ const performanceSafeNow = (c: Combat) => (c.clock = (c.clock ?? 0))
 /** After the fold returns a downed keeper home: full health, a full clip, the Wilds' crowd forgets them. */
 export function revive(c: Combat) {
   c.keeper.hp = c.keeper.maxHp; c.keeper.sinceHurt = 99; c.keeper.ammo = c.gun.clip; c.keeper.reloading = 0; c.rack = undefined
-  c.hollows = []; c.rounds = []; c.spits = []; c.fields = []; c.pieces = []; c.hides = []; c.decoy = null; c.champ = undefined; c.champs = undefined; c.crumbles = []
+  c.hollows = []; c.rounds = []; c.spits = []; c.bolts = []; c.fields = []; c.pieces = []; c.hides = []; c.decoy = null; c.champ = undefined; c.champs = undefined; c.crumbles = []
 }
