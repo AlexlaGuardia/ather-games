@@ -484,6 +484,57 @@
   "dur": 2,
   "sound": "move-shackle-cast"
  },
+ "keeper:squall": {
+  "status": "tuned",
+  "note": "",
+  "base": "swirl",
+  "fx": {
+   "id": "swirl",
+   "count": 9,
+   "life": [
+    1.5,
+    3
+   ],
+   "spread": [
+    1.02,
+    2.03
+   ],
+   "floor": 0.1,
+   "converge": 0,
+   "speed": [
+    0.02,
+    0.02
+   ],
+   "rise": [
+    -0.5,
+    0.21
+   ],
+   "lift": 0.19,
+   "gravity": 0,
+   "swirl": 3.6,
+   "size": [
+    0.6,
+    1
+   ],
+   "color": [
+    "#ffffff",
+    "#ffffff"
+   ],
+   "whiten": 0.3,
+   "alpha": [
+    0.2,
+    0.9
+   ],
+   "emissive": 1.4,
+   "hardness": 0.15,
+   "dist": "random"
+  },
+  "scale": 2,
+  "at": "target",
+  "dur": 4,
+  "sound": "move-squall-cast",
+  "targeting": "projectile"
+ },
  "keeper:static-burst": {
   "status": "tuned",
   "note": "M292 check: proof save (retune or remove); s2 proof hit feel: stop 100 ms, shake 6 px (retune or remove)",
