@@ -406,3 +406,4 @@
 - 12-05 06:24 Alex: Mana'nana meter good; can't earn >1 star normally -> per-level star conditions (rec shape agreed)
 - 12-05 06:30 Alex (spine walk, controller): 'click to resume' prompt sits center screen and forces mouse+keyboard
 - 12-05 06:39 Alex (spine act 1): course UNPLAYABLE. Location adjustments good. Controller left out on Nyx side: can't ADS or shoot, only run. Course needs an actual PATH: 3 spots to run to, shoot a few targets, a few MOBILE targets that loop back to the start. Game START: after char creation the player is dropped IN the course with Veyra beside them mid-conversation, explaining move + look; Morel tosses in "O" for the menu; then Veyra walks back in and waits behind the counter.
+- 12-05 07:57 Alex: MEND motes = health regen ORBS that stay in place ~5 s; everyone in the chord sees + uses them; an orb ignores players at full health
