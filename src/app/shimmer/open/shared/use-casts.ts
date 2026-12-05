@@ -17,6 +17,8 @@ import { hudSay, type Mana } from './game-hud'
 import { manaTick } from './vitals-economy'
 import { announceCast } from './move-fx-view'
 import { benchCastSpec } from './move-fx'
+import { MEND_MOVE } from './mend-orbs'
+import { dropMendOrbs } from './mend-orbs-view'
 
 export interface CastChip { key: string; name: string | null; cool: number; tooDear: boolean }
 interface VitalsLike { hp: number; hpMax: number }
@@ -99,6 +101,7 @@ export function useCasts(o: {
       channel.current = { ...beginChannel(sp), slot, keyDown: true }
       return
     }
+    if (sp.moveId === MEND_MOVE && dropMendOrbs(sp.heal, sp.label)) return   // M434: Mend drops its heal as orbs (mend-orbs-view.tsx) where that view is mounted
     if (fight) { castQueue.current.push(sp); return }   // the Wilds' CombatLayer resolves it and says what it caught
     if (sp.archetype === 'restore') {
       const vt = oRef.current.vitalsRef?.current
