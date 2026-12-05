@@ -60,6 +60,10 @@ async function toWilds(p: Page, tag: string, q: string) {
   ok(await poll(async () => (await mp(p, 'status')) === 'live' && (await mp(p, 'zone')) === 'open:wilds' && !!(await p.evaluate(() => (window as any).__fight)), 240000), `0. ${tag}: live in the Wilds`)
   await sleep(1500); await p.mouse.click(400, 250); await sleep(600)
 }
+/** wait until no cast is pending and no reel is live (3 s of the same log) */
+async function quiet() { let last = ''; let same = 0
+  for (const t0 = Date.now(); Date.now() - t0 < 30000 && same < 6; await sleep(500)) { const l = await G(a0!); const k = JSON.stringify(l); if (k === last && !l?.live) same++; else { same = 0; last = k } } }
+let a0: Page | null = null
 /** wait for a cast to resolve and its reel (if any) to end: the log's ends grow past n0, or it never latched */
 async function reelEnds(a: Page, l0: Log, shotMid?: string): Promise<Log | null> {
   let mid = false
@@ -73,7 +77,7 @@ async function reelEnds(a: Page, l0: Log, shotMid?: string): Promise<Log | null>
 
 try {
   // A: born with Tidal Arms, then into the Wilds (hosting the Hollows: ?hollowtest=4)
-  const a = await page('A', brs[0], false, false, 1280, 800)
+  const a = await page('A', brs[0], false, false, 1280, 800); a0 = a
   await a.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
   await a.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
   ok(await poll(() => a.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000), '0. A: the birth gate shows')
@@ -101,10 +105,10 @@ try {
   // 5. a Hollow: yanked toward A, A stays put
   type H = { id: number; x: number; y: number; z: number; hp: number; kind: string }
   const near = async () => { const f = await feet(a), hs = ((await a.evaluate(() => (window as any).__fight?.ids?.() ?? [])) as H[]).filter(h => h.hp > 0)
-    return f ? hs.map(h => ({ h, d: Math.hypot(h.x - f.x, h.z - f.z) })).filter(o => o.d > 3 && o.d < 10).sort((p, q) => p.d - q.d)[0] ?? null : null }
+    return f ? hs.map(h => ({ h, d: Math.hypot(h.x - f.x, h.z - f.z) })).filter(o => o.d > 6.5 && o.d < 12).sort((p, q) => p.d - q.d)[0] ?? null : null }
   let tgt: { h: H; d: number } | null = null
   console.log(`   hollows on A: ${JSON.stringify(await a.evaluate(() => (window as any).__fight?.ids?.() ?? []))} feet ${JSON.stringify(await feet(a))} host ${await a.evaluate(() => (window as any).__fight?.host?.())}`)
-  ok(await poll(async () => !!(tgt = await near()), 90000, 500), `5. a Hollow 3-10 m from A (${(tgt as { d: number } | null)?.d?.toFixed(1)})`)
+  ok(await poll(async () => !!(tgt = await near()), 90000, 500), `5. a Hollow 6.5-12 m from A (the yank is 5 m) (${(tgt as { d: number } | null)?.d?.toFixed(1)})`)
   if (tgt) {
     let hit = false
     for (let tries = 0; tries < 4 && !hit; tries++) {
@@ -113,7 +117,11 @@ try {
       const cy = t.h.kind === 'floater' ? t.h.y : t.h.y + 1.2, dx = t.h.x - eye.x, dz = t.h.z - eye.z
       await look(a, Math.atan2(-dx, -dz), Math.atan2(cy - eye.y, Math.hypot(dx, dz))); await sleep(150)
       const l0 = (await G(a))!, before = Math.hypot(t.h.x - f.x, t.h.z - f.z)
-      await a.keyboard.press('KeyQ'); await sleep(900)
+      await a.keyboard.press('KeyQ')
+      // the desk's software GL draws a frame every 1-3 s: wait for the cast to resolve (the Hollow moved, or the line was asked for)
+      await poll(async () => { const h = ((await a.evaluate(() => (window as any).__fight?.ids?.() ?? [])) as H[]).find(o => o.id === t.h.id), l = await G(a)
+        return (!!h && Math.hypot(h.x - t.h.x, h.z - t.h.z) > 1) || (!!l && l.casts > l0.casts) }, 12000, 250)
+      await quiet()
       const after = ((await a.evaluate(() => (window as any).__fight?.ids?.() ?? [])) as H[]).find(h => h.id === t.h.id), f2 = await feet(a), l1 = await G(a)
       const da = after && f2 ? Math.hypot(after.x - f2.x, after.z - f2.z) : Infinity
       console.log(`   hollow ${t.h.id} ${before.toFixed(2)} -> ${da.toFixed(2)} m; log casts ${l0.casts}->${l1?.casts} latched ${l0.latched}->${l1?.latched}`)
@@ -122,7 +130,7 @@ try {
     }
     ok(hit, '5. a Tidal Arms hit on a Hollow yanks it toward A')
   }
-  await sleep(4000)   // the cooldown (3.5 s)
+  await sleep(4000); await quiet()   // the cooldown (3.5 s), and nothing of leg 5 still in flight
   // 2. find a face (a ledge first) round A within reach
   await sleep(3000)
   let best: { yaw: number; pitch: number; a: Anchor; score: number } | null = null
