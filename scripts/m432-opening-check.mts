@@ -100,8 +100,10 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   ok(mv === (pad ? L.MOVE_CARD_PAD : L.moveCardKeys('W', 'A', 'S', 'D')), `${tag}. move card text "${mv}"`)
   await shot('b-move-card.jpg')
   ok(await step() === 'move', `${tag}. standing still, the move card stays`)
+  const f0 = await ev(() => (window as any).__drive.foot())
   if (pad) await ev(() => (window as any).__fake.axis(1, -0.85)); else await p.keyboard.down('KeyW')
   const moved = await poll(async () => (await step()) !== 'move', 30000)
+  { const f1 = await ev(() => (window as any).__drive.foot()); console.log(`  ${tag} walk: ${Math.hypot(f1.px - f0.px, f1.pz - f0.pz).toFixed(2)} m in the walk window, open state ${JSON.stringify(await ev(() => (window as any).__open?.state?.() ?? null))}`) }   // diag: the P leg's move card failed 3 of 5 EliteDesk runs
   if (pad) await ev(() => (window as any).__fake.axis(1, 0)); else await p.keyboard.up('KeyW')
   ok(moved, `${tag}. walking clears the move card (${await step()})`)
   // LOOK
