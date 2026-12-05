@@ -109,10 +109,12 @@ try {
     ok(await P.evaluate(() => document.querySelector('[data-duration]')?.getAttribute('data-duration') === 'none' && !document.querySelector('[data-knob="areaSecs"]')), 'Projectile: no duration')
     await tap('[data-targeting="location"]'); await sleep(600)
     const e0 = (await plan())?.emits ?? 0
-    const D = Math.min(30, ((await plan())?.secs ?? 6) + 8)   // a burst every 0.6 x particle life (Alex's Firewall: 3 s), so step well past it
+    // a burst every 0.6 x particle life (Alex's Firewall: 3 s), so step well past it; up when there is room under the 30 s cap,
+    // else DOWN (12-05: Alex saved Firewall at 30 s, so a step up had nowhere to go)
+    const s0 = (await plan())?.secs ?? 6, up = s0 + 8 <= 30, D = up ? s0 + 8 : s0 - 12
     await setInput('[data-knob="areaSecs"]', String(D)); await sleep(1200)
     const L12 = await plan()
-    ok(!!L12 && L12.secs === D && L12.clip === D && L12.emits > e0, `Duration ${D} s: the clip is ${D} s, ${e0} -> ${L12?.emits} bursts`)
+    ok(!!L12 && L12.secs === D && L12.clip === D && (up ? L12.emits > e0 : L12.emits < e0), `Duration ${s0} -> ${D} s: the clip is ${D} s, ${e0} -> ${L12?.emits} bursts`)
     ok(await P.evaluate(() => document.querySelector('[data-setup-note]')?.getAttribute('data-game-reads') === '1'), 'Firewall location: the note says the game uses this duration')
     await tap('[data-act="revert"]'); await sleep(600)
     // the flame family on a variant (bench only; Alex's Firewall look untouched)
