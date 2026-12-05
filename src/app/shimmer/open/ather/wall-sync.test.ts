@@ -63,6 +63,7 @@ for (const [bad, why] of [[null, 'null'], [{}, 'empty'], [{ ...wire, s: 0 }, 'no
   ok(decodeWall(bad, 'p', 0, 1) === null, `rejects ${why}`)
 ok(decodeWall({ ...wire, fx: ['slowed', 'hp-to-zero'] }, 'p', 0, 1)!.fx!.join() === 'slowed', 'unknown statuses dropped')
 ok(decodeWall({ ...wire, c: 'red;}' }, 'p', 0, 1)!.colour === '#ff9a50', 'a bad colour falls back')
+ok(decodeWall({ ...wire, i: 4096 * 2 ** 20 + 7 }, 'p', 0, 1)?.rid === 4096 * 2 ** 20 + 7, 'a bubbles-fight id (zone-fight idBase, ~4.3e9) is kept')
 ok(wallKey('a', 3) !== wallKey('a', 4) && wallKey('a', 3) !== wallKey('b', 3), 'one key per caster per wall')
 
 // late joiners: a wall just laid is told to nobody extra (the broadcast went); a keeper who arrives later is told once; a gone wall is forgotten

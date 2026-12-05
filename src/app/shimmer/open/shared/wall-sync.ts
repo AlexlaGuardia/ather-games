@@ -34,7 +34,8 @@ const num = (v: unknown, lo: number, hi: number): number | null => typeof v === 
 export function decodeWall(data: unknown, from: string, now: number, id: number): CombatField | null {
   const d = data as Partial<WallMsg> | null
   if (!d || typeof d !== 'object' || typeof d.m !== 'string' || !d.m || d.m.length > 40) return null
-  const i = num(d.i, 0, 1e9), x = num(d.x, -MAX_COORD, MAX_COORD), y = num(d.y, -MAX_COORD, MAX_COORD), z = num(d.z, -MAX_COORD, MAX_COORD)
+  const i = num(d.i, 0, Number.MAX_SAFE_INTEGER),   // ids run from a per-keeper base (zone-fight idBase: up to ~4.3e9)
+     x = num(d.x, -MAX_COORD, MAX_COORD), y = num(d.y, -MAX_COORD, MAX_COORD), z = num(d.z, -MAX_COORD, MAX_COORD)
   const r = num(d.r, 0, MAX_LEN), s = num(d.s, 0, MAX_SECS), fs = num(d.fs ?? 0, 0, MAX_SECS)
   if (i === null || x === null || y === null || z === null || r === null || s === null || fs === null || s <= 0) return null
   let line: CombatField['line']

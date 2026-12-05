@@ -451,14 +451,14 @@ type LiveFx = CastHit & { at: number; from: { x: number; y: number; z: number };
 const CAST_COLOUR: Record<string, string> = { terrain: '#b8b8c0', field: '#ffd9a0', status: '#9fd8ff', projectile: '#fff0b8', restore: '#9be59b', infusion: '#ffcf7a' }
 /** M428 s3 WALL SYNC (shared/wall-sync.ts): walls I sent, heard and re-sent to late joiners; the walls heard (laid once each).
  *  window.__wallSync for the checks (reading only). */
-const WS = { sent: 0, heard: 0, late: 0, dup: 0, t: 0, told: new Map<number, Set<string>>(), keys: new Set<string>() }
-if (typeof window !== 'undefined') (window as unknown as { __wallSync?: unknown }).__wallSync = { get: () => ({ sent: WS.sent, heard: WS.heard, late: WS.late, dup: WS.dup }) }
+const WS = { sent: 0, heard: 0, late: 0, dup: 0, bad: 0, t: 0, told: new Map<number, Set<string>>(), keys: new Set<string>() }
+if (typeof window !== 'undefined') (window as unknown as { __wallSync?: unknown }).__wallSync = { get: () => ({ sent: WS.sent, heard: WS.heard, late: WS.late, dup: WS.dup, bad: WS.bad }) }
 function hearWall(C: Combat, from: string, data: unknown) {
   if (openNet()?.zone !== 'open:wilds') return
   const i = (data as { i?: unknown } | null)?.i, key = wallKey(from, typeof i === 'number' ? i : -1)
   if (WS.keys.has(key)) { WS.dup++; return }
   const now = C.clock ?? 0, f = decodeWall(data, from, now, C.nextId)
-  if (!f) return
+  if (!f) { WS.bad++; return }
   C.nextId++; WS.keys.add(key); if (WS.keys.size > 200) WS.keys.delete(WS.keys.values().next().value!)
   C.fields = [...(C.fields ?? []), f]; WS.heard++
 }
