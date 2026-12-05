@@ -80,7 +80,9 @@ const talk = async (leg: string) => {
   await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look(y, -Math.atan2(1.1, 2)) }, s0.x + ux * 2, s0.z + uz * 2, Math.atan2(ux, uz)); await sleep(1500)
   { const t0 = Date.now(); for (; Date.now() - t0 < 20000; await sleep(250)) if (((await p.evaluate(() => (window as any).__stage?.pending?.() ?? 0)) as number) === 0) break }
   const hint = await poll(() => p.evaluate(() => document.body.innerText.includes('talk to the folk')), 15000)
-  if (!hint) console.log(`  [${leg}] no 'talk to the folk' hint · zone ${await p.evaluate(() => (window as any).__ather?.zone?.())}`)
+  if (!hint) console.log(`  [${leg}] no 'talk to the folk' hint · ${JSON.stringify(await p.evaluate((id: string) => { const a = (window as any).__ather, f = (window as any).__folk
+    return { zone: a?.zone?.(), near: a?.near?.() ?? null, ground: a?.wmGround?.(), keeper: f?.keeper?.(), drawn: f?.drawn?.()?.[id] ?? null, drawnIds: Object.keys(f?.drawn?.() ?? {}), stance: a?.stance?.(), aim: a?.aim?.(), panel: a?.panel?.(), vis: document.visibilityState,
+      prompt: [...document.querySelectorAll<HTMLElement>('div,span')].map(e => e.innerText ?? '').find(t => /^E · /.test(t) && t.length < 80) ?? null } }, st.id))} · aimed at ${JSON.stringify(s0)}`)
   await p.keyboard.press('KeyE'); await p.mouse.move(5, 5)
   const up = await poll(async () => !!(await p.$('[data-talk-choices]')) && !!(await bubble()), 30000)
   const on = await p.evaluate(() => (window as any).__folkTalk?.on ?? null) as string | null
