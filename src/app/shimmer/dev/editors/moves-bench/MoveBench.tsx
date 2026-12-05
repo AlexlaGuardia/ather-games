@@ -409,15 +409,15 @@ function StickKnobs({ draft, set }: { draft: MoveFxEntry; set: (d: MoveFxEntry) 
       <label style={lab}>Stick time
         <input data-knob="stickSecs" type="range" min={STICK_SECS.min} max={STICK_SECS.max} step={STICK_SECS.step} value={v.secs} onChange={e => set({ ...draft, stickSecs: Number(e.target.value) })} />
         <b style={val}>{v.secs} s</b></label>
-      <label style={lab}>Burn
+      <label style={lab}>Burn damage
         <input data-knob="stickDps" type="range" min={STICK_DPS.min} max={STICK_DPS.max} step={STICK_DPS.step} value={v.dps} onChange={e => set({ ...draft, stickDps: Number(e.target.value) })} />
-        <b style={val}>{v.dps} /s</b></label>
-      <label style={lab}>Wall break
+        <b style={val}>{v.dps} dmg/s</b></label>
+      <label style={lab}>Wall break time
         <input data-knob="breakSecs" type="range" min={BREAK_SECS.min} max={BREAK_SECS.max} step={BREAK_SECS.step} value={v.breakSecs} onChange={e => set({ ...draft, breakSecs: Number(e.target.value) })} />
         <b style={val}>{v.breakSecs} s</b></label>
       {(draft.stickSecs !== undefined || draft.stickDps !== undefined || draft.breakSecs !== undefined) && <button data-act="stick-reset" style={{ ...chip, padding: '1px 6px', fontSize: 10 }}
         onClick={() => { const n = { ...draft }; delete n.stickSecs; delete n.stickDps; delete n.breakSecs; set(n) }}>reset</button>}
-      <span style={{ fontSize: 10, color: '#8d86a0' }}>move&apos;s own: {own.secs} s at {own.dps}/s, a solid wall breaks in {own.breakSecs} s · the game uses these</span>
+      <span style={{ fontSize: 10, color: '#8d86a0' }}>move&apos;s own: {own.secs} s, {own.dps} damage/s, a solid wall breaks in {own.breakSecs} s · the game uses these</span>
     </div>
   )
 }
