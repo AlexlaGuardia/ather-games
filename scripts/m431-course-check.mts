@@ -12,7 +12,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { passBirthKit } from './lib/birth-kit.mts'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { cutStationFor, toW, KEEPER_ST, VEYRA_ST, LANE_T } from '../src/app/shimmer/open/continent/station-cut'
-import { T1_INTRO } from '../src/app/shimmer/open/shared/station-course-lines'
+import { OPEN_EXIT_1 } from '../src/app/shimmer/open/shared/station-open-lines'   // M432: T1 course-intro retired
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m431-2026-12-05'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -59,7 +59,7 @@ try {
   await tp(kx, kz, face(vx - kx, vz - kz)); await sleep(1500)
   await poll(() => p.evaluate(() => (window as any).__hall.reach() === true), 15000)
   await p.keyboard.press('KeyE')
-  ok(await poll(async () => (await text()).includes(T1_INTRO[0]?.line ?? '§'), 8000), 'E at the counter: T1, the course opens')
+  ok(await poll(async () => (await text()).includes(OPEN_EXIT_1), 8000), 'E at the counter: T1, the course opens')
   const click = (label: string) => p.evaluate((l: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => (e as HTMLElement).innerText.replace(/^\s*›?\s*/, '').trim() === l) as HTMLElement | undefined; b?.click(); return !!b }, label)
   for (let i = 0; i < 3; i++) { await click('…'); await sleep(400) }
   await click('…'); await sleep(800)

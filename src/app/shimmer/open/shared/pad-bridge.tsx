@@ -22,6 +22,8 @@ const setActive = (k: PadKind | null) => { if (k === activeKind) return; activeK
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 /** The kind of the pad in use, or null when none has spoken (or the mouse / keys took the game back: M186 s2). */
 export const usePadKind = () => useSyncExternalStore(subscribe, () => activeKind, () => null)
+/** M432/M433: the same, read outside React (a frame loop's HUD line by the active device) */
+export const padKindNow = () => activeKind
 /** M186 s2: the pad's button for 'use' (world.interact, X / □ by default) while a pad holds the game, else null. */
 export function usePadGlyph(): string | null {
   const k = usePadKind()

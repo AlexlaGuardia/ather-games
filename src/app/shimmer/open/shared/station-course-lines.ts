@@ -6,13 +6,7 @@
 
 export interface CourseLine { scene?: string; line: string }
 
-/** T1 Course intro [trigger: station:course-intro] the Player walks up to Veyra's desk for the first time */
-export const T1_INTRO: readonly CourseLine[] = [
-  { scene: "A harbor-master's desk under the mooring, manifests stacked to the lamp. Veyra doesn't look up.", line: "Berths are full. They're always full." },
-  { scene: 'She looks up, takes the Player in, and the pen stops.', line: "Kael's grandchild. Of course." },
-  { line: 'You want a berth here, you earn it. The course. Targets and the clock.' },
-  { line: 'Go.' },
-]
+// T1 station:course-intro (4 lines) RETIRED by the signed lark 12-05c (M432 game opening): shared/station-open-lines.ts
 /** T1 [trigger: station:course-start] the Player crosses the start line, timer begins */
 export const T1_START = "Clock's running."
 /** T1 [trigger: station:course-bark] Player talks to Veyra mid-course, or idles at the start */

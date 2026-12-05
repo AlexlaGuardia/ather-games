@@ -79,7 +79,7 @@ try {
   { const c0 = await car()
     await tp(c0.x + 2.2, c0.z, 0); await sleep(1500); await p.keyboard.press('KeyE'); await sleep(2500)
     ok((await car()).mode === 'foot' && !/E · Get in/i.test(await text()), `act 1: E at the parked Courser does not get in (walked; ${JSON.stringify(await car())})`) }
-  ok(await talkTo(/Berths are full\. They're always full\./), 'act 1: T1 at the desk')
+  ok(await talkTo(/Three stops on the path\./), 'act 1: T1 at the desk')
   await through('…', 3)
   const course = await p.evaluate(() => (window as any).__course.course())
   const g = course.gates

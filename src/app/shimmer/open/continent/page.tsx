@@ -122,8 +122,10 @@ import { PropPois } from './prop-pois'
 import { Mailbox, MailboxPanel, MAIL_DEED } from './mailbox'   // M405 s1: the mailbox at Kael's yard
 import { theStation, stationDoor, stationLanding, STATION_DOOR, MAGII_DEED } from '../../world/prop-roles'   // M336 s2: the Travelers Station piece
 import { StationCourse } from './station-course-view'
-import { cutStationFor, stationCutOf, hallVeyra } from './station-cut'   // M423: the Station cut into the hill + its walk-in hall
+import { cutStationFor, stationCutOf, hallVeyra, hallGround } from './station-cut'   // M423: the Station cut into the hill + its walk-in hall
 import { StationHall } from './station-hall'
+import { StationOpening, StationOpenHud, type OpenUi } from './station-open-view'
+import { OPEN_EXIT_1, OPEN_EXIT_2 } from '../shared/station-open-lines'
 import { layCourse, courseBoxes } from './station-course'   // BETA M402 s1: the spine's act 1 (behind ?spine=1)
 import { spineEntry, useSpine, putSpine, setSpineSpot, useSpineGuide, getSpine as spineNow0, spineFlagOn } from '../shared/spine-store'
 import { heardIntro, runAgain, advance, fmtTime, sceneFor, spineQuest, openGaleHaven, spineLoadStart, spineSkipsStartCard } from '../shared/spine'
@@ -134,7 +136,7 @@ import { SpineYard, SpineNote } from './spine-yard'   // BETA M402 s2: act 2, Ka
 import { SpineGate, GATE_E, gateFace } from './spine-gate'   // BETA M402 s4: act 4, the Rune Hold gate into the Glade
 import { spineKeeperName, spineSpot, spineNow as spineTargetNow } from '../shared/spine-store'
 import { shipyardSites as spineYards, KAEL_SHIPYARD as SPINE_KAEL_YARD } from '../business/shipyards'
-import { T1_INTRO, T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T4_MARKER, T4_BARK, COURSE_NEXT, type CourseLine } from '../shared/station-course-lines'
+import { T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T4_MARKER, T4_BARK, COURSE_NEXT, type CourseLine } from '../shared/station-course-lines'
 import { setStationPitstop } from './pitstops'   // M335: placed pieces with a role (a cash register) are E points
 import { sceneryPlaced, sceneryBoxes } from '../ather/scenery'   // M330: scenery placed on Nyx in the World Builder (drawn + solid)
 import { SceneryView } from '../ather/scenery-view'
@@ -867,7 +869,8 @@ function spineTalk(): { lines: readonly StationLine[]; i: number; end: SpineEnd 
   const s = spineNow0()
   if (!s) return null
   if (s.act === 1) {
-    if (!s.intro) return { lines: T1_INTRO, i: 0, end: 'intro' }
+    // M432: the opening (station-open.ts) says the course on the course; at the counter before it ended, her exit lines say it
+    if (!s.intro) return { lines: [{ line: OPEN_EXIT_1 }, { line: OPEN_EXIT_2 }], i: 0, end: 'intro' }
     if (s.verdict === 'slow') return { lines: T3_SLOW(fmtTime(s.last ?? 0)), i: 0, end: 'again' }
     if (s.verdict === 'pass') return { lines: [...T2_DONE(fmtTime(s.last ?? 0)), ...T4_MARKER], i: 0, end: 'advance' }
     return { lines: [{ line: T1_BARK }], i: 0, end: 'close' }
@@ -883,7 +886,7 @@ const YARD_PROMPT: Record<NonNullable<DeedYardState['action']>, string> = { 'tak
 const hudDir = new THREE.Vector3()   // M402 s2: the view's heading for the HUD (scratch)
 const FOOT_FOV = 75, FOOT_FOV_KICK = 8, SENS = 0.0022, SEAT_GLIDE = 0.38
 
-interface DriverCtl { /** M80: another E target holds the key right now (a ferry while driving, the yard / a deed on foot): E leaves the car alone */ eTaken?: () => boolean; tp?: (x: number, z: number, yaw: number) => void; car?: () => { x: number; y: number; z: number; yaw: number; speed: number; foot: boolean } }
+interface DriverCtl { /** M432: stand the walker (on foot) */ footTp?: (x: number, z: number, yaw: number) => void; /** M432: the load has seated her (spineSeatAtLoad done) */ seated?: () => boolean; /** M80: another E target holds the key right now (a ferry while driving, the yard / a deed on foot): E leaves the car alone */ eTaken?: () => boolean; tp?: (x: number, z: number, yaw: number) => void; car?: () => { x: number; y: number; z: number; yaw: number; speed: number; foot: boolean } }
 function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus, zoneBoxes, landing, fp }: { /** BETA M420: the first-person hands + held gun (null = none: off the spine) */ fp?: FpRig | null; /** M336 s2: the published Travelers Station piece's landing spot (null = Rune Hold's square, as before) */ landing?: { x: number; z: number; yaw: number } | null; zoneBoxes?: readonly Box[]; talkFocus?: React.MutableRefObject<{ x: number; y: number; z: number } | null>; castFx: { surge: React.MutableRefObject<{ until: number; mult: number }>; impulse: React.MutableRefObject<CastSpec | null>; gateStep: (lc: Parameters<ReturnType<typeof useCasts>['gateStep']>[0], yaw: number, dt: number, groundAt: (x: number, z: number) => number) => void }; track: React.MutableRefObject<Track>; R: Region; cave: Cavern | null; onHud: (h: RideHud) => void; focus: React.MutableRefObject<THREE.Vector3>; tuneRef: React.MutableRefObject<CourserTune>; ctl: React.MutableRefObject<DriverCtl> }) {
   const { camera, gl } = useThree()
   // M49 s5: the courser's ground = the region's, raised where a shipyard plot stands (its floor + ramps: foot-extras.ts)
@@ -967,6 +970,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
   }
 
   ctl.current.tp = (x: number, z: number, yaw: number) => place(x, z, yaw)
+  ctl.current.seated = () => !loadSeat.current && !(arrived.current && new URLSearchParams(window.location.search).has('at'))
   /** BETA M402 s8c: a spine keeper's RELOAD (no ?at=) in acts 1-3 stands ON FOOT (the continent's own start put her at the wheel);
    *  act 3 before the drive: on foot by Kael's Courser at his gate, where T8's prompt waits (unless she was already at the wheel) */
   const spineSeatAtLoad = (): boolean => {
@@ -1055,6 +1059,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
         loco.current = stepOut({ x, y: y + 0.05, z }, { vx: 0, vz: 0 }); view.current = { yaw, pitch }; mode.current = 'foot'
       },
     }
+    ctl.current.footTp = (x: number, z: number, yaw: number) => (window as unknown as { __drive: { footTp: (a: number, b: number, c: number) => void } }).__drive.footTp(x, z, yaw)
     // ?at= : arriving through the Hallway (gates.md › THE HALLWAY, 11-14). You come out of a PITSTOP door: any city
     // you have visited, or Rune Hold's square (the 08-12 landing, always open). An id that is not an unlocked
     // pitstop lands at Rune Hold: a door onto an unbound place stays refused. The courser waits parked at the edge of
@@ -1461,6 +1466,12 @@ function ContinentRideGame() {
     return R && q && spine ? layCourse(q.x, q.z, townRadius(q), R.meta.roads.map(r => r.pts.map(q => [q[0], q[1]] as [number, number]))) : null
   }, [R, !!spine])   // eslint-disable-line react-hooks/exhaustive-deps
   const courseGround = useCallback((x: number, z: number) => (R ? R.groundAt(x, z) : 0), [R])
+  // BETA M432: THE GAME OPENING. A keeper on act 1 who has not heard Veyra yet spawns on the course beside her (station-open.ts)
+  const [opening, setOpening] = useState(false)
+  const [openUi, setOpenUi] = useState<OpenUi | null>(null)
+  useEffect(() => { if (spine?.act === 1 && !spine.intro && course?.spawn) setOpening(true) }, [spine?.act, spine?.intro, course])
+  const endOpening = useCallback(() => { setOpening(false); setOpenUi(null) }, [])
+  const openGround = useCallback((x: number, z: number) => { const F = R ? stationCutOf(R)?.frame : null; return F ? Math.max(courseGround(x, z), hallGround(F)(x, z)) : courseGround(x, z) }, [R, courseGround])
   const driverBoxes = useMemo(() => (course && spine?.act === 1 ? [...nyxBoxes, ...courseBoxes(course, courseGround)] : nyxBoxes), [nyxBoxes, course, spine?.act, courseGround])
   useEffect(() => {
     const st = hallTalker ?? stationTalker ?? (R ? (() => { const d = doorByKey(R, 'front:station'); return d ? standOf(d) : null })() : null)
@@ -2012,7 +2023,9 @@ function ContinentRideGame() {
           <Water R={R} />
           {rin.fx}
           <Towns R={R} focus={focus} />
-          <DoorFolk R={R} focus={focus} talking={talk?.key ?? null} station={hallTalker ?? stationTalker} />
+          <DoorFolk R={R} focus={focus} talking={talk?.key ?? null} station={hallTalker ?? stationTalker} hideStation={opening} />
+          {opening && course?.spawn && R && stationCutOf(R) && <StationOpening spawn={course.spawn} F={stationCutOf(R)!.frame} ground={openGround} focus={focus}
+            place={(x, z, yaw) => ctl.current.footTp?.(x, z, yaw)} seated={() => !!ctl.current.seated?.() && !!ctl.current.car?.().foot} onUi={setOpenUi} onDone={endOpening} />}
           {R.meta.name === NYX_REGION && <ConcertVenue zones={nyxZones} ground={(x, z) => R.groundAt(x, z)} focus={focus} talking={talk?.key ?? null} onTalk={c => setTalk({ key: `concert:${c.id}`, name: c.name, at: c.at, face: c.face, concert: c.line })}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}
           <RemoteKeepers peers={mp.peers} me={() => focus.current} />
@@ -2040,6 +2053,7 @@ function ContinentRideGame() {
           <GateRings gate={casts.gate} />
         </Canvas>
       )}
+      <StationOpenHud ui={openUi} />   {/* BETA M432: the game opening's caption + card */}
       <LookChip />
       {rin.bar}
       <SpeedBlur px={speedFx(hud.frac, rideDials).blur} />

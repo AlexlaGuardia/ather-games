@@ -11,7 +11,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { passBirthKit } from './lib/birth-kit.mts'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { cutStationFor, toW, toST, KEEPER_ST, VEYRA_ST, LANE_T, START_S } from '../src/app/shimmer/open/continent/station-cut'
-import { T1_INTRO } from '../src/app/shimmer/open/shared/station-course-lines'
+import { OPEN_EXIT_1 } from '../src/app/shimmer/open/shared/station-open-lines'   // M432: T1 course-intro retired
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m423-2026-12-04'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -73,7 +73,7 @@ try {
   ok(await poll(() => p.evaluate(() => (window as any).__hall.reach() === true), 15000), `in reach of the counter (${JSON.stringify(await p.evaluate(() => (window as any).__hall.dbg?.()))})`)
   await shot('b-inside.jpg')
   await p.keyboard.press('KeyE')
-  ok(await poll(async () => (await text()).includes(T1_INTRO[0]?.line ?? '§'), 8000), `E at the counter: Veyra says T1 ("${T1_INTRO[0]?.line}")`)
+  ok(await poll(async () => (await text()).includes(OPEN_EXIT_1), 8000), `E at the counter: Veyra says T1 ("${OPEN_EXIT_1}")`)
   const click = (label: string) => p.evaluate((l: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => (e as HTMLElement).innerText.replace(/^\s*›?\s*/, '').trim() === l) as HTMLElement | undefined; b?.click(); return !!b }, label)
   for (let i = 0; i < 3; i++) { await click('…'); await sleep(400) } await click('…'); await sleep(800)
   // 'go!': the marker points at the course, and the course is on the strip along the hall's left

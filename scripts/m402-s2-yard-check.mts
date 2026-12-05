@@ -63,7 +63,7 @@ try {
   }
   const click = (label: string) => p.evaluate((l: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => (e as HTMLElement).innerText.replace(/^\s*›?\s*/, '').trim() === l) as HTMLElement | undefined; b?.click(); return !!b }, label)
   const through = async (last: string, n: number) => { for (let i = 0; i < n; i++) { await click('…'); await sleep(350) } await click(last); await sleep(600) }
-  ok(await talkTo(/Berths are full\. They're always full\./), 'act 1: T1 at the desk')
+  ok(await talkTo(/Three stops on the path\./), 'act 1: T1 at the desk')
   await through('…', 3)
   const course = await p.evaluate(() => (window as any).__course.course())
   const g = course.gates

@@ -1,0 +1,96 @@
+'use client'
+// ── THE GAME OPENING, the scene (BETA M432): drives station-open.ts each frame inside the Canvas. Puts the keeper at the
+// course's spawn once the load has seated her, draws Veyra beside them (FolkModel, talking), then walking back in through the
+// side door to her counter, and hands the page the line + card to show (StationOpenHud). The counter's own Veyra (DoorFolk)
+// is hidden while this one is out. Ends, and sets the spine's intro, as she turns for the door; a check can read __open.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+import { FolkModel, folkLook } from '../shared/folk-model'
+import { getSpine, putSpine, setSpineSpot } from '../shared/spine-store'
+import { heardIntro } from '../shared/spine'
+import { usePadKind } from '../shared/pad-bridge'
+import { load as loadBindings } from '@/lib/input/bindings'
+import { hintFor } from '@/lib/input/hints'
+import { VEYRA_NAME } from '../shared/veyra-lines'
+import { MOREL_NAME, moveCardKeys, MOVE_CARD_PAD, LOOK_CARD_KEY, LOOK_CARD_PAD, MENU_CARD } from '../shared/station-open-lines'
+import { freshOpen, stepOpen, OPEN_LINE, cardOf, walking, introHeard, walkPathST, alongPath, besideSpawn, type OpenState, type OpenCard, type Speaker } from './station-open'
+import { toW, SIDE_T, COUNTER_W, VEYRA_ST, type HallFrame } from './station-cut'
+
+export interface OpenUi { step: string; who: Speaker | null; line: string | null; card: OpenCard | null }
+const WALK_MS = 1.35   // her walk speed (m/s)
+
+export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, onDone }: {
+  spawn: { x: number; z: number; yaw: number }; F: HallFrame; ground: (x: number, z: number) => number
+  focus: React.MutableRefObject<THREE.Vector3>; place: (x: number, z: number, yaw: number) => void; seated: () => boolean
+  onUi: (u: OpenUi | null) => void; /** she is home behind the counter (or the intro was heard some other way first) */ onDone: () => void }) {
+  const camera = useThree(s => s.camera)
+  const st = useRef<OpenState>(freshOpen())
+  const placed = useRef(false), oKey = useRef(false), last = useRef<{ x: number; z: number; yaw: number } | null>(null), walked = useRef(0)
+  const fig = useRef<THREE.Group>(null)
+  const [act, setAct] = useState<'talk' | 'walk' | 'idle'>('talk')
+  const sig = useRef('')
+  const start = useMemo(() => besideSpawn(spawn), [spawn])
+  const path = useMemo<[number, number][]>(() => [[start.x, start.z], ...walkPathST(F.w, SIDE_T, COUNTER_W, VEYRA_ST).map(([s, t]) => toW(F, s, t))], [F, start])
+  const dir = useMemo(() => new THREE.Vector3(), [])
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.code === 'KeyO') oKey.current = true }
+    window.addEventListener('keydown', k)
+    ;(window as unknown as { __open?: unknown }).__open = { state: () => ({ ...st.current }), veyra: () => fig.current && { x: fig.current.position.x, z: fig.current.position.z }, path: () => path, spawn: () => spawn }
+    return () => { window.removeEventListener('keydown', k); onUi(null); setSpineSpot('veyra', null) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, spawn])
+  useFrame((_, raw) => {
+    const dt = Math.min(raw, 0.25)   // real time (a slow frame still ages a line), a hitch capped
+    if (!placed.current) {   // the load seats her first (an ?at= arrival / a reload on foot), then the opening stands her here
+      if (!seated()) return
+      place(spawn.x, spawn.z, spawn.yaw); placed.current = true; last.current = null; return
+    }
+    const p = focus.current
+    camera.getWorldDirection(dir); const yaw = Math.atan2(-dir.x, -dir.z)
+    const l = last.current
+    const moved = l ? Math.hypot(p.x - l.x, p.z - l.z) : 0
+    let turn = l ? yaw - l.yaw : 0; turn = Math.atan2(Math.sin(turn), Math.cos(turn))
+    last.current = { x: p.x, z: p.z, yaw }
+    const was = st.current
+    if (!walking(was) && getSpine()?.intro) { onUi(null); onDone(); return }   // the counter's fallback talk heard the course first
+    // her walk (from exit-2 on)
+    let home = false
+    if (walking(was)) { walked.current += dt * WALK_MS; const a = alongPath(path, walked.current); home = a.end
+      if (fig.current) { fig.current.position.set(a.x, ground(a.x, a.z), a.z); fig.current.rotation.y = a.end ? Math.atan2(toW(F, 0, 0)[0] - a.x, toW(F, 0, 0)[1] - a.z) : a.yaw } }
+    else if (fig.current) { fig.current.position.set(start.x, ground(start.x, start.z), start.z); fig.current.rotation.y = Math.atan2(p.x - start.x, p.z - start.z) }
+    const s = stepOpen(was, { dt, moved, turn, o: oKey.current, home })
+    oKey.current = false
+    st.current = s
+    if (introHeard(s) && !introHeard(was)) { const sp = getSpine(); if (sp) putSpine(heardIntro(sp)) }
+    if (fig.current) setSpineSpot('veyra', { zone: 'continent', x: fig.current.position.x, z: fig.current.position.z })
+    const want = s.step === 'done' ? 'idle' : s.step === 'walk' || (s.step === 'exit-2' && walked.current > 0.3) ? 'walk' : 'talk'
+    if (want !== act) setAct(want)
+    const ln = OPEN_LINE[s.step] ?? null, card = cardOf(s.step)
+    const k = `${s.step}`
+    if (s.step === 'done') { onUi(null); onDone(); return }
+    if (k !== sig.current) { sig.current = k; onUi(s.step === 'walk' ? null : { step: s.step, who: ln?.who ?? null, line: ln?.line ?? null, card }) }
+  })
+  return (
+    <group ref={fig} position={[start.x, ground(start.x, start.z), start.z]}>
+      <FolkModel look={folkLook('veyra')} action={act} seed={7} />
+    </group>
+  )
+}
+
+/** the opening's caption + card, over the game (outside the Canvas). The card names the active device's controls. */
+export function StationOpenHud({ ui }: { ui: OpenUi | null }) {
+  const pad = usePadKind()
+  if (!ui) return null
+  const m = loadBindings(), key = (id: Parameters<typeof hintFor>[1], d: string) => hintFor(m, id, 'key') ?? d
+  const card = ui.card === 'move' ? (pad ? MOVE_CARD_PAD : moveCardKeys(key('move.forward', 'W'), key('move.left', 'A'), key('move.back', 'S'), key('move.right', 'D')))
+    : ui.card === 'look' ? (pad ? LOOK_CARD_PAD : LOOK_CARD_KEY) : ui.card === 'menu' ? MENU_CARD : null
+  return (
+    <div data-open={ui.step} style={{ position: 'absolute', left: 0, right: 0, bottom: 120, display: 'grid', justifyItems: 'center', gap: 10, pointerEvents: 'none', zIndex: 30 }}>
+      {card && <div data-open-card={ui.card} style={{ padding: '8px 16px', borderRadius: 10, background: 'rgba(243,227,195,.94)', color: '#2a2118', font: '700 16px system-ui', boxShadow: '0 4px 18px rgba(0,0,0,.35)' }}>{card}</div>}
+      {ui.line && <div data-open-line={ui.who ?? ''} style={{ maxWidth: 640, padding: '10px 18px', borderRadius: 10, background: 'rgba(20,22,26,.8)', color: '#f3e3c3', font: '500 17px system-ui', textAlign: 'center' }}>
+        <b data-open-speaker style={{ color: ui.who === 'morel' ? '#9fd8c8' : '#f0b878', marginRight: 8 }}>{ui.who === 'morel' ? MOREL_NAME : VEYRA_NAME}</b><span data-open-text>{ui.line}</span>
+      </div>}
+    </div>
+  )
+}

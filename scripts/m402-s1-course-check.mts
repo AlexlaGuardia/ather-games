@@ -72,7 +72,7 @@ try {
   }
   const click = (label: string) => p.evaluate((l: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => (e as HTMLElement).innerText.replace(/^\s*›?\s*/, '').trim() === l) as HTMLElement | undefined; b?.click(); return !!b }, label)
   const through = async (last: string, n: number, shot?: string) => { for (let i = 0; i < n; i++) { if (shot && i === 1) await p.screenshot({ path: `${out}/${shot}` }); await click('…'); await sleep(350) } await click(last); await sleep(600) }
-  ok(await talkTo(/Berths are full\. They're always full\./), 'T1 at the desk: "Berths are full. They\'re always full."')
+  ok(await talkTo(/Three stops on the path\./), 'M432: at the desk before the opening ended, her exit lines: "Three stops on the path."')
   await through('…', 3, 'b-t1-veyra.png')
   ok((await S())?.intro === true && (await T()) === 'course-start', `T1 heard: marker on the course start (${await T()})`)
   const course = await p.evaluate(() => (window as any).__course.course())

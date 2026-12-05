@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { canDrive, arriveStation, openGaleHaven, STATION_REACH, grantCourser, parkCourser, lateCourser, spineLoadStart } from './spine'
 import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK } from './spine-station-lines'
 import { ACTS, COURSE_PAR, MISS_PENALTY, advance, arriveYard, readNote, inspectShip, sceneFor, spineQuest, fmtPar, courseOpen, finishRun, fmtTime, freshSpine, heardIntro, isSpineNewborn, parseSpine, runAgain, scoredTime, spineTarget, type Act, type Spine } from './spine'
-import { T1_INTRO, T1_START, T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T4_MARKER, T4_BARK } from './station-course-lines'
+import { T1_START, T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T4_MARKER, T4_BARK } from './station-course-lines'
 import { courseAt, courseBoxes, layCourse, startRun, stepRun, runFinished, hitPlate, missedPlates, PLATE_COUNT } from '../continent/station-course'
 import { freshTut, legacyTut } from '../ather/glade-tutorial'
 import { YARD_MAIL, MAIL_RIFLE, MAIL_KEYS, MAIL_NOTE, COURSER_KEYS, T5_SCENE, T5_NARRATION, T5_QUEST, T6_PROMPT, T6_SCENE, T6_RIFLE, T6_KEYS, T6_NOTE,
@@ -133,8 +133,8 @@ if (existsSync(CANON)) {
   const veyra = (t: string) => [...t.matchAll(/^VEYRA: (.+)$/gm)].map(m => m[1])
   const scenes = (t: string) => [...t.matchAll(/^\[SCENE: (.+)\]$/gm)].map(m => m[1])
   const t1 = sec('T1'), t1v = veyra(t1)
-  ok(JSON.stringify(t1v) === JSON.stringify([...T1_INTRO.map(l => l.line), T1_START, T1_BARK]), 'T1 lines')
-  ok(JSON.stringify(scenes(t1)) === JSON.stringify(T1_INTRO.filter(l => l.scene).map(l => l.scene)), 'T1 scenes')
+  // M432: the four T1 course-intro rows are RETIRED by lark 12-05c (lines-12-05c.test.ts); course-start + course-bark stay
+  ok(t1v.slice(-2).join('|') === [T1_START, T1_BARK].join('|') && t1v.length === 6, 'T1 kept lines (course-start, course-bark)')
   const t2 = sec('T2')
   ok(JSON.stringify(veyra(t2)) === JSON.stringify(T2_DONE('{time}').map(l => l.line)) && JSON.stringify(scenes(t2)) === JSON.stringify(T2_DONE('x').filter(l => l.scene).map(l => l.scene)), 'T2 lines + scene')
   const t3 = sec('T3')
