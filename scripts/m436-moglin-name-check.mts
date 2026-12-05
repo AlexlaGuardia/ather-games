@@ -72,7 +72,7 @@ const roster = () => p.evaluate(() => {
 const bubble = () => p.evaluate(() => document.querySelector('[data-talk-bubble]')?.firstElementChild?.textContent ?? '')
 /** into the Wilds at the settlement, 2 m off its nearest Moglin facing it, E: returns the hello + the visit as the hook saw it */
 const talk = async (leg: string) => {
-  await wildsAt(p, st.x, st.z)
+  await wildsAt(p, st.x, st.z, { tol: 6 })   // a staging point only (the tp below stands her by the Moglin); after a reload she can slide ~3 m off the plaza centre
   await sleep(6000)
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z), st.x, st.z); await sleep(4000)
   await p.mouse.click(200, 420); await sleep(800)   // as m108's Digger leg: focus the canvas before E
