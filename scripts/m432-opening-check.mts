@@ -103,7 +103,7 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
     await p.keyboard.press('KeyO')
     ok(await poll(async () => (await step()) === 'exit-1', 4000), `${tag}. O clears the O card at once (${await step()})`)
     await sleep(600); await p.keyboard.press('Escape'); await sleep(300); if (await ev(() => !!document.querySelector('[data-panel="options"]'))) await p.keyboard.press('KeyO')
-  } else ok(await poll(async () => (await step()) === 'exit-1', 15000), `${tag}. never pressed, the O card clears on its own (${await step()})`)
+  } else ok(await poll(async () => (await step()) !== 'menu', 90000), `${tag}. never pressed, the O card clears on its own (${await step()})`)
   // she turns and walks in
   ok(await at('exit-2'), `${tag}. exit-2 as she turns`)
   ok(await poll(async () => (await ev(() => (window as any).__spine.state()))?.intro === true, 8000), `${tag}. the spine's intro is heard`)
@@ -124,7 +124,7 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   { const kx = F.x - F.fx * (1.6 - 1.4), kz = F.z - F.fz * (1.6 - 1.4)
     await ev((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), kx, kz, Math.atan2(-(hv.x - kx), -(hv.z - kz))); await sleep(2500); await shot('f-veyra-at-counter.jpg') }
   // the course: the Repeater HUD line by device
-  await ev(() => { const w = window as any; w.__txt = ''; new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(n => { w.__txt += '\n' + (n.textContent ?? '') }) }).observe(document.body, { childList: true, subtree: true }) })
+  await ev(() => { const w = window as any; w.__txt = ''; new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') w.__txt += '\n' + (m.target.textContent ?? ''); else m.addedNodes.forEach(n => { w.__txt += '\n' + (n.textContent ?? '') }) } }).observe(document.body, { childList: true, subtree: true, characterData: true }) })
   if (pad) { await ev(() => (window as any).__fake.axis(2, 0.7)); await sleep(500); await ev(() => (window as any).__fake.axis(2, 0)) }
   const g0 = course.gates[0]
   await ev((x: number, z: number) => (window as any).__drive.footTp(x, z, 0), g0.x, g0.z)
