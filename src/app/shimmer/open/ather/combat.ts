@@ -225,6 +225,8 @@ export interface CombatField {
   /** M428 s2: a LINE wall (Firewall): its axis angle on the ground, length and width (shared/wall-line.ts WallLine). Absent = a disc
    *  of radius `r`; present = `r` is half its length (a bounding radius) and the footprint is the line's (combat-casts inFieldAt). */
   line?: { ang: number; len: number; w: number }
+  /** M428 s3: a wall HEARD from a mate (shared/wall-sync.ts): the caster's socket id and its own id for the wall. Absent = mine. */
+  from?: string; rid?: number
 }
 /** A raised terrain piece (terrain casts): grid cells (1 m, the engine's rounding), each `base` to `base + rise` m tall, until `until`. The numbers are castForMove's. */
 export interface CombatPiece {

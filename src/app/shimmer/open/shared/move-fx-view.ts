@@ -40,7 +40,13 @@ export function pinHeld(moveId: string, x: number, y: number, z: number, left: (
   h.kick?.()   // a burst at the wall at once, not at the next re-fire
   return true
 }
-type W = Window & { __moveFx?: { last: Last | null; fired: number; held?: Held | null; keeperShapes?: number; keeperShape?: KShape | null; shapeLive?: () => { ring: boolean; dome: boolean; puffs: number }; spirit?: { seen: string[]; fired: number; last: Last | null; shapes?: number } } }
+/** M428 s3 WALL SYNC: a MATE's wall (heard on the Wilds socket, shared/wall-sync.ts) plays its move's saved look at the wall, laid
+ *  along its line, re-firing on the wall's own clock (`left` = combat seconds left on THIS keeper's copy) until it ends. Many at once,
+ *  each its own loop; never touches this keeper's own held look. false = no saved look for the move (the orange strip still shows). */
+let wallLook: ((moveId: string, x: number, y: number, z: number, left: () => number, line?: WallLine) => boolean) | null = null
+export const playWallLook = (moveId: string, x: number, y: number, z: number, left: () => number, line?: WallLine): boolean => wallLook?.(moveId, x, y, z, left, line) ?? false
+type Remote = { key: string; x: number; z: number; line: WallLine | null; emits: number; live: boolean; spots: number }
+type W = Window & { __moveFx?: { last: Last | null; fired: number; held?: Held | null; keeperShapes?: number; keeperShape?: KShape | null; remote?: Remote[]; shapeLive?: () => { ring: boolean; dome: boolean; puffs: number }; spirit?: { seen: string[]; fired: number; last: Last | null; shapes?: number } } }
 
 export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: THREE.Vector3) => THREE.Vector3) {
   useEffect(() => {
@@ -82,6 +88,29 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
       h.kick = fire
       fire(); hold = window.setInterval(fire, every)
     }
+    // M428 s3: a mate's wall, its own loop (all of them stop with this hook)
+    const loops = new Set<number>()
+    wallLook = (moveId, x, y, z, left, line) => {
+      const key = `keeper:${moveId}`, e = savedMoveFx(key)
+      if (!e) return false
+      const st = w.__moveFx!, r: Remote = { key, x, z, line: line ? { ...line } : null, emits: 0, live: true, spots: 0 }
+      st.remote = [...(st.remote ?? []), r].slice(-8)
+      const secs = Math.max(0.1, left()), every = Math.max(150, e.fx.life[1] * 600)
+      let t = 0
+      const fire = () => {
+        const l = left()
+        if (l <= 0) { clearInterval(t); loops.delete(t); r.live = false; return }
+        const delay = heldDelay(e.fx.life[1], secs - l, secs)
+        if (r.line) {
+          const sc = wallLineScale(e.fx.spread[1], e.fx.floor, e.scale, r.line.w), pts = wallLineSpots(x, z, r.line)
+          for (const q of pts) fxPoolFor(scene).emit(e.fx, { x: q.x, y, z: q.z, scale: sc, sizeScale: e.scale * 0.08, delay, density: Math.min(1, 4 / pts.length + 0.25) })
+          r.spots = pts.length
+        } else fxPoolFor(scene).emit(e.fx, { x, y, z, scale: e.scale, delay })
+        r.emits++
+      }
+      fire(); t = window.setInterval(fire, every); loops.add(t)
+      return true
+    }
     const on = (ev: Event) => {
       const id = (ev as CustomEvent<CastEventDetail>).detail?.moveId
       const key = `keeper:${id}`, e = id ? savedMoveFx(key) : null
@@ -105,7 +134,7 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
       }
     }
     window.addEventListener(CAST_EVENT, on)
-    return () => { window.removeEventListener(CAST_EVENT, on); if (hold) clearInterval(hold); heldNow = null }
+    return () => { window.removeEventListener(CAST_EVENT, on); if (hold) clearInterval(hold); heldNow = null; for (const t of loops) clearInterval(t); loops.clear(); wallLook = null }
   }, [scene, camera, hand])
 }
 

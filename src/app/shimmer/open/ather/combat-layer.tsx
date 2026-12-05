@@ -9,7 +9,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { savedMoveFx } from '../shared/move-fx'   // M407 s4: a held field's dome = the move's saved shape
 import { shapeLayerFor } from '../shared/move-shape'
-import { pinHeld } from '../shared/move-fx-view'   // M428: a lasting wall's look plays at the wall, for as long as it stands
+import { pinHeld, playWallLook } from '../shared/move-fx-view'   // M428: a lasting wall's look plays at the wall, for as long as it stands
+import { WALL_KIND, encodeWall, decodeWall, wallKey, isOwnWall, lateSends } from '../shared/wall-sync'   // M428 s3: walls cross the Wilds socket
 import type { DomeShape } from '../shared/move-shape-core'
 import * as THREE from 'three'
 import { RANGE_GUNS, type RangeGun } from '../shared/gunplay'
@@ -448,6 +449,19 @@ function Tells({ c, heightAt, slot = 0 }: { c: React.MutableRefObject<Combat>; h
 const FX_S = 0.6
 type LiveFx = CastHit & { at: number; from: { x: number; y: number; z: number }; colour: string }
 const CAST_COLOUR: Record<string, string> = { terrain: '#b8b8c0', field: '#ffd9a0', status: '#9fd8ff', projectile: '#fff0b8', restore: '#9be59b', infusion: '#ffcf7a' }
+/** M428 s3 WALL SYNC (shared/wall-sync.ts): walls I sent, heard and re-sent to late joiners; the walls heard (laid once each).
+ *  window.__wallSync for the checks (reading only). */
+const WS = { sent: 0, heard: 0, late: 0, dup: 0, t: 0, told: new Map<number, Set<string>>(), keys: new Set<string>() }
+if (typeof window !== 'undefined') (window as unknown as { __wallSync?: unknown }).__wallSync = { get: () => ({ sent: WS.sent, heard: WS.heard, late: WS.late, dup: WS.dup }) }
+function hearWall(C: Combat, from: string, data: unknown) {
+  if (openNet()?.zone !== 'open:wilds') return
+  const i = (data as { i?: unknown } | null)?.i, key = wallKey(from, typeof i === 'number' ? i : -1)
+  if (WS.keys.has(key)) { WS.dup++; return }
+  const now = C.clock ?? 0, f = decodeWall(data, from, now, C.nextId)
+  if (!f) return
+  C.nextId++; WS.keys.add(key); if (WS.keys.size > 200) WS.keys.delete(WS.keys.values().next().value!)
+  C.fields = [...(C.fields ?? []), f]; WS.heard++
+}
 /** The placed fields (combat-casts.ts › stepFields): a faint disc and a ring on the ground for as long as each lasts. */
 function FieldDiscs({ c }: { c: React.MutableRefObject<Combat> }) {
   const discs = useRef<(THREE.Mesh | null)[]>([]), rings = useRef<(THREE.Mesh | null)[]>([]), domes = useRef<(THREE.Mesh | null)[]>([])
@@ -463,7 +477,9 @@ function FieldDiscs({ c }: { c: React.MutableRefObject<Combat> }) {
     const fs = c.current.fields ?? [], now = c.current.clock ?? 0
     for (const f of fs) if (f.wall && f.id > pinned.current) {   // M428 LASTING WALL: the cast's held look moves onto the wall and lives on its clock
       pinned.current = f.id
-      pinHeld(f.moveId, f.x, f.y + 0.1, f.z, () => (c.current.fields ?? []).includes(f) ? f.until - (c.current.clock ?? 0) : 0, f.line)
+      const left = () => (c.current.fields ?? []).includes(f) ? f.until - (c.current.clock ?? 0) : 0
+      if (f.from) playWallLook(f.moveId, f.x, f.y + 0.1, f.z, left, f.line)   // M428 s3: a mate's wall plays its own look (never takes over mine)
+      else pinHeld(f.moveId, f.x, f.y + 0.1, f.z, left, f.line)
     }
     let hf: (typeof fs)[number] | undefined
     for (const f of fs) if (f.dome) hf = f
@@ -753,6 +769,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     const hook = () => { const n = openNet(); if (!n || off) return; off = n.onRelay(m => {
       const N = net.current
       if (m.kind === FLAGS_KIND) { const f = decodeFlags(m.data); if (f) pf.current.heard.set(m.from, f); return }   // world-flagsync: a mate's url flags
+      if (m.kind === WALL_KIND) { hearWall(c.current, m.from, m.data); return }   // M428 s3: a keeper's lasting wall, laid here on my clock
       if (m.kind === ZONE_KIND) { const Z = zb.current; Z.heardN.set(m.from, (Z.heardN.get(m.from) ?? 0) + 1); hearClaim(Z.book, m.from, m.data, performance.now()); return }   // world-flagsync: heard even while off (the host's flags may switch it on)
       if (m.kind === ZSNAP_KIND || m.kind === ZHAND_KIND) { const Z = zb.current; if (!Z.on) return   // M348 s3: an owner's Hollows (and, from the world host, the champion)
         Z.zheard++; if (Z.inZ.length < 24) Z.inZ.push({ from: m.from, rows: decodeRows(m.data), hand: m.kind === ZHAND_KIND })
@@ -1155,7 +1172,10 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     if (casts?.current.length) {
       camera.getWorldDirection(aim)
       for (const spec of casts.current) {
+        const id0 = C.nextId
         const hit = runCast(C, T, camera.position, aim, spec)
+        { const n = openNet(), now = C.clock ?? 0   // M428 s3: a wall I just laid: tell everyone in this Wilds room
+          if (n && n.zone === 'open:wilds') for (const f of C.fields ?? []) if (f.id >= id0 && isOwnWall(f, now)) { n.relay(WALL_KIND, encodeWall(f, now)); WS.sent++ } }
         if (hit) fx.current.push({ ...hit, at: performance.now() / 1000, from: { x: camera.position.x + aim.x * 0.6, y: camera.position.y - 0.25, z: camera.position.z + aim.z * 0.6 }, colour: CAST_COLOUR[spec.archetype] ?? '#ffffff' })
         for (const t of hit?.to ?? []) fx.current.push({ kind: 'bolt', ...t, r: 0.4, hit: 0, at: performance.now() / 1000, from: { x: hit!.x, y: hit!.y, z: hit!.z }, colour: CAST_COLOUR[spec.archetype] ?? '#ffffff' })
         onCast?.(spec, hit)
@@ -1195,6 +1215,9 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     { const N = net.current, n = openNet()
       if ((N.host || C.bubbles) && N.share && n) { const k = newDrops(C, N.seen, !N.wasHost); N.wasHost = true; if (k.length) n.relay(KILL_KIND, { k }) }
       else N.wasHost = false }
+    { const n = openNet(); WS.t -= dt   // M428 s3: my walls still standing, to a keeper who arrived since (a late joiner)
+      if (n && n.zone === 'open:wilds' && WS.t <= 0) { WS.t = 0.5; const now = C.clock ?? 0
+        for (const [to, f] of lateSends((C.fields ?? []).filter(f => isOwnWall(f, now)), n.live(), WS.told)) { n.relay(WALL_KIND, encodeWall(f, now), to); WS.late++ } } }
     stepFields(C, T, feet); stepPieces(C)
     if (C.events.length) {
       const now = performance.now() / 1000
