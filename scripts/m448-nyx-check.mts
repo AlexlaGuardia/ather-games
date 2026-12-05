@@ -45,6 +45,9 @@ try {
   await p.waitForFunction('!!window.__drive && !!window.__towns', { timeout: 240000 })
   await dismissStartCard(p).catch(() => false)
   await sleep(3000); await p.mouse.click(640, 380).catch(() => {}); await sleep(500)
+  // the drive card ('Press any key to drive') covered every shot: a key press passes it
+  for (let k = 0; k < 5 && /Press any key to drive/.test(await p.evaluate(() => document.body.innerText)); k++) { await p.keyboard.press('ShiftLeft'); await sleep(1200) }
+  ok(!/Press any key to drive/.test(await p.evaluate(() => document.body.innerText)), 'the drive card is gone (shots are clear)')
   const foot = () => p.evaluate(() => (window as any).__drive.foot()) as Promise<{ mode: string; px: number; py: number; pz: number }>
   const tp = (x: number, z: number, yaw: number, pitch = -0.08) => p.evaluate(`window.__drive.footTp(${x}, ${z}, ${yaw}, ${pitch})`)
   const towns = () => p.evaluate(() => (window as any).__towns.shown()) as Promise<{ place: string; buildings: number; station: boolean }[]>
