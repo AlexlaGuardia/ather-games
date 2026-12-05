@@ -422,14 +422,16 @@ cmd_tsc() {
   mkdir -p "$COORD_DIR"
   (
     if ! flock -n 8; then
-      echo ">> coord tsc: another lane's typecheck is running; queued behind it (one at a time, ~2 GB each)" >&2
+      echo ">> coord tsc: another lane's typecheck is running; queued behind it (one at a time, up to ~3 GB each)" >&2
       t0=$(now_epoch)
       flock -w 1200 8 || { echo "coord tsc: waited 20 min for the typecheck lock; giving up" >&2; printf '%s\ttsc-queue\t%s\t1200s\tGAVE-UP\t-\n' "$(now_iso)" "$WIN" >> "$COORD_DIR/waits.log"; exit 1; }
       printf '%s\ttsc-queue\t%s\t%ss\tok\t-\n' "$(now_iso)" "$WIN" "$(( $(now_epoch) - t0 ))" >> "$COORD_DIR/waits.log"
     fi
-    cmd_memgate 1900 900 "typecheck" $BASHPID || exit 1
+    # 12-04: tsc outgrew Node's ~2 GB default heap (sprites-wire1204d OOM'd; 3072 passed). Same 3 GB
+    # ceiling as the build, and the gate reserves what that ceiling can actually reach.
+    cmd_memgate 2800 900 "typecheck" $BASHPID || exit 1
     cd "$REPO"
-    npx tsc --noEmit "$@"
+    NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=3072" npx tsc --noEmit "$@"
   ) 8>"$COORD_DIR/tsc.lock"
 }
 
@@ -745,7 +747,7 @@ cmd_status() {
     fi
   fi
   echo "--- memory ---"
-  echo "  $(mem_avail_mb) MB available, $(mem_pending_mb) MB reserved by running jobs (peaks: build 3200, sweep 2800, dev server 2200, tsc 1900, browser 1500, blender 1200; +${MEM_FLOOR} floor)"
+  echo "  $(mem_avail_mb) MB available, $(mem_pending_mb) MB reserved by running jobs (peaks: build 3200, sweep 2800, dev server 2200, tsc 2800, browser 1500, blender 1200; +${MEM_FLOOR} floor)"
   echo "--- build lock ---"
   if [ -d "$LOCKDIR" ]; then
     echo "  HELD — $(lock_owner_info | tr '\n' ' ')  age=$(lock_age)s"
