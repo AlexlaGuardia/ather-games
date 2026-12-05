@@ -4,6 +4,7 @@
 // (automation-only __fight.castNow: the same benchCastSpec -> runCast path a worn cast takes; Flame Barrage is SHELVED, so no bar
 // holds it) at a slowed 8 m/s (__fight.boltSpeed) so the flock is seen in flight.
 //   1. the cast loosed a VOLLEY: >= 5 flame-barrage bolts live at once
+//   (the aim is ~29 deg off the middle Hollow, to one side: a straight fan would miss the far Hollow, so a hit there is a curve)
 //   2. the bolts CURVE: at least two change heading by > 4 deg between their first and last seen legs
 //   3. it HITS MORE THAN ONE: the landed bolts struck >= 2 of the 3 held Hollows
 //   4. 0 page errors. Shot mid-volley (a-flock-in-flight.jpg) and after (b-landed.jpg).
@@ -30,6 +31,8 @@ const hollows = async (p: Page) => ((await p.evaluate(() => (window as any).__fi
 const eyeOf = (p: Page) => p.evaluate(() => (window as any).__fight.eye()) as Promise<{ x: number; y: number; z: number }>
 const look = (p: Page, yaw: number, pitch: number) => p.evaluate((y: number, q: number) => (window as any).__ather.look(y, q), yaw, pitch)
 
+/** the cast is aimed this far (rad, ~29 deg) to one side of the middle Hollow, so the fan must CURVE to reach the far ones */
+const AIM_OFF = 0.5
 const brs: Awaited<ReturnType<typeof launch>>[] = []
 try {
   brs.push(await launch())
@@ -57,7 +60,7 @@ try {
   const hs = (await hollows(a)).filter(h => three.some(t => t.id === h.id))
   console.log(`   eye ${JSON.stringify(e)} held ${JSON.stringify(hs)}`)
   const mid = hs.find(h => h.id === three[1].id)!
-  await look(a, base, Math.atan2(mid.y + 1.05 - e.y, Math.hypot(mid.x - e.x, mid.z - e.z))); await sleep(400)
+  await look(a, base - AIM_OFF, Math.atan2(mid.y + 1.05 - e.y, Math.hypot(mid.x - e.x, mid.z - e.z))); await sleep(400)
   await a.evaluate(() => (window as any).__fight.boltSpeed(8))
   const b0 = (await bolts(a))!, n0 = b0.log.length ? b0.log[b0.log.length - 1].id : -1
   const cast = await a.evaluate(() => (window as any).__fight.castNow('flame-barrage'))
@@ -80,7 +83,7 @@ try {
   let curved = 0
   for (const [id, t] of tracks) {
     if (t.length < 4) continue
-    const k = Math.max(1, Math.floor(t.length / 3)), a0 = heading(t[0], t[k]), a1 = heading(t[t.length - 1 - k], t[t.length - 1])   // first third's chord vs last third's
+    const a0 = heading(t[0], t[1]), a1 = heading(t[t.length - 2], t[t.length - 1])   // first moved leg vs last
     const d = Math.abs(Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0))) * 180 / Math.PI
     console.log(`   bolt ${id}: ${t.length} samples, heading turned ${d.toFixed(1)} deg`)
     if (d > 4) curved++
