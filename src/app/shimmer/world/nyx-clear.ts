@@ -14,6 +14,27 @@
 // ferry, Gale Haven's port, the Passage cavern, the Citadel's heritage wall, lanes, walks, paving, the town-name boards,
 // and every builder zone (m317-venue).
 
+// ── M448 s2 STAND-INS (Alex 12-05 17:52, hub chat: "keep live for now" the functions that lost their only home with the towns,
+// until he re-hangs them on buildings he places). ONE of each, on the very building its door was bound to on the full plan
+// (doors bind there first, business/doors.ts › doorsOf), so each stands where the plan puts it on his sculpted ground (the
+// plan reads the live layer's heights: floors at the ground, nothing floats). `plan` = the rule in doors.ts / market.ts that
+// chose the building, so Alex's own building can take the door over later (drop the row here, tag his piece).
+export interface StandIn {
+  /** what the player does there */ fn: string
+  /** the door key kept (a `smith:` key is a prefix: every school's runesmith) */ door: string
+  /** a market lot: the town + the trade its deed offers (lot ids move with the sculpt; the trade does not) */ lot?: { town: string; trade: string }
+  /** where the building came from (the plan rule that bound the door) */ plan: string
+}
+export const NYX_STAND_INS: readonly StandIn[] = [
+  { fn: 'runesmith: cut your school\'s letters (the first errand)', door: 'smith:', plan: "doors.ts doorsOf: at each school's seat, the town's plain building nearest its heart (Veradyn: nearest the Barrier Temple's isle). Every seat's smith stays: each school cuts only its own letters" },
+  { fn: 'imbue: Idony seats the letters into a vessel', door: 'front:enchant-temple', plan: "the Citadel's authored Enchant Temple front (towns/plan.ts, citadel), Idony at its door (door-folk.ts)" },
+  { fn: 'the Co. trade board (haul contracts)', door: 'front:trade-co', plan: "doors.ts doorsOf: the Citadel's plain building nearest the citadel-hall (the old GE building)" },
+  { fn: 'the deed market: buy a business lot', door: 'lot', lot: { town: 'rune-hold', trade: 'smithy' }, plan: "market.ts marketFull: Rune Hold's smithy lot (a turner: the lot nearest the middle band of the town); its deed card" },
+  { fn: 'the courser lot (whole coursers, Ashcombe)', door: 'front:courserlot:rune-hold', plan: "doors.ts doorsOf: Rune Hold's next free plain building farthest from the heart, after the yard" },
+  { fn: 'the courser yard (Core / Trim / Rune parts)', door: 'front:courseryard:unnamed-village-24', plan: "doors.ts doorsOf: Fernhollow's free plain building farthest from the heart. Not Rune Hold's: v0076 puts that one on a shelf 50 m over the town" },
+  { fn: 'the smokehouse: cooking + farmed meat', door: 'front:smokehouse:rune-hold', plan: "doors.ts doorsOf: Rune Hold's plain building nearest the heart that nothing else holds" },
+]
+
 // ── M448 (Alex 12-05: "remove the buildings for now and just focus on the terrain" · "Remove all but the Station" · "start
 // from scratch, i can mark the foundations as i sculpt"). THE ONE LIST: what still stands on Nyx's surface. The clear is now
 // ON FOR EVERY PLAYER in the browser (no flag needed); ?nyxclear=0 in the URL brings the old code-built towns back for that tab
@@ -24,9 +45,12 @@ export const NYX_CLEAR = {
   whole: [] as readonly string[],
   /** the AUTHORED buildings that stay (by their plan `front` id). M448: only the Travelers Station (Rune Hold). */
   keepFronts: ['station'] as readonly string[],
-  /** the doors that stay lit, on their own buildings. M448: only the Station's (Veyra's counter, the spine's act 1-4 desk). */
-  keepDoorKeys: ['front:station'] as readonly string[],
-  keepDoorPrefixes: [] as readonly string[],
+  /** the doors that stay lit, on their own buildings. M448: the Station's (Veyra's counter, the spine's act 1-4 desk); s2: the
+   *  stand-ins' (NYX_STAND_INS) */
+  keepDoorKeys: ['front:station', ...NYX_STAND_INS.filter(s => !s.lot && !s.door.endsWith(':')).map(s => s.door)] as readonly string[],
+  keepDoorPrefixes: NYX_STAND_INS.filter(s => s.door.endsWith(':')).map(s => s.door) as readonly string[],
+  /** s2: the market lots that stay for sale (by town + trade) */
+  keepLots: NYX_STAND_INS.flatMap(s => (s.lot ? [s.lot] : [])) as readonly { town: string; trade: string }[],
   /** M448: the published World Builder zones (Fernhollow's m317-venue concert stage) still stand? */
   zones: false,
   /** M448: the plan's other structures still stand? (Veradyn's Barrier Temple, the Citadel's heritage wall, Gale Haven's
@@ -70,10 +94,13 @@ export function nyxClearOn(): boolean {
 /** is this whole place cleared (no building, no door)? */
 export const clearsWhole = (placeId: string) => NYX_CLEAR.whole.includes(placeId)
 
-/** does this door stay lit when the clear is on? */
-export function keepsDoor(placeId: string, key: string): boolean {
+/** does this market lot (its town + the trade it offers) stay for sale when the clear is on? (M448 s2) */
+export const keepsLot = (placeId: string, trade: string | undefined) => !!trade && !clearsWhole(placeId) && NYX_CLEAR.keepLots.some(l => l.town === placeId && l.trade === trade)
+
+/** does this door stay lit when the clear is on? (a market lot's door passes its trade: M448 s2) */
+export function keepsDoor(placeId: string, key: string, trade?: string): boolean {
   if (clearsWhole(placeId)) return false
-  return NYX_CLEAR.keepDoorKeys.includes(key) || NYX_CLEAR.keepDoorPrefixes.some(p => key.startsWith(p))
+  return NYX_CLEAR.keepDoorKeys.includes(key) || NYX_CLEAR.keepDoorPrefixes.some(p => key.startsWith(p)) || keepsLot(placeId, trade)
 }
 
 /** does this authored building (its plan `front` id) stay? */

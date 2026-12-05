@@ -117,7 +117,7 @@ function clearedPlan(R: Region, i: number): TownPlan {
   let p = m.get(i)
   if (!p) {
     const full = fullPlan(R, i), id = R.meta.places[i].id
-    const stand = new Set(doorsFull(R, id).filter(d => keepsDoor(id, d.key)).map(d => d.b))
+    const stand = new Set(doorsFull(R, id).filter(d => keepsDoor(id, d.key, d.offer?.kind)).map(d => d.b))
     p = { ...full, buildings: full.buildings.filter(b => stand.has(b) || keepsFront(id, b.front)) }
     if (clearsWhole(id)) delete p.station
     if (!NYX_CLEAR.structures) {   // M448: the temple, the wall and the port's buildings go too; the piers stay (they are docks)

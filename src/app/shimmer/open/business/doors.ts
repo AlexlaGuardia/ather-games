@@ -172,7 +172,7 @@ const keptCache = new WeakMap<Region, Map<string, Door[]>>()
 export function doorsCached(R: Region, townId: string): Door[] {
   if (!nyxClearOn()) return doorsFull(R, townId)
   let m = keptCache.get(R); if (!m) keptCache.set(R, m = new Map())
-  let d = m.get(townId); if (!d) m.set(townId, d = doorsFull(R, townId).filter(x => keepsDoor(townId, x.key)))
+  let d = m.get(townId); if (!d) m.set(townId, d = doorsFull(R, townId).filter(x => keepsDoor(townId, x.key, x.offer?.kind)))
   return d
 }
 export function doorByKey(R: Region, key: string): Door | undefined {

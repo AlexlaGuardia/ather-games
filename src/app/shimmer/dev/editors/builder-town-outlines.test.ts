@@ -9,6 +9,7 @@ import { cachedPlan, fullPlan, stationBoxes } from '../../open/foot-solids'
 import { footprint, townRadius } from '../../open/towns/plan'
 import { setNyxClear, NYX_CLEAR } from '../../world/nyx-clear'
 import { townOutlines } from './builder-town-outlines'
+import { doorsCached } from '../../open/business/doors'
 import { nyxOverlay, outlinesIn, lineColor, ROAD_COLOR } from './builder-pois'
 
 const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
@@ -39,8 +40,14 @@ setNyxClear(true)
 const cl = townOutlines(R)
 let wantCl = 0
 meta.places.forEach((p, i) => { if (townRadius(p) > 0) { const pl = cachedPlan(R, i); wantCl += pl.buildings.length + (pl.station ? stationBoxes(pl.station).length : 0) } })
-// M448 (12-05): the clear keeps ONLY the Travelers Station: its building + its field's walls are Rune Hold's only outlines
-ok(by(cl, 'rune-hold', 'building') === 1 && by(cl, 'rune-hold', 'station') === stationBoxes(rhPlan.station!).length && cl.length === by(cl, 'rune-hold'), `nyxclear: only the Station outlined (${by(cl, 'rune-hold', 'building')} building + ${by(cl, 'rune-hold', 'station')} field walls; ${cl.length} in all)`)
+// M448 (12-05): the clear keeps the Travelers Station (its building + its field's walls). ★ M448 s2 CHANGED THIS ASSERT BECAUSE THE
+// RULING CHANGED (Alex 12-05 17:52): the stand-ins (world/nyx-clear.ts NYX_STAND_INS) stand too, so the outlines are exactly the
+// Station's + one building under each lit stand-in door (Rune Hold: the Station + 3; elsewhere: the stand-ins only)
+{
+  const lit = meta.places.flatMap(p => doorsCached(R, p.id).map(d => ({ place: p.id, pts: JSON.stringify(footprint(d.b)) })))
+  const outlinedAll = lit.every(d => cl.some(o => o.place === d.place && o.kind === 'building' && JSON.stringify(o.pts) === d.pts))
+  ok(by(cl, 'rune-hold', 'building') === 4 && by(cl, 'rune-hold', 'station') === stationBoxes(rhPlan.station!).length && cl.filter(o => o.kind === 'building').length === lit.length && outlinedAll, `nyxclear: the Station + every stand-in outlined, nothing else (${by(cl, 'rune-hold', 'building')} Rune Hold buildings + ${by(cl, 'rune-hold', 'station')} field walls; ${cl.filter(o => o.kind === 'building').length} buildings for ${lit.length} lit doors)`)
+}
 ok(cl.length === wantCl && cl.length < full.length / 4 && cl.length > 0, `nyxclear: only what stands (${cl.length} of ${full.length})`)
 for (const f of NYX_CLEAR.keepFronts) {
   const i = meta.places.findIndex((_, k) => townRadius(meta.places[k]) > 0 && fullPlan(R, k).buildings.some(b => b.front === f))
