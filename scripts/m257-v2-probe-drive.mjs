@@ -6,13 +6,22 @@
 //   ssh ajin@edesk "'/mnt/c/Program Files/nodejs/node.exe' 'C:\Users\user\serberus\perf-probe\m257-v2-probe-drive.mjs'"
 // Saves are stubbed (POSTs to save/garden/owner answered locally); both windows join one throwaway party (two distinct players);
 // each profile's prior party key is put back at the end.
+// s2 (magi-M257driver, 12-05), after the first unattended run read hidden windows as numbers:
+//   * GUARD before every sampling phase: each window must be document.visibilityState=visible, ground pieces built > 0 and have a
+//     position; otherwise it prints `ABORT <phase> ...`, marks the CSV, restores the party key and exits 3. No silent bad reading.
+//   * position: __ather.state() (walker.tsx loco px/pz), falling back to __ather.wmGround() (page.tsx pos x/z); `pos` names the source.
+//   * GPU objects: the Wilds has no __glMemory (only program-keeper-view mounts it), so the driver counts LIVE WebGL objects itself
+//     (create* minus delete* on the context prototypes, installed before the page's scripts): glTex / glBuf / glProg. Read-only.
+//   * env: M257_PORTS (default 9222,9223), M257_DRY=1 (load v2, guard, one tp, sample, exit 0; no CSV marks off Windows).
+//   Dry-run proof: scripts/m257-v2-driver-dry-check.mts (headless Chrome on the EliteDesk).
 import { execFile } from 'node:child_process'
 const URL0 = process.env.M257_URL ?? 'https://ather.games/shimmer/open/ather?hour=14&waymark=greg'
 const IDLE = +(process.env.M257_IDLE ?? 90), SPEED = +(process.env.M257_SPEED ?? 15)
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const CODE = 'MV' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X')
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true }
-const mark = t => new Promise(r => execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'C:\\Users\\user\\serberus\\perf-probe\\perf-probe.ps1', 'mark', t], () => r()))
+const PORTS = (process.env.M257_PORTS ?? '9222,9223').split(',').map(Number), DRY = process.env.M257_DRY === '1'
+const mark = t => process.platform !== 'win32' ? Promise.resolve() : new Promise(r => execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'C:\\Users\\user\\serberus\\perf-probe\\perf-probe.ps1', 'mark', t], () => r()))
 const log = (...a) => console.log(new Date().toTimeString().slice(0, 8), ...a)
 
 async function cdp(port) {
@@ -32,12 +41,39 @@ const SEED = (code) => `(() => { if (location.protocol !== 'https:') return
   localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('ather:mp:party', ${JSON.stringify(code)})
   localStorage.setItem('open.tutorial.v1', ${JSON.stringify(JSON.stringify(TUT))})
   localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 })) })()`
-const SAMPLE = `(() => { const a = window.__ather?.state?.() ?? {}; const g = window.__glMemory?.() ?? {}; const m = performance.memory ?? {}
-  return { x: Math.round(a.px ?? NaN), z: Math.round(a.pz ?? NaN), heap: Math.round((m.usedJSHeapSize ?? 0) / 1048576), geo: g.geometries, tex: g.textures, prog: g.programs,
-    ground: window.__groundBuilt?.(), pend: window.__groundPending?.(), zone: window.__ather?.zone?.() } })()`
+// live WebGL objects per page (created minus deleted), counted on the context prototypes before any page script runs
+const GLHOOK = `(() => { if (window.__m257gl) return; const c = window.__m257gl = { tex: 0, buf: 0, prog: 0, fb: 0, rb: 0, ctx: 0 }
+  const K = { Texture: 'tex', Buffer: 'buf', Program: 'prog', Framebuffer: 'fb', Renderbuffer: 'rb' }
+  for (const C of [self.WebGLRenderingContext, self.WebGL2RenderingContext]) { if (!C) continue; const P = C.prototype
+    for (const [n, k] of Object.entries(K)) { const mk = P['create' + n], rm = P['delete' + n]; if (!mk || !rm) continue
+      P['create' + n] = function (...a) { const o = mk.apply(this, a); if (o) c[k]++; return o }
+      P['delete' + n] = function (o, ...a) { if (o && !o.__m257dead) { o.__m257dead = 1; c[k]-- } return rm.call(this, o, ...a) } } }
+  const gc = HTMLCanvasElement.prototype.getContext
+  HTMLCanvasElement.prototype.getContext = function (t, ...a) { const r = gc.call(this, t, ...a); if (r && /webgl/.test(t) && !r.__m257) { r.__m257 = 1; c.ctx++ } return r } })()`
+const SAMPLE = `(() => { const A = window.__ather ?? {}; let a = null; try { a = A.state?.() ?? null } catch (e) {}
+  let x = a?.px, z = a?.pz, pos = 'state'
+  if (!Number.isFinite(x)) { let w = null; try { w = A.wmGround?.() ?? null } catch (e) {} x = w?.x; z = w?.z; pos = 'wmGround' }
+  if (!Number.isFinite(x)) pos = null
+  const g = window.__m257gl ?? null, m = performance.memory ?? null, r = v => Number.isFinite(v) ? Math.round(v) : null
+  return { vis: document.visibilityState, x: r(x), z: r(z), pos, stateKeys: a ? Object.keys(a).length : null,
+    heap: m ? r(m.usedJSHeapSize / 1048576) : null, glTex: g?.tex ?? null, glBuf: g?.buf ?? null, glProg: g?.prog ?? null, glCtx: g?.ctx ?? null,
+    calls: A.calls?.() ?? null, ground: window.__groundBuilt?.() ?? null, pend: window.__groundPending?.() ?? null, zone: A.zone?.() ?? null } })()`
 const all = (ps, f) => Promise.all(ps.map(f))
 async function sample(ps, tag) { const s = await all(ps, p => p.ev(SAMPLE)); s.forEach((v, i) => log(`[${tag}] ${'AB'[i]}`, JSON.stringify(v))); return s }
-async function idle(ps, secs, tag) { const t0 = Date.now(); while (Date.now() - t0 < secs * 1000) { await sample(ps, tag); await sleep(15000) } }
+const restoreParty = ps => all(ps, p => p.ev(`(() => { const v = localStorage.getItem('ather:m257:prevParty'); if (v) localStorage.setItem('ather:mp:party', v); else localStorage.removeItem('ather:mp:party'); localStorage.removeItem('ather:m257:prevParty'); return true })()`))
+// GUARD: a hidden / not-rendering / position-less window is not a reading. Abort loudly before the phase, never after the run.
+async function guard(ps, tag) {
+  const s = await sample(ps, `${tag} guard`), bad = []
+  s.forEach((v, i) => { const w = 'AB'[i]
+    if (!v) { bad.push(`${w}: page did not answer`); return }
+    if (v.vis !== 'visible') bad.push(`${w}: visibilityState=${v.vis}`)
+    if (!(v.ground > 0)) bad.push(`${w}: ground built=${v.ground}`)
+    if (v.x === null || v.z === null) bad.push(`${w}: no position (state keys ${v.stateKeys})`) })
+  if (!bad.length) { log(`GUARD OK [${tag}]`); return }
+  log(`ABORT [${tag}] ${bad.join('; ')} -- this run is NOT a reading`); await mark(`ABORT ${tag}`)
+  await restoreParty(ps).catch(() => {}); ps.forEach(p => p.close()); process.exit(3)
+}
+async function idle(ps, secs, tag) { await guard(ps, tag); const t0 = Date.now(); while (Date.now() - t0 < secs * 1000) { await sample(ps, tag); await sleep(15000) } }
 const tp = (p, x, z, dx = 0) => p.ev(`window.__ather.tp(${x + dx}, ${z + dx}, 0)`)
 
 async function loadAll(ps, q) {
@@ -51,7 +87,7 @@ async function moments(ps, label, net) {
   const G = fd.pts[0], C = city.pts[city.pts.length - 1]
   await all(ps, (p, i) => tp(p, G[0] + 20, G[1] - 20, i * 3)); await sleep(3000)
   await mark(`${label} idle at Greg`); log(`== ${label} idle at Greg`); await idle(ps, IDLE, `${label} greg`)
-  await mark(`${label} walk path Greg->Brightstead`); log(`== ${label} walk`)
+  await guard(ps, `${label} walk`); await mark(`${label} walk path Greg->Brightstead`); log(`== ${label} walk`)
   let last = 0
   for (let k = 1; k < fd.pts.length; k++) {
     const [ax, az] = fd.pts[k - 1], [bx, bz] = fd.pts[k], d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(d / (SPEED / 2)))
@@ -65,14 +101,16 @@ async function moments(ps, label, net) {
   await mark(`${label} back at Greg`); log(`== ${label} back`); await idle(ps, IDLE, `${label} back`)
 }
 
-const ps = [await cdp(9222), await cdp(9223).catch(() => null)].filter(Boolean)
+const ps = [await cdp(PORTS[0]), ...await Promise.all(PORTS.slice(1).map(n => cdp(n).catch(() => null)))].filter(Boolean)
 log(`windows ${ps.length}, party ${CODE}`)
-for (const p of ps) { await p.send('Page.enable'); await p.send('Runtime.enable'); await p.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__name = (f) => f;' + SEED(CODE) }) }
-await mark('v2 load'); await loadAll(ps, '')
+for (const p of ps) { await p.send('Page.enable'); await p.send('Runtime.enable'); await p.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__name = (f) => f;' + GLHOOK + ';' + SEED(CODE) }) }
+await mark('v2 load'); await loadAll(ps, DRY ? (process.env.M257_DRY_Q ?? '') : '')   // M257_DRY_Q='&wilds1=1' dry-runs the old Wilds
 const net = await ps[0].ev(`fetch('/open/ather2/network-s1.json').then(r => r.json())`)
-await sample(ps, 'v2 loaded')
+await guard(ps, 'v2 loaded')
+if (DRY) { const G = net.paths.find(p => p.a === 'greg' && p.b === 'brightstead').pts[0]; await all(ps, (p, i) => tp(p, G[0] + 20, G[1] - 20, i * 3)); await sleep(8000)
+  await guard(ps, 'dry at Greg'); await restoreParty(ps); log('DRY OK'); ps.forEach(p => p.close()); process.exit(0) }
 await moments(ps, 'v2', net)
-await mark('v1 load (?wilds1=1)'); await loadAll(ps, '&wilds1=1'); await sample(ps, 'v1 loaded')
+await mark('v1 load (?wilds1=1)'); await loadAll(ps, '&wilds1=1'); await guard(ps, 'v1 loaded')
 await moments(ps, 'v1', net)
-await all(ps, p => p.ev(`(() => { const v = localStorage.getItem('ather:m257:prevParty'); if (v) localStorage.setItem('ather:mp:party', v); else localStorage.removeItem('ather:mp:party'); localStorage.removeItem('ather:m257:prevParty'); return true })()`))
+await restoreParty(ps)
 await mark('done'); log('DONE'); ps.forEach(p => p.close()); process.exit(0)
