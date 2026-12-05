@@ -152,9 +152,6 @@ export const LABELS = {
   // M416 s8 score meter + stars: ALL NEW placeholders (@lark)
   meterName: 'Score', // manana.meter.name (NEW)
   meterNextMoves: (n: number) => `+${n} moves`, // manana.meter.endlessEnd (NEW): the Endless meter's end mark
-  // UNUSED since M430 (the score no longer gates a clear; it is the ★2 condition, words in quests.ts starLabels);
-  // kept because lines-12-04de.test pins lark's lines. @lark: retire or reuse.
-  scoreNeeded: (n: number) => `Score needed ${n.toLocaleString()}`, // manana.goal.scoreNeeded
-  scoreShort: (n: number) => `${n.toLocaleString()} short of the score needed`, // manana.end.scoreShort
+  // manana.goal.scoreNeeded + manana.end.scoreShort RETIRED in lark 12-05d (M430: the score no longer gates a clear)
   starsEarned: (n: number) => (n === 1 ? '1 star' : `${n} stars`), // manana.clear.stars (NEW, aria + end line)
 } as const

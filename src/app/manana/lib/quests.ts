@@ -65,7 +65,7 @@ export const LEVELS: Level[] = [
 // ── M430: STAR CONDITIONS (Alex 12-05) ───────────────────────────────────────
 // Each star is its own condition, checked when the level clears (the moment its goal is met):
 //   ★1 = the level's goal (that alone clears the level), ★2 = the level's score target (score2),
-//   ★3 = a bonus that rotates level to level: moves to spare, a feat (fire the Ather Surge, forge a Prism,
+//   ★3 = a bonus that rotates level to level: moves to spare, a feat (set off the Ather Surge, forge a Prism,
 //        a 4-chain), or no cloud spread (only on levels with puffs). No clock anywhere.
 // score2 + bonus are tuned with the greedy bot (scripts/m430-stars-sim.mts prints the table; quests.test asserts
 // each one is earnable but not free). The saved best map (manana.quest.stars) keeps the COUNT, so old saves load.
@@ -132,7 +132,7 @@ export function mergeStars(m: Record<string, number>, id: number, n: number): Re
   return n > (m[id] ?? 0) ? { ...m, [id]: Math.min(3, n) } : m
 }
 // checklist labels (placeholders, @lark: manana.stars.*)
-const FEAT_LABEL: Record<Feat, string> = { surge: 'Fire the Ather Surge', prism: 'Forge a Prism', chain4: 'Chain 4 in one move' }
+const FEAT_LABEL: Record<Feat, string> = { surge: 'Set off the Ather Surge', prism: 'Forge a Prism', chain4: 'Chain 4 in one move' }
 export function starLabels(lv: Level): [string, string, string] {
   const b = lv.bonus
   const bonus = !b ? '' : b.kind === 'moves' ? `Finish with ${b.n} moves to spare` : b.kind === 'nocloud' ? 'Never let a cloud spread' : FEAT_LABEL[b.feat]

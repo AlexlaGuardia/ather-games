@@ -70,7 +70,7 @@ ok(Object.keys(AWAKENED_SEEN).join() === seen.map(r => r[1]).join(), 'same 40 ke
 for (const [id, k] of [[1, 'l1'], [3, 'l3'], [5, 'l5'], [7, 'l7']] as const) eq(E, `manana.tip.${k}`, LEVELS.find(l => l.id === id)!.tip!)
 // ── 12-04e A2: M416 s8 labels
 eq(E, 'manana.meter.name', LABELS.meterName); eq(E, 'manana.meter.endlessEnd', LABELS.meterNextMoves(5))
-eq(E, 'manana.goal.scoreNeeded', LABELS.scoreNeeded(1200)); eq(E, 'manana.end.scoreShort', LABELS.scoreShort(340))
+// manana.goal.scoreNeeded + manana.end.scoreShort RETIRED in lark 12-05d: pinned retired in lines-12-05d.test.ts
 ok(ticks(row(E, 'manana.clear.stars')[3]).join('|') === [1, 2, 3].map(LABELS.starsEarned).join('|'), 'manana.clear.stars 1 star / 2 stars / 3 stars')
 // ── 12-04e A3: M422 courser keys
 ok(src('../keys-slot.tsx').includes(`>${main(E, 'keys.slot.title')}</div>`), 'keys.slot.title')
