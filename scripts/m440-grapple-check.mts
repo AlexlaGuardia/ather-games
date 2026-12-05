@@ -108,6 +108,11 @@ try {
     return f ? hs.map(h => ({ h, d: Math.hypot(h.x - f.x, h.z - f.z) })).filter(o => o.d > 6.5 && o.d < 12).sort((p, q) => p.d - q.d)[0] ?? null : null }
   let tgt: { h: H; d: number } | null = null
   console.log(`   hollows on A: ${JSON.stringify(await a.evaluate(() => (window as any).__fight?.ids?.() ?? []))} feet ${JSON.stringify(await feet(a))} host ${await a.evaluate(() => (window as any).__fight?.host?.())}`)
+  // the test Hollows may idle out of reach: step A to 9 m off the nearest one (on its side toward her)
+  if (!(await near())) { const f = await feet(a), hs = ((await a.evaluate(() => (window as any).__fight?.ids?.() ?? [])) as H[]).filter(h => h.hp > 0)
+    const h = f && hs.sort((p, q) => Math.hypot(p.x - f.x, p.z - f.z) - Math.hypot(q.x - f.x, q.z - f.z))[0]
+    if (f && h) { const d = Math.hypot(f.x - h.x, f.z - h.z) || 1
+      await a.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), h.x + (f.x - h.x) / d * 9, h.z + (f.z - h.z) / d * 9); await sleep(3000) } }
   ok(await poll(async () => !!(tgt = await near()), 90000, 500), `5. a Hollow 6.5-12 m from A (the yank is 5 m) (${(tgt as { d: number } | null)?.d?.toFixed(1)})`)
   if (tgt) {
     let hit = false
