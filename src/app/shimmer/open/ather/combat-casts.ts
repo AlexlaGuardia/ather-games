@@ -41,7 +41,9 @@ import { FIELD_TICK_MS } from '../../engine/field-effects'
 import { M245_HOLLOW_SCALE } from '../shared/gunplay'
 import { inWallLine, lineAngleAcross } from '../shared/wall-line'   // M428 s2: a line wall's footprint
 import { segmentHit } from './obstacles'
-import { HEAD_Y, BODY_Y, fxOn, dropGrey, groundEntry, type Combat, type CombatField, type CombatPiece, type Hollow, type HollowFx, type Terrain } from './combat'
+import { slabOfField, inSlab, SLAB_SINK } from '../shared/solid-wall'   // M449: Meltbore bores a SOLID wall (Stonewall), nothing else
+import type { BlowSrc } from '../shared/mana-skin-rule'
+import { HEAD_Y, BODY_Y, fxOn, dropGrey, groundEntry, hurtKeeper, type Combat, type CombatField, type CombatPiece, type Hollow, type HollowFx, type Terrain } from './combat'
 
 type V3 = { x: number; y: number; z: number }
 const HOLLOW_FX: ReadonlySet<string> = new Set<HollowFx>(['rooted', 'disarmed', 'blinded', 'slowed', 'staggered', 'vulnerable', 'burning'])
@@ -51,11 +53,12 @@ const MIN_BOLT_M = 8
 
 /** `launched` (M442): a projectile cast that has only LEFT (the bolt's id in c.bolts): nothing struck yet, stepBolts says on arrival.
  *  `eye` / `dir` (M442, a landed bolt): where it was loosed from and along what, so a grapple latches on the aim it was cast on. */
-export interface CastHit { kind: 'bolt' | 'area' | 'self'; x: number; y: number; z: number; r: number; hit: number; to?: V3[]; launched?: number; eye?: V3; dir?: V3 }
+/** `stuck` (M449): a sticking bolt (Meltbore) stuck where it landed: the stick's id in c.sticks (a body or a solid wall). */
+export interface CastHit { kind: 'bolt' | 'area' | 'self'; x: number; y: number; z: number; r: number; hit: number; to?: V3[]; launched?: number; eye?: V3; dir?: V3; stuck?: number }
 
 // ── M442 CAST BOLTS TRAVEL ──────────────────────────────────────────────────────────────────────────────────────────────────
 /** a projectile cast in flight. `went` = metres flown; it stops at `reach`. `dir` is a unit vector. */
-export interface CastBolt { id: number; moveId: string; spec: CastSpec; x: number; y: number; z: number; dir: V3; eye: V3; speed: number; reach: number; went: number; born: number }
+export interface CastBolt { id: number; moveId: string; spec: CastSpec & { stick?: StickTune }; x: number; y: number; z: number; dir: V3; eye: V3; speed: number; reach: number; went: number; born: number }
 /** how far a cast bolt flies: cast.ts's own reach (projSpeed x projLife), at least MIN_BOLT_M. The Speed knob never changes it. */
 export const boltReach = (spec: Pick<CastSpec, 'projSpeed' | 'projLife'>): number => Math.max(MIN_BOLT_M, spec.projSpeed * spec.projLife)
 /** a bolt's speed (m/s): the Workbench-saved Speed (benchCastSpec `boltSpeed`), else cast.ts projSpeed. Never below 1. */
@@ -93,7 +96,7 @@ function strike(c: Combat, T: Terrain, first: Hollow, dir: V3, spec: CastSpec): 
   return struck
 }
 /** Loose a cast bolt from `eye` along `dir` (M442). Returns it (also in c.bolts). */
-export function launchBolt(c: Combat, eye: V3, dir: V3, spec: CastSpec & { boltSpeed?: number }): CastBolt {
+export function launchBolt(c: Combat, eye: V3, dir: V3, spec: CastSpec & { boltSpeed?: number; stick?: StickTune }): CastBolt {
   const l = Math.hypot(dir.x, dir.y, dir.z) || 1, d = { x: dir.x / l, y: dir.y / l, z: dir.z / l }
   const b: CastBolt = { id: c.nextId++, moveId: spec.moveId, spec, x: eye.x, y: eye.y, z: eye.z, dir: d, eye: { x: eye.x, y: eye.y, z: eye.z }, speed: boltSpeedOf(spec), reach: boltReach(spec), went: 0, born: c.clock ?? 0 }
   c.bolts = [...(c.bolts ?? []), b]
@@ -115,20 +118,114 @@ export function stepBolts(c: Combat, T: Terrain, dt: number): { spec: CastSpec; 
     let k = dug ?? 1
     const wall = T.structures ? segmentHit(T.structures, ax, ay, az, bx, by, bz) : null
     if (wall && wall.t < k) k = wall.t
+    // M449: a STICKING bolt (Meltbore) also meets the SOLID walls standing in the fight (Stonewall, M435): it sticks there and bores
+    const slab = b.spec.stick ? slabAlong(c, ax, ay, az, ax + (bx - ax) * k, ay + (by - ay) * k, az + (bz - az) * k) : null
+    if (slab) k = k * slab.t
     if (k < 1) { bx = ax + (bx - ax) * k; by = ay + (by - ay) * k; bz = az + (bz - az) * k; stop = true }
     let first: Hollow | null = null, ft = Infinity
     for (const h of c.hollows) { if (h.hp <= 0 || h.crumble !== undefined) continue; const t = sphereAlong(h, ax, ay, az, bx, by, bz); if (t !== null && t < ft) { ft = t; first = h } }
     if (first) {
       const x = ax + (bx - ax) * ft, y = ay + (by - ay) * ft, z = az + (bz - az) * ft
+      if (b.spec.stick) {   // M449: it rides the body it struck and burns there (stepSticks), no chain, no shove
+        const st = stickOn(c, { kind: 'hollow', id: first.id }, { x, y, z }, b.spec.stick, b.moveId)
+        b.went = b.reach + 1
+        out.push({ spec: b.spec, bolt: b, struck: [first.id], hit: { kind: 'bolt', x, y, z, r: 0.6, hit: 1, to: [], eye: b.eye, dir: b.dir, stuck: st.id } })
+        continue
+      }
       const struck = strike(c, T, first, b.dir, b.spec)
       b.went = b.reach + 1
       out.push({ spec: b.spec, bolt: b, struck: struck.map(h => h.id), hit: { kind: 'bolt', x, y, z, r: 0.6, hit: struck.length, to: struck.slice(1).map(h => ({ x: h.x, y: h.y + 1, z: h.z })), eye: b.eye, dir: b.dir } })
       continue
     }
     b.x = bx; b.y = by; b.z = bz; b.went += step * k
-    if (stop) { b.went = b.reach + 1; out.push({ spec: b.spec, bolt: b, struck: [], hit: { kind: 'bolt', x: bx, y: by, z: bz, r: 0.6, hit: 0, to: [], eye: b.eye, dir: b.dir } }) }
+    if (stop) {
+      b.went = b.reach + 1
+      // M449: a sticking bolt that met a SOLID wall sticks and bores it; on the ground / a building / at its reach it fizzles (hit 0)
+      const st = b.spec.stick && slab ? stickOn(c, { kind: 'wall', field: slab.field }, { x: bx, y: by, z: bz }, b.spec.stick, b.moveId) : null
+      out.push({ spec: b.spec, bolt: b, struck: [], hit: { kind: 'bolt', x: bx, y: by, z: bz, r: 0.6, hit: 0, to: [], eye: b.eye, dir: b.dir, ...(st ? { stuck: st.id } : {}) } })
+    }
   }
   c.bolts = bs.filter(b => b.went <= b.reach)
+  return out
+}
+
+
+// ── M449 MELTBORE = DEFENCE BREAKER (Alex 12-05: "a projectile that sticks to the target and does continuous damage"; "if the enemy
+// uses a stone wall the meltbore is the answer") ───────────────────────────────────────────────────────────────────────────────────
+// A sticking bolt (spec.stick, set by move-fx benchCastSpec for Meltbore) flies like any M442 bolt, then STICKS where it lands:
+//   - on a Hollow: it rides the body and burns `dps` a second for `secs` (castDamage, the cast path: Hollows have no skin, full)
+//   - on MY keeper (stickOn 'keeper', for a foe's Meltbore that reached me): the burn goes through combat.ts hurtKeeper with a cast
+//     source, so the M452 mana skin rule cuts it 40% while a skin holds (Alex 12-05 15:27: "its burn reaches health through the skin")
+//   - on a SOLID wall (a CombatField with `solid`: Stonewall / any M435 solid line): it bores, and after `breakSecs` the wall is GONE
+//     (its until = now; combat-layer relays the break so it goes for every keeper in the chord). Firewall / Threshold are not solid
+//     (Alex 12-05 14:57): the bolt passes a Firewall and fizzles on the ground beyond it.
+//   - on the ground, a building, or at its reach: it fizzles.
+// Burn total is exact: dps x secs, paid in BURN_TICK s steps (the last one partial), so a frame-rate never changes what it does.
+export interface StickTune { secs: number; dps: number; breakSecs: number }
+export type StickOn = { kind: 'hollow'; id: number } | { kind: 'keeper' } | { kind: 'wall'; field: number }
+/** a stuck bolt. (x, y, z) = where it glows now; (ox, oy, oz) = its offset from what it rides. `paid` = burn dealt so far. */
+export interface CastStick { id: number; moveId: string; on: StickOn; x: number; y: number; z: number; ox: number; oy: number; oz: number; born: number; until: number; dps: number; paid: number }
+/** the burn lands in steps this long (s): a body is struck twice a second, not every frame */
+export const BURN_TICK = 0.5
+/** how a stick ended: its time ran out, it broke its wall (`field` = the wall it broke), or what it rode is gone */
+export interface StickEnd { stick: CastStick; why: 'spent' | 'broke' | 'lost'; field?: CombatField }
+
+/** where along a->b (0..1) the segment first enters a standing SOLID wall, and which (sampled every 0.1 m), or null */
+function slabAlong(c: Combat, ax: number, ay: number, az: number, bx: number, by: number, bz: number): { t: number; field: number } | null {
+  const now = c.clock ?? 0, L = Math.hypot(bx - ax, by - ay, bz - az), n = Math.max(1, Math.ceil(L / 0.1))
+  let best: { t: number; field: number } | null = null
+  for (const f of c.fields ?? []) {
+    if (!f.solid || f.until <= now) continue
+    const s = slabOfField(f); if (!s) continue
+    for (let i = 0; i <= n; i++) {
+      const t = i / n; if (best && t >= best.t) break
+      const x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = az + (bz - az) * t
+      if (y >= s.base - SLAB_SINK && y <= s.base + s.h && inSlab(s, x, z, 0.05)) { best = { t, field: f.id }; break }
+    }
+  }
+  return best
+}
+/** what a stick rides, as a point (feet for a body), or null when it is gone */
+function rideAt(c: Combat, on: StickOn): V3 | null {
+  if (on.kind === 'hollow') { const h = c.hollows.find(o => o.id === on.id); return h && h.hp > 0 ? { x: h.x, y: h.y, z: h.z } : null }
+  if (on.kind === 'keeper') { const k = c.keeper; return k.hp > 0 ? { x: k.at?.x ?? 0, y: 0, z: k.at?.z ?? 0 } : null }
+  const f = (c.fields ?? []).find(o => o.id === on.field); return f && f.until > (c.clock ?? 0) ? { x: f.x, y: f.y, z: f.z } : null
+}
+/** Stick a bolt to `on` at `at` (M449). A body burns for tune.secs; a wall is bored for tune.breakSecs, then breaks. */
+export function stickOn(c: Combat, on: StickOn, at: V3, tune: StickTune, moveId: string): CastStick {
+  const now = c.clock ?? 0, r = rideAt(c, on) ?? at, wall = on.kind === 'wall'
+  const st: CastStick = { id: c.nextId++, moveId, on, x: at.x, y: at.y, z: at.z, ox: at.x - r.x, oy: at.y - r.y, oz: at.z - r.z, born: now,
+    until: now + Math.max(0, wall ? tune.breakSecs : tune.secs), dps: wall ? 0 : Math.max(0, tune.dps), paid: 0 }
+  c.sticks = [...(c.sticks ?? []), st]
+  return st
+}
+/** the burn source a stuck Meltbore carries into hurtKeeper (a mana ability: shared/mana-skin-rule.ts) */
+const burnSrc = (moveId: string): BlowSrc => ({ kind: 'cast', id: moveId })
+/** One frame of the stuck bolts (M449), on the combat clock: each follows what it rides and pays its burn; a wall bore breaks its wall
+ *  when its time is up. Returns what ended this frame. Call after stepBolts. */
+export function stepSticks(c: Combat, T: Terrain): StickEnd[] {
+  const ss = c.sticks
+  if (!ss?.length) return []
+  const now = c.clock ?? 0, out: StickEnd[] = []
+  for (const st of ss) {
+    const r = rideAt(c, st.on)
+    if (!r) { out.push({ stick: st, why: 'lost' }); continue }
+    st.x = r.x + st.ox; st.y = r.y + st.oy; st.z = r.z + st.oz
+    if (st.on.kind === 'wall') {
+      if (now < st.until) continue
+      const on = st.on, f = (c.fields ?? []).find(o => o.id === on.field)!
+      f.until = now   // the wall is gone (stepFields drops it; the Structures registry follows next frame)
+      out.push({ stick: st, why: 'broke', field: f }); continue
+    }
+    const t = Math.min(now, st.until), owed = st.dps * (t - st.born) - st.paid, last = now >= st.until
+    if (owed > 1e-9 && (owed >= st.dps * BURN_TICK - 1e-9 || last)) {
+      st.paid += owed
+      if (st.on.kind === 'keeper') hurtKeeper(c, owed, burnSrc(st.moveId))
+      else { const on = st.on, h = c.hollows.find(o => o.id === on.id); if (h) castDamage(c, T, h, owed) }
+    }
+    if (last) out.push({ stick: st, why: 'spent' })
+  }
+  if (out.length) { const gone = new Set(out.map(e => e.stick)); c.sticks = ss.filter(s => !gone.has(s)) }
   return out
 }
 
@@ -140,7 +237,9 @@ export function layStatuses(h: Hollow, kinds: readonly string[], secs: number): 
   return any
 }
 
-function damage(c: Combat, T: Terrain, h: Hollow, n: number) {
+function damage(c: Combat, T: Terrain, h: Hollow, n: number) { castDamage(c, T, h, n) }
+/** a cast's damage on a Hollow (M449: exported for the stuck burn): scaled with the Hollows' hp, the net path under bubbles */
+export function castDamage(c: Combat, T: Terrain, h: Hollow, n: number) {
   if (n <= 0) return
   // BETA M348 s4 gate 21 (?bubbles=1 only): a Hollow another zone owner runs takes the cast's damage on ITS runner's sim (sent like a round,
   // combat-layer hitsByRunner); here it is feedback only. Its statuses stay a local look; the runner's applyNetHit

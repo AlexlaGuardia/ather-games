@@ -86,6 +86,11 @@ export interface MoveFxEntry {
   /** BETA M442 (Alex 12-05, "make it so i can tune the speed of projectiles"): a keeper PROJECTILE move's bolt speed (m/s). The game
    *  flies the bolt at this in place of cast.ts projSpeed (benchCastSpec `boltSpeed`); its REACH stays the move's own. Absent = the code's. */
   boltSpeed?: number
+  /** BETA M449 (Alex 12-05, Meltbore = the defence breaker): a STICKING move's stick time on a body (s), its burn (damage a second while
+   *  stuck) and the time it takes to bore through a SOLID wall (s). The game runs these (benchCastSpec `stick`); absent = STICK_CODE. */
+  stickSecs?: number
+  stickDps?: number
+  breakSecs?: number
 }
 /** M451: a keeper move that throws a bubble (cast.ts `bubble`: Threshold) */
 export const isBubbleMove = (key: string): boolean => { const [side, id] = baseKeyOf(key).split(':'); return side === 'keeper' && !!castForMove(id ?? '').bubble }
@@ -141,15 +146,31 @@ export const solidLineOf = (key: string, e: MoveFxEntry): { len: number; w: numb
 }
 /** M442: a cast bolt's Speed bounds (m/s, the Move Workbench slider) */
 export const BOLT_SPEED = { min: 4, max: 160, step: 1 } as const
-/** M442: is this key a keeper PROJECTILE move (cast.ts archetype 'projectile')? Only those carry the Speed knob. */
+/** M442: is this key a keeper PROJECTILE move (cast.ts archetype 'projectile')? Only those carry the Speed knob. M449: a STICKING move
+ *  (Meltbore) is a bolt in the open world too, so it carries Speed. */
 export function isBoltKeeper(key: string): boolean {
   const [side, id] = baseKeyOf(key).split(':')
-  return side === 'keeper' && castForMove(id ?? '').archetype === 'projectile'
+  return side === 'keeper' && (castForMove(id ?? '').archetype === 'projectile' || STICK_MOVES.has(id ?? ''))
 }
-/** M442: the speed a saved entry's bolt flies at: its saved Speed, else the move's own projSpeed */
+/** M442: the speed a saved entry's bolt flies at: its saved Speed, else the move's own projSpeed (M449: a sticking move's STICK_CODE.speed) */
 export function boltSpeedOf(key: string, e: MoveFxEntry | null): number {
-  return e?.boltSpeed ?? castForMove(baseKeyOf(key).split(':')[1] ?? '').projSpeed
+  const id = baseKeyOf(key).split(':')[1] ?? ''
+  return e?.boltSpeed ?? (STICK_MOVES.has(id) ? STICK_CODE.speed : castForMove(id).projSpeed)
 }
+// ── BETA M449 MELTBORE = DEFENCE BREAKER (Alex 12-05) ─────────────────────────────────────────────────────────────────────────
+/** the keeper moves whose open-world cast is a STICKING bolt (combat-casts.ts stickOn / stepSticks). cast.ts keeps Meltbore a held
+ *  channel for the voxel world's bore (play3d/breach.ts); only the open world's hand (benchCastSpec) turns it into this bolt. */
+export const STICK_MOVES: ReadonlySet<string> = new Set(['meltbore'])
+/** the code's numbers: the bolt's speed (m/s) and reach (m), the stick time on a body (s), the burn (dmg/s) and the bore (s) */
+export const STICK_CODE = { speed: 40, reach: 30, secs: 4, dps: 5, breakSecs: 2.5 } as const
+/** the Move Workbench sliders' bounds */
+export const STICK_SECS = { min: 0.5, max: 12, step: 0.5 } as const
+export const STICK_DPS = { min: 0, max: 40, step: 0.5 } as const
+export const BREAK_SECS = { min: 0.5, max: 12, step: 0.5 } as const
+export const isStickKeeper = (key: string): boolean => { const [side, id] = baseKeyOf(key).split(':'); return side === 'keeper' && STICK_MOVES.has(id ?? '') }
+/** M449: the stick a saved entry runs: each knob saved, else the code's */
+export const stickOf = (e: MoveFxEntry | null): { secs: number; dps: number; breakSecs: number } =>
+  ({ secs: e?.stickSecs ?? STICK_CODE.secs, dps: e?.stickDps ?? STICK_CODE.dps, breakSecs: e?.breakSecs ?? STICK_CODE.breakSecs })
 /** M441: a dash's distance / speed bounds (the Move Workbench sliders) */
 export const DASH_DIST = { min: 2, max: 20, step: 0.5 } as const
 export const DASH_SPEED = { min: 8, max: 60, step: 1 } as const
@@ -244,8 +265,12 @@ export const clipLength = (t: MoveTargeting, e: MoveFxEntry, secs: number): numb
  *  absent = a disc. runCast lays the line across the caster's aim. */
 /** M435: a SOLID line (any placed keeper cast saved as a location Line with Solid on: Stonewall) comes back `wallSolid` = { len, w, h }:
  *  runCast stands it as solid cover for the saved Duration in place of the cast's own effect. */
-export function benchCastSpec<S extends { moveId: string; areaSecs: number }>(spec: S, saved: (k: string) => MoveFxEntry | null = savedMoveFx): S & { boltSpeed?: number; lasting?: boolean; wallLine?: { len: number; w: number }; wallSolid?: { len: number; w: number; h: number } } {
+export function benchCastSpec<S extends { moveId: string; areaSecs: number }>(spec: S, saved: (k: string) => MoveFxEntry | null = savedMoveFx): S & { boltSpeed?: number; lasting?: boolean; wallLine?: { len: number; w: number }; wallSolid?: { len: number; w: number; h: number }; stick?: { secs: number; dps: number; breakSecs: number } } {
   const key = `keeper:${spec.moveId}`, e = spec.moveId ? saved(key) : null
+  // M449: Meltbore in the open world is a STICKING bolt (combat-casts stepBolts / stepSticks): a projectile at its Speed, its reach the
+  // code's, no impact damage of its own (the burn is the damage), with the saved stick / burn / bore
+  if (isStickKeeper(key)) return { ...spec, archetype: 'projectile', projSpeed: STICK_CODE.speed, projLife: STICK_CODE.reach / STICK_CODE.speed, damage: 0, chain: 0, shove: 0,
+    ...(e?.boltSpeed !== undefined ? { boltSpeed: e.boltSpeed } : {}), stick: stickOf(e) }
   // M441: a keeper DASH (Pressure Lance) runs its Workbench-saved distance / speed
   if (e && e.boltSpeed !== undefined && isBoltKeeper(key)) return { ...spec, boltSpeed: e.boltSpeed }   // M442: a keeper bolt flies at its saved Speed
   if (e && isDashKeeper(key) && (e.dashDist !== undefined || e.dashSpeed !== undefined)) { const d = dashOf(key, e); return { ...spec, dashDist: d.dist, dashSpeed: d.speed } }
@@ -334,6 +359,13 @@ export function cleanEntry(raw: unknown, key?: string): MoveFxEntry {
   }
   // M442: a bolt's speed (in bounds, to its step), on a keeper projectile move only (or an unkeyed entry)
   if (!key || isBoltKeeper(key)) { const bs = snap(r.boltSpeed, BOLT_SPEED); if (bs !== undefined) out.boltSpeed = bs }
+  // M449: a sticking move's stick time / burn / bore (in bounds, to their step), on a sticking move only (or an unkeyed entry)
+  if (!key || isStickKeeper(key)) {
+    const a = snap(r.stickSecs, STICK_SECS), d = snap(r.stickDps, STICK_DPS), b = snap(r.breakSecs, BREAK_SECS)
+    if (a !== undefined) out.stickSecs = a
+    if (d !== undefined) out.stickDps = d
+    if (b !== undefined) out.breakSecs = b
+  }
   // M451: the bubble's time / strength / reach (in bounds, to their step), on a bubble move only (or an unkeyed entry)
   if (!key || isBubbleMove(key)) {
     const bs = snap(r.bubbleSecs, BUBBLE_SECS), bh = snap(r.bubbleHp, BUBBLE_HP), br = snap(r.bubbleRange, BUBBLE_RANGE)
@@ -374,6 +406,9 @@ export function copySettings(from: MoveFxEntry, into: MoveFxEntry, intoKey?: str
   if (f.dashDist === undefined) delete out.dashDist
   if (f.dashSpeed === undefined) delete out.dashSpeed
   if (f.boltSpeed === undefined) delete out.boltSpeed
+  if (f.stickSecs === undefined) delete out.stickSecs
+  if (f.stickDps === undefined) delete out.stickDps
+  if (f.breakSecs === undefined) delete out.breakSecs
   return out
 }
 export function cleanMoves(raw: unknown): Record<string, MoveFxEntry> {

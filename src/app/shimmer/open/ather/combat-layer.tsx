@@ -13,7 +13,7 @@ import { segmentHit } from './obstacles'   // M435 check hook
 import { setSolidWalls, noteKeeperAt, slabOfField, solidWalls, SLAB_SINK, type Slab } from '../shared/solid-wall'   // M435: a SOLID line wall stands as cover
 import { pinHeld, playWallLook, playBoltLook } from '../shared/move-fx-view'   // M428: a lasting wall's look plays at the wall, for as long as it stands
 import { boltColourOf } from './bolt-look'   // M442 s2: a flying bolt's streak is the move's own colour
-import { WALL_KIND, encodeWall, decodeWall, wallKey, isOwnWall, lateSends } from '../shared/wall-sync'   // M428 s3: walls cross the Wilds socket
+import { WALL_KIND, encodeWall, decodeWall, wallKey, isOwnWall, lateSends, WALL_BREAK_KIND, encodeWallBreak, wallOfBreak } from '../shared/wall-sync'   // M428 s3: walls cross the Wilds socket
 import type { DomeShape } from '../shared/move-shape-core'
 import * as THREE from 'three'
 import { RANGE_GUNS, type RangeGun } from '../shared/gunplay'
@@ -33,7 +33,7 @@ import { noteHollowNear, SKIT } from '../shared/idle-skits'   // M126 s2
 import { newSpiritFight, setLiveFight, stepSpirits, healthOf, noteKeeper, FIGHT, type SpiritFight } from '../shared/spirit-fight'   // M127 s1
 import { liveSpirits, followIds } from './spirit-follow'
 import { setAimSource } from '../shared/party-ping'   // BETA M364 s1: Hollows are aim-ping targets
-import { runCast, stepBolts, stepFields, stepPieces, channelAim, type ChannelRun, type CastHit } from './combat-casts'
+import { runCast, stepBolts, stepSticks, stepFields, stepPieces, channelAim, type ChannelRun, type CastHit } from './combat-casts'
 import type { CastSpec } from '../../play3d/cast'
 import { touch } from '../shared/touch'
 import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion, thereAt, champRemote, allChamps, wakeBeside, dropChamp, champDims, barOf, type Champion } from './champion'
@@ -622,6 +622,28 @@ const BL = { launched: 0, speed: 0, held: new Map<number, { x: number; z: number
 /** M442: each cast bolt in flight, drawn where the sim has it: a short glowing streak behind its head (its first metres start from
  *  the casting hand, below the eye, and ease onto the true line: the hit line stays the aim) */
 const BOLTS_DRAWN = 8
+/** M449: the Meltbore stick harness counts (scripts/m449-meltbore-check.mts reads them through __fight.sticks); sent/heard = wall breaks relayed */
+const ST = { sent: 0, heard: 0, log: [] as { id: number; on: string; why: string; paid: number; born: number; at: number; field: number | null }[] }
+const STICKS_DRAWN = 6
+/** M449: a stuck Meltbore glows molten where it sits: a hot core in a pulsing additive halo, brighter as a wall bore nears its break */
+function StuckGlow({ c }: { c: React.MutableRefObject<Combat> }) {
+  const gs = useRef<(THREE.Group | null)[]>([])
+  useFrame(() => {
+    const ss = c.current.sticks ?? [], now = c.current.clock ?? 0, t = performance.now() / 1000
+    for (let i = 0; i < STICKS_DRAWN; i++) {
+      const g = gs.current[i], st = ss[i]; if (!g) continue
+      g.visible = !!st && st.on.kind !== 'keeper'; if (!st || !g.visible) continue   // my own keeper: first person, nothing to draw on me
+      const u = st.until > st.born ? Math.min(1, (now - st.born) / (st.until - st.born)) : 1
+      const pulse = 1 + 0.18 * Math.sin(t * 11 + st.id), grow = st.on.kind === 'wall' ? 1 + 0.9 * u : 1
+      g.position.set(st.x, st.y, st.z); g.scale.setScalar(pulse * grow)
+    }
+  })
+  return <>{Array.from({ length: STICKS_DRAWN }, (_, i) => <group key={i} ref={el => { gs.current[i] = el }} visible={false}>
+    <mesh><sphereGeometry args={[0.16, 12, 8]} /><meshBasicMaterial color="#fff1c2" toneMapped={false} /></mesh>
+    <mesh><sphereGeometry args={[0.42, 14, 10]} /><meshBasicMaterial color="#ff6a1a" transparent opacity={0.55} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} /></mesh>
+    <mesh><sphereGeometry args={[0.8, 14, 10]} /><meshBasicMaterial color="#ff3a0a" transparent opacity={0.22} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} /></mesh>
+  </group>)}</>
+}
 /** M442 s2: the streak reads in third person at desk resolution: the move's own colour (bolt-look.ts), a bright core inside a wide
  *  additive halo, a glowing head, up to STREAK_LEN m long */
 const STREAK_LEN = 2.6
@@ -818,7 +840,8 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     const hook = () => { const n = openNet(); if (!n || off) return; off = n.onRelay(m => {
       const N = net.current
       if (m.kind === FLAGS_KIND) { const f = decodeFlags(m.data); if (f) pf.current.heard.set(m.from, f); return }   // world-flagsync: a mate's url flags
-      if (m.kind === WALL_KIND) { hearWall(c.current, m.from, m.data); return }   // M428 s3: a keeper's lasting wall, laid here on my clock
+      if (m.kind === WALL_KIND) { hearWall(c.current, m.from, m.data); return }
+      if (m.kind === WALL_BREAK_KIND) { const C = c.current, f = wallOfBreak(m.data, C.fields ?? [], openNet()?.self ?? ''); if (f) { f.until = C.clock ?? 0; ST.heard++ } return }   // M449: a mate's Meltbore bored a wall through   // M428 s3: a keeper's lasting wall, laid here on my clock
       if (m.kind === ZONE_KIND) { const Z = zb.current; Z.heardN.set(m.from, (Z.heardN.get(m.from) ?? 0) + 1); hearClaim(Z.book, m.from, m.data, performance.now()); return }   // world-flagsync: heard even while off (the host's flags may switch it on)
       if (m.kind === ZSNAP_KIND || m.kind === ZHAND_KIND) { const Z = zb.current; if (!Z.on) return   // M348 s3: an owner's Hollows (and, from the world host, the champion)
         Z.zheard++; if (Z.inZ.length < 24) Z.inZ.push({ from: m.from, rows: decodeRows(m.data), hand: m.kind === ZHAND_KIND })
@@ -849,6 +872,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       // M452: `src` 'gun:<id>' / 'cast:<id>' = a manalic blow (the mana skin rule); absent = a Hollow's. Returns my own skin too.
       blow: (n: number, src?: string) => { if (!navigator.webdriver || !(n > 0) || n > 50) return null; const C = c.current, hp0 = C.keeper.hp, skin0 = C.skin?.cur ?? 0; C.bubble = wornBubble(); const [sk, sid] = (src ?? '').split(':'); hurtKeeper(C, n, sk === 'gun' || sk === 'cast' ? { kind: sk, id: sid } : undefined); return { hp0, hp: C.keeper.hp, bubble: C.bubble ? C.bubble.hp : null, skin0, skin: C.skin?.cur ?? 0 } },
       // M407 s3 check hook (scripts/m407-grey-arena-check.mts): what `dmg` costs this Hollow through the live hit path (applyNetHit: vulnerable x1.3)
+      sticks: () => ({ live: (c.current.sticks ?? []).map(s => ({ id: s.id, on: s.on, born: s.born, until: s.until, dps: s.dps, paid: +s.paid.toFixed(2), x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2) })), log: [...ST.log], sent: ST.sent, heard: ST.heard, clock: c.current.clock ?? 0 }),   // M449 check hook: READ only
       bolts: () => ({ launched: BL.launched, live: (c.current.bolts ?? []).map(b => ({ id: b.id, move: b.moveId, born: b.born, speed: b.speed, reach: b.reach, went: +b.went.toFixed(2), x: +b.x.toFixed(2), y: +b.y.toFixed(2), z: +b.z.toFixed(2) })), log: [...BL.log], clock: c.current.clock ?? 0 }),   // M442 check hook: READ only
       boltSpeed: (v: number) => { if (navigator.webdriver) BL.speed = v },   // M442 check hook: automation only, the next bolts fly at v m/s (0 = their own)
       shift: (id: number, x: number, z: number) => { if (!navigator.webdriver) return false; const h = c.current.hollows.find(o => o.id === id); if (!h) return false; h.x = x; h.z = z; h.y = T.heightAt(x, z); if (BL.held.has(id)) BL.held.set(id, { x, z, up: BL.held.get(id)!.up }); return true },   // M442 check hook: automation only, a Hollow steps out of a bolt's path
@@ -1263,6 +1287,12 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       BL.log.push({ id: bolt.id, move: spec.moveId, hit: hit.hit, hops: hit.to?.length ?? 0, struck, born: bolt.born, at: C.clock ?? 0, speed: bolt.speed, x: +hit.x.toFixed(2), y: +hit.y.toFixed(2), z: +hit.z.toFixed(2) }); if (BL.log.length > 20) BL.log.shift()
       onCast?.(spec, hit)
     }
+    // M449 MELTBORE: the stuck bolts burn what they ride; a bore through a SOLID wall breaks it here and tells the room (wall-sync)
+    for (const e of stepSticks(C, T)) {
+      if (e.why === 'broke' && e.field) { const n = openNet(); if (n && n.zone === 'open:wilds') { n.relay(WALL_BREAK_KIND, encodeWallBreak(e.field, n.self)); ST.sent++ }
+        fx.current.push({ kind: 'area', x: e.stick.x, y: e.field.y, z: e.stick.z, r: 1.6, hit: 0, at: performance.now() / 1000, from: { x: e.stick.x, y: e.stick.y, z: e.stick.z }, colour: '#ff7a2a' }) }
+      ST.log.push({ id: e.stick.id, on: e.stick.on.kind, why: e.why, paid: +e.stick.paid.toFixed(2), born: e.stick.born, at: C.clock ?? 0, field: e.field?.id ?? null }); if (ST.log.length > 20) ST.log.shift()
+    }
     if (eats?.current.length) {
       const k = C.keeper
       for (const h of eats.current) if (k.hp > 0) k.hp = Math.min(k.maxHp, k.hp + h)
@@ -1397,6 +1427,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       {bubOn && MORE_SLOTS.map(k => <ChampionBody key={'cb' + k} c={c} slot={k} />)}{/* M348 s6 */}
       <CastFlash fx={fx} />
       <CastBolts c={c} />
+      <StuckGlow c={c} />
       <HitFeelLayer />{/* M291 */}
       <FieldDiscs c={c} />
       <DecoyPillar c={c} />

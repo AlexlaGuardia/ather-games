@@ -16,7 +16,7 @@ import { useLoadout } from './loadout'
 import { hudSay, type Mana } from './game-hud'
 import { manaTick } from './vitals-economy'
 import { announceCast } from './move-fx-view'
-import { benchCastSpec, cleanEntry, savedMoveFx } from './move-fx'
+import { benchCastSpec, cleanEntry, savedMoveFx, isStickKeeper } from './move-fx'   // M449: Meltbore here is a sticking bolt
 /** M435 CHECK FLAG (?solidtest=1, scripts/m435-solid-wall-check.mts): Firewall casts as a saved SOLID line (6 x 0.8 m, 2.5 m tall, 8 s),
  *  through the same benchCastSpec path a Workbench save takes, so the open-world leg runs without authoring a real move's save. */
 const SOLID_TEST = typeof location !== 'undefined' && new URLSearchParams(location.search).get('solidtest') === '1'
@@ -101,7 +101,7 @@ export function useCasts(o: {
     clocks.current[slot].clock = v.clock; manaRef.current.cur = v.mana
     paint(performance.now())   // the chip shows the cooldown at once, not a frame later
     handsCastAt.current = performance.now()   // the glove comes up (open-hands.tsx)
-    announceCast(v.spec.moveId, v.spec.archetype === 'projectile' && oRef.current.fightHere())   // M442: a fight's bolt carries its own look (ride)   // M292: open-hands plays the move's saved workbench look (move-fx-view.ts); none saved = nothing new
+    announceCast(v.spec.moveId, (v.spec.archetype === 'projectile' || isStickKeeper(`keeper:${v.spec.moveId}`)) && oRef.current.fightHere())   // M442: a fight's bolt carries its own look (ride)   // M292: open-hands plays the move's saved workbench look (move-fx-view.ts); none saved = nothing new
     const sp = benchCastSpec(v.spec, SOLID_TEST ? solidTestSaved : savedMoveFx), fight = oRef.current.fightHere()   // M426: a Workbench-saved LOCATION move stays its saved duration (areaSecs)
     if (sp.archetype === 'surge') { surge.current = { until: performance.now() + sp.surgeSecs * 1000, mult: sp.surgeMult || 1.5 }; hudSay(sp.label, 'item'); return }
     if (sp.archetype === 'gate') { gateReq.current = sp; hudSay(sp.label, 'item'); return }

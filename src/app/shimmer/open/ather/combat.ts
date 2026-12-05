@@ -297,6 +297,8 @@ export interface Combat {
   clock?: number
   /** M442: projectile casts in flight (combat-casts.ts › launchBolt / stepBolts): each strikes on arrival. */
   bolts?: import('./combat-casts').CastBolt[]
+  /** M449: Meltbore bolts STUCK where they landed (combat-casts.ts › stickOn / stepSticks): a body burns, a solid wall is bored. */
+  sticks?: import('./combat-casts').CastStick[]
   /** Fields placed by field casts (combat-casts.ts › stepFields): each lasts its spec's secs and ticks on its own clock. */
   fields?: CombatField[]
   /** Terrain raised by terrain casts (combat-casts.ts, stepPieces): Hollows cannot step into a cell, spit stops on it. */

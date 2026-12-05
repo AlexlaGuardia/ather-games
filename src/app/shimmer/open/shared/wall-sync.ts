@@ -71,3 +71,18 @@ export function lateSends(walls: readonly CombatField[], live: readonly string[]
   }
   return out
 }
+
+// ── BETA M449 A BORED WALL BREAKS FOR EVERYONE (Meltbore, Alex 12-05) ─────────────────────────────────────────────────────────
+// A Meltbore stuck on a SOLID wall (combat-casts stepSticks) breaks it on the borer's clock. The borer tells the room which wall: its
+// OWNER (the keeper who laid it: `o`) and the owner's own id for it (`i`, the wire record's i). Each keeper finds its copy (its own
+// wall when it is the owner, else the heard one: from = o, rid = i) and ends it now. A record that names no wall here is ignored.
+export const WALL_BREAK_KIND = 'wall-break'
+export interface WallBreakMsg { o: string; i: number }
+/** the record for breaking wall `f` here; `self` = this keeper's net id (the owner of a wall it laid itself) */
+export const encodeWallBreak = (f: CombatField, self: string): WallBreakMsg => ({ o: f.from ?? self, i: f.rid ?? f.id })
+/** the field a heard break names in `fields` (as this keeper `self` holds it), or null */
+export function wallOfBreak(data: unknown, fields: readonly CombatField[], self: string): CombatField | null {
+  const d = data as Partial<WallBreakMsg> | null
+  if (!d || typeof d !== 'object' || typeof d.o !== 'string' || !d.o || typeof d.i !== 'number' || !Number.isFinite(d.i)) return null
+  return fields.find(f => f.wall && (d.o === self ? !f.from && f.id === d.i : f.from === d.o && f.rid === d.i)) ?? null
+}

@@ -18,7 +18,7 @@ import { FX_PARAMS, FX_PRESETS, FX_CAP, parsePreset, type FxPreset } from '../..
 import { baseKeyOf, cleanEntry, copySettings, defaultEntry, moveArea, puffLineOf, shapeRadius, MOVE_SHARED, MOVE_STATUS, variantKeyFor, type MoveFxEntry, type MoveStatus,
   AREA_SECS, MOVE_TARGETING, areaSecsOf, atFor, clipLength, codeAreaSecs, isPlacedKeeper, previewSchedule, targetingFor, targetingOf, type MoveTargeting,
   WALL_SHAPES, LINE_LEN, LINE_WIDTH, codeWallShape, lineOf, lineLenOf, lineWidthOf, wallShapeOf, type WallShape,
-  LINE_HEIGHT, lineHeightOf, solidLineOf, DASH_DIST, DASH_SPEED, isDashKeeper, dashOf, BOLT_SPEED, isBoltKeeper, boltSpeedOf, benchTravel } from '../../../open/shared/move-fx'
+  LINE_HEIGHT, lineHeightOf, solidLineOf, DASH_DIST, DASH_SPEED, isDashKeeper, dashOf, BOLT_SPEED, isBoltKeeper, boltSpeedOf, benchTravel, STICK_SECS, STICK_DPS, BREAK_SECS, isStickKeeper, stickOf } from '../../../open/shared/move-fx'
 import { GRAPPLE_REACH, GRAPPLE_PULL, GRAPPLE_LAUNCH } from '../../../open/shared/grapple'   // M440
 import { grappleOf, isGrappleMove } from '../../../open/shared/move-fx'
 import { bubbleOf, isBubbleMove } from '../../../open/shared/move-fx'   // M451
@@ -374,6 +374,30 @@ function BoltKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveFxEntr
     </div>
   )
 }
+/** BETA M449 (Alex 12-05, Meltbore = the defence breaker): a STICKING move's Stick time on a body, its Burn (damage a second while stuck)
+ *  and the Bore time that breaks a SOLID wall it sticks to. Saved on the move (stickSecs, stickDps, breakSecs); the game runs them
+ *  (benchCastSpec `stick`, combat-casts stepSticks). Unsaved = the code's (STICK_CODE). */
+function StickKnobs({ draft, set }: { draft: MoveFxEntry; set: (d: MoveFxEntry) => void }) {
+  const v = stickOf(draft), own = stickOf(null)
+  const lab: React.CSSProperties = { fontSize: 11, color: '#e8b04a', display: 'flex', gap: 6, alignItems: 'center' }
+  const val: React.CSSProperties = { color: '#ddd6ea', fontVariantNumeric: 'tabular-nums', minWidth: 40 }
+  return (
+    <div data-stick-knobs style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+      <label style={lab}>Stick time
+        <input data-knob="stickSecs" type="range" min={STICK_SECS.min} max={STICK_SECS.max} step={STICK_SECS.step} value={v.secs} onChange={e => set({ ...draft, stickSecs: Number(e.target.value) })} />
+        <b style={val}>{v.secs} s</b></label>
+      <label style={lab}>Burn
+        <input data-knob="stickDps" type="range" min={STICK_DPS.min} max={STICK_DPS.max} step={STICK_DPS.step} value={v.dps} onChange={e => set({ ...draft, stickDps: Number(e.target.value) })} />
+        <b style={val}>{v.dps} /s</b></label>
+      <label style={lab}>Wall break
+        <input data-knob="breakSecs" type="range" min={BREAK_SECS.min} max={BREAK_SECS.max} step={BREAK_SECS.step} value={v.breakSecs} onChange={e => set({ ...draft, breakSecs: Number(e.target.value) })} />
+        <b style={val}>{v.breakSecs} s</b></label>
+      {(draft.stickSecs !== undefined || draft.stickDps !== undefined || draft.breakSecs !== undefined) && <button data-act="stick-reset" style={{ ...chip, padding: '1px 6px', fontSize: 10 }}
+        onClick={() => { const n = { ...draft }; delete n.stickSecs; delete n.stickDps; delete n.breakSecs; set(n) }}>reset</button>}
+      <span style={{ fontSize: 10, color: '#8d86a0' }}>move&apos;s own: {own.secs} s at {own.dps}/s, a solid wall breaks in {own.breakSecs} s · the game uses these</span>
+    </div>
+  )
+}
 /** BETA M451 (Alex 12-05, Threshold = an instant bubble): the bubble's Duration, its Shell HP and the Range a mate may stand at. Saved on
  *  the move (bubbleSecs, bubbleHp, bubbleRange); the game throws the bubble with them (benchCastSpec, shared/bubble.ts). Unsaved = the code's. */
 function BubbleKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveFxEntry; set: (d: MoveFxEntry) => void }) {
@@ -450,6 +474,7 @@ function MoveSetup({ moveKey, draft, set, targeting, secs, tag }: { moveKey: str
       {isBubbleMove(moveKey) && <BubbleKnobs moveKey={moveKey} draft={draft} set={set} />}
       {isDashKeeper(moveKey) && <DashKnobs moveKey={moveKey} draft={draft} set={set} />}
       {isBoltKeeper(moveKey) && <BoltKnobs moveKey={moveKey} draft={draft} set={set} />}
+      {isStickKeeper(moveKey) && <StickKnobs draft={draft} set={set} />}
       <span data-setup-note data-game-reads={live ? 1 : 0} style={{ fontSize: 10, color: '#8d86a0', flex: '1 1 220px' }}>
         {TARGET_HINT[targeting]} · move&apos;s own: {TARGET_LABEL[own]}{placed ? ` · game default ${code} s` : ''}
         {targeting === 'projectile' ? '' : live ? ' · the game uses this duration' : ' · preview only: the game does not place this move'}</span>
