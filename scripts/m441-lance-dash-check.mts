@@ -30,6 +30,9 @@ type DashH = { from: { x: number; z: number }; dist: number; speed: number; went
 const pose = (p: Page) => p.evaluate(() => (window as any).__lanceProbe?.pose?.() ?? null) as Promise<Pose | null>
 const dashH = (p: Page) => p.evaluate(() => (window as any).__lanceDash ?? null) as Promise<DashH | null>
 const plate = (p: Page) => p.evaluate(() => document.querySelector('[data-hud="casts"]')?.textContent ?? '')
+const msgs = (p: Page) => p.evaluate(() => (document.querySelector('[data-hud="messages"]')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 200))
+/** Q, the way the page hears it (a real key press, then the window event if nothing came of it) */
+const pressQ = async (p: Page) => { await p.keyboard.press('KeyQ'); await sleep(250); console.log(`   after Q: messages "${await msgs(p)}" · focus ${await p.evaluate(() => document.activeElement?.tagName ?? '-')} · lock ${await p.evaluate(() => !!document.pointerLockElement)}`) }
 /** along yaw from the keeper: how far the body runs free (a half-step rise counts as free, like the dash), up to `max` m */
 const freeRun = (p: Page, yaw: number, max: number) => p.evaluate((yaw: number, max: number) => {
   const P = (window as any).__lanceProbe, q = P.pose(), dx = -Math.sin(yaw), dz = -Math.cos(yaw)
@@ -70,7 +73,7 @@ async function game() {
     console.log(`   clearest heading yaw ${best.yaw.toFixed(2)}: ${best.run.toFixed(1)} m free`)
     await a.evaluate((y: number) => (window as any).__ather.look(y, -0.15), best.yaw); await sleep(800)
     const p0 = await pose(a)
-    await a.keyboard.press('KeyQ')
+    await pressQ(a)
     ok(await poll(async () => !!(await dashH(a))?.done, 15000, 100), '2. A: Q started a dash and it ended')
     const h1 = await dashH(a), p1 = await pose(a)
     const moved = p0 && p1 ? Math.hypot(p1.x - p0.x, p1.z - p0.z) : -1
@@ -95,7 +98,7 @@ async function game() {
       await a.evaluate((y: number) => (window as any).__ather.look(y, -0.15), wall.yaw); await sleep(800)
       const q0 = await pose(a)
       await a.screenshot({ path: `${shots}/b-wall-before.jpg`, type: 'jpeg', quality: 82 })
-      await a.keyboard.press('KeyQ')
+      await pressQ(a)
       ok(await poll(async () => { const h = await dashH(a); return !!h && h.done && Math.hypot(h.from.x - q0!.x, h.from.z - q0!.z) < 0.5 }, 15000, 100), '3. A: the second dash ran and ended')
       const h2 = await dashH(a); await sleep(400); const q1 = await pose(a)
       const along2 = q0 && q1 ? (q1.x - q0.x) * -Math.sin(wall.yaw) + (q1.z - q0.z) * -Math.cos(wall.yaw) : -1
@@ -110,7 +113,7 @@ async function game() {
     await toWilds(b, 'B')
     ok(await poll(async () => (await plate(b)).includes('Static Burst'), 30000), `4. B: the Q plate names Static Burst (${(await plate(b)).replace(/\s+/g, ' ').slice(0, 80)})`)
     const before = await plate(b)
-    await b.keyboard.press('KeyQ')
+    await pressQ(b)
     ok(await poll(async () => (await plate(b)) !== before, 5000, 100), `4. B: Q casts it (the plate changed: "${before.replace(/\s+/g, ' ').slice(0, 40)}" -> "${(await plate(b)).replace(/\s+/g, ' ').slice(0, 40)}")`)
   } finally { await br.close() }
   ok(errs.length === 0, `5. page errors: ${errs.length} ${errs.join(' | ')}`)
