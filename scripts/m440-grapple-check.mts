@@ -60,6 +60,9 @@ async function toWilds(p: Page, tag: string, q: string) {
   ok(await poll(async () => (await mp(p, 'status')) === 'live' && (await mp(p, 'zone')) === 'open:wilds' && !!(await p.evaluate(() => (window as any).__fight)), 240000), `0. ${tag}: live in the Wilds`)
   await sleep(1500); await p.mouse.click(400, 250); await sleep(600)
 }
+/** wait until Q is ready (off cooldown, mana for it): the desk refills slowly */
+async function qReady(p: Page) { return poll(async () => { const h = await p.evaluate(() => (window as any).__casts?.hud?.() ?? []) as { key: string; cool: number; tooDear: boolean }[]
+  const q = h.find(c => c.key === 'Q'); return !!q && q.cool <= 0 && !q.tooDear }, 90000, 500) }
 /** wait until no cast is pending and no reel is live (3 s of the same log) */
 async function quiet() { let last = ''; let same = 0
   for (const t0 = Date.now(); Date.now() - t0 < 30000 && same < 6; await sleep(500)) { const l = await G(a0!); const k = JSON.stringify(l); if (k === last && !l?.live) same++; else { same = 0; last = k } } }
@@ -121,6 +124,7 @@ try {
       if (!f) break
       const cy = t.h.kind === 'floater' ? t.h.y : t.h.y + 1.2, dx = t.h.x - eye.x, dz = t.h.z - eye.z
       await look(a, Math.atan2(-dx, -dz), Math.atan2(cy - eye.y, Math.hypot(dx, dz))); await sleep(150)
+      await qReady(a)
       const l0 = (await G(a))!, before = Math.hypot(t.h.x - f.x, t.h.z - f.z)
       await a.keyboard.press('KeyQ')
       // the desk's software GL draws a frame every 1-3 s: wait for the cast to resolve (the Hollow moved, or the line was asked for)
@@ -160,6 +164,7 @@ try {
   console.log(`   probe best ${JSON.stringify(best)}`)
   ok(!!best && best.a.face, `2. A: a face to latch within reach (${best?.a.face ? (best.a.lip !== null ? 'a ledge' : 'a wall') : 'none'})`)
   if (best) {
+    ok(await qReady(a), '2. Q is ready (cooldown + mana)')
     await look(a, best.yaw, best.pitch); await sleep(600)
     const f0 = await feet(a), l0 = (await G(a))!, pa0 = await peerA()
     await a.keyboard.press('KeyQ')
