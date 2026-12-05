@@ -4,11 +4,12 @@
 // reloads and absence; a save relights; a loss is for the season; the purge resets all but the clues; the clue order with losses;
 // the switch off is the old game.
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { step, begin, fell, pick, pickable, purge, freshInfection, parseInfection, loadInfection, saveInfection, blank, infectNodes, infectedGround, championSpot, spentIds, nextAfter, NO_NODES, INFECT_WEEK_MS as W, ONLINE_TICK_MAX_MS as MAX, CLUES, type Infection, type InfectEvent, type StepIn } from './infection'
 import { infectId, infectedPlace, INFECT_R } from './infect-id'
 import { isLit, canTravel, canPlant, groundOf, lastLit, plant, type Waymark } from './waymarks'
 import { folkTalk, ASK, type FolkTalkActs } from './folk-talk'
-import { folkOf, freshTrust } from './settlement-folk'
+import { folkOf, freshTrust, DIGGER_SURE } from './settlement-folk'
 import { burrfolkOf, BURR_LABEL } from './burrfolk'
 import { DIGGER_LABEL } from './digger-trade'
 import { GLADE } from './moonwell-glade'
@@ -128,5 +129,23 @@ ok(!canPlant([], { tile: 't', x: 0, z: 0, biome: BIOME.shore, grounded: true, sw
   ok(/const k = nodeToWake\(nodesRef\.current, k => !!k\.quiet \|\| [^\n]*\n\s*if \(k\) wakeChampion\(C, T, k\)/.test(cl) && /champ-down' && infectionRef\.current\.down\(e\.nodeId\)\) \{[^\n]*continue \}/.test(pg), 'no champion on lost ground; its champion never touches the spread ledger')
   ok((ft.match(/if \(stopped\) return/g) ?? []).length === 3 && /panel\.s\.id === infection\.held/.test(pg), 'a swap, a trade and a gift are refused too')
   ok((u.match(/hudSay\(/g) ?? []).length === 1 && /saveTell\(told\(t, d\)\); hudSay\(d\.text/.test(u) && !/setToast/.test(u), 'the event has no words; the only words are a due line (infect-tell.ts, s2), written down as it is said') }
+// ── BETA M396 (hub audit "v1 settlement ids in the infection record"): ONE record serves both maps ──
+// ather.infection.v1 (and infect-tell's said/clueOf, the cluster ledger's `infect`) holds settlement IDS only, never a place. The
+// v2 bake (public/open/ather2/network-s1.json) keeps season 1's roster: the SAME id carries the SAME name on both maps (new spot,
+// same folk seed), so a v1 save's held / saved / lost place IS that town on v2 and nothing migrates. A re-bake that renames,
+// drops or reorders a v2 settlement turns this red: then the record needs a per-map key (wilds-base wildsStateKey) or a by-name map.
+{ const root = join(__dirname, '../../../../..'), netOf = (m: string) => JSON.parse(readFileSync(join(root, `public/open/${m}/network-s1.json`), 'utf8')) as Network
+  const v1 = netOf('wilds'), v2 = netOf('ather2'), roster = (n: Network) => n.settlements.map(s => `${s.id}=${s.name}`).sort().join()
+  ok(v2.settlements.length > 0 && roster(v1) === roster(v2), 'v1 and v2 carry the same settlement ids under the same names (the infection record means one town on both)')
+  ok(v2.settlements.filter(pickable).length === v1.settlements.filter(pickable).length && v2.settlements.filter(pickable).length >= 8, 'the same places are pickable on v2 (the infection has its pool there)')
+  ok(v2.paths.some(p => (p.a === 'greg' && DIGGER_SURE.includes(p.b)) || (p.b === 'greg' && DIGGER_SURE.includes(p.a))), 'v2: the Digger-sure place is still on a road from Greg (never infected)')
+  const ids = new Set(v2.settlements.map(s => s.id))
+  const rec = { v: 1, season: 1, next: 5, active: { id: 's1-3', at: 1, online: 0, clue: 2, sent: ['start'] }, saved: ['s1-2'], lost: ['s1-6'], told: 1, assigned: 2 }   // a save made on v1
+  const r = parseInfection(rec, 1)
+  ok(r.active?.id === 's1-3' && r.saved.join() === 's1-2' && r.lost.join() === 's1-6' && spentIds(r).every(k => ids.has(k)), 'a v1 save reads on v2 as it was, every id a v2 settlement')
+  const nodes = infectNodes(r, v2.settlements, p => ({ x: p.x, z: p.z }), () => 't', BIOME.meadow), at = (id: string) => v2.settlements.find(s => s.id === id)!
+  ok(nodes.length === 2 && nodes.every(n => { const p = at(infectedPlace(n.id)!); return p && n.x === p.x && n.z === p.z }), 'its held + lost ground stand at those towns\' v2 spots')
+  const after = { ...r, active: null }, next = pick(after, v2.settlements.filter(pickable).map(s => s.id), () => 0)
+  ok(!!next && ids.has(next) && !spentIds(after).includes(next), 'the next pick is a v2 settlement the v1 save never spent') }
 console.log(`infection: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
