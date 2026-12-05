@@ -30,9 +30,9 @@ type DashH = { from: { x: number; z: number }; dist: number; speed: number; went
 const pose = (p: Page) => p.evaluate(() => (window as any).__lanceProbe?.pose?.() ?? null) as Promise<Pose | null>
 const dashH = (p: Page) => p.evaluate(() => (window as any).__lanceDash ?? null) as Promise<DashH | null>
 const plate = (p: Page) => p.evaluate(() => document.querySelector('[data-hud="casts"]')?.textContent ?? '')
-const msgs = (p: Page) => p.evaluate(() => (document.querySelector('[data-hud="messages"]')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 200))
+const msgs = (p: Page) => p.evaluate(() => ((document.querySelector('[data-hud="messages"]') as HTMLElement | null)?.innerText ?? '').replace(/\s+/g, ' ').slice(0, 200))
 /** Q, the way the page hears it (a real key press, then the window event if nothing came of it) */
-const pressQ = async (p: Page) => { await p.keyboard.press('KeyQ'); await sleep(250); console.log(`   after Q: messages "${await msgs(p)}" · focus ${await p.evaluate(() => document.activeElement?.tagName ?? '-')} · lock ${await p.evaluate(() => !!document.pointerLockElement)}`) }
+const pressQ = async (p: Page) => { await p.keyboard.press('KeyQ'); await sleep(250); console.log(`   after Q: messages "${await msgs(p)}" · focus ${await p.evaluate(() => document.activeElement?.tagName ?? '-')} · lock ${await p.evaluate(() => !!document.pointerLockElement)} · dash ${JSON.stringify(await dashH(p))} · probe dashing ${await p.evaluate(() => (window as any).__lanceProbe?.dashing?.())}`) }
 /** along yaw from the keeper: how far the body runs free (a half-step rise counts as free, like the dash), up to `max` m */
 const freeRun = (p: Page, yaw: number, max: number) => p.evaluate((yaw: number, max: number) => {
   const P = (window as any).__lanceProbe, q = P.pose(), dx = -Math.sin(yaw), dz = -Math.cos(yaw)
@@ -112,9 +112,8 @@ async function game() {
     const b = await newPage(br, 'B', { 'ather:shimmer:birthRune': 'lightning', 'ather:shimmer:birthMove': JSON.stringify({ birth: 'lightning', tactical: 'static-burst' }) })
     await toWilds(b, 'B')
     ok(await poll(async () => (await plate(b)).includes('Static Burst'), 30000), `4. B: the Q plate names Static Burst (${(await plate(b)).replace(/\s+/g, ' ').slice(0, 80)})`)
-    const before = await plate(b)
     await pressQ(b)
-    ok(await poll(async () => (await plate(b)) !== before, 5000, 100), `4. B: Q casts it (the plate changed: "${before.replace(/\s+/g, ' ').slice(0, 40)}" -> "${(await plate(b)).replace(/\s+/g, ' ').slice(0, 40)}")`)
+    ok(await poll(async () => (await msgs(b)).includes('Static Burst'), 3000, 100), `4. B: Q casts it (the HUD says "${await msgs(b)}")`)
   } finally { await br.close() }
   ok(errs.length === 0, `5. page errors: ${errs.length} ${errs.join(' | ')}`)
 }
