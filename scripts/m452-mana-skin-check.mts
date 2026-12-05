@@ -72,10 +72,15 @@ try {
   await a.bringToFront(); await sleep(800)
   const r6 = await blow(a, 10, 'gun:lance')
   ok(!!r6 && r6.skin0 === 0 && near(r6.hp0 - r6.hp, L, 0.01), `6. Lance round 10 on A (skin ${r6?.skin0}): health ${r6?.hp0} -> ${r6?.hp} = ${r6 ? r6.hp0 - r6.hp : '?'} (full ${L})`)
-  // 7 a Hollow takes a round in full
+  // 7 a Hollow takes a round in full: run 1 met no Hollow near Greg's waymark in 90 s, so a third keeper C (alone, its own chord) loads
+  // under ?hollowtest=2 (BETA M361: Hollows stand up around the keeper, nothing pays) and hits one through the live net hit path
+  await a.close(); await b.close()
+  const cP = await open('C'); await cP.evaluateOnNewDocument(() => localStorage.setItem('ather:mp:party', 'solo' + Math.random().toString(36).slice(2, 8)))
+  await cP.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&hollowtest=2`, { waitUntil: 'load', timeout: 240000 })
+  await poll(async () => !!(await cP.evaluate(() => !!(window as any).__fight?.ids)), 240000, 500); await sleep(1500); await cP.mouse.click(640, 400)
   let hid: number | null = null
-  await poll(async () => { const ids = (await a.evaluate(() => (window as any).__fight.ids())) as { id: number; hp: number }[]; const h = ids.find(o => o.hp > 25); hid = h ? h.id : null; return hid !== null }, 90000, 500)
-  const took = hid === null ? null : await a.evaluate((id: number) => (window as any).__fight.hitTest(id, 20), hid)
+  await poll(async () => { const ids = (await cP.evaluate(() => (window as any).__fight.ids())) as { id: number; hp: number }[]; const h = ids.find(o => o.hp > 25); hid = h ? h.id : null; return hid !== null }, 90000, 500)
+  const took = hid === null ? null : await cP.evaluate((id: number) => (window as any).__fight.hitTest(id, 20), hid)
   ok(took === 20 || took === 26, `7. a Hollow takes a 20 round in full (${took}; 26 = a 'vulnerable' Hollow's x1.3)`)
   ok(errs.length === 0, `8. page errors: ${errs.length} ${errs.join(' | ')}`)
 } finally { await br.close() }
