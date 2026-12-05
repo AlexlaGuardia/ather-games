@@ -117,13 +117,36 @@ async function loadAll(ps, q) {
 }
 // after a far tp the ring streams in: give it up to 30 s to build ground before the guard reads it
 async function groundWait(ps) { await sleep(3000); for (let i = 0; i < 9; i++) { const g = await all(ps, p => p.ev(`window.__groundBuilt?.() ?? 0`)); if (g.every(n => n > 0)) return; await sleep(3000) } }
+// s5 (magi-M257s4ctl): M257_DRIVE=cdp (default: one Runtime.evaluate per tp step, ~400 distinct scripts a loop) | page (the step
+//   list is installed once; each leg is ONE constant-string evaluate that runs the tp steps from a page setTimeout chain) | still
+//   (no movement at all: the keeper stands at Greg for the same step count x step time). Same 15 s sampling in every mode.
+const DRIVE = process.env.M257_DRIVE ?? 'cdp', STEP_MS = +(process.env.M257_STEP_MS ?? 520)
+const steps = pts => { const out = []; for (let k = 1; k < pts.length; k++) { const [ax, az] = pts[k - 1], [bx, bz] = pts[k], d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(d / (SPEED / 2)))
+  for (let s = 1; s <= n; s++) out.push([ax + (bx - ax) * s / n, az + (bz - az) * s / n]) } return out }
 async function walk(ps, tag, pts) {
-  let last = 0
-  for (let k = 1; k < pts.length; k++) {
-    const [ax, az] = pts[k - 1], [bx, bz] = pts[k], d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(d / (SPEED / 2)))
-    for (let s = 1; s <= n; s++) { const x = ax + (bx - ax) * s / n, z = az + (bz - az) * s / n; await all(ps, (p, i) => tp(p, x, z, i * 3)); await sleep(500) }
-    if (Date.now() - last > 15000) { await sample(ps, tag); last = Date.now() }
+  if (DRIVE === 'cdp') {
+    let last = 0
+    for (let k = 1; k < pts.length; k++) {
+      const [ax, az] = pts[k - 1], [bx, bz] = pts[k], d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(d / (SPEED / 2)))
+      for (let s = 1; s <= n; s++) { const x = ax + (bx - ax) * s / n, z = az + (bz - az) * s / n; await all(ps, (p, i) => tp(p, x, z, i * 3)); await sleep(500) }
+      if (Date.now() - last > 15000) { await sample(ps, tag); last = Date.now() }
+    }
+    return
   }
+  const st = steps(pts), t0 = Date.now(); let done = false
+  const sampler = (async () => { while (!done) { await sleep(15000); if (!done) await sample(ps, tag) } })()
+  if (DRIVE === 'page') {   // the leg's steps were installed by installLegs(); this evaluate is the same string every leg
+    const leg = tag.endsWith('out') ? 'out' : 'back'
+    const r = await all(ps, p => p.ev(`window.__m257go('${leg}')`)); log(`page leg ${leg}: ${JSON.stringify(r)} steps ${st.length}`)
+  } else await sleep(st.length * STEP_MS)   // still: same time, no tp
+  done = true; await sampler; log(`[${tag}] ${DRIVE} leg ${st.length} steps in ${((Date.now() - t0) / 1000).toFixed(0)} s`)
+}
+// page mode: ONE evaluate per run puts both legs' step lists in the page + a runner that tps from a setTimeout chain
+async function installLegs(ps, out, back) {
+  const src = `(() => { window.__m257legs = ${JSON.stringify({ out: steps(out), back: steps(back) })}; window.__m257go = (leg) => new Promise(res => {
+    const L = window.__m257legs[leg]; let i = 0, t0 = performance.now(); const go = () => { if (i >= L.length) return res({ n: i, ms: Math.round(performance.now() - t0) })
+      const q = L[i++]; window.__ather.tp(q[0], q[1], 0); setTimeout(go, ${STEP_MS}) }; go() }); return Object.keys(window.__m257legs).map(k => window.__m257legs[k].length) })()`
+  log('installLegs', JSON.stringify(await all(ps, p => p.ev(src))))
 }
 // LEAK LOOP: the same round trip N times; a renderer floor that climbs loop over loop at Greg is a leak, a flat one is a cache
 async function leakLoop(ps, label, net, n) {
@@ -135,13 +158,15 @@ async function leakLoop(ps, label, net, n) {
     for (let k = 0; k < Math.round(len / NEAR_M); k++) zz.push(k % 2 ? G : P)
     zz.push(G); fd = { pts: zz }; back = [...zz]; log(`near loop: ${zz.length - 1} legs of ${NEAR_M} m each way (path ${Math.round(len)} m)`)
   }
+  if (DRIVE === 'page') await installLegs(ps, fd.pts, back)
+  log(`drive mode ${DRIVE}`)
   await mark(`${label} loop 0 idle at Greg`); await idle(ps, LOOP_IDLE, `${label} loop0 greg`); await memDump('loop0')
   for (let L = 1; L <= n; L++) {
     await guard(ps, `${label} loop${L} out`); await mark(`${label} loop ${L} walk Greg->Brightstead`); log(`== ${label} loop ${L} out`)
     await walk(ps, `${label} loop${L} out`, fd.pts)
     await groundWait(ps); await guard(ps, `${label} loop${L} back`); await mark(`${label} loop ${L} walk Brightstead->Greg`); log(`== ${label} loop ${L} back`)
     await walk(ps, `${label} loop${L} back`, back)
-    await all(ps, (p, i) => tp(p, G[0] + 20, G[1] - 20, i * 3)); await sleep(3000)
+    if (DRIVE !== 'still') await all(ps, (p, i) => tp(p, G[0] + 20, G[1] - 20, i * 3)); await sleep(3000)
     await mark(`${label} loop ${L} idle at Greg`); log(`== ${label} loop ${L} idle at Greg`); await idle(ps, LOOP_IDLE, `${label} loop${L} greg`)
     if (L === 1 || L === 5 || L === n) await memDump(`loop${L}`)
   }
