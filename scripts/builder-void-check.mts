@@ -21,6 +21,7 @@ import { makeVoids, type IndexLike } from '../src/app/shimmer/open/ather/wilds-v
 import { paintVoids } from '../src/app/shimmer/open/ather/void-edits'
 import { voidGuard } from '../src/app/shimmer/world/void-guard'
 import { withGlade, type Network } from '../src/app/shimmer/open/ather/network'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/builder-void-check'), LOCAL = process.argv.includes('--local')
 mkdirSync(out, { recursive: true })
@@ -31,10 +32,10 @@ const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 // ── A. the pure picks ──
-const index = JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as IndexLike & { tiles: { name: string; tx: number; ty: number }[] }
-const net = withGlade(JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network)
+const index = JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as IndexLike & { tiles: { name: string; tx: number; ty: number }[] }
+const net = withGlade(JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network)
 const V0 = makeVoids(index, net)
-const raw = new Int16Array(readFileSync('public/open/wilds/first-wilds.bin').buffer.slice(0))
+const raw = new Int16Array(readFileSync(WILDS_DIR + 'first-wilds.bin').buffer.slice(0))
 const n = Math.round(Math.sqrt(raw.length)), rawAt = (x: number, z: number) => raw[Math.round((z + 500) / (1000 / (n - 1))) * n + Math.round((x + 500) / (1000 / (n - 1)))] / 10
 let P: { x: number; z: number; ax: number; az: number } | null = null
 for (let z = -420; z <= 420 && !P; z += 6) for (let x = -420; x <= 420 && !P; x += 6) {

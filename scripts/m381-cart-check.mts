@@ -19,6 +19,7 @@ import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { doorsCached } from '../src/app/shimmer/open/business/doors'
 import { shopDoorPoint } from '../src/app/shimmer/open/towns/shop-door'
 import { SMOKEHOUSE_STOCK } from '../src/app/shimmer/open/ather/cooking'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m381')
@@ -31,7 +32,7 @@ const W1 = (() => { try { const t = readFileSync('/root/athernyx/CANON/game/shim
   return 'Not enough {coin} for the {name}.' })()
 const w1ok = (m: string, coin: string) => { const [a, b] = W1.replace('{coin}', coin).split('{name}'), pre = `Nothing bought. ${a}`; return m.startsWith(pre) && m.endsWith(b) && m.length > pre.length + b.length && !m.slice(pre.length, m.length - b.length).includes(':') }
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
-const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
+const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
 const S0 = CAMP_POSTS[0], KA = CAMP_STOCK[0][0], KB = CAMP_STOCK[0][2]
 const PA = WARES[KA], PB = WARES[KB], QA = 2, QB = 3
 const DEWLS = PA.price * QA + PB.price * QB + 1   // the cart + 1 spare: one more B is over budget

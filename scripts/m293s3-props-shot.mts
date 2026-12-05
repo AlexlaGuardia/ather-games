@@ -8,6 +8,7 @@ import * as THREE from 'three'
 import { wildsAt } from './lib/wilds-tp.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 import { BURR_CAMP, campStalls } from '../src/app/shimmer/open/ather/gleaner.ts'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'swiftshader'), tag = flag('--tag', 'shot')
 const VW = Number(flag('--vw', '1280')), out = flag('--out', '/tmp/m293s3-props'); mkdirSync(out, { recursive: true })
@@ -19,7 +20,7 @@ const ok = (c: boolean, m: string) => { if (c) { pass++; console.log('  ok  ', m
 const until = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now() + ms; while (Date.now() < t) { if (await f().catch(() => false)) return true; await sleep(1000) } return false }
 const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const glEnv = gl === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
-const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
+const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
 const br = await puppeteer.launch({ env: glEnv as Record<string, string>, protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', ...glArgs] })
 try {
   const p = await (await br.createBrowserContext()).newPage()

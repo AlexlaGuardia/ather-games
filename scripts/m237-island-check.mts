@@ -10,6 +10,7 @@ import puppeteer, { type Page, type HTTPRequest } from 'puppeteer-core'
 import { createHash } from 'crypto'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import type { Network } from '../src/app/shimmer/open/ather/network.ts'
+import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m237-s5-2026-11-27')
 mkdirSync(out, { recursive: true })
@@ -23,7 +24,7 @@ type W = any
 const MOVE = 's1-10'
 const errs: string[] = [], posts: string[] = [], dialogs: string[] = []
 const ISLET = { x: 220, z: 920 }, REACHED = { x: -20, z: 1215 }
-const bake = await (await fetch(`${url}/open/wilds/network-s1.json`, { cache: 'no-store' } as any)).json() as Network
+const bake = await (await fetch(`${url}${WILDS_URL}/network-s1.json`, { cache: 'no-store' } as any)).json() as Network
 const m0 = bake.settlements.find(s => s.id === MOVE)!
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {

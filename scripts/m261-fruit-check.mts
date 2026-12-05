@@ -14,6 +14,7 @@ import { BLOOM_MS } from '../src/app/shimmer/open/ather/spirit-seeds'
 import { wildSpots, type IndexTile } from '../src/app/shimmer/open/ather/forage'
 import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const legArg = flag('--leg', ''), legBC = legArg === 'bc', legA = legArg === 'a'   // B + C only, fruit seeded in the bag (a fresh keeper wakes at home; leg A leaves her in the Wilds)
 // 11-29: a one-process run A->B->C never reached a working hearth (leg B lists no Grill rows after the Wilds leg; legs alone pass). The full
@@ -75,7 +76,7 @@ try {
 
   // ── A. the Wilds: find + pick each fruit in its zone
   await load()   // the first game load spends the seed (B's room is written after it)
-  const idx = JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: IndexTile[] }
+  const idx = JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: IndexTile[] }
   const zoneOf = new Map<string, string>(); for (const t of idx.tiles) for (const n of t.nodes) zoneOf.set(`${t.name}:${n.i},${n.j}`, n.zone ?? 'meadows')
   const all = wildSpots(idx.tiles)
   // --shore: the Moonberry leg takes a SHORE spot (fm:<tile>:<i,j>:s<k>, by open water), the 11-30 sweep's unpicked one

@@ -11,6 +11,7 @@
 import puppeteer, { type Page, type HTTPRequest } from 'puppeteer-core'
 import { createHash } from 'crypto'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m85-scatter-check')
 mkdirSync(out, { recursive: true })
@@ -24,7 +25,7 @@ type W = any
 const errs: string[] = [], posts: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 // where: beside Greg's waymark (the zone check's flat spot), world metres
-const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
+const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
 const g = tiles.find(t => t.name === 'first-wilds')!
 const B = { x: g.tx * 1000 - 300 + 10, z: g.ty * 1000 + 300 - 8 }
 const SPOTS = [{ x: B.x - 6, z: B.z }, { x: B.x + 3, z: B.z }, { x: B.x + 12, z: B.z }, { x: B.x + 21, z: B.z }]

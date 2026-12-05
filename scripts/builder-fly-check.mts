@@ -11,6 +11,7 @@
 //   npx tsx scripts/builder-fly-check.mts [--url https://ather.games] [--tile w-4_-2] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { readFileSync, mkdirSync, existsSync } from 'node:fs'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), TILE = flag('--tile', 'w-4_-2'), out = flag('--out', '/tmp/builder-fly-check')
 mkdirSync(out, { recursive: true })
@@ -19,7 +20,7 @@ if (!KEY) { console.log('no OWNER_KEY (env or .env)'); process.exit(2) }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
-const tiles = JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')).tiles as { name: string; tx: number; ty: number }[]
+const tiles = JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')).tiles as { name: string; tx: number; ty: number }[]
 const T = tiles.find(t => t.name === TILE); if (!T) { console.log(`no tile ${TILE}`); process.exit(2) }
 const RING = tiles.filter(t => Math.abs(t.tx - T.tx) <= 1 && Math.abs(t.ty - T.ty) <= 1).length   // 9 inland, fewer on the map edge
 interface Cam { x: number; y: number; z: number; yaw: number; pitch: number }

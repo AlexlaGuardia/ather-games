@@ -10,12 +10,13 @@ import { withGlade, type Network } from '../src/app/shimmer/open/ather/network'
 import { makeVoids } from '../src/app/shimmer/open/ather/wilds-voids'
 import { aimAt } from './lib/aim.mts'
 import { collect, lootOf } from './lib/loot.mts'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m159'); mkdirSync(out, { recursive: true })
 const WANT: Record<string, number> = { raw: 1, violet: 2, storm: 2, earth: 2, water: 2, egg: 2, pure: 3, ather: 5 }
 const KINDS = flag('--only', Object.keys(WANT).join(',')).split(',')
 const FIRST = 'A dewl. Burrfolk stalls take them.'   // SIGNED 11-25b D
-const D = 'public/open/wilds/', idx = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
+const D = WILDS_DIR, idx = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
 const V = makeVoids(idx as never, withGlade(JSON.parse(readFileSync(D + 'network-s1.json', 'utf8')) as Network))
 interface Cand { kind: string; id: string; tile: string; x: number; z: number; lx: number; lz: number; sx: number; sz: number }
 const cands: Record<string, Cand[]> = {}

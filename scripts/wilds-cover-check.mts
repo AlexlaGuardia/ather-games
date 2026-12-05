@@ -11,11 +11,12 @@ import puppeteer from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 import { parseWilds, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import { ARRIVAL } from '../src/app/shimmer/open/ather/relief'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-const meta = JSON.parse(readFileSync('public/open/wilds/first-wilds.json', 'utf8')) as WildsMeta
-const b = readFileSync('public/open/wilds/first-wilds.bin'), bio = readFileSync('public/open/wilds/first-wilds.biome')
+const meta = JSON.parse(readFileSync(WILDS_DIR + 'first-wilds.json', 'utf8')) as WildsMeta
+const b = readFileSync(WILDS_DIR + 'first-wilds.bin'), bio = readFileSync(WILDS_DIR + 'first-wilds.biome')
 const dm = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
 const REL = parseWilds(meta, dm, new Uint8Array(bio)), RAW = parseWilds(meta, dm, new Uint8Array(bio), undefined, undefined, false)
 

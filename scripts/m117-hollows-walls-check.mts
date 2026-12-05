@@ -15,15 +15,16 @@ import { settlementLots } from '../src/app/shimmer/open/ather/settlement-lots'
 import { segmentHit, type Structures } from '../src/app/shimmer/open/ather/obstacles'
 import type { Box } from '../src/app/shimmer/open/terrain-world'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
-const net = withGlade(JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network)
+const net = withGlade(JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network)
 const st = net.settlements.find(s => s.id !== 'moonwell' && settlementLots(s, net.season).length >= 3)!
 const tx = Math.floor((st.x + 500) / 1000), tz = Math.floor((st.z + 500) / 1000)
-const tiles = JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }
+const tiles = JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }
 const tile = tiles.tiles.find(t => t.tx === tx && t.ty === tz)!
 console.log(`settlement ${st.name} (${st.id}) at ${st.x}, ${st.z}`)
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })

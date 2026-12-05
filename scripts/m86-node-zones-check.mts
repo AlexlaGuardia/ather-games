@@ -12,6 +12,7 @@ import puppeteer, { type Page, type HTTPRequest } from 'puppeteer-core'
 import { createHash } from 'crypto'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m86-2026-11-27')
 mkdirSync(out, { recursive: true })
@@ -25,7 +26,7 @@ type W = any
 type N = { id: string; x: number; z: number; kind: string }
 const errs: string[] = [], posts: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
-const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: string }[] }[] }).tiles
+const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: string }[] }[] }).tiles
 const g = tiles.find(t => t.name === 'first-wilds')!
 const G = { x: g.tx * 1000 - 300, z: g.ty * 1000 + 300 }, R = 320
 const NZ = 8, cellKey = (x: number, z: number) => `${Math.floor(x / NZ)}_${Math.floor(z / NZ)}`

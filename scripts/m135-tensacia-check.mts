@@ -19,6 +19,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { startAnyway } from './lib/node-ask.mts'
 import { EDGE } from '../src/app/shimmer/open/ather/edges'
 import { skillManaMult } from '../src/app/shimmer/open/ather/gather-dials'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m135-tensacia-check'), N = Number(flag('--n', '20')), MIN_N = 10
 mkdirSync(out, { recursive: true })
@@ -30,7 +31,7 @@ const hash = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).dige
 type W = any
 const errs: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
-const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
+const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
 const g = tiles.find(t => t.name === 'first-wilds')!
 const B = { x: g.tx * 1000 - 300 + 10, z: g.ty * 1000 + 300 - 8 }   // beside Greg's waymark (m85's flat spot)
 

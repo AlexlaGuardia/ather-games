@@ -12,6 +12,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'fs'
 import { wildSpots, type IndexTile } from '../src/app/shimmer/open/ather/forage'
 import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const desk = true /* M305 desktop only (was process.argv.includes('--desk')) */
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m241-2026-11-27') + (desk ? '/desk' : '/390')
@@ -69,7 +70,7 @@ const boot = async () => {
 
 // ── A + B: the Wilds ─────────────────────────────────────────────────────────────────────────────────────────────────────
 await boot()
-const idx = JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: IndexTile[] }
+const idx = JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: IndexTile[] }
 const all = wildSpots(idx.tiles)
 const pickAt = async (kind: 'moonberry' | 'firewort', ids: string[]) => {
   // go to a spot of this kind (travel by waymark), then take the nearest LOADED one the page offers

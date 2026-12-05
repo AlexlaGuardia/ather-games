@@ -17,6 +17,7 @@ import { ZONE_NAME } from '../src/app/shimmer/open/ather/forestry'
 import { SETTLERS } from '../src/app/shimmer/open/ather/first-settlement'
 import { INV_KEY } from '../src/app/shimmer/open/shared/inventory'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m70s2')
@@ -26,7 +27,7 @@ let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const canon = readFileSync('/root/athernyx/CANON/game/shimmer-quest-glade-tutorial.md', 'utf8').split('\n')
 const L = (id: string) => canon.find(l => l.startsWith(`- \`${id}\``))!.replace(/^- `[^`]+`\s*(\[[^\]]*\]\s*)?/, '').replace(/^[A-Z]+:\s*/, '')
-const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { id: string; x: number; z: number }[] }[] }).tiles
+const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { id: string; x: number; z: number }[] }[] }).tiles
 const fw = tiles.find(t => t.name === 'first-wilds')!
 const FAR0 = fw.nodes.find(n => n.id === 'first-wilds:1,0')!   // ~690 m off the settlement, the far side of the tile
 // M235: the map is keyed by ZONES (zones.ts); FAR = that section's zone

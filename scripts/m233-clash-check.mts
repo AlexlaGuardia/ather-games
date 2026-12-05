@@ -13,6 +13,7 @@ import { CLASH_PRIZE } from '../src/app/shimmer/open/ather/fair-clash-rules'
 import { runFight, tentEntrant } from '../src/app/shimmer/open/ather/clash-fight'
 import { clashLineup } from '../src/app/shimmer/open/ather/fair-clash'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
+import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
@@ -35,7 +36,7 @@ const KA = { id: a0.user_id, name: 'dummy_m233_a' }
 const wipe = () => { accountsDb().prepare('DELETE FROM fair_clash WHERE user_id = ?').run(KA.id); wipeKeeperSaves(accountsDb(), KA.id) }
 wipe()
 
-const net = await (await fetch(`${url}/open/wilds/network-s1.json`, { cache: 'no-store' })).json() as Network
+const net = await (await fetch(`${url}${WILDS_URL}/network-s1.json`, { cache: 'no-store' })).json() as Network
 const clash = tentsOf(net).filter(x => x.contest === 'clash')
 const easyNo = clash.findIndex(x => x.level === 'easy'), avgNo = clash.findIndex(x => x.level === 'average'), hardNo = clash.findIndex(x => x.level === 'difficult')
 // v2a: the live engine is seeded per bout from ?clashseed (bout i = seed*1000 + i): pick a line where her fox wins both her

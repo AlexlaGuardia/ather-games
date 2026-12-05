@@ -11,6 +11,7 @@ import { mkdirSync, readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { fairDoor, tentsOf, tentLabel, type Network } from '../src/app/shimmer/open/ather/network'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
+import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
@@ -33,7 +34,7 @@ const [KA, KB] = ['dummy_m233_a', 'dummy_m233_b'].map(n => {
 const wipe = () => { for (const t of ['fair_smash', 'fair_smash_tries']) accountsDb().prepare(`DELETE FROM ${t} WHERE user_id IN (?, ?)`).run(KA.id, KB.id); wipeKeeperSaves(accountsDb(), KA.id, KB.id) }
 wipe()
 
-const net = await (await fetch(`${url}/open/wilds/network-s1.json`, { cache: 'no-store' })).json() as Network
+const net = await (await fetch(`${url}${WILDS_URL}/network-s1.json`, { cache: 'no-store' })).json() as Network
 const tents = tentsOf(net)
 ok(tents.filter(t => t.contest === 'clash').length >= 5 && ['easy', 'average', 'difficult'].every(l => tents.some(t => t.level === l)) && tents.filter(t => t.contest === 'dash').length === 1 && tents.filter(t => t.contest === 'smash').length === 1, `0. prod's season pitches ${tents.length} tents: ${tents.map(t => `${tentLabel(t)}@${t.x},${t.z}`).join(' | ')}`)
 

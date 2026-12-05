@@ -16,6 +16,7 @@
 import puppeteer, { type Page, type HTTPRequest } from 'puppeteer-core'
 import { readFileSync, mkdirSync, existsSync, writeFileSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m408-2026-12-03')
 mkdirSync(out, { recursive: true })
@@ -63,7 +64,7 @@ try {
   await p.waitForFunction('!!window.__builderFly?.cam() && !!window.__builderFly?.centre', { timeout: 180000, polling: 500 })
   tile = await T('tile') as string
   const o = await T('origin') as { x: number; z: number }
-  const meta = await (await fetch(`${url}/open/wilds/${tile}.json`)).json() as { waterY: number }
+  const meta = await (await fetch(`${url}${WILDS_URL}/${tile}.json`)).json() as { waterY: number }
   waterY = meta.waterY
   ok(r?.status() === 200 && !!o, `the builder opens the Wilds in Fly (${r?.status()}), tile ${tile} at (${o?.x}, ${o?.z}), sea ${waterY} m`)
 

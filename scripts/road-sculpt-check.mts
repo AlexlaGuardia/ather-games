@@ -16,6 +16,7 @@ import { parseWilds, type WildsMeta, type Wilds } from '../src/app/shimmer/open/
 import { clearing, roadField, type Network } from '../src/app/shimmer/open/ather/network'
 import { makeRegion, drivable, type RegionMeta } from '../src/app/shimmer/open/region'
 import { MAX_WALK_GRADIENT } from '../src/app/shimmer/open/terrain-world'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), modelOnly = process.argv.includes('--model-only')
 let fails = 0
@@ -48,9 +49,9 @@ function sections(at: (x: number, z: number) => number, roads: Road[], inside: (
 }
 
 // ── ATHER model ──
-const N = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network
-const meta = JSON.parse(readFileSync('public/open/wilds/first-wilds.json', 'utf8')) as WildsMeta
-const b = readFileSync('public/open/wilds/first-wilds.bin'), bio = new Uint8Array(readFileSync('public/open/wilds/first-wilds.biome'))
+const N = JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network
+const meta = JSON.parse(readFileSync(WILDS_DIR + 'first-wilds.json', 'utf8')) as WildsMeta
+const b = readFileSync(WILDS_DIR + 'first-wilds.bin'), bio = new Uint8Array(readFileSync(WILDS_DIR + 'first-wilds.biome'))
 const dm = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
 const RF = roadField(N)
 ok(!!RF, 'the network carries path heights (scripts/bake-path-profiles.mts)')

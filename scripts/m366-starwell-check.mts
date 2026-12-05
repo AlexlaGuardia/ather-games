@@ -21,6 +21,7 @@ import { ARRIVAL } from '../src/app/shimmer/open/ather/relief'
 import { STARWELL_REGEN } from '../src/app/shimmer/open/ather/alchemy-set'
 import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
+import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m366-s2-2026-12-02')
 mkdirSync(out, { recursive: true })
@@ -31,7 +32,7 @@ let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 
 // ── A. the deployed Wilds index (no render)
-const idx = await fetch(`${new URL(url).origin}/open/wilds/tiles.json`, { cache: 'no-store' }).then(r => r.json()) as { tiles: IndexTile[] }
+const idx = await fetch(`${new URL(url).origin}${WILDS_URL}/tiles.json`, { cache: 'no-store' }).then(r => r.json()) as { tiles: IndexTile[] }
 const sb = wildSpots(idx.tiles).filter(s => s.kind === 'starbloom')
 const dist = (s: { x: number; z: number }) => Math.hypot(s.x - ARRIVAL.x, s.z - ARRIVAL.z)
 ok(sb.length > 0, `A prod's Wilds index grows wild Starbloom (${sb.length} spots)`)

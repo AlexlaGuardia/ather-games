@@ -7,6 +7,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { readFileSync, existsSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const origin = flag('--url', 'https://ather.games'), noWilds = process.argv.includes('--no-wilds'), phoneOnly = process.argv.includes('--phone-only'), deskOnly = process.argv.includes('--desk-only')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -23,7 +24,7 @@ type Pick = { tile: string; tx: number; ty: number; cx: number; cz: number; cy: 
 function pickNode(kind: string, skip = 0): Pick | null { return pickNodeOf(kind, true, skip) ?? pickNodeOf(kind, false, skip) }
 function pickNodeOf(kind: string, outcrop: boolean, skip = 0): Pick | null {
   let seen = 0
-  const D = 'public/open/wilds/'
+  const D = WILDS_DIR
   const index = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
   for (const t of index.tiles) {
     if (!existsSync(D + t.name + '.bin')) continue

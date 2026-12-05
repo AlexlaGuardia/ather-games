@@ -21,6 +21,7 @@ import { learnFrom, LESSONS } from '../src/app/shimmer/open/ather/clash-lessons'
 import { knownOf } from '../src/app/shimmer/open/ather/spirit-bond-move'
 import type { Element, Species } from '../src/app/shimmer/spirits/spirit'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
+import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 if (!process.env.ATHER_SESSION_SECRET) { const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m); if (m) process.env.ATHER_SESSION_SECRET = m[1].trim() }
 const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/lib/accounts/db')
 const { mintSession } = await import('../src/lib/accounts/session')
@@ -80,7 +81,7 @@ async function page(desk: boolean) {
 
 async function main(p: Page, desk: boolean, out: string, errs: string[]): Promise<Page> {
   const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
-  const net = await (await fetch(`${url}/open/wilds/network-s1.json`, { cache: 'no-store' })).json() as Network
+  const net = await (await fetch(`${url}${WILDS_URL}/network-s1.json`, { cache: 'no-store' })).json() as Network
   const clash = tentsOf(net).filter(x => x.contest === 'clash'), t = clash[clash.findIndex(x => x.level === 'easy')]
   const lineup = clashLineup(CLASH_SEASON, clash.indexOf(t), 'easy')
   // S1: she learns in run 1; S2: in run 2 a learned lesson's tactic is at work in a bout of hers

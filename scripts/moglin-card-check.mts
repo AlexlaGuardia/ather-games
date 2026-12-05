@@ -12,18 +12,19 @@ import { freshTrust } from '../src/app/shimmer/open/ather/settlement-folk'
 import { withGlade, type Network } from '../src/app/shimmer/open/ather/network'
 import { nearestSpot } from '../src/app/shimmer/open/ather/folk-spots'   // M19: where each Moglin stands
 import { builtFolkSpots } from '../src/app/shimmer/open/ather/settlement-lots'   // M39 s3: a trade's Moglin stands at its house door, the rest on the green's fan
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
-const net = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network
+const net = JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network
 // a settlement with at least one free Moglin and one with a job
 const st = net.settlements.find(s => { const f = folkOf(s, net.season); return f.some(x => !x.employed) && f.some(x => x.employed) })!
 const folk = folkOf(st, net.season), free = folk.find(f => !f.employed)!, emp = folk.find(f => f.employed)!
 console.log(`settlement ${st.name} (${st.biome}) · free ${free.name} the ${free.profession} · employed ${emp.name} wants ${emp.wants.map(w => `${w.n} ${w.id}`).join(', ')}`)
 const tx = Math.floor((st.x + 500) / 1000), tz = Math.floor((st.z + 500) / 1000)
-const tiles = JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }
+const tiles = JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }
 const tile = tiles.tiles.find(t => t.tx === tx && t.ty === tz)!
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const phone = false /* M305 desktop only: the --phone leg is retired */   // set BEFORE the init script: an isMobile switch reloads about:blank, where localStorage throws

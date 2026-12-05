@@ -9,6 +9,7 @@
 //   OWNER_KEY=... npx tsx scripts/zone-wilds-nyx-check.mts [--url https://ather.games] [--only wilds|nyx] [--out dir]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/zone-wilds-nyx-check'), only = flag('--only', '')
 mkdirSync(out, { recursive: true })
@@ -54,7 +55,7 @@ async function runMap(map: 'wilds' | 'nyx') {
     // where: the Wilds = 10 m east of Greg's waymark (the boot ring is loaded); Nyx = flat dry land found from a probe keeper
     let x0: number, z0: number
     if (map === 'wilds') {
-      const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
+      const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
       const g = tiles.find(t => t.name === 'first-wilds')!
       x0 = g.tx * 1000 - 300 + 10; z0 = g.ty * 1000 + 300 - 8
     } else {

@@ -15,6 +15,7 @@ import { NIGHTBEAD_CANOPY, type IndexTile } from '../src/app/shimmer/open/ather/
 import { NIGHTBEAD_JAM, preserveOf } from '../src/app/shimmer/open/ather/infusions'
 import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const leg = flag('--leg', '')
 if (!leg) {
@@ -65,7 +66,7 @@ try {
 
   if (leg === 'w') {
     // ── W. the Wilds: walk the woodland squares until a loaded tile shows a wild Nightbead vine
-    const idx = JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: IndexTile[] }
+    const idx = JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: IndexTile[] }
     const woods = idx.tiles.flatMap(t => t.nodes.filter(n => n.zone === 'thicket' || n.zone === 'trails').map(n => ({ x: t.tx * 1000 - 500 + n.i * 200 + 100, z: t.ty * 1000 - 500 + n.j * 200 + 100 })))
     let f: { id: string; x: number; z: number } | null = null
     for (const s of woods.filter((_, i) => i % 5 === 0).slice(0, 6)) {

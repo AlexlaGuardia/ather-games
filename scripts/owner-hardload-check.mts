@@ -17,9 +17,10 @@ import { withGlade, clearing, roadField, SEASON, type Network } from '../src/app
 import { makeVoids } from '../src/app/shimmer/open/ather/wilds-voids'
 import { type Zone } from '../src/app/shimmer/open/ather/forestry'
 import { NODE_DEFS } from '../src/app/shimmer/world/resources'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = flag('--out', '/tmp'), url = flag('--url', 'https://ather.games')
-const D = 'public/open/wilds/', idx = JSON.parse(readFileSync(D + 'tiles.json', 'utf8'))
+const D = WILDS_DIR, idx = JSON.parse(readFileSync(D + 'tiles.json', 'utf8'))
 const zm = new Map<string, Zone>(idx.tiles.find((t: { name: string }) => t.name === 'first-wilds').nodes.map((n: { i: number; j: number; zone: Zone }) => [`${n.i},${n.j}`, n.zone]))
 const b = readFileSync(D + 'first-wilds.bin'), bio = readFileSync(D + 'first-wilds.biome')
 // the trees THE PAGE stands: its path clearing, roads and M41 cloud voids (11-22 sweep: the raw tile put g1's stand spot on a

@@ -17,6 +17,7 @@ import { ASK } from '../src/app/shimmer/open/ather/folk-talk'
 import type { Settlement } from '../src/app/shimmer/open/ather/network'
 import { INV_KEY } from '../src/app/shimmer/open/shared/inventory'
 import { cartBuy } from './lib/shop-cart.mts'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m112s3')
@@ -28,7 +29,7 @@ const SIGNED = {   // ★ batch 11-23b › D5 + 11-25b › B (SIGNED, Alex), as 
   greet: 'Wares from all over. Have a look.', stall: 'No coin, only dewls. Take your time.',
   idle: "Pack's heavy and the day is young.", newstock: 'Something new in the pack. It followed me here.',
 }
-const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
+const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
 const S0 = CAMP_POSTS[0], S1 = CAMP_POSTS[1], K0 = CAMP_STOCK[0][0], K1 = CAMP_STOCK[1][0]   // apothecary (salve), rinner (glowfin)
 const S2 = CAMP_POSTS[2], K0b = CAMP_STOCK[0][2], K1b = CAMP_STOCK[1][2], K2 = CAMP_STOCK[2][2]   // s4: brewer (Mana Elixir), wellminder (Nightbead), cook (Spirit Meal)
 const P0 = WARES[K0], P1 = WARES[K1], P0b = WARES[K0b], P1b = WARES[K1b], P2 = WARES[K2]

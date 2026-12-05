@@ -10,10 +10,11 @@
 //   npx tsx scripts/wilds-release-check.mts [--url https://ather.games] [--size 390x844]
 import puppeteer from 'puppeteer-core'
 import { readFileSync } from 'fs'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), [VW, VH] = flag('--size', '390x844').split('x').map(Number)
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { x: number; z: number; biome: number }[] }[] }).tiles
+const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { x: number; z: number; biome: number }[] }[] }).tiles
 const greg = tiles.find(t => t.name === 'first-wilds')!
 const far = tiles.filter(t => t.nodes.length && Math.max(Math.abs(t.tx - greg.tx), Math.abs(t.ty - greg.ty)) >= 3)
   .sort((a, b) => Math.max(Math.abs(a.tx - greg.tx), Math.abs(a.ty - greg.ty)) - Math.max(Math.abs(b.tx - greg.tx), Math.abs(b.ty - greg.ty)))[0]

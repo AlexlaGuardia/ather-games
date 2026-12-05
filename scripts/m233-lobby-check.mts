@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { fairDoor, tentsOf, tentLabel, type Network } from '../src/app/shimmer/open/ather/network'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
+import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
@@ -41,7 +42,7 @@ const wipe = () => {
 wipe()
 const CHORD = `M233L${Math.random().toString(36).slice(2, 7).toUpperCase()}`
 
-const net = await (await fetch(`${url}/open/wilds/network-s1.json`, { cache: 'no-store' })).json() as Network
+const net = await (await fetch(`${url}${WILDS_URL}/network-s1.json`, { cache: 'no-store' })).json() as Network
 const tents = tentsOf(net), clash = tents.filter(x => x.contest === 'clash')
 const easy = clash.find(x => x.level === 'easy')!, easyNo = clash.indexOf(easy), smash = tents.find(x => x.contest === 'smash')!
 

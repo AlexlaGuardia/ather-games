@@ -24,6 +24,7 @@ import { applySettlementEdits, cleanSettlementEdits } from '../src/app/shimmer/o
 import { settlementLots, homesCount } from '../src/app/shimmer/open/ather/settlement-lots.ts'
 import { tentsOf, fairDoor, tentLabel, type Network, type Tent, type Path } from '../src/app/shimmer/open/ather/network.ts'
 import { groundOf, tentSiteOk, SPUR_MIN, type TileData } from '../src/app/shimmer/open/ather/settlement-routes.ts'
+import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m237-s3-2026-11-27')
 mkdirSync(out, { recursive: true })
@@ -55,14 +56,14 @@ function intercept(o: Page) {
   })
 }
 /** s3: prod's raw tiles round a point (settlement-routes groundOf) + their infected nodes */
-const tindex = await (await fetch(`${url}/open/wilds/tiles.json`)).json() as { tiles: { name: string; tx: number; ty: number; nodes: { x: number; z: number }[] }[] }
+const tindex = await (await fetch(`${url}${WILDS_URL}/tiles.json`)).json() as { tiles: { name: string; tx: number; ty: number; nodes: { x: number; z: number }[] }[] }
 async function tilesNear(x: number, z: number) {
   const ts = tindex.tiles.filter(t => Math.abs(t.tx * 1000 - x) < 800 && Math.abs(t.ty * 1000 - z) < 800)
-  const data: TileData[] = await Promise.all(ts.map(async t => ({ tx: t.tx, ty: t.ty, meta: await (await fetch(`${url}/open/wilds/${t.name}.json`)).json(), dm: new Int16Array(await (await fetch(`${url}/open/wilds/${t.name}.bin`)).arrayBuffer()), bio: new Uint8Array(await (await fetch(`${url}/open/wilds/${t.name}.biome`)).arrayBuffer()) })))
+  const data: TileData[] = await Promise.all(ts.map(async t => ({ tx: t.tx, ty: t.ty, meta: await (await fetch(`${url}${WILDS_URL}/${t.name}.json`)).json(), dm: new Int16Array(await (await fetch(`${url}${WILDS_URL}/${t.name}.bin`)).arrayBuffer()), bio: new Uint8Array(await (await fetch(`${url}${WILDS_URL}/${t.name}.biome`)).arrayBuffer()) })))
   return { ground: groundOf(data), nodes: ts.flatMap(t => t.nodes.map(q => ({ x: q.x + t.tx * 1000, z: q.z + t.ty * 1000 }))) }
 }
 const liveTxt = await (await fetch(`${url}/shimmer/open/wilds-edits`, { cache: 'no-store' } as any)).text()
-const bake = await (await fetch(`${url}/open/wilds/network-s1.json`, { cache: 'no-store' } as any)).json() as Network
+const bake = await (await fetch(`${url}${WILDS_URL}/network-s1.json`, { cache: 'no-store' } as any)).json() as Network
 
 type Lie = { pads: number; padDelta: number; spur: number; spurDelta: number }
 type Seen = { net: { id: string; name: string; x: number; z: number; biome?: string; homes?: number; tent?: { contest: string; level?: string } }[]; lots: Record<string, number>; tents: Tent[]; prompt: string; panel: boolean; paths: Path[]; lie: Record<string, Lie> }

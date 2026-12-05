@@ -19,6 +19,7 @@ import { wildsAt } from './lib/wilds-tp.mts'
 import { aimAt } from './lib/aim.mts'
 import { pickSrc, recheckSrc } from './lib/rim-stand.mts'   // M131 s2b fix
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
+import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m131')
 mkdirSync(out, { recursive: true })
@@ -71,7 +72,7 @@ try {
   console.log(`   the rim stand: (${at0.x.toFixed(0)}, ${at0.z.toFixed(0)}), inward (${I.x.toFixed(2)}, ${I.z.toFixed(2)}); keeper 40 m in`)
   const bio = new Map<string, Uint8Array>()
   const landAt = async (x: number, z: number) => { const tx = Math.floor((x + 500) / 1000), ty = Math.floor((z + 500) / 1000), name = tx === 0 && ty === 0 ? 'first-wilds' : `w${tx}_${ty}`
-    if (!bio.has(name)) { const r = await fetch(`${url}/open/wilds/${name}.biome`); bio.set(name, r.ok ? new Uint8Array(await r.arrayBuffer()) : new Uint8Array(0)) }
+    if (!bio.has(name)) { const r = await fetch(`${url}${WILDS_URL}/${name}.biome`); bio.set(name, r.ok ? new Uint8Array(await r.arrayBuffer()) : new Uint8Array(0)) }
     const b = bio.get(name)!; if (b.length !== 62500) return false
     const i = Math.floor((x - tx * 1000 + 500) / 4), j = Math.floor((z - ty * 1000 + 500) / 4); return b[j * 250 + i] !== 0 }
   const at = await wildsAt(p, sx, sz)

@@ -19,6 +19,7 @@ import { STARTING_SQUARES } from '../src/app/shimmer/open/ather/plot'
 import { LAYOUT } from '../src/app/shimmer/open/ather/garden-snapshot'
 import { GREG_WAYMARK } from '../src/app/shimmer/open/ather/waymarks'
 import { beamAt, BEAM, BEAM_MS } from '../src/app/shimmer/open/ather/black-light'   // M278
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m235-s2-2026-11-27'), DESK = true /* M305 desktop only (was process.argv.includes('--desk')) */
@@ -27,7 +28,7 @@ const card = async (p: any) => { try { await dismissStartCard(p, 5000) } catch {
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
-const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: any[] }[] }).tiles
+const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: any[] }[] }).tiles
 const F = fuseZones(tiles.flatMap(t => t.nodes.map(n => ({ ...n, tile: t.name, x: n.x + t.tx * 1000, z: n.z + t.ty * 1000, gi: t.tx * SUB + n.i, gj: t.ty * SUB + n.j }))))
 const Z = (sectionId: string) => F.zoneOf.get(sectionId)!
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })

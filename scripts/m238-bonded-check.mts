@@ -19,6 +19,7 @@ import { fairDoor, tentsOf, type Network } from '../src/app/shimmer/open/ather/n
 import { tentEntrant, resolveBonded, bondSeed, defaultBonded } from '../src/app/shimmer/open/ather/clash-fight'
 import { knownOf, twistOf } from '../src/app/shimmer/open/ather/spirit-bond-move'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
+import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 if (!process.env.ATHER_SESSION_SECRET) { const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m); if (m) process.env.ATHER_SESSION_SECRET = m[1].trim() }
 const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/lib/accounts/db')
 const { mintSession } = await import('../src/lib/accounts/session')
@@ -149,7 +150,7 @@ async function talkPhase(p: Page, desk: boolean, out: string, errs: string[]) {
 }
 
 async function clashPhase(p: Page, out: string, errs: string[]) {
-  const net = await (await fetch(`${url}/open/wilds/network-s1.json`, { cache: 'no-store' })).json() as Network
+  const net = await (await fetch(`${url}${WILDS_URL}/network-s1.json`, { cache: 'no-store' })).json() as Network
   const clash = tentsOf(net).filter(x => x.contest === 'clash'), easyNo = clash.findIndex(x => x.level === 'easy'), t = clash[easyNo]
   // a seed where the no-favourite fox's random move differs from the old 'first species move' default
   const POT_B = { seed: 'mana_seed_fox', at: 1, bloomed: true }

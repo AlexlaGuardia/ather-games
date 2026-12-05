@@ -17,11 +17,12 @@ import { GATE } from '../src/app/shimmer/open/ather/plot'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import { aimAt } from './lib/aim.mts'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m6a'), phone = false /* M305 desktop only: the --phone leg is retired */
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-const D = 'public/open/wilds/', bin = readFileSync(D + 'first-wilds.bin'), bio = readFileSync(D + 'first-wilds.biome')
+const D = WILDS_DIR, bin = readFileSync(D + 'first-wilds.bin'), bio = readFileSync(D + 'first-wilds.biome')
 const W = parseWilds(JSON.parse(readFileSync(D + 'first-wilds.json', 'utf8')) as WildsMeta, new Int16Array(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength)), new Uint8Array(bio))
 // shore: the first meadow shore rinning-check finds (movement is by hook either way)
 type Spot = { x: number; z: number; yaw: number; pitch: number }

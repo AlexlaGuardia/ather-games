@@ -11,13 +11,14 @@ import path from 'node:path'
 import os from 'node:os'
 import { withGlade, type Network } from '../src/app/shimmer/open/ather/network'
 import { settlementLots } from '../src/app/shimmer/open/ather/settlement-lots'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const a = process.argv.slice(2)
 const origin = a.find(x => x.startsWith('http')) ?? 'https://ather.games'
 const arg = (k: string, d: string) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : d }
 const SECS = +arg('--secs', '10'), outDir = arg('--out', path.join(os.tmpdir(), 'm44-arrival-react'))
 fs.mkdirSync(outDir, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-const net = withGlade(JSON.parse(fs.readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network)
+const net = withGlade(JSON.parse(fs.readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network)
 const st = net.settlements.filter(s => s.id !== 'moonwell').map(s => ({ s, n: settlementLots(s, net.season).length })).sort((x, y) => y.n - x.n)[0]
 console.log(`settlement leg: ${st.s.name} (${st.s.id}) ${st.n} trade houses at ${Math.round(st.s.x)},${Math.round(st.s.z)}`)
 const exe = process.env.CHROME ?? ['/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(x => fs.existsSync(x))

@@ -14,6 +14,7 @@ import puppeteer from 'puppeteer-core'
 import { readFileSync } from 'fs'
 import { folkOf } from '../src/app/shimmer/open/ather/settlement-folk'
 import type { Network } from '../src/app/shimmer/open/ather/network'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), MIN = Number(flag('--min', '15'))
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -44,11 +45,11 @@ await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 
 await p.waitForFunction(() => !!(window as any).__ather?.zone, { timeout: 240000 }); await sleep(3000)
 if (process.argv.includes('--settlement')) {
   // M19 leg: the settlement folk-check stands in (a free + an employed Moglin), reached the way folk-check reaches it
-  const net = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network
+  const net = JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network
   const st = net.settlements.find(x => { const f = folkOf(x, net.season); return f.some(y => !y.employed) && f.some(y => y.employed) })!
   const nFolk = folkOf(st, net.season).length
   const tx = Math.floor((st.x + 500) / 1000), tz = Math.floor((st.z + 500) / 1000)
-  const tile = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles.find(t => t.tx === tx && t.ty === tz)!
+  const tile = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles.find(t => t.tx === tx && t.ty === tz)!
   for (let i = 0; i < 40 && (await A('zone')) !== 'wilds'; i++) {
     await A('travel', { kind: 'waymark', w: { id: 'm9-settle', tile: tile.name, x: st.x - tx * 1000, y: 0, z: st.z - tz * 1000, biome: 2, made: 0 } })
     await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 15000, polling: 1000 }).catch(() => {})

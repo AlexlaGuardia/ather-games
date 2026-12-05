@@ -44,6 +44,7 @@ import type { Network } from '../src/app/shimmer/open/ather/network'
 import { DESTINATIONS } from '../src/app/shimmer/open/continent/destination-map'
 import { INV_KEY } from '../src/app/shimmer/open/shared/inventory'
 import { HOLLIS_FIRST, HOLLIS_QUOTE, HOLLIS_BARK, LEDGER_CELL_LINE, ENTRY_TAKE_PAGE, ENTRY_EARN_MARKS } from '../src/app/shimmer/open/shared/hollis-lines'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m108')
@@ -232,11 +233,11 @@ try {
   ok((await record())?.charged !== true, 'F10. record not charged')
 
   // ── T · (s3) the Digger's trade in the Ather ──
-  const net = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network
+  const net = JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network
   const st = net.settlements.find(x => x.id === DIGGER_SURE[0])!, folk = folkOf(st, net.season), dig = folk.find(f => f.profession === 'digger')!
   const spot = builtFolkSpots(st, folk, net.season).find(q => q.id === dig.id)!
   const tx = Math.floor((st.x + 500) / 1000), tz = Math.floor((st.z + 500) / 1000)
-  const tile = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles.find(t => t.tx === tx && t.ty === tz)!
+  const tile = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles.find(t => t.tx === tx && t.ty === tz)!
   console.log(`  digger: ${dig.name} at ${st.name} (${st.id})`)
   // the garden village's MOGLINS (ids), read from the page's own store key; the record's lastTick moves on every load, so it is not compared
   const village = () => p.evaluate(() => { const k = Object.keys(localStorage).find(x => x.endsWith('open.village.v1')); return JSON.stringify((JSON.parse(k ? localStorage.getItem(k) ?? 'null' : 'null')?.moglins ?? []).map((m: { id: string }) => m.id)) })

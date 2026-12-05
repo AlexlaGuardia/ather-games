@@ -26,6 +26,7 @@ import { STARTING_SQUARES } from '../src/app/shimmer/open/ather/plot'
 import { LAYOUT } from '../src/app/shimmer/open/ather/garden-snapshot'
 import { GREG_WAYMARK } from '../src/app/shimmer/open/ather/waymarks'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m235'), DESK = true /* M305 desktop only (was process.argv.includes('--desk')) */
@@ -36,7 +37,7 @@ const card = async (p: any) => { try { await dismissStartCard(p, 5000) } catch {
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
-const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: any[] }[] }).tiles
+const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: any[] }[] }).tiles
 const F = fuseZones(tiles.flatMap(t => t.nodes.map(n => ({ ...n, tile: t.name, x: n.x + t.tx * 1000, z: n.z + t.ty * 1000, gi: t.tx * SUB + n.i, gj: t.ty * SUB + n.j }))))
 const Z = (sectionId: string) => F.zoneOf.get(sectionId)!
 const fw = [...tiles.find(t => t.name === 'first-wilds')!.nodes].sort((a, b) => Math.hypot(a.x - SETTLEMENT.x, a.z - SETTLEMENT.z) - Math.hypot(b.x - SETTLEMENT.x, b.z - SETTLEMENT.z))

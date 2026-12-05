@@ -10,10 +10,11 @@
 import puppeteer from 'puppeteer-core'
 import { readFileSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = flag('--out', '/tmp'), url = flag('--url', 'https://ather.games'), phone = false /* M305 desktop only: the --phone leg is retired */
 const WANT_HINT = phone ? 'Hold FIRE to pull · let go to give' : 'Hold click to pull · let go to give'
-const D = 'public/open/wilds/', b = readFileSync(D + 'first-wilds.bin'), bio = readFileSync(D + 'first-wilds.biome')
+const D = WILDS_DIR, b = readFileSync(D + 'first-wilds.bin'), bio = readFileSync(D + 'first-wilds.biome')
 const W = parseWilds(JSON.parse(readFileSync(D + 'first-wilds.json', 'utf8')) as WildsMeta, new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), new Uint8Array(bio))
 // a dry spot with deep-enough water 7 m off in some direction, and no tree trunk underfoot
 let spot: { x: number; z: number; yaw: number; pitch: number } | null = null

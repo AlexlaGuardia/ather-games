@@ -13,11 +13,12 @@ import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { aimAt } from './lib/aim.mts'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m6b')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-const D = 'public/open/wilds/'
+const D = WILDS_DIR
 const index = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
 let pick: { tile: string; tx: number; ty: number; cx: number; cz: number; cy: number; s: number; sx: number; sz: number; sy: number; id: string } | null = null
 // the NEAREST tile to the arrival tile that holds a raw node (the anchor first-wilds has none)

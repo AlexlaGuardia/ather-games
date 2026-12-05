@@ -9,6 +9,7 @@
 //   OWNER_KEY=... npx tsx scripts/m84-wilds-trees-check.mts [--url https://ather.games] [--out dir]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m84-wilds-trees-check')
 mkdirSync(out, { recursive: true })
@@ -39,7 +40,7 @@ async function freshKeeper(path: string) {
 }
 // the check's zone: 8 x 6 m, the wall across its middle (zone-local 4, 3; q 0 = along x), Shop smokehouse, front = `front`
 type N = { id: string; x: number; z: number; kind: string }
-const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
+const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
 const g = tiles.find(t => t.name === 'first-wilds')!, GX = g.tx * 1000 - 300, GZ = g.ty * 1000 + 300   // Greg's waymark (first-wilds -300, 300)
 const MARGIN = 3, SIDE = 12
 // every node within r of a point, once the boot ring is in (the game's own probe)

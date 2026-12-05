@@ -13,6 +13,7 @@ import type { Network, Settlement } from '../src/app/shimmer/open/ather/network'
 import { INV_KEY } from '../src/app/shimmer/open/shared/inventory'
 import { NEW_LEDGER } from '../src/app/shimmer/open/trade'
 import { cartBuy } from './lib/shop-cart.mts'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m112')
@@ -30,7 +31,7 @@ const SIGNED = {   // ★ batch 11-23b › D1-D4, stall + camp 11-25b › A (MAI
   campRepeat: 'Our camp, out in the Wilds. Go and see.', ask: 'My stall stays and so do I. Feet were never my trade.',
 }
 const LEDGER_KEY = 'ather:trade:trial-ledger'
-const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
+const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
 const POST = GLEANER_POST, b = burrfolkOf(POST, 1)!, key = b.stock[0], row = WARES[key]
 const CAMP: Settlement = { id: 'camp', name: 'camp', x: BURR_CAMP.x, z: BURR_CAMP.z }
 console.log(`  Gleaner post at ${POST.x},${POST.z} (${b.stock.join('+')}); camp at ${BURR_CAMP.x},${BURR_CAMP.z}`)

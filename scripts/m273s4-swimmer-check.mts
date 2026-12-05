@@ -12,6 +12,7 @@ import { mkdirSync, readFileSync, existsSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { readFileSync as rf } from 'node:fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const desk = true /* M305 desktop only (was process.argv.includes('--desk')) */, owner = process.argv.includes('--owner')
 const url = flag('--url', 'https://ather.games'), out = flag('--out', `/tmp/m273s4${desk ? '-desk' : ''}${owner ? '-owner' : ''}`); mkdirSync(out, { recursive: true })
@@ -24,7 +25,7 @@ const poll = async (fn: () => Promise<boolean>, ms = 90000) => { const t = Date.
 const SWIM_PACE = 3.4   // locomotion SWIM_SPEED: the bob
 // a meadow shore with the sea's full depth 10-22 m off it (the Wilds' sea floor sits at -1.2 under a 0 top: standing there her chest
 // is under, so she swims; first-wilds has nothing deeper)
-const D = 'public/open/wilds/', bin = rf(D + 'first-wilds.bin'), bio = rf(D + 'first-wilds.biome')
+const D = WILDS_DIR, bin = rf(D + 'first-wilds.bin'), bio = rf(D + 'first-wilds.biome')
 const W = parseWilds(JSON.parse(rf(D + 'first-wilds.json', 'utf8')) as WildsMeta, new Int16Array(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength)), new Uint8Array(bio))
 let LAND: { x: number; z: number } | null = null, SEA: { x: number; z: number; yaw: number }[] = []
 for (let z = -400; z < 400 && !LAND; z += 6) for (let x = -400; x < 400 && !LAND; x += 6) {

@@ -6,10 +6,11 @@
 import puppeteer from 'puppeteer-core'
 import { readFileSync, mkdirSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = flag('--out', '/tmp/rin-cast-hands'), url = flag('--url', 'https://ather.games')
 mkdirSync(out, { recursive: true })
-const D = 'public/open/wilds/', b = readFileSync(D + 'first-wilds.bin'), bio = readFileSync(D + 'first-wilds.biome')
+const D = WILDS_DIR, b = readFileSync(D + 'first-wilds.bin'), bio = readFileSync(D + 'first-wilds.biome')
 const W = parseWilds(JSON.parse(readFileSync(D + 'first-wilds.json', 'utf8')) as WildsMeta, new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), new Uint8Array(bio))
 let spot: { x: number; z: number; yaw: number; pitch: number } | null = null
 for (let z = -400; z < 400 && !spot; z += 6) for (let x = -400; x < 400 && !spot; x += 6) {

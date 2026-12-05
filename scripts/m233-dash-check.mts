@@ -14,6 +14,7 @@ import { fairDoor, tentsOf, tentLabel, type Network } from '../src/app/shimmer/o
 import { COURSE } from '../src/app/shimmer/open/ather/fair-dash-race'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
+import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const BLOCKS_END = (s => s.at + s.len)(COURSE.find(s => s.kind === 'blocks')!)
 if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
@@ -45,7 +46,7 @@ const ghost = (k: { id: string }, sp: 'owl' | 'turtle' | 'axolotl', name: string
   accountsDb().prepare('INSERT INTO fair_dash (season, user_id, ms, spirit, species, element, stats, at) VALUES (1, ?, ?, ?, ?, ?, ?, ?)').run(k.id, ms, name, sp, 'base', JSON.stringify({ pwr: b.pwr, grd: b.grd, agi: b.agi, vig: b.vig }), Date.now()) }
 ghost(KB, 'owl', 'Athowl', 300000); ghost(KC, 'turtle', 'Turtle', 300001); ghost(KD, 'axolotl', 'Manalotl', 300002)
 
-const net = await (await fetch(`${url}/open/wilds/network-s1.json`, { cache: 'no-store' })).json() as Network
+const net = await (await fetch(`${url}${WILDS_URL}/network-s1.json`, { cache: 'no-store' })).json() as Network
 const tents = tentsOf(net), t = tents.find(x => x.contest === 'dash')!
 ok(!!t, `0. prod's season pitches a Dash tent at (${t?.x}, ${t?.z})`)
 

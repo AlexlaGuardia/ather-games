@@ -11,6 +11,7 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync, readFileSync, writeFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { wildsAt } from './lib/wilds-tp.mts'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m286s3-toon'), gl = flag('--gl', 'd3d12')
 const HOURS = flag('--hours', '9,13,19').split(',').map(Number), B64 = flag('--b64', '0') === '1', VW = 1280, VH = 800
@@ -23,7 +24,7 @@ const ok = (c: boolean, m: string) => { if (c) { pass++; console.log('  ok  ', m
 const until = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now() + ms; while (Date.now() < t) { if (await f().catch(() => false)) return true; await sleep(1000) } return false }
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
 // the settlement: the first generated one with a few lots (m117's pick), stood 22 m off its centre looking in
-const net = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as { settlements: { id: string; name: string; x: number; z: number }[] }
+const net = JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as { settlements: { id: string; name: string; x: number; z: number }[] }
 const ST = net.settlements.find(s => s.id !== 'moonwell')!
 const MEADOW = { x: -330, z: 1520 }   // w0_2 meadow (m272-gems' landing). Not (-300,300): that tile is named first-wilds, wildsAt reads w0_0
 const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']

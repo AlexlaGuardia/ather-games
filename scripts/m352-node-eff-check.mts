@@ -14,9 +14,10 @@ import { TREE_DIAL, skillDial, manaNeed } from '../src/app/shimmer/open/ather/ga
 import { edgeDial } from '../src/app/shimmer/open/ather/edges'
 import { rungOf } from '../src/app/shimmer/open/ather/focuses'
 import { aimAt } from './lib/aim.mts'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m352'); mkdirSync(out, { recursive: true })
-const D = 'public/open/wilds/', index = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
+const D = WILDS_DIR, index = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
 const tiles = index.tiles.filter(t => existsSync(D + t.name + '.bin')).map(t => {
   const meta = JSON.parse(readFileSync(D + t.name + '.json', 'utf8')) as WildsMeta, b = readFileSync(D + t.name + '.bin'), bio = readFileSync(D + t.name + '.biome')
   const zm = new Map(t.nodes.map(n => [`${n.i},${n.j}`, n.zone ?? 'meadows']))

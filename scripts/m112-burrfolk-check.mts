@@ -15,6 +15,7 @@ import type { Network, Settlement } from '../src/app/shimmer/open/ather/network'
 import { INV_KEY, itemDef } from '../src/app/shimmer/open/shared/inventory'
 import { NEW_LEDGER } from '../src/app/shimmer/open/trade'
 import { cartBuy } from './lib/shop-cart.mts'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m112')
@@ -27,8 +28,8 @@ const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
 // ★ SIGNED (athernyx shimmer-lines-batch-2026-11-23b.md › D5, Alex 11-23), as text: prod is checked against the signing
 const SIGNED = { greet: 'Wares from all over. Have a look.', stall: 'No coin, only dewls. Take your time.', leave: "Mind the road. I'll be here." }
 const LEDGER_KEY = 'ather:trade:trial-ledger'
-const net = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network
-const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
+const net = JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network
+const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
 const A = net.settlements.find(x => x.id === 's1-10')!, B2 = net.settlements.find(x => x.id === 's1-9')!
 const bA = burrfolkOf(A, net.season, folkOf(A, net.season))!, bB = burrfolkOf(B2, net.season, folkOf(B2, net.season))!
 const key = bA.stock[0], row = WARES[key], NAME = itemDef(row.product.id).name

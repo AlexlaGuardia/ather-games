@@ -13,6 +13,7 @@ import puppeteer from 'puppeteer-core'
 import { readFileSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -20,7 +21,7 @@ let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 
 // ── pick the nodes off first-wilds (tile 0,0: tile coords = world coords), with the page's own parser ──
-const D = 'public/open/wilds/', idx = JSON.parse(readFileSync(D + 'tiles.json', 'utf8'))
+const D = WILDS_DIR, idx = JSON.parse(readFileSync(D + 'tiles.json', 'utf8'))
 const T = idx.tiles.find((t: { name: string }) => t.name === 'first-wilds')
 if (T.tx !== 0 || T.ty !== 0) { console.log('first-wilds is not at tile 0,0: the coords below assume it'); process.exit(1) }
 const zm = new Map<string, Zone>(T.nodes.map((n: { i: number; j: number; zone: Zone }) => [`${n.i},${n.j}`, n.zone]))

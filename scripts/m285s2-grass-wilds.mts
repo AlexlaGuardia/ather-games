@@ -78,7 +78,7 @@ try {
   const greg = await on.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px as number, z: s.pz as number } })
   const sp = await on.evaluate((x: number, z: number) => (window as any).__grass.spots(x, z), greg.x, greg.z) as Record<string, Pt>
   // the map edge from the index itself (the probe's edge rides a later build): westmost land tile of Greg's row, its westmost node
-  sp.edge = await on.evaluate(async (z: number) => { const d = await (await fetch('/open/wilds/tiles.json')).json(); const ty = Math.floor((z + 500) / 1000)
+  sp.edge = await on.evaluate(async (z: number) => { const d = await (await fetch('/open/ather2/tiles.json')).json(); const ty = Math.floor((z + 500) / 1000)
     const row = d.tiles.filter((t: any) => t.ty === ty && t.nodes.length); if (!row.length) return null
     const t = row.reduce((a: any, b: any) => (b.tx < a.tx ? b : a)), n = t.nodes.reduce((a: any, b: any) => (b.x < a.x ? b : a)); return { x: t.tx * 1000 + n.x, z: t.ty * 1000 + n.z } }, greg.z)
   console.log('  spots', JSON.stringify(sp))

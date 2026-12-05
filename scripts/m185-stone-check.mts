@@ -9,6 +9,7 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync, existsSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const origin = flag('--url', 'https://ather.games'), noWilds = process.argv.includes('--no-wilds'), phoneOnly = process.argv.includes('--phone-only'), deskOnly = process.argv.includes('--desk-only')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -23,7 +24,7 @@ type Pick = { tile: string; tx: number; ty: number; cx: number; cz: number; cy: 
 /** a chain of 3+ stones off an outcrop node (outcrop first: a grid node can sit in a cloud void the page drops), and a clear
  *  standing spot 5 m off its first and second stone */
 function pickChain(): Pick[] | null {
-  const D = 'public/open/wilds/'
+  const D = WILDS_DIR
   const index = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
   for (const outcrop of [true, false]) for (const t of index.tiles) {
     if (!existsSync(D + t.name + '.bin')) continue

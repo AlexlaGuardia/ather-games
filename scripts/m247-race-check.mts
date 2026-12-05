@@ -27,6 +27,7 @@ import { raceTrack, trackY } from '../src/app/shimmer/open/ather/dash-track'
 import { cleanDashGround, cleanDashWater, dashPondCells } from '../src/app/shimmer/world/dash-builder'
 import { cleanDashProps } from '../src/app/shimmer/open/ather/dash-scenery'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
+import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
@@ -63,7 +64,7 @@ const water = dashPondCells(cleanDashGround(served.j), cleanDashWater(served.j))
 const ground = cleanDashGround(served.j), want = raceTrack(cleanCourse(served.j), ground), props = cleanDashProps(served.j)
 ok(served.ok && /json/.test(served.type) && served.j?.v === 1, `0a. GET /shimmer/open/dash-edits answers the published course as JSON (${served.j?.course ? 'a course is published' : 'none published'})`)
 console.log(`   expect: ${want.published ? 'published' : 'fallback'} track, ${want.track.len.toFixed(1)} m, width ${want.width}, ${want.track.sections.map(s => s.kind).join('>')}`)
-const net = await (await fetch(`${url}/open/wilds/network-s1.json`, { cache: 'no-store' })).json() as Network
+const net = await (await fetch(`${url}${WILDS_URL}/network-s1.json`, { cache: 'no-store' })).json() as Network
 const tents = tentsOf(net), t = tents.find(x => x.contest === 'dash')!
 ok(!!t, `0. prod's season pitches a Dash tent at (${t?.x}, ${t?.z})`)
 

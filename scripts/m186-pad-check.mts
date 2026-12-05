@@ -10,6 +10,7 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync, existsSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), deskOnly = process.argv.includes('--desk-only'), phoneOnly = process.argv.includes('--phone-only')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -25,7 +26,7 @@ const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, SELECT: 8, STA
 // an Aqual outcrop node with clear ground 5 m off (as m185-gems-check)
 type Pick = { tile: string; tx: number; ty: number; cx: number; cz: number; cy: number; s: number; sx: number; sz: number; sy: number; id: string }
 function pickNode(kind: string): Pick | null {
-  const D = 'public/open/wilds/'
+  const D = WILDS_DIR
   const index = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
   for (const outcrop of [true, false]) for (const t of index.tiles) {
     if (!existsSync(D + t.name + '.bin')) continue

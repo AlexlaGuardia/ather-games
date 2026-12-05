@@ -2,9 +2,10 @@
 //   npx tsx scripts/network-shot.mts [origin] [outdir]
 import puppeteer from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const origin = process.argv[2] ?? 'https://ather.games', out = process.argv[3] ?? '/tmp'
-const net = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8'))
-const tiles = JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')).tiles as { name: string; tx: number; ty: number }[]
+const net = JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8'))
+const tiles = JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')).tiles as { name: string; tx: number; ty: number }[]
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const b = await puppeteer.launch({ protocolTimeout: 300000, executablePath: '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await (await b.createBrowserContext()).newPage()

@@ -45,7 +45,7 @@ const before = await snapAll()
 ok(MAPS.every(m => before[m] !== 'null'), 'owner: the builder answers for wilds, glade, nyx')
 
 // the spot-check POIs, from the SOURCE data (not from the page)
-const net = await op.evaluate(async () => (await fetch('/open/wilds/network-s1.json')).json()) as { settlements: { name: string; x: number; z: number }[]; fair: { x: number; z: number } | null }
+const net = await op.evaluate(async () => (await fetch('/open/ather2/network-s1.json')).json()) as { settlements: { name: string; x: number; z: number }[]; fair: { x: number; z: number } | null }
 const cont = await op.evaluate(async () => (await fetch('/open/continent.json')).json()) as { places: { id: string; name: string | null; x: number; z: number }[] }
 const s0 = net.settlements[0], ver = cont.places.find(p => p.id === 'veradyn')!
 const SPOTS: Record<typeof MAPS[number], { name: string; x: number; z: number; tile: (names: string[]) => string }[]> = {

@@ -54,7 +54,7 @@ try {
   // ── waymark travel to a far tile (two tiles east of Greg) ──
   if (!leftWilds) {
     const far = await p.evaluate(async () => {
-      const d = await (await fetch('/open/wilds/tiles.json')).json(), g = (window as any).__ather, s = g.state()
+      const d = await (await fetch('/open/ather2/tiles.json')).json(), g = (window as any).__ather, s = g.state()
       const tx = Math.floor((s.px + 500) / 1000), ty = Math.floor((s.pz + 500) / 1000)
       const t = d.tiles.filter((t: any) => t.nodes.length && Math.max(Math.abs(t.tx - tx), Math.abs(t.ty - ty)) >= 2).sort((a: any, b: any) => Math.hypot(a.tx - tx, a.ty - ty) - Math.hypot(b.tx - tx, b.ty - ty))[0]
       const n = t.nodes[Math.floor(t.nodes.length / 2)]

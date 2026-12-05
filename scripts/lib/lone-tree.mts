@@ -7,7 +7,8 @@ import { parseWilds, walkableIn, type WildsMeta, type Tree } from '../../src/app
 import { clearing, roadField, withGlade, type Network } from '../../src/app/shimmer/open/ather/network'
 import { makeVoids } from '../../src/app/shimmer/open/ather/wilds-voids'
 import type { Zone } from '../../src/app/shimmer/open/ather/forestry'
-const D = 'public/open/wilds/'
+import { WILDS_DIR } from './wilds-data.mts'   // M446: the live (v2) Wilds data root
+const D = WILDS_DIR
 const idx = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')), net = withGlade(JSON.parse(readFileSync(D + 'network-s1.json', 'utf8')) as Network), V = makeVoids(idx, net)
 const zm = new Map<string, Zone>(idx.tiles.find((t: { name: string }) => t.name === 'first-wilds').nodes.map((n: { i: number; j: number; zone: Zone }) => [`${n.i},${n.j}`, n.zone]))
 const b = readFileSync(D + 'first-wilds.bin'), bio = readFileSync(D + 'first-wilds.biome')

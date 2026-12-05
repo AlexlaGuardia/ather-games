@@ -12,6 +12,7 @@ import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
 import { folkOf } from '../src/app/shimmer/open/ather/settlement-folk'
 import { LISTEN } from '../src/app/shimmer/open/ather/yarrow-teach'
 import { INFECT_CLUE, INFECT_OPEN, INFECT_SAVED } from '../src/app/shimmer/open/ather/infect-lines'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -49,7 +50,7 @@ const wilds = async (p: Page) => { for (let i = 0; i < 30 && (await ev(p, '__ath
 /** the clear nodes of the tile both stand in, as the PAGE reads them */
 const clear = async (p: Page) => ((await ev(p, '__ather', 'wmNodes')) as any[] ?? []).filter(n => !n.infected).map(n => n.id).sort().join()
 const bytes = (p: Page) => p.evaluate((ks: string[]) => JSON.stringify(ks.map(k => localStorage.getItem(k))), KEYS) as Promise<string>
-const net = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network, A = net.settlements.find(s => s.id === 's1-9')!, B = net.settlements.find(s => s.id === 's1-5')!
+const net = JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network, A = net.settlements.find(s => s.id === 's1-9')!, B = net.settlements.find(s => s.id === 's1-5')!
 type Ch = { node: string; bar: number; hp: number; state: string; x: number; y: number; z: number; remote: boolean } | null
 const champ = (p: Page) => p.evaluate(() => { const c = (window as any).__ather?.combat?.(), h = c?.champ; return h ? { node: h.nodeId, bar: h.bar, hp: h.hp, state: h.state, x: h.x, y: h.y, z: h.z, remote: !!c.remote } : null }) as Promise<Ch>
 const tough = (p: Page) => p.evaluate(() => { const k = (window as any).__ather.combat().keeper; k.maxHp = 1e6; k.hp = 1e6 })

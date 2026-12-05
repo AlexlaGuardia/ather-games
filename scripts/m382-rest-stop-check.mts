@@ -13,6 +13,7 @@ import { burrfolkOf, stallSpot, WARES, BURR_LABEL, SHELF, TRADE_BONUS, settlemen
 import type { Network, Settlement } from '../src/app/shimmer/open/ather/network'
 import { INV_KEY } from '../src/app/shimmer/open/shared/inventory'
 import { cartBuy } from './lib/shop-cart.mts'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m382')
@@ -20,8 +21,8 @@ mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
-const net = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network
-const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
+const net = JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network
+const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
 const PICKS = ['s1-10', 's1-0'].map(id => net.settlements.find(x => x.id === id)!)
 const DEWLS = 400
 for (const s of PICKS) console.log(`  ${s.id} ${s.name} (${s.biome}): trade ${settlementTrade(s)} · stock ${burrfolkOf(s, net.season, folkOf(s, net.season))!.stock.join('+')}`)

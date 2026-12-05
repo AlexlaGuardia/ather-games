@@ -11,13 +11,14 @@ import { readFileSync, existsSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { CRYSTAL_ITEM, type CrystalKind } from '../src/app/shimmer/open/ather/prospecting'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 // M305 leftovers 11-30: the Wilds hold NO raw-mana nodes any more (M185: the four gems are the mining nodes; M281 s2 retired
 // pure/ather). The check now prospects the LOW gems the worn spike still works one rung low (gather-dials.ts: SLOW): Dinloid
 // (earth) or Aqual (water). Pass = blankstone + that gem's crystal, the node reads mined. Asserts otherwise unchanged.
 const KINDS: CrystalKind[] = ['earth', 'water']
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = flag('--out', '/tmp'), url = flag('--url', 'https://ather.games')
-const D = 'public/open/wilds/'
+const D = WILDS_DIR
 const index = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
 const picks: NonNullable<typeof pick>[] = []
 let pick: { tile: string; tx: number; ty: number; cx: number; cz: number; cy: number; s: number; sx: number; sz: number; sy: number; id: string; kind: CrystalKind } | null = null

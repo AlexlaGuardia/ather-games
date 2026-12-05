@@ -12,6 +12,7 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 import type { Network } from '../src/app/shimmer/open/ather/network'
 import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), owner = process.argv.includes('--owner')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -51,7 +52,7 @@ const bytes = (p: Page) => p.evaluate((ks: string[]) => JSON.stringify(ks.map(k 
 const noStamp = (b: string) => b.replace(/(\\"at\\":)\d+/, '$1_')
 const hostOf = (p: Page) => p.evaluate(() => [(window as any).__fight?.hostId?.() ?? null, (window as any).__guest?.host?.() ?? null]) as Promise<(string | null)[]>
 const mark = async (p: Page) => p.evaluate(() => { const m = (window as any).__spreadMap?.(); return m ? { grey: m.grey().sort().join(), here: m.here, seen: m.seen } : null }) as Promise<any>
-const net = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network, A = net.settlements.find(s => s.id === 's1-9')!, B = net.settlements.find(s => s.id === 's1-5')!
+const net = JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network, A = net.settlements.find(s => s.id === 's1-9')!, B = net.settlements.find(s => s.id === 's1-5')!
 try {
   const now = Date.now(), T = 'first-wilds', WORKS = { v: 1, rooms: [], chests: [], pieces: [] }
   const rule = { seed: 7, day: Math.floor(now / GAME_DAY_MS) + 1, since: now }   // the day's roll is spent: no section turns under the check

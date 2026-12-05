@@ -13,6 +13,7 @@ import { createHash } from 'crypto'
 import { parseWilds, BIOME, type WildsMeta, type Wilds } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { dismissStartCard } from './lib/start-card.mts'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m223-2026-11-27')
 mkdirSync(out, { recursive: true })
@@ -27,7 +28,7 @@ const errs: string[] = [], posts: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 
 // ── the plan: two dry, gentle spots on Greg's tile near his waymark (where a fresh keeper lands), 60 m apart ──
-const D = 'public/open/wilds/'
+const D = WILDS_DIR
 const tiles = (JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }).tiles
 const g = tiles.find(t => t.name === 'first-wilds')!
 const meta = JSON.parse(readFileSync(D + g.name + '.json', 'utf8')) as WildsMeta, bin = readFileSync(D + g.name + '.bin')

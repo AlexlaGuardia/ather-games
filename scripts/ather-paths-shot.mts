@@ -13,10 +13,11 @@ import { mkdirSync, readFileSync } from 'fs'
 import { GLADE_GREEN } from '../src/app/shimmer/open/ather/moonwell'
 import { clusterFrame } from '../src/app/shimmer/open/ather/cluster'
 import { wildsAt } from './lib/wilds-tp.mts'
+import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), roads = flag('--roads', 'legacy'), out = flag('--out', `/tmp/ather-paths-${roads}`)
 mkdirSync(out, { recursive: true })
-const tiles = JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')).tiles as { name: string; tx: number; ty: number }[]
+const tiles = JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')).tiles as { name: string; tx: number; ty: number }[]
 const [W, H] = flag('--size', '1100x680').split('x').map(Number)
 const RQ = roads === 'default' ? '' : `&roads=${roads}`, WANT = roads === 'legacy' ? 'legacy' : 'ribbon'
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -81,7 +82,7 @@ await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { t
 await shoot(p, 'seam', -500, 290, -470, 300, 14, 12)
 await shoot(p, 'glade', GLADE_GREEN.x, GLADE_GREEN.z + GLADE_GREEN.r + 4, GLADE_GREEN.x + 10, GLADE_GREEN.z + GLADE_GREEN.r + 24, 20, 16)
 { // s1-2 (four paths in): travel by waymark beside it, then look from out along the open side
-  const n = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')), s = n.settlements.find((q: { id: string }) => q.id === 's1-2')
+  const n = JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')), s = n.settlements.find((q: { id: string }) => q.id === 's1-2')
   const t = tiles.find(t => t.tx === Math.floor((s.x + 500) / 1000) && t.ty === Math.floor((s.z + 500) / 1000))
   if (!t) errs.push('no tile for s1-2')
   else {
