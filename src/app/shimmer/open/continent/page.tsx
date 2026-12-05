@@ -150,7 +150,7 @@ import type { Box } from '../terrain-world'
 import { TUNNEL_H, TUNNEL_WALK, boreAt, tunnelWall, bridgeRail, drivable, ferryLanding, guardrails, loadRegion, roadRail, nearPad, nearestRoad, roadside, routeBetween, type Region, type RegionJunction, type RegionRoad } from '../region'
 import { touch, TOUCH_LOOK_SENS, isTouchOnly } from '../shared/touch'
 import { courserControls } from '../shared/drive-input'   // M386: keys + pad triggers -> the courser's input
-import { PadBridge, usePadGlyph, padPrompt } from '../shared/pad-bridge'   // BETA M186: the controller (s2: prompts name its button)
+import { PadBridge, usePadKind, usePadGlyph, padPrompt } from '../shared/pad-bridge'   // BETA M186: the controller (s2: prompts name its button)
 import { TouchControls, PHONE_ROW_TOP, SKIN_HOLDS, type TouchAction } from '../shared/touch-controls'
 import { useMorelHints } from '../shared/morel-hints'   // BETA M33 S2: Morel's stuck hints on the errand
 import { groundMat, groundOrder, type GroundLayer } from '../shared/ground-layers'
@@ -1959,6 +1959,7 @@ function ContinentRideGame() {
   // stepping into the courser stows (hands on the wheel)
   useEffect(() => { if (!hud.foot) setStance(STOWED) }, [hud.foot])
   const [ptrLocked, setPtrLocked] = useState(false)
+  const padKind = usePadKind()   // controller (Alex 12-05 spine walk): a pad in use never needs pointer lock, so no 'Click to resume' over its play
   useEffect(() => {
     const ch = () => setPtrLocked(!!document.pointerLockElement)
     document.addEventListener('pointerlockchange', ch); return () => document.removeEventListener('pointerlockchange', ch)
@@ -2100,7 +2101,7 @@ function ContinentRideGame() {
       {hud.foot && (
         <div style={{ position: 'absolute', left: '50%', top: '50%', width: 4, height: 4, margin: -2, borderRadius: 2, background: 'rgba(255,255,255,0.85)', boxShadow: '0 0 0 1px rgba(0,0,0,0.35)', pointerEvents: 'none' }} />
       )}
-      {hud.foot && !ptrLocked && !isTouch && !showMap && !garage && !board && !bagOpen && !vesselShop && !deed && !optionsOpen && (
+      {hud.foot && !ptrLocked && !isTouch && !padKind && !showMap && !garage && !board && !bagOpen && !vesselShop && !deed && !optionsOpen && (
         <div style={{ position: 'absolute', left: '50%', top: '42%', transform: 'translateX(-50%)', padding: '7px 16px', borderRadius: 999, background: 'rgba(12,16,20,0.66)', color: '#f4efe2', font: '600 12px system-ui', letterSpacing: '0.16em', textTransform: 'uppercase', pointerEvents: 'none' }}>Click to resume</div>
       )}
       <div hidden={!!hud.foot} style={{ position: 'absolute', ...(isTouch ? { left: 14, top: 64, textAlign: 'left' as const } : { left: '50%', transform: 'translateX(-50%)', bottom: 16, /* bottom-centre is free in the template */ textAlign: 'center' as const }), color: '#f4efe2', pointerEvents: 'none', textShadow: '0 2px 8px rgba(0,0,0,0.55)' }}>
