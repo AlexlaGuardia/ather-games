@@ -94,12 +94,13 @@ try {
   // A: face north, look a little down, Q
   for (let k = 0; k < 3; k++) { await a.evaluate(() => (window as any).__ather.look(0, -0.3)); await sleep(300) }
   await a.keyboard.press('KeyQ'); const tCast = Date.now()
-  ok(await poll(async () => !!(await wallOn(a, false)), 5000, 100), '2. A: Firewall stands (a wall field on A)')
+  let tStood = -1   // the sync is timed from the wall STANDING on A (the cast lands on A's next frame: ~3 fps on the desk's software GL)
+  ok(await poll(async () => { if (await wallOn(a, false)) { tStood = Date.now(); return true } return false }, 5000, 100), '2. A: Firewall stands (a wall field on A)')
   let tSeen = -1
   await poll(async () => { await nudge(b); if (await wallOn(b, true)) { tSeen = Date.now(); return true } return false }, 10000, 100)
   const [wa, wb] = await Promise.all([wallOn(a, false), wallOn(b, true)])
-  console.log(`   A ${JSON.stringify(wa)}\n   B ${JSON.stringify(wb)}  (seen ${tSeen < 0 ? 'never' : tSeen - tCast + ' ms'} after Q)`)
-  ok(tSeen > 0 && tSeen - tCast <= 1500, `3. B has the wall within ~1 s (${tSeen < 0 ? 'never' : tSeen - tCast + ' ms'})`)
+  console.log(`   A ${JSON.stringify(wa)}\n   B ${JSON.stringify(wb)}  (seen ${tSeen < 0 ? 'never' : tSeen - tCast + ' ms'} after Q, A's wall stood ${tStood - tCast} ms after Q)`)
+  ok(tSeen > 0 && tStood > 0 && tSeen - tStood <= 1500, `3. B has the wall within ~1 s of it standing on A (${tSeen < 0 ? 'never' : tSeen - tStood + ' ms'})`)
   ok(!!wa?.line && !!wb && wb.from === ida, `3. it is A's (from ${wb?.from}) and a line`)
   ok(!!wa && !!wb && Math.hypot(wa.x - wb.x, wa.z - wb.z) <= 0.5, `3. the same centre (${wa && wb ? Math.hypot(wa.x - wb.x, wa.z - wb.z).toFixed(2) : '-'} m apart)`)
   ok(!!wa?.line && !!wb?.line && Math.abs(wa.line.ang - wb.line.ang) < 0.01 && Math.abs(wa.line.len - wb.line.len) < 0.05 && Math.abs(wa.line.w - wb.line.w) < 0.05, `3. the same line (A ${JSON.stringify(wa?.line)}, B ${JSON.stringify(wb?.line)})`)
