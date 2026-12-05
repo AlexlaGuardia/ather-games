@@ -4,7 +4,7 @@
 // (buy garden squares with grey matter, once the grimoire allows the ring). Flat DOM over the canvas.
 
 import { gregSendOff, gregRepeat } from '../business/errand-lines'
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useMountSound } from '../shared/ui-sounds'   // M339
 import { tileCentreWorld, type Wilds } from './wilds'
 import { atherPlate } from './plate'
@@ -27,6 +27,8 @@ import { MapPings, PingHint } from '../shared/party-ping-map'   // M347 s1: part
 import { MapWaypoints, WaypointPicker } from '../shared/waypoint-map'   // BETA M399 s1: player waypoints (own dropdown)
 import { ALL_OPEN, type MapUnlock } from './map-unlock'   // M403 s1
 import { BRIGHTSTEAD_GATE_ID } from './settlement-gates'   // BETA M399 s2
+import { districtEdges } from './district-edits'   // BETA M445 s3
+import type { City } from './districts'
 import { gateName, GATE_SHUT } from './settlement-gate-words'
 
 export type Dest =
@@ -102,6 +104,21 @@ export function AreaView({ world, regionsByTile, cx, cz, fog, tileOff, waymarks 
   )
 }
 
+/** BETA M445 s3: each city's ring and its district lines over the fold map, in world metres (district-edits.ts districtEdges) */
+function DistrictLines({ cities, x0, z0, span }: { cities: readonly City[]; x0: number; z0: number; span: number }) {
+  const segs = useMemo(() => cities.map(c => ({ c, e: districtEdges(c, 20) })), [cities])
+  return (
+    <svg viewBox={`${x0} ${z0} ${span} ${span}`} preserveAspectRatio="none" data-district-lines={segs.reduce((a, s) => a + s.e.length, 0)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
+      {segs.map(({ c, e }) => (
+        <g key={c.id} data-district-city={c.id}>
+          <circle cx={c.ring.x} cy={c.ring.z} r={c.ring.r} fill="none" stroke="rgba(255,236,190,0.75)" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeDasharray="6 4" />
+          <path d={e.map(([a, b, cc, d]) => `M${a} ${b}L${cc} ${d}`).join('')} fill="none" stroke="rgba(255,236,190,0.6)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+        </g>
+      ))}
+    </svg>
+  )
+}
+
 /** M395 s0 (?bands=1): the band labels (plain directions) and the three places, over the fold map, in world metres */
 function BandMarks({ g, x0, z0, span }: { g: BandGrid; x0: number; z0: number; span: number }) {
   const inView = (x: number, z: number) => x >= x0 && x <= x0 + span && z >= z0 && z <= z0 + span
@@ -172,7 +189,9 @@ function areaKinds(area: { cx: number; cz: number }, inWilds: boolean, quest?: r
 // BETA M73: The Dig's pulse (the flip button, then Rune Hold's door): an ember ring that breathes
 const DIG_PULSE_CSS = '@keyframes dig-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,154,74,0)}50%{box-shadow:0 0 0 4px rgba(255,154,74,.55),0 0 14px rgba(255,154,74,.7)}}'
 
-export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWilds, onTravel, tile, pitstops, nodes = [], regions = [], onClose, onFlip, area, goal, flipPulse, digGoal, quest, lost, hasPlot = true, unlock = ALL_OPEN, lingstonGo = false, brightsteadGo = false, gates }: {
+export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWilds, onTravel, tile, pitstops, nodes = [], regions = [], onClose, onFlip, area, goal, flipPulse, digGoal, quest, lost, hasPlot = true, unlock = ALL_OPEN, lingstonGo = false, brightsteadGo = false, gates, districts }: {
+  /** BETA M445 s3 (v2 Wilds): the cities as the game plays them (proposal + published edits): their ring + district lines are drawn */
+  districts?: readonly City[]
   /** BETA M399 s2 (v2 Wilds only): the gates (settlement-gates.ts) with their place names; `seen` = the fog shows it. Set = the old
    *  "Gregory's waymark" stop becomes Brightstead's gate (Greg's portal), open gates are stops, shut seen ones show greyed */
   gates?: readonly { id: string; name: string; x: number; z: number; open: boolean; seen: boolean }[]
@@ -261,6 +280,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
                     <AreaView world={area.world} regionsByTile={area.regionsByTile} cx={area.cx} cz={area.cz} fog={fog} tileOff={area.tileOff} waymarks={waymarks} />
                     <MapPings x0={area.cx - span / 2} z0={area.cz - span / 2} span={span} />   {/* M347 s1: click pings (in a party); the party's pings */}
                     <MapWaypoints x0={area.cx - span / 2} z0={area.cz - span / 2} span={span} />   {/* M399 s1: the keeper's waypoints; Add arms a click */}
+                    {districts?.length ? <DistrictLines cities={districts} x0={area.cx - span / 2} z0={area.cz - span / 2} span={span} /> : null}   {/* M445 s3 */}
                     {/* M397: ONE icon family (ui/map-icons.tsx): hover tooltips, labels fade in with zoom, the legend filters a kind */}
                     {/* M399 s2: with gates (v2) Greg's portal IS Brightstead's gate (its pin below), so his old waymark pin goes */}
                     {[...(gates ? [] : [{ w: GREG_WAYMARK, col: '#e7c766', t: "Gregory's waymark", l: "Gregory's waymark" }]), ...waymarks.map((w, k) => ({ w, col: lit(w) ? '#6fd3c4' : '#5c6066', t: `Your waymark · ${BIOME_NAME[w.biome]}${lit(w) ? '' : ` · ${UNLIT_LABEL}`}`, l: `Waymark ${k + 1}` }))].map(({ w, col, t, l }) => {

@@ -64,6 +64,9 @@ import { FURNITURE } from '../../open/ather/furniture'
 import { quad } from '../../open/ather/build-prefs'
 import { applySettlementEdits, addSettlementEdit, moveSettlementEdit, removeSettlementEdit, patchEdit, removedIds, type SettlementEdits, type EditedSettlement } from '../../open/ather/settlement-edits'   // M237
 import { SettlementMarkers, SettlementsPanel, namesForNextAdd, ISLAND_PUBLISH_ASK } from './settlements-tool'
+import { DistrictMarkers, DistrictsPanel } from './districts-tool'   // M445 s3
+import { applyDistrictEdits, moveSeed, moveChamp, resetDistrict, type DistrictEdits } from '../../open/ather/district-edits'
+import { CITIES as BAKED_CITIES } from '../../open/ather/districts'
 import { settleMarks, settleMarksOverlay, withMarks, hereAt, hereLabel } from './builder-settle-marks'   // M437
 
 // ── BETA M83 p1 s1a: the editor works on the World Builder DRAFT (world/builder.ts), never on the live layer. Save + autosave write
@@ -102,9 +105,9 @@ const DASH_WATER_HINT = `Click inside a dug hollow to fill it to the rim. On ope
 // M408 (Alex 12-03 "an elevated pond ... nothing in fly"): the Water brush on the other maps, said plainly (owner-only editor text, M367 ruling)
 const WATER_HINT = 'Pick, then click the rim to set the level (or your first click sets ground + 1 m). Brush inside a carved hollow: it fills wherever the level stands above the ground; higher ground stays dry. It shows in Fly and in the game. New pool starts a new level. A pond edge over lower water falls by itself.'
 const waterTag = (lv: number, h: number) => lv > h ? `water ${lv.toFixed(1)} m · ${(lv - h).toFixed(1)} m deep` : `water ${lv.toFixed(1)} m · dry here`
-type Tool = Brush | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray' | 'paint' | 'build'
-const TOOLS: Tool[] = [...BRUSHES, 'water', 'dry', 'falls', 'void', 'zone', 'nodes', 'settle', 'spray', 'paint', 'build']   // M260 s1: 'spray' = the Dash course's can (dash map only)
-const TOOL_KEY: Record<Tool, string> = { raise: 'Raise', lower: 'Lower', flatten: 'Flatten', smooth: 'Smooth', water: 'Water', dry: 'Dry', falls: 'Falls', void: 'Void', zone: 'Zone', place: 'Place', nodes: 'Nodes', settle: 'Settlements', spray: 'Spray can', paint: 'Paint', build: 'Build' }
+type Tool = Brush | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray' | 'paint' | 'build' | 'districts'
+const TOOLS: Tool[] = [...BRUSHES, 'water', 'dry', 'falls', 'void', 'zone', 'nodes', 'settle', 'spray', 'paint', 'build', 'districts']   // M260 s1: 'spray' = the Dash course's can (dash map only)
+const TOOL_KEY: Record<Tool, string> = { raise: 'Raise', lower: 'Lower', flatten: 'Flatten', smooth: 'Smooth', water: 'Water', dry: 'Dry', falls: 'Falls', void: 'Void', zone: 'Zone', place: 'Place', nodes: 'Nodes', settle: 'Settlements', spray: 'Spray can', paint: 'Paint', build: 'Build', districts: 'Districts' }
 // M84 s1: the building zones live beside the edits; a change marks this key dirty so autosave / Save send them
 const ZONES_KEY = 'zones/'
 // M104: the void brush's cells live in the same store under one key (not a tile name: '/' never passes TILE_NAME), so one undo
@@ -133,6 +136,8 @@ const gpRgb = (v: number): [number, number, number] => (pathOf(v) ? GP_PATH_RGB 
 const gpCodeOf = (mode: GpMode, t: GpTerrain | 'erase', p: 'path' | 'erase') => mode === 'terrain' ? (t === 'erase' ? 0 : GP_TERRAIN.indexOf(t) + 1) : (p === 'erase' ? 0 : 1)
 // M237: the settlement edits (settlement-edits.ts) are a list beside the store, like the zones; a change marks this key dirty
 const SETTLES_KEY = 'settlements/'
+// M445 s3: the district edits (district-edits.ts) are a list beside the store, like the settlements; a change marks this key dirty
+const DISTRICTS_KEY = 'districts/'
 const COURSE_KEY = 'course/'   // M260 s1: the dirty-set name of the Dash course (the layer's `course`)
 // the editor keeps heights and water in ONE store (so one undo history covers both): '<tile>' = heights, 'water/<tile>' = water
 const wkey = (t: string) => WATER_PREFIX + t, fkey = (t: string) => FALLS_PREFIX + t
@@ -212,6 +217,12 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const settleList = useMemo(() => (baseNet ? applySettlementEdits(baseNet, settles).settlements as EditedSettlement[] : []), [baseNet, settles])
   const settleListRef = useRef(settleList); settleListRef.current = settleList
   const selSettleRef = useRef(selSettle); selSettleRef.current = selSettle
+  // M445 s3: the districts tool: the baked proposal (districts.ts) + the draft's edits on top
+  const [dists, setDistsS] = useState<DistrictEdits>([]), distsRef = useRef<DistrictEdits>([]), [selDist, setSelDist] = useState<string | null>(null)
+  const setDists = (e: DistrictEdits, dirty = true) => { distsRef.current = e; setDistsS(e); if (dirty) markDirty([DISTRICTS_KEY]) }
+  const distCities = useMemo(() => applyDistrictEdits(BAKED_CITIES, dists), [dists]), distCitiesRef = useRef(distCities); distCitiesRef.current = distCities
+  const onDistSeed = (city: string, key: string, i: number, x: number, z: number) => setDists(moveSeed(distsRef.current, BAKED_CITIES, city, key, i, x, z))
+  const onDistChamp = (city: string, key: string, x: number, z: number) => setDists(moveChamp(distsRef.current, BAKED_CITIES, city, key, x, z))
   // M237 s4: the paths as the game will route them with the DRAFT's settlements (network.ts routeSettlementEdits = the game's own
   // withRoutes: spurs to moved/added ones); drawn like the baked paths in every view. null = no edits (the bake's paths stand).
   const [routedRoads, setRoutedRoads] = useState<OvRoad[] | null>(null)
@@ -334,6 +345,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         if (b.draft.props) store[PROPS_KEY] = propsToStore(b.draft.props)
       edits.current = store; epoch.current++; setZones(b.draft.zones ?? []); setZoneNet(nw ?? null)
       setBaseNet(nw ?? null); setSettles(b.draft.settlements ?? [], false)   // M237
+      setDists(b.draft.districts ?? [], false)   // M445 s3
       setTiles(idx.tiles.filter(t => t.land > 0.02).map(t => ({ name: t.name, tx: t.tx, ty: t.ty, land: t.land })).sort((a, b) => a.ty - b.ty || a.tx - b.tx))
       setStatus('')
       setRev(r => r + 1)
@@ -554,7 +566,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       // M367 s3: sweep from the last dab to this one (a fast drag = one continuous stroke, not a dotted line of dabs)
       const a = gpLast.current ?? { x, z }; gpLast.current = { x, z }
       markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: paintStroke(edits.current[GPAINT_KEY], a.x, a.z, x, z, o.radius, o.gpMode, gpCodeOf(o.gpMode, o.gpType, o.gpPath), o.gpDensity) }))
-    } else if (o.brush !== 'falls' && o.brush !== 'zone' && o.brush !== 'place' && o.brush !== 'settle' && o.brush !== 'spray' && o.brush !== 'build') {
+    } else if (o.brush !== 'falls' && o.brush !== 'zone' && o.brush !== 'place' && o.brush !== 'settle' && o.brush !== 'spray' && o.brush !== 'build' && o.brush !== 'districts') {
       const d = applyBrush(heightAt, brushTiles(), edits.current, { kind: o.brush, x, z, r: o.radius, s: o.strength, target })
       markDirty(mergeEdits(edits.current, d))
     }
@@ -590,6 +602,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     if (!ready) return
     if (green && opts.current.brush !== 'place' && opts.current.brush !== 'paint') return   // M272 s1b: the Green is scenery only (the game reads its pieces, never a sculpt); M367 s2: + its comic-ground paint
     if (opts.current.brush === 'settle') return   // M237: the settlement markers take their own clicks (settlements-tool.tsx)
+    if (opts.current.brush === 'districts') return   // M445 s3: the district handles take their own clicks (districts-tool.tsx)
     if (opts.current.brush === 'place') return   // M153: Place mode's clicks are its own (place-mode.tsx)
     if (opts.current.brush === 'spray') { if (dash) dashCourse.begin(p.x, p.z); return }   // M260 s1: the spray can (dash-spray.tsx)
     if (opts.current.picking) { setLevel(Math.round(heightAt(p.x, p.z) * 10) / 10); setPicking(false); return }
@@ -707,6 +720,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     }
     if (zonesRef.current.length) L.zones = zonesRef.current
     if (settlesRef.current.length) L.settlements = settlesRef.current   // M237
+    if (distsRef.current.length) L.districts = distsRef.current   // M445 s3
     if (dash && hasCourse(dashCourse.ref.current)) L.course = dashCourse.ref.current   // M260 s1: the course rides with the floor
     return L
   }
@@ -717,6 +731,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     if (L.gpaint) store[GPAINT_KEY] = { ...L.gpaint }
     if (L.props) store[PROPS_KEY] = propsToStore(L.props)
     setSettles(L.settlements ?? [], false); setSelSettle(null)
+    setDists(L.districts ?? [], false); setSelDist(null)   // M445 s3
     if (dash) dashCourse.load(L.course)   // M260 s1
     edits.current = store; epoch.current++; setZones(L.zones ?? []); setSelZone(null); hist.current = new EditHistory(); dirtyRef.current.clear(); setDirty([]); setRev(r => r + 1)
   }
@@ -894,6 +909,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       paintOpts: () => ({ mode: opts.current.gpMode, type: opts.current.gpType, path: opts.current.gpPath, density: opts.current.gpDensity }),
       /** M237: the settlements as the draft makes them (bake + edits), and the raw edits */
       settlements: () => settleListRef.current.map(q => ({ ...q })), settleEdits: () => settlesRef.current.map(q => ({ ...q })), selSettle: () => selSettleRef.current,
+      /** M445 s3: the draft's district edits, the cities they make, and the drag's own move (what a handle's drop calls) */
+      districtEdits: () => JSON.parse(JSON.stringify(distsRef.current)), districtCities: () => JSON.parse(JSON.stringify(distCitiesRef.current)), moveDistrictSeed: onDistSeed, moveDistrictChamp: onDistChamp,
       voidRev, status: () => status,
       /** M105: the overlay: on/off, toggle, and the data it draws (the game's own) */
       overlay: { on: showOv, set: setShowOv, data: () => ovAll, doors: ovDoors },
@@ -929,7 +946,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
 
   const btn = 'px-2.5 py-1 rounded text-xs font-mono border transition-colors'
   const on = 'bg-amber-500/20 border-amber-400 text-amber-200', off = 'bg-white/5 border-white/15 text-white/60 hover:text-white'
-  const mk = { green, solo, nyx, dash }   // M324: which tools this map can use (builder-layout.ts)
+  const mk = { green, solo, nyx, dash, ather2: map === 'ather2' }   // M324: which tools this map can use (builder-layout.ts)
   const toolList = TOOLS.filter(t => t !== 'spray' || dash)
   const hereTag = <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none rounded bg-black/70 border border-amber-400/40 px-2 py-0.5 text-[11px] font-mono text-amber-200" data-testid="settle-here">{here}</div>   // M437 s2
   const keyHint = placing ? 'Place: click the view, right places, left picks up · E inventory · 1-9 hotbar · wheel size · R turn · T turn step · G snap · M move · X delete · B blocks or not · Ctrl+Z undo · K scatter brush · P back to the brushes · WASD move'
@@ -1003,6 +1020,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
               </g>) })}
           </svg>
         )}
+        {B && map === 'ather2' && brush === 'districts' && <DistrictMarkers box={{ x0: B.ox - B.meta.sizeX / 2, z0: B.oz - B.meta.sizeZ / 2, sx: B.meta.sizeX, sz: B.meta.sizeZ }} cities={distCities} sel={selDist} active onSeed={onDistSeed} onChamp={onDistChamp} onSelect={setSelDist} />}   {/* M445 s3 */}
         {B && !solo && !nyx && (brush === 'settle' || showOv) && <SettlementMarkers box={{ x0: B.ox - B.meta.sizeX / 2, z0: B.oz - B.meta.sizeZ / 2, sx: B.meta.sizeX, sz: B.meta.sizeZ }} list={settleList} base={baseNet} sel={selSettle} active={brush === 'settle'} islands={islands}
           onAdd={(x, z) => { if (!baseNet || namesForNextAdd(baseNet, settleList) === 0) return; const r = addSettlementEdit(settlesRef.current, baseNet, x, z); setSettles(r.edits); setSelSettle(r.id) }}
           onMove={(id, x, z) => setSettles(moveSettlementEdit(settlesRef.current, id, x, z))} onSelect={setSelSettle} />}
@@ -1114,6 +1132,9 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             </div>}
             <div className="text-[11px] text-white/45">{nzType === 'none' ? 'no trees, crystals or stones stand here (paths, clearings). Grey.' : nzType === 'forest' ? `adds ${FOREST_PER_CELL[nzStep - 1]} trees per ${NZ_CELL} m square, of the zone's own kinds. Green.` : nzType === 'crystal' ? `adds ${CRYSTAL_PER_CELL[nzStep - 1]} crystal nodes per ${NZ_CELL} m square, of the zone's own kinds. Violet.` : isKindZone(nzType) ? `adds ${KIND_PER_CELL[nzStep - 1]} ${KIND_ZONE[nzType].node} nodes per ${NZ_CELL} m square, only that kind. ${KIND_ZONE[nzType].col}.` : "back to the map's own rule."} Players see it after Publish.</div>
           </div>}
+          {brush === 'districts' && map === 'ather2' && <DistrictsPanel cities={distCities} edits={dists} sel={selDist} btn={btn} on={on} off={off} onSelect={setSelDist}
+            onGo={(x, z) => { const w = gridRef.current, t = w?.at(Math.floor((x + TILE_M / 2) / TILE_M), Math.floor((z + TILE_M / 2) / TILE_M)); if (t && t.name !== tile) setTile(t.name) }}
+            onReset={(city, key) => setDists(resetDistrict(distsRef.current, city, key))} />}   {/* M445 s3 */}
           {brush === 'settle' && !solo && !nyx && <SettlementsPanel list={settleList} base={baseNet} sel={selSettle} islands={islands} removed={removedIds(settles)} btn={btn} on={on} off={off}
             onSelect={setSelSettle} onGo={q => { const w = gridRef.current, t = w?.at(Math.floor((q.x + TILE_M / 2) / TILE_M), Math.floor((q.z + TILE_M / 2) / TILE_M)); if (t && t.name !== tile) setTile(t.name) }}
             onPatch={(id, p, clear) => { let e = patchEdit(settlesRef.current, id, p); if (clear?.length) e = patchEdit(e, id, Object.fromEntries(clear.map(k => [k, undefined]))); setSettles(e) }}

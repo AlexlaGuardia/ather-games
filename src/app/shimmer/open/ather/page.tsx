@@ -203,7 +203,7 @@ import { mapDoors, runeHoldOpen } from './map-doors'   // M181: Rune Hold's door
 import { tileCentreWorld, BIOME, BIOME_NAME, type Wilds, type Tree, type Crystal } from './wilds'
 import { loadIndex, makeWorld, stream, releaseTo, tileOf, zonesOf, wanted, TILE_M, WILDS_RELEASE_MS, type WildsWorld } from './wilds-world'
 import { makeVoids, FALL_LIP, type VoidField } from './wilds-voids'
-import { ensureEdits, voidEditsLive, zonesJsonLive, propsJsonLive, groundPaintLive } from './wilds-edits'   // M104: the void brush layer
+import { ensureEdits, voidEditsLive, zonesJsonLive, propsJsonLive, groundPaintLive, districtEditsLive } from './wilds-edits'   // M104: the void brush layer
 import { startFall, stepFall, type FallState } from './void-fall'
 import { loadNetwork, clearing, roadField, settlementAt, nearFair, SEASON, tentAtDoor, tentsOf, tentLabel, FAIR_NAME, CONTEST_LABEL, type Network, type Settlement, type ClashLevel } from './network'
 import { SmashPanel } from './smash-panel'   // M233 s1
@@ -252,7 +252,8 @@ import { ownerOf, nodeRegions, GAME_DAY_MS, SUB, type WildsNode } from './nodes'
 import { hasSpread, loadSpread, saveSpread, loadSkew, saveSkew, type SpreadState } from './spread'
 import { useClusterLedger } from './use-cluster-ledger'   // BETA M161: a cluster shares the Wilds and the clue count
 import { fuseZones, mergeRegions } from './zones'
-import { CITIES, districtIdAt, migrateZones, rollCreep, type ZoneState } from './districts'   // BETA M445 s2: DISTRICTS ARE THE ZONES (Alex 12-05)
+import { CITIES as BAKED_CITIES, districtIdAt, migrateZones, rollCreep, type ZoneState, type City as DCity } from './districts'   // BETA M445 s2: DISTRICTS ARE THE ZONES (Alex 12-05)
+import { applyDistrictEdits, type DistrictEdits } from './district-edits'   // BETA M445 s3: Alex's published district lines over the proposal
 import { zoneModel, cleanOf, downAt, absorb, greyAt, settlementLedgerNode, loadZones, saveZones } from './district-wire'
 import { withLost, lostDepthAt, type LostGround } from './lost-void'   // M235 s2
 import { BlackLight, pickPillar } from './black-light'   // M235 s2
@@ -425,6 +426,10 @@ function champSiteOf(ww: WildsWorld, net: Network | null): { x: number; z: numbe
   for (let ty = a.ty; ty <= b.ty; ty++) for (let tx = a.tx; tx <= b.tx; tx++) { const e = ww.at(tx, ty); if (e && !ww.loaded.has(e.name)) return null }
   return s
 }
+/** M445 s3: the cities as the game plays them = the baked proposal + the published layer's district edits (read after ensureEdits,
+ *  which loadNetwork awaits before `net` exists; memoised on the layer's array so every reader shares one object) */
+let citiesMemo: { e: DistrictEdits; c: readonly DCity[] } | null = null
+const liveCities = (): readonly DCity[] => { const e = districtEditsLive(); if (citiesMemo?.e !== e) citiesMemo = { e, c: applyDistrictEdits(BAKED_CITIES, e) }; return citiesMemo.c }
 function AtherSliceGame() {
   const locked = useRef(false), frozen = useRef(false)
   const [isLocked, setLocked] = useState(false)
@@ -873,7 +878,7 @@ function AtherSliceGame() {
   // BETA M445 s2 DISTRICTS ARE THE ZONES (districts.ts rules, district-wire.ts bridge): the zone state is the truth, the spread
   // ledger's `clean` is derived from it. A city's districts are nodes at their champion spots (allNodes); the old zones inside a ring
   // are city ground (always clean, no champion); wilds start clear and only the creep from a city with an uncleared district greys them.
-  const zmodel = useMemo(() => (net && fused.zones.length ? zoneModel(fused.zones, CITIES, net.settlements, ownerAt) : null), [fused, net, ww]) // eslint-disable-line react-hooks/exhaustive-deps
+  const zmodel = useMemo(() => (net && fused.zones.length ? zoneModel(fused.zones, liveCities(), net.settlements, ownerAt) : null), [fused, net, ww]) // eslint-disable-line react-hooks/exhaustive-deps
   const allNodes = useMemo(() => (zmodel ? [...fused.zones, ...zmodel.districts] : fused.zones), [fused, zmodel])
   const zonesRef = useRef<ZoneState | null>(null), zmodelRef = useRef(zmodel); zmodelRef.current = zmodel
   /** the zone state changed: save it, derive the ledger, save + show that (no new ledger when nothing moved) */
@@ -901,7 +906,7 @@ function AtherSliceGame() {
     const now = clock(), zs = zonesRef.current, m = zmodelRef.current, nw = netRef.current
     if (!zs || !m || !nw) return [] as string[]   // no network read = no roll (it could not know the settlements)
     const exempt = new Set([SETTLEMENT, ...nw.settlements, ...(zoneRef0.current === 'wilds' ? [pos.current] : []), ...keptPoints()].map(k => ownerAt(k.x, k.z)).filter((k): k is string => !!k))
-    const r = guestRef.current.still() ? { s: zs, turned: [] as string[] } : rollCreep(zs, CITIES, m.wilds, now, exempt)
+    const r = guestRef.current.still() ? { s: zs, turned: [] as string[] } : rollCreep(zs, liveCities(), m.wilds, now, exempt)
     if (r.turned.length) setSmap({ ...smapRef.current, grey: { ...smapRef.current.grey, ...Object.fromEntries(r.turned.map(id => [id, now])) } })   // the guest view + the grow toast read it
     putZones(r.s)
     return r.turned
@@ -921,7 +926,7 @@ function AtherSliceGame() {
     // open, a settlement whose old zone was clean counts its district / camp cleared; the wilds start clear)
     if (!zonesRef.current) {
       const z0 = loadZones()
-      zonesRef.current = z0 ?? migrateZones({ clean: cur.clean, gates: gatesClearedRef.current, now: clock(), seed: Math.floor(Math.random() * 4294967296) }, CITIES, net.settlements, ownerAt)
+      zonesRef.current = z0 ?? migrateZones({ clean: cur.clean, gates: gatesClearedRef.current, now: clock(), seed: Math.floor(Math.random() * 4294967296) }, liveCities(), net.settlements, ownerAt)
       if (!z0) saveZones(zonesRef.current)
     }
     putZones(zonesRef.current)
@@ -969,7 +974,7 @@ function AtherSliceGame() {
   useEffect(() => {
     if (!spread || !net || !zmodel || guest.ledger) return
     // BETA M445 s2: a settlement's Hollows = its node (district-wire.ts settlementLedgerNode: its district inside a city, else its camp's zone)
-    const nodeAt = (x: number, z: number) => { const p = net.settlements.find(q => q.x === x && q.z === z); return p ? settlementLedgerNode(zmodel, CITIES, p)?.id : null }
+    const nodeAt = (x: number, z: number) => { const p = net.settlements.find(q => q.x === x && q.z === z); return p ? settlementLedgerNode(zmodel, liveCities(), p)?.id : null }
     const next = withCleared(net, gatesClearedRef.current, nodeAt, spread.clean)
     if (next !== gatesClearedRef.current) { gatesClearedRef.current = next; saveCleared(next); setGatesCleared(next) }
   }, [spread, net, zmodel, guest.ledger])
@@ -1739,8 +1744,8 @@ function AtherSliceGame() {
       wmLit: () => wayRef.current.map(w => ({ id: w.id, node: w.node ?? null, lit: isLit(w, infectedSet) })),
       wmGrey: (id: string) => { const zs = zonesRef.current, zm = zmodelRef.current; if (!zs || !zm) return false; const z1 = greyAt(zs, zm, id, clock()); if (z1 === zs) return false; putZones(z1); setSmap({ ...smapRef.current, grey: { ...smapRef.current.grey, [id]: clock() } }); return true },   // M445 s2: wilds only (districts / camps are isolated)
       wmClear: (id: string) => { const cur = spreadRef.current; if (!cur || !allNodes.some(n => n.id === id)) return false; zoneDown(id); setSmap(tend(smapRef.current, id, clock())); return true },
-      gateZone: (id: string) => { const st = netRef.current?.settlements.find(q => q.id === id), zm = zmodelRef.current, n = st && zm ? settlementLedgerNode(zm, CITIES, st) : null; return n ? { id: n.id, x: n.x, z: n.z, clean: !!spreadRef.current?.clean.includes(n.id) } : null },   // M445 s2: its district node / its camp's zone   // READ (BETA M399 s3): the zone that holds a settlement's Hollows
-      wmClearHere: () => { const p = pos.current, id = districtIdAt(CITIES, p.x, p.z) ?? nodeOwner?.(p.x, p.z), cur = spreadRef.current; if (!id || !cur) return null; zoneDown(id); setSmap(tend(smapRef.current, id, clock())); return id },
+      gateZone: (id: string) => { const st = netRef.current?.settlements.find(q => q.id === id), zm = zmodelRef.current, n = st && zm ? settlementLedgerNode(zm, liveCities(), st) : null; return n ? { id: n.id, x: n.x, z: n.z, clean: !!spreadRef.current?.clean.includes(n.id) } : null },   // M445 s2: its district node / its camp's zone   // READ (BETA M399 s3): the zone that holds a settlement's Hollows
+      wmClearHere: () => { const p = pos.current, id = districtIdAt(liveCities(), p.x, p.z) ?? nodeOwner?.(p.x, p.z), cur = spreadRef.current; if (!id || !cur) return null; zoneDown(id); setSmap(tend(smapRef.current, id, clock())); return id },
     }
   }, [plantHere, liftWaymark, nodeOwner, groundOwner, infectedSet, allNodes, ww, travel])
   // what you hold is what the stance says (a drawn gun, a picked hotbar item, or nothing): a waymark plants on click,
@@ -2944,7 +2949,7 @@ function AtherSliceGame() {
       })()}
       {panel?.kind === 'map' && (
         <FoldMap view={panel.view} travel={panel.travel} W={W} fog={fog} waymarks={waymarks} infected={infectedSet} here={{ x: pos.current.x - hereOff.x, z: pos.current.z - hereOff.z }}
-          inWilds={zone.kind === 'wilds'} onTravel={gladeTravel} hasPlot={gardenOpen(loadTut())} unlock={mapUnlock(loadTut(), isOwner)} lingstonGo={spineFlagOn()} brightsteadGo={brightsteadGo(spine)} gates={(() => { const n = netRef.current; if (!n || !ather2FromUrl(location.search)) return undefined; const name = (id: string) => id === 'brightstead' ? 'Brightstead' : n.settlements.find(q => q.id === id)?.name ?? id; return gatesNow().map(g => ({ id: g.id, name: name(g.id), x: g.x, z: g.z, open: g.open, seen: g.open || (!!fog && isRevealed(fog, g.x + tileOff.x, g.z + tileOff.z)) })) })()} tile={hereTile} pitstops={mapDoors(pitstops, runeHoldOpen({ errand: errandStage, chain, cityDoors: pitstops.length - 1 }))}
+          inWilds={zone.kind === 'wilds'} onTravel={gladeTravel} hasPlot={gardenOpen(loadTut())} unlock={mapUnlock(loadTut(), isOwner)} lingstonGo={spineFlagOn()} brightsteadGo={brightsteadGo(spine)} districts={zmodel && ather2FromUrl(location.search) ? liveCities() : undefined} gates={(() => { const n = netRef.current; if (!n || !ather2FromUrl(location.search)) return undefined; const name = (id: string) => id === 'brightstead' ? 'Brightstead' : n.settlements.find(q => q.id === id)?.name ?? id; return gatesNow().map(g => ({ id: g.id, name: name(g.id), x: g.x, z: g.z, open: g.open, seen: g.open || (!!fog && isRevealed(fog, g.x + tileOff.x, g.z + tileOff.z)) })) })()} tile={hereTile} pitstops={mapDoors(pitstops, runeHoldOpen({ errand: errandStage, chain, cityDoors: pitstops.length - 1 }))}
           nodes={allNodes.filter(n => n.tile === hereTile && infectedSet.has(n.id)).map(n => ({ ...n, x: n.x - hereOff.x, z: n.z - hereOff.z }))} regions={regions}
           area={ww ? { world: ww, regionsByTile, cx: hereOff.x, cz: hereOff.z, tileOff, nodes: nodes.filter(n => Math.abs(n.x - hereOff.x) < 1600 && Math.abs(n.z - hereOff.z) < 1600), here: { x: pos.current.x, z: pos.current.z, yaw: poseRef.current.yaw } } : undefined}
           onClose={() => setPanel(null)} quest={fsOn ? mapSpots(loadTut(), fsWorld.current()) : undefined} lost={lostSites.map(g => ({ id: g.id, x: g.x, z: g.z, label: lostGroundLabel(g.n) }))}

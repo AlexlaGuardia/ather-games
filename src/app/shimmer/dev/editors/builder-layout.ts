@@ -3,9 +3,9 @@
 //   - the tooltip on every tool (what it does + its key)
 //   - the history list: the last HISTORY_SHORT published versions unless "show all"
 
-export type LayoutTool = 'raise' | 'lower' | 'flatten' | 'smooth' | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray' | 'paint' | 'build'
+export type LayoutTool = 'raise' | 'lower' | 'flatten' | 'smooth' | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray' | 'paint' | 'build' | 'districts'
 
-export interface MapKind { green: boolean; solo: boolean; nyx: boolean; dash: boolean }
+export interface MapKind { green: boolean; solo: boolean; nyx: boolean; dash: boolean; /** M445 s3: the v2 Ather map (its cities carry districts) */ ather2?: boolean }
 
 /** M367 s2: the maps the Paint brush works on = every map whose game ground is the shared ground material (ground-look.tsx, the comic
  *  ground): the Wilds, Ather v2, Moonwell Glade, Nyx and the Home Green. NOT the Dash course: its floor is its own sand mesh (dash-view). */
@@ -18,6 +18,7 @@ export function toolUsable(t: LayoutTool, m: MapKind): boolean {
   if (m.green) return false
   if ((t === 'void' || t === 'nodes' || t === 'settle') && (m.solo || m.nyx)) return false
   if (t === 'spray' && !m.dash) return false
+  if (t === 'districts') return !!m.ather2   // M445 s3: the cities' districts live on the v2 map only
   return true
 }
 
@@ -43,6 +44,7 @@ export const TOOL_TIP: Record<LayoutTool, string> = {
   spray: 'Spray can: marks the course line',
   paint: 'Paint: sprays the comic ground (Terrain or Paths)',
   build: 'Build: Roads (drag a road, the ground levels under it) and the Hotbar (decorations)',
+  districts: 'Districts: drag a city district\'s line points or its champion spot',
 }
 
 /** the tooltip a tool button carries: what it does, its key, and why it is off on this map */

@@ -13,6 +13,7 @@ import { cleanNodeZones, type NodeZones } from './node-zones'   // M86
 import { cleanGroundPaint, type GroundPaint } from './ground-paint'   // M367 s1
 import { cleanVoids, type VoidEdits } from './void-edits'
 import { cleanSettlementEdits, type SettlementEdits } from './settlement-edits'   // M237
+import { cleanDistrictEdits, type DistrictEdits } from './district-edits'   // M445 s3
 import { wildsEditsUrl } from './wilds-base'   // M396 s1
 
 export type TileEdits = Record<string, number>          // vertex k -> delta (dm)
@@ -322,6 +323,7 @@ let PROPS: unknown = null   // M85 s1: the published layer's raw `props` (scener
 let SETTLES: SettlementEdits = []   // M237: the published layer's settlement edits (settlement-edits.ts), cleaned
 let NODES: NodeZones = {}   // M86: the published layer's node zones (node-zones.ts), cleaned
 let GPAINT: GroundPaint = {}   // M367 s1: the published layer's comic-ground paint (ground-paint.ts), cleaned
+let DISTRICTS: DistrictEdits = []   // M445 s3: the published layer's district edits (district-edits.ts), cleaned
 let ZONES: unknown = null   // M84 s3b: the published layer's raw `zones` (zone-parts.ts publishedZones cleans them; kept raw here so this file needs no builder import)
 let loading: Promise<void> | null = null
 export const editsFor = (name: string): TileEdits | null => EDITS[name] ?? null
@@ -339,17 +341,19 @@ export const nodeZonesLive = (): NodeZones => NODES
 export const groundPaintLive = (): GroundPaint => GPAINT
 /** M237: the published layer's settlement edits (network.ts loadNetwork applies them over the bake); call after ensureEdits() */
 export const settlementEditsLive = (): SettlementEdits => SETTLES
-export interface Layer { edits: Edits; water: Record<string, WaterMap>; falls: Record<string, FallMap>; voids: VoidEdits; zones?: unknown; props?: unknown; nodes?: NodeZones; settlements?: SettlementEdits; gpaint?: GroundPaint }
+/** M445 s3: the published layer's district edits (page.tsx applies them over districts.ts CITIES); call after ensureEdits() */
+export const districtEditsLive = (): DistrictEdits => DISTRICTS
+export interface Layer { edits: Edits; water: Record<string, WaterMap>; falls: Record<string, FallMap>; voids: VoidEdits; zones?: unknown; props?: unknown; nodes?: NodeZones; settlements?: SettlementEdits; gpaint?: GroundPaint; districts?: DistrictEdits }
 export async function fetchLayer(): Promise<Layer> {
   try {
     const r = await fetch(wildsEditsUrl(), { cache: 'no-store' })   // M396 s1: ?ather2=1 reads the v2 map's own layer
     if (!r.ok) return { edits: {}, water: {}, falls: {}, voids: {} }
-    const j = await r.json(); return { edits: cleanEdits(j), water: cleanWaters(j), falls: cleanFallss(j), voids: cleanVoids(j), zones: (j as { zones?: unknown } | null)?.zones ?? null, props: (j as { props?: unknown } | null)?.props ?? null, nodes: cleanNodeZones(j), settlements: cleanSettlementEdits(j), gpaint: cleanGroundPaint(j) }
+    const j = await r.json(); return { edits: cleanEdits(j), water: cleanWaters(j), falls: cleanFallss(j), voids: cleanVoids(j), zones: (j as { zones?: unknown } | null)?.zones ?? null, props: (j as { props?: unknown } | null)?.props ?? null, nodes: cleanNodeZones(j), districts: cleanDistrictEdits(j), settlements: cleanSettlementEdits(j), gpaint: cleanGroundPaint(j) }
   } catch { return { edits: {}, water: {}, falls: {}, voids: {} } }   // no layer = the exported land, exactly
 }
 export function ensureEdits(): Promise<void> {
   if (typeof fetch !== 'function' || typeof window === 'undefined') return Promise.resolve()   // node tests: no layer
-  return (loading ??= fetchLayer().then(l => { EDITS = l.edits; WATER = l.water; FALLS = l.falls; VOIDS = l.voids; ZONES = l.zones ?? null; PROPS = l.props ?? null; NODES = l.nodes ?? {}; SETTLES = l.settlements ?? []; GPAINT = l.gpaint ?? {} }))
+  return (loading ??= fetchLayer().then(l => { EDITS = l.edits; WATER = l.water; FALLS = l.falls; VOIDS = l.voids; ZONES = l.zones ?? null; PROPS = l.props ?? null; NODES = l.nodes ?? {}; SETTLES = l.settlements ?? []; DISTRICTS = l.districts ?? []; GPAINT = l.gpaint ?? {} }))
 }
 /** Owner only (the route 403s anyone else). Saves each named tile's WHOLE height map and/or water map (empty = remove it) in ONE
  *  request, so the route does one read-modify-write (parallel per-tile POSTs raced: M62 check, 11-21). */
