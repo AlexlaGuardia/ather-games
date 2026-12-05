@@ -55,7 +55,7 @@ export interface CastHit { kind: 'bolt' | 'area' | 'self'; x: number; y: number;
 
 // ── M442 CAST BOLTS TRAVEL ──────────────────────────────────────────────────────────────────────────────────────────────────
 /** a projectile cast in flight. `went` = metres flown; it stops at `reach`. `dir` is a unit vector. */
-export interface CastBolt { id: number; moveId: string; spec: CastSpec; x: number; y: number; z: number; dir: V3; eye: V3; speed: number; reach: number; went: number }
+export interface CastBolt { id: number; moveId: string; spec: CastSpec; x: number; y: number; z: number; dir: V3; eye: V3; speed: number; reach: number; went: number; born: number }
 /** how far a cast bolt flies: cast.ts's own reach (projSpeed x projLife), at least MIN_BOLT_M. The Speed knob never changes it. */
 export const boltReach = (spec: Pick<CastSpec, 'projSpeed' | 'projLife'>): number => Math.max(MIN_BOLT_M, spec.projSpeed * spec.projLife)
 /** a bolt's speed (m/s): the Workbench-saved Speed (benchCastSpec `boltSpeed`), else cast.ts projSpeed. Never below 1. */
@@ -95,17 +95,17 @@ function strike(c: Combat, T: Terrain, first: Hollow, dir: V3, spec: CastSpec): 
 /** Loose a cast bolt from `eye` along `dir` (M442). Returns it (also in c.bolts). */
 export function launchBolt(c: Combat, eye: V3, dir: V3, spec: CastSpec & { boltSpeed?: number }): CastBolt {
   const l = Math.hypot(dir.x, dir.y, dir.z) || 1, d = { x: dir.x / l, y: dir.y / l, z: dir.z / l }
-  const b: CastBolt = { id: c.nextId++, moveId: spec.moveId, spec, x: eye.x, y: eye.y, z: eye.z, dir: d, eye: { x: eye.x, y: eye.y, z: eye.z }, speed: boltSpeedOf(spec), reach: boltReach(spec), went: 0 }
+  const b: CastBolt = { id: c.nextId++, moveId: spec.moveId, spec, x: eye.x, y: eye.y, z: eye.z, dir: d, eye: { x: eye.x, y: eye.y, z: eye.z }, speed: boltSpeedOf(spec), reach: boltReach(spec), went: 0, born: c.clock ?? 0 }
   c.bolts = [...(c.bolts ?? []), b]
   return b
 }
 /** Fly every cast bolt `dt` s (M442). A bolt strikes the first live Hollow its step passes (the ground or a wall in front of it
  *  stops it first), else stops on the ground / a wall / at its reach. Returns what ARRIVED this step, each with its spec and its
  *  CastHit (hit = bodies struck, `to` = the hops, eye/dir = where it was loosed). */
-export function stepBolts(c: Combat, T: Terrain, dt: number): { spec: CastSpec; hit: CastHit }[] {
+export function stepBolts(c: Combat, T: Terrain, dt: number): { spec: CastSpec; hit: CastHit; bolt: CastBolt; struck: number[] }[] {
   const bs = c.bolts
   if (!bs?.length) return []
-  const out: { spec: CastSpec; hit: CastHit }[] = []
+  const out: { spec: CastSpec; hit: CastHit; bolt: CastBolt; struck: number[] }[] = []
   for (const b of bs) {
     const step = Math.min(b.speed * dt, b.reach - b.went)
     const ax = b.x, ay = b.y, az = b.z
@@ -122,11 +122,11 @@ export function stepBolts(c: Combat, T: Terrain, dt: number): { spec: CastSpec; 
       const x = ax + (bx - ax) * ft, y = ay + (by - ay) * ft, z = az + (bz - az) * ft
       const struck = strike(c, T, first, b.dir, b.spec)
       b.went = b.reach + 1
-      out.push({ spec: b.spec, hit: { kind: 'bolt', x, y, z, r: 0.6, hit: struck.length, to: struck.slice(1).map(h => ({ x: h.x, y: h.y + 1, z: h.z })), eye: b.eye, dir: b.dir } })
+      out.push({ spec: b.spec, bolt: b, struck: struck.map(h => h.id), hit: { kind: 'bolt', x, y, z, r: 0.6, hit: struck.length, to: struck.slice(1).map(h => ({ x: h.x, y: h.y + 1, z: h.z })), eye: b.eye, dir: b.dir } })
       continue
     }
     b.x = bx; b.y = by; b.z = bz; b.went += step * k
-    if (stop) { b.went = b.reach + 1; out.push({ spec: b.spec, hit: { kind: 'bolt', x: bx, y: by, z: bz, r: 0.6, hit: 0, to: [], eye: b.eye, dir: b.dir } }) }
+    if (stop) { b.went = b.reach + 1; out.push({ spec: b.spec, bolt: b, struck: [], hit: { kind: 'bolt', x: bx, y: by, z: bz, r: 0.6, hit: 0, to: [], eye: b.eye, dir: b.dir } }) }
   }
   c.bolts = bs.filter(b => b.went <= b.reach)
   return out

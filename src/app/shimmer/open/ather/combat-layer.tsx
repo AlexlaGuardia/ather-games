@@ -617,7 +617,7 @@ function ChannelBeam({ channel, T }: { channel: React.MutableRefObject<ChannelRu
 }
 
 /** M442: the cast-bolt harness counts (scripts/m442-cast-bolts-check.mts reads them through __fight.bolts) */
-const BL = { launched: 0, log: [] as { move: string; hit: number; hops: number; at: number; x: number; y: number; z: number }[] }
+const BL = { launched: 0, speed: 0, log: [] as { id: number; move: string; hit: number; hops: number; struck: number[]; born: number; at: number; speed: number; x: number; y: number; z: number }[] }   // speed: an automation-only override (__fight.boltSpeed)
 /** M442: each cast bolt in flight, drawn where the sim has it: a short glowing streak behind its head (its first metres start from
  *  the casting hand, below the eye, and ease onto the true line: the hit line stays the aim) */
 const BOLTS_DRAWN = 8
@@ -835,7 +835,9 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       // M451 check hook (scripts/m451-threshold-bubble-check.mts): automation only, a real blow of `n` through hurtKeeper (the bubble first)
       blow: (n: number) => { if (!navigator.webdriver || !(n > 0) || n > 50) return null; const C = c.current, hp0 = C.keeper.hp; C.bubble = wornBubble(); hurtKeeper(C, n); return { hp0, hp: C.keeper.hp, bubble: C.bubble ? C.bubble.hp : null } },
       // M407 s3 check hook (scripts/m407-grey-arena-check.mts): what `dmg` costs this Hollow through the live hit path (applyNetHit: vulnerable x1.3)
-      bolts: () => ({ launched: BL.launched, live: (c.current.bolts ?? []).map(b => ({ id: b.id, move: b.moveId, speed: b.speed, reach: b.reach, went: +b.went.toFixed(2), x: +b.x.toFixed(2), y: +b.y.toFixed(2), z: +b.z.toFixed(2) })), log: [...BL.log], clock: c.current.clock ?? 0 }),   // M442 check hook: READ only
+      bolts: () => ({ launched: BL.launched, live: (c.current.bolts ?? []).map(b => ({ id: b.id, move: b.moveId, born: b.born, speed: b.speed, reach: b.reach, went: +b.went.toFixed(2), x: +b.x.toFixed(2), y: +b.y.toFixed(2), z: +b.z.toFixed(2) })), log: [...BL.log], clock: c.current.clock ?? 0 }),   // M442 check hook: READ only
+      boltSpeed: (v: number) => { if (navigator.webdriver) BL.speed = v },   // M442 check hook: automation only, the next bolts fly at v m/s (0 = their own)
+      shift: (id: number, x: number, z: number) => { if (!navigator.webdriver) return false; const h = c.current.hollows.find(o => o.id === id); if (!h) return false; h.x = x; h.z = z; h.y = T.heightAt(x, z); return true },   // M442 check hook: automation only, a Hollow steps out of a bolt's path
       hitTest: (id: number, dmg: number) => { const h = c.current.hollows.find(o => o.id === id); if (!h) return null; const b = h.hp; applyNetHit(c.current, id, dmg); return b - h.hp } }   // checks' hook: READ only (#1651: hp, others)
     // BETA M364 s1: a tap-ping (shared/party-ping.ts › aimPick) can land on a live Hollow: its body as an aim sphere, near the ray's start
     setAimSource('hollows', (x, z, r) => c.current.hollows.filter(h => h.hp > 0 && Math.hypot(h.x - x, h.z - z) <= r)
@@ -1218,7 +1220,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       camera.getWorldDirection(aim)
       for (const spec of casts.current) {
         const id0 = C.nextId
-        const hit = runCast(C, T, camera.position, aim, spec)
+        const hit = runCast(C, T, camera.position, aim, BL.speed > 0 && spec.archetype === 'projectile' ? { ...spec, boltSpeed: BL.speed } : spec)
         { const n = openNet(), now = C.clock ?? 0   // M428 s3: a wall I just laid: tell everyone in this Wilds room
           if (n && n.zone === 'open:wilds') for (const f of C.fields ?? []) if (f.id >= id0 && isOwnWall(f, now)) { n.relay(WALL_KIND, encodeWall(f, now)); WS.sent++ } }
         if (hit?.launched !== undefined) { BL.launched++; continue }   // M442: a bolt that only LEFT: it strikes (and says so) on arrival, below
@@ -1231,12 +1233,12 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     // M442 CAST BOLTS TRAVEL: fly the cast bolts; each strikes on ARRIVAL (combat-casts stepBolts). The saved bench look rides the bolt
     // (move-fx-view playBoltLook: a trail where it IS, the full burst where it lands), the impact ring + chain hops show on arrival.
     for (const b of C.bolts ?? []) playBoltLook(b.moveId, b.id, b.x, b.y, b.z, false)
-    for (const { spec, hit } of stepBolts(C, T, dt)) {
+    for (const { spec, hit, bolt, struck } of stepBolts(C, T, dt)) {
       const now = performance.now() / 1000, col = CAST_COLOUR[spec.archetype] ?? '#ffffff', d = hit.dir ?? { x: 0, y: 0, z: 0 }
       playBoltLook(spec.moveId, -1, hit.x, hit.y, hit.z, true)
       fx.current.push({ ...hit, at: now, from: { x: hit.x - d.x * 1.2, y: hit.y - d.y * 1.2, z: hit.z - d.z * 1.2 }, colour: col })
       for (const t of hit.to ?? []) fx.current.push({ kind: 'bolt', ...t, r: 0.4, hit: 0, at: now, from: { x: hit.x, y: hit.y, z: hit.z }, colour: col })
-      BL.log.push({ move: spec.moveId, hit: hit.hit, hops: hit.to?.length ?? 0, at: C.clock ?? 0, x: +hit.x.toFixed(2), y: +hit.y.toFixed(2), z: +hit.z.toFixed(2) }); if (BL.log.length > 20) BL.log.shift()
+      BL.log.push({ id: bolt.id, move: spec.moveId, hit: hit.hit, hops: hit.to?.length ?? 0, struck, born: bolt.born, at: C.clock ?? 0, speed: bolt.speed, x: +hit.x.toFixed(2), y: +hit.y.toFixed(2), z: +hit.z.toFixed(2) }); if (BL.log.length > 20) BL.log.shift()
       onCast?.(spec, hit)
     }
     if (eats?.current.length) {
