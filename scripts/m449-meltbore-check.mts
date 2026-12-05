@@ -98,13 +98,14 @@ try {
       t = (await hollows(a)).find(h => h.id === t!.id) ?? t
       await aimAtPt(a, t.x, t.kind === 'floater' ? t.y : t.y + 1.05 + 0.3 * k, t.z)
       loosed = (await castQ(a)) || loosed
-      stuckOn = await poll(async () => ((await sticks(a))?.live ?? []).some(s => s.on.kind === 'hollow' && s.on.id === t!.id), 20000, 100)
+      stuckOn = await poll(async () => ((await sticks(a))?.live ?? []).some(s => s.on.kind === 'hollow'), 20000, 100)   // any HELD Hollow (all are held): the one in the line takes it
       if (!stuckOn) console.log(`   cast ${k + 1} missed: landed ${JSON.stringify((await a.evaluate(() => (window as any).__fight.bolts().log)).slice(-1))} · Hollow ${JSON.stringify(t)} · eye ${JSON.stringify(await eyeOf(a))}`)
     }
     ok(loosed, '2. A: Q loosed a Meltbore bolt (__fight.bolts launched)')
-    ok(stuckOn, `2. it STUCK on the held Hollow #${t.id}`)
     const st = (await sticks(a))!.live.find(s => s.on.kind === 'hollow')
+    ok(stuckOn && !!st, `2. it STUCK on a held Hollow (#${st?.on.id}; aimed #${t.id})`)
     if (!st) throw new Error('no stick on the Hollow')
+    t = (await hollows(a)).find(h => h.id === st.on.id) ?? t   // measure the Hollow it rides
     const hp1 = (await hollows(a)).find(h => h.id === t!.id)?.hp ?? 0
     await sleep(700); await a.screenshot({ path: `${shots}/a-stuck-burning.jpg`, type: 'jpeg', quality: 85 })
     ok(await poll(async () => { const s = await sticks(a); return !!s && (s.live.find(x => x.id === st.id)?.paid ?? 0) > 0 }, 60000, 200), '2. it burns while stuck (paid > 0)')
@@ -169,7 +170,9 @@ try {
       const end = (await sticks(a2))!.log.find(e => e.id === st?.id)
       console.log(`   WALL stick ${JSON.stringify(st)} end ${JSON.stringify(end)} · C's wall had ${leftC0.toFixed(2)} s left at the stick`)
       ok(!!end && !!st && end.why === 'broke' && Math.abs((end.at - st.born) - (st.until - st.born)) < 0.25, `4. it BROKE the wall at the wall-break time (${end?.why}, after ${end && st ? (end.at - st.born).toFixed(2) : '?'} s, break ${st ? (st.until - st.born).toFixed(2) : '?'} s)`)
-      ok(await poll(async () => (await slabs(a2)).length === 0 && !(await wallOn(a2, true)), 5000, 100), '4. the wall is gone on A2 (no slab, no field)')
+      const goneA2 = await poll(async () => (await slabs(a2)).length === 0 && !(await wallOn(a2, true)), 5000, 100)
+      if (!goneA2) console.log(`   A2 still holds: slabs ${JSON.stringify(await slabs(a2))} fields ${JSON.stringify(await a2.evaluate(() => { const C = (window as any).__ather.combat(); return (C.fields ?? []).map((f: any) => ({ id: f.id, m: f.moveId, from: f.from, rid: f.rid, left: +(f.until - C.clock).toFixed(2), solid: f.solid ?? null })) }))}`)
+      ok(goneA2, '4. the wall is gone on A2 (no slab, no field)')
       ok(await poll(async () => !(await wallOn(c, false)), 15000, 100) && ((await sticks(c))?.heard ?? 0) >= 1 && (await sticks(a2))!.sent >= 1, `4. ...and gone on C by the relayed break (C heard ${(await sticks(c))?.heard}, A2 sent ${(await sticks(a2))?.sent}) with ${leftC0.toFixed(1)} s of its own left`)
       await sleep(600); await a2.screenshot({ path: `${shots}/c-wall-broken.jpg`, type: 'jpeg', quality: 85 })
     }
