@@ -12,7 +12,7 @@
 // bore (tunnelAt / groundAt / boreAt read pts live; the cavern is built after). Idempotent: a fitted mouth is within tol.
 // PURE (no three, no react).
 
-import type { Region, RegionTunnel } from '../region'
+import { TUNNEL_H, type Region, type RegionTunnel } from '../region'
 
 export const FIT_TOL = 0.5                 // metres: a mouth this close to its road is left alone (the exported fit)
 export const MAX_ADDED_GRADE = 0.07        // the ramp's steepest added slope (smoothstep peaks at 1.5 x rise / length)
@@ -51,4 +51,30 @@ export function fitBoreMouths(R: Pick<Region, 'heightAt' | 'meta'>): MouthFit[] 
     }
   }
   return out
+}
+
+// ── M448 s2: THE BLUE PATCH LEFT OF THE EAST PORTAL (d-passage-mouth.jpg) was a SEAM: terrain quads left out at the mouth
+// (boreHole) standing in FRONT of the portal, so the sky showed through. The portal stands at the outermost holed quad, found
+// by its distance along the bore; the page turned that distance into a station index as s / 2.5, but the bore's points are
+// not all 2.5 m apart (2.2 to 2.5 m: 522 m in 215 steps), so the index fell short: ~4.6 m inside the outermost hole on the
+// export, ~10 m after v0076 raised the hill round the east mouth (holes out to the bore's end). nearestStation reads the real
+// distances. Moved here from continent/page.tsx so a test can see it; the page calls both.
+
+/** A terrain quad (grid corners ia..ib, ja..jb) left out at a bore's mouth: its centre is in the bore's footprint and
+ *  its corners straddle floor..crown, i.e. the hill's face crosses the portal opening. The Tunnels' portal faces are
+ *  sized from exactly these quads (5 m ones), so the stone always covers the hole. */
+export function boreHole(R: Pick<Region, 'meta' | 'tunnelAt' | 'vertex'>, ia: number, ja: number, ib: number, jb: number) {
+  const { cell, sizeX, sizeZ } = R.meta
+  const t = R.tunnelAt((ia + ib) / 2 * cell - sizeX / 2, (ja + jb) / 2 * cell - sizeZ / 2)
+  if (!t) return null
+  const ys = [R.vertex(ia, ja), R.vertex(ib, ja), R.vertex(ia, jb), R.vertex(ib, jb)]
+  const hi = Math.max(...ys)
+  return hi > t.y + 0.4 && Math.min(...ys) < t.y + TUNNEL_H + 1.5 ? { s: t.s, len: t.len, top: hi - t.y, tunnel: t.tunnel } : null
+}
+
+/** the index of the station (any list of points carrying `s`, metres along the bore, rising) nearest the distance s */
+export function nearestStation(st: readonly { s: number }[], s: number): number {
+  let best = 0
+  for (let k = 1; k < st.length; k++) if (Math.abs(st[k].s - s) < Math.abs(st[best].s - s)) best = k
+  return best
 }

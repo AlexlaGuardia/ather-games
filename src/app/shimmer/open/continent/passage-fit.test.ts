@@ -6,7 +6,7 @@ import { makeRegion, boreAt, TUNNEL_H, type RegionMeta, type Region } from '../r
 import { buildCavern } from '../cavern'
 import { cleanEdits } from '../ather/wilds-edits'
 import { applyNyxLayer } from '../../world/nyx-builder'
-import { fitBoreMouths, mouthGround, FIT_TOL, MAX_ADDED_GRADE } from './passage-fit'
+import { fitBoreMouths, mouthGround, FIT_TOL, MAX_ADDED_GRADE, boreHole, nearestStation } from './passage-fit'
 
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (process.env.V) console.log(c ? '  ok' : '  FAIL', m); if (c) pass++; else { fail++; if (!process.env.V) console.log('  FAIL', m) } }
@@ -79,6 +79,31 @@ if (caveF) {
 }
 // idempotent: a second fit (a re-render, a second load path) moves nothing
 ok(fitBoreMouths(F).length === 0, 'fitted: a second fit moves nothing')
+
+// ── M448 s2: the blue patch left of the east portal (d-passage-mouth.jpg) = holed terrain quads in FRONT of the portal. The
+// stations below are the page's (continent/page.tsx Tunnels: 2.5 m-ish steps along each segment, the last point excluded); the
+// portal at each mouth stands at the station nearest the outermost hole's reach (hole s + 0.75 cell), as the page places it.
+ok(nearestStation([{ s: 0 }, { s: 2.2 }, { s: 4.4 }, { s: 6.6 }, { s: 8.8 }], 8.7) === 4 && nearestStation([{ s: 0 }, { s: 3 }], -5) === 0, 'nearestStation: by real distance, not s / 2.5')
+const mouthsOf = (R: Region, byIndex: boolean) => {
+  const t = R.meta.network!.tunnels![0], st: { s: number }[] = []
+  let acc = 0
+  for (let k = 0; k < t.pts.length - 1; k++) { const L = Math.hypot(t.pts[k + 1][0] - t.pts[k][0], t.pts[k + 1][1] - t.pts[k][1]) || 1, n = Math.max(1, Math.round(L / 2.5)); for (let i = 0; i < n; i++) st.push({ s: acc + L * i / n }); acc += L }
+  const { cell, sizeX, sizeZ, nx, nz } = R.meta, holes: number[] = []
+  let xa = Infinity, xb = -Infinity, za = Infinity, zb = -Infinity
+  for (const p of t.pts) { xa = Math.min(xa, p[0]); xb = Math.max(xb, p[0]); za = Math.min(za, p[1]); zb = Math.max(zb, p[1]) }
+  for (let j = Math.max(0, Math.floor((za - 20 + sizeZ / 2) / cell)); j <= Math.min(nz - 2, Math.ceil((zb + 20 + sizeZ / 2) / cell)); j++)
+    for (let i = Math.max(0, Math.floor((xa - 20 + sizeX / 2) / cell)); i <= Math.min(nx - 2, Math.ceil((xb + 20 + sizeX / 2) / cell)); i++) { const h = boreHole(R, i, j, i + 1, j + 1); if (h && h.tunnel === t) holes.push(h.s) }
+  const len = acc, far = holes.filter(s => s >= len / 2), near = holes.filter(s => s < len / 2)
+  const at = (s: number) => byIndex ? st[Math.max(0, Math.min(st.length - 1, Math.round(s / 2.5)))].s : st[nearestStation(st, s)].s
+  return { len, east: far.length ? { out: Math.max(...far), portal: at(Math.max(...far) + cell * 0.75) } : null, west: near.length ? { out: Math.min(...near), portal: at(Math.min(...near) - cell * 0.75) } : null }
+}
+for (const [name, R] of [['export', region(false)], ['v0076 fitted', F]] as const) {
+  if (name === 'export') fitBoreMouths(R)
+  const m = mouthsOf(R, false), old = mouthsOf(R, true)
+  ok(!!m.east && m.east.out - m.east.portal <= 1.5, `${name}: the east portal stands at the outermost hole (hole ${m.east?.out.toFixed(1)}, portal ${m.east?.portal.toFixed(1)}; s / 2.5 put it at ${old.east?.portal.toFixed(1)})`)
+  ok(!!m.west && m.west.portal - m.west.out <= 1.5, `${name}: the west portal stands at the outermost hole (hole ${m.west?.out.toFixed(1)}, portal ${m.west?.portal.toFixed(1)})`)
+}
+{ const old = mouthsOf(F, true); ok(!!old.east && old.east.out - old.east.portal > 5, `v0076: the old s / 2.5 index left the east portal ${old.east ? (old.east.out - old.east.portal).toFixed(1) : '?'} m inside its outermost hole (the blue patch)`) }
 
 console.log(`passage-fit: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

@@ -122,7 +122,7 @@ import { NyxZones } from './nyx-zones'   // M84 s3b + M114 s3: published zone bu
 import { PropPois } from './prop-pois'
 import { Mailbox, MailboxPanel, MAIL_DEED } from './mailbox'   // M405 s1: the mailbox at Kael's yard
 import { zonesShown } from '../../world/nyx-clear'   // M448: Nyx's buildings off but the Station
-import { fitBoreMouths } from './passage-fit'   // M448: the Passage under Alex's sculpt
+import { fitBoreMouths, boreHole, nearestStation } from './passage-fit'   // M448: the Passage under Alex's sculpt (s2: the portal at the outermost hole)
 import { theStation, stationDoor, stationLanding, STATION_DOOR, MAGII_DEED } from '../../world/prop-roles'   // M336 s2: the Travelers Station piece
 import { StationCourse } from './station-course-view'
 import { cutStationFor, stationCutOf, hallVeyra, hallGround } from './station-cut'   // M423: the Station cut into the hill + its walk-in hall
@@ -196,17 +196,7 @@ function tint(out: THREE.Color, y: number, slope: number, x: number, z: number) 
   return out
 }
 
-/** A terrain quad (grid corners ia..ib, ja..jb) left out at a bore's mouth: its centre is in the bore's footprint and
- *  its corners straddle floor..crown, i.e. the hill's face crosses the portal opening. The Tunnels' portal faces are
- *  sized from exactly these quads (5 m ones), so the stone always covers the hole. */
-function boreHole(R: Region, ia: number, ja: number, ib: number, jb: number) {
-  const { cell, sizeX, sizeZ } = R.meta
-  const t = R.tunnelAt((ia + ib) / 2 * cell - sizeX / 2, (ja + jb) / 2 * cell - sizeZ / 2)
-  if (!t) return null
-  const ys = [R.vertex(ia, ja), R.vertex(ib, ja), R.vertex(ia, jb), R.vertex(ib, jb)]
-  const hi = Math.max(...ys)
-  return hi > t.y + 0.4 && Math.min(...ys) < t.y + TUNNEL_H + 1.5 ? { s: t.s, len: t.len, top: hi - t.y, tunnel: t.tunnel } : null
-}
+// boreHole (a terrain quad left out at a bore's mouth) lives in ./passage-fit (M448 s2), beside nearestStation
 function chunkGeometry(R: Region, ci: number, cj: number, step: number): THREE.BufferGeometry {
   const { nx, nz, cell, sizeX, sizeZ } = R.meta
   const i0 = ci * CHUNK, j0 = cj * CHUNK
@@ -559,7 +549,7 @@ function Tunnels({ R, cave }: { R: Region; cave: Cavern | null }) {
       let roofB = st.length - 1
       while (roofB > 0 && st[roofB].cover < TUNNEL_H) roofB--
       if (roofA < 0 || roofB <= roofA) continue
-      const station = (sAlong: number) => Math.max(0, Math.min(st.length - 1, Math.round(sAlong / 2.5)))
+      const station = (sAlong: number) => nearestStation(st, sAlong)   // M448 s2: by real distance (the bore's steps are not all 2.5 m)
       const i0 = Number.isFinite(mouth[0].s) ? Math.min(roofA, station(mouth[0].s)) : Math.max(0, roofA - 1)
       const i1 = Number.isFinite(mouth[1].s) ? Math.max(roofB, station(mouth[1].s)) : Math.min(st.length - 1, roofB + 1)
       // offset o is measured to the LEFT of travel (−x of the direction's right hand): (uz, −ux) is the right normal
