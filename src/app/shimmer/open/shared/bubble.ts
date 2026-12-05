@@ -53,10 +53,17 @@ export function putBubble(st: BubbleState, caster: string, wearer: string, hp: n
   return b
 }
 
-/** the bubbles still up (spent or timed-out ones are dropped from the state) */
+/** the bubbles still up. Timed-out ones are dropped from the state; a SPENT one (hp 0) is not listed but stays in the state until
+ *  its wearer has told the room (takeSpent): a reader here must never swallow the break before the wearer's frame says it. */
 export function liveBubbles(st: BubbleState, now: number): Bubble[] {
-  for (const [k, b] of st.bubbles) if (b.until <= now || b.hp <= 0) st.bubbles.delete(k)
-  return [...st.bubbles.values()]
+  for (const [k, b] of st.bubbles) if (b.until <= now) st.bubbles.delete(k)
+  return [...st.bubbles.values()].filter(b => b.hp > 0)
+}
+/** the bubbles around `wearer` spent since the last call: taken out of the state (the wearer then relays a pop for each caster) */
+export function takeSpent(st: BubbleState, wearer: string): Bubble[] {
+  const out: Bubble[] = []
+  for (const [k, b] of st.bubbles) if (b.wearer === wearer && b.hp <= 0) { st.bubbles.delete(k); out.push(b) }
+  return out
 }
 
 /** the bubble holding `wearer` right now (the strongest, when two casters wrapped the same keeper), or null */

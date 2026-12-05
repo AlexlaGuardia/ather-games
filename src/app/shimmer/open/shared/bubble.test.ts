@@ -1,7 +1,7 @@
 // Run: npx tsx src/app/shimmer/open/shared/bubble.test.ts
 // BETA M451 Threshold = an instant bubble (shared/bubble.ts + combat.ts hurtKeeper + move-fx.ts benchCastSpec) and M450 (a lingering
 // cloud's bench shape duration drives its time).
-import { pickWearer, putBubble, liveBubbles, wornBy, absorbBubble, dropBubble, freshBubbles, encodePut, decodePut, hearPut, casterOf, BUBBLE_HP } from './bubble'
+import { pickWearer, putBubble, liveBubbles, takeSpent, wornBy, absorbBubble, dropBubble, freshBubbles, encodePut, decodePut, hearPut, casterOf, BUBBLE_HP } from './bubble'
 import { newCombat, hurtKeeper, skinOf, type Terrain } from '../ather/combat'
 import { runCast } from '../ather/combat-casts'
 import { castForMove } from '../../play3d/cast'
@@ -67,7 +67,9 @@ ok(liveBubbles(st, 2.5).length === 2 && wornBy(st, 'A', 2.5)?.caster === 'A', 'a
   const left = c.bubble.hp
   hurtKeeper(c, 40)
   ok(c.bubble.hp === 0 && k.hp < hp0 && c.events.some(e => e.kind === 'skin-pop'), `the next blow breaks it and the rest reaches health (hp ${k.hp}, was ${left} bubble)`)
-  ok(liveBubbles(s2, 1).length === 0, 'a broken bubble leaves the store')
+  ok(liveBubbles(s2, 1).length === 0 && wornBy(s2, 'me', 1) === null, 'a broken bubble is no longer up (listed or worn)')
+  const sp = takeSpent(s2, 'me')
+  ok(sp.length === 1 && sp[0].caster === 'A' && takeSpent(s2, 'me').length === 0 && s2.bubbles.size === 0, 'reading it did not swallow the break: the wearer takes it once (to tell the room), then it is gone')
   const hpB = k.hp; hurtKeeper(c, 5)
   ok(k.hp < hpB, 'with the bubble gone, a blow goes to health')
 }

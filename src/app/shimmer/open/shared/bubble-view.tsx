@@ -10,7 +10,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { openNet, openPeers } from './open-mp'
 import { hudSay } from './game-hud'
-import { freshBubbles, putBubble, liveBubbles, wornBy, pickWearer, dropBubble, bubbleAlpha, encodePut, decodePut, hearPut, casterOf,
+import { freshBubbles, putBubble, liveBubbles, takeSpent, wornBy, pickWearer, dropBubble, bubbleAlpha, encodePut, decodePut, hearPut, casterOf,
   PUT_KIND, POP_KIND, type Bubble, type Mate } from './bubble'
 
 const now = () => performance.now() / 1000
@@ -98,7 +98,7 @@ export function BubbleView({ me, ground, net, chord }: {
       waiting = []
     }
     // the bubble around ME spent (combat.ts drained it): it goes, and the room hears it
-    for (const b of st.bubbles.values()) if (b.wearer === selfId && b.hp <= 0) { st.bubbles.delete(b.caster); relay(POP_KIND, { c: b.caster }); stats.popped++ }
+    for (const b of takeSpent(st, selfId)) { relay(POP_KIND, { c: b.caster }); stats.popped++ }
     // draw
     const list = liveBubbles(st, t)
     meshes.current.forEach((g, j) => {
