@@ -91,6 +91,9 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   { const v = await ev(() => (window as any).__open.veyra()), f = await ev(() => (window as any).__drive.foot())
     ok(!!v && Math.hypot(v.x - f.px, v.z - f.pz) <= 2.1, `${tag}. Veyra within ~2 m (${v ? Math.hypot(v.x - f.px, v.z - f.pz).toFixed(2) : '?'} m)`) }
   await sleep(1200); await shot('a-spawn-veyra.jpg')
+  // the pad's take (a right-stick nudge, its size set by the frame rate) turned the view, up to straight at Veyra: then the stick walks
+  // the keeper into her and the move card cannot clear (2 of 4 EliteDesk P runs). Face down the course again, as a keeper would
+  if (pad) { const f = await ev(() => (window as any).__drive.foot()); await ev((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), f.px, f.pz, course.spawn.yaw); await sleep(500) }
   // MOVE
   ok(await at('move'), `${tag}. the move card comes up (${await step()})`)
   const mv = await card()
