@@ -213,7 +213,15 @@
    "churn": 0.15,
    "density": 10,
    "color": "#a9a9b2",
-   "opacity": 0.22
+   "opacity": 0.22,
+   "puffSize": 0.9,
+   "puffRange": 0.15,
+   "rise": 0,
+   "bob": 0.05,
+   "drift": 0,
+   "fadeIn": 0.35,
+   "fadeOut": 0.8,
+   "softness": 1
   }
  },
  "keeper:hush": {
@@ -222,7 +230,7 @@
   "base": "puff",
   "fx": {
    "id": "puff",
-   "count": 10,
+   "count": 5,
    "life": [
     0.5,
     0.8
@@ -257,23 +265,33 @@
     0.5,
     0
    ],
-   "emissive": 0.9,
+   "emissive": 2.05,
    "hardness": 0,
    "dist": "random"
   },
   "scale": 0.8,
   "at": "target",
   "dur": 1.5,
-  "sound": "",
+  "sound": "move-hush-cast",
   "shape": {
    "kind": "dome",
    "radius": 5,
-   "duration": 6,
+   "duration": 17.1,
    "churn": 0.35,
-   "density": 12,
-   "color": "#d6d2e2",
-   "opacity": 0.45
-  }
+   "density": 24,
+   "color": "#51b2d2",
+   "opacity": 1,
+   "puffSize": 1.45,
+   "puffRange": 0.36,
+   "rise": 0,
+   "bob": 0.05,
+   "drift": 0.39,
+   "fadeIn": 0.35,
+   "fadeOut": 0.8,
+   "softness": 0.6
+  },
+  "areaSecs": 30,
+  "wallShape": "disc"
  },
  "keeper:ice-dart": {
   "status": "tuned",
@@ -431,7 +449,15 @@
    "churn": 0.35,
    "density": 12,
    "color": "#b9c4d0",
-   "opacity": 0.55
+   "opacity": 0.55,
+   "puffSize": 0.9,
+   "puffRange": 0.15,
+   "rise": 0,
+   "bob": 0.05,
+   "drift": 0,
+   "fadeIn": 0.35,
+   "fadeOut": 0.8,
+   "softness": 1
   }
  },
  "keeper:shackle": {
