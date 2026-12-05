@@ -121,10 +121,8 @@ export const LABELS = {
   homeEndless: 'chase a high score, earn more moves as you climb', // manana.home.endless
   heat: (m: number) => `HEAT ×${m.toFixed(1)}`,
   surgeName: 'Ather Surge', // manana.surge.name
-  // RETIRED M416 s8 (the Surge bar + button went; the meter's heat fires the Surge itself). Kept for @lark:
+  // RETIRED M416 s8 (the Surge bar + button went; the meter's heat fires the Surge itself; its ready lines retired in lark 12-05a A1). Kept for @lark:
   // surgeCharging: (pct: number) => `Charging, ${pct}%`, // manana.surge.charging
-  // surgeReady: 'Ready. Press Space or click.', // manana.surge.ready
-  // surgeReadyTap: 'Ready. Tap to Surge.', // manana.surge.readyTap (lark 12-04d, unsigned)
   // surgeFirstReady: 'ATHER SURGE READY', // manana.surge.firstReady
   surgeCallout: 'ATHER SURGE!',
   storyBest: 'LV BEST',
@@ -146,7 +144,7 @@ export const LABELS = {
   pauseResume: 'Resume', // manana.pause.resume (NEW)
   pauseRestart: 'Restart', // manana.pause.restart (NEW)
   pauseHome: 'Home', // manana.pause.home (NEW)
-  keysHint: 'Esc pause · R restart · M mute', // manana.keys.hint (NEW; s8 dropped 'Space Surge')
+  keysHint: 'Esc pause · R restart · M mute', // manana.keys.hint (lark 12-05a A1 MAIN, signed 12-05)
   statCascade: 'Biggest cascade', // manana.end.cascade (NEW)
   statSpecials: 'Specials forged', // manana.end.specials (NEW)
   statPuffs: 'Puffs cleared', // manana.end.puffs (NEW)

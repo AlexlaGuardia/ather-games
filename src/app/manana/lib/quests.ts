@@ -49,7 +49,7 @@ export const LEVELS: Level[] = [
   // Spirit Meadows: collars (teach)
   { id: 7, name: 'Snap the Collar', blurb: 'free the caught', goal: { kind: 'free', target: 5 }, moves: 14, puffs: 1, collars: 5, tip: 'Match next to a collared orb to snap its collar.' },
   // Gloview Village: score, chains + specials (teach, test)
-  { id: 8, name: 'Ather Rising', blurb: 'the raw substance', goal: { kind: 'score', target: 2200 }, moves: 16, puffs: 2, tip: 'Chains and specials score big. Fire the Surge when it fills.' },
+  { id: 8, name: 'Ather Rising', blurb: 'the raw substance', goal: { kind: 'score', target: 2200 }, moves: 16, puffs: 2, tip: 'Chain matches to heat the meter. Full heat fires the Surge.' },
   { id: 9, name: 'The Deep', blurb: 'as far as it goes', goal: { kind: 'score', target: 3200 }, moves: 18, puffs: 3 },
   // The Outfields: colour collect under spreading clouds (teach, test)
   { id: 10, name: 'Deep Roots', blurb: 'the ground answers', goal: { kind: 'collect', target: 28, color: 3 }, moves: 16, puffs: 5 },

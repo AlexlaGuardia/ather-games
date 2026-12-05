@@ -66,7 +66,8 @@ ok(seen.length === 40 && seen.every(r => AWAKENED_SEEN[r[1]] === r[2].trim()), `
 ok(Object.keys(AWAKENED_SEEN).join() === seen.map(r => r[1]).join(), 'same 40 keys, same order')
 
 // ── 12-04e A1: M416 s7 zone tips
-for (const [id, k] of [[1, 'l1'], [3, 'l3'], [5, 'l5'], [7, 'l7'], [8, 'l8']] as const) eq(E, `manana.tip.${k}`, LEVELS.find(l => l.id === id)!.tip!)
+// l8 was re-signed in lark 12-05a A1 (the Surge fires itself): pinned in lines-12-05a.test.ts
+for (const [id, k] of [[1, 'l1'], [3, 'l3'], [5, 'l5'], [7, 'l7']] as const) eq(E, `manana.tip.${k}`, LEVELS.find(l => l.id === id)!.tip!)
 // ── 12-04e A2: M416 s8 labels
 eq(E, 'manana.meter.name', LABELS.meterName); eq(E, 'manana.meter.endlessEnd', LABELS.meterNextMoves(5))
 eq(E, 'manana.goal.scoreNeeded', LABELS.scoreNeeded(1200)); eq(E, 'manana.end.scoreShort', LABELS.scoreShort(340))
