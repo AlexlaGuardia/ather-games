@@ -434,6 +434,56 @@
    "opacity": 0.55
   }
  },
+ "keeper:shackle": {
+  "status": "tuned",
+  "note": "",
+  "base": "swirl",
+  "fx": {
+   "id": "swirl",
+   "count": 6,
+   "life": [
+    0.8,
+    1.2
+   ],
+   "spread": [
+    0.75,
+    0.75
+   ],
+   "floor": 0.99,
+   "converge": 0,
+   "speed": [
+    -1.52,
+    -1.52
+   ],
+   "rise": [
+    0.31,
+    0.31
+   ],
+   "lift": 0.04,
+   "gravity": 0,
+   "swirl": 0.2,
+   "size": [
+    1.51,
+    1
+   ],
+   "color": [
+    "#9500b3",
+    "#7302cf"
+   ],
+   "whiten": 0.3,
+   "alpha": [
+    1,
+    0.2
+   ],
+   "emissive": 2,
+   "hardness": 0,
+   "dist": "random"
+  },
+  "scale": 2,
+  "at": "target",
+  "dur": 2,
+  "sound": "move-shackle-cast"
+ },
  "keeper:static-burst": {
   "status": "tuned",
   "note": "M292 check: proof save (retune or remove); s2 proof hit feel: stop 100 ms, shake 6 px (retune or remove)",
@@ -483,6 +533,62 @@
   "at": "hand",
   "dur": 1.5,
   "sound": ""
+ },
+ "keeper:stonewall": {
+  "status": "tuned",
+  "note": "",
+  "base": "burst",
+  "fx": {
+   "id": "burst",
+   "count": 1,
+   "life": [
+    0.1,
+    0.1
+   ],
+   "spread": [
+    0.02,
+    0.32
+   ],
+   "floor": 0,
+   "converge": 0,
+   "speed": [
+    0.14,
+    0.55
+   ],
+   "rise": [
+    -0.3,
+    0.3
+   ],
+   "lift": 0.04,
+   "gravity": 0.8,
+   "swirl": 0,
+   "size": [
+    4,
+    0.56
+   ],
+   "color": [
+    "#5f4125",
+    "#876a4f"
+   ],
+   "whiten": 1,
+   "alpha": [
+    1,
+    0.2
+   ],
+   "emissive": 1,
+   "hardness": 0,
+   "dist": "random"
+  },
+  "scale": 1,
+  "at": "target",
+  "dur": 1,
+  "sound": "move-stonewall-cast",
+  "areaSecs": 30,
+  "wallShape": "line",
+  "lineLen": 3,
+  "lineWidth": 0.5,
+  "lineHeight": 3,
+  "lineSolid": true
  },
  "spirit:mana_shard": {
   "status": "tuned",
