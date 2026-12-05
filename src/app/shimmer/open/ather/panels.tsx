@@ -262,7 +262,8 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
                     <MapPings x0={area.cx - span / 2} z0={area.cz - span / 2} span={span} />   {/* M347 s1: click pings (in a party); the party's pings */}
                     <MapWaypoints x0={area.cx - span / 2} z0={area.cz - span / 2} span={span} />   {/* M399 s1: the keeper's waypoints; Add arms a click */}
                     {/* M397: ONE icon family (ui/map-icons.tsx): hover tooltips, labels fade in with zoom, the legend filters a kind */}
-                    {[{ w: GREG_WAYMARK, col: '#e7c766', t: "Gregory's waymark", l: "Gregory's waymark" }, ...waymarks.map((w, k) => ({ w, col: lit(w) ? '#6fd3c4' : '#5c6066', t: `Your waymark · ${BIOME_NAME[w.biome]}${lit(w) ? '' : ` · ${UNLIT_LABEL}`}`, l: `Waymark ${k + 1}` }))].map(({ w, col, t, l }) => {
+                    {/* M399 s2: with gates (v2) Greg's portal IS Brightstead's gate (its pin below), so his old waymark pin goes */}
+                    {[...(gates ? [] : [{ w: GREG_WAYMARK, col: '#e7c766', t: "Gregory's waymark", l: "Gregory's waymark" }]), ...waymarks.map((w, k) => ({ w, col: lit(w) ? '#6fd3c4' : '#5c6066', t: `Your waymark · ${BIOME_NAME[w.biome]}${lit(w) ? '' : ` · ${UNLIT_LABEL}`}`, l: `Waymark ${k + 1}` }))].map(({ w, col, t, l }) => {
                       const o = offOf(w.tile); if (!o || !inA(w.x + o.x, w.z + o.z)) return null
                       return <MapIcon key={w.id} kind="waymark" fill={col} tip={t} label={l} onClick={() => go({ kind: 'waymark', w })} at={ap(w.x + o.x, w.z + o.z)} />
                     })}
@@ -278,7 +279,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
               })() : (<>
               {W ? <PlateView W={W} /> : <img src={`/open/wilds/${tile}-map.png`} alt="" draggable={false} style={{ width: '100%', height: '100%', imageRendering: 'pixelated', display: 'block' }} />}
               {fog && W && <FogLayer fog={fog} W={W} cut={regions} />}
-              <button title="Gregory's waymark" onClick={() => go({ kind: 'waymark', w: GREG_WAYMARK })} style={{ ...pin('#e7c766', 13), ...pct(GREG_WAYMARK.x, GREG_WAYMARK.z) }} />
+              {!gates && <button title="Gregory's waymark" onClick={() => go({ kind: 'waymark', w: GREG_WAYMARK })} style={{ ...pin('#e7c766', 13), ...pct(GREG_WAYMARK.x, GREG_WAYMARK.z) }} />}
               {waymarks.filter(w => w.tile === tile).map(w => (
                 <button key={w.id} title={`Your waymark · ${BIOME_NAME[w.biome]}${lit(w) ? '' : ` · ${UNLIT_LABEL}`}`} onClick={() => go({ kind: 'waymark', w })} style={{ ...pin(lit(w) ? '#6fd3c4' : '#5c6066', 13), ...pct(w.x, w.z) }} />
               ))}

@@ -86,7 +86,10 @@ try {
   // clear s1-9 in the record (its champion down = saved), reload: its gate opens
   await p.evaluate(() => { const k = 'ather.infection.v1', s = JSON.parse(localStorage.getItem(k)!); s.saved = [...s.saved, 's1-9']; localStorage.setItem(k, JSON.stringify(s)) })
   await load()
-  const g1 = await G('gates') as { id: string; open: boolean }[]
+  // the reload RESUMES the keeper at the s1-2 gate (last-spot.ts); that arrival closes any panel (arrive -> setPanel(null)), so the
+  // map is opened only once the keeper is set back down, not raced against the resume (12-05: the map shut under the probe)
+  ok(await arrived(w2), `c. the reload resumed the keeper at s1-2's gate (${JSON.stringify(await at())})`); await sleep(3000)
+  const g1 =await G('gates') as { id: string; open: boolean }[]
   ok(!!g1.find(g => g.id === 's1-9')?.open, `c. once s1-9 is cleared its gate is open (${g1.filter(g => g.open).map(g => g.id).join()})`)
   await openMap()
   const c9 = await stopBtn('s1-9')
