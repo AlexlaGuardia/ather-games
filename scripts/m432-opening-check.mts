@@ -126,8 +126,15 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   await sleep(1500); await shot('e-she-walks.jpg')
   const F = await ev(() => (window as any).__hall.frame()) as HallFrame, hv = hallVeyra(F)
   let lastV: { x: number; z: number } | null = null
-  let runShot = false   // the shot of the Repeater line, the moment a run starts (it may start here, as she walks home)
-  const home = await poll(async () => { if (!runShot && await ev(() => (window as any).__runAt !== null)) { runShot = true; await shot('g-repeater-hud.jpg') }
+  // the moment a run starts (it may start here, as she walks home): the shot, and the Repeater line still up 2.5 s on (the
+  // item line's own 1.8 s was gone before a keeper could read it; REPEATER_HUD_TTL keeps it)
+  let runShot = false, upLate: string | null = null
+  const atRun = async () => {
+    runShot = true; await shot('g-repeater-hud.jpg')
+    await poll(() => ev(() => performance.now() - (window as any).__runAt > 2500), 8000)
+    upLate = await ev(() => [...document.querySelectorAll('[data-say="item"]')].map(e => e.textContent).find(t => /^Repeater/.test(t ?? '')) ?? null)
+  }
+  const home = await poll(async () => { if (!runShot && await ev(() => (window as any).__runAt !== null)) await atRun()
     const v = await ev(() => (window as any).__open?.veyra?.() ?? null); if (v) lastV = v; return !(await ev(() => !!(window as any).__open?.veyra?.())) || (!!v && Math.hypot(v.x - hv.x, v.z - hv.z) < 0.3) }, 240000)
   ok(home && !!lastV && Math.hypot(lastV!.x - hv.x, lastV!.z - hv.z) < 0.6 && inHall(F, lastV!.x, lastV!.z), `${tag}. Veyra ends behind her counter (${lastV ? Math.hypot(lastV!.x - hv.x, lastV!.z - hv.z).toFixed(2) : '?'} m off her spot, in the hall)`)
   ok(await poll(() => ev(() => (window as any).__doorFolk.all().some((t: any) => t.key === 'front:station')), 20000), `${tag}. the counter's Veyra is back (the opening ended)`)
@@ -146,13 +153,14 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   const g0 = course.gates[0]
   if (!(await ev(() => !!(window as any).__course.run()))) await ev((x: number, z: number) => (window as any).__drive.footTp(x, z, 0), g0.x, g0.z)
   ok(await poll(() => ev(() => !!(window as any).__course.run()), 15000), `${tag}. the start gate starts the run`)
-  if (!runShot) { runShot = true; await shot('g-repeater-hud.jpg') }
+  if (!runShot) await atRun()
   const want = pad ? L.REPEATER_HUD_PAD : L.REPEATER_HUD_MOUSE, other = pad ? L.REPEATER_HUD_MOUSE : L.REPEATER_HUD_PAD
   await poll(() => ev((w: string) => (window as any).__say.some((l: any) => l.text === w), want), 8000)
   const said = await ev(() => { const w = window as any; return { runAt: w.__runAt, say: w.__say.filter((l: any) => /^Repeater/.test(l.text)) } }) as { runAt: number | null; say: { at: number; kind: string; text: string }[] }
   const hit = said.say.find(l => l.text === want)
   ok(!!hit && hit.kind === 'item' && said.runAt !== null && Math.abs(hit.at - said.runAt) < 3000, `${tag}. the Repeater HUD line "${want}" as the run starts (${hit ? `${hit.kind}, ${((hit.at - (said.runAt ?? 0)) / 1000).toFixed(2)} s from the start` : JSON.stringify(said)})`)
   ok(!said.say.some(l => l.text === other), `${tag}. not the other device's line`)
+  ok(upLate === want, `${tag}. the Repeater line is still on screen 2.5 s after the run starts (${upLate})`)
   ok(errs.length === 0, `${tag}. 0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
   await p.close()
 }

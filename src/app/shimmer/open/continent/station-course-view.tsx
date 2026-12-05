@@ -16,7 +16,7 @@ import { stepSights, dropSights } from '../gun-range'   // BETA M433: the one AD
 import { COURSE_PAR, courseOpen, finishRun, fmtPar, fmtTime, scoredTime } from '../shared/spine'   // labels SIGNED (athernyx 96224c1)
 import { getSpine, putSpine, setSpineRunning, setSpineSpot, useSpine } from '../shared/spine-store'
 import { T1_START } from '../shared/station-course-lines'
-import { REPEATER_HUD_MOUSE, REPEATER_HUD_PAD } from '../shared/station-open-lines'
+import { REPEATER_HUD_MOUSE, REPEATER_HUD_PAD, REPEATER_HUD_TTL } from '../shared/station-open-lines'
 import { padKindNow } from '../shared/pad-bridge'
 import { VEYRA_NAME } from '../shared/veyra-lines'
 import { startRun, stepRun, runFinished, hitPlate, missedPlates, plateAt, PLATE_COUNT, type Course, type Run } from './station-course'
@@ -171,7 +171,9 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
         const row = RANGE_GUNS.find(q => q.id === 'repeater')
         if (row) gun.current = holdGun(row)
         hudSay(`${VEYRA_NAME}: ${T1_START}`, 'caption', 4)
-        hudSay(padKindNow() ? REPEATER_HUD_PAD : REPEATER_HUD_MOUSE, 'item')   // lark 12-05e SIGNED (station:course-repeater-hud), by the active device
+        // lark 12-05e SIGNED (station:course-repeater-hud), by the active device. An instruction, not a slot name: it lives
+        // REPEATER_HUD_TTL, not the item line's 1.8 s (the run can start the moment the intro ends, under Veyra's exit-2 caption)
+        hudSay(padKindNow() ? REPEATER_HUD_PAD : REPEATER_HUD_MOUSE, 'item', REPEATER_HUD_TTL)
       }
       return
     }

@@ -48,3 +48,5 @@ export const menuCardPad = (kind: PadKind | null) => `Press "${padName('START', 
 // ── lark 12-05e: station:course-repeater-hud (the run starts, the Repeater goes in hand), by the active device ──
 export const REPEATER_HUD_MOUSE = 'Repeater · click fires, right click aims'
 export const REPEATER_HUD_PAD = 'Repeater · "Right Trigger" fires, "Left Trigger" aims'
+/** seconds the Repeater line stays up (an instruction; the item line's own 1.8 s is for a slot name, gone before it is read) */
+export const REPEATER_HUD_TTL = 6

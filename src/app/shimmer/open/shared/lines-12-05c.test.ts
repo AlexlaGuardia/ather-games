@@ -57,6 +57,9 @@ const rp = rowOf(BE, 'station:course-repeater-hud')
 ok(ticks(rp[3])[0] === L.REPEATER_HUD_MOUSE, `repeater HUD (mouse) "${ticks(rp[3])[0]}"`)
 ok(ticks(rp[4])[0] === L.REPEATER_HUD_PAD, `repeater HUD (pad) "${ticks(rp[4])[0]}"`)
 ok(!/'Repeater · click fires'/.test(src('../continent/station-course-view.tsx')), 'the old placeholder HUD line is gone')
+// M432 fix: the line is said for REPEATER_HUD_TTL (a readable instruction), not the item line's 1.8 s
+ok(L.REPEATER_HUD_TTL >= 5, `the Repeater line lives ${L.REPEATER_HUD_TTL} s (>= 5)`)
+ok(/hudSay\(padKindNow\(\) \? REPEATER_HUD_PAD : REPEATER_HUD_MOUSE, 'item', REPEATER_HUD_TTL\)/.test(src('../continent/station-course-view.tsx')), 'the course says it with REPEATER_HUD_TTL')
 
 console.log(`lines-12-05c: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)
