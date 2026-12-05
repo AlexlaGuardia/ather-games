@@ -14,6 +14,9 @@
 //     (create* minus delete* on the context prototypes, installed before the page's scripts): glTex / glBuf / glProg. Read-only.
 //   * env: M257_PORTS (default 9222,9223), M257_DRY=1 (load v2, guard, one tp, sample, exit 0; no CSV marks off Windows).
 //   Dry-run proof: scripts/m257-v2-driver-dry-check.mts (headless Chrome on the EliteDesk).
+// s3 (magi-M257rerun, 12-05): M257_MAPS=v1|v2|v2,v1 (default v2,v1) so each map can run in a FRESH probe start (the 12-05 v1
+//   reading was the same tab after v2 = dirty); M257_LOOPS=N adds a LEAK LOOP after v2's phases: walk Greg->Brightstead->Greg N
+//   times, M257_LOOP_IDLE (60) s idle at Greg after each, every leg marked, guard before each leg.
 import { execFile } from 'node:child_process'
 const URL0 = process.env.M257_URL ?? 'https://ather.games/shimmer/open/ather?hour=14&waymark=greg'
 const IDLE = +(process.env.M257_IDLE ?? 90), SPEED = +(process.env.M257_SPEED ?? 15)
@@ -21,6 +24,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 const CODE = 'MV' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X')
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true }
 const PORTS = (process.env.M257_PORTS ?? '9222,9223').split(',').map(Number), DRY = process.env.M257_DRY === '1'
+const MAPS = (process.env.M257_MAPS ?? 'v2,v1').split(','), LOOPS = +(process.env.M257_LOOPS ?? 0), LOOP_IDLE = +(process.env.M257_LOOP_IDLE ?? 60)
 const mark = t => process.platform !== 'win32' ? Promise.resolve() : new Promise(r => execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'C:\\Users\\user\\serberus\\perf-probe\\perf-probe.ps1', 'mark', t], () => r()))
 const log = (...a) => console.log(new Date().toTimeString().slice(0, 8), ...a)
 
@@ -84,18 +88,33 @@ async function loadAll(ps, q) {
 }
 // after a far tp the ring streams in: give it up to 30 s to build ground before the guard reads it
 async function groundWait(ps) { await sleep(3000); for (let i = 0; i < 9; i++) { const g = await all(ps, p => p.ev(`window.__groundBuilt?.() ?? 0`)); if (g.every(n => n > 0)) return; await sleep(3000) } }
+async function walk(ps, tag, pts) {
+  let last = 0
+  for (let k = 1; k < pts.length; k++) {
+    const [ax, az] = pts[k - 1], [bx, bz] = pts[k], d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(d / (SPEED / 2)))
+    for (let s = 1; s <= n; s++) { const x = ax + (bx - ax) * s / n, z = az + (bz - az) * s / n; await all(ps, (p, i) => tp(p, x, z, i * 3)); await sleep(500) }
+    if (Date.now() - last > 15000) { await sample(ps, tag); last = Date.now() }
+  }
+}
+// LEAK LOOP: the same round trip N times; a renderer floor that climbs loop over loop at Greg is a leak, a flat one is a cache
+async function leakLoop(ps, label, net, n) {
+  const fd = net.paths.find(p => p.a === 'greg' && p.b === 'brightstead'), back = [...fd.pts].reverse(), G = fd.pts[0]
+  for (let L = 1; L <= n; L++) {
+    await guard(ps, `${label} loop${L} out`); await mark(`${label} loop ${L} walk Greg->Brightstead`); log(`== ${label} loop ${L} out`)
+    await walk(ps, `${label} loop${L} out`, fd.pts)
+    await groundWait(ps); await guard(ps, `${label} loop${L} back`); await mark(`${label} loop ${L} walk Brightstead->Greg`); log(`== ${label} loop ${L} back`)
+    await walk(ps, `${label} loop${L} back`, back)
+    await all(ps, (p, i) => tp(p, G[0] + 20, G[1] - 20, i * 3)); await sleep(3000)
+    await mark(`${label} loop ${L} idle at Greg`); log(`== ${label} loop ${L} idle at Greg`); await idle(ps, LOOP_IDLE, `${label} loop${L} greg`)
+  }
+}
 async function moments(ps, label, net) {
   const fd = net.paths.find(p => p.a === 'greg' && p.b === 'brightstead'), city = net.paths.find(p => p.a === 'brightstead' && p.b === 'city-arid')
   const G = fd.pts[0], C = city.pts[city.pts.length - 1]
   await all(ps, (p, i) => tp(p, G[0] + 20, G[1] - 20, i * 3)); await sleep(3000)
   await mark(`${label} idle at Greg`); log(`== ${label} idle at Greg`); await idle(ps, IDLE, `${label} greg`)
   await guard(ps, `${label} walk`); await mark(`${label} walk path Greg->Brightstead`); log(`== ${label} walk`)
-  let last = 0
-  for (let k = 1; k < fd.pts.length; k++) {
-    const [ax, az] = fd.pts[k - 1], [bx, bz] = fd.pts[k], d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(d / (SPEED / 2)))
-    for (let s = 1; s <= n; s++) { const x = ax + (bx - ax) * s / n, z = az + (bz - az) * s / n; await all(ps, (p, i) => tp(p, x, z, i * 3)); await sleep(500) }
-    if (Date.now() - last > 15000) { await sample(ps, `${label} walk`); last = Date.now() }
-  }
+  await walk(ps, `${label} walk`, fd.pts)
   await mark(`${label} at Brightstead`); await sample(ps, `${label} brightstead`)
   // city-arid is a v2 network point (z ~ -3270): the old (?wilds1=1) map has no tiles there, so the 12-05 run's v1 city guard read
   // ground 0 and aborted. v1 skips the city moment (marked, not sampled) instead of reading empty ground.
@@ -110,13 +129,16 @@ async function moments(ps, label, net) {
 const ps = [await cdp(PORTS[0]), ...await Promise.all(PORTS.slice(1).map(n => cdp(n).catch(() => null)))].filter(Boolean)
 log(`windows ${ps.length}, party ${CODE}`)
 for (const p of ps) { await p.send('Page.enable'); await p.send('Runtime.enable'); await p.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__name = (f) => f;' + GLHOOK + ';' + SEED(CODE) }) }
-await mark('v2 load'); await loadAll(ps, DRY ? (process.env.M257_DRY_Q ?? '') : '')   // M257_DRY_Q='&wilds1=1' dry-runs the old Wilds
+const Q = m => m === 'v1' ? '&wilds1=1' : ''
+await mark(`${MAPS[0]} load`); await loadAll(ps, DRY ? (process.env.M257_DRY_Q ?? '') : Q(MAPS[0]))   // M257_DRY_Q='&wilds1=1' dry-runs the old Wilds
 const net = await ps[0].ev(`fetch('/open/ather2/network-s1.json').then(r => r.json())`)
-await guard(ps, 'v2 loaded')
+await guard(ps, `${MAPS[0]} loaded`)
 if (DRY) { const G = net.paths.find(p => p.a === 'greg' && p.b === 'brightstead').pts[0]; await all(ps, (p, i) => tp(p, G[0] + 20, G[1] - 20, i * 3)); await sleep(8000)
   await guard(ps, 'dry at Greg'); await restoreParty(ps); log('DRY OK'); ps.forEach(p => p.close()); process.exit(0) }
-await moments(ps, 'v2', net)
-await mark('v1 load (?wilds1=1)'); await loadAll(ps, '&wilds1=1'); await guard(ps, 'v1 loaded')
-await moments(ps, 'v1', net)
+for (const [i, m] of MAPS.entries()) {
+  if (i > 0) { await mark(`${m} load${m === 'v1' ? ' (?wilds1=1)' : ''}`); await loadAll(ps, Q(m)); await guard(ps, `${m} loaded`) }
+  await moments(ps, m, net)
+  if (m === 'v2' && LOOPS > 0) await leakLoop(ps, m, net, LOOPS)
+}
 await restoreParty(ps)
 await mark('done'); log('DONE'); ps.forEach(p => p.close()); process.exit(0)
