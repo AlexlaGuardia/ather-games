@@ -249,8 +249,6 @@ export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec 
       return { kind: 'area', ...p, r, hit }
     }
     case 'field': {
-      // M451: Threshold is a BUBBLE on a keeper (shared/bubble.ts, bubble-view.tsx takes the cast in use-casts); it never sets a field down
-      if (spec.bubble) return { kind: 'self', x: eye.x, y: eye.y - 1.5, z: eye.z, r: 1, hit: 0 }
       const p = spec.castRange > 0 ? aimPoint(T, eye, dir, spec.castRange) : { x: eye.x, y: T.heightAt(eye.x, eye.z), z: eye.z }
       const r = openAreaRadius(spec), now = c.clock ?? 0
       const f: CombatField = { id: c.nextId++, moveId: spec.moveId, x: p.x, y: p.y, z: p.z, r, until: now + spec.areaSecs, nextTick: now,
