@@ -83,6 +83,7 @@ try {
   const a = await newPage(brs[0], 'A', { 'ather:shimmer:birthRune': 'lightning', 'ather:shimmer:birthMove': JSON.stringify({ birth: 'lightning', tactical: 'forked-bolt' }) })
   await toWilds(a, 'A', '&hollowtest=4')
   ok(await poll(async () => (await plate(a)).includes('Forked Bolt'), 30000), `1. A: the Q plate names Forked Bolt (${(await plate(a)).replace(/\s+/g, ' ').slice(0, 80)})`)
+  await poll(async () => (await hollows(a)).length >= 2, 180000, 1000)   // ?hollowtest's Hollows stand up a while after arrival
   console.log(`   hollows ${JSON.stringify(await hollows(a))} eye ${JSON.stringify(await eyeOf(a))}`)
   let t = await pick(a, 7, 14)
   if (!t) {   // step A 10 m off the nearest Hollow, on her side of it
@@ -146,8 +147,8 @@ try {
   const feet = () => b.evaluate(() => (window as any).__grapple?.feet?.() ?? null) as Promise<{ x: number; y: number; z: number } | null>
   let best: { yaw: number; pitch: number; a: Anchor; score: number } | null = null
   const scan = async () => { let bb: typeof best = null
-    for (const pitch of [0, -0.12, 0.12, -0.25]) for (let i = 0; i < 24; i++) {
-      const yaw = (i / 24) * Math.PI * 2, an = await probe(yaw, pitch)
+    for (const pitch of [0, -0.12, 0.12, -0.25, 0.25]) for (let i = 0; i < 32; i++) {
+      const yaw = (i / 32) * Math.PI * 2, an = await probe(yaw, pitch)
       if (!an || an.dist < 4) continue
       const score = (an.face ? 10 : 0) + (an.face && an.lip !== null ? 10 : 0) + an.dist / 10
       if (!bb || score > bb.score) bb = { yaw, pitch, a: an, score }
@@ -155,7 +156,7 @@ try {
     return bb }
   best = await scan()
   const home = await feet()
-  for (let k = 0; home && !(best?.a.face) && k < 16; k++) {
+  for (let k = 0; home && !(best?.a.face) && k < 24; k++) {
     const ang = k * 2.4, rr = 18 + k * 6
     await b.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), home.x + Math.cos(ang) * rr, home.z + Math.sin(ang) * rr); await sleep(2500)
     const bb = await scan(); if (bb && (!best || bb.score > best.score)) best = bb
