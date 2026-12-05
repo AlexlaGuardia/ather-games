@@ -51,7 +51,7 @@ export function MendOrbs({ me, ground, vitals, heal, net }: {
   useEffect(() => {
     mounted++
     const g = window as unknown as { __mendOrbs?: unknown }
-    g.__mendOrbs = { list: () => liveOrbs(st, now()).map(o => ({ key: o.key, owner: o.owner, x: o.x, y: o.y, z: o.z, amount: o.amount, left: +(o.expiresAt - now()).toFixed(2), pending: !!o.pending })),
+    g.__mendOrbs = { list: () => liveOrbs(st, now()).map(o => ({ key: o.key, owner: o.owner, x: o.x, y: o.y, z: o.z, amount: o.amount, left: +(o.expiresAt - now()).toFixed(2), life: +(o.expiresAt - (o.laidAt ?? o.expiresAt)).toFixed(2), pending: !!o.pending })),
       stats: () => ({ ...stats }), self: () => self(),
       secs: (n: number) => { if (navigator.webdriver && n > 0 && n <= 60) MEND_ORBS.secs = n; return MEND_ORBS.secs },   // automation only: a slow check box (EliteDesk swiftshader frames take seconds) holds orbs longer for its touch legs
       vitals: () => { const v = p.current.vitals(); return { hp: v.hp, hpMax: v.hpMax } } }   // checks READ only (m434-mend-orbs-check)

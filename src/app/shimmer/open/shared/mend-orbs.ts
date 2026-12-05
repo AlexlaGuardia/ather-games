@@ -21,7 +21,7 @@ export const MEND_ORBS = { secs: 5, fade: 1, count: 3, ring: 1.4, touchR: 0.85 }
 export const MEND_MOVE = 'mend'
 export const ORB_KIND = 'mend.orb', TAKE_KIND = 'mend.take', GONE_KIND = 'mend.gone'
 
-export interface Orb { key: string; owner: string; i: number; x: number; y: number; z: number; amount: number; expiresAt: number; pending?: boolean }
+export interface Orb { key: string; owner: string; i: number; x: number; y: number; z: number; amount: number; expiresAt: number; pending?: boolean; laidAt?: number }
 export interface OrbState { orbs: Map<string, Orb>; nextId: number }
 export const freshOrbs = (): OrbState => ({ orbs: new Map(), nextId: 1 })
 export const orbKey = (owner: string, i: number) => `${owner}:${i}`
@@ -37,7 +37,7 @@ export function spawnOrbs(st: OrbState, owner: string, at: { x: number; y: numbe
   const parts = shares(heal, MEND_ORBS.count), out: Orb[] = []
   parts.forEach((amount, j) => {
     const ang = yaw + (j / parts.length) * Math.PI * 2, i = st.nextId++
-    const o: Orb = { key: orbKey(owner, i), owner, i, x: at.x - Math.sin(ang) * MEND_ORBS.ring, y: at.y, z: at.z - Math.cos(ang) * MEND_ORBS.ring, amount, expiresAt: now + MEND_ORBS.secs }
+    const o: Orb = { key: orbKey(owner, i), owner, i, x: at.x - Math.sin(ang) * MEND_ORBS.ring, y: at.y, z: at.z - Math.cos(ang) * MEND_ORBS.ring, amount, expiresAt: now + MEND_ORBS.secs, laidAt: now }
     st.orbs.set(o.key, o); out.push(o)
   })
   return out
@@ -91,7 +91,7 @@ export function decodeOrb(data: unknown, from: string, now: number): Orb | null 
   const i = num(d.i, 0, Number.MAX_SAFE_INTEGER), x = num(d.x, -MAX_COORD, MAX_COORD), y = num(d.y, -MAX_COORD, MAX_COORD), z = num(d.z, -MAX_COORD, MAX_COORD)
   const a = num(d.a, 1, MAX_AMOUNT), s = num(d.s, 0, MEND_ORBS.secs)
   if (i === null || x === null || y === null || z === null || a === null || s === null || s <= 0) return null
-  return { key: orbKey(from, i), owner: from, i, x, y, z, amount: Math.round(a), expiresAt: now + s }
+  return { key: orbKey(from, i), owner: from, i, x, y, z, amount: Math.round(a), expiresAt: now + s, laidAt: now }
 }
 /** a heard orb joins the state once (heard twice = laid once) */
 export function hearOrb(st: OrbState, o: Orb) { if (!st.orbs.has(o.key)) st.orbs.set(o.key, o) }
