@@ -165,6 +165,11 @@ export default function VoranyxPage() {
       render(canvas, w, ts, camRef.current, startedRef.current && !overRef.current)
     }
     raf = requestAnimationFrame(draw)
+    // read-only probe for the prod turn check (M427 s2): the player's heading + eased turn rate
+    ;(window as unknown as { __vxTurn?: () => unknown }).__vxTurn = () => {
+      const w = worldRef.current, p = w && player(w)
+      return p ? { a: p.angle, v: p.angVel, t: w!.t } : null
+    }
     return () => cancelAnimationFrame(raf)
   }, [])
 

@@ -27,6 +27,9 @@ import {
   type World,
   advanceWave,
   bodyRadius as _bodyRadius,
+  easeTurn,
+  TURN_ACCEL,
+  TURN_RATE,
 } from './voranyx'
 
 let pass = 0
@@ -270,6 +273,55 @@ function ok(name: string, cond: boolean) {
   const bound = (2 * Math.PI * (96 / 60)) / lam(minG) + 1e-6 // one frame's travel at cruise, in the shortest wavelength seen
   ok(`the carried wave phase only advances by the distance moved (max ${maxNew.toFixed(3)} <= ${bound.toFixed(3)} rad/frame)`, maxNew <= bound)
   ok(`the old k*dist phase did snap on growth (max ${maxOld.toFixed(2)} rad/frame)`, maxOld > 1)
+}
+
+// M427 s2: the turn eases in and out (was bang-bang: full rate, then a dead stop)
+{
+  const wrapD = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+  const run = (from: number, to: number, vel0: number, secs: number, dt = 1 / 60) => {
+    let a = from, v = vel0, maxDv = 0, maxOver = 0, signFlips = 0, lastSign = Math.sign(vel0), settled = -1
+    const rates: { d: number; v: number }[] = []
+    for (let i = 0; i < secs / dt; i++) {
+      const r = easeTurn(a, v, to, dt)
+      const d = wrapD(to - r.angle)
+      if (Math.abs(r.vel) > 0.05 && Math.sign(r.vel) !== lastSign) { if (lastSign !== 0) signFlips++; lastSign = Math.sign(r.vel) }
+      // overshoot = the heading crossed to the far side of the target
+      if (Math.sign(d) !== Math.sign(wrapD(to - from)) && Math.abs(d) > 1e-9) maxOver = Math.max(maxOver, Math.abs(d))
+      maxDv = Math.max(maxDv, Math.abs(r.vel - v))
+      rates.push({ d: Math.abs(d), v: Math.abs(r.vel) })
+      a = r.angle; v = r.vel
+      if (settled < 0 && Math.abs(d) < 0.05) settled = (i + 1) * dt // within 3 deg
+    }
+    return { maxDv, maxOver, signFlips, settled, rates }
+  }
+  const dt = 1 / 60
+  const q = run(0, Math.PI / 2, 0, 2)
+  ok(`a 90 deg turn from rest eases in: turn rate never jumps more than TURN_ACCEL*dt a frame (max ${q.maxDv.toFixed(3)})`, q.maxDv <= TURN_ACCEL * dt + 1e-9)
+  ok(`a 90 deg turn lands within 3 deg in ${q.settled.toFixed(2)} s (bang-bang took 0.46 s; < 0.75 s)`, q.settled > 0 && q.settled < 0.75)
+  ok(`a 90 deg turn does not overshoot (${q.maxOver.toFixed(4)} rad)`, q.maxOver < 0.01)
+  const close = q.rates.filter((r) => r.d < 0.1 && r.d > 0.01)
+  ok(`it eases OUT: in the last 0.1 rad the turn rate is under 0.6 of top (${Math.max(...close.map((r) => r.v)).toFixed(2)} rad/s)`, close.length > 0 && close.every((r) => r.v < 0.6 * TURN_RATE))
+  ok('it still reaches the top turn rate mid-turn', Math.max(...q.rates.map((r) => r.v)) > 0.95 * TURN_RATE)
+  // WASD: heading 0 held, then a diagonal key (a 45 deg step) — the turn blends in from the current rate
+  const k = run(0, Math.PI / 4, 0, 1.5)
+  ok(`a WASD 45 deg step blends (max dv ${k.maxDv.toFixed(3)} per frame, no overshoot ${k.maxOver.toFixed(4)})`, k.maxDv <= TURN_ACCEL * dt + 1e-9 && k.maxOver < 0.01)
+  // mid-turn the target flips back (A then D): the rate decelerates through zero instead of snapping
+  const r1 = run(0, Math.PI / 2, 0, 0.3)
+  let a = 0, v = 0
+  for (let i = 0; i < 0.3 / dt; i++) { const r = easeTurn(a, v, Math.PI / 2, dt); a = r.angle; v = r.vel }
+  let maxDv = 0
+  for (let i = 0; i < 60; i++) { const r = easeTurn(a, v, -Math.PI / 2, dt); maxDv = Math.max(maxDv, Math.abs(r.vel - v)); a = r.angle; v = r.vel }
+  ok(`a reversed key mid-turn decelerates, never snaps (max dv ${maxDv.toFixed(3)})`, maxDv <= TURN_ACCEL * dt + 1e-9 && r1.maxDv <= TURN_ACCEL * dt + 1e-9)
+  // a 180 deg U-turn while already turning left keeps turning left (no flip-flop at +-pi)
+  const u = run(0, Math.PI, 1.0, 2)
+  ok(`a U-turn already turning keeps its direction (${u.signFlips} sign flips)`, u.signFlips === 0)
+  ok(`a U-turn settles (${u.settled.toFixed(2)} s)`, u.settled > 0 && u.settled < 1.3)
+  // the sim uses it: the player worm turns gradually after a steer
+  const w = makeWorld(2, 0)
+  const p = player(w)!
+  p.angle = 0; p.angVel = 0; steer(w, Math.PI / 2)
+  tick(w, dt)
+  ok(`tick eases the player's turn (first frame ${p.angle.toFixed(4)} rad <= ${(TURN_ACCEL * dt * dt).toFixed(4)})`, p.angle > 0 && p.angle <= TURN_ACCEL * dt * dt + 1e-9)
 }
 
 console.log(`\nVORANYX sim: ${pass} passed, ${fail} failed`)

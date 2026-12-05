@@ -40,6 +40,17 @@ for (const dev of ['desktop', 'phone'] as const) {
   const fps: unknown[] = []
   const tRun = Date.now()
   if (dev === 'desktop') {
+    // M427 s2 turn-smoothness leg: hold D (heading 0), then switch to S (a 90 deg key turn) and sample the
+    // player's heading + turn rate every frame. The turn must RAMP (rate changes by <= TURN_ACCEL per second,
+    // several frames at an in-between rate), never jump from 0 to full and stop dead.
+    await p.keyboard.down('d'); await sleep(700); await p.keyboard.up('d'); await p.keyboard.down('s')
+    const smp: { a: number; v: number; t: number }[] = await p.evaluate(() => new Promise(res => { const out: any[] = []; const s0 = performance.now(); const f = () => { const r = (window as any).__vxTurn?.(); if (r) out.push(r); if (performance.now() - s0 < 1000) requestAnimationFrame(f); else res(out) }; requestAnimationFrame(f) }))
+    await p.keyboard.up('s')
+    let maxAcc = 0, mid = 0, topV = 0
+    for (let i = 1; i < smp.length; i++) { const dt = smp[i].t - smp[i - 1].t; if (dt > 1e-4) maxAcc = Math.max(maxAcc, Math.abs(smp[i].v - smp[i - 1].v) / dt); const av = Math.abs(smp[i].v); topV = Math.max(topV, av); if (av > 0.3 && av < 3.0) mid++ }
+    console.log(`turn: ${smp.length} samples, max accel ${maxAcc.toFixed(1)} rad/s^2, top rate ${topV.toFixed(2)}, in-between frames ${mid}`)
+    ok(smp.length > 10 && topV > 1, `desktop: a key turn happened (probe ${smp.length} samples, top rate ${topV.toFixed(2)})`)
+    ok(maxAcc <= 26 * 1.05 && mid >= 4, `desktop: the turn eases (max accel ${maxAcc.toFixed(1)} <= 27.3 rad/s^2, ${mid} in-between frames >= 4)`)
     // circle the cursor around the head for ~25 s (a grazing loop), boosting a little, then go straight until the run ends
     for (let i = 0; i < 100; i++) {
       const a = i * 0.25; await p.mouse.move(cx + Math.cos(a) * 160, cy + Math.sin(a) * 160)

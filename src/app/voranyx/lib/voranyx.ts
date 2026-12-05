@@ -22,7 +22,14 @@ export const BASE_MASS = 8 // the blank thread — you can't shrink below this
 export const START_MASS = 16
 export const SPEED = 96 // units/sec cruising
 export const BOOST_SPEED = 172
-export const TURN_RATE = 3.4 // rad/sec the heading chases your target
+export const TURN_RATE = 3.4 // rad/sec the heading chases your target (the top turn rate)
+// M427 s2: the turn EASES (was bang-bang: full TURN_RATE until the heading hit the target, then a dead stop).
+// The turn rate itself is a state: it ramps toward the rate the remaining angle asks for (TURN_EASE x the
+// error, capped at TURN_RATE) at no more than TURN_ACCEL. So a turn eases in, and eases out as the heading
+// closes on the target; a WASD diagonal (45 deg step) blends instead of jerking. EASE x TURN_RATE <= ACCEL
+// keeps the ease-out from overshooting (braking from full rate needs ACCEL >= EASE x RATE).
+export const TURN_ACCEL = 26 // rad/sec^2 (top rate in ~0.13 s)
+export const TURN_EASE = 7 // 1/sec: rate asked per radian of remaining turn
 
 export const BOOST_MAX = 100
 // the boost economy, retuned 2026-09-16 for the big Silt (ring 6400 across): a full tank used to be
@@ -79,6 +86,7 @@ export interface Wyrm {
   x: number
   y: number
   angle: number // current heading
+  angVel: number // current turn rate, rad/sec (eased; see TURN_ACCEL)
   target: number // desired heading (player sets via steer)
   mass: number
   element: Element | null // null = blank/elementless (white)
@@ -154,6 +162,7 @@ function spawnWyrm(w: World, isPlayer: boolean): Wyrm {
     x,
     y,
     angle: ang,
+    angVel: 0,
     target: ang,
     mass: isPlayer ? START_MASS : START_MASS + randInt(w.rng, -4, 22),
     element: null,
@@ -250,13 +259,20 @@ export function keysHeading(k: ReadonlySet<string>): number | null {
   return Math.atan2(ky, kx)
 }
 
-function turnToward(a: number, target: number, maxStep: number): number {
+// one eased turn step: the turn rate ramps (<= TURN_ACCEL) toward TURN_EASE x the remaining angle, capped at
+// TURN_RATE. Returns the new heading and turn rate. A near-reversal keeps turning the way it already turns
+// (no flip-flop at +-pi).
+export function easeTurn(a: number, vel: number, target: number, dt: number): { angle: number; vel: number } {
   let d = target - a
   while (d > Math.PI) d -= Math.PI * 2
   while (d < -Math.PI) d += Math.PI * 2
-  if (d > maxStep) d = maxStep
-  if (d < -maxStep) d = -maxStep
-  return a + d
+  if (Math.abs(d) > 2.6 && Math.abs(vel) > 0.3 && Math.sign(d) !== Math.sign(vel)) d += Math.sign(vel) * Math.PI * 2
+  const want = Math.max(-TURN_RATE, Math.min(TURN_RATE, d * TURN_EASE))
+  const dv = TURN_ACCEL * dt
+  let v = vel + Math.max(-dv, Math.min(dv, want - vel))
+  // never step past the target in one tick (a tiny residual would otherwise ring)
+  if (Math.abs(v * dt) > Math.abs(d) && Math.sign(v) === Math.sign(d)) v = d / Math.max(dt, 1e-6)
+  return { angle: a + v * dt, vel: v }
 }
 
 // a fallen wyrm drops ALL of its points as food, spilled along its body where it fell (Alex 2026-07-11) —
@@ -398,7 +414,8 @@ export function tick(w: World, dt: number): TickEvents {
     if (!s.isPlayer) aiThink(w, s, dt)
 
     // turn + move
-    s.angle = turnToward(s.angle, s.target, TURN_RATE * dt)
+    const tn = easeTurn(s.angle, s.angVel, s.target, dt)
+    s.angle = tn.angle; s.angVel = tn.vel
     const canBoost = s.boosting && s.mass > BASE_MASS + 2 && (s.surging ? s.boost > 0 : s.boost >= BOOST_MIN_START)
     s.surging = canBoost
     const spd = canBoost ? BOOST_SPEED : SPEED
