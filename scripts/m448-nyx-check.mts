@@ -15,6 +15,8 @@ import { cleanEdits } from '../src/app/shimmer/open/ather/wilds-edits'
 import { applyNyxLayer } from '../src/app/shimmer/world/nyx-builder'
 import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
 import { buildCavern } from '../src/app/shimmer/open/cavern'
+import { cachedPlan } from '../src/app/shimmer/open/foot-solids'
+import { setNyxClear } from '../src/app/shimmer/world/nyx-clear'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m448-2026-12-05'); mkdirSync(out, { recursive: true })
@@ -33,6 +35,11 @@ const cave = buildCavern(R)!
 const doorMid = (cave.doorS[0] + cave.doorS[1]) / 2
 const station = doorsCached(R, 'rune-hold').find(d => d.key === 'front:station')!
 const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz)   // the walker faces (dx, dz)
+// ★ M448 s2 CHANGED THIS (the ruling changed, Alex 12-05 17:52): the stand-ins (world/nyx-clear.ts NYX_STAND_INS) stand with the
+// Station, so a town's drawn buildings = its cleared plan's (Rune Hold: the Station + 3 stand-ins; Ashfeld, Gale Haven: none)
+setNyxClear(true)
+const standing = new Map(meta.places.map((q, i) => [q.id, cachedPlan(R, i).buildings.length] as const))
+setNyxClear(null)
 
 const errs: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
@@ -59,11 +66,11 @@ try {
     await tp(q.x + 30, q.z + 30, yawTo(-1, -1), -0.12)
     const seen = await poll(async () => (await towns()).some(t => t.place === id), 30000)
     const t = (await towns()).find(x => x.place === id)
-    ok(seen && !!t && t.buildings === (id === 'rune-hold' ? 1 : 0), `${id}: ${t?.buildings ?? '?'} building(s) drawn (${id === 'rune-hold' ? 'the Station only' : 'none'})`)
+    ok(seen && !!t && t.buildings === standing.get(id) && (id === 'rune-hold' ? t.buildings === 4 : t.buildings === 0), `${id}: ${t?.buildings ?? '?'} building(s) drawn (${id === 'rune-hold' ? 'the Station + 3 stand-ins' : 'none'})`)
     await sleep(2500); await p.screenshot({ path: `${out}/a-${id}.jpg`, quality: 80 })
   }
   const all = await towns()
-  ok(all.every(t => t.buildings === (t.place === 'rune-hold' ? 1 : 0)) && all.find(t => t.place === 'rune-hold')?.station === true, `every town drawn: no building but the Station, its field stands (${JSON.stringify(all)})`)
+  ok(all.every(t => t.buildings === standing.get(t.place)) && all.find(t => t.place === 'rune-hold')?.station === true, `every town drawn: only the Station + the stand-ins, its field stands (${JSON.stringify(all)})`)
   // the overview: Rune Hold from 70 m up the road, looking down on the Station
   const sx = station.b.x, sz = station.b.z, ox = station.at.x - station.b.x, oz = station.at.z - station.b.z, ol = Math.hypot(ox, oz) || 1
   await tp(sx + (ox / ol) * 70, sz + (oz / ol) * 70, yawTo(-ox, -oz), -0.18); await sleep(3500)
