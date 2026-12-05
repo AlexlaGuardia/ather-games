@@ -51,6 +51,8 @@ export function useCasts(o: {
   flow?: () => number
   /** true where the host steps a Gate each walker frame (gateStep); a host that does not says so and spends nothing */
   gateHere?: () => boolean
+  /** M440: true where the host reels a grapple (Tidal Arms) off `grapple.req` on its walker frame; elsewhere a grapple is a plain bolt */
+  grappleHere?: () => boolean
 }) {
   const { manaRef } = o
   const birth = useBirth(), loadout = useLoadout()
@@ -61,6 +63,9 @@ export function useCasts(o: {
   const castQueue = useRef<CastSpec[]>([])
   const surge = useRef<{ until: number; mult: number }>({ until: 0, mult: 1 })
   const impulse = useRef<CastSpec | null>(null)
+  /** M440 TIDAL ARMS GRAPPLE (shared/grapple.ts): `req` = a bolt that caught no Hollow, waiting for the host's walker frame to latch;
+   *  `live` = the host is reeling (set by the host); `letGo` = a recast asked it to let go (the host clears it) */
+  const grapple = useRef<{ req: CastSpec | null; live: boolean; letGo: boolean }>({ req: null, live: false, letGo: false })
   const handsCastAt = useRef(-Infinity)
   /** GATE: the one standing spiral (shared/gate-open.ts), and the cast waiting for the host's next walker frame to strike it where the keeper stands */
   const gate = useRef<GateSpiral | null>(null)
@@ -87,6 +92,7 @@ export function useCasts(o: {
   const castSlot = useCallback((slot: CastSlot) => {
     const move = castSetRef.current[slot], cc = clocks.current[slot]
     if (gate.current && move && gate.current.moveId === move) { gate.current = null; hudSay(`${castForMove(move).label} · let go`, 'item'); return }   // a re-press lets a standing spiral go: free
+    if (move && grapple.current.live && castForMove(move).grapple) { grapple.current.letGo = true; return }   // M440: a recast lets the line go: free
     if (move && castForMove(move).archetype === 'gate' && !oRef.current.gateHere?.()) { hudSay(`${castForMove(move).label} · no door to strike here yet`, 'info'); return }   // nothing spent
     if (cc.move !== move) clocks.current[slot] = { move, clock: freshClock(castForMove(move)) }
     const v = press(slot, move, clocks.current[slot].clock, performance.now(), manaRef.current.cur)
@@ -107,7 +113,8 @@ export function useCasts(o: {
       return
     }
     if (sp.moveId === MEND_MOVE && dropMendOrbs(sp.heal, sp.label)) return   // M434: Mend drops its heal as orbs (mend-orbs-view.tsx) where that view is mounted
-    if (fight) { castQueue.current.push(sp); return }   // the Wilds' CombatLayer resolves it and says what it caught
+    if (fight) { castQueue.current.push(sp); return }   // (M440: a grapple bolt that catches no Hollow comes back through the host's onCast)
+    if (sp.grapple && oRef.current.grappleHere?.()) { grapple.current.req = sp; return }   // M440: no Hollows here: the line latches   // the Wilds' CombatLayer resolves it and says what it caught
     if (sp.archetype === 'restore') {
       const vt = oRef.current.vitalsRef?.current
       if (vt && vt.hp < vt.hpMax) { vt.hp = Math.min(vt.hpMax, vt.hp + sp.heal); flashAtAim(sp); hudSay(`${sp.label} · +${sp.heal}`, 'item') }
@@ -153,5 +160,5 @@ export function useCasts(o: {
     return () => { cancelAnimationFrame(raf); window.removeEventListener('keyup', up); window.removeEventListener('blur', stop) }
   }, [manaRef, paint, endChannel])
 
-  return { castSlot, channel, gate, gateStep, closeGate, castQueue, castHud, surge, impulse, handsCastAt, castSet: castSetRef }
+  return { castSlot, channel, gate, gateStep, closeGate, castQueue, castHud, surge, impulse, handsCastAt, castSet: castSetRef, grapple }
 }

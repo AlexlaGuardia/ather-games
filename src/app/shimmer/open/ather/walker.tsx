@@ -45,9 +45,12 @@ export interface WalkerProps {
   /** Void v2: while set, the page owns the body (a fall into a void, void-fall.ts): it moves lc in place of the walker's step,
    *  the zone's fallY is not read, and the camera and onTick follow as usual. */
   sink?: React.MutableRefObject<((lc: Loco, dt: number) => void) | null>
+  /** BETA M440 Tidal Arms grapple: called each frame with the jump key; true = it moved the body this frame (a reel: shared/grapple.ts)
+   *  in place of the walker's step, false = nothing reeling, the walker steps as usual */
+  reel?: React.MutableRefObject<((lc: Loco, dt: number, jump: boolean) => boolean) | null>
 }
 
-export function Walker({ world, ground, spawn, locked, fallY, onFall, onTick, frozen, focus, sink }: WalkerProps) {
+export function Walker({ world, ground, spawn, locked, fallY, onFall, onTick, frozen, focus, sink, reel }: WalkerProps) {
   const { camera, gl } = useThree()
   const born = () => createLoco(spawn.x, Math.max(ground(spawn.x, spawn.z), -1e3), spawn.z)
   const loco = useRef(born())
@@ -138,6 +141,7 @@ export function Walker({ world, ground, spawn, locked, fallY, onFall, onTick, fr
     }
     const sk = sink?.current
     if (sk) { sk(lc, dt); camera.position.set(lc.px, eyeY(lc), lc.pz); camera.rotation.set(pitch, yaw, 0, 'YXZ'); onTick(lc, yaw, dt); return }
+    if (reel?.current?.(lc, dt, k.has('Space'))) { camera.position.set(lc.px, eyeY(lc), lc.pz); camera.rotation.set(pitch, yaw, 0, 'YXZ'); setListener({ x: lc.px, y: eyeY(lc), z: lc.pz }, { x: fwd.x, y: 0, z: fwd.z }); onTick(lc, yaw, dt); return }   // M440
     // M232: a boop reached this keeper (shared/boop.ts): caught standing still = a small hop away, on the move = a tap
     const bp = takeBoop()
     if (bp) {

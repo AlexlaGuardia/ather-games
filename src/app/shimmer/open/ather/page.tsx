@@ -192,6 +192,9 @@ import { SEATS } from '../business/letters'
 import { useBirth } from '../birth-gate'
 import { CAST_KEY } from '../shared/casting'
 import { useCasts } from '../shared/use-casts'
+import { pickAnchor, startReel, stepReel, releaseReel, type Reel as GrappleReel } from '../shared/grapple'   // BETA M440: Tidal Arms reels the keeper
+import { GrappleLine, GRAPPLE_LINE } from '../shared/grapple-line'
+import { grappleOf, savedMoveFx } from '../shared/move-fx'
 import { type CastSpec } from '../../play3d/cast'
 import type { CastHit } from './combat-casts'
 import { useLoadout } from '../shared/loadout'
@@ -2057,7 +2060,47 @@ function AtherSliceGame() {
   // ── the keeper's hands (open/shared/open-hands.tsx): stepped from the walker's onTick, after the camera moved ─────────
   const zoneRef = useRef(zone.kind); zoneRef.current = zone.kind; zoneRef0.current = zone.kind
   // Q / X + mana refill + the cast chips: ONE shared hook (shared/use-casts.ts), the same on the continent
-  const { castSlot, gate: castGate, gateStep, closeGate, channel: castChannel, castQueue, castHud, surge, impulse, handsCastAt } = useCasts({ manaRef, vitalsRef, fightHere: () => zoneRef.current === 'wilds', flow: () => flowMult(buffsRef.current), gateHere: () => true })
+  const { castSlot, gate: castGate, gateStep, closeGate, channel: castChannel, castQueue, castHud, surge, impulse, handsCastAt, grapple } = useCasts({ manaRef, vitalsRef, fightHere: () => zoneRef.current === 'wilds', flow: () => flowMult(buffsRef.current), gateHere: () => true, grappleHere: () => true })
+  // BETA M440 TIDAL ARMS GRAPPLE (shared/grapple.ts): a bolt that caught no Hollow latches the first solid thing on the aim within
+  // reach and the Walker hands the body to the reel (its `reel` slot) until it arrives, is blocked, times out or is let go
+  const reelRun = useRef<GrappleReel | null>(null), reelLog = useRef({ casts: 0, latched: 0, ends: [] as string[], lip: null as number | null, anchor: null as null | { x: number; y: number; z: number; face: boolean } })
+  const grappleReelRef = useRef<((lc: Loco, dt: number, jump: boolean) => boolean) | null>(null)
+  grappleReelRef.current = (lc, dt, jump) => {
+    const G = grapple.current, W = world
+    if (G.req) {
+      const sp = G.req; G.req = null; reelLog.current.casts++
+      const cam = camRef.current
+      if (cam && W && !frozen.current) {
+        const tune = grappleOf(savedMoveFx(`keeper:${sp.moveId}`)), d = cam.getWorldDirection(aimDirV)
+        const a = pickAnchor(cam.position, d, tune.reach, W), r = a ? startReel({ x: lc.px, y: lc.py, z: lc.pz }, a, tune, jump) : null
+        if (a) reelLog.current.anchor = { x: a.x, y: a.y, z: a.z, face: a.face }
+        if (r) { reelRun.current = r; G.live = true; reelLog.current.latched++; GRAPPLE_LINE.colour = savedMoveFx(`keeper:${sp.moveId}`)?.fx.color?.[0] ?? '#7fd4ff' }
+        else if (!a) hudSay(`${sp.label} · nothing caught`, 'item')
+      }
+    }
+    const r = reelRun.current
+    if (!r || !W) { G.live = false; G.letGo = false; GRAPPLE_LINE.on = false; return false }
+    const end = G.letGo ? 'cancel' : stepReel(r, lc, dt, W, jump)
+    if (end) {
+      reelLog.current.lip = releaseReel(r, lc, end); reelLog.current.ends.push(end)
+      reelRun.current = null; G.live = false; G.letGo = false; GRAPPLE_LINE.on = false
+    } else {
+      const A = r.anchor, ox = A.x - lc.px, oz = A.z - lc.pz, ol = Math.hypot(ox, oz) || 1
+      GRAPPLE_LINE.on = true; GRAPPLE_LINE.to = { x: A.x, y: A.y, z: A.z }
+      GRAPPLE_LINE.from = { x: lc.px + (ox / ol) * 0.45, y: lc.py + 1.25, z: lc.pz + (oz / ol) * 0.45 }   // the casting hand, out in front of the chest
+    }
+    return true
+  }
+  useEffect(() => { reelRun.current = null; grapple.current.live = false; grapple.current.req = null; GRAPPLE_LINE.on = false }, [epoch, grapple])   // any arrival drops the line
+  const grappleWorld = useRef(world); grappleWorld.current = world
+  useEffect(() => { (window as unknown as { __grapple?: unknown }).__grapple = {   // M440 harness handle (m440-grapple-check): READ only
+    log: () => ({ ...reelLog.current, ends: [...reelLog.current.ends], live: !!reelRun.current }),
+    // what the line would latch from the eye along (yaw, pitch), at the saved reach (nothing is cast)
+    probe: (yaw: number, pitch: number) => { const cam = camRef.current, W = grappleWorld.current; if (!cam || !W) return null
+      const d = { x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) }
+      const a = pickAnchor(cam.position, d, grappleOf(savedMoveFx('keeper:tidal-arms')).reach, W)
+      return a && { x: a.x, y: a.y, z: a.z, face: a.face, lip: a.lip, dist: Math.hypot(a.x - cam.position.x, a.y - cam.position.y, a.z - cam.position.z) } },
+    feet: () => ({ x: poseRef.current.x, y: feetY.current, z: poseRef.current.z }) } }, [])
   // M80: hold F charges the keeper's own skin, anywhere on foot; the combat layer draws it in the Wilds, this hook elsewhere
   useSkinCharge({ mana: manaRef, skin: skinRef, active: () => !frozen.current, vitals: vitalsRef, drawn: () => zoneRef.current !== 'wilds' })
   gateStepRef.current = gateStep
@@ -2071,8 +2114,9 @@ function AtherSliceGame() {
   const onCast = useCallback((sp: CastSpec, hit: CastHit | null) => {
     if (!hit) return
     const n = hit.hit
+    if (sp.grapple && !n) { grapple.current.req = sp; return }   // M440: no Hollow caught: the line latches what the aim meets (the reel says its own)
     hudSay(sp.archetype === 'restore' ? `${sp.label} · +${sp.heal}` : sp.archetype === 'infusion' ? `${sp.label} · the gun hits harder` : sp.archetype === 'field' || sp.archetype === 'terrain' ? `${sp.label} · set down` : n ? `${sp.label} · ${n} held` : `${sp.label} · nothing caught`, 'item')
-  }, [])
+  }, [grapple])
   const [given, setGiven] = useState(false)
   useEffect(() => setGiven(gemsGiven()), [])
   const errandStage = fsOn || tg.on ? 'none' as const : stageOf(birth, inv, loadoutNow, given)   // M146: no errand, gems or glove before First Steps is done
@@ -2819,13 +2863,14 @@ function AtherSliceGame() {
         <QuestGuide zone={zone.kind === 'plot' ? 'ather' : zone.kind} ground={ground} water={zone.kind === 'wilds' ? rinWaterAt : undefined} />   {/* M67 s1b-2: the Glade's quest steps (the Moonwell wait, Greg) point here too */}
         {spiritFight && terrain && zone.kind === 'wilds' && fade === 0 && !visitNow && <WildsSpirits T={terrain} keeper={poseRef} />}   {/* M127 s1 */}
         <GateRings gate={castGate} />
+        <GrappleLine />   {/* M440 */}
         <BlobShadows ground={ground} />
         {world && (
           <Walker
             key={epoch} world={world} ground={ground} spawn={spawn} locked={locked} frozen={frozen} focus={talkFocus}
             fallY={zone.kind !== 'wilds' ? FALL_Y : -60}
             onFall={zone.kind === 'glade' ? gladeFall : goHome}
-            onTick={onTick} sink={sinkRef}
+            onTick={onTick} sink={sinkRef} reel={grappleReelRef}
           />
         )}
       </Canvas>

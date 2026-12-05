@@ -542,6 +542,9 @@ export interface LocoWorld {
    *  cardinal direction from the body to it; `top` = its top (the feet's highest rung); `over` = how far from the body's centre its
    *  far face is along (nx, nz). */
   ladderAt?(px: number, pz: number, feetY: number): { top: number; nx: number; nz: number; over: number } | null
+  /** BETA M440 (optional: a world without it latches nothing): is this POINT inside something solid (land, a box)? Tidal Arms' line
+   *  (shared/grapple.ts) marches the aim with it. */
+  pointSolid?(x: number, y: number, z: number): boolean
 }
 
 /** The voxel grid as a LocoWorld — the walker's original queries, unchanged. */

@@ -16,6 +16,7 @@ import { cleanShape, type MoveShape } from './move-shape-core'
 import { ALL_MOVES } from '../../engine/moves'
 import { stateAoe } from '../../engine/arena-moves'
 import { castForMove, openAreaRadius } from '../../play3d/cast'
+import { GRAPPLE_TUNE, GRAPPLE_REACH, GRAPPLE_PULL, GRAPPLE_LAUNCH, type GrappleTune } from './grapple'   // M440
 
 /** the status pill: untuned (nothing saved), tuned (saved), locked (Alex signed it off) */
 export const MOVE_STATUS = ['untuned', 'tuned', 'locked'] as const
@@ -71,7 +72,16 @@ export interface MoveFxEntry {
    *  runs these in place of cast.ts's dashDist / dashSpeed (benchCastSpec); absent = the code's. Only a keeper dash move keeps them. */
   dashDist?: number
   dashSpeed?: number
+  /** BETA M440 (Alex 12-05, Tidal Arms = a grappling hook): the line's reach (m), its pull speed (m/s) and the launch up at the end
+   *  (m/s). Only a grapple move carries them (cast.ts `grapple`); absent = the code's (shared/grapple.ts GRAPPLE). */
+  grappleReach?: number
+  grapplePull?: number
+  grappleLaunch?: number
 }
+/** M440: a keeper move whose bolt latches and reels its caster (cast.ts `grapple`: Tidal Arms) */
+export const isGrappleMove = (key: string): boolean => { const [side, id] = baseKeyOf(key).split(':'); return side === 'keeper' && !!castForMove(id ?? '').grapple }
+/** M440: the grapple's tune for a saved entry (null = none saved): each knob saved, else the code's */
+export const grappleOf = (e: MoveFxEntry | null): GrappleTune => ({ reach: e?.grappleReach ?? GRAPPLE_TUNE.reach, pull: e?.grapplePull ?? GRAPPLE_TUNE.pull, launch: e?.grappleLaunch ?? GRAPPLE_TUNE.launch })
 
 // ── M428 s2: WALL SHAPE (Disc / Line), a property of a location move ───────────────────────────────────────────────────────
 export const WALL_SHAPES = ['disc', 'line'] as const
@@ -267,6 +277,13 @@ export function cleanEntry(raw: unknown, key?: string): MoveFxEntry {
   const lh = snap(r.lineHeight, LINE_HEIGHT)
   if (lh !== undefined) out.lineHeight = lh
   if (r.lineSolid === true && (!key || baseKeyOf(key).startsWith('keeper:'))) out.lineSolid = true
+  // M440: the grapple's knobs, in bounds (to their step), on a grapple move only (or an unkeyed entry)
+  if (!key || isGrappleMove(key)) {
+    const gr = snap(r.grappleReach, GRAPPLE_REACH), gp = snap(r.grapplePull, GRAPPLE_PULL), gl = snap(r.grappleLaunch, GRAPPLE_LAUNCH)
+    if (gr !== undefined) out.grappleReach = gr
+    if (gp !== undefined) out.grapplePull = gp
+    if (gl !== undefined) out.grappleLaunch = gl
+  }
   // M441: a dash's distance / speed (in bounds, to their step), kept on a keeper move only
   if (!key || baseKeyOf(key).startsWith('keeper:')) {
     const dd = snap(r.dashDist, DASH_DIST), ds = snap(r.dashSpeed, DASH_SPEED)
@@ -291,6 +308,9 @@ export function copySettings(from: MoveFxEntry, into: MoveFxEntry, intoKey?: str
   if (f.lineWidth === undefined) delete out.lineWidth
   if (f.lineHeight === undefined) delete out.lineHeight
   if (!f.lineSolid) delete out.lineSolid
+  if (f.grappleReach === undefined) delete out.grappleReach
+  if (f.grapplePull === undefined) delete out.grapplePull
+  if (f.grappleLaunch === undefined) delete out.grappleLaunch
   if (f.dashDist === undefined) delete out.dashDist
   if (f.dashSpeed === undefined) delete out.dashSpeed
   return out

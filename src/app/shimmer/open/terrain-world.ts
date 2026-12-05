@@ -115,6 +115,7 @@ export function terrainWorld(shape: Shape): LocoWorld {
     bodyFree,
     floorAt,
     waterAt,
+    pointSolid: solidAt,   // M440: Tidal Arms' line latches the first solid point on the aim (shared/grapple.ts)
 
     tallFace(px, pz, feetY, dx, dz) {
       for (const d of FACE_SAMPLES) {
