@@ -97,13 +97,17 @@ try {
     // walk the keeper away a few metres: the wall (and its look) stays put
     const spot0 = r0.held ? { x: r0.held.x, z: r0.held.z } : null
     await p.evaluate(() => { const A = (window as any).__ather, st = A.state(); A.tp(st.px + 3, st.pz + 3) })
+    // the look runs on the WALL clock (the field on the combat clock, which lags on the EliteDesk's slow software-GL frame): read it 4 s in
+    const w0 = Date.now(); await sleep(4000 - (Date.now() - w0))
+    const h4 = await p.evaluate(() => { const H = (window as any).__moveFx?.held; return H ? { live: H.live, x: H.x, z: H.z, emits: H.emits } : null })
+    ok(!!h4 && !!spot0 && h4.live && h4.emits >= 2 && Math.hypot(h4.x - spot0.x, h4.z - spot0.z) < 0.01, `4b. 4 s on, the look still re-fires at the same spot though the keeper moved (${JSON.stringify(h4)})`)
     // t = 5 s on the combat clock: walk an outside Hollow into the wall
     const c0 = r0.clock
     await poll(async () => { await nudge(p); return p.evaluate((c: number) => (window as any).__ather.combat().clock - c >= 5, c0) }, 240000)
     const mid = await read()
     console.log(`   t=5: ${JSON.stringify({ f: mid.f, held: mid.held })}`)
     ok(!!mid.f && mid.f.left > 0, `5. still standing at t = 5 s (left ${mid.f?.left.toFixed(1)} s of ${SECS.toFixed(1)})`)
-    ok(!!mid.held && !!spot0 && mid.held.live && Math.hypot(mid.held.x - spot0.x, mid.held.z - spot0.z) < 0.01, '5. the look is still live, anchored (the keeper moved, it did not)')
+    ok(!!mid.held && !!spot0 && Math.hypot(mid.held.x - spot0.x, mid.held.z - spot0.z) < 0.01 && Math.abs(mid.held.secs - SECS) < 1.5, `5. the look is anchored at the cast spot and runs the wall's Duration (${mid.held?.secs} s)`)
     const pick = mid.f ? mid.hs.filter(h => h.d > mid.f!.r + 1.5 && !h.slowed).sort((a, b) => a.d - b.d) : []
     const walker = pick[0], stay = pick.length > 1 ? pick[pick.length - 1] : null
     ok(!!walker, `5. an unslowed Hollow outside to walk in (${pick.length} outside)`)
