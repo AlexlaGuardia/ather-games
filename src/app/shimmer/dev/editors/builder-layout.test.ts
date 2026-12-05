@@ -20,6 +20,7 @@ for (const t of ['raise', 'lower', 'flatten', 'smooth', 'water', 'dry', 'falls',
   ok(toolUsable(t, wilds) && toolUsable(t, nyx) && toolUsable(t, glade) && toolUsable(t, dash), `${t} works on every sculpt map`)
   ok(!toolUsable(t, green), `${t} is off on the Green (scenery only)`)
 }
+ok([wilds, nyx, glade, dash, green].every(m => toolUsable('build', m)), 'M447: Build is on every map (Roads or the Hotbar)')
 ok(toolUsable('spray', dash) && !toolUsable('spray', wilds) && !toolUsable('spray', nyx), 'the spray can is the Dash map only')
 
 ok(toolKey(0) === '1' && toolKey(8) === '9' && toolKey(9) === null && toolKey(11) === null, 'keys 1-9 = the first nine tools; Nodes/Settle/Spray have none')

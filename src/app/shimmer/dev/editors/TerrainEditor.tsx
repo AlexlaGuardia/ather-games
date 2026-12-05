@@ -19,6 +19,7 @@ import { bandColourAt, useBands, REGIONS_URL } from '../../open/ather/bands'   /
 import { loadNetwork, clearing, roadField, routeSettlementDraft } from '../../open/ather/network'
 import { makeVoids, type IndexLike } from '../../open/ather/wilds-voids'
 import { paintVoids, cellKey, cellOf, VCELL, type VoidEdits } from '../../open/ather/void-edits'
+import { levelRoad, lineLength, ROAD_DEFAULTS, ROAD_WIDTHS, ROAD_GRADES, ROAD_MIN_LEN } from '../../open/ather/road-level'   // M447 s1: the Build tool's Roads tab
 import { paintStroke, gpCell, gpKey, terrainOf, pathOf, GP_CELL, GP_TERRAIN, type GpMode, type GpTerrain, type GroundPaint } from '../../open/ather/ground-paint'   // M367 s1
 import { paintNodeZones, zoneCode, zoneOf, nzCell, nzKey, NZ_CELL, NZ_STEPS, FOREST_PER_CELL, CRYSTAL_PER_CELL, KIND_PER_CELL, NODE_KIND_ZONES, isKindZone, type NodeZoneType, type NodeKindZone } from '../../open/ather/node-zones'   // M86
 import type { Network } from '../../open/ather/network'
@@ -101,9 +102,9 @@ const DASH_WATER_HINT = `Click inside a dug hollow to fill it to the rim. On ope
 // M408 (Alex 12-03 "an elevated pond ... nothing in fly"): the Water brush on the other maps, said plainly (owner-only editor text, M367 ruling)
 const WATER_HINT = 'Pick, then click the rim to set the level (or your first click sets ground + 1 m). Brush inside a carved hollow: it fills wherever the level stands above the ground; higher ground stays dry. It shows in Fly and in the game. New pool starts a new level. A pond edge over lower water falls by itself.'
 const waterTag = (lv: number, h: number) => lv > h ? `water ${lv.toFixed(1)} m · ${(lv - h).toFixed(1)} m deep` : `water ${lv.toFixed(1)} m · dry here`
-type Tool = Brush | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray' | 'paint'
-const TOOLS: Tool[] = [...BRUSHES, 'water', 'dry', 'falls', 'void', 'zone', 'nodes', 'settle', 'spray', 'paint']   // M260 s1: 'spray' = the Dash course's can (dash map only)
-const TOOL_KEY: Record<Tool, string> = { raise: 'Raise', lower: 'Lower', flatten: 'Flatten', smooth: 'Smooth', water: 'Water', dry: 'Dry', falls: 'Falls', void: 'Void', zone: 'Zone', place: 'Place', nodes: 'Nodes', settle: 'Settlements', spray: 'Spray can', paint: 'Paint' }
+type Tool = Brush | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray' | 'paint' | 'build'
+const TOOLS: Tool[] = [...BRUSHES, 'water', 'dry', 'falls', 'void', 'zone', 'nodes', 'settle', 'spray', 'paint', 'build']   // M260 s1: 'spray' = the Dash course's can (dash map only)
+const TOOL_KEY: Record<Tool, string> = { raise: 'Raise', lower: 'Lower', flatten: 'Flatten', smooth: 'Smooth', water: 'Water', dry: 'Dry', falls: 'Falls', void: 'Void', zone: 'Zone', place: 'Place', nodes: 'Nodes', settle: 'Settlements', spray: 'Spray can', paint: 'Paint', build: 'Build' }
 // M84 s1: the building zones live beside the edits; a change marks this key dirty so autosave / Save send them
 const ZONES_KEY = 'zones/'
 // M104: the void brush's cells live in the same store under one key (not a tile name: '/' never passes TILE_NAME), so one undo
@@ -172,6 +173,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const [fallW, setFallW] = useState(1.5)
   const [nzType, setNzType] = useState<NodeZoneType | 'erase'>('none'), [nzStep, setNzStep] = useState(2)   // M86: the node-zone brush
   const [gpMode, setGpMode] = useState<GpMode>('terrain'), [gpType, setGpType] = useState<GpTerrain | 'erase'>('light'), [gpPath, setGpPath] = useState<'path' | 'erase'>('path'), [gpDensity, setGpDensity] = useState(0.6)   // M367 s1: the Paint brush
+  const [roadW, setRoadW] = useState(ROAD_DEFAULTS.width), [roadGrade, setRoadGrade] = useState(ROAD_DEFAULTS.maxGrade), [roadPaint, setRoadPaint] = useState(true)   // M447 s1: the Build tool's Roads tab
+  const road = useRef<[number, number][] | null>(null)   // M447 s1: the road being dragged (world coords)
   const [voidMode, setVoidMode] = useState<-1 | 1>(-1)   // M104: the void brush erases (-1, the crust holds) or paints (1)
   const line = useRef<[number, number][] | null>(null)   // the waterfall line being drawn (tile-local)
   const [radius, setRadius] = useState(dash ? 5 : 16)   // M260 s3: a 16 m brush paints a third of the 90 m Dash floor in one dab
@@ -260,7 +263,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const dashSwim = useMemo(() => { swimN.current++; return dash ? swimPools(dashCourse.course, (edits.current[DASH_LAYER_TILE] as Record<string, number> | undefined) ?? null, null) : null }, [dash, dashCourse.course, rev])   // eslint-disable-line react-hooks/exhaustive-deps
   const canvas = useRef<HTMLCanvasElement>(null)
   const paint = useRef<{ x: number; z: number; target?: number; timer: number } | null>(null)
-  const opts = useRef({ brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep, gpMode, gpType, gpPath, gpDensity }); opts.current = { brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep, gpMode, gpType, gpPath, gpDensity }
+  const opts = useRef({ brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep, gpMode, gpType, gpPath, gpDensity, roadW, roadGrade, roadPaint }); opts.current = { brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep, gpMode, gpType, gpPath, gpDensity, roadW, roadGrade, roadPaint }
   const tileRef = useRef(tile); tileRef.current = tile
   // M83 overview: the Wilds' tiles nobody has opened yet are drawn from their raw exported heights (the .bin the parse reads,
   // fetched once, shared with the browser cache), with the void field's carve; an opened tile draws from its parsed base
@@ -513,6 +516,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     ctx.lineCap = 'round'
     for (const q of sheets) { ctx.strokeStyle = q.auto ? 'rgba(255,255,255,0.95)' : 'rgba(255,250,210,0.95)'; ctx.lineWidth = q.auto ? 1 : 1.5; ctx.beginPath(); ctx.moveTo(...P(q.ax, q.az)); ctx.lineTo(...P(q.bx, q.bz)); ctx.stroke() }
     for (const L of lines) { ctx.fillStyle = 'rgba(255,240,170,0.9)'; for (const p of L.pts) { const [a, b] = P(p[0], p[1]); ctx.fillRect(a - 0.5, b - 0.5, 1, 1) } }
+    const rl = road.current; if (rl && rl.length > 1) { ctx.strokeStyle = 'rgba(255,170,60,0.95)'; ctx.lineWidth = Math.max(1.5, opts.current.roadW / cell); ctx.beginPath(); ctx.moveTo(...P(rl[0][0] - B.ox, rl[0][1] - B.oz)); for (const p of rl.slice(1)) ctx.lineTo(...P(p[0] - B.ox, p[1] - B.oz)); ctx.stroke() }   // M447 s1
     const cur = line.current; if (cur && cur.length > 1) { ctx.strokeStyle = 'rgba(255,220,120,1)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...P(cur[0][0], cur[0][1])); for (const p of cur.slice(1)) ctx.lineTo(...P(p[0], p[1])); ctx.stroke() }
   }, [showEdits, glade])
   useEffect(() => { if (ready) draw() }, [ready, rev, draw])
@@ -550,7 +554,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       // M367 s3: sweep from the last dab to this one (a fast drag = one continuous stroke, not a dotted line of dabs)
       const a = gpLast.current ?? { x, z }; gpLast.current = { x, z }
       markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: paintStroke(edits.current[GPAINT_KEY], a.x, a.z, x, z, o.radius, o.gpMode, gpCodeOf(o.gpMode, o.gpType, o.gpPath), o.gpDensity) }))
-    } else if (o.brush !== 'falls' && o.brush !== 'zone' && o.brush !== 'place' && o.brush !== 'settle' && o.brush !== 'spray') {
+    } else if (o.brush !== 'falls' && o.brush !== 'zone' && o.brush !== 'place' && o.brush !== 'settle' && o.brush !== 'spray' && o.brush !== 'build') {
       const d = applyBrush(heightAt, brushTiles(), edits.current, { kind: o.brush, x, z, r: o.radius, s: o.strength, target })
       markDirty(mergeEdits(edits.current, d))
     }
@@ -589,6 +593,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     if (opts.current.brush === 'place') return   // M153: Place mode's clicks are its own (place-mode.tsx)
     if (opts.current.brush === 'spray') { if (dash) dashCourse.begin(p.x, p.z); return }   // M260 s1: the spray can (dash-spray.tsx)
     if (opts.current.picking) { setLevel(Math.round(heightAt(p.x, p.z) * 10) / 10); setPicking(false); return }
+    if (opts.current.brush === 'build') { if (green) setStatus('Roads: the Green is scenery only'); else road.current = [[p.x, p.z]]; return }   // M447 s1: drag a road
     if (opts.current.brush === 'falls') { const b = bases.current.get(tileRef.current)!; line.current = [[p.x - b.ox, p.z - b.oz]]; return }
     if (opts.current.brush === 'zone') { zoneDrag.current = { ax: p.x, az: p.z, bx: p.x, bz: p.z }; setZoneBox(null); return }   // M84 s1: drag a rectangle
     // M260 s5 (Alex 11-29 "bits of water"): a Water click inside a dug hollow fills the whole hollow, flat, to its rim (one undo step);
@@ -623,17 +628,37 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     if (dashCourse.move(p.x, p.z)) return   // M260 s1
     if (paint.current) { paint.current.x = p.x; paint.current.z = p.z }
     const zd = zoneDrag.current; if (zd) { zd.bx = p.x; zd.bz = p.z; setZoneBox(normRect(zd.ax, zd.az, zd.bx, zd.bz)) }
+    const rl = road.current; if (rl) { const l = rl[rl.length - 1]; if (Math.hypot(p.x - l[0], p.z - l[1]) >= 2) { rl.push([p.x, p.z]); redraw() } }   // M447 s1
     if (line.current && B) { const q: [number, number] = [p.x - B.ox, p.z - B.oz], l = line.current[line.current.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) >= 3) { line.current.push(q); redraw() } }
   }
   const commitLine = (pts: [number, number][], w: number, name = tileRef.current) => {
     const k = fkey(name), add = addFall(edits.current[k], pts, w); if (!Object.keys(add).length) return false
     hist.current.begin(edits.current, [k]); markDirty(mergeEdits(edits.current, { [k]: add })); hist.current.commit(); setRev(r => r + 1); return true
   }
+  // M447 s1: a dragged road levels the ground under it (road-level.ts) and, on a comic-ground map, lays the path paint along it: one undo step
+  const commitRoad = (pts: [number, number][]) => {
+    const o = opts.current, len = lineLength(pts)
+    if (pts.length < 2 || len < ROAD_MIN_LEN) { setStatus(`Roads: drag a line (at least ${ROAD_MIN_LEN} m)`); redraw(); return }
+    const d = levelRoad(heightAt, brushTiles(), edits.current, pts, { width: o.roadW, maxGrade: o.roadGrade })
+    let gp: GroundPaint | null = null
+    if (canPaint && o.roadPaint) {
+      const w: GroundPaint = { ...((edits.current[GPAINT_KEY] as GroundPaint | undefined) ?? {}) }; gp = {}
+      for (let i = 1; i < pts.length; i++) { const dd = paintStroke(w, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], o.roadW / 2, 'path', 1, 1); for (const [k, v] of Object.entries(dd)) { gp[k] = v; if (v) w[k] = v; else delete w[k] } }
+      if (!Object.keys(gp).length) gp = null
+    }
+    const nV = Object.values(d).reduce((a, m) => a + Object.keys(m).length, 0)
+    if (!nV && !gp) { setStatus(`Road ${Math.round(len)} m: the ground there is already level`); redraw(); return }
+    hist.current.begin(edits.current, [...Object.keys(d), ...(gp ? [GPAINT_KEY] : [])])
+    const ch = mergeEdits(edits.current, d); if (gp) ch.push(...mergeEdits(edits.current, { [GPAINT_KEY]: gp }))
+    hist.current.commit(); markDirty(ch)
+    setStatus(`Road ${Math.round(len)} m: ${nV} ground points levelled${gp ? ', path painted' : ''} (Ctrl+Z undoes it)`); setRev(r => r + 1)
+  }
   const endStroke = () => {
     if (dashCourse.end()) return   // M260 s1
     const zd = zoneDrag.current
     if (zd) { zoneDrag.current = null; setZoneBox(null); endZoneDrag(zd); return }
     if (line.current) { const pts = line.current; line.current = null; if (!commitLine(pts, opts.current.fallW)) redraw(); return }
+    if (road.current) { const pts = road.current; road.current = null; commitRoad(pts); return }   // M447 s1
     const q = paint.current; if (!q) return; clearInterval(q.timer); paint.current = null; hist.current.commit(); setRev(r => r + 1) }
 
   // ── M84 s1: zones. A drag makes one (flattened to the ground under the first click, blended out ZONE_BLEND_M); a click selects
@@ -812,6 +837,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       heightAt: (lx: number, lz: number) => { const b = B(); return b ? heightAt(b.ox + lx, b.oz + lz) : NaN },
       /** the open tile's centre in world coords (M83 s3: the check maps tile-local to the continent's world xz) */
       origin: () => { const b = B(); return b ? { x: b.ox, z: b.oz } : null },
+      size: () => { const b = B(); return b ? { x: b.meta.sizeX, z: b.meta.sizeZ } : null },   // M447 s1: the check maps a screen drag to tile-local metres
       stroke: (kind: Brush, lx: number, lz: number, r: number, s: number, n = 1) => {
         const b = B(); if (!b) return false
         const x = b.ox + lx, z = b.oz + lz, target = kind === 'flatten' ? heightAt(x, z) : undefined
@@ -914,7 +940,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   return (
     <div className="flex gap-1 p-1 h-screen min-h-[560px] text-white/85" data-testid="builder-layout">{/* M324: tool rail | the view | properties */}
       <div className="w-16 shrink-0 flex flex-col gap-1 overflow-y-auto" data-testid="tool-rail">
-        {toolList.map((b, i) => <button key={b} className={`${btn} ${brush === b ? on : off} disabled:opacity-35 !px-0.5 !py-1.5 flex flex-col items-center leading-tight`} disabled={!toolUsable(b, mk)} title={toolTitle(b, i, mk)} onClick={() => setBrush(b)} data-testid={`brush-${b}`}><span className="text-[10px] text-white/45">{i + 1}</span> <span className="text-[9px]">{b === 'settle' ? 'Settle' : TOOL_KEY[b]}</span></button>)}
+        {toolList.map((b, i) => <button key={b} className={`${btn} ${brush === b || (b === 'build' && brush === 'place') ? on : off} disabled:opacity-35 !px-0.5 !py-1.5 flex flex-col items-center leading-tight`} disabled={!toolUsable(b, mk)} title={toolTitle(b, i, mk)} onClick={() => setBrush(b)} data-testid={`brush-${b}`}><span className="text-[10px] text-white/45">{i + 1}</span> <span className="text-[9px]">{b === 'settle' ? 'Settle' : TOOL_KEY[b]}</span></button>)}
       </div>
       <div className="relative flex-1 min-w-0 min-h-0" data-testid="builder-view">
       {view === 'fly' && !B && <div className="absolute inset-0 grid place-items-center rounded bg-black/40 text-xs font-mono text-white/40">loading…</div>}
@@ -1046,6 +1072,21 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
               <span className="text-[11px] text-white/35 self-center">V toggles</span>
             </div>
             <div className="text-[11px] text-white/45">{voidMode === -1 ? 'erase: the crust holds there, Settle ground you can walk (a cooled neck). Green = erased.' : 'paint: the crust is gone, a void like the generated ones (never on a path, a settlement or the Glade). Red = painted.'} The ground updates when you let go. Publish refuses if a zone would be cut off from Moonwell.</div>
+          </div>}
+          {(brush === 'build' || brush === 'place') && <div className="flex flex-col gap-1 mt-2" data-testid="build-panel">{/* M447 s1: the Build tool (plain owner-only labels, for @lark) */}
+            <div className="flex gap-1">
+              <button className={`${btn} ${brush === 'build' ? on : off}`} onClick={() => setBrush('build')} data-testid="build-tab-roads">Roads</button>
+              <button className={`${btn} ${brush === 'place' ? on : off} disabled:opacity-35`} disabled={!canPlace} onClick={() => { setView('fly'); setBrush('place') }} data-testid="build-tab-hotbar" title={canPlace ? 'the hotbar: 1-9 picks a slot, E fills it, right-click places' : 'no scenery on this map yet'}>Hotbar</button>
+            </div>
+            {brush === 'build' ? (green ? <div className="text-[11px] text-white/45">Roads: the Green is scenery only. Use the Hotbar.</div> : <>
+              <div className="text-[11px] text-white/55">Road width</div>
+              <div className="flex flex-wrap gap-1" data-testid="road-widths">{ROAD_WIDTHS.map(w => <button key={w} className={`${btn} ${roadW === w ? on : off}`} onClick={() => setRoadW(w)} data-testid={`road-w-${w}`}>{w} m</button>)}</div>
+              <div className="text-[11px] text-white/55">Steepest climb</div>
+              <div className="flex flex-wrap gap-1" data-testid="road-grades">{ROAD_GRADES.map(g => <button key={g} className={`${btn} ${roadGrade === g ? on : off}`} onClick={() => setRoadGrade(g)} data-testid={`road-g-${Math.round(g * 100)}`}>{Math.round(g * 100)}%</button>)}</div>
+              {canPaint && <label className="flex items-center gap-2 text-[11px] text-white/55"><input type="checkbox" checked={roadPaint} onChange={e => setRoadPaint(e.target.checked)} data-testid="road-paint" /> Paint the path on it</label>}
+              <div className="text-[11px] text-white/45">Drag along where the road goes. When you let go the ground levels under it: flat across, climbing no steeper than the setting, with soft banks either side. Ctrl+Z undoes a whole road. Draft only until you Publish.</div>
+            </>) : !canPlace ? <div className="text-[11px] text-white/45">No scenery on this map yet.</div>
+            : <div className="text-[11px] text-white/45">Hotbar: 1-9 picks a slot, E opens the pieces (click one to fill the slot), right-click places, left picks up, wheel size, R turn, G snap. Ctrl+Z undoes. Slots stay on this device.</div>}
           </div>}
           {brush === 'paint' && canPaint && <div className="flex flex-col gap-1 mt-2" data-testid="paint-panel">
             <div className="flex gap-1">
