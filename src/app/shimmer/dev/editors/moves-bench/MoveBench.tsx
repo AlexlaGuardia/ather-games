@@ -18,7 +18,7 @@ import { FX_PARAMS, FX_PRESETS, FX_CAP, parsePreset, type FxPreset } from '../..
 import { baseKeyOf, cleanEntry, copySettings, defaultEntry, moveArea, puffLineOf, shapeRadius, MOVE_SHARED, MOVE_STATUS, variantKeyFor, type MoveFxEntry, type MoveStatus,
   AREA_SECS, MOVE_TARGETING, areaSecsOf, atFor, clipLength, codeAreaSecs, isPlacedKeeper, previewSchedule, targetingFor, targetingOf, type MoveTargeting,
   WALL_SHAPES, LINE_LEN, LINE_WIDTH, codeWallShape, lineOf, lineLenOf, lineWidthOf, wallShapeOf, type WallShape,
-  LINE_HEIGHT, lineHeightOf, solidLineOf, DASH_DIST, DASH_SPEED, isDashKeeper, dashOf, BOLT_SPEED, isBoltKeeper, boltSpeedOf, benchTravel, STICK_SECS, STICK_DPS, BREAK_SECS, isStickKeeper, stickOf } from '../../../open/shared/move-fx'
+  LINE_HEIGHT, lineHeightOf, solidLineOf, DASH_DIST, DASH_SPEED, isDashKeeper, dashOf, BOLT_SPEED, isBoltKeeper, boltSpeedOf, benchTravel, STICK_SECS, STICK_DPS, BREAK_SECS, isStickKeeper, stickOf, VOLLEY_N, VOLLEY_SPREAD, VOLLEY_TURN, isVolleyKeeper, volleyOf } from '../../../open/shared/move-fx'
 import { GRAPPLE_REACH, GRAPPLE_PULL, GRAPPLE_LAUNCH } from '../../../open/shared/grapple'   // M440
 import { grappleOf, isGrappleMove } from '../../../open/shared/move-fx'
 import { bubbleOf, isBubbleMove } from '../../../open/shared/move-fx'   // M451
@@ -374,6 +374,29 @@ function BoltKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveFxEntr
     </div>
   )
 }
+/** BETA M453 (Flame Barrage, "a burning flock"): a VOLLEY move's Bolts, its Fan (degrees edge to edge) and each bolt's homing Turn
+ *  (degrees a second). Saved on the move (volleyN, volleySpread, volleyTurn); the game runs them (benchCastSpec, open/ather/volley.ts). */
+function VolleyKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveFxEntry; set: (d: MoveFxEntry) => void }) {
+  const v = volleyOf(moveKey, draft), own = volleyOf(moveKey, null)
+  const lab: React.CSSProperties = { fontSize: 11, color: '#e8b04a', display: 'flex', gap: 6, alignItems: 'center' }
+  const val: React.CSSProperties = { color: '#ddd6ea', fontVariantNumeric: 'tabular-nums', minWidth: 40 }
+  return (
+    <div data-volley-knobs style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+      <label style={lab}>Bolts
+        <input data-knob="volleyN" type="range" min={VOLLEY_N.min} max={VOLLEY_N.max} step={VOLLEY_N.step} value={v.n} onChange={e => set({ ...draft, volleyN: Number(e.target.value) })} />
+        <b style={val}>{v.n}</b></label>
+      <label style={lab}>Fan
+        <input data-knob="volleySpread" type="range" min={VOLLEY_SPREAD.min} max={VOLLEY_SPREAD.max} step={VOLLEY_SPREAD.step} value={v.spread} onChange={e => set({ ...draft, volleySpread: Number(e.target.value) })} />
+        <b style={val}>{v.spread}°</b></label>
+      <label style={lab}>Turn
+        <input data-knob="volleyTurn" type="range" min={VOLLEY_TURN.min} max={VOLLEY_TURN.max} step={VOLLEY_TURN.step} value={v.turn} onChange={e => set({ ...draft, volleyTurn: Number(e.target.value) })} />
+        <b style={val}>{v.turn}°/s</b></label>
+      {(draft.volleyN !== undefined || draft.volleySpread !== undefined || draft.volleyTurn !== undefined) && <button data-act="volley-reset" style={{ ...chip, padding: '1px 6px', fontSize: 10 }}
+        onClick={() => { const n = { ...draft }; delete n.volleyN; delete n.volleySpread; delete n.volleyTurn; set(n) }}>reset</button>}
+      <span style={{ fontSize: 10, color: '#8d86a0' }}>move&apos;s own: {own.n} bolts, {own.spread}° fan, {own.turn}°/s turn · the game uses these</span>
+    </div>
+  )
+}
 /** BETA M449 (Alex 12-05, Meltbore = the defence breaker): a STICKING move's Stick time on a body, its Burn (damage a second while stuck)
  *  and the Bore time that breaks a SOLID wall it sticks to. Saved on the move (stickSecs, stickDps, breakSecs); the game runs them
  *  (benchCastSpec `stick`, combat-casts stepSticks). Unsaved = the code's (STICK_CODE). */
@@ -475,6 +498,7 @@ function MoveSetup({ moveKey, draft, set, targeting, secs, tag }: { moveKey: str
       {isDashKeeper(moveKey) && <DashKnobs moveKey={moveKey} draft={draft} set={set} />}
       {isBoltKeeper(moveKey) && <BoltKnobs moveKey={moveKey} draft={draft} set={set} />}
       {isStickKeeper(moveKey) && <StickKnobs draft={draft} set={set} />}
+      {isVolleyKeeper(moveKey) && <VolleyKnobs moveKey={moveKey} draft={draft} set={set} />}
       <span data-setup-note data-game-reads={live ? 1 : 0} style={{ fontSize: 10, color: '#8d86a0', flex: '1 1 220px' }}>
         {TARGET_HINT[targeting]} · move&apos;s own: {TARGET_LABEL[own]}{placed ? ` · game default ${code} s` : ''}
         {targeting === 'projectile' ? '' : live ? ' · the game uses this duration' : ' · preview only: the game does not place this move'}</span>

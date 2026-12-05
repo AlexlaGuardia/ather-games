@@ -91,6 +91,12 @@ export interface MoveFxEntry {
   stickSecs?: number
   stickDps?: number
   breakSecs?: number
+  /** BETA M453 (Flame Barrage, "a burning flock"): a VOLLEY move's bolt count, its fan (degrees edge to edge) and each bolt's homing
+   *  turn rate (degrees a second). The game runs these (benchCastSpec volleyN / volleySpread / volleyTurn); absent = cast.ts volley +
+   *  open/ather/volley.ts VOLLEY_CODE. */
+  volleyN?: number
+  volleySpread?: number
+  volleyTurn?: number
 }
 /** M451: a keeper move that throws a bubble (cast.ts `bubble`: Threshold) */
 export const isBubbleMove = (key: string): boolean => { const [side, id] = baseKeyOf(key).split(':'); return side === 'keeper' && !!castForMove(id ?? '').bubble }
@@ -151,6 +157,22 @@ export const BOLT_SPEED = { min: 4, max: 160, step: 1 } as const
 export function isBoltKeeper(key: string): boolean {
   const [side, id] = baseKeyOf(key).split(':')
   return side === 'keeper' && (castForMove(id ?? '').archetype === 'projectile' || STICK_MOVES.has(id ?? ''))
+}
+/** M453: a volley's knob bounds (the Move Workbench sliders): bolts, fan (deg edge to edge), homing turn (deg/s) */
+export const VOLLEY_N = { min: 1, max: 12, step: 1 } as const
+export const VOLLEY_SPREAD = { min: 0, max: 160, step: 1 } as const
+export const VOLLEY_TURN = { min: 0, max: 720, step: 5 } as const
+/** M453: the volley's fan / turn / cone when nothing is saved (deg edge to edge, deg/s, deg either side of a bolt's line); open/ather/volley.ts reads them */
+export const VOLLEY_CODE = { spread: 50, turn: 150, cone: 60 } as const
+/** M453: the volley a saved entry flies: each knob saved, else the code's (count = cast.ts volley) */
+export function volleyOf(key: string, e: MoveFxEntry | null): { n: number; spread: number; turn: number } {
+  const id = baseKeyOf(key).split(':')[1] ?? ''
+  return { n: e?.volleyN ?? castForMove(id).volley, spread: e?.volleySpread ?? VOLLEY_CODE.spread, turn: e?.volleyTurn ?? VOLLEY_CODE.turn }
+}
+/** M453: is this key a keeper VOLLEY move (cast.ts volley > 1: Flame Barrage)? Only those carry the volley knobs. */
+export function isVolleyKeeper(key: string): boolean {
+  const [side, id] = baseKeyOf(key).split(':')
+  return side === 'keeper' && castForMove(id ?? '').volley > 1
 }
 /** M442: the speed a saved entry's bolt flies at: its saved Speed, else the move's own projSpeed (M449: a sticking move's STICK_CODE.speed) */
 export function boltSpeedOf(key: string, e: MoveFxEntry | null): number {
@@ -265,13 +287,18 @@ export const clipLength = (t: MoveTargeting, e: MoveFxEntry, secs: number): numb
  *  absent = a disc. runCast lays the line across the caster's aim. */
 /** M435: a SOLID line (any placed keeper cast saved as a location Line with Solid on: Stonewall) comes back `wallSolid` = { len, w, h }:
  *  runCast stands it as solid cover for the saved Duration in place of the cast's own effect. */
-export function benchCastSpec<S extends { moveId: string; areaSecs: number }>(spec: S, saved: (k: string) => MoveFxEntry | null = savedMoveFx): S & { boltSpeed?: number; lasting?: boolean; wallLine?: { len: number; w: number }; wallSolid?: { len: number; w: number; h: number }; stick?: { secs: number; dps: number; breakSecs: number } } {
+export function benchCastSpec<S extends { moveId: string; areaSecs: number }>(spec: S, saved: (k: string) => MoveFxEntry | null = savedMoveFx): S & { boltSpeed?: number; lasting?: boolean; wallLine?: { len: number; w: number }; wallSolid?: { len: number; w: number; h: number }; stick?: { secs: number; dps: number; breakSecs: number }; volleyN?: number; volleySpread?: number; volleyTurn?: number } {
   const key = `keeper:${spec.moveId}`, e = spec.moveId ? saved(key) : null
   // M449: Meltbore in the open world is a STICKING bolt (combat-casts stepBolts / stepSticks): a projectile at its Speed, its reach the
   // code's, no impact damage of its own (the burn is the damage), with the saved stick / burn / bore
   if (isStickKeeper(key)) return { ...spec, archetype: 'projectile', projSpeed: STICK_CODE.speed, projLife: STICK_CODE.reach / STICK_CODE.speed, damage: 0, chain: 0, shove: 0,
     ...(e?.boltSpeed !== undefined ? { boltSpeed: e.boltSpeed } : {}), stick: stickOf(e) }
   // M441: a keeper DASH (Pressure Lance) runs its Workbench-saved distance / speed
+  if (e && isVolleyKeeper(key)) {   // M453: a volley flies its saved count / fan / turn (and Speed); each knob absent = the code's
+    const v = { ...(e.boltSpeed !== undefined ? { boltSpeed: e.boltSpeed } : {}), ...(e.volleyN !== undefined ? { volleyN: e.volleyN } : {}),
+      ...(e.volleySpread !== undefined ? { volleySpread: e.volleySpread } : {}), ...(e.volleyTurn !== undefined ? { volleyTurn: e.volleyTurn } : {}) }
+    return { ...spec, ...v }
+  }
   if (e && e.boltSpeed !== undefined && isBoltKeeper(key)) return { ...spec, boltSpeed: e.boltSpeed }   // M442: a keeper bolt flies at its saved Speed
   if (e && isDashKeeper(key) && (e.dashDist !== undefined || e.dashSpeed !== undefined)) { const d = dashOf(key, e); return { ...spec, dashDist: d.dist, dashSpeed: d.speed } }
   if (isBubbleMove(key)) { const b = bubbleOf(key, e); return { ...spec, areaSecs: b.secs, fieldHp: b.hp, castRange: b.range } }   // M451: the bubble's saved time / strength / reach
@@ -366,6 +393,13 @@ export function cleanEntry(raw: unknown, key?: string): MoveFxEntry {
     if (d !== undefined) out.stickDps = d
     if (b !== undefined) out.breakSecs = b
   }
+  // M453: a volley's count / fan / turn (in bounds, to their step), on a volley move only (or an unkeyed entry)
+  if (!key || isVolleyKeeper(key)) {
+    const vn = snap(r.volleyN, VOLLEY_N), vs = snap(r.volleySpread, VOLLEY_SPREAD), vt = snap(r.volleyTurn, VOLLEY_TURN)
+    if (vn !== undefined) out.volleyN = vn
+    if (vs !== undefined) out.volleySpread = vs
+    if (vt !== undefined) out.volleyTurn = vt
+  }
   // M451: the bubble's time / strength / reach (in bounds, to their step), on a bubble move only (or an unkeyed entry)
   if (!key || isBubbleMove(key)) {
     const bs = snap(r.bubbleSecs, BUBBLE_SECS), bh = snap(r.bubbleHp, BUBBLE_HP), br = snap(r.bubbleRange, BUBBLE_RANGE)
@@ -409,6 +443,9 @@ export function copySettings(from: MoveFxEntry, into: MoveFxEntry, intoKey?: str
   if (f.stickSecs === undefined) delete out.stickSecs
   if (f.stickDps === undefined) delete out.stickDps
   if (f.breakSecs === undefined) delete out.breakSecs
+  if (f.volleyN === undefined) delete out.volleyN
+  if (f.volleySpread === undefined) delete out.volleySpread
+  if (f.volleyTurn === undefined) delete out.volleyTurn
   return out
 }
 export function cleanMoves(raw: unknown): Record<string, MoveFxEntry> {

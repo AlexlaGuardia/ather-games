@@ -43,6 +43,7 @@ import { inWallLine, lineAngleAcross } from '../shared/wall-line'   // M428 s2: 
 import { segmentHit } from './obstacles'
 import { slabOfField, inSlab, SLAB_SINK } from '../shared/solid-wall'   // M449: Meltbore bores a SOLID wall (Stonewall), nothing else
 import type { BlowSrc } from '../shared/mana-skin-rule'
+import { launchVolley, steerBolt, volleyTune, type HomingBolt } from './volley'   // M453: Flame Barrage's flock
 import { HEAD_Y, BODY_Y, fxOn, dropGrey, groundEntry, hurtKeeper, type Combat, type CombatField, type CombatPiece, type Hollow, type HollowFx, type Terrain } from './combat'
 
 type V3 = { x: number; y: number; z: number }
@@ -110,6 +111,7 @@ export function stepBolts(c: Combat, T: Terrain, dt: number): { spec: CastSpec; 
   if (!bs?.length) return []
   const out: { spec: CastSpec; hit: CastHit; bolt: CastBolt; struck: number[] }[] = []
   for (const b of bs) {
+    if ((b as HomingBolt).home) steerBolt(c, b as HomingBolt, dt)   // M453: a volley bolt curves toward its own target first
     const step = Math.min(b.speed * dt, b.reach - b.went)
     const ax = b.x, ay = b.y, az = b.z
     let bx = ax + b.dir.x * step, by = ay + b.dir.y * step, bz = az + b.dir.z * step
@@ -315,6 +317,12 @@ export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec 
       return { kind: 'self', x: eye.x, y: eye.y - 1.5, z: eye.z, r: 1, hit: 0 }
     }
     case 'projectile': {   // M442: it LEAVES now and strikes on arrival (stepBolts)
+      // M453: a VOLLEY (Flame Barrage, spec.volley 6) looses a fan of homing bolts (volley.ts), each hunting its own Hollow within chainRange
+      const vt = volleyTune(spec as CastSpec & { volleyN?: number; volleySpread?: number; volleyTurn?: number })
+      if (vt.count > 1) {
+        const fl = launchVolley(c, eye, dir, vt, spec.chainRange > 0 ? spec.chainRange : boltReach(spec), d => launchBolt(c, eye, d, spec))
+        return { kind: 'bolt', x: eye.x, y: eye.y, z: eye.z, r: 0.6, hit: 0, launched: fl[0].id }
+      }
       const b = launchBolt(c, eye, dir, spec)
       return { kind: 'bolt', x: eye.x, y: eye.y, z: eye.z, r: 0.6, hit: 0, launched: b.id }
     }

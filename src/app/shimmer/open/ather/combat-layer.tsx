@@ -7,7 +7,8 @@ import { frameStats } from '../shared/keeper-look'
 import { getLook } from '../shared/look-store'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { savedMoveFx } from '../shared/move-fx'   // M407 s4: a held field's dome = the move's saved shape
+import { savedMoveFx, benchCastSpec } from '../shared/move-fx'   // M407 s4: a held field's dome = the move's saved shape
+import { castForMove } from '../../play3d/cast'   // M453 check hook (__fight.castNow)
 import { shapeLayerFor } from '../shared/move-shape'
 import { segmentHit } from './obstacles'   // M435 check hook
 import { setSolidWalls, noteKeeperAt, slabOfField, solidWalls, SLAB_SINK, type Slab } from '../shared/solid-wall'   // M435: a SOLID line wall stands as cover
@@ -874,6 +875,9 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       // M407 s3 check hook (scripts/m407-grey-arena-check.mts): what `dmg` costs this Hollow through the live hit path (applyNetHit: vulnerable x1.3)
       sticks: () => ({ live: (c.current.sticks ?? []).map(s => ({ id: s.id, on: s.on, born: s.born, until: s.until, dps: s.dps, paid: +s.paid.toFixed(2), x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2) })), log: [...ST.log], sent: ST.sent, heard: ST.heard, clock: c.current.clock ?? 0 }),   // M449 check hook: READ only
       bolts: () => ({ launched: BL.launched, live: (c.current.bolts ?? []).map(b => ({ id: b.id, move: b.moveId, born: b.born, speed: b.speed, reach: b.reach, went: +b.went.toFixed(2), x: +b.x.toFixed(2), y: +b.y.toFixed(2), z: +b.z.toFixed(2) })), log: [...BL.log], clock: c.current.clock ?? 0 }),   // M442 check hook: READ only
+      // M453 check hook (scripts/m453-flame-barrage-check.mts): automation only, cast `moveId` down the aim now, through the same path a
+      // worn cast takes into this fight (benchCastSpec -> runCast). No mana, no cooldown: the check needs a SHELVED move (Flame Barrage).
+      castNow: (moveId: string) => { if (!navigator.webdriver || !casts || castForMove(moveId).archetype === 'unbuilt') return false; casts.current.push(benchCastSpec(castForMove(moveId))); return true },
       boltSpeed: (v: number) => { if (navigator.webdriver) BL.speed = v },   // M442 check hook: automation only, the next bolts fly at v m/s (0 = their own)
       shift: (id: number, x: number, z: number) => { if (!navigator.webdriver) return false; const h = c.current.hollows.find(o => o.id === id); if (!h) return false; h.x = x; h.z = z; h.y = T.heightAt(x, z); if (BL.held.has(id)) BL.held.set(id, { x, z, up: BL.held.get(id)!.up }); return true },   // M442 check hook: automation only, a Hollow steps out of a bolt's path
       // M442 s2 check hooks, automation only: `hold` roots a ?hollowtest Hollow where it stands (it no longer walks at the keeper: each frame
