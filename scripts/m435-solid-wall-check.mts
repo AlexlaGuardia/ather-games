@@ -168,9 +168,16 @@ async function game() {
     // 6. A walks north into it: stops at its face
     let minAcross = Infinity
     if (wa && p0) {
-      const tW = Date.now()
+      // the desk's software GL runs a few frames a second (the walker and the wall's clock both step per frame): walk until she is at the
+      // face (or the wall is gone), then keep pushing a few seconds more; every reading taken while the wall still stands
+      const tW = Date.now(); let reached = -1
       await a.keyboard.down('KeyW')
-      while (Date.now() - tW < 5000) { const q = await pos(a); if (q) minAcross = Math.min(minAcross, q.z - wa.z); await sleep(150) }
+      while (Date.now() - tW < 120000) {
+        const [q, w] = [await pos(a), await wallOn(a, false)]; if (!w) break
+        if (q) minAcross = Math.min(minAcross, q.z - wa.z)
+        if (reached < 0 && minAcross < 1.6) reached = Date.now()
+        if (reached > 0 && Date.now() - reached > 6000) break
+        await sleep(150) }
       await a.keyboard.up('KeyW')
       const q = await pos(a)
       console.log(`   A walked from z ${p0.z.toFixed(2)} to ${q?.z.toFixed(2)} (wall z ${wa.z.toFixed(2)}); closest ${minAcross.toFixed(2)} m from its centre line`)
@@ -192,7 +199,7 @@ async function game() {
       `8. B: the same solid wall (from ${WB?.from}, h ${WB?.solid}, slabs ${WB?.slabs})`)
     if (WB) { const t = await cut(b, [WB.x, WB.y + 1.2, WB.z + 6], [WB.x, WB.y + 1.2, WB.z - 6]); ok(t !== null, `8. B: a shot line across it is cut on B too (t ${t})`) }
     // 9. gone after 8 s on both, and the cut clears
-    ok(await poll(async () => { await nudge(a); await nudge(b); return !(await wallOn(a, false)) && !(await wallOn(b, true)) }, 60000, 300), '9. gone on both after its Duration')
+    ok(await poll(async () => { await nudge(a); await nudge(b); return !(await wallOn(a, false)) && !(await wallOn(b, true)) }, 300000, 300), '9. gone on both after its Duration')
     if (wa) { const eye = await F(a, 'eye') as { x: number; y: number; z: number }
       ok((await cut(a, [eye.x, wa.y + 1.2, eye.z], [wa.x, wa.y + 1.2, wa.z - 6])) === null && (await a.evaluate(() => ((window as any).__solidWalls?.() ?? []).length)) === 0, '9. and nothing blocks after') }
     ok(errs.length === 0, `10. page errors: ${errs.length} ${errs.join(' | ')}`)
