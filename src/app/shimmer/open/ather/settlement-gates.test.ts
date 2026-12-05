@@ -2,8 +2,9 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import type { Network } from './network'
-import { allGates, brightsteadGate, gateArrival, isCleared, withCleared, champTowerSite, BRIGHTSTEAD_AT, BRIGHTSTEAD_RING, BRIGHTSTEAD_CROSS, CHAMP_TOWER_SIZE, GATE_R, GATE_OUT } from './settlement-gates'
+import { allGates, brightsteadGate, gateArrival, isCleared, withCleared, champTowerSite, BRIGHTSTEAD_AT, BRIGHTSTEAD_TOWER_AT, BRIGHTSTEAD_RING, BRIGHTSTEAD_CROSS, CHAMP_TOWER_SIZE, GATE_R, GATE_OUT } from './settlement-gates'
 import { GP_CELL, pathOf } from './ground-paint'
+import { WAKE_R } from './nodes'
 import { parseCleared } from './settlement-gates-save'
 
 let pass = 0
@@ -40,7 +41,18 @@ ok(sq === sqN, `the plaza is a big painted square: all of 30 m round it painted 
 const ts = champTowerSite(); let tw = 0, twN = 0
 for (let dz = 0; dz <= CHAMP_TOWER_SIZE; dz += 4) for (let dx = 0; dx <= CHAMP_TOWER_SIZE; dx += 4) { twN++; if (painted(ts.x + dx, ts.z + dz)) tw++ }
 ok(tw / twN >= 0.95, `the act 5 tower's footprint stands on the painted square (${tw}/${twN})`)
-ok(near(ts.x + CHAMP_TOWER_SIZE / 2, BRIGHTSTEAD_AT.x) && near(ts.z + CHAMP_TOWER_SIZE / 2, BRIGHTSTEAD_AT.z), 'the tower is centred on the plaza')
+ok(near(ts.x + CHAMP_TOWER_SIZE / 2, BRIGHTSTEAD_TOWER_AT.x) && near(ts.z + CHAMP_TOWER_SIZE / 2, BRIGHTSTEAD_TOWER_AT.z), 'the tower is centred on its square')
+ok(dRing(BRIGHTSTEAD_TOWER_AT.x, BRIGHTSTEAD_TOWER_AT.z) < R.r - 200, 'the tower square is well inside the city')
+{ let tq = 0, tqN = 0
+  for (let dz = -30; dz <= 30; dz += 3) for (let dx = -30; dx <= 30; dx += 3) if (Math.hypot(dx, dz) <= 30) { tqN++; if (painted(BRIGHTSTEAD_TOWER_AT.x + dx, BRIGHTSTEAD_TOWER_AT.z + dz)) tq++ }
+  ok(tq === tqN, `the tower's site is a big painted square (${tq}/${tqN})`) }
+// no Wilds node within WAKE_R of the tower's footprint (a node there wakes its champion under the roof fight: the roof boss never rises,
+// the 12-05 m402 walk failure with the tower on the plaza, 26 m from first-wilds:0,2)
+{ const T = JSON.parse(readFileSync(join(process.cwd(), 'public/open/ather2/tiles.json'), 'utf8')) as { tiles: { tx: number; ty: number; nodes: { id: string; x: number; z: number }[] }[] }
+  const half = Math.hypot(CHAMP_TOWER_SIZE, CHAMP_TOWER_SIZE) / 2
+  let nn = Infinity, nid = ''
+  for (const t of T.tiles) for (const n of t.nodes) { const d = Math.hypot(n.x + t.tx * 1000 - BRIGHTSTEAD_TOWER_AT.x, n.z + t.ty * 1000 - BRIGHTSTEAD_TOWER_AT.z); if (d < nn) { nn = d; nid = n.id } }
+  ok(nn > half + WAKE_R + 10, `no Wilds node near the tower (nearest ${nid} ${nn.toFixed(0)} m; need > ${(half + WAKE_R + 10).toFixed(0)})`) }
 ok(b && painted(b.x, b.z), "the gate stands on Alex's painted road")
 // no network road runs through the tower's footprint (the walk check's own rule)
 let thru = 0

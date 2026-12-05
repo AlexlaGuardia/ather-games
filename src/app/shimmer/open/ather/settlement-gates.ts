@@ -19,7 +19,7 @@
 import type { Network, Settlement } from './network'
 
 /** M438 s1: Brightstead's middle on the v2 Wilds = the PLAZA of Alex's painted city (its biggest central square, where the two
- *  diagonal avenues cross). The map stop, the region label and the act 5 tower all stand here. */
+ *  diagonal avenues cross). The region label stands here; the act 5 tower on the next big square (BRIGHTSTEAD_TOWER_AT). */
 export const BRIGHTSTEAD_AT = { x: -425, z: -7 }
 /** M438 s1: the painted city's FOOTPRINT: the smallest ring round all its painted lots (measured off ather2 v0002 gpaint; the
  *  builder's Brightstead mark, settlement-gates.test re-measures it). Not centred on the plaza: the city runs further north-west. */
@@ -27,9 +27,13 @@ export const BRIGHTSTEAD_RING = { x: -655, z: -150, r: 1100 }
 /** the network's old 'brightstead' road hub (the five baked roads meet there; Alex's paint runs from it into the city) */
 export const BRIGHTSTEAD_CROSS = { x: 450, z: -950 }
 export const BRIGHTSTEAD_GATE_ID = 'brightstead'
-/** M438 s1: the act 5 tower's footprint (m, the page's CHAMP_SIZE) and its corner: the tower stands centred on the plaza square */
+/** M438 s1: the act 5 tower stands centred on the painted city's BIGGEST square (north of the plaza, on the north-west diagonal).
+ *  Not on the plaza: a Wilds node sits 26 m from the plaza (= nodes.ts WAKE_R), so a keeper on the roof would wake that node's
+ *  champion and the roof's own boss could never rise (solo: one champion at a time). This square is 99 m from any node. */
+export const BRIGHTSTEAD_TOWER_AT = { x: -512, z: -445 }
+/** the tower's footprint (m, the page's CHAMP_SIZE) and its corner */
 export const CHAMP_TOWER_SIZE = 52
-export const champTowerSite = (): { x: number; z: number } => ({ x: BRIGHTSTEAD_AT.x - CHAMP_TOWER_SIZE / 2, z: BRIGHTSTEAD_AT.z - CHAMP_TOWER_SIZE / 2 })
+export const champTowerSite = (): { x: number; z: number } => ({ x: BRIGHTSTEAD_TOWER_AT.x - CHAMP_TOWER_SIZE / 2, z: BRIGHTSTEAD_TOWER_AT.z - CHAMP_TOWER_SIZE / 2 })
 /** how far out from a settlement's middle its gate stands along its road (m): a settlement's pads ~25 m */
 export const GATE_R = 48
 /** the keeper is set down this far outside the gate, on the road, facing it */

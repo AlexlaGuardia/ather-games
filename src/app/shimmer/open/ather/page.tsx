@@ -229,7 +229,7 @@ import { aimPick, lookDir, type Pickable } from '../shared/aim-pick'
 import { MOGLIN_HEIGHT } from '../shared/moglin-model'
 import { useInfections } from './use-infection'   // M128 s1
 import { infectNodes, NO_NODES, infectedGround, championSpot } from './infection'
-import { allGates, gateArrival, withCleared, champTowerSite, BRIGHTSTEAD_AT, CHAMP_TOWER_SIZE } from './settlement-gates'   // BETA M399 s2: Greg's portal -> Brightstead's gate; s3: a settlement's gate opens when its Hollows are cleared
+import { allGates, gateArrival, withCleared, champTowerSite, BRIGHTSTEAD_TOWER_AT, CHAMP_TOWER_SIZE } from './settlement-gates'   // BETA M399 s2: Greg's portal -> Brightstead's gate; s3: a settlement's gate opens when its Hollows are cleared
 import { loadCleared, saveCleared } from './settlement-gates-save'   // BETA M399 s3
 import { GATE_REFUSED } from './settlement-gate-words'
 import { SettlementGateView } from './settlement-gate-view'
@@ -409,7 +409,7 @@ function towerSiteOf(ww: WildsWorld): { x: number; z: number } {
   return pickTowerSite(gx, gz, ww.heightAt, busy)
 }
 /** M396 s4 -> M438 s1 (Alex 12-05: his painted city IS Brightstead): the spine's act 5 tower site. v2: centred on the painted
- *  city's plaza square (settlement-gates champTowerSite); null until the tiles under it are loaded, so the tower never stands on
+ *  city's biggest square (settlement-gates champTowerSite); null until the tiles under it are loaded, so the tower never stands on
  *  half-streamed ground. The ?wilds1=1 fallback keeps the old site beside Greg (v1 has no Brightstead). */
 function champSiteOf(ww: WildsWorld, net: Network | null): { x: number; z: number } | null {
   if (!ather2FromUrl(location.search)) return towerSiteOf(ww)
@@ -1088,8 +1088,8 @@ function AtherSliceGame() {
     }
     if (d.kind === 'brightstead') {   // BETA M402 s5 (spine act 5 only): the map's Brightstead stop sets the keeper down at the tower's door
       if (!ww) { setToast('The Wilds are still loading.'); return }
-      // M396 s4: v2 = Brightstead's plaza (M438 s1: the painted city's, settlement-gates BRIGHTSTEAD_AT): stream ITS tile; ?wilds1=1 = beside Greg's stone as before
-      const v2 = ather2FromUrl(location.search), o = ww.offsetOf(GREG_WAYMARK.tile), gx = v2 ? BRIGHTSTEAD_AT.x : o.x + GREG_WAYMARK.x, gz = v2 ? BRIGHTSTEAD_AT.z : o.z + GREG_WAYMARK.z
+      // M396 s4: v2 = Brightstead's tower square (M438 s1: in the painted city, settlement-gates BRIGHTSTEAD_TOWER_AT): stream ITS tile; ?wilds1=1 = beside Greg's stone as before
+      const v2 = ather2FromUrl(location.search), o = ww.offsetOf(GREG_WAYMARK.tile), gx = v2 ? BRIGHTSTEAD_TOWER_AT.x : o.x + GREG_WAYMARK.x, gz = v2 ? BRIGHTSTEAD_TOWER_AT.z : o.z + GREG_WAYMARK.z
       const bt = v2 ? ww.at(tileOf(gx, gz).tx, tileOf(gx, gz).ty)?.name : GREG_WAYMARK.tile
       if (!bt) return
       streamIn(ww, gx, gz, bt).then(ok => {
