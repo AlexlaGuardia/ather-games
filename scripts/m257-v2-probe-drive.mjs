@@ -1,0 +1,78 @@
+// M257 v2 (magi-loan, 12-05): DRIVES the two real-GPU perf_probe windows (Windows Chrome on the EliteDesk, UHD 630) through the
+// same moments on the v2 Wilds and on ?wilds1=1, so /root/cortex/scripts/perf_probe.sh's CSV (Shift+Esc memory + GPU shared/dedicated
+// per profile) gets MARKS at each moment, and this prints the in-page numbers beside it (JS heap, renderer geometries/textures,
+// ground pieces built). Plain Node 22+ (global WebSocket), no deps: it runs on WINDOWS node (the debug ports bind Windows 127.0.0.1).
+//   perf_probe.sh start --windows 2 --url about:blank --tag m257v2
+//   ssh ajin@edesk "'/mnt/c/Program Files/nodejs/node.exe' 'C:\Users\user\serberus\perf-probe\m257-v2-probe-drive.mjs'"
+// Saves are stubbed (POSTs to save/garden/owner answered locally); both windows join one throwaway party (two distinct players);
+// each profile's prior party key is put back at the end.
+import { execFile } from 'node:child_process'
+const URL0 = process.env.M257_URL ?? 'https://ather.games/shimmer/open/ather?hour=14&waymark=greg'
+const IDLE = +(process.env.M257_IDLE ?? 90), SPEED = +(process.env.M257_SPEED ?? 15)
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+const CODE = 'MV' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X')
+const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true }
+const mark = t => new Promise(r => execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'C:\\Users\\user\\serberus\\perf-probe\\perf-probe.ps1', 'mark', t], () => r()))
+const log = (...a) => console.log(new Date().toTimeString().slice(0, 8), ...a)
+
+async function cdp(port) {
+  const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
+  const t = list.find(x => x.type === 'page')
+  const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j })
+  let id = 0; const wait = new Map()
+  ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id) } }
+  const send = (method, params = {}) => new Promise(r => { const i = ++id; wait.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
+  const ev = async (expr) => { const d = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); return d.result?.result?.value }
+  return { port, send, ev, close: () => ws.close() }
+}
+const SEED = (code) => `(() => { if (location.protocol !== 'https:') return
+  { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET' && /save|garden|owner/.test(String(u))) ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i) }
+  if (sessionStorage.getItem('m257v2')) return; sessionStorage.setItem('m257v2', '1')
+  localStorage.setItem('ather:m257:prevParty', localStorage.getItem('ather:mp:party') ?? '')
+  localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('ather:mp:party', ${JSON.stringify(code)})
+  localStorage.setItem('open.tutorial.v1', ${JSON.stringify(JSON.stringify(TUT))})
+  localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 })) })()`
+const SAMPLE = `(() => { const a = window.__ather?.state?.() ?? {}; const g = window.__glMemory?.() ?? {}; const m = performance.memory ?? {}
+  return { x: Math.round(a.px ?? NaN), z: Math.round(a.pz ?? NaN), heap: Math.round((m.usedJSHeapSize ?? 0) / 1048576), geo: g.geometries, tex: g.textures, prog: g.programs,
+    ground: window.__groundBuilt?.(), pend: window.__groundPending?.(), zone: window.__ather?.zone?.() } })()`
+const all = (ps, f) => Promise.all(ps.map(f))
+async function sample(ps, tag) { const s = await all(ps, p => p.ev(SAMPLE)); s.forEach((v, i) => log(`[${tag}] ${'AB'[i]}`, JSON.stringify(v))); return s }
+async function idle(ps, secs, tag) { const t0 = Date.now(); while (Date.now() - t0 < secs * 1000) { await sample(ps, tag); await sleep(15000) } }
+const tp = (p, x, z, dx = 0) => p.ev(`window.__ather.tp(${x + dx}, ${z + dx}, 0)`)
+
+async function loadAll(ps, q) {
+  await all(ps, p => p.send('Page.navigate', { url: URL0 + q }))
+  await sleep(5000)
+  for (let i = 0; i < 80; i++) { const ok = await all(ps, p => p.ev(`window.__ather?.zone?.() === 'wilds' && typeof window.__ather?.tp === 'function'`)); if (ok.every(Boolean)) break; await sleep(3000) }
+  for (let i = 0; i < 40; i++) { const pend = await all(ps, p => p.ev(`window.__groundPending?.() ?? 0`)); if (pend.every(n => !n)) break; await sleep(3000) }
+}
+async function moments(ps, label, net) {
+  const fd = net.paths.find(p => p.a === 'greg' && p.b === 'brightstead'), city = net.paths.find(p => p.a === 'brightstead' && p.b === 'city-arid')
+  const G = fd.pts[0], C = city.pts[city.pts.length - 1]
+  await all(ps, (p, i) => tp(p, G[0] + 20, G[1] - 20, i * 3)); await sleep(3000)
+  await mark(`${label} idle at Greg`); log(`== ${label} idle at Greg`); await idle(ps, IDLE, `${label} greg`)
+  await mark(`${label} walk path Greg->Brightstead`); log(`== ${label} walk`)
+  let last = 0
+  for (let k = 1; k < fd.pts.length; k++) {
+    const [ax, az] = fd.pts[k - 1], [bx, bz] = fd.pts[k], d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(d / (SPEED / 2)))
+    for (let s = 1; s <= n; s++) { const x = ax + (bx - ax) * s / n, z = az + (bz - az) * s / n; await all(ps, (p, i) => tp(p, x, z, i * 3)); await sleep(500) }
+    if (Date.now() - last > 15000) { await sample(ps, `${label} walk`); last = Date.now() }
+  }
+  await mark(`${label} at Brightstead`); await sample(ps, `${label} brightstead`)
+  await all(ps, (p, i) => tp(p, C[0] + 30, C[1] + 30, i * 3)); await sleep(3000)
+  await mark(`${label} near city-arid`); log(`== ${label} city`); await idle(ps, IDLE, `${label} city`)
+  await all(ps, (p, i) => tp(p, G[0] + 20, G[1] - 20, i * 3)); await sleep(3000)
+  await mark(`${label} back at Greg`); log(`== ${label} back`); await idle(ps, IDLE, `${label} back`)
+}
+
+const ps = [await cdp(9222), await cdp(9223).catch(() => null)].filter(Boolean)
+log(`windows ${ps.length}, party ${CODE}`)
+for (const p of ps) { await p.send('Page.enable'); await p.send('Runtime.enable'); await p.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__name = (f) => f;' + SEED(CODE) }) }
+await mark('v2 load'); await loadAll(ps, '')
+const net = await ps[0].ev(`fetch('/open/ather2/network-s1.json').then(r => r.json())`)
+await sample(ps, 'v2 loaded')
+await moments(ps, 'v2', net)
+await mark('v1 load (?wilds1=1)'); await loadAll(ps, '&wilds1=1'); await sample(ps, 'v1 loaded')
+await moments(ps, 'v1', net)
+await all(ps, p => p.ev(`(() => { const v = localStorage.getItem('ather:m257:prevParty'); if (v) localStorage.setItem('ather:mp:party', v); else localStorage.removeItem('ather:mp:party'); localStorage.removeItem('ather:m257:prevParty'); return true })()`))
+await mark('done'); log('DONE'); ps.forEach(p => p.close()); process.exit(0)
