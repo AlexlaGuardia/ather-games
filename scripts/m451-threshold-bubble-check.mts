@@ -98,7 +98,8 @@ try {
   ok(await poll(async () => (await worn(b))?.caster === idA && (await worn(a)) === null, 20000, 150), '6. the recast moved it: B wears it, A none')
   ok((await list(a)).length === 1, `6. one bubble of A's out (${(await list(a)).length})`)
   await sleep(1500); await a.screenshot({ path: `${out}/b-bubble-on-mate.png` })
-  // 7 Hush lasts its bench cloud
+  // 7 Hush lasts its bench cloud (B in front: a background tab's frames, so its fight clock, nearly stop: run 1 read 3.6 s of clock in 90 s)
+  await b.bringToFront(); await sleep(1500)
   await key(b, 'KeyQ')
   ok(await poll(async () => ((await b.evaluate(() => (window as any).__fight.hides())) as { moveId: string }[]).some(h => h.moveId === 'hush'), 15000, 150), '7. B laid a Hush cloud')
   const h0 = ((await b.evaluate(() => (window as any).__fight.hides())) as { moveId: string; left: number }[]).find(h => h.moveId === 'hush')!
@@ -107,6 +108,7 @@ try {
   let h1: { left: number } | undefined, gone = false
   await poll(async () => { h1 = ((await b.evaluate(() => (window as any).__fight.hides())) as { moveId: string; left: number }[]).find(h => h.moveId === 'hush'); if (!h1) { gone = true; return true } return h0.left - h1.left >= 6.5 }, 90000, 250)
   ok(!gone && !!h1 && h0.left - h1.left >= 6.5 && h1.left > 0, `7. still standing ${h1 ? (h0.left - h1.left).toFixed(1) : '?'} s on (past the old 6 s): left ${h1?.left}`)
+  await b.screenshot({ path: `${out}/c-hush-cloud.png` })
   ok(errs.length === 0, `9. page errors: ${errs.length} ${errs.join(' | ')}`)
 } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'ALL PASS'); process.exit(fails ? 1 : 0)
