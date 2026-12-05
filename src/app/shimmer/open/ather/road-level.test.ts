@@ -1,5 +1,5 @@
 // BETA M447 s1: the Build tool's road leveller. Run: npx tsx src/app/shimmer/open/ather/road-level.test.ts
-import { levelRoad, gradeProfile, resample, bankBand, ROAD_DEFAULTS } from './road-level'
+import { levelRoad, gradeProfile, smoothProfile, resample, bankBand, ROAD_DEFAULTS } from './road-level'
 import { mergeEdits, EditHistory, EDIT_MAX_DM, type Edits, type BrushTile } from './wilds-edits'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -64,14 +64,49 @@ const ROAD: [number, number][] = [[-80, 0], [-20, 4], [40, -4], [80, 0]]
   ok(moved.length === 0, `idempotent: a second pass moves ${moved.length} vertices by more than 1 dm (${Object.keys(d2.t ?? {}).length} touched by <=1 dm)`)
 }
 
-// ── a steep ramp: the road keeps to the grade, its ends follow the ground ──
+// ── M456 (Alex 12-05 "the road tool made stairs"): a road on a slope steeper than the setting FOLLOWS the slope's own grade and its
+// ends MEET the ground. (M447 s1 held the road to the setting, which left its ends metres above / below the ground: every road
+// dragged up a hill ended in a wall, and a hill climbed in several drags came out as stairs.) Rewritten from the M447 assert
+// "on a 30% ramp the road climbs at <= 10%" — that number WAS the stair.
+const alongMax = (W: ReturnType<typeof world>, x0: number, x1: number, z = 0) => { let m = 0; for (let x = x0 + 1; x <= x1; x++) m = Math.max(m, Math.abs(W.heightAt(x, z) - W.heightAt(x - 1, z))); return m }
 {
   const W = world((x) => 0.3 * x + 40)
   W.pass([[-60, 0], [60, 0]], { maxGrade: 0.1 })
-  const g = (W.heightAt(40, 0) - W.heightAt(-40, 0)) / 80
-  ok(g <= 0.1 + 0.01 && g > 0.05, `on a 30% ramp the road climbs at ${(g * 100).toFixed(1)}%`)
-  const mid = W.heightAt(0, 0)
-  ok(Math.abs(mid - 40) < 1, `it stays on the slope's line through the middle (${mid.toFixed(2)} vs 40)`)
+  ok(Math.abs(W.heightAt(-60, 0) - 22) < 0.3 && Math.abs(W.heightAt(60, 0) - 58) < 0.3, `on a 30% ramp the road's ends meet the ground (${W.heightAt(-60, 0).toFixed(2)} vs 22, ${W.heightAt(60, 0).toFixed(2)} vs 58)`)
+  const worst = alongMax(W, -90, 90)
+  ok(worst <= 0.3 + 0.05, `walking the road and past both ends: no step over the ramp's own grade (${worst.toFixed(3)} m per m)`)
+  ok(Math.abs(W.heightAt(0, 0) - 40) < 1, `it stays on the slope's line through the middle (${W.heightAt(0, 0).toFixed(2)} vs 40)`)
+}
+// ── a hill climbed in THREE drags (how Alex builds a road up a slope): the joins are seamless, no stairs ──
+{
+  const W = world((x) => 0.25 * x + 40 + 1.5 * Math.sin(x / 4))
+  W.pass([[-80, 0], [-30, 0]]); W.pass([[-30, 0], [20, 0]]); W.pass([[20, 0], [80, 0]])
+  const worst = alongMax(W, -80, 80)
+  ok(worst <= 0.25 + 0.1, `three drags up a 25% hill: the worst 1 m step along the road is ${worst.toFixed(3)} m (no stair at the joins)`)
+}
+// ── re-levelling a terraced road (what the old tool left): one pass along it smooths it ──
+{
+  const W = world((x) => 40 + 4 * Math.floor((x + 100) / 16))   // 4 m risers every 16 m = a 25% staircase
+  const raw = alongMax(W, -80, 80)
+  ok(raw >= 0.9, `fixture: the staircase steps ${raw.toFixed(2)} m in 1 m`)
+  W.pass([[-80, 0], [80, 0]])
+  const worst = alongMax(W, -76, 76)
+  ok(worst <= 0.25 + 0.1, `re-levelled: the worst 1 m step is ${worst.toFixed(3)} m (was ${raw.toFixed(2)})`)
+}
+// ── M456: the along-road smoothing rounds a kink, keeps the ends and a straight grade ──
+{
+  const s = Array.from({ length: 21 }, (_, i) => i), kink = s.map(v => Math.max(0, v - 10) * 0.3), p = smoothProfile(kink, s, 4)
+  ok(p[0] === kink[0] && p[20] === kink[20], 'smooth: the ends stay put')
+  const bend = (q: number[]) => Math.max(...q.slice(1, -1).map((v, i) => Math.abs(q[i + 2] - 2 * v + q[i])))
+  ok(bend(p) < bend(kink) / 2, `smooth: the kink's bend ${bend(kink).toFixed(3)} -> ${bend(p).toFixed(3)}`)
+  const line = s.map(v => 0.2 * v + 3), q = smoothProfile(line, s, 4)
+  ok(q.every((v, i) => Math.abs(v - line[i]) < 1e-9), 'smooth: a straight grade is left exactly as it is')
+}
+// ── the profile pins its ends to the ground ──
+{
+  const s = Array.from({ length: 41 }, (_, i) => i), g = s.map(v => 0.4 * v), p = gradeProfile(g, s, 0.1)
+  ok(Math.abs(p[0] - g[0]) < 1e-9 && Math.abs(p[40] - g[40]) < 1e-9, 'profile: a 40% line keeps both ends on the ground')
+  ok(p.every((v, i) => i === 0 || Math.abs(v - p[i - 1]) <= 0.4 + 1e-9), 'profile: no step steeper than the end-to-end grade')
 }
 
 // ── never past EDIT_MAX_DM ──

@@ -62,6 +62,19 @@ export function paintStroke(cur: GroundPaint | undefined, x0: number, z0: number
   return d
 }
 
+/** BETA M456 (Alex 12-05 "the grass is clashing with it"): is a painted PATH cell within `r` m of (x, z)? Generated flora (the
+ *  continent's tree scatter) asks this with a margin, so nothing grows on a painted road or right at its edge. */
+export const FLORA_PATH_MARGIN = 4   // m: no generated tree stands within this of a painted path cell
+export function pathNear(gp: GroundPaint | null | undefined, x: number, z: number, r: number): boolean {
+  if (!gp) return false
+  for (let j = gpCell(z - r); j <= gpCell(z + r); j++) for (let i = gpCell(x - r); i <= gpCell(x + r); i++) {
+    if (!pathOf(gp[gpKey(i, j)])) continue
+    const dx = Math.max(i * GP_CELL - x, 0, x - (i + 1) * GP_CELL), dz = Math.max(j * GP_CELL - z, 0, z - (j + 1) * GP_CELL)
+    if (dx * dx + dz * dz <= r * r) return true
+  }
+  return false
+}
+
 /** junk-proof read of a layer's `gpaint` */
 export function cleanGroundPaint(j: unknown): GroundPaint {
   const raw = (j as { gpaint?: unknown } | null)?.gpaint, out: GroundPaint = {}

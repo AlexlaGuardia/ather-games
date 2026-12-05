@@ -19,7 +19,8 @@ import { bandColourAt, useBands, REGIONS_URL } from '../../open/ather/bands'   /
 import { loadNetwork, clearing, roadField, routeSettlementDraft } from '../../open/ather/network'
 import { makeVoids, type IndexLike } from '../../open/ather/wilds-voids'
 import { paintVoids, cellKey, cellOf, VCELL, type VoidEdits } from '../../open/ather/void-edits'
-import { levelRoad, lineLength, ROAD_DEFAULTS, ROAD_WIDTHS, ROAD_GRADES, ROAD_MIN_LEN } from '../../open/ather/road-level'   // M447 s1: the Build tool's Roads tab
+import { levelRoad, lineLength, resample, ROAD_DEFAULTS, ROAD_WIDTHS, ROAD_GRADES, ROAD_MIN_LEN } from '../../open/ather/road-level'   // M447 s1: the Build tool's Roads tab
+import { traceRoad, RELEVEL_REACH } from '../../open/ather/road-relevel'   // M456: re-level a painted road (click it)
 import { paintStroke, gpCell, gpKey, terrainOf, pathOf, GP_CELL, GP_TERRAIN, type GpMode, type GpTerrain, type GroundPaint } from '../../open/ather/ground-paint'   // M367 s1
 import { paintNodeZones, zoneCode, zoneOf, nzCell, nzKey, NZ_CELL, NZ_STEPS, FOREST_PER_CELL, CRYSTAL_PER_CELL, KIND_PER_CELL, NODE_KIND_ZONES, isKindZone, type NodeZoneType, type NodeKindZone } from '../../open/ather/node-zones'   // M86
 import type { Network } from '../../open/ather/network'
@@ -179,6 +180,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const [nzType, setNzType] = useState<NodeZoneType | 'erase'>('none'), [nzStep, setNzStep] = useState(2)   // M86: the node-zone brush
   const [gpMode, setGpMode] = useState<GpMode>('terrain'), [gpType, setGpType] = useState<GpTerrain | 'erase'>('light'), [gpPath, setGpPath] = useState<'path' | 'erase'>('path'), [gpDensity, setGpDensity] = useState(0.6)   // M367 s1: the Paint brush
   const [roadW, setRoadW] = useState(ROAD_DEFAULTS.width), [roadGrade, setRoadGrade] = useState(ROAD_DEFAULTS.maxGrade), [roadPaint, setRoadPaint] = useState(true)   // M447 s1: the Build tool's Roads tab
+  const [roadRelevel, setRoadRelevel] = useState(false)   // M456: a click re-levels the painted road under it
   const road = useRef<[number, number][] | null>(null)   // M447 s1: the road being dragged (world coords)
   const [voidMode, setVoidMode] = useState<-1 | 1>(-1)   // M104: the void brush erases (-1, the crust holds) or paints (1)
   const line = useRef<[number, number][] | null>(null)   // the waterfall line being drawn (tile-local)
@@ -274,7 +276,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const dashSwim = useMemo(() => { swimN.current++; return dash ? swimPools(dashCourse.course, (edits.current[DASH_LAYER_TILE] as Record<string, number> | undefined) ?? null, null) : null }, [dash, dashCourse.course, rev])   // eslint-disable-line react-hooks/exhaustive-deps
   const canvas = useRef<HTMLCanvasElement>(null)
   const paint = useRef<{ x: number; z: number; target?: number; timer: number } | null>(null)
-  const opts = useRef({ brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep, gpMode, gpType, gpPath, gpDensity, roadW, roadGrade, roadPaint }); opts.current = { brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep, gpMode, gpType, gpPath, gpDensity, roadW, roadGrade, roadPaint }
+  const opts = useRef({ brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep, gpMode, gpType, gpPath, gpDensity, roadW, roadGrade, roadPaint, roadRelevel }); opts.current = { brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep, gpMode, gpType, gpPath, gpDensity, roadW, roadGrade, roadPaint, roadRelevel }
   const tileRef = useRef(tile); tileRef.current = tile
   // M83 overview: the Wilds' tiles nobody has opened yet are drawn from their raw exported heights (the .bin the parse reads,
   // fetched once, shared with the browser cache), with the void field's carve; an opened tile draws from its parsed base
@@ -606,7 +608,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     if (opts.current.brush === 'place') return   // M153: Place mode's clicks are its own (place-mode.tsx)
     if (opts.current.brush === 'spray') { if (dash) dashCourse.begin(p.x, p.z); return }   // M260 s1: the spray can (dash-spray.tsx)
     if (opts.current.picking) { setLevel(Math.round(heightAt(p.x, p.z) * 10) / 10); setPicking(false); return }
-    if (opts.current.brush === 'build') { if (green) setStatus('Roads: the Green is scenery only'); else road.current = [[p.x, p.z]]; return }   // M447 s1: drag a road
+    if (opts.current.brush === 'build') { if (green) setStatus('Roads: the Green is scenery only'); else if (opts.current.roadRelevel) relevelAt(p.x, p.z); else road.current = [[p.x, p.z]]; return }   // M447 s1: drag a road (M456: or re-level the painted one clicked)
     if (opts.current.brush === 'falls') { const b = bases.current.get(tileRef.current)!; line.current = [[p.x - b.ox, p.z - b.oz]]; return }
     if (opts.current.brush === 'zone') { zoneDrag.current = { ax: p.x, az: p.z, bx: p.x, bz: p.z }; setZoneBox(null); return }   // M84 s1: drag a rectangle
     // M260 s5 (Alex 11-29 "bits of water"): a Water click inside a dug hollow fills the whole hollow, flat, to its rim (one undo step);
@@ -665,6 +667,20 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     const ch = mergeEdits(edits.current, d); if (gp) ch.push(...mergeEdits(edits.current, { [GPAINT_KEY]: gp }))
     hist.current.commit(); markDirty(ch)
     setStatus(`Road ${Math.round(len)} m: ${nV} ground points levelled${gp ? ', path painted' : ''} (Ctrl+Z undoes it)`); setRev(r => r + 1)
+  }
+  // M456 (Alex 12-05 "the road tool made stairs"): re-level the PAINTED road through a click with the fixed leveller (road-relevel.ts
+  // traces its line off the path paint), into the draft only, one undo step. Returns the worst 1 m step along it before / after.
+  const relevelAt = (x: number, z: number) => {
+    const t = traceRoad(edits.current[GPAINT_KEY] as GroundPaint | undefined, x, z)
+    if (!t) { setStatus('Re-level: click on a painted road'); return null }
+    const S = resample(t.pts), step = () => { let m = 0; for (let i = 1; i < S.length; i++) m = Math.max(m, Math.abs(heightAt(S[i].x, S[i].z) - heightAt(S[i - 1].x, S[i - 1].z)) / Math.max(1e-6, S[i].s - S[i - 1].s)); return m }
+    const before = step(), d = levelRoad(heightAt, brushTiles(), edits.current, t.pts, { width: t.width, maxGrade: opts.current.roadGrade })
+    const nV = Object.values(d).reduce((a, m) => a + Object.keys(m).length, 0)
+    if (!nV) { setStatus(`Re-level: that road (${Math.round(t.length)} m) is already smooth`); return { length: t.length, width: t.width, moved: 0, before, after: before, pts: t.pts } }
+    hist.current.begin(edits.current, Object.keys(d)); const ch = mergeEdits(edits.current, d); hist.current.commit(); markDirty(ch)
+    const after = step()
+    setStatus(`Re-levelled ${Math.round(t.length)} m of road (${t.width} m wide): ${nV} ground points moved (Ctrl+Z undoes it)`); setRev(r => r + 1)
+    return { length: t.length, width: t.width, moved: nV, before, after, pts: t.pts }
   }
   const endStroke = () => {
     if (dashCourse.end()) return   // M260 s1
@@ -875,6 +891,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       /** what the game will draw on this tile: sheets (auto from ponds + lines) */
       sheets: () => { const b = B(); if (!b) return []; const nm = tileRef.current, E = edits.current[nm], H = Float32Array.from(b.h, (v, k) => v + (E?.[k] ?? 0) / 10), hAt = (x: number, z: number) => heightAt(b.ox + x, b.oz + z); return fallSheets(b.meta, H, hAt, ponds(b.meta, H, edits.current[wkey(nm)]).cells, fallLines(edits.current[fkey(nm)])).map(q => ({ auto: q.auto, top: q.top, bottom: q.bottom })) },
       undo, redo, save, dirty: () => [...dirtyRef.current],
+      /** M456: re-level the painted road through WORLD (x, z) (the Roads tab's click), into the draft; null = no road there */
+      relevel: (x: number, z: number) => relevelAt(x, z),
       /** M260 s1: the Dash course (dash map): the course, its line + checks, and the spray can at WORLD (x, z) points (one stroke) */
       dash: dash ? { course: () => dashCourse.ref.current, line: () => dashShape.line, checks: () => ({ tight: dashShape.tight, cam: dashShape.cam }), sections: () => dashShape.secs,
         spray: (pts: [number, number][]) => { if (!pts.length) return false; dashCourse.begin(pts[0][0], pts[0][1], 'spray'); for (const q of pts.slice(1)) dashCourse.move(q[0], q[1]); return dashCourse.end() } } : null,
@@ -1102,7 +1120,9 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
               <div className="text-[11px] text-white/55">Steepest climb</div>
               <div className="flex flex-wrap gap-1" data-testid="road-grades">{ROAD_GRADES.map(g => <button key={g} className={`${btn} ${roadGrade === g ? on : off}`} onClick={() => setRoadGrade(g)} data-testid={`road-g-${Math.round(g * 100)}`}>{Math.round(g * 100)}%</button>)}</div>
               {canPaint && <label className="flex items-center gap-2 text-[11px] text-white/55"><input type="checkbox" checked={roadPaint} onChange={e => setRoadPaint(e.target.checked)} data-testid="road-paint" /> Paint the path on it</label>}
-              <div className="text-[11px] text-white/45">Drag along where the road goes. When you let go the ground levels under it: flat across, climbing no steeper than the setting, with soft banks either side. Ctrl+Z undoes a whole road. Draft only until you Publish.</div>
+              <label className="flex items-center gap-2 text-[11px] text-white/55"><input type="checkbox" checked={roadRelevel} onChange={e => setRoadRelevel(e.target.checked)} data-testid="road-relevel" /> Re-level a painted road (click it)</label>
+              {roadRelevel && <div className="text-[11px] text-white/45" data-testid="road-relevel-help">Click on a painted road: it is levelled again along its own line, up to {RELEVEL_REACH} m each way from the click, a smooth climb with no steps. Ctrl+Z undoes it. Draft only until you Publish.</div>}
+              <div className="text-[11px] text-white/45">Drag along where the road goes. When you let go the ground levels under it: flat across, climbing no steeper than the setting (where the hill itself is steeper the road takes the hill's climb, so both ends meet the ground), with soft banks either side. Ctrl+Z undoes a whole road. Draft only until you Publish.</div>
             </>) : !canPlace ? <div className="text-[11px] text-white/45">No scenery on this map yet.</div>
             : <div className="text-[11px] text-white/45">Hotbar: 1-9 picks a slot, E opens the pieces (click one to fill the slot), right-click places, left picks up, wheel size, R turn, G snap. Ctrl+Z undoes. Slots stay on this device.</div>}
           </div>}

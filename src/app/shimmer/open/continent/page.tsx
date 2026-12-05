@@ -108,6 +108,7 @@ import { buildSpec, type Slot, type Tier } from '../courser-build'
 import { buildCavern, caveRoomAt, type Cavern } from '../cavern'
 import { CavernView } from '../cavern-view'
 import { GROUND, useGroundMaterial, cycleLook, LookChip, setGroundPaint } from '../ather/ground-look'
+import { pathNear, FLORA_PATH_MARGIN, type GroundPaint } from '../ather/ground-paint'   // M456
 import { GunRange, useGunHud, rangeHolds, rangeFov, rangeLookScale, rangeAds, rangeGun, AIM_CODE } from '../gun-range'
 import { OpenHands, type OpenHandsApi } from '../shared/open-hands'   // BETA M420: the Ather walker's hands, on the continent (spine)
 import { FpGun, type FpGunApi } from '../shared/fp-gun'
@@ -1494,7 +1495,11 @@ function ContinentRideGame() {
     setSpineSpot('yard', y ? { zone: 'continent', x: y.plot.frame.x, z: y.plot.frame.z } : null)
     return () => setSpineSpot('yard', null)
   }, [R])
-  const nyxKeepOut = useMemo(() => zoneKeepOut(zoneClearRects(nyxZones)), [nyxZones])   // M84 11-30: no tree on a published zone's ground
+  const [nyxPaint, setNyxPaint] = useState<GroundPaint | null>(null)   // M456: the published path paint (no tree on a painted road)
+  const nyxKeepOut = useMemo(() => {   // M84 11-30: no tree on a published zone's ground; M456: nor on (or right beside) a painted path
+    const zk = zoneKeepOut(zoneClearRects(nyxZones))
+    return nyxPaint ? (x: number, z: number) => pathNear(nyxPaint, x, z, FLORA_PATH_MARGIN) || !!zk?.(x, z) : zk
+  }, [nyxZones, nyxPaint])
   const openZoneShop = useCallback((id: string) => setDeed(`zone:${id}`), [])
   // M205 s1: a supplier zone with a kind opens its buy panel, titled with the zone's own tag name
   const [supplierName, setSupplierName] = useState('')
@@ -1989,7 +1994,7 @@ function ContinentRideGame() {
       const fits = fitBoreMouths(r)   // M448: the Passage's bore meets Alex's sculpted ground at both mouths (passage-fit.ts)
       ;(window as unknown as { __passageFit?: unknown }).__passageFit = fits
       if (spineFlagOn()) cutStationFor(r)   // M423 (Alex 12-04 "cut the hill"): the Station's terrace + course strip, into the grid before the first read
-      setGroundPaint(gpaint)   // M367 s2: the continent's comic-ground paint (comic ground only; a no-op otherwise)
+      setGroundPaint(gpaint); setNyxPaint(gpaint)   // M367 s2: the continent's comic-ground paint (comic ground only; a no-op otherwise); M456: the trees keep off its paths
       ;(window as unknown as { __nyxLayer?: number }).__nyxLayer = moved
       setNyxZones(zonesShown(zones)); setNyxProps(props)   // M448: no builder zone while Nyx's buildings are off (world/nyx-clear.ts)   // M330   // M84 s3b (M317 s2: the concert venue is one of them, published through the World Builder)
       // the rinning boat to Veradyn's isles joins the network's ferries (towns/veradyn.ts); the exported map stays as is

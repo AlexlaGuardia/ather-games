@@ -18,6 +18,7 @@ export const ROAD_WIDTHS = [2, 3, 4, 6, 8, 12] as const
 export const ROAD_GRADES = [0.05, 0.08, 0.1, 0.15, 0.2] as const
 export const ROAD_STEP = 1                     // m between centre samples
 export const ROAD_MIN_LEN = 2                  // a click without a drag is not a road
+export const ROAD_SMOOTH = 4                   // M456: m each side, the along-road smoothing
 
 type Pt = readonly [number, number]
 const clampDm = (v: number) => Math.max(-EDIT_MAX_DM, Math.min(EDIT_MAX_DM, Math.round(v)))
@@ -40,7 +41,11 @@ export function resample(pts: readonly Pt[], step = ROAD_STEP): { x: number; z: 
 
 export const lineLength = (pts: readonly Pt[]) => { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L }
 
-/** the grade-limited profile (see the header): samples with no ground (NaN) take their neighbours' line */
+/** the grade-limited profile (see the header): samples with no ground (NaN) take their neighbours' line.
+ *  ★ M456 (Alex 12-05 "the road tool made stairs"): BOTH ENDS STAY ON THE GROUND. The grade limit is max(G, the end-to-end grade):
+ *  a road dragged up a hill steeper than the setting climbs at the hill's own grade instead of ending in a wall, so a hill built in
+ *  several drags joins up with no step. The projection is then clamped into the two cones from the ends (|p - end| <= G' * distance),
+ *  which keeps it G'-Lipschitz and puts p[0] / p[n-1] exactly on the ground. */
 export function gradeProfile(g: readonly number[], s: readonly number[], G: number): number[] {
   const n = g.length, f = g.map(Number.isFinite)
   if (!f.some(Boolean)) return g.map(() => NaN)
@@ -51,10 +56,27 @@ export function gradeProfile(g: readonly number[], s: readonly number[], G: numb
     let b = i + 1; while (b < n && !f[b]) b++
     h[i] = a < 0 ? g[b] : b >= n ? g[a] : g[a] + (g[b] - g[a]) * (s[i] - s[a]) / (s[b] - s[a])
   }
+  const L = s[n - 1] - s[0], Ge = L > 0 ? Math.max(G, Math.abs(h[n - 1] - h[0]) / L) : G
   const lo = h.slice(), hi = h.slice()
-  for (let i = 1; i < n; i++) { const d = G * (s[i] - s[i - 1]); lo[i] = Math.min(lo[i], lo[i - 1] + d); hi[i] = Math.max(hi[i], hi[i - 1] - d) }
-  for (let i = n - 2; i >= 0; i--) { const d = G * (s[i + 1] - s[i]); lo[i] = Math.min(lo[i], lo[i + 1] + d); hi[i] = Math.max(hi[i], hi[i + 1] - d) }
-  return lo.map((v, i) => (v + hi[i]) / 2)
+  for (let i = 1; i < n; i++) { const d = Ge * (s[i] - s[i - 1]); lo[i] = Math.min(lo[i], lo[i - 1] + d); hi[i] = Math.max(hi[i], hi[i - 1] - d) }
+  for (let i = n - 2; i >= 0; i--) { const d = Ge * (s[i + 1] - s[i]); lo[i] = Math.min(lo[i], lo[i + 1] + d); hi[i] = Math.max(hi[i], hi[i + 1] - d) }
+  return lo.map((v, i) => {
+    const m = (v + hi[i]) / 2, a = Ge * (s[i] - s[0]), b = Ge * (s[n - 1] - s[i])
+    const cLo = Math.max(h[0] - a, h[n - 1] - b), cHi = Math.min(h[0] + a, h[n - 1] + b)
+    return Math.max(cLo, Math.min(cHi, m))
+  })
+}
+
+/** M456: a moving average along the road (half-window `half` m, shrunk near the ends so they and any straight grade stay put):
+ *  takes the kinks out of the projection so a re-levelled staircase reads as one smooth climb. */
+export function smoothProfile(p: readonly number[], s: readonly number[], half = ROAD_SMOOTH): number[] {
+  const n = p.length
+  return p.map((_, i) => {
+    const r = Math.min(half, s[i] - s[0], s[n - 1] - s[i]); if (r <= 0) return p[i]
+    let a = i, b = i; while (a > 0 && s[i] - s[a - 1] <= r + 1e-9) a--; while (b < n - 1 && s[b + 1] - s[i] <= r + 1e-9) b++
+    const k = Math.min(i - a, b - i); let t = 0; for (let j = i - k; j <= i + k; j++) t += p[j]
+    return t / (2 * k + 1)
+  })
 }
 
 /** the bank's clamp half-width at `e` m past the road's edge (0 at the edge, unbounded at the bank's rim) */
@@ -67,7 +89,7 @@ export function levelRoad(heightAt: (x: number, z: number) => number, tiles: rea
   const out: Record<string, TileEdits> = {}
   if (pts.length < 2 || lineLength(pts) < ROAD_MIN_LEN) return out
   const S = resample(pts), g = S.map(p => heightAt(p.x, p.z)), sArr = S.map(p => p.s)
-  const prof = gradeProfile(g, sArr, Math.max(0, maxGrade))
+  const prof = smoothProfile(gradeProfile(g, sArr, Math.max(0, maxGrade)), sArr)
   if (!prof.every(Number.isFinite)) return out
   const profAt = (s: number) => {   // linear in s
     let lo = 0, hi = sArr.length - 1
@@ -89,15 +111,20 @@ export function levelRoad(heightAt: (x: number, z: number) => number, tiles: rea
       const j0 = Math.max(0, Math.floor((Math.min(az, bz) - reach - t.oz + hz) / t.cell)), j1 = Math.min(t.nz - 1, Math.ceil((Math.max(az, bz) + reach - t.oz + hz) / t.cell))
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const x = t.ox - hx + i * t.cell, z = t.oz - hz + j * t.cell
-        const u = L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0
+        const ur = L2 > 0 ? ((x - ax) * dx + (z - az) * dz) / L2 : 0, u = Math.max(0, Math.min(1, ur))
         const d = Math.hypot(x - (ax + dx * u), z - (az + dz * u)); if (d >= reach) continue
         const k = j * t.nx + i, b = best.get(k)
-        if (!b || d < b.d) best.set(k, { d, s: segS[q - 1] + u * Math.sqrt(L2) })
+        // M456: past the first / last point the along-road position runs on (negative / past the end): that ground is left alone
+        const us = (q === 1 && ur < 0) || (q === pts.length - 1 && ur > 1) ? ur : u
+        if (!b || d < b.d) best.set(k, { d, s: segS[q - 1] + us * Math.sqrt(L2) })
       }
     }
     if (!best.size) continue
     const mine = cur[t.name] ?? {}
     for (const [k, { d, s }] of best) {
+      // M456: the profile's ends sit ON the ground, so the ground past them is already the road's continuation. (M447 s1 laid a flat
+      // cap there, which on a slope met the next drag with a wall: the stairs.)
+      if (s < -1e-6 || s > sArr[sArr.length - 1] + 1e-6) continue
       const i = k % t.nx, j = (k - i) / t.nx, x = t.ox - hx + i * t.cell, z = t.oz - hz + j * t.cell
       const h = heightAt(x, z); if (!Number.isFinite(h)) continue
       const tgt = profAt(s), band = bankBand(d - core, bank, bankSlope)
