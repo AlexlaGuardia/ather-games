@@ -61,6 +61,11 @@ for (const r of birthable) {
   chk(`${r.name}: a one-rune tactical exists`, oneRuneTactical(r.id).length > 0)
   chk(`${r.name}: a fresh keeper is born with it seated`, !!seated)
 }
+// M441 shelved Forked Bolt (Lightning's one-rune word); M443 gave the old save its stand-in on Q. The satchel kit
+// (resolveLoadout) must seat the SAME word, or the bar casts Static Burst while the satchel shows an empty slot.
+for (const k of Object.keys(store)) delete store[k]
+chk('★ a Lightning-born keeper with no pick is born holding the stand-in, Static Burst',
+  resolveLoadout(['lightning'], 'lightning', keeperBook(['lightning'])).slots[tIdx] === 'static-burst')
 
 console.log('\n── C. the Barrier ruling is in canon, once, and the build carries its name verbatim ──')
 const gaps = readFileSync(GAPS, 'utf8')

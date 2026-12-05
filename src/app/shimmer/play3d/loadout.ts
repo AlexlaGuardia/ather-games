@@ -16,6 +16,7 @@ import { keeperLetters } from './book'
 import type { SlotKind } from './cast'
 import type { Book } from './scroll-market'
 import { keeperKey } from '@/lib/keeper-local'
+import { standInTactical } from './birth-pick'
 
 export const LOADOUT_KEY = 'ather:shimmer:loadout'
 
@@ -204,8 +205,12 @@ export function resolveLoadout(owned: string[], birth: string | null, book: Book
         if (!vessel) return true
         return isBodyHeld(m, birth)
       })
-      if (pick) used.add(pick.id)
-      slots.push(pick?.id ?? null)
+      // M443: an old save whose own one-rune word went to the shelf (Lightning: Forked Bolt) is born holding its stand-in
+      // (Static Burst), the same word casting.ts birthTactical puts on Q, so the satchel and the bar never disagree.
+      const stand = !pick && kind === 'tactical' ? standInTactical(birth) : null
+      const id = pick?.id ?? (stand && !used.has(stand) ? stand : null)
+      if (id) used.add(id)
+      slots.push(id)
     })
     return { slots, why: slots.map((id) => (id ? null : 'no-move')) }
   }
