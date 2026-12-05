@@ -408,3 +408,4 @@
 - 12-05 06:39 Alex (spine act 1): course UNPLAYABLE. Location adjustments good. Controller left out on Nyx side: can't ADS or shoot, only run. Course needs an actual PATH: 3 spots to run to, shoot a few targets, a few MOBILE targets that loop back to the start. Game START: after char creation the player is dropped IN the course with Veyra beside them mid-conversation, explaining move + look; Morel tosses in "O" for the menu; then Veyra walks back in and waits behind the counter.
 - 12-05 07:57 Alex: MEND motes = health regen ORBS that stay in place ~5 s; everyone in the chord sees + uses them; an orb ignores players at full health
 - 12-05 08:24 Alex (Move Bench, more moves saved 01c7aa68): stuck on STONEWALL: Firewall worked since it isn't solid, but Stonewall needs a SHAPE option (or one large mote): basically instant cover
+- 12-05 09:31 Alex: walked the new Wilds map, cleaned up all the VOID LINES + sculpted them more open (bridges etc.)
