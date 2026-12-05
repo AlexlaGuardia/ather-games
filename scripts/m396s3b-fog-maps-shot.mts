@@ -2,12 +2,14 @@
 // PROD 1280x800, a fresh keeper whose walked-fog store (explored.ts 'ather.fog.v2') is seeded ALL walked, so the maps show the whole
 // v2 network. A LOOK for Alex, plus three asserts: F1 the seeded fog is the page's fog (fold map's walked share > 90%), F2 M opens the
 // fold map, F3 0 page errors. Run on the EliteDesk (it renders the Wilds).
+// M396 s4 (12-05): F4 the fold map DRAWS the v2 paths (path-coloured pixels on its canvas, tile-picture.ts); the last shot ZOOMS IN on
+// Brightstead's plaza (the pan/zoom box clamps at k = 1 = the whole 3 km, so s3b's wheel 'zoom out' was a no-op shot).
 //   npx tsx scripts/m396s3b-fog-maps-shot.mts [--url https://ather.games] [--out docs/looks/m396-s3b-2026-12-04]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m396-s3b-2026-12-04')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m396-s4-2026-12-05')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -57,10 +59,20 @@ try {
   const walked = await p.evaluate(() => (document.querySelector('[data-panel="fold-map"]')?.textContent ?? '').match(/walked\s*(\d+)%/i)?.[1] ?? null)
   console.log(`   fold map walked label: ${walked ?? '(none)'}`)
   await p.screenshot({ path: `${out}/c-fold-map.jpg`, type: 'jpeg', quality: 88 })
-  // zoom out on the pan/zoom box for the whole network
+  // F4: the path colour (tile-picture.ts MAP_PATH_COLOUR #e6d6ad) on the fold map's own canvas
+  const roadPx = await p.evaluate(() => {
+    const c = document.querySelector('[data-panel="fold-map"] [data-wilds-map] canvas') as HTMLCanvasElement | null; if (!c) return -1
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 230) < 8 && Math.abs(d[i + 1] - 214) < 8 && Math.abs(d[i + 2] - 173) < 8) n++
+    return n
+  })
+  ok(roadPx > 1500, `F4. the fold map draws the v2 paths (${roadPx} path-coloured px on its canvas)`)
+  // zoom IN on Brightstead's plaza (450, -950): the box frames 3 km round the keeper's tile centre (0, -1000)
   const bx = await p.$(BOX); const bb = await bx?.boundingBox()
-  if (bb) { await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); for (let i = 0; i < 6; i++) { await p.mouse.wheel({ deltaY: 400 }); await sleep(500) } }
-  await sleep(2000); await p.screenshot({ path: `${out}/d-fold-map-out.jpg`, type: 'jpeg', quality: 88 })
+  if (bb) { await p.mouse.move(bb.x + bb.width * (1950 / 3000), bb.y + bb.height * (1550 / 3000)); for (let i = 0; i < 6; i++) { await p.mouse.wheel({ deltaY: -300 }); await sleep(500) } }
+  await sleep(2000); await p.screenshot({ path: `${out}/d-fold-map-brightstead.jpg`, type: 'jpeg', quality: 88 })
+  const k = await p.evaluate((b: string) => getComputedStyle(document.querySelector(`${b} > *`) as Element).transform, BOX)
+  console.log(`   zoomed view transform: ${k}`)
   ok(errs.length === 0, `F3. 0 page errors${errs.length ? `: ${errs.slice(0, 3).join(' | ')}` : ''}`)
 } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'PASS')

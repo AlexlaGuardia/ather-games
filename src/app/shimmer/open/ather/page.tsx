@@ -100,7 +100,7 @@ import { ClusterPanel, useCluster } from './cluster-panel'
 import { clusterGained } from './cluster-poll'   // P1 11-30: a failed cluster poll is not a merge
 import { clusterGround, mateWalls, mateAt, inMiddle, onPath, onMeadow } from './cluster'
 import { WildsScene } from './wilds-scene'
-import { buildTower, pickTowerSite, towerFromUrl, withTower, roofHole, towerSeedFromUrl, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower (s8: &tseed= another seed)
+import { buildTower, pickTowerSite, pathHits, towerFromUrl, withTower, roofHole, towerSeedFromUrl, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower (s8: &tseed= another seed)
 import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M360 s2: its roof = its own Hollow zone
 import { TowerView } from './tower-view'
 import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, type City } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
@@ -402,6 +402,21 @@ function towerSiteOf(ww: WildsWorld): { x: number; z: number } {
   const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).length
   return pickTowerSite(gx, gz, ww.heightAt, busy)
 }
+/** M396 s4: Brightstead's centre on the v2 map (regions.json place 'brightstead'; plan §B2: the M360 tower moves to its plaza) */
+const BRIGHTSTEAD_V2 = { x: 450, z: -950 }, CHAMP_RINGS = [60, 80, 100, 120, 140], CHAMP_SIZE = 52
+/** M396 s4: the spine's act 5 tower site. v2: by Brightstead's plaza, on the flattest clear spot OFF its streets (the four main
+ *  paths meet there); null until every tile under the candidate ring is loaded, so the site never depends on what streamed first.
+ *  The ?wilds1=1 fallback keeps the old site beside Greg (v1 has no Brightstead). */
+function champSiteOf(ww: WildsWorld, net: Network | null): { x: number; z: number } | null {
+  if (!ather2FromUrl(location.search)) return towerSiteOf(ww)
+  if (!net) return null
+  const c = BRIGHTSTEAD_V2, R = CHAMP_RINGS[CHAMP_RINGS.length - 1] + CHAMP_SIZE
+  const a = tileOf(c.x - R, c.z - R), b = tileOf(c.x + R, c.z + R)
+  for (let ty = a.ty; ty <= b.ty; ty++) for (let tx = a.tx; tx <= b.tx; tx++) { const e = ww.at(tx, ty); if (e && !ww.loaded.has(e.name)) return null }
+  const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).filter(q => q.x0 < x + r && q.x1 > x - r && q.z0 < z + r && q.z1 > z - r && q.y1 - q.y0 < 300).length
+    + pathHits(net.paths, x, z, r) * 25
+  return pickTowerSite(c.x, c.z, ww.heightAt, busy, CHAMP_SIZE, CHAMP_RINGS)
+}
 function AtherSliceGame() {
   const locked = useRef(false), frozen = useRef(false)
   const [isLocked, setLocked] = useState(false)
@@ -418,6 +433,7 @@ function AtherSliceGame() {
   // loading round you; `W` is the tile you stand in (the fold map, its borders). One space: first-wilds local = world.
   const [ww, setWw] = useState<WildsWorld | null>(null)
   const towerSite = useRef<{ x: number; z: number } | null>(null)   // M360 s7: ?tower=1's site, read before the city's trees went
+  const champSite = useRef<{ x: number; z: number } | null>(null)   // M396 s4: the spine's act 5 tower site (Brightstead), read once
   // M24 the sea turns to cloud past the map: reef layout off the tile INDEX (not what is loaded), so it never flickers as tiles stream
   const reefLayout = useCallback((cx: number, cz: number) => (ww ? wildsReefPuffs(cx, cz, (tx, ty) => ww.at(tx, ty)?.land ?? 0, WILDS_WATER_Y, TILE_M) : []), [ww])
   const deckLayout = useCallback((cx: number, cz: number) => (ww ? deckSquares(cx, cz, (tx, ty) => !!ww.at(tx, ty), TILE_M) : []), [ww])
@@ -1060,10 +1076,15 @@ function AtherSliceGame() {
     }
     if (d.kind === 'brightstead') {   // BETA M402 s5 (spine act 5 only): the map's Brightstead stop sets the keeper down at the tower's door
       if (!ww) { setToast('The Wilds are still loading.'); return }
-      const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
-      streamIn(ww, gx, gz, GREG_WAYMARK.tile).then(ok => {
+      // M396 s4: v2 = Brightstead's plaza (450, -950): stream ITS tile; ?wilds1=1 = beside Greg's stone as before
+      const v2 = ather2FromUrl(location.search), o = ww.offsetOf(GREG_WAYMARK.tile), gx = v2 ? BRIGHTSTEAD_V2.x : o.x + GREG_WAYMARK.x, gz = v2 ? BRIGHTSTEAD_V2.z : o.z + GREG_WAYMARK.z
+      const bt = v2 ? ww.at(tileOf(gx, gz).tx, tileOf(gx, gz).ty)?.name : GREG_WAYMARK.tile
+      if (!bt) return
+      streamIn(ww, gx, gz, bt).then(ok => {
         setWrev(ww.rev); if (!ok) { setToast('The Wilds are still loading.'); return }
-        const t = buildTower(champTowerSeed(saveOwner() ?? spineKeeperName()), towerSite.current ?? towerSiteOf(ww), ww.heightAt), out = t.route[0], dr = t.door
+        const site = champSite.current ?? (champSite.current = champSiteOf(ww, netRef.current))
+        if (!site) { setToast('The Wilds are still loading.'); return }
+        const t = buildTower(champTowerSeed(saveOwner() ?? spineKeeperName()), site, ww.heightAt), out = t.route[0], dr = t.door
         const tile = ww.at(tileOf(out.x, out.z).tx, tileOf(out.x, out.z).ty)?.name ?? GREG_WAYMARK.tile
         setHereTile(tile); arrive({ kind: 'wilds', tile }, { x: out.x, z: out.z, yaw: Math.atan2(out.x - dr.x, out.z - dr.z) })
       })
@@ -1242,9 +1263,11 @@ function AtherSliceGame() {
   const champOn = champTowerOn(useSpine())
   const tower = useMemo<Tower | null>(() => {
     if (!(towerOn || champOn) || zone.kind !== 'wilds' || !ww || !ww.byName.has(GREG_WAYMARK.tile)) return null
-    const seed = towerOn ? towerSeedFromUrl(location.search) : champTowerSeed(saveOwner() ?? spineKeeperName())
-    return buildTower(seed, towerSite.current ?? towerSiteOf(ww), ww.heightAt)   // M360 s7: the site picked before the city cleared its trees
-  }, [towerOn, champOn, zone.kind, ww])
+    if (towerOn) return buildTower(towerSeedFromUrl(location.search), towerSite.current ?? towerSiteOf(ww), ww.heightAt)   // M360 s7: the site picked before the city cleared its trees
+    // M396 s4: the champion's tower stands by Brightstead's plaza (v2), once its tiles are in (the site is read once, then kept)
+    const site = champSite.current ?? (champSite.current = champSiteOf(ww, netRef.current))
+    return site ? buildTower(champTowerSeed(saveOwner() ?? spineKeeperName()), site, ww.heightAt) : null
+  }, [towerOn, champOn, zone.kind, ww, champSite.current ? 0 : wrev])   // eslint-disable-line react-hooks/exhaustive-deps
   // M360 s6: the graybox CITY round the tower (?tower=1; &city=0 = the tower alone): a street maze of 1-3 storey blocks, Greg's
   // arrival and busy land kept open, the first gate the one nearest the arrival
   const city = useMemo<City | null>(() => {

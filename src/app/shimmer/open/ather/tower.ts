@@ -538,9 +538,9 @@ export function towerSurvivors(t: Tower, g: ClimbGraph = climbGraph(t)): TowerSu
 }
 
 /** Where to stand the tower near a point:the flattest clear spot on a ring round it (deterministic). */
-export function pickTowerSite(cx: number, cz: number, ground: (x: number, z: number) => number, busy: (x: number, z: number, r: number) => number = () => 0, size = 52): { x: number; z: number } {
+export function pickTowerSite(cx: number, cz: number, ground: (x: number, z: number) => number, busy: (x: number, z: number, r: number) => number = () => 0, size = 52, rings: readonly number[] = [60, 80, 100]): { x: number; z: number } {
   let best = { x: cx + 60, z: cz - size / 2 }, bs = Infinity
-  for (const r of [60, 80, 100]) for (let a = 0; a < 16; a++) {
+  for (const r of rings) for (let a = 0; a < 16; a++) {
     const mx = cx + Math.cos((a / 16) * Math.PI * 2) * r, mz = cz + Math.sin((a / 16) * Math.PI * 2) * r
     let lo = Infinity, hi = -Infinity
     for (let z = -size / 2; z <= size / 2; z += 6.5) for (let x = -size / 2; x <= size / 2; x += 6.5) { const g = ground(mx + x, mz + z); lo = Math.min(lo, g); hi = Math.max(hi, g) }
@@ -549,6 +549,21 @@ export function pickTowerSite(cx: number, cz: number, ground: (x: number, z: num
     if (score < bs) { bs = score; best = { x: mx - size / 2, z: mz - size / 2 } }
   }
   return best
+}
+
+/** M396 s4: how many paths come within `r` (plus the path's half width) of (x, z): the site picker's keep-off for a city's streets
+ *  (Brightstead's plaza is where its four main paths meet, plan §B2). Segment distance, so a long straight leg counts too. */
+export function pathHits(paths: readonly { pts: readonly (readonly [number, number, ...(number | undefined)[]])[]; hw?: number }[], x: number, z: number, r: number, hw0 = 1.6): number {
+  let n = 0
+  for (const p of paths) {
+    const lim = r + (p.hw ?? hw0)
+    for (let k = 1; k < p.pts.length; k++) {
+      const ax = p.pts[k - 1][0], az = p.pts[k - 1][1], bx = p.pts[k][0], bz = p.pts[k][1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz
+      const t = L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0
+      if (Math.hypot(ax + dx * t - x, az + dz * t - z) < lim) { n++; break }
+    }
+  }
+  return n
 }
 
 /** M360 s2: the roof's stair hole (world rect, the rail round it included): no rooftop Hollow stands in it */

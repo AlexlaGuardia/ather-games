@@ -423,7 +423,19 @@ try {
   await p.evaluate(() => (document.querySelector('[data-brightstead-stop] button') as HTMLButtonElement | null)?.click())
   ok(await poll(async () => (await A('zone')) === 'wilds', 120000), `the Brightstead stop: into the Wilds (zone ${await A('zone')})`)
   ok(await poll(() => p.evaluate(() => !!(window as any).__tower), 60000), "Brightstead's tower stands")
-  const TW = await p.evaluate(() => { const t = (window as any).__tower; return { seed: t.seed, route: t.route, roofY: t.roofY, floors: t.floors } }) as any
+  const TW = await p.evaluate(() => { const t = (window as any).__tower; return { seed: t.seed, route: t.route, roofY: t.roofY, floors: t.floors, x0: t.x0, z0: t.z0, w: t.w, d: t.d } }) as any
+  // M396 s4: the tower stands IN Brightstead (plan §B2: by its plaza at (450, -950), the core r 650), and no street runs through it
+  { const cx = TW.x0 + TW.w / 2, cz = TW.z0 + TW.d / 2, off = Math.hypot(cx - 450, cz + 950)
+    ok(off < 200, `M396 s4: the tower stands in Brightstead (centre ${cx.toFixed(0)}, ${cz.toFixed(0)}: ${off.toFixed(0)} m off the plaza)`)
+    const crossed = await p.evaluate(async (x0: number, z0: number, w: number, d: number) => {
+      const n = await (await fetch('/open/ather2/network-s1.json')).json() as { paths: { pts: number[][] }[] }; let c = 0
+      for (const q of n.paths) for (let k = 1; k < q.pts.length; k++) for (let t = 0; t <= 1; t += 0.05) {
+        const x = q.pts[k - 1][0] + (q.pts[k][0] - q.pts[k - 1][0]) * t, z = q.pts[k - 1][1] + (q.pts[k][1] - q.pts[k - 1][1]) * t
+        if (x > x0 && x < x0 + w && z > z0 && z < z0 + d) c++
+      }
+      return c
+    }, TW.x0, TW.z0, TW.w, TW.d)
+    ok(crossed === 0, `M396 s4: no path runs through the tower's footprint (${crossed} path samples inside)`) }
   ok(TW.seed === champTowerSeed(who), `the keeper's own tower seed (${TW.seed}, ${TW.floors} floors)`)
   await sleep(4000); await dismissStartCard(p).catch(() => false)
   if (!(await S())?.found) await handoff('act 5 (Brightstead: the tower door)', 5, 'champion', true, ['brightstead'], false)

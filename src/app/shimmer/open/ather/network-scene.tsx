@@ -21,7 +21,7 @@ import { PieceBody } from './workshop'
 import { loadTut } from './glade-tutorial'
 import { SettlementBuildings } from './settlement-buildings'
 import { GLADE_ID } from './moonwell-glade'
-import { setMapSettlements } from './tile-picture'
+import { setMapSettlements, setMapPaths } from './tile-picture'
 import { MoglinModel, furOf } from '../shared/moglin-model'
 import { Staged, tilePri } from '../shared/staged-mount'   // M44
 import { groundMat, groundOrder } from '../shared/ground-layers'
@@ -134,7 +134,7 @@ export const refugeeDrawn: { at: (s: Settlement) => readonly Spot[] } = { at: ()
 function SettlementFolk({ net, loaded }: { net: Network; loaded: (x: number, z: number) => number | null }) {
   const postOn = useGleanerPost()
   const places = useMemo(() => (postOn ? [...net.settlements, GLEANER_POST] : net.settlements), [net, postOn])
-  useEffect(() => { setMapSettlements(net.settlements) }, [net])   // the maps draw them (tile-picture.ts)
+  useEffect(() => { setMapSettlements(net.settlements); setMapPaths(net.paths) }, [net])   // the maps draw them (tile-picture.ts; M396 s4: the paths too)
   const [near, setNear] = useState<string[]>([])
   const [villageRev, setVillageRev] = useState(0)
   // M39: a Glade blueprint landing moves that lot's Moglin to the building's door: re-place the folk

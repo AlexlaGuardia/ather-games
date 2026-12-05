@@ -1,5 +1,5 @@
 // M360 s1: the graybox tower, walked by numbers. Run: npx tsx src/app/shimmer/open/ather/tower.test.ts
-import { buildTower, climbGraph, towerSurvivors, SURVIVORS_PER_FLOOR, TOWER_CELL, pickLayouts, towerRng, pickTowerSite, towerFromUrl, floorTag, TOWER_FLOORS_MIN, TOWER_FLOORS_MAX, TOWER_LAYOUTS, GROUND_LAYOUTS, SURVIVOR_LAYOUTS, towerSeedFromUrl, TOWER_SEED, TOWER_SLAB, type Tower, type TowerPart, type TowerPoint } from './tower'
+import { buildTower, climbGraph, towerSurvivors, SURVIVORS_PER_FLOOR, TOWER_CELL, pickLayouts, towerRng, pickTowerSite, towerFromUrl, floorTag, TOWER_FLOORS_MIN, TOWER_FLOORS_MAX, TOWER_LAYOUTS, GROUND_LAYOUTS, SURVIVOR_LAYOUTS, towerSeedFromUrl, TOWER_SEED, pathHits, TOWER_SLAB, type Tower, type TowerPart, type TowerPoint } from './tower'
 import { terrainWorld, type Shape } from '../terrain-world'
 import { createLoco, tickLocomotion, type LocoState } from '../shared/locomotion'
 
@@ -171,6 +171,20 @@ for (const s of seeds) {
 for (const n of [5, 6, 7]) { const l = pickLayouts(towerRng('x' + n), n); ok(l.length === n && new Set(l).size === n && l.every(Boolean), `pickLayouts ${n}: ${l}`) }
 ok(towerFromUrl('?tower=1') && !towerFromUrl('') && !towerFromUrl('?tower=0'), 'the flag')
 { const s = pickTowerSite(0, 0, (x, z) => (x > 0 ? 1 + Math.abs(z) * 0.01 : 3 + Math.sin(x) * 4)); ok(s.x + 26 > 0, `the site picker took the rough side (${s.x})`) }
+// ── M396 s4: Brightstead's plaza: the site keeps off the streets (pathHits) that meet at the centre ──
+{ const streets = [0, 1.3, 2.5, 3.8, 5.0].map(a => ({ pts: [[0, 0], [Math.cos(a) * 600, Math.sin(a) * 600]] as [number, number][] }))
+  ok(pathHits(streets, 0, 0, 10) === 5, `pathHits: every street meets at the plaza (${pathHits(streets, 0, 0, 10)})`)
+  ok(pathHits(streets, 300, 2, 5) === 1 && pathHits(streets, 300, 40, 5) === 0, 'pathHits: a point by one leg hits it, 40 m off it hits none')
+  ok(pathHits([{ pts: [[-100, 50], [100, 50]] }], 0, 0, 49) === 1 && pathHits([{ pts: [[-100, 50], [100, 50]] }], 0, 0, 48) === 0, 'pathHits: segment distance (the leg\'s middle, not its ends) + the half width')
+  const size = 52, rings = [60, 80, 100, 120, 140]
+  const s = pickTowerSite(0, 0, () => 5, (x, z, r) => pathHits(streets, x, z, r) * 25, size, rings), cx = s.x + size / 2, cz = s.z + size / 2
+  // no street crosses the footprint (its corners and edges): sample the square
+  let crossed = 0
+  for (let u = 0; u <= size; u += 2) for (let v = 0; v <= size; v += 2) if (pathHits(streets, s.x + u, s.z + v, 0) > 0) crossed++
+  ok(crossed === 0, `the plaza tower stands clear of every street (${crossed} footprint samples on one; centre ${cx.toFixed(0)}, ${cz.toFixed(0)})`)
+  ok(Math.hypot(cx, cz) <= 140, `and by the plaza (${Math.hypot(cx, cz).toFixed(0)} m off its centre)`)
+  const blind = pickTowerSite(0, 0, () => 5, () => 0, size, rings)
+  ok(pathHits(streets, blind.x + size / 2, blind.z + size / 2, size * 0.75) > 0, 'control: without the keep-off the picker sits on a street') }
 
 // ── ★ THE WALK: a keeper on the real walker (terrainWorld + tickLocomotion) follows the route, door to roof ──
 function walkRoute(t: Tower, ground: (x: number, z: number) => number): { reached: number; at: LocoState; why: string } {

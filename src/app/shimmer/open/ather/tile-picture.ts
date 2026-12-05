@@ -18,7 +18,16 @@ export type Region = { id: string; poly: { x: number; z: number }[]; state: Area
 // both maps compose through here, so the minimap and the fold map show them alike. World coords; a tile draws its own.
 let mapSettlements: readonly { x: number; z: number }[] = [], settleRev = 0
 export function setMapSettlements(s: readonly { x: number; z: number }[]) { if (s.length !== mapSettlements.length) { mapSettlements = s; settleRev++ } }
-export const mapSettlementsRev = () => settleRev
+export const mapSettlementsRev = () => settleRev + pathsRev
+// ── M396 s4: the network's PATHS on the maps: the same scene hand-over (network-scene.tsx), so the fold map draws the roads the
+// minimap's 3D ribbons show. World coords; each tile strokes the legs that cross it, under the fold-mist (unwalked roads stay hidden).
+type MapPath = { pts: readonly (readonly [number, number, ...(number | undefined)[]])[]; hw?: number }
+let mapPaths: readonly MapPath[] = [], pathsRev = 0
+export function setMapPaths(p: readonly MapPath[]) { if (p !== mapPaths) { mapPaths = p; pathsRev++ } }
+export const getMapPaths = () => mapPaths
+export const MAP_PATH_COLOUR = '#e6d6ad', MAP_PATH_EDGE = '#8a7650'
+/** the path's drawn width in px at `k` px per metre: never under ~1.6 px, so a 3 m path still reads on a 3 km map */
+export const mapPathPx = (hw: number, k: number) => Math.max(1.6, 2 * hw * k)
 /** M397: the fold map pins each settlement with the map icon family (ui/map-icons.tsx), World coords */
 export const getMapSettlements = () => mapSettlements
 export function composeTilePicture(c: HTMLCanvasElement, W: Wilds, o: {
@@ -48,6 +57,23 @@ export function composeTilePicture(c: HTMLCanvasElement, W: Wilds, o: {
     ctx.strokeStyle = look.line; ctx.stroke()
   }
   ctx.setLineDash([])
+  if (mapPaths.length) {   // M396 s4: the roads (an edge pass under a surface pass, as the 3D ribbons), legs near this tile only
+    const pad = 40, inT = (x: number, z: number) => Math.abs(x - o.ox) <= sx / 2 + pad && Math.abs(z - o.oz) <= sz / 2 + pad
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+    for (const pass of [0, 1]) {
+      ctx.strokeStyle = pass ? MAP_PATH_COLOUR : MAP_PATH_EDGE
+      for (const pth of mapPaths) {
+        const w = mapPathPx(pth.hw ?? 1.6, k); ctx.lineWidth = pass ? w : w + 1.4
+        ctx.beginPath(); let on = false
+        for (let i = 0; i < pth.pts.length; i++) {
+          const q = pth.pts[i], nx = pth.pts[Math.min(i + 1, pth.pts.length - 1)], pv = pth.pts[Math.max(i - 1, 0)]
+          if (!inT(q[0], q[1]) && !inT(nx[0], nx[1]) && !inT(pv[0], pv[1])) { on = false; continue }
+          const [x, y] = P(q[0] - o.ox, q[1] - o.oz); if (on) ctx.lineTo(x, y); else { ctx.moveTo(x, y); on = true }
+        }
+        ctx.stroke()
+      }
+    }
+  }
   if (o.fog) {
     const x0 = o.tileOff.x + o.ox - sx / 2, z0 = o.tileOff.z + o.oz - sz / 2, cellPx = N / (sx / FOG_CELL)
     // M235 s1: an uncovered zone is uncovered WHOLE, not only the walked ring: its fold-mist is cut away (the cloud goes on its own
