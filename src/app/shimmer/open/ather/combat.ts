@@ -219,6 +219,9 @@ export interface CombatField {
   /** M407 s3 GREY ARENA (a `holds` status cloud): these statuses are HELD on every Hollow inside, each frame, and lapse at once when
    *  it walks out (stepFields). `dome` = drawn as a grey dome. `side` = whose it is; `drainsRegen` = a foe keeper inside refills no mana. */
   fx?: HollowFx[]; dome?: boolean; side?: string; drainsRegen?: boolean
+  /** M428 LASTING WALL (a bench-saved location status cast, Firewall): `wall` marks it; `fxSecs` = how long its held statuses outlast
+   *  the last frame a body stood inside (the move's splashSecs; absent = HOLD_S, the Grey Arena's leave-and-it-lapses). */
+  wall?: boolean; fxSecs?: number
 }
 /** A raised terrain piece (terrain casts): grid cells (1 m, the engine's rounding), each `base` to `base + rise` m tall, until `until`. The numbers are castForMove's. */
 export interface CombatPiece {

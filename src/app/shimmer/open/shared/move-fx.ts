@@ -122,11 +122,18 @@ export const clipLength = (t: MoveTargeting, e: MoveFxEntry, secs: number): numb
 
 /** M426, the game's half: a keeper cast's spec with the bench's saved duration in place of the code's `areaSecs`, when the move was
  *  saved as a LOCATION move and the game places it (isPlacedKeeper). Anything else = the spec untouched. `saved` = the table (tests). */
-export function benchCastSpec<S extends { moveId: string; areaSecs: number }>(spec: S, saved: (k: string) => MoveFxEntry | null = savedMoveFx): S {
+/** M428 LASTING WALLS: a saved location STATUS cast also comes back `lasting` (combat-casts runCast stands it as a wall that holds its
+ *  statuses on whoever is inside for the whole duration, not once at the cast). A field / terrain cast already stands areaSecs. */
+export function benchCastSpec<S extends { moveId: string; areaSecs: number }>(spec: S, saved: (k: string) => MoveFxEntry | null = savedMoveFx): S & { lasting?: boolean } {
   const key = `keeper:${spec.moveId}`, e = spec.moveId ? saved(key) : null
   if (!e || e.targeting !== 'location' || e.areaSecs === undefined || !isPlacedKeeper(key)) return spec
-  return { ...spec, areaSecs: e.areaSecs }
+  return { ...spec, areaSecs: e.areaSecs, ...(castForMove(spec.moveId).archetype === 'status' ? { lasting: true } : {}) }
 }
+/** M428: the head start (FxEmit.delay, s, <= 0) for a burst a held LOCATION / SELF effect fires `elapsed` s into its `secs`: a burst that
+ *  would outlive the effect starts that much older (mid-life, its motion untouched), so every particle is gone by `secs + HELD_FADE_S`
+ *  and the look ends with the effect, fading out, instead of hanging on for the preset's whole life. */
+export const HELD_FADE_S = 0.6
+export const heldDelay = (lifeMax: number, elapsed: number, secs: number): number => -Math.max(0, elapsed + lifeMax - (secs + HELD_FADE_S))
 
 type SharedNum = { key: 'scale' | 'dur'; kind: 'num'; min: number; max: number; step: number; label: string }
 type SharedEnum = { key: 'at'; kind: 'enum'; label: string; options: readonly MoveAt[] }

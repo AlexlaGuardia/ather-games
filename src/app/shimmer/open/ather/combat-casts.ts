@@ -101,7 +101,10 @@ export function aimPoint(T: Terrain, eye: V3, dir: V3, range: number): V3 {
 }
 
 /** `side` (M407 s3): whose cast this is, carried on a placed cloud so it never touches the caster's own side ('me' = the local keeper). */
-export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec, side?: string): CastHit | null {
+/** M428: the ground disc under a lasting wall */
+export const WALL_COLOUR = '#ff9a50'
+/** `lasting` (M428, set by move-fx benchCastSpec): a status cast saved as a LOCATION move in the Workbench stands as a wall for its areaSecs. */
+export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec & { lasting?: boolean }, side?: string): CastHit | null {
   const statuses = [...spec.statuses, ...spec.splashStatuses, ...spec.landStatuses]
   const secs = Math.max(spec.areaSecs, spec.splashSecs, spec.landSecs, 1)
   switch (spec.archetype) {
@@ -143,11 +146,14 @@ export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec,
       const r = openAreaRadius(spec)
       let hit = 0
       if (spec.hides) layHide(c, spec, p, r)   // M406 s3
-      if (spec.holds) {   // M407 s3 GREY ARENA: the cloud stays placed and HOLDS its statuses on whoever is inside (stepFields), never after
-        const now = c.clock ?? 0
+      if (spec.holds || spec.lasting) {   // M407 s3 GREY ARENA: the cloud stays placed and HOLDS its statuses on whoever is inside (stepFields), never after
+        // M428 LASTING WALL: a bench-saved LOCATION status cast (Firewall) stands the same way for its Duration (areaSecs): whoever enters
+        // or stays inside wears its statuses, and keeps them its own splashSecs after leaving (Firewall: "Slowed and Revealed for 3s"). It
+        // keeps eating shots (fieldStopsShots) and draws as the move's own bench look (move-fx-view.ts), not the grey dome.
+        const now = c.clock ?? 0, wall = !spec.holds
         const f: CombatField = { id: c.nextId++, moveId: spec.moveId, x: p.x, y: p.y, z: p.z, r, until: now + spec.areaSecs, nextTick: now,
-          dps: 0, hps: 0, cage: false, stopsShots: false, colour: '#a9a9b2', fx: statuses.filter(k => HOLLOW_FX.has(k)) as HollowFx[],
-          dome: true, side: side ?? 'me', drainsRegen: spec.drainsRegen }
+          dps: 0, hps: 0, cage: false, stopsShots: wall && spec.fieldStopsShots, colour: wall ? WALL_COLOUR : '#a9a9b2', fx: statuses.filter(k => HOLLOW_FX.has(k)) as HollowFx[],
+          dome: !wall, side: side ?? 'me', drainsRegen: spec.drainsRegen, ...(wall ? { wall: true, fxSecs: Math.max(HOLD_S, spec.splashSecs) } : {}) }
         c.fields = [...(c.fields ?? []), f]
         holdFx(c, f)
         return { kind: 'area', ...p, r, hit: c.hollows.filter(h => h.hp > 0 && inField(f, h)).length }
@@ -226,7 +232,7 @@ function holdFx(c: Combat, f: CombatField) {
   for (const h of c.hollows) {
     if (h.hp <= 0 || !inField(f, h)) continue
     h.fx = h.fx ?? {}
-    for (const k of f.fx ?? []) h.fx[k] = Math.max(h.fx[k] ?? 0, HOLD_S)
+    for (const k of f.fx ?? []) h.fx[k] = Math.max(h.fx[k] ?? 0, f.fxSecs ?? HOLD_S)
   }
 }
 /** The mana-refill multiplier for a keeper of `side` standing at `at`: 0 inside a live drainsRegen cloud cast by ANOTHER side (PvP),

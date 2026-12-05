@@ -8,7 +8,7 @@
 import { useEffect } from 'react'
 import * as THREE from 'three'
 import { fxPoolFor } from './fx-pool'
-import { keeperShapeAt, savedMoveFx, shapeRadius, spiritCastsIn, isPlacedKeeper, type CastLogEvent, type MoveFxEntry } from './move-fx'
+import { keeperShapeAt, savedMoveFx, shapeRadius, spiritCastsIn, isPlacedKeeper, heldDelay, type CastLogEvent, type MoveFxEntry } from './move-fx'
 import { EYE_STAND } from './locomotion'
 import { shapeLayerFor } from './move-shape'
 import { HF } from './hit-feel-fx'
@@ -44,9 +44,12 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
       const st = w.__moveFx!; st.held = h
       const every = Math.max(150, e.fx.life[1] * 600)   // a fresh burst before the last one has gone
       const fire = () => {
-        if (performance.now() - h.t0 >= secs * 1000) { clearInterval(hold); hold = 0; h.live = false; return }
+        const el = (performance.now() - h.t0) / 1000
+        if (el >= secs) { clearInterval(hold); hold = 0; h.live = false; return }
         if (t === 'self') { hand(spot); h.x = spot.x; h.y = spot.y; h.z = spot.z }
-        fxPoolFor(scene).emit(e.fx, { x: spot.x, y: spot.y, z: spot.z, scale: e.scale }); h.emits++
+        // M428: anchored at the placed spot (location) for the whole duration; a burst that would outlive it starts older, so the
+        // look fades out with the wall (HELD_FADE_S) instead of hanging on for the preset's life
+        fxPoolFor(scene).emit(e.fx, { x: spot.x, y: spot.y, z: spot.z, scale: e.scale, delay: heldDelay(e.fx.life[1], el, secs) }); h.emits++
       }
       fire(); hold = window.setInterval(fire, every)
     }
@@ -58,7 +61,7 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
       if (e.at === 'hand') hand(at)
       else { camera.getWorldDirection(fwd); at.copy(camera.position).addScaledVector(fwd, AIM_DIST) }
       const pool = fxPoolFor(scene), p0 = pool.stats.particles
-      pool.emit(e.fx, { x: at.x, y: at.y, z: at.z, scale: e.scale })
+      pool.emit(e.fx, { x: at.x, y: at.y, z: at.z, scale: e.scale, ...(e.areaSecs && (e.targeting === 'self' || (e.targeting === 'location' && isPlacedKeeper(key))) ? { delay: heldDelay(e.fx.life[1], 0, e.areaSecs) } : {}) })   // M428: never outlives a held effect
       const st = w.__moveFx!
       st.fired++; st.last = { key, count: e.fx.count, base: e.base, at: e.at, particles: pool.stats.particles - p0 }
       linger(key, e, id!)
