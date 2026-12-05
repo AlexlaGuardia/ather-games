@@ -14,6 +14,10 @@
 //     (create* minus delete* on the context prototypes, installed before the page's scripts): glTex / glBuf / glProg. Read-only.
 //   * env: M257_PORTS (default 9222,9223), M257_DRY=1 (load v2, guard, one tp, sample, exit 0; no CSV marks off Windows).
 //   Dry-run proof: scripts/m257-v2-driver-dry-check.mts (headless Chrome on the EliteDesk).
+// s4 (magi-M257plateau, 12-05): M257_SKIP_MOMENTS=1 (straight to a 60 s Greg idle = loop 0, then the loops); M257_LOOP_KIND=near
+//   = the same walk TIME but a zig-zag inside M257_NEAR_M (100) m of Greg (no ground piece dropped or newly streamed after the first
+//   trip: build ring fogFar+70, drop ring fogFar+190) = the no-streaming control; M257_MEMDUMP=1 = a Chrome memory-infra dump
+//   (browser CDP Tracing, per-process allocator totals: partition_alloc / blink_gc / v8 / malloc / gpu / cc ...) at loop 0, 1, 5 and N.
 // s3 (magi-M257rerun, 12-05): M257_MAPS=v1|v2|v2,v1 (default v2,v1) so each map can run in a FRESH probe start (the 12-05 v1
 //   reading was the same tab after v2 = dirty); M257_LOOPS=N adds a LEAK LOOP after v2's phases: walk Greg->Brightstead->Greg N
 //   times, M257_LOOP_IDLE (60) s idle at Greg after each, every leg marked, guard before each leg.
@@ -25,6 +29,7 @@ const CODE = 'MV' + Math.random().toString(36).slice(2, 7).toUpperCase().replace
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true }
 const PORTS = (process.env.M257_PORTS ?? '9222,9223').split(',').map(Number), DRY = process.env.M257_DRY === '1'
 const MAPS = (process.env.M257_MAPS ?? 'v2,v1').split(','), LOOPS = +(process.env.M257_LOOPS ?? 0), LOOP_IDLE = +(process.env.M257_LOOP_IDLE ?? 60)
+const SKIP_MOMENTS = process.env.M257_SKIP_MOMENTS === '1', KIND = process.env.M257_LOOP_KIND ?? 'path', NEAR_M = +(process.env.M257_NEAR_M ?? 100), MEMDUMP = process.env.M257_MEMDUMP === '1'
 const mark = t => process.platform !== 'win32' ? Promise.resolve() : new Promise(r => execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'C:\\Users\\user\\serberus\\perf-probe\\perf-probe.ps1', 'mark', t], () => r()))
 const log = (...a) => console.log(new Date().toTimeString().slice(0, 8), ...a)
 
@@ -62,6 +67,30 @@ const SAMPLE = `(() => { const A = window.__ather ?? {}; let a = null; try { a =
   return { vis: document.visibilityState, x: r(x), z: r(z), pos, stateKeys: a ? Object.keys(a).length : null,
     heap: m ? r(m.usedJSHeapSize / 1048576) : null, glTex: g?.tex ?? null, glBuf: g?.buf ?? null, glProg: g?.prog ?? null, glCtx: g?.ctx ?? null,
     calls: A.calls?.() ?? null, ground: window.__groundBuilt?.() ?? null, pend: window.__groundPending?.() ?? null, zone: A.zone?.() ?? null } })()`
+// memory-infra dump through the BROWSER target: per process, the top-level allocators' effective size (MB) + partition_alloc partitions
+async function memDump(tag) {
+  if (!MEMDUMP) return
+  try {
+    const v = await (await fetch(`http://127.0.0.1:${PORTS[0]}/json/version`)).json()
+    const ws = new WebSocket(v.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j })
+    let id = 0; const wait = new Map(), evs = []; let done = null; const fin = new Promise(r => done = r)
+    ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id) }
+      if (d.method === 'Tracing.dataCollected') evs.push(...d.params.value); if (d.method === 'Tracing.tracingComplete') done() }
+    const send = (method, params = {}) => new Promise(r => { const i = ++id; wait.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
+    await send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['disabled-by-default-memory-infra'], excludedCategories: ['*'], memoryDumpConfig: { triggers: [] } } })
+    await sleep(1000); const r = await send('Tracing.requestMemoryDump', { deterministic: true, levelOfDetail: 'detailed' }); await sleep(1000)
+    await send('Tracing.end'); await Promise.race([fin, sleep(60000)]); ws.close()
+    const names = {}; for (const e of evs) if (e.ph === 'M' && e.name === 'process_name') names[e.pid] = e.args?.name
+    const hex = a => a ? parseInt(a.value, 16) / 1048576 : 0
+    for (const e of evs) { if (e.ph !== 'v' || !e.args?.dumps?.allocators) continue
+      const A = e.args.dumps.allocators, top = {}
+      for (const [k, x] of Object.entries(A)) { const eff = hex(x.attrs?.effective_size ?? x.attrs?.size)
+        if (!k.includes('/') || /^partition_alloc\/partitions\/[^/]+$/.test(k) || /^v8\/main\/(heap|malloc|zapped)$/.test(k) || /^(gpu|cc|skia)\/[^/]+$/.test(k)) if (eff >= 1) top[k] = Math.round(eff * 10) / 10 }
+      const pt = e.args.dumps.process_totals ?? {}
+      log(`MEMDUMP [${tag}] pid ${e.pid} ${names[e.pid] ?? '?'} resident ${Math.round(hex(pt.resident_set_bytes))} priv ${Math.round(hex(pt.private_footprint_bytes))} ${JSON.stringify(top)}`) }
+    log(`MEMDUMP [${tag}] ok=${r.result?.success} events ${evs.length}`)
+  } catch (e) { log(`MEMDUMP [${tag}] failed: ${e}`) }
+}
 const all = (ps, f) => Promise.all(ps.map(f))
 async function sample(ps, tag) { const s = await all(ps, p => p.ev(SAMPLE)); s.forEach((v, i) => log(`[${tag}] ${'AB'[i]}`, JSON.stringify(v))); return s }
 const restoreParty = ps => all(ps, p => p.ev(`(() => { const v = localStorage.getItem('ather:m257:prevParty'); if (v) localStorage.setItem('ather:mp:party', v); else localStorage.removeItem('ather:mp:party'); localStorage.removeItem('ather:m257:prevParty'); return true })()`))
@@ -98,7 +127,15 @@ async function walk(ps, tag, pts) {
 }
 // LEAK LOOP: the same round trip N times; a renderer floor that climbs loop over loop at Greg is a leak, a flat one is a cache
 async function leakLoop(ps, label, net, n) {
-  const fd = net.paths.find(p => p.a === 'greg' && p.b === 'brightstead'), back = [...fd.pts].reverse(), G = fd.pts[0]
+  let fd = net.paths.find(p => p.a === 'greg' && p.b === 'brightstead'), back = [...fd.pts].reverse(); const G = fd.pts[0]
+  if (KIND === 'near') {   // zig-zag Greg <-> a point NEAR_M along the path's first heading, as many legs as the full path is long
+    const len = fd.pts.slice(1).reduce((a, q, i) => a + Math.hypot(q[0] - fd.pts[i][0], q[1] - fd.pts[i][1]), 0)
+    const far = fd.pts.find(q => Math.hypot(q[0] - G[0], q[1] - G[1]) >= NEAR_M) ?? fd.pts[1], h = Math.hypot(far[0] - G[0], far[1] - G[1])
+    const P = [G[0] + (far[0] - G[0]) * NEAR_M / h, G[1] + (far[1] - G[1]) * NEAR_M / h], zz = [G]
+    for (let k = 0; k < Math.round(len / NEAR_M); k++) zz.push(k % 2 ? G : P)
+    zz.push(G); fd = { pts: zz }; back = [...zz]; log(`near loop: ${zz.length - 1} legs of ${NEAR_M} m each way (path ${Math.round(len)} m)`)
+  }
+  await mark(`${label} loop 0 idle at Greg`); await idle(ps, LOOP_IDLE, `${label} loop0 greg`); await memDump('loop0')
   for (let L = 1; L <= n; L++) {
     await guard(ps, `${label} loop${L} out`); await mark(`${label} loop ${L} walk Greg->Brightstead`); log(`== ${label} loop ${L} out`)
     await walk(ps, `${label} loop${L} out`, fd.pts)
@@ -106,6 +143,7 @@ async function leakLoop(ps, label, net, n) {
     await walk(ps, `${label} loop${L} back`, back)
     await all(ps, (p, i) => tp(p, G[0] + 20, G[1] - 20, i * 3)); await sleep(3000)
     await mark(`${label} loop ${L} idle at Greg`); log(`== ${label} loop ${L} idle at Greg`); await idle(ps, LOOP_IDLE, `${label} loop${L} greg`)
+    if (L === 1 || L === 5 || L === n) await memDump(`loop${L}`)
   }
 }
 async function moments(ps, label, net) {
@@ -137,7 +175,7 @@ if (DRY) { const G = net.paths.find(p => p.a === 'greg' && p.b === 'brightstead'
   await guard(ps, 'dry at Greg'); await restoreParty(ps); log('DRY OK'); ps.forEach(p => p.close()); process.exit(0) }
 for (const [i, m] of MAPS.entries()) {
   if (i > 0) { await mark(`${m} load${m === 'v1' ? ' (?wilds1=1)' : ''}`); await loadAll(ps, Q(m)); await guard(ps, `${m} loaded`) }
-  await moments(ps, m, net)
+  if (!SKIP_MOMENTS) await moments(ps, m, net); else { const G = net.paths.find(p => p.a === 'greg' && p.b === 'brightstead').pts[0]; await all(ps, (p, i) => tp(p, G[0] + 20, G[1] - 20, i * 3)); await sleep(3000) }
   if (m === 'v2' && LOOPS > 0) await leakLoop(ps, m, net, LOOPS)
 }
 await restoreParty(ps)
