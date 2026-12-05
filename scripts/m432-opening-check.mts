@@ -37,6 +37,12 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
     if (document.documentElement) go(); else document.addEventListener('DOMContentLoaded', go)
     // the Repeater line still up 2.5 s into the run, read by a page timer (a CDP read after a screenshot lands seconds late)
     w.__upLate = undefined
+    // every opening step + line as it is drawn, from load (armed later, open-1 could come and go before it on the EliteDesk)
+    w.__seen = []
+    const recOpen = () => { const el = document.querySelector('[data-open]'); if (!el) return; const s = el.getAttribute('data-open')!, t = el.querySelector('[data-open-text]')?.textContent ?? '', who = el.querySelector('[data-open-line]')?.getAttribute('data-open-line') ?? ''
+      const last = w.__seen[w.__seen.length - 1]; if (!last || last.s !== s || last.t !== t) w.__seen.push({ s, t, who }) }
+    const goOpen = () => new MutationObserver(recOpen).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-open'] })
+    if (document.documentElement) goOpen(); else document.addEventListener('DOMContentLoaded', goOpen)
     setInterval(() => { if (w.__runAt === null && w.__course?.run?.()) { w.__runAt = performance.now(); setTimeout(() => { w.__upLate = [...document.querySelectorAll('[data-say="item"]')].map(e => e.textContent).find(t => /^Repeater/.test(t ?? '')) ?? null }, 2500) } }, 50)
   })
   if (pad) await p.evaluateOnNewDocument(() => {
@@ -74,9 +80,7 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   // record every opening step + line as it is drawn (a ~3 fps box can miss a 3 s line between two reads)
   ok(await poll(() => ev(() => !!(window as any).__open?.state()), 240000), `${tag}. the opening runs (__open)`)
   console.log(`  ${tag} on the continent: ${p.url()}`)
-  await sleep(2000); await ev(() => { const w = window as any; w.__seen = []; const rec = () => { const el = document.querySelector('[data-open]'); if (!el) return; const s = el.getAttribute('data-open')!, t = el.querySelector('[data-open-text]')?.textContent ?? '', who = el.querySelector('[data-open-line]')?.getAttribute('data-open-line') ?? ''
-    const last = w.__seen[w.__seen.length - 1]; if (!last || last.s !== s || last.t !== t) w.__seen.push({ s, t, who }) }
-    rec(); new MutationObserver(rec).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-open'] }) })
+  await sleep(2000)   // the opening's steps + lines are recorded from the document's first frame (see the recorder at the top of leg)
   // the pad's first input during open-1 (a stick past PAD_TAKE_STICK takes the game: the cards then name the sticks). The right
   // stick turns the view a little; only the LOOK step counts turning, so this clears nothing.
   if (pad) { await ev(() => (window as any).__fake.axis(2, 0.7)); await sleep(700); await ev(() => (window as any).__fake.axis(2, 0)); ok(await poll(() => ev(() => (window as any).__pad?.kind?.() === 'xbox'), 8000), `P. the pad holds the game (${await ev(() => (window as any).__pad?.kind?.() ?? null)})`) }
