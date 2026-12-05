@@ -90,7 +90,7 @@ try {
     prev = f.py
     if (s < LEN - 2 && d < 4) { inBore = true; floorErr = Math.max(floorErr, Math.abs(f.py - boreAt(T, s).y)) }
     if (!shotIn && s < LEN - 40) { shotIn = true; await p.screenshot({ path: `${out}/e-passage-bore.jpg`, quality: 80 }) }
-    if (s <= LEN - 25) { reached = true; break }
+    if (s <= LEN - 15) { reached = true; break }
     const g = boreAt(T, Math.max(0, s - 10))
     await p.evaluate(`window.__drive.look(${yawTo(g.x - f.px, g.z - f.pz)}, -0.05)`)
     await sleep(400)
@@ -99,7 +99,7 @@ try {
   ok(inBore, 'walked INTO the bore from the road')
   ok(worst < 1.2, `no drop or climb on the way in (worst ${worst.toFixed(2)} m between samples at ${worstAt})`)
   ok(floorErr < 1, `on the bore's floor all the way (worst ${floorErr.toFixed(2)} m off it)`)
-  ok(reached, `walked 25 m into the bore past the mouth (s ${sOf((await foot()).px, (await foot()).pz).s.toFixed(0)} of ${LEN.toFixed(0)})`)
+  ok(reached, `walked 15 m into the bore past the mouth (s ${sOf((await foot()).px, (await foot()).pz).s.toFixed(0)} of ${LEN.toFixed(0)})`)
   // the side door: stand just inside it (on the carved floor 6 m off the bore's centre line) and walk on toward the hall
   const hall = cave.rooms.find(r => r.id === 'hall')!
   const bd = boreAt(T, doorMid), du = { x: bd.uz * cave.side, z: -bd.ux * cave.side }

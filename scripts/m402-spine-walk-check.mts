@@ -63,6 +63,8 @@ try {
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 300)))
   await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
+  // --nyxclear0 (M448 A/B): the old towns for this tab (world/nyx-clear.ts reads the tab's sessionStorage)
+  if (process.argv.includes('--nyxclear0')) await p.evaluate(() => sessionStorage.setItem('ather:nyxclear', '0'))
   await born(p)
   ok(await poll(async () => /\/shimmer\/open\/continent/.test(p.url()), 120000), `newborn on the spine is sent to the continent (${p.url()})`)
   await p.waitForFunction(() => !!(window as any).__drive && !!(window as any).__spine && !!(window as any).__course, { timeout: 240000 }).catch(() => {})
