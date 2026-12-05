@@ -78,7 +78,7 @@ async function memDump(tag) {
       if (d.method === 'Tracing.dataCollected') evs.push(...d.params.value); if (d.method === 'Tracing.tracingComplete') done() }
     const send = (method, params = {}) => new Promise(r => { const i = ++id; wait.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
     await send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['disabled-by-default-memory-infra'], excludedCategories: ['*'], memoryDumpConfig: { triggers: [] } } })
-    await sleep(1000); const r = await send('Tracing.requestMemoryDump', { deterministic: true, levelOfDetail: 'detailed' }); await sleep(1000)
+    await sleep(1000); const r = await send('Tracing.requestMemoryDump', { deterministic: false, levelOfDetail: 'detailed' }); await sleep(1000)
     await send('Tracing.end'); await Promise.race([fin, sleep(60000)]); ws.close()
     const names = {}; for (const e of evs) if (e.ph === 'M' && e.name === 'process_name') names[e.pid] = e.args?.name
     const hex = a => a ? parseInt(a.value, 16) / 1048576 : 0
