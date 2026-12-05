@@ -66,6 +66,12 @@ try {
   const z1 = await Z()
   ok(z1.state.cleared.includes(DC) && !!z1.districts.find(d => d.id === DC)?.clean, 'c. after a reload district C is still cleared')
   ok(z1.districts.filter(d => !d.clean).length === 7, 'c. the other 7 districts still hold champions')
+  // M445 s3: the fold map draws Brightstead's ring + district lines (district-edits.ts districtEdges over the live cities)
+  await p.mouse.click(200, 420); await sleep(500); await p.keyboard.press('KeyM')
+  const lines = await poll(async () => Number(await p.evaluate(() => document.querySelector('[data-district-lines]')?.getAttribute('data-district-lines') ?? 0)) > 100, 15000)
+  const nl = await p.evaluate(() => document.querySelector('[data-district-lines]')?.getAttribute('data-district-lines') ?? null)
+  ok(lines && !!(await p.$('[data-district-lines] [data-district-city="brightstead"] circle')), `c. M445 s3: the fold map draws Brightstead's ring + district lines (${nl} segments)`)
+  await sleep(1200); await p.screenshot({ path: `${out}/c-fold-map-districts.png` }); await p.keyboard.press('KeyM'); await sleep(800)
   let days = 0, z2 = z1
   for (; days < 120 && !Object.keys(z2.state.grey).length; days += 5) { await G('skipDays', 5); await sleep(400); z2 = await Z() }
   const greys = Object.entries(z2.state.grey) as [string, { city: string }][]
