@@ -409,3 +409,4 @@
 - 12-05 07:57 Alex: MEND motes = health regen ORBS that stay in place ~5 s; everyone in the chord sees + uses them; an orb ignores players at full health
 - 12-05 08:24 Alex (Move Bench, more moves saved 01c7aa68): stuck on STONEWALL: Firewall worked since it isn't solid, but Stonewall needs a SHAPE option (or one large mote): basically instant cover
 - 12-05 09:31 Alex: walked the new Wilds map, cleaned up all the VOID LINES + sculpted them more open (bridges etc.)
+- 12-05 10:09 Alex (creative mode, path brush): painting CITY LAYOUTS as foundations: ~52 m radius path patches = structure foundations, BIGGER SQUARES = towers; lanes later read the painted marks to place buildings. Can't see zones/settlement rings in creative (Plantainbank = s1-9, separate, ~300 m N of Brightstead).
