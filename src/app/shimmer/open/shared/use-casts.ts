@@ -24,6 +24,7 @@ const solidTestSaved = (k: string) => k === 'keeper:firewall'
   ? cleanEntry({ targeting: 'location', areaSecs: 8, wallShape: 'line', lineLen: 6, lineWidth: 0.8, lineHeight: 2.5, lineSolid: true }, k) : savedMoveFx(k)
 import { MEND_MOVE } from './mend-orbs'
 import { dropMendOrbs } from './mend-orbs-view'
+import { throwBubble } from './bubble-view'   // BETA M451
 
 export interface CastChip { key: string; name: string | null; cool: number; tooDear: boolean }
 interface VitalsLike { hp: number; hpMax: number }
@@ -112,6 +113,7 @@ export function useCasts(o: {
       channel.current = { ...beginChannel(sp), slot, keyDown: true }
       return
     }
+    if (sp.bubble) { if (!throwBubble(sp)) { flashAtAim(sp); hudSay(sp.label, 'item') } return }   // M451: Threshold wraps a keeper in a bubble (bubble-view.tsx), never a field
     if (sp.moveId === MEND_MOVE && dropMendOrbs(sp.heal, sp.label)) return   // M434: Mend drops its heal as orbs (mend-orbs-view.tsx) where that view is mounted
     if (fight) { castQueue.current.push(sp); return }   // (M440: a grapple bolt that catches no Hollow comes back through the host's onCast)
     if (sp.grapple && oRef.current.grappleHere?.()) { grapple.current.req = sp; return }   // M440: no Hollows here: the line latches   // the Wilds' CombatLayer resolves it and says what it caught

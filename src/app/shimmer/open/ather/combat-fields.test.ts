@@ -40,7 +40,7 @@ ok(castsHere(castForMove('cyclone-cage')), 'field is in the open world\'s runnab
 }
 // Threshold eats spit that crosses it
 {
-  const c = newCombat(1); runCast(c, T, eye, down, castForMove('threshold')); const f = c.fields![0]
+  const c = newCombat(1); runCast(c, T, eye, down, { ...castForMove('threshold'), bubble: false }); const f = c.fields![0]   // M451: the old doorway field (Threshold is a bubble now); a shelled field still eats spit
   c.spits.push({ x: f.x, y: 1, z: f.z, vx: 0, vy: 0, vz: 0, life: 9 }); stepFields(c, T, { x: 50, z: 50 })
   ok(c.spits.length === 0, 'threshold: spit inside survived')
 }

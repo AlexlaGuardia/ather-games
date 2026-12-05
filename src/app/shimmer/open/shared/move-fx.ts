@@ -17,6 +17,7 @@ import { ALL_MOVES } from '../../engine/moves'
 import { stateAoe } from '../../engine/arena-moves'
 import { castForMove, openAreaRadius } from '../../play3d/cast'
 import { GRAPPLE_TUNE, GRAPPLE_REACH, GRAPPLE_PULL, GRAPPLE_LAUNCH, type GrappleTune } from './grapple'   // M440
+import { BUBBLE_SECS, BUBBLE_HP, BUBBLE_RANGE } from './bubble'   // M451
 
 /** the status pill: untuned (nothing saved), tuned (saved), locked (Alex signed it off) */
 export const MOVE_STATUS = ['untuned', 'tuned', 'locked'] as const
@@ -68,6 +69,11 @@ export interface MoveFxEntry {
    *  cover for the Duration (blocks the walker, Hollows, rounds and spit: shared/solid-wall.ts); off/absent = the M428 line as before. */
   lineHeight?: number
   lineSolid?: boolean
+  /** BETA M451 (Alex 12-05, Threshold = an instant bubble): the bubble's time (s), its strength (shell HP) and how far off a mate may be
+   *  (m). Only a bubble move carries them (cast.ts `bubble`); absent = the code's (areaSecs / fieldHp / castRange). */
+  bubbleSecs?: number
+  bubbleHp?: number
+  bubbleRange?: number
   /** M441 (Alex 12-05, Pressure Lance "shoots the player forward like a lance"): a DASH move's distance (m) and speed (m/s). The game
    *  runs these in place of cast.ts's dashDist / dashSpeed (benchCastSpec); absent = the code's. Only a keeper dash move keeps them. */
   dashDist?: number
@@ -80,6 +86,22 @@ export interface MoveFxEntry {
   /** BETA M442 (Alex 12-05, "make it so i can tune the speed of projectiles"): a keeper PROJECTILE move's bolt speed (m/s). The game
    *  flies the bolt at this in place of cast.ts projSpeed (benchCastSpec `boltSpeed`); its REACH stays the move's own. Absent = the code's. */
   boltSpeed?: number
+}
+/** M451: a keeper move that throws a bubble (cast.ts `bubble`: Threshold) */
+export const isBubbleMove = (key: string): boolean => { const [side, id] = baseKeyOf(key).split(':'); return side === 'keeper' && !!castForMove(id ?? '').bubble }
+/** M451: the bubble a saved entry throws: each knob saved, else the move's own (cast.ts) */
+export function bubbleOf(key: string, e: MoveFxEntry | null): { secs: number; hp: number; range: number } {
+  const sp = castForMove(baseKeyOf(key).split(':')[1] ?? '')
+  return { secs: e?.bubbleSecs ?? sp.areaSecs, hp: e?.bubbleHp ?? sp.fieldHp, range: e?.bubbleRange ?? sp.castRange }
+}
+/** ★ M450 (Alex 12-05, Hush: "what you see is what it does"): a keeper cast that lays a LINGERING cloud (cast.ts status `linger` or
+ *  `hides`) and carries a saved cloud shape (a dome) runs that shape's `duration` as its time: the hide / blind lasts as long as the
+ *  cloud is drawn. null = not such a move (the code's areaSecs stands). */
+export function cloudSecsOf(key: string, e: MoveFxEntry | null): number | null {
+  const [side, id] = baseKeyOf(key).split(':')
+  if (side !== 'keeper' || !e?.shape || e.shape.kind !== 'dome') return null
+  const sp = castForMove(id ?? '')
+  return sp.archetype === 'status' && (sp.linger || sp.hides) ? e.shape.duration : null
 }
 /** M440: a keeper move whose bolt latches and reels its caster (cast.ts `grapple`: Tidal Arms) */
 export const isGrappleMove = (key: string): boolean => { const [side, id] = baseKeyOf(key).split(':'); return side === 'keeper' && !!castForMove(id ?? '').grapple }
@@ -227,7 +249,11 @@ export function benchCastSpec<S extends { moveId: string; areaSecs: number }>(sp
   // M441: a keeper DASH (Pressure Lance) runs its Workbench-saved distance / speed
   if (e && e.boltSpeed !== undefined && isBoltKeeper(key)) return { ...spec, boltSpeed: e.boltSpeed }   // M442: a keeper bolt flies at its saved Speed
   if (e && isDashKeeper(key) && (e.dashDist !== undefined || e.dashSpeed !== undefined)) { const d = dashOf(key, e); return { ...spec, dashDist: d.dist, dashSpeed: d.speed } }
-  if (!e || e.targeting !== 'location' || e.areaSecs === undefined || !isPlacedKeeper(key)) return spec
+  if (isBubbleMove(key)) { const b = bubbleOf(key, e); return { ...spec, areaSecs: b.secs, fieldHp: b.hp, castRange: b.range } }   // M451: the bubble's saved time / strength / reach
+  if (!e || e.targeting !== 'location' || e.areaSecs === undefined || !isPlacedKeeper(key)) {
+    const cloud = cloudSecsOf(key, e)   // M450: a lingering cloud lasts as long as its saved shape is drawn
+    return cloud !== null ? { ...spec, areaSecs: cloud } : spec
+  }
   const solid = solidLineOf(key, e)
   if (solid) return { ...spec, areaSecs: e.areaSecs, wallSolid: solid }
   if (castForMove(spec.moveId).archetype !== 'status') return { ...spec, areaSecs: e.areaSecs }
@@ -308,6 +334,13 @@ export function cleanEntry(raw: unknown, key?: string): MoveFxEntry {
   }
   // M442: a bolt's speed (in bounds, to its step), on a keeper projectile move only (or an unkeyed entry)
   if (!key || isBoltKeeper(key)) { const bs = snap(r.boltSpeed, BOLT_SPEED); if (bs !== undefined) out.boltSpeed = bs }
+  // M451: the bubble's time / strength / reach (in bounds, to their step), on a bubble move only (or an unkeyed entry)
+  if (!key || isBubbleMove(key)) {
+    const bs = snap(r.bubbleSecs, BUBBLE_SECS), bh = snap(r.bubbleHp, BUBBLE_HP), br = snap(r.bubbleRange, BUBBLE_RANGE)
+    if (bs !== undefined) out.bubbleSecs = bs
+    if (bh !== undefined) out.bubbleHp = bh
+    if (br !== undefined) out.bubbleRange = br
+  }
   // M441: a dash's distance / speed (in bounds, to their step), kept on a keeper move only
   if (!key || baseKeyOf(key).startsWith('keeper:')) {
     const dd = snap(r.dashDist, DASH_DIST), ds = snap(r.dashSpeed, DASH_SPEED)
@@ -332,6 +365,9 @@ export function copySettings(from: MoveFxEntry, into: MoveFxEntry, intoKey?: str
   if (f.lineWidth === undefined) delete out.lineWidth
   if (f.lineHeight === undefined) delete out.lineHeight
   if (!f.lineSolid) delete out.lineSolid
+  if (f.bubbleSecs === undefined) delete out.bubbleSecs
+  if (f.bubbleHp === undefined) delete out.bubbleHp
+  if (f.bubbleRange === undefined) delete out.bubbleRange
   if (f.grappleReach === undefined) delete out.grappleReach
   if (f.grapplePull === undefined) delete out.grapplePull
   if (f.grappleLaunch === undefined) delete out.grappleLaunch
@@ -359,7 +395,8 @@ export function moveArea(key: string): number | null {
     // M409 s3 (M407 s4 rule, now for every keeper shape): a keeper shape plays only in the OPEN WORLD, whose combat sim reads
     // areaSize as the disc's WIDTH (combat-casts: r = openAreaRadius). So the shape's edge is the zone's edge: Grey Arena 7 -> 3.5,
     // Monsoon Veil 7 -> 3.5, Hush 5 -> 2.5. A line / lane cast is not a disc, so none.
-    return (sp.holds || sp.archetype === 'status' || sp.archetype === 'field') && sp.areaSize > 0 && !sp.line && !sp.lane ? openAreaRadius(sp) : null
+    // M451: a bubble (Threshold) wraps a keeper, it lays no ground disc
+    return (sp.holds || sp.archetype === 'status' || sp.archetype === 'field') && sp.areaSize > 0 && !sp.line && !sp.lane && !sp.bubble ? openAreaRadius(sp) : null
   }
   if (side !== 'spirit') return null
   const mv = ALL_MOVES[id]; if (!mv) return null

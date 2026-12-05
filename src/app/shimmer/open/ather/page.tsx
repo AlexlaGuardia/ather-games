@@ -353,6 +353,7 @@ import { SKIN_HOLDS } from '../shared/touch-controls'
 import { AtherMiniMap } from './minimap'
 import { PartyPings, pingMarks } from '../shared/party-ping-view'   // BETA M347 s1: party pings
 import { MendOrbs } from '../shared/mend-orbs-view'   // BETA M434: Mend's heal drops as orbs the chord can take
+import { BubbleView } from '../shared/bubble-view'   // BETA M451: Threshold's bubble on a keeper
 import { setAimSource } from '../shared/party-ping'   // BETA M364 s1: aim pings land on gather nodes
 import { nodeAimBalls, spiritAimBalls } from './aim-sources'
 import type { SkinVitals } from '../../ui/hearth-hud'
@@ -2833,6 +2834,7 @@ function AtherSliceGame() {
         {!!mpZone && <RemoteSpirits peers={mp.peers} me={() => poseRef.current} ground={ground} />}   {/* M259 s1 */}
         <MendOrbs me={() => poseRef.current} ground={ground} vitals={() => vitalsRef.current} net={!!mpZone && !clusterRoom}
           heal={n => { if (zoneRef.current === 'wilds') eatQueue.current.push(n); else { const v = vitalsRef.current; v.hp = Math.min(v.hpMax, v.hp + n) } }} />   {/* M434: Mend's orbs */}
+        <BubbleView me={() => poseRef.current} ground={ground} net={!!mpZone && !clusterRoom} chord={!!party} />   {/* M451: Threshold's bubble */}
         {zone.kind === 'plot' && cover !== 'none' && <GroundCover cover={cover} ground={ground} skip={coverSkip} focus={poseRef} />}
         {zone.kind === 'wilds' && ww && <WildsBladeGrass ww={ww} net={net} focus={poseRef} />}   {/* BETA M285 */}
         {zone.kind === 'wilds' && wildsTrees && <ForestryFX ww={wildsTrees} aim={aimRef} fx={fxRef} ground={ground} />}

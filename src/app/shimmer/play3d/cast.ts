@@ -326,6 +326,10 @@ export interface CastSpec {
   /** shield stripped from every keeper caught in the cast's beam, ONCE per target per cast (Meltbore's EMP, Alex 11-18). 0 = none.
    *  Applied wherever a target carries a shield pool (keepers in PvP); Hollows carry none, so in the Wilds it strips nothing. */
   shieldStrip: number
+  /** M451 THRESHOLD = AN INSTANT BUBBLE (Alex 12-05, canon athernyx 72588d8): the cast wraps ONE keeper (the chord mate under the aim
+   *  within `castRange`, else the caster) in a bubble of mana skin: `fieldHp` its strength, `areaSecs` its time. One per caster
+   *  (a recast moves it), not solid, it takes the blows meant for the one inside. shared/bubble.ts owns the rules. */
+  bubble: boolean
   /** why this move has no sim behaviour yet — only set on 'unbuilt' */
   why?: string
 }
@@ -347,7 +351,7 @@ const BASE: Omit<CastSpec, 'moveId' | 'label' | 'tier' | 'archetype'> = {
   hides: false, decoySecs: 0, decoyOffset: 0, trapKeep: false, landStatuses: [], landSecs: 0, volley: 0,
   entomb: false, cage: false, topple: 0,
   motion: 'launch', impulseFwd: 0, impulseUp: 0, dashDist: 0, dashSpeed: 0,
-  senseRadius: 0,
+  senseRadius: 0, bubble: false,
   cloakBurn: 0, cloakRebuild: 0,
   sustainDrain: 0,
   shieldStrip: 0,
@@ -667,6 +671,10 @@ const BUILDS: Record<string, Build> = {
   // MOVE-JOBS PASS 2 (Alex ✓): a hiding cloud laid on you. Foes outside cannot see you or anyone inside; foes that walk
   // in lose track too. It hides, it does not blind a room: small, and it follows no one.
   hush:      { archetype: 'status', manaCost: 14, cooldownMs: 12000, castRange: 1, areaSize: 5, areaSecs: 6, statuses: ['blinded'], linger: true, hides: true },
+  // ★ M451 (Alex 12-05, canon AMENDED athernyx 72588d8): Threshold is now an INSTANT BUBBLE on one keeper (the ally under your aim
+  // within castRange, or you), fieldHp its strength, areaSecs its time, one at a time, not solid (shared/bubble.ts). The doorway
+  // field below is history: `archetype` stays 'field' (casting.ts verdicts, play3d's voxel host) but every open-world host reads
+  // `bubble` first, and runCast places no field for it.
   // ── Barrier's doubled focus (canon 2026-09-02, built the same day) ─────────────────────────
   // "Paid at the cast and then it holds itself: it does not drain you, does not follow you." So it
   // is a PLACED field, never a stance — the passives own the held shell and its drain. "A novice
@@ -676,7 +684,7 @@ const BUILDS: Record<string, Build> = {
   // "Gone at the first hard blow" — `fieldHp` 20 (ruled by Alex 2026-09-02, the same evening the row
   // shipped without it): one Keenshard (24) or Forked Bolt (19, nearly) takes the door; a Hollow's
   // light rounds need several. Firewall and Cyclone Cage stay 0 — a round does not shatter fire.
-  threshold: { archetype: 'field', manaCost: 14, cooldownMs: 8000, castRange: 6, areaSize: 2.4, areaSecs: 5, fieldDps: 0, fieldStopsShots: true, fieldHp: 20 },
+  threshold: { archetype: 'field', manaCost: 14, cooldownMs: 8000, castRange: 6, areaSize: 2.4, areaSecs: 5, fieldDps: 0, fieldStopsShots: true, fieldHp: 20, bubble: true },
 
   // ── Ultimates ────────────────────────────────────────────────────────────────────────────────
   // MOVE-JOBS PASS 2 (Magii ruled 09-28, "arcs between every target"): 10s in which every round that lands arcs to

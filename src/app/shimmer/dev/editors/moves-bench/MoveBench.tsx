@@ -21,6 +21,8 @@ import { baseKeyOf, cleanEntry, copySettings, defaultEntry, moveArea, puffLineOf
   LINE_HEIGHT, lineHeightOf, solidLineOf, DASH_DIST, DASH_SPEED, isDashKeeper, dashOf, BOLT_SPEED, isBoltKeeper, boltSpeedOf, benchTravel } from '../../../open/shared/move-fx'
 import { GRAPPLE_REACH, GRAPPLE_PULL, GRAPPLE_LAUNCH } from '../../../open/shared/grapple'   // M440
 import { grappleOf, isGrappleMove } from '../../../open/shared/move-fx'
+import { bubbleOf, isBubbleMove } from '../../../open/shared/move-fx'   // M451
+import { BUBBLE_SECS, BUBBLE_HP, BUBBLE_RANGE } from '../../../open/shared/bubble'
 import { lineAngleAcross, wallLineScale, wallLineSpots } from '../../../open/shared/wall-line'   // M428 s2: a LINE wall's preview
 import { cleanShape, inDome, shapeKindsFor, SHAPE_DEFAULTS, SHAPE_PARAMS, type MoveShape, type ShapeKind } from '../../../open/shared/move-shape-core'
 import { ShapeLayer } from '../../../open/shared/move-shape'
@@ -372,6 +374,29 @@ function BoltKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveFxEntr
     </div>
   )
 }
+/** BETA M451 (Alex 12-05, Threshold = an instant bubble): the bubble's Duration, its Shell HP and the Range a mate may stand at. Saved on
+ *  the move (bubbleSecs, bubbleHp, bubbleRange); the game throws the bubble with them (benchCastSpec, shared/bubble.ts). Unsaved = the code's. */
+function BubbleKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveFxEntry; set: (d: MoveFxEntry) => void }) {
+  const b = bubbleOf(moveKey, draft), own = bubbleOf(moveKey, null)
+  const lab: React.CSSProperties = { fontSize: 11, color: '#e8b04a', display: 'flex', gap: 6, alignItems: 'center' }
+  const val: React.CSSProperties = { color: '#ddd6ea', fontVariantNumeric: 'tabular-nums', minWidth: 40 }
+  return (
+    <div data-bubble-knobs style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+      <label style={lab}>Bubble duration
+        <input data-knob="bubbleSecs" type="range" min={BUBBLE_SECS.min} max={BUBBLE_SECS.max} step={BUBBLE_SECS.step} value={b.secs} onChange={e => set({ ...draft, bubbleSecs: Number(e.target.value) })} />
+        <b style={val}>{b.secs} s</b></label>
+      <label style={lab}>Shell HP
+        <input data-knob="bubbleHp" type="range" min={BUBBLE_HP.min} max={BUBBLE_HP.max} step={BUBBLE_HP.step} value={b.hp} onChange={e => set({ ...draft, bubbleHp: Number(e.target.value) })} />
+        <b style={val}>{b.hp}</b></label>
+      <label style={lab}>Range
+        <input data-knob="bubbleRange" type="range" min={BUBBLE_RANGE.min} max={BUBBLE_RANGE.max} step={BUBBLE_RANGE.step} value={b.range} onChange={e => set({ ...draft, bubbleRange: Number(e.target.value) })} />
+        <b style={val}>{b.range} m</b></label>
+      {(draft.bubbleSecs !== undefined || draft.bubbleHp !== undefined || draft.bubbleRange !== undefined) && <button data-act="bubble-reset" style={{ ...chip, padding: '1px 6px', fontSize: 10 }}
+        onClick={() => { const n = { ...draft }; delete n.bubbleSecs; delete n.bubbleHp; delete n.bubbleRange; set(n) }}>reset</button>}
+      <span style={{ fontSize: 10, color: '#8d86a0' }}>move&apos;s own: {own.secs} s, {own.hp} HP, {own.range} m · the game uses these</span>
+    </div>
+  )
+}
 /** BETA M440 (Alex 12-05, Tidal Arms = a grappling hook): the line's Reach, its Pull speed and the Launch at the end. Saved on the
  *  move (grappleReach, grapplePull, grappleLaunch); the game reels with them (shared/grapple.ts). Unsaved = the code's. */
 function GrappleKnobs({ draft, set }: { draft: MoveFxEntry; set: (d: MoveFxEntry) => void }) {
@@ -402,7 +427,7 @@ const TARGET_HINT: Record<MoveTargeting, string> = { location: 'placed on the gr
 function MoveSetup({ moveKey, draft, set, targeting, secs, tag }: { moveKey: string; draft: MoveFxEntry; set: (d: MoveFxEntry) => void; targeting: MoveTargeting; secs: number; tag: string }) {
   const own = targetingFor(moveKey, tag), placed = isPlacedKeeper(moveKey), code = codeAreaSecs(moveKey)
   const pickT = (t: MoveTargeting) => { const n = { ...draft, targeting: t, at: atFor(t) }; set(n) }
-  const live = targeting === 'location' ? placed : false
+  const live = targeting === 'location' ? placed && !isBubbleMove(moveKey) : false   // M451: a bubble's time is its own knob (BubbleKnobs)
   return (
     <section data-move-setup style={{ flex: '1 1 100%', display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center', background: '#1a1922', border: '1px solid #3a3156', borderRadius: 6, padding: '8px 10px' }}>
       <label style={{ fontSize: 11, color: '#e8b04a', display: 'flex', gap: 6, alignItems: 'center' }}>Family
@@ -422,6 +447,7 @@ function MoveSetup({ moveKey, draft, set, targeting, secs, tag }: { moveKey: str
           {draft.areaSecs !== undefined && <button data-act="duration-reset" style={{ ...chip, padding: '1px 6px', fontSize: 10 }} onClick={() => { const n = { ...draft }; delete n.areaSecs; set(n) }}>reset</button>}</label>}
       {targeting === 'location' && <WallShapeKnobs moveKey={moveKey} draft={draft} set={set} />}
       {isGrappleMove(moveKey) && <GrappleKnobs draft={draft} set={set} />}
+      {isBubbleMove(moveKey) && <BubbleKnobs moveKey={moveKey} draft={draft} set={set} />}
       {isDashKeeper(moveKey) && <DashKnobs moveKey={moveKey} draft={draft} set={set} />}
       {isBoltKeeper(moveKey) && <BoltKnobs moveKey={moveKey} draft={draft} set={set} />}
       <span data-setup-note data-game-reads={live ? 1 : 0} style={{ fontSize: 10, color: '#8d86a0', flex: '1 1 220px' }}>

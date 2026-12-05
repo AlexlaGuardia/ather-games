@@ -22,6 +22,8 @@ import { armedGun, sigilKey } from '../shared/gun-sigil'   // M93 s4: the fitted
 import { useLoadout } from '../shared/loadout'
 import { useBirth } from '../birth-gate'
 import { weaponDef } from '../../engine/weapons'
+import { wornBubble } from '../shared/bubble-view'   // BETA M451: the bubble around me takes a blow first (combat.ts hurtKeeper)
+import { hurtKeeper } from './combat'   // M451 check hook (__fight.blow)
 import { newCombat, stepCombat, punchHollow, applyNetHit, remoteH, takeNetHurts, skinOf, fire, reload, populate, revive, spawnHollow, spawnCrawler, SETTLE, topUpDue, HEAD_Y, fxOn, SHAMBLER, FLOATER, POOLER, poolerScale, type Combat, type Terrain, type CombatEvent, type Hollow, type HollowKind, stepTrigger, dropBurst, swapGun, stepAway, canReload, heldGun, M151, groupPack } from './combat'
 import { nestRaise, type LostGround } from './lost-grounds'   // BETA M384 s1
 import { live as liveSolids } from './dynamic-solids'
@@ -829,6 +831,9 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       // and a spit stop on: obstacles.ts, standing solid walls included)? t along it, or null
       solidCut: (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => T.structures ? segmentHit(T.structures, ax, ay, az, bx, by, bz)?.t ?? null : null,
       hurt: (n: number) => { if (!navigator.webdriver) return; const k = c.current.keeper; if (k.hp > 0) k.hp = Math.max(1, k.hp - n) },   // M434 check hook (scripts/m434-mend-orbs-check.mts): automation only, a keeper below full to take Mend's orbs
+      hides: () => (c.current.hides ?? []).map(h => ({ moveId: h.moveId, r: h.r, left: +(h.until - (c.current.clock ?? 0)).toFixed(2) })),   // M450 check hook: READ only
+      // M451 check hook (scripts/m451-threshold-bubble-check.mts): automation only, a real blow of `n` through hurtKeeper (the bubble first)
+      blow: (n: number) => { if (!navigator.webdriver || !(n > 0) || n > 50) return null; const C = c.current, hp0 = C.keeper.hp; C.bubble = wornBubble(); hurtKeeper(C, n); return { hp0, hp: C.keeper.hp, bubble: C.bubble ? C.bubble.hp : null } },
       // M407 s3 check hook (scripts/m407-grey-arena-check.mts): what `dmg` costs this Hollow through the live hit path (applyNetHit: vulnerable x1.3)
       bolts: () => ({ launched: BL.launched, live: (c.current.bolts ?? []).map(b => ({ id: b.id, move: b.moveId, speed: b.speed, reach: b.reach, went: +b.went.toFixed(2), x: +b.x.toFixed(2), y: +b.y.toFixed(2), z: +b.z.toFixed(2) })), log: [...BL.log], clock: c.current.clock ?? 0 }),   // M442 check hook: READ only
       hitTest: (id: number, dmg: number) => { const h = c.current.hollows.find(o => o.id === id); if (!h) return null; const b = h.hp; applyNetHit(c.current, id, dmg); return b - h.hp } }   // checks' hook: READ only (#1651: hp, others)
@@ -965,6 +970,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     const C = c.current
     HF.now = _.clock.elapsedTime   // M291: the hit-feel clock = the pose clock
     C.mana = mana
+    C.bubble = wornBubble()   // M451
     C.noPay = HT.n > 0 || !!SPF.s   // BETA M361: ?hollowtest pays nothing (no grey matter dropped); M363 ?spawnfeel the same
     // M176: the guns not in hand, in every zone (real time: the dial is seconds, not frames). Off the Wilds nothing else steps a
     // reload or tells the page about one.

@@ -20,6 +20,7 @@ import { CHAMP2 } from './champ2'
 import { stepCrumbles, type Crumble } from './champ-crumble'
 import { easeRemote, NET_HIT_MAX } from '../shared/fight-share'   // M28: a non-host's Hollows ease to the host's snapshot
 import { ECON, payReload } from '../shared/vitals-economy'
+import { absorbBubble, type Bubble } from '../shared/bubble'   // BETA M451: Threshold's bubble takes a blow first
 import { H2, h2Walker, h2Track, h2Chase, h2MayWind, h2Rise, h2Zips, h2EaseSink, h2Flinch, h2Creep, h2Stray, h2Brood, leadAim, h2Mass, h2Bit, h2Roam, h2Roams, walks, formWalker, formScale, mayFuse, h2DropTick, type H2Form } from './hollows2'   // BETA M358 s1 (?hollows2=1): the Hollows pass
 import { stepFlit, flitHit, type FlitStep } from './flit-pose'
 import { bodyBlocked, segmentHit, lineOfSight, steer, type Structures, type SteerMem } from './obstacles'
@@ -265,6 +266,10 @@ export interface Combat {
   /** M80: the keeper's OWN Mana Skin, charged by holding F (shared/use-skin-charge.ts). Takes a blow after any field's skin;
    *  pops at 0 like it. Unset = none. */
   skin?: { cur: number; cap?: number }
+  /** BETA M451 THRESHOLD: the bubble wrapping THIS keeper (shared/bubble.ts; a mate's cast or my own). The layer hands it in each frame
+   *  (bubble-view.tsx wornBubble: the store's own object, so a drain here IS the store's). Takes a blow FIRST, before any field skin or
+   *  the keeper's own (hurtKeeper). Unset/null = none. */
+  bubble?: Bubble | null
   /** BETA M28 shared fights: a NON-HOST in a party. The host runs the Hollows (fight-share.ts snapshots); here they only
    *  ease to the host's word: no AI, no spawning, no spit; a round that hits one flashes it and queues the hit in `netHits`
    *  (slice 3 sends them to the host), and never changes its hp (the host decides that). */
@@ -428,6 +433,7 @@ export function skinField(c: Combat): CombatField | null {
 }
 /** What the HUD draws over the health bar: the skin holding the keeper and its full size (0 / 0 = none). */
 export function skinOf(c: Combat): { skin: number; skinMax: number } {
+  if (c.bubble && c.bubble.hp > 0) return { skin: c.bubble.hp, skinMax: c.bubble.max }   // M451: the bubble around me
   const f = skinField(c)
   if (f) return { skin: f.shell!, skinMax: f.shellMax ?? f.shell! }
   return c.skin && c.skin.cur > 0 ? { skin: c.skin.cur, skinMax: c.skin.cap ?? ECON.skinCap } : { skin: 0, skinMax: 0 }   // M80: the keeper's own
@@ -443,6 +449,13 @@ export function hurtKeeper(c: Combat, raw: number) {
   const k = c.keeper
   if (k.hp <= 0) return
   let cost = blowCost(k, raw)
+  const b = c.bubble
+  if (b && b.hp > 0 && cost > 0) {   // M451: the bubble around me takes the blow first (M452's 40% rule = absorbBubble's share)
+    const r = absorbBubble(b, cost)
+    cost = r.rest
+    c.events.push({ kind: 'skin', absorbed: r.absorbed })
+    if (r.popped) c.events.push({ kind: 'skin-pop' })
+  }
   const f = skinField(c)
   if (f) {
     const absorbed = Math.min(f.shell!, cost)

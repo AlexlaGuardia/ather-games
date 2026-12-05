@@ -3,7 +3,10 @@
 // it before health, it pops ONCE at 0 and the field goes with it; the EMP (stripSkin) pops it outright.
 import { newCombat, spawnHollow, stepCombat, hurtKeeper, applyNetHurt, skinOf, stripSkin, SHAMBLER, type Terrain, type CombatEvent } from './combat'
 import { runCast, stepFields } from './combat-casts'
-import { castForMove } from '../../play3d/cast'
+import { castForMove as castSpec } from '../../play3d/cast'
+// M451: Threshold now throws a BUBBLE (shared/bubble.test.ts), not a field. The M59 FIELD skin it was tested through stays (Overpressure
+// and any shelled field), so these legs keep Threshold's old 20-shell doorway field as their subject: its spec with the bubble off.
+const castForMove = (m: string) => ({ ...castSpec(m), bubble: false })
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  x', m) } }
 const T: Terrain = { heightAt: () => 0, walkable: () => true } as unknown as Terrain

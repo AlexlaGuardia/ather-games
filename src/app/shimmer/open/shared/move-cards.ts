@@ -42,7 +42,7 @@ export const MOVE_CARD: Record<string, string> = {
   'keenshard': 'Every ounce of pressure driven to one crystalline point and loosed. One shard, no spread. It pierces where a thrown stone would only break.',
   'meltbore': 'Molten focus held against one spot until the spot stops existing. Slow, undramatic, and nothing refuses it forever. The breach move.',
   'hush': 'Vapor spread wide and carrying nothing but itself. Sight goes soft, sound goes flat, edges stop agreeing on where they are.',
-  'threshold': 'The shell set down instead of worn: across a doorway, over a companion, wherever you are not. Paid once at the cast, then it holds itself where it was put until it has dispersed all it can.',
+  'threshold': 'A bubble of mana skin thrown around one keeper: the ally under your aim, or you when nobody is. It is not solid. It takes the hits meant for the one inside until its time or its strength runs out.',   // lark 12-05j SIGNED MAIN (M451)
   'flame-barrage': 'A volley of fire that independently tracks and curves mid-flight, a burning flock.',
   'gate': 'Bind two points into one and step through. Utility, not damage. The founded craft.',
   'healing-grove': 'A living sanctuary grown and tended. Everyone within is steadily restored.',
