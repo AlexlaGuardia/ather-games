@@ -402,3 +402,4 @@
 - 2026-12-05 05:2x Alex: tested Mana'nana + Voranyx this morning, 'looking good so far'
 - 2026-12-05 05:5x Alex: cabinets ONLY from Spinners; each underground tavern has an arcade room selling one for 50k if found; or grand prize for clearing a game's slice -> mailbox at the shipyard
 - 12-05 06:03 Alex: settlement gates open when that settlement's Hollows are cleared
+- 12-05 06:12 Alex (in Move Bench): the list of 46 abilities: separate the IN-GAME ones from the ones still on the shelf
