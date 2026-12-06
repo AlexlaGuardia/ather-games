@@ -29,7 +29,7 @@ try {
     ids.forEach((id, k) => { slots[k + 1] = { id, n: 3 } }); slots[0] = { id: 'waymark', n: 12 }
     localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
   }, IDS)
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
   await p.keyboard.press('KeyI'); await sleep(1500)
   const rows = await p.evaluate((ids: string[]) => ids.map((id, k) => {
     const b = document.querySelector(`[data-panel="pack-bag"] [data-slot="${k + 1}"]`) as HTMLElement | null

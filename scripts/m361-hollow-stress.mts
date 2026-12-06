@@ -55,7 +55,7 @@ for (const N of Ns) {
       })
     })
     const q = N ? `&hollowtest=${N}` : ''
-    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000 })
     const renderer = await p.evaluate(() => { const c = document.createElement('canvas').getContext('webgl2')!, e = c.getExtension('WEBGL_debug_renderer_info'); return e ? String(c.getParameter(e.UNMASKED_RENDERER_WEBGL)) : '?' })
     const nudge = () => p.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F13', code: 'F13' }))).catch(() => {})   // keeps idle mode off

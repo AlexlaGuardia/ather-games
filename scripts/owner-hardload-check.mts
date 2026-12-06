@@ -81,7 +81,7 @@ const pruneAt = async (t: { x: number; z: number; id: string }) => {
 let pass = false
 try {
   // ── 1 + 2: first hard load, a prune ────────────────────────────────────────────────────────────────────────────
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await toWilds()
   res.slot0 = await slot(SK)
   let lv = barLevel(); await pruneAt(g1); res.bar1 = await lv; await frame('hardload-1')

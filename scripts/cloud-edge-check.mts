@@ -26,7 +26,7 @@ async function open(hour: number): Promise<Page> {
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
-  await p.goto(`${url}/shimmer/open/ather?hour=${hour}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=${hour}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function', { timeout: 240000 })
   await sleep(4000); await p.mouse.click(480, 300); await sleep(1000)
   return p

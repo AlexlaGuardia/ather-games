@@ -70,7 +70,7 @@ res.boughtTap = await click('[data-decor-item="water_tap"] button'); await wait(
 res.boughtTank = await click('[data-decor-item="water_tank"] button'); await wait(700)
 res.afterSmithy = { marks: (await read('ather:trade:trial-ledger'))?.marks, bag: await bag() }
 
-await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
 step('1. build it at th')
 // 1. build it at the table

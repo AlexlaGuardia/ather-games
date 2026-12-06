@@ -97,7 +97,7 @@ try {
   const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
   const tp = async (x: number, z: number, yaw: number) => { await p.evaluate((a: number, b: number, c: number) => (window as any).__ather.tp(a, b, c), x, z, yaw); await poll(async () => { const s = await st(); return Math.hypot(s.x - x, s.z - z) < 0.3 }, 10000); await sleep(1200) }
 
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   // the Glade is no longer the Wilds' waymark: a keeper goes there by the real travel (set down where a newborn wakes, facing Greg)
   await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function', { timeout: 240000 })
   for (let i = 0; i < 40 && !(await p.evaluate(() => (window as any).__ather?.zone?.() === 'glade')); i++) { await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await sleep(4000) }

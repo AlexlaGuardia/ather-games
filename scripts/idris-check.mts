@@ -27,7 +27,7 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 const p = await br.newPage()
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 // seed once (the first document only), so the second visit reads what the cut wrote
-await p.goto(`${URL}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${URL}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
 await p.evaluate((invJson, loJson) => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.inv.v1', invJson); localStorage.setItem('open.loadout.v1', loJson); localStorage.removeItem('ather:trade:trial-ledger'); localStorage.removeItem('open.idris.met') }, JSON.stringify(inv), JSON.stringify(loadout))
 await p.setViewport({ width: 960, height: 640 })
 let fails = 0, shot = 0

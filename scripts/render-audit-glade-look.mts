@@ -20,7 +20,7 @@ try {
   const g = await (await br.createBrowserContext()).newPage(); g.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await g.setViewport({ width: 1280, height: 800 }); await g.evaluateOnNewDocument('window.__name = (f) => f')
   await g.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
-  await g.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await g.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await g.waitForFunction(() => typeof (window as W).__ather?.travel === 'function', { timeout: 240000 })
   for (let i = 0; i < 40 && !(await g.evaluate(() => (window as W).__ather?.zone?.() === 'glade')); i++) { await g.evaluate(() => (window as W).__ather.travel({ kind: 'glade' })); await sleep(4000) }
   ok(await g.evaluate(() => (window as W).__ather?.zone?.() === 'glade'), 'in the Glade')

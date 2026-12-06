@@ -46,7 +46,7 @@ try {
     localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
     localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [room], chests: [], pieces: [] }))
   }, ROOM)
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function', { timeout: 180000 }); await sleep(2500); await hideCard(p)
   const b = benchOf(ROOM)
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), b.x, b.z - 1.4); await sleep(1800); await aimAt(p, b.x, b.z, 0.6)
@@ -73,7 +73,7 @@ try {
       if (last?.s !== s) { w.__pulseAt.push({ id, s, t: performance.now(), anim: getComputedStyle(e).animationName }); if (w.__pulseLog.at(-1) !== s) w.__pulseLog.push(s) } } })
       .observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-morel-pulse', 'class'] })
   })
-  await q.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&morel=fast`, { waitUntil: 'load', timeout: 240000 })
+  await q.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg&morel=fast`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(() => q.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__morelHints), 240000), '2. in the Wilds on the errand, hints mounted')
   ok(await poll(() => q.evaluate(() => !!document.querySelector('[data-say="morel"] .morel-pulse[data-morel-pulse="1"]')), 120000), '2. a new Morel line arrives WITH the pulse (class + data-morel-pulse=1)')
   const cloned = await q.evaluate(() => {

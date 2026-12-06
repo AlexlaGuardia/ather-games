@@ -49,7 +49,7 @@ try {
   })
   const text = () => p.evaluate(() => document.body.innerText) as Promise<string>
   const litOf = async (id: string) => ((await A('wmLit')) as { id: string; lit: boolean }[]).find(k => k.id === id)?.lit
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await load()
   ok(await toWilds(), 'into the Wilds')
   // stand on infected ground away from Greg's stone, outside any settlement, then answer its grey

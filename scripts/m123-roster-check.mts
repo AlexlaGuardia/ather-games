@@ -71,7 +71,7 @@ try {
   const pick = (label: string) => p.evaluate((l: string) => { const b = [...document.querySelectorAll<HTMLButtonElement>('[data-talk-option]')].find(e => (e.textContent ?? '').replace(/^›/, '').trim().startsWith(l)); b?.click(); return !!b }, label)
   const greg = async () => { await A('open', 'greg'); await poll(async () => !!(await bubble()), 10000); await sleep(500); return { line: (await bubble()) ?? '', opts: await opts() } }
   const closeTalk = async () => { await p.keyboard.press('Escape'); await sleep(500); if ((await opts()).length) { await pick(ANSWERS.bye); await sleep(500) } }
-  const boot = async () => { await p.goto(`${url}/shimmer/open/ather?hour=14${player ? '' : '&spirits=3d'}`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(4000) }
+  const boot = async () => { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14${player ? '' : '&spirits=3d'}`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(4000) }
   const count = (inv: any, id: string) => ((inv?.slots ?? []) as ({ id: string; n: number } | null)[]).filter(s => s?.id === id).reduce((a, s) => a + s!.n, 0)
   const roster = () => p.evaluate(() => ({
     open: !!document.querySelector('[data-panel="grimoire"]'), roster: !!document.querySelector('[data-roster]'),

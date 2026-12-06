@@ -44,7 +44,7 @@ async function open(owner: boolean, ids: string[] = ['pa', 'pb', 'pc']) {
     for (const k of ['ather.spiritFollow.v1', 'ather.spiritParty.v1']) localStorage.setItem(k, JSON.stringify(s.ids))
     localStorage.removeItem('ather.spiritStats.v1')
   }, { pieces: BEDS, pots: POTS, tut: TUT, ids })
-  await p.goto(`${url}/shimmer/open/ather?hour=14${Q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14${Q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.travel, { timeout: 240000 }); await sleep(4000)
   await p.mouse.click(195, 644); await sleep(500)
   // 12-02: retry the waymark as m357/m156 do (one travel can be dropped while the page settles: run 1202-105252 waited 120 s on it)

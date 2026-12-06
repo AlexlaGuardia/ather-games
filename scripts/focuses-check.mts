@@ -61,7 +61,7 @@ const frame = async () => { try { await p.screenshot({ path: `${out}/_f.png` }) 
 const tp = async (x: number, z: number, yaw: number) => { await p.evaluate((a, b2, c) => (window as any).__ather.tp(a, b2, c), x, z, yaw); await sleep(1500); await frame(); await frame() }
 const click = (sel: string) => p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return false; e.click(); return true }, sel)
 const bodyText = () => p.evaluate(() => document.body.innerText)
-await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
 // 1. the bench: Carpentry → Goldwood Blade, then Goldwood Spike (M185 s1: both at the carpenter; real E)
 const bench = async (r: Room, focus: string) => {

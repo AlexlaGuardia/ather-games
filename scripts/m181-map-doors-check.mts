@@ -38,7 +38,7 @@ async function open(tag: string, tut: Tut, party = '', extra: Record<string, str
       for (const [k, v] of Object.entries(JSON.parse(x) as Record<string, string>)) localStorage.setItem(k, v)
       if (c) localStorage.setItem('ather:mp:party', c) } catch { /* sandboxed frame */ }
   }, JSON.stringify(tut), JSON.stringify(makeSpot(GLADE_TILE, sx, sz, yaw)), party, JSON.stringify(extra))
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 }); await ready(p)
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 }); await ready(p)
   ok(await poll(async () => (await A(p, 'zone')) === 'glade', 60000), `${tag}: wakes in the Glade beside the gate`)
   await sleep(4000)
   if (phone) { await p.touchscreen.tap(195, 420); await sleep(800) }   // the phone's start card

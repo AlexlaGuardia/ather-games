@@ -35,7 +35,7 @@ try {
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function', { timeout: 180000 })
   for (let i = 0; i < 40 && !(await p.evaluate(() => (window as any).__ather?.zone?.() === 'glade')); i++) { await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await sleep(4000) }
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'glade' && !!(window as any).__ather?.state && !!(window as any).__glade, { timeout: 180000 }); await p.waitForFunction(() => (window as any).__glade.blueprints().includes('hazel'), { timeout: 60000 }).catch(() => {}); await sleep(1500)   // the lot's own fetch lands first, then ours stands over it

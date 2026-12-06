@@ -40,7 +40,7 @@ const same = (a: object, b: object) => JSON.stringify(Object.entries(a).filter((
 const travel = async (x: number, z: number) => { for (let k = 0; k < 8; k++) { await p.evaluate((x, z) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: 'first-wilds', x, y: 0, z, biome: 2, made: 0 } }), x, z); await sleep(5000); await frame(); const s = await A<{ px: number; pz: number }>('state()'); if (await A('zone()') === 'wilds' && Math.hypot(s.px - x, s.pz - z) < 30) { await sleep(3000); return true } } return false }
 const tp = async (x: number, z: number) => { await p.evaluate((x, z) => (window as any).__ather.tp(x, z, Math.PI / 2), x, z); await sleep(700); await frame() }
 try {
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.prune, { timeout: 240000, polling: 1000 }); await sleep(4000)
   if (mobile) await p.touchscreen.tap(195, 644); else await p.mouse.click(450, 450); await sleep(500)
   const sx = gold.x + 6, sz = gold.z

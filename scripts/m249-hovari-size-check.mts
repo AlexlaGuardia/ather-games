@@ -33,7 +33,7 @@ try {
     for (const k of ['ather.spiritFollow.v1', 'ather.spiritFed.v1']) localStorage.removeItem(k)
     localStorage.setItem('ather.spiritParty.v1', JSON.stringify(['hv-check']))
   }, [{ id: 'hv-check', item: 'spirit_planter', x: P.x, z: P.z, q: 0, placedAt: 1 }], { 'hv-check': { seed: 'mana_seed_hummingbird', at: Date.now() - BLOOM_MS - 60000, bloomed: true } })
-  await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&spirits=3d`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 })
   await dismissStartCard(p)
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), P.x - 1.5, P.z + 2.5)

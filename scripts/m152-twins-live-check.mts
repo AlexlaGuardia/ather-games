@@ -72,7 +72,7 @@ async function leg(phone: boolean) {
   ok(again === 'Yours', `${L}: the button now reads ${again}`)
   await p.screenshot({ path: `${out}/${L}-2-bought.png` })
   // 2 · the Wilds: the Character tab, the secondary slot
-  await p.goto(`${url}/shimmer/open/ather?hour=14&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather?.combat && !!(window as any).__fpGun, { timeout: 240000 }); await sleep(4000)
   if (phone) { await dismissStartCard(p).catch(() => false); await p.touchscreen.tap(195, 500).catch(() => {}) } else await dismissStartCard(p).catch(async () => { await p.mouse.click(640, 300) })
   await sleep(1200)

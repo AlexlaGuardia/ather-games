@@ -58,7 +58,7 @@ async function run(ao: boolean) {
       await p.keyboard.press('Backquote'); await sleep(800)
     }
   }
-  await p.goto(`${url}/shimmer/open/ather?hour=13&home=1&tune=1${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&home=1&tune=1${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3000)
   if ((await p.evaluate(() => (window as any).__ather.zone())) !== 'plot') await p.evaluate(() => (window as any).__ather.travel({ kind: 'plot' }))
   ok(await until(() => p.evaluate(() => (window as any).__ather.zone() === 'plot'), 60000), `${tag}: on the keeper's own plot`)
@@ -69,7 +69,7 @@ async function run(ao: boolean) {
     await sleep(8000); await zone('glade', false)
   }
   if (wilds) {
-    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&tune=1${q}`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg&tune=1${q}`, { waitUntil: 'load', timeout: 240000 })
     ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), `${tag}: in the Wilds`)
     await sleep(8000); await zone('wilds', true)
   }

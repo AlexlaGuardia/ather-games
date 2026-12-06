@@ -30,7 +30,7 @@ try {
     kept.forEach(([id, n], i) => { slots[10 + i] = { id, n } })
     localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
   }, KEPT)
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   if (PHONE) { await sleep(8000); await dismissStartCard(p, 60000) }   // the phone card can sit over the boot
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500)
   if (PHONE) await dismissStartCard(p)

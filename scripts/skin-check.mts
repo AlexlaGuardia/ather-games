@@ -23,7 +23,7 @@ await p.evaluateOnNewDocument(() => {
   localStorage.setItem('open.loadout.v1', JSON.stringify({ v: 1, guns: ['charred-rifle', 'repeater'], primary: 'charred-rifle', secondary: 'repeater', kael: true,
     vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: 'Threshold' }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: 'Cyclone Cage' }], tactical: 'starter-bracelet', signature: 'starter-glove' }))
 })
-await p.goto(`${origin}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000 }); await sleep(5000)
 await p.addStyleTag({ content: 'nextjs-portal{display:none!important}' }).catch(() => {})   // the dev overlay sits on the bar
 let fails = 0

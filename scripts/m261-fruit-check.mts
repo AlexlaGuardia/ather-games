@@ -64,13 +64,13 @@ try {
   const setWorks = (w: unknown) => p.evaluate(v => localStorage.setItem('open.works.v1', JSON.stringify(v)), w)
   const A = (k: string, ...a: unknown[]) => p.evaluate((k: string, a: unknown[]) => { const f = (window as any).__ather?.[k]; return typeof f === 'function' ? f(...a) : null }, k, a)
   const load = async (q = '') => {
-    await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d${q}`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&spirits=3d${q}`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500)
     try { await dismissStartCard(p) } catch { /* best effort */ }
     // after the Wilds leg the save wakes the keeper in the Wilds: go home first (m241's way)
     if ((await A('zone')) !== 'plot') { await A('travel', { kind: 'plot' }).catch(() => null); await poll(async () => (await A('zone')) === 'plot', 90000); const tpUp = () => p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function', { timeout: 45000 }).then(() => true).catch(() => false)
       // 11-29: after the Wilds leg the in-page hop leaves the walker without `tp` (never came back in 240 s); the keeper is saved at home by now, so a fresh load is the readiness signal
-      if (!(await tpUp())) { await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d${q}`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function', { timeout: 240000 }) }
+      if (!(await tpUp())) { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&spirits=3d${q}`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function', { timeout: 240000 }) }
       await sleep(3000); try { await dismissStartCard(p) } catch { /* best effort */ } }
   }
 

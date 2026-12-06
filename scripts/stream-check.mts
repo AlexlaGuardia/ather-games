@@ -13,7 +13,7 @@ await p.setViewport({ width: 1100, height: 680 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 160)))
 // arrive at Greg's waymark by the page's own ?waymark= (11-21 sweep: a travel() sent before the Wilds index lands only
 // toasts 'still loading', so the zone never turned 'wilds' and the wait timed out; same race rinning-check fixed 11-20)
-await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000 }); await sleep(3000)
 const where = () => p.evaluate(() => { const A = (window as any).__ather, s = A.state(); return { zone: A.zone(), x: Math.round(s.px), z: Math.round(s.pz), y: +s.py.toFixed(1) } })
 const hop = async (x: number, z: number) => { await p.evaluate((x, z) => (window as any).__ather.tp(x, z, -Math.PI / 2), x, z); await sleep(3500); return where() }

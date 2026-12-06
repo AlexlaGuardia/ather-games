@@ -46,7 +46,7 @@ const openBank = async (x: number, z: number) => { await tp(x, z + 1.3, 0); awai
 const boot = async () => {
   await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function' && !!(window as any).__melee, { timeout: 180000 }); await sleep(2500)
 }
-await p.goto(`${url}/shimmer/open/ather?hour=14&home=1`, { waitUntil: 'load', timeout: 180000 }); await boot()
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&home=1`, { waitUntil: 'load', timeout: 180000 }); await boot()
 const S = STARTER_CHEST, bank0 = await bankJson()
 
 // 1. PUNCH: facing the starter, the hit button shows; four taps all land (count 1, 2, then held under the break); it stays

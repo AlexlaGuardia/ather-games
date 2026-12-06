@@ -32,7 +32,7 @@ async function game(owner: boolean) {
   return p
 }
 async function toZone(p: W, q: string, zone: string) {
-  await p.goto(`${url}/shimmer/open/ather?hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
   const got = await until(() => p.evaluate((z: string) => (window as W).__ather?.zone?.() === z, zone), 240000)
   await sleep(4000); await dismissStartCard(p, 30000).catch(() => false)
   return got

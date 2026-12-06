@@ -51,7 +51,7 @@ try {
   }, PIECES, POTS(Date.now() - BLOOM_MS - 60000))
   type Rec = { g: Record<string, number>; plays: number }
   const book = () => p.evaluate(() => JSON.parse(localStorage.getItem('ather.spiritStats.v1') ?? '{}')) as Promise<Record<string, Rec>>
-  await p.goto(`${url}/shimmer/open/ather?hour=14${player ? '' : '&spirits=3d'}`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14${player ? '' : '&spirits=3d'}`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 })
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), KEEP.x, KEEP.z)
   for (let i = 0; i < 60; i++) { await sleep(500); if (await p.evaluate(() => { const t = (window as any).__spiritModel?.trots; return !!(t?.fox && t?.axolotl) })) break }

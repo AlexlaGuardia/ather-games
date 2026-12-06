@@ -52,7 +52,7 @@ const drawn = async (p: Page) => ((await p.evaluate(() => (window as any).__node
 // after a hop the tiles' gem meshes mount: wait (cap) until this kind (or n gems) is drawn
 const waitKind = async (p: Page, kind: string | null, n = 1, ms = 60000) => { await until(async () => (await drawn(p)).filter(t => !kind || t.kind === kind).length >= n, ms); await sleep(3000); return drawn(p) }
 const enterWilds = async (p: Page, tag: string) => {
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), `${tag}: in the Wilds`)
   await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
 }

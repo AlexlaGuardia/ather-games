@@ -135,7 +135,7 @@ try {
   g.on('pageerror', e => errs.push('game: ' + String(e).slice(0, 200)))
   await g.evaluateOnNewDocument('window.__name = (f) => f')
   await g.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
-  await g.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await g.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await g.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000 }); await sleep(3000)
   await g.waitForFunction(() => typeof (window as any).__ather?.ground === 'function' && typeof (window as any).__ather?.tp === 'function', { timeout: 60000, polling: 250 })
   const wx = T.tx * 1000, wz = T.ty * 1000

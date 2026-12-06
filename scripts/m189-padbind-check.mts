@@ -63,7 +63,7 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
     }
     const closeOpts = async () => { for (let i = 0; i < 4 && await optsUp(); i++) { await press('B'); await sleep(400) } return !(await optsUp()) }
     const load = async () => {
-      await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+      await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
       ok(await poll(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__pad), 240000), `${vp}: in the Wilds, the pad bridge mounted`)
       await sleep(5000)
       if (phone) { await p.touchscreen.tap(w / 2, 300); await sleep(800) }

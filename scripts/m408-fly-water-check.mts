@@ -165,7 +165,7 @@ if (sb?.layer && tile && Number.isFinite(level)) {
   await g.evaluateOnNewDocument('window.__name = (f) => f')
   await g.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70m: 'none', owned: true })); localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 })) })
   try {
-    await g.goto(`${url}/shimmer/open/ather?hour=11&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+    await g.goto(`${url}/shimmer/open/ather?spine=0&hour=11&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
     ok(await until(() => g.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'the game: in the Wilds at Greg\'s waymark')
     await sleep(6000); await dismissStartCard(g).catch(() => false)
     for (let i = 0; i < 4 && await g.evaluate(() => /Resume[\s\S]{0,40}Tooltips/.test(document.body.innerText)); i++) { await g.keyboard.press('Escape'); await sleep(600) }

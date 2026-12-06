@@ -15,7 +15,7 @@ async function fresh(w: number, h: number): Promise<Page> {
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: w, height: h })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   return p
 }
 const tapText = async (p: Page, re: RegExp) => {

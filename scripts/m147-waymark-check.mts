@@ -36,7 +36,7 @@ try {
   const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args) as Promise<any>
   const ghost = () => p.evaluate(() => (window as any).__wmGhost ?? null) as Promise<{ x: number; z: number; ok: boolean; why: string | null; shown: boolean } | null>
   const at = () => p.evaluate(() => { const s = (window as any).__ather.state(), y = (window as any).__folk?.keeper?.(); return { x: s.px as number, z: s.pz as number, y } })
-  const load = async (q = '') => { await p.goto(`${url}/shimmer/open/ather?hour=13${q}`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.wm, { timeout: 240000 }); await sleep(4000) }
+  const load = async (q = '') => { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13${q}`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.wm, { timeout: 240000 }); await sleep(4000) }
   const zone = (z: string, ms = 60000) => poll(async () => (await A('zone')) === z, ms)
   const go = async (w: unknown) => { for (let k = 0; k < 12; k++) { await A('travel', { kind: 'waymark', w }); if (await zone('wilds', 5000)) break } await sleep(6000) }
   const beside = async (tag: string, s: { x: number; z: number }) => {

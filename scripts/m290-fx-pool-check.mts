@@ -28,7 +28,7 @@ try {
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   ok(await until(() => p.evaluate(() => (window as W).__ather?.zone?.() === 'plot'), 240000), 'owner: in the garden')
   await sleep(4000); await dismissStartCard(p, 30000).catch(() => false)
   await p.keyboard.press('Backquote')

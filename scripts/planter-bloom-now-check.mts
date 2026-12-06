@@ -63,7 +63,7 @@ const useAt = async (x: number, z: number, ty: number) => {
 }
 
 if (owner) await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'load', timeout: 120000 })
-await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
 const who = await p.evaluate(async () => (await (await fetch('/api/owner', { cache: 'no-store' })).json()).owner).catch(() => null)
 ok(who === owner, `[${tag}] /api/owner says owner=${who}`)

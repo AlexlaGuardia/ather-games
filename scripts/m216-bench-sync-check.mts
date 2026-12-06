@@ -126,7 +126,7 @@ try {
   const q = await (await br.createBrowserContext()).newPage(); await q.setViewport({ width: 1280, height: 800 })
   q.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await q.evaluateOnNewDocument('window.__name = (f) => f')
-  await q.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await q.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   const poll = async (f: () => Promise<boolean>, ms = 60000) => { for (let t = 0; t < ms; t += 500) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
   await sleep(6000)
   ok(await poll(() => q.evaluate(() => !!document.querySelector('[data-panel="birth"]'))), 'creator: the birth gate shows')
@@ -153,7 +153,7 @@ try {
   const before = errs.length; r.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await r.evaluateOnNewDocument('window.__name = (f) => f')
   await r.evaluateOnNewDocument(`try { localStorage.setItem('open.look.v1', JSON.stringify({ v: 1, frame: 1, torso: 1, skin: 2, hairStyle: 5, hair: 3, eyes: 2, brows: 0, mouth: 1, ears: 1, topColor: 2, accent: 5, scarf: 3, face: 2 })) } catch {}`)
-  await r.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 }); await sleep(12000)
+  await r.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 }); await sleep(12000)
   ok(errs.length === before, `old save (Curved, pre-s2b) loads with no page error${errs.length > before ? ': ' + errs.slice(before).join(' | ') : ''}`)
 } catch (e) { ok(false, `old save crashed: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)

@@ -47,7 +47,7 @@ const poll = async (fn: () => Promise<boolean>, ms = 60000) => { const t = Date.
 const res: Record<string, unknown> = { url }
 const outOf = async () => { const r: Record<string, number> = {}; for (const s of ((await read('open.works.v1'))?.rooms?.[0]?.out ?? []) as ({ id: string; n: number } | null)[]) if (s) r[s.id] = (r[s.id] ?? 0) + s.n; return r }
 // 1. the hearth: roast 2 Shimmerscale from the bag, the Drifthorn Cut from the store
-await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
 const b = benchOf(ROOM)
 await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), b.x, b.z - 1.4); await sleep(2000); await shot('cc-0-hearth')
@@ -74,7 +74,7 @@ await p.evaluate(() => (window as any).__ather.eat()); await sleep(400)
 res.plotEat = (await bag()).roast_rinn
 // 3. the Wilds: hurt to 30, eat. ★ M234 s2 (meaning changed, 11-30 play-M112s4): FOOD FEEDS SPIRITS, a roast no longer heals the
 //    keeper (healOf is gone), so: NOT healed and the roast stays in the bag (m234-dishes-check A asserts the same), then at full health too
-await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather?.combat, { timeout: 240000 }); await sleep(5000)
 await p.mouse.click(550, 380); await sleep(600)
 await p.keyboard.press(String(slot + 1)); await sleep(500)

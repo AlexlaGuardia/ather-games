@@ -29,7 +29,7 @@ try {
     if (sessionStorage.getItem('rafp')) return; sessionStorage.setItem('rafp', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star')
     localStorage.setItem('open.tutorial.v1', JSON.stringify(s.tut)); localStorage.setItem('open.loadout.v1', JSON.stringify(s.lo))
   }, { tut: TUT, lo: LO })
-  await p.goto(`${url}/shimmer/open/ather?hour=14&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather?.combat && !!(window as any).__fpGun, { timeout: 240000 }); await sleep(4000)
   await dismissStartCard(p).catch(async () => { await p.mouse.click(640, 300) }); await sleep(1500)
   for (let i = 0; i < 4 && !(await p.evaluate(() => !!document.pointerLockElement)); i++) { await p.mouse.click(640, 300); await sleep(1200) }

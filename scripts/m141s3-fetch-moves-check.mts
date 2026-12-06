@@ -46,7 +46,7 @@ const tp = async (x: number, z: number) => { await p.evaluate((x, z) => (window 
 type Smp = { t: number; phase: string; x: number; z: number; lift: number; dx: number; dz: number }
 const peaks = (a: number[]) => a.filter((v, i) => i > 0 && i < a.length - 1 && v > a[i - 1] + 0.01 && v >= a[i + 1]).length
 try {
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.prune, { timeout: 240000, polling: 1000 }); await sleep(4000)
   if (mobile) await p.touchscreen.tap(195, 644); else await p.mouse.click(450, 450); await sleep(500)
   const sx = gold.x + 6, sz = gold.z

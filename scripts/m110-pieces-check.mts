@@ -55,7 +55,7 @@ async function phase(tag: string, pieces: Piece[], want: { sp: 'fox' | 'axolotl'
     localStorage.setItem('ather.trainAssign.v1', JSON.stringify(asg))   // M118 s2: who may train where
   }, all, POTS(Date.now() - BLOOM_MS - 60000), assign)
   const open = async () => {
-    await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d`, { waitUntil: 'load', timeout: 180000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&spirits=3d`, { waitUntil: 'load', timeout: 180000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 })
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), KEEP.x, KEEP.z)
     for (let i = 0; i < 60; i++) { await sleep(500); if (await p.evaluate(() => { const t = (window as any).__spiritModel?.trots; return !!(t?.fox && t?.axolotl) })) break }

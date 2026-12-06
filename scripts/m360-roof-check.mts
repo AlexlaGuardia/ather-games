@@ -36,7 +36,7 @@ async function open(tag: string, id: string): Promise<Page> {
   return p
 }
 const load = async (p: Page, q: string) => {
-  await p.goto(`${url}/shimmer/open/ather?hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
   const lf = await p.waitForFunction(() => (window as any).__flags?.()?.local, { timeout: 60000, polling: 500 }).then(h => h.jsonValue()).catch(() => null) as { bubbles?: boolean } | null
   ok(lf?.bubbles === true, `flags: bare url -> this page's own bubbles flag ${lf?.bubbles} (the shipped default)`)

@@ -81,7 +81,7 @@ try {
   ok(await until(async () => (await bake()).use, 10000), 'Use baked in game: on')
   // ── 3. the garden: his keeper wears the baked pieces near, the far ones at distance ──
   const garden = async () => {
-    await p.goto(`${url}/shimmer/open/ather?hour=13&home=1&tune=1`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&home=1&tune=1`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as unknown as W).__ather?.state, { timeout: 240000 }); await sleep(3000)
     if ((await p.evaluate(() => (window as unknown as W).__ather!.zone())) !== 'plot') await p.evaluate(() => (window as unknown as W).__ather!.travel({ kind: 'plot' }))
     await until(() => p.evaluate(() => (window as unknown as W).__ather!.zone() === 'plot'), 60000)

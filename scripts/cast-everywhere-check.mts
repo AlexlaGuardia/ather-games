@@ -37,7 +37,7 @@ async function press(p: any, where: string, errs: string[], K: 'Q' | 'X') {
 }
 { // the Ather plot
   const { p, errs } = await page()
-  await p.goto(`${origin}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.look === 'function', { timeout: 240000 }); await sleep(3000)
   await p.mouse.click(400, 250); await sleep(500)
   await press(p, 'plot', errs, 'Q')

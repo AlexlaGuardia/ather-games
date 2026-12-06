@@ -60,7 +60,7 @@ try {
   const click = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (!b) return false; await p.mouse.click(b.x, b.y); return true }
   const poll = async (fn: () => Promise<boolean>, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(500) } return false }
   const A = (k: string, ...a: unknown[]) => p.evaluate((k: string, a: unknown[]) => { const f = (window as any).__ather?.[k]; return typeof f === 'function' ? f(...a) : null }, k, a)
-  await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&spirits=3d`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500)
   try { await dismissStartCard(p) } catch { /* best effort */ }
 
@@ -140,7 +140,7 @@ try {
     // feed her: the Jam to the hand (slot 1), E with the pick on her
     const slot = ((await read('open.inv.v1'))?.slots ?? []).findIndex((s: any) => s?.id === NIGHTBEAD_JAM)
     if (slot !== 0) await p.evaluate((k: number) => { const v = JSON.parse(localStorage.getItem('open.inv.v1')!); const t = v.slots[0]; v.slots[0] = v.slots[k]; v.slots[k] = t; localStorage.setItem('open.inv.v1', JSON.stringify(v)) }, slot)
-    if (slot !== 0) { await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500); try { await dismissStartCard(p) } catch { /* */ } }
+    if (slot !== 0) { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&spirits=3d`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500); try { await dismissStartCard(p) } catch { /* */ } }
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), KEEP.x, KEEP.z)
     for (let i = 0; i < 60; i++) { await sleep(500); if (await p.evaluate(() => !!(window as any).__spiritModel?.trots?.fox)) break }
     await p.evaluate(`(function tr() { const g = window.__ather, q = window.__spiritModel?.trots?.fox

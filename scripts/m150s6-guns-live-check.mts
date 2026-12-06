@@ -30,7 +30,7 @@ async function leg(size: number, pair: [string, string], old = false) {
   const G = () => p.evaluate(() => { const g = (window as any).__fpGun; return g ? { shown: g.shown(), key: g.key(), ads: +g.ads().toFixed(2), optic: g.optic(), model: g.model ? g.model() : null } : null })
   const poll = async (fn: () => Promise<boolean>, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(150) } return false }
   const tapR = async () => { await p.keyboard.down('KeyR'); await sleep(80); await p.keyboard.up('KeyR'); await sleep(500) }
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg${old ? '&guns=old' : ''}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg${old ? '&guns=old' : ''}`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p)
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__fpGun, { timeout: 240000 }); await sleep(4000)
   const cx = VIEW[size].width / 2, cy = VIEW[size].height / 2

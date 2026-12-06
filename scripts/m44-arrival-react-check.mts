@@ -40,7 +40,7 @@ await p.evaluateOnNewDocument(() => {
   }
   requestAnimationFrame(tick)
 })
-await p.goto(`${origin}/shimmer/open/ather?hour=13&home=1`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=13&home=1`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => typeof (window as any).__ather?.wmGoto === 'function' && (window as any).__ather.zone() === 'plot', { timeout: 240000 }); await sleep(4000)
 
 const CATS = ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8.execute', 'blink.user_timing', 'disabled-by-default-v8.cpu_profiler', 'toplevel']

@@ -56,7 +56,7 @@ try {
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('open.tutorial.v1', t) }
   }, JSON.stringify(SENT))
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2000)
   if ((await A(p, 'zone')) !== 'glade') await A(p, 'travel', { kind: 'glade' })
   ok(await poll(async () => (await A(p, 'zone')) === 'glade', 60000), `0. in the Glade (zone ${await A(p, 'zone')})`)

@@ -34,7 +34,7 @@ try {
   }, [CARP, MASON])
   const asked = () => p.evaluate(() => (window as any).__sfx?.asked?.() ?? {}) as Promise<Record<string, number>>
   const played = () => p.evaluate(() => (window as any).__sfx?.played?.() ?? {}) as Promise<Record<string, number>>
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 })
   const cb = benchOf(CARP), mb = benchOf(MASON)
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), cb.x, cb.z - 2); await sleep(1500)

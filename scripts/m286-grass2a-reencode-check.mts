@@ -28,7 +28,7 @@ try {
   await p.setViewport({ width: 1280, height: 800 })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => { if (sessionStorage.getItem('g2a')) return; sessionStorage.setItem('g2a', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star') })
-  await p.goto(`${url}/shimmer/open/ather?hour=11&home=1&ground2=A`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=11&home=1&ground2=A`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3000)
   await dismissStartCard(p, 30000).catch(() => false)
   if ((await p.evaluate(() => (window as any).__ather.zone())) !== 'plot') await p.evaluate(() => (window as any).__ather.travel({ kind: 'plot' }))

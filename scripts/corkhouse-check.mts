@@ -34,7 +34,7 @@ try {
   const purse = () => p.evaluate(() => { const m = (document.querySelector('[data-shop="corkhouse"] [data-purse]')?.textContent ?? '').match(/([\d,]+) Marks/); return m ? Number(m[1].replace(/,/g, '')) : -1 })
   const click = async (sel: string) => { const b = await p.evaluate((s: string) => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (!b) return false; if (PHONE) await p.touchscreen.tap(b.x, b.y); else await p.mouse.click(b.x, b.y); return true }
   // 1 · a keeper with bottles, then the continent
-  await p.goto(`${url}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
   await p.evaluate((h: string, t: string) => {
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     const slots: unknown[] = Array(32).fill(null); slots[8] = { id: h, n: 3 }; slots[9] = { id: t, n: 1 }

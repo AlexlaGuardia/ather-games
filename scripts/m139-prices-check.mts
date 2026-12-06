@@ -20,7 +20,7 @@ async function page(owned: string[], grey: number) {
     const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true
     if (sessionStorage.getItem('m139')) return; sessionStorage.setItem('m139', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star')
     localStorage.setItem('open.tutorial.v1', JSON.stringify(s.tut)); localStorage.setItem('ather.garden.v1', JSON.stringify(s.g)) }, { tut: TUT, g: { owned, grey, pages: 10, layout: LAYOUT } })
-  const go = async () => { await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.open, { timeout: 240000 }); await sleep(5000) }
+  const go = async () => { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.open, { timeout: 240000 }); await sleep(5000) }
   const g = () => p.evaluate(() => JSON.parse(localStorage.getItem('ather.garden.v1')!)) as Promise<{ owned: string[]; grey: number }>
   const board = async () => {
     await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await poll(() => p.evaluate(() => (window as any).__ather.zone() === 'glade'), 60000); await sleep(4000)

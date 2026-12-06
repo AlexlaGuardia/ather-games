@@ -79,7 +79,7 @@ const aim = async (t: { x: number; z: number }) => {
   return best
 }
 
-await p.goto(`${url}/shimmer/open/ather?hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
 await dismissStartCard(p)
 ok((await works()).rooms?.length === 0 && Object.keys((await works()).walls ?? {}).length === 4 && (await logs()) === LOGS, 'setup: no rooms, the 4 m wall run, 240 logs')

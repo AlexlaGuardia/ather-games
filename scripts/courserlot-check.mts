@@ -31,7 +31,7 @@ const done = async (pass: boolean, line: string) => { res.pageErrors = errs; con
 const ledger = () => p.evaluate(() => JSON.parse(localStorage.getItem('ather:trade:trial-ledger') ?? '{}'))
 const fleet = () => p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.fleet.v1')) return JSON.parse(localStorage.getItem(k)!) } return null })
 const top = () => p.evaluate(() => (window as any).__drive.tune().top as number)
-await p.goto(`${url}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
 await p.evaluate((m, sc) => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('ather:trade:trial-ledger', JSON.stringify({ marks: m, scale: sc, deeds: 0, active: null, owned: { core: 0, trim: 0, rune: 0 } })) }, SEED, LEDGER_SCALE)
 await p.goto(`${url}/shimmer/open/continent?hour=12`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__drive?.state && !!(window as any).__market, { timeout: 240000 }); await sleep(2000)

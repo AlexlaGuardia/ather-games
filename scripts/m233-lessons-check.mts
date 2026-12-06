@@ -119,7 +119,7 @@ async function main(p: Page, desk: boolean, out: string, errs: string[]): Promis
   await seed(p, POT0)
   const pot = (pg: Page = p) => pg.evaluate((pre: string, id: string) => JSON.parse(localStorage.getItem(`${pre}ather.grimoire.v1`) ?? 'null')?.pots?.[id] ?? null, `u:${KA.id}:`, ID)
   const load = async (q: string) => {
-    await p.goto(`${url}/shimmer/open/ather?hour=14${q}`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14${q}`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 240000, polling: 1000 }); await sleep(3000)
     try { await dismissStartCard(p) } catch { for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await sleep(600) }; await dismissStartCard(p).catch(() => {}) }
   }

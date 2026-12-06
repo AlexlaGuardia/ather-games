@@ -70,7 +70,7 @@ const ends = (s: Spot, on: F[], third: boolean) => {
   ok(on.length > 0 && bad.length === 0, `${s.node}, ${third ? 'third' : 'first'} person: hand -> tool, nothing past it (${bad.length} of ${on.length} bad${bad[0] ? ' ' + JSON.stringify({ from: bad[0].t!.from, to: bad[0].t!.to, k: bad[0].k, s }) : ''})`)
 }
 try {
-  await p.goto(`${url}/shimmer/open/ather?hour=14&tune=1`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&tune=1`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.tether, { timeout: 120000, polling: 1000 }); await sleep(2500)
   for (const s of spots) {
     ok(await go(s), `${s.node} ${s.id} under the crosshair`)

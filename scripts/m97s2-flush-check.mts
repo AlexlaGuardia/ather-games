@@ -65,7 +65,7 @@ const aim = async (t: { x: number; z: number }) => {
 }
 const hudHas = (re: string) => p.evaluate(r => new RegExp(r).test(document.body.innerText), re)
 
-await p.goto(`${url}/shimmer/open/ather?hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
 await dismissStartCard(p)
 ok((await rooms()).length === 1, 'setup: the one shell Rinnshop loaded')

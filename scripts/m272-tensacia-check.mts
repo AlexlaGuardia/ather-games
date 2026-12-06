@@ -39,7 +39,7 @@ try {
   })
   const KEY = process.env.OWNER_KEY ?? ''   // optional: owner = the perf gauge (calls/tris at the cove); the scratch layer is served either way
   if (KEY) await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p, 30000).catch(() => false)
   const A = <T,>(fn: string, ...a: unknown[]) => p.evaluate((f: string, x: unknown[]) => (window as any).__ather?.[f]?.(...x), fn, a) as Promise<T>
   await p.waitForFunction(() => (window as any).__ather?.wildsLoaded?.().length > 0, { timeout: 240000, polling: 1000 }); await sleep(2000)

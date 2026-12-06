@@ -55,7 +55,7 @@ async function open(owner: boolean, q: string) {
     localStorage.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [{ species: s.sp, stage: 'seen', at: 1 }], pots: s.pots, met: [] }))
     localStorage.setItem('ather.spiritFollow.v1', '[]'); localStorage.setItem('ather.spiritParty.v1', '[]')
   }, { pieces: PIECES, pots: POTS, tut: TUT, sp: SP })
-  await p.goto(`${url}/shimmer/open/ather?hour=14${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.travel, { timeout: 240000 }); await sleep(4000)
   await p.mouse.click(195, 644); await sleep(500)
   return { p, got }

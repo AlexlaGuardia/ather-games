@@ -71,7 +71,7 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
     const note = () => ev(() => { const e = document.querySelector('[data-audio-locked]') as HTMLElement | null; return e ? e.innerText : null })
     const cursor = () => ev(() => getComputedStyle(document.querySelector('canvas') ?? document.body).cursor)
 
-    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
     ok(await poll(() => ev(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__pad), 240000), `${vp}: in the Wilds, the pad bridge mounted`)
     await sleep(5000)
     // A: pad only
@@ -131,7 +131,7 @@ if (!phoneOnly) {
   const { br, p, errs, ev } = await open('desktop', 1100, 700, false)
   try {
     const poll = async (fn: () => Promise<boolean>, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(200) } return false }
-    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
     ok(await poll(() => ev(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), `keys: in the Wilds`)
     await sleep(5000)
     await p.keyboard.down('KeyW'); await poll(() => ev(() => ((window as any).__sfx?.played?.()['step-grass'] ?? 0) > 0), 20000); await p.keyboard.up('KeyW'); await sleep(500)

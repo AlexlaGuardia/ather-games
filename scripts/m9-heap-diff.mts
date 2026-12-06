@@ -58,7 +58,7 @@ const diff = (a: Agg, b: Agg, title: string) => {
   for (const r of rows.slice(0, TOP)) console.log(`  ${(r.d / 1048576).toFixed(2).padStart(7)} MB  ${String(r.dc >= 0 ? '+' + r.dc : r.dc).padStart(8)}  ${r.k}`)
 }
 
-await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.zone, { timeout: 240000 }); await sleep(3000)
 await playFor(60000, async () => { await walkLoop(); await A('tp', 0, 8, 0) })
 const plot = await snap('plot')

@@ -30,7 +30,7 @@ async function open(tag: string): Promise<Page> {
   return p
 }
 async function toWilds(p: Page, tag: string) {
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(async () => (await mp(p, 'status')) === 'live' && (await mp(p, 'zone')) === 'open:wilds', 240000), `${tag}: live in the Wilds (party ${await mp(p, 'party')})`)
 }
 async function toContinent(p: Page, tag: string) {
@@ -76,7 +76,7 @@ if (process.argv.includes('--trace')) {   // diagnosis: is A's continent page bu
 // starve a slow box (traced 11-19: A answered a no-op evaluate in 3.3 s, B stalled 9.6 s): a starved page runs its pagehide late,
 // and the leg read 8-17 s on 5 runs while the server saw the same leave in 0.2 s for a page that was not starved.
 await poll(async () => { const t = Date.now(); await a.evaluate(() => 1); return Date.now() - t < 400 }, 90000)
-const t2 = await goneIn(b, aid, () => a.goto(`${url}/shimmer/open/ather?hour=13&home=1`, { waitUntil: 'domcontentloaded', timeout: 240000 }))
+const t2 = await goneIn(b, aid, () => a.goto(`${url}/shimmer/open/ather?spine=0&hour=13&home=1`, { waitUntil: 'domcontentloaded', timeout: 240000 }))
 if (process.argv.includes('--trace')) {   // why leg 4 is slow: what A is, and how B's copy of A ages
   for (let k = 0; k < 6; k++) {
     const A = await a.evaluate(() => { const m = (window as any).__mp, Z = (window as any).__ather?.zone?.(); return { mpZone: m?.zone?.() ?? null, status: m?.status?.() ?? null, page: location.pathname + location.search, atherZone: Z ?? null } }).catch(e => ({ err: String(e).slice(0, 80) }))

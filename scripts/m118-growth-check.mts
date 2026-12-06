@@ -48,7 +48,7 @@ try {
   }, PIECES, Date.now() - BLOOM_MS - 60000)
   type Rec = { g: Record<string, number>; plays: number; xp?: number; grown?: number }
   const rec = () => p.evaluate(() => JSON.parse(localStorage.getItem('ather.spiritStats.v1') ?? '{}')['vx-check']) as Promise<Rec | undefined>
-  await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&spirits=3d`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 })
   const home = async () => {
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), KEEP.x, KEEP.z)

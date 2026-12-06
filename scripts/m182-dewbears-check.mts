@@ -22,7 +22,7 @@ async function run(tag: string, w: number, h: number, phone: boolean, q = '') {
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument(() => { try { localStorage.setItem('ather:shimmer:birthRune', 'star'); if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.removeItem('open.inv.v1'); localStorage.removeItem('open.loadout.v1'); localStorage.removeItem('open.errand.v1') } } catch { /* no storage */ } })
   await p.setViewport(phone ? { width: w, height: h, deviceScaleFactor: 1 } : { width: w, height: h })
-  await p.goto(`${URL}/shimmer/open/ather${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${URL}/shimmer/open/ather${q}${q ? '&' : '?'}spine=0`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function', { timeout: 240000 }); await wait(2000)
   for (let i = 0; i < 40 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'glade'; i++) { await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await wait(4000) }
   const t0 = Date.now(); while (Date.now() - t0 < 120000 && !(await p.evaluate(() => !!(window as any).__greg))) await wait(500)

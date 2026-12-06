@@ -57,7 +57,7 @@ const freeRun = (p: Page, yaw: number, max: number) => p.evaluate((yaw: number, 
 }, yaw, max) as Promise<number>
 
 async function toWilds(p: Page, tag: string, q = '') {
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p).catch(() => {})
   ok(await poll(async () => !!(await p.evaluate(() => (window as any).__fight && (window as any).__lanceProbe && (window as any).__ather?.look)) && !!(await pose(p)), 240000), `0. ${tag}: live in the Wilds`)
   await sleep(2500); await p.mouse.click(640, 400); await sleep(600)

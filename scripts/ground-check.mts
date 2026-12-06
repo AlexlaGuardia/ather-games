@@ -68,7 +68,7 @@ const res: { name: string; still: number; flip: number }[] = []
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: W, height: H })
   p.on('pageerror', e => errs.push(`ather: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
-  await p.goto(`${url}/shimmer/open/ather?hour=13&ground=${ground}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&ground=${ground}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function', { timeout: 240000 })
   for (let i = 0; i < 40 && (await p.evaluate(() => (window as any).__ather?.zone?.())) !== 'glade'; i++) { await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await sleep(4000) }
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'glade' && !!(window as any).__ather?.state, { timeout: 120000 }); await sleep(5000)

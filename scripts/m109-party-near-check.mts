@@ -36,7 +36,7 @@ await p.evaluateOnNewDocument((pieces: unknown[], pots: unknown) => {
   for (const k of ['ather.spiritFollow.v1', 'ather.spiritFed.v1']) localStorage.removeItem(k)
   localStorage.setItem('ather.spiritParty.v1', JSON.stringify(['vx-check']))
 }, PIECES, POTS(Date.now() - BLOOM_MS - 60000))
-await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&spirits=3d`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 })
 await p.evaluate((x, z) => (window as any).__ather.tp(x, z + 5, 0), P.x, P.z)
 for (let i = 0; i < 40; i++) { await sleep(500); if (await p.evaluate(() => { const t = (window as any).__spiritModel?.trots; return !!(t?.fox && t?.axolotl) })) break }

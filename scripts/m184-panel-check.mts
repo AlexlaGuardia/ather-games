@@ -50,7 +50,7 @@ for (const [vp, w, h] of [['desktop', 1280, 800], ['phone', 390, 844]] as const)
       localStorage.setItem('open.rinquest.v1', JSON.stringify(c.quest))
       if (c.tools) localStorage.setItem('open.tools.v1', JSON.stringify(c.tools))
     }, c as any)
-    await p.goto(`${origin}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
     for (let i = 0; i < 30; i++) { await sleep(2000); if (await p.$(btn('forestry'))) { await sleep(3000); break } }
     const n = await p.$$eval('[data-dial-btn]', es => es.map(e => (e as HTMLElement).dataset.dialBtn).join(','))
     ok(n === 'forestry,prospecting,rinning', `${vp} ${name}: three dial buttons (${n || 'none'})`)

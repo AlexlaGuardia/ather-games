@@ -57,7 +57,7 @@ try {
   const poll = async (fn: () => Promise<boolean>, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(500) } return false }
   const setWorks = (w: unknown) => p.evaluate(v => localStorage.setItem('open.works.v1', JSON.stringify(v)), w)
   const load = async (q = '') => {
-    await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d${q}`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&spirits=3d${q}`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500)
     try { await dismissStartCard(p) } catch { /* best effort (desktop card refuses pointer lock headless) */ }
   }

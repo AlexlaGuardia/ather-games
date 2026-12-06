@@ -34,7 +34,7 @@ const pollUntil = async (f: () => Promise<boolean>, ms: number) => { const t = D
 const target = () => p.evaluate(() => (window as any).__melee?.target()?.id ?? null)
 const panel = () => p.evaluate(() => !!document.querySelector('[data-panel="planning-table"]'))
 const closePanel = async () => { await p.keyboard.press('Escape'); await sleep(700) }
-const boot = async () => { await p.goto(`${url}/shimmer/open/ather?hour=14&home=1`, { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function' && !!(window as any).__melee, { timeout: 180000 }); await sleep(2500) }
+const boot = async () => { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&home=1`, { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function' && !!(window as any).__melee, { timeout: 180000 }); await sleep(2500) }
 await boot()
 // the table's first spot: rooms.ts TABLE = GREG + (6, -10), GREG = (-118, 136)
 const T = { x: -112, z: 126 }

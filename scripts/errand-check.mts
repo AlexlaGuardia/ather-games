@@ -21,7 +21,7 @@ await p.setViewport({ width: 960, height: 600 })
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
 const poll = async (fn: () => Promise<boolean>, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await wait(500) } return false }
-await p.goto(`${URL}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${URL}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.open, { timeout: 240000 }); await wait(2000)
 // BETA M30 part 2: Greg is NOT on the plot; he sits at Moonwell Glade (M67: in the closed Glade), on the locked-look rig
 await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function', { timeout: 120000 }); await wait(1500)

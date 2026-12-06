@@ -99,7 +99,7 @@ const settled = async (p: Page, fn: () => boolean) => {
   }
 }
 const load = async (p: Page) => {
-  await p.goto(`${url}/shimmer/open/ather?hour=14&mp=on&infect=1`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&mp=on&infect=1`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel && !!(window as any).__ather?.state && !!(window as any).__mp, { timeout: 240000, polling: 1000 })
   await dismissStartCard(p)
 }

@@ -38,7 +38,7 @@ try {
     await p.evaluateOnNewDocument(() => { const t = new EventTarget(); (window as any).__m308Scenes = []; t.addEventListener('observe', (e: any) => { if (e.detail?.isScene) (window as any).__m308Scenes.push(e.detail) }); (window as any).__THREE_DEVTOOLS__ = t })
     await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
     await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&grass=${GRASS}${q}`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg&grass=${GRASS}${q}`, { waitUntil: 'load', timeout: 240000 })
     ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), `[${q || 'base'}] in the Wilds`)
     await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
     await p.keyboard.press('Backquote')

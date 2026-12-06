@@ -48,7 +48,7 @@ await p.evaluateOnNewDocument(() => {
   }
   try { new PerformanceObserver(l => { for (const e of l.getEntries() as any[]) w.__loaf.push({ s: e.startTime, d: e.duration, blk: e.blockingDuration, rs: e.renderStart, sl: e.styleAndLayoutStart, sc: (e.scripts ?? []).map((x: any) => ({ d: x.duration, f: x.sourceFunctionName, u: (x.sourceURL ?? '').split('/').pop()?.slice(0, 40), i: x.invokerType, ex: x.executionStart, fl: x.forcedStyleAndLayoutDuration })) }) }).observe({ type: 'long-animation-frame', buffered: true }) } catch { w.__loafOff = true }
 })
-await p.goto(`${origin}/shimmer/open/ather?hour=13&home=1`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=13&home=1`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function' && (window as any).__ather.zone() === 'plot', { timeout: 240000 }); await sleep(3000)
 console.log('hooks: __ather keys =', (await p.evaluate(() => Object.keys((window as any).__ather))).join(','), '| gl.info hook: only __ather.calls() (draw calls); no programs/geometries/textures hook -> using GL wrapper counts instead. LoAF', (await p.evaluate(() => !(window as any).__loafOff)) ? 'on' : 'OFF')
 const GLADE = { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 0, made: 0 }

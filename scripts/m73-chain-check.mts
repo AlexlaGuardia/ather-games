@@ -56,7 +56,7 @@ const W = (p: Page) => ({
   seen: () => p.evaluate(() => (window as any).__hudSeen ?? []) as Promise<string[]>,
 })
 async function intoWilds(p: Page) {
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(async () => (await W(p).zone()) === 'wilds', 240000), 'in the Wilds')
   await poll(async () => p.evaluate(() => typeof (window as any).__ather?.fall === 'function' && typeof (window as any).__ather?.tp === 'function' && !!(window as any).__chain))
   await sleep(3000)

@@ -54,7 +54,7 @@ const tp = async (x: number, z: number, yaw: number) => { await p.evaluate((a, b
 const click = (sel: string) => p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return false; e.click(); return true }, sel)
 const bodyText = () => p.evaluate(() => document.body.innerText)
 const load = async () => {
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
 }
 const fitAt = async (metal: 'venium' | 'eurleen', shot: string, keepOpen = false) => {

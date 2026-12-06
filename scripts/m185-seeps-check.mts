@@ -76,7 +76,7 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
     for (const k of ['open.mined.v1', 'open.gather.v1']) localStorage.removeItem(k)
   }, { TUT, TOOLS, BAG } as any)
   const boot = async () => {
-    await p.goto(`${origin}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
     for (let i = 0; i < 40; i++) { await sleep(2000); if (await p.$('[data-dial-btn="prospecting"]')) { await sleep(3000); break } }
   }
   await boot()

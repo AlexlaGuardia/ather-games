@@ -58,7 +58,7 @@ async function atherLegs(p: any, name: string, prompt: string, tx: number, tz: n
 // 1. the plot: the planning table, the starter Keepstone, the gate
 {
   const p = await page()
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'plot' && !!(window as any).__ather?.ground, { timeout: 240000 }); await sleep(5000)
   if (!phone) { await p.mouse.click(550, 340); await sleep(600) }
   await atherLegs(p, 'planning table', 'E · the planning table', TABLE.x, TABLE.z, 1.1, 0.8, -1, 0.3)
@@ -73,7 +73,7 @@ async function atherLegs(p: any, name: string, prompt: string, tx: number, tz: n
 // 2. Moonwell Glade: a Moglin, and E opens the talk on it
 {
   const p = await page()
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function', { timeout: 240000 })
   for (let i = 0; i < 40 && !(await p.evaluate(() => (window as any).__ather?.zone?.() === 'glade')); i++) { await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await sleep(4000) }
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'glade' && !!(window as any).__ather?.ground, { timeout: 240000 }); await sleep(6000)

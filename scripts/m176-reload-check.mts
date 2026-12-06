@@ -29,7 +29,7 @@ try {
     localStorage.setItem('open.loadout.v1', JSON.stringify({ v: 1, guns: ['repeater', 'backbone'], primary: 'backbone', secondary: 'repeater', kael: true,
       vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: null }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: null }], tactical: 'starter-bracelet', signature: 'starter-glove' }))
   })
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__fight), 240000), 'in the Wilds')
   await sleep(4000); if (!phone) await p.mouse.click(550, 350); else await p.mouse.click(w / 2, 300); await sleep(800)   // a phone's first tap closes the 'Tap to start' card
   type S = { gun: string; ammo: number; clip: number; rel: number; mana: number; rack: Record<string, number>; st: string; panel: string | null }

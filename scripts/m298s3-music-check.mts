@@ -36,7 +36,7 @@ try {
     const fm = AudioContext.prototype.createMediaElementSource
     AudioContext.prototype.createMediaElementSource = function (el: HTMLMediaElement) { w.__mediaSources++; return fm.call(this, el) }
   })
-  await p.goto(`${url}/shimmer/open/ather?hour=14&home=1`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&home=1`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__music?.hour, { timeout: 240000 })
   await dismissStartCard(p, 30000).catch(() => false)
   const st = () => p.evaluate(() => (window as any).__music.state())

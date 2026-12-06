@@ -39,7 +39,7 @@ const openBag = async (q: string, tag: string) => {
     ids.forEach((id, k) => { slots[k + 1] = { id, n: 1 + ((k * 7) % 9) } }); slots[0] = { id: 'waymark', n: 12 }
     localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1', 'kael_invite'] }))
   }, IDS)
-  await p.goto(`${url}/shimmer/open/ather?hour=14${q}`, { waitUntil: 'load', timeout: 300000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14${q}`, { waitUntil: 'load', timeout: 300000 })
   await p.waitForFunction(() => !!(window as W).__ather?.state, { timeout: 300000 }); await sleep(3000)
   await p.keyboard.press('KeyI'); await sleep(1500)
   ok(!!(await p.$('[data-panel="pack-bag"]')), `${tag}: I opens the Bag`)

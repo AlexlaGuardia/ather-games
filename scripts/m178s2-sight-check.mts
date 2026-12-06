@@ -40,7 +40,7 @@ const ring = () => p.$('[data-hud="scope"]').then(Boolean)
 const tapR = async () => { await p.keyboard.down('KeyR'); await sleep(80); await p.keyboard.up('KeyR'); await sleep(600) }
 const holdR = async () => { await p.keyboard.down('KeyR'); await sleep(800); await p.keyboard.up('KeyR'); await sleep(800) }
 const wilds = async () => {
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p)
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__fpGun, { timeout: 240000 }); await sleep(4000)
   await p.mouse.click(W / 2, H / 2); await sleep(800)

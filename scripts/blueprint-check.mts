@@ -68,7 +68,7 @@ try {
   const tapW = async (x: number, z: number) => { await settled(); const v = await view(), a = screenOf(v, x, z); await p.mouse.click(a.x, a.y); await sleep(900) }
   const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
   const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow */ } }
-  await p.goto(`${url}/shimmer/open/ather?hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
   ok(await p.evaluate(() => fetch('/api/owner', { cache: 'no-store' }).then(r => r.json()).then(d => !!d.owner)), 'the harness is the owner')
   // a lot with no blueprint of Alex's (never overwrite his drawing)
@@ -100,7 +100,7 @@ try {
   ok(got?.w === 5 && got?.d === 4 && Object.keys(got.walls ?? {}).length === 18, `   it reads back from the public route (${got?.w}x${got?.d})`)
   // 3. the Glade stands it on that lot
   await tap('[data-act="land"]'); await sleep(800)
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function', { timeout: 240000 })
   for (let i = 0; i < 40 && !(await p.evaluate(() => (window as any).__ather?.zone?.() === 'glade')); i++) { await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await sleep(4000) }   // M67: the Glade is its own zone, not the Wilds' waymark
   ok(await poll(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'glade'), 240000), 'off to the Glade (zone glade)')

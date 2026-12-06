@@ -30,7 +30,7 @@ const openOptions = async (p: any) => { await p.keyboard.press('KeyO'); await un
   await p.evaluate(() => { const b = [...document.querySelectorAll('[data-panel="options"] button')].find(x => /^\s*Video\s*$/.test(x.textContent ?? '')) as HTMLElement | undefined; b?.click() })
   return until(() => p.evaluate(() => !!document.querySelector('[data-setting="quality"]')), 8000) }
 const closeOptions = async (p: any) => { await p.keyboard.press('KeyO'); await until(() => p.evaluate(() => !document.querySelector('[data-panel="options"]')), 8000) }
-const toWilds = async (p: any) => { await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+const toWilds = async (p: any) => { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds'); await sleep(4000); await dismissStartCard(p, 30000).catch(() => false) }
 try {
   if (!KEY) throw new Error('needs OWNER_KEY')
@@ -75,7 +75,7 @@ try {
   ok(await until(async () => (await tierShown(p)) === 'low', 5000), 'back to Auto: the stored verdict (low) is in force')
   await closeOptions(p)
   // 5. the dev pin
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&grass=blades`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg&grass=blades`, { waitUntil: 'load', timeout: 240000 })
   ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds (?grass=blades)')
   await dismissStartCard(p, 30000).catch(() => false)
   ok(await until(() => p.evaluate(() => !!(window as any).__grass), 30000), '?grass=blades: the dev pin still mounts the blades')

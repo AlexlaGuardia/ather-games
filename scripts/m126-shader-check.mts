@@ -31,7 +31,7 @@ try {
     localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [], chests: [], pieces }))
     localStorage.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [{ species: 'fox', stage: 'seen', at }], pots: { a: { seed: 'mana_seed_fox', at, bloomed: true }, b: { seed: 'mana_seed_axolotl', at, bloomed: true } }, met: [] }))
   }, [{ id: 'a', item: 'spirit_planter', x: P.x, z: P.z, q: 0, placedAt: 1 }, { id: 'b', item: 'spirit_planter', x: P.x - 2.6, z: P.z, q: 0, placedAt: 1 }], at)
-  await p.goto(`${url}/shimmer/open/ather?hour=14&rig=0`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&rig=0`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z + 7, 0), P.x - 1.3, P.z)
   for (let i = 0; i < 60; i++) { await sleep(500); if (await p.evaluate(() => (window as any).__spiritModel?.mounted === 2)) break }

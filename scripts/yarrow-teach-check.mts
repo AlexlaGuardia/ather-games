@@ -56,7 +56,7 @@ try {
   }
   const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
 
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(() => p.evaluate(() => !!(window as any).__ather?.state), 120000), 'the Ather page is up')
   await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function', { timeout: 120000 })
   for (let i = 0; i < 40 && !(await p.evaluate(() => (window as any).__ather?.zone?.() === 'glade')); i++) { await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await sleep(4000) }

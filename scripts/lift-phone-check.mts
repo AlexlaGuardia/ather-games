@@ -76,7 +76,7 @@ try {
     await p.evaluate((yw, pt) => (window as any).__ather.look(yw, pt), Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)))
     await sleep(900); await hideCard(); await tapCentre()
   }
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
   await p.touchscreen.tap(W / 2, H - 200); await sleep(600)
   // 1. on the car: tap the floor-2 cord

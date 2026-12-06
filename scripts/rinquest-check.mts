@@ -41,7 +41,7 @@ const ready = (p: Page) => poll(() => p.evaluate(() => typeof (window as any).__
 const countIn = async (p: Page, id: string) => (((await stored(p, 'open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).reduce((a, s) => a + (s?.id === id ? s.n : 0), 0)
 const bait = async (p: Page) => (((await stored(p, 'open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).reduce((a, s) => a + (s?.id === 'bait' ? s.n : 0), 0)
 async function holdBaitInWilds(p: Page) {
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(async () => (await A(p, 'zone')) === 'wilds', 240000), '   in the Wilds')
   await sleep(3000); await p.mouse.click(500, 350); await sleep(800)
   const slot = (((await stored(p, 'open.inv.v1'))?.slots ?? []) as ({ id: string } | null)[]).findIndex(s => s?.id === 'bait')
@@ -50,7 +50,7 @@ async function holdBaitInWilds(p: Page) {
 // the Moonwell is in the closed Glade now (zone 'glade'): go there the way a keeper does, by the real travel (home=1: no saved
 // Wilds spot to resume instead). Retried: the hook can fire before the page takes arrivals.
 async function toGlade(p: Page, hour: number) {
-  await p.goto(`${url}/shimmer/open/ather?hour=${hour}&home=1`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=${hour}&home=1`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function', { timeout: 240000 })
   for (let i = 0; i < 40 && (await A(p, 'zone')) !== 'glade'; i++) { await A(p, 'travel', { kind: 'glade' }); await sleep(4000) }
 }
@@ -77,7 +77,7 @@ const tapText = async (p: Page, re: RegExp) => {
     const slots: unknown[] = Array(32).fill(null); slots[0] = { id: 'waymark', n: 12 }; slots[1] = { id: 'bait', n: 10 }
     localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
   })
-  await p.goto(`${url}/shimmer/open/ather?hour=13&home=1`, { waitUntil: 'load', timeout: 240000 }); await ready(p); await sleep(2500)
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&home=1`, { waitUntil: 'load', timeout: 240000 }); await ready(p); await sleep(2500)
   const t = await A(p, 'tools') as Record<string, { toolId: string } | undefined>
   ok(t.rinning?.toolId === 'worn_rinstick', `A. an old save keeps the worn rinstick (${t.rinning?.toolId ?? 'none'})`)
   ok(((await Q(p, 'quest')) as { state: string })?.state === 'done', 'A. ...and reads as done')
@@ -86,7 +86,7 @@ const tapText = async (p: Page, re: RegExp) => {
 
 // ── B: a fresh birth ──
 const p = await page()
-await p.goto(`${url}/shimmer/open/ather?hour=13&home=1`, { waitUntil: 'load', timeout: 240000 }); await sleep(6000)
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&home=1`, { waitUntil: 'load', timeout: 240000 }); await sleep(6000)
 ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 60000), 'B. the birth gate shows for a new keeper')
 ok(await tapText(p, /^BE BORN/), 'B. tapped BE BORN')
 ok(await poll(() => p.evaluate(() => !document.querySelector('[data-panel="birth"]')), 30000), 'B. the gate closes')
@@ -109,7 +109,7 @@ ok(((await Q(p, 'said')) as string[]).includes(RINQUEST_LINES.noShop) && b0 > 0 
 
 // ── C: the Rinnshop stands -> Fennel comes -> the talk sends you to the Moonwell at dusk ──
 await p.evaluate((room: Room) => localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [room], chests: [], pieces: [] })), SHOP)
-await p.goto(`${url}/shimmer/open/ather?hour=13&home=1`, { waitUntil: 'load', timeout: 240000 }); await ready(p); await sleep(2500); await p.mouse.click(500, 350)
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&home=1`, { waitUntil: 'load', timeout: 240000 }); await ready(p); await sleep(2500); await p.mouse.click(500, 350)
 ok(await poll(async () => ((await Q(p, 'quest')) as { state: string }).state === 'active', 30000), 'C. a standing Rinnshop starts the quest')
 ok(await poll(async () => ((await Q(p, 'journal')) as { id: string; title: string }[]).some(e => e.id === 'rinquest' && e.title === RINQUEST_STEPS[0].title), 10000), `C. the journal says '${RINQUEST_STEPS[0].title}'`)
 const fs = fennelSpot({ v: 1, rooms: [SHOP], chests: [], pieces: [] } as never)!
@@ -159,7 +159,7 @@ await A(p, 'tp', SCALE_AT.x, SCALE_AT.z); await sleep(1500)
 ok(await poll(async () => ((await Q(p, 'quest')) as { step: number }).step === 3, 20000) && (await countIn(p, 'shed_scale')) === 1, 'E. walking over the bank takes the shed scale')
 
 // ── F: bind it at the Rinnshop bench ──
-await p.goto(`${url}/shimmer/open/ather?hour=13&home=1`, { waitUntil: 'load', timeout: 240000 }); await ready(p); await sleep(2500); await p.mouse.click(500, 350)
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&home=1`, { waitUntil: 'load', timeout: 240000 }); await ready(p); await sleep(2500); await p.mouse.click(500, 350)
 const b = benchOf(SHOP)
 await A(p, 'tp', b.x, b.z - 1.4, 0); await sleep(2500)
 await aimAt(p, b.x, b.z, 0.6)

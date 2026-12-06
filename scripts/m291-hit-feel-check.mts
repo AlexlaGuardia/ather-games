@@ -40,7 +40,7 @@ await p.evaluateOnNewDocument((s: any) => {
   if (sessionStorage.getItem('m291')) return; sessionStorage.setItem('m291', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star')
   localStorage.setItem('open.tutorial.v1', JSON.stringify(s.tut)); localStorage.setItem('open.loadout.v1', JSON.stringify(s.lo)) }, { tut: TUT, lo: LO })
 if (KEY) await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-await p.goto(`${url}/shimmer/open/ather?hour=14&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
 if (!(await poll(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather?.combat), 240000))) { console.log('  (reload: no Wilds yet)'); await p.reload({ waitUntil: 'load', timeout: 240000 }) }
 await poll(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__hitFeel), 240000)
 await sleep(3000); await dismissStartCard(p); await sleep(1000)

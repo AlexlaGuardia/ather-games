@@ -45,7 +45,7 @@ const tapAt = async (pt: { x: number; y: number }) => { if (phone) await p.touch
 const click = async (sel: string) => { const b = await at(sel); if (b) await tapAt(b); return !!b }
 const res: Record<string, unknown> = { url, phone }
 
-await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
 await hideCard()
 if (phone) { const tts = await at('body'); await p.evaluate(() => [...document.querySelectorAll('div')].find(d => d.textContent?.trim() === 'TAP TO START' || d.textContent?.trim() === 'Tap to start')?.click()); void tts; await sleep(800) }   // the first-visit card

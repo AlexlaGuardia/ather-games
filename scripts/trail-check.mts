@@ -38,7 +38,7 @@ const mapThenTab = async (where: string) => {
 }
 const errand = () => p.evaluate(() => { const j = (window as any).__journal?.(); const e = j?.entries.find((x: any) => x.id === 'errand'); return e ? { title: e.title as string, where: e.where as Where, active: j.prefs.active as string | null } : null })
 
-await p.goto(`${URL}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${URL}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function', { timeout: 240000 }); await wait(2000)
 await p.mouse.click(195, 420); await wait(800)   // the phone's 'tap to start' card
 // ── the plot: the line points at the gate ─────────────────────────────────────────────────────────────────────────────

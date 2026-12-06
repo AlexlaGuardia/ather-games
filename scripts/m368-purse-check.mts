@@ -128,7 +128,7 @@ const wp = await open(true, null, W)
 const errs7: string[] = []; wp.on('pageerror', e => errs7.push(String(e).slice(0, 200)))
 const ledgerKey = () => wp.evaluate((kk: string) => localStorage.getItem(kk) !== null ? kk : null, `u:${uid2}:ather:trade:trial-ledger`)
 const localMarks = async (): Promise<number | null> => { try { const k = await ledgerKey(); return k ? await wp.evaluate((kk: string) => JSON.parse(localStorage.getItem(kk) ?? 'null')?.marks ?? null, k) as number | null : null } catch { return null } }
-const ather = async () => { await wp.goto(`${url}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 }); await poll(async () => (await ledgerKey()) !== null && pours() === 1, 120000) }
+const ather = async () => { await wp.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 }); await poll(async () => (await ledgerKey()) !== null && pours() === 1, 120000) }
 const continent = async (q = '') => { await wp.goto(`${url}/shimmer/open/continent?hour=12${q}`, { waitUntil: 'load', timeout: 240000 }); await wp.waitForFunction(() => !!(window as any).__tycoon?.t, { timeout: 240000 }); await sleep(2000) }
 const settled = async (want?: (n: number) => boolean) => poll(async () => { const l = await localMarks(); return l !== null && l === srv() && (!want || want(l)) }, 60000)
 // a · seed this keeper's own ledger (5000, at u:<uid>:ather:trade:trial-ledger) + a birth rune, on a quiet same-origin page; purse reset

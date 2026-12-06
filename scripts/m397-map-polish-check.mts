@@ -33,7 +33,7 @@ try {
   await p.evaluateOnNewDocument(() => { try { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.chain.v1', JSON.stringify({ v: 1, step: 'dig', past: true, read: true, died: false, pinged: true, nudged: true, hinted: true, flipped: true, page: true, pageRead: true })) } catch { /* sandboxed */ } })
 
   const load = async () => {
-    await p.goto(`${URL}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${URL}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function', { timeout: 240000 })
     await wait(3000)
     await wildsAt(p, -250, 330, { yaw: Math.PI / 4, pin: true })

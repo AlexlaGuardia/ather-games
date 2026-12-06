@@ -58,7 +58,7 @@ async function run(owner: boolean, withFlag: boolean, w = 390, h = 844, hour = 1
     localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [], chests: [], pieces: [piece, ...near] }))
     localStorage.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [{ species: 'fox', stage: 'seen', at: bloomAt }], pots: { 'vx-check': { seed: 'mana_seed_fox', at: bloomAt, bloomed: true }, 'mx-check': { seed: 'mana_seed_axolotl', at: bloomAt, bloomed: true }, 'ox-check': { seed: 'mana_seed_owl', at: bloomAt, bloomed: true } }, met: [] }))
   }, PLANTER, Date.now() - BLOOM_MS - 60000, NEAR)
-  await p.goto(`${url}/shimmer/open/ather?hour=${hour}${withFlag ? '&spirits=3d' : ''}`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=${hour}${withFlag ? '&spirits=3d' : ''}`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 })
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z + 5, 0), P.x, P.z)
   await sleep(owner && withFlag ? 9000 : 6000)

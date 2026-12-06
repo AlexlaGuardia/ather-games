@@ -91,7 +91,7 @@ try {
   }
   const wilds = async (label: string) => {
     T = { net: 0, swNet: 0, fromSw: 0, fromSwAssets: 0, assetReqs: 0, swAnsweredNonAsset: [], by: {}, ab: {}, swPaths: new Set() }
-    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
     const inW = await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000)
     await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
     await sleep(20000)   // stream-in

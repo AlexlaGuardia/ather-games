@@ -70,7 +70,7 @@ const useAt = async (x: number, z: number, ty: number) => {
   return near && chip
 }
 const boot = async () => {
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500)
   try { await dismissStartCard(p) } catch (e) { if (!desk) throw e }   // desktop: pointer lock may be refused headless; the card is pointer-events none
   await hideCard()

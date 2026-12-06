@@ -31,7 +31,7 @@ await p.evaluateOnNewDocument((s: any) => {
   const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true
   if (sessionStorage.getItem('m252')) return; sessionStorage.setItem('m252', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star')
   localStorage.setItem('open.tutorial.v1', JSON.stringify(s.tut)) }, { tut: TUT })
-await p.goto(`${url}/shimmer/open/ather?hour=14&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather?.infection && (window as any).__ather.nodes().length > 0, { timeout: 240000 }); await sleep(3000)
 await dismissStartCard(p); await sleep(1000)
 

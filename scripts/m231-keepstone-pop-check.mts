@@ -47,7 +47,7 @@ const panel = () => p.evaluate(() => !!document.querySelector('[data-panel="bank
 const cap = () => p.evaluate(() => Number(document.querySelector('[data-bank-cap]')?.getAttribute('data-bank-cap') ?? -1))
 const openBank = async (x: number, z: number) => { await tp(x, z + 1.3, 0); await aimAt(p, x, z, 0.5); await p.keyboard.press('e'); const o = await pollUntil(panel, 5000); await sleep(800); return o }
 const punch = async () => { if (desk) await p.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Melee' }))); else await tap('[data-touch="hit"]') }
-await p.goto(`${url}/shimmer/open/ather?hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function' && !!(window as any).__melee, { timeout: 180000 }); await sleep(2500)
 await dismissStartCard(p)
 const S = STARTER_CHEST, bank0 = await bankJson()

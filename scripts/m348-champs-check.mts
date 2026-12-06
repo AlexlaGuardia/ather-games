@@ -47,7 +47,7 @@ async function open(tag: string, id: string, party = CODE): Promise<Page> {
 }
 const load = async (p: Page, bubbles: boolean) => {
   // M348 flip 12-02: bubbles is the shipped default, so ON = a BARE url and OFF = ?bubbles=0
-  await p.goto(`${url}/shimmer/open/ather?hour=13${bubbles ? '' : '&bubbles=0'}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13${bubbles ? '' : '&bubbles=0'}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
   const lf = await p.waitForFunction(() => (window as any).__flags?.()?.local, { timeout: 60000, polling: 500 }).then(h => h.jsonValue()).catch(() => null) as { bubbles?: boolean; champ2?: boolean; hollows2?: boolean } | null
   ok(lf?.bubbles === bubbles, `flags: ${bubbles ? 'bare url' : '?bubbles=0'} -> this page's own bubbles flag ${lf?.bubbles} (want ${bubbles})`)

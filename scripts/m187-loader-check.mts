@@ -90,7 +90,7 @@ for (const [vtag, vp] of [['390', phone], ['desktop', desk]] as const) {
 {
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport(phone); await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((s: string) => { try { if (sessionStorage.getItem('m187')) return; sessionStorage.setItem('m187', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.lastspot.v1', s) } catch { /* */ } }, JSON.stringify(makeSpot('w-3_-3', -3000, -3000, 0)))
-  await p.goto(`${origin}/shimmer/open/ather?hour=14`, { waitUntil: 'domcontentloaded', timeout: 240000 })
+  await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'domcontentloaded', timeout: 240000 })
   p.waitForFunction(() => Number((document.querySelector('[data-load-runner]') as HTMLElement | null)?.dataset.loadRunner) >= 30, { timeout: 120000, polling: 100 })
     .then(() => p.screenshot({ path: `${shots}/ather-resume-390-mid.png` })).catch(() => {})
   // 8 Mbps here: the resume veil has a 20 s cap (ather/page.tsx) that lifts it unfinished on a slower line (seen at 2 Mbps: 86%)

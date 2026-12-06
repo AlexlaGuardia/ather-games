@@ -22,7 +22,7 @@ const census = async (label: string) => {
   console.log(`census ${label}: ${rows.length} drawn meshes · Wilds tiles held ${tiles}`)
   return m
 }
-await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.zone, { timeout: 240000 }); await sleep(20000)
 const plot = await census('plot')
 const greg = { kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }

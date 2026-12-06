@@ -33,7 +33,7 @@ const open = async (who: string): Promise<Page> => {
     if (sessionStorage.getItem('m188s2')) return; sessionStorage.setItem('m188s2', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', JSON.stringify(tut))
   }, TUT)
-  await p.goto(`${url}/shimmer/open/ather?hour=14&mp=on`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&mp=on`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel && !!(window as any).__mp, { timeout: 240000, polling: 1000 })
   return p
 }

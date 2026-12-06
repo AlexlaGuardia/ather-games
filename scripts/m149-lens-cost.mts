@@ -10,7 +10,7 @@ try {
   const p = await br.newPage(); await p.setViewport({ width: 390, height: 844 }); p.setDefaultTimeout(240000)
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.loadout.v1', JSON.stringify({ v: 1, guns: ['repeater', 'backbone'], primary: 'backbone', secondary: 'repeater', kael: true, vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: null }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: null }], tactical: 'starter-bracelet', signature: 'starter-glove' })) })
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather && !!(window as any).__fpGun?.preview, { timeout: 120000 }); await sleep(6000)
   await p.mouse.click(195, 300); await sleep(500)
   await p.keyboard.down('KeyR'); await sleep(200); await p.keyboard.up('KeyR'); await sleep(2500)

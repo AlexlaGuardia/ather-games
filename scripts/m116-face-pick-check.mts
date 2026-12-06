@@ -32,7 +32,7 @@ const shot = async (p: Page) => { const el = await p.$('[data-panel="keeper-crea
 const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
 p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument('window.__name = (f) => f')
-await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
 await sleep(6000)
 ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]'))), '1. the birth gate shows')
 const box = await p.evaluate(() => { for (const e of document.querySelectorAll<HTMLElement>('button')) if (/^BE BORN/i.test((e.innerText ?? '').trim())) { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } } return null })

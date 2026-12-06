@@ -29,7 +29,7 @@ try {
     const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true
     if (sessionStorage.getItem('m444')) return; sessionStorage.setItem('m444', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star')
     localStorage.setItem('open.tutorial.v1', JSON.stringify(s.tut)); localStorage.setItem('open.loadout.v1', JSON.stringify(s.lo)) }, { tut: TUT, lo: LO })
-  await p.goto(`${url}/shimmer/open/ather?hour=14&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather?.combat, { timeout: 240000 }); await sleep(3000)
   await poll(async () => p.evaluate(() => !!(window as any).__ather?.combat?.()), 60000); await sleep(1500)
   try { await dismissStartCard(p, 60000) } catch { await sleep(2000); await dismissStartCard(p, 60000) }

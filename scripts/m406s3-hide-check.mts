@@ -37,7 +37,7 @@ try {
   await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
   ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000), '1. the birth gate shows')
   await sleep(800); await p.keyboard.press('ArrowLeft'); await sleep(600)   // Mana -> (wrap) Water; the wheel's middle is Mist
@@ -52,7 +52,7 @@ try {
   await (await p.$('[data-kit-done]'))?.click()
   ok(await poll(() => p.evaluate(() => !document.querySelector('[data-panel="birth-kit"]')), 15000), '2. Ready closes the kit')
   await sleep(3000)
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&hollowtest=4`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg&hollowtest=4`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000 })
   await sleep(4000); await p.mouse.click(640, 400); await sleep(800)
   ok(await poll(async () => (await plates(p)).includes('Monsoon Veil'), 30000), `3. the X plate names Monsoon Veil ("${await plates(p)}")`)

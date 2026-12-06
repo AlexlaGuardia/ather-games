@@ -46,7 +46,7 @@ async function open(tag: string, party?: { code: string; id: string }): Promise<
   return p
 }
 const load = async (p: Page, q: string) => {
-  await p.goto(`${url}/shimmer/open/ather?hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes, { timeout: 240000, polling: 1000 })
   await sleep(2500)
 }

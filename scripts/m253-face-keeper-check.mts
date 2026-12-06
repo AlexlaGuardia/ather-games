@@ -52,7 +52,7 @@ try {
   const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
   const form = () => p.evaluate(() => JSON.parse(JSON.stringify((window as any).__formation ?? null))) as Promise<F | null>
   const tpF = (x: number, z: number, yaw: number) => p.evaluate((a: number, b: number, c: number) => { (window as any).__ather?.tp?.(a, b, c); return JSON.parse(JSON.stringify((window as any).__formation ?? null)) }, x, z, yaw) as Promise<F | null>
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(5000)
   await dismissStartCard(p); await sleep(600)
 

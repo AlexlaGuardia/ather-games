@@ -54,7 +54,7 @@ try {
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => { try { if (!localStorage.getItem('ather:shimmer:birthRune')) localStorage.setItem('ather:shimmer:birthRune', 'star') } catch { /* */ } })
-  await p.goto(`${url}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 240000 }); await sleep(6000)
   const countIn = (id: string) => p.evaluate((k, i) => ((JSON.parse(localStorage.getItem(k) ?? 'null')?.slots ?? []) as ({ id: string; n: number } | null)[]).reduce((a, x) => a + (x?.id === i ? x.n : 0), 0), INV_KEY, id) as Promise<number>
   await p.evaluate((k, n) => { const inv = JSON.parse(localStorage.getItem(k) ?? 'null') ?? { v: 1, slots: Array(32).fill(null) }; const i = inv.slots.findIndex((x: unknown) => !x); inv.slots[i] = { id: 'dewl', n }; localStorage.setItem(k, JSON.stringify(inv)) }, INV_KEY, DEWLS)
@@ -74,7 +74,7 @@ try {
   const msg = (G: string) => p.evaluate(g => document.querySelector(`${g} [data-shop-msg]`)?.textContent ?? '', G) as Promise<string>
 
   // ── the Wilds: the camp ──
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 240000 }); await sleep(2000)
   { const s = BURR_CAMP, tx = Math.floor((s.x + 500) / 1000), tz = Math.floor((s.z + 500) / 1000), t = tiles.find(x => x.tx === tx && x.ty === tz)!
     for (let i = 0; i < 40 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds'; i++) {

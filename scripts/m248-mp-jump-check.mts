@@ -59,7 +59,7 @@ async function open(k: { id: string; name: string }, br: (typeof brs)[number]): 
   return p
 }
 async function toWilds(p: Page, tag: string) {
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p).catch(() => {})
   ok(await poll(async () => (await mp(p, 'status')) === 'live' && (await mp(p, 'zone')) === 'open:wilds', 240000), `1. ${tag}: live in the Wilds`)
   await sleep(2000)

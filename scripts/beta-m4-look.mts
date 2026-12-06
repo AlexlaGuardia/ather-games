@@ -7,7 +7,7 @@ const b = await puppeteer.launch({ protocolTimeout: 240000, executablePath: '/us
 const ctx = await b.createBrowserContext(); const p = await ctx.newPage()
 await p.setViewport({ width: 960, height: 600 })
 await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
-await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.look, { timeout: 240000 }); await sleep(5000)
 console.log('journal prefs stored:', await p.evaluate(() => localStorage.getItem('open.journal.v1')))
 for (const [i, yaw] of [0, Math.PI / 2, Math.PI, -Math.PI / 2].entries()) {

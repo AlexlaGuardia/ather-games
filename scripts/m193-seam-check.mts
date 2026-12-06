@@ -51,7 +51,7 @@ await p.evaluateOnNewDocument((tut: unknown, id: string | null, extra: Record<st
   for (const pre of ['', id ? `u:${id}:` : '']) localStorage.setItem(`${pre}ather.garden.v1`, JSON.stringify({ owned, grey: 0, pages: 9, layout: 3 }))
   if (extra) for (const pre of ['', id ? `u:${id}:` : '']) for (const [k, v] of Object.entries(extra)) localStorage.setItem(`${pre}${k}`, v as string)
 }, TUT, CLUSTER ? K[0].id : null, process.env.GARDEN_KEYS ? JSON.parse(readFileSync(process.env.GARDEN_KEYS, 'utf8')) : null)
-await p.goto(`${url}/shimmer/open/ather?hour=${process.env.HOUR ?? 14}${q}`, { waitUntil: 'load', timeout: 300000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=${process.env.HOUR ?? 14}${q}`, { waitUntil: 'load', timeout: 300000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__green, { timeout: 300000, polling: 1000 })
 await sleep(4000)
 const r = await p.evaluate(() => {

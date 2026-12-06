@@ -51,7 +51,7 @@ const tapText = async (re: RegExp) => {
   await p.mouse.click(box.x, box.y); return true
 }
 // 1 · a fresh keeper (the Star birth rune seeded), 1500 Marks, then the continent
-await p.goto(`${url}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
 await p.evaluate(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
 // M81 s3a: Kael's chest opened (the Charred Rifle + the Repeater), so Ashfeld's sight for the Charred Rifle can be bought
 await p.evaluate(() => localStorage.setItem('open.loadout.v1', JSON.stringify({ v: 1, guns: ['charred-rifle', 'repeater'], primary: 'charred-rifle', secondary: 'repeater', kael: true,

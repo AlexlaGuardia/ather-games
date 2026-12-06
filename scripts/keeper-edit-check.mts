@@ -85,7 +85,7 @@ const typeName = async (id: string, name: string) => {
 }
 
 console.log(`M66 s3 keeper edit  url=${URL_}  ${tag}\n`)
-await p.goto(`${URL_}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 }); await ready()
+await p.goto(`${URL_}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 }); await ready()
 ok(await poll(gateUp, 30000), 'keeper A: the birth gate shows')
 ok(await tapText(/^BE BORN/), 'keeper A: tapped BE BORN')
 ok(await poll(async () => !(await gateUp()), 30000), 'keeper A: gate closes')

@@ -30,7 +30,7 @@ await p.evaluateOnNewDocument((lo: string, co: string) => { try {
   localStorage.setItem('open.loadout.v1', lo)
   if (!sessionStorage.getItem('ct-seeded')) { localStorage.setItem('open.companion.v1', co); sessionStorage.setItem('ct-seeded', '1') }
 } catch {} }, JSON.stringify(LOADOUT), JSON.stringify(COMP))
-await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction('!!window.__ather?.state', { timeout: 180000 }); await sleep(3000)
 const res: Record<string, unknown> = { phone, glove: glove.id }
 if (phone) { await p.touchscreen.tap(195, 600).catch(() => {}); await sleep(1200) }   // the intro card: TAP TO START

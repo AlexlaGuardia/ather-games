@@ -116,7 +116,7 @@ async function run(leg: string) {
     localStorage.setItem('open.tutorial.v1', JSON.stringify(tut))
   }, TUT, `m286g3-${leg}`)
   try {
-    await p.goto(`${url}/shimmer/open/ather?hour=11&home=1&ground2=${leg}`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=11&home=1&ground2=${leg}`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3000)
     await dismissStartCard(p, 30000).catch(() => false)
     if ((await p.evaluate(() => (window as any).__ather.zone())) !== 'plot') await p.evaluate(() => (window as any).__ather.travel({ kind: 'plot' }))

@@ -31,7 +31,7 @@ async function open(owner: boolean, q = '') {
   await go(p, q); return p
 }
 async function go(p: Page, q = '') {
-  await p.goto(`${url}/shimmer/open/ather?hour=14&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather?.combat, { timeout: 240000 }); await sleep(4000)
   await p.mouse.click(195, 644); await sleep(800)
 }

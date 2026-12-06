@@ -84,7 +84,7 @@ interface G { id: string; p: number; left: number; resetMs: number; working: boo
 const gather = () => A<G | null>('gather()'), chan = () => A<{ id: string; done: number } | null>('chan()')
 const rec = async (id: string) => ((await ls('open.gather.v1')) ?? {})[`tree:${id}`] as { p: number; until: number; drops: { id: string; n: number }[] } | undefined
 const load = async () => {
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.gather, { timeout: 180000, polling: 1000 }); await sleep(2500)
 }
 const aimed = async (t: Pick) => { for (let i = 0; i < 16; i++) { await aimAt(p, t.wx, t.wz, 1.0); await frame(); if (await A('aim()') === t.id) return true; await sleep(500) } return false }

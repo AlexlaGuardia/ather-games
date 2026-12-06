@@ -12,7 +12,7 @@ const p = await (await b.createBrowserContext()).newPage()
 await p.setViewport({ width: 1280, height: 760 })
 await p.evaluateOnNewDocument('window.__name = (f) => f')
 await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
-await p.goto(`${origin}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000 }); await sleep(4000)
 const go = async (x: number, z: number, tx: number, tz: number, file: string) => {
   const t = tiles.find(t => t.tx === Math.floor((x + 500) / 1000) && t.ty === Math.floor((z + 500) / 1000))!

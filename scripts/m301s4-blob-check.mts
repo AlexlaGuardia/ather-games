@@ -153,7 +153,7 @@ try {
   // ── 6. the owner's keeper wears the transformed pieces (?sculptcheck=1 = the check saves) ──
   await p.goto(`${url}/shimmer/dev`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
   await post(p, { piece: 'zz-check-torso', base: f1.bases.torso, offsets: [[100, 0, 0, 0.03]] })
-  await p.goto(`${url}/shimmer/open/ather?hour=13&home=1&tune=1&sculptcheck=1`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&home=1&tune=1&sculptcheck=1`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as unknown as W).__ather?.state, { timeout: 240000 }); await sleep(3000)
   if ((await p.evaluate(() => (window as unknown as W).__ather!.zone())) !== 'plot') await p.evaluate(() => (window as unknown as W).__ather!.travel({ kind: 'plot' }))
   ok(await until(() => p.evaluate(() => (window as unknown as W).__ather!.zone() === 'plot'), 60000), 'owner: on the keeper\'s own plot (the garden)')

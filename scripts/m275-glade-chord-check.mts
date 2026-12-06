@@ -47,7 +47,7 @@ async function open(tag: string, id: string, party: string | null, tut: unknown,
   return p
 }
 const load = async (p: Page) => {
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__mp, { timeout: 240000, polling: 1000 })
   await sleep(2500); await dismissStartCard(p).catch(() => {})
 }

@@ -35,7 +35,7 @@ const click = async (sel: string) => { const b = await p.evaluate(s => { const e
 const capShown = () => p.evaluate(() => Number(document.querySelector('[data-bank-cap]')?.getAttribute('data-bank-cap') ?? -1))
 const res: Record<string, unknown> = { url }
 
-await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
 await hideCard()
 // 1. the table (reworked 11-18, 33501da3: a strip of icons, a card, Build lifts into the flying planner): the Keepstone icon →

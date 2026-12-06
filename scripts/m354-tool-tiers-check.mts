@@ -38,7 +38,7 @@ for (const level of [4, 5, 10, 20]) {
     localStorage.setItem('open.skills.v1', JSON.stringify([{ id: 'forestry', level: lv, xp: 0 }, { id: 'prospecting', level: lv, xp: 0 }, { id: 'rinning', level: lv, xp: 0 }]))
     localStorage.removeItem('open.tools.v1')
   }, [carp, shop], BAG, level)
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
   const at = benchOf(carp); await p.evaluate((a, b, c) => (window as any).__ather.tp(a, b, c), at.x, at.z - 1.2, 0); await sleep(1500)
   await aimAt(p, at.x, at.z, 0.6)

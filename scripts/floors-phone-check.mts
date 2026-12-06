@@ -77,7 +77,7 @@ try {
   }
   const upperRun = async () => { const w = await read(); return Object.entries((w.upper?.[0]?.walls ?? {}) as Record<string, { draft?: boolean }>).filter(([k, v]) => k.startsWith('h,') && k.endsWith(`,${Z0}`) && v.draft).length }
 
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
   await p.touchscreen.tap(W / 2, H - 200); await sleep(600)
   await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, Math.PI / 4), TABLE.x + 1.6, TABLE.z + 1.6); await sleep(1500)

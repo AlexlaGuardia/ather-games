@@ -62,7 +62,7 @@ try {
   await shot('m333-2-bought')
 
   // ── 2. home: set the Cradle on the plot ──
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__sorbz, { timeout: 180000 }); await sleep(2500)
   await p.mouse.click(640, 400).catch(() => {}); await sleep(500)
   const tp = async (x: number, z: number, yaw: number) => { await p.evaluate((a, b, c) => (window as any).__ather.tp(a, b, c), x, z, yaw); await sleep(1800) }

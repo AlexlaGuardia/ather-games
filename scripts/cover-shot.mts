@@ -12,7 +12,7 @@ for (const cover of covers) {
   p.on('console', m => { const t = m.text(); if (m.type() === 'error' || /shader|program/i.test(t)) errs.push(`${cover}: ${t.slice(0, 200)}`) })
   p.on('pageerror', e => errs.push(`${cover} pageerror: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
-  await p.goto(`https://ather.games/shimmer/open/ather?hour=15&cluster=preview&cover=${cover}`, { waitUntil: 'load', timeout: 120000 })
+  await p.goto(`https://ather.games/shimmer/open/ather?spine=0&hour=15&cluster=preview&cover=${cover}`, { waitUntil: 'load', timeout: 120000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 120000 }); await sleep(2500)
   await p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
   for (const [name, x, z, yaw] of VIEWS) {

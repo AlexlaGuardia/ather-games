@@ -52,7 +52,7 @@ try {
   const holdKey = async (code: 'KeyW', ms: number) => { await p.keyboard.down('w'); await sleep(ms); await p.keyboard.up('w') }
   const shot = (name: string) => p.screenshot({ path: `${out}/${tag}-${name}.png` as `${string}.png` })
   // ── born ──
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
   try { await dismissStartCard(p, 8000) } catch { /* desktop card needs pointer lock */ }
   await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)

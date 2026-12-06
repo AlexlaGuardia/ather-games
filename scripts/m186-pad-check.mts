@@ -80,7 +80,7 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
     const axes = (a: number[]) => p.evaluate(a => (window as any).__fake.axes(a), a)
     const A = () => p.evaluate(() => { const a = (window as any).__ather, s = a.state(); return { x: s.px, y: s.py, z: s.pz, yaw: s.yaw, panel: a.panel(), st: a.stance().kind, zone: a.zone() } })
 
-    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
     ok(await poll(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__pad), 240000), `${vp}: in the Wilds, the pad bridge mounted`)
     await sleep(5000)
     if (phone) { await p.touchscreen.tap(w / 2, 300); await sleep(800) }   // the phone's 'Tap to start' card

@@ -38,7 +38,7 @@ try {
   const geo = (pg: typeof p) => pg.evaluate(() => { const r = document.querySelector('[data-morel-bubble] > div')?.getBoundingClientRect(); return r ? { cx: r.x + r.width / 2, h: r.height, w: innerWidth } : null })
   const drawn = () => p.evaluate(() => !!document.querySelector('[data-morel-bubble]'))
   const poll = async (fn: () => Promise<boolean>, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(150) } return false }
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__morel), 240000), 'in the Wilds, Morel mounted')
   await sleep(4000); await p.mouse.click(640, 380); await sleep(800)
   // 1 · stowed
@@ -83,7 +83,7 @@ try {
   // save is IN First Steps (the director runs), where the errand stage is 'none' by design (page.tsx errandStage), so no hint ever came
   await q.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star')
     localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null })) })
-  await q.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&morel=fast`, { waitUntil: 'load', timeout: 240000 })
+  await q.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg&morel=fast`, { waitUntil: 'load', timeout: 240000 })
   await q.bringToFront()   // M305 11-30: the hints count only ACTIVE play (document visible); a page in a 2nd context behind the first stays hidden
   ok(await poll(() => q.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__morelHints), 240000), '7. in the Wilds on the errand, hints mounted')
   const H = () => q.evaluate(() => (window as any).__morelHints.said()) as Promise<string[]>
@@ -110,7 +110,7 @@ try {
   await r.evaluateOnNewDocument(() => { const w = window as any; w.__morelSeen = []
     new MutationObserver(() => { for (const e of document.querySelectorAll('[data-say="morel"]')) { const t = e.textContent ?? ''; if (!w.__morelSeen.includes(t)) w.__morelSeen.push(t) } })
       .observe(document, { childList: true, subtree: true }) })
-  await r.goto(`${url}/shimmer/open/ather?hour=13&home=1`, { waitUntil: 'load', timeout: 240000 })
+  await r.goto(`${url}/shimmer/open/ather?spine=0&hour=13&home=1`, { waitUntil: 'load', timeout: 240000 })
   const P = () => r.evaluate(() => (window as any).__morelPing?.ids ?? []) as Promise<string[]>
   ok(await poll(async () => (await P()).includes('rinquest'), 120000), `8. the Rinnshop stands: Morel pings for Fennel (${(await P()).join(',')})`)
   ok(await r.evaluate(() => ((window as any).__morelSeen as string[]).some(t => /Morel:.*Fennel says/.test(t))), "8. 'Morel: Fennel says…' on the message line")
@@ -130,7 +130,7 @@ try {
     localStorage.setItem('open.loadout.v1', JSON.stringify({ v: 1, guns: ['repeater', 'charred-rifle'], primary: 'repeater', secondary: 'charred-rifle', kael: true,
       vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: null }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: null }], tactical: 'starter-bracelet', signature: 'starter-glove' }))
   })
-  await ph.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await ph.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await ph.bringToFront()   // M305 11-30: pointer lock (the 'Click to play' card) is refused to a page that is not the front tab
   ok(await poll(() => ph.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__morel), 240000), '9. desktop 1280x800: in the Wilds, Morel mounted')
   await sleep(3000); await dismissStartCard(ph); await sleep(800)

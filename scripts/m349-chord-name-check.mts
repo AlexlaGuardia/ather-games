@@ -63,7 +63,7 @@ const open = async (tag: string, who: { id: string; name: string } | null) => {
     const pre = id ? `u:${id}:` : ''
     localStorage.setItem(`${pre}ather:shimmer:birthRune`, 'star'); localStorage.setItem(`${pre}ather:shimmer:runes`, JSON.stringify(['star']))
   }, CODE, who?.id ?? null)
-  await p.goto(`${url}/shimmer/open/ather?hour=14&mp=on`, { waitUntil: 'domcontentloaded', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&mp=on`, { waitUntil: 'domcontentloaded', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
   await dismissStartCard(p).catch(() => false)
   return { ctx, p }

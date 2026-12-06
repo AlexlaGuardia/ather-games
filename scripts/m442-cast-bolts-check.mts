@@ -45,7 +45,7 @@ async function newPage(br: Awaited<ReturnType<typeof launch>>, tag: string, stor
   return p
 }
 async function toWilds(p: Page, tag: string, q = '') {
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p).catch(() => {})
   ok(await poll(async () => !!(await p.evaluate(() => (window as any).__fight?.bolts && (window as any).__ather?.look)), 240000), `0. ${tag}: live in the Wilds (with __fight.bolts)`)
   await sleep(2500); await p.mouse.click(640, 400); await sleep(600)

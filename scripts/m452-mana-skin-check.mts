@@ -41,7 +41,7 @@ async function open(tag: string): Promise<Page> {
   return p
 }
 async function toWilds(p: Page, tag: string) {
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(async () => (await mp(p, 'status')) === 'live' && (await mp(p, 'zone')) === 'open:wilds', 240000, 300), `${tag}: live in the Wilds`)
   await sleep(2000); await p.mouse.click(640, 400); await sleep(600)
   ok(await poll(async () => !!(await p.evaluate(() => !!(window as any).__fight?.blow && !!(window as any).__skin?.hold)), 60000), `${tag}: hooks mounted`)
@@ -76,7 +76,7 @@ try {
   // under ?hollowtest=2 (BETA M361: Hollows stand up around the keeper, nothing pays) and hits one through the live net hit path
   await a.close(); await b.close()
   const cP = await open('C'); await cP.evaluateOnNewDocument(() => localStorage.setItem('ather:mp:party', 'solo' + Math.random().toString(36).slice(2, 8)))
-  await cP.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&hollowtest=2`, { waitUntil: 'load', timeout: 240000 })
+  await cP.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg&hollowtest=2`, { waitUntil: 'load', timeout: 240000 })
   await poll(async () => !!(await cP.evaluate(() => !!(window as any).__fight?.ids)), 240000, 500); await sleep(1500); await cP.mouse.click(640, 400)
   let hid: number | null = null
   await poll(async () => { const ids = (await cP.evaluate(() => (window as any).__fight.ids())) as { id: number; hp: number }[]; const h = ids.find(o => o.hp > 25); hid = h ? h.id : null; return hid !== null }, 90000, 500)

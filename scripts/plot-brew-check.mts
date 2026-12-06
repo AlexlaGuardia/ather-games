@@ -68,7 +68,7 @@ async function open(tag: string, items: { id: string; n: number }[], phone = fal
 }
 const isPhone = (p: Page) => p.evaluate(() => window.innerWidth < 500)
 async function load(p: Page, q = '') {
-  await p.goto(`${url}/shimmer/open/ather?hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__mp && !!(window as any).__visit && !!(window as any).__brew, { timeout: 240000, polling: 1000 })
   await sleep(2000); await hideCard(p)
   if (await isPhone(p)) { await p.touchscreen.tap(195, 844 - 200); await sleep(600) }   // past the touch intro (lift-phone-check)

@@ -95,7 +95,7 @@ try {
   await g.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   await g.setRequestInterception(true)
   g.on('request', r => { if (r.url().includes('/shimmer/open/glade-edits')) r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(layer) }); else r.continue() })
-  await g.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 }); await g.waitForFunction(() => typeof (window as W).__ather?.travel === 'function', { timeout: 240000 })
+  await g.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 }); await g.waitForFunction(() => typeof (window as W).__ather?.travel === 'function', { timeout: 240000 })
   await until(() => g.evaluate(() => (window as W).__ather?.zone?.() === 'plot'), 120000); await sleep(4000)
   await dismissStartCard(g, 30000).catch(e => console.log('  ' + String(e)))
   for (let i = 0; i < 30 && !(await g.evaluate(() => (window as W).__ather?.zone?.() === 'glade')); i++) { await g.evaluate(() => (window as W).__ather.travel({ kind: 'glade' })); await sleep(4000) }

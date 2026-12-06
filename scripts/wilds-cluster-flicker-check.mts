@@ -30,7 +30,7 @@ try {
   })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&grass=off`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg&grass=off`, { waitUntil: 'load', timeout: 240000 })
   ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds (guest, cluster of 2 served)')
   await sleep(4000); await dismissStartCard(p, 30000).catch(() => false)
   const zone = () => p.evaluate(() => (window as any).__ather?.zone?.())

@@ -32,7 +32,7 @@ async function page(owner: boolean, desk = false) {
 }
 const probe = (p: Page) => p.evaluate(() => (window as unknown as { __manamalModel?: { mounted: Record<string, number>; clips: Record<string, string> } }).__manamalModel ?? { mounted: {}, clips: {} })
 async function charTab(p: Page) {
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 }); await dismissStartCard(p, 90000)
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 }); await dismissStartCard(p, 90000)
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000, polling: 1000 }).catch(() => {}); await sleep(3000)
   await p.keyboard.press('KeyP'); await sleep(2000)
   await p.evaluate(() => document.querySelector('[data-slot-id="companion"]')?.scrollIntoView({ block: 'start' })); await sleep(2500)

@@ -13,7 +13,7 @@ await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRun
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 const A = (fn: string, ...a: unknown[]) => p.evaluate((f: string, args: unknown[]) => (window as any).__ather[f](...args), fn, a)
 const mem = () => p.evaluate(() => (window as any).__glMemory?.() ?? null) as Promise<{ geometries: number; textures: number; programs: number } | null>
-await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__glMemory, { timeout: 240000 }); await sleep(5000)
 const greg = { kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }
 const toWilds = async () => { for (let k = 0; k < 40 && (await A('zone')) !== 'wilds'; k++) { await A('travel', greg); await sleep(3000) } await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 120000 }); await sleep(5000) }

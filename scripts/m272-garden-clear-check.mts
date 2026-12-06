@@ -29,7 +29,7 @@ try {
   const g = await (await br.createBrowserContext()).newPage(); g.on('pageerror', e => errs.push('game: ' + String(e).slice(0, 200)))
   await g.setViewport({ width: 1280, height: 800 }); await g.evaluateOnNewDocument('window.__name = (f) => f')
   await g.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
-  await g.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 }); await g.waitForFunction(() => typeof (window as W).__ather?.travel === 'function', { timeout: 240000 })
+  await g.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 }); await g.waitForFunction(() => typeof (window as W).__ather?.travel === 'function', { timeout: 240000 })
   await until(() => g.evaluate(() => (window as W).__ather?.zone?.() === 'plot'), 120000); await sleep(4000)
   await dismissStartCard(g, 30000).catch(async e => { console.log('  ' + String(e)); await g.screenshot({ path: `${out}/${tag}-debug-card.png` as `${string}.png` }) })
   await until(() => g.evaluate(() => !!(window as W).__garden), 60000); await sleep(6000)

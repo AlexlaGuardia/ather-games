@@ -49,7 +49,7 @@ try {
     await p.keyboard.press('KeyW'); await sleep(500)
   }
   // 0 · a keeper with Marks and bottles
-  await p.goto(`${url}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
   await p.evaluate((h: string, m: number) => {
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     localStorage.setItem('ather:trade:trial-ledger', JSON.stringify({ marks: m, scale: 2, deeds: 0, active: null, owned: { core: 0, trim: 0, rune: 0 } }))

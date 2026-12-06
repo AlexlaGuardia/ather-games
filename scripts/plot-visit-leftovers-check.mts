@@ -73,7 +73,7 @@ async function open(tag: string, seed: Record<string, object>, phone = false): P
   return p
 }
 async function load(p: Page, q = '') {
-  await p.goto(`${url}/shimmer/open/ather?hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__mp && !!(window as any).__visit && !!(window as any).__farm, { timeout: 240000, polling: 1000 })
   await sleep(2000)
 }

@@ -28,7 +28,7 @@ async function page(phone: boolean, lo: object) {
   return p
 }
 async function wilds(p: Page, phone: boolean) {
-  await p.goto(`${url}/shimmer/open/ather?hour=14&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather?.combat, { timeout: 240000 }); await sleep(4000)
   if (phone) await p.touchscreen.tap(195, 500); else await p.mouse.click(640, 300)
   await sleep(1500)

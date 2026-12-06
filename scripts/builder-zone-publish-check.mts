@@ -70,7 +70,7 @@ async function keeper(tag: string): Promise<{ ctx: BrowserContext; kp: Page; A: 
   await kp.evaluateOnNewDocument('window.__name = (f) => f')
   await kp.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   const Af = (fn: string, ...a: unknown[]) => kp.evaluate((f: string, x: unknown[]) => (window as any).__ather?.[f]?.(...x), fn, a)
-  await kp.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await kp.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await kp.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2000)
   if ((await Af('zone')) !== 'glade') await Af('travel', { kind: 'glade' })
   for (let i = 0; i < 60 && (await Af('zone')) !== 'glade'; i++) await sleep(1000)

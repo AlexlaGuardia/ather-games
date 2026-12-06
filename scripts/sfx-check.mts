@@ -17,7 +17,7 @@ try {
   await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
   const P = () => p.evaluate(() => (window as any).__sfx?.played?.() ?? null) as Promise<Record<string, number> | null>
   const poll = async (fn: () => Promise<boolean>, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(150) } return false }
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__sfx), 240000), 'in the Wilds, __sfx probe up')
   await sleep(4000); await p.mouse.click(640, 380); await sleep(800)
   const n = async (id: string) => (await P())?.[id] ?? 0

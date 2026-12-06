@@ -25,7 +25,7 @@ const p = await (await br.createBrowserContext()).newPage(); await p.setViewport
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument('window.__name = (f) => f')
 await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
-await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000 }); await sleep(4000)
 await p.mouse.click(400, 250); await sleep(800)
 await p.waitForFunction(() => typeof (window as any).__ather?.ground === 'function' && typeof (window as any).__ather?.combat === 'function', { timeout: 60000, polling: 250 })

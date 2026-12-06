@@ -82,7 +82,7 @@ const open = async (who: { id: string; name: string } | null, label: string): Pr
   return p
 }
 const load = async (p: Page) => {
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__green, { timeout: 240000, polling: 1000 })
 }
 /** In the biggest live scene: gold rings (FoldGate's torus 2.3 x 0.22), the gate's light, island threshold marks (ring 1.1-1.45). */

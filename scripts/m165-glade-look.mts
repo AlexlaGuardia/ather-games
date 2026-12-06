@@ -24,7 +24,7 @@ try {
     if (phone) await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); else await p.setViewport({ width: 1100, height: 760 })
     await p.evaluateOnNewDocument('window.__name = (f) => f')
     await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: [], gifts: ['grimoire'], b2: 'none', baitDay: null })) })
-    await p.goto(`${url}/shimmer/open/ather?hour=${hour}`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=${hour}`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2000)
     for (let i = 0; i < 30 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'glade'; i++) { await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await sleep(4000) }
     await p.waitForFunction(() => (window as any).__ather.zone() === 'glade' && !!(window as any).__glade?.folk, { timeout: 120000 }); await sleep(4000)
@@ -57,7 +57,7 @@ try {
       const h = await (await b.createBrowserContext()).newPage(); h.on('pageerror', e => errs.push('home: ' + String(e).slice(0, 200)))
       if (phone) await h.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); else await h.setViewport({ width: 1100, height: 760 })
       await h.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
-      await h.goto(`${url}/shimmer/open/ather?hour=13&cluster=preview`, { waitUntil: 'load', timeout: 240000 })
+      await h.goto(`${url}/shimmer/open/ather?spine=0&hour=13&cluster=preview`, { waitUntil: 'load', timeout: 240000 })
       ok(await h.waitForFunction(() => (window as any).__ather?.zone?.() === 'plot' && !!(window as any).__ather?.tp, { timeout: 120000 }).then(() => true, () => false), 'at home on my own cluster')
       await h.evaluate((x, z) => (window as any).__ather.tp(x, z, Math.PI * 0.75), GATE.x + 8.5, GATE.z - 8.5); await sleep(8000); if (phone) { await h.touchscreen.tap(195, 500); await sleep(2000) }
       ok(await h.evaluate(() => (window as any).__gladeGate === undefined), 'the grown gate is not mounted at home')

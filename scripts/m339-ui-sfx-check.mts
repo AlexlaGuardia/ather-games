@@ -123,7 +123,7 @@ try {
   if (leg === 'b' || leg === 'all') {
     console.log('── B. garden (Wilds)')
     const { p, errs } = await page(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') }), k = kit(p)
-    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
     ok(await k.poll(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__sfx), 240000), 'in the Wilds, __sfx up')
     await sleep(4000); await p.mouse.click(640, 400); await sleep(800)
     ok(await k.heard('hotbar-select', () => p.keyboard.press('Digit2')), '2: hotbar-select')

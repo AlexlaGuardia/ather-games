@@ -72,7 +72,7 @@ async function open(k: { id: string; name: string }, br: (typeof brs)[number]): 
   return p
 }
 async function toWilds(p: Page, tag: string) {
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p).catch(() => {})
   ok(await poll(async () => (await mp(p, 'status')) === 'live' && (await mp(p, 'zone')) === 'open:wilds', 240000), `A0. ${tag}: live in the Wilds`)
   await sleep(2000)
@@ -115,7 +115,7 @@ try {
   await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`phone: ${String(e).slice(0, 180)}`))
   await p.evaluateOnNewDocument(() => { try { if (location.pathname !== '/' && !localStorage.getItem('ather:shimmer:birthRune')) localStorage.setItem('ather:shimmer:birthRune', 'star') } catch {} })
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction('!!window.__ather?.state', { timeout: 240000 })
   await dismissStartCard(p).catch(() => {}); await sleep(2000)
   ok(await openOptions(p), 'B1. phone opens Options')
@@ -136,7 +136,7 @@ try {
     ok(fov === 87, `B4. the setting changed just before Exit is kept (fov ${fov})`)
     await p.screenshot({ path: `${out}/m263-phone-landed.png` })
     // and back in: the game boots with it
-    await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction('!!window.__ather?.state', { timeout: 240000 })
     ok(await p.evaluate(() => JSON.parse(localStorage.getItem('open.settings.v1') ?? '{}').fov) === 87, 'B5. back in the game, the change is there')
   }

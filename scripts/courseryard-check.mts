@@ -28,7 +28,7 @@ const res: Record<string, unknown> = { url, door: KEY }
 const poll = async (fn: () => Promise<boolean>, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(500) } return false }
 const done = async (pass: boolean, line: string) => { res.pageErrors = errs; console.log(JSON.stringify(res, null, 1)); console.log(line); await br.close(); process.exit(pass ? 0 : 1) }
 const ledger = () => p.evaluate(() => JSON.parse(localStorage.getItem('ather:trade:trial-ledger') ?? '{}'))
-await p.goto(`${url}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
 // seeded at the CURRENT scale: an older scale is a pre-ladder purse and migrateLedger multiplies it up (trade.ts)
 await p.evaluate((m, sc) => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('ather:trade:trial-ledger', JSON.stringify({ marks: m, scale: sc, deeds: 0, active: null, owned: { core: 0, trim: 0, rune: 0 } })) }, SEED, LEDGER_SCALE)
 await p.goto(`${url}/shimmer/open/continent?hour=12`, { waitUntil: 'load', timeout: 240000 })

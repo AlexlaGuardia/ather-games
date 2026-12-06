@@ -18,7 +18,7 @@ try {
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => { try { if (!localStorage.getItem('ather:shimmer:birthRune')) localStorage.setItem('ather:shimmer:birthRune', 'star') } catch { /* */ } })
-  const load = async () => { await p.goto(`${url}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 240000 }); await sleep(5000) }
+  const load = async () => { await p.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 240000 }); await sleep(5000) }
   await load()
   await p.evaluate(k => { const inv = JSON.parse(localStorage.getItem(k) ?? 'null') ?? { v: 1, slots: Array(32).fill(null) }; inv.slots[0] = { id: 'grilled_rinn_dewdrop', n: 1 }; localStorage.setItem(k, JSON.stringify(inv)) }, INV_KEY)
   await load()

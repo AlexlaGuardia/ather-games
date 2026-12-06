@@ -54,7 +54,7 @@ async function open(owner: boolean, seed: { save?: unknown; waymark?: unknown })
   const I = (f: string, ...a: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__infect?.[f]?.(...a), f, a) as Promise<any>
   const raw = () => p.evaluate((k: string) => localStorage.getItem(k), SAVE)
   const load = async () => { await p.waitForFunction(() => !!(window as any).__ather?.wm, { timeout: 240000 }); await sleep(5000) }
-  const boot = async () => { await p.goto(`${url}/shimmer/open/ather?hour=13&infect=1`, { waitUntil: 'load', timeout: 240000 }); await load() }
+  const boot = async () => { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&infect=1`, { waitUntil: 'load', timeout: 240000 }); await load() }
   const reload = async () => { await p.reload({ waitUntil: 'load', timeout: 240000 }); await load() }
   const goto = async (x: number, z: number, near = 120) => poll(async () => { const s = await G('state'); if ((await G('zone')) === 'wilds' && s && Math.hypot((s.x ?? s.px) - x, (s.z ?? s.pz) - z) < near) return true; await G('wmGoto', x, z); await sleep(5000); return false }, 120000)
   const ride = async (w: unknown) => { for (let k = 0; k < 12; k++) { await G('travel', { kind: 'waymark', w }); if (await poll(async () => (await G('zone')) === 'wilds', 6000)) return true }; return false }   // re-sent while the Wilds index loads (m75 checks' way)

@@ -42,7 +42,7 @@ const open = async (vw: number, vh: number, touch: boolean, seed: number): Promi
     localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }))   // past the tutorial (M68 s3a): the worn pruner is lit
     localStorage.setItem('open.skills.v1', JSON.stringify([{ id: 'forestry', level: 1, xp: s }]))
   }, seed)
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 120000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 120000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!document.querySelector('[data-hud=xp-bar]'), { timeout: 120000, polling: 1000 })
   return p
 }

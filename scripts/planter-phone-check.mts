@@ -64,7 +64,7 @@ const useAt = async (x: number, z: number, ty: number) => {
   return chip
 }
 
-await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
 await p.touchscreen.tap(W / 2, H - 200); await sleep(600)
 // 1. the Planter Box

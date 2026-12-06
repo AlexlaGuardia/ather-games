@@ -33,7 +33,7 @@ try {
       slots[10] = { id: 'holding_philter', n: 2 }; slots[11] = { id: 'bond_philter', n: 3 }; slots[12] = { id: 'moonberry', n: 4 }; slots[13] = { id: 'wakereed', n: 5 }
       localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
     })
-    await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
     if (PHONE) { await sleep(8000); await dismissStartCard(p, 60000) }
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500)
     if (PHONE) await dismissStartCard(p)

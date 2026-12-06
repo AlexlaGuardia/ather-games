@@ -68,7 +68,7 @@ try {
   const outOf = async () => { const r: Record<string, number> = {}; for (const s of ((await read('open.works.v1'))?.rooms?.[0]?.out ?? []) as ({ id: string; n: number } | null)[]) if (s) r[s.id] = (r[s.id] ?? 0) + s.n; return r }
   const state = () => p.evaluate(() => (window as any).__ather.state())
   const settle = async () => { let last = 1e9, st: any = null; for (let n = 0; n < 40; n++) { st = await state(); if (Math.abs(st.py - last) < 0.005) break; last = st.py; await sleep(1000) } return st }
-  const boot = async () => { await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard() }
+  const boot = async () => { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard() }
   await boot()
 
   // 1. craft a Lift at the Carpentry station

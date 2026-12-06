@@ -39,7 +39,7 @@ try {
     localStorage.setItem('open.tutorial.v1', JSON.stringify(s.TUT))
     localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 }))
   }, { TUT } as any)
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
   for (let k = 0; k < 4; k++) {   // a dev server's fast-refresh reload can land mid-boot: wait it out and start again
     try { await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 180000, polling: 1000 }); await sleep(3000); await dismissStartCard(p); break }
     catch (e) { if (k === 3 || !/context was destroyed|navigation/i.test(String(e))) throw e; await sleep(5000) }

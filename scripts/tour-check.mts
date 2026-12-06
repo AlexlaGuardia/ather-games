@@ -26,7 +26,7 @@ const answers = () => p.evaluate(() => [...document.querySelectorAll('[data-talk
 const pick = (label: string) => p.evaluate((t: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => (e.textContent ?? '').replace('›', '').trim() === t) as HTMLElement | undefined; b?.click(); return !!b }, label)
 const tp = (x: number, z: number) => p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), x, z)
 
-await p.goto(`${URL}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${URL}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function', { timeout: 240000 }); await wait(2000)
 // get to the Glade (M31: a newborn may already be there; a reload lands on the plot)
 // M67 s1b-2: the Glade is the closed Glade zone now (the fold map's 'Moonwell Glade' stop = travel kind 'glade')

@@ -15,7 +15,7 @@ try {
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   const run = async (qs: string, secs: number) => {
-    await p.goto(`${url}/shimmer/open/ather?hour=13${qs}`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13${qs}`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3000)
     await p.evaluate(() => { const W = window as any, A = W.__ather; W.__jumps = []; W.__trav = []; let last: any = null; const t0 = performance.now()
       const hook = () => { const t = W.__ather.travel; if (t && !t.__diag) { const f = (...a: any[]) => { W.__trav.push({ t: Math.round(performance.now() - t0), a: JSON.stringify(a).slice(0, 120) }); return t(...a) }; (f as any).__diag = 1; W.__ather.travel = f } }

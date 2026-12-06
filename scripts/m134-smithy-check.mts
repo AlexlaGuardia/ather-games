@@ -55,7 +55,7 @@ const ring = () => p.evaluate(() => ({
 }))
 const hasRing = async (col: string) => { for (let i = 0; i < 10; i++) { const r = await ring(); if (r.strokes.includes(col)) return r; await sleep(400) } return await ring() }
 const load = async () => {
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
 }
 const fitAt = async (metal: 'venium' | 'eurleen', shot: string) => {

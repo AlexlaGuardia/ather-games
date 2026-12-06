@@ -50,7 +50,7 @@ for (const [w, h] of [[390, 844], [360, 780], [844, 390]]) {
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__hudSay && !!(window as any).__fpGun), 240000), `${tag}: in the Wilds, probe up`)
   await sleep(3000)
   // (1) gun away: the DRAW pill + the walker's holds

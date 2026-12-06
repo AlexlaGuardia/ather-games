@@ -46,7 +46,7 @@ async function run(bag: [string, number][]) {
     localStorage.removeItem('ather.spiritFed.v1'); localStorage.removeItem('ather.spiritFollow.v1')
     localStorage.setItem('ather.spiritParty.v1', JSON.stringify(['vx-check']))   // M109 lines: the Vulnyx is in the party
   }, PIECES, POTS(Date.now() - BLOOM_MS - 60000), bag)
-  await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&spirits=3d`, { waitUntil: 'load', timeout: 180000 })
   await ready(p)
   return { p, errs }
 }

@@ -59,7 +59,7 @@ try {
   }
   const shot = (name: string) => p.screenshot({ path: `${out}/${tag}-${name}.png` as `${string}.png` })
   // ── born ──
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
   try { await dismissStartCard(p, 8000) } catch { /* the desktop card needs pointer lock (headless refuses); it sits under the panels */ }
   await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)

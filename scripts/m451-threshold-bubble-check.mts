@@ -49,7 +49,7 @@ async function open(tag: string, word: string): Promise<Page> {
   return p
 }
 async function toWilds(p: Page, tag: string) {
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(async () => (await mp(p, 'status')) === 'live' && (await mp(p, 'zone')) === 'open:wilds', 240000, 300), `${tag}: live in the Wilds`)
   await sleep(2000); await p.mouse.click(640, 400); await sleep(600)
   ok(await poll(async () => !!(await p.evaluate(() => !!(window as any).__bubble && !!(window as any).__fight?.blow && !!(window as any).__ather?.tp)), 60000), `${tag}: the bubble view + hooks are mounted`)

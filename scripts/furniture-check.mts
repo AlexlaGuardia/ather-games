@@ -36,7 +36,7 @@ const click = async (sel: string) => { const b = await p.evaluate(s => { const e
 const res: Record<string, unknown> = { url }
 const poll = async (fn: () => Promise<boolean>, ms = 150000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(500) } return false }
 const outOf = async () => { const r: Record<string, number> = {}; for (const s of ((await read('open.works.v1'))?.rooms?.[0]?.out ?? []) as ({ id: string; n: number } | null)[]) if (s) r[s.id] = (r[s.id] ?? 0) + s.n; return r }
-await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
 // 1. the carpentry bench: saw 2 logs into 4 planks, make a bench
 const b = benchOf(ROOM)

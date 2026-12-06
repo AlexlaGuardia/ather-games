@@ -54,7 +54,7 @@ async function keeper(owner: boolean) {
   const stopBtn = (id: string) => p.$(`[data-panel="fold-map"] button[data-gate-stop="${id}"]`)
   const said = () => p.evaluate(() => [...document.querySelectorAll('[data-say]')].map(e => (e.textContent ?? '').trim())) as Promise<string[]>
   const load = async () => {
-    await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.gates && ((window as any).__ather.gates()?.length ?? 0) > 0, { timeout: 240000 }); await sleep(4000)
   }
   const goto = async (x: number, z: number, near = 120) => poll(async () => { const s = await G('state'); if ((await G('zone')) === 'wilds' && s && Math.hypot((s.x ?? s.px) - x, (s.z ?? s.pz) - z) < near) return true; await G('wmGoto', x, z); await sleep(5000); return false }, 120000)

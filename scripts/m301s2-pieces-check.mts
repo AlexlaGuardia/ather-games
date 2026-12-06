@@ -153,7 +153,7 @@ try {
 
   // ── B · the garden: the owner's keeper wears it; a non-owner's does not ──
   async function garden(q: Page, label: string) {
-    await q.goto(`${url}/shimmer/open/ather?hour=13&home=1&tune=1`, { waitUntil: 'load', timeout: 240000 })
+    await q.goto(`${url}/shimmer/open/ather?spine=0&hour=13&home=1&tune=1`, { waitUntil: 'load', timeout: 240000 })
     await q.waitForFunction(() => !!(window as unknown as W).__ather?.state, { timeout: 240000 }); await sleep(3000)
     if ((await q.evaluate(() => (window as unknown as W).__ather!.zone())) !== 'plot') await q.evaluate(() => (window as unknown as W).__ather!.travel({ kind: 'plot' }))
     ok(await until(() => q.evaluate(() => (window as unknown as W).__ather!.zone() === 'plot'), 60000), `${label}: on the keeper's own plot (the garden)`)

@@ -17,7 +17,7 @@ await p.evaluateOnNewDocument(() => {
 })
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
-await p.goto(`${origin}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => typeof (window as any).__ather?.look === 'function' && !!(window as any).__casts, { timeout: 240000 }); await sleep(3000)
 await p.mouse.click(400, 250); await sleep(800)
 await p.evaluate(() => { (window as any).__ather.setMana(100) })

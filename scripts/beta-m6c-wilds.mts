@@ -56,7 +56,7 @@ const clickCanvas = async () => { const c = await p.$('canvas'); const bx = awai
 const loadout = () => p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.loadout.v1')) return JSON.parse(localStorage.getItem(k)!) } return null })
 
 // 1 · born through the real tap
-await p.goto(`${url}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(4000)
 seen.gate = await text()
 // ★ wait for the gate, tap BE BORN until the rune is SAVED (a single tap 4 s after load could land before the screen takes
@@ -85,7 +85,7 @@ await sleep(1000)
 const lo = await loadout(); res.loadout = lo && { guns: lo.guns, primary: lo.primary, secondary: lo.secondary, kael: lo.kael }
 if (!lo?.kael) await done(false, 'FAIL: no arms from the chest')
 // 3 · back to the Ather plot, the gate's fold map into the Wilds
-await p.goto(`${url}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(5000)
 await clickCanvas(); await sleep(1000)
 await p.evaluate((g: { x: number; z: number }) => (window as any).__ather.tp(g.x + 2, g.z - 2), GATE); await tick(4); await aimAt(p, GATE.x, GATE.z, 1.4)

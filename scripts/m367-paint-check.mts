@@ -200,7 +200,7 @@ try {
   kp.on('console', m => { if (m.type() === 'error' && /shader|WebGLProgram|program not valid|THREE\.WebGL/i.test(m.text())) shaderErrs.push(m.text().slice(0, 300)) })
   await kp.evaluateOnNewDocument('window.__name = (f) => f')
   await kp.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
-  await kp.goto(`${url}/shimmer/open/ather?hour=11&home=1&ground2=comic`, { waitUntil: 'load', timeout: 240000 })
+  await kp.goto(`${url}/shimmer/open/ather?spine=0&hour=11&home=1&ground2=comic`, { waitUntil: 'load', timeout: 240000 })
   await kp.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3000)
   await dismissStartCard(kp, 30000).catch(() => false)
   if ((await kp.evaluate(() => (window as any).__ather.zone())) !== 'plot') await kp.evaluate(() => (window as any).__ather.travel({ kind: 'plot' }))

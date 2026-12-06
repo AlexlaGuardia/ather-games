@@ -41,10 +41,10 @@ async function settle(label: string) {
   for (let i = 0; i < 40 && same < 3; i++) { await sleep(3000); r = await read(); if (Math.abs(r.calls - last) <= 2) same++; else same = 0; last = r.calls }
   console.log(`${label.padEnd(18)} draw calls ${String(r.calls).padStart(5)} · verts ${String(Math.round(r.verts / 1000)).padStart(6)}k · instances ${String(r.inst).padStart(6)} · js/frame ${r.js} ms`)
 }
-await p.goto(`${origin}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.zone, { timeout: 240000 })
 await settle('plot')
-await p.goto(`${origin}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000 })
 await settle('wilds (greg)')
 // one frame's biggest calls: count × instances, so the heavy mesh names itself by its index count

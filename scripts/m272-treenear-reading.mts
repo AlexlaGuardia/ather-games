@@ -32,7 +32,7 @@ try {
       w.__THREE_DEVTOOLS__ = hub; w.__probe = seen
     })
     await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg${near ? `&treenear=${near}` : ''}`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg${near ? `&treenear=${near}` : ''}`, { waitUntil: 'load', timeout: 240000 })
     ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds')
     await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
     const [x, z] = [10, 210]

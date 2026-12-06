@@ -49,7 +49,7 @@ const press = async (p: Page, b: keyof typeof BTN, ms = 120) => { await p.evalua
 const st = (p: Page) => p.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px, z: s.pz, y: s.py, yaw: s.yaw } }) as Promise<{ x: number; z: number; y: number; yaw: number }>
 const log = (p: Page) => p.evaluate(() => (window as any).__boop?.log() ?? []) as Promise<{ kind: string; outcome?: string; who?: string }[]>
 async function load(p: Page, tag: string, phone: boolean) {
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__pad && !!(window as any).__boop && !!(window as any).__mp), 240000), `${tag}: in the Wilds, pad bridge + boop mounted`)
   await sleep(4000)
   await dismissStartCard(p).catch(() => {})

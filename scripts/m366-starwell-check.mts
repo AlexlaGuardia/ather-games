@@ -65,7 +65,7 @@ try {
   const poll = async (fn: () => Promise<boolean>, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(500) } return false }
   const A = (f: string, ...a: unknown[]) => p.evaluate((fn, args) => (window as any).__ather[fn](...(args as unknown[])), f, a)
   const load = async () => {
-    await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500)
     try { await dismissStartCard(p) } catch { /* best effort */ }
   }

@@ -31,7 +31,7 @@ const openOptions = async (p: any) => { await p.keyboard.press('KeyO'); await un
   return until(() => p.evaluate(() => !!document.querySelector('[data-setting="quality"]')), 8000) }
 const closeOptions = async (p: any) => { await p.keyboard.press('KeyO'); await until(() => p.evaluate(() => !document.querySelector('[data-panel="options"]')), 8000) }
 const pick = async (p: any, q: 'low' | 'high') => { ok(await openOptions(p), `options open (${q})`); await p.click(`[data-quality="${q}"]`); ok(await until(async () => (await tierShown(p)) === q, 5000), `picked ${q}`); await closeOptions(p) }
-const toWilds = async (p: any, qs: string) => { await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg${qs}`, { waitUntil: 'load', timeout: 240000 })
+const toWilds = async (p: any, qs: string) => { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg${qs}`, { waitUntil: 'load', timeout: 240000 })
   ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), `in the Wilds (${qs || 'no pin'})`); await sleep(4000); await dismissStartCard(p, 30000).catch(() => false) }
 const page = async () => { const ctx = await br.createBrowserContext(), p = await ctx.newPage()
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))

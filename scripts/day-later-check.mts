@@ -62,7 +62,7 @@ async function page(o: { recorder: boolean; owner: boolean; seed?: Seed; clock: 
 const alive = async (p: Page, ms = 45000) => Promise.race([p.evaluate('1').then(() => true, () => true), sleep(ms).then(() => false)])
 // to the game and 25 s of play; 'ok' or where it stopped answering
 async function visit(p: Page): Promise<string> {
-  const nav = p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'domcontentloaded', timeout: 90000 }).catch(e => e)
+  const nav = p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'domcontentloaded', timeout: 90000 }).catch(e => e)
   await Promise.race([nav, sleep(95000)])
   let t0 = Date.now()
   for (;;) {

@@ -32,7 +32,7 @@ const page = async (met: string[]) => {
   return p
 }
 const load = async (p: puppeteer.Page) => {
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await dismissStartCard(p, 90000)
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__manamal, { timeout: 180000, polling: 1000 }); await sleep(4000)
 }

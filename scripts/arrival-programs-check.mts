@@ -27,7 +27,7 @@ await p.evaluateOnNewDocument(() => {
   }
   requestAnimationFrame(tick)
 })
-await p.goto(`${origin}/shimmer/open/ather?hour=13&home=1${NOWARM ? '&nowarm=1' : ''}`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=13&home=1${NOWARM ? '&nowarm=1' : ''}`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function' && !!(window as any).__programs && (window as any).__ather.zone() === 'plot', { timeout: 240000 }); await sleep(6000)
 const res: Record<string, unknown> = {}
 const legs: [string, unknown, string][] = [['glade', { kind: 'glade' }, 'glade'], ['wilds', { kind: 'waymark', w: { id: 'veil-check', tile: 'first-wilds', x: -230, y: 0, z: 240, biome: 0, made: 0 } }, 'wilds'], ['home', { kind: 'home' }, 'plot']]

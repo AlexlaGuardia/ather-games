@@ -36,7 +36,7 @@ const zone = () => p.evaluate(() => (window as any).__ather?.zone?.() ?? null) a
 const store = (k: string) => p.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null'), k)
 const put = (k: string, v: unknown) => p.evaluate((k, v) => { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)) }, k, v)
 async function intoWilds() {
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(async () => (await zone()) === 'wilds', 240000), 'in the Wilds')
   await poll(async () => p.evaluate(() => typeof (window as any).__ather?.fall === 'function' && typeof (window as any).__ather?.pack === 'function' && typeof (window as any).__ather?.tp === 'function'))
   await sleep(3000); await p.mouse.click(400, 250); await sleep(800)
@@ -48,7 +48,7 @@ async function walkTo(x: number, z: number) {
 }
 
 // ── 1 + 2: fall ──
-await p.goto(`${url}/shimmer/open/ather?hour=13&home=1`, { waitUntil: 'domcontentloaded', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&home=1`, { waitUntil: 'domcontentloaded', timeout: 240000 })
 const unfolded = process.argv.includes('--unfolded'), HOME = unfolded ? 'glade' : 'plot'
 // the legacy tutorial save (glade-tutorial.ts legacyTut: First Steps done, garden folded); --unfolded leaves a newborn's (none)
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }

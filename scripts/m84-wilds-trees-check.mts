@@ -59,7 +59,7 @@ const startDraft = JSON.stringify(start.draft), liveText0 = await pubText('wilds
 ok(liveV0 !== null || start.index.versions.length === 0, `wilds: live v${liveV0} (${start.index.versions.length} versions): an exact roll back is possible`)
 let published = false, spot: { x: number; z: number } | null = null, before: N[] = []
 try {
-  const probe = await freshKeeper('/shimmer/open/ather?hour=13')
+  const probe = await freshKeeper('/shimmer/open/ather?spine=0&hour=13')
   const all = await nodes(probe.kp, GX, GZ, 300)
   await probe.ctx.close()
   let best = { x: 0, z: 0, n: -1 }
@@ -77,7 +77,7 @@ try {
   ok(!!d && !d.status, `owner: the wilds draft = live + the check zone (${d?.status ?? 'ok'})`)
   const pub = await bpost('wilds', { action: 'publish', note: 'check: m84-wilds-trees-check' }); published = !!pub && !pub.status
   ok(published, `wilds: PUBLISH ok (${pub?.status ?? 'ok'})`)
-  const { ctx, kp } = await freshKeeper('/shimmer/open/ather?hour=13')
+  const { ctx, kp } = await freshKeeper('/shimmer/open/ather?spine=0&hour=13')
   const now = await nodes(kp, spot.x + 6, spot.z + 6, 60)
   const on = now.filter(q => inZone(q, spot!, MARGIN)), ring = now.filter(q => !inZone(q, spot!, MARGIN)), ids = new Set(now.map(q => q.id))
   const ringBefore = all.filter(q => !inZone(q, spot!, MARGIN) && Math.abs(q.x - spot!.x - 6) < 60 && Math.abs(q.z - spot!.z - 6) < 60 && q.kind !== 'stone')
@@ -95,7 +95,7 @@ finally {
   } catch (e) { ok(false, `RESTORE FAILED: ${String(e)} - roll back from the editor's history by hand`) }
 }
 if (published && spot) {
-  const { ctx, kp } = await freshKeeper('/shimmer/open/ather?hour=13')
+  const { ctx, kp } = await freshKeeper('/shimmer/open/ather?spine=0&hour=13')
   const back = (await nodes(kp, spot.x + 6, spot.z + 6, 60)).filter(q => inZone(q, spot!, MARGIN)), ids = new Set(back.map(q => q.id))
   ok(back.length === before.length && before.every(q => ids.has(q.id)), `rolled back: the very same trees + nodes are back on that ground (${back.length} vs ${before.length} before)`)
   await ctx.close()

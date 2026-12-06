@@ -76,7 +76,7 @@ async function run() {
     await reblock(); await sleep(900)
   }
   const load = async () => {
-    await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3500); await hideCard()
     await p.mouse.click(W / 2, H - 200); await sleep(800)
   }

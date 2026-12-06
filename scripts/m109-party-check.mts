@@ -44,7 +44,7 @@ async function run(withFlag: boolean, owner = true) {
     localStorage.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [{ species: 'fox', stage: 'seen', at: 1 }], pots, met: [] }))
     for (const k of ['ather.spiritParty.v1', 'ather.spiritFollow.v1', 'ather.spiritFed.v1']) localStorage.removeItem(k)
   }, PIECES, POTS(Date.now() - BLOOM_MS - 60000))
-  await p.goto(`${url}/shimmer/open/ather?hour=14${withFlag ? '&spirits=3d' : ''}`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14${withFlag ? '&spirits=3d' : ''}`, { waitUntil: 'load', timeout: 180000 })
   await ready(p, withFlag)
   return { p, errs }
 }

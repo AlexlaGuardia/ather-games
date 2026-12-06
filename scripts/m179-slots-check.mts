@@ -29,7 +29,7 @@ async function leg(phone: boolean) {
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((lo: string) => { if (sessionStorage.getItem('m179')) return; sessionStorage.setItem('m179', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.loadout.v1', lo) }, JSON.stringify(LOADOUT))
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__fpGun, { timeout: 240000 }); await sleep(4000)
   if (phone) { await p.touchscreen.tap(195, 300).catch(() => {}); await sleep(1200) } else { await p.mouse.click(640, 380); await sleep(800) }
   check(`${tag}: an old save loads unchanged (charred-rifle/repeater)`, (await saved(p)) === 'charred-rifle/repeater', await saved(p))

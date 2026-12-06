@@ -31,7 +31,7 @@ async function run(name: string, many: boolean, party = false) {
       localStorage.setItem('ather.spiritParty.v1', JSON.stringify(s.party))
       localStorage.setItem('open.companion.v1', JSON.stringify(s.many ? { active: 'gemdigger', met: ['gemdigger'], sentHome: false } : { active: null, met: [], sentHome: true }))
     }, { pieces: BEDS, pots: many ? MANY : ONE, tut: TUT, follow: many && !party ? ['p0#2', 'p1#2', 'p2#2'] : [], party: party ? ['p0#2', 'p1#2', 'p2#2'] : [], many })
-    await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(6000)
     await p.touchscreen.tap(195, 644); await sleep(600)
     const tp = () => p.evaluate(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F13', code: 'F13' })); (window as any).__ather.tp(-137.5, 115, 0) })

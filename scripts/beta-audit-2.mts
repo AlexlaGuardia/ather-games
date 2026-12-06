@@ -52,7 +52,7 @@ const drag = async (x0: number, y0: number, dx: number, dy: number, ms: number) 
   await p.touchscreen.touchEnd()
 }
 
-await p.goto(`${url}/shimmer/open/ather`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }).catch(() => {})
 await sleep(4000); await beat('birth-gate')
 await beat('tap-born', { tapped: await tapText(/^BE BORN/) })

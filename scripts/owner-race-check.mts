@@ -30,7 +30,7 @@ await p.evaluateOnNewDocument((uid: string) => {
   localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [], chests: [], pieces: [] }))
   localStorage.setItem(`u:${uid}:open.works.v1`, JSON.stringify({ v: 1, rooms: [farm], chests: [], pieces: [] }))
 }, UID)
-await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.works, { timeout: 180000 })
 const drawn = await p.evaluate(() => (window as any).__ather.works())
 await sleep(8000)

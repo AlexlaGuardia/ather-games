@@ -61,7 +61,7 @@ async function open(seedAt: string) {
     if (sessionStorage.getItem('m351')) return; sessionStorage.setItem('m351', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', tut); localStorage.setItem(sk, sp)
   }, JSON.stringify(seedTutAt(seedAt)), SPOT_KEY, spot)
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__chain, { timeout: 240000 }); await sleep(3000)
   return p
 }

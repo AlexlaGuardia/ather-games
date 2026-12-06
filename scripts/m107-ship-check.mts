@@ -40,7 +40,7 @@ async function open(owner: boolean, withFlag: boolean) {
     localStorage.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [{ species: 'fox', stage: 'seen', at: bloomAt }, { species: 'axolotl', stage: 'seen', at: bloomAt }],
       pots: { 'vx-check': { seed: 'mana_seed_fox', at: bloomAt, bloomed: true }, 'mx-check': { seed: 'mana_seed_axolotl', at: bloomAt, bloomed: true } } }))
   }, PIECES, Date.now() - BLOOM_MS - 60000)
-  await p.goto(`${url}/shimmer/open/ather?hour=14${withFlag ? '&spirits=3d' : ''}`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14${withFlag ? '&spirits=3d' : ''}`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 })
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), P.x, P.z + 6)
   for (let i = 0; i < 60; i++) { await sleep(500); if (await p.evaluate(() => { const t = (window as any).__spiritModel?.trots; return !!(t?.fox && t?.axolotl) })) break }

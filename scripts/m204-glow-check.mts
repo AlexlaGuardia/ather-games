@@ -49,7 +49,7 @@ async function open(meals: string[], q: string) {
   return p
 }
 async function load(p: Page, q: string) {
-  await p.goto(`${url}/shimmer/open/ather?hour=19${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=19${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.travel, { timeout: 240000 }); await sleep(4000)
   await p.mouse.click(195, 644); await sleep(500)
   await p.waitForFunction(() => (window as any).__spiritModel?.rigs?.size > 0, { timeout: 120000 }); await sleep(1500)

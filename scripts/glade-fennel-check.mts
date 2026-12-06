@@ -62,7 +62,7 @@ try {
     ok(await poll(async () => (await A(p, 'zone')) === 'glade', 60000), `0. in the Glade (zone ${await A(p, 'zone')})`)
     await poll(() => p.evaluate(() => !!(window as any).__glade?.folk), 30000)
   }
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await arrive()
   const fennel = async () => ((await p.evaluate(() => (window as any).__glade.folk)) as Pl[]).find(f => f.id === FEN)
   const f0 = await fennel()

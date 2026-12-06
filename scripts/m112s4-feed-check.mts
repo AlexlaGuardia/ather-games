@@ -47,7 +47,7 @@ try {
     const pot = async () => { const q = (await read('ather.grimoire.v1'))?.pots?.['vx-m240'] ?? {}; return { steep: (q.meals ?? []).length as number, bond: Number(q.bond ?? 0) } }
     const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
     const prompt = () => p.evaluate(() => [...document.querySelectorAll('[data-prompt-line]')].map(e => e.textContent ?? '').join(' | '))
-    await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&spirits=3d`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500)
     try { await dismissStartCard(p) } catch (e) { console.log(`(start card: ${String(e).slice(0, 120)})`) }
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), KEEP.x, KEEP.z)

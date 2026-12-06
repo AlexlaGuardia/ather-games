@@ -83,7 +83,7 @@ const gather = () => A<G | null>('gather()'), chan = () => A<{ id: string } | nu
 const setMana = (n: number) => p.evaluate(v => (window as any).__ather.setMana(v), n)
 const load = async (lv: number) => {
   await p.evaluate(v => sessionStorage.setItem('m352lvl', String(v)), lv).catch(() => {})
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })   // the init script reads the level (1 when unset: the first load)
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })   // the init script reads the level (1 when unset: the first load)
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.gather, { timeout: 180000, polling: 1000 }); await sleep(2500)
 }
 const travel = async (t: Pick) => {

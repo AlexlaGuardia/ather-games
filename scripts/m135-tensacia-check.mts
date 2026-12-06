@@ -88,7 +88,7 @@ try {
     for (const k of ['open.pruned.v1', 'open.gather.v1', 'open.loot.v1', 'open.skills.v1', 'open.inv.v1']) localStorage.removeItem(k)
     localStorage.setItem('open.tools.v1', t)
   }, tool(true))
-  await kp.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await kp.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(kp).catch(() => false)
   const A = <T,>(fn: string, ...a: unknown[]) => kp.evaluate((f: string, x: unknown[]) => (window as W).__ather?.[f]?.(...x), fn, a) as Promise<T>
   await kp.waitForFunction(() => (window as W).__ather?.wildsLoaded?.().length > 0 && !!(window as W).__ather?.gather, { timeout: 240000, polling: 1000 }); await sleep(2000)

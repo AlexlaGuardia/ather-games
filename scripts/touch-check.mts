@@ -15,7 +15,7 @@ const p = await b.newPage()
 await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))   // a fresh profile is born first (birth-gate.tsx): seed a rune so the ritual does not take the screen
 await p.emulate({ viewport: { width: 844, height: 390, deviceScaleFactor: 1, isMobile: true, hasTouch: true, isLandscape: true },
   userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' })
-await p.goto(`${flag('--url', 'https://ather.games')}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 120000 })
+await p.goto(`${flag('--url', 'https://ather.games')}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 120000 })
 const media = await p.evaluate(() => ({ coarse: matchMedia('(pointer: coarse)').matches, anyFine: matchMedia('(any-pointer: fine)').matches }))
 console.log('media', JSON.stringify(media))
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 120000 })

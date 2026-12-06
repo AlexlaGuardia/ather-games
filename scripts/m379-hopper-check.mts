@@ -60,7 +60,7 @@ const panel = () => p.evaluate(() => {
 })
 const bagDf = async () => (((await read('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).reduce((t, x) => t + (x?.id === 'deadfall' ? x.n : 0), 0)
 const res: Record<string, any> = { url }
-await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
 
 console.log('legs 1-3 (pad A)')

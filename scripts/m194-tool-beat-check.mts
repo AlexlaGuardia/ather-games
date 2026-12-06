@@ -31,7 +31,7 @@ async function keeper(seed: Record<string, string>) {
   return p
 }
 async function enter(p: any) {
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'plot' && !!(window as any).__ather?.ground, { timeout: 240000 }); await sleep(5000)
   // no canvas click: on desktop it takes pointer lock and the dials are then out of the mouse's reach (m184-panel-check does the same)
 }

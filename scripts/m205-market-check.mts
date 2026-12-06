@@ -131,7 +131,7 @@ if (cookPage) {
     await kp.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
     await kp.goto(`${url}/api/owner`, { waitUntil: 'load', timeout: 60000 })
     await kp.evaluate((room: unknown) => localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [room], chests: [], pieces: [] })), COOK)
-    await kp.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 }); await kp.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
+    await kp.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 }); await kp.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
     const b = benchOf(COOK)
     await kp.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), b.x, b.z - 1.4); await sleep(2000)
     await aimAt(kp, b.x, b.z, 0.6); await kp.keyboard.press('e'); await sleep(1200)

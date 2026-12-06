@@ -42,7 +42,7 @@ const visit = async (zone: string, hour: number, wisps: string): Promise<Shot | 
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
   const q = `hour=${hour}${zone === 'wilds' ? '&waymark=greg' : ''}${wisps ? '&wisps=' + wisps : ''}`
-  await p.goto(`${url}/shimmer/open/ather?${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&${q}`, { waitUntil: 'load', timeout: 240000 })
   let there = await until(() => p.evaluate((z) => (window as any).__ather?.zone?.() === z, zone), 240000)
   if (!there) {   // the EliteDesk sometimes stalls one Wilds load: one reload, then judge
     await p.reload({ waitUntil: 'load', timeout: 240000 }).catch(() => null)

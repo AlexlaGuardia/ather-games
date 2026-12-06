@@ -45,7 +45,7 @@ try {
   await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
   const rs: Record<string, any> = {}
   for (const c of covers) {
-    await p.goto(`${url}/shimmer/open/ather?hour=13&cover=${c}`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&cover=${c}`, { waitUntil: 'load', timeout: 240000 })
     ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'plot'), 240000), `garden (cover=${c})`)
     await sleep(5000); await dismissStartCard(p, 30000).catch(() => false)
     rs[c] = await read(p, `garden-${c}`)
@@ -53,7 +53,7 @@ try {
     else ok(rs[c].pieces > 0, `cover=${c} lays pieces (${rs[c].pieces})`)
   }
   if (wilds) {
-    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
     ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds')
     await sleep(8000); await dismissStartCard(p, 30000).catch(() => false)
     rs.wilds = await read(p, 'wilds')

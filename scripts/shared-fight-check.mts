@@ -37,7 +37,7 @@ async function open(tag: string): Promise<Page> {
 try {
   const a = await open('A'), b = await open('B')
   for (const [p, t] of [[a, 'A'], [b, 'B']] as const) {
-    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
     ok(await poll(async () => (await mp(p, 'status')) === 'live' && (await mp(p, 'zone')) === 'open:wilds' && !!(await p.evaluate(() => (window as any).__fight)), 240000), `1. ${t}: live in the Wilds, fight hook up`)
   }
   const ida = await idOf(a), idb = await idOf(b)
@@ -107,7 +107,7 @@ try {
   }
   // 4 · the host leaves: the guest takes over with the Hollows intact
   const before = ((await F(guest, 'ids')) as H[]).map(g => g.id)
-  await host.goto(`${url}/shimmer/open/ather?hour=13&home=1`, { waitUntil: 'load', timeout: 240000 })   // home: the plot opens no socket
+  await host.goto(`${url}/shimmer/open/ather?spine=0&hour=13&home=1`, { waitUntil: 'load', timeout: 240000 })   // home: the plot opens no socket
   ok(await poll(async () => (await F(guest, 'host')) === true, 15000), `4. ${ht} left: ${gt} hosts within 15 s`)
   const after = (await F(guest, 'ids')) as H[]
   const kept = before.filter(id => after.some(h => h.id === id)).length

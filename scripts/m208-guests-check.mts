@@ -31,7 +31,7 @@ const ctx = async (who: string): Promise<Page> => {
   return p
 }
 const load = async (p: Page, q: string) => {
-  await p.goto(`${url}/shimmer/open/ather?hour=14&mp=on${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&mp=on${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__mp, { timeout: 240000, polling: 1000 })
 }
 const mpZone = (p: Page) => p.evaluate(() => (window as any).__mp.zone() as string | null)

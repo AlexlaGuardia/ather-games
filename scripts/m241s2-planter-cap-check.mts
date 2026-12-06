@@ -83,7 +83,7 @@ const setDown = async (id: string, px: number) => {
 }
 const known = new Set<string>()
 const boot = async () => {
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500); await hideCard(); await dismissStartCard(p)
   if (!desk) { await p.mouse.click(W / 2, H - 200); await sleep(600) }
 }

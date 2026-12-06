@@ -72,7 +72,7 @@ async function run(label: string, phone: boolean) {
     await p.keyboard.press('KeyE')
   }
   try {
-    await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2000)
     try { await dismissStartCard(p) } catch (e) { console.log('  (start card: ' + String(e).slice(0, 120) + ')') }
     if ((await A(p, 'zone')) !== 'glade') await A(p, 'travel', { kind: 'glade' })

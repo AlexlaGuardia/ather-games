@@ -75,7 +75,7 @@ const rinnshops = async () => (((await read('open.works.v1'))?.rooms ?? []) as {
 const openTable = async () => { await tp(table.x + 1.6, table.z + 1.6, Math.PI / 4); await p.keyboard.press('e'); await sleep(1500); return p.evaluate(() => !!document.querySelector('[data-act="wall-catalog"]')) }
 const openCard = async (k: string) => { await click('[data-act="wall-catalog"]'); await sleep(600); const on = await click(`[data-pick="${k}"]`); await sleep(500); return on }
 
-await p.goto(`${url}/shimmer/open/ather?hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
 await dismissStartCard(p)
 

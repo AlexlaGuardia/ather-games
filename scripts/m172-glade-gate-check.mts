@@ -39,7 +39,7 @@ async function open(tag: string, tut: Tut, party = '') {
       localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', t); localStorage.setItem('open.lastspot.v1', s)
       if (c) localStorage.setItem('ather:mp:party', c) } catch { /* sandboxed frame */ }
   }, JSON.stringify(tut), JSON.stringify(makeSpot(GLADE_TILE, sx, sz, yaw)), party)
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 }); await ready(p)
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 }); await ready(p)
   ok(await poll(async () => (await A(p, 'zone')) === 'glade', 60000), `${tag}: wakes in the Glade beside the gate`)
   await sleep(4000)
   if (phone) { await p.touchscreen.tap(195, 420); await sleep(800) }   // the phone's start card

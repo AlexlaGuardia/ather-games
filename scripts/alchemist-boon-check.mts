@@ -53,7 +53,7 @@ try {
   const roll = (n: number) => p.evaluate(v => { (window as any).__alcRoll = v }, n)
   const brew = async (r: number) => { await p.evaluate(run => localStorage.setItem('open.alchemy.v1', run), finished()); await roll(r); const b0 = await bottles(); await openDesk(); await poll(async () => (await bottles()) > b0, 8000); await sleep(500); return (await bottles()) - b0 }
 
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(3000)
   await p.evaluate((a, b, c) => (window as any).__ather.tp(a, b, c), DESK.x, DESK.z + 1.4, 0); await sleep(2500)
   // the seeded brew must not land before the boon is set: open with an unlucky roll is wrong, so stand the alchemist FIRST

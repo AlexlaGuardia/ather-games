@@ -29,7 +29,7 @@ async function fresh(w: number, h: number): Promise<Page> {
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: w, height: h })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   return p
 }
 const tapText = async (p: Page, re: RegExp) => {
@@ -85,7 +85,7 @@ ok((await saved(p))?.frame === LARGE, '2. ...saved, frame still Large')
 // ── slice 2: the POV mittens + FRAME in play (still Large, now hands colour 3) ──
 const A = (f: string, ...a: unknown[]) => p.evaluate((f, a) => (window as any).__ather[f](...a), f, a)
 await p.evaluate((k: string) => { const v = JSON.parse(localStorage.getItem(k)!); v.accent = 3; v.frame = 2; localStorage.setItem(k, JSON.stringify(v)) }, LOOK_KEY)
-await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
 await poll(async () => (await p.evaluate(() => (window as any).__ather?.zone?.())) === 'wilds', 240000); await sleep(4000); await p.mouse.click(550, 380); await sleep(800)
 ok(await poll(async () => (await p.evaluate(() => (window as any).__fpHands?.() ?? '')) === OPT.accent[3], 20000), `6. the first-person mittens are the hands colour (${await p.evaluate(() => (window as any).__fpHands?.() ?? '')} vs ${OPT.accent[3]})`)
 await poll(async () => (await p.evaluate(() => (window as any).__ather.combat?.()?.keeper?.hit)) !== undefined, 30000)
@@ -95,7 +95,7 @@ ok(blowCost({ takes: FRAME_STATS[2].damage } as never, 14) === 13 && blowCost({}
 const spL = await A('speedMult') as number
 await p.evaluate((k: string) => { const v = JSON.parse(localStorage.getItem(k)!); v.frame = 0; localStorage.setItem(k, JSON.stringify(v)) }, LOOK_KEY)
 // back to the WILDS (the page drops ?waymark= once it has landed, so a bare reload would land on the plot, where no fight runs)
-await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
 await poll(async () => (await p.evaluate(() => (window as any).__ather?.zone?.())) === 'wilds', 240000); await sleep(4000); await p.mouse.click(550, 380); await sleep(800)
 const spS = await A('speedMult') as number
 await poll(async () => (await p.evaluate(() => (window as any).__ather.combat?.()?.keeper?.hit)) !== undefined, 30000)   // set by the fight's frame loop: poll, never a fixed wait

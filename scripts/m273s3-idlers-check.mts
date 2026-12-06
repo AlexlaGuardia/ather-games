@@ -58,7 +58,7 @@ const page = async (tag: string, met: string[], works: string) => {
     localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }))
     localStorage.setItem('open.companion.v1', co); localStorage.setItem('open.works.v1', w); localStorage.setItem('open.alchemy.v1', runs)
   }, JSON.stringify({ active: null, met, sentHome: true }), works, RUNS)
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await dismissStartCard(p, 90000)
   if (!desk) { await p.mouse.click(195, 844 - 200); await sleep(600) }   // past the touch intro (plot-brew-check / lift-phone-check)
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__manamal, { timeout: 180000, polling: 1000 }); await sleep(4000)

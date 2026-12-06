@@ -50,7 +50,7 @@ try {
     const reqs = new Map<string, { u: string; mime: string; type: string }>(); const bytes: Record<string, { n: number; b: number }> = {}; const glbs: string[] = []
     cdp.on('Network.responseReceived', (e: any) => reqs.set(e.requestId, { u: e.response.url, mime: e.response.mimeType ?? '', type: e.type }))
     cdp.on('Network.loadingFinished', (e: any) => { const r = reqs.get(e.requestId); if (!r) return; const c = cls(r.u, r.mime, r.type); (bytes[c] ??= { n: 0, b: 0 }); bytes[c].n++; bytes[c].b += e.encodedDataLength; if (c === 'glb') glbs.push(`${r.u.split('/').pop()!.split('?')[0]}:${e.encodedDataLength}`) })
-    await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(5000)
     await dismissStartCard(p); await sleep(600)
     // same walk for every case: stay by the beds, then 10 m out and back (the formation follows), so every follower's glb is asked for

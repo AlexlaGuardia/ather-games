@@ -125,7 +125,7 @@ try {
   const bankN = (p: Page = kp) => p.evaluate(() => { const b = JSON.parse(localStorage.getItem('open.bank.v1') ?? 'null'); return (b?.stacks ?? []).reduce((a: number, s: { id: string; n: number }) => a + (s.id === 'rootbulb' ? s.n : 0), 0) }) as Promise<number>
   const landed = () => kp.evaluate(() => JSON.parse(localStorage.getItem('open.contracts.v1') ?? 'null')?.list?.[0]?.landed ?? null) as Promise<number | null>
   const load = async (p: Page = kp) => {
-    await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(3000)
     await dismissStartCard(p)
   }

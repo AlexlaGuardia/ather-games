@@ -53,7 +53,7 @@ const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: 
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const read = (p: Page) => p.evaluate((ks: string[]) => Object.fromEntries([...ks, ...ks.map(k => k + '.ather2')].map(k => [k, localStorage.getItem(k)])), Object.keys(OLD)) as Promise<Record<string, string | null>>
 async function open(p: Page, q: string) {
-  await p.goto(`${url}/shimmer/open/ather?hour=14&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000, polling: 1000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.wm === 'function', { timeout: 60000, polling: 500 })
   await sleep(3000); await dismissStartCard(p).catch(() => false)

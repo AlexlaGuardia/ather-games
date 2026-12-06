@@ -86,7 +86,7 @@ async function runMap(map: 'wilds' | 'nyx') {
     const live = JSON.parse(await pubText(map)) as { zones?: { id: string; tag?: { front?: string } }[] }
     ok(!!live.zones?.some(z => z.id === Z.id && z.tag?.front === Z.tag.front), `${map}: the public layer carries the zone with its front edge`)
 
-    const { ctx, kp } = await freshKeeper(map === 'wilds' ? '/shimmer/open/ather?hour=13' : '/shimmer/open/continent?hour=13')
+    const { ctx, kp } = await freshKeeper(map === 'wilds' ? '/shimmer/open/ather?spine=0&hour=13' : '/shimmer/open/continent?hour=13')
     // to the spot, on foot; pos() = feet; at(x, z, yaw, pitch) = stand there
     let pos: () => Promise<{ x: number; z: number }>, at: (x: number, z: number, yaw: number, pitch: number) => Promise<void>, doors: () => Promise<{ x: number; z: number; u: { kind: string } }[]>, near: () => Promise<string | null>
     if (map === 'wilds') {

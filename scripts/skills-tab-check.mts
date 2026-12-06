@@ -20,7 +20,7 @@ await p.evaluateOnNewDocument((seed: string) => { try {
   if (!localStorage.getItem('ather:shimmer:birthRune')) localStorage.setItem('ather:shimmer:birthRune', 'star')
   if (!sessionStorage.getItem('skills-seeded')) { localStorage.setItem('open.skills.v1', seed); sessionStorage.setItem('skills-seeded', '1') }
 } catch {} }, JSON.stringify(SEED))
-await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction('!!window.__ather?.state', { timeout: 180000 }); await sleep(3000)
 const res: Record<string, unknown> = { phone }
 if (phone) {

@@ -51,7 +51,7 @@ const useE = async (want: string) => {
 const res: Record<string, unknown> = { url }
 const step = (n: string) => console.error(`[${new Date().toISOString().slice(11, 19)}] ${n}`)
 
-await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
 step('1. build it at th')
 // 1. build it at the table

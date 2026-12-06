@@ -108,7 +108,7 @@ try {
     return flying
   }
 
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
   if (!phone) { await p.mouse.click(550, 340); await sleep(600) }
   const s0 = await read()

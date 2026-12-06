@@ -21,8 +21,8 @@ const CASES = [
   ['/', '--font-body', 'body', 'inter'],
   ['/nolmir', '--font-game', '', 'chakra-petch'],   // /nolmir's root wears it under font-mono; no visible text resolves to it
   ['/arcade/all', '--font-game', 'h2.gx-title', 'chakra-petch'],   // a heading that wears the game face (gx-title)
-  ['/shimmer/open/ather?hour=14', '--font-hearth-display', '', 'fraunces'],
-  ['/shimmer/open/ather?hour=14', '--font-hearth-body', '', 'nunito'],
+  ['/shimmer/open/ather?spine=0&hour=14', '--font-hearth-display', '', 'fraunces'],
+  ['/shimmer/open/ather?spine=0&hour=14', '--font-hearth-body', '', 'nunito'],
 ] as const
 const pages = new Map<string, Awaited<ReturnType<typeof br.newPage>>>()
 const reqs = new Map<string, string[]>()

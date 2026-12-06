@@ -93,7 +93,7 @@ const walkTo = async (name: string, tx: number, tz: number, stop: number, max = 
 }
 
 // 1 · born through the real tap
-await p.goto(`${url}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(4000)
 sees.gate = await text()
 res.born = await tapText(/^BE BORN/); await sleep(6000)

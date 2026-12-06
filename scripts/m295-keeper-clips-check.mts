@@ -33,7 +33,7 @@ async function open(tag: string, look: Look, br: (typeof brs)[number]): Promise<
     localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('ather:mp:party', s.code); localStorage.setItem(s.lk, s.look)
     localStorage.setItem('open.tutorial.v1', JSON.stringify(s.TUT)); localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 }))
   }, { code: CODE, lk: LOOK_KEY, look: JSON.stringify(look), TUT } as any)
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&mp=on&tune=1`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg&mp=on&tune=1`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p).catch(() => {})
   ok(await poll(async () => (await p.evaluate(() => (window as any).__ather?.zone?.())) === 'wilds', 240000), `1. ${tag}: in the Wilds`)
   ok(await poll(async () => (await p.evaluate(() => (window as any).__mp?.status?.())) === 'live', 120000), `1. ${tag}: the socket is live`)

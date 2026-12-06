@@ -49,7 +49,7 @@ async function session(w: number, h: number, touch = false) {
   const output = async () => tally((await room())?.out)
   const bankN = async () => tally((await read('open.bank.v1'))?.stacks)
   const open = async () => {
-    await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
     const b = benchOf(ROOM)
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), b.x, b.z - 1.2); await sleep(1500); await hideCard()
@@ -67,7 +67,7 @@ async function session(w: number, h: number, touch = false) {
   const reload = async (d: number) => {
     await p.goto(`${url}/robots.txt`, { waitUntil: 'load', timeout: 60000 })
     await p.evaluate((d: number) => { const w = JSON.parse(localStorage.getItem('open.works.v1')!); w.rooms[0].work.last -= d; localStorage.setItem('open.works.v1', JSON.stringify(w)) }, d)
-    await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(3500)
   }
   await s.open()

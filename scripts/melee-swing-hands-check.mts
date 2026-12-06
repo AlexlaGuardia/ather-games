@@ -25,7 +25,7 @@ await p.evaluateOnNewDocument((col: unknown) => {
     { x: 0.4, y: -0.32, z: -0.48, pitch: -1.15, roll: 1.0, yaw: 0, ms: 90, hold: 9000, ease: 'out' },
     { x: 0.08, y: -0.34, z: -0.74, pitch: -1.6, roll: -0.15, yaw: 0, ms: 80, hold: 110, ease: 'in' } ] } }))
 }, COL)
-await p.goto(`${url}/shimmer/open/ather?hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function' && !!(window as any).__melee && !!(window as any).__openHands, { timeout: 180000 }); await sleep(2500)
 await p.evaluate(() => (window as any).__ather.tp(-130, 101.8, 0)); await sleep(2500)
 const results: [string, boolean, string][] = []

@@ -58,7 +58,7 @@ try {
   ok(cleared === 0 && await poll(async () => (await p.evaluate(() => (window as any).__worktable.walls())) === 20), '3. New clears the lot, Load brings the blueprint back')
   ok(await p.evaluate(() => localStorage.getItem('open.works.v1')) === before, "   the keeper's save was never touched")
   await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function', { timeout: 240000 })
   for (let i = 0; i < 40 && !(await p.evaluate(() => (window as any).__ather?.zone?.() === 'glade')); i++) { await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await sleep(4000) }
   ok(await poll(async () => ((await p.evaluate(() => (window as any).__glade?.blueprints?.() ?? [])) as string[]).includes(lot), 240000), `4. at the Glade, ${lot}'s lot stands it`)

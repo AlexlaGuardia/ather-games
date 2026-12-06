@@ -84,7 +84,7 @@ async function keeper(name: string): Promise<{ g: Page; load: () => Promise<Page
       else r.continue()
     })
   }
-    await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'domcontentloaded', timeout: 90000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'domcontentloaded', timeout: 90000 })
     await p.waitForFunction(() => typeof (window as W).__ather?.travel === 'function' && !!(window as W).__ather?.gather, { timeout: 240000 })
     for (let i = 0; i < 40 && !(await p.evaluate(() => (window as W).__ather?.zone?.() === 'glade')); i++) { await p.evaluate(() => (window as W).__ather.travel({ kind: 'glade' })); await sleep(4000) }
     await sleep(8000); await p.mouse.click(195, 500); await sleep(1500)

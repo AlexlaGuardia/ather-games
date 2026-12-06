@@ -131,7 +131,7 @@ async function game() {
     return p
   }
   async function toWilds(p: Page, tag: string, q: string) {
-    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&solidtest=1${q}`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg&solidtest=1${q}`, { waitUntil: 'load', timeout: 240000 })
     await dismissStartCard(p).catch(() => {})
     ok(await poll(async () => (await mp(p, 'status')) === 'live' && (await mp(p, 'zone')) === 'open:wilds' && !!(await p.evaluate(() => (window as any).__fight)), 240000), `0. ${tag}: live in the Wilds`)
     await sleep(1500); await p.mouse.click(400, 250); await sleep(600)
@@ -140,7 +140,7 @@ async function game() {
     const b = await page('B', brs[1], true, true)
     await toWilds(b, 'B', '&hollowtest=4')
     const a = await page('A', brs[0], false, false)
-    await a.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+    await a.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
     await a.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
     ok(await poll(() => a.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000), '0. A: the birth gate shows')
     await sleep(800); await tapText(a, /^BE BORN/)

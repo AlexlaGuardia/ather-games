@@ -51,7 +51,7 @@ const hop = async (d: unknown, to: 'wilds' | 'plot') => {
   return null
 }
 
-await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => (window as any).__ather?.wildsLoaded?.().length > 0, { timeout: 240000, polling: 1000 })
 await sleep(4000)
 const boot = await loaded(), heap0 = await heap()

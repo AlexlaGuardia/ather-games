@@ -9,7 +9,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const br = await puppeteer.launch({ protocolTimeout: 240000, executablePath: '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
-for (const [name, path] of [['Ather', '/shimmer/open/ather?hour=14'], ['continent', '/shimmer/open/continent?hour=14']] as const) {
+for (const [name, path] of [['Ather', '/shimmer/open/ather?spine=0&hour=14'], ['continent', '/shimmer/open/continent?hour=14']] as const) {
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1100, height: 680 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 160)))
   p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 160)) })

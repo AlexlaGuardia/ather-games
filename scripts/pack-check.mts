@@ -44,7 +44,7 @@ await p.keyboard.press('ArrowRight'); await sleep(600); res.arrowWraps = await p
 await p.keyboard.press('Escape'); await sleep(600); res.closed = (await panel()) === null
 await sleep(1500); await p.screenshot({ path: `${out}/pack-4-guide.png` })
 // the Ather: same pack, and its own journal line (the nearest infected node)
-await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction('!!window.__ather?.state', { timeout: 180000 }); await sleep(2500)
 await p.keyboard.press('KeyP'); await sleep(900); res.atherP = await panel()
 await p.keyboard.press('KeyJ'); await sleep(900); res.atherJ = await panel()

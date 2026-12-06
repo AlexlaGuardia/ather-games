@@ -55,7 +55,7 @@ async function pause(p: any, where: string) {
 }
 { // the Ather plot: the pause, then the shared potion cooldown
   const { p, errs } = await page()
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.look === 'function', { timeout: 240000 }); await sleep(3000)
   await p.mouse.click(phone ? 195 : 550, phone ? 300 : 350); await sleep(500)
   await pause(p, 'plot')

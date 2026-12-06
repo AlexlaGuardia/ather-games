@@ -43,7 +43,7 @@ try {
     localStorage.setItem('ather.spiritFollow.v1', JSON.stringify(['vx-check']))
     localStorage.setItem('ather.spiritStats.v1', JSON.stringify({ 'vx-check': rec }))
   }, PIECES, Date.now() - BLOOM_MS - 60000, REC)
-  await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&spirits=3d`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 })
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), KEEP.x, KEEP.z)
   for (let i = 0; i < 60; i++) { await sleep(500); if (await p.evaluate(() => !!(window as any).__spiritModel?.trots?.fox)) break }

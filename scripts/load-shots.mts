@@ -37,10 +37,10 @@ async function shoot(name: string, tx: number, tz: number, fx: number, fz: numbe
   await p.waitForFunction(() => { const g = (window as any).__groundPending; return !g || g() === 0 }, { timeout: 180000, polling: 500 }).catch(() => errs.push(`${name}: ground still building`))
   await sleep(1500); await p.keyboard.press('Escape'); await hideCard(); await p.waitForFunction(() => !!(window as any).__ather?.tp, { timeout: 120000 }); await place(); await save(name)
 }
-await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(5000)
 { const m = clusterFrame(null, []).middle!; await shoot('ather-green', m.x, m.z, m.x + 20, m.z - 20, 22, 16) }
-await p.goto(`${url}/shimmer/open/ather?hour=17&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=17&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000 }); await sleep(6000)
 await shoot('wilds-seam', -500, 290, -470, 300, 14, 12)
 await shoot('glade', GLADE_GREEN.x, GLADE_GREEN.z + GLADE_GREEN.r + 4, GLADE_GREEN.x + 10, GLADE_GREEN.z + GLADE_GREEN.r + 24, 20, 16)

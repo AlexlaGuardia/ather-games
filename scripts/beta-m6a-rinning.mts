@@ -71,7 +71,7 @@ const readBag = () => p.evaluate(() => (JSON.parse(localStorage.getItem('open.in
 const RINN = ['shimmerscale', 'clickclaw', 'glowfin', 'ribboneel', 'moonkoi', 'pearlshell', 'crystal_rinn']
 
 // 1 · the door: load, the birth gate, the real BE BORN tap
-await p.goto(`${url}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(4000)
 seen.gate = await text(); await shot('1-gate')
 res.born = await tapText(/^BE BORN/); await sleep(6000)

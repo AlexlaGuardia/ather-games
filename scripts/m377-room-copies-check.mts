@@ -66,7 +66,7 @@ const panel = () => p.evaluate(() => ({
   store: [...document.querySelectorAll('[data-room-store="farm"] [data-room-slot]')].map(e => e.getAttribute('title') ?? ''),
 }))
 const res: Record<string, unknown> = { url }
-await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
 
 // 1. B: its own (empty) beds + composter, the shared store
@@ -106,7 +106,7 @@ await p.evaluateOnNewDocument((a: Room, b: Room, sg: string) => {
   localStorage.setItem('open.farm.v1', JSON.stringify({ v: 1, farm: { beds: empty, charge: 0 }, starter: true, home: a.id, rooms: { [b.id]: { beds: ready, charge: 0 } } }))
   localStorage.setItem('open.village.v1', JSON.stringify({ v: 1, lastTick: Date.now(), moglins: [{ id: 'm377-farmer', name: 'Pib', home: 's1', grades: { craft: 1, yield: 1, trade: 1 }, dream: '', profession: 'farmer', recruitedAt: Date.now(), room: a.id, acc: 0 }] }))
 }, A2, B2, SG)
-await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
 res.openB2 = await openPanel(B2); await sleep(1200)
 res.r0 = await p.evaluate(() => document.querySelector('[data-panel="farm"] [data-bed="0"]')?.getAttribute('data-phase') ?? '')
@@ -131,7 +131,7 @@ await p.evaluateOnNewDocument((a: Room, b: Room, sg: string) => {
   const empty = [null, null, null, null, null, null], growing = [{ crop: sg.split(':')[1], grade: 'D', plantedAt: Date.now(), watered: false }, null, null, null, null, null]
   localStorage.setItem('open.farm.v1', JSON.stringify({ v: 1, farm: { beds: growing, charge: 0 }, starter: true, home: a.id, rooms: { [b.id]: { beds: empty, charge: 0 } } }))
 }, A3, B3, SG)
-await p.goto(`${url}/shimmer/open/ather?hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
 await p.bringToFront()
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await dismissStartCard(p)
 const logs3 = async () => (((await read('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).reduce((t, x) => t + (x?.id === 'goldwood_log' ? x.n : 0), 0)

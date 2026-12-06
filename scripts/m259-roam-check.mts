@@ -55,7 +55,7 @@ try {
     L.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [{ species: 'fox', stage: 'seen', at: 1 }], pots: s.pots, met: [] })); L.setItem('ather.spiritFollow.v1', JSON.stringify(['pa', 'pb', 'pc']))
     for (const k of ['open.companion.v1', 'ather.spiritFed.v1', 'ather.trainAssign.v1', 'ather.spiritParty.v1']) L.removeItem(k)
   }, S)
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(4000)
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(4000)
   await dismissStartCard(p); await sleep(600)
   ok(await p.waitForFunction(() => { const f = (window as any).__formation; return f?.members.filter((m: any) => m.kind === 'spirit').length === 3 && Object.keys(f.pos).length === 3 }, { timeout: 120000 }).then(() => true).catch(() => false), '1. the formation holds the three')
   const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}${desk ? '-desk' : ''}.png` }) } catch { /* slow frame */ } }

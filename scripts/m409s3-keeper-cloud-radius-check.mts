@@ -65,7 +65,7 @@ try {
   ok((await kinds()).join() === ',ring', 'another spirit move: ring only')
 
   // ── the open world (the Ather plot) ──
-  await P.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 }).catch(() => {})
+  await P.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 }).catch(() => {})
   await dismissStartCard(P).catch(() => {})
   ok(await waitFor(() => P.evaluate(() => !!(window as unknown as { __moveFx?: unknown }).__moveFx), 180000), 'the plot mounted the move-fx listener (open-hands)')
   // a fresh browser is unborn: be born (the default rune), accept the look and the kit, so the shot shows the world

@@ -36,7 +36,7 @@ const click = async (sel: string) => { const b = await p.evaluate(s => { const e
 const ready = async () => { await p.waitForFunction(() => !!(window as any).__ather?.village && typeof (window as any).__ather?.tp === 'function', { timeout: 180000 }); await sleep(2500) }
 const bench = async () => { const b = benchOf(ROOM); await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), b.x, b.z - 1.4); await sleep(1800); await aimAt(p, b.x, b.z, 0.6); await p.keyboard.press('e'); await sleep(900) }
 const res: Record<string, unknown> = { url }
-await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 }); await ready()
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 }); await ready()
 // 1. at the hearth: Heath is offered; Work here
 await bench()
 await click('[data-bench-tab="keeper"]'); await sleep(300)   // bench tabs (11-20): the room keeper live on their own tab

@@ -31,7 +31,7 @@ async function game(ph: boolean): Promise<Page> {
     for (const f of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const P = WebGL2RenderingContext.prototype as any, q = P[f]; P[f] = function (...a: any[]) { w.__dc++; return q.apply(this, a) } }
     const tick = () => { w.__dcMax = Math.max(w.__dcMax, w.__dc); w.__dc = 0; requestAnimationFrame(tick) }; requestAnimationFrame(tick) })
   await g.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
-  await g.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 }); await g.waitForFunction(() => typeof (window as any).__ather?.travel === 'function', { timeout: 240000 })
+  await g.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 }); await g.waitForFunction(() => typeof (window as any).__ather?.travel === 'function', { timeout: 240000 })
   for (let i = 0; i < 40 && !(await g.evaluate(() => (window as any).__ather?.zone?.() === 'glade')); i++) { await g.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await sleep(4000) }
   await sleep(10000); if (ph) { await g.mouse.click(195, 500); await sleep(1000) } return g
 }

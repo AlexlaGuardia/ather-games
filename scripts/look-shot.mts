@@ -10,7 +10,7 @@ for (const look of ['flat', 'toon', 'tiles']) {
   p.on('console', m => { const t = m.text(); if (/error|shader|program/i.test(t)) errs.push(`${look}: ${t.slice(0, 200)}`) })
   p.on('pageerror', e => errs.push(`${look} pageerror: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.removeItem('ather.look') })
-  await p.goto(`https://ather.games/shimmer/open/ather?hour=15&cluster=preview&look=${look}`, { waitUntil: 'load', timeout: 120000 })
+  await p.goto(`https://ather.games/shimmer/open/ather?spine=0&hour=15&cluster=preview&look=${look}`, { waitUntil: 'load', timeout: 120000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 120000 }); await sleep(2500)
   // the desktop intro card stands while the pointer is unlocked, and headless cannot lock it: hide it for the shot
   // ⚠ only the INNERMOST match: the page root also 'contains' the text, and hiding it blacks out the canvas (11-15)

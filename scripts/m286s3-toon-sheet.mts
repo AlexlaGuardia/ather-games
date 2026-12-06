@@ -75,7 +75,7 @@ async function run(hour: number, toon: boolean) {
   const tag = `h${hour}-${toon ? 'on' : 'off'}`, q = `hour=${hour}&tune=1${toon ? '&toon=1' : ''}`
   const p = await newPage(tag, true, `m286s3-${tag}`)
   try {
-    await p.goto(`${url}/shimmer/open/ather?${q}&home=1`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&${q}&home=1`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3000)
     await dismissStartCard(p, 30000).catch(() => false)
     if ((await p.evaluate(() => (window as any).__ather.zone())) !== 'plot') await p.evaluate(() => (window as any).__ather.travel({ kind: 'plot' }))
@@ -109,7 +109,7 @@ async function run(hour: number, toon: boolean) {
 async function nonOwner() {
   const p = await newPage('player', false, 'm286s3-player')
   try {
-    await p.goto(`${url}/shimmer/open/ather?hour=13&home=1&tune=1&toon=1`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&home=1&tune=1&toon=1`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(12000)
     const pr = await toonProbe(p)
     ok(!pr?.on, `a player (not owner) with ?toon=1 gets nothing (${JSON.stringify(pr)})`)

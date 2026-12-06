@@ -37,7 +37,7 @@ const walk = async (goal: number) => {
   while (Date.now() - t0 < 12000) { await sleep(250); const z = (await pos()).pz; if (z < goal) break; if (last - z > 0.05) { last = z; lastAt = Date.now() } else if (Date.now() - lastAt > 1500) break }
   await p.keyboard.up('KeyW'); await sleep(500) }
 const pollUntil = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(250) } return false }
-await p.goto(`${url}/shimmer/open/ather?hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function', { timeout: 180000 }); await sleep(2500)
 const rooms = ((await read('open.works.v1'))?.rooms ?? []) as { id: string; shell?: boolean }[]
 ok(rooms.length === 2 && rooms.find(r => r.id === SHELL.id)?.shell === true, 'setup: the shell room and the older room loaded')

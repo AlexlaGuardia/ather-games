@@ -103,7 +103,7 @@ try {
     await setOff(true); await sleep(2000); await aim(); await sleep(300); await p.screenshot({ path: `${out}/${label}-off.png` }); await setOff(false); await sleep(1500)
     await p.evaluate(() => (window as any).__ather.pin?.(false))
   }
-  await p.goto(`${url}/shimmer/open/ather?hour=13&home=1&tune=1`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&home=1&tune=1`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3000)
   if ((await p.evaluate(() => (window as any).__ather.zone())) !== 'plot') await p.evaluate(() => (window as any).__ather.travel({ kind: 'plot' }))
   ok(await until(() => p.evaluate(() => (window as any).__ather.zone() === 'plot'), 60000), 'on the keeper\'s own plot')
@@ -116,7 +116,7 @@ try {
     await zone('glade', false)
   }
   if (wilds) {
-    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&tune=1`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg&tune=1`, { waitUntil: 'load', timeout: 240000 })
     ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds')
     await sleep(8000)
     await zone('wilds')

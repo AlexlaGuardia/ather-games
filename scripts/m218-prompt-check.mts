@@ -25,7 +25,7 @@ try {
   await p.setViewport(phone ? { width: VW, height: VH, deviceScaleFactor: 2 } : { width: VW, height: VH })
   p.on('pageerror', e => pageErrs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'plot' && !!(window as any).__ather?.ground, { timeout: 240000 }); await sleep(5000)
   if (phone) { await p.mouse.click(VW / 2, VH / 2); await sleep(600) }   // the touch intro card closes on a tap
   else { await p.mouse.click(VW / 2, VH / 2); await sleep(600) }

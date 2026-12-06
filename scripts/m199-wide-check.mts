@@ -43,7 +43,7 @@ try {
     const load = async (works: unknown) => {
       await p.goto(`${url}/robots.txt`, { waitUntil: 'load', timeout: 60000 })
       await p.evaluate(v => localStorage.setItem('open.works.v1', JSON.stringify(v)), works)
-      await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+      await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
       await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
     }
     const measure = (): Promise<M> => p.evaluate(() => {

@@ -48,7 +48,7 @@ async function open(tag: string, id: string, pots: Record<string, any>): Promise
   return p
 }
 const load = async (p: Page, extra = '') => {
-  await p.goto(`${url}/shimmer/open/ather?hour=13${extra}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13${extra}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__mp && !!(window as any).__mpSpirits, { timeout: 240000, polling: 1000 })
   await sleep(2500); await dismissStartCard(p).catch(() => {})
 }

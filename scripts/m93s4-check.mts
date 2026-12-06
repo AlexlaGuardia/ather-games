@@ -40,7 +40,7 @@ ok(want.reloadTime < rep.reloadTime && Math.abs(want.reloadPay! - ECON.reloadMan
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((lo: string) => { if (sessionStorage.getItem('s4')) return; sessionStorage.setItem('s4', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.loadout.v1', lo) }, JSON.stringify(LO))
-  await p.goto(`${URL}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${URL}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather?.combat, { timeout: 240000 }); await wait(4000)
   await p.keyboard.press('KeyP'); await wait(1500)
   const card = await p.evaluate(() => { const e = document.querySelector<HTMLElement>('[data-gun-stats="repeater"]'); if (!e) return null
@@ -75,7 +75,7 @@ ok(want.reloadTime < rep.reloadTime && Math.abs(want.reloadPay! - ECON.reloadMan
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((lo: string) => { if (sessionStorage.getItem('s5')) return; sessionStorage.setItem('s5', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.loadout.v1', lo) }, JSON.stringify(LOM))
-  await p.goto(`${URL}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${URL}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather?.combat, { timeout: 240000 }); await wait(4000)
   await p.keyboard.press('KeyP'); await wait(1500)
   const card = await p.evaluate(() => { const e = document.querySelector<HTMLElement>('[data-gun-stats="repeater"]'); if (!e) return null

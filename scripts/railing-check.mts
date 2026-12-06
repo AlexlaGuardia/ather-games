@@ -79,7 +79,7 @@ try {
   const drag = async (a: { x: number; y: number }, b: { x: number; y: number }) => { await unblock(a.x, a.y); await unblock(b.x, b.y); await p.mouse.move(a.x, a.y); await p.mouse.down(); for (let n = 1; n <= 8; n++) { await p.mouse.move(a.x + (b.x - a.x) * n / 8, a.y + (b.y - a.y) * n / 8); await sleep(40) } await p.mouse.up(); await reblock() }
   const RZ = Z0 - 3, RA = X0 + 1, RB = X0 + 5   // a 4 m railing 3 m north of the house
 
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
   await p.mouse.click(550, 340); await sleep(600)
   await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, Math.PI / 4), TABLE.x + 1.6, TABLE.z + 1.6); await sleep(1500)

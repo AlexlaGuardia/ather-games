@@ -10,7 +10,7 @@ const b = await puppeteer.launch({ protocolTimeout: 120000, executablePath: proc
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const p = await b.newPage()
 await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null })) })   // M68 s2: past Greg's tutorial talk   // a fresh profile is born first (birth-gate.tsx); seed a rune so the ritual does not take the screen; await p.setViewport({ width: 1280, height: 800 })
-await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 120000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 120000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 120000 }); await sleep(2000)
 const hotbar0 = () => p.evaluate(() => !!document.querySelector('[data-hud="hotbar"] .rounded-\\[11px\\] img'))
 const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('open.inv.v1') ?? 'null')?.slots?.map((s: any) => s?.id ?? null))

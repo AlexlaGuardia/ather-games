@@ -41,7 +41,7 @@ const hold = async (key: string, ms: number) => { await p.keyboard.down(key); aw
 const walkLoop = async () => { for (const [k, ms] of [['KeyW', 3000], ['KeyD', 1500], ['KeyW', 3000], ['KeyA', 1500], ['KeyS', 3000]] as const) await hold(k, ms) }
 const slice = async (phase: string, play: () => Promise<void>) => { const end = Date.now() + 30000; while (Date.now() < end) { await play().catch(() => {}); await sleep(300) } await sample(phase) }
 
-await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.zone, { timeout: 240000 }); await sleep(3000)
 if (process.argv.includes('--settlement')) {
   // M19 leg: the settlement folk-check stands in (a free + an employed Moglin), reached the way folk-check reaches it

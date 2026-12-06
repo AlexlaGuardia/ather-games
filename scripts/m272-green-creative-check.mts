@@ -109,7 +109,7 @@ try {
   await g.setRequestInterception(true)
   let served = 0
   g.on('request', q => { if (q.url().includes('/shimmer/open/green-edits')) { served++; q.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(layer) }) } else q.continue() })
-  await g.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 }); await g.waitForFunction(() => typeof (window as W).__ather?.travel === 'function', { timeout: 240000 })
+  await g.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 }); await g.waitForFunction(() => typeof (window as W).__ather?.travel === 'function', { timeout: 240000 })
   await until(() => g.evaluate(() => (window as W).__ather?.zone?.() === 'plot'), 120000); await sleep(4000)
   await dismissStartCard(g, 30000).catch(e => console.log('  ' + String(e)))
   await until(() => g.evaluate(() => { const f = (window as W).__scenery?.(); return f && f.items.length >= 2 }), 60000)

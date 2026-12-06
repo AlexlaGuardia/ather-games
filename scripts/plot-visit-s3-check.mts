@@ -68,7 +68,7 @@ async function open(tag: string, works: object, phone = false): Promise<Page> {
   return p
 }
 async function load(p: Page, q = '') {
-  await p.goto(`${url}/shimmer/open/ather?hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__mp && !!(window as any).__visit, { timeout: 240000, polling: 1000 })
   await sleep(1500); await hideCard(p)
 }
@@ -100,7 +100,7 @@ try {
   ok(await poll(async () => (await ev(a, '__mp', 'zone')) === `open:plot:${idA}` && (await ev(a, '__mp', 'status')) === 'live', 120000), `0. A hosts (${await ev(a, '__mp', 'zone')})`)
   const b = await open('B', MINE, PHONE)
   if (process.argv.includes('--probe')) {
-    await b.goto(`${url}/shimmer/open/ather?hour=13&visit=${idA}&vn=Rin`, { waitUntil: 'load', timeout: 240000 })
+    await b.goto(`${url}/shimmer/open/ather?spine=0&hour=13&visit=${idA}&vn=Rin`, { waitUntil: 'load', timeout: 240000 })
     for (let i = 0; i < 40; i++) {
       const r = await b.evaluate(() => { const w = window as any; return { z: w.__mp?.zone?.(), s: w.__mp?.status?.(), party: w.__mp?.party?.(), v: w.__visit?.visiting?.(), net: w.__visit?.net?.(), log: w.__visit?.log?.(), zone: w.__ather?.state?.()?.zone } }).catch(e => String(e).slice(0, 80))
       const ra = await a.evaluate(() => { const w = window as any; return { z: w.__mp?.zone?.(), peers: (w.__mp?.peers?.() ?? []).map((p: any) => p.id), net: w.__visit?.net?.() } })

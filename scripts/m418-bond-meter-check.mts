@@ -37,7 +37,7 @@ try {
     localStorage.setItem('ather.spiritParty.v1', JSON.stringify(['vx-m418']))
     localStorage.setItem('ather.spiritFollow.v1', JSON.stringify(['vx-m418']))
   }, Date.now() - BLOOM_MS - 60000, PLANTER, BOND)
-  await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&spirits=3d`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500)
   try { await dismissStartCard(p) } catch { /* best effort */ }
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), KEEP.x, KEEP.z)

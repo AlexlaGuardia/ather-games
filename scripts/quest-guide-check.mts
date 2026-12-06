@@ -23,7 +23,7 @@ async function open(q: string) {
   // a BORN keeper: without a birth the errand stage is 'none' and there is no quest to point at (the first run of this
   // check, 11-21, failed A-C on prod and devwin alike for exactly that reason)
   await p.evaluateOnNewDocument(() => { try { localStorage.setItem('ather:shimmer:birthRune', 'star') } catch { /* private */ } })
-  await p.goto(`${base}/shimmer/open/ather?hour=13&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${base}/shimmer/open/ather?spine=0&hour=13&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
   await poll(() => p.evaluate(() => typeof (window as any).__ather?.look === 'function' && (window as any).__questGuide?.glareBearing != null).catch(() => false), 240000)
   // desktop: click for pointer lock; phone: tap away the intro card (it covers the scene, so a phone shot of the trail
   // showed the card, 11-21). The card dismisses on pointerdown anywhere.

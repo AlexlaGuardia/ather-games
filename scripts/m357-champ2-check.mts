@@ -38,7 +38,7 @@ async function open(tag: string, id: string, seed: Record<string, unknown>, part
   return p
 }
 const load = async (p: Page, q = Q) => {
-  await p.goto(`${url}/shimmer/open/ather?hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
   await sleep(2500)
 }
@@ -185,7 +185,7 @@ async function shotsLeg(base: Record<string, unknown>, rule: Record<string, unkn
     const tag = hr >= 20 || hr < 5 ? 'night' : 'day'
     const h = await open('H' + hr, rid('p_zz'), { ...base, 'ather.spreadmap.v1': { v: 1, seen: {}, first: true, grey: {}, rule } }, '')
     await h.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 })   // one page at a time here: a full-size frame to look at
-    await h.goto(`${url}/shimmer/open/ather?hour=${hr}${Q}`, { waitUntil: 'load', timeout: 240000 })
+    await h.goto(`${url}/shimmer/open/ather?spine=0&hour=${hr}${Q}`, { waitUntil: 'load', timeout: 240000 })
     await h.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes, { timeout: 240000, polling: 1000 })
     await sleep(2500)
     // the creator opens a beat AFTER the zone is up (m358 47045f56): the real Looks good tap, and see it gone

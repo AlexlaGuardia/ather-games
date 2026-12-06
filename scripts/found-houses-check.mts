@@ -76,7 +76,7 @@ try {
   const pickerOn = (h: string) => poll(() => p.evaluate((h: string) => !(document.querySelector(`[data-found="${h}"]`) as HTMLButtonElement | null)?.disabled, h), 15000)
   const pressed = (h: string) => p.evaluate((h: string) => document.querySelector(`[data-found="${h}"]`)?.getAttribute('aria-pressed') === 'true', h)
 
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
   await p.mouse.click(550, 340); await sleep(600)
   await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, 0), X0 + 2, Z1 + 3); await sleep(1500)

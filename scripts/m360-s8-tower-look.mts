@@ -41,7 +41,7 @@ type TW = { seed: string; x0: number; z0: number; y: number; w: number; d: numbe
 const seen: TW[] = [], tiles: Buffer[] = []
 for (const seed of seeds) {
   const p = await open(seed)
-  await p.goto(`${url}/shimmer/open/ather?hour=13&tower=1&city=0&tseed=${seed}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&tower=1&city=0&tseed=${seed}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes, { timeout: 240000, polling: 1000 })
   await sleep(2500)
   for (let i = 0; i < 30 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds'; i++) {

@@ -60,7 +60,7 @@ const page = async (tag: string, met: string[], swimmer: string | null, rin: num
     localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }))
     localStorage.setItem('open.companion.v1', co); localStorage.setItem('open.skills.v1', sk)
   }, JSON.stringify({ active: null, met, sentHome: true, v: 2, swimmer }), JSON.stringify([{ id: 'rinning', level: rin, xp: 0 }]))
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await dismissStartCard(p, 90000)
   if (!desk) { await p.mouse.click(195, 844 - 200); await sleep(600) }
   await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function' && !!(window as any).__manamal, { timeout: 180000, polling: 1000 })

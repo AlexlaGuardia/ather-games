@@ -29,7 +29,7 @@ for (const [vp, w, h, sel] of [['desktop', 1280, 800, '[data-socket]'], ['phone'
       localStorage.setItem('open.rinquest.v1', JSON.stringify(c.quest))
       if (c.tools) localStorage.setItem('open.tools.v1', JSON.stringify(c.tools))
     }, c as any)
-    await p.goto(`${origin}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
     let dials: Dial[] = []
     for (let i = 0; i < 30; i++) {
       await sleep(2000)

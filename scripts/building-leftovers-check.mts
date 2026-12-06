@@ -87,7 +87,7 @@ try {
   const st = () => p.evaluate(() => { const a = (window as any).__ather.state(); return { x: a.px as number, y: a.py as number, z: a.pz as number } })
   const holdW = async (until: () => Promise<boolean>, ms: number) => { await p.keyboard.down('KeyW'); await poll(until, ms); await p.keyboard.up('KeyW'); await sleep(700) }
 
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
   await p.mouse.click(550, 340); await sleep(600)
   await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, 0), spot.x, Z1 + 4); await sleep(1500)

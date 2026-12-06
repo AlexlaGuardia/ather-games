@@ -49,7 +49,7 @@ const Dv = (fn: string, ...a: unknown[]) => kp.evaluate((f: string, x: unknown[]
 // ── 2-4. Ather: the Smithy ──
 try {
   const load = async () => {
-    await kp.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+    await kp.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
     await kp.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
     await dismissStartCard(kp)
   }

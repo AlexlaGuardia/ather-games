@@ -69,7 +69,7 @@ const readBag = () => p.evaluate(() => (JSON.parse(localStorage.getItem('open.in
 const clickCanvas = async () => { const c = await p.$('canvas'); const bx = await c?.boundingBox(); if (bx) await p.mouse.click(bx.x + bx.width / 2, bx.y + bx.height / 2) }
 
 // 1 · the door, the birth gate, the real BE BORN tap
-await p.goto(`${url}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+await p.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(4000)
 seen.gate = await text()
 res.born = await tapText(/^BE BORN/); await sleep(6000)

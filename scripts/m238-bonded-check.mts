@@ -70,7 +70,7 @@ async function talkPhase(p: Page, desk: boolean, out: string, errs: string[]) {
   const pot = () => p.evaluate(() => JSON.parse(localStorage.getItem('ather.grimoire.v1') ?? 'null')?.pots?.['vx-m238'] ?? null)
   const load = async (stage?: string) => {
     if (stage) await p.evaluate(s => sessionStorage.setItem('m238-stage', s), stage)
-    await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&spirits=3d`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500)
     try { await dismissStartCard(p) } catch (e) { console.log(`(start card: ${String(e).slice(0, 120)})`) }
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), KEEP.x, KEEP.z)
@@ -173,7 +173,7 @@ async function clashPhase(p: Page, out: string, errs: string[]) {
       localStorage.setItem(`${pre}ather.spiritParty.v1`, JSON.stringify(['vx-a', 'vx-b']))
     }
   }, { TUT, POTS, id: KA.id } as any)
-  await p.goto(`${url}/shimmer/open/ather?hour=14&clashx=20&clashseed=${SEED}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&clashx=20&clashseed=${SEED}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 180000, polling: 1000 })
   await sleep(3000)
   try { await dismissStartCard(p) } catch { for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await sleep(600) }; await dismissStartCard(p).catch(() => {}) }

@@ -139,7 +139,7 @@ try {
     kp.on('pageerror', e => errs.push('keeper: ' + String(e).slice(0, 200)))
     await kp.evaluateOnNewDocument('window.__name = (f) => f')
     await kp.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
-    await kp.goto(`${url}/shimmer/open/ather?hour=13&home=1`, { waitUntil: 'load', timeout: 240000 })
+    await kp.goto(`${url}/shimmer/open/ather?spine=0&hour=13&home=1`, { waitUntil: 'load', timeout: 240000 })
     await kp.waitForFunction(() => typeof (window as any).__ather?.tp === 'function', { timeout: 240000 })
     await sleep(3000)
     const A = (f: string, ...a: unknown[]) => kp.evaluate((f, a) => (window as any).__ather[f](...a), f, a) as Promise<any>

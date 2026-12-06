@@ -31,7 +31,7 @@ try {
     localStorage.setItem('open.tutorial.v1', s)
     localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 }))
   }, JSON.stringify(TUT))
-  await p.goto(`${url}/shimmer/open/ather?hour=14&waymark=greg&ground2=comic`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&waymark=greg&ground2=comic`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000, polling: 1000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function' && typeof (window as any).__ather?.ground === 'function', { timeout: 60000, polling: 500 })
   await sleep(4000); await dismissStartCard(p).catch(() => false)

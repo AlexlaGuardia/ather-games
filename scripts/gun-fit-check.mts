@@ -26,7 +26,7 @@ async function open(): Promise<Page> {
   return p
 }
 const go = async (p: Page) => {
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__fpGun, { timeout: 240000 }); await sleep(4000)
 }
 const G = (p: Page) => p.evaluate(() => { const g = (window as any).__fpGun; return g ? { shown: g.shown(), key: g.key(), optic: g.optic() } : null }) as Promise<{ shown: boolean; key: string; optic: string } | null>

@@ -25,7 +25,7 @@ try {
   const poll = async (fn: () => Promise<boolean>, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(300) } return false }
   const zone = () => p.evaluate(() => (window as any).__ather?.zone?.() ?? null) as Promise<string | null>
   const st = () => p.evaluate(() => { const a = (window as any).__ather.state(); return { x: a.px as number, z: a.pz as number, yaw: (a.yaw ?? a.lookYaw ?? 0) as number } })
-  const load = async (q: string) => { await p.goto(`${url}/shimmer/open/ather?hour=13${q}`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }) }
+  const load = async (q: string) => { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13${q}`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }) }
 
   await load('&waymark=greg')
   ok(await poll(async () => (await zone()) === 'wilds', 240000), 'out in the Wilds (by the waymark)')
