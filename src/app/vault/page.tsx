@@ -54,6 +54,7 @@ import { sfx } from './lib/sfx'
 import { music } from './music'
 import { vo } from './vo'
 import Trail from './Trail'
+import { mix } from './lib/colour'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import ArcadeControls from '../_components/ArcadeControls'
@@ -132,6 +133,14 @@ export default function VaultPage() {
   const overAtRef = useRef(0) // when the result card came up (Enter guard)
 
   useNoScroll()
+
+  // M480: reduced motion → the distant layer holds still (no parallax) — read live, no per-frame query
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    const set = () => { REDUCED = !!mq?.matches }
+    set(); mq?.addEventListener?.('change', set)
+    return () => mq?.removeEventListener?.('change', set)
+  }, [])
 
   const boot = useCallback((cfg: MovementCfg = ENDLESS_CFG, fixedSeed: number | null = null, authored: AuthoredLevel | null = null) => {
     activeCfgRef.current = cfg
@@ -306,7 +315,7 @@ export default function VaultPage() {
         trail.current.unshift(w.y)
         if (trail.current.length > 14) trail.current.pop()
         syncT.current += dt
-        if (syncT.current >= 0.1) { syncT.current = 0; setScore(w.score); setMotes(w.motesGot); setFuel(w.fuel); setHearts(w.hearts) }
+        if (syncT.current >= 0.1) { syncT.current = 0; chromeRef.current?.setAttribute('data-dist', String(Math.round(w.dist))); setScore(w.score); setMotes(w.motesGot); setFuel(w.fuel); setHearts(w.hearts) }
       }
       render(canvas, w, ts, trail.current, fx.current, shake.current, comboFx.current, foeImg.current, spikeImg.current)
     }
@@ -624,6 +633,38 @@ const DEATH_LINE: Record<'gap' | 'grey', string> = {
   grey: 'the light guttered out to grey. gather more of it, and keep it lit.',
 }
 
+// ── M480 the opening: something to read before the first tear ─────────────────────
+// A faint two-ridge distant layer with a warm gold rim, code-built ground strata + grey pebbles, gold
+// flecks on the lip, and a warm wash on the ground that fades out over the first ~12 s. The tears
+// themselves get DARKER (a void wash below the lower lip), so the gaps stay the most contrasted read.
+// Colours are cached per (area, depth bucket): no per-frame string/object allocation in this layer.
+let REDUCED = false
+const OPEN_FADE = 1800 // world units over which the opening's warm wash fades out (~12 s at the start speed)
+const VOID = '#020308'
+const OC = { key: -1, ridgeFar: '', ridgeNear: '', strata: '', pebble: '' }
+function openingColours(areaIdx: number, depth: number, accent: string, landCol: string, life: number) {
+  const key = (areaIdx + 1) * 1000 + Math.round(depth * 200)
+  if (key === OC.key) return OC
+  OC.key = key
+  OC.ridgeFar = mix(BG_TOP, accent, 0.10 + 0.06 * life)
+  OC.ridgeNear = mix(BG_BOT, accent, 0.14 + 0.08 * life)
+  OC.strata = mix(landCol, accent, 0.35)
+  OC.pebble = mix(GREY, '#2a2c30', 0.35)
+  return OC
+}
+function ridgeY(u: number, base: number, amp: number): number {
+  return base - amp * (0.55 + 0.3 * Math.sin(u * 0.011) + 0.15 * Math.sin(u * 0.037 + 1.7))
+}
+function drawRidge(ctx: CanvasRenderingContext2D, scroll: number, base: number, amp: number, bottom: number) {
+  const STEP = 24
+  const u0 = Math.floor(scroll / STEP) * STEP
+  ctx.beginPath()
+  ctx.moveTo(u0 - scroll - STEP, bottom)
+  for (let u = u0 - STEP; u - scroll <= VW + STEP; u += STEP) ctx.lineTo(u - scroll, ridgeY(u, base, amp))
+  ctx.lineTo(VW + STEP * 2, bottom)
+  ctx.closePath()
+}
+
 // ── rendering ───────────────────────────────────────────────────────────────────
 function render(canvas: HTMLCanvasElement, w: World, ts: number, trail: number[], fx: Particle[], shake: number, comboFx: number, foeImg: HTMLImageElement | null, spikeImg: HTMLImageElement | null) {
   const dpr = canvasDpr(canvas.clientWidth, VW, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1) // M473: crisp when the desktop cabinet scales the screen up
@@ -688,9 +729,44 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, trail: number[]
   }
   ctx.globalAlpha = 1
 
+  // ── M480 distant layer: two faint ridges with a warm gold rim (still under reduced motion) ──
+  const oc = openingColours(areaIdx, depth, accent, landCol, life)
+  const rmFlag = REDUCED ? '1' : '0'
+  if (canvas.dataset.rm !== rmFlag) canvas.dataset.rm = rmFlag // the prod check reads it; written only on change
+  const open = Math.max(0, 1 - w.dist / OPEN_FADE)
+  const ridgeLift = -camY * 0.12
+  const RB = 178 + ridgeLift // ridges stop above the resting lip (TOP_BASE 212): the tears below stay void
+  ctx.fillStyle = oc.ridgeFar
+  drawRidge(ctx, REDUCED ? 0 : w.dist * 0.06, 150 + ridgeLift, 34, RB)
+  ctx.fill()
+  ctx.strokeStyle = GOLD
+  ctx.lineWidth = 1
+  ctx.globalAlpha = (0.10 + 0.14 * open) * (0.4 + 0.6 * life)
+  ctx.stroke()
+  ctx.globalAlpha = 1
+  ctx.fillStyle = oc.ridgeNear
+  drawRidge(ctx, REDUCED ? 0 : w.dist * 0.16 + 300, 172 + ridgeLift, 20, RB)
+  ctx.fill()
+  ctx.globalAlpha = (0.08 + 0.10 * open) * (0.4 + 0.6 * life)
+  ctx.stroke()
+  ctx.globalAlpha = 1
+
   // everything from here is world-space — shift it by the vertical camera (sky above stays screen-fixed)
   ctx.save()
   ctx.translate(0, -camY)
+
+  // ── M480: the tears read darker than the night (a void wash below the lower lip of each gap) ──
+  ctx.fillStyle = VOID
+  ctx.globalAlpha = 0.85
+  for (let i = 0; i + 1 < w.segs.length; i++) {
+    const a = w.segs[i], b = w.segs[i + 1]
+    if (b.x0 <= a.x1 + 1) continue
+    const gx0 = sx(a.x1), gx1 = sx(b.x0)
+    if (gx1 < -20 || gx0 > VW + 20) continue
+    const lo = Math.max(a.top, b.top)
+    ctx.fillRect(gx0, lo, gx1 - gx0, VH - lo + 60)
+  }
+  ctx.globalAlpha = 1
 
   // ── surviving ground (coloured islands) — gaps between them are the void's tears ──
   // segs in the normal band fill to the bottom (living land); segs authored ABOVE the frame (top < TOP_MIN)
@@ -707,6 +783,32 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, trail: number[]
     gg.addColorStop(1, floating ? 'rgba(17,32,31,0)' : landBot)
     ctx.fillStyle = gg
     ctx.fillRect(x0, s.top, wdt, colH)
+    if (!floating) {
+      // M480 ground texture: two faint strata, grey pebbles and gold lip-flecks, all keyed on world-x
+      // (stable as it scrolls, nothing allocated). Kept dim so the grey and the motes stay the loud reads.
+      ctx.strokeStyle = oc.strata
+      ctx.lineWidth = 1
+      ctx.globalAlpha = 0.22
+      seg(ctx, x0, s.top + 15, x1, s.top + 15)
+      ctx.globalAlpha = 0.12
+      seg(ctx, x0, s.top + 33, x1, s.top + 33)
+      const kA = Math.ceil(Math.max(s.x0, camX - 30) / 22), kB = Math.floor(Math.min(s.x1, camX + VW + 30) / 22)
+      ctx.fillStyle = oc.pebble
+      ctx.globalAlpha = 0.5
+      for (let k = kA; k <= kB; k++) {
+        const h = hash(k, 3)
+        if (h < 0.55) ctx.fillRect(sx(k * 22 + h * 14), s.top + 6 + hash(k, 5) * 44, 2 + h * 3, 1.5)
+      }
+      ctx.fillStyle = GOLD
+      ctx.globalAlpha = 0.28 + 0.3 * open
+      for (let k = kA; k <= kB; k++) if (hash(k, 7) < 0.3) ctx.fillRect(sx(k * 22 + 6), s.top - 2.5, 1.5, 1.5)
+      if (open > 0) {
+        // the opening's warm living ground: a gold wash on the top band that fades out with distance
+        ctx.globalAlpha = 0.07 * open
+        ctx.fillRect(x0, s.top, wdt, 24)
+      }
+      ctx.globalAlpha = 1
+    }
     // the lit living edge (glows the area's accent while the light holds; dead grey in the Grey Heart)
     ctx.strokeStyle = lipCol
     ctx.globalAlpha = 0.9
@@ -846,15 +948,6 @@ function seg(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, 
 }
 function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
   ctx.beginPath(); ctx.arc(x, y, Math.max(0.5, r), 0, Math.PI * 2); ctx.fill()
-}
-// hex → rgb() lerp, for the per-area descent theming (bright land/sky → dead grey)
-function mix(a: string, b: string, t: number): string {
-  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16)
-  const k = Math.max(0, Math.min(1, t))
-  const r = Math.round(((pa >> 16) & 255) + (((pb >> 16) & 255) - ((pa >> 16) & 255)) * k)
-  const g = Math.round(((pa >> 8) & 255) + (((pb >> 8) & 255) - ((pa >> 8) & 255)) * k)
-  const bl = Math.round((pa & 255) + ((pb & 255) - (pa & 255)) * k)
-  return `rgb(${r},${g},${bl})`
 }
 // endless has no discrete area → sample the six area accents by descent-depth so it passes through the same palette
 function sampleAccent(depth: number): string {
