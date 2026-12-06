@@ -2,7 +2,7 @@
 // BETA M193 backstop (ground-underlay.tsx): the underlay is every walkable top triangle of the ground, dropped UNDERLAY_DROP,
 // skirts left out; and seam-debug reads only ?seamdebug=1.
 import * as THREE from 'three'
-import { underlayGeometry, UNDERLAY_DROP, TOP_MIN_NY } from './ground-underlay'
+import { underlayGeometry, underlayOn, UNDERLAY_DROP, TOP_MIN_NY } from './ground-underlay'
 import { seamDebugOn } from '../shared/seam-debug'
 let pass = 0
 const fails: string[] = []
@@ -35,6 +35,7 @@ ok(TOP_MIN_NY > 0 && TOP_MIN_NY < 0.7, 'a 45-degree hillside still counts as top
 // indexed geometry reads the same
 const idx = src.clone(); idx.setIndex([...Array(pos.length / 3).keys()])
 ok(underlayGeometry(idx).getAttribute('position').count === up.count, 'indexed source gives the same underlay')
+ok(underlayOn('') && underlayOn('?underlay=1') && underlayOn('?seamdebug=1') && !underlayOn('?underlay=0') && !underlayOn('?seamdebug=1&underlay=0'), 'M492: underlay on by default, off only with ?underlay=0')
 ok(seamDebugOn('?seamdebug=1') && !seamDebugOn('') && !seamDebugOn('?seamdebug=0') && !seamDebugOn('?ground=layers'), 'seamdebug only with ?seamdebug=1')
 
 console.log(`ground-underlay: ${pass} pass, ${fails.length} fail`)

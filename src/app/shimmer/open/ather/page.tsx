@@ -50,6 +50,7 @@ import { setLobbyZone, setVisitHandler, hostHome, hostRoom } from '../shared/pla
 import { chordFull, visitRefusal } from '../shared/chord'   // M217: a chord holds four; the fifth hears why
 import { Canvas } from '@react-three/fiber'
 import { ProgramKeeper } from './program-keeper-view'
+import { GlLossGuard } from '../shared/gl-loss-guard'   // BETA M492: no white canvas after a context loss
 import { WarmProxies } from './warm-proxies'
 import { OpenHands, type OpenHandsApi } from '../shared/open-hands'
 import { HeldRod } from '../shared/held-rod'   // M82 s2: the rinstick in the mitt
@@ -2830,6 +2831,7 @@ function AtherSliceGame() {
         // GPU wait (up to 1.3 s in one arrival frame). Dev keeps the check so a broken shader still shouts.
         onCreated={({ gl, scene, camera }) => { rendererRef.current = { gl, scene, camera }; canvasEl.current = gl.domElement; gl.debug.checkShaderErrors = process.env.NODE_ENV !== 'production' }}
       >
+        <GlLossGuard />
         <ProgramKeeper />
         <PerfGaugeProbe />
         {zone.kind === 'wilds' && <WarmProxies key={epoch} />}   {/* M44: late-mounting shader variants, compiled behind the arrival veil */}

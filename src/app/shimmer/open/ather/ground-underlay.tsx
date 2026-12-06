@@ -49,8 +49,15 @@ function underlayMaterial(): THREE.Material {
 const UNDERLAY_TAG = { groundUnderlay: true }   // the M193 check reads the meshes tagged so
 const noRay = () => {}                           // never a raycast hit: the ground above is the ground
 
+/** BETA M492 off switch: `?underlay=0` drops every underlay (the white-screen hunt's A/B). Default stays on. */
+export function underlayOn(search = typeof location === 'undefined' ? '' : location.search): boolean {
+  return new URLSearchParams(search).get('underlay') !== '0'
+}
+const UNDERLAY_ON = underlayOn()
+
 export function GroundUnderlay({ of }: { of: THREE.BufferGeometry }) {
-  const geo = useMemo(() => underlayGeometry(of), [of])
-  useEffect(() => () => geo.dispose(), [geo])
+  const geo = useMemo(() => (UNDERLAY_ON ? underlayGeometry(of) : null), [of])
+  useEffect(() => () => geo?.dispose(), [geo])
+  if (!geo) return null
   return <mesh geometry={geo} material={underlayMaterial()} userData={UNDERLAY_TAG} raycast={noRay} />
 }
