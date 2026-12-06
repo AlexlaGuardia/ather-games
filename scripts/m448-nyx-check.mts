@@ -17,6 +17,7 @@ import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
 import { buildCavern } from '../src/app/shimmer/open/cavern'
 import { cachedPlan } from '../src/app/shimmer/open/foot-solids'
 import { setNyxClear } from '../src/app/shimmer/world/nyx-clear'
+import { setNyxPads, PADS_DEFAULT, foundationKind } from '../src/app/shimmer/world/nyx-foundations'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m448-2026-12-05'); mkdirSync(out, { recursive: true })
@@ -37,6 +38,10 @@ const station = doorsCached(R, 'rune-hold').find(d => d.key === 'front:station')
 const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz)   // the walker faces (dx, dz)
 // ★ M448 s2 CHANGED THIS (the ruling changed, Alex 12-05 17:52): the stand-ins (world/nyx-clear.ts NYX_STAND_INS) stand with the
 // Station, so a town's drawn buildings = its cleared plan's (Rune Hold: the Station + 3 stand-ins; Ashfeld, Gale Haven: none)
+// ★ M448 s6 CHANGED THIS (foundations ON by default, world/nyx-foundations.ts PADS_DEFAULT): a store / bar / office door stands on
+// a FOUNDATION (pad + desk), not on its stand-in building, so the town draws only its OUTDOOR doors' buildings (+ the Station).
+// Node has no URL, so the switch is set to the page's default here (the page reads the same constant)
+setNyxPads(PADS_DEFAULT)
 setNyxClear(true)
 const standing = new Map(meta.places.map((q, i) => [q.id, cachedPlan(R, i).buildings.length] as const))
 // ★ M461 follow-up (magi-m448fix 12-06): with the Station cut laid (spine on: page.tsx cutStationFor, continent/station-cut.ts)
@@ -48,7 +53,7 @@ const rhStation = cachedPlan(R, rhi).buildings.filter(b => b.front === 'station'
 const rhStandIns = cachedPlan(R, rhi).buildings.length - rhStation
 // ★ M448 s4 CHANGED THIS (s3, Alex 12-06 morning: "ALL working shops back as Nyx stand-ins"): every door the full plan binds is a
 // stand-in, so a town's cleared plan = exactly the buildings its lit doors stand on (Rune Hold: + the Station). Pinned per town
-const doorBuildings = new Map(meta.places.map(q => [q.id, new Set(doorsCached(R, q.id).map(d => d.b)).size] as const))
+const doorBuildings = new Map(meta.places.map(q => [q.id, new Set(doorsCached(R, q.id).filter(d => !(PADS_DEFAULT && foundationKind(d.key, !!d.offer) !== 'outdoor')).map(d => d.b)).size] as const))
 const offPlan = meta.places.filter(q => standing.get(q.id) !== doorBuildings.get(q.id)).map(q => `${q.id} ${standing.get(q.id)}/${doorBuildings.get(q.id)}`)
 setNyxClear(null)
 ok(rhStation === 1 && offPlan.length === 0, `every town's cleared plan = the buildings its lit doors stand on (Rune Hold: the Station ${rhStation} + ${rhStandIns} stand-ins)${offPlan.length ? ': ' + offPlan.join(', ') : ''}`)
