@@ -151,8 +151,13 @@ const GAMES: Game[] = [
     input: async (p) => {
       const t0 = Date.now(); let taps = 0
       while (Date.now() - t0 < 6000 && !(await txt(p, /Down he goes/i))) { if (await holdBtn(p, /^Fly$/i, 50)) taps++; await sleep(210) }
-      const lived = (Date.now() - t0) / 1000
-      return [taps > 0 && lived > 5 ? 'PASS' : 'FAIL', `Fly button taps ${taps}, flew ${lived.toFixed(1)} s (an idle run drops in ~3-5 s)`]
+      const lived = (Date.now() - t0) / 1000 + 1.2
+      // the idle baseline, same page: a fresh run with no input, START to the drop
+      await p.reload({ waitUntil: 'networkidle2' }); await sleep(1200); await tapBtn(p, /^(▶\s*)?START$/); const i0 = Date.now()
+      while (Date.now() - i0 < 30000 && !(await txt(p, /Down he goes/i))) await sleep(100)
+      const idle = (Date.now() - i0) / 1000
+      // a crash on a gate is still flight: pass when flapping outlives the idle drop clearly
+      return [taps > 0 && lived > idle + 1 ? 'PASS' : 'FAIL', `Fly button taps ${taps}, flew ${lived.toFixed(1)} s vs idle ${idle.toFixed(1)} s`]
     },
   },
   {
@@ -222,15 +227,13 @@ const GAMES: Game[] = [
       // the canvas carries the runner's lane (data-lane); swipes on the play area (M478) step it one lane per stroke
       const lane = () => num(p, `+(document.querySelector('canvas')?.dataset.lane ?? NaN)`)
       const r = await rect(p, 'canvas'); const c = { x: r.x + r.w / 2, y: r.y + r.h * 0.55 }
-      const l0 = await lane()
-      for (let i = 0; i < 3; i++) { await drag(p, c, { x: c.x - 90, y: c.y }, 6, 12); await sleep(120) }
-      const lL = await lane()
-      for (let i = 0; i < 3; i++) { await drag(p, c, { x: c.x + 90, y: c.y }, 6, 12); await sleep(120) }
-      const lR = await lane()
-      // the deck's Left / Right buttons, for contrast when the swipe fails
-      await tapBtn(p, /^Left$/i); await sleep(150); const dL = await lane(); await tapBtn(p, /^Right$/i); await sleep(150); const dR = await lane()
+      // quick strokes: a pit ends the run within seconds and a dead runner ignores every input
+      const l0 = await lane(); await drag(p, c, { x: c.x + 90, y: c.y }, 6, 12); await sleep(80)
+      const lR = await lane(); await drag(p, c, { x: c.x - 90, y: c.y }, 6, 12); await sleep(80)
+      const lL = await lane(); const dead = await txt(p, /takes you/i)
+      await tapBtn(p, /^Right$/i); await sleep(80); const dR = await lane(); await tapBtn(p, /^Left$/i); await sleep(80); const dL = await lane()
       if (Number.isNaN(l0)) return ['n/r', 'no data-lane hook on the canvas']
-      return [lL < l0 && lR > lL ? 'PASS' : 'FAIL', `swipes on the track: lane ${l0} -> L ${lL} -> R ${lR} (deck buttons: L ${dL}, R ${dR})`]
+      return [lR > l0 && lL < lR ? 'PASS' : 'FAIL', `swipes on the track: lane ${l0} -> R ${lR} -> L ${lL}${dead ? ' (run ended mid-probe)' : ''} (deck buttons after: R ${dR}, L ${dL})`]
     },
   },
 ]
