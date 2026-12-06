@@ -52,8 +52,8 @@ const WANT: Record<string, Want> = {
   },
   rekindle: {},
   // Vault opens on its title card (default hint: DESK `or press Enter`, PHONE none)
-  // (its endless / daily ready card, where the rules line + `or press Space` / `tap to vault` sit, only shows between runs: SOURCE leg)
-  vault: { desk: ['or press Enter'], phone: ['tap for a short hop · hold to float higher'], phoneNot: ['or press Enter'], bothNot: ['tap = short hop'] },
+  // (its endless / daily ready card, where the rules line + `or press Space` / `tap to vault` sit, and the deck under a run: SOURCE leg)
+  vault: { desk: ['or press Enter'], phoneNot: ['or press Enter'], bothNot: ['tap = short hop'] },
 }
 const MUTE_ONLY = ['seedfall', 'lucernyx']
 // visible lines with an em dash that the signed doc does NOT cover (owed to @lark, never rewritten here): the panel's
@@ -143,6 +143,7 @@ ok(src('src/app/rekindle/components/WorldMap.tsx').includes("'· · ·'"), `sour
 const vp = src('src/app/vault/page.tsx'), vl = src('src/app/vault/lib/vault.ts')
 ok(vp.includes('`${AREAS[a].name} cleared`'), `source vault: "<area> cleared" title`)
 ok(vp.includes('the light does not stop. it passes on, still crossing, past where the Mug can follow.'), `source vault: finished line`)
+ok(vp.includes('hint="tap for a short hop · hold to float higher"'), `source vault: deck hint "tap for a short hop · hold to float higher"`)
 ok(vp.includes('hint={<DeskPhone desk="or press Space" phone="tap to vault" />}'), `source vault: ready hint DESK "or press Space" / PHONE "tap to vault"`)
 ok(vp.includes('vault the void&apos;s tears. land on the grey to unmake it and earn one more leap. you cannot hold the light still. carry it.'), `source vault: ready rules line`)
 for (const b of ['the light, new. leap the first tears', 'the grey rises. unmake it, chain it', 'grey that has taken root. that, you leap', 'faster, more broken. the Dying presses']) ok(vl.includes(`'${b}'`) && inDoc(b), `source vault blurb: "${b}"`)
