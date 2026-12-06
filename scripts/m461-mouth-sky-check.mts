@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { dismissStartCard } from './lib/start-card.mts'
 import { boreAt, makeRegion, TUNNEL_WALK, type RegionMeta } from '../src/app/shimmer/open/region'
-import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
+import { fitBoreMouths, SEAT_TOP } from '../src/app/shimmer/open/continent/passage-fit'
 import { cleanEdits } from '../src/app/shimmer/open/ather/wilds-edits'
 import { applyNyxLayer } from '../src/app/shimmer/world/nyx-builder'
 
@@ -55,7 +55,10 @@ try {
     const targets: V3[] = []
     for (let d = -4; d <= 32; d += 1.5) for (let o = -(wide + 10); o <= wide + 10; o += 1.5) {
       const x = m.x + m.ix * d + nx * o, z = m.z + m.iz * d + nz * o, y = R.heightAt(x, z)
-      if (Number.isFinite(y) && y - m.y >= 3) targets.push([x, y + 0.05, z])
+      // the mouth's TOP: 3 m over the floor up to 6 m over the portal's top edge (SEAT_TOP + 1), the portal's width + 4 m either side.
+      // (1206-164815 after-run: the only sky rays left were 18-47 m up the hill, 24-32 m in, the SAME points with and without the
+      // collar: the hill's own far ridge, not the mouth)
+      if (Number.isFinite(y) && y - m.y >= 3 && y - m.y <= SEAT_TOP + 7 && Math.abs(o) <= wide + 4) targets.push([x, y + 0.05, z])
     }
     // stand on the road 30 m out facing the mouth (the near chunks at full detail round it), then shoot + probe
     const [fx, , fz] = P(-30, 0, 0)
