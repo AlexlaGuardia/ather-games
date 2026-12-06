@@ -1,6 +1,6 @@
 // BETA M455 (Alex 12-05, "One row, lands at the gate"): the fold map's Stops list carries exactly ONE Brightstead row in every state,
 // and it travels to the right place: none before the map opens Brightstead (M403 order); the place row on the old Wilds (no gates);
-// the gate on Greg's road on the v2 Wilds; the tower door while spine act 5 is open. Renders the real FoldMap (server markup).
+// Brightstead's gate on the v2 Wilds (M399 s5: the city centre, act 5 too); the tower door in act 5 on the old Wilds only. Renders the real FoldMap (server markup).
 // Run: npx tsx src/app/shimmer/open/ather/brightstead-stop.test.ts
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -41,7 +41,8 @@ ok(brightsteadRow(false, GATES, false) === null && brightsteadRow(false, GATES, 
 const g = brightsteadRow(true, GATES, false)
 ok(!!g && g.name === 'Brightstead' && g.sub === 'the Wilds' && g.dest?.kind === 'gate' && g.dest.id === 'brightstead' && !g.tower, `gate open: travels to Brightstead's gate (${JSON.stringify(g)})`)
 const t = brightsteadRow(true, GATES, true)
-ok(!!t && t.name === 'Brightstead' && t.dest?.kind === 'brightstead' && t.tower, `act 5: the same row goes to the tower door (${JSON.stringify(t)})`)
+// M399 s5 (Alex 12-06): act 5 on the v2 Wilds lands at the same city-centre gate (was: the tower door); the act 5 hook stays on
+ok(!!t && t.name === 'Brightstead' && t.dest?.kind === 'gate' && t.dest.id === 'brightstead' && t.tower, `act 5 (v2): the same row goes to Brightstead's gate (${JSON.stringify(t)})`)
 const o = brightsteadRow(true, undefined, false)
 ok(!!o && o.dest === null && o.sub === 'the Spirit Meadows', `old Wilds, no gates: a plain place row (${JSON.stringify(o)})`)
 const o5 = brightsteadRow(true, undefined, true)
@@ -56,7 +57,7 @@ const states: [string, G, boolean, ReturnType<typeof unlockTo> | typeof ALL_OPEN
   ['old Wilds (no gates)', undefined, false, ALL_OPEN, 1, /<div data-map-place="brightstead"[^>]*border:1px dashed/],
   ['gate open (v2 Wilds)', GATES, false, ALL_OPEN, 1, /<div data-map-place="brightstead" style="display:contents"><button[^>]*data-gate-stop="brightstead" data-gate-open="1"/],
   ['gate open, just Brightstead unlocked (M403)', GATES, false, unlockTo('brightstead'), 1, /data-gate-stop="brightstead"/],
-  ['act 5 open (v2 Wilds)', GATES, true, ALL_OPEN, 1, /<div data-map-place="brightstead" data-brightstead-stop="" style="display:contents"><button/],
+  ['act 5 open (v2 Wilds)', GATES, true, ALL_OPEN, 1, /<div data-map-place="brightstead" data-brightstead-stop="" style="display:contents"><button[^>]*data-gate-stop="brightstead" data-gate-open="1"/],
   ['act 5 open (old Wilds)', undefined, true, ALL_OPEN, 1, /data-brightstead-stop=""/],
 ]
 for (const [name, gates, act5, unlock, want, shape] of states) {
@@ -66,10 +67,10 @@ for (const [name, gates, act5, unlock, want, shape] of states) {
   ok(places(html) === want, `${name}: ${want} data-map-place="brightstead" (got ${places(html)})`)
   if (want) ok(rows[0] === 'Brightstead', `${name}: the row reads 'Brightstead' (${rows[0]})`)
   if (shape) ok(shape.test(html), `${name}: the row's shape ${shape}`)
-  // the tower hook only in act 5; the gate hook only while it goes to the gate
+  // the act 5 hook only in act 5; the gate hook whenever the row goes to the gate (M399 s5: act 5 too)
   const tower = /data-brightstead-stop/.test(html), gateHook = /data-gate-stop="brightstead"/.test(html)
   ok(tower === (want === 1 && act5), `${name}: data-brightstead-stop ${tower ? 'on' : 'off'}`)
-  ok(gateHook === (want === 1 && !act5 && !!gates), `${name}: data-gate-stop="brightstead" ${gateHook ? 'on' : 'off'}`)
+  ok(gateHook === (want === 1 && !!gates), `${name}: data-gate-stop="brightstead" ${gateHook ? 'on' : 'off'}`)   // M399 s5: act 5 too
 }
 // the other gates stay their own rows (Fernwick a stop, Ashby greyed) and no "Brightstead gate" row is left on the list
 const html = render(GATES, false)

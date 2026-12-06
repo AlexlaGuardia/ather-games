@@ -327,7 +327,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
               <div data-map-place="glade" style={{ display: 'contents' }}>{quest?.some(q => q.zone === 'glade')
                 ? <div data-quest-stop style={{ borderRadius: 6, boxShadow: '0 0 0 2px #ff9a4a' }}>{stop('Moonwell Glade', "Gregory's garden", { kind: 'glade' }, '#ff9a4a')}</div>
                 : stop('Moonwell Glade', "Gregory's garden", { kind: 'glade' }, '#9fd27a')}</div>
-              {/* BETA M455 (Alex 12-05): ONE Brightstead row: to the gate on Greg's road; while spine act 5 is open, to the tower door */}
+              {/* BETA M455 (Alex 12-05): ONE Brightstead row: to Brightstead's gate (M399 s5: the city centre, act 5 too); old Wilds act 5: the tower door */}
               {(() => { const b = brightsteadRow(unlock.places.has('brightstead'), gates, brightsteadGo); if (!b) return null
                 const row = !b.dest ? place('brightstead', b.name, b.sub)
                   : <div data-map-place="brightstead" data-brightstead-stop={b.tower ? '' : undefined} style={{ display: 'contents' }}>{b.dest.kind === 'gate'

@@ -1,12 +1,12 @@
 // ── SETTLEMENT GATES (BETA M399 s2, Alex 12-03) ─────────────────────────────────────────────────────────────────────────────
 // "Greg's portal no longer goes to his first waypoint: it links to the GATE OF BRIGHTSTEAD. EVERY settlement gets a GATE that
 // OPENS ONCE CLEARED (the settlement's travel point)."
-//   · Brightstead's gate is where Greg's road comes in: the fold map's old "Gregory's waymark" stop now sets the keeper down there.
-//     It is always open (Greg sends the keeper there).
+//   · Brightstead's gate: the fold map's old "Gregory's waymark" stop now sets the keeper down there. It is always open (Greg sends
+//     the keeper there). M399 s5 (Alex 12-06): it stands in the CITY CENTRE, on the plaza (BRIGHTSTEAD_GATE_AT), for the spine too.
 //   · M438 s1 (Alex 12-05: "this is Brightstead"): Brightstead MOVED INTO HIS PAINTED CITY (World Builder Paths paint, ather2
 //     v0002 gpaint). Its middle = the plaza (the big square where the painted city's two diagonal avenues cross), its footprint =
-//     the smallest ring round every painted lot, and its gate = where Greg's road (which his paint traces) leaves that ring, on the
-//     way to the network's old crossroads (450, -950: the road hub the network bake still calls 'brightstead', kept as a hub).
+//     the smallest ring round every painted lot, and its gate (until M399 s5) = where Greg's road (which his paint traces) leaves
+//     that ring, on the way to the network's old crossroads (450, -950: the road hub the network bake still calls 'brightstead').
 //   · Each season settlement of the v2 Wilds (network-s1.json, ids s1-N) has a gate on the first road out of it. It is SHUT until
 //     the settlement is CLEARED. Shut = no travel, the map shows it greyed. Open = a stop on the fold map.
 //   · s3 (Alex 12-05, Magii d722cca): CLEARED = the settlement's HOLLOWS are cleared (it replaced s2's "infection saved": most
@@ -27,6 +27,10 @@ export const BRIGHTSTEAD_RING = { x: -655, z: -150, r: 1100 }
 /** the network's old 'brightstead' road hub (the five baked roads meet there; Alex's paint runs from it into the city) */
 export const BRIGHTSTEAD_CROSS = { x: 450, z: -950 }
 export const BRIGHTSTEAD_GATE_ID = 'brightstead'
+/** M399 s5 (Alex 12-06: Brightstead's gate goes to the CITY CENTRE): GATE_R out from the plaza middle toward the tower's square, on
+ *  the plaza's painted square (painted 75 m round the middle). Not ON the middle: a Wilds node (first-wilds:0,2) stands 26 m from it
+ *  (= nodes.ts WAKE_R), so a keeper set down there would wake its champion; this spot is 64 m from it (settlement-gates.test). */
+export const BRIGHTSTEAD_GATE_AT = { x: -434, z: -54 }
 /** M438 s1: the act 5 tower stands centred on the painted city's BIGGEST square (north of the plaza, on the north-west diagonal).
  *  Not on the plaza: a Wilds node sits 26 m from the plaza (= nodes.ts WAKE_R), so a keeper on the roof would wake that node's
  *  champion and the roof's own boss could never rise (solo: one champion at a time). This square is 99 m from any node. */
@@ -76,13 +80,14 @@ export function withCleared(net: Network, prev: readonly string[], zoneAt: (x: n
   return add.length ? [...prev, ...add].sort() : prev
 }
 
-/** Brightstead's gate (M438 s1): on Greg's road, walking out from Greg (inside the painted city) toward the old crossroads, where it
- *  leaves the city's ring. Always open. null = the network has no Greg-to-'brightstead' road. */
+/** Brightstead's gate. M438 s1 had it on Greg's road where the road leaves the city's ring (305, -686); M399 s5 (Alex 12-06, "use the
+ *  gate at the center of the city for the spine") moved it to the CITY CENTRE: on the plaza, at BRIGHTSTEAD_GATE_AT. Its "way out"
+ *  points to the plaza middle: travel sets the keeper down on the plaza, facing the gate (and the tower's square beyond it). Always
+ *  open. null = the network does not reach Brightstead (no Greg-to-'brightstead' road: the old Wilds). */
 export function brightsteadGate(net: Network): Gate | null {
-  const p = net.paths.find(q => (q.a === 'greg' && q.b === 'brightstead') || (q.a === 'brightstead' && q.b === 'greg')); if (!p) return null
-  const pts = p.a === 'greg' ? p.pts as unknown as Pt[] : [...(p.pts as unknown as Pt[])].reverse()
-  const a = along(pts, BRIGHTSTEAD_RING.x, BRIGHTSTEAD_RING.z, BRIGHTSTEAD_RING.r)
-  return a && { id: BRIGHTSTEAD_GATE_ID, ...a, open: true, city: true }
+  if (!net.paths.some(q => (q.a === 'greg' && q.b === 'brightstead') || (q.a === 'brightstead' && q.b === 'greg'))) return null
+  const { x, z } = BRIGHTSTEAD_GATE_AT, l = Math.hypot(BRIGHTSTEAD_AT.x - x, BRIGHTSTEAD_AT.z - z) || 1
+  return { id: BRIGHTSTEAD_GATE_ID, x, z, ox: (BRIGHTSTEAD_AT.x - x) / l, oz: (BRIGHTSTEAD_AT.z - z) / l, open: true, city: true }
 }
 
 /** a season settlement's gate (generated ids only: never Greg's stone, the Glade, a camp) */

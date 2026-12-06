@@ -2,7 +2,7 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import type { Network } from './network'
-import { allGates, brightsteadGate, gateArrival, isCleared, withCleared, champTowerSite, BRIGHTSTEAD_AT, BRIGHTSTEAD_TOWER_AT, BRIGHTSTEAD_RING, BRIGHTSTEAD_CROSS, CHAMP_TOWER_SIZE, GATE_R, GATE_OUT } from './settlement-gates'
+import { allGates, brightsteadGate, gateArrival, isCleared, withCleared, champTowerSite, BRIGHTSTEAD_AT, BRIGHTSTEAD_GATE_AT, BRIGHTSTEAD_TOWER_AT, BRIGHTSTEAD_RING, BRIGHTSTEAD_CROSS, CHAMP_TOWER_SIZE, GATE_R, GATE_OUT } from './settlement-gates'
 import { GP_CELL, pathOf } from './ground-paint'
 import { WAKE_R } from './nodes'
 import { parseCleared } from './settlement-gates-save'
@@ -13,24 +13,38 @@ const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
 const near = (a: number, b: number, e = 0.01) => Math.abs(a - b) < e
 const net = JSON.parse(readFileSync(join(process.cwd(), 'public/open/ather2/network-s1.json'), 'utf8')) as Network
 
-// 1. Brightstead's gate (M438 s1): on Greg's road where it leaves the painted city's ring, toward the old crossroads, always open
+// 1. Brightstead's gate. M438 s1 put it on Greg's road where the road leaves the city's ring (305, -686); M399 s5 (Alex 12-06: "use the
+// gate at the center of the city for the spine") moved it to the CITY CENTRE: on the plaza, GATE_R from its middle toward the tower's
+// square, its way out = the plaza middle (travel sets the keeper down on the plaza, facing the gate). Always open.
 const b = brightsteadGate(net)!
 const R = BRIGHTSTEAD_RING, dRing = (x: number, z: number) => Math.hypot(x - R.x, z - R.z)
 ok(!!b, 'Brightstead has a gate')
-ok(b && near(dRing(b.x, b.z), R.r, 0.5), `Brightstead's gate on its ring's edge (${R.r} m; got ${b && dRing(b.x, b.z)})`)
-const greg = net.paths.find(p => p.a === 'greg' && p.b === 'brightstead')!
+ok(b && b.x === BRIGHTSTEAD_GATE_AT.x && b.z === BRIGHTSTEAD_GATE_AT.z, `M399 s5: Brightstead's gate stands at BRIGHTSTEAD_GATE_AT (got ${b && [b.x, b.z]})`)
+const dPlaza = b ? Math.hypot(b.x - BRIGHTSTEAD_AT.x, b.z - BRIGHTSTEAD_AT.z) : NaN
+ok(Math.abs(dPlaza - GATE_R) < 1, `M399 s5: the gate is GATE_R (${GATE_R} m) from the plaza middle (${dPlaza.toFixed(1)} m)`)
+{ const tw = Math.hypot(BRIGHTSTEAD_TOWER_AT.x - BRIGHTSTEAD_AT.x, BRIGHTSTEAD_TOWER_AT.z - BRIGHTSTEAD_AT.z)
+  const cos = b ? ((b.x - BRIGHTSTEAD_AT.x) * (BRIGHTSTEAD_TOWER_AT.x - BRIGHTSTEAD_AT.x) + (b.z - BRIGHTSTEAD_AT.z) * (BRIGHTSTEAD_TOWER_AT.z - BRIGHTSTEAD_AT.z)) / (dPlaza * tw) : -1
+  ok(cos > 0.99, `M399 s5: the gate stands on the tower's side of the plaza (cos ${cos.toFixed(3)})`) }
+ok(dRing(b.x, b.z) < R.r - 500, 'M399 s5: the gate is deep inside the city (not on its ring)')
 const onRoad = (x: number, z: number, pts: readonly (readonly (number | undefined)[])[]) => pts.some((p, k) => {
   if (!k) return false
   const [ax, az] = pts[k - 1] as number[], [bx, bz] = p as number[], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz
   const t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0
   return Math.hypot(ax + dx * t - x, az + dz * t - z) < 0.5
 })
-ok(b && onRoad(b.x, b.z, greg.pts), "Brightstead's gate stands on Greg's road")
+const old = { x: 305, z: -686 }
+ok(Math.hypot(b.x - old.x, b.z - old.z) > 700, "M399 s5: no longer at the old road-end spot (305, -686)")
 ok(b && b.open && !!b.city, "Brightstead's gate is open with no record at all")
 ok(dRing(-300, 300) < R.r && dRing(BRIGHTSTEAD_CROSS.x, BRIGHTSTEAD_CROSS.z) > R.r, "Greg's stone is inside the city's ring, the old crossroads outside")
-// its way out points away from the city, toward the old crossroads
-ok(b && (b.ox * (BRIGHTSTEAD_CROSS.x - b.x) + b.oz * (BRIGHTSTEAD_CROSS.z - b.z)) > 0, "Brightstead's way out faces the old crossroads")
-ok(b && (b.ox * (BRIGHTSTEAD_AT.x - b.x) + b.oz * (BRIGHTSTEAD_AT.z - b.z)) < 0, "and away from the plaza")
+// its way out points at the plaza middle: the keeper is set down on the plaza, facing the gate
+ok(b && near(Math.hypot(b.ox, b.oz), 1, 1e-9) && (b.ox * (BRIGHTSTEAD_AT.x - b.x) + b.oz * (BRIGHTSTEAD_AT.z - b.z)) > dPlaza - 0.01, "M399 s5: Brightstead's way out faces the plaza middle")
+{ const ar = gateArrival(b)!, dA = Math.hypot(ar.x - BRIGHTSTEAD_AT.x, ar.z - BRIGHTSTEAD_AT.z)
+  ok(near(dA, GATE_R - GATE_OUT, 0.5), `M399 s5: the landing is on the plaza, ${GATE_R - GATE_OUT} m from its middle (${dA.toFixed(1)})`)
+  // no Wilds node wakes at the gate or the landing (a champion rising on the keeper's arrival; the plaza middle is 26 m from one)
+  const T = JSON.parse(readFileSync(join(process.cwd(), 'public/open/ather2/tiles.json'), 'utf8')) as { tiles: { tx: number; ty: number; nodes: { id: string; x: number; z: number }[] }[] }
+  let nn = Infinity, nid = ''
+  for (const t of T.tiles) for (const n of t.nodes) for (const q of [b, ar]) { const d = Math.hypot(n.x + t.tx * 1000 - q.x, n.z + t.ty * 1000 - q.z); if (d < nn) { nn = d; nid = n.id } }
+  ok(nn > WAKE_R + 20, `M399 s5: no Wilds node near the gate or its landing (nearest ${nid} ${nn.toFixed(0)} m; need > ${WAKE_R + 20})`) }
 
 // 1b. M438 s1: Alex's paint (the LIVE ather2 layer's gpaint, Paths layer; painted in v0002) IS Brightstead: the plaza, the tower's square, the gate and the ring
 const gp = (JSON.parse(readFileSync(join(process.cwd(), 'src/app/shimmer/world/ather2-edits.json'), 'utf8')) as { gpaint: Record<string, number> }).gpaint
@@ -53,7 +67,10 @@ ok(dRing(BRIGHTSTEAD_TOWER_AT.x, BRIGHTSTEAD_TOWER_AT.z) < R.r - 200, 'the tower
   let nn = Infinity, nid = ''
   for (const t of T.tiles) for (const n of t.nodes) { const d = Math.hypot(n.x + t.tx * 1000 - BRIGHTSTEAD_TOWER_AT.x, n.z + t.ty * 1000 - BRIGHTSTEAD_TOWER_AT.z); if (d < nn) { nn = d; nid = n.id } }
   ok(nn > half + WAKE_R + 10, `no Wilds node near the tower (nearest ${nid} ${nn.toFixed(0)} m; need > ${(half + WAKE_R + 10).toFixed(0)})`) }
-ok(b && painted(b.x, b.z), "the gate stands on Alex's painted road")
+ok(b && painted(b.x, b.z), "the gate stands on Alex's paint")
+{ let q = 0, qN = 0   // M399 s5: on the plaza's painted square, not a lot edge: all of 15 m round the gate painted
+  for (let dz = -15; dz <= 15; dz += 3) for (let dx = -15; dx <= 15; dx += 3) if (Math.hypot(dx, dz) <= 15) { qN++; if (painted(b.x + dx, b.z + dz)) q++ }
+  ok(q === qN, `M399 s5: all of 15 m round the gate painted (${q}/${qN})`) }
 // no network road runs through the tower's footprint (the walk check's own rule)
 let thru = 0
 for (const q of net.paths) for (let k = 1; k < q.pts.length; k++) for (let t = 0; t <= 1; t += 0.05) {
@@ -128,7 +145,8 @@ ok(!!ar && near(Math.hypot(ar.x - g3.x, ar.z - g3.z), GATE_OUT), `arrives ${GATE
 ok(!!ar && Math.hypot(ar.x - s3.x, ar.z - s3.z) > GATE_R, 'arrives OUTSIDE the gate (farther from the middle)')
 ok(!!ar && near(ar.yaw, Math.atan2(ar.x - g3.x, ar.z - g3.z)), 'faces the gate')
 const ab = gateArrival(b)!
-ok(!!ab && dRing(ab.x, ab.z) > R.r && near(Math.hypot(ab.x - b.x, ab.z - b.z), GATE_OUT), "Greg's portal sets down just outside Brightstead's gate")
+// M399 s5: the city-centre gate sets the keeper down on the PLAZA side (was: outside the city's ring), facing the gate
+ok(!!ab && Math.hypot(ab.x - BRIGHTSTEAD_AT.x, ab.z - BRIGHTSTEAD_AT.z) < GATE_R && near(Math.hypot(ab.x - b.x, ab.z - b.z), GATE_OUT) && near(ab.yaw, Math.atan2(ab.x - b.x, ab.z - b.z)), "Greg's portal sets down just inside Brightstead's gate, on the plaza, facing it")
 
 console.log(`settlement-gates: ${pass} pass, ${fails.length} fail`)
 if (fails.length) { for (const f of fails) console.log('  FAIL ' + f); process.exit(1) }

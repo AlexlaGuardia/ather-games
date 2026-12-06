@@ -18,7 +18,8 @@ ok(marks.length === N + 1, `one mark per settlement + Brightstead (${marks.lengt
 ok(marks[0].id === 'brightstead' && marks[0].name === 'Brightstead' && marks[0].x === BRIGHTSTEAD_RING.x && marks[0].z === BRIGHTSTEAD_RING.z, 'Brightstead first, at its painted city ring, by its own name')
 ok(marks[0].r === BRIGHTSTEAD_RING.r, 'Brightstead ring = the painted city ring (M438 s1)')
 ok(Math.hypot(BRIGHTSTEAD_AT.x - marks[0].x, BRIGHTSTEAD_AT.z - marks[0].z) < marks[0].r / 2, 'the plaza stands well inside the ring')
-ok(Math.abs(Math.hypot(marks[0].gate!.x - marks[0].x, marks[0].gate!.z - marks[0].z) - marks[0].r) < 0.5, 'Brightstead gate on its ring edge')
+// M399 s5 (Alex 12-06): Brightstead's gate moved from its ring edge (Greg's road) to the CITY CENTRE: its pin stands on the plaza
+ok(Math.hypot(marks[0].gate!.x - BRIGHTSTEAD_AT.x, marks[0].gate!.z - BRIGHTSTEAD_AT.z) <= GATE_R + 0.5, 'Brightstead gate pin on the plaza (M399 s5)')
 for (const s of net.settlements) {
   const m = marks.find(q => q.id === s.id)
   ok(!!m && m.name === s.name && m.x === s.x && m.z === s.z && m.r === SETTLEMENT_R, `${s.id}: name + middle are the network's own, ring = SETTLEMENT_R`)

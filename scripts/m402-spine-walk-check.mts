@@ -39,7 +39,7 @@ import { spineQuest } from '../src/app/shimmer/open/shared/spine'
 import { champTowerSeed } from '../src/app/shimmer/open/ather/spine-champion'
 import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, SPLIT_MAIN, SPLIT_ASK, T14, T14_SCENE, STAY, STAY_YES, STAY_NO, HUB_OPEN, GATE_PROMPT } from '../src/app/shimmer/open/shared/spine-gate-lines'
 import { FOLD_LINES, FOLD_SCRIPT, CLOSE_SCRIPT } from '../src/app/shimmer/open/shared/spine-fold-lines'
-import { BRIGHTSTEAD_TOWER_AT } from '../src/app/shimmer/open/ather/settlement-gates'
+import { BRIGHTSTEAD_AT, BRIGHTSTEAD_TOWER_AT, GATE_R, gateArrival } from '../src/app/shimmer/open/ather/settlement-gates'
 import { CHAMP_LINES, BACK_SCRIPT, ASK_SCENE, ASK_SCRIPT, CHOICE_GO, CHOICE_WAIT, MAP_BRIGHTSTEAD, QUEST_FIND, QUEST_CLIMB, QUEST_DEFEAT, ZONE_CLEARED } from '../src/app/shimmer/open/shared/spine-champion-lines'
 import { WEND_LINES, GREET_SCRIPT, MAP_LINGSTON, ATC_QUEST } from '../src/app/shimmer/open/shared/spine-atc-lines'
 import { TEACH_PADS, PAD_LINES } from '../src/app/shimmer/open/ather/glade-teach-pads'
@@ -440,9 +440,22 @@ try {
   ok((await text()).includes(QUEST_FIND) || (await T()) === 'champion', `act 5 quest: "${QUEST_FIND}" (as s5: or the target, the Glade has no champion spot; ${await T()})`)
   await A('open', 'gate'); await sleep(2500)
   ok(await p.evaluate(() => !!document.querySelector('[data-brightstead-stop] button')), 'the fold map: a Brightstead stop')
-  await watchText()   // v2: the stop sets the keeper down within the door's reach, so 'found' + its caption can come at the landing
+  // M399 s5 (Alex 12-06: "use the gate at the center of the city for the spine"): act 5's ONE Brightstead row now goes to Brightstead's
+  // gate on the PLAZA (was: the tower door); the act 5 marker ('champion' = the tower door) leads on from there
+  ok(await p.evaluate(() => document.querySelector('[data-brightstead-stop] button')?.getAttribute('data-gate-stop') === 'brightstead'), "M399 s5: act 5's Brightstead stop travels to Brightstead's gate")
+  await sleep(600); await shot('m399s5-b-fold-map-stop.png')
+  await watchText()
   await p.evaluate(() => (document.querySelector('[data-brightstead-stop] button') as HTMLButtonElement | null)?.click())
   ok(await poll(async () => (await A('zone')) === 'wilds', 120000), `the Brightstead stop: into the Wilds (zone ${await A('zone')})`)
+  { const BG = (((await A('gates')) as any[]) ?? []).find(g => g.id === 'brightstead'), want = BG && gateArrival(BG)
+    const PL = BRIGHTSTEAD_AT, dG = BG ? Math.hypot(BG.x - PL.x, BG.z - PL.z) : NaN
+    ok(!!BG && dG <= GATE_R + 1, `M399 s5: Brightstead's gate stands on the plaza (${BG && [BG.x, BG.z].map((v: number) => v.toFixed(0))}: ${dG.toFixed(0)} m from the plaza middle ${PL.x}, ${PL.z})`)
+    let st: any = null
+    const landed = await poll(async () => { st = await A('state'); const x = st?.x ?? st?.px, z = st?.z ?? st?.pz; return !!want && Math.hypot(x - want.x, z - want.z) < 3 }, 60000)
+    ok(landed, `M399 s5: act 5's stop set the keeper down at the plaza gate (at ${JSON.stringify([st?.x ?? st?.px, st?.z ?? st?.pz])} want ${want && [want.x.toFixed(1), want.z.toFixed(1)]})`)
+    const sp = await poll(async () => !!(await p.evaluate(() => (window as any).__spine.spot('champion'))), 30000) && await p.evaluate(() => (window as any).__spine.spot('champion'))
+    ok(!!sp && (await T()) === 'champion' && Math.hypot(sp.x - BRIGHTSTEAD_TOWER_AT.x, sp.z - BRIGHTSTEAD_TOWER_AT.z) < 60, `M399 s5: from the gate the act 5 marker leads to the tower door (target ${await T()}, spot ${JSON.stringify(sp)})`)
+    await sleep(3000); await dismissStartCard(p).catch(() => false); await shot('m399s5-a-plaza-gate.png') }
   ok(await poll(() => p.evaluate(() => !!(window as any).__tower), 60000), "Brightstead's tower stands")
   const TW = await p.evaluate(() => { const t = (window as any).__tower; return { seed: t.seed, route: t.route, roofY: t.roofY, floors: t.floors, x0: t.x0, z0: t.z0, w: t.w, d: t.d } }) as any
   // M396 s4 -> M438 s1: the tower stands IN Brightstead, on its painted square (BRIGHTSTEAD_TOWER_AT), and no street runs through it
@@ -460,7 +473,7 @@ try {
   ok(TW.seed === champTowerSeed(who), `the keeper's own tower seed (${TW.seed}, ${TW.floors} floors)`)
   await sleep(4000); await dismissStartCard(p).catch(() => false)
   if (!(await S())?.found) await handoff('act 5 (Brightstead: the tower door)', 5, 'champion', true, ['brightstead'], false)
-  // TELEPORT (as s5's check): the landing at route[0] is >8 m from the door, so stand at the doorway; then up to the roof
+  // TELEPORT (as s5's check): the landing is the plaza gate (M399 s5), ~400 m from the door, so stand at the doorway; then up to the roof
   if (!(await poll(async () => (await S())?.found === true, 12000))) { const d = TW.route[1]; await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), d.x, d.z - 3, d.y + 0.3) }
   ok(await poll(async () => (await S())?.found === true, 30000), 'at the door: tower found')
   ok(await poll(() => drawn(QUEST_CLIMB), 4000), `quest "${QUEST_CLIMB}" (drawn when found; a caption, 8 s)`)
