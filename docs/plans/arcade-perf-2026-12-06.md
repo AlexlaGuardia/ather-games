@@ -143,3 +143,22 @@ desk = m476 page (desktop block injected). Ward is 480x600, the other three 400x
   30.0 RED** at 800x1200; 1280x800 (600x900) 59.9/59.9 ok; Seedfall 59.9 everywhere. The 30 fps red is NOT fixed for a
   1920 mouse desktop: the software-raster glows don't scale to 4x the pixels. The glow-sprite bake in "Still open" is the fix.
 - Future perf sweeps: always pass `--desk` (the real desktop layout); without it every portrait cabinet is the column one.
+
+## M483 glow sprites (world-M483, 12-06 ~06:10 ET) — builds W8zFlHEccw4Y218dJE7xe @2bbafa99, SSraT6K1vD6vATZXX1t6O @927f8fe3
+- lib/glow.ts: every shadowBlur glow is a cached shadow-only sprite (sliced for lines/rects), and the static layer (backdrop,
+  washes, horizon, dividers) is one blit. No shadowBlur in the frame loop. `?glow=legacy` = old path, `?gpu2d=1` = GPU canvas.
+- Look: scripts/m483-glow-look.mts (prod, same seeded world, legacy vs sprites): mean abs RGB diff 0.18-0.37 / 255, max 21,
+  0 px off by >24, no-glow control 0.8-1.5. Shots docs/looks/m483-2026-12-06/. m463 door asserts RESULT PASS.
+- Perf --desk, EliteDesk UHD 630 D3D12, rAF median / long>50ms (title · play):
+
+| canvas | before (268f5c68) | M483 soft (default) | M483 ?gpu2d=1 |
+|---|---|---|---|
+| 1920 dsf1 800x1200 | 29.9/28 · 30.0/4 | 30.0/6 · 30.0/0 | 59.9/1 · 30.0/19 |
+| 1280 dsf1 600x900 | 59.9/2 · 59.9/0 | 59.9/1 · 59.9/0 | 59.9/0 · 59.9/6 |
+| 1920 dsf2 1200x1800 | 15.0/99 · 15.0/102 | 20.0/42 · 20.0/26 | 29.9/18 · 29.9/32 |
+| 1280 dsf2 1000x1500 | 20.0/38 · 20.0/22 | 29.9/24 · 30.0/7 | 30.0/6 · 29.9/13 |
+
+- Kept willReadFrequently (soft): never worse than before, 0 long frames in play; GPU wins only the 1920 title and spikes in play.
+- STILL RED at 1920 desk: hiding the canvases (`--css 'canvas{visibility:hidden}'`) gives 59.9/59.9, so the wall is still the
+  800x1200 canvas itself — software raster + its per-frame upload (soft), or something in PLAY on the GPU canvas (title is 60).
+  Next lever: draw at a capped backing size (canvasDpr cap so 1920@1 stays 600x900, CSS-scaled) or find the GPU play cost.
