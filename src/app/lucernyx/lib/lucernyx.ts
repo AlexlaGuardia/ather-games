@@ -233,3 +233,17 @@ export function aiMove(b: Board, rng: Rng = mulberry32(1)): Move | null {
   }
   return best
 }
+
+// ── wins persistence (the title screen's "best": boards won against the Dying) ──
+export const WINS_KEY = 'lucernyx.wins'
+type Store = Pick<Storage, 'getItem' | 'setItem'>
+const store = (): Store | null => { try { return typeof localStorage !== 'undefined' ? localStorage : null } catch { return null } }
+export function loadWins(s: Store | null = store()): number {
+  try { return Math.max(0, parseInt(s?.getItem(WINS_KEY) || '0', 10) || 0) } catch { return 0 }
+}
+/** Count one finished board: a light win adds one, anything else leaves the tally. Returns the tally. */
+export function recordResult(winner: Owner | null, s: Store | null = store()): number {
+  const n = loadWins(s) + (winner === 'light' ? 1 : 0)
+  if (winner === 'light') { try { s?.setItem(WINS_KEY, String(n)) } catch { /* ignore */ } }
+  return n
+}

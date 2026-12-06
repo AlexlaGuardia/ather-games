@@ -2,6 +2,7 @@
 import {
   makeBoard, legalMoves, apply, aiMove, countPieces, idx, rowOf, other,
   COLS, ROWS, PIECE_RANKS, TORCHES_TO_WIN, PULSE_CAP, type Board, type Owner,
+  loadWins, recordResult, WINS_KEY,
 } from './lucernyx'
 import { mulberry32 } from '@/lib/arcade/rng'
 
@@ -229,6 +230,19 @@ const put = (b: Board, r: number, c: number, o: Owner | null) => { b.cells[idx(r
   const torch = legalMoves(b, 'light').find((m) => m.torch && m.from === idx(1, 2))!
   const after = apply(b, torch)
   ok('grey on the torch rank is spared by the flare', after.cells[idx(0, 5)] === 'grey')
+}
+
+// wins tally (title screen best)
+{
+  const mem = new Map<string, string>()
+  const st = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v) } }
+  ok('wins start at 0', loadWins(st) === 0)
+  ok('a light win counts', recordResult('light', st) === 1 && loadWins(st) === 1)
+  ok('a grey win leaves the tally', recordResult('grey', st) === 1 && loadWins(st) === 1)
+  ok('a draw leaves the tally', recordResult(null, st) === 1)
+  ok('a second light win counts', recordResult('light', st) === 2 && mem.get(WINS_KEY) === '2')
+  mem.set(WINS_KEY, 'junk')
+  ok('a junk value reads 0', loadWins(st) === 0)
 }
 
 console.log(`\nLUCERNYX sim: ${pass} passed, ${fail} failed`)

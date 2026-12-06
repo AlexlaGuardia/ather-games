@@ -7,6 +7,9 @@
 // and across the lineup: the applied accents are not all one colour (>= 6 distinct).
 //   npx tsx scripts/m462-cabinet-check.mts [--url https://ather.games] [--out docs/looks/m462-2026-12-06]
 //     [--save-baseline f.json | --baseline f.json] [--shots]
+// M477: the 390 leg reads the READY view. Rekindle (M464) and Vault (M470) now open on a title card, so their 390
+//   ready numbers moved without the live playfield moving (proof: scripts/m477-play390-probe.mts). Current baseline:
+//   docs/looks/m477-2026-12-06/m462-base.json (its _note says what changed and why).
 import puppeteer from 'puppeteer-core'
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'fs'
 import sharp from 'sharp'
@@ -18,9 +21,11 @@ const saveBase = flag('--save-baseline', ''), baseFile = flag('--baseline', ''),
 mkdirSync(out, { recursive: true })
 const base: Record<string, number | string> = baseFile && existsSync(baseFile) ? JSON.parse(readFileSync(baseFile, 'utf8')) : {}
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-// the games housed in the shared ArcadeCabinet (Mana'nana + Gravitar are not; Nolmir is not arcade)
-const CAB = ['rekindle', 'ward', 'updraft', 'seedfall', 'voranyx', 'driftling', 'squall', 'dewdrop', 'vault', 'atherdash', 'lucernyx']
-const games = CAB.map(id => GAMES.find(g => g.id === id)!).filter(g => g && (g.tier !== 'back-room' || KEY))
+// the games housed in the shared ArcadeCabinet (Mana'nana is not; Nolmir is not arcade). M479: Gravitar joined (back-room,
+// so it is measured only with OWNER_KEY). --only id1,id2 limits the run (the lineup-distinct assert then needs the full set).
+const CAB = ['rekindle', 'ward', 'updraft', 'seedfall', 'voranyx', 'driftling', 'squall', 'dewdrop', 'vault', 'atherdash', 'lucernyx', 'gravitar']
+const only = flag('--only', '').split(',').filter(Boolean)
+const games = CAB.filter(id => !only.length || only.includes(id)).map(id => GAMES.find(g => g.id === id)!).filter(g => g && (g.tier !== 'back-room' || KEY))
 // M468: plan item 5 landed (Ward + Voranyx fit 1280x800), so the KNOWN_OVER exemption is gone: every cabinet asserts fit.
 // M473: copy the cabinet's REAL desktop media block (ArcadeCabinet's <style>, `@media (hover: hover) and (pointer: fine)...`)
 // and apply it unconditionally, instead of a hand-kept mirror of its values (headless answers hover:none, so the
@@ -78,6 +83,7 @@ for (const [w, h] of SIZES) {
     if (w === 390) {
       // M473: the phone cabinet must not move at all: same play area, same housing box, to the px.
       if (b0 !== undefined) ok(r.area === b0, `${tag} play area ${r.area} == baseline ${b0} (390 unchanged)`)
+      else console.log(`info ${tag} play area ${r.area} (${pct}% of viewport, no baseline)`)
       const hb = base[`${tag}:housing`]
       if (hb !== undefined) ok(r.housingPx === hb, `${tag} housing ${r.housingPx} == baseline ${hb} (390 unchanged)`)
     } else if (b0 !== undefined) ok(r.area >= (b0 as number) * 0.99, `${tag} play area ${r.area} (${pct}% of viewport) >= baseline ${b0} (${(100 * (b0 as number) / (w * h)).toFixed(1)}%), x${(r.area / Math.max(1, b0 as number)).toFixed(2)}`)
@@ -102,7 +108,7 @@ for (const [w, h] of SIZES) {
   }
 }
 const distinct = new Set(applied.filter(Boolean)).size
-ok(distinct >= 6, `lineup: ${distinct} distinct applied accents across ${applied.length} cabinets (>= 6)`)
+if (!only.length) ok(distinct >= 6, `lineup: ${distinct} distinct applied accents across ${applied.length} cabinets (>= 6)`)
 // the catalog cards wear their accents (glyph colour)
 {
   const ctx = await br.createBrowserContext(); const p = await ctx.newPage(); await p.setViewport({ width: 1280, height: 800 })

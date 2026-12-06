@@ -9,12 +9,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ArcadeCabinet from '../_components/ArcadeCabinet'
+import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { mulberry32 } from '@/lib/arcade/rng'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
 import { screenMaxW, cabinetMaxW } from '@/lib/arcade/fit'
 import {
   makeBoard, legalMoves, apply, aiMove, countPieces,
   COLS, ROWS, TORCHES_TO_WIN, idx, rowOf, colOf, homeRank, isDark,
+  loadWins, recordResult,
   type Board, type Move, type Owner,
 } from './lib/lucernyx'
 import { sfx } from './lib/sfx'
@@ -56,6 +58,10 @@ export default function LucernyxPage() {
   const [animActive, setAnimActive] = useState(false)
   const [muted, setMuted] = useState(false)
   const [flash, setFlash] = useState<Owner | null>(null)
+  // M477: the shared cabinet ready screen (card art, title, one line, START + Enter, best = boards won)
+  const [titled, setTitled] = useState(true)
+  const [wins, setWins] = useState(0)
+  useEffect(() => { setWins(loadWins()) }, [])
 
   const animRef = useRef<Anim | null>(null)
   const pulseRef = useRef<{ sqs: number[]; t0: number; owner: Owner } | null>(null) // Rekindle Pulse flare FX
@@ -101,6 +107,7 @@ export default function LucernyxPage() {
     if (m.torch) { setFlash(pre.turn); after(700, () => setFlash(null)) }
     setBoard(next)
     if (next.over) {
+      setWins(recordResult(next.winner))
       after(140, () => sfx.play(next.winner === 'grey' ? 'lose' : 'win'))
     } else if (next.turn === 'grey') {
       after(340, () => {
@@ -170,6 +177,8 @@ export default function LucernyxPage() {
   const lp = countPieces(board, 'light'), gp = countPieces(board, 'grey')
   const turnLabel = board.over ? 'the board sleeps' : animActive ? '…' : board.turn === 'light' ? 'your move' : 'the Dying stirs'
   const toggleMute = () => { sfx.ensure(); const m = !sfx.isMuted(); sfx.setMuted(m); setMuted(m) }
+  const begin = useCallback(() => { sfx.ensure(); setTitled(false) }, [])
+  useStartKey(begin, titled) // Enter / Space on the title
 
   return (
     <ArcadeCabinet gameId="lucernyx" wall={1} maxWidth={cabinetMaxW(440, 440 * ROWS / COLS)}>
@@ -194,6 +203,18 @@ export default function LucernyxPage() {
       <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(440, 440 * ROWS / COLS), aspectRatio: `${COLS} / ${ROWS}`, ['--gx-accent' as string]: '#37e6ff' } as React.CSSProperties}>
         <canvas ref={canvasRef} onPointerDown={onClick} className="w-full h-full block touch-none rounded-md cursor-pointer" />
         <div className="pointer-events-none absolute inset-0 rounded-md lx-crt" />
+
+        {titled && (
+          <div data-lx-title className="absolute inset-0 isolate overflow-hidden flex flex-col items-center justify-center gap-3 rounded-md text-center px-6">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/lucernyx/card.webp" alt="" aria-hidden="true" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-[0.6]" />
+            <div className="absolute inset-0 -z-10 bg-[#04040a]/62" />
+            <div className="gx-title text-2xl tracking-[0.3em] uppercase" style={{ color: ATHER, textShadow: `0 0 18px ${ATHER}` }}>Lucernyx</div>
+            <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 max-w-[260px]">rekindle the grey, don&apos;t slay it</p>
+            <div className="mt-1"><StartButton accent={WARM} onStart={begin} /></div>
+            <div data-lx-best className="gx-label text-[10px] font-mono text-[#7fd8e6]/55 tracking-wider">best <span className="text-[#e8feff] tabular-nums">{wins}</span> {wins === 1 ? 'win' : 'wins'}</div>
+          </div>
+        )}
 
         {board.over && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-[#04040a]/78 rounded-md text-center px-6">
