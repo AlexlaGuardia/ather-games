@@ -5,6 +5,12 @@
 //  #hop      a held vault clears the taught tear (the run carries on past it)
 //  #rm       reduced motion: canvas data-rm=1 and the distant ridge line holds still; motion: it drifts
 //  #fps      rAF rate over 2 s of the opening (desktop)
+// M480 s2 (ground + ridge polish):
+//  #tone     ground body mean luminance in a band (well under s1's 101, above 40) and its mean HSV saturation capped
+//  #edge     ground-vs-tear contrast >= 3:1 measured on the LIT LIP BAND (2..10 px under the lip): s2 gives the ground
+//            a lit lip over a darker body, so the s1 body-vs-tear reading (8..38 px down) is now reported, not asserted
+//  #horizon  no hard horizontal step at the ridge base: the row-mean luminance between the lowest ridge crest and the
+//            lip glow (y 174..204) never jumps more than HORIZON_STEP between neighbouring rows (s1: a hard line at y 178)
 // Never POSTs a daily row: ENDLESS only, and every POST to /api/arcade/* is aborted.
 // Usage: npx tsx scripts/m480-vault-opening-check.mts [baseUrl] [outDir]
 import puppeteer from 'puppeteer-core'
@@ -13,6 +19,7 @@ const base = process.argv[2] ?? 'https://ather.games'
 const out = process.argv[3] ?? 'docs/looks/m480-2026-12-06'
 mkdirSync(out, { recursive: true })
 const FPS_FLOOR = +(process.env.M480_FPS_FLOOR ?? 0)
+const GROUND_LO = 40, GROUND_HI = 80, SAT_CAP = 0.45, HORIZON_STEP = 2.5
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const br = await puppeteer.launch({ executablePath: '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio'] })
 let fails = 0
@@ -27,6 +34,7 @@ const READ = () => {
   const c = document.querySelector('canvas') as HTMLCanvasElement
   const S = c.width / 480
   const g = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+  const px = (x: number, y: number) => { const i = (Math.floor(y * S) * c.width + Math.floor(x * S)) * 4; return [g[i], g[i + 1], g[i + 2]] }
   const lum = (x: number, y: number) => { const i = (Math.floor(y * S) * c.width + Math.floor(x * S)) * 4; return 0.2126 * g[i] + 0.7152 * g[i + 1] + 0.0722 * g[i + 2] }
   const rel = (L: number) => { const v = L / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }
   const ratio = (a: number, b: number) => { const A = rel(a), B = rel(b); return (Math.max(A, B) + 0.05) / (Math.min(A, B) + 0.05) }
@@ -38,13 +46,18 @@ const READ = () => {
   for (let x = 160; x < 470; x++) {
     if (row[x] < groundL * 0.45) { let e = x; while (e < 479 && row[e + 1] < groundL * 0.45) e++; if (e - x >= 20) { tear = { x0: x, x1: e }; break } x = e }
   }
-  let tearL = 0, besideL = 0
+  let tearL = 0, besideL = 0, lipTear = 0, lipBeside = 0
   if (tear) {
+    let m = 0; for (let x = tear.x0 + 4; x <= tear.x1 - 4; x++) for (let y = 214; y <= 222; y += 2) { lipTear += lum(x, y); m++ }; lipTear /= m
+    m = 0; for (let x = Math.max(0, tear.x0 - 30); x < tear.x0 - 4; x++) for (let y = 214; y <= 222; y += 2) { lipBeside += lum(x, y); m++ }; lipBeside /= m
     let n = 0; for (let x = tear.x0 + 4; x <= tear.x1 - 4; x++) for (let y = 220; y < 250; y += 3) { tearL += lum(x, y); n++ }; tearL /= n
     n = 0; for (let x = Math.max(0, tear.x0 - 30); x < tear.x0 - 4; x++) for (let y = 220; y < 250; y += 3) { besideL += lum(x, y); n++ }; besideL /= n
   }
   // ground body (left of the runner, below the lip) + detail = horizontal edges > 4 lum over the whole frame
-  let gb = 0, gn = 0; for (let x = 10; x < 110; x++) for (let y = 216; y < 262; y += 2) { gb += lum(x, y); gn++ }
+  let gb = 0, gn = 0, gs = 0; for (let x = 10; x < 110; x++) for (let y = 216; y < 262; y += 2) { gb += lum(x, y); const [r, gg, b] = px(x, y); const mx = Math.max(r, gg, b); gs += mx > 0 ? (mx - Math.min(r, gg, b)) / mx : 0; gn++ }
+  // the horizon: row-mean luminance y 174..204 (under the lowest ridge crest ~170, above the lip glow), max neighbour step
+  let prevRow = -1, hStep = 0, hAt = -1
+  for (let y = 174; y <= 204; y++) { let sum = 0; for (let x = 0; x < 480; x++) sum += lum(x, y); const m = sum / 480; if (prevRow >= 0 && Math.abs(m - prevRow) > hStep) { hStep = Math.abs(m - prevRow); hAt = y } prevRow = m }
   let edges = 0; for (let y = 4; y < 266; y += 2) for (let x = 0; x < 479; x++) if (Math.abs(lum(x, y) - lum(x + 1, y)) > 4) edges++
   // sky (top band) vs the distant layer (the band the ridges occupy) — the distant layer must stay quieter than the tear
   let sky = 0, sn = 0; for (let x = 0; x < 480; x += 2) for (let y = 30; y < 60; y += 3) { sky += lum(x, y); sn++ }; sky /= sn
@@ -52,7 +65,7 @@ const READ = () => {
   // the ridge line: first row (100..178) per column 4 px apart that is brighter than the sky by > 2
   const ridge: number[] = []
   for (let x = 0; x < 480; x += 4) { let r = -1; for (let y = 90; y < 178; y++) if (lum(x, y) > sky + 2) { r = y; break } ridge.push(r) }
-  return { tear, tearC: tear ? ratio(besideL, tearL) : 0, besideL: Math.round(besideL), tearL: Math.round(tearL), groundBody: Math.round(gb / gn), edges, skyL: Math.round(sky), farC: ratio(far, sky), ridge, rm: c.dataset.rm ?? null }
+  return { tear, tearC: tear ? ratio(besideL, tearL) : 0, lipC: tear ? ratio(lipBeside, lipTear) : 0, lipBeside: Math.round(lipBeside), groundSat: +(gs / gn).toFixed(3), hStep: +hStep.toFixed(2), hAt, besideL: Math.round(besideL), tearL: Math.round(tearL), groundBody: Math.round(gb / gn), edges, skyL: Math.round(sky), farC: ratio(far, sky), ridge, rm: c.dataset.rm ?? null }
 }
 
 async function run(tag: string, phone: boolean, rm: boolean) {
@@ -82,10 +95,14 @@ async function run(tag: string, phone: boolean, rm: boolean) {
   const fps = await fpsP
   check(d >= 240 && d < 420 && Date.now() - t0 < 4000, `${tag}: opening reached dist ${d} (~${((Date.now() - t0) / 1000).toFixed(1)} s)`)
   check(!!r1.tear, `${tag} #tear: a tear is on screen in the opening (${r1.tear ? `x ${r1.tear.x0}-${r1.tear.x1}` : 'none'}, at dist ${d})`)
-  check(r1.groundBody >= 30, `${tag} #read: ground body luminance ${r1.groundBody} >= 30`)
+  check(r1.groundBody >= GROUND_LO && r1.groundBody <= GROUND_HI, `${tag} #tone: ground body luminance ${r1.groundBody} in [${GROUND_LO}, ${GROUND_HI}] (s1: 101)`)
+  check(r1.groundSat <= SAT_CAP, `${tag} #tone: ground body saturation ${r1.groundSat} <= ${SAT_CAP}`)
+  check(r1.lipC >= 3, `${tag} #edge: lit lip band vs tear ${r1.lipC.toFixed(2)}:1 >= 3 (lip band ${r1.lipBeside})`)
+  check(r1.hStep <= HORIZON_STEP, `${tag} #horizon: max row-to-row step ${r1.hStep} (at y ${r1.hAt}) <= ${HORIZON_STEP}`)
   check(r1.edges >= 600, `${tag} #read: frame detail ${r1.edges} edges >= 600`)
-  check(r1.tearC >= 3, `${tag} #contrast: ground vs tear ${r1.tearC.toFixed(2)}:1 >= 3 (ground ${r1.besideL}, tear ${r1.tearL})`)
-  check(r1.farC < r1.tearC / 2, `${tag} #contrast: distant layer vs sky ${r1.farC.toFixed(2)}:1 stays under half the tear's ${r1.tearC.toFixed(2)}:1`)
+  console.log(`info ${tag} #contrast: ground body vs tear ${r1.tearC.toFixed(2)}:1 (body ${r1.besideL}, tear ${r1.tearL}); s2 asserts the lit lip band (#edge)`)
+  check(r1.tearC >= 1.5, `${tag} #contrast: the tear still reads darker than the ground body ${r1.tearC.toFixed(2)}:1 >= 1.5`)
+  check(r1.farC < r1.lipC / 2, `${tag} #contrast: distant layer vs sky ${r1.farC.toFixed(2)}:1 stays under half the tear edge's ${r1.lipC.toFixed(2)}:1`)
   check(r1.rm === (rm ? '1' : '0'), `${tag} #rm: canvas data-rm=${r1.rm}`)
   // ridge drift between two frames 0.6 s apart
   await sleep(600)

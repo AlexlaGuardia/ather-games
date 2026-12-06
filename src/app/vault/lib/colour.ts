@@ -16,3 +16,16 @@ export function colInt(c: string): number {
   const i0 = c.indexOf('('), i1 = c.indexOf(',', i0), i2 = c.indexOf(',', i1 + 1), i3 = c.indexOf(')', i2)
   return (+c.slice(i0 + 1, i1) << 16) | (+c.slice(i1 + 1, i2) << 8) | +c.slice(i2 + 1, i3)
 }
+
+// M480 s2: pull a colour toward the neutral grey of its own luma (k 0 = as is, 1 = grey), so the ground can sit
+// back without changing how bright it reads
+export function desat(c: string, k: number): string {
+  const v = colInt(c)
+  const l = Math.round(0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255))
+  return mix(c, `rgb(${l},${l},${l})`, k)
+}
+// '#rrggbb' or 'rgb()' + alpha → 'rgba()' (gradient stops that fade to nothing)
+export function rgba(c: string, a: number): string {
+  const v = colInt(c)
+  return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${Math.max(0, Math.min(1, a))})`
+}

@@ -54,7 +54,7 @@ import { sfx } from './lib/sfx'
 import { music } from './music'
 import { vo } from './vo'
 import Trail from './Trail'
-import { mix } from './lib/colour'
+import { mix, desat, rgba } from './lib/colour'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import ArcadeControls from '../_components/ArcadeControls'
@@ -641,8 +641,16 @@ const DEATH_LINE: Record<'gap' | 'grey', string> = {
 let REDUCED = false
 const OPEN_FADE = 1800 // world units over which the opening's warm wash fades out (~12 s at the start speed)
 const VOID = '#020308'
-const OC = { key: -1, ridgeFar: '', ridgeNear: '', strata: '', pebble: '' }
-function openingColours(areaIdx: number, depth: number, accent: string, landCol: string, life: number) {
+// M480 s2: the ground is a lit lip over a darker, quieter body (one cached gradient, drawn translated to each
+// segment's top), and the ridges fade to nothing above the horizon (cached gradients, drawn translated by the
+// ridge lift) — no hard bottom edge, no dark strip. GROUND_L = the gradient's length; past it the body holds.
+const GROUND_L = 90
+const RIDGE_FADE = 206 // the ridges are fully faded a few px above the resting lip (TOP_BASE 212)
+const OC = {
+  key: -1, ridgeFar: '', ridgeNear: '', strata: '', pebble: '',
+  ground: null as CanvasGradient | null, farG: null as CanvasGradient | null, nearG: null as CanvasGradient | null,
+}
+function openingColours(ctx: CanvasRenderingContext2D, areaIdx: number, depth: number, accent: string, landCol: string, landBot: string, life: number) {
   const key = (areaIdx + 1) * 1000 + Math.round(depth * 200)
   if (key === OC.key) return OC
   OC.key = key
@@ -650,19 +658,38 @@ function openingColours(areaIdx: number, depth: number, accent: string, landCol:
   OC.ridgeNear = mix(BG_BOT, accent, 0.14 + 0.08 * life)
   OC.strata = mix(landCol, accent, 0.35)
   OC.pebble = mix(GREY, '#2a2c30', 0.35)
+  const lit = desat(landCol, 0.4) // the lit lip band: as bright as s1's ground, less mint
+  const body = desat(mix(landCol, landBot, 0.68), 0.55) // the body: about half as bright, near-neutral
+  const gg = ctx.createLinearGradient(0, 0, 0, GROUND_L)
+  gg.addColorStop(0, lit)
+  gg.addColorStop(6 / GROUND_L, mix(lit, body, 0.25))
+  gg.addColorStop(16 / GROUND_L, body)
+  gg.addColorStop(1, mix(body, landBot, 0.6))
+  OC.ground = gg
+  const far = ctx.createLinearGradient(0, 116, 0, RIDGE_FADE)
+  far.addColorStop(0, rgba(OC.ridgeFar, 0.8))
+  far.addColorStop(0.45, rgba(OC.ridgeFar, 0.5))
+  far.addColorStop(1, rgba(OC.ridgeFar, 0))
+  OC.farG = far
+  const near = ctx.createLinearGradient(0, 152, 0, RIDGE_FADE)
+  near.addColorStop(0, rgba(OC.ridgeNear, 0.8))
+  near.addColorStop(0.5, rgba(OC.ridgeNear, 0.4))
+  near.addColorStop(1, rgba(OC.ridgeNear, 0))
+  OC.nearG = near
   return OC
 }
 function ridgeY(u: number, base: number, amp: number): number {
   return base - amp * (0.55 + 0.3 * Math.sin(u * 0.011) + 0.15 * Math.sin(u * 0.037 + 1.7))
 }
+// closed (bottom > 0): the fill shape down to `bottom`; open (bottom 0): just the crest line, for the rim stroke
 function drawRidge(ctx: CanvasRenderingContext2D, scroll: number, base: number, amp: number, bottom: number) {
   const STEP = 24
   const u0 = Math.floor(scroll / STEP) * STEP
   ctx.beginPath()
-  ctx.moveTo(u0 - scroll - STEP, bottom)
+  if (bottom > 0) ctx.moveTo(u0 - scroll - STEP, bottom)
+  else ctx.moveTo(u0 - scroll - STEP, ridgeY(u0 - STEP, base, amp))
   for (let u = u0 - STEP; u - scroll <= VW + STEP; u += STEP) ctx.lineTo(u - scroll, ridgeY(u, base, amp))
-  ctx.lineTo(VW + STEP * 2, bottom)
-  ctx.closePath()
+  if (bottom > 0) { ctx.lineTo(VW + STEP * 2, bottom); ctx.closePath() }
 }
 
 // ── rendering ───────────────────────────────────────────────────────────────────
@@ -730,26 +757,32 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, trail: number[]
   ctx.globalAlpha = 1
 
   // ── M480 distant layer: two faint ridges with a warm gold rim (still under reduced motion) ──
-  const oc = openingColours(areaIdx, depth, accent, landCol, life)
+  const oc = openingColours(ctx, areaIdx, depth, accent, landCol, landBot, life)
   const rmFlag = REDUCED ? '1' : '0'
   if (canvas.dataset.rm !== rmFlag) canvas.dataset.rm = rmFlag // the prod check reads it; written only on change
   const open = Math.max(0, 1 - w.dist / OPEN_FADE)
   const ridgeLift = -camY * 0.12
-  const RB = 178 + ridgeLift // ridges stop above the resting lip (TOP_BASE 212): the tears below stay void
-  ctx.fillStyle = oc.ridgeFar
-  drawRidge(ctx, REDUCED ? 0 : w.dist * 0.06, 150 + ridgeLift, 34, RB)
+  // s2: each ridge fades to nothing by RIDGE_FADE (its fill runs down to the lip line, transparent there), and
+  // only the crest gets the gold rim — the s1 hard bottom edge at y 178 and the dark strip under it are gone
+  const farScroll = REDUCED ? 0 : w.dist * 0.06, nearScroll = REDUCED ? 0 : w.dist * 0.16 + 300
+  ctx.translate(0, ridgeLift)
+  ctx.fillStyle = oc.farG!
+  drawRidge(ctx, farScroll, 150, 34, TOP_BASE)
   ctx.fill()
   ctx.strokeStyle = GOLD
   ctx.lineWidth = 1
   ctx.globalAlpha = (0.10 + 0.14 * open) * (0.4 + 0.6 * life)
+  drawRidge(ctx, farScroll, 150, 34, 0)
   ctx.stroke()
   ctx.globalAlpha = 1
-  ctx.fillStyle = oc.ridgeNear
-  drawRidge(ctx, REDUCED ? 0 : w.dist * 0.16 + 300, 172 + ridgeLift, 20, RB)
+  ctx.fillStyle = oc.nearG!
+  drawRidge(ctx, nearScroll, 172, 20, TOP_BASE)
   ctx.fill()
   ctx.globalAlpha = (0.08 + 0.10 * open) * (0.4 + 0.6 * life)
+  drawRidge(ctx, nearScroll, 172, 20, 0)
   ctx.stroke()
   ctx.globalAlpha = 1
+  ctx.translate(0, -ridgeLift)
 
   // everything from here is world-space — shift it by the vertical camera (sky above stays screen-fixed)
   ctx.save()
@@ -778,11 +811,19 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, trail: number[]
     const floating = s.top < TOP_MIN
     const colH = floating ? 26 : VH - s.top + 30 // this column's draw height (renamed off the descent `depth`)
     // body of ground — accent-lit green up high in the descent, drained to dead grey in the deep
-    const gg = ctx.createLinearGradient(0, s.top, 0, s.top + colH)
-    gg.addColorStop(0, landCol)
-    gg.addColorStop(1, floating ? 'rgba(17,32,31,0)' : landBot)
-    ctx.fillStyle = gg
-    ctx.fillRect(x0, s.top, wdt, colH)
+    if (floating) {
+      const gg = ctx.createLinearGradient(0, s.top, 0, s.top + colH)
+      gg.addColorStop(0, landCol)
+      gg.addColorStop(1, 'rgba(17,32,31,0)')
+      ctx.fillStyle = gg
+      ctx.fillRect(x0, s.top, wdt, colH)
+    } else {
+      // s2: lit lip band -> darker quieter body (the cached gradient, translated to this segment's top)
+      ctx.translate(x0, s.top)
+      ctx.fillStyle = oc.ground!
+      ctx.fillRect(0, 0, wdt, colH)
+      ctx.translate(-x0, -s.top)
+    }
     if (!floating) {
       // M480 ground texture: two faint strata, grey pebbles and gold lip-flecks, all keyed on world-x
       // (stable as it scrolls, nothing allocated). Kept dim so the grey and the motes stay the loud reads.
