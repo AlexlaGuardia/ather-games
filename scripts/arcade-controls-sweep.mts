@@ -183,7 +183,12 @@ const GAMES: Game[] = [
   },
   {
     id: 'vault', endRe: /the grey takes the light/i, realtime: true,
-    start: async (p) => { for (let i = 0; i < 3 && !(await p.evaluate(() => !!document.querySelector('[data-jumps]'))); i++) { await blurFocus(p); await p.keyboard.press('Enter'); await sleep(800) } }, clock: `+(document.querySelector('[data-score]')?.textContent ?? NaN)`,
+    // M471 s2: the title defaults to STORY (Enter -> the trail menu, never a run): pick ENDLESS on the title, then START
+    start: async (p) => {
+      const jumps = () => p.evaluate(() => !!document.querySelector('[data-jumps]'))
+      if (!(await jumps())) { await btn(p, /^endless$/i); await sleep(300) }
+      for (let i = 0; i < 3 && (!(await jumps()) || (await startVisible(p))); i++) { await blurFocus(p); await p.keyboard.press('Enter'); await sleep(800) }
+    }, clock: `+(document.querySelector('[data-score]')?.textContent ?? NaN)`,
     mouse: async (p) => {
       const j = `+(document.querySelector('[data-jumps]')?.getAttribute('data-jumps') ?? -1)`
       const j0 = await num(p, j); const r = await rect(p, '[data-jumps]'); await p.mouse.move(r.x + r.w / 2, r.y + r.h / 2); await p.mouse.down(); await sleep(120); await p.mouse.up(); await sleep(300)
