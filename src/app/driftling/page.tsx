@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ArcadeCabinet from '../_components/ArcadeCabinet'
 import ArcadeControls from '../_components/ArcadeControls'
+import DeskPhone from '../_components/DeskPhone'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { mulberry32 } from '@/lib/arcade/rng'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
@@ -113,7 +114,7 @@ export default function DriftlingPage() {
   const [paused, setPaused] = useState(false) // Esc / P, or the window losing focus mid-run
   const pausedRef = useRef(false); pausedRef.current = paused
   const deadAtRef = useRef(0) // when the end card showed (a held key must not skip it)
-  const [leader, setLeader] = useState<LbEntry | null>(null) // today's daily #1, for the title card
+  const [leader, setLeader] = useState<{ number: number; top: LbEntry } | null>(null) // today's daily #1, for the title card
 
   useNoScroll()
 
@@ -305,7 +306,7 @@ export default function DriftlingPage() {
   useEffect(() => {
     if (phase !== 'ready' || mode !== 'daily') return
     let live = true
-    fetchDailyBoard('driftling').then((b) => { if (live) setLeader(b?.top?.[0] ?? null) }).catch(() => {})
+    fetchDailyBoard('driftling').then((b) => { if (live) setLeader(b && b.top.length ? { number: b.number, top: b.top[0] } : null) }).catch(() => {})
     return () => { live = false }
   }, [phase, mode])
 
@@ -329,14 +330,14 @@ export default function DriftlingPage() {
           {/* M462: the title is the cabinet MARQUEE now (ArcadeCabinet) */}
           <div className="gx-label text-[9px] text-[#7fd8e6]/40 mt-0.5">eat small · flee big · evolve</div>
         </div>
-        <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'son' : 'snd'}</button>
+        <button aria-label={muted ? 'turn sound on' : 'turn sound off'} onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'muted' : 'sound'}</button>
       </div>
 
       {/* tier · score · evolve progress */}
       <div className="w-full mb-2 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
         <span className="gx-label text-[10px]" style={{ color: accent }}>{tierName}</span>
         {branch && <span className="gx-label text-[9px] text-[#7fd8e6]/45">{cap(branch)}{apex ? ` → ${apex}` : ''}</span>}
-        <span className="gx-label text-[10px] text-[#e8feff] tabular-nums ml-auto">{score}</span>
+        <span className="ml-auto flex items-baseline gap-1.5"><span className="gx-label text-[9px] text-[#7fd8e6]/45">depth</span><span className="gx-label text-[10px] text-[#e8feff] tabular-nums ml-auto">{score}</span></span>
         <div className="h-2 rounded-full bg-white/[0.05] overflow-hidden max-w-[120px] flex-1 min-w-[60px]">
           <div className="h-full rounded-full transition-all duration-100" style={{ width: `${progress * 100}%`, background: accent, boxShadow: `0 0 10px ${accent}` }} />
         </div>
@@ -356,7 +357,7 @@ export default function DriftlingPage() {
             <div className="absolute inset-0 -z-10 bg-[#03060f]/62" />
             <div className="gx-title text-2xl tracking-[0.3em] uppercase" style={{ color: accent, textShadow: `0 0 18px ${accent}` }}>Driftling</div>
             <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 max-w-[280px]">
-              touch and drag to swim that way. eat anything smaller than you, slip anything bigger. grow enough and you evolve. the first thing you eat decides what you become.
+              <DeskPhone desk="steer with the mouse or W A S D. eat anything smaller than you, slip anything bigger. grow enough and you change. your first bite decides what you become." phone="drag the stick to swim. eat anything smaller than you, slip anything bigger. grow enough and you change. your first bite decides what you become." />
             </p>
             <div className="pointer-events-auto flex gap-1.5 text-[10px] font-mono tracking-wider">
               {(['endless', 'daily'] as const).map((m) => (
@@ -370,12 +371,12 @@ export default function DriftlingPage() {
               ))}
             </div>
             {mode === 'daily' && <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider -mt-1">the same ocean for everyone today</div>}
-            <div className="mt-1"><StartButton accent={accent} onStart={start} hint="drag the stick to swim" /></div>
+            <div className="mt-1"><StartButton accent={accent} onStart={start} hint={<DeskPhone desk="or press Enter · then swim" phone="then drag to swim" />} /></div>
             {mode === 'daily'
               ? dailyBest > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">today&apos;s best <span className="text-[#e8feff] tabular-nums">{dailyBest}</span></div>
               : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">best <span className="text-[#e8feff] tabular-nums">{best}</span></div>}
             {mode === 'daily' && leader && (
-              <div data-leader className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">daily board · <span style={{ color: accent }}>{leader.name}</span> <span className="text-[#e8feff] tabular-nums">{leader.score}</span></div>
+              <div data-leader className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">daily board · #{leader.number} · 1. <span style={{ color: accent }}>{leader.top.name}</span> <span className="text-[#e8feff] tabular-nums">{leader.top.score}</span></div>
             )}
           </div>
         )}

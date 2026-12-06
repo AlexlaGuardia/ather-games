@@ -7,16 +7,16 @@ const CARD = '/dewdrop/card.webp'
 
 export const metadata: Metadata = {
   title: "Dewdrop",
-  description: "a wild Dewbear in the Moglins' burrow · gobble the dew, dodge the collar, snap it with a wildbloom — a maze chase",
+  description: "a wild Dewbear in the Moglins' burrow · gobble the dew, dodge the collar · snap it with a wildbloom",
   openGraph: {
     title: "Dewdrop · ather.games",
-    description: "a wild Dewbear in the Moglins' burrow · gobble the dew, dodge the collar, snap it with a wildbloom — a maze chase",
+    description: "a wild Dewbear in the Moglins' burrow · gobble the dew, dodge the collar · snap it with a wildbloom",
     images: [{ url: CARD, width: 1344, height: 768, alt: "Dewdrop" }],
   },
   twitter: {
     card: 'summary_large_image',
     title: "Dewdrop · ather.games",
-    description: "a wild Dewbear in the Moglins' burrow · gobble the dew, dodge the collar, snap it with a wildbloom — a maze chase",
+    description: "a wild Dewbear in the Moglins' burrow · gobble the dew, dodge the collar · snap it with a wildbloom",
     images: [CARD],
   },
 }

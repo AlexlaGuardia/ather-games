@@ -37,6 +37,7 @@ import { sfx } from './lib/sfx'
 import ArcadeCabinet from '../_components/ArcadeCabinet'
 import AttractSky from './AttractSky'
 import ArcadeControls from '../_components/ArcadeControls'
+import DeskPhone from '../_components/DeskPhone'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import { screenMaxW, deckMaxW, cabinetMaxW, canvasDpr } from '@/lib/arcade/fit'
@@ -330,8 +331,8 @@ export default function AtherdashPage() {
           <div className="text-center">
             <div className="gx-label text-[9px] text-[#d4a843]/45 mt-0.5">match the gate · hop the gap</div>
           </div>
-          <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">
-            {muted ? 'son' : 'snd'}
+          <button aria-label={muted ? 'turn sound on' : 'turn sound off'} onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">
+            {muted ? 'muted' : 'sound'}
           </button>
         </div>
 
@@ -373,7 +374,7 @@ export default function AtherdashPage() {
             <AttractSky />
             <div className="gx-title text-[#37e6ff] text-2xl tracking-[0.3em] uppercase" style={{ textShadow: '0 0 18px #37e6ff' }}>Atherdash</div>
             <p className="text-[11px] leading-relaxed text-[#9fd6e0]/85 max-w-[270px]">
-              gates rush in tuned to an element. slide to the matching lane before each reaches you — wrong lane is a wall. tap to hop the gaps.
+              <DeskPhone desk="gates rush in, each tuned to an element. slide to the matching lane before it reaches you. the wrong lane is a wall. press Space to hop the gaps." phone="gates rush in, each tuned to an element. slide to the matching lane before it reaches you. the wrong lane is a wall. tap Hop to clear the gaps." />
             </p>
             <div className="flex items-center justify-center gap-3 flex-wrap max-w-[280px] mt-0.5">
               {ELEMENTS.map((el) => (
@@ -406,7 +407,7 @@ export default function AtherdashPage() {
               )}
             </div>
             <div className="mt-1">
-              <StartButton accent={ATHER} onStart={launch} hint="or press Enter · then hop" />
+              <StartButton accent={ATHER} onStart={launch} hint={<DeskPhone desk="or press Enter · then hop" phone={null} />} />
             </div>
           </div>
         )}
@@ -425,7 +426,7 @@ export default function AtherdashPage() {
             <div className="text-[10px] font-mono text-[#7fd8e6]/55 tracking-wider">
               {mode === 'daily'
                 ? <>daily #{dailyNumber()} · best {dailyBest}{score >= dailyBest && score > 0 ? ' ✦ today’s best' : ''}</>
-                : <>gates threaded · best {best}{score >= best && score > 0 ? ' ✦ new best' : ''}</>}
+                : <>cleared · best {best}{score >= best && score > 0 ? ' ✦ new best' : ''}</>}
             </div>
             <div className="flex items-center gap-2 mt-1">
               <button onClick={boot} className="gx-label text-[11px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-5 py-2 rounded-[2px]" style={{ boxShadow: '0 0 18px #37e6ff80' }}>
@@ -448,9 +449,10 @@ export default function AtherdashPage() {
         accent="#37e6ff"
         maxWidth={deckMaxW}
         buttons={[
-          { id: 'left', label: 'Left', glyph: '◀', hint: '←', size: 'md' },
-          { id: 'jump', label: 'Hop', glyph: '⤴', hint: 'space', size: 'lg' },
-          { id: 'right', label: 'Right', glyph: '▶', hint: '→', size: 'md' },
+          // M485: no `· key` suffix: with a keyLegend the deck only shows on touch (desktop gets the key plate)
+          { id: 'left', label: 'Left', glyph: '◀', size: 'md' },
+          { id: 'jump', label: 'Hop', glyph: '⤴', size: 'lg' },
+          { id: 'right', label: 'Right', glyph: '▶', size: 'md' },
         ]}
         onPress={deckPress}
         hint="slide to the matching lane · hop the gaps"

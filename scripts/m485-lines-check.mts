@@ -1,6 +1,5 @@
 // M485 s1: the SIGNED lark arcade line set (docs/lines/arcade-ui-2026-12-06.md, MAIN column only) is what a player
-// reads, on prod, at 1280x800 (DESK) and 390x844 touch (PHONE). Scope = s1: every cabinet except Atherdash,
-// Driftling and Dewdrop (s2). Reads each cabinet's visible strings (innerText, so display:none twins don't count):
+// reads, on prod, at 1280x800 (DESK) and 390x844 touch (PHONE). Scope = s1 + s2: every cabinet. Reads each cabinet's visible strings (innerText, so display:none twins don't count):
 //   - mute button: `sound` (sound on), aria-label `turn sound off`; never the old `snd`
 //   - each in-scope ready / start / deck / under-board line the doc rules, the DESK or PHONE twin per device
 //   - no em dash left in the visible text of a doc'd cabinet (the panel's "no runs yet today — set the pace" is not
@@ -25,7 +24,9 @@ const DOC = readFileSync('docs/lines/arcade-ui-2026-12-06.md', 'utf8')
 // every expected line below must be quoted in the doc itself (guards against a typo here passing a typo in the page)
 const inDoc = (s: string) => DOC.includes(s.replace(/&apos;/g, "'"))
 // PHONE twins the doc writes as "same, opening `X`": the opening + the DESK tail are each quoted, the joined line is not
-const COMPOSED = new Set(['drag the stick to steer. graze the dross, swallow a seed to take its colour, gather motes to boost. keep eating or you fade. never put your head into another worm.'])
+const COMPOSED = new Set(['drag the stick to steer. graze the dross, swallow a seed to take its colour, gather motes to boost. keep eating or you fade. never put your head into another worm.',
+  'gates rush in, each tuned to an element. slide to the matching lane before it reaches you. the wrong lane is a wall. tap Hop to clear the gaps.',
+  'drag the stick to swim. eat anything smaller than you, slip anything bigger. grow enough and you change. your first bite decides what you become.'])
 
 type Want = { desk?: string[]; phone?: string[]; both?: string[]; deskNot?: string[]; phoneNot?: string[]; bothNot?: string[] }
 // the doc'd cabinets in s1 (em-dash rule applies); seedfall + lucernyx carry only the shared mute pair
@@ -54,6 +55,27 @@ const WANT: Record<string, Want> = {
   // Vault opens on its title card (default hint: DESK `or press Enter`, PHONE none)
   // (its endless / daily ready card, where the rules line + `or press Space` / `tap to vault` sit, and the deck under a run: SOURCE leg)
   vault: { desk: ['or press Enter'], phoneNot: ['or press Enter'], bothNot: ['tap = short hop'] },
+  // s2: Atherdash §1 (the deck shows on phone only: desktop swaps it for the key plate)
+  atherdash: {
+    desk: ['gates rush in, each tuned to an element. slide to the matching lane before it reaches you. the wrong lane is a wall. press Space to hop the gaps.', 'or press Enter'],
+    phone: ['gates rush in, each tuned to an element. slide to the matching lane before it reaches you. the wrong lane is a wall. tap Hop to clear the gaps.', 'slide to the matching lane · hop the gaps'],
+    phoneNot: ['or press Enter', 'press Space to hop', 'left · ←', 'hop · space', 'right · →'], deskNot: ['tap Hop'],
+    bothNot: ['tap to hop the gaps', 'wrong lane is a wall. tap'],
+  },
+  // s2: Dewdrop §7 (its start / deck hints are M467 placeholders the doc has no line for: owed to @lark, not asserted;
+  // the start hint's `or press Enter` is DESK only, per §0b)
+  dewdrop: {
+    both: ['grab a wildbloom and their collars snap. they deflate and flee, so chase them down. clear the warren.'],
+    desk: ['or press Enter'], phoneNot: ['or press Enter'],
+    bothNot: ['collars snap — they'],
+  },
+  // s2: Driftling §3 (+ the HUD `depth` label)
+  driftling: {
+    desk: ['steer with the mouse or W A S D. eat anything smaller than you, slip anything bigger. grow enough and you change. your first bite decides what you become.', 'or press Enter · then swim'],
+    phone: ['drag the stick to swim. eat anything smaller than you, slip anything bigger. grow enough and you change. your first bite decides what you become.', 'then drag to swim', 'drag the stick to swim · eat up the ladder'],
+    phoneNot: ['or press Enter', 'steer with the mouse'], deskNot: ['then drag to swim'],
+    bothNot: ['touch and drag to swim that way', 'grow enough and you evolve'],
+  },
 }
 const MUTE_ONLY = ['seedfall', 'lucernyx']
 // visible lines with an em dash that the signed doc does NOT cover (owed to @lark, never rewritten here): the panel's
@@ -86,6 +108,7 @@ for (const id of ids) {
       const mute = [...document.querySelectorAll('button')].filter(b => b.offsetParent !== null && /^(snd|son|sound|muted)$/i.test(b.innerText.trim()))
       return { text: document.body.innerText, mute: mute.map(b => ({ t: b.innerText.trim(), aria: b.getAttribute('aria-label') })),
         hasScoreLabel: [...document.querySelectorAll('span')].some(s => s.offsetParent !== null && s.childNodes.length === 1 && /^score$/i.test((s.textContent ?? '').trim())),
+        hasDepthLabel: [...document.querySelectorAll('span')].some(s => s.offsetParent !== null && s.childNodes.length === 1 && /^depth$/i.test((s.textContent ?? '').trim()) && !!s.nextElementSibling?.classList.contains('tabular-nums')),
         hasSurviveLabel: [...document.querySelectorAll('span')].some(s => s.offsetParent !== null && s.childNodes.length === 1 && /^survive$/i.test((s.textContent ?? '').trim())) }
     })
     const T = norm(r.text)
@@ -98,6 +121,7 @@ for (const id of ids) {
       const dashes = r.text.replace(NOT_IN_DOC, '').split('\n').filter(l => l.includes('—'))
       ok(dashes.length === 0, `${tag}: no em dash in visible text${dashes.length ? ' (' + dashes.slice(0, 3).join(' | ') + ')' : ''}`)
       if (id === 'squall') ok(r.hasScoreLabel && !r.hasSurviveLabel, `${tag}: HUD label "score" (not "survive")`)
+      if (id === 'driftling') ok(r.hasDepthLabel, `${tag}: HUD label "depth" beside the score`)
     }
     await p.browserContext().close()
   }
@@ -116,7 +140,7 @@ const TAG: Record<string, string> = {
   atherdash: 'dash the elemental lanes ahead of the Dying · read the gate, swap in time',
   vault: "a mote of Ather-light runs the greying ground · vault the void's tears · unmake the grey",
 }
-const META_S1 = ['manana', 'rekindle', 'ward', 'updraft', 'voranyx', 'squall', 'vault'] // atherdash / driftling / dewdrop layouts = s2
+const META_S1 = ['manana', 'rekindle', 'ward', 'updraft', 'voranyx', 'squall', 'vault', 'atherdash', 'driftling', 'dewdrop']
 const unent = (s: string) => s.replace(/&#x27;|&#39;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"')
 for (const [id, t] of Object.entries(TAG)) {
   ok(inDoc(t), `check typo guard: tagline ${id} quoted in doc`)
@@ -147,8 +171,11 @@ ok(vp.includes('hint="tap for a short hop · hold to float higher"'), `source va
 ok(vp.includes('hint={<DeskPhone desk="or press Space" phone="tap to vault" />}'), `source vault: ready hint DESK "or press Space" / PHONE "tap to vault"`)
 ok(vp.includes('vault the void&apos;s tears. land on the grey to unmake it and earn one more leap. you cannot hold the light still. carry it.'), `source vault: ready rules line`)
 for (const b of ['the light, new. leap the first tears', 'the grey rises. unmake it, chain it', 'grey that has taken root. that, you leap', 'faster, more broken. the Dying presses']) ok(vl.includes(`'${b}'`) && inDoc(b), `source vault blurb: "${b}"`)
+// s2 lines behind a run: Atherdash's over line, Driftling's daily board (only up when today's board has a #1)
+ok(src('src/app/atherdash/page.tsx').includes(': <>cleared · best {best}') && !src('src/app/atherdash/page.tsx').includes('gates threaded'), `source atherdash: over line "cleared · best N"`)
+ok(src('src/app/driftling/page.tsx').includes('daily board · #{leader.number} · 1. <span'), `source driftling: daily board in the shared form "daily board · #N · 1. name score"`)
 ok(src('src/app/vault/Trail.tsx').includes("', play'"), `source vault Trail aria: "level N, play"`)
-for (const f of ['seedfall', 'lucernyx', 'updraft', 'voranyx', 'ward', 'squall', 'gravitar', 'rekindle', 'vault']) ok(!/'son' : 'snd'/.test(src(`src/app/${f}/page.tsx`)), `source ${f}: no snd/son`)
+for (const f of ['seedfall', 'lucernyx', 'updraft', 'voranyx', 'ward', 'squall', 'gravitar', 'rekindle', 'vault', 'atherdash', 'driftling', 'dewdrop']) ok(!/'son' : 'snd'/.test(src(`src/app/${f}/page.tsx`)), `source ${f}: no snd/son`)
 
 await br.close()
 console.log(fails ? `M485 LINES: ${fails} FAIL` : 'M485 LINES: ALL PASS')

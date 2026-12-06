@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ArcadeCabinet from '../_components/ArcadeCabinet'
 import ArcadeControls from '../_components/ArcadeControls'
+import DeskPhone from '../_components/DeskPhone'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
 import { screenMaxW, deckMaxW, cabinetMaxW, DPAD_RESERVE, canvasDpr } from '@/lib/arcade/fit'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
@@ -293,7 +294,7 @@ export default function DewdropPage() {
           {/* M462: the title is the cabinet MARQUEE now (ArcadeCabinet) */}
           <div className="gx-label text-[9px] text-[#7fd8e6]/40 mt-0.5">gobble the dew · dodge the collar</div>
         </div>
-        <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'son' : 'snd'}</button>
+        <button aria-label={muted ? 'turn sound on' : 'turn sound off'} onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'muted' : 'sound'}</button>
       </div>
 
       {/* score + lives */}
@@ -334,7 +335,7 @@ export default function DewdropPage() {
             <div className="absolute inset-0 -z-10 bg-[#05060f]/70" />
             <div className="gx-title text-2xl tracking-[0.3em] uppercase" style={{ color: ACCENT, textShadow: `0 0 18px ${ACCENT}` }}>Dewdrop</div>
             <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 max-w-[280px]">
-              a wild Dewbear in the Moglins&apos; burrow. gobble the dewdrops, slip the four collar-Moglins. grab a wildbloom and their collars snap — they deflate and flee, so chase them down. clear the warren.
+              a wild Dewbear in the Moglins&apos; burrow. gobble the dewdrops, slip the four collar-Moglins. grab a wildbloom and their collars snap. they deflate and flee, so chase them down. clear the warren.
             </p>
             <div className="pointer-events-auto flex gap-1.5 text-[10px] font-mono tracking-wider">
               {(['endless', 'daily'] as const).map((m) => (
@@ -353,7 +354,7 @@ export default function DewdropPage() {
                 </span>
               )}
             </div>
-            <div className="mt-1"><StartButton accent={ACCENT} onStart={start} hint="or press Enter · hold a direction to move" /></div>
+            <div className="mt-1"><StartButton accent={ACCENT} onStart={start} hint={<DeskPhone desk="or press Enter · hold a direction to move" phone={null} />} /></div>
           </div>
         )}
 

@@ -7,16 +7,16 @@ const CARD = '/atherdash/card.webp'
 
 export const metadata: Metadata = {
   title: "Atherdash",
-  description: "dash the elemental lanes ahead of the Dying · read the gate, swap in time — a lane-runner",
+  description: "dash the elemental lanes ahead of the Dying · read the gate, swap in time",
   openGraph: {
     title: "Atherdash · ather.games",
-    description: "dash the elemental lanes ahead of the Dying · read the gate, swap in time — a lane-runner",
+    description: "dash the elemental lanes ahead of the Dying · read the gate, swap in time",
     images: [{ url: CARD, width: 1344, height: 768, alt: "Atherdash" }],
   },
   twitter: {
     card: 'summary_large_image',
     title: "Atherdash · ather.games",
-    description: "dash the elemental lanes ahead of the Dying · read the gate, swap in time — a lane-runner",
+    description: "dash the elemental lanes ahead of the Dying · read the gate, swap in time",
     images: [CARD],
   },
 }

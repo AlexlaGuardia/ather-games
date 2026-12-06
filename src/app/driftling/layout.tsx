@@ -7,16 +7,16 @@ const CARD = '/driftling/card.webp'
 
 export const metadata: Metadata = {
   title: "Driftling",
-  description: "a newborn spirit-fish adrift · eat small, flee big, evolve up the food chain — the first bite forks your branch",
+  description: "a newborn Rinn adrift · eat small, flee big · the first bite picks your path",
   openGraph: {
     title: "Driftling · ather.games",
-    description: "a newborn spirit-fish adrift · eat small, flee big, evolve up the food chain — the first bite forks your branch",
+    description: "a newborn Rinn adrift · eat small, flee big · the first bite picks your path",
     images: [{ url: CARD, width: 1344, height: 768, alt: "Driftling" }],
   },
   twitter: {
     card: 'summary_large_image',
     title: "Driftling · ather.games",
-    description: "a newborn spirit-fish adrift · eat small, flee big, evolve up the food chain — the first bite forks your branch",
+    description: "a newborn Rinn adrift · eat small, flee big · the first bite picks your path",
     images: [CARD],
   },
 }
