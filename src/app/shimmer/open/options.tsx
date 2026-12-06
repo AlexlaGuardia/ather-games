@@ -13,7 +13,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { OptionsPanel, OptionRow, OptionSlider, OptionHead } from '../hud/options-panel'
 import { hearthDisplay } from '../ui/hearth'
 import { getBusVolume, setBusVolume } from './shared/sfx'
-import { useSettings, setSettings, resetSettings, FOV_RANGE, RENDER_RANGE, SENS_RANGE, MOUSE_SENS_RANGE, AXIS_SENS_RANGE, ADS_SENS_RANGE, PAD_DEAD_IN_RANGE, PAD_DEAD_OUT_RANGE, PAD_RAMP_YAW_RANGE, PAD_RAMP_DELAY_RANGE, PAD_RAMP_TIME_RANGE, PAD_CURVES, type PadCurve } from './shared/settings'
+import { useSettings, setSettings, resetSettings, FOV_RANGE, RENDER_RANGE, SENS_RANGE, MOUSE_SENS_RANGE, AXIS_SENS_RANGE, ADS_SENS_RANGE, PAD_DEAD_IN_RANGE, PAD_DEAD_OUT_RANGE, PAD_RAMP_YAW_RANGE, PAD_RAMP_DELAY_RANGE, PAD_RAMP_TIME_RANGE, AIM_ASSIST_RANGE, PAD_CURVES, type PadCurve } from './shared/settings'
 import { QUALITY_PICKS, useQualityTier, type QualityPick } from './shared/quality'
 import { qualitySubLine } from './ather/lines-30a'   // SIGNED batch 11-30a, 5
 import { keeperKey } from '@/lib/keeper-local'
@@ -315,6 +315,10 @@ export function OpenOptions({ onClose, keys = WALK_KEYS, extraGame, inGarden = f
           <SensRow id="padRampYaw" label="turn ramp" range={PAD_RAMP_YAW_RANGE} value={s.padRampYaw} onChange={v => setSettings({ padRampYaw: v })} />
           <SensRow id="padRampDelay" label="ramp delay (s)" range={PAD_RAMP_DELAY_RANGE} value={s.padRampDelay} onChange={v => setSettings({ padRampDelay: v })} />
           <SensRow id="padRampTime" label="ramp time (s)" range={PAD_RAMP_TIME_RANGE} value={s.padRampTime} onChange={v => setSettings({ padRampTime: v })} />
+          {/* BETA M459 s3 aim assist (shared/aim-assist.ts), controller only, vs Hollows. Words for @lark (placeholders): 'Aim assist'
+              + its sub line, 'assist strength' */}
+          <Toggle id="aimAssist" label="Aim assist" sub="controller only: slows the turn over a Hollow and eases toward it while you move" on={s.aimAssist} onFlip={() => setSettings({ aimAssist: !s.aimAssist })} />
+          <SensRow id="aimAssistStrength" label="assist strength" range={AIM_ASSIST_RANGE} value={s.aimAssistStrength} onChange={v => setSettings({ aimAssistStrength: v })} />
           <PadBindings />
           <OptionHead>Fixed</OptionHead>
           <div className="grid gap-1" data-keys>

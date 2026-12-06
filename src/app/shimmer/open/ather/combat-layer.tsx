@@ -26,6 +26,8 @@ import { useBirth } from '../birth-gate'
 import { weaponDef } from '../../engine/weapons'
 import { wornBubble } from '../shared/bubble-view'   // BETA M451: the bubble around me takes a blow first (combat.ts hurtKeeper)
 import { hurtKeeper } from './combat'   // M451 check hook (__fight.blow)
+import { groundEntry, sees, BODY_Y, BODY_R } from './combat'   // BETA M459 s3: the aim assist's line of sight + body
+import { setAssistSource } from '../shared/aim-assist'   // BETA M459 s3: the pad's aim assist reads the Hollows from here
 import { newCombat, stepCombat, punchHollow, applyNetHit, remoteH, takeNetHurts, skinOf, fire, reload, populate, revive, spawnHollow, spawnCrawler, SETTLE, topUpDue, HEAD_Y, fxOn, SHAMBLER, FLOATER, POOLER, poolerScale, type Combat, type Terrain, type CombatEvent, type Hollow, type HollowKind, stepTrigger, dropBurst, swapGun, stepAway, canReload, heldGun, M151, groupPack } from './combat'
 import { nestRaise, type LostGround } from './lost-grounds'   // BETA M384 s1
 import { live as liveSolids } from './dynamic-solids'
@@ -944,6 +946,20 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
   // M34 heap (11-19): inactive = every Hollow unmounted (the early return below), so the cached ground envs are nobody's.
   // Free them after a moment, so a waymark fade inside the Wilds does not rebuild them for nothing.
   useEffect(() => { if (active) return; const t = setTimeout(releaseGroundEnvs, 5000); return () => clearTimeout(t) }, [active])
+  useEffect(() => {   // BETA M459 s3: the pad's aim assist (shared/aim-assist.ts) sees the live Hollows while this fight is up. HOLLOWS
+    // ONLY (never a keeper); a body the eye cannot see (the ground, a tower, a structure or solid wall between) is not clear
+    if (!active) return
+    const d = new THREE.Vector3()
+    setAssistSource(() => {
+      if (frozen.current) return null
+      camera.getWorldDirection(d)
+      const e = camera.position
+      return { eye: { x: e.x, y: e.y, z: e.z }, dir: { x: d.x, y: d.y, z: d.z },
+        targets: c.current.hollows.filter(h => h.hp > 0).map(h => ({ x: h.x, y: h.y + BODY_Y, z: h.z, r: BODY_R, kind: 'hollow' as const })),
+        clear: t => groundEntry(T, e.x, e.y, e.z, t.x, t.y, t.z) === null && sees(T, e.x, e.y, e.z, t.x, t.y, t.z) }
+    })
+    return () => setAssistSource(null)
+  }, [active, T, camera])   // eslint-disable-line react-hooks/exhaustive-deps
   const armedRef = useRef(armed); armedRef.current = armed
   // the drawn gun: any range gun (gunplay.ts, which holds the Charred Rifle, Backbone, Roar too) or an engine weapon. A swap
   // takes the new gun's stats and its own clip; a charge in progress is dropped.

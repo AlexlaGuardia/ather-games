@@ -14,6 +14,8 @@ import { newPadState, padStep, releaseAll, padActed, padPrompt, PAD_HINTS, PAD_M
 import { padPedals, PAD_DRIVE_HINTS, PAD_DRIVE_ACTION_HINTS } from './drive-input'   // M386: the triggers are the courser's pedals
 import { audio, audioState } from './gun-sound'
 import { play as sfx } from './sfx'   // M339: menu-move
+import { assistLook, aimView } from './aim-assist'   // BETA M459 s3: pad aim assist (vs Hollows)
+import { getSettings } from './settings'
 
 // ── "a pad is in use" (for the hint and the click-to-play card) ───────────────────────────────────────────────────
 let activeKind: PadKind | null = null
@@ -143,6 +145,9 @@ function clickCursor() {
 let fireSeq = 0, firing = () => false
 /** M459 s2: the turn the bridge has sent (radians) and the pad-in-hand time it was sent over (m459-pad-check reads __pad.look) */
 const lookLog = { dx: 0, dy: 0, dt: 0 }
+/** M459 s3: what the aim assist did (m459-assist-check reads __pad.assist): frames with a body found, the stick's slowdown
+ *  last applied, the pull's radians sent (yaw / pitch), and the last target's distance / angle off its edge */
+const assistLog = { frames: 0, found: 0, slow: 1, pullX: 0, pullY: 0, dist: 0, miss: 0 }
 function apply(e: PadEffect) {
   switch (e.t) {
     case 'keydown': case 'keyup': key(e.t, e.code); return
@@ -217,7 +222,19 @@ export function PadBridge({ menuOpen, driving = false }: { menuOpen: boolean; dr
       setActive(pad && padOwns ? pad.kind : null)
       if (++n % 8 === 0) setLocked(readLocked())
       if (pad && !menu.current) lookLog.dt += dt
-      for (const e of padStep(s, pad, map, menu.current, dt, ctx)) apply(e)
+      // M459 s3: the stick's turn goes through the aim assist (pad only: the mouse never comes this way) before it is sent
+      let turn: [number, number] | null = null
+      for (const e of padStep(s, pad, map, menu.current, dt, ctx)) { if (e.t === 'look') turn = [e.dx, e.dy]; else apply(e) }
+      if (pad && padOwns && !menu.current) {
+        const st = getSettings(), a = assistLook(turn, 'pad', aimView(), s.moving, dt, st)
+        assistLog.frames++; assistLog.slow = a.slow
+        if (a.target) { assistLog.found++; assistLog.dist = a.target.dist; assistLog.miss = a.target.miss }
+        // the pull is in radians: the page scales touch.look by touchSens, so it is sent without it (the stick's turn keeps it, as before)
+        const ts = st.touchSens > 0 ? st.touchSens : 1, px = a.pull[0] / ts, py = a.pull[1] / ts
+        assistLog.pullX += px; assistLog.pullY += py
+        const dx = a.dx - a.pull[0] + px, dy = a.dy - a.pull[1] + py
+        if (dx || dy) apply({ t: 'look', dx, dy })
+      } else if (turn) apply({ t: 'look', dx: turn[0], dy: turn[1] })
     }
     const id = setInterval(tick, 16)
     const handBack = () => { padOwns = false; setActive(null) }
@@ -235,7 +252,7 @@ export function PadBridge({ menuOpen, driving = false }: { menuOpen: boolean; dr
     const wake = () => { map = loadBindings() }     // a pad plugged in (or rebinds saved in voxel3d's panel): re-read the map
     window.addEventListener('blur', blur); window.addEventListener('gamepadconnected', wake)
     ;(window as unknown as { __pad?: unknown }).__pad = { kind: () => activeKind, held: () => [...s.down.values()], menu: () => menu.current, map: () => map,
-      ctx: () => ({ ...ctx }), cursor: () => ({ x: cur.x, y: cur.y, on: cur.on }), ringed: () => ringed()?.textContent?.slice(0, 40) ?? null, look: () => ({ ...lookLog }) }   // M232 probes   // read-only probe (m186-pad-check)
+      ctx: () => ({ ...ctx }), cursor: () => ({ x: cur.x, y: cur.y, on: cur.on }), ringed: () => ringed()?.textContent?.slice(0, 40) ?? null, look: () => ({ ...lookLog }), assist: () => ({ ...assistLog }) }   // M232 probes   // read-only probe (m186-pad-check)
     return () => {
       clearInterval(id); blur(); touch.pedal.on = false; setActive(null); ring(null); cursorOff()
       for (const g of GESTURES) window.removeEventListener(g, gesture, { capture: true })

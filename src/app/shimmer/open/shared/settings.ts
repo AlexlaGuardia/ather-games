@@ -47,6 +47,10 @@ export interface OpenSettings {
   padRampYaw: number
   padRampDelay: number
   padRampTime: number
+  /** BETA M459 s3 (shared/aim-assist.ts): controller aim assist vs Hollows (slowdown near one + a gentle pull while moving).
+   *  PAD ONLY (the mouse never gets it). Default ON at 0.5 (moderate; Alex's call to tune). Strength 0..1, 2 decimals */
+  aimAssist: boolean
+  aimAssistStrength: number
   invertY: boolean
   /** master volume, 0..1 (stored; the open world has no sound yet) */
   volume: number
@@ -56,12 +60,14 @@ export interface OpenSettings {
   autoTier: 'low' | 'high' | null
   autoGpu: string
 }
-export const SETTINGS_DEFAULTS: OpenSettings = { v: 1, tooltips: true, fov: 75, speedFov: true, renderScale: 1.25, mouseSens: 1, touchSens: 1, mouseSensX: 1, mouseSensY: 1, adsMouseSens: 1, rawMouse: true, padDeadIn: 0.18, padDeadOut: 1, padCurve: 'classic', padSens: 1, padSensX: 1, padSensY: 1, adsPadSens: 1, padRampYaw: 0, padRampDelay: 0.25, padRampTime: 0.5, invertY: false, volume: 0.8, quality: 'auto', autoTier: null, autoGpu: '' }
+export const SETTINGS_DEFAULTS: OpenSettings = { v: 1, tooltips: true, fov: 75, speedFov: true, renderScale: 1.25, mouseSens: 1, touchSens: 1, mouseSensX: 1, mouseSensY: 1, adsMouseSens: 1, rawMouse: true, padDeadIn: 0.18, padDeadOut: 1, padCurve: 'classic', padSens: 1, padSensX: 1, padSensY: 1, adsPadSens: 1, padRampYaw: 0, padRampDelay: 0.25, padRampTime: 0.5, aimAssist: true, aimAssistStrength: 0.5, invertY: false, volume: 0.8, quality: 'auto', autoTier: null, autoGpu: '' }
 export const FOV_RANGE = [60, 100] as const, RENDER_RANGE = [0.6, 2] as const, SENS_RANGE = [0.3, 2.5] as const
 /** BETA M459 s1: the mouse's own ranges (2-decimal steps): overall, the H / V split, the ADS multiplier */
 export const MOUSE_SENS_RANGE = [0.1, 5] as const, AXIS_SENS_RANGE = [0.25, 4] as const, ADS_SENS_RANGE = [0.2, 3] as const
 /** BETA M459 s2: the controller's ranges (2 decimals). The outer deadzone always sits at least 0.05 past the inner. */
 export const PAD_DEAD_IN_RANGE = [0, 0.5] as const, PAD_DEAD_OUT_RANGE = [0.5, 1] as const, PAD_RAMP_YAW_RANGE = [0, 3] as const, PAD_RAMP_DELAY_RANGE = [0, 1] as const, PAD_RAMP_TIME_RANGE = [0, 2] as const
+/** BETA M459 s3: aim assist strength (0 = none, 1 = the most) */
+export const AIM_ASSIST_RANGE = [0, 1] as const
 
 const KEY = 'open.settings.v1'
 const subs = new Set<() => void>()
@@ -79,6 +85,7 @@ function padSane(s: OpenSettings) {
     padSens: cent(s.padSens, MOUSE_SENS_RANGE), padSensX: cent(s.padSensX, AXIS_SENS_RANGE), padSensY: cent(s.padSensY, AXIS_SENS_RANGE),
     adsPadSens: cent(s.adsPadSens, ADS_SENS_RANGE), padRampYaw: cent(s.padRampYaw, PAD_RAMP_YAW_RANGE, D.padRampYaw),
     padRampDelay: cent(s.padRampDelay, PAD_RAMP_DELAY_RANGE, D.padRampDelay), padRampTime: cent(s.padRampTime, PAD_RAMP_TIME_RANGE, D.padRampTime),
+    aimAssist: s.aimAssist !== false, aimAssistStrength: cent(s.aimAssistStrength, AIM_ASSIST_RANGE, D.aimAssistStrength),
   }
 }
 function sane(s: OpenSettings): OpenSettings {
