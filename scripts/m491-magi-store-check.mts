@@ -127,10 +127,11 @@ const btn = await p.evaluateHandle(() => [...document.querySelectorAll('button')
 const el = btn.asElement() as import('puppeteer-core').ElementHandle<Element> | null
 ok(!!el, 'a Sit Down button')
 if (el) { await el.evaluate(e => e.scrollIntoView({ block: 'center' })); await sleep(150); if (phone) await el.tap(); else await el.click() }
-ok(await poll(async () => (await p.$$('[data-m359="back"]')).length >= 3, 30000), 'the table deals (card backs on the table)')
+const MINB = phone ? 1 : 3   // the phone table draws only the draw pile's back (opponents' hands are a count)
+ok(await poll(async () => (await p.$$('[data-m359="back"]')).length >= MINB, 30000), 'the table deals (card backs on the table)')
 await sleep(2500)
 const backs = await p.$$eval('[data-m359="back"]', els => els.map(e => e.getAttribute('data-sleeve')))
-ok(backs.length >= 3 && backs.every(b => b === 'crimson'), `★ every back on the table wears crimson (${backs.length}: ${[...new Set(backs)].join(',')})`)
+ok(backs.length >= MINB && backs.every(b => b === 'crimson'), `★ every back on the table wears crimson (${backs.length}: ${[...new Set(backs)].join(',')})`)
 const bg = await p.$eval('[data-m359="back"]', e => getComputedStyle(e).backgroundImage).catch(() => '')
 ok(/58, 18, 24/.test(bg), `the back is drawn in the crimson colours (${bg.slice(0, 60)})`)
 await p.screenshot({ path: `${out}/f-table-crimson.png` })
