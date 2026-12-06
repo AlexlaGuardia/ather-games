@@ -44,7 +44,7 @@ for (const [w, h] of [[1280, 800], [390, 844]] as const) {
       text: el.innerText, art: !!img && img.src.includes('/lucernyx/card') && img.complete && img.naturalWidth > 0,
       start: sr ? { l: sr.left, t: sr.top, r: sr.right, b: sr.bottom } : null,
       startBg: start ? getComputedStyle(start).backgroundColor : '', acRgb: hous ? getComputedStyle(hous).getPropertyValue('--ac-rgb').trim() : '',
-      best: (el.querySelector('[data-lx-best]') as HTMLElement | null)?.innerText.trim() ?? null,
+      best: (el.querySelector('[data-lx-best]') as HTMLElement | null)?.textContent?.replace(/\s+/g, ' ').trim() ?? null, // textContent: gx-label uppercases innerText
     }
   })
   ok(!!t, `${T} B opens on the ready screen [data-lx-title]`)
