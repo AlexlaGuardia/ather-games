@@ -51,6 +51,41 @@ function hexRgb(hex: string): string {
   return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`
 }
 
+// M481: the desktop keybind plate on its own, so a game with no thumb deck (Ward) can show the same plate. Same
+// markup ArcadeControls renders; hidden by default, shown by ArcadeCabinet's desktop media block (.ac-keys).
+export function ArcadeKeyPlate({ accent = '#37e6ff', keys }: { accent?: string; keys: { keys: string; label: string }[] }) {
+  const rgb = hexRgb(accent)
+  // M468: a 4+ key legend wraps to two rows on a portrait cabinet; tighten the plate so it stays inside 1280x800
+  const dense = keys.length > 3
+  return (
+    <div
+      className={`ac-keys mt-1.5 rounded-xl border border-[#d4a843]/30 px-4 items-center justify-center flex-wrap ${dense ? 'py-1.5 gap-x-4 gap-y-1' : 'py-2.5 gap-5'}`}
+      style={{
+        display: 'none',
+        background: 'linear-gradient(to bottom, #15151d 0%, #0c0c12 55%, #08080d 100%)',
+        boxShadow: `inset 0 2px 10px rgba(0,0,0,0.65), inset 0 0 24px rgba(${rgb},0.04), 0 6px 22px rgba(0,0,0,0.5)`,
+      }}
+    >
+      {keys.map((k) => (
+        <span key={k.label} className="flex items-center gap-2 shrink-0">
+          <kbd
+            className={`font-mono text-[11px] font-bold leading-none px-2.5 ${dense ? 'py-1' : 'py-1.5'} rounded-[5px] select-none`}
+            style={{
+              color: '#eafcff',
+              background: `radial-gradient(circle at 50% 34%, rgba(${rgb},0.55), rgba(${rgb},0.2) 70%)`,
+              boxShadow: `0 3px 0 rgba(${rgb},0.28), 0 5px 10px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.3)`,
+              textShadow: '0 1px 2px rgba(0,0,0,0.6)',
+            }}
+          >
+            {k.keys}
+          </kbd>
+          <span className="text-[9px] font-mono tracking-[0.15em] uppercase text-[#d4a843]/70">{k.label}</span>
+        </span>
+      ))}
+    </div>
+  )
+}
+
 export default function ArcadeControls({
   accent = '#37e6ff',
   buttons = [],
@@ -167,8 +202,6 @@ export default function ArcadeControls({
   )
 
   const hasKeys = !!keyLegend?.length
-  // M468: a 4+ key legend wraps to two rows on a portrait cabinet; tighten the plate so it stays inside 1280x800
-  const dense = (keyLegend?.length ?? 0) > 3
 
   return (
     <div className={`w-full ${className}`} style={{ maxWidth }}>
@@ -179,33 +212,7 @@ export default function ArcadeControls({
       {/* DESKTOP KEYBIND PLATE — hidden on mobile (.ac-keys), shown by the ArcadeCabinet
           media query on mouse+hover devices. Slim gold-trim strip of keycaps that reads as
           the same cabinet furniture, minus the thumb hardware nobody uses with a mouse. */}
-      {hasKeys && (
-        <div
-          className={`ac-keys mt-1.5 rounded-xl border border-[#d4a843]/30 px-4 items-center justify-center flex-wrap ${dense ? 'py-1.5 gap-x-4 gap-y-1' : 'py-2.5 gap-5'}`}
-          style={{
-            display: 'none',
-            background: 'linear-gradient(to bottom, #15151d 0%, #0c0c12 55%, #08080d 100%)',
-            boxShadow: `inset 0 2px 10px rgba(0,0,0,0.65), inset 0 0 24px rgba(${rgb},0.04), 0 6px 22px rgba(0,0,0,0.5)`,
-          }}
-        >
-          {keyLegend!.map((k) => (
-            <span key={k.label} className="flex items-center gap-2 shrink-0">
-              <kbd
-                className={`font-mono text-[11px] font-bold leading-none px-2.5 ${dense ? 'py-1' : 'py-1.5'} rounded-[5px] select-none`}
-                style={{
-                  color: '#eafcff',
-                  background: `radial-gradient(circle at 50% 34%, rgba(${rgb},0.55), rgba(${rgb},0.2) 70%)`,
-                  boxShadow: `0 3px 0 rgba(${rgb},0.28), 0 5px 10px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.3)`,
-                  textShadow: '0 1px 2px rgba(0,0,0,0.6)',
-                }}
-              >
-                {k.keys}
-              </kbd>
-              <span className="text-[9px] font-mono tracking-[0.15em] uppercase text-[#d4a843]/70">{k.label}</span>
-            </span>
-          ))}
-        </div>
-      )}
+      {hasKeys && <ArcadeKeyPlate accent={accent} keys={keyLegend!} />}
 
       {/* the control panel — recessed dark deck, gold cabinet trim, corner screws.
           .ac-has-keys marks it hideable on desktop (only when a keyLegend exists, so a

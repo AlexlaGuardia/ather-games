@@ -30,6 +30,8 @@ import {
 } from './lib/ward'
 import { sfx } from './lib/sfx'
 import ArcadeCabinet from '../_components/ArcadeCabinet'
+import { ArcadeKeyPlate } from '../_components/ArcadeControls'
+import { gameAccent } from '@/lib/games'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
@@ -443,6 +445,8 @@ export default function WardPage() {
         )}
       </div>
 
+      {/* M481: Ward had no desktop keybind plate (the only side-panel cabinet without one). Desktop only (.ac-keys). */}
+      <ArcadeKeyPlate accent={gameAccent('ward')} keys={[{ keys: 'click', label: 'bloom' }, { keys: 'Esc / P', label: 'pause' }]} />
       <div className="w-full flex items-center justify-center mt-1.5" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
         <p className="text-[10px] text-[#7fd8e6]/35 font-mono tracking-wider">tap the sky · bloom early, the ring takes a moment</p>
       </div>

@@ -79,3 +79,49 @@ Copy (not visual, for @lark): desktop-only cabinets still say touch words: Drift
 / "drag the stick to swim", Updraft "tap to beat your wings", Ward "tap the sky", Voranyx "drag the stick".
 
 Weakest three (public): **Vault, Rekindle, Updraft**. Back-room Lucernyx and Gravitar score as low.
+
+## Re-score 04:50 (M481, sprites-M481)
+
+Prod, box browser, 1280x800 with the page's REAL desktop CSS (ArcadeCabinet's `@media (hover: hover) and (pointer: fine)`
+body copied out of the page and applied, as `scripts/m462-cabinet-check.mts` does; logged `desktopCss=true` on every
+cabinet) + the catalog at 390x844. Shots + contact sheet: `docs/looks/m481-2026-12-06/`, made by
+`scripts/m481-lineup-rescore.mts`. Every page 200, 0 page errors. Landed since 00:45: M462 (registry accents, lit
+marquee, brighter hall), M468 (catalog legibility + art brightness + blurred hall-bg, Ward/Voranyx fit), M464/M470/M477
+(Rekindle, Vault, Lucernyx title cards), M472/M475 (Atherdash sky, Updraft scene), M473 (desktop side panel), M478.
+
+| Game | 00:45 | 04:50 | Why |
+|---|---|---|---|
+| Catalog (1280) | 3 | 4 | Taglines, PLAY and the star now read; art brightness evened out; hall-bg blurred. Still one empty "next game" slot. |
+| Catalog (390) | 3 | 4 | Same fixes in one column; cards read cleanly. |
+| Mana'nana | 3 | 3 | Unchanged: still not a cabinet (Alex's call, excluded). |
+| Rekindle | 2 | 4 | Real title card over the lit machine scene, amber marquee + START. The side panel holds only SND: a dead column. |
+| Ward | 4 | 4 | Fits now, ice marquee. The only keyboard cabinet with no desktop key plate (fixed below); footer copy says "tap the sky" (@lark). |
+| Updraft | 2 | 4 | The light-column scene fixed the black screen; pink START. Hint under START was unreadable (fixed below). |
+| Seedfall | 3 | 3 | Mint cabinet reads; edge beam + muddy scene unchanged (Seedfall look/feel = Alex's call). |
+| Voranyx | 4 | 4 | Fits, orange cabinet; title block still busy (4 lines + legend + skins row). |
+| Driftling | 4 | 4 | Lively scene, teal cabinet; copy still says "touch and drag" / "drag the stick" (@lark pending). |
+| Squall | 4 | 4 | Violet cabinet + storm; fine. |
+| Dewdrop | 4 | 4 | Indigo cabinet, strong maze; copy over the Dewbear art looks busy but measures fine (tagline 6.7:1). Hint under START was unreadable (fixed below). |
+| Vault | 2 | 4 | Title card over the crossing scene, gold START. Top 40% of the screen is empty dark (world M480 is in vault/**). |
+| Atherdash | 4 | 5 | Sky + rings fill the old empty top third; red cabinet; best screen in the lineup now. |
+| Lucernyx (back-room) | 2 | 4 | Title card with the lantern; real tab title. |
+| Gravitar (back-room) | 2 | 3 | In the cabinet now (gold housing, marquee, MENU). Tab title still "Ather: an open world" (play's M479 files). |
+
+Cross-cutting now: every cabinet has its own lit marquee + accent, the hall reads around the housing, and every
+public game opens on a title card. What still hurts on EVERY cabinet: (a) the START hint line ("or press Enter",
+"then tap to fly") was rgba(accent, 0.5) at 9 px and near-invisible on the pink/red/amber cabinets; (b) the M473 side
+panel is mostly empty below the key plate (a dark column ~60% of the housing height); (c) inactive mode chips
+("daily #340") at /55 sit dim (in-screen cyan, part of the accent-unification call, excluded).
+
+Measured before building (`scripts/m481-readability-check.mts`: contrast against the p90 background behind the text,
+read with the text hidden): every START hint failed, 1.59 (Updraft) to 3.70 (Seedfall); Dewdrop's tagline/best line
+PASSED at 6.7/10.2 (the eye was wrong: the art behind is busy, not bright), so Dewdrop drops back to 4 and gets no fix;
+key-plate labels pass at ~4.65; Ward is the one keyboard cabinet with NO desktop key plate.
+
+Fixes built (M481, S): **1. START hint legible** (`src/app/_components/ArcadeStart.tsx`: accent at 0.9 + a dark halo,
+every cabinet at once). **2. Ward desktop key plate** (`ArcadeKeyPlate` exported from
+`src/app/_components/ArcadeControls.tsx`, same markup the other cabinets render; Ward shows `click · bloom` +
+`Esc / P · pause`, words already in the lineup; desktop only, 390 unchanged).
+
+Next candidates: the empty side-panel column (a layout call: fill it with the game's key art / best list, or let the
+screen take the width back); Vault's empty top band (after M480); Gravitar `layout.tsx` metadata; Voranyx title block.

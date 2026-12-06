@@ -58,7 +58,10 @@ export function StartButton({
       >
         ▶ {label}
       </button>
-      <span className="text-[9px] font-mono tracking-[0.18em] uppercase" style={{ color: `rgba(${rgb},0.5)` }}>{hint}</span>
+      {/* M481: the hint was rgba(accent, 0.5) at 9 px and measured 1.6-3.6:1 over the screen scenes (near-invisible on
+          the pink/red/indigo cabinets). Now the accent mixed half with a pale white (keeps the hue, a dark accent like
+          Dewdrop's indigo cannot reach 4.5:1 on its own) plus a dark halo (scripts/m481-readability-check.mts). */}
+      <span className="text-[9px] font-mono tracking-[0.18em] uppercase" style={{ color: `color-mix(in srgb, rgb(${rgb}) 50%, #f2f5ff)`, textShadow: '0 0 3px rgba(5,6,15,0.95), 0 1px 2px rgba(5,6,15,0.9)' }}>{hint}</span>
     </div>
   )
 }
