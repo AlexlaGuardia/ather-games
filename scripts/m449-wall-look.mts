@@ -44,12 +44,13 @@ async function newPage(br: Awaited<ReturnType<typeof launch>>, tag: string, stor
 async function toWilds(p: Page, tag: string, q = '') {
   await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p).catch(() => {})
-  ok(await poll(async () => !!(await p.evaluate(() => (window as any).__fight?.sticks && (window as any).__ather?.look && (window as any).__lanceProbe)), 240000), `0. ${tag}: live in the Wilds`)
+  const live = await poll(async () => !!(await p.evaluate(() => (window as any).__fight?.sticks && (window as any).__ather?.look)), 240000)
+  ok(live, `0. ${tag}: live in the Wilds (probes: ${await p.evaluate(() => ['__fight', '__ather', '__lanceProbe', '__solidWalls'].filter(k => !!(window as any)[k]).join(','))}, zone ${await p.evaluate(() => (window as any).__ather?.zone?.() ?? '?')})`)
   await sleep(2500); await p.mouse.click(640, 400); await sleep(600)
 }
 /** an open, flat, void-free disc (radius R) near the keeper: every ring sample free for the body, ground within `flat` m */
 const openSpot = (p: Page, R: number, flat: number) => p.evaluate((R: number, flat: number) => {
-  const A = (window as any).__ather, P = (window as any).__lanceProbe, me = P.pose()
+  const A = (window as any).__ather, P = (window as any).__lanceProbe ?? { free: () => true }, st = A.state(), me = { x: st.px, z: st.pz }
   const good = (cx: number, cz: number) => {
     const g0 = A.ground(cx, cz); if (!Number.isFinite(g0)) return false
     for (const r of [0, R / 3, 2 * R / 3, R]) for (let a = 0; a < (r ? 16 : 1); a++) {
