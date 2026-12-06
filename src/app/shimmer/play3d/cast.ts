@@ -43,7 +43,7 @@
 // no-op is how the old ward/restore/surge tags read as "cast does nothing, must be a bug." The test
 // asserts full coverage, so a newly authored canon move cannot slip through unclassified.
 
-import { KEEPER_MOVES, type KeeperMove, type MoveTier, knownMoves } from './keeper-moves'
+import { KEEPER_MOVES, RULED_OFF_LANE, type KeeperMove, type MoveTier, knownMoves } from './keeper-moves'
 import { SENSE_RADIUS } from './tremor-sense'
 import { CLOAK_BURN, CLOAK_REBUILD } from './flame-cloak'
 import { RUNES } from './birth/runes.data'
@@ -1017,7 +1017,8 @@ export function eligibleMoves(owned: string[], birth: string | null, kind: SlotK
       m.tier === kind &&
       hasLearned(book, m.id) &&
       (!m.birthExclusive || m.birthExclusive === birth) &&
-      (!onIt || onLane(m, onIt)),
+      // M453 s3: a RULED off-lane ultimate (Flame Barrage) skips only the lane half; `carried` already holds every rune of it
+      (!onIt || onLane(m, onIt) || (kind === 'ultimate' && RULED_OFF_LANE.has(m.id))),
   )
   return [...known].sort((a, b) => Number(isBuilt(b.id)) - Number(isBuilt(a.id)))
 }

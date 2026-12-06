@@ -464,6 +464,12 @@ export const SHELVED_MOVES: ReadonlySet<string> = new Set([
   // RE-LETTERED (M406 s2).
 ])
 export const isShelved = (id: string): boolean => SHELVED_MOVES.has(id)
+/** ★ M453 s3: the RULED off-lane ultimates. Flame Barrage is Star + Breeze, two states, so no birth rune's state lane holds
+ *  both letters; canon names it THE off-lane signature (moves.md:501, runes.md "WHAT OFF-LANE DEVELOPMENT GRANTS", RULED
+ *  08-26: Veyra is Star-born and it needs Breeze, developed). An id here passes the build's lane fence (cast.ts
+ *  eligibleMoves, gems.ts bindLetters) on canon's own gate alone: the keeper CARRIES every rune it is written in, and has
+ *  learned it. ⚠ Only a canon ruling adds an id; the lane rule stands for every other move (flame-barrage-slot.test). */
+export const RULED_OFF_LANE: ReadonlySet<string> = new Set(['flame-barrage'])
 /** M443: a shelved BIRTH word's stand-in, the move that replaced it in the in-game set. An old save of a keeper born on that
  *  rune with no creation pick (birth-pick.ts) would otherwise have an EMPTY Q: it gets this word body-held instead. */
 export const SHELF_STAND_IN: Readonly<Record<string, string>> = { 'forked-bolt': 'static-burst' }   // M441 (Alex 12-05)

@@ -46,7 +46,7 @@
  * ⛔ never: socket, sigil, slot (the Citadel's), amulet / pendant (Lazerin's), cuff / collar, forge, band.
  */
 import { ALL_BANDS, LANE_FOR_KIND, laneRunes, type SlotKind } from './cast'
-import { moveById, type KeeperMove } from './keeper-moves'
+import { moveById, RULED_OFF_LANE, type KeeperMove } from './keeper-moves'
 import { keeperKey } from '@/lib/keeper-local'
 import { loadBirthPick, standInTactical } from './birth-pick'
 
@@ -148,7 +148,9 @@ export function bindLetters(l: Letters, vessel: Vessel, m: KeeperMove, birth: st
   if (!need.length) return l
   const lane = LANE_FOR_KIND[VESSELS_KIND[vessel]]
   const onLane = lane ? laneRunes(birth, lane) : null
-  if (onLane && need.some((r) => !onLane.has(r))) return null   // the vessel gates the lane, physically
+  // the vessel gates the lane, physically; M453 s3: but the focus takes a RULED off-lane ultimate's letters (Veyra's Breeze)
+  const ruled = vessel === 'focus' && m.tier === 'ultimate' && RULED_OFF_LANE.has(m.id)
+  if (onLane && !ruled && need.some((r) => !onLane.has(r))) return null
   const fromVessel = missingLetters(need, l.vessels[vessel])     // what the vessel does not already hold
   const set = need.length - fromVessel.length
   const bag = { ...l.bag }
