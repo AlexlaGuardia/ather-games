@@ -5,7 +5,8 @@
 //  5 Build: everything stands, saved; a reload renders the built plot with 0 page errors
 // s2: 6 floor on floor 25% yes / 50% no  7 wall panel on wall panel 25% yes / 50% no  8 a slab aimed off the metre lines inside
 //  a closed room snaps flush onto its cells; the plan kept over a reload
-//   npx tsx scripts/m460-loose-check.mts [--url ...] [--out dir]
+//   npx tsx scripts/m460-loose-check.mts [--url ...] [--out dir] [--leg8]
+//   --leg8: leg 8 alone (room snap + its reload) on a fresh test garden; the full run passes the 500 s box-browser cap (sprites-M460refuse)
 import puppeteer from 'puppeteer-core'
 import { showTab, pickCard as pickCardLib } from './lib/plan-menu.mts'
 import { mkdirSync } from 'fs'
@@ -19,6 +20,7 @@ const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m460
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
+const LEG8 = process.argv.includes('--leg8')
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 let W = 1280, H = 800; const PITCH = 0.98   // = build-mode.tsx BUILD_CAM.PITCH
 
@@ -110,6 +112,7 @@ async function run() {
   const look = (x: number, z: number) => p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), x, z).then(() => sleep(500))
   await load(); await sleep(1500)
   ok(await fly(), `   ${N}: plan mode`)
+  if (!LEG8) {
   // 1 floor, then a wall across it
   await look(X0 + 1, RZ)
   await pickCard('goldwood_slab_wide'); ok(await setAt(X0 + 1, RZ), `1. a wide floor slab planned at (${X0 + 1}, ${RZ})`); await stop()
@@ -146,6 +149,7 @@ async function run() {
   const r5 = await read(); ok(JSON.stringify(r5.pieces) === JSON.stringify(b5.pieces) && JSON.stringify(r5.walls) === JSON.stringify(b5.walls), '5. after a reload the built plot is the same')
   await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, Math.PI), X0 + 4, RZ - 5); await sleep(2500)
   ok(await fly(), `   ${N}: plan mode for the shot`); await look(X0 + 4, RZ + 1); await settled(); await shot('m460-5-built')
+  }
   // ── s2 (Alex 12-05 21:1x): the SAME kind may overlap up to ~40% (the grid is a quarter metre: 25% yes, 50% no), and a slab
   // set inside a room the walls close snaps flush onto the room's metre cells. Aimed CLOSED-LOOP on __build.point() so the
   // ghost really sits on the target before the click (open-loop screenOf drags land off target at 1280x800).
@@ -162,6 +166,7 @@ async function run() {
   }
   const tryPlan = async (x: number, z: number) => { const n = (await planned()).length, a = await aimTo(x, z); if (!a.ok) return 'off target'; await unblock(a.q.x, a.q.y); await p.mouse.click(a.q.x, a.q.y); await sleep(900); await reblock(); return (await planned()).length === n + 1 ? 'planned' : `refused: ${await why()}` }
   const lastPlanned = async () => (await planned()).at(-1)
+  if (!LEG8) {
   const FZ = RZ - 4   // 6 floor on floor: a wide slab over X0..X0+2 x FZ-1..FZ+1
   await look(X0 + 1, FZ)
   await pickCard('goldwood_slab_wide'); const f0 = await tryPlan(X0 + 1, FZ)
@@ -180,6 +185,7 @@ async function run() {
   const w2 = await tryPlan(X0, WZ); ok(w2.startsWith('refused'), `7. a 1 m wall panel sharing 50% is BLOCKED (${w2})`)
   ok(w2.includes('A planned piece is there.'), `7. the wall-panel refusal SAYS why on the message line, as the floor's does (${w2})`)
   await stop(); await settled(); await shot('m460-7-wall-overlap')
+  }
   // 8 a closed 3 x 3 room, then a wide slab aimed OFF its metre lines inside it: it lands flush on the room's cells
   const RX = X0 + 5, RZ0 = RZ - 9
   await look(RX + 1.5, RZ0 + 1.5); await pickCardLib(p, 'walls:goldwood'); await sleep(500)
@@ -196,7 +202,7 @@ async function run() {
   await stop(); await settled(); await shot('m460-8-room-snap')
   // and saved over a reload
   const p8 = await read(); await load(); const r8 = await read()
-  ok(JSON.stringify(r8.planned) === JSON.stringify(p8.planned) && (r8.planned ?? []).length === 5, `8. the s2 plan (5 planned pieces) is the same after a reload (${(r8.planned ?? []).length})`)
+  ok(JSON.stringify(r8.planned) === JSON.stringify(p8.planned) && (r8.planned ?? []).length === (LEG8 ? 1 : 5), `8. the s2 plan (${LEG8 ? 1 : 5} planned pieces) is the same after a reload (${(r8.planned ?? []).length})`)
   ok(errs.length === 0, `5. 0 page errors${errs.length ? ': ' + errs.slice(0, 2).join(' | ') : ''}`)
   await p.close()
 }

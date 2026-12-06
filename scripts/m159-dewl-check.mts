@@ -96,6 +96,9 @@ const mineOne = async (kind: string, strip = false): Promise<{ c: Cand; drops: {
     if (!on) { console.log(`     (${kind} ${c.id}: not in the crosshair, next)`); continue }
     await A('setMana(100)'); await A('mine()'); await frame()
     if (strip) {   // what a save from before dewls looks like: the roll without them
+      // M446 sweep2: the record is written as the work begins, a frame or more after mine() (EliteDesk 1206-040709 read it at once: threw)
+      for (let i = 0; i < 40 && !(await ls(GATHER))?.[`crystal:${c.id}`]; i++) { await frame(); await sleep(250); if (i % 8 === 7) await A('mine()') }
+      if (!(await ls(GATHER))?.[`crystal:${c.id}`]) { ok(false, `${kind}: a half-worked record to strip (none under ${GATHER} crystal:${c.id})`); continue }
       await p.evaluate((k, GK) => { (window as any).__strip = 1; const g = JSON.parse(localStorage.getItem(GK)!); g[k].drops = g[k].drops.filter((d: { id: string }) => d.id !== 'dewl'); localStorage.setItem('m159.strip', JSON.stringify(g)) }, `crystal:${c.id}`, GATHER)
       const g = await p.evaluate(() => localStorage.getItem('m159.strip')!); await p.evaluateOnNewDocument((g, GK) => { const s = localStorage.getItem('m159.strip'); if (s) { localStorage.setItem(GK, s); localStorage.removeItem('m159.strip') } void g }, g, GATHER)
       await load(); await travel(c)
@@ -112,8 +115,9 @@ const mineOne = async (kind: string, strip = false): Promise<{ c: Cand; drops: {
 /** M446 s3: walk the entry tiles and take, per kind, the crystals the GAME holds there (nearest the entry first, none in a void) */
 const scout = async () => {
   for (const k of KINDS) cands[k] = []
-  for (const e of entries.slice(0, 10)) {
-    if (KINDS.every(k => cands[k].length >= 3)) break
+  // M446 sweep2: past the first 10 entry tiles only while a kind still has NO candidate (1206-040709: 0 violet in 10 reaches)
+  for (const [n, e] of entries.entries()) {
+    if (KINDS.every(k => cands[k].length >= 3) || (n >= 10 && KINDS.every(k => cands[k].length >= 1)) || n >= 24) break
     await travel(e)
     type Near = { crystals: { id: string; x: number; z: number; kind: string }[] } | null
     let near: Near = null
