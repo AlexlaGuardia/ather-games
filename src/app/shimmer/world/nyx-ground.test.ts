@@ -15,7 +15,8 @@ import { setNyxClear } from './nyx-clear'
 import { cleanEdits } from '../open/ather/wilds-edits'
 import { applyNyxLayer } from './nyx-builder'
 import { foundationOf, padGround, PAD_H, walkInStep } from './nyx-foundations'
-import { padSite, levelSites, nearBore, boreKeep, BORE_KEEP, outsideSite, ringed, ringOf, cellTouches, stationKeep, RING_MAX, BANK_SLOPE, WATER, type PadSite } from './nyx-ground'
+import { padSite, levelSites, levelMouthPads, mouthGuard, coreVertices, nearBore, boreKeep, BORE_KEEP, outsideSite, ringed, ringOf, cellTouches, stationKeep, RING_MAX, BANK_SLOPE, WATER, MOUTH_FADE, MOUTH_TOL, type PadSite, type Keep } from './nyx-ground'
+import { fitBoreMouths, mouthGround } from '../open/continent/passage-fit'
 import { cutStationFor, toW, CUT_RECTS } from '../open/continent/station-cut'
 import { ROAD_DEFAULTS } from '../open/ather/road-level'
 
@@ -37,13 +38,16 @@ const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
 setNyxClear(true)
 const L = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
 applyNyxLayer(L.meta as never, L.h, cleanEdits(JSON.parse(readFileSync('src/app/shimmer/world/nyx-edits.json', 'utf8'))))
+const fits = fitBoreMouths(L)   // the game's order (page.tsx): his layer, the bore fit + portal seat, the Station's cut, the pads
+ok(fits.length > 0, `the bore is fitted to his ground (${fits.length} mouth)`)
 const cut = cutStationFor(L)
 ok(!!cut, 'the Station cut is laid')
 const doors = L.meta.places.flatMap(p => doorsCached(L, p.id))
 const sites: PadSite[] = []
 const skipped: string[] = []
 for (const d of doors) { const s = padSite(d, L.heightAt); if (s && !nearBore(L, s)) sites.push(s); else if (s) skipped.push(s.key) }
-ok(sites.length === 35 && skipped.join() === 'front:kindled-mug,front:smithy,front:gunshop:rune-hold', `35 pads level their ground; the three by the Passage's east mouth keep their s6 pads (${skipped.join()})`)
+ok(sites.length === 35 && skipped.join() === 'front:kindled-mug,front:smithy,front:gunshop:rune-hold', `35 pads level their ground in the first pass; the three by the Passage's east mouth go in the second (s2) (${skipped.join()})`)
+const nearSites = doors.map(d => padSite(d, L.heightAt)).filter((s): s is PadSite => !!s && nearBore(L, s))
 const before = Float32Array.from(L.h)
 const terrace = () => { if (!cut) return 0; const F = cut.frame, [s0, s1, t0, t1] = CUT_RECTS[0]; let w = 0
   for (let s = s0; s <= s1; s += 1) for (let t = t0; t <= t1; t += 1) { const [x, z] = toW(F, s, t); w = Math.max(w, Math.abs(L.heightAt(x, z) - F.level)) } return w }
@@ -51,7 +55,17 @@ const terraceBefore = terrace()
 const { nx, nz, cell, sizeX, sizeZ } = L.meta, hx = sizeX / 2, hz = sizeZ / 2
 const vk = (x: number, z: number) => Math.round((z + hz) / cell) * nx + Math.round((x + hx) / cell)
 if (MUT === 1) for (const s of sites) s.v1 -= 2                         // the leveled site loses its apron
-const reps = levelSites(L, sites, boreKeep(L, MUT === 4 ? undefined : stationKeep(cut, L)))
+const guardBefore = (() => { const g = mouthGuard(L); return (k: number) => { const i = k % nx; return g(i * cell - hx, ((k - i) / nx) * cell - hz) } })()
+const fitBefore = (L.meta.network?.tunnels ?? []).map(t => [mouthGround(L, t, 0), mouthGround(L, t, 1)])
+const cored = new Set<number>()
+const reps = levelSites(L, sites, boreKeep(L, MUT === 4 ? undefined : stationKeep(cut, L)), undefined, cored)
+// s2: the three mouth pads, the mouth-aware second pass (MUT=5: no fade, MUT=6: no guard)
+const mouth = MUT === 5 || MUT === 6
+  ? (() => { const g = mouthGuard(L), sk = stationKeep(cut, L); const k2: Keep = MUT === 6 ? sk : (x, z) => (g(x, z) < 0 ? NaN : sk(x, z)); return { sites: nearSites, kept: [] as string[], reps: levelSites(L, nearSites, k2, undefined, cored) } })()
+  : levelMouthPads(L, nearSites, cored, stationKeep(cut, L))
+ok(mouth.sites.length === 3 && mouth.kept.length === 0, `s2: the Mug, the Smithy and Rune Hold's gun shop level their ground (${mouth.sites.map(s => s.key).join()}; kept ${mouth.kept.join() || 'none'})`)
+ok(nearSites.every(S => coreVertices(L, S).length > 0), 'every mouth pad has a core')
+sites.push(...mouth.sites); reps.push(...mouth.reps)
 if (MUT === 2) for (const s of sites.slice(0, 5)) L.h[vk(s.x, s.z)] += 0.3   // a bump under a pad
 if (MUT === 3) for (const s of sites.slice(0, 8)) { const x = s.x + s.fx * (s.v1 + cell + 2), z = s.z + s.fz * (s.v1 + cell + 2); L.h[vk(x, z)] = before[vk(x, z)] + 9 }   // a wall raised in a bank
 
@@ -79,14 +93,15 @@ for (const S of sites) {
 // 3. the blend ring adds no step: every grid edge from a leveled vertex out to the ground round it is no steeper than the
 // ground's own step there plus the road tool's bank slope over the run (BANK_SLOPE x 5 m). A pad cut into a cliff deeper than
 // the widest ring can fade is named, not hidden: CLIFF_PADS
-const CLIFF_PADS = new Set((process.env.CLIFFS ?? '').split(',').filter(Boolean))
+const CLIFF_PADS = new Set((process.env.CLIFFS ?? 'front:kindled-mug').split(',').filter(Boolean))   // s2: the Mug, at the foot of a ~50 m face
 {
   let lake = 0
-  const core = new Uint8Array(nx * nz), owner = new Map<number, string>()
-  sites.forEach(S => { const i0 = Math.floor((S.x - 60 + hx) / cell), j0 = Math.floor((S.z - 60 + hz) / cell)
+  const core = new Uint8Array(nx * nz), owner = new Map<number, string>(), near = new Map<number, number>()   // a vertex's pad = the nearest
+  // a vertex's pad = the nearest one that could have moved it (its report's reach and deepest cut / fill), else the nearest
+  sites.forEach((S, n) => { const i0 = Math.floor((S.x - 60 + hx) / cell), j0 = Math.floor((S.z - 60 + hz) / cell)
     for (let j = j0; j <= j0 + 24; j++) for (let i = i0; i <= i0 + 24; i++) { const x = i * cell - hx, z = j * cell - hz, k = j * nx + i
       if (cellTouches(S, x - cell, z - cell, cell) || cellTouches(S, x, z - cell, cell) || cellTouches(S, x - cell, z, cell) || cellTouches(S, x, z, cell)) core[k] = 1
-      if (outsideSite(S, x, z) < cell * 2 + RING_MAX && !owner.has(k)) owner.set(k, S.key) } })
+      const o = outsideSite(S, x, z), rank = o + (o <= reps[n].reach + cell * 2 && Math.abs(L.h[k] - before[k]) <= Math.max(reps[n].cut, reps[n].fill) + 1e-3 ? 0 : 1000); if (o < cell * 2 + RING_MAX && rank < (near.get(k) ?? Infinity)) { owner.set(k, S.key); near.set(k, rank) } } })
   const worstBy = new Map<string, number>()
   for (let k = 0; k < nx * nz; k++) {
     if (L.h[k] === before[k]) continue
@@ -100,6 +115,7 @@ const CLIFF_PADS = new Set((process.env.CLIFFS ?? '').split(',').filter(Boolean)
       const now = Math.abs(L.h[q] - L.h[k]), was = Math.abs(before[q] - before[k]), over = now - (was + BANK_SLOPE * cell)
       const key = owner.get(k) ?? owner.get(q) ?? '?'
       if (over > 0.011) worstBy.set(key, Math.max(worstBy.get(key) ?? 0, over))
+      if (process.env.WHERE && over > 0.011 && key === process.env.WHERE) console.log('   step', i * cell - hx, j * cell - hz, '->', ii * cell - hx, jj * cell - hz, 'was', before[k].toFixed(2), before[q].toFixed(2), 'now', L.h[k].toFixed(2), L.h[q].toFixed(2), 'core', core[k], core[q])
     }
   }
   for (const [key, w] of worstBy) if (!CLIFF_PADS.has(key)) ok(false, `${key}: the blend ring adds a step ${w.toFixed(2)} m past the ground's own or the road bank's`)
@@ -107,12 +123,24 @@ const CLIFF_PADS = new Set((process.env.CLIFFS ?? '').split(',').filter(Boolean)
   ok(lake === 0, `no lake filled outside a core (${lake})`)
 }
 
-// 3b. nothing moves near a bore's mouth (the Passage's floor is fitted to the ground there, passage-fit.ts)
-{ let moved = 0
-  for (const t of L.meta.network?.tunnels ?? []) for (const [mx, mz] of [t.pts[0], t.pts[t.pts.length - 1]]) {
-    const i0 = Math.round((mx + hx) / cell), j0 = Math.round((mz + hz) / cell), r = Math.ceil(30 / cell)
-    for (let j = j0 - r; j <= j0 + r; j++) for (let i = i0 - r; i <= i0 + r; i++) if (Math.hypot(i * cell - hx - mx, j * cell - hz - mz) < 30 && L.h[j * nx + i] !== before[j * nx + i]) moved++ }
-  ok(moved === 0, `no ground within 30 m of a bore mouth moved (${moved}; BORE_KEEP ${BORE_KEEP})`) }
+// 3b. (s2: was 'nothing within 30 m of a mouth moves'; the mouth pads now level, so the assert is the ground the BORE owns)
+// nothing the bore owns moves: the mouth, the road the fit reads out to 12 m, the portal's seated hill (passage-fit.ts); the
+// fit still reads the same road at every mouth; a mouth pad's ring fades out before the guard (no vertex within MOUTH_FADE
+// of it moved by more than its fade allows)
+{ let moved = 0, steep = 0
+  const cores = new Set(sites.flatMap(S => coreVertices(L, S)))
+  for (let k = 0; k < nx * nz; k++) {
+    if (L.h[k] === before[k]) continue
+    const g = guardBefore(k), dh = Math.abs(L.h[k] - before[k]), i = k % nx, j = (k - i) / nx
+    if (g < 0 && !(cores.has(k) && dh <= MOUTH_TOL + 1e-6)) moved++
+    // the guard's edge: a moved vertex beside an unmoved guard vertex adds no step past the ground's own + the bank slope (no cliff pad exempt)
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = (j + dj) * nx + i + di; if (guardBefore(q) < 0 && L.h[q] === before[q] && !cores.has(k) && Math.abs(L.h[q] - L.h[k]) > Math.abs(before[q] - before[k]) + BANK_SLOPE * cell + 0.011) steep++ }
+  }
+  ok(moved === 0, `no ground the bore owns moved past MOUTH_TOL (a mouth pad's core on the road at the mouth: ${moved} vertices; guard = the fit's road + the portal seat)`)
+  ok(steep === 0, `a mouth pad's ring fades out before the guard: no added step at its edge (${steep}; MOUTH_FADE ${MOUTH_FADE} m)`)
+  const fitAfter = (L.meta.network?.tunnels ?? []).map(t => [mouthGround(L, t, 0), mouthGround(L, t, 1)])
+  ok(fitAfter.every((a, i) => a.every((y, e) => Math.abs(y - fitBefore[i][e]) <= MOUTH_TOL)), `the fit reads the same road at every mouth (${JSON.stringify(fitBefore)} -> ${JSON.stringify(fitAfter)})`)
+  void BORE_KEEP }
 
 // 4. the Station's terrace (station-cut.ts: the hall + a metre round it at the cut's level): no pad unlevels it (the cut only
 // lowers, so it holds a few hollows under its line: a pad's core may fill one, never cut it or raise it past its line)

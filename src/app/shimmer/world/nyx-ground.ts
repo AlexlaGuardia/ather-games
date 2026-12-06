@@ -26,6 +26,8 @@ import { foundationOf, primeFoundation, RIM, APRON, type Foundation } from './ny
 import type { Building } from '../open/towns/plan'
 import { ROAD_DEFAULTS } from '../open/ather/road-level'
 import { toST, keepM, CUT_RECTS, WALL_IN, type HallFrame } from '../open/continent/station-cut'
+import { SEAT_REACH, SEAT_WING } from '../open/continent/passage-fit'
+import { TUNNEL_WALK } from '../open/region'
 
 /** the bank: the road tool's (road-level.ts ROAD_DEFAULTS: bank width, bank slope) */
 export const BANK_SLOPE = ROAD_DEFAULTS.bankSlope
@@ -40,6 +42,8 @@ export interface PadSite {
   level: number
   /** the foundation's shift out from a cliff on his sculpt: it keeps it on the leveled ground */
   shift: number
+  /** how far a mouth pad's trim may go (s2): the s6 pad's own extent less its RIM, never inside the old house's footprint */
+  min?: { u0: number; u1: number; v0: number }
 }
 
 /** the site a lit door levels (null = outdoors, no pad). `heightAt` = his sculpt, before any leveling. */
@@ -55,7 +59,7 @@ export const CLIFF = 8
 export function siteOf(key: string, f: Foundation, b: Pick<Building, 'w' | 'd'>, heightAt: (x: number, z: number) => number): PadSite | null {
   const level = heightAt(f.at.x, f.at.z)
   if (!Number.isFinite(level)) return null
-  const S: PadSite = { key, x: f.x, z: f.z, ex: f.ex, ez: f.ez, fx: f.fx, fz: f.fz, u0: -b.w / 2 - RIM, u1: b.w / 2 + RIM, v0: -b.d / 2 - RIM, v1: b.d / 2 + f.shift + APRON, level, shift: f.shift }
+  const S: PadSite = { key, x: f.x, z: f.z, ex: f.ex, ez: f.ez, fx: f.fx, fz: f.fz, u0: -b.w / 2 - RIM, u1: b.w / 2 + RIM, v0: -b.d / 2 - RIM, v1: b.d / 2 + f.shift + APRON, level, shift: f.shift, min: { u0: Math.max(f.u0, -b.w / 2), u1: Math.min(f.u1, b.w / 2), v0: Math.max(f.v0, -b.d / 2) } }
   const g = (u: number, v: number) => heightAt(S.x + S.ex * u + S.fx * v, S.z + S.ez * u + S.fz * v)
   const steps = (a: number, c: number) => { const k = Math.max(1, Math.ceil(Math.abs(c - a))); return Array.from({ length: k + 1 }, (_, i) => a + ((c - a) * i) / k) }
   const cliff = (u: number, v: number) => g(u, v) > level + CLIFF
@@ -111,7 +115,25 @@ export interface LevelReport { key: string; core: number; bank: number; cut: num
 export type Keep = (x: number, z: number) => number | null
 /** a pad whose core reaches a kept terrace within this of its own level takes the terrace's level */
 export const SNAP = 0.5
-export function levelSites(R: Grid, sites: PadSite[], keep: Keep = () => null): LevelReport[] {
+/** the grid vertices of a pad's CORE: a vertex is core when one of its four cells touches the pad (the terrain draws a point
+ *  from its cell's four corners) */
+export function coreVertices(R: Grid, S: PadSite): number[] {
+  const { nx, nz, cell, sizeX, sizeZ } = R.meta, hx = sizeX / 2, hz = sizeZ / 2
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
+  for (const u of [S.u0 - cell - 1, S.u1 + cell + 1]) for (const v of [S.v0 - cell - 1, S.v1 + cell + 1]) {
+    const x = S.x + S.ex * u + S.fx * v, z = S.z + S.ez * u + S.fz * v
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z)
+  }
+  const ks: number[] = []
+  for (let j = Math.max(0, Math.floor((z0 + hz) / cell)); j <= Math.min(nz - 1, Math.ceil((z1 + hz) / cell)); j++)
+    for (let i = Math.max(0, Math.floor((x0 + hx) / cell)); i <= Math.min(nx - 1, Math.ceil((x1 + hx) / cell)); i++) {
+      const x = i * cell - hx, z = j * cell - hz
+      if (cellTouches(S, x - cell, z - cell, cell) || cellTouches(S, x, z - cell, cell) || cellTouches(S, x - cell, z, cell) || cellTouches(S, x, z, cell)) ks.push(j * nx + i)
+    }
+  return ks
+}
+/** `fade(x, z)` (s2, the mouth pads): 0..1, scales a ring vertex's offset (1 = as s1). `cored`: collects every core vertex laid. */
+export function levelSites(R: Grid, sites: PadSite[], keep: Keep = () => null, fade?: (x: number, z: number) => number, cored?: Set<number>): LevelReport[] {
   const { nx, nz, cell, sizeX, sizeZ } = R.meta, hx = sizeX / 2, hz = sizeZ / 2
   const reps: LevelReport[] = []
   const boxOf = (S: PadSite, m: number) => {
@@ -163,7 +185,7 @@ export function levelSites(R: Grid, sites: PadSite[], keep: Keep = () => null): 
       for (const c of cv) { const d2 = (x - c.x) ** 2 + (z - c.z) ** 2, w = 1 / d2 ** 3; r = Math.min(r, Math.sqrt(d2)); wsum += w; dsum += c.d * w }
       if (r >= B) continue
       const was = R.h[k]
-      set(rep, k, ringed(was, dsum / wsum, r, B), false)
+      set(rep, k, ringed(was, (dsum / wsum) * (fade ? fade(x, z) : 1), r, B), false)
       if (R.h[k] !== was) rep.reach = Math.max(rep.reach, r)
     }
   })
@@ -171,7 +193,7 @@ export function levelSites(R: Grid, sites: PadSite[], keep: Keep = () => null): 
     const [i0, i1, j0, j1] = boxOf(S, cell + 1)
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       if (!isCore(S, i, j) || keep(i * cell - hx, j * cell - hz) !== null) continue
-      set(reps[n], j * nx + i, S.level, true)
+      set(reps[n], j * nx + i, S.level, true); cored?.add(j * nx + i)
     }
   })
   return reps
@@ -193,17 +215,89 @@ export function boreKeep(R: Bores, also: Keep = () => null): Keep {
   return (x, z) => (ms.some(([mx, mz]) => Math.hypot(x - mx, z - mz) < BORE_KEEP) ? NaN : also(x, z))
 }
 
+// ── M486 s2: THE THREE PADS BY THE PASSAGE'S EAST MOUTH (the Kindled Mug, the Smithy, Rune Hold's gun shop). s1 skipped every pad
+// within BORE_KEEP of a mouth: its first build laid the Mug's ring over the mouth after the bore was fitted, and the Smithy's core
+// cut the portal's seated hill (passage-fit.ts seatBoreMouths: floor + SEAT_TOP), which broke the bore walk. s2 levels them in a
+// SECOND pass, after the s1 pads, MOUTH-AWARE: the ground the bore owns is never touched (the GUARD: the mouth and the points the
+// fit reads its road on, out to 12 m along the axis, each to a cell diagonal + 1 m; the portal's seat, the bore's first
+// SEAT_REACH + 3 cells inward, to its half width + SEAT_WING + a cell), and a ring's offset fades to 0 over MOUTH_FADE m as it
+// nears the guard (no step at its edge). A pad whose core would reach into the guard keeps its s6 pad (named in the report).
+// The s1 cores are kept as laid (a mouth pad's core meeting one takes its level, SNAP).
+export const FIT_OUT = [0, 4, 8, 12], MOUTH_FADE = 10
+type Tun = { width: number; pts: readonly (readonly number[])[] }
+/** how far (m) a point lies outside the ground the bores own (< 0 inside) */
+export function mouthGuard(R: { meta: { cell: number; network?: { tunnels?: Tun[] } } }): (x: number, z: number) => number {
+  const discs: [number, number, number][] = [], c = R.meta.cell
+  for (const t of R.meta.network?.tunnels ?? []) {
+    const p = t.pts; if (p.length < 2) continue
+    for (const end of [0, 1]) {
+      const pts = end === 0 ? p : [...p].reverse(), [ax, az] = pts[0], [bx, bz] = pts[1]
+      const L = Math.hypot(bx - ax, bz - az) || 1, ux = (ax - bx) / L, uz = (az - bz) / L   // outward
+      for (const m of FIT_OUT) discs.push([ax + ux * m, az + uz * m, c * Math.SQRT2 + 1])
+      // the seat: the bore's centre line inward, every <= 2.5 m
+      let s = 0; const reach = SEAT_REACH + 3 * c, rr = t.width / 2 + TUNNEL_WALK + SEAT_WING + c
+      for (let k = 1; k < pts.length && s <= reach; k++) {
+        const [x0, z0] = pts[k - 1], [x1, z1] = pts[k], seg = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(seg / 2.5))
+        for (let q = 0; q <= n && s + (seg * q) / n <= reach; q++) discs.push([x0 + ((x1 - x0) * q) / n, z0 + ((z1 - z0) * q) / n, rr])
+        s += seg
+      }
+    }
+  }
+  return (x, z) => { let g = Infinity; for (const [dx, dz, r] of discs) g = Math.min(g, Math.hypot(x - dx, z - dz) - r); return g }
+}
+const smooth = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u) }
+
 const done = new WeakSet<object>()
+/** the report: what each pass leveled, and the mouth pads kept as s6 laid them (their core reaches into the bore's ground) */
+export type GroundReport = LevelReport[] & { mouthKept?: string[] }
 /** level every lit pad on a region, once (the caller passes the lit doors: doors.ts doorsCached over every place), then lay each
- *  pad on its leveled site (primeFoundation: what foundationCached returns from now on). A pad near a bore mouth is skipped. */
-export function levelPadsOnce(R: Grid & Bores & { heightAt: (x: number, z: number) => number }, doors: Iterable<Parameters<typeof foundationOf>[0]>, keep?: Keep): LevelReport[] {
+ *  pad on its leveled site (primeFoundation: what foundationCached returns from now on). The pads near a bore mouth go in a
+ *  second, mouth-aware pass (s2). */
+export function levelPadsOnce(R: Grid & Bores & { meta: { network?: { tunnels?: Tun[] } } } & { heightAt: (x: number, z: number) => number }, doors: Iterable<Parameters<typeof foundationOf>[0]>, keep?: Keep): GroundReport {
   if (done.has(R)) return []
   done.add(R)
-  const sites: PadSite[] = [], of: Parameters<typeof foundationOf>[0][] = []
-  for (const d of doors) { const s = padSite(d, R.heightAt); if (s && !nearBore(R, s)) { sites.push(s); of.push(d) } }
-  const reps = levelSites(R, sites, boreKeep(R, keep))
+  const sites: PadSite[] = [], of: Parameters<typeof foundationOf>[0][] = [], near: PadSite[] = [], nearOf: typeof of = []
+  for (const d of doors) { const s = padSite(d, R.heightAt); if (!s) continue; if (nearBore(R, s)) { near.push(s); nearOf.push(d) } else { sites.push(s); of.push(d) } }
+  const cored = new Set<number>()
+  const reps: GroundReport = levelSites(R, sites, boreKeep(R, keep), undefined, cored)
   sites.forEach((S, n) => primeFoundation(of[n].b, foundationOf(of[n], R.heightAt, S)))
+  const m = levelMouthPads(R, near, cored, keep)
+  m.sites.forEach(S => { const d = nearOf[near.indexOf(S)]; primeFoundation(d.b, foundationOf(d, R.heightAt, S)) })
+  reps.push(...m.reps); reps.mouthKept = m.kept
   return reps
+}
+/** a mouth pad's core vertex may stand in the guard only where it moves at most this (m): the ground there is the road at the
+ *  mouth, already near the level (the fit reads its road within FIT_TOL 0.5, the forecourt sits <= floor + 0.3) */
+export const MOUTH_TOL = 0.25
+/** the s2 pass (in place): each pad near a mouth is TRIMMED (back or a side, 0.5 m at a time, at most its RIM: never inside the old house) until no
+ *  core vertex in the guard would move more than MOUTH_TOL; then leveled with its ring faded out before the guard. A pad that
+ *  cannot be trimmed clear keeps its s6 pad (kept). */
+export function levelMouthPads(R: Grid & { meta: { network?: { tunnels?: Tun[] } } }, near: PadSite[], cored: Set<number>, keep?: Keep): { sites: PadSite[]; kept: string[]; reps: LevelReport[] } {
+  const { nx, cell, sizeX, sizeZ } = R.meta, hx = sizeX / 2, hz = sizeZ / 2, g = mouthGuard(R)
+  const at = (k: number): [number, number] => { const i = k % nx; return [i * cell - hx, ((k - i) / nx) * cell - hz] }
+  const inGuard = (k: number) => g(...at(k)) < 0
+  const bad = (S: PadSite) => coreVertices(R, S).filter(k => inGuard(k) && Math.abs(S.level - R.h[k]) > MOUTH_TOL).length
+  const sites: PadSite[] = [], kept: string[] = [], allowed = new Set<number>()
+  for (const S of near) {
+    const m = S.min ?? { u0: S.u0, u1: S.u1, v0: S.v0 }
+    for (let n = bad(S); n > 0;) {
+      const tries = ([['v0', 0.5, m.v0], ['u0', 0.5, m.u0], ['u1', -0.5, m.u1]] as const)
+        .filter(([side, step, lim]) => (step > 0 ? S[side] + step <= lim : S[side] + step >= lim))
+        .map(([side, step]) => { S[side] += step; const b = bad(S); S[side] -= step; return { side, step, b } })
+      if (!tries.length) break
+      const t = tries.reduce((a, c) => (c.b < a.b ? c : a))
+      S[t.side] += t.step; n = t.b
+    }
+    if (bad(S) > 0) { kept.push(S.key); continue }
+    sites.push(S); for (const k of coreVertices(R, S)) if (inGuard(k)) allowed.add(k)
+  }
+  const k2: Keep = (x, z) => {
+    const k = Math.round((z + hz) / cell) * nx + Math.round((x + hx) / cell)
+    if (cored.has(k)) return R.h[k]
+    if (g(x, z) < 0 && !allowed.has(k)) return NaN
+    return keep ? keep(x, z) : null
+  }
+  return { sites, kept, reps: levelSites(R, sites, k2, (x, z) => smooth(g(x, z) / MOUTH_FADE), cored) }
 }
 
 /** the Station's terrace (station-cut.ts: the hall's own cut ground, its rect + the wall + a cell diagonal) is never re-cut: a

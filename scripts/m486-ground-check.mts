@@ -1,5 +1,5 @@
 // ── M486 s1 check (Alex 12-06: "buildings effecting the ground like the roads do.. so they dont get that sunken in look"):
-// every Nyx foundation pad levels the ground under it (world/nyx-ground.ts, a runtime layer after his layer + the Station cut).
+// (s2: + the 3 pads by the Passage east mouth, mouth-aware: 38) every Nyx foundation pad levels the ground under it (world/nyx-ground.ts, a runtime layer after his layer + the Station cut).
 // Against the LIVE page (window.__drive.ground = the terrain the mesh draws): for each of the 38 pads (laid here as the page lays
 // them: his published layer, the bore fit, the Station cut, then the pads), the ground under its footprint is within ±0.05 m of
 // its level, sampled every 0.5 m; the page reports the same 38 leveled pads (window.__nyxGround). Shots of 4 pads (the Kindled
@@ -16,7 +16,7 @@ import { applyNyxLayer } from '../src/app/shimmer/world/nyx-builder'
 import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
 import { cutStationFor } from '../src/app/shimmer/open/continent/station-cut'
 import { setNyxClear } from '../src/app/shimmer/world/nyx-clear'
-import { padSite, levelSites, stationKeep, nearBore, boreKeep, type PadSite } from '../src/app/shimmer/world/nyx-ground'
+import { padSite, levelSites, levelMouthPads, stationKeep, nearBore, boreKeep, type PadSite } from '../src/app/shimmer/world/nyx-ground'
 import { foundationOf } from '../src/app/shimmer/world/nyx-foundations'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -33,12 +33,16 @@ fitBoreMouths(R); const cut = cutStationFor(R)
 setNyxClear(true)
 const doors = meta.places.flatMap(p => doorsCached(R, p.id))
 const sites: PadSite[] = []; const byKey = new Map(doors.map(d => [d.key, d]))
-for (const d of doors) { const s = padSite(d, R.heightAt); if (s && !nearBore(R, s)) sites.push(s) }
+const near: PadSite[] = []
+for (const d of doors) { const s = padSite(d, R.heightAt); if (s && !nearBore(R, s)) sites.push(s); else if (s) near.push(s) }
 const pre = new Map(doors.flatMap(d => { const f = foundationOf(d, R.heightAt); return f ? [[d.key, f] as const] : [] }))   // where the pads stood (for the shots)
-levelSites(R, sites, boreKeep(R, stationKeep(cut, R)))
+const cored = new Set<number>()
+levelSites(R, sites, boreKeep(R, stationKeep(cut, R)), undefined, cored)
+const mouth = levelMouthPads(R, near, cored, stationKeep(cut, R))   // s2: the 3 by the Passage's east mouth, mouth-aware
 setNyxClear(null)
-ok(sites.length === 35, `35 pads level their ground (the 3 by the Passage's east mouth keep theirs: ${sites.length})`)
-const SHOTS = ['front:kindled-mug', 'smith:barrier', 'front:gunshop:unnamed-village-6', 'smith:wind']   // the Mug: unleveled since the bore keep (a control)
+ok(sites.length === 35 && mouth.sites.length === 3, `35 pads + the 3 by the Passage's east mouth (s2) level their ground (${sites.length} + ${mouth.sites.length}; kept ${mouth.kept.join() || 'none'})`)
+sites.push(...mouth.sites)
+const SHOTS = process.argv.includes('--mouth') ? ['front:kindled-mug', 'front:smithy', 'front:gunshop:rune-hold'] : ['front:kindled-mug', 'smith:barrier', 'front:gunshop:unnamed-village-6', 'smith:wind']   // s2 --mouth: the three by the Passage's east mouth
 const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz)
 
 const errs: string[] = []
@@ -55,7 +59,7 @@ try {
   for (let k = 0; k < 5 && /Press any key to drive/.test(await p.evaluate(() => document.body.innerText)); k++) { await p.keyboard.press('ShiftLeft'); await sleep(1200) }
   if (!shotsOnly) {
     const rep = await p.evaluate('window.__nyxGround ?? null') as { key: string }[] | null
-    ok(!!rep && rep.length === 35, `the page leveled 35 pads (window.__nyxGround: ${rep?.length ?? 'none'})`)
+    ok(!!rep && rep.length === 38, `the page leveled 38 pads (window.__nyxGround: ${rep?.length ?? 'none'})`)
     // the page's terrain under every pad, sampled every 0.5 m, in one evaluate per pad
     let worst = 0
     for (const S of sites) {
