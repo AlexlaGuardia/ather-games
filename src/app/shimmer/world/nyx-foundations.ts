@@ -33,8 +33,8 @@ export function foundationKind(key: string, isLot = false): FoundationKind {
   return 'desk'
 }
 
-// ── the switch: s5 stage 1 = ?nyxpads=1 (sticky for the tab, like ?nyxclear); PADS_DEFAULT flips it on for everyone ──
-export const PADS_DEFAULT = false
+// ── the switch: ON for everyone since s5 (world s4 landed); ?nyxpads=0 = the stand-in buildings for that tab (sticky, like ?nyxclear) ──
+export const PADS_DEFAULT = true
 const SESSION_KEY = 'ather:nyxpads'
 let forced: boolean | null = null, fromUrl: boolean | null = null
 /** tests (and only tests) force the switch; null = read the URL again */
