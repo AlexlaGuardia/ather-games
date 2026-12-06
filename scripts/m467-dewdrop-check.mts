@@ -120,13 +120,15 @@ async function controlLeg(tag: string, phone: boolean) {
     const at = await pressPos()
     if (sent && at && at.y === 15) lag = Math.max(0, Math.min(0.5, sent.x - at.x))
     const turned = !!(reached && after && after.x === 7 && after.y < 15 && after.dir === 'up')
-    const same = (await lives0()) === L
+    // a catch mid-sample (the hold resets the bear to spawn) is not a sample; the DOM lives pip lags, so read the sim's hold too
+    const same = (await lives0()) === L && sent?.hold === 0 && after?.hold === 0 && after?.state === 'playing'
     if (at && at.y === 15 && same) {
       const d = +(at.x - 7).toFixed(3) // > 0 = before the junction (early), < 0 = past it (late)
       const msg = `press reached the page ${Math.abs(d)} tile (${+(Math.abs(d) * 26).toFixed(1)} canvas px) ${d < 0 ? 'PAST' : 'before'} the junction, tol ${tol}: after ${JSON.stringify(after)}`
       // an in-window sample that did NOT turn is a hard fail (a later lucky one cannot cover it)
-      if (d < 0 && -d <= tol && !lateOk) { lateOk = turned; lateMsg = msg; if (!turned) lateBad = true }
-      else if (d > 0 && d <= 0.6 && !earlyOk) { earlyOk = turned; earlyMsg = msg; if (!turned) earlyBad = true }
+      console.log(`  (attempt ${attempt} ${kind} sample: turned=${turned} reached=${reached} sent=${JSON.stringify(sent)} ${msg})`)
+      if (d < 0 && -d <= tol && !lateOk) { lateOk = turned; if (!lateBad) lateMsg = msg; if (!turned) lateBad = true }
+      else if (d > 0 && d <= 0.6 && !earlyOk) { earlyOk = turned; if (!earlyBad) earlyMsg = msg; if (!turned) earlyBad = true }
       else console.log(`  (attempt ${attempt} ${kind}: ${msg}: outside the window, retry; lag now ${lag.toFixed(2)})`)
     }
     // back down onto the spawn junction for the next attempt
