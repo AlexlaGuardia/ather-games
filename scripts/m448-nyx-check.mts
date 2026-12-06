@@ -46,9 +46,12 @@ const standing = new Map(meta.places.map((q, i) => [q.id, cachedPlan(R, i).build
 const rhi = meta.places.findIndex(q => q.id === 'rune-hold')
 const rhStation = cachedPlan(R, rhi).buildings.filter(b => b.front === 'station').length
 const rhStandIns = cachedPlan(R, rhi).buildings.length - rhStation
+// ★ M448 s4 CHANGED THIS (s3, Alex 12-06 morning: "ALL working shops back as Nyx stand-ins"): every door the full plan binds is a
+// stand-in, so a town's cleared plan = exactly the buildings its lit doors stand on (Rune Hold: + the Station). Pinned per town
+const doorBuildings = new Map(meta.places.map(q => [q.id, new Set(doorsCached(R, q.id).map(d => d.b)).size] as const))
+const offPlan = meta.places.filter(q => standing.get(q.id) !== doorBuildings.get(q.id)).map(q => `${q.id} ${standing.get(q.id)}/${doorBuildings.get(q.id)}`)
 setNyxClear(null)
-// the ruling (Alex 12-05 17:52) pinned on the plan itself: Rune Hold = the Station + 3 stand-ins
-ok(rhStation === 1 && rhStandIns === 3, `Rune Hold's cleared plan: the Station (${rhStation}) + 3 stand-ins (${rhStandIns})`)
+ok(rhStation === 1 && offPlan.length === 0, `every town's cleared plan = the buildings its lit doors stand on (Rune Hold: the Station ${rhStation} + ${rhStandIns} stand-ins)${offPlan.length ? ': ' + offPlan.join(', ') : ''}`)
 
 const errs: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
@@ -78,7 +81,7 @@ try {
     await tp(q.x + 30, q.z + 30, yawTo(-1, -1), -0.12)
     const seen = await poll(async () => (await towns()).some(t => t.place === id), 30000)
     const t = (await towns()).find(x => x.place === id)
-    ok(seen && !!t && t.buildings === standing.get(id) && (id === 'rune-hold' ? t.buildings === rhStandIns + (hallUp ? 0 : rhStation) : t.buildings === 0), `${id}: ${t?.buildings ?? '?'} building(s) drawn (${id === 'rune-hold' ? (hallUp ? 'the 3 stand-ins; the Station is the walk-in hall' : 'the Station + 3 stand-ins') : 'none'})`)
+    ok(seen && !!t && t.buildings === standing.get(id) && (id === 'rune-hold' ? t.buildings === rhStandIns + (hallUp ? 0 : rhStation) : t.buildings > 0), `${id}: ${t?.buildings ?? '?'} building(s) drawn (${id === 'rune-hold' ? (hallUp ? `the ${rhStandIns} stand-ins; the Station is the walk-in hall` : `the Station + ${rhStandIns} stand-ins`) : `its ${standing.get(id)} stand-ins`})`)
     await sleep(2500); await p.screenshot({ path: `${out}/a-${id}.jpg`, quality: 80 })
   }
   const all = await towns()
