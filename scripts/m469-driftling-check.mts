@@ -6,6 +6,7 @@
 //  D) a daily run, left idle until something eats it: "Swallowed" + a driftling POST to /api/arcade/leaderboard
 //     with the overlay's score, the daily board shows; Enter/Space on the end card goes back to the title.
 //  F) the daily title card shows today's best and the board's leader (reads "daily board").
+//  G) (s2) the served bundle carries the stretched climb ladder + the apex elder hunters (sim-tested headless).
 //  E) 390 portrait: the title + START render inside the viewport, or the desktop-only gate.
 // Shots to <outdir>. Usage: npx tsx scripts/m469-driftling-check.mts [outdir] [baseUrl]
 // POSTs are BLOCKED by default (scripts/lib/arcade-post-guard.mts): D2 is judged on the refused body and reads n/r,
@@ -103,6 +104,16 @@ async function page(w: number, h: number, ua?: string) {
   const card = await p.evaluate(() => document.body.innerText)
   check(/today.s best/i.test(card), 'F1 1280: the daily title card shows today\'s best')
   check(/daily board/i.test(card) && /jin-check|wanderer|\w+ \d+/.test(card), 'F2 1280: the daily title card shows the board leader ("daily board")')
+  // G) s2 climb pace + apex stakes are sim constants (proved headless in driftling.test.ts); here: the served
+  //    bundle carries them (the stretched ladder top bar 1400, was 760, and the elder hunters' 1.3 scale).
+  const g = await p.evaluate(async () => {
+    const srcs = [...document.querySelectorAll('script[src]')].map(s => (s as HTMLScriptElement).src).filter(u => /_next\/static\/chunks/.test(u))
+    let ladder = false, elder = false
+    for (const u of srcs) { const t = await (await fetch(u)).text(); if (/driftwhale["']?,size:72,evolveAt:1400/.test(t)) ladder = true; if (/elder/.test(t) && /driftwhale/.test(t)) elder = true }
+    return { n: srcs.length, ladder, elder }
+  })
+  check(g.ladder, `G1 1280: the served Driftling sim has the s2 climb ladder (top bar 1400) [${g.n} chunks]`)
+  check(g.elder, 'G2 1280: the served Driftling sim has the apex elder hunters')
   await p.close()
 }
 

@@ -19,6 +19,15 @@ import {
   mouseHeading,
   MOUSE_DEAD,
   MOUSE_FULL,
+  EQUAL_BAND,
+  MATCH_TIME,
+  BASE_MAXV as MAXV0,
+  TIER_SLOW,
+  MIN_MAXV_FRAC,
+  ELDER_SCALE,
+  ELDER_SPEED,
+  elderChance,
+  DEPTH_PER_TIER,
   type World,
 } from './driftling'
 
@@ -211,6 +220,70 @@ function solo(w: World) { w.creatures = []; w.spawnPaused = true }
   const x0 = w.x
   for (let i = 0; i < 120; i++) { const m = mouseHeading(200, 0); setHeading(w, m.x, m.y); tick(w, 1 / 60) }
   ok('mouse to the right swims the fish right (>250 u in 2 s)', w.x - x0 > 250)
+}
+
+// ── M469 s2: climb pace (audit #8) + apex stakes (audit #5), sim-tested on many seeds ──
+// the naive bot from the audit: flee anything bigger within 220, chase the nearest smaller, else swim right
+function naiveRun(seed: number) {
+  const w = makeWorld(seed); setHeading(w, 1, 0)
+  let apexT = -1, firstEvoT = -1, apexThreat = 0
+  for (let i = 0; i < MATCH_TIME * 60 + 5 && w.state === 'playing'; i++) {
+    let fx = 0, fy = 0, threat = false, best = Infinity, tx = 0, ty = 0
+    for (const c of w.creatures) {
+      const dx = c.x - w.x, dy = c.y - w.y, d = Math.hypot(dx, dy) || 1
+      if (c.size > w.size * (1 + EQUAL_BAND)) { if (d < 220) { threat = true; fx -= dx / d / d; fy -= dy / d / d } }
+      else if (c.size < w.size * (1 - EQUAL_BAND) && d < best) { best = d; tx = dx; ty = dy }
+    }
+    if (threat) setHeading(w, fx * 1e3, fy * 1e3)
+    else if (best < 400) setHeading(w, tx, ty)
+    else setHeading(w, 1, 0)
+    if (w.tier === APEX_TIER && threat) apexThreat++
+    const t0 = w.tier
+    tick(w, 1 / 60)
+    if (t0 === START_TIER && w.tier > t0) firstEvoT = w.t
+    if (t0 < APEX_TIER && w.tier === APEX_TIER) apexT = w.t
+  }
+  return { apexT, firstEvoT, apexThreat, diedAtApex: w.endReason === 'eaten' && w.tier === APEX_TIER }
+}
+{
+  const runs = Array.from({ length: 16 }, (_, i) => naiveRun(i + 1))
+  const apex = runs.filter(r => r.apexT >= 0).map(r => r.apexT).sort((a, b) => a - b)
+  const med = apex[Math.floor(apex.length / 2)]
+  const evo = runs.map(r => r.firstEvoT).filter(t => t >= 0).sort((a, b) => a - b)
+  console.log(`  · pace: ${apex.length}/16 reach apex, median ${med?.toFixed(0)} s (was ~101 s), first evolve median ${evo[Math.floor(evo.length / 2)]?.toFixed(1)} s`)
+  ok('climb pace: a good run reaches the apex late in the match (median >= 125 s, was ~101)', apex.length >= 6 && med >= 125 && med <= 170)
+  ok('climb pace: not every good run makes the apex (the climb is the run)', apex.length < 16)
+  ok('climb pace: the first evolve still lands early (median <= 12 s)', evo.length >= 12 && evo[Math.floor(evo.length / 2)] <= 12)
+  const apexRuns = runs.filter(r => r.apexT >= 0)
+  ok('apex stakes: every run that reaches the apex is hunted (>= 1 s fleeing a bigger body)', apexRuns.every(r => r.apexThreat >= 60))
+  ok('apex stakes: the apex can still die (>= 1 apex run eaten before the clock)', runs.some(r => r.diedAtApex))
+}
+// elders: only at the apex, bigger than the apex beyond the equal band, they hunt, they can swallow you, and a clean flee works
+{
+  const apexSize = LADDER[APEX_TIER].size
+  ok('elder outsizes an apex beyond the equal band', apexSize * ELDER_SCALE > apexSize * (1 + EQUAL_BAND))
+  const apexMaxV = MAXV0 * Math.max(MIN_MAXV_FRAC, 1 - APEX_TIER * TIER_SLOW)
+  ok('an apex out-swims an elder (fleeable)', ELDER_SPEED < apexMaxV)
+  ok('elders get more common with depth', elderChance(DEPTH_PER_TIER * 6) > elderChance(0) && elderChance(0) > 0)
+  // pre-apex: no elder ever spawns
+  const pre = makeWorld(9); pre.state = 'playing'; pre.tier = APEX_TIER - 1; pre.size = LADDER[APEX_TIER - 1].size
+  let preElders = 0
+  for (let i = 0; i < 2000; i++) { pre.creatures = pre.creatures.filter((_, k) => k % 3 !== 0); tick(pre, 1 / 60); pre.x = 260 + i; preElders += pre.creatures.filter(c => c.elder).length; if (pre.state !== 'playing') break }
+  ok('no elder spawns before the apex', preElders === 0)
+  // at the apex: elders show up in the spawn mix
+  const ap = makeWorld(9); ap.state = 'playing'; ap.tier = APEX_TIER; ap.size = apexSize
+  let seen = 0
+  for (let i = 0; i < 2000 && ap.state === 'playing'; i++) { ap.creatures = ap.creatures.filter((_, k) => k % 3 !== 0); tick(ap, 1 / 60); seen += ap.creatures.filter(c => c.elder).length }
+  ok('elders spawn once you are the apex', seen > 0)
+  // an elder closes on a coasting apex, and touching it ends the run
+  const h = makeWorld(10); h.state = 'playing'; solo(h); h.tier = APEX_TIER; h.size = apexSize
+  const e = addCreature(h, h.x + 400, h.y, APEX_TIER, 'storm'); e.size = apexSize * ELDER_SCALE; e.elder = true
+  const d0 = Math.hypot(e.x - h.x, e.y - h.y)
+  for (let i = 0; i < 60; i++) { setHeading(h, 0, 0); tick(h, 1 / 60) }
+  ok('an elder hunts you (closes distance on a coasting apex)', Math.hypot(e.x - h.x, e.y - h.y) < d0 - 50)
+  let ended = false
+  for (let i = 0; i < 600 && !ended; i++) { setHeading(h, 0, 0); const ev = tick(h, 1 / 60); ended = ev.eaten }
+  ok('an elder swallows a coasting apex', ended && h.endReason === 'eaten')
 }
 
 console.log(`\nDRIFTLING sim: ${pass} passed, ${fail} failed`)

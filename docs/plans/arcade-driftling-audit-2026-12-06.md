@@ -41,3 +41,18 @@ Next slice: 8 then 5 (curve, sim-tested; 5 needs Magii for any named rival), 6 +
 - Magii: #5 any named apex-tier rival (the ladder's apex names are already a canon gap in DESIGN.md).
 - @lark: #6 title / deck lines for desktop, #7 HUD label, #10 mute label. This slice's new visible words are reused UI labels: "paused", "resume", "Esc · P", "daily board", legend "W A S D / mouse" / "Esc / P" -> "swim" / "pause".
 - Sprites lane / gate owner: #9 cabinet budget; #10 the 390 gate not catching /driftling.
+
+## s2 (play-M469): #8 climb pace + #5 apex stakes (Alex 12-06: YES ramp, top tier keeps danger)
+Pure sim, 60 seeds x 4 bots, 60 Hz, 180 s match (`naive` = flee bigger within 220, chase nearest smaller, else right; `careful` = flee within 320).
+
+| bot | before: apex reached | before: apex time p10/med/p90 | before: died | after: apex reached | after: apex time p10/med/p90 | after: died (all at apex) | after: s fleeing at apex (med) |
+|---|---|---|---|---|---|---|---|
+| idle | 0/60 | n/a | 60/60 (12.4 s) | 0/60 | n/a | 60/60 (12.4 s) | n/a |
+| swim right | 0/60 | n/a | 60/60 (20.0 s) | 0/60 | n/a | 60/60 (20.0 s) | n/a |
+| naive | 60/60 | 79 / 97 / 134 s | 0/60 | 42/60 | 117 / 140 / 166 s | 17/60 (med 159 s) | 5.6 s |
+| careful | 60/60 | 81 / 101 / 141 s | 0/60 | 44/60 | 117 / 148 / 168 s | 14/60 (med 153 s) | 8.6 s |
+
+- #8: ladder bars stretched (silvergill..driftwhale 52/110/200/330/510/760 -> 65/160/330/580/920/1400); first evolve unchanged (~6 s); a good run now reaches the apex at ~2:20-2:30 and ~30% do not make it at all.
+- #5: no named rival (Magii). Once you are the apex, some lone spawns are ELDERS: the apex body at 1.3x (past the equal band), they hunt you at 112 u/s (an apex swims 130 + the current: a clean flee works), more often the deeper you go (5% + 2.5% per depth tier, cap 20%). Before: nothing could eat an apex (0 apex deaths, 0 s threatened). After: every apex run is hunted; ~30-40% of apex runs die before the clock. Pre-apex play is byte-identical (the extra rng draw only happens at the apex).
+- Feel call (Alex): steepness (apex time, elder rate/speed). Knobs: LADDER evolveAt, ELDER_* in lib/driftling.ts.
+- Tests: driftling.test.ts M469 s2 block (pace on 16 seeds + elder unit tests); 5 mutations all RED (old ladder, elder scale 1.1, no hunting, no elders, elders pre-apex).

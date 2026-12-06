@@ -80,13 +80,16 @@ export interface Tier {
 }
 export const LADDER: Tier[] = [
   { key: 'mote', size: 6, evolveAt: 0 }, // prey-only floor (player never sits here)
+  // M469 s2 climb pace (audit #8): the upper bars were stretched so a good run reaches the apex near the END
+  // of the 3-minute match (sim: naive bot median ~2:20, ~70% get there), not at 1:10-1:40 with a safe minute left.
+  // The first payoff stays early (~6 s). Pinned by the M469 pace test in driftling.test.ts.
   { key: 'driftling', size: 10, evolveAt: 18 }, // ← START tier (first payoff still comes fairly soon)
-  { key: 'silvergill', size: 15, evolveAt: 52 },
-  { key: 'coppermouth', size: 22, evolveAt: 110 },
-  { key: 'shimmerscale', size: 31, evolveAt: 200 },
-  { key: 'glassfin', size: 42, evolveAt: 330 },
-  { key: 'silenthunter', size: 55, evolveAt: 510 },
-  { key: 'driftwhale', size: 72, evolveAt: 760 },
+  { key: 'silvergill', size: 15, evolveAt: 65 }, // was 52
+  { key: 'coppermouth', size: 22, evolveAt: 160 }, // was 110
+  { key: 'shimmerscale', size: 31, evolveAt: 330 }, // was 200
+  { key: 'glassfin', size: 42, evolveAt: 580 }, // was 330
+  { key: 'silenthunter', size: 55, evolveAt: 920 }, // was 510
+  { key: 'driftwhale', size: 72, evolveAt: 1400 }, // was 760
   { key: 'apex', size: 94, evolveAt: Infinity },
 ]
 export const START_TIER = 1
@@ -136,6 +139,21 @@ export const W_SEPARATION = 2.6 // don't crowd
 export const SCATTER_R = 150 // schoolers bolt when you or a bigger fish come within this
 export const SCATTER_FORCE = 300
 
+// ── apex stakes (M469 s2, audit #5): the apex is not a safe harbour. Once you ARE the apex, some of the
+// ocean's lone spawns are ELDERS: the apex station's own body, grown past yours (ELDER_SCALE, beyond the
+// equal band, so they can swallow you). They hunt you instead of wandering, a touch slower than an apex
+// swims, and they come more often the deeper you go: depth is the score, so the deep is the risk.
+// Unnamed on purpose: it reuses the apex skin; any named apex rival is a /magii canon call.
+export const ELDER_SCALE = 1.3 // elder radius = apex size × this (> 1 + EQUAL_BAND → a threat to an apex)
+export const ELDER_BASE = 0.05 // P(a lone spawn is an elder) at the shallow edge, once you are the apex
+export const ELDER_PER_TIER = 0.025 // + this per ambient depth tier (the deep is where they live)
+export const ELDER_MAX = 0.2
+export const ELDER_SPEED = 112 // hunting speed (u/s); an apex tops out at 130 + the current, so a clean flee works
+export const ELDER_TURN = 1.4 // how fast an elder's velocity eases onto its hunting line (per second)
+export function elderChance(x: number): number {
+  return Math.min(ELDER_MAX, ELDER_BASE + ELDER_PER_TIER * depthTier(x))
+}
+
 export interface Creature {
   id: number
   x: number
@@ -147,6 +165,7 @@ export interface Creature {
   element: ElementId
   wanderT: number // seconds until the drift heading re-rolls
   school: number // 0 = a lone fish; >0 = a shoal id (flocks + scatters)
+  elder?: boolean // an apex-tier hunter grown past the apex (only spawns once you are the apex)
 }
 
 export type DriftState = 'ready' | 'playing' | 'dead'
@@ -217,7 +236,10 @@ function spawnOne(w: World, minDist = SPAWN_RING, maxDist = SPAWN_RING + 140) {
   const dist = minDist + w.rng() * (maxDist - minDist)
   const x = Math.max(0, w.x + Math.cos(ang) * dist) // never spawn behind the shallow edge
   const y = Math.max(0, Math.min(WORLD_H, w.y + Math.sin(ang) * dist)) // stay in the vertical band
-  const tier = pickTier(w, x) // sized by the depth it appears at
+  // once you are the apex, some lone spawns are elders that hunt you (apex stakes, M469 s2). The extra
+  // rng draw only happens at the apex, so the stream (and every pre-apex run) is unchanged.
+  const elder = w.tier === APEX_TIER && w.rng() < elderChance(x)
+  const tier = elder ? APEX_TIER : pickTier(w, x) // sized by the depth it appears at
   const dvAng = w.rng() * Math.PI * 2
   const dv = w.rng() * CREATURE_DRIFT
   w.creatures.push({
@@ -226,10 +248,11 @@ function spawnOne(w: World, minDist = SPAWN_RING, maxDist = SPAWN_RING + 140) {
     vx: Math.cos(dvAng) * dv,
     vy: Math.sin(dvAng) * dv,
     tier,
-    size: LADDER[tier].size,
+    size: elder ? LADDER[APEX_TIER].size * ELDER_SCALE : LADDER[tier].size,
     element: pickElement(w),
     wanderT: 1 + w.rng() * 3,
     school: 0,
+    ...(elder ? { elder: true } : {}),
   })
 }
 
@@ -417,6 +440,16 @@ export function tick(w: World, dt: number): TickEvents {
   // ── ocean life: shoals flock (boids) + scatter; lone fish wander + lean ────────
   for (const c of w.creatures) {
     if (c.school > 0) { flock(w, c, dt); continue }
+    if (c.elder) {
+      // an elder never wanders: it eases onto a line at you and closes at ELDER_SPEED
+      const ex = w.x - c.x, ey = w.y - c.y, ed = Math.hypot(ex, ey) || 1
+      const k = Math.min(1, ELDER_TURN * dt)
+      c.vx += ((ex / ed) * ELDER_SPEED - c.vx) * k
+      c.vy += ((ey / ed) * ELDER_SPEED - c.vy) * k
+      c.x += c.vx * dt
+      c.y += c.vy * dt
+      continue
+    }
     c.wanderT -= dt
     if (c.wanderT <= 0) {
       const a = w.rng() * Math.PI * 2
