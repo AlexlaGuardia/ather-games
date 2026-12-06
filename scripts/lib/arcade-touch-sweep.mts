@@ -42,12 +42,12 @@ const ctrOf = (p: any, sel: string): Promise<Pt | null> => p.evaluate((s: string
 const rect = (p: any, sel: string) => p.evaluate((s: string) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height } }, sel)
 // centre of the first VISIBLE button whose text or aria-label matches; scrolled into view first
 const btnPt = (p: any, re: RegExp): Promise<Pt | null> => p.evaluate((s: string, f: string) => {
-  const b = [...document.querySelectorAll('button')].find(x => (x as HTMLElement).offsetParent && new RegExp(s, f).test(((x.textContent || '').trim() || x.getAttribute('aria-label') || '')))
+  const b = [...document.querySelectorAll('button')].find(x => (x as HTMLElement).offsetParent && (new RegExp(s, f).test((x.textContent || '').trim()) || new RegExp(s, f).test(x.getAttribute('aria-label') || '')))
   if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
 }, re.source, re.flags)
 const tapBtn = async (p: any, re: RegExp) => { const q = await btnPt(p, re); if (!q) return false; await sleep(150); await tap(p, q); return true }
 const visibleButtons = (p: any): Promise<string> => p.evaluate(() => [...document.querySelectorAll('button')].filter(x => (x as HTMLElement).offsetParent).map(x => ((x.textContent || '').trim() || x.getAttribute('aria-label') || '?').slice(0, 18)).join(' | '))
-const startVisible = (p: any) => p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /^START$/.test((x.textContent || '').trim())); return !!b && !!(b as HTMLElement).offsetParent })
+const startVisible = (p: any) => p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /^(▶\s*)?START$/.test((x.textContent || '').trim())); return !!b && !!(b as HTMLElement).offsetParent })
 const stickPt = (p: any): Promise<Pt | null> => p.evaluate(() => {
   const g = [...document.querySelectorAll('div.rounded-full.shrink-0')].find(d => (d as HTMLElement).style.width === '120px') as HTMLElement | undefined
   if (!g) return null; g.scrollIntoView({ block: 'center' }); const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
@@ -102,7 +102,7 @@ interface Game {
   toEnd?: (p: any) => Promise<void> // default: idle until the end card
   endCap?: number
 }
-const tapStart = async (p: any) => { for (let i = 0; i < 2 && (await startVisible(p)); i++) { await tapBtn(p, /^START$/); await sleep(700) } }
+const tapStart = async (p: any) => { for (let i = 0; i < 2 && (await startVisible(p)); i++) { await tapBtn(p, /^(▶\s*)?START$/); await sleep(700) } }
 
 const GAMES: Game[] = [
   {
@@ -205,7 +205,7 @@ const GAMES: Game[] = [
     start: async (p) => {
       const jumps = () => p.evaluate(() => !!document.querySelector('[data-jumps]'))
       if (!(await jumps())) { await tapBtn(p, /^endless$/i); await sleep(400) }
-      for (let i = 0; i < 3 && (!(await jumps()) || (await startVisible(p))); i++) { await tapBtn(p, /^START$/); await sleep(900) }
+      for (let i = 0; i < 3 && (!(await jumps()) || (await startVisible(p))); i++) { await tapBtn(p, /^(▶\s*)?START$/); await sleep(900) }
     },
     live: async (p) => p.evaluate(() => !!document.querySelector('[data-jumps]')),
     input: async (p) => {
