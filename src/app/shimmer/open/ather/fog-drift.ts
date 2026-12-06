@@ -43,8 +43,12 @@ export const driftAt = (t: number, k: 0 | 1): [number, number] => [DRIFT_V[k][0]
 /** Tileable value noise, 0..1 (period `n` cells of a `per`-px lattice): the wisp texture. Pure, seeded. */
 export function wispNoise(size: number, per: number, seed = 7): Float32Array {
   const n = Math.max(1, Math.round(size / per)), g = new Float32Array(n * n)
-  let s = seed >>> 0
-  for (let i = 0; i < g.length; i++) { s = (s * 1664525 + 1013904223) >>> 0; g[i] = s / 4294967296 }
+  // a hashed lattice (prod 12-06: the first cut's 4-cell LCG lattice read as vertical bands; now 5 + 11 cells a tile, hashed)
+  for (let i = 0; i < g.length; i++) {
+    let h = Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(seed + 0x7f4a7c15, 0x85ebca6b)
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b); h ^= h >>> 16
+    g[i] = (h >>> 0) / 4294967296
+  }
   const out = new Float32Array(size * size), sm = (t: number) => t * t * (3 - 2 * t)
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const fx = (x / size) * n, fy = (y / size) * n, ix = Math.floor(fx), iy = Math.floor(fy), tx = sm(fx - ix), ty = sm(fy - iy)
@@ -55,12 +59,12 @@ export function wispNoise(size: number, per: number, seed = 7): Float32Array {
 }
 
 // ── browser: the painter ───────────────────────────────────────────────────────────────────────────────────────────────────
-const WISP_PX = 128, WISP_M = 360   // the wisp tile: 128 px standing for 360 m of ground
+const WISP_PX = 128, WISP_M = 640   // the wisp tile: 128 px standing for 360 m of ground
 let wisp: HTMLCanvasElement | null = null
 function wispCanvas(): HTMLCanvasElement {
   if (wisp) return wisp
   const c = document.createElement('canvas'); c.width = c.height = WISP_PX
-  const a = wispNoise(WISP_PX, 32, 7), b = wispNoise(WISP_PX, 16, 19), img = c.getContext('2d')!.createImageData(WISP_PX, WISP_PX)
+  const a = wispNoise(WISP_PX, 128 / 5, 7), b = wispNoise(WISP_PX, 128 / 11, 19), img = c.getContext('2d')!.createImageData(WISP_PX, WISP_PX)
   for (let i = 0; i < a.length; i++) {
     const v = Math.max(0, Math.min(1, (a[i] * 0.7 + b[i] * 0.3 - 0.38) * 2.4))
     img.data[i * 4] = 236; img.data[i * 4 + 1] = 232; img.data[i * 4 + 2] = 246; img.data[i * 4 + 3] = Math.round(v * 255)

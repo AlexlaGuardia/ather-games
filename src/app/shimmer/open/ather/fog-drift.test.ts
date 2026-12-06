@@ -74,6 +74,17 @@ ok(!fogDriftOn(''), 'no ?fog = off'); ok(!fogDriftOn('?fog=0'), '?fog=0 = off');
   ok(seam <= inner * 3 + 0.05, `tiles without a seam (edge step ${seam.toFixed(3)} vs inner ${inner.toFixed(3)})`)
 }
 
+// ── no columns (prod 12-06: a 4-cell lattice put the wisps in vertical bands): column means spread about as row means do
+{
+  for (const per of [128 / 5, 128 / 11]) {   // the shipped lattices (WISP: 5 and 11 cells a tile)
+  const S = 128, n = wispNoise(S, per, 7), col = new Array(S).fill(0), row = new Array(S).fill(0)
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { col[x] += n[y * S + x] / S; row[y] += n[y * S + x] / S }
+  const sd = (v: number[]) => { const m = v.reduce((a, b) => a + b, 0) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length) }
+  const r = sd(col) / Math.max(1e-6, sd(row))
+  ok(r < 2 && r > 0.5, `no stripes (lattice ${per.toFixed(1)} px): column spread / row spread = ${r.toFixed(2)}`)
+  }
+}
+
 console.log(`fog-drift: ${pass} pass, ${fails.length} fail`)
 for (const f of fails) console.log('  FAIL', f)
 if (fails.length) process.exit(1)
