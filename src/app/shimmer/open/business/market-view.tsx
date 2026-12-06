@@ -12,7 +12,7 @@ import * as THREE from 'three'
 import type { Region } from '../region'
 import { BusinessDress } from './business-dress'
 import { marketFor, offerById, type Offer } from './market'
-import { doorsCached, doorByKey, type Door } from './doors'
+import { doorsCached, doorByKey, dressReach, type Door } from './doors'
 import { ShopDoor } from '../towns/shop-door'
 import { stationCutOf } from '../continent/station-cut'   // M423: the walk-in Station's door stands open
 import { BIZ, MAX_OWNED, RESALE, rateOf, canBuy, type Owned, type Tycoon } from '../economy/tycoon'
@@ -21,8 +21,6 @@ import { HearthFrame, H, hearthDisplay, HearthButton } from '../../ui/hearth'
 import { aimPick } from '../shared/aim-pick'
 const doorDirV = new THREE.Vector3()   // M60
 
-/** dress a town's doors while you are within this of its centre (the town kit's DETAIL is 450 from the edge) */
-const DRESS_REACH = 700
 const WALK_OFF = 8
 
 export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, onWalkOff, hide }: {
@@ -41,7 +39,8 @@ export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, on
 }) {
   const { camera } = useThree()
   const [near, setNear] = useState<string[]>([])
-  const towns = useMemo(() => R.meta.places.filter(p => doorsCached(R, p.id).length), [R])
+  // M448 s4: each town's own dress reach (its farthest lit door + a margin: Veradyn's outlying stand-ins stand 730 m and 2.2 km out)
+  const towns = useMemo(() => R.meta.places.filter(p => doorsCached(R, p.id).length).map(p => ({ id: p.id, x: p.x, z: p.z, reach: dressReach(R, p.id) })), [R])
   const reach = useRef<Door | null>(null)
   const acc = useRef(0)
   const enabledRef = useRef(enabled); enabledRef.current = enabled
@@ -64,7 +63,7 @@ export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, on
     if (acc.current > 0.5) {
       acc.current = 0
       const f = focus.current
-      const ids = towns.filter(p => Math.hypot(p.x - f.x, p.z - f.z) < DRESS_REACH).map(p => p.id)
+      const ids = towns.filter(p => Math.hypot(p.x - f.x, p.z - f.z) < p.reach).map(p => p.id)
       if (ids.join() !== near.join()) setNear(ids)
     }
     const p = camera.position

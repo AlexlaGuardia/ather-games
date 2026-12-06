@@ -172,9 +172,34 @@ const keptCache = new WeakMap<Region, Map<string, Door[]>>()
 export function doorsCached(R: Region, townId: string): Door[] {
   if (!nyxClearOn()) return doorsFull(R, townId)
   let m = keptCache.get(R); if (!m) keptCache.set(R, m = new Map())
-  let d = m.get(townId); if (!d) m.set(townId, d = doorsFull(R, townId).filter(x => keepsDoor(townId, x.key, x.offer?.kind)))
+  let d = m.get(townId); if (!d) m.set(townId, d = doorsFull(R, townId).filter(x => keepsDoor(townId, x.key, x.offer?.kind)).map(x => reseated(R, x)))
   return d
 }
+/** M448 s4: a stand-in whose door step misses the live ground by more than this (m) is re-seated */
+export const RESEAT_OVER = 0.5
+const seatCache = new WeakMap<Region, Map<Building, Building>>()
+/** M448 s4 (Alex's v0076 sculpt moved the ground under a few stand-ins: their door step sat ~1.8 m under the grass, out of
+ *  reach): the SAME building lifted or lowered so its door step meets the ground at the door, like passage-fit eases the bore
+ *  to his ground. His sculpt is never touched; only the stand-in moves (and only while the clear is on). The re-seated copy is
+ *  the one the cleared plan draws and collides (foot-solids.ts › seatedOf), so the door and its building stay one. */
+function reseated(R: Region, d: Door): Door {
+  const dy = R.heightAt(d.at.x, d.at.z) - d.at.y
+  if (!(Math.abs(dy) > RESEAT_OVER)) return d
+  let m = seatCache.get(R); if (!m) seatCache.set(R, m = new Map())
+  let b = m.get(d.b); if (!b) m.set(d.b, b = { ...d.b, y1: d.b.y1 + dy, y0: Math.min(d.b.y0, d.b.y1 + dy) })
+  return { ...d, b, at: shopDoorPoint(b), ...(d.offer ? { offer: { ...d.offer, b: d.offer.b === d.b ? b : d.offer.b } } : {}) }
+}
+/** dress a town's doors while you are within this of its centre (the town kit's DETAIL is 450 from the edge) */
+export const DRESS_REACH = 700
+/** M448 s4: how near a town's centre a keeper must be for its doors to be dressed (drawn + reachable): DRESS_REACH, or past its
+ *  farthest lit door with a margin. Veradyn's plan runs 2.6 km (towns/veradyn.ts REACH), so a door bound to an outlying
+ *  building (its courser lot ~2.2 km out, a manalic lot ~730 m) was never dressed and could not be reached. */
+export function dressReach(R: Region, townId: string): number {
+  const p = R.meta.places.find(q => q.id === townId); if (!p) return DRESS_REACH
+  return Math.max(DRESS_REACH, ...doorsCached(R, townId).map(d => Math.hypot(d.at.x - p.x, d.at.z - p.z) + 60))
+}
+/** the building a stand-in stands on with the clear on: its re-seated copy if its door was re-seated, else itself */
+export const seatedOf = (R: Region, b: Building): Building => seatCache.get(R)?.get(b) ?? b
 export function doorByKey(R: Region, key: string): Door | undefined {
   const town = key.startsWith('front:') || key.startsWith('smith:') ? undefined : key.split(':')[0]
   if (town) return doorsCached(R, town).find(d => d.key === key)

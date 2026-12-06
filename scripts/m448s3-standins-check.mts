@@ -96,7 +96,10 @@ try {
       await tp(d.at.x + (ox / ol) * 12, d.at.z + (oz / ol) * 12, yawTo(-ox, -oz), -0.06); await sleep(3500)
       await p.screenshot({ path: `${out}/${String(n).padStart(3, '0')}a-${s.key.replace(/[:]/g, '-')}.jpg`, quality: 80 })
     }
-    await tp(d.at.x + (ox / ol) * 1.2, d.at.z + (oz / ol) * 1.2, yawTo(-ox, -oz), -0.05)
+    // s4: the keeper looks AT the door (its middle), as a player would: on a slope the old level look passed over a door
+    // seated a metre below the step-out spot (rune-hold:388:16)
+    const sx = d.at.x + (ox / ol) * 1.2, sz = d.at.z + (oz / ol) * 1.2, eye = R.heightAt(sx, sz) + 1.6
+    await tp(sx, sz, yawTo(-ox, -oz), Math.max(-0.6, Math.min(0.3, Math.atan2(d.at.y + 1.1 - eye, 1.8))))
     const inReach = await poll(async () => (await reach()) === s.key, 30000)
     ok(inReach, `${s.what}: its door is in reach (${await reach()})`)
     let opened = false

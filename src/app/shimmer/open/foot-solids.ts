@@ -20,7 +20,7 @@ import { BODY_H, BODY_R } from './shared/locomotion'
 import { stationCutOf } from './continent/station-cut'
 import { nyxClearOn, keepsDoor, keepsFront, clearsWhole, NYX_CLEAR } from '../world/nyx-clear'
 // a cycle on purpose (doors.ts reads fullPlan from here): both sides only call each other inside functions
-import { doorsFull } from './business/doors'
+import { doorsFull, doorsCached, seatedOf } from './business/doors'
 
 /** An oriented box: centre, two unit axes in the ground plane, half-extents along them, and a height range. */
 export interface OBox { cx: number; cz: number; ux: number; uz: number; vx: number; vz: number; hu: number; hv: number; y0: number; y1: number }
@@ -118,7 +118,8 @@ function clearedPlan(R: Region, i: number): TownPlan {
   if (!p) {
     const full = fullPlan(R, i), id = R.meta.places[i].id
     const stand = new Set(doorsFull(R, id).filter(d => keepsDoor(id, d.key, d.offer?.kind)).map(d => d.b))
-    p = { ...full, buildings: full.buildings.filter(b => stand.has(b) || keepsFront(id, b.front)) }
+    doorsCached(R, id)   // M448 s4: the kept doors first, so a stand-in re-seated to the live ground stands as its copy (seatedOf)
+    p = { ...full, buildings: full.buildings.filter(b => stand.has(b) || keepsFront(id, b.front)).map(b => seatedOf(R, b)) }
     if (clearsWhole(id)) delete p.station
     if (!NYX_CLEAR.structures) {   // M448: the temple, the wall and the port's buildings go too; the piers stay (they are docks)
       delete p.temple; delete p.wall

@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { makeRegion, type RegionMeta } from '../open/region'
-import { doorsCached, doorsFull, doorByKey } from '../open/business/doors'
+import { doorsCached, doorsFull, doorByKey, dressReach, DRESS_REACH, RESEAT_OVER } from '../open/business/doors'
 import { cachedPlan, townSolids } from '../open/foot-solids'
 import { marketFor, allOffers } from '../open/business/market'
 import { SHIPYARD_PLOTS } from '../open/business/shipyard-plots'
@@ -98,7 +98,18 @@ ok(SHIPYARD_PLOTS.length === 4 && SHIPYARD_PLOTS.some(s => s.key === 'front:ship
   // s3: the s2 stand-ins still meet the ground; the s3 ones that Alex's sculpt has moved under (v0076: a step of 0.5-1.6 m at
   // the door, the Kindled Mug's back in a hill) are NAMED here so a new misfit or a fix both show. ★ EXPIRES when his own
   // buildings take these doors over (drop the row in nyx-clear.ts, drop the name here).
-  const MISFIT = ['front:courseryard:unnamed-village-1', 'front:gunshop:veradyn', 'front:smokehouse:unnamed-village-5', 'front:courseryard:unnamed-village-5', 'front:courseryard:unnamed-village-6', 'front:courseryard:unnamed-village-15', 'rune-hold:388:16', 'front:kindled-mug', 'front:courseryard:unnamed-village-26', 'unnamed-village-28:-1151:2226']
+  // s4: the eight whose door step sat 0.5-1.9 m off the ground are RE-SEATED (business/doors.ts reseated: the building moved to
+  // the ground at its door; his sculpt untouched). What is left: a door step within RESEAT_OVER but the back in a hill.
+  const RESEATED = ['front:courseryard:michivile', 'front:kindled-mug', 'front:gunshop:veradyn', 'front:smokehouse:unnamed-village-5', 'front:courseryard:unnamed-village-5', 'front:courseryard:unnamed-village-6', 'front:courseryard:unnamed-village-15', 'rune-hold:388:16']
+  const moved = ds.filter(d => d.b !== doorsFull(L, L.meta.places.find(p => doorsFull(L, p.id).some(x => x.key === d.key))!.id).find(x => x.key === d.key)!.b).map(d => d.key)
+  ok(JSON.stringify(moved.sort()) === JSON.stringify([...RESEATED].sort()), `s4: the re-seated stand-ins are exactly the named ones (${moved.join(' ')})`)
+  ok(ds.every(d => Math.abs(d.at.y - L.heightAt(d.at.x, d.at.z)) <= RESEAT_OVER), `s4: every lit door's step meets the live ground within ${RESEAT_OVER} m`)
+  ok(ds.every(d => { const i = L.meta.places.findIndex(p => doorsCached(L, p.id).includes(d)); return cachedPlan(L, i).buildings.includes(d.b) }), 's4: the cleared plan draws and collides the very building each lit door stands on (the re-seated copy)')
+  ok(ds.filter(d => RESEATED.includes(d.key)).every(d => !d.offer || d.offer.b === d.b), "s4: a re-seated lot's deed dressing stands on the re-seated building")
+  // s4: every lit door is dressed (drawn + reachable) from where it stands: inside its town's dress reach (Veradyn runs 2.6 km)
+  ok(L.meta.places.every(p => doorsCached(L, p.id).every(d => Math.hypot(d.at.x - p.x, d.at.z - p.z) < dressReach(L, p.id))), 's4: every lit door stands inside its town\'s dress reach')
+  ok(dressReach(L, 'veradyn') > 2000 && dressReach(L, 'unnamed-village-5') === DRESS_REACH, `s4: Veradyn's reach covers its outlying stand-ins (${dressReach(L, 'veradyn').toFixed(0)} m); a small town keeps ${DRESS_REACH}`)
+  const MISFIT = ['front:courseryard:unnamed-village-1', 'front:kindled-mug', 'front:courseryard:unnamed-village-26', 'unnamed-village-28:-1151:2226']
   const bad: string[] = []
   for (const d of ds) {
     const b = d.b, floor = b.y1 + 0.25, g = L.heightAt(d.at.x, d.at.z), ux = Math.cos(b.yaw), uz = Math.sin(b.yaw)
