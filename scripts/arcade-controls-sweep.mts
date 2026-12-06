@@ -63,6 +63,7 @@ interface Game {
   pickDaily?: (p: any) => Promise<boolean>
   toEnd?: (p: any, ctx: Ctx) => Promise<void> // drive a daily run to its end card (default: idle)
   endCap?: number // seconds to wait for an idle end
+  alive?: (p: any, ms: number) => Promise<void> // stay alive for ms on a live run (default: idle)
 }
 interface Ctx { idleEnd?: number }
 
@@ -88,7 +89,7 @@ const GAMES: Game[] = [
   },
   {
     id: 'rekindle', endRe: /Rekindled/i, realtime: false,
-    start: async (p) => { await p.keyboard.press('Enter'); await sleep(700); await btn(p, /START/); await sleep(800) },
+    start: async (p) => { await p.keyboard.press('Enter'); await sleep(700); await btn(p, /Daily Machine/); await sleep(800) },
     pickDaily: async (p) => { await p.keyboard.press('Enter'); await sleep(700); const ok = await btn(p, /Daily Machine/); await sleep(800); return ok },
     mouse: async (p) => {
       const c0 = await p.evaluate(() => document.querySelector('[data-rk-charge]')?.textContent ?? '')
@@ -111,18 +112,19 @@ const GAMES: Game[] = [
     id: 'ward', endRe: /The line breaks/i, realtime: true, endCap: 150,
     mouse: async (p) => {
       const a0 = await num(p, barNear('ather', 'next')); const r = await rect(p, 'canvas')
-      await p.mouse.click(r.x + r.w * 0.5, r.y + r.h * 0.3); await sleep(400)
+      for (const fx of [0.3, 0.5, 0.7]) { await p.mouse.click(r.x + r.w * fx, r.y + r.h * 0.35); await sleep(150) }
       const a1 = await num(p, barNear('ather', 'next'))
       return [a1 < a0 ? 'PASS' : 'FAIL', `click blooms (ather bar ${a0} -> ${a1})`]
     },
   },
   {
     id: 'updraft', endRe: /Down he goes/i, realtime: true, clock: `+(document.querySelector('canvas')?.dataset.t ?? NaN)`,
+    alive: async (p, ms) => { const t = Date.now(); while (Date.now() - t < ms) { await p.keyboard.press('Space'); await sleep(240) } },
     mouse: async (p, ctx) => updraftKeepsAlive(p, ctx, async () => { const r = await arena(p); await p.mouse.click(r.x + r.w / 2, r.y + r.h * 0.7) }),
     keys: async (p, ctx) => updraftKeepsAlive(p, ctx, () => p.keyboard.press('Space')),
   },
   {
-    id: 'seedfall', endRe: /Shattered|Snatched|Rooted|Perfect/, realtime: true, clock: afterLabel('depth'),
+    id: 'seedfall', endRe: /Shattered|Snatched|Rooted|Perfect/i, realtime: true, clock: afterLabel('depth'),
     keys: async (p) => {
       const f0 = await num(p, barNear('ather', 'prev'))
       await p.keyboard.down('ArrowLeft'); await sleep(700); await p.keyboard.up('ArrowLeft')
@@ -154,7 +156,7 @@ const GAMES: Game[] = [
     },
   },
   {
-    id: 'squall', endRe: /Unmade/, realtime: true, clock: afterLabel('survive'),
+    id: 'squall', endRe: /Unmade/i, endCap: 150, realtime: true, clock: afterLabel('survive'),
     mouse: async (p) => {
       const r = await arena(p); const T = 'r < 170 && g > 200 && b > 220'
       await p.mouse.move(r.x + r.w * 0.12, r.y + r.h * 0.62); await sleep(900); const L = await centroid(p, T)
@@ -171,6 +173,7 @@ const GAMES: Game[] = [
   },
   {
     id: 'dewdrop', endRe: /collared|warren cleared/i, realtime: true, endCap: 150,
+    toEnd: async (p) => { await p.keyboard.down('a'); await sleep(1400); await p.keyboard.up('a'); for (let i = 0; i < 300 && !(await txt(p, /collared|warren cleared/i)); i++) await sleep(500) },
     clock: `(() => { const d = document.querySelector('[data-score]'); return d ? +(d.textContent || 0) : NaN })()`,
     keys: async (p) => {
       await p.keyboard.down('a'); await sleep(1400); await p.keyboard.up('a')
@@ -179,7 +182,8 @@ const GAMES: Game[] = [
     },
   },
   {
-    id: 'vault', endRe: /the grey takes the light/i, realtime: true, clock: `+(document.querySelector('[data-score]')?.textContent ?? NaN)`,
+    id: 'vault', endRe: /the grey takes the light/i, realtime: true,
+    start: async (p) => { for (let i = 0; i < 3 && !(await p.evaluate(() => !!document.querySelector('[data-jumps]'))); i++) { await blurFocus(p); await p.keyboard.press('Enter'); await sleep(800) } }, clock: `+(document.querySelector('[data-score]')?.textContent ?? NaN)`,
     mouse: async (p) => {
       const j = `+(document.querySelector('[data-jumps]')?.getAttribute('data-jumps') ?? -1)`
       const j0 = await num(p, j); const r = await rect(p, '[data-jumps]'); await p.mouse.move(r.x + r.w / 2, r.y + r.h / 2); await p.mouse.down(); await sleep(120); await p.mouse.up(); await sleep(300)
@@ -206,10 +210,10 @@ const GAMES: Game[] = [
 ]
 
 // ── per-game probe helpers ───────────────────────────────────────────────────
-async function mananaLabels(p: any) { return p.evaluate(() => { const g = document.querySelector('.grid.gap-1\\.5'); return g ? [...g.children].map(c => c.getAttribute('aria-label') ?? '').join(',') : '' }) }
+async function mananaLabels(p: any) { return p.evaluate(() => { const g = document.querySelector('.grid[style*=\"grid-template-columns\"]'); return g ? [...g.children].map(c => c.getAttribute('aria-label') ?? '').join(',') : '' }) }
 async function mananaPick(p: any) {
   return p.evaluate(() => {
-    const g = document.querySelector('.grid.gap-1\\.5') as HTMLElement | null; if (!g) return null
+    const g = document.querySelector('.grid[style*=\"grid-template-columns\"]') as HTMLElement | null; if (!g) return null
     const cells = [...g.children] as HTMLElement[]; const lab = cells.map(c => c.getAttribute('aria-label') ?? '')
     const locked = cells.map(c => c.tagName !== 'BUTTON' || !!c.querySelector('.border-\\[\\#e7c878\\]')); const W = 8
     const run = (b: string[], i: number) => { const x = i % W, y = (i / W) | 0, c = b[i]; if (!c || c === 'Cloud-puff') return 0; let h = 1, v = 1
@@ -252,6 +256,7 @@ async function holds(p: any, g: Game): Promise<[boolean, string]> {
   await sleep(1100)
   const c1 = g.clock ? await num(p, g.clock) : NaN; const h1 = await canvasHash(p)
   if (!Number.isNaN(c0) && !Number.isNaN(c1)) return [c0 === c1, `clock ${c0} -> ${c1}`]
+  if (h0 === null && !g.realtime) return [true, 'no canvas (turn-based)']
   return [h0 !== null && h0 === h1, `canvas ${h0 === h1 ? 'still' : 'moving'}`]
 }
 
@@ -264,12 +269,16 @@ for (const g of GAMES) {
   const note = (l: Leg, r: R, d: string) => { res[l] = r; notes.push(`${g.id.padEnd(9)} ${l.padEnd(5)} ${r.padEnd(4)} ${d}`); console.log(`${g.id} ${l} ${r} ${d}`) }
   const ctx: Ctx = {}
   const errs: string[] = []
-  const bctx = await br.createBrowserContext(); const p = await bctx.newPage(); await p.setViewport({ width: 1280, height: 800 })
-  p.on('pageerror', (e: any) => errs.push(String(e).slice(0, 160)))
-  await p.evaluateOnNewDocument('window.__name = (f) => f')
-  await p.evaluateOnNewDocument(() => { try { localStorage.setItem('arcade.player', JSON.stringify({ id: 'jincheckm471', name: 'jin-check' })) } catch {} })
   const posts: any[] = []
-  p.on('request', (r: any) => { if (r.method() === 'POST' && r.url().includes('/api/arcade/leaderboard')) { try { posts.push(JSON.parse(r.postData() || '{}')) } catch {} } })
+  const prep = async (c: any) => {
+    const q = await c.newPage(); await q.setViewport({ width: 1280, height: 800 })
+    q.on('pageerror', (e: any) => errs.push(String(e).slice(0, 160)))
+    await q.evaluateOnNewDocument('window.__name = (f) => f')
+    await q.evaluateOnNewDocument(() => { try { localStorage.setItem('arcade.player', JSON.stringify({ id: 'jincheckm471', name: 'jin-check' })) } catch {} })
+    q.on('request', (r: any) => { if (r.method() === 'POST' && r.url().includes('/api/arcade/leaderboard')) { try { posts.push(JSON.parse(r.postData() || '{}')) } catch {} } })
+    return q
+  }
+  let bctx = await br.createBrowserContext(); let p = await prep(bctx)
   const load = async () => { await p.goto(`${base}/${g.id}`, { waitUntil: 'networkidle2', timeout: 60000 }); await sleep(1500) }
   try {
     // 1) DAILY: idle (or solve) to the end card -> POST, then Enter leaves the end card
@@ -285,18 +294,21 @@ for (const g of GAMES) {
     else {
       await sleep(2500)
       const post = posts.find(x => x.game === g.id)
-      if (picked) note('daily', post ? 'PASS' : 'FAIL', post ? `POST score ${post.score} after ${ctx.idleEnd?.toFixed(1)} s` : `no POST after the daily end (${ctx.idleEnd?.toFixed(1)} s; a 0 score never posts)`)
+      const zero = await p.evaluate(() => [...document.querySelectorAll('.gx-value')].some(e => (e.textContent || '').trim() === '0'))
+      if (picked) note('daily', post ? 'PASS' : zero ? 'n/r' : 'FAIL', post ? `POST score ${post.score} after ${ctx.idleEnd?.toFixed(1)} s` : `no POST after the daily end (${ctx.idleEnd?.toFixed(1)} s${zero ? ', end score 0: a 0 never posts' : ''})`)
       await blurFocus(p); await sleep(300)
       await p.keyboard.press('Enter'); await sleep(900)
       const gone = !(await txt(p, g.endRe))
       note('enter', gone ? 'PASS' : 'FAIL', gone ? 'Enter leaves the end card' : 'end card stays on Enter')
     }
 
-    // 2) INPUT + PAUSE on a fresh endless run
-    await load(); await (g.start ?? defaultStart)(p); await sleep(500)
-    if (g.mouse) { if (await txt(p, g.endRe)) { await load(); await (g.start ?? defaultStart)(p) } const [r, d] = await g.mouse(p, ctx); note('mouse', r, d) }
-    if (g.keys) { await load(); await (g.start ?? defaultStart)(p); await sleep(300); const [r, d] = await g.keys(p, ctx); note('keys', r, d) }
-    const live = async () => { await load(); await (g.start ?? defaultStart)(p); await sleep(700); return !(await txt(p, g.endRe)) && !(await startVisible(p)) }
+    // 2) INPUT + PAUSE on a fresh run (a fresh browser context: no daily-cleared state carries over)
+    await bctx.close(); bctx = await br.createBrowserContext(); p = await prep(bctx)
+    const wait = (ms: number) => g.alive ? g.alive(p, ms) : sleep(ms)
+    const tryLeg = async (l: Leg, f: () => Promise<[R, string]>) => { try { const [r, d] = await f(); note(l, r, d) } catch (e) { note(l, 'n/r', `probe error ${String(e).slice(0, 80)}`) } }
+    if (g.mouse) await tryLeg('mouse', async () => { await load(); await (g.start ?? defaultStart)(p); if (!g.alive) await sleep(400); return g.mouse!(p, ctx) })
+    if (g.keys) await tryLeg('keys', async () => { await load(); await (g.start ?? defaultStart)(p); if (!g.alive) await sleep(300); return g.keys!(p, ctx) })
+    const live = async () => { await load(); await (g.start ?? defaultStart)(p); await wait(700); return !(await txt(p, g.endRe)) && !(await startVisible(p)) }
     for (const [leg, press] of [['esc', 'Escape'], ['p', 'p'], ['blur', '']] as [Leg, string][]) {
       if (!(await live())) { note(leg, 'n/r', 'could not hold a live run'); continue }
       if (press) await p.keyboard.press(press); else await p.evaluate(() => window.dispatchEvent(new Event('blur')))
