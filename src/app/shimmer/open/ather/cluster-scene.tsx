@@ -16,6 +16,7 @@ import { P } from './palette'
 import { GROUND, pushLayer, useGroundMaterial } from './ground-look'
 import { groundMat, groundOrder } from '../shared/ground-layers'
 import { liftGeometry } from './glade-layer'
+import { GroundUnderlay } from './ground-underlay'
 type Lift = (x: number, z: number) => number
 
 const DIRT = new THREE.Color('#d9c79a'), DIRT_HI = new THREE.Color('#e6d6ad'), SQUARE = new THREE.Color('#b4d78c')
@@ -118,6 +119,7 @@ export function ClusterScene({ frame, lift }: { frame: Frame; lift?: Lift | null
   return (
     <>
       <mesh geometry={geo} material={ground} userData={{ gladeGround: true }} />
+      <GroundUnderlay of={geo} />{/* M193 backstop (ground-underlay.tsx) */}
       <MeadowTrees m={m} lift={lift} />
       {/* where the paths meet: a pale ring in the middle of the square */}
       <mesh position={[mid.x, MIDDLE_Y + 0.04, mid.z]} rotation-x={-Math.PI / 2} renderOrder={groundOrder('mark')}><ringGeometry args={[5, 6.2, 28]} /><meshBasicMaterial color="#efe0a8" {...groundMat('mark')} /></mesh>

@@ -28,6 +28,7 @@
 // light that flips from the western horizon to the eastern one at sundown pops every face's shading
 // on one frame — the exact hard-switch `dayFactor`'s ramp exists to avoid, wearing a lighting hat.
 
+import { SEAM_DEBUG, SEAM_MAGENTA } from './seam-debug'
 import { useRef, useLayoutEffect, useMemo, useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useSunShadow, type SunFocus } from './sun-shadow-view'   // BETA M286 s4: one sun shadow near the keeper
@@ -88,6 +89,7 @@ const SKY_FRAG = /* glsl */ `
   uniform vec3 uWater; uniform float uVeil;
   uniform float uCloud;    // M288 wisp density, 0 = off (no noise is evaluated at all)
   uniform float uDrift;    // radians the wisp field has turned round the horizon: slow, even
+  uniform float uSeam;     // M193: 1 = ?seamdebug=1, the whole dome magenta
 
   float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -170,6 +172,7 @@ const SKY_FRAG = /* glsl */ `
     col += uRim * pow(c, 900.0) * 0.22 * night * uBreath;
 
     col = mix(col, uWater, uVeil);
+    col = mix(col, vec3(1.0, 0.0, 1.0), uSeam);   // M193 ?seamdebug=1 (seam-debug.ts)
     gl_FragColor = vec4(col, 1.0);
   }
 `
@@ -332,7 +335,7 @@ export function VoxelDayNight(
       uBreath: { value: 1 }, uTurn: { value: 0 },
       uFleck: { value: domeColor(SKY.fleck) }, uKindle: { value: domeColor(SKY.kindle) },
       uWater: { value: domeColor(UNDER.water) }, uVeil: { value: 0 },
-      uCloud: { value: wispDensity() }, uDrift: { value: 0 },
+      uCloud: { value: wispDensity() }, uDrift: { value: 0 }, uSeam: { value: SEAM_DEBUG ? 1 : 0 },
     },
     side: THREE.BackSide, depthWrite: false, fog: false,
   }), [])
@@ -382,6 +385,7 @@ export function VoxelDayNight(
 
     const bg = scene.background
     if (bg instanceof THREE.Color) bg.copy(lerpInto(P.bg, sv)).lerp(P.water, ut)
+    if (SEAM_DEBUG && bg instanceof THREE.Color) bg.set(SEAM_MAGENTA)   // M193: the clear colour magenta (seam-debug.ts)
     const fog = fogRef.current
     if (fog) {
       // Fog dissolves into the dome's HORIZON band now, not the flat bg — the terrain edge and

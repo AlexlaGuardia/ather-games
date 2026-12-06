@@ -15,6 +15,7 @@ import { plotEdgePuffs, plotFarPuffs, PLOT_SEA_Y } from './edge-clouds'
 import { GROUND, pushLayer, useGroundMaterial } from './ground-look'
 import { groundMat, groundOrder } from '../shared/ground-layers'
 import { liftGeometry, type Place } from './glade-layer'
+import { GroundUnderlay } from './ground-underlay'
 type Lift = (x: number, z: number) => number
 const GROUND_TAG = { gladeGround: true }   // M157: the Glade's drawn-ground probe (moonwell-quest.tsx) reads the meshes tagged so
 
@@ -129,7 +130,8 @@ export function PlotGround({ lift, place }: { lift?: Lift | null; place?: Place 
   // so each trip left the old island (~40k verts) and grid in the renderer's binding cache: ~2 MB a trip, 63 MB after 34
   useEffect(() => () => geo.dispose(), [geo])
   const ground = useGroundMaterial()
-  return <mesh geometry={geo} material={ground} userData={GROUND_TAG} />
+  // M193 backstop: a grass-toned copy just under the top, so a GPU pinhole along a seam shows grass, never the fogged sky
+  return <><mesh geometry={geo} material={ground} userData={GROUND_TAG} /><GroundUnderlay of={geo} /></>
 }
 
 /** `ground={false}`: the caller draws the island's ground itself (a mate's, baked to world space: PlotGround). */
