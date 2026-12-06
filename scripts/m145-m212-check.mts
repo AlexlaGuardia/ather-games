@@ -168,7 +168,11 @@ try {
     await k.A('resetGarden'); await sleep(300); await k.A('grant', 130); await sleep(500)
     // M446 s5: s5's diag run found the Options menu up here (panel 'options': the earlier talk had closed itself, so the leg's Escape opened the
     // menu) and the fold answer did nothing under it. A keeper closes the menu before walking up to Greg: so does the check.
-    if (await p.evaluate(() => !!document.querySelector('[data-panel="options"]'))) { await p.keyboard.press('Escape'); await sleep(800) }
+    // s5b (1206-213423): a one-shot probe missed it: the stray Escape opens the menu on a 120 ms timer and the edesk (~3 fps) mounts the panel
+    // late, so the probe read 'no menu' and the menu came up after. Let the UI settle, then close it until it is really gone.
+    const optsOn = () => p.evaluate(() => !!document.querySelector('[data-panel="options"]'))
+    await sleep(2500)
+    for (let i = 0; i < 4 && await optsOn(); i++) { await p.keyboard.press('Escape'); await poll(async () => !(await optsOn()), 5000) }
     await k.A('open', 'greg'); await poll(async () => (await k.opts()).some(o => o.includes(FOLD_TEXT.ask)), 10000)
     const heardG: string[] = []
     const foldAt: any = { line: await k.line(), opts: await k.opts(), tut: await k.tut() }   // M446 s4 diag: what Greg offers at the fold
@@ -185,8 +189,9 @@ try {
     t = await k.tut()
     ok(t.folded && t.gifts.includes('grimoire') && [1, 2, 3, 4].every(i => heardG.includes(L(`greg.grimoire.${i}`))), `${T}: the fold, then greg.grimoire.1-4: the grimoire handed (${heardG.length} lines)${heardG.length >= 4 ? '' : ' fold talk: ' + JSON.stringify({ line: foldAt.line.slice(0, 60), opts: foldAt.opts, folded: foldAt.tut?.folded, fs: foldAt.tut?.fs, live: foldAt.tut?.live, tutPre: foldAt.tutPre, dom: foldAt.dom, dom1: foldAt.dom1, after: foldAt.after })}`)
     // the talk helper ends on an Escape; a talk that had already closed itself turns that Escape into the Options menu (which, rightly, hides the arrow too)
-    const optsUp = await p.evaluate(() => !!document.querySelector('[data-panel="options"]'))
-    if (optsUp) { await p.keyboard.press('Escape'); await sleep(800) }
+    await sleep(2500)   // s5b: the menu mounts late on the edesk (see the fold leg)
+    const optsUp = await optsOn()
+    for (let i = 0; i < 4 && await optsOn(); i++) { await p.keyboard.press('Escape'); await poll(async () => !(await optsOn()), 5000) }
     ok(await poll(async () => (await arrow(k)).a?.shown === true, 10000), `${T}: the arrow is up after the talk box closes${optsUp ? ' (the Options menu had it hidden: closed first)' : ''} ${JSON.stringify((await arrow(k)).a)}`)
     const ar = await arrow(k), slot = ar.a?.slot as number
     const inv = (JSON.parse(await k.store('open.inv.v1') ?? 'null')?.slots ?? []) as any[]
