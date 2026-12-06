@@ -25,10 +25,10 @@ function BoxMesh({ b, color }: { b: OBox; color: string }) {
 function Ramp({ f }: { f: Foundation }) {
   const rise = f.top - f.rampTo, len = Math.hypot(f.ramp, rise), v = f.v1 + f.ramp / 2, u = (f.u0 + f.u1) / 2
   const x = f.x + f.ex * u + f.fx * v, z = f.z + f.ez * u + f.fz * v
-  // local x along e, local z along f (rotation.y = atan2(-ez, ex)); tilt about local x so the far (+z) end comes down
+  // local x along e, local z along f (rotation.y = atan2(-ez, ex)); tilt about local x so the street (+z) end comes down (negative: R_x(+a) lifts +z)
   return (
     <group position={[x, (f.top + f.rampTo) / 2 - 0.15, z]} rotation-y={Math.atan2(-f.ez, f.ex)}>
-      <mesh rotation-x={Math.atan2(rise, f.ramp)}>
+      <mesh rotation-x={-Math.atan2(rise, f.ramp)}>
         <boxGeometry args={[f.u1 - f.u0, 0.3, len]} />
         <meshLambertMaterial color={STONE_DARK} flatShading />
       </mesh>

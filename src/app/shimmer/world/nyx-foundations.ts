@@ -33,8 +33,9 @@ export function foundationKind(key: string, isLot = false): FoundationKind {
   return 'desk'
 }
 
-// ── the switch: ON for everyone since s5 (world s4 landed); ?nyxpads=0 = the stand-in buildings for that tab (sticky, like ?nyxclear) ──
-export const PADS_DEFAULT = true
+// ── the switch: ?nyxpads=1 (sticky for the tab, like ?nyxclear). OFF by default again: the 12-06 prod walk-in stopped ~2-3 m short
+// of several desks (m448s5-pads-check 1206-151827); flip PADS_DEFAULT once that check walks them all ──
+export const PADS_DEFAULT = false
 const SESSION_KEY = 'ather:nyxpads'
 let forced: boolean | null = null, fromUrl: boolean | null = null
 /** tests (and only tests) force the switch; null = read the URL again */
