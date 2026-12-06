@@ -68,13 +68,24 @@ const e = await plain.evaluate(async (eye: number[]) => {
   await new Promise(f => setTimeout(f, 1500))
   const c = cam.clone(); c.position.set(x, g + 1.6, z); c.rotation.set(pitch, yaw, 0, 'YXZ'); c.updateMatrixWorld(true)
   const gl = R.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, grab = () => { const b = new Uint8Array(w * h * 4); R.render(s, c); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b }
-  const on = grab(); for (const o of ground) o.visible = false; const bare = grab(); for (const o of ground) o.visible = true
-  let n = 0, sum = 0, far = 0
-  for (let yy = 0; yy < Math.floor(h * 0.4); yy++) for (let xx = 0; xx < w; xx += 2) { const i = (yy * w + xx) * 4
-    const d = (Math.abs(on[i] - bare[i]) + Math.abs(on[i + 1] - bare[i + 1]) + Math.abs(on[i + 2] - bare[i + 2])) / 3; n++; sum += d; if (d > 24) far++ }
-  return { mean: sum / Math.max(1, n), far: far / Math.max(1, n), sameMat: under.length > 0 && under.every(u => ground.some(gm => gm.material === u.material)), under: under.length }
+  // compared in 16 px blocks (the block's mean colour): the tile texture is high-frequency and the underlay sits 12 cm lower, so
+  // single pixels sample neighbouring texels; what the eye reads along a seam is the colour of the patch, i.e. the block mean
+  const B = 16, cmp = (x0: Uint8Array, x1: Uint8Array) => { let n = 0, sum = 0, far = 0
+    for (let by = 0; by + B <= Math.floor(h * 0.4); by += B) for (let bx = 0; bx + B <= w; bx += B) { const m0 = [0, 0, 0], m1 = [0, 0, 0]
+      for (let yy = by; yy < by + B; yy++) for (let xx = bx; xx < bx + B; xx++) { const i = (yy * w + xx) * 4; for (let k = 0; k < 3; k++) { m0[k] += x0[i + k]; m1[k] += x1[i + k] } }
+      const d = (Math.abs(m0[0] - m1[0]) + Math.abs(m0[1] - m1[1]) + Math.abs(m0[2] - m1[2])) / 3 / (B * B); n++; sum += d; if (d > 12) far++ }
+    return { mean: sum / Math.max(1, n), far: far / Math.max(1, n) } }
+  const on = grab(); for (const o of ground) o.visible = false; const bare = grab()
+  // same session, same eye: s2's underlay (one flat grass tone, Lambert) put back for one frame, as the before
+  const T = under[0]?.material
+  let flat: any = null; s.traverse((o: any) => { if (!flat && o.isMesh && o.material?.type === 'MeshLambertMaterial') flat = new o.material.constructor({ color: 0x9cc46a, side: 2 }) })
+  if (flat) { flat.color.multiplyScalar(0.92); for (const u of under) u.material = flat }
+  const s2 = flat ? grab() : null
+  for (const u of under) u.material = T; for (const o of ground) o.visible = true
+  const now = cmp(on, bare), was = s2 ? cmp(on, s2) : null
+  return { ...now, was, sameMat: under.length > 0 && under.every(u => ground.some(gm => gm.material === u.material)), under: under.length }
 }, EYES[0].slice(1) as number[])
-check('E seam shows grass', e.under > 0 && e.sameMat && e.mean < 8 && e.far < 0.05, `underlay wears the ground's material: ${e.sameMat} · ground on vs ground hidden (underlay only), lower frame: mean |diff| ${e.mean.toFixed(1)}/255, ${(100 * e.far).toFixed(1)}% of pixels off by > 24`)
+check('E seam shows grass', e.under > 0 && e.sameMat && e.mean < 4 && e.far < 0.02, `underlay wears the ground's material: ${e.sameMat} · ground on vs ground hidden (underlay only), lower frame in 16 px blocks: mean |diff| ${e.mean.toFixed(2)}/255, ${(100 * e.far).toFixed(1)}% of blocks off by > 12${e.was ? ` · s2 flat underlay, same eye: mean ${e.was.mean.toFixed(2)}, ${(100 * e.was.far).toFixed(1)}% of blocks off` : ''}`)
 await plain.close()
 const p = await open(true)
 const r = await p.evaluate(async (DROP: number, eye: number[]) => {
