@@ -22,6 +22,13 @@ export const glowStats = { bakes: 0, stamps: 0 }
 /** legacy = the old per-op shadowBlur path (kept for the look A/B); soft = sprites match a willReadFrequently main canvas */
 export const glowMode = { legacy: false, soft: true, off: false } // off: no glow at all (the probe's control)
 
+/** M483 s2 (Alex 12-06 "smooth over sharp"): the backing store never exceeds the 1280@1 size, 400x600 at 1.5 = 600x900,
+ *  and CSS scales it up. An 800x1200+ canvas raster/upload held UHD 630 at 30 fps (canvas hidden = 59.9). ?dprcap=off = uncapped A/B. */
+export const BACKING_MAX_DPR = 1.5
+export function backingDpr(fitDpr: number, cap: number = BACKING_MAX_DPR): number {
+  return Math.min(cap, fitDpr)
+}
+
 export function glowCacheSize() { return cache.size }
 export function clearGlowCache() { cache.clear() }
 

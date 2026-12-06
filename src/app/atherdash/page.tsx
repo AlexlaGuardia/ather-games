@@ -40,7 +40,7 @@ import ArcadeControls from '../_components/ArcadeControls'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import { screenMaxW, deckMaxW, cabinetMaxW, canvasDpr } from '@/lib/arcade/fit'
-import { glowMode, glowCacheSize, glowStats, haloSeg, haloRect, haloDot, haloRing, haloText } from './lib/glow'
+import { glowMode, glowCacheSize, glowStats, haloSeg, haloRect, haloDot, haloRing, haloText, backingDpr, BACKING_MAX_DPR } from './lib/glow'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 
@@ -130,6 +130,7 @@ export default function AtherdashPage() {
     const qs = new URLSearchParams(window.location.search)
     glowMode.legacy = qs.get('glow') === 'legacy'
     glowMode.soft = qs.get('gpu2d') !== '1'
+    backingCap = qs.get('dprcap') === 'off' ? Infinity : BACKING_MAX_DPR
     if (qs.get('glowprobe') === '1') (window as unknown as { __adGlowProbe: typeof glowProbe }).__adGlowProbe = glowProbe
     let raf = 0
     let last = 0
@@ -487,7 +488,8 @@ export default function AtherdashPage() {
 
 // ── rendering ───────────────────────────────────────────────────────────────────
 function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boolean, dprOverride?: number) {
-  const dpr = dprOverride ?? canvasDpr(canvas.clientWidth, VW, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1) // M476: crisp when the desktop cabinet scales the screen up
+  // M476: crisp when the desktop cabinet scales the screen up; M483 s2: capped at 600x900 backing (CSS scales past it) for 60 fps
+  const dpr = dprOverride ?? backingDpr(canvasDpr(canvas.clientWidth, VW, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1), backingCap)
   if (canvas.width !== VW * dpr || canvas.height !== VH * dpr) {
     canvas.width = VW * dpr
     canvas.height = VH * dpr
@@ -806,6 +808,7 @@ function staticLayer(dpr: number): HTMLCanvasElement {
 
 // ── glow ops (M483): legacy = the old per-op shadowBlur; default = a cached glow sprite, then the shape with no shadow
 let DPR = 1
+let backingCap = BACKING_MAX_DPR // M483 s2: ?dprcap=off lifts it (perf A/B only)
 const POP_FONT = (px: number) => `bold ${px}px ui-monospace, monospace`
 function gSeg(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, blur: number, color: string) {
   if (glowMode.legacy) { ctx.shadowBlur = blur; ctx.shadowColor = color; seg(ctx, x0, y0, x1, y1); ctx.shadowBlur = 0; return }

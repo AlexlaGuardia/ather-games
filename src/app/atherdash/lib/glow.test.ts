@@ -1,5 +1,7 @@
 // M483 glow sprite slicing — run with: npx tsx src/app/atherdash/lib/glow.test.ts
-import { sliceAxis, qBlur } from './glow'
+import { sliceAxis, qBlur, backingDpr, BACKING_MAX_DPR } from './glow'
+import { canvasDpr } from '../../../lib/arcade/fit'
+import { VW, VH } from './atherdash'
 
 let fails = 0
 const ok = (c: boolean, m: string) => { if (!c) { fails++; console.error('FAIL', m) } else console.log('ok  ', m) }
@@ -24,5 +26,14 @@ for (const [pad, S] of [[10, 20], [37, 74], [4, 8]]) {
 ok(qBlur(0) === 0 && qBlur(-1) === 0, 'no blur -> no glow')
 ok(qBlur(0.01) === 0.25, 'a tiny blur still draws (Chrome draws a hard shadow copy)')
 ok(qBlur(7.3) === 7.5 && qBlur(14.4) === 14 && qBlur(1.1) === 1 && qBlur(2.1) === 2, 'blur quantised by size')
+// M483 s2: backing store capped at the 1280@1 size (600x900); css widths are the --desk readings (canvas-dpr-truth 12-06)
+for (const [label, css, dpr] of [['1280@1', 477, 1], ['1920@1', 664, 1], ['1920@2', 664, 2], ['1280@2', 477, 2], ['2560@1', 900, 1]] as const) {
+  const d = backingDpr(canvasDpr(css, VW, dpr))
+  ok(VW * d <= 600 && VH * d <= 900, `${label}: backing ${VW * d}x${VH * d} within 600x900`)
+  ok(Number.isInteger(VW * d) && Number.isInteger(VH * d), `${label}: whole-pixel backing`)
+}
+ok(backingDpr(canvasDpr(477, VW, 1)) === canvasDpr(477, VW, 1) && VW * BACKING_MAX_DPR === 600, '1280@1 unchanged (already 600x900)')
+ok(backingDpr(1) === 1, 'an under-cap screen keeps its own scale')
+ok(backingDpr(3, Infinity) === 3, '?dprcap=off lifts the cap')
 console.log(fails ? `${fails} FAILED` : 'ALL PASS')
 process.exit(fails ? 1 : 0)
