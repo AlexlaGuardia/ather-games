@@ -514,46 +514,9 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boo
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
 
-  // backdrop: dark field with a soft depth gradient (deepest at the horizon)
-  const grad = ctx.createLinearGradient(0, HORIZON_Y, 0, VH)
-  grad.addColorStop(0, '#070417')
-  grad.addColorStop(1, BG)
-  ctx.fillStyle = grad
-  ctx.fillRect(-14, -14, VW + 28, VH + 28) // oversized so crash-shake leaves no edge smear
-  ctx.fillStyle = BG
-  ctx.fillRect(-14, -14, VW + 28, HORIZON_Y + 14) // pure-black sky → the plane reads as a floor
-
-  // faint element wash down each lane corridor (teaches lane = element at rest)
-  for (let i = 0; i < LANES; i++) {
-    ctx.fillStyle = ELEMENTS[i].base
-    ctx.globalAlpha = 0.06
-    ctx.beginPath()
-    ctx.moveTo(screenX(i - 0.5, 1), screenY(1))
-    ctx.lineTo(screenX(i - 0.5, 0), screenY(0))
-    ctx.lineTo(screenX(i + 0.5, 0), screenY(0))
-    ctx.lineTo(screenX(i + 0.5, 1), screenY(1))
-    ctx.closePath()
-    ctx.fill()
-  }
-  ctx.globalAlpha = 1
-
-  // horizon glow line
-  ctx.strokeStyle = ATHER
-  ctx.globalAlpha = 0.32
-  ctx.lineWidth = 1.5
-  gSeg(ctx, 0, HORIZON_Y, VW, HORIZON_Y, 14, ATHER)
-  ctx.globalAlpha = 1
-
-  // lane dividers converging to the vanish point
-  for (let b = 0; b <= LANES; b++) {
-    const laneF = b - 0.5
-    ctx.strokeStyle = ATHER
-    ctx.globalAlpha = 0.2
-    ctx.lineWidth = 1.1
-    gSeg(ctx, screenX(laneF, 1), screenY(1), screenX(laneF, 0), screenY(0), 7, ATHER)
-  }
-  ctx.globalAlpha = 1
-
+  // static layer (backdrop, lane washes, horizon, dividers): baked once per dpr, one blit a frame (M483)
+  if (glowMode.legacy) drawStatic(ctx)
+  else ctx.drawImage(staticLayer(dpr), -14, -14, VW + 28, VH + 28)
   // ground dashes streaming z→0 down each lane centre — element-coloured = identity + speed
   for (let lane = 0; lane < LANES; lane++) {
     const col = ELEMENTS[lane].light
@@ -780,6 +743,65 @@ function glowProbe(opts: { seed?: number; steps?: number; dpr?: number; ready?: 
   const sp = diff(px(b)), off = diff(px(o))
   return { cache: glowCacheSize(), bakes: glowStats.bakes - bakes0, w: a.width, h: a.height, gates: w.gates.length, pits: w.pits.length, state: w.state, mad: sp.mad, bigPct: sp.bigPct, maxD: sp.max, madNoGlow: off.mad,
     legacy: opts.png ? a.toDataURL('image/png') : '', sprites: opts.png ? b.toDataURL('image/png') : '' }
+}
+
+// the frame's static layer: everything drawn before the dashes; nothing in it moves (crash shake moves the whole canvas)
+function drawStatic(ctx: CanvasRenderingContext2D) {
+  // backdrop: dark field with a soft depth gradient (deepest at the horizon)
+  const grad = ctx.createLinearGradient(0, HORIZON_Y, 0, VH)
+  grad.addColorStop(0, '#070417')
+  grad.addColorStop(1, BG)
+  ctx.fillStyle = grad
+  ctx.fillRect(-14, -14, VW + 28, VH + 28) // oversized so crash-shake leaves no edge smear
+  ctx.fillStyle = BG
+  ctx.fillRect(-14, -14, VW + 28, HORIZON_Y + 14) // pure-black sky → the plane reads as a floor
+
+  // faint element wash down each lane corridor (teaches lane = element at rest)
+  for (let i = 0; i < LANES; i++) {
+    ctx.fillStyle = ELEMENTS[i].base
+    ctx.globalAlpha = 0.06
+    ctx.beginPath()
+    ctx.moveTo(screenX(i - 0.5, 1), screenY(1))
+    ctx.lineTo(screenX(i - 0.5, 0), screenY(0))
+    ctx.lineTo(screenX(i + 0.5, 0), screenY(0))
+    ctx.lineTo(screenX(i + 0.5, 1), screenY(1))
+    ctx.closePath()
+    ctx.fill()
+  }
+  ctx.globalAlpha = 1
+
+  // horizon glow line
+  ctx.strokeStyle = ATHER
+  ctx.globalAlpha = 0.32
+  ctx.lineWidth = 1.5
+  gSeg(ctx, 0, HORIZON_Y, VW, HORIZON_Y, 14, ATHER)
+  ctx.globalAlpha = 1
+
+  // lane dividers converging to the vanish point
+  for (let b = 0; b <= LANES; b++) {
+    const laneF = b - 0.5
+    ctx.strokeStyle = ATHER
+    ctx.globalAlpha = 0.2
+    ctx.lineWidth = 1.1
+    gSeg(ctx, screenX(laneF, 1), screenY(1), screenX(laneF, 0), screenY(0), 7, ATHER)
+  }
+  ctx.globalAlpha = 1
+
+}
+let staticCache: { key: string; c: HTMLCanvasElement } | null = null
+function staticLayer(dpr: number): HTMLCanvasElement {
+  const key = `${dpr}|${glowMode.soft}`
+  if (staticCache && staticCache.key === key) return staticCache.c
+  const c = document.createElement('canvas')
+  c.width = Math.round((VW + 28) * dpr)
+  c.height = Math.round((VH + 28) * dpr)
+  const g = c.getContext('2d', glowMode.soft ? { willReadFrequently: true } : undefined)!
+  g.setTransform(dpr, 0, 0, dpr, 14 * dpr, 14 * dpr) // logical (-14,-14) = the layer's corner, as the oversized fills expect
+  g.lineCap = 'round'
+  g.lineJoin = 'round'
+  drawStatic(g)
+  staticCache = { key, c }
+  return c
 }
 
 // ── glow ops (M483): legacy = the old per-op shadowBlur; default = a cached glow sprite, then the shape with no shadow
