@@ -4,7 +4,8 @@
 //         at the table); ★ the three others SIT (lifted onto the stool, feet on the floor) at seats 1-3, all in view; your own body is
 //         not drawn; ★ cards legible: your hand >= 90 px tall, each opponent's discard slot >= 60 px, the three panels apart and on
 //         screen; a drag looks round and SPRINGS BACK to the play view; shots a-start (+ b-mid at 1280).
-//   match (1280): ★ a full quick match plays over the 3D table to the Play Again screen.
+//   match (1280): ★ a full quick match plays over the 3D table to the Play Again screen; ★ (s3) once the across player has a
+//         discard, their face (middle 60% of the head) is clear of their name plate, hand and discard card (also asserted at start).
 //   phone 390 + flag: still the 2D phone table, no canvas, not the desktop-only card.        0 page errors.
 //   npx tsx scripts/m413-fix-firstperson-check.mts [--url https://ather.games] [--out docs/looks/m413-fix-2026-12-06] [--leg all|desk|match|phone]
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -43,6 +44,21 @@ type V3 = { x: number; y: number; z: number }
 type T3 = { keepers: number; seats?: number[]; cam(): V3 & { yaw: number; pitch: number; fx: number; fy: number; fz: number }; seat?(i: number): { x: number; z: number }
   eye?(): V3; sitLift?: number; tableTop?: number; pose?(): { y: number; footY: number }[]; onScreen(): { x: number; y: number; inView: boolean }[]; drags(): number; calls(): number; tris(): number; fps(): number }
 const t3 = <R,>(p: Page, f: (t: T3) => R) => p.evaluate(`(${f.toString()})(window.__magiTable3d)`) as Promise<R>
+// M413 s3: the across player's face (the middle 60% of their head on screen) is not under their name plate, hand or discard card
+async function acrossFace(p: Page) {
+  return p.evaluate(() => {
+    const t = (window as unknown as { __magiTable3d?: { faces?(): ({ seat: number; l: number; t: number; r: number; b: number } | null)[] } }).__magiTable3d
+    const f = t?.faces?.().find(q => q?.seat === 2); if (!f) return null
+    const w = f.r - f.l, h = f.b - f.t, inner = { l: f.l + w * 0.2, t: f.t + h * 0.2, r: f.r - w * 0.2, b: f.b - h * 0.2 }
+    const across = document.querySelector('[data-magi-opps] > :nth-child(2)')!
+    const disc = across.querySelector('[data-testid="m376-seat-discard"]')!
+    const parts = [across.children[0], across.children[1], disc.lastElementChild!].map(e => e.getBoundingClientRect())
+    const hit = parts.filter(r => r.width > 0 && r.left < inner.r && r.right > inner.l && r.top < inner.b && r.bottom > inner.t)
+    const hasDiscard = !!disc.querySelector('img, [data-card], button') || disc.lastElementChild!.className.indexOf('border-dashed') < 0
+    const clipT = document.querySelector('.magii-table')!.getBoundingClientRect().top, nameT = across.children[0].getBoundingClientRect().top
+    return { nameShown: nameT >= clipT - 0.5, face: [f.l, f.t, f.r, f.b].map(Math.round), onScr: f.l >= 0 && f.t >= 0 && f.r <= innerWidth && f.b <= innerHeight, hit: hit.map(r => [r.left, r.top, r.right, r.bottom].map(Math.round)), hasDiscard }
+  })
+}
 
 async function desk(w: number, h: number) {
   console.log(`── desk ${w}x${h}, ?table3d=1`)
@@ -83,6 +99,9 @@ async function desk(w: number, h: number) {
   const onScr = L.panels.every(a => a.l >= 0 && a.r <= L.vw && a.t >= 0 && a.b <= L.vh)
   ok(apart && onScr, `★ ${w}: the three opponent panels sit apart and on screen ${JSON.stringify(L.panels.map(a => [a.l, a.t, a.r, a.b].map(Math.round)))}`)
   ok(L.disc.length === 3 && L.disc[0].x < L.vw / 2 && L.disc[2].x > L.vw / 2 && L.disc[1].y < Math.min(L.disc[0].y, L.disc[2].y), `${w}: left panel on the left, right on the right, across further up the table`)
+  const F = await acrossFace(p)
+  ok(!!F && F.onScr && F.hit.length === 0, `★ ${w}: the across player's face is in view and clear of their panel (face ${JSON.stringify(F?.face)}, covered by ${JSON.stringify(F?.hit)})`)
+  ok(!!F?.nameShown, `${w}: the across name plate is not clipped off the top of the board`)
   await p.screenshot({ path: `${out}/${w}-a-start.png` })
   // look round: a drag on open space (left margin) turns the head; let go and it springs back to the play view
   const ox = 12, oy = Math.round(h * 0.55)
@@ -97,7 +116,7 @@ async function desk(w: number, h: number) {
 }
 
 async function playMatch(p: Page) {
-  let turns = 0, over = false, midShot = false
+  let turns = 0, over = false, midShot = false, faceSeen: Awaited<ReturnType<typeof acrossFace>> = null
   const t0 = Date.now()
   while (Date.now() - t0 < 480000 && turns < 70) {
     const r = await p.waitForFunction(() => {
@@ -112,6 +131,7 @@ async function playMatch(p: Page) {
     await p.waitForSelector('[data-testid="magii-pending-card"] button', { timeout: 10000 }).catch(() => {})
     await sleep(400)
     if (turns === 3 && !midShot) { await p.screenshot({ path: `${out}/1280-b-mid-hand.png` }); midShot = true }
+    if (!faceSeen?.hasDiscard) { const F = await acrossFace(p); if (F?.hasDiscard) faceSeen = F }
     const complete = await p.$eval('[data-testid="m376-call"]', e => e.className.includes('bg-gold')).catch(() => false)
     if (complete) { await (await p.$('[data-testid="m376-call"]'))?.click(); await sleep(500); continue }
     await (await p.$('[data-testid="magii-pending-card"] button'))?.click(); await sleep(250)
@@ -122,6 +142,7 @@ async function playMatch(p: Page) {
   if (!over) over = await p.evaluate(() => /Play Again/.test(document.body.innerText))
   await sleep(1500)
   await p.screenshot({ path: `${out}/1280-c-end.png` })
+  ok(!!faceSeen && faceSeen.onScr && faceSeen.hit.length === 0, `★ once the across player has a discard, their face stays clear of their panel (face ${JSON.stringify(faceSeen?.face)}, covered by ${JSON.stringify(faceSeen?.hit)})`)
   ok(over, `★ a full quick match plays over the 3D table to Play Again (${turns} of my turns, ${Math.round((Date.now() - t0) / 1000)} s)`)
 }
 

@@ -72,6 +72,18 @@ export default function Table3d() {
     window.addEventListener('contextmenu', onMenu)
     // pin each opponent's 2D panel on the table in front of their seat (the play view; it holds still while you look round)
     const playCam = cam.clone(); playCam.rotation.set(VIEW.playPitch, 0, 0); playCam.updateMatrixWorld()
+    /** seat i's face (head) on screen in the play view, px from the canvas corner */
+    const faceRect = (seat: number) => {
+      const head = keepers.find(k => k.group.userData.seat === seat)?.group.getObjectByName('head'); if (!head) return null
+      const b = new THREE.Box3().setFromObject(head), v = new THREE.Vector3(), W = el.clientWidth, H = el.clientHeight
+      let l = Infinity, t = Infinity, rr = -Infinity, bb = -Infinity
+      for (let c = 0; c < 8; c++) {
+        v.set(c & 1 ? b.max.x : b.min.x, c & 2 ? b.max.y : b.min.y, c & 4 ? b.max.z : b.min.z).project(playCam)
+        const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H
+        l = Math.min(l, x); rr = Math.max(rr, x); t = Math.min(t, y); bb = Math.max(bb, y)
+      }
+      return { l, t, r: rr, b: bb }
+    }
     const pinPanels = () => {
       const row = document.querySelector('[data-magi-opps]') as HTMLElement | null, box = row?.parentElement
       if (!row || !box) return
@@ -85,8 +97,21 @@ export default function Table3d() {
       // the draw pile: on the table between the across player's panel and your choice slot, never over either (scaled down to fit)
       const pile = box.querySelector('[data-magi-pile]') as HTMLElement | null, across = row.children[1] as HTMLElement | undefined
       const slot = box.querySelector('[data-testid="m376-pending-slot"]') as HTMLElement | null
+      // M413 s3: the across player's face stays clear: their name + face-down hand ride up over the head, the discard stays on the
+      // table edge in front of them (it sits under the face). Lift = how far the hand's bottom runs into the face, kept on screen.
+      const face = faceRect(2)
+      if (across && face) {
+        const name = across.children[0] as HTMLElement | undefined, hand = across.children[1] as HTMLElement | undefined
+        const was = parseFloat(box.style.getPropertyValue('--t3-alift')) || 0
+        if (name && hand) {
+          const handB = hand.getBoundingClientRect().bottom + was, nameT = name.getBoundingClientRect().top + was
+          const clipT = ((across.closest('.magii-table') as HTMLElement | null) ?? box).getBoundingClientRect().top   // the board clips its top
+          const room = Math.max(0, nameT - Math.max(hr.top, clipT) - 4), lift = Math.min(room, Math.ceil(Math.max(0, handB - (hr.top + face.t) + 4) / 8) * 8)   // 8 px steps: the head bobs, the panel holds still
+          box.style.setProperty('--t3-alift', `${Math.round(lift)}px`)
+        }
+      }
       if (pile && across && slot) {
-        const top = across.getBoundingClientRect().bottom + 4 - br.top, bot = slot.getBoundingClientRect().top - 6 - br.top
+        const top = across.getBoundingClientRect().bottom + 3 - br.top, bot = slot.getBoundingClientRect().top - 4 - br.top
         const h = pile.offsetHeight || 1, k = Math.max(0.5, Math.min(1, (bot - top) / h))
         box.style.setProperty('--t3-py', `${Math.round((top + bot) / 2)}px`); box.style.setProperty('--t3-ps', String(k.toFixed(3)))
         box.style.setProperty('--t3-px', `${Math.round(hr.left + hr.width / 2 - br.left)}px`)
@@ -114,6 +139,8 @@ export default function Table3d() {
     w.__magiTable3d = {
       fps: () => fps, calls: () => r.info.render.calls, tris: () => r.info.render.triangles, drags: () => drags,
       keepers: keepers.length, seats: keepers.map(k => k.group.userData.seat as number),
+      /** M413 s3: each seat's face on screen (play view, px from the viewport corner) */
+      faces: () => [1, 2, 3].map(i => { const f = faceRect(i), hr = el.getBoundingClientRect(); return f && { seat: i, l: f.l + hr.left, t: f.t + hr.top, r: f.r + hr.left, b: f.b + hr.top } }),
       cam: () => { const f = new THREE.Vector3(); cam.getWorldDirection(f); return { ...look, x: cam.position.x, y: cam.position.y, z: cam.position.z, fx: f.x, fy: f.y, fz: f.z } },
       /** seat i's stool spot + the eye spot the view should sit at */
       seat: (i: number) => seatSpot(i), eye: () => eyeSpot(), sitLift: SIT_LIFT, tableTop: TABLE_TOP_Y,
@@ -141,11 +168,13 @@ export default function Table3d() {
 [data-magi-opps]{height:0;overflow:visible}
 [data-magi-opps]>*{position:absolute;transform:translate(-50%,-50%);z-index:1;pointer-events:none}
 [data-magi-opps]>:nth-child(2){transform:translate(-50%,-100%)}
+[data-magi-opps]>:nth-child(2)>:not([data-testid="m376-seat-discard"]){transform:translateY(calc(-1 * var(--t3-alift,0px)))}
 [data-magi-opps] [data-testid="m376-seat-discard"] *{pointer-events:auto}
 [data-magi-opps]>:nth-child(1){left:var(--t3-o1x);top:var(--t3-o1y)}
 [data-magi-opps]>:nth-child(2){left:var(--t3-o2x);top:var(--t3-o2y)}
 [data-magi-opps]>:nth-child(3){left:var(--t3-o3x);top:var(--t3-o3y)}
-[data-magi-pile]{position:absolute;left:var(--t3-px);top:var(--t3-py);transform:translate(-50%,-50%) scale(var(--t3-ps,1));margin:0;z-index:1}`}</style>
+[data-magi-pile]{position:absolute;left:var(--t3-px);top:var(--t3-py);transform:translate(-50%,-50%) scale(var(--t3-ps,1));margin:0;z-index:1}
+[data-magi-pile]>div>span{position:absolute;left:100%;top:50%;transform:translateY(-50%);margin-left:6px}`}</style>
       <div ref={setHost} data-magi-table3d className="fixed inset-0" style={{ zIndex: -5 }} aria-hidden />
     </>
   )
