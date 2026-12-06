@@ -523,3 +523,15 @@ export function saveBest(score: number): number {
   }
   return best
 }
+
+// MOUSE steering: the camera keeps the fish at the screen centre, so the cursor's offset from the centre
+// (virtual px) is the heading. A cursor parked on the fish coasts; the pull ramps to full tilt by MOUSE_FULL.
+export const MOUSE_DEAD = 14
+export const MOUSE_FULL = 130
+// cursor offset (virtual px from the fish at the screen centre) -> a -1..1 heading; parked on the fish = coast
+export function mouseHeading(dx: number, dy: number): { active: boolean; x: number; y: number } {
+  const d = Math.hypot(dx, dy)
+  if (d < MOUSE_DEAD) return { active: false, x: 0, y: 0 }
+  const k = Math.min(1, (d - MOUSE_DEAD) / (MOUSE_FULL - MOUSE_DEAD)) / d
+  return { active: true, x: dx * k, y: dy * k }
+}

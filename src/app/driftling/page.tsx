@@ -14,6 +14,7 @@ import { useNoScroll } from '@/lib/arcade/useNoScroll'
 import { screenMaxW, deckMaxW, cabinetMaxW } from '@/lib/arcade/fit'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
+import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 import {
   makeWorld,
   setHeading,
@@ -30,6 +31,7 @@ import {
   APEX_TIER,
   WORLD_H,
   current,
+  mouseHeading,
   type World,
   type ElementId,
 } from './lib/driftling'
@@ -88,6 +90,8 @@ export default function DriftlingPage() {
   // kept inert so the canvas render's floating-stick block stays hidden (steering is the deck now).
   const joy = useRef({ active: false, baseX: 0, baseY: 0, curX: 0, curY: 0, pid: -1 })
   const keys = useRef<Set<string>>(new Set())
+  // MOUSE steering: the fish sits at the screen centre, so the cursor's offset from the centre IS the heading
+  const mouse = useRef({ active: false, x: 0, y: 0 })
   const syncT = useRef(0)
   const growFx = useRef(0) // seconds left on the evolve/fork payoff burst
 
@@ -106,6 +110,10 @@ export default function DriftlingPage() {
   const modeRef = useRef(mode); modeRef.current = mode
   const [dailyBest, setDailyBest] = useState(0)
   const [shared, setShared] = useState(false)
+  const [paused, setPaused] = useState(false) // Esc / P, or the window losing focus mid-run
+  const pausedRef = useRef(false); pausedRef.current = paused
+  const deadAtRef = useRef(0) // when the end card showed (a held key must not skip it)
+  const [leader, setLeader] = useState<LbEntry | null>(null) // today's daily #1, for the title card
 
   useNoScroll()
 
@@ -125,6 +133,7 @@ export default function DriftlingPage() {
     setNewBest(false)
     setEaten(0)
     setShared(false)
+    setPaused(false)
     setPhase('ready')
   }, [])
 
@@ -174,6 +183,7 @@ export default function DriftlingPage() {
     if (kx || ky) { setHeading(w, kx, ky); return }
     // the cabinet stick steers; released = coast straight (drift physics carries it).
     if (deck.current.active) { setHeading(w, deck.current.x, deck.current.y); return }
+    if (mouse.current.active) { setHeading(w, mouse.current.x, mouse.current.y); return }
     setHeading(w, 0, 0)
   }
 
@@ -190,7 +200,7 @@ export default function DriftlingPage() {
       last = ts
 
       if (growFx.current > 0) growFx.current = Math.max(0, growFx.current - dt)
-      if (w.state === 'playing') {
+      if (w.state === 'playing' && !pausedRef.current) {
         applyHeading()
         const ev = tick(w, dt)
         if (ev.forkLocked) sfx.play('fork')
@@ -208,7 +218,7 @@ export default function DriftlingPage() {
           setBest(b)
           setNewBest(w.score > 0 && w.score >= b)
           if (modeRef.current === 'daily') setDailyBest(saveDailyBest('driftling', w.score))
-          setPhase('dead')
+          setPhase('dead'); deadAtRef.current = performance.now()
         }
         syncT.current += dt
         if (syncT.current >= 0.08) { syncT.current = 0; setScore(w.score); setProgress(evolveProgress(w)) }
@@ -251,6 +261,64 @@ export default function DriftlingPage() {
   // Enter / Space launch from the ready screen (desktop) — fires only while ready
   useStartKey(start, phase === 'ready')
 
+  // end card: Enter / Space = back to the title for another drift (not a held key, not while typing a name)
+  useEffect(() => {
+    if (phase !== 'dead') return
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ' && e.code !== 'Space') return
+      if (e.repeat || performance.now() - deadAtRef.current < 350) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return
+      e.preventDefault()
+      restart()
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [phase, restart])
+
+  // pause: Esc / P toggles mid-run; losing focus (blur / hidden tab) pauses on its own
+  useEffect(() => {
+    if (phase !== 'playing') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' && e.key !== 'p' && e.key !== 'P') return
+      e.preventDefault()
+      setPaused((v) => !v)
+    }
+    const hold = () => setPaused(true)
+    const onVis = () => { if (document.visibilityState === 'hidden') hold() }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('blur', hold)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('blur', hold)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [phase])
+  // the ocean bed rests while paused; held keys start clean on resume
+  useEffect(() => {
+    if (phase !== 'playing') return
+    if (paused) { music.stop(); keys.current.clear() } else music.start()
+  }, [paused, phase])
+
+  // the daily title card names today's leader (read-only board fetch; refreshes on each return to the title)
+  useEffect(() => {
+    if (phase !== 'ready' || mode !== 'daily') return
+    let live = true
+    fetchDailyBoard('driftling').then((b) => { if (live) setLeader(b?.top?.[0] ?? null) }).catch(() => {})
+    return () => { live = false }
+  }, [phase, mode])
+
+  // MOUSE steering over the screen: cursor offset from the centre (the fish) -> heading, scaled by distance
+  const onScreenPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') return
+    const r = e.currentTarget.getBoundingClientRect()
+    const dx = ((e.clientX - r.left) / r.width - 0.5) * VW
+    const dy = ((e.clientY - r.top) / r.height - 0.5) * VH
+    mouse.current = mouseHeading(dx, dy)
+  }
+  const onScreenLeave = () => { mouse.current = { active: false, x: 0, y: 0 } }
+
   const accent = branch ? elColor[branch] : '#37d4e6'
 
   return (
@@ -274,7 +342,8 @@ export default function DriftlingPage() {
         </div>
       </div>
 
-      <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(VW, VH), aspectRatio: `${VW} / ${VH}`, ['--gx-accent' as string]: accent } as React.CSSProperties}>
+      <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(VW, VH), aspectRatio: `${VW} / ${VH}`, ['--gx-accent' as string]: accent } as React.CSSProperties}
+        onPointerMove={onScreenPointer} onPointerDown={onScreenPointer} onPointerLeave={onScreenLeave}>
         <canvas
           ref={canvasRef}
           className="w-full h-full block touch-none rounded-md"
@@ -305,6 +374,19 @@ export default function DriftlingPage() {
             {mode === 'daily'
               ? dailyBest > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">today&apos;s best <span className="text-[#e8feff] tabular-nums">{dailyBest}</span></div>
               : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">best <span className="text-[#e8feff] tabular-nums">{best}</span></div>}
+            {mode === 'daily' && leader && (
+              <div data-leader className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">daily board · <span style={{ color: accent }}>{leader.name}</span> <span className="text-[#e8feff] tabular-nums">{leader.score}</span></div>
+            )}
+          </div>
+        )}
+
+        {phase === 'playing' && paused && (
+          <div data-pause className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-md bg-[#03060f]/72 text-center">
+            <div className="gx-title text-lg tracking-[0.3em] uppercase" style={{ color: accent, textShadow: `0 0 14px ${accent}` }}>paused</div>
+            <button data-pause-resume autoFocus onClick={() => setPaused(false)} className="gx-label text-[11px] text-[#03060f] hover:brightness-110 px-5 py-2 rounded-[2px]" style={{ background: accent, boxShadow: `0 0 18px ${accent}80` }}>
+              resume
+            </button>
+            <span className="text-[9px] font-mono tracking-[0.18em] uppercase" style={{ color: `${accent}80` }}>Esc · P</span>
           </div>
         )}
 
@@ -347,7 +429,7 @@ export default function DriftlingPage() {
         onStick={deckStick}
         onStickEnd={deckEnd}
         hint="drag the stick to swim · eat up the ladder"
-        keyLegend={[{ keys: 'W A S D', label: 'swim' }]}
+        keyLegend={[{ keys: 'W A S D / mouse', label: 'swim' }, { keys: 'Esc / P', label: 'pause' }]}
       />
     </ArcadeCabinet>
   )

@@ -16,6 +16,9 @@ import {
   CURRENT_STRENGTH,
   BASE_MAXV,
   WORLD_H,
+  mouseHeading,
+  MOUSE_DEAD,
+  MOUSE_FULL,
   type World,
 } from './driftling'
 
@@ -191,6 +194,23 @@ function solo(w: World) { w.creatures = []; w.spawnPaused = true }
   // now slam downward into the floor
   for (let i = 0; i < 240; i++) { setHeading(w, 0, 1); tick(w, 1 / 60) }
   ok('driving into the floor never leaves the band (bottom)', w.y <= WORLD_H)
+}
+
+// ── M469 mouse steering: the cursor's offset from the screen centre (the fish) is the heading ──
+{
+  const parked = mouseHeading(MOUSE_DEAD * 0.5, 0)
+  ok('a cursor parked on the fish coasts', !parked.active && parked.x === 0 && parked.y === 0)
+  const far = mouseHeading(MOUSE_FULL * 2, 0)
+  ok('a far cursor pulls at full tilt toward it', far.active && Math.abs(far.x - 1) < 1e-9 && far.y === 0)
+  const mid = mouseHeading(0, -(MOUSE_DEAD + MOUSE_FULL) / 2)
+  ok('a mid cursor pulls at part tilt, in its direction', mid.active && mid.y < -0.3 && mid.y > -0.7 && mid.x === 0)
+  const diag = mouseHeading(300, 300)
+  ok('the pull never exceeds 1', Math.abs(Math.hypot(diag.x, diag.y) - 1) < 1e-9)
+  // and it really swims the fish there: 2 s with the cursor to the right moves it right, fast
+  const w = makeWorld(5); w.spawnPaused = true; w.creatures = []; w.state = 'playing'
+  const x0 = w.x
+  for (let i = 0; i < 120; i++) { const m = mouseHeading(200, 0); setHeading(w, m.x, m.y); tick(w, 1 / 60) }
+  ok('mouse to the right swims the fish right (>250 u in 2 s)', w.x - x0 > 250)
 }
 
 console.log(`\nDRIFTLING sim: ${pass} passed, ${fail} failed`)
