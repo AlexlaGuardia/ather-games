@@ -14,6 +14,9 @@
 //   ★ EXIT    drops the record and wipes the sandbox keys; the next page boots on the real keeper, as it was.
 import { keeperKeyFor } from './keeper-local'
 import { SANDBOX_OWNER, SANDBOX_SESSION_KEY, spineSandboxOn } from './save-slot'
+import { BIRTH_KEY } from '@/app/shimmer/play3d/rune-inventory'
+import { KEEPER_NAME_KEY } from './keeper-roster'
+import { LOOK_KEY } from '@/app/shimmer/open/shared/keeper-look'
 
 export { SANDBOX_OWNER, SANDBOX_SESSION_KEY, spineSandboxOn }
 
@@ -22,7 +25,7 @@ export const SANDBOX_ACTS = [1, 2, 3, 4, 5, 6, 7] as const
 export interface SandboxRec { v: 1; act: number; stage: 'jump' | 'play'; back: string }
 
 /** the keys copied from the real keeper into a fresh sandbox (who the keeper is, never progress) */
-export const SANDBOX_SEED_BASES: readonly string[] = ['ather:shimmer:birthRune', 'open.keeper.name.v1', 'open.look.v1']
+export const SANDBOX_SEED_BASES: readonly string[] = [BIRTH_KEY, KEEPER_NAME_KEY, LOOK_KEY]
 
 /** acts 1-4 are walked on the continent (the Station, Kael's yard, the drive back, the Rune Hold gate); 5-7 in Ather */
 export const landFor = (act: number): string => (act <= 4 ? '/shimmer/open/continent' : '/shimmer/open/ather')
