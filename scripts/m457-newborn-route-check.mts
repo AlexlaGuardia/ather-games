@@ -41,7 +41,9 @@ async function open(br: Awaited<ReturnType<typeof puppeteer.launch>>) {
     ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 120000), `${tag}. the birth gate shows for a keeper with nothing saved`)
     await tapText(/^BE BORN/)
     ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 90000), `${tag}. the look creator opens`)   // the box runs ~3 fps
-    await (await p.$('[data-creator-done]'))?.click(); await passBirthKit(p)
+    ok(/\/shimmer\/open\/ather/.test(p.url()), `${tag}. the look creator opens on the page the keeper was born on, before any redirect (${p.url()})`)
+    await (await p.$('[data-creator-done]'))?.click()
+    ok(await passBirthKit(p, 30000), `${tag}. the kit opens and Ready closes it`)
   }
   return { ctx, p, errs, poll, ev, shot, born }
 }
@@ -89,7 +91,7 @@ async function returning(br: Awaited<ReturnType<typeof puppeteer.launch>>) {
   ok(await ev(() => JSON.parse(localStorage.getItem('open.tutorial.v1') ?? 'null')?.greg?.welcome === true), 'R. the returning keeper has met Greg (their tutorial save)')
   await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p).catch(() => false)
-  ok(await poll(() => ev(() => !!(window as any).__drive?.foot?.()), 120000), 'R. the Ather page loads the keeper back')
+  ok(await poll(() => ev(() => !!document.querySelector('canvas')), 120000), 'R. the Ather page loads the keeper back (the world canvas)')
   ok(!(await ev(() => !!document.querySelector('[data-panel="birth"]'))), 'R. no birth gate (the save is theirs)')
   await sleep(15000)   // a wrong redirect fires the moment the birth gate is down
   ok(/\/shimmer\/open\/ather/.test(p.url()), `R. a bare reload keeps the returning keeper where they were (${p.url()})`)

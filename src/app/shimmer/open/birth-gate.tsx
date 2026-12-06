@@ -41,6 +41,14 @@ export const BORN_EVENT = 'ather:born'
 /** How long the "Born of <Rune>" beat holds before the world takes over. */
 const BORN_HOLD_MS = 2800
 
+// BETA M457: the rune is saved the moment it is chosen, so useBirthGateUp() goes false while the LOOK + KIT are still open.
+// A page that sends a newborn on (the Ather page -> the Station course) waits on this instead, or the newborn never picks a look.
+let ritual = false
+const ritualSubs = new Set<() => void>()
+const setRitual = (on: boolean) => { if (ritual === on) return; ritual = on; ritualSubs.forEach(f => f()) }
+/** True from the rune's choice until the kit's Ready (the newborn's look + kit still open). */
+export const useBirthRitualUp = () => useSyncExternalStore(f => { ritualSubs.add(f); return () => { ritualSubs.delete(f) } }, () => ritual, () => false)
+
 /** Mount once per open-world page, outside the Canvas. Renders nothing for a keeper who is already born. */
 export function BirthGate() {
   return <><BirthGateInner /><RosterPrompt /></>
@@ -71,14 +79,14 @@ function BirthGateInner() {
     window.addEventListener(SAVE_OWNER_EVENT, on)
     return () => window.removeEventListener(SAVE_OWNER_EVENT, on)
   }, [])
-  if (kit && b) return <div data-panel="birth-kit-gate" onKeyDownCapture={e => e.stopPropagation()}><ReleaseLock /><BirthKit birth={b} onDone={() => setKit(false)} /></div>
+  if (kit && b) return <div data-panel="birth-kit-gate" onKeyDownCapture={e => e.stopPropagation()}><ReleaseLock /><BirthKit birth={b} onDone={() => { setKit(false); setRitual(false) }} /></div>
   if (creating) return <div data-panel="birth-look" onKeyDownCapture={e => e.stopPropagation()}><ReleaseLock /><KeeperCreator first onDone={() => { setCreating(false); setKit(true) }} /></div>
   if (!mounted || !owner || (b && closing === null)) return null
   return (
     <div data-panel="birth" onKeyDownCapture={e => e.stopPropagation()}>
       {/* the pointer is freed while you choose: a locked mouse cannot click a rune */}
       <ReleaseLock />
-      <BirthScreen onChoose={() => { markBornWithoutStick(); refreshLook(); wantLook.current = true; setClosing(Date.now()); window.dispatchEvent(new Event(BORN_EVENT)) }} />   {/* M22: a new keeper earns the first rinstick */}
+      <BirthScreen onChoose={() => { setRitual(true); markBornWithoutStick(); refreshLook(); wantLook.current = true; setClosing(Date.now()); window.dispatchEvent(new Event(BORN_EVENT)) }} />   {/* M22: a new keeper earns the first rinstick */}
     </div>
   )
 }

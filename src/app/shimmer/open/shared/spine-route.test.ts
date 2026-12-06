@@ -2,6 +2,7 @@
 // keeper's save decides where they load. Runs the pure rules (spine.ts) AND the store's real path (spine-store.ts) against
 // a fake browser: fresh incognito / returning old-flow / mid-spine / act 1 saved / explicit ?spine=0 / ?spine=1 / ?spinejump.
 // npx tsx src/app/shimmer/open/shared/spine-route.test.ts
+import { readFileSync } from 'node:fs'
 import { newbornRoute, spineOnFor, SPINE_KEY, freshSpine } from './spine'
 
 let pass = 0
@@ -19,6 +20,13 @@ ok(r({ spine: { act: 1 } }) === 'station', 'act 1 saved -> station')
 ok(r({ spine: { act: 3 } }) === 'stay', 'mid-spine -> stays (their act decides)')
 ok(r({ newborn: true, flag: '0' }) === 'stay', 'explicit ?spine=0 -> old tutorial')
 ok(r({ newborn: true, spinejump: true }) === 'stay', '?spinejump runs first')
+
+// ── the Ather page sends a newborn on only once the look + kit are closed (the rune alone is saved before them) ──
+{
+  const page = readFileSync(new URL('../ather/page.tsx', import.meta.url), 'utf8'), gate = readFileSync(new URL('../birth-gate.tsx', import.meta.url), 'utf8')
+  ok(/useEffect\(\(\) => \{ if \(birthUp \|\| ritualUp\) return; if \(spineRoute\(\) === 'station'\)/.test(page) && /\[birthUp, ritualUp\]\)/.test(page), 'the Ather redirect waits on the birth ritual')
+  ok(/onChoose=\{\(\) => \{ setRitual\(true\)/.test(gate) && /onDone=\{\(\) => \{ setKit\(false\); setRitual\(false\) \}\}/.test(gate), 'the ritual runs from the rune to the kit\'s Ready')
+}
 
 // ── the store, against a fake browser ──
 const ls = new Map<string, string>(), ss = new Map<string, string>()

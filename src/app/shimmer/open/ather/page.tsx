@@ -263,7 +263,7 @@ import { isTouchOnly, pressKey, touch } from '../shared/touch'
 import { PadBridge, usePadKind, usePadGlyph, padPrompt } from '../shared/pad-bridge'
 import { BoopLayer } from './boop-layer'   // M232
 import { useMenuLock } from '../shared/menu-lock'
-import { BirthGate, useBirthGateUp, BORN_EVENT } from '../birth-gate'
+import { BirthGate, useBirthGateUp, useBirthRitualUp, BORN_EVENT } from '../birth-gate'
 import { spineRoute, spineFlagOn, getSpine, putSpine, useSpine, setSpineSpot, spineSpot, useSpineGuide, spineJump, spineKeeperName } from '../shared/spine-store'
 import { inAtc, openAtcMap, WEND_FRONT, wendT7Start, wendT7Node, hallHello, finishAtc, atcLanding, wendSale } from './spine-atc'   // BETA M402 s7: act 7, Lingston
 import { onSale } from './exchange-sale'   // BETA M402 s7b
@@ -612,7 +612,8 @@ function AtherSliceGame() {
   // BETA M402 s1: THE SPINE (M457: every newborn, ?spine=0 = off): a newborn on it starts at Veyra's Travelers Station (act 1), not in the Glade
   useEffect(() => { spineJump() }, [])   // BETA M402 s6: ?spinejump=N (owner only, checks)
   // BETA M457: no flag needed any more: every newborn goes to the Station course (spine.ts › newbornRoute); a returning keeper's save decides
-  useEffect(() => { if (birthUp) return; if (spineRoute() === 'station') window.location.replace('/shimmer/open/continent?at=rune-hold') }, [birthUp])   // BETA M402 s7: the owner's ?spinejump runs first (it reloads)
+  const ritualUp = useBirthRitualUp()   // M457: the look + kit close first (the rune alone is saved before them)
+  useEffect(() => { if (birthUp || ritualUp) return; if (spineRoute() === 'station') window.location.replace('/shimmer/open/continent?at=rune-hold') }, [birthUp, ritualUp])   // BETA M402 s7: the owner's ?spinejump runs first (it reloads)
   // BUILD MODE (build-mode.tsx, Alex 11-18): the planning table's flying planner. The keeper freezes where they stand,
   // the mouse is freed (you click the ground), and the lens flies from the walker's tick below
   const building = useBuildMode()
