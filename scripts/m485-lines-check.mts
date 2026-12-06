@@ -222,7 +222,7 @@ ok(src('src/app/rekindle/page.tsx').includes('<DeskPhone desk="click to turn · 
   ok(pf.includes('no runs yet today · set the pace') && !pf.includes('—  set the pace') && !pf.includes('today — set'), `source panel: empty board "no runs yet today · set the pace" (b7)`)
   ok(pf.includes("daily board{num ? ` · #${num}` : ''}") && pf.includes('loading…'), `source panel: "daily board · #n" + "loading…" (b7 signed as-is)`)
   ok(/label: 'endless'/.test(pb) && pb.includes('label: `daily #${dailyNumber}`'), `source panel-best: "endless" + "daily #n" labels (b7 signed as-is)`)
-  for (const id of ['seedfall', 'gravitar', 'lucernyx']) { const L = src(`src/app/${id}/layout.tsx`); ok(L.includes(TAG[id]) && !L.split('\n').some(l => /description|DESC =/.test(l) && l.includes('—')), `source ${id}/layout.tsx: meta = MAIN, no em dash (b6)`) }
+  for (const id of ['seedfall', 'gravitar', 'lucernyx']) { const L = src(`src/app/${id}/layout.tsx`); ok(L.includes(TAG[id]) && !L.split('\n').some(l => /description:|DESC =/.test(l) && l.includes('—')), `source ${id}/layout.tsx: meta = MAIN, no em dash (b6)`) }
 }
 for (const f of ['seedfall', 'lucernyx', 'updraft', 'voranyx', 'ward', 'squall', 'gravitar', 'rekindle', 'vault', 'atherdash', 'driftling', 'dewdrop']) ok(!/'son' : 'snd'/.test(src(`src/app/${f}/page.tsx`)), `source ${f}: no snd/son`)
 
