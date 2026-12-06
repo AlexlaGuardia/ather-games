@@ -9,14 +9,20 @@
 //   6 H's page drops: N reads its own within 15 s; H back: H's again; 7 N leaves the party: own back, bytes identical; 8 no page errors
 //   npx tsx scripts/m156-host-wilds-check.mts [--url https://ather.games] [--owner]
 // M446 s2: every page load passes ?spine=0 (M457 12-05: a keeper with no tutorial save is sent to the Station course on the spine)
+// M446 s3 (12-06): M445 s2 (579a7882) made the ZONE STATE the truth: the Wilds start CLEAR, the clean ledger is derived from
+//   ather.zones.v1 (a seeded ledger is overwritten), and only the creep greys a wild. So the roles invert: H GREYS W2-W4 (W2 = the
+//   Hollow ground on its map), N greys W0 (its own); 'own' = what each page read alone. W = the tile's wilds ids (districts.ts kindOf),
+//   and every save holds a zone state whose roll day is spent (rule.day = tomorrow: no creep turns a wild under the check). Same asserts.
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 import type { Network } from '../src/app/shimmer/open/ather/network'
 import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 import { wildsStateKey } from '../src/app/shimmer/open/ather/wilds-base'
+import { kindOf } from '../src/app/shimmer/open/ather/districts'
+import { ZONES_KEY } from '../src/app/shimmer/open/ather/district-wire'
 // M446 s2: the clean ledger is per map on v2 (M396 s2b): 'ather.nodes.v2' -> 'ather.nodes.v2.ather2'; the game's own rule
-const NODES = wildsStateKey('ather.nodes.v2', '')
+const NODES = wildsStateKey('ather.nodes.v2', ''), ZONES = wildsStateKey(ZONES_KEY, '')
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), owner = process.argv.includes('--owner')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -60,23 +66,30 @@ const net = JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as N
 try {
   const now = Date.now(), T = 'first-wilds', WORKS = { v: 1, rooms: [], chests: [], pieces: [] }
   const rule = { seed: 7, day: Math.floor(now / GAME_DAY_MS) + 1, since: now }   // the day's roll is spent: no section turns under the check
-  const base = { 'open.works.v1': WORKS, 'open.tutorial.v1': { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true } }
+  const zones = { v: 1, cleared: [], grey: {}, calm: {}, rule }   // M446 s3: the zone state, its day's roll spent (no creep)
+  const base = { [ZONES]: zones, 'open.works.v1': WORKS, 'open.tutorial.v1': { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true } }
   const h = await open('H', IDH, { ...base, 'ather.spreadmap.v1': { v: 1, seen: {}, first: true, grey: {}, rule },
     ...(owner ? { 'ather.infection.v1': { v: 1, season: 1, next: null, active: { id: A.id, at: now, online: 0, clue: 1, sent: ['start'] }, saved: [], lost: [B.id], told: 0, assigned: 1 } } : {}) })
   if (owner) { const K = process.env.OWNER_KEY; if (!K) { console.error('no OWNER_KEY'); process.exit(2) } await h.goto(`${url}/owner?key=${encodeURIComponent(K)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {}) }
   await load(h); await wilds(h); await sleep(3000)
-  const ids = (((await ev(h, '__ather', 'wmNodes')) as any[]) ?? []).map(n => n.id) as string[]
-  // M235 (11-27) fused the sections 2x2: first-wilds now holds 5 zones, not 8+. Roles re-packed onto 5 ids (H clears 0-1, Hollow
-  // ground 2, N's own 3, H's later clear 4; step 4's new-to-N section is 1). Same asserts.
-  ok(ids.length >= 5, `setup: ${ids.length} nodes near`)
-  for (const id of ids.slice(0, 2)) await h.evaluate((i: string) => (window as any).__ather.wmClear(i), id)
-  await h.evaluate((i: string) => (window as any).__ather.wmClear(i), ids[2]); await sleep(800); await h.evaluate((i: string) => (window as any).__ather.wmGrey(i), ids[2])
+  // M235 (11-27) fused the sections 2x2: first-wilds now holds 5 zones, not 8+. Roles re-packed onto 5 ids; M446 s3 inverted them
+  // (H greys 2-4, Hollow ground 2, N's own grey 0, H's later clear 4; step 4's new-to-N section is 1). Same asserts.
+  // The 5 are the nearest wilds the GAME lets grey (wmGrey = greyAt: city ground inside a ring is always clean): H greys each to
+  // find out, then clears 0-1 back (a clear of a grey wild = clean again; its calm stamp is H's own, never read by N).
+  const greyOn = async (p: Page, id: string) => !!(await p.evaluate((i: string) => (window as any).__ather.wmGrey(i), id))
+  await poll(async () => !!(await h.evaluate(() => (window as any).__ather.wmNodes()?.length)), 30000)
+  const ids: string[] = []
+  for (const id of (((await ev(h, '__ather', 'wmNodes')) as any[]) ?? []).map(n => n.id as string).filter(i => kindOf(i) === 'wilds')) {
+    if (ids.length < 5 && await greyOn(h, id)) ids.push(id)
+  }
+  ok(ids.length >= 5, `setup: ${ids.length} greyable wilds nodes near (${ids})`)
+  await sleep(800); for (const id of ids.slice(0, 2)) await h.evaluate((i: string) => (window as any).__ather.wmClear(i), id)
   await sleep(1500)
-  const n = await open('N', IDN, { ...base, [NODES]: { v: 2, epoch: now, at: now, clean: [ids[3]] }, 'ather.spreadmap.v1': { v: 1, seen: { [ids[2]]: now, [ids[3]]: now }, first: false, grey: {}, rule } })
-  await load(n); await poll(async () => (await clear(n)) === ids[3], 30000); await sleep(3000)   // its own load-time writes are done
-  const own0 = await bytes(n), hOwn = await clear(h)
-  ok(hOwn === ids.slice(0, 2).sort().join(), `1. H alone reads its own (${hOwn})`)
-  ok((await clear(n)) === ids[3], `1. N, not in the Wilds yet, reads its own (${await clear(n)})`)
+  const n = await open('N', IDN, { ...base, 'ather.spreadmap.v1': { v: 1, seen: { [ids[2]]: now, [ids[3]]: now }, first: false, grey: {}, rule } })
+  await load(n); await poll(async () => (await greyOn(n, ids[0])) || ((await clear(n)) !== '' && !(await clear(n)).split(',').includes(ids[0])), 30000); await sleep(3000)   // its own load-time writes are done
+  const own0 = await bytes(n), hOwn = await clear(h), nOwn = await clear(n), has = (l: string, i: string) => l.split(',').includes(i)
+  ok(!has(hOwn, ids[2]) && !has(hOwn, ids[3]) && !has(hOwn, ids[4]) && has(hOwn, ids[0]) && has(hOwn, ids[1]), `1. H alone reads its own (${hOwn})`)
+  ok(!has(nOwn, ids[0]) && has(nOwn, ids[2]) && has(nOwn, ids[3]) && nOwn !== hOwn, `1. N, not in the Wilds yet, reads its own (${nOwn})`)
   await wilds(n)
   ok(await poll(async () => (await ev(n, '__mp', 'peers'))?.some((q: any) => q.id === IDH) && (await ev(h, '__mp', 'peers'))?.some((q: any) => q.id === IDN), 90000), '2. both in the Wilds, each sees the other')
   const t2 = await poll(async () => (await clear(n)) === hOwn, 8000)
@@ -111,16 +124,17 @@ try {
   ok(t5 && noStamp(await bytes(n)) === noStamp(own0), `5. N reloaded: H's Wilds again (${t5.toFixed(1)} s), bytes the same but the load stamp`)
   const own5 = await bytes(n)
   await h.goto('about:blank')
-  const t6 = await poll(async () => (await clear(n)) === ids[3], 15000)
+  const t6 = await poll(async () => (await clear(n)) === nOwn, 15000)
   ok(t6, `6. H drops: N's own Wilds back (${t6.toFixed(1)} s; ${await clear(n)})`)
   await load(h); await wilds(h)
   ok((await h.evaluate((K: string) => localStorage.getItem(K), NODES))?.replace(/"at":\d+/, '') === hb?.replace(/"at":\d+/, ''), "6. H's ledger held through it")
   ok(await poll(async () => (await clear(n)) === hNow, 60000), '6. H back (inside the lobby\'s grace): H\'s Wilds again')
   const own6 = await bytes(n)
   await n.evaluate(() => { localStorage.removeItem('ather:mp:party'); window.dispatchEvent(new Event('ather:party')) })
-  const t7 = await poll(async () => (await clear(n)) === ids[3], 15000)
+  const t7 = await poll(async () => (await clear(n)) === nOwn, 15000)
   ok(t7 && (await bytes(n)) === own6 && JSON.parse(own6)[0] === JSON.parse(own5)[0], `7. N left the party: own back (${t7.toFixed(1)} s), ledger byte-identical`)
-  ok(JSON.parse(own6)[0].includes(ids[3]) && !JSON.parse(own6)[0].includes(ids[0]), "7. nothing of H's in N's save")
+  { const c: string[] = JSON.parse(JSON.parse(own6)[0] ?? '{}').clean ?? []   // N's own ledger: its own grey (W0) kept, H's greys (W2-4) never taken
+    ok(c.includes(ids[2]) && c.includes(ids[3]) && !c.includes(ids[0]), `7. nothing of H's in N's save (${c})`) }
   ok(errs.length === 0, `8. page errors: ${errs.length} ${errs.join(' | ')}`)
 } catch (e) { ok(false, `error: ${String(e).slice(0, 300)}`) } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)

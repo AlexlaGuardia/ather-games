@@ -146,7 +146,9 @@ try {
     await n.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, 0), at.x + 3, at.z - 4); await sleep(6000)
     for (const [who, from, to, id] of [['W2 A sees N', n, a, idN], ['W3 N sees A', a, n, idA]] as const) if (only.includes('W')) {
       await from.bringToFront(); await from.mouse.click(200, 250); await sleep(500)
-      ok(await poll(async () => !!(await figure(to, id)), 30000), `${who}: drawn as a keeper figure`)
+      { const drawn = await poll(async () => !!(await figure(to, id)), 30000)   // M446 triage 12-06: on a miss, say where both pages are (12-06 sweep: A's page had no __mp at W3)
+        const at = async (p: Page) => `${p.url().replace(/^https?:\/\/[^/]+/, '')} mp ${await p.evaluate(() => !!(window as any).__mp).catch(() => 'gone')} zone ${await ev(p, '__ather', 'zone').catch(() => '?')}`
+        ok(drawn, `${who}: drawn as a keeper figure${drawn ? '' : ` (mover ${await at(from)}; viewer ${await at(to)})`}`) }
       const still = await watch(to, id, 3000)
       ok(still.foot < 0.02, `W4 ${who} standing: feet at rest (${mm(still.foot)}, ${still.n} samples)`)
       // two Wilds pages on software GL run ~1.4 fps, and a keyed body there crawls at 0.2 m/s: the mover is set along at a true 4.2 m/s
