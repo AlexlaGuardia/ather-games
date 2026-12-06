@@ -45,6 +45,7 @@ async function toWilds(p: Page, tag: string, q = '') {
   await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p).catch(() => {})
   const live = await poll(async () => !!(await p.evaluate(() => (window as any).__fight?.sticks && (window as any).__ather?.look)), 240000)
+  if (!live) { await p.screenshot({ path: `${shots}/z-${tag.split(' ')[0]}-not-live.jpg`, type: 'jpeg', quality: 70 }).catch(() => {}); console.log(`   ${tag} url ${p.url()} body: ${(await p.evaluate(() => document.body?.innerText ?? '').catch(() => '?')).replace(/\s+/g, ' ').slice(0, 300)}`) }
   ok(live, `0. ${tag}: live in the Wilds (probes: ${await p.evaluate(() => ['__fight', '__ather', '__lanceProbe', '__solidWalls'].filter(k => !!(window as any)[k]).join(','))}, zone ${await p.evaluate(() => (window as any).__ather?.zone?.() ?? '?')})`)
   await sleep(2500); await p.mouse.click(640, 400); await sleep(600)
 }
