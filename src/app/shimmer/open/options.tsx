@@ -13,7 +13,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { OptionsPanel, OptionRow, OptionSlider, OptionHead } from '../hud/options-panel'
 import { hearthDisplay } from '../ui/hearth'
 import { getBusVolume, setBusVolume } from './shared/sfx'
-import { useSettings, setSettings, resetSettings, FOV_RANGE, RENDER_RANGE, SENS_RANGE } from './shared/settings'
+import { useSettings, setSettings, resetSettings, FOV_RANGE, RENDER_RANGE, SENS_RANGE, MOUSE_SENS_RANGE, AXIS_SENS_RANGE, ADS_SENS_RANGE } from './shared/settings'
 import { QUALITY_PICKS, useQualityTier, type QualityPick } from './shared/quality'
 import { qualitySubLine } from './ather/lines-30a'   // SIGNED batch 11-30a, 5
 import { keeperKey } from '@/lib/keeper-local'
@@ -43,6 +43,29 @@ function Toggle({ label, on, onFlip, sub, id }: { label: string; on: boolean; on
         <span className="absolute top-[2px] w-[18px] h-[18px] rounded-full transition-all" style={{ left: on ? 20 : 2, background: '#fbf4e4', boxShadow: '0 1px 2px rgba(0,0,0,.3)' }} />
       </span>
     </button>
+  )
+}
+
+/** BETA M459 s1: a 2-decimal look setting: a slider in 0.01 steps beside a typed box (settings.ts holds it to 2 decimals).
+ *  Words for @lark (placeholders): 'mouse', 'horizontal', 'vertical', 'aim (ADS)', 'Raw mouse input' + its sub line. */
+function SensRow({ id, label, value, range, onChange }: { id: string; label: string; value: number; range: readonly [number, number]; onChange: (v: number) => void }) {
+  return (
+    <label data-setting={id} className="flex items-center gap-2 text-[13px] font-semibold hk-ink">
+      <span className="w-24 shrink-0">{label}</span>
+      <input type="range" min={range[0]} max={range[1]} step={0.01} value={value} onChange={e => onChange(Number(e.target.value))} className="flex-1 accent-[#c8642a]" />
+      <SensBox value={value} range={range} onChange={onChange} />
+    </label>
+  )
+}
+/** The typed box: a draft while typing (so '0.' is not clamped mid-word), set on Enter or leaving the box. */
+function SensBox({ value, range, onChange }: { value: number; range: readonly [number, number]; onChange: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => { if (draft !== null) { const v = Number(draft); if (draft.trim() !== '' && Number.isFinite(v)) onChange(v); setDraft(null) } }
+  return (
+      <input type="number" data-sens-box min={range[0]} max={range[1]} step={0.01} value={draft ?? value.toFixed(2)}
+        onChange={e => setDraft(e.target.value)} onBlur={commit}
+        onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') commit() }}
+        className="w-16 shrink-0 rounded px-1 py-0.5 text-right tabular-nums text-[12px] hk-ink" style={{ background: 'rgba(0,0,0,0.08)', border: '1px solid rgba(58,39,22,.25)' }} />
   )
 }
 
@@ -248,7 +271,11 @@ export function OpenOptions({ onClose, keys = WALK_KEYS, extraGame, inGarden = f
         </>}
         controls={<>
           <OptionHead>Look</OptionHead>
-          <OptionSlider label="mouse" min={SENS_RANGE[0]} max={SENS_RANGE[1]} step={0.05} value={s.mouseSens} onChange={v => setSettings({ mouseSens: v })} format={v => `${v.toFixed(2)}×`} />
+          <SensRow id="mouseSens" label="mouse" range={MOUSE_SENS_RANGE} value={s.mouseSens} onChange={v => setSettings({ mouseSens: v })} />
+          <SensRow id="mouseSensX" label="horizontal" range={AXIS_SENS_RANGE} value={s.mouseSensX} onChange={v => setSettings({ mouseSensX: v })} />
+          <SensRow id="mouseSensY" label="vertical" range={AXIS_SENS_RANGE} value={s.mouseSensY} onChange={v => setSettings({ mouseSensY: v })} />
+          <SensRow id="adsMouseSens" label="aim (ADS)" range={ADS_SENS_RANGE} value={s.adsMouseSens} onChange={v => setSettings({ adsMouseSens: v })} />
+          <Toggle id="rawMouse" label="Raw mouse input" sub="skips the system's pointer acceleration (when the browser allows it)" on={s.rawMouse} onFlip={() => setSettings({ rawMouse: !s.rawMouse })} />
           <OptionSlider label="touch" min={SENS_RANGE[0]} max={SENS_RANGE[1]} step={0.05} value={s.touchSens} onChange={v => setSettings({ touchSens: v })} format={v => `${v.toFixed(2)}×`} />
           <Toggle id="invertY" label="Invert look up / down" on={s.invertY} onFlip={() => setSettings({ invertY: !s.invertY })} />
           <OptionRow onClick={resetSettings} label="Reset look settings" tail="defaults" />

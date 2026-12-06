@@ -263,6 +263,7 @@ import { isTouchOnly, pressKey, touch } from '../shared/touch'
 import { PadBridge, usePadKind, usePadGlyph, padPrompt } from '../shared/pad-bridge'
 import { BoopLayer } from './boop-layer'   // M232
 import { useMenuLock } from '../shared/menu-lock'
+import { lockPointer } from '../shared/mouse-look'   // BETA M459 s1: raw mouse
 import { BirthGate, useBirthGateUp, useBirthRitualUp, BORN_EVENT } from '../birth-gate'
 import { spineRoute, spineFlagOn, getSpine, putSpine, useSpine, setSpineSpot, spineSpot, useSpineGuide, spineJump, spineKeeperName } from '../shared/spine-store'
 import { inAtc, openAtcMap, WEND_FRONT, wendT7Start, wendT7Node, hallHello, finishAtc, atcLanding, wendSale } from './spine-atc'   // BETA M402 s7: act 7, Lingston
@@ -2803,7 +2804,7 @@ function AtherSliceGame() {
       )}
       <Canvas
         camera={{ fov: 75, near: 0.05, far: 900, position: [HOME_LANDING.x, 3, HOME_LANDING.z] }}
-        onClick={(e) => { if (!panel && !isTouch && !isBuilding()) (e.target as HTMLCanvasElement).requestPointerLock?.() }}
+        onClick={(e) => { if (!panel && !isTouch && !isBuilding()) lockPointer(e.target as HTMLCanvasElement) }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         shadows={sunShadows ? 'percentage' : false}   // BETA M286 s4: the ONE sun shadow (shared/sun-shadow-view.ts); r3f owns shadowMap.enabled
         // M44 (profile dcff05b4): three's checkShaderErrors reads getProgramInfoLog/getShaderInfoLog after EVERY link, a SYNC

@@ -110,6 +110,7 @@ import { CavernView } from '../cavern-view'
 import { GROUND, useGroundMaterial, cycleLook, LookChip, setGroundPaint } from '../ather/ground-look'
 import { pathNear, FLORA_PATH_MARGIN, type GroundPaint } from '../ather/ground-paint'   // M456
 import { GunRange, useGunHud, rangeHolds, rangeFov, rangeLookScale, rangeAds, rangeGun, AIM_CODE } from '../gun-range'
+import { mouseLook, lockPointer } from '../shared/mouse-look'   // BETA M459 s1
 import { OpenHands, type OpenHandsApi } from '../shared/open-hands'   // BETA M420: the Ather walker's hands, on the continent (spine)
 import { FpGun, type FpGunApi } from '../shared/fp-gun'
 import { HeldItem } from '../ather/held-item'
@@ -939,7 +940,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
   const view = useRef({ yaw: 0, pitch: -0.08 })
   const glide = useRef<{ t: number; pos: THREE.Vector3; quat: THREE.Quaternion } | null>(null)
   const tmpQ = useMemo(() => new THREE.Quaternion(), [])
-  const lock = () => { try { const r = gl.domElement.requestPointerLock?.() as unknown as Promise<void> | undefined; r?.catch?.(() => {}) } catch { /* needs a gesture: a click relocks */ } }
+  const lock = () => lockPointer(gl.domElement)   // M459 s1: raw input when Options asks, plain when the browser refuses
   const shotCam = useRef<[number, number, number, number, number, number] | null>(null)
   const startGlide = () => { glide.current = { t: 0, pos: camera.position.clone(), quat: camera.quaternion.clone() } }
   const seat = () => {
@@ -1012,9 +1013,10 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     const move = (e: MouseEvent) => {
       if (mode.current !== 'foot' || document.pointerLockElement !== gl.domElement) return
       const st = getSettings()
-      const sens = SENS * st.mouseSens * rangeLookScale(st.fov)    // Options sensitivity; ADS slows the look with the zoom (gun-range.tsx)
-      view.current.yaw -= e.movementX * sens
-      view.current.pitch = Math.max(-1.5, Math.min(1.5, view.current.pitch - e.movementY * sens * (st.invertY ? -1 : 1)))
+      // Options sensitivity (M459 s1: H/V split + ADS multiplier, shared/mouse-look.ts); ADS slows the look with the zoom (gun-range.tsx)
+      const [dy, dp] = mouseLook(e.movementX, e.movementY, SENS, rangeLookScale(st.fov), st)
+      view.current.yaw -= dy
+      view.current.pitch = Math.max(-1.5, Math.min(1.5, view.current.pitch - dp))
     }
     const click = () => { if (mode.current === 'foot' && document.pointerLockElement !== gl.domElement) lock() }
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur)

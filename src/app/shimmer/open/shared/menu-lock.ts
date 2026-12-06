@@ -11,10 +11,10 @@
 // page shows its "click to resume" instead. The rejected promise is swallowed on purpose: that is the expected case.
 
 import { useLayoutEffect, useRef } from 'react'
+import { lockPointer } from './mouse-look'
 
 export function relock(el: HTMLElement | null | undefined) {
-  if (!el || document.pointerLockElement === el) return
-  try { const r = el.requestPointerLock?.() as unknown as Promise<void> | undefined; r?.catch?.(() => {}) } catch { /* no gesture: click resumes */ }
+  lockPointer(el)   // M459 s1: raw when Options asks; a refusal (no gesture) is the click-to-resume case
 }
 
 /** `open` = any menu/panel is up. `target` = the element the game locks (the canvas). */

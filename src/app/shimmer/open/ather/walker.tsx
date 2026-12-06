@@ -20,6 +20,7 @@ import { touch, TOUCH_LOOK_SENS, isTouchOnly } from '../shared/touch'
 import { tickIdleCam, installIdleInput, noteKeeperAt } from '../shared/idle-mode'
 import { skitAim } from '../shared/idle-skits'   // M126 s2: the idle camera frames a follower now and then
 import { getSettings, useSettings, pixelRatioCap } from '../shared/settings'
+import { mouseLook } from '../shared/mouse-look'   // BETA M459 s1
 
 const SENS = 0.0022
 // ★ THE SIGHTS (Alex 11-18): while a held gun is in its sights (shared/fp-gun.tsx owns the eased adsT), the field of view is the optic's
@@ -69,9 +70,10 @@ export function Walker({ world, ground, spawn, locked, fallY, onFall, onTick, fr
     const move = (e: MouseEvent) => {
       if (!locked.current || frozen.current) return
       // sensitivity and invert are Options (shared/settings.ts), read live so a slider takes effect mid-walk
-      const st = getSettings(), k = SENS * st.mouseSens * sightLook()
-      look.current.yaw -= e.movementX * k
-      look.current.pitch = Math.max(-1.5, Math.min(1.5, look.current.pitch - e.movementY * k * (st.invertY ? -1 : 1)))
+      // M459 s1: shared/mouse-look.ts adds the H/V split and the ADS multiplier (defaults = this exact turn)
+      const [dy, dp] = mouseLook(e.movementX, e.movementY, SENS, sightLook(), getSettings())
+      look.current.yaw -= dy
+      look.current.pitch = Math.max(-1.5, Math.min(1.5, look.current.pitch - dp))
     }
     const blur = () => keys.current.clear()
     const offIdle = installIdleInput()

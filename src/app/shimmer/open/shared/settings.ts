@@ -21,6 +21,13 @@ export interface OpenSettings {
   /** look sensitivity multipliers */
   mouseSens: number
   touchSens: number
+  /** BETA M459 s1 (advanced mouse): horizontal / vertical multipliers on top of mouseSens (1 = today's even feel) */
+  mouseSensX: number
+  mouseSensY: number
+  /** BETA M459 s1: aim-down-sights multiplier on the zoom-matched ADS slow-down (1 = today's 1/zoom feel exactly) */
+  adsMouseSens: number
+  /** BETA M459 s1: raw mouse input (pointer lock with unadjustedMovement: no OS acceleration); the browser may refuse it */
+  rawMouse: boolean
   invertY: boolean
   /** master volume, 0..1 (stored; the open world has no sound yet) */
   volume: number
@@ -30,17 +37,21 @@ export interface OpenSettings {
   autoTier: 'low' | 'high' | null
   autoGpu: string
 }
-export const SETTINGS_DEFAULTS: OpenSettings = { v: 1, tooltips: true, fov: 75, speedFov: true, renderScale: 1.25, mouseSens: 1, touchSens: 1, invertY: false, volume: 0.8, quality: 'auto', autoTier: null, autoGpu: '' }
+export const SETTINGS_DEFAULTS: OpenSettings = { v: 1, tooltips: true, fov: 75, speedFov: true, renderScale: 1.25, mouseSens: 1, touchSens: 1, mouseSensX: 1, mouseSensY: 1, adsMouseSens: 1, rawMouse: true, invertY: false, volume: 0.8, quality: 'auto', autoTier: null, autoGpu: '' }
 export const FOV_RANGE = [60, 100] as const, RENDER_RANGE = [0.6, 2] as const, SENS_RANGE = [0.3, 2.5] as const
+/** BETA M459 s1: the mouse's own ranges (2-decimal steps): overall, the H / V split, the ADS multiplier */
+export const MOUSE_SENS_RANGE = [0.1, 5] as const, AXIS_SENS_RANGE = [0.25, 4] as const, ADS_SENS_RANGE = [0.2, 3] as const
 
 const KEY = 'open.settings.v1'
 const subs = new Set<() => void>()
 let cur: OpenSettings | null = null
 const clamp = (v: number, [a, b]: readonly [number, number]) => Math.max(a, Math.min(b, v))
+/** clamped AND held to 2 decimals (M459 s1: a typed 0.837 is 0.84); a non-number falls back to 1, the default */
+const cent = (v: number, r: readonly [number, number]) => Math.round(clamp(Number.isFinite(v) ? v : 1, r) * 100) / 100
 function sane(s: OpenSettings): OpenSettings {
   const quality = s.quality === 'low' || s.quality === 'high' ? s.quality : 'auto'   // allowlist: anything else = the default
   const autoTier = s.autoTier === 'low' || s.autoTier === 'high' ? s.autoTier : null
-  return { ...s, quality, autoTier, autoGpu: typeof s.autoGpu === 'string' ? s.autoGpu : '', fov: clamp(s.fov, FOV_RANGE), renderScale: clamp(s.renderScale, RENDER_RANGE), mouseSens: clamp(s.mouseSens, SENS_RANGE), touchSens: clamp(s.touchSens, SENS_RANGE), volume: clamp(s.volume, [0, 1]) }
+  return { ...s, quality, autoTier, autoGpu: typeof s.autoGpu === 'string' ? s.autoGpu : '', fov: clamp(s.fov, FOV_RANGE), renderScale: clamp(s.renderScale, RENDER_RANGE), mouseSens: cent(s.mouseSens, MOUSE_SENS_RANGE), mouseSensX: cent(s.mouseSensX, AXIS_SENS_RANGE), mouseSensY: cent(s.mouseSensY, AXIS_SENS_RANGE), adsMouseSens: cent(s.adsMouseSens, ADS_SENS_RANGE), rawMouse: s.rawMouse !== false, touchSens: clamp(s.touchSens, SENS_RANGE), volume: clamp(s.volume, [0, 1]) }
 }
 const load = (): OpenSettings => {
   try { const s = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (s && s.v === 1) return sane({ ...SETTINGS_DEFAULTS, ...s }) } catch { /* private */ }
