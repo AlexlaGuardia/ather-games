@@ -428,3 +428,4 @@
 - 12-05 20:26 Alex: "testing the tutorial again and nyx side looks terrible here in runehold.. old layers of floor patterns clashing with the new design.. and then the tunnel" (showing in chrome)
 - 12-06 10:4x Alex: Nyx stand-ins: don't worry about buildings; do the FOUNDATION + a register desk for the stores, an office-like building for the travelers station and suppliers; market stands stay outdoors as they are. (-> M448)
 - 12-06 13:2x Alex (looks UI, M448): pads fine as placeholders but the shots don't match the description; buildings should shape the ground like roads do (no sunken look, level with surroundings) -> M486
+- 12-06 14:1x Alex (playing Magi): add a DEAL animation at match start (cards dealt out to each player); no rush, the desktop VIEW comes first
