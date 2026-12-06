@@ -73,7 +73,12 @@ const mineOne = async (kind: string, strip = false): Promise<{ c: Cand; drops: {
     await travel(c); let on = false
     // M446 s2: the offline parse (relief, no roads / keep-out / node zones) is not the game's v2 parse: aim at the node the GAME stands
     // there (window.__wildsNodes), same id, else the nearest node of the same kind within 25 m (its id then rides the rest of the run)
-    const live = await p.evaluate((x, z) => (window as any).__wildsNodes?.(x, z, 30)?.crystals ?? [], c.x, c.z) as { id: string; x: number; z: number; kind: string }[]
+    // the tile streams in after the travel (a slow parse on the EliteDesk): wait for the game to hold nodes here before reading them
+    type Near = { trees: unknown[]; crystals: { id: string; x: number; z: number; kind: string }[] } | null
+    let near: Near = null
+    for (let i = 0; i < 60; i++) { near = await p.evaluate((x, z) => (window as any).__wildsNodes?.(x, z, 30) ?? null, c.x, c.z) as Near; if (near && (near.crystals.length || near.trees.length)) break; await frame(); await sleep(1000) }
+    const live = near?.crystals ?? []
+    if (!near || !(near.crystals.length || near.trees.length)) { const s = await A<{ px: number; pz: number }>('state()'); console.log(`     (${kind} ${c.id}: the game holds no nodes near (${c.x.toFixed(0)}, ${c.z.toFixed(0)}) after 60 s; hook ${near ? 'set' : 'missing'}, keeper at (${s.px.toFixed(0)}, ${s.pz.toFixed(0)}) in ${await A('zone()')})`) }
     const g = live.find(o => o.id === c.id) ?? live.filter(o => o.kind === kind).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0]
     if (!g) { console.log(`     (${kind} ${c.id}: the game stands no ${kind} node here (${live.length} nodes near), next)`); continue }
     if (g.id !== c.id || Math.hypot(g.x - c.x, g.z - c.z) > 0.5) { console.log(`     (${kind}: offline ${c.id} -> game ${g.id}, ${Math.hypot(g.x - c.x, g.z - c.z).toFixed(1)} m)`); c = { ...c, id: g.id, x: g.x, z: g.z }; await p.evaluate((x, z) => (window as any).__ather.tp(x + 4, z), g.x, g.z); await sleep(1500); await frame() }
