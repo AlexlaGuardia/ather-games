@@ -9,7 +9,8 @@
 //     a digit key changes nothing; yaw does not move;
 //     ON ITS OWN (timer, no tap) -> narration 2 + [ripple]; SKIP -> the overlay is gone, no pointer lock, yaw as it was, Greg's
 //     talk is back on his signed wilds.2 with NO map in it; his lines + goodbye -> the Wilds are heard (open.tutorial.v1
-//     greg.wilds), and W now moves the keeper again; 0 page/console errors.
+//     greg.wilds), the M351 walkthrough block that follows is finished with its own keys, and W then moves the keeper
+//     again; 0 page/console errors (a failed resource is named by its HTTP response).
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
@@ -17,6 +18,7 @@ import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { GREG_MAP_NARRATION } from '../src/app/shimmer/open/ather/greg-map-cutscene'
 import { dismissStartCard } from './lib/start-card.mts'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
+import { completeWalk } from './lib/walk.mts'   // M351 s3: the walkthrough block after Greg's Wilds talk holds W until its own keys finish it
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), DESK = true /* M305 desktop only (was process.argv.includes('--desk')) */, out = flag('--out', '/tmp/m251-cutscene')
@@ -34,7 +36,9 @@ try {
   const VW = DESK ? 1280 : 390
   await p.setViewport(DESK ? { width: 1280, height: 800 } : { width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
-  p.on('console', m => { if (m.type() === 'error') errs.push(`console: ${m.text().slice(0, 200)}`) })
+  p.on('console', m => { if (m.type() === 'error') errs.push(`console: ${m.text().slice(0, 200)}${m.location()?.url ? ` @ ${m.location().url}` : ''}`) })
+  // name a failed resource: the console line ('Failed to load resource: ... 401') carries no url, the response does
+  p.on('response', r => { if (r.status() >= 400 && !/favicon/i.test(r.url())) console.log(`   HTTP ${r.status()} ${r.request().method()} ${r.url().slice(0, 160)}`) })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)
   const store = (suffix: string) => p.evaluate((s: string) => { const k = Object.keys(localStorage).find(x => x.endsWith(s)); return k ? localStorage.getItem(k) : null }, suffix) as Promise<string | null>
@@ -118,12 +122,21 @@ try {
   ok(Math.abs((await A('yaw') as number) - yaw0) < 0.02, 'Skip: camera as it was (yaw)')
   const t = JSON.parse(await store('open.tutorial.v1') ?? 'null')
   ok(t?.greg?.wilds === true, 'the Wilds are heard (the tutorial moves on as before)')
+  // M351 (Alex 12-01, KEEP THE LOCK): the guided walkthrough's first block (director beat 'walk') comes up here and swallows W by
+  // design; the player does what its cards say, so the check finishes it with its own input, THEN asks W to move the keeper
+  await poll(() => p.evaluate(() => !!(window as any).__walk?.()?.step), 8000)
+  console.log(`   walkthrough after the Wilds talk: [${(await completeWalk(p, { closeAfter: true })).join(',')}]`); await sleep(600)
   const r0 = await where(); await holdKey('KeyW', 2500); await sleep(300); const r1 = await where()
   const movedAfter = Math.hypot(r1.x - r0.x, r1.z - r0.z)
   ok(movedAfter > 0.03, `input restored: W moves the keeper again (${movedAfter.toFixed(2)} m)`)
   await shot('3-after-skip')
 } catch (e) { ok(false, `crashed: ${(e as Error).message}`) }
-const real = errs.filter(e => !/favicon/i.test(e))
+// M368 s3 (1062b443, 12-02): a signed-out keeper's purse read is a 401 BY CONTRACT (src/app/api/purse/route.ts: 'Signed out = 401, the
+// client keeps its local purse'), and Chrome logs every 4xx resource as a console error. Only that exact line is let through, and only
+// for a keyless run; any other 401 (or one from another url) still fails. Expires if the route stops answering signed-out with 401.
+const PURSE_401 = /status of 401 .*@ https?:\/\/[^ ]+\/api\/purse$/
+const real = errs.filter(e => !/favicon/i.test(e) && !PURSE_401.test(e))
+if (errs.some(e => PURSE_401.test(e))) console.log('   INFO the signed-out GET /api/purse 401 (M368 contract) was logged by Chrome; not counted')
 ok(real.length === 0, `0 page/console errors (${real.slice(0, 3).join(' | ')})`)
 await br.close()
 console.log(fails ? `FAIL ${fails}` : 'ALL PASS')

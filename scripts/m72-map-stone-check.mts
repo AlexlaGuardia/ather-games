@@ -16,6 +16,7 @@ import { setGladePeople } from '../src/app/shimmer/open/ather/glade-people'
 import { gladeNodes } from '../src/app/shimmer/open/ather/glade-nodes'
 import { parseGladeLayer } from '../src/app/shimmer/open/ather/glade-layer'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
+import { completeWalk } from './lib/walk.mts'   // M351 s3: a walkthrough block holds every key (E too) until its own input finishes it
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m72-2026-11-28/map-stone')
 mkdirSync(out, { recursive: true })
@@ -25,7 +26,8 @@ const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
 const poll = async (f: () => Promise<unknown>, ms = 60000) => { for (let t = 0; t < ms; t += 500) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
 const T0 = Date.now()
 const layer = parseGladeLayer(await (await fetch(`${url}/shimmer/open/glade-edits`, { cache: 'no-store' })).json()); setGladePeople(layer.props)
-const stone = gladeNodes(layer.props ?? [], () => 0).crystals.find(c => c.kind === 'raw')
+// M355 s2 (Alex 12-01): the Glade's Raw Mana node is now a small mana seep (tier 1, raw_mana_shard), so the Glade's first stone is the seep
+const stone = gladeNodes(layer.props ?? [], () => 0).crystals.find(c => c.kind === 'raw' || c.kind === 'seep_s')
 console.log(`glade stone: ${stone?.id}`)
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 const errs: string[] = []
@@ -45,7 +47,8 @@ try {
   const close = async () => { if ((await opts()).length || await A('panel')) await p.keyboard.press('Escape'); await sleep(900) }   // never an Esc with nothing open
   const frame = () => p.evaluate('new Promise(r => { let k = 3; (function t() { if (--k <= 0) r(0); else requestAnimationFrame(t) })() })')
   const walkTo = async (id: string) => { const f = gladeKeepers().find(x => x.id === id) ?? ((await p.evaluate(() => (window as any).__glade?.folk ?? [])) as any[]).find(x => x.id.endsWith(`:${id}`)); if (!f) return false; const x = f.x + Math.sin(f.yaw) * 1.8, z = f.z + Math.cos(f.yaw) * 1.8, yaw = Math.atan2(-(f.x - x), -(f.z - z)); await gladeAtVeil(p, A, x, z, yaw, 1500); await A('look', yaw, gladeKeepers().some(x => x.id === id) ? -0.15 : -0.55); await sleep(1200); return true }
-  const talkTo = async (id: string) => { for (let tr = 0; tr < 3; tr++) { await walkTo(id); await p.keyboard.press('KeyE'); if (await poll(async () => (await opts()).length > 0, 5000)) { for (let i = 0; i < 20 && (await opts()).length; i++) await pick(); break } } await close() }
+  const unwalk = async (why: string) => { if (await p.evaluate(() => !!(window as any).__walk?.()?.step)) console.log(`   ${why}: walkthrough finished with its own input [${(await completeWalk(p, { closeAfter: true })).join(',')}]`) }
+  const talkTo = async (id: string) => { for (let tr = 0; tr < 3; tr++) { await walkTo(id); await unwalk(`before E at ${id}`); await p.keyboard.press('KeyE'); if (await poll(async () => (await opts()).length > 0, 5000)) { for (let i = 0; i < 20 && (await opts()).length; i++) await pick(); break } } await close() }
   // ── born ──
   await p.goto(`${url}/shimmer/open/ather?hour=13&spine=0`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
@@ -65,9 +68,10 @@ try {
   ok(await poll(async () => (await line()) === L('greg.b1.wilds.2'), 6000), "back in Greg's talk on wilds.2")
   await talk([ANSWERS.more, ANSWERS.bye]); await close()
   ok((await tut())?.greg?.wilds === true, 'greg.wilds set'); reached = 'wilds-lines'
+  await poll(() => p.evaluate(() => !!(window as any).__walk?.()?.step), 6000); await unwalk('after greg.wilds (M351 W1-W5)')
   // ── Bonn (pruner), the dial, Hazel, Otto (spike) ──
   await talkTo('bonn'); ok((await tut())?.gifts?.includes('pruner'), `Bonn hands the pruner (gifts [${(await tut())?.gifts}])`)
-  await sleep(1500); await p.evaluate(() => (document.querySelector('[data-dial-hint="1"]') as HTMLElement | null)?.click()); await sleep(1200); await close()
+  await sleep(1500); await p.evaluate(() => (document.querySelector('[data-dial-hint="1"]') as HTMLElement | null)?.click()); await sleep(1200); await unwalk('the dial (M351 W6)'); await close()
   await talkTo('hazel'); await sleep(1500)
   await talkTo('otto'); reached = 'otto'
   const tz = await tut(), tools = await A('tools') as any

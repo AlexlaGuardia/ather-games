@@ -82,9 +82,15 @@ try {
   // M282 s4: while the camera is on the Dewbears Greg's talk box stays WHOLE on screen (it was half off at 390)
   const boxOn = () => p.evaluate(() => { const b = document.querySelector('[data-talk-bubble]') as HTMLElement | null; if (!b) return null; const r = b.getBoundingClientRect()
     return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), ok: r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight } }) as Promise<{ ok: boolean } | null>
-  await sleep(3500); const l1 = await look()
+  // the young ones crowd a newborn (M182) and only let go once the line opens (youngNow.shy), stepping in frame time: until one is out
+  // past NEAR_R the aim is the garden centre (page.tsx dewLook fallback), which from the Glade birth spot sits right behind Greg. A
+  // fixed 3.5 s read that while swiftshader had stepped them barely clear (box 12-06: bears 0.4-1.8 m, turn 0, twice); so wait for the
+  // SAME condition up to 15 s, then read it
+  const turned = (l: Awaited<ReturnType<typeof look>>) => !!l && l.dGreg > 1 && l.bearsInAim >= 2 && l.bearsInAim > l.bearsByGreg
+  const t1 = Date.now(); await sleep(3500); await poll(async () => turned(await look()), 11500); const l1 = await look()
+  console.log(`   .1 Dewbear aim read after ${((Date.now() - t1) / 1000).toFixed(1)} s`)
   const b1 = await boxOn(); ok(!!b1?.ok, `on .1 Greg's talk box is fully on screen during the Dewbear turn (${JSON.stringify(b1)})`)   // they let the keeper be and wander off; the aim follows them (1 s ticks)
-  ok(!!l1 && l1.dGreg > 1 && l1.bearsInAim >= 2 && l1.bearsInAim > l1.bearsByGreg, `on .1 the camera turns off Greg toward the young Dewbears (${JSON.stringify(l1)})`)
+  ok(turned(l1), `on .1 the camera turns off Greg toward the young Dewbears (${JSON.stringify(l1)})`)
   await p.screenshot({ path: `${out}/a-spirits1-dewbears-390.png` })
   await pick(ANSWERS.more); ok((await hear()) === L('greg.b1.spirits.2'), 'greg.b1.spirits.2')
   const l2 = await look(); ok(!!l2 && l2.dGreg > 1, `on .2 still toward the Dewbears (${JSON.stringify(l2)})`)
@@ -137,11 +143,13 @@ try {
   const beds = async () => { const inv = await store('open.inv.v1'); let n = 0; for (const s of inv?.slots ?? []) if (s?.id === 'spirit_planter') n += s.n ?? s.count ?? 1; return n }
   const bedsBefore = await beds()
   ok((await opts()).join() === ANSWERS.more, `after the reaction: "And then?" into the spirit bed (${(await opts()).join(' / ')})`)
+  // the bag toast is brief: a single read after hear/scene/beds missed it on a slow swiftshader page (box 12-06), so watch for it from the pick
+  await p.evaluate(() => { const w = window as any; w.__bedToast = false; const id = setInterval(() => { if (document.body.innerText.includes('Spirit Bed · in your bag')) { w.__bedToast = true; clearInterval(id) } }, 100); setTimeout(() => clearInterval(id), 20000) })
   await pick(ANSWERS.more)
   ok((await hear()) === L('greg.bed.1'), `greg.bed.1 verbatim ("${(await bubble()) ?? ''}")`)
   ok((await scene()).includes(L('greg.bed.scene')), `bed.1 carries its [SCENE] ("${(await scene()).slice(0, 50)}")`)
   ok((await beds()) === bedsBefore + 1, `a Spirit Bed is in the bag (${bedsBefore} -> ${await beds()})`)
-  ok(await p.evaluate(() => document.body.innerText.includes('Spirit Bed · in your bag')), 'the HUD says "Spirit Bed · in your bag"')
+  ok(await p.evaluate(() => (window as any).__bedToast === true || document.body.innerText.includes('Spirit Bed · in your bag')), 'the HUD says "Spirit Bed · in your bag"')
   await p.screenshot({ path: `${out}/d-bed1-390.png` })
   await pick(ANSWERS.more); ok((await hear()) === L('greg.bed.2'), `greg.bed.2 verbatim ("${(await bubble()) ?? ''}")`)
   ok((await store('open.tutorial.v1'))?.bed === 'done', 'the save: bed done')
