@@ -485,7 +485,9 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boo
     canvas.width = VW * dpr
     canvas.height = VH * dpr
   }
-  const ctx = canvas.getContext('2d')!
+  // perf sweep 12-06 (UHD 630, real D3D): ~20 shadowBlur glows a frame on a GPU-rastered canvas held this game at 30 fps;
+  // the same frame in software raster (willReadFrequently) runs 60 with the same pixels. Must be the canvas's first getContext.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
   const t = ts / 1000
   // crash shake — a quick decaying jitter of the whole scene
   let shx = 0, shy = 0
