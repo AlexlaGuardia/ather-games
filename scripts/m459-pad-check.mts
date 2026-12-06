@@ -61,7 +61,7 @@ try {
     await p.evaluate(() => { const b = [...document.querySelectorAll('[data-panel="options"] button')].find(x => /^\s*Controls\s*$/.test(x.textContent ?? '')) as HTMLElement | undefined; b?.click() })
     return poll(() => p.evaluate(() => !!document.querySelector('[data-setting="padSensX"]')), 8000)
   }
-  const closeOptions = async () => { await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.()); await sleep(200); await p.keyboard.press('Escape');   // a focused sens box keeps its keys (s1 stopPropagation): leave it first
+  const closeOptions = async () => { await p.keyboard.press('Escape');   // Esc from a focused sens box closes Options (061a7104)
     await poll(() => p.evaluate(() => !document.querySelector('[data-panel="options"]')), 5000); await sleep(400); await take() }
   const type = async (id: string, v: string) => {
     const sel = `[data-setting="${id}"] [data-sens-box]`
