@@ -58,3 +58,18 @@ export function lobbyKeepers(roster: Roster, nameOf: (id: string) => string | nu
   })
   return [...cards.filter(c => c.active), ...cards.filter(c => !c.active)]
 }
+
+/** M411 s2: one party-lobby roster entry, as far as the stage cares (lib/party-lobby LobbyMember, structurally). */
+export interface ChordEntry { id: string; name: string; look: string; dress?: { k: unknown; t: unknown } | null }
+/**
+ * The REAL chord's mates for the stage: every roster member but you (your account id, or your browser id when you are a guest),
+ * in roster order (the server sends it in arrival order), each drawn from her own dress. The decoders are the client's own
+ * validation of what the server only cleaned: a look that does not unpack draws no body (null), a trio that does not decode
+ * draws no spirits. A member who sent no dress yet stands by name only (null look: no body, no trio), never in your body.
+ */
+export function chordMates<L, T>(members: readonly ChordEntry[], you: { id: string | null; browser: string | null },
+  look: (k: unknown) => L | null, trio: (t: unknown) => readonly T[] | undefined): StageMember<L, T>[] {
+  return members
+    .filter(m => m.id !== you.id && !(you.browser && m.look === you.browser))
+    .map(m => ({ id: m.id, name: m.name, look: m.dress ? look(m.dress.k) : null, trio: (m.dress && trio(m.dress.t)) || [], you: false }))
+}

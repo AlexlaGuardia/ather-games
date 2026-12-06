@@ -1,5 +1,5 @@
 // M411 s1 landing lobby model. Run: npx tsx src/app/_components/landing-lobby-model.test.ts
-import { showLobby, lobbyKeepers, stageSeats, spotSlot, trioPlace, trioScale, CHORD_CAP, STAGE_SLOT_X, STAGE_ORDER, TRIO_MAX_H, type StageMember } from './landing-lobby-model'
+import { chordMates, showLobby, lobbyKeepers, stageSeats, spotSlot, trioPlace, trioScale, CHORD_CAP, STAGE_SLOT_X, STAGE_ORDER, TRIO_MAX_H, type StageMember } from './landing-lobby-model'
 import type { Roster } from '@/lib/keeper-roster'
 
 let pass = 0
@@ -54,6 +54,24 @@ ok(row[0].x < row[1].x && row[1].x < row[2].x && Math.abs(row[0].x + row[2].x) <
 ok(trioPlace(0, 1).x === 0, 'one spirit stands right behind')
 ok(Math.max(...row.map(p => Math.abs(p.x))) < (STAGE_SLOT_X[2] - STAGE_SLOT_X[0]) / 2 + 0.01, 'a trio stays inside its own place')
 ok(trioScale(0.5) === 1 && Math.abs(trioScale(2.1) * 2.1 - TRIO_MAX_H) < 1e-9, 'only a tall form is scaled down')
+
+// M411 s2: the real chord's mates, from the party lobby roster
+const L = (k: unknown) => (typeof k === 'string' && k.length === 3 ? k : null)
+const T = (t: unknown) => (Array.isArray(t) && t.length <= 3 ? (t as string[]) : undefined)
+const roll = [
+  { id: 'u_me', name: 'Me', look: 'b_me', dress: { k: 'aaa', t: ['x'] } },
+  { id: 'u_b', name: 'Bo', look: 'b_b', dress: { k: 'bbb', t: ['s1', 's2'] } },
+  { id: 'b_c', name: 'Guest', look: 'b_c' },
+  { id: 'u_d', name: 'Di', look: 'b_d', dress: { k: 'toolong', t: ['a', 'b', 'c', 'd'] } },
+]
+const cm = chordMates(roll, { id: 'u_me', browser: 'b_me' }, L, T)
+ok(cm.map(m => m.id).join() === 'u_b,b_c,u_d', 'every mate but you, in roster order')
+ok(cm[0].look === 'bbb' && cm[0].trio.length === 2 && !cm[0].you, 'a mate stands in her own look with her own trio')
+ok(cm[1].look === null && cm[1].trio.length === 0, 'no dress yet: no borrowed body, no spirits')
+ok(cm[2].look === null && cm[2].trio.length === 0, 'a dress that fails the client decoders draws nothing')
+ok(chordMates(roll, { id: 'b_me', browser: 'b_me' }, L, T).every(m => m.id !== 'u_me'), 'a guest (browser id) is matched by look too')
+ok(chordMates(roll, { id: null, browser: null }, L, T).length === 4, 'no identity yet: nobody is filtered as you')
+ok(stageSeats({ id: 'u_me', name: 'Me', look: 'aaa', trio: [], you: true }, cm).filter(s => s.member).length === 4, 'you + 3 real mates fill the stage')
 
 if (fails.length) { console.error(`FAIL ${fails.length}:\n  ${fails.join('\n  ')}`); process.exit(1) }
 console.log(`landing-lobby-model: ${pass}/0`)

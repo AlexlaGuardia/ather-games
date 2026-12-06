@@ -16,9 +16,13 @@ import { saveOwner, saveOwnerResolved, SAVE_OWNER_EVENT } from '@/lib/save-slot'
 import { ensureRoster, readRoster, addKeeper, swapKeeper, keeperBirthRune, keeperName, ROSTER_CAP, type Roster } from '@/lib/keeper-roster'
 import { RUNES } from '@/app/shimmer/play3d/birth/runes.data'
 import { carrySpine } from './spine-carry'
-import { lobbyKeepers, showLobby, stageSeats, type LobbyKeeper, type StageMember } from './landing-lobby-model'
+import { chordMates, lobbyKeepers, showLobby, stageSeats, type LobbyKeeper, type StageMember } from './landing-lobby-model'
 import { getLook, refreshLook } from '@/app/shimmer/open/shared/look-store'
-import { unpackLook, type Look } from '@/app/shimmer/open/shared/keeper-look'
+import { packLook, unpackLook, type Look } from '@/app/shimmer/open/shared/keeper-look'
+import { storedParty, PARTY_EVENT } from '@/lib/party'
+import { usePartyLobby, type LobbyDress } from '@/lib/party-lobby'
+import { useAccount } from '@/lib/accounts/use-account'
+import { selfPlayerId } from '@/app/shimmer/play3d/multiplayer'
 import { followIds } from '@/app/shimmer/open/ather/spirit-follow'
 import { getBook } from '@/app/shimmer/open/ather/spirit-panels'
 import { speciesOf } from '@/app/shimmer/open/ather/spirit-seeds'
@@ -52,6 +56,25 @@ function parseMates(raw: unknown): Member[] {
     if (typeof o.id !== 'string' || typeof o.name !== 'string') return []
     return [{ id: o.id, name: o.name, look: lookOf(o.look), trio: decodeTrio({ t: o.trio ?? [] }) ?? [], you: false }]
   })
+}
+
+/** M411 s2: THE REAL CHORD. Mounted only while the lobby is open AND this browser is in a chord (lib/party's code), so the
+ *  landing page opens no socket otherwise. It joins the party lobby (the same roster the game's chord tab reads; `look` stays
+ *  the browser id the server matches a guest's seat by) and sends this keeper's DRESS (packed look + trio) as its own message,
+ *  which the server cleans and caps (shimmer-server lobby.clean_dress). Mates' dresses come back on every roster change, so a
+ *  mate joining, re-dressing or leaving moves the stage live; this side decodes them again (unpackLook / decodeTrio). */
+function ChordLink({ code, dress, onMates }: { code: string; dress: LobbyDress; onMates: (m: Member[]) => void }) {
+  const account = useAccount()
+  const [me, setMe] = useState<string | null>(null)
+  useEffect(() => { setMe(selfPlayerId()) }, [])
+  const userId = account.session?.user_id ?? null
+  const lobby = usePartyLobby({ code: me && userId ? code : null, userId, name: account.session?.username ?? '', zone: 'landing', look: me ?? '', dress })
+  const members = lobby.state?.members
+  useEffect(() => {
+    onMates(members ? chordMates(members, { id: lobby.you ?? userId, browser: me }, lookOf, t => decodeTrio({ t })) : [])
+  }, [members, lobby.you, userId, me])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onMates([]), [])   // eslint-disable-line react-hooks/exhaustive-deps
+  return null
 }
 
 const GOLD = '#d4a843'
@@ -96,7 +119,9 @@ export default function LandingLobby({ playHref }: { playHref: string }) {
   const [picking, setPicking] = useState(false)
   const [roster, setRoster] = useState<Roster | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
-  const [mates, setMates] = useState<Member[]>([])
+  const [mates, setMates] = useState<Member[]>([])   // harness-staged mates (checks + look shots)
+  const [chord, setChord] = useState<Member[]>([])   // M411 s2: the real chord's mates (ChordLink)
+  const [party, setParty] = useState<string | null>(null)
   const [youTrio, setYouTrio] = useState<TrioEntry[] | null>(null)   // harness override of your trio (a test account has none)
   const [lookRev, setLookRev] = useState(0)
   useEffect(() => {
@@ -110,6 +135,13 @@ export default function LandingLobby({ playHref }: { playHref: string }) {
   }, [open])
 
   useEffect(() => { setRoster(owner ? ensureRoster(owner) : null) }, [owner])
+  useEffect(() => {   // the chord code, read only while open (no ?party side effects on the landing page)
+    if (!open) return
+    const sync = () => setParty(storedParty())
+    sync()
+    window.addEventListener(PARTY_EVENT, sync); window.addEventListener('storage', sync)
+    return () => { window.removeEventListener(PARTY_EVENT, sync); window.removeEventListener('storage', sync) }
+  }, [open])
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (picking) setPicking(false); else setOpen(false) } }
@@ -120,8 +152,12 @@ export default function LandingLobby({ playHref }: { playHref: string }) {
   const seats = useMemo((): Seat[] => {
     if (!open || !owner || !roster) return []
     const me = lobbyKeepers(roster, id => keeperName(id, owner), runeOf(owner))[0]
-    return stageSeats<Look, TrioEntry>({ id: me.id, name: me.label, look: getLook(), trio: youTrio ?? myTrio(), you: true }, mates)
-  }, [open, owner, roster, mates, youTrio, lookRev])   // eslint-disable-line react-hooks/exhaustive-deps
+    return stageSeats<Look, TrioEntry>({ id: me.id, name: me.label, look: getLook(), trio: youTrio ?? myTrio(), you: true }, [...chord, ...mates])
+  }, [open, owner, roster, chord, mates, youTrio, lookRev])   // eslint-disable-line react-hooks/exhaustive-deps
+  const dress = useMemo((): LobbyDress | null => {
+    const you = seats.find(s => s.member?.you)?.member
+    return you ? { k: you.look ? packLook(you.look) : '', t: you.trio.map(e => ({ ...e })) } : null
+  }, [seats])
 
   if (!showLobby(owner, isOwner) || !owner || !roster) return null
   const cards = lobbyKeepers(roster, id => keeperName(id, owner), runeOf(owner))
@@ -160,6 +196,7 @@ export default function LandingLobby({ playHref }: { playHref: string }) {
           <button type="button" data-testid="lobby-close" aria-label="Close lobby" onClick={() => { setPicking(false); setOpen(false) }}
             className="absolute top-5 right-6 text-3xl leading-none text-text/50 transition hover:text-text">×</button>
 
+          {party && dress && <ChordLink code={party} dress={dress} onMates={setChord} />}
           {/* M411 fix: the chord on one stage (four places, the picked keeper in the spotlight), no cards */}
           <div className="absolute inset-x-0 top-0 bottom-[140px] [mask-image:linear-gradient(to_bottom,black_78%,transparent)]">
             <LandingStage seats={seats} selected={selected} onPick={onStagePick} />

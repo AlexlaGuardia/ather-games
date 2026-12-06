@@ -12,7 +12,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type Mission = 'survival' | 'boss' | 'expedition'
-export interface LobbyMember { id: string; name: string; zone: string; ready: boolean; trusted: boolean; look: string }
+/** M411 s2: what a member LOOKS like on the landing stage (shimmer-server lobby.clean_dress caps + cleans it): k = packed keeper look,
+ *  t = the following trio. Never in `look`, which is the browser id the server matches a guest's seat by. */
+export interface LobbyDress { k: string; t: { sp: string; el?: string; aw?: string }[] }
+export interface LobbyMember { id: string; name: string; zone: string; ready: boolean; trusted: boolean; look: string; dress?: LobbyDress | null }
 export interface LobbyState { code: string; leader: string | null; mission: Mission; launch_gen: number; members: LobbyMember[] }
 export interface LobbyLaunch { mission: Mission; gen: number; by: string }
 
@@ -34,6 +37,8 @@ export function usePartyLobby(opts: {
   zone: string
   /** the id the world draws this keeper by (RemotePlayers' hue), so the lobby shows the body mates see */
   look?: string
+  /** M411 s2: appearance for the landing stage, sent on connect and whenever it changes (never a reconnect) */
+  dress?: LobbyDress | null
   onLaunched?: (l: LobbyLaunch) => void
 }) {
   const { code, userId, name, zone, look = '' } = opts
@@ -43,6 +48,8 @@ export function usePartyLobby(opts: {
   const wsRef = useRef<WebSocket | null>(null)
   const onLaunchedRef = useRef(opts.onLaunched); onLaunchedRef.current = opts.onLaunched
   const zoneRef = useRef(zone); zoneRef.current = zone
+  const dressKey = opts.dress ? JSON.stringify({ k: opts.dress.k, t: opts.dress.t }) : ''
+  const dressRef = useRef(dressKey); dressRef.current = dressKey
   // the newest launch this page has already heard, so a reconnect's replayed state never re-launches anyone
   const seenGen = useRef(-1)
 
@@ -59,7 +66,11 @@ export function usePartyLobby(opts: {
       // M217 s2 (12-01 prod): a zone change while the socket is CONNECTING was dropped (send() needs OPEN), so the roster kept
       // the zone the URL carried: a cluster member's room tail (open:plot:<self>:<party>:<q>, set once her cluster view loads)
       // never reached the server and every chord mate's visit to her timed out on open:plot:<her>. Catch up on open.
-      ws.onopen = () => { attempt = 0; if (zoneRef.current !== urlZone) ws.send(JSON.stringify({ type: 'lobby_zone', zone: zoneRef.current })) }
+      ws.onopen = () => {
+        attempt = 0
+        if (zoneRef.current !== urlZone) ws.send(JSON.stringify({ type: 'lobby_zone', zone: zoneRef.current }))
+        if (dressRef.current) ws.send(JSON.stringify({ type: 'lobby_dress', ...JSON.parse(dressRef.current) }))
+      }
       ws.onmessage = (ev) => {
         let m: Record<string, unknown>
         try { m = JSON.parse(ev.data) } catch { return }
@@ -95,6 +106,7 @@ export function usePartyLobby(opts: {
   }, [code, userId, name, look])
 
   useEffect(() => { send({ type: 'lobby_zone', zone }) }, [zone])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (dressKey) send({ type: 'lobby_dress', ...JSON.parse(dressKey) }) }, [dressKey])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = useCallback((msg: Record<string, unknown>) => {
     const ws = wsRef.current

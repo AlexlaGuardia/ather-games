@@ -54,7 +54,7 @@ export function inviteUrl(code: string, path = '/room'): string {
 }
 
 /** Fired whenever this tab changes the party, so every mounted reader updates at once. */
-const PARTY_EVENT = 'ather:party'
+export const PARTY_EVENT = 'ather:party'
 
 export interface UseParty {
   party: string | null
