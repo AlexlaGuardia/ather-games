@@ -1,6 +1,7 @@
 // GRAVITAR sim tests — npx tsx src/app/gravitar/lib/gravitar.test.ts
 import {
-  makeWorld, tick, gravityAt, ARENA_R, FUEL_MAX, TARGET_CORES, SHIP_R,
+  makeWorld, tick, gravityAt, predict, shieldCost, ARENA_R, FUEL_MAX, TARGET_CORES, SHIP_R,
+  START_GRACE, SHIELD_RECHARGE, HIT_IFRAMES,
   type World,
 } from './gravitar'
 
@@ -60,9 +61,10 @@ const hyp = (x: number, y: number) => Math.sqrt(x * x + y * y)
   ok('system restocked to target', w.cores.length === TARGET_CORES)
 }
 
-// 6. crashing into a world ends the run
+// 6. crashing into a world ends the run (M465: once the start grace is over and the shield is spent)
 {
   const w = makeWorld(4)
+  w.t = START_GRACE + 1; w.shield = false
   const b = w.bodies[0]
   w.ship.x = b.x; w.ship.y = b.y // dead centre of the world
   const ev = tick(w, 1 / 60, NO)
@@ -143,6 +145,102 @@ function pilot(seed: number) {
   console.log(`     (pilots: scores ${runs.map((r) => r.score).join(',')} · longest ${longest.toFixed(1)}s)`)
   ok('greedy bots score across systems (navigable, not instakill)', total >= 5)
   ok('a run sustains for a real stretch (no death-spiral)', longest >= 20)
+}
+
+// 12. M465 start grace: a world-touch in the first START_GRACE s bounces you off and keeps the shield
+{
+  const w = makeWorld(8)
+  const b = w.bodies[0]
+  w.ship.x = b.x; w.ship.y = b.y - (b.r + SHIP_R - 2); w.ship.vx = 0; w.ship.vy = 40 // grazing, falling in
+  const ev = tick(w, 1 / 60, NO)
+  ok('grace: the first touch bounces, run lives', !w.over && w.ship.alive && ev.shielded && !ev.crashed)
+  ok('grace: the shield is not spent', w.shield)
+  ok('grace: pushed outside the surface, moving outward', hyp(w.ship.x - b.x, w.ship.y - b.y) >= b.r + SHIP_R && w.ship.vy < 0)
+}
+
+// 13. M465 shield: after the grace one touch spends the shield, the next touch (after the i-frames) ends the run
+{
+  const w = makeWorld(9)
+  w.t = START_GRACE + 1
+  const b = w.bodies[1]
+  const graze = () => { w.ship.x = b.x + (b.r + SHIP_R - 2); w.ship.y = b.y; w.ship.vx = -40; w.ship.vy = 0 }
+  graze(); let ev = tick(w, 1 / 60, NO)
+  ok('shield takes the first hit (no crash)', !w.over && ev.shielded && !w.shield)
+  graze(); ev = tick(w, 1 / 60, NO)
+  ok('inside the i-frames a second touch is still a bounce', !w.over && ev.shielded)
+  for (let i = 0; i < 60 * HIT_IFRAMES + 2; i++) { w.ship.x = 0; w.ship.y = -400; w.ship.vx = 0; w.ship.vy = 0; tick(w, 1 / 60, NO) }
+  graze(); ev = tick(w, 1 / 60, NO)
+  ok('shield spent + i-frames over: the next touch crashes', w.over && ev.crashed)
+}
+
+// 14. M465 recharge: SHIELD_RECHARGE cores relight a spent shield; the next relight costs more
+{
+  const w = makeWorld(10)
+  w.t = START_GRACE + 1; w.shield = false
+  // one core at a time at a fixed open spot (random restocks can sit close together and be taken in one pass)
+  const grab = () => { w.cores = [{ x: 0, y: -400 }]; w.ship.x = 0; w.ship.y = -400; w.ship.vx = 0; w.ship.vy = 0; return tick(w, 1 / 60, NO) }
+  for (let i = 0; i < SHIELD_RECHARGE - 1; i++) grab()
+  ok(`${SHIELD_RECHARGE - 1} cores: still down`, !w.shield)
+  const ev = grab()
+  ok(`${SHIELD_RECHARGE} cores: the shield relights`, w.shield && ev.recharged)
+  ok('the next relight asks for more cores', shieldCost(w) === SHIELD_RECHARGE * 2)
+  w.shield = false
+  for (let i = 0; i < SHIELD_RECHARGE; i++) grab()
+  ok('...so the old count no longer relights it', !w.shield)
+}
+
+// 15. shield:false is the pre-M465 one-touch game (the sim baseline): a touch at t=0 ends it
+{
+  const w = makeWorld(8, 0, { shield: false })
+  const b = w.bodies[0]
+  w.ship.x = b.x; w.ship.y = b.y - (b.r + SHIP_R - 2)
+  tick(w, 1 / 60, NO)
+  ok('shield:false = one touch ends the run, even in the first second', w.over)
+}
+
+// 16. M465 sim gate: the naive point-and-burn newcomer lives clearly longer, the greedy bot does not balloon
+//     (same bots as scripts/m465-gravitar-sim.mts; 40 seeds; before 9 s / 15 early deaths, greedy median 11)
+{
+  const dt = 1 / 60
+  const med = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)] }
+  const naive = (w: World) => { const sh = w.ship, c = w.cores[0]; const want = Math.atan2(c.y - sh.y, c.x - sh.x); const da = Math.atan2(Math.sin(want - sh.angle), Math.cos(want - sh.angle)); return { rotate: Math.abs(da) < 0.1 ? 0 : Math.sign(da), thrust: Math.abs(da) < 0.4 } }
+  const greedy = (w: World) => {
+    const s = w.ship; let best = w.cores[0], bd = 1e9
+    for (const c of w.cores) { const d = Math.hypot(c.x - s.x, c.y - s.y); if (d < bd) { bd = d; best = c } }
+    let tx = best.x - s.x, ty = best.y - s.y
+    for (const b of w.bodies) { const dx = s.x - b.x, dy = s.y - b.y, d = Math.hypot(dx, dy); if (d < b.r + 90) { tx = dx; ty = dy } }
+    const dn = Math.hypot(tx, ty) || 1; const dvx = tx / dn * 150 - s.vx, dvy = ty / dn * 150 - s.vy
+    const want = Math.atan2(dvy, dvx); const da = Math.atan2(Math.sin(want - s.angle), Math.cos(want - s.angle))
+    return { rotate: Math.abs(da) < 0.08 ? 0 : Math.sign(da), thrust: Math.abs(da) < 0.5 && Math.hypot(dvx, dvy) > 30 }
+  }
+  const run = (bot: (w: World) => { rotate: number; thrust: boolean }, mul: number, shield: boolean) => {
+    const secs: number[] = [], scores: number[] = []
+    for (let s = 1; s <= 40; s++) { const w = makeWorld(s * mul, 0, { shield }); let t = 0; while (!w.over && t < 300) { tick(w, dt, bot(w)); t += dt } secs.push(t); scores.push(w.score) }
+    return { med: med(secs), early: secs.filter((x) => x <= 4.5).length, score: med(scores) }
+  }
+  const nb = run(naive, 999, false), na = run(naive, 999, true)
+  const gb = run(greedy, 31337, false), ga = run(greedy, 31337, true)
+  console.log(`     (naive median ${nb.med.toFixed(1)}s -> ${na.med.toFixed(1)}s, early ${nb.early} -> ${na.early}; greedy median cores ${gb.score} -> ${ga.score})`)
+  ok('newcomer median survival at least doubles', na.med >= 2 * nb.med)
+  ok('newcomer 3-4 s deaths drop to a handful (<= 4/40)', na.early <= 4)
+  // one shield with no recharge at all lands the greedy bot at ~1.4x (15 of 11); recharges may add a little on top, not double it
+  ok('greedy bot median score does not balloon (<= 1.6x before)', ga.score <= 1.6 * gb.score)
+  ok('greedy bot still gains from the shield (it is real)', ga.score > gb.score)
+}
+
+// 17. M465 predictor: the coast path follows gravity and flags the world it would hit
+{
+  const w = makeWorld(11)
+  const s = w.ship
+  s.x = 0; s.y = -110; s.vx = 0; s.vy = 0
+  const p = predict(w, 2)
+  ok('predict: a dead-stop above the central world falls into it (hit 0)', p.hit === 0 && p.pts.length > 3)
+  ok('predict: the path moves toward it (+y)', p.pts[p.pts.length - 1].y > -110)
+  ok('predict does not move the ship', s.x === 0 && s.y === -110 && s.vy === 0)
+  const w2 = makeWorld(11)
+  w2.ship.x = 0; w2.ship.y = -160; w2.ship.vx = 130; w2.ship.vy = 0 // the bound pass from test 10
+  const p2 = predict(w2, 2)
+  ok('predict: a bound tangential pass is clear for 2 s (no hit, ~60 points)', p2.hit === -1 && p2.pts.length >= 55)
 }
 
 console.log(`\nGRAVITAR sim: ${pass} passed, ${fail} failed`)

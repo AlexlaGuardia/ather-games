@@ -9,8 +9,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
 import {
-  makeWorld, tick, loadBest, saveBest, gravityAt,
-  ARENA_R, SHIP_R, FUEL_MAX, CORE_R,
+  makeWorld, tick, loadBest, saveBest, predict, shieldCost,
+  ARENA_R, CORE_R, START_GRACE,
   type World,
 } from './lib/gravitar'
 import { sfx } from './lib/sfx'
@@ -29,6 +29,10 @@ export default function GravitarPage() {
   const startedRef = useRef(false)
   const trailRef = useRef<number[]>([])
   const lastT = useRef(0)
+  const pausedRef = useRef(false)
+  const pathRef = useRef(true) // M465: the ~2 s coast-path predictor (T toggles it; in-memory only)
+  const flashRef = useRef(0) // ts of the last shield bounce (render flash)
+  const overAtRef = useRef(0) // performance.now() when the run ended (Enter/thrust restart guard)
 
   const [started, setStarted] = useState(false)
   const [over, setOver] = useState(false)
@@ -36,13 +40,18 @@ export default function GravitarPage() {
   const [fuel, setFuel] = useState(100)
   const [best, setBest] = useState(0)
   const [muted, setMuted] = useState(false)
+  const [paused, setPaused] = useState(false) // M465: Esc / P, or the window losing focus mid-run
+  pausedRef.current = paused
+  const [shield, setShield] = useState(true)
+  const [recharge, setRecharge] = useState('')
 
   const boot = useCallback(() => {
     const b = loadBest()
     worldRef.current = makeWorld((Date.now() & 0xffffff) || 1, b)
     trailRef.current = []
     startedRef.current = false
-    setStarted(false); setOver(false); setScore(0); setFuel(100); setBest(b)
+    inputRef.current = { left: false, right: false, thrust: false }
+    setStarted(false); setOver(false); setScore(0); setFuel(100); setBest(b); setPaused(false); setShield(true); setRecharge('')
   }, [])
 
   useEffect(() => { boot() }, [boot])
@@ -55,19 +64,24 @@ export default function GravitarPage() {
       const dt = lastT.current ? Math.min(0.033, (ts - lastT.current) / 1000) : 0.016
       lastT.current = ts
       if (w) {
-        if (startedRef.current && !w.over) {
+        if (startedRef.current && !w.over && !pausedRef.current) {
           const inp = inputRef.current
+          const hadShield = w.shield
           const ev = tick(w, dt, { rotate: (inp.right ? 1 : 0) - (inp.left ? 1 : 0), thrust: inp.thrust })
           if (w.ship.thrusting) sfx.play('thrust')
           if (ev.collected) { sfx.play('collect'); setScore(w.score) }
-          if (ev.lost && !w.over) sfx.play('bounce')
-          if (ev.crashed) { sfx.play('crash'); setOver(true); if (w.score >= w.best) { saveBest(w.score); setBest(w.score) } }
+          if ((ev.lost || ev.shielded) && !w.over) sfx.play('bounce')
+          if (ev.shielded && hadShield !== w.shield) flashRef.current = ts
+          if (hadShield !== w.shield || ev.collected) { setShield(w.shield); setRecharge(w.shield ? '' : `${w.recharge}/${shieldCost(w)}`) }
+          if (ev.crashed) { sfx.play('crash'); overAtRef.current = performance.now(); setOver(true); if (w.score >= w.best) { saveBest(w.score); setBest(w.score) } }
           setFuel(w.ship.fuel)
           // trail
           trailRef.current.push(w.ship.x, w.ship.y)
           if (trailRef.current.length > 80) trailRef.current.splice(0, trailRef.current.length - 80)
         }
-        render(canvasRef.current, w, trailRef.current, ts)
+        const pathN = render(canvasRef.current, w, trailRef.current, ts, pathRef.current, flashRef.current)
+        const cv = canvasRef.current // readable state for the checks (scripts/m465-gravitar-check.mts)
+        if (cv) { cv.dataset.t = w.t.toFixed(2); cv.dataset.path = String(pathN); cv.dataset.ship = `${Math.round(w.ship.x)},${Math.round(w.ship.y)},${w.ship.angle.toFixed(2)}` }
       }
       raf = requestAnimationFrame(loop)
     }
@@ -79,12 +93,58 @@ export default function GravitarPage() {
     sfx.ensure()
     if (!startedRef.current) { startedRef.current = true; setStarted(true) }
   }, [])
-  const restart = useCallback(() => { sfx.ensure(); boot() }, [boot])
-  const toggleMute = () => { sfx.ensure(); const m = !sfx.isMuted(); sfx.setMuted(m); setMuted(m) }
+  // fly again: a fresh system and straight into flight (the start grace covers the first seconds)
+  const restart = useCallback(() => { sfx.ensure(); boot(); startedRef.current = true; setStarted(true) }, [boot])
+  const toggleMute = useCallback(() => { sfx.ensure(); const m = !sfx.isMuted(); sfx.setMuted(m); setMuted(m) }, [])
+
+  // M465 pause: Esc / P toggles a live run; the window losing focus (blur / hidden tab) pauses it
+  const live = started && !over
+  useEffect(() => {
+    if (!live) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' && e.key !== 'p' && e.key !== 'P') return
+      if (e.repeat) return
+      e.preventDefault()
+      setPaused((v) => !v)
+    }
+    const hold = () => setPaused(true)
+    const onVis = () => { if (document.visibilityState === 'hidden') hold() }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('blur', hold)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('blur', hold)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [live])
+  // pausing lets go of every held key, so the spark does not resume mid-burn
+  useEffect(() => { if (paused) inputRef.current = { left: false, right: false, thrust: false } }, [paused])
+  // M = mute, R = restart, T = path on/off (any time); on the over card Enter / Space / thrust = fly again (350 ms guard)
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return
+      const k = e.key
+      if (k === 'm' || k === 'M') { toggleMute(); return }
+      if (k === 'r' || k === 'R') { restart(); return }
+      if (k === 't' || k === 'T') { pathRef.current = !pathRef.current; return }
+      if (over && (k === 'Enter' || k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W')) {
+        if (tag === 'BUTTON' && k !== 'ArrowUp' && k !== 'w' && k !== 'W') return // the focused button handles its own Enter / Space
+        if (performance.now() - overAtRef.current < 350) return
+        e.preventDefault()
+        restart()
+      }
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [over, restart, toggleMute])
 
   // keyboard
   useEffect(() => {
     const set = (e: KeyboardEvent, v: boolean) => {
+      if (v && pausedRef.current) return
       const k = e.key
       if (k === 'ArrowLeft' || k === 'a' || k === 'A') { inputRef.current.left = v; if (v) begin() }
       else if (k === 'ArrowRight' || k === 'd' || k === 'D') { inputRef.current.right = v; if (v) begin() }
@@ -97,8 +157,16 @@ export default function GravitarPage() {
     return () => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku) }
   }, [begin])
 
+  // M465: a mouse button held anywhere on the field (or on the start card) burns; letting go anywhere stops it
+  useEffect(() => {
+    const up = () => { inputRef.current.thrust = false }
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    return () => { window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up) }
+  }, [])
+
   const hold = (key: 'left' | 'right' | 'thrust') => ({
-    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); begin(); inputRef.current[key] = true },
+    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); if (pausedRef.current) return; begin(); inputRef.current[key] = true },
     onPointerUp: (e: React.PointerEvent) => { e.preventDefault(); inputRef.current[key] = false },
     onPointerLeave: () => { inputRef.current[key] = false },
     onPointerCancel: () => { inputRef.current[key] = false },
@@ -114,13 +182,16 @@ export default function GravitarPage() {
           <div className="font-mono text-[#37e6ff] text-sm tracking-[0.35em] uppercase" style={{ textShadow: '0 0 8px #37e6ff80' }}>Gravitar</div>
           <div className="text-[9px] text-[#7fd8e6]/40 font-mono tracking-[0.2em] uppercase mt-0.5">round the wells</div>
         </div>
-        <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'son' : 'snd'}</button>
+        <button onClick={toggleMute} data-gv-mute={muted ? '1' : '0'} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'son' : 'snd'}</button>
       </div>
 
       <div className="w-full max-w-[440px] mb-2 flex items-center gap-3 font-mono">
         <span className="text-[9px] tracking-[0.2em] uppercase text-[#7fd8e6]/40">cores</span>
         <span className="text-[#e8feff] text-lg tabular-nums leading-none" style={{ textShadow: '0 0 8px #37e6ff70' }}>{score}</span>
         <span className="text-[9px] tracking-[0.2em] uppercase text-[#7fd8e6]/30 ml-1">best {best}</span>
+        <span data-gv-shield={shield ? '1' : '0'} className="text-[9px] tracking-[0.2em] uppercase ml-1" style={{ color: shield ? ATHER : '#7fd8e6', opacity: shield ? 0.85 : 0.35, textShadow: shield ? '0 0 6px #37e6ff' : 'none' }}>
+          {shield ? '◆ shield' : `◇ ${recharge}`}
+        </span>
         <div className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden ml-auto max-w-[150px]">
           <div className="h-full rounded-full transition-all duration-100" style={{ width: `${fuel}%`, background: lowFuel ? '#ff5d9e' : '#ffd24a', boxShadow: `0 0 10px ${lowFuel ? '#ff5d9e' : '#ffd24a'}` }} />
         </div>
@@ -128,22 +199,33 @@ export default function GravitarPage() {
       </div>
 
       <div className="relative w-full max-w-[440px]" style={{ aspectRatio: '1 / 1' }}>
-        <canvas ref={canvasRef} className="w-full h-full block touch-none rounded-md" />
+        <canvas ref={canvasRef} {...hold('thrust')} onPointerLeave={undefined} className="w-full h-full block touch-none rounded-md" />
         <div className="pointer-events-none absolute inset-0 rounded-md gv-crt" />
 
         {!started && !over && (
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#04040a]/45 rounded-md text-center px-6">
+          <div data-gv-start {...hold('thrust')} onPointerLeave={undefined} className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#04040a]/45 rounded-md text-center px-6">
             <div className="font-mono text-[#37e6ff] text-2xl tracking-[0.3em] uppercase" style={{ textShadow: '0 0 18px #37e6ff' }}>Gravitar</div>
             <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 max-w-[290px]">
               gravity never lets go. turn and burn to round the wells and gather the cores — each relights your fuel. crash a world and you&apos;re done; the void just turns you back.
             </p>
             <div className="font-mono text-[11px] text-[#7fd8e6]/60 tracking-[0.15em]">◄ ► turn · ▲ thrust &nbsp;·&nbsp; arrows / WASD</div>
-            <div className="font-mono text-[12px] tracking-[0.25em] uppercase text-[#04040a] bg-[#37e6ff] px-6 py-2.5 rounded-sm mt-1" style={{ boxShadow: '0 0 18px #37e6ff80' }}>thrust to fly</div>
+            <button type="button" data-gv-fly className="font-mono text-[12px] tracking-[0.25em] uppercase text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-6 py-2.5 rounded-sm mt-1" style={{ boxShadow: '0 0 18px #37e6ff80' }}>thrust to fly</button>
+            <div className="font-mono text-[9px] text-[#7fd8e6]/45 tracking-[0.18em] uppercase">hold to burn · Esc pause · T path</div>
+          </div>
+        )}
+
+        {live && paused && (
+          <div data-pause className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-md bg-[#04040a]/72 text-center">
+            <div className="font-mono text-lg tracking-[0.3em] uppercase text-[#37e6ff]" style={{ textShadow: '0 0 14px #37e6ff' }}>paused</div>
+            <button data-pause-resume autoFocus onClick={() => setPaused(false)} className="font-mono text-[11px] tracking-[0.25em] uppercase text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-5 py-2 rounded-sm" style={{ boxShadow: '0 0 18px #37e6ff80' }}>
+              resume
+            </button>
+            <span className="text-[9px] font-mono tracking-[0.18em] uppercase text-[#37e6ff]/50">Esc · P</span>
           </div>
         )}
 
         {over && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-[#04040a]/78 rounded-md text-center px-6">
+          <div data-gv-over className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-[#04040a]/78 rounded-md text-center px-6">
             <div className="font-mono text-[#c86bff] text-lg tracking-[0.3em] uppercase" style={{ textShadow: '0 0 14px #c86bff' }}>Dashed on the rocks</div>
             <div className="font-mono text-[#e8feff] text-3xl tabular-nums leading-none" style={{ textShadow: '0 0 12px #37e6ff80' }}>{score}</div>
             <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">best {best}{score >= best && score > 0 ? ' ✦ new best' : ''}</div>
@@ -177,8 +259,9 @@ export default function GravitarPage() {
   )
 }
 
-function render(canvas: HTMLCanvasElement | null, w: World, trail: number[], ts: number) {
-  if (!canvas) return
+function render(canvas: HTMLCanvasElement | null, w: World, trail: number[], ts: number, showPath: boolean, flashAt: number): number {
+  if (!canvas) return 0
+  let pathN = 0
   const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
   const cw = canvas.clientWidth || 440, ch = canvas.clientHeight || 440
   if (canvas.width !== cw * dpr || canvas.height !== ch * dpr) { canvas.width = cw * dpr; canvas.height = ch * dpr }
@@ -229,10 +312,42 @@ function render(canvas: HTMLCanvasElement | null, w: World, trail: number[], ts:
     ctx.globalAlpha = 1
   }
 
-  // the ship — fixed screen size for visibility, oriented to angle; thrust flame
+  // M465 coast path: where gravity takes the spark in ~2 s with no input; faint dots, pink where it meets a world
   const s = w.ship
+  if (showPath && s.alive && !w.over) {
+    const { pts, hit } = predict(w, 2, 1 / 30)
+    pathN = pts.length
+    for (let i = 1; i < pts.length; i += 2) {
+      const f = 1 - i / pts.length
+      ctx.globalAlpha = 0.08 + 0.32 * f
+      ctx.fillStyle = hit >= 0 && i > pts.length - 9 ? '#ff5d9e' : ATHER
+      ctx.beginPath(); ctx.arc(X(pts[i].x), Y(pts[i].y), 1.4, 0, Math.PI * 2); ctx.fill()
+    }
+    if (hit >= 0 && pts.length) {
+      const e = pts[pts.length - 1]
+      ctx.globalAlpha = 0.75; ctx.strokeStyle = '#ff5d9e'; ctx.lineWidth = 1.5
+      ctx.beginPath(); ctx.moveTo(X(e.x) - 4, Y(e.y) - 4); ctx.lineTo(X(e.x) + 4, Y(e.y) + 4); ctx.moveTo(X(e.x) + 4, Y(e.y) - 4); ctx.lineTo(X(e.x) - 4, Y(e.y) + 4); ctx.stroke()
+    }
+    ctx.globalAlpha = 1
+  }
+
+  // the ship — fixed screen size for visibility, oriented to angle; thrust flame
   if (s.alive) {
     const sx = X(s.x), sy = Y(s.y), a = s.angle, R = 9
+    // M465 shield ring (steady while lit, quick blink through the start grace) + a burst when it takes a hit
+    const graceOn = w.t <= START_GRACE
+    if (w.shield || graceOn) {
+      ctx.strokeStyle = ATHER; ctx.lineWidth = 1
+      ctx.globalAlpha = graceOn ? 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 14)) : 0.22 + 0.12 * pulse
+      ctx.beginPath(); ctx.arc(sx, sy, R + 5, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1
+    }
+    const since = (ts - flashAt) / 1000
+    if (flashAt && since < 0.45) {
+      ctx.strokeStyle = HOT; ctx.lineWidth = 2; ctx.globalAlpha = 1 - since / 0.45
+      ctx.shadowColor = ATHER; ctx.shadowBlur = 14
+      ctx.beginPath(); ctx.arc(sx, sy, R + 5 + since * 60, 0, Math.PI * 2); ctx.stroke()
+      ctx.shadowBlur = 0; ctx.globalAlpha = 1
+    }
     if (s.thrusting) {
       const fl = R * (1.4 + 0.5 * Math.random())
       ctx.strokeStyle = '#ffb86b'; ctx.lineWidth = 2; ctx.globalAlpha = 0.85
@@ -249,5 +364,5 @@ function render(canvas: HTMLCanvasElement | null, w: World, trail: number[], ts:
     ctx.lineTo(sx + Math.cos(a - 2.5) * R * 0.8, sy + Math.sin(a - 2.5) * R * 0.8)
     ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0
   }
-  void gravityAt // (reserved for a future aim-line predictor)
+  return pathN
 }
