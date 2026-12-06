@@ -104,7 +104,7 @@ async function run() {
   const pickCard = async (id: string) => { if (!(await p.$('[data-catalog]'))) { await tapEl('[data-act="wall-catalog"]'); await sleep(700) } await showTab(p, `[data-cat="piece:${id}"]`); const r = await tapEl(`[data-cat="piece:${id}"]`); await sleep(900); return r }
   const setAt = async (x: number, z: number) => { const n = (await planned()).length; for (let t = 0; t < 3 && (await planned()).length === n; t++) { await at(x, z); if (PHONE) { await tapEl('[data-act="place"]'); await sleep(800) } } return (await planned()).length === n + 1 }
   const stop = async () => { if (PHONE) await p.evaluate(() => { [...document.querySelectorAll<HTMLElement>('[data-placing] button')].find(b => /Cancel/.test(b.textContent ?? ''))?.click() }); else await p.keyboard.press('Escape'); await sleep(500) }
-  const why = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-hud-say],[role="status"]')].map(e => e.innerText).join(' | ').slice(0, 160))
+  const why = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-hud="messages"] [data-say]')].map(e => e.innerText).join(' | ').slice(0, 160))   // the HUD message line (game-hud.tsx); was a selector that matched nothing
   const hasWalls = async (i0: number, i1: number, j: number) => { const w = (await read()).walls ?? {}; for (let i = i0; i < i1; i++) if (!w[`h,${i},${j}`]) return false; return true }
   const wallDrafts = async () => Object.entries((await read()).walls ?? {}).filter(([, v]: any) => v.draft).map(([k]) => k)
   const look = (x: number, z: number) => p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), x, z).then(() => sleep(500))
@@ -169,6 +169,7 @@ async function run() {
   await stop(); await pickCard('goldwood_slab')
   const f1 = await tryPlan(X0 + 2.25, FZ - 0.5); ok(f1 === 'planned', `6. a 1 m floor slab sharing 25% of itself with it is ACCEPTED (${f1})`)
   const f2 = await tryPlan(X0 + 2, FZ + 0.5); ok(f2.startsWith('refused'), `6. a 1 m floor slab sharing 50% is BLOCKED (${f2})`)
+  ok(f2.includes('A planned piece is there.'), `6. the floor refusal SAYS why on the message line (${f2})`)
   await stop(); await settled(); await shot('m460-6-floor-overlap')
   const WZ = RZ - 7   // 7 wall on wall: a wide panel over X0..X0+2 along z = WZ
   await look(X0 + 1, WZ)
@@ -177,6 +178,7 @@ async function run() {
   await stop(); await pickCard('goldwood_panel')
   const w1 = await tryPlan(X0 + 2.25, WZ); ok(w1 === 'planned', `7. a 1 m wall panel sharing 25% of itself with it is ACCEPTED (${w1})`)
   const w2 = await tryPlan(X0, WZ); ok(w2.startsWith('refused'), `7. a 1 m wall panel sharing 50% is BLOCKED (${w2})`)
+  ok(w2.includes('A planned piece is there.'), `7. the wall-panel refusal SAYS why on the message line, as the floor's does (${w2})`)
   await stop(); await settled(); await shot('m460-7-wall-overlap')
   // 8 a closed 3 x 3 room, then a wide slab aimed OFF its metre lines inside it: it lands flush on the room's cells
   const RX = X0 + 5, RZ0 = RZ - 9
