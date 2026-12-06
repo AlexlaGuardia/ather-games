@@ -1,4 +1,4 @@
-// BETA M251 s1: ONE fresh-newborn walk of the tutorial AS IT RUNS on prod (390x844 touch, anonymous, keyless). Not a pass/fail
+// BETA M251 s1: ONE fresh-newborn walk of the tutorial AS IT RUNS on prod (1280x800 desktop since M305, anonymous, keyless). Not a pass/fail
 // check: a RECORD. At each beat: a shot docs/looks/m251-2026-11-28/NN-<beat>.png + one JSON line (tut save, journal step, and a
 // census of every guide visible: the '!' (__questBang), quest-guide trail/glare/pillars (__questGuide), Greg's diamond
 // (__glade.marker), the first-time arrow (__arrow + [data-hud=first-arrow]), the M194 tool beat ([data-tool-beat] / dial hint),
@@ -42,7 +42,7 @@ const poll = async (f: () => Promise<unknown>, ms = 60000) => { for (let t = 0; 
 const T0 = Date.now(), late = () => Date.now() - T0 > 430000
 async function open(seed?: Record<string, unknown>, born = false) {
   const p: Page = await (await br.createBrowserContext()).newPage()
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  await p.setViewport({ width: 1280, height: 800 })   // M446 s4: M305 (11-30) the game is DESKTOP ONLY: a 390 touch page gets the 'not compatible' screen, no __ather (12-06 edesk: 240 s timeout at 'start')
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   if (seed) await p.evaluateOnNewDocument((s: string) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star'); for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, v as string) }, JSON.stringify(Object.fromEntries(Object.entries(seed).map(([k, v]) => [k, JSON.stringify(v)]))))
