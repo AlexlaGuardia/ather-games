@@ -6,7 +6,7 @@
 //   npx tsx scripts/m251-newborn-walk.mts [--url https://ather.games] [--out docs/looks/m251-2026-11-28]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { veilDown, gladeAtVeil } from './lib/veil.mts'   // gladeAt = a full arrival (veil <= 6 s, keys ignored): wait it out, never a fixed settle
-import { pickWilds } from './lib/glade-gate.mts'
+import { pickWilds, gateToWilds } from './lib/glade-gate.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 import { mkdirSync, appendFileSync, writeFileSync } from 'node:fs'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
@@ -199,7 +199,7 @@ try {
   await talk(k, [L('greg.b2.choice.go')], (l) => (l === L('greg.b2.ask.1') ? 'greg-b2-ask' : l === L('greg.b2.go') ? 'greg-b2-go' : null))
   await p.keyboard.press('Escape'); await sleep(900); await beat(k, 'after-greg-b2'); reached = 'greg-b2'
   // ── the gate ──
-  { const gt = { x: -212, z: 212 }, sx = gt.x + 2.4, sz = gt.z - 0.4; await veilDown(p); await k.A('gladeAt', sx, sz, Math.atan2(-(gt.x - sx), -(gt.z - sz))); await poll(() => p.evaluate(() => /the gate \(fold map\)/.test(document.body.innerText)), 15000); await beat(k, 'gate-prompt'); await unwalk(p, 'before E'); await p.keyboard.press('KeyE'); await sleep(1500); await beat(k, 'gate-fold-map'); await pickWilds(p) }
+  { const gt = { x: -212, z: 212 }, sx = gt.x + 2.4, sz = gt.z - 0.4; await veilDown(p); await k.A('gladeAt', sx, sz, Math.atan2(-(gt.x - sx), -(gt.z - sz))); await poll(() => p.evaluate(() => /E · the gate( \(fold map\))?/.test(document.body.innerText)), 15000); await beat(k, 'gate-prompt'); await unwalk(p, 'before E'); await p.keyboard.press('KeyE'); await sleep(1500); await beat(k, 'gate-fold-map'); await gateToWilds(p) }   // M446 s5: while First Steps runs the gate goes STRAIGHT to the Wilds (M251 s2), no map
   ok(await k.zone('wilds'), 'through the gate: the Wilds'); await poll(() => p.evaluate(() => (window as any).__settlement?.()?.y != null), 60000); await sleep(2500)
   await beat(k, 'wilds-arrival'); reached = 'gate'
   // ── Chamomile ──
