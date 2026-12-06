@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { DealLayer } from './deal-layer'   // BETA M490
+import { publishTable, tableViewOf } from './lib/table3d-store'   // BETA M490 FIX: the 3D table draws the piles
 import { Card as CardType, ELEMENTS } from './lib/data'
 
 function useIsMobile() {
@@ -718,6 +719,9 @@ export function GameBoard({
 
   // Which opponent discard piles can be taken from
   const availableDiscards = isDrawPhase ? getAvailableDiscardPiles(state, seat) : []
+  // BETA M490 FIX: the 3D table (?table3d=1, desktop) draws the piles and turns the camera from this (a no-op without it)
+  const availKey = availableDiscards.join()
+  useEffect(() => { publishTable(tableViewOf(state, seat, availableDiscards)) }, [state, seat, availKey])   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isMobile) {
     return (

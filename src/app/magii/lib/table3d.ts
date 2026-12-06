@@ -20,8 +20,12 @@ export const TABLE_SCALE = 1.4
 /** kit numbers (scenery.ts 'card-table'): top 0.82 m, stool top 0.46 m, stools 0.91 m out, top half-width 0.55 m; times the scale */
 export const TABLE_TOP_Y = 0.82 * TABLE_SCALE
 export const SEAT_TOP_Y = 0.46 * TABLE_SCALE
-export const SEAT_R = 0.91 * TABLE_SCALE
-export const TABLE_HALF = 0.55 * TABLE_SCALE
+/** M490 FIX (Alex 12-06 "the table is bigger so there is room ... four friends around a huge table"): the top grows sideways
+ *  (height stays at the seated keeper's elbows), the stools stay the kit's distance out from its edge. */
+export const KIT_HALF = 0.55 * TABLE_SCALE
+export const TABLE_HALF = 1.2
+export const TABLE_GROW = TABLE_HALF / KIT_HALF
+export const SEAT_R = TABLE_HALF + (0.91 - 0.55) * TABLE_SCALE
 /** the keeper body (buildKeeper): the torso's lowest point and the head's centre, standing (y 0 at the feet) */
 export const KEEPER_BODY_BOTTOM = 0.51
 export const KEEPER_HEAD_Y = 1.44
@@ -74,3 +78,27 @@ export const TABLE_LOOKS: Look[] = [
   { ...DEFAULT_LOOK, skin: 0, hair: 4, topColor: 3, scarf: 2, hairStyle: 0 },
   { ...DEFAULT_LOOK, torso: 1, skin: 4, hair: 7, topColor: 1, scarf: 3, hairStyle: 3 },
 ]
+
+// ── M490 FIX: the cards ON the table + the turn camera (overhead view)
+/** a card lying on the table, metres (w x h, thickness) */
+export const CARD3 = { w: 0.2, h: 0.28, t: 0.001 } as const   // a 64-card pile stands ~6 cm
+/** the draw pile sits in the middle of the table, face down */
+export const PILE_SPOT = { x: 0, z: 0 } as const
+/** relative seat k's discard pile: face up on the table between the middle and that seat (k 0 = yours) */
+export function discardSpot(k: number): { x: number; z: number } {
+  const s = seatSpot(k), d = Math.hypot(s.x, s.z), r = TABLE_HALF * 0.52
+  return { x: s.x / d * r, z: s.z / d * r }
+}
+/** THE OVERHEAD VIEW: high over the table, a little to your side, looking down at it (the whole top + the three faces in view) */
+export const OVERHEAD = { y: TABLE_TOP_Y + 4.2, z: 1.3, lookZ: 0.47 } as const   // the pile sits above your 2D choice slot, the across head in view
+/** which view the camera wants: 1 = overhead (TAB held, or your own turn: choose a pile, then discard), 0 = your seat */
+export const viewTarget = (myTurn: boolean, tabHeld: boolean): 0 | 1 => (myTurn || tabHeld ? 1 : 0)
+/** VIEW_S: about how long the move between the two views takes */
+export const VIEW_S = 0.55
+/** ease the view blend `ov` toward `target` over `dt` s of wall time (exponential; snaps when close; never overshoots) */
+export function viewStep(ov: number, target: number, dt: number): number {
+  const f = Math.exp(-dt * 5 / VIEW_S), v = target + (ov - target) * f
+  return Math.abs(v - target) < 0.004 ? target : v
+}
+/** smoothstep, for the camera's ease in and out */
+export const ease = (t: number): number => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c) }

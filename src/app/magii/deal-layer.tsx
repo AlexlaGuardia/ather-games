@@ -89,9 +89,10 @@ export function DealLayer({ state, seat }: { state: GameState; seat: number }) {
     // wait for the 3D table to pin the pile (its vars on the board), capped
     const t0 = performance.now()
     poll = window.setInterval(() => {
-      const t3 = (window as unknown as { __magiTable3d?: unknown }).__magiTable3d
+      const t3 = (window as unknown as { __magiTable3d?: { view?(): { ov: number; want: number } } }).__magiTable3d
       const pinned = !!document.querySelector('[data-magi-pile]')?.parentElement?.style.getPropertyValue('--t3-py')
-      if (t3 && pinned) { clearInterval(poll); requestAnimationFrame(() => { if (!ended) run() }) }
+      const v = t3?.view?.(), settled = !v || v.ov === v.want   // M490 FIX: the match starts on your turn = overhead: deal once the camera is there
+      if (t3 && pinned && settled) { clearInterval(poll); requestAnimationFrame(() => { if (!ended) run() }) }
       else if (performance.now() - t0 > DEAL.waitMs) end(false)
     }, 50)
     return () => end(false)

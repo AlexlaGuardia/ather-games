@@ -1,5 +1,6 @@
 // BETA M413 s1: the 3D table's pure helpers. run: npx tsx src/app/magii/lib/table3d.test.ts
-import { parseTable3d, table3dMounts, TABLE3D_MIN_WIDTH, seatSpot, SEATS, SEAT_R, SEAT_TOP_Y, SIT_LIFT, KEEPER_BODY_BOTTOM, KEEPER_HEAD_Y, TABLE_TOP_Y, TABLE_HALF, seatedRest, VIEW, eyeSpot, lookDrag, lookSpring, lookAngles } from './table3d'
+import { parseTable3d, table3dMounts, TABLE3D_MIN_WIDTH, seatSpot, SEATS, SEAT_R, SEAT_TOP_Y, SIT_LIFT, KEEPER_BODY_BOTTOM, KEEPER_HEAD_Y, TABLE_TOP_Y, TABLE_HALF, seatedRest, VIEW, eyeSpot, lookDrag, lookSpring, lookAngles,
+  KIT_HALF, TABLE_GROW, CARD3, PILE_SPOT, discardSpot, OVERHEAD, viewTarget, viewStep, VIEW_S, ease } from './table3d'
 
 let fail = 0, n = 0
 const check = (m: string, c: boolean, d = '') => { n++; if (!c) { fail++; console.log(`FAIL ${m} ${d}`) } }
@@ -59,5 +60,26 @@ let sp = l; for (let i = 0; i < 400; i++) sp = lookSpring(sp, 2, 0.016)
 check('the spring brings the look home to the play view', sp.yaw === 0 && sp.pitch === 0, JSON.stringify(sp))
 { const h = lookSpring(l, 2, 0.016); check('the spring eases (not a jump)', Math.abs(h.yaw) < Math.abs(l.yaw) && Math.abs(h.yaw) > 0.5 * Math.abs(l.yaw)) }
 check('home for sure past hold + homeS, even at 1 fps', JSON.stringify(lookSpring(l, VIEW.holdS + VIEW.homeS + 0.01, 0.1)) === '{"yaw":0,"pitch":0}')
+// ── M490 FIX: the bigger table, the cards on it, the turn camera
+check('the table GREW (half-width over the kit\'s 0.77 m, at least 1.4x)', TABLE_HALF > KIT_HALF * 1.4 && TABLE_GROW >= 1.4, String(TABLE_GROW))
+check('the stools stay the kit\'s distance out from the edge', Math.abs(SEAT_R - TABLE_HALF - 0.36 * 1.4) < 1e-9)
+check('the draw pile is in the middle', PILE_SPOT.x === 0 && PILE_SPOT.z === 0)
+for (let k = 0; k < 4; k++) {
+  const d = discardSpot(k), s = seatSpot(k), r = Math.hypot(d.x, d.z)
+  check(`discard ${k} lies on the felt, between the middle and its seat`, r > CARD3.h && r < TABLE_HALF - CARD3.h / 2 && (d.x * s.x + d.z * s.z) > 0.99 * r * SEAT_R, `${d.x},${d.z}`)
+}
+check('your discard is on your side (+z)', discardSpot(0).z > 0 && discardSpot(2).z < 0 && discardSpot(1).x < 0 && discardSpot(3).x > 0)
+{ const a = [0, 1, 2, 3].map(discardSpot), gap = Math.min(...a.map(p => Math.hypot(p.x, p.z)))
+  check('no discard overlaps the draw pile', gap > CARD3.h + 0.05) }
+check('overhead is high over the table, looking down past your edge', OVERHEAD.y > TABLE_TOP_Y + 2 && OVERHEAD.z < SEAT_R && Math.abs(OVERHEAD.lookZ) < TABLE_HALF / 2)
+check('the view: seat when it is not your turn', viewTarget(false, false) === 0)
+check('the view: overhead on your turn', viewTarget(true, false) === 1)
+check('the view: TAB held = overhead', viewTarget(false, true) === 1 && viewTarget(true, true) === 1)
+{ let v = 0, steps = 0; while (v !== 1 && steps < 1000) { v = viewStep(v, 1, 0.016); steps++ }
+  check('the blend reaches overhead in about VIEW_S (60 fps)', v === 1 && steps * 0.016 < VIEW_S * 1.6 && steps * 0.016 > VIEW_S * 0.5, String(steps * 0.016))
+  let w = 0; for (let i = 0; i < 3; i++) w = viewStep(w, 1, 0.25); check('the blend ends on time at 4 fps too', w === 1, String(w))
+  const h = viewStep(0, 1, 0.016); check('the blend eases (no jump)', h > 0 && h < 0.3)
+  check('the blend never overshoots', viewStep(0.9, 1, 5) === 1 && viewStep(0.1, 0, 5) === 0) }
+check('ease: 0 -> 0, 1 -> 1, middle 0.5', ease(0) === 0 && ease(1) === 1 && ease(0.5) === 0.5 && ease(2) === 1)
 console.log(`table3d: ${n - fail}/${n} pass`)
 if (fail) process.exit(1)
