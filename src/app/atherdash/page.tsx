@@ -463,7 +463,8 @@ export default function AtherdashPage() {
             radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.5) 100%),
             repeating-linear-gradient(0deg, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 2px, rgba(0, 0, 0, 0.16) 3px, rgba(0, 0, 0, 0) 4px);
           animation: atherdash-flicker 4.5s infinite steps(60);
-          mix-blend-mode: multiply;
+          /* M483 s2: no mix-blend-mode. Multiply by a black-alpha layer = plain black-alpha over (c*(1-a) both ways), and the
+             blend forced a backdrop readback each frame: 30 fps at 1920 on UHD 630, 59.9 with normal compositing (edesk A/B) */
         }
         .atherdash-over {
           animation: atherdash-over-in 0.25s ease-out 0.45s both; /* hold so the open door's flash reads first */
