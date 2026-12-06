@@ -4,6 +4,10 @@
 //  #hold   after a lost life the warren holds a beat (no second death within 2.5 s of standing still)
 //  #daily  a Daily run that scores > 0 submits: our player id is on the board with the shown score
 //  #again  Enter on the over screen goes back to the ready card (desk)
+// M467 s2 (full control + our own maze), desk keys + phone REAL CDP touch on the deck D-pad:
+//  #stop   hold a direction, let go: the Dewbear stands on a tile center and stays put (no auto-run)
+//  #late   a turn pressed just PAST a junction (the spawn junction, going left) still turns up there
+//  #early  a turn held before a junction is taken at it
 // Usage: npx tsx scripts/m467-dewdrop-check.mts [outdir] [baseUrl]
 import { postLeg, boardLeg, blockedPosts, POST_BLOCKED, testPlayer } from './lib/arcade-post-guard.mts'
 import puppeteer from 'puppeteer-core'
@@ -32,6 +36,115 @@ const lives = (p: any) => p.evaluate(() => {
   return d ? d.children.length : -1
 })
 const isOver = (p: any) => p.evaluate(() => /collared|warren cleared/i.test(document.body.innerText))
+
+// ── M467 s2: full movement control. Real input only (keyboard / CDP touch on the D-pad); positions via __dewdrop.pos()
+async function controlLeg(tag: string, phone: boolean) {
+  const ctx = await br.createBrowserContext(); const p = await ctx.newPage()
+  if (phone) {
+    await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1')
+    await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  } else await p.setViewport({ width: 1280, height: 800 })
+  p.on('pageerror', e => errs.push(`${tag} ${String(e).slice(0, 200)}`))
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.evaluateOnNewDocument(testPlayer(tag))
+  const shot = (n: string) => p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 82 })
+  const cdp = await p.createCDPSession()
+  await p.goto(`${url}/dewdrop`, { waitUntil: 'networkidle2', timeout: 120000 }); await sleep(1200)
+  const pos = (): Promise<any> => p.evaluate(() => (window as any).__dewdrop?.pos?.() ?? null)
+  const probe = !!(await pos())
+  check(probe, `${tag} s2: the __dewdrop probe is served`)
+  if (!probe) { await ctx.close(); return }
+  const tol = await p.evaluate(() => (window as any).__dewdrop.tol as number)
+  const KEY: Record<string, string> = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }
+  const padXY = async (d: string) => p.evaluate((l: string) => { const el = [...document.querySelectorAll('button')].find(x => (x.getAttribute('aria-label') || x.textContent || '').trim().toLowerCase() === l); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, d)
+  // phone: real multi-touch on the D-pad. A swap puts a 2nd finger on the new way (the old one stays down,
+  // the newest press wins); a release lifts every finger.
+  let touching: { d: string; x: number; y: number }[] = []
+  const hold = async (d: string) => {
+    if (!phone) { await p.keyboard.down(KEY[d]); return }
+    const xy = await padXY(d); if (!xy) throw new Error(`no d-pad ${d}`)
+    touching.push({ d, ...xy })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: touching.map(t => ({ x: t.x, y: t.y, id: touching.indexOf(t) })) })
+  }
+  const release = async (d: string) => {
+    if (!phone) { await p.keyboard.up(KEY[d]); return }
+    if (touching.length) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); touching = [] }
+  }
+  // press the new way, THEN let go of the old one (a thumb rolling across the pad / a finger moving keys)
+  const swap = async (from: string, to: string) => { await hold(to); if (!phone) await release(from) }
+  // where the Dewbear was when the press ACTUALLY reached the page (CDP touch on a software-GL box lags;
+  // judging 'how far past' from the moment we sent it would flatter or punish the game for the instrument)
+  await p.evaluate(() => {
+    const rec = (e: Event) => { const w = window as any; w.__ddPress = { t: (e as any).key ?? (e.target as HTMLElement)?.getAttribute?.('aria-label'), pos: w.__dewdrop?.pos?.() } }
+    window.addEventListener('keydown', rec, true); window.addEventListener('pointerdown', rec, true)
+  })
+  const pressPos = (): Promise<any> => p.evaluate(() => (window as any).__ddPress?.pos ?? null)
+  const waitPos = (fn: string, ms = 4000) => p.waitForFunction(`(() => { const q = window.__dewdrop.pos(); return q && (${fn}) })()`, { polling: 'raf', timeout: ms }).then(() => true, () => false)
+  const lives0 = () => lives(p)
+
+  if (phone) { await p.touchscreen.tap(...(Object.values((await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /start/i.test(x.textContent || '')); const r = b!.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }))) as [number, number])) }
+  else await p.keyboard.press('Enter')
+  await sleep(300)
+  const sp = await pos()
+  check(sp?.state === 'playing' && sp.x === 7 && sp.y === 15, `${tag} s2: run started, Dewbear at the spawn junction (7,15) (${JSON.stringify(sp)})`)
+  await shot(`${tag}-s2-a-start`)
+
+  let lateOk = false, lateMsg = 'not run', earlyOk = false, earlyMsg = 'not run', stopOk = false, stopMsg = 'not run'
+  for (let attempt = 1; attempt <= 4 && !(lateOk && earlyOk && stopOk); attempt++) {
+    await waitPos('q.hold === 0 && q.dir === null', 5000)
+    // back to the spawn junction (7,15) if a previous attempt left the bear on the spoke / bottom corridor
+    const q0 = await pos()
+    if (q0 && q0.x === 7 && q0.y < 15) { await hold('down'); await waitPos('q.y === 15 && q.dir === null', 3000); await release('down') }
+    else if (q0 && q0.y === 15 && q0.x !== 7) { const d = q0.x < 7 ? 'right' : 'left'; await hold(d); await waitPos('Math.abs(q.x - 7) < 0.6', 3000); await release(d); await waitPos('q.dir === null', 1500) }
+    const q1 = await pos()
+    if (!q1 || q1.x !== 7 || q1.y !== 15) { console.log(`  (attempt ${attempt}: bear not at the spawn junction ${JSON.stringify(q1)}, wait for a catch to reset it)`); const lv = await lives0(); const t0 = Date.now(); while (Date.now() - t0 < 30000 && (await lives0()) === lv) await sleep(200); continue }
+    const L = await lives0()
+    // #late: step right off the junction, come back left through it and press UP once it is ~0.2 tile behind
+    await hold('right'); await waitPos('q.x >= 8.3', 2000); await release('right'); await waitPos('q.dir === null', 1500)
+    await hold('left')
+    // the phone's CDP touch lands ~0.1-0.4 tile after it is sent: fire it as the bear crosses the junction there
+    const reached = await waitPos(phone ? `q.x <= ${7 - 0.02 - 0.06 * (attempt - 1)} && q.y === 15` : 'q.x <= 6.82 && q.y === 15', 3000)
+    await swap('left', 'up')
+    await sleep(200)
+    const after = await pos()
+    const at = await pressPos()
+    const past = at && at.y === 15 ? +(7 - at.x).toFixed(3) : NaN
+    const lateTry = reached && after && after.x === 7 && after.y < 15 && after.dir === 'up'
+    const pastPx = +(past * 26).toFixed(1)
+    lateMsg = `press reached the page ${past} tile (${pastPx} canvas px) past the junction, tol ${tol}: after ${JSON.stringify(after)}`
+    if (past > 0 && past <= tol && (await lives0()) === L) lateOk = !!lateTry
+    else if (!lateOk) console.log(`  (attempt ${attempt}: ${lateMsg}: not a late-press sample, retry)`)
+    // #stop: let go on the spoke -> stands on a center and stays
+    await waitPos('q.y <= 13.7', 2000)
+    await release('up')
+    await sleep(450)
+    const s1 = await pos(); await sleep(1000); const s2 = await pos()
+    if ((await lives0()) === L && s1 && s2) {
+      stopOk = s1.dir === null && s1.y === Math.round(s1.y) && s1.x === s2.x && s1.y === s2.y && s1.y < 15
+      stopMsg = `let go at y<=13.7: ${JSON.stringify(s1)} -> 1 s later ${JSON.stringify(s2)}`
+      if (attempt === 1) await shot(`${tag}-s2-b-stopped`)
+    }
+    // #early: hold down, press LEFT ~0.4 tile BEFORE the spawn junction -> turns left at it
+    await hold('down')
+    const r2 = await waitPos(phone ? 'q.y >= 14.2' : 'q.y >= 14.5', 2500)
+    await swap('down', 'left')
+    await sleep(50)
+    const at2 = await pressPos()
+    await waitPos('q.y === 15 && q.x <= 6.5', 1500)
+    const after2 = await pos()
+    if ((await lives0()) === L && r2 && at2 && at2.y < 15) {
+      earlyOk = !!after2 && after2.y === 15 && after2.x < 7 && after2.dir === 'left'
+      earlyMsg = `pressed at y=${at2?.y?.toFixed(2)} (${(15 - (at2?.y ?? 0)).toFixed(2)} tile early): ${JSON.stringify(after2)}`
+    }
+    await release('left'); await release('down')
+    if (!(lateOk && earlyOk && stopOk)) console.log(`  (attempt ${attempt}: late ${lateOk} / stop ${stopOk} / early ${earlyOk}; lives ${L} -> ${await lives0()})`)
+  }
+  check(stopOk, `${tag} #stop: let go -> stands still (${stopMsg})`)
+  check(lateOk, `${tag} #late: a turn pressed just past a junction still turns (${lateMsg})`)
+  check(earlyOk, `${tag} #early: a turn held before a junction is taken at it (${earlyMsg})`)
+  await shot(`${tag}-s2-c-after`)
+  await ctx.close()
+}
 
 async function leg(tag: string, phone: boolean) {
   const ctx = await br.createBrowserContext(); const p = await ctx.newPage()
@@ -130,8 +243,9 @@ async function leg(tag: string, phone: boolean) {
 }
 
 try {
-  await leg('desk', false)
-  await leg('phone', true)
+  await controlLeg('desk', false)
+  await controlLeg('phone', true)
+  if (!process.env.M467_ONLY_S2) { await leg('desk', false); await leg('phone', true) }
 } finally { await br.close() }
 check(errs.length === 0, `no page errors (${errs.join(' | ')})`)
 console.log(fails ? `\n${fails} FAIL` : '\nALL PASS')

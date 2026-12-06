@@ -16,8 +16,7 @@ import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import {
   makeWorld,
-  setDir,
-  setHeading,
+  steer,
   tick,
   loadBest,
   saveBest,
@@ -25,6 +24,7 @@ import {
   ROWS,
   START_LIVES,
   RESPAWN_HOLD,
+  CORNER_TOL,
   MOGLIN_COLOR,
   DEWBEAR_COLOR,
   type World,
@@ -60,8 +60,10 @@ export default function DewdropPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const worldRef = useRef<World | null>(null)
   const seedRef = useRef(1)
-  // the cabinet deck stick gives a -1..1 vector; the screen stays a neutral display.
-  const deck = useRef({ active: false, x: 0, y: 0 })
+  // M467 s2: the deck D-pad direction currently HELD (null = released); the screen stays a neutral display.
+  const deck = useRef<Dir | null>(null)
+  // a press that is released before the next frame still counts for one frame (= one tile), so a quick tap moves
+  const tapDir = useRef<Dir | null>(null)
   // kept inert so the canvas render's floating-stick block stays hidden (steering is the deck now).
   const joy = useRef({ active: false, baseX: 0, baseY: 0, curX: 0, curY: 0, pid: -1 })
   // held direction keys in press order, most-recent LAST (last-key-wins, like a real stick).
@@ -96,7 +98,8 @@ export default function DewdropPage() {
     if (modeRef.current === 'daily') seed = dailySeed()
     else { seedRef.current = (seedRef.current * 1103515245 + 12345) >>> 0; seed = seedRef.current ^ (Date.now() >>> 0) }
     worldRef.current = makeWorld(seed)
-    deck.current = { active: false, x: 0, y: 0 }
+    deck.current = null
+    tapDir.current = null
     heldDirs.current.length = 0
     setScore(0); setLives(START_LIVES); setNewBest(false); setShared(false); setPaused(false)
     holdingRef.current = false; setHolding(false)
@@ -143,27 +146,39 @@ export default function DewdropPage() {
       e.preventDefault()
       const i = arr.indexOf(d); if (i >= 0) arr.splice(i, 1)
       arr.push(d) // freshest press wins; direction only STEERS now — START owns launching the run
+      tapDir.current = d
     }
     const up = (e: KeyboardEvent) => {
       const d = KEY_DIR[e.key.toLowerCase()]
       if (!d) return
       const i = arr.indexOf(d); if (i >= 0) arr.splice(i, 1)
     }
+    // keys released while the window is unfocused never send keyup: drop every hold on blur
+    const drop = () => { arr.length = 0; deck.current = null; tapDir.current = null }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
-    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
+    window.addEventListener('blur', drop)
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', drop) }
   }, [])
 
-  // keys / deck → a heading. Keyboard = last key pressed still held (real-stick feel); the maze
-  // coasts on its last dir when input is idle.
+  // M467 s2: FULL control, no auto-run. Each frame the sim gets the direction held RIGHT NOW: the last
+  // key pressed that is still down, else the held D-pad direction, else a tap from this frame, else
+  // nothing (the Dewbear finishes its tile and stands still).
   const applyHeading = () => {
     const w = worldRef.current
     if (!w) return
     const arr = heldDirs.current
-    if (arr.length) { setDir(w, arr[arr.length - 1]); return }
-    // the cabinet D-pad steers; idle keeps the last heading (the maze coasts on dir).
-    if (deck.current.active) setHeading(w, deck.current.x, deck.current.y)
+    steer(w, arr.length ? arr[arr.length - 1] : deck.current ?? tapDir.current)
+    tapDir.current = null
   }
+
+  // probe for the prod check (m467-dewdrop-check): where the Dewbear is + the cornering tolerance
+  useEffect(() => {
+    ;(window as unknown as { __dewdrop?: unknown }).__dewdrop = {
+      pos: () => { const w = worldRef.current; return w ? { x: w.px, y: w.py, dir: w.dir, held: w.held, state: w.state, hold: w.holdT } : null },
+      tol: CORNER_TOL,
+    }
+  }, [])
 
   // ── render + sim loop ─────────────────────────────────────────────────────────
   useEffect(() => {
@@ -213,23 +228,23 @@ export default function DewdropPage() {
     const w = worldRef.current
     if (!w || w.state !== 'ready') return
     sfx.ensure()
+    tapDir.current = null // a direction pressed on the ready card does not leak into the first frame
     w.state = 'playing'
     setPhase('playing')
   }, [])
   useStartKey(start, phase === 'ready') // Enter / Space also start
 
-  // ── input ── the cabinet deck D-pad (tap a direction to turn; screen is a neutral display) ──
-  // Narrow hallways want precise turn-timing, so the deck is a 4-way D-pad, not a stick (Alex's call):
-  // tapping a direction sets the heading and it PERSISTS (the maze coasts on last dir, turns at junctions).
-  const DPAD_VEC: Record<string, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
+  // ── input ── the cabinet deck D-pad (screen is a neutral display) ──
+  // M467 s2: HOLD a direction to move, let go to stop (Alex 12-06: no auto-run). A held turn is buffered
+  // until the next opening, and one pressed just past a junction still takes it (sim CORNER_TOL).
   const deckDir = useCallback((id: string) => {
     sfx.ensure()
-    const w = worldRef.current
-    if (!w || w.state !== 'playing' || pausedRef.current) return // direction only STEERS; START launches (tap the START button)
-    const v = DPAD_VEC[id]
-    if (!v) return
-    deck.current = { active: true, x: v[0], y: v[1] } // persists → maze coasts on last dir
-    setHeading(w, v[0], v[1])
+    if (id !== 'up' && id !== 'down' && id !== 'left' && id !== 'right') return
+    deck.current = id // direction only STEERS; START launches (tap the START button)
+    tapDir.current = id
+  }, [])
+  const deckUp = useCallback((id: string) => {
+    if (deck.current === id) deck.current = null
   }, [])
 
   const restart = useCallback(() => { sfx.ensure(); boot() }, [boot])
@@ -338,7 +353,7 @@ export default function DewdropPage() {
                 </span>
               )}
             </div>
-            <div className="mt-1"><StartButton accent={ACCENT} onStart={start} hint="or press Enter · then a direction to roam" /></div>
+            <div className="mt-1"><StartButton accent={ACCENT} onStart={start} hint="or press Enter · hold a direction to move" /></div>
           </div>
         )}
 
@@ -375,8 +390,9 @@ export default function DewdropPage() {
         maxWidth={deckMaxW}
         dpad
         onPress={deckDir}
-        hint="tap a direction to turn · grab a wildbloom · clear the dew"
-        keyLegend={[{ keys: 'W A S D', label: 'turn' }]}
+        onRelease={deckUp}
+        hint="hold a direction to move · let go to stop"
+        keyLegend={[{ keys: 'W A S D', label: 'move' }]}
       />
       <style jsx>{`
         .dd-life-lost {

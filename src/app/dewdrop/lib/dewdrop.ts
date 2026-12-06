@@ -12,33 +12,38 @@ import { mulberry32, type Rng } from '@/lib/arcade/rng'
 
 // ── the maze. '#' wall · '.' mote · 'o' wildbloom · ' ' empty · 'P' player ·
 //    'H' shade home · 'T' tunnel (wraps L↔R on its row).
-// Built programmatically as a PILLAR LATTICE (walls only at odd,odd interiors) so it is
-// connected-with-loops + dead-end-free BY CONSTRUCTION — a correct sim-first board. The
-// hand-designed maze ART/layout is a later pass (CANON name + look are a /magii + Alex call).
-const MW = 15 // smaller grid → bigger cells on a phone (was 19×21, too cramped)
+// M467 s2: OUR OWN warren, hand-laid against the "caught on dead ends / missed the turn" complaint
+// (Alex 12-06). An outer ring, an inner ring round the warren-heart, two entries from the top, one from
+// the bottom, side tunnels on the heart row. Designed so that:
+//   · there are NO dead ends: every corridor tile has two ways on, and every corridor sits on a loop;
+//   · every turn point (corner or junction) is at least 3 tiles from the next one: junctions read at a
+//     glance and there is no 1-tile dogleg to fumble;
+//   · corridors are 1 tile wide (no open 2×2 rooms), so a held direction always means one thing.
+// dewdrop.test.ts proves all three on this literal (section 11).
+const MAZE_ROWS = [
+  '###############',
+  '#o...........o#',
+  '#.##.#####.##.#',
+  '#.##.#####.##.#',
+  '#.##.#####.##.#',
+  '#.##.......##.#',
+  '#.##.#####.##.#',
+  '#.##.#####.##.#',
+  'T......H......T',
+  '#.##.#####.##.#',
+  '#.##.#####.##.#',
+  '#.##.......##.#',
+  '#.#####.#####.#',
+  '#.#####.#####.#',
+  '#.#####.#####.#',
+  '#o.....P.....o#',
+  '###############',
+]
+const MW = 15
 const MH = 17
 function buildMaze(): string[] {
-  const midY = Math.floor(MH / 2)
-  const rows: string[] = []
-  for (let y = 0; y < MH; y++) {
-    let r = ''
-    for (let x = 0; x < MW; x++) {
-      if (y === 0 || y === MH - 1 || x === 0 || x === MW - 1) {
-        r += (x === 0 || x === MW - 1) && y === midY ? 'T' : '#' // tunnels on the middle row
-      } else if (x % 2 === 1 && y % 2 === 1) {
-        r += '#' // pillar
-      } else {
-        r += '.' // mote
-      }
-    }
-    rows.push(r)
-  }
-  const put = (x: number, y: number, ch: string) => { rows[y] = rows[y].slice(0, x) + ch + rows[y].slice(x + 1) }
-  const cx = Math.floor(MW / 2) // centre column (odd for odd MW → an open lattice cell)
-  put(cx, MH - 3, 'P') // player spawn (low-centre)
-  put(cx, midY, 'H') // warren-heart (centre)
-  for (const [px, py] of [[2, 2], [MW - 3, 2], [2, MH - 3], [MW - 3, MH - 3]]) put(px, py, 'o') // wildblooms
-  return rows
+  if (MAZE_ROWS.length !== MH || MAZE_ROWS.some((r) => r.length !== MW)) throw new Error('dewdrop maze is not 15x17')
+  return MAZE_ROWS.slice()
 }
 export const MAZE = buildMaze()
 export const COLS = MAZE[0].length
@@ -67,6 +72,9 @@ export const CHASE_TIME = 18
 export const START_LIVES = 3
 export const RESPAWN_HOLD = 1.6 // seconds the warren holds still after a lost life (a beat to read the board)
 export const ALIGN = 1e-3
+// M467 s2 cornering assist: a held turn pressed up to this many tiles PAST a junction still takes it
+// (the Dewbear snaps back to the junction and turns) instead of missing it by a hair.
+export const CORNER_TOL = 0.35
 
 export interface Ghost {
   x: number // tile-unit position (fractional)
@@ -82,8 +90,8 @@ export interface World {
   grid: string[] // mutable copy ('.'/'o' cleared to ' ' as eaten)
   px: number // player position (tile units)
   py: number
-  dir: Dir | null // current heading (null = stopped at a wall)
-  queued: Dir | null // buffered turn
+  dir: Dir | null // current heading (null = standing still)
+  held: Dir | null // the direction the player is HOLDING (null = nothing held → the Dewbear stops at the next tile)
   ghosts: Ghost[]
   motesLeft: number // '.' + 'o' remaining → 0 = win
   frightT: number // seconds of fright remaining (0 = none)
@@ -159,25 +167,26 @@ export function makeWorld(seed: number): World {
     scatter: corners[i],
   }))
   const w: World = {
-    grid, px: spawn[0], py: spawn[1], dir: null, queued: null, ghosts,
+    grid, px: spawn[0], py: spawn[1], dir: null, held: null, ghosts,
     motesLeft: motes, frightT: 0, combo: 0, waveT: 0, scatterWave: true,
     lives: START_LIVES, holdT: 0, caughtAt: null, score: 0, state: 'ready', spawn: [spawn[0], spawn[1]], rng,
   }
   return w
 }
 
-// queue a turn (player). first input launches the run.
-export function setDir(w: World, dir: Dir) {
-  w.queued = dir
-  if (w.state === 'ready') {
-    w.state = 'playing'
-    if (w.dir === null) w.dir = dir // kick off immediately if a clear path
-  }
+// M467 s2: FULL movement control, no auto-run. The page calls steer() every frame with the direction
+// the player is holding right now (null = nothing held). Held → the Dewbear moves that way (or keeps
+// rolling to the next opening for it); released → it finishes the tile it is on and stands still.
+export function steer(w: World, dir: Dir | null) {
+  w.held = dir
+  if (dir && w.state === 'ready') w.state = 'playing' // a direction from the ready state launches the run
 }
-// joystick/cursor → nearest cardinal (so the maze shares the other cabinets' input)
+// hold a direction (alias kept for the tests + older callers)
+export function setDir(w: World, dir: Dir) { steer(w, dir) }
+// joystick/cursor → nearest cardinal (so the maze shares the other cabinets' input); a centred stick = released
 export function setHeading(w: World, dx: number, dy: number) {
-  if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) return
-  setDir(w, Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'))
+  if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) { steer(w, null); return }
+  steer(w, Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'))
 }
 
 function wrapTunnel(m: { x: number; y: number }) {
@@ -272,10 +281,14 @@ function decideGhost(w: World, g: Ghost) {
   }
 }
 
+// at a tile center: nothing held → stand still; the held way open → go that way; the held way blocked
+// here → keep rolling on the current heading so the held turn is taken at the NEXT opening (turn buffer).
 function decidePlayer(w: World) {
-  const x = ti(w.px), y = ti(w.py)
-  if (w.queued && open(w, x, y, w.queued)) { w.dir = w.queued; w.queued = null } // take the buffered turn
-  if (w.dir && !open(w, x, y, w.dir)) w.dir = null // wall ahead → stop (queue stays armed)
+  const x = ti(w.px), y = ti(w.py), h = w.held
+  if (!h) { w.dir = null; return }
+  if (open(w, x, y, h)) { w.dir = h; return }
+  if (w.dir && open(w, x, y, w.dir)) return
+  w.dir = null
 }
 
 function speedOf(g: Ghost): number {
@@ -285,7 +298,7 @@ function speedOf(g: Ghost): number {
 }
 
 function resetPositions(w: World) {
-  w.px = w.spawn[0]; w.py = w.spawn[1]; w.dir = null; w.queued = null
+  w.px = w.spawn[0]; w.py = w.spawn[1]; w.dir = null; w.held = null
   const offs = [0, -1, 1, -2]
   w.ghosts.forEach((g, i) => {
     g.x = g.home[0] + offs[i]; g.y = g.home[1]
@@ -333,8 +346,23 @@ function eatTileAt(w: World, x: number, y: number, ev: TickEvents) {
 // player uses px/py; advance() works on an {x,y,dir} view, kept in sync each center
 function movePlayer(w: World, dt: number, ev: TickEvents) {
   const m = { x: w.px, y: w.py, dir: w.dir }
-  if (centered(m)) { // apply a queued turn / unstick before moving
+  const h = w.held
+  if (centered(m)) { // standing on a center: take the held way / stop before moving
     m.x = ti(m.x); m.y = ti(m.y); w.px = m.x; w.py = m.y; decidePlayer(w); m.dir = w.dir
+  } else if (h && m.dir && h !== m.dir) {
+    const [dx, dy] = DELTA[m.dir]
+    if (h === REVERSE[m.dir]) {
+      m.dir = h // reverse at any point
+    } else {
+      // cornering assist: just past a junction whose held way is open → snap back onto it and turn
+      const along = dx !== 0 ? m.x : m.y
+      const back = dx + dy > 0 ? Math.floor(along + 1e-6) : Math.ceil(along - 1e-6)
+      const bx = dx !== 0 ? back : ti(m.x), by = dy !== 0 ? back : ti(m.y)
+      if (Math.abs(along - back) <= CORNER_TOL + 1e-9 && open(w, bx, by, h)) {
+        m.x = bx; m.y = by; m.dir = h
+      }
+    }
+    w.dir = m.dir
   }
   advance(w, m, PLAYER_SPEED, dt, () => {
     w.px = m.x; w.py = m.y
