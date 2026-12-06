@@ -13,6 +13,8 @@
 //   ather.zones.v1 (a seeded ledger is overwritten), and only the creep greys a wild. So the roles invert: H GREYS W2-W4 (W2 = the
 //   Hollow ground on its map), N greys W0 (its own); 'own' = what each page read alone. W = the tile's wilds ids (districts.ts kindOf),
 //   and every save holds a zone state whose roll day is spent (rule.day = tomorrow: no creep turns a wild under the check). Same asserts.
+// M446 s4 (12-06): Greg's tile (first-wilds) is all Brightstead-ring or camp ground, so wmGrey refuses every id it lists: the 5 are the
+//   nearest greyable wilds on ANY tile (the page hook __ather.wmNodes('*', max)), and a page's ledger reads every node, not one tile's. Same asserts.
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 import type { Network } from '../src/app/shimmer/open/ather/network'
@@ -57,7 +59,8 @@ const wilds = async (p: Page) => { for (let i = 0; i < 30 && (await ev(p, '__ath
   await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
   await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 15000, polling: 1000 }).catch(() => {}) } }
 /** the clear nodes of the tile both stand in, as the PAGE reads them */
-const clear = async (p: Page) => ((await ev(p, '__ather', 'wmNodes')) as any[] ?? []).filter(n => !n.infected).map(n => n.id).sort().join()
+const all = (p: Page, max = 100000) => p.evaluate((m: number) => (window as any).__ather?.wmNodes?.('*', m), max) as Promise<any[] | undefined>   // M446 s4: the hook's tile '*' (Greg's tile has no greyable wild since M445 s2)
+const clear = async (p: Page) => ((await all(p)) ?? []).filter(n => !n.infected).map(n => n.id).sort().join()
 const bytes = (p: Page) => p.evaluate((ks: string[]) => JSON.stringify(ks.map(k => localStorage.getItem(k))), KEYS) as Promise<string>
 const noStamp = (b: string) => b.replace(/(\\"at\\":)\d+/, '$1_')
 const hostOf = (p: Page) => p.evaluate(() => [(window as any).__fight?.hostId?.() ?? null, (window as any).__guest?.host?.() ?? null]) as Promise<(string | null)[]>
@@ -79,7 +82,7 @@ try {
   const greyOn = async (p: Page, id: string) => !!(await p.evaluate((i: string) => (window as any).__ather.wmGrey(i), id))
   await poll(async () => !!(await h.evaluate(() => (window as any).__ather.wmNodes()?.length)), 30000)
   const ids: string[] = []
-  for (const id of (((await ev(h, '__ather', 'wmNodes')) as any[]) ?? []).map(n => n.id as string).filter(i => kindOf(i) === 'wilds')) {
+  for (const id of (((await all(h, 400)) as any[]) ?? []).map(n => n.id as string).filter(i => kindOf(i) === 'wilds')) {
     if (ids.length < 5 && await greyOn(h, id)) ids.push(id)
   }
   ok(ids.length >= 5, `setup: ${ids.length} greyable wilds nodes near (${ids})`)
@@ -113,7 +116,7 @@ try {
   await poll(async () => (await clear(h)) !== hOwn, 20000)
   const hNow = await clear(h), t3 = await poll(async () => (await clear(n)) === hNow, 8000)
   ok(t3 && hNow !== hOwn, `3. H clears one more: N reads it (${t3.toFixed(1)} s)`)
-  const nd = ((await ev(n, '__ather', 'wmNodes')) as any[]).find(k => k.id === ids[1])
+  const nd = ((await all(n)) as any[]).find(k => k.id === ids[1])
   await n.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), nd.x + 6, nd.z + 6)
   ok(await poll(async () => { const m = await mark(n); return m?.here && m.here === ids[1] }, 8000), `4. N stands in a section new to it (${(await mark(n))?.here})`)
   await sleep(6000); await n.bringToFront(); await n.keyboard.press('KeyM'); await sleep(3000); await n.keyboard.press('Escape')
