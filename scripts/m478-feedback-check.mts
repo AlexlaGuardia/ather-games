@@ -83,6 +83,12 @@ async function atherdash(tag: string, phone: boolean) {
   const box = await p.evaluate(() => { const r = document.querySelector('canvas')!.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height * 0.7 } })
   if (phone) {
     await tapBtn(p, 'start'); await sleep(250)
+    // the deck first (the first gate can end the run inside ~1.5 s if we sit in a wall lane)
+    const e = await st()
+    await tapBtn(p, 'left'); await sleep(120)
+    const f = await st()
+    check(e.lane !== null && f.lane !== null && +f.lane === Math.max(0, +e.lane - 1), `atherdash ${tag}: the deck still steers (LEFT ${e.lane} -> ${f.lane})`)
+    await tapBtn(p, 'right'); await sleep(120)
     const swipe = async (dx: number, dy: number) => {
       await p.touchscreen.touchStart(box.x, box.y)
       for (let i = 1; i <= 5; i++) { await p.touchscreen.touchMove(box.x + (dx * i) / 5, box.y + (dy * i) / 5); await sleep(16) }
@@ -99,11 +105,6 @@ async function atherdash(tag: string, phone: boolean) {
     const d = await st()
     check(d.air === '1', `atherdash ${tag}: swipe up = hop (air=${d.air})`)
     await shot(`atherdash-${tag}-a-swiped`)
-    await sleep(900)
-    const e = await st()
-    await tapBtn(p, 'left'); await sleep(120)
-    const f = await st()
-    check(e.lane !== null && f.lane !== null && +f.lane === Math.max(0, +e.lane - 1), `atherdash ${tag}: the deck still steers (LEFT ${e.lane} -> ${f.lane})`)
   } else {
     await p.keyboard.press('Enter'); await sleep(300)
     const a = await st()
