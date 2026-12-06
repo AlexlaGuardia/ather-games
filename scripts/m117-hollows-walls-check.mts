@@ -8,7 +8,7 @@
 // Hooks: __ather.travel / tp / state / zone / combat / walls, __settlements.built, __fight.hp. Positions are set in the sim.
 //   npx tsx scripts/m117-hollows-walls-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
-import { pickWilds } from './lib/glade-gate.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
+import { gateToWilds, GATE_PROMPT } from './lib/glade-gate.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
 import { readFileSync } from 'node:fs'
 import { withGlade, type Network } from '../src/app/shimmer/open/ather/network'
 import { settlementLots } from '../src/app/shimmer/open/ather/settlement-lots'
@@ -49,8 +49,10 @@ try {
   await p.waitForFunction(() => (window as any).__ather.zone() === 'glade', { timeout: 60000 })
   { const gate = { x: -212, z: 212 }, sx = gate.x + 2.4, sz = gate.z - 0.4
     await p.evaluate((x, z, y) => (window as any).__ather.gladeAt(x, z, y), sx, sz, Math.atan2(-(gate.x - sx), -(gate.z - sz)))
-    await p.waitForFunction(() => /the gate \(fold map\)/.test(document.body.innerText), { timeout: 15000 }).catch(() => {})
-    await p.keyboard.press('KeyE'); await pickWilds(p) }
+    // M446 s2: a fresh keeper is in First Steps (M251 s2 17bccc5c): the gate reads 'E · the gate' and walks STRAIGHT to the Wilds, no
+    // fold map, so waiting for '(fold map)' + a map pick never got out. gateToWilds takes the map if one opens, else the straight walk.
+    await p.waitForFunction((re: string) => new RegExp(re).test(document.body.innerText), { timeout: 15000 }, GATE_PROMPT.source).catch(() => {})
+    await p.keyboard.press('KeyE'); await gateToWilds(p) }
   await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 90000 })
   console.log('in the Wilds')
   // ── to the settlement ──

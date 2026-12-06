@@ -13,7 +13,11 @@ import { collect, lootOf } from './lib/loot.mts'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m159'); mkdirSync(out, { recursive: true })
-const WANT: Record<string, number> = { raw: 1, violet: 2, storm: 2, earth: 2, water: 2, egg: 2, pure: 3, ather: 5 }
+// M446 s2: the game moved on since 11-25. M185 s2 (RULED c73ab4e): a SMALL MANA SEEP took every Wilds raw node's slot (tier 1 = 1 dewl;
+// a seep pays shards only, no blankstone); M281 (RULED ab40dea): pure + Ather have NO node (rare drops of a large seep), so there is
+// nothing to mine for those two rows. The v2 Wilds hold 0 raw / pure / ather nodes, so those rows could never be found.
+const WANT: Record<string, number> = { seep_s: 1, violet: 2, storm: 2, earth: 2, water: 2, egg: 2 }
+const SEEP = (k: string) => k.startsWith('seep_')
 const KINDS = flag('--only', Object.keys(WANT).join(',')).split(',')
 const FIRST = 'A dewl. Burrfolk stalls take them.'   // SIGNED 11-25b D
 const D = WILDS_DIR, idx = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
@@ -62,8 +66,14 @@ const travel = async (c: { tile: string; lx: number; lz: number; sx: number; sz:
 const bagFill = async (full: boolean) => { await p.evaluate(f => { const i = JSON.parse(localStorage.getItem('open.inv.v1')!); i.slots = i.slots.map((s: { id: string } | null, k: number) => f ? s ?? { id: 'junk' + k, n: 1 } : s?.id.startsWith('junk') ? null : s); localStorage.setItem('open.inv.v1', JSON.stringify(i)) }, full); await load() }
 /** aim at a candidate of the kind, work it to the end; the ids of what it dropped */
 const mineOne = async (kind: string, strip = false): Promise<{ c: Cand; drops: { item: string; n: number }[] } | null> => {
-  for (const c of cands[kind] ?? []) {
+  for (let c of cands[kind] ?? []) {
     await travel(c); let on = false
+    // M446 s2: the offline parse (relief, no roads / keep-out / node zones) is not the game's v2 parse: aim at the node the GAME stands
+    // there (window.__wildsNodes), same id, else the nearest node of the same kind within 25 m (its id then rides the rest of the run)
+    const live = await p.evaluate((x, z) => (window as any).__wildsNodes?.(x, z, 30)?.crystals ?? [], c.x, c.z) as { id: string; x: number; z: number; kind: string }[]
+    const g = live.find(o => o.id === c.id) ?? live.filter(o => o.kind === kind).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0]
+    if (!g) { console.log(`     (${kind} ${c.id}: the game stands no ${kind} node here (${live.length} nodes near), next)`); continue }
+    if (g.id !== c.id || Math.hypot(g.x - c.x, g.z - c.z) > 0.5) { console.log(`     (${kind}: offline ${c.id} -> game ${g.id}, ${Math.hypot(g.x - c.x, g.z - c.z).toFixed(1)} m)`); c = { ...c, id: g.id, x: g.x, z: g.z }; await p.evaluate((x, z) => (window as any).__ather.tp(x + 4, z), g.x, g.z); await sleep(1500); await frame() }
     for (let i = 0; i < 8 && !on; i++) { await aimAt(p, c.x, c.z, 0.5); await frame(); on = (await A<{ id: string } | null>('crystal()'))?.id === c.id; if (!on) await sleep(500) }
     if (!on) { console.log(`     (${kind} ${c.id}: not in the crosshair, next)`); continue }
     await A('setMana(100)'); await A('mine()'); await frame()
@@ -88,7 +98,7 @@ try {
     const r = await mineOne(k, n === 2)
     ok(!!r, `${k}: found and worked (${cands[k]?.length ?? 0} candidates)`); if (!r) { n++; continue }
     const d = r.drops.filter(o => o.item === 'dewl').reduce((a, o) => a + o.n, 0)
-    ok(d === WANT[k] && r.drops.some(o => o.item === 'blankstone') && r.drops.some(o => o.item !== 'blankstone' && o.item !== 'dewl'), `${k}: ${d} dewls on the ground (want ${WANT[k]}) beside ${JSON.stringify(r.drops.filter(o => o.item !== 'dewl').map(o => `${o.item} ${o.n}`))}`)
+    ok(d === WANT[k] && (SEEP(k) || r.drops.some(o => o.item === 'blankstone')) && r.drops.some(o => o.item !== 'blankstone' && o.item !== 'dewl'), `${k}: ${d} dewls on the ground (want ${WANT[k]}) beside ${JSON.stringify(r.drops.filter(o => o.item !== 'dewl').map(o => `${o.item} ${o.n}`))}`)
     try { await p.screenshot({ path: `${out}/${k}.png` }) } catch { /* slow */ }
     if (n === 1) {   // full: an existing dewl stack would take it, so the bag is emptied of dewls by the first kind's stack: fill that too
       const st = await ls('open.inv.v1') as { slots: ({ id: string; n: number } | null)[] }
