@@ -34,6 +34,7 @@ import {
 } from './lib/atherdash'
 import { sfx } from './lib/sfx'
 import ArcadeCabinet from '../_components/ArcadeCabinet'
+import AttractSky from './AttractSky'
 import ArcadeControls from '../_components/ArcadeControls'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
@@ -336,6 +337,7 @@ export default function AtherdashPage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/atherdash/card.webp" alt="" aria-hidden="true" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-[0.5]" />
             <div className="absolute inset-0 -z-10 bg-[#04040a]/62 rounded-md" />
+            <AttractSky />
             <div className="gx-title text-[#37e6ff] text-2xl tracking-[0.3em] uppercase" style={{ textShadow: '0 0 18px #37e6ff' }}>Atherdash</div>
             <p className="text-[11px] leading-relaxed text-[#9fd6e0]/85 max-w-[270px]">
               gates rush in tuned to an element. slide to the matching lane before each reaches you — wrong lane is a wall. tap to hop the gaps.

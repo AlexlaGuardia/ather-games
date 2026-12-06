@@ -14,8 +14,16 @@ export default function ArcadeHallLayout({ children }: { children: React.ReactNo
           Matches room/arcade-beyond — the view the arch shows. */}
       <div
         aria-hidden
+        data-hall-bg
         className="fixed inset-0 -z-20 bg-cover bg-center"
-        style={{ backgroundImage: "url(/arcade/hall-bg.webp)" }}
+        style={{
+          backgroundImage: "url(/arcade/hall-bg.webp)",
+          // M472: the generated side cabinets carry garbled fake marquee text;
+          // blur it out of reading range (same recipe as ArcadeCabinet's hall).
+          // scale hides the soft transparent edge the blur leaves at the viewport.
+          filter: "blur(3px) saturate(0.6)",
+          transform: "scale(1.04)",
+        }}
       />
       {/* Dim + vignette: dark void tint keeps cards legible; a faint gold wash up top
           echoes the ceiling seams so the chrome and the hall read as one space. */}
