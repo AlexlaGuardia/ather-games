@@ -72,7 +72,8 @@ try {
   // M438 s1: Brightstead = Alex's painted city: its ring is BRIGHTSTEAD_RING (centre in the next tile west); w0_-1 holds its gate + ring edge
   const Bm = s.list.find(m => m.id === 'brightstead')
   ok(!!Bm && Bm.x === BRIGHTSTEAD_RING.x && Bm.z === BRIGHTSTEAD_RING.z && Bm.r === BRIGHTSTEAD_RING.r, `A. Brightstead's mark = the painted city ring (${Bm && `${Bm.x},${Bm.z} r ${Bm.r}`})`)
-  ok(s.tileRings.includes('brightstead') && s.tileGates >= 1, `A. tile w0_-1: rings ${s.tileRings.join(',')} · names ${s.tileNames.join(',')} · gates ${s.tileGates}`)
+  // M438 fix (Alex 12-06 "i dont think we need the big circle"): no ring over his paint; the gate (pin + small ring) stays
+  ok(!s.tileRings.includes('brightstead') && s.tileRings.includes('brightstead:gate') && s.tileGates >= 1, `A. tile w0_-1: no Brightstead ring, its gate kept: rings ${s.tileRings.join(',')} · names ${s.tileNames.join(',')} · gates ${s.tileGates}`)
   await p.screenshot({ path: `${out}/a-marks-on.png` })
   await p.evaluate(() => { const w = document.querySelector<HTMLElement>('[data-testid="overview-wrap"]'); if (!w) return; Object.assign(w.style, { position: 'fixed', left: '0', top: '0', width: '1260px', zIndex: '9999', background: '#0b0f1a', padding: '10px' }) })
   await sleep(1200)
@@ -89,7 +90,7 @@ try {
   await p.screenshot({ path: `${out}/c-marks-off.png` })
   await p.click('[data-testid="marks-toggle"]'); await sleep(800)
   const back = await state(p)
-  ok(back.on && back.ovSettle === want.length && back.tileRings.includes('brightstead'), `B. toggle on again: ${back.ovSettle} pins, tile rings ${back.tileRings.join(',')}`)
+  ok(back.on && back.ovSettle === want.length && back.tileRings.includes('brightstead:gate'), `B. toggle on again: ${back.ovSettle} pins, tile rings ${back.tileRings.join(',')}`)
   await p.close()
 } catch (e) { ok(false, `run: ${String(e).slice(0, 300)}`) } finally {
   ok(await draft('ather2') === a0 && await draft('wilds') === w0, 'C. the ather2 + wilds drafts byte-identical (the check never saves)')

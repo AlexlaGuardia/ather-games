@@ -46,7 +46,11 @@ ok(r.every(([x, z]) => Math.abs(Math.hypot(x - 10, z - 20) - 45) < 1e-9), 'ring 
 const ov = settleMarksOverlay(marks)
 ok(ov.pois.filter(p => p.kind === 'settlement').length === marks.length, 'one named pin per mark')
 ok(ov.pois.filter(p => p.kind === 'gate' && p.name === GATE_LABEL).length === marks.length, 'one gate pin per mark')
-ok(ov.roads.filter(q => q.kind === RING_KIND && q.id && !q.id.endsWith(':gate')).length === marks.length * 3, 'three ring lines per mark')
+// M438 fix (Alex 12-06 "i dont think we need the big circle"): Brightstead's footprint is his paint: NO ring drawn over it
+ok(marks[0].painted === true && marks.slice(1).every(m => !m.painted), 'Brightstead (only) is a painted city')
+ok(!ov.roads.some(q => q.kind === RING_KIND && q.id === 'brightstead'), 'no ring line drawn round Brightstead')
+ok(ov.roads.some(q => q.id === 'brightstead:gate') && ov.pois.some(p => p.kind === 'settlement' && p.name === 'Brightstead'), "Brightstead keeps its name pin + its gate's small ring")
+ok(ov.roads.filter(q => q.kind === RING_KIND && q.id && !q.id.endsWith(':gate')).length === (marks.length - 1) * 3, 'three ring lines per season settlement mark')
 ok(ov.roads.filter(q => q.id?.endsWith(':gate')).length === marks.length, 'a small ring per gate')
 ok(lineColor(RING_KIND) !== ROAD_COLOR, 'the ring has its own colour (reads apart from a path)')
 

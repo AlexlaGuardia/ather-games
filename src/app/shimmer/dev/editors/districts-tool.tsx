@@ -55,7 +55,7 @@ export function DistrictMarkers({ box, cities, sel, active, onSeed, onChamp, onS
       }}>
       {edges.map(({ c, e }) => (
         <g key={c.id} pointerEvents="none" data-district-city={c.id}>
-          <circle cx={c.ring.x} cy={c.ring.z} r={c.ring.r} fill="none" stroke="#fde68a" strokeWidth={2} strokeDasharray="8 5" vectorEffect="non-scaling-stroke" />
+          {/* M438 fix (Alex 12-06): no ring circle: the city is his paint; the district lines stay */}
           <path d={e.map(([a, b, cc, d]) => `M${a} ${b}L${cc} ${d}`).join('')} fill="none" stroke="#fde68a" strokeOpacity={0.85} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
         </g>
       ))}

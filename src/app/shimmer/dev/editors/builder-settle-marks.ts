@@ -10,7 +10,10 @@ import { BRIGHTSTEAD_RING, brightsteadGate, hasGate, settlementGate } from '../.
 import { BAND_PLACES } from '../../open/ather/bands'
 import type { Overlay, Poi, OvRoad } from './builder-pois'
 
-export interface SettleMark { id: string; name: string; x: number; z: number; r: number; gate: { x: number; z: number } | null }
+export interface SettleMark { id: string; name: string; x: number; z: number; r: number; gate: { x: number; z: number } | null
+  /** M438 fix (Alex 12-06 "i dont think we need the big circle"): the footprint is ALEX'S PAINT, so no ring is drawn over it (its
+   *  r still answers the HERE readout + overlaps; its name pin + gate pin still draw) */
+  painted?: true }
 /** the line kind of a footprint ring (builder-pois LINE_COLOR) and the gate's label */
 export const RING_KIND = 'settle-ring', GATE_LABEL = 'gate'
 /** points on a ring (closed: the last repeats the first) */
@@ -28,7 +31,7 @@ export function settleMarks(net: Network | null): SettleMark[] {
   const bg = brightsteadGate(net)
   if (net.paths.some(p => p.a === 'brightstead' || p.b === 'brightstead')) {
     const name = BAND_PLACES.find(p => p.id === 'brightstead')?.name ?? 'brightstead'
-    out.push({ id: 'brightstead', name, x: BRIGHTSTEAD_RING.x, z: BRIGHTSTEAD_RING.z, r: BRIGHTSTEAD_RING.r, gate: bg && { x: bg.x, z: bg.z } })
+    out.push({ id: 'brightstead', name, x: BRIGHTSTEAD_RING.x, z: BRIGHTSTEAD_RING.z, r: BRIGHTSTEAD_RING.r, gate: bg && { x: bg.x, z: bg.z }, painted: true })
   }
   for (const s of net.settlements) {
     const g = hasGate(s) ? settlementGate(net, s, null) : null
@@ -37,11 +40,12 @@ export function settleMarks(net: Network | null): SettleMark[] {
   return out
 }
 
-/** the marks as overlay shapes: the ring (three close lines, so it reads bold from Fly height), a named pin, a gate pin + a small ring */
+/** the marks as overlay shapes: the ring (three close lines, so it reads bold from Fly height; none for a painted city), a named pin,
+ *  a gate pin + a small ring */
 export function settleMarksOverlay(marks: readonly SettleMark[]): Overlay {
   const pois: Poi[] = [], roads: OvRoad[] = []
   for (const m of marks) {
-    for (const d of [0, 0.8, 1.6]) roads.push({ kind: RING_KIND, id: m.id, pts: ringPts(m.x, m.z, m.r - d) })
+    if (!m.painted) for (const d of [0, 0.8, 1.6]) roads.push({ kind: RING_KIND, id: m.id, pts: ringPts(m.x, m.z, m.r - d) })
     pois.push({ kind: 'settlement', name: m.name, x: m.x, z: m.z })
     if (m.gate) { pois.push({ kind: 'gate', name: GATE_LABEL, x: m.gate.x, z: m.gate.z }); roads.push({ kind: RING_KIND, id: `${m.id}:gate`, pts: ringPts(m.gate.x, m.gate.z, 4, 24) }) }
   }
