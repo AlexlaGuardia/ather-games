@@ -3,7 +3,7 @@
 // once, none twice over reloads; the right clue from the right folk; a lost place's clue carried by ITS folk to the next; the
 // object, the thanks; a player sees nothing and the save is byte-identical.
 //   npx tsx scripts/m128-tell-check.mts [--url https://ather.games] [--out dir]      (OWNER_KEY from env or .env)
-// M446 s2: every page load passes ?spine=0 (M457 12-05: a keeper with no tutorial save is sent to the Station course on the spine)
+// M446 s2: the check's ping log is __m128pings (the game took window.__pings for party pings, party-ping-view.tsx). Every page load passes ?spine=0 (M457 12-05: a keeper with no tutorial save is sent to the Station course on the spine)
 import puppeteer, { type Page } from 'puppeteer-core'
 import { existsSync, readFileSync, mkdirSync } from 'node:fs'
 import { folkOf } from '../src/app/shimmer/open/ather/settlement-folk'
@@ -40,7 +40,7 @@ async function open(owner: boolean, seed: { save?: unknown; waymark?: unknown; f
   ok(await p.evaluate(() => fetch('/api/owner', { cache: 'no-store' }).then(r => r.json()).then(d => !!d.owner)) === owner, owner ? '0. the OWNER' : '0. NOT the owner')
   await p.evaluateOnNewDocument((s: any) => {
     const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true
-    ;(window as any).__pings = []; (window as any).__lines = {}; { const on: Record<string, boolean> = {}; setInterval(() => { const t = document.body?.innerText ?? ''; for (const l of s.watch) { const is = t.includes(l); if (is && !on[l]) (window as any).__lines[l] = ((window as any).__lines[l] ?? 0) + 1; on[l] = is } }, 300) } window.addEventListener('ather-infection', e => (window as any).__pings.push((e as CustomEvent).detail))
+    ;(window as any).__m128pings = []; (window as any).__lines = {}; { const on: Record<string, boolean> = {}; setInterval(() => { const t = document.body?.innerText ?? ''; for (const l of s.watch) { const is = t.includes(l); if (is && !on[l]) (window as any).__lines[l] = ((window as any).__lines[l] ?? 0) + 1; on[l] = is } }, 300) } window.addEventListener('ather-infection', e => (window as any).__m128pings.push((e as CustomEvent).detail))
     if (sessionStorage.getItem('m128')) return; sessionStorage.setItem('m128', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     localStorage.setItem('ather.garden.v1', JSON.stringify({ owned: s.owned, grey: 50, pages: 10, layout: s.layout }))
@@ -129,7 +129,7 @@ try {
   // ── its big one ──
   const champ = () => p.evaluate(() => (window as any).__ather.combat()?.champ ? { ...(window as any).__ather.combat().champ } : null) as Promise<any>
   for (let k = 0; k < 10 && !(await champ()); k++) { await o.tp(B.x + Math.cos(k * 0.785) * 12, B.z + Math.sin(k * 0.785) * 12); await sleep(5000) }
-  await poll(async () => (await champ())?.state !== 'rise', 90000); ok((await champ())?.nodeId === infectId(B.id), '7. its big one')
+  await poll(async () => (await champ())?.state !== 'rise', 90000); { const ch = await champ(); ok(ch?.nodeId === infectId(B.id), `7. its big one (${ch ? `${ch.nodeId} ${ch.state}` : 'none'}, want ${infectId(B.id)})`) }
   for (let bar = 0; bar < 3; bar++) {
     await p.waitForFunction((n: number) => { const ch = (window as any).__ather.combat().champ; return !ch || (ch.state !== 'submerge' && ch.state !== 'rise' && ch.bar >= n) }, { timeout: 90000 }, bar)
     await p.evaluate(() => { const ch = (window as any).__ather.combat().champ; if (ch) { ch.hp = 1; ch.state = 'recover'; ch.t = 30 } })
