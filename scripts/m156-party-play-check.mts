@@ -145,7 +145,11 @@ try {
     const at = await ev(a, '__mp', 'me')
     await n.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, 0), at.x + 3, at.z - 4); await sleep(6000)
     for (const [who, from, to, id] of [['W2 A sees N', n, a, idN], ['W3 N sees A', a, n, idA]] as const) if (only.includes('W')) {
-      await from.bringToFront(); await from.mouse.click(200, 250); await sleep(500)
+      // M446 sweep2: the focus click lands only on the game's canvas (edesk 1206-045856: the blind (200, 250) click on A's page hit
+      // something that left the Ather page, url '/', no __mp, so W3 had no mover)
+      await from.bringToFront()
+      const cv = await from.evaluate(() => { for (const [x, y] of [[200, 250], [640, 400], [640, 300], [900, 300], [400, 500]]) if (document.elementFromPoint(x, y)?.tagName === 'CANVAS') return { x, y }; return null })
+      if (cv) await from.mouse.click(cv.x, cv.y); else console.log(`     (${who}: no bare canvas under the focus points: no click)`); await sleep(500)
       { const drawn = await poll(async () => !!(await figure(to, id)), 30000)   // M446 triage 12-06: on a miss, say where both pages are (12-06 sweep: A's page had no __mp at W3)
         const at = async (p: Page) => `${p.url().replace(/^https?:\/\/[^/]+/, '')} mp ${await p.evaluate(() => !!(window as any).__mp).catch(() => 'gone')} zone ${await ev(p, '__ather', 'zone').catch(() => '?')}`
         ok(drawn, `${who}: drawn as a keeper figure${drawn ? '' : ` (mover ${await at(from)}; viewer ${await at(to)})`}`) }
