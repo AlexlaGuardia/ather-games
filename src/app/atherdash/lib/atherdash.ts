@@ -7,7 +7,7 @@
 // reaches you, or you hit the wall. The skill is READ-AHEAD under swap pressure:
 // spot the gate's element, slide to that lane in time. (Updraft is timing; this is
 // positional anticipation.) Pick-up-die-retry, score = gates threaded.
-// NOT yet: the Dying-chase (Phase 2), speed ramp (Phase 3), sfx/juice (Phase 4).
+// Shipped since: speed ramp, pitfalls + hop, sfx/juice. NOT yet: the Dying-chase.
 //
 // Pure sim + projection (no canvas, no React). The page steps tick()/swap()/start()
 // and uses the exported projection so render and sim agree. Deterministic (mulberry32).
@@ -67,6 +67,36 @@ export const ELEMENTS: Element[] = [
   { id: 'earth', name: 'Earth', base: '#48b56f', light: '#a4e7bb', edge: '#236e3f' },
   { id: 'mana', name: 'Mana', base: '#9b5ad2', light: '#d8b3f2', edge: '#5e3088' },
 ]
+
+// ── hazard look (M463 s2 #2): the Dying's walls + pit lips must never share the Mana
+// door's hue. Walls are neutral void (no hue at all), pit lips take the crash red, so
+// the only purple on the road is an open Mana door. Shared with the test.
+export const WALL_FILL = 'rgba(10,10,14,0.9)'
+export const WALL_EDGE = '#4a4d58' // neutral void edge (was #7a4aa0, read as a Mana door)
+export const PIT_LIP = '#ff5d6c' // crash red (was #b06bff, Mana's hue)
+export function hexRgb(hex: string): [number, number, number] {
+  const h = hex.replace('#', '')
+  const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+/** hue in degrees [0,360) + HSL saturation [0,1] of a #hex colour */
+export function hueSat(hex: string): { hue: number; sat: number } {
+  const [r, g, b] = hexRgb(hex).map((v) => v / 255)
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn
+  const l = (mx + mn) / 2
+  const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1))
+  let hue = 0
+  if (d) {
+    if (mx === r) hue = 60 * (((g - b) / d) % 6)
+    else if (mx === g) hue = 60 * ((b - r) / d + 2)
+    else hue = 60 * ((r - g) / d + 4)
+  }
+  return { hue: (hue + 360) % 360, sat }
+}
+export function hueGap(a: string, b: string): number {
+  const d = Math.abs(hueSat(a).hue - hueSat(b).hue) % 360
+  return Math.min(d, 360 - d)
+}
 
 // ── projection (THE crux — exported so test + render share one truth) ───────────
 // z ∈ [1 (far, at horizon) … 0 (near, at camera)]. p ∈ [0 … 1] eased for perspective.
@@ -178,12 +208,13 @@ export interface TickEvents {
   crash: boolean // hit a wall this frame
   jumpClear: number // pitfalls cleared (hopped) this frame
   fell: boolean // fell into a pitfall this frame
+  crashLane: number // the OPEN lane of the gate you hit (-1 = no wall crash this frame)
 }
 
 // One frame. Lerps x toward target, ages the hop, rushes the world (speed ramps
 // with distance), spawns + resolves gates and pitfalls.
 export function tick(w: World, dt: number): TickEvents {
-  const ev: TickEvents = { pass: 0, crash: false, jumpClear: 0, fell: false }
+  const ev: TickEvents = { pass: 0, crash: false, jumpClear: 0, fell: false, crashLane: -1 }
   const sp = speedAt(w.dist) // current forward speed (climbs base→max over distance)
 
   // ground dashes always rush (the road reads alive on the ready screen too)
@@ -225,6 +256,7 @@ export function tick(w: World, dt: number): TickEvents {
         ev.pass += 1
       } else {
         ev.crash = true
+        ev.crashLane = g.lane
       }
     }
   }

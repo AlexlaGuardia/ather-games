@@ -27,6 +27,9 @@ import {
   ELEMENTS,
   VW,
   VH,
+  WALL_FILL,
+  WALL_EDGE,
+  PIT_LIP,
   type World,
 } from './lib/atherdash'
 import { sfx } from './lib/sfx'
@@ -36,12 +39,11 @@ import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import { screenMaxW, deckMaxW, cabinetMaxW } from '@/lib/arcade/fit'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
+import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 
 const BG = '#04040a'
 const ATHER = '#37e6ff'
 const HOT = '#e8feff'
-const WALL_FILL = 'rgba(16,10,26,0.86)'
-const WALL_EDGE = '#7a4aa0' // the Dying — dim void
 const WALL_H = 74 // wall height in near-pixels (scaled by perspective)
 
 type Phase = 'ready' | 'playing' | 'over'
@@ -49,13 +51,17 @@ type Phase = 'ready' | 'playing' | 'over'
 // transient visual juice — lives in a ref, aged by timestamp (no React re-render)
 interface Ring { x: number; y: number; t0: number; color: string }
 interface Mote { x: number; y: number; vx: number; vy: number; t0: number; color: string }
-interface Fx { rings: Ring[]; motes: Mote[]; shakeT0: number }
+interface Pop { x: number; y: number; t0: number; color: string }
+// door = the gate you hit (its open lane flashes so a crash teaches); pops = '+1' at the spark
+interface Fx { rings: Ring[]; motes: Mote[]; pops: Pop[]; popCount: number; shakeT0: number; door: { lane: number; t0: number } | null }
+const freshFx = (): Fx => ({ rings: [], motes: [], pops: [], popCount: 0, shakeT0: -1, door: null })
+const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 export default function AtherdashPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const worldRef = useRef<World | null>(null)
   const lastLaneRef = useRef<number>(-1)
-  const fxRef = useRef<Fx>({ rings: [], motes: [], shakeT0: -1 })
+  const fxRef = useRef<Fx>(freshFx())
 
   const [phase, setPhase] = useState<Phase>('ready')
   const [score, setScore] = useState(0)
@@ -66,14 +72,21 @@ export default function AtherdashPage() {
   const modeRef = useRef(mode); modeRef.current = mode
   const [dailyBest, setDailyBest] = useState(0)
   const [shared, setShared] = useState(false)
+  const [paused, setPaused] = useState(false) // Esc / P, or the window losing focus mid-run
+  const pausedRef = useRef(false); pausedRef.current = paused
+  const [openDoor, setOpenDoor] = useState(-1) // lane of the gate that took you (-1 = a pit / none)
+  const overAtRef = useRef(0)
+  const [leader, setLeader] = useState<{ number: number; top: LbEntry } | null>(null)
 
   const boot = useCallback(() => {
     // daily mode = one seeded course a day, the same for everyone; endless = random.
     worldRef.current = makeWorld(modeRef.current === 'daily' ? dailySeed() : (Date.now() >>> 0))
     lastLaneRef.current = worldRef.current.lane
-    fxRef.current = { rings: [], motes: [], shakeT0: -1 }
+    fxRef.current = freshFx()
     setScore(0)
     setShared(false)
+    setPaused(false)
+    setOpenDoor(-1)
     setPhase('ready')
   }, [])
 
@@ -83,6 +96,16 @@ export default function AtherdashPage() {
     setDailyBest(loadDailyBest('atherdash'))
     setMuted(sfx.isMuted())
   }, [boot])
+
+  // the ready card shows today's Daily leader (both modes): refetch each time we're back at ready
+  useEffect(() => {
+    if (phase !== 'ready') return
+    let live = true
+    fetchDailyBoard('atherdash').then((b) => {
+      if (live) setLeader(b && b.top.length ? { number: b.number, top: b.top[0] } : null)
+    })
+    return () => { live = false }
+  }, [phase])
 
   const pickMode = (m: 'endless' | 'daily') => {
     if (m === modeRef.current) return
@@ -110,7 +133,10 @@ export default function AtherdashPage() {
       last = ts
       const t = ts / 1000
       const fx = fxRef.current
-      if (w.state === 'playing') {
+      const rm = reducedMotion()
+      if (w.state === 'playing' && pausedRef.current) {
+        // paused: the world holds still (no tick), the frame still draws
+      } else if (w.state === 'playing') {
         const ev = tick(w, dt)
         // lane-swap whoosh — target lane changed since last frame
         if (w.lane !== lastLaneRef.current) {
@@ -125,6 +151,7 @@ export default function AtherdashPage() {
           const col = ELEMENTS[Math.max(0, Math.min(LANES - 1, lane))].light
           const sx = laneNearX(w.x)
           fx.rings.push({ x: sx, y: SPARK_Y, t0: t, color: col })
+          fx.pops.push({ x: sx, y: SPARK_Y - 30, t0: t, color: col }); fx.popCount++
           for (let i = 0; i < 7; i++) {
             const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.7
             const sp = 90 + Math.random() * 120
@@ -137,6 +164,7 @@ export default function AtherdashPage() {
           // cleared the gap: a cyan ring + an upward fan of Ather motes at the spark
           const sx = laneNearX(w.x)
           fx.rings.push({ x: sx, y: SPARK_Y, t0: t, color: '#7df0ff' })
+          fx.pops.push({ x: sx, y: SPARK_Y - 30, t0: t, color: '#aef6ff' }); fx.popCount++
           for (let i = 0; i < 7; i++) {
             const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.4
             const sp = 90 + Math.random() * 120
@@ -146,10 +174,11 @@ export default function AtherdashPage() {
         if (ev.crash || ev.fell) {
           sfx.play(ev.fell ? 'fall' : 'crash')
           window.setTimeout(() => sfx.play('over'), 220)
-          fx.shakeT0 = t
+          if (!rm) fx.shakeT0 = t
+          if (ev.crash) fx.door = { lane: ev.crashLane, t0: t }
           const sx = laneNearX(w.x)
-          const col = ev.fell ? '#9b5ad2' : '#ff5d6c'
-          const moteCol = ev.fell ? '#c79bf2' : '#ff8a96'
+          const col = ev.fell ? PIT_LIP : '#ff5d6c'
+          const moteCol = '#ff8a96'
           fx.rings.push({ x: sx, y: SPARK_Y, t0: t, color: col })
           for (let i = 0; i < 12; i++) {
             const a = Math.random() * Math.PI * 2
@@ -159,12 +188,18 @@ export default function AtherdashPage() {
           if (modeRef.current === 'daily') setDailyBest(saveDailyBest('atherdash', w.score))
           else setBest(saveHiScore(w.score))
           setCause(ev.fell ? 'pit' : 'wall')
+          setOpenDoor(ev.crash ? ev.crashLane : -1)
+          overAtRef.current = performance.now()
           setPhase('over')
         }
       } else {
         tick(w, dt) // keeps the road scrolling on the ready screen
       }
-      render(canvas, w, ts, fx)
+      render(canvas, w, ts, fx, rm)
+      // probes for the prod check (cheap: only when they change)
+      const d = w.dist.toFixed(3)
+      if (canvas.dataset.dist !== d) canvas.dataset.dist = d
+      if (canvas.dataset.pops !== String(fx.popCount)) canvas.dataset.pops = String(fx.popCount)
     }
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)
@@ -180,9 +215,44 @@ export default function AtherdashPage() {
   }, [])
   useStartKey(launch, phase === 'ready') // Enter / Space begins the run from the title screen
 
+  // over screen: Enter / Space = dash again (not a held hop key, not while typing a name)
+  useEffect(() => {
+    if (phase !== 'over') return
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ' && e.code !== 'Space') return
+      if (e.repeat || performance.now() - overAtRef.current < 350) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return
+      e.preventDefault()
+      boot()
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [phase, boot])
+
+  // pause: Esc / P toggles mid-run; losing focus (blur / hidden tab) pauses on its own
+  useEffect(() => {
+    if (phase !== 'playing') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' && e.key !== 'p' && e.key !== 'P') return
+      e.preventDefault()
+      setPaused((v) => !v)
+    }
+    const hold = () => setPaused(true)
+    const onVis = () => { if (document.visibilityState === 'hidden') hold() }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('blur', hold)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('blur', hold)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [phase])
+
   const doJump = useCallback(() => {
     const w = worldRef.current
-    if (!w || w.state !== 'playing' || w.air > 0) return
+    if (!w || w.state !== 'playing' || w.air > 0 || pausedRef.current) return
     jump(w)
     sfx.play('jump')
   }, [])
@@ -199,7 +269,7 @@ export default function AtherdashPage() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const w = worldRef.current
-      if (!w || w.state !== 'playing') return
+      if (!w || w.state !== 'playing' || pausedRef.current) return
       const left = e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A'
       const right = e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D'
       const up = e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' '
@@ -217,7 +287,7 @@ export default function AtherdashPage() {
   // first press is a move, never a launch.
   const deckPress = useCallback((id: string) => {
     const w = worldRef.current
-    if (!w || w.state !== 'playing') return
+    if (!w || w.state !== 'playing' || pausedRef.current) return
     if (id === 'jump') doJump()
     else swap(w, id === 'left' ? -1 : +1)
   }, [doJump])
@@ -240,12 +310,25 @@ export default function AtherdashPage() {
         <canvas
           ref={canvasRef}
           className="w-full h-full block touch-none rounded-md"
+          data-door-mana={ELEMENTS[3].light}
+          data-wall-edge={WALL_EDGE}
+          data-pit-lip={PIT_LIP}
         />
         <div className="pointer-events-none absolute inset-0 rounded-md atherdash-crt" />
 
         {phase === 'playing' && (
           <div className="pointer-events-none absolute top-5 inset-x-0 text-center gx-value font-mono text-[#e8feff] text-4xl" style={{ textShadow: '0 0 14px #37e6ff90' }}>
             {score}
+          </div>
+        )}
+
+        {phase === 'playing' && paused && (
+          <div data-pause className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-md bg-[#04040a]/72 text-center">
+            <div className="gx-title text-[#37e6ff] text-lg tracking-[0.3em] uppercase" style={{ textShadow: '0 0 14px #37e6ff' }}>paused</div>
+            <button data-pause-resume autoFocus onClick={() => setPaused(false)} className="gx-label text-[11px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-5 py-2 rounded-[2px]" style={{ boxShadow: '0 0 18px #37e6ff80' }}>
+              resume
+            </button>
+            <span className="text-[9px] font-mono tracking-[0.18em] uppercase text-[#37e6ff]/50">Esc · P</span>
           </div>
         )}
 
@@ -280,6 +363,14 @@ export default function AtherdashPage() {
             {mode === 'daily' && (
               <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider -mt-1">same course for everyone today</div>
             )}
+            <div className="flex flex-col items-center gap-0.5 text-[10px] font-mono tracking-wider">
+              <span data-ready-best className="text-[#e8feff]/80">best {mode === 'daily' ? dailyBest : best}</span>
+              {leader && (
+                <span data-ready-leader className="text-[#7fd8e6]/60">
+                  daily board · #{leader.number} · 1. <span className="text-[#37e6ff]">{leader.top.name}</span> {leader.top.score}
+                </span>
+              )}
+            </div>
             <div className="mt-1">
               <StartButton accent={ATHER} onStart={launch} hint="or press Enter · then hop" />
             </div>
@@ -287,9 +378,15 @@ export default function AtherdashPage() {
         )}
 
         {phase === 'over' && (
-          <div className="absolute inset-0 overflow-y-auto bg-[#04040a]/78 rounded-md">
+          <div className="absolute inset-0 overflow-y-auto bg-[#04040a]/78 rounded-md atherdash-over">
            <div className="min-h-full flex flex-col items-center justify-center gap-2.5 text-center px-6 py-4">
             <div className="gx-title text-[#c86bff] text-lg tracking-[0.3em] uppercase" style={{ textShadow: '0 0 14px #c86bff' }}>{cause === 'pit' ? 'the gap takes you' : 'the wall takes you'}</div>
+            {cause === 'wall' && openDoor >= 0 && (
+              <div data-open-door={ELEMENTS[openDoor].name} className="inline-flex items-center gap-1.5 gx-label text-[11px] -mt-1" style={{ color: ELEMENTS[openDoor].light }}>
+                <span className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: ELEMENTS[openDoor].base, boxShadow: `0 0 8px ${ELEMENTS[openDoor].base}` }} />
+                {ELEMENTS[openDoor].name}
+              </div>
+            )}
             <div className="gx-value font-mono text-[#e8feff] text-4xl leading-none" style={{ textShadow: '0 0 12px #37e6ff80' }}>{score}</div>
             <div className="text-[10px] font-mono text-[#7fd8e6]/55 tracking-wider">
               {mode === 'daily'
@@ -334,6 +431,17 @@ export default function AtherdashPage() {
           animation: atherdash-flicker 4.5s infinite steps(60);
           mix-blend-mode: multiply;
         }
+        .atherdash-over {
+          animation: atherdash-over-in 0.25s ease-out 0.45s both; /* hold so the open door's flash reads first */
+        }
+        @keyframes atherdash-over-in {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .atherdash-over { animation: none; }
+          .atherdash-crt { animation: none; }
+        }
         @keyframes atherdash-flicker {
           0%, 97%, 100% { opacity: 1; }
           98% { opacity: 0.93; }
@@ -345,7 +453,7 @@ export default function AtherdashPage() {
 }
 
 // ── rendering ───────────────────────────────────────────────────────────────────
-function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx) {
+function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boolean) {
   const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
   if (canvas.width !== VW * dpr || canvas.height !== VH * dpr) {
     canvas.width = VW * dpr
@@ -451,10 +559,10 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx) {
     ctx.closePath(); ctx.fill()
     // glowing danger lips (near + far edge)
     ctx.globalAlpha = (0.5 + 0.45 * nearP) * fade
-    ctx.strokeStyle = '#b06bff'
+    ctx.strokeStyle = PIT_LIP
     ctx.lineWidth = 1 + 2.4 * nearP
     ctx.shadowBlur = 12 * nearP
-    ctx.shadowColor = '#9b5ad2'
+    ctx.shadowColor = PIT_LIP
     seg(ctx, lF, yF, rF, yF)
     seg(ctx, lN, yN, rN, yN)
     ctx.shadowBlur = 0
@@ -473,15 +581,35 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx) {
       const lx = screenX(i - 0.5, g.z)
       const rx = screenX(i + 0.5, g.z)
       if (i === g.lane) {
-        // open portal in the matching lane
+        // open portal in the matching lane: a lit doorway with a slow glow pulse (the only
+        // coloured thing on a gate; walls are neutral void). The door you crashed through flashes.
         const el = ELEMENTS[i]
-        ctx.globalAlpha = (0.12 + 0.18 * p) * fade
+        const hit = g.resolved && !g.passed && fx.door !== null
+        const pulse = rm ? 0.5 : 0.5 + 0.5 * Math.sin(t * 5 + g.z * 9)
+        let flash = 0
+        if (hit) {
+          const age = t - fx.door!.t0
+          flash = rm ? 1 : age < 1.2 ? 0.5 + 0.5 * Math.abs(Math.cos(age * 12)) : 1
+        }
+        ctx.globalAlpha = Math.min(1, (0.2 + 0.26 * p + 0.1 * pulse * p + 0.4 * flash)) * fade
         ctx.fillStyle = el.base
         ctx.fillRect(lx, cy - barH, rx - lx, barH)
-        ctx.globalAlpha = (0.55 + 0.45 * p) * fade
+        // inner light: a brighter core so the door reads as an opening, not a panel
+        ctx.globalAlpha = (0.1 + 0.16 * p * pulse + 0.35 * flash) * fade
+        ctx.fillStyle = el.light
+        ctx.fillRect(lx + (rx - lx) * 0.22, cy - barH * 0.86, (rx - lx) * 0.56, barH * 0.86)
+        if (hit) {
+          ctx.globalAlpha = flash
+          ctx.strokeStyle = HOT
+          ctx.lineWidth = 2 + 2 * p
+          ctx.shadowBlur = 20
+          ctx.shadowColor = el.light
+          ctx.strokeRect(lx - 2, cy - barH - 2, rx - lx + 4, barH + 4)
+        }
+        ctx.globalAlpha = (0.6 + 0.4 * p) * fade
         ctx.strokeStyle = el.light
         ctx.lineWidth = 1 + 2.4 * p
-        ctx.shadowBlur = 14 * p
+        ctx.shadowBlur = (14 + 8 * pulse) * p
         ctx.shadowColor = el.base
         // posts + lintel (a doorway)
         seg(ctx, lx + 1, cy, lx + 1, cy - barH)
@@ -489,7 +617,7 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx) {
         seg(ctx, lx + 1, cy - barH, rx - 1, cy - barH)
         ctx.shadowBlur = 0
       } else {
-        // wall — the Dying. dark panel, dim void edge.
+        // wall — the Dying. dark panel, neutral void edge (no hue: never mistaken for a door)
         ctx.globalAlpha = 0.86 * fade
         ctx.fillStyle = WALL_FILL
         ctx.fillRect(lx, cy - barH, rx - lx, barH)
@@ -523,6 +651,23 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx) {
   }
   ctx.globalAlpha = 1
   ctx.shadowBlur = 0
+  // score pops: a small '+1' at the spark, rising + fading (reduced motion: no rise)
+  for (let i = fx.pops.length - 1; i >= 0; i--) {
+    const pp = fx.pops[i]
+    const age = t - pp.t0
+    if (age > 0.6) { fx.pops.splice(i, 1); continue }
+    const k = age / 0.6
+    ctx.globalAlpha = 1 - k * k
+    ctx.fillStyle = pp.color
+    ctx.shadowBlur = 8
+    ctx.shadowColor = pp.color
+    ctx.font = 'bold 15px ui-monospace, monospace'
+    ctx.textAlign = 'center'
+    ctx.fillText('+1', pp.x, pp.y - (rm ? 0 : 26 * k))
+  }
+  ctx.globalAlpha = 1
+  ctx.shadowBlur = 0
+
   // motes (gravity-less drift, fade over ~0.55s)
   for (let i = fx.motes.length - 1; i >= 0; i--) {
     const m = fx.motes[i]

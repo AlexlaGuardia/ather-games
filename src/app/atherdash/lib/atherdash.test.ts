@@ -25,6 +25,10 @@ import {
   GATE_HIT_Z,
   LEAD_DIST,
   ELEMENTS,
+  WALL_EDGE,
+  PIT_LIP,
+  hueSat,
+  hueGap,
 } from './atherdash'
 
 let pass = 0
@@ -136,6 +140,30 @@ const stepN = (w: ReturnType<typeof makeWorld>, n: number, dt = 1 / 60) => { for
   ok('wrong lane → crash', crashed && g2.resolved && !g2.passed)
   ok('crash → game over', w2.state === 'over')
   ok('no score from a crashed gate', w2.score === 0)
+}
+
+// ── M463 s2: crash names the open door; hazards never share the Mana door's hue ──
+{
+  const w = makeWorld(7); start(w)
+  while (w.gates.length === 0) tick(w, 1 / 60)
+  const g = w.gates[0]
+  const wrong = (g.lane + 2) % LANES
+  w.x = wrong; w.lane = wrong
+  let lane = -2
+  for (let i = 0; i < 600 && w.state === 'playing'; i++) { const e = tick(w, 1 / 60); if (e.crash) lane = e.crashLane }
+  ok('crash reports the open door lane', lane === g.lane)
+  const w2 = makeWorld(7); start(w2)
+  let quiet = true
+  for (let i = 0; i < 30; i++) if (tick(w2, 1 / 60).crashLane !== -1) quiet = false
+  ok('no crash → crashLane -1', quiet)
+
+  const mana = ELEMENTS.find((e) => e.id === 'mana')!
+  ok('wall edge is neutral (no hue)', hueSat(WALL_EDGE).sat < 0.15)
+  for (const c of [mana.base, mana.light]) {
+    ok(`pit lip hue sits far from Mana ${c}`, hueGap(PIT_LIP, c) >= 60)
+  }
+  ok('hueGap sanity: same colour = 0', hueGap('#9b5ad2', '#9b5ad2') === 0)
+  ok('hueSat sanity: grey has no saturation', hueSat('#808080').sat === 0)
 }
 
 // 8. a gate resolves exactly once; swap blocked after game over
