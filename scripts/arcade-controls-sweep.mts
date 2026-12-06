@@ -15,8 +15,11 @@ import puppeteer from 'puppeteer-core'
 import { genTemplate, dailySeed } from '../src/app/rekindle/lib/generate.ts'
 import { scramble, rotMask } from '../src/app/rekindle/lib/puzzle.ts'
 
-const base = process.argv[2] ?? 'https://ather.games'
-const only = process.argv[3] ? process.argv[3].split(',') : null
+// --no-daily (hub 12-06): never pick Daily (no rows on the public boards); the end-card leg runs an endless run instead
+const noDaily = process.argv.includes('--no-daily')
+const argv = process.argv.filter(a => a !== '--no-daily')
+const base = argv[2] ?? 'https://ather.games'
+const only = argv[3] ? argv[3].split(',') : null
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 type R = 'PASS' | 'FAIL' | 'N-A' | 'n/r'
 type Leg = 'mouse' | 'keys' | 'esc' | 'p' | 'blur' | 'enter' | 'daily'
@@ -85,7 +88,7 @@ const GAMES: Game[] = [
       const lab1 = await mananaLabels(p)
       return [lab0 !== lab1 ? 'PASS' : 'FAIL', 'drag-swap changes the board']
     },
-    toEnd: async (p) => { for (let i = 0; i < 80 && !(await txt(p, /OUT OF MOVES/i)); i++) { const m = await mananaPick(p); if (!m) { await sleep(800); continue } await p.mouse.move(m.a[0], m.a[1]); await p.mouse.down(); await p.mouse.move(m.b[0], m.b[1], { steps: 4 }); await p.mouse.up(); await sleep(1300) } },
+    toEnd: async (p) => { for (let i = 0; i < 160 && !(await txt(p, /OUT OF MOVES/i)); i++) { const m = await mananaPick(p); if (!m) { await sleep(800); continue } await p.mouse.move(m.a[0], m.a[1]); await p.mouse.down(); await p.mouse.move(m.b[0], m.b[1], { steps: 4 }); await p.mouse.up(); await sleep(1300) } },
   },
   {
     id: 'rekindle', endRe: /Rekindled/i, realtime: false,
@@ -288,9 +291,10 @@ for (const g of GAMES) {
   try {
     // 1) DAILY: idle (or solve) to the end card -> POST, then Enter leaves the end card
     await load()
-    const picked = await (g.pickDaily ?? defaultDaily)(p); await sleep(400)
-    if (!picked) { note('daily', 'n/r', 'no daily mode button'); }
-    if (!g.pickDaily) await defaultStart(p)
+    const picked = noDaily ? false : await (g.pickDaily ?? defaultDaily)(p); await sleep(400)
+    if (noDaily) { note('daily', 'N-A', 'skipped (--no-daily)'); await (g.start ?? defaultStart)(p) }
+    else if (!picked) { note('daily', 'n/r', 'no daily mode button'); }
+    if (!noDaily && !g.pickDaily) await defaultStart(p)
     const t0 = Date.now()
     if (g.toEnd) await g.toEnd(p, ctx)
     else { const cap = (g.endCap ?? 90) * 2; for (let i = 0; i < cap && !(await txt(p, g.endRe)); i++) await sleep(500) }
