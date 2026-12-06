@@ -46,6 +46,8 @@ None found. No assert failed for any reason other than the blocked daily POST.
   (`jin-check`, score 16). Tonight it was caught by the preload (BLOCKED, no LEAK). Fix 50755efd: under `--no-daily`
   the sweep imports `scripts/lib/no-arcade-post.mts` itself, so the flag is a guarantee, not a mode choice.
   Not check rot: a leak in the flag, found by the preload.
+  Proof (edesk, bare `arcade-controls-sweep.mts --no-daily https://ather.games rekindle`, no wrapper): `[no-arcade-post] armed`,
+  `BLOCKED ... rekindle score 16`, no LEAK, `RESULT GREEN (1 cabinets)`.
 - No check rot: no assert or locator went stale tonight.
 
 ## New tools (e6640dbd)
