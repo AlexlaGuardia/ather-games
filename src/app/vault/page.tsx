@@ -58,6 +58,7 @@ import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyS
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import ArcadeControls from '../_components/ArcadeControls'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
+import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 
 // ── the greying palette ───────────────────────────────────────────────────────────
 const BG_TOP = '#070a12' // night over the failing land
@@ -120,6 +121,15 @@ export default function VaultPage() {
   const activeSeedRef = useRef<number | null>(null) // fixed seed for a level (null = random/daily)
   const activeAuthoredRef = useRef<AuthoredLevel | null>(null) // hand-authored layout for the current run (null = procedural)
   const authoredStoreRef = useRef<Record<string, AuthoredLevel>>({}) // published authored levels, keyed by authoredKey(a,i)
+  // M470: the page opens on a TITLE card (the shared cabinet ready screen), not the stage list
+  const [title, setTitle] = useState(true)
+  const titleRef = useRef(title); titleRef.current = title
+  const [leader, setLeader] = useState<{ number: number; top: LbEntry } | null>(null)
+  const [paused, setPaused] = useState(false) // Esc / P, or the window losing focus mid-run
+  const pausedRef = useRef(false); pausedRef.current = paused
+  const jumpsRef = useRef(0) // vaults this run (data-jumps on the screen: the prod check reads it)
+  const chromeRef = useRef<HTMLDivElement>(null)
+  const overAtRef = useRef(0) // when the result card came up (Enter guard)
 
   useNoScroll()
 
@@ -140,6 +150,7 @@ export default function VaultPage() {
     voMileRef.current = 0; vo.reset() // fresh run: re-arm the commentator
     setScore(0); setDist(0); setMotes(0); setNewBest(false); setShared(false)
     setHearts(MAX_HEARTS); setFuel(MAX_FUEL)
+    jumpsRef.current = 0; setPaused(false)
     setPhase('ready')
   }, [])
 
@@ -187,6 +198,8 @@ export default function VaultPage() {
     setStoryView('trail'); setTrailView('areas')
     boot(ENDLESS_LEDGES_CFG)
   }
+  // title chips only choose; START (begin) boots the chosen mode
+  const pickTitleMode = (m: Mode) => { modeRef.current = m; setMode(m) }
   const onShare = async () => {
     if (await copyShare(dailyShare('Vault', score))) {
       setShared(true)
@@ -210,7 +223,7 @@ export default function VaultPage() {
   // Acts only mid-run now — START owns launching, so the first press no longer starts the game.
   const doPress = useCallback(() => {
     const w = worldRef.current
-    if (!w || w.state !== 'playing') return
+    if (!w || w.state !== 'playing' || pausedRef.current) return
     pressJump(w)
   }, [])
   const doRelease = useCallback(() => {
@@ -255,10 +268,10 @@ export default function VaultPage() {
       if (shake.current > 0) shake.current = Math.max(0, shake.current - dt)
       stepParticles(dt)
 
-      if (w.state === 'playing') {
+      if (w.state === 'playing' && !pausedRef.current) {
         tick(w, dt)
         for (const ev of w.events) {
-          if (ev.type === 'jump') { if (ev.air) { sfx.play('djump'); burstAirJump(w) } else sfx.play('jump') }
+          if (ev.type === 'jump') { jumpsRef.current++; chromeRef.current?.setAttribute('data-jumps', String(jumpsRef.current)); if (ev.air) { sfx.play('djump'); burstAirJump(w) } else sfx.play('jump') }
           else if (ev.type === 'land') sfx.play('land')
           else if (ev.type === 'collect') { sfx.play('collect'); burstCollect(w); setFuel(w.fuel) }
           else if (ev.type === 'stomp') { sfx.play('stomp'); burstStomp(w); comboFx.current = 0.6; vo.play('stomp') }
@@ -269,6 +282,7 @@ export default function VaultPage() {
             const b = saveBest(w.score); const isBest = w.score > 0 && w.score >= b
             setBest(b); setNewBest(isBest)
             if (modeRef.current === 'daily') setDailyBest(saveDailyBest('vault', w.score))
+            overAtRef.current = performance.now()
             setPhase('dead')
             vo.play(isBest ? 'best' : 'over')
           }
@@ -281,6 +295,7 @@ export default function VaultPage() {
             prog[a] = Math.max(prog[a] ?? 0, Math.min(LEVELS_PER_AREA, i + 1))
             saveProgress(prog); setProgress(prog)
             vo.play('best') // the warm "well carried" beat
+            overAtRef.current = performance.now()
             setPhase('won')
           }
         }
@@ -335,7 +350,103 @@ export default function VaultPage() {
 
   // Enter / Space launch the run — but only on an actual level's ready screen, never while the Story
   // trail menu is up (there the world sits 'ready' behind the menu and a keypress must not launch).
-  useStartKey(start, phase === 'ready' && !isStoryTrail)
+  useStartKey(start, phase === 'ready' && !isStoryTrail && !title)
+
+  // title START: story -> the trail of areas; endless / daily -> boot that crossing and launch it at once
+  const begin = useCallback(() => {
+    sfx.ensure()
+    setTitle(false); titleRef.current = false
+    if (modeRef.current === 'story') { setStoryView('trail'); setTrailView('areas'); setPhase('ready'); return }
+    boot(modeRef.current === 'endless' ? ENDLESS_LEDGES_CFG : ENDLESS_CFG)
+    start()
+  }, [boot, start])
+  useStartKey(begin, title)
+
+  // the title shows today's Daily leader: fetched once the title is up
+  useEffect(() => {
+    if (!title) return
+    let live = true
+    fetchDailyBoard('vault').then((b) => { if (live) setLeader(b && b.top.length ? { number: b.number, top: b.top[0] } : null) })
+    return () => { live = false }
+  }, [title])
+
+  // pause: Esc / P toggles mid-run; losing focus (blur / hidden tab) pauses on its own
+  useEffect(() => {
+    if (phase !== 'playing') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' && e.key !== 'p' && e.key !== 'P') return
+      e.preventDefault()
+      setPaused((v) => !v)
+    }
+    const hold = () => setPaused(true)
+    const onVis = () => { if (document.visibilityState === 'hidden') hold() }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('blur', hold)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('blur', hold)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [phase])
+  useEffect(() => { if (paused) { downKeys.current.clear(); doRelease() } }, [paused, doRelease]) // a held vault doesn't float on through the pause
+
+  // Enter / Space on the result cards: dead -> carry the same crossing again; won -> the card's main button
+  const afterWon = useCallback(() => {
+    const a = runAreaRef.current, i = runLevelRef.current
+    if (i + 1 < LEVELS_PER_AREA) playLevel(a, i + 1)
+    else if (a + 1 < AREAS.length) playLevel(a + 1, 0)
+    else carryOnEndless()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    if (phase !== 'dead' && phase !== 'won') return
+    const h = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'BUTTON')) return // a board name / a focused button handles itself
+      if (e.repeat || !(e.key === 'Enter' || e.key === ' ' || e.code === 'Space')) return
+      if (performance.now() - overAtRef.current < 350) return // the vault still held as the run ended
+      e.preventDefault()
+      if (phase === 'dead') restart(); else afterWon()
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [phase, restart, afterWon])
+
+  if (title) {
+    return (
+      <ArcadeCabinet gameId="vault" wall={1} maxWidth={cabinetMaxW(VW, VH)}>
+        <div className="w-full flex items-center justify-end mb-3" style={{ maxWidth: screenMaxW(VW, VH) }}>
+          <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'son' : 'snd'}</button>
+        </div>
+        <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(VW, VH), aspectRatio: `${VW} / ${VH}`, minHeight: 300, ['--gx-accent' as string]: ACCENT } as React.CSSProperties}>
+          <div data-vault-title className="absolute inset-0 isolate overflow-hidden flex flex-col items-center justify-center gap-2.5 rounded-md text-center px-6">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/vault/card.webp" alt="" aria-hidden="true" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-[0.6]" />
+            <div className="absolute inset-0 -z-10 bg-[#070a12]/62" />
+            <div className="gx-title text-2xl tracking-[0.3em] uppercase" style={{ color: ACCENT, textShadow: `0 0 18px ${ACCENT}` }}>Vault</div>
+            <p className="gx-label text-[10px] tracking-wider text-[#9fd6e0]/80">carry the light · leap the tears</p>
+            <div className="gx-label flex items-center gap-1.5 mt-0.5 text-[10px]">
+              {(['story', 'endless', 'daily'] as const).map((m) => (
+                <button key={m} onClick={() => pickTitleMode(m)}
+                  className={`px-3 py-1.5 rounded-sm border transition-colors ${mode === m ? 'text-[#070a12] bg-[#7fe9ff] border-[#7fe9ff]' : 'text-[#7fe9ff]/55 border-[#7fe9ff]/25 hover:text-[#7fe9ff]'}`}>
+                  {m === 'daily' ? `daily #${dailyNumber()}` : m}
+                </button>
+              ))}
+            </div>
+            {mode === 'daily' && <div className="text-[9px] font-mono text-[#7fd8e6]/55 tracking-wider -mt-1">same crossing for everyone today</div>}
+            <div className="mt-1"><StartButton accent={ACCENT} onStart={begin} /></div>
+            <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/60 tracking-wider flex flex-col items-center gap-0.5">
+              <span data-title-best>best <span className="text-[#e8feff] tabular-nums">{mode === 'daily' ? dailyBest : best}</span></span>
+              {leader && (
+                <span data-title-leader>daily board · #{leader.number} · 1. <span style={{ color: ACCENT }}>{leader.top.name}</span> {leader.top.score}</span>
+              )}
+            </div>
+          </div>
+        </div>
+      </ArcadeCabinet>
+    )
+  }
 
   return (
     <ArcadeCabinet gameId="vault" wall={1} maxWidth={cabinetMaxW(VW, VH)}>
@@ -436,7 +547,7 @@ export default function VaultPage() {
           ))}
         </span>
         <span className="gx-label text-[10px] ml-1" style={{ color: ACCENT }}>crossing</span>
-        <span className="gx-label text-[10px] text-[#e8feff] tabular-nums">{score}</span>
+        <span data-score className="gx-label text-[10px] text-[#e8feff] tabular-nums">{score}</span>
         {/* fuel gauge — how lit the carried light is */}
         <span className="ml-auto flex items-center gap-1.5">
           <span className="relative h-[6px] w-[46px] overflow-hidden rounded-full border border-white/10 bg-black/40" aria-label="light fuel">
@@ -447,11 +558,20 @@ export default function VaultPage() {
         </span>
       </div>
 
-      <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(VW, VH), aspectRatio: `${VW} / ${VH}`, ['--gx-accent' as string]: ACCENT } as React.CSSProperties}>
+      <div ref={chromeRef} data-jumps="0" onPointerDown={(e) => { if (e.button === 0) doPress() }} onPointerUp={doRelease} onPointerLeave={doRelease}
+        className="gx-chrome relative w-full touch-none" style={{ maxWidth: screenMaxW(VW, VH), aspectRatio: `${VW} / ${VH}`, ['--gx-accent' as string]: ACCENT } as React.CSSProperties}>
         <canvas
           ref={canvasRef}
           className="w-full h-full block rounded-md select-none pointer-events-none"
         />
+
+        {phase === 'playing' && paused && (
+          <div data-pause onPointerDown={(e) => e.stopPropagation()} className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-md bg-[#070a12]/72 text-center">
+            <div className="gx-title text-lg tracking-[0.3em] uppercase" style={{ color: ACCENT, textShadow: `0 0 14px ${ACCENT}` }}>paused</div>
+            <button data-pause-resume onClick={() => setPaused(false)} className="gx-label text-[11px] text-[#070a12] hover:brightness-110 px-5 py-2 rounded-[2px]" style={{ background: ACCENT, boxShadow: `0 0 18px ${ACCENT}80` }}>resume</button>
+            <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider">Esc · P</div>
+          </div>
+        )}
 
         {phase === 'ready' && (
           <div className="pointer-events-none absolute inset-0 isolate overflow-hidden flex flex-col items-center justify-center gap-3 rounded-md text-center px-6">
