@@ -308,7 +308,10 @@ try {
   const nyxOff = await p.evaluate(() => !!(window as any).__towns?.nyxClear)
   const STAND_IN_MARKS = ['front:courserlot:rune-hold', 'front:courseryard:unnamed-village-24']
   const keys1 = marks1.split(',').filter(Boolean)
-  ok(nyxOff ? keys1.every(k => STAND_IN_MARKS.includes(k)) && !keys1.some(k => /gale-haven/.test(k)) : /front:gunshop:gale-haven/.test(marks1), `Gale Haven uncovered on the map (${nyxOff ? 'Nyx buildings off: only the stand-ins\' marks, none in Gale Haven' : 'its shops marked'}: ${marks1 || '(none)'})`)
+  // ★ M448 s4: s3 (Alex 12-06 morning: ALL working shops back as stand-ins) brought every gun shop back, Gale Haven's incl., so its
+  // shop is marked again with the clear on as off (STAND_IN_MARKS is the s2 record; unread)
+  void STAND_IN_MARKS
+  ok(/front:gunshop:gale-haven/.test(marks1), `Gale Haven uncovered on the map (its shops marked${nyxOff ? ': stand-ins since M448 s3' : ''}: ${marks1 || '(none)'})`)
   await sleep(1200); await shot('j-map-gale-haven.png')
   const s4 = await S()
   ok(s4?.act === 4 && s4.galeHaven, `spine = act 4 (${JSON.stringify({ act: s4?.act, drove: s4?.drove, galeHaven: s4?.galeHaven })})`)
