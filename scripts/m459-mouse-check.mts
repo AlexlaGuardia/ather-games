@@ -49,7 +49,7 @@ try {
   let c = await clickCanvas()
   ok(c.length === 1 && c[0].n === 0, `L0 a fresh keeper's click asks for a plain lock (raw opt-in): ${JSON.stringify(c)}`)
   const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('open.settings.v1') ?? '{}')) as Promise<Record<string, unknown>>
-  const rawShown = () => p.evaluate(() => { const k = document.querySelector('[data-setting="rawMouse"] > span:last-child') as HTMLElement | null; return k ? getComputedStyle(k).backgroundColor : null })   // orange = on
+  const rawShown = () => p.evaluate(() => { const k = document.querySelector('[data-setting="rawMouse"] > span:last-child') as HTMLElement | null; return k ? k.style.background : null })   // the knob's own style (computed style can sit mid-transition headless); orange = on
   const openControls = async () => {
     await p.evaluate(() => { if (document.pointerLockElement) document.exitPointerLock() }); await sleep(300)
     await p.keyboard.press('KeyO'); await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="options"]')), 8000)
@@ -59,10 +59,10 @@ try {
   ok(await openControls(), 'O1 Options > Controls opens with the mouse rows')
   const rows = await p.evaluate(() => ['mouseSens', 'mouseSensX', 'mouseSensY', 'adsMouseSens', 'rawMouse'].filter(id => document.querySelector(`[data-setting="${id}"]`)))
   ok(rows.length === 5, `O1 all five controls present: ${rows.join(',')}`)
-  console.log(`  raw toggle reads (fresh): ${await rawShown()}`)
+  const off0 = await rawShown(); ok(!!off0 && !/200, 100, 42|c8642a/i.test(off0), `O1 the Raw toggle reads OFF on a fresh keeper: ${off0}`)
   await p.click('[data-setting="rawMouse"]'); await sleep(300)
   let s = await st(); ok(s.rawMouse === true && s.mig === 1, `R1 Raw ON stored: ${s.rawMouse} mig ${s.mig}`)
-  console.log(`  raw toggle reads (on): ${await rawShown()}`)
+  const on1 = await rawShown(); ok(!!on1 && /200, 100, 42|c8642a/i.test(on1), `R1 the Raw toggle reads ON: ${on1}`)
   await load()
   c = await clickCanvas()
   ok(c.length >= 1 && c[0].raw === true, `R1 after a reload the chosen ON asks with unadjustedMovement: ${JSON.stringify(c)}`)
