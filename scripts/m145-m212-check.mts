@@ -151,8 +151,9 @@ try {
     if (await p.evaluate(() => !!document.querySelector('[data-panel="options"]'))) { await p.keyboard.press('Escape'); await sleep(800) }
     ok(!(await arrow(k)).el && (await arrowsSave(k)) === null, `${T}: no arrow after Beat 1 (nothing handed)`)
     // the '!' has moved to the tour's first stop
-    const j2 = await k.journal(); b = await bang(k)
-    ok(b?.on && d2(b, j2.fs.where) < 0.5 && d2(b, g) > 1, `${T}: step done -> the '!' moved to the tour's first stop (${TOUR[0]}: ${b?.x?.toFixed(1)},${b?.z?.toFixed(1)})`)
+    const j2 = await k.journal(); await poll(async () => { b = await bang(k); return b?.on && d2(b, j2.fs.where) < 0.5 }, 10000)   // M446 s4: read once the director moves on (the arrow leg used to give it time)
+    const tb = await p.evaluate(() => (window as any).__tutBeat?.() ?? null)
+    ok(b?.on && d2(b, j2.fs.where) < 0.5 && d2(b, g) > 1, `${T}: step done -> the '!' moved to the tour's first stop (${TOUR[0]}: ${b?.x?.toFixed(1)},${b?.z?.toFixed(1)}; director ${JSON.stringify(tb)})`)
     const f0 = await k.at(TOUR[0]); if (f0) { await face(k, f0); await p.screenshot({ path: `${out}/${T}-c-bang-${TOUR[0]}.png` }) }
     await p.keyboard.press('Escape'); await sleep(500)
     // the next stop: the '!' moves again
@@ -163,15 +164,16 @@ try {
     await p.evaluate(() => { const t = JSON.parse(localStorage.getItem('open.tutorial.v1') ?? 'null'); if (t && t.dial !== 'done') { t.dial = 'done'; localStorage.setItem('open.tutorial.v1', JSON.stringify(t)); window.dispatchEvent(new Event('ather-tutorial')) } })
     const j3 = await k.journal(); ok(await poll(async () => d2(await bang(k), j3.fs.where) < 0.5, 6000), `${T}: the '!' moved on to ${TOUR[1]}`)
     // ── A2: the fold, then Greg's grimoire beat ──
-    await p.evaluate(() => { const k = Object.keys(localStorage).find(x => x.endsWith('open.tutorial.v1'))!; const o = JSON.parse(localStorage.getItem(k)!); Object.assign(o, { greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], b2: 'accepted', m70: 'thanked', fs: 'done' }); localStorage.setItem(k, JSON.stringify(o)) })
+    await p.evaluate(() => { const k = Object.keys(localStorage).find(x => x.endsWith('open.tutorial.v1'))!; const o = JSON.parse(localStorage.getItem(k)!); Object.assign(o, { greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], b2: 'accepted', m70: 'thanked', fs: 'done' }); localStorage.setItem(k, JSON.stringify(o)); window.dispatchEvent(new Event('ather-tutorial')) })
     await k.A('resetGarden'); await sleep(300); await k.A('grant', 130); await sleep(500)
     await k.A('open', 'greg'); await poll(async () => (await k.opts()).includes(FOLD_TEXT.ask), 10000)
     const heardG: string[] = []
+    const foldAt = { line: await k.line(), opts: await k.opts(), tut: await k.tut() }   // M446 s4 diag: what Greg offers at the fold
     if ((await k.opts()).includes(FOLD_TEXT.ask)) { await pick(k, FOLD_TEXT.ask); await poll(async () => (await k.line()) === FOLD_TEXT.done, 8000)
       for (let i = 0; i < 6 && !heardG.includes(L('greg.grimoire.4')); i++) { if (!(await k.opts()).includes(ANSWERS.more)) break; await pick(k, ANSWERS.more); await poll(async () => !!(await k.line()), 4000); heardG.push(await k.line()) } }
     await p.keyboard.press('Escape'); await sleep(800)
     t = await k.tut()
-    ok(t.folded && t.gifts.includes('grimoire') && [1, 2, 3, 4].every(i => heardG.includes(L(`greg.grimoire.${i}`))), `${T}: the fold, then greg.grimoire.1-4: the grimoire handed (${heardG.length} lines)`)
+    ok(t.folded && t.gifts.includes('grimoire') && [1, 2, 3, 4].every(i => heardG.includes(L(`greg.grimoire.${i}`))), `${T}: the fold, then greg.grimoire.1-4: the grimoire handed (${heardG.length} lines)${heardG.length ? '' : ' fold talk: ' + JSON.stringify({ line: foldAt.line.slice(0, 60), opts: foldAt.opts, folded: foldAt.tut?.folded, fs: foldAt.tut?.fs, live: foldAt.tut?.live })}`)
     // the talk helper ends on an Escape; a talk that had already closed itself turns that Escape into the Options menu (which, rightly, hides the arrow too)
     const optsUp = await p.evaluate(() => !!document.querySelector('[data-panel="options"]'))
     if (optsUp) { await p.keyboard.press('Escape'); await sleep(800) }
