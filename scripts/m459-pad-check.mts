@@ -41,14 +41,20 @@ try {
     await p.evaluate(i => (window as any).__fake.set(i, true), R3); await sleep(150); await p.evaluate(i => (window as any).__fake.set(i, false), R3); await sleep(400)
     return poll(() => p.evaluate(() => (window as any).__pad.kind() === 'playstation'), 8000)
   }
-  /** rad/s of yaw while the right stick is held at `x` (measured in the page, over `ms`) */
+  /** rad/s of yaw the bridge sends while the right stick is held at `x` (__pad.look: radians sent / pad time, so a slow
+   *  swiftshader frame rate cannot skew it), plus how far the walker's own yaw moved (it consumes the turn) */
+  let walked = 0
   const rate = async (x: number, ms = 3000) => {
     await p.evaluate(x => (window as any).__fake.axes([0, 0, x, 0]), x); await sleep(400)
-    const a = await p.evaluate(() => ({ y: (window as any).__ather.state().yaw, t: performance.now() }))
+    const snap = () => p.evaluate(() => ({ y: (window as any).__ather.state().yaw, l: (window as any).__pad.look(), m: (window as any).__pad.menu() }))
+    const a = await snap()
     await sleep(ms)
-    const b = await p.evaluate(() => ({ y: (window as any).__ather.state().yaw, t: performance.now() }))
+    const b = await snap()
     await p.evaluate(() => (window as any).__fake.axes([0, 0, 0, 0])); await sleep(500)
-    return Math.abs(b.y - a.y) / ((b.t - a.t) / 1000)
+    walked = Math.abs(b.y - a.y)
+    const r = b.l.dt > a.l.dt ? Math.abs(b.l.dx - a.l.dx) / (b.l.dt - a.l.dt) : 0
+    console.log(`  stick ${x}: ${r.toFixed(4)} rad/s over ${(b.l.dt - a.l.dt).toFixed(2)} s pad time, walker yaw moved ${walked.toFixed(3)}, menu ${b.m}`)
+    return r
   }
   const openControls = async () => {
     await p.keyboard.press('KeyO'); await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="options"]')), 8000)
@@ -68,8 +74,9 @@ try {
   ok(await take(), 'the fake DualSense takes the game')
   const half = await rate(0.6), full = await rate(1)
   const want = ((0.6 - 0.18) / 0.82) ** 2 * 3.2
-  ok(near(half, want, 0.25), `D 0.6 push at defaults: ${half.toFixed(3)} rad/s (today ${want.toFixed(3)})`)
-  ok(near(full, 3.2, 0.25), `D full push at defaults: ${full.toFixed(3)} rad/s (today 3.2)`)
+  ok(near(half, want, 0.1), `D 0.6 push at defaults: ${half.toFixed(3)} rad/s (today ${want.toFixed(3)})`)
+  ok(near(full, 3.2, 0.1), `D full push at defaults: ${full.toFixed(3)} rad/s (today 3.2)`)
+  ok(walked > 1, `D the walker turns with it (yaw moved ${walked.toFixed(2)} rad)`)
 
   ok(await openControls(), 'O1 Options > Controls opens with the controller rows')
   const ids = ['padSens', 'padSensX', 'padSensY', 'adsPadSens', 'padDeadIn', 'padDeadOut', 'padCurve', 'padRampYaw', 'padRampDelay', 'padRampTime']
@@ -79,11 +86,11 @@ try {
   await p.screenshot({ path: `${out}/a-controller-look.jpg`, type: 'jpeg', quality: 80 })
   await type('padSensX', '1.5'); await closeOptions()
   const s1 = await rate(0.6)
-  ok(near(s1 / half, 1.5, 0.2), `S1 horizontal 1.50: ${s1.toFixed(3)} rad/s = ${(s1 / half).toFixed(2)}x`)
+  ok(near(s1 / half, 1.5, 0.1), `S1 horizontal 1.50: ${s1.toFixed(3)} rad/s = ${(s1 / half).toFixed(2)}x`)
 
   await openControls(); await type('padSensX', '1'); await p.click('[data-setting="padCurve"] [data-curve="linear"]'); await sleep(300); await closeOptions()
   const s2 = await rate(0.6), lin = (0.42 / 0.82) / ((0.42 / 0.82) ** 2)
-  ok(near(s2 / half, lin, 0.2), `S2 curve Linear: ${s2.toFixed(3)} rad/s = ${(s2 / half).toFixed(2)}x (want ${lin.toFixed(2)}x)`)
+  ok(near(s2 / half, lin, 0.1), `S2 curve Linear: ${s2.toFixed(3)} rad/s = ${(s2 / half).toFixed(2)}x (want ${lin.toFixed(2)}x)`)
 
   await openControls(); await p.click('[data-setting="padCurve"] [data-curve="classic"]'); await sleep(300); await closeOptions()
   const dead = await rate(0.15, 1500)
@@ -93,7 +100,7 @@ try {
 
   await openControls(); await type('padDeadIn', '0.18'); await type('padRampYaw', '1'); await type('padRampDelay', '0'); await type('padRampTime', '0'); await closeOptions()
   const s4 = await rate(1)
-  ok(near(s4 / full, 2, 0.2), `S4 turn ramp 1.00 (no delay): full push ${s4.toFixed(3)} rad/s = ${(s4 / full).toFixed(2)}x`)
+  ok(near(s4 / full, 2, 0.1), `S4 turn ramp 1.00 (no delay): full push ${s4.toFixed(3)} rad/s = ${(s4 / full).toFixed(2)}x`)
 
   const s = await st()
   ok(s.padSensX === 1 && s.padCurve === 'classic' && s.padDeadIn === 0.18 && s.padRampYaw === 1 && s.padRampDelay === 0 && s.padRampTime === 0, `P stored: ${JSON.stringify({ x: s.padSensX, c: s.padCurve, i: s.padDeadIn, r: s.padRampYaw, d: s.padRampDelay, t: s.padRampTime })}`)

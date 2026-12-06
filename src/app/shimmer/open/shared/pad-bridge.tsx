@@ -141,12 +141,14 @@ function clickCursor() {
 }
 
 let fireSeq = 0, firing = () => false
+/** M459 s2: the turn the bridge has sent (radians) and the pad-in-hand time it was sent over (m459-pad-check reads __pad.look) */
+const lookLog = { dx: 0, dy: 0, dt: 0 }
 function apply(e: PadEffect) {
   switch (e.t) {
     case 'keydown': case 'keyup': key(e.t, e.code); return
     case 'tap': key('keydown', e.code); key('keyup', e.code); return
     case 'move': touch.move.x = e.x; touch.move.y = e.y; return
-    case 'look': touch.look.dx += e.dx / TOUCH_LOOK_SENS; touch.look.dy += e.dy / TOUCH_LOOK_SENS; return
+    case 'look': lookLog.dx += e.dx; lookLog.dy += e.dy; touch.look.dx += e.dx / TOUCH_LOOK_SENS; touch.look.dy += e.dy / TOUCH_LOOK_SENS; return
     case 'fire':
       // ⚠ a tap shorter than a frame: the timer sees RT go down and up between two of combat's frames, and a trigger
       // cleared before combat ever read it never fires. So the press is latched until a whole frame has passed
@@ -214,6 +216,7 @@ export function PadBridge({ menuOpen, driving = false }: { menuOpen: boolean; dr
       }
       setActive(pad && padOwns ? pad.kind : null)
       if (++n % 8 === 0) setLocked(readLocked())
+      if (pad && !menu.current) lookLog.dt += dt
       for (const e of padStep(s, pad, map, menu.current, dt, ctx)) apply(e)
     }
     const id = setInterval(tick, 16)
@@ -232,7 +235,7 @@ export function PadBridge({ menuOpen, driving = false }: { menuOpen: boolean; dr
     const wake = () => { map = loadBindings() }     // a pad plugged in (or rebinds saved in voxel3d's panel): re-read the map
     window.addEventListener('blur', blur); window.addEventListener('gamepadconnected', wake)
     ;(window as unknown as { __pad?: unknown }).__pad = { kind: () => activeKind, held: () => [...s.down.values()], menu: () => menu.current, map: () => map,
-      ctx: () => ({ ...ctx }), cursor: () => ({ x: cur.x, y: cur.y, on: cur.on }), ringed: () => ringed()?.textContent?.slice(0, 40) ?? null }   // M232 probes   // read-only probe (m186-pad-check)
+      ctx: () => ({ ...ctx }), cursor: () => ({ x: cur.x, y: cur.y, on: cur.on }), ringed: () => ringed()?.textContent?.slice(0, 40) ?? null, look: () => ({ ...lookLog }) }   // M232 probes   // read-only probe (m186-pad-check)
     return () => {
       clearInterval(id); blur(); touch.pedal.on = false; setActive(null); ring(null); cursorOff()
       for (const g of GESTURES) window.removeEventListener(g, gesture, { capture: true })
