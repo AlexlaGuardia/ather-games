@@ -60,7 +60,7 @@ const WANT: Record<string, Want> = {
     desk: ['gates rush in, each tuned to an element. slide to the matching lane before it reaches you. the wrong lane is a wall. press Space to hop the gaps.', 'or press Enter'],
     phone: ['gates rush in, each tuned to an element. slide to the matching lane before it reaches you. the wrong lane is a wall. tap Hop to clear the gaps.', 'slide to the matching lane · hop the gaps'],
     phoneNot: ['or press Enter', 'press Space to hop', 'left · ←', 'hop · space', 'right · →'], deskNot: ['tap Hop'],
-    bothNot: ['tap to hop the gaps', 'wrong lane is a wall. tap'],
+    bothNot: ['tap to hop the gaps', 'before each reaches you'],
   },
   // s2: Dewdrop §7 (its start / deck hints are M467 placeholders the doc has no line for: owed to @lark, not asserted;
   // the start hint's `or press Enter` is DESK only, per §0b)
