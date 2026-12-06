@@ -14,6 +14,7 @@ const OWNER = ['gravitar', 'lucernyx']
 const games = flag('--games', '') ? flag('--games', '').split(',') : [...PUBLIC, ...(KEY ? OWNER : [])]
 const vps = flag('--vp', '1920x1080,1280x800').split(',').map(s => s.split('x').map(Number) as [number, number])
 // A/B probes for a red: --css '<rules>' injects a style on every page; --noshadow makes canvas shadowBlur a no-op
+const DSF = Number(flag('--dsf', '1')) // device scale factor (a hi-DPI desktop)
 const CSS = flag('--css', ''), NOSHADOW = process.argv.includes('--noshadow'), CPU2D = process.argv.includes('--cpu2d') // --cpu2d: every 2d context asks willReadFrequently (software raster)
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
@@ -73,7 +74,7 @@ if (KEY) { const p = await ctx.newPage(); await p.goto(`${url}/owner?key=${encod
 for (const [W, H] of vps) for (const g of games) {
   const p = await ctx.newPage()
   try {
-    await p.setViewport({ width: W, height: H })
+    await p.setViewport({ width: W, height: H, deviceScaleFactor: DSF })
     await p.setRequestInterception(true)
     p.on('request', (r: any) => { if (r.method() === 'POST' && r.url().includes('/api/arcade')) { blocked++; r.abort() } else r.continue() })
     await p.evaluateOnNewDocument('window.__name = (f) => f')
@@ -100,7 +101,7 @@ for (const [W, H] of vps) for (const g of games) {
   console.log(`  ${g.padEnd(10)} ${W}x${H}  ${l}`)
 }
 await br.close()
-console.log(`\nGPU: ${gl}${CSS ? ` · css ${CSS}` : ''}${NOSHADOW ? ' · NOSHADOW' : ''}${CPU2D ? ' · CPU2D' : ''} · renderer ${gpu} · ${secs} s windows · POSTs to /api/arcade blocked: ${blocked}`)
+console.log(`\nGPU: ${gl}${CSS ? ` · css ${CSS}` : ''}${NOSHADOW ? ' · NOSHADOW' : ''}${CPU2D ? ' · CPU2D' : ''}${DSF !== 1 ? ` · dsf ${DSF}` : ''} · renderer ${gpu} · ${secs} s windows · POSTs to /api/arcade blocked: ${blocked}`)
 console.log('| game | viewport | leg | rAF/s median | p5 | long >50ms | worst ms | JS ms/frame | heap MB | canvas px | note | verdict |')
 console.log('|---|---|---|---|---|---|---|---|---|---|---|---|')
 let reds = 0
