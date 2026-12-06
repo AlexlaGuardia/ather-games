@@ -100,8 +100,9 @@ try {
     }
     ok(await open(), 'the workbench opened and its canvas draws')
     if (LOOK) { await P.evaluate((m: string) => (document.querySelector(`[data-move="${m}"]`) as HTMLElement | null)?.click(), MOVE); await sleep(2500); await shot(`look-${VW}`); await br.close(); process.exit(0) }
-    const col = await P.evaluate(() => ({ moves: document.querySelectorAll('[data-move]').length, groups: [...document.querySelectorAll('[data-group]')].map(g => `${g.getAttribute('data-group')}:${g.querySelectorAll('[data-move]').length}`), pills: [...new Set([...document.querySelectorAll('[data-pill]')].map(p => p.getAttribute('data-pill')))] }))
+    const col = await P.evaluate(() => ({ moves: document.querySelectorAll('[data-move]').length, groups: Object.entries([...document.querySelectorAll('[data-group]')].reduce((o, g) => { const k = g.getAttribute('data-group')!; o[k] = (o[k] ?? 0) + g.querySelectorAll('[data-move]').length; return o }, {} as Record<string, number>)).map(([k, n]) => `${k}:${n}`), shelves: [...document.querySelectorAll('[data-shelf]')].map(s => `${s.getAttribute('data-shelf')}:${s.querySelectorAll('[data-move]').length}`), pills: [...new Set([...document.querySelectorAll('[data-pill]')].map(p => p.getAttribute('data-pill')))] }))
     console.log('   collection', JSON.stringify(col))
+    // M426: the collection is split into shelves (data-shelf), each with its own per-group blocks; groups are summed by name above
     ok(col.moves > 50 && col.groups.length === 3 && col.groups.every(g => Number(g.split(':')[1]) > 0), `collection: ${col.moves} moves in ${col.groups.join(', ')}`)
     ok(col.pills.length > 0 && col.pills.every(p => ['untuned', 'tuned', 'locked'].includes(p!)), `pills: ${col.pills.join(', ')}`)
     ok(await tap(`[data-move="${MOVE}"]`), `picked ${MOVE}`)
@@ -116,14 +117,17 @@ try {
     // 0.25x
     await tap('[data-rate="0.25"]'); await sleep(300)
     const a = await mb(); const ta = Date.now(); await sleep(1600); const b = await mb(); const wall = (Date.now() - ta) / 1000
-    const adv = b && a ? (b.t - a.t + (b.t < a.t ? 1.5 : 0)) : 0   // a loop wrap adds the clip length (default 1.5 s)
+    // M426: the clip length is the move's own (bench-set duration / projectile dur), read off the game's __moveBench.plan.clip
+    const CLIP = (await P.evaluate(() => ((window as unknown as { __moveBench?: { plan?: { clip?: number } } }).__moveBench?.plan?.clip) ?? 0)) || 1.5
+    console.log(`   clip ${CLIP} s (__moveBench.plan.clip)`)
+    const adv = b && a ? (b.t - a.t + (b.t < a.t ? CLIP : 0)) : 0   // a loop wrap adds the clip length
     ok(b?.rate === 0.25 && adv > 0 && adv < wall * 0.5, `0.25x: the clock moved ${adv.toFixed(2)} s in ${wall.toFixed(2)} s of wall time`)
     // scrub: pins the FX clock, the same moment gives the same particles
     const scrubTo = async (u: number) => { await setInput('[data-knob="scrub"]', String(u)); await sleep(500); return mb() }
     // 11-30: the scrub moment comes from the move's OWN tuning (Alex retuned static-burst 11-30: life 0.15-0.3 s of a 1.5 s clip, so the
     // old fixed u 0.2 = t 0.3 s found every particle dead, 0 / 0 / 0). Mid-life of its particles = a moment some are alive and some gone.
     const tune = await P.evaluate(async (m: string) => (await (await fetch('/shimmer/save-moves', { cache: 'no-store' })).json()).moves?.[m] ?? null, MOVE) as { dur?: number; fx?: { life?: number[] } } | null
-    const life = tune?.fx?.life, dur = tune?.dur ?? 1.5, uMid = life?.length === 2 ? Math.min(0.5, Math.max(0.01, (life[0] + life[1]) / 2 / dur)) : 0.2
+    const life = tune?.fx?.life, dur = CLIP, uMid = life?.length === 2 ? Math.min(0.5, Math.max(0.01, (life[0] + life[1]) / 2 / dur)) : 0.2
     console.log(`   scrub moment u ${uMid.toFixed(3)} (life ${JSON.stringify(life)} of ${dur} s)`)
     const s1 = await scrubTo(uMid), s2 = await scrubTo(0.9), s3 = await scrubTo(uMid)
     console.log('   scrub', JSON.stringify({ s1: [s1?.t, s1?.live], s2: [s2?.t, s2?.live], s3: [s3?.t, s3?.live] }))
@@ -166,12 +170,12 @@ try {
     const chipNames = await P.evaluate(() => [...document.querySelectorAll('[data-chip]')].map(c => c.getAttribute('data-chip')!))
     const elx = chipNames.find(c => c !== 'all' && c !== 'keeper') ?? ''
     await tap(`[data-chip="${elx}"]`); await sleep(400)
-    const filt = await P.evaluate(() => ({ n: document.querySelectorAll('[data-move]:not([data-variant-of])').length, groups: [...document.querySelectorAll('[data-group]')].map(g => g.querySelectorAll('[data-move]').length) }))
+    const filt = await P.evaluate(() => ({ n: document.querySelectorAll('[data-move]:not([data-variant-of])').length, groups: [...document.querySelectorAll('[data-group]')].reduce((o, g) => { const k = g.getAttribute('data-group')!; o[k] = (o[k] ?? 0) + g.querySelectorAll('[data-move]').length; return o }, {} as Record<string, number>) }))
     await tap('[data-chip="keeper"]'); await sleep(400)
-    const kn = await P.evaluate(() => [...document.querySelectorAll('[data-group]')].map(g => g.querySelectorAll('[data-move]:not([data-variant-of])').length))
+    const kn = await P.evaluate(() => [...document.querySelectorAll('[data-group]')].reduce((o, g) => { const k = g.getAttribute('data-group')!; o[k] = (o[k] ?? 0) + g.querySelectorAll('[data-move]:not([data-variant-of])').length; return o }, {} as Record<string, number>))
     await tap('[data-chip="all"]'); await sleep(400)
     const alln = await P.evaluate(() => document.querySelectorAll('[data-move]:not([data-variant-of])').length)
-    ok(chipNames.length >= 4 && filt.n > 0 && filt.n < alln && filt.groups[0] === 0 && filt.groups[1] === 0 && kn[2] === 0 && kn[0] > 0 && alln === col.moves + (alln - col.moves), `chips: ${chipNames.join(',')}; '${elx}' shows ${filt.n} spirit moves, keeper shows ${kn[0]}+${kn[1]} keeper moves, all ${alln}`)
+    ok(chipNames.length >= 4 && filt.n > 0 && filt.n < alln && !filt.groups.tacticals && !filt.groups.signatures && (filt.groups.spirits ?? 0) > 0 && !kn.spirits && (kn.tacticals ?? 0) > 0 && alln === col.moves + (alln - col.moves), `chips: ${chipNames.join(',')}; '${elx}' shows ${filt.n} spirit moves, keeper shows ${kn.tacticals ?? 0}+${kn.signatures ?? 0} keeper moves, all ${alln}`)
     // hit feel group: live on the dummy at the hit moment (HIT_AT 0.1 s)
     await tap(`[data-move="${MOVE}"]`); await sleep(800)
     if (!(await P.evaluate(() => (document.querySelector('[data-knob="hit.on"]') as HTMLInputElement | null)?.checked))) await tap('[data-knob="hit.on"]')
@@ -179,10 +183,10 @@ try {
     await setInput('[data-knob="hit.stopMs"]', '100'); await setInput('[data-knob="hit.shakePx"]', '8'); await setInput('[data-knob="hit.flash"]', '1')
     type HB = { t: number; stopped: boolean; shakeX: number; shakeY: number; flash: number; stopMs: number; shakePx: number }
     const hb = async () => ((await mb()) as unknown as { hit?: HB })?.hit ?? null
-    await scrubTo(0.13 / 1.5); const h1 = await hb()
+    await scrubTo(0.13 / CLIP); const h1 = await hb()
     await scrubTo(0.9); const h2 = await hb()
     await setInput('[data-knob="hit.shakePx"]', '0'); await setInput('[data-knob="hit.flash"]', '0'); await sleep(300)
-    await scrubTo(0.13 / 1.5); const h3 = await hb()
+    await scrubTo(0.13 / CLIP); const h3 = await hb()
     console.log('   hit', JSON.stringify({ h1, h2, h3 }))
     ok(!!h1 && h1.stopMs === 100 && h1.stopped && Math.hypot(h1.shakeX, h1.shakeY) > 0.5 && h1.flash > 0.3, `hit feel live in the bench: at t ${h1?.t.toFixed(3)} the dummy is held (stop ${h1?.stopMs} ms), shake ${h1 ? Math.hypot(h1.shakeX, h1.shakeY).toFixed(2) : '-'} px, flash ${h1?.flash.toFixed(2)}`)
     ok(!!h2 && !h2.stopped && h2.shakeX === 0 && h2.shakeY === 0, 'after the hit: no stop, no shake')
@@ -193,7 +197,9 @@ try {
     ok(await setInput('[data-knob="sound"]', `move-${id}-cast`), 'sound slot is a sounds.json picker')
     await sleep(300)
     const ss = await P.evaluate(() => ({ v: (document.querySelector('[data-knob="sound"]') as HTMLSelectElement).value, st: document.querySelector('[data-sound-status]')?.getAttribute('data-sound-status') }))
-    ok(ss.v === `move-${id}-cast` && ss.st === 'needed', `sound slot: ${ss.v} (${ss.st})`)
+    // M337 recorded the move sounds: the status shown must be sounds.json's own for that id (was a fixed 'needed')
+    const want = (JSON.parse(readFileSync(new URL('../src/app/shimmer/open/shared/sounds.json', import.meta.url), 'utf8')) as { id: string; status: string }[]).find(o => o.id === `move-${id}-cast`)?.status
+    ok(ss.v === `move-${id}-cast` && !!want && ss.st === want, `sound slot: ${ss.v} (${ss.st}; sounds.json ${want})`)
     // duplicate as variant -> own key on disk
     await tap('[data-act="variant"]')
     ok(await waitFor(() => P.evaluate(() => (document.querySelector('[data-msg]')?.textContent ?? '').startsWith('saved variant')), 20000), 'Duplicate as variant answered')
