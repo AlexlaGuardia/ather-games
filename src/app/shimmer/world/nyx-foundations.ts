@@ -106,7 +106,8 @@ function box(F: Pick<Foundation, 'x' | 'z' | 'ex' | 'ez' | 'fx' | 'fz'>, uc: num
 }
 
 /** the foundation a stand-in door gets (null = outdoors: no pad). `heightAt` = the live ground (Alex's sculpt). */
-export function foundationOf(d: { key: string; b: Building; at: { x: number; y: number; z: number }; offer?: unknown }, heightAt: (x: number, z: number) => number): Foundation | null {
+/** `lay` (M486): its LEVELED site (world/nyx-ground.ts): moved out by the shift it had on his sculpt, its extent as leveled (no search, no trim) */
+export function foundationOf(d: { key: string; b: Building; at: { x: number; y: number; z: number }; offer?: unknown }, heightAt: (x: number, z: number) => number, lay?: { shift: number; u0: number; u1: number; v0: number }): Foundation | null {
   const kind = foundationKind(d.key, !!d.offer)
   if (kind === 'outdoor') return null
   const b = d.b
@@ -122,7 +123,8 @@ export function foundationOf(d: { key: string; b: Building; at: { x: number; y: 
   // SHIFT: a door at the foot of a cliff (the old house was buried in it, plan.ts BURY) has no room behind its step for a desk:
   // the whole foundation (desk, step, pad) moves out toward the street until the kept part is clear of the hill
   let sv = 0
-  for (; sv <= MAX_SHIFT; sv += 0.5) {
+  if (lay) sv = lay.shift
+  else for (; sv <= MAX_SHIFT; sv += 0.5) {
     const top0 = heightAt(d.at.x + F.fx * sv, d.at.z + F.fz * sv) + PAD_H
     const front0 = b.d / 2 + sv
     if (steps(du - keepHalf, du + keepHalf).every(u => steps(front0 - keepDepth, front0 + APRON).every(v => ground(u, v) <= top0 + BURY_TOL))) break
@@ -139,11 +141,14 @@ export function foundationOf(d: { key: string; b: Building; at: { x: number; y: 
   const keepV0 = front - keepDepth
   let top = gDoor + PAD_H
   const over = (u: number, v: number) => ground(u, v) > top + BURY_TOL
+  if (lay) { u0 = lay.u0; u1 = lay.u1; v0 = lay.v0 }
   // trim the back toward the desk, row by row, while any ground on the row stands over the top
-  for (const v of steps(v0, keepV0)) { if (steps(u0, u1).some(u => over(u, v))) v0 = Math.min(keepV0, v + SAMPLE) }
+  else for (const v of steps(v0, keepV0)) { if (steps(u0, u1).some(u => over(u, v))) v0 = Math.min(keepV0, v + SAMPLE) }
   // then each side toward the desk
-  for (const u of steps(u0, keepU0)) { if (steps(v0, v1).some(v => over(u, v))) u0 = Math.min(keepU0, u + SAMPLE) }
-  for (const u of steps(u1, keepU1)) { if (steps(v0, v1).some(v => over(u, v))) u1 = Math.max(keepU1, u - SAMPLE) }
+  if (!lay) {
+    for (const u of steps(u0, keepU0)) { if (steps(v0, v1).some(v => over(u, v))) u0 = Math.min(keepU0, u + SAMPLE) }
+    for (const u of steps(u1, keepU1)) { if (steps(v0, v1).some(v => over(u, v))) u1 = Math.max(keepU1, u - SAMPLE) }
+  }
   // still buried at its smallest (no shift found room): the top rises to clear the highest ground under it
   let hi = -Infinity, lo = Infinity
   for (const u of steps(u0, u1)) for (const v of steps(v0, v1)) { const g = ground(u, v); hi = Math.max(hi, g); lo = Math.min(lo, g) }
@@ -227,6 +232,8 @@ export function padCorners(P: Foundation): [number, number][] {
 export const padBox = (P: Foundation): OBox => box(P, (P.u0 + P.u1) / 2, (P.v0 + P.v1) / 2, (P.u1 - P.u0) / 2, (P.v1 - P.v0) / 2, P.foot, P.top)
 
 const cache = new WeakMap<Building, Foundation | null>()
+/** M486: the pad laid on its leveled ground (world/nyx-ground.ts levelPadsOnce) is the one foundationCached returns */
+export function primeFoundation(b: Building, f: Foundation | null) { cache.set(b, f) }
 /** foundationOf, once per stand-in building (the door's b is stable per region: doors.ts caches it) */
 export function foundationCached(d: Parameters<typeof foundationOf>[0], heightAt: (x: number, z: number) => number): Foundation | null {
   if (cache.has(d.b)) return cache.get(d.b)!

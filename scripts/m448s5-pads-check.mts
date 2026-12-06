@@ -19,7 +19,8 @@ import { cutStationFor } from '../src/app/shimmer/open/continent/station-cut'
 import { setNyxClear } from '../src/app/shimmer/world/nyx-clear'
 import { DOOR_ASK } from '../src/app/shimmer/open/continent/door-talk'
 import { CO_ASK } from '../src/app/shimmer/open/business/co-lines'
-import { foundationOf, type Foundation } from '../src/app/shimmer/world/nyx-foundations'
+import { foundationCached, type Foundation } from '../src/app/shimmer/world/nyx-foundations'
+import { levelPadsOnce, stationKeep } from '../src/app/shimmer/world/nyx-ground'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m448-s5-2026-12-06'), only = new RegExp(flag('--only', '.')); mkdirSync(out, { recursive: true })
@@ -31,10 +32,12 @@ const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as R
 const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
 const R = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
 applyNyxLayer(R.meta as never, R.h, cleanEdits(await (await fetch(`${url}/shimmer/open/nyx-edits`, { cache: 'no-store' })).json()))
-fitBoreMouths(R); cutStationFor(R)
+fitBoreMouths(R); const stCut = cutStationFor(R)
 setNyxClear(true)
 const lit = new Map(meta.places.flatMap(p => doorsCached(R, p.id).map(d => [d.key, d] as const)))
-const pads = new Map([...lit].flatMap(([k, d]) => { const f = foundationOf(d, R.heightAt); return f ? [[k, f] as const] : [] }))
+// M486: the pads level their ground first (world/nyx-ground.ts, as the page does), and stand on it (foundationCached = the leveled pad)
+levelPadsOnce(R, lit.values(), stationKeep(stCut, R))
+const pads = new Map([...lit].flatMap(([k, d]) => { const f = foundationCached(d, R.heightAt); return f ? [[k, f] as const] : [] }))
 const urlFlag = flag('--flag', 'nyxpads=1')
 setNyxClear(null)
 const smiths = [...lit.keys()].filter(k => k.startsWith('smith:'))

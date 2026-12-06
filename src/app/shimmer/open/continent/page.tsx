@@ -80,7 +80,7 @@ import { useFirstSteps } from '../ather/use-first-steps'
 import { stageOf, errandEntries, birthSeat, gemsGiven, BRACELET_ERRAND_RETIRED } from '../business/errand'
 import { allOffers } from '../business/market'
 import { deedsTold, markDeedsTold, deedPointerEntries, TOLD_RADIUS } from '../business/deed-pointer'
-import { doorByKey, type Door } from '../business/doors'
+import { doorByKey, doorsCached, type Door } from '../business/doors'
 import { useLoadout } from '../shared/loadout'
 import { useCasts } from '../shared/use-casts'
 import { startDash, dashStep, DASH_EXIT_SPEED, type Dash } from '../shared/lance-dash'   // M441: Pressure Lance's dash
@@ -123,11 +123,13 @@ import { applyPublishedNyxLayer } from './nyx-layer'   // M83 s3: the World Buil
 import { NyxZones } from './nyx-zones'   // M84 s3b + M114 s3: published zone builds + tags on the continent
 import { PropPois } from './prop-pois'
 import { Mailbox, MailboxPanel, MAIL_DEED } from './mailbox'   // M405 s1: the mailbox at Kael's yard
-import { zonesShown } from '../../world/nyx-clear'   // M448: Nyx's buildings off but the Station
+import { zonesShown, nyxClearOn } from '../../world/nyx-clear'   // M448: Nyx's buildings off but the Station
 import { fitBoreMouths, boreHole, nearestStation } from './passage-fit'   // M448: the Passage under Alex's sculpt (s2: the portal at the outermost hole)
 import { theStation, stationDoor, stationLanding, STATION_DOOR, MAGII_DEED } from '../../world/prop-roles'   // M336 s2: the Travelers Station piece
 import { StationCourse } from './station-course-view'
 import { cutStationFor, stationCutOf, hallVeyra, hallGround } from './station-cut'   // M423: the Station cut into the hill + its walk-in hall
+import { levelPadsOnce, stationKeep } from '../../world/nyx-ground'   // M486: the Nyx pads level the ground under them
+import { nyxPadsOn } from '../../world/nyx-foundations'
 import { StationHall } from './station-hall'
 import { StationOpening, StationOpenHud, type OpenUi } from './station-open-view'
 import { OPEN_EXIT_1, OPEN_EXIT_2 } from '../shared/station-open-lines'
@@ -2037,7 +2039,10 @@ function ContinentRideGame() {
       const { moved, zones, props, gpaint } = await applyPublishedNyxLayer(r)
       const fits = fitBoreMouths(r)   // M448: the Passage's bore meets Alex's sculpted ground at both mouths (passage-fit.ts)
       ;(window as unknown as { __passageFit?: unknown }).__passageFit = fits
-      if (spineFlagOn()) cutStationFor(r)   // M423 (Alex 12-04 "cut the hill"): the Station's terrace + course strip, into the grid before the first read
+      const stCut = spineFlagOn() ? cutStationFor(r) : null   // M423 (Alex 12-04 "cut the hill"): the Station's terrace + course strip, into the grid before the first read
+      // M486 (Alex 12-06 "buildings effecting the ground like the roads do"): each Nyx foundation pad levels the ground under it (a
+      // runtime layer into the grid, after his layer and the Station's cut, before the first read: his sculpt is never touched)
+      if (nyxClearOn() && nyxPadsOn()) (window as unknown as { __nyxGround?: unknown }).__nyxGround = levelPadsOnce(r, r.meta.places.flatMap(p => doorsCached(r, p.id)), stationKeep(stCut, r))
       setGroundPaint(gpaint); setNyxPaint(gpaint)   // M367 s2: the continent's comic-ground paint (comic ground only; a no-op otherwise); M456: the trees keep off its paths
       ;(window as unknown as { __nyxLayer?: number }).__nyxLayer = moved
       setNyxZones(zonesShown(zones)); setNyxProps(props)   // M448: no builder zone while Nyx's buildings are off (world/nyx-clear.ts)   // M330   // M84 s3b (M317 s2: the concert venue is one of them, published through the World Builder)
