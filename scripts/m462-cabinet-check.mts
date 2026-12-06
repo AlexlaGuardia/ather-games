@@ -37,6 +37,10 @@ for (const [w, h] of SIZES) {
     const ctx = await br.createBrowserContext(); const p = await ctx.newPage()
     if (g.tier === 'back-room') await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 })
     await p.setViewport({ width: w, height: h })
+    // M473 (hub 12-06): this check must never write a daily board. Any leaderboard POST is aborted and counted.
+    let lbPosts = 0
+    await p.setRequestInterception(true)
+    p.on('request', (rq) => { if (rq.method() === 'POST' && rq.url().includes('/api/arcade/leaderboard')) { lbPosts++; rq.abort().catch(() => {}) } else rq.continue().catch(() => {}) })
     if (w >= 1000) await p.evaluateOnNewDocument(DESKTOP_CSS)
     try { await p.goto(url + g.href, { waitUntil: 'networkidle2', timeout: 45000 }) } catch { /* settle below */ }
     await sleep(5000)
@@ -93,6 +97,7 @@ for (const [w, h] of SIZES) {
       ok(lap === 'clear', `${tag} PLAYING housing clear of the MENU button (${lap})`)
       if (shots && w === 1280) await p.screenshot({ path: `${out}/${w}-${g.id}-playing.png` })
     }
+    ok(lbPosts === 0, `${tag} no daily-board POST (${lbPosts})`)
     await ctx.close()
   }
 }
