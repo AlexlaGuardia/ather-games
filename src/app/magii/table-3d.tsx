@@ -16,8 +16,6 @@ import { seatSpot, SEATS, TABLE_TOP_Y, TABLE_SCALE, TABLE_HALF, SIT_LIFT, seated
 const UI_HIT = 'button,a,input,select,textarea,label,[role="button"],[data-closes],.cursor-pointer'
 /** M413 FIX: each opponent's 2D panel (name, hand, discard) is pinned on the table in front of that seat: this far in from the centre */
 const PANEL_R = TABLE_HALF * 0.72
-/** ...and the draw pile sits on the table between you and the centre */
-const PILE_Z = TABLE_HALF * 0.15
 
 export default function Table3d() {
   const [host, setHost] = useState<HTMLDivElement | null>(null)
@@ -79,14 +77,20 @@ export default function Table3d() {
       if (!row || !box) return
       const hr = el.getBoundingClientRect(), br = box.getBoundingClientRect()
       for (let k = 1; k < SEATS; k++) {
-        const s = seatSpot(k), d = Math.hypot(s.x, s.z), v = new THREE.Vector3(s.x / d * PANEL_R, TABLE_TOP_Y, s.z / d * PANEL_R).project(playCam)
+        const s = seatSpot(k), d = Math.hypot(s.x, s.z), pr = k === 2 ? TABLE_HALF : PANEL_R   // across: on the far edge, in their hands
+        const v = new THREE.Vector3(s.x / d * pr, TABLE_TOP_Y, s.z / d * pr).project(playCam)
         box.style.setProperty(`--t3-o${k}x`, `${Math.round(hr.left + (v.x + 1) / 2 * hr.width - br.left)}px`)
         box.style.setProperty(`--t3-o${k}y`, `${Math.round(hr.top + (1 - v.y) / 2 * hr.height - br.top)}px`)
       }
-      // the draw pile: on the table, between you and the centre (clear of the across player's panel)
-      const c = new THREE.Vector3(0, TABLE_TOP_Y, PILE_Z).project(playCam)
-      box.style.setProperty('--t3-px', `${Math.round(hr.left + (c.x + 1) / 2 * hr.width - br.left)}px`)
-      box.style.setProperty('--t3-py', `${Math.round(hr.top + (1 - c.y) / 2 * hr.height - br.top)}px`)
+      // the draw pile: on the table between the across player's panel and your choice slot, never over either (scaled down to fit)
+      const pile = box.querySelector('[data-magi-pile]') as HTMLElement | null, across = row.children[1] as HTMLElement | undefined
+      const slot = box.querySelector('[data-testid="m376-pending-slot"]') as HTMLElement | null
+      if (pile && across && slot) {
+        const top = across.getBoundingClientRect().bottom + 4 - br.top, bot = slot.getBoundingClientRect().top - 6 - br.top
+        const h = pile.offsetHeight || 1, k = Math.max(0.5, Math.min(1, (bot - top) / h))
+        box.style.setProperty('--t3-py', `${Math.round((top + bot) / 2)}px`); box.style.setProperty('--t3-ps', String(k.toFixed(3)))
+        box.style.setProperty('--t3-px', `${Math.round(hr.left + hr.width / 2 - br.left)}px`)
+      }
     }
     let raf = 0, frames = 0, last = performance.now(), fps = 0
     const t0 = performance.now(); let lastT = t0
@@ -132,14 +136,16 @@ export default function Table3d() {
     <>
       {/* under the flag only: the wood board goes see-through so the 3D table reads behind the 2D UI, its rune layers hide, and
           (M413 FIX) each opponent's panel sits on the table in front of their seat (vars set by pinPanels) */}
-      <style>{`.magii-table{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+      <style>{`.magii-table{background:transparent!important;border-color:transparent!important;box-shadow:none!important;min-height:calc(100dvh - 5rem)!important}
 .magii-table-circuits,.magii-table-nodes,.magii-table-rune,.magii-table-edge{display:none!important}
 [data-magi-opps]{height:0;overflow:visible}
-[data-magi-opps]>*{position:absolute;transform:translate(-50%,-50%);z-index:1}
+[data-magi-opps]>*{position:absolute;transform:translate(-50%,-50%);z-index:1;pointer-events:none}
+[data-magi-opps]>:nth-child(2){transform:translate(-50%,-100%)}
+[data-magi-opps] [data-testid="m376-seat-discard"] *{pointer-events:auto}
 [data-magi-opps]>:nth-child(1){left:var(--t3-o1x);top:var(--t3-o1y)}
 [data-magi-opps]>:nth-child(2){left:var(--t3-o2x);top:var(--t3-o2y)}
 [data-magi-opps]>:nth-child(3){left:var(--t3-o3x);top:var(--t3-o3y)}
-[data-magi-pile]{position:absolute;left:var(--t3-px);top:var(--t3-py);transform:translate(-50%,-50%);margin:0;z-index:1}`}</style>
+[data-magi-pile]{position:absolute;left:var(--t3-px);top:var(--t3-py);transform:translate(-50%,-50%) scale(var(--t3-ps,1));margin:0;z-index:1}`}</style>
       <div ref={setHost} data-magi-table3d className="fixed inset-0" style={{ zIndex: -5 }} aria-hidden />
     </>
   )

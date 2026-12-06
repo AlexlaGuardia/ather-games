@@ -46,7 +46,7 @@ export function seatedRest(name: string, x: number): { x: number; y: number; z: 
  *  play view looks at the table, pitched down; a look-around drag turns the head (yaw + pitch, clamped like a seated neck) and
  *  springs back to the play view after you let go. */
 export const VIEW = {
-  fov: 62, eyeY: SIT_LIFT + KEEPER_HEAD_Y, eyeBack: 0.55, playPitch: -0.22,
+  fov: 62, eyeY: SIT_LIFT + KEEPER_HEAD_Y, eyeBack: 0.55, playPitch: -0.32,
   maxYaw: 0.95, minPitch: -0.55, maxPitch: 0.4, k: 0.004, holdS: 0.9, homeS: 1.2, springPerS: 5,
 } as const
 export const eyeSpot = (): { x: number; y: number; z: number } => ({ x: 0, y: VIEW.eyeY, z: SEAT_R + VIEW.eyeBack })

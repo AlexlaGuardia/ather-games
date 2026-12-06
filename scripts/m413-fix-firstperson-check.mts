@@ -66,8 +66,17 @@ async function desk(w: number, h: number) {
     const hand = [...document.querySelectorAll('[data-testid="magii-hand-card"]')].map(e => e.getBoundingClientRect().height)
     const disc = [...document.querySelectorAll('[data-testid="m376-seat-discard"]')].map(e => { const c = e.lastElementChild!.getBoundingClientRect(); return { h: c.height, x: c.left + c.width / 2, y: c.top + c.height / 2 } })
     const panels = [...document.querySelectorAll('[data-magi-opps] > *')].map(e => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom } })
-    return { hand, disc, panels, vw: innerWidth, vh: innerHeight }
+    const handTop = Math.min(...[...document.querySelectorAll('[data-testid="magii-hand-card"]')].map(e => e.getBoundingClientRect().top))
+    const pr = document.querySelector('[data-magi-pile] button, [data-magi-pile] [data-testid="magii-draw"]')?.getBoundingClientRect() ?? document.querySelector('[data-magi-pile]')!.getBoundingClientRect()
+    const sr = document.querySelector('[data-testid="m376-pending-slot"]')!.getBoundingClientRect(), ar = document.querySelector('[data-magi-opps] > :nth-child(2)')!.getBoundingClientRect()
+    const pile = { t: pr.top, b: pr.bottom, h: pr.height, slotT: sr.top, acrossB: ar.bottom }
+    const dr = document.querySelector('[data-testid="magii-draw"]')!.getBoundingClientRect(), hit = document.elementFromPoint(dr.left + dr.width / 2, dr.top + dr.height / 2)
+    const drawOnTop = !!hit && !!hit.closest('[data-testid="magii-draw"]')
+    return { hand, disc, panels, handTop, pile, drawOnTop, vw: innerWidth, vh: innerHeight }
   })
+  ok(L.handTop > L.vh * 0.72, `★ ${w}: your hand sits along the bottom of the screen, under the table (top ${Math.round(L.handTop)} of ${L.vh})`)
+  ok(L.pile.b <= L.pile.slotT && L.pile.t >= L.pile.acrossB - 1 && L.pile.h >= 60, `★ ${w}: the draw pile sits on the table between the across panel and your choice slot, >= 60 px (${Math.round(L.pile.t)}-${Math.round(L.pile.b)}, slot top ${Math.round(L.pile.slotT)}, across bottom ${Math.round(L.pile.acrossB)})`)
+  ok(L.drawOnTop, `${w}: nothing covers the draw pile (a click lands on it)`)
   ok(L.hand.length >= 8 && Math.min(...L.hand) >= 90, `★ ${w}: your hand is legible (${L.hand.length} cards, min ${Math.round(Math.min(...L.hand))} px tall)`)
   ok(L.disc.length === 3 && L.disc.every(d => d.h >= 60), `★ ${w}: each opponent's discard slot >= 60 px tall (${L.disc.map(d => Math.round(d.h)).join(',')})`)
   const apart = L.panels.length === 3 && L.panels.every((a, i) => L.panels.every((b, j) => i >= j || a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t))
