@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { DealLayer } from './deal-layer'   // BETA M490
 import { Card as CardType, ELEMENTS } from './lib/data'
 
 function useIsMobile() {
@@ -794,6 +795,9 @@ export function GameBoard({
 
       {/* Game log */}
       <GameLog log={state.log} turn={state.turn} />
+
+      {/* BETA M490: the deal at match start (3D table flag only for now) */}
+      <DealLayer state={state} seat={seat} />
     </div>
   )
 }
