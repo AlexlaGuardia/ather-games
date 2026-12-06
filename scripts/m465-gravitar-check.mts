@@ -23,6 +23,7 @@ const state = (p: any) => p.evaluate(() => {
     t: c?.dataset.t != null ? Number(c.dataset.t) : null,
     path: c?.dataset.path != null ? Number(c.dataset.path) : null,
     ship: c?.dataset.ship ?? null,
+    near: c?.dataset.near ?? null, // M465 s3: the nearest world (seeded layouts have none fixed at the origin)
     title: /gravity never lets go/i.test(t),
     paused: !!document.querySelector('[data-pause]'),
     over: /dashed on the rocks/i.test(t),
@@ -44,12 +45,13 @@ async function fresh(ctx: any, mobile: boolean) {
   return { p, errs }
 }
 
-// steer the spark at the central world and burn (to reach a crash quickly); returns when over or after capMs
+// steer the spark at the nearest world and burn (to reach a crash quickly); returns when over or after capMs
 async function diveUntil(p: any, until: (s: any) => boolean, capMs: number) {
   const t0 = Date.now(); let s = await state(p)
   while (Date.now() - t0 < capMs && !until(s)) {
     const [x, y, a] = (s.ship ?? '0,0,0').split(',').map(Number)
-    const want = Math.atan2(-y, -x)
+    const [nx, ny] = (s.near ?? '0,0').split(',').map(Number)
+    const want = Math.atan2(ny - y, nx - x)
     const da = Math.atan2(Math.sin(want - a), Math.cos(want - a))
     const key = da > 0 ? 'ArrowRight' : 'ArrowLeft'
     if (Math.abs(da) > 0.15) { await p.keyboard.down(key); await sleep(Math.min(120, Math.abs(da) / 3.3 * 1000)); await p.keyboard.up(key) }

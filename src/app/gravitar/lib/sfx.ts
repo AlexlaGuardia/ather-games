@@ -3,9 +3,14 @@
 // shared arcade SFX engine.
 import { SfxManager, type Patch } from '@/lib/arcade/sfx'
 
-type Id = 'thrust' | 'collect' | 'bounce' | 'crash'
+type Id = 'thrust' | 'collect' | 'bounce' | 'crash' | 'well'
 
 const patch: Patch<Id> = {
+  // M465 s3: a challenge step — a new world drifting in, a slow low swell
+  well: (E, t) => {
+    E.tone(t, 55, { glideTo: 82, dur: 1.1, type: 'sine', peak: 0.12, vibHz: 3, vibDepth: 4 })
+    E.noise(t, { dur: 0.9, peak: 0.03, filter: 220, sweepTo: 520, filterType: 'lowpass' })
+  },
   // the engine burns — a short low pulse, replayed (throttled) for a rumble
   thrust: (E, t) => {
     E.tone(t, 90, { glideTo: 70, dur: 0.1, type: 'sawtooth', peak: 0.05, filter: 420 })

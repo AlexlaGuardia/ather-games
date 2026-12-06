@@ -17,6 +17,13 @@ import {
 } from './lib/gravitar'
 import { sfx } from './lib/sfx'
 
+// the nearest world's centre, for the checks' dive driver (seeded layouts no longer keep a world at the origin)
+function nearWell(w: World): string {
+  let bx = 0, by = 0, bd = Infinity
+  for (const b of w.bodies) { const d = Math.hypot(b.x - w.ship.x, b.y - w.ship.y) - b.r; if (d < bd) { bd = d; bx = b.x; by = b.y } }
+  return `${Math.round(bx)},${Math.round(by)}`
+}
+
 const ATHER = '#37e6ff'
 const HOT = '#e8feff'
 const CORE_COL = '#ffd24a'
@@ -75,6 +82,7 @@ export default function GravitarPage() {
           const ev = tick(w, dt, { rotate: (inp.right ? 1 : 0) - (inp.left ? 1 : 0), thrust: inp.thrust })
           if (w.ship.thrusting) sfx.play('thrust')
           if (ev.collected) { sfx.play('collect'); setScore(w.score) }
+          if (ev.stepped) sfx.play('well') // M465 s3 challenge step: a new world drifts in (or the cores move out)
           if ((ev.lost || ev.shielded) && !w.over) sfx.play('bounce')
           if (ev.shielded && hadShield !== w.shield) flashRef.current = ts
           if (hadShield !== w.shield || ev.collected) { setShield(w.shield); setRecharge(w.shield ? '' : `${w.recharge}/${shieldCost(w)}`) }
@@ -86,7 +94,7 @@ export default function GravitarPage() {
         }
         const pathN = render(canvasRef.current, w, trailRef.current, ts, pathRef.current, flashRef.current)
         const cv = canvasRef.current // readable state for the checks (scripts/m465-gravitar-check.mts)
-        if (cv) { cv.dataset.t = w.t.toFixed(2); cv.dataset.path = String(pathN); cv.dataset.ship = `${Math.round(w.ship.x)},${Math.round(w.ship.y)},${w.ship.angle.toFixed(2)}` }
+        if (cv) { cv.dataset.layout = String(w.layout); cv.dataset.step = String(w.step); cv.dataset.wells = String(w.bodies.length); cv.dataset.near = nearWell(w); cv.dataset.t = w.t.toFixed(2); cv.dataset.path = String(pathN); cv.dataset.ship = `${Math.round(w.ship.x)},${Math.round(w.ship.y)},${w.ship.angle.toFixed(2)}` }
       }
       raf = requestAnimationFrame(loop)
     }
@@ -306,13 +314,17 @@ function render(canvas: HTMLCanvasElement | null, w: World, trail: number[], ts:
 
   // gravity wells
   for (const b of w.bodies) {
-    const x = X(b.x), y = Y(b.y), r = b.r * scale
+    const gr = b.grow ?? 1 // M465 s3: a challenge-step well drifts in (grows + brightens over WELL_FADE)
+    if (gr <= 0) continue
+    ctx.globalAlpha = 0.35 + 0.65 * gr
+    const x = X(b.x), y = Y(b.y), r = Math.max(0.5, b.r * gr * scale)
     const g = ctx.createRadialGradient(x, y, r * 0.2, x, y, r * 2.4)
     g.addColorStop(0, '#1a1430'); g.addColorStop(0.5, WELL + '40'); g.addColorStop(1, 'transparent')
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 2.4, 0, Math.PI * 2); ctx.fill()
     ctx.fillStyle = '#0a0814'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill()
     ctx.strokeStyle = WELL; ctx.lineWidth = 1.5; ctx.shadowColor = WELL; ctx.shadowBlur = 10
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0
+    ctx.globalAlpha = 1
   }
 
   // cores
