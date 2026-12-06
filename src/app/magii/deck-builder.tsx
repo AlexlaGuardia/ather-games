@@ -90,6 +90,12 @@ export function DeckBuilder({ real, onDeck }: { real: boolean; onDeck: (d: Chose
   }, [])
 
   useEffect(() => { if (real) void load() }, [real, load])
+  // M491 s1: a store buy lands a card: reload what you own
+  useEffect(() => {
+    const on = () => { if (real) void load() }
+    window.addEventListener('magi:collection', on)
+    return () => window.removeEventListener('magi:collection', on)
+  }, [real, load])
 
   // the deck you bring: your saved one while "Play this deck" is on; otherwise the picker's collection
   useEffect(() => {

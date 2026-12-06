@@ -9,6 +9,8 @@ import { useSyncExternalStore } from 'react'
 import { Card as CardType, ELEMENTS } from './lib/data'
 import { cardArt, chipSrc, emblemSrc, parseCards2, CURSIVE_M, type Cards2Flags } from './lib/card-face2'
 import { getMagiiAudio } from './lib/audio'
+import { useSleeve } from './lib/sleeve-client'
+import { sleeveOf } from './lib/store'
 
 // SSR + hydration render the default (new face, no coins), so a plain visitor never flashes the old card.
 const DEFAULT: Cards2Flags = { on: true, coins: false }
@@ -100,18 +102,20 @@ export function CardBack2({ w, h, radius = 6, children, className = '' }: {
 }) {
   const mw = w * 0.8
   const glow = Math.max(1, w / 40)
+  // M491 s1: the equipped SLEEVE colours the back (classic = the M359 back, unchanged)
+  const sl = sleeveOf(useSleeve())
   return (
-    <div data-m359="back" className={`relative overflow-hidden shrink-0 ${className}`}
-      style={{ width: w, height: h, borderRadius: radius, border: '1px solid #2a2540',
-        background: 'radial-gradient(ellipse at center, #1a1628 0%, #0e0c18 70%)' }}>
+    <div data-m359="back" data-sleeve={sl.id} className={`relative overflow-hidden shrink-0 ${className}`}
+      style={{ width: w, height: h, borderRadius: radius, border: `1px solid ${sl.edge}`,
+        background: `radial-gradient(ellipse at center, ${sl.inner} 0%, ${sl.outer} 70%)` }}>
       {w >= 40 && (
         <div aria-hidden className="absolute pointer-events-none"
-          style={{ inset: Math.max(2, w * 0.045), borderRadius: Math.max(2, radius - 2), border: '1px solid rgba(212,168,67,0.35)' }} />
+          style={{ inset: Math.max(2, w * 0.045), borderRadius: Math.max(2, radius - 2), border: `1px solid ${sl.ink}59` }} />
       )}
       <svg aria-hidden data-m359="cursive-m" viewBox={CURSIVE_M.viewBox} width={mw} height={mw * 992 / 1500}
         className="absolute pointer-events-none" style={{ left: (w - mw) / 2, top: (h - mw * 992 / 1500) / 2,
-          filter: `drop-shadow(0 0 ${glow * 2}px rgba(212,168,67,0.45))` }}>
-        <path transform="scale(1,-1)" d={CURSIVE_M.d} fill="#d4a843" />
+          filter: `drop-shadow(0 0 ${glow * 2}px ${sl.ink}73)` }}>
+        <path transform="scale(1,-1)" d={CURSIVE_M.d} fill={sl.ink} />
       </svg>
       {children}
     </div>

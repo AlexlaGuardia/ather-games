@@ -25,6 +25,7 @@ import { getMagiiAudio, type SoundName } from './lib/audio'
 import { getHubAudio } from '@/lib/hub-audio'
 import { GameBoard, GameOverOverlay, Card } from './game-board'
 import { PacketsPanel } from './packets-panel'
+import { StorePanel } from './store-panel'
 import { DeckBuilder, useTableDeck, deckName, markDeal, type ChosenDeck } from './deck-builder'
 import {
   tutorialDeal, tutorialStep, currentTutorialStep, markTutorialDone, shouldOfferTutorial, TUTORIAL_START, TUTORIAL_NPC_MOVES,
@@ -794,6 +795,8 @@ export default function MagiiPage() {
             )}
 
             {/* M389 s1: packets (the server rolls) + the collection */}
+            {/* M491 s1: the store (daily singles + sleeves, for Marks) */}
+            <StorePanel marks={wallet.marks} real={wallet.real} onMarks={wallet.sync} />
             <PacketsPanel marks={wallet.marks} real={wallet.real} onMarks={wallet.sync} />
             {/* M390 s1: the deck builder (the server validates every save) */}
             <DeckBuilder real={wallet.real} onDeck={setMyDeck} />

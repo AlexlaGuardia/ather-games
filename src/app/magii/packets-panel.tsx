@@ -55,6 +55,13 @@ export function PacketsPanel({ marks, real, onMarks }: { marks: number; real: bo
     return () => { alive = false }
   }, [real])
 
+  // M491 s1: a store buy lands a card; the store sends the new collection
+  useEffect(() => {
+    const on = (e: Event) => { const c = (e as CustomEvent).detail as CollectionView | undefined; if (c?.cards) setColl(c) }
+    window.addEventListener('magi:collection', on)
+    return () => window.removeEventListener('magi:collection', on)
+  }, [])
+
   // the reveal: one card turns over every 450 ms
   useEffect(() => {
     if (!reveal || shown >= reveal.length) return
