@@ -20,7 +20,7 @@ import { MAX_CHESTS, putIn, withdraw, adoptBank, bankCount, bankTake, type Bank 
 import { BED_UI, PLANTER_UI } from './planter-lines'
 import { isPlanterBox, planterCap } from './planter-box-ids'   // M241 s2
 import { FILET } from './cooking'   // M206: the Rinnshop's Filet tab
-import { FURNITURE, isPlanned, BEDS_MAX, PIECE_JOBS, MAX_PIECES, KEEPSTONES, keepstoneFor, ALC_LIVE, type Job } from './furniture'
+import { FURNITURE, isPlanned, BEDS_MAX, PIECE_JOBS, MAX_PIECES, KEEPSTONES, keepstoneFor, ALC_LIVE, isWallPiece, sameBuildKind, type Job } from './furniture'
 import { adoptWork, adoptOut, stockJobs, type Work, type Station } from './station-queue'
 import { adoptUpper, levelBase, type Level } from './plot-floors'
 import { adoptCols, type Cols } from './plot-cols'
@@ -28,7 +28,7 @@ import { adoptStairs, type Stairs } from './plot-stairs'
 import { adoptDecks, type Decks } from './plot-decks'
 import { adoptFound, adoptFoundCells, floorAt } from './plot-found'
 import { cellMid, shaftBlocked, shaftTop } from './lift'
-import { normQ, quad, quadBounds, quadsHit, rectQuad, isWholeQ, type Rect, type Quad } from './build-prefs'
+import { normQ, quad, quadBounds, quadsHit, rectQuad, isWholeQ, looseOk, type Rect, type Quad } from './build-prefs'
 import { BODY_R } from '../shared/locomotion'
 import { buildSolids, opens, raised as onWallTops, type SolidPart } from './build-catalog'   // M169 s2: what of a cut piece blocks
 import { adoptStore, type Stored } from './plot-store'   // M144
@@ -607,9 +607,11 @@ export function canPlacePiece(works: Works, owned: ReadonlySet<string>, item: st
   // M98 s2: furniture may stand TOUCHING furniture (the anchor lands a row flush: bench to bench, a table pushed to a bench);
   // only a real overlap refuses, with 5 mm of float slack. Walls and Keepstones keep their 0.15 m clearance.
   // M98b: a slab and a piece never clash (the piece stands ON it); slab against slab does.
-  if (works.pieces.some(p => FURNITURE[p.item] && layer(FURNITURE[p.item]) === layer(f) && quadsHit(mine, pieceQuad(p.item, p.x, p.z, p.q), -0.005))) return { ok: false, why: 'Something already stands there.' }
-  if (planned.some(p => layer(FURNITURE[p.item]) === layer(f) && quadsHit(mine, pieceQuad(p.item, p.x, p.z, p.q), -0.005))) return { ok: false, why: 'A planned piece is there.' }
-  if (!up && !f.slab && wallRects(works.walls ?? {}).some(hit)) return { ok: false, why: 'In one of your walls.' }   // M460: a floor slab may lie under / across a drawn wall (loose placement)
+  // M460 s2 (Alex 12-05 21:1x): a floor on a floor, a wall piece on a wall piece, may share up to 40% of the smaller one
+  const clash = (p: Piece) => { const g = FURNITURE[p.item]; if (!g || layer(g) !== layer(f)) return false; const o = pieceQuad(p.item, p.x, p.z, p.q); return quadsHit(mine, o, -0.005) && !(sameBuildKind(f, g) && looseOk(mine, o)) }
+  if (works.pieces.some(clash)) return { ok: false, why: 'Something already stands there.' }
+  if (planned.some(clash)) return { ok: false, why: 'A planned piece is there.' }
+  if (!up && !f.slab && wallRects(works.walls ?? {}).some(r => hit(r) && !(isWallPiece(f) && looseOk(mine, rectQuad(r))))) return { ok: false, why: 'In one of your walls.' }   // M460: a floor slab may lie under / across a drawn wall (loose placement); s2: a wall piece may share up to 40% of one
   if (inv && countOf(inv, item) < 1) return { ok: false, why: `No ${f.name} in the bag.` }
   return { ok: true }
 }

@@ -251,6 +251,13 @@ export const PIECE_JOBS: readonly Job[] = FURNITURE_ORDER.filter(id => FURNITURE
 /** BETA M143 (Alex 11-24): the free-build slabs and wall panels (M169: every `build` piece) are PLANNED (the plan-mode catalog, paid at Build), not crafted. Their
  *  jobs stay known (PIECE_JOBS) so one already running at a bench finishes; the bench just no longer offers them. */
 export const isPlanned = (id: string) => !!FURNITURE[id]?.build   // M169: every building piece (slabs + panels today)
+// BETA M460: the two building KINDS loose placement reads (plan-loose.ts). A FLOOR = anything laid flat to stand on (every slab);
+// a WALL = a building piece that stands up like a wall (never a slab). Kept here so rooms.ts can ask without an import cycle.
+const WALL_SUBS: ReadonlySet<string> = new Set(['Walls', 'Doors', 'Windows', 'Openings + trim', 'Columns', 'Railings + fences'])
+export const isFloorPiece = (f: PieceDef | undefined): boolean => !!f?.slab
+export const isWallPiece = (f: PieceDef | undefined): boolean => !!f && !f.slab && !!f.build && WALL_SUBS.has(f.build)
+/** M460 s2: two pieces of the same building kind (floor + floor, wall + wall) may share up to 40% of the ground */
+export const sameBuildKind = (a: PieceDef | undefined, b: PieceDef | undefined): boolean => (isFloorPiece(a) && isFloorPiece(b)) || (isWallPiece(a) && isWallPiece(b))
 export const PLAN_PIECES = FURNITURE_ORDER.filter(isPlanned)
 export const BENCH_JOBS: readonly Job[] = PIECE_JOBS.filter(j => !isPlanned(j.id))
 /** How many pieces a plot holds (a keeper furnishes, not fills). */

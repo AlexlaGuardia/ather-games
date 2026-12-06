@@ -48,7 +48,7 @@ import { LiftMesh, LiftInput } from './lift-view'
 import { levelOf, withLevel, levelCount, levelBase, canStack, floating, upperBoxes, stairRails, MAX_LEVELS, SLAB_T, type LiftLookup } from './plot-floors'
 import { floorAt, liftOf, setHouseFound, houseFoundDelta, plinthBoxes, doorSteps, roomLift, FOUND_OPTS, FOUND_NAME, type FoundH, type Lift } from './plot-found'
 import { stairBoxes, landingRails, stairCellSet, toggleStair, dirOfYaw, type Stairs, type Turn } from './plot-stairs'
-import { groundBlockers, deckCellWhy } from './plan-loose'   // BETA M460: loose placement
+import { groundBlockers, deckCellWhy, roomSnap } from './plan-loose'   // BETA M460: loose placement
 import { deckRect, planDecks, deckBoxes, builtDeckCells, DECK_T, type Decks } from './plot-decks'
 import { colBoxes, toggleCol, colAt, paintColumn, colColour, colStandsOn, parseCol, COL_T, type Cols, trimmedRect, COL_CAP } from './plot-cols'
 import { FURNITURE, REFINE, STONE_REFINE, BENCH_JOBS, KEEPSTONES, isPiece, ALC_LIVE, WOOD_COLOR, type Job } from './furniture'
@@ -1592,6 +1592,8 @@ function PieceGhost({ pose, owned, item, q, plan, from }: { pose: React.MutableR
   const site = () => (from ? unplan(getW(), from) : getW())
   useFrame(() => {
     ghostFine(pose.current, Math.max(f.w, f.d) / 2 + 1.2, f.w, f.d, q, !!f.shaft, !f.slab)
+    const rs = f.slab && getPrefs().snap !== 0 ? roomSnap(getW().walls, item, ghost.x, ghost.z, q) : null   // M460 s2: a slab in a closed room lands flush on its cells
+    if (rs) { ghost.x = rs[0]; ghost.z = rs[1] }
     g.current?.position.set(f.shaft ? cellMid(ghost.x) : ghost.x, pieceFloor(plan ? withPlanned(site()) : getW(), { item, x: ghost.x, z: ghost.z }), f.shaft ? cellMid(ghost.z) : ghost.z)
     mat.current?.color.set(canPlacePiece(site(), owned, item, ghost.x, ghost.z, q, plan ? undefined : getInv()).ok ? GHOST_OK : GHOST_BAD)
   })

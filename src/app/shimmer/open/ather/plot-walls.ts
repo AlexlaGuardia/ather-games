@@ -11,6 +11,7 @@
 // PURE: no three, no react, no rooms.ts (rooms.ts imports THIS for its overlap checks).
 import type { Box } from '../terrain-world'
 import { countOf, take, give, itemDef, type Inv } from '../shared/inventory'
+import { looseOk, rectQuad } from './build-prefs'   // M460 s2
 
 export const WALL_T = 0.3, WALL_H = 4.8   // BETA M50 (Alex 11-20: "50% taller walls so the rooms feel a little bigger"; was 3.2). = rooms.ts (a drawn wall and a room's wall are one family); rooms.test asserts it
 export const MAX_RUN = 24                  // the longest run one drag lays (metres)
@@ -94,7 +95,7 @@ export type Verdict = { ok: true; add: string[]; cost: number } | { ok: false; w
 /** What the plot asks of a new run. `blocked` = the rooms', chests' and furniture's rectangles + named keep-clear
  *  circles; `held(x, z)` = is that point on ground the keeper holds. Pieces already standing are skipped (free). */
 export function canLay(walls: Walls, keys: string[], mat: WallMat, held: (x: number, z: number) => boolean,
-  blocked: { rects: { r: Rect; why: string }[]; circles: readonly { x: number; z: number; r: number }[] }, inv?: Inv, kind?: 'rail'): Verdict {
+  blocked: { rects: { r: Rect; why: string; loose?: boolean }[]; circles: readonly { x: number; z: number; r: number }[] }, inv?: Inv, kind?: 'rail'): Verdict {
   const add = keys.filter(k => !walls[k])
   if (!add.length) return { ok: false, why: keys.length ? 'That wall is already up.' : 'Drag to draw a wall.' }
   if (Object.keys(walls).length + add.length > MAX_WALLS) return { ok: false, why: `${MAX_WALLS} metres of wall already stand. Take some down first.` }
@@ -105,7 +106,7 @@ export function canLay(walls: Walls, keys: string[], mat: WallMat, held: (x: num
       const px = Math.max(r.x0, Math.min(c.x, r.x1)), pz = Math.max(r.z0, Math.min(c.z, r.z1))
       if (Math.hypot(px - c.x, pz - c.z) < c.r) return { ok: false, why: 'Leave room around the gate, Gregory and the table.' }
     }
-    for (const b of blocked.rects) if (r.x0 < b.r.x1 && r.x1 > b.r.x0 && r.z0 < b.r.z1 && r.z1 > b.r.z0) return { ok: false, why: b.why }
+    for (const b of blocked.rects) if (r.x0 < b.r.x1 && r.x1 > b.r.x0 && r.z0 < b.r.z1 && r.z1 > b.r.z0 && !(b.loose && looseOk(rectQuad(r), rectQuad(b.r)))) return { ok: false, why: b.why }   // M460 s2: a wall piece may share up to 40%
   }
   const item = WALL_MATS[mat].item
   // 11-22: at the BILL's rate (wallRate: 1.5 a metre, a railing a third), a run rounding up like plot-bom; was 1:1 pieces to planks

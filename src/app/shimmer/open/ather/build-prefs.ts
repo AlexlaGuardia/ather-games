@@ -57,6 +57,32 @@ export function quadsHit(a: Quad, b: Quad, pad = 0): boolean {
   return true
 }
 
+// BETA M460 s2 (Alex 12-05 21:1x: "allow OVERLAP up to ~40%, not full stacking"): two floors, or two walls, may share ground
+// up to LOOSE_OVERLAP of the SMALLER one's area. `overlapFrac` = the exact turned-footprint overlap (convex clip), 0..1.
+export const LOOSE_OVERLAP = 0.4
+const polyArea = (p: Quad) => { let a = 0; for (let i = 0; i < p.length; i++) { const [x0, z0] = p[i], [x1, z1] = p[(i + 1) % p.length]; a += x0 * z1 - x1 * z0 } return Math.abs(a) / 2 }
+const ccw = (p: Quad): Quad => { let a = 0; for (let i = 0; i < p.length; i++) { const [x0, z0] = p[i], [x1, z1] = p[(i + 1) % p.length]; a += x0 * z1 - x1 * z0 } return a < 0 ? [...p].reverse() : p }
+/** the area two convex polygons share (Sutherland-Hodgman) */
+export function sharedArea(a: Quad, b: Quad): number {
+  let out: Quad = ccw(a); const c = ccw(b)
+  for (let i = 0; i < c.length && out.length; i++) {
+    const [ax, az] = c[i], [bx, bz] = c[(i + 1) % c.length], side = (x: number, z: number) => (bx - ax) * (z - az) - (bz - az) * (x - ax)
+    const inp = out; out = []
+    for (let k = 0; k < inp.length; k++) {
+      const P = inp[k], Q = inp[(k + 1) % inp.length], sp = side(P[0], P[1]), sq = side(Q[0], Q[1])
+      if (sp >= 0) out.push(P)
+      if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); out.push([P[0] + (Q[0] - P[0]) * t, P[1] + (Q[1] - P[1]) * t]) }
+    }
+  }
+  return out.length >= 3 ? polyArea(out) : 0
+}
+/** how much of the SMALLER footprint the two share, 0..1 */
+export function overlapFrac(a: Quad, b: Quad): number {
+  const m = Math.min(polyArea(a), polyArea(b)); return m > 0 ? sharedArea(a, b) / m : 0
+}
+/** may two of the same kind (floor + floor, wall + wall) stand here? up to LOOSE_OVERLAP shared, with float slack */
+export const looseOk = (a: Quad, b: Quad) => overlapFrac(a, b) <= LOOSE_OVERLAP + 1e-6
+
 // ── ANCHOR (BETA M98 s2; Alex 11-23: "freehand place one and then snap on the rest to that one") ─────────────────────────
 // A piece or Keepstone set FREEHAND (snap = Free) becomes the anchor: its centre, turn and footprint. While an anchor stands
 // and a grid snap is chosen, the next ghosts snap in the ANCHOR'S frame instead of the world's: the grid runs along its turn,

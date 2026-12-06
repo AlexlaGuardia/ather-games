@@ -1,6 +1,7 @@
 // BETA M460 (Alex 12-05): LOOSE placement in plan mode: floors and walls never block each other; the real blocks stay.
 // Run: npx tsx src/app/shimmer/open/ather/plan-loose.test.ts
-import { groundBlockers, deckCellWhy, isFloorPiece, isWallPiece, pieceBlocks } from './plan-loose'
+import { groundBlockers, deckCellWhy, isFloorPiece, isWallPiece, pieceBlocks, roomSnap } from './plan-loose'
+import { overlapFrac, sharedArea, quad } from './build-prefs'
 import { planPiece, canPlacePiece, KEEP_CLEAR, type Works } from './rooms'
 import { canLay, planRun, runKeys, findRooms, type Walls } from './plot-walls'
 import { planDecks } from './plot-decks'
@@ -62,6 +63,52 @@ const chest: Works = { ...base(), chests: [{ id: 'c1', x: I + 0.5, z: J, q: 0 } 
 ok(!lay(chest, [I - 2, J], [I + 3, J]).ok && deckCellWhy(chest, 0, held)(I, J) !== null, 'KEPT: a Keepstone blocks walls and floors')
 const lift: Works = { ...base(), pieces: [{ id: 'l1', item: 'lift', x: I + 0.5, z: J + 0.5, q: 0, placedAt: 0 }] }
 ok(FURNITURE.lift ? !lay(lift, [I - 2, J], [I + 3, J]).ok : true, 'KEPT: a lift shaft blocks a wall')
+
+
+// ── s2 (Alex 12-05 21:1x): the SAME kind may overlap up to ~40% of the smaller one; more still blocks ──
+ok(Math.abs(overlapFrac(quad(0, 0, 1, 1, 0), quad(0.7, 0, 1, 1, 0)) - 0.3) < 1e-9 && Math.abs(overlapFrac(quad(0, 0, 1, 1, 0), quad(0.5, 0.5, 1, 1, 0.5)) - sharedArea(quad(0, 0, 1, 1, 0), quad(0.5, 0.5, 1, 1, 0.5))) < 1e-9, 'overlapFrac: 30% of the smaller, turned too')
+ok(Math.abs(sharedArea(quad(0, 0, 2, 2, 0), quad(0, 0, 2, 2, 0.5)) - 8 * (Math.SQRT2 - 1)) < 1e-6, 'sharedArea: a square and itself at 45 deg = the octagon')
+// floor on floor: the wide slab covers I-0.5..I+1.5; a 1 m slab off its +x edge
+const ffOk = planPiece(slabbed, own, 'goldwood_slab', I + 1.7, J + 0.5, 0), ffBad = planPiece(slabbed, own, 'goldwood_slab', I + 1.5, J + 0.5, 0)
+ok(!('why' in ffOk), `floor on floor, 30% shared: accepted (${'why' in ffOk ? ffOk.why : ''})`)
+ok('why' in ffBad, 'floor on floor, 50% shared: blocked')
+const ffStood: Works = { ...base(), pieces: [{ id: 's9', item: 'stone_slab_wide', x: I + 0.5, z: J + 0.5, q: 0, placedAt: 0 }] }
+ok(canPlacePiece(ffStood, own, 'stone_slab', I + 1.7, J + 0.5, 0).ok && !canPlacePiece(ffStood, own, 'stone_slab', I + 1.5, J + 0.5, 0).ok, 'floor on a STANDING floor: 30% yes, 50% no')
+// wall on wall: the wide panel covers I..I+2 along z = J; a 1 m panel off its end
+const wwOk = planPiece(paneled, own, 'goldwood_panel', I + 2.2, J, 0), wwBad = planPiece(paneled, own, 'goldwood_panel', I + 2, J, 0)
+ok(!('why' in wwOk), `wall on wall, 30% shared: accepted (${'why' in wwOk ? wwOk.why : ''})`)
+ok('why' in wwBad, 'wall on wall, 50% shared: blocked')
+ok(lay(paneled, [I + 2, J], [I + 4, J]).ok, 'a drawn wall run on from a panel end (a hand of overlap at the corner) is accepted')
+ok(!lay(paneled, [I + 1, J], [I + 3, J]).ok, 'a drawn wall half along a panel: blocked')
+const tee = planPiece(walled, own, 'goldwood_panel', I + 0.5, J + 0.35, 1)
+ok(!('why' in tee), `a panel butted across a drawn wall (a T, 30%) is accepted (${'why' in tee ? tee.why : ''})`)
+// open floor (the Floor tool) against a slab: a cell may share 30% of itself, not 50%
+const slabW = (x: number): Works => plan(base(), 'goldwood_slab_wide', x, J + 0.5)
+ok(deckCellWhy(slabW(I - 0.7), 0, held)(I, J) === null, 'open floor sharing 30% of a cell with a slab: accepted')
+ok(deckCellWhy(slabW(I - 0.5), 0, held)(I, J) !== null, 'open floor sharing 50% of a cell with a slab: blocked')
+const chair = Object.keys(FURNITURE).find(id => !FURNITURE[id].slab && !FURNITURE[id].build && FURNITURE[id].w <= 1 && FURNITURE[id].d <= 1 && !FURNITURE[id].shaft && !FURNITURE[id].spirit)!
+const chairs: Works = { ...base(), pieces: [{ id: 'c1', item: chair, x: I + 0.5, z: J + 0.5, q: 0, placedAt: 0 }] }
+ok(!canPlacePiece(chairs, own, chair, I + 0.5 + FURNITURE[chair].w * 0.7, J + 0.5, 0).ok, `furniture (${chair}) on furniture still blocks at 30% (only floors and walls loosen)`)
+
+// ── s2: a slab set inside a room the walls close SNAPS flush to the room's metre cells (the room boards stay under it) ──
+// `room` = walls round cells I..I+2 x J..J+2
+const flush = (v: number, half: number) => Math.abs((v - half) - Math.round(v - half)) < 1e-9
+const s1 = roomSnap(room.walls, 'goldwood_slab_wide', I + 1.3, J + 1.4, 0)
+ok(!!s1 && s1[0] === I + 1 && s1[1] === J + 1 && flush(s1[0], 1) && flush(s1[1], 1), `a wide slab in the room lands flush on its cells (${s1})`)
+const s2 = roomSnap(room.walls, 'goldwood_slab_wide', I + 2.6, J + 2.7, 0)
+ok(!!s2 && s2[0] === I + 2 && s2[1] === J + 2, `near the far corner it slides in flush against the walls, not through them (${s2})`)
+const s3 = roomSnap(room.walls, 'goldwood_slab', I + 0.4, J + 2.9, 0)
+ok(!!s3 && s3[0] === I + 0.5 && s3[1] === J + 2.5, `a 1 m slab fills its cell (${s3})`)
+const s4 = roomSnap(room.walls, 'deck', I + 1.2, J + 1.5, 1)
+ok(!!s4 && flush(s4[0], 1) && flush(s4[1], 2), `a turned deck (2 x 4) bigger than the room stays on its metre lines (${s4})`)
+ok(roomSnap(room.walls, 'goldwood_slab', I + 5.5, J + 1.5, 0) === null, 'outside the room: no room snap')
+ok(roomSnap(room.walls, 'goldwood_slab', I + 1.3, J + 1.3, 0.5) === null, 'a slab at 45 deg is set by hand')
+ok(roomSnap(room.walls, 'goldwood_panel', I + 1.3, J + 1.3, 0) === null, 'a wall piece does not room-snap')
+ok(roomSnap(base().walls, 'goldwood_slab', I + 1.3, J + 1.3, 0) === null, 'no walls: no room snap')
+const inSnap = planPiece(room, own, 'goldwood_slab_wide', s2![0], s2![1], 0)
+ok(!('why' in inSnap), `and the snapped slab plans inside the walled room (${'why' in inSnap ? inSnap.why : ''})`)
+const two = 'why' in inSnap ? null : planPiece(inSnap.works, own, 'goldwood_slab_wide', ...(roomSnap(room.walls, 'goldwood_slab_wide', I + 0.6, J + 0.6, 0) ?? [0, 0]), 0)
+ok(!!two && !('why' in two), 'two wide slabs snapped into one 3 x 3 room meet at a corner (1 m of 4 shared = 25%)')
 
 if (fails.length) { console.error(`plan-loose: ${fails.length} FAIL\n  ` + fails.join('\n  ')); process.exit(1) }
 console.log(`plan-loose: ${pass} ok`)
