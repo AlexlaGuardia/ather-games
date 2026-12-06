@@ -112,3 +112,34 @@ Seedfall control in the same after-session: 59.9 everywhere (dsf 1 and 2).
 - Unverified: Alex's own desktop DPR / browser (headless Chromium here, not his Chrome); a 60 Hz cap means a 144 Hz monitor was not tested.
 
 Re-run: `tools/edesk-check.sh scripts/arcade-perf-sweep.mts [--games a,b] [--vp 1920x1080,1280x800] [--dsf 2] [--noshadow|--cpu2d|--css '<rules>']`.
+
+## canvasDpr truth
+(world agent world-dprtruth, 12-06 ~05:35 ET; prod; `scripts/canvas-dpr-truth.mts` 99d2206f, read-only, POSTs aborted)
+
+The two reports measured two DIFFERENT layouts. Headless Chrome answers `(hover: hover) and (pointer: fine)` = **false** on
+both the box (llvmpipe) and the EliteDesk (real D3D12), and CDP `Emulation.setEmulatedMedia` hover/pointer features do NOT
+flip it. So `arcade-perf-sweep.mts` (nothing injected) measured the **column cabinet**, whose screen is capped at VW css px
+(`--ac-wscale` 1): `cssWidth <= VW` -> `canvasDpr` = dpr, by design. `m476-crisp-check.mts` injects the real desktop block
+= what a mouse desktop gets. M476's report was right; the perf sweep's "native size, just stretched" was a harness artefact.
+268f5c68 (willReadFrequently) did not touch canvasDpr: dpr is computed before getContext (atherdash/page.tsx:483).
+
+Backing store vs shown (getBoundingClientRect). Box and EliteDesk printed byte-identical tables. plain = perf-sweep page,
+desk = m476 page (desktop block injected). Ward is 480x600, the other three 400x600.
+
+| viewport | layout | Atherdash / Seedfall / Updraft (each identical) | Ward |
+|---|---|---|---|
+| 1280x800 @1 | plain (column) | 400x600 shown 385x578 (1.04 crisp) | 480x600 shown 432x540 (1.11) |
+| 1280x800 @1 | desk | **600x900** shown 477x716 (1.26 crisp) | 720x900 shown 573x716 (1.26) |
+| 1280x800 @2 | plain | 800x1200 shown 385x578 (1.04) | 960x1200 shown 432x540 (1.11) |
+| 1280x800 @2 | desk | 1000x1500 shown 477x716 (1.05) | 1200x1500 shown 573x716 (1.05) |
+| 1920x1080 @1 | plain | 400x600 shown 400x600 (1.00) | 480x600 shown 450x563 (1.07) |
+| 1920x1080 @1 | desk | **800x1200** shown 664x996 (1.20 crisp) | 960x1200 shown 797x996 (1.20) |
+| 1920x1080 @2 | plain | 800x1200 shown 400x600 (1.00) | 960x1200 shown 450x563 (1.07) |
+| 1920x1080 @2 | desk | 1200x1800 shown 664x996 (**0.90**, x1.11 soft) | 1440x1800 shown 797x996 (0.90) |
+
+- 1920@2 desktop is 10% under: the want is 3.32, `canvasDpr` caps at 3 (fill-cost cap, by design). Not a bug.
+- **Consequence for the perf result:** the sweep's Atherdash 59.9 after 268f5c68 was the 400x600 column canvas. Re-run with
+  the new `--desk` flag (fbeef3b3, EliteDesk D3D12 UHD 630, prod): Atherdash 1920x1080 **title 29.9 (24 long frames) / play
+  30.0 RED** at 800x1200; 1280x800 (600x900) 59.9/59.9 ok; Seedfall 59.9 everywhere. The 30 fps red is NOT fixed for a
+  1920 mouse desktop: the software-raster glows don't scale to 4x the pixels. The glow-sprite bake in "Still open" is the fix.
+- Future perf sweeps: always pass `--desk` (the real desktop layout); without it every portrait cabinet is the column one.
