@@ -27,6 +27,7 @@ async function open(br: Awaited<ReturnType<typeof puppeteer.launch>>) {
   // every opening step + line as it is drawn, from the document's first frame (open-1 can come and go before a late read)
   await p.evaluateOnNewDocument(() => {
     const w = window as any; w.__seen = []
+    try { w.__clean0 = { ls: localStorage.length, ck: document.cookie } } catch { w.__clean0 = null }   // the profile as the document starts, before the page's own scripts write
     const rec = () => { const el = document.querySelector('[data-open]'); if (!el) return; const s = el.getAttribute('data-open')!, t = el.querySelector('[data-open-text]')?.textContent ?? ''
       const last = w.__seen[w.__seen.length - 1]; if (!last || last.s !== s || last.t !== t) w.__seen.push({ s, t }) }
     const go = () => new MutationObserver(rec).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-open'] })
@@ -48,7 +49,7 @@ async function open(br: Awaited<ReturnType<typeof puppeteer.launch>>) {
 async function newborn(br: Awaited<ReturnType<typeof puppeteer.launch>>) {
   const { ctx, p, errs, poll, ev, shot, born } = await open(br)
   await p.goto(`${url}/`, { waitUntil: 'load', timeout: 120000 })
-  ok(await ev(() => localStorage.length === 0 && document.cookie === ''), 'N. a clean profile: no storage, no cookies on the front door')
+  { const c0 = await ev(() => (window as any).__clean0); ok(!!c0 && c0.ls === 0 && c0.ck === '', `N. a clean profile: no storage, no cookies as the front door starts (${JSON.stringify(c0)})`) }
   // the front door's Play (the hero's link to the game), clicked as a player would
   const play = await p.$$eval('a', as => (as as HTMLAnchorElement[]).filter(a => /^\s*Play\s*$/i.test(a.innerText) && a.getAttribute('href')?.startsWith('/shimmer/')).map(a => a.getAttribute('href')))
   ok(play.length > 0, `N. the front door has a Play link into the game (${play.join(', ')})`)
