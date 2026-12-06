@@ -63,6 +63,9 @@ export default function SquallPage() {
   const modeRef = useRef(mode); modeRef.current = mode
   const [dailyBest, setDailyBest] = useState(0)
   const [shared, setShared] = useState(false)
+  const [paused, setPaused] = useState(false) // Esc / P, or the window losing focus mid-run
+  const pausedRef = useRef(false); pausedRef.current = paused
+  const deadAtRef = useRef(0) // when Unmade showed (a held key must not skip it)
 
   useNoScroll()
 
@@ -76,7 +79,7 @@ export default function SquallPage() {
     joy.current = { active: false, baseX: 0, baseY: 0, curX: 0, curY: 0, pid: -1 }
     keys.current.clear()
     voMileRef.current = 0; vo.reset() // fresh run: re-arm the commentator
-    setScore(0); setGraze(0); setNewBest(false); setSurvived(0); setShared(false)
+    setScore(0); setGraze(0); setNewBest(false); setSurvived(0); setShared(false); setPaused(false)
     setPhase('ready')
   }, [])
 
@@ -149,7 +152,7 @@ export default function SquallPage() {
       last = ts
 
       if (grazeFx.current > 0) grazeFx.current = Math.max(0, grazeFx.current - dt)
-      if (w.state === 'playing') {
+      if (w.state === 'playing' && !pausedRef.current) {
         applyHeading()
         const ev = tick(w, dt)
         if (ev.spawned) sfx.play('warn')
@@ -163,7 +166,7 @@ export default function SquallPage() {
           const b = saveBest(w.score); const isBest = w.score > 0 && w.score >= b
           setBest(b); setNewBest(isBest)
           if (modeRef.current === 'daily') setDailyBest(saveDailyBest('squall', w.score))
-          setPhase('dead')
+          setPhase('dead'); deadAtRef.current = performance.now()
           vo.play(isBest ? 'best' : 'over')
         }
         syncT.current += dt
@@ -200,6 +203,53 @@ export default function SquallPage() {
 
   useStartKey(start, phase === 'ready')
 
+  // Unmade: Enter / Space = back to the title for another run (not a held key, not while typing a name)
+  useEffect(() => {
+    if (phase !== 'dead') return
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ' && e.code !== 'Space') return
+      if (e.repeat || performance.now() - deadAtRef.current < 350) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return
+      e.preventDefault()
+      restart()
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [phase, restart])
+
+  // pause: Esc / P toggles mid-run; losing focus (blur / hidden tab) pauses on its own
+  useEffect(() => {
+    if (phase !== 'playing') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' && e.key !== 'p' && e.key !== 'P') return
+      e.preventDefault()
+      setPaused((v) => !v)
+    }
+    const hold = () => setPaused(true)
+    const onVis = () => { if (document.visibilityState === 'hidden') hold() }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('blur', hold)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('blur', hold)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [phase])
+  // the bed rests while paused; a fresh run's keys start clean on resume
+  useEffect(() => {
+    if (phase !== 'playing') return
+    if (paused) { music.stop(); keys.current.clear() } else music.start()
+  }, [paused, phase])
+
+  // MOUSE steering: the mote chases the cursor over the arena (the canvas itself is pointer-events-none)
+  const onArenaPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') return
+    const r = e.currentTarget.getBoundingClientRect()
+    pointer.current = { x: ((e.clientX - r.left) / r.width) * VW, y: ((e.clientY - r.top) / r.height) * VH, active: true }
+  }
+
   return (
     <ArcadeCabinet gameId="squall" wall={1} maxWidth={cabinetMaxW(VW, VH)}>
       <div className="w-full flex items-center justify-between mb-3" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
@@ -218,7 +268,8 @@ export default function SquallPage() {
         <span className="gx-label text-[9px] tracking-wider ml-auto" style={{ color: VOID }}>graze <span className="text-[#e8feff] tabular-nums">{graze}</span></span>
       </div>
 
-      <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(VW, VH), aspectRatio: `${VW} / ${VH}`, ['--gx-accent' as string]: ACCENT } as React.CSSProperties}>
+      <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(VW, VH), aspectRatio: `${VW} / ${VH}`, ['--gx-accent' as string]: ACCENT } as React.CSSProperties}
+        onPointerMove={onArenaPointer} onPointerDown={onArenaPointer}>
         <canvas
           ref={canvasRef}
           className="w-full h-full block rounded-md pointer-events-none"
@@ -246,6 +297,16 @@ export default function SquallPage() {
             {mode === 'daily'
               ? dailyBest > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">today&apos;s best <span className="text-[#e8feff] tabular-nums">{dailyBest}</span></div>
               : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">best <span className="text-[#e8feff] tabular-nums">{best}</span></div>}
+          </div>
+        )}
+
+        {phase === 'playing' && paused && (
+          <div data-pause className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-md bg-[#05030d]/72 text-center">
+            <div className="gx-title text-lg tracking-[0.3em] uppercase" style={{ color: ACCENT, textShadow: `0 0 14px ${ACCENT}` }}>paused</div>
+            <button data-pause-resume autoFocus onClick={() => setPaused(false)} className="gx-label text-[11px] text-[#05030d] hover:brightness-110 px-5 py-2 rounded-[2px]" style={{ background: ACCENT, boxShadow: `0 0 18px ${ACCENT}80` }}>
+              resume
+            </button>
+            <span className="text-[9px] font-mono tracking-[0.18em] uppercase" style={{ color: `${ACCENT}80` }}>Esc · P</span>
           </div>
         )}
 
@@ -283,7 +344,7 @@ export default function SquallPage() {
         onStick={onStick}
         onStickEnd={onStickEnd}
         hint="drag the stick to weave the storm"
-        keyLegend={[{ keys: 'W A S D', label: 'weave' }]}
+        keyLegend={[{ keys: 'W A S D / mouse', label: 'weave' }, { keys: 'Esc / P', label: 'pause' }]}
       />
 
     </ArcadeCabinet>
