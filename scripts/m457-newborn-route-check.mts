@@ -40,7 +40,7 @@ async function open(br: Awaited<ReturnType<typeof puppeteer.launch>>) {
     const tapText = (re: RegExp) => p.evaluate((src: string) => { const r = new RegExp(src); const el = [...document.querySelectorAll('button,[role=button],div')].find(e => r.test((e as HTMLElement).innerText?.trim() ?? '')) as HTMLElement | undefined; el?.click(); return !!el }, re.source)
     ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 120000), `${tag}. the birth gate shows for a keeper with nothing saved`)
     await tapText(/^BE BORN/)
-    ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 45000), `${tag}. the look creator opens`)
+    ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 90000), `${tag}. the look creator opens`)   // the box runs ~3 fps
     await (await p.$('[data-creator-done]'))?.click(); await passBirthKit(p)
   }
   return { ctx, p, errs, poll, ev, shot, born }
@@ -82,9 +82,11 @@ async function returning(br: Awaited<ReturnType<typeof puppeteer.launch>>) {
   await born('R')
   await sleep(12000)
   ok(/\/shimmer\/open\/ather/.test(p.url()) && await ev(() => localStorage.getItem('open.spine.v1')) === null, `R. an old-flow keeper (?spine=0) is born in the Ather, no spine (${p.url()})`)
-  // the keeper from before M457: no device flag on their browser at all
-  await ev(() => localStorage.removeItem('open.spine.flag'))
-  await sleep(2500)   // the page's own saves land
+  // the keeper from before M457 who has PLAYED (met Greg: spine.ts isSpineNewborn's own line; a keeper born and gone with no
+  // progress at all is still a newborn by M402's rule and is moved, on purpose), and no device flag on their browser at all
+  await p.goto(`${url}/`, { waitUntil: 'load', timeout: 120000 })   // off the game page first: its pagehide save would put the old tutorial save back
+  await ev(() => { const k = 'open.tutorial.v1', t = JSON.parse(localStorage.getItem(k) ?? 'null'); if (t) localStorage.setItem(k, JSON.stringify({ ...t, greg: { ...t.greg, welcome: true } })); localStorage.removeItem('open.spine.flag') })
+  ok(await ev(() => JSON.parse(localStorage.getItem('open.tutorial.v1') ?? 'null')?.greg?.welcome === true), 'R. the returning keeper has met Greg (their tutorial save)')
   await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p).catch(() => false)
   ok(await poll(() => ev(() => !!(window as any).__drive?.foot?.()), 120000), 'R. the Ather page loads the keeper back')
