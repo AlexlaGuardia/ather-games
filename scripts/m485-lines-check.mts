@@ -24,6 +24,8 @@ const ok = (c: boolean, m: string) => { if (!c) fails++; console.log(`${c ? 'PAS
 const DOC = readFileSync('docs/lines/arcade-ui-2026-12-06.md', 'utf8')
 // every expected line below must be quoted in the doc itself (guards against a typo here passing a typo in the page)
 const inDoc = (s: string) => DOC.includes(s.replace(/&apos;/g, "'"))
+// PHONE twins the doc writes as "same, opening `X`": the opening + the DESK tail are each quoted, the joined line is not
+const COMPOSED = new Set(['drag the stick to steer. graze the dross, swallow a seed to take its colour, gather motes to boost. keep eating or you fade. never put your head into another worm.'])
 
 type Want = { desk?: string[]; phone?: string[]; both?: string[]; deskNot?: string[]; phoneNot?: string[]; bothNot?: string[] }
 // the doc'd cabinets in s1 (em-dash rule applies); seedfall + lucernyx carry only the shared mute pair
@@ -49,10 +51,11 @@ const WANT: Record<string, Want> = {
     desk: ['arrows / WASD'], phoneNot: ['arrows / WASD'], phone: ['◄ ► turn · ▲ thrust'],
   },
   rekindle: {},
-  vault: { desk: ['or press Space'], phone: ['tap to vault', 'tap for a short hop · hold to float higher'], bothNot: ['tap = short hop'] },
+  // Vault opens on its title card: the check picks endless + START to reach the ready card the doc's lines sit on
+  vault: { desk: ['vault the void\'s tears. land on the grey to unmake it and earn one more leap. you cannot hold the light still. carry it.', 'or press Space'], phone: ['vault the void\'s tears. land on the grey to unmake it and earn one more leap. you cannot hold the light still. carry it.', 'tap to vault', 'tap for a short hop · hold to float higher'], bothNot: ['tap = short hop'] },
 }
 const MUTE_ONLY = ['seedfall', 'lucernyx']
-for (const w of Object.values(WANT)) for (const s of [...(w.desk ?? []), ...(w.phone ?? []), ...(w.both ?? [])]) if (!inDoc(s)) { ok(false, `check typo: "${s}" is not quoted in the doc`) }
+for (const w of Object.values(WANT)) for (const s of [...(w.desk ?? []), ...(w.phone ?? []), ...(w.both ?? [])]) if (!COMPOSED.has(s) && !inDoc(s)) { ok(false, `check typo: "${s}" is not quoted in the doc`) }
 
 const ids = [...Object.keys(WANT), ...MUTE_ONLY].filter(id => !only.length || only.includes(id))
 const DESKTOP_CSS = `document.addEventListener('DOMContentLoaded', () => { for (const s of document.querySelectorAll('style')) { const t = s.textContent || ''; const i = t.indexOf('@media (hover: hover) and (pointer: fine)'); if (i < 0) continue; const a = t.indexOf('{', i); let d = 0, j = a; for (; j < t.length; j++) { if (t[j] === '{') d++; else if (t[j] === '}') { d--; if (d === 0) break } } const st = document.createElement('style'); st.setAttribute('data-m485-desktop', ''); st.textContent = t.slice(a + 1, j) + ' [data-dev=desk]{display:inline !important} [data-dev=phone]{display:none !important}'; document.head.appendChild(st); break } })`
@@ -67,6 +70,16 @@ async function open(id: string, dev: 'desk' | 'phone'): Promise<Page> {
   if (g.tier === 'back-room') await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 })
   await p.goto(`${url}/${id}`, { waitUntil: 'networkidle2', timeout: 90000 })
   await sleep(1500)
+  if (id === 'vault') {
+    const clicked = await p.evaluate(() => {
+      const b = [...document.querySelectorAll('[data-vault-title] button')].find(x => (x.textContent ?? '').trim().toLowerCase() === 'endless') as HTMLElement | undefined
+      b?.click(); return !!b
+    })
+    await sleep(300)
+    await p.evaluate(() => { ([...document.querySelectorAll('[data-vault-title] button')].find(x => /START/.test(x.textContent ?? '')) as HTMLElement | undefined)?.click() })
+    await sleep(1200)
+    if (!clicked) console.log('NOTE vault: no endless chip on the title card')
+  }
   return p
 }
 
