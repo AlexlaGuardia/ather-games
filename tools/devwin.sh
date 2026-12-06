@@ -124,7 +124,9 @@ if [ "$OWN" = 1 ]; then
   DIST=".next-$LANE"
   echo ">> lane '$LANE' --own: its own next dev, dist=$DIST port=$PORT (~2 GB; the shared server is untouched)"
   # ARCADE_BOARDS_DIR (M484): never the PUBLIC arcade boards from a dev server (same cwd as prod).
-  env ARCADE_BOARDS_DIR="$REPO/data/leaderboards-dev" NEXT_DIST_DIR="$DIST" npx next dev -p "$PORT" &
+  # Dev never writes PROD accounts.db (12-06): its own copy, seeded from prod if missing (tools/accounts-dev-seed.sh).
+  bash "$REPO/tools/accounts-dev-seed.sh" || true
+  env ACCOUNTS_DB_PATH="$REPO/data/accounts-dev.db" ARCADE_BOARDS_DIR="$REPO/data/leaderboards-dev" NEXT_DIST_DIR="$DIST" npx next dev -p "$PORT" &
   DEV_PID=$!
   printf 'lane=%s\npid=%s\nport=%s\nsession=%s\nts=%s\nown=1\n' "$LANE" "$DEV_PID" "$PORT" "${COORD_SESSION:-}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$REG"
   echo ">> registered: $REG (pid $DEV_PID, own). 'coord release $LANE' or 'coord reap' stops it"

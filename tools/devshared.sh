@@ -55,7 +55,9 @@ _shared_start() {
     # setsid: it must outlive the lane shell that happened to start it. `9>&-`: it must NOT inherit the
     # flock fd, or the server holds the lock for its whole life and every other lane hangs joining (found in test).
     # ARCADE_BOARDS_DIR (M484): same cwd as prod, so without it a dev POST writes the PUBLIC arcade boards.
-    ARCADE_BOARDS_DIR="$REPO/data/leaderboards-dev" NEXT_DIST_DIR="$DEV_SHARED_DIST" setsid npx next dev -p "$DEV_SHARED_PORT" > "$SHARED_LOG" 2>&1 < /dev/null 9>&- &
+    # Dev never writes PROD accounts.db (12-06): its own copy, seeded from prod if missing (tools/accounts-dev-seed.sh).
+    bash "$REPO/tools/accounts-dev-seed.sh" || true
+    ACCOUNTS_DB_PATH="$REPO/data/accounts-dev.db" ARCADE_BOARDS_DIR="$REPO/data/leaderboards-dev" NEXT_DIST_DIR="$DEV_SHARED_DIST" setsid npx next dev -p "$DEV_SHARED_PORT" > "$SHARED_LOG" 2>&1 < /dev/null 9>&- &
     printf 'pid=%s\nport=%s\nts=%s\n' "$!" "$DEV_SHARED_PORT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$SHARED_REC"
 }
 
