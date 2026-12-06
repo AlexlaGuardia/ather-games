@@ -31,7 +31,8 @@ export const ATHER_HUE: Record<BiomeId, [number, number, number]> = {
   4: [176, 150, 196],   // rock
 }
 
-type PlatePx = { w: number; h: number; px: Uint8ClampedArray }
+/** `wet` (M398): 1 where the pixel is water (the band wash leaves those alone: map-paint.ts bandWash) */
+type PlatePx = { w: number; h: number; px: Uint8ClampedArray; wet: Uint8Array }
 /** The plate, all at once (tests, the fold map). */
 export function atherPlatePixels(W: Wilds, mpp = PLATE_MPP): PlatePx {
   const g = platePixelSteps(W, mpp); let r = g.next(); while (!r.done) r = g.next(); return r.value
@@ -63,6 +64,7 @@ export function* platePixelSteps(W: Wilds, mpp = PLATE_MPP): Generator<void, Pla
   const wet = new Uint8Array(w * h)
   for (let k = 0; k < w * h; k++) wet[k] = biomeOf[k] === BIOME.water || hgt[k] < wy ? 1 : 0
   yield
+  const water = wet.slice()   // M398: kept for the band wash (wet is turned into the land mask below)
   const toWater = distanceField(wet, w, h)
   for (let k = 0; k < w * h; k++) wet[k] = wet[k] ? 0 : 1
   const toLand = distanceField(wet, w, h)
@@ -129,21 +131,21 @@ export function* platePixelSteps(W: Wilds, mpp = PLATE_MPP): Generator<void, Pla
       return d > 0.86 ? 0.93 : 0.97 + lit * 0.09
     })
   }
-  return { w, h, px }
+  return { w, h, px, wet: water }
 }
 
 /** Browser: the plate on a canvas (cached per tile by the caller). */
 export function atherPlateCanvas(W: Wilds): HTMLCanvasElement {
-  const { w, h, px } = atherPlatePixels(W)
-  const c = document.createElement('canvas'); c.width = w; c.height = h
-  const ctx = c.getContext('2d')!, img = ctx.createImageData(w, h)
-  img.data.set(px); ctx.putImageData(img, 0, 0)
-  return c
+  return toCanvas(atherPlatePixels(W))
 }
+/** M398: a plate canvas's water mask (null = not a Wilds plate / not known) */
+const WET = new WeakMap<HTMLCanvasElement, Uint8Array>()
+export const plateWet = (c: HTMLCanvasElement): Uint8Array | null => WET.get(c) ?? null
 const cache = new Map<string, HTMLCanvasElement>()
-const toCanvas = ({ w, h, px }: PlatePx) => {
+function toCanvas({ w, h, px, wet }: PlatePx): HTMLCanvasElement {
   const c = document.createElement('canvas'); c.width = w; c.height = h
-  const ctx = c.getContext('2d')!, img = ctx.createImageData(w, h); img.data.set(px); ctx.putImageData(img, 0, 0); return c
+  const ctx = c.getContext('2d')!, img = ctx.createImageData(w, h); img.data.set(px); ctx.putImageData(img, 0, 0)
+  WET.set(c, wet); return c
 }
 const keep = (name: string, c: HTMLCanvasElement) => {
   cache.set(name, c)

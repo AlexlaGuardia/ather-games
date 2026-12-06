@@ -3,14 +3,14 @@
 // Browser-only (canvas). `tileOff` = the anchor tile's centre in continent coords (the fog's grid is continent-wide);
 // (ox, oz) = this tile's centre in Wilds world coords.
 
-import { atherPlate, atherPlateLazy } from './plate'
+import { atherPlate, atherPlateLazy, plateWet } from './plate'
 import { ATHER_CLOUD, drawCloud } from '../../ui/map-kit'
 import { FOG_CELL, cellOrigin, type Fog } from './explored'
 import { GREG_WAYMARK, type Waymark } from './waymarks'
 import type { Wilds } from './wilds'
 import { STATE_LOOK, type AreaState } from './spread-map'
-import { bandsLive, bandsPicture, BAND_MAP_ALPHA } from './bands'   // M395 s0
-import { streetMask, streetRGBA, type PaintTex } from './map-paint'   // M398 s1
+import { bandsLive, bandsPicture, BAND_MAP_ALPHA, type BandGrid } from './bands'   // M395 s0
+import { streetMask, streetRGBA, bandWash, type PaintTex } from './map-paint'   // M398 s1
 import { groundPaintTextureOnce, type GroundPaint } from './ground-paint'
 
 /** `state` = what it reads on the spread map (M121 s2: four states; Unseen is not drawn) */
@@ -51,6 +51,22 @@ function streetPicture(W: Wilds, ox: number, oz: number): HTMLCanvasElement | nu
   streetPics.set(key, c); while (streetPics.size > 16) streetPics.delete(streetPics.keys().next().value!)
   return c
 }
+// ── M398 s1 follow-up: the plate with the band hue on its land (water untouched), once per plate canvas + band grid
+const WASHED = new WeakMap<HTMLCanvasElement, { bg: BandGrid; c: HTMLCanvasElement }>()
+function washedPlate(plate: HTMLCanvasElement, bg: BandGrid, ox: number, oz: number, sx: number, sz: number): HTMLCanvasElement | null {
+  const hit = WASHED.get(plate); if (hit && hit.bg === bg) return hit.c
+  const wet = plateWet(plate), w = plate.width, h = plate.height
+  if (!wet || wet.length !== w * h || typeof document === 'undefined') return null
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  const x = c.getContext('2d', { willReadFrequently: true })!
+  x.imageSmoothingEnabled = true
+  x.drawImage(bandsPicture(bg), (ox - sx / 2 - bg.x0) / bg.cell, (oz - sz / 2 - bg.z0) / bg.cell, sx / bg.cell, sz / bg.cell, 0, 0, w, h)
+  const band = x.getImageData(0, 0, w, h).data
+  x.clearRect(0, 0, w, h); x.drawImage(plate, 0, 0)
+  const img = x.getImageData(0, 0, w, h)
+  img.data.set(bandWash(img.data, band, wet, BAND_MAP_ALPHA)); x.putImageData(img, 0, 0)
+  WASHED.set(plate, { bg, c }); return c
+}
 /** M397: the fold map pins each settlement with the map icon family (ui/map-icons.tsx), World coords */
 export const getMapSettlements = () => mapSettlements
 export function composeTilePicture(c: HTMLCanvasElement, W: Wilds, o: {
@@ -63,11 +79,13 @@ export function composeTilePicture(c: HTMLCanvasElement, W: Wilds, o: {
   const ctx = c.getContext('2d')!, sx = W.meta.sizeX, sz = W.meta.sizeZ, k = N / sx
   ctx.imageSmoothingEnabled = true
   const plate = o.lazy ? atherPlateLazy(W) : atherPlate(W)
-  if (plate) ctx.drawImage(plate, 0, 0, N, N); else { ctx.fillStyle = '#c3d8a0'; ctx.fillRect(0, 0, N, N) }   // a plain meadow until the plate lands
-  const P = (x: number, z: number): [number, number] => [(x + sx / 2) * k, (z + sz / 2) * (N / sz)]
   // M395 s0 / M396 s2: the v2 Wilds' zone regions tint the plate (the region raster's cells under this tile, smoothed); off = not drawn
+  // M398 s1 follow-up: on a known plate the wash is baked per plate on the LAND only (map-paint.ts bandWash), so the sea keeps its own blue
   const bg = bandsLive()
-  if (bg) {
+  const washed = plate && bg ? washedPlate(plate, bg, o.ox, o.oz, sx, sz) : null
+  if (washed || plate) ctx.drawImage(washed ?? plate!, 0, 0, N, N); else { ctx.fillStyle = '#c3d8a0'; ctx.fillRect(0, 0, N, N) }   // a plain meadow until the plate lands
+  const P = (x: number, z: number): [number, number] => [(x + sx / 2) * k, (z + sz / 2) * (N / sz)]
+  if (bg && !washed) {
     const pic = bandsPicture(bg), u0 = (o.ox - sx / 2 - bg.x0) / bg.cell, v0 = (o.oz - sz / 2 - bg.z0) / bg.cell
     // M398 s1: a COLOUR wash (the band's hue over the plate's own light), so the hillshade, contours and canopy still read under it
     ctx.save(); ctx.globalAlpha = BAND_MAP_ALPHA; ctx.globalCompositeOperation = 'color'; ctx.imageSmoothingEnabled = true

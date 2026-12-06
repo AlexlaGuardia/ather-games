@@ -1,6 +1,6 @@
 // BETA M398 s1: the maps' painted terrain (map-paint.ts) + its bake into the plate (plate.ts).
 // Run: npx tsx src/app/shimmer/open/ather/map-paint.test.ts
-import { hillshade, SHADE_MIN, SHADE_MAX, elevLift, HIGH_MAX, shoreGlow, SHORE_GLOW_M, distanceField, streetMask, streetRGBA, STREET_RGB, type PaintTex } from './map-paint'
+import { hillshade, SHADE_MIN, SHADE_MAX, elevLift, HIGH_MAX, shoreGlow, SHORE_GLOW_M, distanceField, streetMask, streetRGBA, STREET_RGB, bandWash, hueOnto, type PaintTex } from './map-paint'
 import { atherPlatePixels } from './plate'
 import { groundPaintTexture, groundPaintTextureOnce, paintGround, GP_CELL } from './ground-paint'
 import type { Wilds } from './wilds'
@@ -49,6 +49,24 @@ const rgb2 = (x: number, z: number) => { const i = Math.floor((x + sx / 2) / 2),
 ok(rgb(-78, 0)[0] > rgb2(-78, 0)[0] + 10 && rgb(-78, 0)[0] - rgb2(-78, 0)[0] > rgb(-78, 0)[2] - rgb2(-78, 0)[2], `the land's edge along the sea glows warm (${rgb(-78, 0)} vs no sea ${rgb2(-78, 0)})`)
 ok(rgb(-40, 0).every((v, q) => Math.abs(v - rgb2(-40, 0)[q]) <= 3), `land 40 m from the sea has no glow (${rgb(-40, 0)} ~ ${rgb2(-40, 0)}: only the lift moves with the water line)`)
 ok(lum(-84, 0) > lum(-98, 0) + 20, `the water's lip by the land glows (${lum(-84, 0)} vs ${lum(-98, 0)}; -84, past the shore pixel's depth line)`)
+
+// ── M398 s1 follow-up: the band wash tints the LAND only; a water cell under a band keeps the sea's own colour (the east sea went teal)
+{ const at = (x: number, z: number) => Math.floor((z + sz / 2) / 2) * P.w + Math.floor((x + sx / 2) / 2)
+  ok(P.wet.length === P.w * P.h && P.wet[at(-98, 0)] === 1 && P.wet[at(-84, 0)] === 1 && P.wet[at(40, 0)] === 0 && P.wet[at(-78, 0)] === 0, 'the plate keeps its water mask (sea = 1, land = 0)')
+  const band = new Uint8ClampedArray(P.w * P.h * 4)
+  for (let k = 0; k < P.w * P.h; k++) { band[k * 4] = 40; band[k * 4 + 1] = 190; band[k * 4 + 2] = 170; band[k * 4 + 3] = 255 }   // a teal band over the whole tile
+  const out = bandWash(P.px, band, P.wet, 0.5), px = (a: Uint8ClampedArray, k: number) => [a[k * 4], a[k * 4 + 1], a[k * 4 + 2]]
+  const sea = [at(-98, 0), at(-90, 0), at(-84, 0)]
+  ok(sea.every(k => px(out, k).every((v, q) => v === px(P.px, k)[q])), `a water cell under a band keeps the sea colour, lip glow included (${px(out, sea[0])} = ${px(P.px, sea[0])})`)
+  const land = at(40, 0), dl = px(out, land).map((v, q) => v - px(P.px, land)[q])
+  ok(dl[1] > 6 && dl[0] < -6, `land under the band is still tinted toward its hue (${px(P.px, land)} -> ${px(out, land)})`)
+  const L = (c: number[]) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+  ok(Math.abs(L(px(out, land)) - L(px(P.px, land))) < 3, 'the wash keeps the land\'s light (hue only)')
+  ok(out !== P.px && px(P.px, land).join() === rgb(40, 0).join(), 'the plate itself is untouched (a new picture)')
+  const noBand = bandWash(P.px, new Uint8ClampedArray(P.w * P.h * 4), P.wet, 0.5)
+  ok(noBand.every((v, k) => v === P.px[k]), 'no band cell = no wash')
+  const g = hueOnto([128, 128, 128], [255, 0, 0])
+  ok(near(L(g), 128, 0.5) && g[0] > g[1] && g.every(v => v >= 0 && v <= 255), `hueOnto: red hue at grey's light, in range (${g.map(v => v.toFixed(0))})`) }
 
 // ── streets: a painted stroke on a tile; the mask lands where it was painted, in the tile's own pixels
 const gpA = paintGround(undefined, 1030, 40, 6, 'path', 1), gp = { ...gpA, ...paintGround(gpA, 1100, -300, 5, 'path', 1) }   // paintGround returns the dab's cells

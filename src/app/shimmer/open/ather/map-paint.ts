@@ -72,6 +72,32 @@ export function distanceField(inside: Uint8Array, w: number, h: number): Float32
   return D
 }
 
+// ── THE BAND WASH (M398 s1 follow-up): the zone band's hue over the plate's own light (the canvas 'color' blend, W3C SetLum), on
+//    the LAND only: a water pixel keeps the sea's own colour (the band hue turned the east sea teal), its lip glow included.
+/** The 'color' blend of one pixel: the band's hue + saturation at the plate's luminance (0..255 in and out, clipped as the spec). */
+export function hueOnto(base: readonly number[], band: readonly number[]): [number, number, number] {
+  const L = (c: readonly number[]) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+  const d = L(base) - L(band), c = [band[0] + d, band[1] + d, band[2] + d], l = L(c)
+  const n = Math.min(c[0], c[1], c[2]), x = Math.max(c[0], c[1], c[2])
+  for (let q = 0; q < 3; q++) {
+    if (n < 0) c[q] = l + (c[q] - l) * l / (l - n)
+    if (x > 255) c[q] = l + (c[q] - l) * (255 - l) / (x - l)
+  }
+  return [c[0], c[1], c[2]]
+}
+/** The plate washed by the band picture (`band` = RGBA at the plate's size; its alpha x `alpha` = how far), skipping every pixel
+ *  where `wet[k]` is set (the plate's water: plate.ts). Returns new RGBA; `plate` is untouched. */
+export function bandWash(plate: Uint8ClampedArray, band: Uint8ClampedArray, wet: Uint8Array, alpha: number): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(plate)
+  for (let k = 0; k < wet.length; k++) {
+    const o = k * 4, a = alpha * band[o + 3] / 255
+    if (wet[k] || !a) continue
+    const h = hueOnto([plate[o], plate[o + 1], plate[o + 2]], [band[o], band[o + 1], band[o + 2]])
+    for (let q = 0; q < 3; q++) out[o + q] = plate[o + q] + (h[q] - plate[o + q]) * a
+  }
+  return out
+}
+
 // ── STREETS (the painted cities' athercret) ────────────────────────────────────────────────────────────────────────────────────
 /** pale cloud-stone (athercret is made by processing the clouds) and its kerb */
 export const STREET_RGB: [number, number, number] = [232, 228, 214]
