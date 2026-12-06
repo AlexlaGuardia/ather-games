@@ -1,6 +1,6 @@
 // M367 s1: npx tsx src/app/shimmer/open/ather/ground-paint.test.ts
 import { paintGround, paintStroke, gpPick, GP_GLSL, cleanGroundPaint, groundPaintTexture, terrainOf, pathOf, terrainLayer, isGpCode, gpKey, GP_CELL, GP_TERRAIN, type GroundPaint } from './ground-paint'
-import { gpCell } from './ground-paint'
+import { gpCell, gpTexScale, GP_TEX_MAX, GP_TEX_TEXELS } from './ground-paint'
 import { mergeEdits, type Edits } from './wilds-edits'
 import { readFileSync } from 'node:fs'
 import { cleanLayer, sameLayer, layerSize } from '../../world/builder'
@@ -122,5 +122,34 @@ const LA = cleanLayer({ v: 1, tiles: {}, water: {}, falls: {}, gpaint: { '1_1': 
 ok(JSON.stringify(LA.gpaint) === JSON.stringify({ '1_1': 2, '2_1': 16 }) && layerSize(LA).gpaint === 2, 'cleanLayer keeps gpaint (junk dropped), layerSize counts it')
 ok(!sameLayer(LA, cleanLayer({ v: 1, tiles: {}, water: {}, falls: {}, gpaint: { '1_1': 3, '2_1': 0x10 } })) && sameLayer(LA, cleanLayer(JSON.parse(JSON.stringify(LA)))), 'sameLayer sees a paint change, not a round trip')
 ok(!('gpaint' in cleanLayer({ v: 1, tiles: {}, water: {}, falls: {} })), 'no paint = no gpaint key (an unpainted layer is byte-identical to before)')
+
+// BETA M398 (magi-gpcap 12-06): the texture's size cap never drops a painted cell. Every painted cell maps to a texel INSIDE the
+// texture, and that texel carries its path (a path cell's texel is a path) and a terrain (a terrain cell's texel is painted).
+const covers = (m: GroundPaint) => {
+  const t = groundPaintTexture(m)!; let bad = 0
+  for (const [k, v] of Object.entries(m)) {
+    const [i, j] = k.split('_').map(Number), x = (i + 0.5) * GP_CELL, z = (j + 0.5) * GP_CELL
+    const a = Math.floor((x - t.x0) / t.cell), b = Math.floor((z - t.z0) / t.cell)
+    if (a < 0 || b < 0 || a >= t.w || b >= t.h) { bad++; continue }
+    const o = (b * t.w + a) * 4
+    if ((pathOf(v) && !t.data[o + 1]) || (terrainOf(v) && !t.data[o]) || t.data[o + 3] !== 255) bad++
+  }
+  return { t, bad }
+}
+// Alex's published ather2 paint (2513 x 1228 cells: the old 2048 cap cut everything east of x ~572)
+const A2 = cleanGroundPaint(JSON.parse(readFileSync('src/app/shimmer/world/ather2-edits.json', 'utf8')))
+const c2 = covers(A2), east = Object.keys(A2).filter(k => +k.split('_')[0] * GP_CELL > 600 && pathOf(A2[k])).length
+ok(c2.bad === 0 && east > 0 && c2.t.cell === GP_CELL, `ather2 paint: all ${Object.keys(A2).length} cells inside a ${c2.t.w}x${c2.t.h} texture at one texel a cell (${east} path cells east of x 600), ${c2.bad} dropped`)
+ok(c2.t.w * c2.t.h <= GP_TEX_TEXELS && c2.t.w <= GP_TEX_MAX, `ather2 texture ${(c2.t.w * c2.t.h * 4 / 1048576).toFixed(1)} MB within the ${(GP_TEX_TEXELS * 4 / 1048576).toFixed(0)} MB budget`)
+// a box past both caps (12 km x 9 km, sparse strokes at the far corners) coarsens, stays in budget, and still drops nothing
+const far: GroundPaint = {}
+for (let d = 0; d < 40; d++) { far[gpKey(-3000 + d, -2000)] = 0x10; far[gpKey(3000 - d, 2500)] = 0x13; far[gpKey(0, d)] = 5; far[gpKey(2999, -2000 + d)] = 0x10 }
+far[gpKey(-3000, -1999)] = 5   // a terrain-only cell sharing a coarse texel with a path cell (after it): the path must survive
+const cf = covers(far)
+ok(cf.bad === 0 && cf.t.cell > GP_CELL && cf.t.w * cf.t.h <= GP_TEX_TEXELS && cf.t.w <= GP_TEX_MAX && cf.t.h <= GP_TEX_MAX, `a 6000x4500-cell box: ${cf.t.w}x${cf.t.h} at ${cf.t.cell} m a texel, in budget, ${cf.bad} dropped`)
+ok(gpTexScale(2513, 1228) === 1 && gpTexScale(4096, 1024) === 1 && gpTexScale(4097, 10) === 2 && gpTexScale(3000, 3000) === 2, 'gpTexScale: 1 while it fits, the smallest k past a cap')
+// the soft read (gpPick, the shader's twin) sees the far-east paint: a path cell's centre deep in a stroke reads as path
+const deep = Object.keys(A2).find(k => { const [i, j] = k.split('_').map(Number); return i * GP_CELL > 600 && [-1, 0, 1].every(di => [-1, 0, 1].every(dj => pathOf(A2[gpKey(i + di, j + dj)]))) })
+ok(!!deep && gpPick(c2.t, (+deep!.split('_')[0] + 0.5) * GP_CELL, (+deep!.split('_')[1] + 0.5) * GP_CELL)[1] === 1, `gpPick reads the path at cell ${deep} (east of x 600)`)
 
 console.log(fails ? `FAIL ${fails}` : 'ALL PASS'); process.exit(fails ? 1 : 0)

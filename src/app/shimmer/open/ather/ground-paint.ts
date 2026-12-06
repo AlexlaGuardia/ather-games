@@ -15,8 +15,20 @@ export type GpTerrain = typeof GP_TERRAIN[number]
 export const GP_PATHS = ['path'] as const
 export type GpMode = 'terrain' | 'path'
 export const GROUND_PAINT_MAX = 400_000
-/** the texture the game builds is at most this many cells a side (4 km at 2 m) */
-export const GP_TEX_MAX = 2048
+/** the texture the game builds is at most this many texels a side (the game is desktop only, M305: every desktop WebGL2 GPU takes
+ *  4096; Alex's UHD 630 takes 16384) ... */
+export const GP_TEX_MAX = 4096
+/** ... and at most this many texels in all (RGBA: 16 MB, the most the old 2048 x 2048 cap could ever cost). BETA M398 (magi-gpcap
+ *  12-06): the old cap CUT the box at 2048 cells a side, so Alex's ather2 paint (2513 cells east-west) lost everything east of
+ *  x ~572. Now a box that fits keeps one texel a cell; a bigger one coarsens to k x k cells a texel (the texel = path if ANY of its
+ *  cells is a path, terrain = its first painted cell's), so every painted cell always lands inside the texture. */
+export const GP_TEX_TEXELS = 2048 * 2048
+/** the cells-per-texel factor for a w x h cell box: 1 when it fits, else the smallest k that fits both caps */
+export function gpTexScale(w: number, h: number): number {
+  let k = 1
+  while (Math.ceil(w / k) > GP_TEX_MAX || Math.ceil(h / k) > GP_TEX_MAX || Math.ceil(w / k) * Math.ceil(h / k) > GP_TEX_TEXELS) k++
+  return k
+}
 const KEY = /^-?\d{1,6}_-?\d{1,6}$/
 
 export const gpCell = (v: number) => Math.floor(v / GP_CELL)
@@ -88,8 +100,9 @@ export function cleanGroundPaint(j: unknown): GroundPaint {
 }
 export const groundPaintCanon = (m: GroundPaint | undefined) => Object.keys(m ?? {}).sort().map(k => [k, m![k]])
 
-/** the layer as a texture's bytes: RGBA, one texel a cell over the painted cells' bounding box (capped at GP_TEX_MAX a side,
- *  cells past it dropped), R = terrain code, G = path code. x0 / z0 = the box's world corner, w / h in cells. null = nothing. */
+/** the layer as a texture's bytes: RGBA over the painted cells' bounding box, one texel a cell (k x k cells a texel past the caps,
+ *  gpTexScale; `cell` = the texel's metres), R = terrain code, G = path code. x0 / z0 = the box's world corner, w / h in texels.
+ *  null = nothing. */
 export function groundPaintTexture(m: GroundPaint): { data: Uint8Array; w: number; h: number; x0: number; z0: number; cell: number } | null {
   let i0 = Infinity, j0 = Infinity, i1 = -Infinity, j1 = -Infinity
   const cells: [number, number, number][] = []
@@ -100,12 +113,14 @@ export function groundPaintTexture(m: GroundPaint): { data: Uint8Array; w: numbe
     if (i < i0) i0 = i; if (j < j0) j0 = j; if (i > i1) i1 = i; if (j > j1) j1 = j
   }
   if (!cells.length) return null
-  const w = Math.min(GP_TEX_MAX, i1 - i0 + 1), h = Math.min(GP_TEX_MAX, j1 - j0 + 1), data = new Uint8Array(w * h * 4)
+  const k = gpTexScale(i1 - i0 + 1, j1 - j0 + 1), w = Math.ceil((i1 - i0 + 1) / k), h = Math.ceil((j1 - j0 + 1) / k), data = new Uint8Array(w * h * 4)
   for (const [i, j, v] of cells) {
-    const a = i - i0, b = j - j0; if (a >= w || b >= h) continue
-    const o = (b * w + a) * 4; data[o] = terrainOf(v); data[o + 1] = pathOf(v); data[o + 3] = 255
+    const o = (Math.floor((j - j0) / k) * w + Math.floor((i - i0) / k)) * 4
+    if (!data[o]) data[o] = terrainOf(v)
+    if (pathOf(v)) data[o + 1] = pathOf(v)
+    data[o + 3] = 255
   }
-  return { data, w, h, x0: i0 * GP_CELL, z0: j0 * GP_CELL, cell: GP_CELL }
+  return { data, w, h, x0: i0 * GP_CELL, z0: j0 * GP_CELL, cell: GP_CELL * k }
 }
 
 /** BETA M398 s1: the same texture, built once per layer OBJECT (the published layer is one object for the page's life): the comic
