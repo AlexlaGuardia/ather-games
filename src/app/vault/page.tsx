@@ -60,6 +60,7 @@ import TitleScene from './TitleScene'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import ArcadeControls, { ArcadeKeyPlate } from '../_components/ArcadeControls'
+import DeskPhone from '../_components/DeskPhone'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 
@@ -430,7 +431,7 @@ export default function VaultPage() {
     return (
       <ArcadeCabinet gameId="vault" wall={1} maxWidth={cabinetMaxW(VW, VH)}>
         <div className="w-full flex items-center justify-end mb-3" style={{ maxWidth: screenMaxW(VW, VH) }}>
-          <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'son' : 'snd'}</button>
+          <button aria-label={muted ? 'turn sound on' : 'turn sound off'} onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'muted' : 'sound'}</button>
         </div>
         <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(VW, VH), aspectRatio: `${VW} / ${VH}`, minHeight: 300, ['--gx-accent' as string]: ACCENT } as React.CSSProperties}>
           <div data-vault-title className="absolute inset-0 isolate overflow-hidden flex flex-col items-center justify-center gap-2.5 rounded-md text-center px-6">
@@ -473,7 +474,7 @@ export default function VaultPage() {
           {/* M462: the title is the cabinet MARQUEE now (ArcadeCabinet) */}
           <div className="gx-label text-[9px] text-[#7fd8e6]/40 mt-0.5">carry the light · leap the tears</div>
         </div>
-        <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'son' : 'snd'}</button>
+        <button aria-label={muted ? 'turn sound on' : 'turn sound off'} onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'muted' : 'sound'}</button>
       </div>
 
       {/* mode select — one clean row, never overlapping the menus (only when not mid-run) */}
@@ -535,14 +536,14 @@ export default function VaultPage() {
         const hasNextLevel = i + 1 < LEVELS_PER_AREA
         const hasNextArea = a + 1 < AREAS.length
         const finished = !hasNextLevel && !hasNextArea // cleared the very last level of the ladder
-        const title = finished ? 'Beyond the teller’s sight' : hasNextLevel ? 'The light carries on' : `${AREAS[a].name} — cleared`
+        const title = finished ? 'Beyond the teller’s sight' : hasNextLevel ? 'The light carries on' : `${AREAS[a].name} cleared`
         return (
         <div className="w-full flex flex-col items-center gap-2 rounded-md border border-white/10 bg-[#070a12]/85 px-6 py-6 text-center" style={{ maxWidth: screenMaxW(VW, VH) }}>
           <div className="gx-title text-lg tracking-[0.25em] uppercase" style={{ color: GOLD, textShadow: `0 0 16px ${GOLD}` }}>{title}</div>
           <div className="gx-label text-[10px] tracking-[0.2em] uppercase text-[#7fd8e6]/55">{AREAS[a].name} · {i + 1} · crossed</div>
           <div className="gx-value font-mono text-[#e8feff] text-4xl leading-none tabular-nums" style={{ textShadow: `0 0 12px ${ACCENT}80` }}>{score}</div>
           <div className="gx-label text-[10px] font-mono text-[#9fd6e0]/55 tracking-wider">crossed <span style={{ color: ACCENT }} className="tabular-nums">{dist}</span> · gathered <span style={{ color: GOLD }} className="tabular-nums">{motes}</span></div>
-          <p className="text-[10px] leading-relaxed text-[#9fd6e0]/70 max-w-[270px] italic mt-0.5">{finished ? 'the tale is told to its heart. the light does not stop — it passes on, still crossing, past where the Mug can follow.' : hasNextLevel ? 'you cannot hold the light still. deeper the crossing goes.' : 'this stretch of the greying is behind you. the descent goes on.'}</p>
+          <p className="text-[10px] leading-relaxed text-[#9fd6e0]/70 max-w-[270px] italic mt-0.5">{finished ? 'the tale is told to its heart. the light does not stop. it passes on, still crossing, past where the Mug can follow.' : hasNextLevel ? 'you cannot hold the light still. deeper the crossing goes.' : 'this stretch of the greying is behind you. the descent goes on.'}</p>
           <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
             {finished
               ? <button onClick={carryOnEndless} className="gx-label text-[11px] text-[#070a12] hover:brightness-110 px-5 py-2 rounded-[2px]" style={{ background: ACCENT, boxShadow: `0 0 18px ${ACCENT}80` }}>cross without end →</button>
@@ -606,12 +607,12 @@ export default function VaultPage() {
               <>
                 <div className="gx-title text-2xl tracking-[0.3em] uppercase" style={{ color: ACCENT, textShadow: `0 0 18px ${ACCENT}` }}>Vault</div>
                 <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 max-w-[290px]">
-                  the land is going grey. you are a mote of Ather-light running the failing ground. tap (or hold) to vault the void&apos;s tears, and unmake the grey by landing on it from above — each unmaking gives you a double-jump, so tap again to chain across them. you cannot hold the light still. carry it.
+                  vault the void&apos;s tears. land on the grey to unmake it and earn one more leap. you cannot hold the light still. carry it.
                 </p>
               </>
             )}
             {mode === 'daily' && <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider">same crossing for everyone today</div>}
-            <StartButton accent={ACCENT} onStart={start} hint="or press Space" />
+            <StartButton accent={ACCENT} onStart={start} hint={<DeskPhone desk="or press Space" phone="tap to vault" />} />
             {best > 0 && mode !== 'story' && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">best <span className="text-[#e8feff] tabular-nums">{best}</span></div>}
           </div>
         )}
@@ -624,7 +625,7 @@ export default function VaultPage() {
         buttons={[{ id: 'jump', label: 'Vault', glyph: '↟', hint: 'space', size: 'lg' }]}
         onPress={doPress}
         onRelease={doRelease}
-        hint="tap = short hop · hold = float higher"
+        hint="tap for a short hop · hold to float higher"
         keyLegend={KEY_LEGEND}
       />
 

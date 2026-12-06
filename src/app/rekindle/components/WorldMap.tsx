@@ -69,7 +69,7 @@ export function WorldMap({ progress, onPlay }: { progress: Progress; onPlay: (le
                 className="font-mono"
                 style={{ letterSpacing: '0.04em' }}
               >
-                {unlocked ? n.name : '— — —'}
+                {unlocked ? n.name : '· · ·'}
               </text>
               {clr && (
                 <text x={n.x} y={n.y - 4.2} textAnchor="middle" fontSize={2.8} fill="#ffd54a">

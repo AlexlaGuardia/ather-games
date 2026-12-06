@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ArcadeCabinet from '../_components/ArcadeCabinet'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
+import DeskPhone from '../_components/DeskPhone'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { dailyNumber } from '@/lib/arcade/daily'
 import {
@@ -313,8 +314,8 @@ export default function RekindlePage() {
     return (
       <ArcadeCabinet gameId="rekindle" accent="#37e6ff" wall={1} maxWidth={cabinetMaxW(CELL * 5, CELL * 5)}>
         <div className="w-full flex items-center justify-end mb-4" style={{ maxWidth: cabinetMaxW(CELL * 5, CELL * 5) }}>
-          <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">
-            {muted ? 'son' : 'snd'}
+          <button aria-label={muted ? 'turn sound on' : 'turn sound off'} onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">
+            {muted ? 'muted' : 'sound'}
           </button>
         </div>
         <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(CELL * 5, CELL * 5), aspectRatio: '1 / 1', ['--gx-accent' as string]: '#37e6ff' } as React.CSSProperties}>
@@ -363,8 +364,8 @@ export default function RekindlePage() {
             {/* M468: the title is the cabinet MARQUEE now (ArcadeCabinet) */}
             <div className="gx-label text-[9px] text-[#7fd8e6]/40 mt-0.5">the aeterna network</div>
           </div>
-          <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">
-            {muted ? 'son' : 'snd'}
+          <button aria-label={muted ? 'turn sound on' : 'turn sound off'} onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">
+            {muted ? 'muted' : 'sound'}
           </button>
         </div>
 
@@ -412,8 +413,8 @@ export default function RekindlePage() {
             {kind === 'node' && nodeId !== null ? `node ${nodeId + 1}/${NODES.length}` : kind === 'daily' ? 'daily · ' + dailyKey(new Date()) : 'endless'}
           </div>
         </div>
-        <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">
-          {muted ? 'son' : 'snd'}
+        <button aria-label={muted ? 'turn sound on' : 'turn sound off'} onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">
+          {muted ? 'muted' : 'sound'}
         </button>
       </div>
 
@@ -445,6 +446,7 @@ export default function RekindlePage() {
             <div className="text-lg tracking-[0.3em]" style={{ color: '#ffd54a', textShadow: '0 0 12px #ffd54a90' }}>
               {'★'.repeat(earned)}<span className="text-white/15">{'★'.repeat(3 - earned)}</span>
             </div>
+            <div data-rk-turns className="text-[10px] font-mono tabular-nums text-[#7fd8e6]/60 -mt-1">{used} turns · par {par}</div>
             {reward && <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 italic max-w-[300px]">{reward}</p>}
             <div className="flex gap-2 mt-1">
               {kind === 'endless' && (
@@ -475,7 +477,7 @@ export default function RekindlePage() {
 
       <div className="w-full flex items-center justify-between mt-4" style={{ maxWidth: cabinetMaxW(CELL * 5, CELL * 5) }}>
         <button onClick={reset} className="gx-label text-[10px] text-[#37e6ff]/45 hover:text-[#37e6ff]">reset</button>
-        <p className="text-[10px] text-[#7fd8e6]/35 font-mono tracking-wider">tap to turn · keep each colour pure</p>
+        <p className="text-[10px] text-[#7fd8e6]/35 font-mono tracking-wider"><DeskPhone desk="click a tile to turn it · keep each colour pure" phone="tap to turn · keep each colour pure" /></p>
       </div>
 
       <style jsx>{`

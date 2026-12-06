@@ -7,16 +7,16 @@ const CARD = '/vault/card.webp'
 
 export const metadata: Metadata = {
   title: "Vault",
-  description: "a mote of Ather-light runs the greying ground · vault the void's tears, unmake the grey — the crossing",
+  description: "a mote of Ather-light runs the greying ground · vault the void's tears · unmake the grey",
   openGraph: {
     title: "Vault · ather.games",
-    description: "a mote of Ather-light runs the greying ground · vault the void's tears, unmake the grey — the crossing",
+    description: "a mote of Ather-light runs the greying ground · vault the void's tears · unmake the grey",
     images: [{ url: CARD, width: 1344, height: 768, alt: "Vault" }],
   },
   twitter: {
     card: 'summary_large_image',
     title: "Vault · ather.games",
-    description: "a mote of Ather-light runs the greying ground · vault the void's tears, unmake the grey — the crossing",
+    description: "a mote of Ather-light runs the greying ground · vault the void's tears · unmake the grey",
     images: [CARD],
   },
 }

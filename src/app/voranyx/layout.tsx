@@ -7,16 +7,16 @@ const CARD = '/voranyx/card.webp'
 
 export const metadata: Metadata = {
   title: "Voranyx",
-  description: "a worm of Ather-light in the Silt · eat, grow, boost, don't crash — a glowing slither",
+  description: "a worm of Ather-light in the Silt · eat, grow, boost, don't crash",
   openGraph: {
     title: "Voranyx · ather.games",
-    description: "a worm of Ather-light in the Silt · eat, grow, boost, don't crash — a glowing slither",
+    description: "a worm of Ather-light in the Silt · eat, grow, boost, don't crash",
     images: [{ url: CARD, width: 1344, height: 768, alt: "Voranyx" }],
   },
   twitter: {
     card: 'summary_large_image',
     title: "Voranyx · ather.games",
-    description: "a worm of Ather-light in the Silt · eat, grow, boost, don't crash — a glowing slither",
+    description: "a worm of Ather-light in the Silt · eat, grow, boost, don't crash",
     images: [CARD],
   },
 }

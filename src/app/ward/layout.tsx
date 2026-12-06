@@ -7,16 +7,16 @@ const CARD = '/ward/card.webp'
 
 export const metadata: Metadata = {
   title: "Ward",
-  description: "the void rains on the spires · bloom Ather to hold the line — a vector defense",
+  description: "the void rains on the spires · bloom Ather to hold the line",
   openGraph: {
     title: "Ward · ather.games",
-    description: "the void rains on the spires · bloom Ather to hold the line — a vector defense",
+    description: "the void rains on the spires · bloom Ather to hold the line",
     images: [{ url: CARD, width: 1344, height: 768, alt: "Ward" }],
   },
   twitter: {
     card: 'summary_large_image',
     title: "Ward · ather.games",
-    description: "the void rains on the spires · bloom Ather to hold the line — a vector defense",
+    description: "the void rains on the spires · bloom Ather to hold the line",
     images: [CARD],
   },
 }

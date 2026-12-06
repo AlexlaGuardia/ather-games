@@ -124,11 +124,11 @@ export interface AreaCfg {
   hazMul: number     // hazard density for the area
 }
 export const AREAS: AreaCfg[] = [
-  { id: 'a1', name: 'First Light',            blurb: 'the light, new — leap the first tears',     accent: '#ffd36b', diffFloor: 0.00, diffCeil: 0.16, gaps: true, foes: false, spikes: false, hazMul: 0    },
+  { id: 'a1', name: 'First Light',            blurb: 'the light, new. leap the first tears',     accent: '#ffd36b', diffFloor: 0.00, diffCeil: 0.16, gaps: true, foes: false, spikes: false, hazMul: 0    },
   { id: 'a2', name: 'The Tears Widen',        blurb: 'the ground breaks; read it ahead',          accent: '#7fe0ff', diffFloor: 0.12, diffCeil: 0.30, gaps: true, foes: false, spikes: false, hazMul: 0    },
-  { id: 'a3', name: 'The Grey Wakes',         blurb: 'the grey rises — unmake it, chain it',       accent: '#8fd0d8', diffFloor: 0.16, diffCeil: 0.34, gaps: true, foes: true,  spikes: false, hazMul: 0.32 },
-  { id: 'a4', name: 'The Rooted Grey',        blurb: 'grey that has taken root — that, you leap',  accent: '#8fb0b0', diffFloor: 0.24, diffCeil: 0.42, gaps: true, foes: true,  spikes: true,  hazMul: 0.42 },
-  { id: 'a5', name: 'The Dying Gains Ground', blurb: 'faster, more broken — the Dying presses',    accent: '#9a94a8', diffFloor: 0.30, diffCeil: 0.50, gaps: true, foes: true,  spikes: true,  hazMul: 0.55 },
+  { id: 'a3', name: 'The Grey Wakes',         blurb: 'the grey rises. unmake it, chain it',       accent: '#8fd0d8', diffFloor: 0.16, diffCeil: 0.34, gaps: true, foes: true,  spikes: false, hazMul: 0.32 },
+  { id: 'a4', name: 'The Rooted Grey',        blurb: 'grey that has taken root. that, you leap',  accent: '#8fb0b0', diffFloor: 0.24, diffCeil: 0.42, gaps: true, foes: true,  spikes: true,  hazMul: 0.42 },
+  { id: 'a5', name: 'The Dying Gains Ground', blurb: 'faster, more broken. the Dying presses',    accent: '#9a94a8', diffFloor: 0.30, diffCeil: 0.50, gaps: true, foes: true,  spikes: true,  hazMul: 0.55 },
   { id: 'a6', name: 'The Grey Heart',         blurb: 'the deepest the tale is told',               accent: '#8a8a94', diffFloor: 0.38, diffCeil: 0.58, gaps: true, foes: true,  spikes: true,  hazMul: 0.68 },
 ]
 export const LEVELS_PER_AREA = 10 // 10 for now; the goal is ~100 — bumping this is the only change needed

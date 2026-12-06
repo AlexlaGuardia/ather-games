@@ -174,7 +174,7 @@ const GAMES: Game[] = [
     },
   },
   {
-    id: 'squall', endRe: /Unmade/i, endCap: 150, realtime: true, clock: afterLabel('survive'),
+    id: 'squall', endRe: /Unmade/i, endCap: 150, realtime: true, clock: afterLabel('score'),
     mouse: async (p) => {
       const r = await arena(p); const T = 'r < 170 && g > 200 && b > 220'
       await p.mouse.move(r.x + r.w * 0.12, r.y + r.h * 0.62); await sleep(900); const L = await centroid(p, T)

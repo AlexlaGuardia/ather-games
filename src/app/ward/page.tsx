@@ -32,6 +32,7 @@ import { sfx } from './lib/sfx'
 import ArcadeCabinet from '../_components/ArcadeCabinet'
 import { ArcadeKeyPlate } from '../_components/ArcadeControls'
 import { gameAccent } from '@/lib/games'
+import DeskPhone from '../_components/DeskPhone'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
@@ -321,8 +322,8 @@ export default function WardPage() {
           {/* M462: the title is the cabinet MARQUEE now (ArcadeCabinet) */}
           <div className="text-[9px] text-[#7fd8e6]/40 font-mono tracking-[0.2em] uppercase mt-0.5">hold the spires</div>
         </div>
-        <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">
-          {muted ? 'son' : 'snd'}
+        <button aria-label={muted ? 'turn sound on' : 'turn sound off'} onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">
+          {muted ? 'muted' : 'sound'}
         </button>
       </div>
 
@@ -383,7 +384,7 @@ export default function WardPage() {
             <div className="absolute inset-0 -z-10 bg-[#04040a]/65" />
             <div className="gx-title text-[#37e6ff] text-2xl tracking-[0.3em] uppercase" style={{ textShadow: '0 0 18px #37e6ff' }}>Ward</div>
             <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 max-w-[300px]">
-              the void is falling on the spires. tap the sky to bloom Ather and unmake it before it lands.
+              <DeskPhone desk="the void is falling on the spires. click the sky to bloom Ather and unmake it before it lands." phone="the void is falling on the spires. tap the sky to bloom Ather and unmake it before it lands." />
             </p>
             {modeChips(pickMode, 'ready')}
             {mode === 'daily' && <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider -mt-1">same onslaught for everyone today</div>}
@@ -418,7 +419,7 @@ export default function WardPage() {
                 {[
                   { label: 'accuracy', value: `${stats.accuracy}%` },
                   { label: 'downed', value: stats.downed },
-                  { label: 'best chain', value: stats.maxMulti >= 2 ? `×${stats.maxMulti}` : '—' },
+                  { label: 'best chain', value: stats.maxMulti >= 2 ? `×${stats.maxMulti}` : 'none' },
                   { label: 'clean', value: stats.cleanTotal },
                 ].map((s) => (
                   <div key={s.label} className="flex flex-col items-center rounded-sm bg-white/[0.04] px-2 py-1.5">
@@ -448,7 +449,7 @@ export default function WardPage() {
       {/* M481: Ward had no desktop keybind plate (the only side-panel cabinet without one). Desktop only (.ac-keys). */}
       <ArcadeKeyPlate accent={gameAccent('ward')} keys={[{ keys: 'click', label: 'bloom' }, { keys: 'Esc / P', label: 'pause' }]} />
       <div className="w-full flex items-center justify-center mt-1.5" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
-        <p className="text-[10px] text-[#7fd8e6]/35 font-mono tracking-wider">tap the sky · bloom early, the ring takes a moment</p>
+        <p className="text-[10px] text-[#7fd8e6]/35 font-mono tracking-wider"><DeskPhone desk="click the sky · bloom early, the ring takes a moment" phone="tap the sky · bloom early, the ring takes a moment" /></p>
       </div>
 
       <style jsx>{`

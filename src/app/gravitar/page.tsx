@@ -10,6 +10,7 @@ import { useNoScroll } from '@/lib/arcade/useNoScroll'
 import { screenMaxW, cabinetMaxW, deckMaxW, canvasDpr } from '@/lib/arcade/fit'
 import ArcadeCabinet from '../_components/ArcadeCabinet'
 import ArcadeControls from '../_components/ArcadeControls'
+import DeskPhone from '../_components/DeskPhone'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
@@ -234,7 +235,7 @@ export default function GravitarPage() {
         <div className="text-center">
           <div className="text-[9px] text-[#7fd8e6]/40 font-mono tracking-[0.2em] uppercase mt-0.5">round the wells</div>
         </div>
-        <button onClick={toggleMute} data-gv-mute={muted ? '1' : '0'} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'son' : 'snd'}</button>
+        <button aria-label={muted ? 'turn sound on' : 'turn sound off'} onClick={toggleMute} data-gv-mute={muted ? '1' : '0'} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'muted' : 'sound'}</button>
       </div>
 
       <div className="w-full mb-1.5 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
@@ -262,9 +263,9 @@ export default function GravitarPage() {
           <div data-gv-start {...hold('thrust')} onPointerLeave={undefined} className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#04040a]/45 rounded-md text-center px-6">
             <div className="font-mono text-[#37e6ff] text-2xl tracking-[0.3em] uppercase" style={{ textShadow: '0 0 18px #37e6ff' }}>Gravitar</div>
             <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 max-w-[290px]">
-              gravity never lets go. turn and burn to round the wells and gather the cores — each relights your fuel. crash a world and you&apos;re done; the void just turns you back.
+              gravity never lets go. turn and burn to round the wells and gather the cores. each one relights your fuel. touch a world and you&apos;re done. the edge only turns you back.
             </p>
-            <div className="font-mono text-[11px] text-[#7fd8e6]/60 tracking-[0.15em]">◄ ► turn · ▲ thrust &nbsp;·&nbsp; arrows / WASD</div>
+            <div className="font-mono text-[11px] text-[#7fd8e6]/60 tracking-[0.15em]"><DeskPhone desk={<>◄ ► turn · ▲ thrust &nbsp;·&nbsp; arrows / WASD</>} phone="◄ ► turn · ▲ thrust" /></div>
             {/* M465 s4: endless / daily (a press here picks the mode; it must not start the run like the rest of the card) */}
             <div className="flex gap-1.5 text-[10px] font-mono tracking-wider">
               {(['endless', 'daily'] as const).map((m) => (

@@ -7,16 +7,16 @@ const CARD = '/updraft/card.webp'
 
 export const metadata: Metadata = {
   title: "Updraft",
-  description: "a spark of Ather rides the rising light · one tap to climb, mind the void — endless flight",
+  description: "a spark of Ather rides the rising light · one tap to climb · mind the void",
   openGraph: {
     title: "Updraft · ather.games",
-    description: "a spark of Ather rides the rising light · one tap to climb, mind the void — endless flight",
+    description: "a spark of Ather rides the rising light · one tap to climb · mind the void",
     images: [{ url: CARD, width: 1344, height: 768, alt: "Updraft" }],
   },
   twitter: {
     card: 'summary_large_image',
     title: "Updraft · ather.games",
-    description: "a spark of Ather rides the rising light · one tap to climb, mind the void — endless flight",
+    description: "a spark of Ather rides the rising light · one tap to climb · mind the void",
     images: [CARD],
   },
 }

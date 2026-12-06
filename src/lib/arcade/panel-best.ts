@@ -1,6 +1,7 @@
-// M482: the side-panel FILL preview (?panel=fill) shows each cabinet's own best, the same numbers its ready / end
-// card shows. No copies of storage keys here: every loader calls the game's OWN load function, lazily (a dynamic
-// import, so a cabinet only pulls its own game's lib, and only when the preview is on).
+// M482: the side-panel FILL (the default on every side cabinet since M482 s2; the ?panel=fill preview gate is gone)
+// shows each cabinet's own best, the same numbers its ready / end card shows. No copies of storage keys here: every
+// loader calls the game's OWN load function, lazily (a dynamic import, so a cabinet only pulls its own game's lib,
+// and only when the panel mounts).
 
 import { loadDailyBest } from './daily'
 

@@ -7,6 +7,8 @@
 // the board. Drop <StartButton> into the ready overlay + call useStartKey, point both at the game's
 // start() (flip ready -> playing WITHOUT committing a direction). Shared like <ArcadeCabinet>.
 
+import type { ReactNode } from 'react'
+import DeskPhone from './DeskPhone'
 import { useEffect } from 'react'
 
 function hexRgb(hex: string): string {
@@ -28,16 +30,20 @@ export function useStartKey(onStart: () => void, enabled: boolean) {
   }, [onStart, enabled])
 }
 
+// M485 (signed lark set §0b): `or press Enter` is the DESK hint; phones get their per-game PHONE hint, else none.
+const DEFAULT_HINT = <DeskPhone desk="or press Enter" phone={null} />
+
 export function StartButton({
   accent = '#37e6ff',
   onStart,
   label = 'START',
-  hint = 'or press Enter',
+  hint = DEFAULT_HINT,
 }: {
   accent?: string
   onStart: () => void
   label?: string
-  hint?: string
+  /** M485: a string, or a <DeskPhone> pair when the line names an input */
+  hint?: ReactNode
 }) {
   // M462: inside an <ArcadeCabinet> the cabinet's --ac-rgb (the game's registry accent) wins, so every
   // START matches its cabinet with no per-page colour; `accent` is the fallback outside a cabinet.

@@ -258,12 +258,12 @@ export default function SquallPage() {
           {/* M462: the title is the cabinet MARQUEE now (ArcadeCabinet) */}
           <div className="gx-label text-[9px] text-[#7fd8e6]/40 mt-0.5">read the void · weave · survive</div>
         </div>
-        <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'son' : 'snd'}</button>
+        <button aria-label={muted ? 'turn sound on' : 'turn sound off'} onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'muted' : 'sound'}</button>
       </div>
 
       {/* score + graze */}
       <div className="w-full mb-2 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
-        <span className="gx-label text-[10px]" style={{ color: ACCENT }}>survive</span>
+        <span className="gx-label text-[10px]" style={{ color: ACCENT }}>score</span>
         <span className="gx-label text-[10px] text-[#e8feff] tabular-nums">{score}</span>
         <span className="gx-label text-[9px] tracking-wider ml-auto" style={{ color: VOID }}>graze <span className="text-[#e8feff] tabular-nums">{graze}</span></span>
       </div>

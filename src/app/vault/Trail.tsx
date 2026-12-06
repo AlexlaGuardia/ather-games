@@ -60,7 +60,7 @@ export default function Trail({
                     background: isDone ? color : 'transparent',
                     boxShadow: playable && !isDone ? `0 0 8px ${color}70` : 'none',
                   }}
-                  aria-label={`level ${i + 1}${isDone ? ' cleared' : isCurrent ? ' — play' : ' locked'}`}
+                  aria-label={`level ${i + 1}${isDone ? ' cleared' : isCurrent ? ', play' : ' locked'}`}
                 >
                   {isDone ? '✦' : playable ? i + 1 : '🔒'}
                 </button>

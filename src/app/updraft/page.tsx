@@ -35,6 +35,7 @@ import { music } from './music'
 import { vo } from './vo'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
+import DeskPhone from '../_components/DeskPhone'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 
 const BG = '#04040a'
@@ -270,8 +271,8 @@ export default function UpdraftPage() {
           {/* M462: the title is the cabinet MARQUEE now (ArcadeCabinet) */}
           <div className="gx-label text-[9px] text-[#7fd8e6]/40 mt-0.5">ride the ather</div>
         </div>
-        <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">
-          {muted ? 'son' : 'snd'}
+        <button aria-label={muted ? 'turn sound on' : 'turn sound off'} onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">
+          {muted ? 'muted' : 'sound'}
         </button>
       </div>
 
@@ -296,7 +297,7 @@ export default function UpdraftPage() {
             <AttractSky />
             <div className="gx-title text-[#37e6ff] text-2xl tracking-[0.3em] uppercase" style={{ textShadow: '0 0 18px #37e6ff' }}>Updraft</div>
             <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 max-w-[260px]">
-              tap to beat your wings and rise. fall when you don't. thread the void gates.
+              <DeskPhone desk="press Space or click to rise. let go and you fall. thread the void-gates." phone="tap to rise. let go and you fall. thread the void-gates." />
             </p>
             <div className="gx-label pointer-events-auto flex items-center gap-1.5 mt-0.5 text-[10px]">
               {(['endless', 'daily'] as const).map((m) => (
@@ -307,7 +308,7 @@ export default function UpdraftPage() {
               ))}
             </div>
             {mode === 'daily' && <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider -mt-1">same currents for everyone today</div>}
-            <div className="mt-1"><StartButton accent={ATHER} onStart={start} hint="then tap to fly" /></div>
+            <div className="mt-1"><StartButton accent={ATHER} onStart={start} hint={<DeskPhone desk="or press Enter · then Space to rise" phone="then tap to rise" />} /></div>
           </div>
         )}
 
@@ -353,7 +354,7 @@ export default function UpdraftPage() {
         maxWidth={deckMaxW}
         buttons={[{ id: 'flap', label: 'Fly', glyph: '➶', hint: 'tap', size: 'lg' }]}
         onPress={onDown}
-        hint="tap to beat your wings · rise"
+        hint="tap to rise · let go to fall"
         keyLegend={[{ keys: 'Space', label: 'fly' }, { keys: 'click', label: 'fly' }, { keys: 'Esc / P', label: 'pause' }]}
       />
 

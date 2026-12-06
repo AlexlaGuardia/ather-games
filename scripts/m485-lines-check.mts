@@ -1,0 +1,146 @@
+// M485 s1: the SIGNED lark arcade line set (docs/lines/arcade-ui-2026-12-06.md, MAIN column only) is what a player
+// reads, on prod, at 1280x800 (DESK) and 390x844 touch (PHONE). Scope = s1: every cabinet except Atherdash,
+// Driftling and Dewdrop (s2). Reads each cabinet's visible strings (innerText, so display:none twins don't count):
+//   - mute button: `sound` (sound on), aria-label `turn sound off`; never the old `snd`
+//   - each in-scope ready / start / deck / under-board line the doc rules, the DESK or PHONE twin per device
+//   - no em dash left in the visible text of a doc'd cabinet (the panel's "no runs yet today — set the pace" is not
+//     in the doc: it is owed to lark, so it is skipped by name)
+//   - the catalog taglines + each in-scope layout's meta description = the doc's §11 MAIN
+//   - SOURCE leg: the lines a fresh load cannot reach (over / clear / map cards) read from the files themselves
+// Headless Chrome matches neither (hover: hover) nor (pointer: fine), so the DESK leg copies ArcadeCabinet's desktop
+// media block in (as m462 / m481 do) and shows the DESK twin of each <DeskPhone> the same way the real query would.
+// Never writes a daily board. Owner-only cabinets need OWNER_KEY.
+//   npx tsx --import ./scripts/lib/no-arcade-post.mts scripts/m485-lines-check.mts [--url https://ather.games] [--only id1,id2]
+import puppeteer, { type Page } from 'puppeteer-core'
+import { existsSync, readFileSync } from 'fs'
+import { GAMES } from '../src/lib/games'
+const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
+const flag = (k: string, d: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games')
+const only = flag('--only', '').split(',').filter(Boolean)
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+let fails = 0
+const ok = (c: boolean, m: string) => { if (!c) fails++; console.log(`${c ? 'PASS' : 'FAIL'} ${m}`) }
+const DOC = readFileSync('docs/lines/arcade-ui-2026-12-06.md', 'utf8')
+// every expected line below must be quoted in the doc itself (guards against a typo here passing a typo in the page)
+const inDoc = (s: string) => DOC.includes(s.replace(/&apos;/g, "'"))
+
+type Want = { desk?: string[]; phone?: string[]; both?: string[]; deskNot?: string[]; phoneNot?: string[]; bothNot?: string[] }
+// the doc'd cabinets in s1 (em-dash rule applies); seedfall + lucernyx carry only the shared mute pair
+const WANT: Record<string, Want> = {
+  updraft: {
+    desk: ['press Space or click to rise. let go and you fall. thread the void-gates.', 'or press Enter · then Space to rise'],
+    phone: ['tap to rise. let go and you fall. thread the void-gates.', 'then tap to rise', 'tap to rise · let go to fall'],
+    bothNot: ['beat your wings', 'then tap to fly'],
+  },
+  ward: {
+    desk: ['the void is falling on the spires. click the sky to bloom Ather and unmake it before it lands.', 'click the sky · bloom early, the ring takes a moment', 'or press Enter'],
+    phone: ['the void is falling on the spires. tap the sky to bloom Ather and unmake it before it lands.', 'tap the sky · bloom early, the ring takes a moment'],
+    phoneNot: ['or press Enter', 'click the sky'], deskNot: ['tap the sky'],
+  },
+  voranyx: {
+    desk: ['steer with the mouse or W A S D. graze the dross, swallow a seed to take its colour, gather motes to boost. keep eating or you fade. never put your head into another worm.', 'or press Enter · then steer'],
+    phone: ['drag the stick to steer. graze the dross, swallow a seed to take its colour, gather motes to boost. keep eating or you fade. never put your head into another worm.', 'then steer to dive', 'drag the stick to steer · hold boost to surge'],
+    bothNot: ['(WASD or your cursor on desktop)'],
+  },
+  squall: { phone: ['drag the stick to weave the storm'] },
+  gravitar: {
+    both: ['gravity never lets go. turn and burn to round the wells and gather the cores. each one relights your fuel. touch a world and you\'re done. the edge only turns you back.'],
+    desk: ['arrows / WASD'], phoneNot: ['arrows / WASD'], phone: ['◄ ► turn · ▲ thrust'],
+  },
+  rekindle: {},
+  vault: { desk: ['or press Space'], phone: ['tap to vault', 'tap for a short hop · hold to float higher'], bothNot: ['tap = short hop'] },
+}
+const MUTE_ONLY = ['seedfall', 'lucernyx']
+for (const w of Object.values(WANT)) for (const s of [...(w.desk ?? []), ...(w.phone ?? []), ...(w.both ?? [])]) if (!inDoc(s)) { ok(false, `check typo: "${s}" is not quoted in the doc`) }
+
+const ids = [...Object.keys(WANT), ...MUTE_ONLY].filter(id => !only.length || only.includes(id))
+const DESKTOP_CSS = `document.addEventListener('DOMContentLoaded', () => { for (const s of document.querySelectorAll('style')) { const t = s.textContent || ''; const i = t.indexOf('@media (hover: hover) and (pointer: fine)'); if (i < 0) continue; const a = t.indexOf('{', i); let d = 0, j = a; for (; j < t.length; j++) { if (t[j] === '{') d++; else if (t[j] === '}') { d--; if (d === 0) break } } const st = document.createElement('style'); st.setAttribute('data-m485-desktop', ''); st.textContent = t.slice(a + 1, j) + ' [data-dev=desk]{display:inline !important} [data-dev=phone]{display:none !important}'; document.head.appendChild(st); break } })`
+const br = await puppeteer.launch({ protocolTimeout: 120000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio'] })
+const norm = (s: string) => s.replace(/\s+/g, ' ').toLowerCase()
+
+async function open(id: string, dev: 'desk' | 'phone'): Promise<Page> {
+  const ctx = await br.createBrowserContext(); const p = await ctx.newPage()
+  if (dev === 'desk') { await p.setViewport({ width: 1280, height: 800 }); await p.evaluateOnNewDocument(DESKTOP_CSS) }
+  else await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  const g = GAMES.find(x => x.id === id)!
+  if (g.tier === 'back-room') await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 })
+  await p.goto(`${url}/${id}`, { waitUntil: 'networkidle2', timeout: 90000 })
+  await sleep(1500)
+  return p
+}
+
+for (const id of ids) {
+  const g = GAMES.find(x => x.id === id)
+  if (!g || (g.tier === 'back-room' && !KEY)) { console.log(`SKIP ${id} (back-room, no OWNER_KEY)`); continue }
+  for (const dev of ['desk', 'phone'] as const) {
+    const p = await open(id, dev)
+    const r = await p.evaluate(() => {
+      const mute = [...document.querySelectorAll('button')].filter(b => b.offsetParent !== null && /^(snd|son|sound|muted)$/i.test(b.innerText.trim()))
+      return { text: document.body.innerText, mute: mute.map(b => ({ t: b.innerText.trim(), aria: b.getAttribute('aria-label') })),
+        hasScoreLabel: [...document.querySelectorAll('span')].some(s => s.offsetParent !== null && s.childNodes.length === 1 && /^score$/i.test((s.textContent ?? '').trim())),
+        hasSurviveLabel: [...document.querySelectorAll('span')].some(s => s.offsetParent !== null && s.childNodes.length === 1 && /^survive$/i.test((s.textContent ?? '').trim())) }
+    })
+    const T = norm(r.text)
+    const tag = `${id} ${dev}`
+    ok(r.mute.length > 0 && r.mute.every(m => /^sound$/i.test(m.t) && m.aria === 'turn sound off'), `${tag}: mute reads "sound" / aria "turn sound off" (${JSON.stringify(r.mute)})`)
+    const w = WANT[id]
+    if (w) {
+      for (const s of [...(w.both ?? []), ...(w[dev] ?? [])]) ok(T.includes(norm(s)), `${tag}: shows "${s}"`)
+      for (const s of [...(w.bothNot ?? []), ...((dev === 'desk' ? w.deskNot : w.phoneNot) ?? [])]) ok(!T.includes(norm(s)), `${tag}: no "${s}"`)
+      const dashes = r.text.replace(/no runs yet today — set the pace/gi, '').split('\n').filter(l => l.includes('—'))
+      ok(dashes.length === 0, `${tag}: no em dash in visible text${dashes.length ? ' (' + dashes.slice(0, 3).join(' | ') + ')' : ''}`)
+      if (id === 'squall') ok(r.hasScoreLabel && !r.hasSurviveLabel, `${tag}: HUD label "score" (not "survive")`)
+    }
+    await p.browserContext().close()
+  }
+}
+
+// §11: catalog taglines + layout meta (prod HTML)
+const TAG: Record<string, string> = {
+  manana: 'match three mana · cascades pay more · a sweet little puzzle',
+  rekindle: 'route the Ather · relight the dark machines · a cozy conduit puzzle',
+  ward: 'the void rains on the spires · bloom Ather to hold the line',
+  updraft: 'a spark of Ather rides the rising light · one tap to climb · mind the void',
+  voranyx: "a worm of Ather-light in the Silt · eat, grow, boost, don't crash",
+  driftling: 'a newborn Rinn adrift · eat small, flee big · the first bite picks your path',
+  squall: "a mote of Ather in the void's storm · no shield, no shots · weave and last",
+  dewdrop: "a wild Dewbear in the Moglins' burrow · gobble the dew, dodge the collar · snap it with a wildbloom",
+  atherdash: 'dash the elemental lanes ahead of the Dying · read the gate, swap in time',
+  vault: "a mote of Ather-light runs the greying ground · vault the void's tears · unmake the grey",
+}
+const META_S1 = ['manana', 'rekindle', 'ward', 'updraft', 'voranyx', 'squall', 'vault'] // atherdash / driftling / dewdrop layouts = s2
+const unent = (s: string) => s.replace(/&#x27;|&#39;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"')
+for (const [id, t] of Object.entries(TAG)) {
+  ok(inDoc(t), `check typo guard: tagline ${id} quoted in doc`)
+  ok(GAMES.find(g => g.id === id)?.tagline === t, `catalog ${id}: games.ts tagline = MAIN`)
+}
+{
+  const ctx = await br.createBrowserContext(); const p = await ctx.newPage(); await p.setViewport({ width: 1280, height: 800 })
+  await p.goto(`${url}/arcade`, { waitUntil: 'networkidle2', timeout: 90000 }); await sleep(1000)
+  const T = norm(await p.evaluate(() => document.body.innerText))
+  for (const [id, t] of Object.entries(TAG)) { const g = GAMES.find(x => x.id === id)!; if (g.tier === 'back-room') continue; ok(T.includes(norm(t)), `/arcade card ${id}: shows MAIN tagline`) }
+  await ctx.close()
+}
+for (const id of META_S1) {
+  const html = unent(await (await fetch(`${url}/${id}`)).text())
+  const m = [...html.matchAll(/<meta (?:name|property)="(?:description|og:description|twitter:description)" content="([^"]*)"/g)].map(x => x[1])
+  ok(m.length >= 3 && m.every(x => x === TAG[id]), `meta ${id}: description x${m.length} = MAIN${m.length && m[0] !== TAG[id] ? ' (got "' + m[0] + '")' : ''}`)
+}
+
+// SOURCE leg: lines behind a run (over / clear / map / level cards), read from the files the build ships
+const src = (f: string) => readFileSync(f, 'utf8')
+ok(/maxMulti\}` : 'none' \}/.test(src('src/app/ward/page.tsx')), `source ward: best chain empty value = "none"`)
+ok(src('src/app/rekindle/page.tsx').includes('{used} turns · par {par}') && inDoc('{used} turns · par {par}'), `source rekindle: clear card "{used} turns · par {par}"`)
+ok(src('src/app/rekindle/components/WorldMap.tsx').includes("'· · ·'"), `source rekindle: locked node "· · ·"`)
+const vp = src('src/app/vault/page.tsx'), vl = src('src/app/vault/lib/vault.ts')
+ok(vp.includes('`${AREAS[a].name} cleared`'), `source vault: "<area> cleared" title`)
+ok(vp.includes('the light does not stop. it passes on, still crossing, past where the Mug can follow.'), `source vault: finished line`)
+ok(vp.includes('vault the void&apos;s tears. land on the grey to unmake it and earn one more leap. you cannot hold the light still. carry it.'), `source vault: ready rules line`)
+for (const b of ['the light, new. leap the first tears', 'the grey rises. unmake it, chain it', 'grey that has taken root. that, you leap', 'faster, more broken. the Dying presses']) ok(vl.includes(`'${b}'`) && inDoc(b), `source vault blurb: "${b}"`)
+ok(src('src/app/vault/Trail.tsx').includes("', play'"), `source vault Trail aria: "level N, play"`)
+for (const f of ['seedfall', 'lucernyx', 'updraft', 'voranyx', 'ward', 'squall', 'gravitar', 'rekindle', 'vault']) ok(!/'son' : 'snd'/.test(src(`src/app/${f}/page.tsx`)), `source ${f}: no snd/son`)
+
+await br.close()
+console.log(fails ? `M485 LINES: ${fails} FAIL` : 'M485 LINES: ALL PASS')
+process.exit(fails ? 1 : 0)

@@ -29,7 +29,7 @@ const state = (p: any) => p.evaluate(() => {
     paused: !!document.querySelector('[data-pause]'),
     over: /dashed on the rocks/i.test(t),
     shield: (document.querySelector('[data-gv-shield]') as HTMLElement | null)?.dataset.gvShield ?? null,
-    mute: (document.querySelector('[data-gv-mute]') as HTMLElement | null)?.dataset.gvMute ?? ([...document.querySelectorAll('button')].find(b => /^(snd|son)$/i.test(b.textContent?.trim() ?? ''))?.textContent ?? null),
+    mute: (document.querySelector('[data-gv-mute]') as HTMLElement | null)?.dataset.gvMute ?? ([...document.querySelectorAll('button')].find(b => /^(snd|son|sound|muted)$/i.test(b.textContent?.trim() ?? ''))?.textContent ?? null),
     fuel: document.querySelector('[data-gv-fuel]') ? Number((document.querySelector('[data-gv-fuel]') as HTMLElement).dataset.gvFuel) : fuelBar ? parseFloat(/width:\s*([\d.]+)%/.exec(fuelBar.getAttribute('style') ?? '')?.[1] ?? 'NaN') : null,
   }
 })

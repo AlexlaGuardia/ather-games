@@ -7,16 +7,16 @@ const CARD = '/rekindle/card.webp'
 
 export const metadata: Metadata = {
   title: "Rekindle",
-  description: "route the Ather · relight the dark machines — a cozy conduit puzzle",
+  description: "route the Ather · relight the dark machines · a cozy conduit puzzle",
   openGraph: {
     title: "Rekindle · ather.games",
-    description: "route the Ather · relight the dark machines — a cozy conduit puzzle",
+    description: "route the Ather · relight the dark machines · a cozy conduit puzzle",
     images: [{ url: CARD, width: 1344, height: 768, alt: "Rekindle" }],
   },
   twitter: {
     card: 'summary_large_image',
     title: "Rekindle · ather.games",
-    description: "route the Ather · relight the dark machines — a cozy conduit puzzle",
+    description: "route the Ather · relight the dark machines · a cozy conduit puzzle",
     images: [CARD],
   },
 }

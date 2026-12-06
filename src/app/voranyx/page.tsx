@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ArcadeCabinet from '../_components/ArcadeCabinet'
+import DeskPhone from '../_components/DeskPhone'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { mulberry32 } from '@/lib/arcade/rng'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
@@ -425,7 +426,7 @@ export default function VoranyxPage() {
           {/* M462: the title is the cabinet MARQUEE now (ArcadeCabinet) */}
           <div className="gx-label text-[9px] text-[#7fd8e6]/40 mt-0.5">worms of the silt</div>
         </div>
-        <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'son' : 'snd'}</button>
+        <button aria-label={muted ? 'turn sound on' : 'turn sound off'} onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'muted' : 'sound'}</button>
       </div>
 
       <div className="w-full mb-1 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(360, 480) }}>
@@ -457,7 +458,7 @@ export default function VoranyxPage() {
             <div className="absolute inset-0 -z-10 bg-[#04040a]/62" />
             <div className="gx-title text-[#37e6ff] text-2xl tracking-[0.3em] uppercase" style={{ textShadow: '0 0 18px #37e6ff' }}>Voranyx</div>
             <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 max-w-[290px]">
-              drag the stick to steer (WASD or your cursor on desktop). graze the dross, swallow a seed to take its colour, gather motes to boost. keep eating or you fade — and never put your head into another worm.
+              <DeskPhone desk="steer with the mouse or W A S D. graze the dross, swallow a seed to take its colour, gather motes to boost. keep eating or you fade. never put your head into another worm." phone="drag the stick to steer. graze the dross, swallow a seed to take its colour, gather motes to boost. keep eating or you fade. never put your head into another worm." />
             </p>
             {/* the finds, in the glyphs the silt draws them with — learn them here, read them out there */}
             <div className="flex flex-wrap justify-center items-center gap-x-3 gap-y-1 text-[9px] font-mono tracking-wider text-[#9fd6e0]/70 -mt-1 max-w-[300px]">
@@ -489,7 +490,7 @@ export default function VoranyxPage() {
               })}
             </div>
             {streak > 0 && <div data-vx-streak className="text-[9px] font-mono text-[#7fd8e6]/55 tracking-wider -mt-1">streak {streak} {streak === 1 ? 'day' : 'days'}</div>}
-            <div className="mt-1"><StartButton accent={ATHER} onStart={start} hint="then steer to dive" /></div>
+            <div className="mt-1"><StartButton accent={ATHER} onStart={start} hint={<DeskPhone desk="or press Enter · then steer" phone="then steer to dive" />} /></div>
           </div>
         )}
 

@@ -29,7 +29,7 @@ export const GAMES: GameEntry[] = [
     glyph: "✿",
     tier: "live",
     kind: "play",
-    tagline: "match three mana · cascades pay more — a sweet little puzzle",
+    tagline: "match three mana · cascades pay more · a sweet little puzzle",
   },
   {
     id: "rekindle",
@@ -39,7 +39,7 @@ export const GAMES: GameEntry[] = [
     glyph: "⎔",
     tier: "live",
     kind: "play",
-    tagline: "route the Ather · relight the dark machines — a cozy conduit puzzle",
+    tagline: "route the Ather · relight the dark machines · a cozy conduit puzzle",
   },
   {
     id: "ward",
@@ -49,7 +49,7 @@ export const GAMES: GameEntry[] = [
     glyph: "△",
     tier: "live",
     kind: "play",
-    tagline: "the void rains on the spires · bloom Ather to hold the line — a vector defense",
+    tagline: "the void rains on the spires · bloom Ather to hold the line",
   },
   {
     id: "updraft",
@@ -59,7 +59,7 @@ export const GAMES: GameEntry[] = [
     glyph: "➶",
     tier: "live",
     kind: "play",
-    tagline: "a spark of Ather rides the rising light · one tap to climb, mind the void — endless flight",
+    tagline: "a spark of Ather rides the rising light · one tap to climb · mind the void",
   },
   {
     id: "seedfall",
@@ -79,7 +79,7 @@ export const GAMES: GameEntry[] = [
     glyph: "⌇",
     tier: "live",
     kind: "play",
-    tagline: "a worm of Ather-light in the Silt · eat, grow, boost, don't crash — a glowing slither",
+    tagline: "a worm of Ather-light in the Silt · eat, grow, boost, don't crash",
   },
   {
     id: "driftling",
@@ -89,7 +89,7 @@ export const GAMES: GameEntry[] = [
     glyph: "❍",
     tier: "live",
     kind: "play",
-    tagline: "a newborn spirit-fish adrift · eat small, flee big, evolve up the food chain — the first bite forks your branch",
+    tagline: "a newborn Rinn adrift · eat small, flee big · the first bite picks your path",
   },
   {
     id: "squall",
@@ -99,7 +99,7 @@ export const GAMES: GameEntry[] = [
     glyph: "✶",
     tier: "live",
     kind: "play",
-    tagline: "a mote of Ather in the void's storm · no shield, no shots — read the patterns, weave, just survive",
+    tagline: "a mote of Ather in the void's storm · no shield, no shots · weave and last",
   },
   {
     id: "dewdrop",
@@ -109,7 +109,7 @@ export const GAMES: GameEntry[] = [
     glyph: "✾",
     tier: "live",
     kind: "play",
-    tagline: "a wild Dewbear in the Moglins' burrow · gobble the dew, dodge the collar, snap it with a wildbloom — a maze chase",
+    tagline: "a wild Dewbear in the Moglins' burrow · gobble the dew, dodge the collar · snap it with a wildbloom",
   },
   {
     id: "vault",
@@ -119,7 +119,7 @@ export const GAMES: GameEntry[] = [
     glyph: "↟",
     tier: "live",
     kind: "play",
-    tagline: "a mote of Ather-light runs the greying ground · vault the void's tears, unmake the grey — the crossing",
+    tagline: "a mote of Ather-light runs the greying ground · vault the void's tears · unmake the grey",
   },
   {
     id: "lucernyx",
@@ -149,7 +149,7 @@ export const GAMES: GameEntry[] = [
     glyph: "⫸",
     tier: "live",
     kind: "play",
-    tagline: "dash the elemental lanes ahead of the Dying · read the gate, swap in time — a lane-runner",
+    tagline: "dash the elemental lanes ahead of the Dying · read the gate, swap in time",
   },
   {
     id: "shimmer",

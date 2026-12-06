@@ -7,16 +7,16 @@ const CARD = '/manana/card.webp'
 
 export const metadata: Metadata = {
   title: "Mana'nana",
-  description: "match three mana · cascades pay more — a sweet little puzzle",
+  description: "match three mana · cascades pay more · a sweet little puzzle",
   openGraph: {
     title: "Mana'nana · ather.games",
-    description: "match three mana · cascades pay more — a sweet little puzzle",
+    description: "match three mana · cascades pay more · a sweet little puzzle",
     images: [{ url: CARD, width: 1344, height: 768, alt: "Mana'nana" }],
   },
   twitter: {
     card: 'summary_large_image',
     title: "Mana'nana · ather.games",
-    description: "match three mana · cascades pay more — a sweet little puzzle",
+    description: "match three mana · cascades pay more · a sweet little puzzle",
     images: [CARD],
   },
 }

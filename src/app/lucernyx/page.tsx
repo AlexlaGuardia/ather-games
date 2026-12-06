@@ -189,7 +189,7 @@ export default function LucernyxPage() {
           <div className="gx-label text-[9px] text-[#7fd8e6]/40 mt-0.5">keeper of the light</div>
         </div>
         <div className="flex items-center gap-2 w-16 justify-end">
-          <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono">{muted ? 'son' : 'snd'}</button>
+          <button aria-label={muted ? 'turn sound on' : 'turn sound off'} onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono">{muted ? 'muted' : 'sound'}</button>
           <button onClick={newGame} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono">new</button>
         </div>
       </div>
