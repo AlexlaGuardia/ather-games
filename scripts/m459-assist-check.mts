@@ -9,6 +9,7 @@
 //   W  view pitched down, the Hollow on the reticle line but BURIED (centre 1.6 m under the ground): no slowdown, nothing found;
 //      the same line in the open air (control): found + slowed
 //   O  Options > Controls: 'aimAssist' toggle + 'aimAssistStrength' row; off -> S turns 1.0x; strength 1 -> ~0.4x; stored
+//   M  MOUSE (assist on, strength 1): a click hands back + locks; the same mouse sweep turns 1.000x over a Hollow, assist never runs
 //   Z  0 page errors
 // RED before M459 s3 ships: no __pad.assist, no slowdown, no pull, no controls.
 //   tools/edesk-check.sh scripts/m459-assist-check.mts [--url https://ather.games] [--out /tmp/m459a]
@@ -149,6 +150,29 @@ try {
   ok(Math.abs(ratio(one.look, base.look) - 0.4) < 0.06, `O strength 1.00: turns ${ratio(one.look, base.look).toFixed(3)}x (want 0.40)`)
   const s = await p.evaluate(() => JSON.parse(localStorage.getItem('open.settings.v1') ?? '{}'))
   ok(s.aimAssist === true && s.aimAssistStrength === 1, `O stored: aimAssist ${s.aimAssist}, strength ${s.aimAssistStrength}`)
+
+  // M: the MOUSE gets no assist (assist ON at strength 1): a real click hands the game back to the mouse and takes the pointer
+  // lock; the same mouse sweep turns the view the same with the Hollow on the reticle as with none, and the assist never runs.
+  await p.evaluate(() => (window as any).__pinStop())
+  await p.mouse.move(640, 420); await p.mouse.click(640, 420); await sleep(800)
+  if (!(await p.evaluate(() => !!document.pointerLockElement))) { await p.click('canvas'); await sleep(800) }
+  const lockedM = await p.evaluate(() => !!document.pointerLockElement)
+  const sweep = async (label: string) => {
+    const a0 = await p.evaluate(() => ({ y: (window as any).__ather.state().yaw, f: (window as any).__pad.assist().frames, f2: (window as any).__pad.assist().found }))
+    for (let i = 1; i <= 10; i++) { await p.mouse.move(640 + i * 12, 420); await sleep(40) }
+    await sleep(300)
+    const a1 = await p.evaluate(() => ({ y: (window as any).__ather.state().yaw, f: (window as any).__pad.assist().frames, f2: (window as any).__pad.assist().found }))
+    await p.mouse.move(640, 420); await sleep(300)   // back to the start (the return turns the view back)
+    const r = { yaw: a1.y - a0.y, frames: a1.f - a0.f, found: a1.f2 - a0.f2 }
+    console.log(`  ${label}: mouse yaw ${r.yaw.toFixed(4)}, assist frames ${r.frames}, found ${r.found}, pad ${await p.evaluate(() => (window as any).__pad.kind())}`)
+    return r
+  }
+  const m0 = await sweep('M no Hollow')
+  await p.evaluate(() => (window as any).__pinStart(0, 10, 'air')); await sleep(600)
+  const m1 = await sweep('M on reticle')
+  await p.evaluate(() => (window as any).__pinStop())
+  ok(lockedM && Math.abs(m0.yaw) > 0.01, `M the click takes the pointer lock (${lockedM}) and the mouse turns the view (${m0.yaw.toFixed(4)} rad)`)
+  ok(m0.frames === 0 && m1.frames === 0 && m1.found === 0 && Math.abs(ratio(m1.yaw, m0.yaw) - 1) < 0.02, `M mouse over a Hollow: turns ${ratio(m1.yaw, m0.yaw).toFixed(3)}x (want 1.000), assist ran ${m0.frames}+${m1.frames} frames, found ${m1.found}`)
   ok(errs.length === 0, `Z page errors: ${errs.length} ${errs.join(' | ')}`)
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
 finally { await br.close() }
