@@ -12,10 +12,15 @@
 // Player name 'jin-check'. POSTs are BLOCKED by default (scripts/lib/arcade-post-guard.mts): a daily run that tries to
 // post reads n/r with the refused score; --allow-post sends it (a real row on that server's board).
 // Usage: npx tsx scripts/arcade-controls-sweep.mts [baseUrl] [game,game,...] [--no-daily] [--allow-post]
+//        add --touch for the 390x844 phone sweep (real touch events): scripts/lib/arcade-touch-sweep.mts
 import { POST_BLOCKED, blockedPosts } from './lib/arcade-post-guard.mts'
 import puppeteer from 'puppeteer-core'
 import { genTemplate, dailySeed } from '../src/app/rekindle/lib/generate.ts'
 import { scramble, rotMask } from '../src/app/rekindle/lib/puzzle.ts'
+
+// --touch (12-06): the 390x844 phone sweep with real CDP touch events (scripts/lib/arcade-touch-sweep.mts), then exit.
+// The post guard above is already armed, so it posts nothing either.
+if (process.argv.includes('--touch')) { await import('./lib/arcade-touch-sweep.mts'); process.exit(0) }
 
 // --no-daily (hub 12-06): never pick Daily (no rows on the public boards); the end-card leg runs an endless run instead
 const noDaily = process.argv.includes('--no-daily')
