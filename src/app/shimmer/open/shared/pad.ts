@@ -21,6 +21,8 @@ import type { BindingMap } from '@/lib/input/bindings'
 import type { PadSample } from '@/lib/input/gamepad'
 import { chordOf, padPressed, stickMove } from '@/lib/input/resolve'
 import { DEFAULTS, ALL_ACTIONS } from '@/lib/input/actions'
+import { padLook, type PadLookSettings, type RampState } from './pad-look'
+import { getSettings } from './settings'
 
 /** voxel3d action → the open-world key code it presses. Only actions the open world HAS are listed (no place, drop, craft, rotate). */
 export const OPEN_CODE: Partial<Record<ActionId, string>> = {
@@ -44,8 +46,9 @@ const MENU_PASS: readonly ActionId[] = ['ui.close', 'ui.settings', 'ui.map']
 /** The buttons a menu reads for itself (pick, close, move, tabs), never rebound inside a panel. */
 export const MENU_FIXED: readonly PadButton[] = ['A', 'B', 'LB', 'RB', 'DUP', 'DDOWN', 'DLEFT', 'DRIGHT']
 
-/** Full stick = this many radians a second of turn. A squared curve keeps a small push fine for aiming. */
-export const PAD_LOOK_RAD_S = 3.2
+/** Full stick = this many radians a second of turn. A squared curve keeps a small push fine for aiming. BETA M459 s2:
+ *  the turn itself (deadzones, curve, sens, the ramp) lives in pad-look.ts, read from Options. */
+export { PAD_LOOK_RAD_S } from './pad-look'
 
 export interface PadState {
   /** action → the code we sent a keydown for and still owe a keyup */
@@ -53,8 +56,10 @@ export interface PadState {
   fire: boolean
   aim: boolean
   moving: boolean
+  /** M459 s2: the turn ramp's clock (seconds at full deflection) */
+  ramp: RampState
 }
-export const newPadState = (): PadState => ({ down: new Map(), fire: false, aim: false, moving: false })
+export const newPadState = (): PadState => ({ down: new Map(), fire: false, aim: false, moving: false, ramp: { t: 0 } })
 
 export type PadEffect =
   | { t: 'keydown' | 'keyup'; code: string }
@@ -94,14 +99,14 @@ export function releaseAll(s: PadState): PadEffect[] {
 }
 
 /** One frame of controller → open world. Mutates `s` (what is held), returns what to do. */
-export function padStep(s: PadState, pad: PadSample | null, map: BindingMap, menuOpen: boolean, dt: number, ctx: PadCtx = NO_CTX): PadEffect[] {
-  if (!pad) return releaseAll(s)
+export function padStep(s: PadState, pad: PadSample | null, map: BindingMap, menuOpen: boolean, dt: number, ctx: PadCtx = NO_CTX, look: PadLookSettings = getSettings()): PadEffect[] {
+  if (!pad) { s.ramp.t = 0; return releaseAll(s) }
   const out: PadEffect[] = []
   const pressed = padPressed(map, pad)
   const edge = (b: PadButton) => pad.pressed.has(b)
 
   if (menuOpen) {
-    out.push(...releaseAll(s))
+    out.push(...releaseAll(s)); s.ramp.t = 0
     // M189: a menu's own buttons (A pick, B close, the d-pad, LB / RB tabs) stay put whatever the player rebound, so a
     // pad can always find its way out of a panel. An action moved ONTO one of them waits until the panel is shut.
     const taps = new Set<string>()
@@ -149,10 +154,10 @@ export function padStep(s: PadState, pad: PadSample | null, map: BindingMap, men
   const m = stickMove(pad)
   if (m.forward || m.right) { s.moving = true; out.push({ t: 'move', x: m.right, y: m.forward }) }
   else if (s.moving) { s.moving = false; out.push({ t: 'move', x: 0, y: 0 }) }
-  if (pad.rx || pad.ry) {
-    const k = PAD_LOOK_RAD_S * dt
-    out.push({ t: 'look', dx: pad.rx * Math.abs(pad.rx) * k, dy: pad.ry * Math.abs(pad.ry) * k })
-  }
+  // M459 s2: the player's deadzones / curve / sens / ramp (pad-look.ts); the raw axes when the sample has them
+  const raw = pad.rawRx !== undefined && pad.rawRy !== undefined
+  const turn = padLook(raw ? pad.rawRx! : pad.rx, raw ? pad.rawRy! : pad.ry, raw, dt, s.aim, look, s.ramp)
+  if (turn) out.push({ t: 'look', dx: turn[0], dy: turn[1] })
   return out
 }
 

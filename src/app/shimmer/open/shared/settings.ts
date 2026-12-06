@@ -8,6 +8,9 @@
 
 import { useSyncExternalStore } from 'react'
 
+export type PadCurve = 'classic' | 'linear' | 'steady'
+export const PAD_CURVES: readonly PadCurve[] = ['classic', 'linear', 'steady']
+
 export interface OpenSettings {
   v: 1
   /** hover/tap explanations, and the "are you sure" warnings (the vessel counter) */
@@ -28,6 +31,22 @@ export interface OpenSettings {
   adsMouseSens: number
   /** BETA M459 s1: raw mouse input (pointer lock with unadjustedMovement: no OS acceleration); the browser may refuse it */
   rawMouse: boolean
+  /** BETA M459 s2 (controller look, shared/pad-look.ts). Every default = the pre-M459 stick exactly (0.18 radial
+   *  deadzone, squared curve, 3.2 rad/s, no ramp). Inner / outer deadzone as a fraction of the stick's travel */
+  padDeadIn: number
+  padDeadOut: number
+  /** response curve: classic = today's squared, linear, steady = cubic (finest near the centre) */
+  padCurve: PadCurve
+  /** overall, horizontal, vertical and aim-down-sights multipliers (2 decimals, 1 = today) */
+  padSens: number
+  padSensX: number
+  padSensY: number
+  adsPadSens: number
+  /** the turn ramp (Apex-ALC style): at full deflection, after padRampDelay s, the yaw grows over padRampTime s to
+   *  (1 + padRampYaw) x. 0 = off (the default) */
+  padRampYaw: number
+  padRampDelay: number
+  padRampTime: number
   invertY: boolean
   /** master volume, 0..1 (stored; the open world has no sound yet) */
   volume: number
@@ -37,21 +56,35 @@ export interface OpenSettings {
   autoTier: 'low' | 'high' | null
   autoGpu: string
 }
-export const SETTINGS_DEFAULTS: OpenSettings = { v: 1, tooltips: true, fov: 75, speedFov: true, renderScale: 1.25, mouseSens: 1, touchSens: 1, mouseSensX: 1, mouseSensY: 1, adsMouseSens: 1, rawMouse: true, invertY: false, volume: 0.8, quality: 'auto', autoTier: null, autoGpu: '' }
+export const SETTINGS_DEFAULTS: OpenSettings = { v: 1, tooltips: true, fov: 75, speedFov: true, renderScale: 1.25, mouseSens: 1, touchSens: 1, mouseSensX: 1, mouseSensY: 1, adsMouseSens: 1, rawMouse: true, padDeadIn: 0.18, padDeadOut: 1, padCurve: 'classic', padSens: 1, padSensX: 1, padSensY: 1, adsPadSens: 1, padRampYaw: 0, padRampDelay: 0.25, padRampTime: 0.5, invertY: false, volume: 0.8, quality: 'auto', autoTier: null, autoGpu: '' }
 export const FOV_RANGE = [60, 100] as const, RENDER_RANGE = [0.6, 2] as const, SENS_RANGE = [0.3, 2.5] as const
 /** BETA M459 s1: the mouse's own ranges (2-decimal steps): overall, the H / V split, the ADS multiplier */
 export const MOUSE_SENS_RANGE = [0.1, 5] as const, AXIS_SENS_RANGE = [0.25, 4] as const, ADS_SENS_RANGE = [0.2, 3] as const
+/** BETA M459 s2: the controller's ranges (2 decimals). The outer deadzone always sits at least 0.05 past the inner. */
+export const PAD_DEAD_IN_RANGE = [0, 0.5] as const, PAD_DEAD_OUT_RANGE = [0.5, 1] as const, PAD_RAMP_YAW_RANGE = [0, 3] as const, PAD_RAMP_DELAY_RANGE = [0, 1] as const, PAD_RAMP_TIME_RANGE = [0, 2] as const
 
 const KEY = 'open.settings.v1'
 const subs = new Set<() => void>()
 let cur: OpenSettings | null = null
 const clamp = (v: number, [a, b]: readonly [number, number]) => Math.max(a, Math.min(b, v))
 /** clamped AND held to 2 decimals (M459 s1: a typed 0.837 is 0.84); a non-number falls back to 1, the default */
-const cent = (v: number, r: readonly [number, number]) => Math.round(clamp(Number.isFinite(v) ? v : 1, r) * 100) / 100
+const cent = (v: number, r: readonly [number, number], d = 1) => Math.round(clamp(Number.isFinite(v) ? v : d, r) * 100) / 100
+/** BETA M459 s2: the controller levers held to their ranges and 2 decimals; junk = that lever's default. */
+function padSane(s: OpenSettings) {
+  const D = SETTINGS_DEFAULTS
+  const padDeadIn = cent(s.padDeadIn, PAD_DEAD_IN_RANGE, D.padDeadIn)
+  const padDeadOut = Math.max(cent(s.padDeadOut, PAD_DEAD_OUT_RANGE, D.padDeadOut), Math.round((padDeadIn + 0.05) * 100) / 100)
+  return {
+    padDeadIn, padDeadOut, padCurve: PAD_CURVES.includes(s.padCurve) ? s.padCurve : D.padCurve,
+    padSens: cent(s.padSens, MOUSE_SENS_RANGE), padSensX: cent(s.padSensX, AXIS_SENS_RANGE), padSensY: cent(s.padSensY, AXIS_SENS_RANGE),
+    adsPadSens: cent(s.adsPadSens, ADS_SENS_RANGE), padRampYaw: cent(s.padRampYaw, PAD_RAMP_YAW_RANGE, D.padRampYaw),
+    padRampDelay: cent(s.padRampDelay, PAD_RAMP_DELAY_RANGE, D.padRampDelay), padRampTime: cent(s.padRampTime, PAD_RAMP_TIME_RANGE, D.padRampTime),
+  }
+}
 function sane(s: OpenSettings): OpenSettings {
   const quality = s.quality === 'low' || s.quality === 'high' ? s.quality : 'auto'   // allowlist: anything else = the default
   const autoTier = s.autoTier === 'low' || s.autoTier === 'high' ? s.autoTier : null
-  return { ...s, quality, autoTier, autoGpu: typeof s.autoGpu === 'string' ? s.autoGpu : '', fov: clamp(s.fov, FOV_RANGE), renderScale: clamp(s.renderScale, RENDER_RANGE), mouseSens: cent(s.mouseSens, MOUSE_SENS_RANGE), mouseSensX: cent(s.mouseSensX, AXIS_SENS_RANGE), mouseSensY: cent(s.mouseSensY, AXIS_SENS_RANGE), adsMouseSens: cent(s.adsMouseSens, ADS_SENS_RANGE), rawMouse: s.rawMouse !== false, touchSens: clamp(s.touchSens, SENS_RANGE), volume: clamp(s.volume, [0, 1]) }
+  return { ...s, quality, autoTier, autoGpu: typeof s.autoGpu === 'string' ? s.autoGpu : '', fov: clamp(s.fov, FOV_RANGE), renderScale: clamp(s.renderScale, RENDER_RANGE), mouseSens: cent(s.mouseSens, MOUSE_SENS_RANGE), mouseSensX: cent(s.mouseSensX, AXIS_SENS_RANGE), mouseSensY: cent(s.mouseSensY, AXIS_SENS_RANGE), adsMouseSens: cent(s.adsMouseSens, ADS_SENS_RANGE), rawMouse: s.rawMouse !== false, ...padSane(s), touchSens: clamp(s.touchSens, SENS_RANGE), volume: clamp(s.volume, [0, 1]) }
 }
 const load = (): OpenSettings => {
   try { const s = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (s && s.v === 1) return sane({ ...SETTINGS_DEFAULTS, ...s }) } catch { /* private */ }

@@ -13,7 +13,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { OptionsPanel, OptionRow, OptionSlider, OptionHead } from '../hud/options-panel'
 import { hearthDisplay } from '../ui/hearth'
 import { getBusVolume, setBusVolume } from './shared/sfx'
-import { useSettings, setSettings, resetSettings, FOV_RANGE, RENDER_RANGE, SENS_RANGE, MOUSE_SENS_RANGE, AXIS_SENS_RANGE, ADS_SENS_RANGE } from './shared/settings'
+import { useSettings, setSettings, resetSettings, FOV_RANGE, RENDER_RANGE, SENS_RANGE, MOUSE_SENS_RANGE, AXIS_SENS_RANGE, ADS_SENS_RANGE, PAD_DEAD_IN_RANGE, PAD_DEAD_OUT_RANGE, PAD_RAMP_YAW_RANGE, PAD_RAMP_DELAY_RANGE, PAD_RAMP_TIME_RANGE, PAD_CURVES, type PadCurve } from './shared/settings'
 import { QUALITY_PICKS, useQualityTier, type QualityPick } from './shared/quality'
 import { qualitySubLine } from './ather/lines-30a'   // SIGNED batch 11-30a, 5
 import { keeperKey } from '@/lib/keeper-local'
@@ -67,6 +67,24 @@ function SensBox({ value, range, onChange }: { value: number; range: readonly [n
         onChange={e => setDraft(e.target.value)} onBlur={commit}
         onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') commit() }}
         className="w-16 shrink-0 rounded px-1 py-0.5 text-right tabular-nums text-[12px] hk-ink" style={{ background: 'rgba(0,0,0,0.08)', border: '1px solid rgba(58,39,22,.25)' }} />
+  )
+}
+
+/** BETA M459 s2: the stick's response curve. Words for @lark (placeholders): 'stick curve', 'Classic', 'Linear', 'Steady'. */
+const CURVE_LABEL: Record<PadCurve, string> = { classic: 'Classic', linear: 'Linear', steady: 'Steady' }
+function PadCurvePicker() {
+  const s = useSettings()
+  return (
+    <div data-setting="padCurve" className="flex items-center gap-2 text-[13px] font-semibold hk-ink">
+      <span className="w-24 shrink-0">stick curve</span>
+      <span className="flex flex-1 gap-1">
+        {PAD_CURVES.map(c => (
+          <button key={c} type="button" data-curve={c} aria-pressed={s.padCurve === c} onClick={() => setSettings({ padCurve: c })}
+            className="flex-1 rounded-[8px] px-2 py-1 text-[12.5px] font-bold transition-colors"
+            style={s.padCurve === c ? { background: '#c8642a', color: '#fbf4e4' } : { background: 'rgba(58,39,22,.12)' }}>{CURVE_LABEL[c]}</button>
+        ))}
+      </span>
+    </div>
   )
 }
 
@@ -283,6 +301,19 @@ export function OpenOptions({ onClose, keys = WALK_KEYS, extraGame, inGarden = f
           <OptionHead>Keys</OptionHead>
           <Bindings />
           <OptionHead>Controller</OptionHead>
+          {/* BETA M459 s2 controller look (shared/pad-look.ts). Words for @lark (placeholders): 'stick', 'horizontal',
+              'vertical', 'aim (ADS)', 'inner deadzone', 'outer deadzone', 'stick curve' + 'Classic' / 'Linear' / 'Steady',
+              'turn ramp', 'ramp delay (s)', 'ramp time (s)' */}
+          <SensRow id="padSens" label="stick" range={MOUSE_SENS_RANGE} value={s.padSens} onChange={v => setSettings({ padSens: v })} />
+          <SensRow id="padSensX" label="horizontal" range={AXIS_SENS_RANGE} value={s.padSensX} onChange={v => setSettings({ padSensX: v })} />
+          <SensRow id="padSensY" label="vertical" range={AXIS_SENS_RANGE} value={s.padSensY} onChange={v => setSettings({ padSensY: v })} />
+          <SensRow id="adsPadSens" label="aim (ADS)" range={ADS_SENS_RANGE} value={s.adsPadSens} onChange={v => setSettings({ adsPadSens: v })} />
+          <SensRow id="padDeadIn" label="inner deadzone" range={PAD_DEAD_IN_RANGE} value={s.padDeadIn} onChange={v => setSettings({ padDeadIn: v })} />
+          <SensRow id="padDeadOut" label="outer deadzone" range={PAD_DEAD_OUT_RANGE} value={s.padDeadOut} onChange={v => setSettings({ padDeadOut: v })} />
+          <PadCurvePicker />
+          <SensRow id="padRampYaw" label="turn ramp" range={PAD_RAMP_YAW_RANGE} value={s.padRampYaw} onChange={v => setSettings({ padRampYaw: v })} />
+          <SensRow id="padRampDelay" label="ramp delay (s)" range={PAD_RAMP_DELAY_RANGE} value={s.padRampDelay} onChange={v => setSettings({ padRampDelay: v })} />
+          <SensRow id="padRampTime" label="ramp time (s)" range={PAD_RAMP_TIME_RANGE} value={s.padRampTime} onChange={v => setSettings({ padRampTime: v })} />
           <PadBindings />
           <OptionHead>Fixed</OptionHead>
           <div className="grid gap-1" data-keys>
