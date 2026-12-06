@@ -62,6 +62,10 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 try {
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 300)))
+  // diagnostics for a panel that never shows: every panel that FLASHES open (a walk-off closing it at once still counts)
+  await p.evaluateOnNewDocument(() => { const w = window as any; w.__flash = [] as string[]
+    new MutationObserver(() => { for (const el of document.querySelectorAll('[data-panel],[data-seat],[data-shop]')) { const t = el.getAttribute('data-panel') ?? (el.hasAttribute('data-seat') ? `seat:${el.getAttribute('data-seat')}` : `shop:${el.getAttribute('data-shop')}`); if (w.__flash.at(-1) !== t) w.__flash.push(t) } })
+      .observe(document, { childList: true, subtree: true }) })
   await p.goto(`${url}/shimmer/open/continent?hour=13`, { waitUntil: 'domcontentloaded', timeout: 240000 })
   await p.evaluate(() => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.removeItem('open.loadout.v1') })
   await p.reload({ waitUntil: 'load', timeout: 240000 })
@@ -105,6 +109,8 @@ try {
       opened = await poll(async () => !!(await p.$(s.panel)), 3000)
     }
     ok(opened, `${s.what}: E opens its panel (${s.panel})`)
+    if (!opened) console.log(`  diag ${s.key}: flashed [${await p.evaluate(() => ((window as any).__flash as string[]).slice(-6).join(' '))}] cam->door ${await p.evaluate(`(() => { const c = window.__drive.camAt(); return Math.hypot(c.x - ${d.at.x}, c.z - ${d.at.z}).toFixed(2) + ' m, dy ' + (c.y - ${d.at.y}).toFixed(2) })()`)} opts [${await p.$$eval('[data-talk-option]', bs => bs.map(b => (b.textContent ?? '').trim()).join(' | ')).catch(() => '')}]`)
+    await p.evaluate(() => { (window as any).__flash = [] })
     if (first) { await sleep(800); await p.screenshot({ path: `${out}/${String(n).padStart(3, '0')}b-${s.key.replace(/[:]/g, '-')}-panel.jpg`, quality: 80 }) }
     if (n % 10 === 0) console.log(`  .. ${n}/${STOPS.length} at ${Math.round((Date.now() - t0) / 1000)} s`)
     await shut()
