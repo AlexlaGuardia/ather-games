@@ -36,6 +36,40 @@ export function runBot(seed: number, bot: 'idle' | 'lookahead', cap = 300): numb
   return w.time
 }
 
+/** M466 s3 warp: a lookahead run that STARTS at `from` s (director live, ramp already there).
+ *  Returns seconds survived after `from`. Reads the late curve without needing a bot that
+ *  lives 115 s on its own (1000 seeds: only 37 get there). */
+export function runBotFrom(seed: number, from: number, cap = 240): number {
+  const w = makeWorld(seed)
+  w.state = 'playing'
+  w.time = from
+  w.waves = 1 // past the opening comb
+  w.nextPattern = from + 0.5
+  for (let i = 0; i < cap * 60; i++) {
+    const [hx, hy] = lookahead(w); setHeading(w, hx, hy)
+    if (tick(w, DT).dead) break
+  }
+  return w.time - from
+}
+
+/** M466 s3 god mode: the lookahead bot never dies; each hit is counted, the bullet removed and
+ *  the run goes on. Returns hits per minute in each [a, b) window: the difficulty curve itself. */
+export function hitsPerMin(seed: number, windows: [number, number][]): number[] {
+  const w = makeWorld(seed)
+  w.state = 'playing'
+  const end = Math.max(...windows.map((x) => x[1]))
+  const hits = windows.map(() => 0)
+  while (w.time < end) {
+    const [hx, hy] = lookahead(w); setHeading(w, hx, hy)
+    if (tick(w, DT).dead) {
+      windows.forEach(([a, b], i) => { if (w.time >= a && w.time < b) hits[i]++ })
+      w.state = 'playing'
+      w.bullets = w.bullets.filter((b) => Math.hypot(b.x - w.x, b.y - w.y) > b.r + 5 + 4)
+    }
+  }
+  return hits.map((h, i) => (h * 60) / (windows[i][1] - windows[i][0]))
+}
+
 export function quantile(xs: number[], q: number): number {
   const s = [...xs].sort((a, b) => a - b)
   return s[Math.min(s.length - 1, Math.floor(q * s.length))]

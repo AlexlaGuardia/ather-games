@@ -7,6 +7,8 @@
 //  E) 390 portrait: the title + START render inside the viewport.
 //  F) (s2) start grace: an endless start that never moves lives >= 5.5 s (twice): the first wave comes at 2.6 s and
 //     the opening comb parts around a still mote. Before (first rain 1.1 s, random gap) the sim median idle life was 4.9 s.
+//  G) (s3) the late tier is in the served build: the squall sim chunk carries the World's `eyes` counter (the eye
+//     of the storm past 175 s). The curve itself is proved by the sim (squall.test.ts 11 + the row's table), not a 3-min browser run.
 // Shots to <outdir>. Usage: npx tsx scripts/m466-squall-check.mts [outdir] [baseUrl]
 // POSTs are BLOCKED by default (scripts/lib/arcade-post-guard.mts): D2 is judged on the refused body and reads n/r,
 // D5 reads n/r. --allow-post sends it (one real 'jin-check' row on that server's squall board).
@@ -126,6 +128,20 @@ async function page(w: number, h: number, ua?: string) {
     check(dead && life >= 5.5, `F${run} 1280: an idle endless start lives >= 5.5 s (${life.toFixed(1)} s)`)
     await sleep(2500)
   }
+  await p.close()
+}
+
+// ── G) the late tier ships (s3): find the chunk holding the squall sim, read its World shape ──
+{
+  const p = await page(1280, 800)
+  await p.goto(`${base}/squall`, { waitUntil: 'networkidle2', timeout: 60000 }); await sleep(800)
+  const srcs: string[] = await p.evaluate(() => [...document.querySelectorAll('script[src]')].map((s) => (s as HTMLScriptElement).src))
+  let sim = '', late = false
+  for (const u of srcs) {
+    const js = await (await fetch(u)).text()
+    if (js.includes('nextPattern')) { sim = u.split('/').pop() ?? u; late = /eyes:0/.test(js); break }
+  }
+  check(!!sim && late, `G1 1280: the served squall sim has the late tier (chunk ${sim || 'none'}, eyes counter ${late})`)
   await p.close()
 }
 

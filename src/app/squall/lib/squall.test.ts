@@ -13,6 +13,11 @@ import {
   GRAZE_R,
   RAMP_T, // ensure exports resolve
   START_GRACE,
+  lateAt,
+  paceAt,
+  LATE_CAP,
+  EYE_EVERY,
+  EYE_LEN,
   type World,
 } from './squall'
 import { runBot, quantile } from './sim'
@@ -142,6 +147,72 @@ function solo(w: World) { w.bullets = []; w.warnings = []; w.emitters = []; w.sp
   const idle = Array.from({ length: 40 }, (_, i) => runBot(1000 + i * 7919, 'idle', 60))
   const med = quantile(idle, 0.5)
   ok(`idle start median survival >= 8 s (was 4.9 before the grace; now ${med.toFixed(1)})`, med >= 8)
+}
+
+// 11. M466 s3 late tier: nothing moves before RAMP_T (the early storm is identical), then the
+// storm keeps climbing (lateAt / pace / combo), with an eye of calm every EYE_EVERY s
+{
+  ok('late tier is off through the ramp', lateAt(0) === 0 && lateAt(RAMP_T) === 0 && paceAt(RAMP_T - 1) === 1)
+  ok('late tier climbs past the ramp', lateAt(RAMP_T + 30) > 0.2 && lateAt(RAMP_T + 120) > lateAt(RAMP_T + 60) && paceAt(RAMP_T + 120) > 1.15)
+  ok('late tier caps', lateAt(RAMP_T + 1e4) === LATE_CAP && paceAt(RAMP_T + 1e4) <= 1.31)
+
+  // the early storm is the same storm: a frozen copy of the s2 director's draw count up to RAMP_T
+  // (an idle-proof mote parked off-field so it never dies, every pattern fires on schedule)
+  const fp = (seed: number, until: number) => {
+    const w = makeWorld(seed); w.state = 'playing'
+    const sig: number[] = []
+    while (w.time < until) {
+      w.x = VW / 2; w.y = VH * 0.62; w.bullets = w.bullets.filter((b) => Math.hypot(b.x - w.x, b.y - w.y) > 40)
+      const ev = tick(w, 1 / 60)
+      if (ev.dead) w.state = 'playing' // a spiral seeded on the mote: shrug it off, keep timing
+      if (ev.spawned) sig.push(Math.round(w.time * 60), w.bullets.length, w.warnings.length)
+    }
+    return sig
+  }
+  // S2_EARLY = the same hash off the s2 build (90c492b5e's squall.ts), computed before s3 landed
+  const S2_EARLY = -101226389
+  let h = 0
+  for (const x of [...fp(77, RAMP_T - 0.5), ...fp(78, RAMP_T - 0.5)]) h = (Math.imul(h, 31) + x) | 0
+  ok(`the early storm is s2's storm up to RAMP_T (hash ${h})`, h === S2_EARLY)
+
+  // past the ramp: bullets fly faster than the same pattern at RAMP_T
+  const speedAt = (t: number) => {
+    const w = makeWorld(9); w.state = 'playing'; w.time = t; w.waves = 1; w.nextPattern = t
+    for (let i = 0; i < 180 && !w.bullets.length; i++) tick(w, 1 / 60)
+    return Math.max(...w.bullets.map((b) => Math.hypot(b.vx, b.vy)))
+  }
+  ok(`late bullets are faster (${speedAt(RAMP_T).toFixed(0)} -> ${speedAt(RAMP_T + 120).toFixed(0)} px/s)`, speedAt(RAMP_T + 120) > speedAt(RAMP_T) * 1.15)
+
+  // waves per minute climb past the ramp, and the eye leaves a gap of at least EYE_LEN
+  let combos = 0
+  const waves = (from: number, secs: number) => {
+    const w = makeWorld(31); w.state = 'playing'; w.time = from; w.waves = 1; w.nextPattern = from
+    const at: number[] = []
+    combos = 0
+    while (w.time < from + secs) {
+      w.bullets = []; w.warnings = []; w.emitters = [] // never die; count director fires only
+      const ev = tick(w, 1 / 60)
+      if (ev.dead) w.state = 'playing'
+      if (ev.spawned) at.push(w.time)
+      // a combo = one director fire that both drops a comb/column AND telegraphs an aimed fan
+      if (ev.spawned && w.bullets.length && w.warnings.some((x) => x.kind === 'aim')) combos++
+    }
+    return at
+  }
+  // mean wave gap: 0.75 s at RAMP_T (1.95 - 1.2), 0.6 s at the cap (- LATE_GAP * LATE_CAP); 45 s
+  // windows clear of any eye (RAMP_T + 185..230 sits between the 235 s eye and the 175 s one)
+  const meanGap = (at: number[]) => (at[at.length - 1] - at[0]) / (at.length - 1)
+  const gEnd = meanGap(waves(RAMP_T - 1, 45).filter((t) => t >= RAMP_T && t < RAMP_T + 44))
+  const gCap = meanGap(waves(RAMP_T + 185, 45))
+  ok(`waves come closer past the ramp (mean gap ${gEnd.toFixed(3)} s at RAMP_T -> ${gCap.toFixed(3)} s at the cap)`, gCap < 0.65 && gCap < gEnd - 0.1)
+  const eye = RAMP_T + EYE_EVERY
+  const round = waves(eye - 10, 20)
+  const longest = Math.max(...round.slice(1).map((t, i) => t - round[i]))
+  waves(RAMP_T - 60, 55)
+  const combosEarly = combos
+  waves(RAMP_T + 185, 45)
+  ok(`the late director pairs aimed fans with its combs (${combosEarly} before RAMP_T, ${combos} at the cap)`, combosEarly === 0 && combos >= 10)
+  ok(`an eye of calm near ${eye} s (${longest.toFixed(2)} s, wants >= ${EYE_LEN})`, longest >= EYE_LEN)
 }
 
 console.log(`\nSQUALL sim: ${pass} passed, ${fail} failed`)

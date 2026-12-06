@@ -35,6 +35,26 @@ export function diffAt(t: number): number {
   return d * d * 0.55 + d * 0.45 // eased: gentle open, steepens
 }
 
+// ── the late tier (M466 s3, audit #5; Alex 12-06 "keep ramping past ~115 s") ─────
+// diffAt tops out at RAMP_T and used to leave a strong run in sameness. Past RAMP_T a second
+// dial, lateAt, keeps climbing: bullets speed up (pace), waves come closer, and the director
+// starts pairing an aimed fan with its pattern (combo). Every EYE_EVERY s past the ramp there is
+// a short calm (the eye of the storm) so the crescendo reads as waves, not a wall. Nothing here
+// moves before RAMP_T: the early curve and the start grace are byte-for-byte what s2 shipped.
+export const LATE_T = 120 // seconds past RAMP_T for lateAt to reach 1
+export const LATE_CAP = 1.5 // it keeps climbing to here (RAMP_T + 180 s), then holds
+export const LATE_PACE = 0.2 // bullet speed x(1 + LATE_PACE * late): +20% at late 1, +30% at the cap
+export const LATE_GAP = 0.1 // seconds off the 0.75 s wave gap per unit of late
+export const LATE_COMBO = 0.35 // chance per wave of an extra aimed fan, per unit of late
+export const EYE_EVERY = 60 // a calm every 60 s past the ramp (RAMP_T + 60, + 120, ...)
+export const EYE_LEN = 2.4 // seconds of no new pattern
+export function lateAt(t: number): number {
+  return Math.min(LATE_CAP, Math.max(0, t - RAMP_T) / LATE_T)
+}
+export function paceAt(t: number): number {
+  return 1 + LATE_PACE * lateAt(t)
+}
+
 // ── projectiles + telegraphs ─────────────────────────────────────────────────────
 export interface Bullet {
   x: number
@@ -86,6 +106,7 @@ export interface World {
   graze: number // close passes banked
   score: number
   nextPattern: number // time of the next director fire
+  eyes: number // late-tier calms already taken (M466 s3)
   waves: number // patterns fired so far this run (0 = the opening wave is next)
   state: SquallState
   spawnPaused: boolean // tests freeze the director
@@ -116,6 +137,7 @@ export function makeWorld(seed: number): World {
     graze: 0,
     score: 0,
     nextPattern: START_GRACE, // a breath before the first wave (M466 s2)
+    eyes: 0,
     waves: 0,
     state: 'ready',
     spawnPaused: false,
@@ -142,14 +164,15 @@ export function setHeading(w: World, dx: number, dy: number) {
 export function addBullet(w: World, x: number, y: number, vx: number, vy: number, r = 6) {
   w.bullets.push({ x, y, vx, vy, r, grazed: false })
 }
-function spd(diff: number, base: number, top: number) {
-  return base + (top - base) * diff
+// pattern speed; the late tier's pace multiplies it (1 before RAMP_T, so the early curve holds)
+function spd(diff: number, base: number, top: number, pace = 1) {
+  return (base + (top - base) * diff) * pace
 }
 
 // ── the patterns (each clears the gap-or-die test; all telegraphed/edge-entered) ──
 // 1) RAIN — a comb of bullets falls from the top with ONE walkable gap.
 function rain(w: World, diff: number, gapAt?: number, gapWide?: number) {
-  const speed = spd(diff, 104, 244)
+  const speed = spd(diff, 104, 244, paceAt(w.time))
   const gapW = gapWide ?? 104 - diff * 40 // 104 → ~64px gap (roomy opening)
   const rx = w.rng() // always drawn, so the daily's random stream is the same shape either way
   const gapX = gapAt ?? 40 + rx * (VW - 80)
@@ -160,7 +183,7 @@ function rain(w: World, diff: number, gapAt?: number, gapWide?: number) {
 }
 // 2) SWEEP — a column from one side crosses with a moving gap.
 function sweep(w: World, diff: number) {
-  const speed = spd(diff, 112, 244)
+  const speed = spd(diff, 112, 244, paceAt(w.time))
   const fromLeft = w.rng() < 0.5
   const gapH = 132 - diff * 46
   const gapY = 60 + w.rng() * (VH - 120)
@@ -197,14 +220,14 @@ function spiralWarn(w: World, diff: number) {
 function fireWarning(w: World, wn: Warning, diff: number) {
   if (wn.kind === 'aim') {
     const ax = Math.atan2(w.y - wn.y, w.x - wn.x) // toward the mote at fire time
-    const speed = spd(diff, 170, 300)
+    const speed = spd(diff, 170, 300, paceAt(w.time))
     const n = wn.power
     for (let i = 0; i < n; i++) {
       const a = ax + (i - (n - 1) / 2) * 0.12 // a tight fan
       addBullet(w, wn.x, wn.y, Math.cos(a) * speed, Math.sin(a) * speed, 6)
     }
   } else if (wn.kind === 'burst') {
-    const speed = spd(diff, 110, 200)
+    const speed = spd(diff, 110, 200, paceAt(w.time))
     const n = wn.power
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2
@@ -213,7 +236,7 @@ function fireWarning(w: World, wn: Warning, diff: number) {
   } else {
     w.emitters.push({
       x: wn.x, y: wn.y, t: 0, life: 1.8 + diff * 1.2, ang: wn.ang,
-      spin: 2.4 + diff * 1.6, speed: spd(diff, 95, 165), every: 0.085, acc: 0,
+      spin: 2.4 + diff * 1.6, speed: spd(diff, 95, 165, paceAt(w.time)), every: 0.085, acc: 0,
     })
   }
 }
@@ -237,8 +260,18 @@ function fireDirector(w: World, diff: number) {
     else if (r < 0.86) burstWarn(w, diff)
     else spiralWarn(w, diff)
   }
-  const gap = (1.95 - diff * 1.2) // 1.95s → ~0.75s between waves (breathing room early)
+  const late = lateAt(w.time)
+  // the late combo: an aimed fan rides along with a rain / sweep (rng drawn only past RAMP_T, so
+  // the Daily's early stream is unchanged)
+  if (late > 0 && w.rng() < LATE_COMBO * late && w.warnings.length === 0) aimWarn(w, diff)
+  const gap = (1.95 - diff * 1.2) - LATE_GAP * late // 1.95s → ~0.75s by RAMP_T → 0.6s at the cap
   w.nextPattern = w.time + gap
+  // the eye of the storm: the first wave due past the next eye mark waits out EYE_LEN
+  const eyeAt = RAMP_T + EYE_EVERY * (w.eyes + 1)
+  if (w.nextPattern >= eyeAt) {
+    w.eyes++
+    w.nextPattern = Math.max(w.nextPattern, eyeAt + EYE_LEN)
+  }
 }
 
 // Advance dt seconds. Returns events for sound/FX. No-op unless playing.
