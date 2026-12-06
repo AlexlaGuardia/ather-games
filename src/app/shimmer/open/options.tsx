@@ -62,7 +62,8 @@ function SensBox({ value, range, onChange }: { value: number; range: readonly [n
   const [draft, setDraft] = useState<string | null>(null)
   const commit = () => { if (draft !== null) { const v = Number(draft); if (draft.trim() !== '' && Number.isFinite(v)) onChange(v); setDraft(null) } }
   return (
-      <input type="number" data-sens-box min={range[0]} max={range[1]} step={0.01} value={draft ?? value.toFixed(2)}
+      // a TEXT box on purpose: a controlled type=number reads '1.' as '' mid-typing and React wipes the field (1.37 became 37)
+      <input type="text" inputMode="decimal" data-sens-box aria-label={`${range[0]} to ${range[1]}`} value={draft ?? value.toFixed(2)}
         onChange={e => setDraft(e.target.value)} onBlur={commit}
         onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') commit() }}
         className="w-16 shrink-0 rounded px-1 py-0.5 text-right tabular-nums text-[12px] hk-ink" style={{ background: 'rgba(0,0,0,0.08)', border: '1px solid rgba(58,39,22,.25)' }} />
