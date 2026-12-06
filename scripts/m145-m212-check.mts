@@ -182,12 +182,24 @@ try {
       say: [...document.querySelectorAll('[data-say]')].map(e => (e.textContent ?? '').slice(0, 60)), panel: document.querySelector('[data-panel]')?.getAttribute('data-panel') ?? null, url: location.pathname + location.search,
       grey: (() => { try { return (window as any).__ather?.state?.()?.grey ?? null } catch { return 'err' } })() }))
     foldAt.dom = await dom(); foldAt.tutPre = { m70: foldAt.tut?.m70, folded: foldAt.tut?.folded, fs: foldAt.tut?.fs }
+    // M446 s5c diag (asserts unchanged): run 1206-233333 had the menu loop done yet panel 'options' up again and the line still the offer 20 s after the
+    // click. Trace every 50 ms what the page shows and saves (line, answers, menu, tut folded, garden grey) and every __ather.open call, from just before
+    // the click, so the fail line names whether the answer ran (a 'short'/'done' flash, grey spent) or never did.
+    await k.p.evaluate(`(() => { const w = window; const L = w.__foldTrace = []; const t0 = performance.now(); let last = '';
+      const gk = () => Object.keys(localStorage).find(x => x.endsWith('ather.garden.v1')); const tk = () => Object.keys(localStorage).find(x => x.endsWith('open.tutorial.v1'));
+      const snap = () => { const b = document.querySelector('[data-talk-bubble]'); const line = b ? (b.firstElementChild?.textContent ?? '').slice(0, 30) : '-';
+        const o = [...document.querySelectorAll('[data-talk-option]')].map(e => (e.textContent ?? '').slice(1, 12)).join('/');
+        let fo = null, gr = null; try { fo = JSON.parse(localStorage.getItem(tk()) ?? 'null')?.folded ?? null } catch {} try { gr = JSON.parse(localStorage.getItem(gk()) ?? 'null')?.grey ?? null } catch {}
+        const s = line + '|' + o + '|' + (document.querySelector('[data-panel="options"]') ? 'M' : '-') + '|f' + fo + '|g' + gr; if (s !== last) { last = s; if (L.length < 40) L.push(Math.round(performance.now() - t0) + ':' + s) } };
+      snap(); w.__foldTraceId = setInterval(snap, 50);
+      const A = w.__ather; if (A && A.open && !A.__traced) { const o0 = A.open; A.open = (...a) => { if (L.length < 40) L.push(Math.round(performance.now() - t0) + ':open ' + a.join(',')); return o0(...a) }; A.__traced = true } })()`)
     if ((await k.opts()).some(o => o.includes(FOLD_TEXT.ask))) { await pick(k, FOLD_TEXT.ask); foldAt.dom1 = await dom(); await poll(async () => (await k.line()) === FOLD_TEXT.done, 20000); await poll(async () => (await k.opts()).includes(ANSWERS.more), 8000)
       foldAt.after = { line: await k.line(), opts: await k.opts(), folded: (await k.tut())?.folded, dom: await dom() }
+      foldAt.trace = await k.p.evaluate(`(() => { clearInterval(window.__foldTraceId); return window.__foldTrace ?? null })()`)
       for (let i = 0; i < 6 && !heardG.includes(L('greg.grimoire.4')); i++) { if (!(await poll(async () => (await k.opts()).includes(ANSWERS.more), 6000))) break; const l0 = await k.line(); await pick(k, ANSWERS.more); await poll(async () => !!(await k.line()) && (await k.line()) !== l0, 6000); heardG.push(await k.line()) } }
     await p.keyboard.press('Escape'); await sleep(800)
     t = await k.tut()
-    ok(t.folded && t.gifts.includes('grimoire') && [1, 2, 3, 4].every(i => heardG.includes(L(`greg.grimoire.${i}`))), `${T}: the fold, then greg.grimoire.1-4: the grimoire handed (${heardG.length} lines)${heardG.length >= 4 ? '' : ' fold talk: ' + JSON.stringify({ line: foldAt.line.slice(0, 60), opts: foldAt.opts, folded: foldAt.tut?.folded, fs: foldAt.tut?.fs, live: foldAt.tut?.live, tutPre: foldAt.tutPre, dom: foldAt.dom, dom1: foldAt.dom1, after: foldAt.after })}`)
+    ok(t.folded && t.gifts.includes('grimoire') && [1, 2, 3, 4].every(i => heardG.includes(L(`greg.grimoire.${i}`))), `${T}: the fold, then greg.grimoire.1-4: the grimoire handed (${heardG.length} lines)${heardG.length >= 4 ? '' : ' fold talk: ' + JSON.stringify({ line: foldAt.line.slice(0, 60), opts: foldAt.opts, folded: foldAt.tut?.folded, fs: foldAt.tut?.fs, live: foldAt.tut?.live, tutPre: foldAt.tutPre, dom: foldAt.dom, dom1: foldAt.dom1, after: foldAt.after, trace: foldAt.trace })}`)
     // the talk helper ends on an Escape; a talk that had already closed itself turns that Escape into the Options menu (which, rightly, hides the arrow too)
     await sleep(2500)   // s5b: the menu mounts late on the edesk (see the fold leg)
     const optsUp = await optsOn()
