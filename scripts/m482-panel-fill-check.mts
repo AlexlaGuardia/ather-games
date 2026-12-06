@@ -1,6 +1,6 @@
 // M482 side-panel FILL preview check, on prod with the page's REAL desktop CSS (the media block copied out of the page's own
 // <style>, as scripts/m462-cabinet-check.mts does: headless 1280 is in touch mode otherwise and the side panel never shows).
-//   --save <file>     snapshot the side-panel DOM of SNAP cabinets WITHOUT ?panel (run before the deploy)
+//   --save <file> [--print]  snapshot the side-panel DOM of SNAP cabinets WITHOUT ?panel (run before the deploy)
 //   --compare <file>  the same snapshot after the deploy must be byte-identical (the live default did not move)
 //   --fill            every side-panel cabinet with ?panel=fill shows best / key legend / daily top 3 / tagline and fits
 //                     (nothing clipped, housing inside the viewport, housing no taller than without the fill) at
@@ -72,7 +72,11 @@ if (has('--save') || has('--compare')) {
     if (has('--compare')) ok(JSON.stringify(s) === JSON.stringify(base[id]), `${id}: panel DOM without ?panel identical to the pre-deploy snapshot (${s?.kids.length} panel nodes, ${JSON.stringify(s).length} B)`)
     else console.log(`saved ${id}: ${s?.kids.length} panel nodes, ${JSON.stringify(s).length} B`)
   }
-  if (has('--save')) writeFileSync(file, JSON.stringify({ _note: `M482 pre-deploy side-panel snapshot, ${url}, ${new Date().toISOString()}`, ...out }, null, 1))
+  if (has('--save')) {
+    const body = JSON.stringify({ _note: `M482 pre-deploy side-panel snapshot, ${url}, ${new Date().toISOString()}`, ...out }, null, 1)
+    writeFileSync(file, body)
+    if (has('--print')) console.log('SNAPSHOT-JSON ' + JSON.stringify(JSON.parse(body))) // a remote run (EliteDesk) hands the file back via the log
+  }
 }
 
 if (has('--fill')) {
