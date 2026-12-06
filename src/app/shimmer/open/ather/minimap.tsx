@@ -14,6 +14,7 @@ import type { HudSize } from '../../ui/hud-flag'
 import { drawKeeper } from '../../ui/map-kit'
 import { screenHeading } from '../../voxel3d/map-heading'
 import type { Fog } from './explored'
+import { drawDrift, fogDriftOn, newDriftCache } from './fog-drift'   // BETA M398 s2
 import { GREG_WAYMARK, type Waymark } from './waymarks'
 import { nearestMark, drawRim } from './minimap-rim'   // M397: compass rim + nearest waymark/gate
 import { chordColour } from '../shared/chord'   // M347 s1: party pings on the minimap
@@ -75,6 +76,7 @@ export function AtherMiniMap({ size, zone, world, wrev, fog, tileOff, pose, waym
   const questRef = useRef(quest); questRef.current = quest
   const clusterRef = useRef(cluster); clusterRef.current = cluster
   const wmRef = useRef(waymarks); wmRef.current = waymarks   // M397: the nearest-waymark readout
+  const fogRef = useRef({ fog, tileOff }); fogRef.current = { fog, tileOff }   // BETA M398 s2: the drift reads them per frame
 
   // compose each loaded tile's picture whenever what it shows changes: its plate, its node borders, the fog over it
   // (the fog is one continent grid; `tileOff` is the anchor tile's centre in continent coords), its waymarks
@@ -105,10 +107,11 @@ export function AtherMiniMap({ size, zone, world, wrev, fog, tileOff, pose, waym
     const c = cv.current; if (!c) return
     c.width = box.size * 2; c.height = box.size * 2
     let id = 0, last = ''
+    const drift = fogDriftOn(location.search), dcache = newDriftCache()   // BETA M398 s2 (?fog=1)
     const tick = () => {
       id = requestAnimationFrame(tick)
       const p = pose.current; if (!p) return
-      const key = `${wmRef.current.length},${zone},${Math.round(p.x * 2)},${Math.round(p.z * 2)},${Math.round(p.yaw * 30)},${ver.current},${owned.size},${clusterRef.current?.mates.length ?? 0},${questRef.current ? guides('wilds').markers.map(m => `${m.x | 0}:${m.z | 0}`).join() : ''}`
+      const key = `${wmRef.current.length},${zone},${Math.round(p.x * 2)},${Math.round(p.z * 2)},${Math.round(p.yaw * 30)},${ver.current},${owned.size},${clusterRef.current?.mates.length ?? 0},${questRef.current ? guides('wilds').markers.map(m => `${m.x | 0}:${m.z | 0}`).join() : ''}${drift && zone === 'wilds' ? `|d${Math.floor(performance.now() / 80)}` : ''}`
       const pings = zone === 'wilds' ? seenPings(performance.now() / 1000) : []   // M347 s1 (M364: aim pings within 90 m)
       const mates = zone === 'wilds' ? liveMates() : []   // M347 s3
       const k2 = key + pings.map(q => `${q.from}${q.at}`).join() + mates.map(m => `${m.id}${Math.round(m.x)},${Math.round(m.z)}`).join()
@@ -133,6 +136,8 @@ export function AtherMiniMap({ size, zone, world, wrev, fog, tileOff, pose, waym
           if (dx > S || dy > S || dx + ds < 0 || dy + ds < 0) continue
           ctx.drawImage(m, dx, dy, ds, ds)
         }
+        const fr = fogRef.current   // BETA M398 s2 (?fog=1): the unwalked land's drifting cloud, over the tiles, under the marks
+        if (drift && fr.fog) c.dataset.fogShare = drawDrift(ctx, fr.fog, dcache, p.x - REACH + fr.tileOff.x, p.z - REACH + fr.tileOff.z, 1 / kpx, performance.now() / 1000).toFixed(3)
         if (questRef.current) for (const m of guides('wilds').markers) {
           const qx = (m.x - p.x) * kpx, qz = (m.z - p.z) * kpx, lim = S / 2 - 12, f = Math.min(1, lim / Math.max(Math.abs(qx), Math.abs(qz), 1))
           ctx.fillStyle = '#ff9a4a'; ctx.strokeStyle = '#1a1410'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(S / 2 + qx * f, S / 2 + qz * f, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke()

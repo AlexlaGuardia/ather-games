@@ -3,6 +3,8 @@
 // The two panels the plot opens: the GATE's fold map (fast travel through the fold network) and GREGORY's ground
 // (buy garden squares with grey matter, once the grimoire allows the ring). Flat DOM over the canvas.
 
+import { FogDriftLayer } from './fog-drift-layer'   // BETA M398 s2
+import { fogDriftOn } from './fog-drift'
 import { gregSendOff, gregRepeat } from '../business/errand-lines'
 import { useEffect, useMemo, useRef } from 'react'
 import { useMountSound } from '../shared/ui-sounds'   // M339
@@ -279,6 +281,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
                 return (
                   <>
                     <AreaView world={area.world} regionsByTile={area.regionsByTile} cx={area.cx} cz={area.cz} fog={fog} tileOff={area.tileOff} waymarks={waymarks} />
+                    {fog && typeof location !== 'undefined' && fogDriftOn(location.search) && <FogDriftLayer fog={fog} x0={area.cx - span / 2 + area.tileOff.x} z0={area.cz - span / 2 + area.tileOff.z} span={span} />}   {/* BETA M398 s2 (?fog=1): the unwalked land's drifting cloud */}
                     <MapPings x0={area.cx - span / 2} z0={area.cz - span / 2} span={span} />   {/* M347 s1: click pings (in a party); the party's pings */}
                     <MapWaypoints x0={area.cx - span / 2} z0={area.cz - span / 2} span={span} />   {/* M399 s1: the keeper's waypoints; Add arms a click */}
                     {districts?.length ? <DistrictLines cities={districts} x0={area.cx - span / 2} z0={area.cz - span / 2} span={span} /> : null}   {/* M445 s3 */}

@@ -245,6 +245,7 @@ import { builtFolkSpots } from './settlement-lots'
 import { live as liveSolids } from './dynamic-solids'
 import { canPlant, plant, lift, loadWaymarks, loadAllWaymarks, saveWaymarks, setStranded, activeWaymarks, strandedOn, biomeSampler, groundOf, canTravel, isLit, lastLit, WAY_TEXT, besideStone, plantSpot, GREG_WAYMARK, MAX_WAYMARKS, type Waymark, type PlantVerdict } from './waymarks'
 import { loadFog, saveFog, reveal, isRevealed, type Fog } from './explored'
+import { fogDriftOn, seedFog } from './fog-drift'   // BETA M398 s2
 import { WildsSpirits, useSpiritFight } from './wilds-spirits'   // M127 s1
 import { useShareTrio, RemoteSpirits } from './remote-spirits'   // M259 s1: every keeper's spirits on everyone's screen
 import { CombatLayer, type CombatHud, type SightLink } from './combat-layer'
@@ -638,6 +639,8 @@ function AtherSliceGame() {
     const t = setInterval(flush, 3000); window.addEventListener('beforeunload', flush)
     return () => { clearInterval(t); window.removeEventListener('beforeunload', flush); flush() }
   }, [fog])
+  // BETA M398 s2 (?fog=1): seed the walked fog round where the keeper has plainly stood (Greg's waymark, her waymarks); additive only
+  useEffect(() => { if (fog && ww && fogDriftOn(location.search) && seedFog(fog, [GREG_WAYMARK, ...waymarks].filter(w => ww.byName.has(w.tile)).map(w => { const o = ww.offsetOf(w.tile); return { x: w.x + o.x + tileOff.x, z: w.z + o.z + tileOff.z } })) > 0) fogDirty.current = true }, [fog, ww, waymarks, tileOff])
 
   // BETA M61 PLOT VISITS (plot-visit.ts): visiting a party mate's plot shows THEIR squares and works, read-only
   const visitNow = useSyncExternalStore(subscribeVisit, currentVisit, () => null)
