@@ -12,7 +12,8 @@
 import puppeteer, { type CDPSession } from 'puppeteer-core'
 import { readFileSync } from 'fs'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const MIN = +flag('--min', '20'), EVERY = +flag('--every', '60'), Q = flag('--q', ''), SNAP = process.argv.includes('--snap')
+const NOPARTY = process.argv.includes('--noparty')   // no party code = no private-instance socket (bisect leg)
+const MIN = +flag('--min', '20'), EVERY = +flag('--every', '60'), Q = flag('--q', ''), SNAP = process.argv.includes('--snap') || process.argv.includes('--trace'), TRACE = flag('--trace', '')
 const URL0 = flag('--url', 'https://ather.games/shimmer/open/ather?hour=14&waymark=greg') + Q
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const t00 = Date.now(), log = (...a: unknown[]) => console.log(`${((Date.now() - t00) / 60000).toFixed(1).padStart(5)}m`, ...a)
@@ -22,10 +23,43 @@ const SEED = `(() => { if (location.protocol !== 'https:') return
   { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET' && /save|garden|owner/.test(String(u))) ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i) }
   { let n = 0; const tick = () => { n++; requestAnimationFrame(tick) }; requestAnimationFrame(tick); window.__m257raf = () => n }
   if (sessionStorage.getItem('m257s6')) return; sessionStorage.setItem('m257s6', '1')
-  localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('ather:mp:party', ${JSON.stringify(CODE)})
+  localStorage.setItem('ather:shimmer:birthRune', 'star'); ${NOPARTY ? "localStorage.removeItem('ather:mp:party')" : `localStorage.setItem('ather:mp:party', ${JSON.stringify(CODE)})`}
   localStorage.setItem('open.tutorial.v1', ${JSON.stringify(JSON.stringify(TUT))})
   localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 })) })()`
 
+// --trace <closure name>: for every live closure of that name, the object that holds it as a property (a state), that state's
+// `scene` (an r3f portal store's container) grouped by its type/name; plus one full retainer chain (non-weak edges) of the newest
+// don't guess the subscriber: this prints who holds it.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function traceSnap(s: any, target: string) {
+  const nf = s.snapshot.meta.node_fields as string[], ef = s.snapshot.meta.edge_fields as string[], NT = s.snapshot.meta.node_types[0] as string[], ET = s.snapshot.meta.edge_types[0] as string[]
+  const N = nf.length, EF = ef.length, nodes = s.nodes as number[], edges = s.edges as number[], str = s.strings as string[]
+  const iT = nf.indexOf('type'), iN = nf.indexOf('name'), iC = nf.indexOf('edge_count'), eT = ef.indexOf('type'), eN = ef.indexOf('name_or_index'), eTo = ef.indexOf('to_node')
+  const nn = nodes.length / N, first = new Int32Array(nn + 1)
+  for (let i = 0; i < nn; i++) first[i + 1] = first[i] + nodes[i * N + iC] * EF
+  const cnt = new Int32Array(nn + 1), owner = new Int32Array(edges.length / EF)
+  for (let i = 0; i < nn; i++) for (let e = first[i]; e < first[i + 1]; e += EF) { owner[e / EF] = i; cnt[edges[e + eTo] / N + 1]++ }
+  for (let i = 0; i < nn; i++) cnt[i + 1] += cnt[i]
+  const rev = new Int32Array(edges.length / EF), fill = cnt.slice()
+  for (let k = 0; k < edges.length / EF; k++) { const to = edges[k * EF + eTo] / N; rev[fill[to]++] = k }
+  const nm = (i: number) => `${NT[nodes[i * N + iT]]}:${String(str[nodes[i * N + iN]]).slice(0, 70)}`
+  const en = (k: number) => { const t = ET[edges[k * EF + eT]], v = edges[k * EF + eN]; return `${t}:${t === 'element' || t === 'hidden' ? v : String(str[v]).slice(0, 40)}` }
+  const out = (i: number) => { const r: [string, number][] = []; for (let e = first[i]; e < first[i + 1]; e += EF) r.push([en(e / EF), edges[e + eTo] / N]); return r }
+  const prop = (i: number, p: string) => out(i).find(([e]) => e === `property:${p}`)?.[1]
+  const sv = (i: number | undefined) => i === undefined ? '?' : NT[nodes[i * N + iT]] === 'string' || NT[nodes[i * N + iT]] === 'concatenated string' ? String(str[nodes[i * N + iN]]).slice(0, 40) : nm(i)
+  const hits: number[] = []; for (let i = 0; i < nn; i++) if (NT[nodes[i * N + iT]] === 'closure' && str[nodes[i * N + iN]] === target) hits.push(i)
+  const groups: Record<string, number> = {}
+  for (const h of hits) for (let r = cnt[h]; r < cnt[h + 1]; r++) { const k = rev[r]; if (en(k) !== `property:${target}`) continue
+    const st = owner[k], sc = prop(st, 'scene'); const key = sc === undefined ? `holder ${nm(st)} (no scene)` : `scene ${nm(sc)} type=${sv(prop(sc, 'type'))} name=${sv(prop(sc, 'name'))} children=${out(sc).find(([e]) => e === 'property:children') ? out(prop(sc, 'children')!).filter(([e]) => e.startsWith('element')).length : '?'}`
+    groups[key] = (groups[key] ?? 0) + 1 }
+  console.log(`TRACE ${target}: ${hits.length} live closures`)
+  for (const [k, v] of Object.entries(groups).sort((a, b) => b[1] - a[1]).slice(0, 12)) console.log(`  x${v}  ${k}`)
+  if (!hits.length) return
+  let cur = hits[hits.length - 1]; const seen = new Set<number>([cur]); console.log(`  chain of ${nm(cur)}:`)
+  for (let d = 0; d < 16; d++) { let pick = -1, via = ''
+    for (let r = cnt[cur]; r < cnt[cur + 1]; r++) { const k = rev[r], e = en(k); if (e.startsWith('weak') || e.startsWith('shortcut')) continue; const o = owner[k]; if (seen.has(o)) continue; pick = o; via = e; break }
+    if (pick < 0) break; seen.add(pick); cur = pick; console.log(`    <-[${via}]- ${nm(cur)} (retainers ${cnt[cur + 1] - cnt[cur]})`) }
+}
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', defaultViewport: { width: 1280, height: 800 },
   args: ['--window-size=1280,800', '--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'] })
 let rc = 0
@@ -84,6 +118,7 @@ try {
     const N = f.length, iT = f.indexOf('type'), iN = f.indexOf('name'), iS = f.indexOf('self_size'), agg: Record<string, [number, number]> = {}
     for (let i = 0; i < s.nodes.length; i += N) { const t = types[s.nodes[i + iT]]; if (t !== 'object' && t !== 'native' && t !== 'closure') continue
       const k = `${t}:${String(s.strings[s.nodes[i + iN]]).slice(0, 60)}`; const a = agg[k] ??= [0, 0]; a[0]++; a[1] += s.nodes[i + iS] }
+    if (TRACE) traceSnap(s, TRACE)
     return agg
   }
   const fmt = (r: Row) => Object.entries(r).map(([k, v]) => `${k} ${Number.isInteger(v) ? v : v.toFixed(1)}`).join(' | ')
