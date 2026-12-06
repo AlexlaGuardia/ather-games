@@ -19,6 +19,9 @@ import { BIZ, MAX_OWNED, RESALE, rateOf, canBuy, type Owned, type Tycoon } from 
 import { hudSay } from '../shared/game-hud'
 import { HearthFrame, H, hearthDisplay, HearthButton } from '../../ui/hearth'
 import { aimPick } from '../shared/aim-pick'
+import { NyxFoundations } from './nyx-foundations-view'   // M448 s5: the stand-ins as foundations (pad + desk / counter / office)
+import { nyxPadsOn, foundationKind, foundationCached } from '../../world/nyx-foundations'
+import { nyxClearOn } from '../../world/nyx-clear'
 const doorDirV = new THREE.Vector3()   // M60
 
 const WALK_OFF = 8
@@ -45,7 +48,12 @@ export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, on
   const acc = useRef(0)
   const enabledRef = useRef(enabled); enabledRef.current = enabled
   const ownedIds = useMemo(() => new Set(owned.map(o => o.lotId)), [owned])
-  const doors = useMemo(() => near.flatMap(id => doorsCached(R, id)).filter(d => !hide?.(d.key)), [R, near, hide])
+  const pads = nyxClearOn() && nyxPadsOn()   // M448 s5 (world/nyx-foundations.ts)
+  // M448 s5: a foundation moved out from a hill carries its step with it (E at the desk opens the same panel)
+  const doors = useMemo(() => near.flatMap(id => doorsCached(R, id)).filter(d => !hide?.(d.key)).map(d => {
+    const f = pads ? foundationCached(d, R.heightAt) : null
+    return f ? { ...d, at: f.at } : d
+  }), [R, near, hide, pads])
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.code === 'KeyE' && !e.repeat && enabledRef.current && reach.current) onOpen(reach.current.key) }
@@ -88,7 +96,14 @@ export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, on
 
   return (
     <group>
-      {doors.map(d => <ShopDoor key={`door-${d.key}`} b={d.b} lit open={d.key === 'front:station' && !!stationCutOf(R)} />)}
+      {doors.map(d => {
+        // M448 s5: on a foundation the desk / counter stands where the door was (no frame); the office's frame is its own
+        const k = pads ? foundationKind(d.key, !!d.offer) : 'outdoor'
+        if (k === 'desk' || k === 'bar') return null
+        const b = k === 'office' ? foundationCached(d, R.heightAt)?.office ?? d.b : d.b
+        return <ShopDoor key={`door-${d.key}`} b={b} lit open={d.key === 'front:station' && !!stationCutOf(R)} />
+      })}
+      {pads && <NyxFoundations R={R} doors={doors} />}
       {doors.filter(d => d.offer).map(({ offer: o }) => (
         <BusinessDress key={o!.lot.id} b={o!.b} kind={o!.kind} name={o!.name} owned={ownedIds.has(o!.lot.id)} forSale={!ownedIds.has(o!.lot.id)} price={o!.price} />
       ))}

@@ -19,6 +19,7 @@ import { STATION, STATION_COLS, STATION_ROWS, T } from '../play3d/station-field'
 import { BODY_H, BODY_R } from './shared/locomotion'
 import { stationCutOf } from './continent/station-cut'
 import { nyxClearOn, keepsDoor, keepsFront, clearsWhole, NYX_CLEAR } from '../world/nyx-clear'
+import { nyxPadsOn, foundationKind } from '../world/nyx-foundations'
 // a cycle on purpose (doors.ts reads fullPlan from here): both sides only call each other inside functions
 import { doorsFull, doorsCached, seatedOf } from './business/doors'
 
@@ -117,7 +118,9 @@ function clearedPlan(R: Region, i: number): TownPlan {
   let p = m.get(i)
   if (!p) {
     const full = fullPlan(R, i), id = R.meta.places[i].id
-    const stand = new Set(doorsFull(R, id).filter(d => keepsDoor(id, d.key, d.offer?.kind)).map(d => d.b))
+    // M448 s5: a stand-in on a FOUNDATION (world/nyx-foundations.ts: a store's desk, the Mug's counter, the Co.'s office) is not
+    // drawn or solid as a building: business/nyx-foundations-view.tsx stands its pad (outdoor doors keep their building)
+    const stand = new Set(doorsFull(R, id).filter(d => keepsDoor(id, d.key, d.offer?.kind) && !(nyxPadsOn() && foundationKind(d.key, !!d.offer) !== 'outdoor')).map(d => d.b))
     doorsCached(R, id)   // M448 s4: the kept doors first, so a stand-in re-seated to the live ground stands as its copy (seatedOf)
     p = { ...full, buildings: full.buildings.filter(b => stand.has(b) || keepsFront(id, b.front)).map(b => seatedOf(R, b)) }
     if (clearsWhole(id)) delete p.station
