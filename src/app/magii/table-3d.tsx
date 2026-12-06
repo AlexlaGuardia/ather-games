@@ -322,9 +322,10 @@ export default function Table3d() {
         const name = across.children[0] as HTMLElement | undefined, hand = across.children[1] as HTMLElement | undefined
         const was = parseFloat(box.style.getPropertyValue('--t3-alift')) || 0
         if (name && hand) {
-          const handB = hand.getBoundingClientRect().bottom + was, nameT = Math.min(name.getBoundingClientRect().top, hand.getBoundingClientRect().top) + was
+          const flow = hand.hasAttribute('data-m490-opp-hand') ? name : hand   // M490 FIX s2: the hand is pinned on the 3D fan now (its own spot): only the name plate rides up
+          const handB = flow.getBoundingClientRect().bottom + was, nameT = Math.min(name.getBoundingClientRect().top, flow.getBoundingClientRect().top) + was
           const clipT = ((across.closest('.magii-table') as HTMLElement | null) ?? box).getBoundingClientRect().top   // the board clips its top
-          const room = Math.max(0, nameT - Math.max(hr.top, clipT) - 4), lift = ov > 0 ? 0 : Math.min(room, Math.ceil(Math.max(0, handB - (hr.top + face.t) + 4) / 8) * 8)   // 8 px steps: the head bobs, the panel holds still; M490 FIX: overhead you see the top of the head, no lift
+          const room = Math.max(0, nameT - Math.max(hr.top, clipT) - 4), lift = ov > 0 || (flow === name && nameT >= hr.top + face.b) ? 0 : Math.min(room, Math.ceil(Math.max(0, handB - (hr.top + face.t) + 4) / 8) * 8)   // 8 px steps: the head bobs, the panel holds still; M490 FIX: overhead you see the top of the head, no lift
           box.style.setProperty('--t3-alift', `${Math.round(lift)}px`)
         }
       }
