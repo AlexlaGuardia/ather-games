@@ -426,3 +426,4 @@
 - 12-05 15:27 Alex (via Magii): idea, not a ruling: 'what if the mana skin goes up as the player expends mana, raising their mana pool and improving their mana proficiency with their abilities and skin?' (spend mana -> pool grows + ability/skin proficiency levels up).
 - 12-05 19:50 Alex: "messing with the planning mode in the garden ... the floors and walls are blocking each other from being placed.. id like the placement to be very loose so players can be creative when building thier plot up" -> M460
 - 12-05 20:26 Alex: "testing the tutorial again and nyx side looks terrible here in runehold.. old layers of floor patterns clashing with the new design.. and then the tunnel" (showing in chrome)
+- 12-06 10:4x Alex: Nyx stand-ins: don't worry about buildings; do the FOUNDATION + a register desk for the stores, an office-like building for the travelers station and suppliers; market stands stay outdoors as they are. (-> M448)
