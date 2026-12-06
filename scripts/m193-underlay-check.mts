@@ -5,6 +5,8 @@
 //   B. EVERY walkable top triangle of every drawn ground mesh (userData.gladeGround) has an underlay triangle straight under it
 //      (same x/z, UNDERLAY_DROP lower), read in world space from the live scene
 //   C. with the ground meshes hidden, the frame below the horizon from garden eye height is underlay (magenta), i.e. it draws
+//   E. (s3) game look: the frame with the ground hidden (underlay only) matches the frame with it on (the underlay wears the ground's
+//      own material, so a seam shows the grass texel under it, not s2's flat green dash)
 //   D. 0 page errors; prints the draw-call delta (one frame with the underlays vs without) and any magenta pixels with the ground on
 // Shots (plain + seamdebug) from Alex's photo angle: garden eye height, looking across the plot, to SHOTS_DIR.
 //   npx tsx scripts/m193-underlay-check.mts [url=https://ather.games]
@@ -50,7 +52,30 @@ async function shoot(p: any, kind: string) {
   }
 }
 const plain = await open(false)
-await shoot(plain, 'plain'); await plain.close()
+await shoot(plain, 'plain')
+// E (M193 s3, Alex 12-06 eve: 'still there, GREEN now'): what shows through a seam must look like the grass round it. Same eye,
+// game look (no seamdebug): the frame with the ground on vs the frame with the ground meshes HIDDEN (only the underlay left),
+// compared pixel by pixel below the horizon. s2's flat-toned underlay = a different colour under every seam (the green dashes);
+// s3's underlay wears the ground's own material, so the two frames match.
+const e = await plain.evaluate(async (eye: number[]) => {
+  const pr = (window as any).__probe, R = pr.renderers[pr.renderers.length - 1]; let s: any = null, best = -1
+  for (const sc of pr.scenes) { let n = 0; sc.traverse(() => n++); if (n > best) { best = n; s = sc } }
+  const ground: any[] = [], under: any[] = []
+  s.traverse((o: any) => { if (o.isMesh && o.visible && o.userData?.gladeGround) ground.push(o); if (o.isMesh && o.visible && o.userData?.groundUnderlay) under.push(o) })
+  const A = (window as any).__ather, [x, z, yaw, pitch] = eye, g = A.ground(x, z); A.pin(false); A.tp(x, z, yaw, g); A.pin(true); A.look(yaw, pitch)
+  let cam: any = null; const orig = R.render; R.render = function (sc: any, c: any) { cam = c; return orig.call(this, sc, c) }
+  for (let i = 0; i < 60 && !cam; i++) await new Promise(f => setTimeout(f, 50)); R.render = orig
+  await new Promise(f => setTimeout(f, 1500))
+  const c = cam.clone(); c.position.set(x, g + 1.6, z); c.rotation.set(pitch, yaw, 0, 'YXZ'); c.updateMatrixWorld(true)
+  const gl = R.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, grab = () => { const b = new Uint8Array(w * h * 4); R.render(s, c); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b }
+  const on = grab(); for (const o of ground) o.visible = false; const bare = grab(); for (const o of ground) o.visible = true
+  let n = 0, sum = 0, far = 0
+  for (let yy = 0; yy < Math.floor(h * 0.4); yy++) for (let xx = 0; xx < w; xx += 2) { const i = (yy * w + xx) * 4
+    const d = (Math.abs(on[i] - bare[i]) + Math.abs(on[i + 1] - bare[i + 1]) + Math.abs(on[i + 2] - bare[i + 2])) / 3; n++; sum += d; if (d > 24) far++ }
+  return { mean: sum / Math.max(1, n), far: far / Math.max(1, n), sameMat: under.length > 0 && under.every(u => ground.some(gm => gm.material === u.material)), under: under.length }
+}, EYES[0].slice(1) as number[])
+check('E seam shows grass', e.under > 0 && e.sameMat && e.mean < 8 && e.far < 0.05, `underlay wears the ground's material: ${e.sameMat} · ground on vs ground hidden (underlay only), lower frame: mean |diff| ${e.mean.toFixed(1)}/255, ${(100 * e.far).toFixed(1)}% of pixels off by > 24`)
+await plain.close()
 const p = await open(true)
 const r = await p.evaluate(async (DROP: number, eye: number[]) => {
   const pr = (window as any).__probe, R = pr.renderers[pr.renderers.length - 1]; let s: any = null, best = -1

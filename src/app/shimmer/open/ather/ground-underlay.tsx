@@ -9,7 +9,7 @@
 // garden adds ONE draw. A runtime layer: the sculpt / plot heights are never written.
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { P } from './palette'
+import { useGroundMaterial } from './ground-look'
 import { SEAM_DEBUG, SEAM_MAGENTA } from '../shared/seam-debug'
 
 /** metres under the surface: deep enough that depth precision at 100 m never z-fights it (~2 mm there), shallow enough that
@@ -18,12 +18,15 @@ export const UNDERLAY_DROP = 0.12
 /** a face counts as walkable top (not an edge skirt hanging into the cloud) when |normal.y| is at least this */
 export const TOP_MIN_NY = 0.3
 
-/** The underlay of a ground geometry: every top triangle (skirts dropped), lowered by `drop`, one colour, normals up. Reads
- *  the FINAL geometry (after a place bake or a builder lift), so it follows whatever the ground is. */
+/** The underlay of a ground geometry: every top triangle (skirts dropped), lowered by `drop`, normals up, CARRYING the top
+ *  triangle's own `color` and `aLayer` (s3): drawn with the ground's own material, a ray through a seam lands on the same tile
+ *  texel (the tiles project from above, by world x/z) in the same tint, so the seam has nothing to show. Reads the FINAL
+ *  geometry (after a place bake or a builder lift), so it follows whatever the ground is. */
 export function underlayGeometry(src: THREE.BufferGeometry, drop = UNDERLAY_DROP): THREE.BufferGeometry {
   const p = src.getAttribute('position') as THREE.BufferAttribute, idx = src.getIndex()
   const n = idx ? idx.count : p.count, at = (k: number) => (idx ? idx.getX(k) : k)
-  const out: number[] = []
+  const out: number[] = [], col = src.getAttribute('color') as THREE.BufferAttribute | undefined, lay = src.getAttribute('aLayer') as THREE.BufferAttribute | undefined
+  const oc: number[] = [], ol: number[] = []
   for (let t = 0; t + 2 < n; t += 3) {
     const a = at(t), b = at(t + 1), c = at(t + 2)
     const ax = p.getX(a), ay = p.getY(a), az = p.getZ(a), bx = p.getX(b), by = p.getY(b), bz = p.getZ(b), cx = p.getX(c), cy = p.getY(c), cz = p.getZ(c)
@@ -31,21 +34,28 @@ export function underlayGeometry(src: THREE.BufferGeometry, drop = UNDERLAY_DROP
     const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x, len = Math.hypot(nx, ny, nz)
     if (len === 0 || Math.abs(ny) / len < TOP_MIN_NY) continue
     out.push(ax, ay - drop, az, bx, by - drop, bz, cx, cy - drop, cz)
+    for (const v of [a, b, c]) { if (col) oc.push(col.getX(v), col.getY(v), col.getZ(v)); if (lay) ol.push(lay.getX(v)) }
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3))
+  if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(oc, 3))
+  if (lay) g.setAttribute('aLayer', new THREE.Float32BufferAttribute(ol, 1))
   g.computeVertexNormals(); g.computeBoundingSphere()
   return g
 }
 
-// one material for every underlay, built once (the render-audit rule). Lambert so it darkens with the hour like the grass;
-// DoubleSide so a ray that meets it from below (past a crest) still stops on it. Debug: flat magenta, unlit.
-let MAT: THREE.Material | null = null
-function underlayMaterial(): THREE.Material {
-  if (!MAT) MAT = SEAM_DEBUG ? new THREE.MeshBasicMaterial({ color: SEAM_MAGENTA, side: THREE.DoubleSide, fog: false })
-    : new THREE.MeshLambertMaterial({ color: new THREE.Color(P.grass).multiplyScalar(0.92), side: THREE.DoubleSide })
-  return MAT
+// ★ s3 (Alex 12-06 eve: 'still there, GREEN now'): the s2 underlay wore one flat grass tone, so a GPU pinhole along a seam
+// showed a flat green dash across the textured grass. It now wears the GROUND'S OWN material (same program, tiles, toon, shadow),
+// so what shows through a pinhole is the grass texel straight below it. Drawn AFTER the ground (renderOrder) so early depth
+// rejects every hidden underlay fragment: the heavy ground shader runs only where a seam actually opens. A ray through a seam
+// descends, so it meets the underlay's top face: the ground's FrontSide is enough. Debug (?seamdebug=1): flat magenta, unlit.
+let DEBUG_MAT: THREE.Material | null = null
+function debugMaterial(): THREE.Material {
+  if (!DEBUG_MAT) DEBUG_MAT = new THREE.MeshBasicMaterial({ color: SEAM_MAGENTA, side: THREE.DoubleSide, fog: false })
+  return DEBUG_MAT
 }
+/** after every ground mesh (renderOrder 0) in the opaque pass */
+export const UNDERLAY_ORDER = 1
 const UNDERLAY_TAG = { groundUnderlay: true }   // the M193 check reads the meshes tagged so
 const noRay = () => {}                           // never a raycast hit: the ground above is the ground
 
@@ -58,6 +68,7 @@ const UNDERLAY_ON = underlayOn()
 export function GroundUnderlay({ of }: { of: THREE.BufferGeometry }) {
   const geo = useMemo(() => (UNDERLAY_ON ? underlayGeometry(of) : null), [of])
   useEffect(() => () => geo?.dispose(), [geo])
+  const ground = useGroundMaterial()
   if (!geo) return null
-  return <mesh geometry={geo} material={underlayMaterial()} userData={UNDERLAY_TAG} raycast={noRay} />
+  return <mesh geometry={geo} material={SEAM_DEBUG ? debugMaterial() : ground} renderOrder={UNDERLAY_ORDER} userData={UNDERLAY_TAG} raycast={noRay} />
 }

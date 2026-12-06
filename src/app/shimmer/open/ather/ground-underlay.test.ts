@@ -32,6 +32,15 @@ for (let t = 0; t < top; t++) {
 }
 ok(UNDERLAY_DROP >= 0.05 && UNDERLAY_DROP <= 0.3, `drop ${UNDERLAY_DROP} m: deep enough not to z-fight at 100 m, shallow enough to catch a grazing ray nearby`)
 ok(TOP_MIN_NY > 0 && TOP_MIN_NY < 0.7, 'a 45-degree hillside still counts as top; a vertical skirt never does')
+// s3: the underlay carries each kept top triangle's own colour and tile layer (it wears the ground's material), skirts' dropped
+{ const g = src.clone(), nv = pos.length / 3, cols: number[] = [], lays: number[] = []
+  for (let k = 0; k < nv; k++) { cols.push(k / nv, 1 - k / nv, (k % 7) / 7); lays.push(k < top * 3 ? k % 5 : 6) }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.setAttribute('aLayer', new THREE.Float32BufferAttribute(lays, 1))
+  const ug = underlayGeometry(g), uc = ug.getAttribute('color'), ul = ug.getAttribute('aLayer')
+  ok(!!uc && !!ul && uc.count === up.count && ul.count === up.count, 's3: underlay has a colour and an aLayer per vertex')
+  let bad = 0; for (let k = 0; k < (uc?.count ?? 0); k++) if (Math.abs(uc.getX(k) - cols[k * 3]) > 1e-6 || Math.abs(uc.getY(k) - cols[k * 3 + 1]) > 1e-6 || Math.abs(uc.getZ(k) - cols[k * 3 + 2]) > 1e-6 || ul.getX(k) !== lays[k]) bad++
+  ok(bad === 0, `s3: every underlay vertex wears its top vertex's colour + tile layer (${bad} off)`)
+  ok(!underlayGeometry(src).getAttribute('color'), 's3: a ground with no colour attribute gives an underlay with none') }
 // indexed geometry reads the same
 const idx = src.clone(); idx.setIndex([...Array(pos.length / 3).keys()])
 ok(underlayGeometry(idx).getAttribute('position').count === up.count, 'indexed source gives the same underlay')
