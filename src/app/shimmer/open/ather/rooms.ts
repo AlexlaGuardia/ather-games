@@ -609,7 +609,7 @@ export function canPlacePiece(works: Works, owned: ReadonlySet<string>, item: st
   // M98b: a slab and a piece never clash (the piece stands ON it); slab against slab does.
   if (works.pieces.some(p => FURNITURE[p.item] && layer(FURNITURE[p.item]) === layer(f) && quadsHit(mine, pieceQuad(p.item, p.x, p.z, p.q), -0.005))) return { ok: false, why: 'Something already stands there.' }
   if (planned.some(p => layer(FURNITURE[p.item]) === layer(f) && quadsHit(mine, pieceQuad(p.item, p.x, p.z, p.q), -0.005))) return { ok: false, why: 'A planned piece is there.' }
-  if (!up && wallRects(works.walls ?? {}).some(hit)) return { ok: false, why: 'In one of your walls.' }
+  if (!up && !f.slab && wallRects(works.walls ?? {}).some(hit)) return { ok: false, why: 'In one of your walls.' }   // M460: a floor slab may lie under / across a drawn wall (loose placement)
   if (inv && countOf(inv, item) < 1) return { ok: false, why: `No ${f.name} in the bag.` }
   return { ok: true }
 }

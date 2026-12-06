@@ -30,7 +30,7 @@ import { snapCorner, runKeys, canLay, planRun, wallBoxes, edgeRect, findRooms, r
 import { MoglinModel, furOf, type MoglinGarb } from '../shared/moglin-model'
 import {
   ROOMS, ROOM_ORDER, TABLE, canPlace, place, raised, progress, ROOMS_PER_KIND, roomsOfKind, wallsOf, benchOf, footprint, loadWorks, saveWorks,
-  WALL_H, benchBox, keepClear, tableAt, TABLE_ITEM, type Works, type Room, type RoomKind, type WorkNear,
+  WALL_H, keepClear, tableAt, TABLE_ITEM, type Works, type Room, type RoomKind, type WorkNear,
   stationOf, setStation, stockItemFromBag, stockItemFromBank, craftAt, jobRuns, toWorld, pieceRect, pieceBoxes, pieceFloor, canPlacePiece, placePiece, planPiece, plannedAt, unplan, withPlanned, turnPiece, retireRooms, takeDownRoom, toggleOpen, type Piece,
   ROOM_STORE_SLOTS, ROOM_KEEPS, roomAccepts, roomStore, stockRoom, stockRoomFromBag, takeFromRoom, makeBaitAt, filetAt, benchCount, type StoreMove,
   CHEST_W, CHEST_D, CHEST_H, KEEPSTONE, KEEPSTONE_RECIPE, makeKeepstone, makeKeepstoneFrom, shortOf, haveFor, payCost, pickUpChest, allChests, chestBox, chestsStanding, canPlaceChest, placeChest, canMoveStarter, moveStarter, starterChest, STARTER_ID, type Chest,
@@ -43,12 +43,13 @@ import { reconcile, paneFor, PER_COL, STONE_BRICK } from './plot-bom'
 import { stowWalls, stowCol, stowStair, stowDecks, breakDown, storedName, storedCount, storedWhere } from './plot-store'   // M144: taken-down pieces
 import { billWithStore, buildWithStore } from './plot-store-bill'
 import { getPlanLevel, setPlanLevel, usePlanLevel } from './plot-level'
-import { shaftKeys, shaftHoles, liveLift, cellMid, shaftBlockers, SHAFT_WHY, isLiftPiece, liftsOf, shaftTop } from './lift'
+import { shaftKeys, shaftHoles, liveLift, cellMid, shaftBlockers, liftsOf, shaftTop } from './lift'
 import { LiftMesh, LiftInput } from './lift-view'
 import { levelOf, withLevel, levelCount, levelBase, canStack, floating, upperBoxes, stairRails, MAX_LEVELS, SLAB_T, type LiftLookup } from './plot-floors'
 import { floorAt, liftOf, setHouseFound, houseFoundDelta, plinthBoxes, doorSteps, roomLift, FOUND_OPTS, FOUND_NAME, type FoundH, type Lift } from './plot-found'
 import { stairBoxes, landingRails, stairCellSet, toggleStair, dirOfYaw, type Stairs, type Turn } from './plot-stairs'
-import { deckRect, planDecks, deckBoxes, supported as deckSupported, builtDeckCells, DECK_T, type Decks } from './plot-decks'
+import { groundBlockers, deckCellWhy } from './plan-loose'   // BETA M460: loose placement
+import { deckRect, planDecks, deckBoxes, builtDeckCells, DECK_T, type Decks } from './plot-decks'
 import { colBoxes, toggleCol, colAt, paintColumn, colColour, colStandsOn, parseCol, COL_T, type Cols, trimmedRect, COL_CAP } from './plot-cols'
 import { FURNITURE, REFINE, STONE_REFINE, BENCH_JOBS, KEEPSTONES, isPiece, ALC_LIVE, WOOD_COLOR, type Job } from './furniture'
 import { buildCatalog, buildBoxes, opens, pieceSpan, raised as upOnWalls, subTab, toolTab, CAT_TABS, CAT_TAB_NAME, type CatTab, type PieceBox } from './build-catalog'   // M169
@@ -177,18 +178,8 @@ function StairShape({ btn }: { btn: (on: boolean) => React.CSSProperties }) {
 /** a corner is on held ground when any of the four squares around it is yours (a wall may run along your edge) */
 const heldCorner = (owned: ReadonlySet<string>) => (x: number, z: number) =>
   [[0.01, 0.01], [-0.01, 0.01], [0.01, -0.01], [-0.01, -0.01]].some(([dx, dz]) => { const s = squareAt(x + dx, z + dz); return !!s && owned.has(sqId(s.i, s.j)) })
-/** what a new wall must keep clear of: rooms (whole footprint + a hand), Keepstones, furniture */
-function wallBlockers(w: Works) {
-  const rects: { r: { x0: number; x1: number; z0: number; z1: number }; why: string }[] = []
-  for (const r of w.rooms) {
-    if (r.shell) { rects.push({ r: benchBox(r), why: `In your ${ROOMS[r.kind].name}'s bench.` }); continue }   // M97: a shell is built AROUND: walls keep off only its bench
-    const f = footprint(r.kind, r.x, r.z, r.q); rects.push({ r: { x0: f.x0 - 0.3, x1: f.x1 + 0.3, z0: f.z0 - 0.3, z1: f.z1 + 0.3 }, why: `In your ${ROOMS[r.kind].name}.` })
-  }
-  for (const c of allChests(w)) rects.push({ r: chestBox(c), why: 'A Keepstone is in the way.' })
-  for (const p of w.planned ?? []) rects.push({ r: pieceRect(p.item, p.x, p.z, p.q), why: 'A planned piece is there.' })   // M143
-  for (const p of w.pieces) rects.push({ r: pieceRect(p.item, p.x, p.z, p.q), why: isLiftPiece(p) ? SHAFT_WHY : 'Something already stands there.' })
-  return { rects, circles: keepClear(w) }   // M96: the table's circle follows the table
-}
+/** what a new wall must keep clear of: rooms (whole footprint + a hand), Keepstones, pieces (M460: never a floor slab) */
+const wallBlockers = (w: Works) => groundBlockers(w, 'wall')
 /** rooms the plan closes whose floor + roof are not built yet (they appear at Build) */
 const unbuiltRooms = (walls: Walls, paid: Works['paid']) => new Set(findRooms(walls).map(r => r.key).filter(k => !(paid ?? {})[k]))
 /** M47: lay a run on level `lv`: the ground floor keeps every ground rule; an upper floor has no ground to hold or keep clear,
@@ -334,21 +325,7 @@ function columnHandler(owned: () => ReadonlySet<string>) {
 type DeckDrag = { cells: [number, number][]; ok: boolean; erase: boolean }
 let deckDrag: DeckDrag | null = null
 const useDeckDrag = () => useSyncExternalStore(f => { wdSubs.add(f); return () => { wdSubs.delete(f) } }, () => deckDrag, () => null)
-function deckWhy(w: Works, lv: number, owned: ReadonlySet<string>): (i: number, j: number) => string | null {
-  const L = levelOf(w, lv), rooms = new Set(findRooms(L.walls).flatMap(r => r.cells.map(([a, b]) => `${a},${b}`)))
-  const holes = lv > 0 ? stairCellSet(levelOf(w, lv - 1).stairs) : stairCellSet(L.stairs)
-  const block = lv > 0 ? { rects: shaftBlockers(w), circles: [] as readonly { x: number; z: number; r: number }[] } : wallBlockers(w)
-  const held = heldCorner(owned), sup = lv > 0 ? deckSupported(levelOf(w, lv - 1)) : null
-  return (i, j) => {
-    if (rooms.has(`${i},${j}`)) return 'A room already has its own floor.'
-    if (holes.has(`${i},${j}`)) return lv > 0 ? 'The stairs come up there.' : 'The stairs stand there.'
-    if (lv === 0 && !held(i + 0.5, j + 0.5)) return 'Build on ground you hold.'
-    for (const c of block.circles) if (Math.hypot(Math.max(i, Math.min(c.x, i + 1)) - c.x, Math.max(j, Math.min(c.z, j + 1)) - c.z) < c.r) return 'Leave room around the gate, Gregory and the table.'
-    for (const b of block.rects) if (i < b.r.x1 && i + 1 > b.r.x0 && j < b.r.z1 && j + 1 > b.r.z0) return b.why
-    if (sup && !sup(i, j)) return 'Nothing holds that up: a balcony needs a wall, a column or a room under it (it may reach 1 m past one).'
-    return null
-  }
-}
+const deckWhy = (w: Works, lv: number, owned: ReadonlySet<string>) => deckCellWhy(w, lv, heldCorner(owned))   // M460: plan-loose.ts (a room's cells, wall pieces no longer refuse it)
 function deckHandler(owned: () => ReadonlySet<string>) {
   let a: [number, number] | null = null
   const cell = (x: number, z: number): [number, number] => [Math.floor(x), Math.floor(z)]
