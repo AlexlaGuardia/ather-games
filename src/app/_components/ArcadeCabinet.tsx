@@ -1,4 +1,5 @@
 import SiteNav from './SiteNav'
+import ArcadePanelFill from './ArcadePanelFill'
 import { gameById } from '@/lib/games'
 import {
   screenMaxW, parseFitDims, isSideCabinet,
@@ -140,6 +141,8 @@ export default function ArcadeCabinet({
         )}
         {!game && <div className="h-2.5 shrink-0" />}
         {children}
+        {/* M482: the ?panel=fill preview (renders nothing without the flag, so the live DOM is unchanged) */}
+        {side && game && <ArcadePanelFill gameId={game.id} rgb={rgb} accent={acc} />}
       </div>
 
       {/* DESKTOP MODE — one global switch for every cabinet (2026-07-12). A pointer:fine +

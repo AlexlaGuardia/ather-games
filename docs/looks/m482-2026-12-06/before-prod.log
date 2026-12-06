@@ -1,0 +1,23 @@
+box browser UP for 'sprites': M482 pre-deploy panel snapshot x2 + fill before
+saved updraft: 3 panel nodes, 5573 B
+saved ward: 6 panel nodes, 5743 B
+saved rekindle: 2 panel nodes, 1247 B
+RESULT ALL PASS
+PASS updraft: panel DOM without ?panel identical to the pre-deploy snapshot (3 panel nodes, 5573 B)
+PASS ward: panel DOM without ?panel identical to the pre-deploy snapshot (6 panel nodes, 5743 B)
+PASS rekindle: panel DOM without ?panel identical to the pre-deploy snapshot (2 panel nodes, 1247 B)
+RESULT ALL PASS
+PASS updraft 1280x800: no fill element without ?panel=fill
+FAIL updraft 1280x800: fill shown with ?panel=fill
+PASS updraft 1366x768: no fill element without ?panel=fill
+FAIL updraft 1366x768: fill shown with ?panel=fill
+PASS updraft 1920x1080: no fill element without ?panel=fill
+FAIL updraft 1920x1080: fill shown with ?panel=fill
+PASS ward 1280x800: no fill element without ?panel=fill
+FAIL ward 1280x800: fill shown with ?panel=fill
+PASS ward 1366x768: no fill element without ?panel=fill
+FAIL ward 1366x768: fill shown with ?panel=fill
+PASS ward 1920x1080: no fill element without ?panel=fill
+FAIL ward 1920x1080: fill shown with ?panel=fill
+RESULT FAIL (6)
+box browser DOWN (run by 'sprites' ended)
