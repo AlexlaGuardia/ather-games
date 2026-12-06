@@ -36,7 +36,7 @@ try {
   // has moved since (M251 First Steps, M457 newborn spawn, in flight 12-05: on prod a fresh keeper never reached the Glade) and is not
   // this check's subject (the Hollows and the walls are), so it takes folk-check's way in: a keeper past birth, the travel hook.
   await p.evaluateOnNewDocument(() => { if (!localStorage.getItem('ather:shimmer:birthRune')) localStorage.setItem('ather:shimmer:birthRune', 'star') })
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?hour=13&spine=0`   /* M457: newborns start on the spine; ?spine=0 = the explicit off */, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 240000 }); await sleep(2000)
   for (let i = 0; i < 40 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds'; i++) {
     await p.evaluate((T, x, z) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'm117-check', tile: T, x, y: 0, z, biome: 2, made: 0 } }), tile.name, st.x - tx * 1000, st.z - tz * 1000)
