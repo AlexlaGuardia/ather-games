@@ -47,7 +47,7 @@ try {
   const walkTo = async (id: string) => { const f = gladeKeepers().find(x => x.id === id) ?? ((await p.evaluate(() => (window as any).__glade?.folk ?? [])) as any[]).find(x => x.id.endsWith(`:${id}`)); if (!f) return false; const x = f.x + Math.sin(f.yaw) * 1.8, z = f.z + Math.cos(f.yaw) * 1.8, yaw = Math.atan2(-(f.x - x), -(f.z - z)); await gladeAtVeil(p, A, x, z, yaw, 1500); await A('look', yaw, gladeKeepers().some(x => x.id === id) ? -0.15 : -0.55); await sleep(1200); return true }
   const talkTo = async (id: string) => { for (let tr = 0; tr < 3; tr++) { await walkTo(id); await p.keyboard.press('KeyE'); if (await poll(async () => (await opts()).length > 0, 5000)) { for (let i = 0; i < 20 && (await opts()).length; i++) await pick(); break } } await close() }
   // ── born ──
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?hour=13&spine=0`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
   await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)
   for (let k = 0; k < 3 && !(await p.$('[data-creator-done]')); k++) { await p.evaluate(() => { let b: HTMLElement | null = null; for (const e of document.querySelectorAll<HTMLElement>('button, a, [role="button"]')) if (/^BE BORN/i.test((e.innerText ?? '').trim())) b = e; b?.click() }); await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 30000) }

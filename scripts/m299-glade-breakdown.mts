@@ -42,7 +42,7 @@ try {
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)
   await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?hour=13&spine=0`, { waitUntil: 'load', timeout: 240000 })
   ok(await until(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 120000), 'fresh profile: the birth gate')
   await tapText(p, /^BE BORN/)
   ok(await until(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 60000), 'the creator')

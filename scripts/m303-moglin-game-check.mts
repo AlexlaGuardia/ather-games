@@ -32,7 +32,7 @@ try {
   const heads = () => p.evaluate(() => { const s = (window as any).__wsc, o: { sx: number; ear: number; look: string }[] = []; if (!s) return o
     s.traverse((x: any) => { if (x.name === 'moglin-head') { let r = x; while (r && !r.userData?.moglinLook && r.parent) r = r.parent; const ear = x.getObjectByName('moglin-earL'); o.push({ sx: x.scale.x, ear: ear ? ear.scale.x : -1, look: r?.userData?.moglinLook ?? 'plain' }) } }); return o })
   const tapText = (re: RegExp) => p.evaluate((src: string) => { const r = new RegExp(src); const el = [...document.querySelectorAll('button,[role=button],div')].find(e => r.test((e as HTMLElement).innerText?.trim() ?? '')) as HTMLElement | undefined; el?.click(); return !!el }, re.source)
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?hour=13&spine=0`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
   await dismissStartCard(p).catch(() => false)
   if (await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)) {

@@ -56,7 +56,7 @@ try {
   const said: string[] = []
   const hear = async () => { await poll(async () => !!(await bubble()), 6000); const l = (await bubble()) ?? ''; said.push(l); return l }
 
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?hour=13&spine=0`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
   ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000), 'fresh profile: the birth gate')
   await tapText(p, /^BE BORN/)

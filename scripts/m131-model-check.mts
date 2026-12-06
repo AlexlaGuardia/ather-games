@@ -148,7 +148,7 @@ try {
   }
   // ── 4. flag off ──
   {
-    await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?hour=13&spine=0`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3000)
     await wildsAt(p, sx, sz); await sleep(15000)
     const off = await p.evaluate(() => { const A = (window as any).__ather, m = (window as any).__rootModel?.(); return { hook: typeof A.roots, bodies: (A.combat?.()?.hollows ?? []).filter((h: any) => h.root).length, load: m?.load ?? null, live: m?.live ?? 0 } })

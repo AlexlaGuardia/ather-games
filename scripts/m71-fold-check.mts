@@ -60,7 +60,7 @@ try {
   // ── A · a FRESH profile ──
   {
     const { p, A, pick, store, greg, closeTalk, zoneIs, opts } = await page()
-    await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?hour=13&spine=0`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
     ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000), 'A. fresh profile: the birth gate')
     await tapText(p, /^BE BORN/)
@@ -135,7 +135,7 @@ try {
       localStorage.setItem('ather.garden.v1', JSON.stringify({ owned, grey: 77, pages: 10, layout }))
       localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'thanked', m70node: null, m70side: 'none' }))
     }, owned, LAYOUT)
-    await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?hour=13&spine=0`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(5000)
     ok((await A('zone')) === 'plot', `B. an existing garden loads on its plot (zone ${await A('zone')})`)
     await A('travel', { kind: 'glade' }); await zoneIs('glade', 30000); await sleep(4000)   // the veil lifts before a second arrival

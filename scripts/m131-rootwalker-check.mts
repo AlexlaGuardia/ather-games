@@ -228,7 +228,7 @@ try {
   }
   // ── 4. flag off on the same spot ──
   {
-    await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?hour=13&spine=0`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3000)
     await wildsAt(p, sx, sz)
     await sleep(20000)

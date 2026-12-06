@@ -17,7 +17,7 @@ const p = await b.newPage()
 // ★ no rune seed any more: a seeded rune skips the birth and lands a tutorial-live keeper on the PLOT, whose fold-map stop no longer
 //   reaches the Wilds (M67: the way out is the Glade's gate). A truly fresh profile is born into the Glade, as a player is.
 await p.setViewport({ width: 1100, height: 680 })
-await p.goto(`${flag('--url', 'https://ather.games')}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 120000 })
+await p.goto(`${flag('--url', 'https://ather.games')}/shimmer/open/ather?hour=13&spine=0`, { waitUntil: 'load', timeout: 120000 })
 await p.evaluate(() => { localStorage.removeItem('ather.nodes.v2'); localStorage.removeItem('ather.nodes.skew') })
 await p.reload({ waitUntil: 'load', timeout: 120000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 120000 })
