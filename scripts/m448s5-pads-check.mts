@@ -68,7 +68,7 @@ try {
   await p.evaluateOnNewDocument(() => { const w = window as any; w.__flash = [] as string[]
     new MutationObserver(() => { for (const el of document.querySelectorAll('[data-panel],[data-seat],[data-shop]')) { const t = el.getAttribute('data-panel') ?? (el.hasAttribute('data-seat') ? `seat:${el.getAttribute('data-seat')}` : `shop:${el.getAttribute('data-shop')}`); if (w.__flash.at(-1) !== t) w.__flash.push(t) } })
       .observe(document, { childList: true, subtree: true }) })
-  await p.goto(`${url}/shimmer/open/continent?hour=13`, { waitUntil: 'domcontentloaded', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/continent?hour=13${urlFlag ? '&' + urlFlag : ''}`, { waitUntil: 'domcontentloaded', timeout: 240000 })
   await p.evaluate(() => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.removeItem('open.loadout.v1') })
   await p.reload({ waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction('!!window.__drive && !!window.__market', { timeout: 240000 })
@@ -101,15 +101,28 @@ try {
       await p.screenshot({ path: `${out}/${tag}-a.jpg`, quality: 80 })
     }
     await tp(sx, sz, yawTo(-f.fx, -f.fz), -0.15); await sleep(1500)
-    // the page stands the same pad (window.__nyxPads, near doors only)
-    const pg = await p.evaluate(`(window.__nyxPads?.() ?? []).find(q => Math.hypot(q.at.x - ${f.at.x}, q.at.z - ${f.at.z}) < 0.05) ?? null`) as { top: number } | null
+    // the page stands the same pad (window.__nyxPads, near doors only). s6: MarketView lists the near doors on its own tick, which
+    // on a slow runner (the EliteDesk, ~1-3 fps) lands 3-5 s after the teleport: wait on the page's list, not a fixed sleep
+    const pgQ = `(window.__nyxPads?.() ?? []).find(q => Math.hypot(q.at.x - ${f.at.x}, q.at.z - ${f.at.z}) < 0.05) ?? null`
+    await poll(async () => !!(await p.evaluate(pgQ)), 30000)
+    const pg = await p.evaluate(pgQ) as { top: number } | null
     ok(!!pg && Math.abs(pg.top - f.top) < 0.05, `${s.what}: the page stands its pad (top ${pg?.top?.toFixed?.(2)} vs ${f.top.toFixed(2)})`)
-    // WALK in: hold W until the desk's door is in reach (or 9 s)
+    // WALK in: hold W until the desk's door is in reach. s6: the cap is the walker's PROGRESS, not the wall clock: the frame loop
+    // caps a frame at 0.1 s of game time, so at the EliteDesk's 1-3 fps 9 s of wall clock is ~1-3 m of walk (the 1206-151827
+    // "stops 2.1-3.6 m short" was that cap; a box trace walked on through the step). It fails if the walker STALLS (gets no
+    // closer for 15 s of wall clock) or 240 s pass.
     await p.keyboard.down('KeyW')
-    const walked = await poll(async () => (await reach()) === s.key && Math.hypot(...(await p.evaluate('(() => { const c = window.__drive.camAt(); return [c.x - ' + f.at.x + ', c.z - ' + f.at.z + '] })()') as [number, number])) < 2.2, 9000 + f.ramp * 800)
+    const distNow = async () => Math.hypot(...(await p.evaluate('(() => { const c = window.__drive.camAt(); return [c.x - ' + f.at.x + ', c.z - ' + f.at.z + '] })()') as [number, number]))
+    let walked = false, best = Infinity, bestAt = Date.now(); const w0 = Date.now()
+    while (Date.now() - w0 < 240000) {
+      const dd = await distNow().catch(() => Infinity)
+      if ((await reach()) === s.key && dd < 2.2) { walked = true; break }
+      if (dd < best - 0.05) { best = dd; bestAt = Date.now() } else if (Date.now() - bestAt > 15000) break
+      await sleep(500)
+    }
     await p.keyboard.up('KeyW'); await sleep(600)
     const cam = await p.evaluate('window.__drive.camAt()') as { x: number; y: number; z: number }
-    ok(walked, `${s.what}: walked in on foot to its desk (reach ${await reach()}, ${Math.hypot(cam.x - f.at.x, cam.z - f.at.z).toFixed(2)} m from the step)`)
+    ok(walked, `${s.what}: walked in on foot to its desk (reach ${await reach()}, ${Math.hypot(cam.x - f.at.x, cam.z - f.at.z).toFixed(2)} m from the step, ${Math.round((Date.now() - w0) / 1000)} s${walked ? '' : `, closest ${best.toFixed(2)} m`})`)
     ok(cam.y - f.top > 0.8 && cam.y - f.top < 2.4, `${s.what}: standing on the pad (eye ${(cam.y - f.top).toFixed(2)} m over its top)`)
     if (!walked) { await tp(f.at.x + f.fx * 0.6, f.at.z + f.fz * 0.6, yawTo(-f.fx, -f.fz), -0.2); await poll(async () => (await reach()) === s.key, 8000) }
     let opened = false
