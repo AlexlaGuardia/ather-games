@@ -511,10 +511,35 @@ function boreProfile(hw: number): [number, number][] {
   out.push([hw, spring], [hw, -0.2])
   return out
 }
+// M461 fix: ?mouthcollar=0 = the old 1.6 m slab only (the A/B for m461-mouth-sky-check)
+const MOUTH_COLLAR = typeof window === 'undefined' || new URLSearchParams(window.location.search).get('mouthcollar') !== '0'
 function Tunnels({ R, cave }: { R: Region; cave: Cavern | null }) {
+  // M461 fix test hook (scripts/m461-mouth-sky-check.mts): from an origin, a ray to each target; the ones that hit NOTHING drawn (or only
+  // something 60 m past the target: the sky / the void under the ground) are sky seen through the mouth's top
+  const { scene } = useThree()
+  useEffect(() => {
+    ;(window as unknown as { __mouthSky?: unknown }).__mouthSky = (o: [number, number, number], targets: [number, number, number][]) => {
+      const ms: THREE.Object3D[] = []
+      scene.traverse(ob => {
+        const m = ob as THREE.Mesh
+        if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh) return
+        for (let a: THREE.Object3D | null = ob; a; a = a.parent) if (!a.visible) return
+        ms.push(ob)
+      })
+      const rc = new THREE.Raycaster(), O = new THREE.Vector3(...o), out: { t: [number, number, number]; d: number; hit: number | null }[] = []
+      for (const t of targets) {
+        const T = new THREE.Vector3(...t), d = T.distanceTo(O)
+        rc.set(O, T.clone().sub(O).normalize()); rc.far = d + 60
+        const h = rc.intersectObjects(ms, false)[0]
+        out.push({ t, d, hit: h ? h.distance : null })
+      }
+      return out
+    }
+  }, [scene])
   const built = useMemo(() => {
     const lining: number[] = [], lamps: number[] = [], floor: number[] = []   // M448 s2: the floor its own mesh (drawn over coplanar ground)
     const portals: { x: number; y: number; z: number; yaw: number; hw: number; top: number }[] = []
+    const collar: number[] = []   // M461 fix: each portal's stone block, back into the hill (roof + cheeks + a back face)
     const quad = (out: number[], a: number[], b: number[], c: number[], d: number[]) => out.push(...a, ...b, ...c, ...a, ...c, ...d)
     for (const t of R.meta.network?.tunnels ?? []) {
       const hw = t.width / 2 + TUNNEL_WALK, prof = boreProfile(hw)
@@ -539,12 +564,13 @@ function Tunnels({ R, cave }: { R: Region; cave: Cavern | null }) {
       const m = hw + 6
       const ia0 = Math.max(0, Math.floor((xa - m + sizeX / 2) / cell)), ia1 = Math.min(nx - 2, Math.ceil((xb + m + sizeX / 2) / cell))
       const ja0 = Math.max(0, Math.floor((za - m + sizeZ / 2) / cell)), ja1 = Math.min(nz - 2, Math.ceil((zb + m + sizeZ / 2) / cell))
-      const mouth = [{ s: Infinity, top: 0 }, { s: -Infinity, top: 0 }]
+      const mouth = [{ s: Infinity, top: 0, inn: -Infinity }, { s: -Infinity, top: 0, inn: Infinity }]
       for (let j = ja0; j <= ja1; j++) for (let i = ia0; i <= ia1; i++) {
         const hq = boreHole(R, i, j, i + 1, j + 1)
         if (!hq || hq.tunnel !== t) continue
         const w = hq.s < hq.len / 2 ? 0 : 1, half = cell * 0.75          // the quad reaches ~half a cell past its centre
-        if (w === 0) mouth[0].s = Math.min(mouth[0].s, hq.s - half); else mouth[1].s = Math.max(mouth[1].s, hq.s + half)
+        if (w === 0) { mouth[0].s = Math.min(mouth[0].s, hq.s - half); mouth[0].inn = Math.max(mouth[0].inn, hq.s + half) }
+        else { mouth[1].s = Math.max(mouth[1].s, hq.s + half); mouth[1].inn = Math.min(mouth[1].inn, hq.s - half) }
         mouth[w].top = Math.max(mouth[w].top, hq.top)
       }
       const roofA = st.findIndex(q => q.cover >= TUNNEL_H)
@@ -585,9 +611,22 @@ function Tunnels({ R, cave }: { R: Region; cave: Cavern | null }) {
           quad(lamps, p(-0.6, y0), p(0.6, y0), p(0.6, y1), p(-0.6, y1))
         }
       }
-      for (const [q, dir, mo] of [[st[i0], 1, mouth[0]], [st[i1], -1, mouth[1]]] as const) {
+      for (const [q, dir, mo, k0] of [[st[i0], 1, mouth[0], i0], [st[i1], -1, mouth[1], i1]] as const) {
         const top = Math.min(48, Math.max(TUNNEL_H + 2.5, mo.top + 1))
         portals.push({ x: q.x, y: q.y, z: q.z, yaw: Math.atan2(-q.ux * dir, -q.uz * dir), hw, top })
+        // ── M461 fix (Alex 12-06 "the top has gaps"): the portal was a 1.6 m slab, and the quads holed behind it (out to the face,
+        // where seatBoreMouths sets the hill) were open from above and beside, so the sky showed through over and round its top.
+        // The stone now runs back to a cell past the innermost hole: a roof at its top edge, a cheek down each side and a second
+        // slab at the back (the bore's own profile cut out, on that station's floor), so every hole is under stone; where the hill
+        // stands higher the block is buried in it. Alex's sculpt is not touched.
+        const inn = Number.isFinite(mo.inn) ? mo.inn + dir * cell : q.s + dir * 2 * cell
+        const kr = station(inn), kb = dir > 0 ? Math.min(st.length - 1, Math.max(k0 + 1, Math.min(kr, k0 + 12))) : Math.max(0, Math.min(k0 - 1, Math.max(kr, k0 - 12)))   // 2.5 m..30 m back
+        if (!MOUTH_COLLAR) continue
+        const B = st[kb], wide = hw + 6.5
+        const P = (Q: typeof st[0], o: number, h: number, dl: number) => [Q.x + Q.uz * o + Q.ux * dl * dir, Q.y + h, Q.z - Q.ux * o + Q.uz * dl * dir]
+        quad(collar, P(q, -wide, top, 1.6), P(q, wide, top, 1.6), P(B, wide, top, 0), P(B, -wide, top, 0))
+        for (const o of [-wide, wide]) quad(collar, P(q, o, -1.5, 1.6), P(q, o, top, 1.6), P(B, o, top, 0), P(B, o, -1.5, 0))
+        portals.push({ x: B.x, y: B.y, z: B.z, yaw: Math.atan2(-B.ux * dir, -B.uz * dir), hw, top: top + (q.y - B.y) })
       }
     }
     const mk = (pos: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g }
@@ -600,9 +639,9 @@ function Tunnels({ R, cave }: { R: Region; cave: Cavern | null }) {
       g.translate(0, 0, -1.6)
       return g
     }
-    return { lining: mk(lining), floor: mk(floor), lamps: mk(lamps), portals: portals.map(p => ({ ...p, geo: portalGeo(p.hw, p.top) })) }
+    return { lining: mk(lining), floor: mk(floor), lamps: mk(lamps), collar: mk(collar), portals: portals.map(p => ({ ...p, geo: portalGeo(p.hw, p.top) })) }
   }, [R, cave])
-  useEffect(() => () => { built.lining.dispose(); built.floor.dispose(); built.lamps.dispose(); for (const p of built.portals) p.geo.dispose() }, [built])
+  useEffect(() => () => { built.lining.dispose(); built.floor.dispose(); built.lamps.dispose(); built.collar.dispose(); for (const p of built.portals) p.geo.dispose() }, [built])
   return (
     <>
       <mesh geometry={built.lining}><meshLambertMaterial color={BORE_COL} side={THREE.DoubleSide} /></mesh>
@@ -610,6 +649,7 @@ function Tunnels({ R, cave }: { R: Region; cave: Cavern | null }) {
           two lie within a few cm of each other and z-fought; the floor wins the depth test by a polygon offset, no ground is moved */}
       <mesh geometry={built.floor}><meshLambertMaterial color={BORE_COL} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} /></mesh>
       <mesh geometry={built.lamps}><meshBasicMaterial color={LAMP_COL} side={THREE.DoubleSide} /></mesh>
+      <mesh geometry={built.collar} userData={{ portalCollar: true }}><meshLambertMaterial color={PORTAL_COL} side={THREE.DoubleSide} /></mesh>
       {built.portals.map((p, i) => (
         <mesh key={i} geometry={p.geo} position={[p.x, p.y, p.z]} rotation={[0, p.yaw, 0]}>
           <meshLambertMaterial color={PORTAL_COL} side={THREE.DoubleSide} />

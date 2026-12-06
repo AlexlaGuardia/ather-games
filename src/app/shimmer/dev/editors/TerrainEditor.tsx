@@ -1000,7 +1000,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
           {/* the 3x3 ring only: bases caches every tile opened this session (builder-fly-check saw 18 meshes after two tiles) */}
           <BuilderFly tiles={[...bases.current.entries()].filter(([, b]) => Math.abs(b.tx - B.tx) <= 1 && Math.abs(b.ty - B.ty) <= 1).map(([name, b]): FlyTile => ({ name, ox: b.ox, oz: b.oz, nx: b.meta.nx, nz: b.meta.nz, cell: b.meta.cell, sizeX: b.meta.sizeX, sizeZ: b.meta.sizeZ, h: b.h, waterY: b.meta.waterY, voidV: b.voidV, noSea: solo, full: solo, sand: dash, wilds: !solo && !nyx, voidDrop: b.voidDrop, voided: b.voided, band: bandFn }))}
             deltas={n => (dashSwim && n === DASH_LAYER_TILE ? dashSwim.ground ?? undefined : edits.current[n])} rev={rev + swimN.current * 100000} tileRev={tileRev} heightAt={heightAt} radius={radius} focus={glade ? GLADE_FOCUS : { x: B.ox, z: B.oz }}
-            onBegin={beginAt} onMove={moveAt} onHover={noteHere} onEnd={endStroke} lockLook={lockLook} onLock={setLocked} overlay={flyOv} parts={flyParts} pool={glade}
+            onBegin={beginAt} onMove={moveAt} onHover={noteHere} onEnd={endStroke} lockLook={lockLook} onLock={setLocked} overlay={flyOv} parts={flyParts} pool={glade} bores={nyx ? regionRef.current?.meta.network?.tunnels : undefined}
             place={canPlace ? place.api : undefined} placing={placing} fixed={glade}
             dashWater={dash ? { ground: edits.current[DASH_LAYER_TILE] ?? null, water: (edits.current[wkey(DASH_LAYER_TILE)] as WaterMap | undefined) ?? null } : undefined}
             dashSwim={dashSwim ? { ground: dashSwim.ground, pool: dashSwim.pool } : undefined}

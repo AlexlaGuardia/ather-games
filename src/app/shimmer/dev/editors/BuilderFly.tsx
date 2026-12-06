@@ -38,6 +38,8 @@ import { VOID_FLOOR, CLIFF_BLACK } from '../../open/ather/void-look'
 import { FALLS_PREFIX } from '../../open/ather/wilds-edits'
 import { GP_GLSL, groundPaintTexture } from '../../open/ather/ground-paint'   // M367 s3: the Fly view drapes the paint
 import { ScaleAvatar } from './scale-avatar'   // M400: the keeper standing on the ground, a size reference (click to move)
+import { boreGuide, type GuideMouth } from '../../open/continent/bore-guide'   // M461 fix: the Passage's mouths, see-through
+import type { RegionTunnel } from '../../open/region'
 import type { Sample } from './cost-meter'
 import type { Walk } from './walk-test'
 
@@ -90,6 +92,8 @@ interface Props {
   dashSwim?: { ground: Record<string, number> | null; pool: WaterMap | null }
   /** M367 s1: the comic-ground paint cells (ground-paint.ts) + a count that moves when they change; s3: draped on the terrain by its own material (GP_GLSL) */
   gpaint?: { cells: Record<string, number>; rev: number; rgb: (v: number) => [number, number, number] }
+  /** M461 fix (Nyx): the region's bores; each mouth's first stretch + its portal face drawn see-through on the DRAFT's ground */
+  bores?: readonly RegionTunnel[]
 }
 // sRGB -> linear (three's own SRGBToLinear is not exported from the package root at runtime, though the types say it is)
 const lin = (c: number) => { c = Math.min(1, c); return c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4) }
@@ -401,6 +405,27 @@ const flyPaintPatch = (sh: THREE.WebGLProgramParametersWithUniforms) => {
     .replace('#include <color_fragment>', '#include <color_fragment>\n  if (uGPOn > 0.5) { vec2 gq = gpPick(uGP, uGPRect, vGPW); int gc = gq.y > 0.5 ? 0 : int(gq.x + 0.5);\n' +
       '    if (gq.y > 0.5 || gc > 0) diffuseColor.rgb = mix(diffuseColor.rgb, uGPCol[gc], 0.85); }')
 }
+// ── M461 fix (Alex 12-06 "see the tunnel entrance in creative so i can sculpt around it"): the bore as the game will lay it on the
+// draft (bore-guide.ts: the game's mouth fit + face rule), drawn OVER the terrain (no depth test, like the overlay) so a mouth stays
+// visible through the hill sculpted over it. Rebuilt on every brush tick. Its group is apart from the terrain (no brush ray hits it).
+const GUIDE_FILL = '#ffb347', GUIDE_EDGE = '#ffe08a'
+let guideMouths: GuideMouth[] = []
+function BoreGuideView({ bores, heightAt, rev }: { bores: readonly RegionTunnel[]; heightAt: Props['heightAt']; rev: number }) {
+  const g = useMemo(() => {
+    const b = boreGuide(bores, heightAt); guideMouths = b.mouths
+    const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute(b.tris, 3))
+    const edge = new THREE.BufferGeometry(); edge.setAttribute('position', new THREE.Float32BufferAttribute(b.edges, 3))
+    return { tri, edge }
+  }, [bores, heightAt, rev])
+  useEffect(() => () => { g.tri.dispose(); g.edge.dispose() }, [g])
+  return (
+    <group name="bore-guide">
+      <mesh geometry={g.tri} renderOrder={20} userData={{ boreGuide: true }}><meshBasicMaterial color={GUIDE_FILL} transparent opacity={0.22} side={THREE.DoubleSide} depthTest={false} depthWrite={false} /></mesh>
+      <lineSegments geometry={g.edge} renderOrder={21}><lineBasicMaterial color={GUIDE_EDGE} transparent opacity={0.95} depthTest={false} /></lineSegments>
+    </group>
+  )
+}
+
 function PaintCells({ cells, rev, rgb }: { cells: Record<string, number>; rev: number; rgb: (v: number) => [number, number, number] }) {
   useEffect(() => {
     const t = groundPaintTexture(cells), old = FP.uGP.value
@@ -446,7 +471,7 @@ export default function BuilderFly(p: Props) {
       /** every mesh in the scene by geometry kind: terrain tiles, the sea plane, the brush ring, and anything else (want none) */
       scene: () => {
         const n = { tiles: 0, sea: 0, ring: 0, other: [] as string[], parts: 0, partMeshes: 0 }, sceneryGroups: (THREE.Object3D | undefined)[] = [], skip = new Set<THREE.Object3D>()
-        for (const g of ['place-layer', 'glade-fixed', 'glade-places', 'scale-avatar', 'fly-wilds-water']) sceneryGroups.push(sceneRef.current?.getObjectByName(g))   // M408: the Wilds water counts apart (wildsWater())   // M153: pieces + fixed ghosts are not terrain
+        for (const g of ['place-layer', 'glade-fixed', 'glade-places', 'scale-avatar', 'fly-wilds-water', 'bore-guide']) sceneryGroups.push(sceneRef.current?.getObjectByName(g))   // M408: the Wilds water counts apart (wildsWater())   // M153: pieces + fixed ghosts are not terrain
         const inParts = new Set<THREE.Object3D>()   // M84 s3: the zone builds are the owner's own parts, not nodes: counted apart
         for (const g of sceneryGroups) g?.traverse(o => skip.add(o))
         sceneRef.current?.getObjectByName('zone-parts')?.traverse(o => { inParts.add(o); if (o.userData?.zonePart) n.parts++ })
@@ -461,6 +486,8 @@ export default function BuilderFly(p: Props) {
         if (sceneRef.current?.getObjectByName('fly-wilds-water')) n.sea++   // M408: the Wilds maps' sea = each tile's masked plane (one sea)
         return n
       },
+      /** M461 fix: the bore guide's mouths (where the game will open them on this draft) and its drawn vertex count */
+      bores: () => { const m = sceneRef.current?.getObjectByName('bore-guide'); let v = 0; m?.traverse(o => { if ((o as THREE.Mesh).isMesh) v += (o as THREE.Mesh).geometry.getAttribute('position').count }); return { drawn: !!m, verts: v, mouths: guideMouths } },
       /** M157: the drawn terrain under a world point (a ray down), and whether the Moonwell's water is drawn */
       drawnAt: (x: number, z: number) => {
         const ms: THREE.Object3D[] = []; sceneRef.current?.traverse(o => { if (o.userData?.terrain) ms.push(o) })
@@ -550,6 +577,7 @@ export default function BuilderFly(p: Props) {
       {p.fixed && <GladeDraft place={p.place} deltas={p.deltas} rev={p.rev} heightAt={p.heightAt} />}
       {p.overlay && <OverlayLayer overlay={p.overlay} heightAt={p.heightAt} rev={p.rev} />}
       {p.parts && <ZonePartsView parts={p.parts} />}
+      {p.bores && p.bores.length > 0 && <BoreGuideView bores={p.bores} heightAt={p.heightAt} rev={p.rev} />}
       <ScaleAvatar heightAt={p.heightAt} focus={p.focus} waterY={p.tiles.some(t => t.noSea) ? undefined : waterY} />{/* M400 */}
     </Canvas>
     <CostMeter sample={cost} walking={walking} />
