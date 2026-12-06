@@ -21,12 +21,16 @@ import { DOOR_ASK } from '../src/app/shimmer/open/continent/door-talk'
 import { CO_ASK } from '../src/app/shimmer/open/business/co-lines'
 import { foundationCached, type Foundation } from '../src/app/shimmer/world/nyx-foundations'
 import { levelPadsOnce, stationKeep } from '../src/app/shimmer/world/nyx-ground'
+import { installGameClock, waitFor, walkUntilNoProgress, type Clock } from './lib/game-time.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m448-s5-2026-12-06'), only = new RegExp(flag('--only', '.')); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
-const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
+// M487: a poll that gates an assert counts GAME time (lib/game-time.mts): ms of game time AND of real time, never shorter than before
+let clk: Clock | null = null
+const poll = async (f: () => Promise<boolean>, ms: number) => { if (clk) return (await waitFor(clk, f, { gameS: ms / 1000 })).ok
+  const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
 
 const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
 const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
@@ -66,6 +70,7 @@ const errs: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
 try {
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+  clk = await installGameClock(p)
   p.on('pageerror', e => errs.push(String(e).slice(0, 300)))
   // diagnostics for a panel that never shows: every panel that FLASHES open (a walk-off closing it at once still counts)
   await p.evaluateOnNewDocument(() => { const w = window as any; w.__flash = [] as string[]
@@ -114,16 +119,13 @@ try {
     // WALK in: hold W until the desk's door is in reach. s6: the cap is the walker's PROGRESS, not the wall clock: the frame loop
     // caps a frame at 0.1 s of game time, so at the EliteDesk's 1-3 fps 9 s of wall clock is ~1-3 m of walk (the 1206-151827
     // "stops 2.1-3.6 m short" was that cap; a box trace walked on through the step). It fails if the walker STALLS (gets no
-    // closer for 15 s of wall clock) or 240 s pass.
+    // closer for 15 s of wall clock) or 240 s pass. M487: the stall counts GAME time (lib/game-time.mts walkUntilNoProgress: 15 s of
+    // game time AND of real time with no 5 cm gained; 1-3 fps = 50-150 s real), the absolute end 300 s of wall clock.
     await p.keyboard.down('KeyW')
     const distNow = async () => Math.hypot(...(await p.evaluate('(() => { const c = window.__drive.camAt(); return [c.x - ' + f.at.x + ', c.z - ' + f.at.z + '] })()') as [number, number]))
-    let walked = false, best = Infinity, bestAt = Date.now(); const w0 = Date.now()
-    while (Date.now() - w0 < 240000) {
-      const dd = await distNow().catch(() => Infinity)
-      if ((await reach()) === s.key && dd < 2.2) { walked = true; break }
-      if (dd < best - 0.05) { best = dd; bestAt = Date.now() } else if (Date.now() - bestAt > 15000) break
-      await sleep(500)
-    }
+    const w0 = Date.now()
+    const wk = await walkUntilNoProgress(clk!, { dist: distNow, done: async () => (await reach()) === s.key && (await distNow()) < 2.2, stallGameS: 15, capRealS: 300 })
+    const walked = wk.ok, best = wk.best
     await p.keyboard.up('KeyW'); await sleep(600)
     const cam = await p.evaluate('window.__drive.camAt()') as { x: number; y: number; z: number }
     ok(walked, `${s.what}: walked in on foot to its desk (reach ${await reach()}, ${Math.hypot(cam.x - f.at.x, cam.z - f.at.z).toFixed(2)} m from the step, ${Math.round((Date.now() - w0) / 1000)} s${walked ? '' : `, closest ${best.toFixed(2)} m`})`)

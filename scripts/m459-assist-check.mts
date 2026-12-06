@@ -28,6 +28,7 @@
 //   tools/edesk-check.sh scripts/m459-assist-check.mts [--url https://ather.games] [--out /tmp/m459a]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
+import { installGameClock, waitGameSeconds } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m459a'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -38,6 +39,7 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 try {
   const p = await (await br.createBrowserContext()).newPage()
   await p.setViewport({ width: 1280, height: 800 })
+  const clk = await installGameClock(p)   // M487: a leg is held for GAME time
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => {
@@ -102,7 +104,8 @@ try {
     await p.evaluate(a => (window as any).__fake.axes(a), axes); await sleep(400)
     if (axes.every(v => v === 0)) await settle(label)   // a leg standing still starts from a still view (game frames)
     const snap = () => p.evaluate(() => ({ y: (window as any).__ather.state().yaw, l: (window as any).__pad.look(), a: (window as any).__pad.assist() }))
-    const a = await snap(); await sleep(ms); const b = await snap()
+    // M487: hold for ms of GAME time (and >= ms real): at the EliteDesk's 1-3 fps a wall-clock 1.5 s was 1-4 frames (the N leg's red)
+    const a = await snap(); await waitGameSeconds(clk, ms / 1000, { pollMs: 50 }); const b = await snap()
     await p.evaluate(() => (window as any).__fake.axes([0, 0, 0, 0])); await sleep(400); await settle(`${label} end`)   // the next leg starts still
     const dt = b.l.dt - a.l.dt
     const r = { look: dt > 0 ? (b.l.dx - a.l.dx) / dt : 0, pull: dt > 0 ? (b.a.pullX - a.a.pullX) / dt : 0, found: b.a.found - a.a.found, frames: b.a.frames - a.a.frames, slow: b.a.slow, yaw: b.y - a.y, dt, dist: b.a.dist }

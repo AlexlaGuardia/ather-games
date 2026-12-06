@@ -45,11 +45,16 @@ import { WEND_LINES, GREET_SCRIPT, MAP_LINGSTON, ATC_QUEST } from '../src/app/sh
 import { TEACH_PADS, PAD_LINES } from '../src/app/shimmer/open/ather/glade-teach-pads'
 import { ROOMS } from '../src/app/shimmer/open/ather/rooms'
 import { aimAt } from './lib/aim.mts'
+import { installGameClock, waitFor, waitGameSeconds, gameStopwatch, type Clock } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s8c-2026-12-04'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
-const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
+// M487: a poll that gates an assert counts GAME time (lib/game-time.mts): it gives up only when ms of game time AND of real time
+// have passed, so a 1-3 fps EliteDesk gets the same game seconds a fast box does (never shorter than the old wall-clock poll)
+let clk: Clock | null = null
+const poll = async (f: () => Promise<boolean>, ms: number) => { if (clk) return (await waitFor(clk, f, { gameS: ms / 1000, pollMs: 600 })).ok
+  const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
 const PAR = 32
 const errs: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
@@ -65,6 +70,7 @@ async function born(p: Page) {
 }
 try {
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+  clk = await installGameClock(p)
   p.on('pageerror', e => errs.push(String(e).slice(0, 300)))
   await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
   // --nyxclear0 (M448 A/B): the old towns for this tab (world/nyx-clear.ts reads the tab's sessionStorage)
@@ -172,8 +178,8 @@ try {
   const box = () => p.evaluate(() => ((window as any).__mail?.box() ?? []).map((m: any) => m.mid)) as Promise<string[]>
   ok((await box()).length === 0, 'before the yard: the mailbox is empty')
   // the yard is far from Rune Hold: the ground there streams in after the jump, so stand again until the walker is on the yard floor
-  const standAt = async (x: number, z: number, yaw: number, until: () => Promise<boolean>, ms = 60000) => { const t0 = Date.now()
-    while (Date.now() - t0 < ms) { await tp(x, z, yaw, -0.3); if (await poll(until, 8000)) return true } return false }
+  const standAt = async (x: number, z: number, yaw: number, until: () => Promise<boolean>, ms = 60000) => { const sw = gameStopwatch(clk!); await sw.start()
+    for (;;) { await tp(x, z, yaw, -0.3); if (await poll(until, 8000)) return true; const e = await sw.read(); if ((e.gameS * 1000 >= ms && e.realS * 1000 >= ms) || e.realS * 1000 >= ms * 15) return false } }
   ok(await standAt(at.stand.x, at.stand.z, at.stand.yaw, async () => (await S())?.arrived === true), 'T5: walking into the yard arrives (spine.arrived)')
   if (!(await S())?.arrived) console.log('  diag foot:', JSON.stringify(await p.evaluate(() => (window as any).__drive.foot?.())), 'box', JSON.stringify(at))
   ok(await poll(async () => /Nobody home\. He comes and goes\./.test(await text()), 8000), 'T5: "Nobody home. He comes and goes."')
@@ -265,7 +271,7 @@ try {
   ok(await poll(async () => (await car()).mode === 'drive', 8000), 'E: at the wheel (keys in the pack)')
   ok(await poll(async () => /W \/ S drive · A D steer · Space handbrake · E get out/.test(await text()), 6000), 'the drive hint shows (driving mini tutorial)')
   ok(await poll(async () => (await T()) === 'station', 4000), `at the wheel the marker is the Station (${await T()})`)
-  await p.evaluate(() => (window as any).__drive.input({ throttle: 1, steer: 0 })); await sleep(4000)
+  await p.evaluate(() => (window as any).__drive.input({ throttle: 1, steer: 0 })); await waitGameSeconds(clk!, 4)   // M487: 4 s of GAME throttle
   const sp1 = await p.evaluate(() => (window as any).__drive.state()); await p.evaluate(() => (window as any).__drive.input(null))
   ok(Math.hypot(sp1.vx, sp1.vz) > 1 || Math.hypot(sp1.x - c1.x, sp1.z - c1.z) > 3, `she drives (moved ${Math.hypot(sp1.x - c1.x, sp1.z - c1.z).toFixed(1)} m)`)
   await shot('g-driving.png')
@@ -341,7 +347,7 @@ try {
   for (let i = 0; i < 6 && !near; i++) { await p.evaluate((x: number, z: number) => (window as any).__drive.footTp(x + 2, z, 0), gate.x, gate.z); near = await poll(() => p.evaluate(() => (window as any).__spineGate.near() === true), 8000) }
   ok(near, 'act 4: standing in the Rune Hold gate (in reach)')
   ok(await poll(async () => (await p.evaluate(() => document.body.textContent ?? '')).includes(`E · ${GATE_PROMPT}`), 6000), `the prompt "E · ${GATE_PROMPT}"`)
-  await sleep(10000)
+  await waitGameSeconds(clk!, 10)   // M487: 10 s of game time (and >= 10 s real): an 8 s caption timer has run out on either clock
   ok((await p.evaluate(() => document.body.textContent ?? '')).includes(`E · ${GATE_PROMPT}`), 'S8 SEAM: the gate prompt is still up 10 s later while the keeper stands in the gate (was an 8 s caption)')
   await dismissStartCard(p).catch(() => false); await sleep(800); await shot('d-act4-gate-prompt.png')
   await p.keyboard.press('KeyE')
@@ -480,7 +486,7 @@ try {
   await handoff('act 5 (found: the roof)', 5, 'tower-top', true, ['brightstead'], false)
   const top = TW.route[TW.route.length - 1]
   const upTop = () => p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), top.x + 3, top.z, TW.roofY + 0.3)
-  for (let i = 0; i < 4 && !(await S())?.climbed; i++) { await upTop(); await sleep(2500) }
+  for (let i = 0; i < 4 && !(await S())?.climbed; i++) { await upTop(); await waitFor(clk!, async () => (await S())?.climbed === true, { gameS: 2.5 }) }
   ok((await S())?.climbed === true && (await text()).includes(QUEST_DEFEAT), `on the roof: climbed, quest "${QUEST_DEFEAT}"`)
   // the fight is HOOKED (as s5's check): roofClear clears the wave, roofFell = the big one's last bar through the one hurt path
   const RF = () => p.evaluate(() => (window as any).__roofHook?.roofs?.()?.[0] ?? null) as Promise<any>

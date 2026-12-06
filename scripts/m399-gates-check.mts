@@ -16,6 +16,7 @@ import { LAYOUT } from '../src/app/shimmer/open/ather/garden-snapshot'
 import { allGates, gateArrival, BRIGHTSTEAD_AT, GATE_R } from '../src/app/shimmer/open/ather/settlement-gates'
 import { GATE_REFUSED } from '../src/app/shimmer/open/ather/settlement-gate-words'
 import type { Network } from '../src/app/shimmer/open/ather/network'
+import { installGameClock, waitFor, type Clock } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m399-gates'), only = flag('--only', ''); mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /^OWNER_KEY=(.+)$/m.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
@@ -25,13 +26,17 @@ const INF = { v: 1, season: 1, next: null, active: null, saved: ['s1-9'], lost: 
 const want = (id: string) => gateArrival(allGates(net, [id]).find(g => g.id === id)!)!
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
-const poll = async (f: () => Promise<boolean>, ms = 60000) => { for (let t = 0; t < ms; t += 500) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
+// M487: a poll that gates an assert counts GAME time (lib/game-time.mts): ms of game time AND of real time, never shorter than before
+let clk: Clock | null = null
+const poll = async (f: () => Promise<boolean>, ms = 60000) => { if (clk) return (await waitFor(clk, f, { gameS: ms / 1000 })).ok
+  for (let t = 0; t < ms; t += 500) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 const errs: string[] = []
 
 async function keeper(owner: boolean) {
   const L = owner ? '' : 'n. ', tag = owner ? 'owner' : 'guest'
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+  clk = await installGameClock(p)
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   if (owner) await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
