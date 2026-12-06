@@ -194,9 +194,10 @@ export default function LandingLobby({ playHref }: { playHref: string }) {
           className="fixed inset-0 z-[70] flex flex-col items-center justify-center overflow-hidden bg-[#05060e]/95 backdrop-blur-md">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_55%,rgba(212,168,67,0.12),transparent_60%)]" />
           <button type="button" data-testid="lobby-close" aria-label="Close lobby" onClick={() => { setPicking(false); setOpen(false) }}
-            className="absolute top-5 right-6 text-3xl leading-none text-text/50 transition hover:text-text">×</button>
+            className="absolute top-5 right-6 z-10 text-3xl leading-none text-text/50 transition hover:text-text">×</button>
 
           {party && dress && <ChordLink code={party} dress={dress} onMates={setChord} />}
+          {/* M411 s2: × sits ABOVE the stage (z-10): the stage's box is later in the DOM and covered it, so the × never took a click */}
           {/* M411 fix: the chord on one stage (four places, the picked keeper in the spotlight), no cards */}
           <div className="absolute inset-x-0 top-0 bottom-[140px] [mask-image:linear-gradient(to_bottom,black_78%,transparent)]">
             <LandingStage seats={seats} selected={selected} onPick={onStagePick} />
