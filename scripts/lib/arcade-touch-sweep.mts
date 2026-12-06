@@ -146,6 +146,8 @@ const GAMES: Game[] = [
   },
   {
     id: 'updraft', endRe: /Down he goes/i, endCap: 60,
+    // an idle Updraft drops within ~1-2 s of START: flap from the first moment so the run is still live when judged
+    start: async (p) => { await tapBtn(p, /^(▶\s*)?START$/); const t = Date.now(); while (Date.now() - t < 1200) { await holdBtn(p, /^Fly$/i, 50); await sleep(200) } },
     input: async (p) => {
       const t0 = Date.now(); let taps = 0
       while (Date.now() - t0 < 6000 && !(await txt(p, /Down he goes/i))) { if (await holdBtn(p, /^Fly$/i, 50)) taps++; await sleep(210) }
@@ -217,19 +219,24 @@ const GAMES: Game[] = [
   {
     id: 'atherdash', endRe: /takes you/i,
     input: async (p) => {
-      const T = 'r + g + b > 600'; const low = '0,0.7,1,0.97'; const r = await rect(p, 'canvas')
-      const c = { x: r.x + r.w / 2, y: r.y + r.h * 0.55 }
-      for (let i = 0; i < 3; i++) { await drag(p, c, { x: c.x - 90, y: c.y }, 6, 12); await sleep(90) }
-      await sleep(350); const L = await centroid(p, T, low)
-      for (let i = 0; i < 3; i++) { await drag(p, c, { x: c.x + 90, y: c.y }, 6, 12); await sleep(90) }
-      await sleep(350); const Rr = await centroid(p, T, low)
-      return [!!L && !!Rr && Rr.x - L.x > 0.15 ? 'PASS' : 'FAIL', `swipes on the track swap lanes (x ${L?.x.toFixed(2)} -> ${Rr?.x.toFixed(2)})`]
+      // the canvas carries the runner's lane (data-lane); swipes on the play area (M478) step it one lane per stroke
+      const lane = () => num(p, `+(document.querySelector('canvas')?.dataset.lane ?? NaN)`)
+      const r = await rect(p, 'canvas'); const c = { x: r.x + r.w / 2, y: r.y + r.h * 0.55 }
+      const l0 = await lane()
+      for (let i = 0; i < 3; i++) { await drag(p, c, { x: c.x - 90, y: c.y }, 6, 12); await sleep(120) }
+      const lL = await lane()
+      for (let i = 0; i < 3; i++) { await drag(p, c, { x: c.x + 90, y: c.y }, 6, 12); await sleep(120) }
+      const lR = await lane()
+      // the deck's Left / Right buttons, for contrast when the swipe fails
+      await tapBtn(p, /^Left$/i); await sleep(150); const dL = await lane(); await tapBtn(p, /^Right$/i); await sleep(150); const dR = await lane()
+      if (Number.isNaN(l0)) return ['n/r', 'no data-lane hook on the canvas']
+      return [lL < l0 && lR > lL ? 'PASS' : 'FAIL', `swipes on the track: lane ${l0} -> L ${lL} -> R ${lR} (deck buttons: L ${dL}, R ${dR})`]
     },
   },
 ]
 
 // the end card's primary button: the first visible button that reads like "again / play / run / retry / title"
-const END_BTN = /again|retry|play|run|restart|new|title|menu|continue|next|back/i
+const END_BTN = /again|retry|play|run|restart|new|title|menu|continue|next|back|network/i
 
 const br = await puppeteer.launch({ protocolTimeout: 180000, executablePath: '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio'] })
 const table: Record<string, Record<Leg, R>> = {}
@@ -266,7 +273,12 @@ async function sweep(g: Game) {
     else {
       await sleep(2500)
       const bs = await visibleButtons(p)
-      const label = await p.evaluate((s: string) => { const b = [...document.querySelectorAll('button')].find(x => (x as HTMLElement).offsetParent && new RegExp(s, 'i').test((x.textContent || '').trim())); return b ? (b.textContent || '').trim().slice(0, 24) : null }, END_BTN.source)
+      // prefer the matching button that sits closest to the end card's own text (not a header back link)
+      const label = await p.evaluate((s: string, e: string, ef: string) => {
+        const bs = [...document.querySelectorAll('button')].filter(x => (x as HTMLElement).offsetParent && new RegExp(s, 'i').test((x.textContent || '').trim()))
+        const depth = (b: Element) => { let n = 0; for (let a = b.parentElement; a && a !== document.body; a = a.parentElement, n++) if (new RegExp(e, ef).test((a as HTMLElement).innerText)) return n; return 99 }
+        bs.sort((a, b) => depth(a) - depth(b)); const b = bs[0]
+        return b ? (b.textContent || '').trim().slice(0, 24) : null }, END_BTN.source, g.endRe.source, g.endRe.flags)
       if (!label) note('end', 'FAIL', `no primary button on the end card (buttons: ${bs})`)
       else {
         await tapBtn(p, new RegExp('^' + label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$')); await sleep(1200)
