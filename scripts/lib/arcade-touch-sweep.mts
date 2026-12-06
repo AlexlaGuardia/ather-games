@@ -149,15 +149,16 @@ const GAMES: Game[] = [
     // an idle Updraft drops within ~1-2 s of START: flap from the first moment so the run is still live when judged
     start: async (p) => { await tapBtn(p, /^(▶\s*)?START$/); const t = Date.now(); while (Date.now() - t < 1200) { await holdBtn(p, /^Fly$/i, 50); await sleep(200) } },
     input: async (p) => {
+      // run time from the canvas clock (data-t, game seconds): flapping run vs an idle run on the same page
+      const rt = () => num(p, `+(document.querySelector('canvas')?.dataset.t ?? NaN)`)
+      const q = await btnPt(p, /^Fly$/i); if (!q) return ['FAIL', 'no Fly deck button']
       const t0 = Date.now(); let taps = 0
-      while (Date.now() - t0 < 6000 && !(await txt(p, /Down he goes/i))) { if (await holdBtn(p, /^Fly$/i, 50)) taps++; await sleep(210) }
-      const lived = (Date.now() - t0) / 1000 + 1.2
-      // the idle baseline, same page: a fresh run with no input, START to the drop
+      while (Date.now() - t0 < 6000 && !(await txt(p, /Down he goes/i))) { await tap(p, q, 40); taps++; await sleep(170) }
+      const lived = await rt(); const over = await txt(p, /Down he goes/i)
       await p.reload({ waitUntil: 'networkidle2' }); await sleep(1200); await tapBtn(p, /^(▶\s*)?START$/); const i0 = Date.now()
       while (Date.now() - i0 < 30000 && !(await txt(p, /Down he goes/i))) await sleep(100)
-      const idle = (Date.now() - i0) / 1000
-      // a crash on a gate is still flight: pass when flapping outlives the idle drop clearly
-      return [taps > 0 && lived > idle + 1 ? 'PASS' : 'FAIL', `Fly button taps ${taps}, flew ${lived.toFixed(1)} s vs idle ${idle.toFixed(1)} s`]
+      const idle = await rt()
+      return [taps > 0 && (!over || lived > idle + 1) ? 'PASS' : 'FAIL', `Fly button taps ${taps}: run clock ${lived} s${over ? ' (dropped)' : ' (still flying at 6 s)'} vs idle ${idle} s`]
     },
   },
   {
