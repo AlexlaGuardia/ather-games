@@ -222,7 +222,8 @@ try {
     await poll(async () => !['rise'].includes((await champ(h))?.state ?? 'rise'), 60000); await onHost(h, 2, 60); await poll(async () => (await champ(n))?.bar === 2, 20000); await sleep(1000)
     await tough(h); await blow(h)
     ok(await poll(async () => (await count(h, K2.id)) === 1 && (await count(n, K2.id)) === 1 && (await count(h, K.id)) === 1 && (await count(n, K.id)) === 1, 20000), '4. it falls: K2 in both, once; K still once')
-    ok((await bytes(x)) === x0, '4. X: still byte-identical')
+    { const x4 = await bytes(x), a = JSON.parse(x0) as (string | null)[], b = JSON.parse(x4) as (string | null)[]   // M446 triage 12-06: name the key that moved
+      ok(x4 === x0, `4. X: still byte-identical${x4 === x0 ? '' : ' (moved: ' + KEYS.filter((_, i) => a[i] !== b[i]).map(k => `${k} ${String(a[KEYS.indexOf(k)]).slice(0, 160)} -> ${String(b[KEYS.indexOf(k)]).slice(0, 160)}`).join(' ; ') + ')'}`) }
     // 5
     const L = [(await ledger(h)).join(), (await ledger(n)).join()]
     await load(n); await load(h); await wilds(h); await near(h, K.x + 8, K.z + 3); await sleep(12000)

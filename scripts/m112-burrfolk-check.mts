@@ -76,8 +76,12 @@ try {
     await p.mouse.click(200, 420); await sleep(800)
     const sp = stallSpot(s), fx = Math.sin(sp.yaw), fz = Math.cos(sp.yaw)   // stand 2.2 m in front of the plank, facing it
     await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look(y, -Math.atan2(1.1, 2.2)) }, sp.x + fx * 2.2, sp.z + fz * 2.2, Math.atan2(fx, fz)); await sleep(1500)   // camera yaw looks along -(sin, cos): this faces the stall
+    // M446 triage 12-06: what the keeper aims at the instant E goes down (v2 G1/B7 failed 2 of 4 presses with the stall spot = the game's own)
+    const pre = await p.evaluate(() => { const a = (window as any).__ather, s = a?.state?.(), n = a?.near?.(); return JSON.stringify({ near: n ? { kind: n.kind, s: n.s?.id, id: n.id } : null, stance: a?.stance?.()?.kind, px: s && Math.round(s.px * 10) / 10, pz: s && Math.round(s.pz * 10) / 10, lock: !!document.pointerLockElement, panel: !!document.querySelector('[data-talk-choices]') }) })
     await p.keyboard.press('KeyE'); await p.mouse.move(5, 5)
-    return poll(async () => !!(await p.$('[data-talk-choices]')), 15000)
+    const ok2 = await poll(async () => !!(await p.$('[data-talk-choices]')), 15000)
+    if (!ok2) console.log(`   toStall(${s.id}) no talk; before E: ${pre}`)
+    return ok2
   }
 
   // ── S · stalls in 2+ settlements ──
