@@ -69,7 +69,8 @@ try {
   // ── (B) act 2, the mailbox keys in the bag, none worn ──
   const s2 = { ...spineAt(2), arrived: true, noteRead: true }
   await p.evaluate((sp: string) => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.spine.v1')) localStorage.setItem(k, sp) } }, JSON.stringify(s2))
-  const invKey = await store('open.inv.v1', ((v: any) => { const i = v.slots.findIndex((s: any) => !s); v.slots[i] = { id: 'courser_keys', n: 1 }; return v }) as any)
+  // M422 fix (12-06): the mailbox puts keys in the BAG (slots 8+), never the hotbar (keys on the hotbar = an old save, migrated + worn once: m422fix-check)
+  const invKey = await store('open.inv.v1', ((v: any) => { const i = v.slots.findIndex((s: any, k: number) => k >= 8 && !s); v.slots[i] = { id: 'courser_keys', n: 1 }; return v }) as any)
   ok(!!invKey, `(B) the mailbox keys put in the bag (${invKey})`)
   await reload()
   ok((await S())?.act === 2, `(B) act 2 (${(await S())?.act})`)
