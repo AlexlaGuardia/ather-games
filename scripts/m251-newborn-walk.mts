@@ -154,6 +154,11 @@ async function talk(k: K, want: string[], mark: (l: string, i: number) => string
     const m = mark(l, i); if (m) { await sleep(m.startsWith('map') ? 900 : 300); await beat(k, m) }
     const o = await k.opts(); const w = want.find(x => o.includes(x))
     await k.p.evaluate((l: string | null) => { const b = [...document.querySelectorAll<HTMLButtonElement>('[data-talk-option]')].find(e => !l || (e.textContent ?? '').includes(l)); b?.click() }, w ?? null); await sleep(700)
+    // M446 s4: M251 s3a (6ca50ff5) plays Greg's Wilds line as a map CUTSCENE (Greg's talk closed under it): record it, Skip hands the talk back
+    // (m145-m212's skipCut; m251-cutscene-check owns the cutscene). 12-06 edesk: without it the walk stopped at greg.b1.wilds.1 and never left
+    if (await poll(() => k.p.evaluate(() => !!document.querySelector('[data-cutscene]')), 2500)) {
+      await beat(k, 'greg-wilds-cutscene'); await k.p.evaluate(() => document.querySelector<HTMLButtonElement>('[data-cutscene-skip]')?.click())
+      await poll(() => k.p.evaluate(() => !document.querySelector('[data-cutscene]')), 8000); await poll(async () => (await k.opts()).length > 0, 5000) }
   }
   return ls
 }
