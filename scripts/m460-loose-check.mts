@@ -3,6 +3,8 @@
 //  1 a floor slab planned, then a wall drawn across it: accepted  2 a wall drawn, then a floor slab planned across it: accepted
 //  3 a wall drawn, then open floor (Floor tool) dragged across it: accepted  4 the plan saved, kept over a reload
 //  5 Build: everything stands, saved; a reload renders the built plot with 0 page errors
+// s2: 6 floor on floor 25% yes / 50% no  7 wall panel on wall panel 25% yes / 50% no  8 a slab aimed off the metre lines inside
+//  a closed room snaps flush onto its cells; the plan kept over a reload
 //   npx tsx scripts/m460-loose-check.mts [--url ...] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { showTab, pickCard as pickCardLib } from './lib/plan-menu.mts'
@@ -144,6 +146,55 @@ async function run() {
   const r5 = await read(); ok(JSON.stringify(r5.pieces) === JSON.stringify(b5.pieces) && JSON.stringify(r5.walls) === JSON.stringify(b5.walls), '5. after a reload the built plot is the same')
   await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, Math.PI), X0 + 4, RZ - 5); await sleep(2500)
   ok(await fly(), `   ${N}: plan mode for the shot`); await look(X0 + 4, RZ + 1); await settled(); await shot('m460-5-built')
+  // ── s2 (Alex 12-05 21:1x): the SAME kind may overlap up to ~40% (the grid is a quarter metre: 25% yes, 50% no), and a slab
+  // set inside a room the walls close snaps flush onto the room's metre cells. Aimed CLOSED-LOOP on __build.point() so the
+  // ghost really sits on the target before the click (open-loop screenOf drags land off target at 1280x800).
+  const SN = 0.25, sn = (v: number) => Math.round(v / SN) * SN
+  const aimTo = async (x: number, z: number) => {
+    await settled(); const v = await view(); let ax = x, az = z, q = screenOf(v, ax, az)
+    for (let t = 0; t < 8; t++) {
+      q = screenOf(v, ax, az); await unblock(q.x, q.y); await p.mouse.move(q.x, q.y); await sleep(350)
+      const pt = await p.evaluate(() => (window as any).__build.point()); await reblock(); if (!pt) return { q, ok: false }
+      if (Math.abs(sn(pt.x) - x) < 1e-6 && Math.abs(sn(pt.z) - z) < 1e-6) return { q, ok: true }
+      ax += (x - pt.x) * 0.9; az += (z - pt.z) * 0.9
+    }
+    return { q, ok: false }
+  }
+  const tryPlan = async (x: number, z: number) => { const n = (await planned()).length, a = await aimTo(x, z); if (!a.ok) return 'off target'; await unblock(a.q.x, a.q.y); await p.mouse.click(a.q.x, a.q.y); await sleep(900); await reblock(); return (await planned()).length === n + 1 ? 'planned' : `refused: ${await why()}` }
+  const lastPlanned = async () => (await planned()).at(-1)
+  const FZ = RZ - 4   // 6 floor on floor: a wide slab over X0..X0+2 x FZ-1..FZ+1
+  await look(X0 + 1, FZ)
+  await pickCard('goldwood_slab_wide'); const f0 = await tryPlan(X0 + 1, FZ)
+  ok(f0 === 'planned', `6. a wide floor slab planned at (${X0 + 1}, ${FZ}) (${f0})`)
+  await stop(); await pickCard('goldwood_slab')
+  const f1 = await tryPlan(X0 + 2.25, FZ - 0.5); ok(f1 === 'planned', `6. a 1 m floor slab sharing 25% of itself with it is ACCEPTED (${f1})`)
+  const f2 = await tryPlan(X0 + 2, FZ + 0.5); ok(f2.startsWith('refused'), `6. a 1 m floor slab sharing 50% is BLOCKED (${f2})`)
+  await stop(); await settled(); await shot('m460-6-floor-overlap')
+  const WZ = RZ - 7   // 7 wall on wall: a wide panel over X0..X0+2 along z = WZ
+  await look(X0 + 1, WZ)
+  await pickCard('goldwood_panel_wide'); const w0 = await tryPlan(X0 + 1, WZ)
+  ok(w0 === 'planned', `7. a wide wall panel planned along z ${WZ} (${w0})`)
+  await stop(); await pickCard('goldwood_panel')
+  const w1 = await tryPlan(X0 + 2.25, WZ); ok(w1 === 'planned', `7. a 1 m wall panel sharing 25% of itself with it is ACCEPTED (${w1})`)
+  const w2 = await tryPlan(X0, WZ); ok(w2.startsWith('refused'), `7. a 1 m wall panel sharing 50% is BLOCKED (${w2})`)
+  await stop(); await settled(); await shot('m460-7-wall-overlap')
+  // 8 a closed 3 x 3 room, then a wide slab aimed OFF its metre lines inside it: it lands flush on the room's cells
+  const RX = X0 + 5, RZ0 = RZ - 9
+  await look(RX + 1.5, RZ0 + 1.5); await pickCardLib(p, 'walls:goldwood'); await sleep(500)
+  const roomKeys = [0, 1, 2].flatMap(n => [`h,${RX + n},${RZ0}`, `h,${RX + n},${RZ0 + 3}`, `v,${RX},${RZ0 + n}`, `v,${RX + 3},${RZ0 + n}`])
+  const closed = async () => { const w = (await read()).walls ?? {}; return roomKeys.every(k => !!w[k]) }
+  const sides: [number, number, number, number][] = [[RX, RZ0, RX + 3, RZ0], [RX + 3, RZ0, RX + 3, RZ0 + 3], [RX + 3, RZ0 + 3, RX, RZ0 + 3], [RX, RZ0 + 3, RX, RZ0]]
+  for (let t = 0; t < 3 && !(await closed()); t++) for (const [a, b, c, d] of sides) await line(a, b, c, d)
+  ok(await closed(), `8. a 3 x 3 room drawn closed at (${RX}, ${RZ0})`)
+  await pickCard('goldwood_slab_wide'); await sleep(400)
+  const s8 = await tryPlan(RX + 1.75, RZ0 + 2.75)   // the grid alone would set it at (RX+1.75, RZ0+2.75): across the cell lines, through the far wall
+  const sp = await lastPlanned()
+  const flush = !!sp && sp.item === 'goldwood_slab_wide' && Number.isInteger(sp.x - 1) && Number.isInteger(sp.z - 1) && sp.x - 1 >= RX && sp.x + 1 <= RX + 3 && sp.z - 1 >= RZ0 && sp.z + 1 <= RZ0 + 3
+  ok(s8 === 'planned' && flush && sp.x === RX + 2 && sp.z === RZ0 + 2, `8. aimed off the metre lines, the slab SNAPS flush into the room: at (${sp?.x}, ${sp?.z}), room cells ${RX}..${RX + 3} x ${RZ0}..${RZ0 + 3} (${s8})`)
+  await stop(); await settled(); await shot('m460-8-room-snap')
+  // and saved over a reload
+  const p8 = await read(); await load(); const r8 = await read()
+  ok(JSON.stringify(r8.planned) === JSON.stringify(p8.planned) && (r8.planned ?? []).length === 5, `8. the s2 plan (5 planned pieces) is the same after a reload (${(r8.planned ?? []).length})`)
   ok(errs.length === 0, `5. 0 page errors${errs.length ? ': ' + errs.slice(0, 2).join(' | ') : ''}`)
   await p.close()
 }
