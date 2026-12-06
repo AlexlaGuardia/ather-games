@@ -85,13 +85,16 @@ export function hueOnto(base: readonly number[], band: readonly number[]): [numb
   }
   return [c[0], c[1], c[2]]
 }
+/** Alex 12-06: a band whose hue is the SEA's (blue the strongest channel: Twilight Thicket 78,92,140 east of the channel, Mana
+ *  Springs 96,178,196) does not wash land: on the map it read as water over plain meadow. Land there keeps its own colour. */
+export const seaHued = (r: number, g: number, b: number): boolean => b > g && b > r
 /** The plate washed by the band picture (`band` = RGBA at the plate's size; its alpha x `alpha` = how far), skipping every pixel
  *  where `wet[k]` is set (the plate's water: plate.ts). Returns new RGBA; `plate` is untouched. */
 export function bandWash(plate: Uint8ClampedArray, band: Uint8ClampedArray, wet: Uint8Array, alpha: number): Uint8ClampedArray {
   const out = new Uint8ClampedArray(plate)
   for (let k = 0; k < wet.length; k++) {
     const o = k * 4, a = alpha * band[o + 3] / 255
-    if (wet[k] || !a) continue
+    if (wet[k] || !a || seaHued(band[o], band[o + 1], band[o + 2])) continue
     const h = hueOnto([plate[o], plate[o + 1], plate[o + 2]], [band[o], band[o + 1], band[o + 2]])
     for (let q = 0; q < 3; q++) out[o + q] = plate[o + q] + (h[q] - plate[o + q]) * a
   }

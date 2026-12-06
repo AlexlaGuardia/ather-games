@@ -1,6 +1,7 @@
 // BETA M398 s1: the maps' painted terrain (map-paint.ts) + its bake into the plate (plate.ts).
 // Run: npx tsx src/app/shimmer/open/ather/map-paint.test.ts
-import { hillshade, SHADE_MIN, SHADE_MAX, elevLift, HIGH_MAX, shoreGlow, SHORE_GLOW_M, distanceField, streetMask, streetRGBA, STREET_RGB, bandWash, hueOnto, type PaintTex } from './map-paint'
+import { hillshade, SHADE_MIN, SHADE_MAX, elevLift, HIGH_MAX, shoreGlow, SHORE_GLOW_M, distanceField, streetMask, streetRGBA, STREET_RGB, bandWash, hueOnto, seaHued, type PaintTex } from './map-paint'
+import { readFileSync } from 'node:fs'
 import { atherPlatePixels } from './plate'
 import { groundPaintTexture, groundPaintTextureOnce, paintGround, GP_CELL } from './ground-paint'
 import type { Wilds } from './wilds'
@@ -66,7 +67,20 @@ ok(lum(-84, 0) > lum(-98, 0) + 20, `the water's lip by the land glows (${lum(-84
   const noBand = bandWash(P.px, new Uint8ClampedArray(P.w * P.h * 4), P.wet, 0.5)
   ok(noBand.every((v, k) => v === P.px[k]), 'no band cell = no wash')
   const g = hueOnto([128, 128, 128], [255, 0, 0])
-  ok(near(L(g), 128, 0.5) && g[0] > g[1] && g.every(v => v >= 0 && v <= 255), `hueOnto: red hue at grey's light, in range (${g.map(v => v.toFixed(0))})`) }
+  ok(near(L(g), 128, 0.5) && g[0] > g[1] && g.every(v => v >= 0 && v <= 255), `hueOnto: red hue at grey's light, in range (${g.map(v => v.toFixed(0))})`)
+  // Alex 12-06: the east land under Twilight Thicket (a SEA-hued band) is plain land colour; the meadow band keeps its wash.
+  // Colours read from the shipped region file, so a re-coloured zone re-tests itself.
+  const RJ = JSON.parse(readFileSync(new URL('../../../../../public/open/ather2/regions.json', import.meta.url), 'utf8')) as { names: Record<string, string>; rgb: Record<string, number[]> }
+  const idOf = (n: string) => Object.keys(RJ.names).find(k => RJ.names[k] === n)!
+  const fill = (c: number[]) => { const b = new Uint8ClampedArray(P.w * P.h * 4); for (let k = 0; k < P.w * P.h; k++) { b.set([c[0], c[1], c[2], 255], k * 4) } return b }
+  for (const zone of ['Twilight Thicket', 'Mana Springs']) {
+    const c = RJ.rgb[idOf(zone)], o = bandWash(P.px, fill(c), P.wet, 0.5)
+    const hue = (k: number) => { const p = px(o, k), q = px(P.px, k); return Math.max(...p.map((v, i) => Math.abs(v - q[i]))) }
+    const worst = Math.max(...[at(40, 0), at(-10, 0), at(50, 0), at(-78, 0)].map(hue))
+    ok(seaHued(c[0], c[1], c[2]) && worst === 0, `${zone} (${c}) is sea-hued: land under it carries no band hue (max channel shift ${worst})`)
+  }
+  const mc = RJ.rgb[idOf('Spirit Meadows')], mo = bandWash(P.px, fill(mc), P.wet, 0.5)
+  ok(!seaHued(mc[0], mc[1], mc[2]) && px(mo, land).some((v, q) => Math.abs(v - px(P.px, land)[q]) > 4), `Spirit Meadows (${mc}) keeps its wash on land (${px(P.px, land)} -> ${px(mo, land)})`) }
 
 // ── streets: a painted stroke on a tile; the mask lands where it was painted, in the tile's own pixels
 const gpA = paintGround(undefined, 1030, 40, 6, 'path', 1), gp = { ...gpA, ...paintGround(gpA, 1100, -300, 5, 'path', 1) }   // paintGround returns the dab's cells
