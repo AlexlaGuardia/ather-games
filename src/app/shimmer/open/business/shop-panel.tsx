@@ -40,6 +40,8 @@ import { yardRows, buyPart, slotName, yardPartIcon } from './courser-yard'
 import { PART_LABEL } from '../courser-build'   // M342: a part's own 'does' line on the card
 import { makeOfTown, modelsOfMake, buyCourser, DARTER_MODEL } from './courser-lot'
 import { useFleet, getFleet, setFleet } from '../shared/fleet'
+import { courserRows, wearCourserKeys, yardHoldsKeys, courserIcon } from '../shared/courser-keys'   // BETA M422 fix: the shipyard's stored coursers
+import { play as sfx } from '../shared/sfx'
 
 /** a ticket to the Starforge (an emergency-fund sized price, Alex 11-16). TODO(world): move onto economy/prices.ts LADDER */
 export const STARFORGE_TICKET = 250
@@ -262,8 +264,44 @@ function ShipyardPanel({ onClose }: { onClose: () => void }) {
         ) : (
           <p className="mt-3" data-chest="empty">Empty now. You have what Kael left.</p>
         )}
+        <StoredCoursers />
       </div>
     </HearthFrame>
+  )
+}
+
+/** BETA M422 FIX (Alex 12-06): "in the shipyard there will be an area to manage stored vehicles and here the player equips keys". The
+ *  keeper's coursers (the fleet), each with its swatch and its keys: wear them here (the Character tab's Keys slot shows the same
+ *  pair). A bought courser's keys wait here; the Darter's come by the act 2 mailbox only. Rules: shared/courser-keys.ts. Words:
+ *  'Keys' (signed), 'worn' (the Armory's); 'Your coursers', 'Wear the keys', 'No keys yet' = placeholder labels (@lark). */
+function StoredCoursers() {
+  const fleet = useFleet(), inv = useInv(), l = useLoadout()
+  const rows = courserRows(fleet, inv, l)
+  const wear = (id: string) => {
+    const r = wearCourserKeys(getLoadout(), getInv(), getFleet(), id); if (!r) return
+    if (r.inv !== getInv()) setInv(r.inv)
+    setLoadout(r.loadout); sfx('bag-equip')
+  }
+  return (
+    <div className="mt-4 pt-3" style={{ borderTop: `1px solid ${H.rule}` }} data-stored-coursers>
+      <div className="text-[11px] font-bold uppercase tracking-[.14em]" style={{ color: H.inkFaint }}>Your coursers</div>
+      <div className="mt-2 flex flex-col gap-1.5">
+        {rows.map(r => {
+          const can = r.carried || yardHoldsKeys(fleet, inv, r.id)
+          return (
+            <div key={r.id} data-courser-row={r.id} data-worn={r.worn ? '1' : '0'} className="flex items-center gap-2.5 rounded-[10px] px-2.5 py-1.5"
+              style={{ background: r.worn ? 'rgba(200,100,42,.12)' : 'rgba(255,250,235,.5)', boxShadow: r.worn ? `inset 0 0 0 1.5px ${H.ember}` : `inset 0 0 0 1px ${H.rule}` }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={courserIcon(r.id)} alt="" width={36} height={24} style={{ borderRadius: 5 }} />
+              <span className="text-[15px] font-semibold flex-1 truncate" style={{ ...hearthDisplay, color: H.ink }}>{r.name}</span>
+              {r.worn ? <span className="text-[12px] font-bold" style={{ color: H.ember }}>Keys · worn</span>
+                : can ? <span data-wear-keys={r.id} style={{ display: 'contents' }}><HearthButton small onClick={() => wear(r.id)}>Wear the keys</HearthButton></span>
+                : <span className="text-[12px]" style={{ color: H.inkFaint }}>No keys yet</span>}
+            </div>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 

@@ -12,6 +12,7 @@ import { KAEL_INVITE_NAME, KAEL_INVITE_BLURB } from './kael-invite-lines'
 import { CELL_HOUSING, GIFT_CELL_HOUSING } from './ship-repair'
 import { NYX_RINN } from '../continent/rinning-nyx'
 import { keeperKey } from '@/lib/keeper-local'
+import { MODELS } from '../business/courser-lot'   // BETA M422 fix: a bought courser's keys carry its name
 import { FURNITURE, KEEPSTONES } from '../ather/furniture'
 import { ALBUMS, sorbzItem, sorbzLabel, sorbzBlurb } from './sorbz'   // BETA M333
 import { SEED_IDS, SEED_NAME, SEED_BLURB, seedIcon } from '../ather/seed-items'
@@ -302,7 +303,13 @@ const dishDef = (id: string): ItemDef | null => {
   return { name: `${base?.name ?? d.dish} · ${d.grade}`, icon: base?.icon ?? '', stack: 20, kind: 'material', blurb: base?.blurb ?? '' }
 }
 for (const id of GRADED_DISH_IDS) ITEM_GROUP[id] = 'cooking'
-export const itemDef = (id: string): ItemDef => OPEN_ITEMS[id] ?? gradedDef(id) ?? alcDef(id) ?? fruitDef(id) ?? dishDef(id) ?? { name: id.replace(/_/g, ' '), blurb: '', icon: '', stack: 99, kind: 'material' }
+/** BETA M422 fix: a bought courser's keys ('courser_keys:<model>'), named for the courser (placeholder label, @lark) */
+function keysDef(id: string): ItemDef | null {
+  if (!id.startsWith('courser_keys:')) return null
+  const m = MODELS.find(x => x.id === id.slice('courser_keys:'.length)); if (!m) return null
+  return { name: `${m.name} keys`, blurb: '', icon: '', stack: 1, kind: 'material' }
+}
+export const itemDef = (id: string): ItemDef => OPEN_ITEMS[id] ?? keysDef(id) ?? gradedDef(id) ?? alcDef(id) ?? fruitDef(id) ?? dishDef(id) ?? { name: id.replace(/_/g, ' '), blurb: '', icon: '', stack: 99, kind: 'material' }
 
 export const HOTBAR = 8, BAG = 24, SLOTS = HOTBAR + BAG
 export type Stack = { id: string; n: number }
@@ -333,8 +340,30 @@ export function give(inv: Inv, id: string, n: number): { inv: Inv; left: number 
   const out = clone(inv), max = itemDef(id).stack
   let left = n
   for (const s of out.slots) if (left > 0 && s?.id === id && s.n < max) { const t = Math.min(left, max - s.n); s.n += t; left -= t }
-  for (let i = 0; i < SLOTS && left > 0; i++) if (!out.slots[i]) { const t = Math.min(left, max); out.slots[i] = { id, n: t }; left -= t }
+  // BETA M422 fix: courser keys go to the BAG (never the hotbar); only a full bag lets them onto the hotbar, so keys are never lost
+  const order = isKeysItem(id) ? [...Array(BAG).keys()].map(k => k + HOTBAR).concat([...Array(HOTBAR).keys()]) : [...Array(SLOTS).keys()]
+  for (const i of order) { if (left <= 0) break; if (!out.slots[i]) { const t = Math.min(left, max); out.slots[i] = { id, n: t }; left -= t } }
   return { inv: out, left }
+}
+// ── BETA M422 FIX (Alex 12-06: "lets not clutter the hotbar"): COURSER KEYS NEVER SIT ON THE HOTBAR. They are worn in the Character
+// tab's Keys slot (shared/courser-keys.ts) and kept in the bag; nothing moves them onto slots 0..7, and an older bag's keys on the
+// hotbar move to the bag once (keysOffHotbar, called by the bag store). Same id rule as courser-keys.ts › courserOfKeys.
+export const isKeysItem = (id: string | null | undefined): boolean => !!id && (id === 'courser_keys' || (id.startsWith('courser_keys:') && id.length > 'courser_keys:'.length))
+/** would the stack now at `at` land on the hotbar as keys after a move from `from` to `to`? (move swaps unless it merges) */
+const keysOntoHotbar = (inv: Inv, from: number, to: number) =>
+  (to < HOTBAR && isKeysItem(inv.slots[from]?.id)) || (from < HOTBAR && isKeysItem(inv.slots[to]?.id) && inv.slots[to]?.id !== inv.slots[from]?.id)
+/** An older bag's courser keys on the hotbar go to the first empty BAG slot (a full bag leaves them where they are: never lost).
+ *  `moved` = the keys ids moved (the caller wears the first if none are worn: "into the character slot, once"). Pure. */
+export function keysOffHotbar(inv: Inv): { inv: Inv; moved: string[] } {
+  if (!inv.slots.slice(0, HOTBAR).some(s => isKeysItem(s?.id))) return { inv, moved: [] }
+  const out = clone(inv), moved: string[] = []
+  for (let i = 0; i < HOTBAR; i++) {
+    const s = out.slots[i]; if (!s || !isKeysItem(s.id)) continue
+    const to = [...Array(BAG).keys()].map(k => k + HOTBAR).find(k => !out.slots[k])
+    if (to === undefined) break
+    out.slots[to] = s; out.slots[i] = null; moved.push(s.id)
+  }
+  return { inv: out, moved }
 }
 /** Take n of an item, from the bag first so the hotbar's stack lasts. Returns null when there is not enough. */
 export function take(inv: Inv, id: string, n: number): Inv | null {
@@ -358,6 +387,7 @@ export function makeBait(inv: Inv, id: string): { inv: Inv; made: number } | nul
 /** Drop the stack at `from` onto `to`: merge into a matching stack (overflow stays behind), else swap. */
 export function move(inv: Inv, from: number, to: number): Inv {
   if (from === to || !inv.slots[from]) return inv
+  if (keysOntoHotbar(inv, from, to)) return inv   // BETA M422 fix: keys stay off the hotbar
   const out = clone(inv), a = out.slots[from]!, b = out.slots[to]
   if (b && b.id === a.id) {
     const max = itemDef(a.id).stack, t = Math.min(a.n, max - b.n)
@@ -372,13 +402,14 @@ export function split(inv: Inv, at: number): Inv {
   const out = clone(inv), half = Math.floor(s.n / 2)
   const sameSection = at < HOTBAR ? [...Array(HOTBAR).keys()] : [...Array(BAG).keys()].map(k => k + HOTBAR)
   const to = [...sameSection, ...Array(SLOTS).keys()].find(i => !out.slots[i])
-  if (to === undefined) return inv
+  if (to === undefined || (to < HOTBAR && isKeysItem(s.id))) return inv
   out.slots[at]!.n -= half; out.slots[to] = { id: s.id, n: half }
   return out
 }
 /** Shift-click: send a stack across, hotbar ↔ bag (merging first). Unchanged if there is no room. */
 export function quickMove(inv: Inv, at: number): Inv {
   const s = inv.slots[at]; if (!s) return inv
+  if (at >= HOTBAR && isKeysItem(s.id)) return inv   // BETA M422 fix: keys stay off the hotbar
   const range = at < HOTBAR ? [...Array(BAG).keys()].map(k => k + HOTBAR) : [...Array(HOTBAR).keys()]
   let out = clone(inv)
   for (const i of range) if (out.slots[i]?.id === s.id) { out = move(out, at, i); if (!out.slots[at]) return out }

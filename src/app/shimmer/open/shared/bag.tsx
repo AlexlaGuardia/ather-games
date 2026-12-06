@@ -10,7 +10,8 @@ import React, { useState, useSyncExternalStore } from 'react'
 import { HearthFrame, HearthLabel, Well, H, hearthDisplay } from '../../ui/hearth'
 import type { HotbarEntry } from '../../hud/hotbar'
 import { loadWaymarks } from '../ather/waymarks'
-import { HOTBAR, BAG, SLOTS, itemDef, loadInv, saveInv, hasSavedInv, startingWaymarks, move, split, quickMove, makeBait, BAIT_FROM, baitYield, readBaitPage, hasGift, BAIT_PAGE, GIFT_BAIT_READ, type Inv } from './inventory'
+import { getLoadout, setLoadout } from './loadout'   // BETA M422 fix: hotbar keys migrate into the Keys slot
+import { keysOffHotbar, HOTBAR, BAG, SLOTS, itemDef, loadInv, saveInv, hasSavedInv, startingWaymarks, move, split, quickMove, makeBait, BAIT_FROM, baitYield, readBaitPage, hasGift, BAIT_PAGE, GIFT_BAIT_READ, type Inv } from './inventory'
 import { KAEL_INVITE, KAEL_PAGE } from './opening-chain'
 import { KAEL_INVITE_TEXT } from './kael-invite-lines'
 import { KAEL_PAGE_TEXT } from './kael-page-lines'
@@ -32,6 +33,12 @@ const get = (): Inv => {
       let legacy = false
       try { legacy = localStorage.getItem(gardenKey('ather.garden.v1')) !== null } catch { /* private window */ }
       inv = loadInv(startingWaymarks(loadWaymarks().length, legacy)); saveInv(inv)
+    }
+    // BETA M422 fix (Alex 12-06 "lets not clutter the hotbar"): keys an older bag kept on the hotbar move to the bag, once, and
+    // go into the Character tab's Keys slot when none are worn (never lost: a full bag leaves them where they are)
+    if (typeof window !== 'undefined') {
+      const k = keysOffHotbar(inv)
+      if (k.moved.length) { inv = k.inv; saveInv(inv); const l = getLoadout(); if (!l.keys) setLoadout({ ...l, keys: k.moved[0] }) }
     }
   }
   return inv
