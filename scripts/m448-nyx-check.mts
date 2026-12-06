@@ -113,9 +113,14 @@ try {
   await p.keyboard.down('KeyW')
   let prev = f0.py, worst = 0, worstAt = '', inBore = false, floorErr = 0, shotIn = false, reached = false
   const t0 = Date.now()
-  // ~3 fps on the EliteDesk: a walker covers ~20 m in 2 min, so the walk proves the MOUTH (in 25 m past it), not the 180 m to the door
-  while (Date.now() - t0 < 150000) {
+  // ~3 fps on the EliteDesk: a walker covers ~20 m in 2 min, so the walk proves the MOUTH (in 25 m past it), not the 180 m to the door.
+  // M486 (M487's rule): the cap is the walker's PROGRESS, not the wall clock (the frame loop caps a frame at 0.1 s of game time, so a
+  // slow runner walks slowly; JNlyRmQN9 reached s 507 of 522 when a flat 150 s ran out). It ends if the walker STALLS (gets no further
+  // in along the bore for 20 s of wall clock) or 360 s pass.
+  let bestS = Infinity, bestAt = Date.now()
+  while (Date.now() - t0 < 360000) {
     const f = await foot(), { s, d } = sOf(f.px, f.pz)
+    if (s < bestS - 0.05) { bestS = s; bestAt = Date.now() } else if (Date.now() - bestAt > 20000) break
     const jump = Math.abs(f.py - prev); if (jump > worst) { worst = jump; worstAt = `s ${s.toFixed(0)}` }
     prev = f.py
     if (s < LEN - 2 && d < 4) { inBore = true; floorErr = Math.max(floorErr, Math.abs(f.py - boreAt(T, s).y)) }
@@ -129,7 +134,7 @@ try {
   ok(inBore, 'walked INTO the bore from the road')
   ok(worst < 1.2, `no drop or climb on the way in (worst ${worst.toFixed(2)} m between samples at ${worstAt})`)
   ok(floorErr < 1, `on the bore's floor all the way (worst ${floorErr.toFixed(2)} m off it)`)
-  ok(reached, `walked 15 m into the bore past the mouth (s ${sOf((await foot()).px, (await foot()).pz).s.toFixed(0)} of ${LEN.toFixed(0)})`)
+  ok(reached, `walked 15 m into the bore past the mouth (s ${sOf((await foot()).px, (await foot()).pz).s.toFixed(0)} of ${LEN.toFixed(0)}, ${Math.round((Date.now() - t0) / 1000)} s${reached ? '' : ', stalled or capped'})`)
   // the side door: stand just inside it (on the carved floor 6 m off the bore's centre line) and walk on toward the hall
   const hall = cave.rooms.find(r => r.id === 'hall')!
   const bd = boreAt(T, doorMid), du = { x: bd.uz * cave.side, z: -bd.ux * cave.side }
