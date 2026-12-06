@@ -1,6 +1,7 @@
 // M464 Rekindle check: on prod (or ARG url), 1280x800 + 390x844.
 //  A) /rekindle opens on a title screen with a START (not the bare level map); Enter on the title opens the map.
-//  B) the Daily Machine, solved by the pure-sim answer (genTemplate + scramble, restoreTaps per cell), POSTs a
+//  B) the Daily Machine, solved by the pure-sim answer (genTemplate + scramble, restoreTaps per cell, either way round
+//     since M464: right-click = ccw), POSTs a
 //     rekindle daily score (= charge left) to /api/arcade/leaderboard and the won overlay shows the daily board.
 //  C) 390 portrait: the title + START render and fit the viewport.
 // Shots to <outdir>. Usage: npx tsx scripts/m464-rekindle-check.mts [outdir] [baseUrl]
@@ -10,7 +11,7 @@ import { postLeg, boardLeg, blockedPosts } from './lib/arcade-post-guard.mts'
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { genTemplate, dailySeed } from '../src/app/rekindle/lib/generate.ts'
-import { scramble, rotMask } from '../src/app/rekindle/lib/puzzle.ts'
+import { scramble, restoreTapsDir } from '../src/app/rekindle/lib/puzzle.ts'
 const out = process.argv[2] ?? 'docs/looks/m464-2026-12-06'; mkdirSync(out, { recursive: true })
 const base = process.argv[3] ?? 'https://ather.games'
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -55,8 +56,10 @@ async function page(w: number, h: number, ua?: string) {
   let taps = 0
   for (let r = 0; r < lv.rows; r++) for (let c = 0; c < lv.cols; c++) {
     const cell = lv.grid[r][c]; if (cell.fixed) continue
-    let k = 0; while (k < 4 && rotMask(cell.base, (cell.rot + k) & 3) !== cell.base) k++
-    for (let i = 0; i < k; i++) { await p.mouse.click(rect.x + (c + 0.5) * rect.w / lv.cols, rect.y + (r + 0.5) * rect.h / lv.rows); taps++; await sleep(60) }
+    // M464: the sim answer turns each tile the short way round (right-click = counter-clockwise)
+    const cw = restoreTapsDir(cell, 1), ccw = restoreTapsDir(cell, -1)
+    const k = Math.min(cw, ccw), button = ccw < cw ? 'right' : 'left'
+    for (let i = 0; i < k; i++) { await p.mouse.click(rect.x + (c + 0.5) * rect.w / lv.cols, rect.y + (r + 0.5) * rect.h / lv.rows, { button }); taps++; await sleep(60) }
   }
   await sleep(2500)
   console.log(`daily seed ${s} par ${lv.par} charge ${lv.charge} taps ${taps}`)

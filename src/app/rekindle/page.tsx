@@ -20,6 +20,8 @@ import {
   solveState,
   stars,
   openSides,
+  turn,
+  type Turn,
 } from './lib/puzzle'
 import { HUE, MIX, DARK, BG, BEAD } from './lib/palette'
 import { NODES, loadProgress, recordClear, type Progress } from './lib/world'
@@ -35,9 +37,13 @@ const SIDE_DY = [-1, 0, 1, 0]
 
 type Kind = 'node' | 'daily' | 'endless'
 
-// per-node scramble seeds chosen so every machine is a real puzzle (par 8–14),
-// never a near-solved freebie
+// per-node scramble seeds chosen so every machine is a real puzzle, never a
+// near-solved freebie (par 8–14 clockwise-only; 4–8 since M464 counts a turn either
+// way, with charge re-derived so a slipping player clears as often as before)
 const NODE_SEEDS = [21, 297, 21, 108, 21]
+
+const LONG_PRESS_MS = 420 // M464: touch hold that turns a tile counter-clockwise
+const PRESS_SLOP = 12 // px a touch may drift and still count as a tap / hold
 
 export default function RekindlePage() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -173,19 +179,20 @@ export default function RekindlePage() {
   }, [])
 
   // ── interaction ────────────────────────────────────────────────────────────
-  const onPoint = useCallback(
-    (e: React.PointerEvent<HTMLCanvasElement>) => {
+  // M464: click / tap turns a tile clockwise, right-click / long-press counter-clockwise
+  const turnAt = useCallback(
+    (clientX: number, clientY: number, dir: Turn) => {
       const b = boardRef.current
       const canvas = canvasRef.current
       if (!b || !canvas || doneRef.current) return
       sfx.ensure()
       const rect = canvas.getBoundingClientRect()
-      const col = Math.floor(((e.clientX - rect.left) / rect.width) * b.cols)
-      const row = Math.floor(((e.clientY - rect.top) / rect.height) * b.rows)
+      const col = Math.floor(((clientX - rect.left) / rect.width) * b.cols)
+      const row = Math.floor(((clientY - rect.top) / rect.height) * b.rows)
       const cell = b.grid[row]?.[col]
       if (!cell || cell.fixed || cell.role === 'empty') return
 
-      cell.rot = (cell.rot + 1) & 3
+      turn(cell, dir)
       sfx.play('rotate')
       const before = solveRef.current
       const sv = solveState(b)
@@ -216,6 +223,51 @@ export default function RekindlePage() {
     },
     [kind, nodeId],
   )
+
+  // mouse turns on press (left = cw, right = ccw). Touch / pen: a short tap turns cw on
+  // release; a hold past LONG_PRESS_MS turns ccw at once and swallows the release, so a
+  // long-press never also fires the cw tap. A drag off the press point cancels both.
+  const pressRef = useRef<{ id: number; x: number; y: number; timer: number; fired: boolean } | null>(null)
+  const clearPress = () => {
+    if (pressRef.current) window.clearTimeout(pressRef.current.timer)
+    pressRef.current = null
+  }
+  const onPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (e.pointerType === 'mouse') {
+        if (e.button === 0) turnAt(e.clientX, e.clientY, 1)
+        else if (e.button === 2) turnAt(e.clientX, e.clientY, -1)
+        return
+      }
+      clearPress()
+      const { clientX: x, clientY: y, pointerId: id } = e
+      const press = { id, x, y, fired: false, timer: 0 }
+      press.timer = window.setTimeout(() => {
+        press.fired = true
+        turnAt(x, y, -1)
+      }, LONG_PRESS_MS)
+      pressRef.current = press
+    },
+    [turnAt],
+  )
+  const onPointerUp = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
+      const press = pressRef.current
+      if (!press || press.id !== e.pointerId) return
+      clearPress()
+      if (!press.fired) turnAt(press.x, press.y, 1)
+    },
+    [turnAt],
+  )
+  const onPointerMove = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    const press = pressRef.current
+    if (press && press.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) > PRESS_SLOP) clearPress()
+  }, [])
+  useEffect(() => clearPress, [])
+  // check probe (scripts/m464-ccw-check.mts): a turnable tile's quarter-turns (null = fixed / none)
+  useEffect(() => {
+    ;(window as unknown as { __rekindle?: unknown }).__rekindle = { rot: (r: number, c: number) => { const x = boardRef.current?.grid[r]?.[c]; return x && !x.fixed ? x.rot : null } }
+  }, [])
 
   const toMap = () => setView('map')
   const reset = () => load(tmpl!, (seedRef.current ^ (++resetRef.current * 40503)) >>> 0)
@@ -374,7 +426,16 @@ export default function RekindlePage() {
       </div>
 
       <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(CELL * 5, CELL * 5), aspectRatio: aspect, ['--gx-accent' as string]: '#37e6ff' } as React.CSSProperties}>
-        <canvas ref={canvasRef} onPointerDown={onPoint} className="w-full h-full block touch-none rounded-md cursor-pointer" />
+        <canvas
+          ref={canvasRef}
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          onPointerMove={onPointerMove}
+          onPointerCancel={clearPress}
+          onContextMenu={(e) => e.preventDefault()}
+          className="w-full h-full block touch-none select-none rounded-md cursor-pointer"
+          style={{ WebkitTouchCallout: 'none' } as React.CSSProperties}
+        />
         <div className="pointer-events-none absolute inset-0 rounded-md rk-crt" />
 
         {won && (

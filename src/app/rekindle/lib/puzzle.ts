@@ -139,15 +139,33 @@ export function cloneLevel(l: Level): Level {
   return { ...l, grid: l.grid.map((row) => row.map((c) => ({ ...c }))) }
 }
 
-// minimal taps to turn a wire back into an orientation matching its authored mask
-function restoreTaps(cell: Cell): number {
-  for (let k = 0; k < 4; k++) if (rotMask(cell.base, (cell.rot + k) & 3) === cell.base) return k
+// M464: a turn is clockwise (+1: click / tap) or counter-clockwise (-1: right-click / long-press)
+export type Turn = 1 | -1
+export function turn(cell: Cell, dir: Turn): void {
+  cell.rot = (cell.rot + dir + 4) & 3
+}
+
+// minimal taps to turn a wire back into an orientation matching its authored mask,
+// turning one way only (dir +1 = clockwise, -1 = counter-clockwise)
+export function restoreTapsDir(cell: Cell, dir: Turn): number {
+  for (let k = 0; k < 4; k++) if (rotMask(cell.base, (cell.rot + dir * k + 8) & 3) === cell.base) return k
   return 0
 }
+// M464: either way round, so the cheapest restore (a 3-click clockwise turn is 1 counter-clockwise)
+export const restoreTaps = (cell: Cell): number => Math.min(restoreTapsDir(cell, 1), restoreTapsDir(cell, -1))
+
+/** M464: slack over par, re-derived with counter-clockwise turns. Was 0.45 when a turn
+ *  was clockwise only (a wrong click cost 3 to undo, now 1). lib/sim.ts: a player who slips
+ *  on 10/20/30% of taps clears 85/43/14% of 5x5 boards clockwise-only at 0.45, and
+ *  81/41/14% with ccw at 0.25 (ccw at 0.45 would be 96/67/33: too easy). */
+export const CHARGE_SLACK = 0.25
+/** charge for a board whose par (min restore taps, either direction) is `par`: fair but tight */
+export const chargeFor = (par: number): number => par + Math.max(3, Math.ceil(par * CHARGE_SLACK))
 
 /** scramble wire rotations (seeded), never hand back a solved board, and set a
  *  FAIR-but-tight charge: always enough to restore the authored solution, never
- *  generous. par = that restore cost (the 3-star target). */
+ *  generous. par = that restore cost (the 3-star target), counting a turn either
+ *  way (M464: counter-clockwise turns; par + charge both re-derived from it). */
 export function scramble(base: Omit<Level, 'charge' | 'par'>, seed: number): Level {
   const lv: Level = { ...cloneLevel(base as Level), charge: 0, par: 0 }
   let s = seed >>> 0
@@ -169,7 +187,7 @@ export function scramble(base: Omit<Level, 'charge' | 'par'>, seed: number): Lev
   let cost = 0
   for (const row of lv.grid) for (const cell of row) if (!cell.fixed) cost += restoreTaps(cell)
   lv.par = cost
-  lv.charge = cost + Math.max(3, Math.ceil(cost * 0.45))
+  lv.charge = chargeFor(cost)
   return lv
 }
 
