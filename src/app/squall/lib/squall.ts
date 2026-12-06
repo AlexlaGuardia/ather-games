@@ -20,6 +20,14 @@ export const GRAZE_R = 24 // pass a bullet this close (without dying) → graze 
 export const PLAYER_SPEED = 250 // responsive; this is precise dodging, not languid drift
 export const PLAYER_EASE = 20 // velocity lerp toward target/sec (snappy, slight smoothing)
 
+// ── start grace (M466 s2) ────────────────────────────────────────────────────────
+// A new player gets a breath before the void moves: the first pattern comes at START_GRACE s
+// (it was 1.1 s, and an idle start died at that first comb about half the time), and the
+// opening wave is a rain whose gap is centred on the mote, so a player who has not moved yet
+// stands in the gap and watches the comb pass. Every later wave is the normal director.
+export const START_GRACE = 2.6
+export const OPENING_GAP = 120 // px, the opening comb's gap (wider than any later rain's)
+
 // ── difficulty ramp over the run ─────────────────────────────────────────────────
 export const RAMP_T = 115 // seconds to reach full intensity (gentle on-ramp for casual play)
 export function diffAt(t: number): number {
@@ -78,6 +86,7 @@ export interface World {
   graze: number // close passes banked
   score: number
   nextPattern: number // time of the next director fire
+  waves: number // patterns fired so far this run (0 = the opening wave is next)
   state: SquallState
   spawnPaused: boolean // tests freeze the director
   rng: Rng
@@ -106,7 +115,8 @@ export function makeWorld(seed: number): World {
     time: 0,
     graze: 0,
     score: 0,
-    nextPattern: 1.1, // a beat before the first wave
+    nextPattern: START_GRACE, // a breath before the first wave (M466 s2)
+    waves: 0,
     state: 'ready',
     spawnPaused: false,
     rng,
@@ -138,10 +148,11 @@ function spd(diff: number, base: number, top: number) {
 
 // ── the patterns (each clears the gap-or-die test; all telegraphed/edge-entered) ──
 // 1) RAIN — a comb of bullets falls from the top with ONE walkable gap.
-function rain(w: World, diff: number) {
+function rain(w: World, diff: number, gapAt?: number, gapWide?: number) {
   const speed = spd(diff, 104, 244)
-  const gapW = 104 - diff * 40 // 104 → ~64px gap (roomy opening)
-  const gapX = 40 + w.rng() * (VW - 80)
+  const gapW = gapWide ?? 104 - diff * 40 // 104 → ~64px gap (roomy opening)
+  const rx = w.rng() // always drawn, so the daily's random stream is the same shape either way
+  const gapX = gapAt ?? 40 + rx * (VW - 80)
   for (let x = 18; x < VW - 10; x += 30) {
     if (Math.abs(x - gapX) < gapW / 2) continue
     addBullet(w, x, -8, 0, speed, 6)
@@ -210,7 +221,10 @@ function fireWarning(w: World, wn: Warning, diff: number) {
 // the director: pick a pattern by difficulty, then schedule the next (tighter as you survive).
 function fireDirector(w: World, diff: number) {
   const r = w.rng()
-  if (diff < 0.2) {
+  if (w.waves++ === 0) {
+    // the opening wave: a comb with its gap on the mote (M466 s2), so standing still survives it
+    rain(w, diff, Math.max(40, Math.min(VW - 40, w.x)), OPENING_GAP)
+  } else if (diff < 0.2) {
     r < 0.6 ? rain(w, diff) : sweep(w, diff)
   } else if (diff < 0.5) {
     if (r < 0.4) rain(w, diff)

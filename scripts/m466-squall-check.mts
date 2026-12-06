@@ -5,6 +5,8 @@
 //  D) a daily run, left idle until the storm takes it: "Unmade" + a squall POST to /api/arcade/leaderboard
 //     with the overlay's score, the daily board shows; Enter/Space on Unmade goes back to the title.
 //  E) 390 portrait: the title + START render inside the viewport.
+//  F) (s2) start grace: an endless start that never moves lives >= 5.5 s (twice): the first wave comes at 2.6 s and
+//     the opening comb parts around a still mote. Before (first rain 1.1 s, random gap) the sim median idle life was 4.9 s.
 // Shots to <outdir>. Usage: npx tsx scripts/m466-squall-check.mts [outdir] [baseUrl]
 // NOTE: leg D writes one real row ("jin-check") onto today's public squall board; it rolls off at the UTC day change.
 import puppeteer from 'puppeteer-core'
@@ -102,6 +104,24 @@ async function page(w: number, h: number, ua?: string) {
   check(await hasText(p, 'START') && !(await hasText(p, 'Unmade')), 'D4 1280: Enter on Unmade returns to the title for another run')
   const board = await p.evaluate(async () => (await fetch('/api/arcade/leaderboard?game=squall')).json())
   check(!!board?.top?.some((e: any) => e.name === 'jin-check'), `D5 1280: GET board has the jin-check row (count ${board?.count})`)
+  await p.close()
+}
+
+// ── F) start grace, 1280x800, endless, hands off (the cursor never enters the arena) ──
+{
+  const p = await page(1280, 800)
+  await p.goto(`${base}/squall`, { waitUntil: 'networkidle2', timeout: 60000 }); await sleep(1200)
+  await btn(p, '^endless$'); await sleep(300)
+  for (const run of [1, 2]) {
+    if (run === 2) { await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.()); await p.keyboard.press('Enter'); await sleep(700) } // Unmade -> title
+    await p.keyboard.press('Enter')
+    const t0 = Date.now(); let dead = false
+    while (!dead && Date.now() - t0 < 60000) { await sleep(100); dead = await hasText(p, 'Unmade') }
+    const life = (Date.now() - t0) / 1000
+    if (run === 1) { await sleep(400); await p.screenshot({ path: `${out}/f-idle-unmade-1280.png` }) }
+    check(dead && life >= 5.5, `F${run} 1280: an idle endless start lives >= 5.5 s (${life.toFixed(1)} s)`)
+    await sleep(2500)
+  }
   await p.close()
 }
 

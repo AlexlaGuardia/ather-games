@@ -12,8 +12,10 @@ import {
   PLAYER_R,
   GRAZE_R,
   RAMP_T, // ensure exports resolve
+  START_GRACE,
   type World,
 } from './squall'
+import { runBot, quantile } from './sim'
 
 let pass = 0
 let fail = 0
@@ -117,6 +119,29 @@ function solo(w: World) { w.bullets = []; w.warnings = []; w.emitters = []; w.sp
   let threw = false, b = -1
   try { b = saveBest(200); loadBest() } catch { threw = true }
   ok('best-score helpers survive no-storage', !threw && b >= 0)
+}
+
+// 10. M466 s2 start grace: nothing falls before START_GRACE, the opening comb parts around a
+// mote that has not moved (wherever it stands), and an idle start lives clearly longer
+{
+  ok('the grace is a real breath (>= 2 s)', START_GRACE >= 2)
+  let early = 0, combKills = 0
+  for (let seed = 1; seed <= 30; seed++) {
+    for (const x0 of [VW / 2, 12, VW - 12, 37 + seed * 11]) {
+      const w = makeWorld(seed); w.state = 'playing'; w.x = x0
+      while (w.time < START_GRACE - 0.05) tick(w, 1 / 60)
+      if (w.bullets.length || w.warnings.length || w.emitters.length) early++
+      while (w.waves === 0 && w.state === 'playing') tick(w, 1 / 60)
+      w.spawnPaused = true // only the opening comb now
+      for (let i = 0; i < 60 * 8 && w.state === 'playing'; i++) tick(w, 1 / 60)
+      if ((w.state as string) === 'dead') combKills++
+    }
+  }
+  ok(`no pattern before the grace ends (${early} early)`, early === 0)
+  ok(`the opening comb never kills a mote that has not moved (${combKills}/120 killed)`, combKills === 0)
+  const idle = Array.from({ length: 40 }, (_, i) => runBot(1000 + i * 7919, 'idle', 60))
+  const med = quantile(idle, 0.5)
+  ok(`idle start median survival >= 8 s (was 4.9 before the grace; now ${med.toFixed(1)})`, med >= 8)
 }
 
 console.log(`\nSQUALL sim: ${pass} passed, ${fail} failed`)

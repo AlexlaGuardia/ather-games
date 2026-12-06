@@ -211,6 +211,28 @@ export default function WardPage() {
     setMode(m)
     boot()
   }
+  // M474 s2: from the over card back to the ready card (mode chips, best, daily leader) without a reload
+  const toModes = useCallback((m?: 'endless' | 'daily') => {
+    if (m && m !== modeRef.current) { modeRef.current = m; setMode(m) }
+    startedRef.current = false
+    setStarted(false)
+    boot()
+  }, [boot])
+  const modeBest = mode === 'daily' ? dailyBest : hud.hi // M474 s2: the HUD + taunt follow the mode
+  const modeChips = (onPick: (m: 'endless' | 'daily') => void, tag: string) => (
+    <div data-mode-chips={tag} className="gx-label flex items-center gap-1.5 mt-0.5 text-[10px]">
+      {(['endless', 'daily'] as const).map((m) => (
+        <button
+          key={m}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); onPick(m) }}
+          className={`px-3 py-1.5 rounded-sm border transition-colors ${mode === m ? 'text-[#04040a] bg-[#37e6ff] border-[#37e6ff]' : 'text-[#37e6ff]/55 border-[#37e6ff]/25 hover:text-[#37e6ff]'}`}
+        >
+          {m === 'daily' ? `daily #${dailyNumber()}` : m}
+        </button>
+      ))}
+    </div>
+  )
   const onShare = async () => {
     if (await copyShare(dailyShare('Ward', hud.score))) {
       setShared(true)
@@ -262,6 +284,7 @@ export default function WardPage() {
   useEffect(() => {
     if (!over) return
     const h = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && performance.now() - overAt.current >= 350) { e.preventDefault(); toModes(); return } // M474 s2
       if (e.key !== 'Enter' && e.key !== ' ' && e.code !== 'Space') return
       const t = e.target as HTMLElement | null
       if (t && /^(BUTTON|INPUT|TEXTAREA|SELECT|A)$/.test(t.tagName)) return // a focused button / name field keeps its own keys
@@ -271,7 +294,7 @@ export default function WardPage() {
     }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
-  }, [over, restart])
+  }, [over, restart, toModes])
 
   const lowAmmo = hud.maxAmmo > 0 && hud.ammo <= 3
 
@@ -302,7 +325,7 @@ export default function WardPage() {
         </div>
         <div className="text-right">
           <div className="gx-label text-[9px] text-[#7fd8e6]/40">best</div>
-          <div className="gx-value text-[#7fd8e6]/70 text-lg leading-none">{hud.hi.toLocaleString()}</div>
+          <div data-hud-best className="gx-value text-[#7fd8e6]/70 text-lg leading-none">{modeBest.toLocaleString()}</div>
         </div>
       </div>
 
@@ -349,18 +372,7 @@ export default function WardPage() {
             <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 max-w-[300px]">
               the void is falling on the spires. tap the sky to bloom Ather and unmake it before it lands.
             </p>
-            <div className="gx-label flex items-center gap-1.5 mt-0.5 text-[10px]">
-              {(['endless', 'daily'] as const).map((m) => (
-                <button
-                  key={m}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => { e.stopPropagation(); pickMode(m) }}
-                  className={`px-3 py-1.5 rounded-sm border transition-colors ${mode === m ? 'text-[#04040a] bg-[#37e6ff] border-[#37e6ff]' : 'text-[#37e6ff]/55 border-[#37e6ff]/25 hover:text-[#37e6ff]'}`}
-                >
-                  {m === 'daily' ? `daily #${dailyNumber()}` : m}
-                </button>
-              ))}
-            </div>
+            {modeChips(pickMode, 'ready')}
             {mode === 'daily' && <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider -mt-1">same onslaught for everyone today</div>}
             <div className="flex flex-col items-center gap-0.5 text-[10px] font-mono tracking-wider">
               <span data-ready-best className="text-[#e8feff]/80">best {(mode === 'daily' ? dailyBest : hud.hi).toLocaleString()}</span>
@@ -380,7 +392,7 @@ export default function WardPage() {
             <div className="gx-title text-[#ff5d9e] text-xl tracking-[0.3em] uppercase" style={{ textShadow: '0 0 16px #ff5d9e' }}>The line breaks</div>
             <div className="gx-value font-mono text-[#e8feff] text-3xl leading-none" style={{ textShadow: '0 0 12px #37e6ff80' }}>{hud.score.toLocaleString()}</div>
             <p className="text-[11px] leading-relaxed text-[#9fd6e0]/85 italic max-w-[300px]">
-              {tauntFor(hud.wave, hud.score, hud.score >= hud.hi && hud.score > 0)}
+              {tauntFor(hud.wave, hud.score, hud.score >= modeBest && hud.score > 0)}
             </p>
             <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">
               {mode === 'daily'
@@ -414,6 +426,7 @@ export default function WardPage() {
               )}
             </div>
             {mode === 'daily' && <DailyLeaderboard gameId="ward" accent="#37e6ff" score={hud.score} className="mt-1.5" />}
+            {modeChips(toModes, 'over')}
            </div>
           </div>
         )}

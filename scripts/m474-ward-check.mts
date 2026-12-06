@@ -4,6 +4,9 @@
 //  #pause  Esc pauses (the field holds: score, spires, Ather), P resumes, window blur pauses
 //  #daily  a Daily run that scores > 0 submits (name jin-check-*): our id is on the board with the shown score
 //  #again  Enter on the over card defends again (a fresh live run that pauses too) (desk)
+//  s2 #hudbest  in daily mode the HUD 'best' is the daily best the over card shows (not the endless best) (desk)
+//  s2 #modes    the over card has the endless / daily chips: a chip goes back to the ready card in that mode
+//               (HUD best follows); Esc on the over card goes back to the ready card too (desk)
 // Also prints the audit readings (screen size, idle run length). Usage: npx tsx scripts/m474-ward-check.mts [outdir] [baseUrl]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -30,6 +33,12 @@ const field = (p: any) => p.evaluate(() => {
   return { score: sc ? +(sc.textContent || '').replace(/,/g, '') : -1, ammo: bar ? bar.style.width : '?', spires }
 })
 const isOver = (p: any) => p.evaluate(() => /the line breaks/i.test(document.body.innerText))
+const hudBest = (p: any) => p.evaluate(() => {
+  const el = document.querySelector('[data-hud-best]') ?? [...document.querySelectorAll('.gx-label')].find(e => e.textContent === 'best')?.nextElementSibling
+  return el ? +(el.textContent || '').replace(/,/g, '') : -1
+})
+const overBest = (p: any) => p.evaluate(() => { const m = document.body.innerText.match(/reached wave \d+ · best ([\d,]+)/); return m ? +m[1].replace(/,/g, '') : -1 })
+const waitOver = async (p: any, cap = 120000) => { const t0 = Date.now(); while (Date.now() - t0 < cap && !(await isOver(p))) await sleep(250); return isOver(p) }
 const isReady = (p: any) => p.evaluate(() => [...document.querySelectorAll('button')].some(b => /START/.test(b.textContent || '')))
 
 async function leg(tag: string, phone: boolean) {
@@ -112,6 +121,12 @@ async function leg(tag: string, phone: boolean) {
     check(!!mine && mine.score === shown && /^jin-check/.test(mine.name), `${tag} #daily: board has our run (${shown}) -> ${JSON.stringify(mine ?? null)}`)
   } else check(false, `${tag} #daily: run scored ${shown}, nothing to submit`)
 
+  // s2 #hudbest
+  if (!phone) {
+    const hb = await hudBest(p), ob = await overBest(p)
+    check(ob > 0 && hb === ob, `${tag} s2 #hudbest: daily HUD best ${hb} = the over card's daily best ${ob}`)
+  }
+
   // #again
   if (!phone) {
     await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())
@@ -122,6 +137,29 @@ async function leg(tag: string, phone: boolean) {
     // die again quickly is too slow (~35 s): blur-pause, then check Esc does not leak into a stale state
     await p.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(300)
     check(await has(p, '[data-pause]'), `${tag} #again: the new run pauses too`)
+
+    // s2 #modes: resume, let it fall, then the over card's 'endless' chip -> the ready card in endless
+    await p.keyboard.press('Escape'); await sleep(300)
+    check(await waitOver(p), `${tag} s2 #modes: the second run falls`)
+    await sleep(1500)
+    const chips = await p.evaluate(() => [...document.querySelectorAll('button')].filter(b => /^(endless|daily #\d+)$/.test((b.textContent || '').trim())).map(b => (b.textContent || '').trim()))
+    check(chips.length === 2, `${tag} s2 #modes: the over card shows the mode chips (${JSON.stringify(chips)})`)
+    await shot(`${tag}-g-over-modes`)
+    const dailyHud = await hudBest(p)
+    await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => (x.textContent || '').trim() === 'endless'); (b as HTMLButtonElement | undefined)?.click() }); await sleep(800)
+    const rb = await text(p, '[data-ready-best]')
+    const endHi = await p.evaluate(() => +(localStorage.getItem('ward.hiscore') ?? '0') || 0)
+    const hb2 = await hudBest(p)
+    check(await isReady(p) && !(await isOver(p)), `${tag} s2 #modes: 'endless' on the over card -> the ready card`)
+    check(rb === `best ${endHi.toLocaleString()}` && hb2 === endHi && hb2 !== dailyHud, `${tag} s2 #modes: endless picked: ready "${rb}", HUD best ${hb2} (daily was ${dailyHud}, endless hi ${endHi})`)
+    await shot(`${tag}-h-back-to-modes`)
+    // Esc on the over card: start this endless run, let it fall, Esc -> ready
+    await p.keyboard.press('Enter'); await sleep(600)
+    check(await waitOver(p), `${tag} s2 #modes: the endless run falls`)
+    await sleep(800)
+    await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())
+    await p.keyboard.press('Escape'); await sleep(600)
+    check(await isReady(p) && !(await isOver(p)), `${tag} s2 #modes: Esc on the over card -> the ready card`)
   }
   await ctx.close()
 }
