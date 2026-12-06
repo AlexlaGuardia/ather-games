@@ -672,14 +672,14 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   // traces its line off the path paint), into the draft only, one undo step. Returns the worst 1 m step along it before / after.
   const relevelAt = (x: number, z: number) => {
     const t = traceRoad(edits.current[GPAINT_KEY] as GroundPaint | undefined, x, z)
-    if (!t) { setStatus('Re-level: click on a painted road'); return null }
+    if (!t) { setStatus('Re-level: click a painted road'); return null }
     const S = resample(t.pts), step = () => { let m = 0; for (let i = 1; i < S.length; i++) m = Math.max(m, Math.abs(heightAt(S[i].x, S[i].z) - heightAt(S[i - 1].x, S[i - 1].z)) / Math.max(1e-6, S[i].s - S[i - 1].s)); return m }
     const before = step(), d = levelRoad(heightAt, brushTiles(), edits.current, t.pts, { width: t.width, maxGrade: opts.current.roadGrade })
     const nV = Object.values(d).reduce((a, m) => a + Object.keys(m).length, 0)
     if (!nV) { setStatus(`Re-level: that road (${Math.round(t.length)} m) is already smooth`); return { length: t.length, width: t.width, moved: 0, before, after: before, pts: t.pts } }
     hist.current.begin(edits.current, Object.keys(d)); const ch = mergeEdits(edits.current, d); hist.current.commit(); markDirty(ch)
     const after = step()
-    setStatus(`Re-levelled ${Math.round(t.length)} m of road (${t.width} m wide): ${nV} ground points moved (Ctrl+Z undoes it)`); setRev(r => r + 1)
+    setStatus(`Re-levelled ${Math.round(t.length)} m of road (${t.width} m wide), ${nV} ground points moved. Ctrl+Z undoes it.`); setRev(r => r + 1)
     return { length: t.length, width: t.width, moved: nV, before, after, pts: t.pts }
   }
   const endStroke = () => {
@@ -1121,8 +1121,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
               <div className="flex flex-wrap gap-1" data-testid="road-grades">{ROAD_GRADES.map(g => <button key={g} className={`${btn} ${roadGrade === g ? on : off}`} onClick={() => setRoadGrade(g)} data-testid={`road-g-${Math.round(g * 100)}`}>{Math.round(g * 100)}%</button>)}</div>
               {canPaint && <label className="flex items-center gap-2 text-[11px] text-white/55"><input type="checkbox" checked={roadPaint} onChange={e => setRoadPaint(e.target.checked)} data-testid="road-paint" /> Paint the path on it</label>}
               <label className="flex items-center gap-2 text-[11px] text-white/55"><input type="checkbox" checked={roadRelevel} onChange={e => setRoadRelevel(e.target.checked)} data-testid="road-relevel" /> Re-level a painted road (click it)</label>
-              {roadRelevel && <div className="text-[11px] text-white/45" data-testid="road-relevel-help">Click on a painted road: it is levelled again along its own line, up to {RELEVEL_REACH} m each way from the click, a smooth climb with no steps. Ctrl+Z undoes it. Draft only until you Publish.</div>}
-              <div className="text-[11px] text-white/45">Drag along where the road goes. When you let go the ground levels under it: flat across, climbing no steeper than the setting (where the hill itself is steeper the road takes the hill's climb, so both ends meet the ground), with soft banks either side. Ctrl+Z undoes a whole road. Draft only until you Publish.</div>
+              {roadRelevel && <div className="text-[11px] text-white/45" data-testid="road-relevel-help">Click a painted road. It is levelled again along its own line, up to {RELEVEL_REACH} m each way from the click, as one smooth climb. Ctrl+Z undoes it. Draft only until you Publish.</div>}
+              <div className="text-[11px] text-white/45">Drag along where the road goes. When you let go the ground levels under it: flat across, with soft banks either side, climbing no steeper than the setting. Where the hill is steeper, the road follows the hill so both ends meet the ground. Ctrl+Z undoes a whole road. Draft only until you Publish.</div>
             </>) : !canPlace ? <div className="text-[11px] text-white/45">No scenery on this map yet.</div>
             : <div className="text-[11px] text-white/45">Hotbar: 1-9 picks a slot, E opens the pieces (click one to fill the slot), right-click places, left picks up, wheel size, R turn, G snap. Ctrl+Z undoes. Slots stay on this device.</div>}
           </div>}
