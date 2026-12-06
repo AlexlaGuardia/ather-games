@@ -24,7 +24,11 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { applySettlementEdits, cleanSettlementEdits } from '../src/app/shimmer/open/ather/settlement-edits.ts'
 import { settlementLots, homesCount } from '../src/app/shimmer/open/ather/settlement-lots.ts'
 import { tentsOf, fairDoor, tentLabel, type Network, type Tent, type Path } from '../src/app/shimmer/open/ather/network.ts'
-import { groundOf, tentSiteOk, SPUR_MIN, type TileData } from '../src/app/shimmer/open/ather/settlement-routes.ts'
+import { groundOf, tentSiteOk, SPUR_MIN, ROUTE_G, ROUTE_PAD_WIDE, routeOn, nearestPoint, type TileData } from '../src/app/shimmer/open/ather/settlement-routes.ts'
+// M446 sweep2: a spur's longest step, DERIVED from the game's route (settlement-routes routeOn): its first point is the settlement
+// itself (anywhere in its ROUTE_G cell) and the next a neighbour cell's centre, up to 1.5 cells off on each axis. The old 30 m was
+// fitted on v1 (edesk 1206-040126: a v2 spur's first step 30.4 m, every other point on the lattice).
+const SPUR_STEP_MAX = 1.5 * ROUTE_G * Math.SQRT2
 import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 // M446 s2: the World Builder's live-Wilds map is 'ather2' (M396 s2); ?map=wilds is the OLD v1 map. s1 pointed the data at v2 but
 // left the editor on v1, so the bake and the page disagreed: the editor, its store and its edit layer are the v2 map's now.
@@ -199,7 +203,19 @@ try {
   ok(!!(await o.$(`[data-tent-of="${MOVE}"]`)), 's2: the editor draws the pitched Dash tent beside it')
   await o.screenshot({ path: `${out}/a-editor-counter.png` }).catch(() => {})
   // a REAL click on empty ground = ADD
-  const addAt = { x: org.x + (org.x > to.x ? 260 : -260), z: org.z + (org.z > to.z ? 200 : -200) }
+  // M446 sweep2: the spot must be one the game CAN route a spur from (edesk 1206-040126: the fixed v2 offset (-1260, 1200) had no way
+  // over the ground: the game leaves such a settlement off the network and the World Builder warns, M237 s5 islandIds); pick the first
+  // offset the game's own routeOn joins to the bake's nearest path point
+  let addAt = { x: org.x + (org.x > to.x ? 260 : -260), z: org.z + (org.z > to.z ? 200 : -200) }
+  for (const [kx, kz, sc] of [[1, 1, 1], [1, 1, 0.7], [1, -1, 1], [-1, 1, 1], [1, -1, 0.7], [-1, 1, 0.7], [1, 1, 0.5], [1, -1, 0.5], [-1, 1, 0.5]]) {
+    const c = { x: Math.round(org.x + (org.x > to.x ? 260 : -260) * kx * sc), z: Math.round(org.z + (org.z > to.z ? 200 : -200) * kz * sc) }
+    if (Math.hypot(c.x - to.x, c.z - to.z) < 150) continue
+    const t = nearestPoint(bake.paths, c.x, c.z); if (!t) continue
+    const q = t.p.pts[t.k], g = await tilesNear((c.x + q[0]) / 2, (c.z + q[1]) / 2)
+    const r = t.d < SPUR_MIN || !!(routeOn(g.ground, c, { x: q[0], z: q[1] }) ?? routeOn(g.ground, c, { x: q[0], z: q[1] }, ROUTE_PAD_WIDE))
+    console.log(`   add spot (${c.x}, ${c.z}): ${r ? 'the game routes a spur' : 'no way over the ground (an island), next'}`)
+    if (r) { addAt = c; break }
+  }
   const c = px(addAt.x, addAt.z); await o.mouse.click(c.x, c.y); await sleep(700)
   const selId = await o.evaluate(() => (window as W).__terrain.selSettle()) as string
   let ad = (await o.evaluate(() => (window as W).__terrain.settlements()) as any[]).find(s => s.id === selId)
@@ -251,7 +267,7 @@ try {
       const sp = P.find(p => p.a === id && String(p.b).startsWith('~')), i = sp ? P.indexOf(sp) : -1
       const near = Math.min(...P.filter((_, j) => f(j) === comp).flatMap(p => p.pts.map(q => Math.hypot(q[0] - S.x, q[1] - S.z))))
       let gap = 0; for (let j = 1; j < (sp?.pts.length ?? 0); j++) gap = Math.max(gap, Math.hypot(sp!.pts[j][0] - sp!.pts[j - 1][0], sp!.pts[j][1] - sp!.pts[j - 1][1]))
-      ok((!!sp && f(i) === comp && Math.hypot(sp.pts[0][0] - S.x, sp.pts[0][1] - S.z) < 0.5 && gap <= 30) || (!sp && near < SPUR_MIN), `s3 ${tag}: ${S.name} joined to Greg's stone by a path (${sp ? `spur ${sp.pts.length} pts, worst step ${gap.toFixed(1)} m, meets ${sp.b}` : `none, ${near.toFixed(0)} m from one`})`)
+      ok((!!sp && f(i) === comp && Math.hypot(sp.pts[0][0] - S.x, sp.pts[0][1] - S.z) < 0.5 && gap <= SPUR_STEP_MAX) || (!sp && near < SPUR_MIN), `s3 ${tag}: ${S.name} joined to Greg's stone by a path (${sp ? `spur ${sp.pts.length} pts, worst step ${gap.toFixed(1)} m, meets ${sp.b}` : `none, ${near.toFixed(0)} m from one`})`)
       const L = k.lie[id]
       ok(!!L && L.pads === 5 && L.padDelta < 0.25, `s3 ${tag}: ${S.name}'s lots stand level on ${L?.pads} pads (live ground off a pad by at most ${L?.padDelta.toFixed(3)} m)`)
       ok(!sp || (!!L && (L.spur >= 3 || sp.pts.length <= 4) && L.spurDelta < 0.6), `s3 ${tag}: the ground meets ${S.name}'s path past its pads (${L?.spur} loaded points, worst ${L?.spurDelta.toFixed(2)} m)`)
