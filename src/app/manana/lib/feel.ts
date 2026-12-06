@@ -100,13 +100,15 @@ export function addMove(s: RunStats, steps: { spawned: unknown[]; puffs: number 
 export const fromBest = (score: number, best: number): number | null => (best > 0 && score < best ? best - score : null)
 
 // ── desktop keys (M416 s5 #8) ────────────────────────────────────────────────
-export type KeyAct = 'pause' | 'restart' | 'mute' | null
+export type KeyAct = 'pause' | 'restart' | 'mute' | 'again' | null
 /** Map a keydown to a board action. Over: no pause. Modifier chords (Ctrl+R reload) are never ours.
  *  M416 s8: Space no longer fires the Surge (it fires itself when the meter's heat is full). */
 export function keyAction(e: { code: string; key: string; repeat?: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean },
   st: { paused: boolean; over: boolean }): KeyAct {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return null
   if (e.key === 'Escape') return st.over ? null : 'pause'
+  // M471 s2: on the Out of Moves card, Enter / Space = its primary button (Retry level / Play again)
+  if (st.over && (e.key === 'Enter' || e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter')) return 'again'
   if (e.code === 'KeyR') return 'restart'
   if (e.code === 'KeyM') return 'mute'
   return null

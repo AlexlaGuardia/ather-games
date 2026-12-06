@@ -91,6 +91,10 @@ export default function VoranyxPage() {
   const [len, setLen] = useState(0) // live length
   const [peak, setPeak] = useState(0) // the score: the peak length this run (M427 s4)
   const [afk, setAfk] = useState(false)
+  // M471 s2: Esc / P (or the window losing focus, unless AFK is on) pauses a live run
+  const [paused, setPaused] = useState(false)
+  const pausedRef = useRef(false); pausedRef.current = paused
+  const overAtRef = useRef(0) // when the Scattered card showed (a held key must not skip it)
   const [best, setBest] = useState(0)
   const [boostPct, setBoostPct] = useState(100)
   const [muted, setMuted] = useState(false)
@@ -116,6 +120,7 @@ export default function VoranyxPage() {
     probedRef.current = false
     afkRef.current = null
     setAfk(false)
+    setPaused(false); pausedRef.current = false
     const p = player(w)!
     camRef.current = { x: p.x, y: p.y }
     overRef.current = false
@@ -166,7 +171,7 @@ export default function VoranyxPage() {
       const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0
       last = ts
 
-      if (startedRef.current && !overRef.current) {
+      if (startedRef.current && !overRef.current && !pausedRef.current) {
         // keyboard steer is sampled per frame (a held key keeps pulling the heading around, like the
         // stick held at its rim); the cursor and the stick steer on their own events. Last input wins.
         const kh = keysHeading(keysRef.current)
@@ -194,7 +199,7 @@ export default function VoranyxPage() {
           } catch { /* storage unavailable */ }
           setLen(length(w)); setPeak(score(w))
           const dead = w
-          window.setTimeout(() => { if (worldRef.current === dead) setOver(true) }, OVER_DELAY_MS)
+          window.setTimeout(() => { if (worldRef.current === dead) { overAtRef.current = performance.now(); setOver(true) } }, OVER_DELAY_MS)
         }
         const p = player(w)
         if (p && p.surging) sfx.play('boost')
@@ -298,23 +303,24 @@ export default function VoranyxPage() {
   const toggleAfk = useCallback(() => {
     const w = worldRef.current, p = w && player(w)
     if (afkRef.current) { endAfk(); return }
-    if (!startedRef.current || overRef.current || !w || !p || !p.alive) return
+    if (!startedRef.current || overRef.current || pausedRef.current || !w || !p || !p.alive) return
     setBoost(w, false)
     afkRef.current = { t0: w.t, base: p.angle }
     setAfk(true)
   }, [endAfk])
 
   const deckStick = useCallback((x: number, y: number) => {
-    if (!startedRef.current || overRef.current) return
+    if (!startedRef.current || overRef.current || pausedRef.current) return
     if (Math.hypot(x, y) > 0.2 && worldRef.current) { endAfk(); steer(worldRef.current, Math.atan2(y, x)) }
   }, [endAfk])
 
   // dedicated boost (touch thumb + Space) — acts only once launched
-  const boostOn = useCallback(() => { if (!startedRef.current || overRef.current) return; endAfk(); if (worldRef.current) setBoost(worldRef.current, true) }, [endAfk])
+  const boostOn = useCallback(() => { if (!startedRef.current || overRef.current || pausedRef.current) return; endAfk(); if (worldRef.current) setBoost(worldRef.current, true) }, [endAfk])
   const boostOff = useCallback(() => { if (worldRef.current) setBoost(worldRef.current, false) }, [])
   const zoomBy = useCallback((deltaY: number) => { const z = zoomRef.current; z.target = zoomTarget(z.target, deltaY) }, [])
   useEffect(() => {
     const kd = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') return // the pause keys (their own listener); they never end AFK
       if (e.code === 'Space') { e.preventDefault(); boostOn(); return }
       const k = e.key.toLowerCase()
       if (k === 'f') { if (!e.repeat) toggleAfk(); return }
@@ -342,7 +348,7 @@ export default function VoranyxPage() {
   // eases, so the head is near centre, not at it). Mouse only — a phone steers from the deck stick, and
   // a thumb on the screen must not fight it. Holding the button boosts, like Space.
   const onCanvasMove = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.pointerType !== 'mouse' || !startedRef.current || overRef.current) return
+    if (e.pointerType !== 'mouse' || !startedRef.current || overRef.current || pausedRef.current) return
     const w = worldRef.current, p = w && player(w)
     if (!w || !p) return
     if (Math.abs(e.movementX) + Math.abs(e.movementY) > 0) endAfk()
@@ -361,6 +367,50 @@ export default function VoranyxPage() {
   const onCanvasUp = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => { if (e.pointerType === 'mouse') boostOff() }, [boostOff])
 
   const restart = useCallback(() => { sfx.ensure(); boot() }, [boot])
+
+  // M471 s2 pause: Esc / P toggles a live run; the window losing focus (blur / hidden tab) pauses it,
+  // EXCEPT while AFK is on (AFK is the walk-away mode: it keeps looping when you leave the window).
+  // Esc / P pause AFK too (the sim holds, so the AFK clock holds) and resume it where it was.
+  const live = started && !over
+  useEffect(() => {
+    if (!live) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' && e.key !== 'p' && e.key !== 'P') return
+      if (e.repeat) return
+      e.preventDefault()
+      setPaused((v) => !v)
+    }
+    const hold = () => { if (!afkRef.current) setPaused(true) }
+    const onVis = () => { if (document.visibilityState === 'hidden') hold() }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('blur', hold)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('blur', hold)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [live])
+  // pausing lets go of boost + held keys, so the worm does not resume mid-surge
+  useEffect(() => {
+    if (!paused) return
+    keysRef.current.clear()
+    if (worldRef.current) setBoost(worldRef.current, false)
+  }, [paused])
+  // M471 s2: the Scattered card takes Enter / Space = dive again (not a held key, not while a button has focus)
+  useEffect(() => {
+    if (!over) return
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ' && e.code !== 'Space') return
+      if (e.repeat || performance.now() - overAtRef.current < 350) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return
+      e.preventDefault()
+      restart()
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [over, restart])
   const toggleMute = () => { sfx.ensure(); const m = !sfx.isMuted(); sfx.setMuted(m); setMuted(m) }
 
   const lowBoost = boostPct <= 18
@@ -443,6 +493,16 @@ export default function VoranyxPage() {
           </div>
         )}
 
+        {live && paused && (
+          <div data-pause className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-md bg-[#04040a]/72 text-center">
+            <div className="gx-title text-lg tracking-[0.3em] uppercase text-[#37e6ff]" style={{ textShadow: '0 0 14px #37e6ff' }}>paused</div>
+            <button data-pause-resume autoFocus onClick={() => setPaused(false)} className="gx-label text-[11px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-5 py-2 rounded-[2px]" style={{ boxShadow: '0 0 18px #37e6ff80' }}>
+              resume
+            </button>
+            <span className="text-[9px] font-mono tracking-[0.18em] uppercase text-[#37e6ff]/50">Esc · P</span>
+          </div>
+        )}
+
         {over && (
           <div className="absolute inset-0 overflow-y-auto bg-[#04040a]/75 rounded-md">
            <div className="min-h-full flex flex-col items-center justify-center gap-2.5 text-center px-6 py-4">
@@ -480,7 +540,7 @@ export default function VoranyxPage() {
         onPress={boostOn}
         onRelease={boostOff}
         hint="drag the stick to steer · hold boost to surge"
-        keyLegend={[{ keys: 'W A S D / mouse', label: 'steer' }, { keys: 'Space / click', label: 'boost' }, { keys: 'F', label: 'afk 5 min' }, { keys: 'wheel / + -', label: 'zoom' }]}
+        keyLegend={[{ keys: 'W A S D / mouse', label: 'steer' }, { keys: 'Space / click', label: 'boost' }, { keys: 'F', label: 'afk 5 min' }, { keys: 'Esc / P', label: 'pause' }, { keys: 'wheel / + -', label: 'zoom' }]}
       />
 
 

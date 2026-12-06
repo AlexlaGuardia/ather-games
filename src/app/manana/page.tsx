@@ -399,7 +399,7 @@ export default function MananaPage() {
   }
 
   const endGame = () => {
-    setOver(true); setPaused(false)
+    setOver(true); setPaused(false); overAtRef.current = performance.now()
     sfx.play('over')
     vo.play('over')
     if (modeRef.current === 'daily') {
@@ -778,7 +778,14 @@ export default function MananaPage() {
     if (act === 'pause') { if (!winFlash) { setSelected(null); dragRef.current = null; setPaused((v) => !v) } }
     else if (act === 'restart') { if (!winFlash) restartRun() }
     else if (act === 'mute') toggleMuteRef.current()
+    else if (act === 'again') {
+      // M471 s2: same as the card's primary button; not in the first 350 ms (a held key), not while a button has focus
+      if (t && t.tagName === 'BUTTON') return
+      if (performance.now() - overAtRef.current < 350) return
+      e.preventDefault(); restartRun()
+    }
   }
+  const overAtRef = useRef(0)
   const toggleMuteRef = useRef<() => void>(() => {})
   const restartRun = () => { sfx.ensure(); sfx.play('shuffle'); if (modeRef.current === 'quests') startLevel(levelRef.current); else newGame() }
   useEffect(() => {
