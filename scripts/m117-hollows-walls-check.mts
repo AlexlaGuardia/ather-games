@@ -81,7 +81,15 @@ try {
   const hp0 = await p.evaluate(() => (window as any).__fight.hp()) as number, w0 = await p.evaluate(() => (window as any).__ather.combat().wallHits ?? 0) as number
   await p.evaluate((x, z, y) => { const C = (window as any).__ather.combat()
     C.hollows.push({ id: C.nextId++, kind: 'floater', x, y: y + 2.2, z, yaw: 0, hp: 20, maxHp: 20, state: 'charge', t: 0.05, wx: x, wz: z, lx: 0, lz: 0, hitFlash: 0, hitThisLunge: false }) }, hx, hz, gy)
-  const hitWall = await poll(async () => (await p.evaluate(() => (window as any).__ather.combat().wallHits ?? 0) as number) > w0, 15000)
+  // M446 s2: 15 s of GAME time, not wall time (the EliteDesk runs the sim ~1/16 speed: the 12-05 run had 3 spits still in flight at 15 s wall)
+  const sc0 = await p.evaluate(() => (window as any).__ather.combat().clock ?? 0) as number
+  let hitWall = false
+  for (const t = Date.now(); Date.now() - t < 300000;) {
+    const r = await p.evaluate(() => { const C = (window as any).__ather.combat(); return { w: C.wallHits ?? 0, clock: C.clock ?? 0 } }) as { w: number; clock: number }
+    if (r.w > w0) { hitWall = true; break }
+    if (r.clock - sc0 >= 15) break
+    await sleep(300)
+  }
   const hp1 = await p.evaluate(() => (window as any).__fight.hp()) as number
   const spitAt = await p.evaluate(() => (window as any).__ather.combat().spits.length) as number
   ok(hitWall, `2. the floater's spit hit the WALL (wallHits ${w0} -> ${await p.evaluate(() => (window as any).__ather.combat().wallHits ?? 0)})`)
