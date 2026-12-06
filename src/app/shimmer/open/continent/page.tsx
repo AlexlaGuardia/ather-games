@@ -1934,7 +1934,9 @@ function ContinentRideGame() {
   const skinOk = useRef(false); skinOk.current = !!hud.foot && !bagOpen && !vesselShop && !deed && !optionsOpen && !showMap && !garage && !ferrying
   useSkinCharge({ mana: manaRef, skin: skinRef, active: () => skinOk.current, vitals: vitalsRef })
   useOptionsKeys(showMap || garage || !!board || bagOpen || vesselShop || !!deed)
-  useMenuLock(showMap || garage || !!board || bagOpen || vesselShop || !!deed || optionsOpen, getCanvas)
+  // M448 s4: a TALK frees the mouse too (its answers are buttons): with the pointer locked a click on an answer went to the canvas,
+  // so a runesmith's / Idony's / the Co.'s answer could only be picked by key
+  useMenuLock(showMap || garage || !!board || bagOpen || vesselShop || !!deed || optionsOpen || !!talk, getCanvas)
   useMorelHints({ stage: errStage, zone: 'continent', pos: () => ({ x: focus.current.x, z: focus.current.z }),
     busy: () => showMap || garage || !!board || bagOpen || vesselShop || !!deed || optionsOpen || !!talk })
   // ★ THE STANCE on the continent (shared/stance.ts, Alex 11-15, the same rules as the Ather): on foot you are STOWED

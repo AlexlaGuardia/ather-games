@@ -112,7 +112,7 @@ try {
       opened = await poll(async () => !!(await p.$(s.panel)), 3000)
     }
     ok(opened, `${s.what}: E opens its panel (${s.panel})`)
-    if (!opened) console.log(`  diag ${s.key}: flashed [${await p.evaluate(() => ((window as any).__flash as string[]).slice(-6).join(' '))}] cam->door ${await p.evaluate(`(() => { const c = window.__drive.camAt(); return Math.hypot(c.x - ${d.at.x}, c.z - ${d.at.z}).toFixed(2) + ' m, dy ' + (c.y - ${d.at.y}).toFixed(2) })()`)} opts [${await p.$$eval('[data-talk-option]', bs => bs.map(b => (b.textContent ?? '').trim()).join(' | ')).catch(() => '')}]`)
+    if (!opened) console.log(`  diag ${s.key}: flashed [${await p.evaluate(() => ((window as any).__flash as string[]).slice(-6).join(' '))}] cam->door ${await p.evaluate(`(() => { const c = window.__drive.camAt(); return Math.hypot(c.x - ${d.at.x}, c.z - ${d.at.z}).toFixed(2) + ' m, dy ' + (c.y - ${d.at.y}).toFixed(2) })()`)} pointer ${await p.evaluate(() => document.pointerLockElement ? 'LOCKED' : 'free')} opts [${await p.$$eval('[data-talk-option]', bs => bs.map(b => (b.textContent ?? '').trim()).join(' | ')).catch(() => '')}]`)
     await p.evaluate(() => { (window as any).__flash = [] })
     if (first) { await sleep(800); await p.screenshot({ path: `${out}/${String(n).padStart(3, '0')}b-${s.key.replace(/[:]/g, '-')}-panel.jpg`, quality: 80 }) }
     if (n % 10 === 0) console.log(`  .. ${n}/${STOPS.length} at ${Math.round((Date.now() - t0) / 1000)} s`)
