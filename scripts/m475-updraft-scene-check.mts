@@ -4,6 +4,8 @@
 //           (text hidden, the box behind it sampled, the tagline's /80 alpha blended in)
 //   play  - Enter starts a run, the scene is gone ([data-ud-sky] absent) and the play field's top third reads
 //           the same as before the change (|d| <= PLAY_TOL against --play-base, or <= PLAY_CEIL with no base)
+//           (read at 0.7 s, by when a headless idle rider is down: the end card over the field), and at 0.18 s
+//           the live field's top third is the canvas field only (<= LIVE_CEIL)
 //   npx tsx scripts/m475-updraft-scene-check.mts [--url https://ather.games] [--out docs/looks/m475-2026-12-06]
 //     [--tag after] [--save-play f.json | --play-base f.json]
 import puppeteer from 'puppeteer-core'
@@ -16,6 +18,9 @@ const savePlay = flag('--save-play', ''), playBaseFile = flag('--play-base', '')
 mkdirSync(out, { recursive: true })
 // Targets set before tuning (same as M472's Atherdash sky): black reads ~3-6 luma; "something there" is ~14+.
 const SKY_FLOOR = 14, PLAY_CEIL = 10, PLAY_TOL = 3, MIN_CONTRAST = 4.5
+// the live field (zone banner + score + a gate over the canvas sky) read 11.3 / 11.5 on prod at 0.18 s; the title scene
+// reads ~47 in the same box. LIVE_CEIL sits between them: a scene left over the live field fails, the field passes.
+const LIVE_CEIL = 20
 const TITLE = '#37e6ff', TAG_FG = '#9fd6e0', TAG_ALPHA = 0.8
 // the page's real desktop CSS (its hover/fine-pointer media block, copied out: headless has no fine pointer), as m462 does
 const DESKTOP_CSS = `document.addEventListener('DOMContentLoaded', () => { for (const s of document.querySelectorAll('style')) { const t = s.textContent || ''; const i = t.indexOf('@media (hover: hover) and (pointer: fine)'); if (i < 0) continue; const a = t.indexOf('{', i); let d = 0, j = a; for (; j < t.length; j++) { if (t[j] === '{') d++; else if (t[j] === '}') { d--; if (d === 0) break } } const st = document.createElement('style'); st.setAttribute('data-m473-desktop', ''); st.textContent = t.slice(a + 1, j); document.head.appendChild(st); break } })`
@@ -79,7 +84,15 @@ for (const [w, h] of [[1280, 800], [390, 844]] as const) {
   }
 
   await p.keyboard.press('Enter')
-  await sleep(700)
+  // live flight first (headless, an idle rider is down in ~0.5 s): the canvas sky alone, no scene, no end card
+  await sleep(180)
+  const live = await p.evaluate(`!document.querySelector('[data-ud-sky]') && !/down he goes/i.test(document.body.innerText)`) as boolean
+  const liveShot = `${tmpdir()}/m475-live-${w}-${tag}.png`
+  await p.screenshot({ path: liveShot })
+  if (w === 1280) await p.screenshot({ path: `${out}/updraft-${w}-live-${tag}.png` })
+  const liveL = luma(await meanRGB(liveShot, top))
+  ok(live && liveL <= LIVE_CEIL, `${w} updraft live flight: scene gone, top-third luma ${liveL.toFixed(1)} <= ${LIVE_CEIL} (live ${live})`)
+  await sleep(520)
   const playing = await p.evaluate(`!!document.querySelector('.gx-value') && !document.querySelector('[data-ud-sky]')`) as boolean
   ok(playing, `${w} updraft play: run started and the title scene is gone`)
   const playShot = `${tmpdir()}/m475-play-${w}-${tag}.png`
