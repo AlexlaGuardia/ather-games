@@ -17,6 +17,5 @@ export function carrySpine(href: string, search: string): string {
 export const SPINE_FLAG_KEY = 'open.spine.flag'
 export function rememberSpineFlag(search: string, store: Pick<Storage, 'setItem' | 'removeItem'>): void {
   const q = new URLSearchParams(search).get('spine')
-  if (q === '1') store.setItem(SPINE_FLAG_KEY, '1')
-  else if (q === '0') store.removeItem(SPINE_FLAG_KEY)
+  if (q === '1' || q === '0') store.setItem(SPINE_FLAG_KEY, q)   // M457: '0' is KEPT (an explicit off); no key = auto (every newborn is on the spine)
 }

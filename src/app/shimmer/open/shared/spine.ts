@@ -276,6 +276,27 @@ export function isSpineNewborn(tut: { live: boolean; folded: boolean; greg: { we
   return tut.live && !tut.folded && !tut.greg.welcome && tut.heard.length === 0
 }
 
+// ── BETA M457 (Alex 12-05): THE SPINE IS THE GAME'S OPENING FOR EVERY NEWBORN ───────────────────────────────────────────
+// It used to need the device flag (?spine=1), so a plain first visit (incognito, no flag) got the old Glade tutorial in
+// Greg's garden. Now the device flag is only an override: '1' = on, '0' = off (the owner's way back to the old tutorial),
+// no flag = AUTO: on for a keeper who has a spine (a newborn is given one at birth), off for everyone else, so a returning
+// keeper on the old flow plays exactly what they played before.
+export type SpineFlag = '1' | '0' | null
+/** is the spine on for this keeper? `sandbox` = the owner's spine sandbox (always on); `hasSpine` = a spine is saved for them */
+export function spineOnFor(flag: SpineFlag, sandbox: boolean, hasSpine: boolean): boolean {
+  if (sandbox || flag === '1') return true
+  if (flag === '0') return false
+  return hasSpine
+}
+/** where the Ather page sends a keeper once they are born: 'station' = the Station course on Nyx (spine act 1, the M432
+ *  opening), 'stay' = this page (their save decides). A newborn is on the spine unless the device flag says '0'. */
+export function newbornRoute(o: { flag: SpineFlag; sandbox: boolean; spine: Pick<Spine, 'act'> | null; newborn: boolean; spinejump: boolean }): 'station' | 'stay' {
+  if (o.spinejump) return 'stay'   // the owner's ?spinejump runs first (it reloads)
+  if (!o.sandbox && o.flag === '0') return 'stay'
+  if (o.spine) return spineOnFor(o.flag, o.sandbox, true) && o.spine.act === 1 ? 'station' : 'stay'
+  return o.newborn ? 'station' : 'stay'
+}
+
 // ── scene boxes: the keeper's chosen name (Alex, athernyx 96224c1) ──────────────────────────────────────────────────────
 /** a signed scene box with 'the Player' put as the keeper's CHOSEN NAME ('Veyra takes Ash in'); no name set yet = the script's
  *  own words. Every scene box of lark 12-03i/k/l goes through this (act 1 T1, act 2's, and the later acts). */

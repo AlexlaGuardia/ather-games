@@ -264,7 +264,7 @@ import { PadBridge, usePadKind, usePadGlyph, padPrompt } from '../shared/pad-bri
 import { BoopLayer } from './boop-layer'   // M232
 import { useMenuLock } from '../shared/menu-lock'
 import { BirthGate, useBirthGateUp, BORN_EVENT } from '../birth-gate'
-import { spineEntry, spineFlagOn, getSpine, putSpine, useSpine, setSpineSpot, spineSpot, useSpineGuide, spineJump, spineKeeperName } from '../shared/spine-store'
+import { spineRoute, spineFlagOn, getSpine, putSpine, useSpine, setSpineSpot, spineSpot, useSpineGuide, spineJump, spineKeeperName } from '../shared/spine-store'
 import { inAtc, openAtcMap, WEND_FRONT, wendT7Start, wendT7Node, hallHello, finishAtc, atcLanding, wendSale } from './spine-atc'   // BETA M402 s7: act 7, Lingston
 import { onSale } from './exchange-sale'   // BETA M402 s7b
 import { MAP_LINGSTON, ATC_QUEST } from '../shared/spine-atc-lines'   // BETA M402 s7   // BETA M402 s1 (+ s6: act 6's fold, the garden pieces, ?spinejump)
@@ -609,9 +609,10 @@ function AtherSliceGame() {
   // the birth gate (Jin 1's birth-gate.tsx): a keeper with no birth rune is born on first entry; Play lands here, so the
   // ritual must be here too. Its screen drives on arrows/Enter/Space, so the walker freezes under it.
   const birthUp = useBirthGateUp()
-  // BETA M402 s1: THE SPINE (?spine=1 only): a newborn on it starts at Veyra's Travelers Station (act 1), not in the Glade
+  // BETA M402 s1: THE SPINE (M457: every newborn, ?spine=0 = off): a newborn on it starts at Veyra's Travelers Station (act 1), not in the Glade
   useEffect(() => { spineJump() }, [])   // BETA M402 s6: ?spinejump=N (owner only, checks)
-  useEffect(() => { if (birthUp) return; const sp = spineEntry(); if (sp && sp.act === 1 && !new URLSearchParams(window.location.search).has('spinejump')) window.location.replace('/shimmer/open/continent?at=rune-hold') }, [birthUp])   // BETA M402 s7: the owner's ?spinejump runs first (it reloads)
+  // BETA M457: no flag needed any more: every newborn goes to the Station course (spine.ts › newbornRoute); a returning keeper's save decides
+  useEffect(() => { if (birthUp) return; if (spineRoute() === 'station') window.location.replace('/shimmer/open/continent?at=rune-hold') }, [birthUp])   // BETA M402 s7: the owner's ?spinejump runs first (it reloads)
   // BUILD MODE (build-mode.tsx, Alex 11-18): the planning table's flying planner. The keeper freezes where they stand,
   // the mouse is freed (you click the ground), and the lens flies from the walker's tick below
   const building = useBuildMode()

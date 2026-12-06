@@ -1,11 +1,12 @@
 'use client'
 // THE TUTORIAL SPINE's store + flag + quest marker (BETA M402 s1). Rules: spine.ts (pure, tested). Saved per keeper
 // (SPINE_KEY in KEEPER_KEY_SPECS), so it rides keeper swaps and the cloud like the chain.
-//   ★ THE FLAG   spineFlagOn()   ?spine=1 turns it on for this browser, ?spine=0 off (the owner's toggle: a device key, never
-//                                 progress). OFF = nothing here is read or written and every page runs today's tutorial.
-//   the entry    spineEntry()    flag on: the keeper's spine, or a NEWBORN (spine.ts › isSpineNewborn) gets act 1 + the map's
-//                                 strict order (tutorial save `mapOpen: {}`, M403 map-unlock.ts). A keeper already on the old
-//                                 flow gets null and stays on it.
+//   ★ THE FLAG   spineFlagOn()   M457: ON for a keeper who has a spine (no device flag = auto, spine.ts › spineOnFor). ?spine=1
+//                                 forces it on for this browser, ?spine=0 forces it OFF (a device key, never progress). OFF =
+//                                 nothing here is read or written and every page runs the old Glade tutorial.
+//   the entry    spineEntry()    the keeper's spine, or a NEWBORN (spine.ts › isSpineNewborn) gets act 1 + the map's strict
+//                                 order (tutorial save `mapOpen: {}`, M403 map-unlock.ts), flag or no flag (M457). A keeper
+//                                 already on the old flow gets null and stays on it. spineRoute() = the Ather page's call.
 //   the moves    putSpine(rule(getSpine()!))  with spine.ts's rules (advance / finishRun / runAgain / heardIntro)
 //   ★ THE MARKER setSpineSpot(target, spot)  each page (and each act slice) says where a target stands in its zone;
 //                useSpineGuide(zone)           draws the '!' + trail (QuestGuide, via the tutorial director's tut-guide.ts)
@@ -14,7 +15,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { keeperKey, gardenKey } from '@/lib/keeper-local'
 import { SPINE_FLAG_KEY } from '@/app/_components/spine-carry'
-import { SPINE_KEY, PIECES, freshSpine, isSpineNewborn, parseSpine, spineAt, spineTarget, type Act, type Spine, type SpineTarget } from './spine'
+import { SPINE_KEY, PIECES, freshSpine, isSpineNewborn, newbornRoute, parseSpine, spineOnFor, type SpineFlag, spineAt, spineTarget, type Act, type Spine, type SpineTarget } from './spine'
 import { seedTutAt } from '../ather/tutorial-script'
 import { parseTut, saveTut, freshTut, TUT_KEY } from '../ather/glade-tutorial'
 import { setTutGuide, tutGuide, TUT_OFF } from './tut-guide'
@@ -24,25 +25,37 @@ import { spineSandboxOn } from '@/lib/save-slot'
 
 const FLAG = SPINE_FLAG_KEY   // 'open.spine.flag', shared with the root's rememberSpineFlag; device key (keeper-local.test DEVICE_KEYS): the dev/owner toggle, not progress
 
-let flag: boolean | null = null
-/** ?spine=1 / ?spine=0 sets it for this browser; read once per page */
-export function spineFlagOn(): boolean {
-  if (typeof window === 'undefined') return false
-  if (flag !== null) return flag
-  if (spineSandboxOn()) return (flag = true)   // BETA M424: the owner's spine sandbox IS the spine (and leaves the device flag alone)
+let flag: SpineFlag | undefined   // the device flag, read once per page
+/** the device flag: ?spine=1 / ?spine=0 sets it for this browser ('0' is kept: an explicit OFF, M457); none = null (auto) */
+function deviceFlag(): SpineFlag {
+  if (flag !== undefined) return flag
   try {
     const q = new URLSearchParams(window.location.search).get('spine')
-    if (q === '1') localStorage.setItem(FLAG, '1')
-    else if (q === '0') localStorage.removeItem(FLAG)
-    flag = localStorage.getItem(FLAG) === '1'
-  } catch { flag = false }
+    if (q === '1' || q === '0') localStorage.setItem(FLAG, q)
+    const v = localStorage.getItem(FLAG)
+    flag = v === '1' || v === '0' ? v : null
+  } catch { flag = null }
   return flag
+}
+/** the spine is on for this keeper (M457: spine.ts › spineOnFor). No device flag = on when the keeper has a spine. */
+export function spineFlagOn(): boolean {
+  if (typeof window === 'undefined') return false
+  return spineOnFor(deviceFlag(), spineSandboxOn(), hasSpine())   // BETA M424: the owner's spine sandbox IS the spine (and leaves the device flag alone)
 }
 
 let cur: Spine | null | undefined   // undefined = not read yet; null = this keeper is not on the spine
 const subs = new Set<() => void>()
 function read(): Spine | null {
   try { return parseSpine(JSON.parse(localStorage.getItem(keeperKey(SPINE_KEY)) ?? 'null')) } catch { return null }
+}
+function hasSpine(): boolean {
+  if (cur === undefined) cur = read()
+  return cur !== null
+}
+function store(s: Spine) {
+  cur = s
+  try { localStorage.setItem(keeperKey(SPINE_KEY), JSON.stringify(s)) } catch { /* private window */ }
+  subs.forEach(f => f())
 }
 export function getSpine(): Spine | null {
   if (typeof window === 'undefined' || !spineFlagOn()) return null
@@ -51,13 +64,13 @@ export function getSpine(): Spine | null {
 }
 export function putSpine(s: Spine) {
   if (!spineFlagOn() || s === cur) return
-  cur = s
-  try { localStorage.setItem(keeperKey(SPINE_KEY), JSON.stringify(s)) } catch { /* private window */ }
-  subs.forEach(f => f())
+  store(s)
 }
-/** flag on: this keeper's spine, starting a NEWBORN on act 1 (and the map's strict order). Null = not on the spine. */
+/** this keeper's spine, starting a NEWBORN on act 1 (and the map's strict order). Null = not on the spine. M457: a newborn
+ *  is on it with no device flag at all; only an explicit ?spine=0 keeps them on the old Glade tutorial. */
 export function spineEntry(): Spine | null {
-  if (!spineFlagOn()) return null
+  if (typeof window === 'undefined') return null
+  if (!spineSandboxOn() && deviceFlag() === '0') return null
   cur = undefined
   const have = getSpine()
   if (have) return have
@@ -68,9 +81,18 @@ export function spineEntry(): Spine | null {
     const t = raw ?? freshTut()
     if (!t.mapOpen) saveTut({ ...t, mapOpen: {} })   // M403: a keeper on the spine walks the map in strict story order
   } catch { return null }
-  const s = freshSpine(); putSpine(s)
+  const s = freshSpine(); store(s)
   return s
 }
+/** M457: where the Ather page sends this keeper once born (spine.ts › newbornRoute): 'station' = the Station course on Nyx */
+export function spineRoute(): 'station' | 'stay' {
+  if (typeof window === 'undefined') return 'stay'
+  if (new URLSearchParams(window.location.search).has('spinejump')) return 'stay'   // the owner's ?spinejump runs first (it reloads)
+  const sp = spineEntry()   // a newborn is given act 1 here
+  return newbornRoute({ flag: deviceFlag(), sandbox: spineSandboxOn(), spine: sp, newborn: false, spinejump: false })
+}
+/** tests only: forget the per-page caches (the device flag + this keeper's spine) */
+export function resetSpineStoreCache() { flag = undefined; cur = undefined }
 
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 export const useSpine = () => useSyncExternalStore(subscribe, getSpine, () => null)
