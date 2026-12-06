@@ -28,9 +28,9 @@
  "voranyx@390:housing": "16.0,81.1 358.0x681.8",
  "driftling@390:housing": "16.0,54.4 358.0x735.2",
  "squall@390:housing": "16.0,54.4 358.0x735.2",
- "dewdrop@390:housing": "16.0,61.9 358.0x720.2",
+ "dewdrop@390:housing": "16.0,68.6 358.0x706.7",
  "vault@390:housing": "16.0,237.0 358.0x370.0",
  "atherdash@390:housing": "16.0,56.3 358.0x731.5",
  "lucernyx@390:housing": "16.0,154.8 358.0x534.5",
- "_note": "M477 2026-12-06: sprites-M462/base.json (05:58, pre-M464/M470) with ONLY rekindle@390 + vault@390 moved to the title view the ready screen now is (rekindle .gx-chrome 320x320, vault title card 328x300), and the 390 housing boxes from world-M473/before.json (the old base had none). Not a shrink: scripts/m477-play390-probe.mts on prod reads the rekindle MAP (the old ready view) 66702 = the old baseline exactly, the live board 320x320; the vault live screen 328x184.5, identical to the pre-M470 prod shot docs/looks/m470-2026-12-06/before/phone-d-play.jpg."
+ "_note": "M477 2026-12-06: sprites-M462/base.json (05:58, pre-M464/M470) with ONLY rekindle@390 + vault@390 moved to the title view the ready screen now is (rekindle .gx-chrome 320x320, vault title card 328x300), and the 390 housing boxes from world-M473/before.json (the old base had none). Not a shrink: scripts/m477-play390-probe.mts on prod reads the rekindle MAP (the old ready view) 66702 = the old baseline exactly, the live board 320x320; the vault live screen 328x184.5, identical to the pre-M470 prod shot docs/looks/m470-2026-12-06/before/phone-d-play.jpg. M467 s2 (assets-M467, 12-06): dewdrop@390:housing 16.0,61.9 358.0x720.2 -> 16.0,68.6 358.0x706.7 = exactly one deck-hint line (13.5 px; centred, so top +6.7): the hint had to change with the controls (tap to turn -> hold to move, 2 lines -> 1); play area unchanged (its own leg passes)."
 }
