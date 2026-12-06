@@ -23,6 +23,6 @@ for (const [pad, S] of [[10, 20], [37, 74], [4, 8]]) {
 }
 ok(qBlur(0) === 0 && qBlur(-1) === 0, 'no blur -> no glow')
 ok(qBlur(0.01) === 0.25, 'a tiny blur still draws (Chrome draws a hard shadow copy)')
-ok(qBlur(7.3) === 7.25 && qBlur(14.4) === 14.5 && qBlur(2.1) === 2, 'blur quantised by size')
+ok(qBlur(7.3) === 7.5 && qBlur(14.4) === 14 && qBlur(1.1) === 1 && qBlur(2.1) === 2, 'blur quantised by size')
 console.log(fails ? `${fails} FAILED` : 'ALL PASS')
 process.exit(fails ? 1 : 0)

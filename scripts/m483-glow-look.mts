@@ -41,6 +41,13 @@ try {
     writeFileSync(b, Buffer.from(r.sprites.split(',')[1], 'base64'))
     try { execFileSync('convert', [a, b, '+append', `${out}/${tag}-side-by-side.jpg`]) } catch { /* side-by-side optional */ }
   }
+  // cache soak: a 60 s run per dpr; the bakes must level off (the first cut rebaked every frame: the door blur pulses)
+  for (const dpr of [1, 2]) {
+    const r: any = await p.evaluate((o: any) => (window as any).__adGlowProbe(o), { steps: 3600, dpr, soak: true })
+    const ok = r.bakes <= 1500 && r.cache <= 1500
+    if (!ok) fails++
+    console.log(`${ok ? 'PASS' : 'FAIL'} soak-dpr${dpr}   60 s run: ${r.bakes} bakes, ${r.cache} sprites cached (${r.state})`)
+  }
 } finally { await br.close() }
 console.log(fails ? `${fails} FAILED` : 'ALL PASS')
 process.exit(fails ? 1 : 0)

@@ -14,7 +14,9 @@
 type Sprite = { c: HTMLCanvasElement | OffscreenCanvas; w: number; h: number }
 type G2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
-const MAX = 1200
+// key count is bounded by the quantisation below (~600 at dpr 2 in a long run); a clear-all past MAX is the backstop.
+// Too fine a quantisation thrashes: the doors' blur pulses every frame and the 12-06 first cut rebaked all run long.
+const MAX = 2500
 const cache = new Map<string, Sprite>()
 export const glowStats = { bakes: 0, stamps: 0 }
 /** legacy = the old per-op shadowBlur path (kept for the look A/B); soft = sprites match a willReadFrequently main canvas */
@@ -26,7 +28,7 @@ export function clearGlowCache() { cache.clear() }
 /** blur quantised finely where it is small (a tiny blur still draws a hard shadow copy, so never 0) */
 export function qBlur(b: number): number {
   if (!(b > 0)) return 0
-  const s = b < 12 ? 0.25 : 0.5
+  const s = b < 2 ? 0.25 : b < 8 ? 0.5 : 1
   return Math.max(0.25, Math.round(b / s) * s)
 }
 const q = (x: number, s: number) => Math.max(s, Math.round(x / s) * s)
@@ -83,7 +85,7 @@ type Ctx = CanvasRenderingContext2D
 export function haloSeg(ctx: Ctx, dpr: number, x0: number, y0: number, x1: number, y1: number, lw: number, blur: number, color: string, stroke: string) {
   const B = glowMode.off ? 0 : qBlur(blur)
   if (!B) return
-  const lwD = q(lw * dpr, 0.125)
+  const lwD = q(lw * dpr, 0.5)
   const pad = Math.ceil(B * 1.5 + lwD / 2 + 2)
   const S = 2 * pad
   const sp = sprite(`s|${color}|${stroke}|${lwD}|${B}`, 2 * pad + S, 2 * pad, B, color, (g) => {
@@ -103,7 +105,7 @@ export function haloSeg(ctx: Ctx, dpr: number, x0: number, y0: number, x1: numbe
 export function haloRect(ctx: Ctx, dpr: number, x: number, y: number, w: number, h: number, lw: number, blur: number, color: string, stroke: string) {
   const B = glowMode.off ? 0 : qBlur(blur)
   if (!B) return
-  const lwD = q(lw * dpr, 0.125)
+  const lwD = q(lw * dpr, 0.5)
   const pad = Math.ceil(B * 1.5 + lwD / 2 + 2)
   const S = 2 * pad
   const sp = sprite(`r|${color}|${stroke}|${lwD}|${B}`, 2 * pad + S, 2 * pad + S, B, color, (g) => {
@@ -136,8 +138,8 @@ export function haloDot(ctx: Ctx, dpr: number, x: number, y: number, r: number, 
 export function haloRing(ctx: Ctx, dpr: number, x: number, y: number, r: number, lw: number, blur: number, color: string, stroke: string) {
   const B = glowMode.off ? 0 : qBlur(blur)
   if (!B) return
-  const rD = q(r * dpr, 0.25)
-  const lwD = q(lw * dpr, 0.125)
+  const rD = q(r * dpr, 1)
+  const lwD = q(lw * dpr, 0.5)
   const pad = Math.ceil(B * 1.5 + lwD / 2 + 2)
   const half = Math.ceil(rD + pad)
   const sp = sprite(`o|${color}|${stroke}|${rD}|${lwD}|${B}`, 2 * half, 2 * half, B, color, (g) => {

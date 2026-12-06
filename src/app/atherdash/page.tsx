@@ -40,7 +40,7 @@ import ArcadeControls from '../_components/ArcadeControls'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import { screenMaxW, deckMaxW, cabinetMaxW, canvasDpr } from '@/lib/arcade/fit'
-import { glowMode, haloSeg, haloRect, haloDot, haloRing, haloText } from './lib/glow'
+import { glowMode, glowCacheSize, glowStats, haloSeg, haloRect, haloDot, haloRing, haloText } from './lib/glow'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 
@@ -730,11 +730,15 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boo
 
 // M483 look-identity probe: the same seeded world + fx rendered with the legacy shadowBlur glows and with the
 // cached sprites, into two fresh canvases; returns per-frame mean abs diff (0-255, RGB) and both frames as PNGs.
-function glowProbe(opts: { seed?: number; steps?: number; dpr?: number; ready?: boolean; crash?: boolean; png?: boolean } = {}) {
+function glowProbe(opts: { seed?: number; steps?: number; dpr?: number; ready?: boolean; crash?: boolean; soak?: boolean; png?: boolean } = {}) {
   const dpr = opts.dpr ?? 1, steps = opts.steps ?? 120
   const w = makeWorld(opts.seed ?? 20261206)
   if (!opts.ready) start(w)
+  // soak: draw every step (sprites path) and count bakes, so a cache that rebakes all run long shows up
+  const soak = opts.soak ? document.createElement('canvas') : null
+  const bakes0 = glowStats.bakes
   for (let i = 0; i < steps; i++) {
+    if (soak) render(soak, w, 5000 + i * (1000 / 60), freshFx(), false, dpr)
     // an autopilot that survives (so frames hold several gates + pits): sit in the next gate's open lane, hop pits.
     // crash = true lets the last frame be the crash (the hit-door flash).
     const g = w.gates.find((x) => !x.resolved)
@@ -774,7 +778,7 @@ function glowProbe(opts: { seed?: number; steps?: number; dpr?: number; ready?: 
     return { mad: sum / (da.length / 4), bigPct: (100 * big) / (da.length / 4), max }
   }
   const sp = diff(px(b)), off = diff(px(o))
-  return { w: a.width, h: a.height, gates: w.gates.length, pits: w.pits.length, state: w.state, mad: sp.mad, bigPct: sp.bigPct, maxD: sp.max, madNoGlow: off.mad,
+  return { cache: glowCacheSize(), bakes: glowStats.bakes - bakes0, w: a.width, h: a.height, gates: w.gates.length, pits: w.pits.length, state: w.state, mad: sp.mad, bigPct: sp.bigPct, maxD: sp.max, madNoGlow: off.mad,
     legacy: opts.png ? a.toDataURL('image/png') : '', sprites: opts.png ? b.toDataURL('image/png') : '' }
 }
 
