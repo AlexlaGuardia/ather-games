@@ -123,7 +123,8 @@ if [ "$OWN" = 1 ]; then
   "$REPO/tools/coord.sh" memgate 2200 600 "own dev server for '$LANE'" || exit 1
   DIST=".next-$LANE"
   echo ">> lane '$LANE' --own: its own next dev, dist=$DIST port=$PORT (~2 GB; the shared server is untouched)"
-  env NEXT_DIST_DIR="$DIST" npx next dev -p "$PORT" &
+  # ARCADE_BOARDS_DIR (M484): never the PUBLIC arcade boards from a dev server (same cwd as prod).
+  env ARCADE_BOARDS_DIR="$REPO/data/leaderboards-dev" NEXT_DIST_DIR="$DIST" npx next dev -p "$PORT" &
   DEV_PID=$!
   printf 'lane=%s\npid=%s\nport=%s\nsession=%s\nts=%s\nown=1\n' "$LANE" "$DEV_PID" "$PORT" "${COORD_SESSION:-}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$REG"
   echo ">> registered: $REG (pid $DEV_PID, own). 'coord release $LANE' or 'coord reap' stops it"

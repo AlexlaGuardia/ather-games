@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { readFile, writeFile, mkdir } from 'fs/promises'
 import { join } from 'path'
 import { dailyKey, dailyNumber } from '@/lib/arcade/daily'
+import { boardsDir } from '@/lib/arcade/boards-dir'
 import { getAccount } from '@/lib/accounts/db'
 import { readSessionToken, SESSION_COOKIE } from '@/lib/accounts/session'
 
@@ -35,7 +36,7 @@ const GAMES: Record<string, number> = {
 
 const STORED_PER_DAY = 200 // keep at most this many rows per day on disk
 const RETURNED_TOP = 20 // hand back this many to the client
-const DATA_DIR = join(process.cwd(), 'data', 'leaderboards')
+const DATA_DIR = boardsDir() // M484: env ARCADE_BOARDS_DIR (dev launchers) or <cwd>/data/leaderboards (prod)
 
 const fileFor = (game: string) => join(DATA_DIR, `${game}.json`)
 
