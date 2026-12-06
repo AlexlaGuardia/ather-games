@@ -63,6 +63,37 @@ async function main() {
   ok(!flipped && yaw < 4 * DEG && yaw >= 0, 'a second of pull closes on the body and never passes its centre')
   ok(f4.errYaw > 3.9 * DEG && f4.errYaw < 4.1 * DEG, 'errYaw reads the angle to the body (4 deg)')
 
+  // ── M459 s5 FRAME-RATE INDEPENDENT: the pad samples every 16 ms, the camera moves only on a game frame ──
+  // the lead is where the view is headed: a view turned 4 deg right by lead sits on a Hollow 4 deg right
+  const led = aimFind({ ...view([hol(4)]), lead: { yaw: 4 * DEG, pitch: 0 } })!
+  ok(led.miss === 0 && Math.abs(led.errYaw) < 1e-9, 'a lead of 4 deg right: the Hollow 4 deg right is under the reticle')
+  const ledUp = aimFind({ ...view([hol(0, 10, 3)]), lead: { yaw: 0, pitch: 3 * DEG } })!
+  ok(Math.abs(ledUp.errPitch) < 1e-9 && ledUp.miss === 0, 'a lead of 3 deg up: the Hollow 3 deg above is under the reticle')
+  ok(aimFind({ ...view([hol(0)]), lead: { yaw: 12 * DEG, pitch: 0 } }) === null, 'a lead past the cone: the body is behind the view now, nothing')
+  /** a pad sampling at 60 Hz, a camera drawn every `every` samples (60 fps = 1, 3 fps = 20); the turn sent in between is the
+   *  lead (or ignored, `useLead` false = the pre-s5 bridge). Returns the heading over time. */
+  const sim = (every: number, useLead: boolean, steps: number, turn: [number, number] | null, moving: boolean, startYaw: number, target: T, st = ST) => {
+    let cam = startYaw, pend = 0; const out: number[] = []
+    for (let i = 0; i < steps; i++) {
+      const v = { eye, dir: { x: Math.sin(cam), y: 0, z: -Math.cos(cam) }, targets: [target], clear: () => true, lead: useLead ? { yaw: pend, pitch: 0 } : undefined }
+      pend += assistLook(turn, 'pad', v, moving, dt, st).dx
+      if ((i + 1) % every === 0) { cam += pend; pend = 0 }
+      out.push(cam + pend)
+    }
+    return out
+  }
+  // a sweep across a Hollow at 10 m (from 10 deg left of it), stick 0.2 rad a second, strength 1: the time to cross 20 deg
+  const cross = (every: number, useLead: boolean) => { const h = sim(every, useLead, 6000, [0.2 * dt, 0], false, -10 * DEG, hol(0), { ...ST, aimAssistStrength: 1 }); return h.findIndex(y => y >= 10 * DEG) }
+  const c60 = cross(1, true), c3 = cross(20, true), free = Math.round(20 * DEG / (0.2 * dt))
+  ok(c60 > free + 20 && Math.abs(c3 - c60) <= 20, `slowdown: the same sweep takes the same time at 3 fps as at 60 (${c3} vs ${c60} samples, ${free} unslowed)`)
+  // moving, a Hollow 4 deg right at 12 m, strength 1, 2 s: the pull closes and NEVER passes the centre, at any frame rate
+  const pulled = (every: number, useLead: boolean) => sim(every, useLead, 120, null, true, -4 * DEG, hol(0, 12), { ...ST, aimAssistStrength: 1 })
+  for (const every of [1, 5, 20, 60]) {
+    const h = pulled(every, true)
+    ok(h.every(y => y <= 1e-12) && h[h.length - 1] > -4 * DEG, `pull at ${60 / every} fps: closes on the body (${(h[h.length - 1] / DEG).toFixed(2)} deg) and never overshoots (max ${(Math.max(...h) / DEG).toFixed(3)} deg)`)
+  }
+  ok(Math.max(...pulled(20, false)) > 0.5 * DEG, '(control) judged from the stale camera alone, 3 fps pulls past the centre')
+
   // ── ZERO cases ──
   const zero = (o: { dx: number; dy: number }, m: string) => ok(o.dx === 0.01 && o.dy === 0, m)
   zero(assistLook([0.01, 0], 'pad', view([hol(0, 10, 0, 'keeper')]), true, dt, ST), 'a keeper under the reticle: nothing (PvP is a later ruling)')
@@ -89,7 +120,7 @@ async function main() {
 
   // ── wiring (source): pad only, Hollows only ──
   const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
-  ok(/assistLook\(turn, 'pad', aimView\(\), s\.moving, dt, st\)/.test(src('./pad-bridge.tsx')), 'the pad bridge runs the stick through the assist, as the pad, with its moving flag')
+  ok(/assistLook\(turn, 'pad', view, s\.moving, dt, st\)/.test(src('./pad-bridge.tsx')) && /view = v0 && \{ \.\.\.v0, lead: \{ yaw: touch\.look\.dx \* k, pitch: -touch\.look\.dy \* k/.test(src('./pad-bridge.tsx')), 'the pad bridge runs the stick through the assist, as the pad, with its moving flag and the unconsumed turn as the lead')
   ok(!/aim-assist/.test(src('./mouse-look.ts')) && !/aim-assist/.test(src('../ather/walker.tsx')) && !/aim-assist/.test(src('../continent/page.tsx')), 'no mouse path imports the assist')
   const cl = src('../ather/combat-layer.tsx')
   ok(/c\.current\.hollows\.filter\(h => h\.hp > 0\)\.map\(h => \(\{[^}]*kind: 'hollow' as const \}\)\)/.test(cl) && /clear: t => groundEntry\(T[^)]*\) === null && sees\(T/.test(cl), 'the combat layer hands only live Hollows, and line of sight = ground + structures')

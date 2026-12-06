@@ -226,11 +226,14 @@ export function PadBridge({ menuOpen, driving = false }: { menuOpen: boolean; dr
       let turn: [number, number] | null = null
       for (const e of padStep(s, pad, map, menu.current, dt, ctx)) { if (e.t === 'look') turn = [e.dx, e.dy]; else apply(e) }
       if (pad && padOwns && !menu.current) {
-        const st = getSettings(), a = assistLook(turn, 'pad', aimView(), s.moving, dt, st)
+        const st = getSettings(), ts = st.touchSens > 0 ? st.touchSens : 1, v0 = aimView()
+        // M459 s5: the turn sent since the camera last moved (touch.look, still unconsumed) = the view's lead, in radians
+        const k = TOUCH_LOOK_SENS * ts, view = v0 && { ...v0, lead: { yaw: touch.look.dx * k, pitch: -touch.look.dy * k * (st.invertY ? -1 : 1) } }
+        const a = assistLook(turn, 'pad', view, s.moving, dt, st)
         assistLog.frames++; assistLog.slow = a.slow
         if (a.target) { assistLog.found++; assistLog.dist = a.target.dist; assistLog.miss = a.target.miss }
         // the pull is in radians: the page scales touch.look by touchSens, so it is sent without it (the stick's turn keeps it, as before)
-        const ts = st.touchSens > 0 ? st.touchSens : 1, px = a.pull[0] / ts, py = a.pull[1] / ts
+        const px = a.pull[0] / ts, py = a.pull[1] / ts
         assistLog.pullX += px; assistLog.pullY += py
         const dx = a.dx - a.pull[0] + px, dy = a.dy - a.pull[1] + py
         if (dx || dy) apply({ t: 'look', dx, dy })
@@ -252,7 +255,8 @@ export function PadBridge({ menuOpen, driving = false }: { menuOpen: boolean; dr
     const wake = () => { map = loadBindings() }     // a pad plugged in (or rebinds saved in voxel3d's panel): re-read the map
     window.addEventListener('blur', blur); window.addEventListener('gamepadconnected', wake)
     ;(window as unknown as { __pad?: unknown }).__pad = { kind: () => activeKind, held: () => [...s.down.values()], menu: () => menu.current, map: () => map,
-      ctx: () => ({ ...ctx }), cursor: () => ({ x: cur.x, y: cur.y, on: cur.on }), ringed: () => ringed()?.textContent?.slice(0, 40) ?? null, look: () => ({ ...lookLog }), assist: () => ({ ...assistLog }) }   // M232 probes   // read-only probe (m186-pad-check)
+      ctx: () => ({ ...ctx }), cursor: () => ({ x: cur.x, y: cur.y, on: cur.on }), ringed: () => ringed()?.textContent?.slice(0, 40) ?? null, look: () => ({ ...lookLog }), assist: () => ({ ...assistLog }),
+        lead: () => { const st = getSettings(), k = TOUCH_LOOK_SENS * (st.touchSens > 0 ? st.touchSens : 1); return { yaw: touch.look.dx * k, pitch: -touch.look.dy * k * (st.invertY ? -1 : 1) } } }   // M459 s5: the aim assist's lead now (m459-assist-check pins to it)   // M232 probes   // read-only probe (m186-pad-check)
     return () => {
       clearInterval(id); blur(); touch.pedal.on = false; setActive(null); ring(null); cursorOff()
       for (const g of GESTURES) window.removeEventListener(g, gesture, { capture: true })

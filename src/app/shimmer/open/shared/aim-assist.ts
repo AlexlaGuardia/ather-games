@@ -17,8 +17,11 @@ type V3 = { readonly x: number; readonly y: number; readonly z: number }
 export type AimKind = 'hollow' | 'keeper'
 /** A body the reticle may be near: its centre and radius (m). */
 export interface AimTarget { x: number; y: number; z: number; r: number; kind: AimKind }
-/** What the page says about the view now: the eye, its unit forward, the bodies, and whether the eye sees one. */
-export interface AimView { eye: V3; dir: V3; targets: readonly AimTarget[]; clear: (t: AimTarget) => boolean }
+/** What the page says about the view now: the eye, its unit forward, the bodies, and whether the eye sees one. `lead` (M459 s5)
+ *  = the turn already SENT but not yet drawn (radians; yaw + = right, pitch + = up): the pad samples every 16 ms but the
+ *  camera moves only on a game frame, so at a low frame rate many samples see the same stale camera. Judging them all from
+ *  the camera + this lead (where the view is really headed) keeps the slowdown and the pull the same at any frame rate. */
+export interface AimView { eye: V3; dir: V3; targets: readonly AimTarget[]; clear: (t: AimTarget) => boolean; lead?: { yaw: number; pitch: number } }
 export type AimAssistSettings = Pick<OpenSettings, 'aimAssist' | 'aimAssistStrength' | 'invertY'>
 
 const DEG = Math.PI / 180
@@ -43,13 +46,17 @@ export interface AimFound { t: AimTarget; miss: number; errYaw: number; errPitch
 export function aimFind(v: AimView): AimFound | null {
   const cone = Math.max(AIM.slowEdge, AIM.pullEdge)
   const cands: AimFound[] = []
-  const fh = Math.hypot(v.dir.x, v.dir.z), fx = fh > 1e-6 ? v.dir.x / fh : 0, fz = fh > 1e-6 ? v.dir.z / fh : -1
-  const elevF = Math.asin(Math.max(-1, Math.min(1, v.dir.y)))
+  const fh = Math.hypot(v.dir.x, v.dir.z), hx = fh > 1e-6 ? v.dir.x / fh : 0, hz = fh > 1e-6 ? v.dir.z / fh : -1
+  // the view the sent turn is heading to: the heading turned right by lead.yaw, the elevation raised by lead.pitch
+  const ly = v.lead?.yaw ?? 0, lp = v.lead?.pitch ?? 0, cy = Math.cos(ly), sy = Math.sin(ly)
+  const fx = hx * cy - hz * sy, fz = hz * cy + hx * sy
+  const elevF = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, Math.asin(Math.max(-1, Math.min(1, v.dir.y))) + lp))
+  const ce = Math.cos(elevF), d = { x: fx * ce, y: Math.sin(elevF), z: fz * ce }
   for (const t of v.targets) {
     if (t.kind !== 'hollow') continue
     const dx = t.x - v.eye.x, dy = t.y - v.eye.y, dz = t.z - v.eye.z, dist = Math.hypot(dx, dy, dz)
     if (!(dist > 0.5) || dist > AIM.range) continue
-    const cos = (dx * v.dir.x + dy * v.dir.y + dz * v.dir.z) / dist
+    const cos = (dx * d.x + dy * d.y + dz * d.z) / dist
     const ang = Math.acos(Math.max(-1, Math.min(1, cos))), miss = Math.max(0, ang - Math.atan(t.r / dist))
     if (miss > cone) continue
     // yaw error: + = the body is to the right (a +dx turn faces it: the pages SUBTRACT dx from yaw, yaw 0 looks down -z)

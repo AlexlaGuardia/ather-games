@@ -8,10 +8,23 @@
 //   N  the same, NOT moving: no pull at all
 //   W  view pitched down, the Hollow on the reticle line but BURIED (centre 1.6 m under the ground): no slowdown, nothing found;
 //      the same line in the open air (control): found + slowed
-//   O  Options > Controls: 'aimAssist' toggle + 'aimAssistStrength' row; off -> S turns 1.0x; strength 1 -> ~0.4x; stored
+//   O  Options > Controls: 'aimAssist' toggle + 'aimAssistStrength' row; off -> S turns 1.0x; strength 1 -> 0.40x; stored
 //   M  MOUSE (assist on, strength 1): a click hands back + locks; the same mouse sweep turns 1.000x over a Hollow, assist never runs
 //   Z  0 page errors
 // RED before M459 s3 ships: no __pad.assist, no slowdown, no pull, no controls.
+// ── M459 s5: the S / O bands are DERIVED, not fitted ──
+//   the stick is held constant and the turn ramp is off, so each 16 ms sample's turn is rate x dt and the bridge's look rate
+//   over a leg is the dt-weighted mean of the slowdown it applied. With the Hollow ON the reticle at every sample (miss 0),
+//   that mean is exactly slowFactor(0, s) = 1 - AIM.slowMax x s = 1 - 0.6 s: 0.70 at the default 0.5, 0.40 at 1.
+//   BELOW it is impossible (slowFactor never goes under 1 - 0.6 s): the low side is held to float noise (-0.005).
+//   ABOVE it only by samples that saw the Hollow off the body's edge (slow in (1 - 0.6 s, 1]); the pin keeps it centred, so
+//   the high side allows a stray sample or two: +0.02 (= 0.02 / 0.6 = 3% of samples fully off the body at strength 1).
+//   Why the pin follows __pad.lead and runs every 16 ms: the pad samples every 16 ms but the camera moves only on a game frame
+//   (~3 fps on the EliteDesk). Since s5 the GAME judges the assist from the camera + the turn sent but not yet drawn (the lead),
+//   so it is the same at any frame rate (aim-assist.test 'FRAME-RATE INDEPENDENT'); the pin must sit on that same view, at the
+//   pad's own rate. The 1206-143130 RED (0.497x) was the pin on the stale camera every 100 ms while the view had moved on.
+//   N and every leg after a turn wait for the view to SETTLE in game frames (no turn pending, yaw unchanged 3 frames), not
+//   wall-clock: the 1206-141115 N RED (yaw 0.0082 standing still) was P's last turn drawn after N's first snapshot.
 //   tools/edesk-check.sh scripts/m459-assist-check.mts [--url https://ather.games] [--out /tmp/m459a]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
@@ -45,15 +58,18 @@ try {
       const place = () => {
         const C = A.combat(); C.hollows = C.hollows.filter((h: any) => h.id === id)
         const h = C.hollows[0]; if (!h) return
-        const a = A.camAim(), hz = Math.hypot(a.x, a.z) || 1, fx = a.x / hz, fz = a.z / hz, r = deg * Math.PI / 180
-        const dx = fx * Math.cos(r) - fz * Math.sin(r), dz = fz * Math.cos(r) + fx * Math.sin(r)   // rotated right by deg
+        // the view the assist judges (s5): the camera turned by the lead (the turn sent, not yet drawn)
+        const a = A.camAim(), L = W.__pad?.lead?.() ?? { yaw: 0, pitch: 0 }
+        const h0 = Math.hypot(a.x, a.z) || 1, fx = a.x / h0, fz = a.z / h0, r = deg * Math.PI / 180 + L.yaw
+        const el = Math.asin(Math.max(-1, Math.min(1, a.y))) + L.pitch, ay = Math.sin(el), hz = Math.cos(el)
+        const dx = fx * Math.cos(r) - fz * Math.sin(r), dz = fz * Math.cos(r) + fx * Math.sin(r)   // rotated right by deg + lead
         let t = dist
-        if (mode === 'buried') { for (t = 1; t < 28; t += 0.25) { const x = a.cx + a.x * t, z = a.cz + a.z * t, y = a.cy + a.y * t; if (y < A.ground(x, z) - 1.6) break } }
-        const x = a.cx + dx * hz * t, z = a.cz + dz * hz * t, cy = a.cy + a.y * t
+        if (mode === 'buried') { for (t = 1; t < 28; t += 0.25) { const x = a.cx + dx * hz * t, z = a.cz + dz * hz * t, y = a.cy + ay * t; if (y < A.ground(x, z) - 1.6) break } }
+        const x = a.cx + dx * hz * t, z = a.cz + dz * hz * t, cy = a.cy + ay * t
         F.hold(id, false); h.x = x; h.z = z; h.y = cy - 0.85; h.hp = Math.max(h.hp, 1); F.hold(id, true)
         W.__pinAt = { t, cy, ground: A.ground(x, z) }
       }
-      place(); W.__pinT = setInterval(place, 100)
+      place(); W.__pinT = setInterval(place, 16)   // the pad's own rate (s5)
       return id
     }
     W.__pinStop = () => { clearInterval(W.__pinT); const C = W.__ather.combat(); C.hollows.length = 0 }
@@ -70,12 +86,24 @@ try {
     }
     return false
   }
+  /** s5: wait in GAME frames until the view is still: no turn pending (the lead drawn) and the yaw the same 3 frames running */
+  const settle = async (label: string) => {
+    const r = await p.evaluate(() => new Promise<{ n: number; ok: boolean }>(res => {
+      const W = window as any; let last = NaN, still = 0, n = 0; const t0 = performance.now()
+      const step = () => { n++; const L = W.__pad.lead(), y = W.__ather.state().yaw
+        still = (Math.abs(L.yaw) < 1e-12 && Math.abs(L.pitch) < 1e-12 && y === last) ? still + 1 : 0; last = y
+        if (still >= 3) res({ n, ok: true }); else if (performance.now() - t0 > 30000) res({ n, ok: false }); else requestAnimationFrame(step) }
+      requestAnimationFrame(step) }))
+    if (!r.ok) console.log(`  settle ${label}: NOT still after ${r.n} frames / 30 s`)
+    return r.ok
+  }
   /** hold the sticks `axes` for `ms`; the bridge's look rate (rad/s), the pull's yaw rate, frames found / total, last slow */
   const hold = async (axes: number[], ms = 2000, label = '') => {
     await p.evaluate(a => (window as any).__fake.axes(a), axes); await sleep(400)
+    if (axes.every(v => v === 0)) await settle(label)   // a leg standing still starts from a still view (game frames)
     const snap = () => p.evaluate(() => ({ y: (window as any).__ather.state().yaw, l: (window as any).__pad.look(), a: (window as any).__pad.assist() }))
     const a = await snap(); await sleep(ms); const b = await snap()
-    await p.evaluate(() => (window as any).__fake.axes([0, 0, 0, 0])); await sleep(400)
+    await p.evaluate(() => (window as any).__fake.axes([0, 0, 0, 0])); await sleep(400); await settle(`${label} end`)   // the next leg starts still
     const dt = b.l.dt - a.l.dt
     const r = { look: dt > 0 ? (b.l.dx - a.l.dx) / dt : 0, pull: dt > 0 ? (b.a.pullX - a.a.pullX) / dt : 0, found: b.a.found - a.a.found, frames: b.a.frames - a.a.frames, slow: b.a.slow, yaw: b.y - a.y, dt, dist: b.a.dist }
     const dg = await p.evaluate(() => { const W = window as any, C = W.__ather.combat(), h = C.hollows[0], a = W.__ather.camAim()
@@ -107,7 +135,8 @@ try {
 
   await p.evaluate(() => (window as any).__pinStart(0, 10, 'air')); await sleep(600)
   const S = await hold([0, 0, 0.5, 0], 2000, 'S on reticle')
-  ok(S.found > S.frames * 0.8 && Math.abs(ratio(S.look, base.look) - 0.7) < 0.06, `S a Hollow on the reticle (10 m): turns ${ratio(S.look, base.look).toFixed(3)}x (want 0.70), found ${S.found}/${S.frames}`)
+  const band = (r: number, s: number) => r >= 1 - 0.6 * s - 0.005 && r <= 1 - 0.6 * s + 0.02   // derived above (s5)
+  ok(S.found >= S.frames * 0.97 && band(ratio(S.look, base.look), 0.5), `S a Hollow on the reticle (10 m): turns ${ratio(S.look, base.look).toFixed(3)}x (want 0.700, band 0.695..0.720), found ${S.found}/${S.frames}`)
   await p.screenshot({ path: `${out}/a-on-reticle.jpg`, type: 'jpeg', quality: 80 })
 
   await p.evaluate(() => (window as any).__pinStart(4, 12, 'air')); await sleep(600)
@@ -147,7 +176,7 @@ try {
   await openControls(); await p.click('[data-setting="aimAssist"]'); await sleep(300); await type('aimAssistStrength', '1'); await closeOptions()
   await p.evaluate(() => (window as any).__pinStart(0, 10, 'air')); await sleep(600)
   const one = await hold([0, 0, 0.5, 0], 1500, 'O strength 1')
-  ok(Math.abs(ratio(one.look, base.look) - 0.4) < 0.06, `O strength 1.00: turns ${ratio(one.look, base.look).toFixed(3)}x (want 0.40)`)
+  ok(one.found >= one.frames * 0.97 && band(ratio(one.look, base.look), 1), `O strength 1.00: turns ${ratio(one.look, base.look).toFixed(3)}x (want 0.400, band 0.395..0.420), found ${one.found}/${one.frames}`)
   const s = await p.evaluate(() => JSON.parse(localStorage.getItem('open.settings.v1') ?? '{}'))
   ok(s.aimAssist === true && s.aimAssistStrength === 1, `O stored: aimAssist ${s.aimAssist}, strength ${s.aimAssistStrength}`)
 
