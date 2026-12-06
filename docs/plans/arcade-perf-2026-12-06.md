@@ -162,3 +162,14 @@ desk = m476 page (desktop block injected). Ward is 480x600, the other three 400x
 - STILL RED at 1920 desk: hiding the canvases (`--css 'canvas{visibility:hidden}'`) gives 59.9/59.9, so the wall is still the
   800x1200 canvas itself — software raster + its per-frame upload (soft), or something in PLAY on the GPU canvas (title is 60).
   Next lever: draw at a capped backing size (canvasDpr cap so 1920@1 stays 600x900, CSS-scaled) or find the GPU play cost.
+
+## M483 s2 (world-M483, 12-06 ~12:30 ET) — builds 4WP-9ydPPo40Sf9a8Nvc4 @2628fd0a, qmqzr3l-Z7y7SPkX6wwu5 @627fd070
+- 2628fd0a: backing store capped at 600x900 (glow.ts backingDpr, BACKING_MAX_DPR 1.5; `?dprcap=off` lifts it). Alone it did NOT
+  fix 1920: 600x900 canvas shown 664x996, still 30.0/30.0 (12 long title). So the canvas size was never the wall.
+- A/B same build (--css): `.atherdash-crt{display:none}` -> 59.5/59.9; `.atherdash-crt{mix-blend-mode:normal}` -> **59.9/59.9, 0 long**.
+  The CRT overlay's animated mix-blend-mode multiply forced a backdrop readback every frame. Multiply by black-alpha = plain
+  black-alpha over (c*(1-a)), so 627fd070 drops the blend with the same pixels. (Canvas-hidden = 60 earlier because nothing to blend.)
+- After 627fd070 (--desk, UHD 630, title · play): 1920@1 59.9/3 · 59.9/0; 1280@1 59.9/0 · 59.9/0; 1920@2 59.9/0 · 59.9/0 (600x900);
+  1280@2 59.9/0 · 59.9/0 (600x900). CAVEAT: the same build carried M482 s2 (filled side panel default), and canvas-dpr-truth now
+  shows a 400x600 desktop screen at 400x600 css on 1920@1 (was 664x996) and 385x578 on 1280@1, so the @1 rows are the new smaller
+  layout (canvas 400x600). The old-layout proof is the A/B above (664 css, 600x900, blend normal = 59.9/59.9).
