@@ -62,9 +62,12 @@ try {
     await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__pad?.assist && !!(window as any).__fight?.hold, { timeout: 240000 }); await sleep(5000)
   }
-  const take = async () => {
-    await p.evaluate(i => (window as any).__fake.set(i, true), R3); await sleep(150); await p.evaluate(i => (window as any).__fake.set(i, false), R3); await sleep(400)
-    return poll(() => p.evaluate(() => (window as any).__pad.kind() === 'playstation'), 8000)
+  const take = async () => {   // a press takes the game (M186 s2); a load can swallow the first one, so up to 4 tries
+    for (let i = 0; i < 4; i++) {
+      await p.evaluate(i => (window as any).__fake.set(i, true), R3); await sleep(150); await p.evaluate(i => (window as any).__fake.set(i, false), R3); await sleep(400)
+      if (await poll(() => p.evaluate(() => (window as any).__pad.kind() === 'playstation'), 4000)) return true
+    }
+    return false
   }
   /** hold the sticks `axes` for `ms`; the bridge's look rate (rad/s), the pull's yaw rate, frames found / total, last slow */
   const hold = async (axes: number[], ms = 2000, label = '') => {
@@ -74,6 +77,9 @@ try {
     await p.evaluate(() => (window as any).__fake.axes([0, 0, 0, 0])); await sleep(400)
     const dt = b.l.dt - a.l.dt
     const r = { look: dt > 0 ? (b.l.dx - a.l.dx) / dt : 0, pull: dt > 0 ? (b.a.pullX - a.a.pullX) / dt : 0, found: b.a.found - a.a.found, frames: b.a.frames - a.a.frames, slow: b.a.slow, yaw: b.y - a.y, dt, dist: b.a.dist }
+    const dg = await p.evaluate(() => { const W = window as any, C = W.__ather.combat(), h = C.hollows[0], a = W.__ather.camAim()
+      return { n: C.hollows.length, id: W.__pinId, hid: h?.id, hp: Math.ceil(C.keeper.hp), cut: h ? W.__fight.solidCut(a.cx, a.cy, a.cz, h.x, h.y + 0.85, h.z) : null, kind: W.__pad.kind(), menu: W.__pad.menu(), dirY: +a.y.toFixed(3) } })
+    console.log(`  diag ${JSON.stringify(dg)}`)
     console.log(`  ${label} axes ${axes.join(',')}: look ${r.look.toFixed(4)} rad/s, pull ${r.pull.toFixed(4)} rad/s, found ${r.found}/${r.frames}, slow ${r.slow.toFixed(3)}, walker yaw ${r.yaw.toFixed(3)} over ${dt.toFixed(2)} s pad time (dist ${r.dist.toFixed(1)})`)
     return r
   }
