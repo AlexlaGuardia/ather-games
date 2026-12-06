@@ -13,6 +13,9 @@ import { readFileSync } from 'node:fs'
 import type { Network } from '../src/app/shimmer/open/ather/network'
 import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { wildsStateKey } from '../src/app/shimmer/open/ather/wilds-base'
+// M446 s2: the clean ledger is per map on v2 (M396 s2b): 'ather.nodes.v2' -> 'ather.nodes.v2.ather2'; the game's own rule
+const NODES = wildsStateKey('ather.nodes.v2', '')
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), owner = process.argv.includes('--owner')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -21,7 +24,7 @@ const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
 const errs: string[] = []
 const CODE = 'HW' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X')
 const IDH = 'p_zz' + Math.random().toString(36).slice(2, 8), IDN = 'p_aa' + Math.random().toString(36).slice(2, 8)
-const KEYS = ['ather.nodes.v2', 'ather.spreadmap.v1', 'ather.infection.v1']
+const KEYS = [NODES, 'ather.spreadmap.v1', 'ather.infection.v1']
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] })
 const poll = async (fn: () => Promise<unknown>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return (Date.now() - t) / 1000 + 0.01; await sleep(300) } return 0 }
 const ev = (p: Page, obj: string, f: string) => p.evaluate((o: string, k: string) => (window as any)[o]?.[k]?.(), obj, f) as Promise<any>
@@ -68,7 +71,7 @@ try {
   for (const id of ids.slice(0, 2)) await h.evaluate((i: string) => (window as any).__ather.wmClear(i), id)
   await h.evaluate((i: string) => (window as any).__ather.wmClear(i), ids[2]); await sleep(800); await h.evaluate((i: string) => (window as any).__ather.wmGrey(i), ids[2])
   await sleep(1500)
-  const n = await open('N', IDN, { ...base, 'ather.nodes.v2': { v: 2, epoch: now, at: now, clean: [ids[3]] }, 'ather.spreadmap.v1': { v: 1, seen: { [ids[2]]: now, [ids[3]]: now }, first: false, grey: {}, rule } })
+  const n = await open('N', IDN, { ...base, [NODES]: { v: 2, epoch: now, at: now, clean: [ids[3]] }, 'ather.spreadmap.v1': { v: 1, seen: { [ids[2]]: now, [ids[3]]: now }, first: false, grey: {}, rule } })
   await load(n); await poll(async () => (await clear(n)) === ids[3], 30000); await sleep(3000)   // its own load-time writes are done
   const own0 = await bytes(n), hOwn = await clear(h)
   ok(hOwn === ids.slice(0, 2).sort().join(), `1. H alone reads its own (${hOwn})`)
@@ -100,7 +103,7 @@ try {
   await n.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), nd.x + 6, nd.z + 6)
   ok(await poll(async () => { const m = await mark(n); return m?.here && m.here === ids[1] }, 8000), `4. N stands in a section new to it (${(await mark(n))?.here})`)
   await sleep(6000); await n.bringToFront(); await n.keyboard.press('KeyM'); await sleep(3000); await n.keyboard.press('Escape')
-  const hb = await h.evaluate(() => localStorage.getItem('ather.nodes.v2'))
+  const hb = await h.evaluate((K: string) => localStorage.getItem(K), NODES)
   ok((await bytes(n)) === own0, '4. N walked new ground and opened the map: its ledgers byte-identical')
   await load(n); await wilds(n)
   const t5 = await poll(async () => (await clear(n)) === hNow, 60000)
@@ -110,7 +113,7 @@ try {
   const t6 = await poll(async () => (await clear(n)) === ids[3], 15000)
   ok(t6, `6. H drops: N's own Wilds back (${t6.toFixed(1)} s; ${await clear(n)})`)
   await load(h); await wilds(h)
-  ok((await h.evaluate(() => localStorage.getItem('ather.nodes.v2')))?.replace(/"at":\d+/, '') === hb?.replace(/"at":\d+/, ''), "6. H's ledger held through it")
+  ok((await h.evaluate((K: string) => localStorage.getItem(K), NODES))?.replace(/"at":\d+/, '') === hb?.replace(/"at":\d+/, ''), "6. H's ledger held through it")
   ok(await poll(async () => (await clear(n)) === hNow, 60000), '6. H back (inside the lobby\'s grace): H\'s Wilds again')
   const own6 = await bytes(n)
   await n.evaluate(() => { localStorage.removeItem('ather:mp:party'); window.dispatchEvent(new Event('ather:party')) })

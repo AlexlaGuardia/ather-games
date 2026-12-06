@@ -11,6 +11,9 @@ import { makeVoids } from '../src/app/shimmer/open/ather/wilds-voids'
 import { aimAt } from './lib/aim.mts'
 import { collect, lootOf } from './lib/loot.mts'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { wildsStateKey } from '../src/app/shimmer/open/ather/wilds-base'
+// M446 s2: on the v2 Wilds the node state is per map (M396 s2b): 'open.mined.v1' -> 'open.mined.v1.ather2'; the game's own rule
+const MINED = wildsStateKey('open.mined.v1', ''), GATHER = wildsStateKey('open.gather.v1', '')
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m159'); mkdirSync(out, { recursive: true })
 // M446 s2: the game moved on since 11-25. M185 s2 (RULED c73ab4e): a SMALL MANA SEEP took every Wilds raw node's slot (tier 1 = 1 dewl;
@@ -78,15 +81,15 @@ const mineOne = async (kind: string, strip = false): Promise<{ c: Cand; drops: {
     if (!on) { console.log(`     (${kind} ${c.id}: not in the crosshair, next)`); continue }
     await A('setMana(100)'); await A('mine()'); await frame()
     if (strip) {   // what a save from before dewls looks like: the roll without them
-      await p.evaluate(k => { (window as any).__strip = 1; const g = JSON.parse(localStorage.getItem('open.gather.v1')!); g[k].drops = g[k].drops.filter((d: { id: string }) => d.id !== 'dewl'); localStorage.setItem('m159.strip', JSON.stringify(g)) }, `crystal:${c.id}`)
-      const g = await p.evaluate(() => localStorage.getItem('m159.strip')!); await p.evaluateOnNewDocument(g => { const s = localStorage.getItem('m159.strip'); if (s) { localStorage.setItem('open.gather.v1', s); localStorage.removeItem('m159.strip') } void g }, g)
+      await p.evaluate((k, GK) => { (window as any).__strip = 1; const g = JSON.parse(localStorage.getItem(GK)!); g[k].drops = g[k].drops.filter((d: { id: string }) => d.id !== 'dewl'); localStorage.setItem('m159.strip', JSON.stringify(g)) }, `crystal:${c.id}`, GATHER)
+      const g = await p.evaluate(() => localStorage.getItem('m159.strip')!); await p.evaluateOnNewDocument((g, GK) => { const s = localStorage.getItem('m159.strip'); if (s) { localStorage.setItem(GK, s); localStorage.removeItem('m159.strip') } void g }, g, GATHER)
       await load(); await travel(c)
       for (let i = 0; i < 8; i++) { await aimAt(p, c.x, c.z, 0.5); await frame(); if ((await A<{ id: string } | null>('crystal()'))?.id === c.id) break; await sleep(500) }
-      ok(!((await ls('open.gather.v1'))?.[`crystal:${c.id}`]?.drops ?? [{ id: 'dewl' }]).some((d: { id: string }) => d.id === 'dewl'), `${kind}: an old half-worked record, no dewls in its roll`)
+      ok(!((await ls(GATHER))?.[`crystal:${c.id}`]?.drops ?? [{ id: 'dewl' }]).some((d: { id: string }) => d.id === 'dewl'), `${kind}: an old half-worked record, no dewls in its roll`)
       await A('mine()')
     }
-    for (let i = 0; i < 400 && !(await ls('open.mined.v1'))?.[c.id]; i++) { await A('setMana(100)'); await p.evaluate(() => { const k = (window as any).__ather.combat?.()?.keeper; if (k) k.hp = 100 }); await frame(); if (!(await A('chan()')) && !(await ls('open.mined.v1'))?.[c.id]) { await aimAt(p, c.x, c.z, 0.5); await A('mine()') } }
-    if (!(await ls('open.mined.v1'))?.[c.id]) { console.log(`     (${kind} ${c.id}: never finished, ${await A('zone()')}, next)`); continue }   // Hollows took the keeper: not this check's subject
+    for (let i = 0; i < 400 && !(await ls(MINED))?.[c.id]; i++) { await A('setMana(100)'); await p.evaluate(() => { const k = (window as any).__ather.combat?.()?.keeper; if (k) k.hp = 100 }); await frame(); if (!(await A('chan()')) && !(await ls(MINED))?.[c.id]) { await aimAt(p, c.x, c.z, 0.5); await A('mine()') } }
+    if (!(await ls(MINED))?.[c.id]) { console.log(`     (${kind} ${c.id}: never finished, ${await A('zone()')}, next)`); continue }   // Hollows took the keeper: not this check's subject
     return { c, drops: (await lootOf(p)).filter(d => d.id.startsWith(`crystal:${c.id}:`)) }
   }
   return null

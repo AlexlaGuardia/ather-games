@@ -11,6 +11,8 @@ import { createHash } from 'crypto'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import type { Network } from '../src/app/shimmer/open/ather/network.ts'
 import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+// M446 s2: the World Builder's live-Wilds map is 'ather2' (M396 s2); ?map=wilds is the OLD v1 map. s1 pointed the data at v2 but
+// left the editor on v1, so the bake and the page disagreed: the editor, its store and its edit layer are the v2 map's now.
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m237-s4-2026-11-27')
 mkdirSync(out, { recursive: true })
@@ -32,7 +34,7 @@ try {
   await o.setViewport({ width: 1280, height: 900 }); await o.evaluateOnNewDocument('window.__name = (f) => f')
   await o.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
   await o.goto(`${url}/shimmer/open/wilds-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-  const store = () => o.evaluate(async () => (await fetch('/shimmer/save-builder?map=wilds', { cache: 'no-store', headers: { 'x-m237-real': '1' } })).json()) as Promise<any>
+  const store = () => o.evaluate(async () => (await fetch('/shimmer/save-builder?map=ather2', { cache: 'no-store', headers: { 'x-m237-real': '1' } })).json()) as Promise<any>
   const hashes = (s: any) => ({ draft: hash(s.draft), live: hash(s.live), v: s.index.live, n: s.index.versions.length })
   const real = await store(); const h0 = hashes(real)
   console.log(`  real store before ${JSON.stringify(h0)}`)
@@ -44,8 +46,8 @@ try {
     }
     r.continue()
   })
-  await o.goto(`${url}/shimmer/dev?view=2d&mode=terrain&map=wilds`, { waitUntil: 'load', timeout: 240000 })
-  await o.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "wilds" && !!window.__terrain?.origin() && window.__terrain?.settlements?.().length > 0', { timeout: 240000, polling: 500 })
+  await o.goto(`${url}/shimmer/dev?view=2d&mode=terrain&map=ather2`, { waitUntil: 'load', timeout: 240000 })
+  await o.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "ather2" && !!window.__terrain?.origin() && window.__terrain?.settlements?.().length > 0', { timeout: 240000, polling: 500 })
   await sleep(1500)
   await o.click('[data-testid="brush-settle"]'); await sleep(500)
   await o.click(`[data-testid="settle-go-${MOVE}"]`)

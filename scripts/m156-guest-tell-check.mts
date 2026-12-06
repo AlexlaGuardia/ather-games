@@ -13,6 +13,9 @@ import { folkOf } from '../src/app/shimmer/open/ather/settlement-folk'
 import { LISTEN } from '../src/app/shimmer/open/ather/yarrow-teach'
 import { INFECT_CLUE, INFECT_OPEN, INFECT_SAVED } from '../src/app/shimmer/open/ather/infect-lines'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { wildsStateKey } from '../src/app/shimmer/open/ather/wilds-base'
+// M446 s2: the clean ledger is per map on v2 (M396 s2b): 'ather.nodes.v2' -> 'ather.nodes.v2.ather2'; the game's own rule
+const NODES = wildsStateKey('ather.nodes.v2', '')
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -21,7 +24,7 @@ const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
 const errs: string[] = []
 const CODE = 'HC' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X')
 const rid = (p: string) => p + Math.random().toString(36).slice(2, 8), IDH = rid('p_zz'), IDN = rid('p_mm'), IDX = rid('p_aa')
-const KEYS = ['ather.nodes.v2', 'ather.spreadmap.v1', 'ather.infection.v1']
+const KEYS = [NODES, 'ather.spreadmap.v1', 'ather.infection.v1']
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] })
 const poll = async (fn: () => Promise<unknown>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return (Date.now() - t) / 1000 + 0.01; await sleep(300) } return 0 }
 const ev = (p: Page, obj: string, f: string) => p.evaluate((o: string, k: string) => (window as any)[o]?.[k]?.(), obj, f) as Promise<any>
@@ -57,7 +60,7 @@ const tough = (p: Page) => p.evaluate(() => { const k = (window as any).__ather.
 const near = async (p: Page, x: number, z: number) => { await p.evaluate((x: number, z: number) => (window as any).__ather.wmGoto(x, z), x, z)
   await poll(() => p.evaluate((x: number, z: number) => { const s = (window as any).__ather.state?.(); return s && Math.hypot(s.px - x, s.pz - z) < 60 }, x, z), 30000); await sleep(1500)
   await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), x, z); await tough(p) }
-const ledger = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem('ather.nodes.v2') ?? '{"clean":[]}').clean as string[])
+const ledger = (p: Page) => p.evaluate((K: string) => JSON.parse(localStorage.getItem(K) ?? '{"clean":[]}').clean as string[], NODES)
 const count = async (p: Page, id: string) => (await ledger(p)).filter(k => k === id).length
 const host = (p: Page) => p.evaluate(() => (window as any).__fight?.hostId?.()) as Promise<string>
 const grey = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem('ather.garden.v1') ?? '{}').grey ?? 0) as Promise<number>

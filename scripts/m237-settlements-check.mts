@@ -25,6 +25,8 @@ import { settlementLots, homesCount } from '../src/app/shimmer/open/ather/settle
 import { tentsOf, fairDoor, tentLabel, type Network, type Tent, type Path } from '../src/app/shimmer/open/ather/network.ts'
 import { groundOf, tentSiteOk, SPUR_MIN, type TileData } from '../src/app/shimmer/open/ather/settlement-routes.ts'
 import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+// M446 s2: the World Builder's live-Wilds map is 'ather2' (M396 s2); ?map=wilds is the OLD v1 map. s1 pointed the data at v2 but
+// left the editor on v1, so the bake and the page disagreed: the editor, its store and its edit layer are the v2 map's now.
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m237-s3-2026-11-27')
 mkdirSync(out, { recursive: true })
@@ -39,7 +41,7 @@ const errs: string[] = [], posts: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const MOVE = 's1-10'
 let mockDraft: any = null, mockLive: any = null, real: any = null
-const store = (o: Page) => o.evaluate(async () => (await fetch('/shimmer/save-builder?map=wilds', { cache: 'no-store', headers: { 'x-m237-real': '1' } })).json()) as Promise<any>
+const store = (o: Page) => o.evaluate(async () => (await fetch('/shimmer/save-builder?map=ather2', { cache: 'no-store', headers: { 'x-m237-real': '1' } })).json()) as Promise<any>
 const hashes = (s: any) => ({ draft: hash(s.draft), live: hash(s.live), v: s.index.live, n: s.index.versions.length })
 function intercept(o: Page) {
   o.on('request', (r: HTTPRequest) => {
@@ -49,7 +51,7 @@ function intercept(o: Page) {
       const b = JSON.parse(r.postData() ?? '{}'); posts.push(b.action)
       if (b.action === 'draft') mockDraft = b.layer
       if (b.action === 'publish') mockLive = mockDraft
-      r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...real, ok: true, map: 'wilds', draft: mockDraft ?? real.draft, draftAt: Date.now(), live: mockLive ?? real.live, state: 'unpublished changes' }) }); return
+      r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...real, ok: true, map: 'ather2', draft: mockDraft ?? real.draft, draftAt: Date.now(), live: mockLive ?? real.live, state: 'unpublished changes' }) }); return
     }
     if (mockDraft && !r.headers()['x-m237-real']) { r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...real, draft: mockDraft, draftAt: Date.now() }) }); return }
     r.continue()
@@ -62,7 +64,7 @@ async function tilesNear(x: number, z: number) {
   const data: TileData[] = await Promise.all(ts.map(async t => ({ tx: t.tx, ty: t.ty, meta: await (await fetch(`${url}${WILDS_URL}/${t.name}.json`)).json(), dm: new Int16Array(await (await fetch(`${url}${WILDS_URL}/${t.name}.bin`)).arrayBuffer()), bio: new Uint8Array(await (await fetch(`${url}${WILDS_URL}/${t.name}.biome`)).arrayBuffer()) })))
   return { ground: groundOf(data), nodes: ts.flatMap(t => t.nodes.map(q => ({ x: q.x + t.tx * 1000, z: q.z + t.ty * 1000 }))) }
 }
-const liveTxt = await (await fetch(`${url}/shimmer/open/wilds-edits`, { cache: 'no-store' } as any)).text()
+const liveTxt = await (await fetch(`${url}/shimmer/open/wilds-edits?map=ather2`, { cache: 'no-store' } as any)).text()
 const bake = await (await fetch(`${url}${WILDS_URL}/network-s1.json`, { cache: 'no-store' } as any)).json() as Network
 
 type Lie = { pads: number; padDelta: number; spur: number; spurDelta: number }
@@ -152,8 +154,8 @@ try {
   console.log(`  real store before ${JSON.stringify(h0)}, draft settlements ${(real.draft.settlements ?? []).length}, live ${(real.live.settlements ?? []).length}`)
   await o.setRequestInterception(true); intercept(o)
   const openEd = async () => {
-    await o.goto(`${url}/shimmer/dev?view=2d&mode=terrain&map=wilds`, { waitUntil: 'load', timeout: 240000 })
-    await o.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "wilds" && !!window.__terrain?.origin() && window.__terrain?.settlements?.().length > 0', { timeout: 240000, polling: 500 })
+    await o.goto(`${url}/shimmer/dev?view=2d&mode=terrain&map=ather2`, { waitUntil: 'load', timeout: 240000 })
+    await o.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "ather2" && !!window.__terrain?.origin() && window.__terrain?.settlements?.().length > 0', { timeout: 240000, polling: 500 })
     await sleep(1500)
   }
   await openEd()
