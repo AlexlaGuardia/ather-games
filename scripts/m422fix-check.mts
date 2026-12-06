@@ -50,8 +50,8 @@ try {
   ok(!!invKey && !!loKey, `a keeper bag + loadout exist (${invKey}, ${loKey})`)
   const read = () => p.evaluate((ik: string, lk: string) => {
     const inv = JSON.parse(localStorage.getItem(ik) ?? 'null'), lo = JSON.parse(localStorage.getItem(lk) ?? 'null')
-    const isK = (s: any) => s && typeof s.id === 'string' && s.id.startsWith('courser_keys')
-    return { hot: inv.slots.slice(0, 8).filter(isK).map((s: any) => s.id), bag: inv.slots.slice(8).filter(isK).map((s: any) => s.id), worn: lo?.keys ?? null }
+    // no named inner function here: tsx's keepNames wraps it in __name, which the page does not have
+    return { hot: inv.slots.slice(0, 8).filter((s: any) => s && String(s.id).startsWith('courser_keys')).map((s: any) => s.id), bag: inv.slots.slice(8).filter((s: any) => s && String(s.id).startsWith('courser_keys')).map((s: any) => s.id), worn: lo?.keys ?? null }
   }, invKey!, loKey!)
   // ── (A) the old save: keys on hotbar slot 3, none worn ──
   await p.evaluate((ik: string, lk: string) => {
