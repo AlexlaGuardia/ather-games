@@ -4,6 +4,7 @@
 // and T toggles it (#1), the shield takes the first world hit after the grace (#2), Enter and thrust on the
 // over card fly again (#7). Phone: tap the start button + hold the deck thrust.
 // Usage: OWNER_KEY=... npx tsx scripts/m465-gravitar-check.mts [outdir]   (box browser lock)
+import './lib/arcade-post-guard.mts' // arcade POSTs refused by default; --allow-post to send
 import puppeteer from 'puppeteer-core'
 import { mkdirSync, existsSync, readFileSync } from 'fs'
 const out = process.argv[2] ?? 'docs/looks/m465-2026-12-06'; mkdirSync(out, { recursive: true })

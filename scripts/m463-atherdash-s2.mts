@@ -6,7 +6,9 @@
 //     shows the over card at once (no flash hold)
 // The Daily course is known from the pure sim, so the run steers to gate 1 and into a wall at gate 2.
 // Phone steers with the deck buttons (taps), so the deck is proven unaffected.
-// Usage: npx tsx scripts/m463-atherdash-s2.mts [outdir] [baseUrl]
+// Daily POSTs are BLOCKED by default (scripts/lib/arcade-post-guard.mts; the check does not assert them); --allow-post sends them.
+// Usage: npx tsx scripts/m463-atherdash-s2.mts [outdir] [baseUrl] [--allow-post]
+import { testPlayer } from './lib/arcade-post-guard.mts'
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { makeWorld, start, tick, ELEMENTS, hueSat, hueGap } from '../src/app/atherdash/lib/atherdash.ts'
@@ -50,6 +52,7 @@ async function leg(tag: string, phone: boolean, reduced = false) {
   if (reduced) await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
   p.on('pageerror', e => errs.push(`${tag} ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.evaluateOnNewDocument(testPlayer(tag)) // a recognisable test row, never 'wanderer'
   const shot = (n: string) => p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 82 })
   const tap = async (label: string) => {
     const b = await p.evaluate((l: string) => { const el = [...document.querySelectorAll('button')].find(x => (x.getAttribute('aria-label') || x.textContent || '').toLowerCase().includes(l)); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, label)

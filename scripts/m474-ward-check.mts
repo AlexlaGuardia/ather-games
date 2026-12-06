@@ -8,6 +8,7 @@
 //  s2 #modes    the over card has the endless / daily chips: a chip goes back to the ready card in that mode
 //               (HUD best follows); Esc on the over card goes back to the ready card too (desk)
 // Also prints the audit readings (screen size, idle run length). Usage: npx tsx scripts/m474-ward-check.mts [outdir] [baseUrl]
+import { postLeg, boardLeg, blockedPosts, POST_BLOCKED, testPlayer } from './lib/arcade-post-guard.mts'
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 const out = process.argv[2] ?? 'docs/looks/m474-2026-12-06'; mkdirSync(out, { recursive: true })
@@ -49,6 +50,7 @@ async function leg(tag: string, phone: boolean) {
   } else await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${tag} ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument(`window.__name = (f) => f; try { localStorage.setItem('arcade.player', JSON.stringify({ id: 'jinchk${tag}' + Date.now().toString(36), name: 'jin-check-${tag}' })) } catch {}`)
+  const nb0 = blockedPosts().length // refused POSTs before this leg (desk + phone share one list)
   const shot = (n: string) => p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 82 })
   const sky = async () => {
     const r = await p.evaluate(() => { const c = document.querySelector('canvas')!.getBoundingClientRect(); return { x: c.x, y: c.y, w: c.width, h: c.height } })
@@ -114,7 +116,12 @@ async function leg(tag: string, phone: boolean) {
   await shot(`${tag}-e-over`)
 
   // #daily
-  if (shown > 0) {
+  if (shown > 0 && POST_BLOCKED) {
+    // default: the POST was refused in-page; judge the body the game tried to send (n/r when right, no row written)
+    const body = blockedPosts().slice(nb0).filter(x => x?.game === 'ward').at(-1)
+    postLeg(check, !!body && body.score === shown, `${tag} #daily: the run POSTs its shown score (${shown}) -> ${JSON.stringify(body ?? null)}`)
+    await boardLeg(check, `${tag} #daily: board has our run (${shown})`, async () => false)
+  } else if (shown > 0) {
     const me = await p.evaluate(() => { try { return JSON.parse(localStorage.getItem('arcade.player') || '{}').id } catch { return null } })
     const b2 = await (await fetch(`${url}/api/arcade/leaderboard?game=ward`, { cache: 'no-store' })).json() as any
     const mine = (b2.top || []).find((e: any) => e.id === me)

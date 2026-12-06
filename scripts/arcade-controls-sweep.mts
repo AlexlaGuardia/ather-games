@@ -9,8 +9,10 @@
 //   daily  a Daily run that ends POSTs to /api/arcade/leaderboard for that game
 // Turn-based puzzles (Rekindle, Mana'nana) have no clock: their pause legs are N-A unless they ship one.
 // "state holds still" = a per-game run clock (HUD number / canvas data hook) stops, else the canvas pixels stop.
-// Player name 'jin-check' (a daily row lands on today's public board; it rolls off at the UTC day change).
-// Usage: npx tsx scripts/arcade-controls-sweep.mts [baseUrl] [game,game,...]
+// Player name 'jin-check'. POSTs are BLOCKED by default (scripts/lib/arcade-post-guard.mts): a daily run that tries to
+// post reads n/r with the refused score; --allow-post sends it (a real row on that server's board).
+// Usage: npx tsx scripts/arcade-controls-sweep.mts [baseUrl] [game,game,...] [--no-daily] [--allow-post]
+import { POST_BLOCKED, blockedPosts } from './lib/arcade-post-guard.mts'
 import puppeteer from 'puppeteer-core'
 import { genTemplate, dailySeed } from '../src/app/rekindle/lib/generate.ts'
 import { scramble, rotMask } from '../src/app/rekindle/lib/puzzle.ts'
@@ -19,8 +21,9 @@ import { scramble, rotMask } from '../src/app/rekindle/lib/puzzle.ts'
 const noDaily = process.argv.includes('--no-daily')
 const argv = process.argv.filter(a => a !== '--no-daily')
 // Regression sweep 12-06: --no-daily still POSTed a rekindle daily row (rekindle's `start` opens "Daily Machine", the only
-// layout toEnd can solve). Under --no-daily every /api/arcade POST is now refused in-page and logged as BLOCKED.
-if (noDaily) await import('./lib/no-arcade-post.mts')
+// layout toEnd can solve). Since the no-post chore every run refuses /api/arcade POSTs unless --allow-post, so
+// --no-daily together with --allow-post still writes nothing from a daily pick, and the blocker covers the rest.
+if (noDaily && !POST_BLOCKED) await import('./lib/no-arcade-post.mts')
 const base = argv[2] ?? 'https://ather.games'
 const only = argv[3] ? argv[3].split(',') : null
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -312,9 +315,9 @@ for (const g of GAMES) {
     if (!ended) { note('enter', 'n/r', 'run did not reach its end card'); if (picked) note('daily', 'n/r', 'run did not end') }
     else {
       await sleep(2500)
-      const post = posts.find(x => x.game === g.id)
+      const post = [...posts, ...blockedPosts()].find(x => x?.game === g.id)
       const zero = await p.evaluate(() => [...document.querySelectorAll('.gx-value')].some(e => (e.textContent || '').trim() === '0'))
-      if (picked) note('daily', post ? 'PASS' : zero ? 'n/r' : 'FAIL', post ? `POST score ${post.score} after ${ctx.idleEnd?.toFixed(1)} s` : `no POST after the daily end (${ctx.idleEnd?.toFixed(1)} s${zero ? ', end score 0: a 0 never posts' : ''})`)
+      if (picked) note('daily', post ? (POST_BLOCKED ? 'n/r' : 'PASS') : zero ? 'n/r' : 'FAIL', post ? `${POST_BLOCKED ? 'POST blocked by default, refused body' : 'POST'} score ${post.score} after ${ctx.idleEnd?.toFixed(1)} s` : `no POST after the daily end (${ctx.idleEnd?.toFixed(1)} s${zero ? ', end score 0: a 0 never posts' : ''})`)
       await blurFocus(p); await sleep(300)
       await p.keyboard.press('Enter'); await sleep(900)
       const gone = !(await txt(p, g.endRe))

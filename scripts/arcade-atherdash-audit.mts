@@ -2,6 +2,9 @@
 // end-to-end daily submit, then read the GET board) + an Endless bot run for the curve + an idle run, then 390 portrait
 // (iPhone UA) for the phone deck. The bot knows the seeded course from the pure sim (lib/atherdash.ts) and steers by
 // synthetic keydown on window, keyed off the HUD score. Usage: npx tsx scripts/arcade-atherdash-audit.mts <outdir> [dailyStop]
+// Daily POSTs are BLOCKED by default (scripts/lib/arcade-post-guard.mts): the board leg is judged on the refused body
+// (n/r when right). --allow-post sends it (a real 'jin-audit' row on that server's atherdash board).
+import { postLeg, blockedPosts, POST_BLOCKED } from './lib/arcade-post-guard.mts'
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { makeWorld, start, tick, speedAt, GATE_HIT_Z, type World } from '../src/app/atherdash/lib/atherdash.ts'
@@ -104,8 +107,13 @@ async function arm(p: any, ev: any[], stop: number) {
   console.log('panel', lbPanel)
   const api = await (await fetch(`${url}/api/arcade/leaderboard?game=atherdash`)).json() as any
   console.log('GET board', JSON.stringify(api).slice(0, 300))
-  const row = api.top?.find((r: any) => r.name === 'jin-audit')
-  check(!!row && row.score === dScore, `GET board has the jin-audit row at ${dScore} (got ${row?.score})`)
+  if (POST_BLOCKED) {
+    const body = blockedPosts().filter(x => x?.game === 'atherdash').at(-1)
+    postLeg(check, !!body && body.score === dScore, `the daily run POSTs ${dScore} (refused body ${JSON.stringify(body ?? null)})`)
+  } else {
+    const row = api.top?.find((r: any) => r.name === 'jin-audit')
+    check(!!row && row.score === dScore, `GET board has the jin-audit row at ${dScore} (got ${row?.score})`)
+  }
   console.log('fps', JSON.stringify(fps))
   // restart path: click "dash again", is it the ready screen? Keyboard restart?
   await p.keyboard.press('Enter'); await sleep(400)

@@ -2,6 +2,7 @@
 // buttons), owner context (Gravitar is tier back-room = owner-only; a non-owner gets 307 -> /room).
 // Shots, layout boxes, fps, page errors, network calls to the leaderboard, keys that do nothing (Esc/P/R/M).
 // Usage: OWNER_KEY=... npx tsx scripts/arcade-gravitar-audit.mts <outdir>   (box browser lock)
+import './lib/arcade-post-guard.mts' // arcade POSTs refused by default; --allow-post to send
 import puppeteer from 'puppeteer-core'
 import { mkdirSync, existsSync, readFileSync } from 'fs'
 const out = process.argv[2] ?? '/tmp/gravitar-audit'; mkdirSync(out, { recursive: true })

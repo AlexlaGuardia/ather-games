@@ -4,7 +4,9 @@
 //     rekindle daily score (= charge left) to /api/arcade/leaderboard and the won overlay shows the daily board.
 //  C) 390 portrait: the title + START render and fit the viewport.
 // Shots to <outdir>. Usage: npx tsx scripts/m464-rekindle-check.mts [outdir] [baseUrl]
-// NOTE: leg B writes one real row ("jin-check") onto today's public rekindle board; it rolls off at the UTC day change.
+// POSTs are BLOCKED by default (scripts/lib/arcade-post-guard.mts): B2 is judged on the refused body and reads n/r,
+// B4 reads n/r. --allow-post sends it (one real 'jin-check' row on that server's rekindle board).
+import { postLeg, boardLeg, blockedPosts } from './lib/arcade-post-guard.mts'
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { genTemplate, dailySeed } from '../src/app/rekindle/lib/generate.ts'
@@ -59,16 +61,18 @@ async function page(w: number, h: number, ua?: string) {
   await sleep(2500)
   console.log(`daily seed ${s} par ${lv.par} charge ${lv.charge} taps ${taps}`)
   check(await hasText(p, 'Rekindled'), 'B1 1280: the Daily Machine clears from the sim answer')
-  const post = posts.find(x => x.game === 'rekindle')
-  check(!!post && post.score === lv.charge - taps, `B2 1280: daily clear POSTs a rekindle score = charge left (${lv.charge - taps}); got ${JSON.stringify(post ?? null)}`)
+  const post = [...posts, ...blockedPosts()].find(x => x.game === 'rekindle')
+  postLeg(check, !!post && post.score === lv.charge - taps, `B2 1280: daily clear POSTs a rekindle score = charge left (${lv.charge - taps}); got ${JSON.stringify(post ?? null)}`)
   await sleep(1500)
   check(await hasText(p, 'daily board'), 'B3 1280: the won overlay shows the daily board')
   await p.screenshot({ path: `${out}/d-daily-won-1280.png` })
   await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())
   await p.keyboard.press('Enter'); await sleep(600)
   check(await hasText(p, 'machines lit'), 'B5 1280: Enter on the Rekindled overlay returns to the network map')
-  const board = await p.evaluate(async () => (await fetch('/api/arcade/leaderboard?game=rekindle')).json())
-  check(!!board?.top?.some((e: any) => e.name === 'jin-check'), `B4 1280: GET board has the jin-check row (count ${board?.count})`)
+  await boardLeg(check, 'B4 1280: GET board has the jin-check row', async () => {
+    const board = await p.evaluate(async () => (await fetch('/api/arcade/leaderboard?game=rekindle')).json())
+    console.log(`board count ${board?.count}`); return !!board?.top?.some((e: any) => e.name === 'jin-check')
+  })
   await p.close()
 }
 

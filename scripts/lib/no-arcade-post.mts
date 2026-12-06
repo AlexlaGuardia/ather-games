@@ -25,9 +25,23 @@ const SHIM = `(() => {
   XMLHttpRequest.prototype.send = function (b) { if (this.__nap) { say(this.__nap, b); this.abort(); return } return os.call(this, b) }
 })()`
 
+// Every refused POST is also kept on globalThis.__arcadeBlocked ({ url, body }) so a check can score its daily leg
+// from the body the game TRIED to send (scripts/lib/arcade-post-guard.mts reads it).
+const G: any = globalThis
+G.__arcadeBlocked = G.__arcadeBlocked ?? []
+const B = '[no-arcade-post] BLOCKED '
 async function guard(p: any) {
   await p.evaluateOnNewDocument(SHIM)
-  p.on('console', (m: any) => { const t = m.text(); if (t.startsWith('[no-arcade-post]')) console.log(t) })
+  p.on('console', (m: any) => {
+    const t = m.text(); if (!t.startsWith('[no-arcade-post]')) return
+    console.log(t)
+    if (t.startsWith(B)) {
+      const rest = t.slice(B.length), sp = rest.indexOf(' ')
+      const url = sp < 0 ? rest : rest.slice(0, sp), raw = sp < 0 ? '' : rest.slice(sp + 1)
+      let body: any = raw; try { body = JSON.parse(raw) } catch {}
+      G.__arcadeBlocked.push({ url, body })
+    }
+  })
   p.on('request', (r: any) => { if (r.method() === 'POST' && r.url().includes('/api/arcade/')) console.log(`[no-arcade-post] LEAK ${r.url()}`) })
   return p
 }
@@ -37,6 +51,9 @@ function wrapCtx(c: any) {
   return c
 }
 const P: any = puppeteer
+// idempotent: a check that loads it by default AND the no-post-run wrapper must not wrap launch twice
+if (!G.__noArcadePostArmed) {
+G.__noArcadePostArmed = true
 const launch = P.launch.bind(P)
 P.launch = async (...a: any[]) => {
   const br = await launch(...a)
@@ -46,4 +63,5 @@ P.launch = async (...a: any[]) => {
   for (const pg of await br.pages()) await guard(pg)
   console.log('[no-arcade-post] armed')
   return br
+}
 }

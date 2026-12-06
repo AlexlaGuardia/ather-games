@@ -1,5 +1,20 @@
 # Arcade regression sweep, 2026-12-06 (end of the M462-M481 arcade overtime)
 
+> **Running arcade checks safely (since the no-post chore, 12-06).** The arcade checks that can reach a daily end card
+> (m463, m464, m465, m466, m467, m469, m470, m474, m416s6, arcade-controls-sweep, arcade-atherdash-audit,
+> arcade-gravitar-audit) import `scripts/lib/arcade-post-guard.mts` FIRST. By default it loads the no-arcade-post
+> blocker: every POST to `/api/arcade/*` is refused in-page, so a plain `npx tsx scripts/<check>.mts` writes **no row**
+> on a public daily board. Their daily legs then read **n/r** (a "POSTs its score" leg is judged on the refused body:
+> right body = n/r, wrong or missing body = FAIL; a "board has our row" leg is n/r), so a default run is green.
+> Test players are `jin-check-*` (never `wanderer`, the real anonymous default). Just run the check; no wrapper needed
+> (`scripts/no-post-run.mts` still works and is harmless on top).
+> **`--allow-post`** (anywhere on the command line) lets the POST through and prints a loud `!!` banner. Use it ONLY in a
+> slice that is about the daily path itself. ⚠ A dev server is NOT a sandbox for boards: `next dev` runs in
+> `/root/ather-games` and the route writes `<cwd>/data/leaderboards/*.json`, the same files prod serves, so an
+> `--allow-post` run against `tools/devwin.sh` still writes a public row. `scripts/arcade-post-guard-check.mts`
+> proves the flag against a throwaway stub server instead. Checks that already abort POSTs at the network
+> (m462, m470-s2, m477, m478, m480, m481, arcade-perf-sweep) are unchanged.
+
 play lane, agent play-regress, hub "jin [hub 2]". Every check ran ONCE against https://ather.games, serially,
 under `scripts/lib/no-arcade-post.mts` (box: `npx tsx --import ./scripts/lib/no-arcade-post.mts`; EliteDesk:
 `tools/edesk-check.sh scripts/no-post-run.mts scripts/<check>.mts`). The preload refuses every POST to `/api/arcade/*`

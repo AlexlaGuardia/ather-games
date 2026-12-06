@@ -6,6 +6,7 @@
 // scene animation; the board keeps its own dark panel and the backdrop seen through it stays dark in all 8 zones (?zone=);
 // fps with the 5 specials >= floor (s4 measured 59.9; brief: within 2). 0 page errors.
 // Shots: 1280 + 390 board per zone (?zone=<id>&look=specials) -> contact sheets.
+import './lib/arcade-post-guard.mts' // arcade POSTs refused by default; --allow-post to send
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import sharp from 'sharp'

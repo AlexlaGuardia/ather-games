@@ -8,7 +8,9 @@
 //  F) the daily title card shows today's best and the board's leader (reads "daily board").
 //  E) 390 portrait: the title + START render inside the viewport, or the desktop-only gate.
 // Shots to <outdir>. Usage: npx tsx scripts/m469-driftling-check.mts [outdir] [baseUrl]
-// NOTE: leg D writes one real row ("jin-check") onto today's public driftling board; it rolls off at the UTC day change.
+// POSTs are BLOCKED by default (scripts/lib/arcade-post-guard.mts): D2 is judged on the refused body and reads n/r,
+// D5 reads n/r. --allow-post sends it (one real 'jin-check' row on that server's driftling board).
+import { postLeg, boardLeg, blockedPosts } from './lib/arcade-post-guard.mts'
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 const out = process.argv[2] ?? 'docs/looks/m469-2026-12-06'; mkdirSync(out, { recursive: true })
@@ -81,16 +83,18 @@ async function page(w: number, h: number, ua?: string) {
   check(dead, 'D1 1280: an idle daily run ends on the end card')
   await sleep(2500)
   const over = await p.evaluate(() => { const t = [...document.querySelectorAll('div')].find(x => x.textContent === 'Swallowed' || x.textContent === 'The Deep Holds'); return Number(t?.nextElementSibling?.textContent ?? NaN) })
-  const post = posts.find(x => x.game === 'driftling')
-  check(!!post && post.score === over, `D2 1280: the daily run POSTs its score (${over}) to the driftling board; got ${JSON.stringify(post ?? null)}`)
+  const post = [...posts, ...blockedPosts()].find(x => x.game === 'driftling')
+  postLeg(check, !!post && post.score === over, `D2 1280: the daily run POSTs its score (${over}) to the driftling board; got ${JSON.stringify(post ?? null)}`)
   check(await hasText(p, 'daily board'), 'D3 1280: the end card shows the daily board')
   await p.screenshot({ path: `${out}/d-end-daily-1280.png` })
   await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())
   await sleep(400)
   await p.keyboard.press('Enter'); await sleep(900)
   check(await startVisible(p) && !(await ended(p)), 'D4 1280: Enter on the end card returns to the title for another run')
-  const board = await p.evaluate(async () => (await fetch('/api/arcade/leaderboard?game=driftling')).json())
-  check(!!board?.top?.some((e: any) => e.name === 'jin-check'), `D5 1280: GET board has the jin-check row (count ${board?.count})`)
+  await boardLeg(check, 'D5 1280: GET board has the jin-check row', async () => {
+    const board = await p.evaluate(async () => (await fetch('/api/arcade/leaderboard?game=driftling')).json())
+    console.log(`board count ${board?.count}`); return !!board?.top?.some((e: any) => e.name === 'jin-check')
+  })
 
   // F) the daily title card: today's best + the board's leader
   if (!(await startVisible(p))) { await p.goto(`${base}/driftling`, { waitUntil: 'networkidle2', timeout: 60000 }); await sleep(1200); await btn(p, '^daily #') }
