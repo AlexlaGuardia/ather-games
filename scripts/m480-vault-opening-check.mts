@@ -19,7 +19,7 @@ const base = process.argv[2] ?? 'https://ather.games'
 const out = process.argv[3] ?? 'docs/looks/m480-2026-12-06'
 mkdirSync(out, { recursive: true })
 const FPS_FLOOR = +(process.env.M480_FPS_FLOOR ?? 0)
-const GROUND_LO = 40, GROUND_HI = 80, SAT_CAP = 0.45, HORIZON_STEP = 2.5
+const GROUND_LO = 40, GROUND_HI = 80, SAT_CAP = 0.28, HORIZON_STEP = 2.5
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const br = await puppeteer.launch({ executablePath: '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio'] })
 let fails = 0
