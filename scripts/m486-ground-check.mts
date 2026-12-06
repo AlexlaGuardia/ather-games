@@ -71,7 +71,9 @@ try {
   const tp = (x: number, z: number, yaw: number, pitch = -0.08) => p.evaluate(`window.__drive.footTp(${x}, ${z}, ${yaw}, ${pitch})`)
   for (const key of SHOTS) {
     const f = pre.get(key); if (!f) { ok(false, `${key}: a pad to shoot`); continue }
-    await tp(f.at.x + f.fx * 11 + f.ex * 4, f.at.z + f.fz * 11 + f.ez * 4, yawTo(-f.fx * 11 - f.ex * 4, -f.fz * 11 - f.ez * 4), -0.12); await sleep(4000)
+    // from the street ~6 m out along the walker's way in (front, or a side for a sunk pad), facing the pad's middle (the desk)
+    const cx = f.at.x + f.approach.dx * 6, cz = f.at.z + f.approach.dz * 6
+    await tp(cx, cz, yawTo(f.x - cx, f.z - cz), -0.16); await sleep(4000)
     await p.screenshot({ path: `${out}/${key.replace(/[:]/g, '-')}-${tag}.jpg`, quality: 80 })
   }
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
