@@ -3,6 +3,7 @@
 // once, none twice over reloads; the right clue from the right folk; a lost place's clue carried by ITS folk to the next; the
 // object, the thanks; a player sees nothing and the save is byte-identical.
 //   npx tsx scripts/m128-tell-check.mts [--url https://ather.games] [--out dir]      (OWNER_KEY from env or .env)
+// M446 s2: every page load passes ?spine=0 (M457 12-05: a keeper with no tutorial save is sent to the Station course on the spine)
 import puppeteer, { type Page } from 'puppeteer-core'
 import { existsSync, readFileSync, mkdirSync } from 'node:fs'
 import { folkOf } from '../src/app/shimmer/open/ather/settlement-folk'
@@ -53,7 +54,7 @@ async function open(owner: boolean, seed: { save?: unknown; waymark?: unknown; f
   const I = (f: string, ...a: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__infect?.[f]?.(...a), f, a) as Promise<any>
   const raw = () => p.evaluate((k: string) => localStorage.getItem(k), SAVE)
   const load = async () => { await p.waitForFunction(() => !!(window as any).__ather?.wm, { timeout: 240000 }); await sleep(5000) }
-  const boot = async () => { await p.goto(`${url}/shimmer/open/ather?hour=13&infect=1`, { waitUntil: 'load', timeout: 240000 }); await load() }
+  const boot = async () => { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&infect=1`, { waitUntil: 'load', timeout: 240000 }); await load() }
   const reload = async () => { await p.reload({ waitUntil: 'load', timeout: 240000 }); await load() }
   const goto = async (x: number, z: number, near = 120) => poll(async () => { const s = await G('state'); if ((await G('zone')) === 'wilds' && s && Math.hypot((s.x ?? s.px) - x, (s.z ?? s.pz) - z) < near) return true; await G('wmGoto', x, z); await sleep(5000); return false }, 120000)
   const ride = async (w: unknown) => { for (let k = 0; k < 12; k++) { await G('travel', { kind: 'waymark', w }); if (await poll(async () => (await G('zone')) === 'wilds', 6000)) return true }; return false }   // re-sent while the Wilds index loads (m75 checks' way)

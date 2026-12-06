@@ -5,6 +5,7 @@
 // B: N (6 told) gets its 7th as a guest: the opening is NOT said; N leaves unheard, home alone: not said; its own next place cleared
 //    at home: the thanks + the 7th's folk line once, the opening once; then the plain hello.   0 page errors.
 //   npx tsx scripts/m156-guest-tell-check.mts [--url https://ather.games] [--only A|B]
+// M446 s2: every page load passes ?spine=0 (M457 12-05: a keeper with no tutorial save is sent to the Station course on the spine)
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 import type { Network } from '../src/app/shimmer/open/ather/network'
@@ -43,7 +44,7 @@ async function open(tag: string, id: string, seed: Record<string, unknown>, part
   return p
 }
 const load = async (p: Page) => {
-  await p.goto(`${url}/shimmer/open/ather?hour=13&infect=1`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&infect=1`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
   await sleep(2500)
 }

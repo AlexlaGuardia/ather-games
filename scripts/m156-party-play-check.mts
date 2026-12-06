@@ -12,6 +12,7 @@
 //   host's Wilds question).    --only VWF picks parts.
 // The scene is read through three's own devtools event (Scene / WebGLRenderer announce themselves), so any build can be read.
 //   npx tsx scripts/m156-party-play-check.mts [--url https://ather.games] [--only VWF] [--out dir]
+// M446 s2: every page load passes ?spine=0 (M457 12-05: a keeper with no tutorial save is sent to the Station course on the spine)
 import puppeteer, { type Page } from 'puppeteer-core'
 import { freshTut } from '../src/app/shimmer/open/ather/glade-tutorial'
 import { gladeNewbornSpot, GLADE_TILE } from '../src/app/shimmer/open/ather/glade-cluster'
@@ -45,7 +46,7 @@ async function open(tag: string, seed: Record<string, unknown>, w: number, h: nu
   return p
 }
 async function load(p: Page, q = '') {
-  await p.goto(`${url}/shimmer/open/ather?hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__mp && !!(window as any).__visit && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
   await sleep(2500)
 }

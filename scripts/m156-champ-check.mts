@@ -12,6 +12,7 @@
 //   (not at the node): Hollows well up round N (H's sim); a2 N alone at K: K's champion rises, H's, N shown it, H still > 90 m off,
 //   and H's HUD shows no bar for it; a3 it falls: K in both saves once; b H and N together at K2: ONE champion (H's; N runs none).
 //   npx tsx scripts/m156-champ-check.mts [--url https://ather.games] [--owner | --alone]
+// M446 s2: every page load passes ?spine=0 (M457 12-05: a keeper with no tutorial save is sent to the Station course on the spine)
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 import type { Network } from '../src/app/shimmer/open/ather/network'
@@ -51,7 +52,7 @@ async function open(tag: string, id: string, seed: Record<string, unknown>, part
   return p
 }
 const load = async (p: Page) => {
-  await p.goto(`${url}/shimmer/open/ather?hour=13${Q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13${Q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
   if (!bare) { const lf = await p.waitForFunction(() => (window as any).__flags?.()?.local, { timeout: 60000, polling: 500 }).then(h => h.jsonValue()).catch(() => null) as { bubbles?: boolean; champ2?: boolean; hollows2?: boolean } | null
     ok(lf?.bubbles === false && lf?.champ2 === false && lf?.hollows2 === false, `flags: ?champ2=0&hollows2=0&bubbles=0 -> this page's own flags bubbles ${lf?.bubbles} champ2 ${lf?.champ2} hollows2 ${lf?.hollows2} (want all false: the old fight)`) }

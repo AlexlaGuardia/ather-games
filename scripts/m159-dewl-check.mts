@@ -2,6 +2,7 @@
 // beside the usual drop (raw 1 · elements + hidden 2 · pure 3 · Ather 5); a node touched before dewls came still gives them; a full
 // bag leaves them lying and says so; walked over, the bag holds them, the signed first line shows once ever; a fall drops them with
 // the pack and walking back onto it returns them.   npx tsx scripts/m159-dewl-check.mts [--url ...] [--out dir] [--only raw,pure]
+// M446 s2: every page load passes ?spine=0 (M457 12-05: a keeper with no tutorial save is sent to the Station course on the spine)
 import puppeteer from 'puppeteer-core'
 import { readFileSync, existsSync, mkdirSync } from 'fs'
 import { parseWilds, walkableIn, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
@@ -58,7 +59,7 @@ const frame = async () => { try { await p.screenshot({ path: `${out}/_f.png`, cl
 const ls = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k)
 const text = () => p.evaluate(() => document.body.innerText)
 const bag = async () => (((await ls('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).reduce((a, s) => a + (s?.id === 'dewl' ? s.n : 0), 0)
-const load = async () => { await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.travel && !!(window as any).__ather?.mine, { timeout: 240000, polling: 1000 }); await sleep(3000) }
+const load = async () => { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.travel && !!(window as any).__ather?.mine, { timeout: 240000, polling: 1000 }); await sleep(3000) }
 const travel = async (c: { tile: string; lx: number; lz: number; sx: number; sz: number }) => {
   for (let k = 0; k < 14; k++) {
     await p.evaluate((c) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'm159', tile: c.tile, x: c.lx, y: 0, z: c.lz, biome: 4, made: 0 } }), c); await sleep(4000); await frame()

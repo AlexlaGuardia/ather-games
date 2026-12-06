@@ -16,6 +16,7 @@
 //   there, the lots' ground is level on its pads (live ground under each footprint within 0.25 m of the pad) and the live ground meets
 //   the spur (within 0.6 m); the Dash tent beside it stands on dry ground (raw tiles from prod, settlement-routes tentSiteOk).
 //   OWNER_KEY=... npx tsx scripts/m237-settlements-check.mts [--url https://ather.games] [--out dir]
+// M446 s2: every page load passes ?spine=0 (M457 12-05: a keeper with no tutorial save is sent to the Station course on the spine)
 import puppeteer, { type Page, type HTTPRequest } from 'puppeteer-core'
 import { createHash } from 'crypto'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
@@ -79,7 +80,7 @@ async function keeper(layer: string, tag: string, vp: { width: number; height: n
   await kp.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   const A = (fn: string, ...a: unknown[]) => kp.evaluate((f: string, x: unknown[]) => (window as W).__ather?.[f]?.(...x), fn, a)
   const boot = async () => {
-    await kp.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+    await kp.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
     await dismissStartCard(kp)
     await kp.waitForFunction(() => (window as W).__ather?.wildsLoaded?.().length > 0, { timeout: 240000, polling: 1000 }); await sleep(2000)
     const greg = { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 0, made: 0 }

@@ -8,6 +8,7 @@
 //   N's three ledger keys byte-identical, H's untouched by N; 5 N reloads: H's again, bytes the same (but the spread's load stamp);
 //   6 H's page drops: N reads its own within 15 s; H back: H's again; 7 N leaves the party: own back, bytes identical; 8 no page errors
 //   npx tsx scripts/m156-host-wilds-check.mts [--url https://ather.games] [--owner]
+// M446 s2: every page load passes ?spine=0 (M457 12-05: a keeper with no tutorial save is sent to the Station course on the spine)
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 import type { Network } from '../src/app/shimmer/open/ather/network'
@@ -42,7 +43,7 @@ async function open(tag: string, id: string, seed: Record<string, unknown>): Pro
   return p
 }
 const load = async (p: Page) => {
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
   await sleep(2500)
 }
