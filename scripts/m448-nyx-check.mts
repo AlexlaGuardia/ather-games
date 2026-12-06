@@ -39,7 +39,16 @@ const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz)   // the walker f
 // Station, so a town's drawn buildings = its cleared plan's (Rune Hold: the Station + 3 stand-ins; Ashfeld, Gale Haven: none)
 setNyxClear(true)
 const standing = new Map(meta.places.map((q, i) => [q.id, cachedPlan(R, i).buildings.length] as const))
+// ★ M461 follow-up (magi-m448fix 12-06): with the Station cut laid (spine on: page.tsx cutStationFor, continent/station-cut.ts)
+// the walk-in hall (station-hall.tsx, window.__hall) stands where the Station block stood, and foot-solids.ts withoutHall drops
+// every front:'station' building from Rune Hold's shown plan. This node region has no cut, so count those blocks here and
+// subtract them when the page says the hall is up (the count comes from the plan, never a literal)
+const rhi = meta.places.findIndex(q => q.id === 'rune-hold')
+const rhStation = cachedPlan(R, rhi).buildings.filter(b => b.front === 'station').length
+const rhStandIns = cachedPlan(R, rhi).buildings.length - rhStation
 setNyxClear(null)
+// the ruling (Alex 12-05 17:52) pinned on the plan itself: Rune Hold = the Station + 3 stand-ins
+ok(rhStation === 1 && rhStandIns === 3, `Rune Hold's cleared plan: the Station (${rhStation}) + 3 stand-ins (${rhStandIns})`)
 
 const errs: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
@@ -61,12 +70,15 @@ try {
 
   // ── 1. THE SURFACE: only the Station
   ok(await p.evaluate(() => (window as any).__towns.nyxClear === true), 'the clear is on by default (no ?nyxclear)')
+  const hallUp = await poll(() => p.evaluate(() => !!(window as any).__hall), 8000)   // the Station cut is laid: the hall replaces the Station block
+  if (hallUp) standing.set('rune-hold', standing.get('rune-hold')! - rhStation)
+  console.log(`(the Station hall is ${hallUp ? 'up: Rune Hold expects the plan minus the Station block' : 'not up: the Station block stands'}, ${standing.get('rune-hold')} building(s))`)
   for (const id of ['ashfeld', 'gale-haven', 'rune-hold']) {
     const q = meta.places.find(x => x.id === id)!
     await tp(q.x + 30, q.z + 30, yawTo(-1, -1), -0.12)
     const seen = await poll(async () => (await towns()).some(t => t.place === id), 30000)
     const t = (await towns()).find(x => x.place === id)
-    ok(seen && !!t && t.buildings === standing.get(id) && (id === 'rune-hold' ? t.buildings === 4 : t.buildings === 0), `${id}: ${t?.buildings ?? '?'} building(s) drawn (${id === 'rune-hold' ? 'the Station + 3 stand-ins' : 'none'})`)
+    ok(seen && !!t && t.buildings === standing.get(id) && (id === 'rune-hold' ? t.buildings === rhStandIns + (hallUp ? 0 : rhStation) : t.buildings === 0), `${id}: ${t?.buildings ?? '?'} building(s) drawn (${id === 'rune-hold' ? (hallUp ? 'the 3 stand-ins; the Station is the walk-in hall' : 'the Station + 3 stand-ins') : 'none'})`)
     await sleep(2500); await p.screenshot({ path: `${out}/a-${id}.jpg`, quality: 80 })
   }
   const all = await towns()
