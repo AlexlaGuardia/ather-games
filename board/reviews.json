@@ -663,5 +663,18 @@
  "M485": {
   "verdict": "keep",
   "at": "2026-12-06T15:29:18.548Z"
+ },
+ "M486": {
+  "verdict": "keep",
+  "at": "2026-12-06T19:58:32.731Z"
+ },
+ "M489": {
+  "verdict": "keep",
+  "at": "2026-12-06T19:58:42.180Z"
+ },
+ "M490": {
+  "verdict": "fix",
+  "note": "oh yea now we are getting closer, so now what i would like to see is we remove a bit of the ui and replace it with realism ..the table has to be bigger so theres room, each player has the cards floating in front of them using mana when its their turn, the discarded cards lay on the table (if we can get an animation of the cards going from laying upside down on the table and then floating into position that would be awesome), but for the player view they should have a hold tab key to view the table from overhead ..im thinking when its the players turn that view kicks in so the player can choose where to draw from.. as each player get their turn it can go from draw, then hand animation to pick which card to discard, after discarding the player gains control until thier next turn to use tab or move the camera a bit to look at the players.. id like this to feel very cozy like four friends sitting around a huge table playing magi\n",
+  "at": "2026-12-06T21:10:11.223Z"
  }
 }
