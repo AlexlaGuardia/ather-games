@@ -1,5 +1,5 @@
 // ── BETA M117 slice 3: HOLLOWS RESPECT BUILDINGS, ON THE LIVE PAGE ─────────────────────────────────────────────────────
-// A fresh profile (born in the Glade, out by the gate's E, as node-check), then to a generated settlement whose trade
+// A keeper past birth (folk-check's way in, M446 s2), then to a generated settlement whose trade
 // buildings stand (settlement-check's travel). With one house between the keeper and the Hollows:
 //   1. the house's walls are in the Hollows' structure query (__ather.walls)
 //   2. a floater's spit at the keeper behind the house hits the WALL: combat.wallHits +1, keeper hp unchanged
@@ -8,13 +8,11 @@
 // Hooks: __ather.travel / tp / state / zone / combat / walls, __settlements.built, __fight.hp. Positions are set in the sim.
 //   npx tsx scripts/m117-hollows-walls-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
-import { gateToWilds, GATE_PROMPT } from './lib/glade-gate.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
 import { readFileSync } from 'node:fs'
 import { withGlade, type Network } from '../src/app/shimmer/open/ather/network'
 import { settlementLots } from '../src/app/shimmer/open/ather/settlement-lots'
 import { segmentHit, type Structures } from '../src/app/shimmer/open/ather/obstacles'
 import type { Box } from '../src/app/shimmer/open/terrain-world'
-import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp')
@@ -34,25 +32,16 @@ try {
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   const poll = async (fn: () => Promise<boolean>, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(300) } return false }
   const stt = () => p.evaluate(() => { const a = (window as any).__ather.state(); return { x: a.px, y: a.py, z: a.pz } }) as Promise<{ x: number; y: number; z: number }>
-  // ── fresh profile: born in the Glade, out by the gate (node-check's route) ──
+  // ── into the Wilds. M446 s2: this was a fresh profile born in the Glade and out by its gate (node-check's route); the newborn route
+  // has moved since (M251 First Steps, M457 newborn spawn, in flight 12-05: on prod a fresh keeper never reached the Glade) and is not
+  // this check's subject (the Hollows and the walls are), so it takes folk-check's way in: a keeper past birth, the travel hook.
+  await p.evaluateOnNewDocument(() => { if (!localStorage.getItem('ather:shimmer:birthRune')) localStorage.setItem('ather:shimmer:birthRune', 'star') })
   await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
-  await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2000)
-  for (let t = 0; t < 90000 && !(await p.evaluate(() => (window as any).__ather.zone() === 'glade' || !!document.querySelector('[data-panel="birth"]') || !!document.querySelector('[data-creator-done]'))); t += 500) await sleep(500)
-  if (await p.evaluate(() => !!document.querySelector('[data-panel="birth"]'))) {
-    const box = await p.evaluate(() => { let best: DOMRect | null = null, area = Infinity
-      for (const e of document.querySelectorAll<HTMLElement>('button, a, [role="button"], div, span')) { const t = (e.innerText ?? '').trim(); if (!t || !/^BE BORN/i.test(t) || t.length > 40) continue
-        const r = e.getBoundingClientRect(); if (r.width < 4 || r.height < 4) continue; if (r.width * r.height < area) { area = r.width * r.height; best = r } }
-      return best && { x: best.x + best.width / 2, y: best.y + best.height / 2 } })
-    if (box) await p.mouse.click(box.x, box.y)
+  await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 240000 }); await sleep(2000)
+  for (let i = 0; i < 40 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds'; i++) {
+    await p.evaluate((T, x, z) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'm117-check', tile: T, x, y: 0, z, biome: 2, made: 0 } }), tile.name, st.x - tx * 1000, st.z - tz * 1000)
+    await sleep(3000)
   }
-  for (let t = 0; t < 45000 && !(await p.evaluate(() => (window as any).__ather.zone() === 'glade')); t += 500) { await p.evaluate(() => document.querySelector<HTMLElement>('[data-creator-done]')?.click()).then(() => passBirthKit(p, 0)); await sleep(500) }
-  await p.waitForFunction(() => (window as any).__ather.zone() === 'glade', { timeout: 60000 })
-  { const gate = { x: -212, z: 212 }, sx = gate.x + 2.4, sz = gate.z - 0.4
-    await p.evaluate((x, z, y) => (window as any).__ather.gladeAt(x, z, y), sx, sz, Math.atan2(-(gate.x - sx), -(gate.z - sz)))
-    // M446 s2: a fresh keeper is in First Steps (M251 s2 17bccc5c): the gate reads 'E · the gate' and walks STRAIGHT to the Wilds, no
-    // fold map, so waiting for '(fold map)' + a map pick never got out. gateToWilds takes the map if one opens, else the straight walk.
-    await p.waitForFunction((re: string) => new RegExp(re).test(document.body.innerText), { timeout: 15000 }, GATE_PROMPT.source).catch(() => {})
-    await p.keyboard.press('KeyE'); await gateToWilds(p) }
   await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 90000 })
   console.log('in the Wilds')
   // ── to the settlement ──
