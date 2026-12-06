@@ -1,0 +1,51 @@
+{
+ "bg": 16711935,
+ "dome": 1,
+ "groundMeshes": 2,
+ "underMeshes": 2,
+ "topN": 90434,
+ "miss": 0,
+ "missAt": [],
+ "on": {
+  "m": 0,
+  "below": 230400,
+  "calls": 34
+ },
+ "off": {
+  "m": 0,
+  "below": 230400,
+  "calls": 32
+ },
+ "bare": {
+  "m": 230317,
+  "below": 230400,
+  "calls": 32
+ },
+ "results": [
+  {
+   "name": "E seam shows grass",
+   "ok": false,
+   "note": "underlay wears the ground's material: true · ground on vs ground hidden (underlay only), lower frame in 16 px blocks: mean |diff| 8.21/255, 24.2% of blocks off by > 12 · s2 flat underlay, same eye: mean 8.70, 26.1% of blocks off"
+  },
+  {
+   "name": "A clear colour",
+   "ok": true,
+   "note": "background #ff00ff (want ff00ff, never sky) · dome uSeam 1"
+  },
+  {
+   "name": "B underlay under every top tri",
+   "ok": true,
+   "note": "2 ground meshes, 90434 top tris, 2 underlay meshes, 0 without an underlay "
+  },
+  {
+   "name": "C underlay draws",
+   "ok": true,
+   "note": "ground hidden: 100.0% of the lower frame is underlay (magenta)"
+  },
+  {
+   "name": "D page errors",
+   "ok": true,
+   "note": "0 "
+  }
+ ]
+}
