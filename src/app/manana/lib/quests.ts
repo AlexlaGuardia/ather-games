@@ -50,8 +50,8 @@ export const LEVELS: Level[] = [
   // Spirit Meadows: collars (teach)
   { id: 7, name: 'Snap the Collar', blurb: 'free the caught', goal: { kind: 'free', target: 5 }, moves: 14, puffs: 1, collars: 5, tip: 'Match next to a collared orb to snap its collar.' },
   // Gloview Village: score, chains + specials (teach, test)
-  { id: 8, name: 'Ather Rising', blurb: 'the raw substance', goal: { kind: 'score', target: 2200 }, moves: 16, puffs: 2, tip: 'Chain matches to heat the meter. Full heat fires the Surge.' },
-  { id: 9, name: 'The Deep', blurb: 'as far as it goes', goal: { kind: 'score', target: 3200 }, moves: 18, puffs: 3 },
+  { id: 8, name: 'Ather Rising', blurb: 'the raw substance', goal: { kind: 'score', target: 2550 }, moves: 16, puffs: 2, tip: 'Chain matches to heat the meter. Full heat fires the Surge.' },
+  { id: 9, name: 'The Deep', blurb: 'as far as it goes', goal: { kind: 'score', target: 3950 }, moves: 18, puffs: 3 },
   // The Outfields: colour collect under spreading clouds (teach, test)
   { id: 10, name: 'Deep Roots', blurb: 'the ground answers', goal: { kind: 'collect', target: 28, color: 3 }, moves: 16, puffs: 5 },
   { id: 11, name: "Heart's Match", blurb: 'the warm colour', goal: { kind: 'collect', target: 31, color: 4 }, moves: 16, puffs: 7 },
@@ -85,21 +85,25 @@ export function noteMove(f: RunFeats, steps: { spawned: { kind: string }[] }[], 
 }
 export const CHAIN_FEAT = 4 // links in one move's cascade for the 4-chain feat
 
+// M430 fix 12-06: retuned after the combo bonus (match3 comboBonus) raised scores ~25%: the greedy bot now earns
+// ★2 on ~65-75% of its clears on every level (was ~50%); only the levels the bonus pushed past 75% went up.
+// The two SCORE-goal levels (8, 9) had their goal raised with it (2200->2550, 3200->3950) so their clear rate stays where
+// it was (the zone curve); their ★2 still moved from ~57-64% to ~70% of clears.
 const TUNING: Record<number, { score2: number; bonus: Bonus }> = {
-  1: { score2: 1200, bonus: { kind: 'moves', n: 10 } },
-  2: { score2: 1400, bonus: { kind: 'feat', feat: 'prism' } },
+  1: { score2: 1250, bonus: { kind: 'moves', n: 10 } },
+  2: { score2: 1425, bonus: { kind: 'feat', feat: 'prism' } },
   3: { score2: 550, bonus: { kind: 'nocloud' } },
   4: { score2: 900, bonus: { kind: 'moves', n: 5 } },
   5: { score2: 550, bonus: { kind: 'feat', feat: 'chain4' } },
   6: { score2: 1500, bonus: { kind: 'feat', feat: 'prism' } },
   7: { score2: 700, bonus: { kind: 'nocloud' } },
-  8: { score2: 2300, bonus: { kind: 'moves', n: 6 } },
-  9: { score2: 3300, bonus: { kind: 'nocloud' } },
-  10: { score2: 2500, bonus: { kind: 'feat', feat: 'prism' } },
-  11: { score2: 2750, bonus: { kind: 'moves', n: 5 } },
-  12: { score2: 2700, bonus: { kind: 'nocloud' } },
+  8: { score2: 2650, bonus: { kind: 'moves', n: 6 } },
+  9: { score2: 4025, bonus: { kind: 'nocloud' } },
+  10: { score2: 2800, bonus: { kind: 'feat', feat: 'prism' } },
+  11: { score2: 3100, bonus: { kind: 'moves', n: 5 } },
+  12: { score2: 2900, bonus: { kind: 'nocloud' } },
   13: { score2: 1150, bonus: { kind: 'feat', feat: 'surge' } },
-  14: { score2: 3300, bonus: { kind: 'nocloud' } },
+  14: { score2: 3625, bonus: { kind: 'nocloud' } },
 }
 for (const lv of LEVELS) if (TUNING[lv.id]) Object.assign(lv, TUNING[lv.id])
 

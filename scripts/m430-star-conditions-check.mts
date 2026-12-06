@@ -50,8 +50,12 @@ chk('L1 card shows 3 star conditions', conds.length === 3, JSON.stringify(conds)
 chk('L1 conditions = goal / score / bonus', /^Clear 15 Water$/.test(conds[0] ?? '') && (conds[1] ?? '').includes(S2.toLocaleString()) && (conds[2] ?? '').includes(String(N3)), JSON.stringify(conds))
 chk('the meter carries the ★2 score notch', await p.evaluate(() => document.querySelectorAll('[data-star-notch]').length === 1))
 await p.screenshot({ path: `${out}/l1-card-1280.jpg`, type: 'jpeg', quality: 80 })
-await p.evaluate(() => { const W = window as unknown as { __wins: unknown[]; __seen: boolean }; W.__wins = []; W.__seen = false
-  new MutationObserver(() => { const e = document.querySelector('[data-win-stars]')
+await p.evaluate(() => { const W = window as unknown as { __wins: unknown[]; __seen: boolean; __bonus: string[]; __bonusSum: number }; W.__wins = []; W.__seen = false; W.__bonus = []; W.__bonusSum = 0
+  new MutationObserver((recs) => {
+    // M430 fix: every combo-bonus popup ("+N", its own span) and the meter's running bonus total
+    for (const r of recs) r.addedNodes.forEach(n => { if (n instanceof HTMLElement && n.hasAttribute('data-bonus-popup')) W.__bonus.push(n.textContent ?? '') })
+    W.__bonusSum = Math.max(W.__bonusSum, Number(document.querySelector('[data-score-meter]')?.getAttribute('data-combo-bonus') ?? 0))
+    const e = document.querySelector('[data-win-stars]')
     if (!e) { W.__seen = false; return }
     if (W.__seen) return
     W.__seen = true
@@ -96,6 +100,10 @@ while (clears < maxClears && !(goalOnly && withScore) && Date.now() - t0 < 90000
   else break
 }
 console.log(`  clears ${clears} in ${tries} tries`)
+// M430 fix (Alex 12-06 'bonuses on combos'): a chain link past the first or a special set off / forged pays a combo bonus
+const bon = await p.evaluate(() => { const W = window as unknown as { __bonus: string[]; __bonusSum: number }; return { pops: W.__bonus, sum: W.__bonusSum } })
+chk('a combo or chain awarded a bonus popup (+N)', bon.pops.length > 0 && bon.pops.every(t => /^\+\d[\d,]*$/.test(t)), `${bon.pops.length} popups ${JSON.stringify(bon.pops.slice(0, 6))}`)
+chk('the combo bonus counted into the run (meter bonus total > 0)', bon.sum > 0, `max run bonus ${bon.sum}`)
 chk('a goal-only clear showed 1 star', goalOnly)
 chk('a goal + score clear showed >= 2 stars with the score row met', withScore)
 // old saves: the s8 count map loads onto the trail nodes

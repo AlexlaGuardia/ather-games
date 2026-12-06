@@ -82,7 +82,7 @@ type FxSpec =
   | { t: 'ring'; x: number; y: number; color: string }
   | { t: 'flash' }
   | { t: 'mote'; x: number; y: number; dx: number; dy: number; color: string; delay?: number }
-  | { t: 'score'; x: number; y: number; text: string; size: number }
+  | { t: 'score'; x: number; y: number; text: string; size: number; bonus?: boolean }
 type Fx = FxSpec & { id: number }
 
 const RAINBOW = 'conic-gradient(from 210deg, #f0a526, #e8554e, #9b5ad2, #37a3e6, #48b56f, #f0a526)'
@@ -121,6 +121,7 @@ function voTierFor(step: ResolveStep, cascade: number): VoTrigger | null {
 export default function MananaPage() {
   const [board, setBoardState] = useState<Cell[]>([])
   const [score, setScore] = useState(0)
+  const [bonusSum, setBonusSum] = useState(0) // M430 fix: this run's combo bonus total (chain links + specials triggered)
   const [best, setBest] = useState(0)
   const [moves, setMovesState] = useState(START_MOVES)
   const [milestones, setMilestones] = useState(0)
@@ -240,6 +241,7 @@ export default function MananaPage() {
     setShared(false)
     scoreRef.current = 0
     setScore(0)
+    setBonusSum(0)
     movesRef.current = START_MOVES
     setMovesState(START_MOVES)
     milestonesRef.current = 0
@@ -353,7 +355,7 @@ export default function MananaPage() {
     let b0 = seedPuffs(reshuffle(rngRef.current), rngRef.current, lv.puffs)
     if (lv.collars) b0 = seedCollars(b0, rngRef.current, lv.collars)
     apply(b0)
-    scoreRef.current = 0; setScore(0)
+    scoreRef.current = 0; setScore(0); setBonusSum(0)
     movesRef.current = lv.moves; setMovesState(lv.moves)
     questGotRef.current = 0; setQuestGot(0)
     milestonesRef.current = 0; setMilestones(0)
@@ -561,6 +563,15 @@ export default function MananaPage() {
     for (const i of matched) { const p = xy(i); sx += cellCenter(p.x, bp); sy += cellCenter(p.y, bp) }
     spawnFx([{ t: 'score', x: sx / matched.length, y: sy / matched.length, text: `+${gained.toLocaleString()}`, size: popupSize(gained, mult) }], 900)
   }
+  // M430 fix: the combo bonus (a chain link past the first, a special set off or forged) gets its own number-only
+  // "+N" just under the score popup, so a combo visibly pays. It is already inside gained.
+  const bonusPopup = (matched: number[], bonus: number) => {
+    const bp = boardPx
+    if (!bp || !matched.length || bonus <= 0) return
+    let sx = 0, sy = 0
+    for (const i of matched) { const p = xy(i); sx += cellCenter(p.x, bp); sy += cellCenter(p.y, bp) }
+    spawnFx([{ t: 'score', x: sx / matched.length, y: sy / matched.length + bp / 14, text: `+${bonus.toLocaleString()}`, size: 16, bonus: true }], 1000)
+  }
   // a small board shake on a Star / Burst / Prism detonation
   const shakeBoard = () => {
     const el = boardElRef.current
@@ -608,6 +619,7 @@ export default function MananaPage() {
       scoreRef.current += step.gained
       setScore(scoreRef.current)
       scorePopup(step.matched, step.gained, step.mult)
+      if (step.bonus > 0) { bonusPopup(step.matched, step.bonus); setBonusSum((b) => b + step.bonus) }
       if (step.fired.some((k) => k === 'star' || k === 'burst' || k === 'prism')) shakeBoard()
       awardMilestones()
       const call = calloutFor(step)
@@ -852,7 +864,7 @@ export default function MananaPage() {
   const hs = heatStep(surgeHeat)
   const heatA = hs / HEAT_STEPS // 0..1
   const meterEl = (
-    <div data-hud="SCORE" data-score-meter data-heat-step={hs} data-heat={Math.round(surgeHeat)} data-heat-fading={heatFading ? '1' : '0'}
+    <div data-hud="SCORE" data-score-meter data-combo-bonus={bonusSum} data-heat-step={hs} data-heat={Math.round(surgeHeat)} data-heat-fading={heatFading ? '1' : '0'}
       title={`${LABELS.meterName} ${score.toLocaleString()}`} aria-label={`${LABELS.meterName} ${score.toLocaleString()}`}
       className={`relative rounded-xl border ${desk ? 'px-3 py-2' : 'px-2 py-1.5'} transition-[box-shadow,border-color,background-color] duration-500`}
       style={{
@@ -1011,7 +1023,9 @@ export default function MananaPage() {
                   if (f.t === 'beamV') return <span key={f.id} className="manana-beamV" style={{ left: f.x, width: beamT, transformOrigin: `center ${f.oy - 8}px`, ['--c' as string]: f.color } as React.CSSProperties} />
                   if (f.t === 'ring') return <span key={f.id} className="manana-ring" style={{ left: f.x, top: f.y, width: boardPx * 1.1, height: boardPx * 1.1, ['--c' as string]: f.color } as React.CSSProperties} />
                   if (f.t === 'flash') return <span key={f.id} className="manana-flash" />
-                  if (f.t === 'score') return <span key={f.id} data-score-popup className="manana-score" style={{ left: f.x, top: f.y, fontSize: f.size }}>{f.text}</span>
+                  if (f.t === 'score') return f.bonus
+                    ? <span key={f.id} data-bonus-popup className="manana-score manana-bonus" style={{ left: f.x, top: f.y, fontSize: f.size }}>{f.text}</span>
+                    : <span key={f.id} data-score-popup className="manana-score" style={{ left: f.x, top: f.y, fontSize: f.size }}>{f.text}</span>
                   return <span key={f.id} className="manana-mote" style={{ left: f.x, top: f.y, animationDelay: `${f.delay ?? 0}ms`, ['--c' as string]: f.color, ['--dx' as string]: `${f.dx}px`, ['--dy' as string]: `${f.dy}px` } as React.CSSProperties} />
                 })}
               </div>
@@ -1217,6 +1231,7 @@ export default function MananaPage() {
         .manana-hint{ animation: manana-hint 1.1s ease-in-out infinite; z-index:5 }
         @keyframes manana-score{ 0%{ opacity:0; transform:translate(-50%,-30%) scale(.6) } 18%{ opacity:1; transform:translate(-50%,-60%) scale(1.1) } 70%{ opacity:1 } 100%{ opacity:0; transform:translate(-50%,-140%) scale(1) } }
         .manana-score{ position:absolute; font-weight:900; color:#fff; white-space:nowrap; text-shadow:0 0 10px #ffd884, 0 2px 4px rgba(0,0,0,.8); animation:manana-score .9s ease-out forwards; }
+        .manana-bonus{ color:#e2c6ff; text-shadow:0 0 10px #a855f7, 0 2px 4px rgba(0,0,0,.8); animation-duration:1s; animation-delay:.12s; opacity:0; }
         @keyframes manana-winbanner{ 0%{ transform:scale(.4) rotate(-4deg); opacity:0 } 24%{ transform:scale(1.14) rotate(1deg); opacity:1 } 44%{ transform:scale(1) rotate(0) } 82%{ transform:scale(1); opacity:1 } 100%{ transform:scale(1.06); opacity:0 } }
         .manana-winbanner{ animation:manana-winbanner 2.1s cubic-bezier(.3,1.3,.4,1) forwards; }
         @keyframes manana-winstars{ 0%,88%{ opacity:1 } 100%{ opacity:0 } }

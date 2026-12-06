@@ -31,6 +31,14 @@ export const isPuff = (c: Cell) => c.puff === true
 export const isCollared = (c: Cell) => c.collared === true
 export const PUFF_BONUS = 30 // score for clearing one puff
 export const COLLAR_BONUS = 25 // score for snapping one collar (freeing the orb)
+// M430 fix (Alex 12-06 "bonuses on combos, everytime something is triggered"): a flat bonus on top of the
+// cleared-orb score, NOT multiplied by the cascade heat. Each chain link after the first pays CHAIN_BONUS x its
+// link number (2nd +CHAIN_BONUS, 3rd +2x, ...), and every special that fires or is forged pays TRIGGER_BONUS.
+export const CHAIN_BONUS = 20
+export const TRIGGER_BONUS = 15
+/** the combo bonus one resolve step pays: cascade = 0-based link, fired = specials set off, forged = specials bloomed */
+export const comboBonus = (cascade: number, fired: number, forged: number): number =>
+  Math.max(0, cascade) * CHAIN_BONUS + (fired + forged) * TRIGGER_BONUS
 
 export const idx = (x: number, y: number) => y * W + x
 export const xy = (i: number) => ({ x: i % W, y: Math.floor(i / W) })
@@ -272,7 +280,8 @@ export interface ResolveStep {
   blasts: { i: number; kind: Kind; color: number }[] // where each special fired (drives beams)
   fallen: Cell[]
   fall: number[] // per-cell fall distance in rows (drives the gravity animation; 0 = didn't move)
-  gained: number
+  gained: number // cleared orbs x heat + the combo bonus (bonus is included)
+  bonus: number // M430 fix: the combo bonus part of gained (chain link + specials triggered); drives its own popup
   mult: number // cascade multiplier shown as "ather heat"
   puffs: number // puffs burst this cascade
   freed: number // collars snapped this cascade (orbs freed)
@@ -397,8 +406,9 @@ export function resolve(board: Cell[], rng: Rng, opts: { swapAt?: number; forced
 
     const { board: fallen, fall } = collapse(cleared, rng)
     const mult = 1 + cascade * 0.5
-    const gained = Math.round((toClear.size * 10 + puffs * PUFF_BONUS + freed * COLLAR_BONUS) * mult)
-    steps.push({ matched: [...finalClear], spawned: applySpawns.map((s) => ({ i: s.i, kind: s.kind })), fired, blasts, fallen, fall, gained, mult, puffs, freed, colorCounts })
+    const bonus = comboBonus(cascade, fired.length, applySpawns.length)
+    const gained = Math.round((toClear.size * 10 + puffs * PUFF_BONUS + freed * COLLAR_BONUS) * mult) + bonus
+    steps.push({ matched: [...finalClear], spawned: applySpawns.map((s) => ({ i: s.i, kind: s.kind })), fired, blasts, fallen, fall, gained, bonus, mult, puffs, freed, colorCounts })
     cur = fallen
     cascade++
   }
