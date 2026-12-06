@@ -1,0 +1,239 @@
+box browser UP for 'sprites': M482 post-deploy compare + fill + shots
+PASS updraft: panel DOM without ?panel identical to the pre-deploy snapshot (3 panel nodes, 5573 B)
+PASS ward: panel DOM without ?panel identical to the pre-deploy snapshot (6 panel nodes, 5743 B)
+PASS rekindle: panel DOM without ?panel identical to the pre-deploy snapshot (2 panel nodes, 1247 B)
+RESULT ALL PASS
+PASS atherdash 1280x800: no fill element without ?panel=fill
+PASS atherdash 1280x800: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS atherdash 1280x800: key legend plate in the panel column
+PASS atherdash 1280x800: daily top 3 (3 rows: 1 jin-audit 30 | 2 wanderer 1 | 3 wanderer 1)
+PASS atherdash 1280x800: tagline = games.ts
+PASS atherdash 1280x800: fill content fits (content 613 <= box 613, last bottom 379 <= 766)
+PASS atherdash 1280x800: housing inside the viewport (bottom 779 <= 800) and not grown (759 vs 759)
+PASS atherdash 1366x768: no fill element without ?panel=fill
+PASS atherdash 1366x768: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS atherdash 1366x768: key legend plate in the panel column
+PASS atherdash 1366x768: daily top 3 (3 rows: 1 jin-audit 30 | 2 wanderer 1 | 3 wanderer 1)
+PASS atherdash 1366x768: tagline = games.ts
+PASS atherdash 1366x768: fill content fits (content 581 <= box 581, last bottom 379 <= 735)
+PASS atherdash 1366x768: housing inside the viewport (bottom 748 <= 768) and not grown (727 vs 727)
+PASS atherdash 1920x1080: no fill element without ?panel=fill
+PASS atherdash 1920x1080: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS atherdash 1920x1080: key legend plate in the panel column
+PASS atherdash 1920x1080: daily top 3 (3 rows: 1 jin-audit 30 | 2 wanderer 1 | 3 wanderer 1)
+PASS atherdash 1920x1080: tagline = games.ts
+PASS atherdash 1920x1080: fill content fits (content 893 <= box 893, last bottom 379 <= 1047)
+PASS atherdash 1920x1080: housing inside the viewport (bottom 1060 <= 1080) and not grown (1039 vs 1039)
+PASS dewdrop 1280x800: no fill element without ?panel=fill
+PASS dewdrop 1280x800: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS dewdrop 1280x800: key legend plate in the panel column
+PASS dewdrop 1280x800: daily top 3 (3 rows: 1 wanderer 100 | 2 wanderer 100 | 3 wanderer 40)
+PASS dewdrop 1280x800: tagline = games.ts
+PASS dewdrop 1280x800: fill content fits (content 601 <= box 601, last bottom 391 <= 766)
+PASS dewdrop 1280x800: housing inside the viewport (bottom 779 <= 800) and not grown (759 vs 759)
+PASS dewdrop 1366x768: no fill element without ?panel=fill
+PASS dewdrop 1366x768: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS dewdrop 1366x768: key legend plate in the panel column
+PASS dewdrop 1366x768: daily top 3 (3 rows: 1 wanderer 100 | 2 wanderer 100 | 3 wanderer 40)
+PASS dewdrop 1366x768: tagline = games.ts
+PASS dewdrop 1366x768: fill content fits (content 569 <= box 569, last bottom 391 <= 734)
+PASS dewdrop 1366x768: housing inside the viewport (bottom 747 <= 768) and not grown (727 vs 727)
+PASS dewdrop 1920x1080: no fill element without ?panel=fill
+PASS dewdrop 1920x1080: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS dewdrop 1920x1080: key legend plate in the panel column
+PASS dewdrop 1920x1080: daily top 3 (3 rows: 1 wanderer 100 | 2 wanderer 100 | 3 wanderer 40)
+PASS dewdrop 1920x1080: tagline = games.ts
+PASS dewdrop 1920x1080: fill content fits (content 881 <= box 881, last bottom 391 <= 1046)
+PASS dewdrop 1920x1080: housing inside the viewport (bottom 1059 <= 1080) and not grown (1039 vs 1039)
+PASS driftling 1280x800: no fill element without ?panel=fill
+PASS driftling 1280x800: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS driftling 1280x800: key legend plate in the panel column
+PASS driftling 1280x800: daily top 3 (0 rows, empty line)
+PASS driftling 1280x800: tagline = games.ts
+PASS driftling 1280x800: fill content fits (content 558 <= box 558, last bottom 402 <= 766)
+PASS driftling 1280x800: housing inside the viewport (bottom 779 <= 800) and not grown (759 vs 759)
+PASS driftling 1366x768: no fill element without ?panel=fill
+PASS driftling 1366x768: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS driftling 1366x768: key legend plate in the panel column
+PASS driftling 1366x768: daily top 3 (0 rows, empty line)
+PASS driftling 1366x768: tagline = games.ts
+PASS driftling 1366x768: fill content fits (content 526 <= box 526, last bottom 402 <= 734)
+PASS driftling 1366x768: housing inside the viewport (bottom 747 <= 768) and not grown (727 vs 727)
+PASS driftling 1920x1080: no fill element without ?panel=fill
+PASS driftling 1920x1080: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS driftling 1920x1080: key legend plate in the panel column
+PASS driftling 1920x1080: daily top 3 (0 rows, empty line)
+PASS driftling 1920x1080: tagline = games.ts
+PASS driftling 1920x1080: fill content fits (content 838 <= box 838, last bottom 402 <= 1046)
+PASS driftling 1920x1080: housing inside the viewport (bottom 1059 <= 1080) and not grown (1039 vs 1039)
+PASS gravitar 1280x800: no fill element without ?panel=fill
+PASS gravitar 1280x800: best rows 1/1 [BEST 0]
+PASS gravitar 1280x800: key legend plate in the panel column
+PASS gravitar 1280x800: tagline = games.ts
+PASS gravitar 1280x800: fill content fits (content 566 <= box 566, last bottom 304 <= 767)
+PASS gravitar 1280x800: housing inside the viewport (bottom 780 <= 800) and not grown (759 vs 759)
+PASS gravitar 1366x768: no fill element without ?panel=fill
+PASS gravitar 1366x768: best rows 1/1 [BEST 0]
+PASS gravitar 1366x768: key legend plate in the panel column
+PASS gravitar 1366x768: tagline = games.ts
+PASS gravitar 1366x768: fill content fits (content 534 <= box 534, last bottom 304 <= 735)
+PASS gravitar 1366x768: housing inside the viewport (bottom 748 <= 768) and not grown (727 vs 727)
+PASS gravitar 1920x1080: no fill element without ?panel=fill
+PASS gravitar 1920x1080: best rows 1/1 [BEST 0]
+PASS gravitar 1920x1080: key legend plate in the panel column
+PASS gravitar 1920x1080: tagline = games.ts
+PASS gravitar 1920x1080: fill content fits (content 846 <= box 846, last bottom 304 <= 1047)
+PASS gravitar 1920x1080: housing inside the viewport (bottom 1060 <= 1080) and not grown (1039 vs 1039)
+PASS lucernyx 1280x800: no fill element without ?panel=fill
+PASS lucernyx 1280x800: best rows 1/1 [BEST 0 wins]
+---- lucernyx 1280x800: no key plate (mouse-only)
+PASS lucernyx 1280x800: tagline = games.ts
+PASS lucernyx 1280x800: fill content fits (content 606 <= box 606, last bottom 248 <= 766)
+PASS lucernyx 1280x800: housing inside the viewport (bottom 779 <= 800) and not grown (759 vs 759)
+PASS lucernyx 1366x768: no fill element without ?panel=fill
+PASS lucernyx 1366x768: best rows 1/1 [BEST 0 wins]
+---- lucernyx 1366x768: no key plate (mouse-only)
+PASS lucernyx 1366x768: tagline = games.ts
+PASS lucernyx 1366x768: fill content fits (content 574 <= box 574, last bottom 248 <= 734)
+PASS lucernyx 1366x768: housing inside the viewport (bottom 747 <= 768) and not grown (727 vs 727)
+PASS lucernyx 1920x1080: no fill element without ?panel=fill
+PASS lucernyx 1920x1080: best rows 1/1 [BEST 0 wins]
+---- lucernyx 1920x1080: no key plate (mouse-only)
+PASS lucernyx 1920x1080: tagline = games.ts
+PASS lucernyx 1920x1080: fill content fits (content 886 <= box 886, last bottom 248 <= 1046)
+PASS lucernyx 1920x1080: housing inside the viewport (bottom 1059 <= 1080) and not grown (1039 vs 1039)
+PASS rekindle 1280x800: no fill element without ?panel=fill
+PASS rekindle 1280x800: best rows 0/0 []
+---- rekindle 1280x800: no key plate (mouse-only)
+PASS rekindle 1280x800: daily top 3 (0 rows, empty line)
+PASS rekindle 1280x800: tagline = games.ts
+PASS rekindle 1280x800: fill content fits (content 685 <= box 685, last bottom 190 <= 767)
+PASS rekindle 1280x800: housing inside the viewport (bottom 780 <= 800) and not grown (759 vs 759)
+PASS rekindle 1366x768: no fill element without ?panel=fill
+PASS rekindle 1366x768: best rows 0/0 []
+---- rekindle 1366x768: no key plate (mouse-only)
+PASS rekindle 1366x768: daily top 3 (0 rows, empty line)
+PASS rekindle 1366x768: tagline = games.ts
+PASS rekindle 1366x768: fill content fits (content 653 <= box 653, last bottom 190 <= 735)
+PASS rekindle 1366x768: housing inside the viewport (bottom 748 <= 768) and not grown (727 vs 727)
+PASS rekindle 1920x1080: no fill element without ?panel=fill
+PASS rekindle 1920x1080: best rows 0/0 []
+---- rekindle 1920x1080: no key plate (mouse-only)
+PASS rekindle 1920x1080: daily top 3 (0 rows, empty line)
+PASS rekindle 1920x1080: tagline = games.ts
+PASS rekindle 1920x1080: fill content fits (content 929 <= box 929, last bottom 208 <= 1029)
+PASS rekindle 1920x1080: housing inside the viewport (bottom 1042 <= 1080) and not grown (1003 vs 1003)
+PASS seedfall 1280x800: no fill element without ?panel=fill
+PASS seedfall 1280x800: best rows 2/2 [GARDEN 0 | DAILY #340 0]
+PASS seedfall 1280x800: key legend plate in the panel column
+PASS seedfall 1280x800: daily top 3 (0 rows, empty line)
+PASS seedfall 1280x800: tagline = games.ts
+PASS seedfall 1280x800: fill content fits (content 571 <= box 571, last bottom 372 <= 766)
+PASS seedfall 1280x800: housing inside the viewport (bottom 779 <= 800) and not grown (759 vs 759)
+PASS seedfall 1366x768: no fill element without ?panel=fill
+PASS seedfall 1366x768: best rows 2/2 [GARDEN 0 | DAILY #340 0]
+PASS seedfall 1366x768: key legend plate in the panel column
+PASS seedfall 1366x768: daily top 3 (0 rows, empty line)
+PASS seedfall 1366x768: tagline = games.ts
+PASS seedfall 1366x768: fill content fits (content 540 <= box 540, last bottom 372 <= 735)
+PASS seedfall 1366x768: housing inside the viewport (bottom 748 <= 768) and not grown (727 vs 727)
+PASS seedfall 1920x1080: no fill element without ?panel=fill
+PASS seedfall 1920x1080: best rows 2/2 [GARDEN 0 | DAILY #340 0]
+PASS seedfall 1920x1080: key legend plate in the panel column
+PASS seedfall 1920x1080: daily top 3 (0 rows, empty line)
+PASS seedfall 1920x1080: tagline = games.ts
+PASS seedfall 1920x1080: fill content fits (content 852 <= box 852, last bottom 372 <= 1047)
+PASS seedfall 1920x1080: housing inside the viewport (bottom 1060 <= 1080) and not grown (1039 vs 1039)
+PASS squall 1280x800: no fill element without ?panel=fill
+PASS squall 1280x800: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS squall 1280x800: key legend plate in the panel column
+PASS squall 1280x800: daily top 3 (0 rows, empty line)
+PASS squall 1280x800: tagline = games.ts
+PASS squall 1280x800: fill content fits (content 558 <= box 558, last bottom 402 <= 766)
+PASS squall 1280x800: housing inside the viewport (bottom 779 <= 800) and not grown (759 vs 759)
+PASS squall 1366x768: no fill element without ?panel=fill
+PASS squall 1366x768: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS squall 1366x768: key legend plate in the panel column
+PASS squall 1366x768: daily top 3 (0 rows, empty line)
+PASS squall 1366x768: tagline = games.ts
+PASS squall 1366x768: fill content fits (content 526 <= box 526, last bottom 402 <= 734)
+PASS squall 1366x768: housing inside the viewport (bottom 747 <= 768) and not grown (727 vs 727)
+PASS squall 1920x1080: no fill element without ?panel=fill
+PASS squall 1920x1080: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS squall 1920x1080: key legend plate in the panel column
+PASS squall 1920x1080: daily top 3 (0 rows, empty line)
+PASS squall 1920x1080: tagline = games.ts
+PASS squall 1920x1080: fill content fits (content 838 <= box 838, last bottom 402 <= 1046)
+PASS squall 1920x1080: housing inside the viewport (bottom 1059 <= 1080) and not grown (1039 vs 1039)
+PASS updraft 1280x800: no fill element without ?panel=fill
+PASS updraft 1280x800: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS updraft 1280x800: key legend plate in the panel column
+PASS updraft 1280x800: daily top 3 (0 rows, empty line)
+PASS updraft 1280x800: tagline = games.ts
+PASS updraft 1280x800: fill content fits (content 598 <= box 598, last bottom 345 <= 766)
+PASS updraft 1280x800: housing inside the viewport (bottom 779 <= 800) and not grown (759 vs 759)
+PASS updraft 1366x768: no fill element without ?panel=fill
+PASS updraft 1366x768: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS updraft 1366x768: key legend plate in the panel column
+PASS updraft 1366x768: daily top 3 (0 rows, empty line)
+PASS updraft 1366x768: tagline = games.ts
+PASS updraft 1366x768: fill content fits (content 567 <= box 567, last bottom 345 <= 735)
+PASS updraft 1366x768: housing inside the viewport (bottom 748 <= 768) and not grown (727 vs 727)
+PASS updraft 1920x1080: no fill element without ?panel=fill
+PASS updraft 1920x1080: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS updraft 1920x1080: key legend plate in the panel column
+PASS updraft 1920x1080: daily top 3 (0 rows, empty line)
+PASS updraft 1920x1080: tagline = games.ts
+PASS updraft 1920x1080: fill content fits (content 879 <= box 879, last bottom 345 <= 1047)
+PASS updraft 1920x1080: housing inside the viewport (bottom 1060 <= 1080) and not grown (1039 vs 1039)
+---- vault 1280x800: not a side-panel cabinet
+---- vault 1366x768: not a side-panel cabinet
+---- vault 1920x1080: not a side-panel cabinet
+PASS voranyx 1280x800: no fill element without ?panel=fill
+PASS voranyx 1280x800: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS voranyx 1280x800: key legend plate in the panel column
+PASS voranyx 1280x800: daily top 3 (0 rows, empty line)
+PASS voranyx 1280x800: tagline = games.ts
+PASS voranyx 1280x800: fill content fits (content 533 <= box 533, last bottom 411 <= 767)
+PASS voranyx 1280x800: housing inside the viewport (bottom 780 <= 800) and not grown (759 vs 759)
+PASS voranyx 1366x768: no fill element without ?panel=fill
+PASS voranyx 1366x768: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS voranyx 1366x768: key legend plate in the panel column
+PASS voranyx 1366x768: daily top 3 (0 rows, empty line)
+PASS voranyx 1366x768: tagline = games.ts
+PASS voranyx 1366x768: fill content fits (content 501 <= box 501, last bottom 411 <= 735)
+PASS voranyx 1366x768: housing inside the viewport (bottom 748 <= 768) and not grown (727 vs 727)
+PASS voranyx 1920x1080: no fill element without ?panel=fill
+PASS voranyx 1920x1080: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS voranyx 1920x1080: key legend plate in the panel column
+PASS voranyx 1920x1080: daily top 3 (0 rows, empty line)
+PASS voranyx 1920x1080: tagline = games.ts
+PASS voranyx 1920x1080: fill content fits (content 813 <= box 813, last bottom 411 <= 1047)
+PASS voranyx 1920x1080: housing inside the viewport (bottom 1060 <= 1080) and not grown (1039 vs 1039)
+PASS ward 1280x800: no fill element without ?panel=fill
+PASS ward 1280x800: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS ward 1280x800: key legend plate in the panel column
+PASS ward 1280x800: daily top 3 (0 rows, empty line)
+PASS ward 1280x800: tagline = games.ts
+PASS ward 1280x800: fill content fits (content 508 <= box 508, last bottom 436 <= 766)
+PASS ward 1280x800: housing inside the viewport (bottom 779 <= 800) and not grown (759 vs 759)
+PASS ward 1366x768: no fill element without ?panel=fill
+PASS ward 1366x768: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS ward 1366x768: key legend plate in the panel column
+PASS ward 1366x768: daily top 3 (0 rows, empty line)
+PASS ward 1366x768: tagline = games.ts
+PASS ward 1366x768: fill content fits (content 476 <= box 476, last bottom 436 <= 734)
+PASS ward 1366x768: housing inside the viewport (bottom 747 <= 768) and not grown (727 vs 727)
+PASS ward 1920x1080: no fill element without ?panel=fill
+PASS ward 1920x1080: best rows 2/2 [ENDLESS 0 | DAILY #340 0]
+PASS ward 1920x1080: key legend plate in the panel column
+PASS ward 1920x1080: daily top 3 (0 rows, empty line)
+PASS ward 1920x1080: tagline = games.ts
+PASS ward 1920x1080: fill content fits (content 788 <= box 788, last bottom 436 <= 1046)
+PASS ward 1920x1080: housing inside the viewport (bottom 1059 <= 1080) and not grown (1039 vs 1039)
+shot docs/looks/m482-2026-12-06/compare-updraft.jpg
+shot docs/looks/m482-2026-12-06/compare-ward.jpg
+shot docs/looks/m482-2026-12-06/compare-dewdrop.jpg
+shot docs/looks/m482-2026-12-06/compare-rekindle.jpg
+RESULT ALL PASS
+box browser DOWN (run by 'sprites' ended)

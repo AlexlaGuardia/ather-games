@@ -27,6 +27,7 @@ const NO_PLATE = ['rekindle', 'lucernyx', 'vault']
 const SIZES = [[1280, 800], [1366, 768], [1920, 1080]] as const
 // the desktop media blocks, unwrapped: the cabinet's (on DOMContentLoaded) and the fill's (it mounts later, so poll for it)
 const DESKTOP_CSS = `(() => {
+  window.__name = window.__name || ((f) => f) // tsx keepNames wraps named arrows inside page.evaluate in __name()
   const unwrap = (t, at) => { const a = t.indexOf('{', at); let d = 0, j = a; for (; j < t.length; j++) { if (t[j] === '{') d++; else if (t[j] === '}') { d--; if (d === 0) break } } return t.slice(a + 1, j) }
   const add = (css, tag) => { const st = document.createElement('style'); st.setAttribute(tag, ''); st.textContent = css; document.head.appendChild(st) }
   document.addEventListener('DOMContentLoaded', () => { for (const s of document.querySelectorAll('style')) { const t = s.textContent || ''; const i = t.indexOf('@media (hover: hover) and (pointer: fine) {'); if (i < 0 || t.includes('[data-ac-fill]')) continue; add(unwrap(t, i), 'data-m473-desktop'); break } })

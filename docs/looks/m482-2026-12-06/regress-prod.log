@@ -1,0 +1,11 @@
+box browser UP for 'sprites': M482 regressions m462/m468/m481
+PASS lineup: 12 distinct applied accents across 12 cabinets (>= 6)
+PASS catalog: 11 accent-trimmed cards, 11 distinct glyph colours (>= 6)
+M462 CHECK: ALL PASS
+PASS 390: 11 art cards measured
+PASS 390: brightest/darkest card 1.49x <= 1.8x (24.1..35.8)
+M468 CATALOG: ALL PASS
+PASS lucernyx hint contrast 12.25 (>= 4.5), alpha 1 (>= 0.8)  [color(srgb 0.97451 0.841177 0.709804), bg p90 L 0.013]
+---- lucernyx: no key plate (exempt: mouse-only)
+RESULT ALL PASS
+box browser DOWN (run by 'sprites' ended)
