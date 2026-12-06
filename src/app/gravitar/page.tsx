@@ -223,7 +223,9 @@ export default function GravitarPage() {
         </div>
       </div>
 
-      <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(VW, VH), aspectRatio: `${VW} / ${VH}`, ['--gx-accent' as string]: ATHER } as React.CSSProperties}>
+      {/* M479 s2: at phone width the square screen is WIDTH-bound by the housing padding (328 px at 390), so on a narrow
+          viewport it bleeds to the housing border (-mx-3.5): 328 -> 356 px, play area 32.7% -> ~38.5% of 390x844. */}
+      <div className="gx-chrome relative w-full max-[519px]:-mx-3.5 max-[519px]:w-[calc(100%+1.75rem)]" style={{ maxWidth: screenMaxW(VW, VH), aspectRatio: `${VW} / ${VH}`, ['--gx-accent' as string]: ATHER } as React.CSSProperties}>
         <canvas ref={canvasRef} {...hold('thrust')} onPointerLeave={undefined} className="w-full h-full block touch-none rounded-md" />
         <div className="pointer-events-none absolute inset-0 rounded-md gv-crt" />
 
