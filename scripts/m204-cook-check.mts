@@ -109,6 +109,11 @@ try {
   // M234 s2 (55261206): the Water meal's hearth job is GONE; Aqual Sauce + a Shimmerscale now GRILL into Grilled Rinn with Aqual Sauce (cooking.ts
   // GRILLED, job `grill-grilled_rinn`, out `grilled_rinn`; three Water steep slots in one dish). So Water's hearth row is the grill, and the bag
   // keeps the 5 water_meal it was loaded with (an old meal still feeds: infusions.ts elementOfMeal), which C feeds.
+  // M204 s4 (herb fold, cooking.ts HERB_FOLD): no Tidepetal / Violetbloom in the bag = no herb-fold rows on the hearth yet
+  const HERB_ROWS = ['grill-mana_meal_tidepetal', 'grill-storm_meal_tidepetal', 'grill-earth_meal_tidepetal', 'grill-grilled_rinn_violetbloom', 'grill-storm_meal_violetbloom', 'grill-earth_meal_violetbloom']
+  const rowsNow = () => p.evaluate(ids => ids.filter(j => !!document.querySelector(`[data-panel="bench"] [data-job="${j}"]`)), HERB_ROWS)
+  const r0 = await rowsNow()
+  ok(r0.length === 0, `B4 no herb on hand: no herb-fold rows (${r0.join()})`)
   const MEALS: [string, number, string, string][] = [['mana', 1, 'cook-mana_meal', 'mana_meal'], ['storm', 1, 'cook-storm_meal', 'storm_meal'], ['earth', 2, 'cook-earth_meal', 'earth_meal'], ['water', 1, 'grill-grilled_rinn', 'grilled_rinn']]
   for (const [el, n, job, outId] of MEALS) {
     ok(await p.evaluate(j => !!document.querySelector(`[data-panel="bench"] [data-job="${j}"]`), job), `B the hearth lists ${job} (${el})`)
@@ -126,6 +131,26 @@ try {
   const bb = await bag()
   ok(bb.mana_meal === 1 && bb.storm_meal === 1 && bb.earth_meal === 4 && bb.water_meal === 5 && bb.grilled_rinn === 1, `B collected: meals mana 1, storm 1, earth 4, water 5 (the loaded ones), Grilled Rinn 1 (${JSON.stringify({ m: bb.mana_meal, s: bb.storm_meal, e: bb.earth_meal, w: bb.water_meal, g: bb.grilled_rinn })})`)
   ok(!bb.fuli_powder && !bb.aqual_sauce && !bb.storm_broth && !bb.golden_tonic, 'B every infusion went into a meal')
+  await p.keyboard.press('Escape'); await sleep(500)
+
+  // ── B4. M204 s4 THE HERB FOLD: a Tidepetal (a find, grade D) folds into the Storm Meal: Storm + a touch of Water
+  await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('open.inv.v1')!); const add: [string, number][] = [['storm_broth', 1], ['shimmerscale', 1], ['crop:tidepetal:D', 1]]
+    for (const [id, n] of add) { const k = v.slots.findIndex((x: unknown) => !x); v.slots[k] = { id, n } } localStorage.setItem('open.inv.v1', JSON.stringify(v)) })
+  await load()
+  await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), b.x, b.z - 1.4); await sleep(2000)
+  await aimAt(p, b.x, b.z, 0.6); await p.keyboard.press('e'); await sleep(1200)
+  const r1 = await rowsNow()
+  ok(r1.join() === 'grill-mana_meal_tidepetal,grill-storm_meal_tidepetal,grill-earth_meal_tidepetal', `B4 a Tidepetal on hand: its three fold rows, no Violetbloom row (${r1.join()})`)
+  const HJ = 'grill-storm_meal_tidepetal'
+  await click(`[data-job-pick="${HJ}"]`); await sleep(300)
+  for (const it of ['storm_broth', 'shimmerscale', 'crop:tidepetal:D', 'shard_salt']) { await click(`[data-src-item="${it}"] [data-move="all"]`); await sleep(400) }
+  await click('[data-qty="max"]'); await sleep(200)
+  await shot('b4-herb-fold')
+  await click('[data-act="focus"] button')
+  ok(await poll(async () => ((await outOf()).storm_meal_tidepetal ?? 0) === 1, 120000), 'B4 the hearth cooked a Storm Meal with Tidepetal')
+  await sleep(400); await click('[data-act="collect-all"] button'); await sleep(800)
+  const b4 = await bag()
+  ok(b4.storm_meal_tidepetal === 1 && !b4['crop:tidepetal:D'], `B4 collected 1 storm_meal_tidepetal, the Tidepetal spent (${b4.storm_meal_tidepetal}, ${b4['crop:tidepetal:D']})`)
   await p.keyboard.press('Escape'); await sleep(500)
 
   // ── C. feed her
@@ -217,6 +242,18 @@ try {
     .map(k => JSON.parse(localStorage.getItem(k)!)?.pots?.['vx-check']).filter(Boolean)
     .sort((x, y) => (y.meals?.length ?? 0) - (x.meals?.length ?? 0))[0] ?? null) as { meals?: string[]; element?: string } | null
   ok(!!saved && saved.element === 'earth' && (saved.meals ?? []).length === 10, `C saved: element ${saved?.element}, ${saved?.meals?.length} meals`)
+  // ── D. M204 s4: a fresh Steep takes the fold meal: Storm, then a touch of Water (two slots, in their colours)
+  await p.keyboard.press('Escape'); await sleep(600)
+  await p.evaluate(() => { for (const k of Object.keys(localStorage).filter(x => x.endsWith('ather.grimoire.v1'))) { const g = JSON.parse(localStorage.getItem(k)!); const pot = g?.pots?.['vx-check']; if (pot) { pot.meals = []; delete pot.element; localStorage.setItem(k, JSON.stringify(g)) } } })
+  await load()
+  await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), KEEP.x, KEEP.z)
+  for (let i = 0; i < 60; i++) { await sleep(500); if (await p.evaluate(() => !!(window as any).__spiritModel?.trots?.fox)) break }
+  const d0 = await openPanel()
+  ok(!!d0 && d0.bar.length === 0 && d0.feeds.includes('storm_meal_tidepetal'), `D a fresh Steep, and a feed button for the Storm Meal with Tidepetal (${d0?.bar.join()} | ${d0?.feeds.join()})`)
+  await click('[data-feed-meal="storm_meal_tidepetal"]'); await sleep(1200)
+  const d1 = await readPanel()
+  ok(!!d1 && d1.bar.join() === 'storm,water' && d1.slots[0].bg === hex(ELEMENT_COLORS.storm) && d1.slots[1].bg === hex(ELEMENT_COLORS.water) && d1.steep === 'Steep 2/10', `D fed it: Storm then a touch of Water, in their colours, 'Steep 2/10' (${d1?.bar.join()}, ${d1?.steep})`)
+  await shot('d-herb-fold-fed')
   ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
 } finally { await br.close() }
 console.log(fails ? `${fails} FAIL` : 'ALL PASS')

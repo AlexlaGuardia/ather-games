@@ -2,7 +2,7 @@
 // The cooking room's hearth + the Smokehouse (ather/cooking.ts, business/smokehouse.ts). Canon pins: the hearth ROASTS,
 // Shimmerscale is the one rinn that roasts (Glowfin / Moonkoi are spirit food, never a roast row), the Smokehouse sells
 // only the three farmed kinds, by the bundle, and nothing roasts a follower species.
-import { DISHES, MEATS, ROAST, SMOKEHOUSE_STOCK, isDish, HEARTH_JOBS, GRILLED, SPIRIT_MEAL, SPIRIT_MEAL_JOBS, WHEAT_GRADES, hearthRows, DEWDROP, FRUITS, isFruit, SUNFRUIT, dishGradeId, GRADED_GRILL } from './cooking'
+import { DISHES, MEATS, ROAST, SMOKEHOUSE_STOCK, isDish, HEARTH_JOBS, GRILLED, SPIRIT_MEAL, SPIRIT_MEAL_JOBS, WHEAT_GRADES, hearthRows, DEWDROP, FRUITS, isFruit, SUNFRUIT, dishGradeId, GRADED_GRILL, GRILL, foldHerbIn } from './cooking'
 import { GRADES } from './farming'
 import { dishOf } from './spirit-dishes'
 import { readFileSync } from 'node:fs'
@@ -92,7 +92,7 @@ ok(SMOKEHOUSE_STOCK.every(x => x.price >= 100 && x.price <= 2_000), 'stock: a pr
   const mealRows = (m: Record<string, number>) => hearthRows(have(m)).filter(j => SPIRIT_MEAL_JOBS.includes(j)).map(j => j.in[0].id)
   ok(mealRows({}).join() === 'crop:ather_wheat:D', 'tab: no wheat = the D row, once')
   ok(mealRows({ 'crop:ather_wheat:A': 3, 'crop:ather_wheat:C': 1 }).join() === 'crop:ather_wheat:C,crop:ather_wheat:A', 'tab: the grades on hand, in grade order')
-  ok(hearthRows(have({})).length === HEARTH_JOBS.length - GRADES.length + 1 - GRADED_GRILL.length, 'tab: every other hearth job still shows')
+  ok(hearthRows(have({})).length === HEARTH_JOBS.length - GRADES.length + 1 - GRADED_GRILL.length - GRILL.filter(j => foldHerbIn(j.in)).length, 'tab: every other hearth job still shows (M204 s4: a herb-fold row waits for its herb)')
   // the Dewdrop: a raw berry bag item, a dish ingredient, never fed raw, no element
   ok(DEWDROP === 'dewdrop' && OPEN_ITEMS[DEWDROP]?.name === 'Nightbead' && ITEM_GROUP[DEWDROP] === 'cooking', 'dewdrop: a cooking bag item, named Nightbead (save id dewdrop)')
   ok(/the Dewdrop BERRY is renamed \*\*Nightbead\*\*/.test(gaps), 'canon: Alex 11-30 renames the berry Nightbead')

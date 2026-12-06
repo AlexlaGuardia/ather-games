@@ -59,7 +59,7 @@ export const DISHES: Readonly<Record<string, FoodDef & { bond: number }>> = {
  *  her whole Water need (infusions.ts MEALS_FOR_FORM) in one meal ("one dish can fill a spirit's element"). A dish with
  *  MOONBERRY gives a little more bond (Magii 30d19fd), still under the daily cap. Element values + bond = Jin's (feel: Alex).
  *  Canon names: Grilled Rinn, Aqual Sauce, Fuli Powder, Firewort, Moonberry. The variant names are PLACEHOLDERS for @lark. */
-export interface GrillDef extends FoodDef { in: readonly { id: string; n: number }[]; steep: readonly ('mana' | 'storm' | 'earth' | 'water')[]; bond: number }
+export interface GrillDef extends FoodDef { in: readonly { id: string; n: number }[]; steep: readonly ('mana' | 'storm' | 'earth' | 'water')[]; bond: number; /** M204 s4: the hearth row's verb (default 'Grill') */ label?: string; /** M204 s4: its bag icon (default the Water meal's) */ icon?: string }
 export const FIERY_SPICE = 'fiery_fuli_powder'
 export const MOONBERRY = 'moonberry'
 export const MOONBERRY_BOND = 3
@@ -92,6 +92,39 @@ const SALT = { id: 'shard_salt', n: 1 } as const
 const GRILL_BASE = [{ id: 'shimmerscale', n: 1 }, { id: 'aqual_sauce', n: 1 }]
 /** M261: Grilled Rinn with a fruit (placeholder names composed of canon names, for @lark, like the Moonberry one) */
 const fruitGrill = (id: string, name: string): GrillDef => ({ name: `Grilled Rinn with ${name}`, blurb: `Grilled Rinn with Aqual Sauce and ${name}. Water, and a little more bond. ${FEED}`, in: [...GRILL_BASE, { id, n: 1 }, SALT], steep: ['water', 'water', 'water'], bond: 4 + FRUIT_DISH_BOND })
+/** ★ M204 s4 THE HERB FOLD (canon alchemy.md › THE COOKING ROAD, 35c83eb: "Violetbloom (Mana) and Tidepetal (Water) stay and are
+ *  folded into other recipes, so a keeper has more than one road to an element, and some dishes carry a hint of a SECOND
+ *  element (a part-measure toward a second colour)"; recipes, quantities and partial-element amounts = Jin's). Jin's fold: a herb
+ *  goes into an infused dish of ANOTHER element and adds a touch of its own: ONE Steep slot (the shipped measure of a touch, as
+ *  the Firewort kick and the Nightbead grill). Violetbloom = a touch of Mana in the Water grill + the Storm and Earth meals;
+ *  Tidepetal = a touch of Water in the Mana, Storm and Earth meals. The meal variants keep the plain meal's bond (spirit-dishes.ts
+ *  MEAL_BOND 2, spelled out; herb-fold.test checks they agree), the grill keeps the grill's 4. A herb is a graded crop (a find
+ *  is D, the Farm grows C..S): GRADED_GRILL makes one row per grade, and the hearth shows a herb row only while that herb is on
+ *  hand (hearthRows). Names + blurbs = PLACEHOLDERS composed of canon names, for @lark. Old saves: new ids, nothing to migrate. */
+export const HERBS = { violetbloom: 'mana', tidepetal: 'water' } as const
+export type FoldHerb = keyof typeof HERBS
+export const herbCrop = (h: FoldHerb, g = 'D') => `crop:${h}:${g}`
+const HERB_NAME: Readonly<Record<FoldHerb, string>> = { violetbloom: 'Violetbloom', tidepetal: 'Tidepetal' }
+const EL_NAME: Readonly<Record<string, string>> = { mana: 'Mana', storm: 'Storm', earth: 'Earth', water: 'Water' }
+const MEAL_INFUSION: Readonly<Record<string, string>> = { mana: 'fuli_powder', storm: 'storm_broth', earth: 'golden_tonic' }
+export const HERB_MEAL_BOND = 2
+/** the bases each herb folds into (never its own element: the touch is a SECOND colour) */
+export const HERB_FOLD: Readonly<Record<FoldHerb, readonly ('grill' | 'mana' | 'storm' | 'earth')[]>> = { violetbloom: ['grill', 'storm', 'earth'], tidepetal: ['mana', 'storm', 'earth'] }
+export const herbDishId = (h: FoldHerb, base: string) => (base === 'grill' ? `grilled_rinn_${h}` : `${base}_meal_${h}`)
+function HERB_DISHES(): Record<string, GrillDef> {
+  const out: Record<string, GrillDef> = {}
+  for (const h of Object.keys(HERBS) as FoldHerb[]) {
+    const touch = HERBS[h], H = HERB_NAME[h], T = EL_NAME[touch]
+    for (const base of HERB_FOLD[h]) {
+      out[herbDishId(h, base)] = base === 'grill'
+        ? { name: `Grilled Rinn with ${H}`, blurb: `Grilled Rinn with Aqual Sauce and ${H}. Water, and a touch of ${T}. ${FEED}`, in: [...GRILL_BASE, { id: herbCrop(h), n: 1 }, SALT], steep: ['water', 'water', 'water', touch], bond: 4 }
+        : { name: `${EL_NAME[base]} Meal with ${H}`, blurb: `A ${EL_NAME[base]} meal cooked with ${H}. ${EL_NAME[base]}, and a touch of ${T}. ${FEED}`, in: [{ id: MEAL_INFUSION[base], n: 1 }, { id: 'shimmerscale', n: 1 }, { id: herbCrop(h), n: 1 }, SALT], steep: [base as 'mana' | 'storm' | 'earth', touch], bond: HERB_MEAL_BOND, label: 'Cook', icon: `/open/icons/meal-${base}.svg` }
+    }
+  }
+  return out
+}
+/** the fold herb a recipe takes (its `crop:<herb>:<G>` input), or null */
+export const foldHerbIn = (ins: readonly { id: string }[]): string | null => ins.find(c => /^crop:(violetbloom|tidepetal):[DCBAS]$/.test(c.id))?.id ?? null
 export const GRILLED: Readonly<Record<string, GrillDef>> = {
   grilled_rinn: { name: 'Grilled Rinn with Aqual Sauce', blurb: `A Shimmerscale grilled with Aqual Sauce. Water for a spirit. ${FEED}`, in: [...GRILL_BASE, SALT], steep: ['water', 'water', 'water'], bond: 4 },
   grilled_rinn_spicy: { name: 'Spicy Grilled Rinn', blurb: `Grilled Rinn with Aqual Sauce and a Firewort kick: Water, and a touch of Mana. ${FEED}`, in: [...GRILL_BASE, { id: FIERY_SPICE, n: 1 }, SALT], steep: ['water', 'water', 'water', 'mana'], bond: 4 },
@@ -102,6 +135,7 @@ export const GRILLED: Readonly<Record<string, GrillDef>> = {
   // M112 s4; blurb SIGNED lark 11-30b (G2: its own entry). ★ M112 Nightbead = MANA (Magii #20554 RULED-AFK 074b3c2): the Aqual
   //   Sauce base still steeps three Water and the Nightbead adds a touch of Mana (one slot, like the Firewort kick); blurb = G1's variant
   grilled_rinn_dewdrop: { ...fruitGrill(DEWDROP, NIGHTBEAD), steep: ['water', 'water', 'water', 'mana'], blurb: `${GRILLED_NIGHTBEAD_MANA_BLURB} ${FEED}` },
+  ...HERB_DISHES(),
 }
 
 /** BETA M206 (world, Alex 11-26): THE RINNSHOP'S FILET TAB prepares a caught rinn. Jin's pick of the Ather's own roster
@@ -151,7 +185,7 @@ const spiced = (el: string): Job => ({ id: `cook-${el}_meal`, label: 'Cook', in:
 // dish (three Water, not one). A water_meal already in a bag still feeds (infusions.ts elementOfMeal).
 export const SPICED: readonly Job[] = ['mana', 'storm', 'earth'].map(spiced)
 /** M234 s2: the grill: the first dish and its variants (GRILLED) */
-export const GRILL: readonly Job[] = Object.entries(GRILLED).map(([id, d]) => ({ id: `grill-${id}`, label: 'Grill', in: d.in, out: { id, n: 1 } }))
+export const GRILL: readonly Job[] = Object.entries(GRILLED).map(([id, d]) => ({ id: `grill-${id}`, label: d.label ?? 'Grill', in: d.in, out: { id, n: 1 } }))
 /** ★ M112 s4: the Simple Spirit Meal's hearth job. Ather Wheat is GRADED (crop:ather_wheat:D..S) and a hearth job takes exact
  *  ids (rooms.ts craftAt, station-queue.ts), so there is one row per wheat grade, all making the meal AT THAT GRADE (M366: grade is
  *  potency now). The hearth tab shows only the grades on hand (hearthRows). Grades spelled out to keep this file
@@ -208,10 +242,11 @@ export const SPIRIT_MEAL_JOBS: readonly Job[] = WHEAT_GRADES.map(g => {
 /** M366: a graded fruit (C..S) grills like its base fruit, into the same dish at its grade: one row per fruit grill per grade
  *  (job ids `grill-<dish>-<G>`; the D row is GRILL's own). */
 export const GRADED_GRILL: readonly Job[] = Object.entries(GRILLED).flatMap(([id, d]) => {
-  const k = d.in.findIndex(c => FRUITS.includes(c.id)); if (k < 0) return []
+  const k = d.in.findIndex(c => FRUITS.includes(c.id)), h = d.in.findIndex(c => foldHerbIn([c]) !== null)   // M204 s4: + a fold herb
+  if (k < 0 && h < 0) return []
   return DISH_GRADES.filter(g => g !== 'D').map(g => {
-    const inn = d.in.map((c, i) => (i === k ? { id: gradedFruitId(c.id, g), n: c.n } : c))
-    return { id: `grill-${id}-${g}`, label: 'Grill', in: inn, out: { id: dishGradeId(id, dishGrade(inn)), n: 1 } }
+    const inn = d.in.map((c, i) => (i === k ? { id: gradedFruitId(c.id, g), n: c.n } : i === h ? { id: c.id.replace(/:[DCBAS]$/, `:${g}`), n: c.n } : c))
+    return { id: `grill-${id}-${g}`, label: d.label ?? 'Grill', in: inn, out: { id: dishGradeId(id, dishGrade(inn)), n: 1 } }
   })
 })
 /** everything the hearth does */
@@ -223,7 +258,9 @@ export const GRADED_DISH_IDS: readonly string[] = [...new Set(HEARTH_JOBS.map(j 
 export function hearthRows(have: (id: string) => number): Job[] {
   const meal = SPIRIT_MEAL_JOBS.filter(j => have(j.in[0].id) > 0)
   const graded = GRADED_GRILL.filter(j => j.in.every(c => !c.id.startsWith('fruit:') || have(c.id) > 0))
-  return [...ROAST, ...GRILL, ...graded, ...SPICED, ...(meal.length ? meal : [SPIRIT_MEAL_JOBS[0]])]
+  // M204 s4: a herb-fold row (any grade) only while that herb is on hand; graded rows above already pass for herbs, so gate both here
+  const herbOk = (j: Job) => { const hb = foldHerbIn(j.in); return !hb || have(hb) > 0 }
+  return [...ROAST, ...GRILL.filter(herbOk), ...graded.filter(herbOk), ...SPICED, ...(meal.length ? meal : [SPIRIT_MEAL_JOBS[0]])]
 }
 
 /** The Smokehouse's counter: bundles, priced on the ladder's scale (economy/prices.ts: a contract run pays ~2-8k), so a
