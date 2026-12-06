@@ -2,7 +2,7 @@
 // PROD 1280x800, a fresh keeper (walked-fog seeded ALL walked so the whole map shows) set down by Brightstead's plaza. Shots: the
 // minimap, the fold map zoomed out (the 3 km round the keeper's tile), the fold map zoomed in on the plaza. Asserts: P1 M opens the
 // fold map; P2 the fold map draws the painted city's streets (athercret pixels, map-paint.ts STREET_RGB, on its canvas: 0 before
-// M398 s1); P3 0 page errors.
+// M398 s1); P3 0 page errors; P4 (12-06) the land east of the channel carries no sea-hued band wash.
 //   npx tsx scripts/m398-paint-shot.mts [--url https://ather.games] [--out docs/looks/m398-s1-2026-12-06] [--tag after]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
@@ -65,6 +65,18 @@ try {
   })
   console.log(`   fold map canvas: ${px[0]} athercret px, ${px[1]} path px (${Date.now() - t0} ms incl. the shot)`)
   ok(px[0] > 5000, `P2. the fold map draws the painted city's streets (${px[0]} athercret px)`)
+  // P4 (Alex 12-06): the land east of the channel (Twilight Thicket, world x 1200..1450, z -700..-300) is plain land colour: no
+  //   sea-hued band wash (map-paint.ts seaHued). Mean RGB + the share of pixels whose blue beats green (teal/blue wash = high).
+  const east = await p.evaluate(() => {
+    const c = document.querySelector('[data-panel="fold-map"] [data-wilds-map] canvas') as HTMLCanvasElement | null; if (!c) return null
+    const W = c.width, H = c.height, d = c.getContext('2d')!.getImageData(0, 0, W, H).data, m = [0, 0, 0]; let n = 0, blue = 0
+    for (let j = Math.floor(H * 800 / 3000); j < H * 1200 / 3000; j++) for (let i = Math.floor(W * 2700 / 3000); i < W * 2950 / 3000; i++) {
+      const o = (j * W + i) * 4; m[0] += d[o]; m[1] += d[o + 1]; m[2] += d[o + 2]; n++; if (d[o + 2] > d[o + 1]) blue++
+    }
+    return { W, H, rgb: m.map(v => Math.round(v / Math.max(1, n))), blue: blue / Math.max(1, n) }
+  })
+  console.log(`   east land sample (canvas ${east?.W}x${east?.H}): mean rgb ${east?.rgb}, blue>green share ${east?.blue.toFixed(3)}`)
+  ok(!!east && east.blue < 0.15 && east.rgb[1] > east.rgb[2] + 10, `P4. the land east of the channel reads as plain land (mean ${east?.rgb}, blue>green ${east?.blue.toFixed(3)})`)
   // zoom IN on the plaza: the box frames 3 km round the keeper's tile centre (0, 0)
   const bx = await p.$(BOX); const bb = await bx?.boundingBox()
   if (bb) { await p.mouse.move(bb.x + bb.width * ((PLAZA.x + 1500) / 3000), bb.y + bb.height * ((PLAZA.z + 1500) / 3000)); for (let i = 0; i < 5; i++) { await p.mouse.wheel({ deltaY: -300 }); await sleep(500) } }
