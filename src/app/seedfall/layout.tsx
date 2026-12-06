@@ -7,16 +7,16 @@ const CARD = '/seedfall/card.webp'
 
 export const metadata: Metadata = {
   title: "Seedfall",
-  description: "guide a Mana Seed down the wind · land it soft to plant — a cozy descent",
+  description: "guide a Mana Seed down the wind · land it soft to plant · a cozy descent",
   openGraph: {
     title: "Seedfall · ather.games",
-    description: "guide a Mana Seed down the wind · land it soft to plant — a cozy descent",
+    description: "guide a Mana Seed down the wind · land it soft to plant · a cozy descent",
     images: [{ url: CARD, width: 1344, height: 768, alt: "Seedfall" }],
   },
   twitter: {
     card: 'summary_large_image',
     title: "Seedfall · ather.games",
-    description: "guide a Mana Seed down the wind · land it soft to plant — a cozy descent",
+    description: "guide a Mana Seed down the wind · land it soft to plant · a cozy descent",
     images: [CARD],
   },
 }

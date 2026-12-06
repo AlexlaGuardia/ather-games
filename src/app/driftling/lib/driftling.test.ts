@@ -1,10 +1,13 @@
 // DRIFTLING sim sanity — run with: npx tsx src/app/driftling/lib/driftling.test.ts
+import { readFileSync } from 'node:fs'
 import {
   makeWorld,
   setHeading,
   tick,
   addCreature,
   apexName, // ensure exports resolve
+  tierLabel,
+  APEX_BY_ELEMENT,
   loadBest,
   saveBest,
   LADDER,
@@ -284,6 +287,19 @@ function naiveRun(seed: number) {
   let ended = false
   for (let i = 0; i < 600 && !ended; i++) { setHeading(h, 0, 0); const ev = tick(h, 1 / 60); ended = ev.eaten }
   ok('an elder swallows a coasting apex', ended && h.endReason === 'eaten')
+}
+
+// M485 b3: the apex tier shows the branch's Rinn-kin (canon), every other tier its ladder name
+{
+  const canon = readFileSync('/root/athernyx/CANON/game/driftling.md', 'utf8')
+  for (const [el, kin] of Object.entries(APEX_BY_ELEMENT)) {
+    const want = new RegExp(`\\*\\*${el.charAt(0).toUpperCase() + el.slice(1)} → ${kin}\\*\\*`)
+    ok(`canon pairs ${el} → ${kin} (game/driftling.md)`, want.test(canon))
+    ok(`apex tier on the ${el} branch reads ${kin}`, tierLabel(APEX_TIER, el as keyof typeof APEX_BY_ELEMENT) === kin)
+  }
+  ok('the apex tier never reads the slot word Apex with a branch', tierLabel(APEX_TIER, 'storm') !== 'Apex')
+  ok('a below-apex tier reads its ladder name', tierLabel(START_TIER, 'mana') === 'Driftling')
+  ok('the tier under the apex is unchanged by branch', tierLabel(APEX_TIER - 1, 'water') === LADDER[APEX_TIER - 1].key.charAt(0).toUpperCase() + LADDER[APEX_TIER - 1].key.slice(1))
 }
 
 console.log(`\nDRIFTLING sim: ${pass} passed, ${fail} failed`)

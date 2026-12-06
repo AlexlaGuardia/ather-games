@@ -477,7 +477,7 @@ export default function RekindlePage() {
 
       <div className="w-full flex items-center justify-between mt-4" style={{ maxWidth: cabinetMaxW(CELL * 5, CELL * 5) }}>
         <button onClick={reset} className="gx-label text-[10px] text-[#37e6ff]/45 hover:text-[#37e6ff]">reset</button>
-        <p className="text-[10px] text-[#7fd8e6]/35 font-mono tracking-wider"><DeskPhone desk="click a tile to turn it · keep each colour pure" phone="tap to turn · keep each colour pure" /></p>
+        <p className="text-[10px] text-[#7fd8e6]/35 font-mono tracking-wider"><DeskPhone desk="click to turn · right-click to turn back · keep each colour pure" phone="tap to turn · hold to turn back · keep each colour pure" /></p>
       </div>
 
       <style jsx>{`

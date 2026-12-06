@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 // Per-game metadata (M482): a real tab title ("Gravitar · ather.games" via the root template) instead of the site
 // default "Ather: an open world", like Lucernyx (M477). No card art exists for Gravitar yet, so no OG image. Server
 // component wrapping the client page; render unchanged. The tier gate is games.ts, not this file.
-const DESC = "round the gravity wells, gather the cores · turn + thrust, mind the rocks — a physics-orbit run"
+const DESC = "round the gravity wells, gather the cores · turn and thrust, mind the worlds"
 
 export const metadata: Metadata = {
   title: "Gravitar",

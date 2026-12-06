@@ -61,7 +61,7 @@ export default function ArcadePanelFill({ gameId, rgb, accent }: { gameId: strin
           {top === null ? (
             <div className="text-[10px] font-mono py-1 text-center" style={{ color: dim }}>loading…</div>
           ) : top.length === 0 ? (
-            <div className="text-[10px] font-mono py-1 text-center" style={{ color: dim }}>no runs yet today — set the pace</div>
+            <div className="text-[10px] font-mono py-1 text-center" style={{ color: dim }}>no runs yet today · set the pace</div>
           ) : (
             top.map((e, i) => (
               <div key={e.id} data-ac-fill-row className="flex items-center gap-2 text-[11px] font-mono py-[1px]">

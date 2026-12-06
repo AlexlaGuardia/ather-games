@@ -69,7 +69,7 @@ export const GAMES: GameEntry[] = [
     glyph: "❀",
     tier: "live",
     kind: "play",
-    tagline: "guide a Mana Seed down the wind · land it soft to plant — a cozy descent",
+    tagline: "guide a Mana Seed down the wind · land it soft to plant · a cozy descent",
   },
   {
     id: "voranyx",
@@ -129,7 +129,7 @@ export const GAMES: GameEntry[] = [
     glyph: "♦",
     tier: "back-room",
     kind: "play",
-    tagline: "rekindle the grey, don't slay it · jump to convert, light 3 torches — a board of light",
+    tagline: "rekindle the grey, don't slay it · jump to convert, light 3 torches",
   },
   {
     id: "gravitar",
@@ -139,7 +139,7 @@ export const GAMES: GameEntry[] = [
     glyph: "⊙",
     tier: "live", // M465 s4: public 2026-12-06 (Alex), with a Daily mode
     kind: "play",
-    tagline: "round the gravity wells, gather the cores · turn + thrust, mind the rocks — a physics-orbit run",
+    tagline: "round the gravity wells, gather the cores · turn and thrust, mind the worlds",
   },
   {
     id: "atherdash",

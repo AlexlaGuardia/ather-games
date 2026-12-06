@@ -65,7 +65,7 @@ export default function GravitarPage() {
   const modeRef = useRef(mode); modeRef.current = mode
   const [dailyBest, setDailyBest] = useState(0)
   const [shared, setShared] = useState(false)
-  const [leader, setLeader] = useState<LbEntry | null>(null) // today's daily #1, for the title card
+  const [leader, setLeader] = useState<{ number: number; top: LbEntry } | null>(null) // today's daily #1, for the title card
   const mapRef = useRef('') // the field's fingerprint at boot (scripts/m465-gravitar-check.mts reads it)
 
   const boot = useCallback(() => {
@@ -133,7 +133,7 @@ export default function GravitarPage() {
   useEffect(() => {
     if (started || over || mode !== 'daily') return
     let on = true
-    fetchDailyBoard('gravitar').then((b) => { if (on) setLeader(b?.top?.[0] ?? null) }).catch(() => {})
+    fetchDailyBoard('gravitar').then((b) => { if (on) setLeader(b && b.top?.length ? { number: b.number, top: b.top[0] } : null) }).catch(() => {})
     return () => { on = false }
   }, [started, over, mode])
   const toggleMute = useCallback(() => { sfx.ensure(); const m = !sfx.isMuted(); sfx.setMuted(m); setMuted(m) }, [])
@@ -279,7 +279,7 @@ export default function GravitarPage() {
             {mode === 'daily' && <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider -mt-1">the same wells for everyone today</div>}
             {mode === 'daily' && dailyBest > 0 && <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">today&apos;s best <span className="text-[#e8feff] tabular-nums">{dailyBest}</span></div>}
             {mode === 'daily' && leader && (
-              <div data-leader className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">daily board · <span style={{ color: ATHER }}>{leader.name}</span> <span className="text-[#e8feff] tabular-nums">{leader.score}</span></div>
+              <div data-leader className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">daily board · #{leader.number} · 1. <span style={{ color: ATHER }}>{leader.top.name}</span> <span className="text-[#e8feff] tabular-nums">{leader.top.score}</span></div>
             )}
             <button type="button" data-gv-fly className="font-mono text-[12px] tracking-[0.25em] uppercase text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-6 py-2.5 rounded-sm mt-1" style={{ boxShadow: '0 0 18px #37e6ff80' }}>thrust to fly</button>
             <div className="font-mono text-[9px] text-[#7fd8e6]/45 tracking-[0.18em] uppercase">hold to burn · Esc pause · T path</div>

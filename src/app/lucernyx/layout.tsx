@@ -4,7 +4,7 @@ import type { Metadata } from 'next'
 // site default, plus the card art for a shared link, like the other cabinets. Server component wrapping the
 // client page; render unchanged. The back-room gate is the tier in games.ts, not this file.
 const CARD = '/lucernyx/card.webp'
-const DESC = "rekindle the grey, don't slay it · jump to convert, light 3 torches — a board of light"
+const DESC = "rekindle the grey, don't slay it · jump to convert, light 3 torches"
 
 export const metadata: Metadata = {
   title: "Lucernyx",

@@ -1,9 +1,8 @@
 // M485 s1: the SIGNED lark arcade line set (docs/lines/arcade-ui-2026-12-06.md, MAIN column only) is what a player
-// reads, on prod, at 1280x800 (DESK) and 390x844 touch (PHONE). Scope = s1 + s2: every cabinet. Reads each cabinet's visible strings (innerText, so display:none twins don't count):
+// reads, on prod, at 1280x800 (DESK) and 390x844 touch (PHONE). Scope = s1 + s2 + s4 (12-06b b2-b7): every cabinet. Reads each cabinet's visible strings (innerText, so display:none twins don't count):
 //   - mute button: `sound` (sound on), aria-label `turn sound off`; never the old `snd`
 //   - each in-scope ready / start / deck / under-board line the doc rules, the DESK or PHONE twin per device
-//   - no em dash left in the visible text of a doc'd cabinet (the panel's "no runs yet today — set the pace" is not
-//     in the doc: it is owed to lark, so it is skipped by name)
+//   - no em dash left in the visible text of a doc'd cabinet, no exception (s4: the panel line + Gravitar tagline signed in 12-06b)
 //   - the catalog taglines + each in-scope layout's meta description = the doc's §11 MAIN
 //   - SOURCE leg: the lines a fresh load cannot reach (over / clear / map cards) read from the files themselves
 // Headless Chrome matches neither (hover: hover) nor (pointer: fine), so the DESK leg copies ArcadeCabinet's desktop
@@ -57,9 +56,10 @@ const WANT: Record<string, Want> = {
   vault: { desk: ['or press Enter'], phoneNot: ['or press Enter'], bothNot: ['tap = short hop'] },
   // s2: Atherdash §1 (the deck shows on phone only: desktop swaps it for the key plate)
   atherdash: {
-    desk: ['gates rush in, each tuned to an element. slide to the matching lane before it reaches you. the wrong lane is a wall. press Space to hop the gaps.', 'or press Enter'],
-    phone: ['gates rush in, each tuned to an element. slide to the matching lane before it reaches you. the wrong lane is a wall. tap Hop to clear the gaps.', 'slide to the matching lane · hop the gaps'],
-    phoneNot: ['or press Enter', 'press Space to hop', 'left · ←', 'hop · space', 'right · →'], deskNot: ['tap Hop'],
+    desk: ['gates rush in, each tuned to an element. slide to the matching lane before it reaches you. the wrong lane is a wall. press Space to hop the gaps.', 'or press Enter · then hop'],
+    // b2 (12-06b SIGNED MAIN): the phone START hint `then slide and hop`; DESK keeps `or press Enter · then hop`
+    phone: ['gates rush in, each tuned to an element. slide to the matching lane before it reaches you. the wrong lane is a wall. tap Hop to clear the gaps.', 'slide to the matching lane · hop the gaps', 'then slide and hop'],
+    phoneNot: ['or press Enter', 'press Space to hop', 'left · ←', 'hop · space', 'right · →'], deskNot: ['tap Hop', 'then slide and hop'],
     bothNot: ['tap to hop the gaps', 'before each reaches you'],
   },
   // s2: Dewdrop §7 + s3: the 12-06b addendum b1 (held movement; SIGNED MAIN on all four rows): start hint DESK / PHONE twins,
@@ -80,9 +80,9 @@ const WANT: Record<string, Want> = {
   },
 }
 const MUTE_ONLY = ['seedfall', 'lucernyx']
-// visible lines with an em dash that the signed doc does NOT cover (owed to @lark, never rewritten here): the panel's
-// empty-board line and Gravitar's catalog tagline (the side panel shows it; §11 lists ten taglines, not Gravitar's)
-const NOT_IN_DOC = /no runs yet today — set the pace|round the gravity wells, gather the cores · turn \+ thrust, mind the rocks — a physics-orbit run/gi
+// s4: the em-dash exemption (the panel's empty-board line + Gravitar's tagline, once owed to @lark) RETIRED: 12-06b b6/b7
+// signed both, so every visible line of a doc'd cabinet is held to the no-em-dash rule with no exception
+const NOT_IN_DOC = /$^/g
 for (const w of Object.values(WANT)) for (const s of [...(w.desk ?? []), ...(w.phone ?? []), ...(w.both ?? [])]) if (!COMPOSED.has(s) && !inDoc(s)) { ok(false, `check typo: "${s}" is not quoted in the doc`) }
 
 const ids = [...Object.keys(WANT), ...MUTE_ONLY].filter(id => !only.length || only.includes(id))
@@ -124,6 +124,26 @@ for (const id of ids) {
       ok(dashes.length === 0, `${tag}: no em dash in visible text${dashes.length ? ' (' + dashes.slice(0, 3).join(' | ') + ')' : ''}`)
       if (id === 'squall') ok(r.hasScoreLabel && !r.hasSurviveLabel, `${tag}: HUD label "score" (not "survive")`)
       if (id === 'driftling') ok(r.hasDepthLabel, `${tag}: HUD label "depth" beside the score`)
+      // b7: the side panel's empty board reads the signed line (only when today's board is empty), never the old dash
+      ok(!T.includes(norm('no runs yet today — set the pace')), `${tag}: panel no "no runs yet today — set the pace"`)
+      if (/no runs yet today/.test(T)) ok(T.includes(norm('no runs yet today · set the pace')), `${tag}: panel empty board "no runs yet today · set the pace"`)
+      if (id === 'gravitar') {
+        // b4: pick Daily on the title (a mode chip, no run, no post): the signed subline + the shared leader form
+        await p.evaluate(() => (document.querySelector('[data-gv-mode=daily]') as HTMLButtonElement | null)?.click()); await sleep(1500)
+        const d = await p.evaluate(() => ({ t: document.body.innerText, l: (document.querySelector('[data-leader]') as HTMLElement | null)?.innerText ?? null }))
+        ok(norm(d.t).includes(norm('the same wells for everyone today')), `${tag}: daily subline "the same wells for everyone today"`)
+        ok(d.l === null || /^daily board · #\d+ · 1\. \S.* \d+$/.test(d.l.trim()), `${tag}: daily leader in the shared form "daily board · #N · 1. name score" (${d.l === null ? 'no #1 today' : d.l})`)
+      }
+      if (id === 'rekindle') {
+        // b5: Endless, START, then the board hint under the board (desk / phone twin)
+        await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /^endless$/i.test((x.textContent || '').trim())); (b as HTMLButtonElement | undefined)?.click() }); await sleep(500)
+        await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /START/.test(x.textContent || '')); (b as HTMLButtonElement | undefined)?.click() }); await sleep(2000)
+        const B = norm(await p.evaluate(() => document.body.innerText))
+        const want = dev === 'desk' ? 'click to turn · right-click to turn back · keep each colour pure' : 'tap to turn · hold to turn back · keep each colour pure'
+        const not = dev === 'desk' ? 'tap to turn · hold to turn back' : 'right-click to turn back'
+        ok(inDoc(want) && B.includes(norm(want)), `${tag}: board hint "${want}"`)
+        ok(!B.includes(norm(not)) && !B.includes('click a tile to turn it'), `${tag}: board hint has no "${not}" / old "click a tile to turn it"`)
+      }
     }
     await p.browserContext().close()
   }
@@ -141,8 +161,12 @@ const TAG: Record<string, string> = {
   dewdrop: "a wild Dewbear in the Moglins' burrow · gobble the dew, dodge the collar · snap it with a wildbloom",
   atherdash: 'dash the elemental lanes ahead of the Dying · read the gate, swap in time',
   vault: "a mote of Ather-light runs the greying ground · vault the void's tears · unmake the grey",
+  // s4: 12-06b b6 (SIGNED MAIN)
+  seedfall: 'guide a Mana Seed down the wind · land it soft to plant · a cozy descent',
+  lucernyx: "rekindle the grey, don't slay it · jump to convert, light 3 torches",
+  gravitar: 'round the gravity wells, gather the cores · turn and thrust, mind the worlds',
 }
-const META_S1 = ['manana', 'rekindle', 'ward', 'updraft', 'voranyx', 'squall', 'vault', 'atherdash', 'driftling', 'dewdrop']
+const META_S1 = ['manana', 'rekindle', 'ward', 'updraft', 'voranyx', 'squall', 'vault', 'atherdash', 'driftling', 'dewdrop', 'seedfall', 'lucernyx', 'gravitar']
 const unent = (s: string) => s.replace(/&#x27;|&#39;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"')
 for (const [id, t] of Object.entries(TAG)) {
   ok(inDoc(t), `check typo guard: tagline ${id} quoted in doc`)
@@ -156,6 +180,8 @@ for (const [id, t] of Object.entries(TAG)) {
   await ctx.close()
 }
 for (const id of META_S1) {
+  // a back-room cabinet's page is gated for a key-less fetch (it serves the site default): its layout is the SOURCE leg below
+  if (GAMES.find(g => g.id === id)?.tier === 'back-room') { console.log(`SKIP meta ${id} (back-room: gated fetch; source leg reads its layout)`); continue }
   const html = unent(await (await fetch(`${url}/${id}`)).text())
   const m = [...html.matchAll(/<meta (?:name|property)="(?:description|og:description|twitter:description)" content="([^"]*)"/g)].map(x => x[1])
   ok(m.length >= 3 && m.every(x => x === TAG[id]), `meta ${id}: description x${m.length} = MAIN${m.length && m[0] !== TAG[id] ? ' (got "' + m[0] + '")' : ''}`)
@@ -181,6 +207,23 @@ const dp = src('src/app/dewdrop/page.tsx')
 ok(dp.includes(`keyLegend={[{ keys: 'W A S D', label: 'move' }]}`) && inDoc('key legend label: `move` (beside `W A S D`)'), `source dewdrop: key legend "W A S D · move" (b1 signed)`)
 ok(dp.includes('hint="hold the pad to move · grab a wildbloom · clear the dew"'), `source dewdrop: deck hint "hold the pad to move · grab a wildbloom · clear the dew"`)
 ok(dp.includes('hint={<DeskPhone desk="or press Enter · then hold W A S D to roam" phone="then hold the pad to roam" />}'), `source dewdrop: start hint DESK / PHONE twins (b1 signed)`)
+// s4 (12-06b b2-b7, SIGNED MAIN)
+ok(src('src/app/atherdash/page.tsx').includes('hint={<DeskPhone desk="or press Enter · then hop" phone="then slide and hop" />}'), `source atherdash: START hint DESK / PHONE twins (b2)`)
+{
+  const dpg = src('src/app/driftling/page.tsx'), dl = src('src/app/driftling/lib/driftling.ts')
+  ok(dpg.includes('became <span style={{ color: accent }}>{tierName}</span> · ate') && !dpg.includes('reached <span') && inDoc('`became {tier} · ate {N} · {Branch}-line`'), `source driftling: over card "became {tier} · ate {N} · {Branch}-line" (b3)`)
+  ok(dpg.includes('setTierName(tierLabel(w.tier, w.branch))'), `source driftling: the tier shown is tierLabel (the apex reads the branch's Rinn-kin, not "Apex")`)
+  for (const [el, kin] of [['mana', 'Prismstrike'], ['earth', 'Coilguard'], ['water', 'Frilldrift'], ['storm', 'Duskpuff']]) ok(dl.includes(`${el}: '${kin}'`), `source driftling: apex ${el} = ${kin} (CANON game/driftling.md)`)
+}
+ok(src('src/app/gravitar/page.tsx').includes('daily board · #{leader.number} · 1. <span'), `source gravitar: daily board in the shared form (b4)`)
+ok(src('src/app/rekindle/page.tsx').includes('<DeskPhone desk="click to turn · right-click to turn back · keep each colour pure" phone="tap to turn · hold to turn back · keep each colour pure" />'), `source rekindle: board hint DESK / PHONE twins (b5)`)
+{
+  const pf = src('src/app/_components/ArcadePanelFill.tsx'), pb = src('src/lib/arcade/panel-best.ts')
+  ok(pf.includes('no runs yet today · set the pace') && !pf.includes('—  set the pace') && !pf.includes('today — set'), `source panel: empty board "no runs yet today · set the pace" (b7)`)
+  ok(pf.includes("daily board{num ? ` · #${num}` : ''}") && pf.includes('loading…'), `source panel: "daily board · #n" + "loading…" (b7 signed as-is)`)
+  ok(/label: 'endless'/.test(pb) && pb.includes('label: `daily #${dailyNumber}`'), `source panel-best: "endless" + "daily #n" labels (b7 signed as-is)`)
+  for (const id of ['seedfall', 'gravitar', 'lucernyx']) { const L = src(`src/app/${id}/layout.tsx`); ok(L.includes(TAG[id]) && !L.split('\n').some(l => /description|DESC =/.test(l) && l.includes('—')), `source ${id}/layout.tsx: meta = MAIN, no em dash (b6)`) }
+}
 for (const f of ['seedfall', 'lucernyx', 'updraft', 'voranyx', 'ward', 'squall', 'gravitar', 'rekindle', 'vault', 'atherdash', 'driftling', 'dewdrop']) ok(!/'son' : 'snd'/.test(src(`src/app/${f}/page.tsx`)), `source ${f}: no snd/son`)
 
 await br.close()

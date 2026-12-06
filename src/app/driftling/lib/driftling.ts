@@ -104,8 +104,8 @@ export const ELEMENTS: { id: ElementId; name: string; color: string }[] = [
   { id: 'mana', name: 'Mana', color: '#9b5ad2' },
 ]
 
-// element → apex (PLACEHOLDER from DESIGN.md; the real mapping is a /magii canon call).
-// Swappable: a ruling re-skins by editing this table, no logic touched.
+// element → apex Rinn-kin. CANON (athernyx CANON/game/driftling.md, ruled 2026-07-11): the apex of each
+// element branch IS that branch's Rinn-kin. driftling.test.ts reads the canon file to pin this table.
 export const APEX_BY_ELEMENT: Record<ElementId, string> = {
   mana: 'Prismstrike',
   earth: 'Coilguard',
@@ -534,6 +534,15 @@ export function tick(w: World, dt: number): TickEvents {
 // the placeholder apex name the current branch is climbing toward (null pre-fork).
 export function apexName(w: World): string | null {
   return w.branch ? APEX_BY_ELEMENT[w.branch] : null
+}
+
+// M485 b3: the name a tier shows in the HUD + over card. The ladder's last key is the slot word
+// 'apex'; canon rules the apex IS the branch's Rinn-kin, so that tier shows the Rinn-kin's name.
+// (No branch at the apex cannot happen in play: growing needs a meal and the first meal locks it.)
+export function tierLabel(tier: number, branch: ElementId | null): string {
+  if (tier >= APEX_TIER && branch) return APEX_BY_ELEMENT[branch]
+  const k = LADDER[Math.max(0, Math.min(APEX_TIER, tier))].key
+  return k.charAt(0).toUpperCase() + k.slice(1)
 }
 
 // ── best-score persistence (localStorage) — gives the run a chase ─────────────────

@@ -21,6 +21,7 @@ import {
   setHeading,
   tick,
   apexName,
+  tierLabel,
   loadBest,
   saveBest,
   LADDER,
@@ -208,7 +209,7 @@ export default function DriftlingPage() {
         else if (ev.grew) sfx.play('grow')
         else if (ev.ate) sfx.play('eat')
         if (ev.grew || ev.forkLocked) growFx.current = 0.7 // fire the payoff burst
-        if (ev.grew) setTierName(cap(LADDER[w.tier].key))
+        if (ev.grew) setTierName(tierLabel(w.tier, w.branch))
         if (ev.forkLocked) { setBranch(w.branch); setApex(apexName(w)) }
         if (ev.eaten || ev.timeup) {
           sfx.play(ev.timeup ? 'grow' : 'death') // time-up is a proud finish; eaten is the sting
@@ -403,7 +404,7 @@ export default function DriftlingPage() {
                 : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/45 tracking-wider">best {best}</div>}
             {/* run summary — how far you climbed, written as the run's little story */}
             <div className="gx-label text-[10px] font-mono text-[#9fd6e0]/55 tracking-wider mt-0.5">
-              reached <span style={{ color: accent }}>{tierName}</span> · ate <span className="text-[#e8feff] tabular-nums">{eaten}</span>{branch ? <> · <span style={{ color: accent }}>{cap(branch)}</span>-line</> : ''}
+              became <span style={{ color: accent }}>{tierName}</span> · ate <span className="text-[#e8feff] tabular-nums">{eaten}</span>{branch ? <> · <span style={{ color: accent }}>{cap(branch)}</span>-line</> : ''}
             </div>
             <p className="text-[10px] leading-relaxed text-[#9fd6e0]/70 max-w-[250px] italic mt-0.5">
               {endReason === 'time'

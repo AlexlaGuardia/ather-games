@@ -407,7 +407,7 @@ export default function AtherdashPage() {
               )}
             </div>
             <div className="mt-1">
-              <StartButton accent={ATHER} onStart={launch} hint={<DeskPhone desk="or press Enter · then hop" phone={null} />} />
+              <StartButton accent={ATHER} onStart={launch} hint={<DeskPhone desk="or press Enter · then hop" phone="then slide and hop" />} />
             </div>
           </div>
         )}
