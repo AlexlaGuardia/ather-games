@@ -303,9 +303,12 @@ try {
   ok(await poll(() => drawn('Map updated. Gale Haven.'), 5000), '"Map updated. Gale Haven." (drawn: an item line, 1.8 s)')
   const marks1 = await p.evaluate(() => document.querySelector('[data-map="base"]')?.getAttribute('data-shop-marks') ?? '')
   // M448 (Alex 12-05): with Nyx's buildings off (the browser default; ?nyxclear=0 = the old towns) Gale Haven has no gun shop
-  // to mark: the map is uncovered (the spine's galeHaven, asserted below) with no shop mark on it at all
+  // to mark. ★ M448 s2 CHANGED THIS ASSERT BECAUSE THE RULING CHANGED (Alex 12-05 17:52, keep live the lost functions): the
+  // stand-ins' courser lot (Rune Hold) and courser yard (Fernhollow) are marked where uncovered; NOTHING else, none in Gale Haven
   const nyxOff = await p.evaluate(() => !!(window as any).__towns?.nyxClear)
-  ok(nyxOff ? marks1 === '' : /front:gunshop:gale-haven/.test(marks1), `Gale Haven uncovered on the map (${nyxOff ? 'Nyx buildings off: no shop marks' : 'its shops marked'}: ${marks1.split(',').filter(k => /gale/.test(k)).join(',') || '(none)'})`)
+  const STAND_IN_MARKS = ['front:courserlot:rune-hold', 'front:courseryard:unnamed-village-24']
+  const keys1 = marks1.split(',').filter(Boolean)
+  ok(nyxOff ? keys1.every(k => STAND_IN_MARKS.includes(k)) && !keys1.some(k => /gale-haven/.test(k)) : /front:gunshop:gale-haven/.test(marks1), `Gale Haven uncovered on the map (${nyxOff ? 'Nyx buildings off: only the stand-ins\' marks, none in Gale Haven' : 'its shops marked'}: ${marks1 || '(none)'})`)
   await sleep(1200); await shot('j-map-gale-haven.png')
   const s4 = await S()
   ok(s4?.act === 4 && s4.galeHaven, `spine = act 4 (${JSON.stringify({ act: s4?.act, drove: s4?.drove, galeHaven: s4?.galeHaven })})`)
