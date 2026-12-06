@@ -34,7 +34,7 @@ setNyxClear(true)
 const doors = meta.places.flatMap(p => doorsCached(R, p.id))
 const sites: PadSite[] = []; const byKey = new Map(doors.map(d => [d.key, d]))
 for (const d of doors) { const s = padSite(d, R.heightAt); if (s && !nearBore(R, s)) sites.push(s) }
-const pre = new Map(sites.map(S => [S.key, foundationOf(byKey.get(S.key)!, R.heightAt)!]))   // where the pads stood (for the shots)
+const pre = new Map(doors.flatMap(d => { const f = foundationOf(d, R.heightAt); return f ? [[d.key, f] as const] : [] }))   // where the pads stood (for the shots)
 levelSites(R, sites, boreKeep(R, stationKeep(cut, R)))
 setNyxClear(null)
 ok(sites.length === 35, `35 pads level their ground (the 3 by the Passage's east mouth keep theirs: ${sites.length})`)
