@@ -45,8 +45,8 @@ try {
   a.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await a.evaluateOnNewDocument('window.__name = (f) => f')
   await a.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'lightning') })
-  await a.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&hollowtest=4`, { waitUntil: 'load', timeout: 240000 })
-  await dismissStartCard(a).catch(() => {})
+  await a.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&hollowtest=4&spine=0`, { waitUntil: 'load', timeout: 240000 })
+  await dismissStartCard(a).catch(() => {})   // M457 (12-06): a clean profile is a newborn and starts on the spine course: spine=0 keeps A in the Wilds
   ok(await poll(async () => !!(await a.evaluate(() => (window as any).__fight?.castNow && (window as any).__ather?.look)), 240000), '0. live in the Wilds (with __fight.castNow)')
   await sleep(2500); await a.mouse.click(640, 400); await sleep(600)
   await a.bringToFront()
