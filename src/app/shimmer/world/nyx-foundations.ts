@@ -70,6 +70,7 @@ export const DESK_IN = 0.65
 /** the office: at most this wide x deep, 1 floor of OFFICE_H */
 export const OFFICE_W = 7, OFFICE_D = 5.5, OFFICE_H = 3.2
 /** the ramp in front: this rise per metre, at most MAX_RAMP long */ export const RAMP_GRADE = 0.35, MAX_RAMP = 20
+/** s6: a top raised over a hill keeps its rise only if its ramp is at most this long; else it is SUNK (stays at the step) */ export const RAMP_CAP = 6
 /** how far (m) a foundation may move out toward the street from its old facade to clear a hill behind it */ export const MAX_SHIFT = 8
 /** the ground at the skirt's foot runs this far under the lowest ground under the pad */ export const SKIRT_SINK = 0.3
 const SAMPLE = 1
@@ -84,8 +85,12 @@ export interface Foundation {
   top: number; foot: number
   /** the ramp in front (0 = none): its length (m) out from v1, and the ground it starts from */
   ramp: number; rampTo: number
+  /** s6: the top stayed at the door step although the hill under the slab stands over it (its ramp would have run past RAMP_CAP) */
+  sunk: boolean
   /** the door step: E there opens the panel (the old step, moved out by `shift` m when the hill behind left no room) */
   at: { x: number; y: number; z: number }; shift: number
+  /** s6: the way in the walker takes: from `from` m out along (dx, dz) to the step; its worst step up */
+  approach: { dx: number; dz: number; from: number; worst: number }
   /** the solid pieces on the pad (the desk / the counter + shelf / the office) */
   solids: OBox[]
   /** the office as a plan Building (drawn as a small house; its door stands at the same step) */
@@ -141,16 +146,29 @@ export function foundationOf(d: { key: string; b: Building; at: { x: number; y: 
   // still buried at its smallest (no shift found room): the top rises to clear the highest ground under it
   let hi = -Infinity, lo = Infinity
   for (const u of steps(u0, u1)) for (const v of steps(v0, v1)) { const g = ground(u, v); hi = Math.max(hi, g); lo = Math.min(lo, g) }
-  if (hi > top + BURY_TOL) top = hi - BURY_TOL + 0.05
   // the RAMP: out from the pad's front edge at RAMP_GRADE until it meets the ground (none when the edge is a small step)
   const uMid = du
-  let ramp = 0
-  if (top - ground(uMid, v1 + 0.3) > 0.35) {
-    for (ramp = 0.5; ramp < MAX_RAMP; ramp += 0.25) if (top - RAMP_GRADE * ramp <= ground(uMid, v1 + ramp)) break
-    for (const u of steps(u0, u1)) for (let r = 0; r <= ramp; r += 0.5) lo = Math.min(lo, ground(u, v1 + r))
+  const rampFor = (t: number) => {
+    if (t - ground(uMid, v1 + 0.3) <= 0.35) return 0
+    let r = 0.5
+    for (; r < MAX_RAMP; r += 0.25) if (t - RAMP_GRADE * r <= ground(uMid, v1 + r)) break
+    return r
   }
+  let sunk = false
+  if (hi > top + BURY_TOL) {
+    const raised = hi - BURY_TOL + 0.05
+    // s6 (prod 12-06: the Water School's ramp ran 20 m out over the lake, the Co.'s 12.75 m across a road): a raised top whose
+    // ramp would run past RAMP_CAP means the front is not the way in (a shore, a terrace): the top stays at the door step and the
+    // hill shows through the slab behind the desk (SUNK, like the plan's buried houses), so the walk in stays level
+    if (rampFor(raised) <= RAMP_CAP) top = raised; else sunk = true
+  }
+  // a ramp past RAMP_CAP is no way in (s6: the Water School's ran 18.75 m out into the lake): no ramp; the walker comes in
+  // from a side (approachOf) as it did to the old house
+  let ramp = rampFor(top)
+  if (ramp > RAMP_CAP) ramp = 0
+  if (ramp) for (const u of steps(u0, u1)) for (let r = 0; r <= ramp; r += 0.5) lo = Math.min(lo, ground(u, v1 + r))
   const foot = Math.min(lo, gDoor) - SKIRT_SINK
-  const Fr = { ...F, kind, yaw: b.yaw, u0, u1, v0, v1, top, foot, ramp, rampTo: top - RAMP_GRADE * ramp, at: { ...at, y: top }, shift: sv }
+  const Fr = { ...F, kind, yaw: b.yaw, u0, u1, v0, v1, top, foot, ramp, rampTo: top - RAMP_GRADE * ramp, sunk, at: { ...at, y: top }, shift: sv }
   const solids: OBox[] = []
   let office: Building | undefined
   if (kind === 'desk') solids.push(box(F, du, deskV, DESK_W / 2, DESK_D / 2, top - 0.1, top + DESK_H))
@@ -166,7 +184,29 @@ export function foundationOf(d: { key: string; b: Building; at: { x: number; y: 
     office = { ...b, x: ox, z: oz, w, d: dd, floors: 1, y0: foot, y1: top - 0.25 }
     solids.push(box(F, uc, vc, w / 2, dd / 2, top - 0.1, top + OFFICE_H + 0.6))
   }
-  return { ...Fr, solids, ...(office ? { office } : {}) }
+  const P: Foundation = { ...Fr, solids, ...(office ? { office } : {}), approach: { dx: F.fx, dz: F.fz, from: 3 + ramp, worst: 0 } }
+  P.approach = approachOf(P, heightAt)
+  return P
+}
+
+/** the walker's ground along a walk in to the step: from `from` m out along (dx, dz), in 0.25 m strides; the worst step up */
+export function walkInStep(P: Foundation, heightAt: (x: number, z: number) => number, dx: number, dz: number, from: number): number {
+  let prev = heightAt(P.at.x + dx * from, P.at.z + dz * from), worst = 0
+  for (let s = from; s >= 0; s -= 0.25) {
+    const x = P.at.x + dx * s, z = P.at.z + dz * s, g = Math.max(heightAt(x, z), padGround(P, x, z))
+    worst = Math.max(worst, g - prev); prev = g
+  }
+  return worst
+}
+/** the walk in (s6): straight out from the front (up its ramp) when that is easy (no 0.25 m stride rises over FRONT_EASY), else the easiest of it and along the
+ *  street from a side, as the walker came to the old house (a door over a shore or a terrace) */
+export const WALK_STEP = 0.5, FRONT_EASY = 0.25
+export function approachOf(P: Foundation, heightAt: (x: number, z: number) => number): Foundation['approach'] {
+  const du = (P.at.x - P.x) * P.ex + (P.at.z - P.z) * P.ez
+  const cands = [{ dx: P.fx, dz: P.fz, from: 3 + P.ramp }, { dx: P.ex, dz: P.ez, from: P.u1 - du + 3 }, { dx: -P.ex, dz: -P.ez, from: du - P.u0 + 3 }]
+    .map(c => ({ ...c, worst: walkInStep(P, heightAt, c.dx, c.dz, c.from) }))
+  // the front when it is an easy walk (a stride rises at most FRONT_EASY: a ramp, a gentle street); else the easiest of the three
+  return cands[0].worst <= FRONT_EASY ? cands[0] : cands.reduce((a, c) => (c.worst < a.worst ? c : a))
 }
 
 /** the walker's ground on the pad (its top) and up its ramp; -Infinity off it */

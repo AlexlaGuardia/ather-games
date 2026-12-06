@@ -94,13 +94,14 @@ try {
     const slope = f.shift > 0 || f.ramp > 0
     const first = !shot.has(f.kind) || slope; shot.add(f.kind)
     const tag = `${String(n).padStart(3, '0')}-${f.kind}${slope ? `-slope-shift${f.shift}-ramp${f.ramp.toFixed(1)}` : ''}-${s.key.replace(/[:]/g, '-')}`
-    // set down 5 m (+ the ramp) out in front of the step, facing the desk
-    const out5 = 5 + f.ramp, sx = f.at.x + f.fx * out5, sz = f.at.z + f.fz * out5
+    // set down on its way in (s6 f.approach: out in front, up the ramp, or along the street from a side for a door over a shore
+    // or a terrace), 2 m past where the walk-in test starts, facing the step
+    const ap = f.approach, out5 = ap.from + 2, sx = f.at.x + ap.dx * out5, sz = f.at.z + ap.dz * out5
     if (first) {
       await tp(f.at.x + f.fx * 11 + f.ex * 4, f.at.z + f.fz * 11 + f.ez * 4, yawTo(-f.fx * 11 - f.ex * 4, -f.fz * 11 - f.ez * 4), -0.12); await sleep(3500)
       await p.screenshot({ path: `${out}/${tag}-a.jpg`, quality: 80 })
     }
-    await tp(sx, sz, yawTo(-f.fx, -f.fz), -0.15); await sleep(1500)
+    await tp(sx, sz, yawTo(-ap.dx, -ap.dz), -0.15); await sleep(1500)
     // the page stands the same pad (window.__nyxPads, near doors only). s6: MarketView lists the near doors on its own tick, which
     // on a slow runner (the EliteDesk, ~1-3 fps) lands 3-5 s after the teleport: wait on the page's list, not a fixed sleep
     const pgQ = `(window.__nyxPads?.() ?? []).find(q => Math.hypot(q.at.x - ${f.at.x}, q.at.z - ${f.at.z}) < 0.05) ?? null`
