@@ -63,7 +63,13 @@ try {
     await p.screenshot({ path: `${out}/game-${m.name}-mouth-${tag}.jpg`, quality: 85 })
     const views: [string, V3][] = [['road 30 m', P(-30, 0, 1.7)], ['40 m out 25 m up', P(-40, 0, 25)], ['aside 20 m, 18 m up', P(-30, 20, 18)]]
     for (const [vn, o] of views) {
-      const r = await p.evaluate((o, t) => (window as any).__mouthSky(o, t), o, targets) as { t: V3; d: number; hit: number | null }[]
+      // only the points of the hill that FACE this viewpoint: a ray grazing past a ridge's silhouette sees the sky legitimately
+      const facing = targets.filter(([x, y, z]) => {
+        const e = 0.5, gx = (R.heightAt(x + e, z) - R.heightAt(x - e, z)) / (2 * e), gz = (R.heightAt(x, z + e) - R.heightAt(x, z - e)) / (2 * e)
+        const nl = Math.hypot(gx, 1, gz), vx = o[0] - x, vy = o[1] - y, vz = o[2] - z, vl = Math.hypot(vx, vy, vz)
+        return (-gx * vx + vy - gz * vz) / (nl * vl) > 0.2
+      })
+      const r = await p.evaluate((o, t) => (window as any).__mouthSky(o, t), o, facing) as { t: V3; d: number; hit: number | null }[]
       const sky = r.filter(x => x.hit === null)
       gapsTotal += sky.length
       const ex = sky.slice(0, 3).map(x => `(${x.t.map(v => v.toFixed(0)).join(',')})`).join(' ')
