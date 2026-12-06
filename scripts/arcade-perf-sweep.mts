@@ -14,7 +14,7 @@ const OWNER = ['gravitar', 'lucernyx']
 const games = flag('--games', '') ? flag('--games', '').split(',') : [...PUBLIC, ...(KEY ? OWNER : [])]
 const vps = flag('--vp', '1920x1080,1280x800').split(',').map(s => s.split('x').map(Number) as [number, number])
 // A/B probes for a red: --css '<rules>' injects a style on every page; --noshadow makes canvas shadowBlur a no-op
-const CSS = flag('--css', ''), NOSHADOW = process.argv.includes('--noshadow')
+const CSS = flag('--css', ''), NOSHADOW = process.argv.includes('--noshadow'), CPU2D = process.argv.includes('--cpu2d') // --cpu2d: every 2d context asks willReadFrequently (software raster)
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const glEnv = gl === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
@@ -79,6 +79,7 @@ for (const [W, H] of vps) for (const g of games) {
     await p.evaluateOnNewDocument('window.__name = (f) => f')
     await p.evaluateOnNewDocument(PROBE)
     if (CSS) await p.evaluateOnNewDocument((css: string) => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st) }) }, CSS)
+    if (CPU2D) await p.evaluateOnNewDocument(() => { const g0 = HTMLCanvasElement.prototype.getContext as any; (HTMLCanvasElement.prototype as any).getContext = function (k: string, o?: any) { return g0.call(this, k, k === '2d' ? { ...(o || {}), willReadFrequently: true } : o) } })
     if (NOSHADOW) await p.evaluateOnNewDocument(() => { Object.defineProperty(CanvasRenderingContext2D.prototype, 'shadowBlur', { set() {}, get() { return 0 }, configurable: true }) })
     await p.goto(`${url}/${g}`, { waitUntil: 'networkidle2', timeout: 90000 })
     if (new URL(p.url()).pathname !== `/${g}`) { rows.push({ game: g, vp: `${W}x${H}`, leg: 'title', med: 0, p5: 0, long: 0, worst: 0, js: 0, heap: NaN, canvases: '', ended: false, note: `redirected to ${new URL(p.url()).pathname}` }); continue }
@@ -99,7 +100,7 @@ for (const [W, H] of vps) for (const g of games) {
   console.log(`  ${g.padEnd(10)} ${W}x${H}  ${l}`)
 }
 await br.close()
-console.log(`\nGPU: ${gl}${CSS ? ` · css ${CSS}` : ''}${NOSHADOW ? ' · NOSHADOW' : ''} · renderer ${gpu} · ${secs} s windows · POSTs to /api/arcade blocked: ${blocked}`)
+console.log(`\nGPU: ${gl}${CSS ? ` · css ${CSS}` : ''}${NOSHADOW ? ' · NOSHADOW' : ''}${CPU2D ? ' · CPU2D' : ''} · renderer ${gpu} · ${secs} s windows · POSTs to /api/arcade blocked: ${blocked}`)
 console.log('| game | viewport | leg | rAF/s median | p5 | long >50ms | worst ms | JS ms/frame | heap MB | canvas px | note | verdict |')
 console.log('|---|---|---|---|---|---|---|---|---|---|---|---|')
 let reds = 0
