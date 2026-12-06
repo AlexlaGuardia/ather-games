@@ -60,11 +60,11 @@ const wilds = async (p: Page) => { for (let i = 0; i < 30 && (await ev(p, '__ath
   await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 15000, polling: 1000 }).catch(() => {}) } }
 /** the clear nodes of the tile both stand in, as the PAGE reads them */
 const all = (p: Page, max = 100000) => p.evaluate((m: number) => (window as any).__ather?.wmNodes?.('*', m), max) as Promise<any[] | undefined>   // M446 s4: the hook's tile '*' (Greg's tile has no greyable wild since M445 s2)
-const clear = async (p: Page) => ((await all(p)) ?? []).filter(n => !n.infected).map(n => n.id).sort().join()
+const clear = async (p: Page) => ((await all(p)) ?? []).filter(n => !n.infected).map(n => n.id).sort().join('|')   // M446 s4: '|' (v2 zone ids hold a comma: 'z1,3')
 const bytes = (p: Page) => p.evaluate((ks: string[]) => JSON.stringify(ks.map(k => localStorage.getItem(k))), KEYS) as Promise<string>
 const noStamp = (b: string) => b.replace(/(\\"at\\":)\d+/, '$1_')
 const hostOf = (p: Page) => p.evaluate(() => [(window as any).__fight?.hostId?.() ?? null, (window as any).__guest?.host?.() ?? null]) as Promise<(string | null)[]>
-const mark = async (p: Page) => p.evaluate(() => { const m = (window as any).__spreadMap?.(); return m ? { grey: m.grey().sort().join(), here: m.here, seen: m.seen } : null }) as Promise<any>
+const mark = async (p: Page) => p.evaluate(() => { const m = (window as any).__spreadMap?.(); return m ? { grey: m.grey().sort().join('|'), here: m.here, seen: m.seen } : null }) as Promise<any>
 const net = JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network, A = net.settlements.find(s => s.id === 's1-9')!, B = net.settlements.find(s => s.id === 's1-5')!
 try {
   const now = Date.now(), T = 'first-wilds', WORKS = { v: 1, rooms: [], chests: [], pieces: [] }
@@ -88,16 +88,18 @@ try {
   ok(ids.length >= 5, `setup: ${ids.length} greyable wilds nodes near (${ids})`)
   await sleep(800); for (const id of ids.slice(0, 2)) await h.evaluate((i: string) => (window as any).__ather.wmClear(i), id)
   await sleep(1500)
-  const n = await open('N', IDN, { ...base, 'ather.spreadmap.v1': { v: 1, seen: { [ids[2]]: now, [ids[3]]: now }, first: false, grey: {}, rule } })
-  await load(n); await poll(async () => (await greyOn(n, ids[0])) || ((await clear(n)) !== '' && !(await clear(n)).split(',').includes(ids[0])), 30000); await sleep(3000)   // its own load-time writes are done
-  const own0 = await bytes(n), hOwn = await clear(h), nOwn = await clear(n), has = (l: string, i: string) => l.split(',').includes(i)
+  // M446 s4: N has also seen the section it lands in (H stands there): on Greg's tile the landing was one of ids 2-3; now the ids sit off it
+  const land = (await mark(h))?.here as string | undefined
+  const n = await open('N', IDN, { ...base, 'ather.spreadmap.v1': { v: 1, seen: { [ids[2]]: now, [ids[3]]: now, ...(land ? { [land]: now } : {}) }, first: false, grey: {}, rule } })
+  await load(n); await poll(async () => (await greyOn(n, ids[0])) || ((await clear(n)) !== '' && !(await clear(n)).split('|').includes(ids[0])), 30000); await sleep(3000)   // its own load-time writes are done
+  const own0 = await bytes(n), hOwn = await clear(h), nOwn = await clear(n), has = (l: string, i: string) => l.split('|').includes(i)
   ok(!has(hOwn, ids[2]) && !has(hOwn, ids[3]) && !has(hOwn, ids[4]) && has(hOwn, ids[0]) && has(hOwn, ids[1]), `1. H alone reads its own (${hOwn})`)
   ok(!has(nOwn, ids[0]) && has(nOwn, ids[2]) && has(nOwn, ids[3]) && nOwn !== hOwn, `1. N, not in the Wilds yet, reads its own (${nOwn})`)
   await wilds(n)
   ok(await poll(async () => (await ev(n, '__mp', 'peers'))?.some((q: any) => q.id === IDH) && (await ev(h, '__mp', 'peers'))?.some((q: any) => q.id === IDN), 90000), '2. both in the Wilds, each sees the other')
   const t2 = await poll(async () => (await clear(n)) === hOwn, 8000)
   ok(t2, `2. N's clear + grey nodes are H's (${t2.toFixed(1)} s; N ${await clear(n)})`)
-  ok(await poll(async () => (await mark(n))?.grey.includes(ids[2]), 8000), `2. N's map greys H's Hollow ground (${(await mark(n))?.grey})`)
+  ok(await poll(async () => (await mark(n))?.grey.split('|').includes(ids[2]), 8000), `2. N's map greys H's Hollow ground (${(await mark(n))?.grey})`)
   await poll(async () => (await hostOf(n))[0] === IDH && (await hostOf(h))[0] === IDH, 10000)
   ok((await hostOf(n)).join() === `${IDH},${IDH}` && (await hostOf(h))[0] === IDH, `2. one host for ground and Hollows: the party starter, not the lowest id (N ${await hostOf(n)}, H ${await hostOf(h)})`)
   ok((await bytes(n)) === own0, `2. nothing of N written by looking ${(await bytes(n)) === own0 ? "" : own0 + " -> " + (await bytes(n))}`)
