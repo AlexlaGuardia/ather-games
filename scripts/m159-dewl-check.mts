@@ -26,7 +26,11 @@ const KINDS = flag('--only', Object.keys(WANT).join(',')).split(',')
 const FIRST = 'A dewl. Burrfolk stalls take them.'   // SIGNED 11-25b D
 const D = WILDS_DIR, idx = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
 const V = makeVoids(idx as never, withGlade(JSON.parse(readFileSync(D + 'network-s1.json', 'utf8')) as Network))
-interface Cand { kind: string; id: string; tile: string; x: number; z: number; lx: number; lz: number; sx: number; sz: number }
+// M446 s3: the offline parse gives ENTRY POINTS only (a walkable stand in a tile: tile/lx/lz, world ex/ez); the crystals to mine are picked
+// from what the GAME holds there (window.__wildsNodes, scout() below): on prod no crystal of the offline v2 parse stood within 120 m of the
+// game's (edesk 1206-020344), the game's parse applies roads / keep-out / node zones the offline one does not.
+interface Cand { kind: string; id: string; tile: string; x: number; z: number; lx: number; lz: number; sx: number; sz: number; ex?: number; ez?: number }
+const entries: Cand[] = []
 const cands: Record<string, Cand[]> = {}
 for (const t of [...idx.tiles].sort((a, b) => Math.hypot(a.tx, a.ty) - Math.hypot(b.tx, b.ty))) {
   if (!existsSync(D + t.name + '.bin') || KINDS.every(k => (cands[k]?.length ?? 0) >= 6)) continue
@@ -38,6 +42,7 @@ for (const t of [...idx.tiles].sort((a, b) => Math.hypot(a.tx, a.ty) - Math.hypo
       const sx = c.x + Math.cos(a * Math.PI / 4) * 5, sz = c.z + Math.sin(a * Math.PI / 4) * 5, wx = sx + t.tx * 1000, wz = sz + t.ty * 1000
       if (W.biomeAt(sx, sz) === BIOME.water || W.heightAt(sx, sz) < meta.waterY + 0.6 || !walkableIn(W, sx, sz, 0.6) || Math.abs(W.heightAt(sx, sz) - c.y) > 1.2 || V.weight(wx, wz) > 0 || V.weight(c.x + t.tx * 1000, c.z + t.ty * 1000) > 0) continue
       if (W.trees.some(tr => Math.hypot(tr.x - sx, tr.z - sz) < 2 || Math.hypot(tr.x - c.x, tr.z - c.z) < 3) || W.crystals.some(o => o !== c && Math.hypot(o.x - sx, o.z - sz) < 3)) continue
+      if (!list.length || entries.every(e => e.tile !== t.name)) entries.push({ kind: c.kind, id: c.id, tile: t.name, x: c.x + t.tx * 1000, z: c.z + t.ty * 1000, lx: sx, lz: sz, sx: wx, sz: wz })
       list.push({ kind: c.kind, id: c.id, tile: t.name, x: c.x + t.tx * 1000, z: c.z + t.ty * 1000, lx: sx, lz: sz, sx: wx, sz: wz }); break
     }
   }
@@ -60,10 +65,10 @@ const ls = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key)
 const text = () => p.evaluate(() => document.body.innerText)
 const bag = async () => (((await ls('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).reduce((a, s) => a + (s?.id === 'dewl' ? s.n : 0), 0)
 const load = async () => { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.travel && !!(window as any).__ather?.mine, { timeout: 240000, polling: 1000 }); await sleep(3000) }
-const travel = async (c: { tile: string; lx: number; lz: number; sx: number; sz: number }) => {
+const travel = async (c: { tile: string; lx: number; lz: number; sx: number; sz: number; ex?: number; ez?: number }) => {
   for (let k = 0; k < 14; k++) {
     await p.evaluate((c) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'm159', tile: c.tile, x: c.lx, y: 0, z: c.lz, biome: 4, made: 0 } }), c); await sleep(4000); await frame()
-    const s = await A<{ px: number; pz: number }>('state()'); if (await A('zone()') === 'wilds' && Math.hypot(s.px - c.sx, s.pz - c.sz) < 12) break
+    const s = await A<{ px: number; pz: number }>('state()'); if (await A('zone()') === 'wilds' && Math.hypot(s.px - (c.ex ?? c.sx), s.pz - (c.ez ?? c.sz)) < 12) break
   }
   await sleep(3000); await p.evaluate(c => (window as any).__ather.tp(c.sx, c.sz), c); await sleep(1500); await frame()
 }
@@ -84,7 +89,10 @@ const mineOne = async (kind: string, strip = false): Promise<{ c: Cand; drops: {
     const g = live.find(o => o.id === c.id) ?? live.filter(o => o.kind === kind).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0]
     if (!g) { console.log(`     (${kind} ${c.id}: the game stands no ${kind} node here (${live.length} nodes near), next)`); continue }
     if (g.id !== c.id || Math.hypot(g.x - c.x, g.z - c.z) > 0.5) { console.log(`     (${kind}: offline ${c.id} -> game ${g.id}, ${Math.hypot(g.x - c.x, g.z - c.z).toFixed(1)} m)`); c = { ...c, id: g.id, x: g.x, z: g.z }; await p.evaluate((x, z) => (window as any).__ather.tp(x + 4, z), g.x, g.z); await sleep(1500); await frame() }
-    for (let i = 0; i < 8 && !on; i++) { await aimAt(p, c.x, c.z, 0.5); await frame(); on = (await A<{ id: string } | null>('crystal()'))?.id === c.id; if (!on) await sleep(500) }
+    // M446 s3: a stand 4 m off the node on one of four sides (a tree or a slope can block one side)
+    for (const [dx, dz] of [[4, 0], [-4, 0], [0, 4], [0, -4]]) { if (on) break
+      await p.evaluate((x, z) => (window as any).__ather.tp(x, z), c.x + dx, c.z + dz); await sleep(1500); await frame()
+      for (let i = 0; i < 4 && !on; i++) { await aimAt(p, c.x, c.z, 0.5); await frame(); on = (await A<{ id: string } | null>('crystal()'))?.id === c.id; if (!on) await sleep(500) } }
     if (!on) { console.log(`     (${kind} ${c.id}: not in the crosshair, next)`); continue }
     await A('setMana(100)'); await A('mine()'); await frame()
     if (strip) {   // what a save from before dewls looks like: the roll without them
@@ -101,8 +109,24 @@ const mineOne = async (kind: string, strip = false): Promise<{ c: Cand; drops: {
   }
   return null
 }
+/** M446 s3: walk the entry tiles and take, per kind, the crystals the GAME holds there (nearest the entry first, none in a void) */
+const scout = async () => {
+  for (const k of KINDS) cands[k] = []
+  for (const e of entries.slice(0, 10)) {
+    if (KINDS.every(k => cands[k].length >= 3)) break
+    await travel(e)
+    type Near = { crystals: { id: string; x: number; z: number; kind: string }[] } | null
+    let near: Near = null
+    for (let i = 0; i < 60; i++) { near = await p.evaluate((x, z) => (window as any).__wildsNodes?.(x, z, 1500) ?? null, e.sx, e.sz) as Near; if (near?.crystals.length) break; await frame(); await sleep(1000) }
+    const got = (near?.crystals ?? []).filter(o => V.weight(o.x, o.z) <= 0).sort((a, b) => Math.hypot(a.x - e.sx, a.z - e.sz) - Math.hypot(b.x - e.sx, b.z - e.sz))
+    const byKind: Record<string, number> = {}; for (const o of near?.crystals ?? []) byKind[o.kind] = (byKind[o.kind] ?? 0) + 1
+    console.log(`     scout ${e.tile}: the game holds ${near?.crystals.length ?? 0} crystals in reach ${JSON.stringify(byKind)}`)
+    for (const o of got) { const l = cands[o.kind]; if (!l || l.length >= 6 || l.some(c => c.id === o.id)) continue
+      l.push({ kind: o.kind, id: o.id, tile: e.tile, x: o.x, z: o.z, lx: e.lx, lz: e.lz, sx: o.x + 4, sz: o.z, ex: e.sx, ez: e.sz }) }
+  }
+}
 try {
-  await load(); let have = 0, first = 0, n = 0
+  await load(); await scout(); let have = 0, first = 0, n = 0
   for (const k of KINDS) {
     if (n === 1) { await bagFill(true) }
     const r = await mineOne(k, n === 2)
