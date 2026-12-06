@@ -166,14 +166,15 @@ try {
     // ── A2: the fold, then Greg's grimoire beat ──
     await p.evaluate(() => { const k = Object.keys(localStorage).find(x => x.endsWith('open.tutorial.v1'))!; const o = JSON.parse(localStorage.getItem(k)!); Object.assign(o, { greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], b2: 'accepted', m70: 'thanked', fs: 'done' }); localStorage.setItem(k, JSON.stringify(o)); window.dispatchEvent(new Event('ather-tutorial')) })
     await k.A('resetGarden'); await sleep(300); await k.A('grant', 130); await sleep(500)
-    await k.A('open', 'greg'); await poll(async () => (await k.opts()).includes(FOLD_TEXT.ask), 10000)
+    await k.A('open', 'greg'); await poll(async () => (await k.opts()).some(o => o.includes(FOLD_TEXT.ask)), 10000)
     const heardG: string[] = []
-    const foldAt = { line: await k.line(), opts: await k.opts(), tut: await k.tut() }   // M446 s4 diag: what Greg offers at the fold
-    if ((await k.opts()).includes(FOLD_TEXT.ask)) { await pick(k, FOLD_TEXT.ask); await poll(async () => (await k.line()) === FOLD_TEXT.done, 8000)
-      for (let i = 0; i < 6 && !heardG.includes(L('greg.grimoire.4')); i++) { if (!(await k.opts()).includes(ANSWERS.more)) break; await pick(k, ANSWERS.more); await poll(async () => !!(await k.line()), 4000); heardG.push(await k.line()) } }
+    const foldAt: any = { line: await k.line(), opts: await k.opts(), tut: await k.tut() }   // M446 s4 diag: what Greg offers at the fold
+    if ((await k.opts()).some(o => o.includes(FOLD_TEXT.ask))) { await pick(k, FOLD_TEXT.ask); await poll(async () => (await k.line()) === FOLD_TEXT.done, 20000); await poll(async () => (await k.opts()).includes(ANSWERS.more), 8000)
+      foldAt.after = { line: await k.line(), opts: await k.opts(), folded: (await k.tut())?.folded }
+      for (let i = 0; i < 6 && !heardG.includes(L('greg.grimoire.4')); i++) { if (!(await poll(async () => (await k.opts()).includes(ANSWERS.more), 6000))) break; const l0 = await k.line(); await pick(k, ANSWERS.more); await poll(async () => !!(await k.line()) && (await k.line()) !== l0, 6000); heardG.push(await k.line()) } }
     await p.keyboard.press('Escape'); await sleep(800)
     t = await k.tut()
-    ok(t.folded && t.gifts.includes('grimoire') && [1, 2, 3, 4].every(i => heardG.includes(L(`greg.grimoire.${i}`))), `${T}: the fold, then greg.grimoire.1-4: the grimoire handed (${heardG.length} lines)${heardG.length ? '' : ' fold talk: ' + JSON.stringify({ line: foldAt.line.slice(0, 60), opts: foldAt.opts, folded: foldAt.tut?.folded, fs: foldAt.tut?.fs, live: foldAt.tut?.live })}`)
+    ok(t.folded && t.gifts.includes('grimoire') && [1, 2, 3, 4].every(i => heardG.includes(L(`greg.grimoire.${i}`))), `${T}: the fold, then greg.grimoire.1-4: the grimoire handed (${heardG.length} lines)${heardG.length >= 4 ? '' : ' fold talk: ' + JSON.stringify({ line: foldAt.line.slice(0, 60), opts: foldAt.opts, folded: foldAt.tut?.folded, fs: foldAt.tut?.fs, live: foldAt.tut?.live, after: foldAt.after })}`)
     // the talk helper ends on an Escape; a talk that had already closed itself turns that Escape into the Options menu (which, rightly, hides the arrow too)
     const optsUp = await p.evaluate(() => !!document.querySelector('[data-panel="options"]'))
     if (optsUp) { await p.keyboard.press('Escape'); await sleep(800) }
