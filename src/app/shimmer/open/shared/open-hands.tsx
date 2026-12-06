@@ -20,7 +20,7 @@ import { gemGlow } from './morel'   // M33: the gem pulses when Morel's count ch
 import { OPT } from './keeper-look'
 import { useEffect, useImperativeHandle, useMemo, useRef, forwardRef, type ReactNode } from 'react'
 import * as THREE from 'three'
-import { useThree, createPortal } from '@react-three/fiber'
+import { useThree } from '@react-three/fiber'
 import { newFpState, stepFpHands, loadFpTune, FP, fpLive, type FpInput, type HandPose } from './fp-hands-pose'
 import { loadActions } from './fp-actions'
 import { useMoveFx } from './move-fx-view'   // M292: a cast's saved Move Workbench look, from the glove
@@ -100,5 +100,8 @@ export const OpenHands = forwardRef<OpenHandsApi, { held?: ReactNode }>(function
   }, [rig])
   const handAt = useMemo(() => (out: THREE.Vector3) => { rig.R.updateWorldMatrix(true, false); return rig.R.getWorldPosition(out) }, [rig])
   useMoveFx(scene, camera, handAt)
-  return <><primitive object={rig.root} />{held ? createPortal(held, rig.R) : null}</>
+  // BETA M257 s6: the held item rides rig.R as a nested primitive, NOT an r3f createPortal. r3f 9's Portal builds each new
+  // mirrored state with a setEvents closure that captures the PREVIOUS state, so every root-store change (~2/s idle) chained
+  // one more state forever (heap snapshot: 2963 live setEvents closures after 25 min standing still, each holding the last).
+  return <primitive object={rig.root}><primitive object={rig.R}>{held}</primitive></primitive>
 })
