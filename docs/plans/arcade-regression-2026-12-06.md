@@ -76,3 +76,41 @@ None found. No assert failed for any reason other than the blocked daily POST.
 - Daily-board legs of m464, m466, m467, m469, m470, m474 (see the table): n/r by rule. Their POSTs carried the expected
   scores, so the client half is fine; the server half (row lands on the board) is unverified tonight.
 - m462 / m465 / m470 / m480 also carry 390 legs (pre-M305); they ran as written and passed, no new phone legs added.
+
+## 390 touch sweep
+
+`npx tsx scripts/arcade-controls-sweep.mts https://ather.games --touch` (new mode, `scripts/lib/arcade-touch-sweep.mts`):
+390x844, iPhone UA, `isMobile` + `hasTouch`, every input a real CDP `Input.dispatchTouchEvent` (no mouse). POSTs
+refused (post guard armed). Run on prod from the box browser, 12-06 ~05:55 ET, `RESULT RED 1`; the one red was the
+probe (see below), re-run green.
+
+| game | gate | start | input | end | errs | input proof / end button tapped |
+|---|---|---|---|---|---|---|
+| manana | PASS | PASS | PASS | PASS | PASS | touch drag-swap changes the board · "Play again" |
+| rekindle | PASS | PASS | PASS | PASS | PASS | tap turns a tile (51 -> 50 left) · "← network" (see note) |
+| ward | PASS | PASS | PASS | PASS | PASS | tap blooms (ather 100 -> 84.6) · "defend again →" |
+| updraft | PASS | PASS | PASS* | PASS | PASS | Fly deck taps 6: run clock 3.53 s vs idle 0.67 s · "fly again →" |
+| seedfall | PASS | PASS | PASS | PASS | PASS | held ◀ / ▶ deck drifts (fuel 100 -> 83.4) · "drop again →" |
+| voranyx | PASS | PASS | PASS | PASS | PASS | stick swings the heading 3.14 rad · "dive again →" |
+| driftling | PASS | PASS | PASS | PASS | PASS | stick swims (depth +53 in 2 s) · "drift again →" |
+| squall | PASS | PASS | PASS | PASS | PASS | stick weaves the mote (x 0.02 -> 0.79) · "weather it again →" |
+| dewdrop | PASS | PASS | PASS | PASS | PASS | d-pad ◀ roams + eats dew (score 10) · "back to the burrow →" |
+| vault | PASS | PASS | PASS | PASS | PASS | Vault deck button (jumps 0 -> 1) · "carry it again →" |
+| atherdash | PASS | PASS | PASS | PASS | PASS | swipes on the track: lane 1 -> R 2 -> L 1 · "dash again →" |
+
+Legs: gate = the M305 "not compatible with phones" card does NOT show and the URL stays on the cabinet; start = tap
+START (or the title's mode chip: Mana'nana Endless, Rekindle Daily Machine, Vault endless) gives a live run; input = the
+game's documented phone input acts; end = idle (or solve) to the end card, tap its primary button, the card leaves;
+errs = no `pageerror` through the visit.
+
+- **No real reds.** `*` Updraft read FAIL in the full run (`flew 1.6 s vs idle 0.7 s`): the probe re-resolved the
+  button with a page evaluate before every tap, so it tapped ~once a second. Probe fixed (one lookup, a tap every
+  ~0.2 s, judged on the canvas run clock `data-t`), updraft-only re-run PASS. Check rot, not a game bug.
+- Probe fixes on the way (EliteDesk first pass): Vault's START reads "▶ START"; deck buttons are matched by aria-label
+  (their text is the glyph); Atherdash judged on `canvas[data-lane]` with quick strokes (a pit ends the run within
+  seconds and a dead runner ignores input, which read as "swipe does nothing" on the slow EliteDesk).
+- Rekindle end: the tapped "← network" is the header back link (it also leaves the Rekindled card); the card's own
+  "← the network" was not tapped separately. Small gap.
+- Observation, not asserted: an idle Updraft run drops 0.67 s (game time) after START at 390. Fine if intended.
+- Not covered: pause on phone (no Esc/P; blur pause is the desktop sweep's leg), Atherdash swipe-up hop, the Daily
+  path end-to-end (POSTs refused), real devices (this is Chromium touch emulation, not Safari/iOS).
