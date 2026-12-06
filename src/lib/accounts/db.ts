@@ -16,7 +16,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 export interface Account {
   user_id: string
@@ -35,13 +35,16 @@ export const USERNAME_RE = /^[a-zA-Z0-9_]{3,16}$/
 const RESERVED = new Set(['player', 'wanderer', 'admin', 'administrator', 'mod', 'moderator', 'system', 'ather', 'athergames', 'root', 'null', 'undefined'])
 
 const DATA_DIR = join(process.cwd(), 'data')
-const DB_PATH = join(DATA_DIR, 'accounts.db')
+// M488: dev servers (tools/devshared.sh, devwin.sh --own) set ACCOUNTS_DB_PATH to data/accounts-dev.db so a dev
+// sign-in can never write the live accounts.db. Prod pm2 sets nothing, so prod keeps data/accounts.db.
+const DB_PATH = process.env.ACCOUNTS_DB_PATH || join(DATA_DIR, 'accounts.db')
 
 let _db: DatabaseSync | null = null
 
 function db(): DatabaseSync {
   if (_db) return _db
   mkdirSync(DATA_DIR, { recursive: true })
+  mkdirSync(dirname(DB_PATH), { recursive: true })
   const d = new DatabaseSync(DB_PATH)
   d.exec(SCHEMA)
   migrateSaves(d)
