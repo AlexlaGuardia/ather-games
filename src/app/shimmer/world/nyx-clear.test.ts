@@ -51,13 +51,16 @@ const rhB = cachedPlan(C, rh).buildings
 const fullKeys = meta.places.flatMap(p => doorsFull(A, p.id).map(d => ({ town: p.id, key: d.key, trade: d.offer?.kind })))
 const smiths = fullKeys.filter(d => d.key.startsWith('smith:')).map(d => d.key)
 const lotKey = fullKeys.find(d => d.town === 'rune-hold' && d.trade === 'smithy')!.key
-const want = ['front:station', ...smiths, 'front:enchant-temple', 'front:trade-co', lotKey, 'front:courserlot:rune-hold', 'front:courseryard:unnamed-village-24', 'front:smokehouse:rune-hold'].sort()
+const want = ['front:station', ...smiths, 'front:enchant-temple', 'front:trade-co', lotKey, 'front:courserlot:rune-hold', 'front:courseryard:unnamed-village-24', 'front:smokehouse:rune-hold', 'front:corkhouse', 'front:manatech'].sort()
 const lit = meta.places.flatMap(p => doorsCached(C, p.id).map(d => d.key)).sort()
 ok(smiths.length === 7 && smiths.every(k => lit.includes(k)), `on: every school seat's runesmith is lit (${smiths.join(' ')})`)
 ok(JSON.stringify(lit) === JSON.stringify(want), `on: exactly the Station + the stand-ins are lit (${lit.join(' ')})`)
 ok(onD === want.length, `on: ${want.length} lit doors (got ${onD})`)
 ok(onB === want.length, `on: ${want.length} buildings stand on all of Nyx, one under each lit door (got ${onB})`)
-ok(rhB.length === 4 && rhB.some(b => b.front === 'station'), `on: Rune Hold keeps the Station + its 3 stand-ins (${rhB.map(b => b.front ?? b.kind).join(',')})`)
+// M108 (12-06): M448 left Hollis's shop (ship repair) and the Corkhouse (the only bottle buyer) dark; both are stand-ins now
+ok(lit.includes('front:manatech') && lit.includes('front:corkhouse'), 'M108 on: the manatech shop (Hollis) and the Corkhouse are lit')
+ok(['front:manatech', 'front:corkhouse'].every(k => { const d = doorByKey(C, k), o = offDoors.get(k); return !!d && !!o && d.b.x === o.b.x && d.b.z === o.b.z && rhB.includes(d.b) }), 'M108 on: manatech + corkhouse stand on their full-plan buildings')
+ok(rhB.length === 6 && rhB.some(b => b.front === 'station'), `on: Rune Hold keeps the Station + its 5 stand-ins (${rhB.map(b => b.front ?? b.kind).join(',')})`)
 ok(NYX_STAND_INS.every(s => s.plan.length > 20 && s.fn.length > 5), 'on: every stand-in records the plan rule it came from')
 ok(NYX_CLEAR.keepDoorKeys.includes('front:station') && !NYX_CLEAR.keepDoorKeys.includes('front:forgelight-inn'), 'the list: the Station + stand-ins only')
 ok(!!cachedPlan(C, rh).station && !!townSolids(C).station, 'on: the Station field (+ its solids / terrace) stands')

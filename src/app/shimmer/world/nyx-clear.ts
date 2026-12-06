@@ -33,6 +33,10 @@ export const NYX_STAND_INS: readonly StandIn[] = [
   { fn: 'the courser lot (whole coursers, Ashcombe)', door: 'front:courserlot:rune-hold', plan: "doors.ts doorsOf: Rune Hold's next free plain building farthest from the heart, after the yard" },
   { fn: 'the courser yard (Core / Trim / Rune parts)', door: 'front:courseryard:unnamed-village-24', plan: "doors.ts doorsOf: Fernhollow's free plain building farthest from the heart. Not Rune Hold's: v0076 puts that one on a shelf 50 m over the town" },
   { fn: 'the smokehouse: cooking + farmed meat', door: 'front:smokehouse:rune-hold', plan: "doors.ts doorsOf: Rune Hold's plain building nearest the heart that nothing else holds" },
+  // M108 (12-06): two doors M448 left dark that had no other home: Hollis's shop (Kael's ship repair; its own owner + ?ship=gate
+  // gate in page.tsx stays as it was) and the Corkhouse (the only place to sell bottles)
+  { fn: 'the Corkhouse: sell your bottles (the only buyer)', door: 'front:corkhouse', plan: "doors.ts doorsOf: Rune Hold's free plain building nearest Kael's yard (bound on the full plan after every other door)" },
+  { fn: "the manatech shop: Hollis makes the ship's cell housing (M108 repair; owner + ?ship=gate)", door: 'front:manatech', plan: "doors.ts doorsOf: Rune Hold's free plain building nearest the heart, after every other door" },
 ]
 
 // ── M448 (Alex 12-05: "remove the buildings for now and just focus on the terrain" · "Remove all but the Station" · "start
