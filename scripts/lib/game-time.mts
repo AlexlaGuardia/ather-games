@@ -20,18 +20,19 @@ export function frameGameS(rawMs: number, cap = FRAME_CAP_S): number {
   return Math.min(rawMs / 1000, cap)
 }
 
-/** The page side (serialised into the page; self-contained). Idempotent: a second install keeps the running clock. */
-export function pageGameClock(cap: number) {
-  const w = window as any
-  if (w.__gameClock) return
-  const c = { t: 0, frames: 0 }; let prev = 0
-  w.__gameClock = () => ({ t: c.t, frames: c.frames })
-  const tick = (now: number) => {
-    if (prev) { const d = now - prev; if (Number.isFinite(d) && d > 0) c.t += Math.min(d / 1000, cap) }
+/** The page side, as SOURCE TEXT (not a function): tsx compiles with keepNames, so a serialised function's inner named arrows
+ *  call esbuild's __name(), which the page does not have (ReferenceError: no clock, every wait would run to its real cap).
+ *  Idempotent: a second install keeps the running clock. */
+export const PAGE_GAME_CLOCK = `(function (cap) {
+  var w = window; if (w.__gameClock) return
+  var c = { t: 0, frames: 0 }, prev = 0
+  w.__gameClock = function () { return { t: c.t, frames: c.frames } }
+  function tick(now) {
+    if (prev) { var d = now - prev; if (isFinite(d) && d > 0) c.t += Math.min(d / 1000, cap) }
     prev = now; c.frames++; requestAnimationFrame(tick)
   }
   requestAnimationFrame(tick)
-}
+})(${FRAME_CAP_S})`
 
 /** What the waits below need: game-clock reads, a real clock and a sleep. Real: pageClock(p). The unit test: a fake. */
 export interface Clock {
@@ -42,8 +43,8 @@ export interface Clock {
 
 /** Install the probe on this page and every page it navigates to; returns the Clock the waits read. */
 export async function installGameClock(p: Page): Promise<Clock> {
-  await p.evaluateOnNewDocument(pageGameClock, FRAME_CAP_S)
-  await p.evaluate(pageGameClock, FRAME_CAP_S).catch(() => {})
+  await p.evaluateOnNewDocument(PAGE_GAME_CLOCK)
+  await p.evaluate(PAGE_GAME_CLOCK).catch(() => {})
   return pageClock(p)
 }
 export function pageClock(p: Page): Clock {
@@ -64,7 +65,9 @@ export function gameStopwatch(c: Clock) {
       else if (last !== null) acc += g.t >= last ? g.t - last : g.t   // a restart: the new page's whole count is new time
       last = g.t
     }
-    // no probe: nothing added (a hung / navigating page earns no game time; capRealS ends it)
+    // no probe readable (mid-navigation, or a page the probe never reached): that stretch counts REAL time, as the old wall-clock
+    // check did, so a missing probe degrades to the old behaviour instead of every wait running to its real cap
+    else acc += (r - rLast) / 1000
     rLast = r
     return { gameS: acc, realS: (rLast - r0) / 1000 }
   }

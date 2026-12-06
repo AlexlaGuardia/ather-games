@@ -271,7 +271,7 @@ try {
   ok(await poll(async () => (await car()).mode === 'drive', 8000), 'E: at the wheel (keys in the pack)')
   ok(await poll(async () => /W \/ S drive · A D steer · Space handbrake · E get out/.test(await text()), 6000), 'the drive hint shows (driving mini tutorial)')
   ok(await poll(async () => (await T()) === 'station', 4000), `at the wheel the marker is the Station (${await T()})`)
-  await p.evaluate(() => (window as any).__drive.input({ throttle: 1, steer: 0 })); await waitGameSeconds(clk!, 4)   // M487: 4 s of GAME throttle
+  await p.evaluate(() => (window as any).__drive.input({ throttle: 1, steer: 0 })); { const w = await waitGameSeconds(clk!, 4); console.log(`  M487 game clock: throttle held ${w.gameS.toFixed(2)} game s over ${w.realS.toFixed(1)} real s`) }   // M487: 4 s of GAME throttle
   const sp1 = await p.evaluate(() => (window as any).__drive.state()); await p.evaluate(() => (window as any).__drive.input(null))
   ok(Math.hypot(sp1.vx, sp1.vz) > 1 || Math.hypot(sp1.x - c1.x, sp1.z - c1.z) > 3, `she drives (moved ${Math.hypot(sp1.x - c1.x, sp1.z - c1.z).toFixed(1)} m)`)
   await shot('g-driving.png')
