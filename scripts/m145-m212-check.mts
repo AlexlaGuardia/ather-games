@@ -166,6 +166,9 @@ try {
     // ── A2: the fold, then Greg's grimoire beat ──
     await p.evaluate(() => { const k = Object.keys(localStorage).find(x => x.endsWith('open.tutorial.v1'))!; const o = JSON.parse(localStorage.getItem(k)!); Object.assign(o, { greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], b2: 'accepted', m70: 'thanked', fs: 'done' }); localStorage.setItem(k, JSON.stringify(o)); window.dispatchEvent(new Event('ather-tutorial')) })
     await k.A('resetGarden'); await sleep(300); await k.A('grant', 130); await sleep(500)
+    // M446 s5: s5's diag run found the Options menu up here (panel 'options': the earlier talk had closed itself, so the leg's Escape opened the
+    // menu) and the fold answer did nothing under it. A keeper closes the menu before walking up to Greg: so does the check.
+    if (await p.evaluate(() => !!document.querySelector('[data-panel="options"]'))) { await p.keyboard.press('Escape'); await sleep(800) }
     await k.A('open', 'greg'); await poll(async () => (await k.opts()).some(o => o.includes(FOLD_TEXT.ask)), 10000)
     const heardG: string[] = []
     const foldAt: any = { line: await k.line(), opts: await k.opts(), tut: await k.tut() }   // M446 s4 diag: what Greg offers at the fold
