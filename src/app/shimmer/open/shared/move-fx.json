@@ -101,9 +101,9 @@
   "dur": 4,
   "sound": "",
   "targeting": "location",
-  "areaSecs": 30,
+  "areaSecs": 10,
   "wallShape": "line",
-  "lineLen": 15,
+  "lineLen": 10.5,
   "lineWidth": 1.8
  },
  "keeper:flame-infusion": {
@@ -156,6 +156,58 @@
   "dur": 1.5,
   "sound": "",
   "areaSecs": 2
+ },
+ "keeper:gale-cutter": {
+  "status": "tuned",
+  "note": "",
+  "base": "swirl",
+  "fx": {
+   "id": "swirl",
+   "count": 10,
+   "life": [
+    1.75,
+    2.1
+   ],
+   "spread": [
+    0.67,
+    1.26
+   ],
+   "floor": 0.66,
+   "converge": 1,
+   "speed": [
+    0.14,
+    0.2
+   ],
+   "rise": [
+    -0.6,
+    0.01
+   ],
+   "lift": 0.83,
+   "gravity": 0,
+   "swirl": 3,
+   "size": [
+    0.96,
+    0.61
+   ],
+   "color": [
+    "#ffffff",
+    "#ffffff"
+   ],
+   "whiten": 1,
+   "alpha": [
+    0.2,
+    0.9
+   ],
+   "emissive": 2.1,
+   "hardness": 0,
+   "dist": "random"
+  },
+  "scale": 2.3,
+  "at": "target",
+  "dur": 3,
+  "sound": "",
+  "targeting": "projectile",
+  "boltSpeed": 45
  },
  "keeper:grey-arena": {
   "status": "tuned",
@@ -460,6 +512,107 @@
    "softness": 1
   }
  },
+ "keeper:pressure-lance": {
+  "status": "tuned",
+  "note": "",
+  "base": "burst",
+  "fx": {
+   "id": "burst",
+   "count": 10,
+   "life": [
+    0.75,
+    1.15
+   ],
+   "spread": [
+    0.45,
+    0.45
+   ],
+   "floor": 0,
+   "converge": 0,
+   "speed": [
+    0.02,
+    0.97
+   ],
+   "rise": [
+    -0.3,
+    0.3
+   ],
+   "lift": 0.19,
+   "gravity": 2,
+   "swirl": 0,
+   "size": [
+    1.84,
+    0.75
+   ],
+   "color": [
+    "#0c39ed",
+    "#6084f0"
+   ],
+   "whiten": 0.3,
+   "alpha": [
+    1,
+    0
+   ],
+   "emissive": 1.4,
+   "hardness": 0,
+   "dist": "random"
+  },
+  "scale": 0.6,
+  "at": "hand",
+  "dur": 1.5,
+  "sound": "move-pressure-lance-cast"
+ },
+ "keeper:quickform": {
+  "status": "tuned",
+  "note": "",
+  "base": "burst",
+  "fx": {
+   "id": "burst",
+   "count": 10,
+   "life": [
+    0.15,
+    0.4
+   ],
+   "spread": [
+    0,
+    0.1
+   ],
+   "floor": 0,
+   "converge": 0,
+   "speed": [
+    1.5,
+    3
+   ],
+   "rise": [
+    -0.72,
+    0.11
+   ],
+   "lift": 1.37,
+   "gravity": -10,
+   "swirl": 0,
+   "size": [
+    1,
+    0.3
+   ],
+   "color": [
+    "#ffffff",
+    "#ffffff"
+   ],
+   "whiten": 0.3,
+   "alpha": [
+    1,
+    0
+   ],
+   "emissive": 2.5,
+   "hardness": 0,
+   "dist": "random"
+  },
+  "scale": 1.5,
+  "at": "hand",
+  "dur": 1.5,
+  "sound": "",
+  "areaSecs": 20
+ },
  "keeper:shackle": {
   "status": "tuned",
   "note": "",
@@ -567,7 +720,7 @@
   "base": "sparks",
   "fx": {
    "id": "sparks",
-   "count": 24,
+   "count": 10,
    "life": [
     0.15,
     0.3
@@ -606,10 +759,11 @@
    "hardness": 0.6,
    "dist": "random"
   },
-  "scale": 0.6,
+  "scale": 1.5,
   "at": "hand",
   "dur": 1.5,
-  "sound": ""
+  "sound": "",
+  "areaSecs": 21
  },
  "keeper:stonewall": {
   "status": "tuned",
