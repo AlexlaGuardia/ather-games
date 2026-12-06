@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { publicGames, tierLabel, type GameEntry } from "@/lib/games";
+import { publicGames, tierLabel, gameAccent, type GameEntry } from "@/lib/games";
 import { getFavs, toggleFav } from "@/lib/favorites";
 
 // Games with generated card art (public/<id>/card.webp) — canon briefs in world/arcade.md.
@@ -34,6 +34,10 @@ function CatalogCard({ g, favs, onToggle }: { g: GameEntry; favs: string[]; onTo
   const soon = g.tier === "coming-soon";
   // gx-card + gx-scan = the game-UI plate (framed, scanline texture); see GAME_UI_LAYER.md
   const cls = "group gx-card gx-scan p-5 min-h-[140px]";
+  // M462: the card wears its cabinet's accent (games.ts) as glyph colour + a 1px trim and soft glow, so
+  // the catalog and the cabinet you land in read as the same machine.
+  const acc = gameAccent(g.id);
+  const trim = { boxShadow: `inset 0 0 0 1px ${acc}55, 0 0 18px -6px ${acc}66` } as React.CSSProperties;
 
   // Dimmed card-art backdrop (negative-z so text stays readable + the link stays clickable).
   const art = CARD_ART.has(g.id) ? (
@@ -52,7 +56,7 @@ function CatalogCard({ g, favs, onToggle }: { g: GameEntry; favs: string[]; onTo
   const body = (
     <>
       <div className="flex items-start justify-between mb-3">
-        <span className="text-[#d4a843] text-3xl group-hover:scale-110 transition-transform">{g.glyph}</span>
+        <span data-card-glyph className="text-3xl group-hover:scale-110 transition-transform" style={{ color: acc, textShadow: `0 0 10px ${acc}88` }}>{g.glyph}</span>
         <span className="gx-label text-[8px] text-text-faint/45 group-hover:text-[#d4a843]/80 border border-[#d4a843]/15 rounded-[2px] px-1.5 py-0.5 transition-colors mr-6">
           {tierLabel(g)}
         </span>
@@ -65,10 +69,10 @@ function CatalogCard({ g, favs, onToggle }: { g: GameEntry; favs: string[]; onTo
   );
 
   if (soon) {
-    return <div className={`${cls} opacity-50 cursor-default`}>{art}{body}</div>;
+    return <div className={`${cls} opacity-50 cursor-default`} style={trim}>{art}{body}</div>;
   }
   return (
-    <div className={`${cls} is-interactive`}>
+    <div className={`${cls} is-interactive`} style={trim}>
       {art}
       <PinButton id={g.id} favs={favs} onToggle={onToggle} />
       <Link href={g.href} className="absolute inset-0 z-10" aria-label={g.title} />

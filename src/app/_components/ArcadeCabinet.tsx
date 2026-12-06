@@ -1,4 +1,5 @@
 import SiteNav from './SiteNav'
+import { gameById } from '@/lib/games'
 
 // "#rrggbb" (or "#rgb") → "r, g, b" for use inside rgba() gradients.
 function hexToRgb(hex: string): string {
@@ -17,6 +18,13 @@ function hexToRgb(hex: string): string {
 //
 // Games keep their own header/HUD/footer INSIDE — this only provides the environment
 // + the bordered housing, so it drops onto pages of any width.
+//
+// M462 (2026-12-06): each game's ACCENT lives in the registry (games.ts `accent`, taken from the game's
+// own palette) and WINS over the `accent` prop whenever `gameId` names a registered game, so one value
+// drives the screen-spill, the housing glow + accent hairline, the lit MARQUEE (the game's title on a
+// backlit plate at the top of the housing) and <StartButton> (reads --ac-rgb). The prop stays as the
+// fallback for unregistered callers. The hall behind sits brighter than before so the shared arcade
+// reads around the cabinet (cabinet-hall.webp only; the catalog's hall-bg keeps its own dim).
 export default function ArcadeCabinet({
   children,
   accent = '#37e6ff',
@@ -31,15 +39,19 @@ export default function ArcadeCabinet({
   /** registry id of the game housed here — feeds SiteNav recents + breadcrumb */
   gameId?: string
 }) {
-  const rgb = hexToRgb(accent)
+  const game = gameId ? gameById(gameId) : undefined
+  const acc = game?.accent ?? accent
+  const rgb = hexToRgb(acc)
   return (
-    <div className="relative min-h-dvh max-h-dvh overflow-hidden bg-[#050309] text-[#7fd8e6] flex flex-col items-center justify-center px-4 py-4 select-none">
+    <div className="relative isolate min-h-dvh max-h-dvh overflow-hidden bg-[#050309] text-[#7fd8e6] flex flex-col items-center justify-center px-4 py-4 select-none">
+      {/* M462: `isolate` on the root above makes it the stacking context, so these -z layers paint OVER
+          its #050309 fill. Without it they sat under the fill and the hall never showed (flat black). */}
       {/* the hall the room's Arcade arch shows — pushed back + soft-blurred (depth of
           field behind the sharp cabinet; also mutes the gen's fake marquee text). */}
       <div
         aria-hidden
         className="fixed inset-0 -z-20 bg-cover bg-center"
-        style={{ backgroundImage: 'url(/arcade/cabinet-hall.webp)', filter: 'brightness(0.32) saturate(0.5) blur(3px)' }}
+        style={{ backgroundImage: 'url(/arcade/cabinet-hall.webp)', filter: 'brightness(0.5) saturate(0.6) blur(3px)' }}
       />
       {/* arcade light around the cabinet: warm marquee glow from the top, colourful
           floor-glow from the bottom, the game's screen-spill in the middle, gentle dim. */}
@@ -50,17 +62,45 @@ export default function ArcadeCabinet({
           background:
             'linear-gradient(to bottom, rgba(212,168,67,0.10), transparent 20%),' +
             `linear-gradient(to top, rgba(${rgb},0.05), rgba(155,90,210,0.025) 6%, transparent 14%),` +
-            `radial-gradient(ellipse 58% 40% at 50% 50%, rgba(${rgb},0.07), transparent 62%),` +
-            'linear-gradient(rgba(5,3,9,0.62), rgba(5,3,9,0.82))',
+            `radial-gradient(ellipse 58% 40% at 50% 50%, rgba(${rgb},0.09), transparent 62%),` +
+            'linear-gradient(rgba(5,3,9,0.45), rgba(5,3,9,0.7))',
         }}
       />
       <SiteNav gameId={gameId} wall={wall} />
 
-      {/* the cabinet housing — dark panel, gold trim (shared arcade furniture). */}
+      {/* the cabinet housing — dark panel, gold trim (shared arcade furniture), the game's accent as
+          an inner hairline + outer glow. --ac-rgb feeds <StartButton> and anything else inside. */}
       <div
-        className="relative w-full max-h-full flex flex-col items-center rounded-2xl border border-[#d4a843]/25 bg-[#08080f]/70 backdrop-blur-sm px-3.5 pt-2.5 pb-3"
-        style={{ maxWidth, boxShadow: `0 14px 70px rgba(0,0,0,0.7), inset 0 0 30px rgba(${rgb},0.05)` }}
+        data-ac-housing
+        className="relative w-full max-h-full flex flex-col items-center rounded-2xl border border-[#d4a843]/25 bg-[#08080f]/70 backdrop-blur-sm px-3.5 pt-0 pb-3"
+        style={{
+          maxWidth,
+          ['--ac-rgb' as string]: rgb,
+          boxShadow: `0 14px 70px rgba(0,0,0,0.7), 0 0 34px rgba(${rgb},0.16), inset 0 0 0 1px rgba(${rgb},0.16), inset 0 0 30px rgba(${rgb},0.06)`,
+        } as React.CSSProperties}
       >
+        {game && (
+          // the MARQUEE — a backlit plate across the top of the housing: gold frame, accent glow, the
+          // game's title lit in its accent. Code-built (CSS only). Static: nothing animates.
+          <div
+            data-ac-marquee
+            aria-hidden
+            className="w-[calc(100%+1.75rem)] -mx-3.5 mb-1 rounded-t-2xl border-b border-[#d4a843]/30 flex items-center justify-center py-[4px]"
+            style={{
+              background: `linear-gradient(to bottom, rgba(${rgb},0.26), rgba(${rgb},0.08) 70%, rgba(${rgb},0.02))`,
+              boxShadow: `inset 0 1px 0 rgba(255,255,255,0.08), 0 4px 14px -6px rgba(${rgb},0.55)`,
+            }}
+          >
+            <span
+              data-ac-marquee-title
+              className="gx-title text-[13px] leading-[16px] tracking-[0.42em] uppercase pl-[0.42em]"
+              style={{ color: acc, textShadow: `0 0 6px rgba(${rgb},0.9), 0 0 16px rgba(${rgb},0.55)` }}
+            >
+              {game.title}
+            </span>
+          </div>
+        )}
+        {!game && <div className="h-2.5 shrink-0" />}
         {children}
       </div>
 

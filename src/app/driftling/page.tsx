@@ -254,11 +254,11 @@ export default function DriftlingPage() {
   const accent = branch ? elColor[branch] : '#37d4e6'
 
   return (
-    <ArcadeCabinet gameId="driftling" accent={accent} wall={1} maxWidth={cabinetMaxW(VW, VH)}>
+    <ArcadeCabinet gameId="driftling" wall={1} maxWidth={cabinetMaxW(VW, VH)}>
       <div className="w-full flex items-center justify-between mb-3" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
         <span aria-hidden className="w-10" />
         <div className="text-center">
-          <div className="gx-title text-sm tracking-[0.35em] uppercase" style={{ color: accent, textShadow: `0 0 8px ${accent}80` }}>Driftling</div>
+          {/* M462: the title is the cabinet MARQUEE now (ArcadeCabinet) */}
           <div className="gx-label text-[9px] text-[#7fd8e6]/40 mt-0.5">eat small · flee big · evolve</div>
         </div>
         <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'son' : 'snd'}</button>

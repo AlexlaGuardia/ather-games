@@ -225,11 +225,11 @@ export default function SeedfallPage() {
   const depthPct = Math.min(100, Math.round((worldRef.current?.y ?? 0) / DEPTH_GOAL * 100))
 
   return (
-    <ArcadeCabinet gameId="seedfall" accent="#54ffc8" wall={1} maxWidth={cabinetMaxW(VW, VH)}>
+    <ArcadeCabinet gameId="seedfall" wall={1} maxWidth={cabinetMaxW(VW, VH)}>
       <div className="w-full flex items-center justify-between mb-3" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
         <span aria-hidden className="w-10" />
         <div className="text-center">
-          <div className="gx-title text-[#54ffc8] text-sm tracking-[0.35em] uppercase" style={{ textShadow: '0 0 8px #54ffc880' }}>Seedfall</div>
+          {/* M462: the title is the cabinet MARQUEE now (ArcadeCabinet) */}
           <div className="gx-label text-[9px] text-[#7fd8e6]/40 mt-0.5">weave the long drop</div>
         </div>
         <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'son' : 'snd'}</button>

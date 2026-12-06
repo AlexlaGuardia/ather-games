@@ -222,12 +222,12 @@ export default function WardPage() {
   const lowAmmo = hud.maxAmmo > 0 && hud.ammo <= 3
 
   return (
-    <ArcadeCabinet gameId="ward" accent="#37e6ff" wall={1} maxWidth={cabinetMaxW(VW, VH)}>
+    <ArcadeCabinet gameId="ward" wall={1} maxWidth={cabinetMaxW(VW, VH)}>
       {/* header */}
       <div className="w-full flex items-center justify-between mb-4" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
         <span aria-hidden className="w-10" />
         <div className="text-center">
-          <div className="font-mono text-[#37e6ff] text-sm tracking-[0.35em] uppercase" style={{ textShadow: '0 0 8px #37e6ff80' }}>Ward</div>
+          {/* M462: the title is the cabinet MARQUEE now (ArcadeCabinet) */}
           <div className="text-[9px] text-[#7fd8e6]/40 font-mono tracking-[0.2em] uppercase mt-0.5">hold the spires</div>
         </div>
         <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">

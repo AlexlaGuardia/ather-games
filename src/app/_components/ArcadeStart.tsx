@@ -39,13 +39,15 @@ export function StartButton({
   label?: string
   hint?: string
 }) {
-  const rgb = hexRgb(accent)
+  // M462: inside an <ArcadeCabinet> the cabinet's --ac-rgb (the game's registry accent) wins, so every
+  // START matches its cabinet with no per-page colour; `accent` is the fallback outside a cabinet.
+  const rgb = `var(--ac-rgb, ${hexRgb(accent)})`
   return (
     <div className="pointer-events-auto flex flex-col items-center gap-1.5">
-      <style>{`@keyframes asStartPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.28)}}`}</style>
+      <style>{`@keyframes asStartPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.28)}} @media (prefers-reduced-motion: reduce){.as-start{animation:none !important}}`}</style>
       <button
         onClick={onStart}
-        className="gx-label select-none px-8 py-2.5 rounded-[3px] text-[14px] tracking-[0.28em] uppercase font-bold active:translate-y-[2px] transition-transform"
+        className="as-start gx-label select-none px-8 py-2.5 rounded-[3px] text-[14px] tracking-[0.28em] uppercase font-bold active:translate-y-[2px] transition-transform"
         style={{
           color: '#05060f',
           background: `rgb(${rgb})`,

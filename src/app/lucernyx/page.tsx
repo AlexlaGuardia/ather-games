@@ -172,11 +172,11 @@ export default function LucernyxPage() {
   const toggleMute = () => { sfx.ensure(); const m = !sfx.isMuted(); sfx.setMuted(m); setMuted(m) }
 
   return (
-    <ArcadeCabinet gameId="lucernyx" accent="#37e6ff" wall={1} maxWidth={cabinetMaxW(440, 440 * ROWS / COLS)}>
+    <ArcadeCabinet gameId="lucernyx" wall={1} maxWidth={cabinetMaxW(440, 440 * ROWS / COLS)}>
       <div className="w-full flex items-center justify-between mb-3" style={{ maxWidth: cabinetMaxW(440, 440 * ROWS / COLS) }}>
         <span aria-hidden className="w-16" />
         <div className="text-center">
-          <div className="gx-title text-[#37e6ff] text-sm tracking-[0.35em] uppercase" style={{ textShadow: '0 0 8px #37e6ff80' }}>Lucernyx</div>
+          {/* M462: the title is the cabinet MARQUEE now (ArcadeCabinet) */}
           <div className="gx-label text-[9px] text-[#7fd8e6]/40 mt-0.5">keeper of the light</div>
         </div>
         <div className="flex items-center gap-2 w-16 justify-end">

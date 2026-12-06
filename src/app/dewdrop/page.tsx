@@ -206,11 +206,11 @@ export default function DewdropPage() {
   const toggleMute = () => { sfx.ensure(); const m = !sfx.isMuted(); sfx.setMuted(m); setMuted(m) }
 
   return (
-    <ArcadeCabinet gameId="dewdrop" accent={ACCENT} wall={1} maxWidth={cabinetMaxW(VW, VH, DPAD_RESERVE)}>
+    <ArcadeCabinet gameId="dewdrop" wall={1} maxWidth={cabinetMaxW(VW, VH, DPAD_RESERVE)}>
       <div className="w-full flex items-center justify-between mb-3" style={{ maxWidth: cabinetMaxW(VW, VH, DPAD_RESERVE) }}>
         <span aria-hidden className="w-10" />
         <div className="text-center">
-          <div className="gx-title text-sm tracking-[0.35em] uppercase" style={{ color: ACCENT, textShadow: `0 0 8px ${ACCENT}80` }}>Dewdrop</div>
+          {/* M462: the title is the cabinet MARQUEE now (ArcadeCabinet) */}
           <div className="gx-label text-[9px] text-[#7fd8e6]/40 mt-0.5">gobble the dew · dodge the collar</div>
         </div>
         <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'son' : 'snd'}</button>

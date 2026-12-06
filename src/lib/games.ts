@@ -14,11 +14,16 @@ export interface GameEntry {
   tagline: string;
   tier: GameTier;
   kind: "play" | "world";
+  /** M462: the game's cabinet accent, taken from its OWN in-game palette (the comment on each entry
+   *  names the constant). Drives the shared cabinet glow/trim, the lit marquee, the START button and
+   *  the catalog card trim. Room walls / non-cabinet entries may omit it (falls back to Ather cyan). */
+  accent?: string;
 }
 
 export const GAMES: GameEntry[] = [
   {
     id: "manana",
+    accent: "#f0a526", // the Storm piece / gold UI (manana/pieces.ts)
     title: "Mana'nana",
     href: "/manana",
     glyph: "✿",
@@ -28,6 +33,7 @@ export const GAMES: GameEntry[] = [
   },
   {
     id: "rekindle",
+    accent: "#ffb24a", // HUE.amber, the Daily Machine + First Light glow
     title: "Rekindle",
     href: "/rekindle",
     glyph: "⎔",
@@ -37,6 +43,7 @@ export const GAMES: GameEntry[] = [
   },
   {
     id: "ward",
+    accent: "#6cf0ff", // SPIRE, the spires' ice glow
     title: "Ward",
     href: "/ward",
     glyph: "△",
@@ -46,6 +53,7 @@ export const GAMES: GameEntry[] = [
   },
   {
     id: "updraft",
+    accent: "#ff5d9e", // the rose void-line (#ff5d9e in updraft/page.tsx)
     title: "Updraft",
     href: "/updraft",
     glyph: "➶",
@@ -55,6 +63,7 @@ export const GAMES: GameEntry[] = [
   },
   {
     id: "seedfall",
+    accent: "#54ffc8", // LEAF
     title: "Seedfall",
     href: "/seedfall",
     glyph: "❀",
@@ -64,6 +73,7 @@ export const GAMES: GameEntry[] = [
   },
   {
     id: "voranyx",
+    accent: "#ff6a2a", // the banded skin's ember (serpent.ts), the Silt sun
     title: "Voranyx",
     href: "/voranyx",
     glyph: "⌇",
@@ -73,6 +83,7 @@ export const GAMES: GameEntry[] = [
   },
   {
     id: "driftling",
+    accent: "#37d4e6", // the unbranched spirit-fish accent
     title: "Driftling",
     href: "/driftling",
     glyph: "❍",
@@ -82,6 +93,7 @@ export const GAMES: GameEntry[] = [
   },
   {
     id: "squall",
+    accent: "#c86bff", // VOID, the storm tunnel violet
     title: "Squall",
     href: "/squall",
     glyph: "✶",
@@ -91,6 +103,7 @@ export const GAMES: GameEntry[] = [
   },
   {
     id: "dewdrop",
+    accent: "#5b6fd8", // FRIGHT, the burrow's blue
     title: "Dewdrop",
     href: "/dewdrop",
     glyph: "✾",
@@ -100,6 +113,7 @@ export const GAMES: GameEntry[] = [
   },
   {
     id: "vault",
+    accent: "#ffd479", // GOLD
     title: "Vault",
     href: "/vault",
     glyph: "↟",
@@ -109,6 +123,7 @@ export const GAMES: GameEntry[] = [
   },
   {
     id: "lucernyx",
+    accent: "#ffb86b", // WARM, the torches
     title: "Lucernyx",
     href: "/lucernyx",
     glyph: "♦",
@@ -118,6 +133,7 @@ export const GAMES: GameEntry[] = [
   },
   {
     id: "gravitar",
+    accent: "#ffd24a", // CORE_COL
     title: "Gravitar",
     href: "/gravitar",
     glyph: "⊙",
@@ -127,6 +143,7 @@ export const GAMES: GameEntry[] = [
   },
   {
     id: "atherdash",
+    accent: "#ff5d6c", // the gate-hit red (#ff5d6c in atherdash/page.tsx)
     title: "Atherdash",
     href: "/atherdash",
     glyph: "⫸",
@@ -190,3 +207,9 @@ export const isBackRoom = (id: string): boolean => gameById(id)?.tier === "back-
 /** Corner badge for a card: SOON for teasers, ENTER for lore/world surfaces, PLAY for games. */
 export const tierLabel = (g: GameEntry): string =>
   g.tier === "coming-soon" ? "SOON" : g.kind === "world" ? "ENTER" : "PLAY";
+
+/** The Ather cyan every cabinet glowed before M462 gave each game its own accent. */
+export const ATHER_ACCENT = "#37e6ff";
+/** A game's cabinet accent (games.ts `accent`), Ather cyan for unknown ids / entries without one. */
+export const gameAccent = (id: string | undefined): string =>
+  (id ? gameById(id)?.accent : undefined) ?? ATHER_ACCENT;
