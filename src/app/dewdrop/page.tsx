@@ -12,6 +12,7 @@ import { useNoScroll } from '@/lib/arcade/useNoScroll'
 import { screenMaxW, deckMaxW, cabinetMaxW, DPAD_RESERVE } from '@/lib/arcade/fit'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
+import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import {
   makeWorld,
@@ -76,6 +77,10 @@ export default function DewdropPage() {
   const modeRef = useRef(mode); modeRef.current = mode
   const [dailyBest, setDailyBest] = useState(0)
   const [shared, setShared] = useState(false)
+  const [paused, setPaused] = useState(false) // Esc / P, or the window losing focus mid-run
+  const pausedRef = useRef(false); pausedRef.current = paused
+  const [leader, setLeader] = useState<{ number: number; top: LbEntry } | null>(null)
+  const overAtRef = useRef(0) // when the over card appeared (Enter restart waits 350 ms)
 
   useNoScroll()
 
@@ -87,7 +92,7 @@ export default function DewdropPage() {
     worldRef.current = makeWorld(seed)
     deck.current = { active: false, x: 0, y: 0 }
     heldDirs.current.length = 0
-    setScore(0); setLives(START_LIVES); setNewBest(false); setShared(false)
+    setScore(0); setLives(START_LIVES); setNewBest(false); setShared(false); setPaused(false)
     setPhase('ready')
   }, [])
 
@@ -98,6 +103,16 @@ export default function DewdropPage() {
     setBest(loadBest())
     setDailyBest(loadDailyBest('dewdrop'))
   }, [boot])
+
+  // the ready card shows today's Daily leader (both modes): refetch each time we're back at ready
+  useEffect(() => {
+    if (phase !== 'ready') return
+    let live = true
+    fetchDailyBoard('dewdrop').then((b) => {
+      if (live) setLeader(b && b.top.length ? { number: b.number, top: b.top[0] } : null)
+    })
+    return () => { live = false }
+  }, [phase])
 
   const pickMode = (m: 'endless' | 'daily') => {
     if (m === modeRef.current) return
@@ -155,7 +170,9 @@ export default function DewdropPage() {
       const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0
       last = ts
 
-      if (w.state === 'playing') {
+      if (w.state === 'playing' && pausedRef.current) {
+        // paused: the warren holds still (no tick), the frame still draws
+      } else if (w.state === 'playing') {
         applyHeading()
         const ev = tick(w, dt)
         if (ev.bloom) sfx.play('bloom')
@@ -166,6 +183,7 @@ export default function DewdropPage() {
           const b = saveBest(w.score); setBest(b); setNewBest(w.score > 0 && w.score >= b)
           if (modeRef.current === 'daily') setDailyBest(saveDailyBest('dewdrop', w.score))
           setScore(w.score)
+          overAtRef.current = performance.now()
           setPhase((w.state as string) === 'won' ? 'won' : 'dead')
         }
         syncT.current += dt
@@ -195,7 +213,7 @@ export default function DewdropPage() {
   const deckDir = useCallback((id: string) => {
     sfx.ensure()
     const w = worldRef.current
-    if (!w || w.state !== 'playing') return // direction only STEERS; START launches (tap the START button)
+    if (!w || w.state !== 'playing' || pausedRef.current) return // direction only STEERS; START launches (tap the START button)
     const v = DPAD_VEC[id]
     if (!v) return
     deck.current = { active: true, x: v[0], y: v[1] } // persists → maze coasts on last dir
@@ -203,6 +221,41 @@ export default function DewdropPage() {
   }, [])
 
   const restart = useCallback(() => { sfx.ensure(); boot() }, [boot])
+
+  // over card: Enter / Space = back to the burrow (not while typing a board name)
+  useEffect(() => {
+    if (phase !== 'dead' && phase !== 'won') return
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ' && e.code !== 'Space') return
+      if (e.repeat || performance.now() - overAtRef.current < 350) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return
+      e.preventDefault()
+      restart()
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [phase, restart])
+
+  // pause: Esc / P toggles mid-run; losing focus (blur / hidden tab) pauses on its own
+  useEffect(() => {
+    if (phase !== 'playing') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' && e.key !== 'p' && e.key !== 'P') return
+      e.preventDefault()
+      setPaused((v) => !v)
+    }
+    const hold = () => setPaused(true)
+    const onVis = () => { if (document.visibilityState === 'hidden') hold() }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('blur', hold)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('blur', hold)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [phase])
   const toggleMute = () => { sfx.ensure(); const m = !sfx.isMuted(); sfx.setMuted(m); setMuted(m) }
 
   return (
@@ -219,8 +272,8 @@ export default function DewdropPage() {
       {/* score + lives */}
       <div className="w-full mb-2 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH, DPAD_RESERVE) }}>
         <span className="gx-label text-[10px]" style={{ color: ACCENT }}>dew</span>
-        <span className="gx-label text-[10px] text-[#e8feff] tabular-nums">{score}</span>
-        <span className="gx-label text-[10px] tracking-wider ml-auto flex items-center gap-1">
+        <span data-score className="gx-label text-[10px] text-[#e8feff] tabular-nums">{score}</span>
+        <span data-lives className="gx-label text-[10px] tracking-wider ml-auto flex items-center gap-1">
           {Array.from({ length: Math.max(0, lives) }).map((_, i) => (
             <span key={i} className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: DEWBEAR_COLOR, boxShadow: `0 0 6px ${DEWBEAR_COLOR}` }} />
           ))}
@@ -232,6 +285,16 @@ export default function DewdropPage() {
           ref={canvasRef}
           className="w-full h-full block touch-none rounded-md"
         />
+
+        {phase === 'playing' && paused && (
+          <div data-pause className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-md bg-[#05060f]/72 text-center">
+            <div className="gx-title text-lg tracking-[0.3em] uppercase" style={{ color: ACCENT, textShadow: `0 0 14px ${ACCENT}` }}>paused</div>
+            <button data-pause-resume autoFocus onClick={() => setPaused(false)} className="gx-label text-[11px] text-[#05060f] hover:brightness-110 px-5 py-2 rounded-[2px]" style={{ background: ACCENT, boxShadow: `0 0 18px ${ACCENT}80` }}>
+              resume
+            </button>
+            <span className="text-[9px] font-mono tracking-[0.18em] uppercase" style={{ color: `${ACCENT}80` }}>Esc · P</span>
+          </div>
+        )}
 
         {phase === 'ready' && (
           <div className="pointer-events-none absolute inset-0 isolate overflow-hidden flex flex-col items-center justify-center gap-3 rounded-md text-center px-6">
@@ -251,10 +314,15 @@ export default function DewdropPage() {
               ))}
             </div>
             {mode === 'daily' && <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider -mt-1">the same warren for everyone today</div>}
-            <div className="mt-1"><StartButton accent={ACCENT} onStart={start} hint="then a direction to roam" /></div>
-            {mode === 'daily'
-              ? dailyBest > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">today&apos;s best <span className="text-[#e8feff] tabular-nums">{dailyBest}</span></div>
-              : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">best <span className="text-[#e8feff] tabular-nums">{best}</span></div>}
+            <div className="flex flex-col items-center gap-0.5 text-[10px] font-mono tracking-wider">
+              <span data-ready-best className="text-[#e8feff]/80">best {mode === 'daily' ? dailyBest : best}</span>
+              {leader && (
+                <span data-ready-leader className="text-[#7fd8e6]/60">
+                  daily board · #{leader.number} · 1. <span style={{ color: ACCENT }}>{leader.top.name}</span> {leader.top.score}
+                </span>
+              )}
+            </div>
+            <div className="mt-1"><StartButton accent={ACCENT} onStart={start} hint="or press Enter · then a direction to roam" /></div>
           </div>
         )}
 

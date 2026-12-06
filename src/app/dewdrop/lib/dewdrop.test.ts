@@ -10,6 +10,8 @@ import {
   COLS,
   ROWS,
   DELTA, // ensure exports resolve
+  START_LIVES,
+  RESPAWN_HOLD,
   type World,
 } from './dewdrop'
 
@@ -20,6 +22,7 @@ function ok(name: string, cond: boolean) {
   else { fail++; console.error(`  ✗ ${name}`) }
 }
 const ti = (v: number) => Math.round(v)
+const dailyLikeSeed = 20261206
 function run(w: World, frames: number, dt = 1 / 60) { for (let i = 0; i < frames; i++) tick(w, dt) }
 
 // 0. maze sanity: rectangular, and every mote is reachable from the player spawn
@@ -144,6 +147,26 @@ function run(w: World, frames: number, dt = 1 / 60) { for (let i = 0; i < frames
   for (let i = 0; i < 60 * 6; i++) { setDir(a, 'left'); setDir(b, 'left'); tick(a, 1 / 60); tick(b, 1 / 60) }
   ok('same seed → same score', a.score === b.score)
   ok('same seed → same shade positions', a.ghosts[0].x === b.ghosts[0].x && a.ghosts[2].y === b.ghosts[2].y)
+}
+
+// 10. M467: a lost life (not the last) holds the warren still for RESPAWN_HOLD, then play resumes
+{
+  const w = makeWorld(dailyLikeSeed)
+  w.state = 'playing'
+  let t = 0, died = false
+  while (!died && t < 60) { const ev = tick(w, 1 / 60); t += 1 / 60; if (ev.death) died = true }
+  ok('a standing Dewbear loses a life', died && w.lives === START_LIVES - 1)
+  ok('the hold starts at RESPAWN_HOLD', Math.abs(w.holdT - RESPAWN_HOLD) < 1e-9)
+  const g0 = w.ghosts.map((g) => `${g.x},${g.y}`).join('|')
+  setDir(w, 'left')
+  run(w, Math.floor(RESPAWN_HOLD * 60) - 2)
+  ok('nothing moves during the hold', w.ghosts.map((g) => `${g.x},${g.y}`).join('|') === g0 && w.px === w.spawn[0])
+  run(w, 30)
+  ok('after the hold the warren moves again (queued turn kept)', w.holdT === 0 && w.px < w.spawn[0])
+  // the last life ends the run with no hold
+  const z = makeWorld(dailyLikeSeed); z.state = 'playing'; z.lives = 1
+  for (let i = 0; i < 3600 && z.state === 'playing'; i++) tick(z, 1 / 60)
+  ok('the last lost life ends the run (no hold)', (z.state as string) === 'dead' && z.holdT === 0)
 }
 
 // 9. best-score helpers survive a no-storage env (headless / SSR)

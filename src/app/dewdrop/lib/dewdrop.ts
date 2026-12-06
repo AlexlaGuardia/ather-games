@@ -65,6 +65,7 @@ export const FRIGHT_TIME = 6.5 // seconds a wildbloom keeps the Moglins deflated
 export const SCATTER_TIME = 6 // wave timings
 export const CHASE_TIME = 18
 export const START_LIVES = 3
+export const RESPAWN_HOLD = 1.6 // seconds the warren holds still after a lost life (a beat to read the board)
 export const ALIGN = 1e-3
 
 export interface Ghost {
@@ -90,6 +91,7 @@ export interface World {
   waveT: number // time in the current scatter/chase wave
   scatterWave: boolean // true = scatter, false = chase
   lives: number
+  holdT: number // seconds of respawn hold left (0 = moving); nothing moves while > 0
   score: number
   state: GameState
   spawn: [number, number] // player spawn
@@ -158,7 +160,7 @@ export function makeWorld(seed: number): World {
   const w: World = {
     grid, px: spawn[0], py: spawn[1], dir: null, queued: null, ghosts,
     motesLeft: motes, frightT: 0, combo: 0, waveT: 0, scatterWave: true,
-    lives: START_LIVES, score: 0, state: 'ready', spawn: [spawn[0], spawn[1]], rng,
+    lives: START_LIVES, holdT: 0, score: 0, state: 'ready', spawn: [spawn[0], spawn[1]], rng,
   }
   return w
 }
@@ -306,7 +308,7 @@ function collide(w: World, ev: TickEvents) {
       w.lives--
       ev.death = true
       if (w.lives <= 0) { w.state = 'dead'; w.score += 0 }
-      else resetPositions(w)
+      else { resetPositions(w); w.holdT = RESPAWN_HOLD }
       return // one death per tick
     }
   }
@@ -346,6 +348,7 @@ function movePlayer(w: World, dt: number, ev: TickEvents) {
 export function tick(w: World, dt: number): TickEvents {
   const ev = noEvents()
   if (w.state !== 'playing') return ev
+  if (w.holdT > 0) { w.holdT = Math.max(0, w.holdT - dt); return ev } // respawn beat: the warren holds
 
   // ── wave timer (scatter ↔ chase); pauses during fright ────────────────────────
   if (w.frightT <= 0) {
