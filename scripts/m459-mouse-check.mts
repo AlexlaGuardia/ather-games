@@ -3,7 +3,7 @@
 //   L2 a browser that refuses the option (NotSupportedError, faked here) gets a plain request at once (fallback)
 //   O1 Options > Controls shows mouse / horizontal / vertical / aim (ADS) rows + the Raw mouse input toggle
 //   O2 a typed 1.37 (H) and 0.845 (ADS -> 0.85, 2 decimals) persist in open.settings.v1 and survive a reload
-//   O3 Raw off persists and the next lock is a plain request     Z 0 page errors
+//   O3 Raw off persists and the next lock is a plain request     E1 Esc from a focused sens box closes Options     Z 0 page errors
 // RED before M459 s1 ships: no unadjustedMovement in the request, no rows.
 //   tools/edesk-check.sh scripts/m459-mouse-check.mts [--url https://ather.games] [--out /tmp/m459]
 import puppeteer from 'puppeteer-core'
@@ -80,8 +80,18 @@ try {
 
   await p.click('[data-setting="rawMouse"]'); await sleep(300)
   s = await st(); ok(s.rawMouse === false, `O3 Raw off stored: ${s.rawMouse}`)
-  await p.keyboard.press('Escape'); await sleep(600)
-  await poll(() => p.evaluate(() => !document.querySelector('[data-panel="options"]')), 4000)
+  // E1 (M459 esc-fix): Escape straight from a FOCUSED sens box (mid-draft, no Enter, no click-out first) closes Options
+  //    and the draft commits on the way out (the box blurs)
+  { const sel = '[data-setting="mouseSensY"] [data-sens-box]'
+    await p.click(sel); await p.evaluate(q => { const el = document.querySelector(q) as HTMLInputElement; el.focus(); el.select() }, sel)
+    await p.keyboard.type('1.2')
+    const focused = await p.evaluate(q => document.activeElement === document.querySelector(q), sel)
+    await p.keyboard.press('Escape')
+    const closed = await poll(() => p.evaluate(() => !document.querySelector('[data-panel="options"]')), 4000)
+    await sleep(400)   // past the 120 ms reopen decision: the Esc must not bounce Options back open
+    const still = await p.evaluate(() => !document.querySelector('[data-panel="options"]'))
+    s = await st()
+    ok(focused && closed && still && s.mouseSensY === 1.2, `E1 Esc from a focused sens box closes Options: focused ${focused} closed ${closed} stays ${still} V ${s.mouseSensY}`) }
   c = await clickCanvas()
   ok(c.length === 1 && c[0].n === 0, `O3 raw off -> a plain request: ${JSON.stringify(c)}`)
   await p.screenshot({ path: `${out}/b-after.jpg`, type: 'jpeg', quality: 80 })

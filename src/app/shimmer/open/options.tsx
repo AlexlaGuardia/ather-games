@@ -17,6 +17,7 @@ import { useSettings, setSettings, resetSettings, FOV_RANGE, RENDER_RANGE, SENS_
 import { QUALITY_PICKS, useQualityTier, type QualityPick } from './shared/quality'
 import { qualitySubLine } from './ather/lines-30a'   // SIGNED batch 11-30a, 5
 import { keeperKey } from '@/lib/keeper-local'
+import { fieldKeys } from './shared/field-keys'   // BETA M459: Esc leaves a typed field and closes Options
 import { saveOwner } from '@/lib/save-slot'
 import { BIRTH_KEY } from '../play3d/rune-inventory'
 import { refreshBirth } from './birth-gate'
@@ -65,7 +66,7 @@ function SensBox({ value, range, onChange }: { value: number; range: readonly [n
       // a TEXT box on purpose: a controlled type=number reads '1.' as '' mid-typing and React wipes the field (1.37 became 37)
       <input type="text" inputMode="decimal" data-sens-box aria-label={`${range[0]} to ${range[1]}`} value={draft ?? value.toFixed(2)}
         onChange={e => setDraft(e.target.value)} onBlur={commit}
-        onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') commit() }}
+        onKeyDown={e => fieldKeys(e, commit)}
         className="w-16 shrink-0 rounded px-1 py-0.5 text-right tabular-nums text-[12px] hk-ink" style={{ background: 'rgba(0,0,0,0.08)', border: '1px solid rgba(58,39,22,.25)' }} />
   )
 }
@@ -241,7 +242,7 @@ function ResetWilds() {
     if (j.user_id && j.user_id === saveOwner()) setTimeout(() => location.reload(), 600)   // own save: reload so this page takes the reset
   }
   return (<div data-owner-tool="reset-wilds">
-    <input data-reset-wilds-name value={name} onChange={e => { setName(e.target.value); setArmed(null); setSaid('') }} placeholder="keeper name" onKeyDown={e => e.stopPropagation()} autoComplete="off" spellCheck={false}
+    <input data-reset-wilds-name value={name} onChange={e => { setName(e.target.value); setArmed(null); setSaid('') }} placeholder="keeper name" onKeyDown={e => fieldKeys(e)} autoComplete="off" spellCheck={false}
       className="w-full rounded px-2 py-1 text-[13px] hk-ink" style={{ background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(243,230,207,0.25)' }} />
     <OptionRow onClick={() => { if (!name.trim()) { setSaid('name a keeper'); return } void call(armed === null) }}
       label={armed ? `⚠ Tap again: reset ${armed}'s Wilds` : '↺ Reset Wilds'} tail={said || 'infection · spread · node timers'} />
