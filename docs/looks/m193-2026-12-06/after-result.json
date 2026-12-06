@@ -1,0 +1,46 @@
+{
+ "bg": 16711935,
+ "dome": 1,
+ "groundMeshes": 2,
+ "underMeshes": 2,
+ "topN": 90434,
+ "miss": 0,
+ "missAt": [],
+ "on": {
+  "m": 0,
+  "below": 230400,
+  "calls": 34
+ },
+ "off": {
+  "m": 0,
+  "below": 230400,
+  "calls": 32
+ },
+ "bare": {
+  "m": 230317,
+  "below": 230400,
+  "calls": 32
+ },
+ "results": [
+  {
+   "name": "A clear colour",
+   "ok": true,
+   "note": "background #ff00ff (want ff00ff, never sky) · dome uSeam 1"
+  },
+  {
+   "name": "B underlay under every top tri",
+   "ok": true,
+   "note": "2 ground meshes, 90434 top tris, 2 underlay meshes, 0 without an underlay "
+  },
+  {
+   "name": "C underlay draws",
+   "ok": true,
+   "note": "ground hidden: 100.0% of the lower frame is underlay (magenta)"
+  },
+  {
+   "name": "D page errors",
+   "ok": true,
+   "note": "0 "
+  }
+ ]
+}
