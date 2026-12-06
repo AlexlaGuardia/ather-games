@@ -15,6 +15,10 @@ const games = flag('--games', '') ? flag('--games', '').split(',') : [...PUBLIC,
 const vps = flag('--vp', '1920x1080,1280x800').split(',').map(s => s.split('x').map(Number) as [number, number])
 // A/B probes for a red: --css '<rules>' injects a style on every page; --noshadow makes canvas shadowBlur a no-op
 const DSF = Number(flag('--dsf', '1')) // device scale factor (a hi-DPI desktop)
+// --desk: headless Chrome answers hover:none, so without it every page is the COLUMN cabinet (screen capped at VW css px, canvasDpr = dpr);
+// --desk copies the real '@media (hover: hover) and (pointer: fine)' block in (as m476-crisp-check does) = what a mouse desktop gets
+const DESK = process.argv.includes('--desk')
+const DESKTOP_CSS = `document.addEventListener('DOMContentLoaded', () => { for (const s of document.querySelectorAll('style')) { const t = s.textContent || ''; const i = t.indexOf('@media (hover: hover) and (pointer: fine)'); if (i < 0) continue; const a = t.indexOf('{', i); let d = 0, j = a; for (; j < t.length; j++) { if (t[j] === '{') d++; else if (t[j] === '}') { d--; if (d === 0) break } } const st = document.createElement('style'); st.setAttribute('data-m473-desktop', ''); st.textContent = t.slice(a + 1, j); document.head.appendChild(st); break } })`
 const CSS = flag('--css', ''), NOSHADOW = process.argv.includes('--noshadow'), CPU2D = process.argv.includes('--cpu2d') // --cpu2d: every 2d context asks willReadFrequently (software raster)
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
@@ -79,6 +83,7 @@ for (const [W, H] of vps) for (const g of games) {
     p.on('request', (r: any) => { if (r.method() === 'POST' && r.url().includes('/api/arcade')) { blocked++; r.abort() } else r.continue() })
     await p.evaluateOnNewDocument('window.__name = (f) => f')
     await p.evaluateOnNewDocument(PROBE)
+    if (DESK) await p.evaluateOnNewDocument(DESKTOP_CSS)
     if (CSS) await p.evaluateOnNewDocument((css: string) => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st) }) }, CSS)
     if (CPU2D) await p.evaluateOnNewDocument(() => { const g0 = HTMLCanvasElement.prototype.getContext as any; (HTMLCanvasElement.prototype as any).getContext = function (k: string, o?: any) { return g0.call(this, k, k === '2d' ? { ...(o || {}), willReadFrequently: true } : o) } })
     if (NOSHADOW) await p.evaluateOnNewDocument(() => { Object.defineProperty(CanvasRenderingContext2D.prototype, 'shadowBlur', { set() {}, get() { return 0 }, configurable: true }) })
@@ -101,7 +106,7 @@ for (const [W, H] of vps) for (const g of games) {
   console.log(`  ${g.padEnd(10)} ${W}x${H}  ${l}`)
 }
 await br.close()
-console.log(`\nGPU: ${gl}${CSS ? ` · css ${CSS}` : ''}${NOSHADOW ? ' · NOSHADOW' : ''}${CPU2D ? ' · CPU2D' : ''}${DSF !== 1 ? ` · dsf ${DSF}` : ''} · renderer ${gpu} · ${secs} s windows · POSTs to /api/arcade blocked: ${blocked}`)
+console.log(`\nGPU: ${gl}${CSS ? ` · css ${CSS}` : ''}${DESK ? ' · DESKTOP block injected' : ' · COLUMN layout (no --desk)'}${NOSHADOW ? ' · NOSHADOW' : ''}${CPU2D ? ' · CPU2D' : ''}${DSF !== 1 ? ` · dsf ${DSF}` : ''} · renderer ${gpu} · ${secs} s windows · POSTs to /api/arcade blocked: ${blocked}`)
 console.log('| game | viewport | leg | rAF/s median | p5 | long >50ms | worst ms | JS ms/frame | heap MB | canvas px | note | verdict |')
 console.log('|---|---|---|---|---|---|---|---|---|---|---|---|')
 let reds = 0
