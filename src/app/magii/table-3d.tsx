@@ -189,6 +189,7 @@ export default function Table3d() {
       const pend = document.querySelector('[data-testid="magii-pending-card"]') as HTMLElement | null
       if (!pend) { if (tries < 20) requestAnimationFrame(() => flyMine(rec, from, src, tries + 1)); else rec.done = true; return }
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { rec.done = true; return }
+      pend.getAnimations({ subtree: true }).forEach(x => { try { x.finish() } catch { /* infinite */ } })   // its own enter pop would move the target; it is hidden under the flight anyway
       const tr = pend.getBoundingClientRect(), sr = scrRect(src)
       rec.start = sr; rec.end = { x: tr.left, y: tr.top, w: tr.width, h: tr.height }
       const fly = document.createElement('div'); fly.dataset.m490DrawFlyer = from === 'pile' ? 'pile' : `discard${from}`
