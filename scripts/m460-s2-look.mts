@@ -109,7 +109,7 @@ async function run() {
   const look = (x: number, z: number) => p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), x, z).then(() => sleep(500))
   await load(); await sleep(1500)
   ok(await fly(), `   ${N}: plan mode`)
-  const zoomIn = async () => { await p.mouse.move(W / 2, H / 2 + 60); for (let k = 0; k < 6; k++) { await p.mouse.wheel({ deltaY: -400 }); await sleep(120) } await sleep(1500) }
+  const zoomIn = async () => { const h0 = (await view()).h; await unblock(W / 2, H / 2 + 60); await p.mouse.move(W / 2, H / 2 + 60); for (let k = 0; k < 8; k++) { await p.mouse.wheel({ deltaY: -400 }); await sleep(120) } await reblock(); await sleep(1500); console.log(`   zoom h ${h0.toFixed(1)} -> ${(await view()).h.toFixed(1)}`) }
   const frame = async (x: number, z: number) => { await look(x, z); await zoomIn(); await settled(); await sleep(600) }
   // ── s2 (Alex 12-05 21:1x): the SAME kind may overlap up to ~40% (the grid is a quarter metre: 25% yes, 50% no), and a slab
   // set inside a room the walls close snaps flush onto the room's metre cells. Aimed CLOSED-LOOP on __build.point() so the
@@ -163,6 +163,7 @@ async function run() {
   const flush = !!sp && sp.item === 'goldwood_slab_wide' && Number.isInteger(sp.x - 1) && Number.isInteger(sp.z - 1) && sp.x - 1 >= RX && sp.x + 1 <= RX + 3 && sp.z - 1 >= RZ0 && sp.z + 1 <= RZ0 + 3
   ok(s8 === 'planned' && flush && sp.x === RX + 2 && sp.z === RZ0 + 2, `8. aimed off the metre lines, the slab SNAPS flush into the room: at (${sp?.x}, ${sp?.z}), room cells ${RX}..${RX + 3} x ${RZ0}..${RZ0 + 3} (${s8})`)
   await stop(); await p.mouse.move(40, 300); await sleep(800); await shot('8b-room-slab-set')
+  { const { openHouse } = await import('./lib/plan-menu.mts'); await openHouse(p); await tapEl('[data-act="walls-down"]'); await sleep(1200); await frame(RX + 1.5, RZ0 + 1.5); await p.mouse.move(40, 300); await sleep(600); await shot('8c-room-slab-walls-down') }
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.slice(0, 2).join(' | ') : ''}`)
   await p.close()
 }
