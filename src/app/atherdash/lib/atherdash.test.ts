@@ -30,7 +30,16 @@ import {
   hueSat,
   hueGap,
   swipeDir,
+  RAMP2_DIST,
+  RAMP2_LEN,
+  SPEED_MAX2,
+  GATE_GAP_MIN,
+  LANE_WEIGHT,
+  gateGapAt,
+  laneWeights,
 } from './atherdash'
+import * as sim from './atherdash'
+import { botStats, courseHash, courseLog, type SimApi } from './bot'
 
 let pass = 0
 let fail = 0
@@ -195,7 +204,7 @@ const stepN = (w: ReturnType<typeof makeWorld>, n: number, dt = 1 / 60) => { for
   ok('speed starts at base (dist 0)', near(speedAt(0), SPEED))
   ok('base is slower than max', SPEED < SPEED_MAX)
   ok('speed maxes at the ramp distance', near(speedAt(SPEED_RAMP_DIST), SPEED_MAX))
-  ok('speed clamps at max past the ramp', near(speedAt(SPEED_RAMP_DIST * 5), SPEED_MAX))
+  ok('speed holds at max from the first ramp to the second (minute 2 unchanged)', near(speedAt(SPEED_RAMP_DIST * 1.2), SPEED_MAX) && near(speedAt(RAMP2_DIST), SPEED_MAX))
   ok('speed climbs monotonically', speedAt(5) > speedAt(0) && speedAt(40) > speedAt(5) && speedAt(SPEED_RAMP_DIST) > speedAt(40))
 }
 
@@ -240,6 +249,42 @@ ok('swipe up = hop', swipeDir(3, -40) === 'up')
 ok('swipe down = nothing', swipeDir(0, 40) === null)
 ok('short drag = nothing (a tap is not a move)', swipeDir(10, 4) === null)
 ok('45-degree drag = nothing', swipeDir(30, -30) === null)
+
+// 12. M463 s3: the second ramp past minute 2 (dist 90 ≈ 2:00) — later runs get harder, the first two minutes do not move
+{
+  const api = sim as unknown as SimApi
+  // the course prefix (gate spawn dist + lane, pit spawn dist, dist < 90) hashed from the s2 sim (bc2257d8) on 3 seeds
+  const S2_PREFIX: [number, string][] = [[1, '89g22p-cd77ee65'], [20261206, '89g22p-9faabe9a'], [340, '89g22p-28114b15']]
+  for (const [seed, h] of S2_PREFIX) ok(`seed ${seed}: course before dist ${RAMP2_DIST} is the s2 course (${h})`, courseHash(api, seed, RAMP2_DIST) === h)
+  ok('before the second ramp: s2 gap, s2 lane weights', [0, 45, 89.99, RAMP2_DIST].every((d) => gateGapAt(d) === GATE_GAP_Z && laneWeights(d).every((v, i) => v === LANE_WEIGHT[i])))
+  ok('second ramp ends at SPEED_MAX2 / GATE_GAP_MIN and holds', near(speedAt(RAMP2_DIST + RAMP2_LEN), SPEED_MAX2) && near(speedAt(1e4), SPEED_MAX2) && near(gateGapAt(1e4), GATE_GAP_MIN))
+  let mono = true
+  for (let d = 0; d < 400; d += 0.5) if (speedAt(d + 0.5) < speedAt(d) - 1e-12 || gateGapAt(d + 0.5) > gateGapAt(d) + 1e-12) mono = false
+  ok('speed never drops, gate gap never widens', mono)
+  ok('far doors get likelier on the second ramp', laneWeights(1e4)[3] > LANE_WEIGHT[3] * 1.5 && laneWeights(1e4)[0] <= LANE_WEIGHT[0])
+  // reaction windows, both sides: tighter than s2 by a real margin, never below a human floor
+  const hitGap = (d: number) => gateGapAt(d) / speedAt(d) // s between two gates reaching you
+  const sight = (d: number) => (1 - GATE_HIT_Z) / speedAt(d) // s from a gate appearing to it reaching you
+  ok(`gate-to-gate window shrinks >= 20% (${hitGap(RAMP2_DIST).toFixed(3)} -> ${hitGap(1e4).toFixed(3)} s)`, hitGap(1e4) <= hitGap(RAMP2_DIST) * 0.8)
+  ok(`gate-to-gate window never under 0.75 s (${hitGap(1e4).toFixed(3)})`, hitGap(1e4) >= 0.75)
+  ok(`sight window never under 0.85 s (${sight(1e4).toFixed(3)})`, sight(1e4) >= 0.85)
+  // pits on the second ramp: centred in a gate gap, every 3rd..5th gate
+  const c = courseLog(api, 7, 260)
+  const gd = c.gates.map(([d]) => d), late = c.pits.filter((p) => p > RAMP2_DIST)
+  let centred = late.length > 10, spacing = true
+  for (const p of late) {
+    const i = gd.findIndex((d) => d > p); if (i < 1) { centred = false; continue }
+    if (Math.abs(p - (gd[i - 1] + gd[i]) / 2) > 1e-9) centred = false
+  }
+  for (let k = 1; k < late.length; k++) { const n = gd.filter((d) => d > late[k - 1] && d < late[k]).length; if (n < 3 || n > 5) spacing = false }
+  ok(`second-ramp pits sit mid-gap (${late.length} pits)`, centred)
+  ok('second-ramp pits every 3rd..5th gate', spacing)
+  // the human-ish bot (median reaction 0.4 s) on 100 seeds; s2 measured the same way: past120 0.91, past240 0.69
+  const b = botStats(api, 100)
+  ok(`bot: survival to 2:00 unchanged (${b.past120} vs s2 0.91)`, b.past120 === 0.91)
+  ok(`bot: survival past 4:00 drops measurably (${b.past240} vs s2 0.69)`, b.past240 <= 0.69 * 0.6)
+  ok(`bot: not a wall either (${b.past180} past 3:00)`, b.past180 >= 0.5)
+}
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

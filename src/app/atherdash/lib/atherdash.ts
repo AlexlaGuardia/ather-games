@@ -7,7 +7,8 @@
 // reaches you, or you hit the wall. The skill is READ-AHEAD under swap pressure:
 // spot the gate's element, slide to that lane in time. (Updraft is timing; this is
 // positional anticipation.) Pick-up-die-retry, score = gates threaded.
-// Shipped since: speed ramp, pitfalls + hop, sfx/juice. NOT yet: the Dying-chase.
+// Shipped since: speed ramp, pitfalls + hop, sfx/juice, a second ramp past minute 2 (M463 s3).
+// NOT yet: the Dying-chase.
 //
 // Pure sim + projection (no canvas, no React). The page steps tick()/swap()/start()
 // and uses the exported projection so render and sim agree. Deterministic (mulberry32).
@@ -32,9 +33,28 @@ export const SPARK_Y = 516 // the spark holds a fixed screen Y; only its x swaps
 export const SPEED = 0.6 // BASE z units/sec at the start (was a flat 0.74 — Alex: "a bit slower")
 export const SPEED_MAX = 0.86 // top speed the run climbs toward
 export const SPEED_RAMP_DIST = 70 // distance over which speed eases base→max (gentle, ~2 min)
+
+// ── second ramp (M463 s3): the first ramp tops out ~100 s in and used to hold flat forever, so
+// a careful run lasted until boredom. From RAMP2_DIST (≈ the 2:00 mark; dist 90 at the s2 speeds)
+// the run climbs again for RAMP2_LEN (≈ 2 more minutes): faster, gates closer, far doors more
+// often, pits on a jittered gate rhythm. Everything before RAMP2_DIST is untouched (same course,
+// same speeds), so a Daily's first two minutes are what they were.
+export const RAMP2_DIST = 90
+export const RAMP2_LEN = 120
+export const SPEED_MAX2 = 1.02 // top speed of the second ramp
+export const GATE_GAP_MIN = 0.8 // gate gap the second ramp closes to (from GATE_GAP_Z)
+export const FAR_WEIGHT_MAX = [1.1, 4.6, 2.8, 1.8] // lane weights at the end of the second ramp
+export const PIT_EVERY = [3, 5] // second ramp: a pit after every 3rd..5th gate (was every 4th)
+export function ramp2(dist: number): number {
+  return Math.min(1, Math.max(0, (dist - RAMP2_DIST) / RAMP2_LEN))
+}
+
 export function speedAt(dist: number): number {
   const k = Math.min(1, Math.max(0, dist / SPEED_RAMP_DIST))
-  return SPEED + (SPEED_MAX - SPEED) * k
+  return SPEED + (SPEED_MAX - SPEED) * k + (SPEED_MAX2 - SPEED_MAX) * ramp2(dist)
+}
+export function gateGapAt(dist: number): number {
+  return GATE_GAP_Z + (GATE_GAP_MIN - GATE_GAP_Z) * ramp2(dist)
 }
 
 export const SWAP_T = 0.12 // seconds for a full one-lane swap (crisp lerp)
@@ -142,6 +162,7 @@ export interface World {
   dist: number // total forward distance travelled (drives cadence + speed ramp)
   nextGateAt: number // dist at which to spawn the next gate
   nextPitAt: number // dist at which to spawn the next pitfall
+  pitIn: number // second ramp: gates left before the next mid-gap pit
   score: number // obstacles cleared this run
   best: number
   rng: Rng
@@ -161,6 +182,7 @@ export function makeWorld(seed: number): World {
     dist: 0,
     nextGateAt: LEAD_DIST,
     nextPitAt: PIT_LEAD,
+    pitIn: 2, // the first second-ramp pit keeps the every-4th beat (gates 90, 91 → pit at 91.5)
     score: 0,
     best: 0,
     rng: mulberry32(seed >>> 0),
@@ -200,15 +222,20 @@ export function jump(w: World) {
 // flowing path, not a teleport gauntlet. With one input = one lane, a long string
 // of 3-lane jumps is what made it feel impossible — so far hops are rare, adjacent
 // moves common, and an occasional repeat gives a beat of rest.
-const LANE_WEIGHT = [1.4, 5, 2, 0.8] // index = |lane − prevLane|: rest / adjacent / two / three
-function spawnGate(w: World) {
+export const LANE_WEIGHT = [1.4, 5, 2, 0.8] // index = |lane − prevLane|: rest / adjacent / two / three
+export function laneWeights(dist: number): number[] {
+  const k = ramp2(dist)
+  return LANE_WEIGHT.map((v, i) => v + (FAR_WEIGHT_MAX[i] - v) * k)
+}
+function spawnGate(w: World, at: number) {
   const prev = w.gates.length ? w.gates[w.gates.length - 1].lane : Math.floor(LANES / 2)
+  const wt = laneWeights(at)
   let total = 0
-  for (let c = 0; c < LANES; c++) total += LANE_WEIGHT[Math.abs(c - prev)]
+  for (let c = 0; c < LANES; c++) total += wt[Math.abs(c - prev)]
   let r = w.rng() * total
   let lane = 0
   for (let c = 0; c < LANES; c++) {
-    r -= LANE_WEIGHT[Math.abs(c - prev)]
+    r -= wt[Math.abs(c - prev)]
     if (r <= 0) { lane = c; break }
   }
   w.gates.push({ z: 1, lane, resolved: false, passed: false })
@@ -248,12 +275,20 @@ export function tick(w: World, dt: number): TickEvents {
   // advance the world + spawn gates and pitfalls on their cadences
   w.dist += sp * dt
   while (w.dist >= w.nextGateAt) {
-    spawnGate(w)
-    w.nextGateAt += GATE_GAP_Z
+    const at = w.nextGateAt
+    spawnGate(w, at)
+    const gap = gateGapAt(at)
+    w.nextGateAt = at + gap
+    if (at >= RAMP2_DIST && --w.pitIn <= 0) {
+      // second ramp: pits ride the gate rhythm (still centred in a gap), every 3rd..5th gate
+      w.nextPitAt = at + gap / 2
+      w.pitIn = PIT_EVERY[0] + Math.floor(w.rng() * (PIT_EVERY[1] - PIT_EVERY[0] + 1))
+    }
   }
   while (w.dist >= w.nextPitAt) {
     w.pits.push({ z: 1, resolved: false, cleared: false })
-    w.nextPitAt += PIT_GAP_Z
+    const next = w.nextPitAt + PIT_GAP_Z
+    w.nextPitAt = next < RAMP2_DIST ? next : Infinity // past RAMP2_DIST the gates schedule pits
   }
 
   // ride gates forward; resolve each once it reaches the spark's plane (lane skill)
