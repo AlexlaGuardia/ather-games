@@ -6,8 +6,10 @@
 // the whole arena in view so you can read the field. Core sim in lib/gravitar.ts.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
+import { screenMaxW, cabinetMaxW, deckMaxW, canvasDpr } from '@/lib/arcade/fit'
+import ArcadeCabinet from '../_components/ArcadeCabinet'
+import ArcadeControls from '../_components/ArcadeControls'
 import {
   makeWorld, tick, loadBest, saveBest, predict, shieldCost,
   ARENA_R, CORE_R, START_GRACE,
@@ -20,6 +22,9 @@ const HOT = '#e8feff'
 const CORE_COL = '#ffd24a'
 const WELL = '#8a6bff'
 const VOID_EDGE = '#c86bff'
+// M479: the square screen's native size for the shared cabinet fit (the old column was a fixed 440 px square). The sim
+// draws in CSS px from the canvas's own size, so this only sizes the frame and the crisp backing store.
+const VW = 440, VH = 440
 
 export default function GravitarPage() {
   useNoScroll()
@@ -172,33 +177,45 @@ export default function GravitarPage() {
     onPointerCancel: () => { inputRef.current[key] = false },
   })
 
+  // M479: the cabinet deck (phone) drives the same held input as the old touch row
+  const deckPress = useCallback((id: string) => {
+    if (id !== 'left' && id !== 'right' && id !== 'thrust') return
+    if (pausedRef.current) return
+    begin(); inputRef.current[id] = true
+  }, [begin])
+  const deckRelease = useCallback((id: string) => {
+    if (id === 'left' || id === 'right' || id === 'thrust') inputRef.current[id] = false
+  }, [])
+
   const lowFuel = fuel <= 22
 
   return (
-    <div className="min-h-screen bg-[#04040a] text-[#9fd6e0] flex flex-col items-center px-4 py-6 select-none">
-      <div className="w-full max-w-[440px] flex items-center justify-between mb-3">
-        <Link href="/arcade/all" className="text-[10px] tracking-[0.25em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono">&#8592; arcade</Link>
+    <ArcadeCabinet gameId="gravitar" wall={1} maxWidth={cabinetMaxW(VW, VH)}>
+      {/* M479: the shared cabinet; the title is the MARQUEE now, the way back is SiteNav */}
+      <div className="w-full flex items-center justify-between mb-1.5" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
+        <span aria-hidden className="w-10" />
         <div className="text-center">
-          <div className="font-mono text-[#37e6ff] text-sm tracking-[0.35em] uppercase" style={{ textShadow: '0 0 8px #37e6ff80' }}>Gravitar</div>
           <div className="text-[9px] text-[#7fd8e6]/40 font-mono tracking-[0.2em] uppercase mt-0.5">round the wells</div>
         </div>
         <button onClick={toggleMute} data-gv-mute={muted ? '1' : '0'} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'son' : 'snd'}</button>
       </div>
 
-      <div className="w-full max-w-[440px] mb-2 flex items-center gap-3 font-mono">
+      <div className="w-full mb-1.5 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
         <span className="text-[9px] tracking-[0.2em] uppercase text-[#7fd8e6]/40">cores</span>
         <span className="text-[#e8feff] text-lg tabular-nums leading-none" style={{ textShadow: '0 0 8px #37e6ff70' }}>{score}</span>
         <span className="text-[9px] tracking-[0.2em] uppercase text-[#7fd8e6]/30 ml-1">best {best}</span>
         <span data-gv-shield={shield ? '1' : '0'} className="text-[9px] tracking-[0.2em] uppercase ml-1" style={{ color: shield ? ATHER : '#7fd8e6', opacity: shield ? 0.85 : 0.35, textShadow: shield ? '0 0 6px #37e6ff' : 'none' }}>
           {shield ? '◆ shield' : `◇ ${recharge}`}
         </span>
-        <div className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden ml-auto max-w-[150px]">
+      </div>
+      <div className="w-full mb-1.5 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
+        <span className="text-[9px] tracking-[0.2em] uppercase text-[#7fd8e6]/40">fuel</span>
+        <div className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden">
           <div data-gv-fuel={fuel.toFixed(1)} className="h-full rounded-full transition-all duration-100" style={{ width: `${fuel}%`, background: lowFuel ? '#ff5d9e' : '#ffd24a', boxShadow: `0 0 10px ${lowFuel ? '#ff5d9e' : '#ffd24a'}` }} />
         </div>
-        <span className="text-[9px] tracking-[0.2em] uppercase text-[#7fd8e6]/40">fuel</span>
       </div>
 
-      <div className="relative w-full max-w-[440px]" style={{ aspectRatio: '1 / 1' }}>
+      <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(VW, VH), aspectRatio: `${VW} / ${VH}`, ['--gx-accent' as string]: ATHER } as React.CSSProperties}>
         <canvas ref={canvasRef} {...hold('thrust')} onPointerLeave={undefined} className="w-full h-full block touch-none rounded-md" />
         <div className="pointer-events-none absolute inset-0 rounded-md gv-crt" />
 
@@ -234,17 +251,20 @@ export default function GravitarPage() {
         )}
       </div>
 
-      {/* touch controls */}
-      <div className="w-full max-w-[440px] mt-3 flex items-stretch gap-2 font-mono select-none">
-        <button {...hold('left')} className="flex-1 py-4 rounded-md border border-[#37e6ff]/30 bg-[#37e6ff]/[0.06] active:bg-[#37e6ff]/20 text-[#37e6ff]/80 text-lg">◄</button>
-        <button {...hold('thrust')} className="flex-[1.4] py-4 rounded-md border border-[#ffd24a]/40 bg-[#ffd24a]/[0.07] active:bg-[#ffd24a]/25 text-[#ffd24a]/90 text-sm tracking-[0.25em] uppercase">▲ thrust</button>
-        <button {...hold('right')} className="flex-1 py-4 rounded-md border border-[#37e6ff]/30 bg-[#37e6ff]/[0.06] active:bg-[#37e6ff]/20 text-[#37e6ff]/80 text-lg">►</button>
-      </div>
-
-      <div className="w-full max-w-[440px] flex items-center justify-between mt-4">
-        <Link href="/arcade/all" className="text-[10px] tracking-[0.25em] uppercase text-[#37e6ff]/45 hover:text-[#37e6ff] font-mono">arcade</Link>
-        <p className="text-[10px] text-[#7fd8e6]/35 font-mono tracking-wider">round the wells · gather the light</p>
-      </div>
+      {/* M479: the cabinet deck on a phone; on a desktop (mouse) the keybind plate instead */}
+      <ArcadeControls
+        accent={ATHER}
+        maxWidth={deckMaxW}
+        buttons={[
+          { id: 'left', label: 'Left', glyph: '◄', hint: '←', size: 'md' },
+          { id: 'thrust', label: 'Thrust', glyph: '▲', hint: '↑', size: 'lg' },
+          { id: 'right', label: 'Right', glyph: '►', hint: '→', size: 'md' },
+        ]}
+        onPress={deckPress}
+        onRelease={deckRelease}
+        hint="round the wells · gather the light"
+        keyLegend={[{ keys: '← →', label: 'turn' }, { keys: '↑ / Space', label: 'thrust' }, { keys: 'Esc', label: 'pause' }, { keys: 'T', label: 'path' }]}
+      />
 
       <style jsx>{`
         .gv-crt {
@@ -255,16 +275,18 @@ export default function GravitarPage() {
         }
         @keyframes gv-flicker { 0%,97%,100% { opacity: 1; } 98% { opacity: 0.95; } 99% { opacity: 0.98; } }
       `}</style>
-    </div>
+    </ArcadeCabinet>
   )
 }
 
 function render(canvas: HTMLCanvasElement | null, w: World, trail: number[], ts: number, showPath: boolean, flashAt: number): number {
   if (!canvas) return 0
   let pathN = 0
-  const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
-  const cw = canvas.clientWidth || 440, ch = canvas.clientHeight || 440
-  if (canvas.width !== cw * dpr || canvas.height !== ch * dpr) { canvas.width = cw * dpr; canvas.height = ch * dpr }
+  const cw = canvas.clientWidth || VW, ch = canvas.clientHeight || VH
+  // M479: crisp when the desktop cabinet scales the square up (phones: exactly the old min(2, dpr))
+  const dpr = canvasDpr(cw, VW, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
+  const bw = Math.round(cw * dpr), bh = Math.round(ch * dpr)
+  if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh }
   const ctx = canvas.getContext('2d')!
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   const t = ts / 1000

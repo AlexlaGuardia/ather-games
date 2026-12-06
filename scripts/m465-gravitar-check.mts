@@ -142,7 +142,7 @@ async function diveUntil(p: any, until: (s: any) => boolean, capMs: number) {
   if (fb) { await p.touchscreen.touchStart(fb.x + fb.width / 2, fb.y + fb.height / 2); await sleep(500); await p.touchscreen.touchEnd(); await sleep(400) }
   const s1 = await state(p)
   ok('phone #6: tapping "thrust to fly" starts the run', !!fb && !s1.title && (s1.t ?? 0) > 0.2, JSON.stringify({ title: s1.title, t: s1.t }))
-  const thr = await p.evaluateHandle(() => [...document.querySelectorAll('button')].find(b => /▲ thrust/i.test(b.textContent ?? '')))
+  const thr = await p.evaluateHandle(() => [...document.querySelectorAll('button')].find(b => /▲ thrust/i.test(b.textContent ?? '') || /^thrust$/i.test(b.getAttribute('aria-label') ?? ''))) // M479: the cabinet deck button (aria-label)
   const tb = await (thr as any).boundingBox()
   const f0 = (await state(p)).fuel
   await p.touchscreen.touchStart(tb.x + tb.width / 2, tb.y + tb.height / 2); await sleep(700); await p.touchscreen.touchEnd(); await sleep(200)
