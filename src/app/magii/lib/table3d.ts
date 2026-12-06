@@ -102,3 +102,36 @@ export function viewStep(ov: number, target: number, dt: number): number {
 }
 /** smoothstep, for the camera's ease in and out */
 export const ease = (t: number): number => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c) }
+
+// ── M490 FIX s2: each player's HAND in 3D, held in front of them (opponents: the backs, in the host's sleeve), floating up on mana on
+// that player's turn; a drawn card rises from the table into the hand.
+/** a hand card is a little smaller than a table card; the fan's spacing + roll, its rest height over the felt and the turn's rise */
+export const HAND3 = { scale: 0.85, step: 0.075, maxW: 0.62, roll: 0.07, restY: 0.17, rise: 0.1, tilt: 0.5, inR: 0.04 } as const
+export interface FanCard { x: number; y: number; z: number; yaw: number; roll: number; tilt: number }
+/** where card i of n sits in relative seat k's hand: a fan along the table edge in front of that seat, its backs to the table
+ *  middle (yaw = the seat's facing), leaning back (tilt) so the overhead view sees the backs; `float` 0..1 lifts it (their turn) */
+export function handFan(k: number, n: number, i: number, float = 0): FanCard {
+  const s = seatSpot(k), d = Math.hypot(s.x, s.z), ux = s.x / d, uz = s.z / d, r = TABLE_HALF - HAND3.inR
+  const step = n > 1 ? Math.min(HAND3.step, HAND3.maxW / (n - 1)) : 0, off = (i - (n - 1) / 2) * step
+  // the tangent, seen from the seat looking in: +off = to that player's right (their local -x... the keeper faces -u)
+  const tx = -uz, tz = ux
+  return {
+    x: ux * r + tx * off, z: uz * r + tz * off,
+    y: TABLE_TOP_Y + HAND3.restY + HAND3.rise * Math.max(0, Math.min(1, float)) - off * off * 0.6,
+    yaw: s.yaw, roll: -(i - (n - 1) / 2) * HAND3.roll, tilt: HAND3.tilt,
+  }
+}
+/** the fan's middle (where the 2D stand-in is pinned, and where a drawn card flies to) */
+export const handCentre = (k: number, float = 0): { x: number; y: number; z: number } => { const c = handFan(k, 1, 0, float); return { x: c.x, y: c.y, z: c.z } }
+/** DRAW_S: how long a drawn card takes from the table to the hand (wall time) */
+export const DRAW_S = 0.5
+/** which relative seat drew, from what, between two table views (a single +1 in one hand; the deal and a new match are not draws) */
+export function drawOf(prev: { deck: number; hands: number[]; discards: { length: number }[] } | null,
+  next: { deck: number; hands: number[]; discards: { length: number }[] }): { seat: number; from: 'pile' | number } | null {
+  if (!prev) return null
+  const grew = [0, 1, 2, 3].filter(k => next.hands[k] === prev.hands[k] + 1 && prev.hands[k] > 0)
+  if (grew.length !== 1) return null
+  if (next.deck === prev.deck - 1) return { seat: grew[0], from: 'pile' }
+  const j = [0, 1, 2, 3].find(k => next.discards[k].length === prev.discards[k].length - 1)
+  return j === undefined || next.deck !== prev.deck ? null : { seat: grew[0], from: j }
+}

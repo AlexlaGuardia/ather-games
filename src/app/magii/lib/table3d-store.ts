@@ -14,6 +14,8 @@ export interface TableView {
   myTurn: boolean
   /** which relative seats' discard tops you may take now (your draw phase) */
   takeable: boolean[]
+  /** M490 FIX s2: whose turn it is, as a relative seat (-1 = the match is not running); that seat's hand floats */
+  turn: number
 }
 
 /** the board's state, turned round so k 0 is your seat */
@@ -25,6 +27,7 @@ export function tableViewOf(s: Pick<GameState, 'deck' | 'players' | 'currentPlay
     hands: [0, 1, 2, 3].map(k => at(k)?.hand.length ?? 0),
     myTurn: s.phase === 'playing' && s.currentPlayer === seat,
     takeable: [0, 1, 2, 3].map(k => k > 0 && available.includes((seat + k) % 4)),
+    turn: s.phase === 'playing' ? (s.currentPlayer - seat + 4) % 4 : -1,
   }
 }
 
@@ -35,3 +38,10 @@ export function subscribeTable(f: (v: TableView) => void): () => void {
   subs.add(f); if (cur) f(cur)
   return () => { subs.delete(f) }
 }
+
+// BETA M490 FIX s2: the card backs on the table are the HOST's sleeve (page.tsx publishes it: solo = yours, a shared table = the
+// first sitter's, lib/host-sleeve). The 3D table draws its backs in it.
+let sleeveNow = 'classic'
+const sleeveSubs = new Set<(id: string) => void>()
+export function publishTableSleeve(id: string): void { if (id === sleeveNow) return; sleeveNow = id; sleeveSubs.forEach(f => f(id)) }
+export function subscribeTableSleeve(f: (id: string) => void): () => void { sleeveSubs.add(f); f(sleeveNow); return () => { sleeveSubs.delete(f) } }

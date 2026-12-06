@@ -56,6 +56,9 @@ export function DealLayer({ state, seat }: { state: GameState; seat: number }) {
       dealt.current = seed   // set here, not at effect start: a dev double-mount must still deal once
       const plan = dealPlan(hands.map(h => h.length)), total = dealMs(plan)
       const pr = pileEl.getBoundingClientRect()
+      // M490 FIX s2: the backs in flight are the host's sleeve (the 3D table's back image), classic if it has none yet
+      const backUrl = (window as unknown as { __magiTable3d?: { backUrl?(): string } }).__magiTable3d?.backUrl?.() ?? ''
+      const backBg = backUrl ? `url(${backUrl}) center/100% 100%` : 'radial-gradient(ellipse at center,#1a1628,#0e0c18)'
       const layer = document.createElement('div')
       layer.dataset.magiDeal = ''
       layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden'
@@ -66,7 +69,7 @@ export function DealLayer({ state, seat }: { state: GameState; seat: number }) {
         const fly = document.createElement('div')
         fly.dataset.magiDealFlyer = ''; fly.dataset.seat = String(f.seat); fly.dataset.idx = String(f.idx)
         fly.style.cssText = `position:absolute;left:${tr.left}px;top:${tr.top}px;width:${tr.width}px;height:${tr.height}px;transform-origin:0 0;`
-          + 'border:1px solid #2a2540;border-radius:4px;background:radial-gradient(ellipse at center,#1a1628,#0e0c18);box-shadow:0 2px 6px rgba(0,0,0,.5);opacity:0'
+          + `border:1px solid #2a2540;border-radius:4px;background:${backBg};box-shadow:0 2px 6px rgba(0,0,0,.5);opacity:0`
         layer.appendChild(fly)
         const sx = pr.width / Math.max(1, tr.width), sy = pr.height / Math.max(1, tr.height)
         const from = `translate(${pr.left - tr.left}px,${pr.top - tr.top}px) scale(${sx},${sy})`

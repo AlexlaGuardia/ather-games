@@ -18,6 +18,8 @@ import { useTable, reduceMove, tableSeats, type TableMove } from './lib/table'
 import { useQuickMatch } from './lib/quick-client'
 import { QM_LINES } from './lib/quick-match'
 import { TavernsPanel } from './taverns-panel'
+import { useSleeve } from './lib/sleeve-client'
+import { publishTableSleeve } from './lib/table3d-store'
 import { Table3dGate } from './table-3d-gate'   // BETA M413 s1: ?table3d=1, desktop only
 import { tavernSeat, tavernLabel, sharedTavernTableId, type Tavern } from '@/lib/magi-taverns'
 import { chooseDrawAction, chooseDiscardAction, shouldCallMagii, getNPCDifficulty } from './lib/npc'
@@ -106,7 +108,10 @@ export default function MagiiPage() {
   const { session } = useAccount()
   const myName = session?.username || 'Traveler'
   const [tableCode, setTableCode] = useState<string | null>(null)
-  const table = useTable(tableCode, myName, session?.user_id ?? null, myDeck?.ref ?? selectedId)
+  // BETA M490 FIX s2: the backs on the table are the HOST's sleeve (solo: yours; at a shared table: the first sitter's, lib/host-sleeve)
+  const mySleeve = useSleeve()
+  const table = useTable(tableCode, myName, session?.user_id ?? null, myDeck?.ref ?? selectedId, mySleeve)
+  useEffect(() => { publishTableSleeve(tableCode !== null ? table.sleeve : mySleeve) }, [tableCode, table.sleeve, mySleeve])
   const tableDeck = useTableDeck(tableCode !== null ? table.collection : null)
   const netMode = tableCode !== null
   // M391 quick match: the line hands back a table code, and from there it is a party table (regulars fill)

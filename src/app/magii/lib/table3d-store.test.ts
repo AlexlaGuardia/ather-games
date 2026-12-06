@@ -16,6 +16,8 @@ const s = { deck: [card('d1'), card('d2'), card('d3')], players, currentPlayer: 
   check('seated at 1: seat 3 is across (k 2)', v.discards[2].length === 2 && v.takeable[2] && !v.takeable[0])
   check('seated at 1: you never take your own discard', tableViewOf(s, 3, [3]).takeable[0] === false) }
 check('game over = not your turn', !tableViewOf({ ...s, phase: 'game-over' }, 1, []).myTurn)
+check('M490 s2: whose turn, as a relative seat (seat 1 plays: k 1 from seat 0, k 0 from seat 1, k 2 from seat 3)', tableViewOf(s, 0, []).turn === 1 && tableViewOf(s, 1, []).turn === 0 && tableViewOf(s, 3, []).turn === 2)
+check('M490 s2: no turn once the match is over', tableViewOf({ ...s, phase: 'game-over' }, 0, []).turn === -1)
 { const got: number[] = []; publishTable(tableViewOf(s, 0, [])); const un = subscribeTable(v => got.push(v.deck))
   check('a late subscriber gets the current view at once', got.join() === '3')
   publishTable(tableViewOf({ ...s, deck: [] }, 0, [])); un(); publishTable(tableViewOf(s, 0, []))

@@ -283,8 +283,8 @@ function OpponentSeat({
         {isActive && <span className="text-gold/60 text-[9px] ml-1.5 animate-pulse">...</span>}
       </div>
 
-      {/* Hand — face-down cards (desktop) */}
-      <div className="hidden md:flex gap-[3px]">
+      {/* Hand — face-down cards (desktop); M490 FIX s2: under ?table3d=1 the 3D table draws it and this goes see-through */}
+      <div className="hidden md:flex gap-[3px]" data-m490-opp-hand>
         {player.hand.map((_, i) => cards2.on ? <CardBack2 key={i} w={22} h={32} radius={3} /> : (
           <div key={i} className="w-[22px] h-[32px] rounded-[3px] border border-[#2a2540] flex items-center justify-center"
             style={{ background: 'radial-gradient(ellipse at center, #1a1628, #0e0c18)' }}>

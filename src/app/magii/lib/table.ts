@@ -16,7 +16,8 @@
 // seed, a roster and an ordered stream of moves; the reducers in engine.ts are the only code
 // that knows what a move means.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { bringDeck, splitHostDeck } from './host-sleeve'
 import type { Collection } from './data'
 import {
   type GameState, type SeatSpec,
@@ -57,6 +58,8 @@ export interface TableSession {
    * whatever you had selected on the start screen.
    */
   collection: string | null
+  /** BETA M490 FIX s2: the HOST's sleeve (the card backs on this table), carried on the deck field (lib/host-sleeve). */
+  sleeve: string
   /** Bumped on every fresh deal; carried on each move so a stale one is dropped. */
   gen: number
   roster: SeatInfo[]
@@ -81,10 +84,14 @@ export function useTable(
   userId: string | null,
   /** The deck you bring if you are the first to sit. Ignored once a table exists. */
   preferredCollection = 'tavern',
+  /** BETA M490 FIX s2: your equipped sleeve, sent with your deck (the table keeps the first sitter's = the host's). Read at connect, never a reconnect. */
+  mySleeve: string | null = null,
 ): TableSession {
+  const sleeveRef = useRef(mySleeve); sleeveRef.current = mySleeve
   const [seat, setSeat] = useState<number | null>(null)
   const [seed, setSeed] = useState<string | null>(null)
-  const [collection, setCollection] = useState<string | null>(null)
+  const [field, setCollection] = useState<string | null>(null)
+  const { collection, sleeve } = useMemo(() => splitHostDeck(field), [field])
   const [gen, setGen] = useState(0)
   const [roster, setRoster] = useState<SeatInfo[]>(EMPTY)
   const [dealer, setDealer] = useState<number | null>(null)
@@ -110,7 +117,7 @@ export function useTable(
     const connect = () => {
       if (closed) return
       const scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-      const q = new URLSearchParams({ code, name: name || 'Traveler', collection: preferredCollection })
+      const q = new URLSearchParams({ code, name: name || 'Traveler', collection: bringDeck(preferredCollection, sleeveRef.current) })
       if (userId) q.set('user_id', userId)
       const ws = new WebSocket(`${scheme}//${window.location.host}/shimmer-ws/table?${q}`)
       wsRef.current = ws
@@ -213,7 +220,7 @@ export function useTable(
     ws.send(JSON.stringify({ type: 'table_reset', gen: genRef.current }))
   }, [])
 
-  return { seat, seed, collection, gen, roster, dealer, moves, connected, full, send, sendFor, dealAgain }
+  return { seat, seed, collection, sleeve, gen, roster, dealer, moves, connected, full, send, sendFor, dealAgain }
 }
 
 /**
