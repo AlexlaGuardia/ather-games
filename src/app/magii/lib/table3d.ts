@@ -1,7 +1,7 @@
 // BETA M413 s1: THE 3D TABLE (desktop), graybox. Alex 12-04: on desktop the card game is a 3D scene, the four players stand
 // round a table and the player controls the camera; it must MATCH the in-Ather card table (the Kindled Mug, M345/M359: the Nyx
 // kit's 'card-table' piece + the keeper figure). Behind ?table3d=1 (default off), desktop widths only; phones never mount it.
-// Pure helpers only (the view is table-3d.tsx): the flag, the seats and the orbit camera's clamps.
+// Pure helpers only (the view is table-3d.tsx): the flag, the seats, the seated pose and the first-person camera.
 import { DEFAULT_LOOK, type Look } from '../../shimmer/open/shared/keeper-look'
 
 /** On only with ?table3d=1 (or true/on). Default off. */
@@ -13,35 +13,59 @@ export function parseTable3d(search: string): boolean {
 export const TABLE3D_MIN_WIDTH = 1024
 export const table3dMounts = (search: string, width: number): boolean => parseTable3d(search) && width >= TABLE3D_MIN_WIDTH
 
-/** The kit piece at world scale (scenery.ts 'card-table': 0.85 m high, stools at 0.91 m); keepers stand just behind the stools. */
-export const TABLE_TOP_Y = 0.82
-export const STAND_R = 1.32
+/** M413 FIX (Alex 12-06 "first person view of the player with the table in front of them and the other players sitting around
+ *  it"): the kit piece is scaled up to the keeper's cartoon size (the keeper stands 1.8 m; at world scale the 0.82 m table reached
+ *  its knees), every keeper SITS on its stool, and the camera is your own eyes from seat 0 (your keeper is not drawn). */
+export const TABLE_SCALE = 1.4
+/** kit numbers (scenery.ts 'card-table'): top 0.82 m, stool top 0.46 m, stools 0.91 m out, top half-width 0.55 m; times the scale */
+export const TABLE_TOP_Y = 0.82 * TABLE_SCALE
+export const SEAT_TOP_Y = 0.46 * TABLE_SCALE
+export const SEAT_R = 0.91 * TABLE_SCALE
+export const TABLE_HALF = 0.55 * TABLE_SCALE
+/** the keeper body (buildKeeper): the torso's lowest point and the head's centre, standing (y 0 at the feet) */
+export const KEEPER_BODY_BOTTOM = 0.51
+export const KEEPER_HEAD_Y = 1.44
+/** a seated keeper's group is lifted so the body rests on the stool */
+export const SIT_LIFT = SEAT_TOP_Y - KEEPER_BODY_BOTTOM
 export const SEATS = 4
-/** Seat i's spot round the table: seat 0 (yours) on +z, nearest the camera's start; then left, across, right (play order). */
+/** Seat i's stool round the table: seat 0 (yours) on +z; then left, across, right (play order). */
 export function seatSpot(i: number): { x: number; z: number; yaw: number } {
   const a = i * Math.PI / 2   // 0 = +z, then +x... seen from seat 0 looking -z, +x is the right: go LEFT first
-  const x = -Math.sin(a) * STAND_R, z = Math.cos(a) * STAND_R
+  const x = -Math.sin(a) * SEAT_R, z = Math.cos(a) * SEAT_R
   return { x, z, yaw: Math.atan2(-x, -z) }   // face the table centre (three.js: yaw 0 looks down +z for a figure built facing +z)
 }
+/** Where a seated keeper's movers rest, in the figure's own frame (it faces +z = the table): feet on the floor ahead of the stool,
+ *  hands on the tabletop's near edge, the head where it was. */
+export function seatedRest(name: string, x: number): { x: number; y: number; z: number } | null {
+  if (name.startsWith('foot')) return { x, y: 0.05 - SIT_LIFT, z: 0.32 }
+  if (name.startsWith('hand')) return { x: x * 0.62, y: TABLE_TOP_Y + 0.07 - SIT_LIFT, z: SEAT_R - TABLE_HALF + 0.12 }
+  return null
+}
 
-/** Orbit camera round the table centre: azimuth free, elevation and distance clamped (never under the table, never far off). */
-export const ORBIT = { minElev: 0.2, maxElev: 1.35, minDist: 2.2, maxDist: 6.5, startAz: 0, startElev: 0.85, startDist: 4.2 } as const
-export interface Orbit { az: number; elev: number; dist: number }
-export const orbitStart = (): Orbit => ({ az: ORBIT.startAz, elev: ORBIT.startElev, dist: ORBIT.startDist })
+/** THE SEATED CAMERA: your eyes, at your keeper's head on seat 0, sat back (so the side seats fit a 16:10 screen and do not crowd it). The
+ *  play view looks at the table, pitched down; a look-around drag turns the head (yaw + pitch, clamped like a seated neck) and
+ *  springs back to the play view after you let go. */
+export const VIEW = {
+  fov: 62, eyeY: SIT_LIFT + KEEPER_HEAD_Y, eyeBack: 0.55, playPitch: -0.22,
+  maxYaw: 0.95, minPitch: -0.55, maxPitch: 0.4, k: 0.004, holdS: 0.9, homeS: 1.2, springPerS: 5,
+} as const
+export const eyeSpot = (): { x: number; y: number; z: number } => ({ x: 0, y: VIEW.eyeY, z: SEAT_R + VIEW.eyeBack })
+/** a look offset from the play view (0, 0) */
+export interface Look3 { yaw: number; pitch: number }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
-/** A drag of (dx, dy) px: x turns round the table, y tilts; the tilt is clamped above the tabletop. */
-export function orbitDrag(o: Orbit, dx: number, dy: number, k = 0.006): Orbit {
-  return { az: o.az - dx * k, elev: clamp(o.elev + dy * k, ORBIT.minElev, ORBIT.maxElev), dist: o.dist }
+/** a drag of (dx, dy) px turns the head: right = look right (yaw down), up = look up; clamped */
+export function lookDrag(l: Look3, dx: number, dy: number): Look3 {
+  return { yaw: clamp(l.yaw - dx * VIEW.k, -VIEW.maxYaw, VIEW.maxYaw), pitch: clamp(l.pitch - dy * VIEW.k, VIEW.minPitch - VIEW.playPitch, VIEW.maxPitch - VIEW.playPitch) }
 }
-/** A wheel step: deltaY > 0 = back away; clamped. */
-export function orbitZoom(o: Orbit, deltaY: number): Orbit {
-  return { ...o, dist: clamp(o.dist * Math.exp(deltaY * 0.0012), ORBIT.minDist, ORBIT.maxDist) }
+/** the spring back: `idle` s since the last drag; after holdS it eases the look home (exponential), snapping when close */
+export function lookSpring(l: Look3, idle: number, dt: number): Look3 {
+  if (idle < VIEW.holdS) return l
+  if (idle > VIEW.holdS + VIEW.homeS) return { yaw: 0, pitch: 0 }   // home for sure, however slow the frames come
+  const f = Math.exp(-VIEW.springPerS * dt), y = l.yaw * f, p = l.pitch * f
+  return Math.abs(y) < 1e-3 && Math.abs(p) < 1e-3 ? { yaw: 0, pitch: 0 } : { yaw: y, pitch: p }
 }
-/** Camera position for an orbit, looking at the table centre (0, TABLE_TOP_Y, 0). */
-export function orbitEye(o: Orbit): { x: number; y: number; z: number } {
-  const h = Math.cos(o.elev) * o.dist
-  return { x: Math.sin(o.az) * h, y: TABLE_TOP_Y + Math.sin(o.elev) * o.dist, z: Math.cos(o.az) * h }
-}
+/** the camera's world yaw / pitch (three.js Euler YXZ, yaw 0 looks down -z = at the table from seat 0) */
+export const lookAngles = (l: Look3): { yaw: number; pitch: number } => ({ yaw: l.yaw, pitch: VIEW.playPitch + l.pitch })
 
 /** four keepers from the creator's own options (palette indices only), so the seats read apart */
 export const TABLE_LOOKS: Look[] = [

@@ -1,18 +1,23 @@
 'use client'
 // BETA M413 s1: THE 3D TABLE (desktop) GRAYBOX, behind ?table3d=1 (default off), >= 1024 px only. A three.js scene BEHIND the
 // 2D match UI: the in-Ather card table (the Nyx kit's 'card-table' piece, the one the Kindled Mug places, M345/M359), four keeper
-// figures (buildKeeper, the game's keeper body) standing at the four seats, yours nearest the camera, an orbit camera the player
-// drags round the table (clamped above the tabletop, wheel zoom clamped). No new art, no words. The 2D UI stays on top as is; the
+// figures (buildKeeper, the game's keeper body). M413 FIX (Alex 12-06): FIRST PERSON from your seat: the three others SIT round
+// the table, the camera is your eyes (a drag / right-drag on open space looks round, clamped, and springs back to the play view),
+// and each opponent's 2D panel is pinned on the table in front of their seat. No new art, no words. The 2D UI stays on top as is; the
 // wood board goes see-through under the flag so the table reads behind it (the layout call is Alex's).
 import { useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { fillerGeometry } from '../shimmer/open/ather/scenery-filler'
 import { buildKeeper, poseKeeper, type KeeperBody } from '../shimmer/open/shared/keeper-figure'
 import { mergeKeeper } from '../shimmer/open/shared/keeper-merge'
-import { seatSpot, SEATS, orbitStart, orbitDrag, orbitZoom, orbitEye, TABLE_TOP_Y, TABLE_LOOKS, type Orbit } from './lib/table3d'
+import { seatSpot, SEATS, TABLE_TOP_Y, TABLE_SCALE, TABLE_HALF, SIT_LIFT, seatedRest, TABLE_LOOKS, VIEW, eyeSpot, lookDrag, lookSpring, lookAngles, type Look3 } from './lib/table3d'
 
 /** a pointer-down on anything the 2D UI answers is the UI's, never a drag */
 const UI_HIT = 'button,a,input,select,textarea,label,[role="button"],[data-closes],.cursor-pointer'
+/** M413 FIX: each opponent's 2D panel (name, hand, discard) is pinned on the table in front of that seat: this far in from the centre */
+const PANEL_R = TABLE_HALF * 0.72
+/** ...and the draw pile sits on the table between you and the centre */
+const PILE_Z = TABLE_HALF * 0.15
 
 export default function Table3d() {
   const [host, setHost] = useState<HTMLDivElement | null>(null)
@@ -25,61 +30,91 @@ export default function Table3d() {
     el.appendChild(r.domElement)
     // the Mug's warm hall light (mug-hall-view.tsx): dark wood room, a lantern over the table
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x120c08); scene.fog = new THREE.Fog(0x120c08, 7, 16)
-    const cam = new THREE.PerspectiveCamera(50, el.clientWidth / el.clientHeight, 0.05, 40)
+    const cam = new THREE.PerspectiveCamera(VIEW.fov, el.clientWidth / el.clientHeight, 0.05, 40)
+    cam.rotation.order = 'YXZ'
     const std = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.85 })
     const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 48), std(0x5a3e26)); floor.rotation.x = -Math.PI / 2; scene.add(floor)
     const kit = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })
-    scene.add(new THREE.Mesh(fillerGeometry('card-table'), kit))
-    const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), new THREE.MeshBasicMaterial({ color: 0xffcf7a })); lantern.position.set(0, 2.35, 0); scene.add(lantern)
-    const lamp = new THREE.PointLight(0xffc271, 5, 7, 1.6); lamp.position.set(0, 2.1, 0); scene.add(lamp)
-    scene.add(new THREE.HemisphereLight(0xffe2b8, 0x2a1a10, 0.7))
-    // the four keepers, standing at the seats (seat 0 = you, nearest the camera)
+    // M413 FIX: the Mug's kit table, scaled to the keepers (seated, they would otherwise sit with their chins on it)
+    const table = new THREE.Mesh(fillerGeometry('card-table'), kit); table.scale.setScalar(TABLE_SCALE); scene.add(table)
+    const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), new THREE.MeshBasicMaterial({ color: 0xffcf7a })); lantern.position.set(0, 2.75, -0.2); scene.add(lantern)
+    const lamp = new THREE.PointLight(0xffc271, 6, 8, 1.6); lamp.position.set(0, 2.5, 0); scene.add(lamp)
+    scene.add(new THREE.HemisphereLight(0xffe2b8, 0x2a1a10, 0.8))
+    // the keepers SIT at seats 1-3 (left, across, right); seat 0 is you: the camera is your eyes, your own body is not drawn
     const keepers: KeeperBody[] = []
-    for (let i = 0; i < SEATS; i++) {
+    for (let i = 1; i < SEATS; i++) {
       const s = seatSpot(i), k = mergeKeeper(buildKeeper(TABLE_LOOKS[i]))   // M413 s2a: ~70 meshes -> ~14 draws a keeper, same look (keeper-merge.ts)
-      k.group.position.set(s.x, 0, s.z); k.group.rotation.y = s.yaw; k.group.userData.seat = i
+      k.group.position.set(s.x, SIT_LIFT, s.z); k.group.rotation.y = s.yaw; k.group.userData.seat = i
+      for (const name of ['hand-l', 'hand-r', 'foot-l', 'foot-r']) {
+        const m = k.group.getObjectByName(name); const r = m && seatedRest(name, m.position.x)
+        if (m && r) { m.position.set(r.x, r.y, r.z); m.userData.rest = m.position.clone() }   // poseKeeper bobs round these
+      }
       scene.add(k.group); keepers.push(k)
     }
-    // the orbit camera
-    let o: Orbit = orbitStart()
-    const place = () => { const e = orbitEye(o); cam.position.set(e.x, e.y, e.z); cam.lookAt(0, TABLE_TOP_Y, 0) }
+    // the seated camera: your eyes on seat 0; a drag on open space looks round, it springs back to the play view
+    const eye = eyeSpot(); cam.position.set(eye.x, eye.y, eye.z)
+    let look: Look3 = { yaw: 0, pitch: 0 }, lastDrag = -1e9
+    const place = () => { const a = lookAngles(look); cam.rotation.set(a.pitch, a.yaw, 0) }
     place()
     let drag: { x: number; y: number; id: number } | null = null, drags = 0
     const onDown = (e: PointerEvent) => {
-      if (e.button !== 0) return
+      if (e.button !== 0 && e.button !== 2) return
       const t = e.target as Element | null
       if (t && t !== r.domElement && t.closest?.(UI_HIT)) return
       drag = { x: e.clientX, y: e.clientY, id: e.pointerId }
     }
     const onMove = (e: PointerEvent) => {
       if (!drag || e.pointerId !== drag.id) return
-      o = orbitDrag(o, e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; drags++; place()
+      look = lookDrag(look, e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; drags++; lastDrag = performance.now(); place()
     }
-    const onUp = (e: PointerEvent) => { if (drag && e.pointerId === drag.id) drag = null }
-    const onWheel = (e: WheelEvent) => {
-      const t = e.target as Element | null
-      if (t && t !== r.domElement && t.closest?.(UI_HIT)) return
-      o = orbitZoom(o, e.deltaY); place()
-    }
+    const onUp = (e: PointerEvent) => { if (drag && e.pointerId === drag.id) { drag = null; lastDrag = performance.now() } }
+    const onMenu = (e: MouseEvent) => { const t = e.target as Element | null; if (!t?.closest?.(UI_HIT)) e.preventDefault() }   // right-drag looks round
     window.addEventListener('pointerdown', onDown); window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp)
-    window.addEventListener('wheel', onWheel, { passive: true })
+    window.addEventListener('contextmenu', onMenu)
+    // pin each opponent's 2D panel on the table in front of their seat (the play view; it holds still while you look round)
+    const playCam = cam.clone(); playCam.rotation.set(VIEW.playPitch, 0, 0); playCam.updateMatrixWorld()
+    const pinPanels = () => {
+      const row = document.querySelector('[data-magi-opps]') as HTMLElement | null, box = row?.parentElement
+      if (!row || !box) return
+      const hr = el.getBoundingClientRect(), br = box.getBoundingClientRect()
+      for (let k = 1; k < SEATS; k++) {
+        const s = seatSpot(k), d = Math.hypot(s.x, s.z), v = new THREE.Vector3(s.x / d * PANEL_R, TABLE_TOP_Y, s.z / d * PANEL_R).project(playCam)
+        box.style.setProperty(`--t3-o${k}x`, `${Math.round(hr.left + (v.x + 1) / 2 * hr.width - br.left)}px`)
+        box.style.setProperty(`--t3-o${k}y`, `${Math.round(hr.top + (1 - v.y) / 2 * hr.height - br.top)}px`)
+      }
+      // the draw pile: on the table, between you and the centre (clear of the across player's panel)
+      const c = new THREE.Vector3(0, TABLE_TOP_Y, PILE_Z).project(playCam)
+      box.style.setProperty('--t3-px', `${Math.round(hr.left + (c.x + 1) / 2 * hr.width - br.left)}px`)
+      box.style.setProperty('--t3-py', `${Math.round(hr.top + (1 - c.y) / 2 * hr.height - br.top)}px`)
+    }
     let raf = 0, frames = 0, last = performance.now(), fps = 0
-    const t0 = performance.now()
+    const t0 = performance.now(); let lastT = t0
     const tick = () => {
       raf = requestAnimationFrame(tick)
-      const t = (performance.now() - t0) / 1000
+      const now = performance.now(), t = (now - t0) / 1000, dt = Math.min(0.1, (now - lastT) / 1000); lastT = now
+      if (!drag && (look.yaw || look.pitch)) { look = lookSpring(look, (now - lastDrag) / 1000, dt); place() }
       keepers.forEach((k, i) => poseKeeper(k, t + i * 1.7, 0))
       r.render(scene, cam)
       frames++; const n = performance.now(); if (n - last >= 1000) { fps = frames * 1000 / (n - last); frames = 0; last = n }
     }
     tick()
-    const onResize = () => { r.setSize(el.clientWidth, el.clientHeight); cam.aspect = el.clientWidth / el.clientHeight; cam.updateProjectionMatrix() }
+    const onResize = () => {
+      r.setSize(el.clientWidth, el.clientHeight); cam.aspect = playCam.aspect = el.clientWidth / el.clientHeight
+      cam.updateProjectionMatrix(); playCam.updateProjectionMatrix(); pinPanels()
+    }
+    pinPanels()
+    const pinT = window.setInterval(pinPanels, 500)   // the 2D board settles / scrolls after mount
     window.addEventListener('resize', onResize)
     const w = window as unknown as { __magiTable3d?: unknown }
     w.__magiTable3d = {
       fps: () => fps, calls: () => r.info.render.calls, tris: () => r.info.render.triangles, drags: () => drags,
-      keepers: keepers.length, cam: () => ({ ...o, x: cam.position.x, y: cam.position.y, z: cam.position.z }),
+      keepers: keepers.length, seats: keepers.map(k => k.group.userData.seat as number),
+      cam: () => { const f = new THREE.Vector3(); cam.getWorldDirection(f); return { ...look, x: cam.position.x, y: cam.position.y, z: cam.position.z, fx: f.x, fy: f.y, fz: f.z } },
+      /** seat i's stool spot + the eye spot the view should sit at */
+      seat: (i: number) => seatSpot(i), eye: () => eyeSpot(), sitLift: SIT_LIFT, tableTop: TABLE_TOP_Y,
+      /** each keeper's group height (seated = lifted onto the stool, its feet down on the floor) */
+      pose: () => keepers.map(k => { const f = new THREE.Vector3(); k.group.getObjectByName('foot-l')?.getWorldPosition(f); return { y: k.group.position.y, footY: f.y } }),
       /** where each keeper is on screen (px), for a check */
       onScreen: () => keepers.map(k => { const v = new THREE.Vector3(); k.group.getWorldPosition(v); v.y += 1; v.project(cam); return { x: (v.x + 1) / 2 * el.clientWidth, y: (1 - v.y) / 2 * el.clientHeight, inView: Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z < 1 } }),
     }
@@ -87,7 +122,7 @@ export default function Table3d() {
       cancelAnimationFrame(raf)
       window.removeEventListener('pointerdown', onDown); window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp)
-      window.removeEventListener('wheel', onWheel); window.removeEventListener('resize', onResize)
+      window.removeEventListener('contextmenu', onMenu); window.removeEventListener('resize', onResize); clearInterval(pinT)
       delete w.__magiTable3d
       scene.traverse(x => { const m = x as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); const mm = m.material; (Array.isArray(mm) ? mm : [mm]).forEach(q => q.dispose()) } })
       r.dispose(); r.domElement.remove()
@@ -95,8 +130,16 @@ export default function Table3d() {
   }, [host])
   return (
     <>
-      {/* under the flag only: the wood board goes see-through so the 3D table reads behind the 2D UI */}
-      <style>{'.magii-table{background:rgba(10,6,3,0.18)!important}'}</style>
+      {/* under the flag only: the wood board goes see-through so the 3D table reads behind the 2D UI, its rune layers hide, and
+          (M413 FIX) each opponent's panel sits on the table in front of their seat (vars set by pinPanels) */}
+      <style>{`.magii-table{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+.magii-table-circuits,.magii-table-nodes,.magii-table-rune,.magii-table-edge{display:none!important}
+[data-magi-opps]{height:0;overflow:visible}
+[data-magi-opps]>*{position:absolute;transform:translate(-50%,-50%);z-index:1}
+[data-magi-opps]>:nth-child(1){left:var(--t3-o1x);top:var(--t3-o1y)}
+[data-magi-opps]>:nth-child(2){left:var(--t3-o2x);top:var(--t3-o2y)}
+[data-magi-opps]>:nth-child(3){left:var(--t3-o3x);top:var(--t3-o3y)}
+[data-magi-pile]{position:absolute;left:var(--t3-px);top:var(--t3-py);transform:translate(-50%,-50%);margin:0;z-index:1}`}</style>
       <div ref={setHost} data-magi-table3d className="fixed inset-0" style={{ zIndex: -5 }} aria-hidden />
     </>
   )

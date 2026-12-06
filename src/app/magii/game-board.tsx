@@ -757,7 +757,7 @@ export function GameBoard({
       <div className="relative z-10 flex-1 flex flex-col items-center justify-between py-3 px-2 md:py-6 md:px-8">
 
         {/* Opponents across the table */}
-        <div className="flex items-start justify-center gap-3 md:gap-12 w-full">
+        <div data-magi-opps className="flex items-start justify-center gap-3 md:gap-12 w-full">
           {opponents.map(i => (
             <OpponentSeat
               key={i}
@@ -771,7 +771,7 @@ export function GameBoard({
         </div>
 
         {/* Center of table — Draw Pile */}
-        <div className="my-4">
+        <div data-magi-pile className="my-4">
           <DrawPile
             count={state.deck.length}
             onClick={onDrawDeck}
