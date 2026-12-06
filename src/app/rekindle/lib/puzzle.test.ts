@@ -7,7 +7,9 @@ let pass = 0, fail = 0
 function ok(name: string, cond: boolean) {
   if (cond) { pass++; console.log(`  ✓ ${name}`) } else { fail++; console.log(`  ✗ ${name}`) }
 }
-const wire = (base: number, rot: number): Cell => ({ base, rot, role: 'wire', fixed: false })
+function wire(base: number, rot: number): Cell {
+  return { base, rot, role: 'wire', fixed: false }
+}
 
 // turn(): +1 clockwise, -1 counter-clockwise, they undo each other
 {
