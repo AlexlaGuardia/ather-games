@@ -4,7 +4,8 @@
 //                   so a run writes NO row on a public daily board. Daily legs report n/r (see postLeg / boardLeg).
 //   --allow-post    (anywhere on the command line; stripped from process.argv before the check reads it)
 //                   lets the POST through and prints a loud warning. Only for a slice that is ABOUT the daily path,
-//                   and point it at a dev server (http://localhost:<lane port>) unless writing a prod row is the point.
+//                   A dev server is NOT a sandbox: next dev runs in this repo and writes the same data/leaderboards/*.json
+//                   files prod serves, so an --allow-post run anywhere on this box writes a public row.
 // Test players are named 'jin-check-*' (testPlayer), never 'wanderer' (the real anonymous default name).
 const G: any = globalThis
 const allow = process.argv.includes('--allow-post')
@@ -13,7 +14,7 @@ if (allow) {
 }
 if (allow && !G.__noArcadePostArmed) {
   const bar = '!'.repeat(96)
-  console.log(`${bar}\n!! --allow-post: arcade POSTs are LIVE. Every daily run in this check writes a real row to the board at the\n!! target URL. Use only for a slice about the daily path, against a dev server unless a prod row is the point.\n${bar}`)
+  console.log(`${bar}\n!! --allow-post: arcade POSTs are LIVE. Every daily run in this check writes a real row to the board at the\n!! target URL (a dev server on this box writes prod's own board files too). Only for a slice about the daily path.\n${bar}`)
 } else {
   if (allow) console.log('[arcade-post-guard] --allow-post ignored: the no-arcade-post blocker is already armed (no-post-run / --import)')
   await import('./no-arcade-post.mts')
