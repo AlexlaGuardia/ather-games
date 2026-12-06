@@ -29,7 +29,7 @@ const wipe = () => { for (const k of Object.keys(store)) delete store[k] }
 const KEEP_TACTICAL = ['Quickform', 'Threshold', 'Firewall', 'Mend', 'Waymark', 'Static Burst', 'Squall', 'Gale Cutter', 'Enlighten',
   'Stonewall', 'Keenshard', 'Meltbore', 'Shackle', 'Ice Dart', 'Pressure Lance', 'Hush', 'Tidal Arms']
 const KEEP_ULTIMATE = ['Pillar Tomb', 'Monolith', 'Shatterfield', 'Grey Arena', 'Overpressure', 'Firestorm', 'Pyroclast',
-  'Healing Stream', 'Exhale', 'Gate', 'Chain Lightning', 'Stormbank',
+  'Healing Stream', 'Exhale', 'Gate', 'Chain Lightning', 'Stormbank', 'Flame Barrage',   // M453 s2: unshelved (Alex 12-05)
   // M406 s2 (moves.md re-letter, Alex in the Magii seat 2026-12-03): six came back on one state's column each
   'Living Fortress', 'Cyclone Cage', 'Healing Grove', 'Cordon', 'Vein Puppet', 'Monsoon Veil']
 // the ruled letters, word for word from the moves.md block (sorted: order is not part of a requirement)
@@ -46,19 +46,23 @@ const NO_OWN = new Set(['lightning'])
 
 console.log('\n── A. the live set is exactly Alex\'s keep list ──')
 chk('★★ 17 live tacticals, exactly the keep list', names('tactical').join() === [...KEEP_TACTICAL].sort().join(), names('tactical').join())
-chk('★★ 18 live ultimates, exactly the on-lane list + the six re-lettered', names('ultimate').join() === [...KEEP_ULTIMATE].sort().join(), names('ultimate').join())
-chk('29 tacticals + 1 ultimate shelved (30)', KEEPER_MOVES.filter((m) => isShelved(m.id) && m.tier === 'tactical').length === 29
-  && KEEPER_MOVES.filter((m) => isShelved(m.id) && m.tier === 'ultimate').length === 1 && SHELVED_MOVES.size === 30)
-chk('★ Flame Barrage stays shelved (ruled), and is still in the registry', isShelved('flame-barrage') && !!moveById('flame-barrage'))
+chk('★★ 19 live ultimates, exactly the on-lane list + the six re-lettered', names('ultimate').join() === [...KEEP_ULTIMATE].sort().join(), names('ultimate').join())
+chk('29 tacticals + 0 ultimates shelved (29)', KEEPER_MOVES.filter((m) => isShelved(m.id) && m.tier === 'tactical').length === 29
+  && KEEPER_MOVES.filter((m) => isShelved(m.id) && m.tier === 'ultimate').length === 0 && SHELVED_MOVES.size === 29)
+chk('★ Flame Barrage is OFF the shelf (M453 s2, Alex 12-05: unshelved as built) and live', !isShelved('flame-barrage') && LIVE_KEEPER_MOVES.some((m) => m.id === 'flame-barrage'))
 for (const [id, want] of Object.entries(RELETTER))
   chk(`★★ ${id} carries the ruled letters`, [...(moveById(id)?.runes ?? [])].sort().join() === [...want].sort().join(), String(moveById(id)?.runes))
 chk('★ Monsoon Veil no longer needs Vapor (a Scatter rune no keeper is born with)', !moveById('monsoon-veil')!.runes.includes('vapor'))
 chk('every shelf entry is a real registry id (a typo would hide nothing)', [...SHELVED_MOVES].every((id) => !!moveById(id)))
 chk('passives / traits / combos untouched', KEEPER_MOVES.filter((m) => !['tactical', 'ultimate'].includes(m.tier)).every((m) => !isShelved(m.id)))
-chk('★ hidden, not deleted: the registry still holds every shelved move', KEEPER_MOVES.length === LIVE_KEEPER_MOVES.length + 30)
+chk('★ hidden, not deleted: the registry still holds every shelved move', KEEPER_MOVES.length === LIVE_KEEPER_MOVES.length + 29)
 chk('every live tactical is one rune', LIVE_KEEPER_MOVES.filter((m) => m.tier === 'tactical').every((m) => m.runes.length === 1))
-chk('every live ultimate is on its state lane (all its runes share one state)',
-  LIVE_KEEPER_MOVES.filter((m) => m.tier === 'ultimate').every((m) => new Set(m.runes.map(stateOf)).size === 1))
+// M453 s2: Flame Barrage came back AS BUILT (Alex 12-05, moves.md:102), Star + Breeze, canon's own off-lane signature (moves.md:501,
+// Veyra's "needs Breeze, developed"). It is the ONE live ultimate off a single state lane; any other is still a failure.
+const OFF_LANE_RULED = new Set(['flame-barrage'])
+chk('every live ultimate is on its state lane (all its runes share one state), but the ruled Flame Barrage',
+  LIVE_KEEPER_MOVES.filter((m) => m.tier === 'ultimate' && !OFF_LANE_RULED.has(m.id)).every((m) => new Set(m.runes.map(stateOf)).size === 1))
+chk('...and Flame Barrage keeps its ruled letters, Star + Breeze', [...moveById('flame-barrage')!.runes].sort().join() === 'breeze,star')
 
 console.log('\n── B. nothing that OFFERS a move offers a shelved one ──')
 const clean = (label: string, list: readonly { id: string }[]) => chk(`${label}: no shelved word`, list.every((m) => !isShelved(m.id)), list.filter((m) => isShelved(m.id)).map((m) => m.id).join())
@@ -117,8 +121,8 @@ wipe()
 saveBook({ learned: ['flame-barrage'] })
 saveLoadout(ALL_BANDS.map((k) => (k === 'ultimate' ? 'flame-barrage' : null)))
 let res2: ReturnType<typeof resolveLoadout> | null = null
-try { res2 = resolveLoadout(['star', 'breeze'], 'star', keeperBook(['star', 'breeze'])) } catch (e) { chk('resolve (shelved ultimate) does not throw', false, String(e)) }
-chk('a save with a shelved ultimate (Flame Barrage) resolves without a crash', !!res2 && res2.slots.length === ALL_BANDS.length)
+try { res2 = resolveLoadout(['star', 'breeze'], 'star', keeperBook(['star', 'breeze'])) } catch (e) { chk('resolve (Flame Barrage save) does not throw', false, String(e)) }
+chk('a save holding Flame Barrage (shelved until M453 s2) resolves without a crash', !!res2 && res2.slots.length === ALL_BANDS.length)
 
 console.log('\n── E. a save holding a RE-LETTERED ultimate under its OLD letters still works (same id) ──')
 // Cordon was Stone + Metalergy until 12-03. A keeper who learned it then, with only the old letters, keeps it.

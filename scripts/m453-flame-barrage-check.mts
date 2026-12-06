@@ -1,14 +1,18 @@
 // BETA M453 FLAME BARRAGE VOLLEY, on prod (desktop 1280x800). npx tsx scripts/m453-flame-barrage-check.mts [--url U] [--shots DIR]
 // A = an anonymous keeper in the Wilds, ?hollowtest=4. Three Hollows are stepped round A 11 m off, ~23 deg apart (a fan's width), and
 // HELD where they stand (automation-only __fight.shift / __fight.hold, M442 s2). A casts Flame Barrage down the middle one's line
-// (automation-only __fight.castNow: the same benchCastSpec -> runCast path a worn cast takes; Flame Barrage is SHELVED, so no bar
-// holds it) at a slowed 8 m/s (__fight.boltSpeed) so the flock is seen in flight.
+// (automation-only __fight.castNow: the same benchCastSpec -> runCast path a worn cast takes; an anonymous keeper's bar does not
+// hold it) at a slowed 8 m/s (__fight.boltSpeed) so the flock is seen in flight.
 //   1. the cast loosed a VOLLEY: >= 5 flame-barrage bolts live at once
 //   (the aim is ~29 deg off the middle Hollow, to one side: a straight fan would miss the far Hollow, so a hit there is a curve)
 //   2. the bolts CURVE: at least two change heading by > 4 deg between their first and last seen legs
 //   3. it HITS MORE THAN ONE: the landed bolts struck >= 2 of the 3 held Hollows
 //   4. 0 page errors. Shot mid-volley (a-flock-in-flight.jpg) and after (b-landed.jpg).
 // Before M453: 1 fails (one bolt: volley 6 was read nowhere), so 2 and 3 fail too.
+// M453 s2 (Alex 12-05: unshelved, each bolt deals REAL damage + 3 s Burning, the 5 s through-wall mark dropped):
+//   7. each struck held Hollow's hp JUMPS by >= one bolt (12 x the M245 scale = 40) between two polls (before s2: damage 0, only
+//      the burn's ~1 hp a poll)
+//   8. a struck Hollow wears Burning and NOTHING else (no 'revealed' / mark), and its hp keeps falling after the flock (Burning ticks)
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
@@ -22,12 +26,13 @@ const launch = () => puppeteer.launch({ protocolTimeout: 600000, executablePath:
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const poll = async (f: () => Promise<boolean>, ms = 60000, every = 300) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(every)) { if (await f().catch(() => false)) return true } return false }
 
-type H = { id: number; kind: string; x: number; y: number; z: number; hp: number }
+type H = { id: number; kind: string; x: number; y: number; z: number; hp: number; fx?: string[] }
 type Live = { id: number; move: string; born: number; speed: number; reach: number; went: number; x: number; y: number; z: number }
 type Landed = { id: number; move: string; hit: number; hops: number; struck: number[]; born: number; at: number; speed: number; x: number; y: number; z: number }
 type Bolts = { launched: number; live: Live[]; log: Landed[]; clock: number }
 const bolts = (p: Page) => p.evaluate(() => (window as any).__fight?.bolts?.() ?? null) as Promise<Bolts | null>
-const hollows = async (p: Page) => ((await p.evaluate(() => (window as any).__fight?.ids?.() ?? [])) as H[]).filter(h => h.hp > 0)
+const allH = async (p: Page) => (await p.evaluate(() => (window as any).__fight?.ids?.() ?? [])) as H[]
+const hollows = async (p: Page) => (await allH(p)).filter(h => h.hp > 0)
 const eyeOf = (p: Page) => p.evaluate(() => (window as any).__fight.eye()) as Promise<{ x: number; y: number; z: number }>
 const look = (p: Page, yaw: number, pitch: number) => p.evaluate((y: number, q: number) => (window as any).__ather.look(y, q), yaw, pitch)
 
@@ -67,7 +72,15 @@ try {
   ok(cast === true, `2. Flame Barrage cast through __fight.castNow (${cast})`)
   const tracks = new Map<number, { x: number; z: number }[]>()
   let maxLive = 0, shot = false
+  const lastHp = new Map<number, number>(), jump = new Map<number, number>(), fxSeen = new Map<number, Set<string>>()
+  const sampleHp = async () => {
+    for (const h of await allH(a)) { if (!three.some(t => t.id === h.id)) continue
+      const was = lastHp.get(h.id); if (was !== undefined) jump.set(h.id, Math.max(jump.get(h.id) ?? 0, was - Math.max(0, h.hp))); lastHp.set(h.id, Math.max(0, h.hp))
+      const s = fxSeen.get(h.id) ?? new Set<string>(); for (const k of h.fx ?? []) s.add(k); fxSeen.set(h.id, s) }
+  }
+  await sampleHp()
   const done = await poll(async () => {
+    await sampleHp()
     const b = await bolts(a); if (!b) return false
     const mine = b.live.filter(l => l.move === 'flame-barrage' && l.id > n0)
     maxLive = Math.max(maxLive, mine.length)
@@ -91,7 +104,16 @@ try {
   ok(curved >= 2, `4. the bolts CURVE: ${curved} turned > 4 deg in flight`)
   const struck = new Set(landed.flatMap(l => l.struck).filter(id => three.some(t => t.id === id)))
   ok(done && struck.size >= 2, `5. it hit MORE THAN ONE: ${struck.size} of the 3 held Hollows struck (${[...struck]})`)
+  await sampleHp()
+  const hp0 = new Map(lastHp)
   await sleep(300); await a.screenshot({ path: `${shots}/b-landed.jpg`, type: 'jpeg', quality: 85 })
+  await sleep(1200); await sampleHp()
+  const sj = [...struck].map(id => ({ id, jump: jump.get(id) ?? 0, fx: [...(fxSeen.get(id) ?? [])], after: (hp0.get(id) ?? 0) - (lastHp.get(id) ?? 0), left: lastHp.get(id) }))
+  console.log(`   struck: ${JSON.stringify(sj)}`)
+  ok(sj.length >= 2 && sj.every(s => s.jump >= 35), `7. each bolt HURTS: the struck Hollows' biggest single-poll hp drops ${sj.map(s => s.jump)} (want >= 35 = one bolt, 12 x 10/3)`)
+  const burnt = sj.filter(s => (s.left ?? 0) > 0)
+  ok(sj.every(s => s.fx.includes('burning') && s.fx.every(k => k === 'burning')) && burnt.length > 0 && burnt.every(s => s.after > 0),
+    `8. Burning, no mark: fx ${JSON.stringify(sj.map(s => s.fx))}; hp still falling 1.5 s after the flock on the living ones ${burnt.map(s => s.after)}`)
   ok(errs.length === 0, `6. page errors: ${errs.length} ${errs.join(' | ')}`)
 } finally { for (const br of brs) await br.close().catch(() => {}) }
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)

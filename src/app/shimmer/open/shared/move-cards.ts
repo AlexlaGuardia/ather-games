@@ -43,7 +43,7 @@ export const MOVE_CARD: Record<string, string> = {
   'meltbore': 'Molten focus held against one spot until the spot stops existing. Slow, undramatic, and nothing refuses it forever. The breach move.',
   'hush': 'Vapor spread wide and carrying nothing but itself. Sight goes soft, sound goes flat, edges stop agreeing on where they are.',
   'threshold': 'A bubble of mana skin thrown around one keeper: the ally under your aim, or you when nobody is. It is not solid. It takes the hits meant for the one inside until its time or its strength runs out.',   // lark 12-05j SIGNED MAIN (M451)
-  'flame-barrage': 'A volley of fire that independently tracks and curves mid-flight, a burning flock.',
+  'flame-barrage': 'A volley of fire bolts that bend toward their mark mid-flight. Each one hurts and leaves the target burning. A burning flock.',   // lark 12-05m ALT, signed
   'gate': 'Bind two points into one and step through. Utility, not damage. The founded craft.',
   'healing-grove': 'A living sanctuary grown and tended. Everyone within is steadily restored.',
   // M406 s2: the six re-lettered ultimates read the ruled moves.md block (2026-12-03) word for word; @lark owes a pass

@@ -460,8 +460,8 @@ export const SHELVED_MOVES: ReadonlySet<string> = new Set([
   'grindstone', 'dust-lung', 'quake-step', 'shard-grenade', 'sandstorm-veil', 'overcharge', 'updraft',
   'thunder-step', 'bolt-snipe', 'static-field', 'pressure-drop',
   'emberglass', 'mending-thread', 'wind-shear', 'riptide',
-  // ultimates (1): Flame Barrage, shelved by ruling (moves.md 2026-12-03). The other six came back RE-LETTERED (M406 s2).
-  'flame-barrage',
+  // ultimates (0): Flame Barrage came OFF the shelf as built (M453 s2, Alex 12-05, athernyx a61ca85). The other six came back
+  // RE-LETTERED (M406 s2).
 ])
 export const isShelved = (id: string): boolean => SHELVED_MOVES.has(id)
 /** M443: a shelved BIRTH word's stand-in, the move that replaced it in the in-game set. An old save of a keeper born on that

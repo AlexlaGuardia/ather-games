@@ -385,10 +385,10 @@ function VolleyKnobs({ moveKey, draft, set }: { moveKey: string; draft: MoveFxEn
       <label style={lab}>Bolts
         <input data-knob="volleyN" type="range" min={VOLLEY_N.min} max={VOLLEY_N.max} step={VOLLEY_N.step} value={v.n} onChange={e => set({ ...draft, volleyN: Number(e.target.value) })} />
         <b style={val}>{v.n}</b></label>
-      <label style={lab}>Fan
+      <label style={lab}>Fan width
         <input data-knob="volleySpread" type="range" min={VOLLEY_SPREAD.min} max={VOLLEY_SPREAD.max} step={VOLLEY_SPREAD.step} value={v.spread} onChange={e => set({ ...draft, volleySpread: Number(e.target.value) })} />
-        <b style={val}>{v.spread}°</b></label>
-      <label style={lab}>Turn
+        <b style={val}>{v.spread}° wide</b></label>
+      <label style={lab}>Turn rate
         <input data-knob="volleyTurn" type="range" min={VOLLEY_TURN.min} max={VOLLEY_TURN.max} step={VOLLEY_TURN.step} value={v.turn} onChange={e => set({ ...draft, volleyTurn: Number(e.target.value) })} />
         <b style={val}>{v.turn}°/s</b></label>
       {(draft.volleyN !== undefined || draft.volleySpread !== undefined || draft.volleyTurn !== undefined) && <button data-act="volley-reset" style={{ ...chip, padding: '1px 6px', fontSize: 10 }}

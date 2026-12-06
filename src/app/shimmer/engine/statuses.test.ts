@@ -155,7 +155,7 @@ ok(mv.landStatuses.includes('staggered') && mv.landSecs > 0 && mv.statuses.inclu
 ok(hm.archetype === 'veil' && hm.decoySecs === 4 && hm.decoyOffset > 0.9 && hm.decoyOffset < 2.5, 'Heat Mirage: a false you, about three feet off, for 4s')
 ok(wm.trap && wm.trapKeep && wm.statuses[0] === 'revealed' && wm.trapMax === 3, 'Waymark: a mark that is never spent; whoever passes it shows')
 ok(sb.linger && sb.statuses.includes('blinded') && sb.statuses.includes('revealed') && sb.landStatuses[0] === 'disarmed' && sb.fieldDps === 0, 'Stormbank: one-way fog; its lightning jams weapons once, as it lands')
-ok(fbr.volley === 6 && fbr.damage === 0 && fbr.statuses[0] === 'burning' && fbr.markSecs === 5 && fbr.chainRange >= 15, 'Flame Barrage: six birds, each hunting its own foe; they reveal + burn, no damage')
+ok(fbr.volley === 6 && fbr.damage > 0 && fbr.statuses[0] === 'burning' && !fbr.markSecs && fbr.chainRange >= 15, 'Flame Barrage: six birds, each hunting its own foe; each hurts + burns, no mark (M453 s2, Alex 12-05)')
 ok(ex.surgeSecs > 0 && ex.surgeMult > 1 && ex.fieldShps > 0, 'Exhale: the shield breath AND a short speed boost')
 ok(p3.includes('const lostTrack = (x: number, z: number) => hideAreas.length > 0 && !hideAreas.some('), '★ a hidden keeper is lost to foes OUTSIDE the cloud only')
 for (const who of ["'hunter', 'blinded', nowFrame) || lostTrack(h.x, h.z)", "|| lostTrack(r.member.state.x, r.member.state.z)", "gKey, 'blinded', nowFrame) || lostTrack(b.pos.x, b.pos.z)", 'undefined, (id) => floodMods(id, bag0))'])

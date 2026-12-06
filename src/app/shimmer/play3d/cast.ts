@@ -691,9 +691,10 @@ const BUILDS: Record<string, Build> = {
   // the nearest other foe for half of it.
   'chain-lightning': { archetype: 'infusion', manaCost: 34, cooldownMs: 30000, surgeSecs: 10, surgeMult: 1, ampArc: 0.5, chainRange: 7 },
   // MOVE-JOBS PASS 2 (Magii ruled 09-28, "track and curve"): a flock of six fire birds, each hunting its own foe within
-  // 22 tiles. What they strike shows through walls 5s and burns 3s. The birds themselves do no damage.
-  'flame-barrage': { archetype: 'projectile', manaCost: 38, cooldownMs: 24000, damage: 0, projSpeed: 20, projLife: 3, volley: 6, chainRange: 22,
-                     statuses: ['burning'], areaSecs: 3, markSecs: 5 },
+  // 22 tiles. M453 s2 (Alex 12-05, athernyx a61ca85): each bolt HURTS (12, Bolt Snipe's weight: a full flock on one body = 72,
+  // about two Volcano Spikes for an ultimate's price) and burns 3s. The 5s through-wall mark is DROPPED (no markSecs).
+  'flame-barrage': { archetype: 'projectile', manaCost: 38, cooldownMs: 24000, damage: 12, projSpeed: 20, projLife: 3, volley: 6, chainRange: 22,
+                     statuses: ['burning'], areaSecs: 3 },
   // ⚠ GATE STAYS UNBUILT AND IS NOT AN IMPULSE. Thunder Step goes where you are LOOKING; a gate is
   // a two-point bind — you place an anchor, leave, and return to it later. That is a persistent
   // placed entity with its own lifetime, closer to conjured terrain than to a blink, and folding it

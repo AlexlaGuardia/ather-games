@@ -860,7 +860,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     hook(); const t = setInterval(hook, 1000)   // the socket hook may mount after this layer
     const g = window as unknown as { __fight?: unknown }
     g.__fight = { host: () => net.current.host, sharing: () => net.current.share, hostId: () => net.current.hostId,
-      ids: () => c.current.hollows.map(h => ({ id: h.id, kind: h.kind, x: +h.x.toFixed(1), y: +h.y.toFixed(2), z: +h.z.toFixed(1), hp: Math.ceil(h.hp) })),
+      ids: () => c.current.hollows.map(h => ({ id: h.id, kind: h.kind, x: +h.x.toFixed(1), y: +h.y.toFixed(2), z: +h.z.toFixed(1), hp: Math.ceil(h.hp), fx: Object.entries(h.fx ?? {}).filter(([, v]) => (v ?? 0) > 0).map(([k]) => k) })),   // M453 s2: fx = the statuses it wears now
       eye: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),   // where a round starts (checks aim from here)
       champ: () => { const h = c.current.champ; return h ? { node: h.nodeId, bar: h.bar, hp: Math.ceil(h.hp), state: h.state, x: h.x, y: h.y, z: h.z, remote: !!c.current.remote } : null },   // M156 s3
       drops: () => c.current.drops.length, hp: () => Math.ceil(c.current.keeper.hp), others: () => (c.current.others ?? []).map(o => o.id) ,

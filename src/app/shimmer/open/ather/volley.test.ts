@@ -1,7 +1,9 @@
 // npx tsx src/app/shimmer/open/ather/volley.test.ts
 // BETA M453 FLAME BARRAGE VOLLEY: the cast looses a FAN of real bolts, each picks its own Hollow, curves to it at a capped turn rate,
 // and one whose target is gone flies straight on and misses. Canon: "a volley of fire that independently tracks and curves mid-flight".
-import { newCombat, spawnHollow, type Terrain, type Hollow } from './combat'
+import { newCombat, spawnHollow, stepCombat, FX, type Terrain, type Hollow } from './combat'
+import { M245_HOLLOW_SCALE } from '../shared/gunplay'
+import { isShelved, LIVE_KEEPER_MOVES } from '../../play3d/keeper-moves'
 import { runCast, stepBolts } from './combat-casts'
 import { fanDirs, pickTargets, turnToward, volleyTune, bodyOf, VOLLEY_CODE, type HomingBolt } from './volley'
 import { castForMove } from '../../play3d/cast'
@@ -144,6 +146,27 @@ ok(FB.archetype === 'projectile' && FB.volley === 6 && FB.chainRange === 22, `fl
   ok((wild.volleyN ?? 0) <= 12 && (wild.volleySpread ?? 0) <= 160 && (wild.volleyTurn ?? 0) >= 0, `cleanEntry let ${JSON.stringify(wild)} through`)
 }
 void bodyOf; void ({} as Hollow)
+
+// M453 s2 (Alex 12-05, athernyx a61ca85): UNSHELVED as built; each bolt HURTS and leaves 3 s Burning; the 5 s through-wall mark is gone
+{
+  ok(!isShelved('flame-barrage') && LIVE_KEEPER_MOVES.some(m => m.id === 'flame-barrage'), 'Flame Barrage is still on the shelf (not offered)')
+  ok(FB.damage > 0 && FB.statuses.join() === 'burning' && FB.areaSecs === 3, `spec: damage ${FB.damage}, statuses ${FB.statuses}, ${FB.areaSecs} s`)
+  ok(!('markSecs' in FB && (FB as { markSecs?: number }).markSecs), `the through-wall mark is back (markSecs ${(FB as { markSecs?: number }).markSecs})`)
+  ok(FB.damage <= castForMove('volcano-spike').damage / 2, `one bolt (${FB.damage}) outweighs half a Volcano Spike: a full flock on one body would beat two`)
+  const c = newCombat(1)
+  const h = still(c, 0, -12); h.hp = h.maxHp = 5000   // fat: all six land on it without killing it
+  runCast(c, T, eye, FWD, FB)
+  let prev = h.hp; const drops: number[] = []
+  for (let i = 0; i < 2000 && c.bolts?.length; i++) { const a = stepBolts(c, T, 0.02); const k = a.filter(x => x.struck.includes(h.id)).length; for (let j = 0; j < k; j++) drops.push((prev - h.hp) / k); prev = h.hp }   // bolts that land the same step share it
+  const per = FB.damage * M245_HOLLOW_SCALE
+  ok(drops.length === 6 && drops.every(d => Math.abs(d - per) < 1e-6), `hp drop per bolt ${drops.map(d => d.toFixed(1))} (want 6 x ${per.toFixed(1)})`)
+  ok(Math.abs((h.fx?.burning ?? 0) - 3) < 0.2, `burning ${h.fx?.burning} s after the flock (want 3)`)
+  ok(!(h.fx as Record<string, number> | undefined)?.revealed, 'a struck Hollow is marked')
+  // Burning TICKS on the combat step: one second of it costs FX.burnDps
+  const before = h.hp
+  for (let i = 0; i < 50; i++) stepCombat(c, T, { x: 0, y: 0, z: 40 }, 0.02)
+  ok(before - h.hp >= FX.burnDps * 0.95 && before - h.hp <= FX.burnDps * 1.05 + 1e-6, `1 s of Burning cost ${(before - h.hp).toFixed(2)} (want ${FX.burnDps.toFixed(2)})`)
+}
 
 console.log(`volley: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
