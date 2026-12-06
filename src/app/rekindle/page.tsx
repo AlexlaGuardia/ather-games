@@ -7,6 +7,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ArcadeCabinet from '../_components/ArcadeCabinet'
+import DailyLeaderboard from '../_components/DailyLeaderboard'
+import { StartButton, useStartKey } from '../_components/ArcadeStart'
+import { dailyNumber } from '@/lib/arcade/daily'
 import {
   TEMPLATES,
   type Level,
@@ -50,7 +53,8 @@ export default function RekindlePage() {
   const resetRef = useRef(0)
   const endlessRef = useRef(1)
 
-  const [view, setView] = useState<'map' | 'play'>('map')
+  const [view, setView] = useState<'title' | 'map' | 'play'>('title')
+  const [pick, setPick] = useState<'network' | 'daily' | 'endless'>('network') // title-screen mode chip
   const [progress, setProgress] = useState<Progress>({})
   const [dailyDone, setDailyDone] = useState(0) // stars on today's daily, 0 = not done
   const [tmpl, setTmpl] = useState<Template | null>(null)
@@ -118,6 +122,15 @@ export default function RekindlePage() {
     load(genTemplate(5, 5, s, 'Endless Machine'), s)
     setView('play')
   }, [load])
+
+  // title START: the chosen mode (network = the level map; daily / endless jump straight into a machine)
+  const begin = useCallback(() => {
+    sfx.ensure()
+    if (pick === 'daily') openDaily()
+    else if (pick === 'endless') openEndless()
+    else setView('map')
+  }, [pick, openDaily, openEndless])
+  useStartKey(begin, view === 'title') // Enter / Space on the title
 
   // ── render loop ────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -218,6 +231,24 @@ export default function RekindlePage() {
     setMuted(m)
   }
 
+  // Enter / Space on the end overlays: won -> next endless machine or back to the network; failed -> try again
+  const after = useCallback(() => {
+    if (failed) retry()
+    else if (kind === 'endless') openEndless()
+    else toMap()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [failed, kind, openEndless, tmpl])
+  useEffect(() => {
+    if (view !== 'play' || !(won || failed)) return
+    const h = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'BUTTON')) return // typing a board name / a focused button handles itself
+      if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') { e.preventDefault(); after() }
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [after, view, won, failed])
+
   const remaining = charge - used
   const low = remaining <= Math.max(1, charge - par)
   const aspect = `${tmpl?.cols ?? 5} / ${tmpl?.rows ?? 5}`
@@ -228,6 +259,51 @@ export default function RekindlePage() {
       : kind === 'daily'
         ? "Today's machine wakes. The network remembers the date. Come back tomorrow for the next."
         : 'Another machine, pulled whole from the dark. There is no end to them.'
+
+  // ── TITLE VIEW ── (the shared cabinet ready screen: card art, title, one line, mode chips, START)
+  if (view === 'title') {
+    return (
+      <ArcadeCabinet gameId="rekindle" accent="#37e6ff" wall={1} maxWidth={cabinetMaxW(CELL * 5, CELL * 5)}>
+        <div className="w-full flex items-center justify-end mb-4" style={{ maxWidth: cabinetMaxW(CELL * 5, CELL * 5) }}>
+          <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">
+            {muted ? 'son' : 'snd'}
+          </button>
+        </div>
+        <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(CELL * 5, CELL * 5), aspectRatio: '1 / 1', ['--gx-accent' as string]: '#37e6ff' } as React.CSSProperties}>
+          <div data-rk-title className="absolute inset-0 isolate overflow-hidden flex flex-col items-center justify-center gap-3 rounded-md text-center px-6">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/rekindle/card.webp" alt="" aria-hidden="true" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-[0.6]" />
+            <div className="absolute inset-0 -z-10 bg-[#04040a]/62" />
+            <div className="gx-title text-[#37e6ff] text-2xl tracking-[0.3em] uppercase" style={{ textShadow: '0 0 18px #37e6ff' }}>Rekindle</div>
+            <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 max-w-[260px]">
+              the machines of Aeterna were left running. relight each one to wake the network.
+            </p>
+            <div className="gx-label flex items-center gap-1.5 mt-0.5 text-[10px]">
+              {(['network', 'daily', 'endless'] as const).map((m) => (
+                <button key={m} onClick={() => setPick(m)}
+                  className={`px-3 py-1.5 rounded-sm border transition-colors ${pick === m ? 'text-[#04040a] bg-[#37e6ff] border-[#37e6ff]' : 'text-[#37e6ff]/55 border-[#37e6ff]/25 hover:text-[#37e6ff]'}`}>
+                  {m === 'daily' ? `daily #${dailyNumber()}` : m}
+                </button>
+              ))}
+            </div>
+            {pick === 'daily' && dailyDone > 0 && (
+              <div className="text-[9px] font-mono tracking-wider -mt-1" style={{ color: '#ffd54a' }}>{'★'.repeat(dailyDone)} cleared today</div>
+            )}
+            <div className="mt-1"><StartButton accent="#37e6ff" onStart={begin} /></div>
+          </div>
+          <div className="pointer-events-none absolute inset-0 rounded-md rk-crt" />
+        </div>
+        <style jsx>{`
+          .rk-crt {
+            background:
+              radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%),
+              repeating-linear-gradient(0deg, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 2px, rgba(0, 0, 0, 0.18) 3px, rgba(0, 0, 0, 0) 4px);
+            mix-blend-mode: multiply;
+          }
+        `}</style>
+      </ArcadeCabinet>
+    )
+  }
 
   // ── MAP VIEW ────────────────────────────────────────────────────────────────
   if (view === 'map') {
@@ -298,7 +374,7 @@ export default function RekindlePage() {
         <div className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden">
           <div className="h-full rounded-full transition-all duration-150" style={{ width: `${Math.max(0, (remaining / charge) * 100)}%`, background: low ? '#ff5d9e' : '#37e6ff', boxShadow: `0 0 10px ${low ? '#ff5d9e' : '#37e6ff'}` }} />
         </div>
-        <span className="text-[10px] font-mono tabular-nums text-[#7fd8e6]/60 w-20 text-right">{remaining} left · par {par}</span>
+        <span data-rk-charge className="text-[10px] font-mono tabular-nums text-[#7fd8e6]/60 whitespace-nowrap text-right">{remaining} left · par {par}</span>
       </div>
 
       <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(CELL * 5, CELL * 5), aspectRatio: aspect, ['--gx-accent' as string]: '#37e6ff' } as React.CSSProperties}>
@@ -306,7 +382,8 @@ export default function RekindlePage() {
         <div className="pointer-events-none absolute inset-0 rounded-md rk-crt" />
 
         {won && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-[#04040a]/70 rounded-md px-5 text-center">
+          <div className="absolute inset-0 overflow-y-auto bg-[#04040a]/70 rounded-md">
+           <div className="min-h-full flex flex-col items-center justify-center gap-2.5 px-5 py-4 text-center">
             <div className="gx-title text-[#54ff9e] text-xl tracking-[0.35em] uppercase" style={{ textShadow: '0 0 16px #54ff9e' }}>Rekindled</div>
             <div className="text-lg tracking-[0.3em]" style={{ color: '#ffd54a', textShadow: '0 0 12px #ffd54a90' }}>
               {'★'.repeat(earned)}<span className="text-white/15">{'★'.repeat(3 - earned)}</span>
@@ -322,6 +399,9 @@ export default function RekindlePage() {
                 ← the network
               </button>
             </div>
+            {/* daily score = charge left on the clear (the HUD's "N left"); the board keeps each player's best */}
+            {kind === 'daily' && <DailyLeaderboard gameId="rekindle" accent="#37e6ff" score={remaining} className="mt-1.5" />}
+           </div>
           </div>
         )}
 
