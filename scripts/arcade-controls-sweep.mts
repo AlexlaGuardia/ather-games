@@ -18,6 +18,9 @@ import { scramble, rotMask } from '../src/app/rekindle/lib/puzzle.ts'
 // --no-daily (hub 12-06): never pick Daily (no rows on the public boards); the end-card leg runs an endless run instead
 const noDaily = process.argv.includes('--no-daily')
 const argv = process.argv.filter(a => a !== '--no-daily')
+// Regression sweep 12-06: --no-daily still POSTed a rekindle daily row (rekindle's `start` opens "Daily Machine", the only
+// layout toEnd can solve). Under --no-daily every /api/arcade POST is now refused in-page and logged as BLOCKED.
+if (noDaily) await import('./lib/no-arcade-post.mts')
 const base = argv[2] ?? 'https://ather.games'
 const only = argv[3] ? argv[3].split(',') : null
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
