@@ -10,7 +10,7 @@ const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
 
 async function main() {
   const { mouseLook, lockPointer, lockLog } = await import('./mouse-look')
-  const { SETTINGS_DEFAULTS, setSettings, getSettings, MOUSE_SENS_RANGE } = await import('./settings')
+  const { SETTINGS_DEFAULTS, setSettings, getSettings, MOUSE_SENS_RANGE, fromStored } = await import('./settings')
   const { adsLookScale, OPTICS } = await import('./optics')
 
   const SENS = 0.0022   // walker.tsx / continent page.tsx
@@ -21,7 +21,7 @@ async function main() {
   }
   const D = SETTINGS_DEFAULTS
   ok(D.mouseSensX === 1 && D.mouseSensY === 1 && D.adsMouseSens === 1 && D.mouseSens === 1, 'the new levers default to 1')
-  ok(D.rawMouse === true, 'raw input defaults on (the row asks for unadjustedMovement)')
+  ok(D.rawMouse === false, 'raw input defaults OFF (M459 s4, Alex 12-06: opt-in)')
 
   const zooms: [string, number][] = [['hip', 1], ['range sights (gun-range adsFov 45 of 75)', 45 / 75]]
   for (const id of Object.keys(OPTICS) as (keyof typeof OPTICS)[]) for (const t of [0.3, 1]) zooms.push([`${id} t${t}`, adsLookScale(75, OPTICS[id], t)])
@@ -57,7 +57,16 @@ async function main() {
   setSettings({ mouseSens: 99, mouseSensX: -3, adsMouseSens: NaN })
   ok(getSettings().mouseSens === MOUSE_SENS_RANGE[1] && getSettings().mouseSensX === 0.25 && getSettings().adsMouseSens === 1, 'clamped; NaN = 1')
   setSettings({ rawMouse: false }); ok(getSettings().rawMouse === false, 'raw can be turned off')
-  setSettings({ rawMouse: undefined as unknown as boolean }); ok(getSettings().rawMouse === true, 'an old save without the key = raw on')
+  setSettings({ rawMouse: true }); ok(getSettings().rawMouse === true, 'raw can be turned on')
+  setSettings({ rawMouse: undefined as unknown as boolean }); ok(getSettings().rawMouse === false, 'a save without the key = raw off')
+  // M459 s4 migration: a pre-flip save (no mig) said rawMouse true only as the old default -> OFF once; a post-flip ON stays
+  ok(fromStored({ v: 1, rawMouse: true, mouseSens: 1.5 })?.rawMouse === false, 'a pre-flip save with raw true reads raw OFF (reset once)')
+  ok(fromStored({ v: 1, rawMouse: true, mouseSens: 1.5 })?.mouseSens === 1.5, 'the reset touches only raw (the rest of the save stays)')
+  ok(fromStored({ v: 1, rawMouse: true, mig: 1 })?.rawMouse === true, 'a post-flip ON is kept across a reload')
+  ok(fromStored({ v: 1, rawMouse: false, mig: 1 })?.rawMouse === false, 'a post-flip OFF is kept')
+  ok(fromStored({ v: 1 })?.rawMouse === false && fromStored({ v: 1 })?.mig === 1, 'a save with neither = raw off, stamped mig 1')
+  ok(fromStored({ v: 2, rawMouse: true, mig: 1 }) === null && fromStored(null) === null, 'not ours = null')
+  setSettings({ rawMouse: true }); ok(getSettings().mig === 1 && fromStored(JSON.parse(JSON.stringify(getSettings())))?.rawMouse === true, 'a chosen ON round-trips the store (written with mig 1)')
 
   // the lock: raw asks with unadjustedMovement; NotSupportedError falls back to a plain lock; other refusals do not retry
   ;(globalThis as unknown as { document: object }).document = { pointerLockElement: null }

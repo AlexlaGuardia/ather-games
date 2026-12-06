@@ -1,10 +1,12 @@
 // BETA M459 s1 ADVANCED MOUSE on prod: a FRESH keeper (no owner key) at 1280x800 DESKTOP on the Ather (?spine=0).
-//   L1 a canvas click asks for pointer lock WITH { unadjustedMovement: true } (raw input, the default)
+//   L0 (M459 s4, Alex 12-06: raw is opt-in) a fresh keeper's canvas click asks for a PLAIN pointer lock (no unadjustedMovement)
+//   O1 Options > Controls shows mouse / horizontal / vertical / aim (ADS) rows + the Raw mouse input toggle (reads OFF)
+//   R1 turning Raw ON stores rawMouse true (+ mig 1); after a RELOAD the click asks WITH { unadjustedMovement: true }
 //   L2 a browser that refuses the option (NotSupportedError, faked here) gets a plain request at once (fallback)
-//   O1 Options > Controls shows mouse / horizontal / vertical / aim (ADS) rows + the Raw mouse input toggle
 //   O2 a typed 1.37 (H) and 0.845 (ADS -> 0.85, 2 decimals) persist in open.settings.v1 and survive a reload
-//   O3 Raw off persists and the next lock is a plain request     E1 Esc from a focused sens box closes Options     Z 0 page errors
-// RED before M459 s1 ships: no unadjustedMovement in the request, no rows.
+//   O3 Raw off persists and the next lock is a plain request     E1 Esc from a focused sens box closes Options
+//   M1 a pre-flip save (rawMouse true, no mig: the old default) loads raw OFF once     Z 0 page errors
+// RED before M459 s4 ships: L0 (the fresh click asks raw), M1.
 //   tools/edesk-check.sh scripts/m459-mouse-check.mts [--url https://ather.games] [--out /tmp/m459]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
@@ -45,14 +47,9 @@ try {
   }
   await load()
   let c = await clickCanvas()
-  ok(c.length >= 1 && c[0].raw === true, `L1 the canvas click asks with unadjustedMovement: ${JSON.stringify(c)}`)
-
-  await p.evaluate(() => sessionStorage.setItem('m459.refuse', '1'))
-  c = await clickCanvas()
-  const fell = await p.evaluate(() => (window as unknown as { __mouseLock?: { fellBack: boolean } }).__mouseLock?.fellBack)
-  ok(c.length === 2 && c[0].raw === true && c[1].n === 0 && fell === true, `L2 refused option -> a plain request at once: ${JSON.stringify(c)} fellBack ${fell}`)
-  await p.evaluate(() => sessionStorage.removeItem('m459.refuse'))
-
+  ok(c.length === 1 && c[0].n === 0, `L0 a fresh keeper's click asks for a plain lock (raw opt-in): ${JSON.stringify(c)}`)
+  const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('open.settings.v1') ?? '{}')) as Promise<Record<string, unknown>>
+  const rawShown = () => p.evaluate(() => { const k = document.querySelector('[data-setting="rawMouse"] > span:last-child') as HTMLElement | null; return k ? getComputedStyle(k).backgroundColor : null })   // orange = on
   const openControls = async () => {
     await p.evaluate(() => { if (document.pointerLockElement) document.exitPointerLock() }); await sleep(300)
     await p.keyboard.press('KeyO'); await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="options"]')), 8000)
@@ -62,6 +59,21 @@ try {
   ok(await openControls(), 'O1 Options > Controls opens with the mouse rows')
   const rows = await p.evaluate(() => ['mouseSens', 'mouseSensX', 'mouseSensY', 'adsMouseSens', 'rawMouse'].filter(id => document.querySelector(`[data-setting="${id}"]`)))
   ok(rows.length === 5, `O1 all five controls present: ${rows.join(',')}`)
+  console.log(`  raw toggle reads (fresh): ${await rawShown()}`)
+  await p.click('[data-setting="rawMouse"]'); await sleep(300)
+  let s = await st(); ok(s.rawMouse === true && s.mig === 1, `R1 Raw ON stored: ${s.rawMouse} mig ${s.mig}`)
+  console.log(`  raw toggle reads (on): ${await rawShown()}`)
+  await load()
+  c = await clickCanvas()
+  ok(c.length >= 1 && c[0].raw === true, `R1 after a reload the chosen ON asks with unadjustedMovement: ${JSON.stringify(c)}`)
+
+  await p.evaluate(() => sessionStorage.setItem('m459.refuse', '1'))
+  c = await clickCanvas()
+  const fell = await p.evaluate(() => (window as unknown as { __mouseLock?: { fellBack: boolean } }).__mouseLock?.fellBack)
+  ok(c.length === 2 && c[0].raw === true && c[1].n === 0 && fell === true, `L2 refused option -> a plain request at once: ${JSON.stringify(c)} fellBack ${fell}`)
+  await p.evaluate(() => sessionStorage.removeItem('m459.refuse'))
+
+  await openControls()
   const type = async (id: string, v: string) => {
     const sel = `[data-setting="${id}"] [data-sens-box]`
     await p.click(sel); await p.evaluate(q => { const el = document.querySelector(q) as HTMLInputElement; el.focus(); el.select() }, sel)   // select the whole box, then type over it
@@ -71,8 +83,7 @@ try {
   }
   await type('mouseSensX', '1.37'); await type('adsMouseSens', '0.845')
   await p.screenshot({ path: `${out}/a-controls.jpg`, type: 'jpeg', quality: 80 })
-  const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('open.settings.v1') ?? '{}')) as Promise<Record<string, unknown>>
-  let s = await st()
+  s = await st()
   ok(s.mouseSensX === 1.37 && s.adsMouseSens === 0.85 && s.mouseSensY === 1 && s.mouseSens === 1, `O2 stored: H ${s.mouseSensX} ADS ${s.adsMouseSens} V ${s.mouseSensY} mouse ${s.mouseSens}`)
   await load(); await openControls()
   const shown = await p.evaluate(() => ['mouseSensX', 'adsMouseSens'].map(id => (document.querySelector(`[data-setting="${id}"] [data-sens-box]`) as HTMLInputElement | null)?.value))
@@ -94,6 +105,11 @@ try {
     ok(focused && closed && still && s.mouseSensY === 1.2, `E1 Esc from a focused sens box closes Options: focused ${focused} closed ${closed} stays ${still} V ${s.mouseSensY}`) }
   c = await clickCanvas()
   ok(c.length === 1 && c[0].n === 0, `O3 raw off -> a plain request: ${JSON.stringify(c)}`)
+  // M1 a save from before the flip: rawMouse true only because it was the old default (no mig stamp) -> raw OFF once
+  await p.evaluate(() => { const o = JSON.parse(localStorage.getItem('open.settings.v1') ?? '{}'); o.rawMouse = true; delete o.mig; localStorage.setItem('open.settings.v1', JSON.stringify(o)) })
+  await load()
+  c = await clickCanvas()
+  ok(c.length === 1 && c[0].n === 0, `M1 a pre-flip save (raw true, no mig) loads raw OFF: ${JSON.stringify(c)}`)
   await p.screenshot({ path: `${out}/b-after.jpg`, type: 'jpeg', quality: 80 })
   ok(errs.length === 0, `Z page errors: ${errs.length} ${errs.join(' | ')}`)
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }

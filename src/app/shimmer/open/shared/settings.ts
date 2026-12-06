@@ -29,8 +29,12 @@ export interface OpenSettings {
   mouseSensY: number
   /** BETA M459 s1: aim-down-sights multiplier on the zoom-matched ADS slow-down (1 = today's 1/zoom feel exactly) */
   adsMouseSens: number
-  /** BETA M459 s1: raw mouse input (pointer lock with unadjustedMovement: no OS acceleration); the browser may refuse it */
+  /** BETA M459 s1: raw mouse input (pointer lock with unadjustedMovement: no OS acceleration); the browser may refuse it.
+   *  M459 s4 (Alex 12-06): OFF by default, opt-in. */
   rawMouse: boolean
+  /** M459 s4: settings migrations applied. 1 = the raw-mouse flip: a save from before it held rawMouse true only because
+   *  that was the old default (nothing told a chosen ON from it), so raw goes OFF once; a later ON is kept. */
+  mig: number
   /** BETA M459 s2 (controller look, shared/pad-look.ts). Every default = the pre-M459 stick exactly (0.18 radial
    *  deadzone, squared curve, 3.2 rad/s, no ramp). Inner / outer deadzone as a fraction of the stick's travel */
   padDeadIn: number
@@ -60,7 +64,7 @@ export interface OpenSettings {
   autoTier: 'low' | 'high' | null
   autoGpu: string
 }
-export const SETTINGS_DEFAULTS: OpenSettings = { v: 1, tooltips: true, fov: 75, speedFov: true, renderScale: 1.25, mouseSens: 1, touchSens: 1, mouseSensX: 1, mouseSensY: 1, adsMouseSens: 1, rawMouse: true, padDeadIn: 0.18, padDeadOut: 1, padCurve: 'classic', padSens: 1, padSensX: 1, padSensY: 1, adsPadSens: 1, padRampYaw: 0, padRampDelay: 0.25, padRampTime: 0.5, aimAssist: true, aimAssistStrength: 0.5, invertY: false, volume: 0.8, quality: 'auto', autoTier: null, autoGpu: '' }
+export const SETTINGS_DEFAULTS: OpenSettings = { v: 1, tooltips: true, fov: 75, speedFov: true, renderScale: 1.25, mouseSens: 1, touchSens: 1, mouseSensX: 1, mouseSensY: 1, adsMouseSens: 1, rawMouse: false, mig: 1, padDeadIn: 0.18, padDeadOut: 1, padCurve: 'classic', padSens: 1, padSensX: 1, padSensY: 1, adsPadSens: 1, padRampYaw: 0, padRampDelay: 0.25, padRampTime: 0.5, aimAssist: true, aimAssistStrength: 0.5, invertY: false, volume: 0.8, quality: 'auto', autoTier: null, autoGpu: '' }
 export const FOV_RANGE = [60, 100] as const, RENDER_RANGE = [0.6, 2] as const, SENS_RANGE = [0.3, 2.5] as const
 /** BETA M459 s1: the mouse's own ranges (2-decimal steps): overall, the H / V split, the ADS multiplier */
 export const MOUSE_SENS_RANGE = [0.1, 5] as const, AXIS_SENS_RANGE = [0.25, 4] as const, ADS_SENS_RANGE = [0.2, 3] as const
@@ -91,10 +95,17 @@ function padSane(s: OpenSettings) {
 function sane(s: OpenSettings): OpenSettings {
   const quality = s.quality === 'low' || s.quality === 'high' ? s.quality : 'auto'   // allowlist: anything else = the default
   const autoTier = s.autoTier === 'low' || s.autoTier === 'high' ? s.autoTier : null
-  return { ...s, quality, autoTier, autoGpu: typeof s.autoGpu === 'string' ? s.autoGpu : '', fov: clamp(s.fov, FOV_RANGE), renderScale: clamp(s.renderScale, RENDER_RANGE), mouseSens: cent(s.mouseSens, MOUSE_SENS_RANGE), mouseSensX: cent(s.mouseSensX, AXIS_SENS_RANGE), mouseSensY: cent(s.mouseSensY, AXIS_SENS_RANGE), adsMouseSens: cent(s.adsMouseSens, ADS_SENS_RANGE), rawMouse: s.rawMouse !== false, ...padSane(s), touchSens: clamp(s.touchSens, SENS_RANGE), volume: clamp(s.volume, [0, 1]) }
+  return { ...s, quality, autoTier, autoGpu: typeof s.autoGpu === 'string' ? s.autoGpu : '', fov: clamp(s.fov, FOV_RANGE), renderScale: clamp(s.renderScale, RENDER_RANGE), mouseSens: cent(s.mouseSens, MOUSE_SENS_RANGE), mouseSensX: cent(s.mouseSensX, AXIS_SENS_RANGE), mouseSensY: cent(s.mouseSensY, AXIS_SENS_RANGE), adsMouseSens: cent(s.adsMouseSens, ADS_SENS_RANGE), rawMouse: s.rawMouse === true, ...padSane(s), touchSens: clamp(s.touchSens, SENS_RANGE), volume: clamp(s.volume, [0, 1]) }
+}
+/** A stored settings object -> the live settings (null = not ours). M459 s4: a save from before the raw-mouse flip (no
+ *  `mig`) holds rawMouse true only as the old default, so it reads as raw OFF once; one with mig >= 1 keeps its pick. */
+export function fromStored(s: unknown): OpenSettings | null {
+  if (!s || typeof s !== 'object' || (s as { v?: unknown }).v !== 1) return null
+  const o = s as Partial<OpenSettings>
+  return sane({ ...SETTINGS_DEFAULTS, ...o, ...(!((o.mig ?? 0) >= 1) ? { rawMouse: false } : {}) })
 }
 const load = (): OpenSettings => {
-  try { const s = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (s && s.v === 1) return sane({ ...SETTINGS_DEFAULTS, ...s }) } catch { /* private */ }
+  try { const s = fromStored(JSON.parse(localStorage.getItem(KEY) ?? 'null')); if (s) return s } catch { /* private */ }
   return SETTINGS_DEFAULTS
 }
 const get = () => { if (typeof window === 'undefined') return SETTINGS_DEFAULTS; if (!cur) cur = load(); return cur }
