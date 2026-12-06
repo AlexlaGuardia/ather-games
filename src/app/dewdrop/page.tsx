@@ -354,7 +354,7 @@ export default function DewdropPage() {
                 </span>
               )}
             </div>
-            <div className="mt-1"><StartButton accent={ACCENT} onStart={start} hint={<DeskPhone desk="or press Enter · hold a direction to move" phone={null} />} /></div>
+            <div className="mt-1"><StartButton accent={ACCENT} onStart={start} hint={<DeskPhone desk="or press Enter · then hold W A S D to roam" phone="then hold the pad to roam" />} /></div>
           </div>
         )}
 
@@ -392,7 +392,7 @@ export default function DewdropPage() {
         dpad
         onPress={deckDir}
         onRelease={deckUp}
-        hint="hold a direction to move · let go to stop"
+        hint="hold the pad to move · grab a wildbloom · clear the dew"
         keyLegend={[{ keys: 'W A S D', label: 'move' }]}
       />
       <style jsx>{`

@@ -62,12 +62,14 @@ const WANT: Record<string, Want> = {
     phoneNot: ['or press Enter', 'press Space to hop', 'left · ←', 'hop · space', 'right · →'], deskNot: ['tap Hop'],
     bothNot: ['tap to hop the gaps', 'before each reaches you'],
   },
-  // s2: Dewdrop §7 (its start / deck hints are M467 placeholders the doc has no line for: owed to @lark, not asserted;
-  // the start hint's `or press Enter` is DESK only, per §0b)
+  // s2: Dewdrop §7 + s3: the 12-06b addendum b1 (held movement; SIGNED MAIN on all four rows): start hint DESK / PHONE twins,
+  // the phone deck hint (the key legend `W A S D · move` is a SOURCE leg below). The superseded M467 placeholders must be gone.
   dewdrop: {
     both: ['grab a wildbloom and their collars snap. they deflate and flee, so chase them down. clear the warren.'],
-    desk: ['or press Enter'], phoneNot: ['or press Enter'],
-    bothNot: ['collars snap — they'],
+    desk: ['or press Enter · then hold W A S D to roam'],
+    phone: ['then hold the pad to roam', 'hold the pad to move · grab a wildbloom · clear the dew'],
+    phoneNot: ['or press Enter', 'then hold W A S D to roam'], deskNot: ['then hold the pad to roam'],
+    bothNot: ['collars snap — they', 'hold a direction to move', 'let go to stop'],
   },
   // s2: Driftling §3 (+ the HUD `depth` label)
   driftling: {
@@ -175,6 +177,10 @@ for (const b of ['the light, new. leap the first tears', 'the grey rises. unmake
 ok(src('src/app/atherdash/page.tsx').includes(': <>cleared · best {best}') && !src('src/app/atherdash/page.tsx').includes('gates threaded'), `source atherdash: over line "cleared · best N"`)
 ok(src('src/app/driftling/page.tsx').includes('daily board · #{leader.number} · 1. <span'), `source driftling: daily board in the shared form "daily board · #N · 1. name score"`)
 ok(src('src/app/vault/Trail.tsx').includes("', play'"), `source vault Trail aria: "level N, play"`)
+const dp = src('src/app/dewdrop/page.tsx')
+ok(dp.includes(`keyLegend={[{ keys: 'W A S D', label: 'move' }]}`) && inDoc('key legend label: `move` (beside `W A S D`)'), `source dewdrop: key legend "W A S D · move" (b1 signed)`)
+ok(dp.includes('hint="hold the pad to move · grab a wildbloom · clear the dew"'), `source dewdrop: deck hint "hold the pad to move · grab a wildbloom · clear the dew"`)
+ok(dp.includes('hint={<DeskPhone desk="or press Enter · then hold W A S D to roam" phone="then hold the pad to roam" />}'), `source dewdrop: start hint DESK / PHONE twins (b1 signed)`)
 for (const f of ['seedfall', 'lucernyx', 'updraft', 'voranyx', 'ward', 'squall', 'gravitar', 'rekindle', 'vault', 'atherdash', 'driftling', 'dewdrop']) ok(!/'son' : 'snd'/.test(src(`src/app/${f}/page.tsx`)), `source ${f}: no snd/son`)
 
 await br.close()
