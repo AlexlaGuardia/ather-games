@@ -20,6 +20,7 @@ import { cutStationFor } from '../src/app/shimmer/open/continent/station-cut'
 import { setNyxClear } from '../src/app/shimmer/world/nyx-clear'
 import { DOOR_ASK } from '../src/app/shimmer/open/continent/door-talk'
 import { CO_ASK } from '../src/app/shimmer/open/business/co-lines'
+import { foundationOf } from '../src/app/shimmer/world/nyx-foundations'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m448-s3-2026-12-06'), only = new RegExp(flag('--only', '.')); mkdirSync(out, { recursive: true })
@@ -50,11 +51,13 @@ const panelOf = (d: Door): { panel: string; answer?: string[] } => {
   if (id === 'shipyard') return { panel: '[data-panel="shipyard"]' }
   return { panel: `[data-shop="${id}"]` }
 }
-const STOPS = [...lit.values()].filter(d => d.key !== 'front:station' && d.key !== 'front:manatech' && only.test(d.key))
+// M448 s5: the doors on a FOUNDATION (a desk / counter / office, world/nyx-foundations.ts; ON by default) are walked by
+// m448s5-pads-check.mts (their step can move out from a hill); this check keeps the outdoor doors
+const STOPS = [...lit.values()].filter(d => d.key !== 'front:station' && d.key !== 'front:manatech' && !foundationOf(d, R.heightAt) && only.test(d.key))
   .map(d => ({ what: `${kindOf(d)} ${d.key}`, key: d.key, kind: kindOf(d), ...panelOf(d) }))
 const kinds = new Map<string, number>(); for (const s of STOPS) kinds.set(s.kind, (kinds.get(s.kind) ?? 0) + 1)
 console.log(`${STOPS.length} stops: ${[...kinds].map(([k, n]) => `${k} x${n}`).join(', ')}`)
-if (only.source === '.') ok(lit.size === 138 && STOPS.length === 136, `every door the full plan binds is lit (${lit.size}/138; ${STOPS.length} to walk)`)
+if (only.source === '.') ok(lit.size === 138 && STOPS.length === 99, `every door the full plan binds is lit (${lit.size}/138; ${STOPS.length} outdoor to walk, 38 on foundations: m448s5)`)
 const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz)
 
 const errs: string[] = []
