@@ -1,5 +1,5 @@
 // The Magi store, Marks half (BETA M491 s1) — run: npx tsx src/lib/accounts/magi-store.test.ts
-import { unlinkSync } from 'node:fs'
+import { readFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { _openAt, upsertGoogleAccount } from './db'
@@ -54,6 +54,27 @@ ok(S.equipSleeve(A, 'crimson', NOW).ok && S.equippedSleeve(A) === 'crimson' && S
 ok(S.equipSleeve(A, 'classic', NOW).ok && S.equippedSleeve(A) === 'classic', 'back to classic any time')
 P.migrate(B, 'magi:local', 5)
 ok(!S.buySleeve(B, 'tide', NOW).ok && P.getPurse(B).marks === 5 && !S.getStore(B, NOW).sleeves.find(s => s.id === 'tide')?.owned, '★ short purse sleeve: refused, not owned')
+
+// M491 s1b: the 6 lark 12-06b MAIN rewrites (signed by Alex 12-06) ship word for word: read the canon row, find it in the code
+{
+  const canon = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-06b.md', 'utf8')
+  const main = (key: string) => (canon.split('\n').find(l => l.startsWith(`| ${key} |`))?.split('|').map(c => c.trim())[4] ?? '<missing>').replace(/^`|`$/g, '')
+  const server = readFileSync('src/lib/accounts/magi-store.ts', 'utf8')
+  const panel = readFileSync('src/app/magii/store-panel.tsx', 'utf8')
+  const rows: [string, string, string][] = [
+    ['rotation line', panel, 'New cards at midnight, New York time. One of each.'],
+    ['`buySingle` no card', server, 'That card is not here today.'],
+    ['`buySingle` already bought', server, 'You bought that one today.'],
+    ['`buySleeve` no sleeve', server, 'There is no such sleeve.'],
+    ['`buySleeve` already owned', server, 'That sleeve is already yours.'],
+    ['client fallback', panel, 'That did not go through. Try again.'],
+  ]
+  for (const [key, src, line] of rows) {
+    ok(main(key) === line, `canon 12-06b MAIN for ${key} is "${line}" (got "${main(key)}")`)
+    ok(src.includes(`'${main(key)}'`) || src.includes(`>${main(key)}<`), `★ signed line wired verbatim: ${key}`)
+  }
+  ok(!/No such card today|Already bought today|'No such sleeve\.'|'Already yours\.'|Could not do that|every day at midnight/.test(server + panel), 'no 12-06b placeholder left behind')
+}
 
 try { unlinkSync(path) } catch { /* scratch */ }
 console.log(failures ? `\n${failures} FAILED, ${passes} passed` : `\nALL PASS (${passes})`)

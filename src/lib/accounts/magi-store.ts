@@ -81,12 +81,12 @@ export function buySingle(user_id: string, day: unknown, slot: unknown, now: num
   const today = dayKey(now)
   if (day !== today) return { ok: false, error: 'The store has changed. Look again.' }
   const single = dailySingles(today).find(s => s.slot === slot)
-  if (!single || !poolCard(single.id)) return { ok: false, error: 'No such card today.' }
+  if (!single || !poolCard(single.id)) return { ok: false, error: 'That card is not here today.' }
   const d = db()
   d.exec('BEGIN IMMEDIATE')
   try {
     const had = d.prepare('SELECT 1 FROM magi_store_buys WHERE user_id = ? AND day = ? AND slot = ?').get(user_id, today, single.slot)
-    if (had) { d.exec('ROLLBACK'); return { ok: false, error: 'Already bought today.' } }
+    if (had) { d.exec('ROLLBACK'); return { ok: false, error: 'You bought that one today.' } }
     const left = debitInTx(d, user_id, single.price)
     if (left === null) { d.exec('ROLLBACK'); return { ok: false, error: 'Not enough Marks.' } }
     d.prepare('INSERT INTO magi_cards (user_id, card_id, finish, n) VALUES (?, ?, ?, 1) ON CONFLICT(user_id, card_id, finish) DO UPDATE SET n = n + 1').run(user_id, single.id, single.finish)
@@ -97,12 +97,12 @@ export function buySingle(user_id: string, day: unknown, slot: unknown, now: num
 }
 
 export function buySleeve(user_id: string, id: unknown, now: number = Date.now()): Result<{ marks: number; store: StoreView }> {
-  if (!isSleeve(id) || id === DEFAULT_SLEEVE) return { ok: false, error: 'No such sleeve.' }
+  if (!isSleeve(id) || id === DEFAULT_SLEEVE) return { ok: false, error: 'There is no such sleeve.' }
   const s = sleeveOf(id)
   const d = db()
   d.exec('BEGIN IMMEDIATE')
   try {
-    if (d.prepare('SELECT 1 FROM magi_sleeves WHERE user_id = ? AND sleeve = ?').get(user_id, id)) { d.exec('ROLLBACK'); return { ok: false, error: 'Already yours.' } }
+    if (d.prepare('SELECT 1 FROM magi_sleeves WHERE user_id = ? AND sleeve = ?').get(user_id, id)) { d.exec('ROLLBACK'); return { ok: false, error: 'That sleeve is already yours.' } }
     const left = debitInTx(d, user_id, s.price)
     if (left === null) { d.exec('ROLLBACK'); return { ok: false, error: 'Not enough Marks.' } }
     d.prepare('INSERT INTO magi_sleeves (user_id, sleeve, price, at) VALUES (?, ?, ?, ?)').run(user_id, id, s.price, now)
@@ -112,7 +112,7 @@ export function buySleeve(user_id: string, id: unknown, now: number = Date.now()
 }
 
 export function equipSleeve(user_id: string, id: unknown, now: number = Date.now()): Result<{ store: StoreView }> {
-  if (!isSleeve(id)) return { ok: false, error: 'No such sleeve.' }
+  if (!isSleeve(id)) return { ok: false, error: 'There is no such sleeve.' }
   if (!owned(user_id).has(id)) return { ok: false, error: 'Buy it first.' }
   db().prepare('INSERT INTO magi_profile (user_id, sleeve) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET sleeve = excluded.sleeve').run(user_id, id)
   return { ok: true, value: { store: getStore(user_id, now) } }

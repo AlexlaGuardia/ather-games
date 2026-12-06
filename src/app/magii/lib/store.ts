@@ -6,6 +6,7 @@
 //     Each slot has a finish (plain / gleam / shimmer) and the finish sets the price. One of each slot per account per day.
 //   · SLEEVES: card backs, bought once for Marks, one equipped; the equipped back is what your table draws.
 //
+// ★ PRICES PENDING (Alex 12-06, board M491 note): card prices stay as below until the economy is worked out; floor = a common single >= 1k Marks.
 // ★ STORE_PRICES is the ONE config (placeholders, Alex to tune; sits on the buy-ins Free / 10 / 50 / 100):
 //   a plain single 10 (a packet is 25 for 5 random, so choosing costs ~2x per card), gleam 50, shimmer 100; a sleeve 100.
 //   The daily set's finish odds are a little kinder than a packet's so a gleam/shimmer shows up most days.

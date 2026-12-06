@@ -41,7 +41,7 @@ export function StorePanel({ marks, real, onMarks }: { marks: number; real: bool
       const r = await fetch('/api/magi/store', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
       const j = await r.json().catch(() => ({})) as { marks?: number; store?: StoreView; collection?: unknown; error?: string }
       if (typeof j.marks === 'number') onMarks(j.marks)
-      if (!r.ok) { setNote(j.error ?? 'Could not do that.'); if (r.status === 409) void load(); return }
+      if (!r.ok) { setNote(j.error ?? 'That did not go through. Try again.'); if (r.status === 409) void load(); return }
       if (j.store) { setStore(j.store); setEquippedSleeve(j.store.equipped) }
       if (j.collection) window.dispatchEvent(new CustomEvent('magi:collection', { detail: j.collection }))
     } finally { setBusy(null) }
@@ -76,7 +76,7 @@ export function StorePanel({ marks, real, onMarks }: { marks: number; real: bool
             {note && <p className="text-[11px] text-red-400/80 font-display mb-3" data-store-refused>{note}</p>}
 
             <p className="font-display text-sm text-text mb-1">Today&apos;s cards</p>
-            <p className="text-[10px] text-text-faint mb-3">New cards every day at midnight (New York). One of each.</p>
+            <p className="text-[10px] text-text-faint mb-3">New cards at midnight, New York time. One of each.</p>
             {!store ? <p className="text-[11px] text-text-faint" data-store-loading>Loading…</p> : (
               <div className="grid grid-cols-2 min-[400px]:grid-cols-3 sm:grid-cols-5 gap-x-2 gap-y-4 justify-items-center mb-6" data-store-singles>
                 {store.singles.map(s => {
