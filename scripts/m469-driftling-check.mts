@@ -103,7 +103,10 @@ async function page(w: number, h: number, ua?: string) {
   await p.screenshot({ path: `${out}/f-daily-title-1280.png` })
   const card = await p.evaluate(() => document.body.innerText)
   check(/today.s best/i.test(card), 'F1 1280: the daily title card shows today\'s best')
-  check(/daily board/i.test(card) && /jin-check|wanderer|\w+ \d+/.test(card), 'F2 1280: the daily title card shows the board leader ("daily board")')
+  // F2 needs a leader to show: on a day the public board is still empty (count 0) there is none, so it reads n/r
+  const fb = await p.evaluate(async () => (await fetch('/api/arcade/leaderboard?game=driftling')).json()).catch(() => null)
+  if (fb && fb.count === 0) console.log('n/r F2 1280: today\'s driftling board is empty (count 0), no leader to show')
+  else check(/daily board/i.test(card) && /jin-check|wanderer|\w+ \d+/.test(card), 'F2 1280: the daily title card shows the board leader ("daily board")')
   // G) s2 climb pace + apex stakes are sim constants (proved headless in driftling.test.ts); here: the served
   //    bundle carries them (the stretched ladder top bar 1400, was 760, and the elder hunters' 1.3 scale).
   const g = await p.evaluate(async () => {
