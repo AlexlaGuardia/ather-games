@@ -47,7 +47,8 @@ async function controlLeg(tag: string, phone: boolean) {
   p.on('pageerror', e => errs.push(`${tag} ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(testPlayer(tag))
-  const shot = (n: string) => p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 82 })
+  // captureBeyondViewport off: the default resize re-lays the phone cabinet out and remounts the run mid-attempt
+  const shot = (n: string) => p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 82, captureBeyondViewport: false })
   const cdp = await p.createCDPSession()
   await p.goto(`${url}/dewdrop`, { waitUntil: 'networkidle2', timeout: 120000 }); await sleep(1200)
   const pos = (): Promise<any> => p.evaluate(() => (window as any).__dewdrop?.pos?.() ?? null)
@@ -90,58 +91,55 @@ async function controlLeg(tag: string, phone: boolean) {
   await shot(`${tag}-s2-a-start`)
 
   let lateOk = false, lateMsg = 'not run', earlyOk = false, earlyMsg = 'not run', stopOk = false, stopMsg = 'not run'
-  for (let attempt = 1; attempt <= 4 && !(lateOk && earlyOk && stopOk); attempt++) {
+  let lateBad = false, earlyBad = false
+  let lag = 0 // tiles the bear travels between sending a press and the page seeing it (measured, phone CDP touch lags)
+  // each attempt starts on the spawn junction (7,15) and stays near it (the Moglins reach the spoke in ~3 s):
+  //  stop: step right, let go -> stands on (8|9,15) and stays;  then roll LEFT back through (7,15) and press UP
+  //  either just PAST the junction (#late, snap back + turn) or just BEFORE it (#early, turn there), then come back down
+  for (let attempt = 1; attempt <= 8 && !(lateOk && earlyOk && stopOk); attempt++) {
     await waitPos('q.hold === 0 && q.dir === null', 5000)
-    // back to the spawn junction (7,15) if a previous attempt left the bear on the spoke / bottom corridor
-    const q0 = await pos()
-    if (q0 && q0.x === 7 && q0.y < 15) { await hold('down'); await waitPos('q.y === 15 && q.dir === null', 3000); await release('down') }
-    else if (q0 && q0.y === 15 && q0.x !== 7) { const d = q0.x < 7 ? 'right' : 'left'; await hold(d); await waitPos('Math.abs(q.x - 7) < 0.6', 3000); await release(d); await waitPos('q.dir === null', 1500) }
     const q1 = await pos()
     if (!q1 || q1.x !== 7 || q1.y !== 15) { console.log(`  (attempt ${attempt}: bear not at the spawn junction ${JSON.stringify(q1)}, wait for a catch to reset it)`); const lv = await lives0(); const t0 = Date.now(); while (Date.now() - t0 < 30000 && (await lives0()) === lv) await sleep(200); continue }
     const L = await lives0()
-    // #late: step right off the junction, come back left through it and press UP once it is ~0.2 tile behind
-    await hold('right'); await waitPos('q.x >= 8.3', 2000); await release('right'); await waitPos('q.dir === null', 1500)
+    await hold('right'); await waitPos('q.x >= 8.3', 2000); await release('right')
+    await waitPos('q.dir === null', 1500)
+    const s1 = await pos(); await sleep(800); const s2 = await pos()
+    if (!stopOk && (await lives0()) === L && s1 && s2) {
+      stopOk = s1.dir === null && s1.x === Math.round(s1.x) && s1.x > 7 && s1.x === s2.x && s1.y === s2.y && s1.y === 15
+      stopMsg = `let go at x>=8.3: ${JSON.stringify(s1)} -> 0.8 s later ${JSON.stringify(s2)}`
+      await shot(`${tag}-s2-b-stopped`)
+    }
+    const kind = !lateOk ? 'late' : 'early'
+    const fire = kind === 'late' ? (phone ? 6.85 + lag : 6.8) : (phone ? 7.25 + lag : 7.3)
     await hold('left')
-    // the phone's CDP touch lands ~0.1-0.4 tile after it is sent: fire it as the bear crosses the junction there
-    const reached = await waitPos(phone ? `q.x <= ${7 - 0.02 - 0.06 * (attempt - 1)} && q.y === 15` : 'q.x <= 6.82 && q.y === 15', 3000)
+    const reached = await waitPos(`q.x <= ${fire.toFixed(3)} && q.y === 15`, 3000)
+    const sent = await pos()
     await swap('left', 'up')
-    await sleep(200)
+    await sleep(220)
     const after = await pos()
     const at = await pressPos()
-    const past = at && at.y === 15 ? +(7 - at.x).toFixed(3) : NaN
-    const lateTry = reached && after && after.x === 7 && after.y < 15 && after.dir === 'up'
-    const pastPx = +(past * 26).toFixed(1)
-    lateMsg = `press reached the page ${past} tile (${pastPx} canvas px) past the junction, tol ${tol}: after ${JSON.stringify(after)}`
-    if (past > 0 && past <= tol && (await lives0()) === L) lateOk = !!lateTry
-    else if (!lateOk) console.log(`  (attempt ${attempt}: ${lateMsg}: not a late-press sample, retry)`)
-    // #stop: let go on the spoke -> stands on a center and stays
-    await waitPos('q.y <= 13.7', 2000)
-    await release('up')
-    await sleep(450)
-    const s1 = await pos(); await sleep(1000); const s2 = await pos()
-    if ((await lives0()) === L && s1 && s2) {
-      stopOk = s1.dir === null && s1.y === Math.round(s1.y) && s1.x === s2.x && s1.y === s2.y && s1.y < 15
-      stopMsg = `let go at y<=13.7: ${JSON.stringify(s1)} -> 1 s later ${JSON.stringify(s2)}`
-      if (attempt === 1) await shot(`${tag}-s2-b-stopped`)
+    if (sent && at && at.y === 15) lag = Math.max(0, Math.min(0.5, sent.x - at.x))
+    const turned = !!(reached && after && after.x === 7 && after.y < 15 && after.dir === 'up')
+    const same = (await lives0()) === L
+    if (at && at.y === 15 && same) {
+      const d = +(at.x - 7).toFixed(3) // > 0 = before the junction (early), < 0 = past it (late)
+      const msg = `press reached the page ${Math.abs(d)} tile (${+(Math.abs(d) * 26).toFixed(1)} canvas px) ${d < 0 ? 'PAST' : 'before'} the junction, tol ${tol}: after ${JSON.stringify(after)}`
+      // an in-window sample that did NOT turn is a hard fail (a later lucky one cannot cover it)
+      if (d < 0 && -d <= tol && !lateOk) { lateOk = turned; lateMsg = msg; if (!turned) lateBad = true }
+      else if (d > 0 && d <= 0.6 && !earlyOk) { earlyOk = turned; earlyMsg = msg; if (!turned) earlyBad = true }
+      else console.log(`  (attempt ${attempt} ${kind}: ${msg}: outside the window, retry; lag now ${lag.toFixed(2)})`)
     }
-    // #early: hold down, press LEFT ~0.4 tile BEFORE the spawn junction -> turns left at it
-    await hold('down')
-    const r2 = await waitPos(phone ? 'q.y >= 14.2' : 'q.y >= 14.5', 2500)
-    await swap('down', 'left')
-    await sleep(50)
-    const at2 = await pressPos()
-    await waitPos('q.y === 15 && q.x <= 6.5', 1500)
-    const after2 = await pos()
-    if ((await lives0()) === L && r2 && at2 && at2.y < 15) {
-      earlyOk = !!after2 && after2.y === 15 && after2.x < 7 && after2.dir === 'left'
-      earlyMsg = `pressed at y=${at2?.y?.toFixed(2)} (${(15 - (at2?.y ?? 0)).toFixed(2)} tile early): ${JSON.stringify(after2)}`
-    }
-    await release('left'); await release('down')
-    if (!(lateOk && earlyOk && stopOk)) console.log(`  (attempt ${attempt}: late ${lateOk} / stop ${stopOk} / early ${earlyOk}; lives ${L} -> ${await lives0()})`)
+    // back down onto the spawn junction for the next attempt
+    await release('up'); await release('left')
+    await waitPos('q.dir === null', 1500)
+    const q2 = await pos()
+    if (q2 && q2.x === 7 && q2.y < 15) { await hold('down'); await waitPos('q.y === 15 && q.dir === null', 2500); await release('down') }
+    else if (q2 && q2.y === 15 && q2.x !== 7) { const d = q2.x < 7 ? 'right' : 'left'; await hold(d); await waitPos('Math.abs(q.x - 7) < 0.6', 3000); await release(d); await waitPos('q.dir === null', 1500) }
+    console.log(`  (attempt ${attempt}: late ${lateOk} / stop ${stopOk} / early ${earlyOk}; lives ${L} -> ${await lives0()})`)
   }
   check(stopOk, `${tag} #stop: let go -> stands still (${stopMsg})`)
-  check(lateOk, `${tag} #late: a turn pressed just past a junction still turns (${lateMsg})`)
-  check(earlyOk, `${tag} #early: a turn held before a junction is taken at it (${earlyMsg})`)
+  check(lateOk && !lateBad, `${tag} #late: a turn pressed just past a junction still turns (${lateMsg})`)
+  check(earlyOk && !earlyBad, `${tag} #early: a turn held before a junction is taken at it (${earlyMsg})`)
   await shot(`${tag}-s2-c-after`)
   await ctx.close()
 }
