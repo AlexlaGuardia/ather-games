@@ -182,7 +182,7 @@ export function levelSites(R: Grid, sites: PadSite[], keep: Keep = () => null): 
  *  at all (the Kindled Mug, 24 m off the Passage's east mouth at the foot of its cliff, the Smithy and Rune Hold's gun shop keep their s6 pads: M486 s2); a ring
  *  stops at it. */
 export const BORE_KEEP = 30
-type Bores = { meta: { network?: { tunnels?: { pts: [number, number][] }[] } } }
+type Bores = { meta: { network?: { tunnels?: { pts: readonly (readonly number[])[] }[] } } }
 const mouths = (R: Bores) => (R.meta.network?.tunnels ?? []).filter(t => t.pts.length > 1).flatMap(t => [t.pts[0], t.pts[t.pts.length - 1]])
 export function nearBore(R: Bores & { meta: { cell: number } }, S: PadSite): boolean {
   return mouths(R).some(([x, z]) => outsideSite(S, x, z) < BORE_KEEP + R.meta.cell * Math.SQRT2 + 1)
