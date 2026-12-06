@@ -55,9 +55,11 @@ import { music } from './music'
 import { vo } from './vo'
 import Trail from './Trail'
 import { mix, desat, rgba } from './lib/colour'
+import { drawRidge } from './lib/ridges'
+import TitleScene from './TitleScene'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
-import ArcadeControls from '../_components/ArcadeControls'
+import ArcadeControls, { ArcadeKeyPlate } from '../_components/ArcadeControls'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 
@@ -72,6 +74,8 @@ const LAND_LIP = '#5fe0c8' // the lit edge of living ground
 const GREY = '#71717a' // the grey — void-spawn + rooted corruption
 const GREY_HOT = '#a7a7b0'
 const ACCENT = ATHER
+// the desktop key plate (title + run): click vaults too since M470 s1, Esc / P pause
+const KEY_LEGEND = [{ keys: 'Space / click', label: 'vault' }, { keys: 'Esc / P', label: 'pause' }]
 
 type Phase = 'ready' | 'playing' | 'dead' | 'won'
 type Mode = 'story' | 'endless' | 'daily'
@@ -433,6 +437,8 @@ export default function VaultPage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/vault/card.webp" alt="" aria-hidden="true" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-[0.6]" />
             <div className="absolute inset-0 -z-10 bg-[#070a12]/62" />
+            {/* M470 s2: the run's ridge line + gold motes fill the card's empty top band */}
+            <TitleScene />
             <div className="gx-title text-2xl tracking-[0.3em] uppercase" style={{ color: ACCENT, textShadow: `0 0 18px ${ACCENT}` }}>Vault</div>
             <p className="gx-label text-[10px] tracking-wider text-[#9fd6e0]/80">carry the light · leap the tears</p>
             <div className="gx-label flex items-center gap-1.5 mt-0.5 text-[10px]">
@@ -453,6 +459,8 @@ export default function VaultPage() {
             </div>
           </div>
         </div>
+        {/* M470 s2: the desktop key plate on the title too (desktop only: .ac-keys; the run's deck carries its own) */}
+        <ArcadeKeyPlate accent={ACCENT} keys={KEY_LEGEND} />
       </ArcadeCabinet>
     )
   }
@@ -617,7 +625,7 @@ export default function VaultPage() {
         onPress={doPress}
         onRelease={doRelease}
         hint="tap = short hop · hold = float higher"
-        keyLegend={[{ keys: 'Space', label: 'vault' }]}
+        keyLegend={KEY_LEGEND}
       />
 
       <div className="w-full flex items-center justify-center mt-3" style={{ maxWidth: screenMaxW(VW, VH) }}>
@@ -678,20 +686,6 @@ function openingColours(ctx: CanvasRenderingContext2D, areaIdx: number, depth: n
   OC.nearG = near
   return OC
 }
-function ridgeY(u: number, base: number, amp: number): number {
-  return base - amp * (0.55 + 0.3 * Math.sin(u * 0.011) + 0.15 * Math.sin(u * 0.037 + 1.7))
-}
-// closed (bottom > 0): the fill shape down to `bottom`; open (bottom 0): just the crest line, for the rim stroke
-function drawRidge(ctx: CanvasRenderingContext2D, scroll: number, base: number, amp: number, bottom: number) {
-  const STEP = 24
-  const u0 = Math.floor(scroll / STEP) * STEP
-  ctx.beginPath()
-  if (bottom > 0) ctx.moveTo(u0 - scroll - STEP, bottom)
-  else ctx.moveTo(u0 - scroll - STEP, ridgeY(u0 - STEP, base, amp))
-  for (let u = u0 - STEP; u - scroll <= VW + STEP; u += STEP) ctx.lineTo(u - scroll, ridgeY(u, base, amp))
-  if (bottom > 0) { ctx.lineTo(VW + STEP * 2, bottom); ctx.closePath() }
-}
-
 // ── rendering ───────────────────────────────────────────────────────────────────
 function render(canvas: HTMLCanvasElement, w: World, ts: number, trail: number[], fx: Particle[], shake: number, comboFx: number, foeImg: HTMLImageElement | null, spikeImg: HTMLImageElement | null) {
   const dpr = canvasDpr(canvas.clientWidth, VW, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1) // M473: crisp when the desktop cabinet scales the screen up

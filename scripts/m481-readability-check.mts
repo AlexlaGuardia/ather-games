@@ -23,8 +23,8 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const CAB = ['rekindle', 'ward', 'updraft', 'seedfall', 'voranyx', 'driftling', 'squall', 'dewdrop', 'vault', 'atherdash', 'lucernyx']
 // mouse-only cabinets with no keyboard controls to list (Rekindle = click the conduits, Lucernyx = click the board)
 const NO_PLATE = ['rekindle', 'lucernyx']
-// keyboard cabinets still owed a plate, outside this slice's files: Vault (src/app/vault/** is world's M480 at M481 time)
-const PLATE_OWED = ['vault']
+// keyboard cabinets still owed a plate, outside this slice's files (Vault's landed in M470 s2; none owed now)
+const PLATE_OWED: string[] = []
 const games = CAB.filter(id => !only.length || only.includes(id)).map(id => GAMES.find(g => g.id === id)!).filter(g => g && (g.tier !== 'back-room' || KEY))
 const DESKTOP_CSS = `document.addEventListener('DOMContentLoaded', () => { for (const s of document.querySelectorAll('style')) { const t = s.textContent || ''; const i = t.indexOf('@media (hover: hover) and (pointer: fine)'); if (i < 0) continue; const a = t.indexOf('{', i); let d = 0, j = a; for (; j < t.length; j++) { if (t[j] === '{') d++; else if (t[j] === '}') { d--; if (d === 0) break } } const st = document.createElement('style'); st.setAttribute('data-m473-desktop', ''); st.textContent = t.slice(a + 1, j); document.head.appendChild(st); break } })`
 const lin = (c: number) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }
