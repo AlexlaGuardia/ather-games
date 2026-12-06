@@ -34,7 +34,7 @@ mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
 if (!KEY) { console.error('no OWNER_KEY (env or .env)'); process.exit(2) }
 const P = { x: -130, z: 102.5 }, KEEP = { x: P.x - 1.5, z: P.z + 2.5 }
-const STATIONS = [{ id: 'm207-crusher', item: 'alc_mortar', at: 'crusher', els: ['mana', 'water'], mix: ['fiery_fuli_powder'] }, { id: 'm207-still', item: 'alc_still', at: 'still', els: ['earth'], mix: [] as string[] }, { id: 'm207-nook', item: 'alc_mixer', at: 'nook', els: ['storm'], mix: [] as string[] }]
+const STATIONS = [{ id: 'm207-crusher', item: 'alc_mortar', at: 'crusher', els: ['mana', 'water'], mix: ['fiery_fuli_powder'] }, { id: 'm207-still', item: 'alc_still', at: 'still', els: ['earth'], mix: [] as string[] }, { id: 'm207-nook', item: 'alc_mixer', at: 'nook', els: ['storm'], mix: ['nightbead_jam'] }]
   .map((s, k) => ({ ...s, piece: { id: s.id, item: s.item, x: P.x + 4 * k, z: P.z, q: 0, placedAt: 1 } }))
 const PLANTER = { id: 'vx-check', item: 'spirit_planter', x: P.x, z: P.z, q: 0, placedAt: 1 }
 const ROOM: Room = { id: 'm204-cook', kind: 'cooking', x: -100, z: 100, q: 0, placedAt: 1, doneAt: 2, store: [] }
@@ -82,8 +82,9 @@ try {
     // M234 s2 (55261206): the Crusher also lists the spice mix Fiery Fuli Powder (Fuli Powder + Firewort, infusions.ts SPICE_MIXES), listed after the
     // infusions; this bag holds no Firewort, so it shows but is NOT makeable (:0). The bound stays exact: the infusions makeable, the mix present, unmakeable.
     // M312 (5f5ddecb): the Crusher lists the Shard Salt grind FIRST (alchemy-panel); this bag holds no Raw Mana Shard, so it shows, unmakeable (:0)
+    // M112 (Nightbead Jam, infusions.ts PRESERVES): the Nook also lists the Jam after Storm Broth; no Nightbeads in this bag = listed, not makeable (:0)
     const grind = st.at === 'crusher' ? ['shard_salt:0'] : []
-    ok(listed === [...grind, ...st.els.map(e => `${e}:1`), ...st.mix.map(m => `${m}:0`)].join(), `A the ${st.at} lists ${st.els.join(' + ')}, makeable${st.mix.length ? ` + ${st.mix.join()} listed, not makeable (no Firewort)` : ''} (${listed})`)
+    ok(listed === [...grind, ...st.els.map(e => `${e}:1`), ...st.mix.map(m => `${m}:0`)].join(), `A the ${st.at} lists ${st.els.join(' + ')}, makeable${st.mix.length ? ` + ${st.mix.join()} listed, not makeable (no Firewort / Nightbeads)` : ''} (${listed})`)
     await shot(`a-${st.at}`)
     for (const el of st.els) {
       const before = await bag()
