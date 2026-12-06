@@ -10,8 +10,11 @@ import { useNoScroll } from '@/lib/arcade/useNoScroll'
 import { screenMaxW, cabinetMaxW, deckMaxW, canvasDpr } from '@/lib/arcade/fit'
 import ArcadeCabinet from '../_components/ArcadeCabinet'
 import ArcadeControls from '../_components/ArcadeControls'
+import DailyLeaderboard from '../_components/DailyLeaderboard'
+import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 import {
-  makeWorld, tick, loadBest, saveBest, predict, shieldCost,
+  makeWorld, tick, loadBest, saveBest, predict, shieldCost, mapPrint,
   ARENA_R, CORE_R, START_GRACE,
   type World,
 } from './lib/gravitar'
@@ -56,10 +59,20 @@ export default function GravitarPage() {
   pausedRef.current = paused
   const [shield, setShield] = useState(true)
   const [recharge, setRecharge] = useState('')
+  // M465 s4 Daily: daily = the same system for everyone today (dailySeed); endless = a fresh system each run
+  const [mode, setMode] = useState<'endless' | 'daily'>('endless')
+  const modeRef = useRef(mode); modeRef.current = mode
+  const [dailyBest, setDailyBest] = useState(0)
+  const [shared, setShared] = useState(false)
+  const [leader, setLeader] = useState<LbEntry | null>(null) // today's daily #1, for the title card
+  const mapRef = useRef('') // the field's fingerprint at boot (scripts/m465-gravitar-check.mts reads it)
 
   const boot = useCallback(() => {
     const b = loadBest()
-    worldRef.current = makeWorld((Date.now() & 0xffffff) || 1, b)
+    const seed = modeRef.current === 'daily' ? dailySeed() : (Date.now() & 0xffffff) || 1
+    worldRef.current = makeWorld(seed, b)
+    mapRef.current = mapPrint(worldRef.current)
+    setDailyBest(loadDailyBest('gravitar')); setShared(false)
     trailRef.current = []
     startedRef.current = false
     inputRef.current = { left: false, right: false, thrust: false }
@@ -86,7 +99,7 @@ export default function GravitarPage() {
           if ((ev.lost || ev.shielded) && !w.over) sfx.play('bounce')
           if (ev.shielded && hadShield !== w.shield) flashRef.current = ts
           if (hadShield !== w.shield || ev.collected) { setShield(w.shield); setRecharge(w.shield ? '' : `${w.recharge}/${shieldCost(w)}`) }
-          if (ev.crashed) { sfx.play('crash'); overAtRef.current = performance.now(); setOver(true); if (w.score >= w.best) { saveBest(w.score); setBest(w.score) } }
+          if (ev.crashed) { sfx.play('crash'); overAtRef.current = performance.now(); setOver(true); if (w.score >= w.best) { saveBest(w.score); setBest(w.score) }; if (modeRef.current === 'daily') setDailyBest(saveDailyBest('gravitar', w.score)) }
           setFuel(w.ship.fuel)
           // trail
           trailRef.current.push(w.ship.x, w.ship.y)
@@ -94,7 +107,7 @@ export default function GravitarPage() {
         }
         const pathN = render(canvasRef.current, w, trailRef.current, ts, pathRef.current, flashRef.current)
         const cv = canvasRef.current // readable state for the checks (scripts/m465-gravitar-check.mts)
-        if (cv) { cv.dataset.layout = String(w.layout); cv.dataset.step = String(w.step); cv.dataset.wells = String(w.bodies.length); cv.dataset.near = nearWell(w); cv.dataset.t = w.t.toFixed(2); cv.dataset.path = String(pathN); cv.dataset.ship = `${Math.round(w.ship.x)},${Math.round(w.ship.y)},${w.ship.angle.toFixed(2)}` }
+        if (cv) { cv.dataset.layout = String(w.layout); cv.dataset.step = String(w.step); cv.dataset.wells = String(w.bodies.length); cv.dataset.near = nearWell(w); cv.dataset.t = w.t.toFixed(2); cv.dataset.path = String(pathN); cv.dataset.ship = `${Math.round(w.ship.x)},${Math.round(w.ship.y)},${w.ship.angle.toFixed(2)}`; cv.dataset.mode = modeRef.current; cv.dataset.map = mapRef.current }
       }
       raf = requestAnimationFrame(loop)
     }
@@ -108,6 +121,20 @@ export default function GravitarPage() {
   }, [])
   // fly again: a fresh system and straight into flight (the start grace covers the first seconds)
   const restart = useCallback(() => { sfx.ensure(); boot(); startedRef.current = true; setStarted(true) }, [boot])
+  const pickMode = useCallback((m: 'endless' | 'daily') => {
+    if (m === modeRef.current) return
+    modeRef.current = m; setMode(m); boot()
+  }, [boot])
+  const doShare = async () => {
+    if (await copyShare(dailyShare('Gravitar', score))) { setShared(true); setTimeout(() => setShared(false), 1600) }
+  }
+  // the daily title card names today's leader (read-only board fetch; refreshes on each return to the title)
+  useEffect(() => {
+    if (started || over || mode !== 'daily') return
+    let on = true
+    fetchDailyBoard('gravitar').then((b) => { if (on) setLeader(b?.top?.[0] ?? null) }).catch(() => {})
+    return () => { on = false }
+  }, [started, over, mode])
   const toggleMute = useCallback(() => { sfx.ensure(); const m = !sfx.isMuted(); sfx.setMuted(m); setMuted(m) }, [])
 
   // M465 pause: Esc / P toggles a live run; the window losing focus (blur / hidden tab) pauses it
@@ -158,6 +185,8 @@ export default function GravitarPage() {
   useEffect(() => {
     const set = (e: KeyboardEvent, v: boolean) => {
       if (v && pausedRef.current) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (v && (tag === 'INPUT' || tag === 'TEXTAREA')) return // typing a daily-board name is not flying
       const k = e.key
       if (k === 'ArrowLeft' || k === 'a' || k === 'A') { inputRef.current.left = v; if (v) begin() }
       else if (k === 'ArrowRight' || k === 'd' || k === 'D') { inputRef.current.right = v; if (v) begin() }
@@ -236,6 +265,21 @@ export default function GravitarPage() {
               gravity never lets go. turn and burn to round the wells and gather the cores — each relights your fuel. crash a world and you&apos;re done; the void just turns you back.
             </p>
             <div className="font-mono text-[11px] text-[#7fd8e6]/60 tracking-[0.15em]">◄ ► turn · ▲ thrust &nbsp;·&nbsp; arrows / WASD</div>
+            {/* M465 s4: endless / daily (a press here picks the mode; it must not start the run like the rest of the card) */}
+            <div className="flex gap-1.5 text-[10px] font-mono tracking-wider">
+              {(['endless', 'daily'] as const).map((m) => (
+                <button key={m} type="button" data-gv-mode={m} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickMode(m)}
+                  className="px-3 py-1.5 rounded-sm border transition-colors"
+                  style={mode === m ? { color: '#04040a', background: ATHER, borderColor: ATHER } : { color: `${ATHER}8c`, borderColor: `${ATHER}40` }}>
+                  {m === 'daily' ? `daily #${dailyNumber()}` : m}
+                </button>
+              ))}
+            </div>
+            {mode === 'daily' && <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider -mt-1">the same wells for everyone today</div>}
+            {mode === 'daily' && dailyBest > 0 && <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">today&apos;s best <span className="text-[#e8feff] tabular-nums">{dailyBest}</span></div>}
+            {mode === 'daily' && leader && (
+              <div data-leader className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">daily board · <span style={{ color: ATHER }}>{leader.name}</span> <span className="text-[#e8feff] tabular-nums">{leader.score}</span></div>
+            )}
             <button type="button" data-gv-fly className="font-mono text-[12px] tracking-[0.25em] uppercase text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-6 py-2.5 rounded-sm mt-1" style={{ boxShadow: '0 0 18px #37e6ff80' }}>thrust to fly</button>
             <div className="font-mono text-[9px] text-[#7fd8e6]/45 tracking-[0.18em] uppercase">hold to burn · Esc pause · T path</div>
           </div>
@@ -252,11 +296,21 @@ export default function GravitarPage() {
         )}
 
         {over && (
-          <div data-gv-over className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-[#04040a]/78 rounded-md text-center px-6">
+          <div data-gv-over className="absolute inset-0 overflow-y-auto bg-[#04040a]/78 rounded-md">
+           <div className="min-h-full flex flex-col items-center justify-center gap-2.5 text-center px-6 py-4">
             <div className="font-mono text-[#c86bff] text-lg tracking-[0.3em] uppercase" style={{ textShadow: '0 0 14px #c86bff' }}>Dashed on the rocks</div>
             <div className="font-mono text-[#e8feff] text-3xl tabular-nums leading-none" style={{ textShadow: '0 0 12px #37e6ff80' }}>{score}</div>
-            <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">best {best}{score >= best && score > 0 ? ' ✦ new best' : ''}</div>
+            {mode === 'daily'
+              ? <div className="text-[10px] font-mono tracking-wider" style={{ color: ATHER }}>daily #{dailyNumber()} · today&apos;s best {dailyBest}{score >= dailyBest && score > 0 ? ' ✦' : ''}</div>
+              : <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">best {best}{score >= best && score > 0 ? ' ✦ new best' : ''}</div>}
             <button onClick={restart} className="font-mono text-[11px] tracking-[0.25em] uppercase text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-6 py-2 rounded-sm mt-1" style={{ boxShadow: '0 0 18px #37e6ff80' }}>fly again →</button>
+            {mode === 'daily' && (
+              <button onClick={doShare} className="font-mono text-[10px] tracking-wider px-4 py-1.5 rounded-sm border transition-colors" style={{ color: ATHER, borderColor: `${ATHER}55` }}>
+                {shared ? 'copied ✓' : 'share result'}
+              </button>
+            )}
+            {mode === 'daily' && <DailyLeaderboard gameId="gravitar" accent={ATHER} score={score} className="mt-1.5" />}
+           </div>
           </div>
         )}
       </div>

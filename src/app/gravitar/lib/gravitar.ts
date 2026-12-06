@@ -204,6 +204,18 @@ export function makeWorld(seed: number, best = 0, opts: WorldOpts = {}): World {
   return w
 }
 
+// M465 s4 Daily: the same system for everyone on one UTC day. The page seeds makeWorld with dailySeed() in daily
+// mode; mapPrint is the field's fingerprint (wells, opening cores, spark start), read by the tests and the prod check.
+export function mapPrint(w: World): string {
+  const r = (n: number) => Math.round(n)
+  return [
+    `L${w.layout}`,
+    w.bodies.map((b) => `${r(b.x)},${r(b.y)},${r(b.r)}`).join(';'),
+    w.cores.map((c) => `${r(c.x)},${r(c.y)}`).join(';'),
+    `${r(w.ship.x)},${r(w.ship.y)}`,
+  ].join('|')
+}
+
 // acceleration on a point from all bodies (exposed for the renderer's ghost-trail predictor)
 export function gravityAt(w: World, x: number, y: number): { ax: number; ay: number } {
   let ax = 0, ay = 0

@@ -32,6 +32,7 @@ const GAMES: Record<string, number> = {
   squall: 1_000_000, // pure-evasion bullet-hell — survival time + grazes
   driftling: 1_000_000, // food-chain evolution — score off tier + eats
   dewdrop: 1_000_000, // Pac-Man maze — dew gathered + collars snapped
+  gravitar: 100_000, // M465 s4: the physics-orbit run — cores gathered on the day's seeded system
 }
 
 const STORED_PER_DAY = 200 // keep at most this many rows per day on disk

@@ -41,7 +41,7 @@ await t('loadPanelBest: endless then daily, labelled as the cards label them; []
   assert.deepEqual(await loadPanelBest('squall', 340), [{ label: 'endless', value: 1234, unit: undefined }, { label: 'daily #340', value: 56 }])
   assert.deepEqual(await loadPanelBest('nope', 340), [])
   const g = await loadPanelBest('gravitar', 340)
-  assert.equal(g.length, 1); assert.equal(g[0].label, 'best')
+  assert.equal(g.length, 2); assert.equal(g[0].label, 'best'); assert.equal(g[1].label, 'daily #340') // M465 s4: Gravitar has a Daily
 })
 
 console.log(`${n} passed`)

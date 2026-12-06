@@ -137,7 +137,7 @@ export const GAMES: GameEntry[] = [
     title: "Gravitar",
     href: "/gravitar",
     glyph: "⊙",
-    tier: "back-room",
+    tier: "live", // M465 s4: public 2026-12-06 (Alex), with a Daily mode
     kind: "play",
     tagline: "round the gravity wells, gather the cores · turn + thrust, mind the rocks — a physics-orbit run",
   },

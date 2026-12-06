@@ -3,8 +3,9 @@ import {
   makeWorld, tick, gravityAt, predict, shieldCost, ARENA_R, FUEL_MAX, TARGET_CORES, SHIP_R,
   START_GRACE, SHIELD_RECHARGE, HIT_IFRAMES,
   LAYOUTS, RAMP_EVERY, RAMP_MAX, RAMP_PLAN, WELL_FADE, START_IDLE_SAFE, START_CLEAR, CORE_MIN_R, coastClear,
-  type World, type WorldOpts,
+  mapPrint, type World, type WorldOpts,
 } from './gravitar'
+import { dailySeed } from '@/lib/arcade/daily'
 
 let pass = 0, fail = 0
 const ok = (n: string, c: boolean) => { c ? (pass++, console.log(`  ✓ ${n}`)) : (fail++, console.log(`  ✗ ${n}`)) }
@@ -331,6 +332,22 @@ function pilot(seed: number) {
   ok('s3: greedy best run no longer balloons (<= s2 best)', g3.best <= g2.best)
   ok('s3: the late field bites harder (20->30-core attrition >= 1.5x s2)', late(g3) >= 1.5 * late(g2))
   ok('s3: the opening is no harder for the greedy bot (reaches 10 cores >= s2 - 2)', reach(g3, 10) >= reach(g2, 10) - 2)
+}
+
+// 22. M465 s4 Daily: one UTC day = one system for everyone (seed = dailySeed), another day = another system
+{
+  const day = (iso: string) => dailySeed(new Date(iso))
+  ok('daily: two loads on one UTC day build the same field', mapPrint(makeWorld(day('2026-12-06T01:00:00Z'))) === mapPrint(makeWorld(day('2026-12-06T23:30:00Z'))))
+  ok('daily: the field also ignores the stored best', mapPrint(makeWorld(day('2026-12-06T05:00:00Z'), 0)) === mapPrint(makeWorld(day('2026-12-06T05:00:00Z'), 99)))
+  const prints: string[] = [], layouts = new Set<number>()
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(Date.UTC(2026, 11, 1 + i, 12))
+    const w = makeWorld(dailySeed(d)); prints.push(mapPrint(w)); layouts.add(w.layout)
+  }
+  ok('daily: 30 days build 30 different fields', new Set(prints).size === 30)
+  ok('daily: the days use >= 3 of the seeded layouts', layouts.size >= 3)
+  ok('daily: the next day is a different field', mapPrint(makeWorld(day('2026-12-06T12:00:00Z'))) !== mapPrint(makeWorld(day('2026-12-07T12:00:00Z'))))
+  ok('daily: the fingerprint sees the wells (a moved well changes it)', (() => { const w = makeWorld(day('2026-12-06T12:00:00Z')); const a = mapPrint(w); w.bodies[0].x += 5; return mapPrint(w) !== a })())
 }
 
 console.log(`\nGRAVITAR sim: ${pass} passed, ${fail} failed`)
