@@ -312,7 +312,7 @@ export default function RekindlePage() {
         <div className="w-full flex items-center justify-between mb-6" style={{ maxWidth: cabinetMaxW(CELL * 5, CELL * 5) }}>
           <span aria-hidden className="w-10" />
           <div className="text-center">
-            <div className="gx-title text-[#37e6ff] text-sm tracking-[0.3em] uppercase" style={{ textShadow: '0 0 8px #37e6ff80' }}>Rekindle</div>
+            {/* M468: the title is the cabinet MARQUEE now (ArcadeCabinet) */}
             <div className="gx-label text-[9px] text-[#7fd8e6]/40 mt-0.5">the aeterna network</div>
           </div>
           <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">

@@ -167,6 +167,8 @@ export default function ArcadeControls({
   )
 
   const hasKeys = !!keyLegend?.length
+  // M468: a 4+ key legend wraps to two rows on a portrait cabinet; tighten the plate so it stays inside 1280x800
+  const dense = (keyLegend?.length ?? 0) > 3
 
   return (
     <div className={`w-full ${className}`} style={{ maxWidth }}>
@@ -179,7 +181,7 @@ export default function ArcadeControls({
           the same cabinet furniture, minus the thumb hardware nobody uses with a mouse. */}
       {hasKeys && (
         <div
-          className="ac-keys mt-1.5 rounded-xl border border-[#d4a843]/30 px-4 py-2.5 items-center justify-center gap-5 flex-wrap"
+          className={`ac-keys mt-1.5 rounded-xl border border-[#d4a843]/30 px-4 items-center justify-center flex-wrap ${dense ? 'py-1.5 gap-x-4 gap-y-1' : 'py-2.5 gap-5'}`}
           style={{
             display: 'none',
             background: 'linear-gradient(to bottom, #15151d 0%, #0c0c12 55%, #08080d 100%)',
@@ -189,7 +191,7 @@ export default function ArcadeControls({
           {keyLegend!.map((k) => (
             <span key={k.label} className="flex items-center gap-2 shrink-0">
               <kbd
-                className="font-mono text-[11px] font-bold leading-none px-2.5 py-1.5 rounded-[5px] select-none"
+                className={`font-mono text-[11px] font-bold leading-none px-2.5 ${dense ? 'py-1' : 'py-1.5'} rounded-[5px] select-none`}
                 style={{
                   color: '#eafcff',
                   background: `radial-gradient(circle at 50% 34%, rgba(${rgb},0.55), rgba(${rgb},0.2) 70%)`,

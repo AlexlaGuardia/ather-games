@@ -21,10 +21,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 // the games housed in the shared ArcadeCabinet (Mana'nana + Gravitar are not; Nolmir is not arcade)
 const CAB = ['rekindle', 'ward', 'updraft', 'seedfall', 'voranyx', 'driftling', 'squall', 'dewdrop', 'vault', 'atherdash', 'lucernyx']
 const games = CAB.map(id => GAMES.find(g => g.id === id)!).filter(g => g && (g.tier !== 'back-room' || KEY))
-// KNOWN overflow (plan item 5, not M462): Ward + Voranyx housings were already taller than 800 at 1280 before
-// M462 (baseline t-8/b808, t-18/b818). For these legs only, assert the overflow got no WORSE than that
-// baseline; this exemption expires when item 5 (fit the cabinet inside 1280x800) lands: delete it then.
-const KNOWN_OVER: Record<string, number> = { 'ward@1280': 8, 'voranyx@1280': 18 }
+// M468: plan item 5 landed (Ward + Voranyx fit 1280x800), so the KNOWN_OVER exemption is gone: every cabinet asserts fit.
 const DESKTOP_CSS = `document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = ':root{--ac-reserve:116px;--ac-wscale:2.2;--ac-vwcap:94vw} .ac-deck.ac-has-keys{display:none} .ac-keys{display:flex !important}'; document.head.appendChild(st) })`
 const hexRgb = (h: string) => { const n = parseInt(h.slice(1), 16); return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})` }
 const br = await puppeteer.launch({ protocolTimeout: 120000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio'] })
@@ -57,9 +54,7 @@ for (const [w, h] of [[1280, 800], [390, 844]] as const) {
     })
     const want = hexRgb(gameAccent(g.id)), tag = `${g.id}@${w}`
     ok(r.housing !== null, `${tag} housing found`)
-    if (r.housing && KNOWN_OVER[tag] !== undefined) ok(r.housing.t >= -KNOWN_OVER[tag] - 0.5 && r.housing.b <= h + KNOWN_OVER[tag] + 0.5 && r.housing.l >= 0 && r.housing.r <= w + 0.5,
-      `${tag} housing overflow no worse than pre-M462 ${KNOWN_OVER[tag]}px (t${r.housing.t.toFixed(0)} b${r.housing.b.toFixed(0)}) [known item 5]`)
-    else if (r.housing) ok(r.housing.t >= 0 && r.housing.b <= h + 0.5 && r.housing.l >= 0 && r.housing.r <= w + 0.5,
+    if (r.housing) ok(r.housing.t >= 0 && r.housing.b <= h + 0.5 && r.housing.l >= 0 && r.housing.r <= w + 0.5,
       `${tag} housing inside ${w}x${h} (t${r.housing.t.toFixed(0)} b${r.housing.b.toFixed(0)} l${r.housing.l.toFixed(0)} r${r.housing.r.toFixed(0)})`)
     ok(r.rgbVar !== '' && `rgb(${r.rgbVar})` === want, `${tag} cabinet accent --ac-rgb=${r.rgbVar || '(none)'} want ${want}`)
     ok(r.marquee && r.title.toLowerCase() === g.title.toLowerCase(), `${tag} marquee shows "${r.title}" want "${g.title}"`)

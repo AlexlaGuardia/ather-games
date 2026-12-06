@@ -367,7 +367,8 @@ export default function VoranyxPage() {
 
   return (
     <ArcadeCabinet gameId="voranyx" wall={1} maxWidth={cabinetMaxW(360, 480)}>
-      <div className="w-full flex items-center justify-between mb-3" style={{ maxWidth: cabinetMaxW(360, 480) }}>
+      {/* M468: tighter chrome gaps so the housing fits a 1280x800 window; the screen keeps its M462 size */}
+      <div className="w-full flex items-center justify-between mb-1.5" style={{ maxWidth: cabinetMaxW(360, 480) }}>
         {/* M427 s4: AFK toggle (phone + desktop; F on a keyboard) — a header button, so the deck keeps one button */}
         <button aria-label="AFK" onClick={toggleAfk} className={`text-[10px] tracking-[0.2em] uppercase font-mono w-10 text-left ${afk ? 'text-[#37e6ff]' : 'text-[#37e6ff]/50 hover:text-[#37e6ff]'}`}>afk</button>
         <div className="text-center">
@@ -377,7 +378,7 @@ export default function VoranyxPage() {
         <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'son' : 'snd'}</button>
       </div>
 
-      <div className="w-full mb-2 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(360, 480) }}>
+      <div className="w-full mb-1 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(360, 480) }}>
         <span className="gx-label text-[9px] text-[#7fd8e6]/40">length</span>
         <span className="gx-value text-[#e8feff] text-lg leading-none" style={{ textShadow: '0 0 8px #37e6ff70' }}>{len}</span>
         <span className="gx-label text-[9px] text-[#7fd8e6]/40 ml-1">peak {peak}</span>

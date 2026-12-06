@@ -294,11 +294,10 @@ export default function AtherdashPage() {
 
   return (
     <ArcadeCabinet gameId="atherdash" accent="#37e6ff" wall={1} maxWidth={cabinetMaxW(VW, VH)}>
-      {/* marquee — title plate across the top of the cabinet */}
+      {/* header strip under the cabinet marquee (M468: the title lives on the marquee now) */}
         <div className="w-full flex items-center justify-between mb-3 pb-2.5 border-b border-[#d4a843]/15">
           <span aria-hidden className="w-10" />
           <div className="text-center">
-            <div className="gx-title text-[#37e6ff] text-sm tracking-[0.35em] uppercase" style={{ textShadow: '0 0 10px #37e6ffaa' }}>Atherdash</div>
             <div className="gx-label text-[9px] text-[#d4a843]/45 mt-0.5">match the gate · hop the gap</div>
           </div>
           <button onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">

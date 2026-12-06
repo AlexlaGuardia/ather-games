@@ -224,7 +224,8 @@ export default function WardPage() {
   return (
     <ArcadeCabinet gameId="ward" wall={1} maxWidth={cabinetMaxW(VW, VH)}>
       {/* header */}
-      <div className="w-full flex items-center justify-between mb-4" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
+      {/* M468: tighter chrome gaps (header/score/ammo/footer) so the housing fits a 1280x800 window; the field keeps its M462 size */}
+      <div className="w-full flex items-center justify-between mb-1.5" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
         <span aria-hidden className="w-10" />
         <div className="text-center">
           {/* M462: the title is the cabinet MARQUEE now (ArcadeCabinet) */}
@@ -236,7 +237,7 @@ export default function WardPage() {
       </div>
 
       {/* score / wave / hiscore row */}
-      <div className="w-full flex items-end justify-between mb-2 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
+      <div className="w-full flex items-end justify-between mb-1 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
         <div className="text-left">
           <div className="gx-label text-[9px] text-[#7fd8e6]/40">score</div>
           <div className="gx-value text-[#e8feff] text-lg leading-none" style={{ textShadow: '0 0 8px #37e6ff70' }}>{hud.score.toLocaleString()}</div>
@@ -252,7 +253,7 @@ export default function WardPage() {
       </div>
 
       {/* ammo + spires */}
-      <div className="w-full mb-2 flex items-center gap-3" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
+      <div className="w-full mb-1.5 flex items-center gap-3" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
         <span className="gx-label text-[9px] text-[#7fd8e6]/40">ather</span>
         <div className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden">
           <div className="h-full rounded-full transition-all duration-150" style={{ width: `${hud.maxAmmo ? (hud.ammo / hud.maxAmmo) * 100 : 0}%`, background: lowAmmo ? '#ff5d9e' : '#37e6ff', boxShadow: `0 0 10px ${lowAmmo ? '#ff5d9e' : '#37e6ff'}` }} />
@@ -346,7 +347,7 @@ export default function WardPage() {
         )}
       </div>
 
-      <div className="w-full flex items-center justify-center mt-4" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
+      <div className="w-full flex items-center justify-center mt-1.5" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
         <p className="text-[10px] text-[#7fd8e6]/35 font-mono tracking-wider">tap the sky · bloom early, the ring takes a moment</p>
       </div>
 
