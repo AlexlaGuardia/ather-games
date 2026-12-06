@@ -72,9 +72,10 @@ export function cabinetMaxW(vw: number, vh: number, reserve: number = DECK_RESER
 export const DESKTOP_RESERVE = 160 // column cabinet: page pad + marquee + header + score row + keybind plate + padding
 export const DESKTOP_WSCALE = 3    // let a small-native game grow toward the monitor (height budget is the real cap)
 // M473: was 94vw. A wide (landscape) cabinet must also clear SiteNav's fixed MENU button at the top right (it starts
-// ~106 px in from the right edge): 254 px = 2 x 106 + the housing's 30 px of padding + border + a 12 px margin.
+// ~106 px in from the right edge): the housing (max-width = this cap, screen 30 px narrower inside it) is centred,
+// so its right edge sits at 50vw + cap/2; 224 px = 2 x 106 + a 12 px margin (housing right 1168, MENU 1174 at 1280).
 // Landscape only in practice: the portrait / square cabinets are height-bound long before this cap.
-export const DESKTOP_VWCAP = 'calc(100vw - 254px)'
+export const DESKTOP_VWCAP = 'calc(100vw - 224px)'
 
 // M473 SIDE PANEL (desktop, >= SIDE_MIN_W wide): a portrait or square cabinet (vw <= vh) is height-bound, so
 // every px of header / score / keybind plate stacked above and below the screen was taken out of the screen.
