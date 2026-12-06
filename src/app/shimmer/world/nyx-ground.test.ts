@@ -15,7 +15,7 @@ import { setNyxClear } from './nyx-clear'
 import { cleanEdits } from '../open/ather/wilds-edits'
 import { applyNyxLayer } from './nyx-builder'
 import { foundationOf, padGround, PAD_H, walkInStep } from './nyx-foundations'
-import { padSite, levelSites, outsideSite, ringed, ringOf, cellTouches, stationKeep, RING_MAX, BANK_SLOPE, WATER, type PadSite } from './nyx-ground'
+import { padSite, levelSites, nearBore, boreKeep, BORE_KEEP, outsideSite, ringed, ringOf, cellTouches, stationKeep, RING_MAX, BANK_SLOPE, WATER, type PadSite } from './nyx-ground'
 import { cutStationFor, toW, CUT_RECTS } from '../open/continent/station-cut'
 import { ROAD_DEFAULTS } from '../open/ather/road-level'
 
@@ -41,8 +41,9 @@ const cut = cutStationFor(L)
 ok(!!cut, 'the Station cut is laid')
 const doors = L.meta.places.flatMap(p => doorsCached(L, p.id))
 const sites: PadSite[] = []
-for (const d of doors) { const s = padSite(d, L.heightAt); if (s) sites.push(s) }
-ok(sites.length >= 35, `every pad door has a site (${sites.length})`)
+const skipped: string[] = []
+for (const d of doors) { const s = padSite(d, L.heightAt); if (s && !nearBore(L, s)) sites.push(s); else if (s) skipped.push(s.key) }
+ok(sites.length === 35 && skipped.join() === 'front:kindled-mug,front:smithy,front:gunshop:rune-hold', `35 pads level their ground; the three by the Passage's east mouth keep their s6 pads (${skipped.join()})`)
 const before = Float32Array.from(L.h)
 const terrace = () => { if (!cut) return 0; const F = cut.frame, [s0, s1, t0, t1] = CUT_RECTS[0]; let w = 0
   for (let s = s0; s <= s1; s += 1) for (let t = t0; t <= t1; t += 1) { const [x, z] = toW(F, s, t); w = Math.max(w, Math.abs(L.heightAt(x, z) - F.level)) } return w }
@@ -50,7 +51,7 @@ const terraceBefore = terrace()
 const { nx, nz, cell, sizeX, sizeZ } = L.meta, hx = sizeX / 2, hz = sizeZ / 2
 const vk = (x: number, z: number) => Math.round((z + hz) / cell) * nx + Math.round((x + hx) / cell)
 if (MUT === 1) for (const s of sites) s.v1 -= 2                         // the leveled site loses its apron
-const reps = levelSites(L, sites, MUT === 4 ? undefined : stationKeep(cut, L))
+const reps = levelSites(L, sites, boreKeep(L, MUT === 4 ? undefined : stationKeep(cut, L)))
 if (MUT === 2) for (const s of sites.slice(0, 5)) L.h[vk(s.x, s.z)] += 0.3   // a bump under a pad
 if (MUT === 3) for (const s of sites.slice(0, 8)) { const x = s.x + s.fx * (s.v1 + cell + 2), z = s.z + s.fz * (s.v1 + cell + 2); L.h[vk(x, z)] = before[vk(x, z)] + 9 }   // a wall raised in a bank
 
@@ -78,7 +79,7 @@ for (const S of sites) {
 // 3. the blend ring adds no step: every grid edge from a leveled vertex out to the ground round it is no steeper than the
 // ground's own step there plus the road tool's bank slope over the run (BANK_SLOPE x 5 m). A pad cut into a cliff deeper than
 // the widest ring can fade is named, not hidden: CLIFF_PADS
-const CLIFF_PADS = new Set((process.env.CLIFFS ?? 'front:kindled-mug').split(',').filter(Boolean))
+const CLIFF_PADS = new Set((process.env.CLIFFS ?? '').split(',').filter(Boolean))
 {
   let lake = 0
   const core = new Uint8Array(nx * nz), owner = new Map<number, string>()
@@ -105,6 +106,13 @@ const CLIFF_PADS = new Set((process.env.CLIFFS ?? 'front:kindled-mug').split(','
   for (const key of CLIFF_PADS) console.log(`  cliff pad ${key}: its ring's worst added step ${(worstBy.get(key) ?? 0).toFixed(2)} m (a cut face)`)
   ok(lake === 0, `no lake filled outside a core (${lake})`)
 }
+
+// 3b. nothing moves near a bore's mouth (the Passage's floor is fitted to the ground there, passage-fit.ts)
+{ let moved = 0
+  for (const t of L.meta.network?.tunnels ?? []) for (const [mx, mz] of [t.pts[0], t.pts[t.pts.length - 1]]) {
+    const i0 = Math.round((mx + hx) / cell), j0 = Math.round((mz + hz) / cell), r = Math.ceil(30 / cell)
+    for (let j = j0 - r; j <= j0 + r; j++) for (let i = i0 - r; i <= i0 + r; i++) if (Math.hypot(i * cell - hx - mx, j * cell - hz - mz) < 30 && L.h[j * nx + i] !== before[j * nx + i]) moved++ }
+  ok(moved === 0, `no ground within 30 m of a bore mouth moved (${moved}; BORE_KEEP ${BORE_KEEP})`) }
 
 // 4. the Station's terrace (station-cut.ts: the hall + a metre round it at the cut's level): no pad unlevels it (the cut only
 // lowers, so it holds a few hollows under its line: a pad's core may fill one, never cut it or raise it past its line)

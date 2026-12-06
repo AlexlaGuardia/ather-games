@@ -20,7 +20,7 @@
 // fill (ringOf: at least the road's 6 m bank, at most RING_MAX). The road's own bank (bankBand over 6 m) fits its fine draft
 // tiles; on the continent's 5 m grid it is one vertex, a step. The ring keeps his ground's shape (a hill stays a hill, lowered
 // near the pad), never fills a lake, and a pad cut into a cliff deeper than the widest ring can fade keeps a cut face there
-// (the Kindled Mug: nyx-ground.test.ts names it). A hill more than CLIFF m over the level inside the pad trims the site back.
+// (none since the Mug is skipped, see BORE_KEEP; nyx-ground.test.ts would name one). A hill more than CLIFF m over the level inside the pad trims the site back.
 // ★ PURE (no three, no react).
 import { foundationOf, primeFoundation, RIM, APRON, type Foundation } from './nyx-foundations'
 import type { Building } from '../open/towns/plan'
@@ -177,15 +177,31 @@ export function levelSites(R: Grid, sites: PadSite[], keep: Keep = () => null): 
   return reps
 }
 
+/** the ground within BORE_KEEP m of a bore's mouth (the Passage, region.ts tunnels) is never leveled: the bore's floor is fitted
+ *  to the ground there (passage-fit.ts) and its portal stands in the hill. A pad whose core would reach into it is not leveled
+ *  at all (the Kindled Mug, 24 m off the Passage's east mouth at the foot of its cliff, the Smithy and Rune Hold's gun shop keep their s6 pads: M486 s2); a ring
+ *  stops at it. */
+export const BORE_KEEP = 30
+type Bores = { meta: { network?: { tunnels?: { pts: [number, number][] }[] } } }
+const mouths = (R: Bores) => (R.meta.network?.tunnels ?? []).filter(t => t.pts.length > 1).flatMap(t => [t.pts[0], t.pts[t.pts.length - 1]])
+export function nearBore(R: Bores & { meta: { cell: number } }, S: PadSite): boolean {
+  return mouths(R).some(([x, z]) => outsideSite(S, x, z) < BORE_KEEP + R.meta.cell * Math.SQRT2 + 1)
+}
+/** the Keep for the bore mouths (NaN: never touched, no level to take), joined to another Keep */
+export function boreKeep(R: Bores, also: Keep = () => null): Keep {
+  const ms = mouths(R)
+  return (x, z) => (ms.some(([mx, mz]) => Math.hypot(x - mx, z - mz) < BORE_KEEP) ? NaN : also(x, z))
+}
+
 const done = new WeakSet<object>()
 /** level every lit pad on a region, once (the caller passes the lit doors: doors.ts doorsCached over every place), then lay each
- *  pad on its leveled site (primeFoundation: what foundationCached returns from now on) */
-export function levelPadsOnce(R: Grid & { heightAt: (x: number, z: number) => number }, doors: Iterable<Parameters<typeof foundationOf>[0]>, keep?: Keep): LevelReport[] {
+ *  pad on its leveled site (primeFoundation: what foundationCached returns from now on). A pad near a bore mouth is skipped. */
+export function levelPadsOnce(R: Grid & Bores & { heightAt: (x: number, z: number) => number }, doors: Iterable<Parameters<typeof foundationOf>[0]>, keep?: Keep): LevelReport[] {
   if (done.has(R)) return []
   done.add(R)
   const sites: PadSite[] = [], of: Parameters<typeof foundationOf>[0][] = []
-  for (const d of doors) { const s = padSite(d, R.heightAt); if (s) { sites.push(s); of.push(d) } }
-  const reps = levelSites(R, sites, keep)
+  for (const d of doors) { const s = padSite(d, R.heightAt); if (s && !nearBore(R, s)) { sites.push(s); of.push(d) } }
+  const reps = levelSites(R, sites, boreKeep(R, keep))
   sites.forEach((S, n) => primeFoundation(of[n].b, foundationOf(of[n], R.heightAt, S)))
   return reps
 }

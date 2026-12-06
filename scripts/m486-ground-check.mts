@@ -16,7 +16,7 @@ import { applyNyxLayer } from '../src/app/shimmer/world/nyx-builder'
 import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
 import { cutStationFor } from '../src/app/shimmer/open/continent/station-cut'
 import { setNyxClear } from '../src/app/shimmer/world/nyx-clear'
-import { padSite, levelSites, stationKeep, type PadSite } from '../src/app/shimmer/world/nyx-ground'
+import { padSite, levelSites, stationKeep, nearBore, boreKeep, type PadSite } from '../src/app/shimmer/world/nyx-ground'
 import { foundationOf } from '../src/app/shimmer/world/nyx-foundations'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -33,12 +33,12 @@ fitBoreMouths(R); const cut = cutStationFor(R)
 setNyxClear(true)
 const doors = meta.places.flatMap(p => doorsCached(R, p.id))
 const sites: PadSite[] = []; const byKey = new Map(doors.map(d => [d.key, d]))
-for (const d of doors) { const s = padSite(d, R.heightAt); if (s) sites.push(s) }
+for (const d of doors) { const s = padSite(d, R.heightAt); if (s && !nearBore(R, s)) sites.push(s) }
 const pre = new Map(sites.map(S => [S.key, foundationOf(byKey.get(S.key)!, R.heightAt)!]))   // where the pads stood (for the shots)
-levelSites(R, sites, stationKeep(cut, R))
+levelSites(R, sites, boreKeep(R, stationKeep(cut, R)))
 setNyxClear(null)
-ok(sites.length === 38, `38 pads level their ground (${sites.length})`)
-const SHOTS = ['front:kindled-mug', 'smith:barrier', 'front:gunshop:unnamed-village-6', 'smith:wind']
+ok(sites.length === 35, `35 pads level their ground (the 3 by the Passage's east mouth keep theirs: ${sites.length})`)
+const SHOTS = ['front:kindled-mug', 'smith:barrier', 'front:gunshop:unnamed-village-6', 'smith:wind']   // the Mug: unleveled since the bore keep (a control)
 const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz)
 
 const errs: string[] = []
@@ -55,7 +55,7 @@ try {
   for (let k = 0; k < 5 && /Press any key to drive/.test(await p.evaluate(() => document.body.innerText)); k++) { await p.keyboard.press('ShiftLeft'); await sleep(1200) }
   if (!shotsOnly) {
     const rep = await p.evaluate('window.__nyxGround ?? null') as { key: string }[] | null
-    ok(!!rep && rep.length === 38, `the page leveled 38 pads (window.__nyxGround: ${rep?.length ?? 'none'})`)
+    ok(!!rep && rep.length === 35, `the page leveled 35 pads (window.__nyxGround: ${rep?.length ?? 'none'})`)
     // the page's terrain under every pad, sampled every 0.5 m, in one evaluate per pad
     let worst = 0
     for (const S of sites) {
