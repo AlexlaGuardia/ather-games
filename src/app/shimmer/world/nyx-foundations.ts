@@ -33,9 +33,10 @@ export function foundationKind(key: string, isLot = false): FoundationKind {
   return 'desk'
 }
 
-// ── the switch: ?nyxpads=1 (sticky for the tab, like ?nyxclear). OFF by default again: the 12-06 prod walk-in stopped ~2-3 m short
-// of several desks (m448s5-pads-check 1206-151827); flip PADS_DEFAULT once that check walks them all ──
-export const PADS_DEFAULT = false
+// ── the switch: ?nyxpads=0 turns them off (sticky for the tab, like ?nyxclear). s6: ON by default. The 12-06 'stopped ~2-3 m
+// short' (m448s5-pads-check 1206-151827) was the check's 9 s wall-clock cap at the EliteDesk's 1-3 fps (a trace walked on
+// through the step); the two long ramps (Water School, the Co.) are SUNK pads now; the check walks all 37 with the flag ──
+export const PADS_DEFAULT = true
 const SESSION_KEY = 'ather:nyxpads'
 let forced: boolean | null = null, fromUrl: boolean | null = null
 /** tests (and only tests) force the switch; null = read the URL again */
