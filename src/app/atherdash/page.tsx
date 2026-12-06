@@ -38,7 +38,7 @@ import AttractSky from './AttractSky'
 import ArcadeControls from '../_components/ArcadeControls'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
-import { screenMaxW, deckMaxW, cabinetMaxW } from '@/lib/arcade/fit'
+import { screenMaxW, deckMaxW, cabinetMaxW, canvasDpr } from '@/lib/arcade/fit'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 
@@ -455,7 +455,7 @@ export default function AtherdashPage() {
 
 // ── rendering ───────────────────────────────────────────────────────────────────
 function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boolean) {
-  const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
+  const dpr = canvasDpr(canvas.clientWidth, VW, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1) // M476: crisp when the desktop cabinet scales the screen up
   if (canvas.width !== VW * dpr || canvas.height !== VH * dpr) {
     canvas.width = VW * dpr
     canvas.height = VH * dpr

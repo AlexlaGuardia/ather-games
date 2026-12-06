@@ -60,6 +60,7 @@ interface Game {
   endRe: RegExp
   realtime: boolean
   clock?: string // JS returning a number that advances while the run is live
+  state?: string // JS returning a string fingerprint of the run's state (enemies, score...): must hold under the pause too
   mouse?: (p: any, ctx: Ctx) => Promise<[R, string]>
   keys?: (p: any, ctx: Ctx) => Promise<[R, string]>
   start?: (p: any) => Promise<void> // into a live run from a fresh load (default: Enter until START is gone)
@@ -113,6 +114,9 @@ const GAMES: Game[] = [
   },
   {
     id: 'ward', endRe: /The line breaks/i, realtime: true, endCap: 150,
+    // M476: Ward's canvas shimmers under the pause card, so the canvas hash can't judge it; the run state rides on the canvas
+    clock: `+(document.querySelector('canvas')?.dataset.t ?? NaN)`,
+    state: `(() => { const d = document.querySelector('canvas')?.dataset; return d && d.t ? 'wave ' + d.wave + ' score ' + d.score + ' void ' + d.void : '' })()`,
     mouse: async (p) => {
       const a0 = await num(p, barNear('ather', 'next')); const r = await rect(p, 'canvas')
       for (const fx of [0.3, 0.5, 0.7]) { await p.mouse.click(r.x + r.w * fx, r.y + r.h * 0.35); await sleep(150) }
@@ -260,10 +264,13 @@ async function vxTurns(p: any, steer: (dir: number) => Promise<void>, keys = fal
 
 // a live run's state holds still: the clock stops, else the canvas stops
 async function holds(p: any, g: Game): Promise<[boolean, string]> {
-  const c0 = g.clock ? await num(p, g.clock) : NaN; const h0 = await canvasHash(p)
+  const c0 = g.clock ? await num(p, g.clock) : NaN; const h0 = await canvasHash(p); const s0: string = g.state ? await p.evaluate(g.state) : ''
   await sleep(1100)
-  const c1 = g.clock ? await num(p, g.clock) : NaN; const h1 = await canvasHash(p)
-  if (!Number.isNaN(c0) && !Number.isNaN(c1)) return [c0 === c1, `clock ${c0} -> ${c1}`]
+  const c1 = g.clock ? await num(p, g.clock) : NaN; const h1 = await canvasHash(p); const s1: string = g.state ? await p.evaluate(g.state) : ''
+  if (g.state && !s0) return [false, 'no state hook on the page']
+  const sd = g.state ? `, state ${s0 === s1 ? `held (${s0})` : `MOVED (${s0} -> ${s1})`}` : ''
+  if (!Number.isNaN(c0) && !Number.isNaN(c1)) return [c0 === c1 && s0 === s1, `clock ${c0} -> ${c1}${sd}`]
+  if (g.state) return [false, `no clock hook (clock ${c0})${sd}`]
   if (h0 === null && !g.realtime) return [true, 'no canvas (turn-based)']
   return [h0 !== null && h0 === h1, `canvas ${h0 === h1 ? 'still' : 'moving'}`]
 }

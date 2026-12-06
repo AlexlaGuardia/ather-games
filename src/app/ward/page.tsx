@@ -70,6 +70,7 @@ export default function WardPage() {
   const seedRef = useRef(1)
   const pointerRef = useRef({ x: VW / 2, y: VH / 2, active: false })
   const hudT = useRef(0)
+  const runTRef = useRef(0) // M476: sim seconds of the live run (canvas data-t; the prod pause check reads it)
 
   const [started, setStarted] = useState(false)
   const [over, setOver] = useState(false)
@@ -106,6 +107,7 @@ export default function WardPage() {
     worldRef.current = w
     overRef.current = false
     pausedRef.current = false
+    runTRef.current = 0
     setPaused(false)
     setOver(false)
     setShared(false)
@@ -134,6 +136,7 @@ export default function WardPage() {
 
       if (startedRef.current && !overRef.current && !pausedRef.current) {
         const ev = tick(w, dt)
+        runTRef.current += dt
         if (ev.intercepts) sfx.play('intercept')
         if (ev.cleanKills) sfx.play('clean')
         if (ev.bestMulti >= 2) sfx.play('multi')
@@ -157,6 +160,14 @@ export default function WardPage() {
         }
       }
 
+      // M476: the run's state on the canvas for the prod pause check: sim clock, wave, score, and a
+      // fingerprint of the void (blight positions) + spires. Ambient shimmer may move under the pause card; these may not.
+      let vsum = 0
+      for (const b of w.blight) vsum += b.x + b.y
+      canvas.dataset.t = runTRef.current.toFixed(2)
+      canvas.dataset.wave = String(w.wave)
+      canvas.dataset.score = String(w.score)
+      canvas.dataset.void = `${w.blight.length}:${vsum.toFixed(2)}:${aliveSpires(w)}`
       render(canvas, w, ts, pointerRef.current, startedRef.current && !overRef.current && !pausedRef.current)
     }
     raf = requestAnimationFrame(draw)
