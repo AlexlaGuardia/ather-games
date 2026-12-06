@@ -396,7 +396,7 @@ export default function WardPage() {
                 </span>
               )}
             </div>
-            <StartButton accent={ATHER} onStart={start} hint="or press Enter" />
+            <StartButton accent={ATHER} onStart={start} />
           </div>
         )}
 

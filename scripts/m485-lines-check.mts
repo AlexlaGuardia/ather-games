@@ -51,10 +51,14 @@ const WANT: Record<string, Want> = {
     desk: ['arrows / WASD'], phoneNot: ['arrows / WASD'], phone: ['◄ ► turn · ▲ thrust'],
   },
   rekindle: {},
-  // Vault opens on its title card: the check picks endless + START to reach the ready card the doc's lines sit on
-  vault: { desk: ['vault the void\'s tears. land on the grey to unmake it and earn one more leap. you cannot hold the light still. carry it.', 'or press Space'], phone: ['vault the void\'s tears. land on the grey to unmake it and earn one more leap. you cannot hold the light still. carry it.', 'tap to vault', 'tap for a short hop · hold to float higher'], bothNot: ['tap = short hop'] },
+  // Vault opens on its title card (default hint: DESK `or press Enter`, PHONE none)
+  // (its endless / daily ready card, where the rules line + `or press Space` / `tap to vault` sit, only shows between runs: SOURCE leg)
+  vault: { desk: ['or press Enter'], phone: ['tap for a short hop · hold to float higher'], phoneNot: ['or press Enter'], bothNot: ['tap = short hop'] },
 }
 const MUTE_ONLY = ['seedfall', 'lucernyx']
+// visible lines with an em dash that the signed doc does NOT cover (owed to @lark, never rewritten here): the panel's
+// empty-board line and Gravitar's catalog tagline (the side panel shows it; §11 lists ten taglines, not Gravitar's)
+const NOT_IN_DOC = /no runs yet today — set the pace|round the gravity wells, gather the cores · turn \+ thrust, mind the rocks — a physics-orbit run/gi
 for (const w of Object.values(WANT)) for (const s of [...(w.desk ?? []), ...(w.phone ?? []), ...(w.both ?? [])]) if (!COMPOSED.has(s) && !inDoc(s)) { ok(false, `check typo: "${s}" is not quoted in the doc`) }
 
 const ids = [...Object.keys(WANT), ...MUTE_ONLY].filter(id => !only.length || only.includes(id))
@@ -70,16 +74,6 @@ async function open(id: string, dev: 'desk' | 'phone'): Promise<Page> {
   if (g.tier === 'back-room') await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 })
   await p.goto(`${url}/${id}`, { waitUntil: 'networkidle2', timeout: 90000 })
   await sleep(1500)
-  if (id === 'vault') {
-    const clicked = await p.evaluate(() => {
-      const b = [...document.querySelectorAll('[data-vault-title] button')].find(x => (x.textContent ?? '').trim().toLowerCase() === 'endless') as HTMLElement | undefined
-      b?.click(); return !!b
-    })
-    await sleep(300)
-    await p.evaluate(() => { ([...document.querySelectorAll('[data-vault-title] button')].find(x => /START/.test(x.textContent ?? '')) as HTMLElement | undefined)?.click() })
-    await sleep(1200)
-    if (!clicked) console.log('NOTE vault: no endless chip on the title card')
-  }
   return p
 }
 
@@ -101,7 +95,7 @@ for (const id of ids) {
     if (w) {
       for (const s of [...(w.both ?? []), ...(w[dev] ?? [])]) ok(T.includes(norm(s)), `${tag}: shows "${s}"`)
       for (const s of [...(w.bothNot ?? []), ...((dev === 'desk' ? w.deskNot : w.phoneNot) ?? [])]) ok(!T.includes(norm(s)), `${tag}: no "${s}"`)
-      const dashes = r.text.replace(/no runs yet today — set the pace/gi, '').split('\n').filter(l => l.includes('—'))
+      const dashes = r.text.replace(NOT_IN_DOC, '').split('\n').filter(l => l.includes('—'))
       ok(dashes.length === 0, `${tag}: no em dash in visible text${dashes.length ? ' (' + dashes.slice(0, 3).join(' | ') + ')' : ''}`)
       if (id === 'squall') ok(r.hasScoreLabel && !r.hasSurviveLabel, `${tag}: HUD label "score" (not "survive")`)
     }
@@ -130,9 +124,9 @@ for (const [id, t] of Object.entries(TAG)) {
 }
 {
   const ctx = await br.createBrowserContext(); const p = await ctx.newPage(); await p.setViewport({ width: 1280, height: 800 })
-  await p.goto(`${url}/arcade`, { waitUntil: 'networkidle2', timeout: 90000 }); await sleep(1000)
+  await p.goto(`${url}/arcade/all`, { waitUntil: 'networkidle2', timeout: 90000 }); await sleep(1000)
   const T = norm(await p.evaluate(() => document.body.innerText))
-  for (const [id, t] of Object.entries(TAG)) { const g = GAMES.find(x => x.id === id)!; if (g.tier === 'back-room') continue; ok(T.includes(norm(t)), `/arcade card ${id}: shows MAIN tagline`) }
+  for (const [id, t] of Object.entries(TAG)) { const g = GAMES.find(x => x.id === id)!; if (g.tier === 'back-room') continue; ok(T.includes(norm(t)), `/arcade/all card ${id}: shows MAIN tagline`) }
   await ctx.close()
 }
 for (const id of META_S1) {
@@ -149,6 +143,7 @@ ok(src('src/app/rekindle/components/WorldMap.tsx').includes("'· · ·'"), `sour
 const vp = src('src/app/vault/page.tsx'), vl = src('src/app/vault/lib/vault.ts')
 ok(vp.includes('`${AREAS[a].name} cleared`'), `source vault: "<area> cleared" title`)
 ok(vp.includes('the light does not stop. it passes on, still crossing, past where the Mug can follow.'), `source vault: finished line`)
+ok(vp.includes('hint={<DeskPhone desk="or press Space" phone="tap to vault" />}'), `source vault: ready hint DESK "or press Space" / PHONE "tap to vault"`)
 ok(vp.includes('vault the void&apos;s tears. land on the grey to unmake it and earn one more leap. you cannot hold the light still. carry it.'), `source vault: ready rules line`)
 for (const b of ['the light, new. leap the first tears', 'the grey rises. unmake it, chain it', 'grey that has taken root. that, you leap', 'faster, more broken. the Dying presses']) ok(vl.includes(`'${b}'`) && inDoc(b), `source vault blurb: "${b}"`)
 ok(src('src/app/vault/Trail.tsx').includes("', play'"), `source vault Trail aria: "level N, play"`)
