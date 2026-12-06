@@ -47,16 +47,21 @@ async function fresh(ctx: any, mobile: boolean) {
 
 // steer the spark at the nearest world and burn (to reach a crash quickly); returns when over or after capMs
 async function diveUntil(p: any, until: (s: any) => boolean, capMs: number) {
-  const t0 = Date.now(); let s = await state(p)
+  const t0 = Date.now(); let s = await state(p), prev: any = null
   while (Date.now() - t0 < capMs && !until(s)) {
     const [x, y, a] = (s.ship ?? '0,0,0').split(',').map(Number)
     const [nx, ny] = (s.near ?? '0,0').split(',').map(Number)
-    const want = Math.atan2(ny - y, nx - x)
+    // M465 s3: steer the velocity (not the nose) onto the world, so a sideways orbit cannot carry the spark past it
+    //   (sim of this driver over 60 seeded maps: nose-aim missed the first hit in 25 s on 11, velocity-aim on 1)
+    let vx = 0, vy = 0
+    if (prev) { const [px, py] = (prev.ship ?? '0,0,0').split(',').map(Number); const dtS = Number(s.t) - Number(prev.t); if (dtS > 0.02) { vx = (x - px) / dtS; vy = (y - py) / dtS } }
+    const dx = nx - x, dy = ny - y, dd = Math.hypot(dx, dy) || 1
+    const want = Math.atan2(dy / dd * 150 - vy, dx / dd * 150 - vx)
     const da = Math.atan2(Math.sin(want - a), Math.cos(want - a))
     const key = da > 0 ? 'ArrowRight' : 'ArrowLeft'
     if (Math.abs(da) > 0.15) { await p.keyboard.down(key); await sleep(Math.min(120, Math.abs(da) / 3.3 * 1000)); await p.keyboard.up(key) }
     await p.keyboard.down('ArrowUp'); await sleep(140); await p.keyboard.up('ArrowUp')
-    s = await state(p)
+    prev = s; s = await state(p)
   }
   return s
 }
