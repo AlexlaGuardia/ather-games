@@ -2,8 +2,43 @@
 // and hands it here, so the gate and the card list are testable with plain objects.
 import type { Roster } from '@/lib/keeper-roster'
 
-/** Empty chord slots drawn on EACH side of your keeper. Placeholders until s2 wires invites. */
-export const CHORD_SLOTS_PER_SIDE = 2
+/** M411 fix (Alex 12-06: "a chord can only hold four"): FOUR places on the stage, yours included. */
+export const CHORD_CAP = 4
+/** Where each place stands (stage x, metres), the Departures pad's spacing: you inside-left, mates out from there. */
+export const STAGE_SLOT_X = [-0.575, -1.725, 0.575, 1.725] as const
+/** Screen order, left to right (the slot indices). */
+export const STAGE_ORDER = [1, 0, 2, 3] as const
+
+/** A keeper standing on the stage. `look` / `trio` stay opaque here (the stage draws them; this file only places them). */
+export interface StageMember<L = unknown, T = unknown> { id: string; name: string; look: L | null; trio: readonly T[]; you: boolean }
+export interface StageSeat<L = unknown, T = unknown> { slot: number; x: number; member: StageMember<L, T> | null }
+
+/**
+ * The stage's four places: you in slot 0, then each mate in the order they joined, the rest OPEN. A mate with your id (your
+ * own other tab) is not a second you; past the cap nobody else stands (a chord holds four). Always exactly CHORD_CAP seats.
+ */
+export function stageSeats<L, T>(you: StageMember<L, T>, mates: readonly StageMember<L, T>[]): StageSeat<L, T>[] {
+  const seen = new Set([you.id])
+  const rest: StageMember<L, T>[] = []
+  for (const m of mates) { if (seen.has(m.id)) continue; seen.add(m.id); rest.push({ ...m, you: false }) }
+  const all = [{ ...you, you: true }, ...rest].slice(0, CHORD_CAP)
+  return STAGE_SLOT_X.map((x, slot) => ({ slot, x, member: all[slot] ?? null }))
+}
+
+/** The spotlit place: the member picked, else you (slot 0). An open place is never spotlit. */
+export function spotSlot(seats: readonly StageSeat[], selected: string | null): number {
+  return seats.find(s => s.member && s.member.id === selected)?.slot ?? 0
+}
+
+/** Where spirit i of n stands, relative to her keeper (x across, z behind): a row of up to three at her back. */
+export const TRIO_SPREAD = 0.38, TRIO_BACK = -1.15
+export function trioPlace(i: number, n: number): { x: number; z: number } {
+  const c = Math.min(Math.max(n, 1), 3)
+  return { x: (i - (c - 1) / 2) * TRIO_SPREAD, z: TRIO_BACK - (c === 3 && i === 1 ? 0.15 : 0) }
+}
+/** A spirit is drawn no taller than this behind her keeper (a big form stays behind, not over, the keeper's head). */
+export const TRIO_MAX_H = 0.62
+export const trioScale = (h: number) => (h > TRIO_MAX_H ? TRIO_MAX_H / h : 1)
 
 /** Who sees the lobby handle: a signed-in save owner AND the site owner (the owner flag, until Alex rules it public). */
 export function showLobby(saveOwner: string | null, isOwner: boolean): boolean {

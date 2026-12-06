@@ -1,5 +1,5 @@
 // M411 s1 landing lobby model. Run: npx tsx src/app/_components/landing-lobby-model.test.ts
-import { showLobby, lobbyKeepers, CHORD_SLOTS_PER_SIDE } from './landing-lobby-model'
+import { showLobby, lobbyKeepers, stageSeats, spotSlot, trioPlace, trioScale, CHORD_CAP, STAGE_SLOT_X, STAGE_ORDER, TRIO_MAX_H, type StageMember } from './landing-lobby-model'
 import type { Roster } from '@/lib/keeper-roster'
 
 let pass = 0
@@ -24,7 +24,36 @@ ok(cards.find(c => c.id === 'k1')!.label === 'Bram', 'given name wins')
 ok(cards.find(c => c.id === 'k2')!.label === 'Tidal', 'rune name when unnamed')
 ok(cards.find(c => c.id === 'k3')!.label === 'not yet born' && cards.find(c => c.id === 'k3')!.rune === null, 'unborn fallback')
 ok(cards.slice(1).map(c => c.id).join() === 'k1,k3', 'the rest keep roster order')
-ok(CHORD_SLOTS_PER_SIDE >= 1, 'at least one chord slot each side')
+
+// M411 fix: the stage. A chord holds FOUR, yours included (Alex 12-06), so 1..4 present = that many standing, the rest open.
+ok(CHORD_CAP === 4 && STAGE_SLOT_X.length === 4, 'four places, no more')
+ok([...STAGE_ORDER].sort().join() === '0,1,2,3', 'screen order covers every place once')
+ok(STAGE_ORDER.map(i => STAGE_SLOT_X[i]).every((x, i, a) => i === 0 || x > a[i - 1]), 'screen order runs left to right')
+const mem = (id: string, trio: string[] = []): StageMember<string, string> => ({ id, name: id, look: 'lk', trio, you: false })
+const me = mem('me', ['a', 'b', 'c'])
+for (let n = 1; n <= 4; n++) {
+  const seats = stageSeats(me, Array.from({ length: n - 1 }, (_, i) => mem(`m${i}`)))
+  ok(seats.length === 4, `chord of ${n}: always four places`)
+  ok(seats.filter(s => s.member).length === n, `chord of ${n}: exactly ${n} standing`)
+  ok(seats[0].member?.id === 'me' && seats[0].member.you, `chord of ${n}: you stand in slot 0`)
+  ok(seats.filter(s => s.member?.you).length === 1, `chord of ${n}: one you`)
+}
+const five = stageSeats(me, ['a', 'b', 'c', 'd'].map(x => mem(x)))
+ok(five.filter(s => s.member).length === 4 && !five.some(s => s.member?.id === 'd'), 'a fifth is never stood (cap 4)')
+const dup = stageSeats(me, [mem('me'), mem('a'), mem('a')])
+ok(dup.filter(s => s.member).length === 2, 'your own other tab and a repeated mate are not extra keepers')
+ok(stageSeats(me, [{ ...mem('x'), you: true }])[1].member?.you === false, 'a mate never counts as you')
+ok(stageSeats(me, [])[0].member?.trio.length === 3, 'your trio rides with you')
+const s3 = stageSeats(me, [mem('a'), mem('b')])
+ok(spotSlot(s3, null) === 0, 'spotlight defaults to you')
+ok(spotSlot(s3, 'b') === 2, 'spotlight follows the pick')
+ok(spotSlot(s3, 'gone') === 0, 'a pick who left: back to you')
+const row = [0, 1, 2].map(i => trioPlace(i, 3))
+ok(row.every(p => p.z < 0), 'the trio stands BEHIND the keeper')
+ok(row[0].x < row[1].x && row[1].x < row[2].x && Math.abs(row[0].x + row[2].x) < 1e-9, 'three in a row, centred')
+ok(trioPlace(0, 1).x === 0, 'one spirit stands right behind')
+ok(Math.max(...row.map(p => Math.abs(p.x))) < (STAGE_SLOT_X[2] - STAGE_SLOT_X[0]) / 2 + 0.01, 'a trio stays inside its own place')
+ok(trioScale(0.5) === 1 && Math.abs(trioScale(2.1) * 2.1 - TRIO_MAX_H) < 1e-9, 'only a tall form is scaled down')
 
 if (fails.length) { console.error(`FAIL ${fails.length}:\n  ${fails.join('\n  ')}`); process.exit(1) }
 console.log(`landing-lobby-model: ${pass}/0`)

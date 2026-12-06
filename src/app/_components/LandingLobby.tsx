@@ -10,12 +10,49 @@
 // No new systems: the keeper list, swap and New keeper are lib/keeper-roster (the Keepers section's calls); a swap here
 // happens BEFORE the game page boots, so there is no live page to reload, and Ready / Create new are full navigations
 // (the game's readers load from storage at boot).
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { saveOwner, saveOwnerResolved, SAVE_OWNER_EVENT } from '@/lib/save-slot'
 import { ensureRoster, readRoster, addKeeper, swapKeeper, keeperBirthRune, keeperName, ROSTER_CAP, type Roster } from '@/lib/keeper-roster'
 import { RUNES } from '@/app/shimmer/play3d/birth/runes.data'
 import { carrySpine } from './spine-carry'
-import { CHORD_SLOTS_PER_SIDE, lobbyKeepers, showLobby, type LobbyKeeper } from './landing-lobby-model'
+import { lobbyKeepers, showLobby, stageSeats, type LobbyKeeper, type StageMember } from './landing-lobby-model'
+import { getLook, refreshLook } from '@/app/shimmer/open/shared/look-store'
+import { unpackLook, type Look } from '@/app/shimmer/open/shared/keeper-look'
+import { followIds } from '@/app/shimmer/open/ather/spirit-follow'
+import { getBook } from '@/app/shimmer/open/ather/spirit-panels'
+import { speciesOf } from '@/app/shimmer/open/ather/spirit-seeds'
+import { decodeTrio, trioEntry, TRIO_MAX, type TrioEntry } from '@/app/shimmer/open/ather/spirit-share'
+import type { Seat } from './LandingStage'
+
+// M411 fix: the stage (three.js) loads only when the lobby opens, so the landing page's bundle stays as it was
+const LandingStage = dynamic(() => import('./LandingStage'), { ssr: false })
+type Member = StageMember<Look, TrioEntry>
+
+/** Your following spirits (the grimoire's Follow, the same three the Ather draws round you), owner-tier looks (this lobby is owner-only). */
+function myTrio(): TrioEntry[] {
+  try {
+    const pots = getBook().pots
+    return followIds().map(id => { const p = pots[id]; return p?.bloomed ? trioEntry(speciesOf(p.seed), p, true) : null })
+      .filter((e): e is TrioEntry => !!e).slice(0, TRIO_MAX)
+  } catch { return [] }
+}
+/** THE HARNESS (checks + Alex's look shots): window.__landingLobby.chord([{ id, name, look: packed look, trio: [{ sp, el?, aw? }] }])
+ *  stands mates on the stage. s2 replaces it with the chord's real members (invites); until then the stage shows you + any staged. */
+const LOOKS = new Map<string, Look | null>()   // one Look per pack, so re-staging the same mate never rebuilds their body
+const lookOf = (pack: unknown): Look | null => {
+  if (typeof pack !== 'string') return null
+  if (!LOOKS.has(pack)) LOOKS.set(pack, unpackLook(pack))
+  return LOOKS.get(pack) ?? null
+}
+function parseMates(raw: unknown): Member[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((m): Member[] => {
+    const o = (m ?? {}) as { id?: unknown; name?: unknown; look?: unknown; trio?: unknown }
+    if (typeof o.id !== 'string' || typeof o.name !== 'string') return []
+    return [{ id: o.id, name: o.name, look: lookOf(o.look), trio: decodeTrio({ t: o.trio ?? [] }) ?? [], you: false }]
+  })
+}
 
 const GOLD = '#d4a843'
 const TOUCH_ONLY_HIDDEN = '[@media(pointer:coarse)_and_(not_(any-pointer:fine))]:hidden'
@@ -58,6 +95,19 @@ export default function LandingLobby({ playHref }: { playHref: string }) {
   const [open, setOpen] = useState(false)
   const [picking, setPicking] = useState(false)
   const [roster, setRoster] = useState<Roster | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [mates, setMates] = useState<Member[]>([])
+  const [youTrio, setYouTrio] = useState<TrioEntry[] | null>(null)   // harness override of your trio (a test account has none)
+  const [lookRev, setLookRev] = useState(0)
+  useEffect(() => {
+    if (!open) return
+    const w = window as unknown as { __landingLobby?: unknown }
+    w.__landingLobby = {
+      chord: (list: unknown) => setMates(parseMates(list)),
+      trio: (t: unknown) => setYouTrio(decodeTrio({ t }) ?? null),
+    }
+    return () => { delete w.__landingLobby }
+  }, [open])
 
   useEffect(() => { setRoster(owner ? ensureRoster(owner) : null) }, [owner])
   useEffect(() => {
@@ -67,12 +117,22 @@ export default function LandingLobby({ playHref }: { playHref: string }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [open, picking])
 
+  const seats = useMemo((): Seat[] => {
+    if (!open || !owner || !roster) return []
+    const me = lobbyKeepers(roster, id => keeperName(id, owner), runeOf(owner))[0]
+    return stageSeats<Look, TrioEntry>({ id: me.id, name: me.label, look: getLook(), trio: youTrio ?? myTrio(), you: true }, mates)
+  }, [open, owner, roster, mates, youTrio, lookRev])   // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!showLobby(owner, isOwner) || !owner || !roster) return null
   const cards = lobbyKeepers(roster, id => keeperName(id, owner), runeOf(owner))
-  const active = cards[0]
+  const onStagePick = (id: string) => {
+    // picking the keeper already in the light: yours opens your other keepers (swap / Create new), as the card did
+    if (id === roster.active && (selected === null || selected === id)) setPicking(p => !p)
+    setSelected(id)
+  }
   const enter = () => { window.location.href = carrySpine(playHref, window.location.search) }   // BETA M402: ?spine rides in
   const pick = (id: string) => {
-    if (id !== roster.active && swapKeeper(id, owner)) setRoster(readRoster(owner))
+    if (id !== roster.active && swapKeeper(id, owner)) { refreshLook(); setLookRev(r => r + 1); setRoster(readRoster(owner)); setSelected(id) }
     setPicking(false)
   }
   const createNew = () => {
@@ -100,14 +160,14 @@ export default function LandingLobby({ playHref }: { playHref: string }) {
           <button type="button" data-testid="lobby-close" aria-label="Close lobby" onClick={() => { setPicking(false); setOpen(false) }}
             className="absolute top-5 right-6 text-3xl leading-none text-text/50 transition hover:text-text">×</button>
 
-          <div className="relative flex items-end justify-center gap-6">
-            {Array.from({ length: CHORD_SLOTS_PER_SIDE }, (_, i) => <ChordSlot key={`l${i}`} />)}
-            <KeeperCard k={active} big onClick={() => setPicking(p => !p)} testid="lobby-keeper" />
-            {Array.from({ length: CHORD_SLOTS_PER_SIDE }, (_, i) => <ChordSlot key={`r${i}`} />)}
+          {/* M411 fix: the chord on one stage (four places, the picked keeper in the spotlight), no cards */}
+          <div className="absolute inset-x-0 top-0 bottom-[140px] [mask-image:linear-gradient(to_bottom,black_78%,transparent)]">
+            <LandingStage seats={seats} selected={selected} onPick={onStagePick} />
           </div>
+          <div className="flex-1" />
 
           {picking && (
-            <div data-testid="lobby-picker" className="relative mt-8 flex max-w-4xl flex-wrap items-center justify-center gap-3">
+            <div data-testid="lobby-picker" className="relative mb-2 flex max-w-4xl flex-wrap items-center justify-center gap-3">
               {cards.slice(1).map(k => <KeeperCard key={k.id} k={k} onClick={() => pick(k.id)} testid="lobby-pick" />)}
               {roster.keepers.length < ROSTER_CAP && (
                 <button type="button" data-testid="lobby-create" onClick={createNew}
@@ -120,7 +180,7 @@ export default function LandingLobby({ playHref }: { playHref: string }) {
           )}
 
           <button type="button" data-testid="lobby-ready" onClick={enter}
-            className="font-[family-name:var(--font-game)] relative mt-10 rounded-md px-14 py-4 text-lg font-bold tracking-[0.3em] text-[#05060e] uppercase shadow-[0_0_40px_rgba(212,168,67,0.4)] transition hover:brightness-110"
+            className="font-[family-name:var(--font-game)] relative mt-4 mb-12 rounded-md px-14 py-4 text-lg font-bold tracking-[0.3em] text-[#05060e] uppercase shadow-[0_0_40px_rgba(212,168,67,0.4)] transition hover:brightness-110"
             style={{ background: GOLD }}>
             Ready
           </button>
@@ -142,6 +202,3 @@ function KeeperCard({ k, big, onClick, testid }: { k: LobbyKeeper; big?: boolean
   )
 }
 
-function ChordSlot() {
-  return <div data-testid="lobby-slot" aria-hidden className="h-[220px] w-[150px] rounded-xl border border-dashed border-white/15 bg-white/[0.02]" />
-}
