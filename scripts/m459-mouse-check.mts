@@ -64,7 +64,10 @@ try {
   ok(rows.length === 5, `O1 all five controls present: ${rows.join(',')}`)
   const type = async (id: string, v: string) => {
     const sel = `[data-setting="${id}"] [data-sens-box]`
-    await p.click(sel, { clickCount: 3 }); await p.keyboard.press('Backspace'); await p.keyboard.type(v); await p.keyboard.press('Enter'); await sleep(300)
+    await p.click(sel); await p.evaluate(q => { const el = document.querySelector(q) as HTMLInputElement; el.focus(); el.select() }, sel)   // select the whole box, then type over it
+    await p.keyboard.type(v)
+    console.log(`  typed ${v} -> box reads '${await p.$eval(sel, e => (e as HTMLInputElement).value)}'`)
+    await p.keyboard.press('Enter'); await sleep(300)
   }
   await type('mouseSensX', '1.37'); await type('adsMouseSens', '0.845')
   await p.screenshot({ path: `${out}/a-controls.jpg`, type: 'jpeg', quality: 80 })
