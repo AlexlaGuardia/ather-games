@@ -20,6 +20,8 @@ export const DESKTOP_MEDIA_CSS = `
           }
           .ac-deck.ac-has-keys { display: none; }
           .ac-keys { display: flex !important; }
+          [data-dev=desk] { display: inline !important; }
+          [data-dev=phone] { display: none !important; }
           @media (min-width: ${SIDE_MIN_W}px) {
             [data-ac-housing].ac-side:has(> .gx-chrome) {
               --ac-reserve: ${SIDE_RESERVE}px;
