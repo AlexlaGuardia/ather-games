@@ -22,6 +22,8 @@ import { paintVoids, cellKey, cellOf, VCELL, type VoidEdits } from '../../open/a
 import { levelRoad, lineLength, resample, ROAD_DEFAULTS, ROAD_WIDTHS, ROAD_GRADES, ROAD_MIN_LEN } from '../../open/ather/road-level'   // M447 s1: the Build tool's Roads tab
 import { traceRoad, RELEVEL_REACH } from '../../open/ather/road-relevel'   // M456: re-level a painted road (click it)
 import { paintStroke, gpCell, gpKey, terrainOf, pathOf, GP_CELL, GP_TERRAIN, type GpMode, type GpTerrain, type GroundPaint } from '../../open/ather/ground-paint'   // M367 s1
+import { paintDistrict, dpCell, dpKey, dpRgb, DP_CELL, type DistrictPaint } from '../../open/ather/district-paint'   // M455 s2
+import { BordersPanel, BORDERS_LABEL } from './borders-tool'   // M455 s2
 import { paintNodeZones, zoneCode, zoneOf, nzCell, nzKey, NZ_CELL, NZ_STEPS, FOREST_PER_CELL, CRYSTAL_PER_CELL, KIND_PER_CELL, NODE_KIND_ZONES, isKindZone, type NodeZoneType, type NodeKindZone } from '../../open/ather/node-zones'   // M86
 import type { Network } from '../../open/ather/network'
 import { applyBrush, mergeEdits, EditHistory, BRUSHES, paintWater, foldWater, WATER_PREFIX, FALLS_PREFIX, addFall, removeFallsNear, fallLines, fallSheets, ponds, type Brush, type Edits, type BrushTile, type WaterMap } from '../../open/ather/wilds-edits'
@@ -106,9 +108,11 @@ const DASH_WATER_HINT = `Click inside a dug hollow to fill it to the rim. On ope
 // M408 (Alex 12-03 "an elevated pond ... nothing in fly"): the Water brush on the other maps, said plainly (owner-only editor text, M367 ruling)
 const WATER_HINT = 'Pick, then click the rim to set the level (or your first click sets ground + 1 m). Brush inside a carved hollow: it fills wherever the level stands above the ground; higher ground stays dry. It shows in Fly and in the game. New pool starts a new level. A pond edge over lower water falls by itself.'
 const waterTag = (lv: number, h: number) => lv > h ? `water ${lv.toFixed(1)} m · ${(lv - h).toFixed(1)} m deep` : `water ${lv.toFixed(1)} m · dry here`
-type Tool = Brush | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray' | 'paint' | 'build' | 'districts'
-const TOOLS: Tool[] = [...BRUSHES, 'water', 'dry', 'falls', 'void', 'zone', 'nodes', 'settle', 'spray', 'paint', 'build', 'districts']   // M260 s1: 'spray' = the Dash course's can (dash map only)
-const TOOL_KEY: Record<Tool, string> = { raise: 'Raise', lower: 'Lower', flatten: 'Flatten', smooth: 'Smooth', water: 'Water', dry: 'Dry', falls: 'Falls', void: 'Void', zone: 'Zone', place: 'Place', nodes: 'Nodes', settle: 'Settlements', spray: 'Spray can', paint: 'Paint', build: 'Build', districts: 'Districts' }
+type Tool = Brush | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray' | 'paint' | 'build' | 'districts' | 'borders'
+// M455 s2 (Alex 12-06): 'borders' (the district-border paint) takes the old Zone tool's slot (key 9); 'zone' stays reachable from the
+// Borders panel ('Old zone tool') so the building zones already on a map can still be opened, tagged, built on or deleted
+const TOOLS: Tool[] = [...BRUSHES, 'water', 'dry', 'falls', 'void', 'borders', 'nodes', 'settle', 'spray', 'paint', 'build', 'districts']   // M260 s1: 'spray' = the Dash course's can (dash map only)
+const TOOL_KEY: Record<Tool, string> = { raise: 'Raise', lower: 'Lower', flatten: 'Flatten', smooth: 'Smooth', water: 'Water', dry: 'Dry', falls: 'Falls', void: 'Void', zone: 'Zone', place: 'Place', nodes: 'Nodes', settle: 'Settlements', spray: 'Spray can', paint: 'Paint', build: 'Build', districts: 'Districts', borders: 'Borders' }
 // M84 s1: the building zones live beside the edits; a change marks this key dirty so autosave / Save send them
 const ZONES_KEY = 'zones/'
 // M104: the void brush's cells live in the same store under one key (not a tile name: '/' never passes TILE_NAME), so one undo
@@ -127,6 +131,8 @@ const KIND_ZONE: Record<NodeKindZone, { label: string; node: string; rgb: string
 const NODES_KEY = 'nodes/'
 // M367 s1: the comic-ground paint (ground-paint.ts) in the same store, like the node zones; the layer carries it as `gpaint`
 const GPAINT_KEY = 'gpaint/'
+// M455 s2: the Borders paint (district-paint.ts), same store; the layer carries it as `dpaint`
+const DPAINT_KEY = 'dpaint/'
 // plain functional labels (owner-only UI; listed for @lark in the M367 report)
 const GP_LABEL: Record<GpTerrain, string> = { light: 'Meadow light', mid: 'Meadow mid', dark: 'Meadow dark', loam: 'Loam', soil: 'Soil', sand: 'Sand', stone: 'Stone' }
 const GP_RGB: Record<GpTerrain, string> = { light: '150,215,95', mid: '95,170,70', dark: '50,115,50', loam: '140,110,70', soil: '105,75,50', sand: '225,205,140', stone: '150,150,160' }
@@ -180,6 +186,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const [nzType, setNzType] = useState<NodeZoneType | 'erase'>('none'), [nzStep, setNzStep] = useState(2)   // M86: the node-zone brush
   const [gpMode, setGpMode] = useState<GpMode>('terrain'), [gpType, setGpType] = useState<GpTerrain | 'erase'>('light'), [gpPath, setGpPath] = useState<'path' | 'erase'>('path'), [gpDensity, setGpDensity] = useState(0.6)   // M367 s1: the Paint brush
   const [roadW, setRoadW] = useState(ROAD_DEFAULTS.width), [roadGrade, setRoadGrade] = useState(ROAD_DEFAULTS.maxGrade), [roadPaint, setRoadPaint] = useState(true)   // M447 s1: the Build tool's Roads tab
+  const [dpCode, setDpCode] = useState(3), [showDp, setShowDp] = useState(false)   // M455 s2: the Borders paint's pick (0 = eraser) + its overlay toggle
+  useEffect(() => { if (brush === 'borders') setShowDp(true) }, [brush])   // M455 s2: picking the tool shows what it paints
   const [roadRelevel, setRoadRelevel] = useState(false)   // M456: a click re-levels the painted road under it
   const road = useRef<[number, number][] | null>(null)   // M447 s1: the road being dragged (world coords)
   const [voidMode, setVoidMode] = useState<-1 | 1>(-1)   // M104: the void brush erases (-1, the crust holds) or paints (1)
@@ -276,7 +284,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const dashSwim = useMemo(() => { swimN.current++; return dash ? swimPools(dashCourse.course, (edits.current[DASH_LAYER_TILE] as Record<string, number> | undefined) ?? null, null) : null }, [dash, dashCourse.course, rev])   // eslint-disable-line react-hooks/exhaustive-deps
   const canvas = useRef<HTMLCanvasElement>(null)
   const paint = useRef<{ x: number; z: number; target?: number; timer: number } | null>(null)
-  const opts = useRef({ brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep, gpMode, gpType, gpPath, gpDensity, roadW, roadGrade, roadPaint, roadRelevel }); opts.current = { brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep, gpMode, gpType, gpPath, gpDensity, roadW, roadGrade, roadPaint, roadRelevel }
+  const opts = useRef({ brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep, gpMode, gpType, gpPath, gpDensity, roadW, roadGrade, roadPaint, roadRelevel, dpCode }); opts.current = { brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep, gpMode, gpType, gpPath, gpDensity, roadW, roadGrade, roadPaint, roadRelevel, dpCode }
   const tileRef = useRef(tile); tileRef.current = tile
   // M83 overview: the Wilds' tiles nobody has opened yet are drawn from their raw exported heights (the .bin the parse reads,
   // fetched once, shared with the browser cache), with the void field's carve; an opened tile draws from its parsed base
@@ -303,7 +311,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         if (dash) dashCourse.load(b.draft.course)
         setSnapB(b); setSavedAt(b.draftAt)
         const store: Edits = { ...b.draft.tiles }; for (const [t, m] of Object.entries(b.draft.water)) store[wkey(t)] = { ...m }; for (const [t, m] of Object.entries(b.draft.falls)) store[fkey(t)] = { ...m }
-        if (b.draft.voids) store[VOIDS_KEY] = { ...b.draft.voids }; if (b.draft.nodes) store[NODES_KEY] = { ...b.draft.nodes }; if (b.draft.gpaint) store[GPAINT_KEY] = { ...b.draft.gpaint }
+        if (b.draft.voids) store[VOIDS_KEY] = { ...b.draft.voids }; if (b.draft.nodes) store[NODES_KEY] = { ...b.draft.nodes }; if (b.draft.gpaint) store[GPAINT_KEY] = { ...b.draft.gpaint }; if (b.draft.dpaint) store[DPAINT_KEY] = { ...b.draft.dpaint }
         if (b.draft.props) store[PROPS_KEY] = propsToStore(b.draft.props)
         edits.current = store; epoch.current++; setZones(b.draft.zones ?? [])
         setTiles([{ name: T.name, tx: 0, ty: 0, land: 1 }])
@@ -322,7 +330,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         gridRef.current = { byName, at: (tx, ty) => byName.get(`nyx_${tx}_${ty}`) }
         setSnapB(b); setSavedAt(b.draftAt)
         const store: Edits = { ...b.draft.tiles }; for (const [t, m] of Object.entries(b.draft.water)) store[wkey(t)] = { ...m }; for (const [t, m] of Object.entries(b.draft.falls)) store[fkey(t)] = { ...m }
-        if (b.draft.voids) store[VOIDS_KEY] = { ...b.draft.voids }; if (b.draft.nodes) store[NODES_KEY] = { ...b.draft.nodes }; if (b.draft.gpaint) store[GPAINT_KEY] = { ...b.draft.gpaint }
+        if (b.draft.voids) store[VOIDS_KEY] = { ...b.draft.voids }; if (b.draft.nodes) store[NODES_KEY] = { ...b.draft.nodes }; if (b.draft.gpaint) store[GPAINT_KEY] = { ...b.draft.gpaint }; if (b.draft.dpaint) store[DPAINT_KEY] = { ...b.draft.dpaint }
         if (b.draft.props) store[PROPS_KEY] = propsToStore(b.draft.props)
         edits.current = store; epoch.current++; setZones(b.draft.zones ?? [])
         const first = [...list].sort((a, c) => Math.hypot(a.tx, a.ty) - Math.hypot(c.tx, c.ty) || c.land - a.land)[0]
@@ -343,7 +351,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       setOvData(wildsOverlay(nw ?? null, w.voids.crossings))
       worldRef.current = w; gridRef.current = w
       const store: Edits = { ...layer.edits }; for (const [t, m] of Object.entries(layer.water)) store[wkey(t)] = { ...m }; for (const [t, m] of Object.entries(layer.falls)) store[fkey(t)] = { ...m }
-      if (b.draft.voids) store[VOIDS_KEY] = { ...b.draft.voids }; if (b.draft.nodes) store[NODES_KEY] = { ...b.draft.nodes }; if (b.draft.gpaint) store[GPAINT_KEY] = { ...b.draft.gpaint }
+      if (b.draft.voids) store[VOIDS_KEY] = { ...b.draft.voids }; if (b.draft.nodes) store[NODES_KEY] = { ...b.draft.nodes }; if (b.draft.gpaint) store[GPAINT_KEY] = { ...b.draft.gpaint }; if (b.draft.dpaint) store[DPAINT_KEY] = { ...b.draft.dpaint }
         if (b.draft.props) store[PROPS_KEY] = propsToStore(b.draft.props)
       edits.current = store; epoch.current++; setZones(b.draft.zones ?? []); setZoneNet(nw ?? null)
       setBaseNet(nw ?? null); setSettles(b.draft.settlements ?? [], false)   // M237
@@ -523,6 +531,16 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         ctx.fillRect((i * GP_CELL - x0) / cell, (j * GP_CELL - z0) / cell, Math.max(1, s), Math.max(1, s))
       }
     }
+    // M455 s2: the Borders paint on this tile (each area its colour, see-through), when the toggle is on
+    const DPm = edits.current[DPAINT_KEY] as DistrictPaint | undefined
+    if (DPm && showDp) {
+      const x0 = B.ox - B.meta.sizeX / 2, z0 = B.oz - B.meta.sizeZ / 2, s = DP_CELL / cell
+      for (let j = dpCell(z0); j <= dpCell(z0 + B.meta.sizeZ); j++) for (let i = dpCell(x0); i <= dpCell(x0 + B.meta.sizeX); i++) {
+        const v = DPm[dpKey(i, j)]; if (!v) continue
+        ctx.fillStyle = `rgba(${dpRgb(v).join(',')},0.42)`
+        ctx.fillRect((i * DP_CELL - x0) / cell, (j * DP_CELL - z0) / cell, Math.max(1, s), Math.max(1, s))
+      }
+    }
     // falls: every sheet the game will draw (auto from the ponds + the drawn lines), white; drawn lines get their points
     const hAtL = (x: number, z: number) => { const fx = Math.min(nx - 1.001, Math.max(0, (x + B.meta.sizeX / 2) / cell)), fz = Math.min(nz - 1.001, Math.max(0, (z + B.meta.sizeZ / 2) / cell)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j; return (H[j * nx + i] * (1 - u) + H[j * nx + i + 1] * u) * (1 - v) + (H[(j + 1) * nx + i] * (1 - u) + H[(j + 1) * nx + i + 1] * u) * v }
     const lines = fallLines(edits.current[fkey(tileRef.current)]), sheets = fallSheets(B.meta, H, hAtL, ponds(B.meta, H, Wm).cells, lines)
@@ -532,12 +550,12 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     for (const L of lines) { ctx.fillStyle = 'rgba(255,240,170,0.9)'; for (const p of L.pts) { const [a, b] = P(p[0], p[1]); ctx.fillRect(a - 0.5, b - 0.5, 1, 1) } }
     const rl = road.current; if (rl && rl.length > 1) { ctx.strokeStyle = 'rgba(255,170,60,0.95)'; ctx.lineWidth = Math.max(1.5, opts.current.roadW / cell); ctx.beginPath(); ctx.moveTo(...P(rl[0][0] - B.ox, rl[0][1] - B.oz)); for (const p of rl.slice(1)) ctx.lineTo(...P(p[0] - B.ox, p[1] - B.oz)); ctx.stroke() }   // M447 s1
     const cur = line.current; if (cur && cur.length > 1) { ctx.strokeStyle = 'rgba(255,220,120,1)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...P(cur[0][0], cur[0][1])); for (const p of cur.slice(1)) ctx.lineTo(...P(p[0], p[1])); ctx.stroke() }
-  }, [showEdits, glade])
+  }, [showEdits, glade, showDp])
   useEffect(() => { if (ready) draw() }, [ready, rev, draw])
   const raf = useRef(0)
   const redraw = useCallback(() => { if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; draw() }) }, [draw])
 
-  const allKeys = () => [...bases.current.keys()].flatMap(n => [n, wkey(n), fkey(n)]).concat(VOIDS_KEY, NODES_KEY, GPAINT_KEY)
+  const allKeys = () => [...bases.current.keys()].flatMap(n => [n, wkey(n), fkey(n)]).concat(VOIDS_KEY, NODES_KEY, GPAINT_KEY, DPAINT_KEY)
   // M365 A: Fly rebuilds a tile only when its own count moves (every markDirty names the keys it changed); a load moves them all (epoch)
   const touchN = useRef(new Map<string, number>()), epoch = useRef(0)
   const tileRev = useCallback((n: string) => epoch.current * 1e6 + (touchN.current.get(n) ?? 0), [])
@@ -568,6 +586,10 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       // M367 s3: sweep from the last dab to this one (a fast drag = one continuous stroke, not a dotted line of dabs)
       const a = gpLast.current ?? { x, z }; gpLast.current = { x, z }
       markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: paintStroke(edits.current[GPAINT_KEY], a.x, a.z, x, z, o.radius, o.gpMode, gpCodeOf(o.gpMode, o.gpType, o.gpPath), o.gpDensity) }))
+    } else if (o.brush === 'borders') {   // M455 s2: the Borders paint (a solid capsule from the last dab, like Paint's stroke)
+      if (green || o.dpCode < 0) return
+      const a = gpLast.current ?? { x, z }; gpLast.current = { x, z }
+      markDirty(mergeEdits(edits.current, { [DPAINT_KEY]: paintDistrict(edits.current[DPAINT_KEY], a.x, a.z, x, z, o.radius, o.dpCode) }))
     } else if (o.brush !== 'falls' && o.brush !== 'zone' && o.brush !== 'place' && o.brush !== 'settle' && o.brush !== 'spray' && o.brush !== 'build' && o.brush !== 'districts') {
       const d = applyBrush(heightAt, brushTiles(), edits.current, { kind: o.brush, x, z, r: o.radius, s: o.strength, target })
       markDirty(mergeEdits(edits.current, d))
@@ -732,7 +754,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     const L: Layer = { v: 1, tiles: {}, water: {}, falls: {} }
     for (const [k, m] of Object.entries(edits.current)) {
       if (!Object.keys(m).length) continue
-      if (k === VOIDS_KEY) L.voids = m; else if (k === NODES_KEY) L.nodes = m; else if (k === GPAINT_KEY) L.gpaint = m; else if (k === PROPS_KEY) L.props = propsOfStore(m); else if (k.startsWith(WATER_PREFIX)) L.water[tileOfKey(k)] = m; else if (k.startsWith(FALLS_PREFIX)) L.falls[tileOfKey(k)] = m; else L.tiles[k] = m
+      if (k === VOIDS_KEY) L.voids = m; else if (k === NODES_KEY) L.nodes = m; else if (k === GPAINT_KEY) L.gpaint = m; else if (k === DPAINT_KEY) L.dpaint = m; else if (k === PROPS_KEY) L.props = propsOfStore(m); else if (k.startsWith(WATER_PREFIX)) L.water[tileOfKey(k)] = m; else if (k.startsWith(FALLS_PREFIX)) L.falls[tileOfKey(k)] = m; else L.tiles[k] = m
     }
     if (zonesRef.current.length) L.zones = zonesRef.current
     if (settlesRef.current.length) L.settlements = settlesRef.current   // M237
@@ -745,6 +767,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     if (L.voids) store[VOIDS_KEY] = { ...L.voids }
     if (L.nodes) store[NODES_KEY] = { ...L.nodes }
     if (L.gpaint) store[GPAINT_KEY] = { ...L.gpaint }
+    if (L.dpaint) store[DPAINT_KEY] = { ...L.dpaint }   // M455 s2
     if (L.props) store[PROPS_KEY] = propsToStore(L.props)
     setSettles(L.settlements ?? [], false); setSelSettle(null)
     setDists(L.districts ?? [], false); setSelDist(null)   // M445 s3
@@ -924,6 +947,15 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         hist.current.commit(); setRev(v => v + 1); return true
       },
       paintCells: () => ({ ...(edits.current[GPAINT_KEY] ?? {}) }),
+      /** M455 s2: the Borders paint: a stroke between WORLD points (code 0 = eraser), one undo step; its cells; the overlay toggle */
+      borderStroke: (x0: number, z0: number, x1: number, z1: number, r: number, code: number) => {
+        if (green) return false
+        hist.current.begin(edits.current, allKeys())
+        markDirty(mergeEdits(edits.current, { [DPAINT_KEY]: paintDistrict(edits.current[DPAINT_KEY], x0, z0, x1, z1, r, code) }))
+        hist.current.commit(); setRev(v => v + 1); return true
+      },
+      borderCells: () => ({ ...(edits.current[DPAINT_KEY] ?? {}) }),
+      borders: { on: showDp, set: setShowDp, code: dpCode, setCode: setDpCode },
       paintOpts: () => ({ mode: opts.current.gpMode, type: opts.current.gpType, path: opts.current.gpPath, density: opts.current.gpDensity }),
       /** M237: the settlements as the draft makes them (bake + edits), and the raw edits */
       settlements: () => settleListRef.current.map(q => ({ ...q })), settleEdits: () => settlesRef.current.map(q => ({ ...q })), selSettle: () => selSettleRef.current,
@@ -940,7 +972,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       /** M153 s1a: the placed pieces in the draft, what the hand holds, and the layer a save would send */
       props: () => propsOfStore(edits.current[PROPS_KEY]), place: { on: placing, slot: place.slot, slots: place.slots, snap: place.snap, turn: place.turn, hand: place.hand, target: place.target, moving: place.api.moving, inv: place.inv, put: place.api.put, /** M85 s2 */ scat: place.scat, setScat: place.setScat, radius: place.sRadius, density: place.sDensity, kinds: place.sKinds, dab: place.api.dab, /** M85 s3 */ sel: place.sel, stamps: place.stamps, stampHand: place.sHand, clip: place.clip, /** M335 */ choose: place.choose, select: place.api.select, setPoi: place.setPoi }, layer: () => layerRef.current(),
     }
-  }, [ready, tile, map, heightAt, brushTiles, undo, redo, save, publish, rollback, snapB, savedAt, strength, radius, brush, lockLook, showOv, ovAll, ovDoors, showMarks, marksList, voidRev, status, glade, nyx, selZone, placing, place, dashShape])
+  }, [ready, tile, map, heightAt, brushTiles, undo, redo, save, publish, rollback, snapB, savedAt, strength, radius, brush, lockLook, showOv, ovAll, ovDoors, showMarks, marksList, voidRev, status, glade, nyx, selZone, placing, place, dashShape, showDp, dpCode])
 
   // M105: the overlay cut to the open tile (tile view) and to its 3x3 ring (Fly); off = undefined, nothing drawn
   const Bt = bases.current.get(tile)
@@ -990,6 +1022,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
                 <span className="text-[11px] font-mono text-white/70 tabular-nums pl-2">radius {radius} m [ ] · strength {strength.toFixed(2)} - =</span>
                 <button className={`${btn} ${off}`} onClick={undo} title="Undo (ctrl+z)">Undo</button>
                 <button className={`${btn} ${showOv ? on : off}`} onClick={() => setShowOv(v => !v)} title="POIs + roads, where the game puts them (key O)">POIs (O)</button>
+                <button className={`${btn} ${showDp ? on : off}`} onClick={() => setShowDp(v => !v)} data-testid="fly-borders-toggle" title={BORDERS_LABEL.toggleTip}>{BORDERS_LABEL.toggle}</button>
                 <button className={`${btn} ${off}`} onClick={() => setFull(false)} data-testid="fly-exit" title="Leave fullscreen (Esc)">Exit (Esc)</button>
               </div>
               <div className="w-fit rounded bg-black/70 border border-white/10 px-2 py-1 text-[11px] font-mono text-white/60 tabular-nums">
@@ -1004,7 +1037,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             place={canPlace ? place.api : undefined} placing={placing} fixed={glade}
             dashWater={dash ? { ground: edits.current[DASH_LAYER_TILE] ?? null, water: (edits.current[wkey(DASH_LAYER_TILE)] as WaterMap | undefined) ?? null } : undefined}
             dashSwim={dashSwim ? { ground: dashSwim.ground, pool: dashSwim.pool } : undefined}
-            gpaint={canPaint && edits.current[GPAINT_KEY] ? { cells: edits.current[GPAINT_KEY], rev: tileRev(GPAINT_KEY), rgb: gpRgb } : undefined} />
+            gpaint={canPaint && edits.current[GPAINT_KEY] ? { cells: edits.current[GPAINT_KEY], rev: tileRev(GPAINT_KEY), rgb: gpRgb } : undefined}
+            dpaint={showDp && edits.current[DPAINT_KEY] ? { cells: edits.current[DPAINT_KEY], rev: tileRev(DPAINT_KEY), rgb: dpRgb } : undefined} />
           {here && !placing && hereTag}
           {placing && <PlaceHud place={place} locked={locked} count={pieceCount(propList)} status={status} />}
           {!full && !placing && <div className="absolute left-2 bottom-2 rounded bg-black/60 px-2 py-1 text-[11px] font-mono text-white/75 tabular-nums pointer-events-none" data-testid="fly-hud">
@@ -1074,6 +1108,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
           <div className="flex flex-wrap gap-1">
             {(['2d', 'fly'] as const).map(v => <button key={v} className={`${btn} ${view === v ? on : off}`} onClick={() => setView(v)} data-testid={`view-${v}`} title={v === '2d' ? 'the whole tile from above' : 'fly over the ground in 3D'}>{v === '2d' ? 'Map (top-down)' : 'Fly (3D)'}</button>)}
             <button className={`${btn} ${showOv ? on : off}`} onClick={() => setShowOv(v => !v)} data-testid="overlay-toggle" title="POIs + roads, where the game puts them (read-only) (key O)">POIs + roads (O)</button>
+            <button className={`${btn} ${showDp ? on : off}`} onClick={() => setShowDp(v => !v)} data-testid="borders-toggle" title={BORDERS_LABEL.toggleTip}>{BORDERS_LABEL.toggle}</button>
             {!solo && !nyx && <button className={`${btn} ${showMarks ? on : off}`} onClick={() => setShowMarks(v => !v)} data-testid="marks-toggle" title="every settlement's footprint ring, its name and its gate; the tag at the top says which one the brush is in (read-only, builder only) (key M)">Settlements (M)</button>}
             {view === 'fly' && canPlace && <button className={`${btn} ${placing ? on : off}`} onClick={() => setBrush(b => (b === 'place' ? 'raise' : 'place'))} data-testid="place-toggle" title="place props on the ground (key P)">{glade ? 'Place (P)' : 'Scenery (P)'}</button>}
             {view === 'fly' && <button className={`${btn} ${off}`} onClick={() => setFull(true)} data-testid="fly-full" title="the 3D view fills the window (key F, Esc leaves)">Fullscreen (F)</button>}
@@ -1161,6 +1196,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             onRemove={id => { setSettles(removeSettlementEdit(settlesRef.current, id)); setSelSettle(null) }}
             onRestore={id => setSettles(patchEdit(settlesRef.current, id, { removed: undefined }))} />}
           {brush === 'flatten' && <div className="text-[11px] text-white/45 mt-1">levels to the height under your first click</div>}
+          {brush === 'borders' && <BordersPanel code={dpCode} setCode={setDpCode} cells={edits.current[DPAINT_KEY] as DistrictPaint | undefined} zones={zones.length} onOldZones={() => setBrush('zone')} btn={btn} on={on} off={off} />}
           {brush === 'zone' && <div className="text-[11px] text-white/45 mt-1" data-testid="zone-hint">drag a building zone: the ground inside levels to the height under your first click, the edge blends over {ZONE_BLEND_M} m. Click a zone to tag or delete it. Delete puts the ground back (undo does not reach past a zone). {zones.length} zone{zones.length === 1 ? '' : 's'} on this map.</div>}
           {dash && brush === 'water' && <div className="text-[11px] text-sky-200/80 mt-1" data-testid="water-hint">{DASH_WATER_HINT}</div>}
           {!dash && brush === 'water' && <div className="text-[11px] text-sky-200/80 mt-1" data-testid="water-hint">{WATER_HINT}</div>}

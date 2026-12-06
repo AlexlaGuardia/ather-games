@@ -25,6 +25,7 @@ import { cleanGroundPaint, groundPaintCanon, type GroundPaint } from '../open/at
 import { cleanSettlementEdits, settlementEditsCanon, type SettlementEdits } from '../open/ather/settlement-edits'   // M237
 import { cleanCourse, courseCanon, type DashCourse } from '../open/ather/dash-course'   // M247: the Dash course (map 'dash')
 import { cleanDistrictEdits, districtEditsCanon, type DistrictEdits } from '../open/ather/district-edits'   // M445 s3
+import { cleanDistrictPaint, districtPaintCanon, type DistrictPaint } from '../open/ather/district-paint'   // M455 s2
 
 export const BUILDER_MAPS = ['wilds', 'glade', 'nyx', 'dash', 'green', 'ather2'] as const   // M396 s1: 'ather2' = the v2 Ather map (public/open/ather2, the generated v2 landmass), its own draft/versions/live layer (world/ather2-edits.json), starting empty   // M247 s1: 'dash' = the Dash tent's floor (its layer carries only `course`); M272 s1b: 'green' = the home Green (scenery only, green-builder.ts)
 //   // s2a the Glade (world/glade-builder.ts: one virtual tile), s3 the Nyx continent (world/nyx-builder.ts: virtual 1 km tiles)
@@ -33,7 +34,7 @@ export const isBuilderMap = (m: unknown): m is BuilderMap => typeof m === 'strin
 
 /** a map's edit layer, the same shape as world/wilds-edits.json. `voids` (M104, the Wilds' void brush: void-edits.ts) is only
  *  present when it holds a cell, so a layer without void edits is byte-identical to the pre-M104 file */
-export interface Layer { /** M445 s3: district edits (district-edits.ts: seeds + champion spots over the baked proposal), only present when there is one; the game applies them over districts.ts CITIES */ districts?: DistrictEdits; v: 1; tiles: Edits; water: Record<string, WaterMap>; falls: Record<string, FallMap>; voids?: VoidEdits; /** M84 s1: building zones (builder-zones.ts), only present when there is one; the game reads only `tiles` (the flatten is baked there) */ zones?: Zone[]; /** M153 s1a: placed scenery (builder-props.ts), only present when there is some */ props?: Prop[]; /** M86: node zones (node-zones.ts), only present when a cell is painted */ nodes?: NodeZones; /** M237: settlement edits (settlement-edits.ts), only present when there is one; the game's loadNetwork applies them over the bake */ settlements?: SettlementEdits; /** M247 s1: the Dash course (dash-course.ts), only present when painted; map 'dash' */ course?: DashCourse; /** M367 s1: the comic-ground paint (ground-paint.ts), only present when a cell is painted */ gpaint?: GroundPaint }
+export interface Layer { /** M445 s3: district edits (district-edits.ts: seeds + champion spots over the baked proposal), only present when there is one; the game applies them over districts.ts CITIES */ districts?: DistrictEdits; v: 1; tiles: Edits; water: Record<string, WaterMap>; falls: Record<string, FallMap>; voids?: VoidEdits; /** M84 s1: building zones (builder-zones.ts), only present when there is one; the game reads only `tiles` (the flatten is baked there) */ zones?: Zone[]; /** M153 s1a: placed scenery (builder-props.ts), only present when there is some */ props?: Prop[]; /** M86: node zones (node-zones.ts), only present when a cell is painted */ nodes?: NodeZones; /** M237: settlement edits (settlement-edits.ts), only present when there is one; the game's loadNetwork applies them over the bake */ settlements?: SettlementEdits; /** M247 s1: the Dash course (dash-course.ts), only present when painted; map 'dash' */ course?: DashCourse; /** M367 s1: the comic-ground paint (ground-paint.ts), only present when a cell is painted */ gpaint?: GroundPaint; /** M455 s2: the Borders paint (district-paint.ts), only present when a cell is painted; the game does not read it */ dpaint?: DistrictPaint }
 export const EMPTY_LAYER: Layer = { v: 1, tiles: {}, water: {}, falls: {} }
 /** junk-proof: anything that is not a valid sparse map is dropped (the same cleaners the game uses) */
 export const cleanLayer = (j: unknown): Layer => {
@@ -46,11 +47,12 @@ export const cleanLayer = (j: unknown): Layer => {
   const co = cleanCourse(j); if (co) L.course = co
   const gp = cleanGroundPaint(j); if (Object.keys(gp).length) L.gpaint = gp
   const de = cleanDistrictEdits(j); if (de.length) L.districts = de   // M445 s3
+  const dp = cleanDistrictPaint(j); if (Object.keys(dp).length) L.dpaint = dp   // M455 s2
   return L
 }
 export const layerSize = (l: Layer) => {
   const n = (m: Record<string, Record<string, number>>) => Object.values(m).reduce((a, d) => a + Object.keys(d).length, 0)
-  const s: { tiles: number; verts: number; water: number; falls: number; voids?: number; zones?: number; props?: number; nodes?: number; settlements?: number; course?: number; gpaint?: number; districts?: number } = { tiles: Object.keys(l.tiles).length, verts: n(l.tiles), water: n(l.water), falls: n(l.falls) }
+  const s: { tiles: number; verts: number; water: number; falls: number; voids?: number; zones?: number; props?: number; nodes?: number; settlements?: number; course?: number; gpaint?: number; districts?: number; dpaint?: number } = { tiles: Object.keys(l.tiles).length, verts: n(l.tiles), water: n(l.water), falls: n(l.falls) }
   const v = Object.keys(l.voids ?? {}).length; if (v) s.voids = v
   if (l.zones?.length) s.zones = l.zones.length
   if (l.props?.length) s.props = l.props.length
@@ -59,6 +61,7 @@ export const layerSize = (l: Layer) => {
   if (l.course) s.course = l.course.strokes.reduce((a, k) => a + k.length, 0)
   const gn = Object.keys(l.gpaint ?? {}).length; if (gn) s.gpaint = gn
   if (l.districts?.length) s.districts = l.districts.length   // M445 s3
+  const dn = Object.keys(l.dpaint ?? {}).length; if (dn) s.dpaint = dn   // M455 s2
   return s
 }
 /** order-independent equality (JSON key order must not make two equal layers differ) */
@@ -66,7 +69,7 @@ export function sameLayer(a: Layer, b: Layer): boolean {
   const canon = (l: Layer) => JSON.stringify([...['tiles', 'water', 'falls'].map(p => {
     const m = l[p as 'tiles'] as Record<string, Record<string, number>>
     return Object.keys(m).sort().map(t => [t, Object.keys(m[t]).sort((x, y) => +x - +y).map(k => [k, m[t][k]])])
-  }), Object.keys(l.voids ?? {}).sort().map(k => [k, l.voids![k]]), [...(l.zones ?? [])].sort((a, b) => a.id < b.id ? -1 : 1).map(z => [z.id, z.x0, z.z0, z.x1, z.z1, z.h, z.tag?.kind ?? null, z.tag?.ref ?? null, z.tag?.name ?? null, z.tag?.front ?? null, (z.build ?? []).map(p => [p.id, p.item, p.x, p.z, p.q])]), propsCanon(l.props), ...(l.nodes && Object.keys(l.nodes).length ? [nodeZonesCanon(l.nodes)] : []), ...(l.settlements?.length ? [settlementEditsCanon(l.settlements)] : []), ...(l.course ? [courseCanon(l.course)] : []), ...(l.gpaint && Object.keys(l.gpaint).length ? [['gpaint', groundPaintCanon(l.gpaint)]] : []), ...(l.districts?.length ? [['districts', districtEditsCanon(l.districts)]] : [])] as unknown[])
+  }), Object.keys(l.voids ?? {}).sort().map(k => [k, l.voids![k]]), [...(l.zones ?? [])].sort((a, b) => a.id < b.id ? -1 : 1).map(z => [z.id, z.x0, z.z0, z.x1, z.z1, z.h, z.tag?.kind ?? null, z.tag?.ref ?? null, z.tag?.name ?? null, z.tag?.front ?? null, (z.build ?? []).map(p => [p.id, p.item, p.x, p.z, p.q])]), propsCanon(l.props), ...(l.nodes && Object.keys(l.nodes).length ? [nodeZonesCanon(l.nodes)] : []), ...(l.settlements?.length ? [settlementEditsCanon(l.settlements)] : []), ...(l.course ? [courseCanon(l.course)] : []), ...(l.gpaint && Object.keys(l.gpaint).length ? [['gpaint', groundPaintCanon(l.gpaint)]] : []), ...(l.districts?.length ? [['districts', districtEditsCanon(l.districts)]] : []), ...(l.dpaint && Object.keys(l.dpaint).length ? [['dpaint', districtPaintCanon(l.dpaint)]] : [])] as unknown[])
   return canon(a) === canon(b)
 }
 

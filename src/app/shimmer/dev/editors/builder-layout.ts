@@ -3,7 +3,7 @@
 //   - the tooltip on every tool (what it does + its key)
 //   - the history list: the last HISTORY_SHORT published versions unless "show all"
 
-export type LayoutTool = 'raise' | 'lower' | 'flatten' | 'smooth' | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray' | 'paint' | 'build' | 'districts'
+export type LayoutTool = 'raise' | 'lower' | 'flatten' | 'smooth' | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray' | 'paint' | 'build' | 'districts' | 'borders'
 
 export interface MapKind { green: boolean; solo: boolean; nyx: boolean; dash: boolean; /** M445 s3: the v2 Ather map (its cities carry districts) */ ather2?: boolean }
 
@@ -14,6 +14,7 @@ export const paintOn = (m: MapKind): boolean => !m.dash
 /** the same rule the brush buttons used before M324: the Green is scenery only; Void / Nodes / Settlements are Wilds tools */
 export function toolUsable(t: LayoutTool, m: MapKind): boolean {
   if (t === 'paint') return paintOn(m)   // M367 s2: Paint on every map whose ground is the comic ground (the Green too)
+  if (t === 'borders') return !m.green && !m.dash   // M455 s2: the district-border paint on every land map (the Green and the Dash floor have no districts)
   if (t === 'build') return true   // M447 s1: Build holds Roads (sculpt maps) and the Hotbar (scenery maps); each tab says where it is off
   if (m.green) return false
   if ((t === 'void' || t === 'nodes' || t === 'settle') && (m.solo || m.nyx)) return false
@@ -45,6 +46,7 @@ export const TOOL_TIP: Record<LayoutTool, string> = {
   paint: 'Paint: sprays the comic ground (Terrain or Paths)',
   build: 'Build: Roads (drag a road, the ground levels under it) and the Hotbar (decorations)',
   districts: 'Districts: drag a city district\'s line points or its champion spot',
+  borders: 'Borders: paint district borders (a colour per city, Wilds yellow, lone villages brown)',
 }
 
 /** the tooltip a tool button carries: what it does, its key, and why it is off on this map */
