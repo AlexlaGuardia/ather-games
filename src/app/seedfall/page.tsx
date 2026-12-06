@@ -95,6 +95,9 @@ export default function SeedfallPage() {
   const [rating, setRating] = useState<Rating | null>(null)
   const [muted, setMuted] = useState(false)
   const [shared, setShared] = useState(false)
+  const [paused, setPaused] = useState(false) // M471: Esc / P, or the window losing focus mid-drop
+  const pausedRef = useRef(false); pausedRef.current = paused
+  const endAtRef = useRef(0) // when the end card showed (a held key must not skip it)
 
   useNoScroll()
 
@@ -106,6 +109,7 @@ export default function SeedfallPage() {
     setScore(0)
     setRating(null)
     setShared(false)
+    setPaused(false)
     setPhase('ready')
   }, [])
 
@@ -142,7 +146,7 @@ export default function SeedfallPage() {
       const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0
       last = ts
 
-      if (w.state === 'playing') {
+      if (w.state === 'playing' && !pausedRef.current) {
         const ev = tick(w, dt)
         if (ev.thrust) sfx.play('thrust')
         if (ev.thread) sfx.play('thread')
@@ -154,19 +158,19 @@ export default function SeedfallPage() {
           setRating(ev.rating)
           setScore(w.score)
           if (modeRef.current === 'daily') setDailyBest(saveDailyBest('seedfall', w.score))
-          setPhase('landed')
+          setPhase('landed'); endAtRef.current = performance.now()
         }
         if (ev.caught) {
           sfx.play('caught')
           setScore(w.score)
           if (modeRef.current === 'daily') setDailyBest(saveDailyBest('seedfall', w.score))
-          setPhase('caught')
+          setPhase('caught'); endAtRef.current = performance.now()
         }
         if (ev.crashed) {
           sfx.play('crash')
           setScore(w.score)
           if (modeRef.current === 'daily') setDailyBest(saveDailyBest('seedfall', w.score))
-          setPhase('crashed')
+          setPhase('crashed'); endAtRef.current = performance.now()
         }
         syncT.current += dt
         if (syncT.current >= 0.06) { syncT.current = 0; setFuel(w.fuel); setScore(w.score) }
@@ -197,6 +201,7 @@ export default function SeedfallPage() {
   const setHalf = (which: 'L' | 'R', on: boolean) => {
     const w = worldRef.current
     if (!w || w.state !== 'playing') return // a held side only STEERS; START launches the drop
+    if (on && pausedRef.current) return // paused: the deck / keys rest
     held.current[which] = on
     applyInput()
   }
@@ -219,6 +224,49 @@ export default function SeedfallPage() {
   }, [])
 
   const restart = useCallback(() => { sfx.ensure(); boot() }, [boot])
+  // M471: the end card takes Enter / Space = drop again (not a held key, not while a button has focus)
+  const ended = phase === 'landed' || phase === 'crashed' || phase === 'caught'
+  useEffect(() => {
+    if (!ended) return
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ' && e.code !== 'Space') return
+      if (e.repeat || performance.now() - endAtRef.current < 350) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return
+      e.preventDefault()
+      restart()
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [ended, restart])
+
+  // M471 pause: Esc / P toggles mid-drop; losing focus (blur / hidden tab) pauses on its own
+  useEffect(() => {
+    if (phase !== 'playing') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' && e.key !== 'p' && e.key !== 'P') return
+      e.preventDefault()
+      setPaused((v) => !v)
+    }
+    const hold = () => setPaused(true)
+    const onVis = () => { if (document.visibilityState === 'hidden') hold() }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('blur', hold)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('blur', hold)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [phase])
+  // pausing lets go of both sides, so the seed does not resume mid-drift
+  useEffect(() => {
+    if (!paused) return
+    const w = worldRef.current
+    held.current = { L: false, R: false }
+    if (w) setInput(w, false, false)
+  }, [paused])
+
   const toggleMute = () => { sfx.ensure(); const m = !sfx.isMuted(); sfx.setMuted(m); setMuted(m) }
 
   const lowFuel = fuel <= FUEL_MAX * 0.25
@@ -277,6 +325,16 @@ export default function SeedfallPage() {
           </div>
         )}
 
+        {phase === 'playing' && paused && (
+          <div data-pause className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-md bg-[#04040a]/72 text-center">
+            <div className="gx-title text-lg tracking-[0.3em] uppercase" style={{ color: LEAF, textShadow: `0 0 14px ${LEAF}` }}>paused</div>
+            <button data-pause-resume autoFocus onClick={() => setPaused(false)} className="gx-label text-[11px] text-[#04040a] hover:brightness-110 px-5 py-2 rounded-[2px]" style={{ background: LEAF, boxShadow: `0 0 18px ${LEAF}80` }}>
+              resume
+            </button>
+            <span className="text-[9px] font-mono tracking-[0.18em] uppercase" style={{ color: `${LEAF}80` }}>Esc · P</span>
+          </div>
+        )}
+
         {phase === 'landed' && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#04040a]/72 rounded-md text-center px-6">
             <div className="gx-title text-2xl tracking-[0.3em] uppercase" style={{ color: rating === 'perfect' ? '#e8feff' : '#54ffc8', textShadow: `0 0 16px ${rating === 'perfect' ? '#e8feff' : '#54ffc8'}` }}>
@@ -315,7 +373,7 @@ export default function SeedfallPage() {
         onPress={deckPress}
         onRelease={deckRelease}
         hint="hold a side to drift · both to slow · go deep"
-        keyLegend={[{ keys: '← →', label: 'drift' }]}
+        keyLegend={[{ keys: '← →', label: 'drift' }, { keys: 'Esc / P', label: 'pause' }]}
       />
 
       <style jsx>{`

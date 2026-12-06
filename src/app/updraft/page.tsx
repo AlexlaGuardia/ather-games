@@ -87,6 +87,10 @@ export default function UpdraftPage() {
   const modeRef = useRef(mode); modeRef.current = mode
   const [dailyBest, setDailyBest] = useState(0)
   const [shared, setShared] = useState(false)
+  const [paused, setPaused] = useState(false) // M471: Esc / P, or the window losing focus mid-run
+  const pausedRef = useRef(false); pausedRef.current = paused
+  const overAtRef = useRef(0) // when the end card showed (a held key must not skip it)
+  const runTRef = useRef(0) // sim seconds of the live run (canvas data-t, the prod pause check reads it)
 
   useNoScroll() // pin to viewport on mobile — no page scroll / iOS bounce
 
@@ -98,6 +102,8 @@ export default function UpdraftPage() {
     voMileRef.current = 0; vo.reset() // fresh run: re-arm the commentator
     setScore(0)
     setShared(false)
+    setPaused(false)
+    runTRef.current = 0
     setPhase('ready')
   }, [])
 
@@ -140,7 +146,9 @@ export default function UpdraftPage() {
       const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0
       last = ts
 
-      if (w.state === 'playing') {
+      if (w.state === 'playing' && !pausedRef.current) {
+        runTRef.current += dt
+        canvas.dataset.t = runTRef.current.toFixed(2)
         const ev = tick(w, dt)
         if (ev.pass) {
           sfx.play('pass')
@@ -154,7 +162,7 @@ export default function UpdraftPage() {
           let isBest = false
           if (modeRef.current === 'daily') setDailyBest(saveDailyBest('updraft', w.score))
           else { const prev = loadHiScore(); isBest = w.score > 0 && w.score > prev; setBest(saveHiScore(w.score)) }
-          setPhase('over')
+          setPhase('over'); overAtRef.current = performance.now()
           vo.play(isBest ? 'best' : 'over')
         }
       }
@@ -180,7 +188,7 @@ export default function UpdraftPage() {
 
   const onDown = useCallback(() => {
     const w = worldRef.current
-    if (!w || w.state !== 'playing') return // START launches the run; a tap only flaps while playing
+    if (!w || w.state !== 'playing' || pausedRef.current) return // START launches the run; a tap only flaps while playing (and not paused)
     flap(w)
     sfx.play('flap')
   }, [])
@@ -192,7 +200,7 @@ export default function UpdraftPage() {
     const h = (e: KeyboardEvent) => {
       if (e.key === ' ' || e.code === 'Space' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
         e.preventDefault()
-        onDown()
+        if (!pausedRef.current) onDown()
       }
     }
     window.addEventListener('keydown', h)
@@ -203,6 +211,46 @@ export default function UpdraftPage() {
     sfx.ensure()
     boot()
   }, [boot])
+
+  // M471: the end card takes Enter / Space = fly again (not a held key, not while a button has focus)
+  useEffect(() => {
+    if (phase !== 'over') return
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ' && e.code !== 'Space') return
+      if (e.repeat || performance.now() - overAtRef.current < 350) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return
+      e.preventDefault()
+      restart()
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [phase, restart])
+
+  // M471 pause: Esc / P toggles mid-run; losing focus (blur / hidden tab) pauses on its own
+  useEffect(() => {
+    if (phase !== 'playing') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' && e.key !== 'p' && e.key !== 'P') return
+      e.preventDefault()
+      setPaused((v) => !v)
+    }
+    const hold = () => setPaused(true)
+    const onVis = () => { if (document.visibilityState === 'hidden') hold() }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('blur', hold)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('blur', hold)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [phase])
+  // the bed rests while paused
+  useEffect(() => {
+    if (phase !== 'playing') return
+    if (paused) music.stop(); else music.start()
+  }, [paused, phase])
 
   const toggleMute = () => {
     sfx.ensure()
@@ -263,6 +311,16 @@ export default function UpdraftPage() {
           </div>
         )}
 
+        {phase === 'playing' && paused && (
+          <div data-pause className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-md bg-[#04040a]/72 text-center">
+            <div className="gx-title text-lg tracking-[0.3em] uppercase" style={{ color: ATHER, textShadow: `0 0 14px ${ATHER}` }}>paused</div>
+            <button data-pause-resume autoFocus onClick={() => setPaused(false)} className="gx-label text-[11px] text-[#04040a] hover:brightness-110 px-5 py-2 rounded-[2px]" style={{ background: ATHER, boxShadow: `0 0 18px ${ATHER}80` }}>
+              resume
+            </button>
+            <span className="text-[9px] font-mono tracking-[0.18em] uppercase" style={{ color: `${ATHER}80` }}>Esc · P</span>
+          </div>
+        )}
+
         {phase === 'over' && (
           <div className="absolute inset-0 overflow-y-auto bg-[#04040a]/75 rounded-md">
            <div className="min-h-full flex flex-col items-center justify-center gap-2.5 text-center px-6 py-4">
@@ -296,7 +354,7 @@ export default function UpdraftPage() {
         buttons={[{ id: 'flap', label: 'Fly', glyph: '➶', hint: 'tap', size: 'lg' }]}
         onPress={onDown}
         hint="tap to beat your wings · rise"
-        keyLegend={[{ keys: 'Space', label: 'fly' }, { keys: 'click', label: 'fly' }]}
+        keyLegend={[{ keys: 'Space', label: 'fly' }, { keys: 'click', label: 'fly' }, { keys: 'Esc / P', label: 'pause' }]}
       />
 
 
