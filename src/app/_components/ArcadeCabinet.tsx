@@ -141,7 +141,7 @@ export default function ArcadeCabinet({
         )}
         {!game && <div className="h-2.5 shrink-0" />}
         {children}
-        {/* M482: the ?panel=fill preview (renders nothing without the flag, so the live DOM is unchanged) */}
+        {/* M482: the filled side panel (best / daily top 3 / tagline); shown only in the desktop side-panel media block */}
         {side && game && <ArcadePanelFill gameId={game.id} rgb={rgb} accent={acc} />}
       </div>
 

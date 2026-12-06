@@ -1,10 +1,9 @@
 'use client'
 
-// M482 SIDE PANEL FILL — a PREVIEW for Alex, on only with ?panel=fill (nothing persisted). The M473 desktop side panel
+// M482 SIDE PANEL FILL — the DEFAULT since s2 (Alex 12-06: "FILLED panel wins"; the ?panel=fill preview gate is gone). The M473 desktop side panel
 // leaves most of its column empty under the page's own header / score row / key plate; this fills it with words and
 // numbers that already exist: the cabinet's best (per mode, as its card shows), today's daily top 3 (the shared
 // board), and the game's tagline from games.ts. The key legend is the page's own plate, already in the panel above.
-// Without the flag this renders NOTHING (no element, no style), so the live cabinet DOM is byte-identical.
 // It only shows inside the side-panel media block (desktop, >= SIDE_MIN_W): it sits in the housing grid's last
 // (1fr) row and that row becomes minmax(0, 1fr), so the fill can never grow the cabinet past the screen.
 
@@ -23,21 +22,12 @@ export const FILL_CSS = `
   }
 `
 
-export function usePanelFill(): boolean {
-  const [on, setOn] = useState(false)
-  useEffect(() => {
-    try { setOn(new URLSearchParams(window.location.search).get('panel') === 'fill') } catch {}
-  }, [])
-  return on
-}
-
 const plate = (rgb: string): React.CSSProperties => ({
   background: 'linear-gradient(to bottom, #15151d 0%, #0c0c12 55%, #08080d 100%)',
   boxShadow: `inset 0 2px 10px rgba(0,0,0,0.65), inset 0 0 24px rgba(${rgb},0.04), 0 6px 22px rgba(0,0,0,0.5)`,
 })
 
 export default function ArcadePanelFill({ gameId, rgb, accent }: { gameId: string; rgb: string; accent: string }) {
-  const on = usePanelFill()
   const game = gameById(gameId)
   const spec = PANEL_BEST[gameId]
   const [best, setBest] = useState<BestRow[]>([])
@@ -45,7 +35,6 @@ export default function ArcadePanelFill({ gameId, rgb, accent }: { gameId: strin
   const [num, setNum] = useState(0)
 
   useEffect(() => {
-    if (!on) return
     let live = true
     const n = dailyNumber()
     setNum(n)
@@ -57,9 +46,9 @@ export default function ArcadePanelFill({ gameId, rgb, accent }: { gameId: strin
     readBoard()
     const tb = setInterval(readBoard, 60000)
     return () => { live = false; clearInterval(t); clearInterval(tb) }
-  }, [on, gameId, spec?.board])
+  }, [gameId, spec?.board])
 
-  if (!on || !game) return null
+  if (!game) return null
   const dim = 'rgba(127,216,230,0.55)'
   return (
     <div data-ac-fill className="flex-col gap-2 pt-2">
@@ -78,7 +67,7 @@ export default function ArcadePanelFill({ gameId, rgb, accent }: { gameId: strin
       )}
       {spec?.board && (
         <div data-ac-fill-board className="rounded-xl border border-[#d4a843]/30 px-3 py-2" style={plate(rgb)}>
-          <div className="gx-label text-[10px] mb-1" style={{ color: accent }}>daily board · #{num}</div>
+          <div className="gx-label text-[10px] mb-1" style={{ color: accent }}>daily board{num ? ` · #${num}` : ''}</div>
           {top === null ? (
             <div className="text-[10px] font-mono py-1 text-center" style={{ color: dim }}>loading…</div>
           ) : top.length === 0 ? (
