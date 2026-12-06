@@ -21,6 +21,7 @@ import {
   stars,
   openSides,
 } from './lib/puzzle'
+import { HUE, MIX, DARK, BG, BEAD } from './lib/palette'
 import { NODES, loadProgress, recordClear, type Progress } from './lib/world'
 import { genTemplate, dailySeed, dailyKey, type Template } from './lib/generate'
 import { WorldMap } from './components/WorldMap'
@@ -31,11 +32,6 @@ import { screenMaxW, cabinetMaxW, canvasDpr } from '@/lib/arcade/fit'
 const CELL = 64
 const SIDE_DX = [0, 1, 0, -1]
 const SIDE_DY = [-1, 0, 1, 0]
-const HUE: Record<Hue, string> = { cyan: '#37e6ff', amber: '#ffb24a', rose: '#ff5d9e' }
-const MIX = '#8b8fa6'
-const DARK = '#16454f'
-const BG = '#04040a'
-const BEAD = '#e8feff'
 
 type Kind = 'node' | 'daily' | 'endless'
 

@@ -29,6 +29,7 @@ import {
   PIT_LIP,
   hueSat,
   hueGap,
+  swipeDir,
 } from './atherdash'
 
 let pass = 0
@@ -231,6 +232,14 @@ const stepN = (w: ReturnType<typeof makeWorld>, n: number, dt = 1 / 60) => { for
   jump(w3)
   ok('can hop again once grounded', near(w3.air, JUMP_DUR))
 }
+
+// phone swipe → action (M478)
+ok('swipe left', swipeDir(-40, 5) === 'left')
+ok('swipe right', swipeDir(40, -8) === 'right')
+ok('swipe up = hop', swipeDir(3, -40) === 'up')
+ok('swipe down = nothing', swipeDir(0, 40) === null)
+ok('short drag = nothing (a tap is not a move)', swipeDir(10, 4) === null)
+ok('45-degree drag = nothing', swipeDir(30, -30) === null)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

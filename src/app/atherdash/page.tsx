@@ -16,6 +16,7 @@ import {
   screenX,
   screenY,
   laneNearX,
+  swipeDir,
   loadHiScore,
   saveHiScore,
   HORIZON_Y,
@@ -201,6 +202,8 @@ export default function AtherdashPage() {
       const d = w.dist.toFixed(3)
       if (canvas.dataset.dist !== d) canvas.dataset.dist = d
       if (canvas.dataset.pops !== String(fx.popCount)) canvas.dataset.pops = String(fx.popCount)
+      if (canvas.dataset.lane !== String(w.lane)) canvas.dataset.lane = String(w.lane)
+      if (canvas.dataset.air !== (w.air > 0 ? '1' : '0')) canvas.dataset.air = w.air > 0 ? '1' : '0'
     }
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)
@@ -293,6 +296,24 @@ export default function AtherdashPage() {
     else swap(w, id === 'left' ? -1 : +1)
   }, [doJump])
 
+  // phone swipe on the play area (DESIGN.md: swipe L/R, not tap; swipe up = hop, as the deck's
+  // HOP). Touch / pen only, so a desktop mouse never steers by dragging; one action per stroke,
+  // fired the moment the drag crosses the threshold (a swipe answers before the finger lifts).
+  const swipeRef = useRef<{ id: number; x: number; y: number; done: boolean } | null>(null)
+  const onSwipeDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'mouse') return
+    swipeRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, done: false }
+  }, [])
+  const onSwipeMove = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    const s = swipeRef.current
+    if (!s || s.done || s.id !== e.pointerId) return
+    const a = swipeDir(e.clientX - s.x, e.clientY - s.y)
+    if (!a) return
+    s.done = true
+    deckPress(a === 'up' ? 'jump' : a)
+  }, [deckPress])
+  const onSwipeEnd = useCallback(() => { swipeRef.current = null }, [])
+
   return (
     <ArcadeCabinet gameId="atherdash" accent="#37e6ff" wall={1} maxWidth={cabinetMaxW(VW, VH)}>
       {/* header strip under the cabinet marquee (M468: the title lives on the marquee now) */}
@@ -310,6 +331,10 @@ export default function AtherdashPage() {
         <canvas
           ref={canvasRef}
           className="w-full h-full block touch-none rounded-md"
+          onPointerDown={onSwipeDown}
+          onPointerMove={onSwipeMove}
+          onPointerUp={onSwipeEnd}
+          onPointerCancel={onSwipeEnd}
           data-door-mana={ELEMENTS[3].light}
           data-wall-edge={WALL_EDGE}
           data-pit-lip={PIT_LIP}

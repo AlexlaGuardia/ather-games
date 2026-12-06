@@ -157,6 +157,7 @@ function run(w: World, frames: number, dt = 1 / 60) { for (let i = 0; i < frames
   while (!died && t < 60) { const ev = tick(w, 1 / 60); t += 1 / 60; if (ev.death) died = true }
   ok('a standing Dewbear loses a life', died && w.lives === START_LIVES - 1)
   ok('the hold starts at RESPAWN_HOLD', Math.abs(w.holdT - RESPAWN_HOLD) < 1e-9)
+  ok('a fresh warren has no caught spot; the hold remembers where the life was lost (M478 beat)', makeWorld(dailyLikeSeed).caughtAt === null && !!w.caughtAt && Number.isFinite(w.caughtAt[0]) && Number.isFinite(w.caughtAt[1]))
   const g0 = w.ghosts.map((g) => `${g.x},${g.y}`).join('|')
   setDir(w, 'left')
   run(w, Math.floor(RESPAWN_HOLD * 60) - 2)

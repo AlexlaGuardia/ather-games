@@ -92,6 +92,7 @@ export interface World {
   scatterWave: boolean // true = scatter, false = chase
   lives: number
   holdT: number // seconds of respawn hold left (0 = moving); nothing moves while > 0
+  caughtAt: [number, number] | null // where the last life was lost (the hold's life-lost beat draws there)
   score: number
   state: GameState
   spawn: [number, number] // player spawn
@@ -160,7 +161,7 @@ export function makeWorld(seed: number): World {
   const w: World = {
     grid, px: spawn[0], py: spawn[1], dir: null, queued: null, ghosts,
     motesLeft: motes, frightT: 0, combo: 0, waveT: 0, scatterWave: true,
-    lives: START_LIVES, holdT: 0, score: 0, state: 'ready', spawn: [spawn[0], spawn[1]], rng,
+    lives: START_LIVES, holdT: 0, caughtAt: null, score: 0, state: 'ready', spawn: [spawn[0], spawn[1]], rng,
   }
   return w
 }
@@ -308,7 +309,7 @@ function collide(w: World, ev: TickEvents) {
       w.lives--
       ev.death = true
       if (w.lives <= 0) { w.state = 'dead'; w.score += 0 }
-      else { resetPositions(w); w.holdT = RESPAWN_HOLD }
+      else { w.caughtAt = [w.px, w.py]; resetPositions(w); w.holdT = RESPAWN_HOLD }
       return // one death per tick
     }
   }

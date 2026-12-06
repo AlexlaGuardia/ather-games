@@ -178,6 +178,17 @@ export function swap(w: World, dir: number) {
   w.lane = Math.max(0, Math.min(LANES - 1, w.lane + Math.sign(dir)))
 }
 
+// Phone swipe on the play area (DESIGN.md: swipe L/R, NOT tap): a mostly-horizontal drag of
+// SWIPE_MIN px = a lane, a mostly-upward one = hop. Down / short / diagonal-ish = nothing.
+export const SWIPE_MIN = 24
+export function swipeDir(dx: number, dy: number, min = SWIPE_MIN): 'left' | 'right' | 'up' | null {
+  const ax = Math.abs(dx), ay = Math.abs(dy)
+  if (Math.max(ax, ay) < min) return null
+  if (ax >= ay * 1.2) return dx < 0 ? 'left' : 'right'
+  if (ay >= ax * 1.2 && dy < 0) return 'up'
+  return null
+}
+
 // Hop. Only while grounded — no double-hop, so you can't sit in the air forever.
 export function jump(w: World) {
   if (w.state !== 'playing') return

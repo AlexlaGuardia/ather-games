@@ -24,6 +24,7 @@ import {
   COLS,
   ROWS,
   START_LIVES,
+  RESPAWN_HOLD,
   MOGLIN_COLOR,
   DEWBEAR_COLOR,
   type World,
@@ -43,6 +44,8 @@ const BLOOM = '#7fffc0' // wildbloom (wild Ather = green-cyan)
 const FRIGHT = '#5b6fd8' // a deflated Moglin (worried pale blue)
 const ACCENT = '#37d4e6'
 const JOY_R = 56
+const CAUGHT = '#ff5d6e' // the life-lost beat (a catch flash; no Moglin owns it)
+const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 type Phase = 'ready' | 'playing' | 'dead' | 'won'
 
@@ -81,6 +84,9 @@ export default function DewdropPage() {
   const pausedRef = useRef(false); pausedRef.current = paused
   const [leader, setLeader] = useState<{ number: number; top: LbEntry } | null>(null)
   const overAtRef = useRef(0) // when the over card appeared (Enter restart waits 350 ms)
+  // M478: the respawn hold is the life-lost beat (canvas flash/fade at the caught spot + a lives pip dropping)
+  const [holding, setHolding] = useState(false)
+  const holdingRef = useRef(false)
 
   useNoScroll()
 
@@ -93,6 +99,7 @@ export default function DewdropPage() {
     deck.current = { active: false, x: 0, y: 0 }
     heldDirs.current.length = 0
     setScore(0); setLives(START_LIVES); setNewBest(false); setShared(false); setPaused(false)
+    holdingRef.current = false; setHolding(false)
     setPhase('ready')
   }, [])
 
@@ -189,7 +196,12 @@ export default function DewdropPage() {
         syncT.current += dt
         if (syncT.current >= 0.1) { syncT.current = 0; setScore(w.score) }
       }
-      render(canvas, w, ts, joy.current)
+      const h = w.state === 'playing' && w.holdT > 0
+      if (h !== holdingRef.current) { holdingRef.current = h; setHolding(h) }
+      const rm = reducedMotion()
+      const hold = h ? (rm ? 'static' : 'motion') : '0'
+      if (canvas.dataset.hold !== hold) canvas.dataset.hold = hold // probe for the prod check
+      render(canvas, w, ts, joy.current, rm)
     }
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)
@@ -277,6 +289,10 @@ export default function DewdropPage() {
           {Array.from({ length: Math.max(0, lives) }).map((_, i) => (
             <span key={i} className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: DEWBEAR_COLOR, boxShadow: `0 0 6px ${DEWBEAR_COLOR}` }} />
           ))}
+          {holding && (
+            // the life just lost: drops and fades over the hold; reduced motion = a static hollow pip
+            <span data-life-lost className="dd-life-lost inline-block w-2.5 h-2.5 rounded-full" style={{ borderColor: DEWBEAR_COLOR, ['--dd-hold' as string]: `${RESPAWN_HOLD}s` } as React.CSSProperties} />
+          )}
         </span>
       </div>
 
@@ -362,6 +378,20 @@ export default function DewdropPage() {
         hint="tap a direction to turn · grab a wildbloom · clear the dew"
         keyLegend={[{ keys: 'W A S D', label: 'turn' }]}
       />
+      <style jsx>{`
+        .dd-life-lost {
+          border: 1.5px solid;
+          animation: dd-life-drop var(--dd-hold) ease-in forwards;
+        }
+        @keyframes dd-life-drop {
+          0% { transform: translateY(0) scale(1); opacity: 1; background: #ff5d6e; }
+          25% { transform: translateY(0) scale(1.35); opacity: 1; background: #ff5d6e; }
+          100% { transform: translateY(12px) scale(0.4); opacity: 0; background: transparent; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .dd-life-lost { animation: none; opacity: 0.7; background: transparent; }
+        }
+      `}</style>
     </ArcadeCabinet>
   )
 }
@@ -371,7 +401,7 @@ const sx = (tx: number) => (tx + 0.5) * TILE
 const sy = (tyy: number) => (tyy + 0.5) * TILE
 
 // ── rendering ───────────────────────────────────────────────────────────────────
-function render(canvas: HTMLCanvasElement, w: World, ts: number, joy: Joy) {
+function render(canvas: HTMLCanvasElement, w: World, ts: number, joy: Joy, rm: boolean) {
   const dpr = canvasDpr(canvas.clientWidth, VW, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1) // M473: crisp when the desktop cabinet scales the screen up
   if (canvas.width !== VW * dpr || canvas.height !== VH * dpr) {
     canvas.width = VW * dpr
@@ -416,8 +446,14 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, joy: Joy) {
   // ── the four Moglins ──────────────────────────────────────────────────────────
   for (const g of w.ghosts) drawMoglin(ctx, g, w, t)
 
-  // ── the Dewbear (round, chomping toward its heading) ──────────────────────────
+  // ── the life-lost beat (M478): during the respawn hold the caught spot marks where it happened ──
+  const k = w.holdT > 0 ? 1 - w.holdT / RESPAWN_HOLD : 1 // 0 → 1 across the hold
+  if (w.holdT > 0 && w.caughtAt) drawCaught(ctx, w.caughtAt, k, rm)
+
+  // ── the Dewbear (round, chomping toward its heading); blinks back in through the hold ──
+  if (w.holdT > 0 && !rm) ctx.globalAlpha = Math.floor(k * 12) % 2 ? 0.25 : 1
   drawDewbear(ctx, w, t)
+  ctx.globalAlpha = 1
 
   // ── fright timer pip + touch joystick ─────────────────────────────────────────
   if (w.frightT > 0) {
@@ -435,6 +471,37 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, joy: Joy) {
     ctx.globalAlpha = 0.8; ctx.fillStyle = DEWBEAR_COLOR; dot(ctx, joy.baseX + dx, joy.baseY + dy, 15)
     ctx.globalAlpha = 1
   }
+}
+
+// a lost life: a red flash on the warren, then the Dewbear's ghost shrinks and fades at the caught
+// spot inside a widening ring; reduced motion = one static dashed ring there for the whole hold.
+function drawCaught(ctx: CanvasRenderingContext2D, at: [number, number], k: number, rm: boolean) {
+  const x = sx(at[0]), y = sy(at[1])
+  const r = TILE * 0.42
+  ctx.save()
+  if (rm) {
+    ctx.globalAlpha = 0.85
+    ctx.strokeStyle = CAUGHT
+    ctx.lineWidth = 2
+    ctx.setLineDash([4, 3])
+    ring(ctx, x, y, r * 1.5)
+    ctx.restore()
+    return
+  }
+  if (k < 0.2) {
+    ctx.globalAlpha = 0.22 * (1 - k / 0.2)
+    ctx.fillStyle = CAUGHT
+    ctx.fillRect(0, 0, VW, VH)
+  }
+  ctx.globalAlpha = Math.max(0, 1 - k)
+  ctx.fillStyle = DEWBEAR_COLOR
+  ctx.shadowBlur = 14; ctx.shadowColor = DEWBEAR_COLOR
+  dot(ctx, x, y, Math.max(0.5, r * (1 - k)))
+  ctx.shadowBlur = 0
+  ctx.strokeStyle = CAUGHT
+  ctx.lineWidth = 2.5
+  ring(ctx, x, y, r * (1 + 1.8 * k))
+  ctx.restore()
 }
 
 function drawDewbear(ctx: CanvasRenderingContext2D, w: World, t: number) {
