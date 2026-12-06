@@ -68,6 +68,12 @@ export const GEN_BEHIND = 200 // cull terrain this far behind
 export const SEG_MIN = 130
 export const SEG_MAX = 340
 export const GAP_MIN = 70
+// M480 the opening: endless/daily ran ~8-14 s of flat runway before the first tear (median first gap
+// x≈1490 at 150 px/s ≈ 10 s). One narrow, rng-free tear inside the nursery gives the run its first read
+// ~3 s in: TEACH_GAP < GAP_MIN, so any held hop clears it (a full hold carries ~170 px). No mote: fuel/score
+// past the opening stay exactly as before.
+export const TEACH_X = 440
+export const TEACH_GAP = 52
 
 // ── movements (canon: game/vault.md — the crossing told as a DESCENT into the greying) ─────────────
 // The crossing is eternal (no arrival). Story mode is the myth told in movements: named stretches of the
@@ -87,12 +93,13 @@ export interface MovementCfg {
   hazMul: number     // hazard-DENSITY scalar (1 = endless density) — low = a gentle teaching movement
   runway: number     // flat hazard-free lead-in
   ledges?: boolean   // BLOCKOUT (2026-07-21): overlay a high-road of broken structure-ledges (the high/low pathing)
+  teach?: boolean    // M480: carve ONE narrow taught tear into the nursery runway (rng-free, so the course past it is byte-identical)
 }
 
 // endless / daily = the crossing without end (original single-ramp feel preserved)
 export const ENDLESS_CFG: MovementCfg = {
   id: 'endless', name: 'The Crossing', blurb: 'the crossing without end',
-  goalDist: 0, diffBase: 0, diffSpan: 1, gaps: true, foes: true, spikes: true, hazMul: 1, runway: RUNWAY,
+  goalDist: 0, diffBase: 0, diffSpan: 1, gaps: true, foes: true, spikes: true, hazMul: 1, runway: RUNWAY, teach: true,
 }
 // Endless-mode play with the high-road blockout on (Daily still uses ENDLESS_CFG so its leaderboard is untouched)
 export const ENDLESS_LEDGES_CFG: MovementCfg = { ...ENDLESS_CFG, ledges: true }
@@ -266,7 +273,13 @@ export function makeWorld(seed: number, cfg: MovementCfg = ENDLESS_CFG): World {
     genX: 0, lastTop: TOP_BASE, events: [],
   }
   // the nursery: a flat hazard-free runway so the player gets going (Seedfall/Driftling lesson)
-  w.segs.push({ x0: -RUNNER_SX, x1: cfg.runway, top: TOP_BASE })
+  if (cfg.teach && cfg.gaps && cfg.runway >= TEACH_X + TEACH_GAP + 200) {
+    // M480: the taught tear — split the runway, no rng drawn, so generate() continues exactly as before
+    w.segs.push({ x0: -RUNNER_SX, x1: TEACH_X, top: TOP_BASE })
+    w.segs.push({ x0: TEACH_X + TEACH_GAP, x1: cfg.runway, top: TOP_BASE })
+  } else {
+    w.segs.push({ x0: -RUNNER_SX, x1: cfg.runway, top: TOP_BASE })
+  }
   w.genX = cfg.runway
   generate(w)
   return w

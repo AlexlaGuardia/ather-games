@@ -3,6 +3,7 @@ import {
   makeWorld, tick, pressJump, releaseJump,
   diffAt, speedAt, // ensure exports resolve
   TOP_BASE, FOE_W, FOE_H, SPIKE_H, MOTE_R, JUMP_V0, DEATH_Y, RUNNER_H, RUNWAY,
+  bakeLevel, levelCfg, ENDLESS_CFG, ENDLESS_LEDGES_CFG, TEACH_X, TEACH_GAP, GAP_MIN,
   type World, type Seg, type BoundState,
 } from './vault'
 
@@ -251,6 +252,51 @@ function flat(w: World) {
   w.events.length = 0
   pressJump(w); tick(w, 0.016) // press again mid-air — nothing to spend
   ok('cannot air-jump without stomping', !w.events.some(e => e.type === 'jump'))
+}
+
+// 16. M480 the opening — endless/daily get ONE taught tear inside the nursery (~3 s in, not ~10 s),
+// and everything past the nursery is byte-identical to a run without it (same seed → same course,
+// same hazards, same motes, same rng stream). Story levels never get it.
+{
+  const firstGap = (segs: Seg[]) => { for (let i = 0; i + 1 < segs.length; i++) if (segs[i + 1].x0 > segs[i].x1 + 1) return { x: segs[i].x1, w: segs[i + 1].x0 - segs[i].x1 }; return null }
+  const g = firstGap(bakeLevel(5, ENDLESS_CFG, 4000).segs)
+  ok('endless: first tear arrives early (taught, inside the nursery)', !!g && g.x === TEACH_X && g.x < RUNWAY)
+  ok('endless: the taught tear is narrower than any generated tear', !!g && g.w === TEACH_GAP && TEACH_GAP < GAP_MIN)
+  ok('endless: no mote/foe/spike added by the opening', (() => {
+    const L = bakeLevel(5, ENDLESS_CFG, RUNWAY)
+    return L.foes.length === 0 && L.spikes.length === 0 && L.motes.length === 0
+  })())
+  // a plain held hop timed off the lip clears it
+  {
+    const w = makeWorld(5); pressJump(w); releaseJump(w)
+    for (let i = 0; i < 400 && !(w.grounded && w.dist > TEACH_X - 30); i++) tick(w, 1 / 60)
+    pressJump(w)
+    for (let i = 0; i < 18; i++) tick(w, 1 / 60)
+    releaseJump(w)
+    for (let i = 0; i < 120 && w.state === 'playing'; i++) tick(w, 1 / 60)
+    ok('a held hop clears the taught tear', w.state === 'playing' && w.dist > TEACH_X + TEACH_GAP + 40)
+  }
+  // no jump → the taught tear is a real tear
+  {
+    const w = makeWorld(5); pressJump(w); releaseJump(w)
+    for (let i = 0; i < 600 && w.state === 'playing'; i++) tick(w, 1 / 60)
+    ok('no hop → falls into the taught tear', w.state === 'dead' && w.dist < TEACH_X + TEACH_GAP + 60)
+  }
+  // past the nursery: identical to a world built without the opening, for many seeds
+  const sig = (L: ReturnType<typeof bakeLevel>) => JSON.stringify([
+    L.segs.filter(s => s.x0 >= RUNWAY), L.foes, L.spikes, L.motes, L.ledges,
+  ])
+  let same = 0, nonEmpty = 0, haz = 0
+  for (let s = 1; s <= 120; s++) {
+    const a = bakeLevel(s, ENDLESS_CFG, 9000), b = bakeLevel(s, { ...ENDLESS_CFG, teach: false }, 9000)
+    if (sig(a) === sig(b)) same++
+    if (a.segs.filter(x => x.x0 >= RUNWAY).length > 5 && a.motes.length > 3) nonEmpty++
+    haz += a.foes.length + a.spikes.length
+  }
+  ok('past the opening: course byte-identical with/without the taught tear (120 seeds)', same === 120 && nonEmpty === 120 && haz > 120)
+  ok('ledged endless keeps the opening too', firstGap(bakeLevel(5, ENDLESS_LEDGES_CFG, 3000).segs)?.x === TEACH_X)
+  // story levels: untouched (their own short runways; layouts are learnable/authored)
+  ok('story levels get no taught tear', [levelCfg(0, 0), levelCfg(2, 4), levelCfg(5, 9)].every(c => !c.teach))
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

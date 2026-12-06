@@ -4,7 +4,8 @@ import { makeWorld, tick, pressJump, releaseJump, speedAt, STEP_UP, FOE_W, type 
 
 function botRun(seed: number, maxT = 90): { dist: number; cause: string; t: number } {
   const w = makeWorld(seed); pressJump(w)
-  let holding = false, releaseX = -Infinity
+  let holding = true, releaseX = 60 // M480: the opening press is a real jump; release it like any other (a never-released
+  // start press left `held` latched true until the bot's first own jump, so its runs hinged on where that came)
   const dt = 1 / 60
   let t = 0
   while (w.state === 'playing' && t < maxT) {
