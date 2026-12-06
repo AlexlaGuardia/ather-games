@@ -28,6 +28,10 @@
   "verdict": "keep",
   "at": "2026-12-02T21:21:50.401Z"
  },
+ "M108": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:33:17.046Z"
+ },
  "M114": {
   "verdict": "keep",
   "at": "2026-12-02T21:22:10.400Z"
@@ -74,9 +78,21 @@
   "verdict": "keep",
   "at": "2026-12-02T21:41:34.777Z"
  },
+ "M188": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:40:57.620Z"
+ },
  "M193": {
   "verdict": "keep",
   "at": "2026-12-02T21:41:03.707Z"
+ },
+ "M203": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:22:04.180Z"
+ },
+ "M204": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:10:35.535Z"
  },
  "M210": {
   "verdict": "keep",
@@ -292,5 +308,355 @@
  "M379": {
   "verdict": "keep",
   "at": "2026-12-03T10:36:13.855Z"
+ },
+ "M380": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:24:51.616Z"
+ },
+ "M381": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:33:07.283Z"
+ },
+ "M382": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:37:08.728Z"
+ },
+ "M383": {
+  "verdict": "fix",
+  "note": "oh i got an idea what if lingston is under attack by the hollows.. i noticed a champion in the image here and thought maybe this is the last carnival left and the player gets there just in time to save lingston for the champion and clear the area ",
+  "at": "2026-12-04T10:39:57.448Z"
+ },
+ "M384": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:40:05.856Z"
+ },
+ "M386": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:23:20.025Z"
+ },
+ "M389": {
+  "verdict": "fix",
+  "note": "lets make the packets cost about 300 marks for regular packs 1k for the special packs and 3k for awakened packs later, as we add more cards each pool adds to the next so the 3k has the largest pool but also the coolest cards",
+  "at": "2026-12-04T10:27:57.808Z"
+ },
+ "M390": {
+  "verdict": "fix",
+  "note": "the wooden background is getting old already plus the element boxes if we could make them solid and maybe make them match the element with some kind of design",
+  "at": "2026-12-04T10:29:52.583Z"
+ },
+ "M391": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:30:23.487Z"
+ },
+ "M392": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:30:57.116Z"
+ },
+ "M395": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:29:24.059Z"
+ },
+ "M396": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:40:44.765Z"
+ },
+ "M397": {
+  "verdict": "fix",
+  "note": "nice work next on the map the map space should be interractable as soon as opened so the player can click on the screen and drag it around .. but then if a waypoint or stop is selected the map should automatically center on that destination and a \"step through\" thing apears in the top center of the map click to confirm the quick travel",
+  "at": "2026-12-04T10:36:52.718Z"
+ },
+ "M398": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:33:27.230Z"
+ },
+ "M399": {
+  "verdict": "fix",
+  "note": "the only problem with this is that in the tutorial if they choose brightstead theres no way back.. i thought we agreed to use the gate at the center of the city for the spine?",
+  "at": "2026-12-06T15:31:27.129Z"
+ },
+ "M400": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:23:27.774Z"
+ },
+ "M401": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:30:09.849Z"
+ },
+ "M402": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:31:54.091Z"
+ },
+ "M403": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:31:14.478Z"
+ },
+ "M404": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:32:50.111Z"
+ },
+ "M405": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:31:18.412Z"
+ },
+ "M406": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:24:08.253Z"
+ },
+ "M407": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:24:36.547Z"
+ },
+ "M409": {
+  "verdict": "keep",
+  "at": "2026-12-04T10:25:12.618Z"
+ },
+ "M411": {
+  "verdict": "fix",
+  "note": "close but lets remove one of those empty slots ..a chord can only hold four.. and instead of cards lets just leave it as a stage they stand in together with a spotlight effect on the avatar selected, so if the whole chord is here they would all be seen standing as a team with their equipt spirit trio's standing behind them",
+  "at": "2026-12-06T15:16:39.863Z"
+ },
+ "M413": {
+  "verdict": "fix",
+  "note": "close but this is a third person perspective.. what we need is the first person view of the player with the table in front of them and the other players sitting around it..",
+  "at": "2026-12-06T15:12:44.045Z"
+ },
+ "M414": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:12:51.116Z"
+ },
+ "M416": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:26:43.130Z"
+ },
+ "M417": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:00:54.601Z"
+ },
+ "M418": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:09:09.527Z"
+ },
+ "M422": {
+  "verdict": "fix",
+  "note": "yes but no.. im thinking in the shipyard there will be an area to manage stored vehicles and here the player equips keys maybe in the character tab of the inventory we can have an icon that indicates what courser is equip but lets not clutter the hotbar ",
+  "at": "2026-12-06T15:19:26.306Z"
+ },
+ "M424": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:19:37.300Z"
+ },
+ "M425": {
+  "verdict": "keep",
+  "at": "2026-12-06T14:58:09.925Z"
+ },
+ "M426": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:07:38.400Z"
+ },
+ "M427": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:26:35.012Z"
+ },
+ "M428": {
+  "verdict": "fix",
+  "note": "ill tune it in the bench to get better particle numbers",
+  "at": "2026-12-06T15:02:09.873Z"
+ },
+ "M429": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:22:12.996Z"
+ },
+ "M430": {
+  "verdict": "fix",
+  "note": "yea its getting better but the points system is a little rough rn im stuck on a level that i cant hit the score ..maybe some little tweaks for bonuses on combos like everytime something is triggered ",
+  "at": "2026-12-06T15:26:25.612Z"
+ },
+ "M431": {
+  "verdict": "fix",
+  "note": "id like to sculpt and set up the obsticle course myself in creative if we can rework the build tool so it can be used to place assets.. or if you have a better idea im all ears",
+  "at": "2026-12-06T15:21:46.711Z"
+ },
+ "M433": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:02:13.489Z"
+ },
+ "M434": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:02:33.046Z"
+ },
+ "M435": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:02:55.978Z"
+ },
+ "M436": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:31:31.846Z"
+ },
+ "M437": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:31:35.365Z"
+ },
+ "M438": {
+  "verdict": "fix",
+  "note": "..i dont think we need the big circle..plus its too small ..what we have here is what i have painted so far to see how it comes out",
+  "at": "2026-12-06T15:32:49.323Z"
+ },
+ "M439": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:32:53.122Z"
+ },
+ "M440": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:03:02.052Z"
+ },
+ "M441": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:03:18.351Z"
+ },
+ "M442": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:03:22.456Z"
+ },
+ "M443": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:03:25.263Z"
+ },
+ "M444": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:03:37.227Z"
+ },
+ "M445": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:33:06.788Z"
+ },
+ "M447": {
+  "verdict": "keep",
+  "at": "2026-12-06T14:58:22.537Z"
+ },
+ "M449": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:07:43.865Z"
+ },
+ "M450": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:03:42.922Z"
+ },
+ "M451": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:03:47.593Z"
+ },
+ "M452": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:07:23.384Z"
+ },
+ "M453": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:09:04.275Z"
+ },
+ "M455": {
+  "verdict": "fix",
+  "note": "okay so i have an idea so fix this.. in creative mode the \"zone\" tool we will replace with a more useful version for painting the district border (a dif color for each city and yellow for the wilds zones and brown for small lone villages) with a toggle like the pois so i can turn it on or off ",
+  "at": "2026-12-06T15:37:49.180Z"
+ },
+ "M456": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:38:07.368Z"
+ },
+ "M457": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:21:55.344Z"
+ },
+ "M460": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:38:20.095Z"
+ },
+ "M461": {
+  "verdict": "fix",
+  "note": "keep but i want to be able to see the tunnel entrance in creative so i can sculpt around it.. from here i can already tell the top has gaps",
+  "at": "2026-12-06T15:39:30.599Z"
+ },
+ "M462": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:26:58.988Z"
+ },
+ "M463": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:27:12.851Z"
+ },
+ "M464": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:27:30.426Z"
+ },
+ "M466": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:27:33.554Z"
+ },
+ "M467": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:27:38.769Z"
+ },
+ "M468": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:27:41.692Z"
+ },
+ "M469": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:27:46.161Z"
+ },
+ "M470": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:27:49.308Z"
+ },
+ "M471": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:27:52.733Z"
+ },
+ "M472": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:27:55.857Z"
+ },
+ "M473": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:28:00.529Z"
+ },
+ "M474": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:28:06.440Z"
+ },
+ "M475": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:28:10.158Z"
+ },
+ "M477": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:28:14.205Z"
+ },
+ "M478": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:28:19.448Z"
+ },
+ "M479": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:28:46.092Z"
+ },
+ "M480": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:28:49.323Z"
+ },
+ "M481": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:28:58.853Z"
+ },
+ "M482": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:29:01.840Z"
+ },
+ "M484": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:29:15.169Z"
+ },
+ "M485": {
+  "verdict": "keep",
+  "at": "2026-12-06T15:29:18.548Z"
  }
 }
