@@ -1,5 +1,5 @@
 // BETA M145 + M212: the tutorial's guidance, played on prod (desktop 1280x800 AND 390x844 phone, both in one run).
-// A FRESH keeper: the 3D '!' (window.__questBang) stands over Greg at step 1; Greg's Beat 1 hands the grimoire -> the first-time
+// A FRESH keeper: the 3D '!' (window.__questBang) stands over Greg at step 1, then the tour's stops; the fold (M282 s2, was Beat 1) hands the grimoire -> the first-time
 //   arrow (window.__arrow, [data-hud="first-arrow"]) points at the hotbar slot it landed in, hidden while a talk box is up; the '!'
 //   has moved to the tour's first stop; picking the slot retires the arrow; a reload never brings it back; the next stop wears the '!'.
 // D a VETERAN (old save, First Steps long done): neither the '!' nor an arrow, nothing armed.  0 page errors.
@@ -12,6 +12,7 @@ import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 import { SETTLERS, SETTLEMENT, pickTarget } from '../src/app/shimmer/open/ather/first-settlement'
 import { FIRST_STEPS_TITLE } from '../src/app/shimmer/open/ather/first-steps'
 import { FOLD_TEXT } from '../src/app/shimmer/open/ather/garden-fold'
+import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { KAEL_INVITE } from '../src/app/shimmer/open/shared/opening-chain'
 import { gladeKeepers, gladeNewbornSpot, gregInGlade } from '../src/app/shimmer/open/ather/glade-cluster'
 import { setGladePeople } from '../src/app/shimmer/open/ather/glade-people'   // M153 s1c-1: people stand where the site's layer puts them
@@ -123,6 +124,7 @@ type K = Awaited<ReturnType<typeof open>>
 const bang = (k: K) => k.p.evaluate(() => (window as any).__questBang ?? null) as Promise<any>
 const arrow = (k: K) => k.p.evaluate(() => { const a = (window as any).__arrow ?? null, el = document.querySelector('[data-hud="first-arrow"]'), r = el?.getBoundingClientRect(); return { a, el: r ? { x: r.left + r.width / 2, top: r.top, bottom: r.bottom } : null } }) as Promise<any>
 const arrowsSave = async (k: K) => JSON.parse(await k.store('open.arrows.v1') ?? 'null')
+const pick = (k: K, l: string) => k.p.evaluate((l: string) => { [...document.querySelectorAll<HTMLButtonElement>('[data-talk-option]')].find(e => (e.textContent ?? '').includes(l))?.click() }, l).then(() => sleep(700))
 const d2 = (a: any, b: any) => (a && b ? Math.hypot(a.x - b.x, a.z - b.z) : 1e9)
 const face = async (k: K, t: { x: number; z: number }) => { const s = await k.p.evaluate(() => { const q = (window as any).__ather.state(); return { x: q.px, z: q.pz } }); await k.A('look', Math.atan2(-(t.x - s.x), -(t.z - s.z)), 0.12); await sleep(1200) }
 try {
@@ -140,8 +142,36 @@ try {
     await face(k, g); await p.screenshot({ path: `${out}/${T}-a-bang-greg.png` })
     let t = await k.tut()
     for (let n = 0; n < 6 && !t.greg.wilds; n++) { await k.greg([L('greg.b1.choice.c'), L('greg.b1.choice.a'), L('greg.b1.choice.b')]); t = await k.tut() }
-    ok(t.greg.wilds && t.gifts.includes('grimoire'), `${T}: Greg's Beat 1 heard, the grimoire handed`)
+    // M446 s4 (12-06): M282 s2 (11-29, signed shimmer-quest-glade-tutorial-m282.md) MOVED the grimoire out of Beat 1: Greg hands it
+    // right after the fold ('open your garden'), greg.grimoire.1-4, the arrow pinned on .2 (grimoireOwed = live && folded). So Beat 1
+    // hands nothing and the '!' goes straight to the tour; the arrow legs (same asserts) run after the fold, the save walked to it the
+    // m282-glade-check way (the tour heard, the fold beat reached, grey granted).
+    ok(t.greg.wilds && !t.gifts.includes('grimoire'), `${T}: Greg's Beat 1 heard, no grimoire yet (M282 s2: it comes with the fold)`)
     await poll(() => p.evaluate(() => !!(window as any).__walk?.()?.step), 8000); await unwalk(p, `${T} after greg.wilds (M351 W1-W5)`)
+    if (await p.evaluate(() => !!document.querySelector('[data-panel="options"]'))) { await p.keyboard.press('Escape'); await sleep(800) }
+    ok(!(await arrow(k)).el && (await arrowsSave(k)) === null, `${T}: no arrow after Beat 1 (nothing handed)`)
+    // the '!' has moved to the tour's first stop
+    const j2 = await k.journal(); b = await bang(k)
+    ok(b?.on && d2(b, j2.fs.where) < 0.5 && d2(b, g) > 1, `${T}: step done -> the '!' moved to the tour's first stop (${TOUR[0]}: ${b?.x?.toFixed(1)},${b?.z?.toFixed(1)})`)
+    const f0 = await k.at(TOUR[0]); if (f0) { await face(k, f0); await p.screenshot({ path: `${out}/${T}-c-bang-${TOUR[0]}.png` }) }
+    await p.keyboard.press('Escape'); await sleep(500)
+    // the next stop: the '!' moves again
+    ok(await k.friend(TOUR[0]), `${T}: ${TOUR[0]} heard`)
+    await k.step(`${T} A ${TOUR[1]}`, L(`quest.b1.step.${TOUR[1]}`), 1, 1)
+    // M251 s2 (17bccc5c): Bonn's pruner lights the dial = director beat 8, where the '!' waits (one guide per beat). Press the dial as a keeper
+    // would (the save's dial 'done', m194-tool-beat-check owns the dial itself) so the next beat, the tour's next stop, is current.
+    await p.evaluate(() => { const t = JSON.parse(localStorage.getItem('open.tutorial.v1') ?? 'null'); if (t && t.dial !== 'done') { t.dial = 'done'; localStorage.setItem('open.tutorial.v1', JSON.stringify(t)); window.dispatchEvent(new Event('ather-tutorial')) } })
+    const j3 = await k.journal(); ok(await poll(async () => d2(await bang(k), j3.fs.where) < 0.5, 6000), `${T}: the '!' moved on to ${TOUR[1]}`)
+    // ── A2: the fold, then Greg's grimoire beat ──
+    await p.evaluate(() => { const k = Object.keys(localStorage).find(x => x.endsWith('open.tutorial.v1'))!; const o = JSON.parse(localStorage.getItem(k)!); Object.assign(o, { greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], b2: 'accepted', m70: 'thanked', fs: 'done' }); localStorage.setItem(k, JSON.stringify(o)) })
+    await k.A('resetGarden'); await sleep(300); await k.A('grant', 130); await sleep(500)
+    await k.A('open', 'greg'); await poll(async () => (await k.opts()).includes(FOLD_TEXT.ask), 10000)
+    const heardG: string[] = []
+    if ((await k.opts()).includes(FOLD_TEXT.ask)) { await pick(k, FOLD_TEXT.ask); await poll(async () => (await k.line()) === FOLD_TEXT.done, 8000)
+      for (let i = 0; i < 6 && !heardG.includes(L('greg.grimoire.4')); i++) { if (!(await k.opts()).includes(ANSWERS.more)) break; await pick(k, ANSWERS.more); await poll(async () => !!(await k.line()), 4000); heardG.push(await k.line()) } }
+    await p.keyboard.press('Escape'); await sleep(800)
+    t = await k.tut()
+    ok(t.folded && t.gifts.includes('grimoire') && [1, 2, 3, 4].every(i => heardG.includes(L(`greg.grimoire.${i}`))), `${T}: the fold, then greg.grimoire.1-4: the grimoire handed (${heardG.length} lines)`)
     // the talk helper ends on an Escape; a talk that had already closed itself turns that Escape into the Options menu (which, rightly, hides the arrow too)
     const optsUp = await p.evaluate(() => !!document.querySelector('[data-panel="options"]'))
     if (optsUp) { await p.keyboard.press('Escape'); await sleep(800) }
@@ -169,21 +199,8 @@ try {
     ok(await poll(async () => !(await arrow(k)).el, 6000), `${T}: picked -> the arrow is gone`)
     ok((await arrowsSave(k))?.done?.includes('grimoire') && !(await arrowsSave(k))?.armed?.includes('grimoire'), `${T}: retired in the save`)
     await p.screenshot({ path: `${out}/${T}-d-used.png` })
-    // the '!' has moved to the tour's first stop. M251 s2 (17bccc5c): the director draws ONE guide per beat, so the '!' waits for beat 7 (Bonn)
-    // until the grimoire arrow (beat 3) is retired; the assert is unchanged, it just reads once the slot is picked.
-    const j2 = await k.journal(); b = await bang(k)
-    ok(b?.on && d2(b, j2.fs.where) < 0.5 && d2(b, g) > 1, `${T}: step done -> the '!' moved to the tour's first stop (${TOUR[0]}: ${b?.x?.toFixed(1)},${b?.z?.toFixed(1)})`)
-    const f0 = await k.at(TOUR[0]); if (f0) { await face(k, f0); await p.screenshot({ path: `${out}/${T}-c-bang-${TOUR[0]}.png` }) }
-    await p.keyboard.press('Escape'); await sleep(500)
     await k.load(); if ((await k.A('zone')) !== 'glade') { await k.A('travel', { kind: 'glade' }); await k.zone('glade') }
     await sleep(3000); ok(!(await arrow(k)).el && (await arrow(k)).a?.shown !== true, `${T}: a reload never brings it back`)
-    // the next stop: the '!' moves again
-    ok(await k.friend(TOUR[0]), `${T}: ${TOUR[0]} heard`)
-    await k.step(`${T} A ${TOUR[1]}`, L(`quest.b1.step.${TOUR[1]}`), 1, 1)
-    // M251 s2 (17bccc5c): Bonn's pruner lights the dial = director beat 8, where the '!' waits (one guide per beat). Press the dial as a keeper
-    // would (the save's dial 'done', m194-tool-beat-check owns the dial itself) so the next beat, the tour's next stop, is current.
-    await p.evaluate(() => { const t = JSON.parse(localStorage.getItem('open.tutorial.v1') ?? 'null'); if (t && t.dial !== 'done') { t.dial = 'done'; localStorage.setItem('open.tutorial.v1', JSON.stringify(t)); window.dispatchEvent(new Event('ather-tutorial')) } })
-    const j3 = await k.journal(); ok(await poll(async () => d2(await bang(k), j3.fs.where) < 0.5, 6000), `${T}: the '!' moved on to ${TOUR[1]}`)
     await p.browserContext().close()
     // ── D: a veteran ──
     const all = { welcome: true, moglins: true, spirits: true, wilds: true }
