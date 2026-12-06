@@ -429,3 +429,4 @@
 - 12-06 10:4x Alex: Nyx stand-ins: don't worry about buildings; do the FOUNDATION + a register desk for the stores, an office-like building for the travelers station and suppliers; market stands stay outdoors as they are. (-> M448)
 - 12-06 13:2x Alex (looks UI, M448): pads fine as placeholders but the shots don't match the description; buildings should shape the ground like roads do (no sunken look, level with surroundings) -> M486
 - 12-06 14:1x Alex (playing Magi): add a DEAL animation at match start (cards dealt out to each player); no rush, the desktop VIEW comes first
+- 12-06 14:3x Alex IDEA (Magi, phone-exclusive TOKENS): in-game STORE: daily set of 10 cards buyable singly for Marks; card SLEEVES (backs) for Marks; FOUR vending machines take TOKENS for a 3-card pack, each with better odds, the 4th = SEASON packs. Tokens also = TRADE TAX: each trade costs 1 token and moves up to 3 cards at once, so players balance trades as they see fair
