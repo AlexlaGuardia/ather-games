@@ -27,7 +27,8 @@ async function page(mobile = false, shiftDay = false) {
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(testPlayer('gv'))
   if (shiftDay) await p.evaluateOnNewDocument(SHIFT)
-  p.on('pageerror', (e: any) => errs.push(String(e).slice(0, 200)))
+  // the shifted-clock page renders tomorrow's 'daily #N' over today's server HTML: React #418 (text mismatch) there is the check's own doing
+  p.on('pageerror', (e: any) => { const m = String(e); if (shiftDay && /#418/.test(m)) { console.log('(ignored on the shifted-clock page: React #418 daily-number text mismatch)'); return } errs.push(m.slice(0, 200)) })
   return { ctx, p }
 }
 const cv = (p: any) => p.evaluate(() => { const c = document.querySelector('canvas') as HTMLCanvasElement | null; return { map: c?.dataset.map ?? null, mode: c?.dataset.mode ?? null, ship: c?.dataset.ship ?? null, near: c?.dataset.near ?? null, t: c?.dataset.t ?? null, over: /dashed on the rocks/i.test(document.body.innerText), shield: (document.querySelector('[data-gv-shield]') as HTMLElement | null)?.dataset.gvShield ?? null } })
@@ -59,7 +60,7 @@ async function diveUntil(p: any, until: (s: any) => boolean, capMs: number) {
 {
   const { ctx, p } = await page()
   await p.goto(`${url}/arcade/all`, { waitUntil: 'networkidle2', timeout: 120000 }); await sleep(800)
-  const card = await p.evaluate(() => [...document.querySelectorAll('a')].some(a => a.getAttribute('href') === '/gravitar' && /gravitar/i.test(a.textContent ?? '')))
+  const card = await p.evaluate(() => [...document.querySelectorAll('a')].some(a => a.getAttribute('href') === '/gravitar' && /gravitar/i.test((a.getAttribute('aria-label') ?? '') + (a.textContent ?? ''))))
   ok(card, 'A1 1280 signed out: /arcade/all lists a Gravitar card linking to /gravitar')
   await p.screenshot({ path: `${out}/a-catalog-1280.png` })
   await ctx.close()
