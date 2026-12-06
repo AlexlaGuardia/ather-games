@@ -193,7 +193,7 @@ export default function GravitarPage() {
           {shield ? '◆ shield' : `◇ ${recharge}`}
         </span>
         <div className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden ml-auto max-w-[150px]">
-          <div className="h-full rounded-full transition-all duration-100" style={{ width: `${fuel}%`, background: lowFuel ? '#ff5d9e' : '#ffd24a', boxShadow: `0 0 10px ${lowFuel ? '#ff5d9e' : '#ffd24a'}` }} />
+          <div data-gv-fuel={fuel.toFixed(1)} className="h-full rounded-full transition-all duration-100" style={{ width: `${fuel}%`, background: lowFuel ? '#ff5d9e' : '#ffd24a', boxShadow: `0 0 10px ${lowFuel ? '#ff5d9e' : '#ffd24a'}` }} />
         </div>
         <span className="text-[9px] tracking-[0.2em] uppercase text-[#7fd8e6]/40">fuel</span>
       </div>
