@@ -6,7 +6,7 @@ import { makeRegion, boreAt, TUNNEL_H, type RegionMeta, type Region } from '../r
 import { buildCavern } from '../cavern'
 import { cleanEdits } from '../ather/wilds-edits'
 import { applyNyxLayer } from '../../world/nyx-builder'
-import { fitBoreMouths, mouthGround, FIT_TOL, MAX_ADDED_GRADE, boreHole, nearestStation } from './passage-fit'
+import { fitBoreMouths, mouthGround, FIT_TOL, MAX_ADDED_GRADE, boreHole, nearestStation, seatBoreMouths, SEAT_TOP, SEAT_REACH } from './passage-fit'
 
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (process.env.V) console.log(c ? '  ok' : '  FAIL', m); if (c) pass++; else { fail++; if (!process.env.V) console.log('  FAIL', m) } }
@@ -114,6 +114,23 @@ for (const [name, R] of [['export', region(false)], ['v0076 fitted', F]] as cons
   ok(worst <= 0, `${name}: no holed quad centred past a mouth (worst ${worst.toFixed(1)} m past)`)
 }
 { const old = mouthsOf(F, true); ok(!!old.east && old.east.out - old.east.portal > 5, `v0076: the old s / 2.5 index left the east portal ${old.east ? (old.east.out - old.east.portal).toFixed(1) : '?'} m inside its outermost hole (the blue patch)`) }
+
+// ── M461: the portal face SEATED (fitBoreMouths seats it): every holed quad at either mouth tops out at SEAT_TOP over the floor, so
+// the portal (hole top + 1 m) stands ~10.5 m, not the 46 m spire v0076 drew at the east mouth; the hill's change is local
+for (const [name, R] of [['export', region(false)], ['v0076 fitted', F]] as const) {
+  if (name === 'export') fitBoreMouths(R)
+  const t = R.meta.network!.tunnels![0], q = t.pts, { cell, sizeX, sizeZ, nx, nz } = R.meta, tops = [0, 0]
+  for (let j = 0; j < nz - 1; j++) { const cz = (j + 0.5) * cell - sizeZ / 2; if (Math.abs(cz - q[q.length - 1][1]) > 80 && Math.abs(cz - q[0][1]) > 80) continue
+    for (let i = 0; i < nx - 1; i++) { const h = boreHole(R, i, j, i + 1, j + 1); if (h && h.tunnel === t) { const w = h.s < h.len / 2 ? 0 : 1; tops[w] = Math.max(tops[w], h.top) } } }
+  ok(tops[0] > TUNNEL_H && tops[0] <= SEAT_TOP + 0.1 && tops[1] > TUNNEL_H && tops[1] <= SEAT_TOP + 0.1, `${name}: the holes at both mouths top out at the seat (${tops.map(x => x.toFixed(1)).join(' / ')} m <= ${SEAT_TOP})`)
+}
+{ const P = region(true), P0 = region(true); fitBoreMouths(P)
+  let moved = 0, far = 0; const q = P.meta.network!.tunnels![0].pts, { cell, sizeX, sizeZ, nx } = P.meta
+  for (let k = 0; k < P.h.length; k++) if (Math.abs(P.h[k] - P0.h[k]) > 1e-4) { moved++
+    const x = (k % nx) * cell - sizeX / 2, z = Math.floor(k / nx) * cell - sizeZ / 2
+    if (Math.min(Math.hypot(x - q[0][0], z - q[0][1]), Math.hypot(x - q[q.length - 1][0], z - q[q.length - 1][1])) > SEAT_REACH + 40) far++ }
+  ok(moved > 0 && moved < 80 && far === 0, `v0076: the seat moves ${moved} grid vertices, none past ${SEAT_REACH + 40} m from a mouth`)
+  ok(seatBoreMouths(P).length === 0, 'seated once per height grid (a second call moves nothing)') }
 
 console.log(`passage-fit: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

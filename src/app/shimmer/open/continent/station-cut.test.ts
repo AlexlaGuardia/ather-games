@@ -73,7 +73,10 @@ ok(raised === 0, `nothing raised (${raised})`)
   ok(Math.abs(h1.y1 + 0.25 - F.floor) < 0.01, `the plan's floor line on the cut ground = the hall's floor (${(h1.y1 + 0.25).toFixed(2)} / ${F.floor.toFixed(2)})`) }
 // retaining walls stand where the cut is deep
 ok(cut.walls.length >= 20, `${cut.walls.length} retaining wall masses`)
-for (const w of cut.walls) { const [s, t] = toST(F, w.cx, w.cz); ok(outside(s, t) > WALL_IN, `a wall mass stands off the level ground (${s.toFixed(1)},${t.toFixed(1)})`); ok(Math.abs(w.y1 - F.level - WALL_H) < 1e-6, 'wall top') }
+for (const w of cut.walls) { const [s, t] = toST(F, w.cx, w.cz); ok(outside(s, t) > WALL_IN, `a wall mass stands off the level ground (${s.toFixed(1)},${t.toFixed(1)})`); ok(w.y1 <= F.level + WALL_H + 1e-6 && w.y1 >= F.level + 1 - 1e-6, 'wall top: between 1 m and WALL_H over the level')
+  // M461: never proud of the ground behind it (the back face: the mass's centre + its half depth, along its normal)
+  const bx = w.cx + w.vx * (w.hv + 0.25), bz = w.cz + w.vz * (w.hv + 0.25)
+  ok(w.y1 <= R.heightAt(bx, bz) + 0.15 + 0.05, `M461: wall top ${w.y1.toFixed(2)} not proud of the bank behind it (${R.heightAt(bx, bz).toFixed(2)})`) }
 // the hall: the door gap lets a walker in, the walls do not
 const solid = (s: number, t: number) => { const [x, z] = toW(F, s, t); return hallBoxes(F).some(b => bodyHits(b, x, z, F.floor)) }
 for (let t = -F.d / 2 - 1.5; t < 0; t += 0.25) ok(!solid(0, t), `through the door gap (t ${t})`)

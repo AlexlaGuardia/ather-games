@@ -9,7 +9,7 @@ import { doorsCached, doorsFull, doorByKey } from '../open/business/doors'
 import { cachedPlan, townSolids } from '../open/foot-solids'
 import { marketFor, allOffers } from '../open/business/market'
 import { SHIPYARD_PLOTS } from '../open/business/shipyard-plots'
-import { setNyxClear, nyxClearOn, zonesShown, NYX_STAND_INS, NYX_CLEAR } from './nyx-clear'
+import { setNyxClear, nyxClearOn, zonesShown, streetsShown, NYX_STAND_INS, NYX_CLEAR } from './nyx-clear'
 import { cleanEdits } from '../open/ather/wilds-edits'
 import { applyNyxLayer } from './nyx-builder'
 import { BURY } from '../open/towns/plan'
@@ -99,6 +99,11 @@ setNyxClear(false)
 const B = region()
 ok(sum(i => cachedPlan(B, i).buildings.length) === offB && sum((_, id) => doorsCached(B, id).length) === offD, 'off again: same counts')
 ok(zonesShown([1, 2]).length === 2, 'off: the zones stand')
+ok(streetsShown('rune-hold') && streetsShown('citadel'), 'off: every town draws its streets')
+setNyxClear(true)
+ok(!streetsShown('rune-hold'), "M461 on: Rune Hold's code-built lanes, walk and paving are not drawn (his road paint is the street)")
+ok(streetsShown('citadel'), 'M461 on: a town not on the list keeps its streets')
+setNyxClear(false)
 ok(sum(i => cachedPlan(A, i).buildings.length) === offB, 'off again on the first region: the full plan')
 
 setNyxClear(null)

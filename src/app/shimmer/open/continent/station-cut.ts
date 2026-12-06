@@ -131,6 +131,8 @@ function cutAt(R: Region, hall: Building, others: readonly Building[], level: nu
 /** the retaining wall: one mass per WALL_SEG metres of every rect edge whose ground beyond stood over the level (the bank
  *  behind it is cut ground). Read AFTER the cut: a segment stands where the ground just past the mass is up at the wall's top. */
 export const WALL_SEG = 4
+/** M461: a wall's top stands at most WALL_SINK over the lowest ground behind it, and a wall under WALL_MIN over the level is left out */
+export const WALL_SINK = 0.15, WALL_MIN = 1
 export function retainingWalls(R: Pick<Region, 'heightAt'>, F: HallFrame): OBox[] {
   const out: OBox[] = []
   const mid = WALL_IN + WALL_T / 2
@@ -147,11 +149,21 @@ export function retainingWalls(R: Pick<Region, 'heightAt'>, F: HallFrame): OBox[
         if (outside(s + ns * (WALL_IN + 0.2), t + nt * (WALL_IN + 0.2)) < WALL_IN) continue
         const [bx, bz] = toW(F, s + ns * (WALL_IN + WALL_T + 0.5), t + nt * (WALL_IN + WALL_T + 0.5))
         if (R.heightAt(bx, bz) < F.level + WALL_H - 0.5) continue   // the ground beyond was never above the wall: nothing to retain
+        // M461 (Alex 12-05 eve: "dark slabs poking out of the hillside"): the mass's top meets the ground BEHIND it, never stands
+        // proud of it. The bank behind the back face is 5 m grid cells interpolated between the level and the slope (and his
+        // sculpt), so along the segment it dips below WALL_H: the top sinks to the lowest ground found along the back face
+        let behind = Infinity
+        for (const du of [-0.5, 0, 0.5]) for (const dn of [WALL_IN + WALL_T, WALL_IN + WALL_T + 0.5]) {
+          const ss = s + (bs - as) / L * seg * du, tt = t + (bt - at) / L * seg * du
+          const [x, z] = toW(F, ss + ns * dn, tt + nt * dn); behind = Math.min(behind, R.heightAt(x, z))
+        }
+        const y1 = Math.min(F.level + WALL_H, behind + WALL_SINK)
+        if (y1 < F.level + WALL_MIN) continue   // too little ground behind it to retain: no wall, the bank meets the floor
         const [cx, cz] = toW(F, ms, mt)
         // u axis = along the edge, v = the normal (world)
         const es = (bs - as) / L, et = (bt - at) / L
         const ux = F.ax * es - F.fx * et, uz = F.az * es - F.fz * et, vx = F.ax * ns - F.fx * nt, vz = F.az * ns - F.fz * nt
-        out.push({ cx, cz, ux, uz, vx, vz, hu: seg / 2 + 0.3, hv: WALL_T / 2, y0: F.level - 1, y1: F.level + WALL_H })
+        out.push({ cx, cz, ux, uz, vx, vz, hu: seg / 2 + 0.3, hv: WALL_T / 2, y0: F.level - 1, y1 })
       }
     }
   }

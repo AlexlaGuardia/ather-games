@@ -56,6 +56,11 @@ export const NYX_CLEAR = {
   /** M448: the plan's other structures still stand? (Veradyn's Barrier Temple, the Citadel's heritage wall, Gale Haven's
    *  Sky Port towers, cranes and Wet Market stalls; the piers stay either way: they are the ferries' and boats' docks) */
   structures: false,
+  /** M461 (Alex 12-05 eve, walking the tutorial: "looks terrible"): the code-built town's STREET NET still drawn round the
+   *  Station (Towns.tsx lanes + the Station walk + Rune Hold's authored 1 m paving cells: a flat grey sheet with stair-stepped
+   *  edges lying over his sculpted grass and his painted road). The towns whose lanes, walks and paving are no longer drawn;
+   *  his World Builder road paint is the street now. Drawing only: the plan keeps them (doors, solids, the old flag). */
+  streetsOff: ['rune-hold'] as readonly string[],
 } as const
 /** The M323 keep list (11-30, Alex ruled; docs/looks/nyx-clear-keeplist/KEEPLIST.md), kept for the record: Rune Hold cleared
  *  whole, the Enchant Temple, the Citadel hall, the Fallen Cap, the Co. office and every runesmith stood. Not read by the game. */
@@ -105,6 +110,9 @@ export function keepsDoor(placeId: string, key: string, trade?: string): boolean
 
 /** does this authored building (its plan `front` id) stay? */
 export const keepsFront = (placeId: string, front: string | undefined) => !!front && !clearsWhole(placeId) && NYX_CLEAR.keepFronts.includes(front)
+
+/** M461: does this town still draw its code-built lanes, walks and paving? (off while the clear is on, for NYX_CLEAR.streetsOff) */
+export const streetsShown = (placeId: string) => !(nyxClearOn() && NYX_CLEAR.streetsOff.includes(placeId))
 
 /** M448: the published builder zones the continent stands (none while the clear is on and NYX_CLEAR.zones is false) */
 export const zonesShown = <T>(zones: readonly T[]): T[] => (nyxClearOn() && !NYX_CLEAR.zones ? [] : [...zones])
