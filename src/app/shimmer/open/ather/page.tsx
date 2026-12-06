@@ -267,7 +267,8 @@ import { BoopLayer } from './boop-layer'   // M232
 import { useMenuLock } from '../shared/menu-lock'
 import { lockPointer } from '../shared/mouse-look'   // BETA M459 s1: raw mouse
 import { BirthGate, useBirthGateUp, useBirthRitualUp, BORN_EVENT } from '../birth-gate'
-import { spineRoute, spineFlagOn, getSpine, putSpine, useSpine, setSpineSpot, spineSpot, useSpineGuide, spineJump, spineKeeperName } from '../shared/spine-store'
+import { spineRoute, spineFlagOn, getSpine, putSpine, useSpine, setSpineSpot, spineSpot, useSpineGuide, spineJump, spineKeeperName, setSpineAway, spineNow } from '../shared/spine-store'
+import { gateUse, gatesNear, wildsWayBack, GATE_PICK_R, GATE_PICK_H } from './gate-way-back'   // BETA M399 FIX: the way back from Brightstead
 import { inAtc, openAtcMap, WEND_FRONT, wendT7Start, wendT7Node, hallHello, finishAtc, atcLanding, wendSale } from './spine-atc'   // BETA M402 s7: act 7, Lingston
 import { onSale } from './exchange-sale'   // BETA M402 s7b
 import { MAP_LINGSTON, ATC_QUEST } from '../shared/spine-atc-lines'   // BETA M402 s7   // BETA M402 s1 (+ s6: act 6's fold, the garden pieces, ?spinejump)
@@ -372,7 +373,7 @@ const WILDS_SAFE = { x: GREG_WAYMARK.x, z: GREG_WAYMARK.z - 30.75, r: 50 }
 const gregAt = gregSpot()   // at load only (gregLive's first frame); M153 s1c-1: anything later asks gregSpot(). BETA M30 part 2: where Gregory sits (Moonwell Glade); the plot keeps only its old anchor numbers (plot.ts GREG)
 type Panel = null | { kind: 'smash' } | { kind: 'dash' } | { kind: 'clash'; tier: ClashLevel; tent: number } | { kind: 'map'; view: 'ather' | 'athernyx'; travel: boolean } | { kind: 'greg' } | { kind: 'talk'; step: number } | { kind: 'pack'; tab: PackTab } | { kind: 'cluster' } | { kind: 'work'; near: WorkNear } | { kind: 'folk'; s: Settlement } | { kind: 'fennel'; page: number } | { kind: 'brew'; station: AlcStation } | { kind: 'friend'; c: FriendCursor } | { kind: 'gfennel'; c: FennelCursor } | { kind: 'idlemog'; c: { id: string; screen: IdleScreen } } | { kind: 'spirit'; c: SpiritTalkState } | { kind: 'shop'; id: string } | { kind: 'settler'; c: SettlerCursor | AngelicaCursor } | { kind: 'adesk' } | { kind: 'chordstone' } | { kind: 'hall'; i: number } | { kind: 'wend7'; step: number } | { kind: 'exchange'; tab: 'offers' | 'search' | 'mine' } | { kind: 'nodeask'; node: 'tree' | 'crystal'; id: string; name: string } | { kind: 'gpad'; pad: PadId }
   | { kind: 'seedpick'; bag: SeedSpot[] }   // M282 s3: Greg's seed bag, the pick panel
-type Near = null | { kind: 'gate' } | { kind: 'greg' } | { kind: 'friend'; f: GardenFriend } | { kind: 'fennel' } | { kind: 'gfennel' } | { kind: 'idlemog'; id: string; name: string } | { kind: 'anemonyx' } | { kind: 'work'; near: WorkNear } | { kind: 'waymark'; w: Waymark; own: boolean } | { kind: 'folk'; s: Settlement; id?: string } | { kind: 'spirit'; id: string; name: string } | { kind: 'zone'; u: ZoneUse } | { kind: 'forage'; s: ForageSpot } | { kind: 'settler'; id: SettlerId; name: string } | { kind: 'adesk' } | { kind: 'chordstone' } | { kind: 'gpad'; pad: PadId }
+type Near = null | { kind: 'gate'; id?: string } | { kind: 'greg' } | { kind: 'friend'; f: GardenFriend } | { kind: 'fennel' } | { kind: 'gfennel' } | { kind: 'idlemog'; id: string; name: string } | { kind: 'anemonyx' } | { kind: 'work'; near: WorkNear } | { kind: 'waymark'; w: Waymark; own: boolean } | { kind: 'folk'; s: Settlement; id?: string } | { kind: 'spirit'; id: string; name: string } | { kind: 'zone'; u: ZoneUse } | { kind: 'forage'; s: ForageSpot } | { kind: 'settler'; id: SettlerId; name: string } | { kind: 'adesk' } | { kind: 'chordstone' } | { kind: 'gpad'; pad: PadId }
 
 // ★ held until the save owner is known (shared/owner-ready.tsx: the 11-18 'rooms vanished on refresh' fix)
 /** M61: a mate's island alone on the Green (the frame nobody is linked into) */
@@ -536,7 +537,11 @@ function AtherSliceGame() {
   const [net, setNet] = useState<Network | null>(null), netRef = useRef<Network | null>(null), placeRef = useRef<string | null>(null)
   /** BETA M399 s2+s3: the v2 Wilds' gates now (settlement-gates.ts): open = Brightstead's + every settlement whose Hollows THIS keeper cleared (the per-keeper list, settlement-gates-save.ts; every keeper, not owner-only). v1 = none. */
   const [gatesCleared, setGatesCleared] = useState<readonly string[]>(() => (typeof window === 'undefined' ? [] : loadCleared())), gatesClearedRef = useRef(gatesCleared); gatesClearedRef.current = gatesCleared
-  const gatesNow = () => { const n = netRef.current; return n && ather2FromUrl(location.search) ? allGates(n, gatesClearedRef.current) : [] }
+  // BETA M399 FIX: kept per (network, cleared list, url) so the frame loop can offer gates as E points without re-walking every road
+  const gatesMemo = useRef<{ n: Network | null; c: readonly string[]; q: string; g: ReturnType<typeof allGates> } | null>(null)
+  const gatesNow = () => { const n = netRef.current, c = gatesClearedRef.current, q = location.search, m = gatesMemo.current
+    if (m && m.n === n && m.c === c && m.q === q) return m.g
+    const g = n && ather2FromUrl(q) ? allGates(n, c) : []; gatesMemo.current = { n, c, q, g }; return g }
   const atFairDoor = (x: number, z: number) => { const n = netRef.current; return n && zoneRef0.current === 'wilds' ? tentAtDoor(n, x, z) : null }   // M233: which tent's door
   const zoneRef0 = useRef<string>('plot')
   const aimRef = useRef<Aim>({ tree: null, dist: Infinity }), fxRef = useRef<ForestryFx | null>(null)
@@ -1569,6 +1574,7 @@ function AtherSliceGame() {
       if (!workAim && m70sideNow.desk && Math.hypot(lc.px - ANGELICA_DESK.x, lc.pz - ANGELICA_DESK.z) < 12) cands.push(cap(ANGELICA_DESK.x, ANGELICA_DESK.z, 0.7, 1.2, { kind: 'adesk' }))   // M70 s3: Angelica's Desk
       for (const s of forageRef.current) if (Math.abs(s.x - lc.px) < 6 && Math.abs(s.z - lc.pz) < 6 && !foragePicked(getPicks(), s.id, Date.now())) cands.push(cap(s.x, s.z, 0.55, 1.1, { kind: 'forage', s }))   // M241
       for (const d of wildsDoorsRef.current) { const y = g(d.x, d.z); if (Number.isFinite(y)) cands.push(cap(d.x, d.z, 0.6, 2.4, { kind: 'zone', u: d.u })) }   // M84 s3b: a tagged zone's E point (only where its tile is loaded)
+      for (const gt of gatesNear(gatesNow(), lc.px, lc.pz)) cands.push(cap(gt.x, gt.z, GATE_PICK_R, GATE_PICK_H, { kind: 'gate', id: gt.id }))   // BETA M399 FIX: an open gate = a travel point (Brightstead's = the way back)
       n = aimPick(cands, eye, dir, from)
       // streaming: crossing into another tile loads round you and re-aims everything that is per tile
       const t = ww ? ww.at(tileOf(lc.px, lc.pz).tx, tileOf(lc.px, lc.pz).ty) : undefined
@@ -1586,7 +1592,7 @@ function AtherSliceGame() {
       // veil after an arrival lasts seconds; the gate's E pressed in that window was the edesk's 'through the gate' red.
       const p = fadeRef.current ? null
         : tourRef.current?.talk ? null   // M32: Greg is talking at a stop; E answers him, nothing else
-        : n?.kind === 'gate' ? (zone.kind === 'glade' && tutGuide().on ? 'E · the gate' : 'E · the gate (fold map)')   // M251 s2
+        : n?.kind === 'gate' ? ((zone.kind === 'glade' && tutGuide().on) || (zone.kind === 'wilds' && n.id && gateUse({ id: n.id, open: true }, spineNow()) === 'glade') ? 'E · the gate' : 'E · the gate (fold map)')   // M251 s2; M399 FIX: Brightstead's gate straight back
         : n?.kind === 'chordstone' ? 'E · the Chordstone'   // M188 s2
         : n?.kind === 'greg' ? 'E · Gregory (buy ground)'
         : n?.kind === 'gfennel' ? moglinPrompt('fennel') : n?.kind === 'fennel' ? 'E · Fennel'
@@ -1686,7 +1692,7 @@ function AtherSliceGame() {
       wildsLoaded: () => [...(wwRef.current?.loaded.keys() ?? [])],
       open: (k: 'gate' | 'greg' | 'athernyx') => { if (k === 'greg') openGreg(); else setPanel({ kind: 'map', view: k === 'athernyx' ? 'athernyx' : 'ather', travel: true }) },
       travel: (d: Dest) => travel(d),
-      gates: () => gatesNow().map(g => ({ id: g.id, x: g.x, z: g.z, open: g.open })),   // READ (BETA M399 s2 m399-gates-check)
+      gates: () => gatesNow().map(g => ({ id: g.id, x: g.x, z: g.z, ox: g.ox, oz: g.oz, open: g.open })),   // READ (BETA M399 s2 m399-gates-check)
       gatesCleared: () => [...gatesClearedRef.current],   // READ (BETA M399 s3)
       clusterMates: () => clusterRef.current.mates.map(m => m.name),   // M262 check: whose gardens stand round my Green
       grant: (grey = 0, pages = 0) => updateGarden({ ...garden, grey: garden.grey + grey, pages: garden.pages + pages }),
@@ -2319,6 +2325,13 @@ function AtherSliceGame() {
   // BETA M402 s6 (?spine=1, act 6 after Greg's talk): the marker walks the garden pieces in turn, the planning table, the grimoire
   // tablet (its pedestal, once placed), the spirit planter (once placed); reaching each moves it on; the third closes act 6 (act 7)
   useSpineGuide(zone.kind === 'plot' ? 'ather' : zone.kind)
+  // BETA M399 FIX: in the Wilds, the spine's way back to Greg ('greg': act 6 after the tower, act 4 before the split) = Brightstead's gate
+  useEffect(() => {
+    if (!spine || zone.kind !== 'wilds' || !net) return
+    const tick = () => setSpineAway('greg', 'wilds', wildsWayBack('greg', gatesNow()))
+    tick(); const id = setInterval(tick, 1000)
+    return () => { clearInterval(id); setSpineAway('greg', 'wilds', null) }
+  }, [!!spine, zone.kind, net])   // eslint-disable-line react-hooks/exhaustive-deps
   const spineAct6 = !!spine && spine.act === 6 && spine.told && zone.kind === 'plot' && !visitNow
   useEffect(() => {
     if (!spineAct6) return
@@ -2760,6 +2773,7 @@ function AtherSliceGame() {
           }
         }
         else if (n.kind === 'gate' && zone.kind === 'glade' && tutGuide().on) leaveGlade()   // M251 s2 (Alex 11-28): in the tutorial the gate goes STRAIGHT to the Wilds
+        else if (n.kind === 'gate' && zone.kind === 'wilds' && n.id && gateUse({ id: n.id, open: true }, spineNow()) === 'glade') arriveGlade()   // BETA M399 FIX: Brightstead's gate = the other end of Greg's portal: while the spine leads back to Greg, straight to the Glade
         else setPanel({ kind: 'map', view: 'ather', travel: true })   // Alex 11-20: the map opens on the side you stand on (the Ather here); an errand keeper's Rune Hold goal waits one Tab away
         return
       }

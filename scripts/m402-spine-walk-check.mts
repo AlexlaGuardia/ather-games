@@ -481,8 +481,25 @@ try {
   ok(await poll(async () => (await S())?.act === 6, 60000), `act 5 done -> act 6 (${JSON.stringify(await S())?.slice(0, 50)})`)
   ok(await poll(async () => (await text()).includes(ZONE_CLEARED), 6000), `HUD: "${ZONE_CLEARED}"`)
   await handoff('act 6 (the big one fell, Wilds)', 6, 'greg', false, ['brightstead'], false)
-  await A('travel', { kind: 'glade' })
-  ok(await poll(async () => (await A('zone')) === 'glade', 90000), `back to the Glade (zone ${await A('zone')})`)
+  // M399 FIX (Alex 12-06: "if they choose brightstead theres no way back"): the way back is PLAYED, not hooked: in the Wilds the
+  // marker stands on Brightstead's gate, and E at the gate takes the keeper straight back to Greg's Glade (the other end of his portal)
+  { const BG = (((await A('gates')) as any[]) ?? []).find(g => g.id === 'brightstead')
+    ok(!!BG && BG.open, `M399 FIX: Brightstead's gate is on the map and open (${JSON.stringify(BG)})`)
+    const tb = await poll(async () => (await p.evaluate(() => (window as any).__tutBeat?.()))?.beat === 'spine:greg', 12000)
+    const sp = (await p.evaluate(() => (window as any).__tutBeat?.()))?.spot
+    ok(tb && !!BG && !!sp && Math.hypot(sp.x - BG.x, sp.z - BG.z) < 1, `M399 FIX: act 6 in the Wilds: the marker leads back = Brightstead's gate (beat ${tb}, spot ${JSON.stringify(sp)})`)
+    if (BG) {
+      // stand 4 m inside the gate (the city side), facing it, and press E
+      const ox = BG.ox ?? 0, oz = BG.oz ?? 1, sx = BG.x - ox * 4, sz = BG.z - oz * 4
+      await p.evaluate((x: number, z: number, yaw: number) => (window as any).__ather.tp(x, z, yaw), sx, sz, Math.atan2(-(BG.x - sx), -(BG.z - sz)))
+      await sleep(2500); await aimAt(p, BG.x, BG.z, 2)
+      ok(await poll(async () => (await A('near'))?.kind === 'gate', 8000), `M399 FIX: at Brightstead's gate, E acts on the gate (near ${JSON.stringify(await A('near'))})`)
+      await shot('m399-a-brightstead-gate.png')
+      await p.keyboard.press('KeyE')
+    }
+  }
+  ok(await poll(async () => (await A('zone')) === 'glade', 90000), `back to the Glade by Brightstead's gate (zone ${await A('zone')})`)
+  await sleep(1500); await shot('m399-b-back-in-the-glade.png')
   await sleep(2500); await dismissStartCard(p).catch(() => false)
   await handoff('act 6 (back at Greg)', 6, 'greg', true, ['brightstead'], true)
 

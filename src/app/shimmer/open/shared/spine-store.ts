@@ -106,6 +106,15 @@ export function setSpineSpot(target: SpineTarget, spot: { zone: Zone; x: number;
 }
 /** where `target` stands now (null = no spot in any zone) */
 export const spineSpot = (t: SpineTarget) => spots.get(t) ?? null
+/** BETA M399 FIX: a target's spot in ANOTHER zone than its own (act 6's 'greg' in the Wilds = Brightstead's gate, the way back) */
+const away = new Map<string, { zone: Zone; x: number; z: number }>()
+export function setSpineAway(target: SpineTarget, zone: Zone, at: { x: number; z: number } | null) {
+  if (at) away.set(`${target}|${zone}`, { zone, ...at }); else away.delete(`${target}|${zone}`)
+}
+/** the marker's spot for `t` drawn in `zone`: its own spot there, else its away spot there (null = no marker in this zone) */
+export function spotIn(t: SpineTarget, zone: Zone): { zone: Zone; x: number; z: number } | null {
+  const s = spots.get(t); return s && s.zone === zone ? s : away.get(`${t}|${zone}`) ?? null
+}
 /** the playing keeper's chosen name (null = none set yet): scene boxes use it (spine.ts › sceneFor) */
 export function spineKeeperName(): string | null {
   try { return cleanKeeperName(localStorage.getItem(keeperKey(KEEPER_NAME_KEY)) ?? '') || null } catch { return null }
@@ -120,8 +129,8 @@ export function useSpineGuide(zone: Zone) {
     if (!spineFlagOn()) return
     let mine = false
     const tick = () => {
-      const t = spineNow(), spot = t ? spots.get(t) : undefined
-      if (t && spot && spot.zone === zone) { mine = true; setTutGuide({ on: true, beat: `spine:${t}`, n: getSpine()!.act, kind: 'trail', spot }) }
+      const t = spineNow(), spot = t ? spotIn(t, zone) : null
+      if (t && spot) { mine = true; setTutGuide({ on: true, beat: `spine:${t}`, n: getSpine()!.act, kind: 'trail', spot }) }
       else if (mine && tutGuide().beat?.startsWith('spine:')) { mine = false; setTutGuide(TUT_OFF) }
     }
     tick()
