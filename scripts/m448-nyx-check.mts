@@ -116,11 +116,14 @@ try {
   // ~3 fps on the EliteDesk: a walker covers ~20 m in 2 min, so the walk proves the MOUTH (in 25 m past it), not the 180 m to the door.
   // M486 (M487's rule): the cap is the walker's PROGRESS, not the wall clock (the frame loop caps a frame at 0.1 s of game time, so a
   // slow runner walks slowly; JNlyRmQN9 reached s 507 of 522 when a flat 150 s ran out). It ends if the walker STALLS (gets no further
-  // in along the bore for 20 s of wall clock) or 360 s pass.
-  let bestS = Infinity, bestAt = Date.now()
+  // toward the point 15 m in for 20 s of wall clock) or 360 s pass. Progress is the straight distance to that point, not s: s sits at
+  // LEN for the 14 m of road outside the mouth (its first run here 'stalled' at s 522 while the walker was walking).
+  const goal = boreAt(T, LEN - 15)
+  let bestD = Infinity, bestAt = Date.now()
   while (Date.now() - t0 < 360000) {
     const f = await foot(), { s, d } = sOf(f.px, f.pz)
-    if (s < bestS - 0.05) { bestS = s; bestAt = Date.now() } else if (Date.now() - bestAt > 20000) break
+    const dGoal = Math.hypot(f.px - goal.x, f.pz - goal.z)
+    if (dGoal < bestD - 0.05) { bestD = dGoal; bestAt = Date.now() } else if (Date.now() - bestAt > 20000) break
     const jump = Math.abs(f.py - prev); if (jump > worst) { worst = jump; worstAt = `s ${s.toFixed(0)}` }
     prev = f.py
     if (s < LEN - 2 && d < 4) { inBore = true; floorErr = Math.max(floorErr, Math.abs(f.py - boreAt(T, s).y)) }
