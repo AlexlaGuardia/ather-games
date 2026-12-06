@@ -108,6 +108,15 @@ export function groundPaintTexture(m: GroundPaint): { data: Uint8Array; w: numbe
   return { data, w, h, x0: i0 * GP_CELL, z0: j0 * GP_CELL, cell: GP_CELL }
 }
 
+/** BETA M398 s1: the same texture, built once per layer OBJECT (the published layer is one object for the page's life): the comic
+ *  ground and the maps' painted streets (map-paint.ts streetMask) share one build (~300 ms on a 400k-cell layer). Never pass a
+ *  layer that is mutated in place (the World Builder's live cells call groundPaintTexture). */
+const texMemo = new WeakMap<GroundPaint, ReturnType<typeof groundPaintTexture>>()
+export function groundPaintTextureOnce(m: GroundPaint): ReturnType<typeof groundPaintTexture> {
+  if (texMemo.has(m)) return texMemo.get(m)!
+  const t = groundPaintTexture(m); texMemo.set(m, t); return t
+}
+
 // ── M367 s3: how the ground READS the cells (the game's comic shader AND the Fly preview run this one GLSL; gpPick is its JS twin,
 // which the unit test walks). A painted spot is never a texel square: the four cells around a point are blended (smoothstep
 // bilinear, so a cell's corner rounds off), the lookup is warped by a low noise (no straight cell rows), and the blend is cut at a

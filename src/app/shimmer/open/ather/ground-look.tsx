@@ -18,7 +18,7 @@ import { useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import { paintFor, TOP } from '../../voxel3d/tex/tiles'
 import { MAT } from '../../voxel/depth'
-import { groundPaintTexture, GP_GLSL, type GroundPaint } from './ground-paint'   // M367 s1 (s3: GP_GLSL, the soft read)
+import { groundPaintTextureOnce, GP_GLSL, type GroundPaint } from './ground-paint'   // M367 s1 (s3: GP_GLSL, the soft read)
 import { calmNoise, CALM_RES, COMIC_CELL_M, COMIC_DENS, comicDensity, defaultGrass2Weights, dominantShare, groundCalm, groundComic, grass2Tint, grass2Url, WMAP_RES, WMAP_M } from './ground2-weights'
 
 export type Look = 'flat' | 'toon' | 'tiles'
@@ -254,7 +254,7 @@ let GP_EMPTY: THREE.DataTexture | null = null
 export function setGroundPaint(m: GroundPaint | null | undefined): number {
   if (!GROUND_COMIC || typeof window === 'undefined') return 0
   GP_EMPTY ??= new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat)
-  const t = m ? groundPaintTexture(m) : null
+  const t = m ? groundPaintTextureOnce(m) : null   // M398 s1: one build shared with the maps' streets
   const old = KU.uGP.value
   if (!t) { KU.uGP.value = GP_EMPTY; KU.uGPOn.value = 0 }
   else {

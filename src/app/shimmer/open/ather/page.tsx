@@ -91,6 +91,7 @@ import { workPickables, tableAt, type WorkNear } from './rooms'
 import { callNearest, withLifts } from './lift'
 import { ClusterScene } from './cluster-scene'
 import { cycleLook, LookChip, setGroundPaint } from './ground-look'
+import { setMapStreets } from './tile-picture'   // BETA M398 s1: the painted cities' streets on the maps
 import { GroundCover, coverFromUrl, COVER_DEFAULT } from './ground-cover'
 import { WildsBladeGrass } from './blade-grass-view'   // BETA M285: the blade-grass test patch (owner preview)
 import { coverClear } from './cover-clear'
@@ -669,6 +670,7 @@ function AtherSliceGame() {
     void ensureEdits().then(() => { if (live) setGroundPaint(groundPaintLive()) })
     return () => { live = false }
   }, [zone.kind, greenLayer, gladeLayer])
+  useEffect(() => { let live = true; void ensureEdits().then(() => { if (live) setMapStreets(groundPaintLive()) }); return () => { live = false } }, [])   // M398 s1: the Wilds maps draw the live layer's painted streets
   const gladeLand = useMemo(() => gladeLayerGround(gladeLayer.edits), [gladeLayer]), gladeZoneGround = useMemo(() => padGround(gladeLayer.props, gladeLand), [gladeLayer, gladeLand])   // M153 s1c-2: the land; what stands also stands on a moved house's pad
   const gladeMeshLift = useMemo(() => gladeLift(gladeLayer.edits), [gladeLayer])
   const gladeParts = useMemo(() => zoneParts(gladeLayer.zones ?? [], gladeLand), [gladeLayer, gladeLand])   // M84 s3

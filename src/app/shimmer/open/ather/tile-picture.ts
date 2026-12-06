@@ -10,6 +10,8 @@ import { GREG_WAYMARK, type Waymark } from './waymarks'
 import type { Wilds } from './wilds'
 import { STATE_LOOK, type AreaState } from './spread-map'
 import { bandsLive, bandsPicture, BAND_MAP_ALPHA } from './bands'   // M395 s0
+import { streetMask, streetRGBA, type PaintTex } from './map-paint'   // M398 s1
+import { groundPaintTextureOnce, type GroundPaint } from './ground-paint'
 
 /** `state` = what it reads on the spread map (M121 s2: four states; Unseen is not drawn) */
 export type Region = { id: string; poly: { x: number; z: number }[]; state: AreaState; /** M235 s2: under threat (the fold map pulses it) */ threat?: boolean }
@@ -28,6 +30,27 @@ export const getMapPaths = () => mapPaths
 export const MAP_PATH_COLOUR = '#e6d6ad', MAP_PATH_EDGE = '#8a7650'
 /** the path's drawn width in px at `k` px per metre: never under ~1.6 px, so a 3 m path still reads on a 3 km map */
 export const mapPathPx = (hw: number, k: number) => Math.max(1.6, 2 * hw * k)
+// ── M398 s1: the painted cities' STREETS (the published layer's Paths paint, ground-paint.ts) on the maps: the page hands the layer
+// over once it has it (page.tsx, beside the ground's setGroundPaint); each tile bakes its street picture ONCE per layer (map-paint.ts
+// streetMask off the texture the 3D ground builds) and lays it over the plate, under the paths and the fold-mist.
+let mapStreets: GroundPaint | null = null
+export function setMapStreets(gp: GroundPaint | null | undefined) { const v = gp && Object.keys(gp).length ? gp : null; if (v !== mapStreets) { mapStreets = v; pathsRev++; streetPics.clear() } }
+const streetPics = new Map<string, HTMLCanvasElement | null>()
+/** the tile's street picture at the plate's 2 m a pixel (null = no street on it), baked once per layer */
+function streetPicture(W: Wilds, ox: number, oz: number): HTMLCanvasElement | null {
+  if (!mapStreets || typeof document === 'undefined') return null
+  const key = `${W.meta.name}|${ox}|${oz}`
+  if (streetPics.has(key)) return streetPics.get(key)!
+  const t = groundPaintTextureOnce(mapStreets) as PaintTex | null
+  const s = streetMask(t, ox, oz, W.meta.sizeX, W.meta.sizeZ)
+  let c: HTMLCanvasElement | null = null
+  if (s.n) {
+    c = document.createElement('canvas'); c.width = s.w; c.height = s.h
+    const x = c.getContext('2d')!, img = x.createImageData(s.w, s.h); img.data.set(streetRGBA(s)); x.putImageData(img, 0, 0)
+  }
+  streetPics.set(key, c); while (streetPics.size > 16) streetPics.delete(streetPics.keys().next().value!)
+  return c
+}
 /** M397: the fold map pins each settlement with the map icon family (ui/map-icons.tsx), World coords */
 export const getMapSettlements = () => mapSettlements
 export function composeTilePicture(c: HTMLCanvasElement, W: Wilds, o: {
@@ -46,7 +69,8 @@ export function composeTilePicture(c: HTMLCanvasElement, W: Wilds, o: {
   const bg = bandsLive()
   if (bg) {
     const pic = bandsPicture(bg), u0 = (o.ox - sx / 2 - bg.x0) / bg.cell, v0 = (o.oz - sz / 2 - bg.z0) / bg.cell
-    ctx.save(); ctx.globalAlpha = BAND_MAP_ALPHA; ctx.imageSmoothingEnabled = true
+    // M398 s1: a COLOUR wash (the band's hue over the plate's own light), so the hillshade, contours and canopy still read under it
+    ctx.save(); ctx.globalAlpha = BAND_MAP_ALPHA; ctx.globalCompositeOperation = 'color'; ctx.imageSmoothingEnabled = true
     ctx.drawImage(pic, u0, v0, sx / bg.cell, sz / bg.cell, 0, 0, N, N); ctx.restore()
   }
   if (o.regions.length > 1) for (const r of o.regions) {
@@ -57,6 +81,8 @@ export function composeTilePicture(c: HTMLCanvasElement, W: Wilds, o: {
     ctx.strokeStyle = look.line; ctx.stroke()
   }
   ctx.setLineDash([])
+  const st = streetPicture(W, o.ox, o.oz)   // M398 s1: the painted cities' athercret streets
+  if (st) { ctx.save(); ctx.imageSmoothingEnabled = N < st.width; ctx.drawImage(st, 0, 0, N, N); ctx.restore() }
   if (mapPaths.length) {   // M396 s4: the roads (an edge pass under a surface pass, as the 3D ribbons), legs near this tile only
     const pad = 40, inT = (x: number, z: number) => Math.abs(x - o.ox) <= sx / 2 + pad && Math.abs(z - o.oz) <= sz / 2 + pad
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'

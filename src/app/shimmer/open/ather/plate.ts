@@ -14,6 +14,7 @@
 
 import { BIOME, type BiomeId, type Wilds } from './wilds'
 import { SQ, GRID_HALF, PLOT_R, insideIsland, plotHeightAt, sqId, squareAt } from './plot'
+import { hillshade, elevLift, HIGH_RGB, shoreGlow, SHORE_RGB, LIP_RGB, SHORE_GLOW_M, LIP_GLOW_M, distanceField } from './map-paint'   // M398 s1
 
 export const PLATE_MPP = 2          // metres per plate pixel (a 1 km tile = 500 px)
 export const CONTOUR = 4            // metres between contour lines
@@ -57,6 +58,16 @@ export function* platePixelSteps(W: Wilds, mpp = PLATE_MPP): Generator<void, Pla
   }
   const VP = (i: number, j: number) => (voidPx ? voidPx[Math.min(h - 1, Math.max(0, j)) * w + Math.min(w - 1, Math.max(0, i))] : 0)
   const S = 3   // the light reads the slope over ±S px (12 m): a tile's relief is gentle, a 1-px slope is noise
+  // M398 s1: the shoreline glow reads how far each pixel is from the water (land side) and from the land (water side): two chamfer
+  // fields over the plate's pixels, baked with it (map-paint.ts)
+  const wet = new Uint8Array(w * h)
+  for (let k = 0; k < w * h; k++) wet[k] = biomeOf[k] === BIOME.water || hgt[k] < wy ? 1 : 0
+  yield
+  const toWater = distanceField(wet, w, h)
+  for (let k = 0; k < w * h; k++) wet[k] = wet[k] ? 0 : 1
+  const toLand = distanceField(wet, w, h)
+  yield
+  const SB = 12   // M398 s1: the broad slope (±48 m), so the v2 Wilds' long low hills read at map scale
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     if (i === 0 && j % 24 === 23) yield
     const y = H(i, j), b = B(i, j)
@@ -71,15 +82,24 @@ export function* platePixelSteps(W: Wilds, mpp = PLATE_MPP): Generator<void, Pla
       const depth = wy - y, t = Math.min(1, depth / 2.5)
       ;[r, g, bl] = ATHER_HUE[0]; r += (1 - t) * 64; g += (1 - t) * 74; bl += (1 - t) * 52
       if (Math.floor(depth) !== Math.floor(wy - H(i + 1, j)) && depth > 0.3) { r += 14; g += 16; bl += 18 }
+      const lip = shoreGlow(toLand[j * w + i] * mpp, LIP_GLOW_M) * 0.5   // M398 s1: the water's lip glows
+      if (lip) { r += (LIP_RGB[0] - r) * lip; g += (LIP_RGB[1] - g) * lip; bl += (LIP_RGB[2] - bl) * lip }
     } else {
       // north-west light, stepped to eighths: quantized (the Ather is), but fine enough that the land still reads
-      const dx = H(i + S, j) - H(i - S, j), dz = H(i, j + S) - H(i, j - S)
-      const k = Math.round(Math.max(0.66, Math.min(1.24, 1 - (dx + dz) * 0.16)) * 8) / 8
+      // M398 s1: the painted hillshade: a real north-west light on the surface normal, the 12 m slope and the 48 m one together,
+      // stepped to sixteenths (still quantized, as the Ather is, but fine enough to read as paint); then the high land lifts pale
+      const gx = 0.5 * (H(i + S, j) - H(i - S, j)) / (2 * S * mpp) + 0.5 * (H(i + SB, j) - H(i - SB, j)) / (2 * SB * mpp)
+      const gz = 0.5 * (H(i, j + S) - H(i, j - S)) / (2 * S * mpp) + 0.5 * (H(i, j + SB) - H(i, j - SB)) / (2 * SB * mpp)
+      const k = Math.round(hillshade(gx, gz) * 16) / 16
       r *= k; g *= k; bl *= k
+      const up = elevLift(y - wy)
+      if (up) { r += (HIGH_RGB[0] - r) * up; g += (HIGH_RGB[1] - g) * up; bl += (HIGH_RGB[2] - bl) * up }
       const band = Math.floor(y / CONTOUR)
       if (Math.floor(H(i + 1, j) / CONTOUR) !== band || Math.floor(H(i, j + 1) / CONTOUR) !== band) { r *= 0.84; g *= 0.86; bl *= 0.9 }
       // where two countries meet (meadow / woods / shore), a soft seam
       if (B(i + 1, j) !== b || B(i, j + 1) !== b) { r *= 0.9; g *= 0.92; bl *= 0.94 }
+      const sg = shoreGlow(toWater[j * w + i] * mpp, SHORE_GLOW_M) * 0.55   // M398 s1: the land's edge warms along the water
+      if (sg) { r += (SHORE_RGB[0] - r) * sg; g += (SHORE_RGB[1] - g) * sg; bl += (SHORE_RGB[2] - bl) * sg }
     }
     // lift toward the Ather's pale glow (CLOUD #e9edf8), then a soft cloud grain
     r += (233 - r) * 0.14; g += (237 - g) * 0.14; bl += (248 - bl) * 0.14
