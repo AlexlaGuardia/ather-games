@@ -40,6 +40,7 @@ import ArcadeControls from '../_components/ArcadeControls'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import { screenMaxW, deckMaxW, cabinetMaxW, canvasDpr } from '@/lib/arcade/fit'
+import { glowMode, haloSeg, haloRect, haloDot, haloRing, haloText } from './lib/glow'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 
@@ -124,6 +125,12 @@ export default function AtherdashPage() {
 
   // ── sim + render loop ─────────────────────────────────────────────────────────
   useEffect(() => {
+    // M483 A/B switches (read before the canvas's first getContext): ?glow=legacy = the old shadowBlur glows,
+    // ?gpu2d=1 = a GPU-rastered 2d canvas; ?glowprobe=1 exposes window.__adGlowProbe (the look-identity check)
+    const qs = new URLSearchParams(window.location.search)
+    glowMode.legacy = qs.get('glow') === 'legacy'
+    glowMode.soft = qs.get('gpu2d') !== '1'
+    if (qs.get('glowprobe') === '1') (window as unknown as { __adGlowProbe: typeof glowProbe }).__adGlowProbe = glowProbe
     let raf = 0
     let last = 0
     const draw = (ts: number) => {
@@ -479,15 +486,17 @@ export default function AtherdashPage() {
 }
 
 // ── rendering ───────────────────────────────────────────────────────────────────
-function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boolean) {
-  const dpr = canvasDpr(canvas.clientWidth, VW, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1) // M476: crisp when the desktop cabinet scales the screen up
+function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boolean, dprOverride?: number) {
+  const dpr = dprOverride ?? canvasDpr(canvas.clientWidth, VW, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1) // M476: crisp when the desktop cabinet scales the screen up
   if (canvas.width !== VW * dpr || canvas.height !== VH * dpr) {
     canvas.width = VW * dpr
     canvas.height = VH * dpr
   }
   // perf sweep 12-06 (UHD 630, real D3D): ~20 shadowBlur glows a frame on a GPU-rastered canvas held this game at 30 fps;
   // the same frame in software raster (willReadFrequently) runs 60 with the same pixels. Must be the canvas's first getContext.
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  // M483: the glows are now cached sprites (lib/glow.ts), no shadowBlur in the frame; glowMode.soft picks the raster.
+  const ctx = canvas.getContext('2d', glowMode.soft ? { willReadFrequently: true } : undefined)!
+  DPR = dpr
   const t = ts / 1000
   // crash shake — a quick decaying jitter of the whole scene
   let shx = 0, shy = 0
@@ -532,11 +541,8 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boo
   ctx.strokeStyle = ATHER
   ctx.globalAlpha = 0.32
   ctx.lineWidth = 1.5
-  ctx.shadowBlur = 14
-  ctx.shadowColor = ATHER
-  seg(ctx, 0, HORIZON_Y, VW, HORIZON_Y)
+  gSeg(ctx, 0, HORIZON_Y, VW, HORIZON_Y, 14, ATHER)
   ctx.globalAlpha = 1
-  ctx.shadowBlur = 0
 
   // lane dividers converging to the vanish point
   for (let b = 0; b <= LANES; b++) {
@@ -544,12 +550,9 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boo
     ctx.strokeStyle = ATHER
     ctx.globalAlpha = 0.2
     ctx.lineWidth = 1.1
-    ctx.shadowBlur = 7
-    ctx.shadowColor = ATHER
-    seg(ctx, screenX(laneF, 1), screenY(1), screenX(laneF, 0), screenY(0))
+    gSeg(ctx, screenX(laneF, 1), screenY(1), screenX(laneF, 0), screenY(0), 7, ATHER)
   }
   ctx.globalAlpha = 1
-  ctx.shadowBlur = 0
 
   // ground dashes streaming z→0 down each lane centre — element-coloured = identity + speed
   for (let lane = 0; lane < LANES; lane++) {
@@ -560,13 +563,10 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boo
       ctx.strokeStyle = col
       ctx.globalAlpha = 0.12 + 0.5 * p
       ctx.lineWidth = 1 + 3.5 * p
-      ctx.shadowBlur = 7 * p
-      ctx.shadowColor = ELEMENTS[lane].base
-      seg(ctx, screenX(lane, z), screenY(z), screenX(lane, z2), screenY(z2))
+      gSeg(ctx, screenX(lane, z), screenY(z), screenX(lane, z2), screenY(z2), 7 * p, ELEMENTS[lane].base)
     }
   }
   ctx.globalAlpha = 1
-  ctx.shadowBlur = 0
 
   // pitfalls — full-width gaps the floor drops out of. Draw far first. The void band
   // sits on the plane (gates overlay it); danger lips glow so the hop reads early.
@@ -589,14 +589,10 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boo
     ctx.globalAlpha = (0.5 + 0.45 * nearP) * fade
     ctx.strokeStyle = PIT_LIP
     ctx.lineWidth = 1 + 2.4 * nearP
-    ctx.shadowBlur = 12 * nearP
-    ctx.shadowColor = PIT_LIP
-    seg(ctx, lF, yF, rF, yF)
-    seg(ctx, lN, yN, rN, yN)
-    ctx.shadowBlur = 0
+    gSeg(ctx, lF, yF, rF, yF, 12 * nearP, PIT_LIP)
+    gSeg(ctx, lN, yN, rN, yN, 12 * nearP, PIT_LIP)
   }
   ctx.globalAlpha = 1
-  ctx.shadowBlur = 0
 
   // gates — far first so nearer overlay. Open lane = glowing element portal; rest = wall.
   const gates = [...w.gates].sort((a, b) => b.z - a.z)
@@ -630,20 +626,16 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boo
           ctx.globalAlpha = flash
           ctx.strokeStyle = HOT
           ctx.lineWidth = 2 + 2 * p
-          ctx.shadowBlur = 20
-          ctx.shadowColor = el.light
-          ctx.strokeRect(lx - 2, cy - barH - 2, rx - lx + 4, barH + 4)
+          gRect(ctx, lx - 2, cy - barH - 2, rx - lx + 4, barH + 4, 20, el.light)
         }
         ctx.globalAlpha = (0.6 + 0.4 * p) * fade
         ctx.strokeStyle = el.light
         ctx.lineWidth = 1 + 2.4 * p
-        ctx.shadowBlur = (14 + 8 * pulse) * p
-        ctx.shadowColor = el.base
+        const db = (14 + 8 * pulse) * p
         // posts + lintel (a doorway)
-        seg(ctx, lx + 1, cy, lx + 1, cy - barH)
-        seg(ctx, rx - 1, cy, rx - 1, cy - barH)
-        seg(ctx, lx + 1, cy - barH, rx - 1, cy - barH)
-        ctx.shadowBlur = 0
+        gSeg(ctx, lx + 1, cy, lx + 1, cy - barH, db, el.base)
+        gSeg(ctx, rx - 1, cy, rx - 1, cy - barH, db, el.base)
+        gSeg(ctx, lx + 1, cy - barH, rx - 1, cy - barH, db, el.base)
       } else {
         // wall — the Dying. dark panel, neutral void edge (no hue: never mistaken for a door)
         ctx.globalAlpha = 0.86 * fade
@@ -652,15 +644,11 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boo
         ctx.globalAlpha = (0.4 + 0.35 * p) * fade
         ctx.strokeStyle = WALL_EDGE
         ctx.lineWidth = 1 + 1.4 * p
-        ctx.shadowBlur = 8 * p
-        ctx.shadowColor = WALL_EDGE
-        ctx.strokeRect(lx + 0.5, cy - barH, rx - lx - 1, barH)
-        ctx.shadowBlur = 0
+        gRect(ctx, lx + 0.5, cy - barH, rx - lx - 1, barH, 8 * p, WALL_EDGE)
       }
     }
   }
   ctx.globalAlpha = 1
-  ctx.shadowBlur = 0
 
   // gate-pass + crash bursts: expanding rings (age over ~0.45s)
   for (let i = fx.rings.length - 1; i >= 0; i--) {
@@ -671,14 +659,9 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boo
     ctx.globalAlpha = (1 - k) * 0.8
     ctx.strokeStyle = r.color
     ctx.lineWidth = 2.5 * (1 - k) + 0.5
-    ctx.shadowBlur = 14 * (1 - k)
-    ctx.shadowColor = r.color
-    ctx.beginPath()
-    ctx.arc(r.x, r.y, 6 + k * 46, 0, Math.PI * 2)
-    ctx.stroke()
+    gRing(ctx, r.x, r.y, 6 + k * 46, 14 * (1 - k), r.color)
   }
   ctx.globalAlpha = 1
-  ctx.shadowBlur = 0
   // score pops: a small '+1' at the spark, rising + fading (reduced motion: no rise)
   for (let i = fx.pops.length - 1; i >= 0; i--) {
     const pp = fx.pops[i]
@@ -687,14 +670,11 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boo
     const k = age / 0.6
     ctx.globalAlpha = 1 - k * k
     ctx.fillStyle = pp.color
-    ctx.shadowBlur = 8
-    ctx.shadowColor = pp.color
-    ctx.font = 'bold 15px ui-monospace, monospace'
+    ctx.font = POP_FONT(15)
     ctx.textAlign = 'center'
-    ctx.fillText('+1', pp.x, pp.y - (rm ? 0 : 26 * k))
+    gText(ctx, '+1', pp.x, pp.y - (rm ? 0 : 26 * k), 15, 8, pp.color)
   }
   ctx.globalAlpha = 1
-  ctx.shadowBlur = 0
 
   // motes (gravity-less drift, fade over ~0.55s)
   for (let i = fx.motes.length - 1; i >= 0; i--) {
@@ -703,12 +683,9 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boo
     if (age > 0.55) { fx.motes.splice(i, 1); continue }
     ctx.globalAlpha = (1 - age / 0.55) * 0.85
     ctx.fillStyle = m.color
-    ctx.shadowBlur = 6
-    ctx.shadowColor = m.color
-    dot(ctx, m.x + m.vx * age, m.y + m.vy * age, 2.2 * (1 - age / 0.55) + 0.5)
+    gDot(ctx, m.x + m.vx * age, m.y + m.vy * age, 2.2 * (1 - age / 0.55) + 0.5, 6, m.color)
   }
   ctx.globalAlpha = 1
-  ctx.shadowBlur = 0
 
   // the spark — x follows the (lerping) lane; y lifts on a hop arc. Ather, neutral.
   const sx = laneNearX(w.x)
@@ -732,30 +709,103 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, fx: Fx, rm: boo
     for (let i = 1; i <= 4; i++) {
       ctx.globalAlpha = 0.14 * (1 - i / 5)
       ctx.fillStyle = ATHER
-      ctx.shadowBlur = 7
-      ctx.shadowColor = ATHER
-      dot(ctx, sx - dir * i * 8, sy, 9 * (1 - i / 6))
+      gDot(ctx, sx - dir * i * 8, sy, 9 * (1 - i / 6), 7, ATHER)
     }
     ctx.globalAlpha = 1
   }
   for (let i = 1; i <= 5; i++) {
     ctx.globalAlpha = 0.1 * (1 - i / 6)
     ctx.fillStyle = ATHER
-    ctx.shadowBlur = 8
-    ctx.shadowColor = ATHER
-    dot(ctx, sx, sy + i * 9, 10 * (1 - i / 7))
+    gDot(ctx, sx, sy + i * 9, 10 * (1 - i / 7), 8, ATHER)
   }
   ctx.globalAlpha = 1
   const pulse = 1 + Math.sin(t * 9) * 0.08
   ctx.fillStyle = HOT
-  ctx.shadowBlur = 22
-  ctx.shadowColor = ATHER
-  dot(ctx, sx, sy, 9 * pulse)
+  gDot(ctx, sx, sy, 9 * pulse, 22, ATHER)
   ctx.fillStyle = ATHER
   ctx.globalAlpha = 0.5
-  dot(ctx, sx, sy, 14 * pulse)
+  gDot(ctx, sx, sy, 14 * pulse, 22, ATHER) // the outer disc kept the spark's 22 glow too
   ctx.globalAlpha = 1
-  ctx.shadowBlur = 0
+}
+
+// M483 look-identity probe: the same seeded world + fx rendered with the legacy shadowBlur glows and with the
+// cached sprites, into two fresh canvases; returns per-frame mean abs diff (0-255, RGB) and both frames as PNGs.
+function glowProbe(opts: { seed?: number; steps?: number; dpr?: number; ready?: boolean; crash?: boolean; png?: boolean } = {}) {
+  const dpr = opts.dpr ?? 1, steps = opts.steps ?? 120
+  const w = makeWorld(opts.seed ?? 20261206)
+  if (!opts.ready) start(w)
+  for (let i = 0; i < steps; i++) {
+    // an autopilot that survives (so frames hold several gates + pits): sit in the next gate's open lane, hop pits.
+    // crash = true lets the last frame be the crash (the hit-door flash).
+    const g = w.gates.find((x) => !x.resolved)
+    if (g && !(opts.crash && i > steps - 40)) { w.lane = g.lane; w.x = g.lane }
+    if (w.pits.some((x) => !x.resolved && x.z < 0.08) && w.air <= 0) jump(w)
+    tick(w, 1 / 60)
+  }
+  const ts = 5000 + steps * (1000 / 60), t = ts / 1000
+  const fx = (): Fx => {
+    const f = freshFx()
+    f.rings.push({ x: 180, y: SPARK_Y, t0: t - 0.15, color: ELEMENTS[1].light })
+    f.pops.push({ x: 180, y: SPARK_Y - 30, t0: t - 0.2, color: ELEMENTS[2].light })
+    for (let i = 0; i < 7; i++) f.motes.push({ x: 180, y: SPARK_Y, vx: (i - 3) * 40, vy: -120 + i * 9, t0: t - 0.2, color: '#aef6ff' })
+    f.door = { lane: 0, t0: t - 0.3 }
+    return f
+  }
+  const shot = (legacy: boolean, off = false) => {
+    const c = document.createElement('canvas')
+    const keep = { ...glowMode }
+    glowMode.legacy = legacy
+    glowMode.off = off
+    render(c, w, ts, fx(), false, dpr) // render reads the world, never writes it
+    Object.assign(glowMode, keep)
+    return c
+  }
+  const a = shot(true), b = shot(false), o = shot(false, true)
+  const px = (c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+  const da = px(a)
+  const diff = (db: Uint8ClampedArray) => {
+    let sum = 0, big = 0, max = 0
+    for (let i = 0; i < da.length; i += 4) {
+      const d = (Math.abs(da[i] - db[i]) + Math.abs(da[i + 1] - db[i + 1]) + Math.abs(da[i + 2] - db[i + 2])) / 3
+      sum += d
+      if (d > max) max = d
+      if (d > 24) big++
+    }
+    return { mad: sum / (da.length / 4), bigPct: (100 * big) / (da.length / 4), max }
+  }
+  const sp = diff(px(b)), off = diff(px(o))
+  return { w: a.width, h: a.height, gates: w.gates.length, pits: w.pits.length, state: w.state, mad: sp.mad, bigPct: sp.bigPct, maxD: sp.max, madNoGlow: off.mad,
+    legacy: opts.png ? a.toDataURL('image/png') : '', sprites: opts.png ? b.toDataURL('image/png') : '' }
+}
+
+// ── glow ops (M483): legacy = the old per-op shadowBlur; default = a cached glow sprite, then the shape with no shadow
+let DPR = 1
+const POP_FONT = (px: number) => `bold ${px}px ui-monospace, monospace`
+function gSeg(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, blur: number, color: string) {
+  if (glowMode.legacy) { ctx.shadowBlur = blur; ctx.shadowColor = color; seg(ctx, x0, y0, x1, y1); ctx.shadowBlur = 0; return }
+  haloSeg(ctx, DPR, x0, y0, x1, y1, ctx.lineWidth, blur, color, ctx.strokeStyle as string)
+  seg(ctx, x0, y0, x1, y1)
+}
+function gRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, blur: number, color: string) {
+  if (glowMode.legacy) { ctx.shadowBlur = blur; ctx.shadowColor = color; ctx.strokeRect(x, y, w, h); ctx.shadowBlur = 0; return }
+  haloRect(ctx, DPR, x, y, w, h, ctx.lineWidth, blur, color, ctx.strokeStyle as string)
+  ctx.strokeRect(x, y, w, h)
+}
+function gDot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, blur: number, color: string) {
+  if (glowMode.legacy) { ctx.shadowBlur = blur; ctx.shadowColor = color; dot(ctx, x, y, r); ctx.shadowBlur = 0; return }
+  haloDot(ctx, DPR, x, y, r, blur, color, ctx.fillStyle as string)
+  dot(ctx, x, y, r)
+}
+function gRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, blur: number, color: string) {
+  const ring = () => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke() }
+  if (glowMode.legacy) { ctx.shadowBlur = blur; ctx.shadowColor = color; ring(); ctx.shadowBlur = 0; return }
+  haloRing(ctx, DPR, x, y, r, ctx.lineWidth, blur, color, ctx.strokeStyle as string)
+  ring()
+}
+function gText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, px: number, blur: number, color: string) {
+  if (glowMode.legacy) { ctx.shadowBlur = blur; ctx.shadowColor = color; ctx.fillText(text, x, y); ctx.shadowBlur = 0; return }
+  haloText(ctx, DPR, text, x, y, px, POP_FONT, blur, color, ctx.fillStyle as string)
+  ctx.fillText(text, x, y)
 }
 
 function seg(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {

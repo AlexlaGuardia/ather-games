@@ -19,6 +19,7 @@ const DSF = Number(flag('--dsf', '1')) // device scale factor (a hi-DPI desktop)
 // --desk copies the real '@media (hover: hover) and (pointer: fine)' block in (as m476-crisp-check does) = what a mouse desktop gets
 const DESK = process.argv.includes('--desk')
 const DESKTOP_CSS = `document.addEventListener('DOMContentLoaded', () => { for (const s of document.querySelectorAll('style')) { const t = s.textContent || ''; const i = t.indexOf('@media (hover: hover) and (pointer: fine)'); if (i < 0) continue; const a = t.indexOf('{', i); let d = 0, j = a; for (; j < t.length; j++) { if (t[j] === '{') d++; else if (t[j] === '}') { d--; if (d === 0) break } } const st = document.createElement('style'); st.setAttribute('data-m473-desktop', ''); st.textContent = t.slice(a + 1, j); document.head.appendChild(st); break } })`
+const QS = flag('--q', '') // a query string on every game URL, e.g. --q '?gpu2d=1' (M483 A/B)
 const CSS = flag('--css', ''), NOSHADOW = process.argv.includes('--noshadow'), CPU2D = process.argv.includes('--cpu2d') // --cpu2d: every 2d context asks willReadFrequently (software raster)
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
@@ -87,7 +88,7 @@ for (const [W, H] of vps) for (const g of games) {
     if (CSS) await p.evaluateOnNewDocument((css: string) => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st) }) }, CSS)
     if (CPU2D) await p.evaluateOnNewDocument(() => { const g0 = HTMLCanvasElement.prototype.getContext as any; (HTMLCanvasElement.prototype as any).getContext = function (k: string, o?: any) { return g0.call(this, k, k === '2d' ? { ...(o || {}), willReadFrequently: true } : o) } })
     if (NOSHADOW) await p.evaluateOnNewDocument(() => { Object.defineProperty(CanvasRenderingContext2D.prototype, 'shadowBlur', { set() {}, get() { return 0 }, configurable: true }) })
-    await p.goto(`${url}/${g}`, { waitUntil: 'networkidle2', timeout: 90000 })
+    await p.goto(`${url}/${g}${QS}`, { waitUntil: 'networkidle2', timeout: 90000 })
     if (new URL(p.url()).pathname !== `/${g}`) { rows.push({ game: g, vp: `${W}x${H}`, leg: 'title', med: 0, p5: 0, long: 0, worst: 0, js: 0, heap: NaN, canvases: '', ended: false, note: `redirected to ${new URL(p.url()).pathname}` }); continue }
     if (!gpu) gpu = await renderer(p)
     await sleep(2500)
@@ -106,7 +107,7 @@ for (const [W, H] of vps) for (const g of games) {
   console.log(`  ${g.padEnd(10)} ${W}x${H}  ${l}`)
 }
 await br.close()
-console.log(`\nGPU: ${gl}${CSS ? ` · css ${CSS}` : ''}${DESK ? ' · DESKTOP block injected' : ' · COLUMN layout (no --desk)'}${NOSHADOW ? ' · NOSHADOW' : ''}${CPU2D ? ' · CPU2D' : ''}${DSF !== 1 ? ` · dsf ${DSF}` : ''} · renderer ${gpu} · ${secs} s windows · POSTs to /api/arcade blocked: ${blocked}`)
+console.log(`\nGPU: ${gl}${CSS ? ` · css ${CSS}` : ''}${DESK ? ' · DESKTOP block injected' : ' · COLUMN layout (no --desk)'}${NOSHADOW ? ' · NOSHADOW' : ''}${CPU2D ? ' · CPU2D' : ''}${DSF !== 1 ? ` · dsf ${DSF}` : ''}${QS ? ` · ${QS}` : ''} · renderer ${gpu} · ${secs} s windows · POSTs to /api/arcade blocked: ${blocked}`)
 console.log('| game | viewport | leg | rAF/s median | p5 | long >50ms | worst ms | JS ms/frame | heap MB | canvas px | note | verdict |')
 console.log('|---|---|---|---|---|---|---|---|---|---|---|---|')
 let reds = 0
