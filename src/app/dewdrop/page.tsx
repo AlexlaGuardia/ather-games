@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import ArcadeCabinet from '../_components/ArcadeCabinet'
 import ArcadeControls from '../_components/ArcadeControls'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
-import { screenMaxW, deckMaxW, cabinetMaxW, DPAD_RESERVE } from '@/lib/arcade/fit'
+import { screenMaxW, deckMaxW, cabinetMaxW, DPAD_RESERVE, canvasDpr } from '@/lib/arcade/fit'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
@@ -372,7 +372,7 @@ const sy = (tyy: number) => (tyy + 0.5) * TILE
 
 // ── rendering ───────────────────────────────────────────────────────────────────
 function render(canvas: HTMLCanvasElement, w: World, ts: number, joy: Joy) {
-  const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
+  const dpr = canvasDpr(canvas.clientWidth, VW, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1) // M473: crisp when the desktop cabinet scales the screen up
   if (canvas.width !== VW * dpr || canvas.height !== VH * dpr) {
     canvas.width = VW * dpr
     canvas.height = VH * dpr

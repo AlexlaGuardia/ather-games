@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ArcadeCabinet from '../_components/ArcadeCabinet'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
-import { screenMaxW, deckMaxW, cabinetMaxW } from '@/lib/arcade/fit'
+import { screenMaxW, deckMaxW, cabinetMaxW, canvasDpr } from '@/lib/arcade/fit'
 import {
   makeWorld,
   makeAuthoredWorld,
@@ -626,7 +626,7 @@ const DEATH_LINE: Record<'gap' | 'grey', string> = {
 
 // ── rendering ───────────────────────────────────────────────────────────────────
 function render(canvas: HTMLCanvasElement, w: World, ts: number, trail: number[], fx: Particle[], shake: number, comboFx: number, foeImg: HTMLImageElement | null, spikeImg: HTMLImageElement | null) {
-  const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
+  const dpr = canvasDpr(canvas.clientWidth, VW, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1) // M473: crisp when the desktop cabinet scales the screen up
   if (canvas.width !== VW * dpr || canvas.height !== VH * dpr) {
     canvas.width = VW * dpr
     canvas.height = VH * dpr

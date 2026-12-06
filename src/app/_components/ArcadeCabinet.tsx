@@ -1,5 +1,37 @@
 import SiteNav from './SiteNav'
 import { gameById } from '@/lib/games'
+import {
+  screenMaxW, parseFitDims, isSideCabinet,
+  DESKTOP_RESERVE, DESKTOP_WSCALE, DESKTOP_VWCAP, SIDE_MIN_W, SIDE_PANEL_W, SIDE_GAP, SIDE_RESERVE,
+} from '@/lib/arcade/fit'
+
+// M473: the desktop media block, built from fit.ts's constants (one source). Exported for the unit test.
+export const DESKTOP_MEDIA_CSS = `
+        @media (hover: hover) and (pointer: fine) {
+          :root {
+            --ac-reserve: ${DESKTOP_RESERVE}px;
+            --ac-wscale: ${DESKTOP_WSCALE};
+            --ac-vwcap: ${DESKTOP_VWCAP};
+          }
+          .ac-deck.ac-has-keys { display: none; }
+          .ac-keys { display: flex !important; }
+          @media (min-width: ${SIDE_MIN_W}px) {
+            [data-ac-housing].ac-side:has(> .gx-chrome) {
+              --ac-reserve: ${SIDE_RESERVE}px;
+              display: grid;
+              grid-template-columns: ${SIDE_PANEL_W}px var(--ac-scr);
+              grid-template-rows: auto repeat(12, auto) 1fr;
+              column-gap: ${SIDE_GAP}px;
+              align-items: start;
+              width: auto;
+              max-width: none !important;
+            }
+            .ac-side:has(> .gx-chrome) > [data-ac-marquee] { grid-column: 1 / -1; grid-row: 1; }
+            .ac-side:has(> .gx-chrome) > .gx-chrome { grid-column: 2; grid-row: 2 / -1; max-width: none !important; }
+            .ac-side:has(> .gx-chrome) > :not([data-ac-marquee]):not(.gx-chrome):not(.absolute):not(.fixed) { grid-column: 1; min-width: 0; }
+          }
+        }
+      `
 
 // "#rrggbb" (or "#rgb") → "r, g, b" for use inside rgba() gradients.
 function hexToRgb(hex: string): string {
@@ -42,6 +74,11 @@ export default function ArcadeCabinet({
   const game = gameId ? gameById(gameId) : undefined
   const acc = game?.accent ?? accent
   const rgb = hexToRgb(acc)
+  // M473: portrait / square screens get the desktop side panel (CSS only, see DESKTOP_MEDIA_CSS); --ac-scr is the
+  // screen column's width, the same expression the page's own screen uses (resolved on the housing, so it reads
+  // the side-panel --ac-reserve). Inert everywhere the media block does not apply.
+  const dims = parseFitDims(maxWidth)
+  const side = isSideCabinet(dims)
   return (
     <div className="relative isolate min-h-dvh max-h-dvh overflow-hidden bg-[#050309] text-[#7fd8e6] flex flex-col items-center justify-center px-4 py-4 select-none">
       {/* M462: `isolate` on the root above makes it the stacking context, so these -z layers paint OVER
@@ -72,9 +109,10 @@ export default function ArcadeCabinet({
           an inner hairline + outer glow. --ac-rgb feeds <StartButton> and anything else inside. */}
       <div
         data-ac-housing
-        className="relative w-full max-h-full flex flex-col items-center rounded-2xl border border-[#d4a843]/25 bg-[#08080f]/70 backdrop-blur-sm px-3.5 pt-0 pb-3"
+        className={`${side ? 'ac-side ' : ''}relative w-full max-h-full flex flex-col items-center rounded-2xl border border-[#d4a843]/25 bg-[#08080f]/70 backdrop-blur-sm px-3.5 pt-0 pb-3`}
         style={{
           maxWidth,
+          ...(side && dims ? { ['--ac-scr' as string]: screenMaxW(dims.vw, dims.vh, dims.reserve) } : {}),
           ['--ac-rgb' as string]: rgb,
           boxShadow: `0 14px 70px rgba(0,0,0,0.7), 0 0 34px rgba(${rgb},0.16), inset 0 0 0 1px rgba(${rgb},0.16), inset 0 0 30px rgba(${rgb},0.06)`,
         } as React.CSSProperties}
@@ -109,17 +147,7 @@ export default function ArcadeCabinet({
           plate instead of the thumb deck. Pure CSS media query so it resolves at paint —
           no hydration flash, and phones (no override) keep the exact mobile cabinet.
           fit.ts reads --ac-* for sizing; ArcadeControls toggles .ac-deck/.ac-keys. */}
-      <style>{`
-        @media (hover: hover) and (pointer: fine) {
-          :root {
-            --ac-reserve: 116px;
-            --ac-wscale: 2.2;
-            --ac-vwcap: 94vw;
-          }
-          .ac-deck.ac-has-keys { display: none; }
-          .ac-keys { display: flex !important; }
-        }
-      `}</style>
+      <style>{DESKTOP_MEDIA_CSS}</style>
     </div>
   )
 }

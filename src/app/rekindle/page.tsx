@@ -26,7 +26,7 @@ import { genTemplate, dailySeed, dailyKey, type Template } from './lib/generate'
 import { WorldMap } from './components/WorldMap'
 import { sfx } from './lib/sfx'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
-import { screenMaxW, cabinetMaxW } from '@/lib/arcade/fit'
+import { screenMaxW, cabinetMaxW, canvasDpr } from '@/lib/arcade/fit'
 
 const CELL = 64
 const SIDE_DX = [0, 1, 0, -1]
@@ -145,7 +145,7 @@ export default function RekindlePage() {
       const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0
       last = ts
       if (flashRef.current > 0) flashRef.current = Math.max(0, flashRef.current - dt / 1.2)
-      const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
+      const dpr = canvasDpr(canvas.clientWidth, b.cols * CELL, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1) // M473: crisp when the desktop cabinet scales the screen up
       const W = b.cols * CELL, H = b.rows * CELL
       if (canvas.width !== W * dpr || canvas.height !== H * dpr) {
         canvas.width = W * dpr

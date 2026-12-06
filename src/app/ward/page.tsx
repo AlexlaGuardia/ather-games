@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { mulberry32 } from '@/lib/arcade/rng'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
-import { screenMaxW, cabinetMaxW } from '@/lib/arcade/fit'
+import { screenMaxW, cabinetMaxW, canvasDpr } from '@/lib/arcade/fit'
 import {
   makeWorld,
   tick,
@@ -449,7 +449,7 @@ function render(
   pointer: { x: number; y: number; active: boolean },
   live: boolean,
 ) {
-  const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
+  const dpr = canvasDpr(canvas.clientWidth, VW, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1) // M473: crisp when the desktop cabinet scales the screen up
   if (canvas.width !== VW * dpr || canvas.height !== VH * dpr) {
     canvas.width = VW * dpr
     canvas.height = VH * dpr
