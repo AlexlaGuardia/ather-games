@@ -4,23 +4,14 @@
 // leaves most of its column empty under the page's own header / score row / key plate; this fills it with words and
 // numbers that already exist: the cabinet's best (per mode, as its card shows), today's daily top 3 (the shared
 // board), and the game's tagline from games.ts. The key legend is the page's own plate, already in the panel above.
-// It only shows inside the side-panel media block (desktop, >= SIDE_MIN_W): it sits in the housing grid's last
+// Its CSS is in ArcadeCabinet's DESKTOP_MEDIA_CSS (one block; s2). It only shows inside the side-panel media block (desktop, >= SIDE_MIN_W): it sits in the housing grid's last
 // (1fr) row and that row becomes minmax(0, 1fr), so the fill can never grow the cabinet past the screen.
 
 import { useEffect, useState } from 'react'
 import { gameById } from '@/lib/games'
-import { SIDE_MIN_W } from '@/lib/arcade/fit'
 import { dailyNumber } from '@/lib/arcade/daily'
 import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 import { PANEL_BEST, loadPanelBest, previewTop3, type BestRow } from '@/lib/arcade/panel-best'
-
-export const FILL_CSS = `
-  [data-ac-fill] { display: none; }
-  @media (hover: hover) and (pointer: fine) and (min-width: ${SIDE_MIN_W}px) {
-    [data-ac-housing].ac-side:has(> .gx-chrome):has(> [data-ac-fill]) { grid-template-rows: auto repeat(12, auto) minmax(0, 1fr); }
-    .ac-side:has(> .gx-chrome) > [data-ac-fill] { display: flex; grid-column: 1; grid-row: -2 / -1; align-self: stretch; min-height: 0; overflow: hidden; contain: size; }
-  }
-`
 
 const plate = (rgb: string): React.CSSProperties => ({
   background: 'linear-gradient(to bottom, #15151d 0%, #0c0c12 55%, #08080d 100%)',
@@ -52,7 +43,6 @@ export default function ArcadePanelFill({ gameId, rgb, accent }: { gameId: strin
   const dim = 'rgba(127,216,230,0.55)'
   return (
     <div data-ac-fill className="flex-col gap-2 pt-2">
-      <style>{FILL_CSS}</style>
       {best.length > 0 && (
         <div data-ac-fill-best className="rounded-xl border border-[#d4a843]/30 px-3 py-2" style={plate(rgb)}>
           {best.map((b) => (

@@ -7,7 +7,11 @@ import {
 } from '@/lib/arcade/fit'
 
 // M473: the desktop media block, built from fit.ts's constants (one source). Exported for the unit test.
+// M482 s2: the filled panel's rules live HERE, in the one cabinet block (they were the fill's own <style>, which sat
+// before this one in the DOM, so every check that copies "the first @media (hover: hover) and (pointer: fine)" block
+// copied the fill's instead and measured a column cabinet: m462 / canvas-dpr-truth read it as a shrunk screen).
 export const DESKTOP_MEDIA_CSS = `
+        [data-ac-fill] { display: none; }
         @media (hover: hover) and (pointer: fine) {
           :root {
             --ac-reserve: ${DESKTOP_RESERVE}px;
@@ -30,6 +34,8 @@ export const DESKTOP_MEDIA_CSS = `
             .ac-side:has(> .gx-chrome) > [data-ac-marquee] { grid-column: 1 / -1; grid-row: 1; }
             .ac-side:has(> .gx-chrome) > .gx-chrome { grid-column: 2; grid-row: 2 / -1; max-width: none !important; }
             .ac-side:has(> .gx-chrome) > :not([data-ac-marquee]):not(.gx-chrome):not(.absolute):not(.fixed) { grid-column: 1; min-width: 0; }
+            [data-ac-housing].ac-side:has(> .gx-chrome):has(> [data-ac-fill]) { grid-template-rows: auto repeat(12, auto) minmax(0, 1fr); }
+            .ac-side:has(> .gx-chrome) > [data-ac-fill] { display: flex; grid-column: 1; grid-row: -2 / -1; align-self: stretch; min-height: 0; overflow: hidden; contain: size; }
           }
         }
       `

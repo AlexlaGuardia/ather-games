@@ -26,13 +26,12 @@ const SHOT = ['updraft', 'ward', 'dewdrop', 'rekindle']
 // no keyboard plate in the panel: mouse-only (Rekindle, Lucernyx); Vault's plate is still owed (src/app/vault/** = world)
 const NO_PLATE = ['rekindle', 'lucernyx', 'vault']
 const SIZES = [[1280, 800], [1366, 768], [1920, 1080]] as const
-// the desktop media blocks, unwrapped: the cabinet's (on DOMContentLoaded) and the fill's (it mounts later, so poll for it)
+// the cabinet's desktop media block, unwrapped on DOMContentLoaded (s2: the fill's rules are inside it now)
 const DESKTOP_CSS = `(() => {
   window.__name = window.__name || ((f) => f) // tsx keepNames wraps named arrows inside page.evaluate in __name()
   const unwrap = (t, at) => { const a = t.indexOf('{', at); let d = 0, j = a; for (; j < t.length; j++) { if (t[j] === '{') d++; else if (t[j] === '}') { d--; if (d === 0) break } } return t.slice(a + 1, j) }
   const add = (css, tag) => { const st = document.createElement('style'); st.setAttribute(tag, ''); st.textContent = css; document.head.appendChild(st) }
-  document.addEventListener('DOMContentLoaded', () => { for (const s of document.querySelectorAll('style')) { const t = s.textContent || ''; const i = t.indexOf('@media (hover: hover) and (pointer: fine) {'); if (i < 0 || t.includes('[data-ac-fill]')) continue; add(unwrap(t, i), 'data-m473-desktop'); break } })
-  let n = 0; const iv = setInterval(() => { if (++n > 200) return clearInterval(iv); const s = [...document.querySelectorAll('style')].find(s => (s.textContent || '').includes('[data-ac-fill]')); if (!s || document.querySelector('style[data-m482-fill]')) return; const t = s.textContent; const i = t.indexOf('@media'); add(unwrap(t, i), 'data-m482-fill'); clearInterval(iv) }, 100)
+  document.addEventListener('DOMContentLoaded', () => { for (const s of document.querySelectorAll('style')) { const t = s.textContent || ''; const i = t.indexOf('@media (hover: hover) and (pointer: fine) {'); if (i < 0) continue; add(unwrap(t, i), 'data-m473-desktop'); break } })
 })()`
 let fails = 0
 const ok = (c: boolean, m: string) => { if (!c) fails++; console.log(`${c ? 'PASS' : 'FAIL'} ${m}`) }
@@ -118,7 +117,12 @@ if (has('--fill')) {
         }
       })
       // "not grown", same page: drop the fill node (its :has() row rule goes with it) and read the housing again
+      // and the SCREEN (s2 hub 12-06: the fill must never steal play width): .gx-chrome css width with vs without the fill
+      const scr = () => (document.querySelector('[data-ac-housing] > .gx-chrome') as HTMLElement | null)?.getBoundingClientRect().width ?? 0
+      const wFill = await p.evaluate(scr)
       const hPlain = await p.evaluate(() => { document.querySelector('[data-ac-fill]')?.remove(); return document.querySelector('[data-ac-housing]')!.getBoundingClientRect().height })
+      await sleep(300)
+      const wPlain = await p.evaluate(scr)
       await close()
       const L = `${id} ${w}x${h}`
       if (!r || !r.shown) { ok(false, `${L}: fill shown by default (no query flag)`); continue }
@@ -131,6 +135,7 @@ if (has('--fill')) {
       ok(r.tag === GAMES.find(g => g.id === id)!.tagline, `${L}: tagline = games.ts`)
       ok(r.scroll <= r.client + 1 && r.lastBottom <= r.bottom + 1, `${L}: fill content fits (content ${r.scroll} <= box ${r.client}, last bottom ${r.lastBottom.toFixed(0)} <= ${r.bottom.toFixed(0)})`)
       ok(r.hBottom <= r.vh + 0.5 && Math.abs(r.hHeight - hPlain) <= 1, `${L}: housing inside the viewport (bottom ${r.hBottom.toFixed(0)} <= ${r.vh}) and not grown (${r.hHeight.toFixed(0)} vs ${hPlain.toFixed(0)} without the fill)`)
+      ok(wFill > 0 && Math.abs(wFill - wPlain) <= 1, `${L}: screen width ${wFill.toFixed(0)} == ${wPlain.toFixed(0)} without the fill`)
       const k = `${id}@${w}x${h}`
       if (pre[k] != null) ok(Math.abs(r.hHeight - pre[k]) <= 1, `${L}: housing ${r.hHeight.toFixed(0)} == pre-default snapshot ${pre[k].toFixed(0)}`)
       else if (has('--heights')) ok(false, `${L}: no pre-default height in the snapshot`)
