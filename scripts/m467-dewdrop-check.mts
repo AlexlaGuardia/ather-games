@@ -8,7 +8,7 @@
 //  #stop   hold a direction, let go: the Dewbear stands on a tile center and stays put (no auto-run)
 //  #late   a turn pressed just PAST a junction (the spawn junction, going left) still turns up there
 //  #early  a turn held before a junction is taken at it
-// Usage: npx tsx scripts/m467-dewdrop-check.mts [outdir] [baseUrl]
+// Usage: npx tsx scripts/m467-dewdrop-check.mts [outdir] [baseUrl] [s2 = only the s2 control legs]
 import { postLeg, boardLeg, blockedPosts, POST_BLOCKED, testPlayer } from './lib/arcade-post-guard.mts'
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -245,7 +245,7 @@ async function leg(tag: string, phone: boolean) {
 try {
   await controlLeg('desk', false)
   await controlLeg('phone', true)
-  if (!process.env.M467_ONLY_S2) { await leg('desk', false); await leg('phone', true) }
+  if (!process.env.M467_ONLY_S2 && process.argv[4] !== 's2') { await leg('desk', false); await leg('phone', true) }
 } finally { await br.close() }
 check(errs.length === 0, `no page errors (${errs.join(' | ')})`)
 console.log(fails ? `\n${fails} FAIL` : '\nALL PASS')
