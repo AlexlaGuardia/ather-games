@@ -13,7 +13,7 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { existsSync, readFileSync, mkdirSync } from 'node:fs'
 import { STARTING_SQUARES } from '../src/app/shimmer/open/ather/plot'
 import { LAYOUT } from '../src/app/shimmer/open/ather/garden-snapshot'
-import { allGates, gateArrival } from '../src/app/shimmer/open/ather/settlement-gates'
+import { allGates, gateArrival, BRIGHTSTEAD_AT, GATE_R } from '../src/app/shimmer/open/ather/settlement-gates'
 import { GATE_REFUSED } from '../src/app/shimmer/open/ather/settlement-gate-words'
 import type { Network } from '../src/app/shimmer/open/ather/network'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -103,6 +103,8 @@ async function keeper(owner: boolean) {
     await p.screenshot({ path: `${out}/a0-stops-one-brightstead.png` })
     await bBtn?.click()
     const wb = want('brightstead')
+    // M399 s5 (Alex 12-06): Brightstead's gate moved from Greg's road (305, -686) to the CITY CENTRE: the landing is on the plaza
+    ok(Math.hypot(wb.x - BRIGHTSTEAD_AT.x, wb.z - BRIGHTSTEAD_AT.z) < GATE_R, `a. Brightstead's gate landing is on the plaza (${wb.x.toFixed(1)},${wb.z.toFixed(1)}; plaza ${BRIGHTSTEAD_AT.x},${BRIGHTSTEAD_AT.z})`)
     ok(await arrived(wb), `a. Greg's portal set the keeper down outside Brightstead's gate (${JSON.stringify(await at())} want ${wb.x.toFixed(1)},${wb.z.toFixed(1)})`)
     await sleep(4000); await p.screenshot({ path: `${out}/a-brightstead-gate.png` })
   } else {
