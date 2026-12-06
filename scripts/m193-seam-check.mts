@@ -29,7 +29,8 @@ if (CLUSTER && C) { const [KH, ...KA] = K, SEAT = ['nw', 'sw', 'se'] as const, K
   KM.forEach((k, i) => { const q = SEAT[i], o = C.offerQuarter(KH.id, k.name, q); if (!o.ok) throw new Error(`offer ${o.error}`)
     for (const m of C.getCluster(KH.id)!.members) C.consentOffer(m.user_id, q)
     const y = C.answerOffer(k.id, f.value.cluster_id, q, true, 0, 0); if (!y.ok) throw new Error(`answer ${y.error}`) }) }
-for (const [f, e] of [['--only=', 'SWEEP_ONLY'], ['--lifts=', 'LIFTS'], ['--hour=', 'HOUR']]) { const a = process.argv.find(x => x.startsWith(f)); if (a) process.env[e] = a.slice(f.length) }   // as args too (edesk-check passes no env)
+for (const [f, e] of [['--only=', 'SWEEP_ONLY'], ['--lifts=', 'LIFTS'], ['--hour=', 'HOUR'], ['--fslifts=', 'FS_LIFTS'], ['--maxd=', 'FS_MAXD']]) { const a = process.argv.find(x => x.startsWith(f)); if (a) process.env[e] = a.slice(f.length) }   // as args too (edesk-check passes no env)
+const KEYS_B64 = process.argv.find(a => a.startsWith('--keys-b64='))   // M193 s3: GARDEN_KEYS as an arg (edesk-check passes no env)
 const POS = process.argv.slice(2).filter(a => !a.startsWith('--'))
 const url = POS[0] ?? 'https://ather.games', q = POS[1] ?? '&ground=layers'
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -50,7 +51,7 @@ await p.evaluateOnNewDocument((tut: unknown, id: string | null, extra: Record<st
   const owned: string[] = []; for (let i = 0; i < 15; i++) for (let j = 0; j < 15; j++) owned.push(`${i},${j}`)
   for (const pre of ['', id ? `u:${id}:` : '']) localStorage.setItem(`${pre}ather.garden.v1`, JSON.stringify({ owned, grey: 0, pages: 9, layout: 3 }))
   if (extra) for (const pre of ['', id ? `u:${id}:` : '']) for (const [k, v] of Object.entries(extra)) localStorage.setItem(`${pre}${k}`, v as string)
-}, TUT, CLUSTER ? K[0].id : null, process.env.GARDEN_KEYS ? JSON.parse(readFileSync(process.env.GARDEN_KEYS, 'utf8')) : null)
+}, TUT, CLUSTER ? K[0].id : null, process.env.GARDEN_KEYS ? JSON.parse(readFileSync(process.env.GARDEN_KEYS, 'utf8')) : KEYS_B64 ? JSON.parse(Buffer.from(KEYS_B64.slice(11), 'base64').toString('utf8')) : null)
 await p.goto(`${url}/shimmer/open/ather?spine=0&hour=${process.env.HOUR ?? 14}${q}`, { waitUntil: 'load', timeout: 300000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__green, { timeout: 300000, polling: 1000 })
 await sleep(4000)
@@ -240,7 +241,69 @@ if (SW) { const step = +(SW.split('=')[1] ?? 8), LIFTS = (process.env.LIFTS ?? '
       if (h.png && sweep.hits.length < 40) (await import('node:fs')).writeFileSync(f, Buffer.from(h.png.split(',')[1], 'base64'))
       sweep.hits.push({ at: [x, z, h.lift, h.yaw, h.pitch], px: h.n, f }); console.log('  crack px', h.n, 'world', JSON.stringify(h.wp), 'at', x, z, 'lift', h.lift, 'yaw', h.yaw, 'pitch', h.pitch, 'first', JSON.stringify(h.P), f) } }
   console.log(`sweep: ${sweep.eyes} eyes, ${sweep.px} crack px in ${sweep.hits.length} frames`) }
+// --fullsweep[=step] M193 s3 (Alex 12-06 eve: 'still there, green now' = the underlay shows through, so the TOP surface really
+// opens): the earlier sweep was blind to that by construction: it HID every non-ground mesh and SWAPPED the ground's real material
+// for a flat one, so a hole made by the real ground shader or by anything else in the scene could never show. This one draws the
+// WHOLE scene as the game does (real materials, props, overlays, underlay) from eye height (+1.6 m) at 8 headings x 2 near-level
+// pitches over a grid, with ?seamdebug=1 (clear colour, sky dome and underlay all magenta), and counts magenta pixels ENCLOSED by
+// non-magenta ones (a line through the grass, not the sky over the horizon). FS_LIFTS=0,0.9 adds raised eyes (a jump).
+const FSW = process.argv.find(a => a.startsWith('--fullsweep'))
+let fsweep: { eyes: number; px: number; hits: { at: number[]; px: number; wp: number[] }[] } | null = null
+if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR ?? '/tmp', LIFTS = (process.env.FS_LIFTS ?? '0').split(',').map(Number)
+  if (!q.includes('seamdebug=1')) throw new Error('--fullsweep needs &seamdebug=1 in the query (magenta = whatever lies under the top surface)')
+  await p.setViewport({ width: 1280, height: 800 }); await sleep(1500)
+  const pts = await p.evaluate((step: number, only: string) => {
+    const pr = (window as any).__probe; let s: any = null, best = -1
+    for (const sc of pr.scenes) { let n = 0; sc.traverse(() => n++); if (n > best) { best = n; s = sc } }
+    const boxes: number[][] = []; let big = -1, bi = -1
+    s.traverse((o: any) => { if (!o.isMesh || !o.userData?.gladeGround || !o.visible) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)
+      const a = (b.max.x - b.min.x) * (b.max.z - b.min.z); boxes.push([b.min.x, b.min.z, b.max.x, b.max.z]); if (a > big) { big = a; bi = boxes.length - 1 } })
+    const isl = boxes.length > 1 ? boxes.filter((_, i) => i !== bi) : boxes
+    const x0 = Math.min(...isl.map(b => b[0])) + 8, z0 = Math.min(...isl.map(b => b[1])) + 8, x1 = Math.max(...isl.map(b => b[2])) - 8, z1 = Math.max(...isl.map(b => b[3])) - 8
+    let out: number[][] = []; for (let x = x0; x <= x1; x += step) for (let z = z0; z <= z1; z += step) out.push([+x.toFixed(2), +z.toFixed(2)])
+    if (only) { const [ox, oz, r] = only.split(',').map(Number); out = out.filter(([x, z]) => Math.hypot(x - ox, z - oz) <= r) }
+    const A = (window as any).__ather; out = out.filter(([x, z]) => Number.isFinite(A.ground(x, z)))
+    return out
+  }, step, process.env.SWEEP_ONLY ?? '')
+  console.log(`fullsweep: ${pts.length} spots x lifts ${LIFTS} x 8 headings x 2 pitches, whole scene, real materials`)
+  fsweep = { eyes: 0, px: 0, hits: [] }; let saved = 0
+  for (const [x, z] of pts) {
+    const res = await p.evaluate(async (x: number, z: number, LIFTS: number[], MAXD: number) => {
+      const pr = (window as any).__probe, r = pr.renderers[pr.renderers.length - 1]; let s: any = null, best = -1
+      for (const sc of pr.scenes) { let n = 0; sc.traverse(() => n++); if (n > best) { best = n; s = sc } }
+      const A = (window as any).__ather, g = A.ground(x, z); A.pin(false); A.tp(x, z, 0, g); A.pin(true)
+      let cam: any = null; const orig = r.render; r.render = function (sc: any, c: any) { cam = c; return orig.call(this, sc, c) }
+      for (let i = 0; i < 40 && !cam; i++) await new Promise(f => setTimeout(f, 50)); r.render = orig
+      await new Promise(f => setTimeout(f, 400))
+      const gl = r.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, buf = new Uint8Array(W * H * 4), out: any[] = []; let eyes = 0
+      for (const lift of LIFTS) for (let h = 0; h < 8; h++) for (const pitch of [-0.04, -0.16]) {
+        const yaw = h * Math.PI / 4, c = cam.clone(); c.position.set(x, g + lift + 1.6, z); c.rotation.set(pitch, yaw, 0, 'YXZ'); c.updateMatrixWorld(true)
+        r.render(s, c); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf); eyes++
+        const M = (i: number) => buf[i * 4] - buf[i * 4 + 1] > 50 && buf[i * 4 + 2] - buf[i * 4 + 1] > 50   // magenta, a partial (MSAA-blended) one too
+        let n = 0; const P: number[] = [], wp: number[] = []
+        for (let y = 3; y < H - 20; y++) for (let xx = 3; xx < W - 3; xx++) { const i = y * W + xx; if (!M(i)) continue
+          let up = 0, dn = 0
+          for (let d = 1; d <= 3; d++) { if (!up && !M(i + d * W)) up = d; if (!dn && !M(i - d * W)) dn = d }
+          if (!(up && dn && up + dn <= 4 && !M(i + 8 * W) && !M(i + 16 * W))) continue
+          // only a hole IN the near ground counts: the ray through the pixel meets the ground within MAXD m (the far horizon's
+          // silhouette against the magenta sky, between hills and clouds, is not a hole)
+          if (n >= 200) continue   // enough to call it
+          const V = c.position.constructor, d = new V((xx + 0.5) / W * 2 - 1, (y + 0.5) / H * 2 - 1, 0.5).unproject(c).sub(c.position).normalize()
+          let hit: number[] | null = null
+          for (let t = 0.5; t < MAXD; t += 0.1) { const px = c.position.x + d.x * t, py = c.position.y + d.y * t, pz = c.position.z + d.z * t; const gy = A.ground(px, pz); if (Number.isFinite(gy) && py <= gy) { hit = [+px.toFixed(2), +py.toFixed(2), +pz.toFixed(2), +t.toFixed(1)]; break } }
+          if (!hit) continue
+          n++; if (P.length < 8) { P.push(xx, H - 1 - y); wp.push(...hit) } }
+        if (n) out.push({ lift, yaw: +yaw.toFixed(2), pitch, n, P, wp, png: r.domElement.toDataURL('image/png') })
+      }
+      return { eyes, out }
+    }, x, z, LIFTS, +(process.env.FS_MAXD ?? 120))
+    fsweep.eyes += res.eyes
+    for (const h of res.out) { fsweep.px += h.n; fsweep.hits.push({ at: [x, z, h.lift, h.yaw, h.pitch], px: h.n, wp: h.wp })
+      const f = `${dir}/full-${x}_${z}_${h.lift}_${h.yaw}_${h.pitch}.png`; if (saved++ < 30) (await import('node:fs')).writeFileSync(f, Buffer.from(h.png.split(',')[1], 'base64'))
+      console.log('  hole px', h.n, 'world', JSON.stringify(h.wp), 'eye', x, z, 'lift', h.lift, 'yaw', h.yaw, 'pitch', h.pitch, 'first', JSON.stringify(h.P), saved <= 30 ? f : '') } }
+  console.log(`fullsweep: ${fsweep.eyes} eyes, ${fsweep.px} hole px in ${fsweep.hits.length} frames`) }
 const fails: string[] = [], ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails.push(m) }
+if (fsweep) ok(fsweep.px === 0 && fsweep.eyes > 0, `full-scene sweep: nothing under the top surface shows through it from ${fsweep.eyes} eyes (${fsweep.px} px in ${fsweep.hits.length} frames)`)
 ok(r.meshes.length === (PAIR ? 3 : CLUSTER ? 5 : 2), `ground meshes: own island + meadow${PAIR ? ' + 1 mate' : CLUSTER ? ' + 3 mates' : ''} (${r.meshes.length})`)
 ok(r.interiorUnshared === 0, `every ground edge with ground on both sides is shared bit-exactly (unshared ${r.interiorUnshared}, float near-misses ${r.nearMiss}; before M193: 18 on the mate seams)`)
 ok(r.overlap === 0, `no two ground triangles overlap (${r.overlap})`)
