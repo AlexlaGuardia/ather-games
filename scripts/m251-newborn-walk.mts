@@ -23,6 +23,7 @@ import { hasStick } from '../src/app/shimmer/open/ather/rinquest'
 import { gladeNodes } from '../src/app/shimmer/open/ather/glade-nodes'
 import { parseGladeLayer } from '../src/app/shimmer/open/ather/glade-layer'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
+import { completeWalk } from './lib/walk.mts'   // M351 s3: a walkthrough block holds every key (E too) until its own input finishes it
 const KEEP = { FIRST_STEPS_TITLE, FOLD_TEXT, ANSWERS }
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m251-2026-11-28')
@@ -34,6 +35,9 @@ let fails = 0, nodes = gladeNodes([], () => 0)
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 const errs: string[] = []
+// M351 (Alex 12-01, KEEP THE LOCK): the walkthrough block after Greg's Wilds talk (W1-W5) and the later ones swallow E by design; every E
+// here first finishes a block that is up with its own keys (same as m72 / m251-cutscene, cc6d6856)
+const unwalk = async (p: Page, why: string) => { if (await p.evaluate(() => !!(window as any).__walk?.()?.step).catch(() => false)) console.log(`   ${why}: walkthrough finished with its own input [${(await completeWalk(p, { closeAfter: true })).join(',')}]`) }
 const poll = async (f: () => Promise<unknown>, ms = 60000) => { for (let t = 0; t < ms; t += 500) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
 const T0 = Date.now(), late = () => Date.now() - T0 > 430000
 async function open(seed?: Record<string, unknown>, born = false) {
@@ -77,9 +81,9 @@ async function open(seed?: Record<string, unknown>, born = false) {
     ok(j?.active === 'first-steps' && s.filter((w: any) => w?.zone === 'glade').length === glade && s.filter((w: any) => w?.zone === 'wilds').length === wilds, `${tag}: marks Glade ${glade} / Wilds ${wilds} (${JSON.stringify(s)})`)
     ok(!j?.ids.includes('errand') && !j?.ids.includes('m70'), `${tag}: no errand line, no second quest (${j?.ids})`)
   }
-  const gate = async () => { const g = { x: -212, z: 212 }, sx = g.x + 2.4, sz = g.z - 0.4; await veilDown(p); await A('gladeAt', sx, sz, Math.atan2(-(g.x - sx), -(g.z - sz))); await poll(() => p.evaluate(() => /the gate \(fold map\)/.test(document.body.innerText)), 15000); await p.keyboard.press('KeyE'); await pickWilds(p); ok(await zone('wilds'), 'through the gate: the Wilds'); await poll(() => p.evaluate(() => (window as any).__settlement?.()?.y != null), 60000); await sleep(2500) }
+  const gate = async () => { const g = { x: -212, z: 212 }, sx = g.x + 2.4, sz = g.z - 0.4; await veilDown(p); await A('gladeAt', sx, sz, Math.atan2(-(g.x - sx), -(g.z - sz))); await poll(() => p.evaluate(() => /the gate \(fold map\)/.test(document.body.innerText)), 15000); await unwalk(p, 'before E'); await p.keyboard.press('KeyE'); await pickWilds(p); ok(await zone('wilds'), 'through the gate: the Wilds'); await poll(() => p.evaluate(() => (window as any).__settlement?.()?.y != null), 60000); await sleep(2500) }
   const settler = async (id: string) => { const s = SETTLERS.find(x => x.id === id)!, px = s.x + Math.sin(s.yaw) * 2.2, pz = s.z + Math.cos(s.yaw) * 2.2
-    for (let k = 0; k < 4; k++) { await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look?.(y, -Math.atan2(0.8, 2.2)) }, px, pz, Math.atan2(px - s.x, pz - s.z)); await sleep(1800); await p.keyboard.press('KeyE'); if (await poll(async () => (await opts()).length > 0, 6000)) return read() }
+    for (let k = 0; k < 4; k++) { await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look?.(y, -Math.atan2(0.8, 2.2)) }, px, pz, Math.atan2(px - s.x, pz - s.z)); await sleep(1800); await unwalk(p, 'before E'); await p.keyboard.press('KeyE'); if (await poll(async () => (await opts()).length > 0, 6000)) return read() }
     return { ls: [] as string[], all: [] as string[] } }
   const kill = async (n: { x: number; z: number }) => {
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z + 18, 0), n.x, n.z)
@@ -109,7 +113,7 @@ async function open(seed?: Record<string, unknown>, born = false) {
       if (!f) { await sleep(1500); continue }
       const x = f.x + Math.sin(f.yaw) * 1.8, z = f.z + Math.cos(f.yaw) * 1.8, yaw = Math.atan2(-(f.x - x), -(f.z - z))
       await gladeAtVeil(p, A, x, z, yaw, 1500); await A('look', yaw, gladeKeepers().some(x => x.id === id) ? -0.15 : -0.55); await sleep(1200)
-      await p.keyboard.press('KeyE'); if (await poll(async () => (await opts()).length > 0, 5000)) { const r = await read(); await p.keyboard.press('Escape'); await sleep(300); const t = await tut(), want = id === 'fennel' ? fennelScript(fennelStart(t0, !!q0 && hasStick(q0), 0)) : friendStart(t0, id as Talker, nodeBeside(id as Talker, f, nodes)).script
+      await unwalk(p, 'before E'); await p.keyboard.press('KeyE'); if (await poll(async () => (await opts()).length > 0, 5000)) { const r = await read(); await p.keyboard.press('Escape'); await sleep(300); const t = await tut(), want = id === 'fennel' ? fennelScript(fennelStart(t0, !!q0 && hasStick(q0), 0)) : friendStart(t0, id as Talker, nodeBeside(id as Talker, f, nodes)).script
         if (t?.heard.includes(id) || t?.met?.includes(id)) { ok(r.ls.join('|') === want.map(L).join('|'), `${id}: the signed lines in order (${r.ls.length}/${want.length})${r.ls.join('|') === want.map(L).join('|') ? '' : ' ' + r.ls.join(' | ')}`); return true } }
     }
     return false
@@ -168,6 +172,7 @@ try {
       : l === L('greg.b1.wilds.1') ? 'map-greg-wilds-1' : l === L('greg.b1.wilds.2') ? 'map-greg-wilds-2' : l === L('greg.b1.wilds.3') ? 'map-greg-wilds-3' : l === L('greg.b1.wilds.4') ? 'map-greg-wilds-4' : l === L('greg.b1.wilds.5') ? 'map-greg-wilds-5' : null)
   console.log('greg lines:', gl.length, gl.slice(-3).join(' | '))
   await sleep(1200); await beat(k, 'after-greg-b1'); reached = 'greg-b1'
+  await poll(() => p.evaluate(() => !!(window as any).__walk?.()?.step), 8000); await beat(k, 'walk-block-after-wilds'); await unwalk(p, 'after greg.wilds (M351 W1-W5)')
   if (await p.evaluate(() => !!document.querySelector('[data-panel="fold-map"]'))) { await p.keyboard.press('Escape'); await sleep(900); await beat(k, 'after-greg-map-closed') }
   if (await p.evaluate(() => !!document.querySelector('[data-panel="options"]'))) { await p.keyboard.press('Escape'); await sleep(800) }
   // ── the tour, in the order the '!' points ──
@@ -176,7 +181,7 @@ try {
     const j = await k.journal(); const want = L(`quest.b1.step.${s}`); if (j?.fs?.note !== want) console.log(`tour: step says "${j?.fs?.note}" before ${s}`)
     await walkTo(k, s); await beat(k, `tour-${s}-approach`)
     for (let tr = 0; tr < 3; tr++) {
-      await p.keyboard.press('KeyE'); if (await poll(async () => (await k.opts()).length > 0, 5000)) { await talk(k, [], (_l, i) => (i === 0 ? `tour-${s}-talk` : null)); break }
+      await unwalk(p, 'before E'); await p.keyboard.press('KeyE'); if (await poll(async () => (await k.opts()).length > 0, 5000)) { await talk(k, [], (_l, i) => (i === 0 ? `tour-${s}-talk` : null)); break }
       await walkTo(k, s)
     }
     await p.keyboard.press('Escape'); await sleep(900)
@@ -189,12 +194,12 @@ try {
   await talk(k, [L('greg.b2.choice.go')], (l) => (l === L('greg.b2.ask.1') ? 'greg-b2-ask' : l === L('greg.b2.go') ? 'greg-b2-go' : null))
   await p.keyboard.press('Escape'); await sleep(900); await beat(k, 'after-greg-b2'); reached = 'greg-b2'
   // ── the gate ──
-  { const gt = { x: -212, z: 212 }, sx = gt.x + 2.4, sz = gt.z - 0.4; await veilDown(p); await k.A('gladeAt', sx, sz, Math.atan2(-(gt.x - sx), -(gt.z - sz))); await poll(() => p.evaluate(() => /the gate \(fold map\)/.test(document.body.innerText)), 15000); await beat(k, 'gate-prompt'); await p.keyboard.press('KeyE'); await sleep(1500); await beat(k, 'gate-fold-map'); await pickWilds(p) }
+  { const gt = { x: -212, z: 212 }, sx = gt.x + 2.4, sz = gt.z - 0.4; await veilDown(p); await k.A('gladeAt', sx, sz, Math.atan2(-(gt.x - sx), -(gt.z - sz))); await poll(() => p.evaluate(() => /the gate \(fold map\)/.test(document.body.innerText)), 15000); await beat(k, 'gate-prompt'); await unwalk(p, 'before E'); await p.keyboard.press('KeyE'); await sleep(1500); await beat(k, 'gate-fold-map'); await pickWilds(p) }
   ok(await k.zone('wilds'), 'through the gate: the Wilds'); await poll(() => p.evaluate(() => (window as any).__settlement?.()?.y != null), 60000); await sleep(2500)
   await beat(k, 'wilds-arrival'); reached = 'gate'
   // ── Chamomile ──
   { const s = SETTLERS.find(x => x.id === 'chamomile')!, px = s.x + Math.sin(s.yaw) * 2.2, pz = s.z + Math.cos(s.yaw) * 2.2
-    for (let tr = 0; tr < 4; tr++) { await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look?.(y, -Math.atan2(0.8, 2.2)) }, px, pz, Math.atan2(px - s.x, pz - s.z)); await sleep(1800); await beat(k, 'chamomile-approach', tr === 0); await p.keyboard.press('KeyE'); if (await poll(async () => (await k.opts()).length > 0, 6000)) { await talk(k, [], (l, i) => (i === 0 ? 'chamomile-arrive' : null)); break } } }
+    for (let tr = 0; tr < 4; tr++) { await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look?.(y, -Math.atan2(0.8, 2.2)) }, px, pz, Math.atan2(px - s.x, pz - s.z)); await sleep(1800); await beat(k, 'chamomile-approach', tr === 0); await unwalk(p, 'before E'); await p.keyboard.press('KeyE'); if (await poll(async () => (await k.opts()).length > 0, 6000)) { await talk(k, [], (l, i) => (i === 0 ? 'chamomile-arrive' : null)); break } } }
   await p.keyboard.press('Escape'); await sleep(900); await beat(k, 'after-chamomile'); reached = 'chamomile'
   if (late()) throw new Error('time box: stopped after Chamomile')
   // ── the big one (combat driven by the harness hooks, as m146 does) ──
@@ -203,7 +208,7 @@ try {
   if (late()) throw new Error('time box: stopped after the big one')
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), SETTLEMENT.x + 3, SETTLEMENT.z + 3); await sleep(3000)
   { const s = SETTLERS.find(x => x.id === 'chamomile')!, px = s.x + Math.sin(s.yaw) * 2.2, pz = s.z + Math.cos(s.yaw) * 2.2
-    for (let tr = 0; tr < 4; tr++) { await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look?.(y, -Math.atan2(0.8, 2.2)) }, px, pz, Math.atan2(px - s.x, pz - s.z)); await sleep(1800); await p.keyboard.press('KeyE'); if (await poll(async () => (await k.opts()).length > 0, 6000)) { await talk(k, [], (l, i) => (i === 0 ? 'chamomile-thanks' : null)); break } } }
+    for (let tr = 0; tr < 4; tr++) { await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look?.(y, -Math.atan2(0.8, 2.2)) }, px, pz, Math.atan2(px - s.x, pz - s.z)); await sleep(1800); await unwalk(p, 'before E'); await p.keyboard.press('KeyE'); if (await poll(async () => (await k.opts()).length > 0, 6000)) { await talk(k, [], (l, i) => (i === 0 ? 'chamomile-thanks' : null)); break } } }
   await p.keyboard.press('Escape'); await sleep(900); await beat(k, 'after-thanks'); reached = 'thanks'
   // ── home to Greg: the fold ──
   await k.A('travel', { kind: 'glade' }); await k.zone('glade'); await sleep(2500); await beat(k, 'glade-return')
