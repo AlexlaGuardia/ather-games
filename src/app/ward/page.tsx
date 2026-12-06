@@ -33,6 +33,7 @@ import ArcadeCabinet from '../_components/ArcadeCabinet'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
+import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 
 const BG = '#04040a'
 const ATHER = '#37e6ff'
@@ -79,6 +80,10 @@ export default function WardPage() {
   const modeRef = useRef(mode); modeRef.current = mode
   const [dailyBest, setDailyBest] = useState(0)
   const [shared, setShared] = useState(false)
+  const [paused, setPaused] = useState(false) // M474: Esc / P, or the window losing focus mid-run
+  const pausedRef = useRef(false); pausedRef.current = paused
+  const overAt = useRef(0) // when the over card appeared (Enter guard)
+  const [leader, setLeader] = useState<{ number: number; top: LbEntry } | null>(null)
 
   useNoScroll() // pin to viewport on mobile — no page scroll / iOS bounce
 
@@ -100,6 +105,8 @@ export default function WardPage() {
     const w = makeWorld(seed)
     worldRef.current = w
     overRef.current = false
+    pausedRef.current = false
+    setPaused(false)
     setOver(false)
     setShared(false)
     setHud(readHud(w))
@@ -125,7 +132,7 @@ export default function WardPage() {
       const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0
       last = ts
 
-      if (startedRef.current && !overRef.current) {
+      if (startedRef.current && !overRef.current && !pausedRef.current) {
         const ev = tick(w, dt)
         if (ev.intercepts) sfx.play('intercept')
         if (ev.cleanKills) sfx.play('clean')
@@ -135,6 +142,7 @@ export default function WardPage() {
         if (ev.gameOver) {
           sfx.play('over')
           overRef.current = true
+          overAt.current = performance.now()
           if (modeRef.current === 'daily') setDailyBest(saveDailyBest('ward', w.score))
           const hi = modeRef.current === 'daily' ? loadHiScore() : saveHiScore(w.score)
           setStats(runStats(w))
@@ -149,7 +157,7 @@ export default function WardPage() {
         }
       }
 
-      render(canvas, w, ts, pointerRef.current, startedRef.current && !overRef.current)
+      render(canvas, w, ts, pointerRef.current, startedRef.current && !overRef.current && !pausedRef.current)
     }
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)
@@ -175,7 +183,7 @@ export default function WardPage() {
   const onDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     const p = toVirtual(e)
     pointerRef.current = { ...p, active: true }
-    if (!startedRef.current || overRef.current) return
+    if (!startedRef.current || overRef.current || pausedRef.current) return
     sfx.ensure()
     const w = worldRef.current
     if (w && fireBloom(w, p.x, p.y)) {
@@ -219,6 +227,52 @@ export default function WardPage() {
 
   useStartKey(start, !started && !over) // Enter / Space launch only on the ready screen
 
+  // M474: the ready card shows today's Daily leader (both modes)
+  useEffect(() => {
+    if (started) return
+    let live = true
+    fetchDailyBoard('ward').then((b) => {
+      if (live) setLeader(b && b.top.length ? { number: b.number, top: b.top[0] } : null)
+    })
+    return () => { live = false }
+  }, [started])
+
+  // M474: pause. Esc / P toggles mid-run; losing focus (blur / hidden tab) pauses on its own
+  const playing = started && !over
+  useEffect(() => {
+    if (!playing) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' && e.key !== 'p' && e.key !== 'P') return
+      e.preventDefault()
+      setPaused((v) => !v)
+    }
+    const hold = () => setPaused(true)
+    const onVis = () => { if (document.visibilityState === 'hidden') hold() }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('blur', hold)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('blur', hold)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [playing])
+
+  // M474: Enter / Space on the over card = defend again (a short guard so a held key can't skip the card)
+  useEffect(() => {
+    if (!over) return
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ' && e.code !== 'Space') return
+      const t = e.target as HTMLElement | null
+      if (t && /^(BUTTON|INPUT|TEXTAREA|SELECT|A)$/.test(t.tagName)) return // a focused button / name field keeps its own keys
+      if (performance.now() - overAt.current < 350) return
+      e.preventDefault()
+      restart()
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [over, restart])
+
   const lowAmmo = hud.maxAmmo > 0 && hud.ammo <= 3
 
   return (
@@ -240,7 +294,7 @@ export default function WardPage() {
       <div className="w-full flex items-end justify-between mb-1 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
         <div className="text-left">
           <div className="gx-label text-[9px] text-[#7fd8e6]/40">score</div>
-          <div className="gx-value text-[#e8feff] text-lg leading-none" style={{ textShadow: '0 0 8px #37e6ff70' }}>{hud.score.toLocaleString()}</div>
+          <div data-score className="gx-value text-[#e8feff] text-lg leading-none" style={{ textShadow: '0 0 8px #37e6ff70' }}>{hud.score.toLocaleString()}</div>
         </div>
         <div className="text-center">
           <div className="gx-label text-[9px] text-[#ffb24a]/60">wave</div>
@@ -256,7 +310,7 @@ export default function WardPage() {
       <div className="w-full mb-1.5 flex items-center gap-3" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
         <span className="gx-label text-[9px] text-[#7fd8e6]/40">ather</span>
         <div className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden">
-          <div className="h-full rounded-full transition-all duration-150" style={{ width: `${hud.maxAmmo ? (hud.ammo / hud.maxAmmo) * 100 : 0}%`, background: lowAmmo ? '#ff5d9e' : '#37e6ff', boxShadow: `0 0 10px ${lowAmmo ? '#ff5d9e' : '#37e6ff'}` }} />
+          <div data-ammo className="h-full rounded-full transition-all duration-150" style={{ width: `${hud.maxAmmo ? (hud.ammo / hud.maxAmmo) * 100 : 0}%`, background: lowAmmo ? '#ff5d9e' : '#37e6ff', boxShadow: `0 0 10px ${lowAmmo ? '#ff5d9e' : '#37e6ff'}` }} />
         </div>
         <div className="flex items-center gap-1">
           {Array.from({ length: NUM_SPIRES }, (_, i) => (
@@ -275,6 +329,16 @@ export default function WardPage() {
           className="w-full h-full block touch-none rounded-md cursor-crosshair"
         />
         <div className="pointer-events-none absolute inset-0 rounded-md wd-crt" />
+
+        {playing && paused && (
+          <div data-pause className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-md bg-[#04040a]/72 text-center">
+            <div className="gx-title text-lg tracking-[0.3em] uppercase" style={{ color: ATHER, textShadow: `0 0 14px ${ATHER}` }}>paused</div>
+            <button data-pause-resume autoFocus onClick={() => setPaused(false)} className="gx-label text-[11px] text-[#04040a] hover:brightness-110 px-5 py-2 rounded-[2px]" style={{ background: ATHER, boxShadow: `0 0 18px ${ATHER}80` }}>
+              resume
+            </button>
+            <span className="text-[9px] font-mono tracking-[0.18em] uppercase" style={{ color: `${ATHER}80` }}>Esc · P</span>
+          </div>
+        )}
 
         {!started && (
           <div className="absolute inset-0 isolate overflow-hidden flex flex-col items-center justify-center gap-3 rounded-md text-center px-6">
@@ -298,6 +362,14 @@ export default function WardPage() {
               ))}
             </div>
             {mode === 'daily' && <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider -mt-1">same onslaught for everyone today</div>}
+            <div className="flex flex-col items-center gap-0.5 text-[10px] font-mono tracking-wider">
+              <span data-ready-best className="text-[#e8feff]/80">best {(mode === 'daily' ? dailyBest : hud.hi).toLocaleString()}</span>
+              {leader && (
+                <span data-ready-leader className="text-[#7fd8e6]/60">
+                  daily board · #{leader.number} · 1. <span style={{ color: ATHER }}>{leader.top.name}</span> {leader.top.score.toLocaleString()}
+                </span>
+              )}
+            </div>
             <StartButton accent={ATHER} onStart={start} hint="or press Enter" />
           </div>
         )}
