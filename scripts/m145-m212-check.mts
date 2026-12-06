@@ -169,12 +169,18 @@ try {
     await k.A('open', 'greg'); await poll(async () => (await k.opts()).some(o => o.includes(FOLD_TEXT.ask)), 10000)
     const heardG: string[] = []
     const foldAt: any = { line: await k.line(), opts: await k.opts(), tut: await k.tut() }   // M446 s4 diag: what Greg offers at the fold
-    if ((await k.opts()).some(o => o.includes(FOLD_TEXT.ask))) { await pick(k, FOLD_TEXT.ask); await poll(async () => (await k.line()) === FOLD_TEXT.done, 20000); await poll(async () => (await k.opts()).includes(ANSWERS.more), 8000)
-      foldAt.after = { line: await k.line(), opts: await k.opts(), folded: (await k.tut())?.folded }
+    // M446 s5 diag (asserts unchanged): s4's run showed the click left Greg on the offer line, unfolded. Name what the click met.
+    const dom = () => k.p.evaluate(() => ({ choices: document.querySelectorAll('[data-talk-choices]').length, bubbles: document.querySelectorAll('[data-talk-bubble]').length,
+      btns: [...document.querySelectorAll('[data-talk-option]')].map(e => `${(e.textContent ?? '').slice(0, 24)}${e.hasAttribute('data-talk-disabled') ? '[dis]' : ''}`),
+      say: [...document.querySelectorAll('[data-say]')].map(e => (e.textContent ?? '').slice(0, 60)), panel: document.querySelector('[data-panel]')?.getAttribute('data-panel') ?? null, url: location.pathname + location.search,
+      grey: (() => { try { return (window as any).__ather?.state?.()?.grey ?? null } catch { return 'err' } })() }))
+    foldAt.dom = await dom(); foldAt.tutPre = { m70: foldAt.tut?.m70, folded: foldAt.tut?.folded, fs: foldAt.tut?.fs }
+    if ((await k.opts()).some(o => o.includes(FOLD_TEXT.ask))) { await pick(k, FOLD_TEXT.ask); foldAt.dom1 = await dom(); await poll(async () => (await k.line()) === FOLD_TEXT.done, 20000); await poll(async () => (await k.opts()).includes(ANSWERS.more), 8000)
+      foldAt.after = { line: await k.line(), opts: await k.opts(), folded: (await k.tut())?.folded, dom: await dom() }
       for (let i = 0; i < 6 && !heardG.includes(L('greg.grimoire.4')); i++) { if (!(await poll(async () => (await k.opts()).includes(ANSWERS.more), 6000))) break; const l0 = await k.line(); await pick(k, ANSWERS.more); await poll(async () => !!(await k.line()) && (await k.line()) !== l0, 6000); heardG.push(await k.line()) } }
     await p.keyboard.press('Escape'); await sleep(800)
     t = await k.tut()
-    ok(t.folded && t.gifts.includes('grimoire') && [1, 2, 3, 4].every(i => heardG.includes(L(`greg.grimoire.${i}`))), `${T}: the fold, then greg.grimoire.1-4: the grimoire handed (${heardG.length} lines)${heardG.length >= 4 ? '' : ' fold talk: ' + JSON.stringify({ line: foldAt.line.slice(0, 60), opts: foldAt.opts, folded: foldAt.tut?.folded, fs: foldAt.tut?.fs, live: foldAt.tut?.live, after: foldAt.after })}`)
+    ok(t.folded && t.gifts.includes('grimoire') && [1, 2, 3, 4].every(i => heardG.includes(L(`greg.grimoire.${i}`))), `${T}: the fold, then greg.grimoire.1-4: the grimoire handed (${heardG.length} lines)${heardG.length >= 4 ? '' : ' fold talk: ' + JSON.stringify({ line: foldAt.line.slice(0, 60), opts: foldAt.opts, folded: foldAt.tut?.folded, fs: foldAt.tut?.fs, live: foldAt.tut?.live, tutPre: foldAt.tutPre, dom: foldAt.dom, dom1: foldAt.dom1, after: foldAt.after })}`)
     // the talk helper ends on an Escape; a talk that had already closed itself turns that Escape into the Options menu (which, rightly, hides the arrow too)
     const optsUp = await p.evaluate(() => !!document.querySelector('[data-panel="options"]'))
     if (optsUp) { await p.keyboard.press('Escape'); await sleep(800) }
