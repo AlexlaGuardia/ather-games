@@ -85,9 +85,13 @@ async function diveUntil(p: any, until: (s: any) => boolean, capMs: number) {
   await p.screenshot({ path: `${out}/desktop-b-flying.png` })
   // #1 coast path drawn, T toggles it
   ok('desktop #1: coast path drawn (~2 s of points)', (s1.path ?? 0) >= 20, `path ${s1.path}`)
-  await p.keyboard.press('t'); await sleep(150); const sT = await state(p)
-  await p.keyboard.press('t'); await sleep(150); const sT2 = await state(p)
-  ok('desktop #1: T hides the path, T again shows it', sT.path === 0 && (sT2.path ?? 0) >= 20, `${sT.path} -> ${sT2.path}`)
+  // the path length is layout-dependent: predict() stops at the first predicted world hit (seeded wells, M465 s3), so a
+  //   spark closing on a well draws < 20 points. The toggle's meaning is drawn -> none -> drawn again, measured live.
+  const waitPath = async (want: (n: number) => boolean, capMs = 1000) => { const t0 = Date.now(); let s = await state(p); while (!want(s.path ?? -1) && Date.now() - t0 < capMs) { await sleep(50); s = await state(p) } return s }
+  const sPre = await state(p)
+  await p.keyboard.press('t'); const sT = await waitPath(n => n === 0)
+  await p.keyboard.press('t'); const sT2 = await waitPath(n => n > 0)
+  ok('desktop #1: T hides the path, T again shows it', (sPre.path ?? 0) > 0 && sT.path === 0 && (sT2.path ?? 0) > 0, `${sPre.path} -> ${sT.path} -> ${sT2.path}`)
   // #7 Esc / P / blur pause, clock holds
   for (const k of ['Escape', 'p'] as const) {
     await p.keyboard.press(k); await sleep(250); const a = await state(p); await sleep(700); const b = await state(p)
@@ -153,9 +157,15 @@ async function diveUntil(p: any, until: (s: any) => boolean, capMs: number) {
   const thr = await p.evaluateHandle(() => [...document.querySelectorAll('button')].find(b => /▲ thrust/i.test(b.textContent ?? '') || /^thrust$/i.test(b.getAttribute('aria-label') ?? ''))) // M479: the cabinet deck button (aria-label)
   const tb = await (thr as any).boundingBox()
   const f0 = (await state(p)).fuel
-  await p.touchscreen.touchStart(tb.x + tb.width / 2, tb.y + tb.height / 2); await sleep(700); await p.touchscreen.touchEnd(); await sleep(200)
+  // sample DURING the hold: a seeded layout can put a core on the path, and a core refills (+46, cap 100) mid-burn,
+  //   so end-vs-start can read higher (seen 90.4 -> 92.4). A burn is any falling step between samples.
+  const fs: (number | null)[] = [f0]
+  await p.touchscreen.touchStart(tb.x + tb.width / 2, tb.y + tb.height / 2)
+  for (let i = 0; i < 7; i++) { await sleep(100); fs.push((await state(p)).fuel) }
+  await p.touchscreen.touchEnd(); await sleep(200)
   const s2 = await state(p)
-  ok('phone: deck thrust burns fuel', s2.fuel !== null && f0 !== null && s2.fuel < f0, `${f0} -> ${s2.fuel}`)
+  const burned = fs.some((f, i) => i > 0 && f !== null && fs[i - 1] !== null && f < (fs[i - 1] as number))
+  ok('phone: deck thrust burns fuel', burned, fs.join(' -> '))
   ok('phone: shield HUD shows', s2.shield === '1')
   await p.screenshot({ path: `${out}/phone-b-flying.png` })
   ok('phone: no page errors', errs.length === 0, errs.slice(0, 2).join(' | '))
