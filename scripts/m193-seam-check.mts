@@ -29,7 +29,7 @@ if (CLUSTER && C) { const [KH, ...KA] = K, SEAT = ['nw', 'sw', 'se'] as const, K
   KM.forEach((k, i) => { const q = SEAT[i], o = C.offerQuarter(KH.id, k.name, q); if (!o.ok) throw new Error(`offer ${o.error}`)
     for (const m of C.getCluster(KH.id)!.members) C.consentOffer(m.user_id, q)
     const y = C.answerOffer(k.id, f.value.cluster_id, q, true, 0, 0); if (!y.ok) throw new Error(`answer ${y.error}`) }) }
-for (const [f, e] of [['--only=', 'SWEEP_ONLY'], ['--lifts=', 'LIFTS'], ['--hour=', 'HOUR'], ['--fslifts=', 'FS_LIFTS'], ['--maxd=', 'FS_MAXD']]) { const a = process.argv.find(x => x.startsWith(f)); if (a) process.env[e] = a.slice(f.length) }   // as args too (edesk-check passes no env)
+for (const [f, e] of [['--only=', 'SWEEP_ONLY'], ['--lifts=', 'LIFTS'], ['--hour=', 'HOUR'], ['--fslifts=', 'FS_LIFTS'], ['--maxd=', 'FS_MAXD'], ['--fsvariants=', 'FS_VARIANTS']]) { const a = process.argv.find(x => x.startsWith(f)); if (a) process.env[e] = a.slice(f.length) }   // as args too (edesk-check passes no env)
 const KEYS_B64 = process.argv.find(a => a.startsWith('--keys-b64='))   // M193 s3: GARDEN_KEYS as an arg (edesk-check passes no env)
 const POS = process.argv.slice(2).filter(a => !a.startsWith('--'))
 const url = POS[0] ?? 'https://ather.games', q = POS[1] ?? '&ground=layers'
@@ -109,6 +109,37 @@ const r = await p.evaluate(() => {
   return { overlap, ov, meshes, tris: tris.length, exactBoundary, interiorUnshared: cracks.length, nearMiss, cracks, all: tris }
 })
 const TR = r.all as number[][]; delete (r as any).all
+// --undercheck M193 s5: is the underlay ever ABOVE (or within a few mm of) the top surface? Every underlay vertex, edge midpoint and
+// centroid (f32 world, read from the drawn meshes tagged groundUnderlay) against the top triangle under it: margin = top y - underlay y,
+// which must be ~UNDERLAY_DROP everywhere (a stale underlay built before a later lift/sink of the ground would show here).
+if (process.argv.includes('--undercheck')) {
+  const U: number[][] = await p.evaluate(() => { const pr = (window as any).__probe; let s: any = null, best = -1
+    for (const sc of pr.scenes) { let n = 0; sc.traverse(() => n++); if (n > best) { best = n; s = sc } }
+    s.updateMatrixWorld(true); const out: number[][] = []
+    s.traverse((o: any) => { if (!o.isMesh || !o.userData?.groundUnderlay) return; const pos = o.geometry.attributes.position, e = o.matrixWorld.elements
+      for (let i = 0; i + 2 < pos.count; i += 3) { const t: number[] = []
+        for (let j = 0; j < 3; j++) { const x = pos.getX(i + j), y = pos.getY(i + j), z = pos.getZ(i + j); t.push(Math.fround(e[0] * x + e[4] * y + e[8] * z + e[12]), Math.fround(e[1] * x + e[5] * y + e[9] * z + e[13]), Math.fround(e[2] * x + e[6] * y + e[10] * z + e[14])) }
+        out.push(t) } })
+    return out })
+  const G = 4, grid = new Map<string, number[]>()
+  TR.forEach((t, k) => { const xs = [t[0], t[3], t[6]], zs = [t[2], t[5], t[8]]
+    for (let gx = Math.floor(Math.min(...xs) / G); gx <= Math.floor(Math.max(...xs) / G); gx++) for (let gz = Math.floor(Math.min(...zs) / G); gz <= Math.floor(Math.max(...zs) / G); gz++) { const kk = `${gx},${gz}`; if (!grid.has(kk)) grid.set(kk, []); grid.get(kk)!.push(k) } })
+  const topY = (x: number, z: number) => { let lo = Infinity
+    for (const k of grid.get(`${Math.floor(x / G)},${Math.floor(z / G)}`) ?? []) { const t = TR[k]
+      const d = (t[5] - t[8]) * (t[0] - t[6]) + (t[6] - t[3]) * (t[2] - t[8]); if (!d) continue
+      const l1 = ((t[5] - t[8]) * (x - t[6]) + (t[6] - t[3]) * (z - t[8])) / d, l2 = ((t[8] - t[2]) * (x - t[6]) + (t[0] - t[6]) * (z - t[8])) / d, l3 = 1 - l1 - l2
+      if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue
+      lo = Math.min(lo, l1 * t[1] + l2 * t[4] + l3 * t[7]) }
+    return lo }
+  let n = 0, bad = 0, none = 0, minM = Infinity; const worst: number[][] = []
+  for (const t of U) { const P = [[t[0], t[1], t[2]], [t[3], t[4], t[5]], [t[6], t[7], t[8]]]
+    const S = [...P, ...[[0, 1], [1, 2], [2, 0]].map(([i, j]) => P[i].map((v, k) => (v + P[j][k]) / 2)), [0, 1, 2].map(k => (P[0][k] + P[1][k] + P[2][k]) / 3)]
+    for (const q of S) { n++; const ty = topY(q[0], q[2]); if (!Number.isFinite(ty)) { none++; continue }
+      const m = ty - q[1]; if (m < minM) minM = m
+      if (m < 0.1) { bad++; if (worst.length < 12) worst.push([+q[0].toFixed(2), +q[1].toFixed(3), +q[2].toFixed(2), +m.toFixed(4)]) } } }
+  console.log(`UNDERCHECK: ${U.length} underlay tris, ${n} points; margin (top y - underlay y) min ${minM.toFixed(4)} m; ${bad} points under 0.10 m; ${none} with no top tri over them`)
+  if (worst.length) console.log('  worst [x,y,z,margin]', JSON.stringify(worst))
+}
 // --near=x,z,r: every ground triangle (skirts too) with a vertex within r m of x,z, f32 world, to read a hole the sweep located
 const NR = process.argv.find(a => a.startsWith('--near='))
 if (NR) { const [nx, nz, rr] = NR.slice(7).split(',').map(Number)
@@ -266,9 +297,21 @@ if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR 
     return out
   }, step, process.env.SWEEP_ONLY ?? '')
   console.log(`fullsweep: ${pts.length} spots x lifts ${LIFTS} x 8 headings x 2 pitches, whole scene, real materials`)
+  // M193 s5 (--fsvariants=base,rt0,rt4,near05,under0): each eye rendered once per GPU variant, holes counted per variant.
+  //   base = the game's own default framebuffer (antialias:true); rt0 / rt4 = an offscreen target with 0 / 4 MSAA samples and its
+  //   own 24-bit depth (MSAA off vs on, same GPU, no rebuild); near05 = camera near 0.05 -> 0.5 (10x depth precision at range);
+  //   under0 = the underlay hidden; top0 = ONLY the ground meshes drawn (real material) on the magenta clear: a hole there is a true
+  //   coverage gap in the top surface; gu = ground + underlay only; front = the debug underlay FrontSide like the shipped one. Flags compose with '+' (rt0+top0). Each frame also logs, per variant, the RGBA at the first
+  //   pixel the FIRST variant flagged, so a variant that hides a hole says what it shows there instead.
+  const VARS = (process.env.FS_VARIANTS ?? 'base').split(',')
+  const SC = process.argv.includes('--samplecast')
+  console.log('GLINFO', JSON.stringify(await p.evaluate(() => { const pr = (window as any).__probe, r = pr.renderers[pr.renderers.length - 1], gl = r.getContext()
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info')
+    return { renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), attrs: gl.getContextAttributes(), SAMPLES: gl.getParameter(gl.SAMPLES), SAMPLE_BUFFERS: gl.getParameter(gl.SAMPLE_BUFFERS), DEPTH_BITS: gl.getParameter(gl.DEPTH_BITS), STENCIL_BITS: gl.getParameter(gl.STENCIL_BITS), MAX_SAMPLES: gl.getParameter(gl.MAX_SAMPLES), logDepth: !!r.capabilities?.logarithmicDepthBuffer, reversedDepth: !!r.capabilities?.reversedDepthBuffer, dpr: r.getPixelRatio(), W: gl.drawingBufferWidth, H: gl.drawingBufferHeight } })))
   fsweep = { eyes: 0, px: 0, hits: [] }; let saved = 0
+  const byV: Record<string, { eyes: number; px: number; frames: number }> = Object.fromEntries(VARS.map(v => [v, { eyes: 0, px: 0, frames: 0 }]))
   for (const [x, z] of pts) {
-    const res = await p.evaluate(async (x: number, z: number, LIFTS: number[], MAXD: number) => {
+    const res = await p.evaluate(async (x: number, z: number, LIFTS: number[], MAXD: number, VARS: string[], SC: boolean) => {
       const pr = (window as any).__probe, r = pr.renderers[pr.renderers.length - 1]; let s: any = null, best = -1
       for (const sc of pr.scenes) { let n = 0; sc.traverse(() => n++); if (n > best) { best = n; s = sc } }
       const A = (window as any).__ather, g = A.ground(x, z); A.pin(false); A.tp(x, z, 0, g); A.pin(true)
@@ -276,10 +319,13 @@ if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR 
       for (let i = 0; i < 40 && !cam; i++) await new Promise(f => setTimeout(f, 50)); r.render = orig
       await new Promise(f => setTimeout(f, 400))
       const gl = r.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, buf = new Uint8Array(W * H * 4), out: any[] = []; let eyes = 0
-      for (const lift of LIFTS) for (let h = 0; h < 8; h++) for (const pitch of [-0.04, -0.16]) {
-        const yaw = h * Math.PI / 4, c = cam.clone(); c.position.set(x, g + lift + 1.6, z); c.rotation.set(pitch, yaw, 0, 'YXZ'); c.updateMatrixWorld(true)
-        r.render(s, c); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf); eyes++
-        const M = (i: number) => buf[i * 4] - buf[i * 4 + 1] > 50 && buf[i * 4 + 2] - buf[i * 4 + 1] > 50   // magenta, a partial (MSAA-blended) one too
+      const w = window as any
+      if (!w.__m193rt && VARS.some(v => v.startsWith('rt'))) { let RT: any = null; s.traverse((o: any) => { if (!RT && o.isLight && o.shadow?.map) RT = o.shadow.map.constructor })
+        w.__m193rt = RT ? { rt0: new RT(W, H, { samples: 0 }), rt4: new RT(W, H, { samples: 4 }) } : 'none' }
+      const unders: any[] = [], others: any[] = []; s.traverse((o: any) => { if (o.isMesh && o.userData?.groundUnderlay) unders.push(o)
+        else if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !o.userData?.gladeGround && o.visible) others.push(o) })
+      const M = (i: number) => buf[i * 4] - buf[i * 4 + 1] > 50 && buf[i * 4 + 2] - buf[i * 4 + 1] > 50   // magenta, a partial (MSAA-blended) one too
+      const count = (c: any) => {
         let n = 0; const P: number[] = [], wp: number[] = []
         for (let y = 3; y < H - 20; y++) for (let xx = 3; xx < W - 3; xx++) { const i = y * W + xx; if (!M(i)) continue
           let up = 0, dn = 0
@@ -293,14 +339,60 @@ if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR 
           for (let t = 0.5; t < MAXD; t += 0.1) { const px = c.position.x + d.x * t, py = c.position.y + d.y * t, pz = c.position.z + d.z * t; const gy = A.ground(px, pz); if (Number.isFinite(gy) && py <= gy) { hit = [+px.toFixed(2), +py.toFixed(2), +pz.toFixed(2), +t.toFixed(1)]; break } }
           if (!hit) continue
           n++; if (P.length < 8) { P.push(xx, H - 1 - y); wp.push(...hit) } }
-        if (n) out.push({ lift, yaw: +yaw.toFixed(2), pitch, n, P, wp, png: r.domElement.toDataURL('image/png') })
-      }
-      return { eyes, out }
-    }, x, z, LIFTS, +(process.env.FS_MAXD ?? 120))
-    fsweep.eyes += res.eyes
-    for (const h of res.out) { fsweep.px += h.n; fsweep.hits.push({ at: [x, z, h.lift, h.yaw, h.pitch], px: h.n, wp: h.wp })
-      const f = `${dir}/full-${x}_${z}_${h.lift}_${h.yaw}_${h.pitch}.png`; if (saved++ < 30) (await import('node:fs')).writeFileSync(f, Buffer.from(h.png.split(',')[1], 'base64'))
-      console.log('  hole px', h.n, 'world', JSON.stringify(h.wp), 'eye', x, z, 'lift', h.lift, 'yaw', h.yaw, 'pitch', h.pitch, 'first', JSON.stringify(h.P), saved <= 30 ? f : '') } }
+        return { n, P, wp } }
+      for (const lift of LIFTS) for (let h = 0; h < 8; h++) for (const pitch of [-0.04, -0.16]) {
+        const yaw = h * Math.PI / 4; eyes++
+        let first: number[] | null = null
+        for (const v of VARS) {
+          const F = new Set(v.split('+')), rtk = [...F].find(f => f.startsWith('rt'))
+          const c = cam.clone(); c.position.set(x, g + lift + 1.6, z); c.rotation.set(pitch, yaw, 0, 'YXZ')
+          if (F.has('near05')) { c.near = 0.5; c.updateProjectionMatrix() }
+          c.updateMatrixWorld(true)
+          if (F.has('under0') || F.has('top0')) unders.forEach(o => { o.visible = false })
+          if (F.has('top0')) others.forEach(o => { o.visible = false })
+          if (F.has('gu')) others.forEach(o => { o.visible = false })   // ground + underlay only
+          const side0 = unders.map(o => o.material.side); if (F.has('front')) unders.forEach(o => { o.material.side = 0 })   // the debug underlay is DoubleSide; the shipped one wears the ground's FrontSide
+          const rt = rtk && w.__m193rt !== 'none' ? w.__m193rt[rtk] : null
+          if (rtk && !rt) { out.push({ v, skip: 'no render-target class (no shadow-casting light)' }); continue }
+          if (rt) { r.setRenderTarget(rt); r.clear(); r.render(s, c); r.readRenderTargetPixels(rt, 0, 0, W, H, buf); r.setRenderTarget(null) }
+          else { r.render(s, c); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf) }
+          unders.forEach((o, i) => { o.visible = true; o.material.side = side0[i] }); if (F.has('top0') || F.has('gu')) others.forEach(o => { o.visible = true })
+          const k = count(c)
+          if (v === VARS[0] && k.n) first = [k.P[0], k.P[1]]
+          // --samplecast: CPU ray casts (f64, Moller-Trumbore) through the centre + the 4 standard 4x MSAA sample offsets of that pixel,
+          // against every ground (top) and underlay triangle: which surface does each sample's ray meet first, and how far apart are they?
+          if (v === VARS[0] && k.n && SC) { const V = c.position.constructor, [px, py] = first!, cast: any[] = []
+            const meshes: any[] = []; s.traverse((o: any) => { if (o.isMesh && (o.userData?.gladeGround || o.userData?.groundUnderlay)) meshes.push(o) })
+            for (const [ox, oy] of [[0, 0], [-2 / 16, -6 / 16], [6 / 16, -2 / 16], [-6 / 16, 2 / 16], [2 / 16, 6 / 16]]) {
+              const d = new V((px + 0.5 + ox) / W * 2 - 1, -((py + 0.5 + oy) / H * 2 - 1), 0.5).unproject(c).sub(c.position).normalize(), O = c.position
+              const best: any = { top: [Infinity, -1], under: [Infinity, -1] }
+              for (const o of meshes) { const pos = o.geometry.attributes.position, idx = o.geometry.index, n = idx ? idx.count : pos.count, kind = o.userData?.groundUnderlay ? 'under' : 'top'
+                for (let t = 0; t < n; t += 3) { const P = [0, 1, 2].map(j => { const i = idx ? idx.getX(t + j) : t + j; return [pos.getX(i), pos.getY(i), pos.getZ(i)] })
+                  const e1 = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], e2 = [P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]]
+                  const h = [d.y * e2[2] - d.z * e2[1], d.z * e2[0] - d.x * e2[2], d.x * e2[1] - d.y * e2[0]], a = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2]
+                  if (Math.abs(a) < 1e-12) continue
+                  const f = 1 / a, sv = [O.x - P[0][0], O.y - P[0][1], O.z - P[0][2]], u = f * (sv[0] * h[0] + sv[1] * h[1] + sv[2] * h[2]); if (u < 0 || u > 1) continue
+                  const q = [sv[1] * e1[2] - sv[2] * e1[1], sv[2] * e1[0] - sv[0] * e1[2], sv[0] * e1[1] - sv[1] * e1[0]], w2 = f * (d.x * q[0] + d.y * q[1] + d.z * q[2]); if (w2 < 0 || u + w2 > 1) continue
+                  const tt = f * (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]); if (tt > 0.05 && tt < best[kind][0]) best[kind] = [tt, t / 3, Math.min(u, w2, 1 - u - w2)] } }
+              cast.push({ off: [ox, oy], top: best.top.map((x: number) => +(+x).toFixed(4)), under: best.under.map((x: number) => +(+x).toFixed(4)), dir: [d.x, d.y, d.z].map(x => +x.toFixed(5)) }) }
+            out.push({ v: 'samplecast', cast, eye: [x, z, yaw, pitch], px: first }) }
+          const at = first ? Array.from(buf.slice(((H - 1 - first[1]) * W + first[0]) * 4, ((H - 1 - first[1]) * W + first[0]) * 4 + 4)) : null
+          out.push({ v, lift, yaw: +yaw.toFixed(2), pitch, n: k.n, P: k.P, wp: k.wp, at, png: k.n && !rt ? r.domElement.toDataURL('image/png') : null })
+        } }
+      return { eyes, out, unders: unders.length }
+    }, x, z, LIFTS, +(process.env.FS_MAXD ?? 120), VARS, SC)
+    for (const v of VARS) byV[v].eyes += res.eyes
+    if (VARS.includes('under0') && !res.unders) console.log('  (no underlay meshes tagged: under0 = base)')
+    for (const h of res.out) { if (h.skip) { console.log('  skip', h.v, h.skip); continue }
+      if (h.v === 'samplecast') { console.log('  SAMPLECAST eye', JSON.stringify(h.eye), 'px', JSON.stringify(h.px)); for (const k of h.cast) console.log('    off', JSON.stringify(k.off), 'top [t,tri,baryMin]', JSON.stringify(k.top), 'under', JSON.stringify(k.under)); continue }
+      if (h.at) console.log('  rgba@first', h.v, JSON.stringify(h.at), 'eye', x, z, h.yaw, h.pitch)
+      if (!h.n) continue
+      byV[h.v].px += h.n; byV[h.v].frames++
+      if (h.v === VARS[0]) { fsweep.px += h.n; fsweep.hits.push({ at: [x, z, h.lift, h.yaw, h.pitch], px: h.n, wp: h.wp }) }
+      const f = `${dir}/full-${h.v}-${x}_${z}_${h.lift}_${h.yaw}_${h.pitch}.png`; if (h.png && saved++ < 30) (await import('node:fs')).writeFileSync(f, Buffer.from(h.png.split(',')[1], 'base64'))
+      console.log('  hole', h.v, 'px', h.n, 'world', JSON.stringify(h.wp), 'eye', x, z, 'lift', h.lift, 'yaw', h.yaw, 'pitch', h.pitch, 'first', JSON.stringify(h.P), h.png && saved <= 30 ? f : '') } }
+  fsweep.eyes = byV[VARS[0]].eyes
+  console.log('VARIANTS (holes per variant, same eyes):'); for (const v of VARS) console.log(`  ${v.padEnd(7)} eyes ${byV[v].eyes}  hole px ${byV[v].px}  frames ${byV[v].frames}`)
   console.log(`fullsweep: ${fsweep.eyes} eyes, ${fsweep.px} hole px in ${fsweep.hits.length} frames`) }
 const fails: string[] = [], ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails.push(m) }
 if (fsweep) ok(fsweep.px === 0 && fsweep.eyes > 0, `full-scene sweep: nothing under the top surface shows through it from ${fsweep.eyes} eyes (${fsweep.px} px in ${fsweep.hits.length} frames)`)
