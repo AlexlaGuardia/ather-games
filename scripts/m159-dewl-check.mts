@@ -58,11 +58,20 @@ await p.evaluateOnNewDocument(() => {
   sessionStorage.setItem('m159', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star')
   localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }))
   localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots: Array(32).fill(null), gifts: ['bait1'] }))
+  // M446 s17: Fuli / Rhyloid / the hidden one are HIGH gems (prospecting.ts HIGH_GEMS, dial need 3); the gift (worn) spike is rung 1, so
+  // they cost 900 mana against a 100 bar: RED, and since M352 s1b (12-01) a red node asks 'Start anyway' and mine() never began
+  // (s16 edesk 1207-204029: violet never finished). The keeper holds the spike M185 s1 rules for them (Shimmeroak, rung 3, own mana);
+  // the dewls this check counts do not depend on the spike (minePlan rolls by the node's TIER)
+  localStorage.setItem('open.tools.v1', JSON.stringify({ prospecting: { toolId: 'shimmeroak_spike', usesRemaining: 1 } }))
 })
 const A = <T,>(fn: string) => p.evaluate(`window.__ather.${fn}`) as Promise<T>
 const frame = async () => { try { await p.screenshot({ path: `${out}/_f.png`, clip: { x: 0, y: 0, width: 64, height: 64 } }) } catch { /* slow */ } }
 const ls = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k)
 const text = () => p.evaluate(() => document.body.innerText)
+/** mine() at the aimed node; a node still RED (M352 s1b) answers the game's own ask with its own button */
+const mineGo = async () => { await A('mine()'); await sleep(200)
+  const asked = await p.evaluate(() => { const f = document.querySelector('[data-panel="nodeask"]'); if (!f) return false; const b = [...f.querySelectorAll('button')].find(x => x.textContent?.trim() === 'Start anyway') as HTMLButtonElement | undefined; b?.click(); return true })
+  if (asked) console.log('     (a red node asked first: Start anyway)') }
 const bag = async () => (((await ls('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).reduce((a, s) => a + (s?.id === 'dewl' ? s.n : 0), 0)
 const load = async () => { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.travel && !!(window as any).__ather?.mine, { timeout: 240000, polling: 1000 }); await sleep(3000) }
 const travel = async (c: { tile: string; lx: number; lz: number; sx: number; sz: number; ex?: number; ez?: number }) => {
@@ -94,19 +103,19 @@ const mineOne = async (kind: string, strip = false): Promise<{ c: Cand; drops: {
       await p.evaluate((x, z) => (window as any).__ather.tp(x, z), c.x + dx, c.z + dz); await sleep(1500); await frame()
       for (let i = 0; i < 4 && !on; i++) { await aimAt(p, c.x, c.z, 0.5); await frame(); on = (await A<{ id: string } | null>('crystal()'))?.id === c.id; if (!on) await sleep(500) } }
     if (!on) { console.log(`     (${kind} ${c.id}: not in the crosshair, next)`); continue }
-    await A('setMana(100)'); await A('mine()'); await frame()
+    await A('setMana(100)'); await mineGo(); await frame()
     if (strip) {   // what a save from before dewls looks like: the roll without them
       // M446 sweep2: the record is written as the work begins, a frame or more after mine() (EliteDesk 1206-040709 read it at once: threw)
-      for (let i = 0; i < 40 && !(await ls(GATHER))?.[`crystal:${c.id}`]; i++) { await frame(); await sleep(250); if (i % 8 === 7) await A('mine()') }
+      for (let i = 0; i < 40 && !(await ls(GATHER))?.[`crystal:${c.id}`]; i++) { await frame(); await sleep(250); if (i % 8 === 7) await mineGo() }
       if (!(await ls(GATHER))?.[`crystal:${c.id}`]) { ok(false, `${kind}: a half-worked record to strip (none under ${GATHER} crystal:${c.id})`); continue }
       await p.evaluate((k, GK) => { (window as any).__strip = 1; const g = JSON.parse(localStorage.getItem(GK)!); g[k].drops = g[k].drops.filter((d: { id: string }) => d.id !== 'dewl'); localStorage.setItem('m159.strip', JSON.stringify(g)) }, `crystal:${c.id}`, GATHER)
       const g = await p.evaluate(() => localStorage.getItem('m159.strip')!); await p.evaluateOnNewDocument((g, GK) => { const s = localStorage.getItem('m159.strip'); if (s) { localStorage.setItem(GK, s); localStorage.removeItem('m159.strip') } void g }, g, GATHER)
       await load(); await travel(c)
       for (let i = 0; i < 8; i++) { await aimAt(p, c.x, c.z, 0.5); await frame(); if ((await A<{ id: string } | null>('crystal()'))?.id === c.id) break; await sleep(500) }
       ok(!((await ls(GATHER))?.[`crystal:${c.id}`]?.drops ?? [{ id: 'dewl' }]).some((d: { id: string }) => d.id === 'dewl'), `${kind}: an old half-worked record, no dewls in its roll`)
-      await A('mine()')
+      await mineGo()
     }
-    for (let i = 0; i < 400 && !(await ls(MINED))?.[c.id]; i++) { await A('setMana(100)'); await p.evaluate(() => { const k = (window as any).__ather.combat?.()?.keeper; if (k) k.hp = 100 }); await frame(); if (!(await A('chan()')) && !(await ls(MINED))?.[c.id]) { await aimAt(p, c.x, c.z, 0.5); await A('mine()') } }
+    for (let i = 0; i < 400 && !(await ls(MINED))?.[c.id]; i++) { await A('setMana(100)'); await p.evaluate(() => { const k = (window as any).__ather.combat?.()?.keeper; if (k) k.hp = 100 }); await frame(); if (!(await A('chan()')) && !(await ls(MINED))?.[c.id]) { await aimAt(p, c.x, c.z, 0.5); await mineGo() } }
     if (!(await ls(MINED))?.[c.id]) { console.log(`     (${kind} ${c.id}: never finished, ${await A('zone()')}, next)`); continue }   // Hollows took the keeper: not this check's subject
     return { c, drops: (await lootOf(p)).filter(d => d.id.startsWith(`crystal:${c.id}:`)) }
   }
