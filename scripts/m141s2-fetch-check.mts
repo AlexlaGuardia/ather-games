@@ -8,6 +8,8 @@ import { mkdirSync } from 'fs'
 import { loneTree } from './lib/lone-tree.mts'
 import { aimAt } from './lib/aim.mts'
 import { lootOf, sumOf } from './lib/loot.mts'
+import { WK, WILDS_STATE_KEYS, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2)
+const NKEYS: Record<string, string> = Object.fromEntries(WILDS_STATE_KEYS.map(b => [b, WK(b)]))
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m141s2'), mobile = false /* M305 desktop only: the --mobile leg is retired */; mkdirSync(out, { recursive: true })
 const gold = loneTree('goldwood', 12)
@@ -16,6 +18,7 @@ const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m);
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }
 const seed = { pieces: [{ id: 'p0', item: 'spirit_planter', x: -134, z: 100, q: 0, placedAt: 1 }], pots: { p0: { seed: 'mana_seed_fox', at: Date.now() - 20 * 86400000, v: 2, tends: [], bloomed: true } }, tut: TUT }
+;(seed as any).nk = NKEYS   // the page-side clear below drops the v2 copies too
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p: Page = await br.newPage(); await p.setViewport(mobile ? { width: 390, height: 844 } : { width: 900, height: 600 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
@@ -24,7 +27,7 @@ await p.evaluateOnNewDocument((s: any) => {
   const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true
   if (sessionStorage.getItem('m141s2')) return; sessionStorage.setItem('m141s2', '1')
   localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', JSON.stringify(s.tut))
-  for (const k of ['open.pruned.v1', 'open.mined.v1', 'open.gather.v1', 'open.loot.v1', 'open.skills.v1', 'open.tools.v1']) localStorage.removeItem(k)
+  for (const k of ['open.pruned.v1', 'open.mined.v1', 'open.gather.v1', 'open.loot.v1', 'open.skills.v1', 'open.tools.v1']) { localStorage.removeItem(k); if (s.nk[k]) localStorage.removeItem(s.nk[k]) }
   localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots: Array(32).fill(null), gifts: ['bait1'] }))
   localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [], chests: [], pieces: s.pieces }))
   localStorage.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [{ species: 'fox', stage: 'seen', at: 1 }], pots: s.pots, met: [] }))
@@ -33,7 +36,7 @@ await p.evaluateOnNewDocument((s: any) => {
 const A = <T,>(fn: string) => p.evaluate(`window.__ather.${fn}`) as Promise<T>
 const frame = async () => { try { await p.screenshot({ path: `${out}/_f.png`, clip: { x: 0, y: 0, width: 64, height: 64 } }) } catch { /* slow */ } }
 const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow */ } }
-const ls = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k)
+const ls = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), NKEYS[k] ?? k)
 const IDS = new Set(['goldwood_log', 'goldwood_sapling', 'mast', 'blankstone', 'dewl'])
 const bag = async () => sumOf((((await ls('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).filter(s => s && IDS.has(s.id)).map(s => ({ item: s!.id, n: s!.n })))
 const same = (a: object, b: object) => JSON.stringify(Object.entries(a).filter(([, n]) => n).sort()) === JSON.stringify(Object.entries(b).filter(([, n]) => n).sort())
@@ -50,7 +53,7 @@ try {
   ok(joined, 'the following Vulnyx is in the Wilds and may fetch')
   for (let i = 0; i < 16; i++) { await aimAt(p, gold.x, gold.z, 1); await frame(); if (await A('aim()') === gold.id) break; await sleep(400) }
   await p.evaluate(() => (window as any).__ather.setMana(100)); await A('prune()')
-  const rec = (await ls('open.gather.v1'))?.[`tree:${gold.id}`] as { drops: { id: string; n: number }[] } | undefined
+  const grec = await ls('open.gather.v1'); ok(grec !== null, presentMsg('open.gather.v1', grec)); const rec = grec?.[`tree:${gold.id}`] as { drops: { id: string; n: number }[] } | undefined
   for (let i = 0; i < 80 && await A('chan()'); i++) await frame()
   ok(!!rec, 'the Goldwood worked'); if (!rec) throw new Error('never worked')
   const roll = sumOf(rec.drops.filter(d => d.n > 0).map(d => ({ item: d.id, n: d.n })))

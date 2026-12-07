@@ -170,7 +170,10 @@ try {
     const m = b.t.match(/resets (\d+:\d\d:\d\d)/), sec = m ? hms(m[1]) : -1
     ok(!!m && Math.abs(sec - Math.ceil(b.ms / 1000)) <= 1 && Math.abs(sec + (b.now - t0) / 1000 - 24 * 3600) < 20, `7. the bar says about 24 h from the first touch ("resets ${m?.[1]}", ${((b.now - t0) / 1000).toFixed(0)} s since it)`) }
   await shot(g, 'k1-dry')
-  ok(!(await ls(g, 'open.gather.v1'))?.[`tree:${TID}`], '7. nothing in the garden\'s record')
+  // M446 s11: the Wilds record is `open.gather.v1.ather2` on v2 (wildsStateKey); the bare v1 key read null here and the assert passed
+  // vacuously. Read EVERY copy (v1 + v2) so no key rename can make 'nothing there' true by reading the wrong place.
+  const wildsRecs = await g.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('open.gather.v1')).map(k => [k, JSON.parse(localStorage.getItem(k) ?? 'null')])) as [string, any][]
+  ok(wildsRecs.every(([, r]) => !r?.[`tree:${TID}`]), `7. nothing in the garden's Wilds record (${wildsRecs.map(([k]) => k).join(', ') || 'no copy yet'})`)
   g = await k1.load(); ok(await treeAim(g) === TID, '8. left, reloaded, back')
   const d2 = await A<any>(g, 'gather()'); ok(d2 && Math.abs(d2.p - d1.p) < 0.02 && d2.resetMs < 24 * H && d2.resetMs > 23.5 * H, `8. still ${(d2?.p * 100).toFixed(0)}%, same wait`)
   ok(!!(await named(g, /keep working the Goldwood[^\n]*/)) && !!(await saw(g, /\d+ mana left/)), '8. the prompt: keep working; the bar: N mana left')

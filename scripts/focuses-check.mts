@@ -16,6 +16,7 @@ import { rungOf } from '../src/app/shimmer/open/ather/focuses'
 import { edgeDial } from '../src/app/shimmer/open/ather/edges'
 import type { EquippedTool } from '../src/app/shimmer/engine/tools'
 import { aimAt } from './lib/aim.mts'
+import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2 / ather.nodes.v2.ather2)
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/focuses')
@@ -46,7 +47,7 @@ await p.evaluateOnNewDocument((rooms: Room[], LEVEL: number) => {
   localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
   localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms, chests: [], pieces: [] }))
   localStorage.setItem('open.skills.v1', JSON.stringify([{ id: 'forestry', level: LEVEL, xp: 0 }, { id: 'prospecting', level: LEVEL, xp: 0 }]))   // M354: level 5 unlocks the Goldwood tier (was 4)
-  localStorage.removeItem('open.tools.v1'); localStorage.removeItem('open.pruned.v1')
+  localStorage.removeItem('open.tools.v1'); localStorage.removeItem('open.pruned.v1'); localStorage.removeItem('open.pruned.v1.ather2')   // M446 s11: + the v2 copy
 }, [carp, mason], LEVEL)
 const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k)
 // Every HUD message line ([data-say]) / walkthrough card the page draws, with its page time (12-01): the XP line below is read
@@ -122,7 +123,7 @@ await p.evaluate((bl: { toolId: string }) => { const t = JSON.parse(localStorage
 await pruneOut(oak2)
 res.afterBreak = (await tools()).forestry
 res.woreLine = /wore out|uses left/.test(await bodyText())
-res.oak2Pruned = await p.evaluate(id => Object.keys(JSON.parse(localStorage.getItem('open.pruned.v1') ?? '{}')).includes(id), oak2.id)
+{ const rec = await p.evaluate((k: string) => JSON.parse(localStorage.getItem(k) ?? 'null'), WK('open.pruned.v1')); console.log(presentMsg('open.pruned.v1', rec)); res.oak2Pruned = rec !== null && Object.keys(rec).includes(oak2.id) }
 await p.screenshot({ path: `${out}/focuses-end.png` }).catch(() => {})
 // (a leveled keeper's hydration mismatch, React #418, counted apart here at first, is FIXED: GameHud mounted-guard 11-18, hydration-check)
 const other = errs

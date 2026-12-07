@@ -7,6 +7,7 @@
 import { collect } from './lib/loot.mts'
 import puppeteer from 'puppeteer-core'
 import { aimAt } from './lib/aim.mts'
+import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2 / ather.nodes.v2.ather2)
 import { loneTree } from './lib/lone-tree.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = flag('--out', '/tmp'), url = flag('--url', 'https://ather.games')
@@ -30,7 +31,7 @@ await p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filt
 // FROM A DISTANCE (Alex 11-15: "click a tree from about 10 blocks out"): 6 m off, aim, prune (the click's own path)
 const chan = () => p.evaluate(() => (window as any).__ather.chan?.() ?? null) as Promise<{ id: string; done: number; of: number } | null>
 const logs = () => p.evaluate(() => (JSON.parse(localStorage.getItem('open.inv.v1') ?? '{"slots":[]}').slots as ({ id: string; n: number } | null)[]).reduce((a, s) => a + (s?.id === 'goldwood_log' ? s.n : 0), 0))
-const pruned = () => p.evaluate(id => Object.keys(JSON.parse(localStorage.getItem('open.pruned.v1') ?? '{}')).includes(id), gold.id)
+const pruned = async () => { const rec = await p.evaluate((k: string) => JSON.parse(localStorage.getItem(k) ?? 'null'), WK('open.pruned.v1')); console.log(presentMsg('open.pruned.v1', rec)); return rec === null ? null : Object.keys(rec).includes(gold.id) }   // M446 s11: null = absent, never a vacuous false
 // ⚠ headless draws a frame only when asked, seconds apart, so EVERY frame lands a whole chip: the check never waits on
 // pacing. It starts, takes ONE frame, walks off at once, and judges what the channel kept.
 // 1. start from 6 m: the channel is on this tree

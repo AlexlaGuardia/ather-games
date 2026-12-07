@@ -17,6 +17,7 @@
 //   npx tsx scripts/m348-champs-check.mts [--url https://ather.games]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { CHAMP2 } from '../src/app/shimmer/open/ather/champ2'   // M357 flip: the re-gather rate leg 3 allows for
+import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2 / ather.nodes.v2.ather2)
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -75,7 +76,8 @@ type FZ = { on: boolean; champ: FC; champs: Record<string, { node: string; bar: 
 const fz = (p: Page) => ev(p, '__zones', 'fight') as Promise<FZ | undefined>
 const cs = async (p: Page) => { const f = await fz(p); return f ? JSON.stringify({ on: f.on, champ: f.champ, champs: f.champs, chanded: f.chanded, ctook: f.ctook, out: f.outTaken, sent: f.outSent }) : 'no fight' }
 const zoneAtP = (p: Page, x: number, z: number) => p.evaluate((x: number, z: number) => (window as any).__zones.at(x, z), x, z) as Promise<string>
-const cleanOf = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem('ather.nodes.v2') ?? '{"clean":[]}').clean ?? []) as Promise<string[]>
+// M446 s11: the v2 ledger is ather.nodes.v2.ather2 (wildsStateKey); the bare key read '{"clean":[]}' forever
+const cleanOf = (p: Page) => p.evaluate((k: string) => JSON.parse(localStorage.getItem(k) ?? '{"clean":[]}').clean ?? [], WK('ather.nodes.v2')) as Promise<string[]>
 if (!ONLY6) try {
   const a = await open('A', IDA), b = await open('B', IDB), c = await open('C', IDC)
   await load(a, true); await wilds(a); await sleep(3000)

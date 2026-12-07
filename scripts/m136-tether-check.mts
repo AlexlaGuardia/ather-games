@@ -6,6 +6,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { loneTree, loneRaw } from './lib/lone-tree.mts'
 import { aimAt } from './lib/aim.mts'
+import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2 / ather.nodes.v2.ather2)
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m136t'); mkdirSync(out, { recursive: true })
 // the long one (Starwillow: 300 mana, worn) for every way of letting go; the Goldwood (5) for the yield
@@ -21,7 +22,7 @@ await p.evaluateOnNewDocument(() => {
   const mm = window.matchMedia.bind(window); window.matchMedia = q => (/coarse/.test(q) ? { ...mm('all'), matches: true, addEventListener() {}, removeEventListener() {} } as any : /any-pointer: fine/.test(q) ? { ...mm('all'), matches: false, addEventListener() {}, removeEventListener() {} } as any : mm(q))   // a phone
   localStorage.setItem('ather:shimmer:birthRune', 'star')
   localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }))
-  for (const k of ['open.pruned.v1', 'open.mined.v1', 'open.gather.v1', 'open.skills.v1', 'open.inv.v1', 'open.tools.v1']) localStorage.removeItem(k)
+  for (const k of ['open.pruned.v1', 'open.mined.v1', 'open.gather.v1', 'open.skills.v1', 'open.inv.v1', 'open.tools.v1']) { localStorage.removeItem(k); localStorage.removeItem(k + '.ather2') }   // M446 s11: the v2 copies too (wildsStateKey)
 })
 const A = <T,>(fn: string) => p.evaluate(`window.__ather.${fn}`) as Promise<T>
 const frame = async () => { try { await p.screenshot({ path: `${out}/_f.png`, clip: { x: 0, y: 0, width: 64, height: 64 } }) } catch { /* slow */ } }
@@ -89,7 +90,8 @@ try {
     if (s.id === tree.id) continue
     await setMana(100)
     await ran(s, 'yield', null, `3-${s.node}`)
-    ok(!!(await p.evaluate((k, id) => JSON.parse(localStorage.getItem(k) ?? '{}')[id], s.node === 'tree' ? 'open.pruned.v1' : 'open.mined.v1', s.id)), `${s.node}: it did yield`)
+    { const base = s.node === 'tree' ? 'open.pruned.v1' : 'open.mined.v1', rec = await p.evaluate((k: string) => JSON.parse(localStorage.getItem(k) ?? 'null'), WK(base))
+      ok(rec !== null, presentMsg(base, rec)); ok(!!rec?.[s.id], `${s.node}: it did yield`) }
   }
   ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
 } catch (e) { ok(false, 'threw: ' + String(e).slice(0, 300)) } finally { await br.close() }

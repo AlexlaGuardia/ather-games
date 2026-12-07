@@ -40,7 +40,7 @@ await p.evaluateOnNewDocument((rooms: Room[]) => {
   localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms, chests: [], pieces: [] }))
   localStorage.setItem('open.skills.v1', JSON.stringify([{ id: 'forestry', level: 10, xp: 0 }, { id: 'prospecting', level: 4, xp: 0 }]))
   localStorage.setItem('open.tools.v1', JSON.stringify({ forestry: { toolId: 'starwillow_blade', usesRemaining: 200, speedBonus: 0.8, xpBonus: 1.35 } }))
-  localStorage.removeItem('open.pruned.v1')
+  localStorage.removeItem('open.pruned.v1'); localStorage.removeItem('open.pruned.v1.ather2')
 }, [smith])
 const tools = () => p.evaluate(() => JSON.parse(localStorage.getItem('open.tools.v1') ?? '{}'))
 const bagN = (id: string) => p.evaluate((x: string) => ((JSON.parse(localStorage.getItem('open.inv.v1') ?? '{}').slots ?? []) as ({ id: string; n: number } | null)[]).reduce((a, s) => a + (s?.id === x ? s.n : 0), 0), id)

@@ -66,7 +66,7 @@ await p.evaluateOnNewDocument(() => {
     sessionStorage.setItem('m353', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }))
-    for (const k of ['open.pruned.v1', 'open.mined.v1', 'open.gather.v1', 'open.loot.v1', 'open.skills.v1', 'open.inv.v1', 'open.tools.v1']) localStorage.removeItem(k)
+    for (const k of ['open.pruned.v1', 'open.mined.v1', 'open.gather.v1', 'open.loot.v1', 'open.skills.v1', 'open.inv.v1', 'open.tools.v1']) { localStorage.removeItem(k); localStorage.removeItem(k + '.ather2') }   /* M446 s11: + the v2 copies (wildsStateKey) */
   }
   const lv = Number(sessionStorage.getItem('m353lvl') ?? '1')   // the keeper's Forestry + Prospecting, as a save would hold them
   localStorage.setItem('open.skills.v1', JSON.stringify(['farming', 'forestry', 'prospecting', 'rinning', 'alchemy', 'mana'].map(id => ({ id, level: id === 'forestry' || id === 'prospecting' ? lv : 1, xp: 0 }))))

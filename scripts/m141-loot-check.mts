@@ -11,6 +11,8 @@ import { loneTree, loneRaw, W, V } from './lib/lone-tree.mts'
 import { walkableIn } from '../src/app/shimmer/open/ather/wilds'
 import { aimAt } from './lib/aim.mts'
 import { collect, lootOf, sumOf } from './lib/loot.mts'
+import { WK, WILDS_STATE_KEYS, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2)
+const NKEYS: Record<string, string> = Object.fromEntries(WILDS_STATE_KEYS.map(b => [b, WK(b)]))
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m141'); mkdirSync(out, { recursive: true })
 const gold = loneTree('goldwood', 12), raw = loneRaw()
@@ -20,7 +22,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await br.newPage(); await p.setViewport({ width: 1280, height: 800 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
-await p.evaluateOnNewDocument(() => {
+await p.evaluateOnNewDocument((NK: Record<string, string>) => {
   const real = Date.now.bind(Date), skip = Number(sessionStorage.getItem('skip') ?? 0); (window as any).__skip = skip; Date.now = () => real() + (window as any).__skip
   // M287 (drops live 90 s): this flow spends minutes between a drop and its pick-up (travels, reloads), so the page HOLDS the loot's age
   // under 20 s: once a second, game time is wound back to the newest drop + 20 s (never before any drop: no negative age) and the skip
@@ -28,21 +30,21 @@ await p.evaluateOnNewDocument(() => {
   ;(window as any).__hold = sessionStorage.getItem('hold') !== '0'
   setInterval(() => {
     const w = window as any; if (!w.__hold) return
-    const ds = (JSON.parse(localStorage.getItem('open.loot.v1') ?? 'null')?.drops ?? []) as { at: number }[]; if (!ds.length) return
+    const ds = (JSON.parse(localStorage.getItem(NK['open.loot.v1']) ?? 'null')?.drops ?? []) as { at: number }[]; if (!ds.length) return
     const over = Date.now() - (Math.max(...ds.map(d => d.at)) + 20000); if (over > 0) { w.__skip -= over; sessionStorage.setItem('skip', String(w.__skip)) }
   }, 1000)
   if (!sessionStorage.getItem('m141')) {
     sessionStorage.setItem('m141', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }))
-    for (const k of ['open.pruned.v1', 'open.mined.v1', 'open.gather.v1', 'open.loot.v1', 'open.skills.v1', 'open.tools.v1']) localStorage.removeItem(k)
+    for (const k of ['open.pruned.v1', 'open.mined.v1', 'open.gather.v1', 'open.loot.v1', 'open.skills.v1', 'open.tools.v1']) { localStorage.removeItem(k); if (NK[k]) localStorage.removeItem(NK[k]) }
     localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots: Array(32).fill(null), gifts: ['bait1'] }))
   }
-})
+}, NKEYS)
 const A = <T,>(fn: string) => p.evaluate(`window.__ather.${fn}`) as Promise<T>
 const frame = async () => { try { await p.screenshot({ path: `${out}/_f.png`, clip: { x: 0, y: 0, width: 64, height: 64 } }) } catch { /* slow */ } }
 const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow */ } }
-const ls = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k)
+const ls = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), NKEYS[k] ?? k)
 const text = () => p.evaluate(() => document.body.innerText)
 const IDS = new Set(['goldwood_log', 'goldwood_sapling', 'mast', 'blankstone', 'raw_mana_shard', 'dewl'])
 const bag = async () => sumOf((((await ls('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).filter(s => s && IDS.has(s.id)).map(s => ({ item: s!.id, n: s!.n })))
@@ -56,7 +58,7 @@ const tp = async (x: number, z: number) => { await p.evaluate((x, z) => (window 
 const finish = async (s: { node: 'tree' | 'crystal'; x: number; z: number; id: string }) => {
   for (let i = 0; i < 16; i++) { await aimAt(p, s.x, s.z, s.node === 'tree' ? 1 : 0.5); await frame(); const id = s.node === 'tree' ? await A('aim()') : (await A<{ id: string } | null>('crystal()'))?.id; if (id === s.id) break; await sleep(400) }
   await p.evaluate(() => (window as any).__ather.setMana(100)); const key = `${s.node}:${s.id}`
-  await A(s.node === 'tree' ? 'prune()' : 'mine()'); const rec = (await ls('open.gather.v1'))?.[key] as { until: number; drops: { id: string; n: number }[] } | undefined
+  await A(s.node === 'tree' ? 'prune()' : 'mine()'); const grec = await ls('open.gather.v1'); ok(grec !== null, presentMsg('open.gather.v1', grec)); const rec = grec?.[key] as { until: number; drops: { id: string; n: number }[] } | undefined
   for (let i = 0; i < 80 && await A('chan()'); i++) await frame()
   await frame(); return rec
 }
@@ -109,12 +111,12 @@ try {
   await load()
   for (const s of spots) { ok(await travel(s.sx, s.sz), `${s.node}: room again`); await collect(p, frame) }
   ok((await lootOf(p)).length === 0 && same(await bag(), want), `walked over: the bag holds exactly the rolls ${JSON.stringify(await bag())} want ${JSON.stringify(want)}`); await shot('3-taken')
-  await load(); ok((((await ls('open.loot.v1'))?.drops ?? []) as unknown[]).length === 0 && same(await bag(), want), 'a reload brings nothing back')
+  await load(); const lrec = await ls('open.loot.v1'); ok(Array.isArray(lrec?.drops), presentMsg('open.loot.v1', lrec)); ok(((lrec?.drops ?? []) as unknown[]).length === 0 && same(await bag(), want), 'a reload brings nothing back')
   // 30 minutes: gone
   // the hold kept game time near the drops, so the Goldwood's cycle has not passed in game time: step past its reset
-  await p.evaluate(() => { const w = window as any, g = JSON.parse(localStorage.getItem('open.gather.v1') ?? '{}') as Record<string, { until?: number }>
+  await p.evaluate((GK: string) => { const w = window as any, g = JSON.parse(localStorage.getItem(GK) ?? '{}') as Record<string, { until?: number }>
     const pr = Object.keys(localStorage).filter(k => k.includes('open.pruned.v1') || k.includes('open.mined.v1')).flatMap(k => Object.values(JSON.parse(localStorage.getItem(k) ?? '{}') as Record<string, number>)).filter(t => typeof t === 'number')
-    const u = Math.max(0, ...Object.values(g).map(r => r.until ?? 0), ...pr), over = u - Date.now() + 2000; if (over > 0) { w.__skip += over; sessionStorage.setItem('skip', String(w.__skip)) } })
+    const u = Math.max(0, ...Object.values(g).map(r => r.until ?? 0), ...pr), over = u - Date.now() + 2000; if (over > 0) { w.__skip += over; sessionStorage.setItem('skip', String(w.__skip)) } }, WK('open.gather.v1'))
   await sleep(11000)   // forestry re-reads its regrow list every 10 s
   ok(await travel(gold.x + 6, gold.z), 'once more'); const rec = await finish(spots[0]); ok(!!rec && (await lootOf(p)).length > 0, 'the next cycle drops its own')
   await p.evaluate(() => { const w = window as any; w.__hold = false; sessionStorage.setItem('hold', '0'); w.__skip += 60000 }); await frame(); ok((await lootOf(p)).length > 0, '60 s: still there')

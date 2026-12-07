@@ -11,6 +11,7 @@ import { readFileSync, existsSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { CRYSTAL_ITEM, type CrystalKind } from '../src/app/shimmer/open/ather/prospecting'
+import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2 / ather.nodes.v2.ather2)
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 // M305 leftovers 11-30: the Wilds hold NO raw-mana nodes any more (M185: the four gems are the mining nodes; M281 s2 retired
 // pure/ather). The check now prospects the LOW gems the worn spike still works one rung low (gather-dials.ts: SLOW): Dinloid
@@ -78,7 +79,7 @@ for (let i = 0; i < 240 && await p.evaluate(() => !!(window as any).__ather.chan
 await sleep(1500); for (let i = 0; i < 4; i++) await frame()
 await frame('prospect-3-after'); await collect(p, () => frame())   // M141: the yield lies on the ground
 res.bag = await p.evaluate(() => (JSON.parse(localStorage.getItem('open.inv.v1') ?? '{"slots":[]}').slots as ({ id: string; n: number } | null)[]).filter(Boolean).map(s => `${s!.id}x${s!.n}`))
-res.mined = await p.evaluate((id) => Object.keys(JSON.parse(localStorage.getItem('open.mined.v1') ?? '{}')).includes(id), P.id)
+res.mined = await p.evaluate((id: string, k: string) => { const s = localStorage.getItem(k); return s === null ? null : Object.keys(JSON.parse(s)).includes(id) }, P.id, WK('open.mined.v1'))   // M446 s11: v2 key; null = absent (fails ===true loud)
 res.errors = errs.slice(0, 3)
 console.log(JSON.stringify(res))
 const bag = res.bag as string[], aimed = res.aimed as { id: string } | null

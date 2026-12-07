@@ -85,7 +85,7 @@ try {
     sessionStorage.setItem('m135', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }))
-    for (const k of ['open.pruned.v1', 'open.gather.v1', 'open.loot.v1', 'open.skills.v1', 'open.inv.v1']) localStorage.removeItem(k)
+    for (const k of ['open.pruned.v1', 'open.gather.v1', 'open.loot.v1', 'open.skills.v1', 'open.inv.v1']) { localStorage.removeItem(k); localStorage.removeItem(k + '.ather2') }   /* M446 s11: + the v2 copies (wildsStateKey) */
     localStorage.setItem('open.tools.v1', t)
   }, tool(true))
   await kp.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })

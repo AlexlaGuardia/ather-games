@@ -7,6 +7,7 @@
 import puppeteer from 'puppeteer-core'
 import { pickWilds } from './lib/glade-gate.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
+import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (ather.nodes.v2.ather2)
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = flag('--out', '/tmp')
@@ -18,7 +19,7 @@ const p = await b.newPage()
 //   reaches the Wilds (M67: the way out is the Glade's gate). A truly fresh profile is born into the Glade, as a player is.
 await p.setViewport({ width: 1100, height: 680 })
 await p.goto(`${flag('--url', 'https://ather.games')}/shimmer/open/ather?hour=13&spine=0`, { waitUntil: 'load', timeout: 120000 })
-await p.evaluate(() => { localStorage.removeItem('ather.nodes.v2'); localStorage.removeItem('ather.nodes.skew') })
+await p.evaluate((k: string) => { localStorage.removeItem('ather.nodes.v2'); localStorage.removeItem(k); localStorage.removeItem('ather.nodes.skew') }, WK('ather.nodes.v2'))
 await p.reload({ waitUntil: 'load', timeout: 120000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 120000 })
 await new Promise(r => setTimeout(r, 2000))
@@ -103,7 +104,8 @@ for (let s = 0; s < 20; s += 5) {   // diagnostics only (play-quiet 11-24): who 
     return C.hollows.filter((h: any) => A.ownerAt(h.x, h.z) === id).map((h: any) => ({ id: h.id, born: h.id >= n0 ? 'after' : 'before', kind: h.kind, st: h.state, pack: h.pack ?? null, d: Math.round(Math.hypot(h.x - k.x, h.z - k.z)) })) }, n.id, idAtClear, n.x, n.z + 5)))
 }
 const quiet = await p.evaluate((id: string) => { const A = (window as any).__ather; return A.combat().hollows.filter((h: any) => A.ownerAt(h.x, h.z) === id).length }, n.id)   // strays on ITS ground (neighbours stay infested)
-const ledger = await p.evaluate(() => JSON.parse(localStorage.getItem('ather.nodes.v2') ?? '{}'))
+const ledgerRaw = await p.evaluate((k: string) => JSON.parse(localStorage.getItem(k) ?? 'null'), WK('ather.nodes.v2')); console.log(presentMsg('ather.nodes.v2', ledgerRaw))
+const ledger = ledgerRaw ?? {}
 // ★ nodes() is every STREAMED tile's infected nodes, so its length grows as tiles load (16 -> 23 on 11-18): ask whether
 // THIS node left the infected list, not whether the list got shorter
 await p.waitForFunction((id: string) => !(window as any).__ather.nodes().some((m: any) => m.id === id), { timeout: 60000 }, n.id).catch(() => {})
@@ -126,7 +128,7 @@ const otherTag = await hudTag()
 console.log(JSON.stringify({ tag: tag.slice(0, 60), otherTag: otherTag.slice(0, 60), other: other?.id }))
 const res = { quiet, blots, before, hudBars, tell, wave, cleared: (ledger.clean ?? []) as string[], gone, of: nodes.length }
 console.log(JSON.stringify(res))
-const pass = blots === 0 && !before && hudBars && !!tell && wave >= 4 && res.cleared.includes(n.id) && gone && quiet <= 1 && /cleared ground/i.test(tag) && /infected ground/i.test(otherTag) && other.id !== n.id
+const pass = ledgerRaw !== null && blots === 0 && !before && hudBars && !!tell && wave >= 4 && res.cleared.includes(n.id) && gone && quiet <= 1 && /cleared ground/i.test(tag) && /infected ground/i.test(otherTag) && other.id !== n.id
 console.log(pass ? 'PASS' : 'FAIL')
 await b.close()
 process.exit(pass ? 0 : 1)

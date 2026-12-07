@@ -29,7 +29,7 @@ const cover = (fn: string, ...a: unknown[]) => p.evaluate((f: string, args: unkn
 const poll = async (fn: () => Promise<boolean>, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await shot('_f'); await sleep(500) } return false }
 const load = async (works: unknown) => {
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&cover=meadow`, { waitUntil: 'domcontentloaded', timeout: 180000 })
-  await p.evaluate((w: unknown) => { localStorage.setItem('open.works.v1', JSON.stringify(w)); localStorage.removeItem('open.pruned.v1') }, works)
+  await p.evaluate((w: unknown) => { localStorage.setItem('open.works.v1', JSON.stringify(w)); localStorage.removeItem('open.pruned.v1'); localStorage.removeItem('open.pruned.v1.ather2') }, works)
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&cover=meadow`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__cover, { timeout: 180000, polling: 1000 })
 }

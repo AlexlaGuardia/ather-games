@@ -5,6 +5,7 @@
 import { collect } from './lib/loot.mts'
 import puppeteer from 'puppeteer-core'
 import { aimAt } from './lib/aim.mts'
+import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2)
 import { loneTree } from './lib/lone-tree.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = flag('--out', '/tmp'), url = flag('--url', 'https://ather.games')
@@ -37,7 +38,7 @@ for (let i = 0; i < 80 && await p.evaluate(() => !!(window as any).__ather.chan?
 try { await p.screenshot({ path: `${out}/forestry-3-drops.png` }) } catch { /* slow frame */ }
 await sleep(1500); await collect(p, async () => { try { await p.screenshot({ path: `${out}/_frame.png` }) } catch { /* slow */ } })   // M141: the yield lies on the ground
 res.manaSpent = +(mana0 - (await p.evaluate(() => (window as any).__ather.mana()))).toFixed(1)
-res.afterGold = await p.evaluate(() => ({ pruned: Object.keys(JSON.parse(localStorage.getItem('open.pruned.v1') ?? '{}')), inv: (JSON.parse(localStorage.getItem('open.inv.v1') ?? '{"slots":[]}').slots as ({ id: string; n: number } | null)[]).filter(Boolean).map(s => `${s!.id}x${s!.n}`) }))
+res.afterGold = await p.evaluate((PK: string) => ({ prunedRec: localStorage.getItem(PK) !== null, pruned: Object.keys(JSON.parse(localStorage.getItem(PK) ?? '{}')), inv: (JSON.parse(localStorage.getItem('open.inv.v1') ?? '{"slots":[]}').slots as ({ id: string; n: number } | null)[]).filter(Boolean).map(s => `${s!.id}x${s!.n}`) }), WK('open.pruned.v1'))
 // out of reach: 14 m off, nothing is aimed
 await aimFrom(gold, 14)
 res.aimFar = await p.evaluate(() => (window as any).__ather.aim())
@@ -45,10 +46,12 @@ res.aimFar = await p.evaluate(() => (window as any).__ather.aim())
 await aimFrom(oak, 5)
 res.aimOak = await p.evaluate(() => (window as any).__ather.aim())
 await p.evaluate(() => (window as any).__ather.prune())
-res.afterOak = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('open.gather.v1') ?? '{}')))
+res.oakRec = await p.evaluate((k: string) => localStorage.getItem(k) !== null, WK('open.gather.v1')); console.log(presentMsg('open.gather.v1', res.oakRec ? {} : null))
+res.afterOak = await p.evaluate((k: string) => Object.keys(JSON.parse(localStorage.getItem(k) ?? '{}')), WK('open.gather.v1'))
 console.log(JSON.stringify(res))
-const a = res.afterGold as { pruned: string[]; inv: string[] }
+const a = res.afterGold as { prunedRec: boolean; pruned: string[]; inv: string[] }
+console.log(presentMsg('open.pruned.v1', a.prunedRec ? {} : null))
 // the mana check allows for the refill over the ~4 s between the two readings
-const pass = res.aimGold === gold.id && a.pruned.includes(gold.id) && a.inv.some(x => x.startsWith('goldwood_log')) && !a.inv.some(x => x.startsWith('worn_blade'))   /* tools live in the sockets now (stance, 11-15), never the bag */
+const pass = a.prunedRec && res.oakRec === true && res.aimGold === gold.id && a.pruned.includes(gold.id) && a.inv.some(x => x.startsWith('goldwood_log')) && !a.inv.some(x => x.startsWith('worn_blade'))   /* tools live in the sockets now (stance, 11-15), never the bag */
   && (res.manaSpent as number) > -2 && res.aimFar === null && res.aimOak === oak.id && (res.afterOak as string[]).includes(`tree:${oak.id}`)
 console.log(pass ? 'PASS' : 'FAIL'); await br.close(); process.exit(pass ? 0 : 1)

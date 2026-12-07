@@ -64,7 +64,7 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
         localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 }))
         localStorage.setItem('open.tools.v1', JSON.stringify(s.TOOLS))
         localStorage.setItem('open.loadout.v1', JSON.stringify(s.LOADOUT))
-        for (const k of ['open.mined.v1', 'open.gather.v1']) localStorage.removeItem(k)
+        for (const k of ['open.mined.v1', 'open.gather.v1']) { localStorage.removeItem(k); localStorage.removeItem(k + '.ather2') }   /* M446 s11: + the v2 copies (wildsStateKey) */
       }
       // the fake DualSense: hidden until a button is pressed (Chrome's rule), then always listed
       const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))

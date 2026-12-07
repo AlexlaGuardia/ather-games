@@ -13,6 +13,7 @@ import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { aimAt } from './lib/aim.mts'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
+import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2 / ather.nodes.v2.ather2)
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m6b')
@@ -106,7 +107,7 @@ seen.hudAtNode = await text(); await shot('5-at-node')
 // 5 · the player's own acts: stowed (hold R if not), then a real click on the node
 if (res.stance !== 'stowed') { await p.keyboard.down('KeyR'); await sleep(1200); await tick(2); await p.keyboard.up('KeyR'); await sleep(500); res.stance = (await A<any>('stance'))?.kind; res.stowedByR = true; seen.hudAfterR = await text() }
 const aimAgain = () => p.evaluate((a) => (window as any).__ather.look(a.yaw, a.pitch), { yaw, pitch })
-const mined = () => p.evaluate((id) => Object.keys(JSON.parse(localStorage.getItem('open.mined.v1') ?? '{}')).includes(id), P.id)
+const mined = () => p.evaluate((id: string, k: string) => { const s = localStorage.getItem(k); return s === null ? null : Object.keys(JSON.parse(s)).includes(id) }, P.id, WK('open.mined.v1'))   // M446 s11: v2 key; null = absent (fails ===true loud)
 const attempts: string[] = []
 for (let c = 0; c < 4 && !(await mined()); c++) {
   await aimAgain(); await tick(3); seen.hudBeforeClick = await text()
