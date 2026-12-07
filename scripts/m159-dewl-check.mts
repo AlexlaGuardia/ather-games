@@ -57,6 +57,14 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await br.newPage(); await p.setViewport({ width: 1280, height: 800 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+// M446 s18: a drop lies LOOT_LIFE_MS (90 s, wall clock); the full-bag leg's two reloads + travels outlast that on the EliteDesk (~3 fps), so
+// the pile it proved stays on the ground was gone when the keeper came back (1207-220209: violet picked up, 1 in the bag). The check's own
+// reload time is not the player's: after that leg the next document re-stamps the stored drops as fresh (sessionStorage 'm159.fresh').
+await p.evaluateOnNewDocument(() => {
+  if (!sessionStorage.getItem('m159.fresh')) return
+  sessionStorage.removeItem('m159.fresh'); const t = Date.now()
+  for (const k of Object.keys(localStorage)) if (k.includes('open.loot.v1')) { try { const v = JSON.parse(localStorage.getItem(k)!); v.drops = (v.drops ?? []).map((d: { at: number }) => ({ ...d, at: t })); localStorage.setItem(k, JSON.stringify(v)) } catch { /* not a loot shelf */ } }
+})
 await p.evaluateOnNewDocument(() => {
   if (sessionStorage.getItem('m159')) return
   sessionStorage.setItem('m159', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star')
@@ -76,6 +84,8 @@ const text = () => p.evaluate(() => document.body.innerText)
 const mineGo = async () => { await A('mine()'); await sleep(200)
   const asked = await p.evaluate(() => { const f = document.querySelector('[data-panel="nodeask"]'); if (!f) return false; const b = [...f.querySelectorAll('button')].find(x => x.textContent?.trim() === 'Start anyway') as HTMLButtonElement | undefined; b?.click(); return true })
   if (asked) console.log('     (a red node asked first: Start anyway)') }
+// M446 s18: what of an item the bag holds (a fetching spirit can toss a drop into the bag before the check reads the ground: 1207-220209 egg read 1 dewl on the ground, the other already bagged)
+const held = async (item: string) => (((await ls('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).reduce((a, s) => a + (s?.id === item ? s.n : 0), 0)
 const bag = async () => (((await ls('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).reduce((a, s) => a + (s?.id === 'dewl' ? s.n : 0), 0)
 const load = async () => { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.travel && !!(window as any).__ather?.mine, { timeout: 240000, polling: 1000 }); await sleep(3000) }
 const travel = async (c: { tile: string; lx: number; lz: number; sx: number; sz: number; ex?: number; ez?: number }) => {
@@ -146,10 +156,13 @@ try {
   await load(); await scout(); let have = 0, first = 0, n = 0
   for (const k of KINDS) {
     if (n === 1) { await bagFill(true) }
+    const d0 = await held('dewl'), s0 = await held('blankstone')
     const r = await mineOne(k, n === 2)
     ok(!!r, `${k}: found and worked (${cands[k]?.length ?? 0} candidates)`); if (!r) { n++; continue }
-    const d = r.drops.filter(o => o.item === 'dewl').reduce((a, o) => a + o.n, 0)
-    ok(d === WANT[k] && (SEEP(k) || r.drops.some(o => o.item === 'blankstone')) && r.drops.some(o => o.item !== 'blankstone' && o.item !== 'dewl'), `${k}: ${d} dewls on the ground (want ${WANT[k]}) beside ${JSON.stringify(r.drops.filter(o => o.item !== 'dewl').map(o => `${o.item} ${o.n}`))}`)
+    const early = (await held('dewl')) - d0, earlyStone = (await held('blankstone')) - s0   // M446 s18: fetched into the bag before the read
+    const d = r.drops.filter(o => o.item === 'dewl').reduce((a, o) => a + o.n, 0) + early
+    if (early || earlyStone) console.log(`     (${k}: a spirit bagged ${early} dewls / ${earlyStone} blankstone before the ground was read)`)
+    ok(d === WANT[k] && (SEEP(k) || earlyStone > 0 || r.drops.some(o => o.item === 'blankstone')) && r.drops.some(o => o.item !== 'blankstone' && o.item !== 'dewl'), `${k}: ${d} dewls on the ground (want ${WANT[k]}) beside ${JSON.stringify(r.drops.filter(o => o.item !== 'dewl').map(o => `${o.item} ${o.n}`))}`)
     try { await p.screenshot({ path: `${out}/${k}.png` }) } catch { /* slow */ }
     if (n === 1) {   // full: an existing dewl stack would take it, so the bag is emptied of dewls by the first kind's stack: fill that too
       const st = await ls('open.inv.v1') as { slots: ({ id: string; n: number } | null)[] }
@@ -158,7 +171,7 @@ try {
       await load(); await travel(r.c); const row = (await lootOf(p)).find(o => o.item === 'dewl')
       if (row) { await p.evaluate((x, z) => (window as any).__ather.tp(x, z), row.x, row.z); let said = false; for (let i = 0; i < 12; i++) { await frame(); said ||= (await text()).includes('Your bag is full.'); await sleep(300) }
         ok(said && (await bag()) === DEWL_STACK && (await lootOf(p)).some(o => o.id === row.id), 'full: the dewls stay on the ground and the bag says why') } else ok(false, 'full: a dewl pile to try')
-      await p.evaluate(h => { const i = JSON.parse(localStorage.getItem('open.inv.v1')!); i.slots = i.slots.map((s: { id: string; n: number }) => s.id === 'dewl' ? { id: 'dewl', n: h } : s); localStorage.setItem('open.inv.v1', JSON.stringify(i)) }, have)
+      await p.evaluate(h => { const i = JSON.parse(localStorage.getItem('open.inv.v1')!); i.slots = i.slots.map((s: { id: string; n: number }) => s.id === 'dewl' ? { id: 'dewl', n: h } : s); localStorage.setItem('open.inv.v1', JSON.stringify(i)); sessionStorage.setItem('m159.fresh', '1') }, have)
       await bagFill(false); await travel(r.c)
     }
     let seen = false; const w = (async () => { for (let i = 0; i < 3; i++) await collect(p, frame) })(); let done = false; void w.then(() => { done = true })
@@ -171,7 +184,8 @@ try {
   }
   ok(first === 1, `the first line showed once (${first})`)
   // the fall
-  const c0 = KINDS.map(k => cands[k]?.[0]).find(Boolean)!; await travel(c0)   // M446 s18: the first kind WITH a candidate (a kind with none threw here); const had = await bag()
+  // M446 s18: the fall at the first kind WITH a candidate (a kind with none threw here)
+  const c0 = KINDS.map(k => cands[k]?.[0]).find(Boolean)!; await travel(c0); const had = await bag()
   await A('fall()'); await sleep(6000); await frame()
   const pk = await A<{ x: number; z: number; items: { id: string; n: number }[] } | null>('pack()'), inPack = pk?.items.filter(i => i.id === 'dewl').reduce((a, i) => a + i.n, 0)
   ok(had > 0 && (await bag()) === 0 && inPack === had, `a fall drops them with the pack (${inPack} of ${had}, bag ${await bag()})`)
