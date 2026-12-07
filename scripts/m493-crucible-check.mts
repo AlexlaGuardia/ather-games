@@ -14,9 +14,10 @@
 //   c6 PERF on pad 0 looking across the City: the same page, the same pose, the City drawn vs hidden (__crucible.show): fps, draw
 //      calls, triangles reported (renderer.info per frame, medians); the City adds <= 4 draw calls (ONE instanced mesh: its main
 //      pass + shadow passes). The no-flag reading at the same x/z on the Wilds ground is printed beside it (separate load, not asserted)
-//   c7 HOLLOWS: standing on pad 0 for --hold game seconds (default 120), the Wilds' Hollows sampled every 2 game s: 0 ever inside
-//      the City's footprint (on or under the floor) and no champion under it. CONTROL (non-vacuous): the owner with NO flag, standing
-//      at the same x/z on the Wilds' ground, has Hollows raised inside that footprint within the same wait (printed + asserted > 0)
+//   c7 HOLLOWS (forced with &hollowtest=N, default 12: near Greg a fresh keeper's Wilds raise no strays): standing on pad 0 for
+//      --hold game s (default 120), sampled every 2 game s: Hollows alive round the pad, 0 ever inside the City's footprint (on or
+//      under the floor), no champion under it. CONTROL (non-vacuous): the owner with NO flag at the same x/z on the Wilds' ground,
+//      same hollowtest: Hollows ARE raised inside that footprint
 //   npx tsx scripts/m493-crucible-check.mts --gl d3d12   (the EliteDesk's real GPU; default swiftshader)
 //   npx tsx scripts/m493-crucible-check.mts [--url https://ather.games] [--out docs/looks/m493-s2-2026-12-07] [--pads 0,5,10,15]
 import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
@@ -25,7 +26,7 @@ import { installGameClock, waitFor, walkUntilNoProgress } from './lib/game-time.
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', `docs/looks/m493-s2-${new Date().toISOString().slice(0, 10)}`)
 const PADS = flag('--pads', '0,5,10,15').split(',').filter(Boolean).map(Number)
-const GL = flag('--gl', 'swiftshader'), HOLD = Number(flag('--hold', '120'))
+const GL = flag('--gl', 'swiftshader'), HOLD = Number(flag('--hold', '120')), HT_N = Number(flag('--hollowtest', '12'))
 const glArgs = GL === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const glEnv = GL === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
@@ -109,18 +110,6 @@ console.log(`  READING c6 [${GL}] pad 0, City DRAWN: ${PON.fps.toFixed(1)} fps, 
 ok(perfOn[0].vis === 'visible' && PON.calls > 0 && POFF.calls > 0 && PON.tris > 0, `c6. perf reported (fps ${PON.fps.toFixed(1)} / ${POFF.fps.toFixed(1)}, calls ${PON.calls} / ${POFF.calls}, tris ${PON.tris} / ${POFF.tris})`)
 ok(PON.calls - POFF.calls <= 4, `c6. the City costs ${PON.calls - POFF.calls} draw calls (<= 4: one instanced mesh) and ${PON.tris - POFF.tris} triangles`)
 
-// ── c7: hold on pad 0; no Hollow / champion ever inside the footprint ──
-{
-  await p.evaluate((x: number, z: number, yw: number, y: number) => (window as any).__ather.tp(x, z, yw, y), C.pads[0].x, C.pads[0].z, C.pads[0].yaw, C.y + 0.1)
-  let samples = 0, maxIn = 0, maxAll = 0, champUnder = 0, champAny = 0
-  await waitFor(clk, async () => { const r = await hollowsIn(p, C.cx, C.cz, HALF); if (r) { samples++; maxIn = Math.max(maxIn, r.inside); maxAll = Math.max(maxAll, r.all); if (r.champ) champUnder++; if (r.champAny) champAny++ } await tough(p); return false }, { gameS: HOLD, capRealS: HOLD * 12, pollMs: 2000 } as any)
-  const s = await state(p)
-  console.log(`  READING c7: ${samples} samples over ${HOLD} game s on pad 0: Hollows alive max ${maxAll}, inside the footprint max ${maxIn}; champion seen ${champAny}x`)
-  ok(samples >= 10, `c7. Hollows sampled (${samples}x over ${HOLD} game s)`)
-  ok(maxIn === 0 && champUnder === 0, `c7. 0 Hollows ever inside the City's footprint (max ${maxIn}), no champion under it (${champUnder})`)
-  ok(Math.abs(s.py - C.y) < 0.5, `c7. the keeper still on the floor after the hold (y ${s.py.toFixed(2)} vs ${C.y.toFixed(2)})`)
-}
-
 // ── c3a: the shots from above (each chamber), before the walks ──
 const shot = async (x: number, y: number, z: number, yaw: number, pitch: number, file: string) => {
   await p.evaluate((x: number, y: number, z: number, yw: number, pt: number) => { const a = (window as any).__ather; a.tp(x, z, yw, y); a.pin(true); a.look(yw, pt) }, x, y, z, yaw, pitch)
@@ -199,10 +188,27 @@ for (const [tag, owner, q] of [['non-owner ?crucible=1', false, '&crucible=1&pad
   ok(!r.ok && !onPad, `c4. ${tag}: no City (${r.ok ? 'UP' : 'none'}), the keeper not on a pad (zone ${await g.evaluate(() => (window as any).__ather.zone()).catch(() => '?')}, y ${s.py.toFixed(1)})`)
   await g.close()
 }
+// ── c7: a fresh keeper's Wilds near Greg raise no strays (s2b run 1: 0 alive with OR without the City), so the Hollows are FORCED
+// with ?hollowtest=N (hollow-test.ts testTopUp: N kept in a 14-38 m ring round the keeper, through the same fight terrain T.walkable
+// as the strays). On pad 0 with the City up: Hollows rise round the pad (outside the footprint) and 0 ever inside it ──
+{
+  const h = await open(OW, 'c7'), hc = await installGameClock(h)
+  await load(h, `&crucible=1&pad=0&hollowtest=${HT_N}`)
+  await waitFor(hc, () => h.evaluate(() => !!(window as any).__crucible && (window as any).__ather.zone() === 'wilds' && !!(window as any).__ather.combat?.()), { gameS: 60, minRealS: 30, capRealS: 400 })
+  await h.evaluate((x: number, z: number, yw: number, y: number) => (window as any).__ather.tp(x, z, yw, y), C.pads[0].x, C.pads[0].z, C.pads[0].yaw, C.y + 0.1)
+  let samples = 0, maxIn = 0, maxAll = 0, champUnder = 0
+  await waitFor(hc, async () => { const r = await hollowsIn(h, C.cx, C.cz, HALF); if (r) { samples++; maxIn = Math.max(maxIn, r.inside); maxAll = Math.max(maxAll, r.all); if (r.champ) champUnder++ } return false }, { gameS: HOLD, capRealS: HOLD * 12, pollMs: 2000 })
+  const s = await state(h)
+  console.log(`  READING c7: ?hollowtest=${HT_N}, ${samples} samples over ${HOLD} game s on pad 0: Hollows alive max ${maxAll}, inside the footprint max ${maxIn}`)
+  ok(samples >= 10 && maxAll > 0, `c7. Hollows raised round pad 0 (max ${maxAll} alive, ${samples} samples over ${HOLD} game s)`)
+  ok(maxIn === 0 && champUnder === 0, `c7. 0 Hollows ever inside the City's footprint (max ${maxIn}), no champion under it (${champUnder})`)
+  ok(Math.abs(s.py - C.y) < 0.5, `c7. the keeper still on the floor after the hold (y ${s.py.toFixed(2)} vs ${C.y.toFixed(2)})`)
+  await h.close()
+}
 // ── c6 + c7 CONTROL: the owner, NO flag, at Greg's waymark in the Wilds, then set down at pad 0's x/z on the Wilds' own ground ──
 {
   const g = await open(OW, 'control'), gc = await installGameClock(g)
-  await g.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await g.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg&hollowtest=${HT_N}`, { waitUntil: 'load', timeout: 240000 })
   await waitFor(gc, () => g.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather.combat?.()), { gameS: 60, minRealS: 30, capRealS: 400 })
   ok(!(await g.evaluate(() => !!(window as any).__crucible)), 'c7. CONTROL: no flag, no City')
   await g.evaluate((x: number, z: number, yw: number) => { const a = (window as any).__ather; a.tp(x, z, yw); a.look(yw, -0.12) }, C.pads[0].x, C.pads[0].z, C.pads[0].yaw)
@@ -210,7 +216,7 @@ for (const [tag, owner, q] of [['non-owner ?crucible=1', false, '&crucible=1&pad
   const P = await perf(g, 4000)
   console.log(`  READING c6 [${GL}] NO flag, pad 0's x/z on the Wilds ground (separate load): ${P.fps.toFixed(1)} fps, ${P.calls} calls`)
   let maxIn = 0, n = 0
-  await waitFor(gc, async () => { const h = await hollowsIn(g, C.cx, C.cz, HALF); if (h) { n++; maxIn = Math.max(maxIn, h.inside) } await tough(g); return maxIn > 0 }, { gameS: HOLD, capRealS: HOLD * 12, pollMs: 2000 } as any)
+  await waitFor(gc, async () => { const h = await hollowsIn(g, C.cx, C.cz, HALF); if (h) { n++; maxIn = Math.max(maxIn, h.inside) } await tough(g); return maxIn > 0 }, { gameS: HOLD, capRealS: HOLD * 12, pollMs: 2000 })
   await g.close()
   ok(maxIn > 0, `c7. CONTROL no City: Hollows ARE raised inside that footprint at the same spot (max ${maxIn}, ${n} samples) = the c7 zero is the fix, not an empty Wilds`)
   }
