@@ -7,14 +7,18 @@
 //   npx tsx scripts/m141s3-fetch-moves-check.mts [--url https://ather.games] [--mobile] [--out dir]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
-import { loneTree } from './lib/lone-tree.mts'
+import { loneTree, loneTreeNear } from './lib/lone-tree.mts'
 import { aimAt } from './lib/aim.mts'
 import { lootOf, sumOf } from './lib/loot.mts'
 import { WK, WILDS_STATE_KEYS, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2)
 const NKEYS: Record<string, string> = Object.fromEntries(WILDS_STATE_KEYS.map(b => [b, WK(b)]))
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m141-s3-2026-11-27'), mobile = false /* M305 desktop only: the --mobile leg is retired */; mkdirSync(out, { recursive: true })
-const gold = loneTree('goldwood', 12), W = 4.2
+const W = 4.2, APPROACH = 1.5   // m: a run is JUDGED only if she started this far from her drop (a drop under her has no path to read)
+// M446 s12: a tree drops once, and on v2 a drop can land under a spirit (owl 1.05 m / pluck 0.1 m round trips, 1207-141304): up to
+// three lone Goldwoods, the next one only while a species still lacks a finished run with a real approach
+const GOLDS = [loneTree('goldwood', 12)]; for (let k = 0; k < 2; k++) { const t = loneTreeNear('goldwood', 12, GOLDS.map(g => g.id), 1); if (t?.tile === 'first-wilds') GOLDS.push(t) }   // travel names first-wilds
+const approach = (tr: Smp[]) => { const g = tr.find(q => q.phase === 'go'); return g ? Math.hypot(g.x - g.dx, g.z - g.dz) : 0 }
 const SPS = ['fox', 'owl', 'hummingbird'] as const, STYLE: Record<string, string> = { fox: 'dash', owl: 'swoop', hummingbird: 'pluck' }   // the Croakling has no 3D model yet: her hop is unit-tested only
 let fails = 0
 const T00 = Date.now(), log = (m: string) => console.log(`  .. ${Math.round((Date.now() - T00) / 1000)}s ${m}`)
@@ -52,14 +56,15 @@ try {
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.prune, { timeout: 240000, polling: 1000 }); await sleep(4000)
   if (mobile) await p.touchscreen.tap(195, 644); else await p.mouse.click(450, 450); await sleep(500)
-  const sx = gold.x + 6, sz = gold.z
+  let gold = GOLDS[0], sx = gold.x + 6, sz = gold.z
   ok(await travel(sx, sz), 'at the Goldwood'); await tp(sx, sz)
   let joined = 0; for (let i = 0; i < 60 && joined < 3; i++) { await frame(); joined = ((await A<{ id: string }[] | undefined>('fetch?.()')) ?? []).filter(r => ['p0', 'p1', 'p2'].includes(r.id)).length; if (joined < 3) await sleep(500) }
   log('joined'); ok(joined === 3, `the three following spirits are in the Wilds and may fetch (${joined})`)
-  const traces = new Map<string, { id: string; sp: string; done: boolean; D: number; T: number; tr: Smp[] }>(), kAt = { x: sx, z: sz }
+  const traces = new Map<string, { id: string; sp: string; done: boolean; D: number; T: number; tr: Smp[]; k: { x: number; z: number } }>(), kAt = { x: sx, z: sz }
   let roll: Record<string, number> = {}
-  const done = () => SPS.every((_, i) => [...traces.values()].some(r => r.id === `p${i}` && r.done))
-  for (let round = 0; round < 3 && !done(); round++) {
+  const done = () => SPS.every((_, i) => [...traces.values()].some(r => r.id === `p${i}` && r.done && approach(r.tr) >= APPROACH))
+  for (let round = 0; round < GOLDS.length && !done(); round++) {
+    if (round > 0) { gold = GOLDS[round]; sx = gold.x + 6; sz = gold.z; log(`round ${round}: next Goldwood ${gold.id} (${gold.x.toFixed(0)},${gold.z.toFixed(0)})`); if (!await travel(sx, sz)) { ok(false, `at Goldwood ${round}`); break } }
     await tp(sx, sz)
     for (let i = 0; i < 16; i++) { await aimAt(p, gold.x, gold.z, 1); await frame(); if (await A('aim()') === gold.id) break; await sleep(400) }
     log(`round ${round}: prune`); await p.evaluate(() => (window as any).__ather.setMana(100)); await A('prune()')
@@ -74,7 +79,7 @@ try {
       const st = (await A<{ id: string; sp: string; phase: string | null; loot: string; D: number; T: number }[]>('fetch()')) ?? []
       for (const r of st) { if (!r.loot && !r.phase) continue
         const key = `${r.id}|${r.loot}`, tr = await p.evaluate((id: string) => (window as any).__ather.fetchTrace(id), r.id) as Smp[]
-        const old = traces.get(key); if (r.phase && r.loot) traces.set(key, { id: r.id, sp: r.sp, done: false, D: r.D, T: r.T, tr })
+        const old = traces.get(key); if (r.phase && r.loot) traces.set(key, { id: r.id, sp: r.sp, done: false, D: r.D, T: r.T, tr, k: { ...kAt } })
         else if (old && !old.done && tr.length >= old.tr.length) traces.set(key, { ...old, done: true, tr, D: r.D, T: r.T })
         if (r.phase && shots < 6 && Date.now() - t0 > shots * 4000) { await shot(`${round}-${shots}-${r.sp}-${r.phase}`); shots++ } }
       // a run whose state went back to idle: finished (its trace stays till her next claim)
@@ -87,13 +92,15 @@ try {
       await sleep(300)
     }
   }
-  console.log('  runs:', [...traces.values()].map(v => `${v.sp}${v.done ? '' : '(open)'} ${v.tr.length} frames D ${v.D} T ${v.T}`).join(' | '))
+  console.log('  runs:', [...traces.values()].map(v => `${v.sp}${v.done ? '' : '(open)'} ${v.tr.length} frames D ${v.D} T ${v.T} approach ${approach(v.tr).toFixed(2)}`).join(' | '))
   for (const sp of SPS) {
     const runs = [...traces.values()].filter(v => v.sp === sp && v.done && v.tr.some(q => q.phase === 'carry'))
     if (!runs.length) { ok(false, `${sp} (${STYLE[sp]}): no finished fetch seen`); continue }
-    const v = runs[0], go = v.tr.filter(q => q.phase === 'go'), carry = v.tr.filter(q => q.phase === 'carry')
+    const v = runs.reduce((a, b) => approach(b.tr) > approach(a.tr) ? b : a)
+    ok(approach(v.tr) >= APPROACH, `${sp} (${STYLE[sp]}): a finished fetch that started ${approach(v.tr).toFixed(2)} m from her drop (>= ${APPROACH})`)
+    const go = v.tr.filter(q => q.phase === 'go'), carry = v.tr.filter(q => q.phase === 'carry')
     const sp1 = (a: Smp[]) => a.slice(1).map((q, i) => { const dt = q.t - a[i].t; return dt > 1e-4 ? Math.hypot(q.x - a[i].x, q.z - a[i].z) / dt : 0 })
-    const dk = (q: Smp) => Math.hypot(q.x - kAt.x, q.z - kAt.z)
+    const dk = (q: Smp) => Math.hypot(q.x - v.k.x, q.z - v.k.z)   // the keeper spot of THAT run's round
     ok(v.T > 0 && v.D / v.T <= W + 1e-3, `${sp}: round trip ${v.D} m in ${v.T} s = ${(v.D / Math.max(1e-3, v.T)).toFixed(2)} m/s, never above the walk ${W}`)
     if (sp === 'fox') {
       const vmax = Math.max(0, ...sp1(go)), dists = carry.map(dk)
