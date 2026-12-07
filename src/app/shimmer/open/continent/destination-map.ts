@@ -60,10 +60,14 @@ const shipParam = (search: string) => new URLSearchParams(search).get(SHIP_GATE_
 export const shipGateFlag = (search: string) => { const v = shipParam(search); return v === SHIP_GATE_VALUE || v === SHIP_GATE_OVERRIDE_VALUE }
 export const shipGateOverride = (search: string) => shipParam(search) === SHIP_GATE_OVERRIDE_VALUE
 
-/** Does boarding Franky open the destination map? While the shell is owner-only the whole gate needs the flag + owner; then
- *  it follows the repair record (`repaired` = M108 s3: the cells' FIRST CHARGE done; was stage 1) unless the owner asked for the override (?ship=open). When the
- *  shell goes public: drop flag/owner/override and require `repaired`. */
+/** Does boarding Franky open the destination map (and the M498 ship menu on it)? M498 s2 (Alex 12-07: Kael gifts Franky to
+ *  the keeper, "the keepers ship once they fix it"): ANY keeper whose repair is done (`repaired` = M108 s3: the cells' FIRST
+ *  CHARGE) opens it, owner or not, flag or not. Before that only the owner's build flag reaches it, and only with the override
+ *  (?ship=open), exactly as before. */
 export function shipGateOpen(o: { flag: boolean; owner: boolean; repaired: boolean; override?: boolean }): boolean {
-  if (!o.flag || !o.owner) return false
-  return o.repaired || o.override === true
+  if (o.repaired) return true
+  return o.flag && o.owner && o.override === true
 }
+/** M498 s2: is Franky an E target at all (board / fit / charge / "not ready")? The owner's build flag, or ANY keeper whose
+ *  repair is done (their ship now). A keeper short of that sees her exactly as before (no E). */
+export const shipReach = (o: { flag: boolean; owner: boolean; repaired: boolean }): boolean => o.repaired || (o.flag && o.owner)

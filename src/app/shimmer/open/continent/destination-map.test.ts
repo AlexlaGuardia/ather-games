@@ -1,6 +1,6 @@
 // M108: the destination map's data (destination-map.ts) against canon's strings and the REAL continent. npx tsx this file.
 import { readFileSync } from 'node:fs'
-import { DESTINATIONS, landingZones, zoneHref, shipGateOpen, shipGateFlag, shipGateOverride } from './destination-map'
+import { DESTINATIONS, landingZones, zoneHref, shipGateOpen, shipGateFlag, shipGateOverride, shipReach } from './destination-map'
 
 let n = 0, fails = 0
 const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log('  FAIL', m) } }
@@ -35,9 +35,18 @@ ok(shipGateOverride('?ship=open') && !shipGateOverride('?ship=gate') && !shipGat
 ok(!shipGateOpen({ flag: true, owner: true, repaired: false }), 'owner + flag, stage 1 NOT done: the map stays shut (follows the record)')
 ok(shipGateOpen({ flag: true, owner: true, repaired: false, override: true }), 'owner + ?ship=open opens before stage 1 (the test override)')
 ok(shipGateOpen({ flag: true, owner: true, repaired: true }), 'owner + flag + stage 1 done opens')
-ok(!shipGateOpen({ flag: true, owner: false, repaired: true, override: true }), 'non-owner + flag: no gate, even repaired / overridden')
-ok(!shipGateOpen({ flag: false, owner: true, repaired: false, override: true }), 'owner without flag: no gate')
-ok(!shipGateOpen({ flag: false, owner: true, repaired: true }), 'repaired but no flag: still owner-only shell')
+ok(!shipGateOpen({ flag: true, owner: false, repaired: false, override: true }), 'non-owner + flag, NOT repaired: no gate, even overridden')
+ok(!shipGateOpen({ flag: false, owner: true, repaired: false, override: true }), 'owner without flag, not repaired: no gate')
+// M498 s2 (Alex 12-07: Franky is the keeper's ship once they fix it): a repaired ship opens for ANY keeper
+ok(shipGateOpen({ flag: false, owner: false, repaired: true }), 'M498 s2: a public keeper, repair done, no flag: the ship panel opens')
+ok(shipGateOpen({ flag: true, owner: false, repaired: true }), 'M498 s2: a public keeper, repair done, with the flag: opens')
+ok(shipGateOpen({ flag: false, owner: true, repaired: true }), 'M498 s2: the owner, repair done, no flag: opens')
+ok(!shipGateOpen({ flag: false, owner: false, repaired: false }), 'M498 s2: a public keeper, repair NOT done: shut (as today)')
+ok(!shipGateOpen({ flag: false, owner: false, repaired: false, override: true }), 'M498 s2: a public keeper cannot use ?ship=open')
+// M498 s2: Franky as an E target: the owner flag as before, or a repaired ship; nobody else
+ok(shipReach({ flag: true, owner: true, repaired: false }), 'reach: owner + flag (as before)')
+ok(shipReach({ flag: false, owner: false, repaired: true }), 'reach: any keeper with the repair done')
+ok(!shipReach({ flag: false, owner: false, repaired: false }) && !shipReach({ flag: true, owner: false, repaired: false }) && !shipReach({ flag: false, owner: true, repaired: false }), 'reach: nobody else (no E at Franky, as today)')
 
 console.log(`destination-map: ${n - fails}/${n} pass`)
 if (fails) process.exit(1)

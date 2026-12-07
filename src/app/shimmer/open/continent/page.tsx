@@ -60,7 +60,7 @@ import { mugDoorOpens } from './mug-hall'
 import { InteriorPause } from '../shared/interior-pause'   // M359 perf: the world sleeps under the Mug hall / the Lantern Well
 import { play as sfx } from '../shared/sfx'   // M339: start-card-tap
 import { DestinationMapPanel } from './destination-map-panel'
-import { shipGateFlag, shipGateOpen, shipGateOverride } from './destination-map'
+import { shipGateFlag, shipGateOpen, shipGateOverride, shipReach } from './destination-map'
 import { getShipRepairFlag } from '../shared/opening-chain-store'
 import { RunesmithPanel, IdonyPanel, commitImbue } from '../business/smith-panel'
 import { IdrisPanel } from '../business/idris-panel'   // M93 s3
@@ -1561,7 +1561,7 @@ function ContinentRideGame() {
   // ship-repair-store.ts › getRepairStage1); ?ship=open = the owner's test override (destination-map.ts › shipGateOpen)
   const [shipFlag, setShipFlag] = useState(false), [shipOverride, setShipOverride] = useState(false)
   useEffect(() => { setShipFlag(shipGateFlag(location.search)); setShipOverride(shipGateOverride(location.search)) }, [])
-  const shipOn = shipFlag && isOwner
+  // M498 s2: ...or ANY keeper whose repair is done (Franky is theirs then); shipOn is set below, once the record is read
   // M108 s1: repair stage 1 (the cell housing at Hollis's manatech shop, shared/ship-repair.ts) rides the SAME owner-only flag
   // until the side-quest part lands: no flag/owner = no shop door, no ledger line. Inside it, M73's ship-repair flag gates the order.
   const manatechOn = shipFlag && isOwner
@@ -1570,6 +1570,7 @@ function ContinentRideGame() {
   const repair = useRepair(), chainNow = useChain()
   const shards = countOf(useInv(), RAW_SHARD)   // M108 s3: the first charge's shards (traded from a Digger in the Ather)
   // ★ M108 s3: the map opens once the cells hold their FIRST CHARGE (was: once the housing was fitted)
+  const shipOn = shipReach({ flag: shipFlag, owner: isOwner, repaired: repair.charged })
   const shipGate = shipGateOpen({ flag: shipFlag, owner: isOwner, repaired: repair.charged, override: shipOverride })
   const shipAct = shipOn ? shipBoard(repair, shipOverride, shards) : null
   /** E at Franky: the map (charged / override), fit the housing, charge the cells, or "not ready" (no map) */
