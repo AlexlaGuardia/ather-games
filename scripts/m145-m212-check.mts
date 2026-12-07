@@ -211,9 +211,28 @@ try {
     if ((await k.opts()).some(o => o.includes(FOLD_TEXT.ask))) { await pick(k, FOLD_TEXT.ask); foldAt.dom1 = await dom(); await poll(async () => (await k.line()) === FOLD_TEXT.done, 20000); await poll(async () => (await k.opts()).includes(ANSWERS.more), 8000)
       foldAt.after = { line: await k.line(), opts: await k.opts(), folded: (await k.tut())?.folded, dom: await dom(), walk: await walk() }
       foldAt.trace = await k.p.evaluate(`(() => { clearInterval(window.__foldTraceId); return window.__foldTrace ?? null })()`)
-      for (let i = 0; i < 6 && !heardG.includes(L('greg.grimoire.4')); i++) { if (!(await poll(async () => (await k.opts()).includes(ANSWERS.more), 6000))) break; const l0 = await k.line(); await pick(k, ANSWERS.more); await poll(async () => !!(await k.line()) && (await k.line()) !== l0, 6000); heardG.push(await k.line()) } }
+      for (let i = 0; i < 6 && !heardG.includes(L('greg.grimoire.4')); i++) { if (!(await poll(async () => (await k.opts()).includes(ANSWERS.more), 6000))) break; const l0 = await k.line(); await pick(k, ANSWERS.more); await poll(async () => !!(await k.line()) && (await k.line()) !== l0, 6000); heardG.push(await k.line()) }
+      // M446 s5d: since M282 s3/s4 (11-29) grimoire.4 runs on into Greg's seed bag (beat 23.15) and his spirit bed (23.17), both before the
+      // arrow's beat (23.2); a keeper who walks off owes the bag and the director holds there (no arrow). Hear them through like a player
+      // (m282-seeds-check owns their lines): And then? -> seeds.1 -> seeds.2 -> the pick panel -> a seed + confirm -> react -> bed.1 -> bed.2.
+      const runOn: string[] = []
+      if (heardG.includes(L('greg.grimoire.4')) && (await k.opts()).includes(ANSWERS.more)) {
+        for (let i = 0; i < 8 && (await k.line()) !== L('greg.bed.2'); i++) {
+          const l0 = await k.line()
+          if (l0 === L('greg.seeds.2')) {
+            await pick(k, ANSWERS.more)
+            if (await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="seed-pick"] button[data-seed]')), 15000)) {
+              await p.evaluate(() => (document.querySelector('[data-panel="seed-pick"] button[data-seed]') as HTMLButtonElement)?.click()); await sleep(900)
+              await p.evaluate(() => (document.querySelector('[data-seed-confirm] button') as HTMLButtonElement)?.click())
+            }
+          } else { if (!(await poll(async () => (await k.opts()).includes(ANSWERS.more), 6000))) break; await pick(k, ANSWERS.more) }
+          await poll(async () => !!(await k.line()) && (await k.line()) !== l0, 10000); runOn.push(await k.line())
+        }
+      }
+      foldAt.runOn = runOn.map(s => s.slice(0, 30)); foldAt.runOnTut = { bag: (await k.tut())?.bag, bed: (await k.tut())?.bed } }
     await p.keyboard.press('Escape'); await sleep(800)
     t = await k.tut()
+    console.log(`   ${T}: run-on after grimoire.4 (M282 s3/s4): ${JSON.stringify({ lines: foldAt.runOn, save: foldAt.runOnTut })}`)
     ok(t.folded && t.gifts.includes('grimoire') && [1, 2, 3, 4].every(i => heardG.includes(L(`greg.grimoire.${i}`))), `${T}: the fold, then greg.grimoire.1-4: the grimoire handed (${heardG.length} lines)${heardG.length >= 4 ? '' : ' fold talk: ' + JSON.stringify({ line: foldAt.line.slice(0, 60), opts: foldAt.opts, folded: foldAt.tut?.folded, fs: foldAt.tut?.fs, live: foldAt.tut?.live, tutPre: foldAt.tutPre, dom: foldAt.dom, dom1: foldAt.dom1, after: foldAt.after, trace: foldAt.trace })}`)
     // the talk helper ends on an Escape; a talk that had already closed itself turns that Escape into the Options menu (which, rightly, hides the arrow too)
     await sleep(2500)   // s5b: the menu mounts late on the edesk (see the fold leg)
