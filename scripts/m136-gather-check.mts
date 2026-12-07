@@ -29,7 +29,7 @@ const find = (kind: TreeKind): Pick[] => {
     if (!existsSync(D + t.name + '.bin') || (kind === 'goldwood' && t.name !== 'first-wilds')) continue
     const meta = JSON.parse(readFileSync(D + t.name + '.json', 'utf8')) as WildsMeta, b = readFileSync(D + t.name + '.bin'), bio = readFileSync(D + t.name + '.biome')
     const zm = new Map(t.nodes.map(n => [`${n.i},${n.j}`, n.zone ?? 'meadows']))
-    const W = parseWilds(meta, new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), new Uint8Array(bio), (i, j) => (zm.get(`${i},${j}`) ?? 'meadows') as Zone)
+    const W = parseWilds(meta, new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), new Uint8Array(bio), (i, j) => (zm.get(`${i},${j}`) ?? 'meadows') as Zone, undefined, false)   // M446 s10: v2 parses relief OFF (wildsRelief), as the game
     for (const c of W.trees) {
       if (c.kind !== kind || Math.abs(c.x) > 400 || Math.abs(c.z) > 400) continue
       for (let a = 0; a < 8; a++) {
