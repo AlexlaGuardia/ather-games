@@ -19,11 +19,29 @@ the Next build never reads this folder. Plan: `docs/plans/m368-magii-phone-plan.
 The Hetzner box (8 GB RAM, ~11 GB disk free) has no Android SDK, JDK or Gradle, and must not get them: a Gradle build
 wants 2-4 GB of RAM and ~6 GB of SDK + caches beside the live site. Build on the **EliteDesk** (Win11 + WSL2):
 
-1. Install JDK 21 and Android Studio (or the command-line tools: `platform-tools`, `platforms;android-37`,
-   `build-tools;37.x`). Set `ANDROID_HOME`.
-2. `git pull`, then `cd mobile/magi && npm ci && npx cap sync android`.
-3. Debug APK to sideload on a phone: `cd android && ./gradlew assembleDebug` ->
-   `android/app/build/outputs/apk/debug/app-debug.apk`.
+Installed and proven 2026-12-07 (M393 s3), all on the **WSL2 Ubuntu 26.04 side** (no Windows admin/UAC, no GUI): JDK at
+`/usr/lib/jvm/java-21-openjdk-amd64`, SDK at `/opt/android-sdk` (owned by `ajin`), build as `ajin` in
+`/home/ajin/ather-games`. From this box: `/root/cortex/scripts/elitedesk '<cmd>'` runs `<cmd>` as WSL root.
+
+1. One-time install (as WSL root):
+   ```
+   apt-get install -y openjdk-21-jdk-headless
+   mkdir -p /opt/android-sdk/cmdline-tools && cd /tmp
+   curl -sSfLo clt.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+   unzip -q clt.zip -d /tmp/clt && mv /tmp/clt/cmdline-tools /opt/android-sdk/cmdline-tools/latest
+   chown -R ajin:ajin /opt/android-sdk
+   su - ajin -c '/opt/android-sdk/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"'
+   ```
+   (cmdline-tools 24 lists packages as `platforms/android-37.0` but still takes the `;` ids; `--licenses` is no longer needed.)
+2. Sync (as `ajin`): `cd /home/ajin/ather-games && git pull --ff-only && cd mobile/magi && npm ci && npx cap sync android &&
+   echo sdk.dir=/opt/android-sdk > android/local.properties` (local.properties is gitignored; the sync leaves no tracked diff).
+3. Debug APK to sideload on a phone:
+   `cd android && JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ANDROID_HOME=/opt/android-sdk ./gradlew assembleDebug --no-daemon`
+   -> `android/app/build/outputs/apk/debug/app-debug.apk` (first run ~1.5 min incl. the Gradle 9.8.2 download; ~4.5 MB).
+   Verify: `/opt/android-sdk/build-tools/37.0.0/aapt2 dump badging <apk> | grep -E '^(package|minSdk|targetSdk)'` and
+   `unzip -p <apk> assets/capacitor.config.json` (server.url must read `https://ather.games/magi`). s3 result: package
+   `games.ather.magi`, versionCode 1 / versionName 1.0, minSdk 26, targetSdk 37, compileSdk 37, label `Magi`, debug-signed
+   (CN=Android Debug); a copy is kept at `/home/ajin/m393s3/magi-debug-v1.apk`.
 4. Store upload (needs the Play account first): create an UPLOAD key (`keytool -genkeypair ... -keystore magi-upload.jks`),
    keep it OFF git (this folder's `.gitignore` drops `*.jks` / `*.keystore`) and in Alex's password store, enrol in Play
    App Signing, then `./gradlew bundleRelease` -> `android/app/build/outputs/bundle/release/app-release.aab`.
