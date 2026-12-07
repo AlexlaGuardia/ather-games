@@ -39,15 +39,61 @@ const MAZE_ROWS = [
   '#o.....P.....o#',
   '###############',
 ]
+// M467 s3: LEVELS. Clearing a warren loads the next one, hand-laid under the same rules (and proven by the
+// same graph test, dewdrop.test.ts section 14): no dead ends, every corridor on a loop, turn points >= 3
+// tiles apart, 1-tile corridors, the heart + spawn + tunnels + four corner wildblooms in the same places.
+// Level 2 = the lattice (two full cross corridors: more ways out, more ways for a flank).
+const MAZE_ROWS_2 = [
+  '###############',
+  '#o...........o#',
+  '#.##.##.##.##.#',
+  '#.##.##.##.##.#',
+  '#.............#',
+  '#.##.#####.##.#',
+  '#.##.#####.##.#',
+  '#.##.#####.##.#',
+  'T......H......T',
+  '#.##.#####.##.#',
+  '#.##.#####.##.#',
+  '#.##.#####.##.#',
+  '#.............#',
+  '#.##.##.##.##.#',
+  '#.##.##.##.##.#',
+  '#o.....P.....o#',
+  '###############',
+]
+// Level 3 = the halls (long straight runs, one spine top and bottom: fewer places to turn off).
+const MAZE_ROWS_3 = [
+  '###############',
+  '#o...........o#',
+  '#.#####.#####.#',
+  '#.#####.#####.#',
+  '#.#####.#####.#',
+  '#.............#',
+  '#.##.#####.##.#',
+  '#.##.#####.##.#',
+  'T......H......T',
+  '#.##.#####.##.#',
+  '#.##.#####.##.#',
+  '#.............#',
+  '#.#####.#####.#',
+  '#.#####.#####.#',
+  '#.#####.#####.#',
+  '#o.....P.....o#',
+  '###############',
+]
 const MW = 15
 const MH = 17
-function buildMaze(): string[] {
-  if (MAZE_ROWS.length !== MH || MAZE_ROWS.some((r) => r.length !== MW)) throw new Error('dewdrop maze is not 15x17')
-  return MAZE_ROWS.slice()
+function buildMaze(rows: string[]): string[] {
+  if (rows.length !== MH || rows.some((r) => r.length !== MW)) throw new Error('dewdrop maze is not 15x17')
+  return rows.slice()
 }
-export const MAZE = buildMaze()
+// every warren in level order; past the last one they loop (level 4 = warren 1 again, at level-4 pressure)
+export const MAZES: readonly string[][] = [buildMaze(MAZE_ROWS), buildMaze(MAZE_ROWS_2), buildMaze(MAZE_ROWS_3)]
+export const MAZE = MAZES[0] // level 1 (pinned unchanged by the test + the prod check)
 export const COLS = MAZE[0].length
 export const ROWS = MAZE.length
+export const mazeFor = (level: number): string[] => MAZES[(Math.max(1, Math.floor(level)) - 1) % MAZES.length]
 
 export type Dir = 'up' | 'down' | 'left' | 'right'
 export const DELTA: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
@@ -75,6 +121,23 @@ export const ALIGN = 1e-3
 // M467 s2 cornering assist: a held turn pressed up to this many tiles PAST a junction still takes it
 // (the Dewbear snaps back to the junction and turns) instead of missing it by a hair.
 export const CORNER_TOL = 0.35
+export const LEVEL_HOLD = 1.8 // seconds a fresh warren holds still with its level number up (a beat to read the new maze)
+
+// M467 s3: the pressure per level. Level 1 is EXACTLY the s2 tuning (the test pins it); each level after
+// speeds the Moglins up (always under the Dewbear), shortens the wildbloom's window and the calm scatter
+// waves, and lengthens the hunts. Every curve caps by level 5; from there the warrens loop at full pressure.
+export interface LevelTune { ghost: number; frightSpeed: number; fright: number; scatter: number; chase: number }
+export const MAX_GHOST_SPEED = 3.9 // never as fast as the Dewbear (PLAYER_SPEED 4.0): a clean run can always outpace
+export function levelTune(level: number): LevelTune {
+  const n = Math.max(1, Math.floor(level)) - 1
+  return {
+    ghost: Math.min(MAX_GHOST_SPEED, GHOST_SPEED + 0.15 * n),
+    frightSpeed: Math.min(2.8, FRIGHT_SPEED + 0.1 * n),
+    fright: Math.max(3, FRIGHT_TIME - 1 * n),
+    scatter: Math.max(3, SCATTER_TIME - 0.75 * n),
+    chase: Math.min(26, CHASE_TIME + 2 * n),
+  }
+}
 
 export interface Ghost {
   x: number // tile-unit position (fractional)
@@ -105,6 +168,8 @@ export interface World {
   state: GameState
   spawn: [number, number] // player spawn
   rng: Rng
+  level: number // M467 s3: 1-based; clearing the warren loads the next (score + lives carry)
+  tune: LevelTune // this level's pressure (levelTune(level))
 }
 
 export interface TickEvents {
@@ -139,9 +204,9 @@ function findChar(grid: string[], ch: string): [number, number] {
   return [1, 1]
 }
 
-export function makeWorld(seed: number): World {
+export function makeWorld(seed: number, level = 1): World {
   const rng = mulberry32(seed >>> 0)
-  const grid = MAZE.slice()
+  const grid = mazeFor(level).slice()
   const spawn = findChar(grid, 'P')
   const home = findChar(grid, 'H')
   // clear the markers to walkable floor (P/H aren't motes)
@@ -170,7 +235,20 @@ export function makeWorld(seed: number): World {
     grid, px: spawn[0], py: spawn[1], dir: null, held: null, ghosts,
     motesLeft: motes, frightT: 0, combo: 0, waveT: 0, scatterWave: true,
     lives: START_LIVES, holdT: 0, caughtAt: null, score: 0, state: 'ready', spawn: [spawn[0], spawn[1]], rng,
+    level: Math.max(1, Math.floor(level)), tune: levelTune(level),
   }
+  return w
+}
+
+// M467 s3: the warren is cleared → the next level. A fresh maze + Moglins at the heart, score, lives and
+// the run's rng carry; the new warren holds still for LEVEL_HOLD (no life-lost beat: caughtAt is cleared).
+export function nextLevel(w: World): World {
+  const n = makeWorld(0, w.level + 1)
+  w.grid = n.grid; w.ghosts = n.ghosts; w.motesLeft = n.motesLeft
+  w.spawn = n.spawn; w.px = n.px; w.py = n.py; w.dir = null; w.held = null
+  w.frightT = 0; w.combo = 0; w.waveT = 0; w.scatterWave = true
+  w.level = n.level; w.tune = n.tune
+  w.caughtAt = null; w.holdT = LEVEL_HOLD; w.state = 'playing'
   return w
 }
 
@@ -291,10 +369,10 @@ function decidePlayer(w: World) {
   w.dir = null
 }
 
-function speedOf(g: Ghost): number {
+function speedOf(w: World, g: Ghost): number {
   if (g.mode === 'eaten') return EYES_SPEED
-  if (g.mode === 'frightened') return FRIGHT_SPEED
-  return GHOST_SPEED
+  if (g.mode === 'frightened') return w.tune.frightSpeed
+  return w.tune.ghost
 }
 
 function resetPositions(w: World) {
@@ -335,7 +413,7 @@ function eatTileAt(w: World, x: number, y: number, ev: TickEvents) {
     setCell(w, x, y, ' '); w.motesLeft--; w.score += 10; ev.mote = true
   } else if (c === 'o') {
     setCell(w, x, y, ' '); w.motesLeft--; w.score += 50; ev.bloom = true
-    w.frightT = FRIGHT_TIME; w.combo = 0
+    w.frightT = w.tune.fright; w.combo = 0
     for (const g of w.ghosts) if (g.mode === 'scatter' || g.mode === 'chase') {
       g.mode = 'frightened'
       if (g.dir) g.dir = REVERSE[g.dir] // the Moglins recoil (collars snap) — turn and flee
@@ -382,7 +460,7 @@ export function tick(w: World, dt: number): TickEvents {
   // ── wave timer (scatter ↔ chase); pauses during fright ────────────────────────
   if (w.frightT <= 0) {
     w.waveT += dt
-    const limit = w.scatterWave ? SCATTER_TIME : CHASE_TIME
+    const limit = w.scatterWave ? w.tune.scatter : w.tune.chase
     if (w.waveT >= limit) {
       w.waveT = 0
       w.scatterWave = !w.scatterWave
@@ -407,7 +485,7 @@ export function tick(w: World, dt: number): TickEvents {
   // ── shades ────────────────────────────────────────────────────────────────────
   for (const g of w.ghosts) {
     if (centered(g)) decideGhost(w, g)
-    advance(w, g, speedOf(g), dt, () => decideGhost(w, g))
+    advance(w, g, speedOf(w, g), dt, () => decideGhost(w, g))
   }
   collide(w, ev)
 

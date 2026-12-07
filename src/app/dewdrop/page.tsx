@@ -17,6 +17,8 @@ import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import {
   makeWorld,
+  nextLevel,
+  MAZES,
   steer,
   tick,
   loadBest,
@@ -25,6 +27,7 @@ import {
   ROWS,
   START_LIVES,
   RESPAWN_HOLD,
+  LEVEL_HOLD,
   CORNER_TOL,
   MOGLIN_COLOR,
   DEWBEAR_COLOR,
@@ -90,6 +93,8 @@ export default function DewdropPage() {
   // M478: the respawn hold is the life-lost beat (canvas flash/fade at the caught spot + a lives pip dropping)
   const [holding, setHolding] = useState(false)
   const holdingRef = useRef(false)
+  // M467 s3: levels. Clearing a warren loads the next (score + lives carry); the HUD shows the level
+  const [level, setLevel] = useState(1)
 
   useNoScroll()
 
@@ -102,7 +107,7 @@ export default function DewdropPage() {
     deck.current = null
     tapDir.current = null
     heldDirs.current.length = 0
-    setScore(0); setLives(START_LIVES); setNewBest(false); setShared(false); setPaused(false)
+    setScore(0); setLives(START_LIVES); setLevel(1); setNewBest(false); setShared(false); setPaused(false)
     holdingRef.current = false; setHolding(false)
     setPhase('ready')
   }, [])
@@ -176,8 +181,11 @@ export default function DewdropPage() {
   // probe for the prod check (m467-dewdrop-check): where the Dewbear is + the cornering tolerance
   useEffect(() => {
     ;(window as unknown as { __dewdrop?: unknown }).__dewdrop = {
-      pos: () => { const w = worldRef.current; return w ? { x: w.px, y: w.py, dir: w.dir, held: w.held, state: w.state, hold: w.holdT } : null },
+      pos: () => { const w = worldRef.current; return w ? { x: w.px, y: w.py, dir: w.dir, held: w.held, state: w.state, hold: w.holdT, level: w.level } : null },
       tol: CORNER_TOL,
+      // M467 s3 (m467-s3-levels-check): the whole board for the scripted bot + the warrens for the level-1 pin
+      state: () => { const w = worldRef.current; return w ? { grid: w.grid.slice(), px: w.px, py: w.py, dir: w.dir, frightT: w.frightT, level: w.level, motesLeft: w.motesLeft, lives: w.lives, score: w.score, holdT: w.holdT, state: w.state, tune: w.tune, ghosts: w.ghosts.map((g) => ({ x: g.x, y: g.y, mode: g.mode })) } : null },
+      mazes: MAZES.map((m) => m.join('/')),
     }
   }, [])
 
@@ -202,7 +210,8 @@ export default function DewdropPage() {
         else if (ev.mote) sfx.play('drop')
         if (ev.eatGhost) sfx.play('pop')
         if (ev.death) { sfx.play('caught'); setLives(w.lives) }
-        if (ev.won || (w.state as string) === 'dead') {
+        if (ev.won) { sfx.play('bloom'); nextLevel(w); setLevel(w.level); setScore(w.score) } // M467 s3: the next warren
+        if ((w.state as string) === 'dead') {
           const b = saveBest(w.score); setBest(b); setNewBest(w.score > 0 && w.score >= b)
           if (modeRef.current === 'daily') setDailyBest(saveDailyBest('dewdrop', w.score))
           setScore(w.score)
@@ -212,7 +221,7 @@ export default function DewdropPage() {
         syncT.current += dt
         if (syncT.current >= 0.1) { syncT.current = 0; setScore(w.score) }
       }
-      const h = w.state === 'playing' && w.holdT > 0
+      const h = w.state === 'playing' && w.holdT > 0 && !!w.caughtAt // a lost life's hold (a level's hold has no caught spot)
       if (h !== holdingRef.current) { holdingRef.current = h; setHolding(h) }
       const rm = reducedMotion()
       const hold = h ? (rm ? 'static' : 'motion') : '0'
@@ -301,6 +310,7 @@ export default function DewdropPage() {
       <div className="w-full mb-2 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH, DPAD_RESERVE) }}>
         <span className="gx-label text-[10px]" style={{ color: ACCENT }}>dew</span>
         <span data-score className="gx-label text-[10px] text-[#e8feff] tabular-nums">{score}</span>
+        <span data-level className="gx-label text-[10px] tabular-nums ml-3" style={{ color: ACCENT }}>level <span className="text-[#e8feff]">{level}</span></span>
         <span data-lives className="gx-label text-[10px] tracking-wider ml-auto flex items-center gap-1">
           {Array.from({ length: Math.max(0, lives) }).map((_, i) => (
             <span key={i} className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: DEWBEAR_COLOR, boxShadow: `0 0 6px ${DEWBEAR_COLOR}` }} />
@@ -466,6 +476,7 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, joy: Joy, rm: b
   // ── the life-lost beat (M478): during the respawn hold the caught spot marks where it happened ──
   const k = w.holdT > 0 ? 1 - w.holdT / RESPAWN_HOLD : 1 // 0 → 1 across the hold
   if (w.holdT > 0 && w.caughtAt) drawCaught(ctx, w.caughtAt, k, rm)
+  if (w.holdT > 0 && !w.caughtAt) drawLevelUp(ctx, w.level, w.holdT / LEVEL_HOLD) // M467 s3: a fresh warren's beat
 
   // ── the Dewbear (round, chomping toward its heading); blinks back in through the hold ──
   if (w.holdT > 0 && !rm) ctx.globalAlpha = Math.floor(k * 12) % 2 ? 0.25 : 1
@@ -476,7 +487,7 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, joy: Joy, rm: b
   if (w.frightT > 0) {
     ctx.fillStyle = BLOOM
     ctx.globalAlpha = 0.7
-    ctx.fillRect(4, VH - 6, (VW - 8) * Math.min(1, w.frightT / 6.5), 3)
+    ctx.fillRect(4, VH - 6, (VW - 8) * Math.min(1, w.frightT / w.tune.fright), 3)
     ctx.globalAlpha = 1
   }
   if (joy.active) {
@@ -518,6 +529,19 @@ function drawCaught(ctx: CanvasRenderingContext2D, at: [number, number], k: numb
   ctx.strokeStyle = CAUGHT
   ctx.lineWidth = 2.5
   ring(ctx, x, y, r * (1 + 1.8 * k))
+  ctx.restore()
+}
+
+// M467 s3: the level number over the new warren while it holds still (fades out over the hold)
+function drawLevelUp(ctx: CanvasRenderingContext2D, level: number, left: number) {
+  ctx.save()
+  ctx.globalAlpha = Math.min(1, left * 2)
+  ctx.fillStyle = 'rgba(5,6,15,0.72)'
+  ctx.fillRect(0, VH / 2 - 26, VW, 52)
+  ctx.font = 'bold 22px ui-monospace, monospace'
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  ctx.fillStyle = ACCENT; ctx.shadowBlur = 14; ctx.shadowColor = ACCENT
+  ctx.fillText(`LEVEL ${level}`, VW / 2, VH / 2)
   ctx.restore()
 }
 

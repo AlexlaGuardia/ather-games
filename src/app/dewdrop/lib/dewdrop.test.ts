@@ -14,6 +14,17 @@ import {
   START_LIVES,
   RESPAWN_HOLD,
   CORNER_TOL,
+  MAZES,
+  mazeFor,
+  levelTune,
+  nextLevel,
+  LEVEL_HOLD,
+  PLAYER_SPEED,
+  GHOST_SPEED,
+  FRIGHT_SPEED,
+  FRIGHT_TIME,
+  SCATTER_TIME,
+  CHASE_TIME,
   type World,
 } from './dewdrop'
 
@@ -25,6 +36,7 @@ function ok(name: string, cond: boolean) {
 }
 const ti = (v: number) => Math.round(v)
 const dailyLikeSeed = 20261206
+const L1_HASH = 'eaacf9f8' // M467 s3: the level-1 warren, pinned (the prod check pins the same value)
 function run(w: World, frames: number, dt = 1 / 60) { for (let i = 0; i < frames; i++) tick(w, dt) }
 
 // 0. maze sanity: rectangular, and every mote is reachable from the player spawn
@@ -175,7 +187,10 @@ function run(w: World, frames: number, dt = 1 / 60) { for (let i = 0; i < frames
 }
 
 // 11. M467 s2: OUR maze has no dead ends, every corridor loops, turn points are >= 3 tiles apart, no 2x2 rooms
-{
+// (M467 s3: the same proof runs on every level's warren, section 14)
+function graphChecks(MAZE: readonly string[], tag: string) {
+  const ok2 = (name: string, c: boolean) => ok(`${tag}: ${name}`, c)
+  ok2('15x17', MAZE.length === ROWS && MAZE.every((r) => r.length === COLS))
   const wrapX = (x: number) => (x < 0 ? COLS - 1 : x > COLS - 1 ? 0 : x)
   const walk = (x: number, y: number) => y >= 0 && y < ROWS && MAZE[y][wrapX(x)] !== '#'
   const nbrs = (x: number, y: number): [number, number][] =>
@@ -183,7 +198,7 @@ function run(w: World, frames: number, dt = 1 / 60) { for (let i = 0; i < frames
   const cells: [number, number][] = []
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (walk(x, y)) cells.push([x, y])
   const deadEnds = cells.filter(([x, y]) => nbrs(x, y).length < 2)
-  ok(`zero dead ends (every walkable tile has >= 2 ways on; found ${deadEnds.length})`, deadEnds.length === 0)
+  ok2(`zero dead ends (every walkable tile has >= 2 ways on; found ${deadEnds.length})`, deadEnds.length === 0)
   // every corridor loops: removing any one edge leaves the warren connected (no bridges)
   const key = (x: number, y: number) => `${x},${y}`
   const edges: [string, string][] = []
@@ -199,7 +214,7 @@ function run(w: World, frames: number, dt = 1 / 60) { for (let i = 0; i < frames
     return seen.size === cells.length
   }
   const bridges = edges.filter((e) => !connectedWithout(e))
-  ok(`every corridor sits on a loop (no bridge edges; found ${bridges.length})`, bridges.length === 0)
+  ok2(`every corridor sits on a loop (no bridge edges; found ${bridges.length})`, bridges.length === 0)
   // turn points = corners (2 ways, not straight) + junctions (3+ ways); walking any corridor, the next one is >= 3 tiles on
   const isTurn = (x: number, y: number) => {
     const n = nbrs(x, y)
@@ -219,12 +234,18 @@ function run(w: World, frames: number, dt = 1 / 60) { for (let i = 0; i < frames
       minGap = Math.min(minGap, steps)
     }
   }
-  ok(`turn points are >= 3 tiles apart: no 1-tile doglegs (min ${minGap})`, minGap >= 3)
+  ok2(`turn points are >= 3 tiles apart: no 1-tile doglegs (min ${minGap})`, minGap >= 3)
   let rooms = 0
   for (let y = 0; y < ROWS - 1; y++) for (let x = 0; x < COLS - 1; x++) if (walk(x, y) && walk(x + 1, y) && walk(x, y + 1) && walk(x + 1, y + 1)) rooms++
-  ok(`corridors are 1 tile wide (no open 2x2; found ${rooms})`, rooms === 0)
-  ok('four wildblooms, one spawn, one warren-heart, a tunnel pair', MAZE.join('').split('o').length - 1 === 4 && MAZE.join('').split('P').length - 1 === 1 && MAZE.join('').split('H').length - 1 === 1 && MAZE.join('').split('T').length - 1 === 2)
+  ok2(`corridors are 1 tile wide (no open 2x2; found ${rooms})`, rooms === 0)
+  const seen = new Set<string>(); const sp = MAZE.join('').indexOf('P'); const st0: [number, number][] = [[sp % COLS, Math.floor(sp / COLS)]]
+  while (st0.length) { const [x, y] = st0.pop()!; const k = key(x, y); if (seen.has(k)) continue; seen.add(k); st0.push(...nbrs(x, y)) }
+  ok2(`every walkable tile (every dewdrop) is reachable from the spawn (${seen.size}/${cells.length})`, seen.size === cells.length)
+  const hm = MAZE.join('').indexOf('H'), hx = hm % COLS, hy = Math.floor(hm / COLS)
+  ok2('the heart row holds all four Moglins (heart -2..+1 walkable)', [-2, -1, 0, 1].every((o) => walk(hx + o, hy)))
+  ok2('four wildblooms, one spawn, one warren-heart, a tunnel pair', MAZE.join('').split('o').length - 1 === 4 && MAZE.join('').split('P').length - 1 === 1 && MAZE.join('').split('H').length - 1 === 1 && MAZE.join('').split('T').length - 1 === 2)
 }
+graphChecks(MAZE, 'level 1')
 
 // 12. M467 s2: full control. Held = moves; released = finishes the tile and stands; a tap = one tile
 {
@@ -263,6 +284,48 @@ function run(w: World, frames: number, dt = 1 / 60) { for (let i = 0; i < frames
   const e = makeWorld(1); e.ghosts = []; e.state = 'playing'
   e.px = 3.6; e.py = 1; e.dir = 'right'; setDir(e, 'down'); run(e, 12)
   ok('a turn held before the junction is taken at it', e.px === 4 && e.py > 1)
+}
+
+// 14. M467 s3: LEVELS. Level 1 is pinned unchanged; every warren passes the graph proof; clearing a warren
+// loads the next with score + lives carried; the pressure rises each level and caps, always under the Dewbear.
+{
+  const fnv = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 } return h.toString(16) }
+  ok(`level 1 warren is unchanged (hash ${fnv(MAZE.join('/'))})`, fnv(MAZE.join('/')) === L1_HASH && MAZES[0] === MAZE)
+  const t1 = levelTune(1)
+  ok('level 1 pressure is exactly the s2 tuning', t1.ghost === GHOST_SPEED && t1.frightSpeed === FRIGHT_SPEED && t1.fright === FRIGHT_TIME && t1.scatter === SCATTER_TIME && t1.chase === CHASE_TIME)
+  ok(`three hand-laid warrens, all different (${MAZES.length})`, MAZES.length === 3 && new Set(MAZES.map((m) => m.join('/'))).size === 3)
+  MAZES.forEach((m, i) => { if (i) graphChecks(m, `level ${i + 1}`) })
+  ok('past the last warren they loop (level 4 = warren 1, level 5 = warren 2)', mazeFor(4) === MAZES[0] && mazeFor(5) === MAZES[1] && mazeFor(1) === MAZES[0])
+  let rising = true, under = true
+  for (let l = 2; l <= 12; l++) {
+    const a = levelTune(l - 1), b = levelTune(l)
+    if (b.ghost < a.ghost || b.fright > a.fright || b.scatter > a.scatter || b.chase < a.chase || b.frightSpeed < a.frightSpeed) rising = false
+    if (b.ghost >= PLAYER_SPEED || b.fright < 3 || b.scatter < 3) under = false
+  }
+  ok('pressure never eases level to level', rising)
+  ok('Moglins always under the Dewbear; fright + scatter floor at 3 s', under)
+  const t2 = levelTune(2), t5 = levelTune(5)
+  ok(`level 2 is harder (Moglins ${t2.ghost}, wildbloom ${t2.fright} s, scatter ${t2.scatter} s)`, t2.ghost > t1.ghost && t2.fright < t1.fright && t2.scatter < t1.scatter)
+  ok('level 5 reaches the caps (the loop runs at full pressure)', t5.ghost === levelTune(9).ghost && t5.fright === levelTune(9).fright && t5.scatter === levelTune(9).scatter)
+  // clearing a warren: the next level, score + lives carried
+  const w = makeWorld(dailyLikeSeed); w.ghosts = []; w.state = 'playing'
+  w.motesLeft = 1; setDir(w, 'left'); run(w, 40)
+  ok('clearing the warren reports it (state won)', (w.state as string) === 'won')
+  w.score = 1234; w.lives = 2; w.caughtAt = [3, 3]
+  nextLevel(w)
+  ok('nextLevel: level 2 with warren 2', w.level === 2 && w.grid.join('/') === MAZES[1].join('/').replace('P', ' ').replace('H', ' '))
+  ok('nextLevel: score and lives carry', w.score === 1234 && w.lives === 2)
+  ok('nextLevel: playing, held still for LEVEL_HOLD, no life-lost beat', w.state === 'playing' && w.holdT === LEVEL_HOLD && w.caughtAt === null)
+  ok('nextLevel: four Moglins back at the heart, the Dewbear at the spawn', w.ghosts.length === 4 && w.px === w.spawn[0] && w.py === w.spawn[1] && w.motesLeft > 50 && w.tune.ghost === levelTune(2).ghost)
+  const sp0 = w.px; setDir(w, 'left'); run(w, Math.floor(LEVEL_HOLD * 60) - 2)
+  ok('nothing moves through the level hold', w.px === sp0)
+  run(w, 30)
+  ok('then the new warren plays', w.px < sp0)
+  // the level's pressure is live: a level-3 Moglin covers more ground than a level-1 one in the same time
+  const far = (lvl: number) => { const z = makeWorld(5, lvl); z.state = 'playing'; z.scatterWave = false; z.ghosts.forEach((g) => (g.mode = 'chase')); const g = z.ghosts[0]; const x0 = g.x, y0 = g.y; let d = 0, lx = x0, ly = y0; for (let i = 0; i < 60; i++) { tick(z, 1 / 60); d += Math.abs(g.x - lx) + Math.abs(g.y - ly); lx = g.x; ly = g.y } return d }
+  ok(`a level-3 Moglin moves faster than a level-1 one (${far(3).toFixed(2)} > ${far(1).toFixed(2)} tiles/s)`, far(3) > far(1) + 0.2)
+  const wb = makeWorld(5, 3); wb.state = 'playing'; wb.px = 1; wb.py = 2; setDir(wb, 'up'); run(wb, 30)
+  ok(`a level-3 wildbloom is shorter (${wb.frightT.toFixed(2)} s left)`, wb.frightT > 0 && wb.frightT <= levelTune(3).fright && levelTune(3).fright < FRIGHT_TIME)
 }
 
 // 9. best-score helpers survive a no-storage env (headless / SSR)
