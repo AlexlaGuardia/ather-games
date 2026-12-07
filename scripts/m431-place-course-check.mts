@@ -99,7 +99,12 @@ try {
   const spots = (c?.gates ?? []).filter((g: any) => g.kind === 'spot')
   ok(spots.length === 1 && Math.abs(spots[0].x - spot.x) < 0.01 && Math.abs(spots[0].z - spot.z) < 0.01, `the course has ONE spot, at the placed one (${JSON.stringify(spots.map((g: any) => [g.x, g.z]))} vs ${spot.x}, ${spot.z})`)
   ok((c?.plates ?? []).length === 1 && Math.abs(c.plates[0].x - target.x) < 0.01 && Math.abs(c.plates[0].z - target.z) < 0.01 && c.plates[0].spot === 1, `the course has ONE plate, at the placed target, shot from spot 1 (${JSON.stringify(c?.plates?.map((q: any) => [q.x, q.z, q.spot]))})`)
-  ok(!!c && Math.hypot(c.gates[0].x - base.gates[0].x, c.gates[0].z - base.gates[0].z) < 3 && c.gates.at(-1).kind === 'finish', `the start gate stays today's (${c?.gates?.[0]?.x?.toFixed?.(1)}, ${c?.gates?.[0]?.z?.toFixed?.(1)}); finish = start`)
+  // no start piece placed: the start stays today's. The page lays its cut on the PUBLISHED layer, which sits ~6 m off this script's pure
+  // cut on the raw continent (1st run 12-07: page (213.0, -14.4) vs pure (207.7, -17.1)), so 'today's' = within 8 m of the pure start
+  // and not at either placed piece; gates = start, the one spot, finish = start
+  const g0 = c?.gates?.[0], gl = c?.gates?.at?.(-1)
+  ok(!!g0 && c.gates.length === 3 && g0.kind === 'start' && Math.hypot(g0.x - base.gates[0].x, g0.z - base.gates[0].z) < 8 && Math.hypot(g0.x - spot.x, g0.z - spot.z) > 5 && gl.kind === 'finish' && gl.x === g0.x && gl.z === g0.z,
+    `the start gate stays today's (${g0?.x?.toFixed?.(1)}, ${g0?.z?.toFixed?.(1)}; pure cut ${base.gates[0].x.toFixed(1)}, ${base.gates[0].z.toFixed(1)}); finish = start`)
   const live = await p.evaluate(() => (window as W).__course?.plates?.() ?? null) as any[] | null
   ok(!!live && live.length === 1, `the live plates: ${JSON.stringify(live)}`)
   await p.evaluate((x: number, z: number) => (window as W).__drive?.footTp?.(x, z + 6, 0, -0.15), target.x, target.z).catch(() => {}); await sleep(3000)
