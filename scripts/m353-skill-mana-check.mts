@@ -104,14 +104,25 @@ const goTree = async (t: Pick) => {
   return false
 }
 const goCrystal = async (P: Pick) => { for (let k = 0; k < 2; k++) if (await goCrystal1(P)) return true; return false }
+// M446 s5c: the offline v2 parse only gets the keeper INTO a tile; the seep it aims at is one the GAME holds there (window.__wildsNodes),
+// as m159 does since 2c26c8b0: the game's parse applies roads / keep-out / node zones the offline one does not, so on prod no offline
+// seep_l stood under the crosshair (edesk m353-skill-mana-check-world-1207-020156: 4 offline picks, 0 aimed). The first seep found
+// is pinned (P.id / P.wx / P.wz rewritten to the game's), so the level-100 pass works the same node.
 const goCrystal1 = async (P: Pick) => {
   if (!await travel(P)) return false
-  const wx = P.sx + P.tx * 1000, wz = P.sz + P.ty * 1000, dx = P.wx - wx, dz = P.wz - wz
-  const yaw = Math.atan2(-dx, -dz), pitch = -Math.atan2(P.sy + 1.6 - (P.cy + 0.55 * P.s), Math.hypot(dx, dz))
-  for (let i = 0; i < 12; i++) {
-    await p.evaluate(a => { const X = (window as any).__ather; X.tp(a.wx, a.wz, a.yaw); X.look(a.yaw, a.pitch) }, { wx, wz, yaw, pitch }); await sleep(2500)
-    await p.evaluate(a => (window as any).__ather.look(a.yaw, a.pitch), { yaw, pitch }); for (let j = 0; j < 3; j++) await frame()
-    if ((await A<{ id: string } | null>('crystal()'))?.id === P.id) return true
+  type Near = { crystals: { id: string; x: number; z: number; kind: string }[] } | null
+  let near: Near = null
+  for (let i = 0; i < 30; i++) { near = await p.evaluate((x, z) => (window as any).__wildsNodes?.(x, z, 400) ?? null, P.wx, P.wz) as Near; if (near?.crystals.length) break; await frame(); await sleep(1000) }
+  const pinned = (near?.crystals ?? []).find(o => o.id === P.id)
+  const got = pinned ? [pinned] : (near?.crystals ?? []).filter(o => o.kind === 'seep_l').sort((a, b) => Math.hypot(a.x - P.wx, a.z - P.wz) - Math.hypot(b.x - P.wx, b.z - P.wz)).slice(0, 4)
+  console.log(`   ${P.tile}: the game holds ${got.length} Large Mana Seep(s) near ${P.id}${got.length ? ` (${got.map(o => o.id).join(', ')})` : ''}`)
+  for (const o of got) for (const [dx, dz] of [[4, 0], [-4, 0], [0, 4], [0, -4], [5, 5], [-5, -5]]) {
+    await p.evaluate((x, z) => (window as any).__ather.tp(x, z), o.x + dx, o.z + dz); await sleep(1500); await frame()
+    for (let i = 0; i < 4; i++) {
+      await aimAt(p, o.x, o.z, 0.5); await frame()
+      if ((await A<{ id: string } | null>('crystal()'))?.id === o.id) { P.id = o.id; P.wx = o.x; P.wz = o.z; return true }
+      await sleep(500)
+    }
   }
   return false
 }
