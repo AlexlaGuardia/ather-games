@@ -339,6 +339,7 @@ import { genericPanelSound } from '../shared/ui-sounds'   // M339
 import { setMusicScene, stopMusic, registerPlaylist, placeHasMusic } from '../shared/music'   // M298 s2: streamed area music
 /** the Wilds' water surface (the rinning float rides it) */
 const WILDS_WATER_Y = 0.02
+import { nodePrompt } from './node-prompt'   // M446
 import { prunePlan, pruneCommit, pruneCheck, regrowIn as treeRegrow, startShake, openSkills, openLevel, addOpenXp, setOpenXpMult, TREE_NAME, ZONE_NAME, type Zone as WildsZone } from './forestry'
 import { ForestryFX, type Aim, type ForestryFx } from './forestry-fx'
 import { ProspectingFX, crystalCentre, type CrystalAim, type ProspectFx } from './prospecting-fx'
@@ -1934,10 +1935,9 @@ function AtherSliceGame() {
     // M352 (Alex 12-01): the node does not say its cost; its name line is red / yellow / white by the keeper's mana (node-eff.ts)
     const w = workOf('crystal', c.id), eff = nodeEffOf(crystalDial(c), rung('crystal'), w, manaRef.current.cur)
     const line = (text: string) => { nodeLineRef.current = { text, eff }; return text }
-    if (stanceRef.current.kind !== 'stowed') return line(`${CRYSTAL_NAME[c.kind]} · hold R to stow, then click to prospect`)
-    const v = mineCheck(c.kind, c.id), ch = chanRef.current
-    if (ch?.w.id === c.id) return line(`Working the ${CRYSTAL_NAME[c.kind]} · E to let go`)
-    return v.ok ? line(w ? `Click or E · keep working the ${CRYSTAL_NAME[c.kind]}` : `Click or E · prospect the ${CRYSTAL_NAME[c.kind]}`) : v.why
+    // M446: the verb only with the spike (a newborn before Otto's spike sees just the name), node-prompt.ts
+    const p = nodePrompt({ name: CRYSTAL_NAME[c.kind], verb: 'prospect', hasTool: !!toolsRef.current.prospecting, stowed: stanceRef.current.kind === 'stowed', working: chanRef.current?.w.id === c.id, started: !!w, check: mineCheck(c.kind, c.id) })
+    return p.named ? line(p.text) : p.text
   }
   // ── rinning (rinning.ts + rinning-fx.tsx): bait in hand → the rinstick is out; click the water to cast (one bait),
   //    click the take to answer, hold to reel while the rinn rests, let go while it pulls
@@ -2014,10 +2014,9 @@ function AtherSliceGame() {
     if (!t || !atNode(t.id)) return null
     const w = workOf('tree', t.id), eff = nodeEffOf(treeDial(t), rung('tree'), w, manaRef.current.cur)   // M352
     const line = (text: string) => { nodeLineRef.current = { text, eff }; return text }
-    if (stanceRef.current.kind !== 'stowed') return line(`${TREE_NAME[t.kind]} · hold R to stow, then click to prune`)
-    const c = pruneCheck(t.kind, t.id), ch = chanRef.current
-    if (ch?.w.id === t.id) return line(`Working the ${TREE_NAME[t.kind]} · E to let go`)
-    return c.ok ? line(w ? `Click or E · keep working the ${TREE_NAME[t.kind]}` : `Click or E · prune the ${TREE_NAME[t.kind]}`) : c.why
+    // M446: the verb only with the pruner (node-prompt.ts)
+    const p = nodePrompt({ name: TREE_NAME[t.kind], verb: 'prune', hasTool: !!toolsRef.current.forestry, stowed: stanceRef.current.kind === 'stowed', working: chanRef.current?.w.id === t.id, started: !!w, check: pruneCheck(t.kind, t.id) })
+    return p.named ? line(p.text) : p.text
   }
   useEffect(() => {
     const down = (e: MouseEvent) => {
