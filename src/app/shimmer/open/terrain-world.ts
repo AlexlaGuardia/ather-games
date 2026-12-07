@@ -19,7 +19,9 @@ import {
 
 /** Half-open in every axis: a point is inside when x0 <= x < x1 (the voxel cell's own rule). */
 /** `ladder`: M169 s3b: a box the walker climbs (it still blocks like any box): `ladderAt` below. */
-export interface Box { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; ladder?: true }
+/** `noClimb`: M446 (Alex 12-07): a TREE TRUNK. It blocks like any box, but no climb verb takes it: no wall catch, no wall contact
+ *  (climb, wall jump), no lip (hang, mantle), no vault (tree-no-climb.test.ts). Walls, rocks, buildings keep every verb. */
+export interface Box { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; ladder?: true; noClimb?: true }
 
 export interface Shape {
   /** Height of the land at (x, z); -Infinity where there is none. */
@@ -54,9 +56,10 @@ function footprint(x: number, z: number): [number, number][] {
 }
 
 export function terrainWorld(shape: Shape): LocoWorld {
-  const solidAt = (x: number, y: number, z: number): boolean => {
+  /** `climb` = only what the climb verbs may take: the land and boxes without `noClimb` (M446: never a tree trunk) */
+  const solidAt = (x: number, y: number, z: number, climb = false): boolean => {
     if (y < shape.ground(x, z)) return true
-    for (const b of shape.solids(x, y, z, x, y, z)) if (inside(b, x, y, z)) return true
+    for (const b of shape.solids(x, y, z, x, y, z)) if ((!climb || !b.noClimb) && inside(b, x, y, z)) return true
     return false
   }
 
@@ -68,11 +71,12 @@ export function terrainWorld(shape: Shape): LocoWorld {
   }
 
   /** Highest surface at the point (land or a box top) in [lo, hi], or null. */
-  const surfaceAt = (x: number, z: number, lo: number, hi: number): number | null => {
+  const surfaceAt = (x: number, z: number, lo: number, hi: number, climb = false): number | null => {
     let best: number | null = null
     const g = shape.ground(x, z)
     if (g >= lo && g <= hi) best = g
     for (const b of shape.solids(x, lo - 1, z, x, hi, z)) {
+      if (climb && b.noClimb) continue
       if (b.x0 <= x && x < b.x1 && b.z0 <= z && z < b.z1 && b.y1 >= lo && b.y1 <= hi && (best === null || b.y1 > best)) best = b.y1
     }
     return best
@@ -115,12 +119,12 @@ export function terrainWorld(shape: Shape): LocoWorld {
     bodyFree,
     floorAt,
     waterAt,
-    pointSolid: solidAt,   // M440: Tidal Arms' line latches the first solid point on the aim (shared/grapple.ts)
+    pointSolid: (x, y, z) => solidAt(x, y, z),   // M440: Tidal Arms' line latches the first solid point on the aim (shared/grapple.ts)
 
     tallFace(px, pz, feetY, dx, dz) {
       for (const d of FACE_SAMPLES) {
         const x = px + dx * d, z = pz + dz * d
-        if (solidAt(x, feetY + FACE_LO, z) && solidAt(x, feetY + FACE_HI, z)) return true
+        if (solidAt(x, feetY + FACE_LO, z, true) && solidAt(x, feetY + FACE_HI, z, true)) return true
       }
       return false
     },
@@ -128,8 +132,8 @@ export function terrainWorld(shape: Shape): LocoWorld {
     vaultTarget(px, pz, feetY, dx, dz) {
       if (dx === 0 && dz === 0) return null
       const qx = px + dx * (BODY_R + VAULT_REACH), qz = pz + dz * (BODY_R + VAULT_REACH)
-      if (!solidAt(qx, feetY + EPS, qz)) return null                  // nothing to step onto
-      const top = surfaceAt(qx, qz, feetY + EPS, feetY + 1 + EPS)
+      if (!solidAt(qx, feetY + EPS, qz, true)) return null            // nothing to step onto (M446: a trunk is not)
+      const top = surfaceAt(qx, qz, feetY + EPS, feetY + 1 + EPS, true)
       if (top === null || !clearAbove(qx, top, qz)) return null       // taller than one step: climb country
       const to = { x: px + dx * 0.85, y: top, z: pz + dz * 0.85 }
       return bodyFree(to.x, to.z, to.y) ? to : null
@@ -138,7 +142,7 @@ export function terrainWorld(shape: Shape): LocoWorld {
     lipAt(px, pz, feetY, dx, dz) {
       for (const d of FACE_SAMPLES) {
         const x = px + dx * d, z = pz + dz * d
-        const top = surfaceAt(x, z, feetY + LIP_MIN, feetY + MANTLE_REACH)
+        const top = surfaceAt(x, z, feetY + LIP_MIN, feetY + MANTLE_REACH, true)   // M446: never a trunk's top
         if (top === null || !clearAbove(x, top, z)) continue
         // Hands go a little past the edge, onto the top — where the voxel walker put them at the
         // cell's centre. The mantle lands the body here, so it must be standable.

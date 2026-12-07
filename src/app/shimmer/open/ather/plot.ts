@@ -218,7 +218,7 @@ const FIXED: Box[] = [
   // M188 s2: the Chordstone's pedestal (on the Green's square, GROUND_Y like the gate's drawn plinth)
   { x0: CHORDSTONE.x - 0.55, x1: CHORDSTONE.x + 0.55, z0: CHORDSTONE.z - 0.55, z1: CHORDSTONE.z + 0.55, y0: GROUND_Y - 0.2, y1: GROUND_Y + 1.3 },
   // M208: the arch's trunks and the Green's lamp posts
-  ...GATE_TRUNKS.map(t => ({ x0: t.x - GATE_TRUNK_R, x1: t.x + GATE_TRUNK_R, z0: t.z - GATE_TRUNK_R, z1: t.z + GATE_TRUNK_R, y0: GROUND_Y - 0.4, y1: GROUND_Y + 5 })),
+  ...GATE_TRUNKS.map(t => ({ x0: t.x - GATE_TRUNK_R, x1: t.x + GATE_TRUNK_R, z0: t.z - GATE_TRUNK_R, z1: t.z + GATE_TRUNK_R, y0: GROUND_Y - 0.4, y1: GROUND_Y + 5, noClimb: true as const })),   // M446: living trunks are never climbed
   ...GREEN_LAMPS.map(l => ({ x0: l.x - 0.2, x1: l.x + 0.2, z0: l.z - 0.2, z1: l.z + 0.2, y0: GROUND_Y - 0.4, y1: GROUND_Y + 1.6 })),
 ]
 

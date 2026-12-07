@@ -92,7 +92,7 @@ function buildProps(): Prop[] {
   const out: Prop[] = []
   const grounded = (cx: number, cz: number, w: number, d: number, tall: number, kind: Prop['kind']) => {
     const g = Math.min(heightAt(cx - w / 2, cz - d / 2), heightAt(cx + w / 2, cz + d / 2), heightAt(cx, cz))
-    out.push({ box: box(cx, cz, w, d, g - 1, g + tall), kind })
+    out.push({ box: { ...box(cx, cz, w, d, g - 1, g + tall), ...(kind === 'trunk' ? { noClimb: true as const } : {}) }, kind })   // M446: a trunk is never climbed
   }
   // near spawn: a waist-high rock to vault, a head-high boulder to climb
   grounded(6, -3, 2, 2, 1.0, 'rock')

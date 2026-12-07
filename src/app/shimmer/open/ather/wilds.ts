@@ -303,7 +303,7 @@ function* parseSteps(meta: WildsMeta, dm: Int16Array, biomes: Uint8Array, zoneAt
   const grid: Box[][] = Array.from({ length: gw * gh }, () => [])
   for (const t of trees) {
     const R = TRUNK[t.kind] ?? TRUNK_R
-    const b: Box = { x0: t.x - R, x1: t.x + R, z0: t.z - R, z1: t.z + R, y0: t.y - 1, y1: t.y + 3.2 }
+    const b: Box = { x0: t.x - R, x1: t.x + R, z0: t.z - R, z1: t.z + R, y0: t.y - 1, y1: t.y + 3.2, noClimb: true }   // M446: a trunk is never climbed
     const gi = Math.min(gw - 1, Math.max(0, Math.floor((t.x + hx) / G))), gj = Math.min(gh - 1, Math.max(0, Math.floor((t.z + hz) / G)))
     grid[gj * gw + gi].push(b)
   }

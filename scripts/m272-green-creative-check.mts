@@ -130,6 +130,8 @@ try {
   // = climb), mantles onto its top (feet = the trunk box's top, 1.6 m) and walks off the far side over it. That is the trunk being solid,
   // not walked through, so 'the trunk blocks' is judged on the WALKING samples only (feet below the top, no climb / mantle / hang under
   // way), and a climb must actually stand on the top. Sampling is paced in GAME time (scripts/lib/game-time.mts), not wall time.
+  // ★ M446 (Alex RULED 12-07): NO climb on a tree trunk. Trunk boxes carry terrain-world `noClimb` now, so the climb is no longer allowed:
+  // the trunk blocks on EVERY sample (minAll), no climb verb fires near it, and the keeper is never on top of it.
   const pos = () => g.evaluate(() => { const s = (window as W).__ather.state(); return { x: s.px as number, z: s.pz as number, y: s.py as number,
     verb: !!(s.climbing || s.catchClimb || s.hanging || s.vaulting || s.mantleT > 0 || s.wallCatchT > 0) } })
   // measure to the tree the owner actually put down (the builder snaps to 0.5 m), else the fallback at TREE
@@ -141,7 +143,7 @@ try {
     const st = onGreen(side, 13), tgt = onGreen(side, 0), yaw = Math.atan2(-(tgt.x - st.x), -(tgt.z - st.z))
     const ux = (tgt.x - st.x) / 13, uz = (tgt.z - st.z) / 13
     await g.evaluate((x: number, z: number, y: number) => (window as W).__ather.tp(x, z, y), st.x, st.z, yaw); await sleep(2500)
-    let minD = Infinity, minAll = Infinity, maxOff = 0, topY = -Infinity, last = await pos()
+    let minD = Infinity, minAll = Infinity, maxOff = 0, topY = -Infinity, verbNear = false, last = await pos()
     const sw = gameStopwatch(clk); await sw.start()
     await g.keyboard.down('KeyW')
     for (;;) {
@@ -149,20 +151,21 @@ try {
       const d = Math.hypot(p.x - TR.x, p.z - TR.z); minAll = Math.min(minAll, d)
       if (p.y < top - 1e-3 && !p.verb) minD = Math.min(minD, d)
       if (d < 0.4) topY = Math.max(topY, p.y)
+      if (d < 1.5 && p.verb) verbNear = true
       const rx = p.x - st.x, rz = p.z - st.z; maxOff = Math.max(maxOff, Math.abs(rx * uz - rz * ux))
       if (Math.abs(faceOf(p)) < 6) break
       const e = await sw.read(); if (e.gameS >= 20 || e.realS >= 300) break   // 13 m at a walk is ~3 game s; 20 = it stalled
     }
     await g.keyboard.up('KeyW'); await sleep(300)
-    return { face: faceOf(last), minD, minAll, maxOff, climbed: minAll < 0.4, topY }
+    return { face: faceOf(last), minD, minAll, maxOff, climbed: minAll < 0.4, topY, verbNear }
   }
   const ctl = await walkFrom(-4)
   console.log(`  control (side -4, nothing solid): face ${ctl.face.toFixed(2)}, pushed ${ctl.maxOff.toFixed(2)} m off its line`)
   ok(ctl.face < 9 && ctl.maxOff < 0.15, `keeper (390): control walk on an open line goes straight past face 9 (off line ${ctl.maxOff.toFixed(2)} m)`)
   const hit = await walkFrom(0)
   console.log(`  at the tree (side 0): face ${hit.face.toFixed(2)}, closest ${hit.minD.toFixed(2)} m to the trunk's middle walking (${hit.minAll.toFixed(2)} m at all), pushed ${hit.maxOff.toFixed(2)} m off its line${hit.climbed ? `, over its middle (feet up to ${hit.topY.toFixed(2)} there, trunk top ${top.toFixed(2)})` : ''}`)
-  ok(hit.minD > 0.4 && hit.maxOff > 0.3, `keeper (390): the Pearlwood's trunk blocks: walking, the keeper never comes within ${hit.minD.toFixed(2)} m of its middle (box half 0.28) and is pushed ${hit.maxOff.toFixed(2)} m round it`)
-  ok(!hit.climbed || hit.topY >= top - 1e-3, `keeper (390): a keeper over the trunk's middle got there by climbing onto its top (${hit.climbed ? `feet ${hit.topY.toFixed(2)} vs top ${top.toFixed(2)}` : 'never there'})`)
+  ok(hit.minAll > 0.4 && hit.maxOff > 0.3, `keeper (390): the Pearlwood's trunk blocks: the keeper never comes within ${hit.minAll.toFixed(2)} m of its middle (box half 0.28) and is pushed ${hit.maxOff.toFixed(2)} m round it`)
+  ok(!hit.climbed && !hit.verbNear, `keeper (390): never on top of the trunk, no catch / climb / mantle at it (M446 ruling: ${hit.climbed ? `feet ${hit.topY.toFixed(2)} over its middle, top ${top.toFixed(2)}` : hit.verbNear ? 'a climb verb fired at it' : 'never there, no climb verb'})`)
   await g.screenshot({ path: `${out}/e-keeper-at-trunk-390.png` as `${string}.png` })
   await g.close()
 } catch (e) { ok(false, `keeper crashed: ${String(e).slice(0, 300)}`) }
