@@ -16,6 +16,8 @@ import { rungOf } from '../src/app/shimmer/open/ather/focuses'
 import { edgeDial } from '../src/app/shimmer/open/ather/edges'
 import type { EquippedTool } from '../src/app/shimmer/engine/tools'
 import { aimAt } from './lib/aim.mts'
+import { loneTreeNear, solidEast } from './lib/lone-tree.mts'
+import { heldPick } from './lib/game-node.mts'   // M446 s12
 import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2 / ather.nodes.v2.ather2)
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -27,7 +29,13 @@ const b = readFileSync(D + 'first-wilds.bin'), bio = readFileSync(D + 'first-wil
 const W = parseWilds(JSON.parse(readFileSync(D + 'first-wilds.json', 'utf8')) as WildsMeta, new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), new Uint8Array(bio), (i, j) => zm.get(`${i},${j}`) ?? 'meadows')
 // a tree with a clear line on its east side (channel-check's rule), so standing 6 m east puts the crosshair on it
 const lone = (k: string, skip: string[] = []) => W.trees.find(t => t.kind === k && !skip.includes(t.id) && !W.trees.some(o => o !== t && (Math.hypot(o.x - t.x, o.z - t.z) < 3 || (o.x > t.x && o.x < t.x + 15 && Math.abs(o.z - t.z) < 3))) && Math.abs(t.x) < 400 && Math.abs(t.z) < 400)!
-const oak = lone('shimmeroak'), oak2 = lone('shimmeroak', [oak.id])
+// M446 s12: v2 first-wilds grows Goldwood only (lone() above finds no Shimmeroak): the two oaks are the nearest lone ones by the same
+// rule in the nearest tile that grows them (lib/lone-tree.mts › loneTreeNear, 6 m of level ground east), and the run works the ones
+// the GAME holds there (game-node.mts › heldPick: the same rule on the game's own lists)
+const oakPick = loneTreeNear('shimmeroak', 6), oak2Pick = oakPick && loneTreeNear('shimmeroak', 6, [oakPick.id])
+if (!oakPick || !oak2Pick) { console.log('FAIL (no two lone shimmeroaks in any near tile)'); process.exit(1) }
+let oak: { id: string; x: number; z: number } = oakPick, oak2: { id: string; x: number; z: number } = oak2Pick
+void lone
 const carp: Room = { id: 'carpentry-fc', kind: 'carpentry', x: -100, z: 100, q: 0, placedAt: 0, doneAt: 0, store: [] }
 const mason: Room = { id: 'stonemason-fc', kind: 'stonemason', x: -112, z: 100, q: 0, placedAt: 0, doneAt: 0, store: [] }
 const res: Record<string, unknown> = { url, oak: oak?.id, oak2: oak2?.id }
@@ -86,8 +94,12 @@ res.stonery = await bench(carp, 'goldwood_spike')   // M185 s1 df664041: the spi
 const t1 = await tools(); res.toolsMade = { forestry: t1.forestry, prospecting: t1.prospecting }
 res.bagAfter = (((await read('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).filter(Boolean).map(s => `${s!.id}x${s!.n}`)
 // 2. the Wilds: the Shimmeroak's prompt with the blade, then with the Worn Blade (a re-load of the tools record)
-await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
+// M446 s12: into the oaks' tile by a waymark in its own coords (re-sent till the keeper stands there), then the oaks the game holds
+for (let i = 0; i < 8; i++) { await p.evaluate((t, x, z) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: t, x, y: 0, z, biome: 2, made: 0 } }), oakPick.tile, oakPick.lx + 6, oakPick.lz); await sleep(6000); const st = await p.evaluate(() => (window as any).__ather.zone() === 'wilds' && (window as any).__ather.state()); if (st && Math.hypot(st.px - oakPick.x - 6, st.pz - oakPick.z) < 30) break }
 await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 120000 }); await sleep(6000)
+{ const h1 = await heldPick(p, { ...oakPick, kind: 'shimmeroak' }, 'tree', solidEast(oakPick, 6)); if (h1) oak = h1
+  const h2 = await heldPick(p, { ...oak2Pick, kind: 'shimmeroak' }, 'tree', n => n.id !== oak.id && solidEast(oak2Pick, 6)(n)); if (h2) oak2 = h2
+  res.oak = oak.id; res.oak2 = oak2.id; res.oakTile = oakPick.tile; res.oakSwapped = [h1?.swapped ?? null, h2?.swapped ?? null] }
 // M352 (12-01) took the "(N mana)" cost off the node prompt, so the cost is read where the game keeps it: __ather.gather().need =
 // manaNeed(the node's skill-cut dial, the focus rung), live once the oak has a work record. One touch makes it (prune, then dry).
 const need = async () => { for (let i = 0; i < 10; i++) { const g = await p.evaluate(() => (window as any).__ather.gather()); if (g && g.need != null) return g.need as number; await frame(); await sleep(300) } return -1 }

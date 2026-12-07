@@ -4,13 +4,19 @@
 //   npx tsx scripts/m136-tether-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
-import { loneTree, loneRaw } from './lib/lone-tree.mts'
+import { loneTree, loneTreeNear, loneSeepNear, solidEast, levelEast } from './lib/lone-tree.mts'
+import { heldPick } from './lib/game-node.mts'   // M446 s12: work the node the GAME holds
 import { aimAt } from './lib/aim.mts'
 import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2 / ather.nodes.v2.ather2)
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m136t'); mkdirSync(out, { recursive: true })
 // the long one (Starwillow: 300 mana, worn) for every way of letting go; the Goldwood (5) for the yield
-const tree = loneTree('starwillow', 7), gold = loneTree('goldwood', 12), crystal = loneRaw()
+// M446 s12: v2 first-wilds grows Goldwood only and holds no small seep 8 m clear of a trunk: the Starwillow and the seep are the nearest
+// by the SAME rules in the nearest tile that holds one (lone-tree.mts › loneTreeNear / loneSeepNear), reached by a waymark in that
+// tile's own coords, and swapped on arrival for the one the GAME holds (game-node.mts › heldPick, same rule on the game's lists)
+const treeP = loneTreeNear('starwillow', 7), gold = loneTree('goldwood', 12), crystalP = loneSeepNear()
+if (!treeP || !crystalP || !gold) { console.log(`FAIL (no pick: starwillow ${treeP?.id} goldwood ${gold?.id} seep ${crystalP?.id})`); process.exit(1) }
+const tree = { id: treeP.id }
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -32,14 +38,20 @@ interface F { chan: boolean; t: { from: number[]; to: number[]; motes: number[][
 const rec = () => p.evaluate(`(() => { window.__rec = []; window.__recOn = true; const tick = () => { if (!window.__recOn) return; const a = window.__ather; window.__rec.push({ chan: !!a.chan(), t: a.tether(), k: a.state() }); requestAnimationFrame(tick) }; requestAnimationFrame(tick) })()`)
 const stop = () => p.evaluate(`(() => { window.__recOn = false; return window.__rec })()`) as Promise<F[]>
 const setMana = (n: number) => p.evaluate(v => (window as any).__ather.setMana(v), n)
-interface Spot { id: string; x: number; z: number; y: number; sx: number; sz: number; node: 'tree' | 'crystal'; only?: boolean }
-const spots: Spot[] = [{ id: tree.id, x: tree.x, z: tree.z, y: tree.y, sx: tree.x + 5, sz: tree.z, node: 'tree' }, { id: gold.id, x: gold.x, z: gold.z, y: gold.y, sx: gold.x + 5, sz: gold.z, node: 'tree', only: true }, { id: crystal.id, x: crystal.x, z: crystal.z, y: crystal.y, sx: crystal.x + 4, sz: crystal.z, node: 'crystal' }]
+interface Spot { id: string; x: number; z: number; y: number; sx: number; sz: number; node: 'tree' | 'crystal'; only?: boolean; tile: string; ox: number; oz: number; kind: string; ground?: (n: { x: number; z: number }) => boolean; held?: boolean }
+const spots: Spot[] = [{ id: treeP.id, x: treeP.x, z: treeP.z, y: treeP.y, sx: treeP.x + 5, sz: treeP.z, node: 'tree', tile: treeP.tile, ox: treeP.ox, oz: treeP.oz, kind: 'starwillow', ground: solidEast(treeP, 7) }, { id: gold.id, x: gold.x, z: gold.z, y: gold.y, sx: gold.x + 5, sz: gold.z, node: 'tree', only: true, tile: 'first-wilds', ox: 0, oz: 0, kind: 'goldwood', held: true }, { id: crystalP.id, x: crystalP.x, z: crystalP.z, y: crystalP.y, sx: crystalP.x + 4, sz: crystalP.z, node: 'crystal', tile: crystalP.tile, ox: crystalP.ox, oz: crystalP.oz, kind: 'seep_s', ground: levelEast(crystalP) }]
 const look = (s: Spot) => aimAt(p, s.x, s.z, s.node === 'tree' ? 1 : 0.5)
 const go = async (s: Spot) => {
   for (let k = 0; k < 8; k++) {
-    await p.evaluate(a => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: 'first-wilds', x: a.sx, y: 0, z: a.sz, biome: 2, made: 0 } }), s); await sleep(5000)
+    await p.evaluate(a => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: a.tile, x: a.sx - a.ox, y: 0, z: a.sz - a.oz, biome: 2, made: 0 } }), s); await sleep(5000)
     if (await A('zone()') !== 'wilds') continue
-    await sleep(3000); await p.evaluate(a => (window as any).__ather.tp(a.sx, a.sz, 0), s); await sleep(1200)
+    await sleep(3000)
+    if (!s.held) {   // M446 s12: the node the game holds (once, on the first arrival); its y from the page's own ground
+      const h = await heldPick(p, s, s.node, s.ground); s.held = true
+      if (h) { if (h.swapped) { s.id = h.id; s.x = h.x; s.z = h.z; s.y = await p.evaluate((x, z) => (window as any).__ather.ground(x, z) as number, h.x, h.z); s.sx = h.x + (s.node === 'tree' ? 5 : 4); s.sz = h.z; if (s.kind === 'starwillow') tree.id = h.id } }
+      else console.log(`   ${s.node} ${s.id}: the game holds none by the rule here`)
+    }
+    await p.evaluate(a => (window as any).__ather.tp(a.sx, a.sz, 0), s); await sleep(1200)
     for (let i = 0; i < 12; i++) { await look(s); await frame(); if ((s.node === 'tree' ? await A('aim()') : (await A<{ id: string } | null>('crystal()'))?.id) === s.id) return true; await sleep(400) }
   }
   return false

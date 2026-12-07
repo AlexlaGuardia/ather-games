@@ -7,7 +7,8 @@
 //   npx tsx scripts/m141-loot-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
-import { loneTree, loneRaw, W, V } from './lib/lone-tree.mts'
+import { loneTree, loneSeepNear, levelEast, W, V } from './lib/lone-tree.mts'
+import { heldPick } from './lib/game-node.mts'   // M446 s12: work the seep the GAME holds
 import { walkableIn } from '../src/app/shimmer/open/ather/wilds'
 import { aimAt } from './lib/aim.mts'
 import { collect, lootOf, sumOf } from './lib/loot.mts'
@@ -15,7 +16,13 @@ import { WK, WILDS_STATE_KEYS, presentMsg } from './lib/wilds-state.mts'   // M4
 const NKEYS: Record<string, string> = Object.fromEntries(WILDS_STATE_KEYS.map(b => [b, WK(b)]))
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m141'); mkdirSync(out, { recursive: true })
-const gold = loneTree('goldwood', 12), raw = loneRaw()
+// M446 s12: v2 first-wilds holds no small seep 8 m clear of a trunk: the seep is the nearest by the SAME rule (8 m, level, no void) in
+// the nearest tile that holds one (lone-tree.mts › loneSeepNear), reached by a waymark in that tile's own coords, and swapped on arrival
+// for the one the GAME holds (game-node.mts › heldPick). Its ground reads (walkable, side) use THAT tile's parse (rawP.TW, local coords).
+const gold = loneTree('goldwood', 12), rawP = loneSeepNear()
+if (!rawP || !gold) { console.log(`FAIL (no pick: goldwood ${gold?.id} seep ${rawP?.id})`); process.exit(1) }
+const raw = { id: rawP.id, x: rawP.x, z: rawP.z, y: rawP.y }
+const walkAt = (x: number, z: number, r: number) => (x - rawP.ox) ** 2 + (z - rawP.oz) ** 2 < (x ** 2 + z ** 2) ? walkableIn(rawP.TW, x - rawP.ox, z - rawP.oz, r) : walkableIn(W, x, z, r)   // the seep's tile or first-wilds, whichever centre is nearer
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -53,7 +60,7 @@ const load = async () => {
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.prune, { timeout: 180000, polling: 1000 }); await sleep(3000)
 }
-const travel = async (x: number, z: number) => { for (let k = 0; k < 8; k++) { await p.evaluate((x, z) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: 'first-wilds', x, y: 0, z, biome: 2, made: 0 } }), x, z); await sleep(5000); await frame(); const s = await A<{ px: number; pz: number }>('state()'); if (await A('zone()') === 'wilds' && Math.hypot(s.px - x, s.pz - z) < 30) { await sleep(3000); return true } } return false }
+const travel = async (x: number, z: number, tile = 'first-wilds', ox = 0, oz = 0) => { for (let k = 0; k < 8; k++) { await p.evaluate((x, z, t) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: t, x, y: 0, z, biome: 2, made: 0 } }), x - ox, z - oz, tile); await sleep(5000); await frame(); const s = await A<{ px: number; pz: number }>('state()'); if (await A('zone()') === 'wilds' && Math.hypot(s.px - x, s.pz - z) < 30) { await sleep(3000); return true } } return false }
 const tp = async (x: number, z: number) => { await p.evaluate((x, z) => (window as any).__ather.tp(x, z, Math.PI / 2), x, z); await sleep(700); await frame() }
 const finish = async (s: { node: 'tree' | 'crystal'; x: number; z: number; id: string }) => {
   for (let i = 0; i < 16; i++) { await aimAt(p, s.x, s.z, s.node === 'tree' ? 1 : 0.5); await frame(); const id = s.node === 'tree' ? await A('aim()') : (await A<{ id: string } | null>('crystal()'))?.id; if (id === s.id) break; await sleep(400) }
@@ -64,11 +71,14 @@ const finish = async (s: { node: 'tree' | 'crystal'; x: number; z: number; id: s
 }
 try {
   await load()
-  const side = [[6, 0], [-6, 0], [0, 6], [0, -6]].map(([a, b]) => ({ x: raw.x + a, z: raw.z + b })).find(q => walkableIn(W, q.x, q.z, 0.5) && V.weight(q.x, q.z) === 0 && Math.abs(W.heightAt(q.x, q.z) - raw.y) < 1.2) ?? { x: raw.x + 4, z: raw.z }
-  const spots = [{ node: 'tree' as const, x: gold.x, z: gold.z, y: gold.y, id: gold.id, sx: gold.x + 6, sz: gold.z }, { node: 'crystal' as const, x: raw.x, z: raw.z, y: raw.y, id: raw.id, sx: side.x, sz: side.z }]
+  // M446 s12: into the seep's tile first, then the seep the game holds (same rule on its lists), before any side is chosen
+  ok(await travel(raw.x + 6, raw.z, rawP.tile, rawP.ox, rawP.oz), 'seep tile: there')
+  { const h = await heldPick(p, { ...raw, kind: 'seep_s' }, 'crystal', levelEast(rawP)); ok(!!h, `the game holds a small seep by the rule near ${raw.id}`); if (h?.swapped) { raw.id = h.id; raw.x = h.x; raw.z = h.z; raw.y = rawP.TW.heightAt(h.x - rawP.ox, h.z - rawP.oz) } }
+  const side = [[6, 0], [-6, 0], [0, 6], [0, -6]].map(([a, b]) => ({ x: raw.x + a, z: raw.z + b })).find(q => walkableIn(rawP.TW, q.x - rawP.ox, q.z - rawP.oz, 0.5) && V.weight(q.x, q.z) === 0 && Math.abs(rawP.TW.heightAt(q.x - rawP.ox, q.z - rawP.oz) - raw.y) < 1.2) ?? { x: raw.x + 4, z: raw.z }
+  const spots = [{ node: 'tree' as const, x: gold.x, z: gold.z, y: gold.y, id: gold.id, sx: gold.x + 6, sz: gold.z, tile: 'first-wilds', ox: 0, oz: 0 }, { node: 'crystal' as const, x: raw.x, z: raw.z, y: raw.y, id: raw.id, sx: side.x, sz: side.z, tile: rawP.tile, ox: rawP.ox, oz: rawP.oz }]
   const want: Record<string, number> = {}
   for (const s of spots) {
-    ok(await travel(s.sx, s.sz), `${s.node}: at it`); await tp(s.sx, s.sz)
+    ok(await travel(s.sx, s.sz, s.tile, s.ox, s.oz), `${s.node}: at it`); await tp(s.sx, s.sz)
     const xp0 = JSON.stringify(((await ls('open.skills.v1')) as { id: string }[] | null)?.find(k => k.id === (s.node === 'tree' ? 'forestry' : 'prospecting'))), before = await bag(), had = (await lootOf(p)).length, rec = await finish(s)
     ok(!!rec, `${s.node}: worked`); if (!rec) throw new Error('never worked')
     const roll = sumOf(rec.drops.filter(d => d.n > 0).map(d => ({ item: d.id, n: d.n }))), mine = (await lootOf(p)).filter(d => d.id.startsWith(`${s.node}:${s.id}:`))
@@ -78,7 +88,7 @@ try {
     ok(!!(await ls(s.node === 'tree' ? 'open.pruned.v1' : 'open.mined.v1'))?.[s.id], `${s.node}: spent`)
     // the ground is the LIVE one (the owner publishes maps): the page's own ground, the parse only for trunks and pits
     const gy = (x: number, z: number) => p.evaluate((x, z) => (window as any).__ather.ground(x, z) as number, x, z), base = await gy(s.x, s.z)
-    const at = await Promise.all(mine.map(async d => ({ r: +Math.hypot(d.x - s.x, d.z - s.z).toFixed(2), walk: walkableIn(W, d.x, d.z, 0.3), pit: +V.weight(d.x, d.z).toFixed(2), off: +(d.y - await gy(d.x, d.z)).toFixed(2), up: +(d.y - base).toFixed(2) })))
+    const at = await Promise.all(mine.map(async d => ({ r: +Math.hypot(d.x - s.x, d.z - s.z).toFixed(2), walk: walkAt(d.x, d.z, 0.3), pit: +V.weight(d.x, d.z).toFixed(2), off: +(d.y - await gy(d.x, d.z)).toFixed(2), up: +(d.y - base).toFixed(2) })))
     ok(at.every(d => d.r > 0.5 && d.r < 3 && d.walk && d.pit < 0.06 && Math.abs(d.off) < 0.05 && Math.abs(d.up) < 2), `${s.node}: beside it, on the ground, on foot ${JSON.stringify(at)}`)
     await shot(`1-${s.node}`)
     for (const [k, n] of Object.entries(roll)) want[k] = (want[k] ?? 0) + n
@@ -109,7 +119,7 @@ try {
   }
   await p.evaluate(() => { const i = JSON.parse(localStorage.getItem('open.inv.v1')!); localStorage.setItem('open.inv.v1', JSON.stringify({ ...i, slots: i.slots.map((s: { id: string } | null) => s?.id === 'repeater_x' ? null : s) })) })
   await load()
-  for (const s of spots) { ok(await travel(s.sx, s.sz), `${s.node}: room again`); await collect(p, frame) }
+  for (const s of spots) { ok(await travel(s.sx, s.sz, s.tile, s.ox, s.oz), `${s.node}: room again`); await collect(p, frame) }
   ok((await lootOf(p)).length === 0 && same(await bag(), want), `walked over: the bag holds exactly the rolls ${JSON.stringify(await bag())} want ${JSON.stringify(want)}`); await shot('3-taken')
   await load(); const lrec = await ls('open.loot.v1'); ok(Array.isArray(lrec?.drops), presentMsg('open.loot.v1', lrec)); ok(((lrec?.drops ?? []) as unknown[]).length === 0 && same(await bag(), want), 'a reload brings nothing back')
   // 30 minutes: gone

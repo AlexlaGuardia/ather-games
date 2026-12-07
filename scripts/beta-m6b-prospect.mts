@@ -5,6 +5,10 @@
 // Records what a stranger SEES that points at prospecting (welcome card, journal, bag, the HUD prompt at a node).
 //   npx tsx scripts/beta-m6b-prospect.mts [--url https://ather.games] [--out /tmp/m6b]
 //   PASS = blankstone + raw_mana_shard in the bag, the node recorded mined, zero page errors.
+// M446 s12: M185 s2 (a2a2ef31) turned every raw node into a mana seep, and a seep is a pool: shards only, no blankstone (prospecting.ts
+// › minePlan); M185 s3 made the plain STONE the blankstone node. So the stranger now works TWO tier-1 nodes, a small seep (the old raw)
+// then a stone, and the PASS keeps both halves: raw_mana_shard AND blankstone in the bag, BOTH nodes recorded mined. Each is the one
+// the GAME holds (lib/game-node.mts › aimGameNode) when the offline pick is not.
 import { collect } from './lib/loot.mts'
 import puppeteer from 'puppeteer-core'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
@@ -12,6 +16,7 @@ import { GATE } from '../src/app/shimmer/open/ather/plot'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { aimAt } from './lib/aim.mts'
+import { aimGameNode } from './lib/game-node.mts'   // M446 s12
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2 / ather.nodes.v2.ather2)
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
@@ -22,7 +27,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const D = WILDS_DIR
 const index = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
 let pick: { tile: string; tx: number; ty: number; cx: number; cz: number; cy: number; s: number; sx: number; sz: number; sy: number; id: string } | null = null
-// the NEAREST tile to the arrival tile that holds a raw node (the anchor first-wilds has none)
+// the NEAREST tile to the arrival tile that holds a small seep (M446 s12: the old raw node, M185 s2)
 for (const t of [...index.tiles].sort((a, b) => Math.hypot(a.tx, a.ty) - Math.hypot(b.tx, b.ty))) {
   if (pick || !existsSync(D + t.name + '.bin')) continue
   const meta = JSON.parse(readFileSync(D + t.name + '.json', 'utf8')) as WildsMeta
@@ -30,7 +35,7 @@ for (const t of [...index.tiles].sort((a, b) => Math.hypot(a.tx, a.ty) - Math.hy
   const zm = new Map(t.nodes.map(n => [`${n.i},${n.j}`, n.zone ?? 'meadows']))
   const W = parseWilds(meta, new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), new Uint8Array(bio), (i, j) => (zm.get(`${i},${j}`) ?? 'meadows') as Zone)
   for (const c of W.crystals) {
-    if (pick || c.kind !== 'raw') continue
+    if (pick || c.kind !== 'seep_s') continue
     for (let a = 0; a < 8 && !pick; a++) {
       const sx = c.x + Math.cos(a * Math.PI / 4) * 5, sz = c.z + Math.sin(a * Math.PI / 4) * 5, sy = W.heightAt(sx, sz)
       if (W.biomeAt(sx, sz) === BIOME.water || sy < meta.waterY + 0.6 || Math.abs(sy - c.y) > 1.2) continue
@@ -39,7 +44,7 @@ for (const t of [...index.tiles].sort((a, b) => Math.hypot(a.tx, a.ty) - Math.hy
     }
   }
 }
-if (!pick) { console.log('no raw node with clear ground found'); process.exit(1) }
+if (!pick) { console.log('no small seep with clear ground found'); process.exit(1) }
 const P = pick, TM = 1000
 const wx = P.sx + P.tx * TM, wz = P.sz + P.ty * TM, cwx = P.cx + P.tx * TM, cwz = P.cz + P.ty * TM
 const dx = cwx - wx, dz = cwz - wz, yaw = Math.atan2(-dx, -dz), pitch = -Math.atan2(P.sy + 1.6 - (P.cy + 0.55 * P.s), Math.hypot(dx, dz))
@@ -102,12 +107,16 @@ await sleep(4000); await clickCanvas(); await sleep(1500); await shot('4b-wilds-
 await p.evaluate((a) => { const x = (window as any).__ather; x.tp(a.wx, a.wz, a.yaw); x.look(a.yaw, a.pitch) }, { wx, wz, yaw, pitch })
 let aimed: any = null
 for (let i = 0; i < 40 && !aimed; i++) { await sleep(1500); await p.evaluate((a) => (window as any).__ather.look(a.yaw, a.pitch), { yaw, pitch }); await tick(3); aimed = await A('crystal') }
+// M446 s12: the offline id is often not one the game holds: aim at the game's nearest small seep instead (s6 lib)
+if (aimed?.id !== P.id) { const G = await aimGameNode(p, cwx, cwz, 'seep_s'); res.seepSwapped = G?.id ?? 'none held'; if (G) { P.id = G.id; aimed = await A('crystal') } }
 res.aimed = aimed; res.stance = (await A<any>('stance'))?.kind
 seen.hudAtNode = await text(); await shot('5-at-node')
 // 5 · the player's own acts: stowed (hold R if not), then a real click on the node
 if (res.stance !== 'stowed') { await p.keyboard.down('KeyR'); await sleep(1200); await tick(2); await p.keyboard.up('KeyR'); await sleep(500); res.stance = (await A<any>('stance'))?.kind; res.stowedByR = true; seen.hudAfterR = await text() }
-const aimAgain = () => p.evaluate((a) => (window as any).__ather.look(a.yaw, a.pitch), { yaw, pitch })
-const mined = () => p.evaluate((id: string, k: string) => { const s = localStorage.getItem(k); return s === null ? null : Object.keys(JSON.parse(s)).includes(id) }, P.id, WK('open.mined.v1'))   // M446 s11: v2 key; null = absent (fails ===true loud)
+// the crosshair stays where the aim left it (a swapped node was aimed by aimGameNode, not the offline yaw/pitch)
+const aimAgain = async () => { if (res.seepSwapped === undefined) await p.evaluate((a) => (window as any).__ather.look(a.yaw, a.pitch), { yaw, pitch }) }
+const minedId = (nid: string) => p.evaluate((id: string, k: string) => { const s = localStorage.getItem(k); return s === null ? null : Object.keys(JSON.parse(s)).includes(id) }, nid, WK('open.mined.v1'))
+const mined = () => minedId(P.id)   // M446 s11: v2 key; null = absent (fails ===true loud)
 const attempts: string[] = []
 for (let c = 0; c < 4 && !(await mined()); c++) {
   await aimAgain(); await tick(3); seen.hudBeforeClick = await text()
@@ -116,8 +125,17 @@ for (let c = 0; c < 4 && !(await mined()); c++) {
   seen.toastAfter = await text(); await sleep(1500)
 }
 await tick(4); await shot('7-after'); await collect(p, () => tick(1))   // M141: walk over what fell
+// M446 s12: the stone (blankstone since M185 s3), the nearest the game holds to the seep, the same real click
+const S = await aimGameNode(p, cwx, cwz, 'stone'); res.stone = S?.id ?? 'none held'
+for (let c = 0; S && c < 4 && !(await minedId(S.id)); c++) {
+  await tick(3); await p.mouse.click(500, 320); attempts.push('click stone')
+  for (let k = 0; k < 14; k++) await tick(1, 250)
+  await sleep(1500)
+}
+await tick(4); await shot('7b-after-stone'); await collect(p, () => tick(1))
+res.stoneMined = S ? await minedId(S.id) : false
 res.attempts = attempts; res.bag = await readBag(); res.mined = await mined(); res.pageErrors = errs.slice(0, 3)
 console.log(JSON.stringify({ res, seen }, null, 1))
 const bag = res.bag as string[]
-const pass = res.born === true && bag.some(x => x.startsWith('blankstone')) && bag.some(x => x.startsWith('raw_mana_shard')) && res.mined === true && errs.length === 0
+const pass = res.born === true && bag.some(x => x.startsWith('blankstone')) && bag.some(x => x.startsWith('raw_mana_shard')) && res.mined === true && res.stoneMined === true && errs.length === 0
 console.log(pass ? 'PASS' : 'FAIL'); await br.close(); process.exit(pass ? 0 : 1)

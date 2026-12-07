@@ -34,3 +34,31 @@ export async function aimGameNode(p: any, ox: number, oz: number, kind: string, 
   }
   return null
 }
+
+// M446 s12: the node the GAME holds for an offline pick (lib/lone-tree.mts › loneTreeNear / loneSeepNear). Call with the keeper in
+// the pick's tile. The same id when the game holds it; else the nearest node of that kind within `r` m that passes the SAME rule on
+// the game's own lists (`rule`: alone for a tree, clear for a seep; never a smaller clearance) and the caller's `ground` test (the
+// offline parse's level ground). Returns null when the game holds none: the check says so and fails loud.
+export type Held = GameNode & { swapped: boolean }
+export async function gameListsNear(p: any, ox: number, oz: number, r = 120, tries = 30): Promise<{ trees: GameNode[]; crystals: GameNode[] }> {
+  for (let i = 0; i < tries; i++) {
+    const near = await p.evaluate((x: number, z: number, rr: number) => (window as any).__wildsNodes?.(x, z, rr) ?? null, ox, oz, r) as { trees: GameNode[]; crystals: GameNode[] } | null
+    if (near && near.trees.length + near.crystals.length) return near
+    await sleep(1000)
+  }
+  return { trees: [], crystals: [] }
+}
+/** alone (lone-tree.mts › alone): no trunk within 3 m, none within 15 m east and 3 m either side */
+export const treeAlone = (t: GameNode, trees: GameNode[]) => !trees.some(o => o.id !== t.id && (Math.hypot(o.x - t.x, o.z - t.z) < 3 || (o.x > t.x && o.x < t.x + 15 && Math.abs(o.z - t.z) < 3)))
+/** clear (lone-tree.mts › loneRaw): no trunk and no other node within `m` m */
+export const seepClear = (c: GameNode, l: { trees: GameNode[]; crystals: GameNode[] }, m = 8) => !l.trees.some(o => Math.hypot(o.x - c.x, o.z - c.z) < m) && !l.crystals.some(o => o.id !== c.id && Math.hypot(o.x - c.x, o.z - c.z) < m)
+export async function heldPick(p: any, pick: { id: string; x: number; z: number; kind: string }, node: 'tree' | 'crystal', ground: (n: GameNode) => boolean = () => true, r = 150): Promise<Held | null> {
+  const l = await gameListsNear(p, pick.x, pick.z, r + 20)
+  const list = node === 'tree' ? l.trees : l.crystals
+  const ruleOk = (n: GameNode) => (node === 'tree' ? treeAlone(n, l.trees) : seepClear(n, l)) && ground(n)
+  const same = list.find(n => n.id === pick.id)
+  if (same && ruleOk(same)) return { ...same, swapped: false }
+  const alt = list.filter(n => n.kind === pick.kind && Math.hypot(n.x - pick.x, n.z - pick.z) <= r && ruleOk(n)).sort((a, b) => Math.hypot(a.x - pick.x, a.z - pick.z) - Math.hypot(b.x - pick.x, b.z - pick.z))[0]
+  console.log(`   heldPick ${pick.kind} ${pick.id}: the game ${same ? 'holds it but not alone/clear' : 'does not hold it'}${alt ? `; nearest it holds that passes: ${alt.id}` : '; none it holds passes'} (${list.length} ${node}s listed)`)
+  return alt ? { ...alt, swapped: true } : null
+}

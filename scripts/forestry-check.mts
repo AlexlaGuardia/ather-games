@@ -6,12 +6,17 @@ import { collect } from './lib/loot.mts'
 import puppeteer from 'puppeteer-core'
 import { aimAt } from './lib/aim.mts'
 import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2)
-import { loneTree } from './lib/lone-tree.mts'
+import { loneTree, loneTreeNear, solidEast } from './lib/lone-tree.mts'
+import { heldPick } from './lib/game-node.mts'   // M446 s12: aim at the Shimmeroak the GAME holds
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = flag('--out', '/tmp'), url = flag('--url', 'https://ather.games')
 // M133: the pick reads the GAME'S ground (lib/lone-tree.mts): the old one stood the keeper in a cloud void pit
-const gold = loneTree('goldwood'), oak = loneTree('shimmeroak')
-const res: Record<string, unknown> = { gold: gold?.id, oak: oak?.id }
+// M446 s12: v2 first-wilds grows Goldwood only: the Shimmeroak is the nearest lone one by the same rule (w1_0 on 12-07), and the run
+// works the one the GAME holds there (heldPick: same rule on the game's lists)
+const gold = loneTree('goldwood'), oakPick = loneTreeNear('shimmeroak')
+if (!oakPick) { console.log('FAIL (no lone shimmeroak in any near tile)'); process.exit(1) }
+let oak: { id: string; x: number; z: number } = oakPick
+const res: Record<string, unknown> = { gold: gold?.id, oakPick: `${oakPick.id} (${oakPick.tile})` }
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const p = await br.newPage(); await p.setViewport({ width: 1100, height: 680 })
@@ -43,6 +48,10 @@ res.afterGold = await p.evaluate((PK: string) => ({ prunedRec: localStorage.getI
 await aimFrom(gold, 14)
 res.aimFar = await p.evaluate(() => (window as any).__ather.aim())
 // M136: no level gate, a shimmeroak at Forestry 1 is worked (it leaves a record: its reset timer runs)
+// M446 s12: into the oak's tile by a waymark in its own coords, then the oak the game holds
+for (let i = 0; i < 8; i++) { await p.evaluate((t, x, z) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: t, x, y: 0, z, biome: 2, made: 0 } }), oakPick.tile, oakPick.lx + 5, oakPick.lz); await sleep(6000); const s = await p.evaluate(() => (window as any).__ather.state()); if (Math.hypot(s.px - oakPick.x - 5, s.pz - oakPick.z) < 30) break }
+const held = await heldPick(p, { ...oakPick, kind: 'shimmeroak' }, 'tree', solidEast(oakPick, 5)); res.oakHeld = held && `${held.id}${held.swapped ? ' (swapped)' : ''}`
+if (held) oak = held
 await aimFrom(oak, 5)
 res.aimOak = await p.evaluate(() => (window as any).__ather.aim())
 await p.evaluate(() => (window as any).__ather.prune())
