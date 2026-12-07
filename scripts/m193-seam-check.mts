@@ -35,7 +35,12 @@ const POS = process.argv.slice(2).filter(a => !a.startsWith('--'))
 const url = POS[0] ?? 'https://ather.games', q = POS[1] ?? '&ground=layers'
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
-const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+// M193 s5: --gl=d3d12 = the EliteDesk's REAL GPU (UHD 630 via mesa d3d12 over /dev/dxg, as arcade-perf-sweep / m492). Without it the
+// check runs SwiftShader EVERYWHERE, the EliteDesk too: s3's 'edesk UHD 630' fullsweep was SwiftShader (GLINFO now prints the renderer).
+const HW = process.argv.includes('--gl=d3d12')
+const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser',
+  env: (HW ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env) as Record<string, string>,
+  args: ['--no-sandbox', '--disable-dev-shm-usage', ...(HW ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])] })
 const errs: string[] = []
 const p = await br.newPage()
 p.on('pageerror', e => errs.push(String(e).slice(0, 160)))
@@ -311,7 +316,7 @@ if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR 
   fsweep = { eyes: 0, px: 0, hits: [] }; let saved = 0
   const byV: Record<string, { eyes: number; px: number; frames: number }> = Object.fromEntries(VARS.map(v => [v, { eyes: 0, px: 0, frames: 0 }]))
   for (const [x, z] of pts) {
-    const res = await p.evaluate(async (x: number, z: number, LIFTS: number[], MAXD: number, VARS: string[], SC: boolean) => {
+    const res = await p.evaluate(async (x: number, z: number, LIFTS: number[], MAXD: number, VARS: string[], SC: boolean, SAVEALL: boolean) => {
       const pr = (window as any).__probe, r = pr.renderers[pr.renderers.length - 1]; let s: any = null, best = -1
       for (const sc of pr.scenes) { let n = 0; sc.traverse(() => n++); if (n > best) { best = n; s = sc } }
       const A = (window as any).__ather, g = A.ground(x, z); A.pin(false); A.tp(x, z, 0, g); A.pin(true)
@@ -351,12 +356,16 @@ if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR 
           if (F.has('under0') || F.has('top0')) unders.forEach(o => { o.visible = false })
           if (F.has('top0')) others.forEach(o => { o.visible = false })
           if (F.has('gu')) others.forEach(o => { o.visible = false })   // ground + underlay only
+          const grounds: any[] = []; s.traverse((o: any) => { if (o.isMesh && o.userData?.gladeGround) grounds.push(o) })
+          const gm0 = grounds.map(o => o.material); if (F.has('gbasic')) { const B = unders[0]?.material?.constructor; if (B) { const m = new B({ color: 0x33aa33 }); grounds.forEach(o => { o.material = m }) } }   // the ground drawn with a plain basic material (no custom shader)
+          const po0 = unders.map(o => [o.material.polygonOffset, o.material.polygonOffsetFactor, o.material.polygonOffsetUnits]); const PO = [...F].find(f => /^upo\d+$/.test(f))
+          if (PO) unders.forEach(o => { o.material.polygonOffset = true; o.material.polygonOffsetFactor = +PO.slice(3); o.material.polygonOffsetUnits = +PO.slice(3) })   // the underlay pushed back by a slope-scaled depth offset
           const side0 = unders.map(o => o.material.side); if (F.has('front')) unders.forEach(o => { o.material.side = 0 })   // the debug underlay is DoubleSide; the shipped one wears the ground's FrontSide
           const rt = rtk && w.__m193rt !== 'none' ? w.__m193rt[rtk] : null
           if (rtk && !rt) { out.push({ v, skip: 'no render-target class (no shadow-casting light)' }); continue }
           if (rt) { r.setRenderTarget(rt); r.clear(); r.render(s, c); r.readRenderTargetPixels(rt, 0, 0, W, H, buf); r.setRenderTarget(null) }
           else { r.render(s, c); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf) }
-          unders.forEach((o, i) => { o.visible = true; o.material.side = side0[i] }); if (F.has('top0') || F.has('gu')) others.forEach(o => { o.visible = true })
+          unders.forEach((o, i) => { o.visible = true; o.material.side = side0[i]; [o.material.polygonOffset, o.material.polygonOffsetFactor, o.material.polygonOffsetUnits] = po0[i] }); grounds.forEach((o, i) => { o.material = gm0[i] }); if (F.has('top0') || F.has('gu')) others.forEach(o => { o.visible = true })
           const k = count(c)
           if (v === VARS[0] && k.n) first = [k.P[0], k.P[1]]
           // --samplecast: CPU ray casts (f64, Moller-Trumbore) through the centre + the 4 standard 4x MSAA sample offsets of that pixel,
@@ -377,16 +386,16 @@ if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR 
               cast.push({ off: [ox, oy], top: best.top.map((x: number) => +(+x).toFixed(4)), under: best.under.map((x: number) => +(+x).toFixed(4)), dir: [d.x, d.y, d.z].map(x => +x.toFixed(5)) }) }
             out.push({ v: 'samplecast', cast, eye: [x, z, yaw, pitch], px: first }) }
           const at = first ? Array.from(buf.slice(((H - 1 - first[1]) * W + first[0]) * 4, ((H - 1 - first[1]) * W + first[0]) * 4 + 4)) : null
-          out.push({ v, lift, yaw: +yaw.toFixed(2), pitch, n: k.n, P: k.P, wp: k.wp, at, png: k.n && !rt ? r.domElement.toDataURL('image/png') : null })
+          out.push({ v, lift, yaw: +yaw.toFixed(2), pitch, n: k.n, P: k.P, wp: k.wp, at, png: (k.n || SAVEALL) && !rt ? r.domElement.toDataURL('image/png') : null })
         } }
       return { eyes, out, unders: unders.length }
-    }, x, z, LIFTS, +(process.env.FS_MAXD ?? 120), VARS, SC)
+    }, x, z, LIFTS, +(process.env.FS_MAXD ?? 120), VARS, SC, process.argv.includes('--saveall'))
     for (const v of VARS) byV[v].eyes += res.eyes
     if (VARS.includes('under0') && !res.unders) console.log('  (no underlay meshes tagged: under0 = base)')
     for (const h of res.out) { if (h.skip) { console.log('  skip', h.v, h.skip); continue }
       if (h.v === 'samplecast') { console.log('  SAMPLECAST eye', JSON.stringify(h.eye), 'px', JSON.stringify(h.px)); for (const k of h.cast) console.log('    off', JSON.stringify(k.off), 'top [t,tri,baryMin]', JSON.stringify(k.top), 'under', JSON.stringify(k.under)); continue }
       if (h.at) console.log('  rgba@first', h.v, JSON.stringify(h.at), 'eye', x, z, h.yaw, h.pitch)
-      if (!h.n) continue
+      if (!h.n) { if (h.png && saved++ < 30) { const f = `${dir}/all-${h.v}-${x}_${z}_${h.yaw}_${h.pitch}.png`; (await import('node:fs')).writeFileSync(f, Buffer.from(h.png.split(',')[1], 'base64')) } continue }
       byV[h.v].px += h.n; byV[h.v].frames++
       if (h.v === VARS[0]) { fsweep.px += h.n; fsweep.hits.push({ at: [x, z, h.lift, h.yaw, h.pitch], px: h.n, wp: h.wp }) }
       const f = `${dir}/full-${h.v}-${x}_${z}_${h.lift}_${h.yaw}_${h.pitch}.png`; if (h.png && saved++ < 30) (await import('node:fs')).writeFileSync(f, Buffer.from(h.png.split(',')[1], 'base64'))
