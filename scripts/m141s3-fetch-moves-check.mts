@@ -81,7 +81,9 @@ try {
       for (const [key, v] of traces) if (!v.done && !st.some(r => `${r.id}|${r.loot}` === key && r.phase)) {
         const r = st.find(q => q.id === v.id); if (r && !r.phase) { const tr = await p.evaluate((id: string) => (window as any).__ather.fetchTrace(id), v.id) as Smp[]; traces.set(key, { ...v, done: true, tr: tr.length >= v.tr.length ? tr : v.tr, D: r.D, T: r.T }) } }
       const l = await lootOf(p); if (Date.now() - t0 > (shots + 1) * 20000 && shots >= 6) log(`state ${JSON.stringify(st.map(r => [r.sp, r.phase]))} drops ${l.length}`)
-      if (!l.length || done()) break
+      // M446 s12: the ground empties when the LAST pick is grabbed, not when it is home: keep watching while a spirit still carries
+      // (the owl's swoop waits before its dive, so hers was cut off mid-carry, 'owl(open)', 1207-1406)
+      if ((!l.length && !st.some(r => r.phase)) || done()) break
       await sleep(300)
     }
   }
