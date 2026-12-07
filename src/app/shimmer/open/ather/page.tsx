@@ -107,6 +107,8 @@ import { WildsScene } from './wilds-scene'
 import { buildTower, pickTowerSite, towerFromUrl, withTower, roofHole, towerSeedFromUrl, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower (s8: &tseed= another seed)
 import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M360 s2: its roof = its own Hollow zone
 import { TowerView } from './tower-view'
+import { buildCrucible, crucibleAllowed, crucibleGround, crucibleLift, crucibleSpawnPad, withCrucible, CRUCIBLE_SEED, type Crucible } from './crucible-map'   // BETA M493 s2: ?crucible=1 (owner) the Crucible's City floor graybox
+import { CrucibleView } from './crucible-view'
 import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, type City } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
 import { CityView } from './city-view'
 import { pickLostGrounds, buildLostRuin, withLostGrounds, lostGroundsFromUrl, lostAtHub, lostGroundLabel, wakeRide, wakeAngle, awake, WAKE_MANA, type LostGround as LostSite, type LostRuin, type Wake } from './lost-grounds'   // M384 s1: ?lostgrounds=1
@@ -1319,6 +1321,10 @@ function AtherSliceGame() {
   // M360 s1: ?tower=1 stands ONE generated graybox tower near Greg's waymark (the Wilds arrival): its parts are the walker's solids
   const [towerOn, setTowerOn] = useState(false)
   useEffect(() => setTowerOn(towerFromUrl(location.search)), [])
+  // BETA M493 s2: ?crucible=1 (owner, shared/tune-gate rule): the Crucible's City floor floats over Greg's waymark, the keeper set
+  // down on a team pad (&pad=0..19). Graybox only (crucible-map.ts); the site is set once, after the owner answer (below isOwner)
+  const [crucibleSite, setCrucibleSite] = useState<{ x: number; z: number; y: number } | null>(null)
+  const crucible = useMemo<Crucible | null>(() => crucibleSite && zone.kind === 'wilds' ? buildCrucible(CRUCIBLE_SEED, crucibleSite) : null, [crucibleSite, zone.kind])
   // BETA M402 s5 (?spine=1): once Greg has asked (act 5), BRIGHTSTEAD'S TOWER stands at this same site (reused, not a second one),
   // seeded per keeper (spine-champion.ts champTowerSeed); ?tower=1 keeps its own seed. No city with it (that is ?tower=1's look).
   const champOn = champTowerOn(useSpine())
@@ -1389,13 +1395,13 @@ function AtherSliceGame() {
   // M360 s2: the roof is a zone of its own (first in holds it, M348); the fight stands its Hollows on it
   const roofs = useMemo<RoofZone[]>(() => tower ? [roofOf(tower, roofHole(tower))] : [], [tower])
   const fightTerrain = useMemo(() => { const t = terrain && roofs.length ? roofTerrain(terrain, roofs) : terrain; return t && city ? cityTerrain(t, city) : t }, [terrain, roofs, city])   // M360 s6: no Hollow in a building, a shot stops on its walls
-  const world = useMemo(() => zone.kind === 'plot' ? plotWorld : zone.kind === 'glade' ? gladeWorld : ww ? withSolidWalls(terrainWorld(withLostGrounds(withCity(withTower(withZoneParts(withPieces(ww.shape), [...zonePartBoxes(wildsParts), ...wildsSceneryBoxes]), tower), city), lostRuins))) : null, [zone, ww, plotWorld, gladeWorld, wildsParts, wildsSceneryBoxes, tower, city, lostRuins])   // ww.shape reads the live tiles
+  const world = useMemo(() => zone.kind === 'plot' ? plotWorld : zone.kind === 'glade' ? gladeWorld : ww ? withSolidWalls(terrainWorld(withCrucible(withLostGrounds(withCity(withTower(withZoneParts(withPieces(ww.shape), [...zonePartBoxes(wildsParts), ...wildsSceneryBoxes]), tower), city), lostRuins), crucible))) : null, [zone, ww, plotWorld, gladeWorld, wildsParts, wildsSceneryBoxes, tower, city, lostRuins, crucible])   // ww.shape reads the live tiles
   // ground cover preview (ground-cover.tsx, ?cover=): nothing on a path, the gate's pad or at Greg's feet
   const [cover, setCover] = useState<'none' | 'tufts' | 'meadow' | 'lush'>(COVER_DEFAULT)   // M272 s1: none
   useEffect(() => setCover(coverFromUrl()), [])
   const placedClear = useMemo(() => coverClear(works), [works])   // M23: every placed room / piece / chest / the table clears its floor
   const coverSkip = useCallback((x: number, z: number) => placedClear(x, z) || (cl.frame.linked && onPath(cl.frame, x, z)) || Math.hypot(x - GATE.x, z - GATE.z) < 5 || Math.hypot(x - GREG.x, z - GREG.z) < 2.5 || Math.hypot(x - THRESHOLD.x, z - THRESHOLD.z) < 2, [cl.frame, placedClear])
-  const ground = useMemo(() => zone.kind === 'glade' ? gladeZoneGround : zone.kind === 'plot' ? (cl.frame.linked ? (x: number, z: number) => Math.max(plotHeightAt(x, z), clusterGround(cl.frame, x, z)) : plotHeightAt) : ww ? ww.heightAt : () => 0, [zone, ww, cl.frame, gladeZoneGround])
+  const ground = useMemo(() => zone.kind === 'glade' ? gladeZoneGround : zone.kind === 'plot' ? (cl.frame.linked ? (x: number, z: number) => Math.max(plotHeightAt(x, z), clusterGround(cl.frame, x, z)) : plotHeightAt) : ww ? crucibleGround(crucible, ww.heightAt) : () => 0, [zone, ww, cl.frame, gladeZoneGround, crucible])   // M493 s2: the City's floor over the Wilds
   // BETA M286 s4: the sun shadow's box follows the keeper's feet (a stable function: the rig reads it every frame)
   const sunGround = useRef(ground); sunGround.current = ground
   const sunShadows = useMemo(() => sunShadowWanted(), [])
@@ -2647,6 +2653,19 @@ function AtherSliceGame() {
   // ?tut=debug (owner or dev only): the beat now, jump to a beat (the save as it stands when that beat begins), reset
   const isOwner = useIsOwner()
   const tune = tuneAsk && tuneAllowed('?tune=1', isOwner)   // ?tune=1 is the OWNER's (shared/tune-gate.ts): ] / [ change the keeper's world
+  // BETA M493 s2: ?crucible=1 once the owner answer is in: site the City over Greg's waymark (CLEAR above the loaded land) and set the
+  // keeper down on the asked pad. Once per page. No flag (or not the owner) = nothing here runs.
+  const crucibleDone = useRef(false)
+  useEffect(() => {
+    if (crucibleDone.current || !ww || !crucibleAllowed(location.search, isOwner) || !ww.byName.has(GREG_WAYMARK.tile)) return
+    crucibleDone.current = true
+    const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
+    const site = { x: gx, z: gz, y: crucibleLift({ x: gx, z: gz }, ww.heightAt, ww.heightAt(gx, gz)) }
+    setCrucibleSite(site)
+    const pad = buildCrucible(CRUCIBLE_SEED, site).pads[crucibleSpawnPad(location.search)]
+    const tile = ww.at(tileOf(pad.x, pad.z).tx, tileOf(pad.x, pad.z).ty)?.name ?? GREG_WAYMARK.tile
+    setHereTile(tile); arrive({ kind: 'wilds', tile }, { x: pad.x, z: pad.z, yaw: pad.yaw }, true)   // queued behind a veil already up
+  }, [ww, isOwner, arrive])
   const [tutDebug, setTutDebug] = useState(false)
   useEffect(() => { setTutDebug(new URLSearchParams(location.search).get('tut') === 'debug') }, [])
   const tutJump = (id: string) => {
@@ -2879,6 +2898,7 @@ function AtherSliceGame() {
         {zone.kind === 'wilds' && ww && held === 'waymark' && !panel && <WaymarkGhost pose={plantPose} height={ww.heightAt} verdict={(x, z) => plantVerdict({ x, z })} onWhy={setWmWhy} />}
         {zone.kind === 'wilds' && ww && <GroundLoot keeper={lootKeeper} ground={ground} can={lootCan} />}
         {zone.kind === 'wilds' && tower && <TowerView tower={tower} />}   {/* M360 s1 */}
+        {crucible && <CrucibleView c={crucible} />}   {/* M493 s2 */}
         {zone.kind === 'wilds' && city && <CityView city={city} />}   {/* M360 s6 */}
         {zone.kind === 'wilds' && lostRuins.length > 0 && <LostGroundsView ruins={lostRuins} wakes={lostWakes} now={lostClock} />}   {/* M384 s1 */}
         {pillar && <BlackLight key={pillar.id} at={pillar} start={pillar.beam} onPlay={t => playBeam(pillar.id, t)} home={zone.kind === 'wilds' ? null : GREG_WAYMARK} keeper={zone.kind === 'wilds' ? pos : poseRef} now={clock} />}   {/* M235 s2: the lost zone's black light */}
