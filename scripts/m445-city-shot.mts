@@ -6,12 +6,14 @@
 // Records __groundPaint (set only on the comic ground) per leg. Exit 0 = both legs shot; this is a reading, not a pass/fail gate.
 //   npx tsx scripts/m445-city-shot.mts [--url https://ather.games] [--out docs/looks/m445-city-2026-12-07]
 import puppeteer from 'puppeteer-core'
+import { mkdirSync } from 'node:fs'
 import { gateToWilds } from './lib/glade-gate.mts'
 import { gladeAtVeil, veilDown } from './lib/veil.mts'
 import { passBirthKit } from './lib/birth-kit.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m445-city-2026-12-07')
+mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const b = await puppeteer.launch({ protocolTimeout: 120000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await b.newPage()
