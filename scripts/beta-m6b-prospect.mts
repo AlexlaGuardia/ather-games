@@ -194,13 +194,19 @@ const work = async (label: string, isMined: () => Promise<boolean | null>, aim: 
   return log
 }
 res.seepWork = await work('seep', async () => !!(await mined()), aimAgain)
+// M446 s14 (edesk 1207-154210): a small seep grows back in ~2 real minutes (prospecting.ts save() drops the expired entry), so read
+// its record HERE, while it is held, the way the stone's is read right after the stone; the end-of-run read is kept as info only
+res.mined = await mined()
+// the first prospecting XP opens the skills walkthrough block (walkthrough.ts W7 'Press "U" to open your skills'): it holds the
+// pointer lock and every click until its own key is pressed, so the stranger does what the card says before the stone
+res.walkAfterSeep = await completeWalk(p, { closeAfter: true })
 await tick(4); await shot('7-after'); await collect(p, () => tick(1))   // M141: walk over what fell
 // M446 s12: the stone (blankstone since M185 s3), the nearest the game holds to the seep, the same real click
 const S = await aimGameNode(p, cwx, cwz, 'stone'); res.stone = S?.id ?? 'none held'
 if (S) res.stoneWork = await work('stone', async () => !!(await minedId(S.id)), async () => {})
 await tick(4); await shot('7b-after-stone'); await collect(p, () => tick(1))
 res.stoneMined = S ? await minedId(S.id) : false
-res.attempts = attempts; res.bag = await readBag(); res.mined = await mined(); res.pageErrors = errs.slice(0, 3)
+res.attempts = attempts; res.bag = await readBag(); res.minedAtEnd = await mined(); res.pageErrors = errs.slice(0, 3)
 console.log(JSON.stringify({ res, seen }, null, 1))
 const bag = res.bag as string[]
 const pass = res.born === true && res.spike === 'worn_spike' && bag.some(x => x.startsWith('blankstone')) && bag.some(x => x.startsWith('raw_mana_shard')) && res.mined === true && res.stoneMined === true && errs.length === 0
