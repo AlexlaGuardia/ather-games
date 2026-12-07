@@ -59,9 +59,8 @@ export async function submitDailyScore(gameId: string, score: number, day: strin
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ game: gameId, score: Math.max(0, Math.floor(score)), id: p.id, name: p.name, day }),
     })
-    if (!r.ok) return null
-    return (await r.json()) as LbResult
-  } catch {
-    return null
-  }
+    if (r.ok) return (await r.json()) as LbResult
+  } catch { /* fall through */ }
+  // M495 s2: a refused / failed submit still shows today's board (the over card read 'no runs yet today' over a full board)
+  return fetchDailyBoard(gameId, day)
 }

@@ -170,8 +170,8 @@ export default function LucernyxPage() {
     let raf = 0
     const draw = (ts: number) => {
       const cv = canvasRef.current
+      raf = requestAnimationFrame(draw) // re-arm FIRST: one bad frame must not freeze the board for the session (M495 s2)
       if (cv) render(cv, boardRef.current, selRef.current, targetsRef.current, hintsRef.current, animRef.current, pulseRef.current, ts)
-      raf = requestAnimationFrame(draw)
     }
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)
@@ -361,7 +361,7 @@ function render(
   const flipped = new Set<number>()
   let moverPos: { x: number; y: number; alpha: number } | null = null
   if (anim) {
-    const el = ts - anim.t0
+    const el = Math.max(0, ts - anim.t0) // M495 s2: a frame stamped before the move began (ts < t0) read hop -1 -> NaN -> the loop died
     // a grey converts as the hop passes its midpoint
     for (let k = 0; k < anim.converts.length; k++) {
       if (el >= (k + 0.5) * anim.hopMs) flipped.add(anim.converts[k])
