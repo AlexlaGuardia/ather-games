@@ -1,0 +1,83 @@
+// ── BETA M445 paint window (world-M445paintwin 12-07): a walk across a WINDOW RE-CENTRE shows no seam ─────────────────────────
+// The comic ground holds only a packed window of the paint layer round the camera (ground-paint.ts gpPaintWindow), re-packed once
+// the camera walks GPW_STEP_M (40 m) from its centre. This check stands at Brightstead's painted plaza (bare url = comic default),
+// reads the window (__groundPaint.rect / recentres), then:
+//   C  shot, window on the camera                 control: C2, same pose 2.5 s later (the scene's own motion)
+//   D  same pose, the window re-centred 38 m off on both axes (__groundComic.winAt: as far off as a walk ever leaves it)
+//   E/F a walk from P to Q past the step: the window re-centres (the shot pair is for the eye)
+// and ASSERTS: the GPU paint texture is the window (<= 48 KB, not the 12 MB layer), C vs D differ no more than C vs C2 (+0.5% of
+// the ground band: the re-centre changed no pixel a keeper sees), the camera did not pull a 38 m-off window back, the walk re-centred.
+// Before the window shipped there is no __groundPaint.recentres: FAIL. Wilds = EliteDesk only (tools/edesk-check.sh).
+//   npx tsx scripts/m445-paintwin-seam.mts [--url https://ather.games] [--out docs/looks/m445-paintwin-2026-12-07] [--gl d3d12|swiftshader]
+import puppeteer from 'puppeteer-core'
+import sharp from 'sharp'
+import { mkdirSync } from 'fs'
+import { dismissStartCard } from './lib/start-card.mts'
+import { wildsAt } from './lib/wilds-tp.mts'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m445-paintwin-2026-12-07'), gl = flag('--gl', 'd3d12')
+mkdirSync(out, { recursive: true })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+const fails: string[] = []; const errs: string[] = []; const shaderErrs: string[] = []
+const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails.push(m) }
+const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70m: 'none' }
+const PLAZA = { x: -510, z: 125 }, YAW = 0, PITCH = -0.22
+const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+const glEnv = gl === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
+const br = await puppeteer.launch({ env: glEnv as Record<string, string>, protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', ...glArgs] })
+
+/** share of the ground band (lower 55% of the frame) whose pixels moved by > 40 in any channel */
+async function diff(a: string, b: string) {
+  const rd = async (f: string) => { const im = sharp(f); const { width, height } = await im.metadata(); const top = Math.round(height! * 0.45); return { d: await im.extract({ left: 0, top, width: width!, height: height! - top }).removeAlpha().raw().toBuffer(), n: width! * (height! - top) } }
+  const A = await rd(a), B = await rd(b); let moved = 0
+  for (let i = 0; i < A.n; i++) { const o = i * 3; if (Math.max(Math.abs(A.d[o] - B.d[o]), Math.abs(A.d[o + 1] - B.d[o + 1]), Math.abs(A.d[o + 2] - B.d[o + 2])) > 40) moved++ }
+  return moved / A.n
+}
+try {
+  const p = await (await br.createBrowserContext()).newPage()
+  p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  p.on('console', m => { if (m.type() === 'error' && /shader|WebGLProgram|program not valid|THREE\.WebGL/i.test(m.text())) shaderErrs.push(m.text().slice(0, 240)) })
+  await p.setViewport({ width: 1280, height: 800 })
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.evaluateOnNewDocument((tut: unknown) => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', JSON.stringify(tut)) }, TUT)
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=11&home=1`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3000)
+  await dismissStartCard(p, 30000).catch(() => false)
+  const gp = () => p.evaluate(() => (window as any).__groundPaint ?? null) as Promise<any>
+  const at = async (x: number, z: number, settle: number) => { await wildsAt(p, x, z, { yaw: YAW, pin: true, log: false, settle }); await p.evaluate((y: number, pt: number) => (window as any).__ather.look?.(y, pt), YAW, PITCH); await sleep(3000) }
+  await at(PLAZA.x, PLAZA.z, 20000)
+  const g0 = await gp()
+  console.log('  READING window at the plaza:', JSON.stringify(g0))
+  ok(g0?.on === 1 && g0?.cells > 0, `bare url plaza: the comic ground draws the paint (${g0?.cells} cells)`)
+  ok(typeof g0?.recentres === 'number' && Array.isArray(g0?.win), `the paint is a WINDOW (__groundPaint.win ${JSON.stringify(g0?.win)}, recentres ${g0?.recentres})`)
+  ok(g0?.texBytes > 0 && g0?.texBytes <= 48 * 1024, `GPU paint texture ${g0?.texBytes} B <= 48 KB (the full layer: ${g0?.full ? Math.round(g0.full[2] * g0.full[3] / 4 * 4 / 1048576 * 10) / 10 + ' MB' : '?'})`)
+  if (Array.isArray(g0?.rect)) {
+    // 1) SAME POSE, two windows: the window re-centred (winAt) as far off the camera as a walk ever leaves it (+38 m on both axes)
+    await p.screenshot({ path: `${out}/c-window-on-camera.png` }); await sleep(2500)
+    await p.screenshot({ path: `${out}/c2-control.png` })
+    const cam = (await gp()).fade as number[], n0 = (await gp()).recentres
+    await p.evaluate((x: number, z: number) => (window as any).__groundComic.winAt(x, z), cam[0] + 38, cam[1] + 38); await sleep(2500)
+    const g1 = await gp()
+    await p.screenshot({ path: `${out}/d-window-off-38m.png` })
+    console.log(`  READING winAt: camera (${cam[0].toFixed(1)}, ${cam[1].toFixed(1)}); rect ${JSON.stringify(g0.rect)} -> ${JSON.stringify(g1.rect)}; recentres ${n0} -> ${g1.recentres}`)
+    ok(g1.recentres === n0 + 1 && g1.rect[0] !== g0.rect[0] && g1.rect[1] !== g0.rect[1], `the window moved off the camera and the camera did not pull it back (recentres ${n0} -> ${g1.recentres})`)
+    const ctl = await diff(`${out}/c-window-on-camera.png`, `${out}/c2-control.png`), seam = await diff(`${out}/c-window-on-camera.png`, `${out}/d-window-off-38m.png`)
+    console.log(`  READING ground band px moved: control (same window, 2.5 s apart) ${(ctl * 100).toFixed(2)}%, window 38 m off ${(seam * 100).toFixed(2)}%`)
+    ok(seam <= ctl + 0.005, `same pose, window 38 m off: ${(seam * 100).toFixed(2)}% of ground px moved <= control ${(ctl * 100).toFixed(2)}% + 0.5% (no seam, no pop)`)
+    // 2) THE WALK: from P (inside the window's step) to Q (past it): the window re-centres once; the shot pair is for the eye
+    const g2 = await gp(), cx = g2.rect[0] + g2.rect[2] / 2
+    const P = { x: cx + 20, z: PLAZA.z }, Q = { x: cx + 62, z: PLAZA.z }
+    await at(P.x, P.z, 8000)
+    const nP = (await gp()).recentres
+    await p.screenshot({ path: `${out}/e-walk-before-recentre.png` })
+    await at(Q.x, Q.z, 8000)
+    const g3 = await gp()
+    await p.screenshot({ path: `${out}/f-walk-after-recentre.png` })
+    console.log(`  READING walk: recentres at P ${nP}, at Q ${g3.recentres}; rect ${JSON.stringify(g2.rect)} -> ${JSON.stringify(g3.rect)}`)
+    ok(g3.recentres > nP && g3.rect[0] > g2.rect[0], `walking ${Math.round(Q.x - P.x)} m east re-centred the window east (${nP} -> ${g3.recentres})`)
+  }
+} catch (e) { ok(false, `crashed ${String(e).slice(0, 300)}`) }
+ok(errs.length === 0 && shaderErrs.length === 0, `0 page / shader errors (${errs.length} / ${shaderErrs.length}) ${[...errs, ...shaderErrs].slice(0, 2).join(' | ')}`)
+await br.close()
+console.log(`m445-paintwin-seam: ${fails.length ? 'FAIL ' + fails.length : 'ALL PASS'}`)
+process.exit(fails.length ? 1 : 0)

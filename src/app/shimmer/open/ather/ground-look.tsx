@@ -267,6 +267,11 @@ function gpFollow(x: number, z: number) {
   if (!GP_FULL) return
   const n = gpWindowCells(fogFarOf(qualityTier()), GP_FULL.cell)
   if (GP_WIN && GP_N === n && !gpWindowStale(GP_WIN, x, z)) return
+  gpPack(x, z, n)
+}
+/** re-pack the window centred on (x, z) (the camera; the check's winAt hook may put it anywhere the camera's step allows) */
+function gpPack(x: number, z: number, n: number) {
+  if (!GP_FULL) return
   const same = !!GP_WIN && GP_N === n
   GP_WIN = gpPaintWindow(GP_FULL, x, z, n, same ? GP_WIN : null); GP_N = n; GP_RECENTRES++
   const old = KU.uGP.value
@@ -301,7 +306,9 @@ function comicSetup() {
   if (!KU.uGP.value) setGroundPaint(null)   // M367 s1: a 1x1 empty paint until a layer lands
   if (typeof window !== 'undefined') (window as unknown as { __groundComic?: unknown }).__groundComic = { mode: COMIC_MODE, dens: COMIC_DENS_Q, noiseBytes: CALM_RES * CALM_RES * 4,
     /** same-page A/B for the check: comic off (today's tiles) without a reload */ on: (v: boolean) => { KU.uComic.value = v ? 1 : 0 },
-    /** M367 s1: hand the ground a paint layer on this page (the check's garden A/B; the game uses the live layer) */ paint: (m: GroundPaint | null) => setGroundPaint(m) }
+    /** M367 s1: hand the ground a paint layer on this page (the check's garden A/B; the game uses the live layer) */ paint: (m: GroundPaint | null) => setGroundPaint(m),
+    /** M445: re-centre the paint window on (x, z) without moving the camera (the seam check's worst case: the window as far off as a walk leaves it) */
+    winAt: (x: number, z: number) => { if (GP_FULL) gpPack(x, z, GP_N || gpWindowCells(fogFarOf(qualityTier()), GP_FULL.cell)); return GP_RECENTRES } }
 }
 const glf = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : String(v))
 const COMIC_DECL = '\nuniform float uComic;\nuniform float uComicMode;\nuniform float uComicDens;\nuniform sampler2D uCalmNoise;\nuniform sampler2D uGP;\nuniform float uGPOn;\nuniform vec4 uGPRect;\nuniform vec4 uGPFade;\n' +
