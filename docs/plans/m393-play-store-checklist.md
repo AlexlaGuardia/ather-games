@@ -21,15 +21,15 @@ see its README). Status per line: **HAVE** (done, where) / **MISSING** (dev work
 | 64-bit only: pure WebView app, no native libs of ours | **HAVE** |
 | Works offline after one launch (Play has no hard rule; it is the "more than a website" answer) | **HAVE** `/magi/sw.js` (proof on the M393 row) |
 | Google sign-in inside the WebView is blocked by Google (`disallowed_useragent`) | **MISSING** system-browser sign-in + App Link back; needs `/.well-known/assetlinks.json` with the signing SHA-256 (after the account) |
-| App icon (adaptive, 432 px foreground) + splash | **MISSING** Capacitor defaults today; needs Magi art (see §2) |
+| App icon (adaptive, 432 px foreground) + splash | **HAVE (proposals, s2)** adaptive layers for icons A + C: `docs/looks/m393-s2-2026-12-07/art/adaptive-{a,c}-{fg,bg}-432.png` (mark inside the 66 dp safe circle). **NEEDS ALEX** pick, then wire into `mobile/magi` res (not wired yet: Capacitor defaults still). Splash **MISSING** |
 | Push (turn / table filling) | **MISSING** later slice (Firebase project = **NEEDS ALEX**) |
 
 ## 2. Store listing assets
 | Item | Spec | Status |
 |---|---|---|
-| App icon | 512 x 512 PNG, 32-bit, max 1 MB | **MISSING** only the Ather `/icon-512.png` exists; Magi needs its own (Alex art call, or a generated one from the card art) |
-| Feature graphic | 1024 x 500 PNG/JPG, no alpha | **MISSING** |
-| Phone screenshots | 2-8, 16:9 or 9:16, each side 320-3840 px (1080 x 1920 is safe) | **MISSING** can be shot from prod at 390 x 844 @2x+ (lobby, board, packet open, deck builder); no account needed, next slice |
+| App icon | 512 x 512 PNG, 32-bit, max 1 MB | **HAVE (3 proposals, s2)** `docs/looks/m393-s2-2026-12-07/art/icon-{a,b,c}-512.png`: A the classic card back's cursive M, B the Mana fox face, C a fanned hand of three. 512x512 RGBA, <=212 KB. **NEEDS ALEX** pick |
+| Feature graphic | 1024 x 500 PNG/JPG, no alpha | **HAVE (2 proposals, s2)** `docs/looks/m393-s2-2026-12-07/art/feature-{1,2}-1024x500.png` (RGB, no text): 1 the four elements fanned over the back, 2 the cursive M + a dealt row. **NEEDS ALEX** pick |
+| Phone screenshots | 2-8, 16:9 or 9:16, each side 320-3840 px (1080 x 1920 is safe) | **HAVE (7, s2)** `docs/looks/m393-s2-2026-12-07/screens/01..07.png`, 1080x1920, real play on prod /magi (360x640 Android @3x, signed-in test keeper, not owner): lobby, store, packet, deck builder, table, hand, played. Re-shoot: `scripts/m393-magi-store-shots.mts`. **NEEDS ALEX** keep/drop (the table shows the test handle `magi_player`) |
 | 7" / 10" tablet screenshots | optional, only if we declare tablet support | skip |
 | Short description | max 80 chars | **NEEDS ALEX** / @lark (player-facing) |
 | Full description | max 4000 chars | **NEEDS ALEX** / @lark; the page's own metadata line is the seed: "Play Magi, a tavern card game of sets and stakes. Four elements, seven runes, twenty truths, one winner." |
@@ -90,3 +90,14 @@ Collected only when the player signs in (Google); playing signed-out sends nothi
 2. Lane: icon + feature graphic + screenshots; privacy Magi paragraph; delete-account link in the app.
 3. EliteDesk: upload key + `bundleRelease` AAB; Play App Signing; `assetlinks.json` on ather.games; system-browser sign-in.
 4. Internal test track (Alex's phone) -> closed test (12 testers x 14 days, personal accounts) -> production review (days).
+
+## 9. Art licence per asset (s2, for the store graphics)
+| Asset | Licence | In the store graphics? |
+|---|---|---|
+| `/magii/c/*.webp` card faces | flux-kontext-pro off the locked base forms (`tools/art/magii/card_full_gen.py` MODEL) = commercial | yes (icons B/C, features, screenshots) |
+| Cursive M (card back) | Great Vibes glyph, SIL OFL 1.1 = commercial OK | yes (icon A, features) |
+| Element colours, emblems/chips (`/open/icons/*.svg`) | code-made | yes |
+| `/magii/spirits/*`, `/magii/runes*/*` | flux-2-dev = NON-COMMERCIAL | no (not on the default /magi table since cards2) |
+| `/magii/tavern-bg.webp`, `/magii/tavern-table.webp` | **UNTRACED** (no generator found; akatskii-web era, Jun 2026) | not in icons/features; **they ARE the page/table backdrop in every screenshot** -> trace or replace before upload |
+| `/magii/card.webp` | flux-schnell (`scripts/gen_cards.py`, Apache-2.0) | no (arcade tile only) |
+Sheet for Alex: `docs/looks/m393-s2-2026-12-07/sheet.jpg`. Renderers: `scripts/m393-magi-store-art.mts`, `tools/art/magii/m393_store_sheet.py` (verifies sizes/modes).
