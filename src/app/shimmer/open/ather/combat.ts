@@ -588,6 +588,10 @@ export const holdsBorder = (c: Combat, h: Hollow, x: number, z: number) =>
 export const SETTLE = 1.5
 /** Is the strays' top-up due? Never before the keeper has SETTLED (M120 s3c: the first ring could sit round the spot they left). */
 export const topUpDue = (popT: number, settled: number) => popT <= 0 && settled > SETTLE
+/** May a stray be born at (x, z)? `owner` = who owns the ground (the page's groundOwner: district first inside a ring, M445 s5);
+ *  `live` = that owner is an uncleared node near the fight. Unowned ground (no tile) peoples as before; cleared ground stays quiet. */
+export const strayGround = (owner: (x: number, z: number) => string | null | undefined, live: (id: string) => boolean) =>
+  (x: number, z: number) => { const id = owner(x, z); return !id || live(id) }
 
 /** Keep the Wilds peopled round the keeper: top up in a ring out of sight, in PACKS (M120), cull the far ones. */
 /** M156 s5 (Alex 12-01 "let them get spawns as well"): in a party the HOST also peoples the ground round each mate, each with its own

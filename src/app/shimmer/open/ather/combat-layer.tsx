@@ -25,7 +25,7 @@ import { useLoadout } from '../shared/loadout'
 import { useBirth } from '../birth-gate'
 import { weaponDef } from '../../engine/weapons'
 import { wornBubble } from '../shared/bubble-view'   // BETA M451: the bubble around me takes a blow first (combat.ts hurtKeeper)
-import { hurtKeeper } from './combat'   // M451 check hook (__fight.blow)
+import { hurtKeeper, strayGround } from './combat'   // M451 check hook (__fight.blow)
 import { groundEntry, sees, BODY_Y, BODY_R } from './combat'   // BETA M459 s3: the aim assist's line of sight + body
 import { setAssistSource } from '../shared/aim-assist'   // BETA M459 s3: the pad's aim assist reads the Hollows from here
 import { newCombat, stepCombat, punchHollow, applyNetHit, remoteH, takeNetHurts, skinOf, fire, reload, populate, revive, spawnHollow, spawnCrawler, SETTLE, topUpDue, HEAD_Y, fxOn, SHAMBLER, FLOATER, POOLER, poolerScale, type Combat, type Terrain, type CombatEvent, type Hollow, type HollowKind, stepTrigger, dropBurst, swapGun, stepAway, canReload, heldGun, M151, groupPack } from './combat'
@@ -1196,7 +1196,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       // strays thicken round an infected node; during a champion fight the waves are the only adds
       const near = nodesRef.current.some(n => !spent.current.has(n.id) && Math.hypot(n.x - feet.x, n.z - feet.z) < STRAY_R)
       const own = ownerRef.current
-      const infested = own ? (x: number, z: number) => { const id = own(x, z); return !id || (!spent.current.has(id) && !probeSpent.current.has(id) && nodesRef.current.some(n => n.id === id)) } : undefined
+      const infested = own ? strayGround(own, id => !spent.current.has(id) && !probeSpent.current.has(id) && nodesRef.current.some(n => n.id === id)) : undefined
       C.drained = infested ?? (() => true)   // M120 s2: poolers pool only on drained ground (cleared country stays apart)
       // M156 s5: in a party the strays well up round each mate too (the host's sim, the host's ground; a mate at the champion's fight gets none)
       const ch = C.champ, mates = C.bubbles ? undefined : net.current.mates?.map(o => ({ x: o.x, z: o.z, target: ch && thereAt(C, ch, o) ? 0 : nodesRef.current.some(n => !spent.current.has(n.id) && Math.hypot(n.x - o.x, n.z - o.z) < STRAY_R) ? 11 : 7 }))

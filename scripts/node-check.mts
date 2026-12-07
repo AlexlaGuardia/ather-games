@@ -178,9 +178,31 @@ await p.evaluate((x, z) => (window as any).__ather.tp(x, z + 3, 0), other.x, oth
 await p.waitForFunction(() => [...document.querySelectorAll('div,span')].some(d => !d.children.length && /infected ground/i.test(d.textContent ?? '')), { timeout: 30000 }).catch(() => {})
 const otherTag = await hudTag()
 console.log(JSON.stringify({ tag: tag.slice(0, 60), otherTag: otherTag.slice(0, 60), other: other?.id }))
-const res = { quiet, blots, before, hudBars, tell, ...champLegs, cleared: (ledger.clean ?? []) as string[], gone, of: nodes.length }
+// ★ M445 s5 (Alex 12-07): STRAYS POOL IN UNCLEARED DISTRICTS. Stand on an uncleared district's ground, well off its champion (no wake:
+//   WAKE_R 26), and give the top-up game time: strays must be born on that district's ground (ownerAt = d:<city>:<key>). Before s5 the
+//   fight read the old ringed zone (always clean) and city ground stayed empty. The cleared district (n, C) stays quiet (the quiet leg).
+//   The spot = the uncleared district's first seed (districts.ts), read from the game module (no mirror).
+const { CITIES } = await import('../src/app/shimmer/open/ather/districts')
+const ring = CITIES.flatMap(c => c.districts.map(d => ({ id: `d:${c.id}:${d.key}`, seed: d.seeds[0], champ: d.champ })))
+const unclearedD = ring.find(d => d.id === (n.id === 'd:brightstead:B' ? 'd:brightstead:D' : 'd:brightstead:B'))   // a fresh profile: every district but n is uncleared
+const strays: { district: string | null; bornThere: number; total: number; inCity: number; far: number } = { district: unclearedD?.id ?? null, bornThere: 0, total: 0, inCity: 0, far: 0 }
+if (unclearedD) {
+  const [sx, sz] = unclearedD.seed
+  strays.far = Math.round(Math.hypot(sx - unclearedD.champ.x, sz - unclearedD.champ.z))
+  await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, 0), sx, sz)
+  await god()
+  const n0 = await p.evaluate(() => (window as any).__ather.combat().nextId)
+  const born = () => p.evaluate((id: string, n0: number) => { const A = (window as any).__ather, c = A.combat(); A.combat().keeper.hp = c.keeper.maxHp
+    return { there: c.hollows.filter((h: any) => h.id >= n0 && A.ownerAt(h.x, h.z) === id).length, total: c.hollows.length, inCity: c.hollows.filter((h: any) => /^d:/.test(A.ownerAt(h.x, h.z) ?? '')).length, champ: !!c.champ } }, unclearedD.id, n0)
+  const r = await waitFor(clk, async () => (await born()).there >= 2, { gameS: 25, capRealS: 420, pollMs: 1000 })
+  const b2 = await born(); strays.bornThere = b2.there; strays.total = b2.total; strays.inCity = b2.inCity
+  console.log('district strays', JSON.stringify({ ...strays, champ: b2.champ, ok: r.ok, gameS: +r.gameS.toFixed(1) }))
+  await shot(`${out}/node-7-district-strays.png`)
+}
+const res = { quiet, blots, before, hudBars, tell, ...champLegs, cleared: (ledger.clean ?? []) as string[], gone, of: nodes.length, strays }
 console.log(JSON.stringify(res))
 const pass = ledgerRaw !== null && blots === 0 && !before && hudBars && !!tell && Object.values(champLegs).every(Boolean) && res.cleared.includes(n.id) && gone && quiet <= 1 && /cleared ground/i.test(tag) && /infected ground/i.test(otherTag) && other.id !== n.id
+  && !!unclearedD && strays.bornThere >= 1
 console.log(pass ? 'PASS' : 'FAIL')
 await b.close()
 process.exit(pass ? 0 : 1)

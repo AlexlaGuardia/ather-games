@@ -1015,10 +1015,10 @@ function AtherSliceGame() {
   const standingRef = useRef(standing); standingRef.current = standing
   const fightNodes = useMemo(() => { if (!infNodes.length) return nearNodes; const p = pos.current; return [...nearNodes, ...infNodes.filter(n => Math.abs(n.x - p.x) < 450 && Math.abs(n.z - p.z) < 450)] }, [nearNodes, infNodes])
   // M445 s4: the GROUND (HUD tag, waymarks, __ather.ownerAt) asks the district first: inside a ring the old zones are always clean, so an
-  // uncleared district read 'cleared ground'. The fight's strays keep the zone owner (strayOwner): no Hollows in city ground yet (unruled).
+  // uncleared district read 'cleared ground'. M445 s5 (Alex 12-07): the fight's strays read the same ground, so Hollows pool in an
+  // uncleared district until it is cleared (combat.ts strayGround); cleared districts stay quiet, the wilds outside rings are unchanged.
   const groundNode = useMemo(() => nodeOwner && districtFirst(liveCities, nodeOwner), [nodeOwner])
   const groundOwner = useMemo(() => !groundNode || !infNodes.length || !net ? groundNode : (x: number, z: number) => infectedGround(infectionRef.current.state, net.settlements, x, z) ?? groundNode(x, z), [groundNode, infNodes, net])
-  const strayOwner = useMemo(() => !nodeOwner || !infNodes.length || !net ? nodeOwner : (x: number, z: number) => infectedGround(infectionRef.current.state, net.settlements, x, z) ?? nodeOwner(x, z), [nodeOwner, infNodes, net])
   // M235: + each infected zone's old section ids, so a waymark bound on a section before the fuse still reads its zone (M75)
   const infectedSet = useMemo(() => new Set([...nodes, ...infNodes].flatMap(n => [n.id, ...(fused.members.get(n.id) ?? [])])), [nodes, infNodes, fused])
   infRef.current = infectedSet
@@ -2922,7 +2922,7 @@ function AtherSliceGame() {
         {terrain && (
           <CombatLayer spirits={spiritFight} T={fightTerrain!} roofs={roofs} onRoofFell={onRoofFell} nests={lostNests} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
             groundAt={ww ? (x: number, z: number) => biomeGround(ww.biomeAt(x, z)) : undefined}
-            paused={walkPause} safe={WILDS_SAFE} onEvents={onCombat} onHud={onCombatHud} reviveKey={reviveKey} armed={stance.kind === 'weapon' && !!held} gunId={stance.kind === 'weapon' ? held : null} reloadTick={reloadTick} mana={manaRef.current} skin={skinRef.current} nodes={fightNodesC} ownerOf={strayOwner} casts={castQueue} onCast={onCast} eats={eatQueue} sight={sightRef} channel={castChannel} />
+            paused={walkPause} safe={WILDS_SAFE} onEvents={onCombat} onHud={onCombatHud} reviveKey={reviveKey} armed={stance.kind === 'weapon' && !!held} gunId={stance.kind === 'weapon' ? held : null} reloadTick={reloadTick} mana={manaRef.current} skin={skinRef.current} nodes={fightNodesC} ownerOf={groundOwner} casts={castQueue} onCast={onCast} eats={eatQueue} sight={sightRef} channel={castChannel} />
         )}
         {folkTalk.node && folkTalk.bubbleAt && zone.kind !== 'plot' && <TalkBubble at={folkTalk.bubbleAt} name={folkTalk.name} line={folkTalk.node.line} scene={(folkTalk.node as { scene?: string }).scene} />}
         {zone.kind === 'plot' && tableVisit && !visitNow && (() => {   /* M61: your Greg never stands at a mate's table */ const g = TABLE_STOP.at, p = poseRef.current; return (

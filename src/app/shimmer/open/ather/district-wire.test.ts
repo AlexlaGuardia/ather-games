@@ -9,6 +9,7 @@ import { districtFirst, zoneModel, cleanOf, downAt, absorb, greyAt, nodeOf, ledg
 import { BRIGHTSTEAD_CITY, CITIES, districtId, campId, freshZones, migrateZones, rollCreep, clearedSettlements, type City, type ZoneState } from './districts'
 import { GAME_DAY_MS as D, type WildsNode } from './nodes'
 import { GARDEN_KEY_SPECS } from '@/lib/keeper-key-specs'
+import { strayGround } from './combat'
 import { WILDS_KEYS } from '@/lib/accounts/reset-wilds'
 let pass = 0, fail = 0
 const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
@@ -116,6 +117,26 @@ ok(/migrateZones\(/.test(src) && /loadZones\(\)/.test(src), 'the page migrates a
 ok(/const groundNode = useMemo\(\(\) => nodeOwner && districtFirst\(liveCities, nodeOwner\)/.test(src) && /\?\? groundNode\(x, z\)/.test(src), 'the page\'s groundOwner asks the district first')
 ok(/ownerAt: \(x: number, z: number\) => groundOwner\?\.\(x, z\)/.test(src), '__ather.ownerAt reads the ground owner (district first)')
 ok(/groundRef\.current = \(x, z\) => \{ const id = groundOwner\?\.\(x, z\)/.test(src), 'the HUD ground tag reads groundOwner')
+
+// ── M445 s5 (Alex 12-07): STRAYS POOL IN UNCLEARED DISTRICTS. The fight's stray gate (combat.ts strayGround) reads the page's
+//    groundOwner (district first): uncleared B (a live node) spawns, cleared C (gone from the nodes) stays quiet, wilds unchanged.
+{
+  const zoneOwner = (x: number, z: number) => (x > 0 ? 'zEast' : 'zWest')
+  const g = districtFirst(() => CITIES, zoneOwner)
+  const B = BRIGHTSTEAD_CITY.districts.find(d => d.key === 'B')!, Cd = BRIGHTSTEAD_CITY.districts.find(d => d.key === 'C')!
+  // the live nodes near the fight: uncleared B and one infected wilds zone; cleared C and the ringed (always clean) zones are not in it
+  const live = new Set([districtId('brightstead', 'B'), 'zEast'])
+  const may = strayGround(g, id => live.has(id))
+  ok(may(B.champ.x, B.champ.z + 3), 'a stray may be born on uncleared district B ground')
+  ok(!may(Cd.champ.x, Cd.champ.z), 'no stray on cleared district C ground')
+  const r = BRIGHTSTEAD_CITY.ring, east = { x: Math.max(r.x + r.r + 50, 1), z: r.z }
+  ok(!CITIES.some(c => Math.hypot(east.x - c.ring.x, east.z - c.ring.z) <= c.ring.r) && may(east.x, east.z) === live.has(zoneOwner(east.x, east.z)), 'outside every ring the wilds zone rule is unchanged')
+  ok(strayGround(() => undefined, () => false)(0, 0), 'unowned ground (no tile) peoples as before')
+  // the old zone owner (the pre-s5 strayOwner) reads the ringed zone inside B, which is never a live node: B stayed empty
+  ok(!strayGround(zoneOwner, id => live.has(id) && id !== 'zEast')(B.champ.x, B.champ.z + 3), 'contrast: the zone owner alone leaves B quiet (the s4 bug shape)')
+}
+ok(/ownerOf=\{groundOwner\}/.test(src) && !/strayOwner/.test(src), 'the fight\'s strays read groundOwner (district first); strayOwner is gone')
+ok(/strayGround\(own, id =>/.test(readFileSync('src/app/shimmer/open/ather/combat-layer.tsx', 'utf8')), 'combat-layer gates strays through strayGround')
 
 console.log(`district-wire: ${pass} PASS, ${fail} FAIL`)
 if (fail) process.exit(1)
