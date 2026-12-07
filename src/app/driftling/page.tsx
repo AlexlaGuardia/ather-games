@@ -39,6 +39,7 @@ import {
   type ElementId,
 } from './lib/driftling'
 import { sfx } from './lib/sfx'
+import { driftlingSummary } from '@/lib/arcade/lines-1207a' // lark 12-07a §3 (signed)
 import { isNewBest } from '@/lib/arcade/sfx-takes'
 import { stepUp } from '@/lib/arcade/sfx-cues'
 import { music } from './music'
@@ -106,6 +107,7 @@ export default function DriftlingPage() {
   useEffect(() => (phase === 'ready' ? sfx.armLoop('attract') : undefined), [phase])
   const [endReason, setEndReason] = useState<'eaten' | 'time' | null>(null)
   const [tierName, setTierName] = useState(cap(LADDER[START_TIER].key))
+  const [tier, setTier] = useState(START_TIER) // lark 12-07a §3: the end summary keys on the tier, not the name
   const [score, setScore] = useState(0)
   const [branch, setBranch] = useState<ElementId | null>(null)
   const [apex, setApex] = useState<string | null>(null)
@@ -136,6 +138,7 @@ export default function DriftlingPage() {
     deck.current = { active: false, x: 0, y: 0 }
     keys.current.clear()
     setTierName(cap(LADDER[START_TIER].key))
+    setTier(START_TIER)
     setScore(0)
     setBranch(null)
     setApex(null)
@@ -221,7 +224,7 @@ export default function DriftlingPage() {
         deepRef.current = deep
         if (deeper && !ev.eaten && !ev.timeup) sfx.play('deeper') // M494 s3: silent until its row is yay
         if (ev.grew || ev.forkLocked) growFx.current = 0.7 // fire the payoff burst
-        if (ev.grew) setTierName(tierLabel(w.tier, w.branch))
+        if (ev.grew) { setTierName(tierLabel(w.tier, w.branch)); setTier(w.tier) }
         if (ev.forkLocked) { setBranch(w.branch); setApex(apexName(w)) }
         if (ev.eaten || ev.timeup) {
           sfx.play(ev.timeup ? 'grow' : 'death') // time-up is a proud finish; eaten is the sting
@@ -421,7 +424,7 @@ export default function DriftlingPage() {
                 : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/45 tracking-wider">best {fmtScore(best)}</div>}
             {/* run summary — how far you climbed, written as the run's little story */}
             <div className="gx-label text-[10px] font-mono text-[#9fd6e0]/55 tracking-wider mt-0.5">
-              became <span style={{ color: accent }}>{tierName}</span> · ate <span className="text-[#e8feff] tabular-nums">{fmtScore(eaten)}</span>{branch ? <> · <span style={{ color: accent }}>{cap(branch)}</span>-line</> : ''}
+              {(() => { const s = driftlingSummary(tier, START_TIER, tierName, eaten); return <span data-drift-summary>{s.lead} <span style={{ color: accent }}>{s.name}</span> · {s.tail === 'never fed' ? s.tail : <>ate <span className="text-[#e8feff] tabular-nums">{fmtScore(eaten)}</span></>}</span> })()}{branch ? <> · <span style={{ color: accent }}>{cap(branch)}</span>-line</> : ''}
             </div>
             <p className="text-[10px] leading-relaxed text-[#9fd6e0]/70 max-w-[250px] italic mt-0.5">
               {endReason === 'time'

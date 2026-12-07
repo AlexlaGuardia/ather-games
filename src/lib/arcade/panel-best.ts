@@ -4,6 +4,7 @@
 // and only when the panel mounts).
 
 import { loadDailyBest } from './daily'
+import { GRAVITAR_PANEL_ENDLESS } from './lines-1207a' // lark 12-07a §2b (signed)
 
 export type BestRow = { label: string; value: number; unit?: string }
 type Spec = {
@@ -19,7 +20,7 @@ export const PANEL_BEST: Record<string, Spec> = {
   atherdash: { endless: { label: 'endless', load: () => import('@/app/atherdash/lib/atherdash').then((m) => m.loadHiScore()) }, daily: true, board: true },
   dewdrop: { endless: { label: 'endless', load: () => import('@/app/dewdrop/lib/dewdrop').then((m) => m.loadBest()) }, daily: true, board: true },
   driftling: { endless: { label: 'endless', load: () => import('@/app/driftling/lib/driftling').then((m) => m.loadBest()) }, daily: true, board: true },
-  gravitar: { endless: { label: 'best', load: () => import('@/app/gravitar/lib/gravitar').then((m) => m.loadBest()) }, daily: true, board: true },
+  gravitar: { endless: { label: GRAVITAR_PANEL_ENDLESS, load: () => import('@/app/gravitar/lib/gravitar').then((m) => m.loadBest()) }, daily: true, board: true },
   lucernyx: { endless: { label: 'best', unit: 'wins', load: () => import('@/app/lucernyx/lib/lucernyx').then((m) => m.loadWins()) } },
   rekindle: { board: true },
   seedfall: { endless: { label: 'garden', load: () => import('@/app/seedfall/lib/seedfall').then((m) => m.loadGarden().planted) }, daily: true, board: true },

@@ -115,7 +115,7 @@ check(reached2, `#bot the bot cleared level 1 and the game moved on to level 2 (
 if (reached2) {
   await sleep(150); await shot('b-level2-banner')
   check(walls(at2.grid) === walls(rows[1]), '#bot level 2 is warren 2')
-  check(/level 2/i.test((await hud()) ?? ''), `#bot HUD reads "${await hud()}"`)
+  check(/warren 2/i.test((await hud()) ?? ''), `#bot HUD reads "${await hud()}"`)
   check(at2.score >= (beforeClear?.score ?? 1e9) && at2.score >= 900, `#bot score carried (${beforeClear?.score} before the last dewdrop -> ${at2.score})`)
   check(at2.lives >= 1 && at2.lives === (beforeClear?.lives ?? -1), `#bot lives carried (${beforeClear?.lives} -> ${at2.lives})`)
   check(at2.tune.ghost > 3.5 && at2.tune.fright < 6.5 && at2.tune.scatter < 6, `#bot level 2 is harder ${JSON.stringify(at2.tune)}`)

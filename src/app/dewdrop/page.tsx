@@ -37,6 +37,7 @@ import {
   type Dir,
 } from './lib/dewdrop'
 import { sfx } from './lib/sfx'
+import { DEWDROP_LEVEL_LABEL, dewdropLevelBanner } from '@/lib/arcade/lines-1207a' // lark 12-07a §1 (signed)
 import { isNewBest } from '@/lib/arcade/sfx-takes'
 import { wearingOff, isCombo } from '@/lib/arcade/sfx-cues'
 
@@ -327,7 +328,7 @@ export default function DewdropPage() {
       <div className="w-full mb-2 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH, DPAD_RESERVE) }}>
         <span className="gx-label text-[10px]" style={{ color: ACCENT }}>dew</span>
         <span data-score className="gx-label text-[10px] text-[#e8feff] tabular-nums">{fmtScore(score)}</span>
-        <span data-level className="gx-label text-[10px] tabular-nums ml-3" style={{ color: ACCENT }}>level <span className="text-[#e8feff]">{level}</span></span>
+        <span data-level className="gx-label text-[10px] tabular-nums ml-3" style={{ color: ACCENT }}>{DEWDROP_LEVEL_LABEL} <span className="text-[#e8feff]">{level}</span></span>
         <span data-lives className="gx-label text-[10px] tracking-wider ml-auto flex items-center gap-1">
           {Array.from({ length: Math.max(0, lives) }).map((_, i) => (
             <span key={i} className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: DEWBEAR_COLOR, boxShadow: `0 0 6px ${DEWBEAR_COLOR}` }} />
@@ -558,7 +559,7 @@ function drawLevelUp(ctx: CanvasRenderingContext2D, level: number, left: number)
   ctx.font = 'bold 22px ui-monospace, monospace'
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
   ctx.fillStyle = ACCENT; ctx.shadowBlur = 14; ctx.shadowColor = ACCENT
-  ctx.fillText(`LEVEL ${level}`, VW / 2, VH / 2)
+  ctx.fillText(dewdropLevelBanner(level), VW / 2, VH / 2) // lark 12-07a §1 (signed)
   ctx.restore()
 }
 

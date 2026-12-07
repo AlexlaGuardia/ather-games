@@ -20,6 +20,7 @@ import {
   type World,
 } from './lib/gravitar'
 import { sfx } from './lib/sfx'
+import { GRAVITAR_SHIELD_LIT, gravitarShieldDown } from '@/lib/arcade/lines-1207a' // lark 12-07a §2a (signed)
 import { isNewBest } from '@/lib/arcade/sfx-takes'
 import { fellTo } from '@/lib/arcade/sfx-cues'
 import { fmtScore } from '@/lib/arcade/format'
@@ -258,7 +259,7 @@ export default function GravitarPage() {
         <span className="text-[#e8feff] text-lg tabular-nums leading-none" style={{ textShadow: '0 0 8px #37e6ff70' }}>{fmtScore(score)}</span>
         <span className="text-[9px] tracking-[0.2em] uppercase text-[#7fd8e6]/30 ml-1">best {fmtScore(best)}</span>
         <span data-gv-shield={shield ? '1' : '0'} className="text-[9px] tracking-[0.2em] uppercase ml-1" style={{ color: shield ? ATHER : '#7fd8e6', opacity: shield ? 0.85 : 0.35, textShadow: shield ? '0 0 6px #37e6ff' : 'none' }}>
-          {shield ? '◆ shield' : `◇ ${recharge}`}
+          {shield ? GRAVITAR_SHIELD_LIT : gravitarShieldDown(recharge)}
         </span>
       </div>
       <div className="w-full mb-1.5 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
