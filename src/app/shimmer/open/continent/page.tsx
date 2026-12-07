@@ -133,7 +133,7 @@ import { nyxPadsOn } from '../../world/nyx-foundations'
 import { StationHall } from './station-hall'
 import { StationOpening, StationOpenHud, type OpenUi } from './station-open-view'
 import { OPEN_EXIT_1, OPEN_EXIT_2 } from '../shared/station-open-lines'
-import { layCourse, courseBoxes } from './station-course'   // BETA M402 s1: the spine's act 1 (behind ?spine=1)
+import { layCourse, courseBoxes, coursePieces, isCoursePiece } from './station-course'   // BETA M402 s1: the spine's act 1 (behind ?spine=1)
 import { spineEntry, useSpine, putSpine, setSpineSpot, useSpineGuide, getSpine as spineNow0, spineFlagOn } from '../shared/spine-store'
 import { heardIntro, runAgain, advance, fmtTime, sceneFor, spineQuest, openGaleHaven, spineLoadStart, spineSkipsStartCard } from '../shared/spine'
 import { courserTick, spineMayDrive, courserWheelWas, ownCourserSpot, courserLate, courserAtLoad } from './spine-courser'   // BETA M402 s3: act 3, the Courser home
@@ -1492,7 +1492,7 @@ function ContinentRideGame() {
   const nyxParts = useMemo<ZonePart[]>(() => R && nyxZones.length ? zoneParts(nyxZones, (x, z) => R.groundAt(x, z)) : [], [R, nyxZones])
   // M330: the pieces placed on Nyx (World Builder Place mode): on the region's ground, drawn, and the solid ones block the walker
   const [nyxProps, setNyxProps] = useState<Prop[]>([])
-  const nyxScenery = useMemo(() => R && nyxProps.length ? sceneryPlaced(nyxProps, (x, z) => R.groundAt(x, z)) : [], [R, nyxProps])
+  const nyxScenery = useMemo(() => R && nyxProps.length ? sceneryPlaced(nyxProps.filter(p => !isCoursePiece(p)), (x, z) => R.groundAt(x, z)) : [], [R, nyxProps])   // M431 s1: the course's pieces are drawn live by StationCourse
   const nyxBoxes = useMemo(() => [...zonePartBoxes(nyxParts), ...sceneryBoxes(nyxScenery)], [nyxParts, nyxScenery])
   // M336 s2: THE Travelers Station piece (one, inside Rune Hold: world/prop-roles.ts theStation). With one: the Rune Hold landing stands in
   // front of it, Veyra stands at it and E there is the Station's door, Rune Hold's pitstop points at it, the old Station door is not lit.
@@ -1511,9 +1511,11 @@ function ContinentRideGame() {
   useSpineGuide('continent')
   const course = useMemo(() => {
     const q = R?.meta.places.find(p => p.id === LANDING)
-    if (R && spine && stationCutOf(R)) return stationCutOf(R)!.course   // M423: on the strip cut along the Station's left
-    return R && q && spine ? layCourse(q.x, q.z, townRadius(q), R.meta.roads.map(r => r.pts.map(q => [q[0], q[1]] as [number, number]))) : null
-  }, [R, !!spine])   // eslint-disable-line react-hooks/exhaustive-deps
+    // M431 s1 (Alex 12-07): the course pieces he placed in the World Builder build the course; any kind unplaced keeps today's
+    const base = R && spine && stationCutOf(R) ? stationCutOf(R)!.course   // M423: on the strip cut along the Station's left
+      : R && q && spine ? layCourse(q.x, q.z, townRadius(q), R.meta.roads.map(r => r.pts.map(q => [q[0], q[1]] as [number, number]))) : null
+    return base ? coursePieces(base, nyxProps) : null
+  }, [R, !!spine, nyxProps])   // eslint-disable-line react-hooks/exhaustive-deps
   const courseGround = useCallback((x: number, z: number) => (R ? R.groundAt(x, z) : 0), [R])
   // BETA M432: THE GAME OPENING. A keeper on act 1 who has not heard Veyra yet spawns on the course beside her (station-open.ts)
   const [opening, setOpening] = useState(false)

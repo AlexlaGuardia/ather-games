@@ -181,11 +181,31 @@ function waterLily(): G {
   return join([...pad(r, 0.45, 0, 0, 0.6), ...petals(9, 0.26, 0.42, '#e9b9cf', 0), ...petals(7, 0.24, 0.95, '#f7e6ee', 0.5), tone(new THREE.OctahedronGeometry(0.055, 0).translate(0.02, 0.1, 0), '#e6c877', r, 0.1)])
 }
 
+// ── M431 s1 (Alex 12-07 "set up the obstacle course myself in creative"): the STATION COURSE's pieces, placed on Nyx in the World
+//    Builder (graybox, the course view's own colours). The game draws its live course from them (station-course.ts coursePieces), not these.
+function courseStart(): G {
+  const r = rng(71), parts = [tone(box(2.4, 0.06, 2.4, 0, 0.03, 0), '#3fae6a', r, 0.06)]
+  for (const x of [-1.2, 1.2]) parts.push(tone(box(0.2, 2.8, 0.2, x, 1.4, 0), '#3b3530', r, 0.06))
+  parts.push(tone(box(2.6, 0.3, 0.08, 0, 2.7, 0), '#3fae6a', r, 0.04))
+  return join(parts)
+}
+function courseSpot(): G {
+  const r = rng(73)
+  return join([tone(box(2, 0.06, 2, 0, 0.03, 0), '#e0b23c', r, 0.06), tone(box(0.15, 2.2, 0.15, 0, 1.1, -0.9), '#3b3530', r, 0.06), tone(box(0.6, 0.35, 0.04, 0.3, 2.0, -0.9), '#e0b23c', r, 0.04)])
+}
+function courseTarget(moving: boolean): G {
+  const r = rng(moving ? 79 : 83), parts = [tone(box(0.08, 0.85, 0.08, 0, 0.425, 0), '#3b3530', r, 0.06), tone(box(0.62, 0.9, 0.05, 0, 1.25, 0), moving ? '#e8c9b8' : '#e8dcc2', r, 0.04),
+    tone(box(0.3, 0.3, 0.02, 0, 1.25, 0.035), '#8c2f24', r, 0.04)]
+  if (moving) parts.push(tone(box(2, 0.04, 0.3, 0, 0.02, 0), '#c8553d', r, 0.04))   // its track: it runs side to side along this
+  return join(parts)
+}
+
 const MAKE: Readonly<Record<string, () => G>> = {
   'rock-small': () => rock('s'), 'rock-medium': () => rock('m'), 'rock-large': () => rock('l'),
   'lily-pads': lilyPads, 'water-lily': waterLily, 'log-fallen': logFallen, stump, fence, 'fence-corner': fenceCorner, register, station, 'card-table': cardTable, sign: () => sign(), reeds, 'grass-tall': grass,
   // M332: the three radio studios' signs (the sign's shape, each studio's board colour; the words are owed: a texture pass)
   'studio-lastdark': () => sign(['#33456e', '#3b4e7a', '#2d3d62']), 'studio-duskfall': () => sign(['#a8622c', '#b56d33', '#9a5826']), 'studio-deep-night': () => sign(['#4a2a4a', '#553154', '#3f2440']),
+  'course-start': courseStart, 'course-spot': courseSpot, 'course-target': () => courseTarget(false), 'course-mover': () => courseTarget(true),   // M431 s1
   'flowers-white': () => flowers('#f4f1e6', '#e8b93c', 31), 'flowers-yellow': () => flowers('#f2c63d', '#9a5f22', 37), 'flowers-violet': () => flowers('#9a78d6', '#f0d27a', 41),
 }
 export const FILLER_IDS = Object.keys(MAKE)

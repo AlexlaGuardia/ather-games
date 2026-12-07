@@ -84,6 +84,12 @@ export const FILLER: Readonly<Record<string, Omit<SceneryKind, 'k' | 'model'>>> 
   // BETA M345: the CARD TABLE (props as POI s2, world/prop-roles.ts 'cards'): a baize table and four stools; on Nyx only, where E at a
   // placed one sits you down at Magii (the tavern card game, /magii). Blocks at the table, not the stools.
   'card-table': { group: 'Props', label: 'Card table', w: 2.2, d: 2.2, h: 0.85, solid: true, only: 'nyx', role: 'cards', box: { w: 1.1, d: 1.1, h: 0.8 } },
+  // BETA M431 s1 (Alex 12-07): the STATION COURSE's pieces, Nyx only, never blocking. Placed ones ARE the course (continent/station-course.ts
+  // coursePieces): the start gate (also the finish), the spots run to in order (nearest first), standing targets and moving ones.
+  'course-start': { group: 'Props', label: 'Course start', w: 2.6, d: 2.4, h: 2.85, solid: false, only: 'nyx' },
+  'course-spot': { group: 'Props', label: 'Course spot', w: 2, d: 2, h: 2.2, solid: false, only: 'nyx' },
+  'course-target': { group: 'Props', label: 'Course target', w: 0.62, d: 0.1, h: 1.7, solid: false, only: 'nyx' },
+  'course-mover': { group: 'Props', label: 'Moving target', w: 2, d: 0.3, h: 1.7, solid: false, only: 'nyx' },
   // BETA M332: the radio studios' signs (lark 11-30e C, MAIN): Alex places a studio in a heartland Nyx town with one; role 'studio' (M330)
   ...Object.fromEntries(STUDIOS.map(st => [`studio-${st.id}`, { group: 'Fences and signs' as const, label: st.sign, w: 1.13, d: 0.23, h: 1.55, solid: true, box: { w: 0.3, d: 0.3, h: 1.5 }, role: STUDIO_ROLE }])),
 }

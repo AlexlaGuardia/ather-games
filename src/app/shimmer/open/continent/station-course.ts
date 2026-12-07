@@ -124,8 +124,61 @@ export function stepRun(c: Course, run: Run, x: number, z: number): Run {
 }
 export const runFinished = (c: Course, run: Run) => run.next >= c.gates.length
 export const hitPlate = (run: Run, id: number): Run => (run.hit.includes(id) ? run : { ...run, hit: [...run.hit, id] })
-export const missedPlates = (run: Run) => PLATE_COUNT - run.hit.length
+export const missedPlates = (run: Run, of = PLATE_COUNT) => of - run.hit.length
 /** M423: the hurdles as turned boxes (foot-solids OBox: u along the lane, v across it), for a lane at any bearing */
 export function courseOBoxes(c: Course, ground: (x: number, z: number) => number): { cx: number; cz: number; ux: number; uz: number; vx: number; vz: number; hu: number; hv: number; y0: number; y1: number }[] {
   return c.hurdles.map(h => { const y = ground(h.x, h.z); return { cx: h.x, cz: h.z, ux: c.fx, uz: c.fz, vx: -c.fz, vz: c.fx, hu: h.d / 2, hv: h.w / 2, y0: y - 0.5, y1: y + h.h } })
+}
+
+// ── M431 s1 (Alex 12-07 "set up the obstacle course myself in creative"): THE COURSE FROM HIS PIECES. The World Builder's Nyx kit has
+//    four course pieces (open/ather/scenery.ts 'filler:course-*'); the published ones build the course. Each kind left unplaced keeps
+//    today's (`base`): no start piece = the base start gate, no spot = the base spots, no target = the base plates. Nothing placed = base.
+//    Spots are run nearest-first from the start (then nearest to the last); a target is shot from its nearest spot and faces it; a
+//    moving target runs side to side along its own track (the piece's x axis) MOVER_RU m each way.
+export const COURSE_KIND = { start: 'filler:course-start', spot: 'filler:course-spot', target: 'filler:course-target', mover: 'filler:course-mover' } as const
+const KINDS = new Set<string>(Object.values(COURSE_KIND))
+export const isCoursePiece = (p: { k: string }) => KINDS.has(p.k)
+export const MOVER_RU = 3, MOVER_PERIOD = 6
+export interface CoursePiece { id: string; k: string; x: number; z: number; q: number }
+export function coursePieces(base: Course, all: readonly CoursePiece[]): Course {
+  const ps = all.filter(isCoursePiece)
+  if (!ps.length) return base
+  const of = (k: string) => ps.filter(p => p.k === k)
+  const st0 = of(COURSE_KIND.start)[0], baseStart = base.gates[0]
+  const start = st0 ? { x: st0.x, z: st0.z } : { x: baseStart.x, z: baseStart.z }
+  // the spots, nearest-first
+  let spots: { x: number; z: number }[] = base.gates.filter(g => g.kind === 'spot').sort((a, b) => a.n - b.n).map(g => ({ x: g.x, z: g.z }))
+  const placed = of(COURSE_KIND.spot)
+  if (placed.length) {
+    const left = placed.map(p => ({ x: p.x, z: p.z })); spots = []
+    let at = start
+    while (left.length) {
+      let bi = 0
+      left.forEach((q, i) => { if (Math.hypot(q.x - at.x, q.z - at.z) < Math.hypot(left[bi].x - at.x, left[bi].z - at.z)) bi = i })
+      at = left.splice(bi, 1)[0]; spots.push(at)
+    }
+  }
+  const spotR = base.gates.find(g => g.kind === 'spot')?.r ?? SPOT_R, startR = baseStart.r
+  const gates: CourseGate[] = [
+    { id: 'start', kind: 'start', n: 0, r: startR, ...start },
+    ...spots.map((s, i) => ({ id: `spot${i + 1}`, kind: 'spot' as const, n: i + 1, r: spotR, ...s })),
+    { id: 'finish', kind: 'finish', n: 0, r: startR, ...start },
+  ]
+  const nearest = (q: { x: number; z: number }) => { let b = 0; spots.forEach((s, i) => { if (Math.hypot(s.x - q.x, s.z - q.z) < Math.hypot(spots[b].x - q.x, spots[b].z - q.z)) b = i }); return b }
+  const face = (q: { x: number; z: number }, s: { x: number; z: number }) => Math.atan2(s.x - q.x, s.z - q.z)
+  const targets = ps.filter(p => p.k === COURSE_KIND.target || p.k === COURSE_KIND.mover)
+  const plates: CoursePlate[] = targets.length
+    ? targets.map((p, i) => {
+      const si = spots.length ? nearest(p) : 0, s = spots[si] ?? start
+      const yaw = -p.q * Math.PI / 2, ax = Math.cos(yaw) * MOVER_RU, az = -Math.sin(yaw) * MOVER_RU   // the piece's local +x, turned
+      const loop = p.k === COURSE_KIND.mover ? { cx: p.x, cz: p.z, ax, az, bx: 0, bz: 0, period: MOVER_PERIOD, phase: i * 1.3 } : undefined
+      return { id: i, x: p.x, z: p.z, yaw: face(p, s), spot: si + 1, ...(loop ? { loop } : {}) }
+    })
+    : base.plates.map(p => ({ ...p, spot: spots.length ? nearest(p) + 1 : p.spot }))
+  const path = [start, ...spots, start]
+  const first = spots[0], spawn = st0 && first
+    ? (() => { const dx = first.x - start.x, dz = first.z - start.z, l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l
+        return { x: start.x - fx * 4, z: start.z - fz * 4, yaw: Math.atan2(-fx, -fz) } })()
+    : base.spawn
+  return { ...base, gates, plates, path, spawn }
 }

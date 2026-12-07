@@ -19,7 +19,7 @@ import { T1_START } from '../shared/station-course-lines'
 import { REPEATER_HUD_MOUSE, REPEATER_HUD_PAD, REPEATER_HUD_TTL } from '../shared/station-open-lines'
 import { padKindNow } from '../shared/pad-bridge'
 import { VEYRA_NAME } from '../shared/veyra-lines'
-import { startRun, stepRun, runFinished, hitPlate, missedPlates, plateAt, PLATE_COUNT, type Course, type Run } from './station-course'
+import { startRun, stepRun, runFinished, hitPlate, missedPlates, plateAt, type Course, type Run } from './station-course'
 
 const GATE_COL: Record<string, string> = { start: '#3fae6a', spot: '#e0b23c', finish: '#3fae6a' }
 const PATH_W = 2.2, PATH_COL = '#d9c79a', ARROW_COL = '#8a5a2b', LOOP_COL = '#c8553d'
@@ -125,9 +125,9 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
   }
   const finish = (now: number) => {
     const r = run.current; if (!r) return
-    const raw = (now - r.t0) / 1000, missed = missedPlates(r), scored = scoredTime(raw, missed)
+    const raw = (now - r.t0) / 1000, N = course.plates.length, missed = missedPlates(r, N), scored = scoredTime(raw, missed)   // M431 s1: his course counts its own plates
     const s = getSpine(); if (s) putSpine(finishRun(s, scored))
-    hudSay(`Finish · ${fmtTime(scored)} · par ${fmtPar(COURSE_PAR)} · plates ${PLATE_COUNT - missed}/${PLATE_COUNT}`, 'info', 8)
+    hudSay(`Finish · ${fmtTime(scored)} · par ${fmtPar(COURSE_PAR)} · plates ${N - missed}/${N}`, 'info', 8)
     run.current = null; gun.current = null; trigger.current = false; aimHeld.current = false; adsNow.current = 0; dropSights(); setSpineRunning(false); setSpineSpot('course', null); setNext(1)
     last.current = { raw, scored, missed }
   }

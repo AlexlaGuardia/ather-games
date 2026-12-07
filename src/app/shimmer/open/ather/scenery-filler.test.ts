@@ -20,7 +20,11 @@ for (const id of FILLER_IDS) {
   ok(Math.abs(b.max.y - K.h) < 0.06 && b.min.y < 0.02 && b.min.y > -0.5 && Math.abs(w - K.w) < 0.2 && Math.abs(d - K.d) < 0.2, `${id}: built ${w.toFixed(2)} x ${d.toFixed(2)} x ${b.max.y.toFixed(2)}, foot ${b.min.y.toFixed(2)}, says ${K.w} x ${K.d} x ${K.h}`)
   ok(n <= 600 && !!g.getAttribute('color') && Array.from(g.getAttribute('position').array).every(Number.isFinite) && Array.from(again.getAttribute('position').array).join() === Array.from(g.getAttribute('position').array).join(), `${id}: ${n} triangles, coloured, the same every load`)
 }
-ok(tris < 4500, `all of it once: ${tris} triangles`)
+// M431 s1: the Station course's four pieces are drawn in the World Builder only (the game draws its own live course over them,
+// continent/page.tsx keeps them out of the Nyx scenery), so they get their own small budget beside the game's
+const courseTris = FILLER_IDS.filter(i => i.startsWith('course-')).reduce((a, i) => a + fillerGeometry(i).getAttribute('position').count / 3, 0)
+ok(tris - courseTris < 4500, `all of it once (the game's): ${tris - courseTris} triangles`)
+ok(courseTris > 0 && courseTris <= 200, `the course pieces (builder only): ${courseTris} triangles`)
 const solid = FILLER_IDS.filter(i => isSolid(P(i))).sort().join()
 ok(solid === ['card-table', 'fence', 'fence-corner', 'log-fallen', 'register', 'rock-large', 'rock-medium', 'sign', 'station', 'studio-deep-night', 'studio-duskfall', 'studio-lastdark', 'stump'].sort().join(), `blocks: ${solid}`)   // M332: the studio signs block like the sign
 // M332: the radio studios' signs: role 'studio' from the kind (M330 Prop.role), its own role wins, labels = lark 11-30e C

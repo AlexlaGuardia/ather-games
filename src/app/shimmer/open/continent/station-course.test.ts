@@ -1,6 +1,6 @@
 // M431: the Station course v2 (a loop path, 3 spots in order, plates per spot, mobile plates on loops). PURE.
 // Run: npx tsx src/app/shimmer/open/continent/station-course.test.ts
-import { courseAt, startRun, stepRun, runFinished, hitPlate, missedPlates, plateAt, PLATE_COUNT, courseBoxes, courseOBoxes } from './station-course'
+import { courseAt, startRun, stepRun, runFinished, hitPlate, missedPlates, plateAt, PLATE_COUNT, courseBoxes, courseOBoxes, coursePieces, isCoursePiece, COURSE_KIND, MOVER_RU, MOVER_PERIOD } from './station-course'
 import { scoredTime, COURSE_PAR } from '../shared/spine'
 let pass = 0; const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
@@ -71,6 +71,30 @@ for (const [fx, fz] of [[1, 0], [0, -1], [Math.SQRT1_2, Math.SQRT1_2]] as const)
   for (const p of c.plates.slice(0, 7)) r = hitPlate(r, p.id)
   r = hitPlate(r, 0)
   ok(missedPlates(r) === 2, `plates counted once each (missed ${missedPlates(r)})`)
+}
+// ── M431 s1: the course from the World Builder's pieces (coursePieces) ──
+{
+  const base = courseAt(100, 50, 1, 0)
+  const P = (id: string, k: string, x: number, z: number, q = 0) => ({ id, k: `filler:course-${k}`, x, z, q })
+  ok(coursePieces(base, []) === base && coursePieces(base, [{ id: 'p1', k: 'filler:fence', x: 0, z: 0, q: 0 }]) === base, 'nothing placed (or only other pieces): today\'s course')
+  ok(isCoursePiece({ k: COURSE_KIND.target }) && isCoursePiece({ k: COURSE_KIND.mover }) && !isCoursePiece({ k: 'filler:sign' }), 'the four kinds are course pieces')
+  // one target + one spot: the base start stays, the spot is the only spot, the target is the only plate, shot from that spot
+  const c = coursePieces(base, [P('p2', 'target', 140, 60), P('p1', 'spot', 130, 52)])
+  ok(c.gates.length === 3 && c.gates[0].x === base.gates[0].x && c.gates[1].kind === 'spot' && c.gates[1].x === 130 && c.gates[1].z === 52 && c.gates[2].kind === 'finish', `one spot between start and finish (${c.gates.map(g => g.id).join(',')})`)
+  ok(c.plates.length === 1 && c.plates[0].x === 140 && c.plates[0].spot === 1 && !c.plates[0].loop && Math.abs(c.plates[0].yaw - Math.atan2(130 - 140, 52 - 60)) < 1e-9, 'one standing plate, facing its spot')
+  ok(c.path.length === 3 && c.spawn === base.spawn, 'the path runs start -> spot -> start; no start piece = the base spawn')
+  // a full set: start, three spots in any order (run nearest-first), a mover
+  const d = coursePieces(base, [P('p1', 'spot', 40, 0), P('p2', 'start', 0, 0), P('p3', 'spot', 10, 0), P('p4', 'spot', 25, 5), P('p5', 'mover', 25, 12, 1), P('p6', 'target', 9, -6)])
+  ok(d.gates.filter(g => g.kind === 'spot').map(g => g.x).join() === '10,25,40' && d.gates[0].x === 0 && d.gates.at(-1)!.x === 0, 'spots nearest-first from the placed start, finish = start')
+  ok(Math.abs(d.spawn.x - -4) < 1e-9 && Math.abs(d.spawn.z) < 1e-9, `spawn 4 m behind the placed start, away from spot 1 (${d.spawn.x}, ${d.spawn.z})`)
+  const mv = d.plates.find(p => p.loop)!
+  ok(d.plates.length === 2 && mv.spot === 2 && d.plates.find(p => !p.loop)!.spot === 1, 'each target goes to its nearest spot')
+  const a = plateAt(mv, 0), b = plateAt(mv, MOVER_PERIOD / 2 - mv.loop!.phase * MOVER_PERIOD / (2 * Math.PI))
+  ok(Math.abs(Math.hypot(a.x - 25, a.z - 12) - MOVER_RU) < 1e-6 || Math.hypot(a.x - 25, a.z - 12) <= MOVER_RU + 1e-6, 'a mover stays on its track')
+  ok(Math.abs(b.x - 25) < 1e-6 && Math.abs(Math.abs(b.z - 12) - MOVER_RU) < 1e-6, `turned a quarter, its track runs along z (${b.x.toFixed(2)}, ${b.z.toFixed(2)})`)
+  let r = startRun(0)
+  for (const g of d.gates.slice(1)) r = stepRun(d, r, g.x, g.z)
+  ok(runFinished(d, r) && missedPlates(hitPlate(r, 0), d.plates.length) === 1, 'his course runs to the finish; plates counted against his own count')
 }
 console.log(`${pass} pass, ${fails.length} fail`)
 if (fails.length) { for (const f of fails) console.log('FAIL', f); process.exit(1) }
