@@ -36,6 +36,10 @@ import {
   type Dir,
 } from './lib/dewdrop'
 import { sfx } from './lib/sfx'
+import { isNewBest } from '@/lib/arcade/sfx-takes'
+import { wearingOff, isCombo } from '@/lib/arcade/sfx-cues'
+
+const BLOOM_ENDING = 1.5 // M494 s3b: seconds of wildbloom left when the bloom-ending cue fires (the Moglins are about to recover)
 
 const TILE = 26 // bigger cells (smaller 15×17 grid still fills ~390px wide on a phone)
 const VW = COLS * TILE // 15 × 26 = 390
@@ -132,6 +136,7 @@ export default function DewdropPage() {
 
   const pickMode = (m: 'endless' | 'daily') => {
     if (m === modeRef.current) return
+    sfx.ensure(); sfx.play('select') // M494 s3b: the title's mode chip; silent until its row is yay
     modeRef.current = m
     setMode(m)
     boot()
@@ -205,13 +210,21 @@ export default function DewdropPage() {
         // paused: the warren holds still (no tick), the frame still draws
       } else if (w.state === 'playing') {
         applyHeading()
+        const fright0 = w.frightT
         const ev = tick(w, dt)
         if (ev.bloom) sfx.play('bloom')
         else if (ev.mote) sfx.play('drop')
         if (ev.eatGhost) sfx.play('pop')
+        // M494 s3b: the 2nd+ Moglin of one bloom (combo) and the bloom's last seconds (bloom-ending); silent until their rows are yay
+        if (isCombo(!!ev.eatGhost, w.combo)) sfx.play('combo')
+        if (!ev.death && wearingOff(fright0, w.frightT, BLOOM_ENDING)) sfx.play('bloom-ending')
         if (ev.death) { sfx.play('caught'); setLives(w.lives) }
-        if (ev.won) { sfx.play('bloom'); nextLevel(w); setLevel(w.level); setScore(w.score) } // M467 s3: the next warren
+        if (ev.won) { sfx.play('won'); nextLevel(w); setLevel(w.level); setScore(w.score) } // M467 s3: the next warren
         if ((w.state as string) === 'dead') {
+          // M494 s3b: the end screen's over + (a beaten best) best cues; both silent until their rows are yay
+          const prevBest = modeRef.current === 'daily' ? loadDailyBest('dewdrop') : loadBest()
+          window.setTimeout(() => sfx.play('over'), 420)
+          if (isNewBest(w.score, prevBest)) window.setTimeout(() => sfx.play('best'), 900)
           const b = saveBest(w.score); setBest(b); setNewBest(w.score > 0 && w.score >= b)
           if (modeRef.current === 'daily') setDailyBest(saveDailyBest('dewdrop', w.score))
           setScore(w.score)
@@ -238,6 +251,7 @@ export default function DewdropPage() {
     const w = worldRef.current
     if (!w || w.state !== 'ready') return
     sfx.ensure()
+    sfx.play('start') // M494 s3b: silent until its row is yay
     tapDir.current = null // a direction pressed on the ready card does not leak into the first frame
     w.state = 'playing'
     setPhase('playing')

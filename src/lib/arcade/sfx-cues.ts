@@ -16,3 +16,8 @@ export function muddied(before: Iterable<unknown> | null, after: Iterable<unknow
   const n = (h: Iterable<unknown>) => { let k = 0; for (const v of h) if (v === 'mixed') k++; return k }
   return n(after) > (before ? n(before) : 0)
 }
+/** dewdrop bloom-ending: the wildbloom's clock fell into its last `th` seconds this frame. A clock wiped to 0 (a lost life, a new
+ *  warren) is not a wear-off; a fresh bloom refills the clock and re-arms it. */
+export const wearingOff = (prev: number, now: number, th: number) => fellTo(prev, now, th) && now > 0
+/** dewdrop combo: the second+ Moglin bumped home in the same bloom (w.combo counts them; the score doubles from the second) */
+export const isCombo = (eaten: boolean, combo: number) => eaten && combo >= 2

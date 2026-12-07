@@ -1,10 +1,10 @@
-// M494 s3: the cabinets' new SFX event edges + every event the 5 cabinets play has its sounds.json row.
+// M494 s3 (+ s3b dewdrop): the cabinets' new SFX event edges + every event the 5 cabinets play has its sounds.json row.
 // Run: npx tsx src/lib/arcade/sfx-cues.test.ts
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import registry from '@/app/shimmer/open/shared/sounds.json'
-import { fellTo, crossed, stepUp, muddied } from './sfx-cues'
+import { fellTo, crossed, stepUp, muddied, wearingOff, isCombo } from './sfx-cues'
 
 let n = 0
 const t = (name: string, f: () => void) => { f(); n++; console.log(`ok ${name}`) }
@@ -35,10 +35,24 @@ t('muddied fires only when the board gains a mixed cell', () => {
   assert.equal(muddied(m('mixed', 'mixed'), m('mixed')), false) // a turn that clears mud is not mud
   assert.equal(muddied(null, m('mixed')), true)
 })
+t('wearingOff fires once as a bloom enters its last seconds, never on a wiped clock, again after a fresh bloom', () => {
+  assert.equal(wearingOff(1.52, 1.49, 1.5), true)
+  assert.equal(wearingOff(1.49, 1.4, 1.5), false) // already in the tail: no chatter
+  assert.equal(wearingOff(4, 0, 1.5), false) // a lost life / new warren zeroes the clock: not a wear-off
+  assert.equal(wearingOff(0.02, 0, 1.5), false) // ran out: the end, not the warning
+  assert.equal(wearingOff(6.5, 6.45, 1.5), false) // a fresh bloom
+  assert.equal(wearingOff(1.51, 1.5, 1.5), true) // the refilled clock warns again
+})
+t('isCombo fires from the second Moglin of one bloom', () => {
+  assert.equal(isCombo(true, 1), false)
+  assert.equal(isCombo(true, 2), true)
+  assert.equal(isCombo(true, 4), true)
+  assert.equal(isCombo(false, 3), false) // no Moglin this frame
+})
 
 // every sfx Id a cabinet declares that has a row is a row; and every row of the cabinet is an Id the cabinet can play
 const rows = (registry as unknown as { id: string; area?: string }[])
-for (const g of ['atherdash', 'gravitar', 'driftling', 'squall', 'rekindle']) {
+for (const g of ['atherdash', 'gravitar', 'driftling', 'squall', 'rekindle', 'dewdrop']) {
   t(`${g}: its lib/sfx.ts declares every arcade-${g}-* row as an event and plays takes`, () => {
     const src = readFileSync(join(process.cwd(), 'src/app', g, 'lib/sfx.ts'), 'utf8')
     const ids = new Set([...(src.match(/type Id = ([^\n]+)/)?.[1] ?? '').matchAll(/'([a-z-]+)'/g)].map(m => m[1]))
