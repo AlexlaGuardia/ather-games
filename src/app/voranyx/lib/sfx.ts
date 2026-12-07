@@ -37,5 +37,6 @@ export const sfx = new SfxManager<Id>(patch, {
   throttle: { eat: 55, boost: 130, ring: 4000 }, // M494 s2b: ring = the edge warning, at most once per 4 s
   storageKey: 'voranyx.sfx',
   takes: 'voranyx', // M494 s2: arcade-voranyx-* rows, yay only
+  attract: true, // M494 s4b: + arcade-voranyx-attract (area arcade-attract), the title-screen loop; page arms it on the title
   holds: { boost: 300 }, // a yayed boost take LOOPS while boosting (its pulses), fades 300 ms after the last
 })

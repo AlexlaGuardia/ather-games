@@ -47,7 +47,7 @@ try {
   // c1
   for (const g of GAMES) {
     got.length = 0
-    const yay = rows.filter(r => r.area === `arcade-${g}` && r.status === 'yay')
+    const yay = rows.filter(r => (r.area === `arcade-${g}` || r.id === `arcade-${g}-attract`) && r.status === 'yay') // s4b: a yayed attract row (area arcade-attract) is a take too, so count it from sounds.json
     await p.goto(`${URL0}/${g}`, { waitUntil: 'networkidle2', timeout: 30_000 })
     errs.length = 0
     const loaded = await until(async () => !!(await probe(p))?.takes[g], 45_000)

@@ -87,6 +87,8 @@ export default function SeedfallPage() {
   const syncT = useRef(0)
 
   const [phase, setPhase] = useState<Phase>('ready')
+  // M494 s4b: the quiet attract loop on the title screen only (yay row or ?take=, else nothing); leaving the title / a `start` stops it
+  useEffect(() => (phase === 'ready' ? sfx.armLoop('attract') : undefined), [phase])
   const [mode, setMode] = useState<Mode>('endless')
   const modeRef = useRef(mode); modeRef.current = mode
   const [fuel, setFuel] = useState(FUEL_MAX)

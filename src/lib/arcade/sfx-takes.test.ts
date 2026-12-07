@@ -1,5 +1,6 @@
 // M494 s2: arcade SFX takes through the yay/nay gate. Run: npx tsx src/lib/arcade/sfx-takes.test.ts
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import registry from '@/app/shimmer/open/shared/sounds.json'
 import { arcadeTake, gameTakes, slimRows, rowIdOf, lateTake, isNewBest, ringNear, LATE_TAKE_MS, LoopGate, HALL, ATTRACT_AREA, type ArcadeRow } from './sfx-takes'
 
@@ -93,14 +94,23 @@ t('s4 LoopGate: the attract loop may play on the title, a start stops it and blo
   g.arm()
   assert.equal(g.may('attract'), true)       // back on the title
 })
-t('s4 the committed registry: hall + the 5 attract cabinets resolve to ZERO loops/takes until Alex votes yay', () => {
+// s4 + s4b: the cabinets whose title screen arms the attract loop (manana + dewdrop follow in s4c)
+const ATTRACT_WIRED = ['atherdash', 'gravitar', 'driftling', 'squall', 'rekindle', 'lucernyx', 'seedfall', 'updraft', 'voranyx']
+t('s4 the committed registry: hall + the attract cabinets resolve to ZERO loops/takes until Alex votes yay', () => {
   const slim = slimRows(registry as never)
   assert.equal(slim.filter(r => r.area === 'arcade-hall').length, 5)
   assert.equal(gameTakes(slim, HALL).size, slim.filter(r => r.area === 'arcade-hall' && r.status === 'yay').length)
-  for (const g of ['atherdash', 'gravitar', 'driftling', 'squall', 'rekindle']) {
+  for (const g of ATTRACT_WIRED) {
     const a = slim.find(r => r.id === `arcade-${g}-attract`)
     assert.ok(a && a.area === ATTRACT_AREA && (a.files ?? []).length >= 2, g)
     assert.equal(gameTakes(slim, g, '', { attract: true }).has('attract'), a.status === 'yay', g)
+  }
+})
+t('s4b every wired cabinet opts in to its attract row AND arms the loop on its title screen (one without the other = a silent row)', () => {
+  for (const g of ATTRACT_WIRED) {
+    const cfg = readFileSync(`src/app/${g}/lib/sfx.ts`, 'utf8'), page = readFileSync(`src/app/${g}/page.tsx`, 'utf8')
+    assert.match(cfg, /^\s*attract: true,/m, `${g} sfx config opts in`)
+    assert.match(page, /useEffect\(\(\) => \([^)]*\? sfx\.armLoop\('attract'\) : undefined\), \[/, `${g} page arms attract under a title condition`)
   }
 })
 console.log(`${n} passed`)

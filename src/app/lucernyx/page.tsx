@@ -60,6 +60,8 @@ export default function LucernyxPage() {
   const [flash, setFlash] = useState<Owner | null>(null)
   // M477: the shared cabinet ready screen (card art, title, one line, START + Enter, best = boards won)
   const [titled, setTitled] = useState(true)
+  // M494 s4b: the quiet attract loop on the title card (before the first lantern / Start) only (yay row or ?take=, else nothing); `start` stops it
+  useEffect(() => (titled ? sfx.armLoop('attract') : undefined), [titled])
   const [wins, setWins] = useState(0)
   useEffect(() => { setWins(loadWins()) }, [])
 

@@ -33,4 +33,5 @@ export const sfx = new SfxManager<Id>(patch, {
   throttle: { flap: 40, pass: 25 },
   storageKey: 'updraft.sfx',
   takes: 'updraft', // M494 s2: arcade-updraft-* rows, yay only
+  attract: true, // M494 s4b: + arcade-updraft-attract (area arcade-attract), the title-screen loop; page arms it on the title
 })

@@ -49,5 +49,6 @@ export const sfx = new SfxManager<Id>(patch, {
   throttle: { thrust: 110 }, // pulse the thrust loop so it stays soft
   storageKey: 'seedfall.sfx',
   takes: 'seedfall', // M494 s2: arcade-seedfall-* rows, yay only
+  attract: true, // M494 s4b: + arcade-seedfall-attract (area arcade-attract), the title-screen loop; page arms it on the title
   holds: { thrust: 260 }, // a yayed thrust take LOOPS while held (its pulses), fades 260 ms after the last
 })

@@ -92,6 +92,8 @@ export default function VoranyxPage() {
 
   const [started, setStarted] = useState(false)
   const [over, setOver] = useState(false)
+  // M494 s4b: the quiet attract loop on the title (before the first run) only (yay row or ?take=, else nothing); `start` stops it
+  useEffect(() => (!started && !over ? sfx.armLoop('attract') : undefined), [started, over])
   const [len, setLen] = useState(0) // live length
   const [peak, setPeak] = useState(0) // the score: the peak length this run (M427 s4)
   const [afk, setAfk] = useState(false)

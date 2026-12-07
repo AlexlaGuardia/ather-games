@@ -1,12 +1,13 @@
 // BETA M494 s4: the arcade HALL's sounds (/arcade/all: hover, select, room loop; back + board ride SiteNav / DailyLeaderboard) and the
-// title-screen ATTRACT loop in atherdash, gravitar, driftling, squall, rekindle, all through the yay gate (lib/arcade/sfx.ts probe
-// window.__arcadeSfx: takes / fetched / played / looping / stopped). Non-owner, read-only.
-// c1 as committed (all proposed): the hall + 5 cabinets fetch ZERO hall/attract mp3, play none, loop none, through a gesture + hover
+// title-screen ATTRACT loop in atherdash, gravitar, driftling, squall, rekindle (s4) + lucernyx, seedfall, updraft, voranyx (s4b), all through the yay gate (lib/arcade/sfx.ts probe
+// window.__arcadeSfx: takes / fetched / played / looping / stopped). Read-only; OWNER_KEY opens the back-room lucernyx (its title card =
+// the Lucernyx overlay before Start / the first lantern; without the key its legs read red).
+// c1 as committed (all proposed): the hall + 9 cabinets fetch ZERO hall/attract mp3, play none, loop none, through a gesture + hover
 // c2 a check-only override (?take=, never a shipped default) on the hall: the room loop starts on the first click and loops; hovering
 //    a card plays the hover take; picking a card plays select and leaving the hall stops the room loop
-// c3 override on 2 cabinets (atherdash, squall): the attract loop starts on the title after a gesture and stops the instant the run
+// c3 override on 4 cabinets (atherdash, squall; s4b updraft, lucernyx): the attract loop starts on the title after a gesture and stops the instant the run
 //    starts (Enter), and does not come back during the run
-// Run: npx tsx scripts/m494s4-hall-attract-check.mts [--url https://ather.games]   (EliteDesk: tools/edesk-check.sh)
+// Run: [OWNER_KEY=...] npx tsx scripts/m494s4-hall-attract-check.mts [--url https://ather.games]   (EliteDesk: tools/edesk-check.sh)
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'fs'
 
@@ -17,7 +18,7 @@ const ok = (c: boolean, m: string) => { console.log(`  ${c ? 'ok ' : 'XX '} ${m}
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 // poll a predicate with a cap (load / decode settle, not a sim wait)
 async function until(f: () => Promise<boolean>, capMs = 20_000) { const t0 = Date.now(); while (Date.now() - t0 < capMs) { if (await f()) return true; await sleep(250) } return f() }
-const GAMES = ['atherdash', 'gravitar', 'driftling', 'squall', 'rekindle']
+const GAMES = ['atherdash', 'gravitar', 'driftling', 'squall', 'rekindle', 'lucernyx', 'seedfall', 'updraft', 'voranyx'] // s4b: + the 4 (manana, dewdrop: s4c)
 type Row = { id: string; area: string; status: string; files?: string[] }
 const rows = (JSON.parse(readFileSync('src/app/shimmer/open/shared/sounds.json', 'utf8')) as Row[]).filter(r => r.area === 'arcade-hall' || r.area === 'arcade-attract')
 const file2 = (id: string) => rows.find(r => r.id === id)!.files![1]
@@ -32,6 +33,9 @@ try {
   const got: string[] = [], errs: string[] = []
   p.on('pageerror', e => errs.push(String(e).slice(0, 160)))
   p.on('response', r => { if (isHallOrAttract(r.url()) && r.status() < 400) got.push(new URL(r.url()).pathname) })
+  // s4b: lucernyx is a back-room cabinet (non-owner -> /room): the owner session opens it
+  if (process.env.OWNER_KEY) await p.goto(`${URL0}/owner?key=${encodeURIComponent(process.env.OWNER_KEY)}`, { waitUntil: 'networkidle2', timeout: 30_000 })
+  else console.log('  .. no OWNER_KEY: /lucernyx (back room) will redirect and read red')
   const cardCenter = () => p.evaluate(() => {
     const a = document.querySelector('a[aria-label][href^="/"].absolute') as HTMLElement | null
     const r = a?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2, href: a!.getAttribute('href') } : null
@@ -81,7 +85,7 @@ try {
     ok(selected && left && stopped, `c2 pick a card (${c?.href}): select plays ${selected}, left the hall ${left}, room loop stopped ${stopped}`)
   }
   // c3 attract override on 2 cabinets: starts on the title after a gesture, stops the instant the run starts
-  for (const g of ['atherdash', 'squall']) {
+  for (const g of ['atherdash', 'squall', 'updraft', 'lucernyx']) {
     got.length = 0
     const id = `arcade-${g}-attract`, f = file2(id)
     await p.goto(`${URL0}/${g}?take=${encodeURIComponent(`${id}:${f}`)}`, { waitUntil: 'networkidle2', timeout: 30_000 })
@@ -92,14 +96,15 @@ try {
     await p.mouse.click(20, 780)
     const looping = await until(async () => (await probe(p))?.looping?.[`${g}:attract`] === f, 8000)
     await sleep(800)
+    const onTitle = await p.evaluate(() => location.pathname)
     await p.keyboard.press('Enter')
     const stopped = await until(async () => !(await probe(p))?.looping?.[`${g}:attract`] && ((await probe(p))?.stopped ?? []).some(s => s.game === g && s.id === 'attract'), 3000)
     const nPlays = await plays(p, g, 'attract')
     await p.mouse.click(20, 780); await sleep(1500) // a click mid-run must not bring it back
     const after = !!(await probe(p))?.looping?.[`${g}:attract`]
     const n2 = await plays(p, g, 'attract')
-    ok(fetched && !before && looping && stopped && !after && n2 === nPlays, `c3 /${g}?take=attract: fetched ${fetched}, silent before a gesture ${!before}, loops on the title ${looping}, stopped on run start ${stopped}, not back mid-run ${!after && n2 === nPlays} (${n2} plays)`)
+    ok(fetched && !before && looping && stopped && !after && n2 === nPlays, `c3 ${onTitle}?take=attract: fetched ${fetched}, silent before a gesture ${!before}, loops on the title ${looping}, stopped on run start ${stopped}, not back mid-run ${!after && n2 === nPlays} (${n2} plays)`)
   }
 } finally { await browser.close() }
-console.log(fails ? `FAIL: ${fails} red` : 'PASS: M494 s4 hall + attract sounds only through the yay gate (committed: none fetched/played); override: hall room loop + hover + select, attract loops on the title and stops on run start (atherdash, squall)')
+console.log(fails ? `FAIL: ${fails} red` : 'PASS: M494 s4 hall + attract sounds only through the yay gate (committed: none fetched/played); override: hall room loop + hover + select, attract loops on the title and stops on run start (atherdash, squall, updraft, lucernyx), silent as committed in all 9')
 process.exit(fails ? 1 : 0)

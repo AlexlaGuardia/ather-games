@@ -44,4 +44,5 @@ export const sfx = new SfxManager<Id>(patch, {
   throttle: { slide: 30, convert: 20 },
   storageKey: 'lucernyx.sfx',
   takes: 'lucernyx', // M494 s2: arcade-lucernyx-* rows, yay only
+  attract: true, // M494 s4b: + arcade-lucernyx-attract (area arcade-attract), the title-screen loop; page arms it on the title
 })

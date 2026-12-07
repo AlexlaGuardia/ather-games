@@ -83,6 +83,8 @@ export default function UpdraftPage() {
   const seedRef = useRef(1)
 
   const [phase, setPhase] = useState<Phase>('ready')
+  // M494 s4b: the quiet attract loop on the title screen only (yay row or ?take=, else nothing); leaving the title / a `start` stops it
+  useEffect(() => (phase === 'ready' ? sfx.armLoop('attract') : undefined), [phase])
   const [score, setScore] = useState(0)
   const [best, setBest] = useState(0)
   const [muted, setMuted] = useState(false)
