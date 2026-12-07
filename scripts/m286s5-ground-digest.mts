@@ -2,7 +2,10 @@
 // Loads the keeper's plot, hooks gl.shaderSource, and prints a sha256 of every compiled FRAGMENT source that carries the ground
 // shader (uUseTiles), plus a 1280x800 garden shot. Run it on the bare url BEFORE and AFTER a deploy: equal digests = the default
 // ground program is byte-identical (the flag-off path did not move). With --q '&ground2=comic' it is also a quick local preview.
-//   npx tsx scripts/m286s5-ground-digest.mts [--url https://ather.games] [--q '&ground2=comic'] [--out dir] [--gl swiftshader|d3d12] [--expect <sha>]
+// M445 (12-07): the comic ground is the DEFAULT, so the check is re-pinned: the bare url must compile the COMIC program (uComic +
+// the packed paint-window read gpwQ, __groundComic mode 0); --q '&ground2=0' (or off / tiles) must compile the old tile program
+// (no uComic, no __groundComic). Either wrong program = FAIL (rc 1). --expect <sha> still pins one exact digest on top.
+//   npx tsx scripts/m286s5-ground-digest.mts [--url https://ather.games] [--q '&ground2=0'] [--out dir] [--gl swiftshader|d3d12] [--expect <sha>]
 import puppeteer from 'puppeteer-core'
 import { createHash } from 'crypto'
 import { mkdirSync, writeFileSync } from 'fs'
@@ -47,6 +50,12 @@ try {
   const st = await p.evaluate(() => ({ comic: (window as any).__groundComic ? { mode: (window as any).__groundComic.mode, dens: (window as any).__groundComic.dens } : null, calm: !!(window as any).__groundCalm }))
   console.log(`  READING ground fragment programs: ${srcs.length}; sha256 ${shas.map(s => s.slice(0, 16)).join(' ')}; state ${JSON.stringify(st)}`)
   console.log(`  READING errors: page ${errs.length} ${errs.slice(0, 2).join(' | ')}; shader ${shaderErrs.length} ${shaderErrs.slice(0, 2).join(' | ')}`)
+  // M445: which program the url must compile (the default = comic, the opt-out = tiles); anything else (calm, strips) = not pinned
+  const g2 = new URLSearchParams(q.replace(/^&/, '')).get('ground2')
+  const want = g2 == null || g2 === '' || /^comic$/i.test(g2) ? 'comic' : /^(0|off|tiles)$/i.test(g2) ? 'tiles' : ''
+  const isComic = srcs.some(s => /uniform float uComic;/.test(s) && /gpwQ\(/.test(s) && /uniform vec4 uGPFade;/.test(s))
+  if (want === 'comic') { const hit = isComic && st.comic?.mode === 0; console.log(`  ${hit ? 'ok  ' : 'FAIL'} default url compiles the COMIC ground (uComic + paint window gpwQ/uGPFade: ${isComic}; __groundComic ${JSON.stringify(st.comic)})`); if (!hit) rc = 1 }
+  if (want === 'tiles') { const hit = srcs.length > 0 && !srcs.some(s => /uniform float uComic;/.test(s)) && !st.comic; console.log(`  ${hit ? 'ok  ' : 'FAIL'} ?ground2=${g2} compiles the old TILE ground (no uComic; __groundComic ${JSON.stringify(st.comic)})`); if (!hit) rc = 1 }
   if (expect) { const hit = shas.some(s => s.startsWith(expect)); console.log(`  ${hit ? 'ok  ' : 'FAIL'} default ground program digest ${hit ? '==' : '!='} ${expect}`); if (!hit) rc = 1 }
   if (errs.length || shaderErrs.length || !srcs.length) rc = 1
 } catch (e) { console.log('  FAIL crashed', String(e).slice(0, 300)); rc = 1 }

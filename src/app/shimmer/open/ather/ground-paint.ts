@@ -139,13 +139,19 @@ export function groundPaintTextureOnce(m: GroundPaint): ReturnType<typeof ground
 // never open a hole there. Texture: R = terrain code, G = path code (groundPaintTexture); sampled with texelFetch (no filtering).
 export const GP_WARP = 0.5, GP_CUT_N = 0.5, GP_CUT_G = 0.3
 const gl = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : String(v))
-export const GP_GLSL = [
+// BETA M445 paint window: the packed read. One RGBA8 texel holds a 4 x 2 block of cells, 4 bits a cell (terrain code 0..7 in the
+// low 3 bits, path in bit 3): byte = column (c.x & 3), low nibble = even row, high nibble = odd row (gpPaintWindow packs it).
+const GPW_FETCH = 'vec4 gpwQ(sampler2D t, ivec2 c) { vec4 b = texelFetch(t, ivec2(c.x >> 2, c.y >> 1), 0); int v = int(b[c.x & 3] * 255.0 + 0.5);\n' +
+  '  v = (c.y & 1) == 1 ? v >> 4 : v & 15; return vec4(float(v & 7), (v & 8) != 0 ? 1.0 : 0.0, 0.0, 0.0); }'
+function gpGlsl(win: boolean) {
+  return [
+  ...(win ? [GPW_FETCH] : []),
   'float gpH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }',
   'float gpN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
   '  return mix(mix(gpH(i), gpH(i + vec2(1.0, 0.0)), f.x), mix(gpH(i + vec2(0.0, 1.0)), gpH(i + vec2(1.0, 1.0)), f.x), f.y); }',
   // returns (terrain code, path 0/1) at world xz `wp`; rect = (x0, z0, width m, height m) of the texture
   'vec2 gpPick(sampler2D t, vec4 rect, vec2 wp) {',
-  '  ivec2 sz = textureSize(t, 0); float cell = rect.z / float(sz.x);',
+  `  ivec2 sz = textureSize(t, 0)${win ? ' * ivec2(4, 2)' : ''}; float cell = rect.z / float(sz.x);`,
   `  vec2 wv = vec2(gpN(wp * 0.45 + 3.1), gpN(wp * 0.45 + 17.7)) - 0.5;`,
   `  vec2 g = (wp - rect.xy) / cell - 0.5 + wv * ${gl(GP_WARP)};`,
   '  ivec2 i0 = ivec2(floor(g)); vec2 f = fract(g); f = f * f * (3.0 - 2.0 * f);',
@@ -153,7 +159,7 @@ export const GP_GLSL = [
   '  int tc[4]; float P = 0.0, T = 0.0;',
   '  for (int k = 0; k < 4; k++) {',
   '    ivec2 c = i0 + ivec2(k - (k / 2) * 2, k / 2);',
-  '    vec4 q = (c.x >= 0 && c.y >= 0 && c.x < sz.x && c.y < sz.y) ? texelFetch(t, c, 0) * 255.0 : vec4(0.0);',
+  `    vec4 q = (c.x >= 0 && c.y >= 0 && c.x < sz.x && c.y < sz.y) ? ${win ? 'gpwQ(t, c)' : 'texelFetch(t, c, 0) * 255.0'} : vec4(0.0);`,
   '    tc[k] = int(q.r + 0.5); if (q.g > 0.5) P += w[k]; if (tc[k] > 0) T += w[k];',
   '  }',
   `  float cut = 0.5 + (gpN(wp * 1.3 + 7.3) - 0.5) * ${gl(GP_CUT_N)} + (gpN(wp * 3.7 + 11.1) - 0.5) * ${gl(GP_CUT_G)};`,
@@ -164,6 +170,56 @@ export const GP_GLSL = [
   '  return vec2(T > cut ? float(best) : 0.0, P > cut ? 1.0 : 0.0);',
   '}',
 ].join('\n') + '\n'
+}
+export const GP_GLSL = gpGlsl(false)
+/** the same read over a packed paint WINDOW (gpPaintWindow): the game's comic ground (ground-look.tsx) */
+export const GP_GLSL_WIN = gpGlsl(true)
+
+// ── BETA M445 (hub 12-07, comic ground default): the PAINT WINDOW. The whole published layer as one texture is ~12 MB of upload
+// and, read by every far ground pixel with no mips, thrashes the GPU cache (+4.4 ms/frame at the painted plaza on the UHD 630).
+// The ground only ever needs the cells inside the fog, so it gets a WINDOW of the layer round the camera, packed 8 cells a texel
+// (4 bits each), re-centred as the camera moves. The window sits on the full texture's own cell grid (origin a multiple of 8
+// cells), so inside it every read is the full texture's read exactly (gpPickWin === gpPick, ground-paint.test): no seam, no new
+// look. Past its edge reads 0 (unpainted), and the edge is always >= GPW_REACH_M past the fog, so nobody sees it.
+export type GpTex = NonNullable<ReturnType<typeof groundPaintTexture>>
+export interface GpWindow { data: Uint8Array; w: number; h: number; ci0: number; cj0: number; wc: number; hc: number; x0: number; z0: number; cell: number }
+/** metres the window reaches past the fog far edge in every direction, and the camera step (m) that re-centres it */
+export const GPW_REACH_M = 56, GPW_STEP_M = 40
+/** window side in cells for a fog far (m) at a cell size: covers (fogFar + reach) each way, rounded up to 8 cells */
+export function gpWindowCells(fogFar: number, cell: number): number {
+  return Math.ceil((2 * (fogFar + GPW_REACH_M)) / cell / 8) * 8
+}
+/** pack the cells of `t` in the n x n cell window centred (8-cell aligned) on world (x, z) into `into` (reused when it fits) */
+export function gpPaintWindow(t: GpTex, x: number, z: number, n: number, into?: GpWindow | null): GpWindow {
+  const wc = n, hc = n, ci0 = Math.floor(((x - t.x0) / t.cell - wc / 2) / 8) * 8, cj0 = Math.floor(((z - t.z0) / t.cell - hc / 2) / 8) * 8
+  const w = wc / 4, h = hc / 2
+  const data = into && into.data.length === w * h * 4 ? into.data : new Uint8Array(w * h * 4)
+  data.fill(0)
+  const i0 = Math.max(0, ci0), i1 = Math.min(t.w, ci0 + wc), j0 = Math.max(0, cj0), j1 = Math.min(t.h, cj0 + hc)
+  for (let j = j0; j < j1; j++) {
+    const lj = j - cj0, row = (lj >> 1) * w * 4, sh = (lj & 1) * 4
+    for (let i = i0; i < i1; i++) {
+      const o = (j * t.w + i) * 4, tc = t.data[o], pc = t.data[o + 1]
+      if (!tc && !pc) continue
+      const li = i - ci0
+      data[row + (li >> 2) * 4 + (li & 3)] |= ((tc & 7) | (pc ? 8 : 0)) << sh
+    }
+  }
+  return { data, w, h, ci0, cj0, wc, hc, x0: t.x0 + ci0 * t.cell, z0: t.z0 + cj0 * t.cell, cell: t.cell }
+}
+/** the paint's dissolve ring round the camera [r0, r1] (m): past r1 the ground wears no paint; between, a speckled fade. r1 is the
+ *  nearest a window edge can be (a camera up to GPW_STEP_M off centre, less the 2 cells the soft read reaches), so the edge itself is
+ *  never drawn and a re-centre changes no pixel. r1 sits past the fog far (GPW_REACH_M > GPW_STEP_M + 2 cells): only the fogged
+ *  screen corners (where the view depth is less than the distance) ever show the fade. */
+export function gpFadeR(win: GpWindow): [number, number] {
+  const r1 = Math.min(win.wc, win.hc) * win.cell / 2 - GPW_STEP_M - 2 * win.cell
+  return [r1 - 30, r1]
+}
+/** true when the camera at (x, z) has walked GPW_STEP_M from the window's centre (either axis): time to re-centre */
+export function gpWindowStale(win: GpWindow, x: number, z: number): boolean {
+  const cx = win.x0 + win.wc * win.cell / 2, cz = win.z0 + win.hc * win.cell / 2
+  return Math.abs(x - cx) > GPW_STEP_M || Math.abs(z - cz) > GPW_STEP_M
+}
 
 const fr = (v: number) => v - Math.floor(v)
 function gpH(x: number, y: number) {
@@ -178,14 +234,24 @@ function gpN(x: number, y: number) {
 }
 /** the JS twin of GP_GLSL's gpPick over a groundPaintTexture result: [terrain code, path 0/1] at world (x, z) */
 export function gpPick(t: NonNullable<ReturnType<typeof groundPaintTexture>>, x: number, z: number): [number, number] {
+  return pickAt(t.x0, t.z0, t.cell, t.w, t.h, (ci, cj) => { const o = (cj * t.w + ci) * 4; return [t.data[o], t.data[o + 1]] }, x, z)
+}
+/** M445: the JS twin of GP_GLSL_WIN's gpPick over a packed window (gpPaintWindow) */
+export function gpPickWin(win: GpWindow, x: number, z: number): [number, number] {
+  return pickAt(win.x0, win.z0, win.cell, win.wc, win.hc, (ci, cj) => {
+    const v = (win.data[((cj >> 1) * win.w + (ci >> 2)) * 4 + (ci & 3)] >> ((cj & 1) * 4)) & 15
+    return [v & 7, v & 8 ? 1 : 0]
+  }, x, z)
+}
+function pickAt(x0: number, z0: number, cell: number, W: number, H: number, read: (ci: number, cj: number) => [number, number], x: number, z: number): [number, number] {
   const wv = [gpN(x * 0.45 + 3.1, z * 0.45 + 3.1) - 0.5, gpN(x * 0.45 + 17.7, z * 0.45 + 17.7) - 0.5]
-  const gx = (x - t.x0) / t.cell - 0.5 + wv[0] * GP_WARP, gz = (z - t.z0) / t.cell - 0.5 + wv[1] * GP_WARP
+  const gx = (x - x0) / cell - 0.5 + wv[0] * GP_WARP, gz = (z - z0) / cell - 0.5 + wv[1] * GP_WARP
   const i0 = Math.floor(gx), j0 = Math.floor(gz); let f = gx - i0, g = gz - j0; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g)
   const w = [(1 - f) * (1 - g), f * (1 - g), (1 - f) * g, f * g], tc = [0, 0, 0, 0]; let P = 0, T = 0
   for (let k = 0; k < 4; k++) {
     const ci = i0 + (k % 2), cj = j0 + (k >> 1)
-    if (ci < 0 || cj < 0 || ci >= t.w || cj >= t.h) continue
-    const o = (cj * t.w + ci) * 4; tc[k] = t.data[o]; if (t.data[o + 1] > 0) P += w[k]; if (tc[k] > 0) T += w[k]
+    if (ci < 0 || cj < 0 || ci >= W || cj >= H) continue
+    const [a, b] = read(ci, cj); tc[k] = a; if (b > 0) P += w[k]; if (tc[k] > 0) T += w[k]
   }
   const cut = 0.5 + (gpN(x * 1.3 + 7.3, z * 1.3 + 7.3) - 0.5) * GP_CUT_N + (gpN(x * 3.7 + 11.1, z * 3.7 + 11.1) - 0.5) * GP_CUT_G
   let best = 0, bw = 0

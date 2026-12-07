@@ -1,5 +1,5 @@
 // M367 s1: npx tsx src/app/shimmer/open/ather/ground-paint.test.ts
-import { paintGround, paintStroke, gpPick, GP_GLSL, cleanGroundPaint, groundPaintTexture, terrainOf, pathOf, terrainLayer, isGpCode, gpKey, GP_CELL, GP_TERRAIN, type GroundPaint } from './ground-paint'
+import { paintGround, paintStroke, gpPick, GP_GLSL, GP_GLSL_WIN, gpPickWin, gpPaintWindow, gpWindowCells, gpWindowStale, gpFadeR, GPW_STEP_M, GPW_REACH_M, cleanGroundPaint, groundPaintTexture, terrainOf, pathOf, terrainLayer, isGpCode, gpKey, GP_CELL, GP_TERRAIN, type GroundPaint } from './ground-paint'
 import { gpCell, gpTexScale, GP_TEX_MAX, GP_TEX_TEXELS } from './ground-paint'
 import { mergeEdits, type Edits } from './wilds-edits'
 import { readFileSync } from 'node:fs'
@@ -108,7 +108,7 @@ ok(groundPaintTexture({}) === null, 'nothing painted = no texture')
 // the comic GLSL reads the layer (ground-look.tsx): the terrain codes map to the same ground layers as terrainLayer
 const src = readFileSync('src/app/shimmer/open/ather/ground-look.tsx', 'utf8')
 const mix = src.slice(src.indexOf('const COMIC_MIX'), src.indexOf("].join('\\n')", src.indexOf('const COMIC_MIX')))
-ok(/gpPick\(uGP, uGPRect, wp\)/.test(mix) && /uniform sampler2D uGP;/.test(src) && /GP_GLSL \+/.test(src), 'comic GLSL reads uGP through GP_GLSL (s3: the soft read, not a nearest texel)')
+ok(/gpPick\(uGP, uGPRect, wp\)/.test(mix) && /uniform sampler2D uGP;/.test(src) && /GP_GLSL_WIN \+/.test(src), 'comic GLSL reads uGP through GP_GLSL_WIN (s3: the soft read, not a nearest texel; M445: over the packed window)')
 const fly = readFileSync('src/app/shimmer/dev/editors/BuilderFly.tsx', 'utf8')
 ok(/gpPick\(uGP, uGPRect, vGPW\)/.test(fly) && /\+ GP_GLSL/.test(fly) && /onBeforeCompile=\{flyPaintPatch\}/.test(fly) && !/PlaneGeometry\(PAINT_CELL/.test(fly), 'the Fly view drapes the same read on the terrain (no flat quads)')
 ok(/if \(pc > 0\) gpL = 2;/.test(mix), 'a painted path wears the path layer (2), over any terrain')
@@ -152,4 +152,49 @@ ok(gpTexScale(2513, 1228) === 1 && gpTexScale(4096, 1024) === 1 && gpTexScale(40
 const deep = Object.keys(A2).find(k => { const [i, j] = k.split('_').map(Number); return i * GP_CELL > 600 && [-1, 0, 1].every(di => [-1, 0, 1].every(dj => pathOf(A2[gpKey(i + di, j + dj)]))) })
 ok(!!deep && gpPick(c2.t, (+deep!.split('_')[0] + 0.5) * GP_CELL, (+deep!.split('_')[1] + 0.5) * GP_CELL)[1] === 1, `gpPick reads the path at cell ${deep} (east of x 600)`)
 
+
+// ── M445 paint window: the GPU holds a packed window of the layer round the camera, never the whole map ─────────────────────────
+{
+  // a random layer, 2 m cells, ~600 x 400 cells, ~25% painted (terrain codes, paths, both)
+  let sd = 445; const rnd = () => ((sd = (sd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff)
+  const L: GroundPaint = {}
+  for (let k = 0; k < 60000; k++) { const i = -300 + Math.floor(rnd() * 600), j = -150 + Math.floor(rnd() * 400), r = rnd(); L[gpKey(i, j)] = r < 0.4 ? 1 + Math.floor(rnd() * 7) : r < 0.7 ? 0x10 : 0x10 | (1 + Math.floor(rnd() * 7)) }
+  // paint whole blocks too (so the soft read sees solid strokes, not only speckle)
+  for (let j = 10; j < 40; j++) for (let i = -20; i < 60; i++) L[gpKey(i, j)] = 3
+  const T = groundPaintTexture(L)!, n = gpWindowCells(200, T.cell)
+  ok(n % 8 === 0 && n * T.cell / 2 >= 200 + GPW_REACH_M && n === 256, `low-tier window ${n} cells (${n * T.cell} m) reaches the fog far + ${GPW_REACH_M} m each way`)
+  const W = gpPaintWindow(T, 37.3, 81.9, n)
+  ok(W.data.length === n * n / 2 && W.w === n / 4 && W.h === n / 2, `packed 8 cells a texel: ${W.w}x${W.h} texels, ${W.data.length} B (the full layer: ${T.data.length} B)`)
+  ok(W.data.length <= 48 * 1024, 'the window fits the comic-check budget (tiles + 64 KB, the calm noise 16 KB of it)')
+  ok(W.ci0 % 8 === 0 && W.cj0 % 8 === 0 && W.x0 === T.x0 + W.ci0 * T.cell, 'the window sits on the full texture grid (8-cell aligned)')
+  // inside the fade ring round any camera the window may hold, the window reads EXACTLY what the full texture reads: no seam
+  const [r0, r1] = gpFadeR(W)
+  ok(r1 > 200 && r0 < r1 && r1 <= n * T.cell / 2 - GPW_STEP_M - 2 * T.cell, `fade ring [${r0}, ${r1}] m: past the low fog far, inside the nearest edge`)
+  const cx = W.x0 + n * T.cell / 2, cz = W.z0 + n * T.cell / 2
+  let same = 0, diff = 0, painted = 0
+  for (let s = 0; s < 40000; s++) {
+    // a camera anywhere the window still serves (up to GPW_STEP_M off centre), a point up to r1 from it
+    const ex = cx + (rnd() * 2 - 1) * GPW_STEP_M, ez = cz + (rnd() * 2 - 1) * GPW_STEP_M, a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * r1
+    const x = ex + Math.cos(a) * d, z = ez + Math.sin(a) * d
+    const A = gpPick(T, x, z), B = gpPickWin(W, x, z)
+    if (A[0] === B[0] && A[1] === B[1]) same++; else diff++
+    if (A[0] || A[1]) painted++
+  }
+  ok(diff === 0 && painted > 2000, `window read === full read at 40000 points within the fade ring (${painted} painted, ${diff} differ)`)
+  // the edge: just past the window the read is unpainted (the shader never draws it: r1 is short of it)
+  ok(gpPickWin(W, W.x0 - 3 * T.cell, cz).join() === '0,0' && gpPickWin(W, W.x0 + (n + 3) * T.cell, cz).join() === '0,0', 'past the window edge reads unpainted')
+  // re-centre: stale once the camera walks GPW_STEP_M, and a re-packed window agrees with the old one where both reach
+  ok(!gpWindowStale(W, cx + GPW_STEP_M - 1, cz) && gpWindowStale(W, cx + GPW_STEP_M + 1, cz) && gpWindowStale(W, cx, cz - GPW_STEP_M - 1), 'stale past GPW_STEP_M (either axis)')
+  const W2 = gpPaintWindow(T, cx + 45, cz - 10, n, W)
+  ok(W2.data === W.data && W2.ci0 !== Math.floor(((37.3 - T.x0) / T.cell - n / 2) / 8) * 8, 'a re-centre re-packs into the same bytes (texSubImage, no new texture)')
+  const W1 = gpPaintWindow(T, 37.3, 81.9, n)
+  let agree = 0, bad = 0
+  for (let s = 0; s < 8000; s++) { const x = cx + 45 + (rnd() * 2 - 1) * 150, z = cz - 10 + (rnd() * 2 - 1) * 150; const a1 = gpPickWin(W1, x, z), a2 = gpPickWin(W2, x, z); if (a1.join() === a2.join()) agree++; else bad++ }
+  ok(bad === 0 && agree === 8000, `old window and re-centred window read the same ground where both reach (${bad} differ): a walk across a re-centre has no seam`)
+  // the GLSL twin: same packing (column = byte, row parity = nibble, terrain low 3 bits, path bit 3)
+  ok(/texelFetch\(t, ivec2\(c\.x >> 2, c\.y >> 1\), 0\)/.test(GP_GLSL_WIN) && /b\[c\.x & 3\]/.test(GP_GLSL_WIN) && /\(c\.y & 1\) == 1 \? v >> 4 : v & 15/.test(GP_GLSL_WIN) && /float\(v & 7\), \(v & 8\) != 0/.test(GP_GLSL_WIN), 'GP_GLSL_WIN unpacks what gpPaintWindow packs')
+  ok(/textureSize\(t, 0\) \* ivec2\(4, 2\)/.test(GP_GLSL_WIN) && !/gpwQ/.test(GP_GLSL), 'the packed read counts cells (4 x 2 a texel); the Fly view keeps the plain read')
+  const look = readFileSync('src/app/shimmer/open/ather/ground-look.tsx', 'utf8')
+  ok(/uGPFade\.w/.test(look) && /gpFollow\(cam\.matrixWorld\.elements\[12\], cam\.matrixWorld\.elements\[14\]\)/.test(look) && !/new THREE\.DataTexture\(t\.data/.test(look), 'the game ground uploads the window (never the full layer) and follows the camera, fading at the ring')
+}
 console.log(fails ? `FAIL ${fails}` : 'ALL PASS'); process.exit(fails ? 1 : 0)

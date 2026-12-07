@@ -18,7 +18,9 @@ import { useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import { paintFor, TOP } from '../../voxel3d/tex/tiles'
 import { MAT } from '../../voxel/depth'
-import { groundPaintTextureOnce, GP_GLSL, type GroundPaint } from './ground-paint'   // M367 s1 (s3: GP_GLSL, the soft read)
+import { groundPaintTextureOnce, GP_GLSL_WIN, gpPaintWindow, gpWindowCells, gpWindowStale, gpFadeR, type GpTex, type GpWindow, type GroundPaint } from './ground-paint'   // M367 s1 (s3: the soft read; M445: a packed window round the camera)
+import { fogFarOf } from './draw-range'
+import { qualityTier } from '../shared/quality'
 import { calmNoise, CALM_RES, COMIC_CELL_M, COMIC_DENS, comicDensity, defaultGrass2Weights, dominantShare, groundCalm, groundComic, grass2Tint, grass2Url, WMAP_RES, WMAP_M } from './ground2-weights'
 
 export type Look = 'flat' | 'toon' | 'tiles'
@@ -248,6 +250,36 @@ const KU = {
   uGP: { value: null as THREE.DataTexture | null },
   uGPOn: { value: 0 },
   uGPRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+  // M445: the camera (xz) + the paint's dissolve ring [r0, r1] (gpFadeR): the window's edge is never drawn
+  uGPFade: { value: new THREE.Vector4(0, 0, 1e9, 2e9) },
+}
+// M445 paint window: the full layer's texture stays on the CPU (shared with the maps); the GPU holds a packed window of it
+let GP_FULL: GpTex | null = null, GP_WIN: GpWindow | null = null, GP_N = 0, GP_CELLS = 0, GP_RECENTRES = 0
+function gpDebug() {
+  ;(window as unknown as { __groundPaint?: unknown }).__groundPaint = { cells: GP_CELLS, on: KU.uGPOn.value, rect: KU.uGPRect.value.toArray(),
+    full: GP_FULL ? [GP_FULL.x0, GP_FULL.z0, GP_FULL.w * GP_FULL.cell, GP_FULL.h * GP_FULL.cell] : null, win: GP_WIN ? [GP_WIN.wc, GP_WIN.hc] : null,
+    texBytes: GP_WIN ? GP_WIN.data.length : 0, recentres: GP_RECENTRES, fade: KU.uGPFade.value.toArray() }
+}
+/** M445: keep the paint window round the camera at (x, z): re-pack + re-upload (texSubImage, ~32 KB) once it has walked GPW_STEP_M,
+ *  or when the tier's fog (so the window size) changed. Runs from the comic ground material's onBeforeRender (every frame). */
+function gpFollow(x: number, z: number) {
+  KU.uGPFade.value.x = x; KU.uGPFade.value.y = z
+  if (!GP_FULL) return
+  const n = gpWindowCells(fogFarOf(qualityTier()), GP_FULL.cell)
+  if (GP_WIN && GP_N === n && !gpWindowStale(GP_WIN, x, z)) return
+  const same = !!GP_WIN && GP_N === n
+  GP_WIN = gpPaintWindow(GP_FULL, x, z, n, same ? GP_WIN : null); GP_N = n; GP_RECENTRES++
+  const old = KU.uGP.value
+  if (same && old && old !== GP_EMPTY) old.needsUpdate = true
+  else {
+    const tex = new THREE.DataTexture(GP_WIN.data, GP_WIN.w, GP_WIN.h, THREE.RGBAFormat)
+    tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true
+    KU.uGP.value = tex
+    if (old && old !== GP_EMPTY) old.dispose()
+  }
+  KU.uGPRect.value.set(GP_WIN.x0, GP_WIN.z0, GP_WIN.wc * GP_WIN.cell, GP_WIN.hc * GP_WIN.cell)
+  const [r0, r1] = gpFadeR(GP_WIN); KU.uGPFade.value.z = r0; KU.uGPFade.value.w = r1
+  gpDebug()
 }
 let GP_EMPTY: THREE.DataTexture | null = null
 /** M367 s1: the map's comic-ground paint (the published layer's `gpaint`). Comic ground only: with the comic ground off this does
@@ -255,18 +287,14 @@ let GP_EMPTY: THREE.DataTexture | null = null
 export function setGroundPaint(m: GroundPaint | null | undefined): number {
   if (!GROUND_COMIC || typeof window === 'undefined') return 0
   GP_EMPTY ??= new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat)
-  const t = m ? groundPaintTextureOnce(m) : null   // M398 s1: one build shared with the maps' streets
+  const t = m ? groundPaintTextureOnce(m) : null   // M398 s1: one build shared with the maps' streets (CPU only since M445)
   const old = KU.uGP.value
-  if (!t) { KU.uGP.value = GP_EMPTY; KU.uGPOn.value = 0 }
-  else {
-    const tex = new THREE.DataTexture(t.data, t.w, t.h, THREE.RGBAFormat)
-    tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true
-    KU.uGP.value = tex; KU.uGPOn.value = 1; KU.uGPRect.value.set(t.x0, t.z0, t.w * t.cell, t.h * t.cell)
-  }
-  if (old && old !== GP_EMPTY && old !== KU.uGP.value) old.dispose()
-  const n = m ? Object.keys(m).length : 0
-  ;(window as unknown as { __groundPaint?: unknown }).__groundPaint = { cells: n, on: KU.uGPOn.value, rect: KU.uGPRect.value.toArray() }
-  return n
+  GP_FULL = t; GP_WIN = null; GP_N = 0
+  if (!t) { KU.uGP.value = GP_EMPTY; KU.uGPOn.value = 0; if (old && old !== GP_EMPTY) old.dispose() }
+  else { KU.uGPOn.value = 1; gpFollow(KU.uGPFade.value.x, KU.uGPFade.value.y) }   // the window lands round the last camera (gpFollow disposes the old one); the next frame re-centres it
+  GP_CELLS = m ? Object.keys(m).length : 0
+  gpDebug()
+  return GP_CELLS
 }
 function comicSetup() {
   calmTexture()
@@ -276,11 +304,11 @@ function comicSetup() {
     /** M367 s1: hand the ground a paint layer on this page (the check's garden A/B; the game uses the live layer) */ paint: (m: GroundPaint | null) => setGroundPaint(m) }
 }
 const glf = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : String(v))
-const COMIC_DECL = '\nuniform float uComic;\nuniform float uComicMode;\nuniform float uComicDens;\nuniform sampler2D uCalmNoise;\nuniform sampler2D uGP;\nuniform float uGPOn;\nuniform vec4 uGPRect;\n' +
+const COMIC_DECL = '\nuniform float uComic;\nuniform float uComicMode;\nuniform float uComicDens;\nuniform sampler2D uCalmNoise;\nuniform sampler2D uGP;\nuniform float uGPOn;\nuniform vec4 uGPRect;\nuniform vec4 uGPFade;\n' +
   'vec2 cr(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }\n' +
   'float kh(vec2 c) { vec3 p3 = fract(vec3(c.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\n' +
   'float kseg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }\n' +
-  GP_GLSL +   // M367 s3: the paint's soft round read (ground-paint.ts; the Fly preview runs the same)
+  GP_GLSL_WIN +   // M367 s3: the paint's soft round read (ground-paint.ts; the Fly preview runs the same over the full texture); M445: the packed window
   'const float KDENS[6] = float[6](' + COMIC_DENS.map(glf).join(', ') + ');\n' +
   'const float KCELL[6] = float[6](' + COMIC_CELL_M.map(glf).join(', ') + ');\n'
 // replaces F_TILE's mix line (p, f, gn, L, t, tinted, W in scope)
@@ -290,9 +318,11 @@ const COMIC_MIX = [
   // M367 s1: a painted cell wears the painted ground (paths over terrain); L is shadowed for the rest of the block
   '    int gpL = L; float gpBand = -1.0;',
   '    if (uGPOn > 0.5) {',
-  '      vec2 gm = vec2(4.0 * uGPRect.z / float(textureSize(uGP, 0).x)), gr = wp - uGPRect.xy;',   // M367 s3: a 4-cell rim (the soft edge reaches past the box)
+  '      vec2 gm = vec2(4.0 * uGPRect.z / float(textureSize(uGP, 0).x * 4)), gr = wp - uGPRect.xy;',   // M445: 4 cells a texel across   // M367 s3: a 4-cell rim (the soft edge reaches past the box)
   '      if (gr.x >= -gm.x && gr.y >= -gm.y && gr.x < uGPRect.z + gm.x && gr.y < uGPRect.w + gm.y) {',
   '        vec2 gq = gpPick(uGP, uGPRect, wp);',
+  '        float gd = length(wp - uGPFade.xy);',   // M445: the dissolve ring round the camera (gpFadeR): the window edge is never drawn
+  '        if (gd > uGPFade.z && (gd >= uGPFade.w || gpH(floor(wp * 1.5)) < (gd - uGPFade.z) / (uGPFade.w - uGPFade.z))) gq = vec2(0.0);',
   '        int tc = int(gq.x + 0.5), pc = int(gq.y + 0.5);',
   '        if (pc > 0) gpL = 2;',
   '        else if (tc > 0 && tc <= 3) { gpL = 0; gpBand = float(tc); }',
@@ -426,6 +456,8 @@ export function groundMaterial(l: Look): THREE.MeshLambertMaterial {
         .replace('#include <color_fragment>', g2 ? F_TILE.replace(G2_AT, G2_AT + '\n' + G2_BODY).replace(G2_MIX, G2_MIX.replace('uTint', 'g2Tint')) : calm ? F_TILE.replace(G2_MIX, CALM_MIX + '\n' + G2_MIX + '\n  }') : comic ? F_TILE.replace(G2_MIX, COMIC_MIX + '\n' + G2_MIX + '\n  }') : F_TILE)
         .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', F_LIGHT)
     }
+    // M445: the comic ground's paint window follows the camera that draws it (one check a ground mesh a frame; a re-pack only past GPW_STEP_M)
+    if (GROUND_COMIC && l === 'tiles') m.onBeforeRender = (_r, _s, cam) => { if ((cam as THREE.PerspectiveCamera).isPerspectiveCamera) gpFollow(cam.matrixWorld.elements[12], cam.matrixWorld.elements[14]) }
     m.customProgramCacheKey = () => `ground-${l}${GROUND2 && l === 'tiles' ? '-g2' : GROUND_CALM && l === 'tiles' ? '-calm' : GROUND_COMIC && l === 'tiles' ? '-comic' : ''}`
   }
   mats.set(l, m)
