@@ -87,26 +87,32 @@ const intoWater = async (p: Page, want: 'swimming' | 'held') => {
   }
   return false
 }
-/** hold W for ms, return the ground covered */
+/** hold W for ms, return the ground covered (M446 s8 diag: --trace logs her body each ~0.7 s while W is held) */
+const TRACE = process.argv.includes('--trace'), LEGS = flag('--legs', 'ABC')
+const body = (p: Page) => p.evaluate(() => { const s = (window as any).__ather.state(); const r = (v: unknown) => typeof v === 'number' ? +v.toFixed(2) : v
+  return { px: r(s.px), py: r(s.py), pz: r(s.pz), hvx: r(s.hvx), hvz: r(s.hvz), vy: r(s.vy), swimming: s.swimming, held: s.swimHeld, top: r(s.swimTop), air: s.airborne, yaw: r(s.yaw), focus: document.hasFocus(), active: document.activeElement?.tagName } })
 const swimFor = async (p: Page, ms: number) => {
   const a = await st(p)
-  await p.keyboard.down('KeyW'); await sleep(ms); await p.keyboard.up('KeyW')
+  await p.keyboard.down('KeyW')
+  if (TRACE) { const t0 = Date.now(); while (Date.now() - t0 < ms) { console.log('   trace', JSON.stringify(await body(p).catch(e => String(e)))); await sleep(700) } } else await sleep(ms)
+  await p.keyboard.up('KeyW')
   const b = await st(p); return Math.hypot(b.px - a.px, b.pz - a.pz)
 }
 
 // ── A: no swimmer: she bobs
-{
+if (LEGS.includes('A')) {
   const p = await page('A', [], null, 10)
   ok(await intoWater(p, 'swimming'), 'A. in the sea off the shore: she is swimming')
-  await swimFor(p, 6000)
+  const dA = await swimFor(p, 6000)
   const s = await st(p), w = await sw(p)
+  console.log(`   A diag: ${dA.toFixed(2)} m covered in 6 s; body ${JSON.stringify(await body(p))}`)
   await p.screenshot({ path: `${out}/a-bob.png` }).catch(() => {})
   ok(!s.swimHeld && !w?.shown && !w?.active, `A. no swimmer: she bobs, nothing appears (held ${s.swimHeld}, ${JSON.stringify(w)})`)
   ok((w?.bobMax ?? 0) > 1 && (w?.bobMax ?? 9) <= SWIM_PACE + 0.05, `A. the bob's pace ${w?.bobMax?.toFixed(2)} m/s (<= ${SWIM_PACE})`)
   await p.close()
 }
 // ── B: Wakepup picked on the Character tab, tows
-{
+if (LEGS.includes('B')) {
   const p = await page('B', ['wakepup', 'drifthorn'], null, 15)
   await p.keyboard.press('KeyP'); await sleep(1500)
   await p.evaluate(() => document.querySelector('[data-swimmer]')?.scrollIntoView({ block: 'center' })); await sleep(1000)
@@ -134,7 +140,7 @@ const swimFor = async (p: Page, ms: number) => {
   await p.close()
 }
 // ── C: Deepsail: she rides on its back
-{
+if (LEGS.includes('C')) {
   const p = await page('C', ['deepsail'], 'deepsail', 100)
   ok(await intoWater(p, 'held'), 'C. in deep water the Deepsail has her')
   await swimFor(p, 10000); await sleep(1500)
