@@ -4,7 +4,7 @@
 //    fetches exactly those mp3s (all proposed = ZERO) through a start + play
 // c2 a check-only override (?take=<row>:<file>, never a shipped default) makes a row play: updraft flap (one-shot) and seedfall
 //    thrust (a held loop) fetch the chosen take (and not the other) and play it on their event (window.__arcadeSfx.played)
-// Run: npx tsx scripts/m494s2-arcade-takes-check.mts [--url https://ather.games]   (edesk: tools/edesk-check.sh scripts/<this>)
+// Run (box, OWNER_KEY for the back-room lucernyx): OWNER_KEY=... npx tsx scripts/m494s2-arcade-takes-check.mts [--url https://ather.games]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'fs'
 
@@ -27,6 +27,9 @@ try {
   const got: string[] = [], errs: string[] = []
   p.on('pageerror', e => errs.push(String(e).slice(0, 160)))
   p.on('response', r => { if (r.url().includes('/sfx/el/arcade-') && r.status() < 400) got.push(new URL(r.url()).pathname) })
+  // lucernyx is a back-room cabinet (non-owner -> /room): the owner session opens it
+  if (process.env.OWNER_KEY) await p.goto(`${URL0}/owner?key=${encodeURIComponent(process.env.OWNER_KEY)}`, { waitUntil: 'networkidle2', timeout: 30_000 })
+  else console.log('  .. no OWNER_KEY: /lucernyx (back room) will redirect and read red')
   // c0
   const served = await p.goto(`${URL0}/arcade/sfx-takes`, { waitUntil: 'networkidle2', timeout: 30_000 }).then(r => r!.json()) as (Row & { note?: string })[]
   ok(served.length === rows.length && served.every(r => !r.note && rows.some(w => w.id === r.id && w.status === r.status)), `c0 /arcade/sfx-takes serves ${served.length}/${rows.length} arcade rows, statuses = sounds.json, no prose`)
