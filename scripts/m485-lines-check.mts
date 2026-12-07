@@ -132,7 +132,7 @@ for (const id of ids) {
         await p.evaluate(() => (document.querySelector('[data-gv-mode=daily]') as HTMLButtonElement | null)?.click()); await sleep(1500)
         const d = await p.evaluate(() => ({ t: document.body.innerText, l: (document.querySelector('[data-leader]') as HTMLElement | null)?.innerText ?? null }))
         ok(norm(d.t).includes(norm('the same wells for everyone today')), `${tag}: daily subline "the same wells for everyone today"`)
-        ok(d.l === null || /^daily board · #\d+ · 1\. \S.* \d+$/.test(d.l.trim()), `${tag}: daily leader in the shared form "daily board · #N · 1. name score" (${d.l === null ? 'no #1 today' : d.l})`)
+        ok(d.l === null || /^daily board · #\d+ · 1\. \S.* \d{1,3}(,\d{3})*$/.test(d.l.trim()), `${tag}: daily leader in the shared form "daily board · #N · 1. name score" (${d.l === null ? 'no #1 today' : d.l})`)
       }
       if (id === 'rekindle') {
         // b5: Endless, START, then the board hint under the board (desk / phone twin)
@@ -190,7 +190,7 @@ for (const id of META_S1) {
 // SOURCE leg: lines behind a run (over / clear / map / level cards), read from the files the build ships
 const src = (f: string) => readFileSync(f, 'utf8')
 ok(/maxMulti\}` : 'none' \}/.test(src('src/app/ward/page.tsx')), `source ward: best chain empty value = "none"`)
-ok(src('src/app/rekindle/page.tsx').includes('{used} turns · par {par}') && inDoc('{used} turns · par {par}'), `source rekindle: clear card "{used} turns · par {par}"`)
+ok(src('src/app/rekindle/page.tsx').includes('{fmtScore(used)} turns · par {fmtScore(par)}') /* M495 s3: numbers through the one arcade format */ && inDoc('{used} turns · par {par}'), `source rekindle: clear card "{used} turns · par {par}"`)
 ok(src('src/app/rekindle/components/WorldMap.tsx').includes("'· · ·'"), `source rekindle: locked node "· · ·"`)
 const vp = src('src/app/vault/page.tsx'), vl = src('src/app/vault/lib/vault.ts')
 ok(vp.includes('`${AREAS[a].name} cleared`'), `source vault: "<area> cleared" title`)
@@ -200,7 +200,7 @@ ok(vp.includes('hint={<DeskPhone desk="or press Space" phone="tap to vault" />}'
 ok(vp.includes('vault the void&apos;s tears. land on the grey to unmake it and earn one more leap. you cannot hold the light still. carry it.'), `source vault: ready rules line`)
 for (const b of ['the light, new. leap the first tears', 'the grey rises. unmake it, chain it', 'grey that has taken root. that, you leap', 'faster, more broken. the Dying presses']) ok(vl.includes(`'${b}'`) && inDoc(b), `source vault blurb: "${b}"`)
 // s2 lines behind a run: Atherdash's over line, Driftling's daily board (only up when today's board has a #1)
-ok(src('src/app/atherdash/page.tsx').includes(': <>cleared · best {best}') && !src('src/app/atherdash/page.tsx').includes('gates threaded'), `source atherdash: over line "cleared · best N"`)
+ok(src('src/app/atherdash/page.tsx').includes(': <>cleared · best {fmtScore(best)}') && !src('src/app/atherdash/page.tsx').includes('gates threaded'), `source atherdash: over line "cleared · best N"`)
 ok(src('src/app/driftling/page.tsx').includes('daily board · #{leader.number} · 1. <span'), `source driftling: daily board in the shared form "daily board · #N · 1. name score"`)
 ok(src('src/app/vault/Trail.tsx').includes("', play'"), `source vault Trail aria: "level N, play"`)
 const dp = src('src/app/dewdrop/page.tsx')
