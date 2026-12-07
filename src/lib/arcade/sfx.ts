@@ -118,7 +118,7 @@ let rowsP: Promise<ArcadeRow[]> | null = null
 const loadRows = () => (rowsP ??= fetch(TAKES_URL).then(r => (r.ok ? r.json() : [])).catch(() => []))
 // s2b: `missed` = an event whose yayed take could not play (decode failed / too late), so it fell back to the synth or was dropped
 // s4: `looping` = the ambience loops sounding now, `<game>:<id>` -> url (hall:room, <cabinet>:attract); `stopped` = each loop stop
-type Probe = { takes: Record<string, Record<string, string[]>>; fetched: string[]; played: { game: string; id: string; url: string }[]; missed: { game: string; id: string }[]
+type Probe = { takes: Record<string, Record<string, string[]>>; fetched: string[]; played: { game: string; id: string; url: string; gain?: number }[]; missed: { game: string; id: string }[]
   looping: Record<string, string>; stopped: { game: string; id: string; at: number }[] }
 function probe(): Probe | null {
   if (typeof window === 'undefined') return null
@@ -220,7 +220,7 @@ export class SfxManager<Id extends string> {
 
   private playTake(id: Id, take: { url: string; buf: AudioBuffer; vol: number }, t0: number) {
     const ac = this.ac!, hold = this.cfg.holds?.[id]
-    probe()?.played.push({ game: this.cfg.takes!, id, url: take.url })
+    probe()?.played.push({ game: this.cfg.takes!, id, url: take.url, gain: TAKE_GAIN * take.vol }) // gain: the row's vol, as played
     const lp = this.loops[id]
     if (hold && lp) { lp.last = performance.now(); return }
     const src = ac.createBufferSource(), g = ac.createGain()

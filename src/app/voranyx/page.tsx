@@ -12,7 +12,12 @@ import DeskPhone from '../_components/DeskPhone'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { mulberry32 } from '@/lib/arcade/rng'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
-import { screenMaxW, deckMaxW, cabinetMaxW } from '@/lib/arcade/fit'
+import { screenMaxW, deckMaxW, cabinetMaxW, SIDE_MIN_W } from '@/lib/arcade/fit'
+// Alex 12-07 ("the bar on the left of the screen taking up too much space"): the screen is SQUARE (was 3:4) so the field
+// takes the width the side panel gave back, and the panel is narrow (its rows wrap; see the style block at the bottom).
+// The silt draws to whatever size the canvas is (camera-follow), so only the view widens.
+const VX_W = 480, VX_H = 480
+const VX_PANEL_W = 176 // was the shared 236; the key plate's widest row (W A S D / mouse + steer) still fits
 import {
   makeWorld,
   player,
@@ -439,30 +444,32 @@ export default function VoranyxPage() {
   const lowBoost = boostPct <= 18
 
   return (
-    <ArcadeCabinet gameId="voranyx" wall={1} maxWidth={cabinetMaxW(360, 480)}>
+    <ArcadeCabinet gameId="voranyx" wall={1} maxWidth={cabinetMaxW(VX_W, VX_H)} panelW={VX_PANEL_W}>
       {/* M468: tighter chrome gaps so the housing fits a 1280x800 window; the screen keeps its M462 size */}
-      <div className="w-full flex items-center justify-between mb-1.5" style={{ maxWidth: cabinetMaxW(360, 480) }}>
+      <div className="w-full flex items-center justify-between mb-1.5" style={{ maxWidth: cabinetMaxW(VX_W, VX_H) }}>
         {/* M427 s4: AFK toggle (phone + desktop; F on a keyboard) — a header button, so the deck keeps one button */}
         <button aria-label="AFK" onClick={toggleAfk} className={`text-[10px] tracking-[0.2em] uppercase font-mono w-10 text-left ${afk ? 'text-[#37e6ff]' : 'text-[#37e6ff]/50 hover:text-[#37e6ff]'}`}>afk</button>
-        <div className="text-center">
+        <div data-vx-sub className="text-center">
           {/* M462: the title is the cabinet MARQUEE now (ArcadeCabinet) */}
           <div className="gx-label text-[9px] text-[#7fd8e6]/40 mt-0.5">worms of the silt</div>
         </div>
         <button aria-label={muted ? 'turn sound on' : 'turn sound off'} onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'muted' : 'sound'}</button>
       </div>
 
-      <div className="w-full mb-1 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(360, 480) }}>
+      <div data-vx-score className="w-full mb-1 flex items-center gap-x-3 gap-y-1 font-mono" style={{ maxWidth: cabinetMaxW(VX_W, VX_H) }}>
         <span className="gx-label text-[9px] text-[#7fd8e6]/40">length</span>
         <span className="gx-value text-[#e8feff] text-lg leading-none" style={{ textShadow: '0 0 8px #37e6ff70' }}>{fmtScore(len)}</span>
         <span className="gx-label text-[9px] text-[#7fd8e6]/40 ml-1">peak {fmtScore(peak)}</span>
         <span className="gx-label text-[9px] text-[#7fd8e6]/30 ml-1">best {fmtScore(best)}</span>
-        <div className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden ml-auto max-w-[130px]">
-          <div className="h-full rounded-full transition-all duration-100" style={{ width: `${boostPct}%`, background: lowBoost ? '#ff5d9e' : '#37e6ff', boxShadow: `0 0 10px ${lowBoost ? '#ff5d9e' : '#37e6ff'}` }} />
+        <div data-vx-boost className="flex-1 flex items-center gap-2 ml-auto max-w-[170px]">
+          <div className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden">
+            <div className="h-full rounded-full transition-all duration-100" style={{ width: `${boostPct}%`, background: lowBoost ? '#ff5d9e' : '#37e6ff', boxShadow: `0 0 10px ${lowBoost ? '#ff5d9e' : '#37e6ff'}` }} />
+          </div>
+          <span className="gx-label text-[9px] text-[#7fd8e6]/40">boost</span>
         </div>
-        <span className="gx-label text-[9px] text-[#7fd8e6]/40">boost</span>
       </div>
 
-      <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(360, 480), aspectRatio: '3 / 4', ['--gx-accent' as string]: '#37e6ff' } as React.CSSProperties}>
+      <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(VX_W, VX_H), aspectRatio: `${VX_W} / ${VX_H}`, ['--gx-accent' as string]: '#37e6ff' } as React.CSSProperties}>
         <canvas
           ref={canvasRef}
           className="w-full h-full block rounded-md touch-none cursor-crosshair"
@@ -576,6 +583,13 @@ export default function VoranyxPage() {
           mix-blend-mode: multiply;
         }
         @keyframes vx-flicker { 0%,97%,100% { opacity: 1; } 98% { opacity: 0.94; } 99% { opacity: 0.98; } }
+        /* the narrow desktop side panel (ArcadeCabinet's side media block): the subtitle goes (the panel's tagline says it),
+           the score row wraps and the boost bar takes its own full-width line */
+        @media (hover: hover) and (pointer: fine) and (min-width: ${SIDE_MIN_W}px) {
+          [data-vx-sub] { display: none; }
+          [data-vx-score] { flex-wrap: wrap; }
+          [data-vx-boost] { flex-basis: 100%; max-width: none; margin-left: 0; }
+        }
       `}</style>
     </ArcadeCabinet>
   )

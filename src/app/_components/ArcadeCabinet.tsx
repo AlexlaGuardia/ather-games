@@ -26,7 +26,7 @@ export const DESKTOP_MEDIA_CSS = `
             [data-ac-housing].ac-side:has(> .gx-chrome) {
               --ac-reserve: ${SIDE_RESERVE}px;
               display: grid;
-              grid-template-columns: ${SIDE_PANEL_W}px var(--ac-scr);
+              grid-template-columns: var(--ac-panel, ${SIDE_PANEL_W}px) var(--ac-scr);
               grid-template-rows: auto repeat(12, auto) 1fr;
               column-gap: ${SIDE_GAP}px;
               align-items: start;
@@ -72,6 +72,7 @@ export default function ArcadeCabinet({
   wall = 1,
   maxWidth = 400,
   gameId,
+  panelW,
 }: {
   children: React.ReactNode
   accent?: string
@@ -79,6 +80,8 @@ export default function ArcadeCabinet({
   maxWidth?: number | string
   /** registry id of the game housed here — feeds SiteNav recents + breadcrumb */
   gameId?: string
+  /** desktop side panel width in px (default SIDE_PANEL_W); a cabinet whose panel rows wrap narrow passes less (Voranyx 12-07) */
+  panelW?: number
 }) {
   const game = gameId ? gameById(gameId) : undefined
   const acc = game?.accent ?? accent
@@ -122,6 +125,7 @@ export default function ArcadeCabinet({
         style={{
           maxWidth,
           ...(side && dims ? { ['--ac-scr' as string]: screenMaxW(dims.vw, dims.vh, dims.reserve) } : {}),
+          ...(side && panelW ? { ['--ac-panel' as string]: `${panelW}px` } : {}),
           ['--ac-rgb' as string]: rgb,
           boxShadow: `0 14px 70px rgba(0,0,0,0.7), 0 0 34px rgba(${rgb},0.16), inset 0 0 0 1px rgba(${rgb},0.16), inset 0 0 30px rgba(${rgb},0.06)`,
         } as React.CSSProperties}

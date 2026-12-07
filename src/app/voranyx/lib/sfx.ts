@@ -34,7 +34,9 @@ const patch: Partial<Patch<Id>> = {
 }
 
 export const sfx = new SfxManager<Id>(patch, {
-  throttle: { eat: 55, boost: 130, ring: 4000 }, // M494 s2b: ring = the edge warning, at most once per 4 s
+  // M494 s2b: ring = the edge warning, at most once per 4 s. Alex 12-07: seed = the 1 s take, once per 600 ms, so a cluster of
+  // seeds swallowed back to back (a fallen worm's spill) is one chime, not three stacked (its loudness = the row's vol in sounds.json)
+  throttle: { eat: 55, boost: 130, ring: 4000, seed: 600 },
   storageKey: 'voranyx.sfx',
   takes: 'voranyx', // M494 s2: arcade-voranyx-* rows, yay only
   attract: true, // M494 s4b: + arcade-voranyx-attract (area arcade-attract), the title-screen loop; page arms it on the title
