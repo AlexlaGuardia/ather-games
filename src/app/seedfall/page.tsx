@@ -150,7 +150,7 @@ export default function SeedfallPage() {
         const ev = tick(w, dt)
         if (ev.thrust) sfx.play('thrust')
         if (ev.thread) sfx.play('thread')
-        if (ev.skirlEnter) sfx.play('thread')
+        if (ev.skirlEnter) sfx.play('skirl') // M494 s2: its own row; sounds as the thread tick until yay
         if (ev.landed) {
           sfx.play('plant')
           if (ev.rating === 'perfect') window.setTimeout(() => sfx.play('perfect'), 120)
@@ -186,7 +186,7 @@ export default function SeedfallPage() {
   const start = useCallback(() => {
     const w = worldRef.current
     if (!w || w.state !== 'ready') return
-    sfx.ensure()
+    sfx.ensure(); sfx.play('start') // M494 s2: silent until its row is yay
     w.state = 'playing'
     setPhase('playing')
   }, [])

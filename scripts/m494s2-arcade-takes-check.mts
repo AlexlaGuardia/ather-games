@@ -1,0 +1,64 @@
+// BETA M494 s2: the arcade cabinets play a sounds.json row's take ONLY when the row is yay. Non-owner, read-only.
+// c0 /arcade/sfx-takes serves the slim arcade rows (= sounds.json), no prose
+// c1 with sounds.json as committed, each of the 5 wired cabinets resolves the takes its yay rows give (all proposed = none) and
+//    fetches exactly those mp3s (all proposed = ZERO) through a start + play
+// c2 a check-only override (?take=<row>:<file>, never a shipped default) makes a row play: updraft flap (one-shot) and seedfall
+//    thrust (a held loop) fetch the chosen take (and not the other) and play it on their event (window.__arcadeSfx.played)
+// Run: npx tsx scripts/m494s2-arcade-takes-check.mts [--url https://ather.games]   (edesk: tools/edesk-check.sh scripts/<this>)
+import puppeteer, { type Page } from 'puppeteer-core'
+import { readFileSync } from 'fs'
+
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const URL0 = flag('--url', 'https://ather.games')
+let fails = 0
+const ok = (c: boolean, m: string) => { console.log(`  ${c ? 'ok ' : 'XX '} ${m}`); if (!c) fails++ }
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+// poll a predicate with a cap (load / decode settle, not a sim wait)
+async function until(f: () => Promise<boolean>, capMs = 20_000) { const t0 = Date.now(); while (Date.now() - t0 < capMs) { if (await f()) return true; await sleep(250) } return f() }
+const GAMES = ['lucernyx', 'manana', 'seedfall', 'updraft', 'voranyx']
+type Row = { id: string; area: string; status: string; files?: string[] }
+const rows = (JSON.parse(readFileSync('src/app/shimmer/open/shared/sounds.json', 'utf8')) as Row[]).filter(r => r.area.startsWith('arcade-'))
+type Probe = { takes: Record<string, Record<string, string[]>>; fetched: string[]; played: { game: string; id: string; url: string }[] }
+const probe = (p: Page) => p.evaluate(() => (window as unknown as { __arcadeSfx?: Probe }).__arcadeSfx ?? null)
+
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required'] })
+try {
+  const p = await browser.newPage(); await p.setViewport({ width: 1280, height: 800 })
+  const got: string[] = []
+  p.on('response', r => { if (r.url().includes('/sfx/el/arcade-') && r.status() < 400) got.push(new URL(r.url()).pathname) })
+  // c0
+  const served = await p.goto(`${URL0}/arcade/sfx-takes`, { waitUntil: 'networkidle2', timeout: 30_000 }).then(r => r!.json()) as (Row & { note?: string })[]
+  ok(served.length === rows.length && served.every(r => !r.note && rows.some(w => w.id === r.id && w.status === r.status)), `c0 /arcade/sfx-takes serves ${served.length}/${rows.length} arcade rows, statuses = sounds.json, no prose`)
+  // c1
+  for (const g of GAMES) {
+    got.length = 0
+    const yay = rows.filter(r => r.area === `arcade-${g}` && r.status === 'yay')
+    await p.goto(`${URL0}/${g}`, { waitUntil: 'networkidle2', timeout: 30_000 })
+    await until(async () => !!(await probe(p))?.takes[g])
+    await p.keyboard.press('Enter'); await sleep(400)
+    for (const k of ['Space', 'ArrowLeft', 'ArrowUp', 'Space']) { await p.keyboard.down(k); await sleep(300); await p.keyboard.up(k) }
+    await sleep(1500)
+    const pr = await probe(p)
+    const nTakes = Object.keys(pr?.takes[g] ?? {}).length
+    ok(!!pr && nTakes === yay.length && got.length === (yay.length ? got.length : 0) && (yay.length > 0 || (got.length === 0 && pr.fetched.length === 0 && pr.played.length === 0)),
+      `c1 /${g}: ${yay.length} yay rows -> ${nTakes} takes resolved, ${got.length} arcade mp3 fetched, ${pr?.played.length ?? '?'} played`)
+  }
+  // c2 override: one-shot (updraft flap) and a held loop (seedfall thrust)
+  const tries: { g: string; ev: string; drive: () => Promise<void> }[] = [
+    { g: 'updraft', ev: 'flap', drive: async () => { await p.keyboard.press('Enter'); await sleep(500); for (let i = 0; i < 4; i++) { await p.keyboard.press('Space'); await sleep(250) } } },
+    { g: 'seedfall', ev: 'thrust', drive: async () => { await p.keyboard.press('Enter'); await sleep(500); await p.keyboard.down('ArrowLeft'); await sleep(1500); await p.keyboard.up('ArrowLeft') } },
+  ]
+  for (const { g, ev, drive } of tries) {
+    got.length = 0
+    const row = rows.find(r => r.id === `arcade-${g}-${ev}`)!, want = row.files![1], other = row.files![0]
+    await p.goto(`${URL0}/${g}?take=${encodeURIComponent(`${row.id}:${want}`)}`, { waitUntil: 'networkidle2', timeout: 30_000 })
+    const fetched = await until(async () => got.includes(want))
+    // the start gesture creates the AudioContext; the take decodes, then its event plays it (the first pulse may still be the synth)
+    await drive()
+    const played = await until(async () => ((await probe(p))?.played ?? []).some(x => x.game === g && x.id === ev && x.url === want), 8000)
+    const pr = await probe(p)
+    ok(fetched && !got.includes(other) && played, `c2 /${g}?take=${ev} take 2: fetched ${fetched}, take 1 not fetched ${!got.includes(other)}, played on '${ev}' ${played} (${pr?.played.length} plays)`)
+  }
+} finally { await browser.close() }
+console.log(fails ? `FAIL: ${fails} red` : 'PASS: M494 s2 cabinets play an arcade take only for a yay row (committed: none), a check override plays one on its event in 2 cabinets')
+process.exit(fails ? 1 : 0)

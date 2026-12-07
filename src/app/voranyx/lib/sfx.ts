@@ -4,9 +4,10 @@
 // the shared arcade SFX engine.
 import { SfxManager, type Patch } from '@/lib/arcade/sfx'
 
-type Id = 'eat' | 'seed' | 'boost' | 'kill' | 'death'
+// M494 s2: events with no synth cue (silent today) play only their sounds.json row's take, once Alex votes it yay.
+type Id = 'eat' | 'seed' | 'boost' | 'kill' | 'death' | 'start' | 'select' | 'best' | 'magnet' | 'stasis' | 'ring'
 
-const patch: Patch<Id> = {
+const patch: Partial<Patch<Id>> = {
   // grazing dross/bubbles — a soft, short blip (throttled so a feeding frenzy stays musical)
   eat: (E, t) => {
     E.tone(t, 440, { glideTo: 620, dur: 0.05, type: 'sine', peak: 0.06 })
@@ -35,4 +36,6 @@ const patch: Patch<Id> = {
 export const sfx = new SfxManager<Id>(patch, {
   throttle: { eat: 55, boost: 130 },
   storageKey: 'voranyx.sfx',
+  takes: 'voranyx', // M494 s2: arcade-voranyx-* rows, yay only
+  holds: { boost: 300 }, // a yayed boost take LOOPS while boosting (its pulses), fades 300 ms after the last
 })

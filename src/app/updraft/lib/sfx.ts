@@ -3,9 +3,10 @@
 // end screen. Built on the shared arcade SFX engine.
 import { SfxManager, type Patch } from '@/lib/arcade/sfx'
 
-type Id = 'flap' | 'pass' | 'crash' | 'over'
+// M494 s2: events with no synth cue (silent today) play only their sounds.json row's take, once Alex votes it yay.
+type Id = 'flap' | 'pass' | 'crash' | 'over' | 'start' | 'select' | 'best'
 
-const patch: Patch<Id> = {
+const patch: Partial<Patch<Id>> = {
   // a wing-beat — a quick puff of air with a soft upward chirp
   flap: (E, t) => {
     E.noise(t, { dur: 0.08, peak: 0.06, filter: 900, sweepTo: 2200, filterType: 'bandpass', q: 0.9 })
@@ -31,4 +32,5 @@ const patch: Patch<Id> = {
 export const sfx = new SfxManager<Id>(patch, {
   throttle: { flap: 40, pass: 25 },
   storageKey: 'updraft.sfx',
+  takes: 'updraft', // M494 s2: arcade-updraft-* rows, yay only
 })

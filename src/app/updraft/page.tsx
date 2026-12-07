@@ -181,6 +181,7 @@ export default function UpdraftPage() {
     const w = worldRef.current
     if (!w || w.state !== 'ready') return
     sfx.ensure() // the START gesture unlocks audio + starts the bed
+    sfx.play('start') // M494 s2: silent until its row is yay
     launch(w) // ready → playing + spawns the first gate with breathing room (restored)
     setPhase('playing')
     music.start()

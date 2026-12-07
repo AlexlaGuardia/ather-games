@@ -1,0 +1,44 @@
+// BETA M494 s2: the arcade cabinets' recorded SFX takes, through Alex's yay/nay gate.
+// Each cabinet's events have a sounds.json row `arcade-<game>-<event>` (M494 s1, ElevenLabs takes). A cabinet plays a row's take
+// ONLY when the row is `yay`; WHICH take = the shared resolver (takes.ts resolveTake: Alex's picks, else the row's own-source takes
+// not nay'd, random per play). proposed / nay / no row = null = the cabinet's own synth cue (or silence) exactly as before.
+// Pure: the route (/arcade/sfx-takes) and SfxManager (lib/arcade/sfx.ts) share it, and the unit test reads it.
+import { resolveTake, takeOverrides, type TakeRow } from '@/app/shimmer/open/shared/takes'
+
+export type ArcadeRow = TakeRow & { status: string; area?: string; vol?: number }
+/** the static route serving the slim arcade rows (built from the committed sounds.json) */
+export const TAKES_URL = '/arcade/sfx-takes'
+export const rowIdOf = (game: string, event: string) => `arcade-${game}-${event}`
+
+/** the files a cabinet plays for this row, or null = keep the cabinet's synth. `over` = a CHECK's `?take=<row id>:<file>` (read-only,
+ *  per page load, never a shipped default): it tries a take of the row as if yay + picked; a key that is not one of the row's files is
+ *  ignored. */
+export function arcadeTake(row: ArcadeRow | undefined, over?: string[]): string[] | null {
+  if (!row) return null
+  if (over) { const f = over.filter(k => (row.files ?? []).includes(k)); return f.length ? f : null }
+  if (row.status !== 'yay') return null
+  return resolveTake(row, false)?.files ?? null
+}
+
+export type GameTakes = Map<string, { files: string[]; vol: number }>
+/** event -> take files for one cabinet; only rows that resolve to a take appear (all proposed = an empty map = zero fetches) */
+export function gameTakes(rows: ArcadeRow[], game: string, search = ''): GameTakes {
+  const over = takeOverrides(search), out: GameTakes = new Map(), pre = `arcade-${game}-`
+  for (const r of rows) {
+    if (r.area !== `arcade-${game}` || !r.id.startsWith(pre)) continue
+    const files = arcadeTake(r, over.get(r.id))
+    if (files) out.set(r.id.slice(pre.length), { files, vol: r.vol ?? 1 })
+  }
+  return out
+}
+
+/** what the route serves: the arcade rows only, without their prose (the cabinet bundles never import the 300 KB sounds.json) */
+export function slimRows(rows: (ArcadeRow & Record<string, unknown>)[]): ArcadeRow[] {
+  return rows.filter(r => typeof r.area === 'string' && r.area.startsWith('arcade-')).map(r => {
+    const o: ArcadeRow = { id: r.id, area: r.area, status: r.status, source: r.source, files: r.files }
+    if (r.picks) o.picks = r.picks
+    if (r.nays) o.nays = r.nays
+    if (typeof r.vol === 'number') o.vol = r.vol
+    return o
+  })
+}

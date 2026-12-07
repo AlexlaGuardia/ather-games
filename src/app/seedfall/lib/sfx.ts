@@ -3,9 +3,10 @@
 // shared arcade SFX engine.
 import { SfxManager, type Patch } from '@/lib/arcade/sfx'
 
-type Id = 'thrust' | 'plant' | 'perfect' | 'crash' | 'thread' | 'caught'
+// M494 s2: events with no synth cue (silent today) play only their sounds.json row's take, once Alex votes it yay.
+type Id = 'thrust' | 'plant' | 'perfect' | 'crash' | 'thread' | 'caught' | 'skirl' | 'start' | 'select' | 'best'
 
-const patch: Patch<Id> = {
+const patch: Partial<Patch<Id>> = {
   // a short breath of thrust — played in pulses while held (throttled)
   thrust: (E, t) => {
     E.noise(t, { dur: 0.14, peak: 0.05, filter: 480, sweepTo: 900, filterType: 'lowpass', q: 0.7 })
@@ -32,6 +33,11 @@ const patch: Patch<Id> = {
     E.noise(t, { dur: 0.07, peak: 0.035, filter: 1600, sweepTo: 2600, filterType: 'bandpass', q: 1.2 })
     E.tone(t, 660, { type: 'sine', dur: 0.08, peak: 0.045 })
   },
+  // M494 s2: the Skirl's telegraph has its own row now; until that row is yay it sounds exactly as before (the thread tick)
+  skirl: (E, t) => {
+    E.noise(t, { dur: 0.07, peak: 0.035, filter: 1600, sweepTo: 2600, filterType: 'bandpass', q: 1.2 })
+    E.tone(t, 660, { type: 'sine', dur: 0.08, peak: 0.045 })
+  },
   // the Havari snatches it — a startled little flutter up, then gone
   caught: (E, t) => {
     E.tone(t, 440, { glideTo: 760, dur: 0.18, type: 'triangle', peak: 0.12, vibHz: 18, vibDepth: 30 })
@@ -42,4 +48,6 @@ const patch: Patch<Id> = {
 export const sfx = new SfxManager<Id>(patch, {
   throttle: { thrust: 110 }, // pulse the thrust loop so it stays soft
   storageKey: 'seedfall.sfx',
+  takes: 'seedfall', // M494 s2: arcade-seedfall-* rows, yay only
+  holds: { thrust: 260 }, // a yayed thrust take LOOPS while held (its pulses), fades 260 ms after the last
 })

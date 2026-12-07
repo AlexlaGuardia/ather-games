@@ -99,7 +99,7 @@ export default function LucernyxPage() {
     animRef.current = null
     setAnimActive(false)
     const next = apply(pre, m)
-    if (next.pulse && next.pulse.length) pulseRef.current = { sqs: next.pulse, t0: performance.now(), owner: pre.turn }
+    if (next.pulse && next.pulse.length) { pulseRef.current = { sqs: next.pulse, t0: performance.now(), owner: pre.turn }; sfx.play('pulse') }
     boardRef.current = next // SYNC source of truth for the input guard — setBoard only
     //   updates boardRef on the next render, leaving a window where a queued tap reads
     //   the stale pre-move board (still 'your turn') and applies a move to it, erasing
@@ -125,6 +125,9 @@ export default function LucernyxPage() {
     animRef.current = { from: m.from, steps: m.path, converts: m.converts, torch: m.torch, owner: pre.turn, t0: performance.now(), hopMs, hopsTime, dur }
     setAnimActive(true); setSel(null)
     sfx.ensure()
+    // M494 s2: dying / arc / pulse / start have no synth (silent today); each plays its row's take once Alex votes it yay
+    if (pre.turn === 'grey') sfx.play('dying')
+    if (m.converts.length > 1) sfx.play('arc')
     if (!isJump) sfx.play('slide')
     else m.converts.forEach((_, k) => after((k + 0.5) * hopMs, () => sfx.play('convert')))
     if (m.torch) after(hopsTime, () => sfx.play('torch'))
@@ -177,7 +180,7 @@ export default function LucernyxPage() {
   const lp = countPieces(board, 'light'), gp = countPieces(board, 'grey')
   const turnLabel = board.over ? 'the board sleeps' : animActive ? '…' : board.turn === 'light' ? 'your move' : 'the Dying stirs'
   const toggleMute = () => { sfx.ensure(); const m = !sfx.isMuted(); sfx.setMuted(m); setMuted(m) }
-  const begin = useCallback(() => { sfx.ensure(); setTitled(false) }, [])
+  const begin = useCallback(() => { sfx.ensure(); sfx.play('start'); setTitled(false) }, [])
   useStartKey(begin, titled) // Enter / Space on the title
 
   return (

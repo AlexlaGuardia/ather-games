@@ -389,6 +389,7 @@ export default function MananaPage() {
     // celebrate on the board first, THEN hop to the trail — the level-cleared payoff.
     setBusy(true) // hold input through the fanfare
     fireWinCelebration()
+    sfx.play('level-win') // M494 s2: no synth (silent today); plays its row's take once Alex votes it yay
     setWinFlash(true)
     setTimeout(() => { sfx.play('bloom') }, 620) // a second swell as the banner lands
     setTimeout(() => {

@@ -4,8 +4,9 @@
 import { SfxManager, type Patch } from '@/lib/arcade/sfx'
 
 export type ManaSfx = 'swap' | 'bad' | 'pop' | 'combo' | 'shuffle' | 'over' | 'bloom' | 'surge' | 'prism' | 'star' | 'reward'
+  | 'level-win' // M494 s2: no synth cue (silent today); plays only its row's take once Alex votes it yay
 
-const patch: Patch<ManaSfx> = {
+const patch: Partial<Patch<ManaSfx>> = {
   swap: (E, t) => E.tone(t, 660, { type: 'sine', dur: 0.09, peak: 0.13, glideTo: 900 }),
   bad: (E, t) => E.tone(t, 240, { type: 'triangle', dur: 0.18, peak: 0.16, glideTo: 175, vibHz: 12, vibDepth: 22 }),
   pop: (E, t) => { E.tone(t, 880, { type: 'sine', dur: 0.13, peak: 0.18, glideTo: 1320 }); E.noise(t, { dur: 0.05, peak: 0.05, filter: 5200, q: 0.6 }) },
@@ -26,4 +27,4 @@ const patch: Patch<ManaSfx> = {
 
 const THROTTLE: Partial<Record<ManaSfx, number>> = { pop: 35 }
 
-export const sfx = new SfxManager<ManaSfx>(patch, { throttle: THROTTLE, storageKey: 'manana.sfx', defaultVolume: 0.45 })
+export const sfx = new SfxManager<ManaSfx>(patch, { throttle: THROTTLE, storageKey: 'manana.sfx', defaultVolume: 0.45, takes: 'manana' }) // M494 s2: arcade-manana-* rows, yay only

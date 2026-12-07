@@ -4,6 +4,7 @@
 // throttling for free. Extracted from Nolmir's first SFX pass (2026-06-11).
 
 import { getSharedAudioContext, unlockAudio } from './audioContext'
+import { TAKES_URL, gameTakes, type ArcadeRow, type GameTakes } from './sfx-takes'
 
 export interface ToneOpts {
   type?: OscillatorType
@@ -110,10 +111,27 @@ export function makeEngine(ac: AudioContext, master: GainNode): Engine {
 export type Cue = (E: Engine, t: number) => void
 export type Patch<Id extends string> = Record<Id, Cue>
 
+// BETA M494 s2: recorded takes. One fetch of the slim arcade rows per page (shared by every manager), then per manager one decode per
+// take file. Only rows Alex voted `yay` (or a check's ?take=) resolve to files, so with every row proposed nothing is fetched but the
+// rows themselves. A probe for checks: window.__arcadeSfx.
+let rowsP: Promise<ArcadeRow[]> | null = null
+const loadRows = () => (rowsP ??= fetch(TAKES_URL).then(r => (r.ok ? r.json() : [])).catch(() => []))
+type Probe = { takes: Record<string, Record<string, string[]>>; fetched: string[]; played: { game: string; id: string; url: string }[] }
+function probe(): Probe | null {
+  if (typeof window === 'undefined') return null
+  const w = window as unknown as { __arcadeSfx?: Probe }
+  return (w.__arcadeSfx ??= { takes: {}, fetched: [], played: [] })
+}
+const TAKE_GAIN = 0.7   // a take into the same master as the synth cues (whose peaks sit ~0.1-0.2); x the row's vol
+
 export interface SfxConfig<Id extends string> {
   throttle?: Partial<Record<Id, number>> // per-event min gap (ms) so flurries stay musical
   storageKey?: string // localStorage prefix for mute/volume (default 'arcade.sfx')
   defaultVolume?: number
+  /** M494 s2: the cabinet's slug; its events then play their `arcade-<takes>-<event>` row's take when that row is yay */
+  takes?: string
+  /** M494 s2: events pulsed while held (thrust, boost): a take LOOPS while play() keeps coming, and fades this many ms after the last */
+  holds?: Partial<Record<Id, number>>
 }
 
 export class SfxManager<Id extends string> {
@@ -124,9 +142,13 @@ export class SfxManager<Id extends string> {
   private vol: number
   private lastAt: Partial<Record<Id, number>> = {}
   private key: string
+  private takeMap: GameTakes | null = null
+  private raw = new Map<string, Promise<ArrayBuffer | null>>()
+  private bufs = new Map<string, AudioBuffer | null>()
+  private loops: Partial<Record<Id, { src: AudioBufferSourceNode; g: GainNode; last: number; timer: number }>> = {}
 
   constructor(
-    private patch: Patch<Id>,
+    private patch: Partial<Patch<Id>>,
     private cfg: SfxConfig<Id> = {},
   ) {
     this.key = cfg.storageKey ?? 'arcade.sfx'
@@ -135,6 +157,7 @@ export class SfxManager<Id extends string> {
       this.muted = localStorage.getItem(`${this.key}.muted`) === '1'
       const v = parseFloat(localStorage.getItem(`${this.key}.vol`) ?? '')
       if (!isNaN(v)) this.vol = v
+      if (cfg.takes) void this.loadTakes(cfg.takes)
     }
   }
 
@@ -155,6 +178,55 @@ export class SfxManager<Id extends string> {
     }
     // resume + iOS silent-blip unlock, inside this gesture (idempotent)
     unlockAudio()
+    for (const [url, p] of this.raw) this.decode(url, p)
+  }
+
+  // rows + take bytes load on page load (only yay rows have any); decoding waits for the gesture's AudioContext (ensure)
+  private async loadTakes(game: string) {
+    const m = gameTakes(await loadRows(), game, window.location.search)
+    this.takeMap = m
+    const pr = probe()
+    if (pr) pr.takes[game] = Object.fromEntries([...m].map(([k, v]) => [k, v.files]))
+    for (const { files } of m.values()) for (const url of files) {
+      if (this.raw.has(url)) continue
+      pr?.fetched.push(url)
+      const p = fetch(url).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null)
+      this.raw.set(url, p)
+      if (this.ac) this.decode(url, p)
+    }
+  }
+  private decode(url: string, p: Promise<ArrayBuffer | null>) {
+    if (this.bufs.has(url)) return
+    this.bufs.set(url, null)
+    const ac = this.ac!
+    void p.then(a => (a ? ac.decodeAudioData(a) : null)).then(b => { if (b) this.bufs.set(url, b) }).catch(() => {})
+  }
+
+  /** the event's yayed take, decoded; null = play the synth cue as before (no yay row, or its take still decoding) */
+  private takeFor(id: Id): { url: string; buf: AudioBuffer; vol: number } | null {
+    const t = this.takeMap?.get(id); if (!t) return null
+    const url = t.files[Math.floor(Math.random() * t.files.length)], buf = this.bufs.get(url)
+    return buf ? { url, buf, vol: t.vol } : null
+  }
+
+  private playTake(id: Id, take: { url: string; buf: AudioBuffer; vol: number }, t0: number) {
+    const ac = this.ac!, hold = this.cfg.holds?.[id]
+    probe()?.played.push({ game: this.cfg.takes!, id, url: take.url })
+    const lp = this.loops[id]
+    if (hold && lp) { lp.last = performance.now(); return }
+    const src = ac.createBufferSource(), g = ac.createGain()
+    src.buffer = take.buf; g.gain.value = TAKE_GAIN * take.vol
+    src.connect(g).connect(this.master!)
+    if (!hold) { src.start(t0); return }
+    src.loop = true; src.start(t0)
+    const l = { src, g, last: performance.now(), timer: 0 }
+    l.timer = window.setInterval(() => {
+      if (performance.now() - l.last < hold) return
+      window.clearInterval(l.timer); delete this.loops[id]
+      const now = ac.currentTime
+      g.gain.setTargetAtTime(0, now, 0.05); try { src.stop(now + 0.3) } catch { /* already stopped */ }
+    }, 50)
+    this.loops[id] = l
   }
 
   play(id: Id) {
@@ -166,6 +238,8 @@ export class SfxManager<Id extends string> {
       if (now - (this.lastAt[id] ?? -1) < gap / 1000) return
       this.lastAt[id] = now
     }
+    const take = this.takeFor(id)
+    if (take) { this.playTake(id, take, now + 0.01); return }
     const cue = this.patch[id]
     if (cue) cue(this.eng, now + 0.01)
   }

@@ -4,9 +4,10 @@
 // chord on victory, a sinking fall when the dark holds. On the shared arcade SFX engine.
 import { SfxManager, type Patch } from '@/lib/arcade/sfx'
 
-type Id = 'slide' | 'convert' | 'torch' | 'win' | 'lose'
+// M494 s2: events with no synth cue (silent today) play only their sounds.json row's take, once Alex votes it yay.
+type Id = 'slide' | 'convert' | 'torch' | 'win' | 'lose' | 'start' | 'select' | 'arc' | 'pulse' | 'dying'
 
-const patch: Patch<Id> = {
+const patch: Partial<Patch<Id>> = {
   // a piece slides a square — soft, woody, quiet
   slide: (E, t) => {
     E.tone(t, 320, { glideTo: 240, dur: 0.09, type: 'triangle', peak: 0.05, filter: 1400 })
@@ -42,4 +43,5 @@ const patch: Patch<Id> = {
 export const sfx = new SfxManager<Id>(patch, {
   throttle: { slide: 30, convert: 20 },
   storageKey: 'lucernyx.sfx',
+  takes: 'lucernyx', // M494 s2: arcade-lucernyx-* rows, yay only
 })

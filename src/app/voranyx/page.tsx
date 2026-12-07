@@ -79,6 +79,7 @@ export default function VoranyxPage() {
   const overRef = useRef(false)
   const camRef = useRef({ x: 0, y: 0 })
   const syncT = useRef(0)
+  const powT = useRef({ magnet: 0, stasis: 0 }) // M494 s2: a pickup = its timer jumping up
   const keysRef = useRef<Set<string>>(new Set()) // WASD / arrows held right now (desktop)
   const skinRef = useRef<Skin>(SKINS[DEFAULT_SKIN]) // your serpent's skin (data on the one skeleton)
   const probedRef = useRef(false) // a prod-check hook touched this run: it never saves a best
@@ -204,6 +205,8 @@ export default function VoranyxPage() {
         }
         const p = player(w)
         if (p && p.surging) sfx.play('boost')
+        // M494 s2: magnet / stasis pickups have no synth (silent today); each plays its row's take once Alex votes it yay
+        if (p) { if (p.magnetT > powT.current.magnet) sfx.play('magnet'); if (p.stasisT > powT.current.stasis) sfx.play('stasis'); powT.current = { magnet: p.magnetT, stasis: p.stasisT } }
         syncT.current += dt
         if (syncT.current >= 0.1) { syncT.current = 0; setLen(length(w)); setPeak(score(w)); if (p) setBoostPct((p.boost / BOOST_MAX) * 100) }
       }
@@ -290,7 +293,7 @@ export default function VoranyxPage() {
   // spawn heading so you can read the silt; your first stick input then steers). Decoupled from movement.
   const start = useCallback(() => {
     if (startedRef.current || overRef.current) return
-    sfx.ensure()
+    sfx.ensure(); sfx.play('start') // M494 s2: silent until its row is yay
     startedRef.current = true
     setStarted(true)
   }, [])
