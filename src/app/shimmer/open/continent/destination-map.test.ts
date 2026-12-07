@@ -1,6 +1,6 @@
 // M108: the destination map's data (destination-map.ts) against canon's strings and the REAL continent. npx tsx this file.
 import { readFileSync } from 'node:fs'
-import { DESTINATIONS, landingZones, zoneHref, shipGateOpen, shipGateFlag, shipGateOverride, shipReach } from './destination-map'
+import { DESTINATIONS, landingZones, zoneHref, shipGateOpen, shipGateFlag, shipGateOverride, shipReach, repairChainOn } from './destination-map'
 
 let n = 0, fails = 0
 const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log('  FAIL', m) } }
@@ -47,6 +47,12 @@ ok(!shipGateOpen({ flag: false, owner: false, repaired: false, override: true })
 ok(shipReach({ flag: true, owner: true, repaired: false }), 'reach: owner + flag (as before)')
 ok(shipReach({ flag: false, owner: false, repaired: true }), 'reach: any keeper with the repair done')
 ok(!shipReach({ flag: false, owner: false, repaired: false }) && !shipReach({ flag: true, owner: false, repaired: false }) && !shipReach({ flag: false, owner: true, repaired: false }), 'reach: nobody else (no E at Franky, as today)')
+
+// M498 s3 (Alex RULED 12-07): the repair chain is open to every keeper on the normal path
+ok(shipReach({ flag: false, owner: false, repaired: false, onRepair: true }), 'M498 s3 reach: a public keeper ON the repair (M73 flag / housing made) can E Franky (fit + charge)')
+ok(!shipReach({ flag: false, owner: false, repaired: false, onRepair: false }), 'M498 s3 reach: a public keeper not on the repair yet: no E (as before)')
+ok(repairChainOn({ flag: false, owner: false }), 'M498 s3: Hollis door + Kael ledger stand for a public keeper with no flag')
+ok(repairChainOn({ flag: true, owner: true }), 'M498 s3: the owner keeps them with ?ship=gate')
 
 console.log(`destination-map: ${n - fails}/${n} pass`)
 if (fails) process.exit(1)

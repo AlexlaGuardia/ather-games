@@ -2,7 +2,7 @@
 // Canon (athernyx CANON_GAPS › "Repairing Kael's ship" (a), RULED-AFK b44556e, Alex-confirmed 9b4dfe8): after M73's SHIP-REPAIR
 // FLAG (opening-chain-store.ts › getShipRepairFlag), Kael's ledger names stage 1 = the cell housing, made to order at Hollis's
 // manatech shop in Rune Hold for Marks. Veyra points, the shop builds. The wreck is not a parts source. A side quest gives the
-// last part before the first trip (NOT built here), so the whole loop stays OWNER-ONLY behind ?ship=gate, like the map.
+// last part before the first trip (NOT built here). M498 s3 (Alex RULED 12-07): the loop is open to EVERY keeper now.
 //
 // Steps:  (flag off)  Hollis has nothing for the keeper: the ambient bark, no order
 //      -> open        the flag is set: the ledger's open line + "Take Kael's page..." ; Hollis plays Unit 3 shop:first

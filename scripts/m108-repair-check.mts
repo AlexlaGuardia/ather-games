@@ -25,7 +25,8 @@
 //   C · (s3) at Franky with 3 shards: the prompt reads "E · Charge the cells"; E -> record charged, the shards used up, toast,
 //       no map on that E; reload -> charged persists, Kael's charge line struck, the entry gone; E -> the destination map with
 //       canon's three (?ship=gate, no override).
-//   G · owner WITHOUT ?ship=gate: the manatech door is not among the dressed doors.
+//   G · owner WITHOUT ?ship=gate: ★ M498 s3 RE-MEANT (Alex RULED 12-07: the chain is open to every keeper; was "no manatech door,
+//       no ledger line"): the manatech door IS dressed and Kael's ledger lines show without the flag.
 // PASS = all of that + 0 page errors.   npx tsx scripts/m108-repair-check.mts [--url https://ather.games] [--out /tmp/m108]
 // M446 s2: every page load passes ?spine=0 (M457 12-05: a keeper with no tutorial save is sent to the Station course on the spine)
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -303,8 +304,8 @@ try {
   await continent('')
   await toDoor()
   const keys = await p.evaluate(() => (window as any).__market.doors().map((d: any) => d.key)) as string[]
-  ok(!keys.includes('front:manatech') && keys.includes('front:corkhouse'), `G1. no ?ship=gate: no manatech door (Rune Hold doors dressed: ${keys.length})`)
-  ok(!(await entries()).some(e => e.id?.startsWith('repair-')), 'G2. no ?ship=gate: no ledger line')
+  ok(keys.includes('front:manatech') && keys.includes('front:corkhouse'), `G1. (M498 s3) no ?ship=gate: the manatech door is still dressed (Rune Hold doors dressed: ${keys.length})`)
+  ok((await entries()).some(e => e.id === 'repair-cell-housing'), 'G2. (M498 s3) no ?ship=gate: Kael\'s ledger line still shows')
   ok(errs.length === 0, `Z. page errors: ${errs.length} ${errs.slice(0, 3).join(' | ')}`)
 } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)

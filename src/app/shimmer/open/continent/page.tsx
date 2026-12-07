@@ -60,7 +60,7 @@ import { mugDoorOpens } from './mug-hall'
 import { InteriorPause } from '../shared/interior-pause'   // M359 perf: the world sleeps under the Mug hall / the Lantern Well
 import { play as sfx } from '../shared/sfx'   // M339: start-card-tap
 import { DestinationMapPanel } from './destination-map-panel'
-import { shipGateFlag, shipGateOpen, shipGateOverride, shipReach } from './destination-map'
+import { shipGateFlag, shipGateOpen, shipGateOverride, shipReach, repairChainOn } from './destination-map'
 import { getShipRepairFlag } from '../shared/opening-chain-store'
 import { RunesmithPanel, IdonyPanel, commitImbue } from '../business/smith-panel'
 import { IdrisPanel } from '../business/idris-panel'   // M93 s3
@@ -1564,15 +1564,15 @@ function ContinentRideGame() {
   const [shipFlag, setShipFlag] = useState(false), [shipOverride, setShipOverride] = useState(false)
   useEffect(() => { setShipFlag(shipGateFlag(location.search)); setShipOverride(shipGateOverride(location.search)) }, [])
   // M498 s2: ...or ANY keeper whose repair is done (Franky is theirs then); shipOn is set below, once the record is read
-  // M108 s1: repair stage 1 (the cell housing at Hollis's manatech shop, shared/ship-repair.ts) rides the SAME owner-only flag
-  // until the side-quest part lands: no flag/owner = no shop door, no ledger line. Inside it, M73's ship-repair flag gates the order.
-  const manatechOn = shipFlag && isOwner
+  // M108 s1: repair stage 1 (the cell housing at Hollis's manatech shop, shared/ship-repair.ts). M498 s3 (Alex RULED 12-07): the
+  // door + Kael's ledger stand for EVERY keeper (was owner + ?ship=gate); inside it, M73's ship-repair flag gates the order.
+  const manatechOn = repairChainOn({ flag: shipFlag, owner: isOwner })
   const [mugHallOn] = useState(() => typeof window !== 'undefined' && mugDoorOpens('front:kindled-mug', window.location.search))   // M359
   const hideDoor = useCallback((k: string) => (k === 'front:manatech' && !manatechOn) || (k === STATION_DOOR && !!station), [manatechOn, station])   // M336: one station: the piece
   const repair = useRepair(), chainNow = useChain()
   const shards = countOf(useInv(), RAW_SHARD)   // M108 s3: the first charge's shards (traded from a Digger in the Ather)
   // ★ M108 s3: the map opens once the cells hold their FIRST CHARGE (was: once the housing was fitted)
-  const shipOn = shipReach({ flag: shipFlag, owner: isOwner, repaired: repair.charged })
+  const shipOn = shipReach({ flag: shipFlag, owner: isOwner, repaired: repair.charged, onRepair: shipRepair(chainNow) || repair.made })   // M498 s3
   const shipGate = shipGateOpen({ flag: shipFlag, owner: isOwner, repaired: repair.charged, override: shipOverride })
   const shipAct = shipOn ? shipBoard(repair, shipOverride, shards) : null
   /** E at Franky: the map (charged / override), fit the housing, charge the cells, or "not ready" (no map) */
@@ -1673,7 +1673,7 @@ function ContinentRideGame() {
       note: `Co. haul, ${placeName(a.from)} to ${placeName(a.to)}, ${Math.round(a.km)} km by road. Pays ${a.pay} Marks and ${a.deeds} deed${a.deeds === 1 ? '' : 's'}. Goods spoil the longer they ride.`,
       where: { zone: 'continent', x: target.x, z: target.z } }] : [])
   }, [ledger.active, R])
-  // M108 s1: Kael's ledger, stage 1 (the cell housing), once M73's ship-repair flag is set; owner + ?ship=gate only for now
+  // M108 s1: Kael's ledger, stage 1 (the cell housing), once M73's ship-repair flag is set; every keeper since M498 s3
   useEffect(() => {
     const step = manatechOn ? repairStep(shipRepair(chainNow), repair) : 'off'
     const shop = R && step !== 'off' ? doorByKey(R, 'front:manatech') : undefined
@@ -1812,7 +1812,7 @@ function ContinentRideGame() {
     if (sp?.end === 'quest') { hudSay(T8_QUEST, 'caption'); return }   // M402 s3: the Courser is not home yet
     if (sp && d) { const st = (key === 'front:station' && hallTalkerRef.current) || standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), spine: sp }); return }
     if (due) { const st = (key === 'front:station' && hallTalkerRef.current) || standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), veyra: veyraOpen(due) }); return }
-    if (key === 'front:manatech') {   // M108 s1: Hollis talks (the door is only reachable owner + ?ship=gate)
+    if (key === 'front:manatech') {   // M108 s1: Hollis talks (every keeper since M498 s3)
       const step = repairStep(getShipRepairFlag(), getRepair()), st = standOf(d)
       const phase = step === 'open' ? 'first' : step === 'quoted' ? (ledgerRef.current.marks >= CELL_HOUSING_PRICE ? 'counter' : 'short') : 'idle'
       setTalk({ key, name: HOLLIS_NAME, at: headOf(st), face: faceOf(st), hollis: { phase, i: 0 } }); return

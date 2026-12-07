@@ -44,10 +44,10 @@ export const NYX_STAND_INS: readonly StandIn[] = [
   { fn: 'the Spirit Corner (cafe)', door: 'front:spirit-corner', plan: "towns/plan.ts: Rune Hold's authored Spirit Corner front" },
   { fn: "Eyuun's Bookstore (the audiobook tales)", door: 'front:bookstore', plan: "towns/plan.ts: Rune Hold's authored bookstore front" },
   { fn: "the Shipyard door (Kael's yard: the first weapons handover; the plots stand either way)", door: 'front:shipyard', plan: "doors.ts doorsOf: Rune Hold's building bound to the shipyard (FRONT_SHOPS.shipyard)" },
-  // M108 (12-06): two doors M448 left dark that had no other home: Hollis's shop (Kael's ship repair; its own owner + ?ship=gate
-  // gate in page.tsx stays as it was) and the Corkhouse (the only place to sell bottles)
+  // M108 (12-06): two doors M448 left dark that had no other home: Hollis's shop (Kael's ship repair; its owner + ?ship=gate
+  // gate in page.tsx opened to every keeper by M498 s3, 12-07) and the Corkhouse (the only place to sell bottles)
   { fn: 'the Corkhouse: sell your bottles (the only buyer)', door: 'front:corkhouse', plan: "doors.ts doorsOf: Rune Hold's free plain building nearest Kael's yard (bound on the full plan after every other door)" },
-  { fn: "the manatech shop: Hollis makes the ship's cell housing (M108 repair; owner + ?ship=gate)", door: 'front:manatech', plan: "doors.ts doorsOf: Rune Hold's free plain building nearest the heart, after every other door" },
+  { fn: "the manatech shop: Hollis makes the ship's cell housing (M108 repair; every keeper since M498 s3)", door: 'front:manatech', plan: "doors.ts doorsOf: Rune Hold's free plain building nearest the heart, after every other door" },
 ]
 
 // ── M448 (Alex 12-05: "remove the buildings for now and just focus on the terrain" · "Remove all but the Station" · "start

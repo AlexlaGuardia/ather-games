@@ -69,5 +69,12 @@ export function shipGateOpen(o: { flag: boolean; owner: boolean; repaired: boole
   return o.flag && o.owner && o.override === true
 }
 /** M498 s2: is Franky an E target at all (board / fit / charge / "not ready")? The owner's build flag, or ANY keeper whose
- *  repair is done (their ship now). A keeper short of that sees her exactly as before (no E). */
-export const shipReach = (o: { flag: boolean; owner: boolean; repaired: boolean }): boolean => o.repaired || (o.flag && o.owner)
+ *  repair is done (their ship now). M498 s3 (Alex RULED 12-07 ~10:0x, "open the repair chain to everyone"): or ANY keeper ON
+ *  the repair (`onRepair` = M73's ship-repair flag set, or the housing already made), so the fit + the charge are reachable on
+ *  the normal path. A keeper who has not reached the repair sees her exactly as before (no E). */
+export const shipReach = (o: { flag: boolean; owner: boolean; repaired: boolean; onRepair?: boolean }): boolean =>
+  o.repaired || o.onRepair === true || (o.flag && o.owner)
+/** M498 s3: Hollis's manatech door + Kael's ledger (repair stage 1) stand for EVERY keeper now (was owner + ?ship=gate). Inside
+ *  it M73's ship-repair flag still gates the order (ship-repair.ts › repairStep 'off' = Hollis's ambient bark, no ledger line). */
+export const REPAIR_CHAIN_PUBLIC = true
+export const repairChainOn = (o: { flag: boolean; owner: boolean }): boolean => REPAIR_CHAIN_PUBLIC || (o.flag && o.owner)
