@@ -1,6 +1,6 @@
 // M501 skill-ladder.ts: every rung maps to a REAL gate (locked one level under, open at its level, proved by calling the
 // gate itself), and every level gate the game has shows up as a rung. Run: npx tsx src/app/shimmer/open/shared/skill-ladder.test.ts
-import { skillLadder, rungLit, ladderGroups, groupHeader, type Rung } from './skill-ladder'
+import { skillLadder, rungLit, ladderGroups, groupHeader, rulerTicks, rulerTop, tickKind, MILESTONE_RULE, RULER_RUNWAY, type Rung } from './skill-ladder'
 import { SKILL_IDS, type SkillId } from '../../engine/skills'
 import { TOOL_DEFS } from '../../engine/tools'
 import { levelWhy, levelNeed, FOCUSES } from '../ather/focuses'
@@ -79,6 +79,26 @@ ok(ladderGroups([]).length === 0, 'an empty ladder has no groups')
   const gs = ladderGroups([mk(7, 'a'), mk(2, 'b'), mk(7, 'c'), mk(2, 'd')])
   ok(gs.map(g => `${g.level}:${g.rungs.map(r => r.id).join('')}`).join() === '2:bd,7:ac', `unsorted input groups + sorts (${gs.map(g => g.level)})`) }
 ok(groupHeader(12) === 'Level 12', 'header names the level')
+
+// M501 s3: the RULER. One tick per level 1..top, no gaps or repeats; top runs past 100 (and past the keeper's level / the
+// highest unlock) by the runway; every rung hangs off its own level's tick; milestone kinds follow MILESTONE_RULE only.
+for (const skill of SKILL_IDS) for (const lv of [1, 5, 37, 100, 143]) {
+  const lad = skillLadder(skill, allMet), ts = rulerTicks(lv, lad), top = rulerTop(lv, lad)
+  ok(ts.length === top && ts.every((t, i) => t.level === i + 1), `${skill}@${lv}: ticks are exactly 1..${top} (${ts.length})`)
+  ok(top >= 100 + RULER_RUNWAY && top >= lv + RULER_RUNWAY, `${skill}@${lv}: the ruler climbs past 100 and past the keeper (${top})`)
+  ok(ts.flatMap(t => t.rungs).map(r => `${r.kind}:${r.id}`).join() === lad.map(r => `${r.kind}:${r.id}`).join(), `${skill}@${lv}: every rung on the ruler once, in ladder order`)
+  for (const t of ts) for (const r of t.rungs) ok(r.level === t.level, `${skill}/${r.id}: hangs off tick ${t.level} but needs ${r.level}`)
+}
+ok(rulerTop(1, []) === 100 + RULER_RUNWAY, 'an empty ladder still draws the ruler to 100 and on')
+ok(rulerTop(250, []) === 250 + RULER_RUNWAY, 'a level past 100 extends the ruler')
+{ const mk = (level: number): Rung => ({ level, kind: 'catch', id: `x${level}`, name: 'X', icon: '' })
+  ok(rulerTop(3, [mk(130)]) === 130 + RULER_RUNWAY, 'an unlock past 100 extends the ruler') }
+for (let l = 1; l <= 300; l++) {
+  const want = l % MILESTONE_RULE.longest === 0 ? 'longest' : l % MILESTONE_RULE.long === 0 ? 'long' : 'short'
+  ok(tickKind(l, false) === want, `tick ${l} is ${want}`)
+  ok(tickKind(l, true) === (want === 'short' ? 'unlock' : want), `tick ${l} with an unlock reads notable`)
+}
+ok(['longest', 'long'].every(k => [10, 25, 50, 100].some(l => tickKind(l, false) === k)), 'both milestone sizes occur by 100')
 
 if (fails.length) { console.log(`FAIL ${fails.length}\n  ` + fails.slice(0, 30).join('\n  ')); process.exit(1) }
 console.log(`skill-ladder: ${pass} pass`)

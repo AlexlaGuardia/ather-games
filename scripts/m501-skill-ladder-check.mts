@@ -7,6 +7,12 @@
 // ★ s2 (Alex 12-07): the ladder is GROUPED by level: one [data-ladder-group] per distinct rung level, climbing strictly,
 // header `Level N`, every rung inside the group of its own level; a grey group's HEADER says `Opens at {Skill} N` (moved
 // off each rung). Group lit <=> level <= the keeper's. FAIL before s2 (flat list, no groups).
+// ★ s3 (Alex 12-07 16:5x): the groups became a vertical RULER: one [data-tick] per level 1..top (top >= 110: it climbs on
+// past 100), level 1 at the BOTTOM and each level above the last; milestone ticks (MILESTONE_RULE: every 10 long, every
+// 25 longest) drawn longer than the rest, an unlock's level longer than a plain one; every rung hangs off the tick of its
+// own level; ticks lit <=> level <= the keeper's; exactly one [data-ruler-here] on the keeper's level and it is IN VIEW
+// when the panel opens (opened scrolled to it). A grey rung says `Opens at {Skill} N` on itself. Farming: the ruler with
+// no rungs. (The s2 group-header asserts were MOVED to these: the headers no longer exist.) FAIL before s3 (no ruler).
 //   npx tsx scripts/m501-skill-ladder-check.mts [--url https://ather.games] [--out /tmp]
 import puppeteer from 'puppeteer-core'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -43,9 +49,16 @@ async function ladder(id: string) {
     return { skill: L.dataset.ladder, level: Number(L.dataset.level), barTop: !!bar && bar.getBoundingClientRect().top < (L.querySelector('[data-rung]')?.getBoundingClientRect().top ?? 1e9),
       rungs: [...L.querySelectorAll<HTMLElement>('[data-rung]')].map(e => { const g = e.closest<HTMLElement>('[data-ladder-group]')
         return { id: e.dataset.rung, need: Number(e.dataset.need), lit: e.dataset.lit === '1', text: e.textContent ?? '', op: Number(getComputedStyle(e).opacity),
-          group: g ? Number(g.dataset.ladderGroup) : null, head: g?.querySelector('[data-group-head]')?.textContent ?? '' } }),
+          group: g ? Number(g.dataset.ladderGroup) : null, head: g?.querySelector('[data-group-head]')?.textContent ?? '',
+          tick: Number(e.closest<HTMLElement>('[data-tick]')?.dataset.tick ?? NaN) } }),
       groups: [...L.querySelectorAll<HTMLElement>('[data-ladder-group]')].map(g => ({ level: Number(g.dataset.ladderGroup), lit: g.dataset.groupLit === '1',
-        head: g.querySelector('[data-group-head]')?.textContent ?? '', n: g.querySelectorAll('[data-rung]').length })) }
+        head: g.querySelector('[data-group-head]')?.textContent ?? '', n: g.querySelectorAll('[data-rung]').length })),
+      ruler: (() => { const R = L.querySelector<HTMLElement>('[data-ruler]'); if (!R) return null
+        const rr = R.getBoundingClientRect(), here = [...R.querySelectorAll<HTMLElement>('[data-ruler-here]')]
+        const hr = here[0]?.getBoundingClientRect()
+        return { top: Number(R.dataset.top), here: here.map(h => Number(h.dataset.tick)), hereInView: !!hr && hr.top >= rr.top && hr.bottom <= rr.bottom,
+          ticks: [...R.querySelectorAll<HTMLElement>('[data-tick]')].map(t => ({ level: Number(t.dataset.tick), kind: t.dataset.tickKind ?? '', lit: t.dataset.tickLit === '1',
+            y: t.getBoundingClientRect().top, w: t.querySelector<HTMLElement>('[data-tick-bar]')?.getBoundingClientRect().width ?? 0 })) } })() }
   })
 }
 async function back() { await p.click('[data-ladder-back]').catch(() => bad.push('no back button')); await sleep(500) }
@@ -57,18 +70,36 @@ const want: Record<string, { level: number; name: string; lit: string[]; grey: s
 }
 for (const [id, w] of Object.entries(want)) {
   const L = await ladder(id)
-  res[id] = L ? { level: L.level, n: L.rungs.length, lit: L.rungs.filter(r => r.lit).length, groups: L.groups.map(g => `${g.level}:${g.n}${g.lit ? '' : 'g'}`).join(' ') } : null
+  res[id] = L ? { level: L.level, n: L.rungs.length, lit: L.rungs.filter(r => r.lit).length, top: L.ruler?.top, here: L.ruler?.here, onTicks: L.rungs.map(r => `${r.tick}${r.lit ? '' : 'g'}`).filter((x, i, a) => a.indexOf(x) === i).join(' ') } : null
   if (!L) { bad.push(`${id}: clicking the skill opened no ladder`); continue }
   await p.screenshot({ path: `${out}/m501-${id}.png` })
-  const s2Groups = await p.evaluate(() => document.querySelectorAll('[data-ladder-group]').length > 0)
-  if (id === 'rinning') {   // the long ladder, scrolled to its greyed end too (the look Alex asked about)
-    await p.evaluate(() => { const s = document.querySelector('[data-ladder-rungs]'); if (s) s.scrollTop = 1e6 }); await sleep(400)
-    await p.screenshot({ path: `${out}/m501-rinning-end.png` })
-    // scrolled to the end, the last group's header stays pinned at the top of the list (sticky): you always see which level
-    const pin = await p.evaluate(() => { const s = document.querySelector('[data-ladder-rungs]')!, hs = [...document.querySelectorAll<HTMLElement>('[data-group-head]')]
-      const last = hs[hs.length - 1]; return last ? Math.abs(last.getBoundingClientRect().top - s.getBoundingClientRect().top) : 1e9 })
-    if (s2Groups && pin > 6) bad.push(`rinning: last group header not pinned when scrolled (${pin.toFixed(0)}px off the top)`)
-    await p.evaluate(() => { const s = document.querySelector('[data-ladder-rungs]'); if (s) s.scrollTop = 0 })
+  if (id === 'rinning' || id === 'forestry') {   // the ruler scrolled up to its milestones + the climb past 100 (the look)
+    for (const [tag, lv] of [['mid', 20], ['top', 100]] as const) {
+      await p.evaluate((l: number) => { const s = document.querySelector<HTMLElement>('[data-ruler]'), t = s?.querySelector<HTMLElement>(`[data-tick="${l}"]`)
+        if (s && t) s.scrollTop += t.getBoundingClientRect().top - s.getBoundingClientRect().top - 60 }, lv); await sleep(400)
+      await p.screenshot({ path: `${out}/m501-${id}-${tag}.png` })
+    }
+  }
+  // ── s3: the ruler ──
+  const R = L.ruler
+  if (!R) bad.push(`${id}: no ruler`)
+  else {
+    if (!(R.top >= 110 && R.top >= w.level + 10)) bad.push(`${id}: ruler stops at ${R.top} (want it to climb past 100)`)
+    const lvs = R.ticks.map(t => t.level).sort((a, b) => a - b)
+    if (lvs.length !== R.top || lvs.some((l, i) => l !== i + 1)) bad.push(`${id}: ticks are not exactly 1..${R.top} (${lvs.length})`)
+    const at = new Map(R.ticks.map(t => [t.level, t]))
+    for (let l = 2; l <= R.top; l++) if (!(at.get(l)!.y < at.get(l - 1)!.y)) { bad.push(`${id}: tick ${l} is not above tick ${l - 1}`); break }
+    for (const t of R.ticks) {
+      const kind = t.level % 25 === 0 ? 'longest' : t.level % 10 === 0 ? 'long' : null
+      if (kind && t.kind !== kind) bad.push(`${id}: tick ${t.level} kind ${t.kind}, want ${kind}`)
+      if (t.lit !== (t.level <= w.level)) bad.push(`${id}: tick ${t.level} lit=${t.lit} at lv${w.level}`)
+    }
+    const wOf = (k: string) => Math.max(0, ...R.ticks.filter(t => t.kind === k).map(t => t.w)), minOf = (k: string) => Math.min(...R.ticks.filter(t => t.kind === k).map(t => t.w))
+    if (!(minOf('longest') > wOf('long') && minOf('long') > wOf('short') && minOf('short') > 0)) bad.push(`${id}: milestone ticks not longer (longest ${minOf('longest')} long ${minOf('long')}/${wOf('long')} short ${wOf('short')})`)
+    if (R.ticks.some(t => t.kind === 'unlock') && !(minOf('unlock') > wOf('short'))) bad.push(`${id}: an unlock's tick is not longer than a plain one`)
+    if (R.here.length !== 1 || R.here[0] !== w.level) bad.push(`${id}: current-level marks ${R.here} (want one at ${w.level})`)
+    if (!R.hereInView) bad.push(`${id}: the panel did not open scrolled to the keeper's level`)
+    for (const r of L.rungs) if (r.tick !== r.need) bad.push(`${id}/${r.id}: needs ${r.need} but hangs off tick ${r.tick}`)
   }
   if (L.skill !== id || L.level !== w.level) bad.push(`${id}: ladder says ${L.skill} lv${L.level}`)
   if (w.empty) { if (L.rungs.length) bad.push(`${id}: ${L.rungs.length} rungs, want an empty ladder`) }
@@ -76,17 +107,8 @@ for (const [id, w] of Object.entries(want)) {
     if (!L.barTop) bad.push(`${id}: the level bar is not above the rungs`)
     for (const r of L.rungs) {
       if (r.lit !== (r.need <= w.level)) bad.push(`${id}/${r.id}: lit=${r.lit} at lv${w.level}, needs ${r.need}`)
-      if (r.group !== r.need) bad.push(`${id}/${r.id}: needs ${r.need} but sits in group ${r.group}`)
-      if (!r.lit && !r.head.includes(`Opens at ${w.name} ${r.need}`)) bad.push(`${id}/${r.id}: grey rung's group header lacks 'Opens at ${w.name} ${r.need}'`)
+      if (!r.lit && !r.text.includes(`Opens at ${w.name} ${r.need}`)) bad.push(`${id}/${r.id}: grey rung lacks 'Opens at ${w.name} ${r.need}'`)
       if (!r.lit && r.op > 0.7) bad.push(`${id}/${r.id}: grey rung not greyed (opacity ${r.op})`)
-    }
-    const lv = L.groups.map(g => g.level), distinct = new Set(L.rungs.map(r => r.need)).size
-    if (L.groups.length !== distinct) bad.push(`${id}: ${L.groups.length} groups for ${distinct} distinct levels`)
-    for (let i = 1; i < lv.length; i++) if (!(lv[i - 1] < lv[i])) bad.push(`${id}: groups do not climb (${lv[i - 1]} then ${lv[i]})`)
-    for (const g of L.groups) {
-      if (!g.head.includes(`Level ${g.level}`)) bad.push(`${id}: group ${g.level} header '${g.head}' lacks 'Level ${g.level}'`)
-      if (g.lit !== (g.level <= w.level)) bad.push(`${id}: group ${g.level} lit=${g.lit} at lv${w.level}`)
-      if (!g.n) bad.push(`${id}: empty group ${g.level}`)
     }
     for (const x of w.lit) if (!L.rungs.find(r => r.id === x && r.lit)) bad.push(`${id}: ${x} not lit`)
     for (const x of w.grey) if (!L.rungs.find(r => r.id === x && !r.lit)) bad.push(`${id}: ${x} not greyed`)

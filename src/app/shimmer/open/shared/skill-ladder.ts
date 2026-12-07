@@ -88,3 +88,36 @@ export function ladderGroups(rungs: readonly Rung[]): RungGroup[] {
 
 /** Plain functional group header (UI words, owed to @lark). */
 export const groupHeader = (level: number) => `Level ${level}`
+
+// ★ M501 s3 (Alex 12-07 16:5x: "a vertical timeline of the skill from level 1-100.. then the hundred just keeps climbing
+// ..but the main milestone levels extending out a bit more than the normal ones like a ruler"). The ladder is a RULER: one
+// tick per level from 1, past 100 (the scale goes on: engine MAX_LEVEL is 9999), milestone levels drawn as the long marks.
+// Each unlock hangs off its own level's tick.
+//
+// ⚠ PLACEHOLDER: WHICH levels are milestones (and what each gives, per skill) is Alex's call, not ruled yet. This ONE
+// constant is the whole rule the ruler draws: swap it (or make it per-skill) when he decides. It grants NOTHING.
+export const MILESTONE_RULE = { long: 10, longest: 25 } as const
+/** how far the ruler runs past 100 / the keeper's level / the highest unlock: the scale visibly keeps climbing */
+export const RULER_RUNWAY = 10
+
+/** longest = the major milestone marks, long = the minor ones, unlock = a level that opens something (notable), short = the rest */
+export type TickKind = 'longest' | 'long' | 'unlock' | 'short'
+export function tickKind(level: number, hasUnlock: boolean): TickKind {
+  if (level % MILESTONE_RULE.longest === 0) return 'longest'
+  if (level % MILESTONE_RULE.long === 0) return 'long'
+  return hasUnlock ? 'unlock' : 'short'
+}
+
+/** the ruler's last level: 100, or the keeper's level / the highest unlock if past it, plus the runway */
+export function rulerTop(level: number, rungs: readonly Rung[]): number {
+  return Math.max(100, level, ...rungs.map(r => r.level)) + RULER_RUNWAY
+}
+
+export interface RulerTick { level: number; kind: TickKind; rungs: Rung[] }
+/** every level 1..rulerTop, lowest first, each with its kind and the unlocks that open at it (ladder order) */
+export function rulerTicks(level: number, rungs: readonly Rung[]): RulerTick[] {
+  const at = new Map(ladderGroups(rungs).map(g => [g.level, g.rungs]))
+  const top = rulerTop(level, rungs), out: RulerTick[] = []
+  for (let l = 1; l <= top; l++) { const rs = at.get(l) ?? []; out.push({ level: l, kind: tickKind(l, rs.length > 0), rungs: rs }) }
+  return out
+}
