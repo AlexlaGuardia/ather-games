@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { publicGames, tierLabel, gameAccent, type GameEntry } from "@/lib/games";
 import { getFavs, toggleFav } from "@/lib/favorites";
+import { hallPlay } from "@/lib/arcade/hall-sfx";
 
 // Games with generated card art (public/<id>/card.webp) — canon briefs in world/arcade.md.
 const CARD_ART = new Set(["rekindle", "voranyx", "lucernyx", "manana", "ward", "seedfall", "updraft", "magii", "nolmir", "atherdash", "driftling", "squall", "dewdrop", "vault"]);
@@ -88,10 +89,11 @@ function CatalogCard({ g, favs, onToggle }: { g: GameEntry; favs: string[]; onTo
     return <div className={`${cls} opacity-50 cursor-default`} style={trim}>{art}{body}</div>;
   }
   return (
-    <div className={`${cls} is-interactive`} style={trim}>
+    // M494 s4: hover a live card / pick it (insert coin): the hall's takes, silent until their rows are yay
+    <div className={`${cls} is-interactive`} style={trim} onMouseEnter={() => hallPlay("hover")}>
       {art}
       <PinButton id={g.id} favs={favs} onToggle={onToggle} />
-      <Link href={g.href} className="absolute inset-0 z-10" aria-label={g.title} />
+      <Link href={g.href} className="absolute inset-0 z-10" aria-label={g.title} onClick={() => hallPlay("select")} />
       {body}
       <span className="absolute bottom-3 right-4 text-[#d4a843]/0 group-hover:text-[#d4a843]/70 text-sm transition-colors">
         &#8594;

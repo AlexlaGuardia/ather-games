@@ -3,8 +3,8 @@
 // lazy audio-unlock, a master gain, persisted mute + volume, and per-event
 // throttling for free. Extracted from Nolmir's first SFX pass (2026-06-11).
 
-import { getSharedAudioContext, unlockAudio } from './audioContext'
-import { TAKES_URL, gameTakes, lateTake, type ArcadeRow, type GameTakes } from './sfx-takes'
+import { getSharedAudioContext, peekSharedAudioContext, unlockAudio } from './audioContext'
+import { TAKES_URL, gameTakes, lateTake, LoopGate, type ArcadeRow, type GameTakes } from './sfx-takes'
 
 export interface ToneOpts {
   type?: OscillatorType
@@ -117,11 +117,13 @@ export type Patch<Id extends string> = Record<Id, Cue>
 let rowsP: Promise<ArcadeRow[]> | null = null
 const loadRows = () => (rowsP ??= fetch(TAKES_URL).then(r => (r.ok ? r.json() : [])).catch(() => []))
 // s2b: `missed` = an event whose yayed take could not play (decode failed / too late), so it fell back to the synth or was dropped
-type Probe = { takes: Record<string, Record<string, string[]>>; fetched: string[]; played: { game: string; id: string; url: string }[]; missed: { game: string; id: string }[] }
+// s4: `looping` = the ambience loops sounding now, `<game>:<id>` -> url (hall:room, <cabinet>:attract); `stopped` = each loop stop
+type Probe = { takes: Record<string, Record<string, string[]>>; fetched: string[]; played: { game: string; id: string; url: string }[]; missed: { game: string; id: string }[]
+  looping: Record<string, string>; stopped: { game: string; id: string; at: number }[] }
 function probe(): Probe | null {
   if (typeof window === 'undefined') return null
   const w = window as unknown as { __arcadeSfx?: Probe }
-  return (w.__arcadeSfx ??= { takes: {}, fetched: [], played: [], missed: [] })
+  return (w.__arcadeSfx ??= { takes: {}, fetched: [], played: [], missed: [], looping: {}, stopped: [] })
 }
 const TAKE_GAIN = 0.7   // a take into the same master as the synth cues (whose peaks sit ~0.1-0.2); x the row's vol
 
@@ -133,6 +135,8 @@ export interface SfxConfig<Id extends string> {
   takes?: string
   /** M494 s2: events pulsed while held (thrust, boost): a take LOOPS while play() keeps coming, and fades this many ms after the last */
   holds?: Partial<Record<Id, number>>
+  /** M494 s4: also load the cabinet's title-screen loop (row arcade-<takes>-attract, area arcade-attract); see armLoop */
+  attract?: boolean
 }
 
 export class SfxManager<Id extends string> {
@@ -148,6 +152,9 @@ export class SfxManager<Id extends string> {
   private bufs = new Map<string, AudioBuffer>() // url -> decoded, for a synchronous play
   private waiting = new Set<Id>() // events whose take is still decoding: one deferred play each
   private loops: Partial<Record<Id, { src: AudioBufferSourceNode; g: GainNode; last: number; timer: number }>> = {}
+  private ready: Promise<void> = Promise.resolve()
+  private amb = new Map<string, { src: AudioBufferSourceNode; g: GainNode } | 'pending'>() // s4: ambience loops (room, attract)
+  private gate = new LoopGate()
 
   constructor(
     private patch: Partial<Patch<Id>>,
@@ -159,7 +166,7 @@ export class SfxManager<Id extends string> {
       this.muted = localStorage.getItem(`${this.key}.muted`) === '1'
       const v = parseFloat(localStorage.getItem(`${this.key}.vol`) ?? '')
       if (!isNaN(v)) this.vol = v
-      if (cfg.takes) void this.loadTakes(cfg.takes)
+      if (cfg.takes) this.ready = this.loadTakes(cfg.takes)
     }
   }
 
@@ -186,7 +193,7 @@ export class SfxManager<Id extends string> {
   // rows have any: with every row proposed the map is empty, nothing is fetched and no AudioContext is made here. decodeAudioData
   // works on the shared context while it is still suspended (pre-gesture); ensure() resumes it.
   private async loadTakes(game: string) {
-    const m = gameTakes(await loadRows(), game, window.location.search)
+    const m = gameTakes(await loadRows(), game, window.location.search, { attract: this.cfg.attract })
     this.takeMap = m
     const pr = probe()
     if (pr) pr.takes[game] = Object.fromEntries([...m].map(([k, v]) => [k, v.files]))
@@ -232,6 +239,7 @@ export class SfxManager<Id extends string> {
   }
 
   play(id: Id) {
+    if (this.gate.onEvent(id)) this.stopLoop('attract') // s4: a run began: the title loop stops the instant it does, muted or not
     if (!this.eng || !this.ac || this.muted) return
     if (this.ac.state !== 'running') return
     const now = this.ac.currentTime
@@ -263,6 +271,52 @@ export class SfxManager<Id extends string> {
       probe()?.missed.push({ game: this.cfg.takes!, id })
       if (what === 'synth' && !this.muted) this.synth(id)
     })
+  }
+
+  // ── s4: ambience loops (the hall's room, a cabinet's title-screen attract). Take-only: no row yay (or ?take=) = no loop, no synth,
+  // no listener, no AudioContext made. armLoop(id) on the screen the loop belongs to; it starts on a context already running (you
+  // came from the hall) or on the page's next click / key, and the returned cleanup stops it (leaving the screen). Rides the
+  // manager master, so the cabinet's mute silences it.
+  /** s4: does this event resolve to a take right now (a yay row, or a check's ?take=)? false while the rows are still loading */
+  hasTake(id: string) { return !!this.takeMap?.has(id as Id) }
+  armLoop(id: string): () => void {
+    if (typeof window === 'undefined') return () => {}
+    let on = true
+    this.gate.arm()
+    const go = () => { if (on) { this.ensure(); this.startLoop(id) } }
+    // deferred a tick: the click that STARTS a run runs its handler (play('start') -> the gate) before this lands
+    const onGesture = () => { window.setTimeout(go, 0); off() }
+    const off = () => { window.removeEventListener('click', onGesture, true); window.removeEventListener('keydown', onGesture, true) }
+    void this.ready.then(() => {
+      if (!on || !this.takeMap?.has(id as Id)) return
+      if (peekSharedAudioContext()?.state === 'running') go()
+      else { window.addEventListener('click', onGesture, true); window.addEventListener('keydown', onGesture, true) }
+    })
+    return () => { on = false; off(); this.stopLoop(id) }
+  }
+  startLoop(id: string) {
+    if (!this.gate.may(id) || this.amb.has(id)) return
+    const take = this.takeFor(id as Id); if (!take) return
+    this.amb.set(id, 'pending')
+    const begin = (buf: AudioBuffer) => {
+      if (this.amb.get(id) !== 'pending' || !this.ac || !this.master || !this.gate.may(id)) { if (this.amb.get(id) === 'pending') this.amb.delete(id); return }
+      const ac = this.ac, src = ac.createBufferSource(), g = ac.createGain(), now = ac.currentTime
+      src.buffer = buf; src.loop = true
+      g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(TAKE_GAIN * take.vol, now + 0.5)
+      src.connect(g).connect(this.master); src.start(now + 0.01)
+      this.amb.set(id, { src, g })
+      const pr = probe(); pr?.played.push({ game: this.cfg.takes!, id, url: take.url }); if (pr) pr.looping[`${this.cfg.takes}:${id}`] = take.url
+    }
+    if ('buf' in take) begin(take.buf)
+    else void take.wait.then(b => { if (b) begin(b); else this.amb.delete(id) })
+  }
+  stopLoop(id: string) {
+    const l = this.amb.get(id); if (!l) return
+    this.amb.delete(id)
+    if (l === 'pending') return
+    const now = l.src.context.currentTime
+    l.g.gain.cancelScheduledValues(now); l.g.gain.setTargetAtTime(0, now, 0.04); try { l.src.stop(now + 0.25) } catch { /* stopped */ }
+    const pr = probe(); if (pr) { delete pr.looping[`${this.cfg.takes}:${id}`]; pr.stopped.push({ game: this.cfg.takes!, id, at: performance.now() }) }
   }
 
   setMuted(m: boolean) {

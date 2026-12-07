@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { hallPlay, hallSfx } from '@/lib/arcade/hall-sfx'
 import { fetchDailyBoard, submitDailyScore, getPlayer, setPlayerName, type LbResult } from '@/lib/arcade/leaderboard'
 
 // Reusable Daily-leaderboard panel. Drop into a game's game-over screen:
@@ -28,12 +29,13 @@ export default function DailyLeaderboard({ gameId, accent, score, className = ''
     myId.current = p.id
     setName(p.name)
     let alive = true
+    hallSfx() // M494 s4: preload the hall's `board` take (only a yay row has one)
     ;(async () => {
       // submit the finished run exactly once, else just read the board.
       const res = score && score > 0 && !submitted.current
         ? (submitted.current = true, await submitDailyScore(gameId, score))
         : await fetchDailyBoard(gameId)
-      if (alive) { setBoard(res); setLoading(false) }
+      if (alive) { setBoard(res); setLoading(false); if (res) hallPlay('board') } // M494 s4: the panel opens; silent until yay
     })()
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps

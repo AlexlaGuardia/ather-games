@@ -39,5 +39,6 @@ export const sfx = new SfxManager<Id>(patch, {
   throttle: { thrust: 70, collect: 40, bounce: 120 },
   storageKey: 'gravitar.sfx',
   takes: 'gravitar', // M494 s3: arcade-gravitar-* rows, yay only
+  attract: true, // M494 s4: + arcade-gravitar-attract (area arcade-attract), the title-screen loop; page arms it on the title
   holds: { thrust: 220 }, // a yayed thrust take LOOPS while the burn is held (its throttled pulses), fades 220 ms after the last
 })

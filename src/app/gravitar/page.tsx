@@ -56,6 +56,8 @@ export default function GravitarPage() {
 
   const [started, setStarted] = useState(false)
   const [over, setOver] = useState(false)
+  // M494 s4: the quiet attract loop on the title (before the first run) only (yay row or ?take=, else nothing); `start` stops it
+  useEffect(() => (!started && !over ? sfx.armLoop('attract') : undefined), [started, over])
   const [score, setScore] = useState(0)
   const [fuel, setFuel] = useState(100)
   const [best, setBest] = useState(0)

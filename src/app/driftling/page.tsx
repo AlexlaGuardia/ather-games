@@ -101,6 +101,8 @@ export default function DriftlingPage() {
   const growFx = useRef(0) // seconds left on the evolve/fork payoff burst
 
   const [phase, setPhase] = useState<Phase>('ready')
+  // M494 s4: the quiet attract loop on the title screen only (yay row or ?take=, else nothing); leaving the title / a `start` stops it
+  useEffect(() => (phase === 'ready' ? sfx.armLoop('attract') : undefined), [phase])
   const [endReason, setEndReason] = useState<'eaten' | 'time' | null>(null)
   const [tierName, setTierName] = useState(cap(LADDER[START_TIER].key))
   const [score, setScore] = useState(0)

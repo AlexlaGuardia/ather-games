@@ -37,4 +37,5 @@ export const sfx = new SfxManager<Id>(patch, {
   throttle: { eat: 60 }, // a fast eating streak shouldn't machine-gun the gulp
   storageKey: 'driftling.sfx',
   takes: 'driftling', // M494 s3: arcade-driftling-* rows, yay only
+  attract: true, // M494 s4: + arcade-driftling-attract (area arcade-attract), the title-screen loop; page arms it on the title
 })

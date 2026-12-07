@@ -31,6 +31,11 @@ export function getSharedAudioContext(): AudioContext | null {
 // Call from inside a user gesture (a tap/click): resume the context and, once,
 // play a 1-sample silent blip. iOS needs both inside the gesture or audio never
 // wakes. Safe to call on every gesture — the blip only fires the first time.
+/** M494 s4: the shared context IF one exists, never making one (a page whose sounds are all proposed makes none) */
+export function peekSharedAudioContext(): AudioContext | null {
+  return sharedCtx;
+}
+
 export function unlockAudio(): void {
   const ctx = getSharedAudioContext();
   if (!ctx) return;

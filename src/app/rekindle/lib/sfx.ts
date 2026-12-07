@@ -33,4 +33,5 @@ export const sfx = new SfxManager<Id>(patch, {
   throttle: { rotate: 25, connect: 45 },
   storageKey: 'rekindle.sfx',
   takes: 'rekindle', // M494 s3: arcade-rekindle-* rows, yay only
+  attract: true, // M494 s4: + arcade-rekindle-attract (area arcade-attract), the title-screen loop; page arms it on the title
 })

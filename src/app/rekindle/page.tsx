@@ -58,6 +58,8 @@ export default function RekindlePage() {
   const endlessRef = useRef(1)
 
   const [view, setView] = useState<'title' | 'map' | 'play'>('title')
+  // M494 s4: the quiet attract loop on the title screen only (yay row or ?take=, else nothing); leaving the title / a `start` stops it
+  useEffect(() => (view === 'title' ? sfx.armLoop('attract') : undefined), [view])
   const [pick, setPick] = useState<'network' | 'daily' | 'endless'>('network') // title-screen mode chip
   const [progress, setProgress] = useState<Progress>({})
   const [dailyDone, setDailyDone] = useState(0) // stars on today's daily, 0 = not done

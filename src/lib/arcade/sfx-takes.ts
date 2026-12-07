@@ -20,12 +20,18 @@ export function arcadeTake(row: ArcadeRow | undefined, over?: string[]): string[
   return resolveTake(row, false)?.files ?? null
 }
 
+/** M494 s4: the title-screen loops' area; the hall's own rows are area arcade-hall (= gameTakes(rows, HALL)) */
+export const ATTRACT_AREA = 'arcade-attract'
+export const HALL = 'hall'
 export type GameTakes = Map<string, { files: string[]; vol: number }>
 /** event -> take files for one cabinet; only rows that resolve to a take appear (all proposed = an empty map = zero fetches) */
-export function gameTakes(rows: ArcadeRow[], game: string, search = ''): GameTakes {
+export function gameTakes(rows: ArcadeRow[], game: string, search = '', opts: { attract?: boolean } = {}): GameTakes {
   const over = takeOverrides(search), out: GameTakes = new Map(), pre = `arcade-${game}-`
   for (const r of rows) {
-    if (r.area !== `arcade-${game}` || !r.id.startsWith(pre)) continue
+    // M494 s4: a cabinet that opts in also gets its title-screen loop, the one row `arcade-<game>-attract` filed under area
+    // arcade-attract (not arcade-<game>, so the per-cabinet "every row is a played event" test stays about the run's events)
+    const mine = r.area === `arcade-${game}` || (opts.attract && r.area === ATTRACT_AREA && r.id === `${pre}attract`)
+    if (!mine || !r.id.startsWith(pre)) continue
     const files = arcadeTake(r, over.get(r.id))
     if (files) out.set(r.id.slice(pre.length), { files, vol: r.vol ?? 1 })
   }
@@ -59,4 +65,16 @@ export function ringNear(dist: number, radius: number, wasNear: boolean, warn = 
   if (wasNear) return [false, dist > radius - warn - rearm]
   const near = dist > radius - warn
   return [near, near]
+}
+
+// ── s4 (pure, unit-tested) ──────────────────────────────────────────────────────────────────────────────────────────────────────
+/** the attract loop's gate: it plays only on the title screen. arm() = the cabinet is back on its title; a `start` event = a run
+ *  began, which stops the loop at once (onEvent says so) and refuses any restart (a gesture's deferred start landing after the click
+ *  that began the run) until the title is armed again. Other loops (the hall's room) are never gated. */
+export class LoopGate {
+  private run = false
+  arm() { this.run = false }
+  /** true = this event began a run: stop the attract loop now */
+  onEvent(id: string) { if (id !== 'start') return false; this.run = true; return true }
+  may(loop: string) { return loop !== 'attract' || !this.run }
 }

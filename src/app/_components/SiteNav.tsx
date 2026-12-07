@@ -17,6 +17,7 @@ import { getFavs, toggleFav } from "@/lib/favorites";
 import { getRecents, pushRecent } from "@/lib/recents";
 import { hasSave, saveHint } from "@/lib/saves";
 import { getMarks, MARKS_EVENT } from "@/lib/wallet";
+import { hallPlay, hallSfx } from "@/lib/arcade/hall-sfx";
 import { SAVE_OWNER_EVENT } from "@/lib/save-slot";
 
 const GOLD = "#d4a843"; // arcade "furniture" colour — the nav is furniture, fixed across games
@@ -95,7 +96,7 @@ export default function SiteNav({
 
   // record this game as most-recently-played on mount — zero per-game wiring
   useEffect(() => {
-    if (gameId) pushRecent(gameId);
+    if (gameId) { pushRecent(gameId); hallSfx(); } // M494 s4: preload the hall's `back` take (only a yay row has one)
   }, [gameId]);
 
   const refresh = useCallback(() => {
@@ -313,7 +314,7 @@ export default function SiteNav({
                   <span aria-hidden className="w-5 text-center" style={{ color: GOLD }}>⤨</span>
                   <span>Surprise me</span>
                 </button>
-                <Link href="/arcade/all" onClick={close} className="flex items-center gap-2.5 rounded-md px-2 py-2 text-sm transition hover:bg-white/5" style={{ color: "#cfcfe0" }}>
+                <Link href="/arcade/all" onClick={() => { if (gameId) hallPlay("back"); close(); }} className="flex items-center gap-2.5 rounded-md px-2 py-2 text-sm transition hover:bg-white/5" style={{ color: "#cfcfe0" }}>
                   <span aria-hidden className="w-5 text-center" style={{ color: GOLD }}>▦</span>
                   <span>All games</span>
                   <span aria-hidden className="ml-auto text-text-faint/40">→</span>
@@ -330,7 +331,7 @@ export default function SiteNav({
                     <span>{homeLabel ?? `${here?.title ?? "Game"} Home`}</span>
                   </button>
                 )}
-                <Link href={roomHref} onClick={close} className="flex items-center gap-2.5 rounded-md px-2 py-2 text-sm transition hover:bg-white/5" style={{ color: "#cfcfe0" }}>
+                <Link href={roomHref} onClick={() => { if (gameId) hallPlay("back"); close(); }} className="flex items-center gap-2.5 rounded-md px-2 py-2 text-sm transition hover:bg-white/5" style={{ color: "#cfcfe0" }}>
                   <span aria-hidden className="w-5 text-center" style={{ color: GOLD }}>⌂</span>
                   <span>The Room</span>
                 </Link>

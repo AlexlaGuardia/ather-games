@@ -43,4 +43,5 @@ export const sfx = new SfxManager<Id>(patch, {
   throttle: { swap: 60, pass: 30, jump: 80 },
   storageKey: 'atherdash.sfx',
   takes: 'atherdash', // M494 s3: arcade-atherdash-* rows, yay only
+  attract: true, // M494 s4: + arcade-atherdash-attract (area arcade-attract), the title-screen loop; page arms it on the title
 })

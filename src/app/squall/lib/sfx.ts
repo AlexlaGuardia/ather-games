@@ -32,4 +32,5 @@ export const sfx = new SfxManager<Id>(patch, {
   throttle: { graze: 45, warn: 90 }, // a graze streak / wave swell shouldn't machine-gun
   storageKey: 'squall.sfx',
   takes: 'squall', // M494 s3: arcade-squall-* rows, yay only
+  attract: true, // M494 s4: + arcade-squall-attract (area arcade-attract), the title-screen loop; page arms it on the title
 })
