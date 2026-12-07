@@ -30,12 +30,13 @@ const LOOP = new Set(['courser-engine']) // sent with loop:true (seamless loop)
 // so Alex can yay it beside the old one. Any other row (needed/proposed) gets the take added to its own files, its source and
 // licence kept (the EL licence is appended). Re-runs skip ids that already have an EL file. --conc N parallel requests.
 const args = process.argv.slice(2)
-let budget = 2000, dry = false, replace = false, conc = 4
-const ids: { id: string; secs?: number; text?: string; loop?: boolean; infl?: number }[] = []
+let budget = 2000, dry = false, replace = false, conc = 4, takes = 1
+const ids: { id: string; secs?: number; text?: string; loop?: boolean; infl?: number; k?: number }[] = []
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--budget') budget = Number(args[++i])
   else if (args[i] === '--dry') dry = true
   else if (args[i] === '--conc') conc = Number(args[++i])
+  else if (args[i] === '--takes') takes = Number(args[++i]) // M494: N takes per id (take k skips once the id has > k EL files)
   else if (args[i] === '--replace') replace = true // overwrite take 1 in place instead of adding a new take
   else if (args[i] === '--file') ids.push(...JSON.parse(fs.readFileSync(args[++i], 'utf8')))
   else { const [id, s] = args[i].split(':'); ids.push({ id, secs: s ? Number(s) : undefined }) }
@@ -49,13 +50,13 @@ let rows: any[] = JSON.parse(fs.readFileSync(JSON_PATH, 'utf8'))
 const DEF_BUS = (a: string) => (a === 'ui' ? 'ui' : a === 'ambience' ? 'ambience' : a === 'music' ? 'music' : 'sfx')
 const EL_LIC = 'ElevenLabs Creator plan (commercial)'
 let spent = 0, stop = false, done = 0
-async function one({ id, secs, text, loop, infl }: (typeof ids)[number]) {
+async function one({ id, secs, text, loop, infl, k = 0 }: (typeof ids)[number]) {
   if (stop || spent >= budget) return
   const base = rows.find(r => r.id === id)
   if (!base) { console.error('no row', id); return }
   const sibling = base.source === 'synth' || base.status === 'yay' || base.status === 'nay'
   const rowId = sibling ? `${id}-el` : id
-  if (!replace && fs.readdirSync(OUT_DIR).some(f => f.startsWith(`${id}-el-`))) return
+  if (!replace && fs.readdirSync(OUT_DIR).filter(f => f.startsWith(`${id}-el-`)).length > k) return
   const duration = secs ?? DEFAULT_SECS[id] ?? 1.5
   const isLoop = loop ?? LOOP.has(id)
   const prompt = text ?? `${PROMPT[id] ?? base.desc}, ${SUFFIX}`
@@ -91,6 +92,6 @@ async function one({ id, secs, text, loop, infl }: (typeof ids)[number]) {
   done++
   console.log(`${id} -> ${rel} cost=${cost} total=${spent}/${budget}`)
 }
-const queue = [...ids]
+const queue = ids.flatMap(e => Array.from({ length: Math.max(1, takes) }, (_, k) => ({ ...e, k })))
 await Promise.all(Array.from({ length: conc }, async () => { for (let e = queue.shift(); e; e = queue.shift()) await one(e) }))
 console.log('rows', done, 'spent', spent)

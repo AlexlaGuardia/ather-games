@@ -1,6 +1,8 @@
 // Run: npx tsx src/app/shimmer/dev/sounds/sections.test.ts
 // BETA M92: the sounds page sorts into PENDING (top, the working list) / NAY (Remove or Try again) / APPROVED (collapsed, bottom).
-import { sections, removeNay, areaCounts, filterRows } from './sections'
+import { sections, removeNay, areaCounts, filterRows, byArea } from './sections'
+import { readFileSync } from 'fs'
+import { join } from 'path'
 let pass = 0
 const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
@@ -43,5 +45,13 @@ ok(filterRows(inv, 'needed', 'guns').length === 2 && filterRows(inv, '', 'ui').l
 // the real registry: the 12-02 run-through group holds mana-skin-full
 { const reg = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../open/shared/sounds.json'), 'utf8')) as (R & { batch?: string })[]
   const t = sections(reg); ok(t.batch >= '12-02' && t.fresh.some(r => r.id === 'mana-skin-full') || reg.find(r => r.id === 'mana-skin-full')?.status !== 'proposed', 'registry: mana-skin-full is in the NEW group while unvoted') }
+// M494: the NEW group renders per area (arcade cabinets), first-seen order, every row in exactly one group
+{ const g = byArea([{ id: 'a', area: 'arcade-x' }, { id: 'b', area: 'arcade-y' }, { id: 'c', area: 'arcade-x' }])
+  ok(g.length === 2 && g[0].area === 'arcade-x' && g[0].rows.map(r => r.id).join() === 'a,c' && g[1].rows.map(r => r.id).join() === 'b', 'byArea groups by area in first-seen order')
+  const reg = JSON.parse(readFileSync(join(process.cwd(), 'src/app/shimmer/open/shared/sounds.json'), 'utf8')) as { id: string; area: string; status: string; batch?: string; files?: string[] }[]
+  const arc = reg.filter(r => r.area.startsWith('arcade-'))
+  const cabs = ['atherdash', 'dewdrop', 'driftling', 'gravitar', 'lucernyx', 'manana', 'rekindle', 'seedfall', 'squall', 'updraft', 'voranyx']
+  for (const c of cabs) { const n = arc.filter(r => r.area === `arcade-${c}`).length; ok(n >= 7 && n <= 12, `arcade-${c} has 7-12 event rows (${n})`) }
+  ok(arc.every(r => r.status !== 'proposed' || (r.files ?? []).length >= 2), 'every proposed arcade row carries 2+ takes') }
 console.log(`sounds sections: ${pass} pass, ${fails.length} fail`); for (const f of fails) console.log('  FAIL ' + f)
 process.exit(fails.length ? 1 : 0)

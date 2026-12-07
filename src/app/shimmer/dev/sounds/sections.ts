@@ -12,6 +12,13 @@ export function sections<T extends Batched>(rows: T[]) {
   return { batch: nb, fresh: rows.filter(isNew), needed: rows.filter(r => r.status === 'needed'), pending: rows.filter(r => r.status === 'proposed' && !isNew(r)), nay: rows.filter(r => r.status === 'nay'), approved: rows.filter(r => r.status === 'yay') }
 }
 
+/** M494 (arcade SFX): a batch spans many areas (11 cabinets at once), so the NEW group renders one sub-group per area, first-seen order */
+export function byArea<T extends { area: string }>(rows: T[]): { area: string; rows: T[] }[] {
+  const by = new Map<string, T[]>()
+  for (const r of rows) { const g = by.get(r.area); if (g) g.push(r); else by.set(r.area, [r]) }
+  return [...by].map(([area, rs]) => ({ area, rows: rs }))
+}
+
 /** REMOVE drops a NAY'd row from sounds.json (the game falls back to silent: play() only sounds a yay row). Only a nay row:
  *  a yay or pending row is one tap from a vote, never one tap from deletion. Returns the same array when it refuses. */
 export function removeNay<T extends Voted>(rows: T[], id: string): { ok: boolean; rows: T[]; why?: string } {

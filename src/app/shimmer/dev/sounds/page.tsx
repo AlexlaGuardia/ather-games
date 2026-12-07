@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { audition, auditionTake, hasVoice, resolveRow, SOUNDS, type SoundRow, type SoundStatus } from '../../open/shared/sfx'
 import { takesOf, togglePick, toggleNay } from '../../open/shared/takes'
-import { sections, areaCounts, filterRows, STATUS_ORDER } from './sections'
+import { sections, areaCounts, filterRows, STATUS_ORDER, byArea } from './sections'
 
 const ROUTE = '/shimmer/save-sound-vote'
 const COLOR: Record<SoundStatus, string> = { needed: '#d9a441', proposed: '#8b8598', yay: '#5fbf7a', nay: '#d46a6a' }
@@ -115,10 +115,13 @@ export default function SoundsPage() {
       {fresh.length > 0 && <section data-section="new" data-batch={batch} style={{ border: `2px solid ${COLOR.needed}`, borderRadius: 12, padding: 10, marginBottom: 16 }}>
         <h2 style={{ ...h2, marginTop: 0 }}>NEW {batch} · <span data-count>{fresh.length}</span></h2>
         <div style={{ fontSize: 12, color: '#8b8598', marginBottom: 8 }}>Fresh takes to run through. A vote moves a row out of this group.</div>
-        {fresh.map(r => card(r, <>
-          <button data-yay style={{ ...btn, borderColor: COLOR.yay }} onClick={() => vote(r.id, 'yay')}>YAY</button>
-          <button data-nay style={{ ...btn, borderColor: COLOR.nay }} onClick={() => vote(r.id, 'nay')}>NAY</button>
-        </>))}
+        {byArea(fresh).map(g => <div key={g.area} data-group={g.area}>
+          <h3 style={{ fontSize: 13, margin: '10px 0 6px', color: '#c9c2da' }}>{g.area} · <span data-count>{g.rows.length}</span></h3>
+          {g.rows.map(r => card(r, <>
+            <button data-yay style={{ ...btn, borderColor: COLOR.yay }} onClick={() => vote(r.id, 'yay')}>YAY</button>
+            <button data-nay style={{ ...btn, borderColor: COLOR.nay }} onClick={() => vote(r.id, 'nay')}>NAY</button>
+          </>))}
+        </div>)}
       </section>}
 
       <section data-section="counts">
