@@ -11,6 +11,11 @@ import { readFileSync, existsSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { wildsStateKey } from '../src/app/shimmer/open/ather/wilds-base'
+import { aimGameNode } from './lib/game-node.mts'
+// M446 s6: v2 node state lives under ather2 keys (open.mined.v1.ather2, M396 s2) and each seep aimed at is one the GAME holds
+// (lib/game-node.mts; the offline parse only picks the tile): the v1 key read 'not finished' and offline ids never stood under the crosshair.
+const MINED = wildsStateKey('open.mined.v1', '')
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const origin = flag('--url', 'https://ather.games'), noWilds = process.argv.includes('--no-wilds'), phoneOnly = process.argv.includes('--phone-only'), deskOnly = process.argv.includes('--desk-only')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -73,7 +78,7 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
     localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 }))
     localStorage.setItem('open.tools.v1', JSON.stringify(s.TOOLS))
     localStorage.setItem('open.inv.v1', JSON.stringify(s.BAG))
-    for (const k of ['open.mined.v1', 'open.gather.v1']) localStorage.removeItem(k)
+    for (const k of ['open.mined.v1', 'open.gather.v1', 'open.mined.v1.ather2', 'open.gather.v1.ather2']) localStorage.removeItem(k)
   }, { TUT, TOOLS, BAG } as any)
   const boot = async () => {
     await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
@@ -103,26 +108,21 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
     const unveil = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
     await unveil()
     const frame = async () => { try { await p.screenshot() } catch { /* slow */ } }
-    const goAim = async (P: Pick) => {
+    const goAim = async (P: Pick, kind: string, only?: string) => {
       for (let i = 0; i < 40 && ((await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds' || i === 0); i++) {
         await p.evaluate((P) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: P.tile, x: P.sx, y: P.sy, z: P.sz, biome: 4, made: 0 } }), P)
         await sleep(4000); if ((await p.evaluate(() => (window as any).__ather.zone())) === 'wilds' && i > 0) break
       }
       await sleep(8000)
-      const TM = 1000, wx = P.sx + P.tx * TM, wz = P.sz + P.ty * TM, dx = P.cx + P.tx * TM - wx, dz = P.cz + P.ty * TM - wz
-      const yaw = Math.atan2(-dx, -dz), pitch = -Math.atan2(P.sy + 1.6 - (P.cy + 0.55 * P.s), Math.hypot(dx, dz))
-      let aimed: { id: string; kind: string } | null = null
-      for (let i = 0; i < 12 && aimed?.id !== P.id; i++) {
-        await p.evaluate((a) => { const A = (window as any).__ather; A.tp(a.wx, a.wz, a.yaw); A.look(a.yaw, a.pitch) }, { wx, wz, yaw, pitch }); await sleep(2500)
-        await p.evaluate((a) => (window as any).__ather.look(a.yaw, a.pitch), { yaw, pitch }); for (let j = 0; j < 3; j++) await frame()
-        aimed = await p.evaluate(() => (window as any).__ather.crystal())
-      }
-      return aimed
+      const TM = 1000, G = await aimGameNode(p, P.cx + P.tx * TM, P.cz + P.ty * TM, kind, { only })
+      if (G) P.id = G.id   // the game's seep, pinned for the finish read + the reset leg
+      for (let j = 0; j < 3; j++) await frame()
+      return await p.evaluate(() => (window as any).__ather.crystal()) as { id: string; kind: string } | null
     }
     const got: Record<string, number> = {}
     for (const [kind, name, mana] of SIZES) {
       const P = nodes[kind]; if (!P) continue
-      const aimed = await goAim(P)
+      const aimed = await goAim(P, kind)
       ok(aimed?.id === P.id && aimed.kind === kind, `${vp} wilds: aimed at the ${name} (${JSON.stringify(aimed)})`)
       const prompt = await p.evaluate(() => document.body.innerText)
       ok(new RegExp(`${name} \\(${mana} mana\\)`).test(prompt), `${vp} wilds: the prompt says "${name} (${mana} mana)" (${(prompt.match(/[^\n]*Mana Seep[^\n]*/) ?? [''])[0].slice(0, 90)})`)
@@ -133,7 +133,7 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
       for (let i = 0; i < 6; i++) await frame()
       for (let i = 0; i < 150 && await p.evaluate(() => !!(window as any).__ather.chan?.()); i++) await frame()
       await sleep(1500)
-      const mined = await p.evaluate((id) => Object.keys(JSON.parse(localStorage.getItem('open.mined.v1') ?? '{}')).includes(id), P.id)
+      const mined = await p.evaluate((id, k) => Object.keys(JSON.parse(localStorage.getItem(k) ?? '{}')).includes(id), P.id, MINED)
       got[kind] = (await shards(p)) - before
       ok(mined && got[kind] >= 1, `${vp} wilds: the Goldwood spike finished the ${name}: +${got[kind]} raw mana shards (${((Date.now() - t0) / 1000).toFixed(0)} s)`)
       const after = await p.evaluate(() => document.body.innerText)
@@ -143,9 +143,9 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
     // 3. the reset: move the small seep's saved regrow time into the past, reload: it is workable again
     const S = nodes.seep_s
     if (S) {
-      await p.evaluate((id) => { const m = JSON.parse(localStorage.getItem('open.mined.v1') ?? '{}'); m[id] = Date.now() - 1000; localStorage.setItem('open.mined.v1', JSON.stringify(m)) }, S.id)
+      await p.evaluate((id, k) => { const m = JSON.parse(localStorage.getItem(k) ?? '{}'); m[id] = Date.now() - 1000; localStorage.setItem(k, JSON.stringify(m)) }, S.id, MINED)
       await boot(); await p.waitForFunction(() => !!(window as any).__ather?.mine, { timeout: 120000 }); await unveil()
-      const aimed = await goAim(S)
+      const aimed = await goAim(S, 'seep_s', S.id)
       const prompt = await p.evaluate(() => document.body.innerText)
       ok(aimed?.id === S.id && /Small Mana Seep \(5 mana\)/.test(prompt) && !/growing back/.test(prompt), `${vp} wilds: past its reset the Small Mana Seep is workable again (${(prompt.match(/[^\n]*Mana Seep[^\n]*/) ?? [''])[0].slice(0, 80)})`)
     }

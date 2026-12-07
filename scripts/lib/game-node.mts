@@ -18,9 +18,10 @@ export async function gameNodesNear(p: any, ox: number, oz: number, r = 400, tri
   return []
 }
 
-export async function aimGameNode(p: any, ox: number, oz: number, kind: string, opts: { max?: number; r?: number; ty?: number; skip?: Set<string>; log?: boolean } = {}): Promise<GameNode | null> {
+// opts.only = aim at that one node id (a node worked before, re-found after a reload).
+export async function aimGameNode(p: any, ox: number, oz: number, kind: string, opts: { max?: number; r?: number; ty?: number; skip?: Set<string>; only?: string; log?: boolean } = {}): Promise<GameNode | null> {
   const all = await gameNodesNear(p, ox, oz, opts.r ?? 400)
-  const cands = all.filter(o => o.kind === kind && !opts.skip?.has(o.id)).sort((a, b) => Math.hypot(a.x - ox, a.z - oz) - Math.hypot(b.x - ox, b.z - oz)).slice(0, opts.max ?? 4)
+  const cands = all.filter(o => o.kind === kind && !opts.skip?.has(o.id) && (!opts.only || o.id === opts.only)).sort((a, b) => Math.hypot(a.x - ox, a.z - oz) - Math.hypot(b.x - ox, b.z - oz)).slice(0, opts.max ?? 4)
   if (opts.log !== false) console.log(`   the game holds ${cands.length} '${kind}' node(s) near (${ox.toFixed(0)}, ${oz.toFixed(0)})${cands.length ? ` (${cands.map(o => o.id).join(', ')})` : ''}`)
   for (const o of cands) for (const [dx, dz] of [[4, 0], [-4, 0], [0, 4], [0, -4], [5, 5], [-5, -5]]) {
     await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), o.x + dx, o.z + dz); await sleep(1500)
