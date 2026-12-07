@@ -4,8 +4,8 @@ A Capacitor 9 Android shell over the LIVE card game. It is not part of the web b
 the Next build never reads this folder. Plan: `docs/plans/m368-magii-phone-plan.md` §3. Store checklist:
 `docs/plans/m393-play-store-checklist.md`.
 
-- `capacitor.config.json`: app id `games.ather.magi` (proposal), name `Magi` (placeholder until Alex/Magii settle the
-  store name), `server.url` = `https://ather.games/magi`. The app opens the live page, so server routes, sockets and
+- `capacitor.config.json`: app id `games.ather.magi` (proposal), name `Magi` (the launcher label; the Play listing
+  title is `Magi: Tavern Card Game`, Alex 12-07, set in the console), `server.url` = `https://ather.games/magi`. The app opens the live page, so server routes, sockets and
   accounts keep working and a web deploy updates the app with no store review.
 - One identity: `src/lib/magi-app.ts` holds the id/name/URL; `src/lib/magi-app.test.ts` fails if this config drifts from it.
 - The M305 desktop-only card cannot catch the app: the gate covers `/shimmer` only (tested with an Android WebView UA).
@@ -53,5 +53,6 @@ Installed and proven 2026-12-07 (M393 s3), all on the **WSL2 Ubuntu 26.04 side**
   system browser (`@capacitor/browser` or Custom Tabs) and come back on a verified App Link: that needs
   `https://ather.games/.well-known/assetlinks.json` with the upload/app-signing SHA-256, which needs the Play account.
   Until then the app plays signed-out (solo tables + the local purse).
-- App icon + splash are Capacitor defaults; Magi's own 512 icon is owed (checklist).
+- App icon = icon A (card back, cursive M), wired s4 by `tools/art/magii/m393_wire_icon.py` (re-run it if the art
+  changes). Splash is still the Capacitor default.
 - No push yet (Firebase project + `@capacitor/push-notifications`): s2+.
