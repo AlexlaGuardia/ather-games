@@ -86,7 +86,12 @@ const breakIt = async () => {
     c.keeper.sinceShot = 99; c.keeper.ammo = 12; c.keeper.reloading = 0; c.keeper.bloom = 0
     c.rounds.push({ x: eye.x, y: eye.y, z: eye.z, vx: 0, vy: 0, vz: -40, life: 1, dmg: 10, crit: 16 })
     void s; return false
-  }, { timeout: 60000, polling: 400 })
+  }, { timeout: 60000, polling: 400 }).catch(async e => {   // M446 s14 probe (edesk 1207-155313: no submerge in 60 s): say what the champion did
+    console.log('breakIt probe', JSON.stringify(await p.evaluate(() => { const A = (window as any).__ather, c = A.combat(), ch = c.champ, s = A.state()
+      return { ch: ch && { state: ch.state, hp: ch.hp, bar: ch.bar, x: +ch.x.toFixed(1), y: +ch.y.toFixed(1), z: +ch.z.toFixed(1), root: ch.root }, champ2: !!c.champ2, champs: c.champs?.length ?? 0, rounds: c.rounds.length,
+        r0: c.rounds[0] && { x: +c.rounds[0].x.toFixed(1), y: +c.rounds[0].y.toFixed(1), z: +c.rounds[0].z.toFixed(1), life: c.rounds[0].life }, me: s && { x: s.px, z: s.pz }, hp: c.keeper.hp,
+        hits: (c.events ?? []).filter((v: any) => v.kind === 'hit' || v.kind === 'champ-break').length, net: c.netHits?.length ?? 0 } }).catch(x => String(x))))
+    throw e })
 }
 await breakIt()
 await new Promise(r => setTimeout(r, 1500))
