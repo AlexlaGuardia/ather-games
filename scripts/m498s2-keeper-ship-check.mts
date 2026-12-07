@@ -89,6 +89,7 @@ if (only !== 'N') {
   const ids = m.cols.map(c => c.id), side = m.cols.length === 3 && m.cols[0].l < m.cols[1].l && m.cols[1].l < m.cols[2].l && Math.abs(m.cols[0].t - m.cols[2].t) < 4 && m.cols.every(c => c.w > 150)
   ok(JSON.stringify(ids) === JSON.stringify(ORDER) && side && m.hero, `R: the ship menu = three columns, Expedition | Starforge | Season Crucible (${JSON.stringify(m.cols)})`)
   await p.screenshot({ path: `${out}/a-keeper-repaired-ship-menu.png` })
+  await p.browserContext().close()   // one heavy continent page at a time on the box
 }
 
 // ── N · a public keeper with no repair: Franky as today (no E, no panel) ──
