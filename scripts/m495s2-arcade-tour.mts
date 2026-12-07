@@ -58,7 +58,7 @@ async function drive(g: string, p: any, ms: number): Promise<string> {
     }
   } else if (g === 'manana') {
     const pick = () => p.evaluate(() => {
-      const g = document.querySelector('.grid.gap-1\\.5') as HTMLElement | null; if (!g) return null
+      const g = document.querySelector('[data-board] .grid') as HTMLElement | null; if (!g) return null
       const cells = [...g.children] as HTMLElement[]; const W = Math.round(Math.sqrt(cells.length)) || 8
       const lab = cells.map(c => c.getAttribute('aria-label') ?? '')
       const locked = cells.map(c => c.tagName !== 'BUTTON')

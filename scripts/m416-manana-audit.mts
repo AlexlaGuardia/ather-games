@@ -20,12 +20,12 @@ const clickText = async (t: string) => p.evaluate((t) => { const b = [...documen
 console.log('story', await clickText('Story')); await sleep(1500); await shot('2-roadmap')
 await p.goto(`${url}/manana`, { waitUntil: 'networkidle2' }); await sleep(800)
 console.log('endless', await clickText('Endless')); await sleep(1500)
-const boardInfo = await p.evaluate(() => { const g = document.querySelector('.grid.gap-1\\.5') as HTMLElement; const r = g.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, nodes: document.querySelectorAll('*').length } })
+const boardInfo = await p.evaluate(() => { const g = document.querySelector('[data-board] .grid') as HTMLElement; const r = g.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, nodes: document.querySelectorAll('*').length } })
 console.log('board', JSON.stringify(boardInfo))
 await shot('3-board-start')
 // solver: pick the adjacent swap making the longest line
 const pick = () => p.evaluate(() => {
-  const g = document.querySelector('.grid.gap-1\\.5') as HTMLElement
+  const g = document.querySelector('[data-board] .grid') as HTMLElement
   const cells = [...g.children] as HTMLElement[]
   const lab = cells.map(c => c.getAttribute('aria-label') ?? '')
   const locked = cells.map(c => c.tagName !== 'BUTTON' || !!c.querySelector('.border-\\[\\#e7c878\\]'))
