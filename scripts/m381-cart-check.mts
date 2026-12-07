@@ -17,9 +17,14 @@ import type { Settlement } from '../src/app/shimmer/open/ather/network'
 import { INV_KEY } from '../src/app/shimmer/open/shared/inventory'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { doorsCached } from '../src/app/shimmer/open/business/doors'
-import { shopDoorPoint } from '../src/app/shimmer/open/towns/shop-door'
 import { SMOKEHOUSE_STOCK } from '../src/app/shimmer/open/ather/cooking'
-import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { WILDS_DIR } from './lib/wilds-data.mts'
+import { dismissStartCard } from './lib/start-card.mts'
+import { cleanEdits } from '../src/app/shimmer/open/ather/wilds-edits'
+import { applyNyxLayer } from '../src/app/shimmer/world/nyx-builder'
+import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
+import { cutStationFor } from '../src/app/shimmer/open/continent/station-cut'
+import { setNyxClear } from '../src/app/shimmer/world/nyx-clear'   // M446: the live (v2) Wilds data root
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m381')
@@ -39,7 +44,14 @@ const DEWLS = PA.price * QA + PB.price * QB + 1   // the cart + 1 spare: one mor
 const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
 const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
 const R = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
+// M446 s5c: the Smokehouse door as the LIVE page places it (m448s3's way): the owner's Nyx edits + bore mouths + the Station cut
+// on the region, then M448's Nyx clear (a stand-in on Rune Hold's plain building nearest the heart). The raw full-plan door stood
+// elsewhere, so S0 never came in reach (edesk m381-cart-check-world-1207-030507)
+applyNyxLayer(R.meta as never, R.h, cleanEdits(await (await fetch(`${url}/shimmer/open/nyx-edits`, { cache: 'no-store' })).json()))
+fitBoreMouths(R); cutStationFor(R)
+setNyxClear(true)
 const smoke = doorsCached(R, 'rune-hold').find(d => d.key.startsWith('front:smokehouse'))
+setNyxClear(null)
 if (!smoke) { console.log('FAIL: no Smokehouse door in Rune Hold'); process.exit(1) }
 const byPrice = [...SMOKEHOUSE_STOCK].sort((a, b) => a.price - b.price), SA = byPrice[0], SB = byPrice[1]
 const M = SA.price * 2 + SB.price * 1 + 1
@@ -129,12 +141,16 @@ try {
   // ── the Nyx: Rune Hold's Smokehouse (a framed Marks shop) ──
   await p.evaluate((m: number) => localStorage.setItem('ather:trade:trial-ledger', JSON.stringify({ ...(JSON.parse(localStorage.getItem('ather:trade:trial-ledger') ?? 'null') ?? { scale: 2, deeds: 0, active: null, owned: { core: 0, trim: 0, rune: 0 } }), marks: m })), M)
   await p.goto(`${url}/shimmer/open/continent?hour=12`, { waitUntil: 'load', timeout: 240000 })
-  await p.waitForFunction(() => !!(window as any).__drive?.state && !!(window as any).__market, { timeout: 240000 }); await sleep(2000)
-  await p.keyboard.press('KeyW'); await sleep(500)
-  { const b = smoke.b, at = shopDoorPoint(b), fx = Math.cos(b.yaw), fz = Math.sin(b.yaw), yaw = Math.atan2(fx, fz)
-    await p.evaluate((x, z) => (window as any).__drive.tp(x + 30, z + 30, 0, 0), smoke.at.x, smoke.at.z); await sleep(6000)
-    await p.evaluate((x, z, y) => (window as any).__drive.footTp(x, z, y, -0.08), at.x + fx * 0.8, at.z + fz * 0.8, yaw); await sleep(5000)
-    ok(await poll(async () => await p.evaluate(() => (window as any).__market.reach()) === smoke.key, 30000), 'S0. the Smokehouse door is in reach') }
+  await p.waitForFunction(() => !!(window as any).__drive?.state && !!(window as any).__market, { timeout: 240000 })
+  await dismissStartCard(p).catch(() => false)
+  await sleep(3000); await p.mouse.click(640, 380).catch(() => {}); await sleep(500)
+  for (let k = 0; k < 5 && /Press any key to drive/.test(await p.evaluate(() => document.body.innerText)); k++) { await p.keyboard.press('ShiftLeft'); await sleep(1200) }
+  // M446 s5c: m448s3's stand: 12 m out to load, then 1.2 m out from the door along building -> door, looking AT the door's middle
+  { const d = smoke, ox = d.at.x - d.b.x, oz = d.at.z - d.b.z, ol = Math.hypot(ox, oz) || 1, yaw = Math.atan2(ox, oz)   // m448s3's yawTo(-ox, -oz): face the building
+    await p.evaluate((x, z, y) => (window as any).__drive.footTp(x, z, y, -0.06), d.at.x + (ox / ol) * 12, d.at.z + (oz / ol) * 12, yaw); await sleep(3500)
+    const sx = d.at.x + (ox / ol) * 1.2, sz = d.at.z + (oz / ol) * 1.2, eye = R.heightAt(sx, sz) + 1.6
+    await p.evaluate((x, z, y, pt) => (window as any).__drive.footTp(x, z, y, pt), sx, sz, yaw, Math.max(-0.6, Math.min(0.3, Math.atan2(d.at.y + 1.1 - eye, 1.8))))
+    ok(await poll(async () => await p.evaluate(() => (window as any).__market.reach()) === smoke.key, 30000), `S0. the Smokehouse door is in reach (${await p.evaluate(() => (window as any).__market.reach())})`) }
   await p.keyboard.press('KeyE')
   const H = '[data-shop-grid="smokehouse"]'
   ok(await poll(async () => !!(await p.$(H)), 15000), 'S0b. E opens the Smokehouse grid')
