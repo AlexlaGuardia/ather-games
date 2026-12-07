@@ -12,6 +12,8 @@ import { mkdirSync } from 'fs'
 import { TABLE, ROOMS, benchOf, footprint, type Room } from '../src/app/shimmer/open/ather/rooms'
 import { seedId, cropId, CHARGE_CAP } from '../src/app/shimmer/open/ather/farming'
 import { aimAt } from './lib/aim.mts'
+import { showTab } from './lib/plan-menu.mts'
+import { legacyTut, TUT_KEY } from '../src/app/shimmer/open/ather/glade-tutorial'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/farm')
 mkdirSync(out, { recursive: true })
@@ -20,13 +22,15 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1100, height: 700 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument('window.__name = (f) => f')
-await p.evaluateOnNewDocument(() => {
+// 079c9833a (M68 s3b, 11-23, hub #16510): the Farm's starter packet goes to LEGACY keepers only (a live tutorial keeper gets Tess's
+// seeds instead), so this keeper is a legacy one (the tutorial save the game writes for a keeper who played before the Glade tutorial)
+await p.evaluateOnNewDocument((tutKey: string, tut: string) => {
   if (sessionStorage.getItem('farm')) return; sessionStorage.setItem('farm', '1')
-  localStorage.setItem('ather:shimmer:birthRune', 'star')
+  localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem(tutKey, tut)
   const slots: unknown[] = Array(32).fill(null)
   slots[0] = { id: 'repeater', n: 1 }; slots[1] = { id: 'waymark', n: 12 }; slots[8] = { id: 'goldwood_log', n: 20 }; slots[9] = { id: 'mast', n: 50 }
   localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] })); localStorage.removeItem('open.works.v1'); localStorage.removeItem('open.farm.v1')
-})
+}, TUT_KEY, JSON.stringify(legacyTut()))
 const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k)
 const bag = async () => { const r: Record<string, number> = {}; for (const s of ((await read('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]) if (s) r[s.id] = (r[s.id] ?? 0) + s.n; return r }
 const store = async () => { const r: Record<string, number> = {}; for (const s of ((await read('open.works.v1'))?.rooms?.[0]?.store ?? []) as { id: string; n: number }[]) r[s.id] = (r[s.id] ?? 0) + s.n; return r }
@@ -46,6 +50,8 @@ step('1. build it at th')
 // 1. build it at the table
 await tp(TABLE.x + 1.6, TABLE.z + 1.6, Math.PI / 4)
 await p.keyboard.press('e'); await sleep(900)
+// M315 (2b96e0033, 11-30) + M210 s2 (b40e3affd, 12-02): E at the table lifts into the planner; the room picks sit in its Catalog's Rooms tab
+await click('[data-act="wall-catalog"]'); await sleep(600); await showTab(p, '[data-pick="farm"]')
 res.pickOnTable = await p.evaluate(() => !!document.querySelector('[data-pick="farm"]'))
 res.build = (await click('[data-pick="farm"]')) && (await sleep(400), await click('[data-build-card="farm"] [data-act="build"] button')); await sleep(1200)
 await p.evaluate(() => (window as any).__build.to(-100, 100)); await sleep(2500)
