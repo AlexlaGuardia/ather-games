@@ -17,6 +17,7 @@ import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { aimAt } from './lib/aim.mts'
 import { aimGameNode } from './lib/game-node.mts'   // M446 s12
+import { loneSeepNear } from './lib/lone-tree.mts'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2 / ather.nodes.v2.ather2)
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
@@ -44,6 +45,9 @@ for (const t of [...index.tiles].sort((a, b) => Math.hypot(a.tx, a.ty) - Math.hy
     }
   }
 }
+// M446 s12 (edesk 1207-150148): this bare parse picked a seep at the first-wilds edge (-490,-445) where the game holds no seep and no
+// stone at all: the pick is loneSeepNear's (the game's parse args, 8 m clear, level 6 m east), stood 5 m east of it, when it has one
+{ const L = loneSeepNear(); if (L) pick = { tile: L.tile, tx: L.ox / 1000, ty: L.oz / 1000, cx: L.lx, cz: L.lz, cy: L.y, s: L.s, sx: L.lx + 5, sz: L.lz, sy: L.TW.heightAt(L.lx + 5, L.lz), id: L.id } }
 if (!pick) { console.log('no small seep with clear ground found'); process.exit(1) }
 const P = pick, TM = 1000
 const wx = P.sx + P.tx * TM, wz = P.sz + P.ty * TM, cwx = P.cx + P.tx * TM, cwz = P.cz + P.ty * TM
