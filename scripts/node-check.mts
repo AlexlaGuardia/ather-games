@@ -1,14 +1,16 @@
 // ── Prod check for the Wilds' infected nodes + the champion (2026-11-15, hub) ─────────────────────────────
 // Loads the Ather, travels to the Wilds by the gate's Stops list, walks (teleports) toward the first infected node,
 // and proves from the sim that the champion WAKES, RISES, shows its three bars in the HUD, draws a tell before it
-// strikes, breaks into a wave, and clears the node on the kill. Screenshots to --out.
+// strikes, STAGGERS on each bar break (champ2 default since 2c0af3f02: no submerge, no wave), and clears the node on the kill. Screenshots to --out.
 //   npx tsx scripts/node-check.mts [--url https://ather.games] [--out dir]
 // ⚠ swiftshader runs the sim slowly: poll state, never trust a fixed sleep.
 import puppeteer from 'puppeteer-core'
 import { gateToWilds } from './lib/glade-gate.mts'   // M446 s14: map OR the First Steps straight walk
 import { gladeAtVeil, veilDown } from './lib/veil.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
-import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (ather.nodes.v2.ather2)
+import { WK, presentMsg } from './lib/wilds-state.mts'
+import { installGameClock, waitFor, waitGameSeconds } from './lib/game-time.mts'   // M487: waits that gate an assert count game time
+import { CHAMP2 } from '../src/app/shimmer/open/ather/champ2'   // M446 s15: the stagger + body dims, read from the game's own dials (no mirror)   // M446 s11: v2 node-state keys (ather.nodes.v2.ather2)
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = flag('--out', '/tmp')
@@ -19,7 +21,8 @@ const p = await b.newPage()
 // ★ no rune seed any more: a seeded rune skips the birth and lands a tutorial-live keeper on the PLOT, whose fold-map stop no longer
 //   reaches the Wilds (M67: the way out is the Glade's gate). A truly fresh profile is born into the Glade, as a player is.
 await p.setViewport({ width: 1100, height: 680 })
-await p.goto(`${flag('--url', 'https://ather.games')}/shimmer/open/ather?hour=13&spine=0`, { waitUntil: 'load', timeout: 120000 })
+const clk = await installGameClock(p)
+await p.goto(`${flag('--url', 'https://ather.games')}/shimmer/open/ather?hour=13&spine=0${process.argv.includes('--legacy') ? '&champ2=0' : ''}`, { waitUntil: 'load', timeout: 120000 })
 await p.evaluate((k: string) => { localStorage.removeItem('ather.nodes.v2'); localStorage.removeItem(k); localStorage.removeItem('ather.nodes.skew') }, WK('ather.nodes.v2'))
 await p.reload({ waitUntil: 'load', timeout: 120000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 120000 })
@@ -74,35 +77,67 @@ await shot(`${out}/node-3-tell.png`)
 // and a slam, held mid-tell for the photo
 await p.evaluate(() => { const ch = (window as any).__ather.combat().champ; Object.assign(ch, { state: 'windup', attack: 'slam', t: 0.6 }) })
 await shot(`${out}/node-3b-slam.png`)
-// break bar 1: drop it to 1 hp, then a real round from the camera
-const breakIt = async () => {
+// ★ M446 s15 (Alex 12-07): the DEFAULT champion is champ2 since 2c0af3f02 (M357/M358). A bar break = chunks off + a STAGGER (rooted: it
+//   tears free), NO submerge, NO wave (the crawlers are the adds). The old legs (wait for 'submerge', count a wave >= 4) are rewritten
+//   to that; nothing pins ?champ2=0. `--legacy` loads ?champ2=0 = the deliberate break: every rewritten assert must go red on it.
+// A page-side per-frame watcher (source text: tsx keepNames would hand the page __name) logs each bar break on the frame it lands:
+//   the state + timer it left, whether it was rooted/tearing, and how many NON-crawler Hollows were born that frame (a wave = 4-6).
+await p.evaluate(`(function () { var w = window; if (w.__ncWatch) return; var L = w.__ncWatch = { breaks: [], submerge: 0, prevBar: null, prevId: null, prevRoot: null }
+  function tick() { try { var c = w.__ather.combat(), ch = c && c.champ
+    if (c && ch) {
+      if (ch.state === 'submerge') L.submerge++
+      if (L.prevBar !== null && ch.bar > L.prevBar) L.breaks.push({ from: L.prevBar, to: ch.bar, state: ch.state, t: ch.t, tearing: !!ch.tearing, attack: ch.attack, rootBefore: L.prevRoot, root: ch.root,
+        born: c.hollows.filter(function (h) { return h.id >= L.prevId && !h.shed }).length, shed: c.hollows.filter(function (h) { return h.id >= L.prevId && !!h.shed }).length })
+      L.prevBar = ch.bar; L.prevRoot = ch.root === undefined ? null : ch.root
+    } else L.prevBar = null
+    if (c) L.prevId = c.nextId } catch (e) {} requestAnimationFrame(tick) }
+  requestAnimationFrame(tick) })()`)
+const watch = () => p.evaluate(() => (window as any).__ncWatch) as Promise<{ breaks: any[]; submerge: number }>
+// break the bar it is on: god the keeper, drop it to 1 hp, fire real rounds at its chest (the hit test's own formula: feet + facing x bodyZ,
+// bodyY; champ2 dims from champ2.ts, the loose stoop once torn free) until the bar ticks over (or it dies on the last bar)
+const breakIt = async (from: number) => {
   await god()
-  await p.evaluate(() => { const c = (window as any).__ather.combat(); const ch = c.champ; ch.hp = 1; ch.state = 'recover'; ch.t = 30 })
-  await p.waitForFunction(() => {
+  await p.evaluate(() => { const ch = (window as any).__ather.combat().champ; ch.hp = 1; if (!ch.tearing) { ch.state = 'recover'; ch.t = 30 } })
+  const r = await waitFor(clk, () => p.evaluate((from: number, D: any) => {
     const A = (window as any).__ather, c = A.combat(), ch = c.champ
-    if (!ch || ch.state === 'submerge') return true
-    // fire a straight round at its chest from 3 m out, the way the gun does
-    const s = A.state(), eye = { x: ch.x, y: ch.y + 1.7, z: ch.z + 6 }
-    c.keeper.sinceShot = 99; c.keeper.ammo = 12; c.keeper.reloading = 0; c.keeper.bloom = 0
-    c.rounds.push({ x: eye.x, y: eye.y, z: eye.z, vx: 0, vy: 0, vz: -40, life: 1, dmg: 10, crit: 16 })
-    void s; return false
-  }, { timeout: 60000, polling: 400 }).catch(async e => {   // M446 s14 probe (edesk 1207-155313: no submerge in 60 s): say what the champion did
-    console.log('breakIt probe', JSON.stringify(await p.evaluate(() => { const A = (window as any).__ather, c = A.combat(), ch = c.champ, s = A.state()
-      return { ch: ch && { state: ch.state, hp: ch.hp, bar: ch.bar, x: +ch.x.toFixed(1), y: +ch.y.toFixed(1), z: +ch.z.toFixed(1), root: ch.root }, champ2: !!c.champ2, champs: c.champs?.length ?? 0, rounds: c.rounds.length,
-        r0: c.rounds[0] && { x: +c.rounds[0].x.toFixed(1), y: +c.rounds[0].y.toFixed(1), z: +c.rounds[0].z.toFixed(1), life: c.rounds[0].life }, me: s && { x: s.px, z: s.pz }, hp: c.keeper.hp,
-        hits: (c.events ?? []).filter((v: any) => v.kind === 'hit' || v.kind === 'champ-break').length, net: c.netHits?.length ?? 0 } }).catch(x => String(x))))
-    throw e })
+    if (!ch || ch.bar > from) return true
+    c.keeper.hp = c.keeper.maxHp; if (ch.hp > 1) ch.hp = 1
+    const d = ch.root === 0 ? D.loose : D.rooted, fx = Math.sin(ch.yaw), fz = Math.cos(ch.yaw)
+    const aims = c.champ2 || ch.root !== undefined ? [{ x: ch.x + fx * d.bodyZ, y: ch.y + d.bodyY, z: ch.z + fz * d.bodyZ }] : [{ x: ch.x, y: ch.y + 1.7, z: ch.z }]
+    for (const a of aims) c.rounds.push({ x: a.x, y: a.y, z: a.z + 6, vx: 0, vy: 0, vz: -40, life: 1, dmg: 10, crit: 16 })
+    return false
+  }, from, { rooted: { bodyY: CHAMP2.bodyY, bodyZ: CHAMP2.bodyZ }, loose: CHAMP2.loose }), { gameS: 40, capRealS: 420, pollMs: 400 })
+  if (!r.ok) {   // M446 s14 probe: say what the champion did
+    console.log('breakIt probe', JSON.stringify(await p.evaluate(() => { const c = (window as any).__ather.combat(), ch = c.champ
+      return { ch: ch && { state: ch.state, hp: ch.hp, bar: ch.bar, root: ch.root, tearing: ch.tearing }, champ2: !!c.champ2, rounds: c.rounds.length } })))
+    throw new Error(`bar ${from} never broke (${r.gameS.toFixed(1)} game s)`)
+  }
 }
-await breakIt()
-await new Promise(r => setTimeout(r, 1500))
-const wave = await p.evaluate(() => (window as any).__ather.combat().hollows.length)
+// between bars: let the break play out (the tear lands and it is torn free; the stagger runs down), in GAME time
+const settle = () => waitFor(clk, () => p.evaluate(() => { const ch = (window as any).__ather.combat().champ
+  return !ch || (ch.state !== 'submerge' && ch.root !== 1 && !ch.tearing && ch.state !== 'recover') }), { gameS: 30, capRealS: 420 })
+await breakIt(0)
+await waitGameSeconds(clk, 1.5)
 await shot(`${out}/node-4-break.png`)
-await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' }, { timeout: 90000 })
-await breakIt()
-await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' && ch.bar === 2 }, { timeout: 90000 })
-await breakIt()
-await p.waitForFunction(() => !(window as any).__ather.combat().champ, { timeout: 60000 })
+await settle()
+await breakIt(1)
+await settle()
+await breakIt(2)
+await waitFor(clk, () => p.evaluate(() => !(window as any).__ather.combat().champ), { gameS: 20, capRealS: 300 })
 await new Promise(r => setTimeout(r, 2000))
+const W = await watch()
+console.log('breaks', JSON.stringify(W.breaks), 'submergeFrames', W.submerge)
+const b1 = W.breaks.find(x => x.from === 0), b2 = W.breaks.find(x => x.from === 1)
+// a break staggers it: torn free = 'recover' for CHAMP2.breakStagger (timer read on the break's frame, one step down at most);
+// still rooted = it tears free instead (the tear's slam tell)
+const staggered = (x: any) => !!x && (x.rootBefore === 1 ? x.tearing && x.state === 'windup' : x.state === 'recover' && x.t > 0 && x.t <= CHAMP2.breakStagger + 1e-6 && x.t > CHAMP2.breakStagger - 0.25)
+const champLegs = {
+  bothBars: !!b1 && !!b2,                                          // bar 0 -> 1 -> 2 seen
+  noSubmerge: W.submerge === 0,                                    // never sank on any frame of the fight
+  noWave: W.breaks.length >= 2 && W.breaks.every(x => x.born <= 1),   // no non-crawler Hollows born on a break's frame (a wave was 4-6)
+  stagger1: staggered(b1), stagger2: staggered(b2) && b2?.rootBefore !== 1,   // the second break is on the torn-free body: the true stagger
+}
+console.log('champ legs', JSON.stringify(champLegs))
 // ★ Alex 11-15: cleared ground must stay quiet. Give the stray top-up (every 1.5 s) a good while, standing on the node.
 await p.evaluate((x, z) => (window as any).__ather.tp(x, z + 5, 0), n.x, n.z)
 const idAtClear = await p.evaluate(() => (window as any).__ather.combat().nextId)
@@ -134,9 +169,9 @@ await p.evaluate((x, z) => (window as any).__ather.tp(x, z + 3, 0), other.x, oth
 await p.waitForFunction(() => [...document.querySelectorAll('div,span')].some(d => !d.children.length && /infected ground/i.test(d.textContent ?? '')), { timeout: 30000 }).catch(() => {})
 const otherTag = await hudTag()
 console.log(JSON.stringify({ tag: tag.slice(0, 60), otherTag: otherTag.slice(0, 60), other: other?.id }))
-const res = { quiet, blots, before, hudBars, tell, wave, cleared: (ledger.clean ?? []) as string[], gone, of: nodes.length }
+const res = { quiet, blots, before, hudBars, tell, ...champLegs, cleared: (ledger.clean ?? []) as string[], gone, of: nodes.length }
 console.log(JSON.stringify(res))
-const pass = ledgerRaw !== null && blots === 0 && !before && hudBars && !!tell && wave >= 4 && res.cleared.includes(n.id) && gone && quiet <= 1 && /cleared ground/i.test(tag) && /infected ground/i.test(otherTag) && other.id !== n.id
+const pass = ledgerRaw !== null && blots === 0 && !before && hudBars && !!tell && Object.values(champLegs).every(Boolean) && res.cleared.includes(n.id) && gone && quiet <= 1 && /cleared ground/i.test(tag) && /infected ground/i.test(otherTag) && other.id !== n.id
 console.log(pass ? 'PASS' : 'FAIL')
 await b.close()
 process.exit(pass ? 0 : 1)
