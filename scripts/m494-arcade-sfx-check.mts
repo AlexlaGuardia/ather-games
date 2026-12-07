@@ -35,7 +35,8 @@ try {
     const area = `arcade-${c}`, want = rows.filter(r => r.area === area && r.status === 'proposed')
     const seen = await p.evaluate((a: string) => [...document.querySelectorAll(`[data-section="new"] [data-group="${a}"] [data-sound]`)].map(e => ({ id: e.getAttribute('data-sound'), takes: e.querySelectorAll('[data-take]').length })), area)
     ok(want.length >= 7 && seen.length === want.length && want.every(w => seen.some(s => s.id === w.id)), `c1 ${area}: its own NEW group, ${seen.length}/${want.length} rows`)
-    ok(seen.length > 0 && seen.every(s => s.takes === 2), `c2 ${area}: every row shows 2 takes`)
+    // s1b: rows gained takes 3-4, so the count is the row's own file count (was === 2)
+    ok(seen.length > 0 && seen.every(s => s.takes === (want.find(w => w.id === s.id)?.files?.length ?? -1) && s.takes >= 2), `c2 ${area}: every row shows all its takes (2+)`)
     // c3 play the first row's second take, expect its mp3 fetched
     const first = want[0], take = first.files![1]
     await p.evaluate((i: string) => { (document.querySelectorAll(`[data-sound="${i}"] [data-take-play]`)[1] as HTMLButtonElement)?.click() }, first.id)

@@ -92,6 +92,7 @@ async function one({ id, secs, text, loop, infl, k = 0 }: (typeof ids)[number]) 
   done++
   console.log(`${id} -> ${rel} cost=${cost} total=${spent}/${budget}`)
 }
-const queue = ids.flatMap(e => Array.from({ length: Math.max(1, takes) }, (_, k) => ({ ...e, k })))
+// M494 s1b: a batch entry may carry its own k (take k+1), so takes 3-4 can use a different prompt than takes 1-2
+const queue = ids.flatMap(e => Array.from({ length: Math.max(1, takes) }, (_, i) => ({ ...e, k: (e.k ?? 0) + i })))
 await Promise.all(Array.from({ length: conc }, async () => { for (let e = queue.shift(); e; e = queue.shift()) await one(e) }))
 console.log('rows', done, 'spent', spent)
