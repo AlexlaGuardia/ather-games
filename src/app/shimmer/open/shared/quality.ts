@@ -11,6 +11,8 @@
 // known-weak -> High (live); on High a window under AUTO_FLOOR_FPS -> Low (live) and it stays Low for the session (no flicker).
 // The verdict is remembered with the renderer string it was made on, so a new GPU re-samples.
 // `?quality=low|high` pins the tier for the page (checks; never stored).
+// Not a lever: the M286 s5 comic ground (default since M445 12-07, ?ground2=0 = old tiles) runs on BOTH tiers; it reuses the
+// calm 16 KB noise + one paint texture, cost measured by scripts/m286s5-comic-check.mts (same-page off/on frame ms).
 // PURE apart from the store at the bottom (which reads shared/settings.ts, the open world's per-device settings).
 import { useSyncExternalStore } from 'react'
 import { getSettings, setSettings, subscribeSettings } from './settings'

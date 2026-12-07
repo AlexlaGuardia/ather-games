@@ -5,7 +5,7 @@
 // Legs: live, comic, comicA, comicB. Each visits the garden, the Glade lawn and the Wilds meadow (v1), shoots CLOSE + MID, reads
 // rAF frame time, GL draws per frame and texture upload bytes; (the 4th zone, the ?wilds2 Meadows plane, was retired
 // with the map, M396 12-04). The 'comic' leg also runs a SAME-PAGE A/B per zone (window.__groundComic.on off/on, alternated, 3x, medians).
-// Asserts: bare url has no __groundComic (default unchanged); each comic leg has it with its mode (0/1/2) and the 16 KB noise;
+// Asserts (M445 12-07: comic = default): ?ground2=0 has no __groundComic, the bare url has mode 0; each comic leg has it with its mode (0/1/2) and the 16 KB noise;
 // 0 page / 0 shader errors; same-page comic frame time <= off + 3 ms per zone; comic texture bytes <= live + 64 KB; the garden
 // lawn differs on screen from live. Draws/frame are READ, not asserted (separate loads drift).
 //   npx tsx scripts/m286s5-comic-check.mts [--url https://ather.games] [--gl d3d12|swiftshader] [--out dir] [--b64 1]
@@ -26,7 +26,10 @@ const until = async (f: () => Promise<boolean>, ms: number) => { const t = Date.
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70m: 'none' }
 const MEADOW = { x: -330, z: 1520 }
 const ZONES = ['garden', 'glade', 'wilds'] as const
-const LEGS = ['live', 'comic', 'comicA', 'comicB'] as const
+// M445 (Alex 12-07): comic is now the DEFAULT. 'tiles' = the opt-out ?ground2=0 (the old tile ground, the reference leg);
+// 'comic' = the BARE url (the default); --legs tiles,comic runs only those two (the default-flip proof + same-page fps A/B).
+const ALL_LEGS = ['tiles', 'comic', 'comicA', 'comicB'] as const
+const LEGS = flag('--legs', ALL_LEGS.join(',')).split(',').filter(l => (ALL_LEGS as readonly string[]).includes(l))
 const MODE: Record<string, number> = { comic: 0, comicA: 1, comicB: 2 }
 const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const glEnv = gl === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
@@ -130,15 +133,15 @@ async function run(leg: string) {
     localStorage.setItem('open.tutorial.v1', JSON.stringify(tut))
   }, TUT, `m286s5-${leg}`)
   try {
-    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=11&home=1${leg === 'live' ? '' : '&ground2=' + leg}`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=11&home=1${leg === 'tiles' ? '&ground2=0' : leg === 'comic' ? '' : '&ground2=' + leg}`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3000)
     await dismissStartCard(p, 30000).catch(() => false)
     if ((await p.evaluate(() => (window as any).__ather.zone())) !== 'plot') await p.evaluate(() => (window as any).__ather.travel({ kind: 'plot' }))
     ok(await until(() => p.evaluate(() => (window as any).__ather.zone() === 'plot'), 60000), `${leg}: on the keeper's plot`)
     await sleep(4000)
     const gc = await p.evaluate(() => { const g = (window as any).__groundComic; return g ? { mode: g.mode, dens: g.dens, noiseBytes: g.noiseBytes } : null })
-    if (leg === 'live') ok(gc === null, 'bare url: no comic ground (default unchanged)')
-    else ok(!!gc && gc.mode === MODE[leg] && gc.noiseBytes === 16384 && gc.dens === 1, `${leg}: comic ground live, mode ${MODE[leg]} ${JSON.stringify(gc)}`)
+    if (leg === 'tiles') ok(gc === null, '?ground2=0 opt-out: no comic ground (old tiles)')
+    else ok(!!gc && gc.mode === MODE[leg] && gc.noiseBytes === 16384 && gc.dens === 1, `${leg}${leg === 'comic' ? ' (BARE url = default)' : ''}: comic ground live, mode ${MODE[leg]} ${JSON.stringify(gc)}`)
     const yaw0 = await p.evaluate(() => (window as any).__ather.state().yaw + Math.PI) as number
     await spot(p, leg, 'garden', yaw0)
     await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' }))
@@ -158,7 +161,7 @@ async function run(leg: string) {
 async function sheet() {
   const cell = (f: string) => existsSync(`${out}/${f}`) ? `data:image/jpeg;base64,${readFileSync(`${out}/${f}`).toString('base64')}` : ''
   const W = 460, H = 288
-  const NAME: Record<string, string> = { live: 'LIVE today (bare url)', comic: 'COMIC mix (?ground2=comic)', comicA: 'COMIC A hatch ticks (?ground2=comicA)', comicB: 'COMIC B V tufts + dots (?ground2=comicB)' }
+  const NAME: Record<string, string> = { tiles: 'OLD TILES (?ground2=0)', comic: 'COMIC mix (bare url, default)', comicA: 'COMIC A hatch ticks (?ground2=comicA)', comicB: 'COMIC B V tufts + dots (?ground2=comicB)' }
   let html = `<html><body style="margin:0;background:#15120f;color:#eee;font:15px system-ui"><div style="padding:8px 10px;font-size:19px">M286 s5: COMIC GROUND vs live on ${url.replace(/^https?:\/\//, '')} (${gl}, 1280x800 game camera, hour 11). Flat cel bands + a few ink marks per cell, no tile pixels.</div><table style="border-collapse:collapse"><tr><td></td>`
   for (const l of LEGS) html += `<td style="text-align:center;padding:4px">${NAME[l]}</td>`
   html += '</tr>'
@@ -170,7 +173,7 @@ async function sheet() {
   for (const z of ZONES) {
     html += `<tr><td style="padding:4px 8px;writing-mode:vertical-rl;transform:rotate(180deg)">${z} lawn 1:1</td>`
     for (const l of LEGS) {
-      const f = `${out}/${z}-close-${l}.jpg`, ref = `${out}/${z}-close-live.jpg`
+      const f = `${out}/${z}-close-${l}.jpg`, ref = `${out}/${z}-close-tiles.jpg`
       const s = existsSync(f) ? `data:image/jpeg;base64,${(await sharp(f).extract(await lawnCrop(existsSync(ref) ? ref : f)).jpeg({ quality: 90 }).toBuffer()).toString('base64')}` : ''
       html += `<td style="padding:2px"><div style="width:${W}px;height:${H}px;background:#000">${s ? `<img src="${s}" width=${W} height=${H}>` : 'missing'}</div></td>`
     }
@@ -188,12 +191,12 @@ try { for (const l of LEGS) await run(l); await sheet() } catch (e) { ok(false, 
 for (const z of ZONES) {
   console.log(`  READING ${z}: separate-load frame ms ${LEGS.map(l => `${l} ${ft[`${z}-${l}`]?.toFixed(1)}`).join(' / ')}; draws/frame ${LEGS.map(l => draws[`${z}-${l}`]?.toFixed(0)).join(' / ')}; tex upload MB ${LEGS.map(l => (texB[`${z}-${l}`] / 1048576)?.toFixed(2)).join(' / ')}`)
   const A = ab[z]; ok(!!A && A[1] <= A[0] + 3, `${z}: same-page frame time comic on ${A?.[1]?.toFixed(1)} ms vs off ${A?.[0]?.toFixed(1)} ms (<= +3 ms)`)
-  for (const l of LEGS.slice(1)) ok(texB[`${z}-${l}`] != null && texB[`${z}-${l}`] <= texB[`${z}-live`] + 65536, `${z}: ${l} texture upload ${texB[`${z}-${l}`]} B <= live ${texB[`${z}-live`]} B + 64 KB`)
+  for (const l of LEGS.slice(1)) ok(texB[`${z}-${l}`] != null && texB[`${z}-${l}`] <= texB[`${z}-tiles`] + 65536, `${z}: ${l} texture upload ${texB[`${z}-${l}`]} B <= tiles ${texB[`${z}-tiles`]} B + 64 KB`)
 }
 try {
-  const c = await lawnCrop(`${out}/garden-close-live.jpg`)
-  for (const l of LEGS.slice(1)) ok(await groundDiff(`${out}/garden-close-live.jpg`, `${out}/garden-close-${l}.jpg`, c) > 1, `garden: ${l} differs on screen from live (lawn)`)
-  for (const z of ZONES) { try { const cz = await lawnCrop(`${out}/${z}-close-live.jpg`); console.log(`  READING ${z} lawn high-frequency energy ${(await Promise.all(LEGS.map(async l => `${l} ${(await busy(`${out}/${z}-close-${l}.jpg`, cz)).toFixed(2)}`))).join(' ')}`) } catch { /* missing */ } }
+  const c = await lawnCrop(`${out}/garden-close-tiles.jpg`)
+  for (const l of LEGS.slice(1)) ok(await groundDiff(`${out}/garden-close-tiles.jpg`, `${out}/garden-close-${l}.jpg`, c) > 1, `garden: ${l} differs on screen from old tiles (lawn)`)
+  for (const z of ZONES) { try { const cz = await lawnCrop(`${out}/${z}-close-tiles.jpg`); console.log(`  READING ${z} lawn high-frequency energy ${(await Promise.all(LEGS.map(async l => `${l} ${(await busy(`${out}/${z}-close-${l}.jpg`, cz)).toFixed(2)}`))).join(' ')}`) } catch { /* missing */ } }
 } catch { ok(false, 'garden frames missing') }
 ok(errs.length === 0, `0 page errors (${errs.length}) ${errs.slice(0, 3).join(' | ')}`)
 ok(shaderErrs.length === 0, `0 shader errors (${shaderErrs.length}) ${shaderErrs.slice(0, 3).join(' | ')}`)

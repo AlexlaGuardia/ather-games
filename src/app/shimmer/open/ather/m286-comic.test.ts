@@ -4,7 +4,7 @@
 //   npx tsx src/app/shimmer/open/ather/m286-comic.test.ts
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { COMIC_CELL_M, COMIC_DENS, comicDensity, groundCalm, groundComic, grass2Url } from './ground2-weights'
+import { COMIC_CELL_M, COMIC_DENS, comicDensity, GROUND_OFF, groundCalm, groundComic, grass2Url } from './ground2-weights'
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL', m) } }
 
@@ -12,7 +12,11 @@ const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.lo
 ok(groundComic('comic') === 0 && groundComic('COMIC') === 0, 'comic = the mix, case-free')
 ok(groundComic('comicA') === 1 && groundComic('comica') === 1, 'comicA = hatch ticks')
 ok(groundComic('comicB') === 2 && groundComic('COMICB') === 2, 'comicB = tufts + dots')
-for (const v of [null, undefined, '', '1', 'A', 'B', 'C', 'calm', 'comicC', 'comic1', '0']) ok(groundComic(v as string) === -1, `not comic: ${v}`)
+// M445 (Alex 12-07): no param = the comic mix, the default for everyone; ?ground2=0|off|tiles = the old tile ground
+for (const v of [null, undefined, '']) ok(groundComic(v as string) === 0, `default (no param ${JSON.stringify(v)}) = comic mix`)
+for (const v of GROUND_OFF) ok(groundComic(v) === -1 && groundComic(v.toUpperCase()) === -1, `opt-out ?ground2=${v} = tile ground`)
+for (const v of ['1', 'A', 'B', 'C', 'calm', 'comicC', 'comic1', '0']) ok(groundComic(v as string) === -1, `not comic: ${v}`)
+for (const v of GROUND_OFF) ok(grass2Url(v) === null && !groundCalm(v), `opt-out ${v} loads no grass2 strip and is not calm`)
 for (const v of ['comic', 'comicA', 'comicB']) ok(grass2Url(v) === null && !groundCalm(v), `${v} loads no grass2 strip and is not calm`)
 // density
 ok(comicDensity(null) === 1 && comicDensity('') === 1 && comicDensity('x') === 1, 'gmarks default 1')

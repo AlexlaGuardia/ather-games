@@ -93,9 +93,13 @@ export function calmNoise(res = CALM_RES, seed = 4286): Uint8Array {
 
 // ── M286 s5 (Alex 12-03 ~14:2x: "what if we went for a comic book look instead of realism ... very minimal on each tile") ──
 /** ?ground2=comic | comicA | comicB (case-free): 0 = the mix (hatch ticks + V tufts + dots), 1 = A hatch ticks only,
- * 2 = B V tufts + dots only. Anything else = -1 (off: today's tiles, calm, or the s2/s3 strips). */
+ * 2 = B V tufts + dots only. M445 (Alex 12-07): the comic MIX is the DEFAULT ground for everyone (no param = 0), so the
+ * published paint layer (streets) shows in 3D. Opt-out = ?ground2=0 | off | tiles (the old tile ground, -1). Any other value
+ * = -1 too (calm, the s2/s3 strips, or junk: those modes own their own ground). */
+export const GROUND_OFF = ['0', 'off', 'tiles'] as const
 export function groundComic(param: string | null | undefined): -1 | 0 | 1 | 2 {
   const s = (param ?? '').toLowerCase()
+  if (s === '') return 0
   return s === 'comic' ? 0 : s === 'comica' ? 1 : s === 'comicb' ? 2 : -1
 }
 /** ?gmarks=<x>: the ink-mark density multiplier for the look sheet's "how many marks?" (default 1, clamped 0..3). */

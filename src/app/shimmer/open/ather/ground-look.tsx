@@ -225,7 +225,8 @@ const CALM_MIX = [
   '  } else {',
 ].join('\n')   // + today's mix line (G2_MIX) + '}' at the splice
 
-// ── M286 s5: COMIC GROUND (?ground2=comic|comicA|comicB, default OFF for everyone; Alex 12-03 ~14:2x) ──────────────────
+// ── M286 s5: COMIC GROUND (?ground2=comic|comicA|comicB; Alex 12-03 ~14:2x) ── M445 (Alex 12-07): the comic MIX is the DEFAULT for
+// everyone so the published paint layer (streets) shows in 3D; ?ground2=0|off|tiles = the old tile ground (groundComic).
 // "my issue was with the blades but what if we went for a comic book look instead of realism ... very minimal on how much we
 // put on each tile". Flat cel fill + a FEW ink marks, nothing else. On TOP faces of every ground layer:
 //   (1) the base colour = the live mean (0.3 tile mean + 0.7 vertex colour), NO tile pixels at all (flat fill);
