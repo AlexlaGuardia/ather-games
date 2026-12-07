@@ -8,6 +8,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { HearthFrame, HearthLabel, H, hearthDisplay } from '../../ui/hearth'
 import { DESTINATIONS, landingZones, type DestId, type LandingZone } from './destination-map'
 import type { PlaceLike } from './pitstops'
+import { ShipMenu } from '../business/shop-panel'   // BETA M498: the ship's extended menu over the map
+import type { Ledger } from '../trade'
 
 /** the picture's tint per world: Hask is canon's "small, dry, grey rock" (§ 7⅞); the other two are plain blockout tints */
 const DISC: Record<DestId, { fill: string; rim: string; r: number }> = {
@@ -19,7 +21,9 @@ const DISC: Record<DestId, { fill: string; rim: string; r: number }> = {
 /** the label with its first letter shown upper-case (the text itself stays canon's, word for word) */
 const Label = ({ s }: { s: string }) => <><span style={{ textTransform: 'capitalize' }}>{s.slice(0, 1)}</span>{s.slice(1)}</>
 
-export function DestinationMapPanel({ places, onClose }: { places: readonly PlaceLike[]; onClose: () => void }) {
+/** BETA M498 (Alex 12-07): with the keeper's ledger it is the SHIP's panel: the extended menu (Expedition | Starforge | Season
+ *  Crucible) across the top, the destination map under it. Without one it is the map alone, as before. */
+export function DestinationMapPanel({ places, onClose, ledger, setLedger }: { places: readonly PlaceLike[]; onClose: () => void; ledger?: Ledger; setLedger?: (l: Ledger) => void }) {
   const [sel, setSel] = useState<DestId | null>(null)
   const [going, setGoing] = useState<string | null>(null)
   const zones = useMemo(() => (sel ? landingZones(sel, places, undefined, typeof window === 'undefined' ? '' : window.location.search) : []), [sel, places])
@@ -35,8 +39,9 @@ export function DestinationMapPanel({ places, onClose }: { places: readonly Plac
   }
   const d = sel ? DISC[sel] : null
   return (
-    <HearthFrame title="Franky" maxWidth={560} onClose={onClose} fixed dataPanel="destination-map" backdropClass="z-[120]">
+    <HearthFrame title="Franky" maxWidth={ledger && setLedger ? 1000 : 560} onClose={onClose} fixed dataPanel="destination-map" backdropClass="z-[120]">
       <div className="px-4 pt-7 pb-4" style={{ fontVariantNumeric: 'tabular-nums' }}>
+        {ledger && setLedger && <div className="mb-4"><ShipMenu ledger={ledger} setLedger={setLedger} /></div>}
         <HearthLabel>Destination map</HearthLabel>
         <div role="list" className="mt-2 flex flex-col gap-1.5">
           {DESTINATIONS.map(x => (

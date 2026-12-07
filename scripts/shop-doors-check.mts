@@ -62,7 +62,8 @@ ok(temple.line.includes(IDONY_HUSH) && temple.answers.includes(DOOR_ASK.inscribe
 await p.evaluate((l: string) => ([...document.querySelectorAll<HTMLElement>('[data-talk-option]')].find(e => (e.textContent ?? '').includes(l)))?.click(), DOOR_ASK.byeTemple); await wait(800)
 ok(!(await p.$('[data-talk-choices]')), 'goodbye ends the talk (the next door is reachable again)')
 await visit('rune-hold', 'station')
-ok((await p.$$('[data-soon]')).length === 2 && !!(await p.$('[data-hero="starforge"]')) && !!(await p.$('[data-card="season-crucible"]')) && !!(await p.$('[data-card="expedition"]')), 'the Station: Alex\'s ship menu, the Starforge + Season Crucible + Season Expedition over Expedition')
+// M498 (Alex 12-07): the Station is the Starforge ONLY now; Expedition + Season Crucible moved onto the player's ship (m498 check)
+ok(!!(await p.$('[data-hero="starforge"]')) && (await p.$$('[data-shop="station"] [data-card]')).length === 0, 'the Station: the Starforge only (M498)')
 const before = await p.evaluate(() => JSON.parse(localStorage.getItem('ather:trade:trial-ledger') ?? '{"marks":1500}').marks ?? 1500)
 // Nolmir is shelved (back-room): unsigned, the line must say so and take nothing; as the owner (OWNER=1 with a cookie) it boards
 const closed = await poll(async () => !!(await p.$('[data-starforge-closed]')), 10000)
