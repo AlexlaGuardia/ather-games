@@ -196,6 +196,7 @@ for (const [tag, owner, q] of [['non-owner ?crucible=1', false, '&crucible=1&pad
   await load(h, `&crucible=1&pad=0&hollowtest=${HT_N}`)
   await waitFor(hc, () => h.evaluate(() => !!(window as any).__crucible && (window as any).__ather.zone() === 'wilds' && !!(window as any).__ather.combat?.()), { gameS: 60, minRealS: 30, capRealS: 400 })
   await h.evaluate((x: number, z: number, yw: number, y: number) => (window as any).__ather.tp(x, z, yw, y), C.pads[0].x, C.pads[0].z, C.pads[0].yaw, C.y + 0.1)
+  await sleep(2500)   // the page clears any Hollow raised under the City before it went up once a second (page.tsx dropUnderCrucible)
   let samples = 0, maxIn = 0, maxAll = 0, champUnder = 0
   await waitFor(hc, async () => { const r = await hollowsIn(h, C.cx, C.cz, HALF); if (r) { samples++; maxIn = Math.max(maxIn, r.inside); maxAll = Math.max(maxAll, r.all); if (r.champ) champUnder++ } return false }, { gameS: HOLD, capRealS: HOLD * 12, pollMs: 2000 })
   const s = await state(h)

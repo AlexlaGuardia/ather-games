@@ -107,7 +107,7 @@ import { WildsScene } from './wilds-scene'
 import { buildTower, pickTowerSite, towerFromUrl, withTower, roofHole, towerSeedFromUrl, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower (s8: &tseed= another seed)
 import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M360 s2: its roof = its own Hollow zone
 import { TowerView } from './tower-view'
-import { buildCrucible, crucibleAllowed, crucibleGround, crucibleFightTerrain, crucibleFightNodes, crucibleLift, crucibleSpawnPad, withCrucible, CRUCIBLE_SEED, type Crucible } from './crucible-map'   // BETA M493 s2: ?crucible=1 (owner) the Crucible's City floor graybox
+import { buildCrucible, crucibleAllowed, crucibleGround, crucibleFightTerrain, crucibleFightNodes, dropUnderCrucible, crucibleLift, crucibleSpawnPad, withCrucible, CRUCIBLE_SEED, type Crucible } from './crucible-map'   // BETA M493 s2: ?crucible=1 (owner) the Crucible's City floor graybox
 import { CrucibleView } from './crucible-view'
 import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, type City } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
 import { CityView } from './city-view'
@@ -1396,6 +1396,7 @@ function AtherSliceGame() {
   const roofs = useMemo<RoofZone[]>(() => tower ? [roofOf(tower, roofHole(tower))] : [], [tower])
   const fightTerrain = useMemo(() => { const t = terrain && roofs.length ? roofTerrain(terrain, roofs) : terrain; const u = t && city ? cityTerrain(t, city) : t; return u && crucibleFightTerrain(u, crucible) }, [terrain, roofs, city, crucible])   // M360 s6: no Hollow in a building, a shot stops on its walls
   const fightNodesC = useMemo(() => crucibleFightNodes(fightNodes, crucible), [fightNodes, crucible])   // BETA M493 s2b: no champion / sump under the City (null City = fightNodes)
+  useEffect(() => { if (!crucible) return; const t = setInterval(() => { const C = liveSolids.combat; if (C) C.hollows = dropUnderCrucible(C.hollows, crucible) }, 1000); return () => clearInterval(t) }, [crucible])   // M493 s2b: and none left under it (raised before the City went up)
   const world = useMemo(() => zone.kind === 'plot' ? plotWorld : zone.kind === 'glade' ? gladeWorld : ww ? withSolidWalls(terrainWorld(withCrucible(withLostGrounds(withCity(withTower(withZoneParts(withPieces(ww.shape), [...zonePartBoxes(wildsParts), ...wildsSceneryBoxes]), tower), city), lostRuins), crucible))) : null, [zone, ww, plotWorld, gladeWorld, wildsParts, wildsSceneryBoxes, tower, city, lostRuins, crucible])   // ww.shape reads the live tiles
   // ground cover preview (ground-cover.tsx, ?cover=): nothing on a path, the gate's pad or at Greg's feet
   const [cover, setCover] = useState<'none' | 'tufts' | 'meadow' | 'lush'>(COVER_DEFAULT)   // M272 s1: none

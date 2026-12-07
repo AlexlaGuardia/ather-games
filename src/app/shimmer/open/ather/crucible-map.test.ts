@@ -1,5 +1,5 @@
 // BETA M493 s2: the Crucible's City floor (graybox), walked by numbers. Run: npx tsx src/app/shimmer/open/ather/crucible-map.test.ts
-import { buildCrucible, walkGrid, padRoute, crucibleLift, crucibleAllowed, crucibleSpawnPad, crucibleGround, crucibleFightTerrain, crucibleFightNodes, crucibleCovers, CRUCIBLE_FIGHT_MARGIN, withCrucible, rot, CRUCIBLE, CRUCIBLE_SEED, type Crucible, type CruciblePoint } from './crucible-map'
+import { buildCrucible, walkGrid, padRoute, crucibleLift, crucibleAllowed, crucibleSpawnPad, crucibleGround, crucibleFightTerrain, crucibleFightNodes, dropUnderCrucible, crucibleCovers, CRUCIBLE_FIGHT_MARGIN, withCrucible, rot, CRUCIBLE, CRUCIBLE_SEED, type Crucible, type CruciblePoint } from './crucible-map'
 import { terrainWorld, type Shape } from '../terrain-world'
 import { createLoco, tickLocomotion, type LocoState } from '../shared/locomotion'
 
@@ -143,6 +143,8 @@ ok(crucibleGround(null, () => 3)(0, 0) === 3, 'crucibleGround(null) = the base')
   ok(under === 0, `fight terrain: no spot round any pad both open and under the floor (${under})`)
   const ns = [{ x: c.cx, z: c.cz, id: 'a' }, { x: c.cx + c.half + M + 1, z: c.cz, id: 'b' }, { x: c.cx - c.half - M / 2, z: c.cz + 10, id: 'c' }]
   ok(crucibleFightNodes(ns, null) === ns, 'fight nodes: no City = the same array')
+  ok(dropUnderCrucible(ns, null) === ns && dropUnderCrucible([ns[1]], c).length === 1, 'drop under: no City / none under = kept')
+  ok(dropUnderCrucible(ns, c).map(n => n.id).join() === 'b', 'drop under: Hollows left under the City (and its rim) go')
   ok(crucibleFightNodes(ns, c).map(n => n.id).join() === 'b', 'fight nodes: those under the City dropped, outside kept')
 }
 

@@ -230,6 +230,12 @@ export function crucibleFightTerrain<T extends { walkable: (x: number, z: number
   if (!c) return T
   return { ...T, walkable: (x: number, z: number) => !crucibleCovers(c, x, z, CRUCIBLE_FIGHT_MARGIN) && T.walkable(x, z) }
 }
+/** the Hollows left standing under the City when it went up (raised round the keeper before the flag's site was set: the City floats
+ *  over Greg's waymark, where a keeper first lands): those inside the footprint (+ margin) go. null City / none inside = the same array */
+export function dropUnderCrucible<H extends { x: number; z: number }>(hollows: H[], c: Crucible | null): H[] {
+  if (!c || !hollows.some(h => crucibleCovers(c, h.x, h.z, CRUCIBLE_FIGHT_MARGIN))) return hollows
+  return hollows.filter(h => !crucibleCovers(c, h.x, h.z, CRUCIBLE_FIGHT_MARGIN))
+}
 /** the fight's nodes (champions, sumps) without those under the City (null City = the same array) */
 export const crucibleFightNodes = <N extends { x: number; z: number }>(nodes: N[], c: Crucible | null): N[] =>
   c ? nodes.filter(n => !crucibleCovers(c, n.x, n.z, CRUCIBLE_FIGHT_MARGIN)) : nodes
