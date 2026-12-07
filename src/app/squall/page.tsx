@@ -321,7 +321,7 @@ export default function SquallPage() {
                 ? <div className="gx-label text-[10px] font-mono tracking-wider" style={{ color: ACCENT }}>✦ new best</div>
                 : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/45 tracking-wider">best {best}</div>}
             <div className="gx-label text-[10px] font-mono text-[#9fd6e0]/55 tracking-wider mt-0.5">
-              survived <span style={{ color: ACCENT }} className="tabular-nums">{survived.toFixed(1)}s</span> · <span style={{ color: VOID }} className="tabular-nums">{graze}</span> grazes
+              survived <span style={{ color: ACCENT }} className="tabular-nums">{survived.toFixed(1)}s</span> · <span style={{ color: VOID }} className="tabular-nums">{graze}</span> {graze === 1 ? 'graze' : 'grazes'}
             </div>
             <p className="text-[10px] leading-relaxed text-[#9fd6e0]/70 max-w-[250px] italic mt-0.5">the void closes over the mote. read it sooner next time.</p>
             <button onClick={restart} className="gx-label text-[11px] text-[#05030d] hover:brightness-110 px-5 py-2 rounded-[2px] mt-1" style={{ background: ACCENT, boxShadow: `0 0 18px ${ACCENT}80` }}>weather it again →</button>

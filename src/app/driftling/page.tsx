@@ -335,7 +335,7 @@ export default function DriftlingPage() {
       </div>
 
       {/* tier · score · evolve progress */}
-      <div className="w-full mb-2 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
+      <div className="w-full mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
         <span className="gx-label text-[10px]" style={{ color: accent }}>{tierName}</span>
         {branch && <span className="gx-label text-[9px] text-[#7fd8e6]/45">{cap(branch)}{apex ? ` → ${apex}` : ''}</span>}
         <span className="ml-auto flex items-baseline gap-1.5"><span className="gx-label text-[9px] text-[#7fd8e6]/45">depth</span><span className="gx-label text-[10px] text-[#e8feff] tabular-nums ml-auto">{score}</span></span>
