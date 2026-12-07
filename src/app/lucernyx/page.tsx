@@ -158,6 +158,7 @@ export default function LucernyxPage() {
       if (mv) { startMove(b, mv); return }
     }
     const nextSel = b.cells[sq] === 'light' ? (from === sq ? null : sq) : null
+    if (nextSel !== null) { sfx.ensure(); sfx.play('select') } // M494 s2b: picking a lantern (no title menu here); silent until yay
     selRef.current = nextSel // sync so a fast select→move tap is reliable
     setSel(nextSel)
   }, [startMove])

@@ -4,7 +4,7 @@
 // throttling for free. Extracted from Nolmir's first SFX pass (2026-06-11).
 
 import { getSharedAudioContext, unlockAudio } from './audioContext'
-import { TAKES_URL, gameTakes, type ArcadeRow, type GameTakes } from './sfx-takes'
+import { TAKES_URL, gameTakes, lateTake, type ArcadeRow, type GameTakes } from './sfx-takes'
 
 export interface ToneOpts {
   type?: OscillatorType
@@ -116,11 +116,12 @@ export type Patch<Id extends string> = Record<Id, Cue>
 // rows themselves. A probe for checks: window.__arcadeSfx.
 let rowsP: Promise<ArcadeRow[]> | null = null
 const loadRows = () => (rowsP ??= fetch(TAKES_URL).then(r => (r.ok ? r.json() : [])).catch(() => []))
-type Probe = { takes: Record<string, Record<string, string[]>>; fetched: string[]; played: { game: string; id: string; url: string }[] }
+// s2b: `missed` = an event whose yayed take could not play (decode failed / too late), so it fell back to the synth or was dropped
+type Probe = { takes: Record<string, Record<string, string[]>>; fetched: string[]; played: { game: string; id: string; url: string }[]; missed: { game: string; id: string }[] }
 function probe(): Probe | null {
   if (typeof window === 'undefined') return null
   const w = window as unknown as { __arcadeSfx?: Probe }
-  return (w.__arcadeSfx ??= { takes: {}, fetched: [], played: [] })
+  return (w.__arcadeSfx ??= { takes: {}, fetched: [], played: [], missed: [] })
 }
 const TAKE_GAIN = 0.7   // a take into the same master as the synth cues (whose peaks sit ~0.1-0.2); x the row's vol
 
@@ -143,8 +144,9 @@ export class SfxManager<Id extends string> {
   private lastAt: Partial<Record<Id, number>> = {}
   private key: string
   private takeMap: GameTakes | null = null
-  private raw = new Map<string, Promise<ArrayBuffer | null>>()
-  private bufs = new Map<string, AudioBuffer | null>()
+  private dec = new Map<string, Promise<AudioBuffer | null>>() // url -> its decode (started at page load)
+  private bufs = new Map<string, AudioBuffer>() // url -> decoded, for a synchronous play
+  private waiting = new Set<Id>() // events whose take is still decoding: one deferred play each
   private loops: Partial<Record<Id, { src: AudioBufferSourceNode; g: GainNode; last: number; timer: number }>> = {}
 
   constructor(
@@ -178,35 +180,35 @@ export class SfxManager<Id extends string> {
     }
     // resume + iOS silent-blip unlock, inside this gesture (idempotent)
     unlockAudio()
-    for (const [url, p] of this.raw) this.decode(url, p)
   }
 
-  // rows + take bytes load on page load (only yay rows have any); decoding waits for the gesture's AudioContext (ensure)
+  // rows + take bytes load AND DECODE on page load (s2b), so the first event of a page (mostly `start`) is already the take. Only yay
+  // rows have any: with every row proposed the map is empty, nothing is fetched and no AudioContext is made here. decodeAudioData
+  // works on the shared context while it is still suspended (pre-gesture); ensure() resumes it.
   private async loadTakes(game: string) {
     const m = gameTakes(await loadRows(), game, window.location.search)
     this.takeMap = m
     const pr = probe()
     if (pr) pr.takes[game] = Object.fromEntries([...m].map(([k, v]) => [k, v.files]))
+    if (!m.size) return
+    const ac = getSharedAudioContext()
     for (const { files } of m.values()) for (const url of files) {
-      if (this.raw.has(url)) continue
+      if (this.dec.has(url)) continue
       pr?.fetched.push(url)
-      const p = fetch(url).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null)
-      this.raw.set(url, p)
-      if (this.ac) this.decode(url, p)
+      const d = fetch(url).then(r => (r.ok ? r.arrayBuffer() : null))
+        .then(a => (a && ac ? ac.decodeAudioData(a) : null)).catch(() => null)
+        .then(b => { if (b) this.bufs.set(url, b); return b })
+      this.dec.set(url, d)
     }
   }
-  private decode(url: string, p: Promise<ArrayBuffer | null>) {
-    if (this.bufs.has(url)) return
-    this.bufs.set(url, null)
-    const ac = this.ac!
-    void p.then(a => (a ? ac.decodeAudioData(a) : null)).then(b => { if (b) this.bufs.set(url, b) }).catch(() => {})
-  }
 
-  /** the event's yayed take, decoded; null = play the synth cue as before (no yay row, or its take still decoding) */
-  private takeFor(id: Id): { url: string; buf: AudioBuffer; vol: number } | null {
+  /** the event's yayed take: decoded (play now), still decoding (`wait`), or null = play the synth cue as before (no yay row) */
+  private takeFor(id: Id): { url: string; buf: AudioBuffer; vol: number } | { url: string; wait: Promise<AudioBuffer | null>; vol: number } | null {
     const t = this.takeMap?.get(id); if (!t) return null
     const url = t.files[Math.floor(Math.random() * t.files.length)], buf = this.bufs.get(url)
-    return buf ? { url, buf, vol: t.vol } : null
+    if (buf) return { url, buf, vol: t.vol }
+    const wait = this.dec.get(url)
+    return wait ? { url, wait, vol: t.vol } : null
   }
 
   private playTake(id: Id, take: { url: string; buf: AudioBuffer; vol: number }, t0: number) {
@@ -239,9 +241,27 @@ export class SfxManager<Id extends string> {
       this.lastAt[id] = now
     }
     const take = this.takeFor(id)
-    if (take) { this.playTake(id, take, now + 0.01); return }
+    if (take && 'buf' in take) { this.playTake(id, take, now + 0.01); return }
+    if (take) { this.deferTake(id, take); return }
+    this.synth(id)
+  }
+  private synth(id: Id) {
     const cue = this.patch[id]
-    if (cue) cue(this.eng, now + 0.01)
+    if (cue && this.eng && this.ac) cue(this.eng, this.ac.currentTime + 0.01)
+  }
+  // s2b: the take is still decoding (an event right after load): play IT when it lands, if that is soon (lateTake); a failed decode
+  // falls back to the synth. One deferred play per event; repeats while waiting are dropped (a held event's next pulse re-asks).
+  private deferTake(id: Id, take: { url: string; wait: Promise<AudioBuffer | null>; vol: number }) {
+    if (this.waiting.has(id)) return
+    this.waiting.add(id)
+    const t0 = performance.now()
+    void take.wait.then(buf => {
+      this.waiting.delete(id)
+      const what = lateTake(!!buf, performance.now() - t0)
+      if (what === 'take' && buf && this.ac && !this.muted) { this.playTake(id, { url: take.url, buf, vol: take.vol }, this.ac.currentTime + 0.01); return }
+      probe()?.missed.push({ game: this.cfg.takes!, id })
+      if (what === 'synth' && !this.muted) this.synth(id)
+    })
   }
 
   setMuted(m: boolean) {

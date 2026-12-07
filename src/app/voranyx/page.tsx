@@ -42,6 +42,7 @@ import {
   type Element,
 } from './lib/voranyx'
 import { sfx } from './lib/sfx'
+import { isNewBest, ringNear } from '@/lib/arcade/sfx-takes'
 import { ELEM_COLOR, BLANK, HOT, SKELETON, SKINS, DEFAULT_SKIN, elementColor, skinById, markingFor, type Marking, type Skin } from './lib/serpent'
 import { drawSerpent } from './lib/serpent-draw'
 import { SKIN_TIERS, loadTop, loadSkin, saveSkin, isUnlocked, recordPeak, loadStreak, recordRunDay } from './lib/progress'
@@ -80,6 +81,7 @@ export default function VoranyxPage() {
   const camRef = useRef({ x: 0, y: 0 })
   const syncT = useRef(0)
   const powT = useRef({ magnet: 0, stasis: 0 }) // M494 s2: a pickup = its timer jumping up
+  const ringRef = useRef(false) // M494 s2b: inside the void ring's edge band now
   const keysRef = useRef<Set<string>>(new Set()) // WASD / arrows held right now (desktop)
   const skinRef = useRef<Skin>(SKINS[DEFAULT_SKIN]) // your serpent's skin (data on the one skeleton)
   const probedRef = useRef(false) // a prod-check hook touched this run: it never saves a best
@@ -120,6 +122,7 @@ export default function VoranyxPage() {
     const w = makeWorld(seed)
     worldRef.current = w
     probedRef.current = false
+    ringRef.current = false
     afkRef.current = null
     setAfk(false)
     setPaused(false); pausedRef.current = false
@@ -135,6 +138,7 @@ export default function VoranyxPage() {
 
   const pickMode = (m: 'endless' | 'daily') => {
     if (m === modeRef.current) return
+    sfx.ensure(); sfx.play('select') // M494 s2b: silent until its row is yay
     modeRef.current = m
     setMode(m)
     boot()
@@ -159,6 +163,7 @@ export default function VoranyxPage() {
   const pickSkin = (id: string) => {
     if (!isUnlocked(id, top) || !saveSkin(localStorage, id as keyof typeof SKINS)) return
     skinRef.current = skinById(id); setSkinId(id); previewRef.current = false
+    sfx.ensure(); sfx.play('select') // M494 s2b
   }
 
   // ── render + sim loop ────────────────────────────────────────────────────────
@@ -191,9 +196,10 @@ export default function VoranyxPage() {
           sfx.play('death')
           overRef.current = true // the sim stops now; the overlay waits for the body to dissolve
           afkRef.current = null; setAfk(false)
+          let newBest = false // M494 s2b: the end card's `best` cue (silent until its row is yay); a probed run never saves, never bests
           if (probedRef.current) { /* a probed run never saves */ }
-          else if (modeRef.current === 'daily') setDailyBest(saveDailyBest('voranyx', score(w)))
-          else setBest(saveBest(score(w)))
+          else if (modeRef.current === 'daily') { newBest = isNewBest(score(w), loadDailyBest('voranyx')); setDailyBest(saveDailyBest('voranyx', score(w))) }
+          else { newBest = isNewBest(score(w), loadBest()); setBest(saveBest(score(w))) }
           // every finished run counts toward skins + the streak (cosmetic, this device only)
           try {
             const r = recordPeak(localStorage, score(w)); setTop(r.top); setOpened(r.opened)
@@ -201,10 +207,12 @@ export default function VoranyxPage() {
           } catch { /* storage unavailable */ }
           setLen(length(w)); setPeak(score(w))
           const dead = w
-          window.setTimeout(() => { if (worldRef.current === dead) { overAtRef.current = performance.now(); setOver(true) } }, OVER_DELAY_MS)
+          window.setTimeout(() => { if (worldRef.current === dead) { overAtRef.current = performance.now(); setOver(true); if (newBest) sfx.play('best') } }, OVER_DELAY_MS)
         }
         const p = player(w)
         if (p && p.surging) sfx.play('boost')
+        // M494 s2b: the void ring closing on you (entering the edge band; silent until its row is yay)
+        if (p && !overRef.current) { const [fire, near] = ringNear(Math.hypot(p.x, p.y), w.radius, ringRef.current); ringRef.current = near; if (fire) sfx.play('ring') }
         // M494 s2: magnet / stasis pickups have no synth (silent today); each plays its row's take once Alex votes it yay
         if (p) { if (p.magnetT > powT.current.magnet) sfx.play('magnet'); if (p.stasisT > powT.current.stasis) sfx.play('stasis'); powT.current = { magnet: p.magnetT, stasis: p.stasisT } }
         syncT.current += dt
@@ -255,6 +263,14 @@ export default function VoranyxPage() {
         if (!w || !p || modeRef.current === 'daily') return false
         probedRef.current = true
         p.mass = p.grown = mass; p.swallows = []
+        return true
+      }
+      // M494 s2b: your head just inside the void ring's edge band (the `ring` cue), alive
+      hook.__vxEdge = () => {
+        const w = worldRef.current, p = w && player(w)
+        if (!w || !p || modeRef.current === 'daily') return false
+        probedRef.current = true
+        p.x = (w.radius - 150) * Math.cos(p.angle); p.y = (w.radius - 150) * Math.sin(p.angle)
         return true
       }
       hook.__vxKill = () => {

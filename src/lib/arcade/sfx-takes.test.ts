@@ -1,7 +1,7 @@
 // M494 s2: arcade SFX takes through the yay/nay gate. Run: npx tsx src/lib/arcade/sfx-takes.test.ts
 import assert from 'node:assert/strict'
 import registry from '@/app/shimmer/open/shared/sounds.json'
-import { arcadeTake, gameTakes, slimRows, rowIdOf, type ArcadeRow } from './sfx-takes'
+import { arcadeTake, gameTakes, slimRows, rowIdOf, lateTake, isNewBest, ringNear, LATE_TAKE_MS, type ArcadeRow } from './sfx-takes'
 
 let n = 0
 const t = (name: string, f: () => void) => { f(); n++; console.log(`ok ${name}`) }
@@ -43,5 +43,27 @@ t('the committed registry: the 5 wired cabinets resolve to ZERO takes until Alex
     const yay = slim.filter(r => r.area === `arcade-${g}` && r.status === 'yay').length
     assert.equal(gameTakes(slim, g).size, yay, g)
   }
+})
+t('s2b lateTake: a take still decoding plays when it lands soon, drops when late, synth only when the decode failed', () => {
+  assert.equal(lateTake(true, 0), 'take')
+  assert.equal(lateTake(true, LATE_TAKE_MS), 'take')
+  assert.equal(lateTake(true, LATE_TAKE_MS + 1), 'drop')
+  assert.equal(lateTake(false, 5), 'synth')
+  assert.equal(lateTake(false, 5000), 'synth')
+})
+t('s2b isNewBest: beats the best held before the run, and a zero never counts', () => {
+  assert.equal(isNewBest(5, 0), true)
+  assert.equal(isNewBest(5, 5), false)
+  assert.equal(isNewBest(4, 5), false)
+  assert.equal(isNewBest(0, 0), false)
+})
+t('s2b ringNear: fires once entering the edge band, re-arms only well inside', () => {
+  const R = 1000
+  assert.deepEqual(ringNear(500, R, false), [false, false])
+  assert.deepEqual(ringNear(R - 200, R, false), [true, true])     // entered the band (warn 260)
+  assert.deepEqual(ringNear(R - 200, R, true), [false, true])     // still there: no chatter
+  assert.deepEqual(ringNear(R - 300, R, true), [false, true])     // just out of the band: not yet re-armed
+  assert.deepEqual(ringNear(R - 400, R, true), [false, false])    // well inside: re-armed
+  assert.deepEqual(ringNear(R - 200, R, false), [true, true])     // and fires again
 })
 console.log(`${n} passed`)

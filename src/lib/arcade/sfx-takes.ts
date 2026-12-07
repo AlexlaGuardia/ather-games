@@ -42,3 +42,21 @@ export function slimRows(rows: (ArcadeRow & Record<string, unknown>)[]): ArcadeR
     return o
   })
 }
+
+// ── s2b (pure, unit-tested) ─────────────────────────────────────────────────────────────────────────────────────────────────────
+/** a take still decoding when its event fired: how long it may land late and still play (a later take would read as lag) */
+export const LATE_TAKE_MS = 600
+/** decoded within the window -> 'take'; decoded too late -> 'drop' (the moment passed: neither sound); failed -> 'synth' */
+export function lateTake(decoded: boolean, waitedMs: number): 'take' | 'synth' | 'drop' {
+  if (!decoded) return 'synth'
+  return waitedMs <= LATE_TAKE_MS ? 'take' : 'drop'
+}
+/** the end screen's `best` cue: a real score that beats the best held before this run */
+export const isNewBest = (score: number, prevBest: number) => score > 0 && score > prevBest
+/** voranyx `ring`: the void ring is closing on you. Fires once on entering the band `warn` inside the ring; re-arms only after you
+ *  get `rearm` further in (no chatter while you skim the edge). Returns [fire, nowNear]. */
+export function ringNear(dist: number, radius: number, wasNear: boolean, warn = 260, rearm = 120): [boolean, boolean] {
+  if (wasNear) return [false, dist > radius - warn - rearm]
+  const near = dist > radius - warn
+  return [near, near]
+}

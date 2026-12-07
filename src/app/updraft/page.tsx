@@ -31,6 +31,7 @@ import {
   type Air,
 } from './lib/updraft'
 import { sfx } from './lib/sfx'
+import { isNewBest } from '@/lib/arcade/sfx-takes'
 import { music } from './music'
 import { vo } from './vo'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
@@ -111,6 +112,7 @@ export default function UpdraftPage() {
 
   const pickMode = (m: 'endless' | 'daily') => {
     if (m === modeRef.current) return
+    sfx.ensure(); sfx.play('select') // M494 s2b: silent until its row is yay
     modeRef.current = m
     setMode(m)
     boot()
@@ -161,9 +163,10 @@ export default function UpdraftPage() {
         if (ev.crash) {
           sfx.play('crash')
           window.setTimeout(() => sfx.play('over'), 180)
-          let isBest = false
-          if (modeRef.current === 'daily') setDailyBest(saveDailyBest('updraft', w.score))
-          else { const prev = loadHiScore(); isBest = w.score > 0 && w.score > prev; setBest(saveHiScore(w.score)) }
+          let isBest = false, sfxBest = false
+          if (modeRef.current === 'daily') { sfxBest = isNewBest(w.score, loadDailyBest('updraft')); setDailyBest(saveDailyBest('updraft', w.score)) }
+          else { const prev = loadHiScore(); isBest = w.score > 0 && w.score > prev; sfxBest = isBest; setBest(saveHiScore(w.score)) }
+          if (sfxBest) window.setTimeout(() => sfx.play('best'), 420) // M494 s2b: the end screen's new best (silent until yay)
           setPhase('over'); overAtRef.current = performance.now()
           vo.play(isBest ? 'best' : 'over')
         }

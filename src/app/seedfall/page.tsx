@@ -37,6 +37,7 @@ import {
   type Band,
 } from './lib/seedfall'
 import { sfx } from './lib/sfx'
+import { isNewBest } from '@/lib/arcade/sfx-takes'
 
 const BG = '#04040a'
 const ATHER = '#37e6ff'
@@ -123,6 +124,7 @@ export default function SeedfallPage() {
 
   const pickMode = (m: Mode) => {
     if (m === modeRef.current) return
+    sfx.ensure(); sfx.play('select') // M494 s2b: silent until its row is yay
     modeRef.current = m
     setMode(m)
     boot()
@@ -157,19 +159,19 @@ export default function SeedfallPage() {
           setGarden(loadGarden())
           setRating(ev.rating)
           setScore(w.score)
-          if (modeRef.current === 'daily') setDailyBest(saveDailyBest('seedfall', w.score))
+          if (modeRef.current === 'daily') setDailyBest(dailyEnd(w.score))
           setPhase('landed'); endAtRef.current = performance.now()
         }
         if (ev.caught) {
           sfx.play('caught')
           setScore(w.score)
-          if (modeRef.current === 'daily') setDailyBest(saveDailyBest('seedfall', w.score))
+          if (modeRef.current === 'daily') setDailyBest(dailyEnd(w.score))
           setPhase('caught'); endAtRef.current = performance.now()
         }
         if (ev.crashed) {
           sfx.play('crash')
           setScore(w.score)
-          if (modeRef.current === 'daily') setDailyBest(saveDailyBest('seedfall', w.score))
+          if (modeRef.current === 'daily') setDailyBest(dailyEnd(w.score))
           setPhase('crashed'); endAtRef.current = performance.now()
         }
         syncT.current += dt
@@ -388,6 +390,13 @@ export default function SeedfallPage() {
       `}</style>
     </ArcadeCabinet>
   )
+}
+
+// M494 s2b: save today's best; a run that beats it plays the end screen's `best` cue (silent until its row is yay)
+function dailyEnd(score: number): number {
+  const prev = loadDailyBest('seedfall'), b = saveDailyBest('seedfall', score)
+  if (isNewBest(score, prev)) window.setTimeout(() => sfx.play('best'), 420)
+  return b
 }
 
 // shared game-over footer (garden tally · best/share · play again · daily leaderboard)
