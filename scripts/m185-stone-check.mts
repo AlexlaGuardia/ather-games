@@ -136,7 +136,10 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
       const aimed = await goAim(S0, true)
       ok(aimed?.id === S0.id && aimed.kind === 'stone', `${vp} wilds: aimed at the chain's first stone (${JSON.stringify(aimed)})`)
       const prompt = await p.evaluate(() => document.body.innerText)
-      ok(/Stone \(4 mana\)/.test(prompt), `${vp} wilds: the prompt says "Stone (4 mana)" (${(prompt.match(/[^\n]*Stone[^\n]*/) ?? [''])[0].slice(0, 90)})`)
+      // M352 (Alex 12-01, 9a398ae6): the node prompt no longer says its cost. MOVED (M446 s6, as m185-gems/seeps): the prompt names the
+      // Stone and no cost; its 4 mana stays asserted on the spike panel ('Stone:4:ok', 1.)
+      const pl = (prompt.match(/[^\n]*prospect the Stone\b[^\n]*/) ?? [''])[0].slice(0, 90)
+      ok(pl !== '' && !/\(\d+ mana\)/.test(pl), `${vp} wilds: the prompt names the Stone and no cost (M352) (${pl})`)
       if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/m185s3-chain-${vp}.png` }).catch(() => {})
       const before = await blanks(p), t0 = Date.now()
       await p.evaluate(() => (window as any).__ather.mine())

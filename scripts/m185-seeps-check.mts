@@ -125,7 +125,10 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
       const aimed = await goAim(P, kind)
       ok(aimed?.id === P.id && aimed.kind === kind, `${vp} wilds: aimed at the ${name} (${JSON.stringify(aimed)})`)
       const prompt = await p.evaluate(() => document.body.innerText)
-      ok(new RegExp(`${name} \\(${mana} mana\\)`).test(prompt), `${vp} wilds: the prompt says "${name} (${mana} mana)" (${(prompt.match(/[^\n]*Mana Seep[^\n]*/) ?? [''])[0].slice(0, 90)})`)
+      // M352 (Alex 12-01, 9a398ae6): the node prompt no longer says its cost (m352-node-eff-check; m185-gems moved the same way). MOVED
+      // (M446 s6): the prompt names the seep and no cost; its Goldwood number (${mana}) stays asserted on the spike panel (1.)
+      const pl = (prompt.match(new RegExp(`[^\\n]*prospect the ${name}\\b[^\\n]*`)) ?? [''])[0].slice(0, 90)
+      ok(pl !== '' && !/\(\d+ mana\)/.test(pl), `${vp} wilds: the prompt names the ${name} and no cost (M352) (${pl}; Goldwood ${mana} mana on the panel)`)
       ok(!/mana (spring|well)/i.test(prompt), `${vp} wilds: no 'spring' / 'well' on screen at the ${name}`)
       if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/m185s2-${kind}-${vp}.png` }).catch(() => {})
       const before = await shards(p), t0 = Date.now()
@@ -147,7 +150,7 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
       await boot(); await p.waitForFunction(() => !!(window as any).__ather?.mine, { timeout: 120000 }); await unveil()
       const aimed = await goAim(S, 'seep_s', S.id)
       const prompt = await p.evaluate(() => document.body.innerText)
-      ok(aimed?.id === S.id && /Small Mana Seep \(5 mana\)/.test(prompt) && !/growing back/.test(prompt), `${vp} wilds: past its reset the Small Mana Seep is workable again (${(prompt.match(/[^\n]*Mana Seep[^\n]*/) ?? [''])[0].slice(0, 80)})`)
+      ok(aimed?.id === S.id && /prospect the Small Mana Seep\b/.test(prompt) && !/growing back/.test(prompt), `${vp} wilds: past its reset the Small Mana Seep is workable again (${(prompt.match(/[^\n]*Mana Seep[^\n]*/) ?? [''])[0].slice(0, 80)})`)
     }
   }
   ok(errs.length === 0, `${vp}: 0 page errors ${errs.slice(0, 2).join(' | ')}`)
