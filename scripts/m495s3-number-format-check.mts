@@ -68,7 +68,7 @@ async function formatLeg(id: string, key: string, hud: (s: { all: string; cab: s
     await p.screenshot({ path: `${out}/f-${id}-over.png` })
     if (!ended) res('n/r', `F-${id} the run did not end in 60 game s`)
     else {
-      res(/best\s+7,490/.test(s.cab) ? 'PASS' : 'FAIL', `F-${id} over card prints 'best 7,490' ("${(/best\s+[\d,]+/.exec(s.cab) ?? ['none'])[0]}")`)
+      res(/best\s+7,490/i.test(s.cab) ? 'PASS' : 'FAIL', `F-${id} over card prints 'best 7,490' ("${(/best\s+[\d,]+/i.exec(s.cab) ?? ['none'])[0]}")`)
       res(raw.test(s.all) ? 'FAIL' : 'PASS', `F-${id} no raw '7490' anywhere on the page (over)`)
       res(/\b7,490\b/.test(endlessRow(s.rows)) ? 'PASS' : 'FAIL', `F-${id} side panel still 7,490 at the over card ("${endlessRow(s.rows)}")`)
     }
@@ -77,9 +77,9 @@ async function formatLeg(id: string, key: string, hud: (s: { all: string; cab: s
 }
 
 // ── F legs ──
-await formatLeg('atherdash', 'atherdash_best', (s) => (/best\s+7,490/.test(s.cab) ? null : `ready reads "${(/best\s+[\d,]+/.exec(s.cab) ?? ['none'])[0]}"`), /cleared\s*·\s*best/i)
+await formatLeg('atherdash', 'atherdash_best', (s) => (/best\s+7,490/i.test(s.cab) ? null : `ready reads "${(/best\s+[\d,]+/i.exec(s.cab) ?? ['none'])[0]}"`), /cleared\s*·\s*best/i)
 await formatLeg('gravitar', 'gravitar.best', (s) => (/best\s+7,490/i.test(s.cab) ? null : `HUD reads "${(/best\s+[\d,]+/i.exec(s.cab) ?? ['none'])[0]}"`), /Dashed on the rocks/i)
-await formatLeg('squall', 'squall.best', (s) => (/best\s+7,490/.test(s.cab) ? null : `ready reads "${(/best\s+[\d,]+/.exec(s.cab) ?? ['none'])[0]}"`), /Unmade/)
+await formatLeg('squall', 'squall.best', (s) => (/best\s+7,490/i.test(s.cab) ? null : `ready reads "${(/best\s+[\d,]+/i.exec(s.cab) ?? ['none'])[0]}"`), /Unmade/i)
 await formatLeg('voranyx', 'voranyx.best', (s) => {
   const b = /best\s+7,490/i.test(s.cab), chip = /locked\s*·\s*1,000\b/i.test(s.cab), chipRaw = /locked\s*·\s*1000\b/i.test(s.cab)
   return b && (chip || !chipRaw) ? null : `best ok=${b}, skin chip 'locked · 1,000'=${chip}, raw chip=${chipRaw}`
@@ -96,24 +96,23 @@ await formatLeg('manana', 'manana.best', (s) => (/best\s+7,490/i.test(s.cab) ? n
       await p.reload({ waitUntil: 'networkidle2', timeout: 90000 }); await sleep(2500)
     }
     // in-page stopwatch: the first mutation that shows the over card, and the first one where the panel's endless value equals its score
-    await p.evaluate(() => {
-      const w = window as any; w.__m495p = { over: 0, panel: 0, score: '', panelVal: '' }
-      const tick = () => {
-        const st = w.__m495p; const now = performance.now()
-        const card = [...document.querySelectorAll('div')].find((d) => /^Unmade$/i.test((d.textContent || '').trim())) as HTMLElement | undefined
+    await p.evaluate(`(function () {
+      var w = window; w.__m495p = { over: 0, panel: 0, score: '', panelVal: '' }
+      function tick() {
+        var st = w.__m495p, now = performance.now()
+        var card = Array.prototype.find.call(document.querySelectorAll('div'), function (d) { return /^Unmade$/i.test((d.textContent || '').trim()) })
         if (!card) return
-        const scoreEl = card.nextElementSibling as HTMLElement | null
-        const score = (scoreEl?.textContent || '').trim()
-        if (!/new best/i.test(card.parentElement?.textContent || '')) return
+        var score = ((card.nextElementSibling && card.nextElementSibling.textContent) || '').trim()
+        if (!/new best/i.test((card.parentElement && card.parentElement.textContent) || '')) return
         if (!st.over) { st.over = now; st.score = score }
-        const best = document.querySelector('[data-ac-fill-best]')
-        const row = best ? [...best.children].find((r) => /^endless/i.test((r as HTMLElement).innerText.trim())) as HTMLElement | undefined : undefined
-        const val = (row?.innerText || '').replace(/^endless/i, '').trim()
+        var best = document.querySelector('[data-ac-fill-best]')
+        var row = best ? Array.prototype.find.call(best.children, function (r) { return /^endless/i.test(r.innerText.trim()) }) : null
+        var val = ((row && row.innerText) || '').replace(/^endless/i, '').trim()
         st.panelVal = val
         if (!st.panel && val && val === score) st.panel = now
       }
       new MutationObserver(tick).observe(document.body, { subtree: true, childList: true, characterData: true })
-    })
+    })()`)
     await startRun(p)
     const ended = await waitFor(clk, () => p.evaluate(() => (window as any).__m495p.over > 0), { gameS: 60, capRealS: 150 })
     await sleep(2600) // let a late (polled) panel land, so the reading says HOW late
