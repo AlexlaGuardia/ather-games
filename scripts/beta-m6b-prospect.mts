@@ -5,6 +5,8 @@
 // Records what a stranger SEES that points at prospecting (welcome card, journal, bag, the HUD prompt at a node).
 //   npx tsx scripts/beta-m6b-prospect.mts [--url https://ather.games] [--out /tmp/m6b]
 //   PASS = blankstone + raw_mana_shard in the bag, the node recorded mined, zero page errors.
+// M446 s14: a live tutorial newborn holds no tools until Otto lights the spike (M68 s3a), so the stranger is seeded at Otto's tour
+// stop and walks his REAL talk first (E, every 'And then?', the goodbye); PASS also needs prospecting = worn_spike from that talk.
 // M446 s12: M185 s2 (a2a2ef31) turned every raw node into a mana seep, and a seep is a pool: shards only, no blankstone (prospecting.ts
 // › minePlan); M185 s3 made the plain STONE the blankstone node. So the stranger now works TWO tier-1 nodes, a small seep (the old raw)
 // then a stone, and the PASS keeps both halves: raw_mana_shard AND blankstone in the bag, BOTH nodes recorded mined. Each is the one
@@ -22,6 +24,12 @@ import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the 
 import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2 / ather.nodes.v2.ather2)
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 import { installGameClock, waitFor } from './lib/game-time.mts'   // M446 s13: the channel is waited on in GAME time (M487)
+import { seedTutAt } from '../src/app/shimmer/open/ather/tutorial-script'   // M446 s14: the save at Otto's tour stop
+import { friendBye } from '../src/app/shimmer/open/ather/glade-friend-talk'
+import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
+import { gladeAtVeil, veilDown } from './lib/veil.mts'
+import { gateToWilds } from './lib/glade-gate.mts'
+import { completeWalk } from './lib/walk.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m6b')
 mkdirSync(out, { recursive: true })
@@ -57,6 +65,8 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 const ctx = await br.createBrowserContext()   // fresh profile
 const p = await ctx.newPage(); await p.setViewport({ width: 1000, height: 640 })
 const clk = await installGameClock(p)
+// M446 s14: armed by the check right before ONE reload, so the seed lands before the page reads the save (and only that once)
+await p.evaluateOnNewDocument((t: string) => { if (sessionStorage.getItem('m6b-seed')) { sessionStorage.removeItem('m6b-seed'); localStorage.setItem('open.tutorial.v1', t) } }, JSON.stringify(seedTutAt('tour-otto')))
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 const seen: Record<string, unknown> = {}, res: Record<string, unknown> = { url, node: { tile: P.tile, id: P.id } }
 const text = () => p.evaluate(() => (document.body?.innerText ?? '').replace(/\s*\n\s*/g, ' | ').slice(0, 1200)).catch(() => '?')
@@ -94,18 +104,54 @@ res.bagAtBirth = await readBag()
 // 2 · the bag + journal a stranger can open (I, J)
 await p.keyboard.press('KeyI'); await sleep(1500); seen.bagPanel = await text(); await shot('2-bag'); await p.keyboard.press('KeyI'); await sleep(600)
 await p.keyboard.press('KeyJ'); await sleep(1500); seen.journal = await text(); await shot('3-journal'); await p.keyboard.press('KeyJ'); await sleep(600)
-// 3 · to the Wilds the way the game says: the gate's fold map, Gregory's waymark. Re-send until the Wilds stream in.
-// ★ BETA M31 (11-19): a newborn opens their eyes at Moonwell Glade, already in the Wilds: give the arrival a minute, and take the
-// gate leg below only if the keeper is still on the plot (a returning keeper, or M31 broken: then the run says so)
-for (let i = 0; i < 60 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds'; i++) await sleep(1000)
-const bornInWilds = (await p.evaluate(() => (window as any).__ather.zone())) === 'wilds'; res.bornInWilds = bornInWilds
-if (!bornInWilds) { await p.evaluate((g: { x: number; z: number }) => (window as any).__ather.tp(g.x + 2, g.z - 2), GATE); await tick(4); await aimAt(p, GATE.x, GATE.z, 1.4) }
-for (let i = 0; i < 20 && (await A<string>('zone')) !== 'wilds'; i++) {
-  await p.keyboard.press('KeyE'); await sleep(1500)
-  if (i === 0) { seen.atGate = await text() }
-  res.travelTapped = (await tapText(/Gregory.s waymark/)) || res.travelTapped
+// 3 · M446 s14 (s13 proof, edesk 1207-153358: tools()=[] at the node, tutorial live, gifts=[]): M68 s3a keeps a live tutorial
+// keeper's spike socket EMPTY until Otto lights it (glade-tutorial.ts › socketLit). So the stranger gets the spike the game's own
+// way: the tutorial save as it stands when Otto's tour stop begins (tutorial-script.ts › seedTutAt('tour-otto'), the way
+// glade-friends / m351 seed Greg's send), then the REAL talk: set down in front of Otto in the Glade, the prompt, a real E, every
+// "And then?" clicked, his goodbye. PASS now also needs the Worn Spike lit by that talk.
+res.tutBorn = await p.evaluate(() => { try { const t = JSON.parse(localStorage.getItem('open.tutorial.v1') ?? 'null'); return t && { live: t.live, gifts: t.gifts, heard: t.heard } } catch { return 'unreadable' } })
+await p.evaluate(() => sessionStorage.setItem('m6b-seed', '1'))
+await p.reload({ waitUntil: 'load', timeout: 240000 })
+await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3000)
+const J = (k: string, ...a: unknown[]) => p.evaluate((k: string, a: unknown[]) => (window as any).__ather[k]?.(...a), k, a)
+const gw = (pred: () => Promise<boolean>, gameS: number) => waitFor(clk, async () => { await tick(1, 0); return pred() }, { gameS, minRealS: 5, capRealS: 300 })
+res.tutSeeded = await p.evaluate(() => JSON.parse(localStorage.getItem('open.tutorial.v1') ?? 'null')?.heard)
+if ((await J('zone')) !== 'glade') await J('travel', { kind: 'glade' })
+res.inGlade = (await gw(async () => (await J('zone')) === 'glade' && !!(await p.evaluate(() => (window as any).__glade?.keepers)), 30)).ok
+const otto = ((await p.evaluate(() => (window as any).__glade?.keepers ?? [])) as { id: string; x: number; z: number; yaw: number }[]).find(k => k.id === 'otto')
+res.ottoTalk = []
+if (otto) {
+  const ox = otto.x + Math.sin(otto.yaw) * 2, oz = otto.z + Math.cos(otto.yaw) * 2
+  for (let t = 0; t < 3; t++) {
+    await completeWalk(p)   // a walkthrough card swallows keys: finish it with its own key, never Esc (M351 s3)
+    await gladeAtVeil(p, J, ox, oz, Math.atan2(-(otto.x - ox), -(otto.z - oz)), 1500)
+    if ((await gw(async () => { const n = await J('near') as { kind?: string; f?: string } | null; return n?.kind === 'friend' && n.f === 'otto' }, 8)).ok) break
+  }
+  seen.ottoPrompt = (await text()).match(/E · Otto/)?.[0] ?? null
+  await veilDown(p); await p.keyboard.press('KeyE')
+  for (let i = 0; i < 24; i++) {
+    const opts = await gw(async () => (await p.$$('[data-talk-option]')).length > 0, 10)
+    if (!opts.ok) break
+    const labels = await p.$$eval('[data-talk-option]', es => es.map(e => (e.textContent ?? '').replace(/^\s*›\s*/, '').trim()))
+    const bye = labels.indexOf(friendBye('otto')), more = labels.indexOf(ANSWERS.more), k = bye >= 0 ? bye : more
+    if (k < 0) { (res.ottoTalk as string[]).push(`stuck on [${labels.join(' / ')}]`); break }
+    ;(res.ottoTalk as string[]).push(labels[k])
+    const els = await p.$$('[data-talk-option]'); await els[k].click(); await tick(2, 400)
+    if (bye >= 0) break
+  }
+}
+res.spike = (await J('tools') as Record<string, { toolId: string } | undefined>)?.prospecting?.toolId ?? null
+res.tutAfterOtto = await p.evaluate(() => { const t = JSON.parse(localStorage.getItem('open.tutorial.v1') ?? 'null'); return t && { heard: t.heard, gifts: t.gifts } })
+await shot('3b-after-otto')
+// to the Wilds the way the game says: the Glade's gate (straight out while First Steps runs, else its fold map: lib/glade-gate.mts)
+for (let i = 0; i < 3 && (await J('zone')) !== 'wilds'; i++) {
+  const g = { x: -212, z: 212 }, sx = g.x + 2.4, sz = g.z - 0.4   // the Glade gate, as m351 / m251-newborn-walk stand at it
+  await completeWalk(p); await gladeAtVeil(p, J, sx, sz, Math.atan2(-(g.x - sx), -(g.z - sz)), 1500)
+  await gw(async () => /E · the gate/.test(await text()), 8)
+  if (i === 0) seen.atGate = await text()
+  await p.keyboard.press('KeyE'); res.travelTapped = (await gateToWilds(p)) || res.travelTapped
   if (i === 0) { seen.foldMap = await text(); await shot('4-foldmap') }
-  for (let k = 0; k < 6; k++) await tick(2); await sleep(2500)
+  await gw(async () => (await J('zone')) === 'wilds', 20)
 }
 if ((await A<string>('zone')) !== 'wilds') { console.log(JSON.stringify({ res, seen, errs }, null, 1)); console.log('FAIL (never reached the Wilds)'); await br.close(); process.exit(1) }
 await sleep(4000); await clickCanvas(); await sleep(1500); await shot('4b-wilds-arrival')
@@ -157,5 +203,5 @@ res.stoneMined = S ? await minedId(S.id) : false
 res.attempts = attempts; res.bag = await readBag(); res.mined = await mined(); res.pageErrors = errs.slice(0, 3)
 console.log(JSON.stringify({ res, seen }, null, 1))
 const bag = res.bag as string[]
-const pass = res.born === true && bag.some(x => x.startsWith('blankstone')) && bag.some(x => x.startsWith('raw_mana_shard')) && res.mined === true && res.stoneMined === true && errs.length === 0
+const pass = res.born === true && res.spike === 'worn_spike' && bag.some(x => x.startsWith('blankstone')) && bag.some(x => x.startsWith('raw_mana_shard')) && res.mined === true && res.stoneMined === true && errs.length === 0
 console.log(pass ? 'PASS' : 'FAIL'); await br.close(); process.exit(pass ? 0 : 1)
