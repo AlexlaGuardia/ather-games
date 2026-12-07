@@ -14,6 +14,7 @@
 // the LADDER/APEX tables alone.
 
 import { mulberry32, type Rng } from '@/lib/arcade/rng'
+import { announceBest } from '@/lib/arcade/best-event'
 
 // ── the ocean (world coords; the renderer follows the player with a camera) ──────
 export const WORLD_H = 1800 // vertical swim band (surface → floor); the ocean is ENDLESS to the RIGHT
@@ -560,6 +561,7 @@ export function saveBest(score: number): number {
   const best = Math.max(loadBest(), Math.max(0, Math.floor(score)))
   try {
     localStorage.setItem(BEST_KEY, String(best))
+    announceBest('driftling')
   } catch {
     /* storage unavailable */
   }

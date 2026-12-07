@@ -30,6 +30,7 @@ import { LEVELS, levelAt, trackStep, goalProgress, goalLabel, levelCleared, star
 import { START_MOVES, MOVES_PER_MILESTONE, milestoneTarget, findMove, hintsOn, HINT_IDLE_MS, popupSize, LABELS, emptyRunStats, addMove, fromBest, keyAction, type RunStats,
   abbrev, meterPct, HEAT_MAX, HEAT_STEPS, HEAT_HOLD_MS, heatStep, decayHeat, heatGain } from './lib/feel'
 import { SpeakerIcon } from './icons'
+import { fmtScore } from '@/lib/arcade/format'
 
 // shared view-enter animation (home / roadmap / board all fade+rise in on switch)
 const VIEW_ANIM = '@keyframes manana-viewin{from{opacity:0;transform:translateY(10px) scale(.984)}to{opacity:1;transform:none}}'
@@ -562,7 +563,7 @@ export default function MananaPage() {
     if (!bp || !matched.length || gained <= 0) return
     let sx = 0, sy = 0
     for (const i of matched) { const p = xy(i); sx += cellCenter(p.x, bp); sy += cellCenter(p.y, bp) }
-    spawnFx([{ t: 'score', x: sx / matched.length, y: sy / matched.length, text: `+${gained.toLocaleString()}`, size: popupSize(gained, mult) }], 900)
+    spawnFx([{ t: 'score', x: sx / matched.length, y: sy / matched.length, text: `+${fmtScore(gained)}`, size: popupSize(gained, mult) }], 900)
   }
   // M430 fix: the combo bonus (a chain link past the first, a special set off or forged) gets its own number-only
   // "+N" just under the score popup, so a combo visibly pays. It is already inside gained.
@@ -571,7 +572,7 @@ export default function MananaPage() {
     if (!bp || !matched.length || bonus <= 0) return
     let sx = 0, sy = 0
     for (const i of matched) { const p = xy(i); sx += cellCenter(p.x, bp); sy += cellCenter(p.y, bp) }
-    spawnFx([{ t: 'score', x: sx / matched.length, y: sy / matched.length + bp / 14, text: `+${bonus.toLocaleString()}`, size: 16, bonus: true }], 1000)
+    spawnFx([{ t: 'score', x: sx / matched.length, y: sy / matched.length + bp / 14, text: `+${fmtScore(bonus)}`, size: 16, bonus: true }], 1000)
   }
   // a small board shake on a Star / Burst / Prism detonation
   const shakeBoard = () => {
@@ -866,7 +867,7 @@ export default function MananaPage() {
   const heatA = hs / HEAT_STEPS // 0..1
   const meterEl = (
     <div data-hud="SCORE" data-score-meter data-combo-bonus={bonusSum} data-heat-step={hs} data-heat={Math.round(surgeHeat)} data-heat-fading={heatFading ? '1' : '0'}
-      title={`${LABELS.meterName} ${score.toLocaleString()}`} aria-label={`${LABELS.meterName} ${score.toLocaleString()}`}
+      title={`${LABELS.meterName} ${fmtScore(score)}`} aria-label={`${LABELS.meterName} ${fmtScore(score)}`}
       className={`relative rounded-xl border ${desk ? 'px-3 py-2' : 'px-2 py-1.5'} transition-[box-shadow,border-color,background-color] duration-500`}
       style={{
         background: `rgba(${Math.round(255 - 120 * heatA)},${Math.round(255 - 170 * heatA)},255,${0.04 + 0.08 * heatA})`,
@@ -919,7 +920,7 @@ export default function MananaPage() {
           <div className="mb-3">
             <div className="flex justify-between items-baseline text-[10px] mb-1">
               <span className="text-amber-200 font-semibold tracking-wide">Lv {lvl.id} · {lvl.name}</span>
-              <span className="text-slate-300 tabular-nums">{questProg}/{lvl.goal.target}</span>
+              <span className="text-slate-300 tabular-nums">{fmtScore(questProg)}/{fmtScore(lvl.goal.target)}</span>
             </div>
             <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
               <div className="h-full rounded-full transition-all duration-300" style={{ width: `${questBarPct}%`, background: 'linear-gradient(90deg,#a4e7bb,#ffd884)' }} />
@@ -958,7 +959,7 @@ export default function MananaPage() {
         { k: 'puffs', l: LABELS.statPuffs, v: runStats.puffsCleared },
       ].map((st) => (
         <div key={st.k} data-stat={st.k} className="rounded-xl bg-white/[0.06] border border-white/[0.08] px-1 py-2">
-          <div className="text-xl font-bold tabular-nums text-white">{st.v.toLocaleString()}</div>
+          <div className="text-xl font-bold tabular-nums text-white">{fmtScore(st.v)}</div>
           <div className="text-[10px] leading-tight text-slate-400">{st.l}</div>
         </div>
       ))}
@@ -1105,8 +1106,8 @@ export default function MananaPage() {
               {mode === 'quests' ? (
                 <>
                   <div className="gx-label text-amber-200 text-sm mb-1">OUT OF MOVES</div>
-                  <div className="text-3xl font-bold text-white mb-1 tabular-nums">{score.toLocaleString()}</div>
-                  <div className="text-[11px] text-slate-400 mb-4">Lv {lvl.id} · {goalLabel(lvl.goal)} · {questProg}/{lvl.goal.target}</div>
+                  <div className="text-3xl font-bold text-white mb-1 tabular-nums">{fmtScore(score)}</div>
+                  <div className="text-[11px] text-slate-400 mb-4">Lv {lvl.id} · {goalLabel(lvl.goal)} · {fmtScore(questProg)}/{fmtScore(lvl.goal.target)}</div>
                   {statsEl}
                   <div className="flex items-center gap-2">
                     <button
@@ -1123,11 +1124,11 @@ export default function MananaPage() {
               ) : (
                 <>
                   <div className="gx-label text-amber-200 text-sm mb-1">OUT OF MOVES</div>
-                  <div className="text-3xl font-bold text-white mb-1 tabular-nums">{score.toLocaleString()}</div>
+                  <div className="text-3xl font-bold text-white mb-1 tabular-nums">{fmtScore(score)}</div>
                   <div className="text-[11px] text-slate-400 mb-4">
                     {mode === 'daily'
-                      ? `daily #${dailyNumber()} · ${score >= dailyBest ? 'today’s best!' : `best ${dailyBest.toLocaleString()}`}`
-                      : (score >= best ? 'a new best!' : `best ${best.toLocaleString()}`)}
+                      ? `daily #${dailyNumber()} · ${score >= dailyBest ? 'today’s best!' : `best ${fmtScore(dailyBest)}`}`
+                      : (score >= best ? 'a new best!' : `best ${fmtScore(best)}`)}
                   </div>
                   {(() => { const gap = fromBest(score, mode === 'daily' ? dailyBest : best); return gap !== null && (
                     <div data-from-best={gap} className="-mt-3 mb-3 text-[12px] font-semibold text-amber-200/90">{LABELS.fromBest(gap)}</div>) })()}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { hallPlay, hallSfx } from '@/lib/arcade/hall-sfx'
+import { fmtScore } from '@/lib/arcade/format'
 import { fetchDailyBoard, submitDailyScore, getPlayer, setPlayerName, type LbResult } from '@/lib/arcade/leaderboard'
 
 // Reusable Daily-leaderboard panel. Drop into a game's game-over screen:
@@ -86,7 +87,7 @@ export default function DailyLeaderboard({ gameId, accent, score, className = ''
               >
                 <span className="w-5 tabular-nums opacity-60 text-right">{i + 1}</span>
                 <span className="flex-1 truncate">{e.name}{mine ? ' (you)' : ''}</span>
-                <span className="tabular-nums" style={{ color: mine ? accent : '#e8feff' }}>{e.score}</span>
+                <span className="tabular-nums" style={{ color: mine ? accent : '#e8feff' }}>{fmtScore(e.score)}</span>
               </li>
             )
           })}

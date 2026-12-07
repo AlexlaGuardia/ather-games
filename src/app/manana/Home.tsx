@@ -7,6 +7,7 @@ import { LABELS } from './lib/feel'
 import { PIECES, orbBackground } from './pieces'
 import { RuneMark } from './runes'
 import { SpecialMark, SPECIAL_CSS, type SpecialIcon } from './specials'
+import { fmtScore } from '@/lib/arcade/format'
 
 // M416 s4 #9: an idle orb cluster above the title (the game's own orbs, two of them charged
 // specials), each bobbing on its own beat. CSS only; holds still under prefers-reduced-motion.
@@ -73,12 +74,12 @@ export default function Home({ best, dailyBest, onStory, onEndless, onDaily }: H
         </button>
         <button onClick={onEndless}
           className="rounded-2xl border border-white/12 bg-white/6 px-5 py-3.5 text-left font-bold active:scale-[0.98] transition-transform">
-          <div className="flex items-center justify-between text-base">Endless <span className="text-xs font-medium text-amber-200/70">best {best.toLocaleString()}</span></div>
+          <div className="flex items-center justify-between text-base">Endless <span className="text-xs font-medium text-amber-200/70">best {fmtScore(best)}</span></div>
           <div className="text-[11px] font-medium text-slate-400">{LABELS.homeEndless}</div>
         </button>
         <button onClick={onDaily}
           className="rounded-2xl border border-white/12 bg-white/6 px-5 py-3.5 text-left font-bold active:scale-[0.98] transition-transform">
-          <div className="flex items-center justify-between text-base">Daily <span className="text-xs font-medium text-amber-200/70">{dailyBest ? `best ${dailyBest.toLocaleString()}` : 'new'}</span></div>
+          <div className="flex items-center justify-between text-base">Daily <span className="text-xs font-medium text-amber-200/70">{dailyBest ? `best ${fmtScore(dailyBest)}` : 'new'}</span></div>
           <div className="text-[11px] font-medium text-slate-400">one board, everyone, today</div>
         </button>
       </div>

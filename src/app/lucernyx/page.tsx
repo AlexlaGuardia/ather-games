@@ -20,6 +20,7 @@ import {
   type Board, type Move, type Owner,
 } from './lib/lucernyx'
 import { sfx } from './lib/sfx'
+import { fmtScore } from '@/lib/arcade/format'
 
 const ATHER = '#37e6ff'
 const HOT = '#e8feff'
@@ -218,7 +219,7 @@ export default function LucernyxPage() {
             <div className="gx-title text-2xl tracking-[0.3em] uppercase" style={{ color: ATHER, textShadow: `0 0 18px ${ATHER}` }}>Lucernyx</div>
             <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 max-w-[260px]">rekindle the grey, don&apos;t slay it</p>
             <div className="mt-1"><StartButton accent={WARM} onStart={begin} /></div>
-            <div data-lx-best className="gx-label text-[10px] font-mono text-[#7fd8e6]/55 tracking-wider">best <span className="text-[#e8feff] tabular-nums">{wins}</span> {wins === 1 ? 'win' : 'wins'}</div>
+            <div data-lx-best className="gx-label text-[10px] font-mono text-[#7fd8e6]/55 tracking-wider">best <span className="text-[#e8feff] tabular-nums">{fmtScore(wins)}</span> {wins === 1 ? 'win' : 'wins'}</div>
           </div>
         )}
 

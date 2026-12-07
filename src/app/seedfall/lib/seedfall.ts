@@ -8,6 +8,7 @@
 // the events for sound + FX, and reads camera/world fields to render the scrolling descent.
 
 import { mulberry32, type Rng } from '@/lib/arcade/rng'
+import { announceBest } from '@/lib/arcade/best-event'
 
 // ── virtual field (portrait; renderer scales it) ────────────────────────────────
 export const VW = 400
@@ -410,6 +411,7 @@ export function plant(rating: Rating): Garden {
   if (rating === 'perfect') g.perfect++
   try {
     localStorage.setItem(GARDEN_KEY, JSON.stringify(g))
+    announceBest('seedfall')
   } catch {
     /* storage unavailable */
   }

@@ -4,6 +4,7 @@
 // the whole engine is testable without the DOM. UI lives in page.tsx.
 
 import type { ResolveStep } from './match3'
+import { fmtScore } from '@/lib/arcade/format'
 
 // colour id -> canon element name. MUST match the PIECES order in page.tsx
 // (0 Storm · 1 Water · 2 Mana · 3 Earth · 4 Love · 5 Ather).
@@ -140,7 +141,7 @@ const FEAT_LABEL: Record<Feat, string> = { surge: 'Set off the Ather Surge', pri
 export function starLabels(lv: Level): [string, string, string] {
   const b = lv.bonus
   const bonus = !b ? '' : b.kind === 'moves' ? `Finish with ${b.n} moves to spare` : b.kind === 'nocloud' ? 'Never let a cloud spread' : FEAT_LABEL[b.feat]
-  return [goalLabel(lv.goal), `Score ${(lv.score2 ?? 0).toLocaleString()}`, bonus]
+  return [goalLabel(lv.goal), `Score ${fmtScore(lv.score2 ?? 0)}`, bonus]
 }
 
 export const levelAt = (i: number): Level => LEVELS[Math.max(0, Math.min(LEVELS.length - 1, i))]
@@ -174,14 +175,14 @@ export const goalMet = (got: number, goal: Goal, score: number): boolean =>
 export function goalLabel(goal: Goal): string {
   switch (goal.kind) {
     case 'score':
-      return `Reach ${goal.target}`
+      return `Reach ${fmtScore(goal.target)}`
     case 'collect':
-      return `Clear ${goal.target} ${ELEMENT[goal.color ?? 5]}`
+      return `Clear ${fmtScore(goal.target)} ${ELEMENT[goal.color ?? 5]}`
     case 'puffs':
-      return `Scatter ${goal.target} clouds`
+      return `Scatter ${fmtScore(goal.target)} clouds`
     case 'bloom':
-      return `Bloom ${goal.target} specials`
+      return `Bloom ${fmtScore(goal.target)} specials`
     case 'free':
-      return `Free ${goal.target} collared orbs`
+      return `Free ${fmtScore(goal.target)} collared orbs`
   }
 }

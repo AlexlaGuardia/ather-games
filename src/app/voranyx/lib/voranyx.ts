@@ -8,6 +8,7 @@
 // drives it with steer()/setBoost()/tick() and renders from the returned state.
 
 import { mulberry32, randInt, type Rng } from '@/lib/arcade/rng'
+import { announceBest } from '@/lib/arcade/best-event'
 
 export type Element = 'mana' | 'storm' | 'earth' | 'water'
 export const ELEMENTS: Element[] = ['mana', 'storm', 'earth', 'water']
@@ -597,5 +598,6 @@ export function loadBest(): number {
 export function saveBest(s: number): number {
   const best = Math.max(s, loadBest())
   try { localStorage.setItem(HS_KEY, String(best)) } catch { /* unavailable */ }
+  announceBest('voranyx')
   return best
 }

@@ -49,6 +49,7 @@ import { SKIN_TIERS, loadTop, loadSkin, saveSkin, isUnlocked, recordPeak, loadSt
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import ArcadeControls from '../_components/ArcadeControls'
+import { fmtScore } from '@/lib/arcade/format'
 
 const ATHER = '#37e6ff'
 const VOID_WARN = 520 // world units from the void edge at which the cue starts
@@ -452,9 +453,9 @@ export default function VoranyxPage() {
 
       <div className="w-full mb-1 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(360, 480) }}>
         <span className="gx-label text-[9px] text-[#7fd8e6]/40">length</span>
-        <span className="gx-value text-[#e8feff] text-lg leading-none" style={{ textShadow: '0 0 8px #37e6ff70' }}>{len}</span>
-        <span className="gx-label text-[9px] text-[#7fd8e6]/40 ml-1">peak {peak}</span>
-        <span className="gx-label text-[9px] text-[#7fd8e6]/30 ml-1">best {best}</span>
+        <span className="gx-value text-[#e8feff] text-lg leading-none" style={{ textShadow: '0 0 8px #37e6ff70' }}>{fmtScore(len)}</span>
+        <span className="gx-label text-[9px] text-[#7fd8e6]/40 ml-1">peak {fmtScore(peak)}</span>
+        <span className="gx-label text-[9px] text-[#7fd8e6]/30 ml-1">best {fmtScore(best)}</span>
         <div className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden ml-auto max-w-[130px]">
           <div className="h-full rounded-full transition-all duration-100" style={{ width: `${boostPct}%`, background: lowBoost ? '#ff5d9e' : '#37e6ff', boxShadow: `0 0 10px ${lowBoost ? '#ff5d9e' : '#37e6ff'}` }} />
         </div>
@@ -503,14 +504,14 @@ export default function VoranyxPage() {
                 const open = top >= t.need, on = skinId === t.id
                 return (
                   <button key={t.id} data-skin={t.id} data-locked={open ? '0' : '1'} disabled={!open} onClick={() => pickSkin(t.id)}
-                    title={open ? t.id : `reach length ${t.need}`}
+                    title={open ? t.id : `reach length ${fmtScore(t.need)}`}
                     className={`px-2 py-1 rounded-sm border transition-colors ${on ? 'text-[#04040a] bg-[#37e6ff] border-[#37e6ff]' : open ? 'text-[#37e6ff]/70 border-[#37e6ff]/30 hover:text-[#37e6ff]' : 'text-[#7fd8e6]/30 border-[#7fd8e6]/15 cursor-not-allowed'}`}>
-                    {open ? SKINS[t.id].name : `locked · ${t.need}`}
+                    {open ? SKINS[t.id].name : `locked · ${fmtScore(t.need)}`}
                   </button>
                 )
               })}
             </div>
-            {streak > 0 && <div data-vx-streak className="text-[9px] font-mono text-[#7fd8e6]/55 tracking-wider -mt-1">streak {streak} {streak === 1 ? 'day' : 'days'}</div>}
+            {streak > 0 && <div data-vx-streak className="text-[9px] font-mono text-[#7fd8e6]/55 tracking-wider -mt-1">streak {fmtScore(streak)} {streak === 1 ? 'day' : 'days'}</div>}
             <div className="mt-1"><StartButton accent={ATHER} onStart={start} hint={<DeskPhone desk="or press Enter · then steer" phone="then steer to dive" />} /></div>
           </div>
         )}
@@ -530,16 +531,16 @@ export default function VoranyxPage() {
            <div className="min-h-full flex flex-col items-center justify-center gap-2.5 text-center px-6 py-4">
             <div className="gx-title text-[#c86bff] text-lg tracking-[0.3em] uppercase" style={{ textShadow: '0 0 14px #c86bff' }}>Scattered</div>
             <div className="gx-label text-[9px] text-[#7fd8e6]/45 -mb-1">peak length</div>
-            <div className="gx-value font-mono text-[#e8feff] text-3xl leading-none" style={{ textShadow: '0 0 12px #37e6ff80' }}>{peak}</div>
+            <div className="gx-value font-mono text-[#e8feff] text-3xl leading-none" style={{ textShadow: '0 0 12px #37e6ff80' }}>{fmtScore(peak)}</div>
             {len !== peak && <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider -mt-1">final {len}</div>}
             <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 italic max-w-[280px]">{taunt(peak)}</p>
             <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">
               {mode === 'daily'
-                ? <>daily #{dailyNumber()} · best {dailyBest}{peak >= dailyBest && peak > 0 ? ' ✦ today’s best' : ''}</>
-                : <>best {best}{peak >= best && peak > 0 ? ' ✦ new best' : ''}</>}
+                ? <>daily #{dailyNumber()} · best {fmtScore(dailyBest)}{peak >= dailyBest && peak > 0 ? ' ✦ today’s best' : ''}</>
+                : <>best {fmtScore(best)}{peak >= best && peak > 0 ? ' ✦ new best' : ''}</>}
             </div>
             {opened.length > 0 && <div data-vx-opened className="text-[10px] font-mono text-[#f0c860] tracking-wider">skin unlocked: {opened.map((id) => SKINS[id as keyof typeof SKINS].name).join(', ')}</div>}
-            {streak > 0 && <div data-vx-streak className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider -mt-1">streak {streak} {streak === 1 ? 'day' : 'days'}</div>}
+            {streak > 0 && <div data-vx-streak className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider -mt-1">streak {fmtScore(streak)} {streak === 1 ? 'day' : 'days'}</div>}
             <div className="flex items-center gap-2 mt-1">
               <button onClick={restart} className="gx-label text-[11px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-5 py-2 rounded-[2px]" style={{ boxShadow: '0 0 18px #37e6ff80' }}>dive again →</button>
               {mode === 'daily' && (

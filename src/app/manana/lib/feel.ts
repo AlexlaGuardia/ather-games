@@ -3,6 +3,7 @@
 // lark writes the final words, Magii #22627). Pure: no DOM, no React.
 
 import { W, H, idx, xy, isSpecial, isPuff, isCollared, swapMakesMatch, type Cell } from './match3'
+import { fmtScore } from '@/lib/arcade/format'
 
 // ── Endless run length ───────────────────────────────────────────────────────
 // Was 20 moves + targets 1200 / 3050 / 5600 (quadratic): a decent run ended at
@@ -117,7 +118,7 @@ export function keyAction(e: { code: string; key: string; repeat?: boolean; ctrl
 // ── labels: ONE place. lark batch 12-04c MAIN (UNSIGNED, CANON/game/shimmer-lines-batch-
 // 2026-12-04c.md Part A); Alex's sign-off (or an ALT) is a swap of these lines only.
 export const LABELS = {
-  bonusBar: (n: number, at: number) => `+${n} moves at ${at.toLocaleString()}`, // manana.endless.bar
+  bonusBar: (n: number, at: number) => `+${n} moves at ${fmtScore(at)}`, // manana.endless.bar
   bonusCallout: (n: number) => `+${n} MOVES`, // manana.endless.callout
   barName: 'Extra Moves', // manana.bar.name
   homeEndless: 'chase a high score, earn more moves as you climb', // manana.home.endless
@@ -150,7 +151,7 @@ export const LABELS = {
   statCascade: 'Biggest cascade', // manana.end.cascade (NEW)
   statSpecials: 'Specials forged', // manana.end.specials (NEW)
   statPuffs: 'Puffs cleared', // manana.end.puffs (NEW)
-  fromBest: (n: number) => `${n.toLocaleString()} from your best`, // manana.end.fromBest (NEW)
+  fromBest: (n: number) => `${fmtScore(n)} from your best`, // manana.end.fromBest (NEW)
   // M416 s8 score meter + stars: ALL NEW placeholders (@lark)
   meterName: 'Score', // manana.meter.name (NEW)
   meterNextMoves: (n: number) => `+${n} moves`, // manana.meter.endlessEnd (NEW): the Endless meter's end mark

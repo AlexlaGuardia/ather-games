@@ -42,6 +42,7 @@ import { sfx } from './lib/sfx'
 import { isNewBest } from '@/lib/arcade/sfx-takes'
 import { stepUp } from '@/lib/arcade/sfx-cues'
 import { music } from './music'
+import { fmtScore } from '@/lib/arcade/format'
 
 // virtual viewport (portrait, mobile-fit). The camera centres the player; the renderer scales.
 const VW = 420
@@ -354,7 +355,7 @@ export default function DriftlingPage() {
       <div className="w-full mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
         <span className="gx-label text-[10px]" style={{ color: accent }}>{tierName}</span>
         {branch && <span className="gx-label text-[9px] text-[#7fd8e6]/45">{cap(branch)}{apex ? ` → ${apex}` : ''}</span>}
-        <span className="ml-auto flex items-baseline gap-1.5"><span className="gx-label text-[9px] text-[#7fd8e6]/45">depth</span><span className="gx-label text-[10px] text-[#e8feff] tabular-nums ml-auto">{score}</span></span>
+        <span className="ml-auto flex items-baseline gap-1.5"><span className="gx-label text-[9px] text-[#7fd8e6]/45">depth</span><span className="gx-label text-[10px] text-[#e8feff] tabular-nums ml-auto">{fmtScore(score)}</span></span>
         <div className="h-2 rounded-full bg-white/[0.05] overflow-hidden max-w-[120px] flex-1 min-w-[60px]">
           <div className="h-full rounded-full transition-all duration-100" style={{ width: `${progress * 100}%`, background: accent, boxShadow: `0 0 10px ${accent}` }} />
         </div>
@@ -390,10 +391,10 @@ export default function DriftlingPage() {
             {mode === 'daily' && <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider -mt-1">the same ocean for everyone today</div>}
             <div className="mt-1"><StartButton accent={accent} onStart={start} hint={<DeskPhone desk="or press Enter · then swim" phone="then drag to swim" />} /></div>
             {mode === 'daily'
-              ? dailyBest > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">today&apos;s best <span className="text-[#e8feff] tabular-nums">{dailyBest}</span></div>
-              : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">best <span className="text-[#e8feff] tabular-nums">{best}</span></div>}
+              ? dailyBest > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">today&apos;s best <span className="text-[#e8feff] tabular-nums">{fmtScore(dailyBest)}</span></div>
+              : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">best <span className="text-[#e8feff] tabular-nums">{fmtScore(best)}</span></div>}
             {mode === 'daily' && leader && (
-              <div data-leader className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">daily board · #{leader.number} · 1. <span style={{ color: accent }}>{leader.top.name}</span> <span className="text-[#e8feff] tabular-nums">{leader.top.score}</span></div>
+              <div data-leader className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">daily board · #{leader.number} · 1. <span style={{ color: accent }}>{leader.top.name}</span> <span className="text-[#e8feff] tabular-nums">{fmtScore(leader.top.score)}</span></div>
             )}
           </div>
         )}
@@ -412,15 +413,15 @@ export default function DriftlingPage() {
           <div className="absolute inset-0 overflow-y-auto bg-[#03060f]/75 rounded-md">
            <div className="min-h-full flex flex-col items-center justify-center gap-2 text-center px-6 py-4">
             <div className="gx-title text-lg tracking-[0.3em] uppercase" style={{ color: endReason === 'time' ? accent : '#ff5d6c', textShadow: `0 0 14px ${endReason === 'time' ? accent : '#ff5d6c'}` }}>{endReason === 'time' ? 'The Deep Holds' : 'Swallowed'}</div>
-            <div className="gx-value font-mono text-[#e8feff] text-3xl leading-none tabular-nums" style={{ textShadow: `0 0 12px ${accent}80` }}>{score}</div>
+            <div className="gx-value font-mono text-[#e8feff] text-3xl leading-none tabular-nums" style={{ textShadow: `0 0 12px ${accent}80` }}>{fmtScore(score)}</div>
             {mode === 'daily'
-              ? <div className="gx-label text-[10px] font-mono tracking-wider" style={{ color: accent }}>daily #{dailyNumber()} · today&apos;s best {dailyBest}{score >= dailyBest && score > 0 ? ' ✦' : ''}</div>
+              ? <div className="gx-label text-[10px] font-mono tracking-wider" style={{ color: accent }}>daily #{dailyNumber()} · today&apos;s best {fmtScore(dailyBest)}{score >= dailyBest && score > 0 ? ' ✦' : ''}</div>
               : newBest
                 ? <div className="gx-label text-[10px] font-mono tracking-wider" style={{ color: accent }}>✦ new best</div>
-                : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/45 tracking-wider">best {best}</div>}
+                : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/45 tracking-wider">best {fmtScore(best)}</div>}
             {/* run summary — how far you climbed, written as the run's little story */}
             <div className="gx-label text-[10px] font-mono text-[#9fd6e0]/55 tracking-wider mt-0.5">
-              became <span style={{ color: accent }}>{tierName}</span> · ate <span className="text-[#e8feff] tabular-nums">{eaten}</span>{branch ? <> · <span style={{ color: accent }}>{cap(branch)}</span>-line</> : ''}
+              became <span style={{ color: accent }}>{tierName}</span> · ate <span className="text-[#e8feff] tabular-nums">{fmtScore(eaten)}</span>{branch ? <> · <span style={{ color: accent }}>{cap(branch)}</span>-line</> : ''}
             </div>
             <p className="text-[10px] leading-relaxed text-[#9fd6e0]/70 max-w-[250px] italic mt-0.5">
               {endReason === 'time'

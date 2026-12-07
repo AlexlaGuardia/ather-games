@@ -38,6 +38,7 @@ import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyS
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import DeskPhone from '../_components/DeskPhone'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
+import { fmtScore } from '@/lib/arcade/format'
 
 const BG = '#04040a'
 const ATHER = '#37e6ff'
@@ -293,7 +294,7 @@ export default function UpdraftPage() {
         {/* live score, big and centered like a real flappy */}
         {phase === 'playing' && (
           <div className="pointer-events-none absolute top-6 inset-x-0 text-center gx-value font-mono text-[#e8feff] text-4xl" style={{ textShadow: '0 0 14px #37e6ff90' }}>
-            {score}
+            {fmtScore(score)}
           </div>
         )}
 
@@ -332,11 +333,11 @@ export default function UpdraftPage() {
           <div className="absolute inset-0 overflow-y-auto bg-[#04040a]/75 rounded-md">
            <div className="min-h-full flex flex-col items-center justify-center gap-2.5 text-center px-6 py-4">
             <div className="gx-title text-[#ff5d9e] text-lg tracking-[0.3em] uppercase" style={{ textShadow: '0 0 14px #ff5d9e' }}>Down he goes</div>
-            <div className="gx-value font-mono text-[#e8feff] text-4xl leading-none" style={{ textShadow: '0 0 12px #37e6ff80' }}>{score}</div>
+            <div className="gx-value font-mono text-[#e8feff] text-4xl leading-none" style={{ textShadow: '0 0 12px #37e6ff80' }}>{fmtScore(score)}</div>
             <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">
               {mode === 'daily'
-                ? <>daily #{dailyNumber()} · best {dailyBest}{score >= dailyBest && score > 0 ? ' ✦ today’s best' : ''}</>
-                : <>best {best}{score >= best && score > 0 ? ' ✦ new best' : ''}</>}
+                ? <>daily #{dailyNumber()} · best {fmtScore(dailyBest)}{score >= dailyBest && score > 0 ? ' ✦ today’s best' : ''}</>
+                : <>best {fmtScore(best)}{score >= best && score > 0 ? ' ✦ new best' : ''}</>}
             </div>
             <div className="flex items-center gap-2 mt-1">
               <button onClick={restart} className="gx-label text-[11px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-5 py-2 rounded-[2px]" style={{ boxShadow: '0 0 18px #37e6ff80' }}>

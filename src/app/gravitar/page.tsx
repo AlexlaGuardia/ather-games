@@ -22,6 +22,7 @@ import {
 import { sfx } from './lib/sfx'
 import { isNewBest } from '@/lib/arcade/sfx-takes'
 import { fellTo } from '@/lib/arcade/sfx-cues'
+import { fmtScore } from '@/lib/arcade/format'
 
 const LOW_FUEL = 22 // the fuel bar turns pink here; M494 s3 fuel-low cue fires on crossing it
 
@@ -254,8 +255,8 @@ export default function GravitarPage() {
 
       <div className="w-full mb-1.5 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
         <span className="text-[9px] tracking-[0.2em] uppercase text-[#7fd8e6]/40">cores</span>
-        <span className="text-[#e8feff] text-lg tabular-nums leading-none" style={{ textShadow: '0 0 8px #37e6ff70' }}>{score}</span>
-        <span className="text-[9px] tracking-[0.2em] uppercase text-[#7fd8e6]/30 ml-1">best {best}</span>
+        <span className="text-[#e8feff] text-lg tabular-nums leading-none" style={{ textShadow: '0 0 8px #37e6ff70' }}>{fmtScore(score)}</span>
+        <span className="text-[9px] tracking-[0.2em] uppercase text-[#7fd8e6]/30 ml-1">best {fmtScore(best)}</span>
         <span data-gv-shield={shield ? '1' : '0'} className="text-[9px] tracking-[0.2em] uppercase ml-1" style={{ color: shield ? ATHER : '#7fd8e6', opacity: shield ? 0.85 : 0.35, textShadow: shield ? '0 0 6px #37e6ff' : 'none' }}>
           {shield ? '◆ shield' : `◇ ${recharge}`}
         </span>
@@ -291,9 +292,9 @@ export default function GravitarPage() {
               ))}
             </div>
             {mode === 'daily' && <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider -mt-1">the same wells for everyone today</div>}
-            {mode === 'daily' && dailyBest > 0 && <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">today&apos;s best <span className="text-[#e8feff] tabular-nums">{dailyBest}</span></div>}
+            {mode === 'daily' && dailyBest > 0 && <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">today&apos;s best <span className="text-[#e8feff] tabular-nums">{fmtScore(dailyBest)}</span></div>}
             {mode === 'daily' && leader && (
-              <div data-leader className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">daily board · #{leader.number} · 1. <span style={{ color: ATHER }}>{leader.top.name}</span> <span className="text-[#e8feff] tabular-nums">{leader.top.score}</span></div>
+              <div data-leader className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">daily board · #{leader.number} · 1. <span style={{ color: ATHER }}>{leader.top.name}</span> <span className="text-[#e8feff] tabular-nums">{fmtScore(leader.top.score)}</span></div>
             )}
             <button type="button" data-gv-fly className="font-mono text-[12px] tracking-[0.25em] uppercase text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-6 py-2.5 rounded-sm mt-1" style={{ boxShadow: '0 0 18px #37e6ff80' }}>thrust to fly</button>
             <div className="font-mono text-[9px] text-[#7fd8e6]/45 tracking-[0.18em] uppercase">hold to burn · Esc pause · T path</div>
@@ -314,10 +315,10 @@ export default function GravitarPage() {
           <div data-gv-over className="absolute inset-0 overflow-y-auto bg-[#04040a]/78 rounded-md">
            <div className="min-h-full flex flex-col items-center justify-center gap-2.5 text-center px-6 py-4">
             <div className="font-mono text-[#c86bff] text-lg tracking-[0.3em] uppercase" style={{ textShadow: '0 0 14px #c86bff' }}>Dashed on the rocks</div>
-            <div className="font-mono text-[#e8feff] text-3xl tabular-nums leading-none" style={{ textShadow: '0 0 12px #37e6ff80' }}>{score}</div>
+            <div className="font-mono text-[#e8feff] text-3xl tabular-nums leading-none" style={{ textShadow: '0 0 12px #37e6ff80' }}>{fmtScore(score)}</div>
             {mode === 'daily'
-              ? <div className="text-[10px] font-mono tracking-wider" style={{ color: ATHER }}>daily #{dailyNumber()} · today&apos;s best {dailyBest}{score >= dailyBest && score > 0 ? ' ✦' : ''}</div>
-              : <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">best {best}{score >= best && score > 0 ? ' ✦ new best' : ''}</div>}
+              ? <div className="text-[10px] font-mono tracking-wider" style={{ color: ATHER }}>daily #{dailyNumber()} · today&apos;s best {fmtScore(dailyBest)}{score >= dailyBest && score > 0 ? ' ✦' : ''}</div>
+              : <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">best {fmtScore(best)}{score >= best && score > 0 ? ' ✦ new best' : ''}</div>}
             <button onClick={restart} className="font-mono text-[11px] tracking-[0.25em] uppercase text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-6 py-2 rounded-sm mt-1" style={{ boxShadow: '0 0 18px #37e6ff80' }}>fly again →</button>
             {mode === 'daily' && (
               <button onClick={doShare} className="font-mono text-[10px] tracking-wider px-4 py-1.5 rounded-sm border transition-colors" style={{ color: ATHER, borderColor: `${ATHER}55` }}>

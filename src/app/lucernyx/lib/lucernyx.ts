@@ -23,6 +23,7 @@
 // draw-rate check.
 
 import { mulberry32, type Rng } from '@/lib/arcade/rng'
+import { announceBest } from '@/lib/arcade/best-event'
 
 export type Owner = 'light' | 'grey'
 export const COLS = 8 // board width
@@ -244,6 +245,6 @@ export function loadWins(s: Store | null = store()): number {
 /** Count one finished board: a light win adds one, anything else leaves the tally. Returns the tally. */
 export function recordResult(winner: Owner | null, s: Store | null = store()): number {
   const n = loadWins(s) + (winner === 'light' ? 1 : 0)
-  if (winner === 'light') { try { s?.setItem(WINS_KEY, String(n)) } catch { /* ignore */ } }
+  if (winner === 'light') { try { s?.setItem(WINS_KEY, String(n)) } catch { /* ignore */ } announceBest('lucernyx') }
   return n
 }

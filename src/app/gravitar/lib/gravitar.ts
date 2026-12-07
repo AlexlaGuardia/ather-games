@@ -6,6 +6,7 @@
 // the real engine. Pure sim — deterministic from a seed. The page drives it with tick(input).
 
 import { mulberry32, type Rng } from '@/lib/arcade/rng'
+import { announceBest } from '@/lib/arcade/best-event'
 
 // ── tuning ──────────────────────────────────────────────────────────────────────
 export const G = 1700 // gravitational constant (felt strength of the wells)
@@ -344,4 +345,5 @@ export function loadBest(): number {
 }
 export function saveBest(best: number) {
   try { localStorage.setItem(HS_KEY, String(best)) } catch { /* unavailable */ }
+  announceBest('gravitar')
 }

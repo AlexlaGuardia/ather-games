@@ -59,7 +59,7 @@ chk('isLastLevel', isLastLevel(LEVELS.length - 1) && !isLastLevel(0))
   const goal: Goal = { kind: 'score', target: 3500 }
   chk('score not met below', !goalMet(0, goal, 3000))
   chk('score met at/above', goalMet(0, goal, 3600))
-  chk('score label', goalLabel(goal) === 'Reach 3500')
+  chk('score label', goalLabel(goal) === 'Reach 3,500')
 }
 
 chk('collect label reads element', goalLabel({ kind: 'collect', target: 22, color: 1 }) === 'Clear 22 Water')

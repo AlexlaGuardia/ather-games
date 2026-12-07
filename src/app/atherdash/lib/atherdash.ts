@@ -14,6 +14,7 @@
 // and uses the exported projection so render and sim agree. Deterministic (mulberry32).
 
 import { mulberry32, type Rng } from '@/lib/arcade/rng'
+import { announceBest } from '@/lib/arcade/best-event'
 
 // ── virtual field (portrait; the renderer scales it) ────────────────────────────
 export const VW = 400
@@ -344,6 +345,7 @@ export function saveHiScore(score: number): number {
   try {
     const best = Math.max(score, loadHiScore())
     localStorage.setItem(HS_KEY, String(best))
+    announceBest('atherdash')
     return best
   } catch {
     return score

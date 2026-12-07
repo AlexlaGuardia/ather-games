@@ -3,6 +3,9 @@
 // from dailySeed(), track its best with load/saveDailyBest(), and offer dailyShare().
 // (Rekindle had its own date-seed first; this is the shared, reusable version.)
 
+import { fmtScore } from './format'
+import { announceBest } from './best-event'
+
 const EPOCH = Date.UTC(2026, 0, 1) // "Daily #1" = 2026-01-01 (UTC)
 
 // "YYYY-MM-DD" for the current UTC day — the storage + display key.
@@ -36,6 +39,7 @@ export function saveDailyBest(gameId: string, score: number, key: string = daily
   try {
     const best = Math.max(score, loadDailyBest(gameId, key))
     localStorage.setItem(storeKey(gameId, key), String(best))
+    announceBest(gameId)
     return best
   } catch {
     return score
@@ -44,7 +48,7 @@ export function saveDailyBest(gameId: string, score: number, key: string = daily
 
 // a Wordle-flavoured share line — no link spam, just the brag + the domain.
 export function dailyShare(gameName: string, score: number, d: Date = new Date()): string {
-  return `${gameName} · Daily #${dailyNumber(d)}\nscore ${score}\nather.games`
+  return `${gameName} · Daily #${dailyNumber(d)}\nscore ${fmtScore(score)}\nather.games`
 }
 
 // copy to clipboard; returns whether it landed (caller can fall back to "copied?" UI).

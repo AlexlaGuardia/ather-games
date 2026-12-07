@@ -8,6 +8,7 @@
 // and reads the events for sound + FX. Deterministic from a seed (mulberry32).
 
 import { mulberry32, type Rng } from '@/lib/arcade/rng'
+import { announceBest } from '@/lib/arcade/best-event'
 
 // ── virtual field (portrait; the renderer scales it) ────────────────────────────
 export const VW = 400
@@ -196,6 +197,7 @@ export function saveHiScore(score: number): number {
   const best = Math.max(score, loadHiScore())
   try {
     localStorage.setItem(HS_KEY, String(best))
+    announceBest('updraft')
   } catch {
     /* storage unavailable */
   }

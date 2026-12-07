@@ -32,6 +32,7 @@ import { music } from './music'
 import { vo } from './vo'
 import ArcadeControls from '../_components/ArcadeControls'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
+import { fmtScore } from '@/lib/arcade/format'
 
 const BG_TOP = '#05030d'
 const BG_BOT = '#0a0716'
@@ -277,8 +278,8 @@ export default function SquallPage() {
       {/* score + graze */}
       <div className="w-full mb-2 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
         <span className="gx-label text-[10px]" style={{ color: ACCENT }}>score</span>
-        <span className="gx-label text-[10px] text-[#e8feff] tabular-nums">{score}</span>
-        <span className="gx-label text-[9px] tracking-wider ml-auto" style={{ color: VOID }}>graze <span className="text-[#e8feff] tabular-nums">{graze}</span></span>
+        <span className="gx-label text-[10px] text-[#e8feff] tabular-nums">{fmtScore(score)}</span>
+        <span className="gx-label text-[9px] tracking-wider ml-auto" style={{ color: VOID }}>graze <span className="text-[#e8feff] tabular-nums">{fmtScore(graze)}</span></span>
       </div>
 
       <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(VW, VH), aspectRatio: `${VW} / ${VH}`, ['--gx-accent' as string]: ACCENT } as React.CSSProperties}
@@ -308,8 +309,8 @@ export default function SquallPage() {
             {mode === 'daily' && <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider -mt-1">the same storm for everyone today</div>}
             <StartButton accent={ACCENT} onStart={start} hint="or press Enter · then steer" />
             {mode === 'daily'
-              ? dailyBest > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">today&apos;s best <span className="text-[#e8feff] tabular-nums">{dailyBest}</span></div>
-              : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">best <span className="text-[#e8feff] tabular-nums">{best}</span></div>}
+              ? dailyBest > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">today&apos;s best <span className="text-[#e8feff] tabular-nums">{fmtScore(dailyBest)}</span></div>
+              : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider mt-1">best <span className="text-[#e8feff] tabular-nums">{fmtScore(best)}</span></div>}
           </div>
         )}
 
@@ -327,14 +328,14 @@ export default function SquallPage() {
           <div className="absolute inset-0 overflow-y-auto bg-[#05030d]/75 rounded-md">
            <div className="min-h-full flex flex-col items-center justify-center gap-2 text-center px-6 py-4">
             <div className="gx-title text-[#c86bff] text-lg tracking-[0.3em] uppercase" style={{ textShadow: '0 0 14px #c86bff' }}>Unmade</div>
-            <div className="gx-value font-mono text-[#e8feff] text-3xl leading-none tabular-nums" style={{ textShadow: `0 0 12px ${ACCENT}80` }}>{score}</div>
+            <div className="gx-value font-mono text-[#e8feff] text-3xl leading-none tabular-nums" style={{ textShadow: `0 0 12px ${ACCENT}80` }}>{fmtScore(score)}</div>
             {mode === 'daily'
-              ? <div className="gx-label text-[10px] font-mono tracking-wider" style={{ color: ACCENT }}>daily #{dailyNumber()} · today&apos;s best {dailyBest}{score >= dailyBest && score > 0 ? ' ✦' : ''}</div>
+              ? <div className="gx-label text-[10px] font-mono tracking-wider" style={{ color: ACCENT }}>daily #{dailyNumber()} · today&apos;s best {fmtScore(dailyBest)}{score >= dailyBest && score > 0 ? ' ✦' : ''}</div>
               : newBest
                 ? <div className="gx-label text-[10px] font-mono tracking-wider" style={{ color: ACCENT }}>✦ new best</div>
-                : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/45 tracking-wider">best {best}</div>}
+                : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/45 tracking-wider">best {fmtScore(best)}</div>}
             <div className="gx-label text-[10px] font-mono text-[#9fd6e0]/55 tracking-wider mt-0.5">
-              survived <span style={{ color: ACCENT }} className="tabular-nums">{survived.toFixed(1)}s</span> · <span style={{ color: VOID }} className="tabular-nums">{graze}</span> {graze === 1 ? 'graze' : 'grazes'}
+              survived <span style={{ color: ACCENT }} className="tabular-nums">{survived.toFixed(1)}s</span> · <span style={{ color: VOID }} className="tabular-nums">{fmtScore(graze)}</span> {graze === 1 ? 'graze' : 'grazes'}
             </div>
             <p className="text-[10px] leading-relaxed text-[#9fd6e0]/70 max-w-[250px] italic mt-0.5">the void closes over the mote. read it sooner next time.</p>
             <button onClick={restart} className="gx-label text-[11px] text-[#05030d] hover:brightness-110 px-5 py-2 rounded-[2px] mt-1" style={{ background: ACCENT, boxShadow: `0 0 18px ${ACCENT}80` }}>weather it again →</button>

@@ -8,6 +8,7 @@
 // the events for sound/FX and the world fields (bullets, warnings) to render the vector-glow storm.
 
 import { mulberry32, type Rng } from '@/lib/arcade/rng'
+import { announceBest } from '@/lib/arcade/best-event'
 
 // ── arena (portrait; the renderer scales the virtual field) ──────────────────────
 export const VW = 420
@@ -359,6 +360,7 @@ export function saveBest(score: number): number {
   const best = Math.max(loadBest(), Math.max(0, Math.floor(score)))
   try {
     localStorage.setItem(BEST_KEY, String(best))
+    announceBest('squall')
   } catch {
     /* storage unavailable */
   }

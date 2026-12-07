@@ -45,6 +45,7 @@ import { screenMaxW, deckMaxW, cabinetMaxW, canvasDpr } from '@/lib/arcade/fit'
 import { glowMode, glowCacheSize, glowStats, haloSeg, haloRect, haloDot, haloRing, haloText, backingDpr, BACKING_MAX_DPR } from './lib/glow'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
+import { fmtScore } from '@/lib/arcade/format'
 
 const BG = '#04040a'
 const ATHER = '#37e6ff'
@@ -359,7 +360,7 @@ export default function AtherdashPage() {
 
         {phase === 'playing' && (
           <div className="pointer-events-none absolute top-5 inset-x-0 text-center gx-value font-mono text-[#e8feff] text-4xl" style={{ textShadow: '0 0 14px #37e6ff90' }}>
-            {score}
+            {fmtScore(score)}
           </div>
         )}
 
@@ -406,10 +407,10 @@ export default function AtherdashPage() {
               <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider -mt-1">same course for everyone today</div>
             )}
             <div className="flex flex-col items-center gap-0.5 text-[10px] font-mono tracking-wider">
-              <span data-ready-best className="text-[#e8feff]/80">best {mode === 'daily' ? dailyBest : best}</span>
+              <span data-ready-best className="text-[#e8feff]/80">best {fmtScore(mode === 'daily' ? dailyBest : best)}</span>
               {leader && (
                 <span data-ready-leader className="text-[#7fd8e6]/60">
-                  daily board · #{leader.number} · 1. <span className="text-[#37e6ff]">{leader.top.name}</span> {leader.top.score}
+                  daily board · #{leader.number} · 1. <span className="text-[#37e6ff]">{leader.top.name}</span> {fmtScore(leader.top.score)}
                 </span>
               )}
             </div>
@@ -429,11 +430,11 @@ export default function AtherdashPage() {
                 {ELEMENTS[openDoor].name}
               </div>
             )}
-            <div className="gx-value font-mono text-[#e8feff] text-4xl leading-none" style={{ textShadow: '0 0 12px #37e6ff80' }}>{score}</div>
+            <div className="gx-value font-mono text-[#e8feff] text-4xl leading-none" style={{ textShadow: '0 0 12px #37e6ff80' }}>{fmtScore(score)}</div>
             <div className="text-[10px] font-mono text-[#7fd8e6]/55 tracking-wider">
               {mode === 'daily'
-                ? <>daily #{dailyNumber()} · best {dailyBest}{score >= dailyBest && score > 0 ? ' ✦ today’s best' : ''}</>
-                : <>cleared · best {best}{score >= best && score > 0 ? ' ✦ new best' : ''}</>}
+                ? <>daily #{dailyNumber()} · best {fmtScore(dailyBest)}{score >= dailyBest && score > 0 ? ' ✦ today’s best' : ''}</>
+                : <>cleared · best {fmtScore(best)}{score >= best && score > 0 ? ' ✦ new best' : ''}</>}
             </div>
             <div className="flex items-center gap-2 mt-1">
               <button onClick={boot} className="gx-label text-[11px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-5 py-2 rounded-[2px]" style={{ boxShadow: '0 0 18px #37e6ff80' }}>

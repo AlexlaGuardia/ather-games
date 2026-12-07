@@ -38,6 +38,7 @@ import {
 } from './lib/seedfall'
 import { sfx } from './lib/sfx'
 import { isNewBest } from '@/lib/arcade/sfx-takes'
+import { fmtScore } from '@/lib/arcade/format'
 
 const BG = '#04040a'
 const ATHER = '#37e6ff'
@@ -289,7 +290,7 @@ export default function SeedfallPage() {
 
       {/* score + depth + fuel */}
       <div className="w-full mb-2 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH) }}>
-        <span className="gx-label text-[10px] text-[#54ffc8]">depth <span className="gx-value text-[#e8feff] tabular-nums">{score}</span></span>
+        <span className="gx-label text-[10px] text-[#54ffc8]">depth <span className="gx-value text-[#e8feff] tabular-nums">{fmtScore(score)}</span></span>
         <span className="gx-label text-[9px] text-[#7fd8e6]/40">{depthPct}%</span>
         <div className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden ml-auto max-w-[140px]">
           <div className="h-full rounded-full transition-all duration-100" style={{ width: `${(fuel / FUEL_MAX) * 100}%`, background: lowFuel ? '#ff5d9e' : '#37e6ff', boxShadow: `0 0 10px ${lowFuel ? '#ff5d9e' : '#37e6ff'}` }} />
@@ -344,7 +345,7 @@ export default function SeedfallPage() {
             <div className="gx-title text-2xl tracking-[0.3em] uppercase" style={{ color: rating === 'perfect' ? '#e8feff' : '#54ffc8', textShadow: `0 0 16px ${rating === 'perfect' ? '#e8feff' : '#54ffc8'}` }}>
               {rating === 'perfect' ? 'Perfect' : 'Rooted'}
             </div>
-            <div className="gx-value font-mono text-[#e8feff] text-3xl leading-none tabular-nums" style={{ textShadow: '0 0 12px #54ffc880' }}>{score}</div>
+            <div className="gx-value font-mono text-[#e8feff] text-3xl leading-none tabular-nums" style={{ textShadow: '0 0 12px #54ffc880' }}>{fmtScore(score)}</div>
             <p className="text-[10px] leading-relaxed text-[#9fd6e0]/75 max-w-[260px] italic">
               {rating === 'perfect' ? 'butter-soft, dead centre. the seed takes hold and glows.' : 'it reaches the soil and roots. the garden grows.'}
             </p>
@@ -356,7 +357,7 @@ export default function SeedfallPage() {
           <div className="absolute inset-0 overflow-y-auto bg-[#04040a]/72 rounded-md">
            <div className="min-h-full flex flex-col items-center justify-center gap-2 text-center px-6 py-4">
             <div className="gx-title text-[#c86bff] text-lg tracking-[0.3em] uppercase" style={{ textShadow: '0 0 14px #c86bff' }}>{phase === 'caught' ? 'Snatched' : 'Shattered'}</div>
-            <div className="gx-value font-mono text-[#e8feff] text-3xl leading-none tabular-nums" style={{ textShadow: '0 0 12px #54ffc880' }}>{score}</div>
+            <div className="gx-value font-mono text-[#e8feff] text-3xl leading-none tabular-nums" style={{ textShadow: '0 0 12px #54ffc880' }}>{fmtScore(score)}</div>
             <p className="text-[10px] leading-relaxed text-[#9fd6e0]/70 max-w-[250px] italic">
               {phase === 'caught' ? 'the Skirl plucks the seed from the air, curious, and carries it off.' : 'it clips a branch and scatters to the wind. drift cleaner next time.'}
             </p>
@@ -409,8 +410,8 @@ function OverFooter({ mode, score, dailyBest, shared, onShare, onRestart, garden
     <>
       <div className="text-[10px] font-mono text-[#54ffc8]/60 tracking-wider">
         {mode === 'daily'
-          ? <>daily #{dailyNumber()} · best {dailyBest}{score >= dailyBest && score > 0 ? ' ✦ today’s best' : ''}</>
-          : <>garden {garden.planted}{garden.perfect > 0 ? ` · ${garden.perfect} perfect` : ''}</>}
+          ? <>daily #{dailyNumber()} · best {fmtScore(dailyBest)}{score >= dailyBest && score > 0 ? ' ✦ today’s best' : ''}</>
+          : <>garden {fmtScore(garden.planted)}{garden.perfect > 0 ? ` · ${fmtScore(garden.perfect)} perfect` : ''}</>}
       </div>
       <div className="flex items-center gap-2 mt-1">
         <button onClick={onRestart} className="gx-label text-[11px] text-[#04040a] bg-[#54ffc8] hover:bg-[#8affdd] px-5 py-2 rounded-[2px]" style={{ boxShadow: '0 0 18px #54ffc880' }}>drop again →</button>

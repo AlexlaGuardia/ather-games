@@ -32,6 +32,7 @@ import { sfx } from './lib/sfx'
 import { muddied } from '@/lib/arcade/sfx-cues'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
 import { screenMaxW, cabinetMaxW, canvasDpr } from '@/lib/arcade/fit'
+import { fmtScore } from '@/lib/arcade/format'
 
 const CELL = 64
 const SIDE_DX = [0, 1, 0, -1]
@@ -432,7 +433,7 @@ export default function RekindlePage() {
         <div className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden">
           <div className="h-full rounded-full transition-all duration-150" style={{ width: `${Math.max(0, (remaining / charge) * 100)}%`, background: low ? '#ff5d9e' : '#37e6ff', boxShadow: `0 0 10px ${low ? '#ff5d9e' : '#37e6ff'}` }} />
         </div>
-        <span data-rk-charge className="text-[10px] font-mono tabular-nums text-[#7fd8e6]/60 whitespace-nowrap text-right">{remaining} left · par {par}</span>
+        <span data-rk-charge className="text-[10px] font-mono tabular-nums text-[#7fd8e6]/60 whitespace-nowrap text-right">{fmtScore(remaining)} left · par {fmtScore(par)}</span>
       </div>
 
       <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(CELL * 5, CELL * 5), aspectRatio: aspect, ['--gx-accent' as string]: '#37e6ff' } as React.CSSProperties}>
@@ -455,7 +456,7 @@ export default function RekindlePage() {
             <div className="text-lg tracking-[0.3em]" style={{ color: '#ffd54a', textShadow: '0 0 12px #ffd54a90' }}>
               {'★'.repeat(earned)}<span className="text-white/15">{'★'.repeat(3 - earned)}</span>
             </div>
-            <div data-rk-turns className="text-[10px] font-mono tabular-nums text-[#7fd8e6]/60 -mt-1">{used} turns · par {par}</div>
+            <div data-rk-turns className="text-[10px] font-mono tabular-nums text-[#7fd8e6]/60 -mt-1">{fmtScore(used)} turns · par {fmtScore(par)}</div>
             {reward && <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 italic max-w-[300px]">{reward}</p>}
             <div className="flex gap-2 mt-1">
               {kind === 'endless' && (
