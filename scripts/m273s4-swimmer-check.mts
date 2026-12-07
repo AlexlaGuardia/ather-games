@@ -25,19 +25,26 @@ const poll = async (fn: () => Promise<boolean>, ms = 90000) => { const t = Date.
 const SWIM_PACE = 3.4   // locomotion SWIM_SPEED: the bob
 // a meadow shore with the sea's full depth 10-22 m off it (the Wilds' sea floor sits at -1.2 under a 0 top: standing there her chest
 // is under, so she swims; first-wilds has nothing deeper)
-const D = WILDS_DIR, bin = rf(D + 'first-wilds.bin'), bio = rf(D + 'first-wilds.biome')
-const W = parseWilds(JSON.parse(rf(D + 'first-wilds.json', 'utf8')) as WildsMeta, new Int16Array(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength)), new Uint8Array(bio))
-let LAND: { x: number; z: number } | null = null, SEA: { x: number; z: number; yaw: number }[] = []
-for (let z = -400; z < 400 && !LAND; z += 6) for (let x = -400; x < 400 && !LAND; x += 6) {
-  if (!(W.heightAt(x, z) > 0.6) || W.biomeAt(x, z) === BIOME.water || W.trees.some(t => Math.hypot(t.x - x, t.z - z) < 2)) continue
-  for (let a = 0; a < 8 && !LAND; a++) {
-    const dx = Math.cos(a * Math.PI / 4), dz = Math.sin(a * Math.PI / 4)
-    const pts = [10, 14, 18, 22].map(r => ({ x: x + dx * r, z: z + dz * r, yaw: Math.atan2(dx, dz) }))   // facing back to the shore
-    if (pts.every(q => W.biomeAt(q.x, q.z) === BIOME.water && W.heightAt(q.x, q.z) < -1.1)) { LAND = { x, z }; SEA = pts }
+// M446 s7 (12-07): the v2 first-wilds has NO sea (all land), so the shore is searched over the v2 tiles nearest Greg first, parsed the
+// way the v2 game parses them (relief OFF: wilds-base.ts wildsRelief; parseWilds defaults relief ON, which is the v1 plane). Spots
+// below are WORLD coords (tile offset added); the swim itself is the in-game proof the water is deep there.
+const D = WILDS_DIR, TILES = (JSON.parse(rf(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles.sort((a, b) => Math.hypot(a.tx, a.ty) - Math.hypot(b.tx, b.ty))
+let LAND: { x: number; z: number } | null = null, SEA: { x: number; z: number; yaw: number }[] = [], TILE = 'first-wilds', LOCAL = { x: 0, z: 0 }
+for (const t of TILES) {
+  if (LAND || !existsSync(D + t.name + '.bin')) continue
+  const bin = rf(D + t.name + '.bin'), bio = rf(D + t.name + '.biome'), ox = t.tx * 1000, oz = t.ty * 1000
+  const W = parseWilds(JSON.parse(rf(D + t.name + '.json', 'utf8')) as WildsMeta, new Int16Array(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength)), new Uint8Array(bio), undefined, undefined, false)
+  for (let z = -400; z < 400 && !LAND; z += 6) for (let x = -400; x < 400 && !LAND; x += 6) {
+    if (!(W.heightAt(x, z) > 0.6) || W.biomeAt(x, z) === BIOME.water || W.trees.some(tr => Math.hypot(tr.x - x, tr.z - z) < 2)) continue
+    for (let a = 0; a < 8 && !LAND; a++) {
+      const dx = Math.cos(a * Math.PI / 4), dz = Math.sin(a * Math.PI / 4)
+      const pts = [10, 14, 18, 22].map(r => ({ x: x + dx * r, z: z + dz * r, yaw: Math.atan2(dx, dz) }))   // facing back to the shore
+      if (pts.every(q => W.biomeAt(q.x, q.z) === BIOME.water && W.heightAt(q.x, q.z) < -1.1)) { LAND = { x: x + ox, z: z + oz }; SEA = pts.map(q => ({ ...q, x: q.x + ox, z: q.z + oz })); TILE = t.name; LOCAL = { x, z } }
+    }
   }
 }
 if (!LAND) { console.log('no deep shore found'); process.exit(1) }
-console.log(`shore ${LAND.x},${LAND.z}; sea ${SEA.map(q => `${q.x.toFixed(0)},${q.z.toFixed(0)} (${W.heightAt(q.x, q.z).toFixed(1)})`).join(' ')}`)
+console.log(`shore ${TILE} (${LOCAL.x},${LOCAL.z}) = world ${LAND.x},${LAND.z}; sea ${SEA.map(q => `${q.x.toFixed(0)},${q.z.toFixed(0)}`).join(' ')}`)
 
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errs: string[] = []
@@ -65,7 +72,7 @@ const page = async (tag: string, met: string[], swimmer: string | null, rin: num
   if (!desk) { await p.mouse.click(195, 844 - 200); await sleep(600) }
   await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function' && !!(window as any).__manamal, { timeout: 180000, polling: 1000 })
   for (let i = 0; i < 30 && !(await p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds')); i++) {
-    await p.evaluate((x: number, z: number) => { const A = (window as any).__ather; if (!A.wmGoto?.(x, z)) A.travel({ kind: 'waymark', w: { id: 'probe', tile: 'first-wilds', x, y: 0, z, biome: 0, made: 0 } }) }, LAND!.x, LAND!.z); await sleep(5000)
+    await p.evaluate((x: number, z: number, t: string, lx: number, lz: number) => { const A = (window as any).__ather; if (!A.wmGoto?.(x, z)) A.travel({ kind: 'waymark', w: { id: 'probe', tile: t, x: lx, y: 0, z: lz, biome: 0, made: 0 } }) }, LAND!.x, LAND!.z, TILE, LOCAL.x, LOCAL.z); await sleep(5000)
   }
   ok(await p.evaluate(() => (window as any).__ather.zone() === 'wilds'), `${tag}. in the Wilds by the shore`)
   await tp(p, LAND!.x, LAND!.z, 0)
