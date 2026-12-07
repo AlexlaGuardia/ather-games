@@ -7,6 +7,7 @@ import { mkdirSync } from 'fs'
 import { loneTree, loneTreeNear, loneSeepNear, solidEast, levelEast } from './lib/lone-tree.mts'
 import { heldPick } from './lib/game-node.mts'   // M446 s12: work the node the GAME holds
 import { aimAt } from './lib/aim.mts'
+import { startAnyway } from './lib/node-ask.mts'   // M446 s13: a red node (M352 s1b) asks first; the player's 'Start anyway'
 import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2 / ather.nodes.v2.ather2)
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m136t'); mkdirSync(out, { recursive: true })
@@ -18,6 +19,10 @@ const treeP = loneTreeNear('starwillow', 7), gold = loneTree('goldwood', 12), cr
 if (!treeP || !crystalP || !gold) { console.log(`FAIL (no pick: starwillow ${treeP?.id} goldwood ${gold?.id} seep ${crystalP?.id})`); process.exit(1) }
 const tree = { id: treeP.id }
 let fails = 0
+// M446 s13 (edesk 1207-143204): M352 s1b made a RED node (more mana than the bar holds) open the 'nodeask' confirm instead of starting:
+// the worn-pruner Starwillow (one rung low = 300 mana) at 100 and the seep's dry leg at 4 both asked, nobody answered, and the open
+// panel froze every leg after it. begin() now answers it the way a player does (lib/node-ask.mts); the asserts are unchanged.
+const asks: string[] = []
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -56,7 +61,7 @@ const go = async (s: Spot) => {
   }
   return false
 }
-const begin = async (s: Spot) => { for (let i = 0; i < 12; i++) { await look(s); await frame(); await frame(); if ((s.node === 'tree' ? await A('aim()') : (await A<{ id: string } | null>('crystal()'))?.id) !== s.id) continue; await A(s.node === 'tree' ? 'prune()' : 'mine()'); return } }
+const begin = async (s: Spot) => { for (let i = 0; i < 12; i++) { await look(s); await frame(); await frame(); if ((s.node === 'tree' ? await A('aim()') : (await A<{ id: string } | null>('crystal()'))?.id) !== s.id) continue; await A(s.node === 'tree' ? 'prune()' : 'mine()'); asks.push(`${s.kind}:${await startAnyway(p, frame)}`); return } }
 /** run it and end it `how`; every frame on record */
 const ran = async (s: Spot, how: string, end: (() => Promise<unknown>) | null, name: string) => {
   if (s.node === 'crystal') await p.evaluate(() => { (window as any).__skip += 20 * 60000 })   // a fresh crystal each time (7 mana: one run can finish it)
@@ -107,4 +112,5 @@ try {
   }
   ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
 } catch (e) { ok(false, 'threw: ' + String(e).slice(0, 300)) } finally { await br.close() }
+console.log('   asks:', asks.join(' '))
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)

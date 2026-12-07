@@ -21,6 +21,7 @@ import { loneSeepNear } from './lib/lone-tree.mts'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2 / ather.nodes.v2.ather2)
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { installGameClock, waitFor } from './lib/game-time.mts'   // M446 s13: the channel is waited on in GAME time (M487)
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m6b')
 mkdirSync(out, { recursive: true })
@@ -55,6 +56,7 @@ const dx = cwx - wx, dz = cwz - wz, yaw = Math.atan2(-dx, -dz), pitch = -Math.at
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const ctx = await br.createBrowserContext()   // fresh profile
 const p = await ctx.newPage(); await p.setViewport({ width: 1000, height: 640 })
+const clk = await installGameClock(p)
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 const seen: Record<string, unknown> = {}, res: Record<string, unknown> = { url, node: { tile: P.tile, id: P.id } }
 const text = () => p.evaluate(() => (document.body?.innerText ?? '').replace(/\s*\n\s*/g, ' | ').slice(0, 1200)).catch(() => '?')
@@ -114,7 +116,7 @@ for (let i = 0; i < 40 && !aimed; i++) { await sleep(1500); await p.evaluate((a)
 // M446 s12: the offline id is often not one the game holds: aim at the game's nearest small seep instead (s6 lib)
 if (aimed?.id !== P.id) { const G = await aimGameNode(p, cwx, cwz, 'seep_s'); res.seepSwapped = G?.id ?? 'none held'; if (G) { P.id = G.id; aimed = await A('crystal') } }
 res.aimed = aimed; res.stance = (await A<any>('stance'))?.kind
-seen.hudAtNode = await text(); await shot('5-at-node')
+seen.hudAtNode = await text(); await shot('5-at-node'); res.lockAtNode = await p.evaluate(() => !!document.pointerLockElement)
 // 5 · the player's own acts: stowed (hold R if not), then a real click on the node
 if (res.stance !== 'stowed') { await p.keyboard.down('KeyR'); await sleep(1200); await tick(2); await p.keyboard.up('KeyR'); await sleep(500); res.stance = (await A<any>('stance'))?.kind; res.stowedByR = true; seen.hudAfterR = await text() }
 // the crosshair stays where the aim left it (a swapped node was aimed by aimGameNode, not the offline yaw/pitch)
@@ -122,20 +124,30 @@ const aimAgain = async () => { if (res.seepSwapped === undefined) await p.evalua
 const minedId = (nid: string) => p.evaluate((id: string, k: string) => { const s = localStorage.getItem(k); return s === null ? null : Object.keys(JSON.parse(s)).includes(id) }, nid, WK('open.mined.v1'))
 const mined = () => minedId(P.id)   // M446 s11: v2 key; null = absent (fails ===true loud)
 const attempts: string[] = []
-for (let c = 0; c < 4 && !(await mined()); c++) {
-  await aimAgain(); await tick(3); seen.hudBeforeClick = await text()
-  await p.mouse.click(500, 320); attempts.push('click')
-  for (let k = 0; k < 14; k++) { await tick(1, 250); if (k === 3 && c === 0) await shot('6-burst') }
-  seen.toastAfter = await text(); await sleep(1500)
+// M446 s13 (edesk 1207-151122: seep aimed, 'Click or E · prospect', four clicks, no work record at all): the game works a node only on a
+// click while the pointer is LOCKED (page.tsx mousedown: !locked -> return), and a click on a node being worked LETS GO. So: lock
+// first (a click on the canvas, as a player does), ONE click, then wait in GAME time for chan() to end (a 1-3 fps box gives the
+// 3 game-second seep a tenth of a wall-clock wait); click again only when nothing is being worked and the node is not yet mined.
+const lockNow = () => p.evaluate(() => !!document.pointerLockElement)
+const lock = async () => { for (let i = 0; i < 4 && !(await lockNow()); i++) { await clickCanvas(); await tick(2) } return lockNow() }
+const work = async (label: string, isMined: () => Promise<boolean | null>, aim: () => Promise<void>) => {
+  const log: Record<string, unknown>[] = []
+  for (let c = 0; c < 4 && !(await isMined()); c++) {
+    const locked = await lock(); await aim(); await tick(3); if (c === 0) seen[`hudBefore_${label}`] = await text()
+    await p.mouse.click(500, 320); attempts.push(`click ${label}`); await tick(2)
+    const began = await A<{ id: string } | null>('chan')
+    const w = await waitFor(clk, async () => { await tick(1, 0); return !(await A('chan')) }, { gameS: 30, minRealS: 2, capRealS: 400 })
+    log.push({ locked, began: began?.id ?? null, ended: w.ok, gameS: +w.gameS.toFixed(1), realS: +w.realS.toFixed(0) })
+    if (c === 0) await shot(`6-burst-${label}`)
+    seen[`toastAfter_${label}`] = await text(); await tick(2, 300)
+  }
+  return log
 }
+res.seepWork = await work('seep', async () => !!(await mined()), aimAgain)
 await tick(4); await shot('7-after'); await collect(p, () => tick(1))   // M141: walk over what fell
 // M446 s12: the stone (blankstone since M185 s3), the nearest the game holds to the seep, the same real click
 const S = await aimGameNode(p, cwx, cwz, 'stone'); res.stone = S?.id ?? 'none held'
-for (let c = 0; S && c < 4 && !(await minedId(S.id)); c++) {
-  await tick(3); await p.mouse.click(500, 320); attempts.push('click stone')
-  for (let k = 0; k < 14; k++) await tick(1, 250)
-  await sleep(1500)
-}
+if (S) res.stoneWork = await work('stone', async () => !!(await minedId(S.id)), async () => {})
 await tick(4); await shot('7b-after-stone'); await collect(p, () => tick(1))
 res.stoneMined = S ? await minedId(S.id) : false
 res.attempts = attempts; res.bag = await readBag(); res.mined = await mined(); res.pageErrors = errs.slice(0, 3)
