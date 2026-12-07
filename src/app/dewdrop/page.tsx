@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import ArcadeCabinet from '../_components/ArcadeCabinet'
 import ArcadeControls from '../_components/ArcadeControls'
 import DeskPhone from '../_components/DeskPhone'
+import { fmtScore } from '@/lib/arcade/format'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
 import { screenMaxW, deckMaxW, cabinetMaxW, DPAD_RESERVE, canvasDpr } from '@/lib/arcade/fit'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
@@ -325,7 +326,7 @@ export default function DewdropPage() {
       {/* score + lives */}
       <div className="w-full mb-2 flex items-center gap-3 font-mono" style={{ maxWidth: cabinetMaxW(VW, VH, DPAD_RESERVE) }}>
         <span className="gx-label text-[10px]" style={{ color: ACCENT }}>dew</span>
-        <span data-score className="gx-label text-[10px] text-[#e8feff] tabular-nums">{score}</span>
+        <span data-score className="gx-label text-[10px] text-[#e8feff] tabular-nums">{fmtScore(score)}</span>
         <span data-level className="gx-label text-[10px] tabular-nums ml-3" style={{ color: ACCENT }}>level <span className="text-[#e8feff]">{level}</span></span>
         <span data-lives className="gx-label text-[10px] tracking-wider ml-auto flex items-center gap-1">
           {Array.from({ length: Math.max(0, lives) }).map((_, i) => (
@@ -373,10 +374,10 @@ export default function DewdropPage() {
             </div>
             {mode === 'daily' && <div className="text-[9px] font-mono text-[#7fd8e6]/45 tracking-wider -mt-1">the same warren for everyone today</div>}
             <div className="flex flex-col items-center gap-0.5 text-[10px] font-mono tracking-wider">
-              <span data-ready-best className="text-[#e8feff]/80">best {mode === 'daily' ? dailyBest : best}</span>
+              <span data-ready-best className="text-[#e8feff]/80">best {fmtScore(mode === 'daily' ? dailyBest : best)}</span>
               {leader && (
                 <span data-ready-leader className="text-[#7fd8e6]/60">
-                  daily board · #{leader.number} · 1. <span style={{ color: ACCENT }}>{leader.top.name}</span> {leader.top.score}
+                  daily board · #{leader.number} · 1. <span style={{ color: ACCENT }}>{leader.top.name}</span> {fmtScore(leader.top.score)}
                 </span>
               )}
             </div>
@@ -390,12 +391,12 @@ export default function DewdropPage() {
             <div className="gx-title text-lg tracking-[0.3em] uppercase" style={{ color: phase === 'won' ? BLOOM : '#e89a6b', textShadow: `0 0 14px ${phase === 'won' ? BLOOM : '#e89a6b'}` }}>
               {phase === 'won' ? 'Warren Cleared' : 'Collared'}
             </div>
-            <div className="gx-value font-mono text-[#e8feff] text-3xl leading-none tabular-nums" style={{ textShadow: `0 0 12px ${ACCENT}80` }}>{score}</div>
+            <div className="gx-value font-mono text-[#e8feff] text-3xl leading-none tabular-nums" style={{ textShadow: `0 0 12px ${ACCENT}80` }}>{fmtScore(score)}</div>
             {mode === 'daily'
-              ? <div className="gx-label text-[10px] font-mono tracking-wider" style={{ color: ACCENT }}>daily #{dailyNumber()} · today&apos;s best {dailyBest}{score >= dailyBest && score > 0 ? ' ✦' : ''}</div>
+              ? <div className="gx-label text-[10px] font-mono tracking-wider" style={{ color: ACCENT }}>daily #{dailyNumber()} · today&apos;s best {fmtScore(dailyBest)}{score >= dailyBest && score > 0 ? ' ✦' : ''}</div>
               : newBest
                 ? <div className="gx-label text-[10px] font-mono tracking-wider" style={{ color: ACCENT }}>✦ new best</div>
-                : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/45 tracking-wider">best {best}</div>}
+                : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/45 tracking-wider">best {fmtScore(best)}</div>}
             <p className="text-[10px] leading-relaxed text-[#9fd6e0]/70 max-w-[250px] italic mt-0.5">
               {phase === 'won' ? 'every dewdrop gathered, every collar snapped. the warren is quiet.' : 'a collar finds your neck. wriggle free and try the warren again.'}
             </p>

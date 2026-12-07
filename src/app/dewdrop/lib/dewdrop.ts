@@ -9,6 +9,7 @@
 // events for sound/FX and the grid + mobs to render. Deterministic (mulberry32) for the Daily.
 
 import { mulberry32, type Rng } from '@/lib/arcade/rng'
+import { announceBest } from '@/lib/arcade/best-event'
 
 // ── the maze. '#' wall · '.' mote · 'o' wildbloom · ' ' empty · 'P' player ·
 //    'H' shade home · 'T' tunnel (wraps L↔R on its row).
@@ -507,6 +508,7 @@ export function saveBest(score: number): number {
   const best = Math.max(loadBest(), Math.max(0, Math.floor(score)))
   try {
     localStorage.setItem(BEST_KEY, String(best))
+    announceBest('dewdrop')
   } catch {
     /* storage unavailable */
   }

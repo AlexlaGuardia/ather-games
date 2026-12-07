@@ -5,6 +5,9 @@
 //           squall (ready + over), voranyx (HUD + skin chip 'locked · 1,000'), manana (Home endless best; no side panel).
 //           atherdash / gravitar / squall / voranyx draw their play view on a canvas; no score is painted INTO a canvas in any
 //           of the 10 cabinets (canvas text is labels / timers only), so the DOM read is the whole player-facing number.
+//  D1/D2    s3b DEWDROP: D1 a seeded best of 7490 reads '7,490' on the ready card, the over card ('Collared', best) and the side
+//           panel, raw nowhere; D2 from an empty best the scripted bot (scripts/lib/dewdrop-bot.mts) scores >= 1,000: the HUD reads
+//           '1,2xx'-style, the over card's '✦ new best' score is in the panel's endless value within 200 ms (announceBest).
 //  P1/P2    squall from an empty best: an idle run ends on '✦ new best'; the side panel's ENDLESS value must equal the over
 //           card's score within 200 ms of the card showing (was: the panel polled every 2 s, so it trailed by 0-2 s).
 //           Timing is read IN the page (performance.now on each mutation), so a slow box does not stretch it.
@@ -14,6 +17,7 @@ import './lib/arcade-post-guard.mts'
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { installGameClock, waitFor } from './lib/game-time.mts'
+import { DEWDROP_BOT } from './lib/dewdrop-bot.mts'
 const base = process.argv[2] ?? 'https://ather.games'
 const out = process.argv[3] ?? '/tmp/m495s3-check'; mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -123,6 +127,90 @@ await formatLeg('manana', 'manana.best', (s) => (/best\s+7,490/i.test(s.cab) ? n
     res(st.panel && lag <= 200 ? 'PASS' : 'FAIL', `P${leg} squall panel best = over card new best ${st.score} within 200 ms (panel "${st.panelVal}", lag ${Number.isFinite(lag) ? lag.toFixed(0) + ' ms' : 'never'})`)
   }
   await p.close()
+}
+
+// ── D legs (s3b): dewdrop ──
+{
+  const startBot = (p: any) => p.evaluate(`(function () {
+    var bot = ${DEWDROP_BOT}
+    var KEY = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }
+    var held = null, mem = {}
+    window.__ddBot = { on: true }
+    function step() {
+      requestAnimationFrame(step)
+      var s = window.__dewdrop && window.__dewdrop.state && window.__dewdrop.state()
+      if (!window.__ddBot.on || !s || s.state !== 'playing') { mem = {}; if (held) { window.dispatchEvent(new KeyboardEvent('keyup', { key: KEY[held] })); held = null } return }
+      var d = s.holdT > 0 ? null : bot(s, mem)
+      if (d !== held) {
+        if (d) window.dispatchEvent(new KeyboardEvent('keydown', { key: KEY[d] }))
+        if (held) window.dispatchEvent(new KeyboardEvent('keyup', { key: KEY[held] }))
+        held = d
+      }
+    }
+    requestAnimationFrame(step)
+  })()`)
+  // D1
+  {
+    const p = await open('dewdrop', { 'dewdrop.best': '7490' })
+    const clk = await installGameClock(p)
+    let s = await read(p)
+    const rb = await p.evaluate(() => document.querySelector('[data-ready-best]')?.textContent?.trim() ?? '')
+    res(/^best 7,490$/.test(rb) ? 'PASS' : 'FAIL', `D1 ready card prints 'best 7,490' ("${rb}")`)
+    res(/\b7,490\b/.test(endlessRow(s.rows)) ? 'PASS' : 'FAIL', `D1 side panel endless best reads 7,490 ("${endlessRow(s.rows) || 'no row'}")`)
+    res(raw.test(s.all) ? 'FAIL' : 'PASS', `D1 no raw '7490' anywhere (ready)`)
+    await p.screenshot({ path: `${out}/d1-dewdrop-ready.png` })
+    await startRun(p)
+    const ended = await waitFor(clk, async () => /Collared/.test((await read(p)).cab), { gameS: 180, capRealS: 240 })
+    s = await read(p); await p.screenshot({ path: `${out}/d1-dewdrop-over.png` })
+    if (!ended) res('n/r', 'D1 the idle run did not end in 180 game s')
+    else {
+      res(/best\s+7,490/i.test(s.cab) ? 'PASS' : 'FAIL', `D1 over card prints 'best 7,490' ("${(/best\s+[\d,]+/i.exec(s.cab) ?? ['none'])[0]}")`)
+      res(raw.test(s.all) ? 'FAIL' : 'PASS', `D1 no raw '7490' anywhere (over)`)
+      res(/\b7,490\b/.test(endlessRow(s.rows)) ? 'PASS' : 'FAIL', `D1 side panel still 7,490 at the over card ("${endlessRow(s.rows)}")`)
+    }
+    await p.close()
+  }
+  // D2
+  {
+    const p = await open('dewdrop', { 'dewdrop.best': '0' })
+    const clk = await installGameClock(p)
+    await p.evaluate(`(function () {
+      var w = window; w.__m495d = { over: 0, panel: 0, score: '', panelVal: '', hud: '' }
+      function tick() {
+        var st = w.__m495d, now = performance.now()
+        var h = document.querySelector('[data-score]'); if (h && /\\d/.test(h.textContent || '') && (h.textContent || '').length > st.hud.length) st.hud = (h.textContent || '').trim()
+        var title = Array.prototype.find.call(document.querySelectorAll('div'), function (d) { return /^Collared$/i.test((d.textContent || '').trim()) })
+        if (!title) return
+        var card = title.parentElement
+        if (!/new best/i.test((card && card.textContent) || '')) return
+        var v = card.querySelector('.gx-value'); var score = ((v && v.textContent) || '').trim()
+        if (!st.over) { st.over = now; st.score = score }
+        var best = document.querySelector('[data-ac-fill-best]')
+        var row = best ? Array.prototype.find.call(best.children, function (r) { return /^endless/i.test(r.innerText.trim()) }) : null
+        var val = ((row && row.innerText) || '').replace(/^endless/i, '').trim()
+        st.panelVal = val
+        if (!st.panel && val && val === score) st.panel = now
+      }
+      new MutationObserver(tick).observe(document.body, { subtree: true, childList: true, characterData: true })
+    })()`)
+    await startBot(p); await startRun(p)
+    const big = await waitFor(clk, async () => ((await p.evaluate(() => (window as any).__dewdrop?.state?.()?.score)) ?? 0) >= 1000, { gameS: 240, capRealS: 300 })
+    const hud = await p.evaluate(() => (window as any).__m495d.hud)
+    await p.screenshot({ path: `${out}/d2-dewdrop-hud.png` })
+    res(big && /^\d{1,3}(,\d{3})+$/.test(hud) ? 'PASS' : 'FAIL', `D2 HUD score past 1,000 reads comma-grouped ("${hud}", reached ${big})`)
+    await p.evaluate(() => { (window as any).__ddBot.on = false }) // let the run end
+    const ended = await waitFor(clk, () => p.evaluate(() => (window as any).__m495d.over > 0), { gameS: 240, capRealS: 300 })
+    await sleep(2600)
+    const st = await p.evaluate(() => (window as any).__m495d)
+    await p.screenshot({ path: `${out}/d2-dewdrop-new-best.png` })
+    if (!ended) res('n/r', `D2 dewdrop: no '✦ new best' over card in 240 game s`)
+    else {
+      const lag = st.panel ? st.panel - st.over : Infinity
+      res(/^\d{1,3}(,\d{3})+$/.test(st.score) ? 'PASS' : 'FAIL', `D2 over card score comma-grouped ("${st.score}")`)
+      res(st.panel && lag <= 200 ? 'PASS' : 'FAIL', `D2 dewdrop panel best = over card new best ${st.score} within 200 ms (panel "${st.panelVal}", lag ${Number.isFinite(lag) ? lag.toFixed(0) + ' ms' : 'never'})`)
+    }
+    await p.close()
+  }
 }
 
 await br.close()
