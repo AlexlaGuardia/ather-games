@@ -164,6 +164,11 @@ try {
   }
   for (let i = 0; i < 4 && await p.evaluate(() => !!document.querySelector('[data-tool-panel]')); i++) { await p.keyboard.press('Escape'); await sleep(600) }
   for (let i = 0; i < 4 && await p.evaluate(() => /Resume[\s\S]{0,40}Tooltips/.test(document.body.innerText)); i++) { await p.keyboard.press('Escape'); await sleep(600) }
+  // M446 s8 (edesk 1207-121310, asserts unchanged): at 1280 (M305 desktop-only; this leg was written at 390 touch) dismissStartCard's
+  // canvas click takes POINTER LOCK, and a locked mouse's click lands on the canvas, not the dial: the panel never opened (2b no rows,
+  // shot = 'Click the glowing dial' hint, no panel). Free the mouse as a player's Esc does (the browser's own unlock), then click.
+  await p.evaluate(() => document.exitPointerLock?.()); await sleep(800)
+  for (let i = 0; i < 4 && await p.evaluate(() => /Resume[\s\S]{0,40}Tooltips/.test(document.body.innerText)); i++) { await p.keyboard.press('Escape'); await sleep(600) }
   // the spike panel
   const el = await p.$('[data-dial-btn="prospecting"]'); if (el) await el.click()
   let rows: string[] = []
