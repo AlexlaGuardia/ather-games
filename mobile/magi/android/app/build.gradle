@@ -22,8 +22,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // M393 s8: the Play UPLOAD key. Nothing secret lives in git: the keystore path + passwords come from the build user's
+    // ~/.gradle/gradle.properties (MAGI_UPLOAD_*). Without them bundleRelease still builds, unsigned (Play refuses it).
+    signingConfigs {
+        if (project.hasProperty('MAGI_UPLOAD_STORE_FILE')) {
+            release {
+                storeFile file(project.property('MAGI_UPLOAD_STORE_FILE'))
+                storePassword project.property('MAGI_UPLOAD_STORE_PASSWORD')
+                keyAlias project.property('MAGI_UPLOAD_KEY_ALIAS')
+                keyPassword project.property('MAGI_UPLOAD_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (project.hasProperty('MAGI_UPLOAD_STORE_FILE')) signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

@@ -2,7 +2,9 @@
 
 A Capacitor 9 Android shell over the LIVE card game. It is not part of the web build: nothing in `src/` imports it, and
 the Next build never reads this folder. Plan: `docs/plans/m368-magii-phone-plan.md` §3. Store checklist:
-`docs/plans/m393-play-store-checklist.md`.
+`docs/plans/m393-play-store-checklist.md`. The listing upload set (what goes into the Play console, nothing else) is
+`store/`: `feature-graphic-1024x500.png` (= s7 feature 7, Alex's pick), `icon-512.png`, `screenshots/`, `listing/*.txt`;
+`store/fallback/` holds feature 1, fallback only. Verify: `python3 tools/art/magii/m393_store_sheet.py mobile/magi/store`.
 
 - `capacitor.config.json`: app id `games.ather.magi` (proposal), name `Magi` (the launcher label; the Play listing
   title is `Magi: Tavern Card Game`, Alex 12-07, set in the console), `server.url` = `https://ather.games/magi`. The app opens the live page, so server routes, sockets and
@@ -42,9 +44,15 @@ Installed and proven 2026-12-07 (M393 s3), all on the **WSL2 Ubuntu 26.04 side**
    `unzip -p <apk> assets/capacitor.config.json` (server.url must read `https://ather.games/magi`). s3 result: package
    `games.ather.magi`, versionCode 1 / versionName 1.0, minSdk 26, targetSdk 37, compileSdk 37, label `Magi`, debug-signed
    (CN=Android Debug); a copy is kept at `/home/ajin/m393s3/magi-debug-v1.apk`.
-4. Store upload (needs the Play account first): create an UPLOAD key (`keytool -genkeypair ... -keystore magi-upload.jks`),
-   keep it OFF git (this folder's `.gitignore` drops `*.jks` / `*.keystore`) and in Alex's password store, enrol in Play
-   App Signing, then `./gradlew bundleRelease` -> `android/app/build/outputs/bundle/release/app-release.aab`.
+4. Signed release bundle (M393 s8, built 2026-12-07). The UPLOAD key lives ONLY on the EliteDesk, never in git:
+   keystore `/home/ajin/magi-keys/magi-upload.jks` (alias `magi-upload`, RSA 4096, valid 10000 days), its passwords in
+   `/home/ajin/.gradle/gradle.properties` (chmod 600) as `MAGI_UPLOAD_STORE_FILE / _STORE_PASSWORD / _KEY_ALIAS /
+   _KEY_PASSWORD`, which `app/build.gradle` reads (no properties = an unsigned bundle). **Alex must back up the .jks AND
+   that properties file** to his password store: losing the upload key means a Play support reset. Then:
+   `cd android && JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ANDROID_HOME=/opt/android-sdk ./gradlew bundleRelease --no-daemon`
+   -> `android/app/build/outputs/bundle/release/app-release.aab`. Verify with
+   `keytool -printcert -jarfile app-release.aab` (CN must be the upload key, not Android Debug). Enrol in Play App Signing
+   on the first upload (Play re-signs with its own app key; ours is only the upload key).
 5. Bump `versionCode` (`android/app/build.gradle`) on every upload.
 
 ## Known gaps (next slices)
@@ -54,5 +62,6 @@ Installed and proven 2026-12-07 (M393 s3), all on the **WSL2 Ubuntu 26.04 side**
   `https://ather.games/.well-known/assetlinks.json` with the upload/app-signing SHA-256, which needs the Play account.
   Until then the app plays signed-out (solo tables + the local purse).
 - App icon = icon A (card back, cursive M), wired s4 by `tools/art/magii/m393_wire_icon.py` (re-run it if the art
-  changes). Splash is still the Capacitor default.
+  changes). Splash (s8) = icon A's card-back night + the cursive M, written into every `res/drawable*/splash.png` by
+  `tools/art/magii/m393_splash.py`; Android 12+ shows the adaptive icon on `windowSplashScreenBackground` (#0E0C18).
 - No push yet (Firebase project + `@capacitor/push-notifications`): s2+.
