@@ -252,6 +252,8 @@ export const SWIM_ACCEL = 5
 export const SWIM_UP = 3.6          // Space climbs the water
 export const SWIM_SINK = 2.8        // crouch dives
 export const SWIM_IDLE_SINK = 0.5   // hands-off drift: down, slowly — water is patient, not a floor
+/** M446 s8: how far a free swimmer's feet may lift in one step to glide up a shelving bed (a taller rise is a wall) */
+export const SWIM_BED_LIFTS = [0.05, 0.1, 0.2, 0.35, 0.5] as const
 export const SWIM_DRAG = 5
 export const TREAD_SINK_CAP = 1.8   // water catches a fall fast — no crater dives from a cliff
 
@@ -726,10 +728,18 @@ export function tickLocomotion(s: LocoState, input: LocoInput, world: CellProbe 
     s.hvz += (mvZ * SWIM_SPEED - s.hvz) * k
     const vTarget = jumpKey ? SWIM_UP : crouchKey ? -SWIM_SINK : -SWIM_IDLE_SINK
     s.vy += (vTarget - s.vy) * Math.min(1, dt * SWIM_DRAG)
+    // M446 s8 (12-07): on the bottom of a SHELVING bed (the v2 Wilds' sea) her footprint's uphill corners stand above her feet, so a
+    // flat bodyFree refused every step and she lay frozen on the bed with W held. A swimmer glides up over the bed: lift the feet
+    // just enough (<= SWIM_BED_LIFT) for the step to clear; a real underwater wall still stops her.
+    const glide = (x: number, z: number) => {
+      if (w.bodyFree(x, z, s.py)) return true
+      for (const d of SWIM_BED_LIFTS) if (w.bodyFree(x, z, s.py + d) && w.bodyFree(s.px, s.pz, s.py + d)) { s.py += d; return true }
+      return false
+    }
     const nx = s.px + s.hvx * dt
-    if (w.bodyFree(nx, s.pz, s.py)) s.px = nx; else s.hvx = 0
+    if (glide(nx, s.pz)) s.px = nx; else s.hvx = 0
     const nz = s.pz + s.hvz * dt
-    if (w.bodyFree(s.px, nz, s.py)) s.pz = nz; else s.hvz = 0
+    if (glide(s.px, nz)) s.pz = nz; else s.hvz = 0
     const ny = s.py + s.vy * dt
     if (w.bodyFree(s.px, s.pz, ny)) s.py = ny; else s.vy = 0
     s.jumpHeld = jumpKey; s.landGrace = 0; s.coyoteT = 0

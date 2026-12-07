@@ -97,6 +97,30 @@ const run = (w: ReturnType<typeof terrainWorld>, s: ReturnType<typeof createLoco
   ok(s.py > 3.4, `Space swims up toward the surface (feet ${s.py.toFixed(2)})`)
 }
 
+// ── M446 s8 (12-07, m273s4 leg A on the v2 Wilds): a swimmer who sank onto a SLOPING sea floor swims off it. The v2 sea bed
+// shelves (relief off, -6 m a few metres out); her footprint's uphill corners stood above her feet, so bodyFree refused every
+// step (out, in, along the shore) and she lay frozen on the bottom with W held, 0 m/s. Flat beds (v1: -1.2) never showed it.
+{
+  const k = Math.tan(15 * Math.PI / 180)
+  const sea: Box = { x0: -40, y0: -20, z0: -40, x1: 40, y1: 0, z1: 40 }
+  const bed = (x: number) => -1 - Math.max(0, x) * k   // deeper going +x (out to sea)
+  for (const [dir, mv] of [['out (downhill)', { mvX: 1 }], ['back (uphill)', { mvX: -1 }], ['along the shore', { mvZ: 1 }]] as const) {
+    const w = terrainWorld(shape(bed, [], [sea]))
+    const s = createLoco(12, bed(12), 0)   // set down on the bed, the way a tp (or a long sink) leaves her
+    run(w, s, 30)
+    const x0 = s.px, z0 = s.pz
+    run(w, s, 120, mv)
+    const moved = Math.hypot(s.px - x0, s.pz - z0)
+    ok(s.swimming && moved > 3, `★ a swimmer on a sloping bed swims ${dir} (${moved.toFixed(2)} m in 2 s, swimming ${s.swimming})`)
+    ok(s.py >= bed(s.px) - 0.02, `  and never sinks into the bed going ${dir} (feet ${s.py.toFixed(2)}, bed ${bed(s.px).toFixed(2)})`)
+  }
+  // the glide is over a bed, not through a wall: a sheer 3 m underwater step still stops her at its foot
+  const w = terrainWorld(shape(x => x < 15 ? -6 : -3, [], [sea]))
+  const s = createLoco(12, -6, 0)
+  run(w, s, 120, { mvX: 1 })
+  ok(s.px < 15 - 0.29 && s.py < -5, `  an underwater wall still stops a swimmer (x ${s.px.toFixed(2)}, feet ${s.py.toFixed(2)})`)
+}
+
 // ── a fast hop that comes down on an UPHILL slope keeps its speed (Alex 11-18 after the Wilds relief:
 // "when I try to slide jump it seems like I'm catching something on the jump and it's canceling out the
 // momentum"). Airborne and falling, the rising land ahead reaches the feet a frame before the vertical
