@@ -66,7 +66,7 @@ check(fnv(mazes[0]) === L1_HASH, `#pin level-1 warren hash ${fnv(mazes[0])} === 
 const s0 = await st()
 check(s0?.level === 1 && walls(s0.grid) === walls(rows[0]), `#pin the fresh board is warren 1 at level 1 (level ${s0?.level})`)
 check(s0?.tune?.ghost === 3.5 && s0?.tune?.fright === 6.5 && s0?.tune?.scatter === 6 && s0?.tune?.chase === 18, `#pin level-1 pressure = s2 tuning ${JSON.stringify(s0?.tune)}`)
-check(/level 1/i.test((await hud()) ?? ''), `#pin HUD reads "${await hud()}"`)
+check(/warren 1/i.test((await hud()) ?? ''), `#pin HUD reads "${await hud()}"`) // MOVED 12-07 (M495): lark 12-07a §1 HUD 'level {n}' -> 'warren {n}' (79834f70 moved the level-2 probe, missed this one)
 rows.forEach((r, i) => { const g = graph(r); check(g.dead === 0 && g.bridges === 0 && g.reachable === g.cells, `#graph warren ${i + 1}: ${g.dead} dead ends, ${g.bridges} bridges, ${g.reachable}/${g.cells} reachable from spawn`) })
 check(new Set(mazes).size === mazes.length, '#graph every warren is different')
 
