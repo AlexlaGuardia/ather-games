@@ -13,6 +13,8 @@ import { aimAt } from './lib/aim.mts'
 import { collect, lootOf } from './lib/loot.mts'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 import { wildsStateKey } from '../src/app/shimmer/open/ather/wilds-base'
+// M446 s17: a full dewl stack is the game's cap (M381 4f843eada, Alex 12-03: dewls stack to 999; the old 99 stack TOOK the pile)
+import { DEWL_STACK } from '../src/app/shimmer/open/shared/inventory'
 // M446 s2: on the v2 Wilds the node state is per map (M396 s2b): 'open.mined.v1' -> 'open.mined.v1.ather2'; the game's own rule
 const MINED = wildsStateKey('open.mined.v1', ''), GATHER = wildsStateKey('open.gather.v1', '')
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -150,10 +152,10 @@ try {
     if (n === 1) {   // full: an existing dewl stack would take it, so the bag is emptied of dewls by the first kind's stack: fill that too
       const st = await ls('open.inv.v1') as { slots: ({ id: string; n: number } | null)[] }
       ok(st.slots.every(Boolean), 'full: every slot taken')
-      await p.evaluate(() => { const i = JSON.parse(localStorage.getItem('open.inv.v1')!); i.slots = i.slots.map((s: { id: string; n: number }) => s.id === 'dewl' ? { id: 'dewl', n: 99 } : s); localStorage.setItem('open.inv.v1', JSON.stringify(i)) })
+      await p.evaluate((DS: number) => { const i = JSON.parse(localStorage.getItem('open.inv.v1')!); i.slots = i.slots.map((s: { id: string; n: number }) => s.id === 'dewl' ? { id: 'dewl', n: DS } : s); localStorage.setItem('open.inv.v1', JSON.stringify(i)) }, DEWL_STACK)
       await load(); await travel(r.c); const row = (await lootOf(p)).find(o => o.item === 'dewl')
       if (row) { await p.evaluate((x, z) => (window as any).__ather.tp(x, z), row.x, row.z); let said = false; for (let i = 0; i < 12; i++) { await frame(); said ||= (await text()).includes('Your bag is full.'); await sleep(300) }
-        ok(said && (await bag()) === 99 && (await lootOf(p)).some(o => o.id === row.id), 'full: the dewls stay on the ground and the bag says why') } else ok(false, 'full: a dewl pile to try')
+        ok(said && (await bag()) === DEWL_STACK && (await lootOf(p)).some(o => o.id === row.id), 'full: the dewls stay on the ground and the bag says why') } else ok(false, 'full: a dewl pile to try')
       await p.evaluate(h => { const i = JSON.parse(localStorage.getItem('open.inv.v1')!); i.slots = i.slots.map((s: { id: string; n: number }) => s.id === 'dewl' ? { id: 'dewl', n: h } : s); localStorage.setItem('open.inv.v1', JSON.stringify(i)) }, have)
       await bagFill(false); await travel(r.c)
     }
