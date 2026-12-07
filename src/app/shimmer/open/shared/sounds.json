@@ -9835,6 +9835,7 @@
   "desc": "Eats a seed: it paints you its element",
   "source": "elevenlabs",
   "bus": "sfx",
+  "vol": 0.55,
   "licence": "ElevenLabs Creator plan (commercial)",
   "files": [
    "/sfx/el/arcade-voranyx-seed-el-1.mp3",
@@ -9855,6 +9856,7 @@
   "desc": "Boosting on gathered motes (loop)",
   "source": "elevenlabs",
   "bus": "sfx",
+  "vol": 0.2,
   "licence": "ElevenLabs Creator plan (commercial)",
   "files": [
    "/sfx/el/arcade-voranyx-boost-el-1.mp3",
