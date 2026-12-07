@@ -55,6 +55,8 @@ function Ladder({ id, sk, onBack }: { id: SkillId; sk: Skill; onBack: () => void
 
 /** tick length (px) out from the ruler's spine, per kind: milestones are the long marks, an unlock level reads notable */
 const TICK_LEN: Record<TickKind, number> = { longest: 30, long: 20, unlock: 13, short: 7 }
+/** px from an unlock row's top to its first card's middle (row py-1 + half a card) */
+const CARD_MID = 23
 
 /** ★ M501 s3: the vertical RULER. Level 1 at the bottom, climbing; every level a tick, milestones long (MILESTONE_RULE,
  *  a placeholder), unlocks hang off their level's tick; the spine is ember up to the keeper's level, which is marked; the
@@ -72,21 +74,22 @@ function Ruler({ id, level, rungs }: { id: SkillId; level: number; rungs: Rung[]
       data-ladder-rungs={rungs.length} data-ladder-groups={ticks.filter(t => t.rungs.length).length}>
       <div className="flex flex-col py-3">
         {[...ticks].reverse().map(t => {
-          const lit = level >= t.level, here = t.level === level, len = TICK_LEN[t.kind]
+          const lit = level >= t.level, here = t.level === level, len = TICK_LEN[t.kind], card = t.rungs.length > 0
+          const mid = card ? CARD_MID : '50%'   // on an unlock level the tick points at its FIRST card
           const label = here || t.kind === 'longest' || t.kind === 'long' || t.rungs.length > 0
           const fade = t.level > solid ? Math.max(0.15, 1 - (t.level - solid) / (RULER_RUNWAY + 1)) : 1
           return (
             <div key={t.level} data-tick={t.level} data-tick-kind={t.kind} data-tick-lit={lit ? '1' : '0'} {...(here ? { 'data-ruler-here': '' } : {})}
               className="relative flex items-center" style={{ minHeight: t.rungs.length ? 0 : t.kind === 'short' ? 7 : 12, opacity: fade }}>
-              <span className="w-9 shrink-0 pr-1.5 text-right tabular-nums leading-none" style={{ ...hearthDisplay,
+              <span className="w-10 shrink-0 pr-2.5 text-right tabular-nums leading-none" style={{ ...hearthDisplay, ...(card ? { alignSelf: 'flex-start', marginTop: CARD_MID - 6 } : {}),
                 fontSize: here ? 13 : t.kind === 'longest' ? 12.5 : 11, fontWeight: here || t.kind === 'longest' ? 800 : 600,
                 color: here ? H.ember : lit ? H.emberLo : H.inkSoft, visibility: label ? 'visible' : 'hidden' }}>{t.level}</span>
               <span className="relative w-9 shrink-0 self-stretch">
                 <span className="absolute inset-y-0 left-0 w-[2px]" style={{ background: lit ? H.ember : H.rule }} />
-                <span data-tick-bar className="absolute left-0 top-1/2 -translate-y-1/2" style={{ width: len, height: t.kind === 'longest' ? 3 : 2,
+                <span data-tick-bar className="absolute left-0 -translate-y-1/2" style={{ top: mid, width: len, height: t.kind === 'longest' ? 3 : 2,
                   background: lit ? H.ember : t.kind === 'short' ? H.rule : H.inkSoft }} />
-                {here && <span className="absolute left-[1px] top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full"
-                  style={{ background: H.ember, boxShadow: `0 0 0 2px ${H.paper}, 0 0 0 3px ${H.ember}` }} />}
+                {here && <span className="absolute left-[1px] h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                  style={{ top: mid, background: H.ember, boxShadow: `0 0 0 2px ${H.paper}, 0 0 0 3px ${H.ember}` }} />}
               </span>
               {t.rungs.length > 0 && <div className="flex min-w-0 flex-1 flex-col gap-1 py-1">{t.rungs.map(r => <RungCard key={`${r.kind}:${r.id}`} id={id} r={r} level={level} />)}</div>}
             </div>

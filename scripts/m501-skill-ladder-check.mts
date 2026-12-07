@@ -46,7 +46,7 @@ async function ladder(id: string) {
     const L = document.querySelector<HTMLElement>('[data-ladder]')
     if (!L) return null
     const bar = L.querySelector<HTMLElement>('[data-skill] .rounded-full > .rounded-full')
-    return { skill: L.dataset.ladder, level: Number(L.dataset.level), barTop: !!bar && bar.getBoundingClientRect().top < (L.querySelector('[data-rung]')?.getBoundingClientRect().top ?? 1e9),
+    return { skill: L.dataset.ladder, level: Number(L.dataset.level), barTop: !!bar && bar.getBoundingClientRect().bottom <= (L.querySelector('[data-ruler]')?.getBoundingClientRect().top ?? -1e9),   // s3: above the RULER (its rungs scroll)
       rungs: [...L.querySelectorAll<HTMLElement>('[data-rung]')].map(e => { const g = e.closest<HTMLElement>('[data-ladder-group]')
         return { id: e.dataset.rung, need: Number(e.dataset.need), lit: e.dataset.lit === '1', text: e.textContent ?? '', op: Number(getComputedStyle(e).opacity),
           group: g ? Number(g.dataset.ladderGroup) : null, head: g?.querySelector('[data-group-head]')?.textContent ?? '',
