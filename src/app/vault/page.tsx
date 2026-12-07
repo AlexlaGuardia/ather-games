@@ -58,6 +58,7 @@ import { mix, desat, rgba } from './lib/colour'
 import { drawRidge } from './lib/ridges'
 import TitleScene from './TitleScene'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { settleRunBest } from '@/lib/arcade/endless-best' // M495: only an endless run raises the endless best
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import ArcadeControls, { ArcadeKeyPlate } from '../_components/ArcadeControls'
 import DeskPhone from '../_components/DeskPhone'
@@ -293,9 +294,9 @@ export default function VaultPage() {
           else if (ev.type === 'death') {
             sfx.play('death'); shake.current = 0.4
             setScore(w.score); setDist(Math.floor(w.dist / 10)); setMotes(w.motesGot); setCause(ev.cause)
-            const b = saveBest(w.score); const isBest = w.score > 0 && w.score >= b
-            setBest(b); setNewBest(isBest)
-            if (modeRef.current === 'daily') setDailyBest(saveDailyBest('vault', w.score))
+            const rb = settleRunBest(modeRef.current, 'vault', w.score, { load: loadBest, save: saveBest }); const isBest = rb.isBest
+            setBest(rb.best); setNewBest(isBest)
+            if (rb.daily !== null) setDailyBest(rb.daily)
             overAtRef.current = performance.now()
             setPhase('dead')
             vo.play(isBest ? 'best' : 'over')

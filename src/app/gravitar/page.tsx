@@ -13,6 +13,7 @@ import ArcadeControls from '../_components/ArcadeControls'
 import DeskPhone from '../_components/DeskPhone'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { settleRunBest } from '@/lib/arcade/endless-best' // M495: only an endless run raises the endless best
 import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 import {
   makeWorld, tick, loadBest, saveBest, predict, shieldCost, mapPrint,
@@ -115,7 +116,7 @@ export default function GravitarPage() {
             window.setTimeout(() => sfx.play('over'), 220)
             if (isNewBest(w.score, prevBest)) window.setTimeout(() => sfx.play('best'), 620)
           }
-          if (ev.crashed) { sfx.play('crash'); overAtRef.current = performance.now(); setOver(true); if (w.score >= w.best) { saveBest(w.score); setBest(w.score) }; if (modeRef.current === 'daily') setDailyBest(saveDailyBest('gravitar', w.score)) }
+          if (ev.crashed) { sfx.play('crash'); overAtRef.current = performance.now(); setOver(true); const rb = settleRunBest(modeRef.current, 'gravitar', w.score, { load: loadBest, save: (s) => { if (s >= loadBest()) saveBest(s) } }); setBest(rb.best); if (rb.daily !== null) setDailyBest(rb.daily) }
           setFuel(w.ship.fuel)
           // trail
           trailRef.current.push(w.ship.x, w.ship.y)

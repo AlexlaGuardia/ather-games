@@ -14,6 +14,7 @@ import { mulberry32 } from '@/lib/arcade/rng'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
 import { screenMaxW, deckMaxW, cabinetMaxW, canvasDpr } from '@/lib/arcade/fit'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { settleRunBest } from '@/lib/arcade/endless-best' // M495: only an endless run raises the endless best
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 import {
@@ -235,10 +236,10 @@ export default function DriftlingPage() {
           const prevBest = modeRef.current === 'daily' ? loadDailyBest('driftling') : loadBest()
           window.setTimeout(() => sfx.play('over'), 220)
           if (isNewBest(w.score, prevBest)) window.setTimeout(() => sfx.play('best'), 620)
-          const b = saveBest(w.score)
-          setBest(b)
-          setNewBest(w.score > 0 && w.score >= b)
-          if (modeRef.current === 'daily') setDailyBest(saveDailyBest('driftling', w.score))
+          const rb = settleRunBest(modeRef.current, 'driftling', w.score, { load: loadBest, save: saveBest })
+          setBest(rb.best)
+          setNewBest(rb.isBest)
+          if (rb.daily !== null) setDailyBest(rb.daily)
           setPhase('dead'); deadAtRef.current = performance.now()
         }
         syncT.current += dt

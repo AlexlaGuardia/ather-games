@@ -10,6 +10,7 @@ import { mulberry32 } from '@/lib/arcade/rng'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
 import { screenMaxW, deckMaxW, cabinetMaxW, canvasDpr } from '@/lib/arcade/fit'
 import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { settleRunBest } from '@/lib/arcade/endless-best' // M495: only an endless run raises the endless best
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import {
   makeWorld,
@@ -176,9 +177,9 @@ export default function SquallPage() {
           setScore(w.score); setGraze(w.graze); setSurvived(w.time)
           // M494 s3: a beaten best's cue on the end screen; silent until its row is yay
           if (isNewBest(w.score, modeRef.current === 'daily' ? loadDailyBest('squall') : loadBest())) window.setTimeout(() => sfx.play('best'), 620)
-          const b = saveBest(w.score); const isBest = w.score > 0 && w.score >= b
-          setBest(b); setNewBest(isBest)
-          if (modeRef.current === 'daily') setDailyBest(saveDailyBest('squall', w.score))
+          const rb = settleRunBest(modeRef.current, 'squall', w.score, { load: loadBest, save: saveBest }); const isBest = rb.isBest
+          setBest(rb.best); setNewBest(isBest)
+          if (rb.daily !== null) setDailyBest(rb.daily)
           setPhase('dead'); deadAtRef.current = performance.now()
           vo.play(isBest ? 'best' : 'over')
         }
