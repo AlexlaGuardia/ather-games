@@ -69,7 +69,8 @@ export default function DailyLeaderboard({ gameId, accent, score, className = ''
         <div className="text-[10px] font-mono py-3 text-center" style={{ color: dim }}>loading…</div>
       ) : top.length === 0 ? (
         <div className="text-[10px] font-mono py-3 text-center" style={{ color: dim }}>
-          no runs yet today — set the pace
+          {/* M495 s1c: the signed 12-06b b7 line (docs/lines/arcade-ui-2026-12-06.md), same as the side panel's */}
+          no runs yet today · set the pace
         </div>
       ) : (
         <ol className="flex flex-col gap-0.5">
