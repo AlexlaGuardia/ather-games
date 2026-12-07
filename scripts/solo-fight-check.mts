@@ -7,6 +7,7 @@
 // Hooks: __fight (read), __ather.tp / look (MOVEMENT + aim only, stated), real R + real clicks.
 //   npx tsx scripts/solo-fight-check.mts [--url https://ather.games]
 import puppeteer from 'puppeteer-core'
+import { kindOf } from '../src/app/shimmer/open/ather/districts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -29,6 +30,20 @@ try {
   await sleep(3000); await p.mouse.click(550, 380); await sleep(800)
   const F = (k: string) => p.evaluate((f: string) => (window as any).__fight[f](), k)
   ok((await F('sharing')) === false && (await F('host')) === true, '1. alone: not sharing, its own host')
+  // M445 s2 (579a7882, 12-05): the Wilds start CLEAR and Greg's tile is all Brightstead ring / camp ground, so no stray wells up
+  // where the keeper lands. Setup (CHECK hooks, as m156-host-wilds): grey the nearest wild the game lets grey (wmGrey = greyAt)
+  // and set the keeper down on it (wmGoto + tp). The local populate is still what spawns the Hollows; assert 2 is unchanged.
+  await poll(async () => !!(await p.evaluate(() => (window as any).__ather.wmNodes?.('*', 400)?.length)), 30000)
+  const cands = ((await p.evaluate(() => (window as any).__ather.wmNodes('*', 400))) as { id: string; x: number; z: number }[]).filter(n => kindOf(n.id) === 'wilds')
+  let grey: { id: string; x: number; z: number } | null = null
+  for (const n of cands) if (await p.evaluate((i: string) => !!(window as any).__ather.wmGrey(i), n.id)) { grey = n; break }
+  console.log(`   setup: greyed ${grey ? `${grey.id} at (${grey.x.toFixed(0)}, ${grey.z.toFixed(0)})` : 'NONE'} of ${cands.length} wilds`)
+  if (grey) {
+    const g = grey
+    await p.evaluate((x: number, z: number) => (window as any).__ather.wmGoto(x, z), g.x, g.z)
+    await poll(() => p.evaluate((x: number, z: number) => { const s = (window as any).__ather.state?.(); return !!s && Math.hypot(s.px - x, s.pz - z) < 60 && !!(window as any).__fight }, g.x, g.z), 120000); await sleep(1500)
+    await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), g.x + 6, g.z + 6); await sleep(1500)
+  }
   ok(await poll(async () => ((await F('ids')) as H[]).length > 0, 120000), `2. Hollows spawn round a lone keeper (${((await F('ids')) as H[]).length})`)
   // R tap, polled: on a 1-2 fps box one 150 ms tap can fall between frames, so tap again until the stance says weapon
   let drawn = false
