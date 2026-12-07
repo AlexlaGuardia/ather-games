@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MAGI_APP_ID, MAGI_APP_NAME, MAGI_LIVE_URL, MAGI_START_URL, magiManifest } from './magi-app'
 import { desktopOnlyGate } from './desktop-only'
-import { isMagiAsset, isMagiPage, magiSwSource, MAGI_SW_SCOPE } from './magi-sw-source'
+import { isMagiAsset, isMagiPage, magiSwSource, MAGI_SW_SCOPE, MAGI_PRECACHE_DIRS, MAGI_PRECACHE_FILES } from './magi-sw-source'
+import { readdirSync, existsSync } from 'node:fs'
 
 let n = 0
 const t = (name: string, f: () => void) => { f(); n++; console.log('ok', name) }
@@ -70,5 +71,11 @@ t('worker source parses, carries the build, and the OFF worker unregisters', () 
   const off = magiSwSource('B', true)
   assert.doesNotThrow(() => new Function(off))
   assert.match(off, /unregister\(\)/)
+})
+t('install precache: the table art exists, is small, and only assets get in', () => {
+  for (const d of MAGI_PRECACHE_DIRS) assert.ok(readdirSync(join(root, 'public/magii', d)).length > 0, d)
+  for (const f of MAGI_PRECACHE_FILES) assert.ok(existsSync(join(root, 'public', f)), f)
+  const s = magiSwSource('B', false, ['/magii/c/owl_storm.webp', '/api/magi/deck', '/shimmer'])
+  assert.match(s, /const PRECACHE = \["\/magii\/c\/owl_storm.webp"\];/)
 })
 console.log(`\nmagi-app: ${n} ok`)

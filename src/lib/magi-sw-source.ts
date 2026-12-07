@@ -32,8 +32,16 @@ export function isMagiPage(pathname: string): boolean {
 }
 
 /** The worker script for one build. `off` = a worker that deletes its caches and unregisters itself. */
-export function magiSwSource(buildId: string, off = false): string {
+/** The small art every table draws (card faces, element + rune chips, the felt), kept at install so a FIRST offline
+ *  deal shows its cards (~1 MB). The heavy spirit renders + audio are kept only as they are fetched. */
+export const MAGI_PRECACHE_DIRS = ['c', 'elements-sm', 'runes-sm'] as const
+export const MAGI_PRECACHE_FILES = ['/magii/card.webp', '/magii/tavern-bg.webp', '/magii/tavern-table.webp'] as const
+
+/** The worker script for one build. `off` = a worker that deletes its caches and unregisters itself.
+ *  `precache` = asset paths fetched at install (only ones isMagiAsset accepts are kept). */
+export function magiSwSource(buildId: string, off = false, precache: readonly string[] = []): string {
   const B = JSON.stringify(String(buildId))
+  const PRE = JSON.stringify(precache.filter(u => isMagiAsset(u, '')))
   const P = JSON.stringify(MAGI_SW_PREFIX)
   if (off) return `// Magi service worker: OFF
 self.addEventListener('install', () => self.skipWaiting());
@@ -47,6 +55,7 @@ const BUILD = ${B};
 const PREFIX = ${P};
 const CACHE = PREFIX + BUILD;
 const PAGE = '/magi';
+const PRECACHE = ${PRE};
 const isMagiAsset = ${isMagiAsset.toString()};
 const isMagiPage = ${isMagiPage.toString()};
 const good = (r) => r && r.ok && r.status === 200 && r.type === 'basic';
@@ -54,6 +63,7 @@ self.addEventListener('install', (e) => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(async (c) => {
     try { const r = await fetch(PAGE, { cache: 'no-store', credentials: 'include' }); if (good(r)) await c.put(PAGE, r); } catch {}
+    await Promise.all(PRECACHE.map(async (u) => { try { if (await c.match(u)) return; const r = await fetch(u); if (good(r)) await c.put(u, r); } catch {} }));
   }));
 });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {

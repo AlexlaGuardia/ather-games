@@ -4,7 +4,7 @@
 //      does not; /magi/manifest.webmanifest starts + scopes at /magi
 //   2. OFFLINE (page AND every service-worker target cut off; asserted: a fetch from each fails):
 //      reload /magi -> the lobby shows (Sit Down) · Sit Down deals the board · my turn: draw a card · play one
-//      · count of card images that failed to load (reported; the match must still play)
+//      · every card image on the table drawn (the small table art is precached at install)
 //   3. an Ather page offline is NOT served by the Magi worker (it stays a browser offline error)
 // Legs: --leg desktop (1280x800) | --leg phone (390x844 iPhone UA, touch). Solo table: no Marks spent, nothing saved.
 //   npx tsx scripts/m393-magi-offline-check.mts [--leg desktop|phone] [--url https://ather.games] [--out docs/looks/m393-s1-2026-12-07]
@@ -103,7 +103,7 @@ try {
   await sleep(1000)
   await shot(p, 'c-offline-played')
   const imgs = await p.evaluate(() => { const a = [...document.images].filter(i => i.src.includes('/magii/')); return { all: a.length, broken: a.filter(i => i.complete && i.naturalWidth === 0).map(i => new URL(i.src).pathname) } })
-  console.log(`INFO [${leg}] offline card images: ${imgs.all - imgs.broken.length}/${imgs.all} drawn${imgs.broken.length ? ' · missing ' + imgs.broken.slice(0, 6).join(' ') : ''}`)
+  ok(imgs.all > 0 && imgs.broken.length === 0, `OFFLINE: every card image on the table drawn (${imgs.all - imgs.broken.length}/${imgs.all})${imgs.broken.length ? ' · missing ' + imgs.broken.slice(0, 6).join(' ') : ''}`)
   const pageErrs = errs.filter(e => !/Failed to fetch|NetworkError|net::ERR_INTERNET_DISCONNECTED|Load failed/i.test(e))
   ok(pageErrs.length === 0, `0 page errors other than the expected offline fetch failures${pageErrs.length ? ': ' + pageErrs.slice(0, 3).join(' | ') : ''}`)
 
