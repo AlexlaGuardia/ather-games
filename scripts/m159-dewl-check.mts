@@ -167,10 +167,10 @@ try {
     if (n === 1) {   // full: an existing dewl stack would take it, so the bag is emptied of dewls by the first kind's stack: fill that too
       const st = await ls('open.inv.v1') as { slots: ({ id: string; n: number } | null)[] }
       ok(st.slots.every(Boolean), 'full: every slot taken')
-      await p.evaluate((DS: number) => { const i = JSON.parse(localStorage.getItem('open.inv.v1')!); i.slots = i.slots.map((s: { id: string; n: number }) => s.id === 'dewl' ? { id: 'dewl', n: DS } : s); localStorage.setItem('open.inv.v1', JSON.stringify(i)) }, FILL || DEWL_STACK)
+      await p.evaluate((DS: number) => { const i = JSON.parse(localStorage.getItem('open.inv.v1')!); i.slots = i.slots.map((s: { id: string; n: number }) => s.id === 'dewl' ? { id: 'dewl', n: DS } : s); localStorage.setItem('open.inv.v1', JSON.stringify(i)); sessionStorage.setItem('m159.fresh', '1') }, FILL || DEWL_STACK)   // s18: fresh for this leg's reload too (1207-222520 red)
       await load(); await travel(r.c); const row = (await lootOf(p)).find(o => o.item === 'dewl')
       if (row) { await p.evaluate((x, z) => (window as any).__ather.tp(x, z), row.x, row.z); let said = false; for (let i = 0; i < 12; i++) { await frame(); said ||= (await text()).includes('Your bag is full.'); await sleep(300) }
-        ok(said && (await bag()) === DEWL_STACK && (await lootOf(p)).some(o => o.id === row.id), 'full: the dewls stay on the ground and the bag says why') } else ok(false, 'full: a dewl pile to try')
+        const still = (await lootOf(p)).some(o => o.id === row.id), b = await bag(); ok(said && b === DEWL_STACK && still, `full: the dewls stay on the ground and the bag says why (said ${said}, bag ${b} of ${DEWL_STACK}, pile there ${still})`) } else ok(false, 'full: a dewl pile to try')
       await p.evaluate(h => { const i = JSON.parse(localStorage.getItem('open.inv.v1')!); i.slots = i.slots.map((s: { id: string; n: number }) => s.id === 'dewl' ? { id: 'dewl', n: h } : s); localStorage.setItem('open.inv.v1', JSON.stringify(i)); sessionStorage.setItem('m159.fresh', '1') }, have)
       await bagFill(false); await travel(r.c)
     }
