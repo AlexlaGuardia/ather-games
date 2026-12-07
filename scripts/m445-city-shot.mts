@@ -59,7 +59,8 @@ async function leg(tag: string, q: string) {
 }
 // in Brightstead's ring (-655,-150 r 1100), by the plaza / district C; and the old road hub at (450,-950) where Alex's paint starts
 const SPOTS = [{ tag: 'plaza', x: -510, z: 125 }, { tag: 'hub', x: 470, z: -905 }]
-await leg('a-default-ground', '')
+// comic first: the fresh keeper's 'Who are you?' card covers the first leg's shots (run 1207-215904); the default leg then reloads a made keeper
 await leg('b-ground2-comic', '&ground2=comic')
+await leg('a-default-ground', '')
 console.log('page errors', errs.length, errs.slice(0, 3).join(' | '))
 await b.close()
