@@ -365,7 +365,9 @@ if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR 
       const rowsTest = (c: any, mut: boolean) => {
         const L = new Float32Array(W * H); for (let i = 0; i < W * H; i++) L[i] = M(i) ? -999 : 0.299 * buf[i * 4] + 0.587 * buf[i * 4 + 1] + 0.114 * buf[i * 4 + 2]
         let my = -1
-        if (mut) { my = Math.round(H * 0.3); for (let xx = Math.round(W * 0.1); xx < W * 0.9; xx++) if (xx % 16 < 12 && L[my * W + xx] > -999) L[my * W + xx] = Math.max(0, L[my * W + xx] - 18) }
+        // the synthetic line goes on the first row (from the bottom) whose ray meets level ground >= 40 m out (eye 1.6 m): mid-distance, like Alex's
+        if (mut) { const V0 = c.position.constructor; for (let y = 0; y < H && my < 0; y++) { const d = new V0(0, (y + 0.5) / H * 2 - 1, 0.5).unproject(c).sub(c.position).normalize(); if (d.y < 0 && 1.6 / -d.y >= 40) my = y }
+          if (my >= 0) for (let xx = Math.round(W * 0.1); xx < W * 0.9; xx++) if (xx % 16 < 12 && L[my * W + xx] > -999) L[my * W + xx] = Math.max(0, L[my * W + xx] - 24) }
         const V = c.position.constructor, lines: any[] = [], T = 8
         for (let y = 2; y < H - 3; y++) {
           const d = new V(0, (y + 0.5) / H * 2 - 1, 0.5).unproject(c).sub(c.position); if (d.y > -0.004) continue   // at/above the horizon
@@ -382,7 +384,7 @@ if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR 
           if (best || band) { const cx = best ? Math.round((best.x0 + best.x1) / 2) : W >> 1, dd = new V((cx + 0.5) / W * 2 - 1, (y + 0.5) / H * 2 - 1, 0.5).unproject(c).sub(c.position).normalize()
             let hit: number[] | null = null
             for (let t = 0.5; t < MAXD; t += 0.1) { const px = c.position.x + dd.x * t, py = c.position.y + dd.y * t, pz = c.position.z + dd.z * t; const gy = A.ground(px, pz); if (Number.isFinite(gy) && py <= gy) { hit = [+px.toFixed(1), +py.toFixed(1), +pz.toFixed(1), +t.toFixed(1)]; break } }
-            if (hit || y === my) lines.push({ y: H - 1 - y, run: best ? [best.x0, best.x1, best.hits, best.sg] : null, band, wp: hit }) } }
+            if ((hit && hit[3] >= 15) || y === my) lines.push({ y: H - 1 - y, run: best ? [best.x0, best.x1, best.hits, best.sg] : null, band, wp: hit }) } }
         return { lines, mutSeen: mut ? lines.some(l => l.y === H - 1 - my && l.run) : false, mutY: H - 1 - my } }
       for (const lift of LIFTS) for (let h = 0; h < HEADS; h++) for (const pitch of PITCHES) {
         const yaw = h * 2 * Math.PI / HEADS; eyes++
