@@ -29,7 +29,9 @@ try {
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds')
   await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
-  for (const [x, z] of [[-360, -170], [0, -340]]) {
+  // M446 s8: the v1 spots (-360,-170) / (0,-340) are STALE on v2 ather2 (first-wilds holds 0 starwillow: all Goldwood). Re-picked from the v2
+  // parse (relief OFF, as the game) = densest willow discs: w-1_-2 174 within 67 m / 549 in the 230 m ring, w-1_-3 165 / 436. Asserts unchanged.
+  for (const [x, z] of [[-1219, -1967], [-1379, -2669]]) {
     await wildsAt(p, x, z, { yaw: 0, pin: true })   // the game's travel streams the tile first (a bare far tp fell home to the Glade)
     await sleep(4000)
     const d = await p.evaluate(() => { const all = (window as any).__nodeTrees?.drawn?.() ?? []; const sw = all.filter((t: any) => t.kind === 'starwillow')
