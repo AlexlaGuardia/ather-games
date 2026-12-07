@@ -141,12 +141,15 @@ console.log('champ legs', JSON.stringify(champLegs))
 // ★ Alex 11-15: cleared ground must stay quiet. Give the stray top-up (every 1.5 s) a good while, standing on the node.
 await p.evaluate((x, z) => (window as any).__ather.tp(x, z + 5, 0), n.x, n.z)
 const idAtClear = await p.evaluate(() => (window as any).__ather.combat().nextId)
+// M446 s15: ownerAt answers the fused ZONE id (page.tsx zoneId), not the node id: compare strays to the zone at the node (was n.id = vacuous when they differ)
+const ownN = await p.evaluate((x: number, z: number) => (window as any).__ather.ownerAt(x, z) ?? null, n.x, n.z + 5)
+console.log('cleared node', n.id, 'its ground', ownN)
 for (let s = 0; s < 20; s += 5) {   // diagnostics only (play-quiet 11-24): who stands on the cleared ground, and since when
   await new Promise(r => setTimeout(r, 5000))
   console.log('quiet@' + (s + 5) + 's', JSON.stringify(await p.evaluate((id: string, n0: number, kx: number, kz: number) => { const A = (window as any).__ather, C = A.combat(), k = { x: kx, z: kz }
-    return C.hollows.filter((h: any) => A.ownerAt(h.x, h.z) === id).map((h: any) => ({ id: h.id, born: h.id >= n0 ? 'after' : 'before', kind: h.kind, st: h.state, pack: h.pack ?? null, d: Math.round(Math.hypot(h.x - k.x, h.z - k.z)) })) }, n.id, idAtClear, n.x, n.z + 5)))
+    return C.hollows.filter((h: any) => A.ownerAt(h.x, h.z) === id).map((h: any) => ({ id: h.id, born: h.id >= n0 ? 'after' : 'before', kind: h.kind, st: h.state, pack: h.pack ?? null, d: Math.round(Math.hypot(h.x - k.x, h.z - k.z)) })) }, ownN ?? n.id, idAtClear, n.x, n.z + 5)))
 }
-const quiet = await p.evaluate((id: string) => { const A = (window as any).__ather; return A.combat().hollows.filter((h: any) => A.ownerAt(h.x, h.z) === id).length }, n.id)   // strays on ITS ground (neighbours stay infested)
+const quiet = await p.evaluate((id: string) => { const A = (window as any).__ather; return A.combat().hollows.filter((h: any) => A.ownerAt(h.x, h.z) === id).length }, ownN ?? n.id)   // strays on ITS ground (neighbours stay infested)
 const ledgerRaw = await p.evaluate((k: string) => JSON.parse(localStorage.getItem(k) ?? 'null'), WK('ather.nodes.v2')); console.log(presentMsg('ather.nodes.v2', ledgerRaw))
 const ledger = ledgerRaw ?? {}
 // ★ nodes() is every STREAMED tile's infected nodes, so its length grows as tiles load (16 -> 23 on 11-18): ask whether
@@ -164,7 +167,13 @@ await new Promise(r => setTimeout(r, 1500))
 // the look; the TRUTH both read is infectedSet, so prove it from the other side too: a neighbour's ground still reads infected
 await shot(`${out}/node-6-borders.png`)
 await p.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })))
-const other = await p.evaluate((x: number, z: number) => { const ns = (window as any).__ather.nodes(); return ns.sort((a: any, b: any) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0] }, n.x, n.z)
+// M446 s15 (edesk 1207-184456): the nearest listed node (d:brightstead:B) read 'cleared ground' 3 m off it: log who OWNS each candidate's
+// ground (ownerAt = the fused ZONE id the HUD names), then stand on the nearest infected node whose ground is NOT the zone just cleared
+// (a node fused into the cleared node's zone clears with it); the HUD assert itself is unchanged
+const cands = await p.evaluate((x: number, z: number) => { const A = (window as any).__ather, ns = A.nodes()
+  return ns.map((m: any) => ({ id: m.id, x: m.x, z: m.z, d: Math.round(Math.hypot(m.x - x, m.z - z)), own: A.ownerAt(m.x, m.z + 3) ?? null })).sort((a: any, b: any) => a.d - b.d) }, n.x, n.z)
+console.log('cleared zone', ownN, 'other candidates', JSON.stringify(cands.slice(0, 8)))
+const other = cands.find((m: any) => m.id !== n.id && m.own && m.own !== ownN) ?? cands[0]
 await p.evaluate((x, z) => (window as any).__ather.tp(x, z + 3, 0), other.x, other.z)
 await p.waitForFunction(() => [...document.querySelectorAll('div,span')].some(d => !d.children.length && /infected ground/i.test(d.textContent ?? '')), { timeout: 30000 }).catch(() => {})
 const otherTag = await hudTag()
