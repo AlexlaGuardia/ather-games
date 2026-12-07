@@ -8,6 +8,7 @@
 // Canon says nothing about how manalic guns sound (checked 11-19): this is build/feel.
 
 import { getSettings } from './settings'
+import { shouldResume, type UserActivationLike } from './audio-resume'
 
 export type Layer = Record<string, number>
 export interface GunVoice { breath: Layer; sizzle: Layer; ring: Layer; thump: Layer }
@@ -39,6 +40,7 @@ export function resetVoices() { try { localStorage.removeItem(GUN_SOUND_KEY) } c
 
 // ── the engine: one AudioContext, made on the first shot (a shot is always a user gesture's consequence) ──
 let ctx: AudioContext | null = null, master: GainNode | null = null, noiseBuf: AudioBuffer | null = null
+let resuming = false   // M257 s8: a resume() still in flight (see audio-resume.ts)
 /** The ONE master bus (sfx.ts plays through it too: one context, not two). Valid after audio() returned a context. */
 export const masterBus = (): GainNode | null => master
 export function audio(): AudioContext | null {
@@ -49,7 +51,10 @@ export function audio(): AudioContext | null {
       if (!AC) return null
       ctx = new AC(); master = ctx.createGain(); master.connect(ctx.destination)
     }
-    if (ctx.state === 'suspended') void ctx.resume()
+    // M257 s8: audio() runs every frame (ambienceTick); an unconditional resume() before a gesture left one pending promise per frame
+    if (shouldResume(ctx.state, (navigator as { userActivation?: UserActivationLike }).userActivation, resuming)) {
+      resuming = true; ctx.resume().catch(() => {}).finally(() => { resuming = false })
+    }
     master!.gain.value = Math.max(0, Math.min(1, getSettings().volume ?? 0.7))
     return ctx
   } catch { return null }
