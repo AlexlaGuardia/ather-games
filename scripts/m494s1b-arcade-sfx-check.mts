@@ -20,9 +20,9 @@ const CABS = ['atherdash', 'dewdrop', 'driftling', 'gravitar', 'lucernyx', 'mana
 type Row = { id: string; area: string; status: string; files?: string[] }
 const rows = (JSON.parse(readFileSync('src/app/shimmer/open/shared/sounds.json', 'utf8')) as Row[]).filter(r => r.area.startsWith('arcade-'))
 
-// c4 static: no cabinet source references an arcade take or sounds.json
+// c4 static: no cabinet source imports sounds.json or hard-codes an arcade take path (since s2 the cabinets name the rows in comments and fetch takes via /arcade/sfx-takes)
 const walk = (d: string): string[] => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })
-const refs = CABS.flatMap(c => walk(`src/app/${c}`).filter(f => /\.(tsx?|mts)$/.test(f) && /sfx\/el\/arcade-|sounds\.json/.test(readFileSync(f, 'utf8'))))
+const refs = CABS.flatMap(c => walk(`src/app/${c}`).filter(f => /\.(tsx?|mts)$/.test(f) && /['"`]\/sfx\/el\/arcade-|import[^\n]*sounds\.json/.test(readFileSync(f, 'utf8'))))
 ok(refs.length === 0, `c4 no cabinet source names an arcade take or sounds.json (${refs.join(' ') || 'none'})`)
 
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required'] })
