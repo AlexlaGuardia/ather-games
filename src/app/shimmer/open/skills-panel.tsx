@@ -52,7 +52,7 @@ function Ladder({ id, sk, onBack }: { id: SkillId; sk: Skill; onBack: () => void
           const lit = sk.level >= g.level
           return (
             <section key={g.level} data-ladder-group={g.level} data-group-lit={lit ? '1' : '0'} className="flex flex-col gap-1.5">
-              <div data-group-head className="flex items-baseline gap-2 border-b pb-0.5" style={{ borderColor: lit ? H.ember : H.rule }}>
+              <div data-group-head className="sticky top-0 z-[1] flex items-baseline gap-2 border-b pb-0.5 pt-0.5" style={{ borderColor: lit ? H.ember : H.rule, background: H.paper }}>
                 <span className="text-[13px] font-bold" style={{ ...hearthDisplay, color: lit ? H.emberLo : H.inkSoft }}>{groupHeader(g.level)}</span>
                 {!lit && <span className="ml-auto text-[11.5px] font-bold whitespace-nowrap" style={{ ...hearthDisplay, color: H.inkSoft }}>Opens at {SKILL_META[id].name} {g.level}</span>}
               </div>

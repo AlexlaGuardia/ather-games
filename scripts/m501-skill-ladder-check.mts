@@ -60,9 +60,14 @@ for (const [id, w] of Object.entries(want)) {
   res[id] = L ? { level: L.level, n: L.rungs.length, lit: L.rungs.filter(r => r.lit).length, groups: L.groups.map(g => `${g.level}:${g.n}${g.lit ? '' : 'g'}`).join(' ') } : null
   if (!L) { bad.push(`${id}: clicking the skill opened no ladder`); continue }
   await p.screenshot({ path: `${out}/m501-${id}.png` })
+  const s2Groups = await p.evaluate(() => document.querySelectorAll('[data-ladder-group]').length > 0)
   if (id === 'rinning') {   // the long ladder, scrolled to its greyed end too (the look Alex asked about)
     await p.evaluate(() => { const s = document.querySelector('[data-ladder-rungs]'); if (s) s.scrollTop = 1e6 }); await sleep(400)
     await p.screenshot({ path: `${out}/m501-rinning-end.png` })
+    // scrolled to the end, the last group's header stays pinned at the top of the list (sticky): you always see which level
+    const pin = await p.evaluate(() => { const s = document.querySelector('[data-ladder-rungs]')!, hs = [...document.querySelectorAll<HTMLElement>('[data-group-head]')]
+      const last = hs[hs.length - 1]; return last ? Math.abs(last.getBoundingClientRect().top - s.getBoundingClientRect().top) : 1e9 })
+    if (s2Groups && pin > 6) bad.push(`rinning: last group header not pinned when scrolled (${pin.toFixed(0)}px off the top)`)
     await p.evaluate(() => { const s = document.querySelector('[data-ladder-rungs]'); if (s) s.scrollTop = 0 })
   }
   if (L.skill !== id || L.level !== w.level) bad.push(`${id}: ladder says ${L.skill} lv${L.level}`)
