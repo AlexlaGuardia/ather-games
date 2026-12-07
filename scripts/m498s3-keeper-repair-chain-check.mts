@@ -103,9 +103,10 @@ try {
   ok(mine?.title === ENTRY_TAKE_PAGE, `L2. the keeper's entry: "${mine?.title}"`)
 
   // ── H · Hollis: first, quote, pay ──
+  ok(await toDoor(), 'H1. the manatech door is in reach')
+  // read once AT Rune Hold (the market dresses the doors of the town the keeper stands in; at spawn it lists another town's)
   const keys = await p.evaluate(() => (window as any).__market.doors().map((d: any) => d.key)) as string[]
   ok(keys.includes('front:manatech'), `H0. Hollis's door is dressed for a public keeper (${keys.length} doors)`)
-  ok(await toDoor(), 'H1. the manatech door is in reach')
   await p.keyboard.press('KeyE')
   ok(await poll(async () => !!(await bubble()), 10000), 'H2. E at the door opens a talk')
   for (let i = 0; i < HOLLIS_FIRST.length; i++) {
