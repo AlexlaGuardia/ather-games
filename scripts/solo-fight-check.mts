@@ -40,14 +40,25 @@ try {
   console.log(`   setup: greyed ${grey ? `${grey.id} at (${grey.x.toFixed(0)}, ${grey.z.toFixed(0)})` : 'NONE'} of ${cands.length} wilds`)
   if (grey) {
     const g = grey
-    await p.evaluate((x: number, z: number) => (window as any).__ather.wmGoto(x, z), g.x, g.z)
-    await poll(() => p.evaluate((x: number, z: number) => { const s = (window as any).__ather.state?.(); return !!s && Math.hypot(s.px - x, s.pz - z) < 60 && !!(window as any).__fight }, g.x, g.z), 120000); await sleep(1500)
-    await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), g.x + 6, g.z + 6); await sleep(1500)
-    // diag only: where the keeper stands, and whether the game now counts the greyed node infected
-    const d = await p.evaluate((id: string) => { const w = window as any, st = w.__ather.state?.(), n = (w.__ather.wmNodes('*', 4000) ?? []).find((o: any) => o.id === id); return { px: st?.px, pz: st?.pz, zone: w.__ather.zone?.(), node: n } }, g.id)
+    // M500 (12-07): stand OUTSIDE the node's champion wake ring (nodes.ts WAKE_R 26 m) but still in its own country (nearest node =
+    // the greyed one). At 8.5 m the champion rose, and while a champion is up the strays' target is 0 (combat-layer populate
+    // `C.champ ? 0`: "during a champion fight the waves are the only adds"), so the old 6,6 offset could never see a stray.
+    const others = cands.filter(n => n.id !== g.id)
+    let spot = { x: g.x + 6, z: g.z + 6 }
+    for (const r of [40, 34, 46]) {
+      const hit = Array.from({ length: 16 }, (_, k) => ({ x: g.x + Math.cos(k * Math.PI / 8) * r, z: g.z + Math.sin(k * Math.PI / 8) * r }))
+        .find(q => others.every(n => Math.hypot(n.x - q.x, n.z - q.z) > Math.hypot(g.x - q.x, g.z - q.z) + 10))
+      if (hit) { spot = hit; break }
+    }
+    await p.evaluate((x: number, z: number) => (window as any).__ather.wmGoto(x, z), spot.x, spot.z)
+    await poll(() => p.evaluate((x: number, z: number) => { const s = (window as any).__ather.state?.(); return !!s && Math.hypot(s.px - x, s.pz - z) < 60 && !!(window as any).__fight }, spot.x, spot.z), 120000); await sleep(1500)
+    await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), spot.x, spot.z); await sleep(1500)
+    // diag only: where the keeper stands, whether the game counts the greyed node infected, and whether its champion is up
+    const d = await p.evaluate((id: string) => { const w = window as any, st = w.__ather.state?.(), n = (w.__ather.wmNodes('*', 4000) ?? []).find((o: any) => o.id === id); return { px: st?.px, pz: st?.pz, zone: w.__ather.zone?.(), node: n, champ: w.__fight.champ?.() } }, g.id)
     console.log(`   diag: ${JSON.stringify(d)}`)
   }
   ok(await poll(async () => ((await F('ids')) as H[]).length > 0, 120000), `2. Hollows spawn round a lone keeper (${((await F('ids')) as H[]).length})`)
+  console.log(`   diag: champ ${JSON.stringify(await F('champ'))}`)
   // R tap, polled: on a 1-2 fps box one 150 ms tap can fall between frames, so tap again until the stance says weapon
   let drawn = false
   for (let i = 0; i < 5 && !drawn; i++) {
