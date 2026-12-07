@@ -52,7 +52,8 @@ try {
   // ── D: the drive start card ──
   {
     const { p, errs, ev, poll, press } = await fresh(br)
-    await p.goto(`${url}/shimmer/open/continent?hour=13`, { waitUntil: 'load', timeout: 240000 })
+    // M457 (635381d3e, 12-06): a fresh keeper with no flag starts on the spine; D is the off-spine drive card, so say ?spine=0
+    await p.goto(`${url}/shimmer/open/continent?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
     const card = () => ev(() => /press any key to drive/i.test(document.body.innerText)) as Promise<boolean>
     ok(await poll(card, 180000), 'D. continent off the spine: "Press any key to drive" shows')
     await sleep(2000)
