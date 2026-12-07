@@ -146,7 +146,7 @@ try {
     localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 }))
     localStorage.setItem('open.tools.v1', JSON.stringify(s.TOOLS))
     localStorage.setItem('open.inv.v1', JSON.stringify(s.BAG))
-    for (const k of ['open.mined.v1', 'open.gather.v1']) localStorage.removeItem(k)
+    for (const k of ['open.mined.v1', 'open.gather.v1', 'open.mined.v1.ather2', 'open.gather.v1.ather2']) localStorage.removeItem(k)   // M446: v2 node state = .ather2
   }, { TUT, TOOLS, BAG } as any)
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
   for (let i = 0; i < 40; i++) { await sleep(2000); if (await p.$('[data-dial-btn="prospecting"]')) { await sleep(3000); break } }
@@ -194,7 +194,7 @@ try {
       for (let i = 0; i < 150 && await p.evaluate(() => !!(window as any).__ather.chan?.()); i++) await frame()
       await sleep(1500)
       const got = (await metalHeld(p, kind)) - had
-      const spent = await p.evaluate((id) => Object.keys(JSON.parse(localStorage.getItem('open.mined.v1') ?? '{}')).includes(id), P.id)
+      const spent = await p.evaluate((id) => Object.keys(JSON.parse(localStorage.getItem('open.mined.v1.ather2') ?? '{}')).includes(id), P.id)
       ok(spent && got >= 1 && got <= 3, `2f. the Starwillow spike worked the ${name}: +${got} ${kind} in the bag / at its feet (${((Date.now() - t0) / 1000).toFixed(0)} s)`)
       const after = await p.evaluate(() => document.body.innerText)
       ok(new RegExp(`${name}, growing back`).test(after), `2g. the worked ${name} is growing back`)
