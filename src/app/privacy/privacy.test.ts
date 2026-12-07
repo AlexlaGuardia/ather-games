@@ -36,5 +36,24 @@ ok(!/Signing in does not upload it/.test(page), '★ the old false line is gone'
 ok(/a copy of your keepers and your garden is kept on our\s+server/.test(page), "★ the open world's cloud save (saves row game 'open', M12) is named")
 ok(/picture of your garden, all from our server/.test(page), 'deletion lists the cluster picture')
 
+// M393: the Magi section is lark batch 12-07a §5 (SIGNED 2026-12-07, MAIN recommended split), word for word.
+{
+  let md: string | null = null
+  try { md = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-07a.md', 'utf8') } catch { /* canon repo absent: skip */ }
+  if (md) {
+    ok(/^\*\*SIGNED/.test(md), 'canon batch 12-07a is SIGNED')
+    const sec = md.split('**Body, MAIN (recommended, no semicolons):**')[1]?.split('**ALT')[0] ?? ''
+    const paras = sec.split('\n').filter(l => l.startsWith('> ') && l.length > 3).map(l => l.slice(2).trim())
+    ok(paras.length === 4, `found the 4 signed Magi paragraphs (${paras.length})`)
+    for (const p of paras) ok(page.includes(p), `★ /privacy carries the signed Magi line: "${p.slice(0, 50)}..."`)
+  }
+  ok(page.includes('<Section title="Magi">'), 'the Magi section title is the signed MAIN title')
+  // The last signed line is only true while deleteAccount erases every magi_*/purse* table (G4, M496).
+  const lazy = schema.match(/LAZY_PLAYER_TABLES = \[([\s\S]*?)\]/)?.[1] ?? ''
+  for (const t of ['magi_cards', 'magi_decks', 'magi_deck_current', 'magi_packets', 'magi_store_buys', 'magi_sleeves', 'magi_profile',
+    'purses', 'purse_tables', 'purse_moves', 'purse_migrations', 'purse_anomalies'])
+    ok(lazy.includes(`'${t}'`), `★ deleteAccount erases \`${t}\` (the page promises it)`)
+}
+
 if (fails.length) { for (const f of fails) console.log('  FAIL ', f); console.log(`privacy: ${pass} passed, ${fails.length} FAILED`); process.exit(1) }
 console.log(`privacy: ${pass}/0`)

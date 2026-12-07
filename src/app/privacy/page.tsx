@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description: 'What ather.games stores, what it does not, and how to delete your account.',
 }
 
-const UPDATED = '23 September 2026'
+const UPDATED = '7 December 2026'
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -131,6 +131,31 @@ export default function PrivacyPage() {
             If you post a score to a daily leaderboard, the board stores your display name, your score, and
             the time, and shows them publicly to anyone who opens that game. Pick a display name you are
             happy for strangers to see. Boards are kept per day and the older ones fall off.
+          </p>
+        </Section>
+
+        {/* M393: lark batch 12-07a §5, SIGNED 2026-12-07 (MAIN, recommended split). Verbatim; privacy.test.ts reads the canon file. */}
+        <Section title="Magi">
+          <p>
+            If you play Magi signed in, our server keeps what you need to play it on any device. That is the
+            cards you own and how many of each, the decks you build and which one you are using, a record of
+            each packet you open (what it cost and which cards came out), the cards you buy in the daily
+            store, and the sleeves you own and the one you use.
+          </p>
+          <p>
+            It also keeps your Marks purse, the one balance Magi shares with your keepers in the open world.
+            With it we keep each table you buy into, what you staked and what you were paid, so a pot is paid
+            out only once. We keep a short record of your recent purse changes to stop Marks being made from
+            nothing, and older entries are cleared as new ones come in. If an old purse from your browser was
+            moved into your account, we note it, so it can only be moved once. If a payment ever comes in
+            larger than the game can give, we write it down so we can check it.
+          </p>
+          <p>
+            At a shared table the other players see your username, and nothing else about you. If you play
+            signed out, you play for play coins and none of this is kept on our server.
+          </p>
+          <p>
+            Deleting your account deletes all of it.
           </p>
         </Section>
 

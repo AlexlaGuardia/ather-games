@@ -31,15 +31,34 @@ see its README). Status per line: **HAVE** (done, where) / **MISSING** (dev work
 | Feature graphic | 1024 x 500 PNG/JPG, no alpha | **HAVE (2 proposals, s2)** `docs/looks/m393-s2-2026-12-07/art/feature-{1,2}-1024x500.png` (RGB, no text): 1 the four elements fanned over the back, 2 the cursive M + a dealt row. **NEEDS ALEX** pick |
 | Phone screenshots | 2-8, 16:9 or 9:16, each side 320-3840 px (1080 x 1920 is safe) | **HAVE (7, s2)** `docs/looks/m393-s2-2026-12-07/screens/01..07.png`, 1080x1920, real play on prod /magi (360x640 Android @3x, signed-in test keeper, not owner): lobby, store, packet, deck builder, table, hand, played. Re-shoot: `scripts/m393-magi-store-shots.mts`. **NEEDS ALEX** keep/drop (the table shows the test handle `magi_player`) |
 | 7" / 10" tablet screenshots | optional, only if we declare tablet support | skip |
-| Short description | max 80 chars | **NEEDS ALEX** / @lark (player-facing) |
-| Full description | max 4000 chars | **NEEDS ALEX** / @lark; the page's own metadata line is the seed: "Play Magi, a tavern card game of sets and stakes. Four elements, seven runes, twenty truths, one winner." |
+| Short description | max 80 chars | **HAVE (SIGNED, lark 12-07a §4b MAIN, athernyx 8a2753b)** 77/80 chars: `Draw, discard, make three sets and call Magi! A tavern card game of Athernyx.` Paste file: `docs/looks/m393-s2-2026-12-07/listing/short-description.txt` |
+| Full description | max 4000 chars | **HAVE (SIGNED, lark 12-07a §4c MAIN)** 1206/4000 chars, verbatim below. Paste file: `docs/looks/m393-s2-2026-12-07/listing/full-description.txt`. **Dependency:** its last paragraph (*Sign in to keep...*) is only true once system-browser sign-in works in the app (§1); if the app ships before that, cut that paragraph (lark's own note) |
 | Category | Game > Card | **NEEDS ALEX** (one click) |
 | Contact email | public on the listing | **NEEDS ALEX** |
+
+### Full description (verbatim, SIGNED)
+```
+Pull up a chair. Magi is the card game they play in the taverns of Athernyx.
+
+You hold nine cards. Draw one, discard one, and build sets of three: one element, one rune. Make three sets before anyone else at the table and call Magi!
+
+Three cards alike make a Triad, worth 40. Three different spirits make a Spectrum, worth 25. Every card is one of four elements, Mana, Storm, Earth or Water, with a rune and a spirit of its own.
+
+Play a quick hand with the regulars, or join the queue and share a table with up to three other players. Any empty chair gets a regular.
+
+Start at The Fallen Cap in Ashfeld. Play enough hands and the doors open at The Slack Sail in Gale Haven and The Mooring Post in Michivile, where the buy-ins get bigger.
+
+Win Marks at the table and spend them on packets of new cards, today's cards in the store, and sleeves for the back of your deck. Some cards come in Gleam. A rare few come in Shimmer. Build your deck from the cards you own.
+
+Your first hand teaches you the game and costs nothing. No ads. Marks are earned at the table, never bought.
+
+Sign in to keep your cards, decks and Marks on any device. Your purse is the same one your keeper carries in Shimmer on ather.games.
+```
 
 ## 3. Policy pages
 | Item | Status |
 |---|---|
-| Privacy policy URL | **HAVE** `https://ather.games/privacy` (200, Sept 2026). **MISSING**: it says nothing about Magi's server data (cards, decks, packets, sleeves, store buys, the purse) — a Magi paragraph is owed before upload (legal text, @lark for wording, Alex signs) |
+| Privacy policy URL | **HAVE** `https://ather.games/privacy`, with the **Magi** section (lark 12-07a §5 MAIN, SIGNED 12-07, shipped M393 s5 after G4 = M496 deleteAccount erasing the 12 magi_*/purse* tables). `privacy.test.ts` checks the page against the canon file word for word |
 | Account deletion (Play requires an in-app path AND a web URL for apps with accounts) | **HAVE** web: `/privacy` has Delete account (`src/app/privacy/DeleteAccount.tsx`, `/api/auth/account`). **CHECK**: it must delete the magi_* rows too, and the app needs a link to it (lobby/account menu) |
 | Terms of service | not required by Play | `/terms` 404s; optional |
 
@@ -82,8 +101,8 @@ Collected only when the player signs in (Google); playing signed-out sends nothi
 | Item | Status |
 |---|---|
 | Play listing title (max 30 chars) | **DECIDED (Alex 12-07):** `Magi: Tavern Card Game` (22 chars). The launcher label under the icon stays `Magi` (`capacitor.config.json` appName / `strings.xml` app_name); Play does not require them to match. Check uniqueness in the Play console at upload |
-| Short + full description, What's new text | @lark (player-facing), Alex signs |
-| Magi paragraph for `/privacy` | @lark wording, Alex signs |
+| Short + full description | **SIGNED** lark 12-07a §4b/§4c MAIN (see §2). What's new text: still owed (@lark, Alex signs) |
+| Magi paragraph for `/privacy` | **SHIPPED** M393 s5 (lark 12-07a §5 MAIN, SIGNED) |
 
 ## 8. Order of operations once the account is open
 1. Alex opens the account (personal), verifies ID, sets developer name + email.
