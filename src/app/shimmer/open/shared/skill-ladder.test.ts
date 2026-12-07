@@ -1,6 +1,6 @@
 // M501 skill-ladder.ts: every rung maps to a REAL gate (locked one level under, open at its level, proved by calling the
 // gate itself), and every level gate the game has shows up as a rung. Run: npx tsx src/app/shimmer/open/shared/skill-ladder.test.ts
-import { skillLadder, rungLit, type Rung } from './skill-ladder'
+import { skillLadder, rungLit, ladderGroups, groupHeader, type Rung } from './skill-ladder'
 import { SKILL_IDS, type SkillId } from '../../engine/skills'
 import { TOOL_DEFS } from '../../engine/tools'
 import { levelWhy, levelNeed, FOCUSES } from '../ather/focuses'
@@ -63,6 +63,22 @@ for (const s of SWIMMERS) if (s.level > 0) ok(ids('rinning').has(s.id), `swimmer
 ok(!skillLadder('rinning', []).some(r => r.kind === 'swimmer'), 'no swimmer rung before the keeper has met one')
 ok(skillLadder('farming').length === 0 && skillLadder('mana').length === 0, 'Farming + Mana gate nothing by level: empty ladders')
 ok(skillLadder('forestry').length === 3 && skillLadder('prospecting').length === 3, 'Forestry + Prospecting: three crafted tiers each')
+
+// M501 s2: grouped by level. Every rung lands in exactly one group, at its own level; groups climb strictly; one group per
+// distinct level; order inside a group = ladder order; the header names the level.
+for (const skill of SKILL_IDS) {
+  const lad = skillLadder(skill, allMet), gs = ladderGroups(lad)
+  ok(gs.flatMap(g => g.rungs).map(r => `${r.kind}:${r.id}`).join() === lad.map(r => `${r.kind}:${r.id}`).join(), `${skill}: groups hold every rung once, in ladder order`)
+  ok(gs.length === new Set(lad.map(r => r.level)).size, `${skill}: one group per distinct level (${gs.length})`)
+  for (let i = 1; i < gs.length; i++) ok(gs[i - 1].level < gs[i].level, `${skill}: groups climb strictly (${gs[i - 1].level} then ${gs[i].level})`)
+  for (const g of gs) { ok(g.rungs.length > 0, `${skill}: no empty group at ${g.level}`); for (const r of g.rungs) ok(r.level === g.level, `${skill}/${r.id}: in the Level ${g.level} group but needs ${r.level}`) }
+}
+{ const gs = ladderGroups(skillLadder('rinning', allMet)); ok(gs.length > 1 && gs.length < skillLadder('rinning', allMet).length, `rinning: grouping folds the long ladder (${gs.length} groups)`) }
+ok(ladderGroups([]).length === 0, 'an empty ladder has no groups')
+{ const mk = (level: number, id: string): Rung => ({ level, kind: 'catch', id, name: id.toUpperCase(), icon: '' })
+  const gs = ladderGroups([mk(7, 'a'), mk(2, 'b'), mk(7, 'c'), mk(2, 'd')])
+  ok(gs.map(g => `${g.level}:${g.rungs.map(r => r.id).join('')}`).join() === '2:bd,7:ac', `unsorted input groups + sorts (${gs.map(g => g.level)})`) }
+ok(groupHeader(12) === 'Level 12', 'header names the level')
 
 if (fails.length) { console.log(`FAIL ${fails.length}\n  ` + fails.slice(0, 30).join('\n  ')); process.exit(1) }
 console.log(`skill-ladder: ${pass} pass`)

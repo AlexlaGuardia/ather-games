@@ -76,3 +76,15 @@ export function skillLadder(skill: SkillId, met: readonly string[] = []): Rung[]
 
 /** lit = the keeper's level has opened it */
 export const rungLit = (r: Rung, level: number) => level >= r.level
+
+/** ★ M501 s2 (Alex 12-07: Rinning's 32-rung ladder reads as a wall): the ladder GROUPED by level, one group per distinct
+ *  rung level, lowest first, each group's rungs in ladder order. Every ladder renders through this (consistency). */
+export interface RungGroup { level: number; rungs: Rung[] }
+export function ladderGroups(rungs: readonly Rung[]): RungGroup[] {
+  const by = new Map<number, Rung[]>()
+  for (const r of rungs) { const g = by.get(r.level); if (g) g.push(r); else by.set(r.level, [r]) }
+  return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([level, rs]) => ({ level, rungs: rs }))
+}
+
+/** Plain functional group header (UI words, owed to @lark). */
+export const groupHeader = (level: number) => `Level ${level}`
