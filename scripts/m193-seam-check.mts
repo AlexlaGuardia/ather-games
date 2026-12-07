@@ -29,7 +29,7 @@ if (CLUSTER && C) { const [KH, ...KA] = K, SEAT = ['nw', 'sw', 'se'] as const, K
   KM.forEach((k, i) => { const q = SEAT[i], o = C.offerQuarter(KH.id, k.name, q); if (!o.ok) throw new Error(`offer ${o.error}`)
     for (const m of C.getCluster(KH.id)!.members) C.consentOffer(m.user_id, q)
     const y = C.answerOffer(k.id, f.value.cluster_id, q, true, 0, 0); if (!y.ok) throw new Error(`answer ${y.error}`) }) }
-for (const [f, e] of [['--only=', 'SWEEP_ONLY'], ['--lifts=', 'LIFTS'], ['--hour=', 'HOUR'], ['--fslifts=', 'FS_LIFTS'], ['--maxd=', 'FS_MAXD'], ['--fsvariants=', 'FS_VARIANTS']]) { const a = process.argv.find(x => x.startsWith(f)); if (a) process.env[e] = a.slice(f.length) }   // as args too (edesk-check passes no env)
+for (const [f, e] of [['--only=', 'SWEEP_ONLY'], ['--lifts=', 'LIFTS'], ['--hour=', 'HOUR'], ['--fslifts=', 'FS_LIFTS'], ['--maxd=', 'FS_MAXD'], ['--fsvariants=', 'FS_VARIANTS'], ['--fsheads=', 'FS_HEADS'], ['--fspitches=', 'FS_PITCHES'], ['--hours=', 'FS_HOURS'], ['--shotsdir=', 'SHOTS_DIR']]) { const a = process.argv.find(x => x.startsWith(f)); if (a) process.env[e] = a.slice(f.length) }   // as args too (edesk-check passes no env)
 const KEYS_B64 = process.argv.find(a => a.startsWith('--keys-b64='))   // M193 s3: GARDEN_KEYS as an arg (edesk-check passes no env)
 const POS = process.argv.slice(2).filter(a => !a.startsWith('--'))
 const url = POS[0] ?? 'https://ather.games', q = POS[1] ?? '&ground=layers'
@@ -288,6 +288,20 @@ let fsweep: { eyes: number; px: number; hits: { at: number[]; px: number; wp: nu
 if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR ?? '/tmp', LIFTS = (process.env.FS_LIFTS ?? '0').split(',').map(Number)
   if (!q.includes('seamdebug=1')) throw new Error('--fullsweep needs &seamdebug=1 in the query (magenta = whatever lies under the top surface)')
   await p.setViewport({ width: 1280, height: 800 }); await sleep(1500)
+  // M193 s6: --hours=9,17 = the same sweep again after a reload at each extra hour (sun-shadow box edge at other sun angles);
+  // --fsheads=N headings (default 8), --fspitches=a,b,.. (default -0.04,-0.16; + = looking up); --fsrows = also look for a THIN
+  // SCREEN-ROW LINE on the ground (a 1-px row brighter/darker than the rows above AND below over a long dashed run, or a row whose
+  // mean over the whole width departs from its neighbours): Alex's 12-06 photo is a straight line across the view, which a crack
+  // filled by the underlay (no magenta) never trips. --fsrowmutate paints a synthetic dashed 1-px line into every base frame's
+  // pixels before the row test, to prove the detector sees one.
+  const HOURS = [process.env.HOUR ?? '14', ...(process.env.FS_HOURS ?? '').split(',').filter(Boolean)]
+  const HEADS = +(process.env.FS_HEADS ?? 8), PITCHES = (process.env.FS_PITCHES ?? '-0.04,-0.16').split(',').map(Number)
+  const ROWS = process.argv.includes('--fsrows'), ROWMUT = process.argv.includes('--fsrowmutate')
+  fsweep = { eyes: 0, px: 0, hits: [] }; let saved = 0; const rowTot = { eyes: 0, frames: 0, lines: 0, mutSeen: 0 }; const rowHits: string[] = []
+  for (const [hi, hour] of HOURS.entries()) {
+  if (hi) { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=${hour}${q}`, { waitUntil: 'load', timeout: 300000 })
+    await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__green, { timeout: 300000, polling: 1000 }); await sleep(4000) }
+  console.log(`== hour ${hour}`)
   const pts = await p.evaluate((step: number, only: string) => {
     const pr = (window as any).__probe; let s: any = null, best = -1
     for (const sc of pr.scenes) { let n = 0; sc.traverse(() => n++); if (n > best) { best = n; s = sc } }
@@ -301,7 +315,7 @@ if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR 
     const A = (window as any).__ather; out = out.filter(([x, z]) => Number.isFinite(A.ground(x, z)))
     return out
   }, step, process.env.SWEEP_ONLY ?? '')
-  console.log(`fullsweep: ${pts.length} spots x lifts ${LIFTS} x 8 headings x 2 pitches, whole scene, real materials`)
+  console.log(`fullsweep: ${pts.length} spots x lifts ${LIFTS} x ${HEADS} headings x pitches ${PITCHES}, whole scene, real materials, maxd ${process.env.FS_MAXD ?? 120}`)
   // M193 s5 (--fsvariants=base,rt0,rt4,near05,under0): each eye rendered once per GPU variant, holes counted per variant.
   //   base = the game's own default framebuffer (antialias:true); rt0 / rt4 = an offscreen target with 0 / 4 MSAA samples and its
   //   own 24-bit depth (MSAA off vs on, same GPU, no rebuild); near05 = camera near 0.05 -> 0.5 (10x depth precision at range);
@@ -312,11 +326,10 @@ if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR 
   const SC = process.argv.includes('--samplecast')
   console.log('GLINFO', JSON.stringify(await p.evaluate(() => { const pr = (window as any).__probe, r = pr.renderers[pr.renderers.length - 1], gl = r.getContext()
     const dbg = gl.getExtension('WEBGL_debug_renderer_info')
-    return { renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), attrs: gl.getContextAttributes(), SAMPLES: gl.getParameter(gl.SAMPLES), SAMPLE_BUFFERS: gl.getParameter(gl.SAMPLE_BUFFERS), DEPTH_BITS: gl.getParameter(gl.DEPTH_BITS), STENCIL_BITS: gl.getParameter(gl.STENCIL_BITS), MAX_SAMPLES: gl.getParameter(gl.MAX_SAMPLES), logDepth: !!r.capabilities?.logarithmicDepthBuffer, reversedDepth: !!r.capabilities?.reversedDepthBuffer, dpr: r.getPixelRatio(), W: gl.drawingBufferWidth, H: gl.drawingBufferHeight } })))
-  fsweep = { eyes: 0, px: 0, hits: [] }; let saved = 0
+    return { renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), attrs: gl.getContextAttributes(), SAMPLES: gl.getParameter(gl.SAMPLES), SAMPLE_BUFFERS: gl.getParameter(gl.SAMPLE_BUFFERS), DEPTH_BITS: gl.getParameter(gl.DEPTH_BITS), STENCIL_BITS: gl.getParameter(gl.STENCIL_BITS), MAX_SAMPLES: gl.getParameter(gl.MAX_SAMPLES), vis: document.visibilityState, logDepth: !!r.capabilities?.logarithmicDepthBuffer, reversedDepth: !!r.capabilities?.reversedDepthBuffer, dpr: r.getPixelRatio(), W: gl.drawingBufferWidth, H: gl.drawingBufferHeight } })))
   const byV: Record<string, { eyes: number; px: number; frames: number }> = Object.fromEntries(VARS.map(v => [v, { eyes: 0, px: 0, frames: 0 }]))
   for (const [x, z] of pts) {
-    const res = await p.evaluate(async (x: number, z: number, LIFTS: number[], MAXD: number, VARS: string[], SC: boolean, SAVEALL: boolean) => {
+    const res = await p.evaluate(async (x: number, z: number, LIFTS: number[], MAXD: number, VARS: string[], SC: boolean, SAVEALL: boolean, HEADS: number, PITCHES: number[], ROWS: boolean, ROWMUT: boolean) => {
       const pr = (window as any).__probe, r = pr.renderers[pr.renderers.length - 1]; let s: any = null, best = -1
       for (const sc of pr.scenes) { let n = 0; sc.traverse(() => n++); if (n > best) { best = n; s = sc } }
       const A = (window as any).__ather, g = A.ground(x, z); A.pin(false); A.tp(x, z, 0, g); A.pin(true)
@@ -345,8 +358,34 @@ if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR 
           if (!hit) continue
           n++; if (P.length < 8) { P.push(xx, H - 1 - y); wp.push(...hit) } }
         return { n, P, wp } }
-      for (const lift of LIFTS) for (let h = 0; h < 8; h++) for (const pitch of [-0.04, -0.16]) {
-        const yaw = h * Math.PI / 4; eyes++
+      // M193 s6 row-line test (see --fsrows): L = luma; a pixel is on a thin row line when it is brighter (or darker) than BOTH the
+      // row above and below by > T while those two agree within T/2 (a line, not a step/edge); same-sign hits chain into a run
+      // (gaps <= 4 px: tufts break a dashed line); a run of >= 30 hits spanning >= 60 px counts, and so does a row whose mean
+      // thin-line response over >= half the width is > 3 (a faint full-width band). Only below-horizon, non-magenta pixels.
+      const rowsTest = (c: any, mut: boolean) => {
+        const L = new Float32Array(W * H); for (let i = 0; i < W * H; i++) L[i] = M(i) ? -999 : 0.299 * buf[i * 4] + 0.587 * buf[i * 4 + 1] + 0.114 * buf[i * 4 + 2]
+        let my = -1
+        if (mut) { my = Math.round(H * 0.3); for (let xx = Math.round(W * 0.1); xx < W * 0.9; xx++) if (xx % 16 < 12 && L[my * W + xx] > -999) L[my * W + xx] = Math.max(0, L[my * W + xx] - 18) }
+        const V = c.position.constructor, lines: any[] = [], T = 8
+        for (let y = 2; y < H - 3; y++) {
+          const d = new V(0, (y + 0.5) / H * 2 - 1, 0.5).unproject(c).sub(c.position); if (d.y > -0.004) continue   // at/above the horizon
+          let hits = 0, sg = 0, gap = 0, x0 = 0, best: any = null, sum = 0, cnt = 0
+          const close = (xe: number) => { if (hits >= 30 && xe - x0 >= 60 && (!best || hits > best.hits)) best = { x0, x1: xe, hits, sg } }
+          for (let xx = 3; xx < W - 3; xx++) { const i = y * W + xx, l = L[i], a = L[i - W], b = L[i + W]
+            if (l < 0 || a < 0 || b < 0) { close(xx - gap); hits = sg = 0; gap = 0; continue }
+            sum += l - (a + b) / 2; cnt++
+            const t = Math.abs(a - b) < T / 2 ? (l - a > T && l - b > T ? 1 : a - l > T && b - l > T ? -1 : 0) : 0
+            if (t && (t === sg || !hits)) { if (!hits) { x0 = xx; sg = t } hits++; gap = 0 }
+            else if (hits && ++gap > 4) { close(xx - gap); hits = sg = 0; gap = 0 } }
+          close(W - 3 - gap)
+          const band = cnt > W * 0.5 && Math.abs(sum / cnt) > 3 ? +(sum / cnt).toFixed(2) : 0
+          if (best || band) { const cx = best ? Math.round((best.x0 + best.x1) / 2) : W >> 1, dd = new V((cx + 0.5) / W * 2 - 1, (y + 0.5) / H * 2 - 1, 0.5).unproject(c).sub(c.position).normalize()
+            let hit: number[] | null = null
+            for (let t = 0.5; t < MAXD; t += 0.1) { const px = c.position.x + dd.x * t, py = c.position.y + dd.y * t, pz = c.position.z + dd.z * t; const gy = A.ground(px, pz); if (Number.isFinite(gy) && py <= gy) { hit = [+px.toFixed(1), +py.toFixed(1), +pz.toFixed(1), +t.toFixed(1)]; break } }
+            if (hit || y === my) lines.push({ y: H - 1 - y, run: best ? [best.x0, best.x1, best.hits, best.sg] : null, band, wp: hit }) } }
+        return { lines, mutSeen: mut ? lines.some(l => l.y === H - 1 - my && l.run) : false, mutY: H - 1 - my } }
+      for (const lift of LIFTS) for (let h = 0; h < HEADS; h++) for (const pitch of PITCHES) {
+        const yaw = h * 2 * Math.PI / HEADS; eyes++
         let first: number[] | null = null
         for (const v of VARS) {
           const F = new Set(v.split('+')), rtk = [...F].find(f => f.startsWith('rt'))
@@ -367,6 +406,7 @@ if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR 
           else { r.render(s, c); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf) }
           unders.forEach((o, i) => { o.visible = true; o.material.side = side0[i]; [o.material.polygonOffset, o.material.polygonOffsetFactor, o.material.polygonOffsetUnits] = po0[i] }); grounds.forEach((o, i) => { o.material = gm0[i] }); if (F.has('top0') || F.has('gu')) others.forEach(o => { o.visible = true })
           const k = count(c)
+          const rw = ROWS && v === VARS[0] && !rt ? rowsTest(c, ROWMUT) : null
           if (v === VARS[0] && k.n) first = [k.P[0], k.P[1]]
           // --samplecast: CPU ray casts (f64, Moller-Trumbore) through the centre + the 4 standard 4x MSAA sample offsets of that pixel,
           // against every ground (top) and underlay triangle: which surface does each sample's ray meet first, and how far apart are they?
@@ -386,22 +426,30 @@ if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR 
               cast.push({ off: [ox, oy], top: best.top.map((x: number) => +(+x).toFixed(4)), under: best.under.map((x: number) => +(+x).toFixed(4)), dir: [d.x, d.y, d.z].map(x => +x.toFixed(5)) }) }
             out.push({ v: 'samplecast', cast, eye: [x, z, yaw, pitch], px: first }) }
           const at = first ? Array.from(buf.slice(((H - 1 - first[1]) * W + first[0]) * 4, ((H - 1 - first[1]) * W + first[0]) * 4 + 4)) : null
-          out.push({ v, lift, yaw: +yaw.toFixed(2), pitch, n: k.n, P: k.P, wp: k.wp, at, png: (k.n || SAVEALL) && !rt ? r.domElement.toDataURL('image/png') : null })
+          const rl = rw ? rw.lines.filter((l: any) => !ROWMUT || l.y !== rw.mutY) : []
+          out.push({ v, lift, yaw: +yaw.toFixed(2), pitch, n: k.n, P: k.P, wp: k.wp, at, rows: rw ? rl : null, mutSeen: rw?.mutSeen, png: (k.n || SAVEALL || rl.length) && !rt ? r.domElement.toDataURL('image/png') : null })
         } }
       return { eyes, out, unders: unders.length }
-    }, x, z, LIFTS, +(process.env.FS_MAXD ?? 120), VARS, SC, process.argv.includes('--saveall'))
+    }, x, z, LIFTS, +(process.env.FS_MAXD ?? 120), VARS, SC, process.argv.includes('--saveall'), HEADS, PITCHES, ROWS, ROWMUT)
     for (const v of VARS) byV[v].eyes += res.eyes
     if (VARS.includes('under0') && !res.unders) console.log('  (no underlay meshes tagged: under0 = base)')
     for (const h of res.out) { if (h.skip) { console.log('  skip', h.v, h.skip); continue }
       if (h.v === 'samplecast') { console.log('  SAMPLECAST eye', JSON.stringify(h.eye), 'px', JSON.stringify(h.px)); for (const k of h.cast) console.log('    off', JSON.stringify(k.off), 'top [t,tri,baryMin]', JSON.stringify(k.top), 'under', JSON.stringify(k.under)); continue }
       if (h.at) console.log('  rgba@first', h.v, JSON.stringify(h.at), 'eye', x, z, h.yaw, h.pitch)
+      if (h.rows) { rowTot.eyes++; if (h.mutSeen) rowTot.mutSeen++
+        if (h.rows.length) { rowTot.frames++; rowTot.lines += h.rows.length; const f = `${dir}/row-h${hour}-${x}_${z}_${h.lift}_${h.yaw}_${h.pitch}.png`
+          if (h.png && saved++ < 40) (await import('node:fs')).writeFileSync(f, Buffer.from(h.png.split(',')[1], 'base64'))
+          const ln = `  ROWLINE hour ${hour} eye ${x} ${z} lift ${h.lift} yaw ${h.yaw} pitch ${h.pitch}: ${h.rows.slice(0, 4).map((l: any) => `y${l.y} run${JSON.stringify(l.run)} band${l.band} world${JSON.stringify(l.wp)}`).join(' | ')}${h.png && saved <= 40 ? ' ' + f : ''}`
+          rowHits.push(ln); if (rowHits.length <= 120) console.log(ln) } }
       if (!h.n) { if (h.png && saved++ < 30) { const f = `${dir}/all-${h.v}-${x}_${z}_${h.yaw}_${h.pitch}.png`; (await import('node:fs')).writeFileSync(f, Buffer.from(h.png.split(',')[1], 'base64')) } continue }
       byV[h.v].px += h.n; byV[h.v].frames++
       if (h.v === VARS[0]) { fsweep.px += h.n; fsweep.hits.push({ at: [x, z, h.lift, h.yaw, h.pitch], px: h.n, wp: h.wp }) }
       const f = `${dir}/full-${h.v}-${x}_${z}_${h.lift}_${h.yaw}_${h.pitch}.png`; if (h.png && saved++ < 30) (await import('node:fs')).writeFileSync(f, Buffer.from(h.png.split(',')[1], 'base64'))
       console.log('  hole', h.v, 'px', h.n, 'world', JSON.stringify(h.wp), 'eye', x, z, 'lift', h.lift, 'yaw', h.yaw, 'pitch', h.pitch, 'first', JSON.stringify(h.P), h.png && saved <= 30 ? f : '') } }
-  fsweep.eyes = byV[VARS[0]].eyes
-  console.log('VARIANTS (holes per variant, same eyes):'); for (const v of VARS) console.log(`  ${v.padEnd(7)} eyes ${byV[v].eyes}  hole px ${byV[v].px}  frames ${byV[v].frames}`)
+  fsweep.eyes += byV[VARS[0]].eyes
+  console.log(`VARIANTS hour ${hour} (holes per variant, same eyes):`); for (const v of VARS) console.log(`  ${v.padEnd(7)} eyes ${byV[v].eyes}  hole px ${byV[v].px}  frames ${byV[v].frames}`)
+  }   // hours
+  if (ROWS) console.log(`ROWS: ${rowTot.eyes} eyes, ${rowTot.frames} frames with a row line, ${rowTot.lines} lines${ROWMUT ? `; synthetic line seen in ${rowTot.mutSeen}/${rowTot.eyes}` : ''}`)
   console.log(`fullsweep: ${fsweep.eyes} eyes, ${fsweep.px} hole px in ${fsweep.hits.length} frames`) }
 const fails: string[] = [], ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails.push(m) }
 if (fsweep) ok(fsweep.px === 0 && fsweep.eyes > 0, `full-scene sweep: nothing under the top surface shows through it from ${fsweep.eyes} eyes (${fsweep.px} px in ${fsweep.hits.length} frames)`)
