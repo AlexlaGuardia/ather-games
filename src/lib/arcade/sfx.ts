@@ -237,7 +237,8 @@ export class SfxManager<Id extends string> {
     const now = this.ac.currentTime
     const gap = this.cfg.throttle?.[id]
     if (gap) {
-      if (now - (this.lastAt[id] ?? -1) < gap / 1000) return
+      const prev = this.lastAt[id] // s2b: unset = never played (a `?? -1` muted a long-gap event in the context's first seconds)
+      if (prev !== undefined && now - prev < gap / 1000) return
       this.lastAt[id] = now
     }
     const take = this.takeFor(id)

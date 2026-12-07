@@ -26,7 +26,7 @@ const probe = (p: Page) => p.evaluate(() => (window as unknown as { __arcadeSfx?
 
 // a title-screen button by its text (the mode pick); false if absent
 const clickText = (p: Page, txt: string) => p.evaluate((t) => {
-  const b = [...document.querySelectorAll('button')].find(x => x.textContent?.trim().toLowerCase() === t)
+  const b = [...document.querySelectorAll('button')].find(x => (x.textContent?.trim().toLowerCase() ?? '').startsWith(t)) // 'daily #N'
   if (b) (b as HTMLButtonElement).click(); return !!b
 }, txt)
 const override = (g: string, ev: string) => { const row = rows.find(r => r.id === `arcade-${g}-${ev}`)!; return { id: row.id, want: row.files![1], other: row.files![0] } }
