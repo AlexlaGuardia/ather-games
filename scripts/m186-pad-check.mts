@@ -10,6 +10,7 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync, existsSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
+import { aimAt } from './lib/aim.mts'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), deskOnly = process.argv.includes('--desk-only'), phoneOnly = process.argv.includes('--phone-only')
@@ -146,15 +147,26 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
           await sleep(4000); if ((await p.evaluate(() => (window as any).__ather.zone())) === 'wilds') break
         }
         await sleep(8000)
-        const TM = 1000, wx = P.sx + P.tx * TM, wz = P.sz + P.ty * TM, dx = P.cx + P.tx * TM - wx, dz = P.cz + P.ty * TM - wz
-        const yaw = Math.atan2(-dx, -dz), pitch = -Math.atan2(P.sy + 1.6 - (P.cy + 0.55 * P.s), Math.hypot(dx, dz))
-        let aimed: { id: string } | null = null
-        for (let i = 0; i < 12 && aimed?.id !== P.id; i++) {
-          await p.evaluate((a) => { const A = (window as any).__ather; A.tp(a.wx, a.wz, a.yaw); A.look(a.yaw, a.pitch) }, { wx, wz, yaw, pitch }); await sleep(2500)
-          await p.evaluate((a) => (window as any).__ather.look(a.yaw, a.pitch), { yaw, pitch }); await frames(3)
-          aimed = await p.evaluate(() => (window as any).__ather.crystal())
+        // M446 s6: the offline v2 parse only gets the keeper INTO the tile; the Aqual node it aims at is one the GAME holds there
+        // (window.__wildsNodes), as m353 (1430b42d) / m159 (2c26c8b0) do: the game's parse applies roads / keep-out / node zones the
+        // offline one does not, so on prod the offline pick never stood under the crosshair (edesk m186-pad-check-world-1207-105245: null).
+        const TM = 1000, ox = P.cx + P.tx * TM, oz = P.cz + P.ty * TM
+        type Near = { crystals: { id: string; x: number; z: number; kind: string }[] } | null
+        let near: Near = null
+        for (let i = 0; i < 30; i++) { near = await p.evaluate((x, z) => (window as any).__wildsNodes?.(x, z, 400) ?? null, ox, oz) as Near; if (near?.crystals.length) break; await sleep(1000) }
+        const cands = (near?.crystals ?? []).filter(o => o.kind === 'water').sort((a, b) => Math.hypot(a.x - ox, a.z - oz) - Math.hypot(b.x - ox, b.z - oz)).slice(0, 4)
+        console.log(`   ${P.tile}: the game holds ${cands.length} Aqual node(s) near ${P.id}${cands.length ? ` (${cands.map(o => o.id).join(', ')})` : ''}`)
+        let aimed: { id: string } | null = null, want = ''
+        outer: for (const o of cands) for (const [ddx, ddz] of [[4, 0], [-4, 0], [0, 4], [0, -4], [5, 5], [-5, -5]]) {
+          await p.evaluate((x, z) => (window as any).__ather.tp(x, z), o.x + ddx, o.z + ddz); await sleep(1500); await frames(2)
+          for (let i = 0; i < 4; i++) {
+            await aimAt(p, o.x, o.z, 0.5); await frames(2)
+            aimed = await p.evaluate(() => (window as any).__ather.crystal())
+            if (aimed?.id === o.id) { want = o.id; break outer }
+            await sleep(500)
+          }
         }
-        ok(aimed?.id === P.id, `${vp}: 7. aimed at the Aqual node (${JSON.stringify(aimed)})`)
+        ok(!!want && aimed?.id === want, `${vp}: 7. aimed at the Aqual node (${JSON.stringify(aimed)})`)
         await press('X')
         ok(await poll(() => p.evaluate(() => !!(window as any).__ather.chan?.()), 10000), `${vp}: 7. X starts the mine (${JSON.stringify(await p.evaluate(() => (window as any).__ather.chan?.()))})`)
       }
