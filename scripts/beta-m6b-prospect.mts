@@ -117,6 +117,9 @@ for (let i = 0; i < 40 && !aimed; i++) { await sleep(1500); await p.evaluate((a)
 if (aimed?.id !== P.id) { const G = await aimGameNode(p, cwx, cwz, 'seep_s'); res.seepSwapped = G?.id ?? 'none held'; if (G) { P.id = G.id; aimed = await A('crystal') } }
 res.aimed = aimed; res.stance = (await A<any>('stance'))?.kind
 seen.hudAtNode = await text(); await shot('5-at-node'); res.lockAtNode = await p.evaluate(() => !!document.pointerLockElement)
+// M446 s13 probe (edesk 1207-152822: locked, stowed, aimed, four clicks, chan() never began): M68 s3a keeps a LIVE tutorial keeper's
+// spike socket empty until Otto lights it (rinsticks.ts › loadTools / glade-tutorial.ts › socketLit). Say what the newborn holds.
+res.toolsAtNode = await p.evaluate(() => Object.keys((window as any).__ather.tools?.() ?? {})); res.tutAtNode = await p.evaluate(() => { try { const t = JSON.parse(localStorage.getItem('open.tutorial.v1') ?? 'null'); return t && { live: t.live, gifts: t.gifts, heard: t.heard } } catch { return 'unreadable' } })
 // 5 · the player's own acts: stowed (hold R if not), then a real click on the node
 if (res.stance !== 'stowed') { await p.keyboard.down('KeyR'); await sleep(1200); await tick(2); await p.keyboard.up('KeyR'); await sleep(500); res.stance = (await A<any>('stance'))?.kind; res.stowedByR = true; seen.hudAfterR = await text() }
 // the crosshair stays where the aim left it (a swapped node was aimed by aimGameNode, not the offline yaw/pitch)
@@ -135,6 +138,7 @@ const work = async (label: string, isMined: () => Promise<boolean | null>, aim: 
   for (let c = 0; c < 4 && !(await isMined()); c++) {
     const locked = await lock(); await aim(); await tick(3); if (c === 0) seen[`hudBefore_${label}`] = await text()
     await p.mouse.click(500, 320); attempts.push(`click ${label}`); await tick(2)
+    if (c === 0) seen[`toastNow_${label}`] = (await text()).split(' | ').slice(-4).join(' | ')   // M446 s13: the word the click got, before it fades
     const began = await A<{ id: string } | null>('chan')
     const w = await waitFor(clk, async () => { await tick(1, 0); return !(await A('chan')) }, { gameS: 30, minRealS: 2, capRealS: 400 })
     log.push({ locked, began: began?.id ?? null, ended: w.ok, gameS: +w.gameS.toFixed(1), realS: +w.realS.toFixed(0) })
