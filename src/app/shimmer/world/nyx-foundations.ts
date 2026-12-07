@@ -241,3 +241,9 @@ export function foundationCached(d: Parameters<typeof foundationOf>[0], heightAt
   cache.set(d.b, f)
   return f
 }
+/** THE door step the game uses (M448, 12-07): the foundation's step when pads are on (moved out from a hill by `shift`), else the
+ *  plan step. MarketView draws, reaches AND measures the walk-off from this one point: the walk-off once read the plan step while
+ *  the Mug's desk stood 7 m+ out, so its panel closed the moment it opened. */
+export function doorStep(d: Parameters<typeof foundationOf>[0], heightAt: (x: number, z: number) => number, pads: boolean): { x: number; y: number; z: number } {
+  return (pads ? foundationCached(d, heightAt)?.at : null) ?? d.at
+}

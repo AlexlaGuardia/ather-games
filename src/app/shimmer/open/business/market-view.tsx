@@ -20,7 +20,7 @@ import { hudSay } from '../shared/game-hud'
 import { HearthFrame, H, hearthDisplay, HearthButton } from '../../ui/hearth'
 import { aimPick } from '../shared/aim-pick'
 import { NyxFoundations } from './nyx-foundations-view'   // M448 s5: the stand-ins as foundations (pad + desk / counter / office)
-import { nyxPadsOn, foundationKind, foundationCached } from '../../world/nyx-foundations'
+import { nyxPadsOn, foundationKind, foundationCached, doorStep } from '../../world/nyx-foundations'
 import { nyxClearOn } from '../../world/nyx-clear'
 const doorDirV = new THREE.Vector3()   // M60
 
@@ -51,8 +51,8 @@ export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, on
   const pads = nyxClearOn() && nyxPadsOn()   // M448 s5 (world/nyx-foundations.ts)
   // M448 s5: a foundation moved out from a hill carries its step with it (E at the desk opens the same panel)
   const doors = useMemo(() => near.flatMap(id => doorsCached(R, id)).filter(d => !hide?.(d.key)).map(d => {
-    const f = pads ? foundationCached(d, R.heightAt) : null
-    return f ? { ...d, at: f.at } : d
+    const at = doorStep(d, R.heightAt, pads)
+    return at === d.at ? d : { ...d, at }
   }), [R, near, hide, pads])
 
   useEffect(() => {
@@ -76,7 +76,8 @@ export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, on
     }
     const p = camera.position
     // an open card closes when you walk off (the camera is the keeper on foot; hud.x is the parked courser)
-    if (open) { const d = doorByKey(R, open); if (d && Math.hypot(p.x - d.at.x, p.z - d.at.z) > WALK_OFF) onWalkOff?.() }
+    // M448 12-07: measured from the SAME step the door is drawn + reached at (doorStep: a pad moved out from a hill moves it)
+    if (open) { const d = doorByKey(R, open); const at = d && doorStep(d, R.heightAt, pads); if (at && Math.hypot(p.x - at.x, p.z - at.z) > WALK_OFF) onWalkOff?.() }
     // in reach: the camera stands at eye height over the step stone
     let hit: Door | null = null
     // BETA M60 (Alex 11-21): only the door the CROSSHAIR is on, within 3 m (shared/aim-pick.ts). The capsule stands just inside the

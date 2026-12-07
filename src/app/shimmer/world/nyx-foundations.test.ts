@@ -9,7 +9,7 @@ import { doorsCached } from '../open/business/doors'
 import { setNyxClear } from './nyx-clear'
 import { cleanEdits } from '../open/ather/wilds-edits'
 import { applyNyxLayer } from './nyx-builder'
-import { foundationKind, foundationOf, padGround, padCorners, BURY_TOL, PAD_H, RAMP_CAP, walkInStep, FRONT_EASY } from './nyx-foundations'
+import { foundationKind, foundationOf, padGround, padCorners, BURY_TOL, PAD_H, RAMP_CAP, walkInStep, FRONT_EASY, doorStep } from './nyx-foundations'
 
 const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
 const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
@@ -71,5 +71,29 @@ ok(sunk.length <= 3, `at most 3 sunk pads (${sunk.length})`)
 ok((counts.desk ?? 0) >= 30, 'desks: gun shops + runesmiths + the six stores')
 ok(counts.bar === 2, 'two bar counters (Mug + Inn)')
 ok(counts.office === 1, 'one office (the Co.)')
+// M448 12-07 (the Kindled Mug panel closed itself): MarketView draws, reaches AND walks off from ONE step, doorStep. A keeper who
+// opened a panel at the desk and stands up to 3 m out in front of it (aim-pick reach) is still "at the door" for every pad door;
+// off pads the step is the plan step
+const mv = readFileSync('src/app/shimmer/open/business/market-view.tsx', 'utf8')
+const WALK_OFF = Number(/const WALK_OFF = (\d+(?:\.\d+)?)/.exec(mv)?.[1])
+ok(WALK_OFF > 0, `market-view WALK_OFF read (${WALK_OFF})`)
+const walkLine = mv.split('\n').find(l => /if \(open\)/.test(l) && /onWalkOff/.test(l)) ?? ''
+ok(/doorStep\(/.test(walkLine) && !/d\.at\./.test(walkLine), `market-view: the walk-off measures from doorStep, not the plan step (${walkLine.trim().slice(0, 90)})`)
+ok(/doorStep\(d, R\.heightAt, pads\)/.test(mv.slice(mv.indexOf('const doors = useMemo'), mv.indexOf('const doors = useMemo') + 300)), 'market-view: the dressed doors take their step from doorStep too')
+let movedOut = 0
+for (const p of L.meta.places) for (const d of doorsCached(L, p.id)) {
+  const f = foundationOf(d, L.heightAt)
+  const off = doorStep(d, L.heightAt, false)
+  ok(off.x === d.at.x && off.z === d.at.z, `${d.key}: pads off, the step is the plan step`)
+  if (!f) continue
+  const at = doorStep(d, L.heightAt, true)
+  ok(Math.hypot(at.x - f.at.x, at.z - f.at.z) < 1e-6, `${d.key}: pads on, doorStep = the foundation's step`)
+  if (f.shift) movedOut++
+  for (const out of [0, 1.5, 3]) {
+    const kx = f.at.x + f.approach.dx * out, kz = f.at.z + f.approach.dz * out
+    ok(Math.hypot(kx - at.x, kz - at.z) <= WALK_OFF, `${d.key}: a keeper ${out} m out from the desk keeps its panel open (walk-off ${Math.hypot(kx - at.x, kz - at.z).toFixed(1)} m of ${WALK_OFF})`)
+  }
+}
+ok(movedOut >= 1, `at least one moved-out pad exercises the walk-off (${movedOut})`)
 console.log(`nyx-foundations: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
