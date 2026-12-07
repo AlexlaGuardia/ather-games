@@ -18,6 +18,10 @@ import { aimAt } from './lib/aim.mts'
 import { collect, lootOf } from './lib/loot.mts'
 import { startAnyway } from './lib/node-ask.mts'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { wildsStateKey } from '../src/app/shimmer/open/ather/wilds-base'
+// M446 s10: the Wilds' node state is per world (WILDS_STATE_KEYS): v2 = '<key>.ather2' (M396 s2b). The v1 keys are not read, so the
+// timer read came back undefined (and the pruned-vs-record compare passed vacuously, undefined === undefined)
+const GATHER = wildsStateKey('open.gather.v1', ''), PRUNED = wildsStateKey('open.pruned.v1', ''), MINED = wildsStateKey('open.mined.v1', ''), LOOT = wildsStateKey('open.loot.v1', '')
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m136'); mkdirSync(out, { recursive: true })
 const D = WILDS_DIR, index = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
@@ -54,15 +58,15 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const p = await br.newPage(); await p.setViewport({ width: 1280, height: 800 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
-await p.evaluateOnNewDocument(() => {
+await p.evaluateOnNewDocument((ks: string[]) => {
   if (!sessionStorage.getItem('m136')) {
     sessionStorage.setItem('m136', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }))
-    for (const k of ['open.pruned.v1', 'open.mined.v1', 'open.gather.v1', 'open.loot.v1', 'open.skills.v1', 'open.inv.v1', 'open.tools.v1']) localStorage.removeItem(k)
+    for (const k of [...ks, 'open.skills.v1', 'open.inv.v1', 'open.tools.v1']) localStorage.removeItem(k)
   }
   const real = Date.now.bind(Date); (window as any).__skip = 0; Date.now = () => real() + (window as any).__skip
-})
+}, [PRUNED, MINED, GATHER, LOOT])
 // Every HUD message line ([data-say]) the page draws, kept with its page time (12-01): a 4 s toast can come and go between two
 // screenshot frames on a loaded EliteDesk (~5 s a frame), so a line is asserted from what was DRAWN since a mark, not from the
 // body at read time. A string, not a function: tsx wraps named inner functions in __name, which the page does not have.
@@ -82,7 +86,7 @@ const bag = async () => (((await ls('open.inv.v1'))?.slots ?? []) as ({ id: stri
 const count = async (id: string) => (await bag()).reduce((a, s) => a + (s.id === id ? s.n : 0), 0)
 interface G { id: string; p: number; left: number; resetMs: number; working: boolean }
 const gather = () => A<G | null>('gather()'), chan = () => A<{ id: string; done: number } | null>('chan()')
-const rec = async (id: string) => ((await ls('open.gather.v1')) ?? {})[`tree:${id}`] as { p: number; until: number; drops: { id: string; n: number }[] } | undefined
+const rec = async (id: string) => ((await ls(GATHER)) ?? {})[`tree:${id}`] as { p: number; until: number; drops: { id: string; n: number }[] } | undefined
 const load = async () => {
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.gather, { timeout: 180000, polling: 1000 }); await sleep(2500)
@@ -122,7 +126,7 @@ try {
   const mid = await chan(); if (mid) { ok((await count('goldwood_log')) === 0, `nothing has dropped part way (${(mid.done * 100).toFixed(0)}%)`); await shot('1-goldwood-bar') }
   await workOut(); const m1 = await A<number>('mana()')
   // read at once, in this order: the Goldwood resets 3 min after the first touch, and a loaded EliteDesk can spend that reading
-  ok((await ls('open.pruned.v1'))?.[gold.id] === r0?.until && !(await rec(gold.id)), 'spent till the reset counted from the first touch')
+  ok((await ls(PRUNED))?.[gold.id] === r0?.until && !(await rec(gold.id)), 'spent till the reset counted from the first touch')
   ok((await count('goldwood_log')) === 0 && (await lootOf(p)).some(d => d.item === 'goldwood_log'), 'the yield lies on the ground first (M141)'); await collect(p, frame)
   const logs = await count('goldwood_log'); ok(logs >= 2 && logs <= 4, `the whole roll at the end (${logs} logs)`)
   ok(/\+20 Forestry/.test(await said(/\+\d+ Forestry/, k0)), '+20 Forestry at the end')
@@ -156,12 +160,12 @@ try {
   ok(!!(await named(/keep working the Starwillow[^\n]*/)) && !!(await saw(new RegExp(`\\b${re?.left} mana left`))), `the prompt: keep working; the bar: ${re?.left} mana left`); await shot('3-reloaded')
   // 5. refilled, it finishes: ~300 in all
   let spent = 0
-  for (let k = 0; k < 8 && !((await ls('open.pruned.v1')) ?? {})[will.id]; k++) {
+  for (let k = 0; k < 8 && !((await ls(PRUNED)) ?? {})[will.id]; k++) {
     await setMana(100); await aimed(will); const a = await A<number>('mana()'), g0 = (await gather())?.p ?? 1; await work('prune()'); await frame(); await workOut()
     const g1 = (await gather())?.p ?? 1; spent += (g1 - g0) * 300; console.log(`   refill ${k + 1}: ${(g0 * 100).toFixed(1)}% -> ${(g1 * 100).toFixed(1)}%, bar ${a.toFixed(0)} -> ${(await A<number>('mana()')).toFixed(0)}`)
   }
   await collect(p, frame)
-  const pr = (await ls('open.pruned.v1'))?.[will.id], got = await count('starwillow_log')
+  const pr = (await ls(PRUNED))?.[will.id], got = await count('starwillow_log')
   ok(pr === r1!.until, 'finished: spent till the SAME reset, from the first touch')
   ok(got === r1!.drops.find(d => d.id === 'starwillow_log')!.n, `the roll of the first touch paid whole (${got})`)
   // 6. the reset, on a faked clock
