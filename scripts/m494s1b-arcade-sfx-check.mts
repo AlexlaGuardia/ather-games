@@ -55,5 +55,5 @@ try {
   for (const c of ['gravitar', 'manana']) { await p.goto(`${URL0}/${c}`, { waitUntil: 'networkidle2', timeout: 30_000 }); await sleep(1500) }
   ok(got.length === 0, `c4 /gravitar + /manana load no arcade take (${got.length})`)
 } finally { await browser.close() }
-console.log(fails ? `FAIL: ${fails} red` : `PASS: M494 s1b ${rows.length} arcade rows (11 cabinets x 4 takes + hall + attract x 2) grouped on the owner sounds page, ${files.length} files 200 audio`)
+console.log(fails ? `FAIL: ${fails} red` : `PASS: M494 s1b ${rows.length} arcade rows (11 cabinets x 4 takes + hall + attract x 2) grouped on the owner sounds page, ${rows.flatMap(r => r.files ?? []).length} files 200 audio`)
 process.exit(fails ? 1 : 0)
