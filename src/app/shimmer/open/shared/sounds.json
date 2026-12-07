@@ -8061,7 +8061,7 @@
  {
   "id": "arcade-atherdash-select",
   "area": "arcade-atherdash",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): atherdash cabinet event \"select\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (0.5s) | M337: ElevenLabs take 2 (0.5s) | M337: ElevenLabs take 3 (0.5s) | M337: ElevenLabs take 4 (0.5s)",
   "desc": "Menu select on the title screen",
@@ -8073,12 +8073,15 @@
    "/sfx/el/arcade-atherdash-select-el-2.mp3",
    "/sfx/el/arcade-atherdash-select-el-3.mp3",
    "/sfx/el/arcade-atherdash-select-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-atherdash-select-el-2.mp3"
   ]
  },
  {
   "id": "arcade-dewdrop-start",
   "area": "arcade-dewdrop",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): dewdrop cabinet event \"start\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (1s) | M337: ElevenLabs take 2 (1s) | M337: ElevenLabs take 3 (1s) | M337: ElevenLabs take 4 (1s)",
   "desc": "Run starts: the Dewbear wakes in the warren",
@@ -8090,12 +8093,15 @@
    "/sfx/el/arcade-dewdrop-start-el-2.mp3",
    "/sfx/el/arcade-dewdrop-start-el-3.mp3",
    "/sfx/el/arcade-dewdrop-start-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-dewdrop-start-el-4.mp3"
   ]
  },
  {
   "id": "arcade-dewdrop-drop",
   "area": "arcade-dewdrop",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): dewdrop cabinet event \"drop\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (0.5s) | M337: ElevenLabs take 2 (0.5s) | M337: ElevenLabs take 3 (0.5s) | M337: ElevenLabs take 4 (0.5s)",
   "desc": "Hoovers one dewdrop (very frequent)",
@@ -8107,12 +8113,15 @@
    "/sfx/el/arcade-dewdrop-drop-el-2.mp3",
    "/sfx/el/arcade-dewdrop-drop-el-3.mp3",
    "/sfx/el/arcade-dewdrop-drop-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-dewdrop-drop-el-4.mp3"
   ]
  },
  {
   "id": "arcade-dewdrop-bloom",
   "area": "arcade-dewdrop",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): dewdrop cabinet event \"bloom\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (1.2s) | M337: ElevenLabs take 2 (1.2s) | M337: ElevenLabs take 3 (1.2s) | M337: ElevenLabs take 4 (1.2s)",
   "desc": "Eats a wildbloom: the Moglins’ collars snap and they go soft",
@@ -8124,12 +8133,15 @@
    "/sfx/el/arcade-dewdrop-bloom-el-2.mp3",
    "/sfx/el/arcade-dewdrop-bloom-el-3.mp3",
    "/sfx/el/arcade-dewdrop-bloom-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-dewdrop-bloom-el-1.mp3"
   ]
  },
  {
   "id": "arcade-dewdrop-pop",
   "area": "arcade-dewdrop",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): dewdrop cabinet event \"pop\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (0.6s) | M337: ElevenLabs take 2 (0.6s) | M337: ElevenLabs take 3 (0.6s) | M337: ElevenLabs take 4 (0.6s)",
   "desc": "Bumps a deflated Moglin home",
@@ -8141,12 +8153,15 @@
    "/sfx/el/arcade-dewdrop-pop-el-2.mp3",
    "/sfx/el/arcade-dewdrop-pop-el-3.mp3",
    "/sfx/el/arcade-dewdrop-pop-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-dewdrop-pop-el-2.mp3"
   ]
  },
  {
   "id": "arcade-dewdrop-combo",
   "area": "arcade-dewdrop",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): dewdrop cabinet event \"combo\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (0.8s) | M337: ElevenLabs take 2 (0.8s) | M337: ElevenLabs take 3 (0.8s) | M337: ElevenLabs take 4 (0.8s)",
   "desc": "Second+ Moglin in the same bloom (score doubles)",
@@ -8158,12 +8173,15 @@
    "/sfx/el/arcade-dewdrop-combo-el-2.mp3",
    "/sfx/el/arcade-dewdrop-combo-el-3.mp3",
    "/sfx/el/arcade-dewdrop-combo-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-dewdrop-combo-el-2.mp3"
   ]
  },
  {
   "id": "arcade-dewdrop-bloom-ending",
   "area": "arcade-dewdrop",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): dewdrop cabinet event \"bloom-ending\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (1s) | M337: ElevenLabs take 2 (1s) | M337: ElevenLabs take 3 (1s) | M337: ElevenLabs take 4 (1s)",
   "desc": "The wildbloom wears off: Moglins about to recover",
@@ -8175,12 +8193,15 @@
    "/sfx/el/arcade-dewdrop-bloom-ending-el-2.mp3",
    "/sfx/el/arcade-dewdrop-bloom-ending-el-3.mp3",
    "/sfx/el/arcade-dewdrop-bloom-ending-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-dewdrop-bloom-ending-el-3.mp3"
   ]
  },
  {
   "id": "arcade-dewdrop-caught",
   "area": "arcade-dewdrop",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): dewdrop cabinet event \"caught\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (1s) | M337: ElevenLabs take 2 (1s) | M337: ElevenLabs take 3 (1s) | M337: ElevenLabs take 4 (1s)",
   "desc": "A Moglin collars the Dewbear (life lost)",
@@ -8192,12 +8213,15 @@
    "/sfx/el/arcade-dewdrop-caught-el-2.mp3",
    "/sfx/el/arcade-dewdrop-caught-el-3.mp3",
    "/sfx/el/arcade-dewdrop-caught-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-dewdrop-caught-el-3.mp3"
   ]
  },
  {
   "id": "arcade-dewdrop-won",
   "area": "arcade-dewdrop",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): dewdrop cabinet event \"won\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (2s) | M337: ElevenLabs take 2 (2s) | M337: ElevenLabs take 3 (2s) | M337: ElevenLabs take 4 (2s)",
   "desc": "Warren cleared (all dewdrops gone)",
@@ -8209,12 +8233,15 @@
    "/sfx/el/arcade-dewdrop-won-el-2.mp3",
    "/sfx/el/arcade-dewdrop-won-el-3.mp3",
    "/sfx/el/arcade-dewdrop-won-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-dewdrop-won-el-4.mp3"
   ]
  },
  {
   "id": "arcade-dewdrop-over",
   "area": "arcade-dewdrop",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): dewdrop cabinet event \"over\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (1.5s) | M337: ElevenLabs take 2 (1.5s) | M337: ElevenLabs take 3 (1.5s) | M337: ElevenLabs take 4 (1.5s)",
   "desc": "Collared for good: game over",
@@ -8226,12 +8253,15 @@
    "/sfx/el/arcade-dewdrop-over-el-2.mp3",
    "/sfx/el/arcade-dewdrop-over-el-3.mp3",
    "/sfx/el/arcade-dewdrop-over-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-dewdrop-over-el-1.mp3"
   ]
  },
  {
   "id": "arcade-dewdrop-best",
   "area": "arcade-dewdrop",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): dewdrop cabinet event \"best\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (1.5s) | M337: ElevenLabs take 2 (1.5s) | M337: ElevenLabs take 3 (1.5s) | M337: ElevenLabs take 4 (1.5s)",
   "desc": "New best score on the end screen: cute sparkle",
@@ -8243,12 +8273,15 @@
    "/sfx/el/arcade-dewdrop-best-el-2.mp3",
    "/sfx/el/arcade-dewdrop-best-el-3.mp3",
    "/sfx/el/arcade-dewdrop-best-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-dewdrop-best-el-1.mp3"
   ]
  },
  {
   "id": "arcade-dewdrop-select",
   "area": "arcade-dewdrop",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): dewdrop cabinet event \"select\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (0.5s) | M337: ElevenLabs take 2 (0.5s) | M337: ElevenLabs take 3 (0.5s) | M337: ElevenLabs take 4 (0.5s)",
   "desc": "Menu select on the title screen",
@@ -8260,12 +8293,15 @@
    "/sfx/el/arcade-dewdrop-select-el-2.mp3",
    "/sfx/el/arcade-dewdrop-select-el-3.mp3",
    "/sfx/el/arcade-dewdrop-select-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-dewdrop-select-el-2.mp3"
   ]
  },
  {
   "id": "arcade-driftling-start",
   "area": "arcade-driftling",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): driftling cabinet event \"start\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (1s) | M337: ElevenLabs take 2 (1s) | M337: ElevenLabs take 3 (1s) | M337: ElevenLabs take 4 (1s)",
   "desc": "Run starts: a newborn spirit-fish hatches and drifts off",
@@ -8277,12 +8313,15 @@
    "/sfx/el/arcade-driftling-start-el-2.mp3",
    "/sfx/el/arcade-driftling-start-el-3.mp3",
    "/sfx/el/arcade-driftling-start-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-driftling-start-el-4.mp3"
   ]
  },
  {
   "id": "arcade-driftling-eat",
   "area": "arcade-driftling",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): driftling cabinet event \"eat\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (0.5s) | M337: ElevenLabs take 2 (0.5s) | M337: ElevenLabs take 3 (0.5s) | M337: ElevenLabs take 4 (0.5s)",
   "desc": "Swallows something smaller (frequent)",
@@ -8294,12 +8333,15 @@
    "/sfx/el/arcade-driftling-eat-el-2.mp3",
    "/sfx/el/arcade-driftling-eat-el-3.mp3",
    "/sfx/el/arcade-driftling-eat-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-driftling-eat-el-4.mp3"
   ]
  },
  {
   "id": "arcade-driftling-grow",
   "area": "arcade-driftling",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): driftling cabinet event \"grow\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (1.2s) | M337: ElevenLabs take 2 (1.2s) | M337: ElevenLabs take 3 (1.2s) | M337: ElevenLabs take 4 (1.2s)",
   "desc": "Crosses an evolution tier (grows up the food chain)",
@@ -8311,12 +8353,15 @@
    "/sfx/el/arcade-driftling-grow-el-2.mp3",
    "/sfx/el/arcade-driftling-grow-el-3.mp3",
    "/sfx/el/arcade-driftling-grow-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-driftling-grow-el-3.mp3"
   ]
  },
  {
   "id": "arcade-driftling-fork",
   "area": "arcade-driftling",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): driftling cabinet event \"fork\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (1.2s) | M337: ElevenLabs take 2 (1.2s) | M337: ElevenLabs take 3 (1.2s) | M337: ElevenLabs take 4 (1.2s)",
   "desc": "The first meal locks the element branch",
@@ -8328,12 +8373,15 @@
    "/sfx/el/arcade-driftling-fork-el-2.mp3",
    "/sfx/el/arcade-driftling-fork-el-3.mp3",
    "/sfx/el/arcade-driftling-fork-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-driftling-fork-el-1.mp3"
   ]
  },
  {
   "id": "arcade-driftling-deeper",
   "area": "arcade-driftling",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): driftling cabinet event \"deeper\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (1.5s) | M337: ElevenLabs take 2 (1.5s) | M337: ElevenLabs take 3 (1.5s) | M337: ElevenLabs take 4 (1.5s)",
   "desc": "Swims into deeper water: the danger tier rises",
@@ -8345,12 +8393,15 @@
    "/sfx/el/arcade-driftling-deeper-el-2.mp3",
    "/sfx/el/arcade-driftling-deeper-el-3.mp3",
    "/sfx/el/arcade-driftling-deeper-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-driftling-deeper-el-3.mp3"
   ]
  },
  {
   "id": "arcade-driftling-death",
   "area": "arcade-driftling",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): driftling cabinet event \"death\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (1s) | M337: ElevenLabs take 2 (1s) | M337: ElevenLabs take 3 (1s) | M337: ElevenLabs take 4 (1s)",
   "desc": "A bigger thing swallows you",
@@ -8362,12 +8413,15 @@
    "/sfx/el/arcade-driftling-death-el-2.mp3",
    "/sfx/el/arcade-driftling-death-el-3.mp3",
    "/sfx/el/arcade-driftling-death-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-driftling-death-el-3.mp3"
   ]
  },
  {
   "id": "arcade-driftling-over",
   "area": "arcade-driftling",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): driftling cabinet event \"over\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (1.5s) | M337: ElevenLabs take 2 (1.5s) | M337: ElevenLabs take 3 (1.5s) | M337: ElevenLabs take 4 (1.5s)",
   "desc": "Run over (end screen)",
@@ -8379,12 +8433,15 @@
    "/sfx/el/arcade-driftling-over-el-2.mp3",
    "/sfx/el/arcade-driftling-over-el-3.mp3",
    "/sfx/el/arcade-driftling-over-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-driftling-over-el-3.mp3"
   ]
  },
  {
   "id": "arcade-driftling-best",
   "area": "arcade-driftling",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): driftling cabinet event \"best\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (1.5s) | M337: ElevenLabs take 2 (1.5s) | M337: ElevenLabs take 3 (1.5s) | M337: ElevenLabs take 4 (1.5s)",
   "desc": "New best score on the end screen: bubbly sparkle",
@@ -8396,12 +8453,15 @@
    "/sfx/el/arcade-driftling-best-el-2.mp3",
    "/sfx/el/arcade-driftling-best-el-3.mp3",
    "/sfx/el/arcade-driftling-best-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-driftling-best-el-3.mp3"
   ]
  },
  {
   "id": "arcade-driftling-select",
   "area": "arcade-driftling",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): driftling cabinet event \"select\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (0.5s) | M337: ElevenLabs take 2 (0.5s) | M337: ElevenLabs take 3 (0.5s) | M337: ElevenLabs take 4 (0.5s)",
   "desc": "Menu select on the title screen",
@@ -8413,12 +8473,15 @@
    "/sfx/el/arcade-driftling-select-el-2.mp3",
    "/sfx/el/arcade-driftling-select-el-3.mp3",
    "/sfx/el/arcade-driftling-select-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-driftling-select-el-2.mp3"
   ]
  },
  {
   "id": "arcade-gravitar-start",
   "area": "arcade-gravitar",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): gravitar cabinet event \"start\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (1s) | M337: ElevenLabs take 2 (1s) | M337: ElevenLabs take 3 (1s) | M337: ElevenLabs take 4 (1s)",
   "desc": "Run starts: the spark lights up in the Orrery",
@@ -8430,12 +8493,15 @@
    "/sfx/el/arcade-gravitar-start-el-2.mp3",
    "/sfx/el/arcade-gravitar-start-el-3.mp3",
    "/sfx/el/arcade-gravitar-start-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-gravitar-start-el-2.mp3"
   ]
  },
  {
   "id": "arcade-gravitar-thrust",
   "area": "arcade-gravitar",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): gravitar cabinet event \"thrust\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (2s, loop) | M337: ElevenLabs take 2 (2s, loop) | M337: ElevenLabs take 3 (2s, loop) | M337: ElevenLabs take 4 (2s, loop)",
   "desc": "Engine burn while thrust is held (loop)",
@@ -8447,12 +8513,15 @@
    "/sfx/el/arcade-gravitar-thrust-el-2.mp3",
    "/sfx/el/arcade-gravitar-thrust-el-3.mp3",
    "/sfx/el/arcade-gravitar-thrust-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-gravitar-thrust-el-2.mp3"
   ]
  },
  {
   "id": "arcade-gravitar-collect",
   "area": "arcade-gravitar",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): gravitar cabinet event \"collect\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (1s) | M337: ElevenLabs take 2 (1s) | M337: ElevenLabs take 3 (1s) | M337: ElevenLabs take 4 (1s)",
   "desc": "Rounds a well and relights a dim core (score + fuel)",
@@ -8464,12 +8533,15 @@
    "/sfx/el/arcade-gravitar-collect-el-2.mp3",
    "/sfx/el/arcade-gravitar-collect-el-3.mp3",
    "/sfx/el/arcade-gravitar-collect-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-gravitar-collect-el-2.mp3"
   ]
  },
  {
   "id": "arcade-gravitar-bounce",
   "area": "arcade-gravitar",
-  "status": "proposed",
+  "status": "yay",
   "batch": "12-07",
   "note": "M494 s1 (Alex 12-06): gravitar cabinet event \"bounce\". Proposed = silent; s2 wires the yay take into the cabinet. | M337: ElevenLabs take 1 (0.6s) | M337: ElevenLabs take 2 (0.6s) | M337: ElevenLabs take 3 (0.6s) | M337: ElevenLabs take 4 (0.6s)",
   "desc": "Bounces off the void-wall",
@@ -8481,6 +8553,9 @@
    "/sfx/el/arcade-gravitar-bounce-el-2.mp3",
    "/sfx/el/arcade-gravitar-bounce-el-3.mp3",
    "/sfx/el/arcade-gravitar-bounce-el-4.mp3"
+  ],
+  "picks": [
+   "/sfx/el/arcade-gravitar-bounce-el-1.mp3"
   ]
  },
  {
