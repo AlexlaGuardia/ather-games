@@ -137,7 +137,8 @@ try {
   // the scenery twin beside it: a tree without a tag
   const twin = await place('tree:grove', { x: TR.x - 7, z: TR.z - 2 }); ok(twin.k === 'tree:grove', '2. a scenery tree beside them')
   await sleep(3000); 
-  await aim(o, tr.x, tr.z, 14, -0.35); ok((await P(o)).target === tr.id, '3. the crosshair finds the node')
+  // M446 s14 (box 1207 run 2: one read after a fixed 3 s missed while run 1 passed): re-aim and read until the editor's pick has caught up (<= 6 tries)
+  { let hit = false; for (let t = 0; t < 6 && !hit; t++) { await aim(o, tr.x, tr.z, 14, -0.35); hit = (await P(o)).target === tr.id; if (!hit) await sleep(1500) } ok(hit, '3. the crosshair finds the node') }
   ok(/Goldwood node.*N grows back in 24 h/.test(await o.$eval('[data-testid="place-hud"]', e => e.textContent ?? '') as string), '3. the status line: a node, 24 h'); await shot(o, 'fly-nodes')
   await key(o, 'KeyN'); ok((await props(o)).find(p => p.id === tr.id).w === 48, '3. N: 48 h'); await o.keyboard.down('Shift'); await key(o, 'KeyN'); await o.keyboard.up('Shift')
   ok(!('w' in (await props(o)).find(p => p.id === tr.id)), '3. Shift+N: 24 h again'); await key(o, 'KeyB'); ok(!('solid' in (await props(o)).find(p => p.id === tr.id)), '3. B does nothing to a node')
