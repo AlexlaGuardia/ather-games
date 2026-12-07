@@ -14,6 +14,11 @@ import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { SEEP_SHARDS } from '../src/app/shimmer/open/ather/prospecting'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { wildsStateKey } from '../src/app/shimmer/open/ather/wilds-base'
+import { aimGameNode } from './lib/game-node.mts'
+// M446 s6: the v2 Wilds keep node state under ather2 keys (open.mined.v1.ather2, M396 s2), and the node aimed at is one the GAME holds
+// (lib/game-node.mts), not the offline parse's: the v1 key read 'not finished' and the offline id never stood under the crosshair.
+const MINED = wildsStateKey('open.mined.v1', ''), GATHER = wildsStateKey('open.gather.v1', '')
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const origin = flag('--url', 'https://ather.games'), freeze = process.argv.includes('--freeze')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -68,8 +73,8 @@ await p.evaluateOnNewDocument((s: any) => {
   localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 }))
   localStorage.setItem('open.tools.v1', JSON.stringify(s.TOOLS))
   localStorage.setItem('open.inv.v1', JSON.stringify(s.BAG))
-  for (const k of ['open.mined.v1', 'open.gather.v1']) localStorage.removeItem(k)
-}, { TUT, TOOLS, BAG } as any)
+  for (const k of s.KEYS) localStorage.removeItem(k)
+}, { TUT, TOOLS, BAG, KEYS: ['open.mined.v1', 'open.gather.v1', MINED, GATHER] } as any)
 await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
 for (let i = 0; i < 40; i++) { await sleep(2000); if (await p.$('[data-dial-btn="prospecting"]')) { await sleep(3000); break } }
 await p.waitForFunction(() => !!(window as any).__ather?.mine, { timeout: 120000 })
@@ -90,14 +95,10 @@ for (const N of NODES) {
     await sleep(4000); if ((await p.evaluate(() => (window as any).__ather.zone())) === 'wilds' && i > 0) break
   }
   await sleep(8000)
-  const TM = 1000, wx = P.sx + P.tx * TM, wz = P.sz + P.ty * TM, dx = P.cx + P.tx * TM - wx, dz = P.cz + P.ty * TM - wz
-  const yaw = Math.atan2(-dx, -dz), pitch = -Math.atan2(P.sy + 1.6 - (P.cy + 0.55 * P.s), Math.hypot(dx, dz))
-  let aimed: { id: string; kind: string } | null = null
-  for (let i = 0; i < 12 && aimed?.id !== P.id; i++) {
-    await p.evaluate((a) => { const A = (window as any).__ather; A.tp(a.wx, a.wz, a.yaw); A.look(a.yaw, a.pitch) }, { wx, wz, yaw, pitch }); await sleep(2500)
-    await p.evaluate((a) => (window as any).__ather.look(a.yaw, a.pitch), { yaw, pitch }); for (let j = 0; j < 3; j++) await frame()
-    aimed = await p.evaluate(() => (window as any).__ather.crystal())
-  }
+  const TM = 1000, G = await aimGameNode(p, P.cx + P.tx * TM, P.cz + P.ty * TM, N.kind)
+  if (G) P.id = G.id   // the game's node, pinned for the finish + pay reads below
+  for (let j = 0; j < 3; j++) await frame()
+  const aimed = await p.evaluate(() => (window as any).__ather.crystal()) as { id: string; kind: string } | null
   ok(aimed?.id === P.id && aimed.kind === N.kind, `aimed at the ${N.name} ${P.id} (${JSON.stringify(aimed)})`)
   if (freeze && !(await optionsOpen(p))) { await p.keyboard.press('Escape'); await sleep(800) }   // the artefact, on purpose
   const vis = await p.evaluate(() => document.visibilityState), opts = await optionsOpen(p)
@@ -110,10 +111,10 @@ for (const N of NODES) {
   for (let i = 0; i < 150 && await p.evaluate(() => !!(window as any).__ather.chan?.()); i++) await frame()
   await sleep(1500)
   const mana1 = await p.evaluate(() => (window as any).__ather.mana())
-  const mined = await p.evaluate((id) => Object.keys(JSON.parse(localStorage.getItem('open.mined.v1') ?? '{}')).includes(id), P.id)
+  const mined = await p.evaluate((id, k) => Object.keys(JSON.parse(localStorage.getItem(k) ?? '{}')).includes(id), P.id, MINED)
   const secs = ((Date.now() - t0) / 1000).toFixed(0)
   ok(opened, `the ${N.name}'s channel opened`)
-  ok(mined, `the ${N.name} finished (in open.mined.v1, ${secs} s)`)
+  ok(mined, `the ${N.name} finished (in ${MINED}, ${secs} s)`)
   ok(typeof mana0 === 'number' && typeof mana1 === 'number' && mana1 < mana0, `keeper mana went down by the work (${mana0?.toFixed?.(1)} -> ${mana1?.toFixed?.(1)})`)
   for (const [it, lo, hi] of N.pays) {
     const d = (await count(p, it)) - before[it]
