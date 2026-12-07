@@ -27,4 +27,8 @@ const patch: Partial<Patch<ManaSfx>> = {
 
 const THROTTLE: Partial<Record<ManaSfx, number>> = { pop: 35 }
 
-export const sfx = new SfxManager<ManaSfx>(patch, { throttle: THROTTLE, storageKey: 'manana.sfx', defaultVolume: 0.45, takes: 'manana' }) // M494 s2: arcade-manana-* rows, yay only
+export const sfx = new SfxManager<ManaSfx>(patch, {
+  throttle: THROTTLE, storageKey: 'manana.sfx', defaultVolume: 0.45,
+  takes: 'manana', // M494 s2: arcade-manana-* rows, yay only
+  attract: true, // M494 s4d: + arcade-manana-attract (area arcade-attract), the Home front-door loop; page arms it on view 'home'
+})

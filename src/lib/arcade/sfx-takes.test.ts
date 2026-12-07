@@ -94,8 +94,8 @@ t('s4 LoopGate: the attract loop may play on the title, a start stops it and blo
   g.arm()
   assert.equal(g.may('attract'), true)       // back on the title
 })
-// s4 + s4b + s4c (dewdrop): the cabinets whose title screen arms the attract loop (manana follows in s4d)
-const ATTRACT_WIRED = ['atherdash', 'gravitar', 'driftling', 'squall', 'rekindle', 'lucernyx', 'seedfall', 'updraft', 'voranyx', 'dewdrop']
+// s4 + s4b + s4c (dewdrop): the cabinets whose title screen arms the attract loop + s4d (manana: the Home front door)
+const ATTRACT_WIRED = ['atherdash', 'gravitar', 'driftling', 'squall', 'rekindle', 'lucernyx', 'seedfall', 'updraft', 'voranyx', 'dewdrop', 'manana']
 t('s4 the committed registry: hall + the attract cabinets resolve to ZERO loops/takes until Alex votes yay', () => {
   const slim = slimRows(registry as never)
   assert.equal(slim.filter(r => r.area === 'arcade-hall').length, 5)

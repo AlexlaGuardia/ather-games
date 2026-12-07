@@ -162,6 +162,8 @@ export default function MananaPage() {
   const boardElRef = useRef<HTMLDivElement>(null) // the board square, for the Star/Prism shake
   const [dailyBest, setDailyBest] = useState(0)
   const [view, setView] = useState<'home' | 'roadmap' | 'board'>('home') // home = front door
+  // M494 s4d: the quiet attract loop on the Home front door only (yay row or ?take=, else nothing); leaving Home (Story / Endless / Daily) stops it
+  useEffect(() => (view === 'home' ? sfx.armLoop('attract') : undefined), [view])
   const [boardBloom, setBoardBloom] = useState(false) // board entered from a pitstop → bloom, else gentle
   const [winFlash, setWinFlash] = useState(false) // level-cleared celebration beat before the trail hop
   const advancedFromRef = useRef<number | null>(null) // just-cleared level, for the roadmap token-hop
