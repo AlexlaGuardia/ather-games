@@ -9,7 +9,8 @@
 // all of them first (the voxel BindingsPanel is the model for that step).
 
 import { KeepersSection } from './keepers-section'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { escAtKey, escOpensAfterWait } from './shared/esc-options'   // BETA M446 s6
 import { OptionsPanel, OptionRow, OptionSlider, OptionHead } from '../hud/options-panel'
 import { hearthDisplay } from '../ui/hearth'
 import { getBusVolume, setBusVolume } from './shared/sfx'
@@ -358,11 +359,22 @@ const UNLOCK_GRACE = 400
 let optionsOpen = false
 const osubs = new Set<() => void>()
 export function setOptionsOpen(v: boolean) { if (v === optionsOpen) return; optionsOpen = v; osubs.forEach(f => f()) }
+/** BETA M446 s6: read the menu flag outside React (a key handler that must not act under the menu, e.g. a talk's answer keys). */
+export const isOptionsOpen = () => optionsOpen
+// BETA M446 s6: the Escapes this hook spent closing the menu. Page key handlers are on the same window, in no promised order, so a
+// page asks escForOptions(e) and leaves an Esc alone that the menu owns (it is up now, or this very Esc closed it): one Esc closes
+// the menu only, and the talk / panel under it stays open.
+const spentEsc = new WeakSet<Event>()
+export const escForOptions = (e: KeyboardEvent) => e.code === 'Escape' && (optionsOpen || spentEsc.has(e))
 const osub = (f: () => void) => { osubs.add(f); return () => { osubs.delete(f) } }
 const oget = () => optionsOpen, oserver = () => false
 export const useOptionsOpen = () => useSyncExternalStore(osub, oget, oserver)
 
 export function useOptionsKeys(busy: boolean) {
+  // BETA M446 s6: the LIVE busy (written every render), so the wait's end asks the page as it is NOW, not as it was when the
+  // listener was bound (shared/esc-options.ts: a talk that opened in the same beat no longer gets the menu over it)
+  const busyNow = useRef(busy)
+  busyNow.current = busy
   useEffect(() => {
     // ⚠ The Esc that FREES the mouse must not open Options, and the browser does not promise an order: the unlock event
     // can land after the keydown (measured on the continent), and a sampling timer starves at low frame rates (it did
@@ -375,14 +387,14 @@ export function useOptionsKeys(busy: boolean) {
       if (e.repeat) return
       if (e.code === 'KeyO' && (!busy || optionsOpen)) { setOptionsOpen(!optionsOpen); return }
       if (e.code !== 'Escape') return
-      if (optionsOpen) { setOptionsOpen(false); return }
-      if (busy || document.pointerLockElement) return
+      const at = escAtKey({ optionsOpen, busy: busy || busyNow.current, locked: !!document.pointerLockElement })
+      if (at === 'close') { spentEsc.add(e); setOptionsOpen(false); return }
+      if (at === 'ignore') return
       const t = performance.now()
       if (pending) clearTimeout(pending)
       pending = setTimeout(() => {
         pending = null
-        if (document.pointerLockElement || Math.abs(unlockedAt - t) < UNLOCK_GRACE) return
-        setOptionsOpen(true)
+        if (escOpensAfterWait({ busy: busyNow.current, locked: !!document.pointerLockElement, unlockedNear: Math.abs(unlockedAt - t) < UNLOCK_GRACE, optionsOpen })) setOptionsOpen(true)
       }, 120)
     }
     document.addEventListener('pointerlockchange', change)

@@ -292,7 +292,7 @@ import { isRoom } from '../../world/builder-props'
 import { MorelBubble } from '../shared/morel-bubble'   // BETA M33: the glove's gem speaks (ammo)
 import { markMet } from '../shared/met'
 import { morelAtNode, useMorelHints } from '../shared/morel-hints'   // BETA M33 S2: stuck hints on the errand
-import { OpenOptions, useOptionsKeys, useOptionsOpen, setOptionsOpen } from '../options'
+import { OpenOptions, useOptionsKeys, useOptionsOpen, setOptionsOpen, escForOptions } from '../options'
 import { useInv, setInv, getInv, hotbarEntries } from '../shared/bag'
 import { DeathPack, fallAndDrop, packLying } from './death-pack'
 import { withDewls } from './dewl'   // M159
@@ -627,8 +627,10 @@ function AtherSliceGame() {
   // the mouse is freed (you click the ground), and the lens flies from the walker's tick below
   const building = useBuildMode()
   useBuildKeys(isPlacing)
-  useOptionsKeys(panel !== null || birthUp || building)
   const [cutOn, setCutOn] = useState(false)   // M251 s3a: a cutscene holds the input (useCutscene below)
+  // BETA M446 s6: Greg's tour (walking or talking: Esc skips it) and a cutscene (Esc skips it) are open things too, so the Esc
+  // that ends them does not also open Options
+  useOptionsKeys(panel !== null || birthUp || building || !!tour || cutOn)
   // M72: frozen is DERIVED, never latched: the panel/menu inputs (as rendered) OR the cutscene's live hold (a ref the runner sets
   // both ways at once, so a hold(true)+hold(false) in one batch, where cutOn never changes, cannot leave the keeper frozen)
   const freezeUi = useRef(false), cutHeld = useRef(false)
@@ -2691,6 +2693,7 @@ function AtherSliceGame() {
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (escForOptions(e)) return   // BETA M446 s6: the Options menu's Esc (closes the menu only; the talk under it stays)
       if (e.code === 'Escape' && panel) { setPanel(null); return }
       if (e.code === 'Escape' && tourRef.current) { setTour(null); return }   // M32: Esc skips Greg's tour, walking or talking
       if (e.code === 'Tab' && panel?.kind === 'map') { e.preventDefault(); if (mapToggleOpen(loadTut(), isOwner)) setPanel({ ...panel, view: panel.view === 'ather' ? 'athernyx' : 'ather' }); return }

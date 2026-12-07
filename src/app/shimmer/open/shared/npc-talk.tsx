@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Html } from '@react-three/drei'
 import { markMet } from './met'   // BETA M33: a first talk = met (Morel may carry their calls)
 import { setTalkAt, clearTalkAt } from './npc-face'   // M229 s1: the figure under the bubble turns to the keeper
+import { isOptionsOpen } from '../options'   // BETA M446 s6: under the Options menu a talk takes no keys
 
 export interface TalkOption { label: string; pick: () => void
   /** M109: shown greyed and not pickable (a coming answer), with an optional small tag ('soon') */
@@ -51,6 +52,7 @@ export function TalkChoices({ node, phone }: { node: TalkNode; phone: boolean })
   useEffect(() => { setSel(Math.max(0, node.options.findIndex(o => !o.disabled))) }, [node])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (isOptionsOpen()) return   // BETA M446 s6: the menu is on top: E / arrows are not answering a talk you cannot see
       const n = node.options.length; if (!n) return
       if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); setSel(s => (s + 1) % n) }
       else if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); setSel(s => (s - 1 + n) % n) }
