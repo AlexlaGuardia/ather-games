@@ -107,8 +107,14 @@ const MAX = edgeMaxAt('venium', 10), WARN = warnAt('venium', MAX)
 const setLeft = async (n: number) => { await p.evaluate((k: number, mx: number) => { const t = JSON.parse(localStorage.getItem('open.tools.v1') ?? '{}'); t.forestry.edge = { on: 'venium', left: { venium: k }, max: { venium: mx } }; localStorage.setItem('open.tools.v1', JSON.stringify(t)); window.dispatchEvent(new Event('open:tools')) }, n, MAX); await sleep(800) }
 const chan = () => p.evaluate(() => (window as any).__ather.chan?.() ?? null)
 const call = () => p.evaluate(() => { const e = document.querySelector('[data-edge-call]') as HTMLElement | null; return e ? { kind: e.getAttribute('data-edge-call'), text: e.innerText, inPrompt: !!e.closest('[data-hud="prompt"]') } : null })
-const pruneOut = async (t: { x: number; z: number }) => {
-  await tp(t.x + 6, t.z, Math.PI / 2); await aimAt(p, t.x, t.z, 1.0); await p.evaluate(() => (window as any).__ather.setMana(100))
+const pruneOut = async (t: { id: string; x: number; z: number }) => {
+  // M446 s5c: right after the travel the keeper can still be re-landed at the waymark (edesk 1207-030029: the first prune never
+  // started), so stand + aim until the crosshair is really on this tree (m352's goTree), on up to four sides
+  for (let k = 0; k < 12; k++) { const [dx, dz] = [[6, 0], [-6, 0], [0, 6], [0, -6]][k % 4]
+    await tp(t.x + dx, t.z + dz, Math.PI / 2); await aimAt(p, t.x, t.z, 1.0)
+    if (await p.evaluate(() => (window as any).__ather.aim?.() ?? null) === t.id) break; await sleep(1000) }
+  res.aimed = [...((res.aimed as string[]) ?? []), String(await p.evaluate(() => (window as any).__ather.aim?.() ?? null))]
+  await p.evaluate(() => (window as any).__ather.setMana(100))
   let started = false
   for (let i = 0; i < 6 && !started; i++) { await p.evaluate(() => (window as any).__ather.prune()); await sleep(500); started = !!(await chan()); if (!started) await frame() }
   for (let i = 0; i < 160 && await chan(); i++) { await p.evaluate(() => (window as any).__ather.setMana(100)); await frame() }
