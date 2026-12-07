@@ -31,12 +31,12 @@ const TOOLS = { prospecting: { toolId: 'mana_spike', usesRemaining: 7, speedBonu
 // two gem nodes with clear ground 5 m off (the page's own parser + the zone layer, as prospect-check)
 type Pick = { tile: string; tx: number; ty: number; cx: number; cz: number; cy: number; s: number; sx: number; sz: number; sy: number; id: string }
 // outcrop nodes (':o') first: a grid node (':c') can sit in a cloud void the page drops (M41), which the bare parser here keeps
-function pickNode(kind: string): Pick | null { return pickNodeOf(kind, true) ?? pickNodeOf(kind, false) }
-function pickNodeOf(kind: string, outcrop: boolean): Pick | null {
+function pickNode(kind: string, skip = new Set<string>()): Pick | null { return pickNodeOf(kind, true, skip) ?? pickNodeOf(kind, false, skip) }
+function pickNodeOf(kind: string, outcrop: boolean, skip: Set<string>): Pick | null {
   const D = WILDS_DIR
   const index = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
   for (const t of index.tiles) {
-    if (!existsSync(D + t.name + '.bin')) continue
+    if (skip.has(t.name) || !existsSync(D + t.name + '.bin')) continue
     const meta = JSON.parse(readFileSync(D + t.name + '.json', 'utf8')) as WildsMeta
     const b = readFileSync(D + t.name + '.bin'), bio = readFileSync(D + t.name + '.biome')
     const zm = new Map(t.nodes.map(n => [`${n.i},${n.j}`, n.zone ?? 'meadows']))
@@ -120,13 +120,19 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
     await p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
     const frame = async () => { try { await p.screenshot() } catch { /* slow */ } }
     for (const [kind, name, mana] of [['water', 'Aqual', 12], ['violet', 'Fuli', 300]] as const) {
-      const P = nodes[kind]; if (!P) continue
-      for (let i = 0; i < 40 && ((await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds' || i === 0); i++) {
-        await p.evaluate((P) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: P.tile, x: P.sx, y: P.sy, z: P.sz, biome: 4, made: 0 } }), P)
-        await sleep(4000); if ((await p.evaluate(() => (window as any).__ather.zone())) === 'wilds' && i > 0) break
+      let P = nodes[kind]; if (!P) continue
+      // M446 s6: a tile the offline parse grows a gem in may hold none in the game (v2 Fuli: edesk 1207-110727, 0 near the first pick;
+      // m159 sweep2 found violet only far out), so walk on to the next tile with an offline pick until the game holds one (cap 20 tiles)
+      const tried = new Set<string>(); let G: Awaited<ReturnType<typeof aimGameNode>> = null
+      for (let tile = 0; tile < 20 && P && !G; tile++) {
+        for (let i = 0; i < 40 && ((await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds' || i === 0); i++) {
+          await p.evaluate((P) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: P.tile, x: P.sx, y: P.sy, z: P.sz, biome: 4, made: 0 } }), P)
+          await sleep(4000); if ((await p.evaluate(() => (window as any).__ather.zone())) === 'wilds' && i > 0) break
+        }
+        await sleep(8000)
+        const TM = 1000; G = await aimGameNode(p, P.cx + P.tx * TM, P.cz + P.ty * TM, kind)
+        if (!G) { tried.add(P.tile); const nx = pickNode(kind, tried); if (!nx) break; P = nx }
       }
-      await sleep(8000)
-      const TM = 1000, G = await aimGameNode(p, P.cx + P.tx * TM, P.cz + P.ty * TM, kind)
       if (G) P.id = G.id   // the game's node, pinned for the finish read
       for (let j = 0; j < 3; j++) await frame()
       const aimed = await p.evaluate(() => (window as any).__ather.crystal()) as { id: string; kind: string } | null
