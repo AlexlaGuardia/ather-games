@@ -12,10 +12,10 @@ export type EndlessBestIO = {
   save: (score: number) => number | void
 }
 
-/** Does a finished run in this mode raise the endless best? Only daily runs are kept out (vault's story mode still
- *  banks into the same best, untouched by this note). */
+/** Does a finished run in this mode raise the endless best? STRICTLY endless runs only (Alex 12-07): daily runs keep
+ *  their own daily best, and vault's story-mode runs (death or a cleared level) bank into no best at all. */
 export function raisesEndlessBest(mode: string): boolean {
-  return mode !== 'daily'
+  return mode === 'endless'
 }
 
 export type RunBest = {
@@ -27,7 +27,8 @@ export type RunBest = {
   isBest: boolean
 }
 
-/** Settle a finished run: endless-type runs save into the endless best, daily runs into today's daily best only. */
+/** Settle a finished run: endless runs save into the endless best, daily runs into today's daily best only,
+ *  story runs into neither. */
 export function settleRunBest(mode: string, gameId: string, score: number, io: EndlessBestIO): RunBest {
   const s = score || 0 // passed through as the page always did; each game's own save floors / clamps
   if (raisesEndlessBest(mode)) {
@@ -35,6 +36,10 @@ export function settleRunBest(mode: string, gameId: string, score: number, io: E
     const best = typeof r === 'number' ? r : io.load()
     return { best, daily: null, isBest: s > 0 && s >= best }
   }
-  const daily = saveDailyBest(gameId, s)
-  return { best: io.load(), daily, isBest: s > 0 && s >= daily }
+  if (mode === 'daily') {
+    const daily = saveDailyBest(gameId, s)
+    return { best: io.load(), daily, isBest: s > 0 && s >= daily }
+  }
+  // any other mode (vault story): nothing is saved, the endless best stays as it was
+  return { best: io.load(), daily: null, isBest: false }
 }

@@ -1,5 +1,6 @@
 // Run: npx tsx src/lib/arcade/endless-best.test.ts
 // M495: a daily run must not raise the endless best; an endless run still does (lark 12-07a §2b build note).
+// 12-07 (Alex): a vault story run must not raise it either; the endless row is strictly endless.
 import { settleRunBest, raisesEndlessBest } from './endless-best'
 import { loadDailyBest } from './daily'
 import { readFileSync } from 'node:fs'
@@ -20,7 +21,7 @@ const saveRet = (s: number) => { const b = Math.max(load(), Math.floor(s)); loca
 const io = { load, save: saveRet }
 
 ok('endless raises', raisesEndlessBest('endless'))
-ok('story raises (vault)', raisesEndlessBest('story'))
+ok('story does not raise (vault, Alex 12-07: endless row is STRICTLY endless)', !raisesEndlessBest('story'))
 ok('daily does not raise', !raisesEndlessBest('daily'))
 
 let r = settleRunBest('endless', 'tgame', 120, io)
@@ -49,17 +50,25 @@ ok('void-save endless saves', load2() === 40 && r.best === 40)
 r = settleRunBest('daily', 'ggame', 90, io2)
 ok('void-save daily leaves endless', load2() === 40 && r.daily === 90)
 
+// M495 (Alex 12-07): a vault story run (death or a cleared level) leaves the endless best alone and saves no daily
+const dailyBefore = loadDailyBest('tgame')
+r = settleRunBest('story', 'tgame', 900, io)
+ok('story 900 leaves endless at 200', load() === 200 && r.best === 200)
+ok('story run is no best and no daily', !r.isBest && r.daily === null && loadDailyBest('tgame') === dailyBefore)
+r = settleRunBest('endless', 'tgame', 260, io)
+ok('endless 260 after a story run still raises', load() === 260 && r.best === 260 && r.isBest)
+
 // an old best already raised by a daily run is kept, never wiped
 localStorage.setItem(KEY, '9999')
 r = settleRunBest('daily', 'tgame', 10, io)
 ok('old mixed best kept', load() === 9999 && r.best === 9999)
 
 // every two-mode cabinet that saved its endless best on a daily run now settles through settleRunBest
-// (vault's story-mode 'won' bank keeps its own saveBest: story runs are not daily runs)
+// (vault's story-mode 'won' bank settles through it too since 12-07: a cleared level is a story run)
 for (const g of ['dewdrop', 'driftling', 'gravitar', 'squall', 'vault']) {
   const src = readFileSync(`src/app/${g}/page.tsx`, 'utf8')
   ok(`${g} settles through settleRunBest`, src.includes(`settleRunBest(modeRef.current, '${g}', w.score`))
-  const bare = src.split('\n').filter((l) => /\bsaveBest\(w\.score\)/.test(l) && !(g === 'vault' && /setBest\(loadBest\(\)\)/.test(l)))
+  const bare = src.split('\n').filter((l) => /\bsaveBest\(w\.score\)/.test(l))
   ok(`${g} has no bare saveBest(w.score) on run end`, bare.length === 0)
 }
 

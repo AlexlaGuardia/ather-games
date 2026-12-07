@@ -304,7 +304,7 @@ export default function VaultPage() {
           else if (ev.type === 'won') {
             // a level's goal crossed — the light carries on. Mark it cleared (unlocks the next) + bank score.
             setScore(w.score); setDist(Math.floor(w.dist / 10)); setMotes(w.motesGot)
-            saveBest(w.score); setBest(loadBest())
+            setBest(settleRunBest(modeRef.current, 'vault', w.score, { load: loadBest, save: saveBest }).best) // M495: a story clear no longer banks into the endless best
             const a = runAreaRef.current, i = runLevelRef.current
             const prog = loadProgress()
             prog[a] = Math.max(prog[a] ?? 0, Math.min(LEVELS_PER_AREA, i + 1))
