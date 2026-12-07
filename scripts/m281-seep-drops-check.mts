@@ -8,6 +8,7 @@ import { readFileSync, existsSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { aimGameNode } from './lib/game-node.mts'   // M446 s9: aim at the seep the GAME holds (s6 lib)
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const origin = flag('--url', 'https://ather.games'), noWilds = process.argv.includes('--no-wilds'), phoneOnly = process.argv.includes('--phone-only'), deskOnly = process.argv.includes('--desk-only')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -31,7 +32,7 @@ function pickNodeOf(kind: string, outcrop: boolean, skip = 0): Pick | null {
     const meta = JSON.parse(readFileSync(D + t.name + '.json', 'utf8')) as WildsMeta
     const b = readFileSync(D + t.name + '.bin'), bio = readFileSync(D + t.name + '.biome')
     const zm = new Map(t.nodes.map(n => [`${n.i},${n.j}`, n.zone ?? 'meadows']))
-    const W = parseWilds(meta, new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), new Uint8Array(bio), (i, j) => (zm.get(`${i},${j}`) ?? 'meadows') as Zone)
+    const W = parseWilds(meta, new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), new Uint8Array(bio), (i, j) => (zm.get(`${i},${j}`) ?? 'meadows') as Zone, undefined, false)   // M446 s9: v2 parses relief OFF (wildsRelief), as the game
     for (const c of W.crystals) {
       if (c.kind !== kind || c.id.includes(':o') !== outcrop) continue
       for (let a = 0; a < 8; a++) {
@@ -91,9 +92,13 @@ const goAim = async (P: Pick) => {
 }
 // [kind, which seep of that kind, forced roll, want ather, want pure]
 const CASES: [string, number, number, number, number][] = [['seep_l', 0, 0.001, 1, 0], ['seep_l', 1, 0.02, 0, 1], ['seep_l', 2, 0.5, 0, 0], ['seep_s', 0, 0.001, 0, 0]]
+const used = new Set<string>()
 for (const [kind, nth, roll, wantA, wantP] of CASES) {
   const P = pickNode(kind, nth); if (!P) { ok(false, `no ${kind} #${nth} in the tiles`); continue }
-  const aimed = await goAim(P)
+  let aimed = await goAim(P)
+  // M446 s9: the offline id is often not one the game holds (s6 game-node.mts); aim at the game's nearest seep of this kind instead
+  if (aimed?.id !== P.id) { const G = await aimGameNode(p, P.cx + P.tx * 1000, P.cz + P.ty * 1000, kind, { skip: used }); if (G) { aimed = await p.evaluate(() => (window as any).__ather.crystal()); P.id = G.id } }
+  if (aimed) used.add(aimed.id)
   ok(aimed?.id === P.id && aimed.kind === kind, `aimed at ${kind} #${nth} (${JSON.stringify(aimed)})`)
   await p.evaluate((u) => (window as any).__ather.seepRoll(u), roll)
   const a0 = await count(p, 'ather_crystal', P.id), p0 = await count(p, 'pure_mana_core', P.id), s0 = await count(p, 'raw_mana_shard', P.id)

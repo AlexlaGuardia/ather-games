@@ -34,7 +34,7 @@ await p.evaluateOnNewDocument((box: unknown) => {
   localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
   localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [], chests: [], pieces: [box] }))
   localStorage.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [], pots: {}, met: [] }))
-  // M71 s1 (ffb35d448): no garden before Greg's fold, so home = the plot only for a folded save (as m124 seeds it)
+  // M71 s1 (ffb35d448): home = the plot only for a folded save; stated outright (as m124 seeds it), not left to the played-before legacy read
   localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }))
   localStorage.removeItem('ather.planterBox.v1'); localStorage.removeItem('ather.forage.v1')
 }, BOX)
@@ -113,7 +113,8 @@ if (fw) {
 
 // ── D: home, the Planter Box ─────────────────────────────────────────────────────────────────────────────────────────────
 await boot()
-if ((await A('zone')) !== 'plot') await A('travel', { kind: 'plot' }).catch(() => null); await poll(async () => (await A('zone')) === 'plot', 60000); await sleep(3000)
+// M446 s9: Dest has no 'plot' kind (panels.tsx), so travel {kind:'plot'} fell through to the Athernyx door; home = {kind:'home'} (goHome, M208)
+if ((await A('zone')) !== 'plot') await A('travel', { kind: 'home' }).catch(() => null); await poll(async () => (await A('zone')) === 'plot', 60000); await sleep(3000)
 const card = () => p.evaluate(() => { const e = document.querySelector('[data-panel="piece"]'), g = e?.querySelector('[data-sapling-box]')
   return { open: !!e, box: g?.getAttribute('data-sapling-box') ?? '', sap: g?.getAttribute('data-sapling') ?? '', stage: Number(g?.getAttribute('data-stage') ?? -1), ripe: g?.getAttribute('data-ripe') ?? '', text: g?.textContent?.trim() ?? '' } })
 const closeCard = async () => { await p.keyboard.press('Escape'); await sleep(600) }
