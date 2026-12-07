@@ -24,8 +24,8 @@ const errs: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 120000, executablePath: '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio'] })
 const btn = (p: any, re: string) => p.evaluate((re: string) => { const b = [...document.querySelectorAll('button')].find(x => new RegExp(re, 'i').test(x.textContent || '')); if (b) (b as HTMLButtonElement).click(); return !!b }, re)
 const hasText = (p: any, re: string) => p.evaluate((re: string) => new RegExp(re, 'i').test(document.body.innerText), re)
-// the "survive N" HUD number
-const hudScore = (p: any) => p.evaluate(() => { const s = [...document.querySelectorAll('span')].find(x => x.textContent === 'survive'); return s ? Number(s.nextElementSibling?.textContent ?? NaN) : NaN })
+// the "score N" HUD number (M485 s1 c03de73c relabelled the signed HUD label survive -> score; M495 moved this probe with it)
+const hudScore = (p: any) => p.evaluate(() => { const s = [...document.querySelectorAll('span')].find(x => x.textContent === 'score' || x.textContent === 'survive'); return s ? Number(s.nextElementSibling?.textContent ?? NaN) : NaN })
 // the mote's position in CSS px (page coords): centroid of the bright cyan/white body on the canvas
 const mote = (p: any) => p.evaluate(() => {
   const c = document.querySelector('canvas') as HTMLCanvasElement; const r = c.getBoundingClientRect()
