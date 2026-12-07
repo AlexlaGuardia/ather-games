@@ -506,13 +506,48 @@ export function leaseHeldByOther(row: Pick<OpenSaveRow, 'lease_device' | 'lease_
   return !!row.lease_device && row.lease_device !== device && row.lease_at !== null && now - row.lease_at < OPEN_LEASE_MS
 }
 
+/** BETA M496: the tables OTHER modules create lazily on this same handle (Magi: magi-collection / magi-decks / magi-store;
+ *  the Marks purse: purse.ts), every row keyed to ONE account by `user_id`. They may not exist yet on a given DB, so each is
+ *  deleted only when sqlite_master has it. A new per-player table belongs here (accounts.test.ts › erasure sweeps every
+ *  table for the deleted id and fails on any row left). */
+export const LAZY_PLAYER_TABLES = [
+  'magi_cards', 'magi_packets', 'magi_decks', 'magi_deck_current', 'magi_store_buys', 'magi_sleeves', 'magi_profile',
+  'purses', 'purse_tables', 'purse_moves', 'purse_migrations', 'purse_anomalies',
+] as const
+/** what a deleted account's side of a two-party record becomes (exchange_fills buyer/seller, clusters.folded_by).
+ *  A user_id is `u_<hex>` and the clerks are `co:*`, so this never collides with a live party. */
+export const ERASED_PARTY = 'gone'
+
 export function deleteAccount(user_id: string): boolean {
   const d = db()
+  // One transaction: an erasure lands whole or not at all (M496: it used to be ~20 separate statements).
+  d.exec('BEGIN IMMEDIATE')
+  try {
+    const ok = eraseAccount(d, user_id)
+    d.exec('COMMIT')
+    return ok
+  } catch (e) { d.exec('ROLLBACK'); throw e }
+}
+
+function eraseAccount(d: DatabaseSync, user_id: string): boolean {
+  const have = new Set((d.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map(r => r.name))
+  for (const t of LAZY_PLAYER_TABLES) if (have.has(t)) d.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(user_id)
+  // Two-party records keep the OTHER keeper's side (their fill stays in the 7-day stats and their own history); only this
+  // account's side is anonymised. A clerk fill (co:*) keeps the clerk.
+  d.prepare('UPDATE exchange_fills SET buyer = ? WHERE buyer = ?').run(ERASED_PARTY, user_id)
+  d.prepare('UPDATE exchange_fills SET seller = ? WHERE seller = ?').run(ERASED_PARTY, user_id)
   d.prepare('DELETE FROM friends WHERE a_id = ? OR b_id = ?').run(user_id, user_id)
   // Erasure takes the keeper's corner back exactly as they could themselves (clusters.ts):
   // their quarter goes, every offer TO them goes, their consents go. The rest stand.
+  const mine = d.prepare('SELECT cluster_id FROM cluster_members WHERE user_id = ?').get(user_id) as { cluster_id: string } | undefined
   d.prepare('DELETE FROM cluster_members WHERE user_id = ?').run(user_id)
   d.prepare('DELETE FROM cluster_offers WHERE invitee_id = ? OR proposed_by = ?').run(user_id, user_id)
+  // M496: a cluster with nobody left in it is nothing (takeBackCorner's rule): its record, ledger, offers and consents go.
+  if (mine && !d.prepare('SELECT 1 FROM cluster_members WHERE cluster_id = ?').get(mine.cluster_id)) {
+    for (const t of ['cluster_offers', 'cluster_consents', 'clusters', 'cluster_ledgers']) d.prepare(`DELETE FROM ${t} WHERE cluster_id = ?`).run(mine.cluster_id)
+  }
+  // A cluster the others still stand in keeps standing; `folded_by` is a record nothing decides on, so it is anonymised.
+  d.prepare('UPDATE clusters SET folded_by = ? WHERE folded_by = ?').run(ERASED_PARTY, user_id)
   d.prepare('DELETE FROM cluster_consents WHERE member_id = ?').run(user_id)
   d.prepare('DELETE FROM cluster_plots WHERE user_id = ?').run(user_id)
   d.prepare('DELETE FROM cluster_gardens WHERE user_id = ?').run(user_id)

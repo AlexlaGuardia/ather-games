@@ -16,10 +16,14 @@ import { tmpdir } from 'node:os'
 import { signJwt, verifyJwt, SESSION_TTL_SEC } from './session'
 import {
   _openAt, upsertGoogleAccount, claimUsername, checkUsername, getAccountByUsername, getAccount, newUserId,
-  getSave, putSave, deleteAccount,
+  getSave, putSave, deleteAccount, LAZY_PLAYER_TABLES, ERASED_PARTY,
   listFriends, addFriend, acceptFriend, removeFriend, areFriends,
 } from './db'
 import { safeReturnPath, DEFAULT_RETURN } from './oauth'
+import { purseReady, getPurse } from './purse'
+import { getCollection } from './magi-collection'
+import { getMyDeck } from './magi-decks'
+import { getStore } from './magi-store'
 
 let failures = 0
 function check(label: string, ok: boolean, detail = '') {
@@ -206,6 +210,70 @@ console.log('\ncloud saves')
   check('deleting the account deletes its saves', getSave(keeper, 'shimmer') === null && getSave(keeper, 'wallet') === null)
   check("deletion left the other account's data alone", getAccount(other) !== null)
 
+  try { unlinkSync(path) } catch { /* leave it */ }
+}
+
+// ── M496: erasure takes EVERY table's rows (lark 12-07a G4: the Magi + purse tables were all missed) ───────
+// Seeds a row for two accounts in EVERY table of the DB (generic: from PRAGMA table_info, so a table added later is seeded
+// too), deletes one, then sweeps every TEXT column of every table for the deleted id. Any row left = a table deleteAccount
+// does not know. The other account's rows must all still be there, byte for byte.
+console.log('\nerasure (M496)')
+{
+  const path = join(tmpdir(), `ather-erase-oracle-${process.pid}.db`)
+  const d = _openAt(path)
+  purseReady(); getCollection('__ready__'); getMyDeck('__ready__'); getStore('__ready__')   // the lazily made tables
+  const A = upsertGoogleAccount('e-a', 'a@example.com', null).user_id
+  const B = upsertGoogleAccount('e-b', 'b@example.com', null).user_id
+  const tables = (d.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as Array<{ name: string }>).map(r => r.name)
+  type Col = { name: string; type: string; notnull: number; dflt_value: unknown; pk: number }
+  const cols = (t: string) => d.prepare(`PRAGMA table_info(${t})`).all() as unknown as Col[]
+  const USER_COLS = /^(user_id|a_id|b_id|host_id|invitee_id|proposed_by|member_id|buyer|seller|folded_by)$/
+  const isUserTable = (t: string) => cols(t).some(c => USER_COLS.test(c.name))
+  for (const t of ['magi_cards', 'magi_packets', 'magi_decks', 'magi_deck_current', 'magi_store_buys', 'magi_sleeves', 'magi_profile',
+    'purses', 'purse_tables', 'purse_moves', 'purse_migrations', 'purse_anomalies']) check(`table ${t} exists in the oracle DB`, tables.includes(t))
+  const seed = (t: string, u: string, other: string) => {
+    const cs = cols(t).filter(c => !(c.pk && /INT/i.test(c.type) && cols(t).filter(x => x.pk).length === 1 && t !== 'purses'))
+    const val = (c: Col): string | number => {
+      if (c.name === 'quarter') return 'ne'
+      if (c.name === 'b_id' || c.name === 'seller') return other   // the cross-party rows: A->B and B->A
+      if (USER_COLS.test(c.name)) return u
+      if (/INT/i.test(c.type)) return 1
+      return `${c.name}:${u === A ? 'A' : 'B'}`   // never the id itself: the sweep below looks for the id
+    }
+    d.prepare(`INSERT OR IGNORE INTO ${t} (${cs.map(c => c.name).join(',')}) VALUES (${cs.map(() => '?').join(',')})`).run(...cs.map(val))
+  }
+  for (const t of tables) if (t !== 'accounts' && isUserTable(t)) { seed(t, A, B); seed(t, B, A) }
+  // A second cluster B stands in alone but A folded: it must stand, with folded_by anonymised.
+  d.prepare("INSERT INTO clusters (cluster_id, folded_by, created_at) VALUES ('c-shared', ?, 1)").run(A)
+  d.prepare('DELETE FROM cluster_members WHERE cluster_id = ? AND user_id = ?').run('cluster_id:B', B)   // B: one cluster only (UNIQUE)
+  d.prepare('DELETE FROM clusters WHERE cluster_id = ?').run('cluster_id:B')
+  d.prepare("INSERT INTO cluster_members (cluster_id, quarter, user_id, joined_at) VALUES ('c-shared', 'nw', ?, 1)").run(B)
+  const textCols = (t: string) => cols(t).filter(c => !/INT/i.test(c.type)).map(c => c.name)
+  const rowsWith = (t: string, id: string) => {
+    const tc = textCols(t)
+    if (!tc.length) return [] as string[]
+    return (d.prepare(`SELECT * FROM ${t} WHERE ${tc.map(c => `instr(${c}, ?) > 0`).join(' OR ')}`).all(...tc.map(() => id)) as unknown[]).map(r => JSON.stringify(r))
+  }
+  const seededA = tables.filter(t => rowsWith(t, A).length > 0)
+  check('A was seeded into every Magi + purse table', ['magi_cards', 'magi_decks', 'purses', 'purse_anomalies', 'magi_profile'].every(t => seededA.includes(t)), seededA.join(','))
+  const bBefore = new Map(tables.map(t => [t, rowsWith(t, B).filter(r => !r.includes(A))]))
+  check('deleteAccount reports the account gone', deleteAccount(A) === true)
+  for (const t of tables) {
+    const left = rowsWith(t, A)
+    check(`no row of the deleted account left in ${t}`, left.length === 0, left.slice(0, 2).join(' | '))
+    const now = new Set(rowsWith(t, B))
+    const lost = (bBefore.get(t) ?? []).filter(r => !now.has(r))
+    check(`the other account's rows in ${t} are untouched`, lost.length === 0, lost.slice(0, 2).join(' | '))
+  }
+  const fills = d.prepare('SELECT buyer, seller FROM exchange_fills').all() as Array<{ buyer: string; seller: string }>
+  check('a two-party fill keeps the other side and anonymises the deleted side',
+    fills.some(f => f.buyer === ERASED_PARTY && f.seller === B) && fills.some(f => f.buyer === B && f.seller === ERASED_PARTY), JSON.stringify(fills))
+  check('a cluster others still stand in stands, folder anonymised',
+    (d.prepare("SELECT folded_by FROM clusters WHERE cluster_id = 'c-shared'").get() as { folded_by: string } | undefined)?.folded_by === ERASED_PARTY)
+  check("A's own emptied cluster went with them (record + ledger)",
+    !d.prepare('SELECT 1 FROM clusters WHERE cluster_id = ?').get('cluster_id:A') && !d.prepare('SELECT 1 FROM cluster_ledgers WHERE cluster_id = ?').get('cluster_id:A'))
+  check('B can still read their Magi + purse', getPurse(B).marks === 1 && getCollection(B).total >= 1)
+  check('the LAZY list names every Magi + purse table', LAZY_PLAYER_TABLES.length === 12)
   try { unlinkSync(path) } catch { /* leave it */ }
 }
 
