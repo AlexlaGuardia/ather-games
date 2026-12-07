@@ -10,6 +10,9 @@ import { gunzipSync } from 'node:zlib'
 import { dismissStartCard } from './lib/start-card.mts'
 import { passBirthKit } from './lib/birth-kit.mts'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
+import { cleanEdits } from '../src/app/shimmer/open/ather/wilds-edits'
+import { applyNyxLayer } from '../src/app/shimmer/world/nyx-builder'
+import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
 import { cutStationFor, toW, toST, KEEPER_ST, VEYRA_ST, LANE_T, START_S } from '../src/app/shimmer/open/continent/station-cut'
 import { OPEN_EXIT_1 } from '../src/app/shimmer/open/shared/station-open-lines'   // M432: T1 course-intro retired
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -22,8 +25,13 @@ const errs: string[] = []
 const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
 const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
 const R = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
+const rawLevel = cutStationFor(R)!.frame.level
+// M461 (9caf125ff, 12-06): Rune Hold seats on Alex's published sculpt, so the Station's plan moves with the published layer (5.8 m off
+// the raw continent's). The pure cut runs on the ground the page reads (page.tsx: published Nyx layer, then the bore fit, then the cut)
+const pub = await (await fetch(`${url}/shimmer/open/nyx-edits`, { cache: 'no-store' })).json()
+applyNyxLayer(R.meta, R.h, cleanEdits(pub)); fitBoreMouths(R)
 const cut = cutStationFor(R)!
-let F = cut.frame   // the pure layout on the raw continent; the page's (on the published builder layer) replaces it below
+let F = cut.frame   // the pure layout on the published continent; the page's own frame replaces it below
 const face = (dx: number, dz: number) => Math.atan2(-dx, -dz)
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
 async function born(p: Page) {
@@ -51,7 +59,7 @@ try {
   ok((await S())?.act === 1, `act 1 (${(await S())?.act})`)
   const hall = await p.evaluate(() => { const h = (window as any).__hall; return h ? { f: h.frame(), walls: h.walls(), moved: h.moved() } : null })
   ok(!!hall && hall.moved > 100 && hall.walls >= 20, `the cut is laid in the page: ${hall?.moved} grid vertices, ${hall?.walls} retaining wall masses`)
-  ok(!!hall && Math.hypot(hall.f.x - F.x, hall.f.z - F.z) < 0.01 && Math.abs(hall.f.yaw - F.yaw) < 1e-6, `the page's hall = the pure layout (level ${hall?.f.level.toFixed(2)} on the published layer, ${F.level.toFixed(2)} raw)`)
+  ok(!!hall && Math.hypot(hall.f.x - F.x, hall.f.z - F.z) < 0.01 && Math.abs(hall.f.yaw - F.yaw) < 1e-6, `the page's hall = the pure layout (level ${hall?.f.level.toFixed(2)} on the published layer, pure ${F.level.toFixed(2)}, ${rawLevel.toFixed(2)} raw)`)
   if (hall) F = hall.f
   // ── walk in through the door: stand on the street 3 m out, facing in, hold W ──
   const [ox, oz] = toW(F, 0, -F.d / 2 - 1.5), [ix, iz] = toW(F, 0, 0)
