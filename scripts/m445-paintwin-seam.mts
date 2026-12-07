@@ -53,12 +53,15 @@ try {
   ok(g0?.texBytes > 0 && g0?.texBytes <= 48 * 1024, `GPU paint texture ${g0?.texBytes} B <= 48 KB (the full layer: ${g0?.full ? Math.round(g0.full[2] * g0.full[3] / 4 * 4 / 1048576 * 10) / 10 + ' MB' : '?'})`)
   if (Array.isArray(g0?.rect)) {
     // 1) SAME POSE, two windows: the window re-centred (winAt) as far off the camera as a walk ever leaves it (+38 m on both axes)
-    await p.screenshot({ path: `${out}/c-window-on-camera.png` }); await sleep(2500)
-    await p.screenshot({ path: `${out}/c2-control.png` })
+    // every shot re-applies the same look first and records the pose (run 1207-2359: the view had turned between C and D)
+    const pose = () => p.evaluate(() => { const s = (window as any).__ather.state(), c = (window as any).__groundPaint?.fade; return { yaw: +s.yaw.toFixed(3), x: +(c?.[0] ?? 0).toFixed(2), z: +(c?.[1] ?? 0).toFixed(2) } })
+    const shot = async (f: string) => { await p.evaluate((y: number, pt: number) => (window as any).__ather.look?.(y, pt), YAW, PITCH); await sleep(2500); const ps = await pose(); await p.screenshot({ path: `${out}/${f}.png` }); return JSON.stringify(ps) }
+    const pc = await shot('c-window-on-camera'), pc2 = await shot('c2-control')
     const cam = (await gp()).fade as number[], n0 = (await gp()).recentres
-    await p.evaluate((x: number, z: number) => (window as any).__groundComic.winAt(x, z), cam[0] + 38, cam[1] + 38); await sleep(2500)
-    const g1 = await gp()
-    await p.screenshot({ path: `${out}/d-window-off-38m.png` })
+    await p.evaluate((x: number, z: number) => (window as any).__groundComic.winAt(x, z), cam[0] + 38, cam[1] + 38); await sleep(1000)
+    const pd = await shot('d-window-off-38m'), g1 = await gp()
+    console.log(`  READING pose C ${pc} C2 ${pc2} D ${pd}`)
+    ok(pc === pc2 && pc === pd, 'the three shots share one pose (camera xz + yaw)')
     console.log(`  READING winAt: camera (${cam[0].toFixed(1)}, ${cam[1].toFixed(1)}); rect ${JSON.stringify(g0.rect)} -> ${JSON.stringify(g1.rect)}; recentres ${n0} -> ${g1.recentres}`)
     ok(g1.recentres === n0 + 1 && g1.rect[0] !== g0.rect[0] && g1.rect[1] !== g0.rect[1], `the window moved off the camera and the camera did not pull it back (recentres ${n0} -> ${g1.recentres})`)
     const ctl = await diff(`${out}/c-window-on-camera.png`, `${out}/c2-control.png`), seam = await diff(`${out}/c-window-on-camera.png`, `${out}/d-window-off-38m.png`)
