@@ -211,7 +211,10 @@ ok(dp.includes('hint={<DeskPhone desk="or press Enter · then hold W A S D to ro
 ok(src('src/app/atherdash/page.tsx').includes('hint={<DeskPhone desk="or press Enter · then hop" phone="then slide and hop" />}'), `source atherdash: START hint DESK / PHONE twins (b2)`)
 {
   const dpg = src('src/app/driftling/page.tsx'), dl = src('src/app/driftling/lib/driftling.ts')
-  ok(dpg.includes('became <span style={{ color: accent }}>{tierName}</span> · ate') && !dpg.includes('reached <span') && inDoc('`became {tier} · ate {N} · {Branch}-line`'), `source driftling: over card "became {tier} · ate {N} · {Branch}-line" (b3)`)
+  // MOVED 12-07 (M495, after 79834f70): the over card's lead now comes from lark 12-07a §3 driftlingSummary ('became'
+  // past the start tier, 'still a' at it); the b3 'became {tier} · ate' form is held there, not as a page literal.
+  const dl1207a = src('src/lib/arcade/lines-1207a.ts')
+  ok(dpg.includes('driftlingSummary(tier, START_TIER, tierName, eaten)') && dpg.includes('{s.lead} <span style={{ color: accent }}>{s.name}</span> · ') && dl1207a.includes("return { lead: 'became', name: tierName, tail: `ate ${eaten}` }") && !dpg.includes('reached <span') && inDoc('`became {tier} · ate {N} · {Branch}-line`'), `source driftling: over card "became {tier} · ate {N} · {Branch}-line" (b3, via 12-07a driftlingSummary)`)
   ok(dpg.includes('setTierName(tierLabel(w.tier, w.branch))'), `source driftling: the tier shown is tierLabel (the apex reads the branch's Rinn-kin, not "Apex")`)
   for (const [el, kin] of [['mana', 'Prismstrike'], ['earth', 'Coilguard'], ['water', 'Frilldrift'], ['storm', 'Duskpuff']]) ok(dl.includes(`${el}: '${kin}'`), `source driftling: apex ${el} = ${kin} (CANON game/driftling.md)`)
 }
