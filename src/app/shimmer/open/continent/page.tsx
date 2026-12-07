@@ -66,7 +66,7 @@ import { RunesmithPanel, IdonyPanel, commitImbue } from '../business/smith-panel
 import { IdrisPanel } from '../business/idris-panel'   // M93 s3
 import { TalkBubble, TalkChoices } from '../shared/npc-talk'
 import { HOLLIS_NAME, HOLLIS_FIRST, HOLLIS_QUOTE, HOLLIS_BARK, LEDGER_CELL_LINE, LEDGER_CELL_MARGIN, ENTRY_TAKE_PAGE, ENTRY_EARN_MARKS } from '../shared/hollis-lines'   // M108 s1
-import { repairStep, onQuote, payHousing, fitHousing, chargeCells, shipBoard, CELL_HOUSING, CELL_HOUSING_PRICE, RAW_SHARD, FIRST_CHARGE_SHARDS, LEDGER_CHARGE_LINE, LEDGER_CHARGE_MARGIN, LEDGER_FITTED_MARGIN, LABEL as REPAIR_LABEL } from '../shared/ship-repair'
+import { repairStep, onQuote, payHousing, fitHousing, chargeCells, shipBoard, CELL_HOUSING, CELL_HOUSING_PRICE, RAW_SHARD, FIRST_CHARGE_SHARDS, LEDGER_CHARGE_LINE, LEDGER_CHARGE_MARGIN, LEDGER_CHARGED_MARGIN, LEDGER_GIFT_LINE, LEDGER_FITTED_MARGIN, LABEL as REPAIR_LABEL } from '../shared/ship-repair'
 import { useRepair, getRepair, putRepair } from '../shared/ship-repair-store'
 import { smithTalk, templeTalk, beatTalk } from './door-talk'
 import { DoorFolk } from './door-folk-scene'
@@ -1680,8 +1680,11 @@ function ContinentRideGame() {
     const where = shop ? { zone: 'continent' as const, x: shop.at.x, z: shop.at.z } : null
     postEntries('repair', step === 'off' ? [] : [
       { id: 'repair-cell-housing', hand: 'kael', title: LEDGER_CELL_LINE, note: step === 'stage1' || step === 'charged' ? LEDGER_FITTED_MARGIN : LEDGER_CELL_MARGIN, where, struck: step === 'stage1' || step === 'charged' },
-      // M108 s3: the fit leaves the cells empty; Kael's ledger turns to its next line (canon 83b6870; wording = lark, placeholder)
-      ...(step === 'stage1' || step === 'charged' ? [{ id: 'repair-cell-charge', hand: 'kael' as const, title: LEDGER_CHARGE_LINE, note: LEDGER_CHARGE_MARGIN, where: null, struck: step === 'charged' }] : []),
+      // M108 s3: the fit leaves the cells empty; Kael's ledger turns to its next line (signed 11-23b › C)
+      ...(step === 'stage1' || step === 'charged' ? [{ id: 'repair-cell-charge', hand: 'kael' as const, title: LEDGER_CHARGE_LINE, note: step === 'charged' ? LEDGER_CHARGED_MARGIN : LEDGER_CHARGE_MARGIN, where: null, struck: step === 'charged' }] : []),
+      // M498 s4: the cells first charged -> the charge line strikes ('Full. Good.') and Kael's gift stands beneath it, the last
+      // open line of the page (signed 12-07d › A MAIN; no margin, never struck)
+      ...(step === 'charged' ? [{ id: 'repair-gift', hand: 'kael' as const, title: LEDGER_GIFT_LINE, note: '', where: null, last: true }] : []),
       ...(step === 'stage1' ? [{ id: 'repair-charge-entry', hand: 'keeper' as const, title: shards >= FIRST_CHARGE_SHARDS ? REPAIR_LABEL.chargeEntryReady : REPAIR_LABEL.chargeEntry, note: `Raw Mana Shards ${Math.min(shards, FIRST_CHARGE_SHARDS)} / ${FIRST_CHARGE_SHARDS}`, where: null }] : []),
       ...(step === 'stage1' || step === 'charged' ? [] : [{ id: 'repair-cell-entry', hand: 'keeper' as const, title: step === 'open' ? ENTRY_TAKE_PAGE : step === 'made' ? REPAIR_LABEL.fitEntry : ENTRY_EARN_MARKS, note: REPAIR_LABEL.price, where }]),
     ])

@@ -25,6 +25,8 @@ export interface JournalEntry {
   /** whose line: 'kael' (his page, lark's words) or 'keeper' (the keeper's own entries) */
   hand: 'kael' | 'keeper'
   struck?: boolean
+  /** M498 s4: the page's final line, drawn beneath every other (struck ones too), e.g. Kael's gift under the struck charge line */
+  last?: boolean
 }
 export interface JournalPrefs { v: 1; active: string | null; marker: Record<string, boolean>; trail: Record<string, boolean>
   /** true once the player has picked (or cleared) an active entry themselves; until then the game picks for them */

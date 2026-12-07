@@ -40,7 +40,7 @@ function Line({ e, open, onOpen }: { e: JournalEntry; open: boolean; onOpen: () 
       </button>
       {open && (
         <div className="pl-6 pb-2.5 -mt-0.5">
-          <p className="text-[14.5px] leading-[26px] italic" style={{ ...hearthDisplay, color: H.inkSoft }}>{e.note}</p>
+          {e.note && <p className="text-[14.5px] leading-[26px] italic" style={{ ...hearthDisplay, color: H.inkSoft }}>{e.note}</p>}
           <div className="flex flex-wrap gap-x-2 mt-0.5">
             <Tick on={active} label="Set active" disabled={e.struck} onClick={() => setActive(active ? null : e.id)} />
             <Tick on={markerOn(prefs, e.id)} label="Waymark" disabled={!e.where || e.struck} onClick={() => toggleMarker(e.id)} />
@@ -57,8 +57,8 @@ export function JournalBody() {
   const { entries, prefs } = useJournal()
   const [open, setOpen] = useState<string | null>(prefs.active)
   const kael = entries.filter(e => e.hand === 'kael'), mine = entries.filter(e => e.hand === 'keeper')
-  // open lines first, struck at the foot; the active one leads
-  const order = (a: JournalEntry, b: JournalEntry) => (+!!a.struck - +!!b.struck) || (+(b.id === prefs.active) - +(a.id === prefs.active))
+  // open lines first, struck at the foot, a `last` line beneath all; the active one leads
+  const order = (a: JournalEntry, b: JournalEntry) => (+!!a.last - +!!b.last) || (+!!a.struck - +!!b.struck) || (+(b.id === prefs.active) - +(a.id === prefs.active))
   const page = (list: JournalEntry[]) => [...list].sort(order).map(e => <Line key={e.id} e={e} open={open === e.id} onOpen={() => setOpen(o => (o === e.id ? null : e.id))} />)
   return (
     <div className="relative px-5 pt-7 pb-5 min-h-[340px]"

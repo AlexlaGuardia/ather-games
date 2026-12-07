@@ -68,8 +68,9 @@ export const shipBoard = (r: Repair, override = false, shards = 0): ShipBoard =>
 
 /** The player-facing labels. ★ SIGNED rows (Alex 11-23, athernyx CANON/game/shimmer-lines-batch-2026-11-23b.md › B, MAIN,
  *  word for word; business/signed-lines-m108b.test.ts diffs them against the canon file): price, pay, leave, made, fitPrompt,
- *  notReady, fitEntry, bagFull (+ the item's name and blurb in inventory.ts). The rest are still FUNCTIONAL placeholders
- *  the batch does not cover (for @lark): next, fitted, chargePrompt, charged, empty, chargeEntryReady. */
+ *  notReady, fitEntry, bagFull (+ the item's name and blurb in inventory.ts). ★ SIGNED (Alex 12-07, batch 12-07d › B, MAIN, word for word;
+ *  business/signed-lines-m498d.test.ts diffs them): fitted, chargePrompt, charged, empty, chargeEntryReady. Still a FUNCTIONAL
+ *  placeholder: next. */
 export const fmtMarks = (n: number) => `${n.toLocaleString('en-US')} Marks`
 export const LABEL = {
   price: `Cell housing · ${fmtMarks(CELL_HOUSING_PRICE)}`,
@@ -77,15 +78,15 @@ export const LABEL = {
   next: '…',
   leave: 'Leave',
   made: 'A cell housing · in your bag',
-  fitted: 'Cell housing fitted · repair stage 1 done',
+  fitted: 'Cell housing fitted · the cells are next',
   fitPrompt: 'E · Fit the cell housing',
   notReady: "Franky can't fly yet · the cell housing is not fitted",
   fitEntry: "Fit the cell housing at Kael's yard.",
   bagFull: 'Your bag is full. Make room for the cell housing.',
-  // M108 s3 (functional, for @lark)
+  // M108 s3 (★ SIGNED 12-07d › B)
   chargePrompt: 'E · Charge the cells',
-  charged: 'Cells charged · first charge done',
-  empty: `The ship is not ready to fly · the cells are empty (${FIRST_CHARGE_SHARDS} Raw Mana Shards)`,
+  charged: 'Cells charged · Franky is ready',
+  empty: `Franky can't fly yet · the cells need ${FIRST_CHARGE_SHARDS} Raw Mana Shards`,
   chargeEntry: 'Trade a Digger Moglin for Raw Mana Shards.',   // ★ SIGNED (batch 11-23b › C, the keeper's entry)
   chargeEntryReady: "Charge the cells at Kael's yard.",
 } as const
@@ -94,3 +95,7 @@ export const LABEL = {
 export const LEDGER_FITTED_MARGIN = 'Fits. Huh.'
 export const LEDGER_CHARGE_LINE = 'Cells want filling. Ather mana, raw.'
 export const LEDGER_CHARGE_MARGIN = 'Empty cells. Should have checked first.'
+/** M498 s4: once the cells are first charged. ★ SIGNED (Alex 12-07, batch 12-07d › A MAIN): the struck charge line takes this
+ *  margin, and beneath it Kael's gift stands as the last OPEN line of the page (no margin, never struck). */
+export const LEDGER_CHARGED_MARGIN = 'Full. Good.'
+export const LEDGER_GIFT_LINE = "She's yours when she flies."

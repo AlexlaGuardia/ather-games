@@ -13,6 +13,10 @@
 //   F · at Franky with the housing: E verb + "E · Fit the cell housing"; E -> record stage1, housing used up; no ship panel.
 //   C · 3 Raw Mana Shards in the bag: at Franky "E · Charge the cells"; E -> record charged, shards used up.
 //   M · E at Franky again -> the ship panel with the ship menu's three columns (Expedition | Starforge | Season Crucible).
+// s4 (Alex SIGNED lark 12-07d, all MAIN; LITERALS below, copied from athernyx CANON/game/shimmer-lines-batch-2026-12-07d.md, so
+// the check fails on a build that still shows the placeholders): F HUD "fitted", E at Franky with no shards = "empty", C the
+// keeper's ready entry + "E · Charge the cells" + HUD "charged", G Kael's ledger after the charge: the charge line struck with
+// the margin "Full. Good." and beneath it the gift "She's yours when she flies." (open, the last line of his page).
 // PASS = all + 0 page errors.   npx tsx scripts/m498s3-keeper-repair-chain-check.mts [--url https://ather.games] [--out dir]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync, mkdirSync } from 'node:fs'
@@ -41,6 +45,9 @@ const at = shopDoorPoint(door.b)
 const LEDGER_KEY = 'ather:trade:trial-ledger', CHAIN_KEY = 'open.chain.v1', REPAIR_KEY = 'open.repair.v1'
 const FLAG_CHAIN = { ...newChain(), step: 'repair', read: true, page: true, pageRead: true }
 const KAEL = 'front:shipyard', ORDER = ['expedition', 'starforge', 'season-crucible']
+const SIGNED = { fitted: 'Cell housing fitted · the cells are next', chargePrompt: 'E · Charge the cells', charged: 'Cells charged · Franky is ready',
+  empty: `Franky can't fly yet · the cells need ${FIRST_CHARGE_SHARDS} Raw Mana Shards`, chargeEntryReady: "Charge the cells at Kael's yard.",
+  chargedMargin: 'Full. Good.', gift: "She's yours when she flies." }
 
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 const errs: string[] = []
@@ -134,16 +141,36 @@ try {
   await tapE()
   ok(await poll(async () => (await record())?.stage1 === true, 8000) && (await countIn(CELL_HOUSING)) === 0, `F2. E fits it: record stage1, housing used up (${JSON.stringify(await record())})`)
   ok(!(await panelOpen()), 'F3. no ship panel on the fit (the cells are empty)')
+  ok(await hudHas(SIGNED.fitted), `F4. (s4 SIGNED) the HUD says "${SIGNED.fitted}"`)
   await p.screenshot({ path: `${out}/b-fitted.png` })
+  await sleep(6500)   // the fit's toast runs 6 s; the next one must be the empty cells'
+  await tapE()
+  ok(await hudHas(SIGNED.empty) && !(await panelOpen()), `F5. (s4 SIGNED) E at Franky with no shards = "${SIGNED.empty}", no ship panel`)
 
   // ── C · charge (3 Raw Mana Shards: the Digger trade's output) ──
   await p.evaluate((k, id, n) => { const inv = JSON.parse(localStorage.getItem(k)!); const i = inv.slots.findIndex((x: unknown) => !x); inv.slots[i] = { id, n }; localStorage.setItem(k, JSON.stringify(inv)) }, INV_KEY, RAW_SHARD, FIRST_CHARGE_SHARDS)
   await continent()
+  const eC = await entries()
+  ok(eC.find(e => e.id === 'repair-charge-entry')?.title === SIGNED.chargeEntryReady, `C0. (s4 SIGNED) the keeper's entry with the shards: "${eC.find(e => e.id === 'repair-charge-entry')?.title}"`)
   const fC = await besideFranky()
-  ok(!!fC.verb && fC.text === LABEL.chargePrompt, `C1. at Franky with ${FIRST_CHARGE_SHARDS} shards: "${LABEL.chargePrompt}" (${JSON.stringify(fC)})`)
+  ok(!!fC.verb && fC.text === SIGNED.chargePrompt, `C1. at Franky with ${FIRST_CHARGE_SHARDS} shards: "${SIGNED.chargePrompt}" (${JSON.stringify(fC)})`)
   await tapE()
   ok(await poll(async () => (await record())?.charged === true, 8000) && (await countIn(RAW_SHARD)) === 0, `C2. E charges the cells: record charged, shards used up (${JSON.stringify(await record())})`)
-  ok(await hudHas(LABEL.charged), `C3. the HUD says "${LABEL.charged}"`)
+  ok(await hudHas(SIGNED.charged), `C3. (s4 SIGNED) the HUD says "${SIGNED.charged}"`)
+
+  // ── G · Kael's ledger after the first charge: the struck charge line's margin, then the gift beneath it ──
+  await p.keyboard.press('KeyJ'); await sleep(1200)
+  const page = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-entry]')].map(x => { const t = x.querySelector('button span:nth-child(2)') as HTMLElement | null; return { id: x.dataset.entry, title: t?.innerText.trim() ?? '', struck: (t?.style.textDecoration ?? '').includes('line-through') } }))
+  const iCharge = page.findIndex(e => e.id === 'repair-cell-charge'), iGift = page.findIndex(e => e.id === 'repair-gift'), iHousing = page.findIndex(e => e.id === 'repair-cell-housing')
+  ok(iCharge >= 0 && page[iCharge].struck, `G1. the charge line is struck (${JSON.stringify(page[iCharge])})`)
+  await p.evaluate(() => (document.querySelector('[data-entry="repair-cell-charge"] button') as HTMLButtonElement | null)?.click()); await sleep(700)
+  const margin = await p.evaluate(() => document.querySelector('[data-entry="repair-cell-charge"] p')?.textContent?.trim() ?? null)
+  ok(margin === SIGNED.chargedMargin, `G2. (s4 SIGNED) its margin: "${margin}"`)
+  ok(iGift >= 0 && page[iGift].title === SIGNED.gift && !page[iGift].struck, `G3. (s4 SIGNED) the gift, open, word for word ("${page[iGift]?.title}")`)
+  ok(iGift > iCharge && iGift > iHousing && page.slice(iGift + 1).every(e => !['repair-cell-housing', 'repair-cell-charge'].includes(e.id ?? '')), `G4. the gift stands beneath the struck lines, the last of Kael's page (order ${JSON.stringify(page.map(e => e.id))})`)
+  await p.evaluate(() => (document.querySelector('[data-entry="repair-gift"] button') as HTMLButtonElement | null)?.click()); await sleep(700)
+  await p.screenshot({ path: `${out}/d-ledger-gift.png` })
+  await p.keyboard.press('KeyJ'); await sleep(600)
 
   // ── M · board: the ship menu ──
   await continent()
