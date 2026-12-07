@@ -124,7 +124,11 @@ await boot()
   console.log(`   home: zone ${await A('zone')}`); await sleep(3000) }
 const card = () => p.evaluate(() => { const e = document.querySelector('[data-panel="piece"]'), g = e?.querySelector('[data-sapling-box]')
   return { open: !!e, box: g?.getAttribute('data-sapling-box') ?? '', sap: g?.getAttribute('data-sapling') ?? '', stage: Number(g?.getAttribute('data-stage') ?? -1), ripe: g?.getAttribute('data-ripe') ?? '', text: g?.textContent?.trim() ?? '' } })
-const closeCard = async () => { await p.keyboard.press('Escape'); await sleep(600) }
+// M446 s9: Esc with nothing up OPENS the Options menu (M459 escForOptions, 182613763), and a panel hides the held ghost so E places
+// nothing (page.tsx holdFromHand ... !panel): press Esc only while the card is up, then shut a menu that came up anyway
+const closeCard = async () => { const up = (s: string) => p.evaluate((q: string) => !!document.querySelector(q), s)
+  if (await up('[data-panel="piece"]')) { await p.keyboard.press('Escape'); await sleep(600) }
+  for (let i = 0; i < 4 && await up('[data-panel="options"]'); i++) { await p.keyboard.press('Escape'); await sleep(800) } }
 const openBox = async (x: number, z: number) => { await useAt(x, z, 0.3); return poll(async () => p.evaluate(() => !!document.querySelector('[data-panel="piece"]')), 6000) }
 let opened = false
 for (let t = 0; t < 4 && !opened; t++) { await tp(-130, 104.2); await sleep(1500); opened = await openBox(BOX.x, BOX.z); if (!opened) { await closeCard(); await sleep(2000) } }
