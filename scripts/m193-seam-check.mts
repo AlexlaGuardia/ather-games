@@ -285,7 +285,7 @@ if (SW) { const step = +(SW.split('=')[1] ?? 8), LIFTS = (process.env.LIFTS ?? '
 // non-magenta ones (a line through the grass, not the sky over the horizon). FS_LIFTS=0,0.9 adds raised eyes (a jump).
 const FSW = process.argv.find(a => a.startsWith('--fullsweep'))
 let fsweep: { eyes: number; px: number; hits: { at: number[]; px: number; wp: number[] }[] } | null = null
-if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR ?? '/tmp', LIFTS = (process.env.FS_LIFTS ?? '0').split(',').map(Number)
+if (FSW) { const step = +(FSW.split('=')[1] ?? 16), dir = process.env.SHOTS_DIR ?? '/tmp', _mk = (await import('node:fs')).mkdirSync(process.env.SHOTS_DIR ?? '/tmp', { recursive: true }), LIFTS = (process.env.FS_LIFTS ?? '0').split(',').map(Number)
   if (!q.includes('seamdebug=1')) throw new Error('--fullsweep needs &seamdebug=1 in the query (magenta = whatever lies under the top surface)')
   await p.setViewport({ width: 1280, height: 800 }); await sleep(1500)
   // M193 s6: --hours=9,17 = the same sweep again after a reload at each extra hour (sun-shadow box edge at other sun angles);
