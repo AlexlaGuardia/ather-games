@@ -5,7 +5,8 @@
 //   npx tsx scripts/node-check.mts [--url https://ather.games] [--out dir]
 // ⚠ swiftshader runs the sim slowly: poll state, never trust a fixed sleep.
 import puppeteer from 'puppeteer-core'
-import { pickWilds } from './lib/glade-gate.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
+import { gateToWilds } from './lib/glade-gate.mts'   // M446 s14: map OR the First Steps straight walk
+import { gladeAtVeil, veilDown } from './lib/veil.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (ather.nodes.v2.ather2)
 
@@ -39,9 +40,11 @@ for (let t = 0; t < 45000 && !(await p.evaluate(() => (window as any).__ather.zo
 console.log('born: zone', await p.evaluate(() => (window as any).__ather.zone()))
 await p.waitForFunction(() => (window as any).__ather.zone() === 'glade', { timeout: 60000 })
 { const gate = { x: -212, z: 212 }, sx = gate.x + 2.4, sz = gate.z - 0.4
-  await p.evaluate((x, z, y) => (window as any).__ather.gladeAt(x, z, y), sx, sz, Math.atan2(-(gate.x - sx), -(gate.z - sz)))
-  await p.waitForFunction(() => /the gate \(fold map\)/.test(document.body.innerText), { timeout: 15000 }).catch(() => {})
-  await p.keyboard.press('KeyE'); await pickWilds(p) }
+  // M446 s14 (edesk 1207-155147: no fold map in 20 s): a newborn is in First Steps, where the Glade's gate reads 'E · the gate' and goes
+  // STRAIGHT to the Wilds (M251 s2, 17bccc5c); gateToWilds takes either. gladeAt is a full arrival: wait its veil out before E (lib/veil).
+  await gladeAtVeil(p, (k: string, ...a: any[]) => p.evaluate((k: string, a: any[]) => (window as any).__ather[k](...a), k, a), sx, sz, Math.atan2(-(gate.x - sx), -(gate.z - sz)), 1500)
+  await p.waitForFunction(() => /E · the gate/.test(document.body.innerText), { timeout: 30000 }).catch(() => {})
+  await veilDown(p); await p.keyboard.press('KeyE'); console.log('gate:', await gateToWilds(p)) }
 await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds' && (window as any).__ather.nodes?.().length > 0, { timeout: 90000 })
 const nodes = await p.evaluate(() => (window as any).__ather.nodes())
 console.log('nodes', JSON.stringify(nodes))
