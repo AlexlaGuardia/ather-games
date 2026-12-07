@@ -13,7 +13,7 @@ export function magiManifest() {
     id: MAGI_START_URL,
     name: MAGI_APP_NAME,
     short_name: MAGI_APP_NAME,
-    description: 'Play Magi, a tavern card game of sets and stakes. Four elements, seven runes, twenty truths, one winner.',
+    description: 'Play Magi, a tavern card game of sets and stakes. Draw, discard, make three sets and call Magi.',
     start_url: MAGI_START_URL,
     scope: MAGI_START_URL,
     display: 'standalone',

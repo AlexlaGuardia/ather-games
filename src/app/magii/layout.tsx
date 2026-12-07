@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Magi — Athernyx",
   description:
-    "Play Magi, a tavern card game of sets and stakes. Four elements, seven runes, twenty truths, one winner.",
+    "Play Magi, a tavern card game of sets and stakes. Draw, discard, make three sets and call Magi.",
 };
 
 export default function MagiiLayout({ children }: { children: React.ReactNode }) {
