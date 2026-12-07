@@ -25,7 +25,7 @@ const errs: string[] = []
 const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
 const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
 const R = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
-const rawLevel = cutStationFor(R)!.frame.level
+const rawLevel = cutStationFor(makeRegion(meta, new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength))))!.frame.level   // its own copy: the cut writes into the grid
 // M461 (9caf125ff, 12-06): Rune Hold seats on Alex's published sculpt, so the Station's plan moves with the published layer (5.8 m off
 // the raw continent's). The pure cut runs on the ground the page reads (page.tsx: published Nyx layer, then the bore fit, then the cut)
 const pub = await (await fetch(`${url}/shimmer/open/nyx-edits`, { cache: 'no-store' })).json()
