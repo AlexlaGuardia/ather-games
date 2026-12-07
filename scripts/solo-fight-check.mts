@@ -43,6 +43,9 @@ try {
     await p.evaluate((x: number, z: number) => (window as any).__ather.wmGoto(x, z), g.x, g.z)
     await poll(() => p.evaluate((x: number, z: number) => { const s = (window as any).__ather.state?.(); return !!s && Math.hypot(s.px - x, s.pz - z) < 60 && !!(window as any).__fight }, g.x, g.z), 120000); await sleep(1500)
     await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), g.x + 6, g.z + 6); await sleep(1500)
+    // diag only: where the keeper stands, and whether the game now counts the greyed node infected
+    const d = await p.evaluate((id: string) => { const w = window as any, st = w.__ather.state?.(), n = (w.__ather.wmNodes('*', 4000) ?? []).find((o: any) => o.id === id); return { px: st?.px, pz: st?.pz, zone: w.__ather.zone?.(), node: n } }, g.id)
+    console.log(`   diag: ${JSON.stringify(d)}`)
   }
   ok(await poll(async () => ((await F('ids')) as H[]).length > 0, 120000), `2. Hollows spawn round a lone keeper (${((await F('ids')) as H[]).length})`)
   // R tap, polled: on a 1-2 fps box one 150 ms tap can fall between frames, so tap again until the stance says weapon

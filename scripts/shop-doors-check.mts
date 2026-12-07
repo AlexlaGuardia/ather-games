@@ -7,7 +7,8 @@ import { gunzipSync } from 'node:zlib'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { cachedPlan } from '../src/app/shimmer/open/foot-solids'
 import { shopDoorPoint } from '../src/app/shimmer/open/towns/shop-door'
-import { IDONY_HUSH } from '../src/app/shimmer/open/business/errand-lines'
+import { IDONY_HUSH, IDONY_AFTER } from '../src/app/shimmer/open/business/errand-lines'
+import { BRACELET_ERRAND_RETIRED } from '../src/app/shimmer/open/business/errand'   // M407 s1 (dfbc0a721): the keeper arrives kitted, Idony speaks her after-line
 import { DOOR_ASK } from '../src/app/shimmer/open/continent/door-talk'   // lark's labels: a reword never stales the check
 const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
 const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
@@ -23,12 +24,24 @@ await p.setViewport({ width: 960, height: 600 })
 let fails = 0, shot = 0
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
 const poll = async (fn: () => Promise<boolean>, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await wait(500) } return false }
-await p.goto(`${URL}/shimmer/open/continent?hour=19`, { waitUntil: 'load', timeout: 240000 })
+// M457 (635381d3e, 12-06): a fresh keeper with no flag starts on the spine (the Station course); the doors are the off-spine town
+await p.goto(`${URL}/shimmer/open/continent?spine=0&hour=19`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__drive?.state && !!(window as any).__market, { timeout: 240000 }); await wait(2000)
 await p.keyboard.press('KeyW'); await wait(500)
+// M446 rotation (12-07): the door the GAME draws, not the offline plan's. M461 (9caf125ff) + M448 s4 (d938a511f) re-seated Rune Hold's
+// fronts to Alex's sculpt (bookstore 11 m off the offline cachedPlan point), so the offline point stood the keeper beside the house.
+// The offline plan only says which town to fly to; the step + facing come from __market.doors() once the town is dressed.
+const gameDoor = async (id: string, fb: { at: { x: number; z: number }; yaw: number }) => {
+  let d: { at: { x: number; z: number }; yaw: number } | null = null
+  await poll(async () => { d = await p.evaluate((k: string) => (window as any).__market.doors().find((o: any) => o.key === k) ?? null, `front:${id}`); return !!d }, 20000)
+  console.log(`  ${id}: game door ${d ? `(${d!.at.x.toFixed(1)}, ${d!.at.z.toFixed(1)})` : 'NOT LISTED'} vs offline (${fb.at.x.toFixed(1)}, ${fb.at.z.toFixed(1)})`)
+  const g = d ?? fb, fx = Math.cos(g.yaw), fz = Math.sin(g.yaw)
+  return { at: g.at, fx, fz, yaw: Math.atan2(fx, fz) }
+}
 const visit = async (town: string, id: string) => {
-  const b = front(town, id), at = shopDoorPoint(b), fx = Math.cos(b.yaw), fz = Math.sin(b.yaw), yaw = Math.atan2(fx, fz)
-  await p.evaluate((x, z) => (window as any).__drive.tp(x + 30, z + 30, 0, 0), at.x, at.z); await wait(6000)
+  const b = front(town, id), at0 = shopDoorPoint(b)
+  await p.evaluate((x, z) => (window as any).__drive.tp(x + 30, z + 30, 0, 0), at0.x, at0.z); await wait(6000)
+  const { at, fx, fz, yaw } = await gameDoor(id, { at: at0, yaw: b.yaw })
   await p.evaluate((x, z, y) => (window as any).__drive.footTp(x, z, y, -0.1), at.x + fx * 5, at.z + fz * 5, yaw); await wait(5000)
   await p.screenshot({ path: `/tmp/shop-${++shot}.png` })
   await p.evaluate((x, z, y) => (window as any).__drive.footTp(x, z, y, -0.08), at.x + fx * 1, at.z + fz * 1, yaw)
@@ -39,8 +52,9 @@ const visit = async (town: string, id: string) => {
 }
 /** a door that TALKS first (continent/door-talk.ts): E shows the bubble, not a panel */
 const visitTalk = async (town: string, id: string) => {
-  const b = front(town, id), at = shopDoorPoint(b), fx = Math.cos(b.yaw), fz = Math.sin(b.yaw), yaw = Math.atan2(fx, fz)
-  await p.evaluate((x, z) => (window as any).__drive.tp(x + 30, z + 30, 0, 0), at.x, at.z); await wait(6000)
+  const b = front(town, id), at0 = shopDoorPoint(b)
+  await p.evaluate((x, z) => (window as any).__drive.tp(x + 30, z + 30, 0, 0), at0.x, at0.z); await wait(6000)
+  const { at, fx, fz, yaw } = await gameDoor(id, { at: at0, yaw: b.yaw })
   await p.evaluate((x, z, y) => (window as any).__drive.footTp(x, z, y, -0.08), at.x + fx * 1, at.z + fz * 1, yaw)
   ok(await poll(async () => await p.evaluate(() => (window as any).__market.reach()) === `front:${id}`), `${id}: in reach at its step`)
   await p.keyboard.press('KeyE')
@@ -57,7 +71,7 @@ await p.evaluate(() => document.querySelector<HTMLElement>('[data-panel="shop-pa
 // (he cuts letters into a gun's sigil), so "Is Idris in?" (signed, 491f462) is the third counter answer, then goodbye.
 await visitTalk('citadel', 'enchant-temple')
 const temple = await p.evaluate(() => ({ line: document.querySelector('[data-talk-bubble]')?.textContent ?? '', answers: [...document.querySelectorAll('[data-talk-option]')].map(e => (e.textContent ?? '').replace('›', '').trim()) }))
-ok(temple.line.includes(IDONY_HUSH) && temple.answers.includes(DOOR_ASK.inscribe) && temple.answers.includes(DOOR_ASK.letters) && temple.answers.includes(DOOR_ASK.idris) && temple.answers.includes(DOOR_ASK.byeTemple) && temple.answers.length === 4,
+ok(temple.line.includes(BRACELET_ERRAND_RETIRED ? IDONY_AFTER : IDONY_HUSH) && temple.answers.includes(DOOR_ASK.inscribe) && temple.answers.includes(DOOR_ASK.letters) && temple.answers.includes(DOOR_ASK.idris) && temple.answers.includes(DOOR_ASK.byeTemple) && temple.answers.length === 4,
   `the Enchant Temple (Citadel): Idony talks, her vessels + the runesmith + Idris are answers, then goodbye (${JSON.stringify(temple)})`)
 await p.evaluate((l: string) => ([...document.querySelectorAll<HTMLElement>('[data-talk-option]')].find(e => (e.textContent ?? '').includes(l)))?.click(), DOOR_ASK.byeTemple); await wait(800)
 ok(!(await p.$('[data-talk-choices]')), 'goodbye ends the talk (the next door is reachable again)')
