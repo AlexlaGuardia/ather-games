@@ -170,6 +170,18 @@ try {
     // menu) and the fold answer did nothing under it. A keeper closes the menu before walking up to Greg: so does the check.
     // s5b (1206-213423): a one-shot probe missed it: the stray Escape opens the menu on a 120 ms timer and the edesk (~3 fps) mounts the panel
     // late, so the probe read 'no menu' and the menu came up after. Let the UI settle, then close it until it is really gone.
+    // M446 s5c (edesk 1207-031844, asserts unchanged): the check marks the dial 'done' in the save, but M351's walkthrough still owed its
+    // 'dial' block (W6: click the Forestry dial), so its input lock was up when the check opened Greg and swallowed the fold click (trace:
+    // the offer line 30 s, unfolded, grey 130). A keeper cannot open a talk under the lock: finish the owed block with its own input first
+    // (walk-layer.tsx: checks complete a block with its step's input, never Esc).
+    for (let i = 0; i < 12; i++) {
+      const w = await p.evaluate(() => (window as any).__walk?.() ?? null) as { block: string | null; step: string | null; need: { key: string | null; click: string | null } | null } | null
+      if (!w?.block || !w.need) break
+      console.log(`   ${T}: walkthrough block ${w.block} step ${w.step} owed before the fold: ${w.need.click ?? w.need.key}`)
+      if (w.need.click) await p.evaluate((sel: string) => { (document.querySelector(sel) as HTMLElement | null)?.click() }, w.need.click)
+      else if (w.need.key) await p.keyboard.press(w.need.key as never)
+      await sleep(1200)
+    }
     const optsOn = () => p.evaluate(() => !!document.querySelector('[data-panel="options"]'))
     await sleep(2500)
     for (let i = 0; i < 4 && await optsOn(); i++) { await p.keyboard.press('Escape'); await poll(async () => !(await optsOn()), 5000) }
