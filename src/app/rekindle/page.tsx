@@ -25,10 +25,11 @@ import {
   type Turn,
 } from './lib/puzzle'
 import { HUE, MIX, DARK, BG, BEAD } from './lib/palette'
-import { NODES, loadProgress, recordClear, type Progress } from './lib/world'
+import { NODES, loadProgress, recordClear, isCleared, type Progress } from './lib/world'
 import { genTemplate, dailySeed, dailyKey, type Template } from './lib/generate'
 import { WorldMap } from './components/WorldMap'
 import { sfx } from './lib/sfx'
+import { muddied } from '@/lib/arcade/sfx-cues'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
 import { screenMaxW, cabinetMaxW, canvasDpr } from '@/lib/arcade/fit'
 
@@ -199,6 +200,7 @@ export default function RekindlePage() {
       const sv = solveState(b)
       solveRef.current = sv
       if (before && sv.coresLit.size > before.coresLit.size) sfx.play('connect')
+      if (!sv.done && muddied(before?.hue.values() ?? null, sv.hue.values())) sfx.play('mud') // M494 s3: silent until its row is yay
 
       setUsed((u) => {
         const nextUsed = u + 1
@@ -207,7 +209,11 @@ export default function RekindlePage() {
           flashRef.current = 1
           const st = stars(nextUsed, b.par, b.charge)
           setEarned(st)
-          if (kind === 'node' && nodeId !== null) setProgress(recordClear(nodeId, st))
+          if (kind === 'node' && nodeId !== null) {
+            // M494 s3: a node's FIRST light unlocks its lore on the network; the unlock cue follows the complete chime (silent until yay)
+            if (!isCleared(loadProgress(), nodeId)) window.setTimeout(() => sfx.play('unlock'), 700)
+            setProgress(recordClear(nodeId, st))
+          }
           else if (kind === 'daily') {
             try { localStorage.setItem(`rekindle.daily.${dailyKey(new Date())}`, String(st)) } catch {}
             setDailyDone(st)
@@ -218,6 +224,7 @@ export default function RekindlePage() {
         } else if (nextUsed >= b.charge) {
           doneRef.current = true
           setFailed(true)
+          sfx.play('no-charge') // M494 s3: silent until its row is yay
         }
         return nextUsed
       })
@@ -329,7 +336,7 @@ export default function RekindlePage() {
             </p>
             <div className="gx-label flex items-center gap-1.5 mt-0.5 text-[10px]">
               {(['network', 'daily', 'endless'] as const).map((m) => (
-                <button key={m} onClick={() => setPick(m)}
+                <button key={m} onClick={() => { if (m !== pick) { sfx.ensure(); sfx.play('select') } setPick(m) }}
                   className={`px-3 py-1.5 rounded-sm border transition-colors ${pick === m ? 'text-[#04040a] bg-[#37e6ff] border-[#37e6ff]' : 'text-[#37e6ff]/55 border-[#37e6ff]/25 hover:text-[#37e6ff]'}`}>
                   {m === 'daily' ? `daily #${dailyNumber()}` : m}
                 </button>

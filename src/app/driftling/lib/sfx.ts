@@ -4,9 +4,10 @@
 // arcade SFX engine.
 import { SfxManager, type Patch } from '@/lib/arcade/sfx'
 
-type Id = 'eat' | 'grow' | 'fork' | 'death'
+// M494 s3: events with no synth cue (silent today) play only their sounds.json row's take, once Alex votes it yay.
+type Id = 'eat' | 'grow' | 'fork' | 'death' | 'start' | 'deeper' | 'over' | 'best' | 'select'
 
-const patch: Patch<Id> = {
+const patch: Partial<Patch<Id>> = {
   // a soft bubbly gulp — a quick down-blip with a wet noise tick
   eat: (E, t) => {
     E.tone(t, 380, { glideTo: 240, dur: 0.1, type: 'sine', peak: 0.07 })
@@ -35,4 +36,5 @@ const patch: Patch<Id> = {
 export const sfx = new SfxManager<Id>(patch, {
   throttle: { eat: 60 }, // a fast eating streak shouldn't machine-gun the gulp
   storageKey: 'driftling.sfx',
+  takes: 'driftling', // M494 s3: arcade-driftling-* rows, yay only
 })

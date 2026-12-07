@@ -3,9 +3,10 @@
 // sinking sigh on the end screen. Built on the shared arcade SFX engine.
 import { SfxManager, type Patch } from '@/lib/arcade/sfx'
 
-type Id = 'swap' | 'pass' | 'crash' | 'over' | 'jump' | 'fall'
+// M494 s3: events with no synth cue (silent today) play only their sounds.json row's take, once Alex votes it yay.
+type Id = 'swap' | 'pass' | 'crash' | 'over' | 'jump' | 'fall' | 'start' | 'best' | 'select'
 
-const patch: Patch<Id> = {
+const patch: Partial<Patch<Id>> = {
   // lane-swap — a quick sideways puff of air with a tiny upward tick
   swap: (E, t) => {
     E.noise(t, { dur: 0.07, peak: 0.05, filter: 700, sweepTo: 2600, filterType: 'bandpass', q: 0.8 })
@@ -41,4 +42,5 @@ const patch: Patch<Id> = {
 export const sfx = new SfxManager<Id>(patch, {
   throttle: { swap: 60, pass: 30, jump: 80 },
   storageKey: 'atherdash.sfx',
+  takes: 'atherdash', // M494 s3: arcade-atherdash-* rows, yay only
 })

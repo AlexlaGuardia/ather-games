@@ -3,9 +3,10 @@
 // finds you. Built on the shared arcade SFX engine.
 import { SfxManager, type Patch } from '@/lib/arcade/sfx'
 
-type Id = 'warn' | 'fire' | 'graze' | 'death'
+// M494 s3: events with no synth cue (silent today) play only their sounds.json row's take, once Alex votes it yay.
+type Id = 'warn' | 'fire' | 'graze' | 'death' | 'start' | 'eye' | 'ramp' | 'best' | 'select'
 
-const patch: Patch<Id> = {
+const patch: Partial<Patch<Id>> = {
   // a pattern telegraphs — a soft rising swell (the breath before the storm beat)
   warn: (E, t) => {
     E.tone(t, 220, { glideTo: 320, dur: 0.18, type: 'sine', peak: 0.04 })
@@ -30,4 +31,5 @@ const patch: Patch<Id> = {
 export const sfx = new SfxManager<Id>(patch, {
   throttle: { graze: 45, warn: 90 }, // a graze streak / wave swell shouldn't machine-gun
   storageKey: 'squall.sfx',
+  takes: 'squall', // M494 s3: arcade-squall-* rows, yay only
 })

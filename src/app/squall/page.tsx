@@ -21,10 +21,13 @@ import {
   VH,
   PLAYER_R,
   GRAZE_R,
+  RAMP_T,
   type World,
   type Warning,
 } from './lib/squall'
 import { sfx } from './lib/sfx'
+import { isNewBest } from '@/lib/arcade/sfx-takes'
+import { crossed } from '@/lib/arcade/sfx-cues'
 import { music } from './music'
 import { vo } from './vo'
 import ArcadeControls from '../_components/ArcadeControls'
@@ -96,6 +99,7 @@ export default function SquallPage() {
 
   const pickMode = (m: 'endless' | 'daily') => {
     if (m === modeRef.current) return
+    sfx.ensure(); sfx.play('select') // M494 s3: the title's mode chip; silent until its row is yay
     modeRef.current = m
     setMode(m)
     boot()
@@ -154,7 +158,11 @@ export default function SquallPage() {
       if (grazeFx.current > 0) grazeFx.current = Math.max(0, grazeFx.current - dt)
       if (w.state === 'playing' && !pausedRef.current) {
         applyHeading()
+        const t0 = w.time, eyes0 = w.eyes
         const ev = tick(w, dt)
+        // M494 s3: the late tier kicking in (ramp) and each eye-of-the-storm calm (eye); silent until their rows are yay
+        if (!ev.dead && crossed(t0, w.time, RAMP_T)) sfx.play('ramp')
+        if (!ev.dead && w.eyes > eyes0) sfx.play('eye')
         if (ev.spawned) sfx.play('warn')
         if (ev.fired) sfx.play('fire')
         if (ev.grazed) { sfx.play('graze'); grazeFx.current = 0.18; vo.play('close') }
@@ -163,6 +171,8 @@ export default function SquallPage() {
         if (ev.dead) {
           sfx.play('death')
           setScore(w.score); setGraze(w.graze); setSurvived(w.time)
+          // M494 s3: a beaten best's cue on the end screen; silent until its row is yay
+          if (isNewBest(w.score, modeRef.current === 'daily' ? loadDailyBest('squall') : loadBest())) window.setTimeout(() => sfx.play('best'), 620)
           const b = saveBest(w.score); const isBest = w.score > 0 && w.score >= b
           setBest(b); setNewBest(isBest)
           if (modeRef.current === 'daily') setDailyBest(saveDailyBest('squall', w.score))
@@ -184,6 +194,7 @@ export default function SquallPage() {
     const w = worldRef.current
     if (!w || w.state !== 'ready') return
     sfx.ensure()
+    sfx.play('start') // M494 s3: silent until its row is yay
     w.state = 'playing' // flip the sim (setHeading used to do this — but START commits no heading)
     setPhase('playing'); music.start(); vo.play('start')
   }, [])

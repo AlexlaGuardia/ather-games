@@ -34,6 +34,7 @@ import {
   type World,
 } from './lib/atherdash'
 import { sfx } from './lib/sfx'
+import { isNewBest } from '@/lib/arcade/sfx-takes'
 import ArcadeCabinet from '../_components/ArcadeCabinet'
 import AttractSky from './AttractSky'
 import ArcadeControls from '../_components/ArcadeControls'
@@ -113,6 +114,7 @@ export default function AtherdashPage() {
 
   const pickMode = (m: 'endless' | 'daily') => {
     if (m === modeRef.current) return
+    sfx.ensure(); sfx.play('select') // M494 s3: the title's mode chip; silent until its row is yay
     modeRef.current = m // sync so boot's re-seed reads the new mode immediately
     setMode(m)
     boot()
@@ -196,8 +198,10 @@ export default function AtherdashPage() {
             const sp = 70 + Math.random() * 150
             fx.motes.push({ x: sx, y: SPARK_Y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t0: t, color: moteCol })
           }
+          const prevBest = modeRef.current === 'daily' ? loadDailyBest('atherdash') : loadHiScore()
           if (modeRef.current === 'daily') setDailyBest(saveDailyBest('atherdash', w.score))
           else setBest(saveHiScore(w.score))
+          if (isNewBest(w.score, prevBest)) window.setTimeout(() => sfx.play('best'), 620) // M494 s3: silent until its row is yay
           setCause(ev.fell ? 'pit' : 'wall')
           setOpenDoor(ev.crash ? ev.crashLane : -1)
           overAtRef.current = performance.now()
@@ -222,6 +226,7 @@ export default function AtherdashPage() {
     const w = worldRef.current
     if (!w || w.state !== 'ready') return
     sfx.ensure() // unlock audio inside the user gesture
+    sfx.play('start') // M494 s3: silent until its row is yay
     lastLaneRef.current = w.lane
     start(w)
     setPhase('playing')

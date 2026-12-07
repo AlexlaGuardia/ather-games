@@ -3,9 +3,10 @@
 // finished machine. Built on the shared arcade SFX engine.
 import { SfxManager, type Patch } from '@/lib/arcade/sfx'
 
-type Id = 'rotate' | 'connect' | 'rekindle' | 'complete'
+// M494 s3: events with no synth cue (silent today) play only their sounds.json row's take, once Alex votes it yay.
+type Id = 'rotate' | 'connect' | 'rekindle' | 'complete' | 'mud' | 'unlock' | 'no-charge' | 'select'
 
-const patch: Patch<Id> = {
+const patch: Partial<Patch<Id>> = {
   // a dry mechanical click — a conduit turning in its socket
   rotate: (E, t) => {
     E.noise(t, { dur: 0.05, peak: 0.11, filter: 2600, filterType: 'bandpass', q: 2.5 })
@@ -31,4 +32,5 @@ const patch: Patch<Id> = {
 export const sfx = new SfxManager<Id>(patch, {
   throttle: { rotate: 25, connect: 45 },
   storageKey: 'rekindle.sfx',
+  takes: 'rekindle', // M494 s3: arcade-rekindle-* rows, yay only
 })

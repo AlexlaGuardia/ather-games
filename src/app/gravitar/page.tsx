@@ -20,6 +20,10 @@ import {
   type World,
 } from './lib/gravitar'
 import { sfx } from './lib/sfx'
+import { isNewBest } from '@/lib/arcade/sfx-takes'
+import { fellTo } from '@/lib/arcade/sfx-cues'
+
+const LOW_FUEL = 22 // the fuel bar turns pink here; M494 s3 fuel-low cue fires on crossing it
 
 // the nearest world's centre, for the checks' dive driver (seeded layouts no longer keep a world at the origin)
 function nearWell(w: World): string {
@@ -92,14 +96,21 @@ export default function GravitarPage() {
       if (w) {
         if (startedRef.current && !w.over && !pausedRef.current) {
           const inp = inputRef.current
-          const hadShield = w.shield
+          const hadShield = w.shield, fuel0 = w.ship.fuel
           const ev = tick(w, dt, { rotate: (inp.right ? 1 : 0) - (inp.left ? 1 : 0), thrust: inp.thrust })
           if (w.ship.thrusting) sfx.play('thrust')
           if (ev.collected) { sfx.play('collect'); setScore(w.score) }
+          if (!ev.crashed && fellTo(fuel0, w.ship.fuel, LOW_FUEL)) sfx.play('fuel-low') // M494 s3: silent until its row is yay
           if (ev.stepped) sfx.play('well') // M465 s3 challenge step: a new world drifts in (or the cores move out)
           if ((ev.lost || ev.shielded) && !w.over) sfx.play('bounce')
           if (ev.shielded && hadShield !== w.shield) flashRef.current = ts
           if (hadShield !== w.shield || ev.collected) { setShield(w.shield); setRecharge(w.shield ? '' : `${w.recharge}/${shieldCost(w)}`) }
+          if (ev.crashed) {
+            // M494 s3: the end screen's over + (a beaten best) best cues; both silent until their rows are yay
+            const prevBest = modeRef.current === 'daily' ? loadDailyBest('gravitar') : w.best
+            window.setTimeout(() => sfx.play('over'), 220)
+            if (isNewBest(w.score, prevBest)) window.setTimeout(() => sfx.play('best'), 620)
+          }
           if (ev.crashed) { sfx.play('crash'); overAtRef.current = performance.now(); setOver(true); if (w.score >= w.best) { saveBest(w.score); setBest(w.score) }; if (modeRef.current === 'daily') setDailyBest(saveDailyBest('gravitar', w.score)) }
           setFuel(w.ship.fuel)
           // trail
@@ -118,12 +129,13 @@ export default function GravitarPage() {
 
   const begin = useCallback(() => {
     sfx.ensure()
-    if (!startedRef.current) { startedRef.current = true; setStarted(true) }
+    if (!startedRef.current) { startedRef.current = true; setStarted(true); sfx.play('start') } // M494 s3: silent until yay
   }, [])
   // fly again: a fresh system and straight into flight (the start grace covers the first seconds)
-  const restart = useCallback(() => { sfx.ensure(); boot(); startedRef.current = true; setStarted(true) }, [boot])
+  const restart = useCallback(() => { sfx.ensure(); boot(); startedRef.current = true; setStarted(true); sfx.play('start') }, [boot])
   const pickMode = useCallback((m: 'endless' | 'daily') => {
     if (m === modeRef.current) return
+    sfx.ensure(); sfx.play('select') // M494 s3: the title's mode chip; silent until its row is yay
     modeRef.current = m; setMode(m); boot()
   }, [boot])
   const doShare = async () => {
@@ -225,7 +237,7 @@ export default function GravitarPage() {
     if (id === 'left' || id === 'right' || id === 'thrust') inputRef.current[id] = false
   }, [])
 
-  const lowFuel = fuel <= 22
+  const lowFuel = fuel <= LOW_FUEL
 
   return (
     <ArcadeCabinet gameId="gravitar" wall={1} maxWidth={cabinetMaxW(VW, VH)}>

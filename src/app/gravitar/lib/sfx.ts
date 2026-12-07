@@ -3,9 +3,10 @@
 // shared arcade SFX engine.
 import { SfxManager, type Patch } from '@/lib/arcade/sfx'
 
-type Id = 'thrust' | 'collect' | 'bounce' | 'crash' | 'well'
+// M494 s3: events with no synth cue (silent today) play only their sounds.json row's take, once Alex votes it yay.
+type Id = 'thrust' | 'collect' | 'bounce' | 'crash' | 'well' | 'start' | 'fuel-low' | 'over' | 'best' | 'select'
 
-const patch: Patch<Id> = {
+const patch: Partial<Patch<Id>> = {
   // M465 s3: a challenge step — a new world drifting in, a slow low swell
   well: (E, t) => {
     E.tone(t, 55, { glideTo: 82, dur: 1.1, type: 'sine', peak: 0.12, vibHz: 3, vibDepth: 4 })
@@ -37,4 +38,6 @@ const patch: Patch<Id> = {
 export const sfx = new SfxManager<Id>(patch, {
   throttle: { thrust: 70, collect: 40, bounce: 120 },
   storageKey: 'gravitar.sfx',
+  takes: 'gravitar', // M494 s3: arcade-gravitar-* rows, yay only
+  holds: { thrust: 220 }, // a yayed thrust take LOOPS while the burn is held (its throttled pulses), fades 220 ms after the last
 })

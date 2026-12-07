@@ -34,10 +34,13 @@ import {
   WORLD_H,
   current,
   mouseHeading,
+  depthTier,
   type World,
   type ElementId,
 } from './lib/driftling'
 import { sfx } from './lib/sfx'
+import { isNewBest } from '@/lib/arcade/sfx-takes'
+import { stepUp } from '@/lib/arcade/sfx-cues'
 import { music } from './music'
 
 // virtual viewport (portrait, mobile-fit). The camera centres the player; the renderer scales.
@@ -115,6 +118,7 @@ export default function DriftlingPage() {
   const [paused, setPaused] = useState(false) // Esc / P, or the window losing focus mid-run
   const pausedRef = useRef(false); pausedRef.current = paused
   const deadAtRef = useRef(0) // when the end card showed (a held key must not skip it)
+  const deepRef = useRef(0) // M494 s3: the deepest whole depth tier reached this run (the `deeper` cue fires on a new one)
   const [leader, setLeader] = useState<{ number: number; top: LbEntry } | null>(null) // today's daily #1, for the title card
 
   useNoScroll()
@@ -125,6 +129,7 @@ export default function DriftlingPage() {
     if (modeRef.current === 'daily') seed = dailySeed()
     else { seedRef.current = (seedRef.current * 1103515245 + 12345) >>> 0; seed = seedRef.current ^ (Date.now() >>> 0) }
     worldRef.current = makeWorld(seed)
+    deepRef.current = Math.floor(depthTier(worldRef.current.x))
     deck.current = { active: false, x: 0, y: 0 }
     keys.current.clear()
     setTierName(cap(LADDER[START_TIER].key))
@@ -151,6 +156,7 @@ export default function DriftlingPage() {
 
   const pickMode = (m: 'endless' | 'daily') => {
     if (m === modeRef.current) return
+    sfx.ensure(); sfx.play('select') // M494 s3: the title's mode chip; silent until its row is yay
     modeRef.current = m
     setMode(m)
     boot()
@@ -208,6 +214,9 @@ export default function DriftlingPage() {
         if (ev.forkLocked) sfx.play('fork')
         else if (ev.grew) sfx.play('grow')
         else if (ev.ate) sfx.play('eat')
+        const [deeper, deep] = stepUp(depthTier(w.x), deepRef.current)
+        deepRef.current = deep
+        if (deeper && !ev.eaten && !ev.timeup) sfx.play('deeper') // M494 s3: silent until its row is yay
         if (ev.grew || ev.forkLocked) growFx.current = 0.7 // fire the payoff burst
         if (ev.grew) setTierName(tierLabel(w.tier, w.branch))
         if (ev.forkLocked) { setBranch(w.branch); setApex(apexName(w)) }
@@ -216,6 +225,10 @@ export default function DriftlingPage() {
           setScore(w.score)
           setEaten(w.eaten)
           setEndReason(w.endReason)
+          // M494 s3: the end screen's over + (a beaten best) best cues; both silent until their rows are yay
+          const prevBest = modeRef.current === 'daily' ? loadDailyBest('driftling') : loadBest()
+          window.setTimeout(() => sfx.play('over'), 220)
+          if (isNewBest(w.score, prevBest)) window.setTimeout(() => sfx.play('best'), 620)
           const b = saveBest(w.score)
           setBest(b)
           setNewBest(w.score > 0 && w.score >= b)
@@ -239,6 +252,7 @@ export default function DriftlingPage() {
     const w = worldRef.current
     if (!w || w.state !== 'ready') return
     sfx.ensure()
+    sfx.play('start') // M494 s3: silent until its row is yay
     music.start() // the START gesture unlocks + starts the ocean bed
     w.state = 'playing'
     setPhase('playing')
