@@ -10,6 +10,11 @@ import { readFileSync, existsSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { wildsStateKey } from '../src/app/shimmer/open/ather/wilds-base'
+import { aimGameNode, gameNodesNear } from './lib/game-node.mts'
+// M446 s6: v2 node state lives under ather2 keys (open.mined.v1.ather2, M396 s2) and the chain worked is one the GAME holds
+// (lib/game-node.mts; the offline parse only picks the tile): the v1 key read 'not finished' and offline ids never stood under the crosshair.
+const MINED = wildsStateKey('open.mined.v1', '')
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const origin = flag('--url', 'https://ather.games'), noWilds = process.argv.includes('--no-wilds'), phoneOnly = process.argv.includes('--phone-only'), deskOnly = process.argv.includes('--desk-only')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -80,7 +85,7 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
     localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 }))
     localStorage.setItem('open.tools.v1', JSON.stringify(s.TOOLS))
     localStorage.setItem('open.inv.v1', JSON.stringify(s.BAG))
-    for (const k of ['open.mined.v1', 'open.gather.v1']) localStorage.removeItem(k)
+    for (const k of ['open.mined.v1', 'open.gather.v1', 'open.mined.v1.ather2', 'open.gather.v1.ather2']) localStorage.removeItem(k)
   }, { TUT, TOOLS, BAG } as any)
   const boot = async () => {
     await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
@@ -109,25 +114,26 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
     const unveil = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
     await unveil()
     const frame = async () => { try { await p.screenshot() } catch { /* slow */ } }
-    const goAim = async (P: Pick) => {
+    const goAim = async (P: Pick, first: boolean) => {
       for (let i = 0; i < 40 && ((await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds' || i === 0); i++) {
         await p.evaluate((P) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: P.tile, x: P.sx, y: P.sy, z: P.sz, biome: 4, made: 0 } }), P)
         await sleep(4000); if ((await p.evaluate(() => (window as any).__ather.zone())) === 'wilds' && i > 0) break
       }
       await sleep(8000)
-      const TM = 1000, wx = P.sx + P.tx * TM, wz = P.sz + P.ty * TM, dx = P.cx + P.tx * TM - wx, dz = P.cz + P.ty * TM - wz
-      const yaw = Math.atan2(-dx, -dz), pitch = -Math.atan2(P.sy + 1.6 - (P.cy + 0.55 * P.s), Math.hypot(dx, dz))
-      let aimed: { id: string; kind: string } | null = null
-      for (let i = 0; i < 12 && aimed?.id !== P.id; i++) {
-        await p.evaluate((a) => { const A = (window as any).__ather; A.tp(a.wx, a.wz, a.yaw); A.look(a.yaw, a.pitch) }, { wx, wz, yaw, pitch }); await sleep(2500)
-        await p.evaluate((a) => (window as any).__ather.look(a.yaw, a.pitch), { yaw, pitch }); for (let j = 0; j < 3; j++) await frame()
-        aimed = await p.evaluate(() => (window as any).__ather.crystal())
-      }
-      return aimed
+      const TM = 1000, ox = P.cx + P.tx * TM, oz = P.cz + P.ty * TM
+      if (first) {
+        // a chain the GAME holds: a stone '<node>s0' whose '<node>s1' stands too, nearest the offline pick first
+        const all = await gameNodesNear(p, ox, oz, 400), ids = new Set(all.map(o => o.id))
+        const heads = all.filter(o => o.kind === 'stone' && /s0$/.test(o.id) && ids.has(o.id.replace(/s0$/, 's1'))).sort((a, b) => Math.hypot(a.x - ox, a.z - oz) - Math.hypot(b.x - ox, b.z - oz)).slice(0, 4)
+        console.log(`   ${P.tile}: the game holds ${heads.length} stone chain head(s) near ${P.id}${heads.length ? ` (${heads.map(o => o.id).join(', ')})` : ''}`)
+        for (const h of heads) { const G = await aimGameNode(p, ox, oz, 'stone', { only: h.id, log: false }); if (G) { chain![0].id = G.id; chain![1].id = G.id.replace(/s0$/, 's1'); break } }
+      } else await aimGameNode(p, ox, oz, 'stone', { only: P.id, log: false })
+      for (let j = 0; j < 3; j++) await frame()
+      return await p.evaluate(() => (window as any).__ather.crystal()) as { id: string; kind: string } | null
     }
     if (chain) {
       const [S0, S1] = chain
-      const aimed = await goAim(S0)
+      const aimed = await goAim(S0, true)
       ok(aimed?.id === S0.id && aimed.kind === 'stone', `${vp} wilds: aimed at the chain's first stone (${JSON.stringify(aimed)})`)
       const prompt = await p.evaluate(() => document.body.innerText)
       ok(/Stone \(4 mana\)/.test(prompt), `${vp} wilds: the prompt says "Stone (4 mana)" (${(prompt.match(/[^\n]*Stone[^\n]*/) ?? [''])[0].slice(0, 90)})`)
@@ -137,13 +143,13 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
       for (let i = 0; i < 6; i++) await frame()
       for (let i = 0; i < 150 && await p.evaluate(() => !!(window as any).__ather.chan?.()); i++) await frame()
       await sleep(1500)
-      const mined = await p.evaluate((id) => Object.keys(JSON.parse(localStorage.getItem('open.mined.v1') ?? '{}')).includes(id), S0.id)
+      const mined = await p.evaluate((id, k) => Object.keys(JSON.parse(localStorage.getItem(k) ?? '{}')).includes(id), S0.id, MINED)
       const got = (await blanks(p)) - before
       ok(mined && got >= 2 && got <= 5, `${vp} wilds: the Goldwood spike worked the Stone: +${got} blankstone (${((Date.now() - t0) / 1000).toFixed(0)} s)`)
       const after = await p.evaluate(() => document.body.innerText)
       ok(/Stone, growing back/.test(after), `${vp} wilds: the worked Stone is growing back (${(after.match(/[^\n]*growing back[^\n]*/) ?? [''])[0].slice(0, 80)})`)
       if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/m185s3-worked-${vp}.png` }).catch(() => {})
-      const next = await goAim(S1)
+      const next = await goAim(S1, false)
       // a step back for Alex's look: the chain as a group (shots only)
       if (process.env.SHOT_DIR) {
         const TM = 1000, ox = S0.sx - S0.cx, oz = S0.sz - S0.cz, wx = S0.cx + ox * 2.4 + S0.tx * TM, wz = S0.cz + oz * 2.4 + S0.ty * TM
