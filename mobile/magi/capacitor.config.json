@@ -1,0 +1,15 @@
+{
+  "appId": "games.ather.magi",
+  "appName": "Magi",
+  "webDir": "www",
+  "server": {
+    "url": "https://ather.games/magi",
+    "androidScheme": "https",
+    "cleartext": false,
+    "allowNavigation": ["ather.games"]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}

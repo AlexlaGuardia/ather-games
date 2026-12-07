@@ -1,0 +1,17 @@
+{
+  "name": "magi-android",
+  "private": true,
+  "version": "0.1.0",
+  "description": "BETA M393: the Magi store app (Capacitor shell over the live https://ather.games/magi). Not part of the web build.",
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/core": "^9.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.0"
+  }
+}
