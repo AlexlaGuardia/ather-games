@@ -14,13 +14,14 @@ import { gunzipSync } from 'node:zlib'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { cachedPlan } from '../src/app/shimmer/open/foot-solids'
 import { shopDoorPoint } from '../src/app/shimmer/open/towns/shop-door'
+import { toW as hallW, KEEPER_ST, hallVeyra, type HallFrame } from '../src/app/shimmer/open/continent/station-cut'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = (process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'https://ather.games').replace(/\/$/, '')
 const out = flag('--out', '/tmp/m498'), only = flag('--only', '')
 mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY
-if (!KEY && only !== 'V') { console.error('OWNER_KEY not set'); process.exit(2) }
+if (!KEY) { console.error('OWNER_KEY not set'); process.exit(2) }
 const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
 const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
 const R = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
@@ -35,11 +36,11 @@ const toW = (s: any, lx: number, lz: number) => ({ x: s.x + s.ax[0] * lx + s.az[
 const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz)
 const tapE = async (p: Page) => { await p.keyboard.down('KeyE'); await sleep(80); await p.keyboard.up('KeyE'); await sleep(1500) }
 
-async function keeper(owner: boolean): Promise<Page> {
+async function keeper(owner: boolean, q = ''): Promise<Page> {
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   if (owner) await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'networkidle2', timeout: 60000 })
-  await p.goto(`${url}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather${q}`, { waitUntil: 'load', timeout: 240000 })
   const own = await p.evaluate(() => fetch('/api/owner', { cache: 'no-store' }).then(r => r.json()).then(d => !!d.owner).catch(() => false))
   if (own !== owner) { ok(false, `/api/owner says ${own}, wanted ${owner}`); await finish() }
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(4000)
@@ -60,18 +61,34 @@ async function finish(): Promise<never> {
 
 // ── V · Veyra's Travelers Station = the Starforge only ──
 if (only !== 'S') {
-  const p = await keeper(false); await continent(p, '')
-  const b = cachedPlan(R, meta.places.findIndex(q => q.id === 'rune-hold')).buildings.find(x => x.front === 'station')!
-  const at = shopDoorPoint(b), fx = Math.cos(b.yaw), fz = Math.sin(b.yaw), yaw = Math.atan2(fx, fz)
-  await p.evaluate((x, z) => (window as any).__drive.tp(x + 30, z + 30, 0, 0), at.x, at.z); await sleep(6000)
-  await p.evaluate((x, z, y) => (window as any).__drive.footTp(x, z, y, -0.08), at.x + fx * 1, at.z + fz * 1, yaw)
-  const reach = await poll(async () => await p.evaluate(() => (window as any).__market.reach()) === 'front:station', 60000)
-  ok(reach, `V: the Station's door in reach (${await p.evaluate(() => (window as any).__market.reach()).catch(() => null)})`)
-  await p.keyboard.press('KeyE')
-  // a Veyra talk may come first on a fresh keeper: step through to the panel if it does
-  for (let i = 0; i < 6 && !(await p.$('[data-shop="station"]')); i++) {
-    const opt = await p.evaluate(() => { const o = [...document.querySelectorAll<HTMLElement>('[data-talk-option]')]; const e = o[o.length - 1]; if (!e) return null; e.click(); return e.textContent }); console.log(`  talk option: ${opt}`)
-    if (!opt) { await p.keyboard.press('KeyE') } await sleep(1500)
+  // past the spine's desk beats: on acts 1-4 Veyra speaks the course's lines at the counter (spineTalk) and the panel never opens,
+  // so the OWNER's ?spinejump=5 (spine-store.ts, checks only) puts this fresh keeper at act 5 first
+  const p = await keeper(true)
+  await p.goto(`${url}/shimmer/open/ather?spine=1&spinejump=5`, { waitUntil: 'load', timeout: 240000 })
+  ok(await poll(async () => !/spinejump/.test(await p.evaluate(() => location.search)), 120000), 'V: ?spinejump=5 applied (the page reloaded without it)')
+  await continent(p, '')
+  // since M448 the Station is a HALL (station-cut.ts): Veyra behind her counter, E in front of it = openDoor('front:station')
+  await p.evaluate((x, z) => (window as any).__drive.tp(x + 30, z + 30, 0, 0), R.meta.places.find(q => q.id === 'rune-hold')!.x, R.meta.places.find(q => q.id === 'rune-hold')!.z); await sleep(6000)
+  // on the spine the Station is a HALL (station-cut.ts, E at Veyra's counter); off it, the street door (MarketView). Either = openDoor('front:station')
+  const hall = await poll(async () => !!(await p.evaluate(() => (window as any).__hall?.frame?.())), 120000)
+  if (hall) {
+    const F = await p.evaluate(() => (window as any).__hall.frame()) as HallFrame
+    const [kx, kz] = hallW(F, ...KEEPER_ST), hv = hallVeyra(F)
+    await p.evaluate((x, z, y) => (window as any).__drive.footTp(x, z, y, -0.08), kx, kz, Math.atan2(-(hv.x - kx), -(hv.z - kz)))
+    ok(await poll(async () => !!(await p.evaluate(() => (window as any).__hall.reach())), 60000), 'V: at Veyra\'s counter (the hall)')
+  } else {
+    const b = cachedPlan(R, meta.places.findIndex(q => q.id === 'rune-hold')).buildings.find(x => x.front === 'station')!
+    const at = shopDoorPoint(b), fx = Math.cos(b.yaw), fz = Math.sin(b.yaw), yaw = Math.atan2(fx, fz)
+    await p.evaluate((x, z) => (window as any).__drive.tp(x + 30, z + 30, 0, 0), at.x, at.z); await sleep(6000)
+    await p.evaluate((x, z, y) => (window as any).__drive.footTp(x, z, y, -0.08), at.x + fx * 1, at.z + fz * 1, yaw)
+    ok(await poll(async () => await p.evaluate(() => (window as any).__market.reach()) === 'front:station', 60000), `V: the Station's door in reach (the street)`)
+  }
+  await p.keyboard.press('KeyE'); await sleep(1500)
+  // a Veyra talk may come first on a fresh keeper: step through it (an option, else E) until the panel opens
+  for (let i = 0; i < 14 && !(await p.$('[data-shop="station"]')); i++) {
+    const opt = await p.evaluate(() => { const o = [...document.querySelectorAll<HTMLElement>('[data-talk-option]')]; const e = o[0]; if (!e) return null; e.click(); return e.textContent })
+    console.log(`  talk step ${i}: ${opt ?? '(E)'} hall=${hall}`)
+    if (!opt) await p.keyboard.press('KeyE'); await sleep(1500)
   }
   const open = await poll(async () => !!(await p.$('[data-panel="shop-panel"] [data-shop="station"]')), 15000)
   ok(open, 'V: E at the Station opens its panel')
