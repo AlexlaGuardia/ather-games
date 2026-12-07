@@ -74,13 +74,18 @@ check(new Set(mazes).size === mazes.length, '#graph every warren is different')
 await p.evaluate(`(function () {
   var bot = ${DEWDROP_BOT}
   var KEY = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }
-  var held = null
-  window.__ddBot = { on: true, frames: 0 }
+  var held = null, mem = {}, lives = null
+  window.__ddBot = { on: true, frames: 0, deaths: [] }
   function step() {
     requestAnimationFrame(step)
     var s = window.__dewdrop && window.__dewdrop.state && window.__dewdrop.state()
-    if (!window.__ddBot.on || !s || s.state !== 'playing') { if (held) { window.dispatchEvent(new KeyboardEvent('keyup', { key: KEY[held] })); held = null } return }
-    var d = s.holdT > 0 ? null : bot(s)
+    // the bot's log: each life lost (level, dewdrops left, the Moglins' modes, a * = within 1.5 tiles at the last frame)
+    if (s && lives !== null && s.lives < lives && window.__ddBot.last) { var L = window.__ddBot.last
+      window.__ddBot.deaths.push('L' + L.level + ' ' + L.motesLeft + ' left [' + L.ghosts.map(function (g) { return g.mode[0] + (Math.abs(g.x - L.px) + Math.abs(g.y - L.py) < 1.5 ? '*' : '') }).join('') + ' f' + L.frightT.toFixed(1) + ']') }
+    if (s) lives = s.lives
+    if (!window.__ddBot.on || !s || s.state !== 'playing') { mem = {}; if (held) { window.dispatchEvent(new KeyboardEvent('keyup', { key: KEY[held] })); held = null } return }
+    window.__ddBot.last = s
+    var d = s.holdT > 0 ? null : bot(s, mem)
     if (d !== held) {
       if (d) window.dispatchEvent(new KeyboardEvent('keydown', { key: KEY[d] }))
       if (held) window.dispatchEvent(new KeyboardEvent('keyup', { key: KEY[held] }))
@@ -103,6 +108,7 @@ for (let attempt = 1; attempt <= ATTEMPTS && !reached2; attempt++) {
   }, { gameS: 300, pollMs: 250 })
   const q = await st()
   console.log(`  attempt ${attempt}: ${r.ok ? '' : 'TIMEOUT '}${JSON.stringify({ level: q?.level, state: q?.state, left: q?.motesLeft, lives: q?.lives, score: q?.score })} after ${r.gameS.toFixed(0)} game s`)
+  console.log(`  attempt ${attempt}: bot log ${JSON.stringify(await p.evaluate(() => (window as any).__ddBot.deaths.splice(0)))}`)
   if (q?.level >= 2) { reached2 = true; beforeClear = last; at2 = q }
 }
 check(reached2, `#bot the bot cleared level 1 and the game moved on to level 2 (within ${ATTEMPTS} runs)`)
