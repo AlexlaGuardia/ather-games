@@ -1,7 +1,7 @@
 // ── M445 city triage (world-citytriage 12-07): what a PUBLIC keeper sees standing on Brightstead's painted streets ───────────
 // Alex 12-07: "the city isnt here for me.. the map shows the outlines and the districts but i have a bare meadow with nodes".
 // A fresh public keeper: born -> Glade gate -> the Wilds (v2) -> stands on a fully painted street block by Brightstead's plaza
-// (470,-930, from the PUBLISHED ather2 layer: a 20 m box with 100/100 path cells). Shot A = default ground (what Alex sees),
+// (-510,125 inside the city ring + 470,-905 at the old road hub; each a 20 m box with 100/100 path cells in the PUBLISHED ather2 layer). Shot A = default ground (what Alex sees),
 // then the same spot under ?ground2=comic (the only ground that reads the World Builder's paint layer, M367).
 // Records __groundPaint (set only on the comic ground) per leg. Exit 0 = both legs shot; this is a reading, not a pass/fail gate.
 //   npx tsx scripts/m445-city-shot.mts [--url https://ather.games] [--out docs/looks/m445-city-2026-12-07]
@@ -47,14 +47,16 @@ async function toWilds() {
 }
 async function leg(tag: string, q: string) {
   await load(q); await toWilds()
-  await A('tp', 470, -905, 0)   // yaw 0 faces -z: looking down the painted block at (470,-950)
-  // let the tiles round the spot stream in (frame-starved swiftshader: generous)
-  for (let t = 0; t < 60; t++) { await sleep(1000); const y = await p.evaluate(() => (window as any).__ather.state?.()?.y ?? (window as any).__ather.pos?.()?.y).catch(() => null); if (t > 15 && Number.isFinite(y)) break }
-  await sleep(6000)
-  const info = await p.evaluate(() => ({ gp: (window as any).__groundPaint ?? null, comic: (window as any).__groundComic ? { mode: (window as any).__groundComic.mode } : null, zone: (window as any).__ather.zone(), owner: (window as any).__ather.ownerAt?.(470, -950) ?? null }))
-  console.log(`leg ${tag}:`, JSON.stringify(info))
-  await hideCard(); await p.screenshot({ path: `${out}/${tag}.png` })
+  for (const s of SPOTS) {
+    await A('tp', s.x, s.z, 0)   // yaw 0 faces -z: looking down a fully painted 20 m street block 25-35 m ahead
+    await sleep(25000)           // let the tiles round the spot stream in (frame-starved swiftshader: generous)
+    const info = await p.evaluate((x: number, z: number) => ({ gp: (window as any).__groundPaint ?? null, comic: (window as any).__groundComic ? { mode: (window as any).__groundComic.mode } : null, zone: (window as any).__ather.zone(), owner: (() => { try { return (window as any).__ather.ownerAt?.(x, z) ?? null } catch { return 'n/a' } })() }), s.x, s.z)
+    console.log(`leg ${tag} ${s.tag}:`, JSON.stringify(info))
+    await hideCard(); await p.screenshot({ path: `${out}/${tag}-${s.tag}.png` })
+  }
 }
+// in Brightstead's ring (-655,-150 r 1100), by the plaza / district C; and the old road hub at (450,-950) where Alex's paint starts
+const SPOTS = [{ tag: 'plaza', x: -510, z: 125 }, { tag: 'hub', x: 470, z: -905 }]
 await leg('a-default-ground', '')
 await leg('b-ground2-comic', '&ground2=comic')
 console.log('page errors', errs.length, errs.slice(0, 3).join(' | '))
