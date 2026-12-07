@@ -19,6 +19,9 @@ export const BIRD_R = 11
 
 export const GRAVITY = 1350 // px/s²
 export const FLAP_V = -392 // upward impulse per tap
+// M497 (Alex ruled 12-07): START GRACE. The rider hovers in place at run start until the first flap
+// or START_GRACE seconds, whichever comes first; the world still scrolls, only gravity waits.
+export const START_GRACE = 1.5 // s
 export const SCROLL = 156 // px/s the gates drift left
 export const GATE_W = 60
 export const GAP_H = 172 // base opening (per-air + ramp adjust it)
@@ -70,6 +73,7 @@ export interface World {
   gates: Gate[]
   score: number
   state: UpdraftState
+  grace: number // M497: seconds of start hover left (0 = gravity on)
   rng: Rng
 }
 
@@ -86,6 +90,7 @@ export function makeWorld(seed: number): World {
     gates: [],
     score: 0,
     state: 'ready',
+    grace: 0,
     rng: mulberry32(seed >>> 0),
   }
 }
@@ -122,12 +127,14 @@ function spawnGate(w: World, x: number) {
 export function launch(w: World) {
   if (w.state !== 'ready') return
   w.state = 'playing'
+  w.grace = START_GRACE // M497: hover until the first flap or the grace runs out
   spawnGate(w, VW + 40) // first gate, with a little breathing room (restored)
 }
 
 // One tap beats the wings upward. No-op unless in flight — launching is START's job.
 export function flap(w: World) {
   if (w.state !== 'playing') return
+  w.grace = 0 // M497: a flap ends the start hover at once
   w.vy = FLAP_V
 }
 
@@ -148,9 +155,16 @@ export function tick(w: World, dt: number): TickEvents {
   const scroll = scrollAt(w.dist)
   w.dist += scroll * dt
 
+  // M497 start grace: hold the rider still; only the part of dt past the grace feels gravity
+  let fall = dt
+  if (w.grace > 0) {
+    fall = Math.max(0, dt - w.grace)
+    w.grace = Math.max(0, w.grace - dt)
+    w.vy = 0
+  }
   // gravity is CONSTANT — the airs vary layout + look, never the physics under you
-  w.vy += GRAVITY * dt
-  w.y += w.vy * dt
+  w.vy += GRAVITY * fall
+  w.y += w.vy * fall
   // ceiling clamps (fairer than instant death); floor kills
   if (w.y - BIRD_R < 0) {
     w.y = BIRD_R

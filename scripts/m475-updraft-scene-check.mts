@@ -4,7 +4,7 @@
 //           (text hidden, the box behind it sampled, the tagline's /80 alpha blended in)
 //   play  - Enter starts a run, the scene is gone ([data-ud-sky] absent) and the play field's top third reads
 //           the same as before the change (|d| <= PLAY_TOL against --play-base, or <= PLAY_CEIL with no base)
-//           (read at 0.7 s, by when a headless idle rider is down: the end card over the field), and at 0.18 s
+//           (read once the idle rider is down, ~2.2 game s since M497's start hover: the end card over the field), and at 0.18 s
 //           the live field's top third is the canvas field only (<= LIVE_CEIL)
 //   npx tsx scripts/m475-updraft-scene-check.mts [--url https://ather.games] [--out docs/looks/m475-2026-12-06]
 //     [--tag after] [--save-play f.json | --play-base f.json]
@@ -92,7 +92,10 @@ for (const [w, h] of [[1280, 800], [390, 844]] as const) {
   if (w === 1280) await p.screenshot({ path: `${out}/updraft-${w}-live-${tag}.png` })
   const liveL = luma(await meanRGB(liveShot, top))
   ok(live && liveL <= LIVE_CEIL, `${w} updraft live flight: scene gone, top-third luma ${liveL.toFixed(1)} <= ${LIVE_CEIL} (live ${live})`)
-  await sleep(520)
+  // M497: the run now opens on a 1.5 s hover, so the idle rider is down at ~2.2 game s, not ~0.7 s: wait for the end card
+  // in game time (the page's own over text) instead of a fixed 520 ms; what is read is unchanged (the end card over the field)
+  await p.waitForFunction(`/down he goes/i.test(document.body.innerText)`, { polling: 'raf', timeout: 60000 }).catch(() => {})
+  await sleep(220) // UI settle: the card's fade-in, as the old 0.7 s read had
   const playing = await p.evaluate(`!!document.querySelector('.gx-value') && !document.querySelector('[data-ud-sky]')`) as boolean
   ok(playing, `${w} updraft play: run started and the title scene is gone`)
   const playShot = `${tmpdir()}/m475-play-${w}-${tag}.png`

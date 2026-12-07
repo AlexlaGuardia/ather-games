@@ -13,6 +13,7 @@ import {
   GATE_W,
   GAP_H,
   VH,
+  START_GRACE,
   type World,
   type Air,
   type Gate,
@@ -87,6 +88,7 @@ function gate(x: number, gapY: number, gapH = GAP_H, air: Air = 'open'): Gate {
   const w = makeWorld(1)
   launch(w)
   w.vy = 0 // read gravity cleanly, whatever the entry impulse is
+  w.grace = 0 // M497: past the start hover (its own legs are in section 10)
   const y0 = w.y
   tick(w, 0.1)
   ok('gravity increases downward velocity', w.vy > 0 && Math.abs(w.vy - GRAVITY * 0.1) < 1)
@@ -155,6 +157,35 @@ function gate(x: number, gapY: number, gapH = GAP_H, air: Air = 'open'): Gate {
   ok('the seeded worlds actually spawned a gate to compare', !!(a.gates[0] && b.gates[0] && c.gates[0]))
   ok('same seed → same first gap', a.gates[0]?.gapY === b.gates[0]?.gapY)
   ok('different seed → different gap', a.gates[0]?.gapY !== c.gates[0]?.gapY)
+}
+
+// 10. M497 start grace (Alex ruled 12-07): hover until the first flap or START_GRACE s, whichever first
+{
+  ok('grace is 1.5 s as ruled', START_GRACE === 1.5)
+  const w = makeWorld(7); launch(w)
+  const y0 = w.y
+  for (let i = 0; i < 29; i++) tick(w, 0.05) // 1.45 s, no input
+  ok('★ (a) no fall during the grace with no input', w.y === y0 && w.vy === 0 && w.state === 'playing')
+  ok('the world still scrolls during the grace', w.dist > 0)
+  tick(w, 0.05); tick(w, 0.05) // past 1.5 s
+  ok('★ (c) after the grace gravity resumes as before', w.grace === 0 && w.vy > 0 && w.y > y0)
+  const d = makeWorld(7); launch(d); const dy0 = d.y
+  for (let i = 0; i < 60; i++) tick(d, 0.05) // 3 s idle
+  ok('an idle rider still falls to the floor after the grace', d.state === 'over')
+  ok('and he was still at his start height at 1.45 s (sanity)', dy0 === y0)
+
+  const f = makeWorld(7); launch(f)
+  tick(f, 0.3)
+  flap(f)
+  ok('★ (b) a flap inside the window ends the hover at once', f.grace === 0 && f.vy === FLAP_V)
+  const fy = f.y
+  tick(f, 0.05)
+  ok('the flap climbs, then gravity acts on the very next tick', f.y < fy && Math.abs(f.vy - (FLAP_V + GRAVITY * 0.05)) < 1e-6)
+
+  // a frame that straddles the grace end applies gravity only to the part past it
+  const s = makeWorld(7); launch(s); s.grace = 0.02
+  tick(s, 0.05)
+  ok('a straddling frame applies gravity to the leftover only', Math.abs(s.vy - GRAVITY * 0.03) < 1e-6 && s.grace === 0)
 }
 
 console.log(`\nUPDRAFT sim: ${pass} passed, ${fail} failed`)

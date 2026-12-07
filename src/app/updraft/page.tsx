@@ -157,6 +157,8 @@ export default function UpdraftPage() {
         runTRef.current += dt
         canvas.dataset.t = runTRef.current.toFixed(2)
         const ev = tick(w, dt)
+        canvas.dataset.ry = w.y.toFixed(1) // M497 check reads the rider's height + start hover in game time
+        canvas.dataset.grace = w.grace.toFixed(2)
         if (ev.pass) {
           sfx.play('pass')
           setScore(w.score)
