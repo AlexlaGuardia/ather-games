@@ -1,25 +1,28 @@
-// BETA M235 s1: FEWER, BIGGER ZONES, ALL START INFECTED, UNCOVERED WHOLE, A SLOW RETURN. On prod, non-owner, fresh/seeded test keepers
-// only. npx tsx scripts/m235-zones-check.mts [--url ...] [--out ...] [--desk]   (390x844 by default; --desk = 1280x800)
-// REPLACES m121-spread-check.mts, whose asserts' MEANING changed with M235 (Alex 11-27 reverses M121): "every other discovered
-// section reads Charted" -> every uncovered zone reads Hollow ground; "four words / four swatches" -> three; "the first section
-// alone starts grey" -> every zone starts infected; "8%/day, 3 per catch-up" -> ZONE_RULE (2%/day after 3 days, 1 per catch-up);
-// "a pre-M121 save keeps its sections" -> an old save converts sections onto zones.
-//   A fresh keeper: nothing uncovered before the gate; through it the WHOLE zone is uncovered and reads Hollow ground + infected,
-//     the fold map paints a far corner of that zone (never walked) out of the mist while a never-entered zone stays under it;
-//     another zone stepped into reads Hollow ground; its champion's ground cleared -> Clear; the legend is the three signed
-//     words with three swatches, nothing overflows; zones ~ a quarter of the old sections (the champion count)
-//   B the return: a save with many cleared zones, days skipped one by one from the plot (no zone stood in): some turn, at most
-//     one a day, none in the grace days; the same seed gives the same zones on the same days, another seed differs
-//   C an old-format save (sections, no zones flag) converts: a zone clear only if all its sections were; uncovered if any was
-//   D a waymark bound on a cleared zone: the return turns it -> DARK + travel refused; cleared again -> lit
+// BETA M235 s1: FEWER, BIGGER ZONES, UNCOVERED WHOLE, A SLOW RETURN. On prod, non-owner, fresh/seeded test keepers only.
+// npx tsx scripts/m235-zones-check.mts [--url ...] [--out ...]   (1280x800 desktop, M305)
+// REPLACES m121-spread-check.mts, whose asserts' MEANING changed with M235 (Alex 11-27 reverses M121).
+// ★ M446 s7 (12-07): every zone id now comes from the GAME (__spreadMap here / zoneOf / members, __ather.wmNodes), never an offline
+// fuse; the ledger key is the v2 one (ather.nodes.v2.ather2) and the zone state is ather.zones.v1.ather2. MEANING MOVED by M445 s2
+// (579a7882, Alex 12-05 ZONES RULING): "every zone starts infected" -> THE WILDS START CLEAR; "a cleared zone's slow seeded return"
+// -> THE CREEP (districts.ts rollCreep: a city with an uncleared district greys wilds near its ring, ZONE_RULE chance/grace/cap);
+// the old-save convert no longer leaves a half-cleared zone infected (the ledger is derived from the zone state). Asserted below as
+// the new rule, not dropped.
+//   A A fresh keeper: nothing uncovered before the gate; through it the WHOLE zone stood in is uncovered and reads Clear (not
+//     infected: the wilds start clear), the fold map paints a far corner of that zone (never walked) out of the mist while a
+//     never-entered zone stays under it; another zone stepped into reads Clear; a wilds zone the creep holds (the game's own greyAt)
+//     stepped into reads Hollow ground, its champion's ground cleared -> Clear; the legend is the three signed words with three
+//     swatches, nothing overflows; zones ~ a quarter of the old sections
+//   B the creep: a fresh save, days skipped one by one from the plot: some wilds zones turn (only wilds, never a district / camp), at
+//     most one a day, none in the grace days; the same seed gives the same zones on the same days, another seed differs
+//   C an old-format save (sections, no zones flag) converts: the map is keyed by zones; no section id is left in the ledger; a zone
+//     with 4 of 4 sections clear AND one with 3 of 4 both read Clear (M445 s2: the wilds start clear)
+//   D a waymark bound on a cleared wilds zone: the creep takes it (greyAt) -> DARK + travel refused; cleared again -> lit
 //   0 page errors
 import puppeteer, { type Page } from 'puppeteer-core'
 import { pickWilds } from './lib/glade-gate.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
 import { mkdirSync, readFileSync } from 'node:fs'
 import { SETTLEMENT } from '../src/app/shimmer/open/ather/first-settlement'
 import { ZONE_RULE, LEGEND, AREA_STATES } from '../src/app/shimmer/open/ather/spread-map'
-import { fuseZones } from '../src/app/shimmer/open/ather/zones'
-import { SUB } from '../src/app/shimmer/open/ather/nodes'
 import { dismissStartCard } from './lib/start-card.mts'
 import { GAME_DAY_MS as D } from '../src/app/shimmer/open/ather/nodes'
 import { STARTING_SQUARES } from '../src/app/shimmer/open/ather/plot'
@@ -29,26 +32,27 @@ import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the 
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m235'), DESK = true /* M305 desktop only (was process.argv.includes('--desk')) */
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m235')
 mkdirSync(out, { recursive: true })
-// the phone tap card closes on a tap; the no-touch "Click to play" card needs pointer lock, which headless refuses: it is pointer-events
-// none and sits under the panels, so failing to close it is not a failure of the check
+// the no-touch "Click to play" card needs pointer lock, which headless refuses: it is pointer-events none and sits under the panels,
+// so failing to close it is not a failure of the check
 const card = async (p: any) => { try { await dismissStartCard(p, 5000) } catch { /* see above */ } }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
+// raw SECTION positions only (the tile index the game parses itself: same ids, same spots; guarded against the game's count in A).
+// Every ZONE id / membership below is read from the game.
 const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: any[] }[] }).tiles
-const F = fuseZones(tiles.flatMap(t => t.nodes.map(n => ({ ...n, tile: t.name, x: n.x + t.tx * 1000, z: n.z + t.ty * 1000, gi: t.tx * SUB + n.i, gj: t.ty * SUB + n.j }))))
-const Z = (sectionId: string) => F.zoneOf.get(sectionId)!
-const fw = [...tiles.find(t => t.name === 'first-wilds')!.nodes].sort((a, b) => Math.hypot(a.x - SETTLEMENT.x, a.z - SETTLEMENT.z) - Math.hypot(b.x - SETTLEMENT.x, b.z - SETTLEMENT.z))
-const FIRST = fw[0], OTHERS = fw.slice(1, 6), FAR = fw.find(n => n.id === 'first-wilds:1,0')!
+const secPos = new Map(tiles.flatMap(t => t.nodes.map(n => [n.id as string, { id: n.id as string, x: n.x + t.tx * 1000, z: n.z + t.ty * 1000 }] as const)))
+const fwSecs = tiles.find(t => t.name === 'first-wilds')!.nodes.map(n => secPos.get(n.id)!)
+const dS = (n: { x: number; z: number }) => Math.hypot(n.x - SETTLEMENT.x, n.z - SETTLEMENT.z)
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 const errs: string[] = []
 const poll = async (f: () => Promise<boolean>, ms = 60000) => { for (let t = 0; t < ms; t += 500) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
 type Store = Record<string, string>
 async function page(seed?: Store) {
   const p: Page = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(DESK ? { width: 1280, height: 800, deviceScaleFactor: 1 } : { width: 1280, height: 800 })
+  await p.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   if (seed) await p.evaluateOnNewDocument((s: Record<string, string>) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v) }, seed)
@@ -59,17 +63,20 @@ async function page(seed?: Store) {
   const toWilds = async () => { if ((await A('zone')) !== 'wilds') { await poll(async () => { if ((await A('zone')) === 'wilds') return true; await A('travel', { kind: 'waymark', w: GREG_WAYMARK }); await sleep(4000); return (await A('zone')) === 'wilds' }, 120000) } ; return poll(async () => !!(await SM('seen'))?.length, 60000) }
   return { p, A, SM, store, load, toWilds }
 }
-const MAP = 'ather.spreadmap.v1', LEDGER = 'ather.nodes.v2'
-const keyOf = (s: Store, suffix: string) => Object.keys(s).find(k => k.endsWith(suffix))!
+// M446: the v2 Wilds keep their own node-state copies (wilds-base.ts wildsStateKey); the spread map itself is one per garden
+const MAP = 'ather.spreadmap.v1', LEDGER = 'ather.nodes.v2.ather2', ZONES = 'ather.zones.v1.ather2'
+const keyOf = (s: Store, suffix: string) => { const k = Object.keys(s).find(k => k.endsWith(suffix)); if (!k) throw new Error(`no ${suffix} in the snapshot`); return k }
 const edit = (s: Store, suffix: string, f: (v: any) => any): Store => ({ ...s, [keyOf(s, suffix)]: JSON.stringify(f(JSON.parse(s[keyOf(s, suffix)]))) })
 const seeded = (): Store => ({
   'ather:shimmer:birthRune': 'star', 'ather.garden.v1': JSON.stringify({ owned: [...STARTING_SQUARES], grey: 50, pages: 10, layout: LAYOUT }),
   'open.tutorial.v1': JSON.stringify({ v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'thanked', m70node: null, m70side: 'none' }),
 })
+type GNode = { id: string; tile: string; x: number; z: number; infected: boolean; d: number }
 try {
   // ── A · fresh ──
   let snap: Store
-  const zFirst = Z(FIRST.id)
+  let G: GNode | null = null                                                     // a wilds zone the creep can take (for A + D)
+  const four: { z: string; secs: string[] }[] = []                               // first-wilds zones of 4 sections, not infected (for C)
   {
     const { p, A, SM, store } = await page()
     const tap = async (src: string) => { const b = await p.evaluate((s: string) => { const rx = new RegExp(s, 'i'); let best: DOMRect | null = null, area = Infinity; for (const e of document.querySelectorAll<HTMLElement>('button, a, [role="button"], div, span')) { const t = (e.innerText ?? '').trim(); if (!t || !rx.test(t) || t.length > 40) continue; const r = e.getBoundingClientRect(); if (r.width && r.height && r.width * r.height < area) { area = r.width * r.height; best = r } } return best ? { x: best.x + best.width / 2, y: best.y + best.height / 2 } : null }, src); if (b) await p.mouse.click(b.x, b.y); return !!b }
@@ -92,27 +99,42 @@ try {
     await poll(async () => !!(await SM('seen'))?.length, 60000)
     const zs = await SM('zones'), secs = await SM('sections')
     console.log(`  zones ${zs} / sections ${secs}`)
-    ok(zs === F.zones.length && secs > 0 && zs / secs < 0.34 && zs / secs > 0.2, `A. champions: ${zs} zones where there were ${secs} sections (${(zs / secs).toFixed(2)})`)
-    ok((await SM('here')) === zFirst && (await SM('state', zFirst)) === 'hollow' && (await SM('infected', zFirst)) === true, `A. the first zone ${zFirst} reads Hollow ground + infected (${await SM('state', zFirst)})`)
-    ok(((await SM('seen')) as string[]).join() === zFirst, `A. only the zone stood in is uncovered (${await SM('seen')})`)
+    ok(secs === secPos.size, `A. guard: the game parses the same ${secPos.size} sections as the tile index (${secs})`)
+    ok(secs > 0 && zs / secs < 0.34 && zs / secs > 0.2, `A. champions: ${zs} zones where there were ${secs} sections (${(zs / secs).toFixed(2)})`)
+    const here: string = await SM('here')
+    ok(!!here && (await SM('state', here)) === 'clear' && (await SM('infected', here)) === false, `A. M445 s2 the wilds start clear: the first zone ${here} reads Clear, not infected (${await SM('state', here)}; was M235 'every zone starts infected')`)
+    ok(((await SM('seen')) as string[]).join() === here, `A. only the zone stood in is uncovered (${await SM('seen')})`)
+    // the game's zones over first-wilds: membership read from the game
+    const zoneOf = new Map<string, string>(); for (const s of fwSecs) zoneOf.set(s.id, await SM('zoneOf', s.id))
+    for (const z of new Set(zoneOf.values())) { const m: string[] = await SM('members', z); if (m.length === 4 && m.every(id => id.startsWith('first-wilds:')) && !(await SM('infected', z))) four.push({ z, secs: m }) }
     // the fold map: a corner of this zone the keeper never walked is out of the mist; a never-entered zone stays under it
-    const mem = F.members.get(zFirst)!.map(id => fw.find(n => n.id === id)).filter(Boolean) as typeof fw
-    const far = [...mem].sort((a, b) => Math.hypot(b.x - SETTLEMENT.x, b.z - SETTLEMENT.z) - Math.hypot(a.x - SETTLEMENT.x, a.z - SETTLEMENT.z))[0]
-    const unseen = fw.find(n => Z(n.id) !== zFirst && Math.hypot(n.x - SETTLEMENT.x, n.z - SETTLEMENT.z) > 250)!
+    const mem = ((await SM('members', here)) as string[]).map(id => secPos.get(id)).filter(Boolean) as { id: string; x: number; z: number }[]
+    const far = [...mem].sort((a, b) => dS(b) - dS(a))[0]
+    const unseen = fwSecs.find(n => zoneOf.get(n.id) !== here && dS(n) > 250)!
     const lum = async (n: { x: number; z: number }) => p.evaluate((x, z) => { const cv = document.querySelector<HTMLCanvasElement>('[data-panel] canvas'); if (!cv || cv.width !== 1500) return null; const d = cv.getContext('2d')!.getImageData(Math.round((x / 1000 + 1.5) * 500) - 4, Math.round((z / 1000 + 1.5) * 500) - 4, 8, 8).data; let s = 0; for (let k = 0; k < d.length; k += 4) s += d[k] + d[k + 1] + d[k + 2]; return s / (d.length / 4) / 3 }, n.x, n.z) as Promise<number | null>
     await A('open', 'gate'); await sleep(2500)
-    const lFar = await lum(far), lUn = await lum(unseen)
-    console.log(`  far corner ${far.id} (${Math.round(Math.hypot(far.x - SETTLEMENT.x, far.z - SETTLEMENT.z))} m off) lum ${lFar?.toFixed(0)}; unseen ${unseen.id} lum ${lUn?.toFixed(0)}`)
+    const lFar = far ? await lum(far) : null, lUn = unseen ? await lum(unseen) : null
+    console.log(`  far corner ${far?.id} of ${here} (${far ? Math.round(dS(far)) : '?'} m off) lum ${lFar?.toFixed(0)}; unseen ${unseen?.id} (${zoneOf.get(unseen?.id)}) lum ${lUn?.toFixed(0)}`)
     ok(lFar !== null && lUn !== null && lFar > lUn + 25, `A. the whole zone is uncovered on the map: its far corner ${lFar?.toFixed(0)} vs a never-entered zone ${lUn?.toFixed(0)}`)
     await p.evaluate(() => document.querySelector('[data-panel] canvas')?.scrollIntoView({ block: 'start' })); await p.screenshot({ path: `${out}/a-zone-uncovered.png` }); await p.keyboard.press('Escape'); await sleep(800)
-    // another zone: stepped in -> Hollow ground, whole
-    const next = fw.find(n => Z(n.id) !== zFirst && Math.hypot(n.x - SETTLEMENT.x, n.z - SETTLEMENT.z) < 400)!, zNext = Z(next.id)
+    // another zone stepped in: uncovered whole, and (the wilds start clear) Clear
+    let next: { id: string; x: number; z: number } | undefined
+    for (const n of fwSecs.filter(n => zoneOf.get(n.id) !== here && dS(n) < 400).sort((a, b) => dS(a) - dS(b))) if (!(await SM('infected', zoneOf.get(n.id)))) { next = n; break }
+    const zNext = zoneOf.get(next!.id)!
     ok((await SM('state', zNext)) === 'unseen', `A. ${zNext} Unseen before`)
-    await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), next.x, next.z + 12)
-    ok(await poll(async () => (await SM('state', zNext)) === 'hollow', 30000), `A. ${zNext} stepped into: Hollow ground (${await SM('state', zNext)})`)
-    ok(((await SM('seen')) as string[]).every(id => id.startsWith('z')), 'A. the map is keyed by zones')
-    await A('wmClear', zNext); await sleep(1500)   // its champion's ground cleared (the check hook clears it as a kill does)
-    ok((await SM('state', zNext)) === 'clear', `A. ${zNext} cleared: Clear`)
+    await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), next!.x, next!.z + 12)
+    ok(await poll(async () => (await SM('state', zNext)) === 'clear', 30000), `A. ${zNext} stepped into: uncovered, Clear (${await SM('state', zNext)})`)
+    // a wilds zone the creep holds (the game's own greyAt, the creep's write): stepped into -> Hollow ground; cleared -> Clear
+    const seen0 = new Set<string>(await SM('seen'))
+    for (const n of ((await A('wmNodes', '*', 300)) as GNode[]).filter(n => /^z/.test(n.id) && !seen0.has(n.id) && !n.infected)) if (await A('wmGrey', n.id)) { G = n; break }
+    ok(!!G, `A. a wilds zone the creep can take (greyAt accepts it): ${G?.id} at (${G?.x.toFixed(0)}, ${G?.z.toFixed(0)}) on ${G?.tile}`)
+    if (G) {
+      await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), G.x, G.z)
+      ok(await poll(async () => (await SM('state', G!.id)) === 'hollow' && (await SM('infected', G!.id)) === true, 60000), `A. ${G.id} (grey) stepped into: Hollow ground + infected (${await SM('state', G.id)}, here ${await SM('here')})`)
+      ok(((await SM('seen')) as string[]).every(id => id.startsWith('z')), 'A. the map is keyed by zones')
+      await A('wmClear', G.id); await sleep(1500)   // its champion's ground cleared (the check hook clears it as a kill does)
+      ok((await SM('state', G.id)) === 'clear', `A. ${G.id} cleared: Clear`)
+    }
     await A('open', 'gate'); await sleep(2500)
     const map = await p.evaluate(() => {
       const L = document.querySelector<HTMLElement>('[data-spread-legend]'); if (!L) return null
@@ -129,71 +151,77 @@ try {
     await p.keyboard.press('Escape')
     const m = await store(MAP)
     ok(!!m?.rule && m.zones === 1, `A. saved: zones + the return rule (${JSON.stringify(m?.rule)})`)
+    const zst = await store(ZONES)
+    ok(!!zst?.rule && Object.keys(zst.grey ?? {}).length === 0, `A. saved: the zone state (${ZONES}), nothing grey after the clear (${JSON.stringify(zst?.grey)})`)
     snap = await p.evaluate(() => Object.fromEntries(Object.entries(localStorage))) as Store
     await p.close()
   }
-  // ── B · the return ──
-  const DAYS = 40, cleared = F.zones.filter(z => z.tile === 'first-wilds' || z.tile === GREG_WAYMARK.tile).map(z => z.id).slice(0, 30)
+  // ── B · the creep (M445 s2 replaced M235's slow return) ──
+  const DAYS = 40
   const play = async (seed: number) => {
-    const now = Date.now()
-    const s0 = edit(edit(snap, MAP, m => ({ ...m, seen: Object.fromEntries(cleared.map(id => [id, now - 3600e3])), grey: {}, rule: { ...m.rule, seed } })), LEDGER, l => ({ ...l, clean: [...cleared].sort() }))
+    const s0 = edit(snap, ZONES, z => ({ ...z, grey: {}, rule: { ...z.rule, seed } }))
     const { p, A, store, load } = await page(s0)
     await load()
     await A('travel', { kind: 'home' }); await poll(async () => (await A('zone')) === 'plot', 60000); await sleep(1500)
     const perDay: number[] = []; let firstTurn = Infinity
-    for (let d = 1; d <= DAYS; d++) { const b = ((await store(LEDGER)).clean as string[]).length; await A('skipDays', 1); await sleep(250); const a = ((await store(LEDGER)).clean as string[]).length; perDay.push(b - a); if (b > a) firstTurn = Math.min(firstTurn, d) }
-    const m = await store(MAP)
+    const greyN = async () => Object.keys((await store(ZONES))?.grey ?? {}).length
+    for (let d = 1; d <= DAYS; d++) { const b = await greyN(); await A('skipDays', 1); await sleep(250); const a = await greyN(); perDay.push(a - b); if (a > b) firstTurn = Math.min(firstTurn, d) }
+    const z = await store(ZONES)
     await p.close()
-    return { m, perDay, firstTurn }
+    return { z, perDay, firstTurn }
   }
   {
     const a = await play(12345), b = await play(12345), c = await play(777)
-    const g = (m: any) => JSON.stringify(Object.entries(m.grey as Record<string, number>).sort())
-    const n = Object.keys(a.m.grey).length
-    console.log(`  ${cleared.length} cleared zones; seed 12345 per day ${a.perDay.join('')}; seed 777 ${c.perDay.join('')}`)
-    ok(n > 0 && n < cleared.length, `B. over ${DAYS} days some, not all, cleared zones were taken back (${n} of ${cleared.length})`)
+    const g = (z: any) => JSON.stringify(Object.entries(z.grey as Record<string, { at: number }>).map(([k, v]) => [k, v.at]).sort())
+    const ids = Object.keys(a.z.grey)
+    console.log(`  seed 12345 per day ${a.perDay.join('')}; seed 777 ${c.perDay.join('')}; greyed ${ids.slice(0, 8).join(' ')}`)
+    ok(ids.length > 0 && ids.length < 254, `B. over ${DAYS} days the creep greyed some wilds zones (${ids.length})`)
+    ok(ids.every(id => /^z-?\d+,-?\d+$/.test(id)), 'B. only wilds zones: never a district or a camp (isolated)')
     ok(a.firstTurn > ZONE_RULE.graceDays, `B. none in the ${ZONE_RULE.graceDays} grace days (first on day ${a.firstTurn})`)
     ok(a.perDay.every(k => k <= ZONE_RULE.capPerCatchUp), `B. at most ${ZONE_RULE.capPerCatchUp} a day`)
-    ok(g(a.m) === g(b.m), 'B. same seed: the same zones on the same days')
-    ok(g(c.m) !== g(a.m), 'B. another seed: a different result')
+    ok(g(a.z) === g(b.z), 'B. same seed: the same zones on the same days')
+    ok(g(c.z) !== g(a.z), 'B. another seed: a different result')
   }
   // ── C · an old-format save (sections) converts ──
   {
-    const now = Date.now(), full = [...F.members.entries()].filter(([z, g]) => g.length === 4 && g.every(id => id.startsWith('first-wilds:')))
-    const [zA, gA] = full[0], [zB, gB] = full[1] ?? full[0]
+    const now = Date.now()
+    console.log(`  first-wilds zones of 4 sections (game): ${four.map(f => f.z).join(' ')}`)
+    ok(four.length > 0, 'C. setup: the game has a first-wilds zone of 4 sections')
+    const [fa, fb] = [four[0], four[1] ?? four[0]]
+    const zA = fa.z, gA = fa.secs, zB = fb.z, gB = fb.secs
     const seen = Object.fromEntries([gA[0], gB[1]].map(id => [id, now - 3600e3]))
     const clean = [...gA, ...gB.slice(0, 3)].sort()
     const { p, SM, store, load, toWilds } = await page({ ...seeded(), [MAP]: JSON.stringify({ v: 1, seen, first: true, grey: {}, rule: { seed: 9, day: Math.floor(now / D), since: now - 3600e3 } }), [LEDGER]: JSON.stringify({ v: 2, epoch: now - 400 * D, at: now - 100 * D, clean }) })
     await load(); await toWilds(); await sleep(5000)
     const m = await store(MAP), l = await store(LEDGER)
     ok(m?.zones === 1 && !Object.keys(m.seen).some((id: string) => id.startsWith('first-wilds:')), `C. converted: the map is keyed by zones (${Object.keys(m?.seen ?? {}).slice(0, 4)})`)
-    ok((l.clean as string[]).includes(zA) && !(l.clean as string[]).includes(zB) && !(l.clean as string[]).some(id => id.startsWith('first-wilds:')), `C. ${zA} (4 of 4 sections clear) clear; ${zB} (3 of 4) still infected`)
-    ok((await SM('state', zA)) === 'clear' && (zA === zB || (await SM('state', zB)) === 'hollow'), `C. on the map: ${zA} ${await SM('state', zA)}, ${zB} ${await SM('state', zB)}`)
+    ok(!!l && !(l.clean as string[]).some(id => id.includes(':') && !/^[dc]:/.test(id)), 'C. no section id left in the ledger')
+    ok(!!l && (l.clean as string[]).includes(zA) && (l.clean as string[]).includes(zB), `C. M445 s2: ${zA} (4 of 4 sections clear) and ${zB} (3 of 4) both clear (the wilds start clear; was '3 of 4 still infected')`)
+    ok((await SM('state', zA)) === 'clear' && (await SM('state', zB)) === 'clear', `C. on the map: ${zA} ${await SM('state', zA)}, ${zB} ${await SM('state', zB)}`)
     ok(m.rule?.seed === 9, 'C. its seed carries')
     await load(); await toWilds(); await sleep(3000)
     ok(JSON.stringify((await store(LEDGER)).clean) === JSON.stringify(l.clean), 'C. a second load: unchanged')
     await p.close()
   }
   // ── D · the waymark ──
-  {
-    const { p, A, SM, load, toWilds } = await page(seeded())
+  if (G) {
+    const { p, A, load, toWilds } = await page(seeded())
     await load(); await toWilds()
-    await A('wmGoto', FAR.x, FAR.z); await sleep(6000)
+    await A('wmGoto', G.x, G.z); await sleep(6000)
     const node = await A('wmClearHere'); await sleep(1500)
     const r = await A('wmPlant'), w = (await A('wm'))[0]
-    ok(r?.ok === true && w?.node === node && String(node).startsWith('z'), `D. planted on a cleared zone (${node})`)
-    const lit = async () => ((await A('wmLit')) as { id: string; lit: boolean }[]).find(k => k.id === w.id)?.lit
+    ok(r?.ok === true && w?.node === node && /^z/.test(String(node)), `D. planted on a cleared wilds zone (${node}; aimed ${G.id})`)
+    const lit = async () => ((await A('wmLit')) as { id: string; lit: boolean }[]).find(k => k.id === w?.id)?.lit
     ok((await lit()) === true, 'D. lit')
     await A('travel', { kind: 'home' }); await poll(async () => (await A('zone')) === 'plot', 30000); await sleep(2000)
-    let days = 0
-    for (; days < 600 && (await lit()) !== false; days++) { await A('skipDays', 1); await sleep(120) }
-    ok((await lit()) === false && days > ZONE_RULE.graceDays, `D. the return took its zone back after ${days} days: DARK`)
+    ok((await A('wmGrey', node)) === true, `D. the creep takes ${node} (greyAt)`); await sleep(1000)
+    ok((await lit()) === false, 'D. its waymark: DARK')
     await A('travel', { kind: 'waymark', w }); await sleep(3500)
     ok((await A('zone')) === 'plot', 'D. dark: travel refused')
     ok((await A('wmClear', node)) === true, 'D. cleared again'); await sleep(1000)
     ok((await lit()) === true, 'D. RELIT')
     await p.close()
-  }
+  } else ok(false, 'D. not run: no greyable wilds zone found in A')
   ok(errs.length === 0, `Z. page errors: ${errs.length} ${errs.slice(0, 3).join(' | ')}`)
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'ALL PASS'); process.exit(fails ? 1 : 0)
