@@ -26,7 +26,7 @@ const probe = (p: Page) => p.evaluate(() => (window as unknown as { __arcadeSfx?
 const plays = async (p: Page, g: string, id: string) => ((await probe(p))?.played ?? []).filter(x => x.game === g && x.id === id).length
 const isHallOrAttract = (u: string) => /\/sfx\/el\/arcade-(hall-|[a-z]+-attract-)/.test(u)
 
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required'] })
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] }) // a real browser's autoplay policy: "silent before a gesture" means it
 try {
   const p = await browser.newPage(); await p.setViewport({ width: 1280, height: 800 })
   const got: string[] = [], errs: string[] = []
