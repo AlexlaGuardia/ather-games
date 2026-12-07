@@ -24,7 +24,8 @@ const probe = (p: Page) => p.evaluate(() => (window as unknown as { __arcadeSfx?
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required'] })
 try {
   const p = await browser.newPage(); await p.setViewport({ width: 1280, height: 800 })
-  const got: string[] = []
+  const got: string[] = [], errs: string[] = []
+  p.on('pageerror', e => errs.push(String(e).slice(0, 160)))
   p.on('response', r => { if (r.url().includes('/sfx/el/arcade-') && r.status() < 400) got.push(new URL(r.url()).pathname) })
   // c0
   const served = await p.goto(`${URL0}/arcade/sfx-takes`, { waitUntil: 'networkidle2', timeout: 30_000 }).then(r => r!.json()) as (Row & { note?: string })[]
@@ -34,7 +35,9 @@ try {
     got.length = 0
     const yay = rows.filter(r => r.area === `arcade-${g}` && r.status === 'yay')
     await p.goto(`${URL0}/${g}`, { waitUntil: 'networkidle2', timeout: 30_000 })
-    await until(async () => !!(await probe(p))?.takes[g])
+    errs.length = 0
+    const loaded = await until(async () => !!(await probe(p))?.takes[g], 45_000)
+    if (!loaded) console.log(`  .. /${g}: no probe after 45 s; page errors: ${errs.join(' | ') || 'none'}`)
     await p.keyboard.press('Enter'); await sleep(400)
     for (const k of ['Space', 'ArrowLeft', 'ArrowUp', 'Space']) { await p.keyboard.down(k); await sleep(300); await p.keyboard.up(k) }
     await sleep(1500)
