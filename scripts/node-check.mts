@@ -198,6 +198,8 @@ if (unclearedD) {
   const b2 = await born(); strays.bornThere = b2.there; strays.total = b2.total; strays.inCity = b2.inCity
   console.log('district strays', JSON.stringify({ ...strays, champ: b2.champ, ok: r.ok, gameS: +r.gameS.toFixed(1) }))
   await shot(`${out}/node-7-district-strays.png`)
+  // diagnostics (hub 12-07): a waymark planted on this uncleared district's ground is refused as infected ground (the verdict, logged)
+  console.log('district waymark', JSON.stringify(await p.evaluate(() => { const A = (window as any).__ather; return { ground: A.wmGround?.(), plant: A.wmPlant?.() ?? null, bag: A.wmBag?.() } })))
 }
 const res = { quiet, blots, before, hudBars, tell, ...champLegs, cleared: (ledger.clean ?? []) as string[], gone, of: nodes.length, strays }
 console.log(JSON.stringify(res))
