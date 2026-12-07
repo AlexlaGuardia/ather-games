@@ -29,9 +29,9 @@ try {
   ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds')
   await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
   // M446 s8: the v1 spots (10,210) / (60,260) are STALE on v2 ather2 (first-wilds holds 0 shimmeroak: all Goldwood). Re-picked from the v2 parse
-  // (relief OFF, as the game; tiles centred on tile*1000): thickets of the old shape, w1_-1 155 within 67 m / 1518 in the 230 m ring,
-  // w2_0 180 / 1842. Asserts unchanged.
-  for (const [x, z] of [[1287, -1297], [2034, -497]]) {
+  // (relief OFF, as the game; tiles centred on tile*1000): thickets of the old shape, w1_-1 168 within 67 m / ~1500 in the 230 m ring,
+  // w2_0 171 / ~1840, each 4 m clear of any trunk (a travel onto a trunk solid lands at Greg's stone). Asserts unchanged.
+  for (const [x, z] of [[1289, -1293], [2032, -502]]) {
     await wildsAt(p, x, z, { yaw: 0, pin: true })   // the game's travel streams the tile first (a bare far tp fell home to the Glade)
     await sleep(4000)
     const d = await p.evaluate(() => { const all = (window as any).__nodeTrees?.drawn?.() ?? []; const so = all.filter((t: any) => t.kind === 'shimmeroak'), gw = all.filter((t: any) => t.kind === 'goldwood')

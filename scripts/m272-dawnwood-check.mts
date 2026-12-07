@@ -4,7 +4,8 @@
 // (all full here: read only). Dawnwood has no near radius, so EVERY dawnwood in the draw ring is a model, near and far alike.
 // Spots from the tile parse (densest 67 m disc, game coords = tile*1000 + local). M446 s8: the old v1 spots (130,1400) / (390,2210) are STALE
 // on v2 ather2 (w0_1 holds 0 dawnwood, no tile at (390,2210)); re-picked from the v2 parse (relief OFF, as the game) = the densest discs in
-// the two dawnwood tiles nearest the start: w-2_1 (-2007,534) 128 within 67 m, w-2_0 (-2174,22) 188. The assert (>= 15 drawn) is unchanged.
+// the two dawnwood tiles nearest the start: w-2_1 (-2005,538) 127 within 67 m, w-2_0 (-2176,26) 191
+// (each 4 m clear of any trunk: a waymark travel onto a trunk solid is not walkable and lands at Greg's stone, edesk 1207-122055). The assert (>= 15 drawn) is unchanged.
 //   OWNER_KEY=... npx tsx scripts/m272-dawnwood-check.mts [--url https://ather.games] [--gl d3d12] [--shot out.jpg]
 import puppeteer from 'puppeteer-core'
 import { wildsAt } from './lib/wilds-tp.mts'
@@ -31,7 +32,7 @@ try {
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds')
   await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
-  for (const [x, z] of [[-2007, 534], [-2174, 22]]) {
+  for (const [x, z] of [[-2005, 538], [-2176, 26]]) {
     await wildsAt(p, x, z, { yaw: 0, pin: true })   // the game's travel streams the tile first (a bare far tp fell home to the Glade)
     await sleep(4000)
     const d = await p.evaluate((X, Z) => { const all = (window as any).__nodeTrees?.drawn?.() ?? []; const dw = all.filter((t: any) => t.kind === 'dawnwood')
