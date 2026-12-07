@@ -151,6 +151,19 @@ try {
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
   for (let i = 0; i < 40; i++) { await sleep(2000); if (await p.$('[data-dial-btn="prospecting"]')) { await sleep(3000); break } }
   await dismissStartCard(p)
+  // M446 s8 (edesk 1207-120844, asserts unchanged): M351's guided walkthrough (12-01, after M223) still owed its 'dial' block
+  // ('Click the glowing dial to see what your tool is for'), and its input lock swallowed the click on the prospecting dial, so
+  // the panel never opened (2b read no rows). Finish the owed block with its own input first, as m145 does (532243ef).
+  for (let i = 0; i < 12; i++) {
+    const w = await p.evaluate(() => (window as any).__walk?.() ?? null) as { block: string | null; step: string | null; need: { key: string | null; click: string | null } | null } | null
+    if (!w?.block || !w.need) break
+    console.log(`  walkthrough block ${w.block} step ${w.step} owed before the spike panel: ${w.need.click ?? w.need.key}`)
+    if (w.need.click) await p.evaluate((sel: string) => { (document.querySelector(sel) as HTMLElement | null)?.click() }, w.need.click)
+    else if (w.need.key) await p.keyboard.press(w.need.key as never)
+    await sleep(1200)
+  }
+  for (let i = 0; i < 4 && await p.evaluate(() => !!document.querySelector('[data-tool-panel]')); i++) { await p.keyboard.press('Escape'); await sleep(600) }
+  for (let i = 0; i < 4 && await p.evaluate(() => /Resume[\s\S]{0,40}Tooltips/.test(document.body.innerText)); i++) { await p.keyboard.press('Escape'); await sleep(600) }
   // the spike panel
   const el = await p.$('[data-dial-btn="prospecting"]'); if (el) await el.click()
   let rows: string[] = []
@@ -186,7 +199,10 @@ try {
       if (aimed?.id !== P.id) { console.log(`  (could not aim at ${P.id}: ${JSON.stringify(aimed)}; next)`); continue }
       const name = kind === 'venium' ? 'Venium' : 'Eurleen'
       const prompt = await p.evaluate(() => document.body.innerText)
-      ok(new RegExp(`${name} \\(36 mana\\)`).test(prompt), `2e. aimed at a ${name} node, the prompt says "${name} (36 mana)" (${(prompt.match(new RegExp(`[^\\n]*${name}[^\\n]*`)) ?? [''])[0].slice(0, 80)})`)
+      // M352 (Alex 12-01, 9a398ae6): the node prompt no longer says its cost. MOVED (M446 s8, as m185-gems/seeps/stone 71b76c6f): the
+      // prompt names the metal and no cost; its 36 mana stays asserted on the spike panel (2b 'Venium:36:ok' / 'Eurleen:36:ok')
+      const pl = (prompt.match(new RegExp(`[^\\n]*prospect the ${name}\\b[^\\n]*`)) ?? [''])[0].slice(0, 80)
+      ok(pl !== '' && !/\(\d+ mana\)/.test(pl), `2e. aimed at a ${name} node, the prompt names the ${name} and no cost (M352) (${pl})`)
       await p.screenshot({ path: `${out}/c-${kind}-node-390.png` }).catch(() => {})
       const had = await metalHeld(p, kind), t0 = Date.now()
       await A('mine')
