@@ -33,6 +33,8 @@ const startRun = async (p: any) => { for (let i = 0; i < 3; i++) { const vis = a
   const p = await open('squall'); let saw1 = false; const seen: string[] = []
   for (let run = 0; run < 14 && !saw1; run++) {
     await startRun(p)
+    // steer up into the first wave for a varying beat: short runs land on 0-1 grazes (idle runs graze 2-13)
+    await p.keyboard.down('w'); await sleep(400 + (run % 4) * 400); await p.keyboard.up('w')
     for (let i = 0; i < 240 && !/Unmade/i.test(await text(p)); i++) await sleep(500)
     const m = /survived\s+[\d.]+s\s*·\s*(\d+)\s+(grazes?)\b/i.exec(await text(p))
     if (!m) { res('FAIL', `S1 squall run ${run + 1}: no "survived ... graze(s)" line on the end card`); break }
