@@ -439,3 +439,4 @@
 - 12-07 16:5x Alex: skills "i like" but the panel as "a vertical timeline of the skill from level 1-100.. then the hundred just keeps climbing.. the main milestone levels extending out a bit more than the normal ones like a ruler.. we will need to do a little back and forth on what these levels will do for each skill" -> M501 s3 ruler; milestone rewards = design talk with Alex.
 - 12-07 17:xx Alex RULED: comic ground (?ground2=comic) becomes the DEFAULT for everyone (painted streets show); YES mint a row: graybox buildings on his painted lots (city.ts fed by his streets, flag first, Alex looks before live).
 - 12-07 18:xx Alex: skill ruler needs a POLISH pass once milestones are filled in 'so it doesnt look like a ruler lol' (M501 later slice).
+- 12-07 18:3x Alex: arcade VORANYX: 'the sounds for eating a mana seed, speed boost' + 'the screen still has the bar on the left of the screen taking up too much space'.
