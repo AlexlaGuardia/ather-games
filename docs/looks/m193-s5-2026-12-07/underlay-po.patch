@@ -1,0 +1,66 @@
+diff --git a/src/app/shimmer/open/ather/ground-underlay.test.ts b/src/app/shimmer/open/ather/ground-underlay.test.ts
+index 3b9063560..01c0c3323 100644
+--- a/src/app/shimmer/open/ather/ground-underlay.test.ts
++++ b/src/app/shimmer/open/ather/ground-underlay.test.ts
+@@ -2,7 +2,7 @@
+ // BETA M193 backstop (ground-underlay.tsx): the underlay is every walkable top triangle of the ground, dropped UNDERLAY_DROP,
+ // skirts left out; and seam-debug reads only ?seamdebug=1.
+ import * as THREE from 'three'
+-import { underlayGeometry, underlayOn, UNDERLAY_DROP, TOP_MIN_NY } from './ground-underlay'
++import { underlayGeometry, underlayOn, underlayOffset, offsetMaterial, UNDERLAY_PO, UNDERLAY_DROP, TOP_MIN_NY } from './ground-underlay'
+ import { seamDebugOn } from '../shared/seam-debug'
+ let pass = 0
+ const fails: string[] = []
+@@ -47,6 +47,15 @@ ok(underlayGeometry(idx).getAttribute('position').count === up.count, 'indexed s
+ ok(underlayOn('') && underlayOn('?underlay=1') && underlayOn('?seamdebug=1') && !underlayOn('?underlay=0') && !underlayOn('?seamdebug=1&underlay=0'), 'M492: underlay on by default, off only with ?underlay=0')
+ ok(seamDebugOn('?seamdebug=1') && !seamDebugOn('') && !seamDebugOn('?seamdebug=0') && !seamDebugOn('?ground=layers'), 'seamdebug only with ?seamdebug=1')
+ 
++// M193 s5: ?underlay=po pushes the underlay back by a slope-scaled depth offset; default unchanged, ?underlay=0 still drops it
++ok(underlayOffset('?underlay=po') && underlayOffset('?seamdebug=1&underlay=po') && !underlayOffset('') && !underlayOffset('?underlay=1') && !underlayOffset('?underlay=0'), 'M193 s5: offset only with ?underlay=po')
++ok(underlayOn('?underlay=po'), 'M193 s5: ?underlay=po keeps the underlay on')
++{ const g = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); const hook = () => {}; g.onBeforeCompile = hook; g.customProgramCacheKey = () => 'ground-tiles'
++  const o = offsetMaterial(g)
++  ok(o !== g && !g.polygonOffset && o.polygonOffset && o.polygonOffsetFactor === UNDERLAY_PO && o.polygonOffsetUnits === UNDERLAY_PO && UNDERLAY_PO > 0, 'M193 s5: the offset material is a pushed-back (positive) copy; the ground keeps no offset')
++  ok(o.onBeforeCompile === hook && o.customProgramCacheKey() === 'ground-tiles' && (o as THREE.MeshLambertMaterial).vertexColors && (o as THREE.MeshLambertMaterial).flatShading, 'M193 s5: the copy keeps the ground shader hook + program key (same tiles, same GL program)')
++  ok(offsetMaterial(g) === o, 'M193 s5: one offset copy per material (no per-render clone)') }
++
+ console.log(`ground-underlay: ${pass} pass, ${fails.length} fail`)
+ for (const f of fails) console.log('  FAIL', f)
+ process.exit(fails.length ? 1 : 0)
+diff --git a/src/app/shimmer/open/ather/ground-underlay.tsx b/src/app/shimmer/open/ather/ground-underlay.tsx
+index 3c98b99dc..2e8941075 100644
+--- a/src/app/shimmer/open/ather/ground-underlay.tsx
++++ b/src/app/shimmer/open/ather/ground-underlay.tsx
+@@ -65,10 +65,31 @@ export function underlayOn(search = typeof location === 'undefined' ? '' : locat
+ }
+ const UNDERLAY_ON = underlayOn()
+ 
++/** BETA M193 s5 (`?underlay=po`): the underlay drawn with a slope-scaled depth offset (polygonOffset UNDERLAY_PO, UNDERLAY_PO).
++ *  Measured 12-07 (scripts/m193-seam-check.mts --fsvariants): at grazing range with MSAA on, the underlay won the depth test at 1-2 of
++ *  a pixel's 4 samples where CPU ray casts put the top surface 0.5-0.9 m NEARER along every sample ray (not a gap: the ground alone
++ *  covers every sample; not depth precision: near x10 changed nothing; not the ground shader: a plain material did the same), so the
++ *  underlay showed through as a 1-px dash along an E-W crest at one distance. Offset 1 left the same pixels pure grass. Flag only
++ *  until Alex's look; default unchanged. */
++export const UNDERLAY_PO = 1
++export function underlayOffset(search = typeof location === 'undefined' ? '' : location.search): boolean {
++  return new URLSearchParams(search).get('underlay') === 'po'
++}
++const UNDERLAY_OFFSET = underlayOffset()
++/** the same material, pushed back: a clone keeping the ground's shader hook + program key (so it shares the ground's GL program) */
++const offsetMats = new WeakMap<THREE.Material, THREE.Material>()
++export function offsetMaterial(m: THREE.Material): THREE.Material {
++  let o = offsetMats.get(m)
++  if (!o) { o = m.clone(); o.onBeforeCompile = m.onBeforeCompile; o.customProgramCacheKey = m.customProgramCacheKey
++    o.polygonOffset = true; o.polygonOffsetFactor = UNDERLAY_PO; o.polygonOffsetUnits = UNDERLAY_PO; offsetMats.set(m, o) }
++  return o
++}
++
+ export function GroundUnderlay({ of }: { of: THREE.BufferGeometry }) {
+   const geo = useMemo(() => (UNDERLAY_ON ? underlayGeometry(of) : null), [of])
+   useEffect(() => () => geo?.dispose(), [geo])
+   const ground = useGroundMaterial()
+   if (!geo) return null
+-  return <mesh geometry={geo} material={SEAM_DEBUG ? debugMaterial() : ground} renderOrder={UNDERLAY_ORDER} userData={UNDERLAY_TAG} raycast={noRay} />
++  const mat = SEAM_DEBUG ? debugMaterial() : ground
++  return <mesh geometry={geo} material={UNDERLAY_OFFSET ? offsetMaterial(mat) : mat} renderOrder={UNDERLAY_ORDER} userData={UNDERLAY_TAG} raycast={noRay} />
+ }
