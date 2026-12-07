@@ -25,6 +25,8 @@ const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m159
 const WANT: Record<string, number> = { seep_s: 1, violet: 2, storm: 2, earth: 2, water: 2, egg: 2 }
 const SEEP = (k: string) => k.startsWith('seep_')
 const KINDS = flag('--only', Object.keys(WANT).join(',')).split(',')
+// M446 s18: --fill N = the dewl stack the full-bag leg fills to (default the game's DEWL_STACK). A MUTATION hook only: --fill 99 must turn that leg red
+const FILL = Number(flag('--fill', '0')) || 0
 const FIRST = 'A dewl. Burrfolk stalls take them.'   // SIGNED 11-25b D
 const D = WILDS_DIR, idx = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
 const V = makeVoids(idx as never, withGlade(JSON.parse(readFileSync(D + 'network-s1.json', 'utf8')) as Network))
@@ -35,7 +37,7 @@ interface Cand { kind: string; id: string; tile: string; x: number; z: number; l
 const entries: Cand[] = []
 const cands: Record<string, Cand[]> = {}
 for (const t of [...idx.tiles].sort((a, b) => Math.hypot(a.tx, a.ty) - Math.hypot(b.tx, b.ty))) {
-  if (!existsSync(D + t.name + '.bin') || KINDS.every(k => (cands[k]?.length ?? 0) >= 6)) continue
+  if (!existsSync(D + t.name + '.bin') || Object.keys(WANT).every(k => (cands[k]?.length ?? 0) >= 6)) continue   // M446 s18: ALL kinds, so --only scouts the same entry tiles as a full run (1207-214436 --only violet,storm stopped at 15 entries, before w2_-2: the one tile holding violet)
   const b = readFileSync(D + t.name + '.bin'), bio = readFileSync(D + t.name + '.biome'), zm = new Map(t.nodes.map(n => [`${n.i},${n.j}`, n.zone ?? 'meadows'])), meta = JSON.parse(readFileSync(D + t.name + '.json', 'utf8')) as WildsMeta
   const W = parseWilds(meta, new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), new Uint8Array(bio), (i, j) => (zm.get(`${i},${j}`) ?? 'meadows') as Zone)
   for (const c of W.crystals) {
@@ -152,7 +154,7 @@ try {
     if (n === 1) {   // full: an existing dewl stack would take it, so the bag is emptied of dewls by the first kind's stack: fill that too
       const st = await ls('open.inv.v1') as { slots: ({ id: string; n: number } | null)[] }
       ok(st.slots.every(Boolean), 'full: every slot taken')
-      await p.evaluate((DS: number) => { const i = JSON.parse(localStorage.getItem('open.inv.v1')!); i.slots = i.slots.map((s: { id: string; n: number }) => s.id === 'dewl' ? { id: 'dewl', n: DS } : s); localStorage.setItem('open.inv.v1', JSON.stringify(i)) }, DEWL_STACK)
+      await p.evaluate((DS: number) => { const i = JSON.parse(localStorage.getItem('open.inv.v1')!); i.slots = i.slots.map((s: { id: string; n: number }) => s.id === 'dewl' ? { id: 'dewl', n: DS } : s); localStorage.setItem('open.inv.v1', JSON.stringify(i)) }, FILL || DEWL_STACK)
       await load(); await travel(r.c); const row = (await lootOf(p)).find(o => o.item === 'dewl')
       if (row) { await p.evaluate((x, z) => (window as any).__ather.tp(x, z), row.x, row.z); let said = false; for (let i = 0; i < 12; i++) { await frame(); said ||= (await text()).includes('Your bag is full.'); await sleep(300) }
         ok(said && (await bag()) === DEWL_STACK && (await lootOf(p)).some(o => o.id === row.id), 'full: the dewls stay on the ground and the bag says why') } else ok(false, 'full: a dewl pile to try')
@@ -169,7 +171,7 @@ try {
   }
   ok(first === 1, `the first line showed once (${first})`)
   // the fall
-  const c0 = cands[KINDS[0]][0]; await travel(c0); const had = await bag()
+  const c0 = KINDS.map(k => cands[k]?.[0]).find(Boolean)!; await travel(c0)   // M446 s18: the first kind WITH a candidate (a kind with none threw here); const had = await bag()
   await A('fall()'); await sleep(6000); await frame()
   const pk = await A<{ x: number; z: number; items: { id: string; n: number }[] } | null>('pack()'), inPack = pk?.items.filter(i => i.id === 'dewl').reduce((a, i) => a + i.n, 0)
   ok(had > 0 && (await bag()) === 0 && inPack === had, `a fall drops them with the pack (${inPack} of ${had}, bag ${await bag()})`)
