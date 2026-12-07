@@ -46,7 +46,7 @@ function Line({ e, open, onOpen }: { e: JournalEntry; open: boolean; onOpen: () 
             <Tick on={markerOn(prefs, e.id)} label="Waymark" disabled={!e.where || e.struck} onClick={() => toggleMarker(e.id)} />
             <Tick on={trailOn(prefs, e.id)} label="Trail" disabled={!e.where || e.struck} onClick={() => toggleTrail(e.id)} />
           </div>
-          {!e.where && <div className="text-[12.5px] italic" style={{ ...hearthDisplay, color: H.inkFaint }}>Nowhere to point yet.</div>}
+          {!e.where && !e.notAPlace && <div className="text-[12.5px] italic" style={{ ...hearthDisplay, color: H.inkFaint }}>Nowhere to point yet.</div>}
         </div>
       )}
     </div>

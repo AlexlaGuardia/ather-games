@@ -170,6 +170,9 @@ try {
   ok(iGift > iCharge && iGift > iHousing && page.slice(iGift + 1).every(e => !['repair-cell-housing', 'repair-cell-charge'].includes(e.id ?? '')), `G4. the gift stands beneath the struck lines, the last of Kael's page (order ${JSON.stringify(page.map(e => e.id))})`)
   await p.evaluate(() => (document.querySelector('[data-entry="repair-gift"] button') as HTMLButtonElement | null)?.click()); await sleep(700)
   await p.screenshot({ path: `${out}/d-ledger-gift.png` })
+  // M498 s5 (Alex 12-07): the gift is not a waypoint, so the opened line does not say 'Nowhere to point yet.'
+  const giftOpen = await p.evaluate(() => document.querySelector('[data-entry="repair-gift"]')?.textContent ?? null)
+  ok(giftOpen !== null && giftOpen.includes("She's yours") && giftOpen.includes('Set active') && !giftOpen.includes('Nowhere to point yet.'), `G5. the opened gift line shows no 'Nowhere to point yet.' (${JSON.stringify(giftOpen)})`)
   await p.keyboard.press('KeyJ'); await sleep(600)
 
   // ── M · board: the ship menu ──

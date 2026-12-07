@@ -1684,7 +1684,7 @@ function ContinentRideGame() {
       ...(step === 'stage1' || step === 'charged' ? [{ id: 'repair-cell-charge', hand: 'kael' as const, title: LEDGER_CHARGE_LINE, note: step === 'charged' ? LEDGER_CHARGED_MARGIN : LEDGER_CHARGE_MARGIN, where: null, struck: step === 'charged' }] : []),
       // M498 s4: the cells first charged -> the charge line strikes ('Full. Good.') and Kael's gift stands beneath it, the last
       // open line of the page (signed 12-07d › A MAIN; no margin, never struck)
-      ...(step === 'charged' ? [{ id: 'repair-gift', hand: 'kael' as const, title: LEDGER_GIFT_LINE, note: '', where: null, last: true }] : []),
+      ...(step === 'charged' ? [{ id: 'repair-gift', hand: 'kael' as const, title: LEDGER_GIFT_LINE, note: '', where: null, last: true, notAPlace: true }] : []),
       ...(step === 'stage1' ? [{ id: 'repair-charge-entry', hand: 'keeper' as const, title: shards >= FIRST_CHARGE_SHARDS ? REPAIR_LABEL.chargeEntryReady : REPAIR_LABEL.chargeEntry, note: `Raw Mana Shards ${Math.min(shards, FIRST_CHARGE_SHARDS)} / ${FIRST_CHARGE_SHARDS}`, where: null }] : []),
       ...(step === 'stage1' || step === 'charged' ? [] : [{ id: 'repair-cell-entry', hand: 'keeper' as const, title: step === 'open' ? ENTRY_TAKE_PAGE : step === 'made' ? REPAIR_LABEL.fitEntry : ENTRY_EARN_MARKS, note: REPAIR_LABEL.price, where }]),
     ])
