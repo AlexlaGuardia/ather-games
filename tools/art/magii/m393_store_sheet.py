@@ -25,7 +25,22 @@ for f in sorted(glob.glob(f'{art}/adaptive-*.png')): check(f, (432, 432), ('RGBA
 for f in sorted(glob.glob(f'{art}/feature-*.png')): check(f, (1024, 500), ('RGB',))     # Play: no alpha
 shots = sorted(glob.glob(f'{scr}/*.png'))
 for f in shots: check(f, (1080, 1920), ('RGB', 'RGBA'))
-if not 2 <= len(shots) <= 8: bad.append(f'{len(shots)} screenshots (Play: 2-8)')
+if glob.glob(f'{art}/icon-*.png') and not 2 <= len(shots) <= 8: bad.append(f'{len(shots)} screenshots (Play: 2-8)')
+
+# s6: a features-only round (no icons, no screenshots) -> a 2-column grid of every feature graphic, at Play's 1024 x 500
+feats = sorted(glob.glob(f'{art}/feature-*.png'))
+if not glob.glob(f'{art}/icon-*.png') and not shots:
+    cols, fw, fh = 2, 900, 440; rows = (len(feats) + 1) // cols
+    sheet = Image.new('RGB', (60 + cols * (fw + 30), 50 + rows * (fh + 40)), (24, 22, 30)); d = ImageDraw.Draw(sheet)
+    d.text((30, 14), f'M393 Play feature graphic variants (1024 x 500, RGB, no text but the title). {os.path.basename(root)}', fill=(212, 168, 67))
+    for i, f in enumerate(feats):
+        x, y = 30 + (i % cols) * (fw + 30), 40 + (i // cols) * (fh + 40)
+        sheet.paste(Image.open(f).convert('RGB').resize((fw, fh), Image.LANCZOS), (x, y))
+        d.text((x, y + fh + 6), os.path.basename(f)[:-4].replace('-1024x500', ''), fill=(212, 168, 67))
+    sheet.save(f'{root}/sheet.jpg', quality=90)
+    print('sheet', f'{root}/sheet.jpg', sheet.size)
+    print('ALL PASS' if not bad and feats else f'FAIL {bad or "no features"}')
+    sys.exit(1 if bad or not feats else 0)
 
 # sheet: row 1 icons (512 + a 96 px + a circle-masked 96 px launcher view), row 2 features, row 3 screenshots
 BG, INK = (24, 22, 30), (212, 168, 67)
