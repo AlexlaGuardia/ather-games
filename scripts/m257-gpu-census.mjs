@@ -11,7 +11,7 @@
 // snapshot, s6), diffed by type:name incl. 'native' (Oilpan) nodes = the growing blink type by name.
 // Exit 3 = never reached a visible built Wilds (NOT a reading); 4 = socket closed.
 const PORT = +(process.env.M257_PORT ?? 9222), MIN = +(process.env.M257_MIN ?? 10), EVERY = +(process.env.M257_EVERY ?? 60)
-const Q = process.env.M257_Q ?? '', SNAP = process.env.M257_SNAP === '1'
+const Q = process.env.M257_Q ?? '', SNAP = process.env.M257_SNAP === '1', MUT = process.env.M257_MUT === '1', MUT_S = +(process.env.M257_MUT_S ?? 20)
 const URL0 = (process.env.M257_URL ?? 'https://ather.games/shimmer/open/ather?hour=14&waymark=greg') + Q
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const t00 = Date.now(), log = (...a) => console.log(`${((Date.now() - t00) / 60000).toFixed(1).padStart(5)}m`, ...a)
@@ -109,6 +109,21 @@ try {
   }
   const dd = Object.keys({ ...al0, ...al1 }).map(k => [k, (al1[k] ?? 0) - (al0[k] ?? 0)]).filter(([, v]) => Math.abs(v) >= 0.5).sort((a, b) => b[1] - a[1])
   log(`ALLOCATORS end-start (MB over ${mins.toFixed(1)} min):`); for (const [k, v] of dd.slice(0, 30)) log(`  ${v >= 0 ? '+' : ''}${v.toFixed(2)}  ${k}  (${(al0[k] ?? 0).toFixed(1)} -> ${(al1[k] ?? 0).toFixed(1)})`)
+  if (MUT) {   // s9: WHO writes the DOM each frame (outside the measured window): mutations per target over MUT_S s + running animations
+    const r = await ev(`new Promise(res => { const c = {}, f0 = window.__m257raf?.() ?? 0
+      const nm = n => !n ? '?' : n.nodeType !== 1 ? nm(n.parentElement) + '>#text' : (n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') + (typeof n.className === 'string' && n.className ? '.' + n.className.trim().split(/\\s+/).slice(0, 3).join('.') : '') + (n.dataset && Object.keys(n.dataset).length ? '[' + Object.keys(n.dataset).slice(0, 3).join(',') + ']' : ''))
+      const path = n => { const out = []; let e = n.nodeType === 1 ? n : n.parentElement; for (let i = 0; e && i < 3; i++, e = e.parentElement) out.push(nm(e)); return out.reverse().join(' > ') }
+      const mo = new MutationObserver(ms => { for (const m of ms) { const k = m.type + (m.attributeName ? ':' + m.attributeName : '') + '  ' + path(m.target) + (m.type === 'characterData' ? ' >#text' : ''); c[k] = (c[k] ?? 0) + 1 } })
+      mo.observe(document, { subtree: true, attributes: true, characterData: true, childList: true })
+      setTimeout(() => { mo.disconnect(); const fr = (window.__m257raf?.() ?? 0) - f0
+        const an = document.getAnimations().filter(a => a.playState === 'running').map(a => (a.animationName ?? a.transitionProperty ?? a.constructor.name) + ' @ ' + path(a.effect?.target ?? document.body) + ' iter ' + a.effect?.getTiming?.().iterations)
+        res({ fr, top: Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 25), an: an.slice(0, 25), nan: an.length }) }, ${MUT_S * 1000}) })`)
+    log(`MUTATIONS over ${MUT_S}s = ${r?.fr} frames:`); for (const [k, v] of r?.top ?? []) log(`  ${v} (${(v / Math.max(1, r.fr)).toFixed(2)}/frame)  ${k}`)
+    log(`RUNNING ANIMATIONS ${r?.nan}:`); for (const a of r?.an ?? []) log(`  ${a}`)
+    const M0 = Object.fromEntries((await P.send('Performance.getMetrics')).result.metrics.map(x => [x.name, x.value])); const f0 = await ev(`window.__m257raf?.() ?? 0`); await sleep(10000)
+    const M1 = Object.fromEntries((await P.send('Performance.getMetrics')).result.metrics.map(x => [x.name, x.value])); const f1 = await ev(`window.__m257raf?.() ?? 0`)
+    log(`10s: frames ${f1 - f0} styles +${M1.RecalcStyleCount - M0.RecalcStyleCount} layouts +${M1.LayoutCount - M0.LayoutCount}`)
+  }
   if (snap0) { const snap1 = await snapshot()
     const g = Object.keys({ ...snap0, ...snap1 }).map(k => [k, (snap1[k]?.[0] ?? 0) - (snap0[k]?.[0] ?? 0), ((snap1[k]?.[1] ?? 0) - (snap0[k]?.[1] ?? 0)) / 1048576])
     log('SNAPSHOT top count growers:'); for (const [k, c, mb] of [...g].sort((a, b) => b[1] - a[1]).slice(0, 25)) log(`  +${c} (${mb.toFixed(2)} MB)  ${k}`)
