@@ -7,7 +7,7 @@
 //   npx tsx scripts/m141s3-fetch-moves-check.mts [--url https://ather.games] [--mobile] [--out dir]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
-import { loneTree, loneTreeNear } from './lib/lone-tree.mts'
+import { loneTree } from './lib/lone-tree.mts'
 import { aimAt } from './lib/aim.mts'
 import { lootOf, sumOf } from './lib/loot.mts'
 import { WK, WILDS_STATE_KEYS, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2)
@@ -17,7 +17,7 @@ const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/look
 const W = 4.2, APPROACH = 1.5   // m: a run is JUDGED only if she started this far from her drop (a drop under her has no path to read)
 // M446 s12: a tree drops once, and on v2 a drop can land under a spirit (owl 1.05 m / pluck 0.1 m round trips, 1207-141304): up to
 // three lone Goldwoods, the next one only while a species still lacks a finished run with a real approach
-const GOLDS = [loneTree('goldwood', 12)]; for (let k = 0; k < 2; k++) { const t = loneTreeNear('goldwood', 12, GOLDS.map(g => g.id), 1); if (t?.tile === 'first-wilds') GOLDS.push(t) }   // travel names first-wilds
+const GOLDS = [loneTree('goldwood', 12)]; for (let k = 0; k < 2; k++) { const t = loneTree('goldwood', 12, GOLDS.map(g => g.id)); if (t) GOLDS.push(t) }   // first-wilds, by loneTree's own rules
 const approach = (tr: Smp[]) => { const g = tr.find(q => q.phase === 'go'); return g ? Math.hypot(g.x - g.dx, g.z - g.dz) : 0 }
 const SPS = ['fox', 'owl', 'hummingbird'] as const, STYLE: Record<string, string> = { fox: 'dash', owl: 'swoop', hummingbird: 'pluck' }   // the Croakling has no 3D model yet: her hop is unit-tested only
 let fails = 0
