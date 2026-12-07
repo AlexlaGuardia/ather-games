@@ -4,10 +4,13 @@
 // goldwood slab) and FURNITURE (a bench on the slab) with real clicks on the plan, free (no bag). Select/Turn/Move a part, set +
 // Delete a fourth. Save -> the draft holds the 3 parts on the zone. RELOAD -> they come back. Delete the zone -> its build leaves
 // the draft too. ALWAYS: the Glade draft is put back exactly, live never moves; 0 page errors.
+// M446 s17: key 9 is BORDERS since M455 s2 (Alex 12-06); the old Zone tool = the Borders panel's 'Old zone tool', offered when the draft
+// holds a zone: a seed zone far off (scripts/lib/old-zone.mts) opens it. Every count below is of the check's own zone (seed left out).
 //   npx tsx scripts/builder-zone-build-check.mts [--url https://ather.games]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync, existsSync } from 'node:fs'
 import { GLADE_SIZE } from '../src/app/shimmer/world/glade-builder'
+import { SEED_ZONE, withSeedZone, pickZoneTool, notSeed } from './lib/old-zone.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
@@ -30,6 +33,8 @@ const start = await bget()
 ok(!!start, 'owner: the Glade builder draft answers')
 if (!start) { await br.close(); process.exit(1) }
 const startDraft = JSON.stringify(start.draft), liveStart = JSON.stringify({ live: start.live, v: start.index.live, n: start.index.versions.length })
+const seeded = await bpost({ action: 'draft', layer: withSeedZone(start.draft) })
+ok(!!seeded && ((seeded.draft as { zones?: { id: string }[] }).zones ?? []).some(z => z.id === SEED_ZONE.id), 'seed: an old zone in the draft (the Old zone tool is offered only then)')
 
 async function openEditor(): Promise<Page> {
   const p = await owner.newPage(); await p.setViewport({ width: 1280, height: 900 })
@@ -54,7 +59,7 @@ const ovNames = (p: Page, tid: string) => p.evaluate((t: string) => [...document
 
 
 type ZB = { id: string; build: { id: string; item: string; x: number; z: number; q: number }[] }
-const zb = (p: Page) => p.evaluate('window.__terrain.zones()') as Promise<ZB[]>
+const zb = async (p: Page) => notSeed(await p.evaluate('window.__terrain.zones()') as ZB[])
 const W = 24, PAD = 1
 const planPx = async (p: Page, lx: number, lz: number) => {
   const b = await p.$eval('[data-testid="zb-plan"]', el => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width, h: r.height } })
@@ -63,12 +68,12 @@ const planPx = async (p: Page, lx: number, lz: number) => {
 const clickPlan = async (p: Page, lx: number, lz: number) => { const q = await planPx(p, lx, lz); await p.mouse.move(q.x - 3, q.y - 3); await p.mouse.move(q.x, q.y); await sleep(80); await p.mouse.click(q.x, q.y); await sleep(250) }
 const count = (p: Page) => p.$eval('[data-testid="zone-build"]', e => Number(e.getAttribute('data-parts')))
 const why = (p: Page) => p.$eval('[data-testid="zb-why"]', e => e.textContent ?? '')
-const draftZones = async () => ((await bget())?.draft as { zones?: ZB[] } | undefined)?.zones ?? []
+const draftZones = async () => notSeed(((await bget())?.draft as { zones?: ZB[] } | undefined)?.zones ?? [])
 
 try {
   let p = await openEditor()
   ok((await zb(p)).length === 0, 'the Glade draft has no zone yet')
-  await p.keyboard.press('9')
+  ok(await pickZoneTool(p) === 'zone', "key 9 (Borders) + 'Old zone tool' picks the Zone tool")
   const pa = await toPx(p, A), pb = await toPx(p, Bc)
   await p.mouse.move(pa.x, pa.y); await p.mouse.down()
   for (let i = 1; i <= 8; i++) { await p.mouse.move(pa.x + (pb.x - pa.x) * i / 8, pa.y + (pb.y - pa.y) * i / 8); await sleep(40) }
@@ -81,6 +86,10 @@ try {
   const parts = await p.$$eval('[data-testid^="zb-part-"]', els => els.map(e => e.getAttribute('data-testid')!.slice(8)))
   ok(parts.includes('goldwood_panel') && parts.includes('goldwood_slab_wide') && parts.includes('goldwood_bench') && !parts.includes('planning_table'), `player parts offered (${parts.length}: walls, floors, furniture; no table)`)
 
+  // M446 s17: Anchor is ON by default since M84 s4 (20c3a4d1c): a held part snaps flush beside a part in reach, so the 'bench on the
+  // bench' click below landed BESIDE it (a 4th part, cascading every count). These legs are about raw clicks: Anchor off first.
+  if (await p.$eval('[data-testid="zb-anchor"]', e => e.getAttribute('data-on')) === '1') { await p.click('[data-testid="zb-anchor"]'); await sleep(150) }
+  ok(await p.$eval('[data-testid="zb-anchor"]', e => e.getAttribute('data-on')) === '0', 'Anchor off (raw clicks on the plan)')
   // a wall, a floor, a bench ON the floor
   await p.click('[data-testid="zb-part-goldwood_panel"]'); await clickPlan(p, 4, 2)
   ok(await count(p) === 1, 'click sets a wall panel (free)')
@@ -117,7 +126,7 @@ try {
   await p.close(); p = await openEditor()
   const z2 = await zb(p)
   ok(z2.length === 1 && JSON.stringify(z2[0].build) === JSON.stringify(d1[0].build), 'RELOAD: the zone came back with its 3 parts (same ids, places, turns)')
-  await p.keyboard.press('9')
+  await pickZoneTool(p)
   const pc = await toPx(p, C); await p.mouse.click(pc.x, pc.y); await sleep(300)
   ok(await p.$eval('[data-testid="zone-build-open"]', e => e.textContent).catch(() => null) === 'Build (3)', 'RELOAD: its popup reads Build (3)')
   await p.click('[data-testid="zone-build-open"]'); await sleep(300)

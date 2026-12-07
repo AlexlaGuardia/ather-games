@@ -2,7 +2,9 @@
 // Alex 11-23: "remove and place building zones after preparing the landscape.. (first it's cropped and then a pop asks if it's a
 // home and if so who's with a dropdown or a shop.. or a supplier.. or other for buildings that should be locked and empty inside".
 // Owner, desktop 1280x900, on the GLADE DRAFT (one tile, fast). Opens through the new alias ?mode=creative.
-//   1. the Zone tool (key 9): a REAL mouse drag on the tile canvas marks a zone; the ground inside is flat at the height under the
+// M446 s17: since M455 s2 (Alex 12-06) key 9 is BORDERS and the old Zone tool is the Borders panel's 'Old zone tool', offered on a
+// map whose draft holds a zone: the check seeds one far off (scripts/lib/old-zone.mts) and reaches the tool that way; same asserts.
+//   1. the Zone tool (key 9 -> Old zone tool): a REAL mouse drag on the tile canvas marks a zone; the ground inside is flat at the height under the
 //      first click (5 samples), a point 30 m away is untouched
 //   2. the tag popup opens on its own with the 4 tags; Home -> the dropdown lists Gregory (existing folk), pick him -> 'Home: Gregory'
 //   3. Save; the O overlay shows the zone marker 'Home: Gregory' in the tile view and the overview
@@ -14,6 +16,8 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync, existsSync } from 'node:fs'
 import { GLADE_SIZE } from '../src/app/shimmer/world/glade-builder'
+import { ZONE_KINDS } from '../src/app/shimmer/world/builder-zones'
+import { SEED_ZONE, withSeedZone, pickZoneTool, notSeed } from './lib/old-zone.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
@@ -36,11 +40,14 @@ const start = await bget()
 ok(!!start, 'owner: the Glade builder draft answers')
 if (!start) { await br.close(); process.exit(1) }
 const startDraft = JSON.stringify(start.draft), liveStart = JSON.stringify({ live: start.live, v: start.index.live, n: start.index.versions.length })
+const seeded = await bpost({ action: 'draft', layer: withSeedZone(start.draft) })
+ok(!!seeded && ((seeded.draft as { zones?: { id: string }[] }).zones ?? []).some(z => z.id === SEED_ZONE.id), 'seed: an old zone in the draft (the Old zone tool is offered only then)')
 
 async function openEditor(): Promise<Page> {
   const p = await owner.newPage(); await p.setViewport({ width: 1280, height: 900 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   p.on('dialog', d => d.accept())
+  p.on('response', r => { if (r.url().includes('/shimmer/save-builder') && r.request().method() === 'POST' && !r.ok()) void r.text().then(t => console.log(`     (save-builder POST ${r.status()}: ${t.slice(0, 160)})`)).catch(() => null) })   // M446 s17: why a Save said no
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   const r = await p.goto(`${url}/shimmer/dev?view=2d&mode=creative&map=glade`, { waitUntil: 'load', timeout: 240000 })
   ok(r?.status() === 200, `?mode=creative answers ${r?.status()}`)
@@ -60,19 +67,20 @@ const ovNames = (p: Page, tid: string) => p.evaluate((t: string) => [...document
 
 try {
   let p = await openEditor()
-  ok((await zonesOf(p)).length === 0, 'the Glade draft has no zone yet')
+  const zs0 = await zonesOf(p)
+  ok(notSeed(zs0).length === 0 && zs0.some(z => z.id === SEED_ZONE.id), 'the Glade draft has no zone yet (but the seed)')
   const before = await Promise.all([...SAMPLES, FAR].map(q => H(p, q)))
   ok(before.every(Number.isFinite), `the zone spot is ground (${before.map(h => h.toFixed(2)).join(' ')})`)
   const h0 = Math.round((await H(p, A)) * 10) / 10
-  await p.keyboard.press('9')
-  ok(await p.evaluate('window.__terrain.brush') === 'zone', 'key 9 picks the Zone tool')
+  const picked = await pickZoneTool(p)
+  ok(picked === 'zone', `key 9 (Borders) + 'Old zone tool' picks the Zone tool (${picked})`)
 
   // 1. a real drag
   const pa = await toPx(p, A), pb = await toPx(p, Bc)
   await p.mouse.move(pa.x, pa.y); await p.mouse.down()
   for (let i = 1; i <= 8; i++) { await p.mouse.move(pa.x + (pb.x - pa.x) * i / 8, pa.y + (pb.y - pa.y) * i / 8); await sleep(40) }
   await p.mouse.up(); await sleep(400)
-  const z1 = await zonesOf(p)
+  const z1 = notSeed(await zonesOf(p))
   ok(z1.length === 1 && Math.abs(z1[0].h - h0) < 0.11 && z1[0].n > 20, `the drag made one zone at ${z1[0]?.h} m (first click ${h0}), ${z1[0]?.n} vertices`)
   const flat = await Promise.all(SAMPLES.map(q => H(p, q)))
   ok(flat.every(h => Math.abs(h - z1[0].h) < 0.06), `inside is flat at the first click's height (${flat.map(h => h.toFixed(2)).join(' ')})`)
@@ -80,7 +88,8 @@ try {
 
   // 2. the popup
   const kinds = await p.$$eval('[data-testid="zone-popup"] [data-testid^="zone-kind-"]', els => els.map(e => e.getAttribute('data-testid')))
-  ok(kinds.join() === 'zone-kind-home,zone-kind-shop,zone-kind-supplier,zone-kind-other', `the popup opened by itself with 4 tags (${kinds.join(' ')})`)
+  // M446 s17: the tag list is the game's own (M317 a53b7c735 added 'venue' as a 5th), read from builder-zones.ts
+  ok(kinds.join() === ZONE_KINDS.map(k => 'zone-kind-' + k).join(), `the popup opened by itself with the ${ZONE_KINDS.length} tags (${kinds.join(' ')})`)
   await p.click('[data-testid="zone-kind-home"]'); await sleep(200)
   const opts = await p.$$eval('[data-testid="zone-choice"] option', els => els.map(e => (e as HTMLOptionElement).textContent))
   ok(opts.includes('Gregory') && opts.includes('Hazel'), `Home lists the Glade's folk (${opts.slice(1).join(', ')})`)
@@ -99,7 +108,7 @@ try {
 
   // 4. reload
   await p.close(); p = await openEditor()
-  const z2 = await zonesOf(p)
+  const z2 = notSeed(await zonesOf(p))
   ok(z2.length === 1 && z2[0].tag?.kind === 'home' && z2[0].tag?.name === 'Gregory', `RELOAD: the zone + its tag came back (${JSON.stringify(z2[0]?.tag)})`)
   const flat2 = await Promise.all(SAMPLES.map(q => H(p, q)))
   ok(flat2.every((h, i) => Math.abs(h - flat[i]) < 0.01), 'RELOAD: the ground inside is still flat')
@@ -108,12 +117,12 @@ try {
   await p.keyboard.press('o')
 
   // 5. select + delete
-  await p.keyboard.press('9')
+  await pickZoneTool(p)
   const pc = await toPx(p, C); await p.mouse.click(pc.x, pc.y); await sleep(300)
   ok(await p.$eval('[data-testid="zone-label"]', e => e.textContent).catch(() => null) === 'Home: Gregory', 'a click inside the zone re-opens its popup (tag editable)')
   await p.click('[data-testid="zone-delete"]'); await sleep(300)
   const back = await Promise.all([...SAMPLES, FAR].map(q => H(p, q)))
-  ok((await zonesOf(p)).length === 0 && back.every((h, i) => Math.abs(h - before[i]) < 0.01), `Delete: zone gone, ground restored (${back.map(h => h.toFixed(2)).join(' ')})`)
+  ok(notSeed(await zonesOf(p)).length === 0 && back.every((h, i) => Math.abs(h - before[i]) < 0.01), `Delete: zone gone, ground restored (${back.map(h => h.toFixed(2)).join(' ')})`)
   await p.evaluate('window.__terrain.save()')
   await p.close()
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }

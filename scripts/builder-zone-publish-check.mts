@@ -6,11 +6,14 @@
 //   C. PUBLISH. A fresh keeper (390x844): the game draws the 2 parts at the zone's spot (world = zone corner + local); the same walk
 //      is now STOPPED by the wall; E at the bench and a swing take nothing (bag + works unchanged) and the parts still stand.
 //   D. ALWAYS: roll the publish back (the live layer JSON is back exactly), put the Glade draft back exactly. 0 page errors.
+// M446 s17: key 9 is BORDERS since M455 s2 (Alex 12-06); the old Zone tool = the Borders panel's 'Old zone tool', offered when the draft
+// holds a zone: a seed zone far off (scripts/lib/old-zone.mts, no build, so the game draws nothing for it) opens it; zone reads skip it.
 // ★ Publish + rollback write version files under world/builder/glade/ (tracked): commit them after a run (coord build refuses dirty data).
 //   OWNER_KEY=... npx tsx scripts/builder-zone-publish-check.mts [--url https://ather.games] [--out dir]
 import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { GLADE_SIZE } from '../src/app/shimmer/world/glade-builder'
+import { SEED_ZONE, withSeedZone, pickZoneTool, notSeed } from './lib/old-zone.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/builder-zone-publish-check')
 mkdirSync(out, { recursive: true })
@@ -37,6 +40,8 @@ ok(!!start, 'owner: the Glade builder draft answers')
 if (!start) { await br.close(); process.exit(1) }
 const startDraft = JSON.stringify(start.draft), liveText0 = await pubText(), liveV0 = start.index.live
 let published = false
+const seeded = await bpost({ action: 'draft', layer: withSeedZone(start.draft) })
+ok(!!seeded && ((seeded.draft as { zones?: { id: string }[] }).zones ?? []).some(z => z.id === SEED_ZONE.id), 'seed: an old zone in the draft (the Old zone tool is offered only then)')
 
 async function openEditor(): Promise<Page> {
   const p = await owner.newPage(); await p.setViewport({ width: 1280, height: 900 })
@@ -93,9 +98,9 @@ const zp = (kp: Page) => kp.evaluate(() => ((window as any).__zoneParts?.() ?? n
 try {
   // ── make the zone + 2 parts on the draft (real drag, real clicks), Save ──
   let p = await openEditor()
-  const z0 = ((await p.evaluate('window.__terrain.zones()')) as ZJ[]).length
+  const z0 = notSeed((await p.evaluate('window.__terrain.zones()')) as ZJ[]).length
   ok(z0 === 0, 'the Glade draft has no zone yet')
-  await p.keyboard.press('9')
+  ok(await pickZoneTool(p) === 'zone', "key 9 (Borders) + 'Old zone tool' picks the Zone tool")
   const pa = await toPx(p, A), pb = await toPx(p, Bc)
   await p.mouse.move(pa.x, pa.y); await p.mouse.down()
   for (let i = 1; i <= 8; i++) { await p.mouse.move(pa.x + (pb.x - pa.x) * i / 8, pa.y + (pb.y - pa.y) * i / 8); await sleep(40) }
@@ -107,7 +112,7 @@ try {
   ok(await count(p) === 2, 'owner: a zone with 2 parts (a wide wall panel + a bench) on the Glade draft')
   await p.click('[data-testid="zb-done"]'); await sleep(200)
   ok(await p.evaluate('window.__terrain.save()') === true, 'Save writes the draft')
-  const zone = ((await p.evaluate('window.__terrain.zones()')) as ZJ[])[0]
+  const zone = notSeed((await p.evaluate('window.__terrain.zones()')) as ZJ[])[0]
   const wall = zone.build!.find(b => b.item === 'goldwood_panel_wide')!, bench = zone.build!.find(b => b.item === 'goldwood_bench')!
   const WW = { x: zone.x0 + wall.x, z: zone.z0 + wall.z }, BW = { x: zone.x0 + bench.x, z: zone.z0 + bench.z }
   console.log(`  zone ${zone.x0},${zone.z0} .. ${zone.x1},${zone.z1}; wall at world ${WW.x}, ${WW.z} (q ${wall.q}); bench at ${BW.x}, ${BW.z}`)
@@ -137,6 +142,7 @@ try {
   const pubOk = await p.evaluate(`window.__terrain.publish('check: builder-zone-publish-check')`); published = pubOk === true
   ok(published, `PUBLISH ok (${pubOk})`)
   const liveJ = JSON.parse(await pubText()) as { zones?: ZJ[] & { tag?: unknown }[] }
+  liveJ.zones = liveJ.zones && notSeed(liveJ.zones)
   ok(liveJ.zones?.length === 1 && liveJ.zones[0].build?.length === 2 && !!(liveJ.zones[0] as { tag?: { kind: string } }).tag, 'the public Glade layer now carries the zone, its 2 parts and its tag')
   await p.close()
   {
