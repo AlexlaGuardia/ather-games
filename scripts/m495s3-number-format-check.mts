@@ -160,7 +160,7 @@ await formatLeg('manana', 'manana.best', (s) => (/best\s+7,490/i.test(s.cab) ? n
     res(raw.test(s.all) ? 'FAIL' : 'PASS', `D1 no raw '7490' anywhere (ready)`)
     await p.screenshot({ path: `${out}/d1-dewdrop-ready.png` })
     await startRun(p)
-    const ended = await waitFor(clk, async () => /Collared/.test((await read(p)).cab), { gameS: 180, capRealS: 240 })
+    const ended = (await waitFor(clk, async () => /Collared/.test((await read(p)).cab), { gameS: 180, capRealS: 240 })).ok
     s = await read(p); await p.screenshot({ path: `${out}/d1-dewdrop-over.png` })
     if (!ended) res('n/r', 'D1 the idle run did not end in 180 game s')
     else {
@@ -194,12 +194,13 @@ await formatLeg('manana', 'manana.best', (s) => (/best\s+7,490/i.test(s.cab) ? n
       new MutationObserver(tick).observe(document.body, { subtree: true, childList: true, characterData: true })
     })()`)
     await startBot(p); await startRun(p)
-    const big = await waitFor(clk, async () => ((await p.evaluate(() => (window as any).__dewdrop?.state?.()?.score)) ?? 0) >= 1000, { gameS: 240, capRealS: 300 })
+    const bigR = await waitFor(clk, async () => ((await p.evaluate(() => (window as any).__dewdrop?.state?.()?.score)) ?? 0) >= 1000, { gameS: 240, capRealS: 300 })
+    const big = bigR.ok
     const hud = await p.evaluate(() => (window as any).__m495d.hud)
     await p.screenshot({ path: `${out}/d2-dewdrop-hud.png` })
     res(big && /^\d{1,3}(,\d{3})+$/.test(hud) ? 'PASS' : 'FAIL', `D2 HUD score past 1,000 reads comma-grouped ("${hud}", reached ${big})`)
     await p.evaluate(() => { (window as any).__ddBot.on = false }) // let the run end
-    const ended = await waitFor(clk, () => p.evaluate(() => (window as any).__m495d.over > 0), { gameS: 240, capRealS: 300 })
+    const ended = (await waitFor(clk, () => p.evaluate(() => (window as any).__m495d.over > 0), { gameS: 240, capRealS: 300 })).ok
     await sleep(2600)
     const st = await p.evaluate(() => (window as any).__m495d)
     await p.screenshot({ path: `${out}/d2-dewdrop-new-best.png` })
