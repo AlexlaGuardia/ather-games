@@ -12,7 +12,7 @@
 import { gardenKey } from '@/lib/keeper-local'
 import type { WildsNode } from './nodes'
 import { wildsStateKey } from './wilds-base'
-import { campId, clearNode, districtId, greyNode, inRing, isClear, kindOf, settlementNode, type City, type ZoneState } from './districts'
+import { campId, clearNode, districtId, districtIdAt, greyNode, inRing, isClear, kindOf, settlementNode, type City, type ZoneState } from './districts'
 
 type Place = { id: string; x: number; z: number }
 const SEASON = /^s\d+-\d+$/
@@ -80,6 +80,12 @@ export function absorb(s: ZoneState, m: ZoneModel, clean: readonly string[], t: 
 /** grey a wilds zone by hand (tuning / checks); districts and camps refuse (isolation) */
 export const greyAt = (s: ZoneState, m: ZoneModel, id: string, t: number, city = 'tune'): ZoneState =>
   (m.wilds.some(w => w.id === id) ? greyNode(s, id, t, city) : s)
+
+/** M445 s4: who owns the GROUND at (x, z): inside a city ring the district (d:<city>:<key>) owns it, never the old ringed zone (those
+ *  are always clean, so an uncleared district read "cleared ground"); outside every ring, `rest` (the page's zone owner). `cities` is
+ *  read per call (the published District edits move the lines live). */
+export const districtFirst = <T>(cities: () => readonly City[], rest: (x: number, z: number) => T) =>
+  (x: number, z: number): string | T => districtIdAt(cities(), x, z) ?? rest(x, z)
 
 /** a settlement's node as a page node: its district node (inside a ring) or its camp's zone */
 export function settlementLedgerNode(m: ZoneModel, cities: readonly City[], p: Place): WildsNode | null {

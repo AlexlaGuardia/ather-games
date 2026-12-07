@@ -259,7 +259,7 @@ import { useClusterLedger } from './use-cluster-ledger'   // BETA M161: a cluste
 import { fuseZones, mergeRegions } from './zones'
 import { CITIES as BAKED_CITIES, districtIdAt, migrateZones, rollCreep, type ZoneState, type City as DCity } from './districts'   // BETA M445 s2: DISTRICTS ARE THE ZONES (Alex 12-05)
 import { applyDistrictEdits, type DistrictEdits } from './district-edits'   // BETA M445 s3: Alex's published district lines over the proposal
-import { zoneModel, cleanOf, downAt, absorb, greyAt, settlementLedgerNode, loadZones, saveZones } from './district-wire'
+import { zoneModel, cleanOf, downAt, absorb, greyAt, settlementLedgerNode, districtFirst, loadZones, saveZones } from './district-wire'
 import { withLost, lostDepthAt, type LostGround } from './lost-void'   // M235 s2
 import { BlackLight, pickPillar } from './black-light'   // M235 s2
 import { loadMap, saveMap, freshMap, startRule, toZones, ZONE_RULE, areaState, uncover, tend, firstLook, changes, growLine, clearLine, firstLine, type SpreadMap, type AreaState } from './spread-map'   // M70 s2
@@ -1014,7 +1014,11 @@ function AtherSliceGame() {
   const standing = useMemo(() => net && (infection.lost.length || lostIds.size) ? { ...net, settlements: net.settlements.filter(p => !infection.lost.includes(p.id) && !lostIds.has(ownerAt(p.x, p.z) ?? '')) } : net, [net, infKey, lostIds]) // eslint-disable-line react-hooks/exhaustive-deps   // M235 s2: a lost zone takes its settlement
   const standingRef = useRef(standing); standingRef.current = standing
   const fightNodes = useMemo(() => { if (!infNodes.length) return nearNodes; const p = pos.current; return [...nearNodes, ...infNodes.filter(n => Math.abs(n.x - p.x) < 450 && Math.abs(n.z - p.z) < 450)] }, [nearNodes, infNodes])
-  const groundOwner = useMemo(() => !nodeOwner || !infNodes.length || !net ? nodeOwner : (x: number, z: number) => infectedGround(infectionRef.current.state, net.settlements, x, z) ?? nodeOwner(x, z), [nodeOwner, infNodes, net])
+  // M445 s4: the GROUND (HUD tag, waymarks, __ather.ownerAt) asks the district first: inside a ring the old zones are always clean, so an
+  // uncleared district read 'cleared ground'. The fight's strays keep the zone owner (strayOwner): no Hollows in city ground yet (unruled).
+  const groundNode = useMemo(() => nodeOwner && districtFirst(liveCities, nodeOwner), [nodeOwner])
+  const groundOwner = useMemo(() => !groundNode || !infNodes.length || !net ? groundNode : (x: number, z: number) => infectedGround(infectionRef.current.state, net.settlements, x, z) ?? groundNode(x, z), [groundNode, infNodes, net])
+  const strayOwner = useMemo(() => !nodeOwner || !infNodes.length || !net ? nodeOwner : (x: number, z: number) => infectedGround(infectionRef.current.state, net.settlements, x, z) ?? nodeOwner(x, z), [nodeOwner, infNodes, net])
   // M235: + each infected zone's old section ids, so a waymark bound on a section before the fuse still reads its zone (M75)
   const infectedSet = useMemo(() => new Set([...nodes, ...infNodes].flatMap(n => [n.id, ...(fused.members.get(n.id) ?? [])])), [nodes, infNodes, fused])
   infRef.current = infectedSet
@@ -1713,7 +1717,7 @@ function AtherSliceGame() {
       forage: (n = 12) => { const p = pos.current, pk = getPicks(), t = Date.now(); return forageRef.current.map(s => ({ ...s, picked: foragePicked(pk, s.id, t), d: Math.hypot(s.x - p.x, s.z - p.z) })).sort((a, b) => a.d - b.d).slice(0, n) },
       forageAll: () => forageRef.current.map(s => ({ id: s.id, kind: s.kind, x: s.x, z: s.z })),
       forageAge: (ms = FORAGE_REGROW_MS) => { const pk = getPicks(); setPicks(Object.fromEntries(Object.entries(pk).map(([k, v]) => [k, v - ms]))) },
-      spread: () => spreadRef.current, skipDays, ownerAt: (x: number, z: number) => nodeOwner?.(x, z),
+      spread: () => spreadRef.current, skipDays, ownerAt: (x: number, z: number) => groundOwner?.(x, z),
       // BETA M445 s2 (m445-districts-check): READ the zone state + the model (districts / city ground / wilds / camps)
       zones: () => { const zm = zmodelRef.current; return { state: zonesRef.current, districts: zm?.districts.map(d => ({ id: d.id, x: d.x, z: d.z, clean: !!spreadRef.current?.clean.includes(d.id) })) ?? [], ringed: zm ? [...zm.ringed] : [], wilds: zm?.wilds.length ?? 0, camps: zm?.camps.map(c => c.id) ?? [], infected: allNodes.filter(q => !spreadRef.current?.clean.includes(q.id)).map(q => q.id) } },
       chan: () => (chanRef.current ? { id: chanRef.current.w.id, done: chanRef.current.w.p, of: 1 } : null), gather: () => gatherView(), tether: () => tetherRef.current?.now() ?? null, prune: () => pruneAimed(), aim: () => aimRef.current.tree?.id ?? null, mine: () => mineAimed(), crystal: () => { const c = cAimRef.current.crystal; return c ? { id: c.id, kind: c.kind, x: c.x, y: c.y, z: c.z } : null }, mana: () => manaRef.current.cur,
@@ -1722,7 +1726,7 @@ function AtherSliceGame() {
       eat: () => eatHeld(), hp: () => vitalsRef.current.hp, drink: () => drinkHeld(), buffs: () => buffsRef.current, flow: () => flowMult(buffsRef.current), tools: () => toolsRef.current, setMana: (n: number) => { manaRef.current.cur = n },
       rin: () => rinApi.current?.view() ?? null, cast: () => castOrAnswer(), hold: (h: boolean | 'track') => { reelHold.current = h === 'track' ? (r: Reel) => (r.zone - r.bob) * 6 + (r.zoneV - r.bobV) * 1.6 > 0 : h },
     }
-  }, [zone, travel, garden, updateGarden, skipDays, nodeOwner, arrive])
+  }, [zone, travel, garden, updateGarden, skipDays, nodeOwner, groundOwner, arrive])
 
   // M147: the verdict at a spot (the ghost's, plantSpot: a few steps ahead), the plant's and the ghost's alike
   const plantVerdict = useCallback((at: { x: number; z: number }) => {
@@ -2918,7 +2922,7 @@ function AtherSliceGame() {
         {terrain && (
           <CombatLayer spirits={spiritFight} T={fightTerrain!} roofs={roofs} onRoofFell={onRoofFell} nests={lostNests} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
             groundAt={ww ? (x: number, z: number) => biomeGround(ww.biomeAt(x, z)) : undefined}
-            paused={walkPause} safe={WILDS_SAFE} onEvents={onCombat} onHud={onCombatHud} reviveKey={reviveKey} armed={stance.kind === 'weapon' && !!held} gunId={stance.kind === 'weapon' ? held : null} reloadTick={reloadTick} mana={manaRef.current} skin={skinRef.current} nodes={fightNodesC} ownerOf={groundOwner} casts={castQueue} onCast={onCast} eats={eatQueue} sight={sightRef} channel={castChannel} />
+            paused={walkPause} safe={WILDS_SAFE} onEvents={onCombat} onHud={onCombatHud} reviveKey={reviveKey} armed={stance.kind === 'weapon' && !!held} gunId={stance.kind === 'weapon' ? held : null} reloadTick={reloadTick} mana={manaRef.current} skin={skinRef.current} nodes={fightNodesC} ownerOf={strayOwner} casts={castQueue} onCast={onCast} eats={eatQueue} sight={sightRef} channel={castChannel} />
         )}
         {folkTalk.node && folkTalk.bubbleAt && zone.kind !== 'plot' && <TalkBubble at={folkTalk.bubbleAt} name={folkTalk.name} line={folkTalk.node.line} scene={(folkTalk.node as { scene?: string }).scene} />}
         {zone.kind === 'plot' && tableVisit && !visitNow && (() => {   /* M61: your Greg never stands at a mate's table */ const g = TABLE_STOP.at, p = poseRef.current; return (

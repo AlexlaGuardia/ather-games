@@ -5,7 +5,7 @@
 // ledger, the cluster union fold, the save parse.
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { zoneModel, cleanOf, downAt, absorb, greyAt, nodeOf, ledgerId, settlementLedgerNode, parseZones, ZONES_KEY } from './district-wire'
+import { districtFirst, zoneModel, cleanOf, downAt, absorb, greyAt, nodeOf, ledgerId, settlementLedgerNode, parseZones, ZONES_KEY } from './district-wire'
 import { BRIGHTSTEAD_CITY, CITIES, districtId, campId, freshZones, migrateZones, rollCreep, clearedSettlements, type City, type ZoneState } from './districts'
 import { GAME_DAY_MS as D, type WildsNode } from './nodes'
 import { GARDEN_KEY_SPECS } from '@/lib/keeper-key-specs'
@@ -93,6 +93,29 @@ ok(CITIES.includes(BRIGHTSTEAD_CITY) && BRIGHTSTEAD_CITY.districts.length === 8,
 const src = readFileSync(join(__dirname, 'page.tsx'), 'utf8')
 ok(/zoneModel\(/.test(src) && /rollCreep\(/.test(src) && !/rollSections\(smapRef/.test(src), 'the page runs the creep (rollCreep), not the old return roll')
 ok(/migrateZones\(/.test(src) && /loadZones\(\)/.test(src), 'the page migrates an old save on load')
+
+// M445 s4 (sprites M446 s15 found it): the GROUND owner asks the district first. Inside the ring the old zone is always clean, so the
+// zone owner alone read every uncleared district (d:brightstead:B) as 'cleared ground'.
+{
+  const zoneOwner = (x: number, z: number) => `zone@${Math.round(x)},${Math.round(z)}`
+  const g = districtFirst(() => CITIES, zoneOwner)
+  const B = BRIGHTSTEAD_CITY.districts.find(d => d.key === 'B')!, C = BRIGHTSTEAD_CITY.districts.find(d => d.key === 'C')!
+  ok(g(B.champ.x, B.champ.z + 3) === districtId('brightstead', 'B'), 'ground 3 m off B\'s champion = d:brightstead:B (not the ringed zone)')
+  ok(g(C.champ.x, C.champ.z) === districtId('brightstead', 'C'), 'C\'s champion spot = d:brightstead:C')
+  const r = BRIGHTSTEAD_CITY.ring, out = { x: r.x + r.r + 50, z: r.z }
+  ok(!CITIES.some(c => Math.hypot(out.x - c.ring.x, out.z - c.ring.z) <= c.ring.r) && g(out.x, out.z) === zoneOwner(out.x, out.z), 'outside every ring = the zone owner')
+  // the ground tag off it (page groundRef / waymarks groundOf): an uncleared district is infected, a cleared one is not
+  const infected = new Set([districtId('brightstead', 'B')]), tag = (x: number, z: number) => (infected.has(g(x, z)) ? 'infected ground' : 'cleared ground')
+  ok(tag(B.champ.x, B.champ.z + 3) === 'infected ground' && tag(C.champ.x, C.champ.z) === 'cleared ground', 'uncleared B reads infected, cleared C reads cleared')
+  // live lines: a moved seed (published District edits) moves the owner on the next call
+  let cities: readonly City[] = CITIES
+  const live = districtFirst(() => cities, zoneOwner)
+  cities = [{ ...BRIGHTSTEAD_CITY, ring: { ...r, r: 1 } }]
+  ok(live(B.champ.x, B.champ.z + 3) === zoneOwner(B.champ.x, B.champ.z + 3), 'cities are read per call (a shrunk ring hands the ground back to the zone owner)')
+}
+ok(/const groundNode = useMemo\(\(\) => nodeOwner && districtFirst\(liveCities, nodeOwner\)/.test(src) && /\?\? groundNode\(x, z\)/.test(src), 'the page\'s groundOwner asks the district first')
+ok(/ownerAt: \(x: number, z: number\) => groundOwner\?\.\(x, z\)/.test(src), '__ather.ownerAt reads the ground owner (district first)')
+ok(/groundRef\.current = \(x, z\) => \{ const id = groundOwner\?\.\(x, z\)/.test(src), 'the HUD ground tag reads groundOwner')
 
 console.log(`district-wire: ${pass} PASS, ${fail} FAIL`)
 if (fail) process.exit(1)
