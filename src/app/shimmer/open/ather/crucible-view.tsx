@@ -3,6 +3,7 @@
 // unit cube tinted by its kind, one flat-shaded material, one draw call. Graybox: no art, no text.
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { useThree } from '@react-three/fiber'
 import { walkGrid, padRoute, type Crucible, type CruciblePartKind } from './crucible-map'
 
 const TINT: Record<CruciblePartKind, string> = {
@@ -15,6 +16,7 @@ const PAD = ['#b0675c', '#5c7fb0', '#6fa863', '#b39b55']
 
 export function CrucibleView({ c }: { c: Crucible }) {
   const ref = useRef<THREE.InstancedMesh>(null)
+  const gl = useThree(t => t.gl)
   const geo = useMemo(() => { const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0.5, 0.5, 0.5); return g }, [])
   const mat = useMemo(() => new THREE.MeshLambertMaterial({ flatShading: true }), [])
   useEffect(() => () => { geo.dispose(); mat.dispose() }, [geo, mat])
@@ -39,8 +41,11 @@ export function CrucibleView({ c }: { c: Crucible }) {
     w.__crucible = { seed: c.seed, cx: c.cx, cz: c.cz, y: c.y, half: c.half, parts: c.parts.length, drawn: () => ref.current?.count ?? 0,
       pads: c.pads, stairs: c.stairs, doors: c.doors, centre: c.centre,
       route: (pad: number) => { grid ??= walkGrid(c); const r = padRoute(c, grid, c.pads[pad]); return r },
-      at: (x: number, y: number, z: number, r = 0.08) => c.solids(x - r, y - r, z - r, x + r, y + r, z + r).map(p => p.kind) }
+      at: (x: number, y: number, z: number, r = 0.08) => c.solids(x - r, y - r, z - r, x + r, y + r, z + r).map(p => p.kind),
+      // M493 s2b perf A/B (same page, same pose): hide / show the drawn City; the walker's solids stay (it reads crucible-map, not the mesh)
+      show: (on: boolean) => { if (ref.current) ref.current.visible = on; return ref.current?.visible ?? null },
+      info: () => ({ calls: gl.info.render.calls, tris: gl.info.render.triangles }) }
     return () => { delete w.__crucible }
-  }, [c])
+  }, [c, gl])
   return <instancedMesh ref={ref} args={[geo, mat, c.parts.length]} castShadow receiveShadow frustumCulled name="m493-crucible" />
 }

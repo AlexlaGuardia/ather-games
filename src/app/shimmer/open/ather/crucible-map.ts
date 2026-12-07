@@ -219,6 +219,21 @@ export function withCrucible<S extends Shape>(shape: S, c: Crucible | null): S {
 export const crucibleGround = (c: Crucible | null, base: (x: number, z: number) => number) =>
   c ? (x: number, z: number) => c.groundAt(x, z) ?? base(x, z) : base
 
+// ── BETA M493 s2b: the Wilds' fight stays OFF the City's footprint. The fight's terrain is the Wilds' own (ww.heightAt), so a
+// Hollow raised round a keeper on the floor would stand 60 m under it. With the City up: no Hollow spawns, steps or champion
+// stands inside the footprint (+ a margin, so no body sits under the rim); the default game (no City) is the same object. ──
+export const CRUCIBLE_FIGHT_MARGIN = 6
+/** is (x, z) inside the City's footprint grown by m metres */
+export const crucibleCovers = (c: Crucible, x: number, z: number, m = 0) => Math.abs(x - c.cx) <= c.half + m && Math.abs(z - c.cz) <= c.half + m
+/** the fight's terrain with the footprint closed to Hollows (null City = T itself) */
+export function crucibleFightTerrain<T extends { walkable: (x: number, z: number) => boolean }>(T: T, c: Crucible | null): T {
+  if (!c) return T
+  return { ...T, walkable: (x: number, z: number) => !crucibleCovers(c, x, z, CRUCIBLE_FIGHT_MARGIN) && T.walkable(x, z) }
+}
+/** the fight's nodes (champions, sumps) without those under the City (null City = the same array) */
+export const crucibleFightNodes = <N extends { x: number; z: number }>(nodes: N[], c: Crucible | null): N[] =>
+  c ? nodes.filter(n => !crucibleCovers(c, n.x, n.z, CRUCIBLE_FIGHT_MARGIN)) : nodes
+
 // ── the walk graph (the test + the prod check's steering): a 1 m occupancy grid on the floor, BFS, then string-pulled ──
 export const WALK_CELL = 1
 const CLEARANCE = 0.8   // > the body's BODY_R 0.3, with room to steer

@@ -10,13 +10,24 @@
 //   c4 the gate: the same URL as a NON-owner = no City (keeper not on the floor); and the owner with NO flag = no City (default
 //      load unchanged: the keeper lands where the page always puts it, not on a pad)
 //   c5 0 page errors
+//   ── s2b (BETA M493 slice 2b) ──
+//   c6 PERF on pad 0 looking across the City: the same page, the same pose, the City drawn vs hidden (__crucible.show): fps, draw
+//      calls, triangles reported (renderer.info per frame, medians); the City adds <= 4 draw calls (ONE instanced mesh: its main
+//      pass + shadow passes). The no-flag reading at the same x/z on the Wilds ground is printed beside it (separate load, not asserted)
+//   c7 HOLLOWS: standing on pad 0 for --hold game seconds (default 120), the Wilds' Hollows sampled every 2 game s: 0 ever inside
+//      the City's footprint (on or under the floor) and no champion under it. CONTROL (non-vacuous): the owner with NO flag, standing
+//      at the same x/z on the Wilds' ground, has Hollows raised inside that footprint within the same wait (printed + asserted > 0)
+//   npx tsx scripts/m493-crucible-check.mts --gl d3d12   (the EliteDesk's real GPU; default swiftshader)
 //   npx tsx scripts/m493-crucible-check.mts [--url https://ather.games] [--out docs/looks/m493-s2-2026-12-07] [--pads 0,5,10,15]
 import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
 import { mkdirSync, existsSync, readFileSync } from 'node:fs'
 import { installGameClock, waitFor, walkUntilNoProgress } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', `docs/looks/m493-s2-${new Date().toISOString().slice(0, 10)}`)
-const PADS = flag('--pads', '0,5,10,15').split(',').map(Number)
+const PADS = flag('--pads', '0,5,10,15').split(',').filter(Boolean).map(Number)
+const GL = flag('--gl', 'swiftshader'), HOLD = Number(flag('--hold', '120'))
+const glArgs = GL === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+const glEnv = GL === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
 if (!KEY) { console.log('no OWNER_KEY (env or .env)'); process.exit(2) }
 mkdirSync(out, { recursive: true })
@@ -24,7 +35,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const errs: string[] = []
-const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] })
+const br = await puppeteer.launch({ env: glEnv as Record<string, string>, protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', ...glArgs, '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] })
 const base = { 'open.tutorial.v1': { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true } }
 async function ctx(owner: boolean): Promise<BrowserContext> {
   const c = await br.createBrowserContext()
@@ -52,6 +63,20 @@ const load = async (p: Page, q: string) => {
 }
 const hideCard = (p: Page) => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => (d.textContent ?? '').includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
 const tough = (p: Page) => p.evaluate(() => { const k = (window as any).__ather.combat?.()?.keeper; if (k) { k.maxHp = 1e6; k.hp = 1e6 } }).catch(() => {})
+/** fps + the per-frame draw calls / triangles (medians over ms of rAF frames). src = the City's probe when up, else combat's calls */
+const perf = (p: Page, ms = 5000) => p.evaluate((ms: number) => new Promise<{ fps: number; calls: number; tris: number | null; vis: string }>(res => {
+  const w = window as any, rd = () => w.__crucible?.info?.() ?? { calls: w.__ather.calls?.() ?? -1, tris: null }
+  const C: number[] = [], T: number[] = [], t0 = performance.now(); let n = 0
+  const med = (a: number[]) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1] : -1 }
+  const f = () => { n++; const r = rd(); C.push(r.calls); if (r.tris !== null) T.push(r.tris); if (performance.now() - t0 < ms) requestAnimationFrame(f); else res({ fps: n * 1000 / (performance.now() - t0), calls: med(C), tris: T.length ? med(T) : null, vis: document.visibilityState }) }
+  requestAnimationFrame(f)
+}), ms)
+/** the Wilds' Hollows + champion now: total, and those inside the rect (x, z, half) */
+const hollowsIn = (p: Page, cx: number, cz: number, h: number) => p.evaluate((cx: number, cz: number, h: number) => {
+  const C = (window as any).__ather.combat?.(); if (!C) return null
+  const inR = (o: { x: number; z: number }) => Math.abs(o.x - cx) <= h && Math.abs(o.z - cz) <= h
+  return { all: C.hollows.length, inside: C.hollows.filter(inR).length, champ: !!C.champ && inR(C.champ), champAny: !!C.champ }
+}, cx, cz, h)
 const state = (p: Page) => p.evaluate(() => (window as any).__ather.state()) as Promise<{ px: number; py: number; pz: number }>
 
 // ── c1: the owner, ?crucible=1&pad=0 ──
@@ -69,6 +94,32 @@ await waitFor(clk, async () => { const s = await state(p); return Math.hypot(s.p
 { const s = await state(p); ok(Math.hypot(s.px - C.pads[0].x, s.pz - C.pads[0].z) < 2 && Math.abs(s.py - C.y) < 0.5, `c1. the keeper was set down on pad 0: (${s.px.toFixed(1)}, ${s.py.toFixed(2)}, ${s.pz.toFixed(1)}) vs pad (${C.pads[0].x.toFixed(1)}, ${C.y.toFixed(2)}, ${C.pads[0].z.toFixed(1)})`) }
 await tough(p); await hideCard(p)
 await p.screenshot({ path: `${out}/a-spawn-pad0.png` })
+const HALF = await p.evaluate(() => (window as any).__crucible.half) as number
+
+// ── c6: perf, same page + pose: the City drawn vs hidden (3 flips each, medians) ──
+await p.evaluate((x: number, z: number, yw: number, y: number) => { const a = (window as any).__ather; a.tp(x, z, yw, y); a.look(yw, -0.12) }, C.pads[0].x, C.pads[0].z, C.pads[0].yaw, C.y + 0.1)
+await sleep(3000)
+const perfOn: Awaited<ReturnType<typeof perf>>[] = [], perfOff: Awaited<ReturnType<typeof perf>>[] = []
+for (let k = 0; k < 3; k++) for (const on of [true, false]) { await p.evaluate((v: boolean) => (window as any).__crucible.show(v), on); await sleep(800); (on ? perfOn : perfOff).push(await perf(p, 4000)) }
+await p.evaluate(() => (window as any).__crucible.show(true))
+const md = (a: number[]) => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1] }
+const PON = { fps: md(perfOn.map(r => r.fps)), calls: md(perfOn.map(r => r.calls)), tris: md(perfOn.map(r => r.tris ?? -1)) }
+const POFF = { fps: md(perfOff.map(r => r.fps)), calls: md(perfOff.map(r => r.calls)), tris: md(perfOff.map(r => r.tris ?? -1)) }
+console.log(`  READING c6 [${GL}] pad 0, City DRAWN: ${PON.fps.toFixed(1)} fps, ${PON.calls} calls, ${PON.tris} tris | HIDDEN: ${POFF.fps.toFixed(1)} fps, ${POFF.calls} calls, ${POFF.tris} tris (visibility ${perfOn[0].vis})`)
+ok(perfOn[0].vis === 'visible' && PON.calls > 0 && POFF.calls > 0 && PON.tris > 0, `c6. perf reported (fps ${PON.fps.toFixed(1)} / ${POFF.fps.toFixed(1)}, calls ${PON.calls} / ${POFF.calls}, tris ${PON.tris} / ${POFF.tris})`)
+ok(PON.calls - POFF.calls <= 4, `c6. the City costs ${PON.calls - POFF.calls} draw calls (<= 4: one instanced mesh) and ${PON.tris - POFF.tris} triangles`)
+
+// ── c7: hold on pad 0; no Hollow / champion ever inside the footprint ──
+{
+  await p.evaluate((x: number, z: number, yw: number, y: number) => (window as any).__ather.tp(x, z, yw, y), C.pads[0].x, C.pads[0].z, C.pads[0].yaw, C.y + 0.1)
+  let samples = 0, maxIn = 0, maxAll = 0, champUnder = 0, champAny = 0
+  await waitFor(clk, async () => { const r = await hollowsIn(p, C.cx, C.cz, HALF); if (r) { samples++; maxIn = Math.max(maxIn, r.inside); maxAll = Math.max(maxAll, r.all); if (r.champ) champUnder++; if (r.champAny) champAny++ } await tough(p); return false }, { gameS: HOLD, capRealS: HOLD * 12, pollMs: 2000 } as any)
+  const s = await state(p)
+  console.log(`  READING c7: ${samples} samples over ${HOLD} game s on pad 0: Hollows alive max ${maxAll}, inside the footprint max ${maxIn}; champion seen ${champAny}x`)
+  ok(samples >= 10, `c7. Hollows sampled (${samples}x over ${HOLD} game s)`)
+  ok(maxIn === 0 && champUnder === 0, `c7. 0 Hollows ever inside the City's footprint (max ${maxIn}), no champion under it (${champUnder})`)
+  ok(Math.abs(s.py - C.y) < 0.5, `c7. the keeper still on the floor after the hold (y ${s.py.toFixed(2)} vs ${C.y.toFixed(2)})`)
+}
 
 // ── c3a: the shots from above (each chamber), before the walks ──
 const shot = async (x: number, y: number, z: number, yaw: number, pitch: number, file: string) => {
@@ -148,6 +199,21 @@ for (const [tag, owner, q] of [['non-owner ?crucible=1', false, '&crucible=1&pad
   ok(!r.ok && !onPad, `c4. ${tag}: no City (${r.ok ? 'UP' : 'none'}), the keeper not on a pad (zone ${await g.evaluate(() => (window as any).__ather.zone()).catch(() => '?')}, y ${s.py.toFixed(1)})`)
   await g.close()
 }
+// ── c6 + c7 CONTROL: the owner, NO flag, at Greg's waymark in the Wilds, then set down at pad 0's x/z on the Wilds' own ground ──
+{
+  const g = await open(OW, 'control'), gc = await installGameClock(g)
+  await g.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await waitFor(gc, () => g.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather.combat?.()), { gameS: 60, minRealS: 30, capRealS: 400 })
+  ok(!(await g.evaluate(() => !!(window as any).__crucible)), 'c7. CONTROL: no flag, no City')
+  await g.evaluate((x: number, z: number, yw: number) => { const a = (window as any).__ather; a.tp(x, z, yw); a.look(yw, -0.12) }, C.pads[0].x, C.pads[0].z, C.pads[0].yaw)
+  await tough(g); await sleep(3000)
+  const P = await perf(g, 4000)
+  console.log(`  READING c6 [${GL}] NO flag, pad 0's x/z on the Wilds ground (separate load): ${P.fps.toFixed(1)} fps, ${P.calls} calls`)
+  let maxIn = 0, n = 0
+  await waitFor(gc, async () => { const h = await hollowsIn(g, C.cx, C.cz, HALF); if (h) { n++; maxIn = Math.max(maxIn, h.inside) } await tough(g); return maxIn > 0 }, { gameS: HOLD, capRealS: HOLD * 12, pollMs: 2000 } as any)
+  await g.close()
+  ok(maxIn > 0, `c7. CONTROL no City: Hollows ARE raised inside that footprint at the same spot (max ${maxIn}, ${n} samples) = the c7 zero is the fix, not an empty Wilds`)
+  }
 ok(errs.length === 0, `c5. no page errors${errs.length ? ': ' + errs.slice(0, 4).join(' | ') : ''}`)
 await br.close()
 console.log(fails ? `FAIL (${fails})` : 'PASS')

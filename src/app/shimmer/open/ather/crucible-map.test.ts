@@ -1,5 +1,5 @@
 // BETA M493 s2: the Crucible's City floor (graybox), walked by numbers. Run: npx tsx src/app/shimmer/open/ather/crucible-map.test.ts
-import { buildCrucible, walkGrid, padRoute, crucibleLift, crucibleAllowed, crucibleSpawnPad, crucibleGround, withCrucible, rot, CRUCIBLE, CRUCIBLE_SEED, type Crucible, type CruciblePoint } from './crucible-map'
+import { buildCrucible, walkGrid, padRoute, crucibleLift, crucibleAllowed, crucibleSpawnPad, crucibleGround, crucibleFightTerrain, crucibleFightNodes, crucibleCovers, CRUCIBLE_FIGHT_MARGIN, withCrucible, rot, CRUCIBLE, CRUCIBLE_SEED, type Crucible, type CruciblePoint } from './crucible-map'
 import { terrainWorld, type Shape } from '../terrain-world'
 import { createLoco, tickLocomotion, type LocoState } from '../shared/locomotion'
 
@@ -129,6 +129,22 @@ ok(crucibleLift({ x: 0, z: 0 }, (x) => (x > 0 ? -Infinity : 7), 30) === 30 + CRU
 const gr = crucibleGround(c, () => 3)
 ok(gr(c.cx + 10, c.cz - 50) === AT.y && gr(c.cx + 250, c.cz) === 3, 'crucibleGround: floor inside, base outside')
 ok(crucibleGround(null, () => 3)(0, 0) === 3, 'crucibleGround(null) = the base')
+
+// ── M493 s2b: the Wilds' fight stays off the footprint (no Hollow spawns / steps / champion under the floor) ──
+{
+  const T0 = { heightAt: (_x: number, _z: number) => 3, walkable: (_x: number, _z: number) => true }
+  ok(crucibleFightTerrain(T0, null) === T0, 'fight terrain: no City = the same object (default game unchanged)')
+  const FT = crucibleFightTerrain(T0, c), M = CRUCIBLE_FIGHT_MARGIN
+  ok(!FT.walkable(c.cx, c.cz) && !FT.walkable(c.cx + c.half - 1, c.cz - c.half + 1), 'fight terrain: the footprint is closed to Hollows')
+  ok(!FT.walkable(c.cx + c.half + M - 0.5, c.cz) && FT.walkable(c.cx + c.half + M + 0.5, c.cz), 'fight terrain: the margin is closed, past it open')
+  ok(FT.heightAt(0, 0) === 3, 'fight terrain: the height is the Wilds own')
+  let under = 0
+  for (const p of c.pads) for (let k = 0; k < 64; k++) { const a = (k / 64) * Math.PI * 2, r = 4 + (k % 8) * 16; if (FT.walkable(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r) && crucibleCovers(c, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r)) under++ }
+  ok(under === 0, `fight terrain: no spot round any pad both open and under the floor (${under})`)
+  const ns = [{ x: c.cx, z: c.cz, id: 'a' }, { x: c.cx + c.half + M + 1, z: c.cz, id: 'b' }, { x: c.cx - c.half - M / 2, z: c.cz + 10, id: 'c' }]
+  ok(crucibleFightNodes(ns, null) === ns, 'fight nodes: no City = the same array')
+  ok(crucibleFightNodes(ns, c).map(n => n.id).join() === 'b', 'fight nodes: those under the City dropped, outside kept')
+}
 
 // ── the gate: owner (or a dev build) only ──
 ok(crucibleAllowed('?crucible=1', true, 'production'), 'owner on prod: on')
