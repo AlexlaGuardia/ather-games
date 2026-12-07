@@ -7,6 +7,7 @@
 // Run: npx tsx scripts/m494s3-arcade-takes-check.mts [--url https://ather.games]   (EliteDesk: tools/edesk-check.sh)
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'fs'
+import { committedSounds } from './lib/committed-sounds.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const URL0 = flag('--url', 'https://ather.games')
@@ -17,7 +18,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 async function until(f: () => Promise<boolean>, capMs = 20_000) { const t0 = Date.now(); while (Date.now() - t0 < capMs) { if (await f()) return true; await sleep(250) } return f() }
 const GAMES = ['atherdash', 'gravitar', 'driftling', 'squall', 'rekindle']
 type Row = { id: string; area: string; status: string; files?: string[] }
-const rows = (JSON.parse(readFileSync('src/app/shimmer/open/shared/sounds.json', 'utf8')) as Row[]).filter(r => r.area.startsWith('arcade-'))
+const rows = (committedSounds<Row>()).filter(r => r.area.startsWith('arcade-'))
 type Probe = { takes: Record<string, Record<string, string[]>>; fetched: string[]; played: { game: string; id: string; url: string }[]; missed?: { game: string; id: string }[] }
 const probe = (p: Page) => p.evaluate(() => (window as unknown as { __arcadeSfx?: Probe }).__arcadeSfx ?? null)
 // a title-screen mode button by the start of its text ('daily' also matches rekindle's 'daily #N'); false if absent

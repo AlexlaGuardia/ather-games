@@ -7,6 +7,7 @@
 import puppeteer from 'puppeteer-core'
 import { readFileSync, readdirSync, statSync } from 'fs'
 import { join } from 'path'
+import { committedSounds } from './lib/committed-sounds.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const URL0 = flag('--url', 'https://ather.games')
@@ -17,7 +18,7 @@ const ok = (c: boolean, m: string) => { console.log(`  ${c ? 'ok ' : 'XX '} ${m}
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const CABS = ['atherdash', 'dewdrop', 'driftling', 'gravitar', 'lucernyx', 'manana', 'rekindle', 'seedfall', 'squall', 'updraft', 'voranyx']
 type Row = { id: string; area: string; status: string; files?: string[] }
-const rows = (JSON.parse(readFileSync('src/app/shimmer/open/shared/sounds.json', 'utf8')) as Row[]).filter(r => r.area.startsWith('arcade-'))
+const rows = (committedSounds<Row>()).filter(r => r.area.startsWith('arcade-'))
 
 // c4 static: no cabinet source imports sounds.json or hard-codes an arcade take path (since s2 the cabinets name the rows in comments and fetch takes via /arcade/sfx-takes)
 const walk = (d: string): string[] => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })
