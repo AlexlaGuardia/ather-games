@@ -40,6 +40,8 @@ export interface SceneryKind {
   desc?: string
   /** M332: what a piece of this kind MEANS (builder-props Prop.role, M330) when the piece has no role of its own: 'studio' */
   role?: string
+  /** M446 (Alex 12-07): a tree. Its trunk box blocks but is never climbed (terrain-world Box.noClimb: no catch, climb, hang or mantle) */
+  noClimb?: true
 }
 const words = (id: string) => { const s = id.replace(/[_-]+/g, ' '); return s[0].toUpperCase() + s.slice(1) }
 
@@ -86,10 +88,11 @@ export const FILLER: Readonly<Record<string, Omit<SceneryKind, 'k' | 'model'>>> 
   'card-table': { group: 'Props', label: 'Card table', w: 2.2, d: 2.2, h: 0.85, solid: true, only: 'nyx', role: 'cards', box: { w: 1.1, d: 1.1, h: 0.8 } },
   // BETA M431 s1 (Alex 12-07): the STATION COURSE's pieces, Nyx only, never blocking. Placed ones ARE the course (continent/station-course.ts
   // coursePieces): the start gate (also the finish), the spots run to in order (nearest first), standing targets and moving ones.
-  'course-start': { group: 'Props', label: 'Course start', w: 2.6, d: 2.4, h: 2.85, solid: false, only: 'nyx' },
-  'course-spot': { group: 'Props', label: 'Course spot', w: 2, d: 2, h: 2.2, solid: false, only: 'nyx' },
-  'course-target': { group: 'Props', label: 'Course target', w: 0.62, d: 0.1, h: 1.7, solid: false, only: 'nyx' },
-  'course-mover': { group: 'Props', label: 'Moving target', w: 2, d: 0.3, h: 1.7, solid: false, only: 'nyx' },
+  // Labels + desc: lark 12-07c SIGNED all MAIN (athernyx aa2652f), course-labels-12-07c.test.ts.
+  'course-start': { group: 'Props', label: 'Start and finish', desc: 'Where the clock starts and the run ends.', w: 2.6, d: 2.4, h: 2.85, solid: false, only: 'nyx' },
+  'course-spot': { group: 'Props', label: 'Course stop', desc: 'Where the keeper stands to shoot. Runs go stop to stop, nearest first.', w: 2, d: 2, h: 2.2, solid: false, only: 'nyx' },
+  'course-target': { group: 'Props', label: 'Standing target', desc: 'A target that stays put. Faces its nearest stop.', w: 0.62, d: 0.1, h: 1.7, solid: false, only: 'nyx' },
+  'course-mover': { group: 'Props', label: 'Moving target', desc: 'A target that moves back and forth. Faces its nearest stop.', w: 2, d: 0.3, h: 1.7, solid: false, only: 'nyx' },
   // BETA M332: the radio studios' signs (lark 11-30e C, MAIN): Alex places a studio in a heartland Nyx town with one; role 'studio' (M330)
   ...Object.fromEntries(STUDIOS.map(st => [`studio-${st.id}`, { group: 'Fences and signs' as const, label: st.sign, w: 1.13, d: 0.23, h: 1.55, solid: true, box: { w: 0.3, d: 0.3, h: 1.5 }, role: STUDIO_ROLE }])),
 }
@@ -114,12 +117,12 @@ export const ROOM_H = 1.5
 export const SCENERY: readonly SceneryKind[] = [
   // s1b: gatherable nodes (glade-nodes.ts). Fly draws the body off these rows; the game draws and works them as the Wilds' own.
   ...NODE_TREES.map((kind): SceneryKind => { const t = { ...nodeTree(kind), y: 0, kind }, c = crownOf(t), h = c.cy + c.hh
-    return { k: `${NODE_PREFIX}${kind}`, group: 'Nodes', label: `${nodeName(kind)} node`, w: c.r * 2, d: c.r * 2, h, solid: true, box: nodeTrunk(kind), model: { node: kind } } }),
+    return { k: `${NODE_PREFIX}${kind}`, group: 'Nodes', label: `${nodeName(kind)} node`, w: c.r * 2, d: c.r * 2, h, solid: true, box: nodeTrunk(kind), noClimb: true, model: { node: kind } } }),
   ...NODE_CRYSTALS.map((kind): SceneryKind => ({ k: `${NODE_PREFIX}${kind}`, group: 'Nodes', label: `${nodeName(kind)} node`, w: 1.2 * NODE_CRYSTAL_S, d: 1.2 * NODE_CRYSTAL_S, h: 1.35 * NODE_CRYSTAL_S, solid: false, model: { node: kind } })),
   ...GLADE_ROOMS.map((r): SceneryKind => ({ k: `${ROOM_PREFIX}${r}`, group: 'Rooms', label: ROOMS[r].name, ...ROOM_SIZE[r], h: ROOM_H, solid: true, arms: [{ x: 0, z: ROOM_SIZE[r].d / 2 - BENCH_IN, ...(r === 'cooking' ? ROOM_HEARTH : ROOM_BENCH) }], model: { room: r } })),
   ...Object.entries(FLORA_LOOKS).map(([id, l]): SceneryKind => { const h = TREE_H * l.scale
-    return { k: `tree:${id}`, group: 'Trees', label: `${words(id)} tree`, w: h * 0.5, d: h * 0.5, h, solid: true, box: { w: h * 0.12, d: h * 0.12, h: h * 0.45 }, model: { glb: '/models/flora/tree.glb', fit: h, look: id } } }),
-  ...Object.entries(DECOR_TREES).map(([id, t]): SceneryKind => ({ k: `decor:${id}`, group: 'Trees', label: t.label, w: t.w, d: t.d, h: t.h, solid: true, box: t.box, only: t.map, model: { decor: id } })),
+    return { k: `tree:${id}`, group: 'Trees', label: `${words(id)} tree`, w: h * 0.5, d: h * 0.5, h, solid: true, box: { w: h * 0.12, d: h * 0.12, h: h * 0.45 }, noClimb: true, model: { glb: '/models/flora/tree.glb', fit: h, look: id } } }),
+  ...Object.entries(DECOR_TREES).map(([id, t]): SceneryKind => ({ k: `decor:${id}`, group: 'Trees', label: t.label, w: t.w, d: t.d, h: t.h, solid: true, box: t.box, only: t.map, noClimb: true, model: { decor: id } })),
   ...Object.entries(BUSHES).map(([id, b]): SceneryKind => ({ k: `bush:${id}`, group: 'Bushes', label: words(id), ...b, solid: false, model: { glb: `/models/flora/${id}.glb`, fit: b.h } })),
   ...Object.entries(FILLER).map(([id, f]): SceneryKind => ({ k: `filler:${id}`, ...f, model: { filler: id } })),
   // the egg hunt's hidden crystal is not a body of its own (it wears the others' light so it never gives itself away): not scenery
@@ -243,6 +246,6 @@ export function sceneryBoxes(items: readonly PlacedProp[]): Box[] {
     }))
     const b = K.box ?? K, w = b.w * p.s, d = b.d * p.s
     const ks = K.box ? [quadBounds(p.x, p.z, w, d, 0)] : K.panel && !isWholeQ(p.q) ? panelChain(p.x, p.z, w, d, p.q) : [quadBounds(p.x, p.z, w, d, p.q)]
-    return ks.map(r => ({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1, y0: p.y - 0.5, y1: p.y + b.h * p.s }))
+    return ks.map(r => ({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1, y0: p.y - 0.5, y1: p.y + b.h * p.s, ...(K.noClimb ? { noClimb: true as const } : {}) }))   // M446: a trunk is never climbed
   })
 }

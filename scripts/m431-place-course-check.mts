@@ -1,7 +1,7 @@
 // ── BETA M431 s1 (play, 12-07): THE STATION COURSE FROM THE WORLD BUILDER'S PIECES (Alex: "set up the obstacle course myself in creative")
-// OWNER, prod, 1280x800. The Nyx kit has four course pieces (Course start / Course spot / Course target / Moving target, scenery.ts);
+// OWNER, prod, 1280x800. The Nyx kit has four course pieces (Start and finish / Course stop / Standing target / Moving target, scenery.ts; lark 12-07c SIGNED);
 // the published ones build the course (continent/station-course.ts coursePieces), each kind left unplaced keeps today's.
-//   A. owner opens Creative mode on map=nyx, Fly, P: the kit offers the four pieces; puts down ONE Course spot + ONE Course target near
+//   A. owner opens Creative mode on map=nyx, Fly, P: the kit offers the four pieces; puts down ONE Course stop + ONE Standing target near
 //      today's course (the place API: __terrain.place.choose + put, the same path a right click takes), reads them back from props()
 //   B. Save + PUBLISH (refused if the Nyx draft differs from live before the run: never publishes Alex's unpublished work)
 //   C. a fresh newborn on the spine (?spine=1) RELOADS onto the continent: __course.course() has ONE spot at the placed spot and ONE plate
@@ -72,7 +72,7 @@ try {
   const after = await e.evaluate(() => (window as W).__terrain.props()) as any[]
   const added = after.filter(p => !before.some(q => q.id === p.id))
   const spot = added.find(p => p.k === 'filler:course-spot'), target = added.find(p => p.k === 'filler:course-target')
-  ok(added.length === 2 && !!spot && !!target, `one Course spot + one Course target in the draft: ${JSON.stringify(added.map(p => [p.k, p.x, p.z]))}`)
+  ok(added.length === 2 && !!spot && !!target, `one Course stop + one Standing target in the draft: ${JSON.stringify(added.map(p => [p.k, p.x, p.z]))}`)
   try { await e.screenshot({ path: `${out}/a-builder.png` }) } catch { /* slow frame */ }
   if (!spot || !target) throw new Error('not placed')
   // ── B ──

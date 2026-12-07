@@ -114,6 +114,8 @@ export default function PrivacyPage() {
             <li>a picture of the blocks you have built in your garden, sent from your browser now and then, so your cluster-mates can see it. They can look at it but cannot change it.</li>
             <li>your open-world garden as your cluster-mates see it: its plot and what stands on it, sent from your browser while you play, so they can walk your ground. They can look at it but cannot change it.</li>
             <li>when you were last in the world, so your cluster-mates see your gate station go quiet while you are away. Only the time is kept, never where you were.</li>
+            {/* M393: lark 12-07b §1, SIGNED all MAIN (athernyx aa2652f), verbatim. */}
+            <li>the cluster&apos;s shared Wilds ledger: which Wilds zones the cluster has cleared or lost, how many clues it has told, and how its settlements stand. It holds no names, and it is kept for the cluster, not for you</li>
           </ul>
           <p>
             Only the other keepers in your cluster can see these. A friend you invite sees the usernames of
@@ -122,7 +124,35 @@ export default function PrivacyPage() {
           </p>
           <p>
             When you take back your corner, your place in the cluster and the picture of your garden are
-            deleted, and the others no longer see them. Deleting your account does the same.
+            deleted, and the others no longer see them. Deleting your account does the same. The ledger is shared, so it stays while anyone is left in the cluster and goes when the last keeper leaves.
+          </p>
+        </Section>
+
+        {/* M393: lark 12-07b §2-4, SIGNED all MAIN (athernyx aa2652f). Verbatim; privacy.test.ts reads the canon file. */}
+        <Section title="Brewings">
+          <p>
+            If you post a brewing at the Chordstone, our server keeps the potion, the time, whether it is public or private, and which steps keepers may sign up for. When you take a seat on someone&apos;s brewing, it keeps that seat under your username. In the last minutes before a brewing starts, the host&apos;s game posts a chord code and a plot id, so the keepers with seats can find the door to the host&apos;s garden.
+          </p>
+          <p>
+            Other keepers can see who hosts a brewing and who holds each seat. A brewing is dropped from our server soon after its start time. Deleting your account deletes the brewings you host and every seat you hold.
+          </p>
+        </Section>
+
+        <Section title="The Grand Exchange">
+          <p>
+            If you trade at the Grand Exchange in Lingston, our server keeps each order you have open (buy or sell, the goods, how many, your price, and your username on the book) and a record of every trade that filled (the goods, how many, the price, who bought, who sold, and when). What a trade paid you waits in your claim box at the counter until you collect it. The Exchange also keeps a few settings for its clerks, which are not about any player.
+          </p>
+          <p>
+            Deleting your account deletes your open orders and your claim box. A finished trade also belongs to the keeper on the other side, so it stays in the Exchange&apos;s price history with your name replaced by &quot;gone&quot;.
+          </p>
+        </Section>
+
+        <Section title="The Thistledown Fair">
+          <p>
+            If you play at the Thistledown Fair while signed in, our server keeps a few things for each season. For Smash, your best hit and the spirit that made it. For Dash, your best time and the spirit that ran it, with its species, element and stats, so other keepers can race against it. For Clash, each tent you have won and the line-up you won it with, so a tent&apos;s prize is paid once a season. For Smash and Dash it also counts your tries each day, to keep to the daily limit.
+          </p>
+          <p>
+            The boards show your username with your result and the spirit that made it, and nothing else about you. Deleting your account deletes all of it.
           </p>
         </Section>
 
@@ -179,7 +209,7 @@ export default function PrivacyPage() {
           <p>
             You can delete your account whenever you want. It removes your account, your username, your
             friend list, the copy of your Shimmer save, and your place in any garden cluster along with the
-            picture of your garden, all from our server for good. It does not touch the save in your
+            picture of your garden, all from our server for good. It also removes your brewings and seats, your open Exchange orders and claim box, and your Fair results. It does not touch the save in your
             browser, which is yours and which clearing site data will remove.
           </p>
           <div className="mt-5 p-5 rounded-xl border border-white/10 bg-white/[0.02]">

@@ -25,6 +25,19 @@ const NAMED: Record<string, string> = {
   cluster_plots: 'a picture of the blocks you have built in your garden',
   cluster_gardens: 'your open-world garden as your cluster-mates see it',
   cluster_seen: 'when you were last in the world',
+  // lark 12-07b (SIGNED all MAIN, athernyx aa2652f): the batch's own per-table phrases
+  cluster_ledgers: "shared Wilds ledger",
+  brewings: 'a brewing at the Chordstone',
+  brewing_seats: 'a seat on someone',
+  exchange_orders: 'each order you have open',
+  exchange_fills: 'a record of every trade that filled',
+  exchange_claims: 'waits in your claim box',
+  exchange_config: 'settings for its clerks',
+  fair_smash: 'your best hit',
+  fair_smash_tries: 'your tries each day',
+  fair_dash: 'your best time',
+  fair_dash_tries: 'your tries each day',
+  fair_clash: 'each tent you have won',
 }
 const tables = [...schema.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map(m => m[1])
 ok(tables.length >= 8, `found the schema's tables (${tables.length})`)
@@ -53,6 +66,24 @@ ok(/picture of your garden, all from our server/.test(page), 'deletion lists the
   for (const t of ['magi_cards', 'magi_decks', 'magi_deck_current', 'magi_packets', 'magi_store_buys', 'magi_sleeves', 'magi_profile',
     'purses', 'purse_tables', 'purse_moves', 'purse_migrations', 'purse_anomalies'])
     ok(lazy.includes(`'${t}'`), `★ deleteAccount erases \`${t}\` (the page promises it)`)
+}
+
+// M393: lark batch 12-07b (SIGNED 2026-12-07, all MAIN): every MAIN quote (§1-4) and the §5 deletion clause, word for word.
+{
+  let md: string | null = null
+  try { md = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-07b.md', 'utf8') } catch { /* canon repo absent: skip */ }
+  if (md) {
+    ok(/^\*\*SIGNED/.test(md), 'canon batch 12-07b is SIGNED')
+    const text = page.replace(/&apos;/g, "'").replace(/&quot;/g, '"')
+    const quotes: string[] = []
+    for (const sec of md.split(/\*\*(?:Bullet|Added sentence|Body), MAIN[^*]*\*\*/).slice(1))
+      for (const l of sec.split(/\*\*ALT/)[0].split('\n')) if (l.startsWith('> ') && l.length > 3) quotes.push(l.slice(2).trim())
+    ok(quotes.length === 8, `found the 8 signed MAIN quotes (${quotes.length})`)
+    for (const q of quotes) ok(text.includes(q), `★ /privacy carries the signed 12-07b line: "${q.slice(0, 50)}..."`)
+    const clause = md.match(/Suggested added clause, MAIN: \*"([^"]+)"\*/)?.[1] ?? ''
+    ok(clause.length > 20 && text.includes(clause), `★ the deletion list carries the signed clause: "${clause.slice(0, 50)}..."`)
+    for (const t of ['Brewings', 'The Grand Exchange', 'The Thistledown Fair']) ok(page.includes(`<Section title="${t}">`), `section title "${t}" (MAIN)`)
+  }
 }
 
 if (fails.length) { for (const f of fails) console.log('  FAIL ', f); console.log(`privacy: ${pass} passed, ${fails.length} FAILED`); process.exit(1) }
