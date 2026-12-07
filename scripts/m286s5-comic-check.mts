@@ -24,7 +24,9 @@ let pass = 0; const fails: string[] = []; const errs: string[] = []; const shade
 const ok = (c: boolean, m: string) => { if (c) { pass++; console.log('  ok  ', m) } else { fails.push(m); console.log('  FAIL', m) } }
 const until = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now() + ms; while (Date.now() < t) { if (await f().catch(() => false)) return true; await sleep(1000) } return false }
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70m: 'none' }
-const MEADOW = { x: -330, z: 1520 }
+// M445 12-07: the v1 meadow (-330,1520) no longer lands on v2 (wildsAt 'never arrived in w0_2', both legs); the Wilds spot is now
+// Brightstead's painted plaza (-510,125), where the comic ground also draws the paint layer (the cost case that matters).
+const MEADOW = { x: -510, z: 125 }
 const ZONES = ['garden', 'glade', 'wilds'] as const
 // M445 (Alex 12-07): comic is now the DEFAULT. 'tiles' = the opt-out ?ground2=0 (the old tile ground, the reference leg);
 // 'comic' = the BARE url (the default); --legs tiles,comic runs only those two (the default-flip proof + same-page fps A/B).
