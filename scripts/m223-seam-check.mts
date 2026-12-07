@@ -34,7 +34,7 @@ const g = tiles.find(t => t.name === 'first-wilds')!
 const meta = JSON.parse(readFileSync(D + g.name + '.json', 'utf8')) as WildsMeta, bin = readFileSync(D + g.name + '.bin')
 const dm = new Int16Array(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength)), bio = new Uint8Array(readFileSync(D + g.name + '.biome'))
 const zm = new Map(g.nodes.map(n => [`${n.i},${n.j}`, n.zone ?? 'meadows']))
-const parse = (nz?: Record<string, number>): Wilds => parseWilds(meta, dm, bio, (i, j) => (zm.get(`${i},${j}`) ?? 'meadows') as Zone, undefined, true, null, null, null, null, null, nz ?? null)
+const parse = (nz?: Record<string, number>): Wilds => parseWilds(meta, dm, bio, (i, j) => (zm.get(`${i},${j}`) ?? 'meadows') as Zone, undefined, false /* M446 s7: the v2 game parses relief OFF (wilds-base.ts wildsRelief) */, null, null, null, null, null, nz ?? null)
 const W0 = parse(), TX = g.tx * 1000, TZ = g.ty * 1000
 const dry = (x: number, z: number) => W0.biomeAt(x, z) !== BIOME.water && W0.heightAt(x, z) > meta.waterY + 2
 const spots: { x: number; z: number }[] = []   // tile-local
