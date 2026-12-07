@@ -219,7 +219,7 @@ try {
     await sleep(2500)   // s5b: the menu mounts late on the edesk (see the fold leg)
     const optsUp = await optsOn()
     for (let i = 0; i < 4 && await optsOn(); i++) { await p.keyboard.press('Escape'); await poll(async () => !(await optsOn()), 5000) }
-    ok(await poll(async () => (await arrow(k)).a?.shown === true, 10000), `${T}: the arrow is up after the talk box closes${optsUp ? ' (the Options menu had it hidden: closed first)' : ''} ${JSON.stringify((await arrow(k)).a)}`)
+    ok(await poll(async () => (await arrow(k)).a?.shown === true, 10000), `${T}: the arrow is up after the talk box closes${optsUp ? ' (the Options menu had it hidden: closed first)' : ''} ${JSON.stringify((await arrow(k)).a)} guide ${JSON.stringify(await p.evaluate(() => { try { return { beat: (window as any).__tutBeat?.() ?? null, walk: (window as any).__walk?.() ?? null } } catch { return 'err' } }))}`)   // M446 s5c diag: which guide / walk step holds the arrow back
     const ar = await arrow(k), slot = ar.a?.slot as number
     const inv = (JSON.parse(await k.store('open.inv.v1') ?? 'null')?.slots ?? []) as any[]
     ok(ar.a?.id === 'grimoire' && inv[slot]?.id === 'grimoire_pedestal', `${T}: it points at the slot the grimoire landed in (slot ${slot + 1}: ${inv[slot]?.id})`)
