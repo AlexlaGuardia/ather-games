@@ -105,7 +105,8 @@ try {
   const layer = { v: 1, props: placed }
   const g = await (await br.createBrowserContext()).newPage(); g.on('pageerror', e => errs.push('game: ' + String(e).slice(0, 200)))
   await g.setViewport({ width: 1280, height: 800 }); await g.evaluateOnNewDocument('window.__name = (f) => f')
-  await g.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
+  // M71 s1 (ffb35d448): no garden before Greg's fold, so a fresh keeper wakes at the Glade; the home Green needs a folded save (as m124 seeds it)
+  await g.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star'); if (!sessionStorage.getItem('m272tut')) { sessionStorage.setItem('m272tut', '1'); localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true })) } })
   await g.setRequestInterception(true)
   let served = 0
   g.on('request', q => { if (q.url().includes('/shimmer/open/green-edits')) { served++; q.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(layer) }) } else q.continue() })

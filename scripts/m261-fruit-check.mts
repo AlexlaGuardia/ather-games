@@ -54,6 +54,8 @@ try {
     localStorage.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [{ species: 'fox', stage: 'seen', at: 1 }], pots: { 'vx-m261': { seed: 'mana_seed_fox', at, bloomed: true } }, met: [] }))
     localStorage.setItem('ather.spiritParty.v1', JSON.stringify(['vx-m261']))
     localStorage.setItem('ather.spiritFollow.v1', JSON.stringify(['vx-m261']))
+    // M71 s1 (ffb35d448): no garden before Greg's fold; home (legs B/C) = the plot only for a folded save (as m124 seeds it)
+    localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }))
     localStorage.removeItem('ather.forage.v1')
   }, Date.now() - BLOOM_MS - 60000, legBC)
   const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k)
