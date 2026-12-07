@@ -242,20 +242,21 @@ const RECIPES: Record<string, (b: Bus) => void> = {
   'work-done-stone': b => { tone(b, 'triangle', 1600, 1400, 0.08, 0.001, 0.06); tone(b, 'sine', 140, 80, 0.1, 0.002, 0.08); tone(b, 'sine', 784, 784, 0.06, 0.004, 0.25, 0.18); tone(b, 'sine', 1175, 1175, 0.05, 0.004, 0.32, 0.28) },   // a stone set down, a small glassy two-note
 }
 
-function run(id: string, o: PlayOpts, given?: SoundRow) {
-  const row = given ?? SOUNDS.find(s => s.id === id); if (!row) return
-  const t = resolveTake(row, !!RECIPES[id]); if (!t) return   // M338: the PICKED take (or the pre-M338 default when none is picked)
+/** returns the voice's stop (M499: the review page stops the take it is playing), or null when nothing sounded */
+function run(id: string, o: PlayOpts, given?: SoundRow): { stop: () => void; end: number } | null {
+  const row = given ?? SOUNDS.find(s => s.id === id); if (!row) return null
+  const t = resolveTake(row, !!RECIPES[id]); if (!t) return null   // M338: the PICKED take (or the pre-M338 default when none is picked)
   const files = t.files ?? null, r = t.synth ? RECIPES[id] : null
-  if (!files && !r) return
-  const c = audio(), m = masterBus(); if (!c || !m) return
+  if (!files && !r) return null
+  const c = audio(), m = masterBus(); if (!c || !m) return null
   try {
     // M298 s2 rules 1-2: decide BEFORE any node exists. A culled remote sound or a refused voice costs nothing.
     const now = c.currentTime
-    if (!gate.hear(lpos, o.at, !!o.remote, now, o.from)) return
+    if (!gate.hear(lpos, o.at, !!o.remote, now, o.from)) return null
     const bus = busOf(row), kind: VoiceKind = bus === 'ui' ? 'ui' : o.remote ? 'remote' : 'own'
     const w = wobble(), vol = (o.vol ?? 1) * (row.vol ?? 1) * w.vol
     const level = vol * (o.at ? distanceLevel(Math.hypot(o.at.x - lpos.x, o.at.y - lpos.y, o.at.z - lpos.z)) : 1)
-    if (!pool.admit(kind, level, now)) return
+    if (!pool.admit(kind, level, now)) return null
     const tail = c.createGain(), out = voiceInput(c, m, bus, o.at, tail)
     const b: Bus = { c, out, t: now + 0.003, vol, pitch: (o.pitch ?? 1) * w.pitch, end: now }
     if (r) r(b)
@@ -265,10 +266,13 @@ function run(id: string, o: PlayOpts, given?: SoundRow) {
       // M338b: the layer (a Kenney chop / cloth over the take) sounds only under a take of its own source, never over another source's take
       if (L && f && layerFits(f, L.files) && Math.random() < L.chance) { const lf = nextFile(id + '#layer', L.files); if (lf) sample(b, lf, L.vol ?? 1) }
     }
-    if (b.end <= now) { try { tail.disconnect() } catch { /* fine */ } return }   // nothing sounded (a sample still loading): no voice held
+    if (b.end <= now) { try { tail.disconnect() } catch { /* fine */ } return null }   // nothing sounded (a sample still loading): no voice held
     voicesMade++
-    pool.add({ kind, level, start: now, end: b.end, id, stop: () => { try { tail.gain.cancelScheduledValues(c.currentTime); tail.gain.setTargetAtTime(0, c.currentTime, 0.01); setTimeout(() => { try { tail.disconnect() } catch { /* fine */ } }, 80) } catch { /* fine */ } } })
+    const v = { kind, level, start: now, end: b.end, id, stop: () => { try { tail.gain.cancelScheduledValues(c.currentTime); tail.gain.setTargetAtTime(0, c.currentTime, 0.01); setTimeout(() => { try { tail.disconnect() } catch { /* fine */ } }, 80) } catch { /* fine */ } } }
+    pool.add(v)
+    return { stop: () => { v.end = 0; v.stop() }, end: b.end }   // end 0 = the pool drops it at its next prune
   } catch { /* a sound never breaks the game */ }
+  return null
 }
 const pool = new VoicePool(), gate = new RemoteGate()
 let voicesMade = 0
@@ -278,7 +282,7 @@ const played: Record<string, number> = {}
 /** every request the game made, yay or not (M59: a check can count a PROPOSED sound, which stays silent, by this) */
 const asked: Record<string, number> = {}
 if (typeof window !== 'undefined') (window as unknown as { __sfx?: object }).__sfx = { played: () => ({ ...played }), asked: () => ({ ...asked }),
-  /** M298 s2: the cheap-audio engine, for checks */ play: (id: string, o?: PlayOpts) => play(id, o), engine: () => { const c = audio(); return { live: pool.count(c?.currentTime ?? 0), cap: pool.cap, stolen: pool.stolen, refused: pool.refused, culled: gate.culled, made: voicesMade, decodes: samples.decodes, listener: { ...lpos } } } }
+  auditionState: () => auditionState(), /** M298 s2: the cheap-audio engine, for checks */ play: (id: string, o?: PlayOpts) => play(id, o), engine: () => { const c = audio(); return { live: pool.count(c?.currentTime ?? 0), cap: pool.cap, stolen: pool.stolen, refused: pool.refused, culled: gate.culled, made: voicesMade, decodes: samples.decodes, listener: { ...lpos } } } }
 /** M338b: a layer joins a take only when they share a source (no mixed sources unless Alex picked them) */
 export const layerFits = (take: string, layer: string[]) => layer.every(l => sourceOfFile(l) === sourceOfFile(take))
 /** M338: which take the game plays for a row (read-only; the page and checks use it): 'synth' or the file list a variant is drawn from */
@@ -289,26 +293,48 @@ export function play(id: string, opts: PlayOpts = {}) { asked[id] = (asked[id] ?
  *  BUG 11-30 (Alex: "the play button doesnt seem to be working"): a recorded row's FIRST press only started the load (run()'s
  *  sample() is silent until decoded) and a row the page got from the live route but the bundle lacks found nothing. So: the page
  *  passes its own row, and a recorded row waits for its files' one load, then plays. Returns when it has sounded (or given up). */
-export async function audition(id: string, given?: SoundRow): Promise<void> {
+export async function audition(id: string, given?: SoundRow, key: string = id): Promise<void> {
   const r = given ?? SOUNDS.find(x => x.id === id)
-  // M298 s3: a music track is STREAMED here too (a media element, never decoded); a second press of the same track stops it
+  // M499 (Alex 12-07, 8 s takes stacked): ONE audition at a time, page-wide. A press stops whatever is playing; a second press of
+  // the take that is playing only stops it. `key` names the take (a row's game Play = its id; a take's Play = id + take key).
+  const again = auditionKey === key && auditionSounding()
+  stopAudition()
+  if (again) return
+  const gen = ++auditionGen
+  // M298 s3: a music track is STREAMED here too (a media element, never decoded)
   const t = r ? resolveTake(r, !!RECIPES[id]) : null
   if (r?.area === 'music' && t?.files?.length && typeof Audio !== 'undefined') {
-    const was = auditionEl; auditionEl?.pause(); auditionEl = null
-    if (was && was.dataset.id === id) return
-    const el = new Audio(t.files[0]); el.dataset.id = id; el.volume = getBusVolume('music'); void el.play().catch(() => {}); auditionEl = el
+    const el = new Audio(t.files[0]); el.dataset.id = id; el.volume = getBusVolume('music'); void el.play().catch(() => {}); auditionEl = el; auditionKey = key
     return
   }
   if (r && t?.files?.length) {
     const c = audio(); if (!c) return   // made + resumed inside the click (the gesture), before the await
     cacheCtx = c
     await Promise.all([...t.files, ...(r.layer?.files ?? [])].map(f => samples.ready(f)))
+    if (gen !== auditionGen) return   // another press came while this take loaded: it no longer plays
   }
-  run(id, {}, r)
+  const v = run(id, {}, r)
+  if (v) { auditionStop = v.stop; auditionKey = key; auditionUntil = v.end }
 }
-let auditionEl: HTMLAudioElement | null = null
+let auditionEl: HTMLAudioElement | null = null, auditionStop: (() => void) | null = null, auditionKey: string | null = null, auditionUntil = 0, auditionGen = 0, auditionStops = 0
+function auditionSounding(): boolean {
+  if (auditionEl) return !auditionEl.paused && !auditionEl.ended
+  if (!auditionStop) return false
+  const c = audio()
+  return !!c && c.currentTime < auditionUntil
+}
+/** M499: stop the review page's audition (whatever take is playing) */
+export function stopAudition() {
+  auditionGen++
+  if (auditionEl || auditionStop) auditionStops++
+  auditionEl?.pause(); auditionEl = null
+  auditionStop?.(); auditionStop = null
+  auditionKey = null
+}
+/** M499 probe for checks: which take the page is auditioning, and how many it has stopped */
+export const auditionState = () => ({ key: auditionSounding() ? auditionKey : null, stops: auditionStops })
 /** M338: the review page's per-take Play: sounds ONE take of the row (a file, or SYNTH = the code voice), whatever is picked */
-export const auditionTake = (id: string, row: SoundRow, key: string) => audition(id, { ...row, picks: [key], nays: undefined })
+export const auditionTake = (id: string, row: SoundRow, key: string) => audition(id, { ...row, picks: [key], nays: undefined }, `${id}|${key}`)
 
 // ── the walker's feet: footsteps on the step cadence, jump and land on the air edge ──
 /** The surface underfoot. ⚠ The walker's world (LocoWorld) knows floor height and water, not what the floor is made of, so

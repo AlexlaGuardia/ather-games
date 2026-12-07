@@ -37,6 +37,19 @@ const run = async () => {
   // stays 'synth', the pick is an EL file). That is what the line above now admits: each file's own licence clause, not the row's source field.
   // Its code voice still exists and is still tested: every row with a recipe sounds through its SYNTH take.
   for (const i of ids) { if (!sfx.hasVoice(i)) continue; voices = 0; sfx.auditionTake(i, row(i), 'synth'); ok(voices > 0, `recipe ${i} makes sound (its code voice take)`) }   // 11-19: Alex picked recorded stone/wood/axe/pick
+  { // M499 (Alex 12-07, 8 s takes stacked): the review page plays ONE take at a time; a second press of the playing take stops it
+    sfx.stopAudition(); const s0 = sfx.auditionState().stops
+    const tailOf = (i0: number) => made_nodes.slice(i0).find(n => n.kind === 'gain')
+    let i0 = made_nodes.length; sfx.auditionTake('land', row('land'), 'synth'); const t1 = tailOf(i0)
+    ok(sfx.auditionState().key === 'land|synth' && t1?.gain.target === undefined, 'M499: take 1 is playing')
+    i0 = made_nodes.length; voices = 0; sfx.auditionTake('jump', row('jump'), 'synth'); const t2 = tailOf(i0)
+    ok(t1?.gain.target === 0 && voices > 0 && sfx.auditionState().key === 'jump|synth' && sfx.auditionState().stops === s0 + 1, 'M499: playing take 2 silences take 1 (its tail fades to 0)')
+    voices = 0; sfx.auditionTake('jump', row('jump'), 'synth')
+    ok(t2?.gain.target === 0 && voices === 0 && sfx.auditionState().key === null && sfx.auditionState().stops === s0 + 2, 'M499: pressing the playing take again only stops it')
+    voices = 0; sfx.auditionTake('jump', row('jump'), 'synth'); ok(voices > 0 && sfx.auditionState().key === 'jump|synth', 'M499: a third press plays it again')
+    const c0 = clock; clock = 1000; voices = 0; sfx.auditionTake('jump', row('jump'), 'synth'); ok(voices > 0, 'M499: a take that already ended plays on its next press (no stop-only press)'); clock = c0
+    sfx.stopAudition()
+  }
   gun.playShot('repeater'); ok(made === 1, `one AudioContext across sfx + gun-sound (made ${made})`)
   // cadence: 0.5s of walking at 4.2 m/s = 2.1 m = one step at most; stepping is gated by yay too
   row('step-grass').status = 'yay'; voices = 0
