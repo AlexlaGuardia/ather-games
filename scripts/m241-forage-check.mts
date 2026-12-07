@@ -12,7 +12,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'fs'
 import { wildSpots, type IndexTile } from '../src/app/shimmer/open/ather/forage'
 import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
-import { installGameClock, waitFor } from './lib/game-time.mts'
+import { installGameClock, waitFor, waitGameSeconds } from './lib/game-time.mts'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const desk = true /* M305 desktop only (was process.argv.includes('--desk')) */
@@ -117,7 +117,10 @@ await boot()
 // M446 s9: Dest has no 'plot' kind (panels.tsx), so travel {kind:'plot'} fell through to the Athernyx door; home = {kind:'home'} (goHome, M208)
 // arrive() drops a travel asked while a fade is still up (page.tsx: if (fading.current) return), so ask again until home, waiting GAME time
 { const clk = await installGameClock(p)
-  for (let t = 0; t < 6 && (await A('zone')) !== 'plot'; t++) { await A('travel', { kind: 'home' }).catch(() => null); await waitFor(clk, async () => (await A('zone')) === 'plot', { gameS: 20, capRealS: 120 }).catch(() => null) }
+  // 1207-125519: home landed, then the reload's own Wilds wake-up (it streams the saved tile in) landed AFTER it: wait until home HOLDS
+  for (let t = 0; t < 6; t++) {
+    if ((await A('zone')) !== 'plot') { await A('travel', { kind: 'home' }).catch(() => null); await waitFor(clk, async () => (await A('zone')) === 'plot', { gameS: 20, capRealS: 120 }).catch(() => null) }
+    await waitGameSeconds(clk, 8, { capRealS: 90 }); const z = await A('zone'); console.log(`   home try ${t}: zone ${z}`); if (z === 'plot') break }
   console.log(`   home: zone ${await A('zone')}`); await sleep(3000) }
 const card = () => p.evaluate(() => { const e = document.querySelector('[data-panel="piece"]'), g = e?.querySelector('[data-sapling-box]')
   return { open: !!e, box: g?.getAttribute('data-sapling-box') ?? '', sap: g?.getAttribute('data-sapling') ?? '', stage: Number(g?.getAttribute('data-stage') ?? -1), ripe: g?.getAttribute('data-ripe') ?? '', text: g?.textContent?.trim() ?? '' } })
