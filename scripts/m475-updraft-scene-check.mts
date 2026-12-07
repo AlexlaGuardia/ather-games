@@ -65,7 +65,7 @@ for (const [w, h] of [[1280, 800], [390, 844]] as const) {
   const boxes = await p.evaluate(`(() => {
     const scr = document.querySelector('canvas')?.parentElement // the game screen, not the cabinet marquee
     const t = [...(scr?.querySelectorAll('.gx-title') ?? [])].find(e => /updraft/i.test(e.textContent || ''))
-    const g = [...(scr?.querySelectorAll('p') ?? [])].find(e => /beat your wings/i.test(e.textContent || ''))
+    const g = [...(scr?.querySelectorAll('p') ?? [])].find(e => /to rise/i.test(e.textContent || '')) // M495 s2: the tagline was relabelled by M485 s1 c03de73c ('beat your wings' -> the signed 'press Space or click to rise ...')
     const bx = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height } }
     const r = { t: bx(t), g: bx(g) }
     for (const e of [t, g]) if (e) { e.style.color = 'transparent'; e.style.textShadow = 'none' }
