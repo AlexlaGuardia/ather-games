@@ -35,12 +35,13 @@ const gameDoor = async (id: string, fb: { at: { x: number; z: number }; yaw: num
   let d: { at: { x: number; z: number }; yaw: number } | null = null
   await poll(async () => { d = await p.evaluate((k: string) => (window as any).__market.doors().find((o: any) => o.key === k) ?? null, `front:${id}`); return !!d }, 20000)
   console.log(`  ${id}: game door ${d ? `(${d!.at.x.toFixed(1)}, ${d!.at.z.toFixed(1)})` : 'NOT LISTED'} vs offline (${fb.at.x.toFixed(1)}, ${fb.at.z.toFixed(1)})`)
+  if (!d) console.log(`  ${id}: doors listed now: ${JSON.stringify(await p.evaluate(() => ((window as any).__market.doors() as any[]).map(o => o.key)))} keeper at ${JSON.stringify(await p.evaluate(() => (window as any).__drive.foot?.()))}`)
   const g = d ?? fb, fx = Math.cos(g.yaw), fz = Math.sin(g.yaw)
   return { at: g.at, fx, fz, yaw: Math.atan2(fx, fz) }
 }
 const visit = async (town: string, id: string) => {
   const b = front(town, id), at0 = shopDoorPoint(b)
-  await p.evaluate((x, z) => (window as any).__drive.tp(x + 30, z + 30, 0, 0), at0.x, at0.z); await wait(6000)
+  await p.evaluate((x, z) => (window as any).__drive.footTp(x + 6, z + 6, 0), at0.x, at0.z); await wait(6000)   // on foot: __drive.tp moves the parked courser, not the keeper, so the next town never dressed
   const { at, fx, fz, yaw } = await gameDoor(id, { at: at0, yaw: b.yaw })
   await p.evaluate((x, z, y) => (window as any).__drive.footTp(x, z, y, -0.1), at.x + fx * 5, at.z + fz * 5, yaw); await wait(5000)
   await p.screenshot({ path: `/tmp/shop-${++shot}.png` })
@@ -53,7 +54,7 @@ const visit = async (town: string, id: string) => {
 /** a door that TALKS first (continent/door-talk.ts): E shows the bubble, not a panel */
 const visitTalk = async (town: string, id: string) => {
   const b = front(town, id), at0 = shopDoorPoint(b)
-  await p.evaluate((x, z) => (window as any).__drive.tp(x + 30, z + 30, 0, 0), at0.x, at0.z); await wait(6000)
+  await p.evaluate((x, z) => (window as any).__drive.footTp(x + 6, z + 6, 0), at0.x, at0.z); await wait(6000)   // on foot: __drive.tp moves the parked courser, not the keeper, so the next town never dressed
   const { at, fx, fz, yaw } = await gameDoor(id, { at: at0, yaw: b.yaw })
   await p.evaluate((x, z, y) => (window as any).__drive.footTp(x, z, y, -0.08), at.x + fx * 1, at.z + fz * 1, yaw)
   ok(await poll(async () => await p.evaluate(() => (window as any).__market.reach()) === `front:${id}`), `${id}: in reach at its step`)
