@@ -15,6 +15,8 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { dismissStartCard } from './lib/start-card.mts'
 import { wildsAt } from './lib/wilds-tp.mts'
+import { wildsStateKey } from '../src/app/shimmer/open/ather/wilds-base'
+const MINED = wildsStateKey('open.mined.v1', '')   // M446 s10: v2 = open.mined.v1.ather2 (M396 s2b); the v1 key is not read
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'd3d12'), KEY = process.env.OWNER_KEY ?? ''
 const gaugeOnly = process.argv.includes('--gauge-only'), doGauge = gaugeOnly || process.argv.includes('--gauge'), shot = flag('--shot', '')
@@ -27,13 +29,15 @@ const glEnv = gl === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIB
 const med = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s[Math.floor(s.length / 2)] ?? 0 }
 
 // each kind: candidate spots (the parse's clusters; the live page decides). The first is the spot the 11-29 run used.
+// M446 s10: v2 spots (public/open/ather2, parsed relief OFF as the game; world = tile*1000 + tile-local): each kind's densest
+// cluster per tile, densest first. The v1 spots (e.g. Aqual (150,-545)) are not where v2 grows the kind.
 const KINDS: { kind: string; name: string; cand: [number, number][] }[] = [
-  { kind: 'water', name: 'Aqual', cand: [[150, -545], [-570, -1490], [-1399, 927], [-1875, -894]] },
-  { kind: 'violet', name: 'Fuli', cand: [[-585, 220], [-1395, 1683], [-2078, 425], [-841, 2422]] },
-  { kind: 'storm', name: 'Rhyloid', cand: [[-1010, -2400], [-2418, -3246], [-2403, -3978], [-1607, -3264]] },
-  { kind: 'earth', name: 'Dinloid', cand: [[-330, 1520], [-2665, 1363], [-2166, 397], [-4471, -2245], [-2379, -4189]] },
+  { kind: 'water', name: 'Aqual', cand: [[-2042, -2273], [-5186, -674], [-3870, -2405], [-4302, -1250]] },
+  { kind: 'violet', name: 'Fuli', cand: [[983, -1282], [4307, -759], [2506, -3111], [3310, -2229]] },
+  { kind: 'storm', name: 'Rhyloid', cand: [[-843, -2934], [698, -3250], [1202, -1910], [-727, -2358]] },
+  { kind: 'earth', name: 'Dinloid', cand: [[2157, -1934], [2153, -3023], [3153, -2023], [3814, -1674]] },
 ]
-const DENSE: [number, number][] = [[-2400, -4130], [-2418, -3246], [-4471, -2245], [-2665, 1363], [-4920, -2320]]   // gauge candidates
+const DENSE: [number, number][] = [[-843, -2934], [-2042, -2273], [2157, -1934], [-5186, -674], [2153, -3023]]   // gauge candidates
 const REGROW_S = 420                           // every timed gem's timer ends this long after the seed
 const LONG = 40 * 60_000                       // a worked gem's timer (longer than the kind's dial: depOf reads it as already cut)
 async function launch() { return puppeteer.launch({ env: glEnv as Record<string, string>, protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', ...glArgs] }) }
@@ -83,11 +87,11 @@ try {
     console.log('PART A2: seeded with the live ids; worked = stubs, timed = cut then regrown, the rest full')
     const p = await page(br, 1280, 720), seedAt = Date.now()
     const worked = Object.values(pick).map(k => k.worked), timed = Object.values(pick).map(k => k.timed)
-    await p.evaluateOnNewDocument((ws: string[], ts: string[], at: number, long: number, rs: number) => {
+    await p.evaluateOnNewDocument((ws: string[], ts: string[], at: number, long: number, rs: number, key: string) => {
       if (localStorage.getItem('m272:gems:seeded')) return   // the first document's seed stands (a later document must not reset it)
       const m: Record<string, number> = {}; for (const id of ws) m[id] = at + long; for (const id of ts) m[id] = at + rs * 1000
-      localStorage.setItem('open.mined.v1', JSON.stringify(m)); localStorage.setItem('m272:gems:seeded', '1')
-    }, worked, timed, seedAt, LONG, REGROW_S)
+      localStorage.setItem(key, JSON.stringify(m)); localStorage.setItem('m272:gems:seeded', '1')
+    }, worked, timed, seedAt, LONG, REGROW_S, MINED)
     await enterWilds(p, 'A2')
     for (const K of KINDS) {
       const P = pick[K.kind]; if (!P) continue
