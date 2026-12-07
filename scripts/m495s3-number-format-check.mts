@@ -67,7 +67,7 @@ async function formatLeg(id: string, key: string, hud: (s: { all: string; cab: s
   await p.screenshot({ path: `${out}/f-${id}-ready.png` })
   if (over) {
     await startRun(p)
-    const ended = await waitFor(clk, async () => over.test((await read(p)).cab), { gameS: 60, capRealS: 150 })
+    const ended = (await waitFor(clk, async () => over.test((await read(p)).cab), { gameS: 60, capRealS: 150 })).ok
     s = await read(p)
     await p.screenshot({ path: `${out}/f-${id}-over.png` })
     if (!ended) res('n/r', `F-${id} the run did not end in 60 game s`)
@@ -118,7 +118,7 @@ await formatLeg('manana', 'manana.best', (s) => (/best\s+7,490/i.test(s.cab) ? n
       new MutationObserver(tick).observe(document.body, { subtree: true, childList: true, characterData: true })
     })()`)
     await startRun(p)
-    const ended = await waitFor(clk, () => p.evaluate(() => (window as any).__m495p.over > 0), { gameS: 60, capRealS: 150 })
+    const ended = (await waitFor(clk, () => p.evaluate(() => (window as any).__m495p.over > 0), { gameS: 60, capRealS: 150 })).ok
     await sleep(2600) // let a late (polled) panel land, so the reading says HOW late
     const st = await p.evaluate(() => (window as any).__m495p)
     await p.screenshot({ path: `${out}/p${leg}-squall-new-best.png` })
