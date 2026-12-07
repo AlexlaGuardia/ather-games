@@ -38,4 +38,5 @@ export const sfx = new SfxManager<Id>(patch, {
   throttle: { drop: 50 }, // a fast dewdrop streak shouldn't machine-gun the blip
   storageKey: 'dewdrop.sfx',
   takes: 'dewdrop', // M494 s3b: arcade-dewdrop-* rows, yay only
+  attract: true, // M494 s4c: + arcade-dewdrop-attract (area arcade-attract), the title-screen loop; page arms it on the title
 })

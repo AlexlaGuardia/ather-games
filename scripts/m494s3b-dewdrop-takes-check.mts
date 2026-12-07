@@ -16,7 +16,8 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 async function until(f: () => Promise<boolean>, capMs = 20_000) { const t0 = Date.now(); while (Date.now() - t0 < capMs) { if (await f()) return true; await sleep(250) } return f() }
 const G = 'dewdrop'
 type Row = { id: string; area: string; status: string; files?: string[] }
-const rows = (JSON.parse(readFileSync('src/app/shimmer/open/shared/sounds.json', 'utf8')) as Row[]).filter(r => r.area === `arcade-${G}`)
+const allRows = JSON.parse(readFileSync('src/app/shimmer/open/shared/sounds.json', 'utf8')) as Row[]
+const rows = allRows.filter(r => r.area === `arcade-${G}`)
 type Probe = { takes: Record<string, Record<string, string[]>>; fetched: string[]; played: { game: string; id: string; url: string }[]; missed?: { game: string; id: string }[] }
 const probe = (p: Page) => p.evaluate(() => (window as unknown as { __arcadeSfx?: Probe }).__arcadeSfx ?? null)
 const clickText = (p: Page, txt: string) => p.evaluate((t) => {
@@ -51,7 +52,7 @@ try {
     return loaded
   }
   // c1 as committed
-  const yay = rows.filter(r => r.status === 'yay')
+  const yay = [...rows, ...allRows.filter(r => r.id === `arcade-${G}-attract`)].filter(r => r.status === 'yay') // s4c: a yayed attract row (area arcade-attract) is a take too, so count it from sounds.json
   const loaded = await open()
   const picked = await clickText(p, 'daily'); await sleep(300)
   await p.keyboard.press('Enter'); await sleep(400)

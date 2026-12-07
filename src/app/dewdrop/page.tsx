@@ -81,6 +81,8 @@ export default function DewdropPage() {
   const syncT = useRef(0)
 
   const [phase, setPhase] = useState<Phase>('ready')
+  // M494 s4c: the quiet attract loop on the title (ready card) only (yay row or ?take=, else nothing); a `start` stops it
+  useEffect(() => (phase === 'ready' ? sfx.armLoop('attract') : undefined), [phase])
   const [score, setScore] = useState(0)
   const [lives, setLives] = useState(START_LIVES)
   const [best, setBest] = useState(0)
