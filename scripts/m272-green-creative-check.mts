@@ -11,6 +11,8 @@ import puppeteer from 'puppeteer-core'
 import { createHash } from 'crypto'
 import { mkdirSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { installGameClock, gameStopwatch } from './lib/game-time.mts'
+import { DECOR_TREES } from '../src/app/shimmer/open/ather/scenery'
 import { GATE, onGreen } from '../src/app/shimmer/open/ather/plot'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m272-green-2026-11-29')
@@ -105,6 +107,7 @@ try {
   const layer = { v: 1, props: placed }
   const g = await (await br.createBrowserContext()).newPage(); g.on('pageerror', e => errs.push('game: ' + String(e).slice(0, 200)))
   await g.setViewport({ width: 1280, height: 800 }); await g.evaluateOnNewDocument('window.__name = (f) => f')
+  const clk = await installGameClock(g)
   // M71 s1 (ffb35d448): no garden before Greg's fold, so a fresh keeper wakes at the Glade; the home Green needs a folded save (as m124 seeds it)
   await g.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star'); if (!sessionStorage.getItem('m272tut')) { sessionStorage.setItem('m272tut', '1'); localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true })) } })
   await g.setRequestInterception(true)
@@ -122,29 +125,44 @@ try {
   // (nothing solid on that line) as the control: it must get past face 9, the walk at the tree must not (swiftshader frames are slow,
   // so the walk is held in 1 s steps until it stalls or crosses, up to 30 s)
   const faceOf = (p: { x: number; z: number }) => Math.hypot(p.x - GATE.x, p.z - GATE.z) * Math.sign((p.x - GATE.x) * (TREE.x - GATE.x) + (p.z - GATE.z) * (TREE.z - GATE.z))
-  const pos = () => g.evaluate(() => { const s = (window as W).__ather.state(); return { x: s.px as number, z: s.pz as number } })
-  // hold W, sampling every 150 ms: the closest the keeper's middle came to the trunk's middle, and how far it was pushed off its line
+  // M446 (12-07): each sample also reads the walker's verbs. A keeper that meets the trunk at the wall-catch speed (locomotion
+  // WALL_CATCH_SPEED, 0.8 x RUN_SPEED: the sprint ramp gets there on this 4 m run-up) and holds forward CLIMBS it (Alex's catch: forward
+  // = climb), mantles onto its top (feet = the trunk box's top, 1.6 m) and walks off the far side over it. That is the trunk being solid,
+  // not walked through, so 'the trunk blocks' is judged on the WALKING samples only (feet below the top, no climb / mantle / hang under
+  // way), and a climb must actually stand on the top. Sampling is paced in GAME time (scripts/lib/game-time.mts), not wall time.
+  const pos = () => g.evaluate(() => { const s = (window as W).__ather.state(); return { x: s.px as number, z: s.pz as number, y: s.py as number,
+    verb: !!(s.climbing || s.catchClimb || s.hanging || s.vaulting || s.mantleT > 0 || s.wallCatchT > 0) } })
+  // measure to the tree the owner actually put down (the builder snaps to 0.5 m), else the fallback at TREE
+  const TR = placed.find(p => p.k === 'decor:pearlwood') ?? TREE
+  const top = (sc?.items.find((i: any) => i.k === 'decor:pearlwood')?.y ?? 2) + DECOR_TREES.pearlwood.box.h
+  // hold W, sampling every 150 ms: the closest the keeper's middle came to the trunk's middle WHILE WALKING, how far it was pushed off
+  // its line, and whether it went over the top
   const walkFrom = async (side: number) => {
     const st = onGreen(side, 13), tgt = onGreen(side, 0), yaw = Math.atan2(-(tgt.x - st.x), -(tgt.z - st.z))
     const ux = (tgt.x - st.x) / 13, uz = (tgt.z - st.z) / 13
     await g.evaluate((x: number, z: number, y: number) => (window as W).__ather.tp(x, z, y), st.x, st.z, yaw); await sleep(2500)
-    let minD = Infinity, maxOff = 0, last = await pos()
+    let minD = Infinity, minAll = Infinity, maxOff = 0, topY = -Infinity, last = await pos()
+    const sw = gameStopwatch(clk); await sw.start()
     await g.keyboard.down('KeyW')
-    for (let t = 0; t < 200; t++) {
+    for (;;) {
       await sleep(150); const p = await pos(); last = p
-      minD = Math.min(minD, Math.hypot(p.x - TREE.x, p.z - TREE.z))
+      const d = Math.hypot(p.x - TR.x, p.z - TR.z); minAll = Math.min(minAll, d)
+      if (p.y < top - 1e-3 && !p.verb) minD = Math.min(minD, d)
+      if (d < 0.4) topY = Math.max(topY, p.y)
       const rx = p.x - st.x, rz = p.z - st.z; maxOff = Math.max(maxOff, Math.abs(rx * uz - rz * ux))
       if (Math.abs(faceOf(p)) < 6) break
+      const e = await sw.read(); if (e.gameS >= 20 || e.realS >= 300) break   // 13 m at a walk is ~3 game s; 20 = it stalled
     }
     await g.keyboard.up('KeyW'); await sleep(300)
-    return { face: faceOf(last), minD, maxOff }
+    return { face: faceOf(last), minD, minAll, maxOff, climbed: minAll < 0.4, topY }
   }
   const ctl = await walkFrom(-4)
   console.log(`  control (side -4, nothing solid): face ${ctl.face.toFixed(2)}, pushed ${ctl.maxOff.toFixed(2)} m off its line`)
   ok(ctl.face < 9 && ctl.maxOff < 0.15, `keeper (390): control walk on an open line goes straight past face 9 (off line ${ctl.maxOff.toFixed(2)} m)`)
   const hit = await walkFrom(0)
-  console.log(`  at the tree (side 0): face ${hit.face.toFixed(2)}, closest ${hit.minD.toFixed(2)} m to the trunk's middle, pushed ${hit.maxOff.toFixed(2)} m off its line`)
-  ok(hit.minD > 0.4 && hit.maxOff > 0.3, `keeper (390): the Pearlwood's trunk blocks: the keeper never comes within ${hit.minD.toFixed(2)} m of its middle (box half 0.28) and is pushed ${hit.maxOff.toFixed(2)} m round it`)
+  console.log(`  at the tree (side 0): face ${hit.face.toFixed(2)}, closest ${hit.minD.toFixed(2)} m to the trunk's middle walking (${hit.minAll.toFixed(2)} m at all), pushed ${hit.maxOff.toFixed(2)} m off its line${hit.climbed ? `, over its middle (feet up to ${hit.topY.toFixed(2)} there, trunk top ${top.toFixed(2)})` : ''}`)
+  ok(hit.minD > 0.4 && hit.maxOff > 0.3, `keeper (390): the Pearlwood's trunk blocks: walking, the keeper never comes within ${hit.minD.toFixed(2)} m of its middle (box half 0.28) and is pushed ${hit.maxOff.toFixed(2)} m round it`)
+  ok(!hit.climbed || hit.topY >= top - 1e-3, `keeper (390): a keeper over the trunk's middle got there by climbing onto its top (${hit.climbed ? `feet ${hit.topY.toFixed(2)} vs top ${top.toFixed(2)}` : 'never there'})`)
   await g.screenshot({ path: `${out}/e-keeper-at-trunk-390.png` as `${string}.png` })
   await g.close()
 } catch (e) { ok(false, `keeper crashed: ${String(e).slice(0, 300)}`) }
