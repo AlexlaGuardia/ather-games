@@ -182,6 +182,9 @@ try {
       say: [...document.querySelectorAll('[data-say]')].map(e => (e.textContent ?? '').slice(0, 60)), panel: document.querySelector('[data-panel]')?.getAttribute('data-panel') ?? null, url: location.pathname + location.search,
       grey: (() => { try { return (window as any).__ather?.state?.()?.grey ?? null } catch { return 'err' } })() }))
     foldAt.dom = await dom(); foldAt.tutPre = { m70: foldAt.tut?.m70, folded: foldAt.tut?.folded, fs: foldAt.tut?.fs }
+    // M446 s5c diag (hub, asserts unchanged): the walkthrough layer locks input until its step is done (walk-layer.tsx); name the step at the fold
+    const walk = () => k.p.evaluate(() => { try { return (window as any).__walk?.() ?? null } catch { return 'err' } })
+    foldAt.walk0 = await walk()
     // M446 s5c diag (asserts unchanged): run 1206-233333 had the menu loop done yet panel 'options' up again and the line still the offer 20 s after the
     // click. Trace every 50 ms what the page shows and saves (line, answers, menu, tut folded, garden grey) and every __ather.open call, from just before
     // the click, so the fail line names whether the answer ran (a 'short'/'done' flash, grey spent) or never did.
@@ -194,7 +197,7 @@ try {
       snap(); w.__foldTraceId = setInterval(snap, 50);
       const A = w.__ather; if (A && A.open && !A.__traced) { const o0 = A.open; A.open = (...a) => { if (L.length < 40) L.push(Math.round(performance.now() - t0) + ':open ' + a.join(',')); return o0(...a) }; A.__traced = true } })()`)
     if ((await k.opts()).some(o => o.includes(FOLD_TEXT.ask))) { await pick(k, FOLD_TEXT.ask); foldAt.dom1 = await dom(); await poll(async () => (await k.line()) === FOLD_TEXT.done, 20000); await poll(async () => (await k.opts()).includes(ANSWERS.more), 8000)
-      foldAt.after = { line: await k.line(), opts: await k.opts(), folded: (await k.tut())?.folded, dom: await dom() }
+      foldAt.after = { line: await k.line(), opts: await k.opts(), folded: (await k.tut())?.folded, dom: await dom(), walk: await walk() }
       foldAt.trace = await k.p.evaluate(`(() => { clearInterval(window.__foldTraceId); return window.__foldTrace ?? null })()`)
       for (let i = 0; i < 6 && !heardG.includes(L('greg.grimoire.4')); i++) { if (!(await poll(async () => (await k.opts()).includes(ANSWERS.more), 6000))) break; const l0 = await k.line(); await pick(k, ANSWERS.more); await poll(async () => !!(await k.line()) && (await k.line()) !== l0, 6000); heardG.push(await k.line()) } }
     await p.keyboard.press('Escape'); await sleep(800)
