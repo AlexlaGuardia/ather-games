@@ -13,7 +13,7 @@ import sharp from 'sharp'
 import { makeVoids, VOID_HALF, VOID_FADE, type IndexLike } from '../src/app/shimmer/open/ather/wilds-voids'
 import { withGlade, type Network } from '../src/app/shimmer/open/ather/network'
 import { GREG_WAYMARK } from '../src/app/shimmer/open/ather/waymarks'
-import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { WILDS_DIR, liveVoidEdits } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/void-look'), TAG = flag('--tag', 'after')
 mkdirSync(out, { recursive: true })
@@ -21,7 +21,12 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const index = JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as IndexLike & { tiles: { name: string; tx: number; ty: number }[] }
-const V = makeVoids(index, withGlade(JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network))
+const net = withGlade(JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network)
+// M446 s27 (as voids-check s26): the page's void field = the bake + the live v2 void-brush layer (world/ather2-edits.json), which erased or
+// widened borders; a field from the bake alone picks an 'edge' the game no longer has. --mut-offline (mutation) = the bake-only pick again.
+const MUT_OFFLINE = process.argv.includes('--mut-offline')
+if (MUT_OFFLINE) console.log('   MUTATION applied: --mut-offline (neck + edge from the offline bake void field)')
+const V = MUT_OFFLINE ? makeVoids(index, net) : makeVoids(index, net, [], await liveVoidEdits(url))
 const GX = GREG_WAYMARK.x, GZ = GREG_WAYMARK.z
 const neck = V.crossings.filter(c => c.kind === 'neck').sort((a, b) => Math.hypot(a.x - GX, a.z - GZ) - Math.hypot(b.x - GX, b.z - GZ))[0]
 const across = neck.axis === 'v' ? { x: 1, z: 0 } : { x: 0, z: 1 }, along = neck.axis === 'v' ? { x: 0, z: 1 } : { x: 1, z: 0 }
@@ -56,6 +61,9 @@ ok((await A('zone')) === 'wilds', 'in the Wilds')
 if ((await A('zone')) !== 'wilds') { await br.close(); console.log('void-look-check: FAIL (never reached the Wilds)'); process.exit(1) }
 await sleep(6000)
 await p.mouse.click(195, 420); await sleep(800)   // TAP TO START (the intro card)
+// M446 s27: the picked stretch is full void in the GAME too (__ather.voidAt = the page's own field: bake + live brush layer + lost zones)
+const gw = await p.evaluate((x: number, z: number, ax: number, az: number) => { const v = (window as any).__ather.voidAt; return [v(x, z).w, v(x - ax * 14, z - az * 14).w] as number[] }, edge.x, edge.z, across.x, across.z)
+ok(gw[0] > 0.99 && gw[1] > 0.9, `the game reads that stretch as void too (voidAt ${gw.map(w => w.toFixed(2)).join(' / ')})`)
 const R = VOID_HALF + VOID_FADE + 4
 await A('tp', edge.x - across.x * R, edge.z - across.z * R, yawTo(across.x, across.z))
 await poll(async () => (await p.evaluate(() => (window as any).__groundPending?.() ?? 0)) === 0, 120000)

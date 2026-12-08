@@ -18,6 +18,7 @@ import { SETTLERS } from '../src/app/shimmer/open/ather/first-settlement'
 import { INV_KEY } from '../src/app/shimmer/open/shared/inventory'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m70s2')
@@ -25,8 +26,12 @@ mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
-const canon = readFileSync('/root/athernyx/CANON/game/shimmer-quest-glade-tutorial.md', 'utf8').split('\n')
-const L = (id: string) => canon.find(l => l.startsWith(`- \`${id}\``))!.replace(/^- `[^`]+`\s*(\[[^\]]*\]\s*)?/, '').replace(/^[A-Z]+:\s*/, '')
+// M446 s27: the EliteDesk has no athernyx checkout (EACCES on /root): there the signed lines come from the repo's generated mirror
+// glade-tutorial-lines.ts (tools/gen/glade-tutorial-lines.py from the same canon file; spread-map.test holds it to canon word for word).
+const CANON_FILE = '/root/athernyx/CANON/game/shimmer-quest-glade-tutorial.md'
+let canon: string[] | null = null
+try { canon = readFileSync(CANON_FILE, 'utf8').split('\n') } catch { console.log(`   canon file unreadable here: the signed lines from glade-tutorial-lines.ts (the generated mirror)`) }
+const L = (id: string) => canon ? canon.find(l => l.startsWith(`- \`${id}\``))!.replace(/^- `[^`]+`\s*(\[[^\]]*\]\s*)?/, '').replace(/^[A-Z]+:\s*/, '') : GLADE_LINES[id]!.text
 const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { id: string; x: number; z: number }[] }[] }).tiles
 const fw = tiles.find(t => t.name === 'first-wilds')!
 const FAR0 = fw.nodes.find(n => n.id === 'first-wilds:1,0')!   // ~690 m off the settlement, the far side of the tile
