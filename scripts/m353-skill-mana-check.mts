@@ -12,6 +12,7 @@ import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather
 import type { Zone, TreeKind } from '../src/app/shimmer/open/ather/forestry'
 import { skillManaCost } from '../src/app/shimmer/open/ather/gather-dials'
 import { aimAt } from './lib/aim.mts'
+import { PROSPECT_LEARN, UNKNOWN_DRAIN, nodeNameAt } from '../src/app/shimmer/open/ather/prospect-learn'   // M501 s4: learn the trade
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m353'); mkdirSync(out, { recursive: true })
@@ -155,19 +156,23 @@ try {
     // Large Mana Seep (Prospecting)
     seep = seep ? (await goCrystal(seep) ? seep : null) : await firstOf(seeps, goCrystal)
     ok(!!seep, `level ${lv}: a Large Mana Seep under the crosshair (${seep?.id})`); if (!seep) throw new Error('no seep')
-    const wantS = Math.round(skillManaCost(120, lv))
-    const ps = await saw(/(prospect|keep working) the Large Mana Seep/)   // M352: no cost on the prompt
-    ok(!!ps && !/\d+ mana/.test(ps), `level ${lv}: the seep prompt, no cost (${ps}; ${wantS} off the bar)`)
+    // M501 s4 (Alex RULED 12-07, MEANING MOVED): below PROSPECT_LEARN.seep_l the keeper does not know a Large Mana Seep: it shows
+    // as '???' and drains UNKNOWN_DRAIN x. The skill discount still applies on top, so the 100 vs 1 ratio carries the drain too.
+    const drain = lv >= PROSPECT_LEARN.seep_l ? 1 : UNKNOWN_DRAIN, sName = nodeNameAt('seep_l', lv), needS = skillManaCost(120, lv) * drain
+    const wantS = Math.round(needS)
+    const ps = await saw(new RegExp(`(prospect|keep working) the ${sName.replace(/[?]/g, '\\?')}`))   // M352: no cost on the prompt
+    ok(!!ps && !/\d+ mana/.test(ps), `level ${lv}: the seep prompt names it '${sName}', no cost (${ps}; ${wantS} off the bar)`)
     await setMana(10); await A('mine()'); await frame()
     if (await p.evaluate(() => { const b = [...document.querySelectorAll('[data-panel="nodeask"] button')].find(x => (x as HTMLElement).innerText.trim() === 'Start anyway') as HTMLElement | undefined; b?.click(); return !!b })) await frame()   // M352 s1b
     await workOut(40)
     const s = await gather(); R[lv].seep = s ?? undefined
-    ok(near(s?.need, skillManaCost(120, lv), 0.01), `level ${lv}: the Large Mana Seep's mana ${s?.need?.toFixed(2)} (want ${skillManaCost(120, lv).toFixed(2)})`)
+    ok(near(s?.need, needS, 0.01), `level ${lv}: the Large Mana Seep's mana ${s?.need?.toFixed(2)} (want ${needS.toFixed(2)}${drain > 1 ? `, unknown x${drain}` : ''})`)
     await shot(`seep-lv${lv}`)
   }
   const tr = R[100].tree!.need / R[1].tree!.need, sr = R[100].seep!.need / R[1].seep!.need, want = 0.85 / 0.9985
   ok(Math.abs(tr - want) < 1e-4, `Forestry 100 vs 1: the Starwillow costs ${(100 * (1 - tr)).toFixed(3)}% less (want ${(100 * (1 - want)).toFixed(3)}%)`)
-  ok(Math.abs(sr - want) < 1e-4, `Prospecting 100 vs 1: the seep costs ${(100 * (1 - sr)).toFixed(3)}% less`)
+  const wantSr = want / (1 >= PROSPECT_LEARN.seep_l ? 1 : UNKNOWN_DRAIN)   // M501 s4: level 1 pays the unknown drain, level 100 knows it
+  ok(Math.abs(sr - wantSr) < 1e-4, `Prospecting 100 vs 1: the seep costs ${(100 * (1 - sr)).toFixed(3)}% less (want ${(100 * (1 - wantSr)).toFixed(3)}%: skill + the learned drain)`)
   const spend = R[1].dp! / R[100].dp!   // same 30 mana in (+ the same regen): progress per mana is need's inverse
   ok(spend > want - 0.04 && spend < want + 0.04, `charged: 30 mana went ${(100 * (R[100].dp! / R[1].dp! - 1)).toFixed(1)}% further at 100 (mana per progress x${spend.toFixed(3)}, want x${want.toFixed(3)})`)
   ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
