@@ -230,7 +230,7 @@ export const SIT = {
   gap: 0.25,     // m between two sitting bodies on top of their radii
   pace: 3.5,     // m/s: the walk up (a trot: from the roam's 5-10 m out she is there in 2-3 s)
   moved: 2.0,    // m (Alex 11-29): she steps out of the 2 m circle round where she stood when they sat = they get up
-  yield: 0.9,    // m: walking, she comes this near a sitter (on top of both bodies) = they get up and out of her way first (0.6 until M132 3b262332: a rigged spirit waits ~0.13 s to rise before it moves, ~0.5 m of a 4 m/s walk)
+  yield: 0.8,    // m: walking, she comes this near a sitter (on top of both bodies) = they get up and out of her way first (0.6 until M132 3b262332: a rigged spirit waits ~0.13 s to rise before it moves, ~0.5 m of a 4 m/s walk; M507: 0.9 slowed the roaming company to ~5.6 m/s behind a 6.5 m/s keeper (spirit-trot red), 0.8 holds both face-sit and the pace, 0.7 lets her inside a body)
   far: 2.4,      // m: the furthest a refused spot is moved out to
   spread: 65 * Math.PI / 180,   // rad: no spot further round from her forward than this
 } as const
