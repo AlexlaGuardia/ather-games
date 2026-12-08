@@ -314,17 +314,25 @@ function comicSetup() {
   if (typeof window !== 'undefined') (window as unknown as { __groundComic?: unknown }).__groundComic = { mode: COMIC_MODE, dens: COMIC_DENS_Q, noiseBytes: CALM_RES * CALM_RES * 4,
     /** same-page A/B for the check: comic off (today's tiles) without a reload */ on: (v: boolean) => { KU.uComic.value = v ? 1 : 0 },
     /** M445 s2: the paint read on/off WITHOUT dropping the layer (the shader-split check's 'nopaint' state) */ gpOn: (v: boolean) => { KU.uGPOn.value = v && GP_FULL ? 1 : 0 },
-    /** M445 s2: same-page A/B of the paint read: 'old' = the pre-s2 read (gpPickRef), '' = the shipped one */ variant: (v: string) => { KU.uKVar.value = v === 'old' ? 1 : 0 }, variants: ['old'],
+    /** M445 s2: same-page A/B of the paint read: 'old' = the pre-s2 read (gpPickRef), '' = the shipped one */ variant: (v: string) => { KU.uKVar.value = KVAR[v] ?? 0 }, variants: Object.keys(KVAR),
     /** M367 s1: hand the ground a paint layer on this page (the check's garden A/B; the game uses the live layer) */ paint: (m: GroundPaint | null) => setGroundPaint(m),
     /** M445: re-centre the paint window on (x, z) without moving the camera (the seam check's worst case: the window as far off as a walk leaves it) */
     winAt: (x: number, z: number) => { if (GP_FULL) gpPack(x, z, GP_N || gpWindowCells(fogFarOf(qualityTier()), GP_FULL.cell)); return GP_RECENTRES } }
 }
+// M445 s3 (world-M445s3 12-08): the shader-split check's variants (scripts/m445-shader-split.mts): which part of the paint path costs.
+// 'readonly' = the shipped read, answer dropped (read cost alone); 'const' = no read, every ring px a path (the downstream mix alone);
+// 'mask' = the same-here mask hit, no gpPick fallback on the rim. Timing only: 'const' and 'mask' do not draw the same picture.
+const KVAR: Record<string, number> = { old: 1, readonly: 2, const: 3, mask: 4 }
+const GP_MASK_ONLY = 'vec2 gpMaskOnly(sampler2D t, sampler2D m, vec4 rect, vec2 wp) {\n' +
+  '  ivec2 sz = textureSize(t, 0) * ivec2(4, 2); ivec2 c = ivec2(floor((wp - rect.xy) / (rect.z / float(sz.x)) - 0.5));\n' +
+  '  if (c.x >= 0 && c.y >= 0 && c.x < sz.x && c.y < sz.y && ((int(texelFetch(m, ivec2(c.x >> 3, c.y), 0).r * 255.0 + 0.5) >> (c.x & 7)) & 1) != 0) return gpwQ(t, c).xy;\n' +
+  '  return vec2(0.0);\n}\n'
 const glf = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : String(v))
 const COMIC_DECL = '\nuniform float uComic;\nuniform float uComicMode;\nuniform float uComicDens;\nuniform sampler2D uCalmNoise;\nuniform sampler2D uGP;\nuniform float uGPOn;\nuniform vec4 uGPRect;\nuniform vec4 uGPFade;\nuniform sampler2D uGPM;\nuniform float uKVar;\n' +
   'vec2 cr(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }\n' +
   'float kh(vec2 c) { vec3 p3 = fract(vec3(c.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\n' +
   'float kseg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }\n' +
-  GP_GLSL_WIN + GP_GLSL_WIN_REF +   // M445 s2: + the pre-s2 read for the same-page A/B; M367 s3: the paint's soft round read (ground-paint.ts; the Fly preview runs the same over the full texture); M445: the packed window
+  GP_GLSL_WIN + GP_GLSL_WIN_REF + GP_MASK_ONLY +   // M445 s2: + the pre-s2 read for the same-page A/B; M367 s3: the paint's soft round read (ground-paint.ts; the Fly preview runs the same over the full texture); M445: the packed window
   'const float KDENS[6] = float[6](' + COMIC_DENS.map(glf).join(', ') + ');\n' +
   'const float KCELL[6] = float[6](' + COMIC_CELL_M.map(glf).join(', ') + ');\n'
 // replaces F_TILE's mix line (p, f, gn, L, t, tinted, W in scope)
@@ -338,7 +346,11 @@ const COMIC_MIX = [
   '      if (gr.x >= -gm.x && gr.y >= -gm.y && gr.x < uGPRect.z + gm.x && gr.y < uGPRect.w + gm.y) {',
   '        float gd = length(wp - uGPFade.xy); vec2 gq = vec2(0.0);',   // M445: the dissolve ring round the camera (gpFadeR): the window edge is never drawn
   '        if (gd < uGPFade.w) {',   // M445 s2: past the ring there is no read at all (it was read, then dropped)
-  '          gq = uKVar > 0.5 ? gpPickRef(uGP, uGPRect, wp) : gpPickW(uGP, uGPM, uGPRect, wp);',   // M445 s2: the mask first (gpPickW); 'old' = the pre-s2 read
+  '          if (uKVar < 0.5) gq = gpPickW(uGP, uGPM, uGPRect, wp);',   // M445 s2: the mask first (gpPickW)
+  '          else if (uKVar < 1.5) gq = gpPickRef(uGP, uGPRect, wp);',   // 'old' = the pre-s2 read
+  '          else if (uKVar < 2.5) { gq = gpPickW(uGP, uGPM, uGPRect, wp); gq = gq.x + gq.y > 1e3 ? gq : vec2(0.0); }',   // M445 s3 'readonly': the read runs, its answer is dropped
+  '          else if (uKVar < 3.5) gq = vec2(0.0, 1.0);',   // M445 s3 'const': no read, a path everywhere in the ring (the downstream mix alone)
+  '          else gq = gpMaskOnly(uGP, uGPM, uGPRect, wp);',   // M445 s3 'mask': the same-here mask hit only (no gpPick on the rim)
   '          if (gd > uGPFade.z && gpH(floor(wp * 1.5)) < (gd - uGPFade.z) / (uGPFade.w - uGPFade.z)) gq = vec2(0.0);',
   '        }',
   '        int tc = int(gq.x + 0.5), pc = int(gq.y + 0.5);',
