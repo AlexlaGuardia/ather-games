@@ -12,7 +12,10 @@ import puppeteer, { type Page, type HTTPRequest } from 'puppeteer-core'
 import { createHash } from 'crypto'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
-import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { WILDS_DIR, WILDS_EDITS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root + its edit layer's public read
+// M446 s28: the Wilds IS v2 (M396 s2): the editor opens ?map=ather2, the store is save-builder?map=ather2 (world/ather2-edits.json) and the
+// keeper's layer is WILDS_EDITS_URL. Before, the owner painted the OLD v1 map and the keeper got v1's layer served on v2 land.
+const MAP = 'ather2'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m86-2026-11-27')
 mkdirSync(out, { recursive: true })
@@ -31,7 +34,7 @@ const g = tiles.find(t => t.name === 'first-wilds')!
 const G = { x: g.tx * 1000 - 300, z: g.ty * 1000 + 300 }, R = 320
 const NZ = 8, cellKey = (x: number, z: number) => `${Math.floor(x / NZ)}_${Math.floor(z / NZ)}`
 let mockDraft: any = null, mockLive: any = null, real: any = null
-const store = (o: Page) => o.evaluate(async () => (await fetch('/shimmer/save-builder?map=wilds', { cache: 'no-store', headers: { 'x-m86-real': '1' } })).json()) as Promise<any>
+const store = (o: Page) => o.evaluate(async () => (await fetch('/shimmer/save-builder?map=ather2', { cache: 'no-store', headers: { 'x-m86-real': '1' } })).json()) as Promise<any>
 const hashes = (s: any) => ({ draft: hash(s.draft), live: hash(s.live), v: s.index.live, n: s.index.versions.length })
 function intercept(o: Page) {
   o.on('request', (r: HTTPRequest) => {
@@ -41,13 +44,13 @@ function intercept(o: Page) {
       const b = JSON.parse(r.postData() ?? '{}'); posts.push(b.action)
       if (b.action === 'draft') mockDraft = b.layer
       if (b.action === 'publish') mockLive = mockDraft
-      r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...real, ok: true, map: 'wilds', draft: mockDraft ?? real.draft, draftAt: Date.now(), live: mockLive ?? real.live, state: 'unpublished changes' }) }); return
+      r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...real, ok: true, map: MAP, draft: mockDraft ?? real.draft, draftAt: Date.now(), live: mockLive ?? real.live, state: 'unpublished changes' }) }); return
     }
     if (mockDraft && !r.headers()['x-m86-real']) { r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...real, draft: mockDraft, draftAt: Date.now() }) }); return }
     r.continue()
   })
 }
-const liveTxt = await (await fetch(`${url}/shimmer/open/wilds-edits`, { cache: 'no-store' } as any)).text()
+const liveTxt = await (await fetch(`${url}${WILDS_EDITS_URL}`, { cache: 'no-store' } as any)).text()
 
 /** a fresh keeper on `layer` (the Wilds edit layer JSON), at Greg's waymark: the nodes the game holds within R, and two shots */
 async function keeper(layer: string, tag: string, look?: { x: number; z: number }): Promise<{ trees: N[]; crystals: N[] }> {
@@ -103,8 +106,8 @@ try {
   console.log(`  real store before ${JSON.stringify(h0)}, draft nodes ${Object.keys(real.draft.nodes ?? {}).length}, live nodes ${Object.keys(real.live.nodes ?? {}).length}`)
   await o.setRequestInterception(true); intercept(o)
   const openEd = async () => {
-    await o.goto(`${url}/shimmer/dev?view=2d&mode=terrain&map=wilds`, { waitUntil: 'load', timeout: 240000 })
-    await o.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "wilds" && window.__terrain?.tile === "first-wilds" && !!window.__terrain?.origin()', { timeout: 240000, polling: 500 })
+    await o.goto(`${url}/shimmer/dev?view=2d&mode=terrain&map=${MAP}`, { waitUntil: 'load', timeout: 240000 })
+    await o.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "ather2" && window.__terrain?.tile === "first-wilds" && !!window.__terrain?.origin()', { timeout: 240000, polling: 500 })
     await sleep(1500)
   }
   await openEd()
@@ -125,8 +128,11 @@ try {
   await o.keyboard.press('BracketRight'); await sleep(200); await o.keyboard.press('BracketRight'); await sleep(400)   // 8 -> 16
   const c = px(bedAt.x, bedAt.z); await o.mouse.click(c.x, c.y); await sleep(800)
   const cells = await o.evaluate(() => (window as W).__terrain.nodeCells()) as Record<string, number>
-  const none = Object.keys(cells).filter(k => cells[k] === 1), bed = Object.keys(cells).filter(k => cells[k] === 24)
-  ok(none.length >= 20 && bed.length >= 8 && Object.keys(cells).length === none.length + bed.length, `2. the drag painted ${none.length} no-node cells, the click ${bed.length} crystal-bed cells (thickness 4)`)
+  // M446 s28: the live layer already holds Alex's node cells (12-08: 151 on v1): the paint is the cells that CHANGED from the draft
+  const base = (real.draft?.nodes ?? {}) as Record<string, number>, painted = Object.keys(cells).filter(k => cells[k] !== base[k])
+  const none = painted.filter(k => cells[k] === 1), bed = painted.filter(k => cells[k] === 24)
+  const kept = Object.keys(base).every(k => painted.includes(k) || cells[k] === base[k])
+  ok(none.length >= 20 && bed.length >= 8 && painted.length === none.length + bed.length && kept, `2. the drag painted ${none.length} no-node cells, the click ${bed.length} crystal-bed cells (thickness 4); the ${Object.keys(base).length} cells already there kept (${kept})`)
   ok(none.includes(cellKey((row.x0 + row.x1) / 2, row.z)) && bed.includes(cellKey(bedAt.x, bedAt.z)), '2. the cells sit under the drag and the click')
   await o.screenshot({ path: `${out}/b-editor-zones.png` }).catch(() => {})
   await o.evaluate(() => (window as W).__terrain.save()); await sleep(1500)
@@ -141,7 +147,8 @@ try {
   await owner.close()
 
   // ── AFTER: a fresh keeper on the scratch layer ──
-  const scratch = JSON.stringify({ ...JSON.parse(liveTxt), nodes: mockLive.nodes })
+  // --mut-unpainted (M446 s28): the keeper gets the live layer WITHOUT the published cells -> leg 5 must go red (the path keeps its nodes)
+  const scratch = process.argv.includes('--mut-unpainted') ? liveTxt : JSON.stringify({ ...JSON.parse(liveTxt), nodes: mockLive.nodes })
   const b1 = await keeper(scratch, 'c-after', { x: row.x0, z: row.z })
   const Z = mockLive.nodes as Record<string, number>, zoneAt = (n: N) => Z[cellKey(n.x, n.z)]
   const all0 = [...b0.trees, ...b0.crystals], all1 = [...b1.trees, ...b1.crystals]
