@@ -347,8 +347,8 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   // the sights came up every material in the Wilds compiled inside that one frame. Pre-warm instead, while a lens gun is in hand and the
   // sights are down: the render-target variants compile a few objects a frame (a frame stops at its first new program, so the cost is
   // spread, never one stall), once on the draw and again whenever the screen gained programs (a new tile / Hollow kind = new materials).
-  const warm = useRef({ q: [] as THREE.Object3D[], at: -1 })
-  const warmLens = (m: Model) => {
+  const warm = useRef({ q: [] as THREE.Object3D[], at: -1, chunk: 4 })
+  const warmLens = (m: Model, dt: number) => {
     if (!LENS_WARM.on) return
     const W = warm.current, n0 = gl.info.programs?.length ?? 0
     if (!W.q.length) {
@@ -369,7 +369,9 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     cam.position.copy(main.position); cam.quaternion.copy(main.quaternion); cam.near = main.near; cam.far = main.far; cam.updateProjectionMatrix(); cam.updateMatrixWorld()
     cam.layers.set(WARM_LAYER)
     const pick: { o: THREE.Object3D; fc: boolean }[] = []
-    while (W.q.length && pick.length < 3) { const o = W.q.shift()!; if (o.parent) { pick.push({ o, fc: o.frustumCulled }); o.layers.enable(WARM_LAYER); o.frustumCulled = false } }
+    // how many a frame: doubles while frames stay quick, halves after a slow one (a cold pipeline costs ~100 ms on the edesk, a warm one ~0)
+    W.chunk = dt > 0.075 ? Math.max(1, W.chunk >> 1) : Math.min(64, W.chunk * 2)
+    while (W.q.length && pick.length < W.chunk) { const o = W.q.shift()!; if (o.parent) { pick.push({ o, fc: o.frustumCulled }); o.layers.enable(WARM_LAYER); o.frustumCulled = false } }
     const lights: THREE.Object3D[] = []
     if (pick.length) scene.traverse(o => { if ((o as THREE.Light).isLight && o.layers.test(main.layers)) { lights.push(o); o.layers.enable(WARM_LAYER) } })
     const was = gl.getRenderTarget(), shadows = gl.shadowMap.autoUpdate
@@ -382,11 +384,11 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     }
     if (!W.q.length) W.at = gl.info.programs?.length ?? 0
   }
-  const drawLens = (m: Model, o: Optic) => {
+  const drawLens = (m: Model, o: Optic, dt: number) => {
     const vm = mats.view as THREE.MeshBasicMaterial
     const a = m.lens ? Math.max(0, (adsT - 0.55) / 0.45) : 0
     vm.opacity = a; if (!m.lens) return
-    if (!a) { if (adsT === 0) warmLens(m); return }
+    if (!a) { if (adsT === 0) warmLens(m, dt); return }
     const [w, h] = m.lens
     const { rt, cam } = ensureEye(m), main = camera as THREE.PerspectiveCamera
     cam.position.copy(main.position); cam.quaternion.copy(main.quaternion)
@@ -496,7 +498,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
         if (!tw) { rig.L.position.x += rlp.lx; rig.L.position.y += rlp.ly; rig.L.position.z += rlp.lz; rig.R.position.x += rlp.rx; rig.R.position.y += rlp.ry; rig.R.position.z += rlp.rz }
       }
       rig.root.position.copy(camera.position); rig.root.quaternion.copy(camera.quaternion)   // this frame's camera
-      if (m.lens) drawLens(m, o)
+      if (m.lens) drawLens(m, o, dt)
       rig.root.visible = true   // M149 s2: no scope ring takes the screen; the gun stays in view at every ADS
     },
   }), [camera, rig, mats, flash])
