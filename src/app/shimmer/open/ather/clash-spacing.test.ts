@@ -22,7 +22,7 @@ for (const tier of ['easy', 'average'] as ClashTier[]) {
     if (a === b) continue
     for (let i = 0; i < 2; i++) {
       seed++
-      const el = (sp: string): Element => (tier === 'easy' ? 'base' : ELEMENTS.filter(e => e !== 'base')[(seed + sp.length) % (ELEMENTS.length - 1)] as Element)
+      const el = (sp: string): Element => (tier === 'easy' ? 'base' : ELEMENTS.filter((e: string) => e !== 'base')[(seed + sp.length) % (ELEMENTS.length - 1)] as Element)
       const s = createFight(tentEntrant(a, el(a), tier), tentEntrant(b, el(b), tier), seed)
       const m = holdMeter()
       while (!s.over) {
