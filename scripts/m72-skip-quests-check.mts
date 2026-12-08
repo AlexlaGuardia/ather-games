@@ -60,7 +60,7 @@ try {
   const oneGuide = async (tag: string, want: string, ms = 15000) => {
     await poll(async () => (await tb())?.beat === want, ms); await sleep(1800)
     const r = await tb(), got = [...(r?.guides ?? [])].sort().join(',')
-    ok(r?.beat === want && r.kind === 'bang' && got === 'bang', `${tag}: beat ${r?.n} ${r?.beat} (want ${want}), guides drawn [${got}] = exactly the one '!'`)
+    ok(r?.beat === want && r.kind === 'bang' && got === 'bang,compass', `${tag}: beat ${r?.n} ${r?.beat} (want ${want}), guides drawn [${got}] = exactly the one '!' (+ its compass glare, M350 12-01; m251-director KIND_SET)`)
     await p.screenshot({ path: `${out}/${tag}.png` }).catch(() => {})
     return r
   }
