@@ -18,7 +18,7 @@ import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { GLADE_SIZE } from '../src/app/shimmer/world/glade-builder'
 import { SEED_ZONE, withSeedZone, pickZoneTool, notSeed } from './lib/old-zone.mts'
 import { gladeAtVeil } from './lib/veil.mts'
-import { installGameClock, walkUntilNoProgress } from './lib/game-time.mts'
+import { installGameClock, walkUntilNoProgress, waitFor, waitGameSeconds, type Clock } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/builder-zone-publish-check')
 mkdirSync(out, { recursive: true })
@@ -74,7 +74,7 @@ const count = (p: Page) => p.$eval('[data-testid="zone-build"]', e => Number(e.g
 const WALL = { x: 12, z: 8 }, BENCH = { x: 12, z: 18 }
 
 /** a FRESH keeper (own context, no owner cookie, phone viewport) in the Glade; returns its page + helpers */
-async function keeper(tag: string): Promise<{ ctx: BrowserContext; kp: Page; A: (fn: string, ...a: unknown[]) => Promise<unknown> }> {
+async function keeper(tag: string): Promise<{ ctx: BrowserContext; kp: Page; A: (fn: string, ...a: unknown[]) => Promise<unknown>; clk: Clock }> {
   const ctx = await br.createBrowserContext(), kp = await ctx.newPage(); await kp.setViewport({ width: 1280, height: 800 })
   kp.on('pageerror', e => errs.push(`game ${tag}: ` + String(e).slice(0, 200)))
   await kp.evaluateOnNewDocument('window.__name = (f) => f')
@@ -86,17 +86,17 @@ async function keeper(tag: string): Promise<{ ctx: BrowserContext; kp: Page; A: 
   for (let i = 0; i < 60 && (await Af('zone')) !== 'glade'; i++) await sleep(1000)
   ok((await Af('zone')) === 'glade', `${tag}: a fresh keeper is in the Glade`)
   await sleep(3500)   // the layer fetch lands
-  return { ctx, kp, A: Af }
+  return { ctx, kp, A: Af, clk: await installGameClock(kp) }
 }
 /** stand 3 m south of the wall's centre facing it (yaw 0 = -z), hold W (up to 20 s); the z where the keeper ends */
-async function walkAtWall(k: { kp: Page; A: (fn: string, ...a: unknown[]) => Promise<unknown> }, wx: number, wz: number): Promise<number> {
+async function walkAtWall(k: { kp: Page; A: (fn: string, ...a: unknown[]) => Promise<unknown>; clk: Clock }, wx: number, wz: number): Promise<number> {
   // M446 s24 (box 1208-2034: the control walk never moved, 109.0 -> 109.00; the wall walk stopped at 107.47 with time left): gladeAt is
   // a FULL arrival and the page ignores keys under its veil (lib/veil.mts, M504), so W went in under it; and the 20 s WALL-CLOCK hold
   // was a pass/fail wait (M487: count GAME time). Now: wait the veil out, then hold W until 1.5 m past the wall's line, or until the
   // keeper makes no progress for 4 game s (a wall stops it; the open walk never stalls). Same asserts.
   await gladeAtVeil(k.kp, k.A as (n: string, ...a: any[]) => Promise<any>, wx, wz + 3, 0, 2000)
   await k.A('look', 0, -0.1)
-  const clk = await installGameClock(k.kp), pz = async () => ((await k.A('state')) as { pz: number }).pz
+  const clk = k.clk, pz = async () => ((await k.A('state')) as { pz: number }).pz
   await k.kp.keyboard.down('KeyW')
   const r = await walkUntilNoProgress(clk, { dist: async () => (await pz()) - (wz - 1.5), done: async () => (await pz()) < wz - 1.5, stallGameS: 4, minRealStallS: 4, capRealS: 240 })
   await k.kp.keyboard.up('KeyW'); await sleep(500)
@@ -132,6 +132,8 @@ try {
   ok(await pubText() === liveText0, 'before Publish: the public Glade layer is unchanged (draft only)')
   {
     const k = await keeper('before publish')
+    // M446 s24: an absence read needs the game to have RUN (box 1208: the 3.5 s wall settle = ~0.07 game s): 5 game s first
+    const w0 = await waitGameSeconds(k.clk, 5, { capRealS: 300 }); console.log(`   (before read: ${w0.gameS.toFixed(1)} game s / ${w0.realS.toFixed(0)} s)`)
     const parts = await zp(k.kp)
     ok(Array.isArray(parts) && parts.length === 0, `before publish: the game draws no zone part (${parts?.length})`)
     const endZ = await walkAtWall(k, WW.x, WW.z)
@@ -158,6 +160,8 @@ try {
   await p.close()
   {
     const k = await keeper('after publish')
+    // M446 s24 (box 1208-2045: read at 3.5 s wall = before the game had built them; 'the published parts still stand' saw both later)
+    const wp = await waitFor(k.clk, async () => ((await zp(k.kp)) ?? []).length >= 2, { gameS: 5, capRealS: 300 }); console.log(`   (parts read: ${wp.ok ? 'up' : 'not up'} after ${wp.gameS.toFixed(1)} game s / ${wp.realS.toFixed(0)} s)`)
     const parts = await zp(k.kp) ?? []
     const pw = parts.find(q => q.item === 'goldwood_panel_wide'), pbn = parts.find(q => q.item === 'goldwood_bench')
     ok(parts.length === 2 && !!pw && !!pbn && Math.abs(pw.x - WW.x) < 1e-6 && Math.abs(pw.z - WW.z) < 1e-6 && Math.abs(pbn.x - BW.x) < 1e-6 && Math.abs(pbn.z - BW.z) < 1e-6,
