@@ -4,7 +4,7 @@
 // save: on a timer, and soon after its own spread ledger changes (a clear). Writing back every time IS "leave keeps everything".
 // The spread ledger lives in the page's state (it saves it), so the page applies it; the clue count is written here, into the
 // infection save the infection hook re-reads every tick (the page never reads that save itself).
-// s2: the grey's retakes / lost zones come back through the same spread write, and the settlement infection (held / saved / lost
+// s2: the grey's retakes come back through the same spread write, and the settlement infection (held / saved / lost
 // places + clocks) through the same infection write; what she sent rides along so her own newer step is never undone.
 import { useEffect, useRef } from 'react'
 import { contribution, infectOf, intoInfection, intoSpread, parseLedger, type ClusterLedger } from './cluster-ledger'
@@ -44,8 +44,8 @@ export function useClusterLedger(o: {
       last.current = l
       const s1 = live.current.spread(); if (!s1) return l   // re-read: a clear may have landed while the request was out
       const sn1 = live.current.season()
-      const m = intoSpread(s1, live.current.smap(), l, sn1)
-      if (m.added.length || m.retaken.length || m.fell.length) live.current.apply(m.s, m.m)
+      const m = intoSpread(s1, live.current.smap(), l)
+      if (m.added.length || m.retaken.length) live.current.apply(m.s, m.m)
       if (sn1 !== null) { const i0 = loadInfection(sn1), i1 = intoInfection(i0, l, sn1 === sn ? sent : null); if (i1 !== i0) saveInfection(i1) }
       return l
     } catch { return null } finally { busy.current = false }

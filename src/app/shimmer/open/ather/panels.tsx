@@ -86,22 +86,10 @@ export function AreaView({ world, regionsByTile, cx, cz, fog, tileOff, waymarks 
     }
     for (const k of [...tiles.current.keys()]) if (!keep.has(k)) tiles.current.delete(k)
   }, [world, regionsByTile, cx, cz, fog, fog?.rev, tileOff, waymarks, bandG])
-  // M235 s2: over the picture, the zones lost (void, outlined) and the one under threat (pulses), in world metres
   const tx0 = Math.round(cx / TILE_M), ty0 = Math.round(cz / TILE_M)
-  const marks = [...regionsByTile].flatMap(([name, rs]) => { const t = world.byName.get(name); return t && Math.abs(t.tx - tx0) <= 1 && Math.abs(t.ty - ty0) <= 1 ? rs.filter(r => r.threat || r.state === 'lost').map(r => ({ ...r, key: `${name}|${r.id}|${r.poly[0]?.x}`, pts: r.poly.map(p => `${p.x + t.tx * TILE_M},${p.z + t.ty * TILE_M}`).join(' ') })) : [] })
   return (
     <div data-wilds-map style={{ position: 'relative', width: '100%', height: '100%' }}>
       <canvas ref={ref} style={{ width: '100%', height: '100%', display: 'block' }} />
-      {marks.length > 0 && (
-        <svg viewBox={`${(tx0 - 1.5) * TILE_M} ${(ty0 - 1.5) * TILE_M} ${3 * TILE_M} ${3 * TILE_M}`} preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
-          {marks.map(r => (
-            <polygon key={r.key} points={r.pts} vectorEffect="non-scaling-stroke" data-area-state={r.state} data-threat={r.threat ? '1' : undefined}
-              fill={r.threat ? 'rgba(200,120,255,0.18)' : 'none'} stroke={r.threat ? 'rgba(200,120,255,0.95)' : STATE_LOOK.lost.line} strokeWidth={r.threat ? 4 : 2} strokeLinejoin="round">
-              {r.threat && <animate attributeName="stroke-opacity" values="1;0.15;1" dur="1.1s" repeatCount="indefinite" />}
-            </polygon>
-          ))}
-        </svg>
-      )}
       {bandG && <BandMarks g={bandG} x0={(tx0 - 1.5) * TILE_M} z0={(ty0 - 1.5) * TILE_M} span={3 * TILE_M} />}
     </div>
   )
@@ -312,9 +300,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
                   {regions.filter(r => r.state !== 'unseen').map(r => (   // M70 s2: Unseen areas stay the plain map
                     <polygon key={r.id} points={r.poly.map(p => `${p.x},${p.z}`).join(' ')} vectorEffect="non-scaling-stroke"
                       data-area-state={r.state} fill={STATE_LOOK[r.state].fill}
-                      stroke={r.threat ? 'rgba(200,120,255,0.95)' : STATE_LOOK[r.state].line} strokeWidth={r.threat ? 4 : 2} strokeDasharray={STATE_LOOK[r.state].dash?.join(' ')} strokeLinejoin="round" data-threat={r.threat ? '1' : undefined}>
-                      {r.threat && <animate attributeName="stroke-opacity" values="1;0.15;1" dur="1.1s" repeatCount="indefinite" />}{/* M235 s2: a zone under threat pulses */}
-                    </polygon>
+                      stroke={STATE_LOOK[r.state].line} strokeWidth={2} strokeDasharray={STATE_LOOK[r.state].dash?.join(' ')} strokeLinejoin="round" />
                   ))}
                 </svg>
               )}

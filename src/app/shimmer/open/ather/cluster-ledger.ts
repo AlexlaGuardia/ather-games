@@ -11,8 +11,8 @@
 // Lost zones (neglect.ts) stay lost. No new infection rules: only `told` (and `assigned` under it) rises to the higher count.
 // ── s2 (Alex 11-28 20:3x "share both") ──
 // GREY RETAKES: a zone the grey takes back (spread-map rollSections' slow return; neglect.ts's loss) is taken back for the whole
-// cluster. The record carries each retake WHEN it happened (`grey`) and this season's lost zones (`lost`); per zone the LATEST of
-// its clear / retake wins, on every member's save, and a lost zone stays lost for its season.
+// cluster. The record carries each retake WHEN it happened (`grey`); per zone the LATEST of its clear / retake wins, on every
+// member's save. (M506: the old per-season lost zones (`lost`, the retired neglect) are ignored on read.)
 // SETTLEMENT INFECTION: the held / saved / lost places and their clocks (`infect`) are ONE cluster state while clustered.
 //   · JOIN (a member's first send since she joined; the server knows): the better state per place, SAVED > HELD > LOST (the analogue
 //     of s1's union), clocks from the keeper whose state won. Only one place can be held: two different held places keep the one
@@ -24,14 +24,14 @@
 //     written into her save every sync). Pings (`sent`) and given/opened stay each keeper's own. No new infection rules or numbers.
 // ★ PURE, and server-safe: type imports only (the API route parses with this file).
 import type { SpreadState } from './spread'
-import type { SpreadMap, Lost } from './spread-map'
+import type { SpreadMap } from './spread-map'
 import type { Infection } from './infection'
 
 /** the settlement infection as the cluster shares it (infection.ts Infection without the per-keeper pings, told / given / opened) */
 export interface LedgerActive { id: string; at: number; online: number; clue: number }
 export interface LedgerInfect { season: number; next: number | null; active: LedgerActive | null; saved: string[]; lost: string[] }
 export interface ClusterLedger { v: 1; /** zone id -> when it was cleared (ms) */ clean: Record<string, number>; /** clues told, the cluster's count */ told: number
-  /** s2: zone id -> when the grey took it back (ms) */ grey?: Record<string, number>; /** s2: zones lost (neglect.ts), newest season only */ lost?: Record<string, Lost>
+  /** s2: zone id -> when the grey took it back (ms) */ grey?: Record<string, number>
   /** s2: the one settlement infection state */ infect?: LedgerInfect }
 /** infection.ts CLUES (asserted equal in the test: this file may not import it, the route reads it) */
 export const LEDGER_CLUES = 7
@@ -66,11 +66,6 @@ export function parseLedger(v: unknown): ClusterLedger | null {
   const told = Number.isFinite(o.told) ? Math.max(0, Math.min(LEDGER_CLUES, Math.floor(o.told as number))) : 0
   const out: ClusterLedger = { v: 1, clean: times(o.clean), told }
   const grey = times(o.grey); if (Object.keys(grey).length) out.grey = grey
-  if (o.lost && typeof o.lost === 'object' && !Array.isArray(o.lost)) {
-    const lost: Record<string, Lost> = {}
-    for (const [id, l] of Object.entries(o.lost as Record<string, Partial<Lost>>).slice(0, LEDGER_MAX_IDS)) if (ID.test(id) && l && num(l.at) && num(l.season)) lost[id] = { at: Math.floor(l.at), season: Math.floor(l.season) }
-    if (Object.keys(lost).length) out.lost = lost
-  }
   const inf = parseInfect(o.infect); if (inf) out.infect = inf
   return out
 }
@@ -100,25 +95,19 @@ export function mergeInfect(a: LedgerInfect | undefined, b: LedgerInfect | undef
 export function unionLedger(a: ClusterLedger, b: ClusterLedger, join = true): ClusterLedger {
   const out: ClusterLedger = { v: 1, clean: sortRec(later(a.clean, b.clean)), told: Math.max(a.told, b.told) }
   const grey = later(a.grey, b.grey); if (Object.keys(grey).length) out.grey = sortRec(grey)
-  const all = { ...(a.lost ?? {}) }
-  for (const [id, l] of Object.entries(b.lost ?? {})) { const h = all[id]; if (!h || l.season > h.season || (l.season === h.season && l.at < h.at)) all[id] = l }
-  const top = Math.max(-1, ...Object.values(all).map(l => l.season))
-  const lost = Object.fromEntries(Object.entries(all).filter(([, l]) => l.season === top))
-  if (Object.keys(lost).length) out.lost = sortRec(lost)
   const inf = mergeInfect(a.infect, b.infect, join); if (inf) out.infect = inf
   return out
 }
 
 /** BETA M306 (Alex 11-30: "we reset the wilds but the ruined zones are still void"): the owner's Reset Wilds (M180) also resets the
  *  cluster's record, and from then on a send keeps only what happened AFTER the reset. Without the cut, the next union put every
- *  lost zone straight back into the reset keeper's fresh save (a mate's save, or her own still-open page, holds them). Clears,
- *  retakes and lost zones carry their own time, so each is cut by it; a held place that began before the reset is cut too. The
+ *  lost zone straight back into the reset keeper's fresh save (a mate's save, or her own still-open page, holds them). Clears
+ *  and retakes carry their own time, so each is cut by it; a held place that began before the reset is cut too. The
  *  clue count and the saved / lost settlement lists carry no time and pass (a mate's settlement story is still the cluster's). */
 export function ledgerSince(l: ClusterLedger, t: number): ClusterLedger {
   const keep = (r: Record<string, number> = {}) => Object.fromEntries(Object.entries(r).filter(([, at]) => at >= t))
   const out: ClusterLedger = { v: 1, clean: keep(l.clean), told: l.told }
   const grey = keep(l.grey); if (Object.keys(grey).length) out.grey = grey
-  const lost = Object.fromEntries(Object.entries(l.lost ?? {}).filter(([, x]) => x.at >= t)); if (Object.keys(lost).length) out.lost = lost
   if (l.infect) out.infect = l.infect.active && l.infect.active.at < t ? { ...l.infect, active: null } : l.infect
   return out
 }
@@ -126,32 +115,27 @@ export function ledgerSince(l: ClusterLedger, t: number): ClusterLedger {
 /** the shared half of her infection save */
 export const infectOf = (i: Infection): LedgerInfect => ({ season: i.season, next: i.next, active: i.active ? { id: i.active.id, at: i.active.at, online: i.active.online, clue: i.active.clue } : null, saved: [...i.saved].sort(), lost: [...i.lost].sort() })
 
-/** what this keeper's own save holds: its clear zones (each stamped when it was cleared), its retakes and lost zones, its clue count
+/** what this keeper's own save holds: its clear zones (each stamped when it was cleared), its retakes, its clue count
  *  and (s2) its settlement infection */
 export function contribution(s: SpreadState, m: SpreadMap, told: number, inf?: Infection | null): ClusterLedger {
-  const lost = m.lost ?? {}
   const clean: Record<string, number> = {}
-  for (const id of s.clean) if (!lost[id]) clean[id] = Math.floor(m.seen[id] ?? s.at)
-  return parseLedger({ v: 1, clean, told, grey: m.grey, lost, ...(inf ? { infect: infectOf(inf) } : {}) }) ?? emptyLedger()
+  for (const id of s.clean) clean[id] = Math.floor(m.seen[id] ?? s.at)
+  return parseLedger({ v: 1, clean, told, grey: m.grey, ...(inf ? { infect: infectOf(inf) } : {}) }) ?? emptyLedger()
 }
 
-/** the cluster's clears, retakes and lost zones written into this keeper's OWN save (LEAVE = EVERYTHING: it is already hers). Per zone
- *  the latest of clear / retake wins; a lost zone of `season` is lost here too. Same objects back = nothing new. */
-export function intoSpread(s: SpreadState, m: SpreadMap, l: ClusterLedger, season: number | null = null): { s: SpreadState; m: SpreadMap; added: string[]; retaken: string[]; fell: string[] } {
-  const have = new Set(s.clean), lost0 = m.lost ?? {}, lg = l.grey ?? {}
-  const ll = season === null ? {} : Object.fromEntries(Object.entries(l.lost ?? {}).filter(([id, x]) => x.season === season && !lost0[id]))
-  const fell = Object.keys(ll).sort()
-  const gone = (id: string) => !!lost0[id] || id in ll
-  const added = Object.keys(l.clean).filter(id => !have.has(id) && !gone(id) && !(m.grey[id] !== undefined && m.grey[id] >= l.clean[id]) && !(lg[id] !== undefined && lg[id] >= l.clean[id])).sort()
-  const retaken = s.clean.filter(id => !gone(id) && lg[id] !== undefined && lg[id] > Math.max(m.seen[id] ?? -Infinity, l.clean[id] ?? -Infinity)).sort()
-  if (!added.length && !retaken.length && !fell.length) return { s, m, added, retaken, fell }
+/** the cluster's clears and retakes written into this keeper's OWN save (LEAVE = EVERYTHING: it is already hers). Per zone
+ *  the latest of clear / retake wins. Same objects back = nothing new. */
+export function intoSpread(s: SpreadState, m: SpreadMap, l: ClusterLedger): { s: SpreadState; m: SpreadMap; added: string[]; retaken: string[] } {
+  const have = new Set(s.clean), lg = l.grey ?? {}
+  const added = Object.keys(l.clean).filter(id => !have.has(id) && !(m.grey[id] !== undefined && m.grey[id] >= l.clean[id]) && !(lg[id] !== undefined && lg[id] >= l.clean[id])).sort()
+  const retaken = s.clean.filter(id => lg[id] !== undefined && lg[id] > Math.max(m.seen[id] ?? -Infinity, l.clean[id] ?? -Infinity)).sort()
+  if (!added.length && !retaken.length) return { s, m, added, retaken }
   const grey = { ...m.grey }, seen = { ...m.seen }
   for (const id of added) { delete grey[id]; seen[id] = l.clean[id] }   // spread-map tend(), at the clear's own time
   for (const id of retaken) grey[id] = lg[id]                            // spread-map rollSections(), at the retake's own time
-  const drop = new Set([...retaken, ...fell])
+  const drop = new Set(retaken)
   const at = Math.max(s.at, ...added.map(id => l.clean[id]))
-  const m1: SpreadMap = { ...m, grey, seen, ...(fell.length ? { lost: { ...lost0, ...ll } } : {}) }
-  return { s: { ...s, at, clean: [...new Set([...s.clean, ...added])].filter(id => !drop.has(id)).sort() }, m: m1, added, retaken, fell }
+  return { s: { ...s, at, clean: [...new Set([...s.clean, ...added])].filter(id => !drop.has(id)).sort() }, m: { ...m, grey, seen }, added, retaken }
 }
 
 /** a place's state (which is held, saved, lost); the clocks (`next`, `online`) move on their own every tick and are merged by max */

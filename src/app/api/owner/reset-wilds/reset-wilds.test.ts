@@ -148,25 +148,25 @@ async function main() {
     check('M306 setup: a cluster of two', !!cid && C.getCluster(m.user_id)?.cluster_id === cid)
     check('M306 setup: C saved', casOpenSave(c.user_id, 0, JSON.stringify(mkdoc(c.user_id)), 'dC') === 1)
     const T0 = Date.now() - 86_400_000
-    const old = { v: 1 as const, clean: { 'z0,2': T0 }, told: 3, grey: { 'z1,2': T0 }, lost: { 'z0,1': { at: T0, season: 1 }, 'z1,3': { at: T0 + 5, season: 1 } } }
+    const old = { v: 1 as const, clean: { 'z0,2': T0 }, told: 3, grey: { 'z1,2': T0 } }
     C.clusterLedger(c.user_id, old); C.clusterLedger(m.user_id, old)
     const pre = C.clusterLedger(c.user_id, null)
-    check('M306 setup: the record holds 2 lost zones', pre.ok && Object.keys(pre.value.lost ?? {}).length === 2, JSON.stringify(pre))
+    check('M306 setup: the record holds the old clear + retake', pre.ok && pre.value.clean['z0,2'] === T0 && pre.value.grey?.['z1,2'] === T0, JSON.stringify(pre))
     const dj = await (await ownerReq({ username: 'testwilds_c', dry: true })).json()
-    check('M306 dry names the cluster and writes nothing', dj.cluster === cid && Object.keys((C.clusterLedger(c.user_id, null) as { value: { lost?: object } }).value.lost ?? {}).length === 2, JSON.stringify(dj))
+    check('M306 dry names the cluster and writes nothing', dj.cluster === cid && (C.clusterLedger(c.user_id, null) as { value: { clean: Record<string, number> } }).value.clean['z0,2'] === T0, JSON.stringify(dj))
     const rj = await (await ownerReq({ username: 'testwilds_c' })).json()
     check('M306 the reset says it reset the cluster', rj.cluster === cid && rj.removed.length === WILDS_KEYS.length, JSON.stringify(rj))
     const after = C.clusterLedger(c.user_id, null)
-    check('★ M306 the record is empty after the reset (no lost, no clears, no retakes)', after.ok && !after.value.lost && !after.value.grey && !Object.keys(after.value.clean).length, JSON.stringify(after))
+    check('★ M306 the record is empty after the reset (no clears, no retakes)', after.ok && !after.value.grey && !Object.keys(after.value.clean).length, JSON.stringify(after))
     // the mate's save (and C's own still-open page) still hold the old Wilds and send them: cut by the reset
     const stale = C.clusterLedger(m.user_id, old)
-    check('★ M306 a send holding the old lost zones does not put them back', stale.ok && !stale.value.lost && !Object.keys(stale.value.clean).length, JSON.stringify(stale))
+    check('★ M306 a send holding the old Wilds does not put them back', stale.ok && !stale.value.grey && !Object.keys(stale.value.clean).length, JSON.stringify(stale))
     const staleOwn = C.clusterLedger(c.user_id, old)
-    check('★ M306 nor does her own open page', staleOwn.ok && !staleOwn.value.lost, JSON.stringify(staleOwn))
-    // after the reset the rules run as before: a new loss and a new clear travel
+    check('★ M306 nor does her own open page', staleOwn.ok && !staleOwn.value.grey && !Object.keys(staleOwn.value.clean).length, JSON.stringify(staleOwn))
+    // after the reset the rules run as before: a new clear travels (M506: the neglect's lost zones are retired)
     const T1 = Date.now() + 1000
-    const fresh = C.clusterLedger(m.user_id, { v: 1, clean: { 'z4,4': T1 }, told: 0, lost: { 'z5,5': { at: T1, season: 1 } } })
-    check('M306 a loss / clear after the reset still travels (M235 + M161 unchanged)', fresh.ok && !!fresh.value.lost?.['z5,5'] && fresh.value.clean['z4,4'] === T1, JSON.stringify(fresh))
+    const fresh = C.clusterLedger(m.user_id, { v: 1, clean: { 'z4,4': T1 }, told: 0 })
+    check('M306 a clear after the reset still travels (M161 unchanged)', fresh.ok && fresh.value.clean['z4,4'] === T1, JSON.stringify(fresh))
     const row = accountsDb().prepare('SELECT data FROM cluster_ledgers WHERE cluster_id = ?').get(cid) as { data: string }
     check('M306 the reset stamp stays in the row across later sends', typeof JSON.parse(row.data).reset === 'number')
     // a keeper in no cluster: the reply says so

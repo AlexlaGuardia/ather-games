@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { contribution, emptyLedger, infectOf, intoInfection, intoSpread, mergeInfect, parseLedger, unionLedger, LEDGER_CLUES, LEDGER_MAX_IDS, type ClusterLedger, type LedgerInfect } from './cluster-ledger'
 import { CLUES, freshInfection, step, INFECT_WEEK_MS, type Infection } from './infection'
 import { freshSpread, type SpreadState } from './spread'
-import { freshMap, type SpreadMap } from './spread-map'
+import { freshMap, parseMap, type SpreadMap } from './spread-map'
 import { _openAt, accountsDb, upsertGoogleAccount, claimUsername, addFriend, acceptFriend } from '@/lib/accounts/db'
 import * as C from '@/lib/accounts/clusters'
 
@@ -43,9 +43,12 @@ ok(JSON.stringify(unionLedger(u, u)) === JSON.stringify(u) && JSON.stringify(uni
   ok(!r.added.includes('z5,5'), 'a zone the grey took back on her ground AFTER that clear stays grey (spread-map\'s rule)')
   const r2 = intoSpread(A.s, m, unionLedger(u, { v: 1, clean: { 'z5,5': 500 }, told: 0 }))
   ok(r2.added.includes('z5,5') && r2.m.grey['z5,5'] === undefined, 'a LATER clear by anyone clears it again (grey dropped)') }
-{ const m: SpreadMap = { ...A.m, lost: { 'z5,5': { at: 1, season: 1 } } }
-  ok(!intoSpread(A.s, m, u).added.length, 'a zone lost here (neglect) stays lost')
-  ok(!('z5,5' in contribution({ ...A.s, clean: [...A.s.clean, 'z5,5'] }, m, 0).clean), 'and a lost zone is never sent') }
+{ // M506: the retired neglect's lost zones (an old save / an old mate's send) are ignored, never a void again
+  const old = parseMap({ ...A.m, threat: { id: 'z5,5', by: 'z1,1', at: 1, until: 2 }, lost: { 'z5,5': { at: 1, season: 1, beam: 1 } }, calm: 3 })
+  ok(!('lost' in old) && !('threat' in old) && !('calm' in old) && old.zones === A.m.zones && Object.keys(old.seen).join() === Object.keys(A.m.seen).join(), 'M506: an old save with neglect fields loads, the fields dropped')
+  const sent = parseLedger({ v: 1, clean: { 'z5,5': 300 }, told: 0, lost: { 'z5,5': { at: 1, season: 1 } } })
+  ok(!!sent && !('lost' in sent) && sent.clean['z5,5'] === 300, 'M506: an old send holding lost zones parses, the lost zones dropped')
+  ok(intoSpread(A.s, A.m, sent!).added.includes('z5,5'), 'M506: and its clear still travels') }
 { const i0 = { ...freshInfection(1), told: 2, assigned: 2 }, i1 = intoInfection(i0, u)
   ok(i1.told === 4 && i1.assigned === 4, '★ her clue count rises to the cluster\'s')
   const hi = { ...freshInfection(1), told: 5, assigned: 6 }; ok(intoInfection(hi, u) === hi, 'a higher count of her own is never lowered (same object)') }
@@ -67,12 +70,7 @@ ok(JSON.stringify(unionLedger(u, u)) === JSON.stringify(u) && JSON.stringify(uni
   ok(rb2.added.includes('z1,2') && rb2.m.grey['z1,2'] === undefined, 's2: a LATER clear by anyone wins it back for all')
   const early = intoSpread(B.s, B.m, unionLedger(u, { v: 1, clean: {}, told: 0, grey: { 'z1,2': 120 } }))
   ok(!early.retaken.length, 's2: a retake OLDER than her own clear does not undo it (latest wins)')
-  // lost zones (neglect.ts): lost for the whole cluster, this season
-  const lostL = unionLedger(u, { v: 1, clean: {}, told: 0, lost: { 'z5,5': { at: 800, season: 3 } } })
-  const rl = intoSpread(B.s, B.m, lostL, 3)
-  ok(rl.fell.join() === 'z5,5' && rl.m.lost?.['z5,5']?.season === 3 && !rl.s.clean.includes('z5,5'), '★ s2: a zone lost for A is lost in B\'s save')
-  ok(!intoSpread(B.s, B.m, lostL, 4).fell.length, 's2: a lost zone of another season is not (the Core breathed it back)')
-  ok(!unionLedger(lostL, { v: 1, clean: {}, told: 0, lost: { 'z7,7': { at: 1, season: 4 } } }).lost?.['z5,5'], 's2: the record keeps only the newest season\'s lost zones') }
+}
 
 // settlement infection: two different states
 const inf = (o: Partial<Infection>): Infection => ({ ...freshInfection(2), next: 5000, ...o })
@@ -213,8 +211,8 @@ C.takeBackCorner(ash)
 // ── wiring (the page and the hook) ──
 const pg = readFileSync(join(process.cwd(), 'src/app/shimmer/open/ather/page.tsx'), 'utf8'), hk = readFileSync(join(process.cwd(), 'src/app/shimmer/open/ather/use-cluster-ledger.tsx'), 'utf8')
 ok(/useClusterLedger\(\{ on: !!cl0\.view\?\.members\.some\(m => m\.user_id === cl0\.me\)/.test(pg), 'the page syncs only while she stands in a cluster')
-ok(/if \(m\.added\.length \|\| m\.retaken\.length \|\| m\.fell\.length\) live\.current\.apply\(m\.s, m\.m\)/.test(hk) && /if \(i1 !== i0\) saveInfection\(i1\)/.test(hk), 'every reply (clears, s2 retakes + lost zones, the infection) is written into her own save (so leaving keeps it)')
-ok(/contribution\(s, smap\(\), inf\?\.told \?\? 0, inf\)/.test(hk) && /intoSpread\(s1, live\.current\.smap\(\), l, sn1\)/.test(hk), 's2: the hook sends her infection and reads lost zones for her season')
+ok(/if \(m\.added\.length \|\| m\.retaken\.length\) live\.current\.apply\(m\.s, m\.m\)/.test(hk) && /if \(i1 !== i0\) saveInfection\(i1\)/.test(hk), 'every reply (clears, s2 retakes, the infection) is written into her own save (so leaving keeps it)')
+ok(/contribution\(s, smap\(\), inf\?\.told \?\? 0, inf\)/.test(hk) && /intoSpread\(s1, live\.current\.smap\(\), l\)/.test(hk), 's2: the hook sends her infection and folds the record into her save')
 ok(!/loadInfection|saveInfection/.test(pg), 'the page still never reads the infection save itself')
 
 try { unlinkSync(path) } catch { /* tmp */ }

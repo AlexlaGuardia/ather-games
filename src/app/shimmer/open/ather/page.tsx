@@ -260,8 +260,6 @@ import { fuseZones, mergeRegions } from './zones'
 import { CITIES as BAKED_CITIES, districtIdAt, migrateZones, rollCreep, type ZoneState, type City as DCity } from './districts'   // BETA M445 s2: DISTRICTS ARE THE ZONES (Alex 12-05)
 import { applyDistrictEdits, type DistrictEdits } from './district-edits'   // BETA M445 s3: Alex's published district lines over the proposal
 import { zoneModel, cleanOf, downAt, absorb, greyAt, settlementLedgerNode, districtFirst, loadZones, saveZones } from './district-wire'
-import { withLost, lostDepthAt, type LostGround } from './lost-void'   // M235 s2
-import { BlackLight, pickPillar } from './black-light'   // M235 s2
 import { loadMap, saveMap, freshMap, startRule, toZones, ZONE_RULE, areaState, uncover, tend, firstLook, changes, growLine, clearLine, firstLine, type SpreadMap, type AreaState } from './spread-map'   // M70 s2
 import { TouchControls, type TouchAction } from '../shared/touch-controls'
 import { isTouchOnly, pressKey, touch } from '../shared/touch'
@@ -610,7 +608,7 @@ function AtherSliceGame() {
         const P = BRIGHTSTEAD_PLAZA_TOWER, base = w.keepOut
         w.keepOut = (x: number, z: number) => (x > P.x0 - 6 && x < P.x0 + P.w + 6 && z > P.z0 - 6 && z < P.z0 + P.d + 6) || !!base?.(x, z)
       }
-      w.voids = voidsRef.current = baseVoids.current = makeVoids(idx, nw ?? null, [], voidEditsLive())   // M41: the cloud voids between zones, carved as each tile parses
+      w.voids = voidsRef.current = makeVoids(idx, nw ?? null, [], voidEditsLive())   // M41: the cloud voids between zones, carved as each tile parses
       await stream(w, GREG_WAYMARK.x, GREG_WAYMARK.z)
       // M360 s7: ?tower=1 with its city: the site is read on the trees as they first stood (s6's pick), then the city's ground
       // keeps out every Wilds tree / crystal / stone and the tiles under it parse again. No flag = nothing here runs.
@@ -854,7 +852,7 @@ function AtherSliceGame() {
   }, [visitHost, visitReady])
   // ── M41 CLOUD VOIDS: a fall costs time, never gore. Over the edge -> a short fade -> set down at the last crossing you used,
   // else the last waymark (Greg's stone when you hold none).
-  const voidsRef = useRef<VoidField | null>(null), baseVoids = useRef<VoidField | null>(null)   // M235 s2: base = the cloud voids alone (voidsRef adds the lost zones)
+  const voidsRef = useRef<VoidField | null>(null)
   const lastCross = useRef<{ x: number; z: number } | null>(null)
   const wwRef = useRef<WildsWorld | null>(null); wwRef.current = ww
   const wayRef = useRef<Waymark[]>([]); wayRef.current = waymarks
@@ -907,7 +905,6 @@ function AtherSliceGame() {
   const [smap, setSmapState] = useState<SpreadMap>(() => (typeof window === 'undefined' ? freshMap() : loadMap()))
   const smapRef = useRef(smap); smapRef.current = smap
   const setSmap = (m: SpreadMap) => { if (m === smapRef.current) return; smapRef.current = m; saveMap(m); setSmapState(m) }
-  const lostKey = Object.keys(smap.lost ?? {}).sort().join('|'), lostIds = useMemo(() => new Set(lostKey ? lostKey.split('|') : []), [lostKey])   // M235 s2
   const ownerAt = (x: number, z: number) => { const w = wwRef.current; if (!w) return null; const { tx, ty } = tileOf(x, z), t = w.at(tx, ty); return t ? zoneId(ownerOf(nodesByTile.get(t.name) ?? [], x, z)?.id) : null }
   // BETA M445 s2 DISTRICTS ARE THE ZONES (districts.ts rules, district-wire.ts bridge): the zone state is the truth, the spread
   // ledger's `clean` is derived from it. A city's districts are nodes at their champion spots (allNodes); the old zones inside a ring
@@ -979,24 +976,7 @@ function AtherSliceGame() {
   // While she stands in a cluster her clears + clue count go up and the cluster's come back into her own save, so leaving keeps it all.
   useClusterLedger({ on: !!cl0.view?.members.some(m => m.user_id === cl0.me), spread: () => spreadRef.current, smap: () => smapRef.current, season: () => netRef.current?.season ?? null,
     apply: (s, m) => { setSmap(m); const zs = zonesRef.current, zm = zmodelRef.current; if (zs && zm) putZones(absorb(zs, zm, s.clean, clock())); else { saveSpread(s); spreadRef.current = s; setSpread(s) } }, rev: spread?.clean.join() ?? '' })
-  const ownNodes = useMemo(() => spread ? allNodes.filter(n => !spread.clean.includes(n.id) && !lostIds.has(n.id)) : [], [allNodes, spread, lostIds])   // M235 s2: a lost zone has no champion (it is void)
-  // M235 s2: a LOST zone is void in the world (lost-void.ts): the field the tiles carve with, and the loaded tiles it touches re-parse
-  const lostGround = useMemo<LostGround>(() => ({ tileAt: (x, z) => { const w = wwRef.current; if (!w) return null; const { tx, ty } = tileOf(x, z), t = w.at(tx, ty); if (!t) return null; const cx = tx * TILE_M, cz = ty * TILE_M; return { sections: nodesByTile.get(t.name) ?? [], x0: cx - TILE_M / 2, z0: cz - TILE_M / 2, x1: cx + TILE_M / 2, z1: cz + TILE_M / 2 } }, zoneOf: id => fused.zoneOf.get(id) ?? id, lost: lostIds }), [nodesByTile, fused, lostIds]) // eslint-disable-line react-hooks/exhaustive-deps
-  const lostGroundRef = useRef(lostGround); lostGroundRef.current = lostGround
-  const lostApplied = useRef(''), lostSafe = useRef<{ x: number; z: number } | null>(null)
-  useEffect(() => {
-    const w = wwRef.current; if (!ww || !w || !baseVoids.current || lostApplied.current === lostKey) return
-    const was = new Set(lostApplied.current ? lostApplied.current.split('|') : []); lostApplied.current = lostKey
-    w.voids = voidsRef.current = withLost(baseVoids.current, lostGround) ?? baseVoids.current
-    const touched = new Set<string>()
-    for (const z of [...was, ...lostIds]) if (was.has(z) !== lostIds.has(z)) for (const sec of fused.members.get(z) ?? []) touched.add(sec.slice(0, sec.lastIndexOf(':')))
-    let drop = false; for (const name of touched) if (w.loaded.delete(name)) drop = true
-    if (drop) { const p = zoneRef0.current === 'wilds' ? pos.current : GREG_WAYMARK; stream(w, p.x, p.z).then(() => setWrev(w.rev)) }
-  }, [ww, lostKey, lostGround]) // eslint-disable-line react-hooks/exhaustive-deps
-  /** the black light over the zone lost last: M278 a ONE-SHOT beam (black-light pickPillar: unplayed, within a game day of the fall);
-   *  BlackLight puts it on the horizon when far or from the garden, and stamps the play (playBeam) so it never draws again */
-  const pillar = useMemo(() => pickPillar(smap.lost ?? {}, id => allNodes.find(x => x.id === id) ?? null, clock()), [lostKey, allNodes]) // eslint-disable-line react-hooks/exhaustive-deps
-  const playBeam = useCallback((id: string, t: number) => { const m = smapRef.current, l = m.lost?.[id]; if (l && l.beam === undefined) setSmap({ ...m, lost: { ...m.lost, [id]: { ...l, beam: t } } }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const ownNodes = useMemo(() => spread ? allNodes.filter(n => !spread.clean.includes(n.id)) : [], [allNodes, spread])
   const nodes = useMemo(() => { if (!guest.ledger) return ownNodes; const c = new Set(guest.ledger.clean); return allNodes.filter(n => !c.has(n.id)) }, [allNodes, ownNodes, guest.ledger])
   // ownership is per tile (a node owns the nearest ground in ITS tile), the same rule the tile's borders are drawn with
   const nodeOwner = useMemo(() => ww && allNodes.length ? (x: number, z: number) => {
@@ -1026,7 +1006,7 @@ function AtherSliceGame() {
   const infAll = useMemo(() => net && ww ? infectNodes(infectionRef.current.state, net.settlements, p => championSpot(p, builtFolkSpots(p, folkOf(p, net.season), net.season), (x, z) => ww.walkable(x, z)), (x, z) => { const { tx, ty } = tileOf(x, z); return ww.at(tx, ty)?.name ?? '' }, BIOME.meadow) : NO_NODES, [net, ww, wrev, infKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const infNodes = infAll
   /** the settlements that stand (a lost one is gone until the season purge) */
-  const standing = useMemo(() => net && (infection.lost.length || lostIds.size) ? { ...net, settlements: net.settlements.filter(p => !infection.lost.includes(p.id) && !lostIds.has(ownerAt(p.x, p.z) ?? '')) } : net, [net, infKey, lostIds]) // eslint-disable-line react-hooks/exhaustive-deps   // M235 s2: a lost zone takes its settlement
+  const standing = useMemo(() => net && infection.lost.length ? { ...net, settlements: net.settlements.filter(p => !infection.lost.includes(p.id)) } : net, [net, infKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const standingRef = useRef(standing); standingRef.current = standing
   const fightNodes = useMemo(() => { if (!infNodes.length) return nearNodes; const p = pos.current; return [...nearNodes, ...infNodes.filter(n => Math.abs(n.x - p.x) < 450 && Math.abs(n.z - p.z) < 450)] }, [nearNodes, infNodes])
   // M445 s4: the GROUND (HUD tag, waymarks, __ather.ownerAt) asks the district first: inside a ring the old zones are always clean, so an
@@ -1044,12 +1024,12 @@ function AtherSliceGame() {
   const nodesRef0 = useRef<WildsNode[]>([]); nodesRef0.current = ownNodes   // M70 s1: Chamomile's ask aims at the nearest
   // each loaded tile's borders in its LOCAL coords (the minimap composes per tile; the fold map shows the tile you are in)
   const regionsByTile = useMemo(() => {
-    const m = new Map<string, { id: string; poly: { x: number; z: number }[]; state: AreaState; threat?: boolean }[]>()
+    const m = new Map<string, { id: string; poly: { x: number; z: number }[]; state: AreaState }[]>()
     if (!ww) return m
     for (const name of ww.loaded.keys()) {
       const t = ww.byName.get(name)!, ox = t.tx * TILE_M, oz = t.ty * TILE_M
       const local = (nodesByTile.get(name) ?? []).map(n => ({ ...n, x: n.x - ox, z: n.z - oz }))
-      m.set(name, mergeRegions(nodeRegions(local, TILE_M, TILE_M), id => fused.zoneOf.get(id) ?? id).map(r => ({ ...r, state: areaState(viewMap(smap), r.id, infectedSet.has(r.id)), threat: !guest.ledger && smap.threat?.id === r.id })))   // M70 s2, M235 (+ s2 threat): one outline + one of three states per zone
+      m.set(name, mergeRegions(nodeRegions(local, TILE_M, TILE_M), id => fused.zoneOf.get(id) ?? id).map(r => ({ ...r, state: areaState(viewMap(smap), r.id, infectedSet.has(r.id)) })))   // M70 s2, M235: one outline + one of three states per zone
       for (const n of infNodes) { const st = n.tile === name && net?.settlements.find(p => infectId(p.id) === n.id); if (st) m.get(name)!.push({ id: n.id, state: 'hollow', poly: Array.from({ length: 24 }, (_, k) => ({ x: st.x - ox + Math.cos(k * Math.PI / 12) * INFECT_R, z: st.z - oz + Math.sin(k * Math.PI / 12) * INFECT_R })) }) }   // M128
     }
     return m
@@ -1072,14 +1052,7 @@ function AtherSliceGame() {
       state: (id: string) => areaState(viewMap(smapRef.current), id, infectedSet.has(id)), place: placeOf, grey: () => Object.keys(viewMap(smapRef.current).grey), rule: smapRef.current.rule ?? null,
       infected: (id: string) => infectedSet.has(id), zones: allNodes.length, sections: rawNodes.length, zoneOf: (id: string) => fused.zoneOf.get(id) ?? null,
       members: (id: string) => fused.members.get(id) ?? [], clean: () => [...(spreadRef.current?.clean ?? [])], exempt: () => ZONE_RULE,
-      // M235 s2 (m235-lost-check): read the neglect state; CHECK-ONLY seed: zone c cleared + zone i uncovered infected `ago` game days back
-      neglect: () => ({ threat: smapRef.current.threat ?? null, lost: smapRef.current.lost ?? {}, calm: smapRef.current.calm ?? null, season: netRef.current?.season ?? null }),
-      lostDepth: (x: number, z: number) => lostDepthAt(lostGroundRef.current, x, z), height: (x: number, z: number) => wwRef.current?.heightAt(x, z) ?? null, loaded: (x: number, z: number) => !!wwRef.current?.tileAtPoint(x, z),
-      neglectTick: () => { const c = spreadRef.current; if (c) catchUp(c); return smapRef.current.threat ?? null },
-      seedNeglect: (c: string, i: string, ago: number) => { const cur = spreadRef.current; if (!cur) return false; const t = clock() - ago * GAME_DAY_MS, m0 = smapRef.current, { threat: _t, calm: _c, ...m } = m0; void _t; void _c
-        const grey = { ...m.grey }; delete grey[c]; delete grey[i]
-        setSmap({ ...m, seen: { ...m.seen, [c]: t, [i]: t }, grey, ...(m.rule ? { rule: { ...m.rule, since: Math.min(m.rule.since, t - 7 * GAME_DAY_MS) } } : {}) })
-        const s = { ...cur, clean: [...cur.clean.filter(k => k !== i && k !== c), c] }; saveSpread(s); spreadRef.current = s; setSpread(s); return true } })   // checks read it (m70-spread-check, m235-zones-check)
+      height: (x: number, z: number) => wwRef.current?.heightAt(x, z) ?? null, loaded: (x: number, z: number) => !!wwRef.current?.tileAtPoint(x, z) })   // checks read it (m70-spread-check, m235-zones-check)
     tick(); const id = setInterval(tick, 4000); return () => clearInterval(id)
   }, [zone.kind, ww, nodeOwner, infectedSet, allNodes, viewMap]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {   // M70 s2: spread.map.first, Chamomile's line the first time the spread map is opened with ground uncovered (once)
@@ -1516,11 +1489,6 @@ function AtherSliceGame() {
     pos.current = { x: lc.px, z: lc.pz, grounded: !lc.airborne, swimming: lc.swimming }
     { const sd = swimDef.current; lc.swimHold = sd ? sd.hold : null; lc.swimMult = sd ? sd.mult : 1   // M273 s4: the swimmer (none = she bobs)
       swimAt.current = { x: lc.px, y: lc.py, z: lc.pz, yaw, vx: lc.hvx, vz: lc.hvz, held: !!lc.swimHeld, swimming: lc.swimming, top: lc.swimTop ?? lc.py } }
-    { const G = lostGroundRef.current   // M235 s2: a lost zone is a HARD edge: the keeper stops on its border, never falls in
-      if (G.lost.size && zoneRef0.current === 'wilds' && !sinkRef.current) {
-        if (lostDepthAt(G, lc.px, lc.pz) > 0) { const k = lostSafe.current; if (k) { lc.px = k.x; lc.pz = k.z; lc.hvx = 0; lc.hvz = 0; pos.current = { ...pos.current, x: k.x, z: k.z } } }
-        else lostSafe.current = { x: lc.px, z: lc.pz }
-      } }
     { const v = voidsRef.current   // M41: on a crossing = the place to come back to; in a void = over the edge
       if (v && zoneRef0.current === 'wilds') {
         if (sinkRef.current) return   // falling: the sink owns the body (void v2)
@@ -2982,7 +2950,6 @@ function AtherSliceGame() {
         {crucible && <CrucibleView c={crucible} />}   {/* M493 s2 */}
         {zone.kind === 'wilds' && city && <CityView city={city} />}   {/* M360 s6 */}
         {zone.kind === 'wilds' && lostRuins.length > 0 && <LostGroundsView ruins={lostRuins} wakes={lostWakes} now={lostClock} />}   {/* M384 s1 */}
-        {pillar && <BlackLight key={pillar.id} at={pillar} start={pillar.beam} onPlay={t => playBeam(pillar.id, t)} home={zone.kind === 'wilds' ? null : GREG_WAYMARK} keeper={zone.kind === 'wilds' ? pos : poseRef} now={clock} />}   {/* M235 s2: the lost zone's black light */}
         {zone.kind === 'wilds' && ww && <><CloudReefs layout={reefLayout} /><CloudDeck squares={deckLayout} size={TILE_M} y={WILDS_WATER_Y - 0.1} /><HorizonRing y={WILDS_WATER_Y} /></>}   {/* M24: the sea turns to cloud past the map */}
         {zone.kind === 'glade' && <><MoonwellPool ground={ground} stowed={() => stanceRef.current.kind === 'stowed'} /><GladeLots ground={gladeLand} /></>}   {/* M67 s1b-2: the Glade's backdrop in Greg's garden */}
         {zone.kind === 'glade' && <GladeGreg land={gladeLand} loaded={(x, z) => { const y = gladeZoneGround(x, z); return Number.isFinite(y) ? y : null }} tour={tour} hold={panel?.kind === 'talk' || panel?.kind === 'greg'} keeper={poseRef} onArrive={onTourArrive} live={gregLive} />}
