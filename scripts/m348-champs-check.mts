@@ -27,6 +27,7 @@ let fails = 0
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const errs: string[] = []
 const ONLY6 = process.argv.includes('--only6')
+const MUT_HIT = process.argv.includes('--mut-hit')   // M446 s24 mutation: B2's round goes into K1's champion, so 'A2 applied it to K3 only' must go red
 const CODE2 = 'HS' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X')
 const CODE = 'HZ' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X')
 const rid = (p: string) => p + Math.random().toString(36).slice(2, 8), IDA = rid('p_aa'), IDB = rid('p_bb'), IDC = rid('p_cc')
@@ -206,7 +207,8 @@ if (!process.argv.includes('--no6')) try {
   await sleep(1500)
   const fired = await poll(async () => b.evaluate((id: string) => { const C = (window as any).__ather.combat(), h = [C.champ, ...(C.champs ?? [])].find((x: any) => x?.nodeId === id)
     if (!h || h.state === 'rise' || h.state === 'submerge' || h.state === 'home') return false
-    C.rounds.push({ x: h.x + 1.8, y: h.y + 1.7, z: h.z, vx: -50, vy: 0, vz: 0, life: 1, dmg: 37, crit: 37 }); return true }, K3.id), 60000)
+    C.rounds.push({ x: h.x + 1.8, y: h.y + 1.7, z: h.z, vx: -50, vy: 0, vz: 0, life: 1, dmg: 37, crit: 37 }); return true }, MUT_HIT ? K1.id : K3.id), 60000)
+  if (MUT_HIT) console.log(`   MUTATION --mut-hit applied: B2's round went into ${K1.id}, not ${K3.id} (leg 6's last assert must go red)`)
   ok(fired > 0, `6. B2 puts a round into the ${K3.id} it draws (${fired.toFixed(1)} s)`)
   const hit = await poll(async () => { const l = await all(a), k3 = l.find(x => x.node === K3.id), k1 = l.find(x => x.node === K1.id); return !!k3 && !!k1 && k3.hp < 400 && k1.hp === 400 }, 15000)
   ok(hit > 0, `6. A2 applied it to ${K3.id} only (A2 all ${JSON.stringify(await all(a))})`)
