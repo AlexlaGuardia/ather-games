@@ -5,14 +5,18 @@
 //   3. walking ACROSS a crossing works: the keeper ends up in the next region, and is not thrown back
 //   4. stepping into the void after that sets the keeper down at the crossing just used
 //   5. 0 page errors
-//   COORD_WIN=world npx tsx scripts/voids-check.mts http://localhost:3201 [--out dir]
+//   COORD_WIN=world npx tsx scripts/voids-check.mts http://localhost:3201 [--out dir] [--mut-offline]
+// M446 s26 (12-08): the v2 map's void-brush layer (world/ather2-edits.json, ~32k cells) erased or widened every border beside the
+// shown necks: no straight strip with land on BOTH sides is left. So the setup reads the GAME's void weight (__ather.voidAt) on lines
+// across the neck's border and picks, per leg, a land -> deep transition: leg 2 from the -u side, leg 4 from the +u side (the side
+// the keeper crossed to). Asserts unchanged. --mut-offline = the old pick (the bake's field, no brush): must go red.
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { makeVoids, VOID_HALF, VOID_FADE, type IndexLike } from '../src/app/shimmer/open/ather/wilds-voids'
 import { withGlade, type Network } from '../src/app/shimmer/open/ather/network'
 import { GREG_WAYMARK } from '../src/app/shimmer/open/ather/waymarks'
-import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
-import { installGameClock, waitFor } from './lib/game-time.mts'
+import { WILDS_DIR, liveVoidEdits } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { installGameClock, waitFor, waitGameSeconds } from './lib/game-time.mts'
 const url = process.argv[2] ?? 'http://localhost:3201', oi = process.argv.indexOf('--out'), out = oi > 0 ? process.argv[oi + 1] : '/tmp/voids-check'
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -20,15 +24,18 @@ let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const index = JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as IndexLike & { tiles: { name: string; tx: number; ty: number }[] }
 const net = withGlade(JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network)
-const V = makeVoids(index, net)
+const V0 = makeVoids(index, net)   // the bake alone (the old pick; --mut-offline)
+const V = makeVoids(index, net, [], await liveVoidEdits(url))   // as the page: the bake + the live brush layer (necks it kills are not shown)
 // --mut-offline (mutation): pick the edge on the offline bake's field again (the stale pick): must go red
 const MUT_OFFLINE = process.argv.includes('--mut-offline')
 if (MUT_OFFLINE) console.log('   MUTATION applied: --mut-offline (edge from the offline void field)')
 
-// the neck nearest Moonwell, and a stretch of its border (>= 40 m from the neck) that is full void
+// the necks nearest Moonwell first; the first whose border has a clean land -> deep transition on each side (read in the page, below)
 const GX = GREG_WAYMARK.x, GZ = GREG_WAYMARK.z
-const neck = V.crossings.filter(c => c.kind === 'neck').sort((a, b) => Math.hypot(a.x - GX, a.z - GZ) - Math.hypot(b.x - GX, b.z - GZ))[0]
-const across = neck.axis === 'v' ? { x: 1, z: 0 } : { x: 0, z: 1 }, along = neck.axis === 'v' ? { x: 0, z: 1 } : { x: 1, z: 0 }
+const necks = (MUT_OFFLINE ? V0 : V).crossings.filter(c => c.kind === 'neck').sort((a, b) => Math.hypot(a.x - GX, a.z - GZ) - Math.hypot(b.x - GX, b.z - GZ))
+let neck = necks[0]
+const acrossOf = (n: typeof neck) => n.axis === 'v' ? { x: 1, z: 0 } : { x: 0, z: 1 }, alongOf = (n: typeof neck) => n.axis === 'v' ? { x: 0, z: 1 } : { x: 1, z: 0 }
+let across = acrossOf(neck), along = alongOf(neck)
 const tileOf = (x: number, z: number) => index.tiles.find(t => t.tx === Math.floor((x + 500) / 1000) && t.ty === Math.floor((z + 500) / 1000))!
 const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz)
 const side = (x: number, z: number) => Math.sign((x - neck.x) * across.x + (z - neck.z) * across.z)
@@ -49,6 +56,51 @@ const st = () => A('state') as Promise<{ px: number; py: number; pz: number }>
 const shot = async (n: string) => { await sleep(3000); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
 const near = (s: { px: number; pz: number }, x: number, z: number, r: number) => Math.hypot(s.px - x, s.pz - z) < r
 
+// the pick, on the GAME's void field (read at home: the page builds it with the index, before any Wilds tile)
+const R = VOID_HALF + VOID_FADE + 3, U = 80, STEP = 2
+type Leg = { x: number; z: number; dir: 1 | -1; deep: { x: number; z: number } }   // start (on land, 3 m out of the lip), walk dir along `across`
+const lines = (n: typeof neck) => { const a = alongOf(n), c = acrossOf(n), out: { x: number; z: number }[][] = []
+  for (const d of [40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150]) for (const sg of [1, -1]) {
+    const row: { x: number; z: number }[] = []; for (let u = -U; u <= U; u += STEP) row.push({ x: n.x + a.x * d * sg + c.x * u, z: n.z + a.z * d * sg + c.z * u }); out.push(row) }
+  return out }
+const readW = async (pts: { x: number; z: number }[][]) => p.evaluate(`(${JSON.stringify(pts)}).map(r => r.map(q => window.__ather.voidAt(q.x, q.z).w))`) as Promise<number[][]>
+// a land -> deep transition on one line: >= 8 m of land (w 0), then >= 10 m of deep (w > 0.99) going `dir` (+1 = +u); the land side
+// must be the leg's side of the border (u < 0 for leg 2, u > 0 for leg 4)
+function legOf(row: { x: number; z: number }[], w: number[], dir: 1 | -1): Leg | null {
+  const n = row.length, mid = (n - 1) / 2
+  for (let k = 0; k < n; k++) {
+    const i = dir === 1 ? k : n - 1 - k, at = (j: number) => i + dir * j
+    if ((i - mid) * dir >= 0) break   // land past the border's centre line: not this leg's side
+    let land = true; for (let j = -4; j <= 0; j++) land &&= at(j) >= 0 && at(j) < n && w[at(j)] === 0
+    if (!land || !(at(1) >= 0 && at(1) < n && w[at(1)] > 0)) continue   // i = the LAST land sample before the lip
+    let lip = 1; while (lip < 20 && at(lip) < n && w[at(lip)] < 0.99) lip++
+    let deep = true; for (let j = lip; j < lip + 5; j++) deep &&= at(j) >= 0 && at(j) < n && w[at(j)] > 0.99
+    if (deep) return { x: row[at(-1)].x, z: row[at(-1)].z, dir, deep: row[at(lip + 2)] }   // start 2 m + back on land
+  }
+  return null
+}
+// the page's field is up when it reads deep where the live field (bake + brush) is deep
+const probe = lines(necks[0]).flat().find(q => V.weight(q.x, q.z) > 0.99)
+if (probe) await poll(async () => ((await readW([[probe]]).catch(() => [[0]]))[0][0] ?? 0) > 0.99, 120000)
+// a leg's start must be land the game holds: the keeper stands there (not falling, not moved) a game 1.5 s after the tp
+const holds = async (L: Leg, tag: string) => {
+  await waitGameSeconds(clk, 1.5, { minRealS: 1.5 })
+  const s = await st(), f = await A('falling'), w = await gw(L.x, L.z)
+  ok(!f && w === 0 && Math.hypot(s.px - L.x, s.pz - L.z) < 1, `${tag} starts on land the game holds (void weight ${w.toFixed(2)}, falling ${!!f}, keeper ${s.px.toFixed(1)}, ${s.pz.toFixed(1)} vs ${L.x}, ${L.z})`)
+}
+const gw = async (x: number, z: number) => (await readW([[{ x, z }]]))[0][0]
+let leg2: Leg | null = null, leg4: Leg | null = null
+for (const n of necks) {
+  const L = lines(n), W = MUT_OFFLINE ? L.map(r => r.map(q => V0.weight(q.x, q.z))) : await readW(L)
+  if (!MUT_OFFLINE && (await readW([[n]]))[0][0] > 0) continue   // the game has the neck itself under void
+  let a: Leg | null = null, b: Leg | null = null
+  for (let k = 0; k < L.length && !(a && b); k++) { a ??= legOf(L[k], W[k], 1); b ??= legOf(L[k], W[k], -1) }
+  if (a && b) { neck = n; across = acrossOf(n); along = alongOf(n); leg2 = a; leg4 = b; break }
+}
+ok(!!leg2 && !!leg4, `a land -> deep edge on each side of the neck at (${neck.x}, ${neck.z}) axis ${neck.axis}: leg 2 from (${leg2?.x}, ${leg2?.z}), leg 4 from (${leg4?.x}, ${leg4?.z})`)
+if (!leg2 || !leg4) { await br.close(); process.exit(1) }
+const edge = leg2.deep
+
 // into the Wilds at the neck's tile
 const T = tileOf(neck.x, neck.z)
 for (let i = 0; i < 12 && (await A('zone')) !== 'wilds'; i++) {   // the travel hook can be refused while the page settles: retry (as minimap-voids-check; pass 6 found this one calling it once)
@@ -59,38 +111,14 @@ ok((await A('zone')) === 'wilds', 'in the Wilds')
 if ((await A('zone')) !== 'wilds') { await br.close(); console.log('voids-check: FAIL (never reached the Wilds)'); process.exit(1) }
 await sleep(8000); await p.mouse.click(480, 300); await sleep(800)
 
-// a full-void stretch of the neck's border (>= 40 m from the neck), read from the GAME's void weight (__ather.voidAt: the cloud voids
-// + the live void-brush layer + the lost zones, M235). M446 s26: the offline bake's field missed both (12-08 the land 25 m west of this
-// border is void in the game), and the v2 void core is VOID_HALF wide, so the 'deep' probe sits VOID_HALF in (was 14 m, in the lip).
-// Both walk starts (VOID_HALF + VOID_FADE + 3 m out, either side) must be land the game holds (weight 0), or the keeper falls at the tp.
-const R = VOID_HALF + VOID_FADE + 3
-const gw = async (x: number, z: number) => ((await A('voidAt', x, z)) as { w: number }).w
-let edge: { x: number; z: number; s: number } | null = null
-for (const d of [50, 60, 70, 80, 40, 90, 100, 110, 120]) for (const sg of [1, -1]) {
-  if (edge) break
-  const x = neck.x + along.x * d * sg, z = neck.z + along.z * d * sg
-  if (MUT_OFFLINE ? V.weight(x, z) > 0.99 && V.weight(x - across.x * VOID_HALF, z - across.z * VOID_HALF) > 0.9 && V.weight(x - across.x * R, z - across.z * R) === 0 && V.weight(x + across.x * R, z + across.z * R) === 0
-    : await gw(x, z) > 0.99 && await gw(x - across.x * VOID_HALF, z - across.z * VOID_HALF) > 0.9 && await gw(x + across.x * VOID_HALF, z + across.z * VOID_HALF) > 0.9
-      && await gw(x - across.x * R, z - across.z * R) === 0 && await gw(x + across.x * R, z + across.z * R) === 0) edge = { x, z, s: sg }
-}
-ok(!!edge, `a full-void stretch of border beside the neck at (${neck.x}, ${neck.z}) axis ${neck.axis}${edge ? `: (${edge.x}, ${edge.z})` : ''}`)
-if (!edge) {   // say what the game holds across the border at each probe (offset across, -40..+40 m)
-  for (const d of [50, 100]) for (const sg of [1, -1]) {
-    const x = neck.x + along.x * d * sg, z = neck.z + along.z * d * sg, row: string[] = []
-    for (let u = -40; u <= 40; u += 5) row.push((await gw(x + across.x * u, z + across.z * u)).toFixed(2))
-    console.log(`   game void weight across the border at (${x}, ${z}), u -40..40 step 5: ${row.join(' ')}`)
-  }
-  await br.close(); process.exit(1)
-}
-
 // 1. the ground: a lip, then the deep at the border; the neck is land
 const gEdge = (await A('ground', edge.x, edge.z)) as number, gLip = Math.max(...await Promise.all([30, 40, 50, 60].map(d => A('ground', edge.x - across.x * d, edge.z - across.z * d) as Promise<number>))), gNeck = (await A('ground', neck.x, neck.z)) as number
 ok(gEdge < 1 && gNeck - gEdge > 3, `1. the crust is gone at the border (ground ${gEdge.toFixed(1)} m, the deep floor; neighbouring land reads up to ${gLip.toFixed(1)} m)`)
 ok(gNeck - gEdge > 3, `1. the neck is land (${gNeck.toFixed(1)} m) beside the deep (${gEdge.toFixed(1)} m)`)
 
 // 2. into the void with no crossing used: the last waymark (Greg's stone)
-const startX = edge.x - across.x * (VOID_HALF + VOID_FADE + 3), startZ = edge.z - across.z * (VOID_HALF + VOID_FADE + 3)   // the -u side
-await A('tp', startX, startZ, yawTo(across.x, across.z)); await A('look', yawTo(across.x, across.z), -0.55); await sleep(2500)
+const startX = leg2.x, startZ = leg2.z   // the -u side, on land just out of the lip (the game's field)
+await A('tp', startX, startZ, yawTo(across.x, across.z)); await holds(leg2, '2.'); await A('look', yawTo(across.x, across.z), -0.55); await sleep(2500)
 await shot('void-edge')
 await A('look', yawTo(across.x, across.z), -0.15); await sleep(500)
 await p.keyboard.down('KeyW')
@@ -111,7 +139,7 @@ const sc = await st()
 ok(crossed, `3. walking across the crossing works: the keeper ends on the far side (${sc.px.toFixed(1)}, ${sc.pz.toFixed(1)}; neck ${neck.x}, ${neck.z})`)
 
 // 4. then into the void beside the neck, from the far side: set down at the crossing, not at Greg's stone
-await A('tp', edge.x + across.x * R, edge.z + across.z * R, yawTo(-across.x, -across.z)); await A('look', yawTo(-across.x, -across.z), -0.15); await sleep(2000)
+await A('tp', leg4.x, leg4.z, yawTo(-across.x, -across.z)); await holds(leg4, '4.'); await A('look', yawTo(-across.x, -across.z), -0.15); await sleep(2000)
 await p.keyboard.down('KeyW')
 const back = (await waitFor(clk, async () => near(await st(), neck.x, neck.z, 9), { gameS: 200, capRealS: 900, pollMs: 700 })).ok
 await p.keyboard.up('KeyW')
