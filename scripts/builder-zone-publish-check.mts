@@ -9,11 +9,16 @@
 // M446 s17: key 9 is BORDERS since M455 s2 (Alex 12-06); the old Zone tool = the Borders panel's 'Old zone tool', offered when the draft
 // holds a zone: a seed zone far off (scripts/lib/old-zone.mts, no build, so the game draws nothing for it) opens it; zone reads skip it.
 // ★ Publish + rollback write version files under world/builder/glade/ (tracked): commit them after a run (coord build refuses dirty data).
+// ★ M446 s24: ON PROD wrap the run in tools/glade-store-guard.sh pre|post (byte restore of Alex's live Glade + drop the version files):
+//   the live glade-edits.json carries dev edits outside the store (M355), so the API rollback to the index's live version is NOT the
+//   live file, and 'the live Glade layer is back exactly' goes red honestly until the store holds them (1208 box run: v0025 props differ).
 //   OWNER_KEY=... npx tsx scripts/builder-zone-publish-check.mts [--url https://ather.games] [--out dir]
 import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { GLADE_SIZE } from '../src/app/shimmer/world/glade-builder'
 import { SEED_ZONE, withSeedZone, pickZoneTool, notSeed } from './lib/old-zone.mts'
+import { gladeAtVeil } from './lib/veil.mts'
+import { installGameClock, walkUntilNoProgress } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/builder-zone-publish-check')
 mkdirSync(out, { recursive: true })
@@ -85,13 +90,19 @@ async function keeper(tag: string): Promise<{ ctx: BrowserContext; kp: Page; A: 
 }
 /** stand 3 m south of the wall's centre facing it (yaw 0 = -z), hold W (up to 20 s); the z where the keeper ends */
 async function walkAtWall(k: { kp: Page; A: (fn: string, ...a: unknown[]) => Promise<unknown> }, wx: number, wz: number): Promise<number> {
-  await k.A('gladeAt', wx, wz + 3, 0); await sleep(2000)
+  // M446 s24 (box 1208-2034: the control walk never moved, 109.0 -> 109.00; the wall walk stopped at 107.47 with time left): gladeAt is
+  // a FULL arrival and the page ignores keys under its veil (lib/veil.mts, M504), so W went in under it; and the 20 s WALL-CLOCK hold
+  // was a pass/fail wait (M487: count GAME time). Now: wait the veil out, then hold W until 1.5 m past the wall's line, or until the
+  // keeper makes no progress for 4 game s (a wall stops it; the open walk never stalls). Same asserts.
+  await gladeAtVeil(k.kp, k.A as (n: string, ...a: any[]) => Promise<any>, wx, wz + 3, 0, 2000)
   await k.A('look', 0, -0.1)
-  // held until the keeper is 1.5 m past the wall's line, or 20 s (swiftshader frames are slow: the walk is slow too, 11-23 run 1)
+  const clk = await installGameClock(k.kp), pz = async () => ((await k.A('state')) as { pz: number }).pz
   await k.kp.keyboard.down('KeyW')
-  for (let t = 0; t < 40; t++) { await sleep(500); if (((await k.A('state')) as { pz: number }).pz < wz - 1.5) break }
+  const r = await walkUntilNoProgress(clk, { dist: async () => (await pz()) - (wz - 1.5), done: async () => (await pz()) < wz - 1.5, stallGameS: 4, minRealStallS: 4, capRealS: 240 })
   await k.kp.keyboard.up('KeyW'); await sleep(500)
-  return ((await k.A('state')) as { pz: number }).pz
+  const end = await pz()
+  console.log(`   walk from z ${(wz + 3).toFixed(1)}: ${r.why} after ${r.gameS.toFixed(1)} game s / ${r.realS.toFixed(1)} s, end z ${end.toFixed(2)}`)
+  return end
 }
 const zp = (kp: Page) => kp.evaluate(() => ((window as any).__zoneParts?.() ?? null)) as Promise<{ key: string; item: string; x: number; z: number; q: number; y: number }[] | null>
 
