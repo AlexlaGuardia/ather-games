@@ -98,7 +98,11 @@ function botName(next: () => number, taken: Set<string>): string {
  * A party larger than SQUAD_SIZE is split across squads (canon has no larger unit), keeping the
  * split deterministic rather than dropping anyone.
  */
-export function fillRoster(humans: HumanEntry[], seed = 1): Roster {
+export interface RosterFormat { entrances: number; squadSize: number }
+/** BETA M493 s4: the open-world Crucible's first test is 4 squads of 4 (Alex 12-08), not canon's full 20 x 3. Default = canon. */
+export const CANON_FORMAT: RosterFormat = { entrances: ENTRANCES, squadSize: SQUAD_SIZE }
+export function fillRoster(humans: HumanEntry[], seed = 1, format: RosterFormat = CANON_FORMAT): Roster {
+  const { entrances: ENTRANCES, squadSize: SQUAD_SIZE } = format, ROSTER_SIZE = ENTRANCES * SQUAD_SIZE
   const next = rng(seed)
   const taken = new Set<string>(humans.map((h) => h.name.toLowerCase()))
   const slots: (Challenger | null)[][] = Array.from({ length: ENTRANCES }, () => Array(SQUAD_SIZE).fill(null))

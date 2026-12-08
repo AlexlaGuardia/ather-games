@@ -4,8 +4,9 @@
 // s3: the whole climb (Dawn, Throne, Vault) is in the same mesh: still ONE draw call.
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { useThree } from '@react-three/fiber'
-import { walkGrid, padRoute, climbRoute, type Crucible, type CruciblePartKind, type WalkGrid } from './crucible-map'
+import { useFrame, useThree } from '@react-three/fiber'
+import { walkGrid, padRoute, climbRoute, crucibleSpawnPad, type Crucible, type CruciblePartKind, type WalkGrid } from './crucible-map'
+import { seatMatch, stepSquads, squadSummary, crucibleSquads } from './crucible-squads'
 
 const TINT: Record<CruciblePartKind, string> = {
   floor: '#8d8f94', outer: '#a6a8ad', door: '#6f6a62', wall: '#9a9ca1', ruin: '#7c7f86',
@@ -56,5 +57,48 @@ export function CrucibleView({ c }: { c: Crucible }) {
       info: () => ({ calls: gl.info.render.calls, tris: gl.info.render.triangles }) }
     return () => { delete w.__crucible }
   }, [c, gl])
-  return <instancedMesh ref={ref} args={[geo, mat, c.parts.length]} castShadow receiveShadow frustumCulled name="m493-crucible" />
+  const squads = useMemo(() => crucibleSquads(location.search), [])
+  return <>
+    <instancedMesh ref={ref} args={[geo, mat, c.parts.length]} castShadow receiveShadow frustumCulled name="m493-crucible" />
+    {squads > 0 && <CrucibleSquads c={c} squads={squads} />}
+  </>
+}
+
+/** BETA M493 s4 (&squads=N with ?crucible=1): N squads of 4 on their chambers' pads, bots fill round the keeper, and climb
+ *  (crucible-squads.ts). Graybox bodies: one capsule a bot, tinted by squad, ONE instanced draw call, no shadow pass. */
+function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
+  const ref = useRef<THREE.InstancedMesh>(null)
+  const gl = useThree(t => t.gl)
+  const match = useMemo(() => {
+    const grids = [0, 1, 2, 3].map(l => walkGrid(c, l))
+    const humanChamber = c.pads[crucibleSpawnPad(location.search)].chamber
+    return seatMatch(c, grids, pad => climbRoute(c, grids, c.pads[pad]), squads, [{ id: 'keeper', name: 'Keeper' }], humanChamber)
+  }, [c, squads])
+  const bots = useMemo(() => match.bots.filter(b => b.bot), [match])
+  const geo = useMemo(() => new THREE.CapsuleGeometry(0.35, 1.1, 2, 6), [])
+  const mat = useMemo(() => new THREE.MeshLambertMaterial({ flatShading: true }), [])
+  useEffect(() => () => { geo.dispose(); mat.dispose() }, [geo, mat])
+  const o = useMemo(() => new THREE.Object3D(), [])
+  const place = () => {
+    const m = ref.current; if (!m) return
+    bots.forEach((b, i) => { o.position.set(b.x, b.y + 0.9, b.z); o.rotation.set(0, b.yaw, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix) })
+    m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere()
+  }
+  useLayoutEffect(() => {
+    const m = ref.current; if (!m) return
+    const col = new THREE.Color()
+    bots.forEach((b, i) => m.setColorAt(i, col.set(PAD[b.chamber] ?? TINT.pad)))
+    if (m.instanceColor) m.instanceColor.needsUpdate = true
+    place()
+  }, [bots])   // eslint-disable-line react-hooks/exhaustive-deps
+  useFrame((_, delta) => { stepSquads(match, Math.min(delta, 0.1)); place() })
+  // read-only probe (scripts/m493-squads-check.mts)
+  useEffect(() => {
+    const w = window as unknown as { __crucibleSquads?: unknown }
+    w.__crucibleSquads = { summary: () => squadSummary(match), drawn: () => ref.current?.count ?? 0,
+      info: () => ({ calls: gl.info.render.calls, tris: gl.info.render.triangles }),
+      show: (on: boolean) => { if (ref.current) ref.current.visible = on; return ref.current?.visible ?? null } }
+    return () => { delete w.__crucibleSquads }
+  }, [match, gl])
+  return <instancedMesh ref={ref} args={[geo, mat, bots.length]} frustumCulled={false} name="m493-squads" />
 }
