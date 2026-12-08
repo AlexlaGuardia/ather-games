@@ -3,7 +3,7 @@
 // graded inputs, the dish carries the grade (bag name '<Dish> · <G>'), and the grade scales the bond. Formula (cooking.ts):
 //   grade = floor(count-weighted mean score of the graded inputs) (D 1 .. S 5), none graded = D; bond x DISH_POTENCY, rounded.
 import { readFileSync } from 'node:fs'
-import { DISH_GRADES, DISH_POTENCY, dishGrade, inputGrade, dishGradeId, parseDishGrade, gradedBond, gradedFruitId, GRADED_GRILL, GRILL, GRILLED, HEARTH_JOBS, SPIRIT_MEAL, SPIRIT_MEAL_JOBS, DISHES, ROAST, SPICED, hearthRows, isDish, FRUITS, MOONBERRY, GRADED_DISH_IDS } from './cooking'
+import { DISH_GRADES, DISH_POTENCY, dishGrade, inputGrade, dishGradeId, parseDishGrade, gradedBond, gradedFruitId, GRADED_GRILL, GRILL, GRILLED, HEARTH_JOBS, SPIRIT_MEAL, SPIRIT_MEAL_JOBS, DISHES, ROAST, SPICED, hearthRows, isDish, FRUITS, MOONBERRY, GRADED_DISH_IDS, foldHerbIn } from './cooking'
 import { GRADES } from './farming'
 import { POTENCY, ALC_POTIONS } from './alchemy-set'
 import { POTION_DEFS } from '../../engine/alchemy'
@@ -64,7 +64,9 @@ ok(GRADED_DISH_IDS.every(id => SPIRIT_DISH_IDS.includes(id)) && SPIRIT_DISH_IDS.
 // the jobs
 ok(SPIRIT_MEAL_JOBS.every(j => j.out.id === dishGradeId(SPIRIT_MEAL, dishGrade(j.in))), 'jobs: the Spirit Meal rows out the formula grade')
 const fruitGrills = Object.entries(GRILLED).filter(([, d]) => d.in.some(c => FRUITS.includes(c.id)))
-ok(fruitGrills.length === 4 && GRADED_GRILL.length === fruitGrills.length * 4, 'jobs: four fruit grills x four graded rungs (C..S)')
+// M204 s4 (bb90f44bd): GRADED_GRILL also carries the herb-fold grade rows (herb-fold.test owns those); every other row is a fruit grill's
+const fruitRows = GRADED_GRILL.filter(j => j.in.some(c => c.id.startsWith('fruit:')))
+ok(fruitGrills.length === 4 && fruitRows.length === fruitGrills.length * 4 && fruitGrills.every(([id]) => DISH_GRADES.filter(g => g !== 'D').every(g => fruitRows.some(j => j.id === `grill-${id}-${g}`))) && GRADED_GRILL.every(j => fruitRows.includes(j) !== (foldHerbIn(j.in) !== null)), 'jobs: four fruit grills x four graded rungs (C..S)')
 ok(GRADED_GRILL.every(j => HEARTH_JOBS.includes(j) && ALL_JOBS.some(x => x.id === j.id) && j.out.id === dishGradeId(parseDishGrade(j.out.id)!.dish, dishGrade(j.in)) && j.in.at(-1)?.id === 'shard_salt'), 'jobs: graded grills on the hearth + the queue, out = the formula grade, salted last')
 ok(new Set(HEARTH_JOBS.map(j => j.id)).size === HEARTH_JOBS.length, 'jobs: ids unique')
 ok(ROAST.every(j => j.out.id in DISHES) && SPICED.every(j => !j.out.id.startsWith('dish:')) && GRILL.every(j => j.out.id in GRILLED), 'jobs: ungraded recipes still make the plain dish (D)')
