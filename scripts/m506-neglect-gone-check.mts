@@ -35,7 +35,7 @@ try {
     await p.goto(`${url}/shimmer/open/ather?spine=0&hour=11&home=1`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3000)
     await dismissStartCard(p, 30000).catch(() => false)
-    await wildsAt(p, LAND.x, LAND.z, { pin: true, log: true, settle: 15000 })
+    await wildsAt(p, LAND.x, LAND.z, { pin: false, log: true, settle: 15000 })
     await p.waitForFunction(() => !!(window as any).__spreadMap, { timeout: 120000 })
   }
   // ── A ──
