@@ -48,12 +48,13 @@ try {
     // jump), up the next frame. It also records every frame: feet over the trunk's middle while grounded, the closest approach.
     await g.evaluate((tx: number, tz: number, D: number) => { const w = window as W
       const key = (t: string) => window.dispatchEvent(new KeyboardEvent(t, { code: 'Space', key: ' ', bubbles: true }))
-      w.__m505 = { ph: 0, jumps: 0, airJ: 0, topOn: -1e9, topNear: -1e9, minD: 1e9, done: false }
+      w.__m505 = { tr: [] as string[], ph: 0, jumps: 0, airJ: 0, topOn: -1e9, topNear: -1e9, minD: 1e9, done: false }
       const tick = () => { const r = w.__m505, s = w.__ather.state(), d = Math.hypot(s.px - tx, s.pz - tz)
         r.minD = Math.min(r.minD, d)
         if (!s.airborne && d < 0.6) r.topOn = Math.max(r.topOn, s.py)
         if (!s.airborne && d < 2) r.topNear = Math.max(r.topNear, s.py)
         if (s.airJumps > r.airJ) r.airJ = s.airJumps
+        if (r.ph >= 1 && r.tr.length < 40) r.tr.push(`${d.toFixed(2)}/${s.py.toFixed(2)}/${s.vy.toFixed(1)}/${s.airborne ? 'A' : 'G'}/${Math.hypot(s.hvx, s.hvz).toFixed(1)}`)
         if (r.ph === 0 && !s.airborne && d < D) { key('keydown'); r.ph = 1; r.jumps++ }
         else if (r.ph === 1) { key('keyup'); r.ph = 2 }
         else if (r.ph === 2 && s.airborne && s.vy < 2) { key('keydown'); r.ph = 3; r.jumps++ }
@@ -66,6 +67,7 @@ try {
     await g.keyboard.up('KeyW')
     const r = await g.evaluate(() => { const w = window as W; w.__m505.done = true; const s = w.__ather.state(); return { ...w.__m505, y: s.py, x: s.px, z: s.pz } })
     console.log(`  D ${D}: ground ${g0.toFixed(2)}, presses ${r.jumps}, air jumps ${r.airJ}, closest ${r.minD.toFixed(2)} m, grounded on the trunk ${r.topOn > -1e8 ? r.topOn.toFixed(2) : 'never'}, highest grounded feet within 2 m ${r.topNear.toFixed(2)}, end feet ${r.y.toFixed(2)}`)
+    console.log(`    trace d/feet/vy/air/hv: ${r.tr.join(' ')}`)
     ok(fin.ok && r.jumps === 2 && r.airJ >= 1, `D ${D}: the run reached the trunk and did jump + DOUBLE jump (presses ${r.jumps}, air jumps ${r.airJ})`)
     ok(r.topOn < g0 + 0.5 && r.topNear < g0 + 0.5, `D ${D}: never stands on the Pearlwood's trunk: feet stay on the ground near it (max ${r.topNear.toFixed(2)} vs ground ${g0.toFixed(2)}, trunk top ${(treeY + 1.6).toFixed(2)})`)
   }
