@@ -6,6 +6,7 @@
 //      NOTHING (no ground loot from it, no Prospecting XP)
 //   4. skillTo 3: a toast says Dewls are learned; the Skills ruler's 'learn:dewl' field note is lit + named, 'learn:water' grey '???'
 //   5. skillTo 9: the Dinloid node (9) is named; working it (no ask) pays normally: its crystal + dewls, and XP lands
+//   6. (M501 s5, signed lark 12-08a) the ask / broke / toast say the SIGNED words; skillTo 25: Otto's line 25 lands as a chat line
 //   npx tsx scripts/m501-learn-check.mts [--url https://ather.games] [--out docs/looks/m501-s4-2026-12-08]
 import { mkdirSync } from 'node:fs'
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -41,6 +42,10 @@ const tapText = async (p: Page, re: RegExp) => {
   if (!box) return false
   await p.mouse.click(box.x, box.y); return true
 }
+// SIGNED 12-08a (athernyx CANON/game/shimmer-lines-batch-2026-12-08a.md, all MAIN; signed-lines-m501.test diffs the build against it)
+const SIGNED_ASK = "You don't know this one yet, so it would drain a lot of mana and might give nothing. Learn more Prospecting first."
+const SIGNED_BROKE = 'It broke apart. You found nothing.'
+const SIGNED_OTTO_25 = "Otto: Ha! Twenty-five already. You're hitting it square now, Keeper."
 const A = (p: Page, fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)
 try {
   const p = await (await br.createBrowserContext()).newPage()
@@ -116,6 +121,7 @@ try {
   const ask = await p.evaluate(() => { const e = document.querySelector('[data-node-ask]'); return e ? { unknown: e.getAttribute('data-unknown'), text: (e as HTMLElement).innerText } : null })
   ok((await A(p, 'panel')) === 'nodeask' && ask?.unknown === '1' && /mana/i.test(ask.text), `3. working '???' WARNS first (${JSON.stringify(ask)})`)
   ok(!(await A(p, 'chan')), '3. nothing started before the answer')
+  ok(!!ask && ask.text.includes(SIGNED_ASK), `3. the ask is the SIGNED unknownAsk ["${ask?.text}"]`)
   if (out) await p.screenshot({ path: `${out}/b-unknown-warn.png` })
   const go = await p.$$('[data-panel="nodeask"] button'); if (go.length) await go[go.length - 1].click()
   await sleep(600)
@@ -131,10 +137,12 @@ try {
   ok(l3.length === 0 && Object.values(d3).every(v => v <= 0), `3. it gives NOTHING (its piles ${JSON.stringify(l3)}, bag+ground ${JSON.stringify(d3)})`)
   ok(xp1 === xp0 && (await level()) === lv0, `3. no Prospecting XP for it`)
   ok(await p.evaluate(() => /found nothing/i.test(document.body.innerText)), '3. the line says nothing was found')
+  ok(await p.evaluate((t: string) => document.body.innerText.includes(t), SIGNED_BROKE), `3. the broke line is the SIGNED unknownBroke ("${SIGNED_BROKE}")`)
 
   // 4 · level 3: toast + the field note
   ok((await A(p, 'skillTo', 'prospecting', 3)) === 3, '4. Prospecting 3')
   ok(await poll(() => p.evaluate(() => /can now find[^\n]*Dewls/.test(document.body.innerText)), 8000), '4. the toast says Dewls are learned')
+  ok(await p.evaluate(() => /Prospecting: you can now find [^\n]*Dewls\./.test(document.body.innerText)), '4. the toast is the signed "Prospecting: you can now find {names}."')
   if (out) await p.screenshot({ path: `${out}/c-learned-toast.png` })
   await p.keyboard.press('KeyU'); await sleep(900)
   const at = await p.evaluate(() => { const r = document.querySelector('[data-skills] [data-skill="prospecting"]')?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null })
@@ -160,6 +168,11 @@ try {
   const d5b = delta(h5, await have())
   ok((d5b.earth_crystal ?? 0) > 0 && (d5b.dewl ?? 0) > 0, `5. it pays normally: its crystal + dewls (${JSON.stringify(d5b)})`)
   ok((await skillsSave()) !== xp5, '5. Prospecting XP lands')
-  ok(errs.length === 0, `6. 0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
+  // 6 · Prospecting 25: Otto's signed milestone line, as a chat line (Otto is not staged in person)
+  ok(!(await p.evaluate((t: string) => document.body.innerText.includes(t), SIGNED_OTTO_25)), '6. no Otto line before 25')
+  ok((await A(p, 'skillTo', 'prospecting', 25)) === 25, '6. Prospecting 25')
+  ok(await poll(() => p.evaluate((t: string) => document.body.innerText.includes(t), SIGNED_OTTO_25), 8000), `6. Otto's line at 25 lands ("${SIGNED_OTTO_25}")`)
+  if (out) await p.screenshot({ path: `${out}/e-otto-25.png` })
+  ok(errs.length === 0, `7. 0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
 } catch (e) { ok(false, `aborted: ${String(e).slice(0, 160)}`) } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)

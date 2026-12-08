@@ -54,9 +54,10 @@ ok(learnedBetween(0, 100).length === Object.keys(PROSPECT_LEARN).length, 'every 
 ok(learnedBetween(7, 9).join() === 'water,earth', '7->9 in level order')
 ok(LEARN_TEXT.learned(learnedBetween(2, 3).map(learnName)).includes('Dewls'), 'the toast names what was learned')
 
-// teacher slot: milestones ruled, lines empty (wire only), a written line is said once crossed
+// teacher lines: milestones ruled, every one written (M501 s5: Otto's signed lines, word-for-word diff in signed-lines-m501.test), said once crossed
 ok(TEACHER_MILESTONES.join() === '25,50,75,100', 'teacher milestones 25/50/75/100')
-ok(Object.keys(TEACHER_LINE).length === 0 && teacherLinesBetween(0, 100).length === 0, 'teacher lines: the slot, empty (owed @lark)')
+ok(TEACHER_MILESTONES.every(m => !!TEACHER_LINE[m]) && teacherLinesBetween(0, 100).length === 4, 'teacher lines: all four milestones written')
+ok(teacherLinesBetween(24, 25).join() === TEACHER_LINE[25] && teacherLinesBetween(25, 49).length === 0 && teacherLinesBetween(49, 76).length === 2, 'the real lines play on crossing their milestones only')
 ok(teacherLinesBetween(24, 26, { 25: 'X' }).join() === 'X' && teacherLinesBetween(25, 49, { 25: 'X' }).length === 0, 'a written line plays on crossing its milestone only')
 
 // the ruler: one field note per kind past level 1, hidden as '???' till its level

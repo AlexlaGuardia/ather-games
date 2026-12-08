@@ -3,8 +3,8 @@
 //     first that it will drain too much mana, the keeper may still try, and breaking it gives NOTHING (no drop, no XP).
 //   · a find-only kind (dewls, and the large seep's rare Pure Mana Core / Ather Crystal) is simply not found below its level.
 //   · reaching a level = a toast + a FIELD NOTE card on that level's tick of the skill ruler (shared/skill-ladder.ts, kind 'note').
-//   · a TEACHER line at the big milestones (25 / 50 / 75 / 100): the SLOT only; the lines are not written yet (TEACHER_LINE empty).
-// ⚠ Every player-facing string here is a PLACEHOLDER owed to @lark (LEARN_TEXT): no lore, only the canon kind names already in game.
+//   · a TEACHER line at the big milestones (25 / 50 / 75 / 100): Otto's signed lines (TEACHER_LINE, batch 12-08a § B).
+// Every player-facing string here is SIGNED canon (batch 12-08a, M501 s5): LEARN_TEXT, TEACHER_LINE, learnName('dewl') = 'Dewls'.
 // ★ PURE: no DOM, no store. The page reads openLevel('prospecting') and passes it in.
 
 import { CRYSTAL_NAME, type CrystalKind } from './prospecting'
@@ -57,19 +57,27 @@ export const FIELD_NOTES: { level: number; kind: LearnKind }[] = (Object.keys(PR
 
 /** the big milestones that carry a teacher line (Alex RULED 12-07) */
 export const TEACHER_MILESTONES = [25, 50, 75, 100] as const
-/** ⚠ THE SLOT: the teacher's line per milestone. Empty until @lark writes them (no line = nothing said). */
-export const TEACHER_LINE: Partial<Record<(typeof TEACHER_MILESTONES)[number], string>> = {}
+/** who says the milestone lines (Magii RULED 12-08: the Prospecting teacher is OTTO). Delivered as a chat line, Otto is not staged
+ *  in person (in-person staging unruled). */
+export const TEACHER = 'Otto'
+/** SIGNED, word for word (athernyx CANON/game/shimmer-lines-batch-2026-12-08a.md § B, all MAIN; signed-lines-m501.test diffs it) */
+export const TEACHER_LINE: Partial<Record<(typeof TEACHER_MILESTONES)[number], string>> = {
+  25: "Ha! Twenty-five already. You're hitting it square now, Keeper.",
+  50: 'Fifty. Ha! You listen to the stone before you hit it now.',
+  75: 'Seventy-five. I went looking for something to fix in your swing and came up empty.',
+  100: 'A hundred. Ha! Empty hands, I said, the day we met. Look at them now.',
+}
 /** the teacher lines due on the way from `from` to `to` (only the ones written) */
 export function teacherLinesBetween(from: number, to: number, lines = TEACHER_LINE): string[] {
   return TEACHER_MILESTONES.filter(m => m > from && m <= to).map(m => lines[m]).filter((s): s is string => !!s)
 }
 
-/** ⚠ PLACEHOLDER words, all owed to @lark (plain functional UI, no lore) */
+/** SIGNED, word for word (batch 12-08a § A, all MAIN; signed-lines-m501.test diffs it) */
 export const LEARN_TEXT = {
   /** the ask before working an unidentified node (the node-ask panel) */
-  unknownAsk: 'You do not know this one yet. It will drain far too much mana, and you may get nothing from it. Learn more Prospecting first.',
+  unknownAsk: "You don't know this one yet, so it would drain a lot of mana and might give nothing. Learn more Prospecting first.",
   /** the line when an unidentified node breaks */
-  unknownBroke: 'It broke apart, and you found nothing in it.',
+  unknownBroke: 'It broke apart. You found nothing.',
   /** the toast on reaching a level that teaches something */
   learned: (names: string[]) => `Prospecting: you can now find ${names.join(', ')}.`,
   /** the field note card's sub-line on the ruler (lit) */
