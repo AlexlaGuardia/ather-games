@@ -133,8 +133,8 @@ try {
     console.log(`  READING D' perf vs the +2 ms target: paired delta median ${med(dms) >= 0 ? '+' : ''}${med(dms).toFixed(2)} ms (${med(dms) <= 2 ? 'WITHIN' : 'OVER'} +2; s1 read +4.5..+4.9, 110/67 calls, 259k/147k tris); lod ${JSON.stringify(await p.evaluate(() => (window as any).__city.lod?.()))}`)
     // s3: A/B READS of the LOD levers on the same page (__city.tune, runtime only), 2 pairs each. s4: the default receives the sun
     // shadow within 32 m + casts within 40; read against s3's (every shell receives, casts 60), the unlit 'basic' shell (look
-    // change: a read only), the city drawn in the ground's order (order 0: does drawing it first buy early-z?), no city shadows at all
-    if (await p.evaluate(() => !!(window as any).__city?.tune)) for (const v of [{ recvR: 1e9, shadowR: 60 }, { mat: 'basic' }, { order: 0 }, { shadowR: 0, recvR: 0 }]) {
+    // change: a read only; s5: the default IS unlit, so the lit s4 shell { mat: 'lambert' } is the A/B), the city drawn in the ground's order (order 0: does drawing it first buy early-z?), no city shadows at all
+    if (await p.evaluate(() => !!(window as any).__city?.tune)) for (const v of [{ mat: 'lambert' }, { mat: 'lambert', recvR: 1e9, shadowR: 60 }, { order: 0 }, { shadowR: 0, recvR: 0 }]) {
       await p.evaluate((o: unknown) => (window as any).__city.tune(o), v as unknown)
       const vd: number[] = [], vc: number[] = []
       for (let r = 0; r < 2; r++) {

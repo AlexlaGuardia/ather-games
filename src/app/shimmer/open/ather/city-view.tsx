@@ -34,11 +34,12 @@ export function CityView({ city }: { city: City }) {
 // round the keeper (shared/sun-shadow.ts), so a wall further off samples the map for nothing (three returns 'lit' outside the
 // shadow camera). A shell RECEIVES the shadow only within CITY_RECV_R (its own Lambert program, the far chunks draw one without the
 // shadow taps: the same pixels), and shells CAST within CITY_SHADOW_R 40 (s3: 60; a 3-storey wall 40 m off cannot reach the 32 m
-// box). __city.tune also takes { recvR, mat: 'basic' (unlit, a baked face shade: a read only, it changes the look), order } so the
-// check reads each lever on the same page.
+// box). __city.tune also takes { recvR, mat, order } so the check reads each lever on the same page.
+// M502 s5 (Alex 12-08: unlit, ~+1 ms vs +2.4 ms): the shells default to mat 'basic' (unlit, a baked per-face shade, no sun shadow
+// taps); __city.tune({ mat: 'lambert' }) is the lit s4 shell, kept as the A/B.
 export const CITY_NEAR_M = 40, CITY_SHADOW_R = 40, CITY_RECV_R = 32, CITY_REJUDGE_M = 4
 export interface CityTune { shadowR: number; far: number; recvR: number; mat: 'lambert' | 'basic'; order: number }
-export const cityTuneOf = (o?: Partial<CityTune> | null): CityTune => ({ shadowR: o?.shadowR ?? CITY_SHADOW_R, far: o?.far ?? Infinity, recvR: o?.recvR ?? CITY_RECV_R, mat: o?.mat ?? 'lambert', order: o?.order ?? CITY_RENDER_ORDER })
+export const cityTuneOf = (o?: Partial<CityTune> | null): CityTune => ({ shadowR: o?.shadowR ?? CITY_SHADOW_R, far: o?.far ?? Infinity, recvR: o?.recvR ?? CITY_RECV_R, mat: o?.mat ?? 'basic', order: o?.order ?? CITY_RENDER_ORDER })
 /** what a chunk d m off (its AABB from the camera) draws: shown (fog cull / far cap), detail (near), casts, receives the sun shadow */
 export function chunkLod(d: number, cull: number, t: CityTune, hasDetail: boolean) {
   const show = d < cull

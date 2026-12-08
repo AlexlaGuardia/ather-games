@@ -128,14 +128,15 @@ ok(c.chunk! > 0 && c.gates.length === 0 && c.route.length === 0 && c.visit === n
 
 // ── M502 s4 perf: a shell samples the sun shadow only where the shadow box can reach it; casts within CITY_SHADOW_R ──
 {
-  const t = cityTuneOf(), I = Infinity
+  const t = cityTuneOf({ mat: 'lambert' }), I = Infinity
+  ok(cityTuneOf().mat === 'basic' && cityTuneOf(null).mat === 'basic' && !chunkLod(0, I, cityTuneOf(), true).recv, "s5 (Alex 12-08): the shells default UNLIT ('basic'), no shadow taps; 'lambert' is the A/B")
   ok(CITY_RECV_R >= 2 * SUN_SHADOW.half && CITY_RECV_R <= CITY_NEAR_M, `receive radius ${CITY_RECV_R} m covers the shadow box (half ${SUN_SHADOW.half} m, keeper off-centre from the camera) and no further than the near ring`)
   const near = chunkLod(0, I, t, true), mid = chunkLod(CITY_RECV_R + 1, I, t, true), far = chunkLod(CITY_SHADOW_R + 1, I, t, true), gone = chunkLod(500, 400, t, true)
   ok(near.recv && near.cast && near.near && near.show, 'a chunk at the camera: shown, near, casts, receives')
   ok(!mid.recv && mid.cast && mid.show, `a chunk just past ${CITY_RECV_R} m: shown + casts, no shadow taps`)
   ok(!far.cast && !far.recv && far.show, `past ${CITY_SHADOW_R} m: shown, neither casts nor receives`)
   ok(!gone.show && !gone.cast && !gone.recv, 'past the cull: nothing')
-  ok(!chunkLod(0, I, cityTuneOf({ mat: 'basic' }), true).recv && chunkLod(50, I, cityTuneOf({ recvR: I }), true).recv, "tune: 'basic' never receives, recvR Infinity = s3 (every shell receives)")
+  ok(!chunkLod(0, I, cityTuneOf({ mat: 'basic' }), true).recv && chunkLod(50, I, cityTuneOf({ mat: 'lambert', recvR: I }), true).recv, "tune: 'basic' never receives, recvR Infinity = s3 (every shell receives)")
   const sb = shadedBox(), col = sb.getAttribute('color'), nrm = sb.getAttribute('normal')
   let topLit = true, sideDim = true
   for (let i = 0; i < col.count; i++) { if (nrm.getY(i) > 0.5) topLit &&= col.getX(i) === 1; else sideDim &&= col.getX(i) < 1 && col.getX(i) > 0.6 }
