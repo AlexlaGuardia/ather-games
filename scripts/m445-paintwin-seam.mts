@@ -53,20 +53,33 @@ try {
   ok(g0?.texBytes > 0 && g0?.texBytes <= 48 * 1024, `GPU paint texture ${g0?.texBytes} B <= 48 KB (the full layer: ${g0?.full ? Math.round(g0.full[2] * g0.full[3] / 4 * 4 / 1048576 * 10) / 10 + ' MB' : '?'})`)
   if (Array.isArray(g0?.rect)) {
     // 1) SAME POSE, two windows: the window re-centred (winAt) as far off the camera as a walk ever leaves it (+38 m on both axes)
-    // every shot re-applies the same look first and records the pose (run 1207-2359: the view had turned between C and D)
-    const pose = () => p.evaluate(() => { const s = (window as any).__ather.state(), c = (window as any).__groundPaint?.fade; return { yaw: +s.yaw.toFixed(3), x: +(c?.[0] ?? 0).toFixed(2), z: +(c?.[1] ?? 0).toFixed(2) } })
-    const shot = async (f: string) => { await p.evaluate((y: number, pt: number) => (window as any).__ather.look?.(y, pt), YAW, PITCH); await sleep(2500); const ps = await pose(); await p.screenshot({ path: `${out}/${f}.png` }); return JSON.stringify(ps) }
-    const pc = await shot('c-window-on-camera'), pc2 = await shot('c2-control')
-    const cam = (await gp()).fade as number[], n0 = (await gp()).recentres
-    await p.evaluate((x: number, z: number) => (window as any).__groundComic.winAt(x, z), cam[0] + 38, cam[1] + 38); await sleep(1000)
-    const pd = await shot('d-window-off-38m'), g1 = await gp()
-    console.log(`  READING pose C ${pc} C2 ${pc2} D ${pd}`)
-    ok(pc === pc2 && pc === pd, 'the three shots share one pose (camera xz + yaw)')
-    console.log(`  READING winAt: camera (${cam[0].toFixed(1)}, ${cam[1].toFixed(1)}); rect ${JSON.stringify(g0.rect)} -> ${JSON.stringify(g1.rect)}; recentres ${n0} -> ${g1.recentres}`)
-    ok(g1.recentres === n0 + 1 && g1.rect[0] !== g0.rect[0] && g1.rect[1] !== g0.rect[1], `the window moved off the camera and the camera did not pull it back (recentres ${n0} -> ${g1.recentres})`)
-    const ctl = await diff(`${out}/c-window-on-camera.png`, `${out}/c2-control.png`), seam = await diff(`${out}/c-window-on-camera.png`, `${out}/d-window-off-38m.png`)
-    console.log(`  READING ground band px moved: control (same window, 2.5 s apart) ${(ctl * 100).toFixed(2)}%, window 38 m off ${(seam * 100).toFixed(2)}%`)
-    ok(seam <= ctl + 0.005, `same pose, window 38 m off: ${(seam * 100).toFixed(2)}% of ground px moved <= control ${(ctl * 100).toFixed(2)}% + 0.5% (no seam, no pop)`)
+    // A1 (window on the camera) -> winAt +38 m -> B1 -> winAt back on the camera -> A2, shots ~1 s apart, NO re-look between them.
+    // The game turns the keeper now and then (runs 1207-2359 / 235927: yaw drifted 0 -> -0.2 over a few s, a stray about), so a triple
+    // counts only when all three poses match (camera xz + yaw); up to 6 tries. A seam/pop = B1 differs from BOTH A shots more than
+    // they differ from each other.
+    const pose = () => p.evaluate(() => { const s = (window as any).__ather.state(), c = (window as any).__groundPaint?.fade; return JSON.stringify({ yaw: +s.yaw.toFixed(3), x: +(c?.[0] ?? 0).toFixed(2), z: +(c?.[1] ?? 0).toFixed(2) }) }) as Promise<string>
+    const shot = async (f: string) => { const ps = await pose(); await p.screenshot({ path: `${out}/${f}.png` }); return ps === await pose() ? ps : 'moving' }
+    const n0 = (await gp()).recentres
+    let done = false, g1: any = null
+    for (let t = 0; t < 6 && !done; t++) {
+      await p.evaluate((y: number, pt: number) => (window as any).__ather.look?.(y, pt), YAW, PITCH); await sleep(2500)
+      const cam = (await gp()).fade as number[]
+      const pa = await shot('c-window-on-camera')
+      await p.evaluate((x: number, z: number) => (window as any).__groundComic.winAt(x, z), cam[0] + 38, cam[1] + 38); await sleep(900)
+      g1 = await gp()
+      const pb = await shot('d-window-off-38m')
+      await p.evaluate((x: number, z: number) => (window as any).__groundComic.winAt(x, z), cam[0], cam[1]); await sleep(900)
+      const pa2 = await shot('c2-window-back-on-camera')
+      console.log(`  READING try ${t + 1}: pose A1 ${pa} B1 ${pb} A2 ${pa2}; window B1 ${JSON.stringify(g1.rect)} (on camera ${JSON.stringify(g0.rect)})`)
+      if (pa !== 'moving' && pa === pb && pb === pa2) done = true
+    }
+    ok(done, 'a still triple (same pose for A1, B1, A2)')
+    ok(!!g1 && g1.rect[0] !== g0.rect[0] && g1.rect[1] !== g0.rect[1] && g1.recentres > n0, `the window really moved off the camera for B1 (${JSON.stringify(g0.rect)} -> ${JSON.stringify(g1?.rect)})`)
+    if (done) {
+      const aa = await diff(`${out}/c-window-on-camera.png`, `${out}/c2-window-back-on-camera.png`), ab = await diff(`${out}/c-window-on-camera.png`, `${out}/d-window-off-38m.png`), ba = await diff(`${out}/d-window-off-38m.png`, `${out}/c2-window-back-on-camera.png`)
+      console.log(`  READING ground band px moved: A1-A2 (same window) ${(aa * 100).toFixed(2)}%, A1-B1 ${(ab * 100).toFixed(2)}%, B1-A2 ${(ba * 100).toFixed(2)}%`)
+      ok(Math.min(ab, ba) <= aa + 0.005, `same pose, window 38 m off: ${(Math.min(ab, ba) * 100).toFixed(2)}% of ground px moved <= ${(aa * 100).toFixed(2)}% (A1-A2) + 0.5%: no seam, no pop`)
+    }
     // 2) THE WALK: from P (inside the window's step) to Q (past it): the window re-centres once; the shot pair is for the eye
     const g2 = await gp(), cx = g2.rect[0] + g2.rect[2] / 2
     const P = { x: cx + 20, z: PLAZA.z }, Q = { x: cx + 62, z: PLAZA.z }
