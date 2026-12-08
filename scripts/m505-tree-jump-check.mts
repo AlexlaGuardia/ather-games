@@ -51,6 +51,7 @@ try {
       w.__m505 = { tr: [] as string[], ph: 0, jumps: 0, airJ: 0, topOn: -1e9, topNear: -1e9, minD: 1e9, done: false }
       const tick = () => { const r = w.__m505, s = w.__ather.state(), d = Math.hypot(s.px - tx, s.pz - tz)
         r.minD = Math.min(r.minD, d)
+        if (r.ph < 4) w.__ather.look?.(Math.atan2(-(tx - s.px), -(tz - s.pz)), -0.1)   // steer at the trunk's middle, as a player would (W = camera forward)
         if (!s.airborne && d < 0.6) r.topOn = Math.max(r.topOn, s.py)
         if (!s.airborne && d < 2) r.topNear = Math.max(r.topNear, s.py)
         if (s.airJumps > r.airJ) r.airJ = s.airJumps
