@@ -147,6 +147,13 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
           await sleep(4000); if ((await p.evaluate(() => (window as any).__ather.zone())) === 'wilds') break
         }
         await sleep(8000)
+        // M446 s25: M501 s4 (learn the trade): a fresh keeper reads an Aqual node as '???' at Prospecting 1 and X asks 'Start anyway'
+        // instead of starting (edesk 1208-211226: chan null). This leg tests the PAD's X, not the trade, so the keeper knows it (m185 s20).
+        // --mut-unskilled leaves Prospecting at 1 (mutation: 7. must go RED); the mutator dies if the level it reads back is not 1.
+        const mutUnskilled = process.argv.includes('--mut-unskilled')
+        const plv = await p.evaluate((lv) => (window as any).__ather.skillTo?.('prospecting', lv), mutUnskilled ? 1 : 30)
+        console.log(`   ${vp}: Prospecting ${plv}${mutUnskilled ? ' (MUTATION --mut-unskilled)' : ''}`)
+        if (mutUnskilled && plv !== 1) { console.log(`MUTATION NOT APPLIED: --mut-unskilled wanted Prospecting 1, read ${plv}`); await br.close().catch(() => {}); process.exit(3) }
         // M446 s6: the offline v2 parse only gets the keeper INTO the tile; the Aqual node it aims at is one the GAME holds there
         // (window.__wildsNodes), as m353 (1430b42d) / m159 (2c26c8b0) do: the game's parse applies roads / keep-out / node zones the
         // offline one does not, so on prod the offline pick never stood under the crosshair (edesk m186-pad-check-world-1207-105245: null).
