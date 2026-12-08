@@ -198,19 +198,59 @@ ok(!!deep && gpPick(c2.t, (+deep!.split('_')[0] + 0.5) * GP_CELL, (+deep!.split(
     for (let k = 0; k < 4; k++) { if (!tc[k]) continue; let sm = 0; for (let m = 0; m < 4; m++) if (tc[m] === tc[k]) sm += w[m]; if (sm > bw) { bw = sm; best = tc[k] } }
     return [Tt > cut ? best : 0, P > cut ? 1 : 0]
   }
-  let refSame = 0, refDiff = 0, rim = 0, maskHit = 0
+  let refSame = 0, refDiff = 0, rim = 0, maskHit = 0, maskHitS2 = 0, s2Bad = 0
+  const nibW = (ci: number, cj: number) => (W.data[((cj >> 1) * W.w + (ci >> 2)) * 4 + (ci & 3)] >> ((cj & 1) * 4)) & 15
   for (let s = 0; s < 60000; s++) {
     const x = cx + (rnd() * 2 - 1) * 200, z = cz + (rnd() * 2 - 1) * 200, A = pickRef(x, z), B = gpPick(T, x, z), C = gpPickWin(W, x, z)
     if (A.join() === B.join() && B.join() === C.join()) refSame++; else refDiff++
-    const gx = Math.floor((x - W.x0) / W.cell - 0.5), gz = Math.floor((z - W.z0) / W.cell - 0.5)
+    // M445 s4: mask = the 3 x 3 bit at the cell the point is IN (the shipped read); mask2 = the s2 4 x 4 bit at floor(p - 0.5) (variant 'prev')
+    const gx = Math.floor((x - W.x0) / W.cell), gz = Math.floor((z - W.z0) / W.cell)
     if ((W.mask[gz * (W.wc >> 3) + (gx >> 3)] >> (gx & 7)) & 1) maskHit++; else rim++
+    const hx = Math.floor((x - W.x0) / W.cell - 0.5), hz = Math.floor((z - W.z0) / W.cell - 0.5)
+    if ((W.mask2[hz * (W.wc >> 3) + (hx >> 3)] >> (hx & 7)) & 1) { maskHitS2++; const v = nibW(hx, hz); if ([v & 7, v & 8 ? 1 : 0].join() !== A.join()) s2Bad++ }
   }
-  ok(refDiff === 0, `fast read === pre-s2 read === window read (mask first) at 60000 points (${refDiff} differ)`)
+  ok(refDiff === 0, `fast read === pre-s2 read === window read (s4 mask first) at 60000 points (${refDiff} differ)`)
   ok(maskHit > 20000 && rim > 5000, `the same-here mask answers ${maskHit} of 60000 points in one fetch; ${rim} (stroke rims) take the full read`)
-  ok(W.mask.length === (W.wc >> 3) * W.hc && W.data.length + W.mask.length <= 48 * 1024, `mask ${W.mask.length} B, one bit a cell (window + mask ${W.data.length + W.mask.length} B <= 48 KB)`)
+  // M445 s4: the reach claim the R bit rests on, straight: the warped blend corner floor(g) is floor(p) - 1 or floor(p) at every point
+  // (so its 2 x 2 stays in the 3 x 3 round floor(p)), and a dense rim sweep: the window read (R bit first) === the full read
+  let reachBad = 0, denseDiff = 0
+  for (let s = 0; s < 200000; s++) {
+    const x = cx + (rnd() * 2 - 1) * 200, z = cz + (rnd() * 2 - 1) * 200
+    const px = (x - T.x0) / T.cell, gx = px - 0.5 + (nR(x * 0.45 + 3.1, z * 0.45 + 3.1) - 0.5) * 0.5
+    const pz = (z - T.z0) / T.cell, gz = pz - 0.5 + (nR(x * 0.45 + 17.7, z * 0.45 + 17.7) - 0.5) * 0.5
+    if (Math.floor(gx) < Math.floor(px) - 1 || Math.floor(gx) > Math.floor(px) || Math.floor(gz) < Math.floor(pz) - 1 || Math.floor(gz) > Math.floor(pz)) reachBad++
+    if (gpPickWin(W, x, z).join() !== gpPick(T, x, z).join()) denseDiff++
+  }
+  ok(reachBad === 0 && denseDiff === 0, `s4 reach: the blend corner stays in [floor(p) - 1, floor(p)] (${reachBad} off) and the R-bit window read === the full read at 200000 points (${denseDiff} differ)`)
+  ok(s2Bad === 0 && maskHitS2 > 15000, `the s2 bit (mask2, variant 'prev') still answers the true read wherever set (${maskHitS2} hits, ${s2Bad} wrong)`)
+  ok(maskHit > maskHitS2 * 1.08, `s4: the 3 x 3 bit at the point's own cell answers more points than the s2 4 x 4 bit (${maskHit} vs ${maskHitS2}): a narrower rim`)
+  ok(W.mask.length === (W.wc >> 3) * W.hc && W.mask2.length === W.mask.length && W.data.length + W.mask.length <= 48 * 1024, `mask ${W.mask.length} B, one bit a cell (window + mask ${W.data.length + W.mask.length} B <= 48 KB; the s2 mask2 is CPU-side unless 'prev' runs)`)
   ok(/vec2 gpPickW\(sampler2D t, sampler2D m, vec4 rect, vec2 wp\)/.test(GP_GLSL_WIN) && /T <= 0\.09 && P <= 0\.09/.test(GP_GLSL_WIN) && /T > 0\.09 && T < 0\.91/.test(GP_GLSL_WIN) && /T >= 0\.91/.test(GP_GLSL_WIN) && !/gpPickW/.test(GP_GLSL),
     'GP_GLSL_WIN: the mask first (gpPickW), the cut only on a rim (0.09 / 0.91), as the JS twin')
   ok(/texelFetch\(m, ivec2\(c\.x >> 3, c\.y\), 0\)/.test(GP_GLSL_WIN) && />> \(c\.x & 7\)\) & 1/.test(GP_GLSL_WIN), 'the GLSL reads the mask a bit a cell, as gpWindowMask packs it')
+  // M445 s4: the shipped wrapper reads R at floor(p) (no - 0.5); 'prev' reads G at floor(p - 0.5) over the s3 rim read
+  const wrapOf = (nm: string) => GP_GLSL_WIN.slice(GP_GLSL_WIN.indexOf(`vec2 ${nm}(`), GP_GLSL_WIN.indexOf('\n}\n', GP_GLSL_WIN.indexOf(`vec2 ${nm}(`)))
+  const wS = wrapOf('gpPickW'), wP = wrapOf('gpPickW1'), wM = wrapOf('gpPickWm')
+  ok(/float\(sz\.x\)\)\)\);/.test(wS) && /, 0\)\.r;/.test(wS) && /return gpPick\(t, rect, wp\)/.test(wS) && /float\(sz\.x\)\) - 0\.5\)\);/.test(wP) && /, 0\)\.r;/.test(wP) && /return gpPickS3\(/.test(wP) && /, 0\)\.r;/.test(wM) && /return gpPickS3\(/.test(wM),
+    's4 GLSL: gpPickW = the mask at the point\'s cell + the deduped read; gpPickW1 (prev) = its mask at floor(p - 0.5) + the s3 read; gpPickWm (m3) = the s4 mask + the s3 read')
+  // M445 s4: the deduped rim read: the GLSL's texel choice (lines below, matched verbatim) mirrored here, against a fetch per cell, over
+  // every i0 parity and both window edges (0 past them): each of the 4 cells decodes the same nibble from the texel the dedupe picked
+  const DD = ['  if (tB.x != tA.x) b1 = gpwT(t, ivec2(tB.x, tA.y), tsz);', '  if (tB.y != tA.y) { b2 = gpwT(t, ivec2(tA.x, tB.y), tsz); if (tB.x != tA.x) b3 = gpwT(t, tB, tsz); else b3 = b2; } else b3 = b1;']
+  const gpS = GP_GLSL_WIN.slice(GP_GLSL_WIN.indexOf('vec2 gpPick('), GP_GLSL_WIN.indexOf('vec2 gpPickS3('))
+  const tex = (tx: number, ty: number): number[] => tx < 0 || ty < 0 || tx >= W.w || ty >= W.h ? [0, 0, 0, 0] : Array.from(W.data.subarray((ty * W.w + tx) * 4, (ty * W.w + tx) * 4 + 4))
+  const nibOf = (b: number[], ci: number, cj: number) => (cj & 1 ? b[ci & 3] >> 4 : b[ci & 3] & 15)
+  let ddBad = 0, ddN = 0
+  for (let j0 = -2; j0 < W.hc + 1; j0 += 1) for (let i0 = -2; i0 < W.wc + 1; i0 += (j0 % 7 === 0 ? 1 : 5)) {
+    const tA = [i0 >> 2, j0 >> 1], tB = [(i0 + 1) >> 2, (j0 + 1) >> 1]
+    const b0 = tex(tA[0], tA[1]); let b1 = b0, b2 = b0, b3 = b0
+    if (tB[0] !== tA[0]) b1 = tex(tB[0], tA[1])
+    if (tB[1] !== tA[1]) { b2 = tex(tA[0], tB[1]); b3 = tB[0] !== tA[0] ? tex(tB[0], tB[1]) : b2 } else b3 = b1
+    const got = [nibOf(b0, i0, j0), nibOf(b1, i0 + 1, j0), nibOf(b2, i0, j0 + 1), nibOf(b3, i0 + 1, j0 + 1)]
+    const want = [[i0, j0], [i0 + 1, j0], [i0, j0 + 1], [i0 + 1, j0 + 1]].map(([ci, cj]) => ci < 0 || cj < 0 || ci >= W.wc || cj >= W.hc ? 0 : nibW(ci, cj))
+    ddN++; if (got.join() !== want.join()) ddBad++
+  }
+  ok(DD.every(l => gpS.includes(l)) && /ivec2 tsz = textureSize\(t, 0\), tA = ivec2\(i0\.x >> 2, i0\.y >> 1\), tB = ivec2\(\(i0\.x \+ 1\) >> 2, \(i0\.y \+ 1\) >> 1\);/.test(gpS) && ddBad === 0 && ddN > 5000,
+    `s4 deduped rim read: the texel the GLSL picks holds each of the 4 cells (${ddN} corners incl. both edges, ${ddBad} wrong)`)
   ok(/vec2 gpPickRef\(/.test(GP_GLSL_WIN_REF) && /int tc\[4\]/.test(GP_GLSL_WIN_REF) && !/float gpH/.test(GP_GLSL_WIN_REF), 'the pre-s2 read rides along as gpPickRef (the same-page A/B), sharing the helpers')
   // the edge: just past the window the read is unpainted (the shader never draws it: r1 is short of it)
   ok(gpPickWin(W, W.x0 - 3 * T.cell, cz).join() === '0,0' && gpPickWin(W, W.x0 + (n + 3) * T.cell, cz).join() === '0,0', 'past the window edge reads unpainted')
@@ -227,13 +267,15 @@ ok(!!deep && gpPick(c2.t, (+deep!.split('_')[0] + 0.5) * GP_CELL, (+deep!.split(
   ok(/textureSize\(t, 0\) \* ivec2\(4, 2\)/.test(GP_GLSL_WIN) && !/gpwQ/.test(GP_GLSL), 'the packed read counts cells (4 x 2 a texel); the Fly view keeps the plain read')
   // M445 s3: gpPickW issues the cell's texel fetch BEFORE the mask test (one fetch latency on a hit, not two in a row) and decodes
   // that texel exactly as gpwQ does (the same nibble); the s2 shape rides along as gpPickW0 (variant 'prev')
-  const pw = GP_GLSL_WIN.slice(GP_GLSL_WIN.indexOf('vec2 gpPickW('), GP_GLSL_WIN.indexOf('vec2 gpPickW0('))
+  const pw = GP_GLSL_WIN.slice(GP_GLSL_WIN.indexOf('vec2 gpPickW('), GP_GLSL_WIN.indexOf('vec2 gpPickW1('))
   const gq = GP_GLSL_WIN.slice(GP_GLSL_WIN.indexOf('vec4 gpwQ('), GP_GLSL_WIN.indexOf('float gpH('))
   const dec = (s: string) => (s.match(/int v = int\(b\[c\.x & 3\] \* 255\.0 \+ 0\.5\);\s*v = \(c\.y & 1\) == 1 \? v >> 4 : v & 15;/) ?? [''])[0].replace(/\s+/g, ' ')
   const iFetch = pw.indexOf('texelFetch(t, ivec2(c.x >> 2, c.y >> 1), 0)'), iMask = pw.indexOf('>> (c.x & 7)) & 1')
-  ok(pw.length > 0 && iFetch > 0 && iMask > iFetch && !/gpwQ/.test(pw) && dec(pw) !== '' && dec(pw) === dec(gq) && /float\(v & 7\), \(v & 8\) != 0 \? 1\.0 : 0\.0/.test(pw) && /return gpPick\(t, rect, wp\)/.test(pw) && /vec2 gpPickW0\(/.test(GP_GLSL_WIN),
-    'gpPickW fetches the cell before the mask test and decodes it as gpwQ does (s3); the s2 read rides along as gpPickW0')
+  ok(pw.length > 0 && iFetch > 0 && iMask > iFetch && !/gpwQ/.test(pw) && dec(pw) !== '' && dec(pw) === dec(gq) && /float\(v & 7\), \(v & 8\) != 0 \? 1\.0 : 0\.0/.test(pw) && /return gpPick\(t, rect, wp\)/.test(pw) && /vec2 gpPickW1\(/.test(GP_GLSL_WIN),
+    'gpPickW fetches the cell before the mask test and decodes it as gpwQ does (s3); the s3 read rides along as gpPickW1 (s4)')
   const look = readFileSync('src/app/shimmer/open/ather/ground-look.tsx', 'utf8')
   ok(/uGPFade\.w/.test(look) && /gpFollow\(cam\.matrixWorld\.elements\[12\], cam\.matrixWorld\.elements\[14\]\)/.test(look) && !/new THREE\.DataTexture\(t\.data/.test(look), 'the game ground uploads the window (never the full layer) and follows the camera, fading at the ring')
+  ok(/gpPickW\(uGP, uGPM, uGPRect, wp\)/.test(look) && /gpPickW1\(uGP, uGPM2, uGPRect, wp\)/.test(look) && /if \(v === 'prev'\) gpMask2\(\)/.test(look) && /prev: 5, m3: 6/.test(look),
+    's4: the shipped read takes the s4 mask (uGPM); variant prev takes the s2 mask (uGPM2, uploaded on asking); m3 rides along')
 }
 console.log(fails ? `FAIL ${fails}` : 'ALL PASS'); process.exit(fails ? 1 : 0)

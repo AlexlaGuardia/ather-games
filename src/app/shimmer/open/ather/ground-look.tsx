@@ -255,6 +255,8 @@ const KU = {
   // M445 s2: the window's SAME-HERE mask (gpWindowMask, R8, one bit a cell) + the same-page A/B switch (1 = the pre-s2 read)
   uGPM: { value: null as THREE.DataTexture | null },
   uKVar: { value: 0 },
+  // M445 s4: the s2 mask (GpWindow.mask2), uploaded only while variant 'prev' (the s3 read) runs: the shipped page carries 8 KB, not 16
+  uGPM2: { value: null as THREE.DataTexture | null },
 }
 // M445 paint window: the full layer's texture stays on the CPU (shared with the maps); the GPU holds a packed window of it
 let GP_FULL: GpTex | null = null, GP_WIN: GpWindow | null = null, GP_N = 0, GP_CELLS = 0, GP_RECENTRES = 0
@@ -278,13 +280,14 @@ function gpPack(x: number, z: number, n: number) {
   const same = !!GP_WIN && GP_N === n
   GP_WIN = gpPaintWindow(GP_FULL, x, z, n, same ? GP_WIN : null); GP_N = n; GP_RECENTRES++
   const old = KU.uGP.value, oldM = KU.uGPM.value
-  if (same && old && old !== GP_EMPTY && oldM && oldM !== GP_EMPTY_M) { old.needsUpdate = true; oldM.needsUpdate = true }
+  if (same && old && old !== GP_EMPTY && oldM && oldM !== GP_EMPTY_M) { old.needsUpdate = true; oldM.needsUpdate = true; if (KU.uGPM2.value && KU.uGPM2.value !== GP_EMPTY_M) KU.uGPM2.value.needsUpdate = true }
   else {
     const tex = new THREE.DataTexture(GP_WIN.data, GP_WIN.w, GP_WIN.h, THREE.RGBAFormat)
     tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true
     const mt = new THREE.DataTexture(GP_WIN.mask, GP_WIN.wc >> 3, GP_WIN.hc, THREE.RedFormat)
     mt.magFilter = mt.minFilter = THREE.NearestFilter; mt.generateMipmaps = false; mt.unpackAlignment = 1; mt.needsUpdate = true
     KU.uGP.value = tex; KU.uGPM.value = mt
+    if (KU.uGPM2.value && KU.uGPM2.value !== GP_EMPTY_M) { KU.uGPM2.value.dispose(); KU.uGPM2.value = GP_EMPTY_M }
     if (old && old !== GP_EMPTY) old.dispose()
     if (oldM && oldM !== GP_EMPTY_M) oldM.dispose()
   }
@@ -293,15 +296,23 @@ function gpPack(x: number, z: number, n: number) {
   gpDebug()
 }
 let GP_EMPTY: THREE.DataTexture | null = null, GP_EMPTY_M: THREE.DataTexture | null = null
+/** M445 s4: upload the window's s2 mask (variant 'prev' only; a re-pack drops it back to the empty one until 'prev' asks again) */
+function gpMask2() {
+  if (!GP_WIN || (KU.uGPM2.value && KU.uGPM2.value !== GP_EMPTY_M)) return
+  const t2 = new THREE.DataTexture(GP_WIN.mask2, GP_WIN.wc >> 3, GP_WIN.hc, THREE.RedFormat)
+  t2.magFilter = t2.minFilter = THREE.NearestFilter; t2.generateMipmaps = false; t2.unpackAlignment = 1; t2.needsUpdate = true; KU.uGPM2.value = t2
+}
 /** M367 s1: the map's comic-ground paint (the published layer's `gpaint`). Comic ground only: with the comic ground off this does
  *  nothing (the default ground's program and uniforms never see it). Returns the cells it holds. */
 export function setGroundPaint(m: GroundPaint | null | undefined): number {
   if (!GROUND_COMIC || typeof window === 'undefined') return 0
   GP_EMPTY ??= new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat)
   if (!GP_EMPTY_M) { GP_EMPTY_M = new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat); GP_EMPTY_M.unpackAlignment = 1; GP_EMPTY_M.needsUpdate = true }
+  KU.uGPM2.value ??= GP_EMPTY_M
   const t = m ? groundPaintTextureOnce(m) : null   // M398 s1: one build shared with the maps' streets (CPU only since M445)
   const old = KU.uGP.value
   GP_FULL = t; GP_WIN = null; GP_N = 0
+  if (!t && KU.uGPM2.value && KU.uGPM2.value !== GP_EMPTY_M) { KU.uGPM2.value.dispose(); KU.uGPM2.value = GP_EMPTY_M }
   if (!t) { const oldM = KU.uGPM.value; KU.uGP.value = GP_EMPTY; KU.uGPM.value = GP_EMPTY_M; KU.uGPOn.value = 0; if (old && old !== GP_EMPTY) old.dispose(); if (oldM && oldM !== GP_EMPTY_M) oldM.dispose() }
   else { KU.uGPOn.value = 1; gpFollow(KU.uGPFade.value.x, KU.uGPFade.value.y) }   // the window lands round the last camera (gpFollow disposes the old one); the next frame re-centres it
   GP_CELLS = m ? Object.keys(m).length : 0
@@ -314,7 +325,7 @@ function comicSetup() {
   if (typeof window !== 'undefined') (window as unknown as { __groundComic?: unknown }).__groundComic = { mode: COMIC_MODE, dens: COMIC_DENS_Q, noiseBytes: CALM_RES * CALM_RES * 4,
     /** same-page A/B for the check: comic off (today's tiles) without a reload */ on: (v: boolean) => { KU.uComic.value = v ? 1 : 0 },
     /** M445 s2: the paint read on/off WITHOUT dropping the layer (the shader-split check's 'nopaint' state) */ gpOn: (v: boolean) => { KU.uGPOn.value = v && GP_FULL ? 1 : 0 },
-    /** M445 s2: same-page A/B of the paint read: 'old' = the pre-s2 read (gpPickRef), '' = the shipped one */ variant: (v: string) => { KU.uKVar.value = KVAR[v] ?? 0 }, variants: Object.keys(KVAR),
+    /** M445 s2: same-page A/B of the paint read: 'old' = the pre-s2 read (gpPickRef), '' = the shipped one */ variant: (v: string) => { KU.uKVar.value = KVAR[v] ?? 0; if (v === 'prev') gpMask2() }, variants: Object.keys(KVAR),
     /** M367 s1: hand the ground a paint layer on this page (the check's garden A/B; the game uses the live layer) */ paint: (m: GroundPaint | null) => setGroundPaint(m),
     /** M445: re-centre the paint window on (x, z) without moving the camera (the seam check's worst case: the window as far off as a walk leaves it) */
     winAt: (x: number, z: number) => { if (GP_FULL) gpPack(x, z, GP_N || gpWindowCells(fogFarOf(qualityTier()), GP_FULL.cell)); return GP_RECENTRES } }
@@ -322,14 +333,15 @@ function comicSetup() {
 // M445 s3 (world-M445s3 12-08): the shader-split check's variants (scripts/m445-shader-split.mts): which part of the paint path costs.
 // 'readonly' = the shipped read, answer dropped (read cost alone); 'const' = no read, every ring px a path (the downstream mix alone);
 // 'mask' = the same-here mask hit, no gpPick fallback on the rim. Timing only: 'const' and 'mask' do not draw the same picture.
-// 'prev' = the s2 shipped read (gpPickW0: mask fetch, THEN the cell's fetch), the A/B for s3's parallel-fetch gpPickW.
-const KVAR: Record<string, number> = { old: 1, readonly: 2, const: 3, mask: 4, prev: 5 }
+// 'prev' = the s3 shipped read (gpPickW1: the s2 4 x 4 mask bit + the 4-fetch rim read), the A/B for s4's gpPickW (the 3 x 3 mask at
+// the point's own cell + the deduped rim read); 'm3' = the s4 mask over the s3 rim read (which of the two s4 cuts pays).
+const KVAR: Record<string, number> = { old: 1, readonly: 2, const: 3, mask: 4, prev: 5, m3: 6 }
 const GP_MASK_ONLY = 'vec2 gpMaskOnly(sampler2D t, sampler2D m, vec4 rect, vec2 wp) {\n' +
-  '  ivec2 sz = textureSize(t, 0) * ivec2(4, 2); ivec2 c = ivec2(floor((wp - rect.xy) / (rect.z / float(sz.x)) - 0.5));\n' +
+  '  ivec2 sz = textureSize(t, 0) * ivec2(4, 2); ivec2 c = ivec2(floor((wp - rect.xy) / (rect.z / float(sz.x))));\n' +
   '  if (c.x >= 0 && c.y >= 0 && c.x < sz.x && c.y < sz.y && ((int(texelFetch(m, ivec2(c.x >> 3, c.y), 0).r * 255.0 + 0.5) >> (c.x & 7)) & 1) != 0) return gpwQ(t, c).xy;\n' +
   '  return vec2(0.0);\n}\n'
 const glf = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : String(v))
-const COMIC_DECL = '\nuniform float uComic;\nuniform float uComicMode;\nuniform float uComicDens;\nuniform sampler2D uCalmNoise;\nuniform sampler2D uGP;\nuniform float uGPOn;\nuniform vec4 uGPRect;\nuniform vec4 uGPFade;\nuniform sampler2D uGPM;\nuniform float uKVar;\n' +
+const COMIC_DECL = '\nuniform float uComic;\nuniform float uComicMode;\nuniform float uComicDens;\nuniform sampler2D uCalmNoise;\nuniform sampler2D uGP;\nuniform float uGPOn;\nuniform vec4 uGPRect;\nuniform vec4 uGPFade;\nuniform sampler2D uGPM;\nuniform sampler2D uGPM2;\nuniform float uKVar;\n' +
   'vec2 cr(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }\n' +
   'float kh(vec2 c) { vec3 p3 = fract(vec3(c.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\n' +
   'float kseg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }\n' +
@@ -352,7 +364,8 @@ const COMIC_MIX = [
   '          else if (uKVar < 2.5) { gq = gpPickW(uGP, uGPM, uGPRect, wp); gq = gq.x + gq.y > 1e3 ? gq : vec2(0.0); }',   // M445 s3 'readonly': the read runs, its answer is dropped
   '          else if (uKVar < 3.5) gq = vec2(0.0, 1.0);',   // M445 s3 'const': no read, a path everywhere in the ring (the downstream mix alone)
   '          else if (uKVar < 4.5) gq = gpMaskOnly(uGP, uGPM, uGPRect, wp);',
-  '          else gq = gpPickW0(uGP, uGPM, uGPRect, wp);',   // M445 s3 'mask': the same-here mask hit only (no gpPick on the rim)
+  '          else if (uKVar < 5.5) gq = gpPickW1(uGP, uGPM2, uGPRect, wp);',   // M445 s4 'prev' = the s3 read whole (s2 mask bit + the 4-fetch rim read)
+  '          else gq = gpPickWm(uGP, uGPM, uGPRect, wp);',   // M445 s4 'm3' = the s4 mask over the s3 rim read (splits the two s4 cuts)
   '          if (gd > uGPFade.z && gpH(floor(wp * 1.5)) < (gd - uGPFade.z) / (uGPFade.w - uGPFade.z)) gq = vec2(0.0);',
   '        }',
   '        int tc = int(gq.x + 0.5), pc = int(gq.y + 0.5);',
