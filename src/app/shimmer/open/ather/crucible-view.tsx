@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import { walkGrid, padRoute, climbRoute, crucibleSpawnPad, type Crucible, type CruciblePartKind, type WalkGrid } from './crucible-map'
 import { seatMatch, stepSquads, squadSummary, crucibleSquads } from './crucible-squads'
+import { newArena, setArena, activeArena, stepArena, BODY_HP } from './crucible-pvp'   // BETA M493 s5
 
 const TINT: Record<CruciblePartKind, string> = {
   floor: '#8d8f94', outer: '#a6a8ad', door: '#6f6a62', wall: '#9a9ca1', ruin: '#7c7f86',
@@ -75,13 +76,17 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
     return seatMatch(c, grids, pad => climbRoute(c, grids, c.pads[pad]), squads, [{ id: 'keeper', name: 'Keeper' }], humanChamber)
   }, [c, squads])
   const bots = useMemo(() => match.bots.filter(b => b.bot), [match])
+  // BETA M493 s5: the PvP arena lives exactly as long as these squads (combat-layer reads activeArena(); gone = no PvP anywhere)
+  const arena = useMemo(() => newArena(match, c.floors), [match, c])
+  useEffect(() => { setArena(arena); return () => { if (activeArena() === arena) setArena(null) } }, [arena])
   const geo = useMemo(() => new THREE.CapsuleGeometry(0.35, 1.1, 2, 6), [])
   const mat = useMemo(() => new THREE.MeshLambertMaterial({ flatShading: true }), [])
   useEffect(() => () => { geo.dispose(); mat.dispose() }, [geo, mat])
   const o = useMemo(() => new THREE.Object3D(), [])
   const place = () => {
     const m = ref.current; if (!m) return
-    bots.forEach((b, i) => { o.position.set(b.x, b.y + 0.9, b.z); o.rotation.set(0, b.yaw, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix) })
+    // s5: a body that went down drops out of the match (scaled to nothing: the instance count stays, one draw call)
+    bots.forEach((b, i) => { o.position.set(b.x, b.y + 0.9, b.z); o.rotation.set(0, b.yaw, 0); o.scale.setScalar(b.down ? 0 : 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix) })
     m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere()
   }
   useLayoutEffect(() => {
@@ -91,14 +96,21 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
     if (m.instanceColor) m.instanceColor.needsUpdate = true
     place()
   }, [bots])   // eslint-disable-line react-hooks/exhaustive-deps
-  useFrame((_, delta) => { stepSquads(match, Math.min(delta, 0.1)); place() })
+  useFrame((_, delta) => { const dt = Math.min(delta, 0.1); stepSquads(match, dt); stepArena(arena, dt); place() })
   // read-only probe (scripts/m493-squads-check.mts)
   useEffect(() => {
     const w = window as unknown as { __crucibleSquads?: unknown }
     w.__crucibleSquads = { summary: () => squadSummary(match), drawn: () => ref.current?.count ?? 0,
       info: () => ({ calls: gl.info.render.calls, tris: gl.info.render.triangles }),
-      show: (on: boolean) => { if (ref.current) ref.current.visible = on; return ref.current?.visible ?? null } }
+      show: (on: boolean) => { if (ref.current) ref.current.visible = on; return ref.current?.visible ?? null },
+      // s5 (scripts/m493-pvp-check.mts): the arena's counts, every bot's vitals, the hits that landed
+      pvp: () => ({ shots: arena.shots, hits: arena.hits, kills: arena.kills, maxHp: BODY_HP, log: arena.log.slice(-12),
+        bodies: match.bots.filter(b => b.bot).map(b => ({ id: b.id, squad: b.squad, level: b.level, x: b.x, y: b.y, z: b.z, down: !!b.down, ...arena.vit.get(b.id)! })),
+        me: arena.me && { squad: arena.me.squad, level: arena.me.level, down: !!arena.me.down } }),
+      // automation only: hold one bot still (a long wait timer: its brain leaves it standing) so a check can aim at it
+      hold: (id: string, s = 600) => { const b = match.bots.find(o => o.id === id); if (!b || !b.bot) return false; b.mode = 'wait'; b.wait = s; return true },
+      place: (id: string, x: number, y: number, z: number) => { const b = match.bots.find(o => o.id === id); if (!b || !b.bot) return false; b.x = x; b.y = y; b.z = z; return true } }
     return () => { delete w.__crucibleSquads }
-  }, [match, gl])
+  }, [match, gl, arena])
   return <instancedMesh ref={ref} args={[geo, mat, bots.length]} frustumCulled={false} name="m493-squads" />
 }

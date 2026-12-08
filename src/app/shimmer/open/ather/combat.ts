@@ -278,6 +278,13 @@ export interface Combat {
   /** BETA M348 s3 (?bubbles=1, shared/zone-fight.ts): each Hollow is remote by ITS runner (`h.by`), not by `remote` (which then
    *  speaks for the champion only, still the one host's in s3). Unset = the old one-host path exactly. */
   bubbles?: boolean
+  /** BETA M493 s5: the Crucible's PvP (ather/crucible-pvp.ts), set by combat-layer ONLY while the Crucible's squads are mounted
+   *  (unset everywhere else = no keeper and no bot can be hit, the Wilds as before). `round`: my round stepping a -> b, true = a body
+   *  took it; `bolt`: my cast bolt, t along the step of the body it struck. */
+  pvp?: { round(ax: number, ay: number, az: number, bx: number, by: number, bz: number, dmg: number, crit: number, gun: string): boolean
+    bolt(ax: number, ay: number, az: number, bx: number, by: number, bz: number, damage: number, moveId: string): number | null }
+  /** BETA M493 s5 (Alex 12-08): in the Crucible nothing heals passively; set with `pvp` */
+  noRegen?: boolean
   /** BETA M358 s1 (?hollows2=1, default off): the Hollows pass (hollows2.ts); `h2` = the keeper's measured velocity */
   hollows2?: boolean; h2?: { fx: number; fz: number; vx: number; vz: number }
   /** BETA M357 s1 (?champ2=1, default off): the reworked champion (champ2.ts): rooted until roused, tears free, sheds crawlers */
@@ -841,7 +848,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
   k.sinceShot += dt; k.sinceHurt += dt
   k.bloom = bloomAfterRest(c.gun, k.bloom, dt)
   stepReload(k, c.gun.clip, dt)
-  if (k.sinceHurt > REGEN_DELAY && k.hp > 0) k.hp = Math.min(k.maxHp, k.hp + REGEN_RATE * dt)
+  if (k.sinceHurt > REGEN_DELAY && k.hp > 0 && !c.noRegen) k.hp = Math.min(k.maxHp, k.hp + REGEN_RATE * dt)
   // BETA M358 s4: where each crawler's final form stood (its drop clock runs only while it moves)
   const before = new Map<number, { x: number; z: number }>()
   if (c.hollows2) for (const h of c.hollows) if (h.form === 'warden' && h.shed) before.set(h.id, { x: h.x, z: h.z })
@@ -872,6 +879,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
       }
     }
     if (onChamp) continue
+    if (c.pvp?.round(ox, oy, oz, r.x, r.y, r.z, r.dmg * ((k.ampUntil ?? 0) > (c.clock ?? 0) ? AMP_MULT : 1), r.crit, r.gun ?? c.gun.id)) { r.life = 0; continue }   // BETA M493 s5: a body in the Crucible
     let best: { h: Hollow; head: boolean } | null = null
     for (const h of c.hollows) {
       if (h.hp <= 0 || h.crumble !== undefined || Math.hypot(h.x - mx, h.z - mz) > 6 + half) continue

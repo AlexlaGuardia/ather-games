@@ -126,6 +126,14 @@ export function stepBolts(c: Combat, T: Terrain, dt: number): { spec: CastSpec; 
     if (k < 1) { bx = ax + (bx - ax) * k; by = ay + (by - ay) * k; bz = az + (bz - az) * k; stop = true }
     let first: Hollow | null = null, ft = Infinity
     for (const h of c.hollows) { if (h.hp <= 0 || h.crumble !== undefined) continue; const t = sphereAlong(h, ax, ay, az, bx, by, bz); if (t !== null && t < ft) { ft = t; first = h } }
+    // BETA M493 s5: in the Crucible a body (a bot, another keeper) in front of the first Hollow takes the bolt (crucible-pvp.ts)
+    const pt = c.pvp && !b.spec.stick ? c.pvp.bolt(ax, ay, az, ax + (bx - ax) * Math.min(1, ft), ay + (by - ay) * Math.min(1, ft), az + (bz - az) * Math.min(1, ft), b.spec.damage, b.moveId) : null
+    if (pt !== null) {
+      const f = Math.min(1, ft) * pt, x = ax + (bx - ax) * f, y = ay + (by - ay) * f, z = az + (bz - az) * f
+      b.went = b.reach + 1
+      out.push({ spec: b.spec, bolt: b, struck: [], hit: { kind: 'bolt', x, y, z, r: 0.6, hit: 1, to: [], eye: b.eye, dir: b.dir } })
+      continue
+    }
     if (first) {
       const x = ax + (bx - ax) * ft, y = ay + (by - ay) * ft, z = az + (bz - az) * ft
       if (b.spec.stick) {   // M449: it rides the body it struck and burns there (stepSticks), no chain, no shove

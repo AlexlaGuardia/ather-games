@@ -78,6 +78,7 @@ import { RootwalkerBody, RootSettles } from './rootwalker-body'   // BETA M131 s
 import { VineBody, RollerBody } from './rootwalker-variants'   // BETA M131 s2b: the variants' graybox bodies
 const rootKey = (m: { v?: string }) => m.v ? 'root-' + m.v : 'root'   // M131 s2b: a variant is drawn as its own body
 import { dayProgress, daylight } from '../../engine/day-cycle'
+import { activeArena, arenaRound, arenaBolt, keeperAt, takeKeeperBlows, takeKeeperMend } from './crucible-pvp'   // BETA M493 s5
 
 export interface CombatHud {
   hp: number; maxHp: number; ammo: number; clip: number; reloading: boolean; reloadable: boolean; hurtAt: number; hitAt: number; gun: string
@@ -1299,6 +1300,17 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     if (BL.cue && BL.cue.fired === null && (C.bolts ?? []).some(b => b.went >= BL.cue!.went)) {   // M442 s2 check hook (__fight.cue)
       const q = BL.cue, h = C.hollows.find(o => o.id === q.id); q.fired = C.clock ?? 0
       if (h) { h.x = q.x; h.z = q.z; h.y = T.heightAt(q.x, q.z); if (BL.held.has(q.id)) BL.held.set(q.id, { x: q.x, z: q.z, up: BL.held.get(q.id)!.up }) } }
+    // BETA M493 s5: PvP in the Crucible only. The arena lives exactly while the Crucible's squads are mounted (crucible-view.tsx);
+    // without it C has no pvp hook and no regen rule, the fight as before. Bots' shots at me go through hurtKeeper (skin + 40% rule).
+    { const A = activeArena()
+      if (A) {
+        C.pvp ??= { round: (ax, ay, az, bx, by, bz, d, cr, g) => { const a = activeArena(); return !!a && arenaRound(a, ax, ay, az, bx, by, bz, d, cr, g) },
+          bolt: (ax, ay, az, bx, by, bz, d, mv) => { const a = activeArena(); return a ? arenaBolt(a, ax, ay, az, bx, by, bz, d, mv) : null } }
+        C.noRegen = true
+        keeperAt(A, feet, C.keeper)
+        for (const b of takeKeeperBlows(A)) hurtKeeper(C, b.raw, b.src)
+        const mend = takeKeeperMend(A); if (mend > 0 && C.keeper.hp > 0) C.keeper.hp = Math.min(C.keeper.maxHp, C.keeper.hp + mend)
+      } else if (C.pvp || C.noRegen) { C.pvp = undefined; C.noRegen = false } }
     for (const { spec, hit, bolt, struck } of stepBolts(C, T, dt)) {
       const now = performance.now() / 1000, col = CAST_COLOUR[spec.archetype] ?? '#ffffff', d = hit.dir ?? { x: 0, y: 0, z: 0 }
       playBoltLook(spec.moveId, -1, hit.x, hit.y, hit.z, true)

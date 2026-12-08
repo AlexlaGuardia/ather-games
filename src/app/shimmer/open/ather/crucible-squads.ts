@@ -9,7 +9,7 @@
 //   roam   on arriving on a floor, a few seeded legs out from the arrival point and back the same way (a leg is a walkGrid path,
 //          so a bot never leaves the free cells), then on up;
 //   hunt   a roam leg aims at the nearest body of ANOTHER squad on the same floor when one is in range (stopping short of it).
-//          No damage here: PvP is s5. On the Vault (the end of the route) they roam.
+//          The damage is s5's (crucible-pvp.ts). On the Vault (the end of the route) they roam.
 //
 // Everything is stepped by game dt (the caller caps it like the walker does), so a slow box sees the same climb, only slower.
 import { walkPath, pullPath, type Crucible, type CruciblePoint, type ClimbRoute, type WalkGrid } from './crucible-map'
@@ -46,6 +46,8 @@ export interface CrucibleBot {
   wait: number
   rng: () => number
   hunted: number
+  /** M493 s5: out of the match (its hp reached 0 in crucible-pvp.ts): never stepped, never hunted, not drawn */
+  down?: boolean
 }
 export interface SquadMatch { roster: Roster; bots: CrucibleBot[]; routes: ClimbRoute[]; grids: WalkGrid[]; seed: number; t: number }
 
@@ -94,7 +96,7 @@ export function seatMatch(c: Crucible, grids: WalkGrid[], climb: (pad: number) =
 export function huntTarget(b: CrucibleBot, all: CrucibleBot[]): CrucibleBot | null {
   let best: CrucibleBot | null = null, bd = HUNT_R * HUNT_R
   for (const o of all) {
-    if (o === b || o.squad === b.squad || o.level !== b.level) continue
+    if (o === b || o.down || o.squad === b.squad || o.level !== b.level) continue
     const d = (o.x - b.x) ** 2 + (o.z - b.z) ** 2
     if (d < bd) { bd = d; best = o }
   }
@@ -136,7 +138,7 @@ function startRoam(b: CrucibleBot) {
 export function stepSquads(m: SquadMatch, dt: number): void {
   m.t += dt
   for (const b of m.bots) {
-    if (!b.bot) continue
+    if (!b.bot || b.down) continue
     const r = m.routes[b.squad]
     // off the pad: roam the City first, like every other floor
     if (b.mode === 'wait') { b.wait -= dt; if (b.wait <= 0) startRoam(b); continue }
