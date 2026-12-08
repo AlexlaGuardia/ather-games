@@ -367,8 +367,10 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   // the sights came up every material in the Wilds compiled inside that one frame. Pre-warm instead, while a lens gun is in hand and the
   // sights are down: the render-target variants compile a few objects a frame (a frame stops at its first new program, so the cost is
   // spread, never one stall), once on the draw and again whenever the screen gained programs (a new tile / Hollow kind = new materials).
-  const warm = useRef({ q: [] as { o: THREE.Object3D; k: string }[], at: -1, chunk: 0, done: new Set<string>(), objs: 0, ms: 0, max: 0, hold: 0, last: 0 })
+  const warm = useRef({ q: [] as { o: THREE.Object3D; k: string }[], at: -1, chunk: 0, done: new Set<string>(), objs: 0, ms: 0, max: 0, hold: 0, last: 0, stale: false })
   /** veil = the page's arrival veil is up (s3): no hold, no hitch skip, 6 cold pipelines a frame; a stall there is never seen */
+  /** s3: still drawn by this scene (a subtree unmounted whole keeps its parent links, so `parent` alone is not enough) */
+  const inScene = (o: THREE.Object3D) => { let x: THREE.Object3D | null = o; while (x.parent) x = x.parent; return x === scene && o.visible }
   const warmLens = (m: Model | null, dt: number, veil = false) => {
     if (!LENS_WARM.on) return
     const W = warm.current, n0 = gl.info.programs?.length ?? 0, now = performance.now()
@@ -410,8 +412,10 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     // draw itself was cheap (edesk s2 run 1: starting at 4-5 cold ones put a 1333 ms frame on the gun draw, s1 was 517)
     // s2 run 4: growing to 6 while the warm draw's CPU time read cheap still put a 1083 ms frame in the settle (the driver's build lands a
     // frame or two later, so the CPU time cannot see it): ONE cold pipeline a frame, flat (64 keys ~ 3-4 s on the edesk)
-    W.chunk = veil ? Math.min(6, W.chunk + 1) : 1   // s3: under the veil 0c749530d's grow-to-6 (its ~1 s frame is behind the veil there); s1 run 4: doubling to 64 put ~20 cold ones in ONE warm frame (2217 ms)
-    while (W.q.length && pick.length < W.chunk) { const { o, k } = W.q.shift()!; if (!o.parent) W.done.delete(k); else { pick.push({ o, fc: o.frustumCulled }); o.layers.enable(WARM_LAYER); o.frustumCulled = false } }
+    // s3: under the veil EVERY queued key at once (its stall is behind the veil). Edesk run 1 paced 6 a frame: the veiled frames
+    // there are ~2 s each (staged mounts + the zone's compile), 3 veiled frames warmed 6 of 46 keys and the first ADS kept +17
+    W.chunk = veil ? Infinity : 1   // s1 run 4: doubling to 64 put ~20 cold ones in ONE warm frame (2217 ms)
+    while (W.q.length && pick.length < W.chunk) { const { o, k } = W.q.shift()!; if (!inScene(o)) { W.done.delete(k); W.stale = true } else { pick.push({ o, fc: o.frustumCulled }); o.layers.enable(WARM_LAYER); o.frustumCulled = false } }
     if (veil) LENS_VEIL.warmed += pick.length
     const lights: THREE.Object3D[] = []
     if (pick.length) scene.traverse(o => { if ((o as THREE.Light).isLight && o.layers.test(main.layers)) { lights.push(o); o.layers.enable(WARM_LAYER) } })
@@ -425,7 +429,9 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       for (const { o, fc } of pick) { o.layers.disable(WARM_LAYER); o.frustumCulled = fc }
       for (const o of lights) o.layers.disable(WARM_LAYER)
     }
-    if (!W.q.length) W.at = gl.info.programs?.length ?? 0
+    // s3: a key whose representative left the scene was un-done above; refill on the next frame even with no new program (edesk run 1:
+    // 18 of 46 keys dropped that way and never re-queued, the first ADS still compiled +17)
+    if (!W.q.length) { W.at = W.stale ? -1 : gl.info.programs?.length ?? 0; W.stale = false }
   }
   // s3: under the arrival veil (LENS_VEIL, set by the page), drain the lens warm for a keeper who carries a lens gun
   useFrame((_, dt) => {

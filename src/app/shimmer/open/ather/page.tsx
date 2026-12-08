@@ -739,12 +739,12 @@ function AtherSliceGame() {
       // hold the veil until they have all committed (cap 6 s, the row's max veil), so the compile below sees them and nothing pops in after the lift
       const t0 = performance.now()
       let idle = 0   // idle on 3 frames running: the houses/folk queue on the zone's first useFrame, a frame after the mount
-      const settled = (go: () => void) => { const f = () => { idle = stageIdle() ? idle + 1 : 0; if ((idle >= 3 && lensVeilIdle(true)) || performance.now() - t0 > 6000) go(); else requestAnimationFrame(f) }; f() }   // M509 s3: + the lens warm (holds at most 1 s past the stage)
+      const settled = (go: () => void) => { const f = () => { idle = stageIdle() ? idle + 1 : 0; if ((idle >= 3 || performance.now() - t0 > 6000) && lensVeilIdle(true)) go(); else requestAnimationFrame(f) }; f() }   // M509 s3: + the lens warm (holds at most 1 s past the stage or its 6 s cap)
       // SYNC compile, not compileAsync: three's async poll reads currentProgram.isReady on a timer, and a zone that disposes a
       // material mid-poll threw an uncaught 'reading isReady' page error on prod (folk-check 11-20). The veil is up; blocking is fine.
       // 12-01: the 6.5 s fallback compiles too (on a loaded box its rAF ran late, it won, and the veil lifted with NOTHING warmed: 17 late in the Glade)
       const warmLift = () => { if (!done) { try { r.gl.compile(r.scene, r.camera) } catch { /* warm-up is best effort */ } } once() }
-      requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(cap); setTimeout(warmLift, 6500); settled(warmLift) }))   // the timer = a hidden tab's rAF never coming back
+      requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(cap); setTimeout(warmLift, 7500); settled(warmLift)   /* M509 s3: 6.5 -> 7.5 s, room for the lens hold */ }))   // the timer = a hidden tab's rAF never coming back
     }, 380)
   }, [])
   const arriveRef = useRef(arrive); arriveRef.current = arrive
