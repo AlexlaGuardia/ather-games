@@ -30,6 +30,7 @@ import { LAYOUT } from '../src/app/shimmer/open/ather/garden-snapshot'
 import { GREG_WAYMARK } from '../src/app/shimmer/open/ather/waymarks'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { installGameClock, waitFor } from './lib/game-time.mts'   // M446 s25: leg D's set-down waits on GAME time
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m235')
@@ -207,7 +208,16 @@ try {
   if (G) {
     const { p, A, load, toWilds } = await page(seeded())
     await load(); await toWilds()
-    await A('wmGoto', G.x, G.z); await sleep(6000)
+    // M446 s25: the set-down is a waymark travel (veil + load); a fixed 6 s wall sleep read wmClearHere while the keeper still stood at
+    // the gate inside Brightstead's ring on a slow EliteDesk (edesk 1208-212210: d:brightstead:E; aimed z-1,3 at (-800,1000)). Wait in
+    // GAME time until the keeper stands at G (the same point leg A tp'd onto and read 'here z-1,3'), and say where it stood.
+    const clk = await installGameClock(p)
+    if (process.argv.includes('--mut-stay')) console.log('   MUTATION --mut-stay: no set-down (the keeper stays where toWilds left it)')   // D set-down + planted must go RED
+    else await A('wmGoto', G.x, G.z)
+    const at = await waitFor(clk, async () => { const g = await A('wmGround'); return (await A('zone')) === 'wilds' && !!g && Math.hypot(g.x - G!.x, g.z - G!.z) < 12 }, { gameS: 20, minRealS: 6, capRealS: 600 })
+    const g0 = await A('wmGround')
+    ok(at.ok, `D. set down at ${G.id} (stood ${g0 ? `${g0.x.toFixed(0)},${g0.z.toFixed(0)}` : '?'}; ${at.gameS.toFixed(1)} game s, ${at.realS.toFixed(0)} real s)`)
+    await waitFor(clk, () => false, { gameS: 1.5, minRealS: 1.5 })
     const node = await A('wmClearHere'); await sleep(1500)
     const r = await A('wmPlant'), w = (await A('wm'))[0]
     ok(r?.ok === true && w?.node === node && /^z/.test(String(node)), `D. planted on a cleared wilds zone (${node}; aimed ${G.id})`)
