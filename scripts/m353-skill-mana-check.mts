@@ -14,6 +14,7 @@ import { skillManaCost } from '../src/app/shimmer/open/ather/gather-dials'
 import { aimAt } from './lib/aim.mts'
 import { PROSPECT_LEARN, UNKNOWN_DRAIN, nodeNameAt } from '../src/app/shimmer/open/ather/prospect-learn'   // M501 s4: learn the trade
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { installGameClock, waitGameSeconds } from './lib/game-time.mts'   // M446 s23: the stand check counts game time
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m353'); mkdirSync(out, { recursive: true })
 const D = WILDS_DIR, index = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
@@ -61,6 +62,7 @@ if (!wills.length || !seeps.length) { console.log('no node', wills.length, seeps
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const p = await br.newPage(); await p.setViewport({ width: 1280, height: 800 })
+const clk = await installGameClock(p)
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument(() => {
   if (!sessionStorage.getItem('m353')) {
@@ -109,11 +111,29 @@ const travel = async (t: Pick) => {
 type GN = { id: string; x: number; z: number; kind: string }
 const loneHeld = (all: GN[], kind: string) => all.filter(t => t.kind === kind && !all.some(o => o !== t && (Math.hypot(o.x - t.x, o.z - t.z) < 3 || (o.x > t.x && o.x < t.x + 15 && Math.abs(o.z - t.z) < 3))))
 const OFFS = [[6, 0], [-6, 0], [0, 6], [0, -6]]
+// M446 s23: a stand spot must HOLD the keeper. 6 m east of w-1_-3:28 is over a Wilds void lip (M41, page onTick: v.weight >= FALL_LIP):
+// the fog fall starts on the first tick (y sinks, x/z fixed) and voidFall sends the keeper home, so aim() read null at the prompt
+// (s22 RED x3; --trace edesk 1208-195457: y 3.758 -> 3.703 -> 1.457, then (-297.8, 18.5, 302.2), hp 100). Not M505: the trunk
+// column (r 0.32 m) is 6 m off. So: after the tp, and again after the aim, the keeper must still stand there (on the ground, not
+// airborne, within 0.5 m) a game second and a half later, or the next side is tried.
+const stands = async (x: number, z: number) => {
+  await waitGameSeconds(clk, 1.5)
+  return p.evaluate((x: number, z: number) => { const g = (window as any).__ather, s = g.state(), px = s.px ?? s.x, pz = s.pz ?? s.z, py = s.py ?? s.y
+    return Math.hypot(px - x, pz - z) < 0.5 && !s.airborne && Math.abs(py - g.ground(px, pz)) < 0.1 }, x, z).catch(() => false)
+}
 const aimHeld = async (o: { id: string; x: number; z: number }) => {
   for (const [dx, dz] of OFFS) {
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), o.x + dx, o.z + dz); await sleep(1500); await frame()
     traceTo = o; await trace(`tp ${dx},${dz}`)
-    for (let i = 0; i < 6; i++) { await aimAt(p, o.x, o.z, 1.0); await frame(); await trace(`aim${i}`); if (await A('aim()') === o.id) return true; await sleep(500) }
+    if (!await stands(o.x + dx, o.z + dz)) { await trace(`fell ${dx},${dz}`); console.log(`   ${o.id} ${dx},${dz}: the keeper does not stand there (void lip / fall), next side`); continue }
+    for (let i = 0; i < 6; i++) {
+      await aimAt(p, o.x, o.z, 1.0); await frame(); await trace(`aim${i}`)
+      if (await A('aim()') === o.id) {
+        if (await stands(o.x + dx, o.z + dz) && await A('aim()') === o.id) return true
+        console.log(`   ${o.id} ${dx},${dz}: aimed, then the keeper or the aim moved, next side`); break
+      }
+      await sleep(500)
+    }
   }
   return false
 }
