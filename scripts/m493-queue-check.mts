@@ -134,8 +134,15 @@ const afterWalk = async (p: Page) => { await p.waitForFunction(() => !!(window a
   await Promise.all([load(C, '&crucibleq=1'), load(D, '&crucibleq=1')])
   // a chord shares a relay instance per ZONE (the Fair lobby's rule: chordmates in the same Wilds); a fresh guest wakes on its own plot,
   // so both walk out to Greg's waymark first, as a chord heading for the Crucible would
-  for (const p of [C, D]) await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
-  for (const p of [C, D]) await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000, polling: 1000 })
+  // travel says 'The Wilds are still loading' (and does nothing) until the Wilds are in: ask again every 15 s, as a keeper would
+  for (const p of [C, D]) {
+    const t1 = Date.now()
+    while (Date.now() - t1 < 300000 && await p.evaluate(() => (window as any).__ather?.zone?.()) !== 'wilds') {
+      await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } })).catch(() => {})
+      await sleep(15000)
+    }
+  }
+  console.log('  zones', await C.evaluate(() => (window as any).__ather?.zone?.()), await D.evaluate(() => (window as any).__ather?.zone?.()))
   const t0 = Date.now()
   let pc = await panel(C), pd = await panel(D)
   while (Date.now() - t0 < 90000 && !(pc.probe?.lobby === 2 && pd.probe?.lobby === 2)) { await sleep(1500); pc = await panel(C); pd = await panel(D) }
