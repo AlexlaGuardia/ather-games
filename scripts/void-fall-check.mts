@@ -18,6 +18,7 @@ import { makeVoids, VOID_DEPTH, type IndexLike } from '../src/app/shimmer/open/a
 import { withGlade, type Network } from '../src/app/shimmer/open/ather/network'
 import { GREG_WAYMARK } from '../src/app/shimmer/open/ather/waymarks'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { installGameClock, gameStopwatch } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/void-fall'), TAG = flag('--tag', 'after'), AFTER = TAG === 'after'
 mkdirSync(out, { recursive: true })
@@ -39,6 +40,7 @@ await p.setViewport({ width: 1280, height: 800 })
 p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument('window.__name = (f) => f')
 await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
+const clk = await installGameClock(p)
 await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&home=1`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function', { timeout: 240000 })
 await sleep(3000)
@@ -66,12 +68,24 @@ if (!deep) {
 }
 ok(!!deep, `a deep void spot: AT=${deep ? deep.map(v => v.toFixed(1)).join(',') : 'none'}`)
 if (!deep) { await br.close(); process.exit(1) }
+// M446 s26: the void weight is the GAME's (__ather.voidAt: the cloud voids + the live void-brush layer + the lost zones, M235), not
+// the offline bake's: 12-08 the offline field put the rim at (875, 230), which the game holds as void (the keeper read 'falling'
+// from the first sample there, rim and 'floor' both -12.7 m). protectedAt / crossingNear stay on the offline field (settlements, necks).
+const gameW = await p.evaluate(`(() => { const out = []; const D = ${JSON.stringify(deep)}
+  for (let k = 0; k < 16; k++) { const ux = Math.cos(k * Math.PI / 8), uz = Math.sin(k * Math.PI / 8), row = []
+    for (let d = 4; d < 64; d += 1) row.push(window.__ather.voidAt(D[0] + ux * d, D[1] + uz * d).w)
+    out.push(row) }
+  return out })()`) as number[][]
+// --mut-offline (mutation): the rim from the offline field again (the stale 12-08 pick): 1 and 5a must go red
+const MUT_OFFLINE = process.argv.includes('--mut-offline')
+const wAt = (k: number, d: number) => MUT_OFFLINE ? V.weight(deep![0] + Math.cos(k * Math.PI / 8) * d, deep![1] + Math.sin(k * Math.PI / 8) * d) : gameW[k][d - 4] ?? 1
+if (MUT_OFFLINE) console.log('   MUTATION applied: --mut-offline (rim from the offline void field)')
 let stand: { x: number; z: number; ux: number; uz: number; d: number } | null = null
 for (let k = 0; k < 16; k++) {
   const ux = Math.cos(k * Math.PI / 8), uz = Math.sin(k * Math.PI / 8)
   for (let d = 4; d < 60; d += 1) {
     const x = deep[0] + ux * d, z = deep[1] + uz * d
-    if (V.weight(x, z) === 0 && V.weight(x + ux * 4, z + uz * 4) === 0 && !V.protectedAt(x, z) && !V.crossingNear(x, z, 30)) { if (!stand || d < stand.d) stand = { x: x + ux, z: z + uz, ux, uz, d }; break }
+    if (wAt(k, d) === 0 && wAt(k, d + 4) === 0 && !V.protectedAt(x, z) && !V.crossingNear(x, z, 30)) { if (!stand || d < stand.d) stand = { x: x + ux, z: z + uz, ux, uz, d }; break }
   }
 }
 ok(!!stand, `the rim beside it: ${stand ? `(${stand.x.toFixed(1)}, ${stand.z.toFixed(1)}), ${stand.d} m out` : 'none'}`)
@@ -119,9 +133,10 @@ await A('tp', stand.x, stand.z, YAW); await sleep(1200)
 await p.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'F24' }))); await A('look', YAW, -0.3)
 await p.keyboard.down('KeyW')
 const trace: { t: number; y: number; x: number; z: number; f: boolean; dark: number }[] = []
-const t0 = Date.now()
+const t0 = Date.now(), fallClock = gameStopwatch(clk); await fallClock.start()
 let sawFall = false, maxDark = 0, droppedBy = 0, respawned = false
-while (Date.now() - t0 < 30000) {   // a dev server runs ~2 fps: give the walk time
+for (;;) {   // M446 s26: 30 s of GAME time (the EliteDesk runs 1-3 fps; 30 s wall was ~4 s of walk), capped at 600 s wall
+  const e = await fallClock.read(); if (e.gameS >= 30 || e.realS >= 600) break
   const s = await p.evaluate(() => { const st = (window as any).__ather.state(); const v = document.querySelector('[data-veil="void"]') as HTMLElement | null
     return { y: st.py, x: st.px, z: st.pz, f: !!(window as any).__ather.falling?.(), dark: v ? Number(v.style.opacity || 0) : 0 } })
   trace.push({ t: (Date.now() - t0) / 1000, ...s })
