@@ -17,6 +17,7 @@ import { aimAt } from './lib/aim.mts'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m352'); mkdirSync(out, { recursive: true })
+const willMana = Number(flag('--will-mana', '30'))   // M446 s19 mutation hook: --will-mana 9999 fills the bar at the Starwillow, so its red legs must go RED
 const D = WILDS_DIR, index = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
 const tiles = index.tiles.filter(t => existsSync(D + t.name + '.bin')).map(t => {
   const meta = JSON.parse(readFileSync(D + t.name + '.json', 'utf8')) as WildsMeta, b = readFileSync(D + t.name + '.bin'), bio = readFileSync(D + t.name + '.biome')
@@ -132,7 +133,7 @@ const OUT = 'docs/looks/m352-2026-12-01'; mkdirSync(OUT, { recursive: true })
 try {
   await load(1)
   const will = await firstOf(wills, goTree); ok(!!will, `a Starwillow under the crosshair (${will?.id})`); if (!will) throw new Error('no starwillow')
-  await setMana(30); for (let i = 0; i < 4; i++) await frame()
+  await setMana(willMana); for (let i = 0; i < 4; i++) await frame()
   const a = await lineOf('Starwillow')
   ok(a?.eff === 'red', `Starwillow at 30 mana: nametag ${a?.eff} (want red) · "${a?.text}"`)
   ok(a?.color === rgb(NODE_EFF_COLOR.red), `...drawn red (${a?.color})`)
