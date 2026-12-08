@@ -69,6 +69,39 @@ for (const { k, boxes } of placed) {
 ok(placed.some(p => p.k.k.startsWith('decor:') && p.boxes.some(b => b.noClimb)), 'a decor tree (the Pearlwood family) is tagged')
 ok(placed.some(p => p.k.group === 'Rocks and logs' && p.boxes.length && p.boxes.every(b => !b.noClimb)), 'a rock is not tagged')
 
+// 4. M505 (Alex 12-08): the catch was gone, but a sprint, jump + DOUBLE jump still cleared the Pearlwood's 1.6 m trunk box and
+//    LANDED on it (inside the crown). Sweep approach angle x first-jump frame x second-jump delay against the real Pearlwood
+//    scenery box: the keeper never stands on the trunk and never gets above the ground near it. Control: the same box untagged
+//    (a rock / post of that size) IS landed on by the same inputs, so the sweep can still see a landing.
+{
+  const pw = sceneryBoxes([{ k: 'decor:pearlwood', x: 0, z: 0, y: 0, s: 1, q: 0 } as never])
+  ok(pw.length === 1 && !!pw[0].noClimb && Math.abs(pw[0].y1 - 1.6) < 1e-9, `the Pearlwood's trunk box is 1.6 m and tagged (${JSON.stringify(pw)})`)
+  const jumpOnto = (boxes: Box[]) => {
+    const w = terrainWorld(flat(boxes))
+    let landings = 0, worst = 0
+    for (let ang = 0; ang < 360; ang += 30) for (let j1 = 0; j1 <= 60; j1 += 4) for (const j2 of [8, 12, 16, 20, 24, 28]) {
+      const a = ang * Math.PI / 180, fx = Math.cos(a), fz = Math.sin(a), s = createLoco(-fx * 8, 0, -fz * 8)
+      let top = 0
+      for (let i = 0; i < 5 * 60; i++) {
+        const f = i - 30 - j1
+        tickLocomotion(s, input({ mvX: fx, mvZ: fz, fwdX: fx, fwdZ: fz, rightX: -fz, rightZ: fx, jumpKey: (f >= 0 && f < 3) || (f >= j2 && f < j2 + 3) }), w)
+        if (!s.airborne && Math.abs(s.px) < 0.6 && Math.abs(s.pz) < 0.6) top = Math.max(top, s.py)
+      }
+      if (top > 0.5) landings++
+      worst = Math.max(worst, top)
+    }
+    return { landings, worst }
+  }
+  const tree = jumpOnto(pw), post = jumpOnto(pw.map(b => ({ ...b, noClimb: undefined })))
+  ok(post.landings > 0, `control: the same box untagged IS landed on by a sprint + double jump (${post.landings} runs, top ${post.worst.toFixed(2)})`)
+  ok(tree.landings === 0, `a sprint + double jump never lands on the Pearlwood trunk (${tree.landings} runs did, top ${tree.worst.toFixed(2)})`)
+  // the column blocks at any height, but only the body: the gun's point query still ends at the box's own top
+  const wPw = terrainWorld(flat(pw))
+  ok(!wPw.bodyFree(0, 0, 3), 'the trunk blocks the body above its box top too (its column runs up through the crown)')
+  ok(wPw.floorAt(0, 0, 1.6, 0.1) === null, 'the trunk top is not a floor')
+  ok(wPw.pointSolid!(0, 1.0, 0) && !wPw.pointSolid!(0, 2.0, 0), 'pointSolid keeps the box itself (1.0 solid, 2.0 clear)')
+}
+
 console.log(`tree-no-climb: ${pass} pass, ${fails.length} fail`)
 for (const f of fails) console.log('  FAIL ' + f)
 if (fails.length) process.exit(1)

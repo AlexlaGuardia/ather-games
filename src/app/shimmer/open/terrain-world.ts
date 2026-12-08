@@ -49,6 +49,11 @@ const inside = (b: Box, x: number, y: number, z: number) =>
 const underFoot = (b: Box, x: number, z: number) =>
   b.x0 <= x + BODY_R && b.x1 > x - BODY_R && b.z0 <= z + BODY_R && b.z1 > z - BODY_R
 
+/** M505 (Alex 12-08): the top the BODY meets. A tree trunk (`noClimb`) is a column up through its crown: a sprint-jump + double
+ *  jump cleared a Pearlwood's 1.6 m trunk box and landed on it, standing inside the crown. So for the body a trunk has no top to
+ *  stand on (floorAt skips it) and blocks at any height. Only the body's queries read this; pointSolid / the climb verbs keep b.y1. */
+const bodyTop = (b: Box) => b.noClimb ? Infinity : b.y1
+
 /** The body's footprint samples: four corners (the voxel walker's) plus the centre, so a hump
  *  between the corners is still felt on real land. */
 function footprint(x: number, z: number): [number, number][] {
@@ -86,7 +91,7 @@ export function terrainWorld(shape: Shape): LocoWorld {
     for (const [fx, fz] of footprint(x, z)) if (shape.ground(fx, fz) > feetY + EPS) return false
     const top = feetY + BODY_H - EPS, bot = feetY + EPS
     for (const b of shape.solids(x - BODY_R, feetY, z - BODY_R, x + BODY_R, feetY + BODY_H, z + BODY_R)) {
-      if (underFoot(b, x, z) && b.y0 <= top && b.y1 > bot) return false
+      if (underFoot(b, x, z) && b.y0 <= top && bodyTop(b) > bot) return false
     }
     return true
   }
@@ -101,6 +106,7 @@ export function terrainWorld(shape: Shape): LocoWorld {
       if (g >= lo && g <= hi && (best === null || g > best)) best = g
     }
     for (const b of shape.solids(x - BODY_R, lo - 1, z - BODY_R, x + BODY_R, hi, z + BODY_R)) {
+      if (b.noClimb) continue   // M505: a trunk's top is never a floor (its column runs up through the crown: bodyTop)
       if (underFoot(b, x, z) && b.y1 >= lo && b.y1 <= hi && (best === null || b.y1 > best)) best = b.y1
     }
     return best
