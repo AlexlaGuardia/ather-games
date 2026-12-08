@@ -386,7 +386,9 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     // how many a frame: +1 while frames stay quick (at most 6), back to 1 after a slow one (a cold pipeline costs ~100 ms on the edesk, a warm one ~0)
     // s2: every queued key is now a NEW pipeline (no cheap repeats left in the queue), so start at 1 and grow only while the last warm
     // draw itself was cheap (edesk s2 run 1: starting at 4-5 cold ones put a 1333 ms frame on the gun draw, s1 was 517)
-    W.chunk = dt > 0.075 || W.ms > 12 ? 1 : Math.min(6, W.chunk + 1)   // run 4: doubling to 64 put ~20 cold ones in ONE warm frame (2217 ms)
+    // s2 run 4: growing to 6 while the warm draw's CPU time read cheap still put a 1083 ms frame in the settle (the driver's build lands a
+    // frame or two later, so the CPU time cannot see it): ONE cold pipeline a frame, flat (64 keys ~ 3-4 s on the edesk)
+    W.chunk = 1   // s1 run 4: doubling to 64 put ~20 cold ones in ONE warm frame (2217 ms)
     while (W.q.length && pick.length < W.chunk) { const { o, k } = W.q.shift()!; if (!o.parent) W.done.delete(k); else { pick.push({ o, fc: o.frustumCulled }); o.layers.enable(WARM_LAYER); o.frustumCulled = false } }
     const lights: THREE.Object3D[] = []
     if (pick.length) scene.traverse(o => { if ((o as THREE.Light).isLight && o.layers.test(main.layers)) { lights.push(o); o.layers.enable(WARM_LAYER) } })
