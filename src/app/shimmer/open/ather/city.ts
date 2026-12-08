@@ -14,6 +14,7 @@ import type { Box, Shape } from '../terrain-world'
 import type { Terrain } from './combat'
 import { towerRng, type Tower, type TowerPoint } from './tower'
 import { segEnter } from '../shared/zone-roof'
+import { GP_CELL, pathOf, type GroundPaint } from './ground-paint'
 
 export const CITY_CELL = 8
 export const CITY_RING = 7                  // cells of city beyond the tower's footprint, each side
@@ -21,7 +22,8 @@ export const CITY_STOREY = 4
 const WALL = 0.4, INSET = 0.6, DOOR_W = 2.4, DOOR_H = 3.2, STEP_RISE = 0.3, STEP_RUN = 0.6, MAX_STEPS = 10
 export type CityPartKind = 'floor' | 'wall' | 'ceiling' | 'roof' | 'filler' | 'step'
 export interface CityPart extends Box { kind: CityPartKind; b: number }
-export type CellKind = 'street' | 'lot' | 'tower' | 'yard'
+/** M502: 'wild' = land of a painted city's grid that is no block (outside the ring, an open run to the edge, a paint hole) */
+export type CellKind = 'street' | 'lot' | 'tower' | 'yard' | 'wild'
 export interface CityBuilding {
   id: number; i: number; j: number
   x0: number; z0: number; x1: number; z1: number
@@ -45,6 +47,10 @@ export interface City {
   /** waypoints from the route's street into one enterable building's ground storey (the nearest the first gate) */
   visit: { b: number; route: TowerPoint[] } | null
   solids: (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => CityPart[]
+  /** per cell: the building standing on it (index into buildings) or -1 */
+  at?: Int32Array
+  /** M502: draw in chunks of this many metres (frustum-culled apart); unset = one mesh (M360) */
+  chunk?: number
 }
 
 // ── M360 s7b (Alex 12-03: "denser"): the maze's nodes every 3 cells, not 2, so between two streets stand TWO lots (back to back,
@@ -168,7 +174,46 @@ export function buildCity(seed: string, t: Tower, ground: (x: number, z: number)
     const inClear = (opts.clear ?? []).some(q => Math.max(Math.abs(c.x - q.x) - C / 2, 0) ** 2 + Math.max(Math.abs(c.z - q.z) - C / 2, 0) ** 2 < q.r * q.r)
     if (inClear || (opts.busy && opts.busy(c.x, c.z, C / 2) > 0) || !Number.isFinite(ground(r.x0, r.z0))) cells[k] = 'yard'
   }
-  // ── the buildings ──
+  const { buildings, parts, solids, at } = standCity(rnd, X0, Z0, nx, nz, cells, ground)
+  const city: City = { seed, x0: X0, z0: Z0, nx, nz, cells, buildings, parts, gates, route: [], visit: null, solids, at }
+  // ── the route: the first gate -> the streets -> the tower's door front ──
+  const walkable = (k: number) => cells[k] === 'street'
+  const goal = (() => { let best = -1, bd = Infinity; for (let k = 0; k < N; k++) if (cells[k] === 'street') { const c = ctr(k), d = Math.hypot(c.x - doorFront.x, c.z - doorFront.z); if (d < bd) { bd = d; best = k } } return best })()
+  const path = cityPath(city, gates[0], goal, walkable)
+  if (path) {
+    const P = (k: number) => { const c = ctr(k); return { x: c.x, y: ground(c.x, c.z), z: c.z } }
+    path.forEach((k, idx) => { const a = path[idx - 1], b = path[idx + 1]; if (a === undefined || b === undefined || b - k !== k - a) city.route.push(P(k)) })
+    city.route.push({ x: doorFront.x, y: doorFront.y, z: doorFront.z })
+    // the visit: the enterable building whose doorway opens on the route's street nearest the gate
+    // the visit: the enterable building whose doorway opens on the route's street nearest the gate; none on it = the one whose
+    // doorway is the fewest street cells from the route's end (the walk goes on from the tower's door front along the streets)
+    const onPath = new Map(path.map((k, idx) => [k, idx]))
+    let cand = buildings.filter(b => b.enter && onPath.has(b.door!.street)).sort((a, b) => onPath.get(a.door!.street)! - onPath.get(b.door!.street)!)[0]
+    let lead: number[] = []
+    if (!cand) {
+      let best: number[] | null = null
+      for (const b of buildings) if (b.enter) { const q = cityPath(city, goal, b.door!.street, walkable); if (q && (!best || q.length < best.length)) { best = q; cand = b } }
+      lead = best ?? []
+    }
+    if (cand) {
+      const d = cand.door!, [dx, dz] = SIDES[d.side], c = ctr(d.street), outD = d.steps * STEP_RUN + 1
+      const leadPts = lead.slice(0, -1).filter((k, idx) => { const a = lead[idx - 1], b = lead[idx + 1]; return a === undefined || b === undefined || b - k !== k - a }).map(k => { const q = ctr(k); return { x: q.x, y: ground(q.x, q.z), z: q.z } })
+      city.visit = { b: cand.id, route: [
+        ...leadPts,
+        { x: c.x, y: ground(c.x, c.z), z: c.z },
+        { x: d.x + dx * outD, y: ground(d.x + dx * outD, d.z + dz * outD), z: d.z + dz * outD },
+        { x: d.x - dx * 1.2, y: cand.y, z: d.z - dz * 1.2 },
+        { x: (cand.x0 + cand.x1) / 2, y: cand.y, z: (cand.z0 + cand.z1) / 2 },
+      ] }
+    }
+  }
+  return city
+}
+
+/** the buildings on every 'lot' cell + the walker's bucket query (M360 s6's loop, shared with M502's painted-lot city) */
+function standCity(rnd: () => number, X0: number, Z0: number, nx: number, nz: number, cells: CellKind[], ground: (x: number, z: number) => number) {
+  const C = CITY_CELL, N = nx * nz
+  const rect = (k: number) => { const i = k % nx, j = Math.floor(k / nx); return { x0: X0 + i * C, z0: Z0 + j * C, x1: X0 + (i + 1) * C, z1: Z0 + (j + 1) * C } }
   const parts: CityPart[] = [], buildings: CityBuilding[] = []
   const add = (kind: CityPartKind, b: number, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => parts.push({ kind, b, x0, y0, z0, x1, y1, z1 })
   const open = (k: number, s: Side) => {
@@ -260,39 +305,9 @@ export function buildCity(seed: string, t: Tower, ground: (x: number, z: number)
         }
     return out
   }
-  const city: City = { seed, x0: X0, z0: Z0, nx, nz, cells, buildings, parts, gates, route: [], visit: null, solids }
-  // ── the route: the first gate -> the streets -> the tower's door front ──
-  const walkable = (k: number) => cells[k] === 'street'
-  const goal = (() => { let best = -1, bd = Infinity; for (let k = 0; k < N; k++) if (cells[k] === 'street') { const c = ctr(k), d = Math.hypot(c.x - doorFront.x, c.z - doorFront.z); if (d < bd) { bd = d; best = k } } return best })()
-  const path = cityPath(city, gates[0], goal, walkable)
-  if (path) {
-    const P = (k: number) => { const c = ctr(k); return { x: c.x, y: ground(c.x, c.z), z: c.z } }
-    path.forEach((k, idx) => { const a = path[idx - 1], b = path[idx + 1]; if (a === undefined || b === undefined || b - k !== k - a) city.route.push(P(k)) })
-    city.route.push({ x: doorFront.x, y: doorFront.y, z: doorFront.z })
-    // the visit: the enterable building whose doorway opens on the route's street nearest the gate
-    // the visit: the enterable building whose doorway opens on the route's street nearest the gate; none on it = the one whose
-    // doorway is the fewest street cells from the route's end (the walk goes on from the tower's door front along the streets)
-    const onPath = new Map(path.map((k, idx) => [k, idx]))
-    let cand = buildings.filter(b => b.enter && onPath.has(b.door!.street)).sort((a, b) => onPath.get(a.door!.street)! - onPath.get(b.door!.street)!)[0]
-    let lead: number[] = []
-    if (!cand) {
-      let best: number[] | null = null
-      for (const b of buildings) if (b.enter) { const q = cityPath(city, goal, b.door!.street, walkable); if (q && (!best || q.length < best.length)) { best = q; cand = b } }
-      lead = best ?? []
-    }
-    if (cand) {
-      const d = cand.door!, [dx, dz] = SIDES[d.side], c = ctr(d.street), outD = d.steps * STEP_RUN + 1
-      const leadPts = lead.slice(0, -1).filter((k, idx) => { const a = lead[idx - 1], b = lead[idx + 1]; return a === undefined || b === undefined || b - k !== k - a }).map(k => { const q = ctr(k); return { x: q.x, y: ground(q.x, q.z), z: q.z } })
-      city.visit = { b: cand.id, route: [
-        ...leadPts,
-        { x: c.x, y: ground(c.x, c.z), z: c.z },
-        { x: d.x + dx * outD, y: ground(d.x + dx * outD, d.z + dz * outD), z: d.z + dz * outD },
-        { x: d.x - dx * 1.2, y: cand.y, z: d.z - dz * 1.2 },
-        { x: (cand.x0 + cand.x1) / 2, y: cand.y, z: (cand.z0 + cand.z1) / 2 },
-      ] }
-    }
-  }
-  return city
+  const at = new Int32Array(N).fill(-1)
+  for (const q of buildings) at[q.i + q.j * nx] = q.id
+  return { buildings, parts, solids, at }
 }
 
 /** shortest 4-way cell path a -> b over `ok` cells, or null */
@@ -326,7 +341,7 @@ export function buildingAt(c: City, x: number, z: number, pad = 0): CityBuilding
   for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
     const ii = i + di, jj = j + dj
     if (ii < 0 || jj < 0 || ii >= c.nx || jj >= c.nz || c.cells[ii + jj * c.nx] !== 'lot') continue
-    const b = c.buildings.find(q => q.i === ii && q.j === jj)
+    const bi = c.at ? c.at[ii + jj * c.nx] : -2, b = bi === -2 ? c.buildings.find(q => q.i === ii && q.j === jj) : bi >= 0 ? c.buildings[bi] : undefined
     if (b && x >= b.x0 - pad && x <= b.x1 + pad && z >= b.z0 - pad && z <= b.z1 + pad) return b
   }
   return null
@@ -349,4 +364,69 @@ export function cityTerrain(T: Terrain, c: City | null): Terrain {
       return a === null ? b : b === null ? a : Math.min(a, b)
     },
   }
+}
+
+// ── BETA M502 s1 (Alex 12-07): THE CITY ON PAINTED LOTS ──────────────────────────────────────────────────────────────────────────
+// The same graybox buildings, but the streets are Alex's PUBLISHED painted paths (the ground paint's path cells, ground-paint.ts)
+// inside a city ring, not a generated maze. The 8 m city grid is aligned on the 2 m paint grid (each city cell = 4 x 4 paint cells):
+//   street  a cell holding ANY painted path cell (so no building ever stands on a painted cell: its footprint is inside its cell)
+//   lot     an unpainted cell of a BLOCK: a 4-connected run of unpainted cells wholly inside the ring that never reaches the ring's
+//           edge or the grid's edge (it is closed in by paint), at least LOT_MIN_BLOCK cells (a smaller hole is a gap in a stroke)
+//   wild    everything else (outside the ring, the open land round the painted city, the holes)
+// Then the M360 rules: busy land (a placed solid, a clear circle, land not loaded) keeps a lot open as a yard; one building per lot,
+// 1-3 storeys, some enterable with a door on a painted street. ?city=1 only (no tower), default off: Alex looks first.
+export const LOT_MIN_BLOCK = 8
+export const LOT_CHUNK_M = 128
+export const lotCityFromUrl = (search: string) => { const q = new URLSearchParams(search); return q.get('city') === '1' && q.get('tower') !== '1' }
+export interface LotGrid { x0: number; z0: number; nx: number; nz: number; cells: CellKind[]; blocks: number }
+
+/** the painted city's lot grid over `ring` (pure: the paint and the ring only, so the page can read it before the land streams) */
+export function paintedLots(gp: GroundPaint, ring: { x: number; z: number; r: number }, minBlock = LOT_MIN_BLOCK): LotGrid {
+  const C = CITY_CELL, per = C / GP_CELL
+  const x0 = Math.floor((ring.x - ring.r) / C) * C, z0 = Math.floor((ring.z - ring.r) / C) * C
+  const nx = Math.ceil((ring.x + ring.r - x0) / C), nz = Math.ceil((ring.z + ring.r - z0) / C), N = nx * nz
+  const painted = new Uint8Array(N)
+  const pi0 = x0 / GP_CELL, pj0 = z0 / GP_CELL
+  for (const k in gp) {
+    if (!pathOf(gp[k])) continue
+    const u = k.indexOf('_'), i = Math.floor((+k.slice(0, u) - pi0) / per), j = Math.floor((+k.slice(u + 1) - pj0) / per)
+    if (i >= 0 && j >= 0 && i < nx && j < nz) painted[i + j * nx] = 1
+  }
+  const inside = (k: number) => { const i = k % nx, j = Math.floor(k / nx); for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (Math.hypot(x0 + (i + a) * C - ring.x, z0 + (j + b) * C - ring.z) > ring.r) return false; return true }
+  const cells: CellKind[] = new Array(N).fill('wild')
+  const cand = new Uint8Array(N)
+  for (let k = 0; k < N; k++) if (painted[k]) cells[k] = 'street'; else if (inside(k)) cand[k] = 1
+  const seen = new Uint8Array(N); let blocks = 0
+  for (let s0 = 0; s0 < N; s0++) {
+    if (!cand[s0] || seen[s0]) continue
+    const comp = [s0]; seen[s0] = 1; let closed = true
+    for (let h = 0; h < comp.length; h++) {
+      const k = comp[h], i = k % nx, j = Math.floor(k / nx)
+      for (const [m, ok] of [[k - 1, i > 0], [k + 1, i < nx - 1], [k - nx, j > 0], [k + nx, j < nz - 1]] as [number, boolean][]) {
+        if (!ok) { closed = false; continue }
+        if (painted[m]) continue
+        if (!cand[m]) { closed = false; continue }
+        if (!seen[m]) { seen[m] = 1; comp.push(m) }
+      }
+    }
+    if (closed && comp.length >= minBlock) { blocks++; for (const k of comp) cells[k] = 'lot' }
+  }
+  return { x0, z0, nx, nz, cells, blocks }
+}
+/** a point on a lot cell of the grid (the page keeps Wilds trees off them: the lots are the city's) */
+export function onLot(g: LotGrid, x: number, z: number): boolean {
+  const i = Math.floor((x - g.x0) / CITY_CELL), j = Math.floor((z - g.z0) / CITY_CELL)
+  return i >= 0 && j >= 0 && i < g.nx && j < g.nz && g.cells[i + j * g.nx] === 'lot'
+}
+/** the city on a lot grid: busy / clear / unloaded lots become yards, then one building per lot (M360's loop) */
+export function buildLotCity(seed: string, g: LotGrid, ground: (x: number, z: number) => number, opts: { busy?: (x: number, z: number, r: number) => number; clear?: { x: number; z: number; r: number }[] } = {}): City {
+  const C = CITY_CELL, { nx, nz, x0: X0, z0: Z0 } = g, cells = g.cells.slice()
+  for (let k = 0; k < cells.length; k++) {
+    if (cells[k] !== 'lot') continue
+    const i = k % nx, j = Math.floor(k / nx), x = X0 + i * C, z = Z0 + j * C, cx = x + C / 2, cz = z + C / 2
+    const inClear = (opts.clear ?? []).some(q => Math.max(Math.abs(cx - q.x) - C / 2, 0) ** 2 + Math.max(Math.abs(cz - q.z) - C / 2, 0) ** 2 < q.r * q.r)
+    if (inClear || ![[x, z], [x + C, z], [x, z + C], [x + C, z + C]].every(([a, b]) => Number.isFinite(ground(a, b))) || (opts.busy && opts.busy(cx, cz, C / 2) > 0)) cells[k] = 'yard'
+  }
+  const { buildings, parts, solids, at } = standCity(towerRng(seed + ':lots'), X0, Z0, nx, nz, cells, ground)
+  return { seed, x0: X0, z0: Z0, nx, nz, cells, buildings, parts, gates: [], route: [], visit: null, solids, at, chunk: LOT_CHUNK_M }
 }

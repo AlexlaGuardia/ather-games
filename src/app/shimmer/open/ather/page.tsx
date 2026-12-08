@@ -109,7 +109,7 @@ import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M3
 import { TowerView } from './tower-view'
 import { buildCrucible, crucibleAllowed, crucibleGround, crucibleFightTerrain, crucibleFightNodes, dropUnderCrucible, crucibleLift, crucibleSpawnPad, withCrucible, CRUCIBLE_SEED, type Crucible } from './crucible-map'   // BETA M493 s2: ?crucible=1 (owner) the Crucible's City floor graybox
 import { CrucibleView } from './crucible-view'
-import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, type City } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
+import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, paintedLots, buildLotCity, onLot, lotCityFromUrl, type City, type LotGrid } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
 import { CityView } from './city-view'
 import { pickLostGrounds, buildLostRuin, withLostGrounds, lostGroundsFromUrl, lostAtHub, lostGroundLabel, wakeRide, wakeAngle, awake, WAKE_MANA, type LostGround as LostSite, type LostRuin, type Wake } from './lost-grounds'   // M384 s1: ?lostgrounds=1
 import { LostGroundsView } from './lost-grounds-view'
@@ -457,6 +457,7 @@ function AtherSliceGame() {
   const [ww, setWw] = useState<WildsWorld | null>(null)
   const towerSite = useRef<{ x: number; z: number } | null>(null)   // M360 s7: ?tower=1's site, read before the city's trees went
   const champSite = useRef<{ x: number; z: number } | null>(null)   // M396 s4: the spine's act 5 tower site (Brightstead), read once
+  const lotGrid = useRef<LotGrid | null>(null)   // BETA M502 s1 (?city=1): Brightstead's painted-lot grid, read from the published paint at load
   // M24 the sea turns to cloud past the map: reef layout off the tile INDEX (not what is loaded), so it never flickers as tiles stream
   const reefLayout = useCallback((cx: number, cz: number) => (ww ? wildsReefPuffs(cx, cz, (tx, ty) => ww.at(tx, ty)?.land ?? 0, WILDS_WATER_Y, TILE_M) : []), [ww])
   const deckLayout = useCallback((cx: number, cz: number) => (ww ? deckSquares(cx, cz, (tx, ty) => !!ww.at(tx, ty), TILE_M) : []), [ww])
@@ -597,6 +598,12 @@ function AtherSliceGame() {
       if (w.clear && carnivalFromUrl(location.search)) { const base = w.clear; w.clear = (x, z) => base(x, z) || onCarnivalGround(x, z) }   // M384 carnival s1: no tree on the fair's ground
       await ensureEdits()   // M104: the live layer BEFORE the voids (its void brush cells are applied over the generated field)
       w.keepOut = zoneKeepOut(zoneClearRects(publishedZones(zonesJsonLive())))   // M84 11-30: a published zone's ground grows no tree / node
+      // BETA M502 s1 (?city=1, v2 map): Brightstead's lots = the unpainted blocks between Alex's painted streets (city.ts paintedLots);
+      // like ?tower=1's city (M360 s7) the lots grow no Wilds tree / crystal / stone. No flag = nothing here runs.
+      if (lotCityFromUrl(location.search) && ather2FromUrl(location.search)) {
+        const bs = liveCities().find(c => c.id === 'brightstead')
+        if (bs) { const g = lotGrid.current = paintedLots(groundPaintLive(), bs.ring), base = w.keepOut; w.keepOut = (x: number, z: number) => onLot(g, x, z) || !!base?.(x, z) }
+      }
       w.voids = voidsRef.current = baseVoids.current = makeVoids(idx, nw ?? null, [], voidEditsLive())   // M41: the cloud voids between zones, carved as each tile parses
       await stream(w, GREG_WAYMARK.x, GREG_WAYMARK.z)
       // M360 s7: ?tower=1 with its city: the site is read on the trees as they first stood (s6's pick), then the city's ground
@@ -1345,12 +1352,20 @@ function AtherSliceGame() {
   // M360 s6: the graybox CITY round the tower (?tower=1; &city=0 = the tower alone): a street maze of 1-3 storey blocks, Greg's
   // arrival and busy land kept open, the first gate the one nearest the arrival
   const city = useMemo<City | null>(() => {
+    // BETA M502 s1 (?city=1): the graybox buildings on Brightstead's PAINTED lots (no maze); the champion's tower square and Greg's
+    // arrival stay open, busy land (a placed solid, land not loaded yet) stays a yard; rebuilt as the city's tiles stream in
+    if (lotGrid.current && ww && zone.kind === 'wilds') {
+      const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
+      const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).filter(b => b.x0 < x + r && b.x1 > x - r && b.z0 < z + r && b.z1 > z - r && b.y1 - b.y0 < 300).length
+      const clear = [{ x: gx, z: gz, r: 24 }, { x: BRIGHTSTEAD_TOWER_AT.x, z: BRIGHTSTEAD_TOWER_AT.z, r: CHAMP_TOWER_SIZE }, ...(tower ? [{ x: tower.x0 + tower.w / 2, z: tower.z0 + tower.d / 2, r: Math.hypot(tower.w, tower.d) / 2 + 8 }] : [])]
+      return buildLotCity('brightstead', lotGrid.current, ww.heightAt, { busy, clear })
+    }
     if (!tower || !ww || !towerOn || !cityFromUrl(location.search)) return null
     const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
     // ★ solids() may return boxes that only share a bucket with the query (the Shape contract): count only the ones that touch the lot
     const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).filter(b => b.x0 < x + r && b.x1 > x - r && b.z0 < z + r && b.z1 > z - r && b.y1 - b.y0 < 300).length
     return buildCity(tower.seed, tower, ww.heightAt, { busy, clear: [{ x: gx, z: gz, r: 24 }], from: { x: gx, z: gz } })
-  }, [tower, ww, towerOn])
+  }, [tower, ww, towerOn, lotGrid.current ? wrev : 0, zone.kind])   // eslint-disable-line react-hooks/exhaustive-deps
   // ★ BETA M384 s1 (?lostgrounds=1): THE LOST GROUNDS, five abandoned carnival sites laid out by the SEASON (lost-grounds.ts: the
   // design's spot rules on the real Wilds data, never hard-coded; Magii 1a7e0d8: they share the cities' fate). A ruin stands once
   // its tile is loaded (heightAt is -Infinity off the loaded land) and is then kept; the two far ones nest Hollows.
