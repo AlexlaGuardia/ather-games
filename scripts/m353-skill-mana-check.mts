@@ -63,6 +63,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const p = await br.newPage(); await p.setViewport({ width: 1280, height: 800 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument(() => {
+  { let f = 0; const tick = () => { (window as any).__m353fr = ++f; requestAnimationFrame(tick) }; requestAnimationFrame(tick) }   // M446 s23 --trace: frames drawn
   if (!sessionStorage.getItem('m353')) {
     sessionStorage.setItem('m353', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
@@ -76,7 +77,16 @@ const A = <T,>(fn: string) => p.evaluate(`window.__ather.${fn}`) as Promise<T>
 const frame = async () => { try { await p.screenshot({ path: `${out}/_f.png`, clip: { x: 0, y: 0, width: 64, height: 64 } }) } catch { /* slow */ } }
 const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow */ } }
 const text = () => p.evaluate(() => document.body.innerText)
-const saw = async (re: RegExp, n = 24) => { for (let i = 0; i < n; i++) { const m = (await text()).match(re); if (m) return m[0]; await frame(); await sleep(250) } return '' }
+// M446 s23 --trace: each poll from the aim to the prompt read, log where the keeper stands vs the aimed tree (the m353 aim-drift probe)
+const TRACE = process.argv.includes('--trace'), T0 = Date.now()
+let traceTo: { id: string; x: number; z: number } | null = null
+const trace = async (tag: string) => {
+  if (!TRACE || !traceTo) return
+  const r = await p.evaluate((tx: number, tz: number) => { const g = (window as any).__ather, s = g.state(), x = s.px ?? s.x, z = s.pz ?? s.z
+    return { x, y: s.py ?? s.y, z, yaw: s.yaw, d: Math.hypot(tx - x, tz - z), aim: g.aim(), zone: g.zone?.(), ground: g.ground(x, z), fr: (window as any).__m353fr ?? null } }, traceTo.x, traceTo.z).catch(e => ({ err: String(e).slice(0, 80) }))
+  console.log(`   TRACE ${tag} t+${((Date.now() - T0) / 1000).toFixed(1)}s ${JSON.stringify(r)}`)
+}
+const saw = async (re: RegExp, n = 24) => { for (let i = 0; i < n; i++) { const m = (await text()).match(re); await trace(`saw${i}`); if (m) return m[0]; await frame(); await sleep(250) } return '' }
 interface G { id: string; p: number; left: number; need: number; working: boolean }
 const gather = () => A<G | null>('gather()'), chan = () => A<{ id: string } | null>('chan()')
 const setMana = (n: number) => p.evaluate(v => (window as any).__ather.setMana(v), n)
@@ -103,7 +113,8 @@ const OFFS = [[6, 0], [-6, 0], [0, 6], [0, -6]]
 const aimHeld = async (o: { id: string; x: number; z: number }) => {
   for (const [dx, dz] of OFFS) {
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), o.x + dx, o.z + dz); await sleep(1500); await frame()
-    for (let i = 0; i < 6; i++) { await aimAt(p, o.x, o.z, 1.0); await frame(); if (await A('aim()') === o.id) return true; await sleep(500) }
+    traceTo = o; await trace(`tp ${dx},${dz}`)
+    for (let i = 0; i < 6; i++) { await aimAt(p, o.x, o.z, 1.0); await frame(); await trace(`aim${i}`); if (await A('aim()') === o.id) return true; await sleep(500) }
   }
   return false
 }
