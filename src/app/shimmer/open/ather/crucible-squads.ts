@@ -30,6 +30,10 @@ export type BotMode = 'wait' | 'climb' | 'roam'
 export interface CrucibleBot {
   id: string; name: string; bot: boolean; squad: number; chamber: number; member: number
   x: number; y: number; z: number; yaw: number
+  /** where it was set down (its pad corner) */
+  sx: number; sz: number
+  /** metres walked (the odometer the prod check reads) */
+  walked: number
   level: number
   mode: BotMode
   /** the climb route index reached (route.pts) */
@@ -79,7 +83,7 @@ export function seatMatch(c: Crucible, grids: WalkGrid[], climb: (pad: number) =
     sq.members.forEach((m, j) => {
       const [ox, oz] = SLOT[j % SLOT.length]
       bots.push({ id: m.id, name: m.name, bot: m.bot, squad: k, chamber, member: j,
-        x: pad.x + ox, y: pad.y, z: pad.z + oz, yaw: pad.yaw, level: 0, mode: 'wait', ri: 0, leg: [], li: 0,
+        x: pad.x + ox, y: pad.y, z: pad.z + oz, sx: pad.x + ox, sz: pad.z + oz, walked: 0, yaw: pad.yaw, level: 0, mode: 'wait', ri: 0, leg: [], li: 0,
         legsLeft: 0, climbed: 0, wait: j * STAGGER_S, rng: rng(seed * 7919 + k * 131 + j * 17 + 1), hunted: 0 })
     })
   })
@@ -117,7 +121,8 @@ export function roamLeg(b: CrucibleBot, g: WalkGrid, all: CrucibleBot[]): Crucib
 function moveTo(b: CrucibleBot, p: CruciblePoint, v: number, dt: number): boolean {
   const dx = p.x - b.x, dy = p.y - b.y, dz = p.z - b.z, h = Math.hypot(dx, dz), L = Math.hypot(h, dy), s = v * dt
   if (h > 1e-3) b.yaw = Math.atan2(dx, dz)
-  if (L <= s) { b.x = p.x; b.y = p.y; b.z = p.z; return true }
+  if (L <= s) { b.walked += L; b.x = p.x; b.y = p.y; b.z = p.z; return true }
+  b.walked += s
   b.x += (dx / L) * s; b.y += (dy / L) * s; b.z += (dz / L) * s
   return false
 }
@@ -166,6 +171,6 @@ export function squadSummary(m: SquadMatch) {
     t: m.t, bodies: m.bots.length, bots: m.bots.filter(b => b.bot).length, humans: m.bots.filter(b => !b.bot).length,
     climbed: m.bots.filter(b => b.climbed > 0).length, maxLevel: Math.max(...m.bots.map(b => b.level)),
     hunted: m.bots.reduce((a, b) => a + b.hunted, 0),
-    bodiesAt: m.bots.map(b => ({ id: b.id, bot: b.bot, squad: b.squad, chamber: b.chamber, x: b.x, y: b.y, z: b.z, level: b.level, mode: b.mode, climbed: b.climbed })),
+    bodiesAt: m.bots.map(b => ({ id: b.id, bot: b.bot, squad: b.squad, chamber: b.chamber, sx: b.sx, sz: b.sz, walked: b.walked, x: b.x, y: b.y, z: b.z, level: b.level, mode: b.mode, climbed: b.climbed })),
   }
 }
