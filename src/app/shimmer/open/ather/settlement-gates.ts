@@ -39,7 +39,7 @@ export const BRIGHTSTEAD_TOWER_AT = { x: -512, z: -445 }
 export const CHAMP_TOWER_SIZE = 52
 export const champTowerSite = (): { x: number; z: number } => ({ x: BRIGHTSTEAD_TOWER_AT.x - CHAMP_TOWER_SIZE / 2, z: BRIGHTSTEAD_TOWER_AT.z - CHAMP_TOWER_SIZE / 2 })
 /** BETA M396 s5 (Alex 12-08: "tower in Brightstead?" YES): ONE graybox tower on the plaza / gate side, built by the M360 generator
- *  from a fixed seed (52 x 44 m, 7 floors), for every keeper (not the act 5 champion's tower: no survivors, no roof zone). Its corner
+ *  from a fixed seed (52 x 44 m, 7 floors), for every keeper behind ?btower=1 (not the act 5 champion's tower: no survivors, no roof zone). Its corner
  *  is the nearest spot to the gate where the whole footprint (+3 m) is off Alex's painted paths: the plaza and its avenues are painted
  *  solid for ~100 m round the gate, so it stands in the unpainted wedge north-east of the gate, between the avenues (102 m off the
  *  gate). No road, node, district champion or settlement under it (settlement-gates.test re-measures all of it). Build, not canon. */
@@ -49,8 +49,9 @@ export const plazaTowerClear = (): { x: number; z: number; r: number } => {
   const t = BRIGHTSTEAD_PLAZA_TOWER
   return { x: t.x0 + t.w / 2, z: t.z0 + t.d / 2, r: Math.hypot(t.w, t.d) / 2 + 8 }
 }
-/** ?btower=0 hides the plaza tower (the same-session A/B lever for its frame cost); on by default */
-export const plazaTowerFromUrl = (search: string): boolean => new URLSearchParams(search).get('btower') !== '0'
+/** ?btower=1 stands the plaza tower. Off by default: prod edesk read it at +0.63 / +0.66 ms at the gate landing (25k tris, 1 call;
+ *  receiving the shadow only near it changed nothing), over the brief's +0.5 ms bar for default-on (M396 s5) */
+export const plazaTowerFromUrl = (search: string): boolean => new URLSearchParams(search).get('btower') === '1'
 /** how far out from a settlement's middle its gate stands along its road (m): a settlement's pads ~25 m */
 export const GATE_R = 48
 /** the keeper is set down this far outside the gate, on the road, facing it */

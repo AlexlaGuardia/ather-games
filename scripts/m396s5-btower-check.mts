@@ -1,11 +1,11 @@
 // ── BETA M396 s5 (world-M396s5 12-08): BRIGHTSTEAD'S PLAZA TOWER, on prod ─────────────────────────────────────────────────────
 // Alex 12-08 "tower in Brightstead?" YES: ONE graybox M360 tower (settlement-gates BRIGHTSTEAD_PLAZA_TOWER, seed bs-plaza) on the
-// gate side, every keeper, default on (v2). Owner-free. ASSERTS:
-//   A  the bare url (default): __btower stands at (-366, -174), 52 x 44 m, every part drawn, the 'm396-btower' mesh in the scene
+// gate side, every keeper, v2, behind ?btower=1 (s5b: read over the +0.5 ms default-on bar). Owner-free. ASSERTS:
+//   A  ?btower=1: __btower stands at (-366, -174), 52 x 44 m, every part drawn, the 'm396-btower' mesh in the scene
 //   B  its footprint (+3 m) is off Alex's published painted paths (the layer the page itself reads, 2 m cells)
 //   C  the keeper WALKS all round it (4 legs, 4 m out from its walls, held W, steered by look only, GAME-time stall rule)
 //   D  ?city=1: no lot building meets its footprint (__city.footprints + wings), and its clear ring is among __city.reserved
-//   E  ?btower=0: no __btower (the A/B lever)
+//   E  the bare url (default): no __btower
 //   F  0 page / shader errors
 //   P  perf READ at the gate landing looking at it: drawn vs hidden (__btower.show), paired; calls / tris / frame ms quoted
 //   (+ the door step READ: floor y minus the ground outside the door; under 0.5 m = walk-in)
@@ -71,9 +71,9 @@ async function walkTo(p: Page, clk: Clock, to: { x: number; z: number }) {
 }
 
 try {
-  // ── A/B/C/P: the bare url ──
+  // ── A/B/C/P: ?btower=1 ──
   {
-    const { p, clk } = await open('')
+    const { p, clk } = await open('&btower=1')
     const w = await waitFor(clk, () => p.evaluate(() => !!(window as any).__btower), { gameS: 30, capRealS: 240 })
     const t = await p.evaluate(() => { const t = (window as any).__btower, sc = (window as any).__ather?.scene?.(); return t ? { seed: t.seed, x0: t.x0, z0: t.z0, w: t.w, d: t.d, y: t.y, floors: t.floors, layouts: t.layouts, roofY: t.roofY, parts: t.parts, drawn: t.drawn(), mesh: !!sc?.getObjectByName?.('m396-btower'), sceneProbe: !!sc, route0: t.route[0], door: t.route[1] } : null }) as any
     console.log('  READING __btower:', JSON.stringify(t), `(waited ${w.gameS.toFixed(1)} game s)`)
@@ -146,7 +146,7 @@ try {
   }
   // ── D: ?city=1 lots skip it ──
   {
-    const { p, clk } = await open('&city=1')
+    const { p, clk } = await open('&city=1&btower=1')
     await waitFor(clk, () => p.evaluate(() => ((window as any).__city?.buildings ?? 0) > 0 && !!(window as any).__btower), { gameS: 30, capRealS: 240 })
     await sleep(5000)
     const d = await p.evaluate((T: { x0: number; z0: number; w: number; d: number }) => {
@@ -161,12 +161,12 @@ try {
     ok(!!d && d.n > 0 && d.hit === 0 && d.ring, `D: ?city=1 ${d?.n} lot buildings, ${d?.hit} meet the tower; its clear ring reserved ${d?.ring}`)
     await p.close()
   }
-  // ── E: ?btower=0 ──
+  // ── E: the bare url ──
   {
-    const { p, clk } = await open('&btower=0')
+    const { p, clk } = await open('')
     await waitFor(clk, () => false, { gameS: 8, capRealS: 60 })
     const e = await p.evaluate(() => !!(window as any).__btower)
-    ok(!e, `E: ?btower=0 stands no plaza tower (__btower ${e})`)
+    ok(!e, `E: the bare url stands no plaza tower (__btower ${e})`)
     await p.close()
   }
 } catch (e) { ok(false, `crashed ${String(e).slice(0, 300)}`) }

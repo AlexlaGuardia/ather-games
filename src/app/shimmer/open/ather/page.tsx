@@ -605,7 +605,7 @@ function AtherSliceGame() {
         const bs = liveCities().find(c => c.id === 'brightstead')
         if (bs) { const g = lotGrid.current = paintedLots(groundPaintLive(), bs.ring), base = w.keepOut; w.keepOut = (x: number, z: number) => onLot(g, x, z) || !!base?.(x, z) }
       }
-      // BETA M396 s5: Brightstead's plaza tower's ground (its footprint + 6 m: a clear walk all round it) grows no Wilds tree / crystal / stone (v2; ?btower=0 = none)
+      // BETA M396 s5: Brightstead's plaza tower's ground (its footprint + 6 m: a clear walk all round it) grows no Wilds tree / crystal / stone (v2, ?btower=1)
       if (ather2FromUrl(location.search) && plazaTowerFromUrl(location.search)) {
         const P = BRIGHTSTEAD_PLAZA_TOWER, base = w.keepOut
         w.keepOut = (x: number, z: number) => (x > P.x0 - 6 && x < P.x0 + P.w + 6 && z > P.z0 - 6 && z < P.z0 + P.d + 6) || !!base?.(x, z)
@@ -1355,7 +1355,7 @@ function AtherSliceGame() {
     const site = champSite.current ?? (champSite.current = champSiteOf(ww, netRef.current))
     return site ? buildTower(champTowerSeed(saveOwner() ?? spineKeeperName()), site, ww.heightAt) : null
   }, [towerOn, champOn, zone.kind, ww, champSite.current ? 0 : wrev])   // eslint-disable-line react-hooks/exhaustive-deps
-  // BETA M396 s5 (Alex 12-08): Brightstead's PLAZA TOWER, every keeper, v2 only (?btower=0 = none): the M360 generator at a fixed seed
+  // BETA M396 s5 (Alex 12-08): Brightstead's PLAZA TOWER, every keeper, v2 only, behind ?btower=1 (+0.66 ms read on prod: over the default-on bar): the M360 generator at a fixed seed
   // and corner (settlement-gates BRIGHTSTEAD_PLAZA_TOWER), graybox, no survivors / roof zone; built once the tiles under it are in, then kept
   const [btowerOn, setBtowerOn] = useState(false)
   useEffect(() => setBtowerOn(ather2FromUrl(location.search) && plazaTowerFromUrl(location.search)), [])

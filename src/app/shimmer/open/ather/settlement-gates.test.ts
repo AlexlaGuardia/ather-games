@@ -177,7 +177,7 @@ ok(!!ab && Math.hypot(ab.x - BRIGHTSTEAD_AT.x, ab.z - BRIGHTSTEAD_AT.z) < GATE_R
   }
   ok(rd === 0, `M396 s5: no network road through the plaza tower (${rd})`)
   ok([[P.x0, P.z0], [P.x0 + P.w, P.z0], [P.x0, P.z0 + P.d], [P.x0 + P.w, P.z0 + P.d]].every(([x, z]) => Math.hypot(x - c.x, z - c.z) < c.r - 4), "M396 s5: the lots' clear ring holds every corner")
-  ok(plazaTowerFromUrl('') && plazaTowerFromUrl('?btower=1') && !plazaTowerFromUrl('?btower=0'), 'M396 s5: on by default, ?btower=0 hides it') }
+  ok(!plazaTowerFromUrl('') && plazaTowerFromUrl('?btower=1') && !plazaTowerFromUrl('?btower=0'), 'M396 s5: behind ?btower=1 (over the +0.5 ms default-on bar), off by default') }
 
 console.log(`settlement-gates: ${pass} pass, ${fails.length} fail`)
 if (fails.length) { for (const f of fails) console.log('  FAIL ' + f); process.exit(1) }
