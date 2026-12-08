@@ -2,6 +2,9 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import type { Network } from './network'
+import { BRIGHTSTEAD_PLAZA_TOWER, plazaTowerClear, plazaTowerFromUrl } from './settlement-gates'
+import { buildTower } from './tower'
+import { CITIES } from './districts'
 import { allGates, brightsteadGate, gateArrival, isCleared, withCleared, champTowerSite, BRIGHTSTEAD_AT, BRIGHTSTEAD_GATE_AT, BRIGHTSTEAD_TOWER_AT, BRIGHTSTEAD_RING, BRIGHTSTEAD_CROSS, CHAMP_TOWER_SIZE, GATE_R, GATE_OUT } from './settlement-gates'
 import { GP_CELL, pathOf } from './ground-paint'
 import { WAKE_R } from './nodes'
@@ -147,6 +150,34 @@ ok(!!ar && near(ar.yaw, Math.atan2(ar.x - g3.x, ar.z - g3.z)), 'faces the gate')
 const ab = gateArrival(b)!
 // M399 s5: the city-centre gate sets the keeper down on the PLAZA side (was: outside the city's ring), facing the gate
 ok(!!ab && Math.hypot(ab.x - BRIGHTSTEAD_AT.x, ab.z - BRIGHTSTEAD_AT.z) < GATE_R && near(Math.hypot(ab.x - b.x, ab.z - b.z), GATE_OUT) && near(ab.yaw, Math.atan2(ab.x - b.x, ab.z - b.z)), "Greg's portal sets down just inside Brightstead's gate, on the plaza, facing it")
+
+// 5. BETA M396 s5: the plaza tower (BRIGHTSTEAD_PLAZA_TOWER): the generator's own footprint, off Alex's paint, near the gate, clear of
+//    every road / node / district champion / settlement / the act 5 tower, and the ?city=1 lots' clear ring holds the whole footprint
+{ const P = BRIGHTSTEAD_PLAZA_TOWER, t = buildTower(P.seed, { x: P.x0, z: P.z0 })
+  ok(t.w === P.w && t.d === P.d && t.x0 === P.x0 && t.z0 === P.z0, `M396 s5: the seed builds the footprint written down (${t.w}x${t.d})`)
+  ok(t.floors >= 5 && t.floors <= 7 && t.w >= 44 && t.w <= 56 && t.d >= 44 && t.d <= 56, 'M396 s5: an M360 tower (5-7 floors, 44-56 m)')
+  let pn = 0
+  for (let z = P.z0 - 3; z <= P.z0 + P.d + 3; z += 1) for (let x = P.x0 - 3; x <= P.x0 + P.w + 3; x += 1) if (painted(x, z)) pn++
+  ok(pn === 0, `M396 s5: no painted path under the plaza tower or 3 m round it (${pn})`)
+  const ex = Math.max(P.x0 - BRIGHTSTEAD_GATE_AT.x, 0, BRIGHTSTEAD_GATE_AT.x - (P.x0 + P.w)), ez = Math.max(P.z0 - BRIGHTSTEAD_GATE_AT.z, 0, BRIGHTSTEAD_GATE_AT.z - (P.z0 + P.d))
+  ok(Math.hypot(ex, ez) < 110, `M396 s5: the plaza tower stands near the gate (${Math.hypot(ex, ez).toFixed(0)} m to its wall)`)
+  const c = plazaTowerClear(), half = Math.hypot(P.w, P.d) / 2
+  const T = JSON.parse(readFileSync(join(process.cwd(), 'public/open/ather2/tiles.json'), 'utf8')) as { tiles: { tx: number; ty: number; nodes: { id: string; x: number; z: number }[] }[] }
+  let nn = Infinity
+  for (const tl of T.tiles) for (const n of tl.nodes) nn = Math.min(nn, Math.hypot(n.x + tl.tx * 1000 - c.x, n.z + tl.ty * 1000 - c.z))
+  ok(nn > half + WAKE_R, `M396 s5: no Wilds node wakes under the plaza tower (nearest ${nn.toFixed(0)} m)`)
+  const champs = CITIES.flatMap(ci => ci.districts.map(d => d.champ))
+  ok(champs.every(q => Math.hypot(q.x - c.x, q.z - c.z) > half + 40), 'M396 s5: no district champion by the plaza tower')
+  ok(Math.hypot(BRIGHTSTEAD_TOWER_AT.x - c.x, BRIGHTSTEAD_TOWER_AT.z - c.z) > half + CHAMP_TOWER_SIZE, 'M396 s5: well apart from the act 5 tower')
+  ok(net.settlements.every(s => Math.hypot(s.x - c.x, s.z - c.z) > half + 60), 'M396 s5: no settlement by the plaza tower')
+  let rd = 0
+  for (const q of net.paths) for (let k = 1; k < q.pts.length; k++) for (let u = 0; u <= 1; u += 0.05) {
+    const x = q.pts[k - 1][0] + (q.pts[k][0] - q.pts[k - 1][0]) * u, z = q.pts[k - 1][1] + (q.pts[k][1] - q.pts[k - 1][1]) * u
+    if (x > P.x0 - 4 && x < P.x0 + P.w + 4 && z > P.z0 - 4 && z < P.z0 + P.d + 4) rd++
+  }
+  ok(rd === 0, `M396 s5: no network road through the plaza tower (${rd})`)
+  ok([[P.x0, P.z0], [P.x0 + P.w, P.z0], [P.x0, P.z0 + P.d], [P.x0 + P.w, P.z0 + P.d]].every(([x, z]) => Math.hypot(x - c.x, z - c.z) < c.r - 4), "M396 s5: the lots' clear ring holds every corner")
+  ok(plazaTowerFromUrl('') && plazaTowerFromUrl('?btower=1') && !plazaTowerFromUrl('?btower=0'), 'M396 s5: on by default, ?btower=0 hides it') }
 
 console.log(`settlement-gates: ${pass} pass, ${fails.length} fail`)
 if (fails.length) { for (const f of fails) console.log('  FAIL ' + f); process.exit(1) }

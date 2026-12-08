@@ -12,7 +12,8 @@ const TINT: Record<PartKind, string> = {
   machine: '#857b6e', stall: '#a8987c',   // M360 s8 kit: vats, counters
 }
 
-export function TowerView({ tower }: { tower: Tower }) {
+/** M396 s5: `survivors` false = the graybox alone (Brightstead's plaza tower); `probe` = its window handle, `name` = its mesh name */
+export function TowerView({ tower, survivors: withSurvivors = true, probe = '__tower', name = 'm360-tower' }: { tower: Tower; survivors?: boolean; probe?: string; name?: string }) {
   const ref = useRef<THREE.InstancedMesh>(null)
   const geo = useMemo(() => { const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0.5, 0.5, 0.5); return g }, [])
   const mat = useMemo(() => new THREE.MeshLambertMaterial({ flatShading: true }), [])
@@ -33,23 +34,25 @@ export function TowerView({ tower }: { tower: Tower }) {
     m.computeBoundingSphere()
   }, [tower])
   // M360 s4: the survivors (markers only, not solids: tower.ts towerSurvivors)
-  const survivors = useMemo(() => towerSurvivors(tower), [tower])
+  const survivors = useMemo(() => withSurvivors ? towerSurvivors(tower) : [], [tower, withSurvivors])
   const survRef = useRef<THREE.Group>(null)
   // read-only probe (scripts/m360-tower-check.mts): what was drawn and how to walk it
   useEffect(() => {
-    const w = window as unknown as { __tower?: unknown }
-    w.__tower = { seed: tower.seed, x0: tower.x0, z0: tower.z0, y: tower.y, w: tower.w, d: tower.d, floorH: tower.floorH, floors: tower.floors, pier: tower.pier, layouts: tower.layouts, roofY: tower.roofY, parts: tower.parts.length, drawn: () => ref.current?.count ?? 0, route: tower.route,
+    const w = window as unknown as Record<string, unknown>
+    w[probe] = { seed: tower.seed, x0: tower.x0, z0: tower.z0, y: tower.y, w: tower.w, d: tower.d, floorH: tower.floorH, floors: tower.floors, pier: tower.pier, layouts: tower.layouts, roofY: tower.roofY, parts: tower.parts.length, drawn: () => ref.current?.count ?? 0, route: tower.route,
       // M360 s3: each floor's stair (lane rect), the floors' surfaces and tags
       stairs: tower.stairs, floorYs: Array.from({ length: tower.floors + 1 }, (_, n) => tower.floorY(n)), tags: tower.tags,
       at: (x: number, y: number, z: number, r = 0.08) => tower.solids(x - r, y - r, z - r, x + r, y + r, z + r).map(p => `${p.kind}@${p.floor}`),
       // M360 s4: the survivors placed, how many stand in the scene, and a same-session A/B switch for the frame-time read
       survivors, survivorsDrawn: () => survRef.current?.children.filter(c => c.visible).length ?? 0,
-      survivorsShow: (on: boolean) => { if (survRef.current) survRef.current.visible = on } }
-    return () => { delete w.__tower }
-  }, [tower])
+      survivorsShow: (on: boolean) => { if (survRef.current) survRef.current.visible = on },
+      // M396 s5: the whole tower drawn or not (a same-session frame-cost A/B; its solids stay)
+      show: (on: boolean) => { if (ref.current) ref.current.visible = on } }
+    return () => { delete w[probe] }
+  }, [tower, probe])
   return (
     <>
-      <instancedMesh ref={ref} args={[geo, mat, tower.parts.length]} castShadow receiveShadow frustumCulled name="m360-tower" />
+      <instancedMesh ref={ref} args={[geo, mat, tower.parts.length]} castShadow receiveShadow frustumCulled name={name} />
       <group ref={survRef} name="m360-survivors">
         {survivors.map((s, k) => (
           <group key={s.id} position={[s.x, s.y, s.z]} rotation-y={s.yaw} userData={{ towerSurvivor: s.id }}>

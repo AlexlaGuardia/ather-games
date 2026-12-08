@@ -237,7 +237,7 @@ import { aimPick, lookDir, type Pickable } from '../shared/aim-pick'
 import { MOGLIN_HEIGHT } from '../shared/moglin-model'
 import { useInfections } from './use-infection'   // M128 s1
 import { infectNodes, NO_NODES, infectedGround, championSpot } from './infection'
-import { allGates, gateArrival, withCleared, champTowerSite, BRIGHTSTEAD_TOWER_AT, CHAMP_TOWER_SIZE } from './settlement-gates'   // BETA M399 s2: Greg's portal -> Brightstead's gate; s3: a settlement's gate opens when its Hollows are cleared
+import { allGates, gateArrival, withCleared, champTowerSite, BRIGHTSTEAD_TOWER_AT, CHAMP_TOWER_SIZE, BRIGHTSTEAD_PLAZA_TOWER, plazaTowerClear, plazaTowerFromUrl } from './settlement-gates'   // BETA M399 s2: Greg's portal -> Brightstead's gate; s3: a settlement's gate opens when its Hollows are cleared
 import { loadCleared, saveCleared } from './settlement-gates-save'   // BETA M399 s3
 import { GATE_REFUSED } from './settlement-gate-words'
 import { SettlementGateView } from './settlement-gate-view'
@@ -604,6 +604,11 @@ function AtherSliceGame() {
       if (lotCityFromUrl(location.search) && ather2FromUrl(location.search)) {
         const bs = liveCities().find(c => c.id === 'brightstead')
         if (bs) { const g = lotGrid.current = paintedLots(groundPaintLive(), bs.ring), base = w.keepOut; w.keepOut = (x: number, z: number) => onLot(g, x, z) || !!base?.(x, z) }
+      }
+      // BETA M396 s5: Brightstead's plaza tower's ground (its footprint + 6 m: a clear walk all round it) grows no Wilds tree / crystal / stone (v2; ?btower=0 = none)
+      if (ather2FromUrl(location.search) && plazaTowerFromUrl(location.search)) {
+        const P = BRIGHTSTEAD_PLAZA_TOWER, base = w.keepOut
+        w.keepOut = (x: number, z: number) => (x > P.x0 - 6 && x < P.x0 + P.w + 6 && z > P.z0 - 6 && z < P.z0 + P.d + 6) || !!base?.(x, z)
       }
       w.voids = voidsRef.current = baseVoids.current = makeVoids(idx, nw ?? null, [], voidEditsLive())   // M41: the cloud voids between zones, carved as each tile parses
       await stream(w, GREG_WAYMARK.x, GREG_WAYMARK.z)
@@ -1350,6 +1355,18 @@ function AtherSliceGame() {
     const site = champSite.current ?? (champSite.current = champSiteOf(ww, netRef.current))
     return site ? buildTower(champTowerSeed(saveOwner() ?? spineKeeperName()), site, ww.heightAt) : null
   }, [towerOn, champOn, zone.kind, ww, champSite.current ? 0 : wrev])   // eslint-disable-line react-hooks/exhaustive-deps
+  // BETA M396 s5 (Alex 12-08): Brightstead's PLAZA TOWER, every keeper, v2 only (?btower=0 = none): the M360 generator at a fixed seed
+  // and corner (settlement-gates BRIGHTSTEAD_PLAZA_TOWER), graybox, no survivors / roof zone; built once the tiles under it are in, then kept
+  const [btowerOn, setBtowerOn] = useState(false)
+  useEffect(() => setBtowerOn(ather2FromUrl(location.search) && plazaTowerFromUrl(location.search)), [])
+  const btowerRef = useRef<Tower | null>(null)
+  const btower = useMemo<Tower | null>(() => {
+    if (!btowerOn || zone.kind !== 'wilds' || !ww) return null
+    if (btowerRef.current) return btowerRef.current
+    const P = BRIGHTSTEAD_PLAZA_TOWER, a = tileOf(P.x0 - 8, P.z0 - 8), b = tileOf(P.x0 + P.w + 8, P.z0 + P.d + 8)
+    for (let ty = a.ty; ty <= b.ty; ty++) for (let tx = a.tx; tx <= b.tx; tx++) { const e = ww.at(tx, ty); if (!e || !ww.loaded.has(e.name)) return null }
+    return (btowerRef.current = buildTower(P.seed, { x: P.x0, z: P.z0 }, ww.heightAt))
+  }, [btowerOn, zone.kind, ww, btowerRef.current ? 0 : wrev])   // eslint-disable-line react-hooks/exhaustive-deps
   // M360 s6: the graybox CITY round the tower (?tower=1; &city=0 = the tower alone): a street maze of 1-3 storey blocks, Greg's
   // arrival and busy land kept open, the first gate the one nearest the arrival
   const city = useMemo<City | null>(() => {
@@ -1358,7 +1375,7 @@ function AtherSliceGame() {
     if (lotGrid.current && ww && zone.kind === 'wilds') {
       const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
       const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).filter(b => b.x0 < x + r && b.x1 > x - r && b.z0 < z + r && b.z1 > z - r && b.y1 - b.y0 < 300).length
-      const clear = [{ x: gx, z: gz, r: 24 }, { x: BRIGHTSTEAD_TOWER_AT.x, z: BRIGHTSTEAD_TOWER_AT.z, r: CHAMP_TOWER_SIZE }, ...(tower ? [{ x: tower.x0 + tower.w / 2, z: tower.z0 + tower.d / 2, r: Math.hypot(tower.w, tower.d) / 2 + 8 }] : [])]
+      const clear = [{ x: gx, z: gz, r: 24 }, { x: BRIGHTSTEAD_TOWER_AT.x, z: BRIGHTSTEAD_TOWER_AT.z, r: CHAMP_TOWER_SIZE }, plazaTowerClear(), ...(tower ?[{ x: tower.x0 + tower.w / 2, z: tower.z0 + tower.d / 2, r: Math.hypot(tower.w, tower.d) / 2 + 8 }] : [])]
       // M502 s2: the lots stay off what already stands in the city, loaded or not: every settlement's ground (Plantainbank,
       // Bryonydell: its houses' ring + a house), each district champion's spot, every published zone build (its clear rect)
       const bs = liveCities().find(c => c.id === 'brightstead')
@@ -1441,7 +1458,7 @@ function AtherSliceGame() {
   const fightTerrain = useMemo(() => { const t = terrain && roofs.length ? roofTerrain(terrain, roofs) : terrain; const u = t && city ? cityTerrain(t, city) : t; return u && crucibleFightTerrain(u, crucible) }, [terrain, roofs, city, crucible])   // M360 s6: no Hollow in a building, a shot stops on its walls
   const fightNodesC = useMemo(() => crucibleFightNodes(fightNodes, crucible), [fightNodes, crucible])   // BETA M493 s2b: no champion / sump under the City (null City = fightNodes)
   useEffect(() => { if (!crucible) return; const t = setInterval(() => { const C = liveSolids.combat; if (C) C.hollows = dropUnderCrucible(C.hollows, crucible) }, 1000); return () => clearInterval(t) }, [crucible])   // M493 s2b: and none left under it (raised before the City went up)
-  const world = useMemo(() => zone.kind === 'plot' ? plotWorld : zone.kind === 'glade' ? gladeWorld : ww ? withSolidWalls(terrainWorld(withCrucible(withLostGrounds(withCity(withTower(withZoneParts(withPieces(ww.shape), [...zonePartBoxes(wildsParts), ...wildsSceneryBoxes]), tower), city), lostRuins), crucible))) : null, [zone, ww, plotWorld, gladeWorld, wildsParts, wildsSceneryBoxes, tower, city, lostRuins, crucible])   // ww.shape reads the live tiles
+  const world = useMemo(() => zone.kind === 'plot' ? plotWorld : zone.kind === 'glade' ? gladeWorld : ww ? withSolidWalls(terrainWorld(withCrucible(withLostGrounds(withCity(withTower(withTower(withZoneParts(withPieces(ww.shape), [...zonePartBoxes(wildsParts), ...wildsSceneryBoxes]), tower), btower), city), lostRuins), crucible))) : null, [zone, ww, plotWorld, gladeWorld, wildsParts, wildsSceneryBoxes, tower, btower, city, lostRuins, crucible])   // ww.shape reads the live tiles
   // ground cover preview (ground-cover.tsx, ?cover=): nothing on a path, the gate's pad or at Greg's feet
   const [cover, setCover] = useState<'none' | 'tufts' | 'meadow' | 'lush'>(COVER_DEFAULT)   // M272 s1: none
   useEffect(() => setCover(coverFromUrl()), [])
@@ -2961,6 +2978,7 @@ function AtherSliceGame() {
         {zone.kind === 'wilds' && ww && held === 'waymark' && !panel && <WaymarkGhost pose={plantPose} height={ww.heightAt} verdict={(x, z) => plantVerdict({ x, z })} onWhy={setWmWhy} />}
         {zone.kind === 'wilds' && ww && <GroundLoot keeper={lootKeeper} ground={ground} can={lootCan} />}
         {zone.kind === 'wilds' && tower && <TowerView tower={tower} />}   {/* M360 s1 */}
+        {zone.kind === 'wilds' && btower && <TowerView tower={btower} survivors={false} probe="__btower" name="m396-btower" />}   {/* BETA M396 s5: Brightstead's plaza tower */}
         {crucible && <CrucibleView c={crucible} />}   {/* M493 s2 */}
         {zone.kind === 'wilds' && city && <CityView city={city} />}   {/* M360 s6 */}
         {zone.kind === 'wilds' && lostRuins.length > 0 && <LostGroundsView ruins={lostRuins} wakes={lostWakes} now={lostClock} />}   {/* M384 s1 */}
