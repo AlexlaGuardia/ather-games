@@ -69,7 +69,7 @@ await p.evaluateOnNewDocument(() => {
     for (const k of ['open.pruned.v1', 'open.mined.v1', 'open.gather.v1', 'open.loot.v1', 'open.skills.v1', 'open.inv.v1', 'open.tools.v1']) { localStorage.removeItem(k); localStorage.removeItem(k + '.ather2') }   /* M446 s11: + the v2 copies (wildsStateKey) */
   }
   const lv = Number(sessionStorage.getItem('m353lvl') ?? '1')   // the keeper's Forestry + Prospecting, as a save would hold them
-  localStorage.setItem('open.skills.v1', JSON.stringify(['farming', 'forestry', 'prospecting', 'rinning', 'alchemy', 'mana'].map(id => ({ id, level: id === 'forestry' || id === 'prospecting' ? lv : 1, xp: 0 }))))
+  localStorage.setItem('open.skills.v1', JSON.stringify(['farming', 'forestry', 'prospecting', 'rinning', 'alchemy', 'mana'].map(id => ({ id, level: id === 'forestry' ? lv : id === 'prospecting' ? (sessionStorage.getItem('m353mut') === '1' ? 1 : lv) : 1, xp: 0 }))))   /* M446 s19: --mut-prospect pins Prospecting at 1 (mutation: the seep legs must go RED) */
 })
 const A = <T,>(fn: string) => p.evaluate(`window.__ather.${fn}`) as Promise<T>
 const frame = async () => { try { await p.screenshot({ path: `${out}/_f.png`, clip: { x: 0, y: 0, width: 64, height: 64 } }) } catch { /* slow */ } }
@@ -81,6 +81,7 @@ const gather = () => A<G | null>('gather()'), chan = () => A<{ id: string } | nu
 const setMana = (n: number) => p.evaluate(v => (window as any).__ather.setMana(v), n)
 const load = async (lv: number) => {
   await p.evaluate(v => sessionStorage.setItem('m353lvl', String(v)), lv).catch(() => {})
+  if (process.argv.includes('--mut-prospect')) await p.evaluate(() => sessionStorage.setItem('m353mut', '1')).catch(() => {})
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })   // the init script reads the level (1 when unset: the first load)
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.gather, { timeout: 180000, polling: 1000 }); await sleep(2500)
 }

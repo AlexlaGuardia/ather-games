@@ -128,7 +128,7 @@ res.prune1 = await pruneOut(sw1!)
 await p.screenshot({ path: `${out}/c-warn-toast.png` }).catch(() => {})
 res.left1 = (await tools()).forestry?.edge?.left?.venium
 await sleep(5200); res.call1After = await call()   // the toast goes after EDGE_CALL_MS
-await setLeft(1)
+await setLeft(process.argv.includes('--mut-left') ? MAX : 1)   // M446 s19 mutation: --mut-left leaves a full edge, so the broke legs must go RED
 res.prune2 = await pruneOut(sw2!)
 await p.screenshot({ path: `${out}/d-broke-toast.png` }).catch(() => {})
 res.edge2 = (await tools()).forestry?.edge
