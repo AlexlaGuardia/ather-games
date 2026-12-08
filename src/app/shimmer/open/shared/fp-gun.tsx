@@ -376,7 +376,9 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     // A program alone was not enough (edesk after-runs 1+2: +0 programs at the first ADS, still a 3.2 s frame): the driver builds the
     // pipeline for a shader x the target's format (RGBA16F) on its first DRAW. So the warm DRAWS: a few queued objects a frame into the
     // lens target, picked out by a spare layer (the scene's lights join it, so the light count and the program are the lens's own).
-    if (dt > 0.2) { W.chunk = 0; return }   // s2: never stack a warm draw on a frame that already hitched (the gun draw's own build)
+    // s2: never stack a warm draw on a frame that hitched for another reason; a hitch the last warm draw made itself does not count
+    // (edesk run 3: skipping after our own ~300 ms draws halved the drain, 45 of 64 left at the first ADS)
+    if (dt - W.ms / 1000 > 0.2) { W.chunk = 0; W.ms = 0; return }
     const { rt, cam } = ensureEye(m), main = camera as THREE.PerspectiveCamera
     cam.position.copy(main.position); cam.quaternion.copy(main.quaternion); cam.near = main.near; cam.far = main.far; cam.updateProjectionMatrix(); cam.updateMatrixWorld()
     cam.layers.set(WARM_LAYER)
