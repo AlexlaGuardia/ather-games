@@ -203,13 +203,14 @@ ok(!!deep && gpPick(c2.t, (+deep!.split('_')[0] + 0.5) * GP_CELL, (+deep!.split(
     const x = cx + (rnd() * 2 - 1) * 200, z = cz + (rnd() * 2 - 1) * 200, A = pickRef(x, z), B = gpPick(T, x, z), C = gpPickWin(W, x, z)
     if (A.join() === B.join() && B.join() === C.join()) refSame++; else refDiff++
     const gx = Math.floor((x - W.x0) / W.cell - 0.5), gz = Math.floor((z - W.z0) / W.cell - 0.5)
-    if (W.mask[(gz >> 1) * W.w + (gx >> 2)]) maskHit++; else rim++
+    if ((W.mask[gz * (W.wc >> 3) + (gx >> 3)] >> (gx & 7)) & 1) maskHit++; else rim++
   }
   ok(refDiff === 0, `fast read === pre-s2 read === window read (mask first) at 60000 points (${refDiff} differ)`)
   ok(maskHit > 20000 && rim > 5000, `the same-here mask answers ${maskHit} of 60000 points in one fetch; ${rim} (stroke rims) take the full read`)
-  ok(W.mask.length === W.w * W.h && W.data.length + W.mask.length <= 48 * 1024, `mask ${W.mask.length} B, one byte a texel (window + mask ${W.data.length + W.mask.length} B <= 48 KB)`)
+  ok(W.mask.length === (W.wc >> 3) * W.hc && W.data.length + W.mask.length <= 48 * 1024, `mask ${W.mask.length} B, one bit a cell (window + mask ${W.data.length + W.mask.length} B <= 48 KB)`)
   ok(/vec2 gpPickW\(sampler2D t, sampler2D m, vec4 rect, vec2 wp\)/.test(GP_GLSL_WIN) && /T <= 0\.09 && P <= 0\.09/.test(GP_GLSL_WIN) && /T > 0\.09 && T < 0\.91/.test(GP_GLSL_WIN) && /T >= 0\.91/.test(GP_GLSL_WIN) && !/gpPickW/.test(GP_GLSL),
     'GP_GLSL_WIN: the mask first (gpPickW), the cut only on a rim (0.09 / 0.91), as the JS twin')
+  ok(/texelFetch\(m, ivec2\(c\.x >> 3, c\.y\), 0\)/.test(GP_GLSL_WIN) && />> \(c\.x & 7\)\) & 1/.test(GP_GLSL_WIN), 'the GLSL reads the mask a bit a cell, as gpWindowMask packs it')
   ok(/vec2 gpPickRef\(/.test(GP_GLSL_WIN_REF) && /int tc\[4\]/.test(GP_GLSL_WIN_REF) && !/float gpH/.test(GP_GLSL_WIN_REF), 'the pre-s2 read rides along as gpPickRef (the same-page A/B), sharing the helpers')
   // the edge: just past the window the read is unpainted (the shader never draws it: r1 is short of it)
   ok(gpPickWin(W, W.x0 - 3 * T.cell, cz).join() === '0,0' && gpPickWin(W, W.x0 + (n + 3) * T.cell, cz).join() === '0,0', 'past the window edge reads unpainted')

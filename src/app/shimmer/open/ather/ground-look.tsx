@@ -252,7 +252,7 @@ const KU = {
   uGPRect: { value: new THREE.Vector4(0, 0, 1, 1) },
   // M445: the camera (xz) + the paint's dissolve ring [r0, r1] (gpFadeR): the window's edge is never drawn
   uGPFade: { value: new THREE.Vector4(0, 0, 1e9, 2e9) },
-  // M445 s2: the window's SAME-HERE mask (gpWindowMask, R8, one byte a packed texel) + the same-page A/B switch (1 = the pre-s2 read)
+  // M445 s2: the window's SAME-HERE mask (gpWindowMask, R8, one bit a cell) + the same-page A/B switch (1 = the pre-s2 read)
   uGPM: { value: null as THREE.DataTexture | null },
   uKVar: { value: 0 },
 }
@@ -282,7 +282,7 @@ function gpPack(x: number, z: number, n: number) {
   else {
     const tex = new THREE.DataTexture(GP_WIN.data, GP_WIN.w, GP_WIN.h, THREE.RGBAFormat)
     tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true
-    const mt = new THREE.DataTexture(GP_WIN.mask, GP_WIN.w, GP_WIN.h, THREE.RedFormat)
+    const mt = new THREE.DataTexture(GP_WIN.mask, GP_WIN.wc >> 3, GP_WIN.hc, THREE.RedFormat)
     mt.magFilter = mt.minFilter = THREE.NearestFilter; mt.generateMipmaps = false; mt.unpackAlignment = 1; mt.needsUpdate = true
     KU.uGP.value = tex; KU.uGPM.value = mt
     if (old && old !== GP_EMPTY) old.dispose()

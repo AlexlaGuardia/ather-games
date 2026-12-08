@@ -202,11 +202,10 @@ function gpGlsl(win: boolean, fast = true, name = 'gpPick', helpers = true) {
   // returns (terrain code, path 0/1) at world xz `wp`; rect = (x0, z0, width m, height m) of the texture
   ...head, ...body,
   ...(win && fast ? [
-  // M445 s2: the SAME-HERE mask (gpWindowMask) first: one fetch where the read cannot vary (open ground, deep in a stroke)
+  // M445 s2: the SAME-HERE mask (gpWindowMask, a bit a cell) first: two fetches where the read cannot vary (open ground, deep in a stroke)
   'vec2 gpPickW(sampler2D t, sampler2D m, vec4 rect, vec2 wp) {',
   '  ivec2 sz = textureSize(t, 0) * ivec2(4, 2); ivec2 c = ivec2(floor((wp - rect.xy) / (rect.z / float(sz.x)) - 0.5));',
-  '  if (c.x >= 0 && c.y >= 0 && c.x < sz.x && c.y < sz.y) { int u = int(texelFetch(m, ivec2(c.x >> 2, c.y >> 1), 0).r * 255.0 + 0.5);',
-  '    if (u > 0) { u -= 1; return vec2(float(u & 7), (u & 8) != 0 ? 1.0 : 0.0); } }',
+  '  if (c.x >= 0 && c.y >= 0 && c.x < sz.x && c.y < sz.y && ((int(texelFetch(m, ivec2(c.x >> 3, c.y), 0).r * 255.0 + 0.5) >> (c.x & 7)) & 1) != 0) return gpwQ(t, c).xy;',
   '  return gpPick(t, rect, wp);',
   '}',
   ] : []),
@@ -237,7 +236,7 @@ export function gpPaintWindow(t: GpTex, x: number, z: number, n: number, into?: 
   const wc = n, hc = n, ci0 = Math.floor(((x - t.x0) / t.cell - wc / 2) / 8) * 8, cj0 = Math.floor(((z - t.z0) / t.cell - hc / 2) / 8) * 8
   const w = wc / 4, h = hc / 2
   const data = into && into.data.length === w * h * 4 ? into.data : new Uint8Array(w * h * 4)
-  const mask = into && into.mask.length === w * h ? into.mask : new Uint8Array(w * h)
+  const mask = into && into.mask.length === w * h ? into.mask : new Uint8Array(w * h)   // = (wc / 8) x hc bytes, one bit a cell
   data.fill(0)
   const i0 = Math.max(0, ci0), i1 = Math.min(t.w, ci0 + wc), j0 = Math.max(0, cj0), j1 = Math.min(t.h, cj0 + hc)
   for (let j = j0; j < j1; j++) {
@@ -252,17 +251,20 @@ export function gpPaintWindow(t: GpTex, x: number, z: number, n: number, into?: 
   gpWindowMask(data, mask, w, h)
   return { data, mask, w, h, ci0, cj0, wc, hc, x0: t.x0 + ci0 * t.cell, z0: t.z0 + cj0 * t.cell, cell: t.cell }
 }
-/** M445 s2: the window's SAME-HERE mask, one byte a packed texel (4 x 2 cells): 1 + the cell nibble when every cell the soft read
- *  can reach from a point in that texel is the same (the texel's cells and one more each side, two more right / below: the warp
- *  moves a read <= 0.25 cell, the blend takes the next cell), else 0. Where it is set the read IS that nibble (no warp, no noise,
- *  no vote: gpPickW returns it from one fetch); everywhere else (a stroke's rim) the full read runs. Cells past the window are 0. */
+/** M445 s2: the window's SAME-HERE mask, one BIT a cell (8 cells a byte along x: byte (ci >> 3, cj), bit ci & 7, w/2 x 2h bytes,
+ *  the same 8 KB as one byte a texel): set when every cell the soft read can reach from a point in that cell (the cell, one more to
+ *  the left / above, two more to the right / below: the warp moves a read <= 0.25 cell, the blend takes the next cell) holds the
+ *  cell's own nibble. Where it is set the read IS that nibble (no warp, no noise, no vote: gpPickW returns it from two fetches);
+ *  everywhere else (a stroke's rim) the full read runs. Cells past the window are 0. Edge-coarse per texel was not enough: a street
+ *  grid leaves few 4 x 2 texels whose whole 7 x 5 reach is one nibble (edesk 1208-003352: 34.2 -> 32.4 ms only). */
 export function gpWindowMask(data: Uint8Array, mask: Uint8Array, w: number, h: number) {
-  const wc = w * 4, hc = h * 2
+  const wc = w * 4, hc = h * 2, mw = wc >> 3
   const nib = (ci: number, cj: number) => ci < 0 || cj < 0 || ci >= wc || cj >= hc ? 0 : (data[((cj >> 1) * w + (ci >> 2)) * 4 + (ci & 3)] >> ((cj & 1) * 4)) & 15
-  for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
-    const v = nib(4 * tx, 2 * ty); let same = true
-    for (let cj = 2 * ty - 1; cj <= 2 * ty + 3 && same; cj++) for (let ci = 4 * tx - 1; ci <= 4 * tx + 5; ci++) if (nib(ci, cj) !== v) { same = false; break }
-    mask[ty * w + tx] = same ? 1 + v : 0
+  mask.fill(0)
+  for (let cj = 0; cj < hc; cj++) for (let ci = 0; ci < wc; ci++) {
+    const v = nib(ci, cj); let same = true
+    for (let j = cj - 1; j <= cj + 2 && same; j++) for (let i = ci - 1; i <= ci + 2; i++) if (nib(i, j) !== v) { same = false; break }
+    if (same) mask[cj * mw + (ci >> 3)] |= 1 << (ci & 7)
   }
 }
 /** the paint's dissolve ring round the camera [r0, r1] (m): past r1 the ground wears no paint; between, a speckled fade. r1 is the
@@ -297,7 +299,9 @@ export function gpPick(t: NonNullable<ReturnType<typeof groundPaintTexture>>, x:
 /** M445: the JS twin of GP_GLSL_WIN's gpPick over a packed window (gpPaintWindow) */
 export function gpPickWin(win: GpWindow, x: number, z: number): [number, number] {
   const g0x = Math.floor((x - win.x0) / win.cell - 0.5), g0z = Math.floor((z - win.z0) / win.cell - 0.5)   // M445 s2: the SAME-HERE mask (gpPickW)
-  if (g0x >= 0 && g0z >= 0 && g0x < win.wc && g0z < win.hc) { const u = win.mask[(g0z >> 1) * win.w + (g0x >> 2)]; if (u > 0) return [(u - 1) & 7, (u - 1) & 8 ? 1 : 0] }
+  if (g0x >= 0 && g0z >= 0 && g0x < win.wc && g0z < win.hc && (win.mask[g0z * (win.wc >> 3) + (g0x >> 3)] >> (g0x & 7)) & 1) {
+    const v = (win.data[((g0z >> 1) * win.w + (g0x >> 2)) * 4 + (g0x & 3)] >> ((g0z & 1) * 4)) & 15; return [v & 7, v & 8 ? 1 : 0]
+  }
   return pickAt(win.x0, win.z0, win.cell, win.wc, win.hc, (ci, cj) => {
     const v = (win.data[((cj >> 1) * win.w + (ci >> 2)) * 4 + (ci & 3)] >> ((cj & 1) * 4)) & 15
     return [v & 7, v & 8 ? 1 : 0]

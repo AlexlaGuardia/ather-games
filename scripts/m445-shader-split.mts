@@ -78,7 +78,7 @@ try {
   console.log('  READING pose at the end:', JSON.stringify(st))
   if (variants.includes('old') && canNoPaint) {
     const pose = () => p.evaluate(() => { const s = (window as any).__ather.state(); return JSON.stringify({ yaw: +s.yaw.toFixed(3), x: +(s.px ?? s.x).toFixed(2), z: +(s.pz ?? s.z).toFixed(2) }) }) as Promise<string>
-    const shot = async (f: string) => { const a = await pose(); await p.screenshot({ path: `${out}/${f}.png` }); return a === await pose() ? a : 'moving' }
+    const shot = async (f: string) => { const a = await pose(); await p.screenshot({ path: `${out}/${f}.png` }); const z = await pose(); return Math.abs(JSON.parse(a).yaw - JSON.parse(z).yaw) < 0.01 ? a : 'moving' }
     let still = false
     for (let t = 0; t < 4 && !still; t++) {
       await set('comic'); await p.evaluate((y: number, pt: number) => (window as any).__ather.look?.(y, pt), YAW, PITCH); await sleep(2500)
@@ -86,7 +86,10 @@ try {
       const b = await shot('b-old-read'); await set('comic'); await sleep(900)
       const a2 = await shot('a2-shipped-read')
       console.log(`  READING try ${t + 1}: pose A1 ${a1} B ${b} A2 ${a2}`)
-      still = a1 !== 'moving' && a1 === b && b === a2
+      // a pose matches within 0.01 rad / 5 cm: the pinned camera's yaw wobbles ~0.003 rad between reads (1208-003352: 0.593..0.598),
+      // far below a pixel of ground at the plaza; a real turn (the idle camera) is tenths of a radian
+      const P = [a1, b, a2].map(x => x === 'moving' ? null : JSON.parse(x)), near = (u: any, v: any) => !!u && !!v && Math.abs(u.yaw - v.yaw) < 0.01 && Math.hypot(u.x - v.x, u.z - v.z) < 0.05
+      still = near(P[0], P[1]) && near(P[1], P[2])
     }
     ok(still, 'a still triple (same pose for A1, B, A2: the idle camera held off)')
     if (still) {
