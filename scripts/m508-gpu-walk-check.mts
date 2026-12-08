@@ -21,7 +21,7 @@ import { WILDS_DIR } from './lib/wilds-data.mts'
 import { installGameClock, waitFor, waitGameSeconds, walkUntilNoProgress } from './lib/game-time.mts'
 const flag = (k: string, d: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'd3d12'), CYCLES = Number(flag('--cycles', '3'))
-const EVERY = Number(flag('--every', '4')), Q = flag('--q', '')
+const EVERY = Number(flag('--every', '4')), Q = flag('--q', ''), WALK = Number(flag('--walk', '230'))
 const DIR = flag('--out', 'docs/looks/m508-2026-12-08'); mkdirSync(DIR, { recursive: true })
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
 const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
@@ -38,8 +38,10 @@ function winGpu(): { sharedMB: number; dedicatedMB: number } | null {
   try {
     const ps = "$s=(Get-Counter '\\GPU Process Memory(*)\\Shared Usage').CounterSamples|Measure-Object CookedValue -Sum;$d=(Get-Counter '\\GPU Process Memory(*)\\Dedicated Usage').CounterSamples|Measure-Object CookedValue -Sum;Write-Output (\"{0} {1}\" -f [math]::Round($s.Sum/1MB),[math]::Round($d.Sum/1MB))"
     const enc = Buffer.from(ps, 'utf16le').toString('base64')
-    const out = execSync(`powershell.exe -NoProfile -EncodedCommand ${enc}`, { timeout: 40000, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim().split(/\s+/).map(Number)
-    return Number.isFinite(out[0]) ? { sharedMB: out[0], dedicatedMB: out[1] } : null
+    // `su - ajin` has no Windows PATH: the absolute path; stdout carries a CLIXML progress block, so pick the 'N N' line
+    const out = execSync(`/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -EncodedCommand ${enc}`, { timeout: 40000, stdio: ['ignore', 'pipe', 'ignore'] }).toString()
+    const m = out.match(/^(\d+) (\d+)\s*$/m)
+    return m ? { sharedMB: Number(m[1]), dedicatedMB: Number(m[2]) } : null
   } catch { return null }
 }
 
@@ -54,6 +56,54 @@ await p.evaluateOnNewDocument((tut: unknown) => {
   const w = window as any, hub = new EventTarget(), seen: any = { scenes: [], renderers: [] }
   hub.addEventListener('observe', (e: Event) => { const d = (e as CustomEvent).detail; if (d?.isScene) seen.scenes.push(d); if (d?.render && d?.domElement) seen.renderers.push(d) })
   w.__THREE_DEVTOOLS__ = hub; w.__probe = seen
+  // GPU bytes the PAGE holds, read off the GL calls themselves (renderer.info counts objects, not bytes, and misses a geometry
+  // or texture that left the scene undisposed): buffers by bufferData, textures by texImage*/texStorage* level 0 (x1.33 with
+  // mips), renderbuffers by renderbufferStorage*; freed by delete*. Per context, so a panel's own canvas counts too.
+  const A: any = { buf: new Map(), tex: new Map(), rb: new Map() }, cur = new WeakMap<object, any>()
+  const st = (c: object) => { let v = cur.get(c); if (!v) cur.set(c, v = {}); return v }
+  const bpp = 4
+  for (const C of [w.WebGLRenderingContext, w.WebGL2RenderingContext].filter(Boolean)) {
+    const P = C.prototype, wrap = (k: string, f: (self: any, a: any[]) => void) => { const o = P[k]; if (!o) return; P[k] = function (this: any, ...a: any[]) { const r = o.apply(this, a); try { f(this, a) } catch { /* reading only */ } return r } }
+    wrap('bindBuffer', (c, a) => { st(c)['b' + a[0]] = a[1] })
+    wrap('bufferData', (c, a) => { const b = st(c)['b' + a[0]]; if (!b) return; const d = a[1]; const n = typeof d === 'number' ? d : a[4] ? a[4] * (d.BYTES_PER_ELEMENT ?? 1) : d?.byteLength ?? 0; A.buf.set(b, n) })
+    wrap('deleteBuffer', (_c, a) => { A.buf.delete(a[0]) })
+    wrap('bindTexture', (c, a) => { st(c)['t' + (a[0] === 0x8513 ? 0x8513 : a[0])] = a[1] })
+    const texOf = (c: any, target: number) => st(c)['t' + (target >= 0x8515 && target <= 0x851a ? 0x8513 : target)]
+    wrap('texStorage2D', (c, a) => { const t = texOf(c, a[0]); if (t) A.tex.set(t, a[3] * a[4] * bpp * (a[1] > 1 ? 1.33 : 1) * (a[0] === 0x8513 ? 6 : 1)) })
+    wrap('texStorage3D', (c, a) => { const t = texOf(c, a[0]); if (t) A.tex.set(t, a[3] * a[4] * a[5] * bpp * (a[1] > 1 ? 1.33 : 1)) })
+    wrap('texImage2D', (c, a) => { if (a[1] !== 0) return; const t = texOf(c, a[0]); if (!t) return
+      const wd = a.length >= 8 ? a[3] : a[5]?.width ?? a[5]?.videoWidth ?? 0, ht = a.length >= 8 ? a[4] : a[5]?.height ?? a[5]?.videoHeight ?? 0
+      const key = a[0] >= 0x8515 && a[0] <= 0x851a ? 6 : 1; A.tex.set(t, Math.max(A.tex.get(t) ?? 0, wd * ht * bpp * key)) })
+    wrap('texImage3D', (c, a) => { if (a[1] !== 0) return; const t = texOf(c, a[0]); if (t) A.tex.set(t, a[3] * a[4] * a[5] * bpp) })
+    wrap('deleteTexture', (_c, a) => { A.tex.delete(a[0]) })
+    wrap('bindRenderbuffer', (c, a) => { st(c).rb = a[1] })
+    wrap('renderbufferStorage', (c, a) => { const r = st(c).rb; if (r) A.rb.set(r, a[2] * a[3] * bpp) })
+    wrap('renderbufferStorageMultisample', (c, a) => { const r = st(c).rb; if (r) A.rb.set(r, a[3] * a[4] * bpp * Math.max(1, a[1])) })
+    wrap('deleteRenderbuffer', (_c, a) => { A.rb.delete(a[0]) })
+  }
+  const sum = (m: Map<any, number>) => { let t = 0; for (const v of m.values()) t += v; return t }
+  // LEAK FINDER: every geometry / material / texture the scene ever showed gets a dispose listener + a descriptor (owning mesh's
+  // name chain); __leaks() = what is no longer in the scene and was never disposed (it still holds GPU memory), grouped
+  const seenO = new Map<any, { kind: string; desc: string; bytes: number; gone: boolean }>()
+  const descOf = (o: any) => { const ch: string[] = []; for (let q = o, k = 0; q && k < 5; q = q.parent, k++) ch.push(q.name || q.type); const ud = Object.keys(o.userData ?? {}).slice(0, 3).join(','); return ch.join('<') + (ud ? ` {${ud}}` : '') }
+  const gBytes = (g: any) => { let b = 0; for (const k in g.attributes) b += g.attributes[k].array?.byteLength ?? 0; if (g.index) b += g.index.array.byteLength; return b }
+  const track = (x: any, kind: string, desc: string, bytes: number) => { if (!x || seenO.has(x)) return; const e = { kind, desc, bytes, gone: false }; seenO.set(x, e); x.addEventListener?.('dispose', () => { e.gone = true }) }
+  w.__tagScene = (sc: any) => sc?.traverse((o: any) => {
+    const d = descOf(o)
+    if (o.geometry) track(o.geometry, 'geometry', `${o.geometry.type} ${d}`, gBytes(o.geometry))
+    for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) {
+      track(m, 'material', `${m.type}${m.name ? ' ' + m.name : ''} ${d}`, 0)
+      for (const k in m) { const v = m[k]; if (v?.isTexture) track(v, 'texture', `${k} ${d}`, (v.image?.width ?? 0) * (v.image?.height ?? 0) * 4) }
+      for (const k in (m.uniforms ?? {})) { const v = m.uniforms[k]?.value; if (v?.isTexture) track(v, 'texture', `${k} ${d}`, (v.image?.width ?? 0) * (v.image?.height ?? 0) * 4) }
+    }
+  })
+  w.__leaks = (sc: any) => {
+    const live = new Set<any>(); sc?.traverse((o: any) => { if (o.geometry) live.add(o.geometry); for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) { live.add(m); for (const k in m) if (m[k]?.isTexture) live.add(m[k]); for (const k in (m.uniforms ?? {})) if (m.uniforms[k]?.value?.isTexture) live.add(m.uniforms[k].value) } })
+    const g = new Map<string, { n: number; bytes: number }>()
+    for (const [x, e] of seenO) { if (e.gone || live.has(x)) continue; const k = `${e.kind}: ${e.desc}`; const v = g.get(k) ?? { n: 0, bytes: 0 }; v.n++; v.bytes += e.bytes; g.set(k, v) }
+    return [...g.entries()].sort((a, b) => b[1].bytes - a[1].bytes || b[1].n - a[1].n).slice(0, 25).map(([k, v]) => `${v.n}x ${(v.bytes / 1048576).toFixed(2)}MB ${k}`)
+  }
+  w.__glAcct = () => ({ bufMB: +(sum(A.buf) / 1048576).toFixed(1), nBuf: A.buf.size, gtexMB: +(sum(A.tex) / 1048576).toFixed(1), nTex: A.tex.size, rbMB: +(sum(A.rb) / 1048576).toFixed(1) })
   localStorage.setItem('ather:epoch', '2'); localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', JSON.stringify(tut))
   const owned: string[] = []; for (let i = 0; i < 15; i++) for (let j = 0; j < 15; j++) owned.push(`${i},${j}`)
   localStorage.setItem('ather.garden.v1', JSON.stringify({ owned, grey: 0, pages: 9, layout: 3 }))
@@ -78,12 +128,13 @@ const read = () => p.evaluate(() => {
     for (const m of ms) for (const k in m) { const v = (m as any)[k]; if (v?.isTexture && !seenT.has(v)) { seenT.add(v); tex += tb(v) } }
     for (const m of ms) for (const k in (m.uniforms ?? {})) { const v = m.uniforms[k]?.value; if (v?.isTexture && !seenT.has(v)) { seenT.add(v); tex += tb(v) } }
   })
+  w.__tagScene?.(s)
   const g = R.getContext(), mem = (performance as any).memory, A = w.__ather
   const st = A?.state?.()
   return { zone: A?.zone?.() ?? null, x: Math.round(st?.px ?? st?.x ?? 0), z: Math.round(st?.pz ?? st?.z ?? 0), lost: g.isContextLost(), calls: R.info.render.calls, tris: R.info.render.triangles,
     geoms: R.info.memory.geometries, textures: R.info.memory.textures, programs: R.info.programs?.length ?? null, meshes, sceneMB: +(bytes / 1048576).toFixed(1), texMB: +(tex / 1048576).toFixed(1),
     ground, under, canvases: document.querySelectorAll('canvas').length, renderers: pr.renderers.filter((r: any) => r.domElement?.isConnected).length,
-    wilds: (A?.wildsLoaded?.() ?? []).length, heapMB: mem ? Math.round(mem.usedJSHeapSize / 1048576) : null, glLoss: w.__glLoss ?? null, card: !!document.querySelector('[data-gl-loss-card]') }
+    wilds: (A?.wildsLoaded?.() ?? []).length, heapMB: mem ? Math.round(mem.usedJSHeapSize / 1048576) : null, gl: w.__glAcct?.() ?? null, glLoss: w.__glLoss ?? null, card: !!document.querySelector('[data-gl-loss-card]') }
 })
 type R = Awaited<ReturnType<typeof read>>
 const log: any[] = []
@@ -96,13 +147,13 @@ async function sample(tag: string) {
 }
 const pos = () => p.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px ?? s.x, z: s.pz ?? s.z } }) as Promise<{ x: number; z: number }>
 async function walkInto(tag: string) {   // from the Green landing toward the plot's middle, sampling every EVERY game s
-  const from = await pos(), to = { x: 0, z: 0 }, aim = Math.min(40, Math.hypot(to.x - from.x, to.z - from.z) - 2)
+  const from = await pos(), to = { x: 0, z: 0 }, aim = Math.min(WALK, Math.hypot(to.x - from.x, to.z - from.z) - 2)   // the Green landing sits ~290 m from the plot's middle
   await p.evaluate((y: number) => (window as any).__ather.look?.(y, -0.05), Math.atan2(from.x - to.x, from.z - to.z))
   let walked = 0, nextAt = 0
   await p.keyboard.down('KeyW')
   try {
     await walkUntilNoProgress(clk, { dist: async () => { const s = await pos(); walked = Math.hypot(s.x - from.x, s.z - from.z)
-      if (walked >= nextAt) { nextAt += 8; await sample(`${tag} ${walked.toFixed(0)}m`) } return aim - walked }, done: async () => walked >= aim, stallGameS: 8, capRealS: 400 })
+      if (walked >= nextAt) { nextAt += 25; await sample(`${tag} ${walked.toFixed(0)}m`) } return aim - walked }, done: async () => walked >= aim, stallGameS: 8, capRealS: 900 })
   } finally { await p.keyboard.up('KeyW') }
   await waitGameSeconds(clk, EVERY, { capRealS: 120 })
   return sample(`${tag} in`)
@@ -129,14 +180,17 @@ try {
     await p.evaluate(() => (window as any).__ather.travel({ kind: 'home' }))
     await waitFor(clk, async () => (await p.evaluate(() => (window as any).__ather.zone())) === 'plot', { gameS: 30, capRealS: 300 })
     await waitGameSeconds(clk, EVERY, { capRealS: 120 }); await sample(`c${c} home green`)
+    const lk = await p.evaluate(() => { const w = window as any; let s: any = null, best = -1; for (const sc of w.__probe.scenes) { let n = 0; sc.traverse(() => n++); if (n > best) { best = n; s = sc } } return w.__leaks(s) })
+    console.log(`  c${c} home: held but out of the scene and never disposed (top 25):\n    ` + lk.join('\n    '))
   }
   if (!lostAt) plots.push(await walkInto(`c${CYCLES + 1} plot`))
   await p.screenshot({ path: `${DIR}/walk-${gl}-plot.png` }).catch(() => {})
   ok(!lostAt, `A context held over ${CYCLES} Wilds -> home -> plot cycles${lostAt ? `: LOST at ${lostAt}` : ''}`)
   if (plots.length >= 2) {
     const a = plots[0], b = plots[plots.length - 1], grew = (k: string) => (b[k] - a[k]) / Math.max(1, a[k])
-    const worst = Math.max(grew('geoms'), grew('textures'), grew('sceneMB'), grew('texMB'))
-    ok(worst <= 0.15, `B plot after the last trip vs the first: geoms ${a.geoms}->${b.geoms} textures ${a.textures}->${b.textures} sceneMB ${a.sceneMB}->${b.sceneMB} texMB ${a.texMB}->${b.texMB} programs ${a.programs}->${b.programs} heap ${a.heapMB}->${b.heapMB} win shared ${a.win?.sharedMB ?? 'n/a'}->${b.win?.sharedMB ?? 'n/a'} (worst +${(100 * worst).toFixed(0)}%)`)
+    const glMB = (r: any) => (r.gl ? r.gl.bufMB + r.gl.gtexMB + r.gl.rbMB : 0), gA = glMB(a), gB = glMB(b)
+    const worst = Math.max(grew('geoms'), grew('textures'), grew('sceneMB'), (gB - gA) / Math.max(1, gA))
+    ok(worst <= 0.15, `B plot after the last trip vs the first: geoms ${a.geoms}->${b.geoms} textures ${a.textures}->${b.textures} sceneMB ${a.sceneMB}->${b.sceneMB} texMB ${a.texMB}->${b.texMB} programs ${a.programs}->${b.programs} GL bytes ${gA.toFixed(1)}->${gB.toFixed(1)} MB (buffers ${a.gl?.bufMB}->${b.gl?.bufMB}, textures ${a.gl?.gtexMB}->${b.gl?.gtexMB}) heap ${a.heapMB}->${b.heapMB} win shared ${a.win?.sharedMB ?? 'n/a'}->${b.win?.sharedMB ?? 'n/a'} (worst +${(100 * worst).toFixed(0)}%)`)
     ok(a.under === b.under && a.ground === b.ground && b.renderers <= a.renderers, `C no doubling at the plot: underlay ${a.under}->${b.under} ground ${a.ground}->${b.ground} live renderers ${a.renderers}->${b.renderers} canvases ${a.canvases}->${b.canvases}`)
   }
   // D: force the context away, no restore: the card must show (and the pointer be free to click it)
