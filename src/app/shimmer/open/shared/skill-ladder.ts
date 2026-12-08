@@ -20,8 +20,9 @@ import { ALC_POTIONS } from '../ather/alchemy-set'
 import { SWIMMERS } from './swimmer'
 import { COMPANIONS } from './companion'
 import { itemDef } from './inventory'
+import { FIELD_NOTES, learnName, LEARN_TEXT, UNKNOWN_NAME } from '../ather/prospect-learn'
 
-export type RungKind = 'tool' | 'catch' | 'potion' | 'swimmer'
+export type RungKind = 'tool' | 'catch' | 'potion' | 'swimmer' | 'note'
 export interface Rung {
   /** the skill level the game's gate opens it at */
   level: number
@@ -31,10 +32,12 @@ export interface Rung {
   name: string
   /** an icon path when the item has one, else '' (the panel draws the kind's glyph) */
   icon: string
+  /** M501 s4: a learn-the-trade field note reads '???' until its level (the kind is not known yet) */
+  hidden?: boolean
 }
 
 /** Plain functional labels for each rung's kind (UI words, owed to @lark). */
-export const RUNG_KIND_LABEL: Record<RungKind, string> = { tool: 'Tool', catch: 'Catch', potion: 'Potion', swimmer: 'Swimmer' }
+export const RUNG_KIND_LABEL: Record<RungKind, string> = { tool: 'Tool', catch: 'Catch', potion: 'Potion', swimmer: 'Swimmer', note: LEARN_TEXT.noteLabel }
 
 /** the tools a bench actually offers (the carpenter's FOCUSES, the Rinnshop's RINSTICKS) that a level gates */
 function toolRungs(skill: SkillId): Rung[] {
@@ -58,6 +61,13 @@ function potionRungs(): Rung[] {
     .map(([id, p]) => ({ level: p.level!, kind: 'potion' as const, id, name: p.name, icon: `/open/icons/potion-${id}.svg` }))
 }
 
+/** ★ M501 s4 LEARN THE TRADE: Prospecting's field notes, one per kind learned past level 1 (ather/prospect-learn.ts › PROSPECT_LEARN) */
+function noteRungs(): Rung[] {
+  return FIELD_NOTES.map(f => ({ level: f.level, kind: 'note' as const, id: `learn:${f.kind}`, name: learnName(f.kind), icon: '', hidden: true }))
+}
+/** the name a card shows: a hidden note reads '???' until the keeper's level opens it */
+export const rungName = (r: Rung, level: number) => (r.hidden && !rungLit(r, level) ? UNKNOWN_NAME : r.name)
+
 function swimmerRungs(met: readonly string[]): Rung[] {
   return SWIMMERS.filter(s => s.level > 0 && met.includes(s.id)).map(s => ({
     level: s.level, kind: 'swimmer' as const, id: s.id, name: COMPANIONS.find(c => c.id === s.id)?.name ?? s.id, icon: '',
@@ -70,6 +80,7 @@ export function skillLadder(skill: SkillId, met: readonly string[] = []): Rung[]
   const rungs: Rung[] =
     skill === 'rinning' ? [...catchRungs(), ...toolRungs(skill), ...swimmerRungs(met)]
     : skill === 'alchemy' ? potionRungs()
+    : skill === 'prospecting' ? [...toolRungs(skill), ...noteRungs()]
     : toolRungs(skill)
   return rungs.map((r, i) => [r, i] as const).sort((a, b) => a[0].level - b[0].level || a[1] - b[1]).map(x => x[0])
 }

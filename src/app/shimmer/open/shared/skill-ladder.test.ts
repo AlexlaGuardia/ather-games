@@ -10,6 +10,7 @@ import { rollNyxRinn, NYX_RINN, type NyxWater } from '../continent/rinning-nyx'
 import { ALC_POTIONS, levelLock } from '../ather/alchemy-set'
 import { activeSwimmer, SWIMMERS } from './swimmer'
 import type { Zone } from '../ather/forestry'
+import { knowsKind, PROSPECT_LEARN, type LearnKind } from '../ather/prospect-learn'
 
 let pass = 0
 const fails: string[] = []
@@ -36,6 +37,7 @@ function gateOpen(skill: SkillId, r: Rung, level: number): boolean {
   if (r.kind === 'tool') return TOOL_DEFS[r.id]?.skillId === skill && levelWhy(r.id, level) === null
   if (r.kind === 'catch') return skill === 'rinning' && canCatch(r.id, level)
   if (r.kind === 'potion') return skill === 'alchemy' && r.id in ALC_POTIONS && levelLock(r.id, level) === null
+  if (r.kind === 'note') return skill === 'prospecting' && knowsKind(r.id.replace(/^learn:/, '') as LearnKind, level)   // M501 s4
   return skill === 'rinning' && activeSwimmer(r.id, [r.id], { owner: false }, level) !== null
 }
 
@@ -62,7 +64,12 @@ for (const s of SWIMMERS) if (s.level > 0) ok(ids('rinning').has(s.id), `swimmer
 // swimmers show only once met; the known gaps stay empty (no invented rungs)
 ok(!skillLadder('rinning', []).some(r => r.kind === 'swimmer'), 'no swimmer rung before the keeper has met one')
 ok(skillLadder('farming').length === 0 && skillLadder('mana').length === 0, 'Farming + Mana gate nothing by level: empty ladders')
-ok(skillLadder('forestry').length === 3 && skillLadder('prospecting').length === 3, 'Forestry + Prospecting: three crafted tiers each')
+ok(skillLadder('forestry').length === 3 && skillLadder('prospecting').filter(r => r.kind === 'tool').length === 3, 'Forestry + Prospecting: three crafted tiers each')
+// M501 s4 (MOVED: Prospecting's ladder now also carries the learn-the-trade field notes): one note per kind learned past level 1
+{ const notes = skillLadder('prospecting').filter(r => r.kind === 'note'), want = Object.entries(PROSPECT_LEARN).filter(([, l]) => l > 1)
+  ok(notes.length === want.length && want.every(([k, l]) => notes.some(r => r.id === `learn:${k}` && r.level === l)), `prospecting: a field note per learned kind (${notes.length}/${want.length})`)
+  ok(notes.every(r => r.hidden), 'prospecting: field notes are hidden till learned')
+  ok(!skillLadder('forestry').some(r => r.kind === 'note'), 'no field notes off Prospecting (template skill first)') }
 
 // M501 s2: grouped by level. Every rung lands in exactly one group, at its own level; groups climb strictly; one group per
 // distinct level; order inside a group = ladder order; the header names the level.

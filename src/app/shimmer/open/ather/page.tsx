@@ -309,7 +309,7 @@ import { STOWED, HOLD_MS, tapR, holdR, selectSlot, equipSlot, heldOf, litSlot, s
 import { heldGunMove, heldGunWalk } from '../shared/held-gun-move'   // M93 s5: a sigil's mobility while a gun is out; M369: its Handling in the sights
 import { runAtFor } from '../shared/run-pose'   // M369: the held gun's low ready while sprinting
 import { ensureBasicTools, type EquippedTools } from '../../engine/tools'
-import type { SkillSet } from '../../engine/skills'
+import { xpForSkillLevel, type SkillSet } from '../../engine/skills'
 import { PackMenu, PACK_KEYS, type PackTab } from '../pack'
 import { QuestGuide } from '../quest-guide'
 import { useJournal, postEntries, questMarks } from '../shared/journal'
@@ -356,6 +356,8 @@ import { GatherTether, type TetherApi } from './gather-tether'
 import { GameHud, useGameHudSize, hudSay, type CompassMark, type CompassPose, type Mana } from '../shared/game-hud'
 import { useWaypoints, waypointMarks } from '../shared/waypoints'   // BETA M399 s1
 import { hudSayHeld } from '../shared/hud-say'   // M402 s8
+import { subscribeXp } from '../shared/xp-feed'
+import { knowsKind, nodeNameAt, learnDial, learnYield, learnedBetween, learnName, teacherLinesBetween, LEARN_TEXT } from './prospect-learn'   // M501 s4: learn the trade
 import { ECON, potionCdLeft, potionWaitLine, RELOAD_DRY_LINE } from '../shared/vitals-economy'
 import { useSkinCharge, type SkinPool } from '../shared/use-skin-charge'
 import { SKIN_HOLDS } from '../shared/touch-controls'
@@ -375,7 +377,7 @@ type Spawn = { x: number; z: number; yaw: number }
 /** the Wilds' safe ground round the arrival: where the Glade's green stood until M67 s1b-2 (30.75 m north of Greg's waymark) */
 const WILDS_SAFE = { x: GREG_WAYMARK.x, z: GREG_WAYMARK.z - 30.75, r: 50 }
 const gregAt = gregSpot()   // at load only (gregLive's first frame); M153 s1c-1: anything later asks gregSpot(). BETA M30 part 2: where Gregory sits (Moonwell Glade); the plot keeps only its old anchor numbers (plot.ts GREG)
-type Panel = null | { kind: 'smash' } | { kind: 'dash' } | { kind: 'clash'; tier: ClashLevel; tent: number } | { kind: 'map'; view: 'ather' | 'athernyx'; travel: boolean } | { kind: 'greg' } | { kind: 'talk'; step: number } | { kind: 'pack'; tab: PackTab } | { kind: 'cluster' } | { kind: 'work'; near: WorkNear } | { kind: 'folk'; s: Settlement } | { kind: 'fennel'; page: number } | { kind: 'brew'; station: AlcStation } | { kind: 'friend'; c: FriendCursor } | { kind: 'gfennel'; c: FennelCursor } | { kind: 'idlemog'; c: { id: string; screen: IdleScreen } } | { kind: 'spirit'; c: SpiritTalkState } | { kind: 'shop'; id: string } | { kind: 'settler'; c: SettlerCursor | AngelicaCursor } | { kind: 'adesk' } | { kind: 'chordstone' } | { kind: 'hall'; i: number } | { kind: 'wend7'; step: number } | { kind: 'exchange'; tab: 'offers' | 'search' | 'mine' } | { kind: 'nodeask'; node: 'tree' | 'crystal'; id: string; name: string } | { kind: 'gpad'; pad: PadId }
+type Panel = null | { kind: 'smash' } | { kind: 'dash' } | { kind: 'clash'; tier: ClashLevel; tent: number } | { kind: 'map'; view: 'ather' | 'athernyx'; travel: boolean } | { kind: 'greg' } | { kind: 'talk'; step: number } | { kind: 'pack'; tab: PackTab } | { kind: 'cluster' } | { kind: 'work'; near: WorkNear } | { kind: 'folk'; s: Settlement } | { kind: 'fennel'; page: number } | { kind: 'brew'; station: AlcStation } | { kind: 'friend'; c: FriendCursor } | { kind: 'gfennel'; c: FennelCursor } | { kind: 'idlemog'; c: { id: string; screen: IdleScreen } } | { kind: 'spirit'; c: SpiritTalkState } | { kind: 'shop'; id: string } | { kind: 'settler'; c: SettlerCursor | AngelicaCursor } | { kind: 'adesk' } | { kind: 'chordstone' } | { kind: 'hall'; i: number } | { kind: 'wend7'; step: number } | { kind: 'exchange'; tab: 'offers' | 'search' | 'mine' } | { kind: 'nodeask'; node: 'tree' | 'crystal'; id: string; name: string; unknown?: boolean } | { kind: 'gpad'; pad: PadId }
   | { kind: 'seedpick'; bag: SeedSpot[] }   // M282 s3: Greg's seed bag, the pick panel
 type Near = null | { kind: 'gate'; id?: string } | { kind: 'greg' } | { kind: 'friend'; f: GardenFriend } | { kind: 'fennel' } | { kind: 'gfennel' } | { kind: 'idlemog'; id: string; name: string } | { kind: 'anemonyx' } | { kind: 'work'; near: WorkNear } | { kind: 'waymark'; w: Waymark; own: boolean } | { kind: 'folk'; s: Settlement; id?: string } | { kind: 'spirit'; id: string; name: string } | { kind: 'zone'; u: ZoneUse } | { kind: 'forage'; s: ForageSpot } | { kind: 'settler'; id: SettlerId; name: string } | { kind: 'adesk' } | { kind: 'chordstone' } | { kind: 'gpad'; pad: PadId }
 
@@ -1720,6 +1722,9 @@ function AtherSliceGame() {
       spread: () => spreadRef.current, skipDays, ownerAt: (x: number, z: number) => groundOwner?.(x, z),
       // BETA M445 s2 (m445-districts-check): READ the zone state + the model (districts / city ground / wilds / camps)
       zones: () => { const zm = zmodelRef.current; return { state: zonesRef.current, districts: zm?.districts.map(d => ({ id: d.id, x: d.x, z: d.z, clean: !!spreadRef.current?.clean.includes(d.id) })) ?? [], ringed: zm ? [...zm.ringed] : [], wilds: zm?.wilds.length ?? 0, camps: zm?.camps.map(c => c.id) ?? [], infected: allNodes.filter(q => !spreadRef.current?.clean.includes(q.id)).map(q => q.id) } },
+      // M501 s4: READ the aimed node's shown name; CHECK-ONLY skillTo: add XP to an open-world skill until it reaches `lv` (m501-learn-check)
+      crystalName: () => { const c = cAimRef.current.crystal; return c ? cName(c.kind) : null },
+      skillTo: (id: 'prospecting' | 'forestry', lv: number) => { for (let i = 0; i < 200 && openLevel(id) < lv; i++) { const sk = openSkills()[id]; addOpenXp(id, Math.max(1, xpForSkillLevel(sk.level) - sk.xp)) } return openLevel(id) },
       chan: () => (chanRef.current ? { id: chanRef.current.w.id, done: chanRef.current.w.p, of: 1 } : null), gather: () => gatherView(), tether: () => tetherRef.current?.now() ?? null, prune: () => pruneAimed(), aim: () => aimRef.current.tree?.id ?? null, mine: () => mineAimed(), crystal: () => { const c = cAimRef.current.crystal; return c ? { id: c.id, kind: c.kind, x: c.x, y: c.y, z: c.z } : null }, mana: () => manaRef.current.cur,
       stance: () => stanceRef.current, speedMult: () => speedLive.current,
       village: () => loadVillage(), villageTick: () => runVillage(false), fennelAt: () => fennelRef.current,
@@ -1804,6 +1809,14 @@ function AtherSliceGame() {
     edgeCallT.current = window.setTimeout(() => setEdgeCall(null), EDGE_CALL_MS)
   }, [])
   useEffect(() => () => window.clearTimeout(edgeCallT.current), [])
+  // ★ M501 s4 LEARN THE TRADE: a Prospecting level that teaches a kind says so (the field note is on the skill ruler), and a big
+  //   milestone (25 / 50 / 75 / 100) says its teacher line once one is written (prospect-learn.ts › TEACHER_LINE, the slot)
+  useEffect(() => subscribeXp(g => {
+    if (g.skill !== 'prospecting' || !g.leveledTo) return
+    const from = g.from ?? g.leveledTo - 1, learned = learnedBetween(from, g.leveledTo)
+    if (learned.length) hudSay(LEARN_TEXT.learned(learned.map(learnName)), 'info', 6)
+    for (const line of teacherLinesBetween(from, g.leveledTo)) hudSay(line, 'chat')
+  }), [])
   const stopChannel = useCallback((why?: string) => {
     if (!chanRef.current) return
     chanRef.current = null; focusRef.current = { ...focusRef.current, node: null }
@@ -1816,10 +1829,11 @@ function AtherSliceGame() {
     window.addEventListener('pagehide', flush); document.addEventListener('visibilitychange', flush)
     return () => { flush(); window.removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', flush) }
   }, [])
-  const chanName = (ch: Chan) => (ch.node === 'tree' ? TREE_NAME[ch.t.kind] : CRYSTAL_NAME[ch.c.kind])
+  const cName = (k: CrystalKind) => nodeNameAt(k, openLevel('prospecting'))   // M501 s4: '???' till Prospecting learns it
+  const chanName = (ch: Chan) => (ch.node === 'tree' ? TREE_NAME[ch.t.kind] : cName(ch.c.kind))
   // M185 s1: the gem's own dial; M134 s1: with the fitted edge / tip (Venium faster, Eurleen cheaper)
   // M353: the node's own skill takes 0.15%/level off its mana (to 15% at 100): Forestry for trees, Prospecting for crystals
-  const treeDial = (t: Tree) => skillDial(edgeDial(TREE_DIAL[t.kind], toolsRef.current.forestry), openLevel('forestry')), crystalDial = (c: Crystal) => skillDial(edgeDial(crystalDialOf(c.kind), toolsRef.current.prospecting), openLevel('prospecting'))
+  const treeDial = (t: Tree) => skillDial(edgeDial(TREE_DIAL[t.kind], toolsRef.current.forestry), openLevel('forestry')), crystalDial = (c: Crystal) => learnDial(skillDial(edgeDial(crystalDialOf(c.kind), toolsRef.current.prospecting), openLevel('prospecting')), c.kind, openLevel('prospecting'))   // M501 s4: an unknown node drains UNKNOWN_DRAIN x
   const atNode = (id: string) => (isKeeperNode(id) ? zoneRef0.current === 'glade' : zoneRef0.current === 'wilds')   // M153 s1b: the Glade's own nodes there, the Wilds' there
   const rung = (node: 'tree' | 'crystal') => rungOf(toolsRef.current[node === 'tree' ? 'forestry' : 'prospecting'])
   const nodeTry = (id: string, node: 'tree' | 'crystal', regrowMs: number, need: number) => ({ held: tutGuide().hold, firstSteps: peekFirstSteps(), tutorial: isKeeperNode(id), tool: !!toolsRef.current[node === 'tree' ? 'forestry' : 'prospecting'], regrowMs, need, rung: rung(node) })   // M155 s2
@@ -1847,14 +1861,16 @@ function AtherSliceGame() {
   const mineAimed = useCallback(() => {
     const c = cAimRef.current.crystal
     if (!c || !atNode(c.id)) return
-    if (chanRef.current?.w.id === c.id) { stopChannel(`Let go. The ${CRYSTAL_NAME[c.kind]} keeps what is done.`); return }
+    if (chanRef.current?.w.id === c.id) { stopChannel(`Let go. The ${cName(c.kind)} keeps what is done.`); return }
     if (stanceRef.current.kind !== 'stowed') { setToast('Stow first (hold R): stowed hands use the right tool.'); return }
     const nt = nodeTry(c.id, 'crystal', crystalRegrow(c.id), crystalDial(c).need)
     if (!toolsRef.current.prospecting) { if (!morelAtNode(nt)) setToast('You have no Prospecting focus.'); return }
-    const v = mineCheck(c.kind, c.id); if (!v.ok) { if (!morelAtNode(nt)) setToast(v.why); return }
+    const v = mineCheck(c.kind, c.id, Date.now(), cName(c.kind)); if (!v.ok) { if (!morelAtNode(nt)) setToast(v.why); return }
     morelAtNode(nt)
     if (manaRef.current.cur < Math.min(1, manaLeft(crystalDial(c), rung('crystal'), workOf('crystal', c.id)))) { setToast('Out of mana.'); return }
-    if (askFirst('crystal', c.id, CRYSTAL_NAME[c.kind], nodeEffOf(crystalDial(c), rung('crystal'), workOf('crystal', c.id), manaRef.current.cur))) return   // M352 s1b
+    // M501 s4 (Alex RULED 12-07): an UNIDENTIFIED node warns first (too much mana, maybe nothing); 'Start anyway' tries it
+    if (!knowsKind(c.kind, openLevel('prospecting')) && !askedOk.current.has(c.id)) { setPanel({ kind: 'nodeask', node: 'crystal', id: c.id, name: cName(c.kind), unknown: true }); return }
+    if (askFirst('crystal', c.id, cName(c.kind), nodeEffOf(crystalDial(c), rung('crystal'), workOf('crystal', c.id), manaRef.current.cur))) return   // M352 s1b
     stopChannel()
     const w = beginWork('crystal', c.id, () => { const p = minePlan(c.kind); return { drops: p.drops, extra: p } }, c.waitMs ?? crystalDial(c).respawnMs)
     chanRef.current = { w, node: 'crystal', c, at: performance.now(), nextAt: 0, savedAt: performance.now() }
@@ -1896,13 +1912,15 @@ function AtherSliceGame() {
     const own = isKeeperNode(ch.w.id), hAt = own ? gladeShape.ground : (x: number, z: number) => ww?.heightAt(x, z) ?? -Infinity
     const V = voidsRef.current, dry = (x: number, z: number) => { const y = ww?.heightAt(x, z) ?? -Infinity; return Number.isFinite(y) && !ww!.shape.water(x, y, z, x, y, z).some(b => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && y < b.y1) }
     const free = (x: number, z: number) => own ? hAt(x, z) > 0.1 && !bodyBlocked((x0, z0, x1, z1) => gladeShape.solids(x0, -50, z0, x1, 90, z1), x, hAt(x, z), z, 0.35) : !!ww && ww.walkable(x, z, 0.35) && (V?.weight(x, z) ?? 0) < FALL_LIP / 2 && dry(x, z) && !bodyBlocked(wildsStructures, x, ww.heightAt(x, z), z, 0.35)
-    const feet = { x: px, y: dollDrive.current.y, z: pz }, yieldNow = (ch.node === 'crystal' ? withDewls(ch.w.drops, CRYSTAL_TIER[ch.c.kind]) : ch.w.drops).filter(d => d.n > 0)
+    const feet = { x: px, y: dollDrive.current.y, z: pz }, lvP = openLevel('prospecting'), unknown = ch.node === 'crystal' && !knowsKind(ch.c.kind, lvP)
+    // M501 s4: an unidentified node gives NOTHING; a known one drops what Prospecting has not learned yet (dewls < 3, pure, ather)
+    const yieldNow = (ch.node === 'crystal' ? learnYield(ch.c.kind, withDewls(ch.w.drops, CRYSTAL_TIER[ch.c.kind]), lvP) : ch.w.drops).filter(d => d.n > 0)
     dropLoot(ch.node, ch.w.id, fin.until, yieldNow, lootSpots(at, feet, pilesOf(yieldNow).length, free, hAt))
     knock(ch, true)
-    const x = ch.node === 'tree' ? pruneCommit(ch.t.kind, ch.t.id, Date.now(), fin.until) : mineCommit(ch.c.kind, ch.c.id, Date.now(), fin.until)
+    const x = ch.node === 'tree' ? pruneCommit(ch.t.kind, ch.t.id, Date.now(), fin.until) : mineCommit(ch.c.kind, ch.c.id, Date.now(), fin.until, !unknown)
     const skill = ch.node === 'tree' ? 'Forestry' : 'Prospecting', sk = ch.node === 'tree' ? 'forestry' : 'prospecting'
     // M17: the focus's xpBonus on top of the node's XP (M133: tools are permanent, nothing wears)
-    const extraXp = bonusXp(toolsRef.current[sk], x.xp); if (extraXp > 0) { const up2 = addOpenXp(sk, extraXp); if (up2 && !x.levelUp) x.levelUp = up2 }
+    const extraXp = unknown ? 0 : bonusXp(toolsRef.current[sk], x.xp); if (extraXp > 0) { const up2 = addOpenXp(sk, extraXp); if (up2 && !x.levelUp) x.levelUp = up2 }
     x.xp += extraXp
     // M134 s1: only the fitted edge / tip wears, one use per finished node; it warns near the end and breaks away at 0
     let edgeSay = ''
@@ -1913,9 +1931,10 @@ function AtherSliceGame() {
         if (said) { edgeSay = ` · ${said}`; edgeCallSay(said, wr.event === 'broke') } } }
     const ex = ch.w.extra as { found?: string; perk?: string } | string | undefined
     const perk = typeof ex === 'string' ? ex : ex?.perk
-    const egg = ch.node === 'crystal' && ch.c.kind === 'egg' && typeof ex === 'object' && ex?.found ? `It was ${CRYSTAL_NAME[ex.found as keyof typeof CRYSTAL_NAME]}! ` : ''
+    const egg = ch.node === 'crystal' && ch.c.kind === 'egg' && !unknown && typeof ex === 'object' && ex?.found ? `It was ${CRYSTAL_NAME[ex.found as keyof typeof CRYSTAL_NAME]}! ` : ''
     if (ch.node === 'crystal') { const found = (ch.w.extra as { found: Exclude<CrystalKind, 'egg'> }).found; cFxRef.current?.burst(ch.c, { found }) }
     { const tq = skipTried(loadTut(), sk); if (tq.f) { setTut(tq.t); hudSay(`${FRIEND_NAME[tq.f]}: ${gladeLine(`${tq.f}.b1.skip.done`)}`, 'chat') } }   // M72: the first cut / break closes the tool quest (signed done line)
+    if (unknown) { stopChannel(`${LEARN_TEXT.unknownBroke}${edgeSay}`); return }   // M501 s4: nothing, no XP
     stopChannel(`${egg}${perk ? `${perk}! ` : ''}+${x.xp} ${skill}${x.levelUp ? `. ${skill} ${x.levelUp}!` : ''}${edgeSay}`)
   }, [stopChannel, ww, gladeShape])
   const lootKeeper = useCallback(() => dollDrive.current, []), lootCan = useCallback(() => fadeRef.current === 0 && !sinkRef.current && !(vitalsRef.current.hp <= 0), [])   // M141
@@ -1940,7 +1959,7 @@ function AtherSliceGame() {
     const w = workOf('crystal', c.id), eff = nodeEffOf(crystalDial(c), rung('crystal'), w, manaRef.current.cur)
     const line = (text: string) => { nodeLineRef.current = { text, eff }; return text }
     // M446: the verb only with the spike (a newborn before Otto's spike sees just the name), node-prompt.ts
-    const p = nodePrompt({ name: CRYSTAL_NAME[c.kind], verb: 'prospect', hasTool: !!toolsRef.current.prospecting, stowed: stanceRef.current.kind === 'stowed', working: chanRef.current?.w.id === c.id, started: !!w, check: mineCheck(c.kind, c.id) })
+    const p = nodePrompt({ name: cName(c.kind), verb: 'prospect', hasTool: !!toolsRef.current.prospecting, stowed: stanceRef.current.kind === 'stowed', working: chanRef.current?.w.id === c.id, started: !!w, check: mineCheck(c.kind, c.id, Date.now(), cName(c.kind)) })
     return p.named ? line(p.text) : p.text
   }
   // ── rinning (rinning.ts + rinning-fx.tsx): bait in hand → the rinstick is out; click the water to cast (one bait),
@@ -3031,7 +3050,7 @@ function AtherSliceGame() {
       {panel?.kind === 'gpad' && <GladePadPanel pad={panel.pad} onClose={() => setPanel(null)} />}   {/* M404 s1 */}
       {panel?.kind === 'nodeask' && (() => { const a = panel; return (   /* M352 s1b: a red node asks first (lark 12-01b) */
         <HearthFrame maxWidth={420} onClose={() => setPanel(null)} fixed dataPanel="nodeask">
-          <p data-node-ask style={{ margin: '4px 0 14px', lineHeight: 1.45 }}>{nodeAskLine(`the ${a.name}`)}</p>
+          <p data-node-ask data-unknown={a.unknown ? '1' : undefined} style={{ margin: '4px 0 14px', lineHeight: 1.45 }}>{a.unknown ? LEARN_TEXT.unknownAsk : nodeAskLine(`the ${a.name}`)}</p>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
             <HearthButton onClick={() => setPanel(null)}>{NODE_ASK_BACK}</HearthButton>
             <HearthButton primary onClick={() => { askedOk.current.add(a.id); setPanel(null); if (a.node === 'tree') pruneAimed(); else mineAimed() }}>{NODE_ASK_GO}</HearthButton>

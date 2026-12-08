@@ -15,7 +15,7 @@ import { H, hearthDisplay } from '../ui/hearth'
 import { SKILL_IDS, SKILL_META, xpForSkillLevel, type Skill, type SkillId } from '../engine/skills'
 import { openSkills, subscribeForestry, forestryRev } from './ather/forestry'
 import { metCompanions, subscribeCompanion, companionRev } from './shared/companion'
-import { skillLadder, rungLit, rulerTicks, RULER_RUNWAY, RUNG_KIND_LABEL, type Rung, type TickKind } from './shared/skill-ladder'
+import { skillLadder, rungLit, rungName, rulerTicks, RULER_RUNWAY, RUNG_KIND_LABEL, type Rung, type TickKind } from './shared/skill-ladder'
 
 function SkillBar({ id, sk }: { id: SkillId; sk: Skill }) {
   const need = Math.max(1, xpForSkillLevel(sk.level)), pct = Math.min(1, Math.max(0, sk.xp / need))
@@ -36,6 +36,7 @@ function SkillBar({ id, sk }: { id: SkillId; sk: Skill }) {
 /** a rung's glyph when its item has no icon: code-drawn, ink on the parchment */
 function KindGlyph({ kind }: { kind: Rung['kind'] }) {
   const s = { fill: 'none', stroke: H.ink, strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+  if (kind === 'note') return <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden><path d="M7 4h11l4 4v16H7z" {...s} fill="#efe2c4" /><path d="M10 12h9M10 16h9M10 20h6" {...s} strokeWidth={1.2} /></svg>   // M501 s4: a field note
   if (kind === 'swimmer') return <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden><path d="M4 17c3-3 5-3 8 0s5 3 8 0 4-2 4-2" {...s} /><path d="M4 22c3-3 5-3 8 0s5 3 8 0 4-2 4-2" {...s} strokeWidth={1.3} /><circle cx="17" cy="9" r="3" {...s} fill="#8fd6c4" /></svg>
   return <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden><path d="M7 22 18.5 10.5" {...s} strokeWidth={2.4} stroke="#8a5a32" /><path d="M16 6.5c3-1 5.5.5 6 3.5l-4.5 1-2-2.5z" {...s} fill="#c9a86b" /></svg>
 }
@@ -108,7 +109,7 @@ function RungCard({ id, r, level }: { id: SkillId; r: Rung; level: number }) {
       style={{ background: rl ? H.paperHi : 'transparent', boxShadow: `inset 0 0 0 1px ${rl ? H.ember : H.rule}`, opacity: rl ? 1 : 0.5, filter: rl ? undefined : 'grayscale(1)' }}>
       <span className="grid place-items-center w-7 h-7 shrink-0">{r.icon ? <img src={r.icon} alt="" width={24} height={24} /> : <KindGlyph kind={r.kind} />}</span>
       <span className="flex min-w-0 flex-col">
-        <span className="text-[13px] font-bold truncate leading-tight" style={{ color: H.ink }}>{r.name}</span>
+        <span className="text-[13px] font-bold truncate leading-tight" style={{ color: H.ink }}>{rungName(r, level)}</span>
         <span className="text-[11px] leading-tight" style={{ color: H.inkSoft }}>{rl ? RUNG_KIND_LABEL[r.kind] : `Opens at ${SKILL_META[id].name} ${r.level}`}</span>
       </span>
     </div>

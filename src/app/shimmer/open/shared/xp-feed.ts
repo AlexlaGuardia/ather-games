@@ -16,17 +16,19 @@ export interface XpGain {
   need: number
   /** the level reached, when this gain crossed one (or more) */
   leveledTo: number | null
+  /** M501 s4: the level BEFORE the gain (when the caller knew it), so a gain that crossed several levels says which */
+  from?: number
 }
 
 const subs = new Set<(g: XpGain) => void>()
 export const subscribeXp = (f: (g: XpGain) => void) => { subs.add(f); return () => { subs.delete(f) } }
 
 /** Announce a gain. `s` is the skill AFTER engine/skills.ts › addSkillXP mutated it. */
-export function emitXp(s: { id: SkillId; level: number; xp: number }, gained: number, leveled: boolean): XpGain | null {
+export function emitXp(s: { id: SkillId; level: number; xp: number }, gained: number, leveled: boolean, from?: number): XpGain | null {
   if (!(gained > 0)) return null
   const g: XpGain = {
     skill: s.id, name: SKILL_META[s.id]?.name ?? s.id, gained,
-    level: s.level, xp: s.xp, need: xpForSkillLevel(s.level), leveledTo: leveled ? s.level : null,
+    level: s.level, xp: s.xp, need: xpForSkillLevel(s.level), leveledTo: leveled ? s.level : null, ...(from !== undefined ? { from } : {}),
   }
   subs.forEach(f => { try { f(g) } catch { /* a bad listener never blocks a gain */ } })
   return g

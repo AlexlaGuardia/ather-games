@@ -218,9 +218,9 @@ export const regrowIn = (id: string, now = Date.now()) => { load(); return Math.
 export const isMined = (id: string, now = Date.now()) => regrowIn(id, now) > 0
 
 /** What working this node would say, without doing it (the prompt reads this). */
-export function mineCheck(kind: CrystalKind, id: string, now = Date.now()): { ok: true } | { ok: false; why: string } {
+export function mineCheck(kind: CrystalKind, id: string, now = Date.now(), name = CRYSTAL_NAME[kind]): { ok: true } | { ok: false; why: string } {
   const left = regrowIn(id, now)
-  if (left > 0) return { ok: false, why: `${CRYSTAL_NAME[kind]}, growing back (${waitClock(Math.floor(left / 1000))}).` }
+  if (left > 0) return { ok: false, why: `${name}, growing back (${waitClock(Math.floor(left / 1000))}).` }
   return { ok: true }
 }
 
@@ -259,13 +259,14 @@ export function minePlan(kind: CrystalKind, rand: () => number = Math.random): {
   return { drops: withDewls(drops, tier), found, perk }   // M159: always, beside the usual drop
 }
 /** The node is done: XP lands on Prospecting and it stays spent till `until` (M136: this cycle's reset, counted from the first touch). */
-export function mineCommit(kind: CrystalKind, id: string, now = Date.now(), until = now + crystalDial(kind).respawnMs): { xp: number; levelUp: number | null } {
+/** M501 s4: `learned` false = an unidentified node (prospect-learn.ts): spent all the same, but no XP */
+export function mineCommit(kind: CrystalKind, id: string, now = Date.now(), until = now + crystalDial(kind).respawnMs, learned = true): { xp: number; levelUp: number | null } {
   const tier = TIER[kind]
-  const levelUp = addOpenXp('prospecting', XP[tier])
+  const levelUp = learned ? addOpenXp('prospecting', XP[tier]) : null
   load()
   if (isKeeperNode(id)) setSpent(id, until, now); else mined[id] = until
   save(now); bump()
-  return { xp: XP[tier], levelUp }
+  return { xp: learned ? XP[tier] : 0, levelUp }
 }
 
 /** Test hook: a clean slate of mined nodes (skills live in forestry.ts › _resetForestry). */

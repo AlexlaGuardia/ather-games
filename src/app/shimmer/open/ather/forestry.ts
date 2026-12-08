@@ -109,8 +109,8 @@ export const setOpenXpMult = (m: number) => { xpMult = m > 0 ? m : 1 }
 const scaled = (xp: number) => Math.round(xp * xpMult)
 export function addOpenXp(id: SkillId, xp: number): number | null {
   load()
-  const n = scaled(xp), r = addSkillXP(skills[id], n); save(); bump()
-  emitXp(skills[id], n, r.leveled)   // the HUD's XP bar (M21)
+  const from = skills[id].level, n = scaled(xp), r = addSkillXP(skills[id], n); save(); bump()
+  emitXp(skills[id], n, r.leveled, from)   // the HUD's XP bar (M21); M501 s4: + the level it came from (learn-the-trade)
   return r.leveled ? r.newLevel : null
 }
 /** The open world's skill set (the HUD's tool sockets read it; addSkillXP mutates it in place, so a ref to it stays live). */

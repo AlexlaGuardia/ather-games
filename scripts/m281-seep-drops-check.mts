@@ -73,6 +73,8 @@ await dismissStartCard(p).catch(() => {})
 await p.waitForFunction(() => !!(window as any).__ather?.mine && !!(window as any).__ather?.seepRoll, { timeout: 120000 })
 const unveil = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
 await unveil()
+// M501 s4 (learn the trade): a large seep is learned at Prospecting 6, Pure Mana Core at 18, Ather Crystal at 30: this check's keeper knows them all
+await p.evaluate(() => (window as any).__ather.skillTo?.('prospecting', 30))
 const frame = async () => { try { await p.screenshot() } catch { /* slow */ } }
 const goAim = async (P: Pick) => {
   for (let i = 0; i < 40 && ((await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds' || i === 0); i++) {
