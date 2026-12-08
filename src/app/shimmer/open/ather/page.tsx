@@ -1364,8 +1364,9 @@ function AtherSliceGame() {
       for (const st of net?.settlements ?? []) if (!bs || Math.hypot(st.x - bs.ring.x, st.z - bs.ring.z) < bs.ring.r + 60) clear.push({ x: st.x, z: st.z, r: LOT_CITY_SETTLEMENT_R })
       for (const d of bs?.districts ?? []) clear.push({ x: d.champ.x, z: d.champ.z, r: LOT_CITY_CHAMP_R })
       const c = buildLotCity('brightstead', lotGrid.current, ww.heightAt, { busy, clear, rects: zoneClearRects(wildsZones) })
-      const own = new Set<object>(c.parts)   // the walker's shape carries the city's own parts (withCity): never count those
-      c.liveSolids = (x0, z0, x1, z1) => settlementSolids(x0, z0, x1, z1).filter(b => b.x0 < x1 && b.x1 > x0 && b.z0 < z1 && b.z1 > z0).length + ww.shape.solids(x0, -1e3, z0, x1, 1e3, z1).filter(b => !own.has(b) && b.x0 < x1 && b.x1 > x0 && b.z0 < z1 && b.z1 > z0 && b.y1 - b.y0 < 300).length
+      // the walker's shape carries a city's parts (withCity, any build of it): a CityPart (kind + b) is never counted
+      const cityPart = (b: object) => 'kind' in b && 'b' in b
+      c.liveSolids = (x0, z0, x1, z1) => settlementSolids(x0, z0, x1, z1).filter(b => b.x0 < x1 && b.x1 > x0 && b.z0 < z1 && b.z1 > z0).length + ww.shape.solids(x0, -1e3, z0, x1, 1e3, z1).filter(b => !cityPart(b) && b.x0 < x1 && b.x1 > x0 && b.z0 < z1 && b.z1 > z0 && b.y1 - b.y0 < 300).length
       return c
     }
     if (!tower || !ww || !towerOn || !cityFromUrl(location.search)) return null
