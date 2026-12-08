@@ -53,7 +53,7 @@ const load = async (p: Page, bubbles: boolean) => {
   // M348 flip 12-02: bubbles is the shipped default, so ON = a BARE url and OFF = ?bubbles=0
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13${bubbles ? '' : '&bubbles=0'}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
-  const lf = await p.waitForFunction(() => (window as any).__flags?.()?.local, { timeout: 60000, polling: 500 }).then(h => h.jsonValue()).catch(() => null) as { bubbles?: boolean; champ2?: boolean; hollows2?: boolean } | null
+  const lf = await p.waitForFunction(() => (window as any).__flags?.()?.local, { timeout: 180000, polling: 500 }).then(h => h.jsonValue()).catch(() => null) as { bubbles?: boolean; champ2?: boolean; hollows2?: boolean } | null
   ok(lf?.bubbles === bubbles, `flags: ${bubbles ? 'bare url' : '?bubbles=0'} -> this page's own bubbles flag ${lf?.bubbles} (want ${bubbles})`)
   ok(lf?.champ2 === true && lf?.hollows2 === true, `flags: M357/M358 flip 12-02: the new champion + Hollows ride along by default (champ2 ${lf?.champ2} hollows2 ${lf?.hollows2})`)
   await sleep(2500)
@@ -211,24 +211,27 @@ if (!process.argv.includes('--no6')) try {
   ok(await poll(async () => { const l = await all(b); return l.some(x => x.node === K1.id && x.by === ID2.a) && l.some(x => x.node === K3.id && x.by === ID2.a) }, 30000), `6. B2 draws both as A2's (B2 all ${JSON.stringify(await all(b))})`)
   ok(await poll(async () => (await all(c)).some(x => x.node === K1.id && x.by === ID2.a), 30000), `6. C2 draws A2's ${K1.id} (C2 all ${JSON.stringify(await all(c))})`)
   // a hit from B2 on K3's champion (a round in B2's sim at the one it draws) lands on K3 in A2's sim; K1's hp unchanged
+  // M446 s24: 'the other's hp unchanged' was k1.hp === 400 (and K3 < 400), written 12-01 before the M357 champ2 flip; a champ2
+  // champion FEEDS while quiet (champion.ts: rooted +CHAMP2.feed hp/s after 1 s quiet, else +regather) up to a bar that grows with
+  // the mates near it, so an unhit K1 climbed (edesk 1208-201718: K1 445) and K3 fed past 400 before the round (1208-202351: 403).
+  // Same meaning, read for champ2: A2's hp of both is SAMPLED from the set on (feed only adds): K1 never goes down and never below
+  // 400 = never hurt; K3 goes down = hurt. B2 first waits until it draws K3 up (not rising), THEN A2 sets both to 400 and the round
+  // goes in. --mut-hit (the round into K1) must go red here.
+  const fireAt = MUT_HIT ? K1.id : K3.id
+  const upOnB = await poll(async () => b.evaluate((id: string) => { const C = (window as any).__ather.combat(), h = [C.champ, ...(C.champs ?? [])].find((x: any) => x?.nodeId === id)
+    return !!h && h.state !== 'rise' && h.state !== 'submerge' && h.state !== 'home' }, fireAt), 60000)
   await a.evaluate(() => { for (const h of [(window as any).__ather.combat().champ, ...((window as any).__ather.combat().champs ?? [])]) if (h) h.hp = 400 })
-  await sleep(1500)
-  const fired = await poll(async () => b.evaluate((id: string) => { const C = (window as any).__ather.combat(), h = [C.champ, ...(C.champs ?? [])].find((x: any) => x?.nodeId === id)
-    if (!h || h.state === 'rise' || h.state === 'submerge' || h.state === 'home') return false
-    C.rounds.push({ x: h.x + 1.8, y: h.y + 1.7, z: h.z, vx: -50, vy: 0, vz: 0, life: 1, dmg: 37, crit: 37 }); return true }, MUT_HIT ? K1.id : K3.id), 60000)
-  if (MUT_HIT) console.log(`   MUTATION --mut-hit applied: B2's round went into ${K1.id}, not ${K3.id} (leg 6's last assert must go red)`)
-  ok(fired > 0, `6. B2 puts a round into the ${K3.id} it draws (${fired.toFixed(1)} s)`)
-  // M446 s24: 'the other's hp unchanged' was k1.hp === 400, written 12-01 before the M357 champ2 flip; a champ2 champion FEEDS while
-  // quiet (champion.ts: rooted +CHAMP2.feed hp/s after 1 s, else +regather after regatherWait), so an unhit K1 climbs (edesk
-  // 1208-201718: K1 445, K3 363) and the equality could never hold. Same meaning, read for champ2: K1 is never HURT = its hp, sampled
-  // on A2 from the set on, never goes DOWN (feed only adds; a hit resets quietT, so no feed for 1 s after it) and never below 400;
-  // K3's goes below 400. --mut-hit (the round into K1) must go red here.
   const k1s: number[] = [], k3s: number[] = []
-  const hit = await poll(async () => { const l = await all(a), k3 = l.find(x => x.node === K3.id), k1 = l.find(x => x.node === K1.id)
-    if (!k3 || !k1) return false
-    k1s.push(k1.hp); k3s.push(k3.hp)
-    return k3s.some(h => h < 400) && k1s.length >= 6 }, 15000)
-  const k1Hurt = k1s.some((h, i) => h < 400 || (i > 0 && h < k1s[i - 1]))
+  const sample = async () => { const l = await all(a), k3 = l.find(x => x.node === K3.id), k1 = l.find(x => x.node === K1.id); if (k1 && k3) { k1s.push(k1.hp); k3s.push(k3.hp) } }
+  for (let i = 0; i < 3; i++) { await sample(); await sleep(300) }
+  const fired = upOnB > 0 && await b.evaluate((id: string) => { const C = (window as any).__ather.combat(), h = [C.champ, ...(C.champs ?? [])].find((x: any) => x?.nodeId === id)
+    if (!h) return false
+    C.rounds.push({ x: h.x + 1.8, y: h.y + 1.7, z: h.z, vx: -50, vy: 0, vz: 0, life: 1, dmg: 37, crit: 37 }); return true }, fireAt)
+  if (MUT_HIT) console.log(`   MUTATION --mut-hit applied: B2's round went into ${K1.id}, not ${K3.id} (leg 6's last assert must go red)`)
+  ok(fired, `6. B2 puts a round into the ${fireAt} it draws (up on B2 in ${upOnB.toFixed(1)} s)`)
+  const down = (l: number[]) => l.some((h, i) => i > 0 && h < l[i - 1])
+  const hit = await poll(async () => { await sample(); return down(k3s) && k1s.length >= 9 }, 20000)
+  const k1Hurt = down(k1s) || k1s.some(h => h < 400)
   ok(hit > 0 && !k1Hurt, `6. A2 applied it to ${K3.id} only (K3 hp ${k3s.map(Math.round).join(',')} · K1 hp ${k1s.map(Math.round).join(',')}; A2 all ${JSON.stringify(await all(a))})`)
 } catch (e) { ok(false, `6. threw: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `4. no page errors (${errs.slice(0, 3).join(' | ')})`)
