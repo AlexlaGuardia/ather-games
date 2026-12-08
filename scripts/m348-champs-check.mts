@@ -218,8 +218,18 @@ if (!process.argv.includes('--no6')) try {
     C.rounds.push({ x: h.x + 1.8, y: h.y + 1.7, z: h.z, vx: -50, vy: 0, vz: 0, life: 1, dmg: 37, crit: 37 }); return true }, MUT_HIT ? K1.id : K3.id), 60000)
   if (MUT_HIT) console.log(`   MUTATION --mut-hit applied: B2's round went into ${K1.id}, not ${K3.id} (leg 6's last assert must go red)`)
   ok(fired > 0, `6. B2 puts a round into the ${K3.id} it draws (${fired.toFixed(1)} s)`)
-  const hit = await poll(async () => { const l = await all(a), k3 = l.find(x => x.node === K3.id), k1 = l.find(x => x.node === K1.id); return !!k3 && !!k1 && k3.hp < 400 && k1.hp === 400 }, 15000)
-  ok(hit > 0, `6. A2 applied it to ${K3.id} only (A2 all ${JSON.stringify(await all(a))})`)
+  // M446 s24: 'the other's hp unchanged' was k1.hp === 400, written 12-01 before the M357 champ2 flip; a champ2 champion FEEDS while
+  // quiet (champion.ts: rooted +CHAMP2.feed hp/s after 1 s, else +regather after regatherWait), so an unhit K1 climbs (edesk
+  // 1208-201718: K1 445, K3 363) and the equality could never hold. Same meaning, read for champ2: K1 is never HURT = its hp, sampled
+  // on A2 from the set on, never goes DOWN (feed only adds; a hit resets quietT, so no feed for 1 s after it) and never below 400;
+  // K3's goes below 400. --mut-hit (the round into K1) must go red here.
+  const k1s: number[] = [], k3s: number[] = []
+  const hit = await poll(async () => { const l = await all(a), k3 = l.find(x => x.node === K3.id), k1 = l.find(x => x.node === K1.id)
+    if (!k3 || !k1) return false
+    k1s.push(k1.hp); k3s.push(k3.hp)
+    return k3s.some(h => h < 400) && k1s.length >= 6 }, 15000)
+  const k1Hurt = k1s.some((h, i) => h < 400 || (i > 0 && h < k1s[i - 1]))
+  ok(hit > 0 && !k1Hurt, `6. A2 applied it to ${K3.id} only (K3 hp ${k3s.map(Math.round).join(',')} · K1 hp ${k1s.map(Math.round).join(',')}; A2 all ${JSON.stringify(await all(a))})`)
 } catch (e) { ok(false, `6. threw: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `4. no page errors (${errs.slice(0, 3).join(' | ')})`)
 await br.close()
