@@ -159,10 +159,22 @@ try {
   }
   // ── B · the creep (M445 s2 replaced M235's slow return) ──
   const DAYS = 40
-  const play = async (seed: number) => {
-    const s0 = edit(snap, ZONES, z => ({ ...z, grey: {}, rule: { ...z.rule, seed } }))
+  // M446 s25: the creep rolls on ABSOLUTE game days (rollCreep: sectionRoll(seed, d, id), d up to dayOf(clock)), a day is 64 real
+  // minutes, and each play reads Date.now(): on a slow EliteDesk play a and play b straddled a day boundary and covered different days
+  // (edesk 1208-213356 'same seed' RED, 1208-212210 green). Every play's clock is pinned to ONE instant (the page's own skew key,
+  // ather.nodes.skew), at least 15 min before a boundary, so 'same seed, same days' compares the same days. --mut-shift pins the
+  // second same-seed play one day later (mutation: 'same seed' must go RED; the skew it seeded is read back, exit 3 if it missed).
+  const zk = keyOf(snap, ZONES), SKEWK = zk.slice(0, zk.length - ZONES.length) + 'ather.nodes.skew'
+  const now0 = Date.now(), T_REF = D - (now0 % D) < 15 * 60e3 ? now0 - 15 * 60e3 : now0
+  const shift = process.argv.includes('--mut-shift')
+  const play = async (seed: number, late = 0) => {
+    const s1 = edit(snap, ZONES, z => ({ ...z, grey: {}, rule: { ...z.rule, seed } }))
+    const s0: Store = { ...s1, [SKEWK]: String(T_REF + late * D - Date.now()) }
     const { p, A, store, load } = await page(s0)
     await load()
+    const sk = Number(await p.evaluate((k: string) => localStorage.getItem(k), SKEWK)), cday = Math.floor((Date.now() + sk) / D)
+    console.log(`   play seed ${seed}${late ? ` late ${late} (MUTATION --mut-shift)` : ''}: clock on game day ${cday} (pinned day ${Math.floor((T_REF + late * D) / D)})`)
+    if (late && cday !== Math.floor((T_REF + late * D) / D)) { console.log(`MUTATION NOT APPLIED: --mut-shift wanted day ${Math.floor((T_REF + late * D) / D)}, read ${cday}`); await br.close().catch(() => {}); process.exit(3) }
     await A('travel', { kind: 'home' }); await poll(async () => (await A('zone')) === 'plot', 60000); await sleep(1500)
     const perDay: number[] = []; let firstTurn = Infinity
     const greyN = async () => Object.keys((await store(ZONES))?.grey ?? {}).length
@@ -172,7 +184,7 @@ try {
     return { z, perDay, firstTurn }
   }
   {
-    const a = await play(12345), b = await play(12345), c = await play(777)
+    const a = await play(12345), b = await play(12345, shift ? 1 : 0), c = await play(777)
     const g = (z: any) => JSON.stringify(Object.entries(z.grey as Record<string, { at: number }>).map(([k, v]) => [k, v.at]).sort())
     const ids = Object.keys(a.z.grey)
     console.log(`  seed 12345 per day ${a.perDay.join('')}; seed 777 ${c.perDay.join('')}; greyed ${ids.slice(0, 8).join(' ')}`)
