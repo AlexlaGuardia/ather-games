@@ -15,7 +15,7 @@ import { SETTLERS, SETTLEMENT, pickTarget } from '../src/app/shimmer/open/ather/
 import { gladeKeepers } from '../src/app/shimmer/open/ather/glade-cluster'
 import { setGladePeople } from '../src/app/shimmer/open/ather/glade-people'
 import { SKIP_SCRIPT } from '../src/app/shimmer/open/ather/glade-friend-talk'
-import { gladeNodes } from '../src/app/shimmer/open/ather/glade-nodes'
+import { gladeNodes, withOttoStone, OTTO_STONE_ID } from '../src/app/shimmer/open/ather/glade-nodes'
 import { parseGladeLayer } from '../src/app/shimmer/open/ather/glade-layer'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 import { learnLevel, nodeNameAt } from '../src/app/shimmer/open/ather/prospect-learn'
@@ -29,11 +29,12 @@ const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
 const poll = async (f: () => Promise<unknown>, ms = 60000) => { for (let t = 0; t < ms; t += 500) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
 const T0 = Date.now()
 const layer = parseGladeLayer(await (await fetch(`${url}/shimmer/open/glade-edits`, { cache: 'no-store' })).json()); setGladePeople(layer.props)
-const nodes = gladeNodes(layer.props ?? [], () => 0)
 // M446 s21 probe flags (defaults unchanged): --newborn = no skillTo (a TRUE fresh keeper, Prospecting 1) and no mana refills on Otto's
 // leg; --otto-pick nearest = the crystal nearest Otto (the stone 'beside us' a player would try), not the check's pick
 const SEED_SKIP = process.argv.includes('--seed-skip'), NEWBORN = process.argv.includes('--newborn'), OTTO_PICK = flag('--otto-pick', '')
 const ottoAt = gladeKeepers().find(x => x.id === 'otto')
+// M504: the game's own nodes = the layer + the level-1 stone it seeds beside Otto (glade-nodes.ts withOttoStone)
+const nodes = withOttoStone(gladeNodes(layer.props ?? [], () => 0), ottoAt ?? null, () => 0)
 const tree = nodes.trees.find(t => t.kind === 'goldwood') ?? nodes.trees[0], stone = OTTO_PICK === 'nearest' && ottoAt ? [...nodes.crystals].sort((a, b) => Math.hypot(a.x - ottoAt.x, a.z - ottoAt.z) - Math.hypot(b.x - ottoAt.x, b.z - ottoAt.z))[0] : (nodes.crystals.find(c => c.kind === 'raw') ?? nodes.crystals[0])
 if (ottoAt) console.log(`glade crystals by distance from Otto: ${[...nodes.crystals].map(c => `${c.kind}@${Math.hypot(c.x - ottoAt.x, c.z - ottoAt.z).toFixed(1)}m(P${learnLevel(c.kind)}, a P1 keeper reads '${nodeNameAt(c.kind, 1)}')`).sort((a, b) => parseFloat(a.split('@')[1]) - parseFloat(b.split('@')[1])).join(' · ')}`)
 console.log(`glade nodes: tree ${tree?.id}, stone ${stone?.id}`)
@@ -182,7 +183,11 @@ try {
   ok(o.ls.join('|') === SKIP_SCRIPT.otto.map(L).join('|'), `Otto: the signed skip lines in order (${o.ls.length}/${SKIP_SCRIPT.otto.length})${o.ls.join('|') === SKIP_SCRIPT.otto.map(L).join('|') ? '' : ' ' + o.ls.join(' | ')}`)
   ok(o.sc.includes(L('otto.b1.skip.gift.scene')), 'Otto: the hand-over carries the signed scene')
   const to1 = await tut(); ok(to1.gifts.includes('spike') && !!((await A('tools')) as any)?.prospecting, `the spike handed and lit (gifts [${to1.gifts}])`)
-  await oneGuide('04-tool-otto-try', 'tool-otto')
+  const tryG = await oneGuide('04-tool-otto-try', 'tool-otto') as any, ost = nodes.crystals.find(c => c.id === OTTO_STONE_ID)
+  // M504 (Alex RULED 12-08): the try step's '!' stands on the level-1 stone beside Otto, not on Otto
+  ok(!!ost && !!tryG?.spot && Math.hypot(tryG.spot.x - ost.x, tryG.spot.z - ost.z) < 0.5, `M504: Otto's try '!' is on his stone (spot ${JSON.stringify(tryG?.spot)}, stone ${ost ? `${ost.x.toFixed(1)},${ost.z.toFixed(1)}` : '-'})`)
+  const jT = (await p.evaluate(() => (window as any).__journal?.()?.entries?.find((e: any) => e.id === 'tool-otto')?.where ?? null)) as { x: number; z: number } | null
+  ok(!!ost && !!jT && Math.hypot(jT.x - ost.x, jT.z - ost.z) < 0.5, `M504: the journal's compass on the stone (${JSON.stringify(jT)})`)
   if (stone) await work('crystal', stone, 'otto'); else ok(false, 'no Glade stone in the live layer')
   ok(await poll(async () => (await tb())?.beat === 'home', 10000), `then home to Greg (beat ${(await tb())?.beat})`); reached = 'home'
   const tz = await tut(), tools = (await A('tools')) as any

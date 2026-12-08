@@ -157,7 +157,7 @@ import { SceneryView } from './scenery-view'
 import { drawR, drawMul } from './draw-range'   // M293; M310 s2: the tier's ring + fog reach, read live
 import { useGreenLayer } from './green-layer-view'   // M272 s1b: the home Green's published scenery (Creative map 'green'); M367 s2 + its paint
 import { isNode } from '../../world/builder-props'
-import { gladeNodes, WILDS_NODE } from './glade-nodes'   // M153 s1b: the Glade's tutorial nodes
+import { gladeNodes, WILDS_NODE, withOttoStone, OTTO_STONE_ID } from './glade-nodes'   // M153 s1b: the Glade's tutorial nodes (M504: + Otto's stone)
 import { wildSpots, shoreSpots, placedSpots, nightbeadSpots, NIGHTBEAD_CANOPY, FORAGE_REGROW_MS, type ForageSpot } from './forage'   // M241: wild Moonberry + Firewort; M261: + Sunfruit, Stonemelon, shore Moonberry
 import { ForageView, pickForage, foragePrompt, bushProps, getPicks, setPicks } from './forage-view'
 import { isPicked as foragePicked } from './forage'
@@ -702,7 +702,7 @@ function AtherSliceGame() {
   const gladePadsRef = useRef<PadSpot[]>([]); gladePadsRef.current = gladePadSpots
   const gladeScenery = useMemo(() => sceneryPlaced((gladeLayer.props ?? []).filter(p => !gladePadsOn || !isRoom(p)), gladeZoneGround, gladeLand, gladeWaterAt(gladeLayer)), [gladeLayer, gladeZoneGround, gladeLand, gladePadsOn])   // M153 s1a
   const gladeForage = useMemo(() => placedSpots(gladeScenery, 'g'), [gladeScenery])   // M241: the Glade's placed moonberry bush(es)
-  const gladeOwnNodes = useMemo(() => gladeNodes(gladeLayer.props ?? [], gladeZoneGround), [gladeLayer, gladeZoneGround]), gladeDecor = useMemo(() => gladeScenery.filter(p => !isNode(p)), [gladeScenery])   // M153 s1b
+  const gladeOwnNodes = useMemo(() => withOttoStone(gladeNodes(gladeLayer.props ?? [], gladeZoneGround), gladeKeepers().find(k => k.id === 'otto') ?? null, gladeZoneGround), [gladeLayer, gladeZoneGround]), gladeDecor = useMemo(() => gladeScenery.filter(p => !isNode(p)), [gladeScenery])   // M153 s1b
   // M114 s2: each tagged zone's ONE E point (zone-tags.ts: front edge; locked / shop panel / home label + talk / supplier line)
   const gladeDoors = useMemo(() => (gladeLayer.zones ?? []).flatMap(z => { const u = zoneUse(z); return u ? [{ id: z.id, ...zoneDoor(z), u }] : [] }), [gladeLayer])
   const gladeDoorsRef = useRef(gladeDoors); gladeDoorsRef.current = gladeDoors
@@ -2614,7 +2614,7 @@ function AtherSliceGame() {
   fsWorld.current = () => {
     const t = loadTut(), at = (s: Stop) => (s === 'fennel' ? gladeFolkDrawn.find(f => f.id === FENNEL_FOLK_ID) ?? gladeSpots([FENNEL_FOLK_ID])[0] : gladeTalkerAt(s)) ?? gregInGlade()
     return { greg: gregInGlade(), gate: GLADE_GATE, stone: GREG_WAYMARK, stops: { bonn: at('bonn'), hazel: at('hazel'), otto: at('otto'), sax: at('sax'), tess: at('tess'), yarrow: at('yarrow'), mallow: at('mallow'), fennel: at('fennel') },
-      bigone: t.m70node ? allNodes.find(n => n.id === t.m70node) ?? null : null }
+      bigone: t.m70node ? allNodes.find(n => n.id === t.m70node) ?? null : null, ottoStone: gladeOwnNodes.crystals.find(c => c.id === OTTO_STONE_ID) ?? null }   // M504
   }
   useEffect(() => {
     const post = () => postEntries('first-steps', firstStepsUnderSpine(getSpine()) ? firstStepsEntries(loadTut(), fsWorld.current()) : [])   // off = [] (M72: the tool quests stay until tried; M402 s8: none beside the spine)
@@ -2635,6 +2635,7 @@ function AtherSliceGame() {
         case 'gate': case 'garden': return g(w.gate)
         case 'stop': return g(w.stops[tt.stop])
         case 'stone': return o(w.stone)
+        case 'ottostone': return g(w.ottoStone ?? w.stops.otto)   // M504: Otto's try step
         case 'settlement': return o(settlerAt('chamomile'))
         case 'bigone': return o(w.bigone)
         default: return null

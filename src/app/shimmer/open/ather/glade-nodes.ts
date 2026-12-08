@@ -11,7 +11,7 @@ import { TRUNK, type TreeKind, TREE_KINDS } from './forestry'
 import { CRYSTAL_KINDS, CRYSTAL_NAME, isStone, isMetal, type CrystalKind } from './prospecting'
 import { TREE_NAME } from './forestry'
 import { KEEPER_NODE } from './keeper-nodes'
-import { NODE_PREFIX, nodeWaitH, type Prop } from '../../world/builder-props'
+import { NODE_PREFIX, NODE_WAIT_H, nodeWaitH, type Prop } from '../../world/builder-props'
 import type { Crystal, Tree } from './wilds'
 
 export const NODE_TREES = TREE_KINDS
@@ -44,6 +44,24 @@ export function gladeNodes(props: readonly Prop[], ground: (x: number, z: number
   }
   const near = <T extends { x: number; z: number }>(a: T[]) => (x: number, z: number, r: number) => a.filter(t => Math.abs(t.x - x) < r && Math.abs(t.z - z) < r)
   return { trees, crystals, treesNear: near(trees), crystalsNear: near(crystals) }
+}
+/** ── M504 (Alex RULED 12-08): OTTO'S STONE. The skip path's Otto quest ('There's a stone beside us', the try step) needs a node a
+ *  Prospecting-1 newborn can name and break on one mana bar; the crystals Alex placed beside Otto are all '???' to them (L8-15). So
+ *  the GAME seeds one level-1 STONE beside Otto, nearer than any placed node. It is not a builder piece (the layer's palette has no
+ *  stone, glade-nodes NODE_CRYSTALS), so it never enters the published layer: it follows Otto wherever Place mode stands him,
+ *  OTTO_STONE_R m off his feet at OTTO_STONE_TURN from his facing (today: between Otto and Alex's crystals, behind him).
+ *  A keeper node like the placed ones (KEEPER_NODE id, the default wait), so mining, timer, yield, XP and loot are the Glade's own. */
+export const OTTO_STONE_ID = `${KEEPER_NODE}otto-stone:stone`
+export const OTTO_STONE_R = 3.5, OTTO_STONE_TURN = 2.83
+export const ottoStoneAt = (o: { x: number; z: number; yaw: number }) => { const a = o.yaw + OTTO_STONE_TURN; return { x: o.x + Math.sin(a) * OTTO_STONE_R, z: o.z + Math.cos(a) * OTTO_STONE_R } }
+/** the Glade's nodes plus Otto's stone (none when Otto is not known or his spot is off the land) */
+export function withOttoStone(n: GladeNodes, otto: { x: number; z: number; yaw: number } | null, ground: (x: number, z: number) => number): GladeNodes {
+  if (!otto) return n
+  const at = ottoStoneAt(otto), y = ground(at.x, at.z)
+  if (!Number.isFinite(y)) return n
+  const crystals = [...n.crystals.filter(c => c.id !== OTTO_STONE_ID), { id: OTTO_STONE_ID, x: at.x, y, z: at.z, waitMs: NODE_WAIT_H * 3_600_000, kind: 'stone' as const, s: NODE_CRYSTAL_S, rot: otto.yaw }]
+  const near = (a: Crystal[]) => (x: number, z: number, r: number) => a.filter(t => Math.abs(t.x - x) < r && Math.abs(t.z - z) < r)
+  return { ...n, crystals, crystalsNear: near(crystals) }
 }
 /** the walker's box of a tree node (a crystal does not block, as in the Wilds) */
 export const nodeTrunk = (kind: TreeKind) => ({ w: TRUNK[kind] * 2, d: TRUNK[kind] * 2, h: 3.2 })

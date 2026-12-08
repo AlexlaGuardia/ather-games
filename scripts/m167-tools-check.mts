@@ -90,10 +90,14 @@ async function run(label: string, phone: boolean) {
       await poll(async () => { const n = await A(p, 'near') as { kind?: string; f?: string } | null; return n?.kind === 'friend' && n.f === id }, 15000)
       let calm = 0
       await poll(async () => { calm = await p.evaluate(() => document.querySelector<HTMLElement>('[data-veil]')?.style.opacity === '0') ? calm + 1 : 0; return calm >= 4 }, 30000)
+      const nearAt = await A(p, 'near')
       await pressE()
       const ids = [...friendScript(friendStart(parseTut(SENT)!, id, nodeBeside(id, k as any, layer)))]
+      // M504 diag (12-08 red: Otto never lit the spike): what E stood on, and each line seen or not
+      console.log(`   ${id}: near ${JSON.stringify(nearAt)} · script ${ids.join(',')}`)
       for (const lid of ids) {
-        await poll(async () => (await p.evaluate(() => document.body.innerText)).includes(line(lid)), 10000)
+        const seenL = await poll(async () => (await p.evaluate(() => document.body.innerText)).includes(line(lid)), 10000)
+        if (!seenL) console.log(`   ${id}: line ${lid} NOT seen; bubble '${String(await p.evaluate(() => document.querySelector('[data-talk-bubble]')?.textContent ?? '(none)')).slice(0, 160)}' panel ${JSON.stringify(await A(p, 'panel'))}`)
         await tapText(lid === ids[ids.length - 1] ? friendBye(id) : ANSWERS.more); await sleep(700)
       }
       await tapText(friendBye(id)); await sleep(800)

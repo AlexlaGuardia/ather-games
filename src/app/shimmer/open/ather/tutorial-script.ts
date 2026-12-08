@@ -6,11 +6,11 @@
 //   (the zone, the map cutscene, the grimoire arrow's own save). The current beat = the first in order not done, so a reload
 //   resumes where it was, and a beat the keeper went past (the skip path) reads done.
 // ★ PURE. Lines are cited by id in the doc; the director never says a word itself.
-import { firstStepsOn, stopDone, skipOwed, SKIP_GIVERS, type SkipGiver, type Stop, type Tut, TOUR, GUIDES, FRIENDS, GIFTS, freshTut } from './glade-tutorial'
+import { firstStepsOn, stopDone, skipOwed, skipStep, SKIP_GIVERS, type SkipGiver, type Stop, type Tut, TOUR, GUIDES, FRIENDS, GIFTS, freshTut } from './glade-tutorial'
 import { GREG_MAP_CUTSCENE } from './greg-map-cutscene'
 
 export type GuideKind = 'bang' | 'trail' | 'arrow' | 'dial' | 'none'
-export type TargetAt = 'greg' | 'gate' | 'stone' | 'settlement' | 'bigone' | 'garden'
+export type TargetAt = 'greg' | 'gate' | 'stone' | 'settlement' | 'bigone' | 'garden' | 'ottostone'   // M504: ottostone = the level-1 stone the game seeds beside Otto (glade-nodes.ts withOttoStone)
 export type Target = { at: TargetAt } | { at: 'stop'; stop: Stop } | { at: 'slot'; item: string } | { at: 'dial' }
 export type Camera = 'play' | 'talk' | 'cutscene'
 export interface Ctx {
@@ -37,6 +37,8 @@ export interface Beat {
   /** where in Greg's talk the beat's cutscene starts: the talk cursor (glade-greg-talk.ts TutCursor) about to show this line */
   startsAt?: { b: string; i: number }
   done: (t: Tut, c: Ctx) => boolean
+  /** M504: a skip tool quest's TRY step (tool in hand, not yet tried) draws this guide instead (Otto's: the '!' on his stone) */
+  try?: { giver: SkipGiver; guide: { kind: 'bang'; target: Target } }
 }
 
 const STOP_BEATS: Beat[] = TOUR.filter(s => s !== 'bonn').map((stop, k) => ({
@@ -51,6 +53,8 @@ const m70Past = (t: Tut, ...s: Tut['m70'][]) => s.includes(t.m70)
 const SKIP_BEATS: Beat[] = SKIP_GIVERS.map((f: SkipGiver, k) => ({
   n: 21 + (k + 1) / 10, id: `tool-${f}`, zone: 'glade' as const, guide: { kind: 'bang' as const, target: { at: 'stop' as const, stop: f } }, camera: 'play' as const,
   done: (t: Tut) => !skipOwed(t, f),
+  // M504 (Alex RULED 12-08): Otto's try step points at the level-1 stone the game seeds beside him, not at Otto
+  ...(f === 'otto' ? { try: { giver: f, guide: { kind: 'bang' as const, target: { at: 'ottostone' as const } } } } : {}),
 }))
 export const SKIP_IDS = SKIP_BEATS.map(b => b.id)
 
@@ -102,7 +106,8 @@ export const directorOn = (t: Tut | null): boolean => !!t && t.live && (firstSte
 
 export function currentBeat(t: Tut | null, c: Ctx): Beat | null {
   if (!t || !directorOn(t)) return null
-  return SCRIPT.find(b => !b.done(t, c)) ?? null
+  const b = SCRIPT.find(b => !b.done(t, c)) ?? null
+  return b?.try && skipStep(t, b.try.giver) === 'try' ? { ...b, guide: b.try.guide } : b
 }
 
 /** The guide to draw NOW, in this zone: the beat's own when its target is here; across the gate it points the way (in the Glade

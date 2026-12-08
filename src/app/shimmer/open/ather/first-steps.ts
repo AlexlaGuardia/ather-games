@@ -47,6 +47,8 @@ export interface FirstStepsWorld {
   stone: At
   /** the big one's node, where the save names one */
   bigone: At | null
+  /** M504: the level-1 stone the game seeds beside Otto (glade-nodes.ts withOttoStone); absent = none drawn */
+  ottoStone?: At | null
 }
 /** Where the current step points: in the Glade, and in the Wilds (one zone's mark leads to the other's). */
 export function stepSpots(t: Tut, w: FirstStepsWorld): { zone: Zone; x: number; z: number }[] {
@@ -80,5 +82,6 @@ export function firstStepsEntries(t: Tut, w: FirstStepsWorld): JournalEntry[] {
 export const TOOL_QUEST_TITLE: Readonly<Record<SkipGiver, string>> = { bonn: "Bonn's pruner", otto: "Otto's spike" }
 export function toolQuestEntries(t: Tut, w: FirstStepsWorld): JournalEntry[] {
   return SKIP_GIVERS.filter(f => skipStep(t, f)).map(f => ({ id: `tool-${f}`, hand: 'keeper' as const, title: TOOL_QUEST_TITLE[f], note: line(`quest.b1.skip.${f}`),
-    where: { zone: 'glade' as const, x: w.stops[f].x, z: w.stops[f].z }, also: [{ zone: 'wilds' as const, x: w.stone.x, z: w.stone.z }] }))
+    where: (() => { const at = f === 'otto' && skipStep(t, f) === 'try' && w.ottoStone ? w.ottoStone : w.stops[f]; return { zone: 'glade' as const, x: at.x, z: at.z } })(),   // M504: Otto's try step = his stone
+    also: [{ zone: 'wilds' as const, x: w.stone.x, z: w.stone.z }] }))
 }
