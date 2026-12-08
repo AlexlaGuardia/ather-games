@@ -322,7 +322,8 @@ function comicSetup() {
 // M445 s3 (world-M445s3 12-08): the shader-split check's variants (scripts/m445-shader-split.mts): which part of the paint path costs.
 // 'readonly' = the shipped read, answer dropped (read cost alone); 'const' = no read, every ring px a path (the downstream mix alone);
 // 'mask' = the same-here mask hit, no gpPick fallback on the rim. Timing only: 'const' and 'mask' do not draw the same picture.
-const KVAR: Record<string, number> = { old: 1, readonly: 2, const: 3, mask: 4 }
+// 'prev' = the s2 shipped read (gpPickW0: mask fetch, THEN the cell's fetch), the A/B for s3's parallel-fetch gpPickW.
+const KVAR: Record<string, number> = { old: 1, readonly: 2, const: 3, mask: 4, prev: 5 }
 const GP_MASK_ONLY = 'vec2 gpMaskOnly(sampler2D t, sampler2D m, vec4 rect, vec2 wp) {\n' +
   '  ivec2 sz = textureSize(t, 0) * ivec2(4, 2); ivec2 c = ivec2(floor((wp - rect.xy) / (rect.z / float(sz.x)) - 0.5));\n' +
   '  if (c.x >= 0 && c.y >= 0 && c.x < sz.x && c.y < sz.y && ((int(texelFetch(m, ivec2(c.x >> 3, c.y), 0).r * 255.0 + 0.5) >> (c.x & 7)) & 1) != 0) return gpwQ(t, c).xy;\n' +
@@ -350,7 +351,8 @@ const COMIC_MIX = [
   '          else if (uKVar < 1.5) gq = gpPickRef(uGP, uGPRect, wp);',   // 'old' = the pre-s2 read
   '          else if (uKVar < 2.5) { gq = gpPickW(uGP, uGPM, uGPRect, wp); gq = gq.x + gq.y > 1e3 ? gq : vec2(0.0); }',   // M445 s3 'readonly': the read runs, its answer is dropped
   '          else if (uKVar < 3.5) gq = vec2(0.0, 1.0);',   // M445 s3 'const': no read, a path everywhere in the ring (the downstream mix alone)
-  '          else gq = gpMaskOnly(uGP, uGPM, uGPRect, wp);',   // M445 s3 'mask': the same-here mask hit only (no gpPick on the rim)
+  '          else if (uKVar < 4.5) gq = gpMaskOnly(uGP, uGPM, uGPRect, wp);',
+  '          else gq = gpPickW0(uGP, uGPM, uGPRect, wp);',   // M445 s3 'mask': the same-here mask hit only (no gpPick on the rim)
   '          if (gd > uGPFade.z && gpH(floor(wp * 1.5)) < (gd - uGPFade.z) / (uGPFade.w - uGPFade.z)) gq = vec2(0.0);',
   '        }',
   '        int tc = int(gq.x + 0.5), pc = int(gq.y + 0.5);',

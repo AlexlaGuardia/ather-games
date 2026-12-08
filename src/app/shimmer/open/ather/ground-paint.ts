@@ -202,8 +202,22 @@ function gpGlsl(win: boolean, fast = true, name = 'gpPick', helpers = true) {
   // returns (terrain code, path 0/1) at world xz `wp`; rect = (x0, z0, width m, height m) of the texture
   ...head, ...body,
   ...(win && fast ? [
-  // M445 s2: the SAME-HERE mask (gpWindowMask, a bit a cell) first: two fetches where the read cannot vary (open ground, deep in a stroke)
+  // M445 s3 (world-M445s3 12-08): the SAME-HERE mask with both fetches issued up front (the mask's and the cell's own texel), so the
+  // hit (open ground, deep in a stroke) waits on one fetch latency, not two in a row; the answer is the same nibble gpwQ decodes
   'vec2 gpPickW(sampler2D t, sampler2D m, vec4 rect, vec2 wp) {',
+  '  ivec2 sz = textureSize(t, 0) * ivec2(4, 2); ivec2 c = ivec2(floor((wp - rect.xy) / (rect.z / float(sz.x)) - 0.5));',
+  '  if (c.x >= 0 && c.y >= 0 && c.x < sz.x && c.y < sz.y) {',
+  '    vec4 b = texelFetch(t, ivec2(c.x >> 2, c.y >> 1), 0); float mb = texelFetch(m, ivec2(c.x >> 3, c.y), 0).r;',
+  '    if (((int(mb * 255.0 + 0.5) >> (c.x & 7)) & 1) != 0) { int v = int(b[c.x & 3] * 255.0 + 0.5); v = (c.y & 1) == 1 ? v >> 4 : v & 15;',
+  '      return vec2(float(v & 7), (v & 8) != 0 ? 1.0 : 0.0); }',
+  '  }',
+  '  return gpPick(t, rect, wp);',
+  '}',
+  ] : []),
+  ...(win && fast && name === 'gpPick' ? [
+  // M445 s2: the SAME-HERE mask (gpWindowMask, a bit a cell) first: two fetches where the read cannot vary (open ground, deep in a stroke)
+  // (s3: kept as gpPickW0, the comic ground's same-page A/B variant 'prev')
+  'vec2 gpPickW0(sampler2D t, sampler2D m, vec4 rect, vec2 wp) {',
   '  ivec2 sz = textureSize(t, 0) * ivec2(4, 2); ivec2 c = ivec2(floor((wp - rect.xy) / (rect.z / float(sz.x)) - 0.5));',
   '  if (c.x >= 0 && c.y >= 0 && c.x < sz.x && c.y < sz.y && ((int(texelFetch(m, ivec2(c.x >> 3, c.y), 0).r * 255.0 + 0.5) >> (c.x & 7)) & 1) != 0) return gpwQ(t, c).xy;',
   '  return gpPick(t, rect, wp);',

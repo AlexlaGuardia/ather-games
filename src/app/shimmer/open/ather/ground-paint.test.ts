@@ -225,6 +225,14 @@ ok(!!deep && gpPick(c2.t, (+deep!.split('_')[0] + 0.5) * GP_CELL, (+deep!.split(
   // the GLSL twin: same packing (column = byte, row parity = nibble, terrain low 3 bits, path bit 3)
   ok(/texelFetch\(t, ivec2\(c\.x >> 2, c\.y >> 1\), 0\)/.test(GP_GLSL_WIN) && /b\[c\.x & 3\]/.test(GP_GLSL_WIN) && /\(c\.y & 1\) == 1 \? v >> 4 : v & 15/.test(GP_GLSL_WIN) && /float\(v & 7\), \(v & 8\) != 0/.test(GP_GLSL_WIN), 'GP_GLSL_WIN unpacks what gpPaintWindow packs')
   ok(/textureSize\(t, 0\) \* ivec2\(4, 2\)/.test(GP_GLSL_WIN) && !/gpwQ/.test(GP_GLSL), 'the packed read counts cells (4 x 2 a texel); the Fly view keeps the plain read')
+  // M445 s3: gpPickW issues the cell's texel fetch BEFORE the mask test (one fetch latency on a hit, not two in a row) and decodes
+  // that texel exactly as gpwQ does (the same nibble); the s2 shape rides along as gpPickW0 (variant 'prev')
+  const pw = GP_GLSL_WIN.slice(GP_GLSL_WIN.indexOf('vec2 gpPickW('), GP_GLSL_WIN.indexOf('vec2 gpPickW0('))
+  const gq = GP_GLSL_WIN.slice(GP_GLSL_WIN.indexOf('vec4 gpwQ('), GP_GLSL_WIN.indexOf('float gpH('))
+  const dec = (s: string) => (s.match(/int v = int\(b\[c\.x & 3\] \* 255\.0 \+ 0\.5\);\s*v = \(c\.y & 1\) == 1 \? v >> 4 : v & 15;/) ?? [''])[0].replace(/\s+/g, ' ')
+  const iFetch = pw.indexOf('texelFetch(t, ivec2(c.x >> 2, c.y >> 1), 0)'), iMask = pw.indexOf('>> (c.x & 7)) & 1')
+  ok(pw.length > 0 && iFetch > 0 && iMask > iFetch && !/gpwQ/.test(pw) && dec(pw) !== '' && dec(pw) === dec(gq) && /float\(v & 7\), \(v & 8\) != 0 \? 1\.0 : 0\.0/.test(pw) && /return gpPick\(t, rect, wp\)/.test(pw) && /vec2 gpPickW0\(/.test(GP_GLSL_WIN),
+    'gpPickW fetches the cell before the mask test and decodes it as gpwQ does (s3); the s2 read rides along as gpPickW0')
   const look = readFileSync('src/app/shimmer/open/ather/ground-look.tsx', 'utf8')
   ok(/uGPFade\.w/.test(look) && /gpFollow\(cam\.matrixWorld\.elements\[12\], cam\.matrixWorld\.elements\[14\]\)/.test(look) && !/new THREE\.DataTexture\(t\.data/.test(look), 'the game ground uploads the window (never the full layer) and follows the camera, fading at the ring')
 }
