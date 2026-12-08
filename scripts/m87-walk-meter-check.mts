@@ -10,6 +10,7 @@ import puppeteer, { type Page, type HTTPRequest } from 'puppeteer-core'
 import { createHash } from 'crypto'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { installGameClock, waitFor } from './lib/game-time.mts'   // M446 s27: the walk's deadline counts GAME time (M487)
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m87-walk-meter-check')
 mkdirSync(out, { recursive: true })
@@ -63,6 +64,7 @@ try {
   o.on('pageerror', e => errs.push('editor: ' + String(e).slice(0, 200)))
   o.on('console', m => { if (m.type() === 'error' && !/favicon|404|Failed to load resource/i.test(m.text())) errs.push('console: ' + m.text().slice(0, 200)) })
   await o.setViewport({ width: 1280, height: 900 }); await o.evaluateOnNewDocument('window.__name = (f) => f')
+  const clk = await installGameClock(o)
   await o.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
   await o.goto(`${url}/shimmer/open/wilds-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })
   real = await store(o); const h0 = hashes(real), base: any[] = real.draft.props ?? []
@@ -118,13 +120,13 @@ try {
   const face = box ? box.z1 + 0.3 : NaN
   await o.keyboard.down('KeyW')
   let stop: any = null, through = false
-  const t0 = Date.now()
-  while (Date.now() - t0 < 40000) {
-    const b = await WT(o, 'body'); if (!b) break
+  // M446 s27: 40 s of GAME time AND wall (was 40 s wall: ~4 s of walk at the EliteDesk's 1-3 fps)
+  await waitFor(clk, async () => {
+    const b = await WT(o, 'body'); if (!b) return true
     if (box && b.z < box.z1 - 0.3 && b.y < box.y1 - 0.3) through = true
-    if (Math.abs(b.z - face) < 0.08) { stop = b; break }
-    await sleep(40)
-  }
+    if (Math.abs(b.z - face) < 0.08) { stop = b; return true }
+    return false
+  }, { gameS: 40, pollMs: 40 })
   await o.keyboard.up('KeyW'); await sleep(1500)
   const held = await WT(o, 'body')
   ok(!!stop && !through, `3. W walks into the rock and STOPS at its face (z ${stop?.z?.toFixed(2)} vs face + body ${face.toFixed(2)}; walked ${(b0.z - (stop?.z ?? b0.z)).toFixed(1)} m)`)
