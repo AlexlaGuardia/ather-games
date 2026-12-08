@@ -1,5 +1,5 @@
 // BETA M455 s2: npx tsx src/app/shimmer/open/ather/district-paint.test.ts
-import { paintDistrict, cleanDistrictPaint, dpTargets, dpRgb, dpAt, dpCounts, districtPaintTexture, DP_CELL, DP_WILDS, DP_VILLAGE, DP_CITY0, type DistrictPaint } from './district-paint'
+import { paintDistrict, cleanDistrictPaint, dpTargets, dpRgb, dpAt, dpCounts, districtPaintTexture, districtShades, districtNeighbours, dpCellRgb, dpCellPainter, DP_CELL, DP_WILDS, DP_VILLAGE, DP_CITY0, type DistrictPaint } from './district-paint'
 import { CITIES } from './districts'
 import { cleanLayer, sameLayer, layerSize, type Layer } from '../../world/builder'
 import { toolUsable, TOOL_TIP } from '../../dev/editors/builder-layout'
@@ -58,6 +58,33 @@ ok(Z.zones?.length === 1 && Z.dpaint?.['0_0'] === 1, 'old building zones and the
 const tx = districtPaintTexture({ '-2_3': 3, '1_3': 1 })!
 ok(tx && tx.w === 4 && tx.h === 1 && tx.x0 === -2 * DP_CELL && tx.z0 === 3 * DP_CELL && tx.data[0] === 3 && tx.data[12] === 1 && tx.data[4] === 0, `texture places the codes (${tx?.w}x${tx?.h} ${tx?.data.slice(0, 16)})`)
 ok(districtPaintTexture({}) === null, 'no cells = no texture')
+
+// M455 s3: a shade per district. Brightstead's districts each draw a distinct blue; districts that TOUCH read apart; Wilds / village
+// cells and city cells outside the ring keep the plain colour; the texture carries each cell's own colour.
+{
+  const bs = CITIES[0], base = dpRgb(DP_CITY0), sh = districtShades(bs, base), nb = districtNeighbours(bs)
+  ok(sh.length === bs.districts.length && new Set(sh.map(c => c.join(','))).size === sh.length, `every Brightstead district its own shade (${sh.length})`)
+  ok(sh.every(([r, g, b]) => b >= r && b >= g && b > 120), `every shade reads blue (${sh.map(c => c.join('/')).join(' ')})`)
+  const md = Math.min(...nb.map(([a, b]) => Math.hypot(sh[a][0] - sh[b][0], sh[a][1] - sh[b][1], sh[a][2] - sh[b][2])))
+  ok(nb.length >= bs.districts.length - 1 && md >= 60, `touching districts read apart: ${nb.length} pairs, closest ${md.toFixed(0)} >= 60`)
+  const at = (k: number) => { const [x, z] = bs.districts[k].seeds[0]; return dpCellRgb(DP_CITY0, x, z) }
+  ok(bs.districts.every((_, k) => at(k).join() === sh[k].join()), 'a city cell draws the shade of the district at its seed')
+  ok(dpCellRgb(DP_CITY0, bs.ring.x + bs.ring.r + 50, bs.ring.z).join() === base.join(), 'a Brightstead cell outside the ring = the plain city blue')
+  const [sx, sz] = bs.districts[0].seeds[0]
+  ok(dpCellRgb(DP_WILDS, sx, sz).join() === dpRgb(DP_WILDS).join() && dpCellRgb(DP_VILLAGE, sx, sz).join() === dpRgb(DP_VILLAGE).join(), 'Wilds / village cells inside the ring keep yellow / brown')
+  const flat = CITIES.map(c => ({ ...c, districts: [] }))
+  ok(dpCellRgb(DP_CITY0, sx, sz, flat).join() === base.join(), 'no districts (a non-Ather map) = the plain city colour')
+  const P = dpCellPainter(), i0 = Math.floor(sx / DP_CELL), j0 = Math.floor(sz / DP_CELL)
+  ok(P(DP_CITY0, i0, j0).join() === dpCellRgb(DP_CITY0, (i0 + 0.5) * DP_CELL, (j0 + 0.5) * DP_CELL).join(), 'the painter = dpCellRgb at the cell centre')
+  // moving a seed (the Districts tool) moves the shade with it: a copy with district 0's seeds swapped onto district 1's spot
+  const [tx, tz] = bs.districts[1].seeds[0]
+  const moved = { ...bs, districts: bs.districts.map((d, k) => k === 0 ? { ...d, seeds: [[tx, tz] as const] } : k === 1 ? { ...d, seeds: [[sx, sz] as const] } : d) }
+  const shm = districtShades(moved, base)
+  ok(dpCellRgb(DP_CITY0, tx, tz, [moved]).join() === shm[0].join(), 'an edited seed carries its district shade to the new spot')
+  const t2 = districtPaintTexture({ [`${i0}_${j0}`]: DP_CITY0, [`${i0 + 1}_${j0}`]: DP_WILDS }, P)!
+  ok(t2 && [...t2.data.slice(0, 3)].join() === P(DP_CITY0, i0, j0).join() && [...t2.data.slice(4, 7)].join() === dpRgb(DP_WILDS).join() && t2.data[3] === 255 && t2.data[7] === 255,
+    `the Fly texture carries each cell's colour (${t2?.data.slice(0, 8)})`)
+}
 
 // the tool: on every land map, off on the Green and the Dash floor
 ok(toolUsable('borders', { green: false, solo: false, nyx: false, dash: false, ather2: true }) && toolUsable('borders', { green: false, solo: false, nyx: true, dash: false }), 'Borders on Ather v2 and Nyx')

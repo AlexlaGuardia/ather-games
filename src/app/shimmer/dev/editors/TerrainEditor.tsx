@@ -22,7 +22,7 @@ import { paintVoids, cellKey, cellOf, VCELL, type VoidEdits } from '../../open/a
 import { levelRoad, lineLength, resample, ROAD_DEFAULTS, ROAD_WIDTHS, ROAD_GRADES, ROAD_MIN_LEN } from '../../open/ather/road-level'   // M447 s1: the Build tool's Roads tab
 import { traceRoad, RELEVEL_REACH } from '../../open/ather/road-relevel'   // M456: re-level a painted road (click it)
 import { paintStroke, gpCell, gpKey, terrainOf, pathOf, GP_CELL, GP_TERRAIN, type GpMode, type GpTerrain, type GroundPaint } from '../../open/ather/ground-paint'   // M367 s1
-import { paintDistrict, dpCell, dpKey, dpRgb, DP_CELL, type DistrictPaint } from '../../open/ather/district-paint'   // M455 s2
+import { paintDistrict, dpCell, dpKey, dpCellPainter, DP_CELL, type DistrictPaint } from '../../open/ather/district-paint'   // M455 s2 (s3: a shade per district)
 import { BordersPanel, BORDERS_LABEL } from './borders-tool'   // M455 s2
 import { paintNodeZones, zoneCode, zoneOf, nzCell, nzKey, NZ_CELL, NZ_STEPS, FOREST_PER_CELL, CRYSTAL_PER_CELL, KIND_PER_CELL, NODE_KIND_ZONES, isKindZone, type NodeZoneType, type NodeKindZone } from '../../open/ather/node-zones'   // M86
 import type { Network } from '../../open/ather/network'
@@ -231,6 +231,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const [dists, setDistsS] = useState<DistrictEdits>([]), distsRef = useRef<DistrictEdits>([]), [selDist, setSelDist] = useState<string | null>(null)
   const setDists = (e: DistrictEdits, dirty = true) => { distsRef.current = e; setDistsS(e); if (dirty) markDirty([DISTRICTS_KEY]) }
   const distCities = useMemo(() => applyDistrictEdits(BAKED_CITIES, dists), [dists]), distCitiesRef = useRef(distCities); distCitiesRef.current = distCities
+  const dpCities = useMemo(() => map === 'ather2' ? distCities : BAKED_CITIES.map(c => ({ ...c, districts: [] })), [map, distCities])   // districts live on Ather v2 only
+  const dpPaint = useMemo(() => dpCellPainter(dpCities), [dpCities])   // M455 s3: Borders cells draw their district's shade (the edited seeds)
   const onDistSeed = (city: string, key: string, i: number, x: number, z: number) => setDists(moveSeed(distsRef.current, BAKED_CITIES, city, key, i, x, z))
   const onDistChamp = (city: string, key: string, x: number, z: number) => setDists(moveChamp(distsRef.current, BAKED_CITIES, city, key, x, z))
   // M237 s4: the paths as the game will route them with the DRAFT's settlements (network.ts routeSettlementEdits = the game's own
@@ -537,7 +539,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       const x0 = B.ox - B.meta.sizeX / 2, z0 = B.oz - B.meta.sizeZ / 2, s = DP_CELL / cell
       for (let j = dpCell(z0); j <= dpCell(z0 + B.meta.sizeZ); j++) for (let i = dpCell(x0); i <= dpCell(x0 + B.meta.sizeX); i++) {
         const v = DPm[dpKey(i, j)]; if (!v) continue
-        ctx.fillStyle = `rgba(${dpRgb(v).join(',')},0.42)`
+        ctx.fillStyle = `rgba(${dpPaint(v, i, j).join(',')},0.42)`
         ctx.fillRect((i * DP_CELL - x0) / cell, (j * DP_CELL - z0) / cell, Math.max(1, s), Math.max(1, s))
       }
     }
@@ -550,7 +552,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     for (const L of lines) { ctx.fillStyle = 'rgba(255,240,170,0.9)'; for (const p of L.pts) { const [a, b] = P(p[0], p[1]); ctx.fillRect(a - 0.5, b - 0.5, 1, 1) } }
     const rl = road.current; if (rl && rl.length > 1) { ctx.strokeStyle = 'rgba(255,170,60,0.95)'; ctx.lineWidth = Math.max(1.5, opts.current.roadW / cell); ctx.beginPath(); ctx.moveTo(...P(rl[0][0] - B.ox, rl[0][1] - B.oz)); for (const p of rl.slice(1)) ctx.lineTo(...P(p[0] - B.ox, p[1] - B.oz)); ctx.stroke() }   // M447 s1
     const cur = line.current; if (cur && cur.length > 1) { ctx.strokeStyle = 'rgba(255,220,120,1)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...P(cur[0][0], cur[0][1])); for (const p of cur.slice(1)) ctx.lineTo(...P(p[0], p[1])); ctx.stroke() }
-  }, [showEdits, glade, showDp])
+  }, [showEdits, glade, showDp, dpPaint])
   useEffect(() => { if (ready) draw() }, [ready, rev, draw])
   const raf = useRef(0)
   const redraw = useCallback(() => { if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; draw() }) }, [draw])
@@ -1038,7 +1040,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             dashWater={dash ? { ground: edits.current[DASH_LAYER_TILE] ?? null, water: (edits.current[wkey(DASH_LAYER_TILE)] as WaterMap | undefined) ?? null } : undefined}
             dashSwim={dashSwim ? { ground: dashSwim.ground, pool: dashSwim.pool } : undefined}
             gpaint={canPaint && edits.current[GPAINT_KEY] ? { cells: edits.current[GPAINT_KEY], rev: tileRev(GPAINT_KEY), rgb: gpRgb } : undefined}
-            dpaint={showDp && edits.current[DPAINT_KEY] ? { cells: edits.current[DPAINT_KEY], rev: tileRev(DPAINT_KEY), rgb: dpRgb } : undefined} />
+            dpaint={showDp && edits.current[DPAINT_KEY] ? { cells: edits.current[DPAINT_KEY], rev: tileRev(DPAINT_KEY), rgb: dpPaint } : undefined} />
           {here && !placing && hereTag}
           {placing && <PlaceHud place={place} locked={locked} count={pieceCount(propList)} status={status} />}
           {!full && !placing && <div className="absolute left-2 bottom-2 rounded bg-black/60 px-2 py-1 text-[11px] font-mono text-white/75 tabular-nums pointer-events-none" data-testid="fly-hud">
@@ -1196,7 +1198,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             onRemove={id => { setSettles(removeSettlementEdit(settlesRef.current, id)); setSelSettle(null) }}
             onRestore={id => setSettles(patchEdit(settlesRef.current, id, { removed: undefined }))} />}
           {brush === 'flatten' && <div className="text-[11px] text-white/45 mt-1">levels to the height under your first click</div>}
-          {brush === 'borders' && <BordersPanel code={dpCode} setCode={setDpCode} cells={edits.current[DPAINT_KEY] as DistrictPaint | undefined} zones={zones.length} onOldZones={() => setBrush('zone')} btn={btn} on={on} off={off} />}
+          {brush === 'borders' && <BordersPanel cities={dpCities} code={dpCode} setCode={setDpCode} cells={edits.current[DPAINT_KEY] as DistrictPaint | undefined} zones={zones.length} onOldZones={() => setBrush('zone')} btn={btn} on={on} off={off} />}
           {brush === 'zone' && <div className="text-[11px] text-white/45 mt-1" data-testid="zone-hint">drag a building zone: the ground inside levels to the height under your first click, the edge blends over {ZONE_BLEND_M} m. Click a zone to tag or delete it. Delete puts the ground back (undo does not reach past a zone). {zones.length} zone{zones.length === 1 ? '' : 's'} on this map.</div>}
           {dash && brush === 'water' && <div className="text-[11px] text-sky-200/80 mt-1" data-testid="water-hint">{DASH_WATER_HINT}</div>}
           {!dash && brush === 'water' && <div className="text-[11px] text-sky-200/80 mt-1" data-testid="water-hint">{WATER_HINT}</div>}

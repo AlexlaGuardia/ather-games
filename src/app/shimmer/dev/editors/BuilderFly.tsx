@@ -94,7 +94,7 @@ interface Props {
   /** M367 s1: the comic-ground paint cells (ground-paint.ts) + a count that moves when they change; s3: draped on the terrain by its own material (GP_GLSL) */
   gpaint?: { cells: Record<string, number>; rev: number; rgb: (v: number) => [number, number, number] }
   /** M455 s2: the Borders paint (district-paint.ts), draped see-through on the terrain when its toggle is on */
-  dpaint?: { cells: Record<string, number>; rev: number; rgb: (v: number) => [number, number, number] }
+  dpaint?: { cells: Record<string, number>; rev: number; rgb: (code: number, i: number, j: number) => [number, number, number] }
   /** M461 fix (Nyx): the region's bores; each mouth's first stretch + its portal face drawn see-through on the DRAFT's ground */
   bores?: readonly RegionTunnel[]
 }
@@ -400,18 +400,18 @@ function OverlayLayer({ overlay, heightAt, rev }: { overlay: Overlay; heightAt: 
 // meshes, no new draw calls; the brush ray and the M400 scale avatar see the terrain as before.
 const FP = { uGP: { value: null as THREE.DataTexture | null }, uGPOn: { value: 0 }, uGPRect: { value: new THREE.Vector4(0, 0, 1, 1) },
   uGPCol: { value: Array.from({ length: 8 }, () => new THREE.Color()) },
-  /** M455 s2: the Borders paint: R = the area code (1..15), nearest cell, mixed see-through over the ground */
-  uDP: { value: null as THREE.DataTexture | null }, uDPOn: { value: 0 }, uDPRect: { value: new THREE.Vector4(0, 0, 1, 1) },
-  uDPCol: { value: Array.from({ length: 16 }, () => new THREE.Color()) } }
+  /** M455 s2/s3: the Borders paint: the texel IS the cell's colour (its district's shade, sRGB), A = painted; nearest cell,
+   *  mixed see-through over the ground */
+  uDP: { value: null as THREE.DataTexture | null }, uDPOn: { value: 0 }, uDPRect: { value: new THREE.Vector4(0, 0, 1, 1) } }
 const flyPaintPatch = (sh: THREE.WebGLProgramParametersWithUniforms) => {
   Object.assign(sh.uniforms, FP)
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGPW;')
     .replace('#include <project_vertex>', '#include <project_vertex>\nvGPW = (modelMatrix * vec4(transformed, 1.0)).xz;')
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGPW;\nuniform sampler2D uGP;\nuniform float uGPOn;\nuniform vec4 uGPRect;\nuniform vec3 uGPCol[8];\nuniform sampler2D uDP;\nuniform float uDPOn;\nuniform vec4 uDPRect;\nuniform vec3 uDPCol[16];\n' + GP_GLSL)
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGPW;\nuniform sampler2D uGP;\nuniform float uGPOn;\nuniform vec4 uGPRect;\nuniform vec3 uGPCol[8];\nuniform sampler2D uDP;\nuniform float uDPOn;\nuniform vec4 uDPRect;\n' + GP_GLSL)
     .replace('#include <color_fragment>', '#include <color_fragment>\n  if (uGPOn > 0.5) { vec2 gq = gpPick(uGP, uGPRect, vGPW); int gc = gq.y > 0.5 ? 0 : int(gq.x + 0.5);\n' +
       '    if (gq.y > 0.5 || gc > 0) diffuseColor.rgb = mix(diffuseColor.rgb, uGPCol[gc], 0.85); }\n' +
       '  if (uDPOn > 0.5) { vec2 du = (vGPW - uDPRect.xy) / uDPRect.zw; if (du.x >= 0.0 && du.y >= 0.0 && du.x < 1.0 && du.y < 1.0) {\n' +
-      '    int dc = int(texture2D(uDP, du).r * 255.0 + 0.5); if (dc > 0 && dc < 16) diffuseColor.rgb = mix(diffuseColor.rgb, uDPCol[dc], 0.45); } }')
+      '    vec4 dt = texture2D(uDP, du); if (dt.a > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, dt.rgb, 0.45); } }')
 }
 // ── M461 fix (Alex 12-06 "see the tunnel entrance in creative so i can sculpt around it"): the bore as the game will lay it on the
 // draft (bore-guide.ts: the game's mouth fit + face rule), drawn OVER the terrain (no depth test, like the overlay) so a mouth stays
@@ -450,12 +450,12 @@ function PaintCells({ cells, rev, rgb }: { cells: Record<string, number>; rev: n
 }
 
 // M455 s2: the Borders paint as its own texture on the same terrain material (one more sampler, no new mesh or draw call)
-function BorderCells({ cells, rev, rgb }: { cells: Record<string, number>; rev: number; rgb: (v: number) => [number, number, number] }) {
+function BorderCells({ cells, rev, rgb }: { cells: Record<string, number>; rev: number; rgb: (code: number, i: number, j: number) => [number, number, number] }) {
   useEffect(() => {
-    const t = districtPaintTexture(cells), old = FP.uDP.value
-    for (let c = 1; c < 16; c++) { const [r, g, b] = rgb(c); FP.uDPCol.value[c].setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace) }
+    const t = districtPaintTexture(cells, rgb), old = FP.uDP.value   // M455 s3: each cell's own colour (a district's shade)
     if (t) {
-      const tex = new THREE.DataTexture(t.data, t.w, t.h, THREE.RGBAFormat); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true
+      const tex = new THREE.DataTexture(t.data, t.w, t.h, THREE.RGBAFormat); tex.colorSpace = THREE.SRGBColorSpace
+      tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true
       FP.uDP.value = tex; FP.uDPOn.value = 1; FP.uDPRect.value.set(t.x0, t.z0, t.w * t.cell, t.h * t.cell)
     } else FP.uDPOn.value = 0
     if (old && old !== FP.uDP.value) old.dispose()

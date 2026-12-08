@@ -6,7 +6,10 @@
 // CITIES is append-only, so a city's code never moves. A whole city is ONE colour: its districts are the Districts tool's lines.
 // Painting only marks the map: NOTHING in the game reads it yet (zone ids, the Hollows gates and the node zones are unchanged).
 // Rides in the layer as `dpaint`; 0 = the key is removed (an erased cell is no paint). PURE: no three, no React, no DOM.
-import { CITIES, type City } from './districts'
+import { CITIES, districtAt, type City } from './districts'
+// M455 s3 (Alex 12-08: colours OK + "a shade per district"): a city cell draws the SHADE of the district that owns its centre
+// (districts.ts districtAt: the nearest seed in the ring), so Brightstead's districts are distinct blues. The stored code is unchanged
+// (3 = Brightstead): the shade is worked out at draw time from the city's districts (the builder passes its edited seeds).
 
 export type DistrictPaint = Record<string, number>
 export const DP_CELL = 8
@@ -33,6 +36,89 @@ export function dpTargets(cities: readonly City[] = CITIES): DpTarget[] {
 /** the colour a code shows (magenta = a code with no target, e.g. a city removed from CITIES) */
 export function dpRgb(code: number, cities: readonly City[] = CITIES): [number, number, number] {
   return dpTargets(cities).find(t => t.code === code)?.rgb ?? [255, 0, 255]
+}
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+function rgbToHsl([r, g, b]: [number, number, number]): [number, number, number] {
+  r /= 255; g /= 255; b /= 255
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn
+  if (!d) return [0, 0, l]
+  const s = d / (1 - Math.abs(2 * l - 1))
+  const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return [h * 60, s, l]
+}
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const c = (1 - Math.abs(2 * l - 1)) * s, hp = (((h % 360) + 360) % 360) / 60, x = c * (1 - Math.abs((hp % 2) - 1)), m = l - c / 2
+  const [r, g, b] = hp < 1 ? [c, x, 0] : hp < 2 ? [x, c, 0] : hp < 3 ? [0, c, x] : hp < 4 ? [0, x, c] : hp < 5 ? [x, 0, c] : [c, 0, x]
+  return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)]
+}
+/** the n shades of a city colour, one per district (index = the district's place in city.districts). Lightness walks 0.30..0.80
+ *  and the hue swings +-14 deg round the base, both STRIDED (k * 3 mod n for lightness, k * 5 mod n for hue) so districts next to
+ *  each other in the list (which sit next to each other on the map) land far apart in shade. n <= 1 = the base colour. */
+export function dpShades(base: [number, number, number], n: number): [number, number, number][] {
+  if (n <= 1) return [base]
+  const [h, s] = rgbToHsl(base), a = n % 5 ? 5 : n % 3 ? 3 : 1, b = n % 3 ? 3 : n % 7 ? 7 : 1
+  return Array.from({ length: n }, (_, k) => {
+    const lt = ((k * a) % n) / (n - 1), ht = ((k * b) % n) / (n - 1)
+    return hslToRgb(h + (ht - 0.5) * 28, clamp01(Math.max(s, 0.6)), 0.30 + lt * 0.50)
+  })
+}
+/** which districts of `c` touch (pairs of indexes, a < b): the ring sampled every `step` m, a pair = two samples side by side
+ *  owned by different districts */
+export function districtNeighbours(c: City, step = 16): [number, number][] {
+  const own = (x: number, z: number) => { const d = districtAt(c, x, z); return d ? c.districts.indexOf(d) : -1 }
+  const seen = new Set<number>(), n = c.districts.length, out: [number, number][] = []
+  const { x: cx, z: cz, r } = c.ring
+  for (let z = cz - r; z <= cz + r; z += step) for (let x = cx - r; x <= cx + r; x += step) {
+    const a = own(x, z); if (a < 0) continue
+    for (const b of [own(x + step, z), own(x, z + step)]) if (b >= 0 && b !== a) {
+      const k = Math.min(a, b) * n + Math.max(a, b); if (!seen.has(k)) { seen.add(k); out.push([Math.min(a, b), Math.max(a, b)]) }
+    }
+  }
+  return out
+}
+const rgbDist = (p: [number, number, number], q: [number, number, number]) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+/** each district of `c` its shade of `base` (index = its place in c.districts): the n shades handed out so districts that TOUCH
+ *  on the map get shades far apart (most-connected district first, each takes the free shade farthest from its placed neighbours) */
+export function districtShades(c: City, base: [number, number, number]): [number, number, number][] {
+  const n = c.districts.length, pal = dpShades(base, n); if (n <= 1) return pal
+  const nb: number[][] = Array.from({ length: n }, () => [])
+  for (const [a, b] of districtNeighbours(c)) { nb[a].push(b); nb[b].push(a) }
+  const order = [...Array(n).keys()].sort((a, b) => nb[b].length - nb[a].length || a - b)
+  const got: number[] = Array(n).fill(-1), free = new Set(pal.keys())
+  for (const d of order) {
+    let best = -1, bs = -1
+    for (const s of free) {
+      const placed = nb[d].filter(e => got[e] >= 0), sc = placed.length ? Math.min(...placed.map(e => rgbDist(pal[s], pal[got[e]]))) : 0
+      if (sc > bs) { bs = sc; best = s }
+    }
+    got[d] = best; free.delete(best)
+  }
+  return got.map(s => pal[s])
+}
+const SHADE_MEMO = new WeakMap<City, { key: string; rgb: [number, number, number][] }>()
+/** districtShades memoised per city object (the builder makes a new city object per seed edit) */
+export function shadesOf(c: City, base: [number, number, number]) {
+  const key = base.join(','), m = SHADE_MEMO.get(c)
+  if (m && m.key === key) return m.rgb
+  const rgb = districtShades(c, base); SHADE_MEMO.set(c, { key, rgb }); return rgb
+}
+/** the colour one painted cell draws: a city code inside its city's ring = its district's shade; anything else = the code's colour */
+export function dpCellRgb(code: number, x: number, z: number, cities: readonly City[] = CITIES): [number, number, number] {
+  const k = code - DP_CITY0, c = k >= 0 ? cities[k] : undefined, base = dpRgb(code, cities)
+  if (!c || c.districts.length < 2) return base
+  const d = districtAt(c, x, z); if (!d) return base
+  return shadesOf(c, base)[c.districts.indexOf(d)] ?? base
+}
+/** a cell painter for the 2D map and the Fly drape: (code, i, j) -> rgb, shades memoised per city */
+export function dpCellPainter(cities: readonly City[] = CITIES): (code: number, i: number, j: number) => [number, number, number] {
+  const bases = new Map<number, [number, number, number]>()
+  return (code, i, j) => {
+    let b = bases.get(code); if (!b) { b = dpRgb(code, cities); bases.set(code, b) }
+    const k = code - DP_CITY0, c = k >= 0 ? cities[k] : undefined
+    if (!c || c.districts.length < 2) return b
+    const d = districtAt(c, (i + 0.5) * DP_CELL, (j + 0.5) * DP_CELL); if (!d) return b
+    return shadesOf(c, b)[c.districts.indexOf(d)] ?? b
+  }
 }
 export const isDpCode = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= DP_CODE_MAX
 
@@ -74,9 +160,10 @@ export function dpCounts(m: DistrictPaint | undefined): Record<number, number> {
   return out
 }
 
-/** the layer as a texture's bytes for the Fly view: RGBA over the painted cells' bounding box, R = code; k x k cells a texel past
- *  4096 a side (the first painted cell of a texel wins). null = nothing painted. */
-export function districtPaintTexture(m: DistrictPaint): { data: Uint8Array; w: number; h: number; x0: number; z0: number; cell: number } | null {
+/** the layer as a texture's bytes for the Fly view: RGBA over the painted cells' bounding box. Without `rgb`: R = code (A 255).
+ *  M455 s3: with `rgb` (dpCellPainter) the texel IS the cell's colour (sRGB bytes, A 255), so a district's shade reaches the drape.
+ *  k x k cells a texel past 4096 a side (the first painted cell of a texel wins). null = nothing painted. */
+export function districtPaintTexture(m: DistrictPaint, rgb?: (code: number, i: number, j: number) => [number, number, number]): { data: Uint8Array; w: number; h: number; x0: number; z0: number; cell: number } | null {
   let i0 = Infinity, j0 = Infinity, i1 = -Infinity, j1 = -Infinity
   const cells: [number, number, number][] = []
   for (const [key, v] of Object.entries(m)) {
@@ -88,6 +175,6 @@ export function districtPaintTexture(m: DistrictPaint): { data: Uint8Array; w: n
   if (!cells.length) return null
   let k = 1; while (Math.ceil((i1 - i0 + 1) / k) > 4096 || Math.ceil((j1 - j0 + 1) / k) > 4096) k++
   const w = Math.ceil((i1 - i0 + 1) / k), h = Math.ceil((j1 - j0 + 1) / k), data = new Uint8Array(w * h * 4)
-  for (const [i, j, v] of cells) { const o = (Math.floor((j - j0) / k) * w + Math.floor((i - i0) / k)) * 4; if (!data[o]) { data[o] = v; data[o + 3] = 255 } }
+  for (const [i, j, v] of cells) { const o = (Math.floor((j - j0) / k) * w + Math.floor((i - i0) / k)) * 4; if (!data[o + 3]) { if (rgb) { const c = rgb(v, i, j); data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2] } else data[o] = v; data[o + 3] = 255 } }
   return { data, w, h, x0: i0 * DP_CELL, z0: j0 * DP_CELL, cell: DP_CELL * k }
 }
