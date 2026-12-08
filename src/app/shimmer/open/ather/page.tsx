@@ -358,6 +358,7 @@ import { useWaypoints, waypointMarks } from '../shared/waypoints'   // BETA M399
 import { hudSayHeld } from '../shared/hud-say'   // M402 s8
 import { subscribeXp } from '../shared/xp-feed'
 import { knowsKind, nodeNameAt, learnDial, learnYield, learnedBetween, learnName, teacherLinesBetween, TEACHER, LEARN_TEXT } from './prospect-learn'   // M501 s4: learn the trade
+import { morelMessage } from '../shared/morel-ping'   // M501 s6: Otto's milestone lines come as a text through Morel
 import { ECON, potionCdLeft, potionWaitLine, RELOAD_DRY_LINE } from '../shared/vitals-economy'
 import { useSkinCharge, type SkinPool } from '../shared/use-skin-charge'
 import { SKIN_HOLDS } from '../shared/touch-controls'
@@ -1834,12 +1835,13 @@ function AtherSliceGame() {
   }, [])
   useEffect(() => () => window.clearTimeout(edgeCallT.current), [])
   // ★ M501 s4 LEARN THE TRADE: a Prospecting level that teaches a kind says so (the field note is on the skill ruler), and a big
-  //   milestone (25 / 50 / 75 / 100) says Otto's signed line as a chat line (prospect-learn.ts › TEACHER_LINE; M501 s5, Otto not staged in person)
+  //   milestone (25 / 50 / 75 / 100) brings Otto's signed line as a TEXT through Morel (prospect-learn.ts › TEACHER_LINE; M501 s6,
+  //   Alex 12-08 "a ping through morel from Otto like a text msg"; intro: Otto taught the trade, so no talk bubble is needed first)
   useEffect(() => subscribeXp(g => {
     if (g.skill !== 'prospecting' || !g.leveledTo) return
     const from = g.from ?? g.leveledTo - 1, learned = learnedBetween(from, g.leveledTo)
     if (learned.length) hudSay(LEARN_TEXT.learned(learned.map(learnName)), 'info', 6)
-    for (const line of teacherLinesBetween(from, g.leveledTo)) hudSay(`${TEACHER}: ${line}`, 'chat')
+    for (const line of teacherLinesBetween(from, g.leveledTo)) morelMessage(TEACHER, line, true)
   }), [])
   const stopChannel = useCallback((why?: string) => {
     if (!chanRef.current) return

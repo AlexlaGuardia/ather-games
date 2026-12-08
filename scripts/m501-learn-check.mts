@@ -6,7 +6,7 @@
 //      NOTHING (no ground loot from it, no Prospecting XP)
 //   4. skillTo 3: a toast says Dewls are learned; the Skills ruler's 'learn:dewl' field note is lit + named, 'learn:water' grey '???'
 //   5. skillTo 9: the Dinloid node (9) is named; working it (no ask) pays normally: its crystal + dewls, and XP lands
-//   6. (M501 s5, signed lark 12-08a) the ask / broke / toast say the SIGNED words; skillTo 25: Otto's line 25 lands as a chat line
+//   6. (M501 s5, signed lark 12-08a) the ask / broke / toast say the SIGNED words; skillTo 25: Otto's line 25 lands as a Morel text (s6)
 //   npx tsx scripts/m501-learn-check.mts [--url https://ather.games] [--out docs/looks/m501-s4-2026-12-08]
 import { mkdirSync } from 'node:fs'
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -45,7 +45,8 @@ const tapText = async (p: Page, re: RegExp) => {
 // SIGNED 12-08a (athernyx CANON/game/shimmer-lines-batch-2026-12-08a.md, all MAIN; signed-lines-m501.test diffs the build against it)
 const SIGNED_ASK = "You don't know this one yet, so it would drain a lot of mana and might give nothing. Learn more Prospecting first."
 const SIGNED_BROKE = 'It broke apart. You found nothing.'
-const SIGNED_OTTO_25 = "Otto: Ha! Twenty-five already. You're hitting it square now, Keeper."
+const SIGNED_OTTO_25 = "Ha! Twenty-five already. You're hitting it square now, Keeper."
+const OTTO_TEXT_25 = `Message from Otto: ${SIGNED_OTTO_25}`   // M501 s6: a text through Morel (Alex 12-08), drawn 'Morel: Message from Otto: ...'
 const A = (p: Page, fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)
 try {
   const p = await (await br.createBrowserContext()).newPage()
@@ -168,10 +169,14 @@ try {
   const d5b = delta(h5, await have())
   ok((d5b.earth_crystal ?? 0) > 0 && (d5b.dewl ?? 0) > 0, `5. it pays normally: its crystal + dewls (${JSON.stringify(d5b)})`)
   ok((await skillsSave()) !== xp5, '5. Prospecting XP lands')
-  // 6 · Prospecting 25: Otto's signed milestone line, as a chat line (Otto is not staged in person)
+  // 6 · Prospecting 25: Otto's signed milestone line, as a TEXT through Morel (M501 s6; was a chat line in s5; Otto not staged in person)
   ok(!(await p.evaluate((t: string) => document.body.innerText.includes(t), SIGNED_OTTO_25)), '6. no Otto line before 25')
   ok((await A(p, 'skillTo', 'prospecting', 25)) === 25, '6. Prospecting 25')
-  ok(await poll(() => p.evaluate((t: string) => document.body.innerText.includes(t), SIGNED_OTTO_25), 8000), `6. Otto's line at 25 lands ("${SIGNED_OTTO_25}")`)
+  const ottoLog = () => p.evaluate(() => ((window as any).__morelPing?.log ?? []) as { from: string; line: string }[])
+  ok(await poll(async () => (await ottoLog()).some(e => e.from === 'Otto' && e.line === SIGNED_OTTO_25), 8000), `6. Otto's 25 line lands in the Morel log (${JSON.stringify(await ottoLog())})`)
+  const said = await p.evaluate(() => [...document.querySelectorAll('[data-hud="messages"] [data-say]')].map(e => ({ k: e.getAttribute('data-say'), t: (e as HTMLElement).innerText })))
+  ok(said.some(l => l.k === 'morel' && l.t.includes(OTTO_TEXT_25)), `6. it shows as Morel's line: "Morel: ${OTTO_TEXT_25}" (${JSON.stringify(said)})`)
+  ok(!said.some(l => l.k === 'chat' && l.t.includes(SIGNED_OTTO_25)), '6. no plain Otto chat line any more')
   if (out) await p.screenshot({ path: `${out}/e-otto-25.png` })
   ok(errs.length === 0, `7. 0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
 } catch (e) { ok(false, `aborted: ${String(e).slice(0, 160)}`) } finally { await br.close() }

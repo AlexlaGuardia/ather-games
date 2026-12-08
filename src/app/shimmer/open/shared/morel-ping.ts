@@ -18,3 +18,21 @@ export function morelPing(entryId: string, line: string, from: string, intro = f
   g.__morelPing.ids.push(entryId)
   return true
 }
+
+// ── A TEXT THROUGH MOREL (BETA M501 s6, Alex 12-08: "Just a ping through morel from Otto like a text msg") ──────────────────
+// A folk member's OWN words, carried by the gem like a text message: Morel's line (chime + pulse) reads
+// 'Morel: Message from Otto: <their line>', it stays up as long as a chat line, and it lands in the ping log
+// (window.__morelPing.log, what checks read). No journal marker: a text is not an errand. `intro` = the sender may write
+// before a talk bubble marked them met (Otto's teacher lines: he is the one who taught the trade). Returns whether it went.
+export const MOREL_MESSAGE_TTL = 10
+export const morelMessageText = (from: string, line: string) => `Message from ${from}: ${line}`
+export interface MorelLogEntry { from: string; line: string }
+export function morelMessage(from: string, line: string, intro = false): boolean {
+  if (!line || (!intro && !hasMet(from))) return false
+  hudSay(morelMessageText(from, line), 'morel', MOREL_MESSAGE_TTL)
+  if (typeof window === 'undefined') return true
+  const g = window as unknown as { __morelPing?: { ids: string[]; marker: (id: string) => boolean; log?: MorelLogEntry[] } }
+  g.__morelPing ??= { ids: [], marker: id => markerOn(getJournal().prefs, id) }
+  ;(g.__morelPing.log ??= []).push({ from, line })
+  return true
+}

@@ -57,8 +57,8 @@ export const FIELD_NOTES: { level: number; kind: LearnKind }[] = (Object.keys(PR
 
 /** the big milestones that carry a teacher line (Alex RULED 12-07) */
 export const TEACHER_MILESTONES = [25, 50, 75, 100] as const
-/** who says the milestone lines (Magii RULED 12-08: the Prospecting teacher is OTTO). Delivered as a chat line, Otto is not staged
- *  in person (in-person staging unruled). */
+/** who says the milestone lines (Magii RULED 12-08: the Prospecting teacher is OTTO). Delivered as a TEXT through Morel (M501 s6,
+ *  morel-ping.ts › morelMessage); Otto is not staged in person (in-person staging unruled). */
 export const TEACHER = 'Otto'
 /** SIGNED, word for word (athernyx CANON/game/shimmer-lines-batch-2026-12-08a.md § B, all MAIN; signed-lines-m501.test diffs it) */
 export const TEACHER_LINE: Partial<Record<(typeof TEACHER_MILESTONES)[number], string>> = {
