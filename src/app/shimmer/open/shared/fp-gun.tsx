@@ -349,7 +349,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   // the sights came up every material in the Wilds compiled inside that one frame. Pre-warm instead, while a lens gun is in hand and the
   // sights are down: the render-target variants compile a few objects a frame (a frame stops at its first new program, so the cost is
   // spread, never one stall), once on the draw and again whenever the screen gained programs (a new tile / Hollow kind = new materials).
-  const warm = useRef({ q: [] as { o: THREE.Object3D; k: string }[], at: -1, chunk: 4, done: new Set<string>(), objs: 0 })
+  const warm = useRef({ q: [] as { o: THREE.Object3D; k: string }[], at: -1, chunk: 0, done: new Set<string>(), objs: 0, ms: 0 })
   const warmLens = (m: Model, dt: number) => {
     if (!LENS_WARM.on) return
     const W = warm.current, n0 = gl.info.programs?.length ?? 0
@@ -371,18 +371,23 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     // A program alone was not enough (edesk after-runs 1+2: +0 programs at the first ADS, still a 3.2 s frame): the driver builds the
     // pipeline for a shader x the target's format (RGBA16F) on its first DRAW. So the warm DRAWS: a few queued objects a frame into the
     // lens target, picked out by a spare layer (the scene's lights join it, so the light count and the program are the lens's own).
+    if (dt > 0.2) { W.chunk = 0; return }   // s2: never stack a warm draw on a frame that already hitched (the gun draw's own build)
     const { rt, cam } = ensureEye(m), main = camera as THREE.PerspectiveCamera
     cam.position.copy(main.position); cam.quaternion.copy(main.quaternion); cam.near = main.near; cam.far = main.far; cam.updateProjectionMatrix(); cam.updateMatrixWorld()
     cam.layers.set(WARM_LAYER)
     const pick: { o: THREE.Object3D; fc: boolean }[] = []
     // how many a frame: +1 while frames stay quick (at most 6), back to 1 after a slow one (a cold pipeline costs ~100 ms on the edesk, a warm one ~0)
-    W.chunk = dt > 0.075 ? 1 : Math.min(6, W.chunk + 1)   // run 4: doubling to 64 put ~20 cold ones in ONE warm frame (2217 ms)
+    // s2: every queued key is now a NEW pipeline (no cheap repeats left in the queue), so start at 1 and grow only while the last warm
+    // draw itself was cheap (edesk s2 run 1: starting at 4-5 cold ones put a 1333 ms frame on the gun draw, s1 was 517)
+    W.chunk = dt > 0.075 || W.ms > 12 ? 1 : Math.min(6, W.chunk + 1)   // run 4: doubling to 64 put ~20 cold ones in ONE warm frame (2217 ms)
     while (W.q.length && pick.length < W.chunk) { const { o, k } = W.q.shift()!; if (!o.parent) W.done.delete(k); else { pick.push({ o, fc: o.frustumCulled }); o.layers.enable(WARM_LAYER); o.frustumCulled = false } }
     const lights: THREE.Object3D[] = []
     if (pick.length) scene.traverse(o => { if ((o as THREE.Light).isLight && o.layers.test(main.layers)) { lights.push(o); o.layers.enable(WARM_LAYER) } })
     const was = gl.getRenderTarget(), shadows = gl.shadowMap.autoUpdate
     try {
+      const t0 = performance.now()
       if (pick.length) { gl.shadowMap.autoUpdate = false; gl.setRenderTarget(rt); gl.render(scene, cam) }
+      W.ms = performance.now() - t0
     } finally {
       gl.setRenderTarget(was); gl.shadowMap.autoUpdate = shadows
       for (const { o, fc } of pick) { o.layers.disable(WARM_LAYER); o.frustumCulled = fc }
