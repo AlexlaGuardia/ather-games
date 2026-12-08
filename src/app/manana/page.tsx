@@ -8,7 +8,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import SiteNav from '../_components/SiteNav'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import { mulberry32, type Rng } from '@/lib/arcade/rng'
-import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { dailySeed, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { DailyNo, useDailyNumber } from '@/lib/arcade/DailyNo'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
 import {
   W, H, idx, xy, areAdjacent, reshuffle, swapped, swapMakesMatch, swapDetonation,
@@ -145,6 +146,7 @@ export default function MananaPage() {
   const runStatsRef = useRef<RunStats>(emptyRunStats())
   const runGenRef = useRef(0) // bumped on restart / home: an in-flight cascade from the old run stops applying
   const [mode, setMode] = useState<'endless' | 'daily' | 'quests'>('endless')
+  const dayNo = useDailyNumber() // null on the server + at hydration (prerendered page; the day turns at UTC midnight)
   const modeRef = useRef(mode); modeRef.current = mode
   const [level, setLevel] = useState(0) // quest ladder index
   const levelRef = useRef(0)
@@ -1129,7 +1131,7 @@ export default function MananaPage() {
                   <div className="text-3xl font-bold text-white mb-1 tabular-nums">{fmtScore(score)}</div>
                   <div className="text-[11px] text-slate-400 mb-4">
                     {mode === 'daily'
-                      ? `daily #${dailyNumber()} · ${score >= dailyBest ? 'today’s best!' : `best ${fmtScore(dailyBest)}`}`
+                      ? <>daily #<DailyNo /> · {score >= dailyBest ? 'today’s best!' : `best ${fmtScore(dailyBest)}`}</>
                       : (score >= best ? 'a new best!' : `best ${fmtScore(best)}`)}
                   </div>
                   {(() => { const gap = fromBest(score, mode === 'daily' ? dailyBest : best); return gap !== null && (
@@ -1192,7 +1194,7 @@ export default function MananaPage() {
 
   return (
     <div className="gx-chrome relative min-h-[100svh] overflow-hidden text-slate-200 font-sans" style={{ touchAction: 'manipulation', overscrollBehavior: 'none', animation: boardBloom ? 'manana-bloom .42s cubic-bezier(.2,.7,.3,1.25)' : 'manana-viewin .32s ease-out', ['--gx-accent' as string]: '#ffd884' } as React.CSSProperties}>
-      <ZoneBackdrop zone={zonePin ?? boardZone(mode, { level, targetsHit: milestones, day: dailyNumber() })} />
+      <ZoneBackdrop zone={zonePin ?? boardZone(mode, { level, targetsHit: milestones, day: dayNo ?? 0 })} />
       {/* full-bleed board (its own zone backdrop, M416 s6) — deliberately NOT a cabinet; just
           the room tie so back lands facing the Arcade arch. */}
       <SiteNav gameId="manana" wall={1} gameHome={goHome} homeLabel="Mana'nana Home" soundOn={!muted} onToggleSound={toggleMute} />

@@ -34,7 +34,8 @@ import { ArcadeKeyPlate } from '../_components/ArcadeControls'
 import { gameAccent } from '@/lib/games'
 import DeskPhone from '../_components/DeskPhone'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
-import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { dailySeed, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { DailyNo } from '@/lib/arcade/DailyNo'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 
@@ -242,7 +243,7 @@ export default function WardPage() {
           onClick={(e) => { e.stopPropagation(); onPick(m) }}
           className={`px-3 py-1.5 rounded-sm border transition-colors ${mode === m ? 'text-[#04040a] bg-[#37e6ff] border-[#37e6ff]' : 'text-[#37e6ff]/55 border-[#37e6ff]/25 hover:text-[#37e6ff]'}`}
         >
-          {m === 'daily' ? `daily #${dailyNumber()}` : m}
+          {m === 'daily' ? <>daily #<DailyNo /></> : m}
         </button>
       ))}
     </div>
@@ -410,7 +411,7 @@ export default function WardPage() {
             </p>
             <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">
               {mode === 'daily'
-                ? <>daily #{dailyNumber()} · reached wave {hud.wave} · best {dailyBest.toLocaleString()}{hud.score >= dailyBest && hud.score > 0 ? ' ✦ today’s best' : ''}</>
+                ? <>daily #<DailyNo /> · reached wave {hud.wave} · best {dailyBest.toLocaleString()}{hud.score >= dailyBest && hud.score > 0 ? ' ✦ today’s best' : ''}</>
                 : <>reached wave {hud.wave} · best {hud.hi.toLocaleString()}{hud.score >= hud.hi && hud.score > 0 ? ' ✦ new best' : ''}</>}
             </div>
 

@@ -57,7 +57,8 @@ import Trail from './Trail'
 import { mix, desat, rgba } from './lib/colour'
 import { drawRidge } from './lib/ridges'
 import TitleScene from './TitleScene'
-import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { dailySeed, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { DailyNo } from '@/lib/arcade/DailyNo'
 import { settleRunBest } from '@/lib/arcade/endless-best' // M495: only an endless run raises the endless best
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import ArcadeControls, { ArcadeKeyPlate } from '../_components/ArcadeControls'
@@ -447,7 +448,7 @@ export default function VaultPage() {
               {(['story', 'endless', 'daily'] as const).map((m) => (
                 <button key={m} onClick={() => pickTitleMode(m)}
                   className={`px-3 py-1.5 rounded-sm border transition-colors ${mode === m ? 'text-[#070a12] bg-[#7fe9ff] border-[#7fe9ff]' : 'text-[#7fe9ff]/55 border-[#7fe9ff]/25 hover:text-[#7fe9ff]'}`}>
-                  {m === 'daily' ? `daily #${dailyNumber()}` : m}
+                  {m === 'daily' ? <>daily #<DailyNo /></> : m}
                 </button>
               ))}
             </div>
@@ -484,7 +485,7 @@ export default function VaultPage() {
           {(['story', 'endless', 'daily'] as const).map((m) => (
             <button key={m} onClick={() => pickMode(m)}
               className={`px-3 py-1.5 rounded-sm border transition-colors ${mode === m ? 'text-[#070a12] bg-[#7fe9ff] border-[#7fe9ff]' : 'text-[#7fe9ff]/55 border-[#7fe9ff]/25 hover:text-[#7fe9ff]'}`}>
-              {m === 'daily' ? `daily #${dailyNumber()}` : m}
+              {m === 'daily' ? <>daily #<DailyNo /></> : m}
             </button>
           ))}
         </div>
@@ -518,7 +519,7 @@ export default function VaultPage() {
             crossed <span style={{ color: ACCENT }} className="tabular-nums">{dist}</span> · gathered <span style={{ color: GOLD }} className="tabular-nums">{motes}</span>
           </div>
           {mode === 'daily' && (
-            <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/55 tracking-wider">daily #{dailyNumber()} · best {dailyBest}{score >= dailyBest && score > 0 ? ' ✦ today’s best' : ''}</div>
+            <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/55 tracking-wider">daily #<DailyNo /> · best {dailyBest}{score >= dailyBest && score > 0 ? ' ✦ today’s best' : ''}</div>
           )}
           <p className="text-[10px] leading-relaxed text-[#9fd6e0]/70 max-w-[260px] italic mt-0.5">{DEATH_LINE[cause]}</p>
           <div className="flex flex-wrap items-center justify-center gap-2 mt-2">

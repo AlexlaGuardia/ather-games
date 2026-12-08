@@ -10,7 +10,7 @@ import ArcadeCabinet from '../_components/ArcadeCabinet'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import DeskPhone from '../_components/DeskPhone'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
-import { dailyNumber } from '@/lib/arcade/daily'
+import { DailyNo } from '@/lib/arcade/DailyNo'
 import {
   TEMPLATES,
   type Level,
@@ -341,7 +341,7 @@ export default function RekindlePage() {
               {(['network', 'daily', 'endless'] as const).map((m) => (
                 <button key={m} onClick={() => { if (m !== pick) { sfx.ensure(); sfx.play('select') } setPick(m) }}
                   className={`px-3 py-1.5 rounded-sm border transition-colors ${pick === m ? 'text-[#04040a] bg-[#37e6ff] border-[#37e6ff]' : 'text-[#37e6ff]/55 border-[#37e6ff]/25 hover:text-[#37e6ff]'}`}>
-                  {m === 'daily' ? `daily #${dailyNumber()}` : m}
+                  {m === 'daily' ? <>daily #<DailyNo /></> : m}
                 </button>
               ))}
             </div>

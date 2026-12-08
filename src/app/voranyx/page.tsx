@@ -51,7 +51,8 @@ import { isNewBest, ringNear } from '@/lib/arcade/sfx-takes'
 import { ELEM_COLOR, BLANK, HOT, SKELETON, SKINS, DEFAULT_SKIN, elementColor, skinById, markingFor, type Marking, type Skin } from './lib/serpent'
 import { drawSerpent } from './lib/serpent-draw'
 import { SKIN_TIERS, loadTop, loadSkin, saveSkin, isUnlocked, recordPeak, loadStreak, recordRunDay } from './lib/progress'
-import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { dailySeed, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { DailyNo } from '@/lib/arcade/DailyNo'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import ArcadeControls from '../_components/ArcadeControls'
 import { fmtScore } from '@/lib/arcade/format'
@@ -500,7 +501,7 @@ export default function VoranyxPage() {
               {(['endless', 'daily'] as const).map((m) => (
                 <button key={m} onClick={() => pickMode(m)}
                   className={`px-3 py-1.5 rounded-sm border transition-colors ${mode === m ? 'text-[#04040a] bg-[#37e6ff] border-[#37e6ff]' : 'text-[#37e6ff]/55 border-[#37e6ff]/25 hover:text-[#37e6ff]'}`}>
-                  {m === 'daily' ? `daily #${dailyNumber()}` : m}
+                  {m === 'daily' ? <>daily #<DailyNo /></> : m}
                 </button>
               ))}
             </div>
@@ -543,7 +544,7 @@ export default function VoranyxPage() {
             <p className="text-[11px] leading-relaxed text-[#9fd6e0]/80 italic max-w-[280px]">{taunt(peak)}</p>
             <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">
               {mode === 'daily'
-                ? <>daily #{dailyNumber()} · best {fmtScore(dailyBest)}{peak >= dailyBest && peak > 0 ? ' ✦ today’s best' : ''}</>
+                ? <>daily #<DailyNo /> · best {fmtScore(dailyBest)}{peak >= dailyBest && peak > 0 ? ' ✦ today’s best' : ''}</>
                 : <>best {fmtScore(best)}{peak >= best && peak > 0 ? ' ✦ new best' : ''}</>}
             </div>
             {opened.length > 0 && <div data-vx-opened className="text-[10px] font-mono text-[#f0c860] tracking-wider">skin unlocked: {opened.map((id) => SKINS[id as keyof typeof SKINS].name).join(', ')}</div>}

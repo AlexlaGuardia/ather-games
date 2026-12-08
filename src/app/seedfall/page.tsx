@@ -13,7 +13,8 @@ import DailyLeaderboard from '../_components/DailyLeaderboard'
 import { mulberry32 } from '@/lib/arcade/rng'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
 import { screenMaxW, deckMaxW, cabinetMaxW, canvasDpr } from '@/lib/arcade/fit'
-import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { dailySeed, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { DailyNo } from '@/lib/arcade/DailyNo'
 import {
   makeWorld,
   setInput,
@@ -321,7 +322,7 @@ export default function SeedfallPage() {
                   onClick={() => pickMode(m)}
                   className={`px-3 py-1.5 rounded-sm border transition-colors ${mode === m ? 'text-[#04040a] bg-[#54ffc8] border-[#54ffc8]' : 'text-[#54ffc8]/55 border-[#54ffc8]/25 hover:text-[#54ffc8]'}`}
                 >
-                  {m === 'daily' ? `daily #${dailyNumber()}` : m}
+                  {m === 'daily' ? <>daily #<DailyNo /></> : m}
                 </button>
               ))}
             </div>
@@ -410,7 +411,7 @@ function OverFooter({ mode, score, dailyBest, shared, onShare, onRestart, garden
     <>
       <div className="text-[10px] font-mono text-[#54ffc8]/60 tracking-wider">
         {mode === 'daily'
-          ? <>daily #{dailyNumber()} · best {fmtScore(dailyBest)}{score >= dailyBest && score > 0 ? ' ✦ today’s best' : ''}</>
+          ? <>daily #<DailyNo /> · best {fmtScore(dailyBest)}{score >= dailyBest && score > 0 ? ' ✦ today’s best' : ''}</>
           : <>garden {fmtScore(garden.planted)}{garden.perfect > 0 ? ` · ${fmtScore(garden.perfect)} perfect` : ''}</>}
       </div>
       <div className="flex items-center gap-2 mt-1">

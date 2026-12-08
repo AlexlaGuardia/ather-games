@@ -34,7 +34,8 @@ import { sfx } from './lib/sfx'
 import { isNewBest } from '@/lib/arcade/sfx-takes'
 import { music } from './music'
 import { vo } from './vo'
-import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { dailySeed, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { DailyNo } from '@/lib/arcade/DailyNo'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import DeskPhone from '../_components/DeskPhone'
 import { StartButton, useStartKey } from '../_components/ArcadeStart'
@@ -312,7 +313,7 @@ export default function UpdraftPage() {
               {(['endless', 'daily'] as const).map((m) => (
                 <button key={m} onClick={() => pickMode(m)}
                   className={`px-3 py-1.5 rounded-sm border transition-colors ${mode === m ? 'text-[#04040a] bg-[#37e6ff] border-[#37e6ff]' : 'text-[#37e6ff]/55 border-[#37e6ff]/25 hover:text-[#37e6ff]'}`}>
-                  {m === 'daily' ? `daily #${dailyNumber()}` : m}
+                  {m === 'daily' ? <>daily #<DailyNo /></> : m}
                 </button>
               ))}
             </div>
@@ -338,7 +339,7 @@ export default function UpdraftPage() {
             <div className="gx-value font-mono text-[#e8feff] text-4xl leading-none" style={{ textShadow: '0 0 12px #37e6ff80' }}>{fmtScore(score)}</div>
             <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">
               {mode === 'daily'
-                ? <>daily #{dailyNumber()} · best {fmtScore(dailyBest)}{score >= dailyBest && score > 0 ? ' ✦ today’s best' : ''}</>
+                ? <>daily #<DailyNo /> · best {fmtScore(dailyBest)}{score >= dailyBest && score > 0 ? ' ✦ today’s best' : ''}</>
                 : <>best {fmtScore(best)}{score >= best && score > 0 ? ' ✦ new best' : ''}</>}
             </div>
             <div className="flex items-center gap-2 mt-1">

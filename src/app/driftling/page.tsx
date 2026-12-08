@@ -13,7 +13,8 @@ import { StartButton, useStartKey } from '../_components/ArcadeStart'
 import { mulberry32 } from '@/lib/arcade/rng'
 import { useNoScroll } from '@/lib/arcade/useNoScroll'
 import { screenMaxW, deckMaxW, cabinetMaxW, canvasDpr } from '@/lib/arcade/fit'
-import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { dailySeed, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { DailyNo } from '@/lib/arcade/DailyNo'
 import { settleRunBest } from '@/lib/arcade/endless-best' // M495: only an endless run raises the endless best
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
@@ -388,7 +389,7 @@ export default function DriftlingPage() {
                   style={mode === m
                     ? { color: '#03060f', background: accent, borderColor: accent }
                     : { color: `${accent}8c`, borderColor: `${accent}40` }}>
-                  {m === 'daily' ? `daily #${dailyNumber()}` : m}
+                  {m === 'daily' ? <>daily #<DailyNo /></> : m}
                 </button>
               ))}
             </div>
@@ -419,7 +420,7 @@ export default function DriftlingPage() {
             <div className="gx-title text-lg tracking-[0.3em] uppercase" style={{ color: endReason === 'time' ? accent : '#ff5d6c', textShadow: `0 0 14px ${endReason === 'time' ? accent : '#ff5d6c'}` }}>{endReason === 'time' ? 'The Deep Holds' : 'Swallowed'}</div>
             <div className="gx-value font-mono text-[#e8feff] text-3xl leading-none tabular-nums" style={{ textShadow: `0 0 12px ${accent}80` }}>{fmtScore(score)}</div>
             {mode === 'daily'
-              ? <div className="gx-label text-[10px] font-mono tracking-wider" style={{ color: accent }}>daily #{dailyNumber()} · today&apos;s best {fmtScore(dailyBest)}{score >= dailyBest && score > 0 ? ' ✦' : ''}</div>
+              ? <div className="gx-label text-[10px] font-mono tracking-wider" style={{ color: accent }}>daily #<DailyNo /> · today&apos;s best {fmtScore(dailyBest)}{score >= dailyBest && score > 0 ? ' ✦' : ''}</div>
               : newBest
                 ? <div className="gx-label text-[10px] font-mono tracking-wider" style={{ color: accent }}>✦ new best</div>
                 : best > 0 && <div className="gx-label text-[10px] font-mono text-[#7fd8e6]/45 tracking-wider">best {fmtScore(best)}</div>}

@@ -12,7 +12,8 @@ import ArcadeCabinet from '../_components/ArcadeCabinet'
 import ArcadeControls from '../_components/ArcadeControls'
 import DeskPhone from '../_components/DeskPhone'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
-import { dailySeed, dailyNumber, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { dailySeed, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
+import { DailyNo } from '@/lib/arcade/DailyNo'
 import { settleRunBest } from '@/lib/arcade/endless-best' // M495: only an endless run raises the endless best
 import { fetchDailyBoard, type LbEntry } from '@/lib/arcade/leaderboard'
 import {
@@ -289,7 +290,7 @@ export default function GravitarPage() {
                 <button key={m} type="button" data-gv-mode={m} onPointerDown={(e) => e.stopPropagation()} onClick={() => pickMode(m)}
                   className="px-3 py-1.5 rounded-sm border transition-colors"
                   style={mode === m ? { color: '#04040a', background: ATHER, borderColor: ATHER } : { color: `${ATHER}8c`, borderColor: `${ATHER}40` }}>
-                  {m === 'daily' ? `daily #${dailyNumber()}` : m}
+                  {m === 'daily' ? <>daily #<DailyNo /></> : m}
                 </button>
               ))}
             </div>
@@ -319,7 +320,7 @@ export default function GravitarPage() {
             <div className="font-mono text-[#c86bff] text-lg tracking-[0.3em] uppercase" style={{ textShadow: '0 0 14px #c86bff' }}>Dashed on the rocks</div>
             <div className="font-mono text-[#e8feff] text-3xl tabular-nums leading-none" style={{ textShadow: '0 0 12px #37e6ff80' }}>{fmtScore(score)}</div>
             {mode === 'daily'
-              ? <div className="text-[10px] font-mono tracking-wider" style={{ color: ATHER }}>daily #{dailyNumber()} · today&apos;s best {fmtScore(dailyBest)}{score >= dailyBest && score > 0 ? ' ✦' : ''}</div>
+              ? <div className="text-[10px] font-mono tracking-wider" style={{ color: ATHER }}>daily #<DailyNo /> · today&apos;s best {fmtScore(dailyBest)}{score >= dailyBest && score > 0 ? ' ✦' : ''}</div>
               : <div className="text-[10px] font-mono text-[#7fd8e6]/50 tracking-wider">best {fmtScore(best)}{score >= best && score > 0 ? ' ✦ new best' : ''}</div>}
             <button onClick={restart} className="font-mono text-[11px] tracking-[0.25em] uppercase text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-6 py-2 rounded-sm mt-1" style={{ boxShadow: '0 0 18px #37e6ff80' }}>fly again →</button>
             {mode === 'daily' && (
