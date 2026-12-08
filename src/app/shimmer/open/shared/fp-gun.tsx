@@ -365,7 +365,16 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     const was = gl.getRenderTarget()
     try {
       gl.setRenderTarget(rt)
-      for (let k = 0; W.q.length && k < 48; k++) { const o = W.q.shift()!; if (o.parent) gl.compile(o, cam, scene); if ((gl.info.programs?.length ?? 0) > n0) break }
+      for (let k = 0; W.q.length && k < 48; k++) {
+        const o = W.q.shift()!; if (!o.parent) continue
+        const ms = gl.compile(o, cam, scene)
+        if ((gl.info.programs?.length ?? 0) > n0) {
+          // compile() only STARTS the link; three waits for it on the program's first use (the uniforms + link status), which was the
+          // ADS frame again (edesk after-run 1: +0 programs at ADS, still a 3183 ms frame). Finish it here, one program a frame.
+          for (const mt of ms) (gl.properties.get(mt) as { currentProgram?: { getUniforms(): unknown } }).currentProgram?.getUniforms()
+          break
+        }
+      }
     } finally { gl.setRenderTarget(was) }
     if (!W.q.length) W.at = gl.info.programs?.length ?? 0
   }
