@@ -30,7 +30,26 @@ export function CityView({ city }: { city: City }) {
 // M502 s3 PERF (+2.85 -> <= +2 ms): shells cast shadows within 60 m (s2: 90; the detail meshes still cast within CITY_NEAR_M), and
 // every box drops its BOTTOM face (never seen: a block stands on its ground) = 10 triangles, not 12. __city.tune({ shadowR, far })
 // moves the shadow radius / a far cap at runtime for a same-page A/B (the check reads variants), never saved.
-export const CITY_NEAR_M = 40, CITY_SHADOW_R = 60, CITY_REJUDGE_M = 4
+// M502 s4 PERF (s3 +3.0 ms = street-level FILL, not calls/tris): the sun's shadow map covers only a box SUN_SHADOW.half (16 m)
+// round the keeper (shared/sun-shadow.ts), so a wall further off samples the map for nothing (three returns 'lit' outside the
+// shadow camera). A shell RECEIVES the shadow only within CITY_RECV_R (its own Lambert program, the far chunks draw one without the
+// shadow taps: the same pixels), and shells CAST within CITY_SHADOW_R 40 (s3: 60; a 3-storey wall 40 m off cannot reach the 32 m
+// box). __city.tune also takes { recvR, mat: 'basic' (unlit, a baked face shade: a read only, it changes the look), order } so the
+// check reads each lever on the same page.
+export const CITY_NEAR_M = 40, CITY_SHADOW_R = 40, CITY_RECV_R = 32, CITY_REJUDGE_M = 4
+export interface CityTune { shadowR: number; far: number; recvR: number; mat: 'lambert' | 'basic'; order: number }
+export const cityTuneOf = (o?: Partial<CityTune> | null): CityTune => ({ shadowR: o?.shadowR ?? CITY_SHADOW_R, far: o?.far ?? Infinity, recvR: o?.recvR ?? CITY_RECV_R, mat: o?.mat ?? 'lambert', order: o?.order ?? CITY_RENDER_ORDER })
+/** what a chunk d m off (its AABB from the camera) draws: shown (fog cull / far cap), detail (near), casts, receives the sun shadow */
+export function chunkLod(d: number, cull: number, t: CityTune, hasDetail: boolean) {
+  const show = d < cull
+  return { show, near: show && hasDetail && d < CITY_NEAR_M, cast: show && d < t.shadowR, recv: show && t.mat === 'lambert' && d < t.recvR }
+}
+/** s4 read: the box with a baked per-face shade in its vertex colours (top 1, sides 0.72..0.88) for the unlit 'basic' variant */
+export function shadedBox(): THREE.BufferGeometry {
+  const g = bottomlessBox(), n = g.getAttribute('normal'), col = new Float32Array(n.count * 3)
+  for (let i = 0; i < n.count; i++) { const y = n.getY(i), x = n.getX(i), z = n.getZ(i), f = y > 0.5 ? 1 : x > 0.5 ? 0.86 : x < -0.5 ? 0.72 : z > 0.5 ? 0.8 : 0.88; col.set([f, f, f], i * 3) }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g
+}
 /** a unit box on [0,1]^3 without its bottom (-y) face */
 export function bottomlessBox(): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0.5, 0.5, 0.5)
@@ -72,20 +91,23 @@ const setPart = (m: THREE.InstancedMesh, i: number, o: THREE.Object3D, c: THREE.
 function ChunkedCityView({ city }: { city: City }) {
   const grp = useRef<THREE.Group>(null)
   const geo = useMemo(() => bottomlessBox(), [])
-  const tune = useRef({ shadowR: CITY_SHADOW_R, far: Infinity })
+  const tune = useRef(cityTuneOf())
   const mat = useMemo(() => new THREE.MeshLambertMaterial({ flatShading: true }), [])
+  // s4: the far shells' own Lambert (no shadow taps) and the unlit read variant; one material per receive state = no program flips
+  const matFar = useMemo(() => new THREE.MeshLambertMaterial({ flatShading: true }), [])
+  const unlit = useMemo(() => ({ geo: shadedBox(), mat: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(0.9, 0.9, 0.9) }) }), [])
   const chunks = useMemo(() => lodChunksOf(city), [city])
   // the meshes, built once per city (imperative: a few hundred meshes flip visible/castShadow without a React render)
   const meshes = useMemo(() => {
     const o = new THREE.Object3D(), c = new THREE.Color()
     return chunks.map(ch => {
-      const shell = new THREE.InstancedMesh(geo, mat, ch.shell.length + ch.boxes.length), boxM: THREE.Matrix4[] = []
+      const shell = new THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>(geo, mat, ch.shell.length + ch.boxes.length), boxM: THREE.Matrix4[] = []
       ch.shell.forEach((pi, i) => { const p = city.parts[pi]; setPart(shell, i, o, c, p.x0, p.y0, p.z0, p.x1, p.y1, p.z1, TINT[p.kind], p.b) })
       for (const q of ch.boxes) { const r = enterBox(city, q.b, ch.detail); setPart(shell, q.at, o, c, r[0], r[1], r[2], r[3], r[4], r[5], TINT.wall, q.b); boxM.push(o.matrix.clone()) }
       shell.receiveShadow = true; shell.castShadow = false; shell.renderOrder = CITY_RENDER_ORDER; shell.name = 'm502-city-shell'; shell.computeBoundingSphere()
-      let detail: THREE.InstancedMesh | null = null
+      let detail: THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material> | null = null
       if (ch.detail.length) {
-        detail = new THREE.InstancedMesh(geo, mat, ch.detail.length)
+        detail = new THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>(geo, mat, ch.detail.length)
         ch.detail.forEach((pi, i) => { const p = city.parts[pi]; setPart(detail!, i, o, c, p.x0, p.y0, p.z0, p.x1, p.y1, p.z1, TINT[p.kind], p.b) })
         detail.receiveShadow = true; detail.castShadow = true; detail.renderOrder = CITY_RENDER_ORDER; detail.visible = false; detail.name = 'm502-city-detail'; detail.computeBoundingSphere()
       }
@@ -93,9 +115,9 @@ function ChunkedCityView({ city }: { city: City }) {
     })
   }, [chunks, city, geo, mat])
   useEffect(() => () => { for (const m of meshes) { m.shell.dispose(); m.detail?.dispose() } }, [meshes])
-  useEffect(() => () => { geo.dispose(); mat.dispose() }, [geo, mat])
+  useEffect(() => () => { geo.dispose(); mat.dispose(); matFar.dispose(); unlit.geo.dispose(); unlit.mat.dispose() }, [geo, mat, matFar, unlit])
   const last = useRef({ x: Infinity, z: Infinity, t: 0, cull: 0 })
-  const tally = useRef({ shells: 0, near: 0, shadow: 0 })
+  const tally = useRef({ shells: 0, near: 0, shadow: 0, recv: 0 })
   useFrame(({ camera, scene }, dt) => {
     const L = last.current, p = camera.position
     L.t += dt
@@ -104,19 +126,22 @@ function ChunkedCityView({ city }: { city: City }) {
     const cull = Math.min(tune.current.far, cam.isPerspectiveCamera && cam.zoom >= 1 ? fogCullDistance(fog, cam.fov, cam.aspect) : Infinity)
     if (Math.hypot(p.x - L.x, p.z - L.z) < CITY_REJUDGE_M && L.t < 1 && cull === L.cull) return
     L.x = p.x; L.z = p.z; L.t = 0; L.cull = cull
-    let shells = 0, near = 0, shadow = 0
+    let shells = 0, near = 0, shadow = 0, recv = 0
+    const T = tune.current, basic = T.mat === 'basic'
     for (const m of meshes) {
       const { ch } = m, dx = Math.max(ch.x0 - p.x, 0, p.x - ch.x1), dz = Math.max(ch.z0 - p.z, 0, p.z - ch.z1), d = Math.hypot(dx, dz)
-      const show = d < cull, nr = show && d < CITY_NEAR_M && !!m.detail
-      m.shell.visible = show; m.shell.castShadow = show && d < tune.current.shadowR
+      const lod = chunkLod(d, cull, T, !!m.detail), show = lod.show, nr = lod.near
+      m.shell.visible = show; m.shell.castShadow = lod.cast; m.shell.receiveShadow = lod.recv
+      m.shell.material = basic ? unlit.mat : lod.recv ? mat : matFar; m.shell.geometry = basic ? unlit.geo : geo; m.shell.renderOrder = T.order
+      if (m.detail) { m.detail.material = basic ? unlit.mat : mat; m.detail.geometry = basic ? unlit.geo : geo; m.detail.renderOrder = T.order; m.detail.receiveShadow = !basic }
       if (nr !== m.near) {
         m.near = nr; if (m.detail) m.detail.visible = nr
         ch.boxes.forEach((q, i) => m.shell.setMatrixAt(q.at, nr ? ZERO : m.boxM[i]))
         m.shell.instanceMatrix.needsUpdate = true
       }
-      shells += +show; near += +nr; shadow += +m.shell.castShadow
+      shells += +show; near += +nr; shadow += +m.shell.castShadow; recv += +(show && lod.recv)
     }
-    tally.current = { shells, near, shadow }
+    tally.current = { shells, near, shadow, recv }
   })
   useEffect(() => {
     const w = window as unknown as { __city?: unknown }
@@ -128,7 +153,7 @@ function ChunkedCityView({ city }: { city: City }) {
       streets: city.cells.filter(c => c === 'street').length, lotCells: city.cells.filter(c => c === 'lot').length, yards: city.cells.filter(c => c === 'yard').length,
       drawn: () => grp.current?.visible ? city.parts.length : 0, hide: (v: boolean) => { if (grp.current) grp.current.visible = !v },
       lod: () => ({ ...tally.current, chunks: chunks.length, ...tune.current }),
-      tune: (o: { shadowR?: number; far?: number } | null) => { tune.current = { shadowR: o?.shadowR ?? CITY_SHADOW_R, far: o?.far ?? Infinity }; last.current.t = 9 },
+      tune: (o: Partial<CityTune> | null) => { tune.current = cityTuneOf(o); last.current.t = 9 },
       // [x0, z0, x1, z1, y, storeys, door side | null, steps, street sides, wings]
       footprints: () => b.map(q => [q.x0, q.z0, q.x1, q.z1, q.y, q.storeys, q.door?.side ?? null, q.door?.steps ?? 0, (['w', 'e', 'n', 's'] as const).filter(s => side(q, s)).join(''), (q.wings ?? []).map(r => [r.x0, r.z0, r.x1, r.z1])]),
       reserved: city.reserved ?? null,

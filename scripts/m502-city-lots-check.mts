@@ -131,8 +131,10 @@ try {
     console.log(`  READING perf same page (${PAIRS} pairs, street level): DRAWN ${col(on, 0).toFixed(1)} ms, ${col(on, 1).toFixed(0)} calls, ${(col(on, 2) / 1000).toFixed(0)}k tris / HIDDEN ${col(off, 0).toFixed(1)} ms, ${col(off, 1).toFixed(0)} calls, ${(col(off, 2) / 1000).toFixed(0)}k tris; frame delta median ${med(dms) >= 0 ? '+' : ''}${med(dms).toFixed(1)} ms (${dms.map(x => x.toFixed(1)).join(' ')})`)
     ok(col(on, 1) > col(off, 1) && col(on, 2) > col(off, 2), `drawn adds calls + tris over hidden (+${(col(on, 1) - col(off, 1)).toFixed(0)} calls, +${((col(on, 2) - col(off, 2)) / 1000).toFixed(0)}k tris)`)
     console.log(`  READING D' perf vs the +2 ms target: paired delta median ${med(dms) >= 0 ? '+' : ''}${med(dms).toFixed(2)} ms (${med(dms) <= 2 ? 'WITHIN' : 'OVER'} +2; s1 read +4.5..+4.9, 110/67 calls, 259k/147k tris); lod ${JSON.stringify(await p.evaluate(() => (window as any).__city.lod?.()))}`)
-    // s3: A/B READS of the LOD levers on the same page (__city.tune, runtime only): shadow radius / a far cap, 2 pairs each
-    if (await p.evaluate(() => !!(window as any).__city?.tune)) for (const v of [{ shadowR: 0 }, { shadowR: 90 }, { far: 400 }, { shadowR: 0, far: 400 }]) {
+    // s3: A/B READS of the LOD levers on the same page (__city.tune, runtime only), 2 pairs each. s4: the default receives the sun
+    // shadow within 32 m + casts within 40; read against s3's (every shell receives, casts 60), the unlit 'basic' shell (look
+    // change: a read only), the city drawn in the ground's order (order 0: does drawing it first buy early-z?), no city shadows at all
+    if (await p.evaluate(() => !!(window as any).__city?.tune)) for (const v of [{ recvR: 1e9, shadowR: 60 }, { mat: 'basic' }, { order: 0 }, { shadowR: 0, recvR: 0 }]) {
       await p.evaluate((o: unknown) => (window as any).__city.tune(o), v as unknown)
       const vd: number[] = [], vc: number[] = []
       for (let r = 0; r < 2; r++) {
