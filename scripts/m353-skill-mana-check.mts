@@ -93,16 +93,30 @@ const travel = async (t: Pick) => {
   }
   return false
 }
-// a reload lands the keeper back in the Wilds where it stood (another tile): travel, stand, and re-try until it is really there
-const goTree = async (t: Pick) => {
-  for (let k = 0; k < 3; k++) {
-    if (!await travel(t)) continue
-    await sleep(3000 * k)
-    await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), t.wx + (t.sx - t.lx), t.wz + (t.sz - t.lz)); await sleep(1500); await frame()
-    const s = await A<{ px: number; pz: number }>('state()')
-    if (Math.hypot(s.px - t.wx, s.pz - t.wz) > 9) { console.log(`   ${t.id}: stood at ${s.px.toFixed(0)},${s.pz.toFixed(0)}, again`); continue }
-    for (let i = 0; i < 16; i++) { await aimAt(p, t.wx, t.wz, 1.0); await frame(); if (await A('aim()') === t.id) return true; await sleep(500) }
+// a reload lands the keeper back in the Wilds where it stood (another tile): travel, stand, and re-try until it is really there.
+// M446 s20 (m352's f38c1bf0a): the offline v2 pick only names the TILE (entry); the Starwillow worked is one the GAME holds there
+// (window.__wildsNodes, a lone tree, m417's rule): offline Starwillows "no aim" ~1.5 min each on the EliteDesk (s19 run 1208-113747).
+// On success t carries the held tree's id + spot; the next level's reload goes back to that same held tree.
+type GN = { id: string; x: number; z: number; kind: string }
+const loneHeld = (all: GN[], kind: string) => all.filter(t => t.kind === kind && !all.some(o => o !== t && (Math.hypot(o.x - t.x, o.z - t.z) < 3 || (o.x > t.x && o.x < t.x + 15 && Math.abs(o.z - t.z) < 3))))
+const OFFS = [[6, 0], [-6, 0], [0, 6], [0, -6]]
+const aimHeld = async (o: { id: string; x: number; z: number }) => {
+  for (const [dx, dz] of OFFS) {
+    await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), o.x + dx, o.z + dz); await sleep(1500); await frame()
+    for (let i = 0; i < 6; i++) { await aimAt(p, o.x, o.z, 1.0); await frame(); if (await A('aim()') === o.id) return true; await sleep(500) }
   }
+  return false
+}
+const triedTile = new Set<string>(), heldOk = new Set<Pick>()
+const goTree = async (t: Pick) => {
+  if (heldOk.has(t)) { for (let k = 0; k < 3; k++) { if (await travel(t) && await aimHeld({ id: t.id, x: t.wx, z: t.wz })) return true } return false }
+  if (triedTile.has(t.tile)) return false; triedTile.add(t.tile)
+  if (!await travel(t)) return false
+  let all: GN[] = []
+  for (let i = 0; i < 30; i++) { all = ((await p.evaluate((x, z) => (window as any).__wildsNodes?.(x, z, 400) ?? null, t.wx, t.wz)) as { trees: GN[] } | null)?.trees ?? []; if (all.some(o => o.kind === 'starwillow')) break; await frame(); await sleep(1000) }
+  const d = (o: GN) => Math.hypot(o.x - t.wx, o.z - t.wz), cands = loneHeld(all, 'starwillow').sort((a, b) => d(a) - d(b)).slice(0, 4)
+  console.log(`   ${t.tile}: the game holds ${all.filter(o => o.kind === 'starwillow').length} starwillow near the entry; lone: ${cands.map(o => o.id).join(', ') || 'none'}`)
+  for (const o of cands) if (await aimHeld(o)) { t.id = o.id; t.wx = o.x; t.wz = o.z; heldOk.add(t); return true }
   return false
 }
 const goCrystal = async (P: Pick) => { for (let k = 0; k < 2; k++) if (await goCrystal1(P)) return true; return false }
