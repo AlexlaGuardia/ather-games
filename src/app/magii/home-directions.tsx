@@ -8,7 +8,9 @@ import { HOME_COPY, fill, hms, msToNextDay, tavernProgress, heroTavern, heroSrc,
 import { COLLECTIONS, buildDeck, getCollectionEntry, type Card as CardType } from './lib/data'
 import { tavernLine } from '@/lib/magi-taverns'
 import { STAKES } from '@/lib/purse-rules'
-import { hearthBody } from '../shimmer/ui/hearth-fonts'   // Nunito 800: the rounded bold face the hub kit wants (already self-hosted)
+import { hearthBody } from '../shimmer/ui/hearth-fonts'
+import { CardsTab, useMyDecks, type MyDecks } from './cards-tab'
+import type { ChosenDeck } from './deck-builder'   // Nunito 800: the rounded bold face the hub kit wants (already self-hosted)
 
 // BETA M503 s1 (magi lane, 2026-12-08): THREE main-screen directions for Alex to judge, behind ?home=a|b|c on /magi.
 // The default url is untouched (page.tsx only swaps this in when the flag is set). Each is a WORKING screen on the real
@@ -53,6 +55,8 @@ export interface HomeProps {
   taverns: ReactNode
   /** refusal / offer lines the lobby already owns (buy-in refused, table full, tutorial offer) */
   notes?: ReactNode
+  /** M511 s1 (hub b): the ACTIVE saved deck -> what Play deals (the page's setMyDeck) */
+  onDeck?: (d: ChosenDeck | null) => void
 }
 
 type Sheet = 'shop' | 'cards' | 'taverns' | 'social' | 'menu' | null
@@ -159,6 +163,8 @@ export function HomeDirection(p: HomeProps) {
   const data = useHomeData(p.real)
   const prog = tavernProgress(p.games)
   const purseWord = p.real ? HOME_COPY.marks : HOME_COPY.coins
+  // M511 s1: hub b owns the deck list (the Cards tab); a / c keep the shipped DeckBuilder in their sheet
+  const my = useMyDecks(p.variant === 'b' && p.real, p.onDeck)
   const sheets = (
     <>
       <SheetView open={sheet === 'shop'} title={HOME_COPY.store} onClose={() => setSheet(null)}>{p.shop}</SheetView>
@@ -183,7 +189,7 @@ export function HomeDirection(p: HomeProps) {
       </SheetView>
     </>
   )
-  const common = { p, data, prog, purseWord, setSheet }
+  const common = { p, data, prog, purseWord, setSheet, my }
   return (
     <div className={p.variant === 'b' ? `mh mh-round ${hearthBody.variable}` : 'mh'} data-magi-home={p.variant}>
       <style>{KIT + FINISH_CSS}</style>
@@ -217,7 +223,7 @@ function TavernHero({ t }: { t: { id: string; accent: string } }) {
   )
 }
 
-type Common = { p: HomeProps; data: ReturnType<typeof useHomeData>; prog: ReturnType<typeof tavernProgress>; purseWord: string; setSheet: (s: Sheet) => void }
+type Common = { p: HomeProps; data: ReturnType<typeof useHomeData>; prog: ReturnType<typeof tavernProgress>; purseWord: string; setSheet: (s: Sheet) => void; my: MyDecks }
 
 /** the collection picker (the lobby's, compact): pick an owned deck, or unlock one */
 function DeckPicker(p: HomeProps) {
@@ -300,20 +306,32 @@ function DoorHome({ p, data, prog, purseWord, setSheet }: Common) {
 }
 
 // ── b · HUB (the card-battler layout grammar, Magi's data) ───────────────────────────────────────────────────────────────
-function HubHome({ p, data, prog, setSheet }: Common) {
+function HubHome({ p, data, prog, setSheet, my }: Common) {
   const hero = useHeroTavern(p.games)
+  // M511 s1: Cards is a FULL tab (like Play), not a sheet
+  const [tab, setTab] = useState<'play' | 'cards'>('play')
+  const deckLine = p.real && my.activeDeck ? my.activeDeck.name : p.deckLabel
   const unbought = data.singles.length
   const hidden = prog.total - prog.found
   const tabs: { k: string; label: string; badge?: number; on?: () => void; active?: boolean }[] = [
     { k: 'shop', label: HOME_COPY.store, badge: unbought || undefined, on: () => setSheet('shop') },
-    { k: 'cards', label: HOME_COPY.cards, badge: data.coll?.packets || undefined, on: () => setSheet('cards') },
-    { k: 'play', label: HOME_COPY.play, active: true },
+    { k: 'cards', label: HOME_COPY.cards, badge: data.coll?.packets || undefined, on: () => setTab('cards'), active: tab === 'cards' },
+    { k: 'play', label: HOME_COPY.play, on: () => setTab('play'), active: tab === 'play' },
     { k: 'taverns', label: HOME_COPY.taverns, badge: hidden || undefined, on: () => setSheet('taverns') },
     { k: 'social', label: HOME_COPY.social, on: () => setSheet('social') },   // M503 s3: How to play moved into the menu
   ]
   return (
-    <div className="mh-hub-bg fixed inset-0 overflow-hidden" style={{ zIndex: 5 }} data-home-scroller>
+    <div className="mh-hub-bg fixed inset-0 overflow-hidden" style={{ zIndex: 5 }} data-home-scroller data-home-tab-on={tab}>
+      {tab === 'cards' && (
+        <div className="absolute inset-x-0 top-0 bottom-[70px] overflow-y-auto overscroll-contain" data-home-cards-tab>
+          <div className="max-w-md mx-auto px-3 pt-2 pb-4">
+            <p className="mh-out text-white text-[22px] font-black mb-2">{HOME_COPY.cards}</p>
+            <CardsTab real={p.real} my={my} collectionsPicker={<DeckPicker {...p} />} />
+          </div>
+        </div>
+      )}
       {/* M503 s3: the Play screen is FIXED (no scroll): the hero block takes what is left and shrinks first */}
+      {tab === 'play' && (
       <div className="h-full flex flex-col px-3 pt-2 pb-[82px] max-w-md mx-auto">
         {/* (1) slim top bar (M503 s3): Tokens + Marks + the menu. TODO(M503): Tokens are a canon/design gap (what they are,
             how they are earned); the chip is a placeholder wired to nothing until Magii rules it. */}
@@ -367,8 +385,14 @@ function HubHome({ p, data, prog, setSheet }: Common) {
             <span className="mh-out text-white">{HOME_COPY.play}</span>
           </button>
         </div>
-        <div className="mt-3 shrink-0"><Stakes p={p} dark /></div>
+        {/* M511 s1: the ACTIVE deck's name (what Play deals); tap = the Cards tab */}
+        <button onClick={() => setTab('cards')} className="mt-2 mx-auto flex items-center gap-1.5 shrink-0" data-home-active-deck={deckLine}>
+          <span className="text-[11px] text-white/70 font-bold">{HOME_COPY.deck}</span>
+          <span className="mh-out text-white text-[14px] font-extrabold truncate max-w-[220px]">{deckLine}</span>
+        </button>
+        <div className="mt-2 shrink-0"><Stakes p={p} dark /></div>
       </div>
+      )}
       {/* (6) the bottom tab bar */}
       <nav className="fixed bottom-0 inset-x-0 z-10 border-t-[3px] border-[#1b0f06]" style={{ background: 'linear-gradient(#3b2a4f,#1d1229)' }} data-home-tabs>
         <div className="max-w-md mx-auto grid grid-cols-5 h-[70px]">

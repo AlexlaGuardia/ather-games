@@ -37,7 +37,7 @@ const a = upsertGoogleAccount('dummy-m390-decks', null, null)
 if (!a.username) { const c = claimUsername(a.user_id, 'dummy_decks'); if (!c.ok) throw new Error(`claim: ${JSON.stringify(c)}`) }
 const uid = a.user_id
 D.getMyDeck(uid)   // tables exist
-for (const t of ['purses', 'purse_migrations', 'purse_tables', 'magi_cards', 'magi_packets', 'magi_decks', 'magi_deck_current']) accountsDb().prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(uid)
+for (const t of ['purses', 'purse_migrations', 'purse_tables', 'magi_cards', 'magi_packets', 'magi_decks', 'magi_deck_current', 'magi_deck_list']) accountsDb().prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(uid)
 P.migrate(uid, 'magi:local', 10)
 ok(C.getCollection(uid).total === 0 && D.getMyDeck(uid).starter, 'reset: no cards, starter deck')
 

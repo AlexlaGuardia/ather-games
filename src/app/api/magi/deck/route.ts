@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { readSessionToken, SESSION_COOKIE } from '@/lib/accounts/session'
 import { sameOriginPost } from '@/lib/accounts/save-guards'
-import { getDeckByRef, getMyDeck, ownedFinishes, resetDeck, saveDeck } from '@/lib/accounts/magi-decks'
+import { getDeckByRef, getMyDeck, listDecks, newDeck, ownedFinishes, renameDeck, resetDeck, saveDeck, setActiveDeck } from '@/lib/accounts/magi-decks'
+import { getCollection } from '@/lib/accounts/magi-collection'
 import { DECK } from '@/app/magii/lib/deck'
 import { GRID } from '@/app/magii/lib/deck-grid'
 
@@ -12,7 +13,13 @@ import { GRID } from '@/app/magii/lib/deck-grid'
 //   POST { grid }       → save the 24-slot grid: the SERVER checks it against the grid rule and your own collection;
 //                         illegal (empty slot, wrong rune/element, duplicate, two rows one rune, unowned card or finish,
 //                         extra fields) = 400 { errors }, nothing saved. → { deck: { ref, cards (24 x4 = 96), grid } }
-//   POST { op: 'starter' } → back to the starter deck
+//   POST { op: 'starter' } → the ACTIVE deck back to the starter deck
+// M511 s1 (several saved decks, one active; the GET also carries decks: [{ n, name, ref, active, grid, starter }] and
+// collection: [{ id, finish, n }] = the cards the account holds, with counts, for the Cards tab's grouped collection):
+//   POST { grid, n }            → save into deck n (no n = the active deck); same validation as above
+//   POST { op: 'new', name? }   → a new deck (starter grid, not active), at most MAX_DECKS
+//   POST { op: 'name', n, name }→ rename deck n (1..20 printable chars)
+//   POST { op: 'active', n }    → deck n is what your tables deal
 const NOSTORE = { 'cache-control': 'no-store' }
 const auth = (req: NextRequest) => readSessionToken(req.cookies.get(SESSION_COOKIE)?.value)?.user_id ?? null
 
@@ -25,7 +32,8 @@ export function GET(req: NextRequest) {
   }
   const userId = auth(req)
   if (!userId) return NextResponse.json({ error: 'Sign in first' }, { status: 401 })
-  return NextResponse.json({ deck: getMyDeck(userId), owned: ownedFinishes(userId), rules: { ...DECK, ...GRID } }, { headers: NOSTORE })
+  return NextResponse.json({ deck: getMyDeck(userId), decks: listDecks(userId), owned: ownedFinishes(userId), collection: getCollection(userId).cards,
+    rules: { ...DECK, ...GRID } }, { headers: NOSTORE })
 }
 
 export async function POST(req: NextRequest) {
@@ -36,10 +44,20 @@ export async function POST(req: NextRequest) {
   if (!b || typeof b !== 'object') return NextResponse.json({ error: 'Body must be JSON' }, { status: 400 })
   if (b.op === 'starter' && Object.keys(b).length === 1) {
     resetDeck(userId)
-    return NextResponse.json({ deck: getMyDeck(userId) }, { headers: NOSTORE })
+    return NextResponse.json({ deck: getMyDeck(userId), decks: listDecks(userId) }, { headers: NOSTORE })
   }
-  if (Object.keys(b).some(k => k !== 'grid')) return NextResponse.json({ error: 'Unknown field' }, { status: 400, headers: NOSTORE })
-  const r = saveDeck(userId, b.grid)
+  const only = (...ks: string[]) => Object.keys(b).every(k => ks.includes(k))
+  if (b.op !== undefined) {
+    const r = b.op === 'new' && only('op', 'name') ? newDeck(userId, b.name)
+      : b.op === 'name' && only('op', 'n', 'name') ? renameDeck(userId, b.n, b.name)
+      : b.op === 'active' && only('op', 'n') ? setActiveDeck(userId, b.n)
+      : null
+    if (!r) return NextResponse.json({ error: 'Unknown op' }, { status: 400, headers: NOSTORE })
+    if (!r.ok) return NextResponse.json({ error: r.errors[0] }, { status: 400, headers: NOSTORE })
+    return NextResponse.json({ deck: getMyDeck(userId), decks: r.value }, { headers: NOSTORE })
+  }
+  if (!only('grid', 'n')) return NextResponse.json({ error: 'Unknown field' }, { status: 400, headers: NOSTORE })
+  const r = saveDeck(userId, b.grid, b.n)
   if (!r.ok) return NextResponse.json({ error: 'Not a legal deck', errors: r.errors.slice(0, 12) }, { status: 400, headers: NOSTORE })
-  return NextResponse.json({ deck: { ...r.value, starter: false } }, { headers: NOSTORE })
+  return NextResponse.json({ deck: getMyDeck(userId), saved: { ...r.value, starter: false }, decks: listDecks(userId) }, { headers: NOSTORE })
 }

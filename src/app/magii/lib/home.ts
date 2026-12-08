@@ -46,6 +46,23 @@ export const HOME_COPY = {
   social: 'Social',
   socialSoon: 'Social is coming',
   socialStub: 'Nothing here yet.',
+  // M511 s1 (hub b CARDS tab): placeholders for @lark. Signed words reused as-is elsewhere: Deck, Save deck, Starter deck,
+  // GRID_LINES (the grid refusals); sleeve colour names are store.ts's.
+  activeDeck: 'Active',
+  setActive: 'Play this one',
+  newDeck: 'New deck',
+  rename: 'Rename',
+  deckNamePh: 'Deck name',
+  collection: 'Your cards',
+  setOf: '{n} / 3',
+  needSet: 'You need all three {rune} cards.',
+  pickSlot: 'Pick a slot for it',
+  rowSwap: 'Swaps the whole row',
+  sleeve: 'Sleeve',
+  saved: 'Saved',
+  saveName: 'Save',
+  unsaved: 'Not saved yet',
+  signInDecks: 'Sign in to build decks.',
 } as const
 export const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''))
 

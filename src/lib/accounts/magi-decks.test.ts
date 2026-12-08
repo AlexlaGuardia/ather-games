@@ -80,6 +80,46 @@ ok(D.getMyDeck(A).starter, 'reset = back to the starter')
 ok(D.getDeckByRef('deck_zzzzzzzzzzzz') === null && D.getDeckByRef("x' OR 1=1") === null, 'unknown / junk ref = null')
 ok(D.ownedFinishes(B).length === 24 && D.ownedFinishes(A).length > 24, 'owned list: house 24 + packet cards')
 
+// ── M511 s1: several saved decks, one active ──
+{
+  const C2 = upsertGoogleAccount('g-deck-c', null, null).user_id
+  // a pre-M511 account (one saved deck in magi_deck_current, no list yet) migrates to deck 1, active
+  const pre = 'deck_pre000000000'
+  accountsDb().prepare('INSERT INTO magi_decks (ref, user_id, cards, at, grid) VALUES (?, ?, ?, ?, ?)').run(pre.slice(0, 17), C2, JSON.stringify(STARTER), 1, JSON.stringify(STARTER_GRID))
+  accountsDb().prepare('INSERT INTO magi_deck_current (user_id, ref) VALUES (?, ?)').run(C2, pre.slice(0, 17))
+  const l0 = D.listDecks(C2)
+  ok(l0.length === 1 && l0[0].n === 1 && l0[0].active && l0[0].ref === pre.slice(0, 17) && l0[0].name === 'Deck 1', '★ migration: the one existing deck becomes deck 1, active')
+  ok(D.getMyDeck(C2).ref === pre.slice(0, 17), 'migration leaves the dealt deck unchanged')
+  // a fresh account: deck 1 = starter, active
+  const E = upsertGoogleAccount('g-deck-e', null, null).user_id
+  const e0 = D.listDecks(E)
+  ok(e0.length === 1 && e0[0].starter && e0[0].active && e0[0].grid.length === 24, 'a fresh account has deck 1 = the starter, active')
+  const n2 = D.newDeck(E, 'Storm rush')
+  ok(n2.ok && n2.value.length === 2 && n2.value[1].n === 2 && n2.value[1].name === 'Storm rush' && !n2.value[1].active, '★ new deck 2, named, not active')
+  ok(!D.newDeck(E, '   ').ok && !D.newDeck(E, 'x'.repeat(21)).ok && !D.newDeck(E, 7).ok, 'blank / too long / non-string names refused')
+  ok(D.cleanDeckName('  a\u0000b\u202e  c ') === 'ab c', 'control + bidi chars stripped from a name')
+  // save into deck 2 (not active): current stays the starter
+  const s2 = D.saveDeck(E, STARTER_GRID, 2)
+  ok(s2.ok && D.getMyDeck(E).starter, 'saving a non-active deck does not change what the table deals')
+  const a2 = D.setActiveDeck(E, 2)
+  ok(a2.ok && a2.value.find(d => d.n === 2)!.active && !a2.value.find(d => d.n === 1)!.active, '★ set active: exactly one active deck')
+  ok(s2.ok && D.getMyDeck(E).ref === s2.value.ref, '★ the active deck is what the table deals (magi_deck_current follows it)')
+  ok(D.renameDeck(E, 2, 'Tide').ok && D.listDecks(E)[1].name === 'Tide', 'rename')
+  ok(!D.renameDeck(E, 9, 'x').ok && !D.setActiveDeck(E, 9).ok && !D.setActiveDeck(E, '2').ok, 'unknown / non-integer deck refused')
+  ok(!D.saveDeck(E, STARTER_GRID, 9).ok, 'save into a missing deck refused')
+  // saving the active deck (no n) moves current with it
+  const s3 = D.saveDeck(E, STARTER_GRID)
+  ok(s3.ok && s3.value.n === 2 && D.getMyDeck(E).ref === s3.value.ref, 'a save with no n goes to the ACTIVE deck')
+  ok(D.setActiveDeck(E, 1).ok && D.getMyDeck(E).starter, 'back to deck 1 (starter) = no current row = starter deals')
+  for (let i = 0; i < 10; i++) D.newDeck(E)
+  ok(D.listDecks(E).length === D.MAX_DECKS && !D.newDeck(E).ok, `at most ${D.MAX_DECKS} decks`)
+  ok(D.listDecks(E)[2].name === 'Deck 3', 'a default name is Deck {n}')
+  // a forged illegal grid into deck 2 is refused, deck 2 unchanged
+  const before = D.listDecks(E)[1].ref
+  const forged2 = STARTER_GRID.slice(); forged2[0] = forged2[6]
+  ok(!D.saveDeck(E, forged2, 2).ok && D.listDecks(E)[1].ref === before, '★ a forged illegal grid into another deck is refused, nothing written')
+}
+
 try { accountsDb().close() } catch { /* */ }
 try { unlinkSync(path) } catch { /* */ }
 console.log(failures ? `\n${failures} FAILED, ${passes} passed` : `\nALL PASS (${passes})`)

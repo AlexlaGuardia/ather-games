@@ -63,7 +63,7 @@ ok(/picture of your garden, all from our server/.test(page), 'deletion lists the
   ok(page.includes('<Section title="Magi">'), 'the Magi section title is the signed MAIN title')
   // The last signed line is only true while deleteAccount erases every magi_*/purse* table (G4, M496).
   const lazy = schema.match(/LAZY_PLAYER_TABLES = \[([\s\S]*?)\]/)?.[1] ?? ''
-  for (const t of ['magi_cards', 'magi_decks', 'magi_deck_current', 'magi_packets', 'magi_store_buys', 'magi_sleeves', 'magi_profile',
+  for (const t of ['magi_cards', 'magi_decks', 'magi_deck_current', 'magi_deck_list', 'magi_packets', 'magi_store_buys', 'magi_sleeves', 'magi_profile',
     'purses', 'purse_tables', 'purse_moves', 'purse_migrations', 'purse_anomalies'])
     ok(lazy.includes(`'${t}'`), `★ deleteAccount erases \`${t}\` (the page promises it)`)
 }
