@@ -4,9 +4,9 @@
 // V tufts + dots (B) / both (comic); path pebble outlines; stone cracks; loam/soil dashes), no tile pixels, no new texture.
 // Legs: live, comic, comicA, comicB. Each visits the garden, the Glade lawn and the Wilds meadow (v1), shoots CLOSE + MID, reads
 // rAF frame time, GL draws per frame and texture upload bytes; (the 4th zone, the ?wilds2 Meadows plane, was retired
-// with the map, M396 12-04). The 'comic' leg also runs a SAME-PAGE A/B per zone (window.__groundComic.on off/on, alternated, 3x, medians).
+// with the map, M396 12-04). The 'comic' leg also runs a SAME-PAGE A/B per zone (window.__groundComic.on off/on, PAIRED rounds, median of pair deltas).
 // Asserts (M445 12-07: comic = default): ?ground2=0 has no __groundComic, the bare url has mode 0; each comic leg has it with its mode (0/1/2) and the 16 KB noise;
-// 0 page / 0 shader errors; same-page comic frame time <= off + 3 ms per zone; comic texture bytes <= live + 64 KB; the garden
+// 0 page / 0 shader errors; same-page median paired delta (comic - off) <= +3 ms per zone; comic texture bytes <= live + 64 KB; the garden
 // lawn differs on screen from live. Draws/frame are READ, not asserted (separate loads drift).
 //   npx tsx scripts/m286s5-comic-check.mts [--url https://ather.games] [--gl d3d12|swiftshader] [--out dir] [--b64 1]
 // Wilds legs: run on the EliteDesk only (tools/edesk-check.sh), never in the box browser.
@@ -17,7 +17,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { wildsAt } from './lib/wilds-tp.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m286s5-comic'), gl = flag('--gl', 'd3d12')
-const B64 = flag('--b64', '0') === '1', VW = 1280, VH = 800
+const B64 = flag('--b64', '0') === '1', VW = 1280, VH = 800, PAIRS = +flag('--pairs', '5')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let pass = 0; const fails: string[] = []; const errs: string[] = []; const shaderErrs: string[] = []
@@ -36,7 +36,7 @@ const MODE: Record<string, number> = { comic: 0, comicA: 1, comicB: 2 }
 const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const glEnv = gl === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
 const br = await puppeteer.launch({ env: glEnv as Record<string, string>, protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', ...glArgs] })
-const ft: Record<string, number> = {}, draws: Record<string, number> = {}, ab: Record<string, [number, number]> = {}, texB: Record<string, number> = {}, mem: Record<string, unknown> = {}
+const ft: Record<string, number> = {}, draws: Record<string, number> = {}, ab: Record<string, [number, number, number]> = {}, texB: Record<string, number> = {}, mem: Record<string, unknown> = {}
 
 /** WebGL hook (before any page script): draw-call counter + texture upload bytes (level 0, 4 B/px) */
 const HOOK = () => {
@@ -110,14 +110,24 @@ async function spot(p: Page, leg: string, zone: string, yaw: number | null) {
   texB[`${zone}-${leg}`] = await p.evaluate(() => (window as any).__m286.texBytes)
   mem[`${zone}-${leg}`] = await p.evaluate(() => (window as any).__glMemory?.() ?? null)
   if (leg === 'comic' && await p.evaluate(() => !!(window as any).__groundComic?.on)) {
-    const offs: number[] = [], ons: number[] = []
-    for (let r = 0; r < 3; r++) for (const v of [false, true]) {
-      await p.evaluate((v: boolean) => (window as any).__groundComic.on(v), v); await sleep(800)
-      ;(v ? ons : offs).push((await frames(p, 3500))[0])
+    // M445 (world-M502s1 12-08): PAIRED rounds, like m445-shader-split: each pair = off + on back to back on this page, the camera
+    // re-aimed before every sample and the idle camera held off (a 1 px mousemove every 2 s), the order flipped every pair (off,on /
+    // on,off) so a slow drift cancels; the bound reads the MEDIAN of the per-pair deltas (on - off), so a run-to-run baseline swing
+    // (1208: off 27.4 one run, 31+ the next) no longer moves it. Bound unchanged: +3 ms.
+    await p.evaluate(() => { const w = window as any; if (!w.__m286hold) w.__m286hold = setInterval(() => window.dispatchEvent(new MouseEvent('mousemove', { movementX: 1 } as MouseEventInit)), 2000) })
+    const offs: number[] = [], ons: number[] = [], deltas: number[] = []
+    for (let r = 0; r < PAIRS; r++) {
+      const pair: Record<string, number> = {}
+      for (const v of r % 2 ? [true, false] : [false, true]) {
+        await p.evaluate((v: boolean) => (window as any).__groundComic.on(v), v); await look(-0.28); await sleep(900)
+        pair[String(v)] = (await frames(p, 3500))[0]
+      }
+      offs.push(pair.false); ons.push(pair.true); deltas.push(pair.true - pair.false)
     }
-    const med = (a: number[]) => a.slice().sort((x, y) => x - y)[1]
-    ab[zone] = [med(offs), med(ons)]
-    console.log(`  READING ${zone} same-page frame ms: comic off ${offs.map(x => x.toFixed(1))} on ${ons.map(x => x.toFixed(1))}`)
+    await p.evaluate(() => (window as any).__groundComic.on(true))
+    const med = (a: number[]) => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2 }
+    ab[zone] = [med(offs), med(ons), med(deltas)]
+    console.log(`  READING ${zone} same-page paired frame ms: off ${offs.map(x => x.toFixed(1))} on ${ons.map(x => x.toFixed(1))} delta ${deltas.map(x => (x >= 0 ? '+' : '') + x.toFixed(1))}`)
   }
   console.log(`  READING ${zone} ${leg} [${gl} ${VW}]: frame ${t.toFixed(1)} ms (${(1000 / t).toFixed(1)} fps), ${d.toFixed(0)} draws/frame, tex upload ${(texB[`${zone}-${leg}`] / 1048576).toFixed(2)} MB, glMemory ${JSON.stringify(mem[`${zone}-${leg}`])}`)
 }
@@ -192,7 +202,7 @@ async function sheet() {
 try { for (const l of LEGS) await run(l); await sheet() } catch (e) { ok(false, `crashed: ${String(e).slice(0, 300)}`) }
 for (const z of ZONES) {
   console.log(`  READING ${z}: separate-load frame ms ${LEGS.map(l => `${l} ${ft[`${z}-${l}`]?.toFixed(1)}`).join(' / ')}; draws/frame ${LEGS.map(l => draws[`${z}-${l}`]?.toFixed(0)).join(' / ')}; tex upload MB ${LEGS.map(l => (texB[`${z}-${l}`] / 1048576)?.toFixed(2)).join(' / ')}`)
-  const A = ab[z]; ok(!!A && A[1] <= A[0] + 3, `${z}: same-page frame time comic on ${A?.[1]?.toFixed(1)} ms vs off ${A?.[0]?.toFixed(1)} ms (<= +3 ms)`)
+  const A = ab[z]; ok(!!A && A[2] <= 3, `${z}: same-page paired frame time, median of ${PAIRS} pair deltas comic on - off ${A?.[2] >= 0 ? '+' : ''}${A?.[2]?.toFixed(1)} ms <= +3 ms (medians on ${A?.[1]?.toFixed(1)} / off ${A?.[0]?.toFixed(1)} ms)`)
   for (const l of LEGS.slice(1)) ok(texB[`${z}-${l}`] != null && texB[`${z}-${l}`] <= texB[`${z}-tiles`] + 65536, `${z}: ${l} texture upload ${texB[`${z}-${l}`]} B <= tiles ${texB[`${z}-tiles`]} B + 64 KB`)
 }
 try {

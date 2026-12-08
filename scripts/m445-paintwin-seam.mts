@@ -46,6 +46,9 @@ try {
   const gp = () => p.evaluate(() => (window as any).__groundPaint ?? null) as Promise<any>
   const at = async (x: number, z: number, settle: number) => { await wildsAt(p, x, z, { yaw: YAW, pin: true, log: false, settle }); await p.evaluate((y: number, pt: number) => (window as any).__ather.look?.(y, pt), YAW, PITCH); await sleep(3000) }
   await at(PLAZA.x, PLAZA.z, 20000)
+  // hold the idle camera off (shared/idle-mode.ts, M91: it drifts the view after 25 s with no input) the way m445-shader-split does:
+  // a synthetic 1 px mousemove every 2 s (ignored by the unlocked walker). Without it every triple read 'moving' (1208-125103/-125526).
+  await p.evaluate(() => { setInterval(() => window.dispatchEvent(new MouseEvent('mousemove', { movementX: 1 } as MouseEventInit)), 2000) })
   const g0 = await gp()
   console.log('  READING window at the plaza:', JSON.stringify(g0))
   ok(g0?.on === 1 && g0?.cells > 0, `bare url plaza: the comic ground draws the paint (${g0?.cells} cells)`)
@@ -58,7 +61,10 @@ try {
     // counts only when all three poses match (camera xz + yaw); up to 6 tries. A seam/pop = B1 differs from BOTH A shots more than
     // they differ from each other.
     const pose = () => p.evaluate(() => { const s = (window as any).__ather.state(), c = (window as any).__groundPaint?.fade; return JSON.stringify({ yaw: +s.yaw.toFixed(3), x: +(c?.[0] ?? 0).toFixed(2), z: +(c?.[1] ?? 0).toFixed(2) }) }) as Promise<string>
-    const shot = async (f: string) => { const ps = await pose(); await p.screenshot({ path: `${out}/${f}.png` }); return ps === await pose() ? ps : 'moving' }
+    // a pose matches within 0.01 rad / 5 cm (m445-shader-split's rule): the pinned camera's yaw wobbles ~0.003 rad between reads,
+    // far below a pixel of ground at the plaza; a real turn (idle camera, a stray about) is tenths of a radian
+    const near = (u: any, v: any) => !!u && !!v && Math.abs(u.yaw - v.yaw) < 0.01 && Math.hypot(u.x - v.x, u.z - v.z) < 0.05
+    const shot = async (f: string) => { const ps = await pose(); await p.screenshot({ path: `${out}/${f}.png` }); return near(JSON.parse(ps), JSON.parse(await pose())) ? ps : 'moving' }
     const n0 = (await gp()).recentres
     let done = false, g1: any = null
     for (let t = 0; t < 6 && !done; t++) {
@@ -71,7 +77,8 @@ try {
       await p.evaluate((x: number, z: number) => (window as any).__groundComic.winAt(x, z), cam[0], cam[1]); await sleep(900)
       const pa2 = await shot('c2-window-back-on-camera')
       console.log(`  READING try ${t + 1}: pose A1 ${pa} B1 ${pb} A2 ${pa2}; window B1 ${JSON.stringify(g1.rect)} (on camera ${JSON.stringify(g0.rect)})`)
-      if (pa !== 'moving' && pa === pb && pb === pa2) done = true
+      const P3 = [pa, pb, pa2].map(x => x === 'moving' ? null : JSON.parse(x))
+      if (near(P3[0], P3[1]) && near(P3[1], P3[2])) done = true
     }
     ok(done, 'a still triple (same pose for A1, B1, A2)')
     ok(!!g1 && g1.rect[0] !== g0.rect[0] && g1.rect[1] !== g0.rect[1] && g1.recentres > n0, `the window really moved off the camera for B1 (${JSON.stringify(g0.rect)} -> ${JSON.stringify(g1?.rect)})`)
