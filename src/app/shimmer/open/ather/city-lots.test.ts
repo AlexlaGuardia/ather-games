@@ -2,6 +2,7 @@
 // Run: npx tsx src/app/shimmer/open/ather/city-lots.test.ts
 import { paintedLots, buildLotCity, onLot, lotCityFromUrl, buildingAt, fitLots, reservedHit, LOT_MIN_BLOCK, CITY_CELL, SIDEWALK } from './city'
 import { GP_CELL, gpKey, pathOf, type GroundPaint } from './ground-paint'
+import { bottomlessBox } from './city-view'
 
 let pass = 0
 const fails: string[] = []
@@ -101,12 +102,27 @@ ok(c.chunk! > 0 && c.gates.length === 0 && c.route.length === 0 && c.visit === n
   // reserved land: a circle / rect keeps every footprint and wing off it
   const res = buildLotCity('m502', g, flat, { clear: [{ x: -100, z: -100, r: 30 }], rects: [{ x0: 60, z0: -130, x1: 90, z1: -100 }] })
   ok(res.buildings.length > 0 && res.buildings.every(b => rects(b).every(r => !reservedHit(r.x0, r.z0, r.x1, r.z1, [{ x: -100, z: -100, r: 30 }], [{ x0: 60, z0: -130, x1: 90, z1: -100 }]))), 'reserved circles + rects: no footprint or wing on them')
+  // M502 s3: busy street land (a trunk in a street cell: the Wilds grow trees there, only lots keep them out) is no wing's
+  const trunks: { x0: number; z0: number; x1: number; z1: number }[] = []
+  for (let s = -144; s <= 144; s += 48) for (let t = -140; t < 140; t += 6) { const x = s + 5.1, z = t + 1; trunks.push({ x0: x - 0.4, z0: z - 0.4, x1: x + 0.4, z1: z + 0.4 }, { x0: z - 0.4, z0: x - 0.4, x1: z + 0.4, z1: x + 0.4 }) }
+  const hitT = (x0: number, z0: number, x1: number, z1: number) => trunks.some(q => q.x0 < x1 && q.x1 > x0 && q.z0 < z1 && q.z1 > z0)
+  const plain = buildLotCity('m502', g, flat).buildings.reduce((n, b) => n + rects(b).filter(r => hitT(r.x0, r.z0, r.x1, r.z1)).length, 0)
+  const bz = buildLotCity('m502', g, flat, { busyRect: hitT }), onTrunk = bz.buildings.reduce((n, b) => n + rects(b).filter(r => hitT(r.x0, r.z0, r.x1, r.z1)).length, 0)
+  ok(plain > 20 && onTrunk === 0 && bz.buildings.some(b => b.wings?.length), `busy street cells: 0 footprints / wings on a trunk (${onTrunk}; without busyRect ${plain}), wings still grow (${bz.buildings.filter(b => b.wings?.length).length})`)
   // wings are solid to the walker and buildingAt finds them
   const wb = c.buildings.find(b => b.wings?.length && !b.enter)!, w0 = wb.wings![0], wx = (w0.x0 + w0.x1) / 2, wz = (w0.z0 + w0.z1) / 2
   ok(c.solids(wx - 0.1, wb.y + 1, wz - 0.1, wx + 0.1, wb.y + 1.2, wz + 0.1).length > 0 && buildingAt(c, wx, wz)?.id === wb.id, 'a wing is solid and buildingAt finds its building')
   // the fit alone: two lots facing over an unpainted run meet halfway (fair rounds)
   const fl = fitLots(g, g.cells, g.paint!, () => false)
   ok(fl.size === lotCells, 'fitLots fits every lot')
+}
+
+// ── M502 s3 perf: the chunked city's box has no bottom face (10 triangles, the top and four sides kept) ──
+{
+  const bx = bottomlessBox(), ix = bx.getIndex()!, pos = bx.getAttribute('position'), n = ix.count / 3
+  let bottom = 0, top = 0
+  for (let t = 0; t < n; t++) { const ys = [0, 1, 2].map(k => pos.getY(ix.getX(t * 3 + k))); if (ys.every(y => y === 0)) bottom++; if (ys.every(y => y === 1)) top++ }
+  ok(n === 10 && bottom === 0 && top === 2, `bottomless box: ${n} triangles, ${bottom} on the bottom, ${top} on the top`)
 }
 
 // ── the flag ──

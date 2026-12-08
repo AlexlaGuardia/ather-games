@@ -57,6 +57,8 @@ export interface City {
   reserved?: { circles: { x: number; z: number; r: number }[]; rects: Rect[] }
   /** M502 s2: the page's live solids other than the city (settlement houses, zone builds) over a rect: count (the overlap probe) */
   liveSolids?: (x0: number, z0: number, x1: number, z1: number) => number
+  /** M502 s3: the same live solids NAMED (e.g. 'tree@-989,-1135', 'house@x,z', 'box 2x3x1@x,z'), what the overlap probe reports */
+  liveHits?: (x0: number, z0: number, x1: number, z1: number) => string[]
 }
 
 // ── M360 s7b (Alex 12-03: "denser"): the maze's nodes every 3 cells, not 2, so between two streets stand TWO lots (back to back,
@@ -474,7 +476,7 @@ export function onLot(g: LotGrid, x: number, z: number): boolean {
   return i >= 0 && j >= 0 && i < g.nx && j < g.nz && g.cells[i + j * g.nx] === 'lot'
 }
 /** the city on a lot grid: busy / clear / unloaded lots become yards, then one building per lot (M360's loop) */
-export function buildLotCity(seed: string, g: LotGrid, ground: (x: number, z: number) => number, opts: { busy?: (x: number, z: number, r: number) => number; clear?: { x: number; z: number; r: number }[]; rects?: Rect[] } = {}): City {
+export function buildLotCity(seed: string, g: LotGrid, ground: (x: number, z: number) => number, opts: { busy?: (x: number, z: number, r: number) => number; busyRect?: (x0: number, z0: number, x1: number, z1: number) => boolean; clear?: { x: number; z: number; r: number }[]; rects?: Rect[] } = {}): City {
   const C = CITY_CELL, { nx, nz, x0: X0, z0: Z0 } = g, cells = g.cells.slice()
   for (let k = 0; k < cells.length; k++) {
     if (cells[k] !== 'lot') continue
@@ -482,7 +484,9 @@ export function buildLotCity(seed: string, g: LotGrid, ground: (x: number, z: nu
     const inClear = (opts.clear ?? []).some(q => Math.max(Math.abs(cx - q.x) - C / 2, 0) ** 2 + Math.max(Math.abs(cz - q.z) - C / 2, 0) ** 2 < q.r * q.r)
     if (inClear || reservedHit(x, z, x + C, z + C, undefined, opts.rects) || ![[x, z], [x + C, z], [x, z + C], [x + C, z + C]].every(([a, b]) => Number.isFinite(ground(a, b))) || (opts.busy && opts.busy(cx, cz, C / 2) > 0)) cells[k] = 'yard'
   }
-  const fit = g.paint ? fitLots(g, cells, g.paint, (x0, z0, x1, z1) => reservedHit(x0, z0, x1, z1, opts.clear, opts.rects)) : undefined
+  // M502 s3: a wing's 2 m street cell is also kept off busy land (a Wilds trunk, a settlement house, land not loaded): s2 yarded
+  // only LOT cells, so wings grew onto the trees standing in the street cells (prod: 385 buildings met a live solid)
+  const fit = g.paint ? fitLots(g, cells, g.paint, (x0, z0, x1, z1) => reservedHit(x0, z0, x1, z1, opts.clear, opts.rects) || !!opts.busyRect?.(x0, z0, x1, z1)) : undefined
   const { buildings, parts, solids, at } = standCity(towerRng(seed + ':lots'), X0, Z0, nx, nz, cells, ground, fit)
   return { seed, x0: X0, z0: Z0, nx, nz, cells, buildings, parts, gates: [], route: [], visit: null, solids, at, chunk: LOT_CHUNK_M, reserved: { circles: opts.clear ?? [], rects: opts.rects ?? [] } }
 }
@@ -519,7 +523,7 @@ export function reservedHit(x0: number, z0: number, x1: number, z1: number, circ
 /** each 'lot' cell's footprint + wings grown out to its paint (see above); `blocked` = a reserved world rect */
 export function fitLots(g: { x0: number; z0: number; nx: number; nz: number }, cells: CellKind[], paint: Uint8Array, blocked: (x0: number, z0: number, x1: number, z1: number) => boolean): Map<number, FitLot> {
   const P = CITY_CELL / GP_CELL, { nx, nz } = g, W = nx * P, H = nz * P, G = GP_CELL
-  const owner = new Int32Array(W * H).fill(-1)
+  const owner = new Int32Array(W * H).fill(-1), seenB = new Uint8Array(W * H)
   const lots: number[] = []
   cells.forEach((c, k) => { if (c !== 'lot') return; lots.push(k); const i = k % nx, j = Math.floor(k / nx); for (let r = j * P; r < j * P + P; r++) for (let c2 = i * P; c2 < i * P + P; c2++) owner[c2 + r * W] = k })
   const kindAt = (i: number, j: number) => (i < 0 || j < 0 || i >= nx || j >= nz ? null : cells[i + j * nx])
@@ -527,7 +531,9 @@ export function fitLots(g: { x0: number; z0: number; nx: number; nz: number }, c
     if (c < 0 || r < 0 || c >= W || r >= H) return false
     const m = c + r * W
     if (paint[m] || owner[m] !== -1 || cells[Math.floor(c / P) + Math.floor(r / P) * nx] !== 'street') return false
-    return !blocked(g.x0 + c * G, g.z0 + r * G, g.x0 + (c + 1) * G, g.z0 + (r + 1) * G)
+    // blocked is asked once per 2 m cell (s3: it reads the live land, a trunk query per cell)
+    if (!seenB[m]) seenB[m] = blocked(g.x0 + c * G, g.z0 + r * G, g.x0 + (c + 1) * G, g.z0 + (r + 1) * G) ? 2 : 1
+    return seenB[m] === 1
   }
   const SD: Side[] = ['w', 'e', 'n', 's']
   // a side's strips: line = the sub-cell row/column index the strip sits on, [a0, a1) its run along the side

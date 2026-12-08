@@ -27,7 +27,18 @@ export function CityView({ city }: { city: City }) {
 // A chunk beyond the fog's cull distance (the Wilds fog paints everything past it out: shared/fog-cull) draws nothing; a near chunk
 // draws its detail and zero-scales its enterables' boxes in its shell; only chunks within SHADOW_R cast shadows. Re-judged when the
 // camera has moved CITY_REJUDGE_M (or every second), never per mesh per frame. ──
-export const CITY_NEAR_M = 40, CITY_SHADOW_R = 90, CITY_REJUDGE_M = 4
+// M502 s3 PERF (+2.85 -> <= +2 ms): shells cast shadows within 60 m (s2: 90; the detail meshes still cast within CITY_NEAR_M), and
+// every box drops its BOTTOM face (never seen: a block stands on its ground) = 10 triangles, not 12. __city.tune({ shadowR, far })
+// moves the shadow radius / a far cap at runtime for a same-page A/B (the check reads variants), never saved.
+export const CITY_NEAR_M = 40, CITY_SHADOW_R = 60, CITY_REJUDGE_M = 4
+/** a unit box on [0,1]^3 without its bottom (-y) face */
+export function bottomlessBox(): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0.5, 0.5, 0.5)
+  const ix = g.getIndex()!, keep: number[] = []
+  // BoxGeometry's groups: px, nx, py, ny, pz, nz (6 indices each); drop ny (group 3)
+  for (const gr of g.groups) if (gr.materialIndex !== 3) for (let i = gr.start; i < gr.start + gr.count; i++) keep.push(ix.getX(i))
+  g.setIndex(keep); g.clearGroups(); return g
+}
 /** drawn BEFORE the ground (opaque, renderOrder first): a building's depth then rejects the comic ground's fragments behind it, so
  *  the city does not pay for ground nobody sees (three sorts opaque by renderOrder, then material, then depth) */
 export const CITY_RENDER_ORDER = -1
@@ -60,7 +71,8 @@ const setPart = (m: THREE.InstancedMesh, i: number, o: THREE.Object3D, c: THREE.
 /** M502: the painted-lot city (chunked, LOD, fog-culled); __city.hide(v) hides it (a same-page perf A/B) */
 function ChunkedCityView({ city }: { city: City }) {
   const grp = useRef<THREE.Group>(null)
-  const geo = useMemo(() => { const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0.5, 0.5, 0.5); return g }, [])
+  const geo = useMemo(() => bottomlessBox(), [])
+  const tune = useRef({ shadowR: CITY_SHADOW_R, far: Infinity })
   const mat = useMemo(() => new THREE.MeshLambertMaterial({ flatShading: true }), [])
   const chunks = useMemo(() => lodChunksOf(city), [city])
   // the meshes, built once per city (imperative: a few hundred meshes flip visible/castShadow without a React render)
@@ -89,14 +101,14 @@ function ChunkedCityView({ city }: { city: City }) {
     L.t += dt
     const cam = camera as THREE.PerspectiveCamera
     const fog = scene.fog instanceof THREE.Fog ? Math.max(scene.fog.far, DAY.fogFar * LEVERS[qualityTier()].drawMul) : null
-    const cull = cam.isPerspectiveCamera && cam.zoom >= 1 ? fogCullDistance(fog, cam.fov, cam.aspect) : Infinity
+    const cull = Math.min(tune.current.far, cam.isPerspectiveCamera && cam.zoom >= 1 ? fogCullDistance(fog, cam.fov, cam.aspect) : Infinity)
     if (Math.hypot(p.x - L.x, p.z - L.z) < CITY_REJUDGE_M && L.t < 1 && cull === L.cull) return
     L.x = p.x; L.z = p.z; L.t = 0; L.cull = cull
     let shells = 0, near = 0, shadow = 0
     for (const m of meshes) {
       const { ch } = m, dx = Math.max(ch.x0 - p.x, 0, p.x - ch.x1), dz = Math.max(ch.z0 - p.z, 0, p.z - ch.z1), d = Math.hypot(dx, dz)
       const show = d < cull, nr = show && d < CITY_NEAR_M && !!m.detail
-      m.shell.visible = show; m.shell.castShadow = show && d < CITY_SHADOW_R
+      m.shell.visible = show; m.shell.castShadow = show && d < tune.current.shadowR
       if (nr !== m.near) {
         m.near = nr; if (m.detail) m.detail.visible = nr
         ch.boxes.forEach((q, i) => m.shell.setMatrixAt(q.at, nr ? ZERO : m.boxM[i]))
@@ -115,11 +127,13 @@ function ChunkedCityView({ city }: { city: City }) {
       wings: b.reduce((n, q) => n + (q.wings?.length ?? 0), 0),
       streets: city.cells.filter(c => c === 'street').length, lotCells: city.cells.filter(c => c === 'lot').length, yards: city.cells.filter(c => c === 'yard').length,
       drawn: () => grp.current?.visible ? city.parts.length : 0, hide: (v: boolean) => { if (grp.current) grp.current.visible = !v },
-      lod: () => ({ ...tally.current, chunks: chunks.length }),
+      lod: () => ({ ...tally.current, chunks: chunks.length, ...tune.current }),
+      tune: (o: { shadowR?: number; far?: number } | null) => { tune.current = { shadowR: o?.shadowR ?? CITY_SHADOW_R, far: o?.far ?? Infinity }; last.current.t = 9 },
       // [x0, z0, x1, z1, y, storeys, door side | null, steps, street sides, wings]
       footprints: () => b.map(q => [q.x0, q.z0, q.x1, q.z1, q.y, q.storeys, q.door?.side ?? null, q.door?.steps ?? 0, (['w', 'e', 'n', 's'] as const).filter(s => side(q, s)).join(''), (q.wings ?? []).map(r => [r.x0, r.z0, r.x1, r.z1])]),
       reserved: city.reserved ?? null,
-      overlapsLive: city.liveSolids ? () => { const f = city.liveSolids!; return b.flatMap(q => [[q.x0, q.z0, q.x1, q.z1], ...(q.wings ?? []).map(r => [r.x0, r.z0, r.x1, r.z1])].filter(([x0, z0, x1, z1]) => f(x0, z0, x1, z1) > 0).map(r => [q.id, ...r])) } : null,
+      // [building, x0, z0, x1, z1, 'what it meets' (M502 s3: named, e.g. 'tree@-989,-1135 | prop@...')] per footprint / wing that meets one
+      overlapsLive: city.liveSolids ? () => { const f = city.liveSolids!, h = city.liveHits; return b.flatMap(q => [[q.x0, q.z0, q.x1, q.z1], ...(q.wings ?? []).map(r => [r.x0, r.z0, r.x1, r.z1])].filter(([x0, z0, x1, z1]) => f(x0, z0, x1, z1) > 0).map(r => [q.id, ...r, h ? h(r[0], r[1], r[2], r[3]).join(' | ') : '?'])) } : null,
       at: (x: number, y: number, z: number, r = 0.08) => city.solids(x - r, y - r, z - r, x + r, y + r, z + r).map(p => `${p.kind}#${p.b}`) }
     return () => { delete w.__city }
   }, [city, chunks])

@@ -1364,10 +1364,22 @@ function AtherSliceGame() {
       const bs = liveCities().find(c => c.id === 'brightstead')
       for (const st of net?.settlements ?? []) if (!bs || Math.hypot(st.x - bs.ring.x, st.z - bs.ring.z) < bs.ring.r + 60) clear.push({ x: st.x, z: st.z, r: LOT_CITY_SETTLEMENT_R })
       for (const d of bs?.districts ?? []) clear.push({ x: d.champ.x, z: d.champ.z, r: LOT_CITY_CHAMP_R })
-      const c = buildLotCity('brightstead', lotGrid.current, ww.heightAt, { busy, clear, rects: zoneClearRects(wildsZones) })
       // the walker's shape carries a city's parts (withCity, any build of it): a CityPart (kind + b) is never counted
       const cityPart = (b: object) => 'kind' in b && 'b' in b
-      c.liveSolids = (x0, z0, x1, z1) => settlementSolids(x0, z0, x1, z1).filter(b => b.x0 < x1 && b.x1 > x0 && b.z0 < z1 && b.z1 > z0).length + ww.shape.solids(x0, -1e3, z0, x1, 1e3, z1).filter(b => !cityPart(b) && b.x0 < x1 && b.x1 > x0 && b.z0 < z1 && b.z1 > z0 && b.y1 - b.y0 < 300).length
+      // M502 s3: what stands on the live land over a rect, NAMED (a Wilds trunk box is noClimb; a settlement house; else its size)
+      const G0 = lotGrid.current, gx1 = G0.x0 + G0.nx * 8, gz1 = G0.z0 + G0.nz * 8, inGrid = (b: { x0: number; z0: number; x1: number; z1: number }) => b.x1 > G0.x0 && b.x0 < gx1 && b.z1 > G0.z0 && b.z0 < gz1
+      const zoneB = zonePartBoxes(wildsParts).filter(inGrid), propB = wildsSceneryBoxes.filter(inGrid)
+      const liveHits = (x0: number, z0: number, x1: number, z1: number) => {
+        const meets = (b: { x0: number; z0: number; x1: number; z1: number }) => b.x0 < x1 && b.x1 > x0 && b.z0 < z1 && b.z1 > z0
+        const at = (b: { x0: number; z0: number; x1: number; z1: number }) => `@${Math.round((b.x0 + b.x1) / 2)},${Math.round((b.z0 + b.z1) / 2)}`
+        return [...settlementSolids(x0, z0, x1, z1).filter(meets).map(b => `house${at(b)}`), ...zoneB.filter(meets).map(b => `zone build${at(b)}`), ...propB.filter(meets).map(b => `prop${at(b)}`),
+          ...ww.shape.solids(x0, -1e3, z0, x1, 1e3, z1).filter(b => !cityPart(b) && meets(b) && b.y1 - b.y0 < 300).map(b => `${(b as { noClimb?: boolean }).noClimb ? 'tree' : `box ${(b.x1 - b.x0).toFixed(1)}x${(b.y1 - b.y0).toFixed(1)}x${(b.z1 - b.z0).toFixed(1)}`}${at(b)}`)]
+      }
+      // M502 s3: a wing's 2 m street cell stays off busy land too (s2 grew wings onto the street cells' trees: 385 on prod)
+      const busyRect = (x0: number, z0: number, x1: number, z1: number) => ![[x0, z0], [x1, z1]].every(([a, b]) => Number.isFinite(ww.heightAt(a, b))) || liveHits(x0, z0, x1, z1).length > 0
+      const c = buildLotCity('brightstead', lotGrid.current, ww.heightAt, { busy, busyRect, clear, rects: zoneClearRects(wildsZones) })
+      c.liveHits = liveHits
+      c.liveSolids = (x0, z0, x1, z1) => liveHits(x0, z0, x1, z1).length
       return c
     }
     if (!tower || !ww || !towerOn || !cityFromUrl(location.search)) return null
@@ -1375,7 +1387,7 @@ function AtherSliceGame() {
     // ★ solids() may return boxes that only share a bucket with the query (the Shape contract): count only the ones that touch the lot
     const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).filter(b => b.x0 < x + r && b.x1 > x - r && b.z0 < z + r && b.z1 > z - r && b.y1 - b.y0 < 300).length
     return buildCity(tower.seed, tower, ww.heightAt, { busy, clear: [{ x: gx, z: gz, r: 24 }], from: { x: gx, z: gz } })
-  }, [tower, ww, towerOn, lotGrid.current ? wrev : 0, zone.kind, lotGrid.current ? net : null, wildsZones])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tower, ww, towerOn, lotGrid.current ? wrev : 0, zone.kind, lotGrid.current ? net : null, wildsZones, lotGrid.current ? wildsParts : null, lotGrid.current ? wildsSceneryBoxes : null])   // eslint-disable-line react-hooks/exhaustive-deps
   // ★ BETA M384 s1 (?lostgrounds=1): THE LOST GROUNDS, five abandoned carnival sites laid out by the SEASON (lost-grounds.ts: the
   // design's spot rules on the real Wilds data, never hard-coded; Magii 1a7e0d8: they share the cities' fate). A ruin stands once
   // its tile is loaded (heightAt is -Infinity off the loaded land) and is then kept; the two far ones nest Hollows.
