@@ -222,7 +222,10 @@ let adsT = 0, optic: Optic | null = null, look: SightLook | null = null, glow = 
 /** BETA M509: the lens pre-warm (on unless the url says ?lenswarm=0, the A/B for the check); runs = warms started (__fpGun.lensWarm) */
 const WARM_LAYER = 30   // M509: the warm's own layer (no object in the game sets it)
 export const LENS_WARM = { on: typeof location === 'undefined' || new URLSearchParams(location.search).get('lenswarm') !== '0', runs: 0,
-  dedupe: typeof location === 'undefined' || new URLSearchParams(location.search).get('lenswarm') !== '1' }   // s2: ?lenswarm=1 = s1's per-material queue (A/B)
+  dedupe: typeof location === 'undefined' || new URLSearchParams(location.search).get('lenswarm') !== '1',
+  // s3: the warm under the arrival veil is OFF unless ?lensveil=1 (edesk run 2: all keys at once under the veil = A/B green but one
+  // 4.9 s frame, the veil 11.4 s vs 6.0 s; 6 a frame (run 1) = only 3 veiled frames there, 6 of 46 warmed, veil +1.3 s)
+  veil: typeof location !== 'undefined' && new URLSearchParams(location.search).get('lensveil') === '1' }   // s2: ?lenswarm=1 = s1's per-material queue (A/B)
 export const fpGunAds = () => ({ t: adsT, optic })
 // ★ BETA M509 s3 (hub call): warm the lens pipelines UNDER THE ARRIVAL VEIL, where a stall is invisible. s2's on-draw warm had to
 // choose: drain fast (ADS clean, a ~1 s frame in the settle after the draw, edesk) or drain slow (the first ADS still caught the
@@ -233,7 +236,7 @@ export const LENS_VEIL = newVeil()
 /** the page's veil went up (a new zone is mounting under it) or came down */
 export const setLensVeil = (on: boolean) => (on ? veilUp : veilDown)(LENS_VEIL, performance.now())
 /** may the veil lift as far as the lens is concerned (lens-warm.ts veilMayLift); `settled` = the page's own pieces are in */
-export const lensVeilIdle = (settled: boolean) => veilMayLift(LENS_VEIL, LENS_WARM.on, settled, performance.now())
+export const lensVeilIdle = (settled: boolean) => veilMayLift(LENS_VEIL, LENS_WARM.on && LENS_WARM.veil, settled, performance.now())
 /** does the keeper carry a gun that draws the prism's lens (its model has an eyepiece: the 3x prism, any 2x/3x drawn as it) */
 export function carriesLensGun(): boolean {
   try {
@@ -435,7 +438,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   }
   // s3: under the arrival veil (LENS_VEIL, set by the page), drain the lens warm for a keeper who carries a lens gun
   useFrame((_, dt) => {
-    if (!LENS_VEIL.on || !LENS_WARM.on) return
+    if (!LENS_VEIL.on || !LENS_WARM.on || !LENS_WARM.veil) return
     if (LENS_VEIL.owns === null) LENS_VEIL.owns = carriesLensGun()
     if (!LENS_VEIL.owns) return
     LENS_VEIL.frames++
