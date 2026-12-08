@@ -5,7 +5,7 @@
 //      was SET DOWN on pad 0 (within 2 m of it, standing on the floor's surface)
 //   c2 one pad in EACH chamber (0, 5, 10, 15) walks on the REAL walker (W held, the yaw steered at the route's waypoints, crucible-
 //      map.ts padRoute): out through its chamber's inner door (passed within 4 m of it), to the centre (within 6 m), on to a stair
-//      stub and up it: ends on the landing (y = floor + 6, within 0.3) within 2 m of the stair's top. Waits count GAME time.
+//      and up it (s3: a full storey): ends on the stair's top on the Dawn (y = floor + 30, within 0.3) within 2 m of it. Waits count GAME time.
 //   c3 shots: each chamber from above + at street level (pad 2 looking in) -> docs/looks/m493-s2-<date>/
 //   c4 the gate: the same URL as a NON-owner = no City (keeper not on the floor); and the owner with NO flag = no City (default
 //      load unchanged: the keeper lands where the page always puts it, not on a pad)
@@ -89,7 +89,8 @@ const up = await waitFor(clk, () => p.evaluate(() => !!(window as any).__crucibl
 ok(up.ok, `c1. ?crucible=1 as the owner: the City is up, the keeper in the Wilds (${up.gameS.toFixed(0)} game s)`)
 if (!up.ok) { console.log('errors:', errs); await br.close(); process.exit(1) }
 const C = await p.evaluate(() => { const c = (window as any).__crucible; return { y: c.y, cx: c.cx, cz: c.cz, parts: c.parts, drawn: c.drawn(), pads: c.pads, stairs: c.stairs, doors: c.doors, centre: c.centre } })
-ok(C.pads.length === 20 && C.stairs.length === 8 && C.doors.length === 16, `c1. 20 team pads, 8 stair stubs, 16 inner doors (${C.pads.length}/${C.stairs.length}/${C.doors.length})`)
+{ const n0 = C.stairs.filter((s: { level?: number }) => (s.level ?? 0) === 0).length   // s3: stairs off every floor now; the City's are level 0
+  ok(C.pads.length === 20 && n0 === 8 && C.doors.length === 16, `c1. 20 team pads, 8 City stairs, 16 inner doors (${C.pads.length}/${n0}/${C.doors.length})`) }
 ok(C.drawn === C.parts && C.parts > 100, `c1. every part drawn in ONE instanced mesh (${C.drawn}/${C.parts})`)
 await waitFor(clk, async () => { const s = await state(p); return Math.hypot(s.px - C.pads[0].x, s.pz - C.pads[0].z) < 2 && Math.abs(s.py - C.y) < 0.5 }, { gameS: 20, capRealS: 200 })
 { const s = await state(p); ok(Math.hypot(s.px - C.pads[0].x, s.pz - C.pads[0].z) < 2 && Math.abs(s.py - C.y) < 0.5, `c1. the keeper was set down on pad 0: (${s.px.toFixed(1)}, ${s.py.toFixed(2)}, ${s.pz.toFixed(1)}) vs pad (${C.pads[0].x.toFixed(1)}, ${C.y.toFixed(2)}, ${C.pads[0].z.toFixed(1)})`) }
