@@ -2978,7 +2978,7 @@ function AtherSliceGame() {
         {zone.kind === 'wilds' && ww && held === 'waymark' && !panel && <WaymarkGhost pose={plantPose} height={ww.heightAt} verdict={(x, z) => plantVerdict({ x, z })} onWhy={setWmWhy} />}
         {zone.kind === 'wilds' && ww && <GroundLoot keeper={lootKeeper} ground={ground} can={lootCan} />}
         {zone.kind === 'wilds' && tower && <TowerView tower={tower} />}   {/* M360 s1 */}
-        {zone.kind === 'wilds' && btower && <TowerView tower={btower} survivors={false} probe="__btower" name="m396-btower" />}   {/* BETA M396 s5: Brightstead's plaza tower */}
+        {zone.kind === 'wilds' && btower && <TowerView tower={btower} survivors={false} probe="__btower" name="m396-btower" shadowR={40} />}   {/* BETA M396 s5: Brightstead's plaza tower */}
         {crucible && <CrucibleView c={crucible} />}   {/* M493 s2 */}
         {zone.kind === 'wilds' && city && <CityView city={city} />}   {/* M360 s6 */}
         {zone.kind === 'wilds' && lostRuins.length > 0 && <LostGroundsView ruins={lostRuins} wakes={lostWakes} now={lostClock} />}   {/* M384 s1 */}

@@ -102,6 +102,20 @@ try {
     await p.evaluate(() => (window as any).__btower.show(true))
     const col = (a: number[][], i: number) => med(a.map(x => x[i]))
     console.log(`  READING P perf at the gate landing (${PAIRS} pairs): DRAWN ${col(on, 0).toFixed(1)} ms, ${col(on, 1).toFixed(0)} calls, ${(col(on, 2) / 1000).toFixed(0)}k tris / HIDDEN ${col(off, 0).toFixed(1)} ms, ${col(off, 1).toFixed(0)} calls, ${(col(off, 2) / 1000).toFixed(0)}k tris; frame delta median ${med(dms) >= 0 ? '+' : ''}${med(dms).toFixed(2)} ms (pairs ${dms.map(x => (x >= 0 ? '+' : '') + x.toFixed(2)).join(' ')}) vs the +0.5 ms bar`)
+    console.log(`  READING P shadow reach now: ${await p.evaluate(() => (window as any).__btower.shadowR?.())} m, receiving ${await p.evaluate(() => (window as any).__btower.shadowOn?.())}`)
+    // P': the same pairs with the shadow reach off (Infinity = cast + receive always, the 1st deploy's default): READ only
+    if (await p.evaluate(() => !!(window as any).__btower.shadowR)) {
+      const r0 = await p.evaluate(() => (window as any).__btower.shadowR()) as number
+      await p.evaluate(() => (window as any).__btower.shadowR(Infinity))
+      const vd: number[] = []
+      for (let r = 0; r < 2; r++) {
+        const pr: Record<string, number[]> = {}
+        for (const show of r % 2 ? [false, true] : [true, false]) { await p.evaluate((v: boolean) => (window as any).__btower.show(v), show); await look(p, yawTo(LAND, TC), 0.05); await sleep(900); pr[String(show)] = await frames(p, MS) }
+        vd.push(pr.true[0] - pr.false[0])
+      }
+      await p.evaluate((r: number) => { const t = (window as any).__btower; t.shadowR(r); t.show(true) }, r0)
+      console.log(`  READING P' shadow always (Infinity): delta ${vd.map(x => (x >= 0 ? '+' : '') + x.toFixed(2)).join(' ')} ms`)
+    }
     ok(col(on, 1) > col(off, 1), `P: drawn adds calls over hidden (+${(col(on, 1) - col(off, 1)).toFixed(0)} calls, +${((col(on, 2) - col(off, 2)) / 1000).toFixed(0)}k tris)`)
     // LOOK b: above, 80 m up south-west of it, looking down at it and the plaza
     await p.evaluate((x: number, z: number, yw: number, y: number) => { const g = (window as any).__ather; g.pin?.(false); g.tp(x, z, yw, y); g.pin?.(true) }, TC.x - 70, TC.z + 70, yawTo({ x: TC.x - 70, z: TC.z + 70 }, TC), (t?.y ?? 0) + 80)

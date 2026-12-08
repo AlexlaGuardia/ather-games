@@ -2,6 +2,7 @@
 // M360 s1: the graybox tower drawn (tower.ts builds it). Every part is ONE instance of a unit cube, tinted by its kind:
 // one geometry, one flat-shaded material, one draw call for the whole tower (M361: render-bound).
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { towerSurvivors, type PartKind, type Tower } from './tower'
 import { MoglinModel, furOf } from '../shared/moglin-model'   // M360 s4: the survivors graybox stands in the one Moglin body
@@ -12,9 +13,18 @@ const TINT: Record<PartKind, string> = {
   machine: '#857b6e', stall: '#a8987c',   // M360 s8 kit: vats, counters
 }
 
-/** M396 s5: `survivors` false = the graybox alone (Brightstead's plaza tower); `probe` = its window handle, `name` = its mesh name */
-export function TowerView({ tower, survivors: withSurvivors = true, probe = '__tower', name = 'm360-tower' }: { tower: Tower; survivors?: boolean; probe?: string; name?: string }) {
+/** M396 s5: `survivors` false = the graybox alone (Brightstead's plaza tower); `probe` = its window handle, `name` = its mesh name;
+ *  `shadowR` = it casts + receives the sun shadow only while the camera is within that many metres of its walls (the sun shadow box
+ *  is ~16 m round the keeper: a far tower paid the receive taps on every pixel for nothing, M502 s4's lesson). Unset = always. */
+export function TowerView({ tower, survivors: withSurvivors = true, probe = '__tower', name = 'm360-tower', shadowR }: { tower: Tower; survivors?: boolean; probe?: string; name?: string; shadowR?: number }) {
   const ref = useRef<THREE.InstancedMesh>(null)
+  const shadowRef = useRef<number>(shadowR ?? Infinity)
+  useFrame(({ camera }) => {
+    const m = ref.current; if (!m || shadowRef.current === Infinity) return
+    const p = camera.position, dx = Math.max(tower.x0 - p.x, 0, p.x - tower.x0 - tower.w), dz = Math.max(tower.z0 - p.z, 0, p.z - tower.z0 - tower.d)
+    const near = Math.hypot(dx, dz) < shadowRef.current
+    if (m.receiveShadow !== near) { m.receiveShadow = near; m.castShadow = near }
+  })
   const geo = useMemo(() => { const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0.5, 0.5, 0.5); return g }, [])
   const mat = useMemo(() => new THREE.MeshLambertMaterial({ flatShading: true }), [])
   useEffect(() => () => { geo.dispose(); mat.dispose() }, [geo, mat])
@@ -47,7 +57,10 @@ export function TowerView({ tower, survivors: withSurvivors = true, probe = '__t
       survivors, survivorsDrawn: () => survRef.current?.children.filter(c => c.visible).length ?? 0,
       survivorsShow: (on: boolean) => { if (survRef.current) survRef.current.visible = on },
       // M396 s5: the whole tower drawn or not (a same-session frame-cost A/B; its solids stay)
-      show: (on: boolean) => { if (ref.current) ref.current.visible = on } }
+      show: (on: boolean) => { if (ref.current) ref.current.visible = on },
+      // M396 s5: the shadow reach A/B (Infinity = always cast + receive, as M360's towers); what it is now
+      shadowR: (r?: number) => { if (r !== undefined) { shadowRef.current = r; if (r === Infinity && ref.current) { ref.current.receiveShadow = true; ref.current.castShadow = true } } return shadowRef.current },
+      shadowOn: () => ref.current?.receiveShadow ?? null }
     return () => { delete w[probe] }
   }, [tower, probe])
   return (
