@@ -10,6 +10,8 @@ import { veilDown, gladeAtVeil } from './lib/veil.mts'   // gladeAt = a full arr
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { aimAt } from './lib/aim.mts'
+import { installGameClock, waitFor } from './lib/game-time.mts'   // M446 s22: the champion leg waits in GAME time (M487)
+import { CHAMP2 } from '../src/app/shimmer/open/ather/champ2'   // M446 s22: champ2 body dims from the game's own dials (node-check's rule)
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 import { SETTLERS, SETTLEMENT, pickTarget } from '../src/app/shimmer/open/ather/first-settlement'
 import { gladeKeepers } from '../src/app/shimmer/open/ather/glade-cluster'
@@ -43,6 +45,7 @@ const errs: string[] = []
 let reached = 'start'
 try {
   const p: Page = await (await br.createBrowserContext()).newPage()
+  const clk = await installGameClock(p)
   await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
@@ -92,22 +95,34 @@ try {
   // ── the big one, unasked (the M146 B path) ──
   const near = pickTarget((await A('nodes')) as any[])!
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z + 18, 0), near.x, near.z)
-  ok(await poll(() => p.evaluate(() => !!(window as any).__ather.combat().champ), 60000), 'its champion wakes')
-  await poll(() => p.evaluate(() => (window as any).__ather.combat().champ?.state !== 'rise'), 90000)
-  const breakIt = async () => {
-    await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.hp = c.keeper.maxHp; const ch = c.champ; ch.hp = 1; ch.state = 'recover'; ch.t = 30 })
-    await p.waitForFunction(() => {
+  ok((await waitFor(clk, () => p.evaluate(() => !!(window as any).__ather.combat().champ), { gameS: 20, capRealS: 420 })).ok, 'its champion wakes')
+  await waitFor(clk, () => p.evaluate(() => (window as any).__ather.combat().champ?.state !== 'rise'), { gameS: 20, capRealS: 420 })
+  // ★ M446 s22 (edesk 12-08, 2 of 2 timed out here): the default champion is champ2 since 2c0af3f02 (Alex 12-07, M357/M358): a bar
+  // break = a stagger / tear free, NEVER 'submerge', so the old wait (until state === 'submerge') could not end. node-check's s15 rule:
+  // drop it to 1 hp and fire real rounds at its chest (champ2 dims) until the bar ticks over, or it is gone on the last bar. GAME time.
+  const breakIt = async (from: number) => {
+    await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.hp = c.keeper.maxHp; const ch = c.champ; ch.hp = 1; if (!ch.tearing) { ch.state = 'recover'; ch.t = 30 } })
+    const r = await waitFor(clk, () => p.evaluate((from: number, D: any) => {
       const c = (window as any).__ather.combat(), ch = c.champ
-      if (!ch || ch.state === 'submerge') return true
-      c.keeper.hp = c.keeper.maxHp; c.keeper.sinceShot = 99; c.keeper.ammo = 12; c.keeper.reloading = 0; c.keeper.bloom = 0
-      c.rounds.push({ x: ch.x, y: ch.y + 1.7, z: ch.z + 6, vx: 0, vy: 0, vz: -40, life: 1, dmg: 10, crit: 16 })
+      if (!ch || ch.bar > from) return true
+      c.keeper.hp = c.keeper.maxHp; c.keeper.sinceShot = 99; c.keeper.ammo = 12; c.keeper.reloading = 0; c.keeper.bloom = 0; if (ch.hp > 1) ch.hp = 1
+      const d = ch.root === 0 ? D.loose : D.rooted, fx = Math.sin(ch.yaw), fz = Math.cos(ch.yaw)
+      const a = c.champ2 || ch.root !== undefined ? { x: ch.x + fx * d.bodyZ, y: ch.y + d.bodyY, z: ch.z + fz * d.bodyZ } : { x: ch.x, y: ch.y + 1.7, z: ch.z }
+      c.rounds.push({ x: a.x, y: a.y, z: a.z + 6, vx: 0, vy: 0, vz: -40, life: 1, dmg: 10, crit: 16 })
       return false
-    }, { timeout: 60000, polling: 400 })
+    }, from, { rooted: { bodyY: CHAMP2.bodyY, bodyZ: CHAMP2.bodyZ }, loose: CHAMP2.loose }), { gameS: 40, capRealS: 420, pollMs: 400 })
+    if (!r.ok) {
+      const ch = await p.evaluate(() => { const c = (window as any).__ather.combat(), ch = c.champ; return ch && { state: ch.state, hp: ch.hp, bar: ch.bar, root: ch.root, tearing: ch.tearing } })
+      throw new Error(`champion bar ${from} never broke (${r.gameS.toFixed(1)} game s; ${JSON.stringify(ch)})`)
+    }
   }
-  await breakIt(); await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' }, { timeout: 90000 })
-  await breakIt(); await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' && ch.bar === 2 }, { timeout: 90000 })
-  await breakIt()
-  ok(await poll(async () => (await tut())?.m70 === 'down', 30000), 'the big one down, nobody asked (m70 down)'); reached = 'down'
+  // between bars: let the break play out (torn free, the stagger run down), in game time
+  const settle = () => waitFor(clk, () => p.evaluate(() => { const ch = (window as any).__ather.combat().champ
+    return !ch || (ch.state !== 'submerge' && ch.root !== 1 && !ch.tearing && ch.state !== 'recover') }), { gameS: 30, capRealS: 420 })
+  await breakIt(0); await settle()
+  await breakIt(1); await settle()
+  await breakIt(2)
+  ok((await waitFor(clk, async () => (await tut())?.m70 === 'down', { gameS: 20, capRealS: 300 })).ok, 'the big one down, nobody asked (m70 down)'); reached = 'down'
   // ── Chamomile thanks ──
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), SETTLEMENT.x + 3, SETTLEMENT.z + 3); await sleep(3000)
   { const s = SETTLERS.find(x => x.id === 'chamomile')!, px = s.x + Math.sin(s.yaw) * 2.2, pz = s.z + Math.cos(s.yaw) * 2.2
