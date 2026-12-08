@@ -27,6 +27,7 @@ import { useThree } from '@react-three/fiber'
 import { buildHand, tintMittens, ORDER, SEAT_COLOR } from './open-hands'
 import { gemGlow } from './morel'   // M33: the gem on the gun hand pulses as the rounds change
 import { OPTICS, opticOf, lensFov, isIrons, type Optic } from './optics'
+import { lensWarmKey } from './lens-warm'   // M509 s2
 import { ironsFor, type IronStyle } from './irons'
 import { box, type Part, type Model } from './gun-kit'
 import { modelGeometry, KIT_MATS } from './gun-kit-geo'
@@ -220,7 +221,8 @@ const firedHands: string[] = []
 let adsT = 0, optic: Optic | null = null, look: SightLook | null = null, glow = 0
 /** BETA M509: the lens pre-warm (on unless the url says ?lenswarm=0, the A/B for the check); runs = warms started (__fpGun.lensWarm) */
 const WARM_LAYER = 30   // M509: the warm's own layer (no object in the game sets it)
-export const LENS_WARM = { on: typeof location === 'undefined' || new URLSearchParams(location.search).get('lenswarm') !== '0', runs: 0 }
+export const LENS_WARM = { on: typeof location === 'undefined' || new URLSearchParams(location.search).get('lenswarm') !== '0', runs: 0,
+  dedupe: typeof location === 'undefined' || new URLSearchParams(location.search).get('lenswarm') !== '1' }   // s2: ?lenswarm=1 = s1's per-material queue (A/B)
 export const fpGunAds = () => ({ t: adsT, optic })
 
 function buildModel(m: Model, color: string, o: Optic, mats: Record<Part['c'], THREE.Material>, pair: boolean, flash: Record<'left' | 'right', THREE.MeshBasicMaterial>): THREE.Group {
@@ -347,18 +349,22 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   // the sights came up every material in the Wilds compiled inside that one frame. Pre-warm instead, while a lens gun is in hand and the
   // sights are down: the render-target variants compile a few objects a frame (a frame stops at its first new program, so the cost is
   // spread, never one stall), once on the draw and again whenever the screen gained programs (a new tile / Hollow kind = new materials).
-  const warm = useRef({ q: [] as THREE.Object3D[], at: -1, chunk: 4 })
+  const warm = useRef({ q: [] as { o: THREE.Object3D; k: string }[], at: -1, chunk: 4, done: new Set<string>(), objs: 0 })
   const warmLens = (m: Model, dt: number) => {
     if (!LENS_WARM.on) return
     const W = warm.current, n0 = gl.info.programs?.length ?? 0
     if (!W.q.length) {
       if (W.at === n0) return
-      const seen = new Set<string>()
-      scene.traverse(o => {
+      // s2: one object per PIPELINE (lensWarmKey: program x vertex layout x blend/depth state), not per material: s1's ~460 had 148
+      // left at the first ADS on the edesk; keys already warmed stay warmed across re-queues (W.done)
+      const props = (gl as unknown as { properties?: Parameters<typeof lensWarmKey>[1] }).properties ?? null
+      W.objs = 0
+      scene.traverseVisible(o => {   // s2: visible only, so a representative really draws (a hidden one would mark its key warm for nothing)
         const x = o as THREE.Mesh; if (!(x.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite) || !x.material) return
-        const k = `${(Array.isArray(x.material) ? x.material : [x.material]).map(t => t.uuid).join(',')}:${(o as THREE.InstancedMesh).isInstancedMesh ? 1 : 0}${(o as THREE.SkinnedMesh).isSkinnedMesh ? 1 : 0}${x.morphTargetInfluences ? 1 : 0}`
         if (o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return   // a hook that acts (clears depth, ...) is not drawn out of turn
-        if (!seen.has(k)) { seen.add(k); W.q.push(o) }
+        W.objs++
+        const k = LENS_WARM.dedupe ? lensWarmKey(o, props) : `${(Array.isArray(x.material) ? x.material : [x.material]).map(t => t.uuid).join(',')}:${(o as THREE.InstancedMesh).isInstancedMesh ? 1 : 0}${(o as THREE.SkinnedMesh).isSkinnedMesh ? 1 : 0}${x.morphTargetInfluences ? 1 : 0}`
+        if (!W.done.has(k)) { W.done.add(k); W.q.push({ o, k }) }
       })
       LENS_WARM.runs++
     }
@@ -371,7 +377,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     const pick: { o: THREE.Object3D; fc: boolean }[] = []
     // how many a frame: +1 while frames stay quick (at most 6), back to 1 after a slow one (a cold pipeline costs ~100 ms on the edesk, a warm one ~0)
     W.chunk = dt > 0.075 ? 1 : Math.min(6, W.chunk + 1)   // run 4: doubling to 64 put ~20 cold ones in ONE warm frame (2217 ms)
-    while (W.q.length && pick.length < W.chunk) { const o = W.q.shift()!; if (o.parent) { pick.push({ o, fc: o.frustumCulled }); o.layers.enable(WARM_LAYER); o.frustumCulled = false } }
+    while (W.q.length && pick.length < W.chunk) { const { o, k } = W.q.shift()!; if (!o.parent) W.done.delete(k); else { pick.push({ o, fc: o.frustumCulled }); o.layers.enable(WARM_LAYER); o.frustumCulled = false } }
     const lights: THREE.Object3D[] = []
     if (pick.length) scene.traverse(o => { if ((o as THREE.Light).isLight && o.layers.test(main.layers)) { lights.push(o); o.layers.enable(WARM_LAYER) } })
     const was = gl.getRenderTarget(), shadows = gl.shadowMap.autoUpdate
@@ -505,7 +511,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   useEffect(() => { loadGunTune() }, [])   // this browser's tune from /shimmer/dev/guns
   useEffect(() => {
     ;(window as unknown as { __fpGun?: unknown }).__fpGun = { ads: () => adsT, optic: () => optic?.id ?? null, shown: () => rig.root.visible, key: () => rig.key, mark: () => (look ? `${look.mark}:${look.tint}` : null), glow: () => glow, kick: () => st.current.punch, hands: () => firedHands.join(''), model: () => { let tris = 0, draws = 0; rig.model?.traverse(x => { if (x instanceof THREE.Mesh && x.visible) { draws++; tris += (x.geometry.index ? x.geometry.index.count : x.geometry.attributes.position.count) / 3 } })
-      return lastModel && rig.root.visible !== undefined ? { family: isFamilyModel(lastModel), old: oldGuns(), parts: lastModel.parts.length, tris: Math.round(tris), draws } : null }, twins: () => { const tw = rig.model?.userData.twins as Record<'left' | 'right', { flash: THREE.Mesh }> | undefined; if (!tw) return null; const scr = (o: THREE.Object3D) => { const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }; const op = (o: THREE.Mesh) => Math.round((o.material as THREE.MeshBasicMaterial).opacity * 100) / 100; return { kick: { left: st.current.kickL, right: st.current.kickR }, at: { left: st.current.atL, right: st.current.atR }, flash: { left: op(tw.left.flash), right: op(tw.right.flash) }, muzzle: { left: scr(tw.left.flash), right: scr(tw.right.flash) }, rigKick: st.current.kick } },   /* M269 */ twinsRunes: () => twinRunes(sigilOf(getLoadout(), 'twins').runes),   /* M152 s2: the pair's one core, rune 1 left, rune 2 right */ aimStep: () => twinsAimBlend(adsT), run: () => st.current.run,   /* M369: the run pose, 0 up .. 1 low ready */ reload: () => ({ gun: rl.current.gun, style: rl.current.gun ? styleOf(rl.current.gun) : null, u: Math.round(rl.current.u * 1e3) / 1e3, w: Math.round(rl.current.w * 1e3) / 1e3, mag: Math.round(poseMag(rlOut.current) * 1e4) / 1e4, held: rig.held.rotation.toArray().slice(0, 3), L: rig.L.position.toArray(), R: rig.R.position.toArray() }),   /* M369 s2: the reload pose */ lens: () => lensCost.current, lensWarm: () => ({ ...LENS_WARM, at: warm.current.at, left: warm.current.q.length }), ...(process.env.NODE_ENV !== 'production' ? { preview: previewGunModel, info: () => ({ ...gl.info.render }) } : {}), pos: () => rig.held.position.toArray(), aim: () => { const v = new THREE.Vector3(0, lastSight.y, lastSight.z); rig.model?.localToWorld(v); v.project(camera); return [v.x, v.y] }, post: () => { if (!lastPost || !rig.model) return null; const v = new THREE.Vector3(0, lastPost[0], lastPost[1]); rig.model.localToWorld(v); v.project(camera); return [v.x, v.y] }, irons: () => isIrons(optic?.id), vm: () => ({ ...VM }) }   // M190: the hold in use (read only)
+      return lastModel && rig.root.visible !== undefined ? { family: isFamilyModel(lastModel), old: oldGuns(), parts: lastModel.parts.length, tris: Math.round(tris), draws } : null }, twins: () => { const tw = rig.model?.userData.twins as Record<'left' | 'right', { flash: THREE.Mesh }> | undefined; if (!tw) return null; const scr = (o: THREE.Object3D) => { const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }; const op = (o: THREE.Mesh) => Math.round((o.material as THREE.MeshBasicMaterial).opacity * 100) / 100; return { kick: { left: st.current.kickL, right: st.current.kickR }, at: { left: st.current.atL, right: st.current.atR }, flash: { left: op(tw.left.flash), right: op(tw.right.flash) }, muzzle: { left: scr(tw.left.flash), right: scr(tw.right.flash) }, rigKick: st.current.kick } },   /* M269 */ twinsRunes: () => twinRunes(sigilOf(getLoadout(), 'twins').runes),   /* M152 s2: the pair's one core, rune 1 left, rune 2 right */ aimStep: () => twinsAimBlend(adsT), run: () => st.current.run,   /* M369: the run pose, 0 up .. 1 low ready */ reload: () => ({ gun: rl.current.gun, style: rl.current.gun ? styleOf(rl.current.gun) : null, u: Math.round(rl.current.u * 1e3) / 1e3, w: Math.round(rl.current.w * 1e3) / 1e3, mag: Math.round(poseMag(rlOut.current) * 1e4) / 1e4, held: rig.held.rotation.toArray().slice(0, 3), L: rig.L.position.toArray(), R: rig.R.position.toArray() }),   /* M369 s2: the reload pose */ lens: () => lensCost.current, lensWarm: () => ({ ...LENS_WARM, at: warm.current.at, left: warm.current.q.length, keys: warm.current.done.size, objs: warm.current.objs }), ...(process.env.NODE_ENV !== 'production' ? { preview: previewGunModel, info: () => ({ ...gl.info.render }) } : {}), pos: () => rig.held.position.toArray(), aim: () => { const v = new THREE.Vector3(0, lastSight.y, lastSight.z); rig.model?.localToWorld(v); v.project(camera); return [v.x, v.y] }, post: () => { if (!lastPost || !rig.model) return null; const v = new THREE.Vector3(0, lastPost[0], lastPost[1]); rig.model.localToWorld(v); v.project(camera); return [v.x, v.y] }, irons: () => isIrons(optic?.id), vm: () => ({ ...VM }) }   // M190: the hold in use (read only)
     return () => {
       adsT = 0; optic = null
       rig.root.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
