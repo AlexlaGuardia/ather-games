@@ -113,6 +113,12 @@ try {
   ok(dist(eA, eB) >= 40, `2. the two neighbouring districts draw visibly different blues (${eA} vs ${eB}: ${dist(eA, eB).toFixed(0)} >= 40)`)
   ok(dist(eW, [250, 215, 40]) < 30 && dist(eV, [150, 95, 45]) < 30, `3. Wilds still yellow (~${eW}) and the village still brown (~${eV}) inside the city`)
   await o.screenshot({ path: `${out}/a-district-shades.png` })
+  // the look for Alex: the whole tile painted Brightstead (hook strokes, in the page only, never saved) so the district shades read
+  await o.evaluate((x0: number, z0: number, w: number, h: number) => {
+    for (let z = z0 + 40; z < z0 + h; z += 110) (window as W).__terrain.borderStroke(x0, z, x0 + w, z, 64, 3)
+  }, g.x - sz.x / 2, g.z - sz.z / 2, sz.x, sz.z)
+  await sleep(1200)
+  await o.screenshot({ path: `${out}/c-tile-all-brightstead.png` })
   await o.click('[data-testid="borders-toggle"]'); await sleep(800)
   await o.screenshot({ path: `${out}/b-borders-off.png` })
   // 4.
