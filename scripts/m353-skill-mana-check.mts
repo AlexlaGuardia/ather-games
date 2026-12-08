@@ -158,6 +158,7 @@ try {
     ok(!!will, `level ${lv}: a Starwillow under the crosshair (${will?.id})`); if (!will) throw new Error('no starwillow')
     const want = Math.round(skillManaCost(300, lv))
     const pr = await saw(/(prune|keep working) the Starwillow/)   // M352 (Alex 12-01): the node prompt no longer says its cost; the need below does
+    if (!pr) console.log(`   (no prune line: HUD lines naming the Starwillow: ${JSON.stringify((await text()).split('\n').filter(l => /Starwillow|stow|prune|Forestry/i.test(l)).slice(0, 6))}; aim ${JSON.stringify(await A('aim()'))}; forestry tool ${JSON.stringify(await p.evaluate(() => JSON.parse(localStorage.getItem('open.tools.v1') ?? 'null')?.forestry ?? null))})`)   // M446 s22 probe
     ok(!!pr && !/\d+ mana/.test(pr), `level ${lv}: the prompt names the Starwillow, no cost (${pr}; the cost ${want} is read off the gather bar)`)
     await setMana(30); const g0 = (await gather())?.p ?? 0
     await A('prune()'); await frame()
