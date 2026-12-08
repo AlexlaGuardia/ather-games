@@ -17,6 +17,8 @@
 //   npx tsx scripts/m348-champs-check.mts [--url https://ather.games]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { CHAMP2 } from '../src/app/shimmer/open/ather/champ2'   // M357 flip: the re-gather rate leg 3 allows for
+import { kindOf } from '../src/app/shimmer/open/ather/districts'
+import { zoneAt } from '../src/app/shimmer/open/shared/zone-owner'
 import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2 / ather.nodes.v2.ather2)
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
@@ -153,19 +155,33 @@ if (!process.argv.includes('--no6')) try {
   const ID2 = { a: rid('p_a2'), b: rid('p_b2'), c: rid('p_c2') }
   const a = await open('A2', ID2.a, CODE2), b = await open('B2', ID2.b, CODE2), c = await open('C2', ID2.c, CODE2)
   await load(a, true); await wilds(a); await sleep(3000)
-  const wm = ((await ev(a, '__ather', 'wmNodes')) as any[]).filter(k => k.infected)
-  // two grey nodes in two zones that share an edge, the nearer the better (B2 at one must see the other within CHAMP_SEEN_R 130 m)
+  // M446 s24: since M445 s2 the Wilds start CLEAR (grey only creeps out of a city's uncleared districts) and Greg's tile is ring/camp
+  // ground, so a fresh party's ledger held 4 grey nodes and no neighbouring-zone pair (1207-155933). SETUP (as m156-host-wilds s4,
+  // solo-fight): the pair is the nearest two WILDS nodes on any tile (wmNodes('*')) in zones that share an edge within 180 m that the
+  // GAME greys on A2 = the world host (wmGrey = greyAt; ring ground refuses). Zones by the game's own rule (zone-owner zoneAt), read
+  // back from the page for the pair. Same asserts.
+  const wm400 = (p: Page) => p.evaluate(() => (window as any).__ather.wmNodes('*', 400)) as Promise<any[]>
+  const cand = (await wm400(a)).filter(k => kindOf(k.id) === 'wilds')
+  const pairs: { p: any; q: any; d: number }[] = []
+  for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) {
+    const p = cand[i], q = cand[j], zp = zoneAt(p.x, p.z), zq = zoneAt(q.x, q.z), d = Math.hypot(p.x - q.x, p.z - q.z)
+    if (d <= 180 && Math.abs(zp.gi - zq.gi) + Math.abs(zp.gj - zq.gj) === 1) pairs.push({ p, q, d })
+  }
+  pairs.sort((x, y) => x.d - y.d)
+  const greyOn = async (k: any) => k.infected || !!(await a.evaluate((i: string) => (window as any).__ather.wmGrey(i), k.id))
   let best: { K1: any; K3: any; S: { x: number; z: number }; d: number } | null = null
-  for (const p of wm) for (const q of wm) {
-    if (p === q) continue
+  for (const { p, q, d } of pairs.slice(0, 12)) {
+    if (!(await greyOn(p)) || !(await greyOn(q))) continue
+    await sleep(800)
+    const now = (await wm400(a)), gp = now.find(k => k.id === p.id), gq = now.find(k => k.id === q.id)
+    if (!gp?.infected || !gq?.infected) continue
     const zp = (await zoneAtP(a, p.x, p.z)).split(',').map(Number), zq = (await zoneAtP(a, q.x, q.z)).split(',').map(Number)
-    const d = Math.hypot(p.x - q.x, p.z - q.z)
-    if (d > 180 || Math.abs(zp[0] - zq[0]) + Math.abs(zp[1] - zq[1]) !== 1 || (best && best.d <= d)) continue
+    if (Math.abs(zp[0] - zq[0]) + Math.abs(zp[1] - zq[1]) !== 1) continue
     // the seam spot: on the shared edge, between the two nodes (A2 is within ZONE_MARGIN of both zones there)
     const S = zp[0] !== zq[0] ? { x: Math.max(zp[0], zq[0]) * 200 - 500, z: (p.z + q.z) / 2 } : { x: (p.x + q.x) / 2, z: Math.max(zp[1], zq[1]) * 200 - 500 }
-    best = { K1: p, K3: q, S, d }
+    best = { K1: p, K3: q, S, d }; break
   }
-  if (!best) { let m = 1e9; for (const p of wm) for (const q of wm) if (p !== q) { const zp = (await zoneAtP(a, p.x, p.z)).split(',').map(Number), zq = (await zoneAtP(a, q.x, q.z)).split(',').map(Number); if (Math.abs(zp[0] - zq[0]) + Math.abs(zp[1] - zq[1]) === 1) m = Math.min(m, Math.hypot(p.x - q.x, p.z - q.z)) } console.log(`   nearest neighbouring-zone grey pair: ${Math.round(m)} m (${wm.length} grey nodes)`) }
+  if (!best) console.log(`   ${cand.length} wilds candidates, ${pairs.length} neighbouring-zone pairs within 180 m, none greyed by the game`)
   ok(!!best, `6. two grey nodes in neighbouring zones within 180 m (${best ? `${best.K1.id} ${best.K3.id} ${Math.round(best.d)} m, seam ${Math.round(best.S.x)},${Math.round(best.S.z)}` : 'none'})`)
   if (!best) throw new Error('no pair for leg 6')
   const { K1, K3, S } = best, Z1 = await zoneAtP(a, K1.x, K1.z), Z3 = await zoneAtP(a, K3.x, K3.z)
