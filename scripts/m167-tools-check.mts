@@ -23,6 +23,7 @@ import { gladeNodes } from '../src/app/shimmer/open/ather/glade-nodes'
 import { parseGladeLayer } from '../src/app/shimmer/open/ather/glade-layer'
 import { buildWornTool, WORN_NAME } from '../src/app/shimmer/voxel3d/worn-tools'
 import { aimAt } from './lib/aim.mts'
+import { gladeAtVeil } from './lib/veil.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m230-2026-11-27'), only = flag('--only', '')
@@ -86,8 +87,10 @@ async function run(label: string, phone: boolean) {
     const keepers = Object.fromEntries(((await p.evaluate(() => (window as any).__glade.keepers)) as { id: string; x: number; z: number; yaw: number }[]).map(k => [k.id, k]))
     const talk = async (id: 'otto' | 'bonn', name: string) => {
       const k = keepers[id], x = k.x + Math.sin(k.yaw) * 2, z = k.z + Math.cos(k.yaw) * 2
-      await A(p, 'gladeAt', x, z, Math.atan2(-(k.x - x), -(k.z - z)))
-      await poll(async () => { const n = await A(p, 'near') as { kind?: string; f?: string } | null; return n?.kind === 'friend' && n.f === id }, 15000)
+      // M504 (12-08 red): gladeAt is a FULL arrival (veil up, keys ignored); on the EliteDesk it outlasted the 15 s poll, so the
+      // first talk (Otto) went in under the veil with nothing near. Wait the veil out (lib/veil.mts, as m72) and retry the stand.
+      const yw = Math.atan2(-(k.x - x), -(k.z - z)), isNear = async () => { const n = await A(p, 'near') as { kind?: string; f?: string } | null; return n?.kind === 'friend' && n.f === id }
+      for (let tr = 0; tr < 3; tr++) { await gladeAtVeil(p, (fn: string, ...a: unknown[]) => A(p, fn, ...a), x, z, yw, 1500); await A(p, 'look', yw, -0.15); if (await poll(isNear, 15000)) break }
       let calm = 0
       await poll(async () => { calm = await p.evaluate(() => document.querySelector<HTMLElement>('[data-veil]')?.style.opacity === '0') ? calm + 1 : 0; return calm >= 4 }, 30000)
       const nearAt = await A(p, 'near')
