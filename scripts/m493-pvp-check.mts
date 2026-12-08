@@ -78,6 +78,8 @@ const C = await p.evaluate(() => { const c = (window as any).__crucible; return 
 const pad = C.pads[PAD]
 const P0 = (await pvp(p))!
 ok(P0.bodies.length === 15 && P0.bodies.every(b => b.hp === P0.maxHp && !b.down), `s1. 15 bots at full health (${P0.maxHp})`)
+// combat-layer wires the hook on its first frame with the arena (the arena is set in an effect after the squads mount)
+await waitFor(clk, () => p.evaluate(() => typeof (window as any).__ather.combat()?.pvp?.round === 'function'), { gameS: 10, capRealS: 120 })
 const hooked = await p.evaluate(() => { const c = (window as any).__ather.combat(); return { pvp: typeof c.pvp?.round === 'function', noRegen: !!c.noRegen } })
 ok(hooked.pvp && hooked.noRegen, `s1. the keeper's fight carries the Crucible's PvP hook (${hooked.pvp}) and no passive regen (${hooked.noRegen})`)
 
@@ -91,8 +93,7 @@ await waitGameSeconds(clk, 2)
 const feet = await p.evaluate(() => { const c = (window as any).__ather.combat(); return c.keeper.at ? { x: c.keeper.at.x, z: c.keeper.at.z } : null }) as { x: number; z: number } | null
 const K = feet ?? { x: pad.x, z: pad.z }
 const tx = K.x + fx * 12, tz = K.z + fz * 12
-await p.evaluate((id: string, x: number, y: number, z: number) => { const s = (window as any).__crucibleSquads; s.hold(id, 9999); s.place(id, x, y, z) }, foe.id, tx, C.y, tz)
-// the friendly check first: a squad-mate in the same spot takes nothing
+// the friendly check first (no foe placed yet): a squad-mate 12 m in front takes nothing from my round
 await p.evaluate((id: string, x: number, y: number, z: number) => { const s = (window as any).__crucibleSquads; s.hold(id, 9999); s.place(id, x, y, z) }, mate.id, tx + fz * 3, C.y, tz - fx * 3)
 // a round from my eye at a target: pushed onto my own fight's rounds (the trigger needs a pointer lock automation lacks; the round's
 // flight, wall/ground clip and the PvP hook are the game's own code)
@@ -105,13 +106,15 @@ const shoot = (x: number, z: number) => p.evaluate((x: number, z: number, y: num
 const gun = await shoot(tx + fz * 3, tz - fx * 3)
 await waitGameSeconds(clk, 1)
 const Pm = (await pvp(p))!, m1 = Pm.bodies.find(b => b.id === mate.id)!
-ok(m1.hp === Pm.maxHp && m1.skin === mate.skin, `s2. no friendly fire: a round at my own squad-mate takes nothing (hp ${m1.hp}, skin ${m1.skin})`)
-await p.evaluate((id: string) => (window as any).__crucibleSquads.place(id, 1e5, -999, 1e5), mate.id)   // out of the way
+ok(m1.hp === Pm.maxHp && m1.skin === mate.skin && !Pm.log.some(l => l.by === 'keeper' && l.on === mate.id), `s2. no friendly fire: a round at my own squad-mate takes nothing (hp ${m1.hp}, skin ${m1.skin})`)
+// my whole squad far off (their own shots at the foe must not be read as mine), then the foe 12 m in front
+for (const b of P0.bodies.filter(b => b.squad === P0.me!.squad)) await p.evaluate((id: string) => { const s = (window as any).__crucibleSquads; s.hold(id, 9999); s.place(id, 1e5, -999, 1e5) }, b.id)
+await p.evaluate((id: string, x: number, y: number, z: number) => { const s = (window as any).__crucibleSquads; s.hold(id, 9999); s.place(id, x, y, z) }, foe.id, tx, C.y, tz)
 await shoot(tx, tz)
 await waitGameSeconds(clk, 1)
 const P1 = (await pvp(p))!, f1 = P1.bodies.find(b => b.id === foe.id)!
-const firstHit = P1.log.find(l => l.on === foe.id)
-ok(!!firstHit && (f1.skin < foe.skin || f1.hp < foe.hp), `s2. my ${gun} round hits ${foe.id}: skin ${foe.skin} -> ${f1.skin.toFixed(1)}, hp ${foe.hp} -> ${f1.hp.toFixed(1)}`)
+const firstHit = P1.log.find(l => l.on === foe.id && l.by === 'keeper')
+ok(!!firstHit && P1.log.filter(l => l.on === foe.id).every(l => l.by === 'keeper') && (f1.skin < foe.skin || f1.hp < foe.hp), `s2. my ${gun} round hits ${foe.id}: skin ${foe.skin} -> ${f1.skin.toFixed(1)}, hp ${foe.hp} -> ${f1.hp.toFixed(1)}`)
 if (firstHit) ok(Math.abs(firstHit.cost - firstHit.raw * 0.6) < 1e-6, `s2. its skin held: the blow cut 40% (raw ${firstHit.raw.toFixed(2)} -> ${firstHit.cost.toFixed(2)})`)
 await hideCard(p); await p.screenshot({ path: `${out}/a-foe-hit.png` })
 let sawHpDrop = false
