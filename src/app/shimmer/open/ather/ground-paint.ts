@@ -143,37 +143,80 @@ const gl = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : String(v))
 // low 3 bits, path in bit 3): byte = column (c.x & 3), low nibble = even row, high nibble = odd row (gpPaintWindow packs it).
 const GPW_FETCH = 'vec4 gpwQ(sampler2D t, ivec2 c) { vec4 b = texelFetch(t, ivec2(c.x >> 2, c.y >> 1), 0); int v = int(b[c.x & 3] * 255.0 + 0.5);\n' +
   '  v = (c.y & 1) == 1 ? v >> 4 : v & 15; return vec4(float(v & 7), (v & 8) != 0 ? 1.0 : 0.0, 0.0, 0.0); }'
-function gpGlsl(win: boolean) {
+// M445 s2 (world-M445shadercost 12-08): the FAST read, same picture. The old read (gpPickRef below, kept for the comic ground's
+// same-page A/B) always ran all four noises (16 hashes) and two loops over local arrays. The fast one returns the same (terrain,
+// path) for every point (ground-paint.test walks both twins): the cut is always in [0.1, 0.9) (0.5 +- 0.25 +- 0.15, gpN in [0, 1)),
+// so a coverage of <= 0.09 never passes it and >= 0.91 always does (a float's width of margin); the cut noises (8 hashes) run only on a stroke's rim, and the
+// terrain vote only where the terrain shows. Away from paint and deep inside a stroke that is the warp + 4 fetches, nothing else.
+function gpGlsl(win: boolean, fast = true, name = 'gpPick', helpers = true) {
+  const head = [
+    `vec2 ${name}(sampler2D t, vec4 rect, vec2 wp) {`,
+    `  ivec2 sz = textureSize(t, 0)${win ? ' * ivec2(4, 2)' : ''}; float cell = rect.z / float(sz.x);`,
+    `  vec2 wv = vec2(gpN(wp * 0.45 + 3.1), gpN(wp * 0.45 + 17.7)) - 0.5;`,
+    `  vec2 g = (wp - rect.xy) / cell - 0.5 + wv * ${gl(GP_WARP)};`,
+    '  ivec2 i0 = ivec2(floor(g)); vec2 f = fract(g); f = f * f * (3.0 - 2.0 * f);',
+  ]
+  const cutLine = `  float cut = 0.5 + (gpN(wp * 1.3 + 7.3) - 0.5) * ${gl(GP_CUT_N)} + (gpN(wp * 3.7 + 11.1) - 0.5) * ${gl(GP_CUT_G)};`
+  const fetch = win ? 'gpwQ(t, c)' : 'texelFetch(t, c, 0) * 255.0'
+  const body = fast ? [
+    '  vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);',
+    '  vec4 tc = vec4(0.0); float P = 0.0, T = 0.0;',
+    '  for (int k = 0; k < 4; k++) {',
+    '    ivec2 c = i0 + ivec2(k - (k / 2) * 2, k / 2);',
+    `    vec4 q = (c.x >= 0 && c.y >= 0 && c.x < sz.x && c.y < sz.y) ? ${fetch} : vec4(0.0);`,
+    '    tc[k] = floor(q.r + 0.5); if (q.g > 0.5) P += w[k]; if (tc[k] > 0.5) T += w[k];',
+    '  }',
+    '  if (T <= 0.09 && P <= 0.09) return vec2(0.0);',   // no paint here (or only a far corner of it): no cut can pass
+    '  bool tIn = T > 0.09 && T < 0.91, pIn = P > 0.09 && P < 0.91;',
+    '  float cut = 0.5;',
+    `  if (tIn || pIn) cut = 0.5 + (gpN(wp * 1.3 + 7.3) - 0.5) * ${gl(GP_CUT_N)} + (gpN(wp * 3.7 + 11.1) - 0.5) * ${gl(GP_CUT_G)};`,
+    '  bool tOn = tIn ? T > cut : T >= 0.91, pOn = pIn ? P > cut : P >= 0.91;',
+    '  float best = 0.0, bw = 0.0;',
+    '  if (tOn) for (int k = 0; k < 4; k++) { if (tc[k] < 0.5) continue; float s = dot(w, vec4(equal(tc, vec4(tc[k]))));',
+    '    if (s > bw) { bw = s; best = tc[k]; } }',
+    '  return vec2(best, pOn ? 1.0 : 0.0);',
+    '}',
+  ] : [
+    '  float w[4] = float[4]((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);',
+    '  int tc[4]; float P = 0.0, T = 0.0;',
+    '  for (int k = 0; k < 4; k++) {',
+    '    ivec2 c = i0 + ivec2(k - (k / 2) * 2, k / 2);',
+    `    vec4 q = (c.x >= 0 && c.y >= 0 && c.x < sz.x && c.y < sz.y) ? ${fetch} : vec4(0.0);`,
+    '    tc[k] = int(q.r + 0.5); if (q.g > 0.5) P += w[k]; if (tc[k] > 0) T += w[k];',
+    '  }',
+    cutLine,
+    '  int best = 0; float bw = 0.0;',
+    '  for (int k = 0; k < 4; k++) { if (tc[k] == 0) continue; float s = 0.0;',
+    '    for (int m = 0; m < 4; m++) if (tc[m] == tc[k]) s += w[m];',
+    '    if (s > bw) { bw = s; best = tc[k]; } }',
+    '  return vec2(T > cut ? float(best) : 0.0, P > cut ? 1.0 : 0.0);',
+    '}',
+  ]
   return [
-  ...(win ? [GPW_FETCH] : []),
+  ...(helpers && win ? [GPW_FETCH] : []),
+  ...(helpers ? [
   'float gpH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }',
   'float gpN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
   '  return mix(mix(gpH(i), gpH(i + vec2(1.0, 0.0)), f.x), mix(gpH(i + vec2(0.0, 1.0)), gpH(i + vec2(1.0, 1.0)), f.x), f.y); }',
+  ] : []),
   // returns (terrain code, path 0/1) at world xz `wp`; rect = (x0, z0, width m, height m) of the texture
-  'vec2 gpPick(sampler2D t, vec4 rect, vec2 wp) {',
-  `  ivec2 sz = textureSize(t, 0)${win ? ' * ivec2(4, 2)' : ''}; float cell = rect.z / float(sz.x);`,
-  `  vec2 wv = vec2(gpN(wp * 0.45 + 3.1), gpN(wp * 0.45 + 17.7)) - 0.5;`,
-  `  vec2 g = (wp - rect.xy) / cell - 0.5 + wv * ${gl(GP_WARP)};`,
-  '  ivec2 i0 = ivec2(floor(g)); vec2 f = fract(g); f = f * f * (3.0 - 2.0 * f);',
-  '  float w[4] = float[4]((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);',
-  '  int tc[4]; float P = 0.0, T = 0.0;',
-  '  for (int k = 0; k < 4; k++) {',
-  '    ivec2 c = i0 + ivec2(k - (k / 2) * 2, k / 2);',
-  `    vec4 q = (c.x >= 0 && c.y >= 0 && c.x < sz.x && c.y < sz.y) ? ${win ? 'gpwQ(t, c)' : 'texelFetch(t, c, 0) * 255.0'} : vec4(0.0);`,
-  '    tc[k] = int(q.r + 0.5); if (q.g > 0.5) P += w[k]; if (tc[k] > 0) T += w[k];',
-  '  }',
-  `  float cut = 0.5 + (gpN(wp * 1.3 + 7.3) - 0.5) * ${gl(GP_CUT_N)} + (gpN(wp * 3.7 + 11.1) - 0.5) * ${gl(GP_CUT_G)};`,
-  '  int best = 0; float bw = 0.0;',
-  '  for (int k = 0; k < 4; k++) { if (tc[k] == 0) continue; float s = 0.0;',
-  '    for (int m = 0; m < 4; m++) if (tc[m] == tc[k]) s += w[m];',
-  '    if (s > bw) { bw = s; best = tc[k]; } }',
-  '  return vec2(T > cut ? float(best) : 0.0, P > cut ? 1.0 : 0.0);',
+  ...head, ...body,
+  ...(win && fast ? [
+  // M445 s2: the SAME-HERE mask (gpWindowMask) first: one fetch where the read cannot vary (open ground, deep in a stroke)
+  'vec2 gpPickW(sampler2D t, sampler2D m, vec4 rect, vec2 wp) {',
+  '  ivec2 sz = textureSize(t, 0) * ivec2(4, 2); ivec2 c = ivec2(floor((wp - rect.xy) / (rect.z / float(sz.x)) - 0.5));',
+  '  if (c.x >= 0 && c.y >= 0 && c.x < sz.x && c.y < sz.y) { int u = int(texelFetch(m, ivec2(c.x >> 2, c.y >> 1), 0).r * 255.0 + 0.5);',
+  '    if (u > 0) { u -= 1; return vec2(float(u & 7), (u & 8) != 0 ? 1.0 : 0.0); } }',
+  '  return gpPick(t, rect, wp);',
   '}',
+  ] : []),
 ].join('\n') + '\n'
 }
 export const GP_GLSL = gpGlsl(false)
 /** the same read over a packed paint WINDOW (gpPaintWindow): the game's comic ground (ground-look.tsx) */
 export const GP_GLSL_WIN = gpGlsl(true)
+/** M445 s2: the OLD (pre-s2) packed read as gpPickRef (append after GP_GLSL_WIN): the comic ground's same-page A/B (__groundComic.variant('old')) */
+export const GP_GLSL_WIN_REF = gpGlsl(true, false, 'gpPickRef', false)
 
 // ── BETA M445 (hub 12-07, comic ground default): the PAINT WINDOW. The whole published layer as one texture is ~12 MB of upload
 // and, read by every far ground pixel with no mips, thrashes the GPU cache (+4.4 ms/frame at the painted plaza on the UHD 630).
@@ -182,7 +225,7 @@ export const GP_GLSL_WIN = gpGlsl(true)
 // cells), so inside it every read is the full texture's read exactly (gpPickWin === gpPick, ground-paint.test): no seam, no new
 // look. Past its edge reads 0 (unpainted), and the edge is always >= GPW_REACH_M past the fog, so nobody sees it.
 export type GpTex = NonNullable<ReturnType<typeof groundPaintTexture>>
-export interface GpWindow { data: Uint8Array; w: number; h: number; ci0: number; cj0: number; wc: number; hc: number; x0: number; z0: number; cell: number }
+export interface GpWindow { data: Uint8Array; mask: Uint8Array; w: number; h: number; ci0: number; cj0: number; wc: number; hc: number; x0: number; z0: number; cell: number }
 /** metres the window reaches past the fog far edge in every direction, and the camera step (m) that re-centres it */
 export const GPW_REACH_M = 56, GPW_STEP_M = 40
 /** window side in cells for a fog far (m) at a cell size: covers (fogFar + reach) each way, rounded up to 8 cells */
@@ -194,6 +237,7 @@ export function gpPaintWindow(t: GpTex, x: number, z: number, n: number, into?: 
   const wc = n, hc = n, ci0 = Math.floor(((x - t.x0) / t.cell - wc / 2) / 8) * 8, cj0 = Math.floor(((z - t.z0) / t.cell - hc / 2) / 8) * 8
   const w = wc / 4, h = hc / 2
   const data = into && into.data.length === w * h * 4 ? into.data : new Uint8Array(w * h * 4)
+  const mask = into && into.mask.length === w * h ? into.mask : new Uint8Array(w * h)
   data.fill(0)
   const i0 = Math.max(0, ci0), i1 = Math.min(t.w, ci0 + wc), j0 = Math.max(0, cj0), j1 = Math.min(t.h, cj0 + hc)
   for (let j = j0; j < j1; j++) {
@@ -205,7 +249,21 @@ export function gpPaintWindow(t: GpTex, x: number, z: number, n: number, into?: 
       data[row + (li >> 2) * 4 + (li & 3)] |= ((tc & 7) | (pc ? 8 : 0)) << sh
     }
   }
-  return { data, w, h, ci0, cj0, wc, hc, x0: t.x0 + ci0 * t.cell, z0: t.z0 + cj0 * t.cell, cell: t.cell }
+  gpWindowMask(data, mask, w, h)
+  return { data, mask, w, h, ci0, cj0, wc, hc, x0: t.x0 + ci0 * t.cell, z0: t.z0 + cj0 * t.cell, cell: t.cell }
+}
+/** M445 s2: the window's SAME-HERE mask, one byte a packed texel (4 x 2 cells): 1 + the cell nibble when every cell the soft read
+ *  can reach from a point in that texel is the same (the texel's cells and one more each side, two more right / below: the warp
+ *  moves a read <= 0.25 cell, the blend takes the next cell), else 0. Where it is set the read IS that nibble (no warp, no noise,
+ *  no vote: gpPickW returns it from one fetch); everywhere else (a stroke's rim) the full read runs. Cells past the window are 0. */
+export function gpWindowMask(data: Uint8Array, mask: Uint8Array, w: number, h: number) {
+  const wc = w * 4, hc = h * 2
+  const nib = (ci: number, cj: number) => ci < 0 || cj < 0 || ci >= wc || cj >= hc ? 0 : (data[((cj >> 1) * w + (ci >> 2)) * 4 + (ci & 3)] >> ((cj & 1) * 4)) & 15
+  for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+    const v = nib(4 * tx, 2 * ty); let same = true
+    for (let cj = 2 * ty - 1; cj <= 2 * ty + 3 && same; cj++) for (let ci = 4 * tx - 1; ci <= 4 * tx + 5; ci++) if (nib(ci, cj) !== v) { same = false; break }
+    mask[ty * w + tx] = same ? 1 + v : 0
+  }
 }
 /** the paint's dissolve ring round the camera [r0, r1] (m): past r1 the ground wears no paint; between, a speckled fade. r1 is the
  *  nearest a window edge can be (a camera up to GPW_STEP_M off centre, less the 2 cells the soft read reaches), so the edge itself is
@@ -238,6 +296,8 @@ export function gpPick(t: NonNullable<ReturnType<typeof groundPaintTexture>>, x:
 }
 /** M445: the JS twin of GP_GLSL_WIN's gpPick over a packed window (gpPaintWindow) */
 export function gpPickWin(win: GpWindow, x: number, z: number): [number, number] {
+  const g0x = Math.floor((x - win.x0) / win.cell - 0.5), g0z = Math.floor((z - win.z0) / win.cell - 0.5)   // M445 s2: the SAME-HERE mask (gpPickW)
+  if (g0x >= 0 && g0z >= 0 && g0x < win.wc && g0z < win.hc) { const u = win.mask[(g0z >> 1) * win.w + (g0x >> 2)]; if (u > 0) return [(u - 1) & 7, (u - 1) & 8 ? 1 : 0] }
   return pickAt(win.x0, win.z0, win.cell, win.wc, win.hc, (ci, cj) => {
     const v = (win.data[((cj >> 1) * win.w + (ci >> 2)) * 4 + (ci & 3)] >> ((cj & 1) * 4)) & 15
     return [v & 7, v & 8 ? 1 : 0]
@@ -253,8 +313,12 @@ function pickAt(x0: number, z0: number, cell: number, W: number, H: number, read
     if (ci < 0 || cj < 0 || ci >= W || cj >= H) continue
     const [a, b] = read(ci, cj); tc[k] = a; if (b > 0) P += w[k]; if (tc[k] > 0) T += w[k]
   }
-  const cut = 0.5 + (gpN(x * 1.3 + 7.3, z * 1.3 + 7.3) - 0.5) * GP_CUT_N + (gpN(x * 3.7 + 11.1, z * 3.7 + 11.1) - 0.5) * GP_CUT_G
+  // M445 s2: the FAST read's order (GP_GLSL): no paint -> 0 before the cut noise; the cut only on a rim; the vote only where terrain shows
+  if (T <= 0.09 && P <= 0.09) return [0, 0]
+  const tIn = T > 0.09 && T < 0.91, pIn = P > 0.09 && P < 0.91
+  const cut = tIn || pIn ? 0.5 + (gpN(x * 1.3 + 7.3, z * 1.3 + 7.3) - 0.5) * GP_CUT_N + (gpN(x * 3.7 + 11.1, z * 3.7 + 11.1) - 0.5) * GP_CUT_G : 0.5
+  const tOn = tIn ? T > cut : T >= 0.91, pOn = pIn ? P > cut : P >= 0.91
   let best = 0, bw = 0
-  for (let k = 0; k < 4; k++) { if (!tc[k]) continue; let s = 0; for (let m = 0; m < 4; m++) if (tc[m] === tc[k]) s += w[m]; if (s > bw) { bw = s; best = tc[k] } }
-  return [T > cut ? best : 0, P > cut ? 1 : 0]
+  if (tOn) for (let k = 0; k < 4; k++) { if (!tc[k]) continue; let s = 0; for (let m = 0; m < 4; m++) if (tc[m] === tc[k]) s += w[m]; if (s > bw) { bw = s; best = tc[k] } }
+  return [best, pOn ? 1 : 0]
 }

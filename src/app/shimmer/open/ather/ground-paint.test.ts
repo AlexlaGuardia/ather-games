@@ -1,5 +1,5 @@
 // M367 s1: npx tsx src/app/shimmer/open/ather/ground-paint.test.ts
-import { paintGround, paintStroke, gpPick, GP_GLSL, GP_GLSL_WIN, gpPickWin, gpPaintWindow, gpWindowCells, gpWindowStale, gpFadeR, GPW_STEP_M, GPW_REACH_M, cleanGroundPaint, groundPaintTexture, terrainOf, pathOf, terrainLayer, isGpCode, gpKey, GP_CELL, GP_TERRAIN, type GroundPaint } from './ground-paint'
+import { paintGround, paintStroke, gpPick, GP_GLSL, GP_GLSL_WIN, GP_GLSL_WIN_REF, gpPickWin, gpPaintWindow, gpWindowCells, gpWindowStale, gpFadeR, GPW_STEP_M, GPW_REACH_M, cleanGroundPaint, groundPaintTexture, terrainOf, pathOf, terrainLayer, isGpCode, gpKey, GP_CELL, GP_TERRAIN, type GroundPaint } from './ground-paint'
 import { gpCell, gpTexScale, GP_TEX_MAX, GP_TEX_TEXELS } from './ground-paint'
 import { mergeEdits, type Edits } from './wilds-edits'
 import { readFileSync } from 'node:fs'
@@ -108,7 +108,7 @@ ok(groundPaintTexture({}) === null, 'nothing painted = no texture')
 // the comic GLSL reads the layer (ground-look.tsx): the terrain codes map to the same ground layers as terrainLayer
 const src = readFileSync('src/app/shimmer/open/ather/ground-look.tsx', 'utf8')
 const mix = src.slice(src.indexOf('const COMIC_MIX'), src.indexOf("].join('\\n')", src.indexOf('const COMIC_MIX')))
-ok(/gpPick\(uGP, uGPRect, wp\)/.test(mix) && /uniform sampler2D uGP;/.test(src) && /GP_GLSL_WIN \+/.test(src), 'comic GLSL reads uGP through GP_GLSL_WIN (s3: the soft read, not a nearest texel; M445: over the packed window)')
+ok(/gpPickW\(uGP, uGPM, uGPRect, wp\)/.test(mix) && /uniform sampler2D uGP;/.test(src) && /uniform sampler2D uGPM;/.test(src) && /GP_GLSL_WIN \+/.test(src), 'comic GLSL reads uGP through GP_GLSL_WIN (s3: the soft read, not a nearest texel; M445: over the packed window; s2: the same-here mask first)')
 const fly = readFileSync('src/app/shimmer/dev/editors/BuilderFly.tsx', 'utf8')
 ok(/gpPick\(uGP, uGPRect, vGPW\)/.test(fly) && /\+ GP_GLSL/.test(fly) && /onBeforeCompile=\{flyPaintPatch\}/.test(fly) && !/PlaneGeometry\(PAINT_CELL/.test(fly), 'the Fly view drapes the same read on the terrain (no flat quads)')
 ok(/if \(pc > 0\) gpL = 2;/.test(mix), 'a painted path wears the path layer (2), over any terrain')
@@ -161,6 +161,7 @@ ok(!!deep && gpPick(c2.t, (+deep!.split('_')[0] + 0.5) * GP_CELL, (+deep!.split(
   for (let k = 0; k < 60000; k++) { const i = -300 + Math.floor(rnd() * 600), j = -150 + Math.floor(rnd() * 400), r = rnd(); L[gpKey(i, j)] = r < 0.4 ? 1 + Math.floor(rnd() * 7) : r < 0.7 ? 0x10 : 0x10 | (1 + Math.floor(rnd() * 7)) }
   // paint whole blocks too (so the soft read sees solid strokes, not only speckle)
   for (let j = 10; j < 40; j++) for (let i = -20; i < 60; i++) L[gpKey(i, j)] = 3
+  for (let j = 50; j < 80; j++) for (let i = -60; i < -10; i++) L[gpKey(i, j)] = i < -35 ? 0x10 : 0x12   // M445 s2: solid street blocks (path alone, path over terrain 2)
   const T = groundPaintTexture(L)!, n = gpWindowCells(200, T.cell)
   ok(n % 8 === 0 && n * T.cell / 2 >= 200 + GPW_REACH_M && n === 256, `low-tier window ${n} cells (${n * T.cell} m) reaches the fog far + ${GPW_REACH_M} m each way`)
   const W = gpPaintWindow(T, 37.3, 81.9, n)
@@ -181,6 +182,35 @@ ok(!!deep && gpPick(c2.t, (+deep!.split('_')[0] + 0.5) * GP_CELL, (+deep!.split(
     if (A[0] || A[1]) painted++
   }
   ok(diff === 0 && painted > 2000, `window read === full read at 40000 points within the fade ring (${painted} painted, ${diff} differ)`)
+  // M445 s2: the FAST read (gpPick now, the shipped GLSL's twin) === the pre-s2 read (frozen here as pickRef) at every point,
+  // and the window's SAME-HERE mask (gpPickWin's one-fetch shortcut) is set on a real share of texels and never changes a read
+  const fr0 = (v: number) => v - Math.floor(v)
+  const hR = (x: number, y: number) => { let a = fr0(x * 0.1031), b = fr0(y * 0.1031), c = fr0(x * 0.1031); const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return fr0((a + b) * c) }
+  const nR = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); const m = (p: number, q: number, t: number) => p + (q - p) * t; return m(m(hR(i, j), hR(i + 1, j), f), m(hR(i, j + 1), hR(i + 1, j + 1), f), g) }
+  const pickRef = (x: number, z: number): [number, number] => {
+    const wx = nR(x * 0.45 + 3.1, z * 0.45 + 3.1) - 0.5, wz = nR(x * 0.45 + 17.7, z * 0.45 + 17.7) - 0.5
+    const gx = (x - T.x0) / T.cell - 0.5 + wx * 0.5, gz = (z - T.z0) / T.cell - 0.5 + wz * 0.5
+    const i0 = Math.floor(gx), j0 = Math.floor(gz); let f = gx - i0, g = gz - j0; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g)
+    const w = [(1 - f) * (1 - g), f * (1 - g), (1 - f) * g, f * g], tc = [0, 0, 0, 0]; let P = 0, Tt = 0
+    for (let k = 0; k < 4; k++) { const ci = i0 + (k % 2), cj = j0 + (k >> 1); if (ci < 0 || cj < 0 || ci >= T.w || cj >= T.h) continue; const o = (cj * T.w + ci) * 4; tc[k] = T.data[o]; if (T.data[o + 1] > 0) P += w[k]; if (tc[k] > 0) Tt += w[k] }
+    const cut = 0.5 + (nR(x * 1.3 + 7.3, z * 1.3 + 7.3) - 0.5) * 0.5 + (nR(x * 3.7 + 11.1, z * 3.7 + 11.1) - 0.5) * 0.3
+    let best = 0, bw = 0
+    for (let k = 0; k < 4; k++) { if (!tc[k]) continue; let sm = 0; for (let m = 0; m < 4; m++) if (tc[m] === tc[k]) sm += w[m]; if (sm > bw) { bw = sm; best = tc[k] } }
+    return [Tt > cut ? best : 0, P > cut ? 1 : 0]
+  }
+  let refSame = 0, refDiff = 0, rim = 0, maskHit = 0
+  for (let s = 0; s < 60000; s++) {
+    const x = cx + (rnd() * 2 - 1) * 200, z = cz + (rnd() * 2 - 1) * 200, A = pickRef(x, z), B = gpPick(T, x, z), C = gpPickWin(W, x, z)
+    if (A.join() === B.join() && B.join() === C.join()) refSame++; else refDiff++
+    const gx = Math.floor((x - W.x0) / W.cell - 0.5), gz = Math.floor((z - W.z0) / W.cell - 0.5)
+    if (W.mask[(gz >> 1) * W.w + (gx >> 2)]) maskHit++; else rim++
+  }
+  ok(refDiff === 0, `fast read === pre-s2 read === window read (mask first) at 60000 points (${refDiff} differ)`)
+  ok(maskHit > 20000 && rim > 5000, `the same-here mask answers ${maskHit} of 60000 points in one fetch; ${rim} (stroke rims) take the full read`)
+  ok(W.mask.length === W.w * W.h && W.data.length + W.mask.length <= 48 * 1024, `mask ${W.mask.length} B, one byte a texel (window + mask ${W.data.length + W.mask.length} B <= 48 KB)`)
+  ok(/vec2 gpPickW\(sampler2D t, sampler2D m, vec4 rect, vec2 wp\)/.test(GP_GLSL_WIN) && /T <= 0\.09 && P <= 0\.09/.test(GP_GLSL_WIN) && /T > 0\.09 && T < 0\.91/.test(GP_GLSL_WIN) && /T >= 0\.91/.test(GP_GLSL_WIN) && !/gpPickW/.test(GP_GLSL),
+    'GP_GLSL_WIN: the mask first (gpPickW), the cut only on a rim (0.09 / 0.91), as the JS twin')
+  ok(/vec2 gpPickRef\(/.test(GP_GLSL_WIN_REF) && /int tc\[4\]/.test(GP_GLSL_WIN_REF) && !/float gpH/.test(GP_GLSL_WIN_REF), 'the pre-s2 read rides along as gpPickRef (the same-page A/B), sharing the helpers')
   // the edge: just past the window the read is unpainted (the shader never draws it: r1 is short of it)
   ok(gpPickWin(W, W.x0 - 3 * T.cell, cz).join() === '0,0' && gpPickWin(W, W.x0 + (n + 3) * T.cell, cz).join() === '0,0', 'past the window edge reads unpainted')
   // re-centre: stale once the camera walks GPW_STEP_M, and a re-packed window agrees with the old one where both reach
