@@ -1,6 +1,6 @@
 // BETA M503 s1: the PURE half of the main-screen directions (app/magii/home-directions.tsx): the flag, the copy, the clocks.
 import { dayKey } from './store'
-import { tavernsFor } from '@/lib/magi-taverns'
+import { tavernsFor, TAVERNS } from '@/lib/magi-taverns'
 
 export type HomeVariant = 'a' | 'b' | 'c'
 export const HOME_VARIANTS: readonly HomeVariant[] = ['a', 'b', 'c']
@@ -66,3 +66,16 @@ export function tavernProgress(games: number) {
   return { list, here, next, pct, found: foundList.length, total: list.length }
 }
 
+
+// ── BETA M503 s2: the tavern HERO over Play (hub b). One rendered diorama per tavern (tools/art/magii/m503_tavern_heroes.py),
+// served from public/magii/heroes/<id>.webp. `&tavern=<id>` previews another tavern's hero (a known id only; anything else
+// = the tavern the player is in).
+export const HERO_IDS = TAVERNS.map(t => t.id)
+export const heroSrc = (id: string) => `/magii/heroes/${id}.webp`
+export const parseTavernPreview = (s: string | null | undefined): string | null =>
+  s && HERO_IDS.includes(s) ? s : null
+/** the tavern the hero shows: the preview when it names a real tavern, else where the player is */
+export function heroTavern(games: number, preview: string | null) {
+  const here = tavernProgress(games).here
+  return (preview && tavernsFor(games).find(t => t.id === preview)) || here
+}

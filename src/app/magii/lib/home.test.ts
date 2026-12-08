@@ -1,7 +1,8 @@
 // Run: npx tsx src/app/magii/lib/home.test.ts
 // BETA M503 s1: the main-screen directions' pure half: the flag parser (anything but a|b|c = the default lobby), the
 // store-rotation countdown (must land exactly on the store's own day change), the tavern-road progress.
-import { parseHomeVariant, msToNextDay, hms, tavernProgress, fill } from './home'
+import { parseHomeVariant, msToNextDay, hms, tavernProgress, fill, parseTavernPreview, heroTavern, heroSrc, HERO_IDS } from './home'
+import { existsSync, statSync } from 'node:fs'
 import { dayKey } from './store'
 import { TAVERNS } from '../../../lib/magi-taverns'
 let pass = 0, fail = 0
@@ -31,6 +32,19 @@ ok(tm.here.id === TAVERNS[1].id && tm.next?.id === TAVERNS[2].id && tm.pct > 0.3
 const tAll = tavernProgress(999)
 ok(tAll.next === null && tAll.pct === 1 && tAll.found === TAVERNS.length, 'all found: no next, 100%')
 ok(tavernProgress(TAVERNS[1].unlockGames).here.id === TAVERNS[1].id, 'found exactly at the unlock count')
+
+// M503 s2 hero: a preview names a real tavern or nothing; the hero follows the player's tavern otherwise
+for (const t of TAVERNS) ok(parseTavernPreview(t.id) === t.id, `preview ${t.id} parses`)
+for (const junk of [null, undefined, '', 'nope', 'FALLEN-CAP', ' fallen-cap', '../x']) ok(parseTavernPreview(junk as string) === null, `preview junk ${JSON.stringify(junk)} -> null`)
+ok(heroTavern(0, null).id === TAVERNS[0].id && heroTavern(mid, null).id === TAVERNS[1].id && heroTavern(999, null).id === TAVERNS[2].id, 'hero follows the tavern road')
+for (const t of TAVERNS) ok(heroTavern(0, t.id).id === t.id, `preview ${t.id} overrides at 0 games`)
+ok(heroTavern(0, 'nope').id === TAVERNS[0].id, 'unknown preview -> where the player is')
+// every tavern has its art on disk, light (<= 250 KB), and the three are three different files
+for (const id of HERO_IDS) {
+  const f = `public${heroSrc(id)}`
+  ok(existsSync(f) && statSync(f).size > 10_000 && statSync(f).size <= 250_000, `hero art ${f} present + <= 250 KB`)
+}
+ok(new Set(HERO_IDS.map(id => existsSync(`public${heroSrc(id)}`) ? statSync(`public${heroSrc(id)}`).size : id)).size === HERO_IDS.length, 'three distinct hero files')
 
 ok(fill('{w} wins · {g} games', { w: 3, g: 7 }) === '3 wins · 7 games', 'fill')
 

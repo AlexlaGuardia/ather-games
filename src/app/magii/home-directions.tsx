@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Card } from './game-board'
 import { FinishCard, FINISH_CSS } from './packets-panel'
 import { dailySingles, dayKey } from './lib/store'
-import { HOME_COPY, fill, hms, msToNextDay, tavernProgress, type HomeVariant } from './lib/home'
+import { HOME_COPY, fill, hms, msToNextDay, tavernProgress, heroTavern, heroSrc, parseTavernPreview, type HomeVariant } from './lib/home'
 import { COLLECTIONS, buildDeck, getCollectionEntry, type Card as CardType } from './lib/data'
 import { tavernLine } from '@/lib/magi-taverns'
 import { STAKES } from '@/lib/purse-rules'
@@ -107,6 +107,30 @@ const KIT = `
 .mh-bar{height:14px;border:2px solid #1b0f06;border-radius:8px;background:#1d1229;overflow:hidden;box-shadow:inset 0 2px 3px rgba(0,0,0,.6)}
 .mh-bar>i{display:block;height:100%;background:linear-gradient(#ffe08a,#e0a21f);box-shadow:inset 0 2px 0 rgba(255,255,255,.5)}
 .mh-hub-bg{background:radial-gradient(ellipse at 50% 30%,#a8507a 0%,#5a2a73 38%,#24123f 72%,#160b29 100%)}
+.mh-hero{height:clamp(190px,31vh,290px)}
+.mh-hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:2;user-select:none;pointer-events:none;
+  filter:drop-shadow(0 0 10px color-mix(in srgb,var(--acc) 70%,transparent)) drop-shadow(0 14px 18px rgba(0,0,0,.45));
+  animation:mh-bob 4.2s ease-in-out infinite;will-change:transform}
+.mh-hero-fx{position:absolute;inset:-6% -10%;z-index:0;overflow:hidden;pointer-events:none}
+.mh-hero-glow{position:absolute;inset:0;border-radius:50%;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--acc) 75%,transparent),color-mix(in srgb,var(--acc) 22%,transparent) 55%,transparent);
+  animation:mh-breathe 4.2s ease-in-out infinite}
+.mh-hero-rays{position:absolute;left:50%;top:48%;width:110%;aspect-ratio:1;translate:-50% -50%;opacity:.35;border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--acc) 60%,#fff 10%) 0deg 7deg,transparent 7deg 30deg);
+  -webkit-mask:radial-gradient(closest-side,#000 20%,transparent 70%);mask:radial-gradient(closest-side,#000 20%,transparent 70%);
+  animation:mh-spin 40s linear infinite}
+.mh-hero-shadow{position:absolute;left:28%;right:28%;bottom:-2%;height:9%;z-index:1;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent);
+  animation:mh-shadow 4.2s ease-in-out infinite}
+.mh-mote{position:absolute;z-index:3;width:5px;height:5px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(#fff,color-mix(in srgb,var(--acc) 80%,#fff) 45%,transparent 70%);box-shadow:0 0 8px var(--acc);
+  opacity:0;animation:mh-mote 6s ease-in-out infinite}
+.mh-plate{border-color:#1b0f06;background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 55%,#2a1840),color-mix(in srgb,var(--acc) 20%,#1d1229))}
+@keyframes mh-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes mh-shadow{0%,100%{transform:scaleX(1);opacity:1}50%{transform:scaleX(.86);opacity:.7}}
+@keyframes mh-breathe{0%,100%{opacity:.75;transform:scale(1)}50%{opacity:1;transform:scale(1.05)}}
+@keyframes mh-spin{to{rotate:360deg}}
+@keyframes mh-mote{0%{opacity:0;transform:translateY(10px) scale(.6)}25%{opacity:1}75%{opacity:.8}100%{opacity:0;transform:translateY(-34px) scale(1)}}
+@media (prefers-reduced-motion:reduce){.mh-hero-img,.mh-hero-glow,.mh-hero-rays,.mh-hero-shadow,.mh-mote{animation:none}.mh-mote{opacity:.7}}
 `
 
 function Coin({ size = 18 }: { size?: number }) {
@@ -153,6 +177,28 @@ export function HomeDirection(p: HomeProps) {
       {p.variant === 'b' && <HubHome {...common} />}
       {p.variant === 'c' && <DeckHome {...common} />}
       {sheets}
+    </div>
+  )
+}
+
+// ── M503 s2: the TAVERN HERO (hub b) ──────────────────────────────────────────────────────────────────────────────────
+// One rendered diorama per tavern (tools/art/magii/m503_tavern_heroes.py -> public/magii/heroes/<id>.webp, kontext-pro over a
+// headless-Blender blockout). The life is CSS only: a slow bob, the tavern's accent glow breathing behind it, light rays,
+// a contact shadow and drifting motes; all still under prefers-reduced-motion. `&tavern=<id>` previews another tavern.
+function useHeroTavern(games: number) {
+  const [preview, setPreview] = useState<string | null>(null)
+  useEffect(() => { setPreview(parseTavernPreview(new URLSearchParams(window.location.search).get('tavern'))) }, [])
+  return heroTavern(games, preview)
+}
+const MOTES = [[12, 70, 0], [22, 38, 1.6], [30, 82, 3.1], [44, 20, 0.8], [58, 76, 2.4], [68, 30, 4], [78, 64, 1.1], [86, 44, 3.5], [50, 56, 5], [36, 50, 2]]
+function TavernHero({ t }: { t: { id: string; accent: string } }) {
+  return (
+    <div className="mh-hero relative mx-auto w-[78%]" data-home-hero={t.id} style={{ ['--acc' as string]: t.accent }}>
+      <div className="mh-hero-fx" aria-hidden><div className="mh-hero-glow" /><div className="mh-hero-rays" /></div>
+      <div className="mh-hero-shadow" aria-hidden />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img key={t.id} src={heroSrc(t.id)} alt="" draggable={false} className="mh-hero-img" />
+      {MOTES.map(([x, y, d], i) => <i key={i} className="mh-mote" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${d}s` }} aria-hidden />)}
     </div>
   )
 }
@@ -241,6 +287,7 @@ function DoorHome({ p, data, prog, purseWord, setSheet }: Common) {
 
 // ── b · HUB (the card-battler layout grammar, Magi's data) ───────────────────────────────────────────────────────────────
 function HubHome({ p, data, prog, setSheet }: Common) {
+  const hero = useHeroTavern(p.games)
   const unbought = data.singles.length
   const hidden = prog.total - prog.found
   const tabs: { k: string; label: string; badge?: number; on?: () => void; active?: boolean }[] = [
@@ -251,7 +298,7 @@ function HubHome({ p, data, prog, setSheet }: Common) {
     { k: 'learn', label: HOME_COPY.learn, on: p.onLearn },
   ]
   return (
-    <div className="mh-hub-bg fixed inset-0 overflow-y-auto" style={{ zIndex: 5 }}>
+    <div className="mh-hub-bg fixed inset-0 overflow-y-auto overflow-x-hidden" style={{ zIndex: 5 }} data-home-scroller>
       <div className="min-h-full flex flex-col px-3 pt-2 pb-[86px] max-w-md mx-auto">
         {/* (1) slim top bar: counts */}
         <div className="flex items-center gap-2" data-home-topbar>
@@ -291,14 +338,14 @@ function HubHome({ p, data, prog, setSheet }: Common) {
               <span className="mh-out text-white text-[11px] font-black leading-tight text-center">{HOME_COPY.quick}</span>
             </span>
           </button>
-          <div className="mx-auto w-[86%] aspect-[4/3] rounded-[22px] border-[3px] border-[#1b0f06] overflow-hidden relative"
-            style={{ boxShadow: '0 8px 0 rgba(0,0,0,.5), inset 0 0 40px rgba(0,0,0,.6)', background: `center/cover url(/magii/tavern-table.webp), ${prog.here.accent}` }}>
-            <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, ${prog.here.accent}55 0%, transparent 35%, rgba(0,0,0,.55) 100%)` }} />
-            <div className="absolute top-2 inset-x-0 text-center">
-              <p className="mh-out text-white text-[22px] font-black leading-none">{prog.here.label}</p>
-              <p className="mh-out text-white/90 text-[12px] font-bold mt-1">{prog.here.town}</p>
+          {/* M503 s2: the tavern HERO, a rendered floating diorama of the tavern you're in (or &tavern=<id>), over Play */}
+          <TavernHero t={hero} />
+          <div className="relative z-[2] mx-auto w-[86%] -mt-3">
+            <div className="mh-panel mh-plate mx-auto w-fit max-w-full px-4 py-1 text-center" style={{ ['--acc' as string]: hero.accent }}>
+              <p className="mh-out text-white text-[21px] font-black leading-tight truncate">{hero.label}</p>
+              <p className="mh-out text-white/90 text-[12px] font-bold leading-tight">{hero.town}</p>
             </div>
-            <div className="absolute bottom-2 left-3 right-3">
+            <div className="mt-2 px-1">
               <div className="flex justify-between mb-1">
                 <span className="mh-out text-white text-[12px] font-extrabold">{prog.next ? fill(HOME_COPY.nextTavern, { tavern: prog.next.label }) : HOME_COPY.allFound}</span>
                 <span className="mh-out text-[#ffe08a] text-[12px] font-extrabold">{fill(HOME_COPY.tavernsFound, { n: prog.found, t: prog.total })}</span>
