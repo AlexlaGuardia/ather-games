@@ -186,7 +186,15 @@ if (!process.argv.includes('--no6')) try {
   ok(!!best, `6. two grey nodes in neighbouring zones within 180 m (${best ? `${best.K1.id} ${best.K3.id} ${Math.round(best.d)} m, seam ${Math.round(best.S.x)},${Math.round(best.S.z)}` : 'none'})`)
   if (!best) throw new Error('no pair for leg 6')
   const { K1, K3, S } = best, Z1 = await zoneAtP(a, K1.x, K1.z), Z3 = await zoneAtP(a, K3.x, K3.z)
-  await near(a, S.x, S.z)
+  // M446 s24 (edesk 1208-201718: A2 tp'd onto the seam line itself stood strictly in ONE zone and owned only it; stepOwners claims a
+  // zone only for a member standing IN it, then keeps it while they stay within ZONE_MARGIN): 'first in' = A2 stands 10 m inside
+  // K3's zone until it owns it, then steps 20 m across the seam into K1's (10 m past the edge, inside the 30 m margin)
+  { const ax = zoneAt(K1.x, K1.z).gi !== zoneAt(K3.x, K3.z).gi, side = (k: { x: number; z: number }) => Math.sign(ax ? k.x - S.x : k.z - S.z) || 1
+    const at = (k: { x: number; z: number }) => ax ? { x: S.x + side(k) * 10, z: S.z } : { x: S.x, z: S.z + side(k) * 10 }
+    const p3 = at(K3), p1 = at(K1)
+    await near(a, p3.x, p3.z)
+    await poll(async () => (await owners(a))?.[Z3] === ID2.a, 30000)
+    await a.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), p1.x, p1.z); await tough(a); await sleep(1500) }
   ok(await poll(async () => { const o = await owners(a); return o?.[Z1] === ID2.a && o?.[Z3] === ID2.a }, 30000), `6. A2 on the seam owns both ${Z1} and ${Z3} (${await show(a)})`)
   await load(c, true); await wilds(c); await near(c, K1.x + 4, K1.z + 4)
   await load(b, true); await wilds(b); await near(b, K3.x + 4, K3.z + 4)
