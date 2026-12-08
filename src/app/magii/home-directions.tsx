@@ -1,0 +1,422 @@
+'use client'
+
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Card } from './game-board'
+import { FinishCard, FINISH_CSS } from './packets-panel'
+import { dailySingles, dayKey } from './lib/store'
+import { HOME_COPY, fill, hms, msToNextDay, tavernProgress, type HomeVariant } from './lib/home'
+import { COLLECTIONS, buildDeck, getCollectionEntry, type Card as CardType } from './lib/data'
+import { tavernLine } from '@/lib/magi-taverns'
+import { STAKES } from '@/lib/purse-rules'
+import { hearthBody } from '../shimmer/ui/hearth-fonts'   // Nunito 800: the rounded bold face the hub kit wants (already self-hosted)
+
+// BETA M503 s1 (magi lane, 2026-12-08): THREE main-screen directions for Alex to judge, behind ?home=a|b|c on /magi.
+// The default url is untouched (page.tsx only swaps this in when the flag is set). Each is a WORKING screen on the real
+// game: Play deals the real solo table, Quick match joins the real line, the sheets mount the shipped Store / Packets /
+// Deck builder / Taverns panels. Data shown is real where it exists (purse, games / wins / best from the card save, the
+// taverns' unlock rule, today's ten store singles + their midnight-New-York rotation, the collection count when signed in).
+//   a = TAVERN DOOR   : one hero action. Logo, a fan of today's new cards, a huge Play, then one line each for what's new
+//                       today and the next tavern to find. Everything else one tap down.
+//   b = HUB           : the mobile card-battler layout grammar (Alex's reference 12-08), Magi's own data: top bar of
+//                       counts, player banner, ONE progression centrepiece (the tavern you're in + the bar to the next),
+//                       a timed slot row, a chunky Play in a bottom cradle flanked by Deck and Goals, a tab bar, side
+//                       bubbles with countdowns. Styled by the CSS kit below (bevelled buttons, badges, panels), no new art.
+//   c = YOUR DECK     : the collection is the hero. Swipe the decks, see real cards from the one you hold, your record,
+//                       the buy-in chips and Play with that deck; the taverns as postcards with their progress.
+// WORDS: functional placeholders for @lark (HOME_COPY). Canon used as shipped elsewhere: Magi, Marks, the tavern names
+// (TAVERNS), the signed 12-03m tavern lines (tavernLine). No new nouns, currencies or lore.
+
+export { parseHomeVariant, type HomeVariant } from './lib/home'
+
+export interface HomeProps {
+  variant: HomeVariant
+  name: string
+  marks: number
+  real: boolean
+  games: number
+  wins: number
+  best: number
+  owned: string[]
+  selectedId: string
+  deckLabel: string
+  stake: number
+  onStake: (n: number) => void
+  onSelect: (id: string) => void
+  onUnlock: (id: string, cost: number) => void
+  onPlay: () => void
+  onQuick: () => void
+  onLearn: () => void
+  onClassic: () => void
+  /** the shipped panels, mounted inside this screen's sheets */
+  shop: ReactNode
+  deckPanel: ReactNode
+  taverns: ReactNode
+  /** refusal / offer lines the lobby already owns (buy-in refused, table full, tutorial offer) */
+  notes?: ReactNode
+}
+
+type Sheet = 'shop' | 'cards' | 'taverns' | null
+
+function useHomeData(real: boolean) {
+  const [now, setNow] = useState<number | null>(null)
+  useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
+  const day = now === null ? null : dayKey(now)
+  const singles = useMemo(() => (day ? dailySingles(day) : []), [day])
+  const left = now === null ? null : msToNextDay(now)
+  const [coll, setColl] = useState<{ have: number; total: number; packets: number } | null>(null)
+  useEffect(() => {
+    if (!real) { setColl(null); return }
+    let alive = true
+    fetch('/api/magi/packet', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => {
+      const c = j?.collection
+      if (alive && c?.cards) setColl({ have: c.cards.length, total: c.total, packets: c.packets ?? 0 })
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [real])
+  return { singles, left, coll }
+}
+
+/** three distinct cards from a collection (one per element where it can), for the deck hero */
+function sampleCards(id: string): CardType[] {
+  const deck = buildDeck(getCollectionEntry(id).collection, () => 0.42)
+  const out: CardType[] = []
+  for (const c of deck) if (!out.some(o => o.element === c.element)) out.push(c)
+  return out.slice(0, 3)
+}
+
+// ── the CSS kit (b uses it fully; a and c borrow the button) ──────────────────────────────────────────────────────────────
+const KIT = `
+.mh-round,.mh-round button{font-family:var(--font-hearth-body),ui-rounded,system-ui,sans-serif}
+.mh-out{paint-order:stroke fill;-webkit-text-stroke:3px #1b0f06;text-shadow:0 2px 0 #1b0f06}
+.mh-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:.4em;border:3px solid #1b0f06;border-radius:14px;
+  font-weight:800;letter-spacing:.02em;color:#2b1704;background:linear-gradient(#ffe08a 0%,#f2b632 48%,#d88f14 52%,#c57a0c 100%);
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.6),inset 0 -5px 0 rgba(0,0,0,.22),0 5px 0 #1b0f06,0 10px 18px rgba(0,0,0,.45);
+  transition:transform .06s,box-shadow .06s;-webkit-tap-highlight-color:transparent}
+.mh-btn:active{transform:translateY(4px);box-shadow:inset 0 3px 0 rgba(255,255,255,.6),inset 0 -3px 0 rgba(0,0,0,.22),0 1px 0 #1b0f06,0 4px 8px rgba(0,0,0,.4)}
+.mh-btn:disabled{filter:grayscale(.7) brightness(.7)}
+.mh-btn--teal{color:#fff;background:linear-gradient(#7fe0d2 0%,#2fb3a2 48%,#1b8f80 52%,#136f63 100%)}
+.mh-btn--plum{color:#fff;background:linear-gradient(#c7a2f0 0%,#8d5fd0 48%,#6c40b2 52%,#55308f 100%)}
+.mh-btn--slate{color:#f3e9da;background:linear-gradient(#6b5d50 0%,#4a3e33 48%,#3a3028 52%,#2c241e 100%)}
+.mh-btn--teal .mh-t,.mh-btn--plum .mh-t,.mh-btn--slate .mh-t{paint-order:stroke fill;-webkit-text-stroke:2.5px #1b0f06}
+.mh-badge{position:absolute;top:-9px;right:-9px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;border:2px solid #1b0f06;
+  background:linear-gradient(#ff6b5e,#d22a1f);color:#fff;font:800 12px/18px var(--font-display),system-ui;text-align:center;box-shadow:0 2px 0 #1b0f06}
+.mh-panel{border:3px solid #1b0f06;border-radius:16px;background:linear-gradient(180deg,rgba(70,42,96,.92),rgba(38,22,58,.94));
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.18),0 5px 0 rgba(0,0,0,.55)}
+.mh-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 4px;border:2px solid #1b0f06;border-radius:999px;
+  background:linear-gradient(#3b2a4f,#24183a);color:#fff;font-weight:800;font-size:13px;box-shadow:inset 0 2px 0 rgba(255,255,255,.15)}
+.mh-bar{height:14px;border:2px solid #1b0f06;border-radius:8px;background:#1d1229;overflow:hidden;box-shadow:inset 0 2px 3px rgba(0,0,0,.6)}
+.mh-bar>i{display:block;height:100%;background:linear-gradient(#ffe08a,#e0a21f);box-shadow:inset 0 2px 0 rgba(255,255,255,.5)}
+.mh-hub-bg{background:radial-gradient(ellipse at 50% 30%,#a8507a 0%,#5a2a73 38%,#24123f 72%,#160b29 100%)}
+`
+
+function Coin({ size = 18 }: { size?: number }) {
+  return <span aria-hidden className="inline-flex items-center justify-center rounded-full border-2 border-[#1b0f06]"
+    style={{ width: size, height: size, background: 'linear-gradient(#ffe08a,#d88f14)', color: '#2b1704', fontSize: size * 0.6, fontWeight: 900 }}>⬡</span>
+}
+
+function SheetView({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  if (!open) return null
+  return (
+    <div className="fixed inset-0 z-[55] bg-black/85 backdrop-blur-sm overflow-y-auto px-3 py-5" data-home-sheet={title}
+      onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="max-w-xl mx-auto">
+        <div className="flex items-center justify-between mb-3">
+          <p className="font-display text-lg text-text">{title}</p>
+          <button onClick={onClose} className="px-3 py-1.5 rounded-md border border-white/15 text-text-dim text-sm font-display">{HOME_COPY.close}</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function HomeDirection(p: HomeProps) {
+  const [sheet, setSheet] = useState<Sheet>(null)
+  const data = useHomeData(p.real)
+  const prog = tavernProgress(p.games)
+  const purseWord = p.real ? HOME_COPY.marks : HOME_COPY.coins
+  const sheets = (
+    <>
+      <SheetView open={sheet === 'shop'} title={HOME_COPY.store} onClose={() => setSheet(null)}>{p.shop}</SheetView>
+      <SheetView open={sheet === 'cards'} title={HOME_COPY.cards} onClose={() => setSheet(null)}>
+        <DeckPicker {...p} />
+        {p.deckPanel}
+      </SheetView>
+      <SheetView open={sheet === 'taverns'} title={HOME_COPY.taverns} onClose={() => setSheet(null)}>{p.taverns}</SheetView>
+    </>
+  )
+  const common = { p, data, prog, purseWord, setSheet }
+  return (
+    <div className={p.variant === 'b' ? `mh mh-round ${hearthBody.variable}` : 'mh'} data-magi-home={p.variant}>
+      <style>{KIT + FINISH_CSS}</style>
+      {p.variant === 'a' && <DoorHome {...common} />}
+      {p.variant === 'b' && <HubHome {...common} />}
+      {p.variant === 'c' && <DeckHome {...common} />}
+      {sheets}
+    </div>
+  )
+}
+
+type Common = { p: HomeProps; data: ReturnType<typeof useHomeData>; prog: ReturnType<typeof tavernProgress>; purseWord: string; setSheet: (s: Sheet) => void }
+
+/** the collection picker (the lobby's, compact): pick an owned deck, or unlock one */
+function DeckPicker(p: HomeProps) {
+  return (
+    <div className="grid grid-cols-1 gap-2 mb-4">
+      {COLLECTIONS.map(e => {
+        const own = p.owned.includes(e.id), sel = p.selectedId === e.id, can = p.marks >= e.cost
+        return (
+          <button key={e.id} disabled={!own && !can} onClick={() => (own ? p.onSelect(e.id) : p.onUnlock(e.id, e.cost))}
+            className={`text-left rounded-lg p-3 border ${sel ? 'bg-gold/10' : 'border-white/10 bg-black/30'} ${!own && !can ? 'opacity-40' : ''}`}
+            style={sel ? { borderColor: e.accent } : undefined} data-home-deck={e.id}>
+            <span className="font-display text-sm text-text">{e.collection.name}</span>
+            <span className="ml-2 text-[11px] font-display" style={{ color: own ? '#cbbfae' : '#d4a843' }}>
+              {own ? HOME_COPY.owned : fill(HOME_COPY.unlock, { n: e.cost })}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function Stakes({ p, dark }: { p: HomeProps; dark?: boolean }) {
+  return (
+    <div className="flex items-center justify-center gap-1.5" data-home-stakes>
+      <span className={`text-[11px] font-display mr-1 ${dark ? 'text-white/70' : 'text-text-faint'}`}>{HOME_COPY.buyIn}</span>
+      {STAKES.map(s => (
+        <button key={s} onClick={() => p.onStake(s)} data-stake={s}
+          className={`px-2.5 py-1 rounded-full font-display text-[12px] font-bold border-2 ${p.stake === s ? 'border-[#f2b632] text-[#ffe08a] bg-[#f2b632]/15' : 'border-white/15 text-white/60'}`}>
+          {s === 0 ? HOME_COPY.free : `⬡ ${s}`}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// ── a · TAVERN DOOR ─────────────────────────────────────────────────────────────────────────────────────────────────────
+function DoorHome({ p, data, prog, purseWord, setSheet }: Common) {
+  const fan = data.singles.slice(0, 3)
+  return (
+    <div className="min-h-[100dvh] flex flex-col items-center px-5 pt-6 pb-6 text-center">
+      <div className="w-full flex items-center justify-between text-[12px] font-display text-[#e8d9b8]">
+        <span>{p.name}</span>
+        <span className="text-[#d4a843]" data-home-purse={p.marks}>⬡ {p.marks} {purseWord}</span>
+      </div>
+      <h1 className="font-display text-6xl font-bold text-text mt-5 tracking-wide" style={{ textShadow: '0 4px 24px rgba(212,168,67,.35)' }}>Magi</h1>
+      {/* the fan: today's new cards, the real store singles (they rotate at midnight New York) */}
+      <div role="button" tabIndex={0} onClick={() => setSheet('shop')} className="relative h-[170px] w-[250px] mt-4 cursor-pointer" data-home-fan>
+        {fan.map((s, i) => (
+          <div key={s.slot} className="absolute left-1/2 top-2" style={{ transform: `translateX(-50%) translateX(${(i - 1) * 62}px) rotate(${(i - 1) * 11}deg) translateY(${Math.abs(i - 1) * 10}px)`, zIndex: i === 1 ? 2 : 1 }}>
+            <FinishCard id={s.id} finish={s.finish} size="md" k={`fan${i}`} />
+          </div>
+        ))}
+      </div>
+      <p className="text-[12px] font-display text-[#e8d9b8]/80 mt-1" data-home-today>
+        {HOME_COPY.todayCards} · {data.left === null ? '…' : fill(HOME_COPY.newIn, { t: hms(data.left) })}
+      </p>
+      <div className="flex-1 min-h-4" />
+      <button onClick={p.onPlay} data-home-play className="mh-btn w-full max-w-sm h-[76px] text-[32px]">{HOME_COPY.play}</button>
+      <p className="text-[12px] font-display text-[#e8d9b8]/80 mt-3">{p.deckLabel} · {p.stake === 0 ? HOME_COPY.free : `⬡ ${p.stake}`}</p>
+      <div className="w-full max-w-sm mt-4 text-left" data-home-next>
+        <div className="flex justify-between text-[11px] font-display text-[#e8d9b8]/85 mb-1">
+          <span>{prog.next ? fill(HOME_COPY.nextTavern, { tavern: prog.next.label }) : HOME_COPY.allFound}</span>
+          <span>{prog.next ? tavernLine('tavern.locked', { n: prog.next.gamesLeft }).replace(/^Locked · /, '') : ''}</span>
+        </div>
+        <div className="mh-bar"><i style={{ width: `${Math.round(prog.pct * 100)}%` }} /></div>
+      </div>
+      {p.notes}
+      <div className="w-full max-w-sm grid grid-cols-3 gap-2 mt-5">
+        <button onClick={p.onQuick} data-home-quick className="py-2.5 rounded-lg border border-gold/50 text-[#d4a843] font-display text-[13px]">{HOME_COPY.quick}</button>
+        <button onClick={() => setSheet('cards')} className="py-2.5 rounded-lg border border-white/15 text-text-dim font-display text-[13px]">{HOME_COPY.cards}</button>
+        <button onClick={() => setSheet('taverns')} className="py-2.5 rounded-lg border border-white/15 text-text-dim font-display text-[13px]">{HOME_COPY.taverns}</button>
+      </div>
+      <div className="flex gap-5 mt-3 text-[11px] font-display text-text-faint/70">
+        <button onClick={p.onLearn}>{HOME_COPY.learn}</button>
+        <button onClick={p.onClassic} data-home-classic>{HOME_COPY.classic}</button>
+      </div>
+    </div>
+  )
+}
+
+// ── b · HUB (the card-battler layout grammar, Magi's data) ───────────────────────────────────────────────────────────────
+function HubHome({ p, data, prog, setSheet }: Common) {
+  const unbought = data.singles.length
+  const hidden = prog.total - prog.found
+  const tabs: { k: string; label: string; badge?: number; on?: () => void; active?: boolean }[] = [
+    { k: 'shop', label: HOME_COPY.store, badge: unbought || undefined, on: () => setSheet('shop') },
+    { k: 'cards', label: HOME_COPY.cards, badge: data.coll?.packets || undefined, on: () => setSheet('cards') },
+    { k: 'play', label: HOME_COPY.play, active: true },
+    { k: 'taverns', label: HOME_COPY.taverns, badge: hidden || undefined, on: () => setSheet('taverns') },
+    { k: 'learn', label: HOME_COPY.learn, on: p.onLearn },
+  ]
+  return (
+    <div className="mh-hub-bg fixed inset-0 overflow-y-auto" style={{ zIndex: 5 }}>
+      <div className="min-h-full flex flex-col px-3 pt-2 pb-[86px] max-w-md mx-auto">
+        {/* (1) slim top bar: counts */}
+        <div className="flex items-center gap-2" data-home-topbar>
+          <span className="mh-chip" title={HOME_COPY.games}><span className="mh-out text-[13px] text-[#9fe7dc] px-1">{HOME_COPY.games}</span>{p.games}</span>
+          <div className="flex-1" />
+          <span className="mh-chip" data-home-purse={p.marks}><Coin />{p.marks}</span>
+          {p.real && <span className="mh-chip"><span className="px-1 text-[#c7a2f0]">{HOME_COPY.packets}</span>{data.coll?.packets ?? '…'}</span>}
+        </div>
+        {/* (2) player banner */}
+        <div className="mh-panel mt-2 px-3 py-2 flex items-center gap-3" data-home-banner>
+          <div className="w-11 h-11 rounded-lg border-[3px] border-[#1b0f06] flex items-center justify-center"
+            style={{ background: 'linear-gradient(#ffe08a,#d88f14)' }}>
+            <span className="mh-out text-white text-2xl font-black">{p.name.slice(0, 1).toUpperCase()}</span>
+          </div>
+          <div className="flex-1 min-w-0 text-left">
+            <p className="mh-out text-white text-[17px] font-extrabold truncate">{p.name}</p>
+            <p className="text-[12px] text-white/75 font-bold">{fill(HOME_COPY.record, { w: p.wins, g: p.games })}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-[10px] text-white/60 font-bold uppercase">{HOME_COPY.best}</p>
+            <p className="mh-out text-[#ffe08a] text-xl font-black">{p.best}</p>
+          </div>
+        </div>
+        {/* (3) the ONE centrepiece: the tavern you're in (the shipped tavern art, framed) + the bar to the next */}
+        <div className="relative mt-3" data-home-centre>
+          {/* (7) side bubbles with countdowns */}
+          <button onClick={() => setSheet('shop')} className="absolute -left-1 top-6 z-10 flex flex-col items-center" data-home-bubble="today">
+            <span className="relative w-14 h-14 rounded-full border-[3px] border-[#1b0f06] flex items-center justify-center overflow-hidden"
+              style={{ background: 'radial-gradient(#7fe0d2,#136f63)', boxShadow: '0 4px 0 #1b0f06' }}>
+              <span className="mh-out text-white text-[11px] font-black leading-tight text-center">{HOME_COPY.todayCards}</span>
+            </span>
+            <span className="mh-chip !h-5 !text-[10px] !px-1.5 -mt-1.5">{data.left === null ? '…' : hms(data.left)}</span>
+          </button>
+          <button onClick={p.onQuick} className="absolute -right-1 top-6 z-10 flex flex-col items-center" data-home-bubble="quick">
+            <span className="w-14 h-14 rounded-full border-[3px] border-[#1b0f06] flex items-center justify-center"
+              style={{ background: 'radial-gradient(#c7a2f0,#55308f)', boxShadow: '0 4px 0 #1b0f06' }}>
+              <span className="mh-out text-white text-[11px] font-black leading-tight text-center">{HOME_COPY.quick}</span>
+            </span>
+          </button>
+          <div className="mx-auto w-[86%] aspect-[4/3] rounded-[22px] border-[3px] border-[#1b0f06] overflow-hidden relative"
+            style={{ boxShadow: '0 8px 0 rgba(0,0,0,.5), inset 0 0 40px rgba(0,0,0,.6)', background: `center/cover url(/magii/tavern-table.webp), ${prog.here.accent}` }}>
+            <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, ${prog.here.accent}55 0%, transparent 35%, rgba(0,0,0,.55) 100%)` }} />
+            <div className="absolute top-2 inset-x-0 text-center">
+              <p className="mh-out text-white text-[22px] font-black leading-none">{prog.here.label}</p>
+              <p className="mh-out text-white/90 text-[12px] font-bold mt-1">{prog.here.town}</p>
+            </div>
+            <div className="absolute bottom-2 left-3 right-3">
+              <div className="flex justify-between mb-1">
+                <span className="mh-out text-white text-[12px] font-extrabold">{prog.next ? fill(HOME_COPY.nextTavern, { tavern: prog.next.label }) : HOME_COPY.allFound}</span>
+                <span className="mh-out text-[#ffe08a] text-[12px] font-extrabold">{fill(HOME_COPY.tavernsFound, { n: prog.found, t: prog.total })}</span>
+              </div>
+              <div className="mh-bar"><i style={{ width: `${Math.round(prog.pct * 100)}%` }} /></div>
+            </div>
+          </div>
+        </div>
+        {/* (4) the timed slot row: today's singles (ticking to midnight NY), tap = the store */}
+        <div className="mt-4 grid grid-cols-4 gap-2" data-home-slots>
+          {data.singles.slice(0, 4).map((s, i) => (
+            <div role="button" tabIndex={0} key={s.slot} onClick={() => setSheet('shop')} className="mh-panel relative h-[86px] flex flex-col items-center justify-center overflow-hidden cursor-pointer" data-home-slot={i}>
+              <div className="scale-[0.62] origin-center -my-5"><FinishCard id={s.id} finish={s.finish} size="sm" k={`slot${i}`} /></div>
+              <span className="mh-out text-white text-[11px] font-extrabold mt-0.5">⬡ {s.price}</span>
+            </div>
+          ))}
+        </div>
+        {p.notes}
+        <div className="flex-1 min-h-3" />
+        {/* (5) the cradle: Deck · PLAY · Goals */}
+        <div className="mt-3 flex items-end gap-2 px-1" data-home-cradle>
+          <button onClick={() => setSheet('cards')} className="mh-btn mh-btn--teal w-[74px] h-[64px] flex-col !gap-0 text-[11px]" data-home-deckbtn>
+            <span className="mh-t text-[15px]">{HOME_COPY.deck}</span>
+            <span className="mh-t truncate max-w-[64px] text-[10px]">{p.deckLabel}</span>
+          </button>
+          <button onClick={p.onPlay} data-home-play className="mh-btn flex-1 h-[78px] text-[34px]">
+            <span className="mh-out text-white">{HOME_COPY.play}</span>
+          </button>
+          <button onClick={() => setSheet('taverns')} className="mh-btn mh-btn--plum w-[74px] h-[64px]" data-home-goals>
+            <span className="mh-t text-[15px]">{HOME_COPY.goals}</span>
+            {hidden > 0 && <span className="mh-badge">{hidden}</span>}
+          </button>
+        </div>
+        <div className="mt-3"><Stakes p={p} dark /></div>
+        <button onClick={p.onClassic} data-home-classic className="mt-3 text-[11px] text-white/50 font-bold">{HOME_COPY.classic}</button>
+      </div>
+      {/* (6) the bottom tab bar */}
+      <nav className="fixed bottom-0 inset-x-0 z-10 border-t-[3px] border-[#1b0f06]" style={{ background: 'linear-gradient(#3b2a4f,#1d1229)' }} data-home-tabs>
+        <div className="max-w-md mx-auto grid grid-cols-5 h-[70px]">
+          {tabs.map(t => (
+            <button key={t.k} onClick={t.on} data-home-tab={t.k}
+              className={`relative flex flex-col items-center justify-center ${t.active ? 'bg-[#f2b632]/25 border-x-[3px] border-[#1b0f06] -mt-2 rounded-t-xl' : ''}`}>
+              <span className={`w-7 h-7 rounded-lg border-2 border-[#1b0f06] ${t.active ? 'bg-[#f2b632]' : 'bg-[#6c5a86]'}`} aria-hidden />
+              <span className="mh-out text-white text-[11px] font-extrabold mt-1">{t.label}</span>
+              {t.badge ? <span className="mh-badge !top-1 !right-2">{t.badge}</span> : null}
+            </button>
+          ))}
+        </div>
+      </nav>
+    </div>
+  )
+}
+
+// ── c · YOUR DECK ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+function DeckHome({ p, data, prog, purseWord, setSheet }: Common) {
+  const sel = getCollectionEntry(p.selectedId)
+  const cards = useMemo(() => sampleCards(p.selectedId), [p.selectedId])
+  return (
+    <div className="min-h-[100dvh] flex flex-col px-4 pt-4 pb-6">
+      <div className="flex items-center justify-between">
+        <h1 className="font-display text-3xl font-bold text-text">Magi</h1>
+        <span className="text-[12px] font-display text-[#d4a843]" data-home-purse={p.marks}>⬡ {p.marks} {purseWord}</span>
+      </div>
+      <div className="grid grid-cols-3 gap-2 mt-3 text-center" data-home-stats>
+        {[[HOME_COPY.games, p.games], [HOME_COPY.wins, p.wins], [HOME_COPY.best, p.best]].map(([k, v]) => (
+          <div key={k as string} className="rounded-lg bg-black/35 border border-white/10 py-1.5">
+            <p className="text-[10px] uppercase tracking-widest text-text-faint font-display">{k}</p>
+            <p className="font-display text-lg text-text">{v}</p>
+          </div>
+        ))}
+      </div>
+      {/* the deck carousel: swipe the three decks; the held one shows three of its real cards */}
+      <div className="-mx-4 mt-4 flex gap-3 overflow-x-auto snap-x snap-mandatory px-4 pb-2" data-home-carousel>
+        {COLLECTIONS.map(e => {
+          const own = p.owned.includes(e.id), on = p.selectedId === e.id
+          return (
+            <button key={e.id} onClick={() => (own ? p.onSelect(e.id) : p.onUnlock(e.id, e.cost))} disabled={!own && p.marks < e.cost}
+              className={`snap-center shrink-0 w-[78%] rounded-2xl p-3 text-left border-2 ${on ? '' : 'opacity-70'}`}
+              style={{ borderColor: on ? e.accent : 'rgba(255,255,255,.1)', background: `linear-gradient(160deg, ${e.accent}33, rgba(0,0,0,.55))` }}
+              data-home-deck={e.id}>
+              <div className="flex items-center justify-between">
+                <span className="font-display text-base text-text">{e.collection.name}</span>
+                <span className="text-[11px] font-display" style={{ color: own ? '#cbbfae' : '#d4a843' }}>{own ? HOME_COPY.owned : fill(HOME_COPY.unlock, { n: e.cost })}</span>
+              </div>
+              <p className="text-[11px] text-text-faint mt-0.5">{e.blurb}</p>
+            </button>
+          )
+        })}
+      </div>
+      <div className="flex justify-center gap-2 mt-2 h-[136px]" data-home-hand>
+        {cards.map((c, i) => <div key={c.id} style={{ transform: `rotate(${(i - 1) * 5}deg) translateY(${Math.abs(i - 1) * 6}px)` }}><Card card={c} size="md" /></div>)}
+      </div>
+      <p className="text-center text-[11px] font-display text-text-faint mt-2" data-home-collected>
+        {data.coll ? fill(HOME_COPY.collected, { n: data.coll.have, t: data.coll.total }) : HOME_COPY.signInCollect}
+      </p>
+      <div className="flex-1 min-h-3" />
+      <div className="mt-3"><Stakes p={p} /></div>
+      {p.notes}
+      <button onClick={p.onPlay} data-home-play className="mh-btn w-full h-[68px] text-[24px] mt-3">{fill(HOME_COPY.playWith, { deck: sel.collection.name })}</button>
+      <div className="grid grid-cols-3 gap-2 mt-3">
+        <button onClick={p.onQuick} data-home-quick className="py-2.5 rounded-lg border border-gold/50 text-[#d4a843] font-display text-[13px]">{HOME_COPY.quick}</button>
+        <button onClick={() => setSheet('shop')} className="py-2.5 rounded-lg border border-white/15 text-text-dim font-display text-[13px]">{HOME_COPY.store}</button>
+        <button onClick={() => setSheet('cards')} className="py-2.5 rounded-lg border border-white/15 text-text-dim font-display text-[13px]">{HOME_COPY.deck}</button>
+      </div>
+      {/* the taverns as postcards with their real unlock progress */}
+      <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1" data-home-postcards>
+        {prog.list.map(t => (
+          <button key={t.id} onClick={() => setSheet('taverns')} className="shrink-0 w-[150px] rounded-xl p-2.5 text-left border border-white/10 bg-black/35">
+            <p className="font-display text-[12px] text-text truncate" style={{ color: t.open ? t.accent : undefined }}>{t.label}</p>
+            <p className="text-[10px] text-text-faint">{t.open ? tavernLine('tavern.found') : tavernLine('tavern.locked', { n: t.gamesLeft })}</p>
+            <div className="h-1.5 rounded bg-white/10 mt-1.5 overflow-hidden"><div className="h-full" style={{ width: `${t.open ? 100 : Math.round(Math.min(1, p.games / Math.max(1, t.unlockGames)) * 100)}%`, background: t.accent }} /></div>
+          </button>
+        ))}
+      </div>
+      <div className="flex justify-center gap-5 mt-3 text-[11px] font-display text-text-faint/70">
+        <button onClick={p.onLearn}>{HOME_COPY.learn}</button>
+        <button onClick={p.onClassic} data-home-classic>{HOME_COPY.classic}</button>
+      </div>
+    </div>
+  )
+}

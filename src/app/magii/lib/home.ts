@@ -1,0 +1,68 @@
+// BETA M503 s1: the PURE half of the main-screen directions (app/magii/home-directions.tsx): the flag, the copy, the clocks.
+import { dayKey } from './store'
+import { tavernsFor } from '@/lib/magi-taverns'
+
+export type HomeVariant = 'a' | 'b' | 'c'
+export const HOME_VARIANTS: readonly HomeVariant[] = ['a', 'b', 'c']
+export const parseHomeVariant = (s: string | null | undefined): HomeVariant | null =>
+  s === 'a' || s === 'b' || s === 'c' ? s : null
+
+/** every player-read word these screens add: placeholders owed to @lark (the report lists them) */
+export const HOME_COPY = {
+  play: 'Play',
+  quick: 'Quick match',
+  learn: 'How to play',
+  classic: 'Full lobby',
+  store: 'Store',
+  cards: 'Cards',
+  deck: 'Deck',
+  goals: 'Goals',
+  taverns: 'Taverns',
+  todayCards: "Today's cards",
+  newIn: 'New in {t}',
+  nextTavern: 'Next: {tavern}',
+  allFound: 'Every tavern found',
+  games: 'Games',
+  wins: 'Wins',
+  best: 'Best',
+  record: '{w} wins · {g} games',
+  collected: '{n} / {t} collected',
+  signInCollect: 'Sign in to collect cards',
+  packets: 'Packets',
+  buyIn: 'Buy-in',
+  free: 'Free',
+  playWith: 'Play · {deck}',
+  close: 'Close',
+  owned: 'Owned',
+  unlock: 'Unlock ⬡ {n}',
+  coins: 'play coins',
+  marks: 'Marks',
+  tavernsFound: '{n} / {t} taverns',
+} as const
+export const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''))
+
+/** ms until the store's day key changes (midnight, New York), found by bisection on dayKey itself (one rule, no tz math) */
+export function msToNextDay(now: number = Date.now()): number {
+  const today = dayKey(now)
+  let lo = 0, hi = 26 * 3600_000
+  if (dayKey(now + hi) === today) return hi
+  while (hi - lo > 1000) { const mid = Math.floor((lo + hi) / 2); if (dayKey(now + mid) === today) lo = mid; else hi = mid }
+  return hi
+}
+export function hms(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60
+  return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(x).padStart(2, '0')}s`
+}
+
+/** where the player is on the tavern road: the last found tavern, the next hidden one, progress 0..1 between them */
+export function tavernProgress(games: number) {
+  const list = tavernsFor(games)
+  const foundList = list.filter(t => t.open)
+  const here = foundList[foundList.length - 1] ?? list[0]
+  const next = list.find(t => !t.open) ?? null
+  const from = here.unlockGames, to = next ? next.unlockGames : from
+  const pct = next ? Math.min(1, Math.max(0, (games - from) / Math.max(1, to - from))) : 1
+  return { list, here, next, pct, found: foundList.length, total: list.length }
+}
+

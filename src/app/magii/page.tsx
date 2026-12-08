@@ -34,6 +34,7 @@ import {
   TUTORIAL_COPY, type TutorialProgress, type TutorialAction,
 } from './lib/tutorial'
 import { TutorialCoach, TutorialEndCard, TutorialOfferCard } from './tutorial-coach'
+import { HomeDirection, parseHomeVariant, type HomeVariant } from './home-directions'   // BETA M503 s1: ?home=a|b|c
 import type { Card as CardType } from './lib/data'
 import { COLLECTIONS, getCollectionEntry } from './lib/data'
 import { saveOwnerResolved, SAVE_OWNER_EVENT } from '@/lib/save-slot'
@@ -91,6 +92,9 @@ export default function MagiiPage() {
   const [tutEnd, setTutEnd] = useState(false)
   const tutModeRef = useRef(false)
   const [tutOffer, setTutOffer] = useState(false)
+  // BETA M503 s1: the three main-screen directions, only with ?home=a|b|c (the default url renders the lobby below unchanged)
+  const [homeV, setHomeV] = useState<HomeVariant | null>(null)
+  useEffect(() => { setHomeV(parseHomeVariant(new URLSearchParams(window.location.search).get('home'))) }, [])
   // came in through the spatial Room hub → offer a walk-back affordance
   const [roomDest, setRoomDest] = useState<string | null>(null)
 
@@ -683,6 +687,30 @@ export default function MagiiPage() {
           </div>
         </div>
       </div>
+    )
+  }
+
+  // --- BETA M503 s1: a main-screen direction (flagged) ---
+  if (!gameState && homeV) {
+    const st = statsRef.current
+    return (
+      <>
+        {tutOffer && !party.party && <TutorialOfferCard onLearn={startTutorial} onSkip={skipTutorial} />}
+        <HomeDirection variant={homeV} name={session?.username || 'Player'} marks={wallet.marks} real={wallet.real}
+          games={st.gamesPlayed} wins={st.wins} best={st.highScore} owned={owned} selectedId={selectedId}
+          deckLabel={myDeck ? deckName(myDeck.ref, myDeck.ref) : getCollectionEntry(selectedId).collection.name}
+          stake={stake} onStake={setStake} onSelect={setSelectedId} onUnlock={(id, cost) => { void unlockCollection(id, cost) }}
+          onPlay={() => { void newGame() }} onQuick={() => { setTavernAt(null); quick.start() }} onLearn={startTutorial}
+          onClassic={() => setHomeV(null)}
+          shop={<><StorePanel marks={wallet.marks} real={wallet.real} onMarks={wallet.sync} /><PacketsPanel marks={wallet.marks} real={wallet.real} onMarks={wallet.sync} /></>}
+          deckPanel={<DeckBuilder real={wallet.real} onDeck={setMyDeck} />}
+          taverns={<TavernsPanel real={wallet.real} localGames={st.gamesPlayed} busy={tavernBusy} refusal={tavernNote ?? quick.refused}
+            onSit={(id, s0, g) => { void sitTavern(id, s0, g) }} />}
+          notes={<>
+            {buyInNote && <p className="text-[11px] text-red-400/80 font-display mt-2" data-buyin-refused>Not enough for that buy-in.</p>}
+            {tableFullNote && <p className="text-[11px] text-red-400/80 font-display mt-2">That table has all four chairs taken.</p>}
+          </>} />
+      </>
     )
   }
 
