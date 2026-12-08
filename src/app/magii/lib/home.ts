@@ -38,6 +38,14 @@ export const HOME_COPY = {
   coins: 'play coins',
   marks: 'Marks',
   tavernsFound: '{n} / {t} taverns',
+  // M503 s3 (hub b): header + menu + the Social stub. 'Tokens' = the Mug token (RULED 12-06, CANON_GAPS M491: Magi's paid,
+  // phone-only currency) but NO token code exists yet (balance, earning, purchase): the chip shows tokensTbd, wired to nothing.
+  tokens: 'Tokens',
+  tokensTbd: '?',
+  menu: 'Menu',
+  social: 'Social',
+  socialSoon: 'Social is coming',
+  socialStub: 'Nothing here yet.',
 } as const
 export const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''))
 

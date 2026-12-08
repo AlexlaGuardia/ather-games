@@ -7,6 +7,8 @@
 //   M503 s2 (after): ?home=b&tavern=<id> for each Magi tavern (and none = the player's own, 0 games = the Fallen Cap): the
 //                   hero [data-home-hero=<id>] renders its own art (/magii/heroes/<id>.webp loaded), sits inside the
 //                   viewport width, Play is fully on the first screen, the hub scroller does not scroll sideways, no errors.
+//   M503 s3 (after): ?home=b Play tab fixed (no scroll), no quick/today/slot/flank elements, Play + buy-in above the tabs,
+//                   header Tokens + Marks + menu (opens, holds How to play), Social tab opens its stub, no errors.
 //   --sizes 390x844,360x800,1280x800 (1280 = desktop, no phone UA).
 //   npx tsx scripts/m503-magi-home-check.mts --mode before|after [--url https://ather.games] [--out docs/looks/m503-s1-2026-12-08] [--sizes ...]
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -121,6 +123,54 @@ try {
       ok(r.sw <= w + 1 && r.scw <= 1, `${w} hero ${q}: no sideways overflow (page ${r.sw}, hub +${r.scw})`)
       ok(errors.length === 0, `${w} hero ${q}: no page errors ${errors.join(' | ')}`)
       await p.screenshot({ path: `${out}/hero-${want}${id ? '' : '-own'}-${w}.png` })
+      await p.close()
+    }
+    // M503 s3: the hub's Play tab is FIXED (no scroll), Play stands alone with the buy-in under it, the header is
+    // Tokens + Marks + menu (menu opens and holds How to play), the How-to-play tab became Social (a stub sheet)
+    {
+      const { p, errors } = await open(w, h, '?home=b')
+      const r = await p.evaluate(() => {
+        const root = document.querySelector('[data-magi-home="b"]') as HTMLElement
+        const sc = root.querySelector('[data-home-scroller]') as HTMLElement
+        // (no named helper in here: tsx wraps it in __name, which the page does not have)
+        const [play, stakes, tabs] = ['[data-home-play]', '[data-home-stakes]', '[data-home-tabs]']
+          .map(sel => (root.querySelector(sel) as HTMLElement | null)?.getBoundingClientRect() ?? null)
+        const top = root.querySelector('[data-home-topbar]') as HTMLElement | null
+        const tabKeys = [...root.querySelectorAll('[data-home-tab]')].map(e => (e as HTMLElement).dataset.homeTab)
+        return {
+          scY: sc.scrollHeight - sc.clientHeight, docY: document.documentElement.scrollHeight - innerHeight, vh: innerHeight,
+          gone: ['[data-home-quick]', '[data-home-bubble]', '[data-home-slots]', '[data-home-slot]', '[data-home-deckbtn]', '[data-home-goals]', '[data-home-classic]']
+            .filter(sel => root.querySelector(sel)),
+          todayText: /Today's cards|Quick match/.test(sc.innerText),
+          play: play && { t: play.top, b: play.bottom }, stakes: stakes && { t: stakes.top, b: stakes.bottom }, tabsTop: tabs?.top ?? innerHeight,
+          tokens: !!top?.querySelector('[data-home-tokens]'), marks: !!top?.querySelector('[data-home-purse]'), menuBtn: !!top?.querySelector('[data-home-menubtn]'),
+          topText: top?.innerText.replace(/\s+/g, ' ') ?? '', tabKeys,
+        }
+      })
+      ok(r.scY <= 1 && r.docY <= 1, `${w} s3 Play tab does not scroll (hub +${r.scY}, page +${r.docY})`)
+      ok(r.gone.length === 0 && !r.todayText, `${w} s3 no quick / today / card-row / flank / footer elements (${r.gone.join(',') || 'none'}${r.todayText ? ', text' : ''})`)
+      ok(!!r.play && !!r.stakes && r.play.t >= 0 && r.stakes.t >= r.play.b - 0.5 && r.stakes.b <= r.tabsTop + 0.5,
+        `${w} s3 Play + buy-in above the fold, buy-in under Play (play ${r.play && Math.round(r.play.t)}..${r.play && Math.round(r.play.b)}, stakes ${r.stakes && Math.round(r.stakes.t)}..${r.stakes && Math.round(r.stakes.b)}, tabs ${Math.round(r.tabsTop)})`)
+      ok(r.tokens && r.marks && r.menuBtn && /Tokens/.test(r.topText) && /Marks/.test(r.topText) && !/Games|Packets/.test(r.topText),
+        `${w} s3 header = Tokens + Marks + menu, no games/packets ("${r.topText}")`)
+      ok(r.tabKeys.includes('social') && !r.tabKeys.includes('learn'), `${w} s3 tabs ${r.tabKeys.join(',')}: Social in, How to play out`)
+      await p.screenshot({ path: `${out}/s3-play-${w}.png` })
+      await p.click('[data-home-menubtn]')
+      await new Promise(r => setTimeout(r, 400))   // UI settle
+      const m = await p.evaluate(() => {
+        const s = document.querySelector('[data-home-menu]') as HTMLElement | null
+        return { open: !!s, learn: !!s?.querySelector('[data-home-menu-item="learn"]'), text: s?.innerText.replace(/\s+/g, ' ') ?? '' }
+      })
+      ok(m.open && m.learn && /How to play/.test(m.text), `${w} s3 menu opens and holds How to play ("${m.text}")`)
+      await p.screenshot({ path: `${out}/s3-menu-${w}.png` })
+      await p.click('[data-home-sheet="Menu"] button')   // Close
+      await new Promise(r => setTimeout(r, 300))
+      await p.click('[data-home-tab="social"]')
+      await new Promise(r => setTimeout(r, 400))
+      const so = await p.evaluate(() => (document.querySelector('[data-home-social]') as HTMLElement | null)?.innerText.replace(/\s+/g, ' ') ?? null)
+      ok(!!so, `${w} s3 Social tab opens its stub ("${so}")`)
+      await p.screenshot({ path: `${out}/s3-social-${w}.png` })
+      ok(errors.length === 0, `${w} s3 no page errors ${errors.join(' | ')}`)
       await p.close()
     }
   }

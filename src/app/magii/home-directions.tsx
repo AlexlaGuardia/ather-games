@@ -55,7 +55,7 @@ export interface HomeProps {
   notes?: ReactNode
 }
 
-type Sheet = 'shop' | 'cards' | 'taverns' | null
+type Sheet = 'shop' | 'cards' | 'taverns' | 'social' | 'menu' | null
 
 function useHomeData(real: boolean) {
   const [now, setNow] = useState<number | null>(null)
@@ -167,6 +167,20 @@ export function HomeDirection(p: HomeProps) {
         {p.deckPanel}
       </SheetView>
       <SheetView open={sheet === 'taverns'} title={HOME_COPY.taverns} onClose={() => setSheet(null)}>{p.taverns}</SheetView>
+      {/* M503 s3 (hub b): SOCIAL is a stub (no social system exists yet; placeholder words, no fake features) */}
+      <SheetView open={sheet === 'social'} title={HOME_COPY.social} onClose={() => setSheet(null)}>
+        <div className="mh-panel px-4 py-6 text-center" data-home-social>
+          <p className="mh-out text-white text-[17px] font-extrabold">{HOME_COPY.socialSoon}</p>
+          <p className="text-[13px] text-white/70 font-bold mt-2">{HOME_COPY.socialStub}</p>
+        </div>
+      </SheetView>
+      {/* M503 s3 (hub b): the hamburger menu: the options the old header / tabs / footer carried */}
+      <SheetView open={sheet === 'menu'} title={HOME_COPY.menu} onClose={() => setSheet(null)}>
+        <div className="flex flex-col gap-2" data-home-menu>
+          <button onClick={() => { setSheet(null); p.onLearn() }} data-home-menu-item="learn" className="mh-btn mh-btn--slate h-[52px] text-[17px]"><span className="mh-t">{HOME_COPY.learn}</span></button>
+          <button onClick={() => { setSheet(null); p.onClassic() }} data-home-menu-item="classic" className="mh-btn mh-btn--slate h-[52px] text-[17px]"><span className="mh-t">{HOME_COPY.classic}</span></button>
+        </div>
+      </SheetView>
     </>
   )
   const common = { p, data, prog, purseWord, setSheet }
@@ -193,7 +207,7 @@ function useHeroTavern(games: number) {
 const MOTES = [[12, 70, 0], [22, 38, 1.6], [30, 82, 3.1], [44, 20, 0.8], [58, 76, 2.4], [68, 30, 4], [78, 64, 1.1], [86, 44, 3.5], [50, 56, 5], [36, 50, 2]]
 function TavernHero({ t }: { t: { id: string; accent: string } }) {
   return (
-    <div className="mh-hero relative mx-auto w-[78%]" data-home-hero={t.id} style={{ ['--acc' as string]: t.accent }}>
+    <div className="mh-hero relative mx-auto w-[78%] min-h-0" data-home-hero={t.id} style={{ ['--acc' as string]: t.accent }}>
       <div className="mh-hero-fx" aria-hidden><div className="mh-hero-glow" /><div className="mh-hero-rays" /></div>
       <div className="mh-hero-shadow" aria-hidden />
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -295,17 +309,23 @@ function HubHome({ p, data, prog, setSheet }: Common) {
     { k: 'cards', label: HOME_COPY.cards, badge: data.coll?.packets || undefined, on: () => setSheet('cards') },
     { k: 'play', label: HOME_COPY.play, active: true },
     { k: 'taverns', label: HOME_COPY.taverns, badge: hidden || undefined, on: () => setSheet('taverns') },
-    { k: 'learn', label: HOME_COPY.learn, on: p.onLearn },
+    { k: 'social', label: HOME_COPY.social, on: () => setSheet('social') },   // M503 s3: How to play moved into the menu
   ]
   return (
-    <div className="mh-hub-bg fixed inset-0 overflow-y-auto overflow-x-hidden" style={{ zIndex: 5 }} data-home-scroller>
-      <div className="min-h-full flex flex-col px-3 pt-2 pb-[86px] max-w-md mx-auto">
-        {/* (1) slim top bar: counts */}
+    <div className="mh-hub-bg fixed inset-0 overflow-hidden" style={{ zIndex: 5 }} data-home-scroller>
+      {/* M503 s3: the Play screen is FIXED (no scroll): the hero block takes what is left and shrinks first */}
+      <div className="h-full flex flex-col px-3 pt-2 pb-[82px] max-w-md mx-auto">
+        {/* (1) slim top bar (M503 s3): Tokens + Marks + the menu. TODO(M503): Tokens are a canon/design gap (what they are,
+            how they are earned); the chip is a placeholder wired to nothing until Magii rules it. */}
         <div className="flex items-center gap-2" data-home-topbar>
-          <span className="mh-chip" title={HOME_COPY.games}><span className="mh-out text-[13px] text-[#9fe7dc] px-1">{HOME_COPY.games}</span>{p.games}</span>
           <div className="flex-1" />
-          <span className="mh-chip" data-home-purse={p.marks}><Coin />{p.marks}</span>
-          {p.real && <span className="mh-chip"><span className="px-1 text-[#c7a2f0]">{HOME_COPY.packets}</span>{data.coll?.packets ?? '…'}</span>}
+          <span className="mh-chip" data-home-tokens="placeholder" title={HOME_COPY.tokens}><span className="mh-out text-[12px] text-[#9fe7dc] px-1">{HOME_COPY.tokens}</span>{HOME_COPY.tokensTbd}</span>
+          <span className="mh-chip" data-home-purse={p.marks} title={HOME_COPY.marks}><Coin /><span className="mh-out text-[12px] text-[#ffe08a]">{HOME_COPY.marks}</span>{p.marks}</span>
+          <button onClick={() => setSheet('menu')} aria-label={HOME_COPY.menu} data-home-menubtn
+            className="w-9 h-9 rounded-lg border-2 border-[#1b0f06] flex flex-col items-center justify-center gap-[3px]"
+            style={{ background: 'linear-gradient(#3b2a4f,#24183a)', boxShadow: 'inset 0 2px 0 rgba(255,255,255,.15)' }}>
+            {[0, 1, 2].map(i => <i key={i} className="block w-4 h-[3px] rounded bg-white" aria-hidden />)}
+          </button>
         </div>
         {/* (2) player banner */}
         <div className="mh-panel mt-2 px-3 py-2 flex items-center gap-3" data-home-banner>
@@ -323,21 +343,7 @@ function HubHome({ p, data, prog, setSheet }: Common) {
           </div>
         </div>
         {/* (3) the ONE centrepiece: the tavern you're in (the shipped tavern art, framed) + the bar to the next */}
-        <div className="relative mt-3" data-home-centre>
-          {/* (7) side bubbles with countdowns */}
-          <button onClick={() => setSheet('shop')} className="absolute -left-1 top-6 z-10 flex flex-col items-center" data-home-bubble="today">
-            <span className="relative w-14 h-14 rounded-full border-[3px] border-[#1b0f06] flex items-center justify-center overflow-hidden"
-              style={{ background: 'radial-gradient(#7fe0d2,#136f63)', boxShadow: '0 4px 0 #1b0f06' }}>
-              <span className="mh-out text-white text-[11px] font-black leading-tight text-center">{HOME_COPY.todayCards}</span>
-            </span>
-            <span className="mh-chip !h-5 !text-[10px] !px-1.5 -mt-1.5">{data.left === null ? '…' : hms(data.left)}</span>
-          </button>
-          <button onClick={p.onQuick} className="absolute -right-1 top-6 z-10 flex flex-col items-center" data-home-bubble="quick">
-            <span className="w-14 h-14 rounded-full border-[3px] border-[#1b0f06] flex items-center justify-center"
-              style={{ background: 'radial-gradient(#c7a2f0,#55308f)', boxShadow: '0 4px 0 #1b0f06' }}>
-              <span className="mh-out text-white text-[11px] font-black leading-tight text-center">{HOME_COPY.quick}</span>
-            </span>
-          </button>
+        <div className="relative mt-2 flex-1 min-h-0 flex flex-col justify-center" data-home-centre>
           {/* M503 s2: the tavern HERO, a rendered floating diorama of the tavern you're in (or &tavern=<id>), over Play */}
           <TavernHero t={hero} />
           <div className="relative z-[2] mx-auto w-[86%] -mt-3">
@@ -354,33 +360,14 @@ function HubHome({ p, data, prog, setSheet }: Common) {
             </div>
           </div>
         </div>
-        {/* (4) the timed slot row: today's singles (ticking to midnight NY), tap = the store */}
-        <div className="mt-4 grid grid-cols-4 gap-2" data-home-slots>
-          {data.singles.slice(0, 4).map((s, i) => (
-            <div role="button" tabIndex={0} key={s.slot} onClick={() => setSheet('shop')} className="mh-panel relative h-[86px] flex flex-col items-center justify-center overflow-hidden cursor-pointer" data-home-slot={i}>
-              <div className="scale-[0.62] origin-center -my-5"><FinishCard id={s.id} finish={s.finish} size="sm" k={`slot${i}`} /></div>
-              <span className="mh-out text-white text-[11px] font-extrabold mt-0.5">⬡ {s.price}</span>
-            </div>
-          ))}
-        </div>
         {p.notes}
-        <div className="flex-1 min-h-3" />
-        {/* (5) the cradle: Deck · PLAY · Goals */}
-        <div className="mt-3 flex items-end gap-2 px-1" data-home-cradle>
-          <button onClick={() => setSheet('cards')} className="mh-btn mh-btn--teal w-[74px] h-[64px] flex-col !gap-0 text-[11px]" data-home-deckbtn>
-            <span className="mh-t text-[15px]">{HOME_COPY.deck}</span>
-            <span className="mh-t truncate max-w-[64px] text-[10px]">{p.deckLabel}</span>
-          </button>
-          <button onClick={p.onPlay} data-home-play className="mh-btn flex-1 h-[78px] text-[34px]">
+        {/* (5) PLAY stands alone (M503 s3), the buy-in right under it */}
+        <div className="mt-3 px-1" data-home-cradle>
+          <button onClick={p.onPlay} data-home-play className="mh-btn w-full h-[78px] text-[34px]">
             <span className="mh-out text-white">{HOME_COPY.play}</span>
           </button>
-          <button onClick={() => setSheet('taverns')} className="mh-btn mh-btn--plum w-[74px] h-[64px]" data-home-goals>
-            <span className="mh-t text-[15px]">{HOME_COPY.goals}</span>
-            {hidden > 0 && <span className="mh-badge">{hidden}</span>}
-          </button>
         </div>
-        <div className="mt-3"><Stakes p={p} dark /></div>
-        <button onClick={p.onClassic} data-home-classic className="mt-3 text-[11px] text-white/50 font-bold">{HOME_COPY.classic}</button>
+        <div className="mt-3 shrink-0"><Stakes p={p} dark /></div>
       </div>
       {/* (6) the bottom tab bar */}
       <nav className="fixed bottom-0 inset-x-0 z-10 border-t-[3px] border-[#1b0f06]" style={{ background: 'linear-gradient(#3b2a4f,#1d1229)' }} data-home-tabs>

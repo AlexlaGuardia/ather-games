@@ -1,7 +1,7 @@
 // Run: npx tsx src/app/magii/lib/home.test.ts
 // BETA M503 s1: the main-screen directions' pure half: the flag parser (anything but a|b|c = the default lobby), the
 // store-rotation countdown (must land exactly on the store's own day change), the tavern-road progress.
-import { parseHomeVariant, msToNextDay, hms, tavernProgress, fill, parseTavernPreview, heroTavern, heroSrc, HERO_IDS } from './home'
+import { parseHomeVariant, msToNextDay, hms, tavernProgress, fill, HOME_COPY, parseTavernPreview, heroTavern, heroSrc, HERO_IDS } from './home'
 import { existsSync, statSync } from 'node:fs'
 import { dayKey } from './store'
 import { TAVERNS } from '../../../lib/magi-taverns'
@@ -47,6 +47,10 @@ for (const id of HERO_IDS) {
 ok(new Set(HERO_IDS.map(id => existsSync(`public${heroSrc(id)}`) ? statSync(`public${heroSrc(id)}`).size : id)).size === HERO_IDS.length, 'three distinct hero files')
 
 ok(fill('{w} wins · {g} games', { w: 3, g: 7 }) === '3 wins · 7 games', 'fill')
+
+// M503 s3: the hub header/menu/social words exist (placeholders for @lark) and the token chip shows a non-number placeholder
+for (const k of ['tokens', 'tokensTbd', 'menu', 'social', 'socialSoon', 'socialStub', 'learn', 'classic', 'marks'] as const) ok(typeof HOME_COPY[k] === 'string' && HOME_COPY[k].length > 0, `HOME_COPY.${k}`)
+ok(!/\d/.test(HOME_COPY.tokensTbd), 'tokens placeholder is not a fake balance')
 
 console.log(`${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
