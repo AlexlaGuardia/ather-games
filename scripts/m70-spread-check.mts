@@ -10,7 +10,7 @@
 import { fuseZones } from '../src/app/shimmer/open/ather/zones'
 import { SUB } from '../src/app/shimmer/open/ather/nodes'
 import puppeteer, { type Page } from 'puppeteer-core'
-import { pickWilds } from './lib/glade-gate.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
+import { gateToWilds, GATE_PROMPT } from './lib/glade-gate.mts'   // M172 + M251 s2: E at the Glade's gate = the fold map's Wilds stop, or (First Steps) straight in
 import { mkdirSync, readFileSync } from 'node:fs'
 import { SETTLEMENT } from '../src/app/shimmer/open/ather/first-settlement'
 import { ZONE_NAME } from '../src/app/shimmer/open/ather/forestry'
@@ -19,6 +19,7 @@ import { INV_KEY } from '../src/app/shimmer/open/shared/inventory'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
+import { LEGEND } from '../src/app/shimmer/open/ather/spread-map'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m70s2')
@@ -100,8 +101,8 @@ try {
   ok(await poll(async () => (await A('zone')) === 'glade', 60000), `1. born in the Glade (zone ${await A('zone')})`)
   const gate = { x: -212, z: 212 }, sx = gate.x + 2.4, sz = gate.z - 0.4
   await A('gladeAt', sx, sz, Math.atan2(-(gate.x - sx), -(gate.z - sz)))
-  await poll(() => p.evaluate(() => /the gate \(fold map\)/.test(document.body.innerText)), 15000)
-  await p.keyboard.press('KeyE'); await pickWilds(p)
+  await poll(() => p.evaluate((re: string) => new RegExp(re).test(document.body.innerText), GATE_PROMPT.source), 15000)
+  await p.keyboard.press('KeyE'); await gateToWilds(p)   // M446 s27: a newborn's gate (First Steps, M251 s2) walks straight in, no map
   ok(await poll(async () => (await A('zone')) === 'wilds', 120000), `1. through the gate: the Wilds (zone ${await A('zone')})`)
   await sleep(6000)
   const SM = (fn: string, ...a: unknown[]) => p.evaluate((f: string, args: unknown[]) => { const s = (window as any).__spreadMap?.(); return s ? (typeof s[f] === 'function' ? s[f](...args) : s[f]) : null }, fn, a)
@@ -111,7 +112,10 @@ try {
   // ── 1 · the legend + the first look ──
   await A('open', 'gate'); await sleep(1500)
   const legend = await p.evaluate(() => (document.querySelector('[data-spread-legend]') as HTMLElement | null)?.innerText.replace(/\s+/g, ' ').trim() ?? null)
-  ok(legend === /signed words unchanged: \*\*([^*]+)\*\*/.exec(readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-11-24d.md', 'utf8'))?.[1], `1. legend word for word: "${legend}"`)
+  // M446 s27: the signed legend is M235's three words (spread.map.legend, athernyx 4b5b5d1; the 11-24d four-word one is RETIRED), from the
+  // canon file where readable, else spread-map's LEGEND() (lines-batch-24b.test holds it to that canon line word for word)
+  const signedLegend = canon ? /`spread\.map\.legend` \[map legend, three states\] ([^*\n]+?) \*\(/.exec(canon.join('\n'))?.[1] : LEGEND().join(' · ')
+  ok(!!signedLegend && legend === signedLegend, `1. legend word for word: "${legend}" (signed "${signedLegend}")`)
   const firstSay = `Chamomile: ${L('spread.map.first')}`
   ok(await poll(async () => (await p.evaluate(() => document.body.innerText)).includes(L('spread.map.first')), 6000), `1. spread.map.first on the first open ("${firstSay}")`)
   await p.screenshot({ path: `${out}/s2-1-map-390.png` })
