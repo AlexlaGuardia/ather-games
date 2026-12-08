@@ -218,6 +218,8 @@ let lastPost: [number, number] | null = null   // M178: the front post's tip in 
 /** M152 LIVE: the gun of each recent round the rig kicked for ('l' / 'r' a Twin, '-' a single gun), newest last (__fpGun.hands) */
 const firedHands: string[] = []
 let adsT = 0, optic: Optic | null = null, look: SightLook | null = null, glow = 0
+/** BETA M509: the lens pre-warm (on unless the url says ?lenswarm=0, the A/B for the check); runs = warms started (__fpGun.lensWarm) */
+export const LENS_WARM = { on: typeof location === 'undefined' || new URLSearchParams(location.search).get('lenswarm') !== '0', runs: 0 }
 export const fpGunAds = () => ({ t: adsT, optic })
 
 function buildModel(m: Model, color: string, o: Optic, mats: Record<Part['c'], THREE.Material>, pair: boolean, flash: Record<'left' | 'right', THREE.MeshBasicMaterial>): THREE.Group {
@@ -330,17 +332,50 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   // Built on first use, so a keeper with no prism never pays for it; nothing in the game carries one yet.
   const eye = useRef<{ rt: THREE.WebGLRenderTarget; cam: THREE.PerspectiveCamera } | null>(null)
   const lensCost = useRef({ ms: 0, calls: 0, tris: 0, px: 0 })
+  const ensureEye = (m: Model) => {
+    const [w, h] = m.lens!, px = Math.min(gl.domElement.width, gl.domElement.height) < 900 ? 256 : 448
+    if (!eye.current) {
+      eye.current = { rt: new THREE.WebGLRenderTarget(px, Math.round(px * h / w), { type: THREE.HalfFloatType, samples: 0 }), cam: new THREE.PerspectiveCamera() }
+      const vm = mats.view as THREE.MeshBasicMaterial; vm.map = eye.current.rt.texture; vm.needsUpdate = true
+    }
+    if (eye.current.rt.width !== px) eye.current.rt.setSize(px, Math.round(px * h / w))
+    return eye.current
+  }
+  // ★ BETA M509 (Alex 12-08: ADS at a far Hollow = a lag spike; edesk: a 3750 ms frame, +29 programs): the lens draws the scene into a
+  // RENDER TARGET, and three.js gives every material a second shader program there (linear output, no tone mapping), so the FIRST time
+  // the sights came up every material in the Wilds compiled inside that one frame. Pre-warm instead, while a lens gun is in hand and the
+  // sights are down: the render-target variants compile a few objects a frame (a frame stops at its first new program, so the cost is
+  // spread, never one stall), once on the draw and again whenever the screen gained programs (a new tile / Hollow kind = new materials).
+  const warm = useRef({ q: [] as THREE.Object3D[], at: -1 })
+  const warmLens = (m: Model) => {
+    if (!LENS_WARM.on) return
+    const W = warm.current, n0 = gl.info.programs?.length ?? 0
+    if (!W.q.length) {
+      if (W.at === n0) return
+      const seen = new Set<string>()
+      scene.traverse(o => {
+        const x = o as THREE.Mesh; if (!(x.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite) || !x.material) return
+        const k = `${(Array.isArray(x.material) ? x.material : [x.material]).map(t => t.uuid).join(',')}:${(o as THREE.InstancedMesh).isInstancedMesh ? 1 : 0}${(o as THREE.SkinnedMesh).isSkinnedMesh ? 1 : 0}${x.morphTargetInfluences ? 1 : 0}`
+        if (!seen.has(k)) { seen.add(k); W.q.push(o) }
+      })
+      LENS_WARM.runs++
+    }
+    const { rt, cam } = ensureEye(m), main = camera as THREE.PerspectiveCamera
+    cam.position.copy(main.position); cam.quaternion.copy(main.quaternion); cam.layers.mask = main.layers.mask; cam.updateMatrixWorld()
+    const was = gl.getRenderTarget()
+    try {
+      gl.setRenderTarget(rt)
+      for (let k = 0; W.q.length && k < 48; k++) { const o = W.q.shift()!; if (o.parent) gl.compile(o, cam, scene); if ((gl.info.programs?.length ?? 0) > n0) break }
+    } finally { gl.setRenderTarget(was) }
+    if (!W.q.length) W.at = gl.info.programs?.length ?? 0
+  }
   const drawLens = (m: Model, o: Optic) => {
     const vm = mats.view as THREE.MeshBasicMaterial
     const a = m.lens ? Math.max(0, (adsT - 0.55) / 0.45) : 0
-    vm.opacity = a; if (!a || !m.lens) return
-    const [w, h] = m.lens, px = Math.min(gl.domElement.width, gl.domElement.height) < 900 ? 256 : 448
-    if (!eye.current) {
-      eye.current = { rt: new THREE.WebGLRenderTarget(px, Math.round(px * h / w), { type: THREE.HalfFloatType, samples: 0 }), cam: new THREE.PerspectiveCamera() }
-      vm.map = eye.current.rt.texture; vm.needsUpdate = true
-    }
-    const { rt, cam } = eye.current, main = camera as THREE.PerspectiveCamera
-    if (rt.width !== px) rt.setSize(px, Math.round(px * h / w))
+    vm.opacity = a; if (!m.lens) return
+    if (!a) { if (adsT === 0) warmLens(m); return }
+    const [w, h] = m.lens
+    const { rt, cam } = ensureEye(m), main = camera as THREE.PerspectiveCamera
     cam.position.copy(main.position); cam.quaternion.copy(main.quaternion)
     // the punch-in already shows `view` of it, so the glass adds the rest: a true 3x against the keeper's own view
     cam.near = main.near; cam.far = main.far; cam.layers.mask = main.layers.mask; cam.aspect = w / h
@@ -455,7 +490,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   useEffect(() => { loadGunTune() }, [])   // this browser's tune from /shimmer/dev/guns
   useEffect(() => {
     ;(window as unknown as { __fpGun?: unknown }).__fpGun = { ads: () => adsT, optic: () => optic?.id ?? null, shown: () => rig.root.visible, key: () => rig.key, mark: () => (look ? `${look.mark}:${look.tint}` : null), glow: () => glow, kick: () => st.current.punch, hands: () => firedHands.join(''), model: () => { let tris = 0, draws = 0; rig.model?.traverse(x => { if (x instanceof THREE.Mesh && x.visible) { draws++; tris += (x.geometry.index ? x.geometry.index.count : x.geometry.attributes.position.count) / 3 } })
-      return lastModel && rig.root.visible !== undefined ? { family: isFamilyModel(lastModel), old: oldGuns(), parts: lastModel.parts.length, tris: Math.round(tris), draws } : null }, twins: () => { const tw = rig.model?.userData.twins as Record<'left' | 'right', { flash: THREE.Mesh }> | undefined; if (!tw) return null; const scr = (o: THREE.Object3D) => { const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }; const op = (o: THREE.Mesh) => Math.round((o.material as THREE.MeshBasicMaterial).opacity * 100) / 100; return { kick: { left: st.current.kickL, right: st.current.kickR }, at: { left: st.current.atL, right: st.current.atR }, flash: { left: op(tw.left.flash), right: op(tw.right.flash) }, muzzle: { left: scr(tw.left.flash), right: scr(tw.right.flash) }, rigKick: st.current.kick } },   /* M269 */ twinsRunes: () => twinRunes(sigilOf(getLoadout(), 'twins').runes),   /* M152 s2: the pair's one core, rune 1 left, rune 2 right */ aimStep: () => twinsAimBlend(adsT), run: () => st.current.run,   /* M369: the run pose, 0 up .. 1 low ready */ reload: () => ({ gun: rl.current.gun, style: rl.current.gun ? styleOf(rl.current.gun) : null, u: Math.round(rl.current.u * 1e3) / 1e3, w: Math.round(rl.current.w * 1e3) / 1e3, mag: Math.round(poseMag(rlOut.current) * 1e4) / 1e4, held: rig.held.rotation.toArray().slice(0, 3), L: rig.L.position.toArray(), R: rig.R.position.toArray() }),   /* M369 s2: the reload pose */ lens: () => lensCost.current, ...(process.env.NODE_ENV !== 'production' ? { preview: previewGunModel, info: () => ({ ...gl.info.render }) } : {}), pos: () => rig.held.position.toArray(), aim: () => { const v = new THREE.Vector3(0, lastSight.y, lastSight.z); rig.model?.localToWorld(v); v.project(camera); return [v.x, v.y] }, post: () => { if (!lastPost || !rig.model) return null; const v = new THREE.Vector3(0, lastPost[0], lastPost[1]); rig.model.localToWorld(v); v.project(camera); return [v.x, v.y] }, irons: () => isIrons(optic?.id), vm: () => ({ ...VM }) }   // M190: the hold in use (read only)
+      return lastModel && rig.root.visible !== undefined ? { family: isFamilyModel(lastModel), old: oldGuns(), parts: lastModel.parts.length, tris: Math.round(tris), draws } : null }, twins: () => { const tw = rig.model?.userData.twins as Record<'left' | 'right', { flash: THREE.Mesh }> | undefined; if (!tw) return null; const scr = (o: THREE.Object3D) => { const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }; const op = (o: THREE.Mesh) => Math.round((o.material as THREE.MeshBasicMaterial).opacity * 100) / 100; return { kick: { left: st.current.kickL, right: st.current.kickR }, at: { left: st.current.atL, right: st.current.atR }, flash: { left: op(tw.left.flash), right: op(tw.right.flash) }, muzzle: { left: scr(tw.left.flash), right: scr(tw.right.flash) }, rigKick: st.current.kick } },   /* M269 */ twinsRunes: () => twinRunes(sigilOf(getLoadout(), 'twins').runes),   /* M152 s2: the pair's one core, rune 1 left, rune 2 right */ aimStep: () => twinsAimBlend(adsT), run: () => st.current.run,   /* M369: the run pose, 0 up .. 1 low ready */ reload: () => ({ gun: rl.current.gun, style: rl.current.gun ? styleOf(rl.current.gun) : null, u: Math.round(rl.current.u * 1e3) / 1e3, w: Math.round(rl.current.w * 1e3) / 1e3, mag: Math.round(poseMag(rlOut.current) * 1e4) / 1e4, held: rig.held.rotation.toArray().slice(0, 3), L: rig.L.position.toArray(), R: rig.R.position.toArray() }),   /* M369 s2: the reload pose */ lens: () => lensCost.current, lensWarm: () => ({ ...LENS_WARM, at: warm.current.at, left: warm.current.q.length }), ...(process.env.NODE_ENV !== 'production' ? { preview: previewGunModel, info: () => ({ ...gl.info.render }) } : {}), pos: () => rig.held.position.toArray(), aim: () => { const v = new THREE.Vector3(0, lastSight.y, lastSight.z); rig.model?.localToWorld(v); v.project(camera); return [v.x, v.y] }, post: () => { if (!lastPost || !rig.model) return null; const v = new THREE.Vector3(0, lastPost[0], lastPost[1]); rig.model.localToWorld(v); v.project(camera); return [v.x, v.y] }, irons: () => isIrons(optic?.id), vm: () => ({ ...VM }) }   // M190: the hold in use (read only)
     return () => {
       adsT = 0; optic = null
       rig.root.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
