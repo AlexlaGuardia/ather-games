@@ -121,7 +121,7 @@ export function bodyAlong(a: Arena, from: CrucibleBot, ax: number, ay: number, a
 /**
  * MY keeper's round stepping a -> b (combat.ts, after its wall / ground clip): true = a body took it (the round stops there).
  * The gun's numbers are the open world's, scaled x10/3 for the Hollows' hp (M245); a keeper is not a Hollow, so a body takes them
- * back at the keeper scale (/ M245_HOLLOW_SCALE: the Repeater's 10 a round, as before M245).
+ * back at the keeper scale (/ M245_HOLLOW_SCALE: the Repeater lands 5.4 a round on prod 12-08, ~19 rounds through skin 40 + hp 100).
  */
 export function arenaRound(a: Arena, ax: number, ay: number, az: number, bx: number, by: number, bz: number, dmg: number, crit: number, gun: string): boolean {
   if (!a.me || a.me.down) return false
