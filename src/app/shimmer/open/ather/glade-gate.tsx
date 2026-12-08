@@ -13,20 +13,26 @@ import { GATE_BASE, LIGHT, gladeGateFigure } from './glade-gate-figure'
 let mat: THREE.MeshBasicMaterial | null = null
 const lightMat = () => (mat ??= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }))
 
-export function GladeGate() {
+/** BETA M399 s6: `at` stands the same grown gate elsewhere (Brightstead's plaza gate, settlement-gate-view.tsx): its ground y, yaw
+ *  (+Z = face), a scale to read at city scale, and NO point light (a new light in the Wilds recompiles every lit material) nor the
+ *  Glade's probe. Without it: the Glade's own gate, as before. */
+export type GateAt = { x: number; y: number; z: number; yaw: number; scale?: number }
+export function GladeGate({ at }: { at?: GateAt } = {}) {
   const f = gladeGateFigure(), spin = useRef<THREE.Mesh>(null), scene = useThree(s => s.scene)
   useFrame(({ clock }) => { const s = spin.current; if (s) s.rotation.z = -clock.elapsedTime * 0.35 })
   // READ only (m165-glade-look): how many of each gate this frame holds
   useEffect(() => {
+    if (at) return
     const w = window as unknown as { __gladeGate?: unknown }
     w.__gladeGate = { drawn: () => { let grown = 0, ring = 0; scene.traverse(o => { if (o.userData?.gladeGate) grown++; if (o.userData?.foldGate) ring++ }); return { grown, ring } } }
     return () => { delete w.__gladeGate }
-  }, [scene])
+  }, [scene, at])
   return (
-    <group position={[GLADE_GATE.x, GROUND_Y - GATE_BASE, GLADE_GATE.z]} rotation-y={GATE_FACE} userData={{ gladeGate: true }}>
+    <group name="glade-gate" position={at ? [at.x, at.y - GATE_BASE * (at.scale ?? 1), at.z] : [GLADE_GATE.x, GROUND_Y - GATE_BASE, GLADE_GATE.z]}
+      rotation-y={at ? at.yaw : GATE_FACE} scale={at?.scale ?? 1} userData={at ? { grownGate: true } : { gladeGate: true }}>
       <mesh geometry={f.toon} material={figureMats().toon} /><mesh geometry={f.ink} material={folkInk()} />
-      <mesh ref={spin} position-y={LIGHT.y} geometry={f.light} material={lightMat()} renderOrder={2} />
-      <pointLight position-y={LIGHT.y} color="#f2d88a" intensity={14} distance={18} />
+      <mesh ref={spin} name="glade-gate-spiral" position-y={LIGHT.y} geometry={f.light} material={lightMat()} renderOrder={2} />
+      {!at && <pointLight position-y={LIGHT.y} color="#f2d88a" intensity={14} distance={18} />}
     </group>
   )
 }
