@@ -445,3 +445,4 @@
 - 12-08 15:2x Alex: Crucible = players QUEUE into a match with other players; a chord queues together like Magi / the spirit events. -> M493 s7 (world-M493s7)
 - 12-08 15:4x Alex playtest: lag spike ADS at a distant Hollow (Wilds); back in the garden M193 lines everywhere again 'as bad as the beginning'; walking into the plot -> 'graphics reset' -> stuck white screen with UI; refresh to escape; white screen 'becoming a common issue'. -> M508 (play-M508s1) + M509
 - 12-08 16:04 Alex: map vision: each biome = one huge city divided into districts, a few lone villages as exceptions; nature areas = neutral zones dividing the infected cities from each other. (-> M438, world-map; FYI Magii)
+- 12-08 16:28 Alex (doing the Veyra tutorial): the press-'O' step is dry and feels separate: Morel says nothing about what O is FOR, and while you're still in the menu the course buzzer goes off in the background with no introduction. Cut and dry. (-> M432)
