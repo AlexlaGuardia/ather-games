@@ -200,7 +200,7 @@ try {
   await click(A, '[data-brew-step="0"]'); await sleep(400)
   const farAt = pickAt(Date.now(), 10, 18, 30)
   const pickTxt = await text(A, '[data-brew-pick-at]')
-  ok((await A.$eval('[data-brew-pick-at]', e => e.getAttribute('data-brew-pick-ok'))) === '1' && /18:30/.test(pickTxt), `s6: the picker reads "${pickTxt}" (10 days out, fine)`)
+  ok((await A.$eval('[data-brew-pick-at]', e => e.getAttribute('data-brew-pick-ok'))) === '1' && /\b(18:30|0?6:30\s?PM)\b/i.test(pickTxt), `s6: the picker reads "${pickTxt}" (10 days out, fine)`)
   await A.select('[data-brew-day]', '14'); await A.select('[data-brew-hour]', '23'); await A.select('[data-brew-min]', '55'); await sleep(300)
   const farTxt = await text(A, '[data-brew-pick-at]'), postOff = await A.$eval('[data-brew-post]', e => (e as HTMLButtonElement).disabled)
   const over = pickAt(Date.now(), 14, 23, 55) > Date.now() + BREW_LEAD_MAX_MS
