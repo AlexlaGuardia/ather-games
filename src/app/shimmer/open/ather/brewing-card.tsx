@@ -10,7 +10,7 @@
 import { useState } from 'react'
 import { H } from '../../ui/hearth'
 import { ALC_POTIONS, ALC_STATIONS, INTERMEDIATES } from './alchemy-set'
-import { BREW_LEADS, doorOpen, whenLabel } from '@/lib/accounts/brewing-rules'
+import { BREW_PICK_STEP_MIN, PICK_DEFAULT, doorOpen, pickAt, pickDays, pickProblem, whenLabel } from '@/lib/accounts/brewing-rules'
 import { useBrewings, type BrewingView } from '../shared/brewing-net'
 import { requestVisit, useChordInvite, useSocialSignedIn } from '../shared/play-together'
 import { useChordBox } from '../shared/chord'
@@ -27,8 +27,13 @@ export function stepLabel(potion: string, k: number): string {
   if (!s) return `Step ${k + 1}`
   return `${ALC_STATIONS[s.at].name} · ${INTERMEDIATES[s.out] ?? potionName(potion)}`
 }
-const leadLabel = (ms: number) => { const m = ms / 60_000; return m < 60 ? `In ${m} minutes` : m < 24 * 60 ? `In ${m / 60} hour${m === 60 ? '' : 's'}` : 'This time tomorrow' }
 const clock = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+/** M188 s6: a start for a list line: within 12 h the clock + 'in 2 h'; further out whenLabel already names the day + time */
+export const startLabel = (at: number, now: number) => at - now < 12 * 3600_000 ? `${clock(at)} (${whenLabel(at, now)})` : whenLabel(at, now)
+const pad2 = (n: number) => String(n).padStart(2, '0')
+const HOURS = Array.from({ length: 24 }, (_, h) => h)
+const MINS = Array.from({ length: 60 / BREW_PICK_STEP_MIN }, (_, k) => k * BREW_PICK_STEP_MIN)
+const pickStyle: React.CSSProperties = { background: '#fffaf0', boxShadow: `inset 0 0 0 1.5px ${H.rule}`, color: H.ink }
 
 const cardTitle = 'hk-title text-[16px] hk-ember'
 const line = 'text-[12px] leading-snug hk-soft mt-1.5'
@@ -42,7 +47,7 @@ function Detail({ b, now, act, onBack }: { b: BrewingView; now: number; act: (a:
   return (
     <div className="mt-2" style={boxed} data-brew-detail={b.brewing_id}>
       <div className="flex items-center gap-2"><Icon id={b.potion} size={22} /><span className="text-[14px] font-extrabold">{potionName(b.potion)}</span></div>
-      <div className={line} data-brew-when>{clock(b.at)} · {whenLabel(b.at, now)}</div>
+      <div className={line} data-brew-when>{startLabel(b.at, now)}</div>
       <div className={line} data-brew-host>Host: <b>{b.host ?? 'a keeper'}</b>{b.public ? '' : ' · friends only'}</div>
       <div className={line} data-brew-free={free}>{free} of {b.seats.length} seats free</div>
       {b.seats.map(s => (
@@ -64,7 +69,9 @@ export function BrewingsCard({ signedIn }: { signedIn: boolean }) {
   const [err, setErr] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const [potion, setPotion] = useState(POTIONS[0])
-  const [lead, setLead] = useState(BREW_LEADS[1])
+  const [day, setDay] = useState<number>(PICK_DEFAULT.day)
+  const [hour, setHour] = useState<number>(PICK_DEFAULT.hour)
+  const [min, setMin] = useState<number>(PICK_DEFAULT.min)
   const [pub, setPub] = useState(true)
   const [steps, setSteps] = useState<number[]>([])
   const run = async (a: string, x?: Record<string, unknown>) => { const e = await br.act(a, x); setErr(e); return !e }
@@ -72,6 +79,7 @@ export function BrewingsCard({ signedIn }: { signedIn: boolean }) {
   const others = br.brewings.filter(b => !b.mine), mine = br.brewings.filter(b => b.mine)
   const sel = br.brewings.find(b => b.brewing_id === open) ?? null
   const nSteps = ALC_POTIONS[potion]?.steps.length ?? 0
+  const pickedAt = pickAt(now, day, hour, min), pickWhy = pickProblem(pickedAt, now)
   return (
     <div data-card="brewings" data-brew-mode={signedIn ? 'on' : 'signed-out'}>
       <div className={cardTitle}>Brewings</div>
@@ -79,7 +87,7 @@ export function BrewingsCard({ signedIn }: { signedIn: boolean }) {
         {br.rsvps.map(r => (
           <div key={r.brewing.brewing_id} className="mt-2 rounded-[10px] px-2.5 py-2" data-brew-rsvp={r.brewing.brewing_id} style={{ background: 'rgba(95,125,69,.14)', boxShadow: `inset 0 0 0 1.5px ${H.moss}` }}>
             <div className="text-[11px] font-extrabold uppercase tracking-[.1em]" style={{ color: H.moss }}>Your RSVP</div>
-            <div className="flex items-center gap-1.5 text-[12px] font-bold mt-0.5"><Icon id={r.brewing.potion} />{potionName(r.brewing.potion)} with {r.brewing.host ?? 'a keeper'} · {clock(r.brewing.at)} ({whenLabel(r.brewing.at, now)})</div>
+            <div className="flex items-center gap-1.5 text-[12px] font-bold mt-0.5"><Icon id={r.brewing.potion} />{potionName(r.brewing.potion)} with {r.brewing.host ?? 'a keeper'} · {startLabel(r.brewing.at, now)}</div>
             <div className="text-[11px] hk-faint">Seat: {stepLabel(r.brewing.potion, r.step)}{doorOpen(r.brewing.at, now) ? ' · their garden is on your map' : ''}</div>
             <div className="mt-1 text-right"><button className={smallBtn} data-brew-unseat onClick={() => run('unseat', { brewing_id: r.brewing.brewing_id })}>Give up seat</button></div>
           </div>
@@ -96,7 +104,7 @@ export function BrewingsCard({ signedIn }: { signedIn: boolean }) {
               return (
                 <button key={b.brewing_id} onClick={() => setOpen(b.brewing_id)} data-brew-row={b.brewing_id} className="w-full text-left mt-1.5 flex items-center gap-2 text-[12px] font-bold" style={{ ...boxed, padding: '6px 8px', background: 'rgba(255,250,235,.55)' }}>
                   <Icon id={b.potion} />
-                  <span className="flex-1 min-w-0">{potionName(b.potion)} · {b.host ?? 'a keeper'}<br /><span className="hk-faint font-semibold">{clock(b.at)} ({whenLabel(b.at, now)}) · {free} seat{free === 1 ? '' : 's'} free{b.public ? '' : ' · friends only'}</span></span>
+                  <span className="flex-1 min-w-0">{potionName(b.potion)} · {b.host ?? 'a keeper'}<br /><span className="hk-faint font-semibold" data-brew-row-when>{startLabel(b.at, now)} · {free} seat{free === 1 ? '' : 's'} free{b.public ? '' : ' · friends only'}</span></span>
                 </button>
               )
             }) : <div className="text-[12px] hk-faint italic font-semibold">{br.loaded ? 'No brewings posted yet.' : '…'}</div>}
@@ -109,9 +117,21 @@ export function BrewingsCard({ signedIn }: { signedIn: boolean }) {
                 {POTIONS.map(p => <option key={p} value={p}>{potionName(p)}</option>)}
               </select>
               <label className="block mt-2 text-[11px] font-extrabold uppercase tracking-[.1em] hk-faint">When</label>
-              <select data-brew-when-pick value={lead} onChange={e => setLead(Number(e.target.value))} className="w-full mt-0.5 rounded-[8px] px-2 py-1 text-[12px] font-bold" style={{ background: '#fffaf0', boxShadow: `inset 0 0 0 1.5px ${H.rule}`, color: H.ink }}>
-                {BREW_LEADS.map(l => <option key={l} value={l}>{leadLabel(l)}</option>)}
-              </select>
+              <div className="flex gap-1.5 mt-0.5 items-center" data-brew-when-pick>
+                <select data-brew-day value={day} onChange={e => setDay(Number(e.target.value))} className="flex-1 min-w-0 rounded-[8px] px-2 py-1 text-[12px] font-bold" style={pickStyle}>
+                  {pickDays(now).map(d => <option key={d.day} value={d.day}>{d.label}</option>)}
+                </select>
+                <select data-brew-hour value={hour} onChange={e => setHour(Number(e.target.value))} className="rounded-[8px] px-1.5 py-1 text-[12px] font-bold" style={pickStyle}>
+                  {HOURS.map(h => <option key={h} value={h}>{pad2(h)}</option>)}
+                </select>
+                <span className="text-[12px] font-extrabold">:</span>
+                <select data-brew-min value={min} onChange={e => setMin(Number(e.target.value))} className="rounded-[8px] px-1.5 py-1 text-[12px] font-bold" style={pickStyle}>
+                  {MINS.map(m => <option key={m} value={m}>{pad2(m)}</option>)}
+                </select>
+              </div>
+              <div className="text-[11px] mt-1 font-bold" data-brew-pick-at={pickedAt} data-brew-pick-ok={pickWhy ? '0' : '1'} style={pickWhy ? { color: H.rust } : undefined}>
+                {pickWhy ?? `Starts ${whenLabel(pickedAt, now)}`}
+              </div>
               <div className="flex gap-1.5 mt-2">
                 <button data-brew-vis="public" className={`${smallBtn} ${pub ? 'hk-fill-moss' : ''}`} onClick={() => setPub(true)}>Public</button>
                 <button data-brew-vis="private" className={`${smallBtn} ${!pub ? 'hk-fill-moss' : ''}`} onClick={() => setPub(false)}>Friends only</button>
@@ -125,14 +145,14 @@ export function BrewingsCard({ signedIn }: { signedIn: boolean }) {
                 </label>
               ))}
               <div className="mt-2 text-right">
-                <button data-brew-post className={`${smallBtn} hk-fill-moss`} disabled={!steps.length || br.busy === 'host'}
-                  onClick={async () => { if (await run('host', { potion, at: Date.now() + lead, public: pub, seats: steps })) setSteps([]) }}>Post to the Chordstone</button>
+                <button data-brew-post className={`${smallBtn} hk-fill-moss`} disabled={!steps.length || !!pickWhy || br.busy === 'host'}
+                  onClick={async () => { if (await run('host', { potion, at: pickedAt, public: pub, seats: steps })) setSteps([]) }}>Post to the Chordstone</button>
               </div>
             </div>
             <div className="mt-2 text-[11px] font-extrabold uppercase tracking-[.1em] hk-faint">Your brewings</div>
             {mine.length ? mine.map(b => (
               <div key={b.brewing_id} className="mt-1.5" style={boxed} data-brew-mine={b.brewing_id}>
-                <div className="flex items-center gap-1.5 text-[12px] font-bold"><Icon id={b.potion} />{potionName(b.potion)} · {clock(b.at)} ({whenLabel(b.at, now)}){b.public ? '' : ' · friends only'}</div>
+                <div className="flex items-center gap-1.5 text-[12px] font-bold"><Icon id={b.potion} />{potionName(b.potion)} · {startLabel(b.at, now)}{b.public ? '' : ' · friends only'}</div>
                 {b.seats.map(s => <div key={s.step} className="text-[11px] hk-faint" data-brew-mine-seat={s.step}>{stepLabel(b.potion, s.step)}: {s.name ?? 'free'}</div>)}
                 <div className="mt-1 text-right"><button className={smallBtn} data-brew-cancel onClick={() => run('cancel', { brewing_id: b.brewing_id })}>Call it off</button></div>
               </div>

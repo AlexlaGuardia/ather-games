@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { _openAt, upsertGoogleAccount, claimUsername, addFriend, acceptFriend, deleteAccount, accountsDb } from './db'
 import * as B from './brewings'
-import { BREW_DOOR_MS, BREW_HOST_MAX, BREW_START_LATE_MS, SEAT_HOLD_MS, cleanSeats, doorOpen, holdUntil, rsvpLive, sessionOpen, whenLabel } from './brewing-rules'
+import { BREW_DOOR_MS, BREW_HOST_MAX, BREW_LEAD_MAX_MS, BREW_PICK_DAYS, BREW_START_LATE_MS, SEAT_HOLD_MS, cleanSeats, doorOpen, holdUntil, pickAt, pickDays, pickProblem, rsvpLive, sessionOpen, whenLabel } from './brewing-rules'
 
 let failures = 0, passes = 0
 const check = (label: string, ok: boolean, detail = '') => { if (ok) passes++; else { failures++; console.log(`  FAIL  ${label}${detail ? ` — ${detail}` : ''}`) } }
@@ -24,12 +24,25 @@ check('seats: out of range refused', cleanSeats([4], 4) === null && cleanSeats([
 check('rsvp live until the time, gone at it', rsvpLive(T0, T0 - 1) && !rsvpLive(T0, T0))
 check('door: shut 21 min before, open 20 min before, shut at start', !doorOpen(T0, T0 - 21 * MIN) && doorOpen(T0, T0 - BREW_DOOR_MS) && doorOpen(T0, T0 - 5 * MIN) && !doorOpen(T0, T0))
 check('when label', whenLabel(T0 + 12 * MIN, T0) === 'in 12 min' && whenLabel(T0 + 125 * MIN, T0) === 'in 2 h 5 min')
+// M188 s6 (Alex 12-08: a brewing is a party set a week+ ahead): the picker reaches two weeks; the label names the date
+const DAY = 24 * 60 * MIN
+check('s6: the cap is 14 days', BREW_LEAD_MAX_MS === 14 * DAY && BREW_PICK_DAYS === 14)
+check('s6: the day list runs Today .. +14', (() => { const d = pickDays(T0); return d.length === 15 && d[0].label === 'Today' && d[1].label === 'Tomorrow' && d[14].day === 14 && /\d/.test(d[14].label) })())
+const p10 = pickAt(T0, 10, 18, 30)
+check('s6: pickAt = local day + 10 at 18:30', new Date(p10).getHours() === 18 && new Date(p10).getMinutes() === 30 && Math.abs(p10 - T0 - 10 * DAY) < 1.05 * DAY)
+check('s6: 10 days ahead is a fine pick, 15 is too far, the past too soon', pickProblem(T0 + 10 * DAY, T0) === null && pickProblem(T0 + 15 * DAY, T0) === 'That is too far ahead' && pickProblem(T0 - MIN, T0) === 'Pick a later time')
+check('s6: a 10-day label names the date (digits), a 3-day one the weekday', /\d{1,2}.*\d{2}:\d{2}|\d{2}:\d{2}/.test(whenLabel(T0 + 10 * DAY, T0)) && whenLabel(T0 + 10 * DAY, T0).split(' ').length > whenLabel(T0 + 3 * DAY, T0).split(' ').length)
 
 // hosting
 check('unknown potion refused', !B.hostBrewing(host, { potion: 'nope', at: T0 + 30 * MIN, public: true, seats: [0] }, T0).ok)
 check('prototype key is not a potion', !B.hostBrewing(host, { potion: 'constructor', at: T0 + 30 * MIN, public: true, seats: [0] }, T0).ok)
 check('too soon refused', !B.hostBrewing(host, { potion: 'health', at: T0 + MIN, public: true, seats: [0] }, T0).ok)
-check('too far refused', !B.hostBrewing(host, { potion: 'health', at: T0 + 8 * 24 * 60 * MIN, public: true, seats: [0] }, T0).ok)
+check('too far refused (15 days, s6 cap 14)', !B.hostBrewing(host, { potion: 'health', at: T0 + 15 * 24 * 60 * MIN, public: true, seats: [0] }, T0).ok)
+{ // s6: a brewing ten days ahead is accepted (it was refused at the old 7-day cap); called off at once so the host-max counts stay
+  const far = B.hostBrewing(host, { potion: 'health', at: T0 + 10 * 24 * 60 * MIN, public: true, seats: [0] }, T0)
+  check('s6: a brewing 10 days ahead is accepted', far.ok)
+  if (far.ok) B.cancelBrewing(host, far.value.brewing_id)
+}
 check('no open step refused', !B.hostBrewing(host, { potion: 'health', at: T0 + 30 * MIN, public: true, seats: [] }, T0).ok)
 const pub = B.hostBrewing(host, { potion: 'health', at: T0 + 30 * MIN, public: true, seats: [1, 2] }, T0)
 check('public brewing set', pub.ok && pub.value.seats.length === 2 && pub.value.mine && pub.value.host === 'hosty')

@@ -1,7 +1,7 @@
 // BETA M188 s4: BREWINGS ON THE CHORDSTONE + THE RSVP + THE MAP DOOR, PLAYED. Signed-in TEST keepers from s3 (dummy_ash = A,
 // the host; dummy_birch = B; dummy_fir = a stranger for the private case: the check takes the ash-fir friendship away for the
 // run and gives it back). Never Alex's account.
-//   1. A at the Chordstone, Brewings card, Host tab: Health Salve, 'In 5 minutes', Public, opens two steps, posts it;
+//   1. A at the Chordstone, Brewings card, Host tab: Health Salve, the soonest 5-min slot >= 6 min out (s6 picker), Public, opens two steps, posts it;
 //      A's card lists it under Your brewings
 //   2. B's Brewings card, Find: A's brewing is listed; opening it shows the time, host, potion, '2 of 2 seats free';
 //      B takes a seat -> B's card shows the RSVP; A's card shows B in that seat
@@ -12,6 +12,8 @@
 //   6. s5 THE SESSION: A's /api/brewing offers the session (B in seat 1); A starts it (the Desk's call); its brewing carries the
 //      seat plan; B (visiting) mirrors it; B asking for step 0 (not opened) is refused 'host keeps'; B asking for its own seat
 //      passes the seat (only its bag decides). After the time A can still start it (BREW_START_LATE_MS).
+//   7. s6 A WEEK+ AHEAD: A's date + time picker, 10 days out at 18:30; past 14 days it says so and Post waits; B's Find list
+//      shows the date; B takes a seat (RSVP with the date); A calls it off from its card (prod keeps no test brewing).
 //   0 page errors. Cleanup: every brewing the test keepers host goes, the friendship comes back.
 //   npx tsx scripts/m188-brew-check.mts [--url https://ather.games] [--phone] [--out dir]
 // ⚠ Writes the LIVE accounts db (data/accounts.db) for the test keepers only: run from the repo root, on the box.
@@ -28,7 +30,7 @@ const BW = await import('../src/lib/accounts/brewings')
 const { removeFriend, accountsDb } = await import('../src/lib/accounts/db')
 import { CHORDSTONE, GATE_FACE, HOME_LANDING } from '../src/app/shimmer/open/ather/plot'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
-import { SEAT_HOLD_MS } from '../src/lib/accounts/brewing-rules'
+import { BREW_LEAD_MAX_MS, SEAT_HOLD_MS, pickAt } from '../src/lib/accounts/brewing-rules'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m188s4'), PHONE = false /* M305 desktop only: the --phone leg is retired */
@@ -105,7 +107,10 @@ try {
   ok(await poll(async () => (await A.$eval('[data-card="brewings"]', e => e.getAttribute('data-brew-mode')).catch(() => '')) === 'on', 10000), "A's Brewings card is signed in (Find / Host)")
   await click(A, '[data-brew-tab="host"]'); await sleep(400)
   await A.select('[data-brew-potion]', 'health')
-  await A.select('[data-brew-when-pick]', String(5 * 60_000))
+  // s6: the Host tab's date + time picker (day / hour / minute). The soonest 5-minute slot at least 6 min out (today or tomorrow).
+  const soon = new Date(Math.ceil((Date.now() + 6 * 60_000) / 300_000) * 300_000), soonDay = soon.getDate() === new Date().getDate() ? 0 : 1
+  const soonAt = pickAt(Date.now(), soonDay, soon.getHours(), soon.getMinutes())
+  await A.select('[data-brew-day]', String(soonDay)); await A.select('[data-brew-hour]', String(soon.getHours())); await A.select('[data-brew-min]', String(soon.getMinutes()))
   await click(A, '[data-brew-vis="public"]')
   await click(A, '[data-brew-step="1"]'); await click(A, '[data-brew-step="2"]'); await sleep(300)
   await shot(A, 'a-host-form')
@@ -114,8 +119,8 @@ try {
   ok(await poll(async () => !!(await A.$('[data-brew-mine]')), 10000), `A's card lists it under Your brewings ("${await text(A, '[data-brew-mine]')}")`)
   const mine = BW.listBrewings(KA.id).filter(b => b.mine)
   const bid = mine[0]?.brewing_id ?? ''
-  ok(mine.length === 1 && mine[0].potion === 'health' && mine[0].public && JSON.stringify(mine[0].seats.map(s => s.step)) === '[1,2]' && Math.abs(mine[0].at - (t0 + 5 * 60_000)) < 20_000,
-    `the record: one public Health Salve brewing, seats [1,2], ~5 min ahead (${JSON.stringify(mine[0] ?? null).slice(0, 160)})`)
+  ok(mine.length === 1 && mine[0].potion === 'health' && mine[0].public && JSON.stringify(mine[0].seats.map(s => s.step)) === '[1,2]' && mine[0].at === soonAt && t0 > 0,
+    `the record: one public Health Salve brewing, seats [1,2], at the picked slot ${new Date(soonAt).toTimeString().slice(0, 5)} (${JSON.stringify(mine[0] ?? null).slice(0, 160)})`)
   await shot(A, 'b-hosted')
   // 2 B finds + takes a seat
   ok(await openStone(B), 'B: the Chordstone panel, Brewings card')
@@ -186,6 +191,38 @@ try {
   ok(await openStone(B), "B: the Chordstone again")
   ok(await poll(async () => !(await B.$(`[data-brew-rsvp="${bid}"]`)) && !(await B.$(`[data-brew-row="${bid}"]`)), 15000), "B's card: no RSVP, no listing")
   await shot(B, 'h-expired')
+  // 7 (s6) A WEEK+ AHEAD: A picks a day 10 days out at 18:30 in the Host tab; B's Find list shows it with its DATE; B takes
+  //   a seat (the RSVP holds); A calls it off from its card, so prod keeps no test brewing.
+  ok(await openStone(A), 's6: A at the Chordstone again')
+  await click(A, '[data-brew-tab="host"]'); await sleep(400)
+  await A.select('[data-brew-potion]', 'health')
+  await A.select('[data-brew-day]', '10'); await A.select('[data-brew-hour]', '18'); await A.select('[data-brew-min]', '30')
+  await click(A, '[data-brew-step="0"]'); await sleep(400)
+  const farAt = pickAt(Date.now(), 10, 18, 30)
+  const pickTxt = await text(A, '[data-brew-pick-at]')
+  ok((await A.$eval('[data-brew-pick-at]', e => e.getAttribute('data-brew-pick-ok'))) === '1' && /18:30/.test(pickTxt), `s6: the picker reads "${pickTxt}" (10 days out, fine)`)
+  await A.select('[data-brew-day]', '14'); await A.select('[data-brew-hour]', '23'); await A.select('[data-brew-min]', '55'); await sleep(300)
+  const farTxt = await text(A, '[data-brew-pick-at]'), postOff = await A.$eval('[data-brew-post]', e => (e as HTMLButtonElement).disabled)
+  const over = pickAt(Date.now(), 14, 23, 55) > Date.now() + BREW_LEAD_MAX_MS
+  ok(!over || (/too far/i.test(farTxt) && postOff), `s6: past two weeks the picker says so and Post waits ("${farTxt}", post disabled ${postOff}, over ${over})`)
+  await A.select('[data-brew-day]', '10'); await A.select('[data-brew-hour]', '18'); await A.select('[data-brew-min]', '30'); await sleep(300)
+  await shot(A, 'i-host-10-days')
+  ok(await click(A, '[data-brew-post]'), 's6: A posts the 10-day brewing')
+  ok(await poll(async () => BW.listBrewings(KA.id).some(b => b.mine && b.at === farAt), 15000), `★ s6: the record: a brewing at ${new Date(farAt).toString().slice(0, 21)} (10 days out, accepted by the server)`)
+  const fid = BW.listBrewings(KA.id).find(b => b.mine && b.at === farAt)?.brewing_id ?? ''
+  const wantDay = await B.evaluate((at: number) => new Date(at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }), farAt)
+  ok(await poll(async () => (await text(B, `[data-brew-row="${fid}"] [data-brew-row-when]`)).includes(wantDay), 30000),
+    `★ s6: B's Find list shows it with its date ("${await text(B, `[data-brew-row="${fid}"]`)}", want "${wantDay}")`)
+  await shot(B, 'j-find-10-days')
+  await click(B, `[data-brew-row="${fid}"]`)
+  ok(await poll(async () => (await text(B, '[data-brew-when]')).includes(wantDay), 5000), `s6: the detail names the date ("${await text(B, '[data-brew-when]')}")`)
+  await click(B, '[data-brew-take="0"]')
+  ok(await poll(async () => (await text(B, `[data-brew-rsvp="${fid}"]`)).includes(wantDay), 10000), `★ s6: B's RSVP holds, with the date ("${await text(B, `[data-brew-rsvp="${fid}"]`)}")`)
+  ok(BW.myRsvps(KB.id).some(r => r.brewing.brewing_id === fid && r.step === 0), 's6: the record: B sits at step 0')
+  await shot(B, 'k-rsvp-10-days')
+  ok(await poll(async () => !!(await A.$(`[data-brew-mine="${fid}"] [data-brew-cancel]`)), 10000), "s6: A's card lists it under Your brewings")
+  await click(A, `[data-brew-mine="${fid}"] [data-brew-cancel]`)
+  ok(await poll(async () => !BW.listBrewings(KA.id).some(b => b.brewing_id === fid) && !BW.myRsvps(KB.id).some(r => r.brewing.brewing_id === fid), 15000), '★ s6: A calls it off: the brewing and B\'s RSVP are gone')
   ok(errs.length === 0, `0 page errors (${errs.length}${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''})`)
 } catch (e) {
   ok(false, `threw: ${String(e).slice(0, 300)}`)
