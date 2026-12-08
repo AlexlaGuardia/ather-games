@@ -18,7 +18,7 @@ export interface MatchNet {
   order: string[]; seats: Map<string, Seat>; host: string | null; owners: Owners; ledger: Ledger
   runs: Set<string>
   targets: Map<string, { x: number; y: number; z: number }>
-  t: { me: number; bots: number; hits: number }
+  t: { me: number; bots: number; hits: number; at: number }
   seen: WeakSet<object>; downSaid: boolean
   sent: Record<string, number>; heard: Record<string, number>; t0: number
   handovers: { zone: string; from: string; to: string | null; why: string; at: number }[]
@@ -28,7 +28,7 @@ export interface MatchNet {
 export function newMatchNet(code: string, squads: number, wish: number, a: Arena, f: SectionFrame): MatchNet {
   return { code, squads, me: openNet()?.self || selfPlayerId(), since: Date.now(), wish, base: a.m.bots.map(b => ({ ...b })), a, f,
     keepers: new Map(), order: [], seats: new Map(), host: null, owners: {}, ledger: newLedger(squads), runs: new Set(), targets: new Map(),
-    t: { me: 0, bots: 0, hits: 0 }, seen: new WeakSet(), downSaid: false, sent: {}, heard: {}, t0: performance.now(), handovers: [], sub: null, off: null }
+    t: { me: 0, bots: 0, hits: 0, at: performance.now() }, seen: new WeakSet(), downSaid: false, sent: {}, heard: {}, t0: performance.now(), handovers: [], sub: null, off: null }
 }
 
 const mineOf = (N: MatchNet) => (b: CrucibleBot) => b.bot && N.runs.has(b.id)
@@ -108,8 +108,9 @@ export function tickMatchNet(N: MatchNet, dt: number) {
   const meDown = !!a.me?.down
   if (meDown && !N.downSaid && a.lastBy) fell(N, N.me, a.lastBy)
   N.downSaid = meDown
-  // the words out
-  N.t.me -= dt; N.t.bots -= dt; N.t.hits -= dt
+  // the words out, on the WALL clock (a slow box steps less game time a second; a peer still needs its word every half second)
+  const wdt = Math.min(1, (now - N.t.at) / 1000); N.t.at = now
+  N.t.me -= wdt; N.t.bots -= wdt; N.t.hits -= wdt
   if (N.t.me <= 0) { N.t.me = 1 / ME_HZ; say(N, ME_KIND, { s: N.since, w: N.wish, hp: Math.round(a.meHp?.hp ?? 100), d: meDown ? 1 : 0, ...(a.lastBy ? { by: a.lastBy } : {}) }) }
   if (N.t.bots <= 0) {
     N.t.bots = 1 / BOTS_HZ
