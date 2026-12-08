@@ -74,7 +74,14 @@ for (const d of [50, 60, 70, 80, 40, 90, 100, 110, 120]) for (const sg of [1, -1
       && await gw(x - across.x * R, z - across.z * R) === 0 && await gw(x + across.x * R, z + across.z * R) === 0) edge = { x, z, s: sg }
 }
 ok(!!edge, `a full-void stretch of border beside the neck at (${neck.x}, ${neck.z}) axis ${neck.axis}${edge ? `: (${edge.x}, ${edge.z})` : ''}`)
-if (!edge) { await br.close(); process.exit(1) }
+if (!edge) {   // say what the game holds across the border at each probe (offset across, -40..+40 m)
+  for (const d of [50, 100]) for (const sg of [1, -1]) {
+    const x = neck.x + along.x * d * sg, z = neck.z + along.z * d * sg, row: string[] = []
+    for (let u = -40; u <= 40; u += 5) row.push((await gw(x + across.x * u, z + across.z * u)).toFixed(2))
+    console.log(`   game void weight across the border at (${x}, ${z}), u -40..40 step 5: ${row.join(' ')}`)
+  }
+  await br.close(); process.exit(1)
+}
 
 // 1. the ground: a lip, then the deep at the border; the neck is land
 const gEdge = (await A('ground', edge.x, edge.z)) as number, gLip = Math.max(...await Promise.all([30, 40, 50, 60].map(d => A('ground', edge.x - across.x * d, edge.z - across.z * d) as Promise<number>))), gNeck = (await A('ground', neck.x, neck.z)) as number
