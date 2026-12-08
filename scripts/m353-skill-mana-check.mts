@@ -83,7 +83,7 @@ let traceTo: { id: string; x: number; z: number } | null = null
 const trace = async (tag: string) => {
   if (!TRACE || !traceTo) return
   const r = await p.evaluate((tx: number, tz: number) => { const g = (window as any).__ather, s = g.state(), x = s.px ?? s.x, z = s.pz ?? s.z
-    return { x, y: s.py ?? s.y, z, yaw: s.yaw, d: Math.hypot(tx - x, tz - z), aim: g.aim(), zone: g.zone?.(), ground: g.ground(x, z), fr: (window as any).__m353fr ?? null } }, traceTo.x, traceTo.z).catch(e => ({ err: String(e).slice(0, 80) }))
+    return { x, y: s.py ?? s.y, z, yaw: s.yaw, d: Math.hypot(tx - x, tz - z), aim: g.aim(), zone: g.zone?.(), ground: g.ground(x, z), fr: (window as any).__m353fr ?? null, tools: g.tools?.(), stance: g.stance?.()?.kind, crystal: g.crystal?.()?.id ?? null, tut: (() => { try { const t = JSON.parse(localStorage.getItem('open.tutorial.v1') ?? 'null'); return t && { live: t.live, gifts: t.gifts } } catch { return 'bad' } })(), url: location.search, prompt: [...document.querySelectorAll('[data-prompt-line]')].map(e => (e as HTMLElement).innerText.slice(0, 80)) } }, traceTo.x, traceTo.z).catch(e => ({ err: String(e).slice(0, 80) }))
   console.log(`   TRACE ${tag} t+${((Date.now() - T0) / 1000).toFixed(1)}s ${JSON.stringify(r)}`)
 }
 const saw = async (re: RegExp, n = 24) => { for (let i = 0; i < n; i++) { const m = (await text()).match(re); await trace(`saw${i}`); if (m) return m[0]; await frame(); await sleep(250) } return '' }
