@@ -18,6 +18,7 @@ import { SKIP_SCRIPT } from '../src/app/shimmer/open/ather/glade-friend-talk'
 import { gladeNodes } from '../src/app/shimmer/open/ather/glade-nodes'
 import { parseGladeLayer } from '../src/app/shimmer/open/ather/glade-layer'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
+import { learnLevel, nodeNameAt } from '../src/app/shimmer/open/ather/prospect-learn'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m72-2026-11-28')
 mkdirSync(out, { recursive: true })
@@ -28,7 +29,12 @@ const poll = async (f: () => Promise<unknown>, ms = 60000) => { for (let t = 0; 
 const T0 = Date.now()
 const layer = parseGladeLayer(await (await fetch(`${url}/shimmer/open/glade-edits`, { cache: 'no-store' })).json()); setGladePeople(layer.props)
 const nodes = gladeNodes(layer.props ?? [], () => 0)
-const tree = nodes.trees.find(t => t.kind === 'goldwood') ?? nodes.trees[0], stone = nodes.crystals.find(c => c.kind === 'raw') ?? nodes.crystals[0]
+// M446 s21 probe flags (defaults unchanged): --newborn = no skillTo (a TRUE fresh keeper, Prospecting 1) and no mana refills on Otto's
+// leg; --otto-pick nearest = the crystal nearest Otto (the stone 'beside us' a player would try), not the check's pick
+const NEWBORN = process.argv.includes('--newborn'), OTTO_PICK = flag('--otto-pick', '')
+const ottoAt = gladeKeepers().find(x => x.id === 'otto')
+const tree = nodes.trees.find(t => t.kind === 'goldwood') ?? nodes.trees[0], stone = OTTO_PICK === 'nearest' && ottoAt ? [...nodes.crystals].sort((a, b) => Math.hypot(a.x - ottoAt.x, a.z - ottoAt.z) - Math.hypot(b.x - ottoAt.x, b.z - ottoAt.z))[0] : (nodes.crystals.find(c => c.kind === 'raw') ?? nodes.crystals[0])
+if (ottoAt) console.log(`glade crystals by distance from Otto: ${[...nodes.crystals].map(c => `${c.kind}@${Math.hypot(c.x - ottoAt.x, c.z - ottoAt.z).toFixed(1)}m(P${learnLevel(c.kind)}, a P1 keeper reads '${nodeNameAt(c.kind, 1)}')`).sort((a, b) => parseFloat(a.split('@')[1]) - parseFloat(b.split('@')[1])).join(' · ')}`)
 console.log(`glade nodes: tree ${tree?.id}, stone ${stone?.id}`)
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 const errs: string[] = []
@@ -61,7 +67,7 @@ try {
   await p.goto(`${url}/shimmer/open/ather?hour=13&spine=0`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
   // M501 s4 (learn the trade): a fresh keeper knows only Prospecting-1 kinds; this check's keeper knows them all (M446 s20)
-  await p.evaluate(() => (window as any).__ather.skillTo?.('prospecting', 30))
+  if (!NEWBORN) await p.evaluate(() => (window as any).__ather.skillTo?.('prospecting', 30))
   await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)
   for (let k = 0; k < 3 && !(await p.$('[data-creator-done]')); k++) { await p.evaluate(() => { let b: HTMLElement | null = null; for (const e of document.querySelectorAll<HTMLElement>('button, a, [role="button"]')) if (/^BE BORN/i.test((e.innerText ?? '').trim())) b = e; b?.click() }); await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 30000) }
   await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p))
@@ -114,29 +120,38 @@ try {
     if ((await opts()).length || await A('panel')) await p.keyboard.press('Escape'); await sleep(800)
     return { ls, sc }
   }
+  /** M501 s4: an unidentified node asks first; the probe logs the ask and takes 'Start anyway' (the primary, last button) */
+  const askOk = async (f: string) => {
+    const t = await p.evaluate(() => { const e = document.querySelector('[data-panel="nodeask"]'); if (!e) return null; const q = e.querySelector('[data-node-ask]'); const r = { text: (q?.textContent ?? '').trim(), unknown: q?.getAttribute('data-unknown') === '1' }; const bs = e.querySelectorAll<HTMLElement>('button'); bs[bs.length - 1]?.click(); return r }) as { text: string; unknown: boolean } | null
+    if (t) console.log(`   ${f}: node asks first (unknown ${t.unknown}): "${t.text}" -> Start anyway`)
+    return !!t
+  }
   const work = async (node: 'tree' | 'crystal', n: { id: string; x: number; z: number }, f: 'bonn' | 'otto') => {
+    if (node === 'crystal') console.log(`   ${f}: working ${n.id} (${(n as any).kind}) at Prospecting ${await A('skillTo', 'prospecting', 0)} mana ${await A('mana')}`)
     const h = node === 'tree' ? 1.2 : 0.5, aimed = async () => node === 'tree' ? (await A('aim')) === n.id : ((await A('crystal')) as { id: string } | null)?.id === n.id
     let on = false
     const menu = () => p.evaluate(() => !!document.querySelector('[data-panel="options"]')) as Promise<boolean>
     ok(!(await menu()), `${f}: no Options menu over the work`)
     for (let k = 0; k < 4 && !on; k++) {
-      await A('setMana', 100); await gladeAtVeil(p, A, n.x, n.z + 4.5, 0, 2500)
+      if (!(NEWBORN && f === 'otto')) await A('setMana', 100); await gladeAtVeil(p, A, n.x, n.z + 4.5, 0, 2500)
       for (let i = 0; i < 12 && !(await aimed()); i++) { await aimAt(p, n.x, n.z, h); await frame(); await sleep(300) }
       if (!(await aimed())) continue
       await A(node === 'tree' ? 'prune' : 'mine')
+      if (await askOk(f)) await sleep(300)
       on = await poll(async () => !!(await A('chan')), 6000)
     }
+    if (node === 'crystal') console.log(`   ${f}: the aimed node reads '${await A('crystalName')}'`)
     ok(on, `${f}: the ${node} ${n.id} worked with the new tool (stance ${JSON.stringify(await A('stance'))})`)
     const doneLine = `${f === 'bonn' ? 'Bonn' : 'Otto'}: ${L(`${f}.b1.skip.done`)}`
     let heard = false
     let tick = 0, lastSay = ''
     const closed = await poll(async () => {
-      await A('setMana', 100); const sy = await says(); if (sy.some(s => s.includes(doneLine))) heard = true
+      if (!(NEWBORN && f === 'otto')) await A('setMana', 100); const sy = await says(); if (sy.some(s => s.includes(doneLine))) heard = true
       if ((await tut())?.skip?.[f] === 'done') return true
       const ch = await A('chan') as { id: string; done: number } | null
       if (sy.join(' / ') !== lastSay) { lastSay = sy.join(' / '); console.log(`   says: ${lastSay.slice(0, 200)}`) }
-      if (++tick % 10 === 0) console.log(`   ${f} wait ${tick / 2}s: chan ${JSON.stringify(ch)} gather ${JSON.stringify(await A('gather'))} panel ${JSON.stringify(await A('panel'))} talk ${(await opts()).length} cut ${await p.evaluate(() => !!document.querySelector('[data-cutscene]'))} options ${await menu()} vis ${await p.evaluate(() => document.visibilityState)}`)
-      if (!ch && tick % 6 === 0) { for (let i = 0; i < 6 && !(await aimed()); i++) { await aimAt(p, n.x, n.z, h); await frame(); await sleep(200) } await A(node === 'tree' ? 'prune' : 'mine') }   // let go early (a toast says why): work it again
+      if (++tick % 10 === 0) console.log(`   ${f} wait ${tick / 2}s: mana ${await A('mana')} chan ${JSON.stringify(ch)} gather ${JSON.stringify(await A('gather'))} panel ${JSON.stringify(await A('panel'))} talk ${(await opts()).length} cut ${await p.evaluate(() => !!document.querySelector('[data-cutscene]'))} options ${await menu()} vis ${await p.evaluate(() => document.visibilityState)}`)
+      if (!ch && tick % 6 === 0) { for (let i = 0; i < 6 && !(await aimed()); i++) { await aimAt(p, n.x, n.z, h); await frame(); await sleep(200) } await A(node === 'tree' ? 'prune' : 'mine'); await askOk(f) }   // let go early (a toast says why): work it again
       return false
     }, 120000)
     if (!heard) heard = await poll(async () => (await says()).some(s => s.includes(doneLine)), 3000)
