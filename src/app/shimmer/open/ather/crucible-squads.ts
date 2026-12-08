@@ -135,10 +135,11 @@ function startRoam(b: CrucibleBot) {
 }
 
 /** One game step for every bot (humans are skipped: they have a player). dt in game seconds (the caller caps it). */
-export function stepSquads(m: SquadMatch, dt: number): void {
+/** `runs` (BETA M493 s6, a match room): only the bots this client runs are stepped; the rest move by their runner's snapshots */
+export function stepSquads(m: SquadMatch, dt: number, runs?: (b: CrucibleBot) => boolean): void {
   m.t += dt
   for (const b of m.bots) {
-    if (!b.bot || b.down) continue
+    if (!b.bot || b.down || (runs && !runs(b))) continue
     const r = m.routes[b.squad]
     // off the pad: roam the City first, like every other floor
     if (b.mode === 'wait') { b.wait -= dt; if (b.wait <= 0) startRoam(b); continue }

@@ -109,6 +109,8 @@ import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M3
 import { TowerView } from './tower-view'
 import { buildCrucible, crucibleAllowed, crucibleGround, crucibleFightTerrain, crucibleFightNodes, dropUnderCrucible, crucibleLift, crucibleSpawnPad, withCrucible, CRUCIBLE_SEED, type Crucible } from './crucible-map'   // BETA M493 s2: ?crucible=1 (owner) the Crucible's City floor graybox
 import { CrucibleView } from './crucible-view'
+import { matchCode, matchParty, matchSearch } from './crucible-match'   // BETA M493 s6: the match room
+import { crucibleSquads } from './crucible-squads'
 import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, paintedLots, buildLotCity, onLot, lotCityFromUrl, LOT_CITY_SETTLEMENT_R, LOT_CITY_CHAMP_R, type City, type LotGrid } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
 import { CityView } from './city-view'
 import { pickLostGrounds, buildLostRuin, withLostGrounds, lostGroundsFromUrl, lostAtHub, lostGroundLabel, wakeRide, wakeAngle, awake, WAKE_MANA, type LostGround as LostSite, type LostRuin, type Wake } from './lost-grounds'   // M384 s1: ?lostgrounds=1
@@ -1457,6 +1459,10 @@ function AtherSliceGame() {
   const roomParty = room?.party ?? null, roomQ = room?.quarter ?? null
   const clusterRoom = useMemo<OpenRoom | null>(() => roomParty && roomQ ? { party: roomParty, mapIn: p => fromCluster(p, roomQ) } : null, [roomParty, roomQ])
   const clusterRoomRef = useRef(clusterRoom); clusterRoomRef.current = clusterRoom
+  // BETA M493 s6: ?crucible=1&squads=N&match=<code>, the City up: every keeper with the code shares the match's own relay room
+  // (party CRU<code>: no chord and no stranger lands in it). A cluster's room wins (it never coincides: the Crucible is the Wilds).
+  const matchRoomCode = useMemo(() => matchCode(matchSearch()), [])
+  const matchRoom = useMemo<OpenRoom | null>(() => crucible && matchRoomCode && crucibleSquads(matchSearch()) > 0 ? { party: matchParty(matchRoomCode), mapIn: p => p } : null, [crucible, matchRoomCode])
   const myQRef = useRef(roomQ); myQRef.current = roomQ   // the frame my pose is sent in (the host's, on a cluster visit)
   const plotMp = room?.zone ?? null
   const hostingPlot = !!room?.hosting
@@ -1464,7 +1470,7 @@ function AtherSliceGame() {
   const mpBody = useRef<{ y: number; s: number } | null>(null), mpLand = useRef({ air: false, at: -1e9, punch: -1e9 })
   const mpZone = openZoneFor(zone.kind, party, plotMp)   // BETA M275 s1: + the chord's Glade room (glade-room.ts)
   const mp = useOpenMultiplayer(mpZone, () => { const p0 = poseRef.current, b = mpBody.current, y = b && Number.isFinite(b.y) ? b.y : ground(p0.x, p0.z), q = myQRef.current, p = clusterRoomRef.current && q ? toCluster(p0, q) : p0; return { x: p.x, y: Number.isFinite(y) ? y : 0, z: p.z, yaw: p.yaw, ...(b ? { s: b.s } : {}) } },   // M262 s2: a cluster room hears the cluster's frame
-    () => (stanceRef.current.kind === 'weapon' ? heldRef.current : null), clusterRoom)   // M27 slice 4: the party sees my gun
+    () => (stanceRef.current.kind === 'weapon' ? heldRef.current : null), clusterRoom ?? matchRoom)   // M27 slice 4: the party sees my gun
   hostPoseRef.current = () => { const h = visitNow?.host ? mp.peers.current.get(visitNow.host) : undefined; return h ? { x: h.tx, z: h.tz, yaw: h.tyaw } : null }   // M217 s2
   useShareTrio(mp, !!mpZone)   // M259 s1: say what walks with me, hear theirs (M275 s1: in the chord's Glade too)
   const heightRef = useRef(ground); heightRef.current = ground

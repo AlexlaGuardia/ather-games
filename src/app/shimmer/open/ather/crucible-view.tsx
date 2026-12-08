@@ -8,6 +8,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { walkGrid, padRoute, climbRoute, crucibleSpawnPad, type Crucible, type CruciblePartKind, type WalkGrid } from './crucible-map'
 import { seatMatch, stepSquads, squadSummary, crucibleSquads } from './crucible-squads'
 import { newArena, setArena, activeArena, stepArena, BODY_HP } from './crucible-pvp'   // BETA M493 s5
+import { matchCode, matchSearch, squadWish } from './crucible-match'   // BETA M493 s6
+import { newMatchNet, tickMatchNet, closeMatchNet, matchRead } from './crucible-match-net'
 
 const TINT: Record<CruciblePartKind, string> = {
   floor: '#8d8f94', outer: '#a6a8ad', door: '#6f6a62', wall: '#9a9ca1', ruin: '#7c7f86',
@@ -70,15 +72,24 @@ export function CrucibleView({ c }: { c: Crucible }) {
 function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
   const ref = useRef<THREE.InstancedMesh>(null)
   const gl = useThree(t => t.gl)
+  // BETA M493 s6: &match=<code> = a match room (crucible-match.ts): every slot starts a bot (squad k on chamber k), keepers take seats
+  const code = useMemo(() => matchCode(matchSearch()), [])
   const match = useMemo(() => {
     const grids = [0, 1, 2, 3].map(l => walkGrid(c, l))
+    const climb = (pad: number) => climbRoute(c, grids, c.pads[pad])
+    if (code) return seatMatch(c, grids, climb, squads, [], 0)
     const humanChamber = c.pads[crucibleSpawnPad(location.search)].chamber
-    return seatMatch(c, grids, pad => climbRoute(c, grids, c.pads[pad]), squads, [{ id: 'keeper', name: 'Keeper' }], humanChamber)
-  }, [c, squads])
+    return seatMatch(c, grids, climb, squads, [{ id: 'keeper', name: 'Keeper' }], humanChamber)
+  }, [c, squads, code])
   const bots = useMemo(() => match.bots.filter(b => b.bot), [match])
   // BETA M493 s5: the PvP arena lives exactly as long as these squads (combat-layer reads activeArena(); gone = no PvP anywhere)
   const arena = useMemo(() => newArena(match, c.floors), [match, c])
   useEffect(() => { setArena(arena); return () => { if (activeArena() === arena) setArena(null) } }, [arena])
+  // s6: my wish = &sq, else my pad's chamber (a lone keeper sits where s4 / s5 put it; squad k = chamber k in a match room)
+  const net = useMemo(() => code ? newMatchNet(code, squads, squadWish(matchSearch(), squads) ?? c.pads[crucibleSpawnPad(matchSearch())].chamber % squads, arena, { cx: c.cx, cz: c.cz, floors: c.floors }) : null, [code, squads, arena, c])
+  useEffect(() => () => { if (net) closeMatchNet(net) }, [net])
+  // the slots drawn: solo = the bots as seated; a match room = every slot (a keeper's slot is drawn at nothing: the keeper has a figure)
+  const slots = () => (net ? match.bots : bots)
   const geo = useMemo(() => new THREE.CapsuleGeometry(0.35, 1.1, 2, 6), [])
   const mat = useMemo(() => new THREE.MeshLambertMaterial({ flatShading: true }), [])
   useEffect(() => () => { geo.dispose(); mat.dispose() }, [geo, mat])
@@ -86,17 +97,17 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
   const place = () => {
     const m = ref.current; if (!m) return
     // s5: a body that went down drops out of the match (scaled to nothing: the instance count stays, one draw call)
-    bots.forEach((b, i) => { o.position.set(b.x, b.y + 0.9, b.z); o.rotation.set(0, b.yaw, 0); o.scale.setScalar(b.down ? 0 : 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix) })
+    slots().forEach((b, i) => { o.position.set(b.x, b.y + 0.9, b.z); o.rotation.set(0, b.yaw, 0); o.scale.setScalar(b.down || !b.bot ? 0 : 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix) })
     m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere()
   }
   useLayoutEffect(() => {
     const m = ref.current; if (!m) return
     const col = new THREE.Color()
-    bots.forEach((b, i) => m.setColorAt(i, col.set(PAD[b.chamber] ?? TINT.pad)))
+    slots().forEach((b, i) => m.setColorAt(i, col.set(PAD[b.chamber] ?? TINT.pad)))
     if (m.instanceColor) m.instanceColor.needsUpdate = true
     place()
   }, [bots])   // eslint-disable-line react-hooks/exhaustive-deps
-  useFrame((_, delta) => { const dt = Math.min(delta, 0.1); stepSquads(match, dt); stepArena(arena, dt); place() })
+  useFrame((_, delta) => { const dt = Math.min(delta, 0.1); if (net) tickMatchNet(net, dt); stepSquads(match, dt, arena.runs); stepArena(arena, dt); place() })
   // read-only probe (scripts/m493-squads-check.mts)
   useEffect(() => {
     const w = window as unknown as { __crucibleSquads?: unknown }
@@ -109,8 +120,10 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
         me: arena.me && { squad: arena.me.squad, level: arena.me.level, down: !!arena.me.down } }),
       // automation only: hold one bot still (a long wait timer: its brain leaves it standing) so a check can aim at it
       hold: (id: string, s = 600) => { const b = match.bots.find(o => o.id === id); if (!b || !b.bot) return false; b.mode = 'wait'; b.wait = s; return true },
-      place: (id: string, x: number, y: number, z: number) => { const b = match.bots.find(o => o.id === id); if (!b || !b.bot) return false; b.x = x; b.y = y; b.z = z; return true } }
+      place: (id: string, x: number, y: number, z: number) => { const b = match.bots.find(o => o.id === id); if (!b || !b.bot) return false; b.x = x; b.y = y; b.z = z; return true },
+      // s6 (scripts/m493-match-check.mts): the match room's book (null = no &match)
+      match: () => (net ? matchRead(net) : null) }
     return () => { delete w.__crucibleSquads }
-  }, [match, gl, arena])
-  return <instancedMesh ref={ref} args={[geo, mat, bots.length]} frustumCulled={false} name="m493-squads" />
+  }, [match, gl, arena, net])
+  return <instancedMesh ref={ref} args={[geo, mat, net ? match.bots.length : bots.length]} frustumCulled={false} name="m493-squads" />
 }

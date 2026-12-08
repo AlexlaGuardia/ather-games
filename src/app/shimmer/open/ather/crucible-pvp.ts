@@ -48,18 +48,28 @@ export interface Arena {
   log: PvpHit[]
   shots: number; hits: number; kills: number
   rng: () => number
+  /** BETA M493 s6 (a match room, crucible-match.ts): does THIS client run that bot? undefined = solo, every bot is mine */
+  runs?: (b: CrucibleBot) => boolean
+  /** s6: blows for bodies this client does not hold (another keeper, a bot another client runs): the match layer relays them */
+  out: NetHit[]
+  /** s6: the body that last hurt my keeper (a kill is credited to it) */
+  lastBy: string | null
 }
+/** BETA M493 s6: a blow on a body another client holds, as it travels on the relay (crucible-match.ts encodes it) */
+export interface NetHit { on: string; by: string; raw: number; src: BlowSrc }
 
 function rng(seed: number): () => number {
   let s = (seed | 0) || 0x2545f491
   return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 0x100000000 }
 }
 
-export function newArena(m: SquadMatch, floors: CrucibleFloor[]): Arena {
+/** `meId` (s6, a match room): which keeper body is MINE (every other keeper body is a peer's); absent = the first keeper body */
+export function newArena(m: SquadMatch, floors: CrucibleFloor[], meId?: string): Arena {
   const vit = new Map<string, Vitals>()
-  for (const b of m.bots) if (b.bot) vit.set(b.id, { hp: BODY_HP, skin: BODY_SKIN, sinceHurt: 99, cd: BOT_COOLDOWN * (0.5 + (b.member % 4) * 0.15) })
-  return { m, floors, vit, me: m.bots.find(b => !b.bot) ?? null, keeperBlows: [], keeperMend: 0, meHp: null, log: [], shots: 0, hits: 0, kills: 0, rng: rng(m.seed * 31 + 5) }
+  for (const b of m.bots) if (b.bot) vit.set(b.id, freshVitals(b))
+  return { m, floors, vit, me: m.bots.find(b => !b.bot && (meId === undefined || b.id === meId)) ?? null, keeperBlows: [], keeperMend: 0, meHp: null, log: [], shots: 0, hits: 0, kills: 0, rng: rng(m.seed * 31 + 5), out: [], lastBy: null }
 }
+export const freshVitals = (b: CrucibleBot): Vitals => ({ hp: BODY_HP, skin: BODY_SKIN, sinceHurt: 99, cd: BOT_COOLDOWN * (0.5 + (b.member % 4) * 0.15) })
 
 /** may `from` hurt `to`? Both in this match, `to` still standing, and NOT the same squad (no friendly fire, Alex 12-05). */
 export const canHurt = (from: CrucibleBot, to: CrucibleBot) => from !== to && from.squad !== to.squad && !to.down
@@ -90,10 +100,14 @@ export function hurtBot(a: Arena, by: CrucibleBot, b: CrucibleBot, raw: number, 
 }
 
 /** any blow on any body: a bot takes it here; the keeper's is queued for combat.ts hurtKeeper (its own skin + bubble + 40% rule) */
+/** s6: a body this client does not hold (a peer keeper, a bot another client runs) is not hurt here: the blow goes out on the relay
+ *  (a.out) to the client that holds it, which runs it through its own damage path. */
 export function hurtBody(a: Arena, by: CrucibleBot, b: CrucibleBot, raw: number, src: BlowSrc): boolean {
-  if (b.bot) return !!hurtBot(a, by, b, raw, src)
+  if (b.bot && !(a.runs && !a.runs(b))) return !!hurtBot(a, by, b, raw, src)
   if (b.down || !canHurt(by, b) || !(raw > 0)) return false
-  a.keeperBlows.push({ raw, src, by: by.id }); a.hits++
+  if (b === a.me) { a.keeperBlows.push({ raw, src, by: by.id }); a.lastBy = by.id }
+  else a.out.push({ on: b.id, by: by.id, raw, src })
+  a.hits++
   return true
 }
 
@@ -163,7 +177,7 @@ export function shotTarget(a: Arena, b: CrucibleBot): CrucibleBot | null {
 export function stepArena(a: Arena, dt: number) {
   const keeperHp = a.meHp
   for (const b of a.m.bots) {
-    if (!b.bot || b.down) continue
+    if (!b.bot || b.down || (a.runs && !a.runs(b))) continue   // s6: a bot another client runs shoots there
     const v = a.vit.get(b.id)!
     v.sinceHurt += dt; v.cd -= dt
     if (v.cd > 0) continue
@@ -180,9 +194,10 @@ export function stepArena(a: Arena, dt: number) {
     const mate = a.m.bots.some(o => o !== b && o.bot && !o.down && o.squad === b.squad && o.level === b.level && Math.hypot(o.x - b.x, o.z - b.z) <= MEND_R)
     if (!mate) continue
     if (b.bot) {
+      if (a.runs && !a.runs(b)) continue
       const v = a.vit.get(b.id)!
       if (v.hp < BODY_HP && v.sinceHurt >= MEND_DELAY) v.hp = Math.min(BODY_HP, v.hp + MEND_RATE * dt)
-    } else if (keeperHp && keeperHp.hp > 0 && keeperHp.hp < keeperHp.maxHp && keeperHp.sinceHurt >= MEND_DELAY) a.keeperMend += MEND_RATE * dt
+    } else if (b === a.me && keeperHp && keeperHp.hp > 0 && keeperHp.hp < keeperHp.maxHp && keeperHp.sinceHurt >= MEND_DELAY) a.keeperMend += MEND_RATE * dt
   }
 }
 
