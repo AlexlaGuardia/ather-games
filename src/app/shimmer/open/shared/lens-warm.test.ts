@@ -2,7 +2,7 @@
 // and blend/depth state collapse to one warm draw, and anything that differs in one of those stays its own.
 //   npx tsx src/app/shimmer/open/shared/lens-warm.test.ts
 import * as THREE from 'three'
-import { lensWarmKey, layoutKey } from './lens-warm'
+import { lensWarmKey, layoutKey, newVeil, veilUp, veilDown, veilMayLift, LENS_VEIL_HOLD_MS } from './lens-warm'
 
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
@@ -43,6 +43,28 @@ ok(layoutKey(undefined) === '-', 'no geometry')
 const geos = [box, noUv, colored], keys = new Set<string>()
 for (let i = 0; i < 400; i++) { const m = new THREE.MeshStandardMaterial(); prog.set(m, `p${i % 8}`); keys.add(K(new THREE.Mesh(geos[i % 3], m))) }
 ok(keys.size === 24, `400 objects -> ${keys.size} keys (want 24)`)
+
+// s3: the veil gate (fp-gun.tsx LENS_VEIL): the arrival veil waits for the lens warm, never long
+{
+  const v = newVeil()
+  ok(veilMayLift(v, true, false, 0), 'no veil up: nothing to hold')
+  veilUp(v, 100)
+  ok(!veilMayLift(v, true, false, 100), 'veil up, lens gun not yet known: hold (the first veiled frame decides)')
+  ok(veilMayLift(v, false, false, 100), 'the warm is off (?lenswarm=0): never holds the veil')
+  v.owns = false
+  ok(veilMayLift(v, true, false, 100), 'no lens gun carried: never holds the veil')
+  v.owns = true
+  ok(!veilMayLift(v, true, false, 200), 'lens gun, queue still draining: hold')
+  v.idle = 2; ok(!veilMayLift(v, true, true, 300), 'drained 2 frames ago: still hold (the driver lands its build a frame or two late)')
+  v.idle = 0
+  ok(!veilMayLift(v, true, true, 300 + LENS_VEIL_HOLD_MS), `settled at 300: hold up to ${LENS_VEIL_HOLD_MS} ms more`)
+  ok(veilMayLift(v, true, true, 301 + LENS_VEIL_HOLD_MS), 'past the hold: lift, drained or not')
+  v.idle = 3; ok(veilMayLift(v, true, false, 400), 'drained 3 frames ago: lift')
+  v.warmed = 40; veilDown(v, 300 + 600)
+  ok(!v.on && v.last?.ms === 800 && v.last.holdMs === 600 && v.last.warmed === 40 && v.last.owns, `veil down records ms/hold/warmed (${JSON.stringify(v.last)})`)
+  veilDown(v, 5000); ok(v.last?.ms === 800, 'a second veilDown changes nothing')
+  veilUp(v, 9000); ok(v.on && v.owns === null && v.settledAt === 0 && v.idle === 0 && v.warmed === 0, 'a new veil starts clean')
+}
 
 console.log(`lens-warm: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

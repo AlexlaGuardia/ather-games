@@ -55,7 +55,7 @@ import { WarmProxies } from './warm-proxies'
 import { OpenHands, type OpenHandsApi } from '../shared/open-hands'
 import { HeldRod } from '../shared/held-rod'   // M82 s2: the rinstick in the mitt
 import { ACTIONS, oneShot } from '../shared/fp-actions'
-import { FpGun, fpGunAds, ADS_TIGHT, type FpGunApi } from '../shared/fp-gun'
+import { FpGun, fpGunAds, ADS_TIGHT, setLensVeil, lensVeilIdle, type FpGunApi } from '../shared/fp-gun'
 import { RANGE_GUNS } from '../shared/gunplay'
 import { ThirdPersonBody, dollAction, pullBack, newDrive, THIRD } from '../shared/third-person'
 import { clipForLocal } from '../shared/keeper-clips'   // BETA M295: the doll's placeholder clips (the peers play the same)
@@ -728,8 +728,9 @@ function AtherSliceGame() {
     fading.current = true; setFade(1); setPanel(null); exitBuild()
     setTimeout(() => {
       setZone(z); setSpawn(s); setEpoch(e => e + 1)
+      setLensVeil(true)   // BETA M509 s3: the lens gun's pipelines warm behind this veil (shared/fp-gun.tsx LENS_VEIL)
       // M44: let the new zone mount, WARM its shaders behind the veil, then lift; capped so it never traps
-      const lift = () => { setFade(0); fading.current = false; const q = queued.current; if (q) { queued.current = null; arriveRef.current(q.z, q.s) } }
+      const lift = () => { setLensVeil(false); setFade(0); fading.current = false; const q = queued.current; if (q) { queued.current = null; arriveRef.current(q.z, q.s) } }
       const r = rendererRef.current
       if (!r) { lift(); return }
       let done = false; const once = () => { if (!done) { done = true; lift() } }
@@ -738,7 +739,7 @@ function AtherSliceGame() {
       // hold the veil until they have all committed (cap 6 s, the row's max veil), so the compile below sees them and nothing pops in after the lift
       const t0 = performance.now()
       let idle = 0   // idle on 3 frames running: the houses/folk queue on the zone's first useFrame, a frame after the mount
-      const settled = (go: () => void) => { const f = () => { idle = stageIdle() ? idle + 1 : 0; if (idle >= 3 || performance.now() - t0 > 6000) go(); else requestAnimationFrame(f) }; f() }
+      const settled = (go: () => void) => { const f = () => { idle = stageIdle() ? idle + 1 : 0; if ((idle >= 3 && lensVeilIdle(true)) || performance.now() - t0 > 6000) go(); else requestAnimationFrame(f) }; f() }   // M509 s3: + the lens warm (holds at most 1 s past the stage)
       // SYNC compile, not compileAsync: three's async poll reads currentProgram.isReady on a timer, and a zone that disposes a
       // material mid-poll threw an uncaught 'reading isReady' page error on prod (folk-check 11-20). The veil is up; blocking is fine.
       // 12-01: the 6.5 s fallback compiles too (on a loaded box its rAF ran late, it won, and the veil lifted with NOTHING warmed: 17 late in the Glade)

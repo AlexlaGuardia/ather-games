@@ -6,6 +6,10 @@
 // programs compiled in it. A baseline window (no ADS, same length) first.
 // PASS (per case): A the first ADS compiles 0 new programs (a first-use compile is THE hitch shape); B the first ADS's worst frame is
 // within max(1.5 x the later ADS's worst, later worst + 40 ms) (no first-use spike); C 0 page errors.
+// s3 (the warm moved under the arrival veil): D the worst frame in the SETTLE after the draw (0.5 game s after the gun shows,
+// through the baseline) < --settle-max (250) ms, where s2's grow-to-6 put a 1083 ms frame; E the draw's own worst frame (from R
+// to 0.5 game s after the gun shows) <= --draw-max (433, live e37255ee1 on the edesk). The veil each case arrived under is printed
+// (__fpGun.lensWarm().veil.last: ms up, holdMs the lens held it past the stage, warmed = pipelines drawn under it).
 // Waits count GAME time (lib/game-time.mts). Real GPU = the EliteDesk --gl d3d12 (mesa d3d12 / UHD 630), so the ms are that box's.
 //   tools/edesk-check.sh scripts/m509-ads-spike-check.mts [--gl d3d12] [--n 4] [--far 70] [--cases lance:prism,backbone:irons,lance:prism:off]
 // A case `gun:sight:off` loads with ?lenswarm=0 (the M509 pre-warm off = the old behaviour, the A/B on one build; expected to FAIL A/B).
@@ -14,6 +18,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { installGameClock, waitFor, waitGameSeconds } from './lib/game-time.mts'
 const flag = (k: string, d: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'd3d12'), N = Number(flag('--n', '4')), FAR = Number(flag('--far', '70'))
+const SETTLE_MAX = Number(flag('--settle-max', '250')), DRAW_MAX = Number(flag('--draw-max', '433'))
 const CASES = flag('--cases', 'lance:prism,backbone:irons').split(',').map(s => { const [gun, sight, off] = s.split(':'); return { gun, sight, off: off === 'off' } })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
@@ -58,6 +63,10 @@ async function runCase(c: { gun: string; sight: string; off: boolean }) {
   const G = () => p.evaluate(() => { const g = (window as any).__fpGun; return { shown: g.shown(), key: g.key() as string, ads: g.ads() as number, lens: g.lens?.() ?? null } })
   const fD = await p.evaluate(() => (window as any).__m509.n()) as number
   for (let t = 0; t < 4; t++) { await p.keyboard.down('KeyR'); await sleep(120); await p.keyboard.up('KeyR'); if ((await waitFor(clk, async () => { const g = await G(); return g.shown && g.key.startsWith(`${c.gun}:`) }, { gameS: 4, capRealS: 60 })).ok) break }
+  await waitGameSeconds(clk, 0.5, { capRealS: 60 })
+  const fS = await p.evaluate(() => (window as any).__m509.n()) as number
+  const veil = await p.evaluate(() => (window as any).__fpGun.lensWarm?.()?.veil ?? null)
+  console.log(`  veil (arrival): ${JSON.stringify(veil)}`)
   const g0 = await G(); console.log(`  [${c.gun}:${c.sight}${c.off ? ' lenswarm=0' : ''}] drawn key=${g0.key} warm=${JSON.stringify(await p.evaluate(() => (window as any).__fpGun.lensWarm?.() ?? null))} locked=${await p.evaluate(() => !!document.pointerLockElement)}`)
   // the Hollow, FAR m ahead along the keeper's view, held there; the keeper looks at it
   const hol = await p.evaluate((far: number) => {
@@ -70,12 +79,14 @@ async function runCase(c: { gun: string; sight: string; off: boolean }) {
   const dist = await aimAt(); console.log(`  hollow ${JSON.stringify(hol)} at ${dist} m`)
   await waitGameSeconds(clk, 3, { capRealS: 120 })
   const W = () => p.evaluate(() => (window as any).__m509.n()) as Promise<number>
-  const drawWorst = await p.evaluate((f: number) => (window as any).__m509.worst(f), fD) as number
-  console.log(`  draw + settle (the lens pre-warm runs here): worst frame ${drawWorst.toFixed(0)} ms, warm ${JSON.stringify(await p.evaluate(() => (window as any).__fpGun.lensWarm?.() ?? null))}`)
+  const drawWorst = await p.evaluate((a: number[]) => { const s = (window as any).__m509.since(a[0]).slice(0, a[1] - a[0]) as number[]; return s.length ? Math.max(...s) : 0 }, [fD, fS]) as number
+  console.log(`  draw (R to 0.5 game s after the gun shows): worst frame ${drawWorst.toFixed(0)} ms, warm ${JSON.stringify(await p.evaluate(() => (window as any).__fpGun.lensWarm?.() ?? null))}`)
   // baseline: the same span with no ADS
   let f0 = await W(); await waitGameSeconds(clk, 3, { capRealS: 120 })
   const base = await p.evaluate((f: number) => { const a = (window as any).__m509.since(f) as number[]; return { worst: Math.max(...a), p50: a.slice().sort((x, y) => x - y)[a.length >> 1], n: a.length } }, f0)
   console.log(`  baseline worst ${base.worst.toFixed(0)} ms p50 ${base.p50.toFixed(0)} ms (${base.n} frames)`)
+  const settleWorst = await p.evaluate((f: number) => (window as any).__m509.worst(f), fS) as number
+  console.log(`  settle (0.5 game s after the gun shows, through the baseline): worst frame ${settleWorst.toFixed(0)} ms`)
   const rows: { worst: number; prog: number; reached: boolean; lens: any }[] = []
   for (let i = 0; i < N; i++) {
     await aimAt()
@@ -98,7 +109,9 @@ async function runCase(c: { gun: string; sight: string; off: boolean }) {
   ok(rows.every(r => r.reached), `${tag}: every ADS reached full sights (${rows.map(r => r.reached).join(',')})`)
   ok(rows[0].prog === 0, `${tag} A: first ADS compiles 0 programs (got +${rows[0].prog}; later ${later.map(r => '+' + r.prog).join(' ')})`)
   ok(rows[0].worst <= Math.max(1.5 * lw, lw + 40), `${tag} B: first ADS worst ${rows[0].worst.toFixed(0)} ms vs later worst ${lw.toFixed(0)} ms (baseline ${base.worst.toFixed(0)} ms)`)
-  return { tag, base, rows, drawWorst }
+  ok(settleWorst < SETTLE_MAX, `${tag} D: worst frame in the settle after the draw ${settleWorst.toFixed(0)} ms < ${SETTLE_MAX} ms`)
+  ok(drawWorst <= DRAW_MAX, `${tag} E: the draw's worst frame ${drawWorst.toFixed(0)} ms <= ${DRAW_MAX} ms`)
+  return { tag, base, rows, drawWorst, settleWorst, veil }
 }
 
 const br = await puppeteer.launch({ env: glEnv as Record<string, string>, protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser',
@@ -106,6 +119,6 @@ const br = await puppeteer.launch({ env: glEnv as Record<string, string>, protoc
 const out: unknown[] = []
 try { for (const c of CASES) out.push(await runCase(c)) } finally { await br.close() }
 ok(errs.length === 0, `C: 0 page errors (${errs.length}${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''})`)
-console.log('SUMMARY', JSON.stringify(out.map((o: any) => ({ tag: o.tag, draw: Math.round(o.drawWorst), base: Math.round(o.base.worst), ads: o.rows.map((r: any) => `${Math.round(r.worst)}ms/+${r.prog}`) }))))
+console.log('SUMMARY', JSON.stringify(out.map((o: any) => ({ tag: o.tag, draw: Math.round(o.drawWorst), settle: Math.round(o.settleWorst), veil: o.veil?.last ?? null, base: Math.round(o.base.worst), ads: o.rows.map((r: any) => `${Math.round(r.worst)}ms/+${r.prog}`) }))))
 console.log(fails.length ? `FAIL ${fails.length}` : 'ALL PASS')
 process.exit(fails.length ? 1 : 0)

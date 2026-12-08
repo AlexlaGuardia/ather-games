@@ -34,3 +34,26 @@ export function lensWarmKey(o: THREE.Object3D, props: Props | null): string {
   const m = mats.map(t => `${progKey(t, props) ?? `u:${t.uuid}`}#${stateKey(t)}`).join(',')
   return `${m}:${flags}:${layoutKey(x.geometry)}`
 }
+
+// ── BETA M509 s3: the lens warm UNDER THE ARRIVAL VEIL (fp-gun.tsx LENS_VEIL). The page raises the veil state while its veil is up;
+// the warm drains there, and the veil may lift once the warm is idle, or once the page's own pieces are in and the lens has held
+// it LENS_VEIL_HOLD_MS more (the veil never waits on the lens for long). Pure: the clock comes in as `now`.
+export const LENS_VEIL_HOLD_MS = 1000
+export interface VeilState { on: boolean; t0: number; settledAt: number; owns: boolean | null; idle: number; warmed: number; frames: number
+  last: null | { ms: number; holdMs: number; warmed: number; frames: number; owns: boolean } }
+export const newVeil = (): VeilState => ({ on: false, t0: 0, settledAt: 0, owns: null, idle: 0, warmed: 0, frames: 0, last: null })
+export function veilUp(v: VeilState, now: number) { Object.assign(v, { on: true, t0: now, settledAt: 0, owns: null, idle: 0, warmed: 0, frames: 0 }) }
+export function veilDown(v: VeilState, now: number) {
+  if (!v.on) return
+  v.on = false
+  v.last = { ms: Math.round(now - v.t0), holdMs: Math.round(v.settledAt ? Math.max(0, now - v.settledAt) : 0), warmed: v.warmed, frames: v.frames, owns: !!v.owns }
+}
+/** may the veil lift as far as the lens is concerned. Yes when: no veil, the warm is off, the keeper carries no lens gun, the
+ *  queue drained 3 frames ago (the driver's build lands a frame or two after the draw), or the page `settled` LENS_VEIL_HOLD_MS ago.
+ *  Not yet when the keeper's lens gun is still unknown (the warm's first veiled frame decides it). */
+export function veilMayLift(v: VeilState, warmOn: boolean, settled: boolean, now: number): boolean {
+  if (!v.on || !warmOn || v.owns === false) return true
+  if (settled && !v.settledAt) v.settledAt = now
+  if (v.settledAt && now - v.settledAt > LENS_VEIL_HOLD_MS) return true
+  return v.owns === true && v.idle >= 3
+}
