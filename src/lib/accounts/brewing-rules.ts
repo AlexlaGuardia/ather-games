@@ -7,7 +7,7 @@
 
 /** the earliest a brewing may be set (from now) and the furthest ahead */
 export const BREW_LEAD_MIN_MS = 2 * 60_000
-export const BREW_LEAD_MAX_MS = 14 * 24 * 3600_000   // M188 s6 (Alex 12-08: a brewing is a party set a week or more ahead)
+export const BREW_LEAD_MAX_MS = 7 * 24 * 3600_000   // M188 s8 (Alex 12-08: 2 weeks is too long, shorter; the hub picked 7 days)
 /** how long before the start the host's garden shows at the map door (Alex: "5-20 min before") */
 export const BREW_DOOR_MS = 20 * 60_000
 /** upcoming brewings one host may hold at once (a bound, not a target) */
@@ -37,8 +37,8 @@ export function pickDays(now: number): { day: number; label: string }[] {
 }
 /** "Wed 16 Dec" */
 export const dayLabel = (at: number) => new Date(at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
-/** a sensible first pick: a week out, 19:00 */
-export const PICK_DEFAULT = { day: 7, hour: 19, min: 0 } as const
+/** a sensible first pick: six days out, 19:00 (M188 s8: day 7 at 19:00 would pass the 7-day cap whenever it is before 19:00 now) */
+export const PICK_DEFAULT = { day: 6, hour: 19, min: 0 } as const
 
 /** the RSVP is live until the scheduled time; after it, it is gone (Alex: "it expires and disappears after the scheduled time") */
 export const rsvpLive = (at: number, now: number) => now < at
@@ -53,7 +53,7 @@ export function whenLabel(at: number, now: number): string {
   if (m < 60) return `in ${m} min`
   if (m < 12 * 60) { const h = Math.floor(m / 60), r = m % 60; return `in ${h} h${r ? ` ${r} min` : ''}` }
   const t = new Date(at)
-  // within 6 days the weekday names the day; further out (M188 s6: up to two weeks) the date does ("Wed 16 Dec 18:30")
+  // within 6 days the weekday names the day; further out (up to the 7-day cap) the date does ("Wed 16 Dec 18:30")
   const day = d < 6 * 24 * 3600_000 ? t.toLocaleDateString(undefined, { weekday: 'short' }) : dayLabel(at)
   return `${day} ${t.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`
 }

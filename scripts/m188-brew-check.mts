@@ -12,7 +12,7 @@
 //   6. s5 THE SESSION: A's /api/brewing offers the session (B in seat 1); A starts it (the Desk's call); its brewing carries the
 //      seat plan; B (visiting) mirrors it; B asking for step 0 (not opened) is refused 'host keeps'; B asking for its own seat
 //      passes the seat (only its bag decides). After the time A can still start it (BREW_START_LATE_MS).
-//   7. s6 A WEEK+ AHEAD: A's date + time picker, 10 days out at 18:30; past 14 days it says so and Post waits; B's Find list
+//   7. s6/s8 DAYS AHEAD: A's date + time picker, 5 days out at 18:30; past the 7-day cap it says so and Post waits; B's Find list
 //      shows the date; B takes a seat (RSVP with the date); A calls it off from its card (prod keeps no test brewing).
 //   0 page errors. Cleanup: every brewing the test keepers host goes, the friendship comes back.
 //   npx tsx scripts/m188-brew-check.mts [--url https://ather.games] [--phone] [--out dir]
@@ -199,35 +199,35 @@ try {
   ok(await openStone(B), "B: the Chordstone again")
   ok(await poll(async () => !(await B.$(`[data-brew-rsvp="${bid}"]`)) && !(await B.$(`[data-brew-row="${bid}"]`)), 15000), "B's card: no RSVP, no listing")
   await shot(B, 'h-expired')
-  // 7 (s6) A WEEK+ AHEAD: A picks a day 10 days out at 18:30 in the Host tab; B's Find list shows it with its DATE; B takes
+  // 7 (s6/s8) DAYS AHEAD: A picks a day 5 days out at 18:30 in the Host tab; B's Find list shows it with its DATE; B takes
   //   a seat (the RSVP holds); A calls it off from its card, so prod keeps no test brewing.
   ok(await openStone(A), 's6: A at the Chordstone again')
   await click(A, '[data-brew-tab="host"]'); await sleep(400)
   await A.select('[data-brew-potion]', 'health')
-  await A.select('[data-brew-day]', '10'); await A.select('[data-brew-hour]', '18'); await A.select('[data-brew-min]', '30')
+  await A.select('[data-brew-day]', '5'); await A.select('[data-brew-hour]', '18'); await A.select('[data-brew-min]', '30')
   await click(A, '[data-brew-step="0"]'); await sleep(400)
-  const farAt = pickAt(Date.now(), 10, 18, 30)
+  const farAt = pickAt(Date.now(), 5, 18, 30)
   const pickTxt = await text(A, '[data-brew-pick-at]')
-  ok((await A.$eval('[data-brew-pick-at]', e => e.getAttribute('data-brew-pick-ok'))) === '1' && /\b(18:30|0?6:30\s?PM)\b/i.test(pickTxt), `s6: the picker reads "${pickTxt}" (10 days out, fine)`)
-  await A.select('[data-brew-day]', '14'); await A.select('[data-brew-hour]', '23'); await A.select('[data-brew-min]', '55'); await sleep(300)
+  ok((await A.$eval('[data-brew-pick-at]', e => e.getAttribute('data-brew-pick-ok'))) === '1' && /\b(18:30|0?6:30\s?PM)\b/i.test(pickTxt), `s6: the picker reads "${pickTxt}" (5 days out, fine)`)
+  await A.select('[data-brew-day]', '7'); await A.select('[data-brew-hour]', '23'); await A.select('[data-brew-min]', '55'); await sleep(300)
   const farTxt = await text(A, '[data-brew-pick-at]'), postOff = await A.$eval('[data-brew-post]', e => (e as HTMLButtonElement).disabled)
-  const over = pickAt(Date.now(), 14, 23, 55) > Date.now() + BREW_LEAD_MAX_MS
-  ok(!over || (/too far/i.test(farTxt) && postOff), `s6: past two weeks the picker says so and Post waits ("${farTxt}", post disabled ${postOff}, over ${over})`)
-  await A.select('[data-brew-day]', '10'); await A.select('[data-brew-hour]', '18'); await A.select('[data-brew-min]', '30'); await sleep(300)
-  await shot(A, 'i-host-10-days')
-  ok(await click(A, '[data-brew-post]'), 's6: A posts the 10-day brewing')
-  ok(await poll(async () => BW.listBrewings(KA.id).some(b => b.mine && b.at === farAt), 15000), `★ s6: the record: a brewing at ${new Date(farAt).toString().slice(0, 21)} (10 days out, accepted by the server)`)
+  const over = pickAt(Date.now(), 7, 23, 55) > Date.now() + BREW_LEAD_MAX_MS
+  ok(!over || (/too far/i.test(farTxt) && postOff), `s8: past the 7-day cap the picker says so and Post waits ("${farTxt}", post disabled ${postOff}, over ${over})`)
+  await A.select('[data-brew-day]', '5'); await A.select('[data-brew-hour]', '18'); await A.select('[data-brew-min]', '30'); await sleep(300)
+  await shot(A, 'i-host-5-days')
+  ok(await click(A, '[data-brew-post]'), 's6: A posts the 5-day brewing')
+  ok(await poll(async () => BW.listBrewings(KA.id).some(b => b.mine && b.at === farAt), 15000), `★ s6: the record: a brewing at ${new Date(farAt).toString().slice(0, 21)} (5 days out, accepted by the server)`)
   const fid = BW.listBrewings(KA.id).find(b => b.mine && b.at === farAt)?.brewing_id ?? ''
   const wantDay = await B.evaluate((at: number) => new Date(at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }), farAt)
   ok(await poll(async () => (await text(B, `[data-brew-row="${fid}"] [data-brew-row-when]`)).includes(wantDay), 30000),
     `★ s6: B's Find list shows it with its date ("${await text(B, `[data-brew-row="${fid}"]`)}", want "${wantDay}")`)
-  await shot(B, 'j-find-10-days')
+  await shot(B, 'j-find-5-days')
   await click(B, `[data-brew-row="${fid}"]`)
   ok(await poll(async () => (await text(B, '[data-brew-when]')).includes(wantDay), 5000), `s6: the detail names the date ("${await text(B, '[data-brew-when]')}")`)
   await click(B, '[data-brew-take="0"]')
   ok(await poll(async () => (await text(B, `[data-brew-rsvp="${fid}"]`)).includes(wantDay), 10000), `★ s6: B's RSVP holds, with the date ("${await text(B, `[data-brew-rsvp="${fid}"]`)}")`)
   ok(BW.myRsvps(KB.id).some(r => r.brewing.brewing_id === fid && r.step === 0), 's6: the record: B sits at step 0')
-  await shot(B, 'k-rsvp-10-days')
+  await shot(B, 'k-rsvp-5-days')
   ok(await poll(async () => !!(await A.$(`[data-brew-mine="${fid}"] [data-brew-cancel]`)), 10000), "s6: A's card lists it under Your brewings")
   await click(A, `[data-brew-mine="${fid}"] [data-brew-cancel]`)
   ok(await poll(async () => !BW.listBrewings(KA.id).some(b => b.brewing_id === fid) && !BW.myRsvps(KB.id).some(r => r.brewing.brewing_id === fid), 15000), '★ s6: A calls it off: the brewing and B\'s RSVP are gone')
