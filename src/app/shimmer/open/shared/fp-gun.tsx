@@ -369,8 +369,8 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     cam.position.copy(main.position); cam.quaternion.copy(main.quaternion); cam.near = main.near; cam.far = main.far; cam.updateProjectionMatrix(); cam.updateMatrixWorld()
     cam.layers.set(WARM_LAYER)
     const pick: { o: THREE.Object3D; fc: boolean }[] = []
-    // how many a frame: doubles while frames stay quick, halves after a slow one (a cold pipeline costs ~100 ms on the edesk, a warm one ~0)
-    W.chunk = dt > 0.075 ? Math.max(1, W.chunk >> 1) : Math.min(64, W.chunk * 2)
+    // how many a frame: +1 while frames stay quick (at most 6), back to 1 after a slow one (a cold pipeline costs ~100 ms on the edesk, a warm one ~0)
+    W.chunk = dt > 0.075 ? 1 : Math.min(6, W.chunk + 1)   // run 4: doubling to 64 put ~20 cold ones in ONE warm frame (2217 ms)
     while (W.q.length && pick.length < W.chunk) { const o = W.q.shift()!; if (o.parent) { pick.push({ o, fc: o.frustumCulled }); o.layers.enable(WARM_LAYER); o.frustumCulled = false } }
     const lights: THREE.Object3D[] = []
     if (pick.length) scene.traverse(o => { if ((o as THREE.Light).isLight && o.layers.test(main.layers)) { lights.push(o); o.layers.enable(WARM_LAYER) } })
