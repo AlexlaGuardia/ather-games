@@ -28,6 +28,9 @@ export function CityView({ city }: { city: City }) {
 // draws its detail and zero-scales its enterables' boxes in its shell; only chunks within SHADOW_R cast shadows. Re-judged when the
 // camera has moved CITY_REJUDGE_M (or every second), never per mesh per frame. ──
 export const CITY_NEAR_M = 40, CITY_SHADOW_R = 90, CITY_REJUDGE_M = 4
+/** drawn BEFORE the ground (opaque, renderOrder first): a building's depth then rejects the comic ground's fragments behind it, so
+ *  the city does not pay for ground nobody sees (three sorts opaque by renderOrder, then material, then depth) */
+export const CITY_RENDER_ORDER = -1
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
 interface LodChunk { x0: number; z0: number; x1: number; z1: number; shell: number[]; boxes: { b: number; at: number }[]; detail: number[] }
 /** the chunks: shell parts (+ a slot per enterable's box, after them), detail parts, the chunk's AABB (of its parts) */
@@ -67,12 +70,12 @@ function ChunkedCityView({ city }: { city: City }) {
       const shell = new THREE.InstancedMesh(geo, mat, ch.shell.length + ch.boxes.length), boxM: THREE.Matrix4[] = []
       ch.shell.forEach((pi, i) => { const p = city.parts[pi]; setPart(shell, i, o, c, p.x0, p.y0, p.z0, p.x1, p.y1, p.z1, TINT[p.kind], p.b) })
       for (const q of ch.boxes) { const r = enterBox(city, q.b, ch.detail); setPart(shell, q.at, o, c, r[0], r[1], r[2], r[3], r[4], r[5], TINT.wall, q.b); boxM.push(o.matrix.clone()) }
-      shell.receiveShadow = true; shell.castShadow = false; shell.name = 'm502-city-shell'; shell.computeBoundingSphere()
+      shell.receiveShadow = true; shell.castShadow = false; shell.renderOrder = CITY_RENDER_ORDER; shell.name = 'm502-city-shell'; shell.computeBoundingSphere()
       let detail: THREE.InstancedMesh | null = null
       if (ch.detail.length) {
         detail = new THREE.InstancedMesh(geo, mat, ch.detail.length)
         ch.detail.forEach((pi, i) => { const p = city.parts[pi]; setPart(detail!, i, o, c, p.x0, p.y0, p.z0, p.x1, p.y1, p.z1, TINT[p.kind], p.b) })
-        detail.receiveShadow = true; detail.castShadow = true; detail.visible = false; detail.name = 'm502-city-detail'; detail.computeBoundingSphere()
+        detail.receiveShadow = true; detail.castShadow = true; detail.renderOrder = CITY_RENDER_ORDER; detail.visible = false; detail.name = 'm502-city-detail'; detail.computeBoundingSphere()
       }
       return { ch, shell, detail, boxM, near: false }
     })
