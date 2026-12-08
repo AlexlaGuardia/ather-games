@@ -9,6 +9,13 @@
 //   D  perf, same page: the city drawn vs hidden (__city.hide), PAIRED rounds (camera re-aimed, idle camera held off), GL draw
 //      calls + triangles per frame and frame ms READ (calls/tris quoted; the frame median of pair deltas is read, not asserted)
 //   E  0 page / shader errors on both legs
+//   s2 (world-M502s2 12-08, the TIDY + PERF slice):
+//   F  0 footprints AND wings on paint, 0 door steps on paint (scripts/lib/m502-strips.mts over the published layer)
+//   G  the strip: every face onto a street cell measured to the paint (the widest + p95 quoted); ASSERT p95 of the non-door faces
+//      <= 1 m (s1 left up to 8 m: the 8 m snap) and their widest READ; door fronts quoted apart (a stoop by the steps)
+//   H  0 overlaps with what already stands: no footprint / wing on a reserved circle or rect (settlements, champions, zone builds)
+//      AND, stood at each settlement in the ring (its houses loaded), 0 footprints / wings meet a live solid (__city.overlapsLive)
+//   D' the perf delta is READ against the +2 ms target (reported, never a pass by itself); LOD tally (__city.lod) read
 // LOOKS: above view (the keeper lifted 70 m over the plaza, looking down) + street level, into --out.
 // Before M502 s1 is live: no __city on ?city=1 -> A FAILS. Wilds = EliteDesk only (tools/edesk-check.sh).
 //   npx tsx scripts/m502-city-lots-check.mts [--url https://ather.games] [--out docs/looks/m502-s1-2026-12-08] [--pairs 4] [--gl d3d12|swiftshader]
@@ -17,9 +24,10 @@ import { mkdirSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { wildsAt } from './lib/wilds-tp.mts'
 import { installGameClock, waitFor } from './lib/game-time.mts'
+import { measureStrips, type Fp } from './lib/m502-strips.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'd3d12'), PAIRS = +flag('--pairs', '4'), MS = 3000
-const out = flag('--out', 'docs/looks/m502-s1-2026-12-08'); mkdirSync(out, { recursive: true })
+const out = flag('--out', 'docs/looks/m502-s2-2026-12-08'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const fails: string[] = []; const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails.push(m) }
 const errs: string[] = [], shaderErrs: string[] = []
@@ -85,6 +93,26 @@ try {
     console.log('  READING footprint sample:', JSON.stringify(hit))
     ok(gp > 0 && hit.layer > 0, `the page draws the published paint (${gp} cells; layer ${hit.layer})`)
     ok(hit.n === c?.buildings && hit.n > 0 && hit.hits === 0, `0 of ${hit.n} building footprints overlap a painted path cell (${hit.cells} 2 m cells sampled) ${JSON.stringify(hit.bad)}`)
+    // F/G/H (s2): the fit, from the outside: the page's footprints + wings over the published layer
+    const fx = await p.evaluate(async () => {
+      const r = await fetch('/shimmer/open/wilds-edits?map=ather2', { cache: 'no-store' }); const j = await r.json()
+      const keys = Object.entries(j.gpaint ?? {}).filter(([, v]) => ((v as number) >> 4) & 15).map(([k]) => k)
+      const c = (window as any).__city
+      return { keys, fp: c?.footprints?.() ?? [], reserved: c?.reserved ?? null, wings: c?.wings ?? 0 }
+    }) as { keys: string[]; fp: Fp[]; reserved: { circles: { x: number; z: number; r: number }[]; rects: { x0: number; z0: number; x1: number; z1: number }[] } | null; wings: number }
+    const pset = new Set(fx.keys), paintAt = (i: number, j: number) => pset.has(`${i}_${j}`)
+    const all = measureStrips(fx.fp, paintAt)
+    const noDoor = measureStrips(fx.fp.map(f => { const g = f.slice(); g[8] = String(f[8] ?? '').replace(String(f[6] ?? '#'), ''); return g }), paintAt)
+    console.log('  READING strips all street faces:', JSON.stringify(all))
+    console.log('  READING strips non-door faces:', JSON.stringify(noDoor))
+    ok(fx.fp.length > 0 && all.fpOnPaint === 0, `F: 0 of ${fx.fp.length} buildings (main footprint + ${fx.wings} wings) on a painted path cell (${all.fpOnPaint})`)
+    ok(all.stepsOnPaint === 0, `F: 0 door steps on a painted path cell (${all.stepsOnPaint})`)
+    ok(noDoor.withPaint > 100 && noDoor.p95 <= 1, `G: the strip, non-door street faces: p95 ${noDoor.p95.toFixed(2)} m <= 1 (widest ${noDoor.max.toFixed(1)} m, ${noDoor.over2}/${noDoor.withPaint} over 2 m); door fronts too: p95 ${all.p95.toFixed(2)} widest ${all.max.toFixed(1)} (${all.over2}/${all.withPaint} over 2 m)`)
+    const R = fx.reserved, hitR = (q: number[]) => !!R && (R.circles.some(c => { const dx = Math.max(q[0] - c.x, 0, c.x - q[2]), dz = Math.max(q[1] - c.z, 0, c.z - q[3]); return dx * dx + dz * dz < c.r * c.r }) || R.rects.some(r => r.x0 < q[2] && r.x1 > q[0] && r.z0 < q[3] && r.z1 > q[1]))
+    const onRes = fx.fp.filter(f => [f.slice(0, 4) as number[], ...((f[9] as unknown as number[][]) ?? [])].some(hitR)).length
+    ok(!!R && R.circles.length >= 3 && onRes === 0, `H: 0 buildings on reserved land (${R?.circles.length} circles, ${R?.rects.length} zone rects; ${onRes} on them)`)
+    const settlements = (R?.circles ?? []).filter(c => c.r === 44)   // city.ts LOT_CITY_SETTLEMENT_R
+    console.log('  READING settlement circles:', JSON.stringify(settlements.map(c => [Math.round(c.x), Math.round(c.z)])))
     // LOOKS: street level, then above
     await look(p, YAW, -0.12); await sleep(2500)
     await p.screenshot({ path: `${out}/b-street-level-city1.png` })
@@ -102,6 +130,7 @@ try {
     const col = (a: number[][], i: number) => med(a.map(x => x[i]))
     console.log(`  READING perf same page (${PAIRS} pairs, street level): DRAWN ${col(on, 0).toFixed(1)} ms, ${col(on, 1).toFixed(0)} calls, ${(col(on, 2) / 1000).toFixed(0)}k tris / HIDDEN ${col(off, 0).toFixed(1)} ms, ${col(off, 1).toFixed(0)} calls, ${(col(off, 2) / 1000).toFixed(0)}k tris; frame delta median ${med(dms) >= 0 ? '+' : ''}${med(dms).toFixed(1)} ms (${dms.map(x => x.toFixed(1)).join(' ')})`)
     ok(col(on, 1) > col(off, 1) && col(on, 2) > col(off, 2), `drawn adds calls + tris over hidden (+${(col(on, 1) - col(off, 1)).toFixed(0)} calls, +${((col(on, 2) - col(off, 2)) / 1000).toFixed(0)}k tris)`)
+    console.log(`  READING D' perf vs the +2 ms target: paired delta median ${med(dms) >= 0 ? '+' : ''}${med(dms).toFixed(2)} ms (${med(dms) <= 2 ? 'WITHIN' : 'OVER'} +2; s1 read +4.5..+4.9, 110/67 calls, 259k/147k tris); lod ${JSON.stringify(await p.evaluate(() => (window as any).__city.lod?.()))}`)
     // above: lift the keeper 70 m over the plaza, look down
     const y0 = await p.evaluate(() => { const s = (window as any).__ather.state(); return s.py ?? s.y }) as number
     await p.evaluate((x: number, z: number, yw: number, y: number) => { const g = (window as any).__ather; g.pin?.(false); g.tp(x, z, yw, y); g.pin?.(true) }, PLAZA.x - 60, PLAZA.z - 60, YAW, y0 + 70)
@@ -113,6 +142,14 @@ try {
     const [fh, ch, th] = await frames(p, MS)
     console.log(`  READING above view hidden: ${fh.toFixed(1)} ms, ${ch.toFixed(0)} calls, ${(th / 1000).toFixed(0)}k tris`)
     await p.screenshot({ path: `${out}/c-above-hidden.png` })
+    await p.evaluate(() => (window as any).__city.hide(false))
+    // H live: stand at each settlement in the ring (its houses stand within 110 m of the keeper), read what meets the city
+    for (const st of settlements.filter(c => Math.hypot(c.x - (-655), c.z - (-150)) < 1100)) {
+      await wildsAt(p, st.x + 30, st.z + 30, { yaw: YAW, pin: true, log: false, settle: 12000 })
+      const ov = await p.evaluate(() => (window as any).__city?.overlapsLive?.() ?? null) as number[][] | null
+      ok(ov !== null && ov.length === 0, `H: at the settlement (${Math.round(st.x)}, ${Math.round(st.z)}) 0 buildings meet a live solid (${ov?.length ?? 'no probe'}) ${JSON.stringify((ov ?? []).slice(0, 2))}`)
+      await p.screenshot({ path: `${out}/e-settlement-${Math.round(st.x)}_${Math.round(st.z)}.png` })
+    }
     await p.close()
   }
   // ── C: the bare url (default) ──

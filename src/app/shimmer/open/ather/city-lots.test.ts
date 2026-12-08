@@ -1,6 +1,6 @@
 // BETA M502 s1: the city on PAINTED lots (city.ts paintedLots / buildLotCity / lotCityFromUrl), by numbers.
 // Run: npx tsx src/app/shimmer/open/ather/city-lots.test.ts
-import { paintedLots, buildLotCity, onLot, lotCityFromUrl, buildingAt, LOT_MIN_BLOCK, CITY_CELL } from './city'
+import { paintedLots, buildLotCity, onLot, lotCityFromUrl, buildingAt, fitLots, reservedHit, LOT_MIN_BLOCK, CITY_CELL, SIDEWALK } from './city'
 import { GP_CELL, gpKey, pathOf, type GroundPaint } from './ground-paint'
 
 let pass = 0
@@ -52,7 +52,8 @@ ok(c.buildings.length === lotCells, `one building per lot on open flat land (${c
 let bad = 0
 for (const b of c.buildings) bad += rectPainted(b.x0, b.z0, b.x1, b.z1)
 ok(bad === 0, `0 painted path cells under any building footprint (${bad})`)
-ok(c.parts.every(p => p.kind === 'step' || (() => { const b = c.buildings[p.b]; return p.x0 >= b.x0 - 1e-6 && p.x1 <= b.x1 + 1e-6 && p.z0 >= b.z0 - 1e-6 && p.z1 <= b.z1 + 1e-6 })()), 'every part but the door steps stands inside its building footprint')
+// (s2: a building is its footprint + its wings, so the parts stand inside one of them)
+ok(c.parts.every(p => p.kind === 'step' || (() => { const b = c.buildings[p.b]; return [b, ...(b.wings ?? [])].some(r => p.x0 >= r.x0 - 1e-6 && p.x1 <= r.x1 + 1e-6 && p.z0 >= r.z0 - 1e-6 && p.z1 <= r.z1 + 1e-6) })()), 'every part but the door steps stands inside its building footprint or one of its wings')
 ok(c.buildings.some(b => b.enter) && c.buildings.filter(b => b.enter).every(b => c.cells[b.door!.street] === 'street'), 'enterable buildings open onto a painted street')
 ok(JSON.stringify(buildLotCity('m502', g, flat).parts) === JSON.stringify(c.parts), 'deterministic per seed')
 ok(c.chunk! > 0 && c.gates.length === 0 && c.route.length === 0 && c.visit === null, 'chunked draw, no maze gates / route')
@@ -68,6 +69,45 @@ ok(c.chunk! > 0 && c.gates.length === 0 && c.route.length === 0 && c.visit === n
   ok(!clr.buildings.some(b => Math.hypot((b.x0 + b.x1) / 2 - 70, (b.z0 + b.z1) / 2 - 70) < 16), 'a clear circle keeps its lots open')
   const half = buildLotCity('m502', g, (x) => (x < 0 ? -Infinity : 2))
   ok(half.buildings.length > 0 && half.buildings.every(b => b.x0 >= 0), 'land not loaded (-Infinity) stands no building') }
+
+// ── M502 s2: FITTED TO THE PAINT (wings out to the painted edge less a sidewalk, doors' steps on the lot, reserved land kept) ──
+{
+  const rects = (b: typeof c.buildings[number]) => [b, ...(b.wings ?? [])]
+  ok(c.buildings.some(b => b.wings?.length), `lots grow wings into the street cells (${c.buildings.filter(b => b.wings?.length).length} buildings)`)
+  let onPaint = 0
+  for (const b of c.buildings) for (const r of rects(b)) onPaint += rectPainted(r.x0, r.z0, r.x1, r.z1)
+  ok(onPaint === 0, `0 painted cells under any footprint or wing (${onPaint})`)
+  const steps = c.parts.filter(p => p.kind === 'step')
+  ok(steps.length > 0 && steps.every(p => rectPainted(p.x0, p.z0, p.x1, p.z1) === 0), `0 door steps on a painted cell (${steps.length} steps)`)
+  // land that falls off the lot to the street: long steps, still all on the lot (the door wall steps back by their run)
+  const ditch = buildLotCity('m502', g, (x, z) => (onLot(g, x, z) ? 2 : 0.8)), ds = ditch.parts.filter(p => p.kind === 'step')
+  const longest = Math.max(0, ...ditch.buildings.map(b => b.door?.steps ?? 0))
+  ok(longest >= 3 && ds.every(p => rectPainted(p.x0, p.z0, p.x1, p.z1) === 0), `long door steps (up to ${longest}) stay off the paint (${ds.length} steps)`)
+  // every door's steps end inside the land the lot took: no step reaches past the face it stepped back from (on the lot)
+  ok(c.buildings.filter(b => b.enter).every(b => { const d = b.door!; return d.steps === 0 || steps.filter(p => p.b === b.id).every(p => !reservedHit(p.x0, p.z0, p.x1, p.z1, undefined, c.buildings.filter(q => q.id !== b.id).flatMap(rects))) }), 'a door\'s steps stand clear of every other building')
+  // the strip: on this straight-street town every face onto a street (not a door) sits SIDEWALK off the paint (rows its middle)
+  let faces = 0, worst = 0
+  for (const b of c.buildings) for (const s of ['w', 'e', 'n', 's'] as const) {
+    if (b.door?.side === s) continue
+    const di = s === 'w' ? -1 : s === 'e' ? 1 : 0, dj = s === 'n' ? -1 : s === 's' ? 1 : 0, nb = c.cells[(b.i + di) + (b.j + dj) * c.nx]
+    if (nb !== 'street') continue
+    const rs = rects(b), mid = di ? (b.z0 + b.z1) / 2 : (b.x0 + b.x1) / 2
+    const face = rs.filter(r => (di ? r.z0 <= mid && r.z1 >= mid : r.x0 <= mid && r.x1 >= mid)).reduce((f, r) => di < 0 ? Math.min(f, r.x0) : di > 0 ? Math.max(f, r.x1) : dj < 0 ? Math.min(f, r.z0) : Math.max(f, r.z1), di < 0 ? b.x0 : di > 0 ? b.x1 : dj < 0 ? b.z0 : b.z1)
+    let d = 0; while (d < 12 && !(di ? isPainted(face + di * (d + 0.01), mid) : isPainted(mid, face + dj * (d + 0.01)))) d += 0.05
+    if (d >= 12) continue
+    faces++; worst = Math.max(worst, d)
+  }
+  ok(faces > 50 && worst <= SIDEWALK + 0.06, `every street face (not a door) stands SIDEWALK off the paint: ${faces} faces, widest strip ${worst.toFixed(2)} m (s1: up to 8 m)`)
+  // reserved land: a circle / rect keeps every footprint and wing off it
+  const res = buildLotCity('m502', g, flat, { clear: [{ x: -100, z: -100, r: 30 }], rects: [{ x0: 60, z0: -130, x1: 90, z1: -100 }] })
+  ok(res.buildings.length > 0 && res.buildings.every(b => rects(b).every(r => !reservedHit(r.x0, r.z0, r.x1, r.z1, [{ x: -100, z: -100, r: 30 }], [{ x0: 60, z0: -130, x1: 90, z1: -100 }]))), 'reserved circles + rects: no footprint or wing on them')
+  // wings are solid to the walker and buildingAt finds them
+  const wb = c.buildings.find(b => b.wings?.length && !b.enter)!, w0 = wb.wings![0], wx = (w0.x0 + w0.x1) / 2, wz = (w0.z0 + w0.z1) / 2
+  ok(c.solids(wx - 0.1, wb.y + 1, wz - 0.1, wx + 0.1, wb.y + 1.2, wz + 0.1).length > 0 && buildingAt(c, wx, wz)?.id === wb.id, 'a wing is solid and buildingAt finds its building')
+  // the fit alone: two lots facing over an unpainted run meet halfway (fair rounds)
+  const fl = fitLots(g, g.cells, g.paint!, () => false)
+  ok(fl.size === lotCells, 'fitLots fits every lot')
+}
 
 // ── the flag ──
 ok(!lotCityFromUrl('') && !lotCityFromUrl('?spine=0&hour=11') && !lotCityFromUrl('?city=0'), 'default url: no painted city')

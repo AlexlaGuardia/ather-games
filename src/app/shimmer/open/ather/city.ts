@@ -33,6 +33,8 @@ export interface CityBuilding {
   enter: boolean
   /** an enterable building's doorway: its side, the middle of the gap on the wall's outer face, the street cell it opens on */
   door?: { side: 'n' | 's' | 'w' | 'e'; x: number; z: number; street: number; steps: number }
+  /** M502 s2: the painted city's wings (solid boxes grown out to the paint, see fitLots), beside the main footprint */
+  wings?: { x0: number; z0: number; x1: number; z1: number }[]
 }
 export interface City {
   seed: string
@@ -51,6 +53,10 @@ export interface City {
   at?: Int32Array
   /** M502: draw in chunks of this many metres (frustum-culled apart); unset = one mesh (M360) */
   chunk?: number
+  /** M502 s2: what the lots were kept off (settlements, champions as circles; zone builds as rects), for the probe */
+  reserved?: { circles: { x: number; z: number; r: number }[]; rects: Rect[] }
+  /** M502 s2: the page's live solids other than the city (settlement houses, zone builds) over a rect: count (the overlap probe) */
+  liveSolids?: (x0: number, z0: number, x1: number, z1: number) => number
 }
 
 // ── M360 s7b (Alex 12-03: "denser"): the maze's nodes every 3 cells, not 2, so between two streets stand TWO lots (back to back,
@@ -211,7 +217,7 @@ export function buildCity(seed: string, t: Tower, ground: (x: number, z: number)
 }
 
 /** the buildings on every 'lot' cell + the walker's bucket query (M360 s6's loop, shared with M502's painted-lot city) */
-function standCity(rnd: () => number, X0: number, Z0: number, nx: number, nz: number, cells: CellKind[], ground: (x: number, z: number) => number) {
+function standCity(rnd: () => number, X0: number, Z0: number, nx: number, nz: number, cells: CellKind[], ground: (x: number, z: number) => number, fit?: Map<number, FitLot>) {
   const C = CITY_CELL, N = nx * nz
   const rect = (k: number) => { const i = k % nx, j = Math.floor(k / nx); return { x0: X0 + i * C, z0: Z0 + j * C, x1: X0 + (i + 1) * C, z1: Z0 + (j + 1) * C } }
   const parts: CityPart[] = [], buildings: CityBuilding[] = []
@@ -227,30 +233,74 @@ function standCity(rnd: () => number, X0: number, Z0: number, nx: number, nz: nu
   }
   for (let k = 0; k < N; k++) {
     if (cells[k] !== 'lot') continue
-    const r = rect(k)
-    // set back off every open side (street / yard / tower / the edge), flush against a neighbouring lot
-    const x0 = r.x0 + (open(k, 'w') ? INSET : 0), x1 = r.x1 - (open(k, 'e') ? INSET : 0)
-    const z0 = r.z0 + (open(k, 'n') ? INSET : 0), z1 = r.z1 - (open(k, 's') ? INSET : 0)
-    let hi = -Infinity, lo = Infinity
-    for (let z = z0; z <= z1 + 1e-6; z += (z1 - z0) / 4) for (let x = x0; x <= x1 + 1e-6; x += (x1 - x0) / 4) { const g = ground(x, z); hi = Math.max(hi, g); lo = Math.min(lo, g) }
-    const y = Math.round((hi + 0.15) * 20) / 20, base = Math.min(y - 1.5, lo - 1)
+    const r = rect(k), f = fit?.get(k)
+    // set back off every open side (street / yard / tower / the edge), flush against a neighbouring lot; M502 s2: a painted
+    // city's lot is FITTED to its paint instead (fitLots: out to the painted edge less a sidewalk)
+    let x0 = f ? f.base.x0 : r.x0 + (open(k, 'w') ? INSET : 0), x1 = f ? f.base.x1 : r.x1 - (open(k, 'e') ? INSET : 0)
+    let z0 = f ? f.base.z0 : r.z0 + (open(k, 'n') ? INSET : 0), z1 = f ? f.base.z1 : r.z1 - (open(k, 's') ? INSET : 0)
+    const level = (x0: number, z0: number, x1: number, z1: number) => {
+      let hi = -Infinity, lo = Infinity
+      for (let z = z0; z <= z1 + 1e-6; z += (z1 - z0) / 4) for (let x = x0; x <= x1 + 1e-6; x += (x1 - x0) / 4) { const g = ground(x, z); hi = Math.max(hi, g); lo = Math.min(lo, g) }
+      const y = Math.round((hi + 0.15) * 20) / 20
+      return { y, base: Math.min(y - 1.5, lo - 1) }
+    }
+    let { y, base } = level(x0, z0, x1, z1)
     const u = rnd(), storeys = u < 0.2 ? 1 : u < 0.55 ? 2 : 3   // s7b: taller (was 40/35/25)
     const b = buildings.length
-    const bd: CityBuilding = { id: b, i: k % nx, j: Math.floor(k / nx), x0, z0, x1, z1, y, storeys, enter: false }
-    buildings.push(bd)
-    const top = y + storeys * CITY_STOREY
     // ENTERABLE? a side on a street whose land outside the doorway is at most MAX_STEPS steps down
     const want = rnd() < 0.45
     const doorSides = (['n', 's', 'w', 'e'] as Side[]).filter(s => streetOn(k, s) >= 0)
     let door: CityBuilding['door'] | undefined
     if (want && doorSides.length) {
-      const s = doorSides[Math.floor(rnd() * doorSides.length)], [dx, dz] = SIDES[s]
-      const mx = s === 'w' ? x0 : s === 'e' ? x1 : (x0 + x1) / 2, mz = s === 'n' ? z0 : s === 's' ? z1 : (z0 + z1) / 2
-      const ax = dx === 0 ? 1 : 0, az = dz === 0 ? 1 : 0   // along the wall
-      const out = (d: number) => Math.max(...[-DOOR_W / 2, 0, DOOR_W / 2].map(a => ground(mx + dx * d + ax * a, mz + dz * d + az * a)))
-      let n = 0
-      while (n <= MAX_STEPS && y - n * STEP_RISE > out(n * STEP_RUN + 0.3) + 0.05) n++
-      if (n <= MAX_STEPS) door = { side: s, x: mx, z: mz, street: streetOn(k, s), steps: n }
+      // M502 s2: a fitted lot's door prefers a side whose wing is all whole-width strips (its wall moves out to the paint)
+      const pick = rnd(), pref = f ? doorSides.filter(q => f.full[q].all) : []
+      const fromSides = pref.length ? pref : doorSides
+      const s = fromSides[Math.floor(pick * fromSides.length)], [dx, dz] = SIDES[s]
+      const stepsAt = (x0: number, z0: number, x1: number, z1: number, y: number) => {
+        const mx = s === 'w' ? x0 : s === 'e' ? x1 : (x0 + x1) / 2, mz = s === 'n' ? z0 : s === 's' ? z1 : (z0 + z1) / 2
+        const ax = dx === 0 ? 1 : 0, az = dz === 0 ? 1 : 0   // along the wall
+        const out = (d: number) => Math.max(...[-DOOR_W / 2, 0, DOOR_W / 2].map(a => ground(mx + dx * d + ax * a, mz + dz * d + az * a)))
+        let n = 0
+        while (n <= MAX_STEPS && y - n * STEP_RISE > out(n * STEP_RUN + 0.3) + 0.05) n++
+        return { mx, mz, n }
+      }
+      if (!f) {
+        const q = stepsAt(x0, z0, x1, z1, y)
+        if (q.n <= MAX_STEPS) door = { side: s, x: q.mx, z: q.mz, street: streetOn(k, s), steps: q.n }
+      } else {
+        // M502 s2: the door's wall moves out over the wing strips that span its whole side (no wing on the door side), then steps
+        // back by the steps' run, so the steps end at the fitted face, SIDEWALK off what the lot took (never on the paint).
+        // Re-levelled and re-counted until the run fits what it stepped back (a few rounds at most).
+        const fl = f.full[s], face = fl.n ? fl.face : (s === 'w' ? r.x0 + SIDEWALK : s === 'e' ? r.x1 - SIDEWALK : s === 'n' ? r.z0 + SIDEWALK : r.z1 - SIDEWALK)
+        const ox0 = x0, ox1 = x1, oz0 = z0, oz1 = z1
+        if (s === 'w') x0 = face; else if (s === 'e') x1 = face; else if (s === 'n') z0 = face; else z1 = face
+        let back = 0
+        for (let it = 0; it < 4; it++) {
+          const r2 = { x0: x0 + (s === 'w' ? back : 0), x1: x1 - (s === 'e' ? back : 0), z0: z0 + (s === 'n' ? back : 0), z1: z1 - (s === 's' ? back : 0) }
+          if ((dx ? r2.x1 - r2.x0 : r2.z1 - r2.z0) < LOT_MIN_DEPTH) break
+          const lv = level(r2.x0, r2.z0, r2.x1, r2.z1), q = stepsAt(r2.x0, r2.z0, r2.x1, r2.z1, lv.y)
+          if (q.n > MAX_STEPS) break
+          if (q.n * STEP_RUN <= back + 1e-9) { x0 = r2.x0; x1 = r2.x1; z0 = r2.z0; z1 = r2.z1; y = lv.y; base = lv.base; door = { side: s, x: q.mx, z: q.mz, street: streetOn(k, s), steps: q.n }; break }
+          back = q.n * STEP_RUN
+        }
+        if (!door) { x0 = ox0; x1 = ox1; z0 = oz0; z1 = oz1 }
+      }
+    }
+    const bd: CityBuilding = { id: b, i: k % nx, j: Math.floor(k / nx), x0, z0, x1, z1, y, storeys, enter: false }
+    buildings.push(bd)
+    const top = y + storeys * CITY_STOREY
+    // M502 s2: the wings (solid, the building's height; none on the door side, its wall moved out instead)
+    if (f) {
+      const wr: Rect[] = []
+      for (const s of ['w', 'e', 'n', 's'] as Side[]) for (const q of f.wings[s]) {
+        if (door && s === door.side) {
+          // the door side: its whole-width strips are the wall's now; a narrower strip stays only clear of the doorway's band
+          const along = s === 'w' || s === 'e' ? [q.z0, q.z1, door.z] : [q.x0, q.x1, door.x], pad = DOOR_W / 2 + SIDEWALK
+          if (along[1] - along[0] >= CITY_CELL - 2 * SIDEWALK - 1e-6 || (along[0] < along[2] + pad && along[1] > along[2] - pad)) continue
+        }
+        wr.push(q); add('filler', b, q.x0, base, q.z0, q.x1, top, q.z1)
+      }
+      if (wr.length) bd.wings = wr
     }
     if (!door) { add('filler', b, x0, base, z0, x1, top, z1); continue }
     bd.enter = true; bd.door = door
@@ -343,6 +393,7 @@ export function buildingAt(c: City, x: number, z: number, pad = 0): CityBuilding
     if (ii < 0 || jj < 0 || ii >= c.nx || jj >= c.nz || c.cells[ii + jj * c.nx] !== 'lot') continue
     const bi = c.at ? c.at[ii + jj * c.nx] : -2, b = bi === -2 ? c.buildings.find(q => q.i === ii && q.j === jj) : bi >= 0 ? c.buildings[bi] : undefined
     if (b && x >= b.x0 - pad && x <= b.x1 + pad && z >= b.z0 - pad && z <= b.z1 + pad) return b
+    if (b?.wings) for (const r of b.wings) if (x >= r.x0 - pad && x <= r.x1 + pad && z >= r.z0 - pad && z <= r.z1 + pad) return b
   }
   return null
 }
@@ -378,19 +429,23 @@ export function cityTerrain(T: Terrain, c: City | null): Terrain {
 export const LOT_MIN_BLOCK = 8
 export const LOT_CHUNK_M = 128
 export const lotCityFromUrl = (search: string) => { const q = new URLSearchParams(search); return q.get('city') === '1' && q.get('tower') !== '1' }
-export interface LotGrid { x0: number; z0: number; nx: number; nz: number; cells: CellKind[]; blocks: number }
+export interface LotGrid {
+  x0: number; z0: number; nx: number; nz: number; cells: CellKind[]; blocks: number
+  /** M502 s2: the painted path cells on the 2 m paint grid under the city grid (4 nx x 4 nz, row-major), what fitLots fits to */
+  paint?: Uint8Array
+}
 
 /** the painted city's lot grid over `ring` (pure: the paint and the ring only, so the page can read it before the land streams) */
 export function paintedLots(gp: GroundPaint, ring: { x: number; z: number; r: number }, minBlock = LOT_MIN_BLOCK): LotGrid {
   const C = CITY_CELL, per = C / GP_CELL
   const x0 = Math.floor((ring.x - ring.r) / C) * C, z0 = Math.floor((ring.z - ring.r) / C) * C
   const nx = Math.ceil((ring.x + ring.r - x0) / C), nz = Math.ceil((ring.z + ring.r - z0) / C), N = nx * nz
-  const painted = new Uint8Array(N)
+  const painted = new Uint8Array(N), PW = nx * per, paint = new Uint8Array(PW * nz * per)
   const pi0 = x0 / GP_CELL, pj0 = z0 / GP_CELL
   for (const k in gp) {
     if (!pathOf(gp[k])) continue
-    const u = k.indexOf('_'), i = Math.floor((+k.slice(0, u) - pi0) / per), j = Math.floor((+k.slice(u + 1) - pj0) / per)
-    if (i >= 0 && j >= 0 && i < nx && j < nz) painted[i + j * nx] = 1
+    const u = k.indexOf('_'), si = +k.slice(0, u) - pi0, sj = +k.slice(u + 1) - pj0, i = Math.floor(si / per), j = Math.floor(sj / per)
+    if (i >= 0 && j >= 0 && i < nx && j < nz) { painted[i + j * nx] = 1; paint[si + sj * PW] = 1 }
   }
   const inside = (k: number) => { const i = k % nx, j = Math.floor(k / nx); for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (Math.hypot(x0 + (i + a) * C - ring.x, z0 + (j + b) * C - ring.z) > ring.r) return false; return true }
   const cells: CellKind[] = new Array(N).fill('wild')
@@ -411,7 +466,7 @@ export function paintedLots(gp: GroundPaint, ring: { x: number; z: number; r: nu
     }
     if (closed && comp.length >= minBlock) { blocks++; for (const k of comp) cells[k] = 'lot' }
   }
-  return { x0, z0, nx, nz, cells, blocks }
+  return { x0, z0, nx, nz, cells, blocks, paint }
 }
 /** a point on a lot cell of the grid (the page keeps Wilds trees off them: the lots are the city's) */
 export function onLot(g: LotGrid, x: number, z: number): boolean {
@@ -419,14 +474,117 @@ export function onLot(g: LotGrid, x: number, z: number): boolean {
   return i >= 0 && j >= 0 && i < g.nx && j < g.nz && g.cells[i + j * g.nx] === 'lot'
 }
 /** the city on a lot grid: busy / clear / unloaded lots become yards, then one building per lot (M360's loop) */
-export function buildLotCity(seed: string, g: LotGrid, ground: (x: number, z: number) => number, opts: { busy?: (x: number, z: number, r: number) => number; clear?: { x: number; z: number; r: number }[] } = {}): City {
+export function buildLotCity(seed: string, g: LotGrid, ground: (x: number, z: number) => number, opts: { busy?: (x: number, z: number, r: number) => number; clear?: { x: number; z: number; r: number }[]; rects?: Rect[] } = {}): City {
   const C = CITY_CELL, { nx, nz, x0: X0, z0: Z0 } = g, cells = g.cells.slice()
   for (let k = 0; k < cells.length; k++) {
     if (cells[k] !== 'lot') continue
     const i = k % nx, j = Math.floor(k / nx), x = X0 + i * C, z = Z0 + j * C, cx = x + C / 2, cz = z + C / 2
     const inClear = (opts.clear ?? []).some(q => Math.max(Math.abs(cx - q.x) - C / 2, 0) ** 2 + Math.max(Math.abs(cz - q.z) - C / 2, 0) ** 2 < q.r * q.r)
-    if (inClear || ![[x, z], [x + C, z], [x, z + C], [x + C, z + C]].every(([a, b]) => Number.isFinite(ground(a, b))) || (opts.busy && opts.busy(cx, cz, C / 2) > 0)) cells[k] = 'yard'
+    if (inClear || reservedHit(x, z, x + C, z + C, undefined, opts.rects) || ![[x, z], [x + C, z], [x, z + C], [x + C, z + C]].every(([a, b]) => Number.isFinite(ground(a, b))) || (opts.busy && opts.busy(cx, cz, C / 2) > 0)) cells[k] = 'yard'
   }
-  const { buildings, parts, solids, at } = standCity(towerRng(seed + ':lots'), X0, Z0, nx, nz, cells, ground)
-  return { seed, x0: X0, z0: Z0, nx, nz, cells, buildings, parts, gates: [], route: [], visit: null, solids, at, chunk: LOT_CHUNK_M }
+  const fit = g.paint ? fitLots(g, cells, g.paint, (x0, z0, x1, z1) => reservedHit(x0, z0, x1, z1, opts.clear, opts.rects)) : undefined
+  const { buildings, parts, solids, at } = standCity(towerRng(seed + ':lots'), X0, Z0, nx, nz, cells, ground, fit)
+  return { seed, x0: X0, z0: Z0, nx, nz, cells, buildings, parts, gates: [], route: [], visit: null, solids, at, chunk: LOT_CHUNK_M, reserved: { circles: opts.clear ?? [], rects: opts.rects ?? [] } }
 }
+
+// ── BETA M502 s2 (Alex 12-08 "tidy"): FIT THE LOTS TO THE PAINT ────────────────────────────────────────────────────────────────────
+// s1 stood each building on its 8 m cell, so a street cell (any painted 2 m cell in it) left up to 8 m of green between a building
+// and the paint. Now each lot grows WINGS out of every side that faces a street cell, one 2 m strip (a paint cell deep) a round:
+// a strip takes the longest run of free 2 m cells inside the previous strip's span (so a wing steps down along a diagonal street
+// like a staircase); free = on the grid, unpainted, in a street cell, not taken by another lot, not reserved (a settlement, a
+// champion, a zone build). Every lot grows one strip a round, so two lots facing over an unpainted run meet halfway. A wing is
+// solid (a filler block the building's height); its outer faces sit SIDEWALK back from what it took, so paint is never touched.
+// The DOOR side of an enterable building grows its walls instead, over the strips that span the whole side, then steps its wall
+// back by the steps' run so the steps end on the lot (standCity).
+export const SIDEWALK = 0.6
+/** the page's reserved circles: a settlement's ground (its houses stand LOT_RING 25 m out, a house ~14 m across) and a champion's spot */
+export const LOT_CITY_SETTLEMENT_R = 44, LOT_CITY_CHAMP_R = 14
+/** a fitted door wall never leaves the building shallower than this (else it is a filler) */
+export const LOT_MIN_DEPTH = 4
+export interface Rect { x0: number; z0: number; x1: number; z1: number }
+export interface FitLot {
+  /** the cell's own footprint: flush where a wing grows on (or a lot neighbours), SIDEWALK back off a street it did not reach into */
+  base: Rect
+  /** per side, the wing's boxes (world rects, outward order) */
+  wings: Record<'w' | 'e' | 'n' | 's', Rect[]>
+  /** per side, how many leading strips span the whole side (a door wall may move out over them) and the face that gives */
+  full: Record<'w' | 'e' | 'n' | 's', { n: number; face: number; all: boolean }>
+}
+/** a rect meets a reserved circle or rect (the settlements / champions / zone builds a lot must stay off) */
+export function reservedHit(x0: number, z0: number, x1: number, z1: number, circles?: { x: number; z: number; r: number }[], rects?: Rect[]): boolean {
+  if (circles) for (const q of circles) { const dx = Math.max(x0 - q.x, 0, q.x - x1), dz = Math.max(z0 - q.z, 0, q.z - z1); if (dx * dx + dz * dz < q.r * q.r) return true }
+  if (rects) for (const q of rects) if (q.x0 < x1 && q.x1 > x0 && q.z0 < z1 && q.z1 > z0) return true
+  return false
+}
+/** each 'lot' cell's footprint + wings grown out to its paint (see above); `blocked` = a reserved world rect */
+export function fitLots(g: { x0: number; z0: number; nx: number; nz: number }, cells: CellKind[], paint: Uint8Array, blocked: (x0: number, z0: number, x1: number, z1: number) => boolean): Map<number, FitLot> {
+  const P = CITY_CELL / GP_CELL, { nx, nz } = g, W = nx * P, H = nz * P, G = GP_CELL
+  const owner = new Int32Array(W * H).fill(-1)
+  const lots: number[] = []
+  cells.forEach((c, k) => { if (c !== 'lot') return; lots.push(k); const i = k % nx, j = Math.floor(k / nx); for (let r = j * P; r < j * P + P; r++) for (let c2 = i * P; c2 < i * P + P; c2++) owner[c2 + r * W] = k })
+  const kindAt = (i: number, j: number) => (i < 0 || j < 0 || i >= nx || j >= nz ? null : cells[i + j * nx])
+  const free = (c: number, r: number) => {
+    if (c < 0 || r < 0 || c >= W || r >= H) return false
+    const m = c + r * W
+    if (paint[m] || owner[m] !== -1 || cells[Math.floor(c / P) + Math.floor(r / P) * nx] !== 'street') return false
+    return !blocked(g.x0 + c * G, g.z0 + r * G, g.x0 + (c + 1) * G, g.z0 + (r + 1) * G)
+  }
+  const SD: Side[] = ['w', 'e', 'n', 's']
+  // a side's strips: line = the sub-cell row/column index the strip sits on, [a0, a1) its run along the side
+  type Wing = { live: boolean; line: number; a0: number; a1: number; strips: { line: number; a0: number; a1: number }[] }
+  const st = lots.map(k => {
+    const i = k % nx, j = Math.floor(k / nx), wings = {} as Record<Side, Wing>
+    for (const s of SD) {
+      const [di, dj] = SIDES[s], horiz = di !== 0
+      wings[s] = { live: kindAt(i + di, j + dj) === 'street', line: horiz ? (di < 0 ? i * P : i * P + P - 1) : (dj < 0 ? j * P : j * P + P - 1), a0: horiz ? j * P : i * P, a1: horiz ? j * P + P : i * P + P, strips: [] }
+    }
+    return { k, i, j, wings }
+  })
+  for (let round = 0; round < P; round++) for (const q of st) for (const s of SD) {
+    const w = q.wings[s]; if (!w.live) continue
+    const [di, dj] = SIDES[s], horiz = di !== 0, line = w.line + (horiz ? di : dj)
+    // the longest run of free cells inside the span (ties: the first)
+    let best0 = 0, best1 = 0
+    for (let a = w.a0; a < w.a1;) {
+      if (!free(horiz ? line : a, horiz ? a : line)) { a++; continue }
+      let b = a; while (b < w.a1 && free(horiz ? line : b, horiz ? b : line)) b++
+      if (b - a > best1 - best0) { best0 = a; best1 = b }
+      a = b
+    }
+    if (best1 <= best0) { w.live = false; continue }
+    for (let a = best0; a < best1; a++) owner[(horiz ? line : a) + (horiz ? a : line) * W] = q.k
+    w.line = line; w.a0 = best0; w.a1 = best1; w.strips.push({ line, a0: best0, a1: best1 })
+  }
+  const out = new Map<number, FitLot>()
+  for (const q of st) {
+    const { i, j } = q, cx0 = g.x0 + i * C8, cz0 = g.z0 + j * C8, cx1 = cx0 + C8, cz1 = cz0 + C8
+    const back = (s: Side) => { const [di, dj] = SIDES[s], kd = kindAt(i + di, j + dj); return q.wings[s].strips.length || kd === 'lot' ? 0 : kd === 'street' ? SIDEWALK : INSET }
+    const base = { x0: cx0 + back('w'), x1: cx1 - back('e'), z0: cz0 + back('n'), z1: cz1 - back('s') }
+    const wings = {} as FitLot['wings'], full = {} as FitLot['full']
+    for (const s of SD) {
+      const [di, dj] = SIDES[s], horiz = di !== 0, edge = s === 'w' ? cx0 : s === 'e' ? cx1 : s === 'n' ? cz0 : cz1
+      // the outer line of strip t (world, SIDEWALK back), its inner = the previous strip's outer (the cell edge for the first)
+      const outer = (t: number) => { const L = q.wings[s].strips[t].line; return (di < 0 || dj < 0 ? (L * G) + SIDEWALK : (L + 1) * G - SIDEWALK) + (horiz ? g.x0 : g.z0) }
+      const rects: Rect[] = []
+      const strips = q.wings[s].strips
+      let nFull = 0; while (nFull < strips.length && strips[nFull].a1 - strips[nFull].a0 === P) nFull++
+      full[s] = { n: nFull, face: nFull ? outer(nFull - 1) : edge, all: nFull === strips.length }
+      // merge runs of strips with the same span into one box
+      for (let t = 0; t < strips.length;) {
+        let u = t; while (u + 1 < strips.length && strips[u + 1].a0 === strips[t].a0 && strips[u + 1].a1 === strips[t].a1) u++
+        const from = t ? outer(t - 1) : edge, to = outer(u)
+        const lo = Math.min(from, to), hi = Math.max(from, to)
+        // a wing's ends: flush with the cell when it spans the whole side (meets its neighbour lot / corner), else SIDEWALK back
+        const a0 = strips[t].a0, a1 = strips[t].a1, side0 = horiz ? j * P : i * P
+        const lotAt0 = horiz ? kindAt(i, j - 1) === 'lot' : kindAt(i - 1, j) === 'lot', lotAt1 = horiz ? kindAt(i, j + 1) === 'lot' : kindAt(i + 1, j) === 'lot'
+        const e0 = (horiz ? g.z0 : g.x0) + a0 * G + (a0 === side0 && lotAt0 ? 0 : SIDEWALK), e1 = (horiz ? g.z0 : g.x0) + a1 * G - (a1 === side0 + P && lotAt1 ? 0 : SIDEWALK)
+        rects.push(horiz ? { x0: lo, x1: hi, z0: e0, z1: e1 } : { x0: e0, x1: e1, z0: lo, z1: hi })
+        t = u + 1
+      }
+      wings[s] = rects
+    }
+    out.set(q.k, { base, wings, full })
+  }
+  return out
+}
+const C8 = CITY_CELL

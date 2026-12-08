@@ -109,7 +109,7 @@ import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M3
 import { TowerView } from './tower-view'
 import { buildCrucible, crucibleAllowed, crucibleGround, crucibleFightTerrain, crucibleFightNodes, dropUnderCrucible, crucibleLift, crucibleSpawnPad, withCrucible, CRUCIBLE_SEED, type Crucible } from './crucible-map'   // BETA M493 s2: ?crucible=1 (owner) the Crucible's City floor graybox
 import { CrucibleView } from './crucible-view'
-import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, paintedLots, buildLotCity, onLot, lotCityFromUrl, type City, type LotGrid } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
+import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, paintedLots, buildLotCity, onLot, lotCityFromUrl, LOT_CITY_SETTLEMENT_R, LOT_CITY_CHAMP_R, type City, type LotGrid } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
 import { CityView } from './city-view'
 import { pickLostGrounds, buildLostRuin, withLostGrounds, lostGroundsFromUrl, lostAtHub, lostGroundLabel, wakeRide, wakeAngle, awake, WAKE_MANA, type LostGround as LostSite, type LostRuin, type Wake } from './lost-grounds'   // M384 s1: ?lostgrounds=1
 import { LostGroundsView } from './lost-grounds-view'
@@ -244,7 +244,7 @@ import { SettlementGateView } from './settlement-gate-view'
 import { infectId, INFECT_R } from './infect-id'
 import { guestInfection, guestMap } from './guest-wilds'   // M156 s2
 import { useGuestWilds } from './use-guest-wilds'
-import { builtFolkSpots } from './settlement-lots'
+import { builtFolkSpots, settlementSolids } from './settlement-lots'
 import { live as liveSolids } from './dynamic-solids'
 import { canPlant, plant, lift, loadWaymarks, loadAllWaymarks, saveWaymarks, setStranded, activeWaymarks, strandedOn, biomeSampler, groundOf, canTravel, isLit, lastLit, WAY_TEXT, besideStone, plantSpot, GREG_WAYMARK, MAX_WAYMARKS, type Waymark, type PlantVerdict } from './waymarks'
 import { loadFog, saveFog, reveal, isRevealed, type Fog } from './explored'
@@ -1358,14 +1358,21 @@ function AtherSliceGame() {
       const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
       const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).filter(b => b.x0 < x + r && b.x1 > x - r && b.z0 < z + r && b.z1 > z - r && b.y1 - b.y0 < 300).length
       const clear = [{ x: gx, z: gz, r: 24 }, { x: BRIGHTSTEAD_TOWER_AT.x, z: BRIGHTSTEAD_TOWER_AT.z, r: CHAMP_TOWER_SIZE }, ...(tower ? [{ x: tower.x0 + tower.w / 2, z: tower.z0 + tower.d / 2, r: Math.hypot(tower.w, tower.d) / 2 + 8 }] : [])]
-      return buildLotCity('brightstead', lotGrid.current, ww.heightAt, { busy, clear })
+      // M502 s2: the lots stay off what already stands in the city, loaded or not: every settlement's ground (Plantainbank,
+      // Bryonydell: its houses' ring + a house), each district champion's spot, every published zone build (its clear rect)
+      const bs = liveCities().find(c => c.id === 'brightstead')
+      for (const st of net?.settlements ?? []) if (!bs || Math.hypot(st.x - bs.ring.x, st.z - bs.ring.z) < bs.ring.r + 60) clear.push({ x: st.x, z: st.z, r: LOT_CITY_SETTLEMENT_R })
+      for (const d of bs?.districts ?? []) clear.push({ x: d.champ.x, z: d.champ.z, r: LOT_CITY_CHAMP_R })
+      const c = buildLotCity('brightstead', lotGrid.current, ww.heightAt, { busy, clear, rects: zoneClearRects(wildsZones) })
+      c.liveSolids = (x0, z0, x1, z1) => settlementSolids(x0, z0, x1, z1).filter(b => b.x0 < x1 && b.x1 > x0 && b.z0 < z1 && b.z1 > z0).length + ww.shape.solids(x0, -1e3, z0, x1, 1e3, z1).filter(b => b.x0 < x1 && b.x1 > x0 && b.z0 < z1 && b.z1 > z0 && b.y1 - b.y0 < 300).length
+      return c
     }
     if (!tower || !ww || !towerOn || !cityFromUrl(location.search)) return null
     const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
     // ★ solids() may return boxes that only share a bucket with the query (the Shape contract): count only the ones that touch the lot
     const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).filter(b => b.x0 < x + r && b.x1 > x - r && b.z0 < z + r && b.z1 > z - r && b.y1 - b.y0 < 300).length
     return buildCity(tower.seed, tower, ww.heightAt, { busy, clear: [{ x: gx, z: gz, r: 24 }], from: { x: gx, z: gz } })
-  }, [tower, ww, towerOn, lotGrid.current ? wrev : 0, zone.kind])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tower, ww, towerOn, lotGrid.current ? wrev : 0, zone.kind, lotGrid.current ? net : null, wildsZones])   // eslint-disable-line react-hooks/exhaustive-deps
   // ★ BETA M384 s1 (?lostgrounds=1): THE LOST GROUNDS, five abandoned carnival sites laid out by the SEASON (lost-grounds.ts: the
   // design's spot rules on the real Wilds data, never hard-coded; Magii 1a7e0d8: they share the cities' fate). A ruin stands once
   // its tile is loaded (heightAt is -Infinity off the loaded land) and is then kept; the two far ones nest Hollows.
