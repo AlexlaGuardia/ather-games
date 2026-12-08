@@ -441,3 +441,4 @@
 - 12-07 18:xx Alex: skill ruler needs a POLISH pass once milestones are filled in 'so it doesnt look like a ruler lol' (M501 later slice).
 - 12-07 18:3x Alex: arcade VORANYX: 'the sounds for eating a mana seed, speed boost' + 'the screen still has the bar on the left of the screen taking up too much space'.
 - 12-08 05:58 Alex: Magi not near launch. Has a Play dev account already. Polish first: game lacks a 'want to play', no reason to keep playing yet. UI needs a major pass, starting with the MAIN SCREEN.
+- 12-08 13:5x Alex: Magi tavern ICON as the main hero over the Play button, each tavern its own theme; give Magi a modern AAA mobile game feel. -> M503 s2 (magi-M503s2)
