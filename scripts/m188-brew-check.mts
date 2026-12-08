@@ -153,11 +153,19 @@ try {
   ok(!!(await B.$('[data-panel="fold-map"]')), "B opens the fold map")
   ok(await click(B, '[data-act="friend-door"]'), 'B opens the door under Moonwell Glade')
   ok(await poll(async () => !!(await B.$(`[data-door-brew="${bid}"] [data-potion-icon="health"]`)), 30000), `★ the door lists A's garden with the potion icon ("${await text(B, `[data-door-brew="${bid}"]`)}")`)
-  const order = await B.evaluate(() => { const st = [...document.querySelectorAll('[data-panel="fold-map"] button')].map(b => b.textContent ?? ''); return { glade: st.findIndex(t => t.includes('Moonwell Glade')), door: st.findIndex(t => t.includes('Visit a friend')) } })
-  ok(order.glade >= 0 && order.door === order.glade + 1, `the door sits right under the Glade (${JSON.stringify(order)})`)
+  // M188 s7: since M403 s1 (12-03) the Stops open in story order (Glade -> Brightstead row(s) -> Your plot -> the door -> Lingston): the door
+  // no longer sits right under the Glade (M455/M399 rows sit between) but right under Your plot
+  const order = await B.evaluate(() => { const st = [...document.querySelectorAll('[data-panel="fold-map"] button')].map(b => b.textContent ?? ''); return { glade: st.findIndex(t => t.includes('Moonwell Glade')), plot: st.findIndex(t => t.includes('Your plot')), door: st.findIndex(t => t.includes('Visit a friend')) } })
+  ok(order.glade >= 0 && order.plot > order.glade && order.door === order.plot + 1, `the door sits below the Glade, right under Your plot (story order, M403) (${JSON.stringify(order)})`)
   await shot(B, 'f-door')
-  await click(B, `[data-door-visit="${bid}"]`)
-  ok(await poll(async () => /Visiting dummy_ash/.test(await text(B, '[data-visit-pill]')), 60000), `★ Visit: B walks onto A's plot ("${await text(B, '[data-visit-pill]')}")`)
+  const visitClicked = await click(B, `[data-door-visit="${bid}"]`)
+  const visited = await poll(async () => /Visiting dummy_ash/.test(await text(B, '[data-visit-pill]')), 60000)
+  ok(visited, `★ Visit: B walks onto A's plot ("${await text(B, '[data-visit-pill]')}")`)
+  if (!visited) {   // M188 s7 diagnosis: why the pill never showed
+    const dB = await B.evaluate(() => { const w = window as any; return { lobby: w.__lobby?.members?.()?.map((m: any) => [m.name, m.look, m.zone]), myZone: w.__lobby?.zone?.(), log: w.__visit?.log?.(), visiting: w.__visit?.visiting?.(), party: localStorage.getItem('ather:mp:party'), url: location.href, hud: [...document.querySelectorAll('div')].map(d => d.textContent ?? '').filter(t => /plot|chord|reach/i.test(t) && t.length < 120).slice(-6) } }).catch(e => String(e))
+    const dA = await A.evaluate(() => { const w = window as any; return { myZone: w.__lobby?.zone?.(), hosting: w.__visit?.hosting?.(), party: localStorage.getItem('ather:mp:party'), zone: w.__ather?.state?.()?.zone ?? w.__ather?.state?.zone, url: location.href } }).catch(e => String(e))
+    console.log('  diag visitClicked', visitClicked, '\n  diag B', JSON.stringify(dB), '\n  diag A', JSON.stringify(dA))
+  }
   await sleep(3000); await shot(B, 'g-visiting')
   // 6 (s5) THE SESSION ITSELF: A starts the brewing it scheduled; the seats taken on the Chordstone are its seat plan
   const sess = (await api(KA)).session
