@@ -13,6 +13,7 @@ import { createHash } from 'crypto'
 import { parseWilds, BIOME, type WildsMeta, type Wilds } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { dismissStartCard } from './lib/start-card.mts'
+import { learnLevel } from '../src/app/shimmer/open/ather/prospect-learn'   // M446 s22: the RULED learn level of the metals (M501 s4), read from the game
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m223-2026-11-27')
@@ -179,7 +180,10 @@ try {
   for (let i = 0; i < 4 && await p.evaluate(() => /Resume[\s\S]{0,40}Tooltips/.test(document.body.innerText)); i++) { await p.keyboard.press('Escape'); await sleep(600) }
   await p.waitForFunction(() => !!(window as any).__ather?.mine, { timeout: 120000 })
   // M501 s4 (learn the trade): a fresh keeper knows only Prospecting-1 kinds; this check's keeper knows them all (M446 s20)
-  await p.evaluate(() => (window as any).__ather.skillTo?.('prospecting', 30))
+  // M446 s22 (edesk 1208-183829: both metals read 'prospect the ???' at 30): Venium is learned at 35, Eurleen at 40 (PROSPECT_LEARN)
+  const knowLv = Math.max(learnLevel('venium'), learnLevel('eurleen'))
+  const gotLv = await p.evaluate((l: number) => (window as any).__ather.skillTo?.('prospecting', l), knowLv)
+  console.log(`  keeper's Prospecting: ${gotLv} (the metals are learned at ${knowLv})`)
   const A = (fn: string, ...a: unknown[]) => p.evaluate((f: string, x: unknown[]) => (window as W).__ather?.[f]?.(...x), fn, a)
   const frame = async () => { try { await p.screenshot() } catch { /* slow */ } }
   let travelled = false
