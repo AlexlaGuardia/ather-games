@@ -58,7 +58,14 @@ try {
   // Otto's spike (the tutorial save marks the gift; the page re-reads its tools), as m446-seep-verb-check
   await p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.includes('open.tutorial.v1')) { const t = JSON.parse(localStorage.getItem(k)!); t.gifts = [...new Set([...(t.gifts ?? []), 'spike'])]; localStorage.setItem(k, JSON.stringify(t)) } } window.dispatchEvent(new Event('open:tools')) })
   await sleep(1500)
-  ok(!!(await p.evaluate(() => (window as any).__ather?.skillTo)), '0. the build has the M501 s4 probes (skillTo)')
+  const hasProbe = !!(await p.evaluate(() => (window as any).__ather?.skillTo))
+  ok(hasProbe, '0. the build has the M501 s4 probes (skillTo)')
+  if (!hasProbe) { // the pre-M501-s4 build: read what a level-1 keeper sees at the Aqual node, then stop (no level probe to go on with)
+    await A(p, 'gladeAt', aqual.x, aqual.z + 3, 0); await sleep(2000); await aimAt(p, aqual.x, aqual.z, 0.3)
+    const line = await p.evaluate(() => [...document.querySelectorAll('[data-prompt-line]')].map(e => (e as HTMLElement).innerText).join(' | '))
+    ok(/\?\?\?/.test(line) && !/Aqual/.test(line), `1. the Aqual node reads '???' at level 1 ["${line}"]`)
+    throw new Error('no M501 s4 build')
+  }
   const level = () => A(p, 'skillTo', 'prospecting', 0) as Promise<number>
   const skillsSave = () => p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.includes('open.skills.v1')) return localStorage.getItem(k) } return null }) as Promise<string | null>
   const lootOf = (node: string) => p.evaluate((n: string) => (((window as any).__ather?.loot?.() ?? []) as any[]).filter(d => [d.id, ...(d.ids ?? [])].some((x: unknown) => typeof x === 'string' && x.includes(n))).map(d => ({ item: d.item, n: d.n })), node) as Promise<{ item: string; n: number }[]>
@@ -154,5 +161,5 @@ try {
   ok((d5b.earth_crystal ?? 0) > 0 && (d5b.dewl ?? 0) > 0, `5. it pays normally: its crystal + dewls (${JSON.stringify(d5b)})`)
   ok((await skillsSave()) !== xp5, '5. Prospecting XP lands')
   ok(errs.length === 0, `6. 0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
-} finally { await br.close() }
+} catch (e) { ok(false, `aborted: ${String(e).slice(0, 160)}`) } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)
