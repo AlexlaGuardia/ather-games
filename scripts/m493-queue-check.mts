@@ -132,6 +132,10 @@ const afterWalk = async (p: Page) => { await p.waitForFunction(() => !!(window a
   const CC = await ctx(false), CD = await ctx(false)
   const C = await open(CC, 'C', CHORD), D = await open(CD, 'D', CHORD)
   await Promise.all([load(C, '&crucibleq=1'), load(D, '&crucibleq=1')])
+  // a chord shares a relay instance per ZONE (the Fair lobby's rule: chordmates in the same Wilds); a fresh guest wakes on its own plot,
+  // so both walk out to Greg's waymark first, as a chord heading for the Crucible would
+  for (const p of [C, D]) await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
+  for (const p of [C, D]) await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000, polling: 1000 })
   const t0 = Date.now()
   let pc = await panel(C), pd = await panel(D)
   while (Date.now() - t0 < 90000 && !(pc.probe?.lobby === 2 && pd.probe?.lobby === 2)) { await sleep(1500); pc = await panel(C); pd = await panel(D) }
