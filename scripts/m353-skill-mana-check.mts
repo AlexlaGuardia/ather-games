@@ -152,6 +152,7 @@ try {
     await load(lv); R[lv] = {}
     const lvl = await p.evaluate(() => JSON.parse(localStorage.getItem('open.skills.v1') ?? '[]').find((s: any) => s.id === 'forestry')?.level)
     ok(lvl === lv, `level ${lv}: the keeper's Forestry save reads ${lvl}`)
+    if (process.argv.includes('--mut-prospect') && lv > 1) { const pl = await p.evaluate(() => JSON.parse(localStorage.getItem('open.skills.v1') ?? '[]').find((s: any) => s.id === 'prospecting')?.level); console.log(`   MUTATION --mut-prospect: Prospecting at level ${lv} = ${pl}`); if (pl !== 1) { console.log(`MUTATION NOT APPLIED: --mut-prospect wanted Prospecting 1, read ${pl}`); await br.close().catch(() => {}); process.exit(3) } }   // M446 s22: the mutator dies if its anchor misses
     // Starwillow (Forestry)
     will = will ? (await goTree(will) ? will : null) : await firstOf(wills, goTree)
     ok(!!will, `level ${lv}: a Starwillow under the crosshair (${will?.id})`); if (!will) throw new Error('no starwillow')

@@ -129,6 +129,7 @@ await p.screenshot({ path: `${out}/c-warn-toast.png` }).catch(() => {})
 res.left1 = (await tools()).forestry?.edge?.left?.venium
 await sleep(5200); res.call1After = await call()   // the toast goes after EDGE_CALL_MS
 await setLeft(process.argv.includes('--mut-left') ? MAX : 1)   // M446 s19 mutation: --mut-left leaves a full edge, so the broke legs must go RED
+if (process.argv.includes('--mut-left')) { const l = (await tools()).forestry?.edge?.left?.venium; console.log(`   MUTATION --mut-left: edge left = ${l} (MAX ${MAX})`); if (l !== MAX) { console.log(`MUTATION NOT APPLIED: --mut-left wanted ${MAX}, read ${l}`); await br.close().catch(() => {}); process.exit(3) } }   // M446 s22: the mutator dies if its anchor misses
 res.prune2 = await pruneOut(sw2!)
 await p.screenshot({ path: `${out}/d-broke-toast.png` }).catch(() => {})
 res.edge2 = (await tools()).forestry?.edge

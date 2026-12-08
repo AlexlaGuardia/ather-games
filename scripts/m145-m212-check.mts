@@ -166,6 +166,7 @@ try {
     // ── A2: the fold, then Greg's grimoire beat ──
     await p.evaluate(() => { const k = Object.keys(localStorage).find(x => x.endsWith('open.tutorial.v1'))!; const o = JSON.parse(localStorage.getItem(k)!); Object.assign(o, { greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], b2: 'accepted', m70: 'thanked', fs: 'done' }); localStorage.setItem(k, JSON.stringify(o)); window.dispatchEvent(new Event('ather-tutorial')) })
     await k.A('resetGarden'); await sleep(300); await k.A('grant', process.argv.includes('--mut-grey') ? 10 : 130)   /* M446 s19 mutation: --mut-grey grants 10 grey, the fold goes 'short' and its legs must go RED */; await sleep(500)
+    if (process.argv.includes('--mut-grey')) { const g = await p.evaluate(() => (window as any).__ather?.state?.()?.grey ?? null); console.log(`   MUTATION --mut-grey: garden grey after grant = ${g}`); if (g !== 10) { console.log(`MUTATION NOT APPLIED: --mut-grey wanted grey 10, read ${g}`); await br.close().catch(() => {}); process.exit(3) } }   /* M446 s22: the mutator dies if its anchor misses */
     // M446 s5: s5's diag run found the Options menu up here (panel 'options': the earlier talk had closed itself, so the leg's Escape opened the
     // menu) and the fold answer did nothing under it. A keeper closes the menu before walking up to Greg: so does the check.
     // s5b (1206-213423): a one-shot probe missed it: the stray Escape opens the menu on a 120 ms timer and the edesk (~3 fps) mounts the panel
