@@ -74,6 +74,8 @@ async function run(label: string, phone: boolean) {
   try {
     await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2000)
+    // M501 s4 (learn the trade): a fresh keeper knows only Prospecting-1 kinds; this check's keeper knows them all (M446 s20)
+    await p.evaluate(() => (window as any).__ather.skillTo?.('prospecting', 30))
     try { await dismissStartCard(p) } catch (e) { console.log('  (start card: ' + String(e).slice(0, 120) + ')') }
     if ((await A(p, 'zone')) !== 'glade') await A(p, 'travel', { kind: 'glade' })
     ok(await poll(async () => (await A(p, 'zone')) === 'glade', 60000), `${label} 0. in the Glade`)

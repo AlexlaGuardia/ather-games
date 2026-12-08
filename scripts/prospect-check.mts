@@ -55,6 +55,8 @@ const errs: string[] = []; p.on('pageerror', e => errs.push(String(e)))
 await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }));   /* M68 s3a: past the tutorial, so the worn pruner + spike are lit */  for (const k of ['open.inv.v1', 'open.skills.v1', 'open.mined.v1']) localStorage.removeItem(k) })
 await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.mine, { timeout: 180000 }); await sleep(2000)
+// M501 s4 (learn the trade): a fresh keeper knows only Prospecting-1 kinds; this check's keeper knows them all (M446 s20)
+await p.evaluate(() => (window as any).__ather.skillTo?.('prospecting', 30))
 // __ather.mine exists at mount but the Wilds index/network/tiles load after it: a travel sent before they land only toasts
 // "still loading". Re-send until the keeper is in the Wilds (never loosens an assert, just waits for the world).
 // each candidate in turn until the page's own crosshair finds it (M305 leftovers 11-30: the first low-gem node the check's parse found

@@ -178,6 +178,8 @@ try {
   await p.keyboard.press('Escape'); await sleep(500)
   for (let i = 0; i < 4 && await p.evaluate(() => /Resume[\s\S]{0,40}Tooltips/.test(document.body.innerText)); i++) { await p.keyboard.press('Escape'); await sleep(600) }
   await p.waitForFunction(() => !!(window as any).__ather?.mine, { timeout: 120000 })
+  // M501 s4 (learn the trade): a fresh keeper knows only Prospecting-1 kinds; this check's keeper knows them all (M446 s20)
+  await p.evaluate(() => (window as any).__ather.skillTo?.('prospecting', 30))
   const A = (fn: string, ...a: unknown[]) => p.evaluate((f: string, x: unknown[]) => (window as W).__ather?.[f]?.(...x), fn, a)
   const frame = async () => { try { await p.screenshot() } catch { /* slow */ } }
   let travelled = false

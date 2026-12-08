@@ -105,6 +105,8 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
     const nodes = Object.fromEntries(SIZES.map(([k]) => [k, pickNode(k)])) as Record<string, Pick | null>
     ok(SIZES.every(([k]) => !!nodes[k]), `wilds: a seep of each size in the tiles (${SIZES.map(([k]) => nodes[k]?.id).join(' / ')})`)
     await p.waitForFunction(() => !!(window as any).__ather?.mine, { timeout: 120000 })
+    // M501 s4 (learn the trade): a fresh keeper knows only Prospecting-1 kinds; this check's keeper knows them all (M446 s20)
+    await p.evaluate(() => (window as any).__ather.skillTo?.('prospecting', 30))
     const unveil = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
     await unveil()
     const frame = async () => { try { await p.screenshot() } catch { /* slow */ } }
@@ -148,6 +150,8 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
     if (S) {
       await p.evaluate((id, k) => { const m = JSON.parse(localStorage.getItem(k) ?? '{}'); m[id] = Date.now() - 1000; localStorage.setItem(k, JSON.stringify(m)) }, S.id, MINED)
       await boot(); await p.waitForFunction(() => !!(window as any).__ather?.mine, { timeout: 120000 }); await unveil()
+      // M501 s4 (learn the trade): a fresh keeper knows only Prospecting-1 kinds; this check's keeper knows them all (M446 s20)
+      await p.evaluate(() => (window as any).__ather.skillTo?.('prospecting', 30))
       const aimed = await goAim(S, 'seep_s', S.id)
       const prompt = await p.evaluate(() => document.body.innerText)
       ok(aimed?.id === S.id && /prospect the Small Mana Seep\b/.test(prompt) && !/growing back/.test(prompt), `${vp} wilds: past its reset the Small Mana Seep is workable again (${(prompt.match(/[^\n]*Mana Seep[^\n]*/) ?? [''])[0].slice(0, 80)})`)

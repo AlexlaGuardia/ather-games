@@ -52,6 +52,8 @@ try {
   // ── born ──
   await p.goto(`${url}/shimmer/open/ather?hour=13&spine=0`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
+  // M501 s4 (learn the trade): a fresh keeper knows only Prospecting-1 kinds; this check's keeper knows them all (M446 s20)
+  await p.evaluate(() => (window as any).__ather.skillTo?.('prospecting', 30))
   await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)
   for (let k = 0; k < 3 && !(await p.$('[data-creator-done]')); k++) { await p.evaluate(() => { let b: HTMLElement | null = null; for (const e of document.querySelectorAll<HTMLElement>('button, a, [role="button"]')) if (/^BE BORN/i.test((e.innerText ?? '').trim())) b = e; b?.click() }); await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 30000) }
   await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p))

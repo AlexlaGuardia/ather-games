@@ -78,6 +78,8 @@ await p.evaluateOnNewDocument((s: any) => {
 await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
 for (let i = 0; i < 40; i++) { await sleep(2000); if (await p.$('[data-dial-btn="prospecting"]')) { await sleep(3000); break } }
 await p.waitForFunction(() => !!(window as any).__ather?.mine, { timeout: 120000 })
+// M501 s4 (learn the trade): a fresh keeper knows only Prospecting-1 kinds; this check's keeper knows them all (M446 s20)
+await p.evaluate(() => (window as any).__ather.skillTo?.('prospecting', 30))
 await p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
 for (let i = 0; i < 4 && await optionsOpen(p); i++) { await p.keyboard.press('Escape'); await sleep(600) }
 const frame = async () => { try { await p.screenshot() } catch { /* slow */ } }
