@@ -505,6 +505,12 @@ export function climbRoute(c: Crucible, grids: WalkGrid[], pad: CruciblePad): Cl
 export const crucibleAsked = (search: string) => new URLSearchParams(search).get('crucible') === '1'
 /** ON = asked AND (the owner, or a non-production build): the same gate as ?tune=1 (shared/tune-gate.ts) */
 export const crucibleAllowed = (search: string, isOwner: boolean, nodeEnv: string | undefined = process.env.NODE_ENV) =>
-  crucibleAsked(search) && (isOwner === true || nodeEnv !== 'production')
+  crucibleAsked(search) && (isOwner === true || nodeEnv !== 'production' || queuedMatch(search))
+/** BETA M493 s7: a keeper the Crucible QUEUE sent (crucible-queue.ts matchUrl: &crucibleq=1 + a match code + squads) gets the
+ *  match, owner or not: the queue is for every keeper. Same code rule as crucible-match.ts matchCode (kept here: no import cycle). */
+export const queuedMatch = (search: string) => {
+  const q = new URLSearchParams(search), m = (q.get('match') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return q.get('crucibleq') === '1' && m.length >= 4 && Number(q.get('squads')) >= 1
+}
 /** &pad=N (0..19): which team pad the keeper is set down on (default 0) */
 export const crucibleSpawnPad = (search: string) => { const n = Number(new URLSearchParams(search).get('pad')); return Number.isInteger(n) && n >= 0 && n < 4 * CRUCIBLE.DOORS_PER_SIDE ? n : 0 }

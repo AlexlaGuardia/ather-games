@@ -109,6 +109,7 @@ import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M3
 import { TowerView } from './tower-view'
 import { buildCrucible, crucibleAllowed, crucibleGround, crucibleFightTerrain, crucibleFightNodes, dropUnderCrucible, crucibleLift, crucibleSpawnPad, withCrucible, CRUCIBLE_SEED, type Crucible } from './crucible-map'   // BETA M493 s2: ?crucible=1 (owner) the Crucible's City floor graybox
 import { CrucibleView } from './crucible-view'
+import { CrucibleQueue } from './crucible-queue-view'   // BETA M493 s7: ?crucibleq=1 the queue panel (every keeper)
 import { matchCode, matchParty, matchSearch } from './crucible-match'   // BETA M493 s6: the match room
 import { crucibleSquads } from './crucible-squads'
 import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, paintedLots, buildLotCity, onLot, lotCityFromUrl, LOT_CITY_SETTLEMENT_R, LOT_CITY_CHAMP_R, type City, type LotGrid } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
@@ -3000,6 +3001,7 @@ function AtherSliceGame() {
         )}
       </Canvas>
       <PerfGauge />
+      <CrucibleQueue />   {/* M493 s7: renders only with ?crucibleq=1 */}
       {!building && <div style={{ position: 'absolute', left: '50%', top: '50%', width: 4, height: 4, margin: -2, borderRadius: 2, background: 'rgba(255,255,255,0.85)', boxShadow: '0 0 0 1px rgba(0,0,0,0.35)', pointerEvents: 'none' }} />}
       <GameHud size={hudSize} pose={poseRef} marks={compassMarks} vitals={vitalsRef} mana={manaRef} entries={hotbar} sel={litSlot(stance, inv)} onSelect={i => setStance(st => selectSlot(st, i, getInv()))} onEquip={i => setStance(st => equipSlot(st, i, getInv()))} tools={toolsRef} skills={skillsRef} casts={castHud}
         // never dimmed in the Ather (Alex 11-17: 'the hotbar stays greyed out and doesnt highlight'): the plot uses the bar now
