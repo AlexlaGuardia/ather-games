@@ -19,6 +19,7 @@ import { gladeNodes } from '../src/app/shimmer/open/ather/glade-nodes'
 import { parseGladeLayer } from '../src/app/shimmer/open/ather/glade-layer'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 import { learnLevel, nodeNameAt } from '../src/app/shimmer/open/ather/prospect-learn'
+import { seedTutAt } from '../src/app/shimmer/open/ather/tutorial-script'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m72-2026-11-28')
 mkdirSync(out, { recursive: true })
@@ -31,7 +32,7 @@ const layer = parseGladeLayer(await (await fetch(`${url}/shimmer/open/glade-edit
 const nodes = gladeNodes(layer.props ?? [], () => 0)
 // M446 s21 probe flags (defaults unchanged): --newborn = no skillTo (a TRUE fresh keeper, Prospecting 1) and no mana refills on Otto's
 // leg; --otto-pick nearest = the crystal nearest Otto (the stone 'beside us' a player would try), not the check's pick
-const NEWBORN = process.argv.includes('--newborn'), OTTO_PICK = flag('--otto-pick', '')
+const SEED_SKIP = process.argv.includes('--seed-skip'), NEWBORN = process.argv.includes('--newborn'), OTTO_PICK = flag('--otto-pick', '')
 const ottoAt = gladeKeepers().find(x => x.id === 'otto')
 const tree = nodes.trees.find(t => t.kind === 'goldwood') ?? nodes.trees[0], stone = OTTO_PICK === 'nearest' && ottoAt ? [...nodes.crystals].sort((a, b) => Math.hypot(a.x - ottoAt.x, a.z - ottoAt.z) - Math.hypot(b.x - ottoAt.x, b.z - ottoAt.z))[0] : (nodes.crystals.find(c => c.kind === 'raw') ?? nodes.crystals[0])
 if (ottoAt) console.log(`glade crystals by distance from Otto: ${[...nodes.crystals].map(c => `${c.kind}@${Math.hypot(c.x - ottoAt.x, c.z - ottoAt.z).toFixed(1)}m(P${learnLevel(c.kind)}, a P1 keeper reads '${nodeNameAt(c.kind, 1)}')`).sort((a, b) => parseFloat(a.split('@')[1]) - parseFloat(b.split('@')[1])).join(' · ')}`)
@@ -74,6 +75,15 @@ try {
   await sleep(1500); try { await dismissStartCard(p) } catch (e) { console.log('start card:', String(e).slice(0, 120)) }
   ok(await zone('glade', 60000), 'born in the Glade'); await sleep(2500); reached = 'born'
   const t0 = await tut(); ok(t0?.live && !t0.greg.welcome && t0.gifts.length === 0, `a fresh newborn (gifts [${t0?.gifts}])`)
+  // --seed-skip (probe): the game's own skip-path seed (seedTutAt 'tool-bonn' = back from Chamomile's thanks, no tour) written over
+  // this newborn's save + a reload, instead of the Wilds run (12-08 the champion leg times out on the EliteDesk, 2 of 2)
+  if (SEED_SKIP) {
+    const seeded = seedTutAt('tool-bonn')
+    await p.evaluate((sd: string) => { const k = Object.keys(localStorage).find(x => x.endsWith('open.tutorial.v1')); if (!k) throw new Error('no tut key'); localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)!), ...JSON.parse(sd) })) }, JSON.stringify(seeded))
+    await p.reload({ waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
+    await sleep(1500); try { await dismissStartCard(p) } catch {}
+    ok(await zone('glade', 60000), 'seeded skipper back in the Glade'); await sleep(3000); reached = 'thanked'
+  } else {
   // ── straight to the gate (no Greg, no tour) ──
   { const gt = { x: -212, z: 212 }, sx = gt.x + 2.4, sz = gt.z - 0.4; await veilDown(p); await A('gladeAt', sx, sz, Math.atan2(-(gt.x - sx), -(gt.z - sz)))
     await poll(() => p.evaluate(() => /E · the gate/.test(document.body.innerText)), 15000); await p.keyboard.press('KeyE') }
@@ -106,6 +116,7 @@ try {
   const tw = await tut(); ok(!tw.gifts.includes('pruner') && !tw.gifts.includes('spike'), `no tool yet (gifts [${tw.gifts}])`)
   // ── home to the Glade: the two quests ──
   await A('travel', { kind: 'glade' }); ok(await zone('glade'), 'back in the Glade'); await sleep(3000)
+  }
   const j1 = await journal()
   ok(j1.some(e => e.id === 'tool-bonn' && e.note === L('quest.b1.skip.bonn')) && j1.some(e => e.id === 'tool-otto' && e.note === L('quest.b1.skip.otto')), `the two quests appear in the journal, signed steps (${j1.map(e => `${e.id}:${e.title}`).join(' | ')})`)
   await oneGuide('01-tool-bonn', 'tool-bonn'); reached = 'tool-bonn'
