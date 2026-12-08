@@ -219,6 +219,7 @@ let lastPost: [number, number] | null = null   // M178: the front post's tip in 
 const firedHands: string[] = []
 let adsT = 0, optic: Optic | null = null, look: SightLook | null = null, glow = 0
 /** BETA M509: the lens pre-warm (on unless the url says ?lenswarm=0, the A/B for the check); runs = warms started (__fpGun.lensWarm) */
+const WARM_LAYER = 30   // M509: the warm's own layer (no object in the game sets it)
 export const LENS_WARM = { on: typeof location === 'undefined' || new URLSearchParams(location.search).get('lenswarm') !== '0', runs: 0 }
 export const fpGunAds = () => ({ t: adsT, optic })
 
@@ -356,26 +357,29 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       scene.traverse(o => {
         const x = o as THREE.Mesh; if (!(x.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite) || !x.material) return
         const k = `${(Array.isArray(x.material) ? x.material : [x.material]).map(t => t.uuid).join(',')}:${(o as THREE.InstancedMesh).isInstancedMesh ? 1 : 0}${(o as THREE.SkinnedMesh).isSkinnedMesh ? 1 : 0}${x.morphTargetInfluences ? 1 : 0}`
+        if (o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return   // a hook that acts (clears depth, ...) is not drawn out of turn
         if (!seen.has(k)) { seen.add(k); W.q.push(o) }
       })
       LENS_WARM.runs++
     }
+    // A program alone was not enough (edesk after-runs 1+2: +0 programs at the first ADS, still a 3.2 s frame): the driver builds the
+    // pipeline for a shader x the target's format (RGBA16F) on its first DRAW. So the warm DRAWS: a few queued objects a frame into the
+    // lens target, picked out by a spare layer (the scene's lights join it, so the light count and the program are the lens's own).
     const { rt, cam } = ensureEye(m), main = camera as THREE.PerspectiveCamera
-    cam.position.copy(main.position); cam.quaternion.copy(main.quaternion); cam.layers.mask = main.layers.mask; cam.updateMatrixWorld()
-    const was = gl.getRenderTarget()
+    cam.position.copy(main.position); cam.quaternion.copy(main.quaternion); cam.near = main.near; cam.far = main.far; cam.updateProjectionMatrix(); cam.updateMatrixWorld()
+    cam.layers.set(WARM_LAYER)
+    const pick: { o: THREE.Object3D; fc: boolean }[] = []
+    while (W.q.length && pick.length < 3) { const o = W.q.shift()!; if (o.parent) { pick.push({ o, fc: o.frustumCulled }); o.layers.enable(WARM_LAYER); o.frustumCulled = false } }
+    const lights: THREE.Object3D[] = []
+    if (pick.length) scene.traverse(o => { if ((o as THREE.Light).isLight && o.layers.test(main.layers)) { lights.push(o); o.layers.enable(WARM_LAYER) } })
+    const was = gl.getRenderTarget(), shadows = gl.shadowMap.autoUpdate
     try {
-      gl.setRenderTarget(rt)
-      for (let k = 0; W.q.length && k < 48; k++) {
-        const o = W.q.shift()!; if (!o.parent) continue
-        const ms = gl.compile(o, cam, scene)
-        if ((gl.info.programs?.length ?? 0) > n0) {
-          // compile() only STARTS the link; three waits for it on the program's first use (the uniforms + link status), which was the
-          // ADS frame again (edesk after-run 1: +0 programs at ADS, still a 3183 ms frame). Finish it here, one program a frame.
-          for (const mt of ms) (gl.properties.get(mt) as { currentProgram?: { getUniforms(): unknown } }).currentProgram?.getUniforms()
-          break
-        }
-      }
-    } finally { gl.setRenderTarget(was) }
+      if (pick.length) { gl.shadowMap.autoUpdate = false; gl.setRenderTarget(rt); gl.render(scene, cam) }
+    } finally {
+      gl.setRenderTarget(was); gl.shadowMap.autoUpdate = shadows
+      for (const { o, fc } of pick) { o.layers.disable(WARM_LAYER); o.frustumCulled = fc }
+      for (const o of lights) o.layers.disable(WARM_LAYER)
+    }
     if (!W.q.length) W.at = gl.info.programs?.length ?? 0
   }
   const drawLens = (m: Model, o: Optic) => {
