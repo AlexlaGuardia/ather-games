@@ -13,6 +13,7 @@ import sharp from 'sharp'
 import { makeVoids, VOID_HALF, VOID_FADE, type IndexLike } from '../src/app/shimmer/open/ather/wilds-voids'
 import { withGlade, type Network } from '../src/app/shimmer/open/ather/network'
 import { GREG_WAYMARK } from '../src/app/shimmer/open/ather/waymarks'
+import { VOID_LOOK } from '../src/app/shimmer/open/ather/void-look'   // M446 s27: the page's own marker (voids v2 31ff95f62 renamed it)
 import { WILDS_DIR, liveVoidEdits } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/void-look'), TAG = flag('--tag', 'after')
@@ -109,7 +110,9 @@ await p.screenshot({ path: file })
 // 1. the marker
 const look = await p.evaluate(() => (window as any).__voidLook ?? null) as { v: string; tiles: Record<string, number> } | null
 console.log(`   __voidLook = ${JSON.stringify(look)}`)
-if (TAG === 'after') ok(!!look && look.v.startsWith('matte-glimmer-fog') && (look.tiles[T.name] ?? 0) > 0, `1. the new void look is mounted on ${T.name} (${look?.v ?? 'none'}, ${look?.tiles?.[T.name] ?? 0} haze cells)`)
+// --mut-look (mutation): expect the retired 11-23 v1 marker again: must go red
+const WANT_LOOK = process.argv.includes('--mut-look') ? 'matte-glimmer-fog' : VOID_LOOK
+if (TAG === 'after') ok(!!look && look.v === WANT_LOOK && (look.tiles[T.name] ?? 0) > 0, `1. the new void look is mounted on ${T.name} (${look?.v ?? 'none'}, ${look?.tiles?.[T.name] ?? 0} haze cells)`)
 
 // 2. the near-black share of the frame (the stone pit was #4a5870, luminance ~85)
 const { data, info } = await sharp(file).removeAlpha().raw().toBuffer({ resolveWithObject: true })
