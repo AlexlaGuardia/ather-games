@@ -16,6 +16,7 @@ import { shipyardSites, KAEL_SHIPYARD } from '../business/shipyards'
 import { plotToWorld, plotToLocal, plotRotY, PLOT, SHIP } from '../business/shipyard-plots'
 import { HearthFrame, HearthButton, H } from '../../ui/hearth'
 import { hudSay } from '../shared/game-hud'
+import { sayShowing } from '../shared/hud-say'
 import { escForOptions, spendEsc } from '../options'   // BETA M521
 import { arriveYard, readNote, inspectShip, advance, sceneFor } from '../shared/spine'
 import { getSpine, putSpine, setSpineSpot, spineKeeperName, useSpine } from '../shared/spine-store'
@@ -28,6 +29,8 @@ import { YARD_MAIL, MAIL_KEYS, MAIL_NOTE, T5_SCENE, T5_NARRATION, T6_PROMPT, T6_
   T8_PROMPT, T8_SCENE, T8_NARRATION, T8_QUEST } from '../shared/spine-yard-lines'
 
 const scene = (t: string) => hudSay(sceneFor(t, spineKeeperName()), 'caption')
+/** T5's one narrator box (the signed scene + narration, the keeper's name in) */
+const t5Box = () => `${sceneFor(T5_SCENE, spineKeeperName())} ${T5_NARRATION}`
 /** fill the box (idempotent per key: a re-run never doubles the rifle) */
 const fillBox = () => { for (const d of yardMailFor(YARD_MAIL, MAIL_KEYS, hasCourserKeys())) deliverMail(d) }   // M522: keys handed at the Station = none in the box
 
@@ -87,11 +90,14 @@ export function SpineYard({ R, focus, enabled, mailOpen }: { R: Region; focus: R
     if (!s.arrived && inYard) {   // T5
       putSpine(arriveYard(s)); fillBox()
       // M521 (lark 12-09b (c), signed): ONE narrator box with the signed T5 text in order; the quest rides the tracker only
-      hudSay(`${sceneFor(T5_SCENE, spineKeeperName())} ${T5_NARRATION}`, 'caption', 10)
+      hudSay(t5Box(), 'caption', 10)
       return
     }
     // T6: the signed prompt at the box while Kael's post waits
+    // M521 s2 (lark 12-09b (c): the yard shows ONE narrator box): a box reached while T5 is still up waits for T5 to clear
+    //   (the prompt rises the frame T5 clears, if the keeper is still there)
     const nb = !!box && s.arrived && !s.noteRead && Math.hypot(c.x - box.x, c.z - box.z) < MAIL_REACH && Math.abs(c.y - box.y) < 1.2
+      && !sayShowing(t5Box())
     if (nb !== at.current.box) { at.current.box = nb; if (nb && getMail().box.some(m => m.key.startsWith('spine:'))) hudSay(T6_PROMPT, 'caption') }
     // T8: the outlined ship, E in reach once the note is read
     let ns = false
