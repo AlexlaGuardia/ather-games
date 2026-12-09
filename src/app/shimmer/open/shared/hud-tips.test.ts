@@ -1,20 +1,21 @@
 // Run: npx tsx src/app/shimmer/open/shared/hud-tips.test.ts
 // BETA M517: the HUD first-view tips' rules (pure half of shared/hud-tips.ts) + the wiring that makes them true in the game.
 import { readFileSync } from 'fs'
-import { nextTip, retire, parseTips, step, tipVisible, NO_TIPS, START_RUN, TIP_MS, TIP_GAP_MS, HUD_TIPS, HUD_TIPS_KEY, HUD_TIP_ORDER, type TipRun, type TipsState } from './hud-tips'
+import { nextTip, retire, parseTips, settleTips, isTipsNewborn, step, tipVisible, NO_TIPS, START_RUN, TIP_MS, TIP_GAP_MS, HUD_TIPS, HUD_TIPS_KEY, HUD_TIP_ORDER, type TipRun, type TipsState } from './hud-tips'
 import { KEEPER_KEY_SPECS } from '../../../../lib/keeper-key-specs'
 let pass = 0, fail = 0
 const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
 
 const ALL = ['clock', 'where', 'marks', 'deeds']
+const NB: TipsState = { done: [], newborn: true }   // a newborn, owed every tip (M517 s2)
 // queue order + one-time
-ok(nextTip(ALL, NO_TIPS) === 'clock', 'a newborn: the first tip is the first chip in queue order (clock)')
-ok(nextTip(['marks', 'clock'], NO_TIPS) === 'clock', 'queue order is the tips order, not the chip list order')
-ok(nextTip(ALL, retire(NO_TIPS, 'clock')) === 'where', 'a seen tip is skipped: the next one owed')
-ok(nextTip(['gun'], NO_TIPS) === 'gun', 'a chip that shows later (the gun chip) gets its tip then')
-ok(nextTip(['deeds'], { done: HUD_TIP_ORDER }) === null, 'all seen: no tip ever again')
-ok(nextTip([], NO_TIPS) === null, 'no chip on screen: no tip')
-ok(retire(retire(NO_TIPS, 'marks'), 'marks').done.length === 1, 'retire is idempotent')
+ok(nextTip(ALL, NB) === 'clock', 'a newborn: the first tip is the first chip in queue order (clock)')
+ok(nextTip(['marks', 'clock'], NB) === 'clock', 'queue order is the tips order, not the chip list order')
+ok(nextTip(ALL, retire(NB, 'clock')) === 'where', 'a seen tip is skipped: the next one owed')
+ok(nextTip(['gun'], NB) === 'gun', 'a chip that shows later (the gun chip) gets its tip then')
+ok(nextTip(['deeds'], { done: HUD_TIP_ORDER, newborn: true }) === null, 'all seen: no tip ever again')
+ok(nextTip([], NB) === null, 'no chip on screen: no tip')
+ok(retire(retire(NB, 'marks'), 'marks').done.length === 1, 'retire is idempotent')
 ok(parseTips(null) === NO_TIPS && parseTips({ done: ['a', 3] }).done.join() === 'a' && parseTips('x') === NO_TIPS, 'parse is defensive')
 
 // the runner: drive it like the page does
@@ -28,7 +29,7 @@ function drive(run: TipRun, tips: TipsState, ms: number, o: { present?: string[]
   return { run, tips, shown }
 }
 // held the whole time (the opening, the creator): nothing shows, nothing retires
-let d = drive(START_RUN, NO_TIPS, 60_000, { hold: true })
+let d = drive(START_RUN, NB, 60_000, { hold: true })
 ok(d.shown.length === 0 && d.tips.done.length === 0 && d.run.id === null, 'held (opening / creator): no tip shows, none is spent')
 // released: the gap first, then the tips one at a time, each once, in order
 d = drive(d.run, d.tips, TIP_GAP_MS - 200)
@@ -38,23 +39,48 @@ ok(d.shown.join() === 'clock,where,marks,deeds', `one at a time, each once, in o
 ok(d.tips.done.length === 4 && d.run.id === null, 'all four retired after their time; none up after')
 // one at a time: never two visible: tipVisible returns ONE id by construction; and a tip runs its full TIP_MS
 let r: TipRun = { id: 'clock', shownMs: 0, gapMs: 0 }
-r = step(r, { present: ALL, tips: NO_TIPS, hold: false, dtMs: TIP_MS - 1 }).run
+r = step(r, { present: ALL, tips: NB, hold: false, dtMs: TIP_MS - 1 }).run
 ok(r.id === 'clock', 'a tip stays up until TIP_MS')
-const fin = step(r, { present: ALL, tips: NO_TIPS, hold: false, dtMs: 1 })
+const fin = step(r, { present: ALL, tips: NB, hold: false, dtMs: 1 })
 ok(fin.retire === 'clock' && fin.run.id === null && fin.run.gapMs === TIP_GAP_MS, 'at TIP_MS it retires and the gap starts')
 // a hold mid-tip hides it and freezes its clock (it is not spent unseen)
 r = { id: 'marks', shownMs: 3000, gapMs: 0 }
-const h = step(r, { present: ALL, tips: NO_TIPS, hold: true, dtMs: 60_000 })
+const h = step(r, { present: ALL, tips: NB, hold: true, dtMs: 60_000 })
 ok(h.run.id === 'marks' && h.run.shownMs === 3000 && h.retire === null && tipVisible(h.run, true) === null, 'a hold mid-tip: hidden, clock frozen, not retired')
 // dismissed (clicked): dropped, the gap, then the next
-const c = step({ id: 'clock', shownMs: 500, gapMs: 0 }, { present: ALL, tips: retire(NO_TIPS, 'clock'), hold: false, dtMs: 100 })
+const c = step({ id: 'clock', shownMs: 500, gapMs: 0 }, { present: ALL, tips: retire(NB, 'clock'), hold: false, dtMs: 100 })
 ok(c.run.id === null && c.run.gapMs === TIP_GAP_MS - 100, 'a clicked tip is dropped at once, then the gap')
 // its chip left the screen: dropped (not retired: it comes back with the chip)
-const g = step({ id: 'gun', shownMs: 500, gapMs: 0 }, { present: ALL, tips: NO_TIPS, hold: false, dtMs: 100 })
+const g = step({ id: 'gun', shownMs: 500, gapMs: 0 }, { present: ALL, tips: NB, hold: false, dtMs: 100 })
 ok(g.run.id === null && g.retire === null, 'chip gone (gun stowed): the tip drops, unspent')
 // after a reload (the saved state): nothing again
-d = drive(START_RUN, { done: [...ALL] }, 60_000)
+d = drive(START_RUN, { done: [...ALL], newborn: true }, 60_000)
 ok(d.shown.length === 0, 'reload with all seen: no tip')
+
+// ── M517 s2 (Alex 12-09): NEWBORNS ONLY ──
+ok(nextTip(ALL, NO_TIPS) === null, 'no record / undecided: no tip (the safe default)')
+ok(nextTip(ALL, { done: [], newborn: false }) === null, 'an existing keeper with nothing seen: still no tip')
+ok(drive(START_RUN, { done: [], newborn: false }, 120_000).shown.length === 0, 'an existing keeper: two minutes of HUD, no tip ever')
+ok(parseTips({ done: [] }).newborn === false && parseTips({ done: [], newborn: true }).newborn === true, 'parse: newborn only when saved true (s1 records = not newborn)')
+ok(retire(NB, 'clock').newborn === true, 'retiring a tip keeps the newborn mark')
+// who is a newborn: on the spine at act 1, Veyra not yet heard, not the owner sandbox
+ok(isTipsNewborn({ act: 1, intro: false }, false), 'act 1, intro not heard: newborn')
+ok(!isTipsNewborn({ act: 1, intro: true }, false), 'act 1, Veyra heard (past the opening): NOT a newborn')
+ok(!isTipsNewborn({ act: 3, intro: true }, false) && !isTipsNewborn({ act: 7, intro: false }, false), 'later acts: NOT a newborn')
+ok(!isTipsNewborn(null, false), 'off the spine (the old flow, a returning keeper): NOT a newborn')
+ok(!isTipsNewborn({ act: 1, intro: false }, true), 'the owner spine sandbox: NOT a newborn')
+// the one-time decision + the migration
+const fresh = settleTips(null, true)
+ok(fresh?.newborn === true && fresh.done.length === 0, 'no record + newborn: owed every tip')
+const old = settleTips(null, false)
+ok(old?.newborn === false && HUD_TIP_ORDER.every(t => old.done.includes(t)), 'no record + existing keeper: saved as all seen (migration)')
+ok(settleTips(JSON.stringify(old), true) === null, 'a saved record is never re-decided (a later spine reset cannot turn tips on)')
+ok(settleTips(JSON.stringify({ done: [] }), true) === null, 'an s1-era record is kept (and reads not-newborn)')
+// wiring: the continent decides once, right after spineEntry
+const pg = readFileSync(new URL('../continent/page.tsx', import.meta.url), 'utf8')
+ok(/useEffect\(\(\) => \{ const sp = spineEntry\(\); settleTipsFor\(isTipsNewborn\(sp, spineSandboxOn\(\)\)\) \}, \[\]\)/.test(pg), 'the continent settles the tips from spineEntry() on mount')
+const store = readFileSync(new URL('./hud-tips.ts', import.meta.url), 'utf8')
+ok(/if \(s\.newborn\) put\(retire\(s, id\)\)/.test(store), 'retireTip never writes an undecided record (it would block the decision)')
 
 // words: placeholders, every one short, one line
 ok(Object.values(HUD_TIPS).every(w => w.length > 0 && w.length <= 60 && !w.includes('—')), 'every tip is one short line, no em dash')

@@ -137,6 +137,8 @@ import { StationOpening, StationOpenHud, type OpenUi } from './station-open-view
 import { openingHoldsDoor } from './station-open'   // BETA M521
 import { OPEN_EXIT_1, OPEN_EXIT_2, OPEN_EXIT_3 } from '../shared/station-open-lines'
 import { layCourse, courseBoxes, coursePieces, isCoursePiece } from './station-course'   // BETA M402 s1: the spine's act 1 (behind ?spine=1)
+import { settleTipsFor, isTipsNewborn } from '../shared/hud-tips'   // BETA M517 s2: HUD first-view tips, newborns only
+import { spineSandboxOn } from '@/lib/save-slot'
 import { spineEntry, useSpine, putSpine, setSpineSpot, useSpineGuide, getSpine as spineNow0, spineFlagOn } from '../shared/spine-store'
 import { heardIntro, runAgain, runLater, leaveSpineTalk, advance, fmtTime, sceneFor, spineQuest, openGaleHaven, spineLoadStart, spineSkipsStartCard } from '../shared/spine'
 import { courserTick, spineMayDrive, courserWheelWas, ownCourserSpot, courserLate, courserAtLoad } from './spine-courser'   // BETA M402 s3: act 3, the Courser home
@@ -1513,7 +1515,7 @@ function ContinentRideGame() {
   useEffect(() => { setStationPitstop(station); return () => setStationPitstop(null) }, [station])
   useEffect(() => { const w = window as unknown as { __station?: unknown }; w.__station = { piece: () => station && { id: station.id, x: station.x, z: station.z, q: station.q }, land: () => stationLand, veyra: () => stationTalker && { x: stationTalker.x, z: stationTalker.z } } }, [station, stationLand, stationTalker])
   // BETA M402 s1: THE SPINE (?spine=1). A newborn on it starts here, at act 1; Veyra's course lies just outside Rune Hold
-  useEffect(() => { spineEntry() }, [])
+  useEffect(() => { const sp = spineEntry(); settleTipsFor(isTipsNewborn(sp, spineSandboxOn())) }, [])   // M517 s2: HUD tips for NEWBORNS ONLY, decided once here
   const spine = useSpine()
   useSpineGuide('continent')
   const course = useMemo(() => {

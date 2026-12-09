@@ -28,19 +28,35 @@ export const isTipId = (s: unknown): s is HudTipId => typeof s === 'string' && s
 export const TIP_MS = 7000
 export const TIP_GAP_MS = 1500
 
-export interface TipsState { done: string[] }
-export const NO_TIPS: TipsState = { done: [] }
+/** `newborn` = this keeper is owed the tips at all (M517 s2, Alex 12-09: NEWBORNS ONLY). Decided ONCE per keeper, the first
+ *  time the continent loads for them (settleTips), and saved: false for every keeper who was not met at the very start of
+ *  the opening, so an existing keeper (Alex's live save) never sees a tip, even after a later spine reset. */
+export interface TipsState { done: string[]; newborn: boolean }
+/** No record / undecided: owed nothing. The safe default: a keeper is never shown a tip unless decided a newborn. */
+export const NO_TIPS: TipsState = { done: [], newborn: false }
 
 // ── pure ──
 export function parseTips(v: unknown): TipsState {
   const o = v as Partial<TipsState> | null
-  return o && typeof o === 'object' && Array.isArray(o.done) ? { done: o.done.filter((s): s is string => typeof s === 'string') } : NO_TIPS
+  return o && typeof o === 'object' && Array.isArray(o.done) ? { done: o.done.filter((s): s is string => typeof s === 'string'), newborn: o.newborn === true } : NO_TIPS
 }
 export function retire(s: TipsState, id: string): TipsState {
-  return s.done.includes(id) ? s : { done: [...s.done, id] }
+  return s.done.includes(id) ? s : { ...s, done: [...s.done, id] }
+}
+/** M517 s2: a NEWBORN for the tips = on the spine at act 1 and has not yet heard Veyra (the M432 opening is still ahead of
+ *  them), and not the owner's spine sandbox. Anyone past the opening, off the spine (the old flow) or unknown: not a newborn. */
+export function isTipsNewborn(spine: { act: number; intro: boolean } | null, sandbox: boolean): boolean {
+  return !sandbox && !!spine && spine.act === 1 && !spine.intro
+}
+/** The one-time decision. `stored` = the raw saved record (null = none yet). A record already saved is never changed (null
+ *  returned); with none, a newborn starts owed every tip, anyone else is saved as having seen them all (the migration). */
+export function settleTips(stored: string | null, newborn: boolean): TipsState | null {
+  if (stored !== null) return null
+  return newborn ? { done: [], newborn: true } : { done: [...HUD_TIP_ORDER], newborn: false }
 }
 /** The next tip owed: the first in queue order whose chip is on screen now and that this keeper has not seen. */
 export function nextTip(present: readonly string[], s: TipsState): HudTipId | null {
+  if (!s.newborn) return null   // M517 s2: newborns only
   return HUD_TIP_ORDER.find(id => present.includes(id) && !s.done.includes(id)) ?? null
 }
 
@@ -84,7 +100,15 @@ function put(s: TipsState) {
   try { localStorage.setItem(keeperKey(HUD_TIPS_KEY), JSON.stringify(s)) } catch { /* private window: this page only */ }
   subs.forEach(f => f())
 }
-export const retireTip = (id: HudTipId) => put(retire(get(), id))
+export const retireTip = (id: HudTipId) => { const s = get(); if (s.newborn) put(retire(s, id)) }   // never writes an undecided record
+/** M517 s2: decide this keeper's tips once (continent mount, right after spineEntry). Writes only when no record exists. */
+export function settleTipsFor(newborn: boolean) {
+  if (typeof window === 'undefined') return
+  let stored: string | null = null
+  try { stored = localStorage.getItem(keeperKey(HUD_TIPS_KEY)) } catch { return }
+  const s = settleTips(stored, newborn)
+  if (s) { get(); put(s) }
+}
 export const getTips = get
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 export const useTips = () => useSyncExternalStore(subscribe, get, () => NO_TIPS)

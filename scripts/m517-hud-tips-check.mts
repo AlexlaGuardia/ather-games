@@ -85,7 +85,7 @@ try {
   ok(r1.every(r => r.phase === 'post'), 'every tip after the opening')
   ok(shotDone, `shot of a tip at 1280 (${out}/hud-tip-1280.jpg)`)
   const saved = await ev(`Object.keys(localStorage).filter(k => k.includes('open.hudTips.v1')).map(k => localStorage.getItem(k))`) as string[]
-  ok(saved.length === 1 && WANT.every(w => saved[0].includes(`"${w}"`)), `saved per keeper (${JSON.stringify(saved)})`)
+  ok(saved.length === 1 && /"newborn":true/.test(saved[0]) && WANT.every(w => saved[0].includes(`"${w}"`)), `saved per keeper, a newborn (${JSON.stringify(saved)})`)
 
   // reload: none comes back for this keeper
   await p.reload({ waitUntil: 'load', timeout: 240000 })
@@ -96,6 +96,39 @@ try {
   ok(r2.length === 0, `after reload: no tip again (${JSON.stringify(r2)})`)
   await p.screenshot({ path: `${out}/after-reload-1280.jpg`, type: 'jpeg', quality: 82 }).catch(() => {})
   ok(errs.length === 0, `no page errors (${errs.slice(0, 3).join(' | ')})`)
+
+  // M517 s2 (Alex 12-09: NEWBORNS ONLY): an EXISTING keeper, past the opening, who has no tips record yet (= every save made
+  // before this deploy, Alex's live save included): this same keeper's whole save minus open.hudTips.v1, in a fresh browser.
+  // They must see NO tip, with the HUD up and nothing holding it, and be saved as having seen them all (the migration).
+  const dump = await ev(`JSON.stringify(Object.fromEntries(Object.keys(localStorage).filter(k => !k.includes('open.hudTips.v1')).map(k => [k, localStorage.getItem(k)])))`) as string
+  const contUrl = p.url()
+  const q: Page = await (await br.createBrowserContext()).newPage()
+  await q.setViewport({ width: 1280, height: 800 })
+  const errs2: string[] = []; q.on('pageerror', e => errs2.push(String(e).slice(0, 200)))
+  await q.evaluateOnNewDocument('window.__name = (f) => f')
+  await q.evaluateOnNewDocument(`(() => { try { if (location.origin === ${JSON.stringify(new URL(url).origin)} && !sessionStorage.getItem('m517seed')) { sessionStorage.setItem('m517seed', '1'); const o = JSON.parse(${JSON.stringify(dump)}); for (const k in o) localStorage.setItem(k, o[k]) } } catch (e) {} })()`)
+  await q.evaluateOnNewDocument(REC)
+  const clk2 = await installGameClock(q)
+  const evq = (s: string) => q.evaluate(s) as Promise<any>
+  await q.goto(contUrl, { waitUntil: 'load', timeout: 240000 })
+  ok(await poll(() => evq(`!!document.querySelector('[data-hud="clock"]')`), 240000), 'existing keeper: on the continent, the HUD is up')
+  ok(!!(await evq('window.__spine && window.__spine.state() && window.__spine.state().intro')), 'existing keeper: past the opening (Veyra heard)')
+  await q.mouse.click(640, 520)
+  let freeMs = 0, lastT = 0
+  const free = await waitFor(clk2, async () => {   // the HUD free (no hold) for a full tip cycle's worth of game time: a tip WOULD have shown by now
+    const h = await evq('window.__hudTip || null') as { held: boolean } | null, t = Date.now()
+    if (h && !h.held && lastT) freeMs += t - lastT
+    lastT = t
+    return false
+  }, { gameS: 45, capRealS: 600, pollMs: 400 })
+  void free
+  ok(freeMs > 5000, `existing keeper: the HUD sat unheld (tips free to show) for ${(freeMs / 1000).toFixed(1)} s real`)
+  const rq = ((await evq('window.__m517')) as { id: string | null }[]).filter(r => r.id)
+  ok(rq.length === 0 && (await evq('window.__m517max')) === 0, `existing keeper: NO tip (${JSON.stringify(rq)})`)
+  const saved2 = await evq(`Object.keys(localStorage).filter(k => k.includes('open.hudTips.v1')).map(k => localStorage.getItem(k))`) as string[]
+  ok(saved2.length === 1 && /"newborn":false/.test(saved2[0]) && WANT.every(w => saved2[0].includes(`"${w}"`)), `existing keeper: saved as all seen, not a newborn (${JSON.stringify(saved2)})`)
+  await q.screenshot({ path: `${out}/existing-keeper-1280.jpg`, type: 'jpeg', quality: 82 }).catch(() => {})
+  ok(errs2.length === 0, `existing keeper: no page errors (${errs2.slice(0, 3).join(' | ')})`)
 } finally { await br.close() }
 console.log(fails ? `${fails} FAIL` : 'ALL PASS')
 process.exit(fails ? 1 : 0)
