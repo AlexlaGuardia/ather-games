@@ -121,10 +121,16 @@ async function place(where: string) {
   }
 }
 // M513 s8: the Backbone's support mitt UNDER the fore-end, forward of the drum (the __fpGun.cradle probe, the gun's own frame)
+const UNDER_MIN = 0.443   // M513 s9: midpoint of the accepted cradle (0.466) and the s6 side fist (0.42); see the assert
 async function cradleSay(p: any, where: string) {
   const cr = await p.evaluate(() => (window as any).__fpGun?.cradle?.() ?? null)
   say(!!cr && cr.palmUp >= 0.8, `${where}: backbone cradle: the palm faces UP (palm normal . gun up = ${cr?.palmUp})`)
-  say(!!cr && cr.under >= 0.5, `${where}: backbone cradle: the gun sits ABOVE the hand (${cr?.under} of its leather has the gun overhead)`)
+  // M513 s9: UNDER_MIN derived, not guessed (s8's 0.5 was a guess, red on the pose Alex accepted 12-09). The probe is in the gun's own
+  //   frame, so it is geometry-only (prod and dev both read 0.466): accepted s8 cradle (ba2512508) 0.466; the s6 side fist (SUPPORT_CRADLE
+  //   empty + backbone ML_DY -0.012 ML_DZ -0.06, mutated on dev 12-09) 0.42. Bar at the midpoint: 0.023 each side. ★ A THIN split: this
+  //   share barely tells a side fist from a cradle; palmUp (0.98 vs -0.30) and fwd (0.594 vs 0.441) carry the discrimination.
+  //   One-sided on purpose: a hand tucked further under hides behind the gun (s8 read) but no such pose is measured, so no top bar yet.
+  say(!!cr && cr.under >= UNDER_MIN, `${where}: backbone cradle: the gun sits ABOVE the hand (${cr?.under} of its leather has the gun overhead, want >= ${UNDER_MIN}: accepted s8 0.466, s6 side fist 0.42)`)
   say(!!cr && cr.below >= 0.5, `${where}: backbone cradle: leather shows BELOW the barrel's underside (${cr?.below} of it under y ${cr?.bellyY})`)
   say(!!cr && cr.fwd >= 0.5 && cr.fwd <= 0.95, `${where}: backbone cradle: FORWARD on the fore-end, drum 0 -> muzzle 1 = ${cr?.fwd} (mid z ${cr?.mid?.[2]}, drum ${cr?.drumZ}, muzzle ${cr?.muzzleZ})`)
   say(!!cr && cr.onScreen >= 0.9, `${where}: backbone cradle: the hand is in frame (${cr?.onScreen})`)
