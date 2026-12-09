@@ -91,7 +91,7 @@ try {
   await waitGameSeconds(clk, 1); await shot('b-courser-outside-the-door.png')
   // ── (C) GET IN ──
   { const rx = Math.cos(at.yaw), rz = -Math.sin(at.yaw); await tp(at.x + rx * 1.8, at.z + rz * 1.8, at.yaw) }
-  ok((await waitFor(clk, async () => /E · Get in/.test(await text()), { gameS: 4 })).ok, '(C) beside it: "E · Get in"')
+  ok((await waitFor(clk, async () => /E · Get in/i.test(await text())   /* the prompt chip is CSS-uppercased: innerText reads 'E · GET IN' (m402-s3 uses /i too) */, { gameS: 4 })).ok, '(C) beside it: "E · Get in"')
   await shot('c-get-in.png')
   await p.keyboard.press('KeyE')
   ok((await waitFor(clk, async () => (await car()).mode === 'drive', { gameS: 4 })).ok, '(C) E: at the wheel')
