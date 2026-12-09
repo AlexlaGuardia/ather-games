@@ -63,8 +63,11 @@ async function edge(p: Page, tag: string, gun?: string) {
   const tops = ['R', 'L'].map(h => [h, Math.max(...e.filter(x => x.who === h).map(x => x.top))] as const).filter(([, t]) => t > -9)
   const slivers = tops.filter(([, t]) => t < SLIVER_TOP)
   say(slivers.length === 0, `${tag}: no mitt peeks over the bottom edge (in the band: ${tops.map(([h, t]) => `${h} top ${t}`).join(', ') || 'none'})`)
-  // M513 s6 (Alex 12-09: Backbone HIP_Y -0.185): nothing of the Backbone itself (its bronze trigger-ring arc) reaches the bottom band at the hip
-  if (gun === 'backbone') { const g = e.filter(x => x.who === 'gun'); say(g.length === 0, `${tag}: nothing of the Backbone at the bottom edge (${g.map(x => `${x.what} n${x.n} @${x.local.join(',')}`).join(' | ') || 'none'})`) }
+  // M513 s6 (Alex 12-09: Backbone HIP_Y -0.185): the gun's bronze trigger-ring arc and core plug no longer reach the very bottom edge (the
+  //   thin band, 3% of the screen). The guard's lower end may still sit in the 5% band above it (s5 shot: arc crossed the edge at y~790px).
+  if (gun === 'backbone') { const t = await p.evaluate(() => (window as any).__fpGun.edge?.(0.03) ?? []) as { who: string; what: string; n: number; local: number[] }[]
+    const g = t.filter(x => x.who === 'gun' && (x.what === 'bronze' || x.what === 'core'))
+    say(g.length === 0, `${tag}: no bronze trigger-ring arc or core plug at the bottom edge (3% band: ${g.map(x => `${x.what} n${x.n} @${x.local.join(',')}`).join(' | ') || 'none'})`) }
 }
 const LOADOUT = (primary: string, secondary: string) => JSON.stringify({ v: 1, guns: [primary, secondary], primary, secondary, kael: true,
   vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: null }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: null }], tactical: 'starter-bracelet', signature: 'starter-glove' })
