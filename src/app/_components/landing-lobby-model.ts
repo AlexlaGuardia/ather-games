@@ -4,8 +4,22 @@ import type { Roster } from '@/lib/keeper-roster'
 
 /** M411 fix (Alex 12-06: "a chord can only hold four"): FOUR places on the stage, yours included. */
 export const CHORD_CAP = 4
-/** Where each place stands (stage x, metres), the Departures pad's spacing: you inside-left, mates out from there. */
-export const STAGE_SLOT_X = [-0.575, -1.725, 0.575, 1.725] as const
+/**
+ * Where each place stands (stage x, metres): you inside-left, mates out from there.
+ * M411 s3 (Alex 12-08 "too CRAMPED: scale the keepers + spirits down ... spread everyone out more"): THE LAYOUT SET.
+ * Old -> new: slots +-0.575/+-1.725 (1.15 apart) -> +-0.85/+-2.55 (1.7 apart); trio spread 0.38 -> 0.42, back -1.15 -> -1.75,
+ * max height 0.62 -> 0.5; camera fit half-extents 2.45 x 1.4 -> 3.5 x 1.95 (the figures draw ~28% smaller on screen: their
+ * world size is kept, the camera stands back); floor disc r 2.75 @ z -0.3 -> r 3.45 @ z -0.75 (now the whole disc is in frame).
+ */
+export const STAGE_SLOT_X = [-0.85, -2.55, 0.85, 2.55] as const
+/** what the camera keeps in frame (half-extents, metres, at the places' depth) and where it looks */
+export const STAGE_FIT = { halfW: 3.5, halfH: 1.95, lookY: 0.75 } as const
+/** the floor disc (radius, centre z) every figure stands on */
+export const STAGE_FLOOR = { r: 3.45, z: -0.75 } as const
+/** footprint radii for the no-overlap test: a keeper body, and a spirit at TRIO_MAX_H (a spirit's body is ~0.8 of its height wide) */
+export const KEEPER_FOOT_R = 0.32
+/** you stand a step forward of the team */
+export const YOU_FORWARD = 0.3
 /** Screen order, left to right (the slot indices). */
 export const STAGE_ORDER = [1, 0, 2, 3] as const
 
@@ -31,14 +45,33 @@ export function spotSlot(seats: readonly StageSeat[], selected: string | null): 
 }
 
 /** Where spirit i of n stands, relative to her keeper (x across, z behind): a row of up to three at her back. */
-export const TRIO_SPREAD = 0.38, TRIO_BACK = -1.15
+export const TRIO_SPREAD = 0.42, TRIO_BACK = -1.75
 export function trioPlace(i: number, n: number): { x: number; z: number } {
   const c = Math.min(Math.max(n, 1), 3)
   return { x: (i - (c - 1) / 2) * TRIO_SPREAD, z: TRIO_BACK - (c === 3 && i === 1 ? 0.15 : 0) }
 }
 /** A spirit is drawn no taller than this behind her keeper (a big form stays behind, not over, the keeper's head). */
-export const TRIO_MAX_H = 0.62
+export const TRIO_MAX_H = 0.5
+export const SPIRIT_FOOT_R = TRIO_MAX_H * 0.4
 export const trioScale = (h: number) => (h > TRIO_MAX_H ? TRIO_MAX_H / h : 1)
+
+/** Where the spotlight lands (stage x): the spotlit place's x. */
+export function spotX(seats: readonly StageSeat[], selected: string | null): number {
+  return STAGE_SLOT_X[spotSlot(seats, selected)]
+}
+
+/** Every figure standing on the stage as a floor footprint (x, z, radius): each member's keeper and her trio. For the layout test. */
+export function stageFigures(seats: readonly StageSeat[]): { kind: 'keeper' | 'spirit'; slot: number; x: number; z: number; r: number }[] {
+  const out: { kind: 'keeper' | 'spirit'; slot: number; x: number; z: number; r: number }[] = []
+  for (const s of seats) {
+    if (!s.member) continue
+    const z0 = s.member.you ? YOU_FORWARD : 0
+    out.push({ kind: 'keeper', slot: s.slot, x: s.x, z: z0, r: KEEPER_FOOT_R })
+    const n = Math.min(s.member.trio.length, 3)
+    for (let i = 0; i < n; i++) { const p = trioPlace(i, n); out.push({ kind: 'spirit', slot: s.slot, x: s.x + p.x, z: z0 + p.z, r: SPIRIT_FOOT_R }) }
+  }
+  return out
+}
 
 /** Who sees the lobby handle: a signed-in save owner AND the site owner (the owner flag, until Alex rules it public). */
 export function showLobby(saveOwner: string | null, isOwner: boolean): boolean {

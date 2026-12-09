@@ -1,5 +1,5 @@
 // M411 s1 landing lobby model. Run: npx tsx src/app/_components/landing-lobby-model.test.ts
-import { chordMates, showLobby, lobbyKeepers, stageSeats, spotSlot, trioPlace, trioScale, CHORD_CAP, STAGE_SLOT_X, STAGE_ORDER, TRIO_MAX_H, type StageMember } from './landing-lobby-model'
+import { chordMates, showLobby, lobbyKeepers, stageSeats, spotSlot, spotX, stageFigures, trioPlace, trioScale, CHORD_CAP, STAGE_SLOT_X, STAGE_ORDER, STAGE_FIT, STAGE_FLOOR, TRIO_MAX_H, type StageMember } from './landing-lobby-model'
 import type { Roster } from '@/lib/keeper-roster'
 
 let pass = 0
@@ -72,6 +72,38 @@ ok(cm[2].look === null && cm[2].trio.length === 0, 'a dress that fails the clien
 ok(chordMates(roll, { id: 'b_me', browser: 'b_me' }, L, T).every(m => m.id !== 'u_me'), 'a guest (browser id) is matched by look too')
 ok(chordMates(roll, { id: null, browser: null }, L, T).length === 4, 'no identity yet: nobody is filtered as you')
 ok(stageSeats({ id: 'u_me', name: 'Me', look: 'aaa', trio: [], you: true }, cm).filter(s => s.member).length === 4, 'you + 3 real mates fill the stage')
+
+// M411 s3 (Alex 12-08 "too CRAMPED"): the layout at FULL CHORD, every trio full: inside the stage, nobody overlaps, spot on the pick
+{
+  const full = stageSeats(me, ['a', 'b', 'c'].map(x => mem(x, ['f', 'o', 'r'])))
+  const figs = stageFigures(full)
+  ok(figs.filter(f => f.kind === 'keeper').length === 4 && figs.filter(f => f.kind === 'spirit').length === 12, `full chord: 4 keepers + 12 spirits (${figs.length})`)
+  const offFloor = figs.filter(f => Math.hypot(f.x, f.z - STAGE_FLOOR.z) + f.r > STAGE_FLOOR.r)
+  ok(offFloor.length === 0, `every figure stands inside the floor disc (${offFloor.map(f => `${f.kind}@${f.slot} ${f.x.toFixed(2)},${f.z.toFixed(2)}`).join(' ')})`)
+  const offFrame = figs.filter(f => Math.abs(f.x) + f.r > STAGE_FIT.halfW)
+  ok(offFrame.length === 0, `every figure inside the camera's kept width (${offFrame.length} out)`)
+  const hits: string[] = []
+  for (let i = 0; i < figs.length; i++) for (let j = i + 1; j < figs.length; j++) {
+    const a = figs[i], b = figs[j]
+    if (Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r) hits.push(`${a.kind}@${a.slot}/${b.kind}@${b.slot}`)
+  }
+  ok(hits.length === 0, `no two figures overlap at full chord (${hits.join(' ')})`)
+  // room to breathe between teams: 0.4 m of floor between one team's outer figure and the next (12-06 layout: -0.11, overlapping)
+  const gap = Math.min(...[0, 1, 2].map(k => {
+    const xs = (slot: number) => figs.filter(f => f.slot === slot)
+    const L = xs(STAGE_ORDER[k]), R = xs(STAGE_ORDER[k + 1])
+    return Math.min(...R.map(f => f.x - f.r)) - Math.max(...L.map(f => f.x + f.r))
+  }))
+  ok(gap >= 0.4, `teams stand apart (closest gap ${gap.toFixed(2)} m >= 0.4 m)`)
+  // spirits stand well behind (not at the feet) and smaller
+  ok(figs.filter(f => f.kind === 'spirit').every(f => f.z <= -1.5 + (f.slot === 0 ? 0.3 : 0)), 'the trio stands well back of the keeper (>= 1.5 m)')
+  ok(TRIO_MAX_H <= 0.5, 'a spirit draws no taller than 0.5 m on the stage')
+  for (const pick of [null, 'me', 'a', 'b', 'c']) {
+    const want = STAGE_SLOT_X[full.find(s => s.member?.id === (pick ?? 'me'))!.slot]
+    ok(spotX(full, pick) === want, `spotlight target = the picked place (${pick} -> ${spotX(full, pick)})`)
+  }
+  ok(spotX(full, 'gone') === STAGE_SLOT_X[0], 'spotlight on a pick who left: back to your place')
+}
 
 if (fails.length) { console.error(`FAIL ${fails.length}:\n  ${fails.join('\n  ')}`); process.exit(1) }
 console.log(`landing-lobby-model: ${pass}/0`)

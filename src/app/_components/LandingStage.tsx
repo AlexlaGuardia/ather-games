@@ -16,7 +16,7 @@ import type { Look } from '@/app/shimmer/open/shared/keeper-look'
 import { SpiritFigure, useSpiritRig } from '@/app/shimmer/open/ather/spirit-model'
 import { rigLook } from '@/app/shimmer/open/ather/spirit-models'
 import { remoteLook, type TrioEntry } from '@/app/shimmer/open/ather/spirit-share'
-import { STAGE_SLOT_X, spotSlot, trioPlace, trioScale, type StageSeat } from './landing-lobby-model'
+import { STAGE_FIT, STAGE_FLOOR, YOU_FORWARD, spotSlot, spotX, trioPlace, trioScale, type StageSeat } from './landing-lobby-model'
 
 export type Seat = StageSeat<Look, TrioEntry>
 const GOLD = '#d4a843'
@@ -24,11 +24,13 @@ const GOLD = '#d4a843'
 /** what the checks read (window.__landingStage.info()): the places, the spotlit one, and the scene's cost */
 const INFO = { seats: [] as { slot: number; id: string | null; you: boolean; spirits: number }[], spot: 0, calls: 0, tris: 0, spirits: 0,
   /** what the SCENE holds (not the DOM): each drawn keeper body's height and x, each drawn spirit's keeper */
-  bodies: [] as { id: string; h: number; x: number }[], drawnSpirits: 0 }
+  bodies: [] as { id: string; h: number; x: number }[], drawnSpirits: 0,
+  /** M411 s3: the spotlight's target x, and every drawn figure's screen box in NDC (-1..1 = inside the canvas) */
+  spotX: 0, ndc: null as null | { x0: number; x1: number; y0: number; y1: number } }
 if (typeof window !== 'undefined') (window as unknown as { __landingStage?: unknown }).__landingStage = { info: () => JSON.parse(JSON.stringify(INFO)) }
 
-// four places + the names under them + a trio's height above, with a margin (half-extents, metres)
-const FIT_HALF_W = 2.45, FIT_HALF_H = 1.4, LOOK_Y = 0.7
+// four places + the names under them + a trio's height above, with a margin (half-extents, metres): the model's layout set
+const FIT_HALF_W = STAGE_FIT.halfW, FIT_HALF_H = STAGE_FIT.halfH, LOOK_Y = STAGE_FIT.lookY
 function CameraFit() {
   const { camera, size } = useThree()
   const last = useRef('')
@@ -47,24 +49,31 @@ function CameraFit() {
 }
 
 /** the scene's draw cost, sampled after each frame (gl.info resets per frame) */
-function Meter({ seats, spot }: { seats: Seat[]; spot: number }) {
-  const gl = useThree(s => s.gl), scene = useThree(s => s.scene)
+function Meter({ seats, spot, sx }: { seats: Seat[]; spot: number; sx: number }) {
+  const gl = useThree(s => s.gl), scene = useThree(s => s.scene), camera = useThree(s => s.camera)
   useEffect(() => {
     INFO.seats = seats.map(s => ({ slot: s.slot, id: s.member?.id ?? null, you: !!s.member?.you, spirits: s.member?.trio.length ?? 0 }))
-    INFO.spot = spot
+    INFO.spot = spot; INFO.spotX = sx
     INFO.spirits = seats.reduce((n, s) => n + (s.member?.trio.length ?? 0), 0)
-  }, [seats, spot])
+  }, [seats, spot, sx])
   // priority 0 (a positive one would take the render over): read before this frame draws = the LAST frame's totals
-  const box = useMemo(() => new THREE.Box3(), []), tick = useRef(0)
+  const box = useMemo(() => new THREE.Box3(), []), tick = useRef(0), v = useMemo(() => new THREE.Vector3(), [])
   useFrame(() => {
     INFO.calls = gl.info.render.calls; INFO.tris = gl.info.render.triangles
     if (tick.current++ % 20) return   // the scene walk is for the checks: a few times a second is plenty
     const bodies: typeof INFO.bodies = []; let sp = 0
+    let n: typeof INFO.ndc = null
+    const onScreen = () => {   // the box's 8 corners through the camera, folded into one NDC box
+      for (let c = 0; c < 8; c++) {
+        v.set(c & 1 ? box.max.x : box.min.x, c & 2 ? box.max.y : box.min.y, c & 4 ? box.max.z : box.min.z).project(camera)
+        n = n ? { x0: Math.min(n.x0, v.x), x1: Math.max(n.x1, v.x), y0: Math.min(n.y0, v.y), y1: Math.max(n.y1, v.y) } : { x0: v.x, x1: v.x, y0: v.y, y1: v.y }
+      }
+    }
     scene.traverse(o => {
-      if (o.name === 'lobby-body') { box.setFromObject(o); if (!box.isEmpty()) bodies.push({ id: String(o.userData.id), h: +(box.max.y - box.min.y).toFixed(2), x: +((box.max.x + box.min.x) / 2).toFixed(2) }) }
-      else if (o.name === 'lobby-spirit') { box.setFromObject(o); if (!box.isEmpty()) sp++ }
+      if (o.name === 'lobby-body') { box.setFromObject(o); if (!box.isEmpty()) { bodies.push({ id: String(o.userData.id), h: +(box.max.y - box.min.y).toFixed(2), x: +((box.max.x + box.min.x) / 2).toFixed(2) }); onScreen() } }
+      else if (o.name === 'lobby-spirit') { box.setFromObject(o); if (!box.isEmpty()) { sp++; onScreen() } }
     })
-    INFO.bodies = bodies; INFO.drawnSpirits = sp
+    INFO.bodies = bodies; INFO.drawnSpirits = sp; INFO.ndc = n
   })
   return null
 }
@@ -113,7 +122,7 @@ const plate: React.CSSProperties = { width: 120, textAlign: 'center', textShadow
 function Member({ seat, lit, onPick }: { seat: Seat; lit: boolean; onPick: () => void }) {
   const m = seat.member!
   return (
-    <group position={[seat.x, 0, m.you ? 0.3 : 0]}>
+    <group position={[seat.x, 0, m.you ? YOU_FORWARD : 0]}>
       {/* the keeper turns a little toward the middle of the team */}
       <group name="lobby-body" userData={{ id: m.id }} onClick={(ev) => { ev.stopPropagation(); onPick() }}>
         {m.look && <KeeperFigure look={m.look} yaw={-seat.x * 0.12} />}
@@ -143,22 +152,22 @@ function OpenPlace({ x }: { x: number }) {
 }
 
 export default function LandingStage({ seats, selected, onPick }: { seats: Seat[]; selected: string | null; onPick: (id: string) => void }) {
-  const spot = spotSlot(seats, selected)
+  const spot = spotSlot(seats, selected), sx = spotX(seats, selected)
   return (
     <Canvas data-testid="lobby-stage" dpr={[1, 1.5]} camera={{ position: [0, 1.4, 6], fov: 34 }} gl={{ antialias: true, alpha: true }} style={{ background: 'transparent' }}>
       <CameraFit />
-      <Meter seats={seats} spot={spot} />
+      <Meter seats={seats} spot={spot} sx={sx} />
       {/* a dim house light so the whole team reads; the spotlight carries the pick */}
       <hemisphereLight args={['#c9d4ff', '#2a2116', 0.55]} />
       <directionalLight position={[-3, 4, 3]} intensity={0.35} />
-      <Spotlight x={STAGE_SLOT_X[spot]} />
+      <Spotlight x={sx} />
       {/* the stage floor: a dark disc with a thin gold edge */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, -0.3]}>
-        <circleGeometry args={[2.75, 64]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, STAGE_FLOOR.z]}>
+        <circleGeometry args={[STAGE_FLOOR.r, 64]} />
         <meshStandardMaterial color="#14131a" roughness={0.95} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, -0.3]}>
-        <ringGeometry args={[2.68, 2.75, 96]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, STAGE_FLOOR.z]}>
+        <ringGeometry args={[STAGE_FLOOR.r - 0.07, STAGE_FLOOR.r, 96]} />
         <meshBasicMaterial color={GOLD} transparent opacity={0.55} />
       </mesh>
       {seats.map(s => s.member
