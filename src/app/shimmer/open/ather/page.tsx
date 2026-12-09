@@ -209,7 +209,7 @@ import { useLoadout } from '../shared/loadout'
 import { pitstopsUnlocked, type PlaceLike, type Pitstop } from '../continent/pitstops'
 import { mapDoors, runeHoldOpen } from './map-doors'   // M181: Rune Hold's door waits for its unlock
 import { tileCentreWorld, BIOME, BIOME_NAME, type Wilds, type Tree, type Crystal } from './wilds'
-import { loadIndex, makeWorld, stream, releaseTo, tileOf, zonesOf, wanted, TILE_M, WILDS_RELEASE_MS, type WildsWorld } from './wilds-world'
+import { loadIndex, makeWorld, stream, releaseTo, releasesAt, tileOf, zonesOf, wanted, TILE_M, WILDS_RELEASE_MS, type WildsWorld } from './wilds-world'
 import { makeVoids, FALL_LIP, type VoidField } from './wilds-voids'
 import { ensureEdits, voidEditsLive, zonesJsonLive, propsJsonLive, groundPaintLive, districtEditsLive } from './wilds-edits'   // M104: the void brush layer
 import { startFall, stepFall, type FallState } from './void-fall'
@@ -2220,7 +2220,7 @@ function AtherSliceGame() {
   useEffect(() => { closeGate() }, [zone.kind, closeGate])   // a Gate never leaves the zone
   // M9 (11-22): a minute at home gives the Wilds' tiles back (back to the boot set round Greg's waymark); a hop back sooner keeps them
   useEffect(() => {
-    if (zone.kind !== 'plot' || !ww) return
+    if (!releasesAt(zone.kind) || !ww) return   // M514: the Glade is home too for a newcomer
     const id = setTimeout(() => { if (releaseTo(ww, GREG_WAYMARK.x, GREG_WAYMARK.z)) setWrev(ww.rev) }, WILDS_RELEASE_MS)
     return () => clearTimeout(id)
   }, [zone.kind, ww])

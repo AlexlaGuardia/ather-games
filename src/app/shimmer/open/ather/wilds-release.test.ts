@@ -1,5 +1,6 @@
 // BETA M9 (11-22): releaseTo gives the Wilds' tiles back at home: only the anchor's ring of 9 stays, nothing is loaded.
-import { makeWorld, releaseTo, wanted, type TileIndex } from './wilds-world'
+import { makeWorld, releaseTo, releasesAt, wanted, type TileIndex } from './wilds-world'
+import { readFileSync } from 'fs'
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL ' + m) } }
 // a 7x7 grid of tiles centred on (0, 0)
@@ -20,4 +21,20 @@ ok(!releaseTo(w, 0, 0) && w.rev === rev0 + 1, 'a second release is a no-op (no r
 // a keeper standing at the anchor loses nothing
 const w2 = makeWorld({ tiles } as unknown as TileIndex); for (const n of wanted(w2, 0, 0)) w2.loaded.set(n, fake)
 ok(!releaseTo(w2, 0, 0) && w2.loaded.size === 9, 'a keeper whose tiles are the anchor ring loses nothing')
+// BETA M514 (12-09): the Glade is home too (a newcomer's home before the garden opens); the plot stays as it was, the Wilds never
+ok(releasesAt('glade'), 'M514: arriving in the Glade starts the give-back')
+ok(releasesAt('plot'), 'M514: arriving on the plot still starts the give-back (unchanged)')
+ok(!releasesAt('wilds'), 'M514: never in the Wilds (stream() owns eviction there)')
+// a newcomer's trip -> the Glade: far tiles go, Greg's ring (where the Glade's gate lands) stays whole
+const w3 = makeWorld({ tiles } as unknown as TileIndex)
+for (const n of wanted(w3, 0, 0)) w3.loaded.set(n, fake)
+for (let ty = 1; ty <= 3; ty++) for (let tx = 1; tx <= 3; tx++) w3.loaded.set(`t${tx}_${ty}`, fake)
+const farBefore = [...w3.loaded.keys()].filter(n => !wanted(w3, 0, 0).includes(n)).length
+ok(releasesAt('glade') && releaseTo(w3, 0, 0) && farBefore > 0, `M514: Glade arrival drops the ${farBefore} far tiles`)
+ok(w3.loaded.size === 9 && wanted(w3, 0, 0).every(n => w3.loaded.has(n)), `M514: Greg's ring stays whole for the Glade's way out (${w3.loaded.size})`)
+// the page wires the effect through releasesAt, and the Glade never reads w.loaded (it draws from its own layer)
+const page = readFileSync(new URL('./page.tsx', import.meta.url), 'utf8')
+ok(/if \(!releasesAt\(zone\.kind\) \|\| !ww\) return[^\n]*\n\s*const id = setTimeout\(\(\) => \{ if \(releaseTo\(ww, GREG_WAYMARK/.test(page), 'M514: page.tsx gates the M9 release timer on releasesAt(zone.kind)')
+const glade = readFileSync(new URL('./glade-cluster.ts', import.meta.url), 'utf8')
+ok(!/\.loaded\b/.test(glade), "M514: glade-cluster.ts reads nothing from the Wilds' loaded tiles (its own assets are not released)")
 console.log(`wilds-release: ${pass} passed, ${fail} failed`); if (fail) process.exit(1)

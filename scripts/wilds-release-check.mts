@@ -7,7 +7,9 @@
 //   4. home again, 75 s: only boot-ring tiles remain, and the heap is back within 25% of the boot plot (M9's give-back line)
 //   5. back to the far waymark after the release: it arrives (the tiles re-parse behind the veil, sliced), worst frame in the
 //      4 s after arrival is REPORTED (SwiftShader inflates ms; compare the two hops, not the absolute)
-//   npx tsx scripts/wilds-release-check.mts [--url https://ather.games] [--size 390x844]
+//   --glade (BETA M514 12-09): a fresh UNFOLDED keeper, whose home is still the Glade: the same legs with home = the Glade, plus
+//      6. the Glade still draws after the give-back (draw calls within 20% of its grace-window reading, its doors still there)
+//   npx tsx scripts/wilds-release-check.mts [--url https://ather.games] [--size 390x844] [--glade]
 import puppeteer from 'puppeteer-core'
 import { readFileSync } from 'fs'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
@@ -25,7 +27,8 @@ const farMark = { kind: 'waymark', w: { id: 'm9-far', tile: far.name, x: far.nod
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await br.newPage(); await p.setViewport({ width: VW, height: VH })
 await p.evaluateOnNewDocument('window.__name = (f) => f')   // tsx wraps named functions in __name(): without this the rAF logger throws and the frame numbers read 0
-const FOLD = !process.argv.includes('--mut-unfolded')   // --mut-unfolded: the fresh unfolded keeper of before -> home is the Glade, 3a/4a red
+const FOLD = !process.argv.includes('--glade')   // M514: --glade = the fresh unfolded keeper, home is the Glade (s28's --mut-unfolded, now a leg of its own)
+const HOME: 'plot' | 'glade' = FOLD ? 'plot' : 'glade'
 await p.evaluateOnNewDocument((fold: boolean) => {
   localStorage.setItem('ather:shimmer:birthRune', 'star')
   // M446 s28: since M208 'home' is the Green (zone 'plot', where the M9 release runs) only once the garden is open (garden-fold
@@ -43,8 +46,8 @@ const loaded = () => A('wildsLoaded') as Promise<string[]>
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 // travel and time it: call -> zone flips; then the worst rAF frame in the 4 s after arrival
-const hop = async (d: unknown, to: 'wilds' | 'plot') => {
-  for (let k = 0; k < (to === 'plot' ? 3 : 20) && (await A('zone')) !== to; k++) {
+const hop = async (d: unknown, to: 'wilds' | 'plot' | 'glade') => {
+  for (let k = 0; k < (to !== 'wilds' ? 3 : 20) && (await A('zone')) !== to; k++) {
     const t0 = await p.evaluate(() => performance.now()); await A('travel', d)
     const got = await p.waitForFunction((z: string) => (window as any).__ather.zone() === z, { timeout: 60000, polling: 100 }, to).then(() => true).catch(() => false)
     if (!got) { await sleep(3000); continue }
@@ -64,13 +67,20 @@ ok(boot.length > 0 && boot.every(n => bootRing.has(n)), `1. boot: ${boot.length}
 const h1 = await hop(farMark, 'wilds'); await sleep(4000)
 const atFar = await loaded()
 ok(!!h1 && atFar.some(n => farRing.has(n) && !bootRing.has(n)), `2. at the far waymark: ${atFar.length} tiles, far ones in (${h1 ? `${h1.ms} ms to arrive` : 'never arrived'})`)
-ok(!!(await hop({ kind: 'home' }, 'plot')), `3. home = the Green (zone ${await A('zone')}): where the M9 release runs`); await sleep(20000)
+ok(!!(await hop({ kind: 'home' }, HOME)), `3. home = ${HOME === 'plot' ? 'the Green' : 'the Glade (unfolded newcomer)'} (zone ${await A('zone')}): where the M9 release runs`); await sleep(20000)
 const grace = await loaded()
+const drawG = async () => ({ calls: await p.evaluate(() => (window as any).__ather.calls?.() ?? -1) as number, doors: ((await A('zoneDoors')) as unknown[] | null)?.length ?? 0 })
+const gladeGrace = HOME === 'glade' ? await drawG() : null
 ok(grace.some(n => !bootRing.has(n)), `3a. home 20 s: far tiles still held in the grace window (${grace.filter(n => !bootRing.has(n)).length} outside the boot ring)`)
 const h2 = await hop(farMark, 'wilds')
 ok(!!h2, `3b. hop back inside the window: ${h2 ? `${h2.ms} ms to arrive, worst frame after ${h2.worst} ms` : 'never arrived'}`)
-await hop({ kind: 'home' }, 'plot'); await sleep(75000)
+await hop({ kind: 'home' }, HOME); await sleep(75000)
 const after = await loaded(), heap1 = await heap()
+if (gladeGrace) {
+  const g1 = await drawG()
+  ok((await A('zone')) === 'glade' && gladeGrace.calls > 0 && g1.calls >= gladeGrace.calls * 0.8 && g1.doors > 0 && g1.doors === gladeGrace.doors,
+    `6. the Glade still draws after the give-back: ${g1.calls} draw calls (grace window ${gladeGrace.calls}), ${g1.doors} doors (was ${gladeGrace.doors})`)
+}
 ok(after.every(n => bootRing.has(n)), `4a. home 75 s: only boot-ring tiles left (${after.length}: ${after.join(',')})`)
 ok(heap1 <= heap0 * 1.25, `4b. heap given back: ${heap1} MB vs the boot plot's ${heap0} MB (${((heap1 / heap0 - 1) * 100).toFixed(1)}%, line +25%)`)
 const h3 = await hop(farMark, 'wilds'); await sleep(3000)

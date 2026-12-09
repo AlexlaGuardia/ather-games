@@ -184,6 +184,11 @@ export function releaseTo(w: WildsWorld, x: number, z: number): boolean {
 }
 /** how long home must last before the Wilds' tiles go (a hop back inside it stays instant) */
 export const WILDS_RELEASE_MS = 60_000
+/** BETA M514 (12-09): the zones that count as 'home' for the give-back. The Green ('plot') since M9; the Glade too, since a
+ *  newcomer whose home is still the Glade (garden not open yet) otherwise kept the far tiles of a trip for the whole session.
+ *  The Glade draws from its own layer (useGladeLayer), never from w.loaded, and releaseTo keeps Greg's ring (the Glade's gate
+ *  lands there), so nothing the Glade needs is dropped. Never the Wilds: stream() owns eviction there. */
+export function releasesAt(zone: 'plot' | 'wilds' | 'glade'): boolean { return zone === 'plot' || zone === 'glade' }
 
 export async function loadIndex(base = wildsBase()): Promise<TileIndex> {   // M396 s1: ?ather2=1 = the v2 map
   const r = await meteredFetch(`${base}/tiles.json`, 'wilds')   // M187: counts toward the load screen's percent; if (!r.ok) throw new Error(`wilds index ${r.status}`)
