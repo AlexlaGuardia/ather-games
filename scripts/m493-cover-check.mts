@@ -3,8 +3,8 @@
 // PASS =
 //   v1 the dressed map is live: __crucible.props >= 500 clusters, every City chamber + street arm + Dawn quarter + Throne side +
 //      the Vault holds some, parts >= 3500
-//   v2 COLLISION: the keeper walking (W held, 4 game s) into a fallen lintel in a City chamber stops at it; control: the same
-//      keeper walking the other way from the same spot moves >= 2 m (the walker was not frozen)
+//   v2 COLLISION (solo page, no bots): the keeper walking (W held, 4 game s) into a fallen lintel, then a machine vat, in a City
+//      chamber never gets past its far side and never rises over it; control: walking the other way from the same spot moves >= 2 m
 //   v3 the status floor line follows a PINNED camera (s9 known bug): pinned over the Dawn reads 'Dawn', pinned in a City street
 //      reads 'City', pinned on the Throne reads 'Throne'
 //   v4 frame cost: calls / tris / frame ms at the whole-map pose and the street pose, dressed vs &cdress=0 (same session, logged)
@@ -91,24 +91,31 @@ const zones: Record<string, number> = {}; for (const c of C.props) zones[c.zone]
 const NEED = ['NW', 'NE', 'SE', 'SW', 'st-N', 'st-E', 'st-S', 'st-W', 'dawn-NW', 'dawn-NE', 'dawn-SE', 'dawn-SW', 'throne-W', 'throne-E', 'vault']
 ok(C.props.length >= 500 && C.parts >= 3500 && NEED.every(z => (zones[z] ?? 0) > 0), `v1. dressed: ${C.props.length} clusters, ${C.parts} parts, per zone ${JSON.stringify(zones)}`)
 
-// ── v2 collision: walk into a fallen lintel ──
+// ── v2 collision, on a SOLO Crucible page (no squads: a match's bots knock the keeper about, run 1 hopped a lintel mid-walk) ──
 {
-  const L = C.props.filter(c => c.set === 'lintel' && c.zone === 'NW').sort((a, b) => Math.hypot(a.x - (C.cx - 110), a.z - (C.cz - 110)) - Math.hypot(b.x - (C.cx - 110), b.z - (C.cz - 110)))[0]
-  if (!L) ok(false, 'v2. no lintel in the NW chamber')
-  else {
-    const sx = L.x1 + 2.5
-    const walk = async (yaw: number) => {
-      await p.evaluate((x: number, z: number, yw: number, y: number) => { const a = (window as any).__ather; a.tp(x, z, yw, y); a.look(yw, 0) }, sx, L.z, yaw, C.y + 0.2)
-      await waitGameSeconds(clk, 1.5)
-      await p.evaluate((yw: number) => (window as any).__ather.look(yw, 0), yaw)
-      await p.keyboard.down('KeyW'); await waitGameSeconds(clk, 4); await p.keyboard.up('KeyW'); await waitGameSeconds(clk, 0.5)
-      return p.evaluate(() => { const s = (window as any).__ather.state(); return { px: s.px, py: s.py, pz: s.pz } }) as Promise<{ px: number; py: number; pz: number }>
-    }
-    const into = await walk(Math.PI / 2)   // facing -x, into the lintel
-    const away = await walk(-Math.PI / 2)  // facing +x, the open side
-    ok(into.px > L.x && Math.abs(into.py - C.y) < 0.6, `v2. into the lintel (its middle x ${(L.x - C.cx).toFixed(1)}, near face ${(L.x1 - C.cx).toFixed(1)}): stopped at x ${(into.px - C.cx).toFixed(1)}, y ${(into.py - C.y).toFixed(2)} over the floor`)
-    ok(away.px - sx >= 2, `v2. control, walking away from the same spot: moved ${(away.px - sx).toFixed(1)} m`)
+  const sp = await open(OW, 'solo'), sc = await installGameClock(sp)
+  await load(sp, '&crucible=1&pad=0')
+  const su = await waitFor(sc, () => sp.evaluate(() => !!(window as any).__crucible), { gameS: 60, minRealS: 60, capRealS: 400 })
+  await waitGameSeconds(sc, 4); await hideCard(sp)
+  const near = (set: string) => C.props.filter(c => c.set === set && c.zone === 'NW').sort((a, b) => Math.hypot(a.x - (C.cx - 110), a.z - (C.cz - 110)) - Math.hypot(b.x - (C.cx - 110), b.z - (C.cz - 110)))[0]
+  const walk = async (sx: number, z: number, yaw: number) => {
+    await sp.evaluate((x: number, z: number, yw: number, y: number) => { const a = (window as any).__ather; a.tp(x, z, yw, y); a.look(yw, 0) }, sx, z, yaw, C.y + 0.2)
+    await waitGameSeconds(sc, 1.5)
+    await sp.evaluate((yw: number) => { const w = window as any; w.__ather.look(yw, 0); const t = w.__v2 = { maxY: -1e9, minX: 1e9, maxX: -1e9, maxDz: 0, z0: w.__ather.state().pz }; clearInterval(w.__v2i); w.__v2i = setInterval(() => { const s = w.__ather.state(); t.maxY = Math.max(t.maxY, s.py); t.minX = Math.min(t.minX, s.px); t.maxX = Math.max(t.maxX, s.px); t.maxDz = Math.max(t.maxDz, Math.abs(s.pz - t.z0)) }, 30) }, yaw)
+    await sp.keyboard.down('KeyW'); await waitGameSeconds(sc, 4); await sp.keyboard.up('KeyW'); await waitGameSeconds(sc, 0.5)
+    return sp.evaluate(() => { const w = window as any; clearInterval(w.__v2i); const s = w.__ather.state(); return { px: s.px, py: s.py, pz: s.pz, ...w.__v2 } }) as Promise<{ px: number; py: number; pz: number; maxY: number; minX: number; maxX: number; maxDz: number }>
   }
+  ok(su.ok, `v2. solo Crucible page up (${su.gameS.toFixed(0)} game s)`)
+  for (const set of ['lintel', 'vat'] as const) {
+    const L = near(set)
+    if (!L) { ok(false, `v2. no ${set} in the NW chamber`); continue }
+    const sx = L.x1 + 2.5
+    const into = await walk(sx, L.z, Math.PI / 2)
+    ok(into.minX > L.x0 && into.maxY - C.y < 0.6, `v2. walking into a ${set} (footprint x ${(L.x0 - C.cx).toFixed(1)}..${(L.x1 - C.cx).toFixed(1)}): got no further than x ${(into.minX - C.cx).toFixed(1)}, highest feet ${(into.maxY - C.y).toFixed(2)} m over the floor, sideways drift ${into.maxDz.toFixed(1)} m`)
+    const away = await walk(sx, L.z, -Math.PI / 2)
+    ok(away.maxX - sx >= 2, `v2. control, walking away from the ${set} from the same spot: moved ${(away.maxX - sx).toFixed(1)} m`)
+  }
+  await sp.close()
 }
 
 // ── v3 the floor line with the camera PINNED ──
