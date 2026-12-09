@@ -1,13 +1,12 @@
-// The Wilds' path network for the season: settlements, the paths between them and Greg's stone, and where the
-// Thistledown Fair pitches (baked by scripts/bake-wilds-network.mts → public/open/wilds/network-s<N>.json).
+// The Wilds' path network for the season: settlements and the paths between them and Greg's stone (baked by
+// scripts/bake-wilds-network.mts → public/open/wilds/network-s<N>.json).
 //
-// Canon: generated free-Moglin settlements, fresh each season (ather-rework §3) · THE THISTLEDOWN FAIR, a travelling
-// fair of free Moglins that pitches its big top at a new spot on the path network each season (RULED 11-17, athernyx
-// 505c6d0). Placement, spacing, names and the tent's look = build.
+// Canon: generated free-Moglin settlements, fresh each season (ather-rework §3). The Thistledown Fair no longer roves the
+// network: it settled as the carnival inside Lingston (athernyx df89e8c; carnival.ts). M384 s4 deleted the roving tents.
 //
 // ★ PURE apart from `loadNetwork` (fetch).
 
-import { LINGSTON_CLEAR, LINGSTON_CLEARING, inKeptGround, keptEdge, KEPT_FADE } from './lingston'
+import { LINGSTON_CLEAR, LINGSTON_CLEARING, keptEdge, KEPT_FADE } from './lingston'
 import { GLADE } from './moonwell-glade'
 import { applySettlementEdits, type SettlementEdits } from './settlement-edits'   // M237
 import { wildsBase } from './wilds-base'   // M396 s3: the v2 Wilds has its own network-s1.json (bake-wilds-network --base ather2)
@@ -32,7 +31,6 @@ export const SETTLEMENT_GATHERS: Readonly<Record<SettlementBiome, readonly strin
  *  held to a trail grade. Older bakes lack it, and then the land is not sculpted (relief.ts falls back to the M16 mask). */
 /** `hw` (BETA M395 s2, ?athercret=1 only): a ROAD piece's half width for the sculpt + clearing (athercret-roads.ts); absent = PATH_HALF */
 export interface Path { a: string; b: string; pts: [number, number, number?][]; hw?: number }
-export interface Fair { x: number; z: number; yaw: number; path: string }
 /** BETA M233 (Alex 11-27, RULED Magii b4f51aa): the one troupe pitches SEVERAL tents a season, ONE contest each. */
 export const CONTESTS = ['clash', 'dash', 'smash'] as const
 export type Contest = typeof CONTESTS[number]
@@ -41,22 +39,21 @@ export const CONTEST_LABEL: Readonly<Record<Contest, string>> = { clash: 'Clash'
 /** a Clash tent's difficulty (Alex 11-27: 2 easy, 2 average, 1 difficult a season) */
 export type ClashLevel = 'easy' | 'average' | 'difficult'
 export const CLASH_LEVEL_LABEL: Readonly<Record<ClashLevel, string>> = { easy: 'Easy', average: 'Average', difficult: 'Difficult' }
-/** `settlement` (M237 s2): pitched beside this settlement by the owner's layer (World Builder > Settlements > Event tent) */
-export interface Tent extends Fair { contest: Contest; level?: ClashLevel; settlement?: string }
-/** a tent's banner/prompt words: 'Smash', 'Clash · Easy' (plain UI labels; @lark may reword) */
-export const tentLabel = (t: Pick<Tent, 'contest' | 'level'>) => t.level ? `${CONTEST_LABEL[t.contest]} · ${CLASH_LEVEL_LABEL[t.level]}` : CONTEST_LABEL[t.contest]
+/** a contest's banner/prompt words: 'Smash', 'Clash · Easy' (plain UI labels; @lark may reword) */
+export interface ContestPick { contest: Contest; level?: ClashLevel }
+export const tentLabel = (t: ContestPick) => t.level ? `${CONTEST_LABEL[t.contest]} · ${CLASH_LEVEL_LABEL[t.level]}` : CONTEST_LABEL[t.contest]
 /** THE SEASON'S TENT PLAN = DATA (Alex 11-27): how many tents of each contest, and each Clash tent's difficulty.
  *  At least five Clash (2 easy, 2 average, 1 difficult), one Dash, one Smash for now. */
-export const TENT_PLAN: readonly Pick<Tent, 'contest' | 'level'>[] = [
+export const TENT_PLAN: readonly ContestPick[] = [
   { contest: 'clash', level: 'easy' }, { contest: 'clash', level: 'easy' }, { contest: 'clash', level: 'average' },
   { contest: 'clash', level: 'average' }, { contest: 'clash', level: 'difficult' }, { contest: 'dash' }, { contest: 'smash' },
 ]
-/** `fair` = the first big top (older bakes have only it); `tents` (scripts/bake-fair-tents.mts) = every tent this season */
-export interface Network { v: 1; season: number; settlements: Settlement[]; paths: Path[]; fair: Fair | null; tents?: Tent[] }
+/** M384 s4: the roving Fair's baked `fair` / `tents` are gone (the Fair settled as the carnival in Lingston, carnival.ts) */
+export interface Network { v: 1; season: number; settlements: Settlement[]; paths: Path[] }
 
 export const FAIR_NAME = 'The Thistledown Fair'
-/** how near counts as "in" a settlement (the message line names it) and "at" the fair's door */
-export const SETTLEMENT_R = 45, FAIR_R = 34, FAIR_DOOR_R = 9
+/** how near counts as "in" a settlement (the message line names it) */
+export const SETTLEMENT_R = 45
 
 /** `layer` (BETA M237): the owner's published settlement edits (World Builder > Settlements, settlement-edits.ts) applied on top of
  *  the baked file; the World Builder itself reads the bake bare (layer = false) and draws its draft's edits over it. */
@@ -66,7 +63,7 @@ export async function loadNetwork(season = SEASON, base = wildsBase(), layer = t
     const n = withGlade((await r.json()) as Network); if (!layer) return n
     await ensureEdits()   // never throws: no layer = the bake as it is
     const rr = await withRoutes(n, applySettlementEdits(n, settlementEditsLive()), base)   // M237 s3: paths + pads follow moved/added ones
-    const m = pitchOwnerTents(rr.m, rr.siteOk)   // M237 s2: the Fair pitches beside a settlement (s3: on dry land, off the Hollows' wells)
+    const m = rr.m
     if (typeof window !== 'undefined') (window as unknown as { __atherNet?: () => Network }).__atherNet = () => m   // checks: READ only
     return m
   } catch { return null }
@@ -87,14 +84,13 @@ export async function routeSettlementDraft(baked: Network, edits: SettlementEdit
   return { net: r.m, islands: (await import('./settlement-routes')).islandIds(r.m) }
 }
 
-/** M237 s3: the raw tiles round the owner's moved/added settlements (and its tent asks) are fetched, and settlement-routes.ts
- *  routes their spurs, levels their pads and tests the tents' ground on them. Any failure = the merge as it was (s2). */
-async function withRoutes(baked: Network, m: Network, root: string): Promise<{ m: Network; siteOk?: (x: number, z: number) => boolean; routed?: true }> {
+/** M237 s3: the raw tiles round the owner's moved/added settlements are fetched, and settlement-routes.ts routes their spurs
+ *  and levels their pads on them. Any failure = the merge as it was (s2). */
+async function withRoutes(baked: Network, m: Network, root: string): Promise<{ m: Network; routed?: true }> {
   if (m === baked) return { m }
   try {
     const R = await import('./settlement-routes')
-    const asks = m.settlements.filter(s => (s as { tent?: unknown }).tent).map(s => ({ x: s.x, z: s.z, r: OWNER_TENT_RINGS[OWNER_TENT_RINGS.length - 1] + 28 + R.TENT_NODE_CLEAR }))
-    const want = R.tilesFor(R.groundBoxes(baked, m, asks))
+    const want = R.tilesFor(R.groundBoxes(baked, m))
     const idx = (await (await fetch(`${root}/tiles.json`)).json()) as { tiles: { name: string; tx: number; ty: number; nodes: { x: number; z: number }[] }[] }
     const have = idx.tiles.filter(t => want.some(w => w.tx === t.tx && w.ty === t.ty))
     const get = async (u: string) => { const res = await fetch(u); if (!res.ok) throw new Error(`${u} ${res.status}`); return res }
@@ -102,9 +98,7 @@ async function withRoutes(baked: Network, m: Network, root: string): Promise<{ m
       const [meta, bin, bio] = await Promise.all([get(`${root}/${t.name}.json`).then(x => x.json()), get(`${root}/${t.name}.bin`).then(x => x.arrayBuffer()), get(`${root}/${t.name}.biome`).then(x => x.arrayBuffer())])
       return { tx: t.tx, ty: t.ty, meta, dm: new Int16Array(bin), bio: new Uint8Array(bio) }
     }))
-    const g = R.groundOf(tiles)
-    const nodes = have.flatMap(t => t.nodes.map(q => ({ x: q.x + t.tx * 1000, z: q.z + t.ty * 1000 })))
-    return { m: R.rerouteNetwork(baked, m, g), siteOk: R.tentSiteOk(g, nodes), routed: true }
+    return { m: R.rerouteNetwork(baked, m, R.groundOf(tiles)), routed: true }
   } catch { return { m } }
 }
 
@@ -119,19 +113,6 @@ export function settlementAt(n: Network, x: number, z: number): Settlement | nul
   for (const s of n.settlements) if (Math.hypot(s.x - x, s.z - z) < SETTLEMENT_R) return s
   return null
 }
-/** every tent this season: the baked `tents`, else the lone big top (an older bake) holding SMASH */
-export const tentsOf = (n: Network): Tent[] => n.tents?.length ? n.tents : n.fair ? [{ ...n.fair, contest: 'smash' }] : []
-/** M383 s2: on a kept garden's square (Lingston) the HUD names the garden, never the Fair (Magii df89e8c: the Fair settles as a
- *  carnival INSIDE Lingston; at Benji's counter the place is Lingston). A tent's own door still answers (tentAtDoor). */
-export const nearFair = (n: Network, x: number, z: number, r = FAIR_R) => !inKeptGround(x, z) && tentsOf(n).some(t => Math.hypot(t.x - x, t.z - z) < r)
-/** the tent whose door the keeper stands at, if any */
-export function tentAtDoor(n: Network, x: number, z: number): Tent | null {
-  for (const t of tentsOf(n)) { const d = fairDoor(t); if (Math.hypot(d.x - x, d.z - z) < FAIR_DOOR_R) return t }
-  return null
-}
-/** the fair's door: in front of the big top, toward its path */
-export function fairDoor(f: Fair) { return { x: f.x + Math.sin(f.yaw) * 15, z: f.z + Math.cos(f.yaw) * 15 } }
-
 /** The path pieces inside a square (a tile's), as polylines resampled every `step` metres, in WORLD coords. */
 export function pathsIn(n: Network, x0: number, z0: number, x1: number, z1: number, step = 3): [number, number][][] {
   const inside = (x: number, z: number) => x >= x0 && x <= x1 && z >= z0 && z <= z1
@@ -206,9 +187,9 @@ export function pathDistanceScan(n: Network, x: number, z: number): number {
   return best
 }
 
-/** Where no tree stands: within PATH_CLEAR of a path, and the settlements' and the fair's ground. A 4 m cell mask,
+/** Where no tree stands: within PATH_CLEAR of a path, and the settlements' ground. A 4 m cell mask,
  *  built once, so a tile's 60k tree cells ask a Set, not 2,700 path segments. */
-export const PATH_W = 3.2, PATH_CLEAR = 4, SETTLEMENT_CLEAR = 32, FAIR_CLEAR = 36
+export const PATH_W = 3.2, PATH_CLEAR = 4, SETTLEMENT_CLEAR = 32
 export function clearing(n: Network): (x: number, z: number) => boolean {
   const C = 4, key = (i: number, j: number) => i * 200003 + j, mask = new Set<number>()
   const disc = (x: number, z: number, r: number) => {
@@ -223,7 +204,6 @@ export function clearing(n: Network): (x: number, z: number) => boolean {
     for (let s = 0; s <= m; s++) disc(ax + ((bx - ax) * s) / m, az + ((bz - az) * s) / m, p.hw ? p.hw + 1 : PATH_CLEAR)   // M395 s2: a road clears its width
   }
   for (const s of n.settlements) disc(s.x, s.z, SETTLEMENT_CLEAR)
-  for (const t of tentsOf(n)) disc(t.x, t.z, FAIR_CLEAR)
   disc(LINGSTON_CLEARING.x, LINGSTON_CLEARING.z, LINGSTON_CLEAR)   // M228: Lingston's square; M383: + the ATC's Green in front of it
   return (x, z) => mask.has(key(Math.floor(x / C), Math.floor(z / C)))
 }
@@ -231,12 +211,12 @@ export function clearing(n: Network): (x: number, z: number) => boolean {
 // ── THE ROAD FIELD (BETA M18): what the land needs to meet the paths. Pure. ────────────────────────────────────────────
 /** A path's half width, for the sculpt (the drawn ribbon is PATH_W). */
 export const PATH_HALF = PATH_W / 2
-/** Settlement and fair ground stays flat: full inside the disc, fading out over DISC_FADE metres. */
+/** Settlement ground stays flat: full inside the disc, fading out over DISC_FADE metres. */
 export const DISC_FADE = 16
 export interface RoadField {
   /** the nearest path point within `r` metres: its distance, the path's own height there, its half width */
   near(x: number, z: number, r: number): { d: number; y: number; hw: number } | null
-  /** 0..1: how much a settlement's or the fair's flat ground holds this point (1 = fully flat, no relief) */
+  /** 0..1: how much a settlement's flat ground holds this point (1 = fully flat, no relief) */
   flat(x: number, z: number): number
   /** the level pads (settlement lots) whose blend can reach (x, z): signed distance outside the pad + apron (<= 0 = on it) and its height */
   pads(x: number, z: number): { d: number; y: number }[]
@@ -261,7 +241,6 @@ export function roadField(n: Network, reach = 70): RoadField | null {
       for (let i = Math.floor((Math.min(ax, bx) - reach) / C); i <= Math.floor((Math.max(ax, bx) + reach) / C); i++) { const kk = key(i, j); const l = cells.get(kk); if (l) l.push(id); else cells.set(kk, [id]) }
   }
   const discs: { x: number; z: number; r: number }[] = n.settlements.map(s => ({ x: s.x, z: s.z, r: SETTLEMENT_CLEAR }))
-  for (const t of tentsOf(n)) discs.push({ x: t.x, z: t.z, r: FAIR_CLEAR })
   const pads: { x: number; z: number; s: number; c: number; y: number }[] = []
   for (const st of n.settlements) for (const p of st.pads ?? []) pads.push({ x: p[0], z: p[1], s: Math.sin(p[2]), c: Math.cos(p[2]), y: p[3] })
   const padR = Math.hypot(PAD_W, PAD_D) / 2 + PAD_APRON + PAD_REACH
@@ -302,84 +281,3 @@ export function roadField(n: Network, reach = 70): RoadField | null {
     },
   }
 }
-
-// ── THE TENTS (BETA M233 s1): where the season's contest tents pitch. Pure; the bake (scripts/bake-fair-tents.mts) hands it
-// the ground test. Same rule as the first big top (a flat meadow 38 m off a path, door facing it, 1.2 to 3 km from Greg's
-// stone, widened to 0.9..3.6 km for room); the first big top stays where it stood, and each other tent is at least
-// TENT_SPACING from every tent and clear of settlements, so the tents spread along the network. Season-seeded.
-export const TENT_SPACING = 450, TENT_SETTLEMENT_GAP = 160
-const GREG_STONE = { x: -300, z: 300 }
-export function pickTents(n: Pick<Network, 'paths' | 'settlements' | 'fair' | 'season'>, siteOk: (x: number, z: number) => boolean, plan: readonly Pick<Tent, 'contest' | 'level'>[] = TENT_PLAN): Tent[] {
-  let seed = ((n.season * 2246822519) ^ 0x9e3779b9) >>> 0
-  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
-  const spots: Fair[] = []
-  for (const p of n.paths) for (let k = 3; k < p.pts.length - 3; k += 4) {
-    const [x, z] = p.pts[k], d = Math.hypot(x - GREG_STONE.x, z - GREG_STONE.z)
-    if (d < 900 || d > 3600) continue
-    const [x1, z1] = p.pts[k + 1], tx = x1 - x, tz = z1 - z, l = Math.hypot(tx, tz) || 1
-    for (const side of [1, -1]) {
-      const cx = Math.round(x + (-tz / l) * 38 * side), cz = Math.round(z + (tx / l) * 38 * side)
-      if (n.settlements.some(s => Math.hypot(s.x - cx, s.z - cz) < TENT_SETTLEMENT_GAP)) continue
-      if (siteOk(cx, cz)) spots.push({ x: cx, z: cz, yaw: Math.atan2(x - cx, z - cz), path: `${p.a}-${p.b}` })
-    }
-  }
-  for (let k = spots.length - 1; k > 0; k--) { const r = Math.floor(rnd() * (k + 1)); [spots[k], spots[r]] = [spots[r], spots[k]] }
-  const chosen: Fair[] = n.fair ? [n.fair] : []
-  for (const s of spots) {
-    if (chosen.length >= plan.length) break
-    if (chosen.every(c => Math.hypot(c.x - s.x, c.z - s.z) >= TENT_SPACING)) chosen.push(s)
-  }
-  // which slot of the plan each spot takes is a season-seeded shuffle (so the first big top holds a different contest by season)
-  const slots = plan.map(x => ({ ...x }))
-  for (let k = slots.length - 1; k > 0; k--) { const r = Math.floor(rnd() * (k + 1)); [slots[k], slots[r]] = [slots[r], slots[k]] }
-  return chosen.map((f, i) => ({ ...f, ...slots[i] }))
-}
-
-// ── M237 s2: THE FAIR PITCHES BESIDE IT (Magii d2e2dca: the tents are the Thistledown troupe's; the owner's Event tent on a
-// settlement = "the Fair pitches beside it this season"). RULE: an owner tent TAKES OVER the baked plan's tent of the same contest
-// + level (the nearest such one not already taken), so the season keeps the plan's counts (5 Clash 2/2/1, 1 Dash, 1 Smash) and a
-// Clash tent keeps its number (its pregenerated line-up, its once-per-season prize). Only when every baked tent of that kind is
-// already taken does it ADD one. Pure.
-/** how far out from the settlement's centre the tent stands: past the lots' ring (pads reach ~30 m) by the big top's own ground */
-export const OWNER_TENT_RINGS = [60, 75, 90] as const
-/** a pitch keeps this far off every path, other settlements' ground and other tents' ground */
-export const OWNER_TENT_PATH_GAP = 24
-const OWNER_TENT_ANGLES = 24
-/** where the Fair pitches beside settlement `s`: the nearest ring with room, and on it the angle farthest from any path (ties: the
- *  first). Door faces the settlement. `others` = every other tent standing. Null = no room (the editor says so). */
-export function ownerTentSpot(n: Network, s: Settlement, others: readonly Fair[], siteOk: (x: number, z: number) => boolean = () => true): Fair | null {
-  for (const r of OWNER_TENT_RINGS) {
-    let best: Fair | null = null, bestD = -1
-    for (let k = 0; k < OWNER_TENT_ANGLES; k++) {
-      const a = (k / OWNER_TENT_ANGLES) * Math.PI * 2, x = Math.round(s.x + Math.sin(a) * r), z = Math.round(s.z + Math.cos(a) * r)
-      const pd = n.paths.length ? pathDistanceScan(n, x, z) : Infinity
-      if (pd < OWNER_TENT_PATH_GAP) continue
-      if (n.settlements.some(o => o.id !== s.id && Math.hypot(o.x - x, o.z - z) < SETTLEMENT_CLEAR + FAIR_CLEAR)) continue
-      if (others.some(t => Math.hypot(t.x - x, t.z - z) < FAIR_CLEAR * 2)) continue
-      if (Math.hypot(LINGSTON_CLEARING.x - x, LINGSTON_CLEARING.z - z) < LINGSTON_CLEAR + FAIR_CLEAR) continue
-      if (!siteOk(x, z)) continue
-      const score = Math.min(pd, 60)
-      if (score > bestD) { bestD = score; best = { x, z, yaw: Math.atan2(s.x - x, s.z - z), path: `owner:${s.id}` } }
-    }
-    if (best) return best
-  }
-  return null
-}
-/** the merged network's tents with every settlement's owner tent pitched (see the rule above). No owner tent = the same object. */
-export function pitchOwnerTents(n: Network, siteOk?: (x: number, z: number) => boolean): Network {
-  const asks = n.settlements.filter(s => (s as { tent?: Pick<Tent, 'contest' | 'level'> }).tent) as (Settlement & { tent: Pick<Tent, 'contest' | 'level'> })[]
-  if (!asks.length) return n
-  const tents: Tent[] = tentsOf(n).map(t => ({ ...t })), taken = new Set<number>()
-  for (const s of asks) {
-    const want = s.tent, kind = (t: Tent) => t.contest === want.contest && (t.level ?? null) === (want.contest === 'clash' ? want.level ?? 'easy' : null)
-    let slot = -1, sd = Infinity
-    tents.forEach((t, i) => { if (!taken.has(i) && !t.settlement && kind(t)) { const d = Math.hypot(t.x - s.x, t.z - s.z); if (d < sd) { sd = d; slot = i } } })
-    const spot = ownerTentSpot(n, s, tents.filter((_, i) => i !== slot), siteOk)
-    if (!spot) continue   // no room beside it: the baked tent stays where it was
-    const t: Tent = { ...spot, contest: want.contest, settlement: s.id, ...(want.contest === 'clash' ? { level: want.level ?? 'easy' } : {}) }
-    if (slot >= 0) { tents[slot] = t; taken.add(slot) } else { taken.add(tents.push(t) - 1) }
-  }
-  return { ...n, tents }
-}
-/** M237 s2 counter: the owner's tent for this settlement as pitched (null = none asked, or no room) */
-export const ownerTentOf = (n: Network, sid: string): Tent | null => tentsOf(n).find(t => t.settlement === sid) ?? null

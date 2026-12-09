@@ -22,7 +22,7 @@ export const LINGSTON = LINGSTON_STANDIN
  *  plot.ts GRID x SQ) round the Green, kept through the season purge. */
 export const ATC_HALF = 150
 /** M383 s2 THE KEPT GROUND (the purge-safe gardens' bounds; today only Lingston's square). One list feeds: keptPoints (the spread /
- *  neglect exemptions, below), the Fair's no-go ground (network.ts pickTents / ownerTentSpot), the cloud voids' protected ground
+ *  neglect exemptions, below), the cloud voids' protected ground
  *  (wilds-voids.ts) and the LEVEL ground (network.ts roadField.level -> relief.ts). y = the level the square is laid at: within a
  *  metre of the raw land's median there (5.6 m), set low enough that the stream bank at its back stays gentle (atc-ground.test). */
 export const ATC_LEVEL_Y = 5

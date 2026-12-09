@@ -1,9 +1,9 @@
-// fair-events.ts (BETA M384 s2: the carnival's weekly rotation) + the roving Fair off under ?carnival=1.
+// fair-events.ts (BETA M384 s2: the carnival's weekly rotation). (s4 deleted the roving Fair, so its 'off under the flag' leg went.)
 // Run: npx tsx src/app/shimmer/open/ather/fair-events.test.ts
 import { weekOf, weekStart, WEEK_MS, fairWeek, fairWeekNow, clashBrackets, nextOnPlot, FAIR_VARIANTS, EVENT_PLOTS, FAIR_EVENTS, type FairEvent } from './fair-events'
-import { CARNIVAL_PLOTS, withoutRovingFair, carnivalParts, carnivalEventAt, eventBoardSpot } from './carnival'
+import { CARNIVAL_PLOTS, carnivalParts, carnivalEventAt, eventBoardSpot } from './carnival'
 import { atcWorld } from './lingston'
-import { tentsOf, tentAtDoor, nearFair, fairDoor, TENT_PLAN, type Network } from './network'
+import { TENT_PLAN } from './network'
 import { CLASH_OPEN } from './fair-clash-rules'
 let pass = 0
 const fails: string[] = []
@@ -61,12 +61,6 @@ const one = byCount(1); ok(one.live.length === 1 && carnivalParts(one).filter(q 
 ok(tints(f) > tints(one) && tints(one) > tints(undefined), `live plots carry their canvas (${tints(undefined)} < ${tints(one)} < ${tints(f)})`)
 // 9. E at a reserved plot's board finds that plot; not at its middle
 for (const p of CARNIVAL_PLOTS.filter(q => q.reserved)) { const b = eventBoardSpot(p), w = atcWorld(b.x, b.z), m = atcWorld(p.x, p.z); ok(carnivalEventAt(w.x, w.z) === p.id && carnivalEventAt(m.x, m.z) === null, `E at ${p.id}'s board`) }
-// 10. THE ROVING FAIR IS OFF under the flag: no tent, no big top, no door, no "near the Fair"
-const roving: Network = { v: 1, season: 1, settlements: [], paths: [], fair: { x: 900, z: 900, yaw: 0, path: 'a-b' }, tents: TENT_PLAN.map((t, i) => ({ ...t, x: 900 + i * 500, z: 900, yaw: 0, path: 'a-b' })) }
-const off = withoutRovingFair(roving), door = fairDoor(roving.tents![0])
-ok(tentsOf(roving).length === 7 && tentAtDoor(roving, door.x, door.z) !== null && nearFair(roving, 900, 900), 'the fixture: a roving Fair with 7 tents answers at its door')
-ok(tentsOf(off).length === 0 && tentAtDoor(off, door.x, door.z) === null && !nearFair(off, 900, 900), 'under the flag: no roving tent, no door, no "near the Fair"')
-ok(roving.tents!.length === 7 && roving.fair !== null, 'retiring it does not touch the loaded bake (the default URL keeps it)')
 
 console.log(`${pass} pass, ${fails.length} fail`)
 if (fails.length) { for (const x of fails) console.log('  FAIL', x); process.exit(1) }

@@ -1,12 +1,12 @@
 // BETA M396 s3: the v2 Wilds' PATH NETWORK (public/open/ather2/network-s1.json, baked by scripts/bake-wilds-network.mts --base ather2
-// + bake-path-profiles + bake-fair-tents, the same tooling as v1): the plan §A3 trunk between Greg, Lingston and the six cities,
-// the v1 season's 11 settlements re-sited onto v2 land (same ids, names, biomes), the Thistledown Fair and its tents, all on land.
+// + bake-path-profiles, the same tooling as v1): the plan §A3 trunk between Greg, Lingston and the six cities,
+// the v1 season's 11 settlements re-sited onto v2 land (same ids, names, biomes), all on land (M384 s4: no roving Fair baked).
 // Plus relief.ts on v2 (no M16 hills, but the land still meets its roads).
 // Run: npx tsx src/app/shimmer/open/ather/ather2-network.test.ts
 import { BRIGHTSTEAD_AT, BRIGHTSTEAD_CROSS } from './settlement-gates'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { roadField, tentsOf, type Network } from './network'
+import { roadField, type Network } from './network'
 import { relieve } from './relief'
 import { parseWilds, BIOME, type WildsMeta } from './wilds'
 import { DIGGER_SURE } from './settlement-folk'
@@ -76,12 +76,8 @@ for (const p of net.paths) for (let k = 1; k < p.pts.length; k++) for (let f = 0
 ok(pts > 4000 && wetPts === 0, `every path point on dry v2 land (${wetPts} of ${pts} wet)`)
 ok(net.settlements.every(s => !wet(s.x, s.z)), 'every settlement on dry land')
 
-// 4. the Thistledown Fair + its tents: pitched, on land, off the hubs
-const tents = tentsOf(net)
-ok(!!net.fair && tents.length === 7, `the fair + 7 tents (${tents.length})`)
-ok(tents.every(t => !wet(t.x, t.z)), 'every tent on dry land')
-ok(tents.every(t => [...CITIES, 'lingston'].every(c => Math.hypot(at(c).x - t.x, at(c).z - t.z) >= 400)), 'no tent within 400 m of Lingston or a city')
-ok(!!net.fair && Math.hypot(net.fair.x + 300, net.fair.z - 300) >= 1200, 'the big top a walk from Greg')
+// 4. M384 s4: the roving Fair is no longer baked (the Fair is the carnival in Lingston)
+ok(!('fair' in net) && !('tents' in net), 'no roving Fair / tents in the v2 bake')
 
 // 5. the paths carry heights (roadField), and relief.ts on v2 (hills = false) meets them without adding the M16 hills
 const rf = roadField(net)

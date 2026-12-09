@@ -3,14 +3,14 @@
 // and then untoggle to clear the clutter". READ-ONLY: every marker and line is read from the SAME data the game reads, so it
 // shows where things WILL be; nothing here places anything, and no name is invented (labels are the data's own names, or the
 // kind of thing it is when the data has no name).
-//   · the Wilds: the season's network (network.ts: settlements, the Thistledown Fair, the paths), Greg's arrival waymark
+//   · the Wilds: the season's network (network.ts: settlements, the paths), Greg's arrival waymark
 //     (relief.ts ARRIVAL = waymarks.ts GREG_WAYMARK), and the void field's crossings (wilds-voids.ts: cooled necks + path crossings).
 //   · Moonwell Glade: the Moonwell, the gate out, the four gardens, Greg's bench, the newborn's spot, the five's lots, the friends'
 //     Moglins (glade-cluster.ts / moonwell-glade.ts), and the cluster's paths (GLADE_FRAME.paths).
 //   · the Nyx continent: the region's places (the stops = pitstops.ts isPitstop), every shop door (business/doors.ts) and the
 //     drivable network + ferries (region.ts; a road point is [x, z, y]).
 // Run the test: npx tsx src/app/shimmer/dev/editors/builder-pois.test.ts
-import { FAIR_NAME, type Network } from '../../open/ather/network'
+import type { Network } from '../../open/ather/network'
 import { ARRIVAL } from '../../open/ather/relief'
 import type { Crossing } from '../../open/ather/wilds-voids'
 import { MOONWELL } from '../../open/ather/moonwell'
@@ -74,7 +74,6 @@ export function wildsOverlay(net: Network | null, crossings: readonly Crossing[]
   const pois: Poi[] = []
   if (net) {
     for (const s of net.settlements) pois.push({ kind: 'settlement', name: s.name, x: s.x, z: s.z })
-    if (net.fair) pois.push({ kind: 'fair', name: FAIR_NAME, x: net.fair.x, z: net.fair.z })
   }
   pois.push({ kind: 'arrival', name: 'arrival (Greg\'s waymark)', x: ARRIVAL.x, z: ARRIVAL.z })
   for (const c of crossings ?? []) pois.push({ kind: c.kind === 'neck' ? 'neck' : 'crossing', name: c.kind === 'neck' ? 'cooled neck' : 'path crossing', x: c.x, z: c.z })

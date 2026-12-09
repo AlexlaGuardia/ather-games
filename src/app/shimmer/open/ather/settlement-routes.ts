@@ -9,7 +9,7 @@
 //     place stays, the old centre is a crossroads now).
 // The ground comes from the tiles round the edits only (network.ts loadNetwork fetches them; a test drives it from the files).
 // ★ PURE: no fetch, no React. The bake scripts stay the source; settlement-routes.test holds this copy to their numbers.
-import type { Network, Path, Settlement, Fair } from './network'
+import type { Network, Path, Settlement } from './network'
 import { lotSlot, MAX_LOTS, LOT_W, LOT_D } from './settlement-lots'
 
 /** one raw tile, as the files hold it: meta + decimetre heights + biome cells (tiles.json gives tx, ty) */
@@ -213,19 +213,3 @@ export function islandIds(m: Network): string[] {
   return rerouted(m).filter(s => { const t = nearestPoint(m.paths, s.x, s.z); return !t || t.d >= REACH_M }).map(s => s.id)
 }
 
-// ── the Fair's pitch beside a settlement (M237 s2 ownerTentSpot's siteOk): dry land, off the Hollows' wells ──
-/** a pitch keeps this far from an infected node (tiles.json nodes, where the Hollows well up) */
-export const TENT_NODE_CLEAR = 60
-/** the tent's ground: no open water (or off the map) within its own clear radius, sampled every 10 m */
-export function tentSiteOk(g: Ground, nodes: readonly { x: number; z: number }[], r = 28): (x: number, z: number) => boolean {
-  return (x, z) => {
-    if (nodes.some(n => Math.hypot(n.x - x, n.z - z) < TENT_NODE_CLEAR)) return false
-    for (let dz = -r; dz <= r; dz += 10) for (let dx = -r; dx <= r; dx += 10) {
-      if (dx * dx + dz * dz > r * r) continue
-      const c = g.cell(x + dx, z + dz)
-      if (!c || c.b === W.water) return false
-    }
-    return true
-  }
-}
-export type { Fair }

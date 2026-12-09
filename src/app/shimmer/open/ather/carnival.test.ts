@@ -1,12 +1,14 @@
-// carnival.ts (BETA M384 s1: the carnival in Lingston, ?carnival=1). Run: npx tsx src/app/shimmer/open/ather/carnival.test.ts
-import { CARNIVAL_PLOTS, CARNIVAL_HUB, CARNIVAL_TENT_R, carnivalTentsLocal, carnivalSpokes, carnivalClashes, onCarnivalGround, carnivalTentAt, carnivalFromUrl, carnivalParts, carnivalRides, carnivalCentre, type CarnivalPlot } from './carnival'
+// carnival.ts (BETA M384 s1: the carnival in Lingston). Run: npx tsx src/app/shimmer/open/ather/carnival.test.ts
+import { readFileSync } from 'node:fs'
+import { CARNIVAL_PLOTS, CARNIVAL_HUB, CARNIVAL_TENT_R, carnivalTentsLocal, carnivalSpokes, carnivalClashes, onCarnivalGround, carnivalTentAt, carnivalParts, carnivalRides, carnivalCentre, type CarnivalPlot } from './carnival'
 import { ATC, ATC_HALF, attendantSpots, BENJI, atcWorld, toLocal, frontageLots, toWorld, CLOCKTOWER, inATC } from './lingston'
 let pass = 0
 const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
 
-// 1. the flag
-ok(carnivalFromUrl('') && carnivalFromUrl('?carnival=1') && carnivalFromUrl('?x=1') && !carnivalFromUrl('?carnival=0'), 'M384 s3: the carnival is the default; only ?carnival=0 brings the roving Fair back')
+// 1. M384 s4: no flag left. The carnival is the game for everyone; the ?carnival=0 debug path (the roving Fair) is deleted
+{ const src = readFileSync('src/app/shimmer/open/ather/page.tsx', 'utf8')
+  ok(!/carnivalFromUrl|withoutRovingFair|get\('carnival'\)|tentsOf|<BigTop/.test(src), 'M384 s4: page.tsx reads no ?carnival flag and draws no roving tent') }
 // 2. the plan is clean (no overlaps, nothing behind the Green, every plot pathed to the hub, tents inside the hub)
 const bad = carnivalClashes()
 ok(bad.length === 0, `the plan has no clashes (${bad.join('; ')})`)

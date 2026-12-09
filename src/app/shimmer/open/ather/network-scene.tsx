@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Wilds } from './wilds'
-import { pathsIn, PATH_W, FAIR_NAME, SEASON, type Network, type Settlement, type Fair, type Path } from './network'
+import { pathsIn, PATH_W, SEASON, type Network, type Settlement, type Path } from './network'
 import { folkOf, stillHome } from './settlement-folk'
 import { loadVillage } from './moglins'
 import { type Spot } from './folk-spots'
@@ -29,7 +29,6 @@ import { atherRibbonsOn } from '../shared/road-ribbon'
 import { tilePathRibbons, split4, PATH_STEP, PATH_LIFT } from './path-ribbons'
 import { ribbonXZ, drape } from '../shared/road-ribbon'
 import { mergeStatic, staticMaterial, type MergedStatic, type StaticPart } from '../shared/static-merge'   // M293 s3
-import { bigTopParts, SIGN_AT } from './bigtop-parts'   // M293 s4
 import { h01, settlementParts, stallParts, heapParts } from './settlement-props'
 
 // ── the paths ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -206,35 +205,6 @@ function BurrCamp({ loaded }: { loaded: (x: number, z: number) => number | null 
     {campStalls().map(s => { const gy = loaded(s.x, s.z); return gy === null ? null : <BurrStall key={s.id} x={s.x} y={gy} z={s.z} yaw={s.yaw} id={s.id} /> })}
   </>
 }
-
-// ── the big top (M293 s4: the primitives are DATA in bigtop-parts.ts, merged per material: ~125 draws a tent -> 4 + the sign) ──
-/** BETA M233 s1: the contest's word on a banner board beside each tent's door (a canvas texture: no font fetch). Its two posts
- *  are merged with the big top (bigtop-parts.ts); the textured board draws on its own. */
-function TentSign({ word }: { word: string }) {
-  const tex = useMemo(() => {
-    if (typeof document === 'undefined') return null
-    const c = document.createElement('canvas'); c.width = 256; c.height = 96
-    const g = c.getContext('2d'); if (!g) return null
-    g.fillStyle = '#f3ecdf'; g.fillRect(0, 0, 256, 96); g.strokeStyle = '#8a5aa8'; g.lineWidth = 10; g.strokeRect(5, 5, 246, 86)
-    g.fillStyle = '#4a2a5e'; g.font = 'bold 58px Georgia, serif'; const w = g.measureText(word.toUpperCase()).width; if (w > 228) g.font = `bold ${Math.floor(58 * 228 / w)}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(word.toUpperCase(), 128, 52)
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
-  }, [word])
-  useEffect(() => () => tex?.dispose(), [tex])
-  return (
-    <group>
-      <mesh position={[0, 2.5, 0]}><planeGeometry args={[3.4, 1.28]} /><meshBasicMaterial map={tex ?? undefined} color={tex ? '#ffffff' : '#f3ecdf'} side={THREE.DoubleSide} toneMapped={false} /></mesh>
-    </group>
-  )
-}
-export function BigTop({ fair, y, sign }: { fair: Fair; y: number; sign?: string }) {
-  return (
-    <group position={[fair.x, y, fair.z]}>
-      <Merged m={mergedOnce(`bigtop:${fair.x},${fair.z},${fair.yaw}:${sign ? 1 : 0}`, () => bigTopParts(fair, !!sign))} />
-      {sign && <group rotation-y={fair.yaw}><group position={SIGN_AT}><TentSign word={sign} /></group></group>}
-    </group>
-  )
-}
-export { FAIR_NAME }
 
 // ── M70 s1: THE FIRST SETTLEMENT (first-settlement.ts says where): Chamomile, Borage, Feverfew, Angelica round the arrival, and
 // lamps along the two paths, dark while the big one stands, lit once it is down (the tutorial save, re-read once a second). ──

@@ -11,12 +11,11 @@
 // Pure: no React, no three. The view (carnival-view.tsx), the page's E prompt, the tests and the check all read THIS file.
 // Plots here are 4 m inside the design's B1 numbers where two of them overlapped (stalls / event plot 1, event 3 / event 2).
 import { ATC, ATC_GREEN, ATC_HALF, toLocal, atcWorld } from './lingston'
-import { CONTEST_LABEL, type Contest, type Network } from './network'
+import { CONTEST_LABEL, type Contest } from './network'
 import { variantOf, type FairWeek } from './fair-events'
 
-/** M384 s3 (Alex 12-09): the carnival + its weekly rotation are the DEFAULT for everyone and the roving Fair is retired;
- *  ?carnival=0 brings the old roving Fair back for debugging only (no carnival drawn). */
-export const carnivalFromUrl = (search: string) => new URLSearchParams(search).get('carnival') !== '0'
+// M384 s3 (Alex 12-09): the carnival + its weekly rotation are the game for everyone; s4 (Alex 12-09) deleted the roving Fair
+// (its baked tents, the big tops, the owner's event tent) and the ?carnival=0 debug path.
 
 /** the centre: a round packed-earth floor, gold kerb, 12 lit lamps on its rim; a lamp marks its heart */
 export const CARNIVAL_HUB = { x: 0, z: 84, r: 34, lamps: 12 } as const
@@ -134,12 +133,6 @@ export function carnivalTentAt(wx: number, wz: number): Contest | null {
   for (const t of carnivalTentsLocal()) if (Math.hypot(p.x - t.door.x, p.z - t.door.z) < CARNIVAL_DOOR_R) return t.contest
   return null
 }
-/** M384 s2: THE ROVING FAIR RETIRES under the flag (Alex 12-08; Magii df89e8c: the Fair stops roving). The season's tents
- *  scattered across the Wilds (network.ts tentsOf: the bake's `tents` / the lone `fair`, the owner's pitched tents) are taken
- *  out of the network the page holds, so nothing draws, pins, clears ground for, greets at or opens a roving tent. The bake,
- *  pickTents / pitchOwnerTents and the BigTop view stay in the code (deleting them is Alex's call); the default URL keeps them. */
-export const withoutRovingFair = (n: Network): Network => ({ ...n, fair: null, tents: [] })
-
 /** a reserved plot's board: 4 m in from where its path enters, 2.5 m aside (ATC frame) and its yaw (faces the path) */
 export function eventBoardSpot(p: CarnivalPlot) {
   const s = carnivalSpokes().find(k => k.plot === p.id)!, L = Math.hypot(p.x - s.to.x, p.z - s.to.z)

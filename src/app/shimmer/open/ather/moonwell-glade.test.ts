@@ -43,7 +43,7 @@ ok(Math.hypot(bench.x - GLADE_GREEN.x, bench.z - GLADE_GREEN.z) < Math.hypot(hom
 const j = gladeJetty(); ok(fromShore(j.x0, j.z0) > 0 && fromShore(j.x1, j.z1) < -4, 'the jetty runs from the bank out over the water')
 ok(atWater(SCALE_AT.x, SCALE_AT.z) && fromShore(SCALE_AT.x, SCALE_AT.z) > 0, 'the rinn scale lies on the bank, at the water')
 void gladeAt
-const net: Network = { v: 1, season: 1, settlements: [{ id: 's1-0', name: 'X', x: 900, z: 900 }], paths: [], fair: null }
+const net: Network = { v: 1, season: 1, settlements: [{ id: 's1-0', name: 'X', x: 900, z: 900 }], paths: [] }
 const g = withGlade(net)
 ok(g.settlements.length === 1 && !g.settlements.some(s => s.id === GLADE_ID), 'M67 s1b-2: a season network no longer gains the Glade (it left the Wilds)')
 { const gn: Network = { ...net, settlements: [GLADE] }; ok(settlementAt(gn, GLADE_GREEN.x, GLADE_GREEN.z + 5)?.id === GLADE_ID && GLADE_LOTS.every(l => settlementAt(gn, lotAt(l.id)!.x, lotAt(l.id)!.z)?.id === GLADE_ID), 'the green and every lot = in Moonwell Glade (its talk anchor)') }

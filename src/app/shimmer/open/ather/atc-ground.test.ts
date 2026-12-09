@@ -1,15 +1,14 @@
 // Run: npx tsx src/app/shimmer/open/ather/atc-ground.test.ts
 // BETA M383 s2: LINGSTON'S 300 m SQUARE (the ATC's kept garden) is LEVEL, never voided, and the HUD names it.
-//   (1) on the square (Benji's counter included) the HUD names Lingston, never the Fair (Magii df89e8c, Alex 12-03: the Fair
-//       settles as a carnival INSIDE Lingston, so its tents may stand there; the place is still Lingston). No zone border's void
-//       is carved on the square.
+//   (1) on the square (Benji's counter included) the HUD names Lingston (the Fair is the carnival INSIDE Lingston, Magii df89e8c;
+//       M384 s4 deleted the roving tents and their "near the Fair" HUD). No zone border's void is carved on the square.
 //   (2) on the real tiles, with the season's road field and the page's voids, the square's dry ground sits flat (the Green's
 //       footprint dead level at every point), its edge blends back to the land with no cliff, and the road through it keeps a
 //       walkable grade.
 import { readFileSync } from 'node:fs'
 import { parseWilds, type Wilds } from './wilds'
 import { tileOf, TILE_M } from './wilds-world'
-import { roadField, clearing, withGlade, nearFair, tentsOf, type Network } from './network'
+import { roadField, clearing, withGlade, type Network } from './network'
 import { ATC_HALF, ATC_LEVEL_Y, KEPT_FADE, BENJI, attendantSpots, atcWorld, toLocal, onLingston, ATC } from './lingston'
 import { MAX_WALK_GRADIENT } from '../terrain-world'
 import { LEVEL_MAX } from './relief'
@@ -23,13 +22,9 @@ const intoSquare = (x: number, z: number) => { const p = toLocal(x, z, ATC); ret
 const B = 'public/open/wilds'
 const net = withGlade(JSON.parse(readFileSync(`${B}/network-s1.json`, 'utf8')) as Network)
 
-ok(tentsOf(net).some(t => intoSquare(t.x, t.z) < 0), "this season's bake has a tent on the square (so the HUD assert below bites)")
 // 1b. at Benji's counter (and anywhere on the square) the HUD names Lingston, never the Fair
 const benji = attendantSpots()[BENJI]
-ok(onLingston(benji.x, benji.z) && !nearFair(net, benji.x, benji.z), "at Benji's counter the HUD names Lingston, not the Fair")
-let fairy = 0
-for (let i = -ATC_HALF; i <= ATC_HALF; i += 10) for (let j = -ATC_HALF; j <= ATC_HALF; j += 10) { const w = atcWorld(i, j); if (nearFair(net, w.x, w.z)) fairy++ }
-ok(fairy === 0, `no point of the square reads as the Fair (${fairy})`)
+ok(onLingston(benji.x, benji.z), "at Benji's counter the HUD names Lingston")
 
 // 1e. no cloud void (a zone border's pit) is carved on the square: it straddles a zone edge (prod 12-03: the Green read -26 m)
 {

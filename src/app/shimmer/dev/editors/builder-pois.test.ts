@@ -1,10 +1,10 @@
 // Run: npx tsx src/app/shimmer/dev/editors/builder-pois.test.ts
 // BETA M105: the builder overlay reads the game's own data. On the REAL season-1 network, tile index (voids) and continent export:
-// every settlement / the fair / the arrival / every crossing / every place is a marker at exactly the source's position, every
+// every settlement / the arrival / every crossing / every place is a marker at exactly the source's position, every
 // path / edge / ferry is a line, the Glade's markers are the Glade modules' own spots; a map with no data shows none of it.
 import { readFileSync } from 'node:fs'
 import { wildsOverlay, gladeOverlay, nyxOverlay, poisIn, roadsIn, resample, overviewLabels, OVERVIEW_MINOR } from './builder-pois'
-import { withGlade, FAIR_NAME, type Network } from '../../open/ather/network'
+import { withGlade, type Network } from '../../open/ather/network'
 import { makeVoids, type IndexLike } from '../../open/ather/wilds-voids'
 import { GREG_WAYMARK } from '../../open/ather/waymarks'
 import { MOONWELL } from '../../open/ather/moonwell'
@@ -24,8 +24,7 @@ const W = wildsOverlay(net, V.crossings)
 const sets = W.pois.filter(p => p.kind === 'settlement')
 ok(sets.length === net.settlements.length && net.settlements.length > 3, `a marker per settlement (${sets.length}/${net.settlements.length})`)
 for (const s of net.settlements) ok(near(sets.find(p => p.name === s.name), s.x, s.z), `settlement ${s.name} at its network spot`)
-const fair = W.pois.find(p => p.kind === 'fair')
-ok(!!net.fair && near(fair, net.fair.x, net.fair.z) && fair!.name === FAIR_NAME, 'the fair at its pitch, by its name')
+ok(!W.pois.some(p => p.kind === 'fair'), 'M384 s4: no roving Fair marker (the Fair is the carnival in Lingston)')
 ok(near(W.pois.find(p => p.kind === 'arrival'), GREG_WAYMARK.x, GREG_WAYMARK.z), "the arrival = Greg's waymark (first-wilds local = world)")
 const cr = W.pois.filter(p => p.kind === 'neck' || p.kind === 'crossing')
 ok(cr.length === V.crossings.length && cr.length > 0, `a marker per crossing (${cr.length}/${V.crossings.length})`)
@@ -65,12 +64,12 @@ const N2 = nyxOverlay(meta, id => id === 'veradyn' ? [{ name: 'Test door', at: {
 ok(near(N2.pois.find(p => p.kind === 'shop'), 1, 2), 'shop doors come from doors()')
 
 // 3b. M105 s2: the overview declutter. Wilds at the overview's scale (~48 m a screen px at 1280): only the major
-// kinds get labels, every settlement + the fair + the arrival among them, no crossing labelled, and two labels never overlap
+// kinds get labels, every settlement + the arrival among them, no crossing labelled, and two labels never overlap
 {
   const L = overviewLabels(W.pois, 48), labelled = W.pois.filter((_, k) => L[k])
   ok(labelled.length > 0 && labelled.length <= 16, `Wilds overview labels a sane count (${labelled.length} <= 16)`)
   ok(labelled.every(p => !OVERVIEW_MINOR.has(p.kind)) && W.pois.filter(p => OVERVIEW_MINOR.has(p.kind)).length > 100, 'no crossing / neck labelled; they are the minor specks')
-  ok(['arrival', 'fair'].every(k => labelled.some(p => p.kind === k)), `the arrival + the fair keep their labels (${labelled.map(p => p.kind).join(',')})`)
+  ok(['arrival'].every(k => labelled.some(p => p.kind === k)), `the arrival keeps its label (${labelled.map(p => p.kind).join(',')})`)
   ok(labelled.filter(p => p.kind === 'settlement').length >= sets.length - 2, `settlements keep their labels (${labelled.filter(p => p.kind === 'settlement').length}/${sets.length})`)
   const two = overviewLabels([{ kind: 'place', name: 'Aaaa', x: 0, z: 0 }, { kind: 'settlement', name: 'Bbbb', x: 10, z: 0 }], 1)
   const three = overviewLabels([{ kind: 'place', name: 'Aaaa', x: 0, z: 0 }, { kind: 'settlement', name: 'Bbbb', x: 0, z: 0 }, { kind: 'place', name: 'Cccc', x: 0, z: 0 }, { kind: 'place', name: 'Dddd', x: 0, z: 0 }, { kind: 'place', name: 'Eeee', x: 0, z: 0 }], 1)

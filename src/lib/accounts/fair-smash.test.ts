@@ -1,33 +1,21 @@
-// Thistledown Fair tents + SMASH oracle (BETA M233 s1) — run: npx tsx src/lib/accounts/fair-smash.test.ts
+// Thistledown Fair SMASH oracle (BETA M233 s1) — run: npx tsx src/lib/accounts/fair-smash.test.ts
 import { readFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { _openAt, upsertGoogleAccount, claimUsername, deleteAccount } from './db'
 import { smashBoard, recordSmash } from './fair-smash'
 import { SMASH_TRIES, SMASH_SEASON, MAX_HIT, cleanHit, smashDay } from '@/app/shimmer/open/ather/fair-smash-rules'
-import { pickTents, tentsOf, tentAtDoor, tentLabel, fairDoor, TENT_PLAN, TENT_SPACING, SEASON, type Network } from '@/app/shimmer/open/ather/network'
+import { tentLabel, TENT_PLAN, SEASON } from '@/app/shimmer/open/ather/network'
 import { smashHit, smashMove } from '@/app/shimmer/open/ather/fair-smash'
 
 let failures = 0, passes = 0
 const ok = (c: boolean, label: string) => { if (c) passes++; else { failures++; console.log(`  FAIL  ${label}`) } }
 
-// ── the tents: the baked season's network ──
-const net = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network
-const T = tentsOf(net)
-const count = (c: string, l?: string) => T.filter(t => t.contest === c && (l === undefined || t.level === l)).length
-ok(T.length === TENT_PLAN.length && count('clash') >= 5 && count('clash', 'easy') === 2 && count('clash', 'average') === 2 && count('clash', 'difficult') === 1 && count('dash') === 1 && count('smash') === 1,
-  `the season's plan: 5 Clash (2 easy, 2 average, 1 difficult), 1 Dash, 1 Smash (${T.map(t => tentLabel(t)).join(', ')})`)
-ok(T.every(t => (t.contest === 'clash') === !!t.level), 'only Clash tents carry a difficulty')
-ok(pickTents({ ...net, season: 1 }, () => true, [{ contest: 'smash' }, { contest: 'dash' }]).length === 2, 'the plan is data: a shorter plan pitches fewer tents')
-ok(!!net.fair && T.some(t => t.x === net.fair!.x && t.z === net.fair!.z), 'the first big top still stands where it stood')
-ok(T.every((a, i) => T.every((b, j) => i === j || Math.hypot(a.x - b.x, a.z - b.z) >= TENT_SPACING)), `the tents are spread (>= ${TENT_SPACING} m apart)`)
-const pathD = (x: number, z: number) => Math.min(...net.paths.flatMap(p => p.pts.map(q => Math.hypot(q[0] - x, q[1] - z))))
-ok(T.every(t => pathD(t.x, t.z) < 60 && pathD(fairDoor(t).x, fairDoor(t).z) < 40), 'each stands beside a path, its door toward it')
-ok(T.every(t => { const d = fairDoor(t); return tentAtDoor(net, d.x, d.z) === t }) && !tentAtDoor(net, T[0].x + 200, T[0].z), 'each door answers its own tent, and nowhere else')
-const again = pickTents(net, () => true), again2 = pickTents(net, () => true)
-ok(JSON.stringify(again) === JSON.stringify(again2), 'same season, same tents (seeded)')
-ok(pickTents({ ...net, season: 2 }, () => true).map(t => tentLabel(t)).join() !== again.map(t => tentLabel(t)).join(), 'which spot holds which contest changes by season')
-ok(tentsOf({ ...net, tents: undefined }).length === 1 && tentsOf({ ...net, tents: undefined })[0].contest === 'smash' && tentsOf({ ...net, tents: undefined, fair: null }).length === 0, 'an older bake: the lone big top holds Smash')
+// ── the plan (M384 s4: the roving tents are deleted; TENT_PLAN = the Clash brackets the carnival's centre tent rotates) ──
+const count = (c: string, l?: string) => TENT_PLAN.filter(t => t.contest === c && (l === undefined || t.level === l)).length
+ok(count('clash') === 5 && count('clash', 'easy') === 2 && count('clash', 'average') === 2 && count('clash', 'difficult') === 1 && count('dash') === 1 && count('smash') === 1,
+  `the season's plan: 5 Clash (2 easy, 2 average, 1 difficult), 1 Dash, 1 Smash (${TENT_PLAN.map(t => tentLabel(t)).join(', ')})`)
+ok(TENT_PLAN.every(t => (t.contest === 'clash') === !!t.level), 'only Clash brackets carry a difficulty')
 ok(SMASH_SEASON === SEASON, 'the board season is the network season')
 
 // ── the rules ──

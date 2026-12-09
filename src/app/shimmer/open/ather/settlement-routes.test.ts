@@ -1,9 +1,9 @@
 // BETA M237 s3: paths + pads follow the owner's moved/added settlements (settlement-routes.ts), on the real raw tiles.
 // Run: npx tsx src/app/shimmer/open/ather/settlement-routes.test.ts
 import { readFileSync } from 'fs'
-import { roadField, clearing, pitchOwnerTents, tentsOf, type Network, type Path } from './network'
+import { roadField, clearing, type Network, type Path } from './network'
 import { applySettlementEdits, moveSettlementEdit, removeSettlementEdit, addSettlementEdit, patchEdit, type SettlementEdits } from './settlement-edits'
-import { groundOf, profilePath, levelPads, routeOn, rerouteNetwork, keptPaths, groundBoxes, tilesFor, tentSiteOk, spurEnd, SPUR_MIN, TENT_NODE_CLEAR, islandIds, REACH_M, type TileData } from './settlement-routes'
+import { groundOf, profilePath, levelPads, routeOn, rerouteNetwork, keptPaths, groundBoxes, tilesFor, spurEnd, SPUR_MIN, islandIds, REACH_M, type TileData } from './settlement-routes'
 import { LOT_W, LOT_D } from './settlement-lots'
 
 let pass = 0; const fails: string[] = []
@@ -16,7 +16,6 @@ const tiles: TileData[] = index.tiles.map(t => {
   return { tx: t.tx, ty: t.ty, meta: JSON.parse(readFileSync(`${DIR}/${t.name}.json`, 'utf8')), dm: new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), bio: new Uint8Array(readFileSync(`${DIR}/${t.name}.biome`)) }
 })
 const g = groundOf(tiles)
-const nodes = index.tiles.flatMap(t => t.nodes.map(q => ({ x: q.x + t.tx * 1000, z: q.z + t.ty * 1000 })))
 const byId = (n: Network, id: string) => n.settlements.find(s => s.id === id)!
 
 // ── parity with the bake: the same heights, the same pads ──
@@ -92,29 +91,6 @@ ok(rerouteNetwork(bake, applySettlementEdits(bake, patchEdit([], 's1-3', { homes
 // the tiles the merge fetches cover every spur
 { const want = tilesFor(groundBoxes(bake, m0)), key = (x: number, z: number) => `${Math.floor((x + 500) / 1000)},${Math.floor((z + 500) / 1000)}`
   ok(spurs.every(sp => sp.pts.every(q => want.some(w => `${w.tx},${w.ty}` === key(q[0], q[1])))), 'groundBoxes: the fetched tiles hold every spur point') }
-
-// ── the tent's ground: dry, off the Hollows' wells ──
-const ok2 = tentSiteOk(g, nodes)
-let wet: [number, number] | null = null
-for (let z = -4000; z < 2000 && !wet; z += 40) for (let x = -5000; x < 2000 && !wet; x += 40) { const c = g.cell(x, z); if (c && c.b === 0) wet = [x, z] }
-ok(!!wet && !ok2(wet[0], wet[1]), 'tent: open water refused')
-ok(!ok2(nodes[5].x + 20, nodes[5].z), `tent: within ${TENT_NODE_CLEAR} m of an infected node refused`)
-ok(bake.tents!.filter(t => !nodes.some(n => Math.hypot(n.x - t.x, n.z - t.z) < TENT_NODE_CLEAR)).every(t => ok2(t.x, t.z)), 'tent: the baked tents\' own ground passes')
-// a settlement MOVED to the shore (the first shore cell, scanning, where a pitch with no ground test lands wet): with the test the
-// tent stands dry, or there is no room; never wet
-{
-  let found = 0, dryAfter = 0
-  for (let z = -3000; z < 2000 && found < 3; z += 100) for (let x = -5000; x < 2000 && found < 3; x += 100) {
-    const c = g.cell(x, z); if (!c || c.b !== 1) continue
-    const e = patchEdit(moveSettlementEdit([], 's1-9', x, z), 's1-9', { tent: { contest: 'dash' } }), mm = applySettlementEdits(bake, e)
-    const bare = tentsOf(pitchOwnerTents(mm)).find(t => t.settlement === 's1-9')
-    if (!bare || ok2(bare.x, bare.z)) continue
-    found++
-    const t = tentsOf(pitchOwnerTents(mm, ok2)).find(q => q.settlement === 's1-9')
-    if (!t || ok2(t.x, t.z)) dryAfter++
-  }
-  ok(found === 3 && dryAfter === 3, `tent beside a shore settlement: ${found} wet pitches without the test, ${dryAfter} dry (or no room) with it`)
-}
 
 // ── M237 s5: the island warning (a moved/added settlement no path reaches) ──
 {

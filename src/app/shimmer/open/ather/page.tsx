@@ -119,7 +119,7 @@ import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepO
 import { CityView } from './city-view'
 import { pickLostGrounds, buildLostRuin, withLostGrounds, lostGroundsFromUrl, lostAtHub, lostGroundLabel, wakeRide, wakeAngle, awake, WAKE_MANA, type LostGround as LostSite, type LostRuin, type Wake } from './lost-grounds'   // M384 s1: ?lostgrounds=1
 import { LostGroundsView } from './lost-grounds-view'
-import { carnivalFromUrl, onCarnivalGround, carnivalTentAt, carnivalCentre, carnivalTentsLocal, carnivalSpokes, carnivalClashes, CARNIVAL_PLOTS, CARNIVAL_HUB, withoutRovingFair, carnivalEventAt } from './carnival'   // M384 carnival s1: ?carnival=1
+import { onCarnivalGround, carnivalTentAt, carnivalCentre, carnivalTentsLocal, carnivalSpokes, carnivalClashes, CARNIVAL_PLOTS, CARNIVAL_HUB, carnivalEventAt } from './carnival'   // M384 carnival s1: ?carnival=1
 import { fairWeekNow, variantOf, nextOnPlot, FAIR_WEEK_UI, type FairWeek, type EventPlot } from './fair-events'   // M384 s2: the weekly rotation
 import { CarnivalView, carnivalDrawn } from './carnival-view'
 import { WILDS_RIM } from './wilds-rim'
@@ -216,7 +216,7 @@ import { loadIndex, makeWorld, stream, releaseTo, releasesAt, tileOf, zonesOf, w
 import { makeVoids, FALL_LIP, type VoidField } from './wilds-voids'
 import { ensureEdits, voidEditsLive, zonesJsonLive, propsJsonLive, groundPaintLive, districtEditsLive } from './wilds-edits'   // M104: the void brush layer
 import { startFall, stepFall, type FallState } from './void-fall'
-import { loadNetwork, clearing, roadField, settlementAt, nearFair, SEASON, tentAtDoor, tentsOf, tentLabel, FAIR_NAME, CONTEST_LABEL, type Network, type Settlement, type ClashLevel } from './network'
+import { loadNetwork, clearing, roadField, settlementAt, SEASON, tentLabel, FAIR_NAME, CONTEST_LABEL, type Network, type Settlement, type ClashLevel } from './network'
 import { SmashPanel } from './smash-panel'   // M233 s1
 import { DashPanel } from './dash-panel'   // M233 s2
 import { ClashPanel } from './clash-panel'   // M233 s3
@@ -234,7 +234,7 @@ import { SPECIES_NAMES } from '../../spirits/spirit'
 import { useMeleeReady, lastSwingAt, lastSwingAction } from './melee-view'
 import { reportAway } from './away-report'
 import { folkOf } from './settlement-folk'   // M84 s3b: a Wilds Home zone's resident -> their settlement's talk
-import { TilePaths, Settlements, BigTop, folkDrawn, stallDrawn, gleanerPost, FirstSettlement, campDrawn } from './network-scene'
+import { TilePaths, Settlements, folkDrawn, stallDrawn, gleanerPost, FirstSettlement, campDrawn } from './network-scene'
 import { CAMP_POSTS, burrfolkOf as burrOf, idleDue, BURRFOLK_BARKS as BURR_BARKS } from './burrfolk'   // M112 s3: the camp's stalls + idle bark
 import { SETTLERS, settlerAt, speakerOf, inSettlement, settlerStart, settlerNode, pickTarget, m70Down, m70Quest, M70_GIFT, SETTLEMENT, type SettlerId, type SettlerCursor } from './first-settlement'   // M70 s1
 import { angelicaTalks, deskOpen, angelicaStart, angelicaNode, bottleToHand, brewed, sideQuest, M70SIDE_TEXT, ALC_SET_ITEMS, ANGELICA_DESK, type AngelicaCursor } from './m70-alchemist'   // M70 s3
@@ -556,7 +556,6 @@ function AtherSliceGame() {
   const gatesNow = () => { const n = netRef.current, c = gatesClearedRef.current, q = location.search, m = gatesMemo.current
     if (m && m.n === n && m.c === c && m.q === q) return m.g
     const g = n && ather2FromUrl(q) ? allGates(n, c) : []; gatesMemo.current = { n, c, q, g }; return g }
-  const atFairDoor = (x: number, z: number) => { const n = netRef.current; return n && zoneRef0.current === 'wilds' ? tentAtDoor(n, x, z) : null }   // M233: which tent's door
   const zoneRef0 = useRef<string>('plot')
   const aimRef = useRef<Aim>({ tree: null, dist: Infinity }), fxRef = useRef<ForestryFx | null>(null)
   const cAimRef = useRef<CrystalAim>({ crystal: null, dist: Infinity }), cFxRef = useRef<ProspectFx | null>(null)
@@ -599,11 +598,10 @@ function AtherSliceGame() {
   }, [])
   useEffect(() => {
     // the season's path network first (network.ts): no tree may stand on a path, so it must be known before a tile parses
-    Promise.all([loadIndex(), loadNetwork()]).then(async ([idx, nw0]) => {
-      const nw = nw0 && carnivalFromUrl(location.search) ? withoutRovingFair(nw0) : nw0   // M384 s2: the roving Fair retires under the flag
+    Promise.all([loadIndex(), loadNetwork()]).then(async ([idx, nw]) => {
       // (M396 s2: the M395 s2 ?athercret=1 avenues network was removed with the old Wilds' paving; git history keeps it)
       const w = makeWorld(idx); if (nw) { w.clear = clearing(nw); w.roads = roadField(nw); setNet(nw); netRef.current = nw }
-      if (w.clear && carnivalFromUrl(location.search)) { const base = w.clear; w.clear = (x, z) => base(x, z) || onCarnivalGround(x, z) }   // M384 carnival s1: no tree on the fair's ground
+      if (w.clear) { const base = w.clear; w.clear = (x, z) => base(x, z) || onCarnivalGround(x, z) }   // M384 carnival s1: no tree on the fair's ground
       await ensureEdits()   // M104: the live layer BEFORE the voids (its void brush cells are applied over the generated field)
       w.keepOut = zoneKeepOut(zoneClearRects(publishedZones(zonesJsonLive())))   // M84 11-30: a published zone's ground grows no tree / node
       // BETA M502 s1 (?city=1, v2 map): Brightstead's lots = the unpainted blocks between Alex's painted streets (city.ts paintedLots);
@@ -1420,7 +1418,7 @@ function AtherSliceGame() {
   // joined to a centre with the CLASH / DASH / SMASH tents; reserved weekly event plots). carnival.ts lays it out, carnival-view draws it.
   const [carnivalOn, setCarnivalOn] = useState(false)
   const carnivalOnRef = useRef(false); carnivalOnRef.current = carnivalOn
-  useEffect(() => setCarnivalOn(carnivalFromUrl(location.search)), [])
+  useEffect(() => setCarnivalOn(true), [])   // M384 s3: the carnival is the game for everyone (s4: the ?carnival=0 debug path is gone)
   // M384 s2: THIS WEEK'S ROTATION (fair-events.ts: UTC week, Monday 00:00), re-read every minute so a week rolls in a live session
   const [fairWk, setFairWk] = useState<FairWeek | null>(null)
   const fairWkRef = useRef<FairWeek | null>(null); fairWkRef.current = fairWk
@@ -1434,7 +1432,7 @@ function AtherSliceGame() {
     if (!carnivalOn) return
     w.__carnival = () => ({ hub: { ...CARNIVAL_HUB, world: carnivalCentre() }, tents: carnivalTentsLocal().map(t => ({ contest: t.contest, label: t.label, x: t.x, z: t.z, door: t.door })),
       plots: CARNIVAL_PLOTS.map(p => ({ ...p })), spokes: carnivalSpokes(), clashes: carnivalClashes(), drawn: { ...carnivalDrawn },
-      week: fairWkRef.current, roving: netRef.current ? tentsOf(netRef.current).length : null })   // M384 s2
+      week: fairWkRef.current })   // M384 s2
     return () => { delete w.__carnival }
   }, [carnivalOn])
   const lostNests = useMemo(() => lostSites.filter(g => g.nest), [lostSites])
@@ -1676,7 +1674,6 @@ function AtherSliceGame() {
         : n?.kind === 'folk' ? (n.id && moglinPrompt(n.id)) || `E · talk to the folk of ${n.s.name}`
         : n?.kind === 'zone' ? zonePrompt(n.u)   // M114 s2
         : n?.kind === 'forage' ? foragePrompt(n.s)   // M241
-        : atFairDoor(lc.px, lc.pz) ? `E · the Thistledown Fair · ${tentLabel(atFairDoor(lc.px, lc.pz)!)}`   // M233
         : zone.kind === 'wilds' && carnivalOnRef.current && carnivalTentAt(lc.px, lc.pz) ? `E · ${FAIR_NAME} · ${carnivalTentAt(lc.px, lc.pz) === 'clash' && fairWkRef.current ? tentLabel({ contest: 'clash', level: fairWkRef.current.clash.level }) : CONTEST_LABEL[carnivalTentAt(lc.px, lc.pz)!]}`   // M384 carnival s1; s2: this week's Clash bracket
         : zone.kind === 'wilds' && carnivalOnRef.current && carnivalEventAt(lc.px, lc.pz) ? `E · ${FAIR_NAME} · read the board`   // M384 s2 (UNSIGNED, @lark)
         : zone.kind === 'wilds' && lostAtHub(lostSitesRef.current, lc.px, lc.pz) ? `E · ${lostGroundLabel(lostAtHub(lostSitesRef.current, lc.px, lc.pz)!.n)} · feed the cell (${WAKE_MANA} mana)`   // M384 s1 (UNSIGNED, @lark)
@@ -1693,11 +1690,11 @@ function AtherSliceGame() {
         // the path network: a settlement or the fair names itself on the message line as you walk in
         const nw = placeNamesOn(hudZoneOf('wilds', !!crucibleRef.current)) ? standingRef.current : null   // M493 s9: none in the Crucible
         if (nw) {
-          const st = settlementAt(nw, lc.px, lc.pz), fr = nearFair(nw, lc.px, lc.pz)
-          const camp = !st && !fr && Math.hypot(lc.px - BURR_CAMP.x, lc.pz - BURR_CAMP.z) < BURR_CAMP.r * 2   // M112 s2: the Burrfolk camp
-          const ling = !st && !fr && !camp && onLingston(lc.px, lc.pz)   // M228 s1
-          const place = st ? st.name : fr ? FAIR_NAME : camp ? CAMP_LABEL : ling ? LINGSTON_NAME : null
-          if (place && place !== placeRef.current) hudSay(st ? `${st.name} · a free Moglin settlement` : fr ? `${FAIR_NAME} · this season's pitch` : ling ? `${LINGSTON_NAME} · ${EXCHANGE_NAME}` : CAMP_LABEL, 'zone')
+          const st = settlementAt(nw, lc.px, lc.pz)
+          const camp = !st && Math.hypot(lc.px - BURR_CAMP.x, lc.pz - BURR_CAMP.z) < BURR_CAMP.r * 2   // M112 s2: the Burrfolk camp
+          const ling = !st && !camp && onLingston(lc.px, lc.pz)   // M228 s1
+          const place = st ? st.name : camp ? CAMP_LABEL : ling ? LINGSTON_NAME : null
+          if (place && place !== placeRef.current) hudSay(st ? `${st.name} · a free Moglin settlement` : ling ? `${LINGSTON_NAME} · ${EXCHANGE_NAME}` : CAMP_LABEL, 'zone')
           placeRef.current = place
           // M112 s3: a Burrfolk calls its signed idle bark as the keeper walks into earshot (once per approach, never mid-talk)
           if (!panelRef.current) {
@@ -2169,7 +2166,6 @@ function AtherSliceGame() {
           { x: GREG_WAYMARK.x, z: GREG_WAYMARK.z, color: '#e7c766', title: "Gregory's waymark" },
           ...(standing ? [...standing.settlements].sort((a, b) => Math.hypot(a.x - pos.current.x, a.z - pos.current.z) - Math.hypot(b.x - pos.current.x, b.z - pos.current.z)).slice(0, 4)
             .map(st => ({ x: st.x, z: st.z, color: '#d9c39a', title: st.name })) : []),
-          ...(net ? tentsOf(net).map(t => ({ x: t.x, z: t.z, color: '#b37fd6', title: `${FAIR_NAME} · ${tentLabel(t)}` })) : []),   // M233: every tent
           ...(carnivalOn ? [{ ...carnivalCentre(), color: '#b37fd6', title: `${FAIR_NAME} · ${LINGSTON_NAME}` }] : []),   // M384 carnival s1: ONE Fair mark
           ...(carnivalOn && fairWk ? fairWk.live.map(l => { const p = CARNIVAL_PLOTS.find(q => q.id === l.plot)!; return { ...atcWorld(p.x, p.z), color: '#e7c766', title: FAIR_WEEK_UI.pin(variantOf(l.variant).label) } }) : []),   // M384 s2: this week's live event plots
           { x: LINGSTON.x, z: LINGSTON.z, color: '#e2b552', title: `${LINGSTON_NAME} · ${EXCHANGE_NAME}` },   // M228 s1
@@ -2829,13 +2825,6 @@ function AtherSliceGame() {
         if (u === 'plant') { plantHere(); return }
       }
       if (e.code === 'KeyE' && !n && (aimRef.current.tree || cAimRef.current.crystal) && stanceRef.current.kind === 'stowed') { workAimed(); return }
-      if (e.code === 'KeyE' && !n && atFairDoor(pos.current.x, pos.current.z)) {
-        const tent = atFairDoor(pos.current.x, pos.current.z)!   // M233 s1: SMASH opens its sign-up panel; s2: so does DASH; s3: and CLASH
-        if (tent.contest === 'smash') { setPanel({ kind: 'smash' }); return }
-        if (tent.contest === 'dash') { setPanel({ kind: 'dash' }); return }
-        if (tent.contest === 'clash' && tent.level && netRef.current) { setPanel({ kind: 'clash', tier: tent.level, tent: tentsOf(netRef.current).filter(t => t.contest === 'clash').indexOf(tent) }); return }   // M233 s3
-        hudSay(`${FAIR_NAME} · ${tentLabel(tent)} · the troupe is still pitching. The season's games, contests and market open soon.`, 'info', 6); return
-      }
       if (e.code === 'KeyE' && !n && zone.kind === 'wilds' && carnivalOnRef.current && carnivalTentAt(pos.current.x, pos.current.z)) {   // M384 carnival s1: the centre's tents open the contests
         const c = carnivalTentAt(pos.current.x, pos.current.z)!
         if (c === 'smash') { setPanel({ kind: 'smash' }); return }
@@ -2995,7 +2984,6 @@ function AtherSliceGame() {
         {wildsDraw && ww && <FogCull>{/* M293 s5: each settlement / tent / house / figure past the fog is not drawn (shared/fog-cull.ts) */}
         {standing && <Settlements net={standing} loaded={(x, z) => ww.tileAtPoint(x, z) ? ww.heightAt(x, z) : null} />}
         <FirstSettlement loaded={(x, z) => ww.tileAtPoint(x, z) ? ww.heightAt(x, z) : null} />   {/* M70 s1 */}
-        {net && tentsOf(net).map((t, i) => ww.tileAtPoint(t.x, t.z) && <BigTop key={i} fair={t} sign={tentLabel(t)} y={ww.heightAt(t.x, t.z)} />)}{/* M233: every tent */}
         {ww.tileAtPoint(LINGSTON.x, LINGSTON.z) && <LingstonHall ground={hallGround} />}   {/* M228 s1 */}
         {carnivalOn && ww.tileAtPoint(LINGSTON.x, LINGSTON.z) && <CarnivalView ground={hallGround} week={fairWk} />}   {/* M384 carnival s1 */}
         </FogCull>}

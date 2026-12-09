@@ -8,7 +8,7 @@ import { _openAt, upsertGoogleAccount, claimUsername, deleteAccount } from './db
 import { clashState, recordClash } from './fair-clash'
 import { CLASH_SEASON, CLASH_OPEN, CLASH_PRIZE, CLASH_AI, CLASH_TROUPE_MANA, TENT_LEVEL, LINEUP_SIZE, cleanTent, type ClashTier } from '@/app/shimmer/open/ather/fair-clash-rules'
 import { clashLineup, clashPool, evenSpirit, CLASH_SPECIES, type Foe } from '@/app/shimmer/open/ather/fair-clash'
-import { tentsOf, SEASON, type Network } from '@/app/shimmer/open/ather/network'
+import { TENT_PLAN, SEASON } from '@/app/shimmer/open/ather/network'
 import { createPartyBattle, currentActor, chooseAction, takeAction } from '@/app/shimmer/engine/party-battle'
 import { derivePartyStats } from '@/app/shimmer/engine/party-stats'
 import { formStage, SECOND_FORM_NAMES, type Spirit } from '@/app/shimmer/spirits/spirit'
@@ -17,9 +17,8 @@ let failures = 0, passes = 0
 const ok = (c: boolean, label: string) => { if (c) passes++; else { failures++; console.log(`  FAIL  ${label}`) } }
 
 // ── the season's Clash tents ──
-const net = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network
-const clash = tentsOf(net).filter(t => t.contest === 'clash')
-ok(clash.length >= 5 && clash.filter(t => t.level === 'difficult').length >= 1, `5+ Clash tents, one difficult (${clash.map(t => t.level)})`)
+const clash = TENT_PLAN.filter(t => t.contest === 'clash')   // M384 s4: the plan's brackets (the roving tents are deleted)
+ok(clash.length >= 5 && clash.filter(t => t.level === 'difficult').length >= 1, `5+ Clash brackets, one difficult (${clash.map(t => t.level)})`)
 ok(CLASH_SEASON === SEASON, 'the Clash season is the network season')
 
 // ── the pools: easy = base forms, average = second forms, difficult HELD ──

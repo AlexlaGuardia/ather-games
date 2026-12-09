@@ -9,8 +9,7 @@
 //                 infected nodes and of Greg's stone. Each carries its biome, which sets its trade (network.ts)
 //   paths       — routed on the real ground (A* on a 20 m grid: no open water, steep costs, woods cost more than
 //                 meadow), joining Greg's stone and every settlement: a spanning tree plus a few loops
-//   fair        — where THE THISTLEDOWN FAIR pitches its big top this season (RULED 11-17, athernyx 505c6d0: a new spot
-//                 on the path network each season): a flat meadow beside a path, a walk from Greg's stone
+//   (M384 s4: the roving Fair's `fair` + `tents` are no longer baked; the Fair settled as the carnival in Lingston)
 //
 // Baked, not run in the page: routing needs every tile, and the game streams only the four round the keeper. Same
 // season, same files, same network byte for byte. Placement, spacing and names are BUILD (Jin's, per the ruling).
@@ -19,8 +18,8 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const argv = process.argv.slice(2)
-// M396 s3 (Alex 12-04: v2 IS the Wilds): `--base ather2` bakes public/open/ather2/network-s<N>.json on the v2 tiles. Same routing,
-// fair and tents; the hubs (Greg, Lingston, the six cities of regions.json) and the plan §A3 trunk are fixed, and the season's
+// M396 s3 (Alex 12-04: v2 IS the Wilds): `--base ather2` bakes public/open/ather2/network-s<N>.json on the v2 tiles. Same routing;
+// the hubs (Greg, Lingston, the six cities of regions.json) and the plan §A3 trunk are fixed, and the season's
 // settlements are the v1 bake's own (same ids, names, biomes: same stalls, lots, shop doors) RE-SITED onto v2 land (V2_SITES).
 const BASE = argv.includes('--base') ? argv[argv.indexOf('--base') + 1] : 'wilds'
 const V2 = BASE === 'ather2'
@@ -202,7 +201,6 @@ const V2_TRUNK: [string, string][] = [
   ['greg', 'brightstead'], ['brightstead', 'lingston'], ['lingston', 'city-springs'], ['brightstead', 'city-arid'], ['brightstead', 'city-thicket'],
   ['greg', 'city-trails'], ['city-springs', 'city-trails'], ['city-springs', 'city-arid'], ['city-arid', 'city-caverns'], ['city-thicket', 'city-caverns'],
 ]
-let hubsV2: { x: number; z: number }[] = []   // the fair keeps 400 m off every hub (Lingston's square, the cities)
 if (V2) {
   const regions = JSON.parse(readFileSync(join(DIR, 'regions.json'), 'utf8')) as { places: { id: string; name: string; x: number; z: number }[] }
   const hubs = [{ id: 'greg', x: GREG.x, z: GREG.z }, ...regions.places.filter(p => p.id !== 'glade').map(p => ({ id: p.id, x: p.x, z: p.z }))]
@@ -225,7 +223,6 @@ if (V2) {
     console.log(`  v2 ${s.id} ${s.name.padEnd(14)} anchor (${a.x}, ${a.z}) -> (${Math.round(best.x)}, ${Math.round(best.z)}), ${Math.round(best.d)} m off`)
     return { id: s.id, name: s.name, x: Math.round(best.x), z: Math.round(best.z), biome: s.biome }
   })
-  hubsV2 = hubs
   P = [...hubs, ...settlements]
   const ix = (id: string) => P.findIndex(p => p.id === id)
   edges.length = 0
@@ -287,27 +284,10 @@ for (const [a, b] of edges) { const pts = route(P[a], P[b]); if (pts) paths.push
 const reached = new Set(paths.flatMap(p => [p.a, p.b]))
 const kept = settlements.filter(s => reached.has(s.id))
 
-// ── the fair: a flat meadow beside a path, 1.2 to 3 km from Greg's stone ──────────────────────────────────────────
-let fair: { x: number; z: number; yaw: number; path: string } | null = null
-{
-  const spots: { x: number; z: number; yaw: number; path: string }[] = []
-  for (const p of paths) for (let k = 3; k < p.pts.length - 3; k += 4) {
-    const [x, z] = p.pts[k], d = Math.hypot(x - GREG.x, z - GREG.z)
-    if (d < 1200 || d > 3000) continue
-    if (hubsV2.some(h => Math.hypot(h.x - x, h.z - z) < 400)) continue
-    const [x1, z1] = p.pts[k + 1], tx = x1 - x, tz = z1 - z, l = Math.hypot(tx, tz) || 1
-    for (const side of [1, -1]) {   // set back off the path, door facing it
-      const cx = x + (-tz / l) * 38 * side, cz = z + (tx / l) * 38 * side
-      if (goodSite(gx(cx), gz(cz), 28, b => b === W.meadow)) spots.push({ x: Math.round(cx), z: Math.round(cz), yaw: Math.atan2(x - cx, z - cz), path: `${p.a}-${p.b}` })
-    }
-  }
-  if (spots.length) fair = spots[Math.floor(rnd() * spots.length)]
-}
-
 if (V2) { const lost = settlements.filter(s => !kept.includes(s)); if (lost.length || unrouted) { console.error(`FAIL: v2 ${unrouted} unroutable, unreachable ${lost.map(s => s.name).join(', ')}; nothing written`); process.exit(1) } }
-const out = { v: 1, season: SEASON, baked: 'scripts/bake-wilds-network.mts', settlements: kept, paths, fair }
+const out = { v: 1, season: SEASON, baked: 'scripts/bake-wilds-network.mts', settlements: kept, paths }
 const km = paths.reduce((s, p) => s + p.pts.slice(1).reduce((a, q, k) => a + Math.hypot(q[0] - p.pts[k][0], q[1] - p.pts[k][1]), 0), 0) / 1000
-console.log(`season ${SEASON}: ${kept.length} settlements (${settlements.length - kept.length} unreachable dropped), ${paths.length} paths (${unrouted} unroutable), ${km.toFixed(1)} km of path, fair ${fair ? `at (${fair.x}, ${fair.z})` : 'NOT PLACED'}`)
+console.log(`season ${SEASON}: ${kept.length} settlements (${settlements.length - kept.length} unreachable dropped), ${paths.length} paths (${unrouted} unroutable), ${km.toFixed(1)} km of path}`)
 for (const s of kept) console.log(`  ${s.name.padEnd(16)} (${s.x}, ${s.z})  ${Math.round(Math.hypot(s.x - GREG.x, s.z - GREG.z))} m from Greg`)
 const missing = SEED.map(s => s.biome).filter(b => !kept.some(k => k.biome === b))
 console.log(`biomes: ${SEED.map(sd => `${sd.biome} ${kept.filter(k => k.biome === sd.biome).length}`).join(' · ')}`)

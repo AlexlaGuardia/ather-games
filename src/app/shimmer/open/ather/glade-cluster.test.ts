@@ -84,7 +84,7 @@ ok(GROUND.y - (-0.05) > GROUND.y, "the water plane lies over the grass (the isla
     for (let t = 0; t <= 1; t += 0.01) { const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t; const y = ground(x, z); if (!Number.isFinite(y) || (onGreg(x, z) && y < GROUND.y - 0.01) || !free(x, z, 0.3)) bad++ } }
   ok(bad === 0, `newborn -> green -> south path -> corner -> gate: dry open ground (${bad} bad samples)`) }
 // the Wilds no longer carry it: no Glade node in a season network, and the relief there is the land's own
-{ const net: Network = { v: 1, season: 1, settlements: [{ id: 'moonwell', name: 'Moonwell Glade', x: -300, z: 269.25 }, { id: 's1-0', name: 'X', x: 900, z: 900 }], paths: [], fair: null }
+{ const net: Network = { v: 1, season: 1, settlements: [{ id: 'moonwell', name: 'Moonwell Glade', x: -300, z: 269.25 }, { id: 's1-0', name: 'X', x: 900, z: 900 }], paths: [] }
   ok(withGlade(net).settlements.length === 1 && withGlade(net).settlements[0].id === 's1-0', 'a season network carries no Glade node (a stray one is dropped)')
   ok(relieve(-347.5, 270.5, 30, 0) > 28 && relieve(-300, 269.25, 30, 0) !== GROUND.y, "the Wilds' old pond spot is plain land now (no bowl, no Glade floor)") }
 void gladeDist; void clusterGround

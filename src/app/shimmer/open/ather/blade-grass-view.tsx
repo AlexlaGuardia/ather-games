@@ -10,7 +10,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { BLADE_IDX, BLADE_POS, FADE0, FADE1, MAX_BLADES, RELAY, SOIL, TRAIL_LIFE, TRAIL_N, TRAIL_STEP, govern, grassDensity, tierGrassMode, layBlades, newGov, pushTrail, soilFor, startDensity } from './blade-grass'
 import { BIOME } from './wilds'
-import { pathDistance, tentsOf, PATH_HALF, SETTLEMENT_CLEAR, FAIR_CLEAR, type Network } from './network'
+import { pathDistance, PATH_HALF, SETTLEMENT_CLEAR, type Network } from './network'
 import { LINGSTON_CLEARING, LINGSTON_CLEAR } from './lingston'
 import { SETTLEMENT } from './first-settlement'
 import { settlementSolids } from './settlement-lots'
@@ -183,7 +183,6 @@ export function WildsBladeGrass({ ww, net, focus }: { ww: WildsWorld; net: Netwo
     const discs: [number, number, number][] = [[SETTLEMENT.x, SETTLEMENT.z, SETTLEMENT.r + 3], [LINGSTON_CLEARING.x, LINGSTON_CLEARING.z, LINGSTON_CLEAR]]
     if (net) {
       for (const st of net.settlements) discs.push([st.x, st.z, SETTLEMENT_CLEAR])
-      for (const t of tentsOf(net)) discs.push([t.x, t.z, FAIR_CLEAR])
     }
     return (x: number, z: number): number => {
       const p = ww.tileAtPoint(x, z); if (!p) return SOIL.none
