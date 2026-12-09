@@ -10,6 +10,10 @@
 // F1 the clock idle at the opening's end (keeper wherever the opening left them), walking into the gate -> 3,2,1 -> the run, the
 // count lasting ~3 GAME s; F2 the run HUD with the par from the gate arming; F7 the Repeater in hand + its hint before the run and
 // still up mid-run; F4 (?act1q=1) the act-1 quest line; F15 the run's clock = game time.
+// M432 s6 (lark 12-09a SIGNED 12-09): open-harbor; the glove line + the X card (K: X, P: RB + LB) -> open-hand; after the menu,
+// open-repeater with the Repeater in hand + its hint (data-course-hud 'hand'); exit-1, exit-2 (par), exit-3 as she turns; the quest
+// line in signed words for everyone; K leg also runs a SLOW run (every plate missed), sees 'Back to Veyra's counter.', the counter
+// prompt 'E · Talk to Veyra', T3 then the Again / Later row, picks Later: course-later, and the quest line is 'Run the course.' again.
 //   npx tsx scripts/m432-opening-check.mts [--url https://ather.games] [--out docs/looks/m432-2026-12-05] [--only K|P]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
@@ -17,7 +21,8 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { passBirthKit } from './lib/birth-kit.mts'
 import * as L from '../src/app/shimmer/open/shared/station-open-lines'
 import { PAGE_GAME_CLOCK } from './lib/game-time.mts'
-import { ACT1_QUEST_COURSE } from '../src/app/shimmer/open/shared/act1-quest-lines'
+import { ACT1_QUEST_COURSE, ACT1_QUEST_COUNTER } from '../src/app/shimmer/open/shared/act1-quest-lines'
+import * as C from '../src/app/shimmer/open/shared/station-course-lines'
 import { COURSE_PAR, fmtPar } from '../src/app/shimmer/open/shared/spine'
 import { hallVeyra, inHall, type HallFrame } from '../src/app/shimmer/open/continent/station-cut'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -26,8 +31,8 @@ mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const ARGS = ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800']
-const SPOKEN: [string, string][] = [['open-1', L.OPEN_1], ['open-2', L.OPEN_2], ['move-done', L.OPEN_MOVE_DONE], ['look-done', L.OPEN_LOOK_DONE], ['glove', L.OPEN_GLOVE], ['hand', L.OPEN_HAND], ['menu', L.OPEN_MENU], ['exit-1', L.OPEN_EXIT_1], ['exit-2', L.OPEN_EXIT_2]]
-const ORDER = 'open-1,open-2,move,move-done,look,look-done,glove,hand,menu,exit-1,exit-2'
+const SPOKEN: [string, string][] = [['open-1', L.OPEN_1], ['open-2', L.OPEN_2], ['move-done', L.OPEN_MOVE_DONE], ['look-done', L.OPEN_LOOK_DONE], ['harbor', L.OPEN_HARBOR], ['glove', L.OPEN_GLOVE], ['hand', L.OPEN_HAND], ['menu', L.OPEN_MENU], ['repeater', L.OPEN_REPEATER], ['exit-1', L.OPEN_EXIT_1], ['exit-2', L.OPEN_EXIT_2], ['exit-3', L.OPEN_EXIT_3]]
+const ORDER = 'open-1,open-2,move,move-done,look,look-done,harbor,glove,hand,menu,repeater,exit-1,exit-2,exit-3'
 const STEPS = [...ORDER.split(','), 'walk', 'done']
 
 async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolean) {
@@ -89,9 +94,8 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   const card = () => ev(() => document.querySelector('[data-open-card]')?.getAttribute('data-open-card-text') ?? null) as Promise<string | null>
   const at = (s: string) => poll(async () => { const n = await step(); return n === s || STEPS.indexOf(n ?? '') > STEPS.indexOf(s) }, 150000)   // a slow box: a later step also counts (the recorder checks the order)
 
-  await p.evaluateOnNewDocument(`try { sessionStorage.setItem('act1q', '1') } catch (e) {}`)   // s5 F4: the act-1 quest flag across the birth's hop
   await p.evaluateOnNewDocument(PAGE_GAME_CLOCK)   // M487: the run's clock is checked against game time (s5 F15)
-  await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13&act1q=1`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p).catch(() => false)
   console.log(`  ${tag} loaded`)
   const tapText = (re: RegExp) => p.evaluate((src: string) => { const r = new RegExp(src); const el = [...document.querySelectorAll('button,[role=button],div')].find(e => r.test((e as HTMLElement).innerText?.trim() ?? '')) as HTMLElement | undefined; el?.click(); return !!el }, re.source)
@@ -141,6 +145,15 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   const turned = await poll(async () => { if (!pad) await ev(() => { const d = (window as any).__drive, w = window as any; w.__ly = (w.__ly ?? 0) + 0.25; d.look(w.__ly) }); return (await step()) !== 'look' }, 30000)
   if (pad) await ev(() => (window as any).__fake.axis(2, 0))
   ok(turned, `${tag}. turning the view clears the look card (${await step()})`)
+  // s6 (12-09a (b)): the glove line + the X card (a newborn's kit puts a cast on the glove); X / RB + LB moves on to open-hand
+  ok(await poll(async () => (await step()) === 'glove', 150000), `${tag}. s6: the glove line (${await step()})`)
+  { const gc = pad ? L.gloveCardPad('xbox') : L.gloveCardKey('X')
+    ok(await poll(async () => (await card()) === gc, 8000), `${tag}. s6: the X card "${await card()}" (want "${gc}")`) }
+  await sleep(1000); await shot('c2-glove-card.jpg')
+  if (pad) { await ev(() => (window as any).__fake.button(5, true)); await sleep(200); await ev(() => (window as any).__fake.button(4, true)); await sleep(250)
+    await ev(() => (window as any).__fake.button(4, false)); await ev(() => (window as any).__fake.button(5, false)) }
+  else await p.keyboard.press('KeyX')
+  ok(await poll(async () => (await step()) !== 'glove', 4000), `${tag}. s6: ${pad ? 'RB + LB' : 'X'} clears the X card at once (${await step()})`)
   // MOREL + O
   ok(await poll(async () => (await step()) === 'menu', 150000), `${tag}. Morel's line + the O card (${await step()})`)
   ok(await card() === (pad ? L.menuCardPad('xbox') : L.MENU_CARD), `${tag}. menu card text "${await card()}"`)   // lark 12-05f: the pad reads "Menu"
@@ -148,24 +161,32 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   await sleep(900); await shot('d-morel-menu.jpg')
   if (!pad) {
     await p.keyboard.press('KeyO')
-    ok(await poll(async () => (await step()) === 'exit-1', 4000), `${tag}. O clears the O card at once (${await step()})`)
-    // s5 F3: Options open: exit-1 (Veyra's course briefing) is held, unread, under it
+    ok(await poll(async () => (await step()) === 'repeater', 4000), `${tag}. O clears the O card at once (${await step()})`)
+    // s5 F3: Options open: the next line (s6: open-repeater) is held, unread, under it
     ok(await poll(() => ev(() => !!document.querySelector('[data-panel="options"]')), 4000), `${tag}. s5 F3: O opened Options`)
     let lineUnder = false, aged = 0
-    for (let k = 0; k < 12; k++) { await sleep(500); const r = await ev(() => ({ line: !!document.querySelector('[data-open-line]'), st: (window as any).__open.state() })); if (r.line) lineUnder = true; aged = Math.max(aged, r.st.t); if (r.st.step !== 'exit-1') aged = 99 }
-    ok(!lineUnder && aged === 0, `${tag}. s5 F3: no line while Options is open, exit-1 not aged (6 s; line ${lineUnder}, t ${aged})`)
+    for (let k = 0; k < 12; k++) { await sleep(500); const r = await ev(() => ({ line: !!document.querySelector('[data-open-line]'), st: (window as any).__open.state() })); if (r.line) lineUnder = true; aged = Math.max(aged, r.st.t); if (r.st.step !== 'repeater') aged = 99 }
+    ok(!lineUnder && aged === 0, `${tag}. s5 F3: no line while Options is open, open-repeater not aged (6 s; line ${lineUnder}, t ${aged})`)
     await shot('d2-options-held.jpg')
     await p.keyboard.press('Escape'); await sleep(300); if (await ev(() => !!document.querySelector('[data-panel="options"]'))) await p.keyboard.press('KeyO')
-    ok(await poll(() => ev((t: string) => document.querySelector('[data-open-text]')?.textContent === t, L.OPEN_EXIT_1), 20000), `${tag}. s5 F3: Options closed -> exit-1 shows`)
+    ok(await poll(() => ev((t: string) => document.querySelector('[data-open-text]')?.textContent === t, L.OPEN_REPEATER), 20000), `${tag}. s5 F3: Options closed -> open-repeater shows`)
   } else {   // lark 12-05f: the pad's Start (Xbox "Menu", pad.ts START = KeyO) clears it as O does
     await ev(() => (window as any).__fake.button(9, true)); await sleep(250); await ev(() => (window as any).__fake.button(9, false))
-    ok(await poll(async () => (await step()) === 'exit-1', 4000), `${tag}. a Start press clears the menu card at once (${await step()})`)
+    ok(await poll(async () => (await step()) === 'repeater', 4000), `${tag}. a Start press clears the menu card at once (${await step()})`)
     const opened = await poll(() => ev(() => !!document.querySelector('[data-panel="options"]')), 3000)   // the press landed (a timeout would not open the menu)
     ok(opened, `${tag}. the Start press opened the menu (not the card's own timeout)`)
     await sleep(600); if (opened) { await ev(() => (window as any).__fake.button(9, true)); await sleep(250); await ev(() => (window as any).__fake.button(9, false)) }
   }
-  // she turns and walks in
-  ok(await at('exit-2'), `${tag}. exit-2 as she turns`)
+  // s6 (12-09a (c)): open-repeater: the Repeater in hand + its hint (the HUD's 'hand' mode, the hint alone) from this beat
+  { const want0 = pad ? L.REPEATER_HUD_PAD : L.REPEATER_HUD_MOUSE
+    ok(await poll(() => ev((t: string) => document.querySelector('[data-course-hud="hand"] [data-course-hint]')?.textContent === t, want0), 30000), `${tag}. s6: the Repeater hint is up at the hand-over (${await ev(() => document.querySelector('[data-course-hud]')?.outerHTML.slice(0, 160) ?? null)})`)
+    ok(!!(await ev(() => (window as any).__course.held?.()))?.id && ['repeater', 'exit-1', 'exit-2'].includes((await step()) ?? ''), `${tag}. s6: the Repeater is in hand at open-repeater, before the briefing ends (${await step()})`)
+    ok(await ev(() => !(window as any).__course.run() && (window as any).__spine.state()?.intro === false), `${tag}. s6: no run, intro not heard yet at the hand-over`) }
+  await sleep(600); await shot('d3-repeater-hand.jpg')
+  // she turns and walks in (s6: on exit-3; exit-2 says the clock + par)
+  ok(await at('exit-2'), `${tag}. exit-2 (the clock, par ${fmtPar(COURSE_PAR)})`)
+  await shot('d4-briefing-par.jpg')
+  ok(await at('exit-3'), `${tag}. exit-3 as she turns`)
   ok(await poll(async () => (await ev(() => (window as any).__spine.state()))?.intro === true, 8000), `${tag}. the spine's intro is heard`)
   await sleep(1500); await shot('e-she-walks.jpg')
   const F = await ev(() => (window as any).__hall.frame()) as HallFrame, hv = hallVeyra(F)
@@ -183,7 +204,7 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   // s5 F9: no place toast / car prompt over the opening
   { const over = await ev(() => (window as any).__over) as { text: string; phase: string }[], bad = over.filter(o => o.phase !== 'done' && o.phase !== 'post')
     ok(bad.length === 0, `${tag}. s5 F9: no 'Approaching' toast or 'Get out' prompt before the opening ended (${JSON.stringify(bad.slice(0, 4))}; all ${over.length})`) }
-  // s5 F4 (?act1q=1): act 1's quest line, the placeholder key
+  // s5 F4 + s6: act 1's quest line, signed words (on for every keeper; the ?act1q flag is gone)
   ok(await poll(() => ev((t: string) => (document.querySelector('[data-hud="objective"]')?.textContent ?? '').includes(t), ACT1_QUEST_COURSE), 8000), `${tag}. s5 F4: act 1's quest line (${await ev(() => document.querySelector('[data-hud="objective"]')?.textContent ?? null)})`)
   // the lines, in order, word for word
   const seen = await ev(() => (window as any).__seen) as { s: string; t: string; who: string }[]
@@ -223,6 +244,40 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
     ok(a.secs !== null && Math.abs(a.secs - a.gc) <= Math.max(0.4, a.gc * 0.1), `${tag}. s5 F15: run clock ${a.secs?.toFixed(2)} s = game clock ${a.gc.toFixed(2)} s (wall ${a.wall.toFixed(2)} s)`)
     const t = await ev(() => document.querySelector('[data-course-time]')?.textContent ?? null)
     ok(!!t && t !== '0:00.0', `${tag}. s5 F2: the run HUD's time runs (${t})`) }
+  // s6 (12-09a (e)-(g)), K leg: a SLOW run (every gate, no plate: 9 misses x 5 s puts it over par), the counter, Again / Later
+  if (!pad) {
+    const gates = course.gates as { x: number; z: number }[]
+    for (let k = 1; k < gates.length; k++) {
+      await ev((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), gates[k].x, gates[k].z, course.spawn.yaw)
+      await poll(() => ev((n: number) => { const r = (window as any).__course.run(); return !r || r.next > n }, k), 20000)
+    }
+    ok(await poll(() => ev(() => !(window as any).__course.run() && (window as any).__spine.state()?.verdict === 'slow'), 20000), `${tag}. s6: a slow run (${JSON.stringify(await ev(() => (window as any).__course.last()))})`)
+    ok(await poll(() => ev((t: string) => (document.querySelector('[data-hud="objective"]')?.textContent ?? '').includes(t), ACT1_QUEST_COUNTER), 8000), `${tag}. s6: quest "${ACT1_QUEST_COUNTER}" (${await ev(() => document.querySelector('[data-hud="objective"]')?.textContent ?? null)})`)
+    await shot('j-quest-back.jpg')
+    const kx = F.x - F.fx * 0.2, kz = F.z - F.fz * 0.2
+    const n0 = await ev(() => (window as any).__say.length)
+    await ev((x: number, z: number) => (window as any).__drive.footTp(x + 30, z + 30, 0), kx, kz); await sleep(800)   // away, then in: the reach edge says the prompt
+    await ev((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), kx, kz, Math.atan2(-(hv.x - kx), -(hv.z - kz)))
+    ok(await poll(() => ev(() => !!(window as any).__hall.reach()), 10000), `${tag}. s6: at Veyra's counter (${JSON.stringify(await ev(() => (window as any).__hall.dbg()))})`)
+    await sleep(1200)
+    { const said = (await ev((n: number) => (window as any).__say.slice(n).map((x: any) => x.text), n0)) as string[]
+      ok(said.includes(C.COUNTER_PROMPT) && !said.some(t => /E to go in/.test(t)), `${tag}. s6: the counter prompt "${C.COUNTER_PROMPT}", no 'E to go in' (${JSON.stringify(said.slice(-4))})`) }
+    await shot('k-counter-prompt.jpg')
+    await p.keyboard.press('KeyE')
+    const bodyHas = (t: string) => ev((x: string) => document.body.innerText.includes(x), t)
+    const opts = () => ev(() => [...document.querySelectorAll('[data-talk-option]')].map(e => (e as HTMLElement).innerText.replace('›', '').trim())) as Promise<string[]>
+    ok(await poll(() => bodyHas("I've seen dockhands do it faster."), 10000), `${tag}. s6: E at the counter: T3 (the slow line)`)
+    for (let k = 0; k < 4 && !(await opts()).includes(C.T3_LATER); k++) { await ev(() => (document.querySelector('[data-talk-option="0"]') as HTMLElement | null)?.click()); await sleep(900) }
+    const row = await opts()
+    ok(row.join('|') === `${C.T3_AGAIN}|${C.T3_LATER}`, `${tag}. s6: the choice row ${JSON.stringify(row)}`)
+    await shot('l-again-later.jpg')
+    await ev((t: string) => ([...document.querySelectorAll('[data-talk-option]')].find(e => (e as HTMLElement).innerText.includes(t)) as HTMLElement | undefined)?.click(), C.T3_LATER)
+    ok(await poll(() => bodyHas(C.COURSE_LATER), 8000), `${tag}. s6: Later -> "${C.COURSE_LATER}"`)
+    await shot('m-course-later.jpg')
+    await ev(() => (document.querySelector('[data-talk-option="0"]') as HTMLElement | null)?.click())
+    ok(await poll(() => ev(() => { const s = (window as any).__spine.state(); return s.act === 1 && s.verdict === null && s.runs === 1 }), 8000), `${tag}. s6: Later = free to leave: act 1, verdict heard, the course open`)
+    ok(await poll(() => ev((t: string) => (document.querySelector('[data-hud="objective"]')?.textContent ?? '').includes(t), ACT1_QUEST_COURSE), 8000), `${tag}. s6: the quest line is "${ACT1_QUEST_COURSE}" again (${await ev(() => document.querySelector('[data-hud="objective"]')?.textContent ?? null)})`)
+  }
   ok(errs.length === 0, `${tag}. 0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
   await p.close()
 }
