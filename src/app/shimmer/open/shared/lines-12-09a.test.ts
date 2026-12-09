@@ -103,6 +103,7 @@ ok(row('station:counter-prompt')[2] === C.COUNTER_PROMPT, `counter prompt "${C.C
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 const page = src('../continent/page.tsx'), hall = src('../continent/station-hall.tsx'), mkt = src('../business/market-view.tsx'), cv = src('../continent/station-course-view.tsx'), ov = src('../continent/station-open-view.tsx')
 ok(/options: lastLine && v\.end === 'again' \? \[go, later\] : \[go\]/.test(page) && /putSpine\(runLater\(s\)\)/.test(page) && /line: COURSE_LATER/.test(page), 'page: the slow verdict ends on Again / Later; Later = runLater + course-later')
+ok(/objective=\{talk \? null : objective\}/.test(page), 'page: the quest line waits out a talk (it drew over > Later.)')
 ok(!/act1q/.test(page) && /spineQuest\(spine\)/.test(page), 'page: the act-1 quest line is on for every keeper (no ?act1q)')
 ok(/hudSay\(COUNTER_PROMPT, 'item'\)/.test(hall) && !/Veyra · E to talk/.test(hall), 'hall: the counter says E · Talk to Veyra')
 ok(/enabledRef\.current && !skip\?\.\(\)/.test(mkt) && /skip=\{atVeyraCounter\}/.test(page), 'the Station door stays quiet at her counter')

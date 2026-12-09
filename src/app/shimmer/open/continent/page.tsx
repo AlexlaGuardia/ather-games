@@ -2189,7 +2189,7 @@ function ContinentRideGame() {
       <GaragePanel open={garage} onClose={() => setGarage(false)} build={eff} setBuild={setBuild}
         fleet={{ owned: fleet.owned.map(modelById), active: courser, pick: (id: string) => { const f = pickCourser(getFleet(), id); if (f) { setFleet(f); flash(`Driving the ${modelById(id).name}`) } } }}
         shop={{ ledger, buy: (slot: Slot, t: Tier) => { const r = buy(ledger, slot, t); if (r.ok) setLedger(r.ledger); else flash(r.why ?? 'Not yet') } }} />
-      <TradeHud ledger={ledger} objective={objective} toast={null} purse={false} />
+      <TradeHud ledger={ledger} objective={talk ? null : objective} toast={null} purse={false} />   {/* M432 s6: a talk's choices sit where the quest line draws (it covered '> Later.'); the line waits out the talk */}
       {board && (
         <BoardPanel town="Ather Trading Co." contracts={contracts} ledger={ledger} capacity={courser.crates} msg={boardMsg} clerk={boardLine(!!ledger.active, contracts.length)}
           onAccept={c => { const r = accept(ledger, c, courser.crates); if (r.ok) { setLedger(r.ledger); setDeed(null); setTalk(null); flash(`${CO_BARK.taken} ${GOODS[c.good].name} to ${placeName(c.to)}.`) } else setBoardMsg(refusalLine(!!ledger.active)) }}
