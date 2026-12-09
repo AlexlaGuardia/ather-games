@@ -239,8 +239,14 @@ try {
   const note = await p.evaluate(() => (document.querySelector('[data-note-body]') as HTMLElement)?.innerText ?? '')
   ok(/If you're reading this, I'm not back yet\./.test(note) && /Fallen Cap/.test(note) && /Tell her you don't know\./.test(note) && /— Kael/.test(note), "Kael's note reads the signed text")
   await shot('c-kael-note.png')
+  // diag (12-09 edesk red: the click left noteRead false): what sits on top of the Close button's centre, and the panel after
+  const hitAt = () => p.evaluate(() => { const b = document.querySelector('[data-note-close] button'); if (!b) return 'no button'; const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+    return e === b || b.contains(e) ? 'the button' : (e ? `${e.tagName}.${String((e as HTMLElement).className).slice(0, 80)} ${(e as HTMLElement).outerHTML.slice(0, 160)}` : 'nothing') })
+  const hit0 = await hitAt()
   await p.click('[data-note-close] button')
-  ok(await poll(async () => (await S())?.noteRead === true, 8000), 'closing the note = read (T7)')
+  const closed = await poll(async () => (await S())?.noteRead === true, 8000)
+  if (!closed) console.log(`  diag note close: top of the button before the click = ${hit0}; now ${await hitAt()}; panel up ${await p.evaluate(() => !!document.querySelector('[data-panel="kael-note"]'))}; spine ${JSON.stringify(await S())}`)
+  ok(closed, 'closing the note = read (T7)')
   ok(await poll(async () => (await T()) === 'ship', 4000) && /Kael's gone\. Find out what's wrong with the ship\./.test(await text()), `T7 quest, marker on the ship (${await T()})`)
   await handoff('act 2 (note read: the ship)', 2, 'ship', true, [], true)
   // the guide re-points on its own half-second tick (a few fps here): wait for it
