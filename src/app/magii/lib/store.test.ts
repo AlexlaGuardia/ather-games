@@ -1,7 +1,7 @@
 // MAGI STORE pure rules (BETA M491 s1) — run: npx tsx src/app/magii/lib/store.test.ts
 import { readFileSync } from 'node:fs'
 import { DAILY, STORE_PRICES, SLEEVES, DEFAULT_SLEEVE, SHELF_COPY, dailySingles, dayKey, isSleeve, sleeveOf, storeCardLabel } from './store'
-import { POOL, poolCard } from './packets'
+import { POOL, PACKET, poolCard } from './packets'
 
 let failures = 0, passes = 0
 const ok = (c: boolean, label: string) => { if (c) passes++; else { failures++; console.log(`  FAIL  ${label}`) } }
@@ -19,6 +19,18 @@ const month = Array.from({ length: 60 }, (_, i) => dailySingles(`2027-01-${Strin
 const fin = month.flat().reduce((m, s) => (m[s.finish] = (m[s.finish] ?? 0) + 1, m), {} as Record<string, number>)
 ok((fin.gleam ?? 0) > 0 && (fin.plain ?? 0) > (fin.gleam ?? 0), 'finishes roll: plain most, some gleam')
 ok(POOL.length >= DAILY.count, 'the pool can fill a day')
+// ★ daily finish odds (Alex 12-09: halved to gleam 6% / shimmer 1.5%, was 12% / 3%), measured over many seeded days, both sides
+ok(DAILY.odds.gleam === 0.06 && DAILY.odds.shimmer === 0.015, `★ daily odds = gleam 6%, shimmer 1.5% (${DAILY.odds.gleam}/${DAILY.odds.shimmer})`)
+{
+  const days = 20_000, c = { plain: 0, gleam: 0, shimmer: 0 } as Record<string, number>
+  for (let i = 0; i < days; i++) for (const s of dailySingles(`odds-${i}`)) c[s.finish]++
+  const n = days * DAILY.count, rate = (k: string) => c[k] / n
+  ok(Math.abs(rate('shimmer') - 0.015) < 0.0015, `★ daily shimmer rate ${rate('shimmer').toFixed(4)} ~ 0.015`)
+  ok(Math.abs(rate('gleam') - 0.06) < 0.003, `★ daily gleam rate ${rate('gleam').toFixed(4)} ~ 0.06`)
+  ok(Math.abs(rate('plain') - 0.925) < 0.003, `daily plain rate ${rate('plain').toFixed(4)} ~ 0.925`)
+}
+// the shelf line 'more often here than in packets' stays TRUE
+ok(DAILY.odds.gleam > PACKET.odds.gleam && DAILY.odds.shimmer > PACKET.odds.shimmer, '★ the daily set stays kinder than a packet (the shinyLine is true)')
 
 // the store day turns over at midnight New York, not UTC
 ok(dayKey(Date.UTC(2026, 11, 7, 3, 0)) === '2026-12-06', '★ 22:00 ET on 12-06 is still the 12-06 store day')

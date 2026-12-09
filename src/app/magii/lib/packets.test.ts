@@ -32,9 +32,9 @@ const hits = new Map<string, number>()
 for (let i = 0; i < N; i++) for (const c of rollPacket(rng)) { count[c.finish]++; hits.set(c.id, (hits.get(c.id) ?? 0) + 1) }
 const cards = N * PACKET.cards
 const near = (got: number, want: number, tol: number) => Math.abs(got / cards - want) < tol
-ok(near(count.shimmer, PACKET.odds.shimmer, 0.003), `shimmer rate ${(count.shimmer / cards).toFixed(4)} ~ ${PACKET.odds.shimmer}`)
-ok(near(count.gleam, PACKET.odds.gleam, 0.006), `gleam rate ${(count.gleam / cards).toFixed(4)} ~ ${PACKET.odds.gleam}`)
-ok(near(count.plain, 1 - PACKET.odds.gleam - PACKET.odds.shimmer, 0.008), `plain rate ${(count.plain / cards).toFixed(4)}`)
+ok(near(count.shimmer, PACKET.odds.shimmer, 0.001) && near(count.shimmer, 0.005, 0.001), `shimmer rate ${(count.shimmer / cards).toFixed(4)} ~ ${PACKET.odds.shimmer}`)
+ok(near(count.gleam, PACKET.odds.gleam, 0.002) && near(count.gleam, 0.03, 0.002), `gleam rate ${(count.gleam / cards).toFixed(4)} ~ ${PACKET.odds.gleam}`)
+ok(near(count.plain, 1 - PACKET.odds.gleam - PACKET.odds.shimmer, 0.002) && near(count.plain, 0.965, 0.002), `plain rate ${(count.plain / cards).toFixed(4)}`)
 const each = cards / POOL.length
 ok(hits.size === POOL.length && [...hits.values()].every(h => h > each * 0.85 && h < each * 1.15), 'every pool card equally likely (±15%)')
 
@@ -48,8 +48,9 @@ ok(hits.size === POOL.length && [...hits.values()].every(h => h > each * 0.85 &&
 }
 // the odds line names the real numbers
 const line = oddsLine()
-ok(line.includes('shimmer card 1%') && line.includes('a gleam card 6%') && line.includes('plain 93%')
-  && PACKET.odds.gleam === 0.06 && PACKET.odds.shimmer === 0.01 && line.includes(`${POOL.length}`), `odds line: ${line}`)
+// Alex 12-09: halved (was gleam 6% / shimmer 1%)
+ok(line.includes('a shimmer card 0.5%.') && line.includes('a gleam card 3%,') && line.includes('plain 96.5%,')
+  && PACKET.odds.gleam === 0.03 && PACKET.odds.shimmer === 0.005 && line.includes(`${POOL.length}`), `odds line: ${line}`)
 
 console.log(failures ? `\n${failures} FAILED, ${passes} passed` : `\nALL PASS (${passes})`)
 process.exit(failures ? 1 : 0)

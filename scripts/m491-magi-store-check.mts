@@ -25,7 +25,7 @@ const P = await import('../src/lib/accounts/purse')
 const C = await import('../src/lib/accounts/magi-collection')
 const S = await import('../src/lib/accounts/magi-store')
 const { dailySingles, dayKey, STORE_PRICES, storeCardLabel, SHELF_COPY } = await import('../src/app/magii/lib/store')
-const { poolCard } = await import('../src/app/magii/lib/packets')
+const { poolCard, oddsLine } = await import('../src/app/magii/lib/packets')
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const phone = process.argv.includes('--phone')
@@ -112,6 +112,9 @@ ok(marks.bare === 0 && marks.coins >= 12, `★ one Marks symbol: every mark in t
 ok((await p.$eval('[data-store-shiny-line]', e => (e as HTMLElement).innerText).catch(() => '')) === SHELF_COPY.shinyLine, `the shiny line shows: ${SHELF_COPY.shinyLine}`)
 ok((await p.$eval('[data-store-finish-explain]', e => (e as HTMLElement).innerText).catch(() => '')) === SHELF_COPY.finishExplain, `the Gleam/Shimmer line shows: ${SHELF_COPY.finishExplain}`)
 ok(await p.evaluate(() => { const a = document.querySelector('[data-packet-inside]')?.getBoundingClientRect(), b = document.querySelector('[data-magi-odds]')?.getBoundingClientRect(); return !!(a && b && a.bottom <= b.top + 1) }), '★ the packet row says what is inside first, the odds under it')
+// s5 (Alex 12-09: shinies halved): the packet row's shown odds read the new numbers, = the server's roll config
+const oddsShown = await p.$eval('[data-magi-odds]', e => (e as HTMLElement).innerText).catch(() => '')
+ok(oddsShown.includes('plain 96.5%, a gleam card 3%, a shimmer card 0.5%.') && oddsShown === oddsLine(), `★ packet odds read the halved numbers: "${oddsShown}"`)
 await sleep(500)
 await p.screenshot({ path: `${out}/a-store-top.png` })
 const sideways = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

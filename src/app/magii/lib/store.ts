@@ -24,7 +24,7 @@ export const DAILY = {
   /** singles in the daily set */
   count: 10,
   /** per-slot finish odds in the daily set (plain is the rest) */
-  odds: { gleam: 0.12, shimmer: 0.03 },
+  odds: { gleam: 0.06, shimmer: 0.015 },  // Alex 12-09: halved (was 12% / 3%)
   /** the store's day turns over at midnight here */
   timeZone: 'America/New_York',
 } as const
@@ -90,7 +90,7 @@ export function storeCardLabel(id: string): { title: string; element: string } |
 export const SHELF_COPY = {
   finishExplain: 'Some cards come in Gleam. A rare few come in Shimmer.',
   /** placeholder. Mock A said 'Shiny base forms only turn up here', but packets roll Gleam/Shimmer too today
-   *  (PACKET.odds 6%/1% vs DAILY.odds 12%/3%), so the shelf says only what is true. */
+   *  (PACKET.odds 3%/0.5% vs DAILY.odds 6%/1.5%, Alex 12-09), so the shelf says only what is true. */
   shinyLine: 'Gleam and Shimmer cards turn up here more often than in packets.',
   /** placeholder: the packet row's what's-inside line, shown before the odds */
   packetInside: '{n} random cards from the whole set. Any of them can come in Gleam or Shimmer.',
