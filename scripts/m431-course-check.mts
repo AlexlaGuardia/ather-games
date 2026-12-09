@@ -12,7 +12,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { passBirthKit } from './lib/birth-kit.mts'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { cutStationFor, toW, KEEPER_ST, VEYRA_ST, LANE_T } from '../src/app/shimmer/open/continent/station-cut'
-import { OPEN_EXIT_1 } from '../src/app/shimmer/open/shared/station-open-lines'   // M432: T1 course-intro retired
+import { playOpening } from './lib/opening.mts'   // M446 s33: T1 = the opening, played (was OPEN_EXIT_1 at the counter)
 import { installGameClock, waitFor, type Clock } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m431-2026-12-05'); mkdirSync(out, { recursive: true })
@@ -60,15 +60,15 @@ try {
   ok((await S())?.act === 1, `act 1 (${(await S())?.act})`)
   const hall = await p.evaluate(() => { const h = (window as any).__hall; return h ? { f: h.frame() } : null })
   if (hall) F = hall.f
-  // T1 at the counter opens the course
+  // T1 opens the course. M446 s33 (as m402-s1 a650f5639 / m402-spine-walk, 052ddc437 M521): the Station door HOLDS while the
+  // opening is due (act 1, intro not heard), so the old shortcut (teleport to the counter, E, OPEN_EXIT_1) opens nothing (edesk
+  // 1209-232437: that red, then every course assert after it). T1 is the opening's briefing: PLAY it as a keeper (lib/opening.mts).
+  // Was: 'E at the counter: T1, the course opens' (OPEN_EXIT_1 in the page text) + four '…' clicks.
   const [kx, kz] = toW(F, ...KEEPER_ST), [vx, vz] = toW(F, ...VEYRA_ST)
-  await tp(kx, kz, face(vx - kx, vz - kz)); await sleep(1500)
-  await poll(() => p.evaluate(() => (window as any).__hall.reach() === true), 15000)
-  await p.keyboard.press('KeyE')
-  ok(await poll(async () => (await text()).includes(OPEN_EXIT_1), 8000), 'E at the counter: T1, the course opens')
   const click = (label: string) => p.evaluate((l: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => (e as HTMLElement).innerText.replace(/^\s*›?\s*/, '').trim() === l) as HTMLElement | undefined; b?.click(); return !!b }, label)
-  for (let i = 0; i < 3; i++) { await click('…'); await sleep(400) }
-  await click('…'); await sleep(800)
+  { const op = await playOpening(p, clk!)
+    ok(op.ok, `the opening plays through (intro heard ${op.intro}, the counter's Veyra back ${op.doorBack}; steps ${op.steps.join(',')}${op.why ? '; ' + op.why : ''})`)
+    ok((await S())?.intro === true, `T1 heard: the course opens (intro ${(await S())?.intro})`) }
   // ── the layout: a closed path through spots 1..3, plates at each, mobile ones on loops ──
   const course = await p.evaluate(() => (window as any).__course.course())
   const g = course.gates as { id: string; kind: string; n: number; x: number; z: number; r: number }[]
@@ -125,7 +125,8 @@ try {
   await tp(kx, kz, face(vx - kx, vz - kz)); await sleep(1500)
   await poll(() => p.evaluate(() => (window as any).__hall.reach() === true), 8000)
   await p.keyboard.press('KeyE'); await sleep(1200)
-  for (let i = 0; i < 4; i++) { await click('…'); await sleep(400) }
+  // M446 s33 (as m402-s1 93d7d4a57): M522 (9873ea832) gave the pass talk Veyra's keys line; answer whatever is still up. Was: four '…'
+  for (let i = 0; i < 8 && await p.evaluate(() => !!document.querySelector('[data-talk-option]')); i++) { await click('…'); await sleep(500) }
   ok(await poll(async () => (await S())?.act === 2, 8000), `act 2 after the pass (${(await S())?.act})`)
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) } finally { await br.close() }
