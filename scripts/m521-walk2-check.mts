@@ -107,13 +107,15 @@ try {
     while (Date.now() - t0 < ms) { await tp(x, z, yaw, -0.3); if (await poll(until, 8000)) return true } return false }
   // M521 s2: sample the message line from before arrival (every DOM change + every frame): the most boxes up at once while T5
   // shows, and whether T6's prompt ever shared the screen with it (a slow box can outlive T5's 10 s between two reads)
-  await p.evaluate((t5: string, t6: string) => { const w = window as any; w.__yb = { maxT5: 0, t5: false, t6: false, both: false, t6Alone: false, all: [] as string[] }
-    const look = () => { const all = [...document.querySelectorAll('[data-say]')].map(e => (e.textContent ?? '').trim()), y = w.__yb
+  // (a string, not a function: tsx names inner arrows with __name, which the page has not got)
+  await p.evaluate(`(() => { const t5 = ${JSON.stringify(T5_NARRATION)}, t6 = ${JSON.stringify(T6_PROMPT)}
+    window.__yb = { maxT5: 0, t5: false, t6: false, both: false, t6Alone: false, all: [] }
+    function look() { const all = [...document.querySelectorAll('[data-say]')].map(e => (e.textContent || '').trim()), y = window.__yb
       const h5 = all.some(x => x.includes(t5)), h6 = all.some(x => x.includes(t6))
       if (h5) { y.t5 = true; if (all.length > y.maxT5) { y.maxT5 = all.length; y.all = all } }
       if (h6) { y.t6 = true; if (h5) y.both = true; else if (all.length === 1) y.t6Alone = true } }
     new MutationObserver(look).observe(document.documentElement, { childList: true, subtree: true, characterData: true })
-    const raf = () => { look(); requestAnimationFrame(raf) }; raf() }, T5_NARRATION, T6_PROMPT)
+    function raf() { look(); requestAnimationFrame(raf) } raf() })()`)
   ok(await standAt(at.stand.x, at.stand.z, at.stand.yaw, async () => (await S())?.arrived === true), '(C) walking into the yard arrives')
   // reshoot (e): the yard's T5 = ONE narrator box (signed text)
   await sleep(1200)
