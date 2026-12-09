@@ -101,7 +101,10 @@ export function tavernProgress(games: number) {
 // served from public/magii/heroes/<id>.webp. `&tavern=<id>` previews another tavern's hero (a known id only; anything else
 // = the tavern the player is in).
 export const HERO_IDS = TAVERNS.map(t => t.id)
-export const heroSrc = (id: string) => `/magii/heroes/${id}.webp`
+// s4: public/ media is served `immutable` for a year (next.config.ts), so a redrawn hero gets a NEW file name (<id>-<rev>.webp),
+// never new bytes under the old name (the CDN + every phone would keep the old picture).
+export const HERO_REV: Record<string, number> = { 'gale-haven': 2 }
+export const heroSrc = (id: string) => `/magii/heroes/${id}${HERO_REV[id] ? `-${HERO_REV[id]}` : ''}.webp`
 export const parseTavernPreview = (s: string | null | undefined): string | null =>
   s && HERO_IDS.includes(s) ? s : null
 /** the tavern the hero shows: the preview when it names a real tavern, else where the player is */

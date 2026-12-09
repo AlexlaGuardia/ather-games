@@ -94,24 +94,51 @@ if V == 'fallen-cap':
         sphere(mat(f'mc{i}', (0.62, 0.30, 0.14)), (r * math.cos(a), r * math.sin(a), 0.26), (0.14, 0.14, 0.06))
     LIGHT = (1.0, 0.62, 0.30)
 elif V == 'gale-haven':
-    # cliff harbour: a rock cliff on the back half with the tavern built into it, a little dock + water on the front edge
-    cube(ROCK, (0, 1.2, 0.9), (4.0, 1.4, 1.8))
-    tavern(0.2, 0.25, w=1.6, d=0.6, h=1.0)
-    cube(WOOD2, (0.2, 0.25, 1.1), (1.8, 0.8, 0.12))
-    # a sail rigged as a loose awning over the door: slack, sagging canvas between two poles
-    for x in (-0.6, 1.0):
-        cyl(WOOD2, (x, -0.55, 0.7), 0.04, 1.4)
-    bpy.ops.mesh.primitive_plane_add(size=1); s = put(bpy.context.object, mat('sail', (0.92, 0.88, 0.78)), (0.2, -0.2, 1.3), (-25, 0, 0), (1.7, 0.9, 1))
-    bpy.ops.object.modifier_add(type='SUBSURF'); s.modifiers[0].levels = 3
-    bpy.ops.object.modifier_add(type='SIMPLE_DEFORM'); s.modifiers[1].deform_method = 'BEND'; s.modifiers[1].angle = math.radians(60); s.modifiers[1].deform_axis = 'X'
-    cyl(mat('water', (0.18, 0.45, 0.60), rough=0.1), (0, -1.5, 0.02), 1.0, 0.06, v=32)   # harbour pool
-    cube(WOOD, (-0.9, -1.3, 0.12), (0.4, 1.4, 0.08))   # dock
-    cube(WOOD, (0.9, -1.45, 0.15), (0.9, 0.35, 0.2))   # little boat hull
-    cyl(WOOD2, (0.9, -1.45, 0.7), 0.03, 1.0)
-    # sky-port: a mooring tower on the cliff top
-    cyl(WOOD2, (-1.4, 1.3, 2.6), 0.1, 1.8); cube(WOOD, (-1.4, 1.3, 3.5), (0.5, 0.5, 0.08))
-    for x in (-1.2, 1.6):   # cliff lanterns
-        sphere(WIN, (x, 0.45, 1.5), (0.09, 0.09, 0.12))
+    # s4 rework (Alex 12-08: s2's cliff read as a flat box and the hut as boxed). Cliff harbour: a CRAGGY sea cliff of stacked,
+    # displaced rock masses on the back half, stepping down to the right; the Slack Sail is CUT INTO its face (a timber front
+    # set in a rock arch, a little gabled porch roof), an old sail hung slack over the door as the awning (glossary 'Slack Sail'),
+    # the sky-port mooring tower on the cliff top, a harbour pool + dock on the front edge. No boat (skyships carry no sails).
+    tex = bpy.data.textures.new('crag', 'VORONOI'); tex.noise_scale = 0.45
+    def crag(loc, scale, rot=(0, 0, 0)):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=1); o = put(bpy.context.object, ROCK, loc, rot, scale)
+        d = o.modifiers.new('d', 'DISPLACE'); d.texture = tex; d.strength = 0.35; d.texture_coords = 'GLOBAL'
+        return o
+    for loc, sc in (((-1.5, 1.25, 1.4), (1.1, 0.8, 1.6)), ((-0.3, 1.45, 1.2), (1.2, 0.75, 1.35)), ((0.95, 1.4, 0.95), (1.0, 0.75, 1.05)),
+                    ((1.85, 1.1, 0.55), (0.7, 0.65, 0.7)), ((-2.0, 0.6, 0.5), (0.5, 0.55, 0.6)), ((0.3, 1.7, 2.2), (0.9, 0.5, 0.6))):
+        crag(loc, sc, (random.random() * 20, random.random() * 20, random.random() * 60))
+    for loc in ((-1.0, 0.75, 2.3), (0.6, 0.85, 1.9), (1.6, 0.75, 1.15)):   # grassy ledges on the cliff steps
+        cyl(mat('moss', (0.28, 0.45, 0.20)), loc, 0.45, 0.08, v=9)
+    # the tavern front cut into the face: a stone arch frame, a timber wall inside it, a small gabled porch roof
+    cube(STONE, (0.1, 0.62, 0.75), (1.7, 0.3, 1.5))
+    cube(WOOD, (0.1, 0.47, 0.65), (1.35, 0.06, 1.2))
+    for dx in (-0.42, 0.62):
+        cube(WIN, (0.1 + dx, 0.43, 0.75), (0.26, 0.02, 0.3)); cube(WOOD2, (0.1 + dx, 0.42, 0.75), (0.32, 0.02, 0.04))
+    cube(WOOD2, (0.1, 0.43, 0.38), (0.36, 0.03, 0.72))   # door
+    for sx in (-1, 1):   # gable: two roof planks meeting over the door
+        cube(ROOF, (0.1 + sx * 0.42, 0.3, 1.47), (0.95, 0.55, 0.06), (0, sx * 28, 0))
+    cyl(STONE, (0.95, 0.9, 1.75), 0.11, 0.7)   # chimney flue coming out of the rock above
+    # the slack sail awning: two leaning poles out front, the canvas sagging between them and the porch
+    for x in (-0.55, 0.75):
+        cyl(WOOD2, (x, -0.35, 0.6), 0.035, 1.2, rot=(8, 0, 0))
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=16, y_subdivisions=10, size=1); s = put(bpy.context.object, mat('sail', (0.90, 0.85, 0.72)), (0.1, 0.0, 1.12), (0, 0, 0), (1.45, 0.8, 1))
+    for vtx in s.data.vertices:   # sag in the middle, frayed lower front corner
+        u, w = vtx.co.x * 2, vtx.co.y * 2
+        vtx.co.z -= 0.32 * (1 - u * u) * (1 - abs(w)) + (0.12 if (u > 0.5 and w < -0.5) else 0)
+        vtx.co.z -= 0.18 * (0.5 - vtx.co.y)
+    # harbour pool + dock on the front edge
+    cyl(mat('water', (0.18, 0.45, 0.60), rough=0.1), (0.3, -1.45, 0.06), 1.05, 0.06, v=40)
+    cube(WOOD, (-0.75, -1.25, 0.12), (0.38, 1.3, 0.07))
+    for y in (-0.7, -1.2, -1.75):
+        cyl(WOOD2, (-0.95, y, 0.1), 0.04, 0.4)
+    # path stones from the door to the dock
+    for i, (x, y) in enumerate(((0.05, -0.15), (-0.2, -0.45), (-0.45, -0.7))):
+        cyl(STONE, (x, y, 0.06), 0.16, 0.05, v=7)
+    # sky-port: a timber mooring tower on the cliff top (a braced mast + a landing deck)
+    for dx, dy in ((-0.15, -0.15), (0.15, -0.15), (-0.15, 0.15), (0.15, 0.15)):
+        cyl(WOOD2, (-1.5 + dx, 1.3 + dy, 3.0), 0.05, 1.4)
+    cube(WOOD, (-1.5, 1.3, 3.7), (0.75, 0.75, 0.07)); cyl(WOOD2, (-1.5, 1.3, 3.95), 0.04, 0.5)
+    for x, y, z in ((-0.75, 0.25, 1.15), (0.95, 0.3, 1.0), (1.9, 0.55, 1.2)):   # lanterns on the rock
+        sphere(WIN, (x, y, z), (0.08, 0.08, 0.11))
     LIGHT = (0.55, 0.78, 1.0)
 else:  # michivile
     # a tall mooring post on a plank platform; the tavern squats at its foot; a small skyship tied to the top

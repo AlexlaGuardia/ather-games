@@ -7,13 +7,17 @@
 //   M503 s2 (after): ?home=b&tavern=<id> for each Magi tavern (and none = the player's own, 0 games = the Fallen Cap): the
 //                   hero [data-home-hero=<id>] renders its own art (/magii/heroes/<id>.webp loaded), sits inside the
 //                   viewport width, Play is fully on the first screen, the hub scroller does not scroll sideways, no errors.
+//   M503 s4 (after): the hero src is heroSrc(id) (a redrawn hero = a new file name, the media cache is immutable) and the
+//                   bytes the url serves = the committed public/ file (sha256), so a redraw is proven live, not cached.
 //   M503 s3 (after): ?home=b Play tab fixed (no scroll), no quick/today/slot/flank elements, Play + buy-in above the tabs,
 //                   header Tokens + Marks + menu (opens, holds How to play), Social tab opens its stub, no errors.
 //   --sizes 390x844,360x800,1280x800 (1280 = desktop, no phone UA).
 //   npx tsx scripts/m503-magi-home-check.mts --mode before|after [--url https://ather.games] [--out docs/looks/m503-s1-2026-12-08] [--sizes ...]
 import puppeteer, { type Page } from 'puppeteer-core'
 import sharp from 'sharp'
-import { existsSync, mkdirSync } from 'fs'
+import { existsSync, mkdirSync, readFileSync } from 'fs'
+import { createHash } from 'crypto'
+import { heroSrc } from '../src/app/magii/lib/home'
 import { skipMagiTutorial } from './lib/magi-tutorial.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m503-s1-2026-12-08'), mode = flag('--mode', 'after')
@@ -116,7 +120,13 @@ try {
       })
       const q = id || '(none)'
       ok(r.id === want, `${w} hero ${q}: [data-home-hero] = ${r.id} (want ${want})`)
-      ok(r.loaded && r.src.endsWith(`/magii/heroes/${want}.webp`), `${w} hero ${q}: own art loaded (${r.src.replace(/^.*\/magii/, '/magii')} ${r.nat})`)
+      ok(r.loaded && r.src.endsWith(heroSrc(want)), `${w} hero ${q}: own art loaded (${r.src.replace(/^.*\/magii/, '/magii')} ${r.nat}, want ${heroSrc(want)})`)
+      {
+        const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex').slice(0, 12)
+        const served = sha(new Uint8Array(await (await fetch(r.src || `${url}${heroSrc(want)}`)).arrayBuffer()))
+        const local = existsSync(`public${heroSrc(want)}`) ? sha(readFileSync(`public${heroSrc(want)}`)) : 'missing'
+        ok(served === local, `${w} hero ${q}: served art = committed file (sha ${served} vs ${local})`)
+      }
       ok(r.ih >= 150, `${w} hero ${q}: art drawn big (${Math.round(r.ih)} px tall)`)
       ok(r.hl >= 0 && r.hr <= r.vw + 0.5, `${w} hero ${q}: inside the viewport width (${Math.round(r.hl)}..${Math.round(r.hr)} of ${r.vw})`)
       ok(r.playTop >= 0 && r.playBottom <= r.tabsTop + 0.5, `${w} hero ${q}: Play fully on the first screen above the tabs (${Math.round(r.playTop)}..${Math.round(r.playBottom)}, tabs ${Math.round(r.tabsTop)})`)

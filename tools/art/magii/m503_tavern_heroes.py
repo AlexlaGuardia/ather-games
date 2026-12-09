@@ -9,7 +9,8 @@ Every shape is from SETTLED canon (see the blockout's docstring). Gaps (the tave
 are filled with the town's settled look only, and listed in the M503 board note for Magii.
   python3 m503_tavern_heroes.py gen  <dir> <id> [seed]      -> <dir>/gen-<id>-<seed>.png   (in: <dir>/in-<id>.png)
   python3 m503_tavern_heroes.py relight <dir> <id> <seed> <genfile> -> <dir>/lit-<id>-<seed>.png (pass 2: AAA relight)
-  python3 m503_tavern_heroes.py cut  <dir> <id> <genfile>   -> public/magii/heroes/<id>.webp + <dir>/cut-<id>.png"""
+  python3 m503_tavern_heroes.py cut  <dir> <id> <keyfile> [name] [outdir] -> public/magii/heroes/<name|id>.webp + <dir>/cut-<name>.png
+  s4 (12-09): gale-haven redone (craggy cliff, the tavern front set into a rock arch); shipped as gale-haven-2.webp."""
 import os, sys, time
 from collections import deque
 from pathlib import Path
@@ -25,10 +26,14 @@ SCENE = {
                    "umbrella, the gills under the cap black with chimney soot. A stone chimney under the cap trails a thin wisp "
                    "of smoke. Dusty ochre badlands ground with cracked earth, a few small mushrooms, lanterns on posts, barrels",
                    "warm amber"),
-    'gale-haven': ("a harbour tavern carved into a rugged natural sea cliff (the grey block is that cliff: craggy layered rock "
-                   "with ledges, moss and sea grass, never a flat wall), with a weathered canvas sail rigged as a loose, sagging awning over "
-                   "its door, a small wooden dock and a little sailboat in a clear turquoise harbour pool at the front, sea grass "
-                   "on top of the cliff and a tall wooden mooring tower for skyships standing on the cliff top. No lighthouse",
+    'gale-haven': ("a harbour tavern cut into a towering, rugged natural sea cliff of weathered blue-grey layered rock (craggy "
+                   "boulders, stepped ledges, cracks, moss, sea grass and small tufts of flowers on the ledges, never a flat wall or "
+                   "a box): the tavern front is a hand-built timber facade set deep into an arched opening in the rock, with "
+                   "small-paned glowing windows, a heavy plank door, a little gabled porch roof of wooden shingles, beams and "
+                   "brackets, and a stone chimney flue rising from the rock above. An old patched canvas sail hangs slack and "
+                   "sagging between two leaning poles as the awning over its door. Stepping stones lead to a small wooden dock "
+                   "on a clear turquoise harbour pool at the front. On the cliff top stands a tall braced timber mooring tower "
+                   "with a landing deck for skyships. No boats, no lighthouse",
                    "cool sea-blue"),
     'michivile': ("a squat timber port tavern built at the foot of a tall, thick wooden mooring post on a plank platform, with "
                   "a small wooden skyship tied to the top of the post by a rope, a faint violet rune glowing under its hull, "
@@ -74,7 +79,7 @@ def gen(d, i, seed, src=None, key=False):
     out = d / (f'key-{i}-{seed}.png' if key else f'lit-{i}-{seed}.png' if src else f'gen-{i}-{seed}.png'); out.write_bytes(requests.get(url, timeout=120).content); print('wrote', out)
 
 
-def cut(d, i, src, lo=50, hi=110):
+def cut(d, i, src, lo=50, hi=110, name=None, out=OUT):
     """chroma key on the green-screen pass: k = G - max(R, B); k <= lo opaque, k >= hi clear, linear between; despill the
     green out of the kept edge pixels; trim; write the webp (<= 250 KB)."""
     im = Image.open(src).convert('RGB')
@@ -87,12 +92,13 @@ def cut(d, i, src, lo=50, hi=110):
     rgba = Image.merge('RGBA', (r, g2, b, a))
     bb = a.point(lambda v: 255 if v > 60 else 0).getbbox()
     rgba = rgba.crop(bb)
-    rgba.save(d / f'cut-{i}.png')
-    OUT.mkdir(parents=True, exist_ok=True)
+    name = name or i
+    rgba.save(d / f'cut-{name}.png')
+    out.mkdir(parents=True, exist_ok=True)
     tw = min(720, rgba.width); th = round(rgba.height * tw / rgba.width)
     small = rgba.resize((tw, th), Image.LANCZOS)
     for q_ in (88, 82, 76, 70):
-        p = OUT / f'{i}.webp'; small.save(p, 'WEBP', quality=q_, method=6)
+        p = out / f'{name}.webp'; small.save(p, 'WEBP', quality=q_, method=6)
         if p.stat().st_size <= 250_000: break
     print('wrote', p, p.stat().st_size, 'B', small.size)
 
@@ -112,4 +118,5 @@ if __name__ == '__main__':
         for line in open('/root/guardia-core/.env'):
             if line.startswith('REPLICATE_API_TOKEN='): os.environ['REPLICATE_API_TOKEN'] = line.split('=', 1)[1].strip()
         gen(d, i, int(sys.argv[4]), sys.argv[5], key=True)
-    elif cmd == 'cut': cut(d, i, sys.argv[4])
+    elif cmd == 'cut':   # cut <dir> <id> <keyfile> [name] [outdir]: name = the file (a redrawn hero = <id>-<rev>, see home.ts HERO_REV)
+        cut(d, i, sys.argv[4], name=sys.argv[5] if len(sys.argv) > 5 else None, out=Path(sys.argv[6]) if len(sys.argv) > 6 else OUT)
