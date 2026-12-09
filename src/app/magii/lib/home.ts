@@ -103,7 +103,7 @@ export function tavernProgress(games: number) {
 export const HERO_IDS = TAVERNS.map(t => t.id)
 // s4: public/ media is served `immutable` for a year (next.config.ts), so a redrawn hero gets a NEW file name (<id>-<rev>.webp),
 // never new bytes under the old name (the CDN + every phone would keep the old picture).
-export const HERO_REV: Record<string, number> = { 'gale-haven': 2 }
+export const HERO_REV: Record<string, number> = { 'gale-haven': 2, michivile: 2 }
 export const heroSrc = (id: string) => `/magii/heroes/${id}${HERO_REV[id] ? `-${HERO_REV[id]}` : ''}.webp`
 export const parseTavernPreview = (s: string | null | undefined): string | null =>
   s && HERO_IDS.includes(s) ? s : null

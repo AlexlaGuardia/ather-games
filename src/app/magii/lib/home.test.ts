@@ -44,7 +44,7 @@ for (const id of HERO_IDS) {
   const f = `public${heroSrc(id)}`
   ok(existsSync(f) && statSync(f).size > 10_000 && statSync(f).size <= 250_000, `hero art ${f} present + <= 250 KB`)
 }
-ok(heroSrc('gale-haven') === '/magii/heroes/gale-haven-2.webp' && heroSrc('fallen-cap') === '/magii/heroes/fallen-cap.webp', 'a redrawn hero gets a new file name (immutable cache)')
+ok(heroSrc('gale-haven') === '/magii/heroes/gale-haven-2.webp' && heroSrc('michivile') === '/magii/heroes/michivile-2.webp' && heroSrc('fallen-cap') === '/magii/heroes/fallen-cap.webp', 'a redrawn hero gets a new file name (immutable cache)')
 ok(new Set(HERO_IDS.map(id => existsSync(`public${heroSrc(id)}`) ? statSync(`public${heroSrc(id)}`).size : id)).size === HERO_IDS.length, 'three distinct hero files')
 
 ok(fill('{w} wins · {g} games', { w: 3, g: 7 }) === '3 wins · 7 games', 'fill')

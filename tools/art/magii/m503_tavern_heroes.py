@@ -10,7 +10,9 @@ are filled with the town's settled look only, and listed in the M503 board note 
   python3 m503_tavern_heroes.py gen  <dir> <id> [seed]      -> <dir>/gen-<id>-<seed>.png   (in: <dir>/in-<id>.png)
   python3 m503_tavern_heroes.py relight <dir> <id> <seed> <genfile> -> <dir>/lit-<id>-<seed>.png (pass 2: AAA relight)
   python3 m503_tavern_heroes.py cut  <dir> <id> <keyfile> [name] [outdir] -> public/magii/heroes/<name|id>.webp + <dir>/cut-<name>.png
-  s4 (12-09): gale-haven redone (craggy cliff, the tavern front set into a rock arch); shipped as gale-haven-2.webp."""
+  s4 (12-09): gale-haven redone (craggy cliff, the tavern front set into a rock arch); shipped as gale-haven-2.webp.
+  s5 (12-09): michivile's floating ship loses its mast + sail (canon: skyships carry none): `fix` on the s2 key take; michivile-2.webp.
+  python3 m503_tavern_heroes.py fix <dir> <id> <seed> <srcfile> -> <dir>/fix-<id>-<seed>.png"""
 import os, sys, time
 from collections import deque
 from pathlib import Path
@@ -61,6 +63,26 @@ KEY = ("Replace only the background with a flat, solid, pure bright green chroma
        "the green, no glowing motes on the green.")
 
 
+# s5 (12-09): a targeted FIX pass on an already-shipped take: canon (world/transportation.md: skyship lift = lift-runes +
+# mana cells, "No sails, no balloon") -> the Michivile hero's floating ship loses its mast + sail; nothing else may change.
+FIX = {
+    'michivile': ("There are two wooden vessels in the air. Leave the oval wooden hull tied on top of the tall mooring post "
+                  "exactly as it is, with its rope and its glowing light underneath. Change only the smaller ship floating "
+                  "lower on the right, beside the post: remove its mast, its sail, its flag and its rigging, so it is the same "
+                  "wooden ship hull with a low railed deck and nothing standing above the deck, still floating in the same "
+                  "place, the same size, with the same glowing rune light under its keel. Keep everything else exactly "
+                  "unchanged: the island, the tavern, the post, the rope, the pool, the lamps, the lighting, the colours and "
+                  "the flat background. Do not add anything new: no balloon, no sails, no masts, no lighthouse, no boats, no "
+                  "people, no text."),
+    # pass 2 on the chosen fix take (seed 62 dropped the rune lights): put the lift-rune glow back under both hulls
+    'michivile-glow': ("Add back a small, soft, glowing pale violet-white rune light right under the keel of each of the two "
+                       "wooden hulls in the air: one under the oval hull on top of the mooring post, and one under the smaller "
+                       "ship hull floating on the right. Keep everything else exactly unchanged: the hull shapes, the island, "
+                       "the tavern, the post, the rope, the pool, the lamps and the flat background. Do not add anything else: "
+                       "no masts, no sails, no balloon, no lighthouse, no boats, no people, no text."),
+}
+
+
 def relight_prompt(i):
     return R.format(rim=SCENE[i][1])
 
@@ -69,14 +91,15 @@ def prompt(i):
     s, rim = SCENE[i]; return P.format(scene=s, rim=rim)
 
 
-def gen(d, i, seed, src=None, key=False):
-    """src=None: the blockout pass (in-<id>.png); src=<a gen file>: the relight pass on it; key=True: the green-screen pass"""
+def gen(d, i, seed, src=None, key=False, fix=False):
+    """src=None: the blockout pass (in-<id>.png); src=<a gen file>: the relight pass on it; key=True: the green-screen pass;
+    fix=True: the FIX[i] edit on src (a shipped take), everything else kept"""
     import replicate, requests
     with open(src or d / f'in-{i}.png', 'rb') as f:
-        o = replicate.run(MODEL, input={"prompt": KEY if key else relight_prompt(i) if src else prompt(i), "input_image": f, "aspect_ratio": "match_input_image",
+        o = replicate.run(MODEL, input={"prompt": FIX[i] if fix else KEY if key else relight_prompt(i) if src else prompt(i), "input_image": f, "aspect_ratio": "match_input_image",
                                         "output_format": "png", "safety_tolerance": 2, "seed": seed})
     url = o if isinstance(o, str) else (o.url if hasattr(o, 'url') else str(o))
-    out = d / (f'key-{i}-{seed}.png' if key else f'lit-{i}-{seed}.png' if src else f'gen-{i}-{seed}.png'); out.write_bytes(requests.get(url, timeout=120).content); print('wrote', out)
+    out = d / (f'fix-{i}-{seed}.png' if fix else f'key-{i}-{seed}.png' if key else f'lit-{i}-{seed}.png' if src else f'gen-{i}-{seed}.png'); out.write_bytes(requests.get(url, timeout=120).content); print('wrote', out)
 
 
 def cut(d, i, src, lo=50, hi=110, name=None, out=OUT):
@@ -118,5 +141,9 @@ if __name__ == '__main__':
         for line in open('/root/guardia-core/.env'):
             if line.startswith('REPLICATE_API_TOKEN='): os.environ['REPLICATE_API_TOKEN'] = line.split('=', 1)[1].strip()
         gen(d, i, int(sys.argv[4]), sys.argv[5], key=True)
+    elif cmd == 'fix':       # fix <dir> <id|FIX key> <seed> <srcfile>  (s5: the FIX[id] edit on a shipped take, e.g. its key pass)
+        for line in open('/root/guardia-core/.env'):
+            if line.startswith('REPLICATE_API_TOKEN='): os.environ['REPLICATE_API_TOKEN'] = line.split('=', 1)[1].strip()
+        gen(d, i, int(sys.argv[4]), sys.argv[5], fix=True)
     elif cmd == 'cut':   # cut <dir> <id> <keyfile> [name] [outdir]: name = the file (a redrawn hero = <id>-<rev>, see home.ts HERO_REV)
         cut(d, i, sys.argv[4], name=sys.argv[5] if len(sys.argv) > 5 else None, out=Path(sys.argv[6]) if len(sys.argv) > 6 else OUT)
