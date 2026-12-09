@@ -427,10 +427,11 @@ export function cityTerrain(T: Terrain, c: City | null): Terrain {
 //           edge or the grid's edge (it is closed in by paint), at least LOT_MIN_BLOCK cells (a smaller hole is a gap in a stroke)
 //   wild    everything else (outside the ring, the open land round the painted city, the holes)
 // Then the M360 rules: busy land (a placed solid, a clear circle, land not loaded) keeps a lot open as a yard; one building per lot,
-// 1-3 storeys, some enterable with a door on a painted street. ?city=1 only (no tower), default off: Alex looks first.
+// 1-3 storeys, some enterable with a door on a painted street. ON by default (M502 s6, Alex 12-08: on for everyone); ?city=0 hides it,
+// ?city=1 still stands it, ?tower=1 keeps its own maze city.
 export const LOT_MIN_BLOCK = 8
 export const LOT_CHUNK_M = 128
-export const lotCityFromUrl = (search: string) => { const q = new URLSearchParams(search); return q.get('city') === '1' && q.get('tower') !== '1' }
+export const lotCityFromUrl = (search: string) => { const q = new URLSearchParams(search); return q.get('city') !== '0' && q.get('tower') !== '1' }
 export interface LotGrid {
   x0: number; z0: number; nx: number; nz: number; cells: CellKind[]; blocks: number
   /** M502 s2: the painted path cells on the 2 m paint grid under the city grid (4 nx x 4 nz, row-major), what fitLots fits to */

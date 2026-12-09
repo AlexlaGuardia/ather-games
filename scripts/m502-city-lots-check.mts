@@ -5,7 +5,8 @@
 //   B  0 buildings overlap a painted path cell: every building footprint (__city.footprints) is sampled cell by cell (2 m) against the
 //      published paint layer the page itself reads (/shimmer/open/wilds-edits?map=ather2, gpaint path cells), and the page's comic
 //      ground draws that layer (__groundPaint.cells > 0)
-//   C  the bare url (default) stands none: no __city, no 'm502-city' object in the scene
+//   C  (M502 s6, Alex 12-08: on for everyone) the bare url (default) stands the lot city (__city.lots, buildings drawn, the
+//      'm502-city' object in the scene); ?city=0 stands none: no __city, no 'm502-city' object
 //   D  perf, same page: the city drawn vs hidden (__city.hide), PAIRED rounds (camera re-aimed, idle camera held off), GL draw
 //      calls + triangles per frame and frame ms READ (calls/tris quoted; the frame median of pair deltas is read, not asserted)
 //   E  0 page / shader errors on both legs
@@ -170,14 +171,25 @@ try {
     }
     await p.close()
   }
-  // ── C: the bare url (default) ──
+  // ── C: the bare url (default, M502 s6: the city is ON for everyone) ──
   {
     const { p, clk } = await open('')
-    await waitFor(clk, () => false, { gameS: 8, capRealS: 60 })
-    const d = await p.evaluate(() => ({ city: !!(window as any).__city, obj: !!(window as any).__ather?.scene?.()?.getObjectByName?.('m502-city') }))
-    ok(!d.city && !d.obj, `default url: no painted city (__city ${d.city}, scene object ${d.obj})`)
+    await waitFor(clk, () => p.evaluate(() => ((window as any).__city?.buildings ?? 0) > 0), { gameS: 30, capRealS: 240 })
+    await sleep(3000)
+    const d = await p.evaluate(() => { const c = (window as any).__city; return { city: !!c, lots: c?.lots, buildings: c?.buildings ?? 0, drawn: c?.drawn?.() ?? 0, obj: !!(window as any).__ather?.scene?.()?.getObjectByName?.('m502-city') } })
+    ok(d.city && d.lots === true && d.buildings > 0 && d.drawn > 0 && d.obj, `default url: the painted city stands (${d.buildings} buildings, ${d.drawn} drawn, scene object ${d.obj})`)
     await look(p, YAW, -0.12); await sleep(2500)
     await p.screenshot({ path: `${out}/d-street-level-default.png` })
+    await p.close()
+  }
+  // ── C': ?city=0 hides it ──
+  {
+    const { p, clk } = await open('&city=0')
+    await waitFor(clk, () => false, { gameS: 8, capRealS: 60 })
+    const d = await p.evaluate(() => ({ city: !!(window as any).__city, obj: !!(window as any).__ather?.scene?.()?.getObjectByName?.('m502-city') }))
+    ok(!d.city && !d.obj, `?city=0: no painted city (__city ${d.city}, scene object ${d.obj})`)
+    await look(p, YAW, -0.12); await sleep(2500)
+    await p.screenshot({ path: `${out}/d-street-level-city0.png` })
     await p.close()
   }
 } catch (e) { ok(false, `crashed ${String(e).slice(0, 300)}`) }

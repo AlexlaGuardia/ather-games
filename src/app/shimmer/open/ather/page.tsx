@@ -601,7 +601,7 @@ function AtherSliceGame() {
       await ensureEdits()   // M104: the live layer BEFORE the voids (its void brush cells are applied over the generated field)
       w.keepOut = zoneKeepOut(zoneClearRects(publishedZones(zonesJsonLive())))   // M84 11-30: a published zone's ground grows no tree / node
       // BETA M502 s1 (?city=1, v2 map): Brightstead's lots = the unpainted blocks between Alex's painted streets (city.ts paintedLots);
-      // like ?tower=1's city (M360 s7) the lots grow no Wilds tree / crystal / stone. No flag = nothing here runs.
+      // like ?tower=1's city (M360 s7) the lots grow no Wilds tree / crystal / stone. M502 s6 (Alex 12-08): ON by default, ?city=0 = nothing here runs.
       if (lotCityFromUrl(location.search) && ather2FromUrl(location.search)) {
         const bs = liveCities().find(c => c.id === 'brightstead')
         if (bs) { const g = lotGrid.current = paintedLots(groundPaintLive(), bs.ring), base = w.keepOut; w.keepOut = (x: number, z: number) => onLot(g, x, z) || !!base?.(x, z) }

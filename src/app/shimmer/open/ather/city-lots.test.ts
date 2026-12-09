@@ -144,7 +144,8 @@ ok(c.chunk! > 0 && c.gates.length === 0 && c.route.length === 0 && c.visit === n
 }
 
 // ── the flag ──
-ok(!lotCityFromUrl('') && !lotCityFromUrl('?spine=0&hour=11') && !lotCityFromUrl('?city=0'), 'default url: no painted city')
+ok(lotCityFromUrl('') && lotCityFromUrl('?spine=0&hour=11'), 'M502 s6: default url stands the painted city (on for everyone)')
+ok(!lotCityFromUrl('?city=0') && !lotCityFromUrl('?hour=11&city=0'), '?city=0 hides the painted city')
 ok(lotCityFromUrl('?city=1') && lotCityFromUrl('?hour=11&city=1'), '?city=1: the painted city')
 ok(!lotCityFromUrl('?tower=1&city=1'), '?tower=1 keeps its own maze city')
 
