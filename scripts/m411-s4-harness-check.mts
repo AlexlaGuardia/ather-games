@@ -20,7 +20,8 @@ async function lobby(human: boolean) {
   const p = await (await b.createBrowserContext()).newPage()
   await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errors.push(String(e).slice(0, 200)))
-  if (human) await p.evaluateOnNewDocument(() => { Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }) })
+  await p.evaluateOnNewDocument('window.__name = (f) => f')   // tsx's name helper, for the evaluate callbacks
+  if (human) await p.evaluateOnNewDocument("Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })")
   await p.setRequestInterception(true)
   p.on('request', r => {
     const u = r.url()
