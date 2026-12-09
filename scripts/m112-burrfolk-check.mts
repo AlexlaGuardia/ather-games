@@ -60,6 +60,10 @@ try {
     A = lA; B2 = lB; bA = burrfolkOf(A, live.season, folkOf(A, live.season))!; bB = burrfolkOf(B2, live.season, folkOf(B2, live.season))!
     key = bA.stock[0]; row = WARES[key]; NAME = itemDef(row.product.id).name
   }
+  // M446 s30 MUTATION --mut-swap: expect each settlement's keeper at the OTHER one (S1 + S2 must go red: the stall-name compare is
+  // real); the run ends after S
+  const MUT_SWAP = process.argv.includes('--mut-swap')
+  if (MUT_SWAP) { if (bA.name === bB.name) throw new Error('--mut-swap cannot apply: both keepers share a name'); [bA, bB] = [bB, bA]; console.log(`  MUTATION --mut-swap applied: expecting ${bA.name} at ${A.id}, ${bB.name} at ${B2.id}`) }
   console.log(`  stalls: ${bA.name} at ${A.name} (${bA.stock.join('+')}), ${bB.name} at ${B2.name} (${bB.stock.join('+')}); buying ${key} at ${row.price}`)
   const marks = () => p.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.marks ?? null, LEDGER_KEY) as Promise<number | null>
   const bagRaw = () => p.evaluate(k => localStorage.getItem(k), INV_KEY) as Promise<string | null>
@@ -108,6 +112,7 @@ try {
   const sB = (await waitFor(clk, async () => (await stalls())[B2.id]?.name === bB.name, { gameS: 30, minRealS: 30 })).ok
   ok(sB, `S2. ${B2.name}: a Burrfolk stall, kept by ${bB.name} (${JSON.stringify((await stalls())[B2.id] ?? null)} ${await folkWhy()})`)
   ok(bA.name !== bB.name, 'S3. two stalls, two names')
+  if (MUT_SWAP) throw new Error('mutation run ends after S')
 
   // ── G · the greet; never a room ask (a fresh arrival at A: a 2 km tp back leaves A's ground + folk unstreamed) ──
   await enterWilds(A)
@@ -154,5 +159,5 @@ try {
   ok(await pick(ASK.bye), 'L1. picked goodbye')
   ok(await hudHas(SIGNED.leave), `L2. the signed leave bark: "${SIGNED.leave}"`)
   ok(errs.length === 0, `Z. page errors: ${errs.length} ${errs.slice(0, 3).join(' | ')}`)
-} finally { await br.close() }
+} catch (e) { if (!String(e).includes('mutation run ends after S')) throw e; console.log(String(e)) } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)
