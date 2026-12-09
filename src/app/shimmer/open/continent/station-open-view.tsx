@@ -13,8 +13,11 @@ import { usePadKind } from '../shared/pad-bridge'
 import { load as loadBindings } from '@/lib/input/bindings'
 import { hintFor } from '@/lib/input/hints'
 import { VEYRA_NAME } from '../shared/veyra-lines'
-import { MOREL_NAME, moveCardKeys, MOVE_CARD_PAD, LOOK_CARD_KEY, LOOK_CARD_PAD, MENU_CARD, menuCardPad } from '../shared/station-open-lines'
-import { freshOpen, stepOpen, OPEN_LINE, cardOf, walking, introHeard, talking, held, capParts, walkPathST, alongPath, besideSpawn, type OpenState, type OpenCard, type Speaker } from './station-open'
+import { MOREL_NAME, moveCardKeys, MOVE_CARD_PAD, LOOK_CARD_KEY, LOOK_CARD_PAD, MENU_CARD, menuCardPad, gloveCardKey, gloveCardPad } from '../shared/station-open-lines'
+import { freshOpen, stepOpen, OPEN_LINE, cardOf, walking, introHeard, talking, held, capParts, walkPathST, alongPath, besideSpawn, repeaterOut, gloveCardOn, type OpenState, type OpenCard, type Speaker } from './station-open'
+import { CAST_KEY, castMoves } from '../shared/casting'
+import { getLoadout } from '../shared/loadout'
+import { getKeymap, keyFor, keyName } from '../shared/keymap'
 import { toW, SIDE_T, COUNTER_W, VEYRA_ST, type HallFrame } from './station-cut'
 
 export interface OpenUi { step: string; who: Speaker | null; line: string | null; card: OpenCard | null }
@@ -23,6 +26,9 @@ const WALK_MS = 1.35   // her walk speed (m/s)
  *  and car prompts). Set by the live scene each frame; false once she walks, or with no opening mounted. */
 let talkLive = false
 export const openingTalks = () => talkLive
+/** M432 s6 (12-09a (c)): Veyra has handed the Repeater over (open-repeater on): the course puts it in hand + its HUD line up */
+let handLive = false
+export const openingHandedRepeater = () => handLive
 
 export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, onDone, menu }: {
   spawn: { x: number; z: number; yaw: number }; F: HallFrame; ground: (x: number, z: number) => number
@@ -30,8 +36,9 @@ export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, o
   onUi: (u: OpenUi | null) => void; /** she is home behind the counter (or the intro was heard some other way first) */ onDone: () => void
   /** M432 s5 F3: the Options panel (or another menu) is open: the next line waits */ menu?: boolean }) {
   const camera = useThree(s => s.camera)
-  const st = useRef<OpenState>(freshOpen())
-  const placed = useRef(false), oKey = useRef(false), last = useRef<{ x: number; z: number; yaw: number } | null>(null), walked = useRef(0)
+  // s6 ruling (b): the X card only for a keeper whose glove holds a cast (the birth kit writes the picked ultimate on it)
+  const st = useRef<OpenState>(freshOpen(gloveCardOn(castMoves(getLoadout(), null).signature)))
+  const placed = useRef(false), oKey = useRef(false), xKey = useRef(false), last = useRef<{ x: number; z: number; yaw: number } | null>(null), walked = useRef(0)
   const fig = useRef<THREE.Group>(null)
   const [act, setAct] = useState<'talk' | 'walk' | 'idle'>('talk')
   const sig = useRef('')
@@ -39,11 +46,11 @@ export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, o
   const path = useMemo<[number, number][]>(() => [[start.x, start.z], ...walkPathST(F.w, SIDE_T, COUNTER_W, VEYRA_ST).map(([s, t]) => toW(F, s, t))], [F, start])
   const dir = useMemo(() => new THREE.Vector3(), [])
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.code === 'KeyO') oKey.current = true }
+    const k = (e: KeyboardEvent) => { if (e.code === 'KeyO') oKey.current = true; if (e.code === CAST_KEY.signature) xKey.current = true }   // the keymap layer re-dispatches a rebound key as KeyX; the pad's RB + LB too
     window.addEventListener('keydown', k)
     ;(window as unknown as { __open?: unknown }).__open = { state: () => ({ ...st.current }), veyra: () => fig.current && { x: fig.current.position.x, z: fig.current.position.z }, path: () => path, spawn: () => spawn }
     talkLive = true
-    return () => { window.removeEventListener('keydown', k); onUi(null); setSpineSpot('veyra', null); talkLive = false }
+    return () => { window.removeEventListener('keydown', k); onUi(null); setSpineSpot('veyra', null); talkLive = false; handLive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, spawn])
   const menuRef = useRef(false); menuRef.current = !!menu
@@ -62,19 +69,20 @@ export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, o
     last.current = { x: p.x, z: p.z, yaw }
     const was = st.current
     if (!walking(was) && getSpine()?.intro) { onUi(null); onDone(); return }   // the counter's fallback talk heard the course first
-    // her walk (from exit-2 on)
+    // her walk (from exit-3 on)
     let home = false
     if (walking(was)) { walked.current += dt * WALK_MS; const a = alongPath(path, walked.current); home = a.end
       if (fig.current) { fig.current.position.set(a.x, ground(a.x, a.z), a.z); fig.current.rotation.y = a.end ? Math.atan2(toW(F, 0, 0)[0] - a.x, toW(F, 0, 0)[1] - a.z) : a.yaw } }
     else if (fig.current) { fig.current.position.set(start.x, ground(start.x, start.z), start.z); fig.current.rotation.y = Math.atan2(p.x - start.x, p.z - start.z) }
-    const s = stepOpen(was, { dt, moved, turn, o: oKey.current, home, menu: menuRef.current })
-    oKey.current = false
+    const s = stepOpen(was, { dt, moved, turn, o: oKey.current, x: xKey.current, home, menu: menuRef.current })
+    oKey.current = false; xKey.current = false
+    handLive = repeaterOut(s)
     st.current = s
     if (introHeard(s) && !introHeard(was)) { const sp = getSpine(); if (sp) putSpine(heardIntro(sp)) }
     if (fig.current) setSpineSpot('veyra', { zone: 'continent', x: fig.current.position.x, z: fig.current.position.z })
-    const want = s.step === 'done' ? 'idle' : s.step === 'walk' || (s.step === 'exit-2' && walked.current > 0.3) ? 'walk' : 'talk'
+    const want = s.step === 'done' ? 'idle' : s.step === 'walk' || (s.step === 'exit-3' && walked.current > 0.3) ? 'walk' : 'talk'
     if (want !== act) setAct(want)
-    const ln = OPEN_LINE[s.step] ?? null, card = cardOf(s.step)
+    const ln = OPEN_LINE[s.step] ?? null, card = cardOf(s.step, !!s.glove)
     const hide = held(s)   // F3/F9: the settle, a menu open, the beat after it: no line, no card
     const k = `${s.step}|${hide}`
     talkLive = talking(s)
@@ -94,7 +102,8 @@ export function StationOpenHud({ ui }: { ui: OpenUi | null }) {
   if (!ui) return null
   const m = loadBindings(), key = (id: Parameters<typeof hintFor>[1], d: string) => hintFor(m, id, 'key') ?? d
   const card = ui.card === 'move' ? (pad ? MOVE_CARD_PAD : moveCardKeys(key('move.forward', 'W'), key('move.left', 'A'), key('move.back', 'S'), key('move.right', 'D')))
-    : ui.card === 'look' ? (pad ? LOOK_CARD_PAD : LOOK_CARD_KEY) : ui.card === 'menu' ? (pad ? menuCardPad(pad) : MENU_CARD) : null
+    : ui.card === 'look' ? (pad ? LOOK_CARD_PAD : LOOK_CARD_KEY) : ui.card === 'menu' ? (pad ? menuCardPad(pad) : MENU_CARD)
+    : ui.card === 'glove' ? (pad ? gloveCardPad(pad) : gloveCardKey(keyName(keyFor(getKeymap(), CAST_KEY.signature)))) : null
   return (
     <div data-open={ui.step} style={{ position: 'absolute', left: 0, right: 0, bottom: 120, display: 'grid', justifyItems: 'center', gap: 10, pointerEvents: 'none', zIndex: 30 }}>
       {card && <div data-open-card={ui.card} data-open-card-text={card} style={{ padding: '8px 16px', borderRadius: 10, background: 'rgba(243,227,195,.94)', color: '#2a2118', font: '700 16px system-ui', boxShadow: '0 4px 18px rgba(0,0,0,.35)' }}>

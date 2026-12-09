@@ -20,16 +20,18 @@ import { REPEATER_HUD_MOUSE, REPEATER_HUD_PAD } from '../shared/station-open-lin
 import { padKindNow } from '../shared/pad-bridge'
 import { VEYRA_NAME } from '../shared/veyra-lines'
 import { startRun, stepRun, runFinished, hitPlate, missedPlates, plateAt, freshGate, stepGate, countShown, gameDt, stopsOf, type Course, type Run, type StartGate } from './station-course'
-import { openingTalks } from './station-open-view'
+import { openingTalks, openingHandedRepeater } from './station-open-view'
+import { play as sfx } from '../shared/sfx'
 
 // ── M432 s5 F2 + F7: THE RUN HUD (outside the Canvas: CourseRunHud), fed by the course each frame. Up from the moment the gate arms:
 // the time (0:00.0 until the clock runs), the par, the stops passed (n/3), the 3-2-1, and the Repeater hint for the whole first run.
 // Words: only 'par' (signed build label) + numbers; the hint is the signed lark 12-05e line.
-export interface RunHud { time: string; par: string; stops: string; count: number | null; hint: string | null; running: boolean }
+export interface RunHud { time: string; par: string; stops: string; count: number | null; hint: string | null; running: boolean
+  /** M432 s6: the gate is armed (false = only the Repeater is handed over, in the opening: the hint alone shows) */ armed?: boolean }
 let runHud: RunHud | null = null, runHudKey = ''
 const hudSubs = new Set<() => void>()
 function putRunHud(h: RunHud | null) {
-  const k = h ? `${h.time}|${h.stops}|${h.count}|${h.hint}|${h.running}` : ''
+  const k = h ? `${h.time}|${h.stops}|${h.count}|${h.hint}|${h.running}|${h.armed}` : ''
   if (k === runHudKey) return
   runHudKey = k; runHud = h; hudSubs.forEach(f => f())
 }
@@ -38,10 +40,10 @@ export function CourseRunHud() {
   const h = useSyncExternalStore(hudSub, () => runHud, () => null)
   if (!h) return null
   return (
-    <div data-course-hud={h.running ? 'run' : h.count !== null ? 'count' : 'armed'} style={{ position: 'absolute', top: 86, left: '50%', transform: 'translateX(-50%)', display: 'grid', justifyItems: 'center', gap: 6, pointerEvents: 'none', zIndex: 29 }}>
-      <div style={{ display: 'flex', gap: 14, padding: '6px 16px', borderRadius: 10, background: 'rgba(20,22,26,.78)', color: '#f3e3c3', font: '600 18px system-ui', fontVariantNumeric: 'tabular-nums' }}>
+    <div data-course-hud={h.running ? 'run' : h.count !== null ? 'count' : h.armed === false ? 'hand' : 'armed'} style={{ position: 'absolute', top: 86, left: '50%', transform: 'translateX(-50%)', display: 'grid', justifyItems: 'center', gap: 6, pointerEvents: 'none', zIndex: 29 }}>
+      {h.armed !== false && <div style={{ display: 'flex', gap: 14, padding: '6px 16px', borderRadius: 10, background: 'rgba(20,22,26,.78)', color: '#f3e3c3', font: '600 18px system-ui', fontVariantNumeric: 'tabular-nums' }}>
         <span data-course-time>{h.time}</span><span data-course-par style={{ opacity: 0.8 }}>par {h.par}</span><span data-course-stops>{h.stops}</span>
-      </div>
+      </div>}
       {h.count !== null && <div data-course-count style={{ font: '800 64px system-ui', color: '#f3e3c3', textShadow: '0 3px 14px rgba(0,0,0,.6)' }}>{h.count}</div>}
       {h.hint && <div data-course-hint style={{ padding: '4px 12px', borderRadius: 8, background: 'rgba(20,22,26,.6)', color: '#f3e3c3', font: '500 14px system-ui' }}>{h.hint}</div>}
     </div>
@@ -197,8 +199,10 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
     const lp = lastP.current, moved = lp ? Math.hypot(p.x - lp.x, p.z - lp.z) : 0
     lastP.current = { x: p.x, z: p.z }
     const open = courseOpen(s), talks = openingTalks(), armed = open && !talks
-    // F7: the Repeater is in hand from the moment the gate arms (the run no longer hands it over), and stays through the act
-    if (armed && !gun.current) { const row = RANGE_GUNS.find(q => q.id === 'repeater'); if (row) gun.current = holdGun(row) }
+    // F7 + s6 (12-09a (c)): the Repeater is in hand from Veyra's open-repeater beat (or the gate arming, a keeper who skipped the
+    // opening), and stays through the act
+    const handed = openingHandedRepeater()
+    if ((armed || handed) && !gun.current) { const row = RANGE_GUNS.find(q => q.id === 'repeater'); if (row) gun.current = holdGun(row) }
     if (!run.current) {
       const st = course.gates[0]
       // F1: the gate arms only after the opening; walk into it, a 3-2-1, then the clock
@@ -208,6 +212,7 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
         run.current = startRun(now); setSpineRunning(true)
         for (const t of targets.current) { t.hits = 0; t.swing = 0; t.swingV = 0 }
         hudSay(`${VEYRA_NAME}: ${T1_START}`, 'caption', 4)
+        sfx('course-buzzer')   // s6: the buzzer Veyra's briefing names (12-09a: "The clock starts at the buzzer."); sounds.json gates it
       }
     }
     if (run.current) {
@@ -219,10 +224,11 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
       if (runFinished(course, run.current)) { finish(now); putRunHud(null); return }
     }
     // F2: the run HUD, from the gate arming; F7: the Repeater hint for the whole first run (lark 12-05e, by device)
-    if (armed || run.current) {
+    // s6: from the hand-over the hint alone shows (data-course-hud 'hand'); the time / par / stops join it when the gate arms
+    if (armed || run.current || (handed && s.runs === 0)) {
       const st = stopsOf(course, run.current)
       putRunHud({ time: fmtTime(run.current ? now - run.current.t0 : 0), par: fmtPar(COURSE_PAR), stops: `${st.done}/${st.of}`, count: countShown(gate.current),
-        hint: s.runs === 0 ? (padKindNow() ? REPEATER_HUD_PAD : REPEATER_HUD_MOUSE) : null, running: !!run.current })
+        hint: s.runs === 0 ? (padKindNow() ? REPEATER_HUD_PAD : REPEATER_HUD_MOUSE) : null, running: !!run.current, armed: armed || !!run.current })
     } else putRunHud(null)
     const G = gun.current
     if (G) {

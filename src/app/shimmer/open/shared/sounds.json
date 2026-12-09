@@ -583,6 +583,15 @@
   ]
  },
  {
+  "id": "course-buzzer",
+  "area": "world",
+  "status": "proposed",
+  "note": "M432 s6: Veyra's briefing says the clock starts at the buzzer (lark 12-09a open-exit-2, signed); synth candidate, Alex votes",
+  "desc": "Veyra's course: the start buzzer at the end of the 3-2-1, the clock starts",
+  "source": "synth",
+  "bus": "sfx"
+ },
+ {
   "id": "morel-chime",
   "area": "morel",
   "status": "yay",
@@ -8640,6 +8649,7 @@
  },
  {
   "id": "arcade-gravitar-best",
+  "vol": 11,
   "area": "arcade-gravitar",
   "status": "yay",
   "batch": "12-07",
@@ -8920,6 +8930,7 @@
  },
  {
   "id": "arcade-manana-pop",
+  "vol": 9,
   "area": "arcade-manana",
   "status": "yay",
   "batch": "12-07",
@@ -9117,6 +9128,7 @@
  },
  {
   "id": "arcade-rekindle-rotate",
+  "vol": 0.08,
   "area": "arcade-rekindle",
   "status": "yay",
   "batch": "12-07",
@@ -9391,6 +9403,7 @@
  },
  {
   "id": "arcade-seedfall-plant",
+  "vol": 8.5,
   "area": "arcade-seedfall",
   "status": "yay",
   "batch": "12-07",
@@ -9451,6 +9464,7 @@
  },
  {
   "id": "arcade-seedfall-select",
+  "vol": 4.7,
   "area": "arcade-seedfall",
   "status": "yay",
   "batch": "12-07",
@@ -9531,6 +9545,7 @@
  },
  {
   "id": "arcade-squall-graze",
+  "vol": 19,
   "area": "arcade-squall",
   "status": "yay",
   "batch": "12-07",
@@ -9631,6 +9646,7 @@
  },
  {
   "id": "arcade-squall-select",
+  "vol": 12.5,
   "area": "arcade-squall",
   "status": "yay",
   "batch": "12-07",
@@ -9808,6 +9824,7 @@
  },
  {
   "id": "arcade-voranyx-eat",
+  "vol": 3.5,
   "area": "arcade-voranyx",
   "status": "yay",
   "batch": "12-07",
@@ -9970,6 +9987,7 @@
  },
  {
   "id": "arcade-voranyx-best",
+  "vol": 3.4,
   "area": "arcade-voranyx",
   "status": "yay",
   "batch": "12-07",
@@ -10082,6 +10100,7 @@
  },
  {
   "id": "arcade-hall-room",
+  "vol": 3.3,
   "area": "arcade-hall",
   "status": "yay",
   "batch": "12-07",
@@ -10172,6 +10191,7 @@
  },
  {
   "id": "arcade-lucernyx-attract",
+  "vol": 2.7,
   "area": "arcade-attract",
   "status": "yay",
   "batch": "12-07",
@@ -10220,6 +10240,7 @@
  },
  {
   "id": "arcade-seedfall-attract",
+  "vol": 1.8,
   "area": "arcade-attract",
   "status": "yay",
   "batch": "12-07",
@@ -10238,6 +10259,7 @@
  },
  {
   "id": "arcade-squall-attract",
+  "vol": 2.35,
   "area": "arcade-attract",
   "status": "yay",
   "batch": "12-07",
@@ -10256,6 +10278,7 @@
  },
  {
   "id": "arcade-updraft-attract",
+  "vol": 3.8,
   "area": "arcade-attract",
   "status": "yay",
   "batch": "12-07",

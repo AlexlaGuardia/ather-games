@@ -3,6 +3,9 @@
 // The four T1 station:course-intro rows (station-course-lines.ts) are RETIRED by this batch: open-1/open-2 and open-exit-1/2 replace them.
 // ★ The course's Repeater HUD line: SIGNED lark 12-05e (athernyx 0023eda), MAIN, by the active device.
 // Test: shared/lines-12-05c.test.ts reads both canon files.
+// ★ M432 s6: lark 12-09a SIGNED by Alex 12-09 (CANON/game/shimmer-lines-batch-2026-12-09a.md, athernyx 2056657), all MAIN, WORD FOR
+// WORD: open-2, open-look-done, open-menu and open-exit-2 CHANGED; open-harbor, the glove cards, open-repeater, open-exit-3 NEW.
+// Test: shared/lines-12-09a.test.ts reads the canon file.
 
 import { padName } from '@/lib/input/hints'
 import type { PadKind } from '@/lib/input/gamepad'
@@ -10,21 +13,27 @@ import type { PadKind } from '@/lib/input/gamepad'
 /** station:open-1 — the first frame after character creation, Veyra already talking */
 export const OPEN_1 = '...and the berths are always full. Nobody gets one for the asking.'
 /** station:open-2 — directly after open-1 */
-export const OPEN_2 = "There you are, Kael's grandchild. Walk about. Get the feel of your feet."
+export const OPEN_2 = "There you are, Kael's grandchild. Your grandfather never stood still either. Walk about."
 /** station:open-move-done — the Player walked a few steps */
 export const OPEN_MOVE_DONE = 'Good. Now look about you.'
 /** station:open-look-done — the view turned */
-export const OPEN_LOOK_DONE = 'A harbor-master likes her people to know the ground.'
+export const OPEN_LOOK_DONE = 'This is the Travelers Station. Everything that flies out of Rune Hold leaves from here.'
+/** station:open-harbor (12-09a) — directly after open-look-done: who she is, what a berth is */
+export const OPEN_HARBOR = "I'm the harbor-master. The berths are mine to give."
 /** station:open-glove — she points at the glove */
 export const OPEN_GLOVE = 'That glove of yours. Listen to it more.'
 /** station:open-hand — the hand-off */
 export const OPEN_HAND = 'Go on. It knows the rest.'
 /** station:open-menu — MOREL, the voice from the keeper's own glove (no figure, no portrait) */
-export const OPEN_MENU = 'Happy to. Settings and the rest live in the menu.'
+export const OPEN_MENU = 'Right. Anything you want to change lives in the menu. Sound, controls, the rest.'
+/** station:open-repeater (12-09a) — after the menu closes, before the briefing. [SCENE: She holds out the Repeater, grip first.] */
+export const OPEN_REPEATER = 'Here. A Repeater. Point it at the targets and nothing else.'
 /** station:open-exit-1 — her last words before she walks */
 export const OPEN_EXIT_1 = 'Three stops on the path. Targets at each, and some of them move.'
-/** station:open-exit-2 — as she turns for the door */
-export const OPEN_EXIT_2 = "Then the clock. I'll be at the counter."
+/** station:open-exit-2 (12-09a, REPLACED) — directly after open-exit-1: the clock and par */
+export const OPEN_EXIT_2 = 'The clock starts at the buzzer. Par is 0:45.'
+/** station:open-exit-3 (12-09a, NEW) — as she turns for the door */
+export const OPEN_EXIT_3 = "I'll be at the counter."
 
 /** the speaker of station:open-menu (canon: Morel, the gem's voice, world/network.md) */
 export const MOREL_NAME = 'Morel'
@@ -40,6 +49,13 @@ export const LOOK_CARD_KEY = 'Move the mouse to look around'
 export const LOOK_CARD_PAD = 'Push "Right Stick" to look around'
 /** station:open-menu-card */
 export const MENU_CARD = 'Press "O" to open the menu'
+/** station:open-glove-card (12-09a): the BOUND signature key quoted (keymap: KeyX, "X") */
+export const gloveCardKey = (key: string) => `Press "${key}" to cast`
+/** station:open-glove-card-pad (12-09a): the signature chord (pad.ts: RB + LB), named by the pad's family as every pad card */
+export const gloveCardPad = (kind: PadKind | null) => {
+  const k = kind === 'playstation' ? 'playstation' : 'xbox'
+  return `Press "${padName('RB', k)}" and "${padName('LB', k)}" together to cast`
+}
 /** station:open-menu-card (controller), lark 12-05f SIGNED (athernyx 3a164bb): the Start button (pad.ts START = KeyO), named by the
  *  pad's family through the same name map as every pad hint: "Menu" on an Xbox pad (the signed line), "Options" on a PlayStation pad.
  *  A generic pad reads the signed "Menu" too (its fallback name, "Start", is not the signed word). */

@@ -26,15 +26,20 @@ const said = (key: string) => { const m = /^(VEYRA|MOREL): (.+)$/.exec(row(key)[
 const SPOKEN: [string, string, string][] = [['station:open-1', 'open-1', L.OPEN_1], ['station:open-2', 'open-2', L.OPEN_2], ['station:open-move-done', 'move-done', L.OPEN_MOVE_DONE],
   ['station:open-look-done', 'look-done', L.OPEN_LOOK_DONE], ['station:open-glove', 'glove', L.OPEN_GLOVE], ['station:open-hand', 'hand', L.OPEN_HAND],
   ['station:open-menu', 'menu', L.OPEN_MENU], ['station:open-exit-1', 'exit-1', L.OPEN_EXIT_1], ['station:open-exit-2', 'exit-2', L.OPEN_EXIT_2]]
+// M432 s6: lark 12-09a (SIGNED 12-09, athernyx 2056657) supersedes four of these rows; their words are asserted against 12-09a in
+// lines-12-09a.test.ts, so here they are only checked to still be ROWS of 12-05c (the rest stay word for word)
+const SUPERSEDED_12_09A = new Set(['station:open-2', 'station:open-look-done', 'station:open-menu', 'station:open-exit-2'])
 for (const [key, step, line] of SPOKEN) {
+  if (SUPERSEDED_12_09A.has(key)) { ok(!!row(key), `${key}: a 12-05c row (words now 12-09a)`); continue }
   const s = said(key)
   ok(s.line === line, `${key}: MAIN "${s.line}" vs game "${line}"`)
   const o = OPEN_LINE[step as keyof typeof OPEN_LINE]
   ok(o?.line === s.line && o.who === s.who, `${key}: on step ${step}, said by ${s.who} (${JSON.stringify(o)})`)
 }
 ok(said('station:open-menu').who === 'morel' && L.MOREL_NAME === 'Morel', 'open-menu is MOREL')
-// the signed order: open, move, look, the glove, Morel, the exit
-ok(OPEN_ORDER.join() === 'open-1,open-2,move,move-done,look,look-done,glove,hand,menu,exit-1,exit-2,walk,done', `order ${OPEN_ORDER.join()}`)
+// the signed order: open, move, look, the glove, Morel, the exit (s6: 12-09a puts harbor / repeater / exit-3 between them; the
+// 12-05c steps keep their order: the full order is asserted in lines-12-09a.test.ts)
+ok(OPEN_ORDER.filter(x => !['harbor', 'repeater', 'exit-3'].includes(x)).join() === 'open-1,open-2,move,move-done,look,look-done,glove,hand,menu,exit-1,exit-2,walk,done', `order ${OPEN_ORDER.join()}`)
 
 // ── the cards (keyboard / controller)
 const mv = row('station:open-move'), lk = row('station:open-look')

@@ -131,12 +131,12 @@ import { StationCourse, CourseRunHud } from './station-course-view'
 import { cutStationFor, stationCutOf, hallVeyra, hallGround } from './station-cut'   // M423: the Station cut into the hill + its walk-in hall
 import { levelPadsOnce, stationKeep } from '../../world/nyx-ground'   // M486: the Nyx pads level the ground under them
 import { nyxPadsOn } from '../../world/nyx-foundations'
-import { StationHall } from './station-hall'
+import { StationHall, atVeyraCounter } from './station-hall'
 import { StationOpening, StationOpenHud, type OpenUi } from './station-open-view'
-import { OPEN_EXIT_1, OPEN_EXIT_2 } from '../shared/station-open-lines'
+import { OPEN_EXIT_1, OPEN_EXIT_2, OPEN_EXIT_3 } from '../shared/station-open-lines'
 import { layCourse, courseBoxes, coursePieces, isCoursePiece } from './station-course'   // BETA M402 s1: the spine's act 1 (behind ?spine=1)
 import { spineEntry, useSpine, putSpine, setSpineSpot, useSpineGuide, getSpine as spineNow0, spineFlagOn } from '../shared/spine-store'
-import { heardIntro, runAgain, advance, fmtTime, sceneFor, spineQuest, openGaleHaven, spineLoadStart, spineSkipsStartCard } from '../shared/spine'
+import { heardIntro, runAgain, runLater, advance, fmtTime, sceneFor, spineQuest, openGaleHaven, spineLoadStart, spineSkipsStartCard } from '../shared/spine'
 import { courserTick, spineMayDrive, courserWheelWas, ownCourserSpot, courserLate, courserAtLoad } from './spine-courser'   // BETA M402 s3: act 3, the Courser home
 import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK, GALE_HAVEN_ID, type StationLine } from '../shared/spine-station-lines'
 import { T8_QUEST } from '../shared/spine-yard-lines'
@@ -144,7 +144,7 @@ import { SpineYard, SpineNote } from './spine-yard'   // BETA M402 s2: act 2, Ka
 import { SpineGate, GATE_E, gateFace } from './spine-gate'   // BETA M402 s4: act 4, the Rune Hold gate into the Glade
 import { spineKeeperName, spineSpot, spineNow as spineTargetNow } from '../shared/spine-store'
 import { shipyardSites as spineYards, KAEL_SHIPYARD as SPINE_KAEL_YARD } from '../business/shipyards'
-import { T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T4_MARKER, T4_BARK, COURSE_NEXT, type CourseLine } from '../shared/station-course-lines'
+import { T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T3_LATER, COURSE_LATER, T4_MARKER, T4_BARK, COURSE_NEXT, type CourseLine } from '../shared/station-course-lines'
 import { setStationPitstop } from './pitstops'   // M335: placed pieces with a role (a cash register) are E points
 import { sceneryPlaced, sceneryBoxes } from '../ather/scenery'   // M330: scenery placed on Nyx in the World Builder (drawn + solid)
 import { SceneryView } from '../ather/scenery-view'
@@ -911,7 +911,7 @@ function spineTalk(): { lines: readonly StationLine[]; i: number; end: SpineEnd 
   if (!s) return null
   if (s.act === 1) {
     // M432: the opening (station-open.ts) says the course on the course; at the counter before it ended, her exit lines say it
-    if (!s.intro) return { lines: [{ line: OPEN_EXIT_1 }, { line: OPEN_EXIT_2 }], i: 0, end: 'intro' }
+    if (!s.intro) return { lines: [{ line: OPEN_EXIT_1 }, { line: OPEN_EXIT_2 }, { line: OPEN_EXIT_3 }], i: 0, end: 'intro' }
     if (s.verdict === 'slow') return { lines: T3_SLOW(fmtTime(s.last ?? 0)), i: 0, end: 'again' }
     if (s.verdict === 'pass') return { lines: [...T2_DONE(fmtTime(s.last ?? 0)), ...T4_MARKER], i: 0, end: 'advance' }
     return { lines: [{ line: T1_BARK }], i: 0, end: 'close' }
@@ -1526,10 +1526,6 @@ function ContinentRideGame() {
   // M432 s5 F9: the opening is on, or due (act 1, Veyra not heard, a course to wake on): no place toasts, no car prompt over it
   const openingDue = opening || (spine?.act === 1 && !spine.intro && !!course?.spawn)
   const openingDueRef = useRef(false); openingDueRef.current = openingDue
-  // M432 s5 F4: act 1's quest line, placeholder keys until lark's words are signed (shared/act1-quest-lines.ts): ?act1q=1 only
-  //   (or sessionStorage 'act1q' = '1': the flag survives the birth's hop from the creator to the continent, which drops the url's)
-  const act1Quest = useMemo(() => { if (typeof window === 'undefined') return false; if (new URLSearchParams(window.location.search).get('act1q') === '1') { try { sessionStorage.setItem('act1q', '1') } catch { /* private mode */ } return true }
-    try { return sessionStorage.getItem('act1q') === '1' } catch { return false } }, [])
   const openGround = useCallback((x: number, z: number) => { const F = R ? stationCutOf(R)?.frame : null; return F ? Math.max(courseGround(x, z), hallGround(F)(x, z)) : courseGround(x, z) }, [R, courseGround])
   const driverBoxes = useMemo(() => (course && spine?.act === 1 ? [...nyxBoxes, ...courseBoxes(course, courseGround)] : nyxBoxes), [nyxBoxes, course, spine?.act, courseGround])
   useEffect(() => {
@@ -1703,7 +1699,7 @@ function ContinentRideGame() {
   const objective = useMemo(() => {
     const a = ledger.active
     if (!a && spine) {   // M402 s2: the spine's quest line (signed), pointed at the marker's spot
-      const text = spineQuest(spine, act1Quest), t = spineTargetNow(), at = t ? spineSpot(t) : null
+      const text = spineQuest(spine), t = spineTargetNow(), at = t ? spineSpot(t) : null
       if (!text) return null
       if (!at || at.zone !== 'continent') return { text, km: 0, turn: 0 }
       const mx = hud.fx ?? hud.x, mz = hud.fz ?? hud.z
@@ -1717,7 +1713,7 @@ function ContinentRideGame() {
     return { text: a.loaded ? `Deliver ${a.qty} ${GOODS[a.good].name} to ${placeName(a.to)}` : `Load ${a.qty} ${GOODS[a.good].name} at ${placeName(a.from)}`,
       km: Math.hypot(target.x - hud.x, target.z - hud.z) / 1000, turn: -d }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ledger.active, R, hud.x, hud.z, hud.yaw, hud.fx, hud.fz, hud.fyaw, spine, act1Quest])
+  }, [ledger.active, R, hud.x, hud.z, hud.yaw, hud.fx, hud.fz, hud.fyaw, spine])
   // ── SHELLBACK FERRIES (canon: Shellbacks pull ferries across rivers). Stop at a landing, E, pay the fare, and the
   // ferry carries you to the far landing. The crossing itself is a fade for now: the ferry's look is a brief for later.
   const ctl = useRef<DriverCtl>({})
@@ -1861,10 +1857,17 @@ function ContinentRideGame() {
         if (s && v.end === 'gale') { const g = openGaleHaven(s); if (g !== s) { galeRef.current(); putSpine(advance(g, 3)) } }   // M402 s3: T10 -> the map, once
         setTalk(null)
       }
-      return { line: b.line, scene: b.scene && sceneFor(b.scene, spineKeeperName()), options: [{ label: b.reply ?? (lastLine && v.end === 'again' ? T3_AGAIN : COURSE_NEXT), pick: () => {
+      const go = { label: b.reply ?? (lastLine && v.end === 'again' ? T3_AGAIN : COURSE_NEXT), pick: () => {
         if (lastLine) { end(); return }
         setTalk(t => (t && t.spine ? { ...t, spine: { ...t.spine, i: t.spine.i + 1 } } : t))
-      } }] }
+      } }
+      // M432 s6 (lark 12-09a (e), signed): a slow run's last line offers "> Again." / "> Later."; Later = free to leave, the
+      // verdict is heard (the course opens, the quest line reads 'Run the course.' again), and she answers course-later
+      const later = { label: T3_LATER, pick: () => {
+        const s = spineNow0(); if (s) putSpine(runLater(s))
+        setTalk(t => (t && t.spine ? { ...t, spine: { lines: [{ line: COURSE_LATER }], i: 0, end: 'close' } } : t))
+      } }
+      return { line: b.line, scene: b.scene && sceneFor(b.scene, spineKeeperName()), options: lastLine && v.end === 'again' ? [go, later] : [go] }
     }
     if (talk.veyra) {   // M73 s3: Veyra's lines word for word (veyra-lines.ts); the send line sets the ship-repair flag
       const v = talk.veyra, b = VEYRA_UNIT1[v.at]
@@ -2114,7 +2117,7 @@ function ContinentRideGame() {
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}   {/* M402 s2 */}
           {spine && spine.act >= 4 && runeGate && <SpineGate at={runeGate} groundY={R.groundAt(runeGate.x, runeGate.z)} face={runeGateFace} focus={focus} onReach={setGateReach}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}   {/* M402 s4 */}
-          <MarketView R={R} focus={focus} owned={tycoon.t?.owned ?? []} enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} onOpen={openDoor} onReach={setDeedReach} open={deed} onWalkOff={() => setDeed(null)} hide={hideDoor} />
+          <MarketView R={R} focus={focus} owned={tycoon.t?.owned ?? []} enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} onOpen={openDoor} onReach={setDeedReach} open={deed} onWalkOff={() => setDeed(null)} hide={hideDoor} skip={atVeyraCounter} />
           <ShipyardPlots R={R} focus={focus} track={track} held={hud.foot ? heldOf(stance, inv) : null} onState={setYardState} owned={ledger.shipyards} ownAll={isOwner && ownAllFlag} car={carLink} shipGate={shipOn} onShip={onShip}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />
           <Posts R={R} />

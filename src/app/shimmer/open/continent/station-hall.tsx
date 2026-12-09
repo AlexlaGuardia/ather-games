@@ -10,6 +10,12 @@ import type { OBox } from '../foot-solids'
 import { hudSay } from '../shared/game-hud'
 import { hallBoxes, hallGround, atCounter, toW, HALL_H, HALL_WALL, type StationCut } from './station-cut'
 import { courseOBoxes } from './station-course'
+import { COUNTER_PROMPT } from '../shared/station-course-lines'
+
+/** M432 s6: the keeper stands at Veyra's counter this frame (the hall is drawn before the street doors, so MarketView reads it the
+ *  same frame and keeps the Station's own front door from saying 'Travelers Station · E to go in' over the counter's prompt) */
+let counterLive = false
+export const atVeyraCounter = () => counterLive
 
 const STONE = '#b8ab94', STONE_DARK = '#8f8472', FLOOR = '#9c8466', ROOF = '#6b4a36', COUNTER = '#7a5636', CUT_WALL = '#a39883'
 
@@ -57,14 +63,15 @@ export function StationHall({ cut, enabled, onOpen, onReach, hurdles, focus }: {
     const k = (e: KeyboardEvent) => { if (e.code === 'KeyE' && !e.repeat && enabledRef.current && reach.current) onOpen('front:station') }
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   }, [onOpen])
-  useEffect(() => () => onReach?.(null), [onReach])
+  useEffect(() => () => { onReach?.(null); counterLive = false }, [onReach])
   useFrame(() => {
     const p = focus.current   // the walker's feet (the camera may sit on a rig)
     const r = enabledRef.current && Math.abs(p.y - F.floor) < 1.5 && atCounter(F, p.x, p.z)
+    counterLive = r
     if (r !== reach.current) {
       reach.current = r
       onReach?.(r ? 'talk' : null)
-      if (r) hudSay('Veyra · E to talk', 'item')
+      if (r) hudSay(COUNTER_PROMPT, 'item')   // M432 s6: lark 12-09a (g) SIGNED
     }
   })
   useEffect(() => { (window as unknown as { __hall?: unknown }).__hall = { frame: () => F, walls: () => cut.walls.length, moved: () => cut.moved, reach: () => reach.current, dbg: () => ({ at: { ...focus.current }, enabled: enabledRef.current, counter: atCounter(F, focus.current.x, focus.current.z) }) } }, [F, cut, focus])

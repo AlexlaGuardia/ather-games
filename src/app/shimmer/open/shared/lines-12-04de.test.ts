@@ -77,7 +77,9 @@ ok(src('../keys-slot.tsx').includes(`>${main(E, 'keys.slot.title')}</div>`), 'ke
 ok(src('../continent/spine-courser.ts').includes(`export const WEAR_KEYS_HINT = '${main(E, 'keys.hud.wear')}'`), 'keys.hud.wear (WEAR_KEYS_HINT, read from source: the module pulls the HUD)')
 // ── 12-04e A4: M423 Travelers Station
 const st = src('../continent/station-hall.tsx')
-ok(st.includes(`hudSay('${main(E, 'station.veyra.prompt')}', 'item')`), 'station.veyra.prompt')
+// M432 s6: SUPERSEDED by lark 12-09a (g) station:counter-prompt (signed 12-09): the counter now says COUNTER_PROMPT (asserted word
+// for word in lines-12-09a.test.ts); here only: the 12-04e row is still in canon and its old words are gone from the hall
+ok(!!main(E, 'station.veyra.prompt') && !st.includes(`'${main(E, 'station.veyra.prompt')}'`) && st.includes('hudSay(COUNTER_PROMPT'), 'station.veyra.prompt -> 12-09a counter-prompt')
 ok(st.includes(`onReach?.(r ? '${main(E, 'station.chip.talk')}' : null)`), 'station.chip.talk = the E chip word (continent poiReach)')
 // ── 12-04e A5: M424 spine timeline (owner)
 const tl = src('./spine-timeline.tsx'), bar = src('../../../_components/SpineSandboxBar.tsx')

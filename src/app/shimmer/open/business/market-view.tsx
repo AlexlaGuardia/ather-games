@@ -26,7 +26,7 @@ const doorDirV = new THREE.Vector3()   // M60
 
 const WALK_OFF = 8
 
-export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, onWalkOff, hide }: {
+export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, onWalkOff, hide, skip }: {
   R: Region; focus: React.MutableRefObject<THREE.Vector3>; owned: Owned[]
   /** on foot and no menu over the world */
   enabled: boolean
@@ -39,6 +39,8 @@ export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, on
   onWalkOff?: () => void
   /** M108: doors not drawn or reachable right now (an owner-only door while its flag is off) */
   hide?: (key: string) => boolean
+  /** M432 s6: read each frame; true = no door is offered now (the keeper is at Veyra's counter: her prompt, not the door's) */
+  skip?: () => boolean
 }) {
   const { camera } = useThree()
   const [near, setNear] = useState<string[]>([])
@@ -82,7 +84,7 @@ export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, on
     let hit: Door | null = null
     // BETA M60 (Alex 11-21): only the door the CROSSHAIR is on, within 3 m (shared/aim-pick.ts). The capsule stands just inside the
     // step stone, toward the building (where the door leaf is)
-    if (enabledRef.current) {
+    if (enabledRef.current && !skip?.()) {
       const cands = doors.filter(d => Math.abs(p.y - 1.6 - d.at.y) < 2).map(d => { const L = Math.hypot(d.b.x - d.at.x, d.b.z - d.at.z) || 1, k = Math.min(0.6, L) / L
         return { x: d.at.x + (d.b.x - d.at.x) * k, z: d.at.z + (d.b.z - d.at.z) * k, y0: d.at.y - 0.2, y1: d.at.y + 2.4, r: 0.8, item: d } })
       const v = camera.getWorldDirection(doorDirV)

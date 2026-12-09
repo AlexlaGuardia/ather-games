@@ -24,6 +24,14 @@ export const T3_SLOW = (time: string): readonly CourseLine[] => [
 ]
 /** T3's choice, the Player's word (the script's `>` line) */
 export const T3_AGAIN = 'Again.'
+// ── M432 s6, lark 12-09a (e) SIGNED by Alex 12-09 (athernyx 2056657), MAIN, word for word. Alex's ruling: "Later." = free to leave:
+// the course and the berth wait, and the quest line keeps 'Run the course.' (spine.ts › runLater). Test: lines-12-09a.test.ts
+/** station:course-slow-choice, the Player's second word (the first is T3_AGAIN) */
+export const T3_LATER = 'Later.'
+/** station:course-later — the Player picks "> Later." */
+export const COURSE_LATER = 'Later, then. Par will still be 0:45.'
+/** station:counter-prompt — the Player stands at Veyra's counter in the Station (the build's `E · <label>` shape) */
+export const COUNTER_PROMPT = 'E · Talk to Veyra'
 
 /** T4 The marker line, ALT (Alex's pick) [trigger: station:marker] directly after T2; arms the quest marker */
 export const T4_MARKER: readonly CourseLine[] = [

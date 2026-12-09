@@ -17,25 +17,25 @@ ok(s.step === 'open-1' && !held(s), 'settled: open-1 shows')
 s = run(s, Math.ceil(readS(OPEN_LINE['open-1']!.line) / 0.1) - 2)
 ok(s.step === 'open-1', 'open-1 reads its full time after the settle')
 
-// F3: O on Morel's step: the next line (exit-1, the course briefing) is held while the menu is open, then a beat after it closes
+// F3: O on Morel's step: the next line (open-repeater since s6 (12-09a), then the briefing) is held while the menu is open, then a beat after it closes
 s = at('menu', MENU_MIN_S + 0.1)
 s = stepOpen(s, { ...idle, o: true })   // the press frame: the panel is not open yet (React opens it a frame later)
-ok(s.step === 'exit-1' && held(s), `O moves on to exit-1, held (${s.step} hold ${s.hold})`)
+ok(s.step === 'repeater' && held(s), `O moves on to repeater, held (${s.step} hold ${s.hold})`)
 s = run(s, 300, { menu: true })   // 30 s with Options open
-ok(s.step === 'exit-1' && held(s) && s.t === 0, `exit-1 never shows or ages while Options is open (${s.step} t ${s.t})`)
+ok(s.step === 'repeater' && held(s) && s.t === 0, `repeater never shows or ages while Options is open (${s.step} t ${s.t})`)
 s = run(s, Math.floor(HOLD_S / 0.1) - 1)
-ok(s.step === 'exit-1' && held(s), 'just closed: still the beat')
+ok(s.step === 'repeater' && held(s), 'just closed: still the beat')
 s = run(s, 3)
-ok(s.step === 'exit-1' && !held(s), 'the beat over: exit-1 shows')
+ok(s.step === 'repeater' && !held(s), 'the beat over: repeater shows')
 // the press frame with the panel already open counts the same
 s = stepOpen(at('menu', MENU_MIN_S + 0.1), { ...idle, o: true, menu: true })
-ok(s.step === 'exit-1' && held(s), 'O pressed with the panel already open: on to exit-1, held')
+ok(s.step === 'repeater' && held(s), 'O pressed with the panel already open: on to repeater, held')
 // an early O (before Morel's line has been up) does not skip
 s = stepOpen(at('menu', 0.1), { ...idle, o: true })
 ok(s.step === 'menu', 'an O before MENU_MIN_S does not skip')
 // the menu card's own timeout (no O) moves on unheld
 s = run(at('menu'), Math.ceil(Math.max(7, readS(OPEN_LINE.menu!.line)) / 0.1) + 1)
-ok(s.step === 'exit-1' && !held(s), 'no O: the card times out to exit-1, not held')
+ok(s.step === 'repeater' && !held(s), 'no O: the card times out to repeater, not held')
 // any line is frozen while a menu is open, and is not cut short when it closes
 s = at('glove', 1)
 s = run(s, 100, { menu: true })

@@ -11,7 +11,7 @@
 // ★ Behind the flag only (?spine=1 / the owner toggle, spine-store.ts): with it off nothing here is read and the live tutorial
 //   is untouched. RULED G5 (Alex 12-03): a course run over par = RUN IT AGAIN; act 1 holds until a run beats par.
 
-import { ACT1_QUEST_COURSE, ACT1_QUEST_COUNTER } from './act1-quest-lines'   // M432 s5 F4 (placeholder keys)
+import { ACT1_QUEST_COURSE, ACT1_QUEST_COUNTER } from './act1-quest-lines'   // M432 s5 F4, words lark 12-09a (s6)
 import { T5_QUEST, T7_QUEST, T8_QUEST } from './spine-yard-lines'
 import { QUEST_BACK, QUEST_CLIMB, QUEST_DEFEAT, QUEST_FIND } from './spine-champion-lines'
 
@@ -121,6 +121,9 @@ export function finishRun(s: Spine, scored: number): Spine {
 }
 /** T3's "> Again.": the slow verdict is heard, the course opens again (still act 1) */
 export const runAgain = (s: Spine): Spine => (s.act === 1 && s.verdict === 'slow' ? { ...s, verdict: null } : s)
+/** M432 s6 (lark 12-09a (e), Alex's ruling): "> Later." = free to leave: the slow verdict is heard the same way, the course and the
+ *  berth wait (still act 1, the course open), and the quest line goes back to 'Run the course.' */
+export const runLater = (s: Spine): Spine => runAgain(s)
 
 // ── act 2: the shipyard (s2) ─────────────────────────────────────────────────────────────────────────────────────────
 /** T5: the keeper walks into Kael's yard (he is away); the page fills the mailbox (spine-yard-lines.ts › YARD_MAIL, once per key) */
@@ -259,9 +262,10 @@ export function spineLeadsGuide(s: Spine | null): boolean {
 }
 
 /** the quest line the HUD keeps up now (signed QUEST lines, lark 12-03i); null = none (the marker alone leads) */
-export function spineQuest(s: Spine, act1 = false): string | null {
+export function spineQuest(s: Spine, act1 = true): string | null {
   if (s.done) return null
-  // M432 s5 F4: act 1's line (placeholder keys until lark's words are signed: the page passes act1 only behind ?act1q=1)
+  // M432 s5 F4 + s6: act 1's line (lark 12-09a SIGNED): 'Run the course.' from the briefing on, 'Back to Veyra's counter.' while a
+  // verdict waits; a slow run's verdict is cleared once she has answered (> Again. / > Later.), so it reads 'Run the course.' again
   if (s.act === 1) return !act1 || !s.intro ? null : s.verdict ? ACT1_QUEST_COUNTER : ACT1_QUEST_COURSE
   if (s.act === 2) return !s.arrived ? null : !s.noteRead ? T5_QUEST : T7_QUEST
   if (s.act === 3) return T8_QUEST
