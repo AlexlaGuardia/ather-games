@@ -1,7 +1,7 @@
 // BETA M522 (Alex 12-09, walk 2 N1, ruled athernyx 2bb64f6): THE COURSER WAITS AT THE STATION, act 2 = the drive to the yard.
 //   (A) a newborn with a passing run waits at Veyra's counter: E, click through her pass talk: Veyra hands the keys (lark 12-09c)
 //   (B) act 2: keys worn, her own courser within 30 m of the Station door (no car by Kael's yard), the tracker 'Drive to the yard.'
-//   (C) beside it: 'E · Get in', E = at the wheel; throttle: it drives off
+//   (C) beside it: 'E · Get in', E = at the wheel; throttle: it drives off, straight down the yard's GPS trail (s2: nose to the yard)
 //   (D) the drive leg: the car placed short of Kael's yard (the 1.37 km run stood in), driven in, out, walk into the yard:
 //       the yard is reached (act 2 'arrived'), the box holds no second ring of keys, the courser parked where she left it
 //   0 page errors. Non-owner (a newborn): runs on the EliteDesk.
@@ -17,7 +17,8 @@ import { cleanEdits } from '../src/app/shimmer/open/ather/wilds-edits'
 import { applyNyxLayer } from '../src/app/shimmer/world/nyx-builder'
 import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
 import { cutStationFor, toW, KEEPER_ST } from '../src/app/shimmer/open/continent/station-cut'
-import { stationDoor } from '../src/app/shimmer/open/continent/station-courser'
+import { stationDoor, stationCourserSpot, pointAlong, AIM_ALONG } from '../src/app/shimmer/open/continent/station-courser'
+import { planRoute, roadGraph } from '../src/app/shimmer/open/shared/gps-route'
 import { shipyardSites, KAEL_SHIPYARD } from '../src/app/shimmer/open/business/shipyards'
 import { plotToWorld, PLOT } from '../src/app/shimmer/open/business/shipyard-plots'
 import { KEYS_HAND, ACT2_QUEST_DRIVE } from '../src/app/shimmer/open/shared/act2-courser-lines'
@@ -36,6 +37,11 @@ const F = cut.frame, door = stationDoor(F), [kx, kz] = toW(F, KEEPER_ST[0], KEEP
 const site = shipyardSites(R).find(q => q.key === KAEL_SHIPYARD)!
 const gate = plotToWorld(site.plot.frame, 0, -PLOT / 2 - 12), yardIn = plotToWorld(site.plot.frame, 0, 0)
 const d2 = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z)
+// s2 (Alex 12-09 'face the yard'): the nose takes the yard's GPS trail (spine-courser.ts yardAim; the yard is behind the hall)
+const at0 = stationCourserSpot(F), yardC = site.plot.frame
+const trail = planRoute({ ground: (x, z) => R.groundAt(x, z), water: (x, z) => R.heightAt(x, z) < -0.15 && !R.deckAt(x, z), roads: roadGraph(R.meta.network) }, [at0.x, at0.z], [yardC.x, yardC.z])
+const aim = pointAlong(trail.pts, AIM_ALONG)!, want = stationCourserSpot(F, aim)
+const angOff = (a: number, b: number) => Math.abs(((a - b) * 180 / Math.PI + 540) % 360 - 180)
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
@@ -86,6 +92,7 @@ try {
   ok(d2(at, door) <= 30, `(B) the courser waits ${d2(at, door).toFixed(1)} m from the Station door (<= 30)`)
   ok(d2(at, gate) > 1000, `(B) no courser at Kael's yard (${(d2(at, gate) / 1000).toFixed(2)} km off)`)
   ok((await waitFor(clk, async () => (await text()).includes(ACT2_QUEST_DRIVE), { gameS: 6 })).ok, `(B) the tracker: "${ACT2_QUEST_DRIVE}"`)
+  ok(angOff(at.yaw, want.yaw) < 3, `(B) s2: it faces the yard's trail (${angOff(at.yaw, want.yaw).toFixed(1)} deg off; ${angOff(want.yaw, at0.yaw).toFixed(1)} deg from 'straight out')`)
   await tp(door.x - F.fx * 1.5, door.z - F.fz * 1.5, Math.atan2(-F.fx, -F.fz) + Math.PI); await waitGameSeconds(clk, 1.5)
   await p.evaluate((x: number, z: number) => (window as any).__drive.look(Math.atan2(-(x - (window as any).__drive.foot().px), -(z - (window as any).__drive.foot().pz))), at.x, at.z)
   await waitGameSeconds(clk, 1); await shot('b-courser-outside-the-door.png')
@@ -96,7 +103,9 @@ try {
   await p.keyboard.press('KeyE')
   ok((await waitFor(clk, async () => (await car()).mode === 'drive', { gameS: 4 })).ok, '(C) E: at the wheel')
   await p.evaluate(() => (window as any).__drive.input({ throttle: 1, steer: 0 })); await waitGameSeconds(clk, 3); await p.evaluate(() => (window as any).__drive.input(null))
-  { const c = await car(); ok(d2(c, at) > 4, `(C) it drives off (${d2(c, at).toFixed(1)} m)`) }
+  { const c = await car(); ok(d2(c, at) > 4, `(C) it drives off (${d2(c, at).toFixed(1)} m)`)
+    const fx = -Math.sin(want.yaw), fz = -Math.cos(want.yaw), along = (c.x - at.x) * fx + (c.z - at.z) * fz, side = Math.abs((c.x - at.x) * -fz + (c.z - at.z) * fx)
+    ok(along > 4 && side < Math.max(2, along * 0.25) && d2(c, aim) < d2(at, aim), `(C) s2: straight off down the yard's trail (${along.toFixed(1)} m along, ${side.toFixed(1)} m aside, ${d2(c, aim).toFixed(1)} m from its ${AIM_ALONG} m point)`) }
   await shot('c2-driving-off.png')
   // ── (D) the drive leg: placed 60 m short of Kael's gate (the run stood in), driven in, out, into the yard ──
   const sx = gate.x + (door.x - gate.x) / d2(gate, door) * 60, sz = gate.z + (door.z - gate.z) / d2(gate, door) * 60

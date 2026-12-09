@@ -25,7 +25,8 @@ import { pickCourser } from '../business/courser-lot'
 import { shipyardSites, KAEL_SHIPYARD } from '../business/shipyards'
 import { plotToWorld, PLOT } from '../business/shipyard-plots'
 import { stationCutOf } from './station-cut'
-import { stationCourserSpot, stationGrantDue } from './station-courser'   // BETA M522: the Courser waits at the Station
+import { planRoute, roadGraph } from '../shared/gps-route'   // M522 s2: the nose takes the yard's trail
+import { stationCourserSpot, stationGrantDue, pointAlong, AIM_ALONG } from './station-courser'   // BETA M522: the Courser waits at the Station
 
 /** the driving mini tutorial: one line on the HUD's message line, the first time the keeper takes the wheel on the spine
  *  (functional build label, the keys as the Help card lists them; @lark) */
@@ -90,13 +91,22 @@ function keysTick(e: CourserEnv) {
   const at = besideKeeper(e.foot); e.place(at.x, at.z, at.yaw)
   putSpine(summonCourser(s, at)); once.placed = true
 }
+/** M522 s2 (Alex 12-09 'face the yard'): where the Station courser's nose aims: AIM_ALONG m out along the yard's GPS trail (the
+ *  route the quest guide draws to the yard marker = Kael's plot centre, page.tsx setSpineSpot('yard')); the yard itself lies
+ *  behind the hall. Planned once, at the grant. */
+export function yardAim(R: Region, from: { x: number; z: number }): { x: number; z: number } | null {
+  const yard = shipyardSites(R).find(q => q.key === KAEL_SHIPYARD)?.plot.frame; if (!yard) return null
+  const r = planRoute({ ground: (x, z) => R.groundAt(x, z), water: (x, z) => R.heightAt(x, z) < -0.15 && !R.deckAt(x, z), roads: roadGraph(R.meta.network) },
+    [from.x, from.z], [yard.x, yard.z])
+  return pointAlong(r.pts, AIM_ALONG)
+}
 /** BETA M522 (ruled athernyx 2bb64f6): act 2 opens on Veyra's pass: the keys are handed (in the pack and WORN, so GET IN works at
  *  once; worn here, not by the keeper, so M422's 'keys put on = it comes to her' does not pull the car into the hall) and her own
  *  courser is granted just outside the Station's front door (lark 12-09c: 'It's waiting outside.'). Once (the grant is saved). */
 function stationGrant(e: CourserEnv) {
   const s = getSpine(); if (!stationGrantDue(s) || !s) return
   const cut = stationCutOf(e.R); if (!cut) return   // the cut is laid at the region's load; try again next tick
-  const at = stationCourserSpot(cut.frame)
+  const at = stationCourserSpot(cut.frame, yardAim(e.R, stationCourserSpot(cut.frame)))   // s2 (Alex 12-09): nose down the yard's trail
   if (!hasCourserKeys()) setInv(give(getInv(), COURSER_KEYS, 1).inv)
   once.keys = COURSER_KEYS   // keysTick: not a put-on, no summon beside her
   setLoadout(wearKeys(getLoadout(), getInv(), COURSER_KEYS)); driveWorn(COURSER_KEYS)

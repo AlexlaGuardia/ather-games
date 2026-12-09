@@ -141,7 +141,7 @@ import { heardIntro, runAgain, runLater, leaveSpineTalk, advance, fmtTime, scene
 import { courserTick, spineMayDrive, courserWheelWas, ownCourserSpot, courserLate, courserAtLoad } from './spine-courser'   // BETA M402 s3: act 3, the Courser home
 import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK, GALE_HAVEN_ID, type StationLine } from '../shared/spine-station-lines'
 import { T8_QUEST } from '../shared/spine-yard-lines'
-import { SpineYard, SpineNote } from './spine-yard'   // BETA M402 s2: act 2, Kael's yard
+import { SpineYard, SpineNote, useSpineNoteOpen } from './spine-yard'   // BETA M402 s2: act 2, Kael's yard
 import { SpineGate, GATE_E, gateFace } from './spine-gate'   // BETA M402 s4: act 4, the Rune Hold gate into the Glade
 import { spineKeeperName, spineSpot, spineNow as spineTargetNow } from '../shared/spine-store'
 import { shipyardSites as spineYards, KAEL_SHIPYARD as SPINE_KAEL_YARD } from '../business/shipyards'
@@ -2008,7 +2008,9 @@ function ContinentRideGame() {
   useOptionsKeys(showMap || garage || !!board || bagOpen || vesselShop || !!deed || !!talk)   // M521 / M516: the Esc that leaves a talk is not an Options Esc
   // M448 s4: a TALK frees the mouse too (its answers are buttons): with the pointer locked a click on an answer went to the canvas,
   // so a runesmith's / Idony's / the Co.'s answer could only be picked by key
-  useMenuLock(showMap || garage || !!board || bagOpen || vesselShop || !!deed || optionsOpen || !!talk, getCanvas)
+  // M522 s2: Kael's note too: it opens as the mailbox (a deed) closes; without it here that close relocked the pointer under the note
+  const kaelNote = useSpineNoteOpen()
+  useMenuLock(showMap || garage || !!board || bagOpen || vesselShop || !!deed || optionsOpen || !!talk || kaelNote, getCanvas)
   useMorelHints({ stage: errStage, zone: 'continent', pos: () => ({ x: focus.current.x, z: focus.current.z }),
     busy: () => showMap || garage || !!board || bagOpen || vesselShop || !!deed || optionsOpen || !!talk })
   // ★ THE STANCE on the continent (shared/stance.ts, Alex 11-15, the same rules as the Ather): on foot you are STOWED

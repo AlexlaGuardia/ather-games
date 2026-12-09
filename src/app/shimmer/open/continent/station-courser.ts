@@ -16,11 +16,29 @@ export const STATION_PARK_MAX = 30
 /** the Station's front door (the middle of the door gap, on the street side) */
 export const stationDoor = (F: HallFrame): { x: number; z: number } => { const [x, z] = toW(F, 0, -F.d / 2); return { x, z } }
 
-/** where the keeper's courser waits at the Station in act 2: just outside the hall door (PARK_S, PARK_OUT), its nose turned away
- *  from the hall so GET IN drives straight out onto the apron */
-export function stationCourserSpot(F: HallFrame): CourserSpot {
+/** how far along the yard's GPS trail the nose aims (m): past the apron, on the trail's first leg out of the cut */
+export const AIM_ALONG = 20
+
+/** the point `d` metres along a polyline (its end if shorter) */
+export function pointAlong(pts: readonly (readonly [number, number])[], d: number): { x: number; z: number } | null {
+  if (!pts.length) return null
+  let acc = 0
+  for (let k = 1; k < pts.length; k++) {
+    const [ax, az] = pts[k - 1], [bx, bz] = pts[k], L = Math.hypot(bx - ax, bz - az)
+    if (acc + L >= d && L > 0) { const u = (d - acc) / L; return { x: ax + (bx - ax) * u, z: az + (bz - az) * u } }
+    acc += L
+  }
+  const [x, z] = pts[pts.length - 1]; return { x, z }
+}
+
+/** where the keeper's courser waits at the Station in act 2: just outside the hall door (PARK_S, PARK_OUT). Its nose: toward the
+ *  yard (Alex 12-09 s2 'face the yard': GET IN drives straight off toward the yard marker). The yard lies ~1.35 km straight BEHIND
+ *  the hall (through the mountain the Station is cut into), so the nose takes the yard's own GPS trail (the route the quest guide
+ *  draws, shared/gps-route.ts): `toward` = the trail's point AIM_ALONG m out. No trail = turned away from the hall, onto the apron. */
+export function stationCourserSpot(F: HallFrame, toward?: { x: number; z: number } | null): CourserSpot {
   const [x, z] = toW(F, PARK_S, -F.d / 2 - PARK_OUT)
-  return { x, z, yaw: Math.atan2(-F.fx, -F.fz) }   // the courser's forward (-sin yaw, -cos yaw) = +f, out of the hall
+  // the courser's forward is (-sin yaw, -cos yaw): pointed at `toward`, else +f (out of the hall)
+  return { x, z, yaw: toward ? Math.atan2(-(toward.x - x), -(toward.z - z)) : Math.atan2(-F.fx, -F.fz) }
 }
 
 /** may the courser be granted at the Station now? act 2 (the pass heard), not granted yet. (A keeper who already owns one, e.g.
