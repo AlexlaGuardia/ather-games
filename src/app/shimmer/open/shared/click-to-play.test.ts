@@ -1,0 +1,40 @@
+// BETA M515: the session's first unlocked screen is the 'Click to play' card; after the first click it never shows again that
+// session (the resume pill takes over). Run: npx tsx src/app/shimmer/open/shared/click-to-play.test.ts
+import { readFileSync } from 'fs'
+import { join } from 'path'
+
+let pass = 0, fail = 0
+const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL', m) } }
+
+const mem = new Map<string, string>()
+;(globalThis as unknown as { sessionStorage: unknown }).sessionStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v) } }
+
+async function main() {
+  const M = await import('./click-to-play')
+  // 1. the choice
+  ok(M.centrePrompt({ unlocked: false, played: false }) === null, 'locked: nothing in the centre')
+  ok(M.centrePrompt({ unlocked: false, played: true }) === null, 'locked after play: nothing')
+  ok(M.centrePrompt({ unlocked: true, played: false }) === 'card', 'first unlocked screen: the card')
+  ok(M.centrePrompt({ unlocked: true, played: true }) === 'resume', 'after the first click: the resume pill, never the card')
+  // 2. the session store
+  ok(M.clickPlayed() === false, 'a fresh tab has not played')
+  M.markClickPlayed()
+  ok(M.clickPlayed() === true, 'the first click marks the session')
+  ok(mem.get(M.CLICK_PLAYED_KEY) === '1', 'kept in sessionStorage (survives the continent hop / a reload in this tab)')
+  M.markClickPlayed()
+  ok(M.clickPlayed() === true, 'idempotent')
+  M.resetClickPlayedForTest()
+  ok(M.clickPlayed() === true, 'a new page in the same tab reads it back: no card again')
+  mem.clear(); M.resetClickPlayedForTest()
+  ok(M.clickPlayed() === false, 'a new tab (empty session) shows the card again')
+  // 3. wiring: the continent page (where a newborn first lands, the opening) draws the card first and the pill only after
+  const src = readFileSync(join(__dirname, '../continent/page.tsx'), 'utf8')
+  ok(/=== 'card' && <ClickToPlayCard \/>/.test(src), 'continent: the card is drawn when centrePrompt says card')
+  ok(/=== 'resume' && \(\s*\n\s*<div[^\n]*top: '42%'[^\n]*Click to resume/.test(src), 'continent: the resume pill only when centrePrompt says resume')
+  ok(/const click = \(\) => \{ markClickPlayed\(\);/.test(src), 'continent: a click on the game marks the session (headless / a refused lock still counts)')
+  ok(/if \(document\.pointerLockElement\) markClickPlayed\(\)/.test(src), 'continent: a pointer lock marks it too')
+  ok(/errBirth !== null && centrePrompt/.test(src), 'continent: no card under the creator')
+  console.log(`click-to-play: ${pass} pass, ${fail} fail`)
+  if (fail) process.exit(1)
+}
+main()

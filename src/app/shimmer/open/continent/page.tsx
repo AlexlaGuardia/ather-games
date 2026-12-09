@@ -112,6 +112,7 @@ import { GROUND, useGroundMaterial, cycleLook, LookChip, setGroundPaint } from '
 import { pathNear, FLORA_PATH_MARGIN, type GroundPaint } from '../ather/ground-paint'   // M456
 import { GunRange, useGunHud, rangeHolds, rangeFov, rangeLookScale, rangeAds, rangeGun, AIM_CODE } from '../gun-range'
 import { mouseLook, lockPointer } from '../shared/mouse-look'   // BETA M459 s1
+import { ClickToPlayCard, centrePrompt, markClickPlayed, useClickPlayed } from '../shared/click-to-play'   // BETA M515
 import { OpenHands, type OpenHandsApi } from '../shared/open-hands'   // BETA M420: the Ather walker's hands, on the continent (spine)
 import { FpGun, type FpGunApi } from '../shared/fp-gun'
 import { HeldItem } from '../ather/held-item'
@@ -1063,7 +1064,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       view.current.yaw -= dy
       view.current.pitch = Math.max(-1.5, Math.min(1.5, view.current.pitch - dp))
     }
-    const click = () => { if (mode.current === 'foot' && document.pointerLockElement !== gl.domElement) lock() }
+    const click = () => { markClickPlayed(); if (mode.current === 'foot' && document.pointerLockElement !== gl.domElement) lock() }   // M515: the first click retires 'Click to play'
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur)
     const offIdle = installIdleInput()
     window.addEventListener('mousemove', move); gl.domElement.addEventListener('click', click)
@@ -2059,9 +2060,10 @@ function ContinentRideGame() {
   // stepping into the courser stows (hands on the wheel)
   useEffect(() => { if (!hud.foot) setStance(STOWED) }, [hud.foot])
   const [ptrLocked, setPtrLocked] = useState(false)
+  const clickPlayed = useClickPlayed()   // M515: the session's first unlocked screen is the 'Click to play' card, after that the resume pill
   const padKind = usePadKind()   // controller (Alex 12-05 spine walk): a pad in use never needs pointer lock, so no 'Click to resume' over its play
   useEffect(() => {
-    const ch = () => setPtrLocked(!!document.pointerLockElement)
+    const ch = () => { setPtrLocked(!!document.pointerLockElement); if (document.pointerLockElement) markClickPlayed() }   // M515
     document.addEventListener('pointerlockchange', ch); return () => document.removeEventListener('pointerlockchange', ch)
   }, [])
   useEffect(() => {
@@ -2215,7 +2217,8 @@ function ContinentRideGame() {
       {hud.foot && (
         <div style={{ position: 'absolute', left: '50%', top: '50%', width: 4, height: 4, margin: -2, borderRadius: 2, background: 'rgba(255,255,255,0.85)', boxShadow: '0 0 0 1px rgba(0,0,0,0.35)', pointerEvents: 'none' }} />
       )}
-      {hud.foot && !ptrLocked && !isTouch && !padKind && !showMap && !garage && !board && !bagOpen && !vesselShop && !deed && !optionsOpen && (
+      {hud.foot && !ptrLocked && !isTouch && !padKind && !showMap && !garage && !board && !bagOpen && !vesselShop && !deed && !optionsOpen && errBirth !== null && centrePrompt({ unlocked: true, played: clickPlayed }) === 'card' && <ClickToPlayCard />}
+      {hud.foot && !ptrLocked && !isTouch && !padKind && !showMap && !garage && !board && !bagOpen && !vesselShop && !deed && !optionsOpen && centrePrompt({ unlocked: true, played: clickPlayed }) === 'resume' && (
         <div style={{ position: 'absolute', left: '50%', top: '42%', transform: 'translateX(-50%)', padding: '7px 16px', borderRadius: 999, background: 'rgba(12,16,20,0.66)', color: '#f4efe2', font: '600 12px system-ui', letterSpacing: '0.16em', textTransform: 'uppercase', pointerEvents: 'none' }}>Click to resume</div>
       )}
       <div hidden={!!hud.foot} style={{ position: 'absolute', ...(isTouch ? { left: 14, top: 64, textAlign: 'left' as const } : { left: '50%', transform: 'translateX(-50%)', bottom: 16, /* bottom-centre is free in the template */ textAlign: 'center' as const }), color: '#f4efe2', pointerEvents: 'none', textShadow: '0 2px 8px rgba(0,0,0,0.55)' }}>
