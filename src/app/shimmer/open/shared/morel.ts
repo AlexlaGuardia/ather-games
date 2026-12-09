@@ -60,7 +60,13 @@ export const getAmmoFeed = () => ammoFeed
 // ── the gem's glow, read by the gloves every frame (open-hands, fp-gun) ──
 let pulseAt = -1e9
 /** 0..1: a round just changed (fades over PULSE s). */
-export const gemGlow = (now: number) => { const t = now - pulseAt; return t < 0 || t > PULSE ? 0 : 1 - t / PULSE }
+export const gemGlow = (now: number) => { if (gemTalking) return 1; const t = now - pulseAt; return t < 0 || t > PULSE ? 0 : 1 - t / PULSE }
+// BETA M521 (lark 12-09b (d), hub 12-09): while Morel speaks the gem is lit full, teal-white, so the voice has a source on screen
+let gemTalking = false
+export const setGemTalk = (on: boolean) => { gemTalking = on }
+export const gemTalk = () => gemTalking
+/** the gem's colour while Morel speaks (the 12-06 look: teal-white in the glove's back plate) */
+export const GEM_TALK_COLOR = '#c8fff0'
 /** tests only */
 export const _resetGem = () => { pulseAt = -1e9 }
 

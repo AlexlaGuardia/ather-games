@@ -21,12 +21,14 @@ import { arriveYard, readNote, inspectShip, advance, sceneFor } from '../shared/
 import { getSpine, putSpine, setSpineSpot, spineKeeperName, useSpine } from '../shared/spine-store'
 import { deliverMail, getMail, useMail } from '../shared/mailbox-store'
 import { mailboxSpot, MAIL_REACH } from './mailbox'
-import { YARD_MAIL, MAIL_NOTE, T5_SCENE, T5_NARRATION, T5_QUEST, T6_PROMPT, T6_SCENE, T6_NOTE, T7_NOTE, T7_SIGN, T7_DESC, T7_QUEST,
+import { yardMailFor } from './station-courser'
+import { hasCourserKeys } from './spine-courser'
+import { YARD_MAIL, MAIL_KEYS, MAIL_NOTE, T5_SCENE, T5_NARRATION, T6_PROMPT, T6_SCENE, T6_NOTE, T7_NOTE, T7_SIGN, T7_DESC, T7_QUEST,
   T8_PROMPT, T8_SCENE, T8_NARRATION, T8_QUEST } from '../shared/spine-yard-lines'
 
 const scene = (t: string) => hudSay(sceneFor(t, spineKeeperName()), 'caption')
 /** fill the box (idempotent per key: a re-run never doubles the rifle) */
-const fillBox = () => { for (const d of YARD_MAIL) deliverMail(d) }
+const fillBox = () => { for (const d of yardMailFor(YARD_MAIL, MAIL_KEYS, hasCourserKeys())) deliverMail(d) }   // M522: keys handed at the Station = none in the box
 
 /** Kael's yard: where it stands and where his ship lies in it */
 export function kaelYard(R: Region) {
@@ -83,7 +85,8 @@ export function SpineYard({ R, focus, enabled, mailOpen }: { R: Region; focus: R
     const l = plotToLocal(yard.frame, c.x, c.z), inYard = Math.abs(l.lx) < PLOT / 2 && Math.abs(l.lz) < PLOT / 2 && c.y > yard.floor - 1
     if (!s.arrived && inYard) {   // T5
       putSpine(arriveYard(s)); fillBox()
-      scene(T5_SCENE); hudSay(T5_NARRATION, 'caption'); hudSay(T5_QUEST, 'caption')
+      // M521 (lark 12-09b (c), signed): ONE narrator box with the signed T5 text in order; the quest rides the tracker only
+      hudSay(`${sceneFor(T5_SCENE, spineKeeperName())} ${T5_NARRATION}`, 'caption', 10)
       return
     }
     // T6: the signed prompt at the box while Kael's post waits

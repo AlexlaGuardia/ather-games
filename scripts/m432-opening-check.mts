@@ -22,6 +22,7 @@ import { passBirthKit } from './lib/birth-kit.mts'
 import * as L from '../src/app/shimmer/open/shared/station-open-lines'
 import { PAGE_GAME_CLOCK } from './lib/game-time.mts'
 import { ACT1_QUEST_COURSE, ACT1_QUEST_COUNTER } from '../src/app/shimmer/open/shared/act1-quest-lines'
+import { COURSE_GATE_CARD } from '../src/app/shimmer/open/shared/course-gate-lines'
 import * as C from '../src/app/shimmer/open/shared/station-course-lines'
 import { COURSE_PAR, fmtPar } from '../src/app/shimmer/open/shared/spine'
 import { hallVeyra, inHall, type HallFrame } from '../src/app/shimmer/open/continent/station-cut'
@@ -234,6 +235,9 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
     ok(h?.hint === want, `${tag}. s5 F7: the Repeater hint is up before the run ("${h?.hint}")`)
     ok(!!(await ev(() => (window as any).__heldPre))?.id, `${tag}. s5 F7: the Repeater is in hand before the run (${JSON.stringify(await ev(() => (window as any).__heldPre))})`) }
   await shot('g-armed-hud.jpg')
+  // M521 (lark 12-09b (a), signed): standing at the armed gate, the card says walking in starts it (after ~4 game s)
+  ok(await poll(() => ev((t: string) => document.querySelector('[data-course-gate-card]')?.textContent === t, COURSE_GATE_CARD), 90000), `${tag}. M521: the start-gate card "${COURSE_GATE_CARD}" (${await ev(() => document.querySelector('[data-course-gate-card]')?.textContent ?? null)})`)
+  await shot('g2-gate-card.jpg')
   // s5 F1: walk INTO the gate (from the spawn, outside it): 3, 2, 1, then the clock
   await ev((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), course.spawn.x - (g0.x - course.spawn.x) * 2, course.spawn.z - (g0.z - course.spawn.z) * 2, course.spawn.yaw); await sleep(1500)
   ok(await ev(() => !(window as any).__course.run()), `${tag}. s5 F1: outside the gate, no run`)

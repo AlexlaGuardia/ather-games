@@ -26,7 +26,7 @@ import * as THREE from 'three'
 import { useThree, useFrame } from '@react-three/fiber'
 import { buildHand, tintMittens, ORDER, SEAT_COLOR, FP_MODEL_SIZE } from './open-hands'
 import { handsModelOn, gripPlace, halfWidthAt } from './hand-model'   // BETA M513 s3: the modelled mitts' per-gun grip
-import { gemGlow } from './morel'   // M33: the gem on the gun hand pulses as the rounds change
+import { gemGlow, gemTalk, GEM_TALK_COLOR } from './morel'   // M33: the gem on the gun hand pulses as the rounds change
 import { OPTICS, opticOf, lensFov, isIrons, type Optic } from './optics'
 import { lensWarmKey, newVeil, veilUp, veilDown, veilMayLift } from './lens-warm'   // M509 s2, s3
 import { ironsFor, type IronStyle } from './irons'
@@ -498,7 +498,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   }
   useImperativeHandle(ref, () => ({
     step: (i, dt) => {
-      rig.gem.emissiveIntensity = 0.4 + 2.2 * gemGlow(performance.now() / 1000)
+      rig.gem.emissiveIntensity = 0.4 + 2.2 * gemGlow(performance.now() / 1000); rig.gem.emissive.set(gemTalk() ? GEM_TALK_COLOR : SEAT_COLOR)   // M521: Morel speaking
       const d = Math.min(dt, 0.1), s = st.current
       if (!i.gun) { adsT = Math.max(0, adsT - d / VM.ADS_OUT); s.run = 0; stepReload(rl.current, '', null, d); rlOut.current = { ...RELOAD_REST }; optic = null; glow = 0; rig.root.visible = false; return }
       selectGunTune(i.gun.id)   // this gun's own tune (per gun since 11-19)
@@ -605,7 +605,9 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       /* BETA M513 s3: where the mitts + the gun's grip / foregrip land on screen (NDC, -1..1), the grip checks read it */
       mitts: () => { if (!rig.model || !lastModel) return null; const scr = (v: THREE.Vector3) => { v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }
         const at = (o: THREE.Object3D) => scr(o.getWorldPosition(new THREE.Vector3())), pt = (q: readonly number[]) => scr(rig.model!.localToWorld(new THREE.Vector3(q[0], q[1], q[2])))
-        return { model: rig.fit, R: at(rig.R), L: at(rig.L), grip: pt(lastModel.grip), fore: pt(lastModel.fore) } } }   // M190: the hold in use (read only)
+        return { model: rig.fit, R: at(rig.R), L: at(rig.L), grip: pt(lastModel.grip), fore: pt(lastModel.fore) } },
+      /** M513 s4 (checks): draw the mitts or not, so a check can diff two frames and read the mitts' own pixels */
+      mittsShow: (v: boolean) => { rig.R.visible = v; rig.L.visible = v } }   // M190: the hold in use (read only)
     return () => {
       adsT = 0; optic = null
       rig.root.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })

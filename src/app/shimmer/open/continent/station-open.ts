@@ -75,7 +75,8 @@ export function stepOpen(s: OpenState, i: OpenInput): OpenState {
     // F3: O opens the menu: the next line waits out the beat (the panel opens a frame later and holds it from there)
     case 'menu': return i.o && t >= MENU_MIN_S ? next(s, HOLD_S) : t >= Math.max(MENU_S, readS(OPEN_MENU)) ? next(s) : { ...s, t }
     // s6: the glove line + the X card: on to open-hand once X is pressed (or the card times out); no card = a timed line
-    case 'glove': return s.glove ? (i.x && t >= MENU_MIN_S ? next(s) : t >= Math.max(GLOVE_S, readS(OPEN_GLOVE)) ? next(s) : { ...s, t })
+    // M521 (hub 12-09, Alex): the X card WAITS for X (it timed out after GLOVE_S and the line moved on with X never pressed)
+    case 'glove': return s.glove ? (i.x && t >= MENU_MIN_S ? next(s) : { ...s, t })
       : t >= readS(OPEN_GLOVE) ? next(s) : { ...s, t }
     case 'walk': return i.home ? next(s) : { ...s, t }
     default: { const l = OPEN_LINE[s.step]; return l && t >= readS(l.line) ? next(s) : { ...s, t } }
@@ -135,3 +136,5 @@ export function besideSpawn(sp: { x: number; z: number; yaw: number }): { x: num
 /** BETA M521 (M510 walk 2 #13 / the talk-over-the-cards stall): E at the Station's door / counter while the opening is on or due
  *  opened Veyra's talk over the look / X / O cards (the opening runs on under a talk). The door holds until she is home. */
 export const openingHoldsDoor = (o: { station: boolean; due: boolean }) => o.station && o.due
+/** BETA M521 (lark 12-09b (d)): Morel's line is on screen (the gem lights while it is) */
+export const morelSpeaks = (step: OpenStep, hidden: boolean) => !hidden && OPEN_LINE[step]?.who === 'morel'

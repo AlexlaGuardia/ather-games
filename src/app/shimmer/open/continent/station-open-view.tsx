@@ -8,13 +8,14 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { FolkModel, folkLook } from '../shared/folk-model'
 import { getSpine, putSpine, setSpineSpot } from '../shared/spine-store'
+import { setGemTalk } from '../shared/morel'   // BETA M521
 import { heardIntro } from '../shared/spine'
 import { usePadKind } from '../shared/pad-bridge'
 import { load as loadBindings } from '@/lib/input/bindings'
 import { hintFor } from '@/lib/input/hints'
 import { VEYRA_NAME } from '../shared/veyra-lines'
 import { MOREL_NAME, moveCardKeys, MOVE_CARD_PAD, LOOK_CARD_KEY, LOOK_CARD_PAD, MENU_CARD, menuCardPad, gloveCardKey, gloveCardPad } from '../shared/station-open-lines'
-import { freshOpen, stepOpen, OPEN_LINE, cardOf, walking, introHeard, talking, held, capParts, walkPathST, alongPath, besideSpawn, repeaterOut, gloveCardOn, type OpenState, type OpenCard, type Speaker } from './station-open'
+import { freshOpen, stepOpen, OPEN_LINE, cardOf, walking, introHeard, talking, held, capParts, walkPathST, alongPath, besideSpawn, repeaterOut, gloveCardOn, morelSpeaks, type OpenState, type OpenCard, type Speaker } from './station-open'
 import { CAST_KEY, castMoves } from '../shared/casting'
 import { getLoadout } from '../shared/loadout'
 import { getKeymap, keyFor, keyName } from '../shared/keymap'
@@ -50,7 +51,7 @@ export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, o
     window.addEventListener('keydown', k)
     ;(window as unknown as { __open?: unknown }).__open = { state: () => ({ ...st.current }), veyra: () => fig.current && { x: fig.current.position.x, z: fig.current.position.z }, path: () => path, spawn: () => spawn }
     talkLive = true
-    return () => { window.removeEventListener('keydown', k); onUi(null); setSpineSpot('veyra', null); talkLive = false; handLive = false }
+    return () => { window.removeEventListener('keydown', k); onUi(null); setGemTalk(false); setSpineSpot('veyra', null); talkLive = false; handLive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, spawn])
   const menuRef = useRef(false); menuRef.current = !!menu
@@ -87,6 +88,7 @@ export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, o
     const k = `${s.step}|${hide}`
     talkLive = talking(s)
     if (s.step === 'done') { onUi(null); onDone(); return }
+    setGemTalk(morelSpeaks(s.step, hide))   // M521 (12-09b (d)): the gem lit while Morel's line is up
     if (k !== sig.current) { sig.current = k; onUi(s.step === 'walk' || hide ? null : { step: s.step, who: ln?.who ?? null, line: ln?.line ?? null, card }) }
   })
   return (

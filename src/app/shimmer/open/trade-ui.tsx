@@ -168,7 +168,8 @@ export function TradeHud({ ledger, objective, toast, purse = true }: { ledger: L
         <div data-hud="objective" style={{ position: 'absolute', left: '50%', bottom: OBJECTIVE_BOTTOM, /* over the speedometer; the bar is top-left in the template */ transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 14px', borderRadius: 999,
           background: 'rgba(10,12,18,0.7)', color: '#f4efe2', font: '600 12px system-ui', pointerEvents: 'none' }}>
           {objective.km !== null && <span style={{ display: 'inline-block', transform: `rotate(${objective.turn}rad)`, color: GOLD, fontSize: 16, lineHeight: 1 }}>▲</span>}
-          {objective.text}{questDistLabel(objective.km) !== null && ` · ${questDistLabel(objective.km)}`}   {/* M521: 'here' only within reach, metres under a km, nothing with no spot */}
+          {/* M521: 'here' only within reach, metres under a km, nothing with no spot */}
+          {objective.text}{questDistLabel(objective.km) !== null && ` · ${questDistLabel(objective.km)}`}
         </div>
       )}
       {toast && (

@@ -171,6 +171,8 @@ while (Date.now() - T0 < MAX_MS) {
     continue
   }
   if (step === 'look') { did(`turn the view (the card: "${s.open.card}") via __drive.look`); for (let i = 0; i < 20; i++) { await p.evaluate((y: number) => (window as any).__drive.look(y), 0.25 * (i + 1)); await sleep(250); if ((await snapNow())?.s?.open?.step !== 'look') break } continue }
+  // M521: the X card WAITS for X now (it used to time out): a player reads it and presses X
+  if (step === 'glove' && s.open.card) { did(`press X (the card: "${s.open.card}")`); await p.keyboard.press('KeyX'); await watch(2.5); continue }
   if (step === 'menu' && !menuDone) { menuDone = true; did(`press O (the card: "${s.open.card}")`); await p.keyboard.press('KeyO'); await watch(2.5)
     log('options panel text:', JSON.stringify((await panelText('[data-panel="options"]')).slice(0, 600)))
     did('close the menu (Escape, then O)'); await p.keyboard.press('Escape'); await sleep(500); if (await ev<boolean>('!!document.querySelector(\'[data-panel="options"]\')')) await p.keyboard.press('KeyO'); continue }

@@ -16,7 +16,7 @@
 // ORDER - 1 clears the depth buffer in onBeforeRender: three draws the transparent list last, sorted by renderOrder, so the
 // clear lands after the whole world and before the hands, which then depth-test only against each other.
 import { useLook } from './look-store'
-import { gemGlow } from './morel'   // M33: the gem pulses when Morel's count changes
+import { gemGlow, gemTalk, GEM_TALK_COLOR } from './morel'   // M33: the gem pulses when Morel's count changes
 import { OPT } from './keeper-look'
 import { useEffect, useImperativeHandle, useMemo, useRef, forwardRef, type ReactNode } from 'react'
 import * as THREE from 'three'
@@ -24,7 +24,7 @@ import { useThree } from '@react-three/fiber'
 import { newFpState, stepFpHands, loadFpTune, FP, fpLive, type FpInput, type HandPose } from './fp-hands-pose'
 import { loadActions } from './fp-actions'
 import { useMoveFx } from './move-fx-view'
-import { handsModelOn, bakeHand, fpFrame, noteHand, HAND_COLORS, type HandPoseId } from './hand-model'   // BETA M513 s2   // M292: a cast's saved Move Workbench look, from the glove
+import { handsModelOn, bakeHand, fpFrame, noteHand, HAND_COLORS, leatherOf, FP_LEATHER_GLOW, RING_COLOR, type HandPoseId } from './hand-model'   // BETA M513 s2   // M292: a cast's saved Move Workbench look, from the glove
 
 export const ORDER = 1000
 const C = { glove: '#6e4a2c', cuff: '#b9a582', cord: '#7a5a35', seat: '#7fb6d9', bracelet: '#8a6a3c' }
@@ -45,9 +45,12 @@ export function buildHand(side: 1 | -1, seatMat: THREE.MeshStandardMaterial | nu
   // ★ BETA M513 s2 (?hands=model): the stitched leather mitt (hand-model.ts), posed + baked; the same seat / bracelet vessels
   if (handsModelOn()) {
     const h = bakeHand(pose, fpFrame(side, FP_MODEL_SIZE), `fp${side}`)
-    part(h.glove, mit, [0, 0, 0]); part(h.stitch, mat(HAND_COLORS.stitch), [0, 0, 0]); part(h.cuff, mat(HAND_COLORS.cuff), [0, 0, 0]); part(h.cord, mat(HAND_COLORS.cord), [0, 0, 0])
+    // s4: leather, not the raw hands colour, and a glow of its own so no first-person light takes it to black (hand-model LEATHER)
+    const glow = (m: THREE.MeshStandardMaterial) => { m.roughness = 0.8; m.emissive.copy(m.color).multiplyScalar(FP_LEATHER_GLOW); return m }
+    mit.userData.leather = true; mit.color.set(leatherOf(mitten)); glow(mit)
+    part(h.glove, mit, [0, 0, 0]); part(h.stitch, glow(mat(HAND_COLORS.stitch)), [0, 0, 0]); part(h.cuff, glow(mat(HAND_COLORS.cuff)), [0, 0, 0]); part(h.cord, glow(mat(HAND_COLORS.cord)), [0, 0, 0])
     if (seatMat) part(h.gem, seatMat, [0, 0, 0])
-    else part(new THREE.TorusGeometry(0.043, 0.007, 6, 18), mat(C.bracelet), [0, -0.038, 0], [Math.PI / 2, 0, 0])   // the bracelet, round the cuff (s3: hugs it)
+    else { const ring = glow(mat(RING_COLOR)); ring.metalness = 0.3; ring.roughness = 0.45; ring.userData.bracelet = true; part(h.ring, ring, [0, 0, 0]) }   // s4: the bracelet baked ON the cuff (snug)
     noteHand(g, 'fp', pose)
     return g
   }
@@ -64,7 +67,8 @@ export function buildHand(side: 1 | -1, seatMat: THREE.MeshStandardMaterial | nu
 
 /** Recolour a built hand's mittens (the look changed). */
 export function tintMittens(hand: THREE.Object3D, color: string) {
-  hand.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.userData?.mitten) m.color.set(color) })
+  hand.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (!m?.userData?.mitten) return
+    if (m.userData.leather) { m.color.set(leatherOf(color)); m.emissive.copy(m.color).multiplyScalar(FP_LEATHER_GLOW) } else m.color.set(color) })   // s4: the model mitt is leather dyed by it
 }
 
 /** `held` (M45): what the keeper holds, floated over the RIGHT mitten (ather/held-item.tsx); it rides and hides with the hand. */
@@ -102,7 +106,7 @@ export const OpenHands = forwardRef<OpenHandsApi, { held?: ReactNode }>(function
       place(rig.R, R); place(rig.L, L)
     },
     right: out => { rig.R.updateWorldMatrix(true, false); return rig.R.getWorldPosition(out) },
-    seat: lit => { seatMat.emissiveIntensity = 0.3 + 1.6 * Math.max(lit, gemGlow(performance.now() / 1000)) },
+    seat: lit => { seatMat.emissiveIntensity = 0.3 + 1.6 * Math.max(lit, gemGlow(performance.now() / 1000)); seatMat.emissive.set(gemTalk() ? GEM_TALK_COLOR : C.seat) },   // M521: teal-white while Morel speaks
   }), [camera, rig, seatMat])
   useEffect(() => {
     loadFpTune()   // this browser's tune from /shimmer/dev/hands, if any

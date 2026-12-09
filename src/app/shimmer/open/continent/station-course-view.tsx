@@ -21,17 +21,19 @@ import { padKindNow } from '../shared/pad-bridge'
 import { VEYRA_NAME } from '../shared/veyra-lines'
 import { startRun, stepRun, runFinished, hitPlate, missedPlates, plateAt, freshGate, stepGate, countShown, gameDt, stopsOf, type Course, type Run, type StartGate } from './station-course'
 import { openingTalks, openingHandedRepeater } from './station-open-view'
+import { COURSE_GATE_CARD, gateCardOn } from '../shared/course-gate-lines'   // BETA M521
 import { play as sfx } from '../shared/sfx'
 
 // ── M432 s5 F2 + F7: THE RUN HUD (outside the Canvas: CourseRunHud), fed by the course each frame. Up from the moment the gate arms:
 // the time (0:00.0 until the clock runs), the par, the stops passed (n/3), the 3-2-1, and the Repeater hint for the whole first run.
 // Words: only 'par' (signed build label) + numbers; the hint is the signed lark 12-05e line.
 export interface RunHud { time: string; par: string; stops: string; count: number | null; hint: string | null; running: boolean
-  /** M432 s6: the gate is armed (false = only the Repeater is handed over, in the opening: the hint alone shows) */ armed?: boolean }
+  /** M432 s6: the gate is armed (false = only the Repeater is handed over, in the opening: the hint alone shows) */ armed?: boolean
+  /** M521: the signed start-gate card (lark 12-09b (a)), null = not now */ card?: string | null }
 let runHud: RunHud | null = null, runHudKey = ''
 const hudSubs = new Set<() => void>()
 function putRunHud(h: RunHud | null) {
-  const k = h ? `${h.time}|${h.stops}|${h.count}|${h.hint}|${h.running}|${h.armed}` : ''
+  const k = h ? `${h.time}|${h.stops}|${h.count}|${h.hint}|${h.running}|${h.armed}|${h.card ?? ''}` : ''
   if (k === runHudKey) return
   runHudKey = k; runHud = h; hudSubs.forEach(f => f())
 }
@@ -45,6 +47,7 @@ export function CourseRunHud() {
         <span data-course-time>{h.time}</span><span data-course-par style={{ opacity: 0.8 }}>par {h.par}</span><span data-course-stops>{h.stops}</span>
       </div>}
       {h.count !== null && <div data-course-count style={{ font: '800 64px system-ui', color: '#f3e3c3', textShadow: '0 3px 14px rgba(0,0,0,.6)' }}>{h.count}</div>}
+      {h.card && <div data-course-gate-card style={{ padding: '6px 14px', borderRadius: 10, background: 'rgba(20,22,26,.78)', color: '#f3e3c3', font: '600 15px system-ui', border: '1px solid rgba(243,227,195,.35)' }}>{h.card}</div>}
       {h.hint && <div data-course-hint style={{ padding: '4px 12px', borderRadius: 8, background: 'rgba(20,22,26,.6)', color: '#f3e3c3', font: '500 14px system-ui' }}>{h.hint}</div>}
     </div>
   )
@@ -120,6 +123,7 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
   const on = !!spine && spine.act === 1
   const { camera, gl } = useThree()
   const run = useRef<Run | null>(null)
+  const armedS = useRef(0)   // M521: game s the gate has stood armed with no run
   const clock = useRef(0)   // M432 s5 F15: GAME seconds (each frame capped as the walker's), the run's clock: par is fair on a slow box
   const gate = useRef<StartGate>(freshGate()), lastP = useRef<{ x: number; z: number } | null>(null)
   const [next, setNext] = useState(1)
@@ -205,6 +209,7 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
     const lp = lastP.current, moved = lp ? Math.hypot(p.x - lp.x, p.z - lp.z) : 0
     lastP.current = { x: p.x, z: p.z }
     const open = courseOpen(s), talks = openingTalks(), armed = open && !talks
+    armedS.current = armed && !run.current ? armedS.current + gameDt(rawDt) : 0   // M521: the gate card waits GATE_CARD_DELAY_S
     // F7 + s6 (12-09a (c)): the Repeater is in hand from Veyra's open-repeater beat (or the gate arming, a keeper who skipped the
     // opening), and stays through the act
     const handed = openingHandedRepeater()
@@ -234,7 +239,8 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
     if (armed || run.current || (handed && s.runs === 0)) {
       const st = stopsOf(course, run.current)
       putRunHud({ time: fmtTime(run.current ? now - run.current.t0 : 0), par: fmtPar(COURSE_PAR), stops: `${st.done}/${st.of}`, count: countShown(gate.current),
-        hint: s.runs === 0 ? (padKindNow() ? REPEATER_HUD_PAD : REPEATER_HUD_MOUSE) : null, running: !!run.current, armed: armed || !!run.current })
+        hint: s.runs === 0 ? (padKindNow() ? REPEATER_HUD_PAD : REPEATER_HUD_MOUSE) : null, running: !!run.current, armed: armed || !!run.current,
+        card: gateCardOn({ armedS: armedS.current, counting: countShown(gate.current) !== null, running: !!run.current }) ? COURSE_GATE_CARD : null })
     } else putRunHud(null)
     const G = gun.current
     if (G) {

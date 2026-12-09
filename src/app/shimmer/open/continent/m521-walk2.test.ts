@@ -1,6 +1,9 @@
 // BETA M521 (M510 walk 2 fixes): npx tsx src/app/shimmer/open/continent/m521-walk2.test.ts
-import { readFileSync } from 'node:fs'
-import { freshOpen, stepOpen, repeaterOut, openingHoldsDoor, HOLD_S, MENU_MIN_S, type OpenState } from './station-open'
+import { existsSync, readFileSync } from 'node:fs'
+import { COURSE_GATE_CARD, GATE_CARD_DELAY_S, gateCardOn } from '../shared/course-gate-lines'
+import { gemGlow, gemTalk, setGemTalk } from '../shared/morel'
+import { T5_SCENE, T5_NARRATION } from '../shared/spine-yard-lines'
+import { freshOpen, stepOpen, repeaterOut, openingHoldsDoor, morelSpeaks, HOLD_S, MENU_MIN_S, type OpenState } from './station-open'
 import { questDistLabel, HERE_M } from '../shared/quest-distance'
 import { spineQuest, spineAt } from '../shared/spine'
 import { ACT2_QUEST_YARD } from '../shared/act2-quest-lines'
@@ -21,7 +24,27 @@ ok(/<MarketView [^\n]*!openingDue\}/.test(page) && /<StationHall [^\n]*!openingD
 const a2 = spineAt(2)
 ok(a2.act === 2 && !a2.arrived && spineQuest(a2) === ACT2_QUEST_YARD, `(2) act 2, not at the yard: "${spineQuest(a2)}"`)
 ok(spineQuest({ ...a2, arrived: true }) === T5_QUEST, '(2) at the yard: T5 takes over')
-ok(/PLACEHOLDER, lark-owed \(key act2:quest-yard\)/.test(src('../shared/act2-quest-lines.ts')), '(2) the line is tagged a lark-owed placeholder')
+// lark 12-09b, SIGNED (hub 12-09): every wired line word for word against the canon file
+const F = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-09b.md'
+if (existsSync(F)) {
+  const B = readFileSync(F, 'utf8'), row = (key: string) => B.split('\n').find(l => l.startsWith(`| \`${key}\``))?.split('|').map(c => c.trim()) ?? []
+  ok(row('act2:quest-go')[3] === `QUEST: ${ACT2_QUEST_YARD}`, `(2) act2:quest-go MAIN word for word ("${row('act2:quest-go')[3]}")`)
+  ok(row('station:course-gate-card')[3] === COURSE_GATE_CARD, `(a) course-gate-card MAIN word for word ("${row('station:course-gate-card')[3]}")`)
+  ok(row('yard:arrive')[3] === `[NARRATOR BOX] ${T5_SCENE} ${T5_NARRATION}`, '(c) the yard box = signed T5 scene + narration, in order')
+} else console.log('(lark 12-09b not on this box: canon rows skipped)')
+const yardSrc = src('./spine-yard.tsx')
+ok(/hudSay\(`\$\{sceneFor\(T5_SCENE, spineKeeperName\(\)\)\} \$\{T5_NARRATION\}`, 'caption', 10\)/.test(yardSrc) && !/T5_QUEST/.test(yardSrc), '(c) ONE box at the yard, the quest on the tracker only')
+// (a) the gate card
+ok(!gateCardOn({ armedS: GATE_CARD_DELAY_S - 0.1, counting: false, running: false }), '(a) not in the first ~4 s (a keeper already walking in never sees it)')
+ok(gateCardOn({ armedS: GATE_CARD_DELAY_S, counting: false, running: false }), '(a) armed, standing: the card')
+ok(!gateCardOn({ armedS: 30, counting: true, running: false }) && !gateCardOn({ armedS: 30, counting: false, running: true }), '(a) the 3-2-1 / the run clears it')
+// (d) Morel: the gem lit while his line is up; the X card waits
+ok(morelSpeaks('menu', false) && !morelSpeaks('menu', true) && !morelSpeaks('harbor', false), '(d) the gem lights for Morel\'s line only, not while held')
+ok(gemGlow(0) === 0, '(d) gem dark at rest'); setGemTalk(true); ok(gemGlow(0) === 1 && gemTalk(), '(d) Morel speaking: the gem full'); setGemTalk(false)
+{ let g: OpenState = { ...freshOpen(true), step: 'glove', t: 0, hold: 0 }
+  for (let i = 0; i < 400; i++) g = stepOpen(g, { dt: 0.1, moved: 0, turn: 0, o: false, x: false, home: false })
+  ok(g.step === 'glove', `(X) 40 s with no X: the X card still waits (${g.step})`)
+  g = stepOpen(g, { dt: 0.1, moved: 0, turn: 0, o: false, x: true, home: false }); ok(g.step === 'hand', '(X) X: on to open-hand') }
 
 // (4) N5: the Repeater is handed over with her line, not under the Options menu
 const menuStep: OpenState = { ...freshOpen(false), step: 'menu', t: MENU_MIN_S + 0.1, hold: 0 }

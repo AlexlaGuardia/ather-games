@@ -70,7 +70,7 @@ const run = (s: OpenState, n: number, i: Partial<OpenInput> = {}) => { for (let 
 ok(run(at('glove', true), Math.ceil(readS(L.OPEN_GLOVE) / 0.1) + 2).step === 'glove', 'with the card: the line alone does not move on (waits on X)')
 ok(stepOpen(at('glove', true, MENU_MIN_S + 0.1), { ...idle, x: true }).step === 'hand', 'X pressed -> open-hand')
 ok(stepOpen(at('glove', true, 0.1), { ...idle, x: true }).step === 'glove', 'an X before the line is up does not skip it')
-ok(run(at('glove', true), Math.ceil(GLOVE_S / 0.1) + 2).step === 'hand', 'never pressed: the card times out to open-hand')
+ok(run(at('glove', true), Math.ceil(GLOVE_S / 0.1) * 4).step === 'glove', 'M521 (Alex 12-09): never pressed, the X card WAITS for X (was: timed out to open-hand)')
 ok(run(at('glove', false), Math.ceil(readS(L.OPEN_GLOVE) / 0.1) + 2).step === 'hand', 'no card: the glove line times out to open-hand')
 ok(stepOpen(at('hand', true, 1), { ...idle, x: true }).step === 'hand', 'X means nothing off the glove step')
 
