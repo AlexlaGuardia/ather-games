@@ -183,5 +183,26 @@ function shown(o: THREE.Object3D): boolean {
 }
 if (typeof window !== 'undefined') (window as unknown as { __handsModel?: unknown }).__handsModel = {
   on: () => handsModelOn(),
+  /** the five poses side by side (palm row + back row), drawn with three from the game's own baked geometry: the close-up shot */
+  sheet: (glove = '#6e4a2c') => poseSheet(glove),
   hands: () => LIVE.map(r => r.deref()).filter((o): o is THREE.Object3D => !!o).map(o => ({ where: o.userData.handWhere as string, pose: o.userData.handModel as string, shown: shown(o), name: o.name })),
+}
+
+function poseSheet(glove: string): string {
+  const W = 1500, H = 640, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H, false)
+  const sc = new THREE.Scene(); sc.background = new THREE.Color('#efe3cc')
+  sc.add(new THREE.HemisphereLight('#fff6e8', '#6b5a48', 1.6)); const sun = new THREE.DirectionalLight('#ffffff', 2.2); sun.position.set(2, 4, 6); sc.add(sun)
+  const cam = new THREE.OrthographicCamera(-7.6, 7.6, 3.25, -3.25, 0.1, 50); cam.position.set(0, 0, 20)
+  const col: Record<HandPart, string> = { glove, stitch: HAND_COLORS.stitch, cuff: HAND_COLORS.cuff, cord: HAND_COLORS.cord, gem: '#7fb6d9' }
+  // model frame -> fingers up, palm to the lens (row 1) / the back to the lens (row 2, the first-person side)
+  const up = new THREE.Matrix4().makeRotationX(-Math.PI / 2)
+  HAND_POSE_IDS.forEach((id, i) => {
+    const h = bakeHand(id, up, 'sheet')
+    for (const [row, ry] of [[0, -0.35], [1, Math.PI + 0.35]] as const) {
+      const g = new THREE.Group(); g.position.set(-6 + i * 3, row ? -1.55 : 1.55, 0); g.rotation.y = ry
+      for (const p of HAND_PARTS) g.add(new THREE.Mesh(h[p], new THREE.MeshStandardMaterial({ color: col[p], roughness: p === 'gem' ? 0.3 : 0.7, emissive: p === 'gem' ? new THREE.Color(col.gem) : undefined, emissiveIntensity: p === 'gem' ? 0.6 : 0 })))
+      g.scale.setScalar(1.15); sc.add(g)
+    }
+  })
+  r.render(sc, cam); const url = r.domElement.toDataURL('image/png'); r.dispose(); return url
 }
