@@ -34,7 +34,8 @@ import {
   TUTORIAL_COPY, type TutorialProgress, type TutorialAction,
 } from './lib/tutorial'
 import { TutorialCoach, TutorialEndCard, TutorialOfferCard } from './tutorial-coach'
-import { HomeDirection, parseHomeVariant, type HomeVariant } from './home-directions'   // BETA M503 s1: ?home=a|b|c
+import { HomeDirection, type HomeVariant } from './home-directions'   // BETA M503 s1: ?home=a|b|c
+import { DEFAULT_HOME, homeFromParam } from './lib/home'   // BETA M503 s6: hub b = default, ?home=0 = old lobby
 import type { Card as CardType } from './lib/data'
 import { COLLECTIONS, getCollectionEntry } from './lib/data'
 import { saveOwnerResolved, SAVE_OWNER_EVENT } from '@/lib/save-slot'
@@ -92,9 +93,10 @@ export default function MagiiPage() {
   const [tutEnd, setTutEnd] = useState(false)
   const tutModeRef = useRef(false)
   const [tutOffer, setTutOffer] = useState(false)
-  // BETA M503 s1: the three main-screen directions, only with ?home=a|b|c (the default url renders the lobby below unchanged)
-  const [homeV, setHomeV] = useState<HomeVariant | null>(null)
-  useEffect(() => { setHomeV(parseHomeVariant(new URLSearchParams(window.location.search).get('home'))) }, [])
+  // BETA M503 s1/s6: the main screen. Hub b is the DEFAULT (s6, Alex 12-09); ?home=0 = the old lobby below, ?home=a|c = flags.
+  // Starts on hub b so the first paint (SSR) is already the default screen; only ?home=0|a|c switches after mount.
+  const [homeV, setHomeV] = useState<HomeVariant | null>(DEFAULT_HOME)
+  useEffect(() => { setHomeV(homeFromParam(new URLSearchParams(window.location.search).get('home'))) }, [])
   // came in through the spatial Room hub → offer a walk-back affordance
   const [roomDest, setRoomDest] = useState<string | null>(null)
 

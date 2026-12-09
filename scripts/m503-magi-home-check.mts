@@ -1,7 +1,8 @@
 // ── M503 s1 MAGI MAIN-SCREEN DIRECTIONS: shots + check (2026-12-08, magi lane) ─────────────────────────────────────
 // Phone viewports (390x844 and 360x800, iPhone UA, tutorial offer skipped, signed out, nothing saved, no clicks).
 //   --mode before : shoot today's default /magi into <out>/before-<w>.png (the reference).
-//   --mode after  : shoot the default url again and compare it to before-<w>.png (default must be unchanged), then shoot
+//   --mode after  : (s6) plain /magi = hub b (root b + pixel-matches ?home=b); ?home=0 = the old lobby, pixel-matching
+//                   before-<w>.png (shot by --mode before on the OLD default; s6+ shoot it with --q '?home=0'), then shoot
 //                   ?home=a|b|c and assert each renders its direction root ([data-magi-home=<v>]) with a Play button, no
 //                   page errors, no horizontal overflow.
 //   M503 s2 (after): ?home=b&tavern=<id> for each Magi tavern (and none = the player's own, 0 games = the Fallen Cap): the
@@ -64,24 +65,41 @@ async function diff(a: string, b: string): Promise<number> {
 try {
   for (const { w, h } of SIZES) {
     if (mode === 'before') {
-      const { p, errors } = await open(w, h, '')
+      const { p, errors } = await open(w, h, flag('--q', '?home=0'))
       await p.screenshot({ path: `${out}/before-${w}.png` })
       ok(errors.length === 0, `${w} default: no page errors ${errors.join(' | ')}`)
       console.log(`shot ${out}/before-${w}.png`)
       await p.close()
       continue
     }
-    // default url unchanged
+    // M503 s6 (Alex 12-09): hub b IS the default. Plain /magi renders [data-magi-home="b"] and pixel-matches ?home=b
+    // (it used to be: no direction root + pixel-match the s1 'before'); the OLD lobby moved to ?home=0, which must still
+    // pixel-match before-<w>.png (the pre-hub reference) and carry no direction root.
     {
       const { p, errors } = await open(w, h, '')
-      const shot = `${out}/default-after-${w}.png`
+      const shot = `${out}/default-${w}.png`
+      await p.screenshot({ path: shot })
+      const isB = await p.evaluate(() => !!document.querySelector('[data-magi-home="b"]') && !document.querySelector('[data-magi-home="a"],[data-magi-home="c"]'))
+      ok(isB, `${w} default: plain /magi renders hub b`)
+      ok(errors.length === 0, `${w} default: no page errors ${errors.join(' | ')}`)
+      await p.close()
+      const b = await open(w, h, '?home=b')
+      const shotB = `${out}/b-ref-${w}.png`
+      await b.p.screenshot({ path: shotB })
+      await b.p.close()
+      const d = await diff(shotB, shot)
+      ok(d < 0.002, `${w} default pixel-matches ?home=b (${(d * 100).toFixed(3)}% px differ, < 0.2%)`)
+    }
+    {
+      const { p, errors } = await open(w, h, '?home=0')
+      const shot = `${out}/old-home0-${w}.png`
       await p.screenshot({ path: shot })
       const hasDir = await p.evaluate(() => !!document.querySelector('[data-magi-home]'))
-      ok(!hasDir, `${w} default: no direction root on the default url`)
-      ok(errors.length === 0, `${w} default: no page errors ${errors.join(' | ')}`)
+      ok(!hasDir, `${w} ?home=0: no direction root (the old lobby)`)
+      ok(errors.length === 0, `${w} ?home=0: no page errors ${errors.join(' | ')}`)
       if (existsSync(`${out}/before-${w}.png`)) {
         const d = await diff(`${out}/before-${w}.png`, shot)
-        ok(d < 0.002, `${w} default pixel-matches before (${(d * 100).toFixed(3)}% px differ, < 0.2%)`)
+        ok(d < 0.002, `${w} ?home=0 pixel-matches the old default before-${w}.png (${(d * 100).toFixed(3)}% px differ, < 0.2%)`)
       } else ok(false, `${w} no before-${w}.png to compare`)
       await p.close()
     }

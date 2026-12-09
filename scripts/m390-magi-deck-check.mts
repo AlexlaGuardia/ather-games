@@ -7,6 +7,7 @@
 //      unowned card, extra field, s1 shape, 25 slots) is refused 400, the saved deck unchanged
 //   4. reload: ★ the built grid is kept (server)
 //   5. Sit Down: ★ the table deals FROM THE SAVED DECK: 24 cards x4 = 96    0 page errors.
+//   M503 s6: hub b became the default /magi; this check drives the OLD lobby's deck tile, now at /magi?home=0.
 //   npx tsx scripts/m390-magi-deck-check.mts [--phone] [--url https://ather.games] [--out dir]
 // ⚠ Writes the LIVE accounts db (data/accounts.db) for the test keeper only: run from the repo root, on the box.
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -70,7 +71,7 @@ const sitDown = async () => {
 }
 
 // 1. empty collection -> the starter
-await p.goto(`${url}/magi`, { waitUntil: 'networkidle2', timeout: 90000 })
+await p.goto(`${url}/magi?home=0`, { waitUntil: 'networkidle2', timeout: 90000 })
 ok(await poll(async () => (await attr('[data-magi-deck]', 'data-deck-status')) === 'starter'), `the deck tile says starter (${await attr('[data-magi-deck]', 'data-deck-status')})`)
 await (await p.$('[data-magi-deck]'))!.evaluate(e => e.scrollIntoView({ block: 'center' }))
 await sleep(300)
@@ -84,7 +85,7 @@ await p.screenshot({ path: `${out}/b-starter-table.png` })
 const LIFE = ['mana-life-firefly', 'mana-life-fox', 'mana-life-owl']
 const ins = accountsDb().prepare('INSERT INTO magi_cards (user_id, card_id, finish, n) VALUES (?, ?, ?, ?)')
 ins.run(uid, LIFE[0], 'plain', 1); ins.run(uid, LIFE[1], 'plain', 1); ins.run(uid, LIFE[1], 'gleam', 1); ins.run(uid, LIFE[2], 'gleam', 1)
-await p.goto(`${url}/magi`, { waitUntil: 'networkidle2', timeout: 90000 })
+await p.goto(`${url}/magi?home=0`, { waitUntil: 'networkidle2', timeout: 90000 })
 await click('[data-deck-build]')
 ok(await poll(async () => !!(await p.$('[data-deck-grid]'))), 'the builder opens as a grid')
 const shape = await p.evaluate(() => ({

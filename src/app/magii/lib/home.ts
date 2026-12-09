@@ -6,6 +6,11 @@ export type HomeVariant = 'a' | 'b' | 'c'
 export const HOME_VARIANTS: readonly HomeVariant[] = ['a', 'b', 'c']
 export const parseHomeVariant = (s: string | null | undefined): HomeVariant | null =>
   s === 'a' || s === 'b' || s === 'c' ? s : null
+/** M503 s6 (Alex 12-09): hub b IS the main screen for everyone. The ?home= value -> what /magi shows:
+ *  '0' = the old lobby (kept reachable), a|b|c = that direction, anything else (no param, junk) = hub b. */
+export const DEFAULT_HOME: HomeVariant = 'b'
+export const homeFromParam = (s: string | null | undefined): HomeVariant | null =>
+  s === '0' ? null : parseHomeVariant(s) ?? DEFAULT_HOME
 
 /** every player-read word these screens add: placeholders owed to @lark (the report lists them) */
 export const HOME_COPY = {

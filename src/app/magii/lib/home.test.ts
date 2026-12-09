@@ -1,7 +1,7 @@
 // Run: npx tsx src/app/magii/lib/home.test.ts
 // BETA M503 s1: the main-screen directions' pure half: the flag parser (anything but a|b|c = the default lobby), the
 // store-rotation countdown (must land exactly on the store's own day change), the tavern-road progress.
-import { parseHomeVariant, msToNextDay, hms, tavernProgress, fill, HOME_COPY, parseTavernPreview, heroTavern, heroSrc, HERO_IDS } from './home'
+import { parseHomeVariant, homeFromParam, DEFAULT_HOME, msToNextDay, hms, tavernProgress, fill, HOME_COPY, parseTavernPreview, heroTavern, heroSrc, HERO_IDS } from './home'
 import { existsSync, statSync } from 'node:fs'
 import { dayKey } from './store'
 import { TAVERNS } from '../../../lib/magi-taverns'
@@ -11,6 +11,11 @@ const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.lo
 // flag: only the three letters switch; the default url (null) and junk stay on the lobby
 ok(parseHomeVariant('a') === 'a' && parseHomeVariant('b') === 'b' && parseHomeVariant('c') === 'c', 'a|b|c parse')
 for (const junk of [null, undefined, '', 'd', 'A', 'b ', '1']) ok(parseHomeVariant(junk as string) === null, `junk ${JSON.stringify(junk)} -> null`)
+// M503 s6: the url -> screen: no param / junk = hub b (the default), ?home=0 = the old lobby, a|b|c stay as flags
+ok(DEFAULT_HOME === 'b', 'default home is hub b')
+for (const none of [null, undefined, '', 'd', 'A', 'b ', '1', 'old']) ok(homeFromParam(none as string) === 'b', `${JSON.stringify(none)} -> hub b`)
+ok(homeFromParam('0') === null, '?home=0 -> the old lobby')
+ok(homeFromParam('a') === 'a' && homeFromParam('b') === 'b' && homeFromParam('c') === 'c', 'a|b|c still switch')
 
 // countdown: at now+left the day key has changed, one second before it has not (to bisection precision)
 for (const t of [Date.UTC(2026, 11, 8, 10, 0, 0), Date.UTC(2026, 11, 8, 4, 59, 0), Date.UTC(2026, 11, 8, 5, 0, 1), Date.UTC(2026, 2, 8, 6, 30)]) {
