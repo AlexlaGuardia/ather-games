@@ -75,7 +75,7 @@ export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, o
     if (walking(was)) { walked.current += dt * WALK_MS; const a = alongPath(path, walked.current); home = a.end
       if (fig.current) { fig.current.position.set(a.x, ground(a.x, a.z), a.z); fig.current.rotation.y = a.end ? Math.atan2(toW(F, 0, 0)[0] - a.x, toW(F, 0, 0)[1] - a.z) : a.yaw } }
     else if (fig.current) { fig.current.position.set(start.x, ground(start.x, start.z), start.z); fig.current.rotation.y = Math.atan2(p.x - start.x, p.z - start.z) }
-    const s = stepOpen(was, { dt, moved, turn, o: oKey.current, x: xKey.current, home, menu: menuRef.current })
+    const s = stepOpen(was, { dt, raw, moved, turn, o: oKey.current, x: xKey.current, home, menu: menuRef.current })   // M516: raw = the settle's steady test
     oKey.current = false; xKey.current = false
     handLive = repeaterOut(s)
     st.current = s

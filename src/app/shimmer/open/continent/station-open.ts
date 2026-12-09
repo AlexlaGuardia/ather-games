@@ -47,25 +47,41 @@ export const readS = (line: string) => Math.max(2.4, 1.2 + line.split(/\s+/).len
 /** M432 s5 F9: open-1 waits this long (s) after the keeper is stood at the spawn, so the arrival has settled (the M510 newborn
  *  woke mid-sentence under a car prompt and two place toasts) */
 export const SETTLE_S = 1.5
+/** BETA M516 (Alex 12-09, M510 walk 1 #9 'hold open-1 until the scene settles'): the settle counted capped frame time, so a load's
+ *  hitches (shaders, the hall's models: a few 0.25 s frames) used it up while the scene was still stuttering in. open-1 now also
+ *  waits for the frames to run steady: STEADY_N frames in a row each at most STEADY_DT (s, real). A box that never runs that smooth
+ *  is not held past SETTLE_MAX_S (real seconds from the keeper being stood at the spawn). */
+export const STEADY_DT = 0.1
+export const STEADY_N = 8
+export const SETTLE_MAX_S = 6
+/** M516: the steady-frame run after this frame (raw = the frame's real, uncapped seconds) */
+export const calmAfter = (calm: number, raw: number) => raw <= STEADY_DT ? calm + 1 : 0
 /** M432 s5 F3: the beat (s) after the Options panel closes before the next line goes up */
 export const HOLD_S = 0.8
 /** `hold` > 0: nothing ages and no line shows (the arrival settling, a menu open, or the beat after one closes) */
 export interface OpenState { step: OpenStep; t: number; walked: number; turned: number; hold: number
+  /** M516: the arrival's settle: real seconds waited + the steady-frame run (open-1 only) */ settle?: { waited: number; calm: number }
   /** M432 s6: the glove step shows the X card and waits on X (gloveCardOn) */ glove?: boolean }
-export const freshOpen = (glove = false): OpenState => ({ step: 'open-1', t: 0, walked: 0, turned: 0, hold: SETTLE_S, glove })
+export const freshOpen = (glove = false): OpenState => ({ step: 'open-1', t: 0, walked: 0, turned: 0, hold: SETTLE_S, glove, settle: { waited: 0, calm: 0 } })
 const next = (s: OpenState, hold = 0): OpenState => ({ ...s, step: OPEN_ORDER[Math.min(OPEN_ORDER.indexOf(s.step) + 1, OPEN_ORDER.length - 1)], t: 0, walked: 0, turned: 0, hold })
 /** the line (or card) is held off the screen */
 export const held = (s: OpenState) => s.hold > 0
 
 export interface OpenInput { dt: number; /** metres the keeper moved this frame */ moved: number; /** radians the view turned this frame (signed) */ turn: number
   /** O pressed this frame */ o: boolean; /** M432 s6: the signature cast (X, or the pad's RB + LB) pressed this frame */ x?: boolean; /** Veyra reached her counter (the walk step ends) */ home: boolean
-  /** M432 s5 F3: the Options panel (or another menu) is open this frame */ menu?: boolean }
+  /** M432 s5 F3: the Options panel (or another menu) is open this frame */ menu?: boolean
+  /** M516: this frame's real, uncapped seconds (the settle's steady-frame test); omitted = dt */ raw?: number }
 /** one frame of the opening */
 export function stepOpen(s: OpenState, i: OpenInput): OpenState {
   if (s.step === 'done') return s
   // F3: a menu holds the lines (and the cards' counting) where they are; once it closes, a beat, then on. Her walk goes on.
   if (s.step !== 'walk') {
     if (i.menu) return s.step === 'menu' && i.o && s.t >= MENU_MIN_S ? next(s, HOLD_S) : { ...s, hold: Math.max(s.hold, HOLD_S) }
+    if (s.hold > 0 && s.settle) {   // M516: the arrival's settle (open-1): the time AND steady frames, or the cap
+      const raw = i.raw ?? i.dt, waited = s.settle.waited + raw, calm = calmAfter(s.settle.calm, raw), hold = Math.max(0, s.hold - i.dt)
+      const done = (hold <= 0 && calm >= STEADY_N) || waited >= SETTLE_MAX_S
+      return done ? { ...s, hold: 0, settle: undefined } : { ...s, hold: Math.max(hold, 1e-3), settle: { waited, calm } }
+    }
     if (s.hold > 0) return { ...s, hold: Math.max(0, s.hold - i.dt) }
   }
   const t = s.t + i.dt

@@ -274,7 +274,7 @@ import { PadBridge, usePadKind, usePadGlyph, padPrompt } from '../shared/pad-bri
 import { BoopLayer } from './boop-layer'   // M232
 import { useMenuLock } from '../shared/menu-lock'
 import { lockPointer } from '../shared/mouse-look'   // BETA M459 s1: raw mouse
-import { BirthGate, useBirthGateUp, useBirthRitualUp, BORN_EVENT } from '../birth-gate'
+import { BirthGate, BirthBackdrop, useBirthGateUp, useBirthRitualUp, BORN_EVENT } from '../birth-gate'
 import { spineRoute, spineFlagOn, getSpine, putSpine, useSpine, setSpineSpot, spineSpot, useSpineGuide, spineJump, spineKeeperName, setSpineAway, spineNow } from '../shared/spine-store'
 import { gateUse, gatesNear, wildsWayBack, GATE_PICK_R, GATE_PICK_H } from './gate-way-back'   // BETA M399 FIX: the way back from Brightstead
 import { inAtc, openAtcMap, WEND_FRONT, wendT7Start, wendT7Node, hallHello, finishAtc, atcLanding, wendSale } from './spine-atc'   // BETA M402 s7: act 7, Lingston
@@ -647,7 +647,8 @@ function AtherSliceGame() {
   useEffect(() => { spineJump() }, [])   // BETA M402 s6: ?spinejump=N (owner only, checks)
   // BETA M457: no flag needed any more: every newborn goes to the Station course (spine.ts › newbornRoute); a returning keeper's save decides
   const ritualUp = useBirthRitualUp()   // M457: the look + kit close first (the rune alone is saved before them)
-  useEffect(() => { if (birthUp || ritualUp) return; if (spineRoute() === 'station') window.location.replace('/shimmer/open/continent?at=rune-hold') }, [birthUp, ritualUp])   // BETA M402 s7: the owner's ?spinejump runs first (it reloads)
+  const [hopping, setHopping] = useState(false)   // BETA M516: the ritual's dark stays up while the page hops (no Glade between)
+  useEffect(() => { if (birthUp || ritualUp) return; if (spineRoute() === 'station') { setHopping(true); window.location.replace('/shimmer/open/continent?at=rune-hold') } }, [birthUp, ritualUp])   // BETA M402 s7: the owner's ?spinejump runs first (it reloads)
   // BUILD MODE (build-mode.tsx, Alex 11-18): the planning table's flying planner. The keeper freezes where they stand,
   // the mouse is freed (you click the ground), and the lens flies from the walker's tick below
   const building = useBuildMode()
@@ -3131,6 +3132,7 @@ function AtherSliceGame() {
       {optionsOpen && <OpenOptions onClose={() => setOptionsOpen(false)} inGarden={zone.kind === 'plot'} />}
       <OpenSocial />   {/* M27: presence + invites + the Play together panel */}
       <BirthGate />
+      {hopping && <BirthBackdrop />}
       <WalkLayer block={walkBlock} skill={risenSkill} ready={!panel && !tour && !cut.active() && !anyTalk && !optionsOpen} calm={fightCalm}
         onEnd={(how, id) => { if (id === 'pack' || id === 'skills' || id === 'map') setPanel(null); const a = afterLine(WALK_BLOCKS[id], c => keyName(keyFor(getKeymap(), c))); if (how === 'done' && a) hudSay(a, 'morel') }} />   {/* M351 s1-s2 */}
       {panel?.kind === 'pack' && <PackMenu tab={panel.tab} onTab={t => setPanel({ kind: 'pack', tab: t })} onClose={() => setPanel(null)} sel={litSlot(stance, inv)} isTouch={isTouch} />}

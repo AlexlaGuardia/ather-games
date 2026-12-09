@@ -1771,7 +1771,7 @@ function ContinentRideGame() {
     ...(hud.foot && zoneReach && !deed ? [{ code: 'KeyE', key: 'E', label: zoneReach === 'shop' ? 'go in' : zoneReach === 'buy' ? 'buy' : 'door', near: true }] : []),   // M114 s3 (+ M205 'buy')
     ...(hud.foot && poiReach && !deed ? [{ code: 'KeyE', key: 'E', label: poiReach, near: true }] : []),   // M335
     ...(hud.foot && deedReach && !deed ? [{ code: 'KeyE', key: 'E', label: deedReach.startsWith('front:') || deedReach.startsWith('smith:') ? 'go in' : 'deed', near: true }] : []),
-    ...(hud.prompt ? [{ code: 'KeyE', key: 'E', label: hud.foot ? 'get in' : 'get out', near: true }] : []),
+    ...(hud.prompt && !openingDue ? [{ code: 'KeyE', key: 'E', label: hud.foot ? 'get in' : 'get out', near: true }] : []),   // M516: not over the opening
     { code: 'KeyM', key: 'M', label: 'map' },
     { code: 'KeyO', key: 'O', label: 'options' },
     { code: 'KeyI', key: 'I', label: 'pack' },

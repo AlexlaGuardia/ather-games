@@ -79,8 +79,8 @@ function BirthGateInner() {
     window.addEventListener(SAVE_OWNER_EVENT, on)
     return () => window.removeEventListener(SAVE_OWNER_EVENT, on)
   }, [])
-  if (kit && b) return <div data-panel="birth-kit-gate" onKeyDownCapture={e => e.stopPropagation()}><ReleaseLock /><BirthKit birth={b} onDone={() => { setKit(false); setRitual(false) }} /></div>
-  if (creating) return <div data-panel="birth-look" onKeyDownCapture={e => e.stopPropagation()}><ReleaseLock /><KeeperCreator first onDone={() => { setCreating(false); setKit(true) }} /></div>
+  if (kit && b) return <div data-panel="birth-kit-gate" onKeyDownCapture={e => e.stopPropagation()}><ReleaseLock /><BirthBackdrop /><BirthKit birth={b} onDone={() => { setKit(false); setRitual(false) }} /></div>
+  if (creating) return <div data-panel="birth-look" onKeyDownCapture={e => e.stopPropagation()}><ReleaseLock /><BirthBackdrop /><KeeperCreator first onDone={() => { setCreating(false); setKit(true) }} /></div>
   if (!mounted || !owner || (b && closing === null)) return null
   return (
     <div data-panel="birth" onKeyDownCapture={e => e.stopPropagation()}>
@@ -89,6 +89,14 @@ function BirthGateInner() {
       <BirthScreen onChoose={() => { setRitual(true); markBornWithoutStick(); refreshLook(); wantLook.current = true; setClosing(Date.now()); window.dispatchEvent(new Event(BORN_EVENT)) }} />   {/* M22: a new keeper earns the first rinstick */}
     </div>
   )
+}
+/** BETA M516 (Alex 12-09, M510 walk 1 #9 'quiet birth hop'): the look + kit sat over the Glade (blurred), then the page hopped to
+ *  the canyon: a jump from one place to another before the keeper had stood anywhere. The ritual now stays in the Born beat's own
+ *  dark (BirthScreen's void ends black), from the rune's choice to the continent's first frame (the Ather page keeps it up while it
+ *  hops). Under HearthFrame's z-[60] backdrop, over the world and its HUD. */
+export const BIRTH_BACKDROP = 'radial-gradient(120% 90% at 50% 40%, #1d1b24 0%, #09090d 70%, #000 100%)'
+export function BirthBackdrop() {
+  return <div data-birth-backdrop="" aria-hidden className="fixed inset-0 z-[59] pointer-events-auto" style={{ background: BIRTH_BACKDROP }} />
 }
 function ReleaseLock() {
   useEffect(() => { try { if (document.pointerLockElement) document.exitPointerLock() } catch { /* fine */ } }, [])

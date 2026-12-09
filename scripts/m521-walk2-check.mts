@@ -14,9 +14,10 @@ import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { doorsCached } from '../src/app/shimmer/open/business/doors'
 import { spineAt } from '../src/app/shimmer/open/shared/spine'
 import { ACT2_QUEST_YARD } from '../src/app/shimmer/open/shared/act2-quest-lines'
-import { T7_QUEST } from '../src/app/shimmer/open/shared/spine-yard-lines'
+import { T7_QUEST, T5_NARRATION } from '../src/app/shimmer/open/shared/spine-yard-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m521-2026-12-09'); mkdirSync(out, { recursive: true })
+const re = `${out}/reshoot`; mkdirSync(re, { recursive: true })   // the M521 reviewer's evidence frames (12-09, play-M516s1)
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
@@ -50,6 +51,15 @@ try {
   ok(await poll(() => p.evaluate(() => !!(window as any).__open?.state()), 240000), '(A) the opening runs (__open)')
   await poll(async () => (await p.evaluate(() => (window as any).__open.state().step)) !== 'open-1', 60000)   // she is placed + the first line is up
   const stepA = await p.evaluate(() => (window as any).__open.state().step)
+  // reshoot (a): the door + the counter in view, from 3 m out, then in reach, E, after
+  await tp(station.at.x + sfx * 3, station.at.z + sfz * 3, syaw); await sleep(3000)
+  await shot('reshoot/a1-door-in-view-opening.jpg')
+  await tp(station.at.x + sfx * 1.6, station.at.z + sfz * 1.6, syaw); await sleep(2500)
+  await shot('reshoot/a2-before-e-opening.jpg')
+  { const n0 = await p.evaluate(() => (window as any).__open.state().step); await p.keyboard.press('KeyE'); await sleep(2500)
+    const talk = await p.evaluate(() => !!document.querySelector('[data-talk-option],[data-talk-choices]'))
+    ok(!talk, `reshoot (a): E 1.6 m from the door during the opening (${n0}): no talk`) }
+  await shot('reshoot/a3-after-e-opening.jpg')
   await tp(station.at.x + sfx * 0.8, station.at.z + sfz * 0.8, syaw); await sleep(2500)
   const reachA = await p.evaluate(() => (window as any).__market?.reach?.() ?? null)
   await shot('a-door-during-opening.jpg')
@@ -77,6 +87,17 @@ try {
   const oB = await objective() ?? ''
   ok(/· \d+(\.\d)? km$|· \d+ m$/.test(oB.trim()) && !/here$/.test(oB.trim()), `(B) its distance reads km / m, not 'here' ("${oB}")`)
   await shot('b-act2-quest-yard.jpg')
+  // reshoot (c): over 1 km from the yard the distance reads km (step 1.2 km out along whichever axis takes the keeper farther)
+  { const f0 = await p.evaluate(() => { const f = (window as any).__drive.foot(); return { x: f.px, z: f.pz } }) as { x: number; z: number }
+    const dist = () => objective().then(o => { const m = (o ?? '').match(/· (\d+(?:\.\d)?) (km|m)$/); return m ? (m[2] === 'km' ? +m[1] * 1000 : +m[1]) : null })
+    const d0 = await dist(); let best: { o: string | null; d: number | null } = { o: null, d: null }
+    for (const [dx, dz] of [[1200, 0], [-1200, 0], [0, 1200], [0, -1200]]) {
+      await tp(f0.x + dx, f0.z + dz, 0); await sleep(3500)
+      const d = await dist(); if (d !== null && (best.d === null || d > best.d)) best = { o: await objective(), d }
+      if (d !== null && d > 1000) { await shot('reshoot/c-quest-km.jpg'); break }
+    }
+    ok(best.d !== null && best.d > 1000 && /· \d+(\.\d)? km$/.test((best.o ?? '').trim()), `reshoot (c): over 1 km out the quest reads km ("${best.o}", from ${d0} m)`)
+    await tp(f0.x, f0.z, 0); await sleep(2500) }
 
   // ── (C) the yard: Kael's note, Esc ──
   await p.waitForFunction(() => !!(window as any).__spineYard && !!(window as any).__mailbox?.at(), { timeout: 60000 }).catch(() => {})
@@ -84,6 +105,11 @@ try {
   const standAt = async (x: number, z: number, yaw: number, until: () => Promise<boolean>, ms = 90000) => { const t0 = Date.now()
     while (Date.now() - t0 < ms) { await tp(x, z, yaw, -0.3); if (await poll(until, 8000)) return true } return false }
   ok(await standAt(at.stand.x, at.stand.z, at.stand.yaw, async () => (await S())?.arrived === true), '(C) walking into the yard arrives')
+  // reshoot (e): the yard's T5 = ONE narrator box (signed text)
+  await sleep(1200)
+  { const n = await p.evaluate((t: string) => [...document.querySelectorAll('div,p,span')].filter(e => e.children.length === 0 && (e.textContent ?? '').includes(t)).length, T5_NARRATION.slice(0, 40))
+    ok(n === 1, `reshoot (e): one narrator box carries the yard's T5 text (${n})`) }
+  await shot('reshoot/e-yard-narrator.jpg')
   ok(await standAt(at.stand.x, at.stand.z, at.stand.yaw, () => p.evaluate(() => (window as any).__mailbox.reach() === true), 30000), '(C) in reach of the box')
   await sleep(600); await p.keyboard.press('KeyE')
   ok(await poll(() => p.evaluate(() => document.querySelectorAll('[data-panel="mailbox"] [data-mail]').length === 3), 15000), '(C) E opens the mailbox')

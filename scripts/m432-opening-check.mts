@@ -26,6 +26,7 @@ import { COURSE_GATE_CARD } from '../src/app/shimmer/open/shared/course-gate-lin
 import * as C from '../src/app/shimmer/open/shared/station-course-lines'
 import { COURSE_PAR, fmtPar } from '../src/app/shimmer/open/shared/spine'
 import { hallVeyra, inHall, type HallFrame } from '../src/app/shimmer/open/continent/station-cut'
+import { STEADY_N, STEADY_DT, SETTLE_MAX_S, GLOVE_S } from '../src/app/shimmer/open/continent/station-open'   // M516 / M521 reshoot
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m432-2026-12-05'), only = flag('--only', '')
 mkdirSync(out, { recursive: true })
@@ -59,6 +60,10 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
     if (document.documentElement) goOpen(); else document.addEventListener('DOMContentLoaded', goOpen)
     // M432 s5: the run's start + the Repeater hint 2.5 s in; the 3-2-1 as shown (with the game clock); toasts/prompts over the opening
     w.__count = []; w.__heldPre = null; w.__hudPre = null; w.__over = []
+    // M516: the arrival's settle as the scene ran it: the last {waited, calm} while open-1 was held, then the release
+    w.__settleLast = null; w.__settle = null
+    const rs = () => { const s = w.__open?.state?.(); if (s && s.step === 'open-1' && !w.__settle) { if (s.settle) w.__settleLast = s.settle; else if (s.hold <= 0) w.__settle = { last: w.__settleLast } } requestAnimationFrame(rs) }
+    requestAnimationFrame(rs)
     const phase = () => { const st = w.__open?.state?.()?.step; return st ?? (w.__spine?.state?.()?.intro ? 'post' : 'pre') }
     const recOver = (n: Node) => { if (!(n instanceof Element)) return; const t = n.textContent ?? ''; if (/^Approaching |Get out/i.test(t) && t.length < 80) w.__over.push({ at: performance.now(), text: t, phase: phase() }) }
     const goOver = () => new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(recOver) }).observe(document.documentElement, { childList: true, subtree: true })
@@ -103,7 +108,19 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   if (await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)) {
     await tapText(/^BE BORN/)
     await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 45000)
-    await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p))
+    // M516: the look + the kit sit on the ritual's own dark (BIRTH_BACKDROP), not over the Glade
+    const backdrop = () => p.evaluate(() => { const b = document.querySelector('[data-birth-backdrop]') as HTMLElement | null; if (!b) return null
+      const r = b.getBoundingClientRect(), cs = getComputedStyle(b); return { full: r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight, bg: cs.backgroundImage.slice(0, 40), z: cs.zIndex } })
+    await sleep(800); const bdLook = await backdrop()
+    ok(!!bdLook?.full && /radial-gradient/.test(bdLook.bg), `${tag}. M516: the creator sits on the ritual's dark backdrop (${JSON.stringify(bdLook)})`)
+    await shot('m516-1-creator.jpg')
+    await (await p.$('[data-creator-done]'))?.click()
+    await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth-kit"]')), 8000); await sleep(600)
+    const bdKit = await backdrop()
+    ok(!!bdKit?.full, `${tag}. M516: the kit sits on it too (${JSON.stringify(bdKit)})`)
+    await shot('m516-2-kit.jpg')
+    await passBirthKit(p)
+    await sleep(150); await shot('m516-3-hop.jpg')   // the page hops: the dark stays up (no Glade frame)
   }
   ok(await poll(async () => /\/shimmer\/open\/continent/.test(p.url()), 120000), `${tag}. after creation the keeper is sent to the continent (${p.url()})`)
   // record every opening step + line as it is drawn (a ~3 fps box can miss a 3 s line between two reads)
@@ -120,6 +137,10 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   { const v = await ev(() => (window as any).__open.veyra()), f = await ev(() => (window as any).__drive.foot())
     ok(!!v && Math.hypot(v.x - f.px, v.z - f.pz) <= 2.1, `${tag}. Veyra within ~2 m (${v ? Math.hypot(v.x - f.px, v.z - f.pz).toFixed(2) : '?'} m)`) }
   await sleep(1200); await shot('a-spawn-veyra.jpg')
+  // M516: open-1 went up only once the scene ran steady (STEADY_N frames each <= STEADY_DT) or at the SETTLE_MAX_S cap
+  { const st = await ev(() => (window as any).__settle) as { last: { waited: number; calm: number } | null } | null
+    const l = st?.last
+    ok(!!l && (l.calm >= STEADY_N - 1 || l.waited >= SETTLE_MAX_S - 0.7), `${tag}. M516: open-1 held until the scene settled (last held frame ${JSON.stringify(l)}; steady ${STEADY_N} x <= ${STEADY_DT} s or cap ${SETTLE_MAX_S} s)`) }
   // the pad's take (a right-stick nudge, its size set by the frame rate) turned the view, up to straight at Veyra: then the stick walks
   // the keeper into her and the move card cannot clear (2 of 4 EliteDesk P runs). Face down the course again, as a keeper would
   if (pad) { const f = await ev(() => (window as any).__drive.foot()); await ev((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), f.px, f.pz, course.spawn.yaw); await sleep(500) }
@@ -154,10 +175,16 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   { const gc = pad ? L.gloveCardPad('xbox') : L.gloveCardKey('X')
     ok(await poll(async () => (await card()) === gc, 8000), `${tag}. s6: the X card "${await card()}" (want "${gc}")`) }
   await sleep(1000); await shot('c2-glove-card.jpg')
+  // M521 reshoot (d): the X card WAITS for X: still up well past the old GLOVE_S timeout
+  await sleep((GLOVE_S + 2) * 1000)
+  { const c = await card(), s = await step()
+    ok(s === 'glove' && !!c, `${tag}. M521: the X card still up ${GLOVE_S + 2} s later, waiting on X (${s}: "${c}")`) }
+  await shot('c2b-x-card-waited.jpg')
   if (pad) { await ev(() => (window as any).__fake.button(5, true)); await sleep(200); await ev(() => (window as any).__fake.button(4, true)); await sleep(250)
     await ev(() => (window as any).__fake.button(4, false)); await ev(() => (window as any).__fake.button(5, false)) }
   else await p.keyboard.press('KeyX')
   ok(await poll(async () => (await step()) !== 'glove', 4000), `${tag}. s6: ${pad ? 'RB + LB' : 'X'} clears the X card at once (${await step()})`)
+  await sleep(400); await shot('c2c-after-x.jpg')
   // MOREL + O
   ok(await poll(async () => (await step()) === 'menu', 150000), `${tag}. Morel's line + the O card (${await step()})`)
   ok(await card() === (pad ? L.menuCardPad('xbox') : L.MENU_CARD), `${tag}. menu card text "${await card()}"`)   // lark 12-05f: the pad reads "Menu"
@@ -313,6 +340,7 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
     // M521 / M516: the Esc that left the talk is spent: Options does not open over the Later caption
     await sleep(700)
     ok(!(await ev(() => !!document.querySelector('[data-panel="options"]'))), `${tag}. M521: the Esc that left her talk did not open Options`)
+    await shot('n2-after-esc-no-options.jpg')
     ok(await poll(() => ev(() => { const s = (window as any).__spine.state(); return s.act === 1 && s.verdict === null && s.runs === 2 }), 8000), `${tag}. s7: walking off = Later: verdict heard, the course open`)
     ok(await poll(() => ev((t: string) => (document.querySelector('[data-hud="objective"]')?.textContent ?? '').includes(t), ACT1_QUEST_COURSE), 8000), `${tag}. s7: the tracker resets to "${ACT1_QUEST_COURSE}" (${await ev(() => document.querySelector('[data-hud="objective"]')?.textContent ?? null)})`)
   }
