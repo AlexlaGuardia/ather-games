@@ -24,8 +24,8 @@ import { SQUADS, SQUAD } from './crucible-squads'
 
 export const CRU_QUEUE = {
   /** how long the oldest unit waits before the match starts with the keepers there and bots in every other seat (s7 25 s; Alex
-   *  12-08: 45 s, s7b) */
-  WAIT_MS: 45_000,
+   *  12-08: 45 s, s7b; M520 s1, Alex 12-09: "search up to 300 s for other teams, then bots fill" = lobby-launch SEARCH_CAP_S) */
+  WAIT_MS: 300_000,
   /** a unit whose queuer has not polled for this long has left (Magi's) */
   STALE_MS: 10_000,
   /** a match answer is kept this long so a slow poll (and the chord's host) still reads where it was sent */
@@ -34,7 +34,8 @@ export const CRU_QUEUE = {
 /** the most keepers one unit may be (a chord holds 4; the line takes two squads' worth and cuts it) */
 export const UNIT_MAX = 2 * SQUAD
 
-export interface QUnit { key: string; size: number; since: number; seen: number }
+/** rush (M520 s1 'Launch now', until beta): this unit's match starts at once, bots in every seat no keeper takes */
+export interface QUnit { key: string; size: number; since: number; seen: number; rush?: boolean }
 export interface Matched { code: string; at: number; sqs: number[]; keepers: number }
 export interface CruQueue { waiting: QUnit[]; matched: Map<string, Matched> }
 export type CruTicket =
@@ -99,7 +100,8 @@ export function tickCru(q: CruQueue, now: number, code: () => string = () => new
     const packed = packMatch(q.waiting)
     let keepers = 0
     for (const sqs of packed.values()) keepers += sqs.length
-    const full = keepers >= MATCH_CAP, due = now - q.waiting[0].since >= CRU_QUEUE.WAIT_MS
+    const rush = q.waiting.some(u => u.rush && packed.has(u.key))   // M520: a Launch-now unit in this match starts it now
+    const full = keepers >= MATCH_CAP, due = rush || now - q.waiting[0].since >= CRU_QUEUE.WAIT_MS
     if (!packed.size || (!full && !due)) return
     const c = code()
     for (const [key, sqs] of packed) q.matched.set(key, { code: c, at: now, sqs, keepers })
@@ -118,11 +120,11 @@ function read(q: CruQueue, key: string, now: number): CruTicket {
 
 /** Join the line as a unit of `size` (a solo = 1; a chord's host = its queued mates), or read your ticket: the poll. A new size while
  *  waiting (a mate pressed Queue / left) updates the unit and keeps its place. Matched = the same answer until leave or it expires. */
-export function joinCru(q: CruQueue, key: string, size: number, now: number, code?: () => string): CruTicket {
+export function joinCru(q: CruQueue, key: string, size: number, now: number, code?: () => string, rush = false): CruTicket {
   const n = unitSize(size)
   const u = q.waiting.find(x => x.key === key)
-  if (u) { u.seen = now; u.size = n }
-  else if (!q.matched.has(key)) q.waiting.push({ key, size: n, since: now, seen: now })
+  if (u) { u.seen = now; u.size = n; if (rush) u.rush = true }   // rush sticks: Launch now is never taken back by a plain poll
+  else if (!q.matched.has(key)) q.waiting.push({ key, size: n, since: now, seen: now, ...(rush ? { rush: true } : {}) })
   tickCru(q, now, code)
   return read(q, key, now)
 }

@@ -1,6 +1,7 @@
 // BETA M493 s7: the Crucible queue, by numbers. Run: npx tsx src/app/shimmer/open/ather/crucible-queue.test.ts
 import { CRU_QUEUE, UNIT_MAX, newCruQueue, joinCru, leaveCru, tickCru, packMatch, chunks, unitSize, newMatchCode, isCruKey,
   matchUrl, queueAsked, type CruTicket } from './crucible-queue'
+import { SEARCH_CAP_S } from '@/app/_components/lobby-launch'
 import { MATCH_CAP, matchCode, squadWish, seatKeepers } from './crucible-match'
 import { crucibleAllowed, crucibleSpawnPad, buildCrucible, CRUCIBLE_SEED } from './crucible-map'
 import { crucibleSquads, SQUAD, SQUADS } from './crucible-squads'
@@ -108,14 +109,30 @@ ok(chunks(5).join() === '4,1' && chunks(4).join() === '4' && chunks(8).join() ==
   ok(q.waiting.length === 0 && q.matched.size === 0, 'a waiter that stops polling is dropped, no match made')
 }
 
-// ── s7b (Alex 12-08): bots fill after the oldest has waited 45 s ──
+// ── M520 s1 (Alex 12-09, was s7b's 45 s): search up to 300 s for other teams, then bots fill ──
 {
-  ok(CRU_QUEUE.WAIT_MS === 45_000, 'the bot-fill wait is 45 s')
+  ok(CRU_QUEUE.WAIT_MS === 300_000 && CRU_QUEUE.WAIT_MS === SEARCH_CAP_S * 1000, 'the search cap is 300 s (the lobby\'s SEARCH_CAP_S)')
   const q = newCruQueue(); n = 0
-  pollAll(q, [['g:solo1', 1]], 0, 45_000)
-  ok(q.matched.size === 0 && joinCru(q, 'g:solo1', 1, 44_999, code).state === 'waiting', 'a solo still waits at 44.999 s')
-  const t = matched(joinCru(q, 'g:solo1', 1, 45_000, code))
-  ok(!!t && t.keepers === 1, 'and goes in at 45 s (bots take the other seats)')
+  pollAll(q, [['g:solo1', 1]], 0, 300_000)
+  ok(q.matched.size === 0 && joinCru(q, 'g:solo1', 1, 299_999, code).state === 'waiting', 'a solo still searches at 299.999 s')
+  const t = matched(joinCru(q, 'g:solo1', 1, 300_000, code))
+  ok(!!t && t.keepers === 1, 'and goes in at 300 s (bots take the other seats)')
+}
+// ── M520 s1: Launch now (until beta) = this unit's match starts at once, bots fill ──
+{
+  const q = newCruQueue(); n = 0
+  ok(joinCru(q, 'g:solo1', 1, 0, code).state === 'waiting', 'a plain join waits')
+  const t = matched(joinCru(q, 'g:solo1', 1, 1000, code, true))
+  ok(!!t && t.keepers === 1, 'Launch now on a waiting unit: matched at once')
+  const q2 = newCruQueue()
+  ok(!!matched(joinCru(q2, 'g:host1', 2, 0, code, true)), 'Launch now as the first join: matched at once')
+  const q3 = newCruQueue()
+  joinCru(q3, 'g:solo1', 1, 0, code); joinCru(q3, 'g:solo2', 1, 500, code)
+  const r = matched(joinCru(q3, 'g:solo2', 1, 1000, code, true))
+  ok(!!r && r.keepers === 2 && matched(joinCru(q3, 'g:solo1', 1, 1100, code))?.code === r.code, 'a rush takes the waiting keepers that fit into the same match')
+  const q4 = newCruQueue()
+  joinCru(q4, 'g:solo1', 1, 0, code, false)
+  ok(joinCru(q4, 'g:solo1', 1, 1000, code).state === 'waiting', 'a plain poll never rushes')
 }
 
 // ── the URL a matched keeper walks to, and the gate it opens ──

@@ -6,7 +6,7 @@ import { newCruParties, invite, answer, launch, launchSize, hostPoll, mateView, 
 import { SQUADS } from '@/app/shimmer/open/ather/crucible-squads'
 
 // BETA M493 s7: THE CRUCIBLE QUEUE (the rule in app/shimmer/open/ather/crucible-queue.ts). Magi's quick match route, the same shape:
-//   POST { op: 'join', guest, size } -> join, or poll your ticket (idempotent; poll every ~1.5 s)
+//   POST { op: 'join', guest, size, now? } -> join (now: true = M520 'Launch now': this unit's match starts at once, bots fill), or poll your ticket (idempotent; poll every ~1.5 s)
 //        -> { state: 'waiting', waited, waitMs, inLine, size } | { state: 'matched', code, squads, sqs, keepers }
 //   POST { op: 'leave', guest }      -> out of the line / let go of the match -> { state: 'left' }
 // s7b (Alex 12-08): queued FROM THE SHIP, the chord by INVITE (crucible-invite.ts). `chord` = the chord code, `me` = this page's
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
   const chord = b.chord, me = typeof b.me === 'string' ? b.me : ''
   if (b.op === 'join') {
     if (chord) hostPoll(ps, q, chord, me, now)
-    const t = joinCru(q, key, chord ? launchSize(ps, chord, key) : 1, now)
+    const t = joinCru(q, key, chord ? launchSize(ps, chord, key) : 1, now, undefined, b.now === true)
     if (chord) hostPoll(ps, q, chord, me, now)
     return J(t)
   }

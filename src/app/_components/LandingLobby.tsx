@@ -29,13 +29,15 @@ import { getBook } from '@/app/shimmer/open/ather/spirit-panels'
 import { speciesOf } from '@/app/shimmer/open/ather/spirit-seeds'
 import { decodeTrio, trioEntry, TRIO_MAX, type TrioEntry } from '@/app/shimmer/open/ather/spirit-share'
 import type { Seat } from './LandingStage'
+import { LANDING_DRESSING } from './lobby-dressing'
+import { LobbyShell } from './LobbyShell'
 
 // M411 fix: the stage (three.js) loads only when the lobby opens, so the landing page's bundle stays as it was
 const LandingStage = dynamic(() => import('./LandingStage'), { ssr: false })
 type Member = StageMember<Look, TrioEntry>
 
 /** Your following spirits (the grimoire's Follow, the same three the Ather draws round you), owner-tier looks (this lobby is owner-only). */
-function myTrio(): TrioEntry[] {
+export function myTrio(): TrioEntry[] {
   try {
     const pots = getBook().pots
     return followIds().map(id => { const p = pots[id]; return p?.bloomed ? trioEntry(speciesOf(p.seed), p, true) : null })
@@ -80,7 +82,7 @@ function ChordLink({ code, dress, onMates }: { code: string; dress: LobbyDress; 
   return null
 }
 
-const GOLD = '#d4a843'
+const GOLD = LANDING_DRESSING.accent
 const TOUCH_ONLY_HIDDEN = '[@media(pointer:coarse)_and_(not_(any-pointer:fine))]:hidden'
 
 function useSaveOwner(): string | null {
@@ -193,19 +195,9 @@ export default function LandingLobby({ playHref }: { playHref: string }) {
       </button>
 
       {open && (
-        <div data-testid="lobby" role="dialog" aria-modal="true" aria-label="Lobby"
-          className="fixed inset-0 z-[70] flex flex-col items-center justify-center overflow-hidden bg-[#05060e]/95 backdrop-blur-md">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_55%,rgba(212,168,67,0.12),transparent_60%)]" />
-          <button type="button" data-testid="lobby-close" aria-label="Close lobby" onClick={() => { setPicking(false); setOpen(false) }}
-            className="absolute top-5 right-6 z-10 text-3xl leading-none text-text/50 transition hover:text-text">×</button>
-
-          {party && dress && <ChordLink code={party} dress={dress} onMates={setChord} />}
-          {/* M411 s2: × sits ABOVE the stage (z-10): the stage's box is later in the DOM and covered it, so the × never took a click */}
-          {/* M411 fix: the chord on one stage (four places, the picked keeper in the spotlight), no cards */}
-          <div className="absolute inset-x-0 top-0 bottom-[140px] [mask-image:linear-gradient(to_bottom,black_78%,transparent)]">
-            <LandingStage seats={seats} selected={selected} onPick={onStagePick} />
-          </div>
-          <div className="flex-1" />
+        <LobbyShell dressing={LANDING_DRESSING} onClose={() => { setPicking(false); setOpen(false) }}
+          link={party && dress && <ChordLink code={party} dress={dress} onMates={setChord} />}
+          stage={<LandingStage seats={seats} selected={selected} onPick={onStagePick} />}>
 
           {picking && (
             <div data-testid="lobby-picker" className="relative mb-2 flex max-w-4xl flex-wrap items-center justify-center gap-3">
@@ -223,9 +215,9 @@ export default function LandingLobby({ playHref }: { playHref: string }) {
           <button type="button" data-testid="lobby-ready" onClick={enter}
             className="font-[family-name:var(--font-game)] relative mt-4 mb-12 rounded-md px-14 py-4 text-lg font-bold tracking-[0.3em] text-[#05060e] uppercase shadow-[0_0_40px_rgba(212,168,67,0.4)] transition hover:brightness-110"
             style={{ background: GOLD }}>
-            Ready
+            {LANDING_DRESSING.goLabel}
           </button>
-        </div>
+        </LobbyShell>
       )}
     </>
   )

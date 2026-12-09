@@ -17,9 +17,9 @@ import { SpiritFigure, useSpiritRig } from '@/app/shimmer/open/ather/spirit-mode
 import { rigLook } from '@/app/shimmer/open/ather/spirit-models'
 import { remoteLook, type TrioEntry } from '@/app/shimmer/open/ather/spirit-share'
 import { STAGE_FIT, STAGE_FLOOR, STAGE_FOV, YOU_FORWARD, fitDistance, spotSlot, spotX, trioPlace, trioScale, type StageSeat } from './landing-lobby-model'
+import { LANDING_DRESSING, type LobbyDressing, type StageLook } from './lobby-dressing'
 
 export type Seat = StageSeat<Look, TrioEntry>
-const GOLD = '#d4a843'
 
 /** what the checks read (window.__landingStage.info()): the places, the spotlit one, and the scene's cost */
 const INFO = { seats: [] as { slot: number; id: string | null; you: boolean; spirits: number }[], spot: 0, calls: 0, tris: 0, spirits: 0,
@@ -78,7 +78,7 @@ function Meter({ seats, spot, sx }: { seats: Seat[]; spot: number; sx: number })
 }
 
 /** One spotlight, easing to the picked place: a light, a soft beam and a pool on the floor. */
-function Spotlight({ x }: { x: number }) {
+function Spotlight({ x, look }: { x: number; look: StageLook }) {
   const g = useRef<THREE.Group>(null), light = useRef<THREE.SpotLight>(null), target = useMemo(() => new THREE.Object3D(), [])
   useFrame((_, dt) => {
     const o = g.current; if (!o) return
@@ -90,15 +90,15 @@ function Spotlight({ x }: { x: number }) {
     <>
       <primitive object={target} />
       <group ref={g} position={[x, 0, 0]}>
-        <spotLight ref={light} position={[0, 4.2, 1.2]} angle={0.3} penumbra={0.65} intensity={3.2} decay={0} distance={0} color="#ffe9b8" target={target} />
+        <spotLight ref={light} position={[0, 4.2, 1.2]} angle={0.3} penumbra={0.65} intensity={3.2} decay={0} distance={0} color={look.spot} target={target} />
         {/* the beam: an open cone, faint and additive, from above the keeper to the floor */}
         <mesh position={[0, 2.1, 0.3]} rotation={[-0.27, 0, 0]}>
           <cylinderGeometry args={[0.06, 0.78, 4.2, 28, 1, true]} />
-          <meshBasicMaterial color="#ffe3a6" transparent opacity={0.09} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending} />
+          <meshBasicMaterial color={look.beam} transparent opacity={0.09} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending} />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]}>
           <circleGeometry args={[0.8, 40]} />
-          <meshBasicMaterial color="#ffe3a6" transparent opacity={0.3} depthWrite={false} blending={THREE.AdditiveBlending} />
+          <meshBasicMaterial color={look.pool} transparent opacity={0.3} depthWrite={false} blending={THREE.AdditiveBlending} />
         </mesh>
       </group>
     </>
@@ -118,7 +118,7 @@ function TrioSpirit({ e, i, n }: { e: TrioEntry; i: number; n: number }) {
 }
 
 const plate: React.CSSProperties = { width: 120, textAlign: 'center', textShadow: '0 1px 6px rgba(0,0,0,.9)' }
-function Member({ seat, lit, onPick }: { seat: Seat; lit: boolean; onPick: () => void }) {
+function Member({ seat, lit, onPick, tag }: { seat: Seat; lit: boolean; onPick: () => void; tag?: string }) {
   const m = seat.member!
   return (
     <group position={[seat.x, 0, m.you ? YOU_FORWARD : 0]}>
@@ -131,47 +131,68 @@ function Member({ seat, lit, onPick }: { seat: Seat; lit: boolean; onPick: () =>
         <button type="button" onClick={onPick} data-testid={m.you ? 'lobby-keeper' : 'lobby-member'} data-keeper={m.id} data-selected={lit ? '1' : '0'}
           className="font-display cursor-pointer truncate bg-transparent transition" style={{ ...plate, color: lit ? '#fff4d6' : 'rgba(235,228,210,.6)', fontSize: lit ? 22 : 17 }}>
           <span data-testid="lobby-keeper-label">{m.name}</span>
+          {tag && <span data-testid="lobby-tag" className="block text-[11px] tracking-[0.18em] uppercase underline decoration-dotted" style={{ color: 'rgba(235,228,210,.7)' }}>{tag}</span>}
         </button>
       </Html>
     </group>
   )
 }
 
-/** an open place: a faint ring on the floor, nothing else (no card frame) */
-function OpenPlace({ x }: { x: number }) {
+/** an open place: a faint ring on the floor, nothing else (no card frame). M520: a dressing may name it (the Crucible's 'Bot'). */
+function OpenPlace({ x, look, label }: { x: number; look: StageLook; label: string | null }) {
   return (
     <group position={[x, 0, 0]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]}>
         <ringGeometry args={[0.38, 0.44, 40]} />
-        <meshBasicMaterial color="#e8dcc0" transparent opacity={0.18} depthWrite={false} />
+        <meshBasicMaterial color={look.openRing} transparent opacity={look.openOpacity} depthWrite={false} />
       </mesh>
       <Html position={[0, 0, 0]} center zIndexRange={[5, 0]}><div data-testid="lobby-slot" aria-hidden style={{ width: 1, height: 1 }} /></Html>
+      {label && <Html position={[0, -0.1, 0.55]} center zIndexRange={[5, 0]}>
+        <div data-testid="lobby-open-label" className="font-[family-name:var(--font-game)] text-[12px] tracking-[0.25em] uppercase underline decoration-dotted" style={{ ...plate, color: 'rgba(235,228,210,.45)' }}>{label}</div>
+      </Html>}
     </group>
   )
 }
 
-export default function LandingStage({ seats, selected, onPick }: { seats: Seat[]; selected: string | null; onPick: (id: string) => void }) {
-  const spot = spotSlot(seats, selected), sx = spotX(seats, selected)
+/** M520: a tall seat frame behind a place (a dressing's seatFrames: the Crucible's four seats, mock B) */
+function SeatFrame({ x, edge }: { x: number; edge: string }) {
+  return (
+    <group position={[x, 1.5, -2.35]} name="lobby-seat-frame">
+      <mesh><planeGeometry args={[1.62, 3.0]} /><meshBasicMaterial color="#000000" transparent opacity={0.35} depthWrite={false} /></mesh>
+      <lineSegments>
+        <edgesGeometry args={[new THREE.PlaneGeometry(1.62, 3.0)]} />
+        <lineBasicMaterial color={edge} transparent opacity={0.5} />
+      </lineSegments>
+    </group>
+  )
+}
+
+/** M520 s1: the stage is the universal chord lobby's: `dressing` gives its look (default = the landing lobby, unchanged), `tags` a
+ *  second line under a member's name (an event's per-keeper state: Host / Coming ...). */
+export default function LandingStage({ seats, selected, onPick, dressing = LANDING_DRESSING, tags }: {
+  seats: Seat[]; selected: string | null; onPick: (id: string) => void; dressing?: LobbyDressing; tags?: Record<string, string> }) {
+  const spot = spotSlot(seats, selected), sx = spotX(seats, selected), look = dressing.stage
   return (
     <Canvas data-testid="lobby-stage" dpr={[1, 1.5]} camera={{ position: [0, 1.4, 6], fov: STAGE_FOV }} gl={{ antialias: true, alpha: true }} style={{ background: 'transparent' }}>
       <CameraFit />
       <Meter seats={seats} spot={spot} sx={sx} />
       {/* a dim house light so the whole team reads; the spotlight carries the pick */}
-      <hemisphereLight args={['#c9d4ff', '#2a2116', 0.55]} />
-      <directionalLight position={[-3, 4, 3]} intensity={0.35} />
-      <Spotlight x={sx} />
+      <hemisphereLight args={[look.sky, look.ground, look.house]} />
+      <directionalLight position={[-3, 4, 3]} intensity={look.key} />
+      <Spotlight x={sx} look={look} />
+      {dressing.seatFrames && seats.map(s => <SeatFrame key={`frame-${s.slot}`} x={s.x} edge={look.edge} />)}
       {/* the stage floor: a dark disc with a thin gold edge */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, STAGE_FLOOR.z]}>
         <circleGeometry args={[STAGE_FLOOR.r, 64]} />
-        <meshStandardMaterial color="#14131a" roughness={0.95} />
+        <meshStandardMaterial color={look.floor} roughness={0.95} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, STAGE_FLOOR.z]}>
         <ringGeometry args={[STAGE_FLOOR.r - 0.07, STAGE_FLOOR.r, 96]} />
-        <meshBasicMaterial color={GOLD} transparent opacity={0.55} />
+        <meshBasicMaterial color={look.edge} transparent opacity={look.edgeOpacity} />
       </mesh>
       {seats.map(s => s.member
-        ? <Member key={s.member.id} seat={s} lit={s.slot === spot} onPick={() => onPick(s.member!.id)} />
-        : <OpenPlace key={`open-${s.slot}`} x={s.x} />)}
+        ? <Member key={s.member.id} seat={s} lit={s.slot === spot} onPick={() => onPick(s.member!.id)} tag={tags?.[s.member.id]} />
+        : <OpenPlace key={`open-${s.slot}`} x={s.x} look={look} label={dressing.openLabel} />)}
     </Canvas>
   )
 }
