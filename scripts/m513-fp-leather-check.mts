@@ -1,0 +1,109 @@
+// BETA M513 s4 (Alex 12-09: in first person the modelled mitts read near-BLACK, not the close-up's brown leather; the gold ring
+// floated loose): the mitts' OWN pixels, in the places a keeper holds a gun, ?hands=model, 1280x800.
+// Per place, per gun (Repeater + Spitter on one load: R draws, R swaps; Backbone on a second load): two frames with the mitts drawn
+// (their difference = the scene's own motion, masked out), one with them hidden (__fpGun.mittsShow(false)); the mitt pixels = the
+// drawn vs hidden difference. ASSERT: enough mitt pixels on screen, at least MIN_BROWN of them brown (r > g > b, warm, not dark),
+// at most MAX_DARK near-black. Every shot to --out (open them: the ring's fit is judged by eye; the unit test holds its geometry).
+//   --where bench (box, owner, the gun bench)  |  wilds,station,crucible (the EliteDesk: Wilds-rendering; crucible = owner)
+//   OWNER_KEY=... npx tsx scripts/m513-fp-leather-check.mts --where bench [--url https://ather.games] [--out docs/looks/m513-s4-2026-12-09]
+//   tools/edesk-check.sh scripts/m513-fp-leather-check.mts --where wilds,station,crucible --gl d3d12
+import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
+import sharp from 'sharp'
+import { mkdirSync } from 'node:fs'
+import { installGameClock, waitFor, waitGameSeconds } from './lib/game-time.mts'
+import { dismissStartCard } from './lib/start-card.mts'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m513-s4-2026-12-09'), WHERE = flag('--where', 'bench').split(','), GL = flag('--gl', 'swiftshader')
+const MIN_BROWN = 0.45, MAX_DARK = 0.2, MIN_PX = 400
+mkdirSync(out, { recursive: true })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+let bad = 0; const errs: string[] = []
+const say = (c: boolean, m: string) => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', m) }
+const glArgs = GL === 'd3d12' ? ['--use-gl=angle', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', ...glArgs] })
+const KEY = process.env.OWNER_KEY
+
+async function raw(p: Page) { const b = await p.screenshot({ type: 'png' }) as Buffer; const { data, info } = await sharp(b).removeAlpha().raw().toBuffer({ resolveWithObject: true }); return { data, w: info.width, h: info.height, png: b } }
+/** the mitts' pixels: drawn (twice) vs hidden; returns the share brown / near-black among them */
+async function read(p: Page, clk: Awaited<ReturnType<typeof installGameClock>>, tag: string) {
+  const a1 = await raw(p); await waitGameSeconds(clk, 0.3, { capRealS: 20 }); const a2 = await raw(p)
+  await p.evaluate(() => (window as any).__fpGun.mittsShow(false)); await waitGameSeconds(clk, 0.3, { capRealS: 20 }); await sleep(300)
+  const b = await raw(p)
+  await p.evaluate(() => (window as any).__fpGun.mittsShow(true))
+  let n = 0, brown = 0, dark = 0; const mask = Buffer.alloc(a2.w * a2.h * 3)
+  for (let i = 0; i < a2.data.length; i += 3) {
+    const dAB = Math.abs(a2.data[i] - b.data[i]) + Math.abs(a2.data[i + 1] - b.data[i + 1]) + Math.abs(a2.data[i + 2] - b.data[i + 2])
+    const dAA = Math.abs(a2.data[i] - a1.data[i]) + Math.abs(a2.data[i + 1] - a1.data[i + 1]) + Math.abs(a2.data[i + 2] - a1.data[i + 2])
+    if (dAB < 45 || dAA > 20) continue
+    const r = a2.data[i] / 255, g = a2.data[i + 1] / 255, bl = a2.data[i + 2] / 255, L = 0.2126 * r + 0.7152 * g + 0.0722 * bl
+    n++; mask[i] = a2.data[i]; mask[i + 1] = a2.data[i + 1]; mask[i + 2] = a2.data[i + 2]
+    if (L < 0.16) dark++
+    else if (r > g && g >= bl - 0.02 && r - bl > 0.08 && L < 0.8) brown++
+  }
+  await sharp(a2.png).jpeg({ quality: 88 }).toFile(`${out}/${tag}.jpg`)
+  await sharp(mask, { raw: { width: a2.w, height: a2.h, channels: 3 } }).jpeg({ quality: 80 }).toFile(`${out}/${tag}-mask.jpg`)
+  return { n, brown: n ? brown / n : 0, dark: n ? dark / n : 0 }
+}
+function judge(tag: string, r: { n: number; brown: number; dark: number }) {
+  say(r.n >= MIN_PX && r.brown >= MIN_BROWN && r.dark <= MAX_DARK, `${tag}: mitts ${r.n} px, brown ${(r.brown * 100).toFixed(0)}% (want >= ${MIN_BROWN * 100}), near-black ${(r.dark * 100).toFixed(0)}% (want <= ${MAX_DARK * 100})`)
+}
+
+const LOADOUT = (primary: string, secondary: string) => JSON.stringify({ v: 1, guns: [primary, secondary], primary, secondary, kael: true,
+  vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: null }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: null }], tactical: 'starter-bracelet', signature: 'starter-glove' })
+async function ctx(owner: boolean): Promise<BrowserContext> {
+  const c = await br.createBrowserContext()
+  if (owner) { if (!KEY) throw new Error('OWNER_KEY not set'); const op = await c.newPage(); await op.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 }); await op.close() }
+  return c
+}
+const PLACES: Record<string, { owner: boolean; path: string; up: string }> = {
+  wilds: { owner: false, path: '/shimmer/open/ather?spine=0&hour=13&waymark=greg&hands=model', up: `window.__ather?.zone?.() === 'wilds' && !!window.__fpGun` },
+  crucible: { owner: true, path: '/shimmer/open/ather?spine=0&hour=13&crucible=1&pad=0&hands=model', up: `!!window.__crucible && window.__ather?.zone?.() === 'wilds' && !!window.__fpGun` },
+  station: { owner: false, path: '/shimmer/open/continent?at=rune-hold&hour=13&hands=model', up: `!!window.__fpGun && !!window.__drive` },
+}
+async function place(where: string) {
+  const P = PLACES[where]
+  for (const [primary, secondary] of [['repeater', 'spitter'], ['backbone', 'repeater']] as const) {
+    const c = await ctx(P.owner), p = await c.newPage(); await p.setViewport({ width: 1280, height: 800 })
+    p.on('pageerror', e => errs.push(`${where}: ${String(e).slice(0, 160)}`))
+    await p.evaluateOnNewDocument('window.__name = (f) => f')
+    await p.evaluateOnNewDocument((lo: string) => {
+      localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.loadout.v1', lo)
+      localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true }))
+    }, LOADOUT(primary, secondary))
+    await p.goto(url + P.path, { waitUntil: 'load', timeout: 300000 })
+    const clk = await installGameClock(p)
+    const up = await p.waitForFunction(P.up, { timeout: 300000, polling: 1000 }).then(() => true, () => false)
+    say(up, `${where}: the page is up (${p.url().replace(url, '')})`); if (!up) { await p.screenshot({ path: `${out}/${where}-not-up.jpg`, type: 'jpeg' }); await c.close(); return }
+    await dismissStartCard(p).catch(() => false)
+    await waitGameSeconds(clk, 3, { capRealS: 90 })
+    await p.mouse.click(640, 380); await sleep(800)
+    for (const gun of primary === 'repeater' ? [primary, secondary] : [primary]) {
+      await p.keyboard.down('KeyR'); await sleep(80); await p.keyboard.up('KeyR')
+      const drawn = await waitFor(clk, () => p.evaluate((g: string) => { const f = (window as any).__fpGun; return !!f?.shown?.() && String(f.key()).startsWith(g) }, gun), { gameS: 6, capRealS: 120 })
+      say(drawn.ok, `${where}: ${gun} drawn`); if (!drawn.ok) continue
+      await waitGameSeconds(clk, 1.5, { capRealS: 60 })
+      const h = await p.evaluate(() => ((window as any).__handsModel?.hands() ?? []).filter((x: any) => x.where === 'fp' && x.pose === 'grip' && x.shown).length)
+      say(h === 2, `${where}: ${gun}: the two modelled grip mitts shown (${h})`)
+      judge(`${where} ${gun}`, await read(p, clk, `${where}-${gun}`))
+    }
+    await c.close()
+  }
+}
+async function bench() {
+  const c = await ctx(true), p = await c.newPage(); await p.setViewport({ width: 1280, height: 800 })
+  p.on('pageerror', e => errs.push(`bench: ${String(e).slice(0, 160)}`))
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  for (const g of ['repeater', 'spitter', 'backbone']) {
+    await p.goto(`${url}/shimmer/dev/guns?gun=${g}&preview=hip&hands=model`, { waitUntil: 'load', timeout: 240000 })
+    await p.waitForFunction(() => !!(window as any).__fpGun?.key() && !!(window as any).__gunBench, { timeout: 240000 })
+    const clk = await installGameClock(p); await waitGameSeconds(clk, 2, { capRealS: 30 })
+    const has = await p.evaluate(() => typeof (window as any).__fpGun.mittsShow === 'function')
+    say(has, `bench ${g}: the mittsShow probe is there`); if (!has) continue
+    judge(`bench ${g}`, await read(p, clk, `bench-${g}`))
+  }
+  await c.close()
+}
+try { for (const w of WHERE) { if (w === 'bench') await bench(); else await place(w) } } catch (e) { say(false, 'run: ' + String(e).slice(0, 300)) }
+say(errs.length === 0, `page errors: ${errs.length} ${errs.slice(0, 3).join(' | ')}`)
+await br.close()
+console.log(bad ? `FAIL ${bad}` : 'ALL PASS'); process.exit(bad ? 1 : 0)
