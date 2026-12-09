@@ -12,7 +12,7 @@ import puppeteer from 'puppeteer-core'
 import { readFileSync } from 'fs'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), [VW, VH] = flag('--size', '390x844').split('x').map(Number)
+const url = flag('--url', 'https://ather.games'), [VW, VH] = flag('--size', '1280x800').split('x').map(Number)
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { x: number; z: number; biome: number }[] }[] }).tiles
 const greg = tiles.find(t => t.name === 'first-wilds')!
@@ -25,12 +25,16 @@ const farMark = { kind: 'waymark', w: { id: 'm9-far', tile: far.name, x: far.nod
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await br.newPage(); await p.setViewport({ width: VW, height: VH })
 await p.evaluateOnNewDocument('window.__name = (f) => f')   // tsx wraps named functions in __name(): without this the rAF logger throws and the frame numbers read 0
-await p.evaluateOnNewDocument(() => {
+const FOLD = !process.argv.includes('--mut-unfolded')   // --mut-unfolded: the fresh unfolded keeper of before -> home is the Glade, 3a/4a red
+await p.evaluateOnNewDocument((fold: boolean) => {
   localStorage.setItem('ather:shimmer:birthRune', 'star')
+  // M446 s28: since M208 'home' is the Green (zone 'plot', where the M9 release runs) only once the garden is open (garden-fold
+  // gardenOpen = tut.folded); a fresh keeper's home is the Glade, so the release never ran. A folded keeper, as m44 / arrival-programs.
+  if (fold && !localStorage.getItem('open.tutorial.v1')) localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }))
   const w = window as any; w.__fr = []; let last = performance.now()
   const tick = (t: number) => { w.__fr.push([t, t - last]); last = t; if (w.__fr.length > 20000) w.__fr.splice(0, 10000); requestAnimationFrame(tick) }
   requestAnimationFrame(tick)
-})
+}, FOLD)
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 const cdp = await p.createCDPSession(); await cdp.send('HeapProfiler.enable')
 const heap = async () => { for (let i = 0; i < 2; i++) await cdp.send('HeapProfiler.collectGarbage'); return +((await cdp.send('Runtime.getHeapUsage') as { usedSize: number }).usedSize / 1048576).toFixed(1) }
@@ -40,7 +44,7 @@ let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 // travel and time it: call -> zone flips; then the worst rAF frame in the 4 s after arrival
 const hop = async (d: unknown, to: 'wilds' | 'plot') => {
-  for (let k = 0; k < 20 && (await A('zone')) !== to; k++) {
+  for (let k = 0; k < (to === 'plot' ? 3 : 20) && (await A('zone')) !== to; k++) {
     const t0 = await p.evaluate(() => performance.now()); await A('travel', d)
     const got = await p.waitForFunction((z: string) => (window as any).__ather.zone() === z, { timeout: 60000, polling: 100 }, to).then(() => true).catch(() => false)
     if (!got) { await sleep(3000); continue }
@@ -60,7 +64,7 @@ ok(boot.length > 0 && boot.every(n => bootRing.has(n)), `1. boot: ${boot.length}
 const h1 = await hop(farMark, 'wilds'); await sleep(4000)
 const atFar = await loaded()
 ok(!!h1 && atFar.some(n => farRing.has(n) && !bootRing.has(n)), `2. at the far waymark: ${atFar.length} tiles, far ones in (${h1 ? `${h1.ms} ms to arrive` : 'never arrived'})`)
-await hop({ kind: 'home' }, 'plot'); await sleep(20000)
+ok(!!(await hop({ kind: 'home' }, 'plot')), `3. home = the Green (zone ${await A('zone')}): where the M9 release runs`); await sleep(20000)
 const grace = await loaded()
 ok(grace.some(n => !bootRing.has(n)), `3a. home 20 s: far tiles still held in the grace window (${grace.filter(n => !bootRing.has(n)).length} outside the boot ring)`)
 const h2 = await hop(farMark, 'wilds')
