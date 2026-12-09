@@ -1,5 +1,5 @@
 // M411 s1 landing lobby model. Run: npx tsx src/app/_components/landing-lobby-model.test.ts
-import { chordMates, showLobby, lobbyKeepers, stageSeats, spotSlot, spotX, stageFigures, trioPlace, trioScale, CHORD_CAP, STAGE_SLOT_X, STAGE_ORDER, STAGE_FIT, STAGE_FLOOR, TRIO_MAX_H, type StageMember } from './landing-lobby-model'
+import { chordMates, showLobby, lobbyKeepers, stageSeats, spotSlot, spotX, stageFigures, trioPlace, trioScale, trioScreenClear, fitDistance, CHORD_CAP, STAGE_SLOT_X, STAGE_ORDER, STAGE_FIT, STAGE_FLOOR, TRIO_MAX_H, type StageMember } from './landing-lobby-model'
 import type { Roster } from '@/lib/keeper-roster'
 
 let pass = 0
@@ -104,6 +104,15 @@ ok(stageSeats({ id: 'u_me', name: 'Me', look: 'aaa', trio: [], you: true }, cm).
   }
   ok(spotX(full, 'gone') === STAGE_SLOT_X[0], 'spotlight on a pick who left: back to your place')
 }
+
+
+// M411 s4 (review 12-09 "side spirit trios still graze their keeper's body"): on SCREEN, at both desktop canvases (the stage box is
+// the window minus the 140 px Ready strip), a side spirit's inner edge stands clear of her keeper's torso. Before (spread 0.42): -0.08 m.
+for (const [w, h] of [[1280, 800], [1920, 1080], [1440, 900]]) {
+  const c = trioScreenClear(w / (h - 140))
+  ok(c >= 0.02, `${w}x${h}: side spirits clear their keeper's torso on screen (${c.toFixed(3)} m >= 0.02)`)
+}
+ok(fitDistance(1280 / 660) >= fitDistance(1920 / 940), 'a narrower canvas never brings the camera closer')
 
 if (fails.length) { console.error(`FAIL ${fails.length}:\n  ${fails.join('\n  ')}`); process.exit(1) }
 console.log(`landing-lobby-model: ${pass}/0`)

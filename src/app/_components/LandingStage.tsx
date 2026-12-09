@@ -16,7 +16,7 @@ import type { Look } from '@/app/shimmer/open/shared/keeper-look'
 import { SpiritFigure, useSpiritRig } from '@/app/shimmer/open/ather/spirit-model'
 import { rigLook } from '@/app/shimmer/open/ather/spirit-models'
 import { remoteLook, type TrioEntry } from '@/app/shimmer/open/ather/spirit-share'
-import { STAGE_FIT, STAGE_FLOOR, YOU_FORWARD, spotSlot, spotX, trioPlace, trioScale, type StageSeat } from './landing-lobby-model'
+import { STAGE_FIT, STAGE_FLOOR, STAGE_FOV, YOU_FORWARD, fitDistance, spotSlot, spotX, trioPlace, trioScale, type StageSeat } from './landing-lobby-model'
 
 export type Seat = StageSeat<Look, TrioEntry>
 const GOLD = '#d4a843'
@@ -30,7 +30,7 @@ const INFO = { seats: [] as { slot: number; id: string | null; you: boolean; spi
 if (typeof window !== 'undefined') (window as unknown as { __landingStage?: unknown }).__landingStage = { info: () => JSON.parse(JSON.stringify(INFO)) }
 
 // four places + the names under them + a trio's height above, with a margin (half-extents, metres): the model's layout set
-const FIT_HALF_W = STAGE_FIT.halfW, FIT_HALF_H = STAGE_FIT.halfH, LOOK_Y = STAGE_FIT.lookY
+const LOOK_Y = STAGE_FIT.lookY
 function CameraFit() {
   const { camera, size } = useThree()
   const last = useRef('')
@@ -39,8 +39,7 @@ function CameraFit() {
     if (key === last.current) return
     last.current = key
     const cam = camera as THREE.PerspectiveCamera, aspect = size.width / Math.max(1, size.height)
-    const vHalf = Math.tan((cam.fov * Math.PI) / 360), hHalf = vHalf * aspect
-    const d = Math.max(FIT_HALF_W / hHalf, FIT_HALF_H / vHalf, 4)
+    const d = fitDistance(aspect, cam.fov)   // the model's (its trio-clear test reads the same distance)
     cam.position.set(0, LOOK_Y + d * 0.17, d)
     cam.lookAt(0, LOOK_Y, 0)
     cam.updateProjectionMatrix()
@@ -154,7 +153,7 @@ function OpenPlace({ x }: { x: number }) {
 export default function LandingStage({ seats, selected, onPick }: { seats: Seat[]; selected: string | null; onPick: (id: string) => void }) {
   const spot = spotSlot(seats, selected), sx = spotX(seats, selected)
   return (
-    <Canvas data-testid="lobby-stage" dpr={[1, 1.5]} camera={{ position: [0, 1.4, 6], fov: 34 }} gl={{ antialias: true, alpha: true }} style={{ background: 'transparent' }}>
+    <Canvas data-testid="lobby-stage" dpr={[1, 1.5]} camera={{ position: [0, 1.4, 6], fov: STAGE_FOV }} gl={{ antialias: true, alpha: true }} style={{ background: 'transparent' }}>
       <CameraFit />
       <Meter seats={seats} spot={spot} sx={sx} />
       {/* a dim house light so the whole team reads; the spotlight carries the pick */}

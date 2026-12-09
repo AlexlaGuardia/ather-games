@@ -7,7 +7,7 @@
 // Under the word 'chord' is lib/party's code (every game reads it), so joining one reconnects the open-world socket
 // (shared/open-mp.tsx) into the chord's own instance, which strangers never join. Never 'party' on screen (canon: a chord).
 // The pieces are play3d's (play3d/play-together.tsx, lib/presence, lib/party); this file is the open world's frame.
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { H, hearthBody } from '../../ui/hearth'
 import { FriendsTab, InvitePrompt, useFriends } from '../../play3d/play-together'
 import { useRoster } from '../../play3d/RemotePlayers'
@@ -21,6 +21,8 @@ import { play as sfx } from './sfx'   // M339: chord-invite-in
 import { openPeers } from './open-mp'
 import { setPartyOrder } from './party-host'
 import { usePartyLobby, type LobbyMember } from '@/lib/party-lobby'
+import { ownDress, useOwnTrio } from './own-dress'   // M411 s4
+import { useLook } from './look-store'
 import { selfPlayerId, storedName } from '../../play3d/multiplayer'
 import { hostOfZone, roomOfZone, GLADE_LOBBY, type VisitRoom } from '../ather/plot-visit'
 import { useBrewingDoor } from './brewing-net'
@@ -239,7 +241,11 @@ export function OpenSocial() {
   const zoneNow = useLobbyZone()
   const [me, setMe] = useState<string | null>(null)
   useEffect(() => { setMe(selfPlayerId()) }, [])
-  const lobby = usePartyLobby({ code: party, userId: account.session?.user_id ?? me, name: account.session?.username ?? (me ? storedName() : ''), zone: zoneNow, look: me ?? '' })
+  // M411 s4: this keeper's dress (look + following trio) rides the lobby socket while in the game, so a mate on the landing
+  // lobby's stage draws you in your own body with your trio (null on a page that knows no trio: nothing sent, nothing wiped)
+  const myLook = useLook(), myTrio = useOwnTrio()
+  const dress = useMemo(() => ownDress(myLook, myTrio), [myLook, myTrio])
+  const lobby = usePartyLobby({ code: party, userId: account.session?.user_id ?? me, name: account.session?.username ?? (me ? storedName() : ''), zone: zoneNow, look: me ?? '', dress })
   const mates = party ? lobby.state?.members ?? [] : []
   lobbyBox = { members: mates, me: me ?? '' }
   setPartyOrder(mates.map(m => m.look).filter(Boolean))   // M156 s2: who hosts the party's Wilds

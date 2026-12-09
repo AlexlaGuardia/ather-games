@@ -18,7 +18,8 @@ import { RUNES } from '@/app/shimmer/play3d/birth/runes.data'
 import { carrySpine } from './spine-carry'
 import { chordMates, lobbyKeepers, showLobby, stageSeats, type LobbyKeeper, type StageMember } from './landing-lobby-model'
 import { getLook, refreshLook } from '@/app/shimmer/open/shared/look-store'
-import { packLook, unpackLook, type Look } from '@/app/shimmer/open/shared/keeper-look'
+import { unpackLook, type Look } from '@/app/shimmer/open/shared/keeper-look'
+import { ownDress } from '@/app/shimmer/open/shared/own-dress'
 import { storedParty, PARTY_EVENT } from '@/lib/party'
 import { usePartyLobby, type LobbyDress } from '@/lib/party-lobby'
 import { useAccount } from '@/lib/accounts/use-account'
@@ -41,8 +42,10 @@ function myTrio(): TrioEntry[] {
       .filter((e): e is TrioEntry => !!e).slice(0, TRIO_MAX)
   } catch { return [] }
 }
-/** THE HARNESS (checks + Alex's look shots): window.__landingLobby.chord([{ id, name, look: packed look, trio: [{ sp, el?, aw? }] }])
- *  stands mates on the stage. s2 replaces it with the chord's real members (invites); until then the stage shows you + any staged. */
+/** THE HARNESS (checks + Alex's look shots only): window.__landingLobby.chord([{ id, name, look: packed look, trio: [{ sp, el?, aw? }] }])
+ *  stands stand-in mates on the stage. M411 s4: the stage's mates are the REAL chord (ChordLink); the harness exists only in an
+ *  automated browser (navigator.webdriver: the checks' puppeteer), so a player's stage never holds a stand-in. */
+const harnessOn = () => typeof navigator !== 'undefined' && navigator.webdriver === true
 const LOOKS = new Map<string, Look | null>()   // one Look per pack, so re-staging the same mate never rebuilds their body
 const lookOf = (pack: unknown): Look | null => {
   if (typeof pack !== 'string') return null
@@ -119,13 +122,13 @@ export default function LandingLobby({ playHref }: { playHref: string }) {
   const [picking, setPicking] = useState(false)
   const [roster, setRoster] = useState<Roster | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
-  const [mates, setMates] = useState<Member[]>([])   // harness-staged mates (checks + look shots)
+  const [mates, setMates] = useState<Member[]>([])   // harness-staged stand-ins (automated checks + look shots only)
   const [chord, setChord] = useState<Member[]>([])   // M411 s2: the real chord's mates (ChordLink)
   const [party, setParty] = useState<string | null>(null)
   const [youTrio, setYouTrio] = useState<TrioEntry[] | null>(null)   // harness override of your trio (a test account has none)
   const [lookRev, setLookRev] = useState(0)
   useEffect(() => {
-    if (!open) return
+    if (!open || !harnessOn()) return
     const w = window as unknown as { __landingLobby?: unknown }
     w.__landingLobby = {
       chord: (list: unknown) => setMates(parseMates(list)),
@@ -156,7 +159,7 @@ export default function LandingLobby({ playHref }: { playHref: string }) {
   }, [open, owner, roster, chord, mates, youTrio, lookRev])   // eslint-disable-line react-hooks/exhaustive-deps
   const dress = useMemo((): LobbyDress | null => {
     const you = seats.find(s => s.member?.you)?.member
-    return you ? { k: you.look ? packLook(you.look) : '', t: you.trio.map(e => ({ ...e })) } : null
+    return you ? ownDress(you.look, you.trio) : null   // the same dress the game sends (shared/own-dress)
   }, [seats])
 
   if (!showLobby(owner, isOwner) || !owner || !roster) return null

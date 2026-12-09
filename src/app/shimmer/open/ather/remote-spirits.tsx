@@ -17,6 +17,7 @@ import { meetForms } from './grimoire-book'
 import { useOwnerFlag } from './use-owner-flag'
 import { SpiritFigure, useSpiritRig } from './spirit-model'
 import { rigLook } from './spirit-models'
+import { publishOwnTrio } from '../shared/own-dress'   // M411 s4: the chord's landing stage draws this trio
 import { decodeTrio, newTrail, remoteLook, trailClip, trailSlot, trailStep, trioEntry, trioKey, TRIO_KIND, TRIO_MAX, TRIO_PEERS, type TrioEntry } from './spirit-share'
 
 const STALE_MS = 8_000   // open-mp's: a peer not heard from in this long is hidden
@@ -43,6 +44,7 @@ export function useShareTrio(net: Net, on: boolean) {
   const mine = useMemo(() => ids.map(id => { const p = b.pots[id]; return p?.bloomed ? trioEntry(speciesOf(p.seed), p, owner) : null })
     .filter((e): e is TrioEntry => !!e).slice(0, TRIO_MAX), [ids, b.pots, owner])
   const mineRef = useRef(mine); mineRef.current = mine
+  useEffect(() => { publishOwnTrio(mine) }, [mine])   // M411 s4: OpenSocial sends it to the chord lobby as this keeper's dress
   useEffect(() => {
     if (!on) return
     const off = net.onRelay(m => { if (m.kind !== TRIO_KIND) return; const t = decodeTrio(m.data); if (!t) return

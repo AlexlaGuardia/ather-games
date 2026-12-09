@@ -11,11 +11,22 @@ export const CHORD_CAP = 4
  * max height 0.62 -> 0.5; camera fit half-extents 2.45 x 1.4 -> 3.5 x 1.95 (the figures draw ~28% smaller on screen: their
  * world size is kept, the camera stands back); floor disc r 2.75 @ z -0.3 -> r 3.45 @ z -0.75 (now the whole disc is in frame).
  */
-export const STAGE_SLOT_X = [-0.85, -2.55, 0.85, 2.55] as const
+/* M411 s4 (review 12-09 "side spirit trios still graze their keeper's body"): TRIO_SPREAD 0.42 -> 0.55 puts the side spirits
+ * clear of the keeper's torso ON SCREEN (they stand behind, so the camera draws them shrunk toward her middle: see
+ * trioScreenClear), so the places step out to keep the 0.4 m between teams: slots +-0.85/+-2.55 -> +-0.96/+-2.88, camera
+ * half-width 3.5 -> 3.95 (at 1280x800 the figures draw ~4% smaller), floor r 3.45 @ z -0.75 -> r 3.75 @ z -1.0. */
+export const STAGE_SLOT_X = [-0.96, -2.88, 0.96, 2.88] as const
 /** what the camera keeps in frame (half-extents, metres, at the places' depth) and where it looks */
-export const STAGE_FIT = { halfW: 3.5, halfH: 1.95, lookY: 0.75 } as const
+export const STAGE_FIT = { halfW: 3.95, halfH: 1.95, lookY: 0.75 } as const
 /** the floor disc (radius, centre z) every figure stands on */
-export const STAGE_FLOOR = { r: 3.45, z: -0.75 } as const
+export const STAGE_FLOOR = { r: 3.75, z: -1.0 } as const
+/** the stage camera's vertical field of view (degrees) */
+export const STAGE_FOV = 34
+/** How far back the camera stands (metres from the places' plane) to keep STAGE_FIT in frame at this canvas aspect. */
+export function fitDistance(aspect: number, fovDeg = STAGE_FOV): number {
+  const vHalf = Math.tan((fovDeg * Math.PI) / 360), hHalf = vHalf * aspect
+  return Math.max(STAGE_FIT.halfW / hHalf, STAGE_FIT.halfH / vHalf, 4)
+}
 /** footprint radii for the no-overlap test: a keeper body, and a spirit at TRIO_MAX_H (a spirit's body is ~0.8 of its height wide) */
 export const KEEPER_FOOT_R = 0.32
 /** you stand a step forward of the team */
@@ -45,7 +56,7 @@ export function spotSlot(seats: readonly StageSeat[], selected: string | null): 
 }
 
 /** Where spirit i of n stands, relative to her keeper (x across, z behind): a row of up to three at her back. */
-export const TRIO_SPREAD = 0.42, TRIO_BACK = -1.75
+export const TRIO_SPREAD = 0.55, TRIO_BACK = -1.75
 export function trioPlace(i: number, n: number): { x: number; z: number } {
   const c = Math.min(Math.max(n, 1), 3)
   return { x: (i - (c - 1) / 2) * TRIO_SPREAD, z: TRIO_BACK - (c === 3 && i === 1 ? 0.15 : 0) }
@@ -54,6 +65,17 @@ export function trioPlace(i: number, n: number): { x: number; z: number } {
 export const TRIO_MAX_H = 0.5
 export const SPIRIT_FOOT_R = TRIO_MAX_H * 0.4
 export const trioScale = (h: number) => (h > TRIO_MAX_H ? TRIO_MAX_H / h : 1)
+/** a keeper's torso half-width with her scarf (metres, measured off the s3 shot: ~0.22 m torso, the scarf a little wider) */
+export const KEEPER_TORSO_HALF = 0.25
+/**
+ * M411 s4: how far (metres, in the keeper's own plane) a SIDE spirit's inner edge stands clear of her keeper's torso on screen,
+ * at a canvas aspect. A spirit behind her keeper is drawn shrunk toward the keeper's middle by depth (camera distance d over
+ * d + her depth behind), so a spread that clears on the floor can still graze the body in the picture. < 0 = it overlaps.
+ */
+export function trioScreenClear(aspect: number): number {
+  const d = fitDistance(aspect), p = trioPlace(0, 3), k = d / (d - p.z)
+  return Math.abs(p.x) * k - SPIRIT_FOOT_R * k - KEEPER_TORSO_HALF
+}
 
 /** Where the spotlight lands (stage x): the spotlit place's x. */
 export function spotX(seats: readonly StageSeat[], selected: string | null): number {
