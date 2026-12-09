@@ -166,6 +166,7 @@ const cover = await p.evaluate(() => {
 ok(cover.ok, `★ the reveal covers the whole viewport and is on top at all 4 corners + centre ${JSON.stringify(cover)}`)
 const left3 = left2 - PACKET.price
 ok(P.getPurse(uid).marks === left3 && C.getCollection(uid).total === tot0 + PACKET.cards, `★ packet: server purse ${P.getPurse(uid).marks} (= ${left3}), collection ${C.getCollection(uid).total} (= ${tot0 + PACKET.cards})`)
+await sleep(900)   // UI settle: the last card's 520 ms flip finishes before the shot
 await p.screenshot({ path: `${out}/e-packet-reveal.png` })
 await click('[data-magi-reveal-done]')
 ok(await poll(async () => (await attr('[data-store-marks]', 'data-store-marks')) === String(left3)), `★ the store chip shows ${left3} after the packet`)
