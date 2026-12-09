@@ -14,10 +14,11 @@ import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { doorsCached } from '../src/app/shimmer/open/business/doors'
 import { spineAt } from '../src/app/shimmer/open/shared/spine'
 import { ACT2_QUEST_DRIVE } from '../src/app/shimmer/open/shared/act2-courser-lines'   // M522: act 2 = 'Drive to the yard.' (was M521's 'Go to the yard.')
-import { T7_QUEST, T5_NARRATION } from '../src/app/shimmer/open/shared/spine-yard-lines'
+import { T7_QUEST, T5_NARRATION, T6_PROMPT } from '../src/app/shimmer/open/shared/spine-yard-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m521-2026-12-09'); mkdirSync(out, { recursive: true })
 const re = `${out}/reshoot`; mkdirSync(re, { recursive: true })   // the M521 reviewer's evidence frames (12-09, play-M516s1)
+const s2dir = 'docs/looks/m521-s2-2026-12-09'; mkdirSync(s2dir, { recursive: true })   // M521 s2 (one yard box)
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
@@ -110,6 +111,15 @@ try {
   { const n = await p.evaluate((t: string) => [...document.querySelectorAll('div,p,span')].filter(e => e.children.length === 0 && (e.textContent ?? '').includes(t)).length, T5_NARRATION.slice(0, 40))
     ok(n === 1, `reshoot (e): one narrator box carries the yard's T5 text (${n})`) }
   await shot('reshoot/e-yard-narrator.jpg')
+  // M521 s2: ONE box while T5 shows: the keeper stands in reach of the mailbox, and T6's prompt waits for T5 to clear
+  { const boxes = () => p.evaluate((t: string) => { const all = [...document.querySelectorAll('[data-say]')].map(e => (e.textContent ?? '').trim())
+      return { n: all.length, t5: all.some(x => x.includes(t)), all } }, T5_NARRATION)
+    await sleep(2500)   // well inside T5's 10 s (hud-say ttl, wall clock)
+    const b = await boxes(); ok(b.t5 && b.n === 1, `s2: one box on screen while T5 shows, at the mailbox (${b.n}: ${JSON.stringify(b.all)})`)
+    await p.screenshot({ path: `${s2dir}/yard-one-box-t5.jpg`, type: 'jpeg', quality: 82 }).catch(() => {})
+    const t6 = await poll(async () => { const c = await boxes(); return !c.t5 && c.all.some(x => x.includes(T6_PROMPT)) }, 20000)
+    const c = await boxes(); ok(t6 && c.n === 1, `s2: T6 'Mailbox' prompt rises after T5 clears, alone (${c.n}: ${JSON.stringify(c.all)})`)
+    await p.screenshot({ path: `${s2dir}/yard-one-box-t6-after.jpg`, type: 'jpeg', quality: 82 }).catch(() => {}) }
   ok(await standAt(at.stand.x, at.stand.z, at.stand.yaw, () => p.evaluate(() => (window as any).__mailbox.reach() === true), 30000), '(C) in reach of the box')
   await sleep(600); await p.keyboard.press('KeyE')
   ok(await poll(() => p.evaluate(() => document.querySelectorAll('[data-panel="mailbox"] [data-mail]').length === 2), 15000), '(C) E opens the mailbox: 2 entries (M522: rifle + note; the keys came at the Station)')

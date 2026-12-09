@@ -1,6 +1,6 @@
 // BETA M402 s8: a line said while the page is still loading is HELD (its clock stopped) until the page is interactive
 // (hud-say.ts › hudSayHeld / sayReady). Plain hudSay lines age as before. Run: npx tsx src/app/shimmer/open/shared/hud-say-hold.test.ts
-import { hudSay, hudSayHeld, sayReady, sayIsReady, linesAt, _resetSay, TTL } from './hud-say'
+import { hudSay, hudSayHeld, sayReady, sayIsReady, sayShowing, linesAt, _resetSay, TTL } from './hud-say'
 
 let pass = 0
 const fails: string[] = []
@@ -27,6 +27,12 @@ ok(has(t1 + 1, 'Talk to Wend.') && !has(t1 + TTL.caption + 1, 'Talk to Wend.'), 
 // sayReady is once: a second call does not restart anything
 sayReady(t0 + 100)
 ok(!has(t0 + 37, 'Map updated. Lingston.'), 'sayReady twice: the first input wins')
+// M521 s2: sayShowing = this exact line still up (the yard holds T6's prompt while T5's box shows)
+_resetSay(); sayReady(0)
+hudSay('T5 box', 'caption', 10, 100)
+ok(sayShowing('T5 box', 105), 'sayShowing: T5 up inside its 10 s')
+ok(!sayShowing('T5 box', 111), 'sayShowing: T5 gone after its 10 s')
+ok(!sayShowing('T5 bo', 105), 'sayShowing: exact text only')
 // reset clears the gate (tests)
 _resetSay(); ok(!sayIsReady(), '_resetSay clears ready')
 

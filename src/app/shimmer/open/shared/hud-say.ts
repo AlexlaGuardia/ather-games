@@ -69,6 +69,8 @@ export function hudSayHeld(text: string, kind: SayKind = 'info', ttl = TTL[kind]
 }
 /** Lines still showing at time t (seconds). A held line (said before the page was interactive) never ages until it is. */
 export const linesAt = (t = now()) => lines.filter(l => (l.hold && readyAt === null) || t - l.at < l.ttl)
+/** M521 s2: is this exact line still up at t? (the yard holds T6's prompt while T5's one narrator box shows) */
+export const sayShowing = (text: string, t = now()) => linesAt(t).some(l => l.text === text)
 export function subscribe(f: () => void) { subs.add(f); return () => { subs.delete(f) } }
 /** M339: the UI sound a NEW line makes (game-hud.tsx plays it once per line): Morel's chime, the bag-full knock for
  *  'Your bag is full' (every place that says it), the toast blip for any other info line. Items, zones, chat, captions: none. */
