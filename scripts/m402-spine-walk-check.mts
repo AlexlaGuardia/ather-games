@@ -258,6 +258,7 @@ try {
   const atShip = await standAt(st.x, st.z, 0, async () => (await p.evaluate(() => (window as any).__spineYard.at().ship)) === true, 30000)
   if (!atShip) console.log('  diag ship reach:', JSON.stringify(await p.evaluate(() => { const w = window as any
     return { stand: w.__spineYard?.stand?.(), yard: w.__spineYard?.yard?.(), at: w.__spineYard?.at?.(), spot: w.__spine?.spot?.('ship'), foot: w.__drive?.foot?.(), spine: w.__spine?.state?.(), url: location.href } })))
+  if (!atShip) await shot('d-ship-miss.png')   // the frame where the walker stands when the reach is missed
   ok(atShip, 'at the outlined ship: in reach')
   if (process.argv.includes('--stop-at-ship')) throw new Error(`--stop-at-ship: stopped after the ship reach leg (${fails} FAIL so far)`)   // a short diag run
   await sleep(1500); await shot('d-ship-outlined.png')
