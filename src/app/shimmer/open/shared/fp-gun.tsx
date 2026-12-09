@@ -85,7 +85,7 @@ export const MODEL_FIT_KEYS: readonly (keyof GunTune)[] = ['MH', 'MR_DX', 'MR_DY
 //   s3 bench shots (docs/looks/m513-s3-2026-12-09): at the hip the Spitter's / Backbone's grip sits below the frame, so their support
 //   mitt carries the read: a size up, and forward + down off the brass drum that hid it.
 export const GUN_MODEL_FIT: Readonly<Record<string, Partial<GunTune>>> = {
-  repeater: { MH: 1 },
+  repeater: { MH: 1, MR_PITCH: 1.15, MR_YAW: 0.35 },   // s4: its grip is ON screen at the hip, so the fist tips further: the wrist drops out of view (0.6 showed the cuff's end, a disc)
   spitter: { MH: 1.3, ML_DY: -0.016, ML_DZ: -0.05 },
   backbone: { MH: 1.3, ML_DY: -0.012, ML_DZ: -0.06 },
   'charred-rifle': { MH: 1.2, ML_DZ: -0.03 },
@@ -605,7 +605,9 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       /* BETA M513 s3: where the mitts + the gun's grip / foregrip land on screen (NDC, -1..1), the grip checks read it */
       mitts: () => { if (!rig.model || !lastModel) return null; const scr = (v: THREE.Vector3) => { v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }
         const at = (o: THREE.Object3D) => scr(o.getWorldPosition(new THREE.Vector3())), pt = (q: readonly number[]) => scr(rig.model!.localToWorld(new THREE.Vector3(q[0], q[1], q[2])))
-        return { model: rig.fit, R: at(rig.R), L: at(rig.L), grip: pt(lastModel.grip), fore: pt(lastModel.fore) } } }   // M190: the hold in use (read only)
+        return { model: rig.fit, R: at(rig.R), L: at(rig.L), grip: pt(lastModel.grip), fore: pt(lastModel.fore) } },
+      /** M513 s4 (checks): draw the mitts or not, so a check can diff two frames and read the mitts' own pixels */
+      mittsShow: (v: boolean) => { rig.R.visible = v; rig.L.visible = v } }   // M190: the hold in use (read only)
     return () => {
       adsT = 0; optic = null
       rig.root.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })

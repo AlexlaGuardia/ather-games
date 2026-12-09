@@ -10,7 +10,7 @@ import { faceSet, headShapeGeo, drawFaceSet, surf, type HeadShape } from './keep
 import { cartoonHead, drawCartoonFace } from './keeper-heads'
 import { torsoGeo, drawScarf, drawBelt, apronGeo } from './keeper-bodies'
 import type { CartoonHead } from './keeper-heads'
-import { handsModelOn, bakeHand, bodyFrame, bodyGripFrame, inkHull, noteHand, HAND_COLORS } from './hand-model'   // BETA M513 s2
+import { handsModelOn, bakeHand, bodyFrame, bodyGripFrame, inkHull, noteHand, HAND_COLORS, leatherOf } from './hand-model'   // BETA M513 s2
 
 /** BETA M154: a NAMED keeper's own dress over a Look (Bonn, Otto, Tess: friend-looks.ts). Exact colours off the card (the
  *  creator's palette has no sandy-copper) and a few SHAPE-only extras the locked looks need. ★ Never a size or a place: every
@@ -78,7 +78,7 @@ function bodyHand(g: THREE.Object3D, s: -1 | 1, color: string, pos: V3, size: nu
   const k = BODY_HAND_SIZE * size, sc: V3 = [k, k, k]
   // s3: a keeper holding a gun closes the right mitt round its handle (dress.grip); the rest hang open
   const h = grip ? bakeHand('grip', bodyGripFrame(side, k), `bodyg${side}|${k.toFixed(4)}`) : bakeHand('rest', bodyFrame(side), `body${side}`), rot: V3 = grip ? [0, 0, 0] : [0, 0, -s * 0.12]
-  const host = put(g, h.glove, color, pos, sc, rot, false, s < 0 ? 'hand-r' : 'hand-l')
+  const host = put(g, h.glove, leatherOf(color), pos, sc, rot, false, s < 0 ? 'hand-r' : 'hand-l')   // s4: leather dyed by the hands colour (the POV's)
   for (const [part, c] of [['stitch', HAND_COLORS.stitch], ['cuff', HAND_COLORS.cuff], ['cord', HAND_COLORS.cord]] as const) put(host, h[part], c, [0, 0, 0], sc, rot, false)
   const ik = grip ? `g${side}|${k.toFixed(4)}` : String(side)
   const ink = INK_HULLS.get(ik) ?? (INK_HULLS.set(ik, inkHull(h.glove, 0.035)), INK_HULLS.get(ik)!)

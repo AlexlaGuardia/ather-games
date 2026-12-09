@@ -51,6 +51,33 @@ const FINGER: Record<Exclude<Digit, 'thumb'>, { x: number; z: number; r: number;
 export type HandPart = 'glove' | 'stitch' | 'cuff' | 'cord' | 'gem'
 export const HAND_PARTS: readonly HandPart[] = ['glove', 'stitch', 'cuff', 'cord', 'gem']
 export const HAND_COLORS: Record<Exclude<HandPart, 'glove' | 'gem'>, string> = { stitch: '#e0cfa6', cuff: '#b9a582', cord: '#7a5a35' }
+
+// ── M513 s4 (Alex 12-09: in first person the mitts read near-BLACK, not the close-up's brown leather) ──
+// Two causes: the glove wore the keeper's 'Hands and feet' colour raw (the default, CLOTH[5] #3f3a33, is a near-black brown-grey),
+// and the first-person light (a back-lit mitt in the Wilds, the Station's shade, the Crucible's dark air) took what was left.
+// The modelled mitt is LEATHER: its colour is the leather brown, DYED by the keeper's colour (a share of it), never darker than a
+// floor; and the first-person mitt carries its own glow (FP_LEATHER_GLOW of its colour as emissive), so a lit scene shades it and a
+// dark one cannot take it to black. The bodies wear the same leather (the POV matches the body, M29).
+export const LEATHER = '#7a5232'
+export const LEATHER_DYE = 0.35, LEATHER_MIN_LUM = 0.27, FP_LEATHER_GLOW = 0.45
+// all in sRGB hex terms (a paint mix + a perceived floor), NOT three's Color (that holds linear values, where a 0.27 floor is a tan)
+const rgbOf = (hex: string) => { const n = parseInt(hex.replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => v / 255) }
+const lumRgb = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+/** the mitt's leather for a keeper's hands colour (sRGB hex in, sRGB hex out) */
+export function leatherOf(accent: string): string {
+  const a = rgbOf(accent), c = rgbOf(LEATHER)
+  let mix = c.map((v, i) => v + (a[i] - v) * LEATHER_DYE)
+  const L = lumRgb(mix); if (L < LEATHER_MIN_LUM) mix = mix.map(v => v * LEATHER_MIN_LUM / Math.max(L, 1e-3))
+  return '#' + mix.map(v => Math.round(Math.min(1, v) * 255).toString(16).padStart(2, '0')).join('')
+}
+/** perceived luminance of an sRGB hex (0..1, the leather floor's measure; tests) */
+export const lumOf = (hex: string) => lumRgb(rgbOf(hex))
+
+// ── M513 s4: the BRACELET (the left hand's vessel), modelled ON the cuff: an elliptic band whose inner face lies on the cuff's own
+// surface (the cuff is as wide as the palm and half as thick, so s2/s3's round torus stood off it by half its depth: 'floats loose').
+// Baked with the hand (so it rides every pose / frame exactly), drawn only where a bracelet is worn (open-hands' left mitt).
+export const RING_TUBE = 0.06, RING_COLOR = '#c9a24a'
+export function cuffSize(): { a: number; b: number; z: number; len: number } { const [pw, pt, ph] = B.palm; return { a: 0.5 * pw * 1.04, b: 0.5 * pt * 1.15, z: -ph / 2 - 0.02, len: 0.2 } }
 const RADIAL = 10, CAPSEG = 3
 
 /** ?hands=model (the row's flag). `search` for tests; the page's own URL otherwise. */
@@ -63,7 +90,7 @@ const D = THREE.MathUtils.degToRad
 function joint(name: string, parent: THREE.Object3D, p: [number, number, number]): THREE.Group {
   const g = new THREE.Group(); g.name = name; g.position.set(...p); g.rotation.order = 'ZYX'; parent.add(g); return g
 }
-function piece(parent: THREE.Object3D, geo: THREE.BufferGeometry, part: HandPart): THREE.Mesh {
+function piece(parent: THREE.Object3D, geo: THREE.BufferGeometry, part: HandPart | 'ring'): THREE.Mesh {
   const m = new THREE.Mesh(geo); m.userData.part = part; parent.add(m); return m
 }
 /** a segment along the joint's local +Z from 0 to L: a capsule, x-stretched for the flipper, with a stitch ring at its middle */
@@ -84,6 +111,10 @@ export function buildHandRig(): HandRig {
   // today's cord-whipped cuff: a short rolled band at the palm's base, two cords round it
   const cuff = new THREE.CylinderGeometry(0.5, 0.5, 0.2, 16); cuff.rotateX(Math.PI / 2); cuff.scale(pw * 1.04, pt * 1.15, 1); cuff.translate(0, 0, -ph / 2 - 0.02); piece(root, cuff, 'cuff')
   for (const dz of [-0.05, 0.05]) { const c = new THREE.TorusGeometry(0.5, 0.03, 4, 16); c.scale(pw * 1.06, pt * 1.22, 1); c.translate(0, 0, -ph / 2 - 0.02 + dz); piece(root, c, 'cord') }
+  { // s4: the bracelet, snug: inner semi-axes = the cuff's (a, b) + a hair, so its inner face sits ON the cuff
+    const { a, b, z } = cuffSize(), R0 = 0.5, t = RING_TUBE, sx = (a * 1.01) / (R0 - t), sy = (b * 1.01) / (R0 - t)
+    const ring = new THREE.TorusGeometry(R0, t, 6, 24); ring.scale(sx, sy, 0.8); ring.translate(0, 0, z); piece(root, ring, 'ring')
+  }
   const joints: Record<string, THREE.Group> = {}
   for (const d of ['index', 'middle', 'flipper'] as const) {
     const f = FINGER[d], r = f.r * B.r, L1 = f.L1 * B.L, L2 = f.L2 * B.L
@@ -189,21 +220,22 @@ export function bodyGripFrame(side: 1 | -1, handSize: number): THREE.Matrix4 {
   return new THREE.Matrix4().makeTranslation(BODY_GRIP_AT[0] / handSize - hole.x, BODY_GRIP_AT[1] / handSize - hole.y, BODY_GRIP_AT[2] / handSize - hole.z).multiply(m)
 }
 
-export type BakedHand = Record<HandPart, THREE.BufferGeometry> & { tris: number }
+/** the parts + the bracelet (`ring`, s4: baked with the hand, not counted in `tris`: only a bracelet hand draws it) */
+export type BakedHand = Record<HandPart | 'ring', THREE.BufferGeometry> & { tris: number }
 const BAKES = new Map<string, BakedHand>()
 /** The posed hand as ONE geometry per part, in `frame` (cached by key; callers share the geometries, never dispose them). */
 export function bakeHand(poseId: HandPoseId, frame: THREE.Matrix4, key: string): BakedHand {
   const k = `${poseId}|${key}`, hit = BAKES.get(k); if (hit) return hit
   const rig = buildHandRig(); poseHandRig(rig, HAND_POSES[poseId])
   const flip = frame.determinant() < 0
-  const parts: Record<HandPart, THREE.BufferGeometry[]> = { glove: [], stitch: [], cuff: [], cord: [], gem: [] }
+  const parts: Record<HandPart | 'ring', THREE.BufferGeometry[]> = { glove: [], stitch: [], cuff: [], cord: [], gem: [], ring: [] }
   rig.root.traverse(o => {
     const m = o as THREE.Mesh; if (!m.isMesh) return
     let g = m.geometry.clone()
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(frame, m.matrixWorld))
     if (flip) g = flipWinding(g)
     g.deleteAttribute('uv')
-    parts[m.userData.part as HandPart].push(g)
+    parts[m.userData.part as HandPart | 'ring'].push(g)
   })
   const out = {} as BakedHand; let tris = 0
   for (const p of HAND_PARTS) {
@@ -211,6 +243,7 @@ export function bakeHand(poseId: HandPoseId, frame: THREE.Matrix4, key: string):
     const geo = mergeGeometries(allIdx ? list : list.map(g => g.index ? g.toNonIndexed() : g), false)!
     out[p] = geo; tris += (geo.index ? geo.index.count : geo.attributes.position.count) / 3
   }
+  out.ring = mergeGeometries(parts.ring, false)!
   out.tris = tris
   rig.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose() })
   BAKES.set(k, out); return out

@@ -4,6 +4,8 @@
 // and the left hand is the right one mirrored.
 import * as THREE from 'three'
 import { FIST_HOLE, gripPlace, gripQuat, halfWidthAt, bodyGripFrame, BODY_GRIP_AT, poseHandRig, HAND_POSES as HP2 } from './hand-model'
+import { leatherOf, lumOf, LEATHER_MIN_LUM, FP_LEATHER_GLOW, cuffSize } from './hand-model'
+import { CLOTH, DEFAULT_LOOK } from './keeper-look'
 import { HAND_POSES, HAND_POSE_IDS, HAND_BONES, DIGITS, HAND_PARTS, buildHandRig, tipOf, bakeHand, fpFrame, bodyFrame, handsModelOn, inkHull, type HandPose } from './hand-model'
 
 let pass = 0
@@ -98,6 +100,34 @@ ok(hull.boundingBox!.max.y > bb.max.y && hull.attributes.position.count === body
   const up = new THREE.Vector3(1, 0, 0).transformDirection(bf), back = new THREE.Vector3(0, 1, 0).transformDirection(bf)
   ok(up.y > 0.99 && back.x < -0.99, 'body grip: the handle up, the back of the right mitt out (-x, the figure\'s right)')
   const bg = bakeHand('grip', bf, 't-bodyg'); ok(bg.glove.attributes.position.count > 0, 'body grip: bakes')
+}
+
+// 7. s4 (Alex 12-09: first person read near-BLACK; the gold ring floated loose round the support mitt)
+{
+  // the leather: every hands colour gives a mitt at or over the floor, and the default (CLOTH[5], a near-black) reads BROWN
+  const rgb = (h: string) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => v / 255) }
+  for (const a of CLOTH) ok(lumOf(leatherOf(a)) >= LEATHER_MIN_LUM - 0.005, `leather: ${a} -> ${leatherOf(a)} at or over the floor (lum ${lumOf(leatherOf(a)).toFixed(3)})`)
+  const [lr, lg, lb2] = rgb(leatherOf(CLOTH[DEFAULT_LOOK.accent]))
+  ok(lr > lg && lg > lb2 && lr - lb2 > 0.12, `leather: the default hands colour (${CLOTH[DEFAULT_LOOK.accent]}) makes a BROWN mitt (${leatherOf(CLOTH[DEFAULT_LOOK.accent])})`)
+  ok(lumOf(leatherOf(CLOTH[DEFAULT_LOOK.accent])) > lumOf(CLOTH[DEFAULT_LOOK.accent]) + 0.05, 'leather: lighter than the raw near-black it is dyed by')
+  ok(leatherOf(CLOTH[0]) !== leatherOf(CLOTH[2]), 'leather: the keeper\'s colour still dyes it (two colours, two leathers)')
+  ok(FP_LEATHER_GLOW >= 0.3 && FP_LEATHER_GLOW <= 0.7, `leather: the first-person glow holds a floor without washing it out (${FP_LEATHER_GLOW})`)
+  // the bracelet: baked with the hand, centred on the cuff, its INNER face on the cuff's surface all the way round (snug), not off it
+  const h = bakeHand('rest', new THREE.Matrix4(), 't-ring'), { a, b, z } = cuffSize()
+  ok(h.ring.attributes.position.count > 0, 'ring: baked with the hand')
+  h.ring.computeBoundingBox(); const rb2 = h.ring.boundingBox!, c = rb2.getCenter(new THREE.Vector3())
+  ok(Math.abs(c.x) < 1e-6 && Math.abs(c.y) < 1e-6 && Math.abs(c.z - z) < 1e-6, `ring: centred on the cuff (${c.toArray().map(v => v.toFixed(3))} vs z ${z.toFixed(3)})`)
+  const p = h.ring.attributes.position; let inner = Infinity, outer = 0
+  for (let i = 0; i < p.count; i++) { const e = Math.hypot(p.getX(i) / a, p.getY(i) / b); inner = Math.min(inner, e); outer = Math.max(outer, e) }
+  ok(inner >= 1.0 && inner <= 1.04, `ring: its inner face on the cuff (inner ${inner.toFixed(3)} of the cuff's ellipse, want 1.00..1.04)`)
+  // every direction round the cuff: the gap between the ring's inner face and the cuff stays a hair (the old round ring stood off the thin side)
+  let worst = 0
+  for (let k = 0; k < 24; k++) { const th = k / 24 * Math.PI * 2, dx = Math.cos(th), dy = Math.sin(th); let m = Infinity
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); if (Math.abs(Math.atan2(y * dx - x * dy, x * dx + y * dy)) > 0.35) continue; m = Math.min(m, Math.hypot(x, y) / Math.hypot(a * dx, b * dy)) }
+    worst = Math.max(worst, m) }   // (a +-0.35 rad window: 24 segments round, squeezed by the ellipse)
+  ok(worst < 1.08, `ring: snug all round (the loosest direction ${worst.toFixed(3)} x the cuff, want < 1.08)`)
+  ok(rb2.max.z - rb2.min.z < 0.2, 'ring: a band, narrower than the cuff it sits on')
+  ok(!HAND_PARTS.includes('ring' as never) && R.tris === bakeHand('grip', fpFrame(1, 0.1), 't-fp-r').tris, 'ring: not a hand part (a body never draws it, not in the tris)')
 }
 
 // 5. the flag
