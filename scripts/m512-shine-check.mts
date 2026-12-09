@@ -1,179 +1,188 @@
-// BETA M512 s1 (magi, 2026-12-09): the ?shine=a|b finish mock. Signed out, no writes.
-//   1. ★ the real FinishCard (store mock + the /magi home b fan): NO param = the old finish (.magi-finish, no .mshine);
-//      ?shine=a -> data-shine=a with the sweep masked to the frame band (ms-ring); ?shine=b -> data-shine=b, whole card
-//   2. ★ the sheet /magi/shine-mock: both panels, 3 rows each; every shiny card on its OWN glint timer (no two equal);
-//      the sweep runs CSS keyframes (ms-glint) on the card's period; the sparkle only on gleam; shimmer's tint = its element
-//   3. shots: the sheet at 390 + 1280; a sweep frame strip (one card, 14 frames over one period); a moment strip per flare
-//      (draw / pick / play / win) taken with the glint paused so only the flare moves
-//   s2 (2026-12-09, Alex picked A, asked for an intricate border as two pitches):
-//   4. ★ ?shine=a1 / a2 on the real FinishCard = variant a + the pitch's border (data-pitch, .mframe-lit), default unchanged
-//   5. ★ the sheet's pitch panels: 'Pitch 1: Filigree' / 'Pitch 2: Minted', plain/Shimmer/Gleam rows x 3 elements; every
-//      shiny carries the border (plain none); gleam's border differs per element; shimmer is the simpler mark; the border's
-//      sweep is the card's own ms-glint through the ornament mask; shots: sheet + one Gleam close-up per pitch
-//   The s1 asserts on the A/B panels are scoped to [data-m512-ab] (the sheet now also holds the pitch panels above them).
+// BETA M512 s3 (magi, 2026-12-09): the shine is the DEFAULT finish (Alex picked variant A + border Pitch 1 Filigree).
+// (s1/s2 checked the ?shine=a|b|a1|a2 mocks; those params are gone, so the asserts moved here, onto the no-param default.)
+//   1. ★ the real FinishCard on /magi/store-mock, NO param: every Shimmer / Gleam card = .mshine with the Filigree border
+//      (.mframe-lit) and its own glint timer; every plain card = the old plain card (.magi-finish-plain, no .mshine, no
+//      layers); the old sheen is gone; a stale ?shine=b link changes nothing (same cards, no data-shine anywhere)
+//   2. ★ the reference sheet /magi/shine-mock (the live FinishCard): plain / Shimmer / Gleam rows x 3 elements; 6 shinies on
+//      6 distinct timers; the sweep is ms-glint on the card's period; sparkle only on Gleam; shimmer tint = its element;
+//      the border overhangs the card, Gleam's differs per element (medallions), Shimmer's is the simpler mark; the border's
+//      sweep runs on the card's own timer; each moment (draw / pick / play / win) flares all 6 shinies, none on plain
+//   3. ★ SIGNED IN (test keeper dummy-m512-shine, never a real Google id): the hub's Cards tab shows the seeded Shimmer +
+//      Gleam cards with the border + own timers, the plain card unchanged; a packet reveal: every revealed shiny wears the
+//      shine (+ the draw flare), plain reveal cards stay plain. Shots: cards tab + reveal per size.
 //   0 page errors.
-//   npx tsx scripts/m512-shine-check.mts [--url https://ather.games] [--out docs/looks/m512-s1-2026-12-09]
+//   npx tsx scripts/m512-shine-check.mts [--url https://ather.games] [--out docs/looks/m512-s3-2026-12-09] [--sizes 390x844,1280x800]
+// ⚠ Writes the LIVE accounts db (data/accounts.db) for the test keeper only: run from the repo root, on the box.
 import puppeteer, { type Page } from 'puppeteer-core'
-import { mkdirSync } from 'node:fs'
+import { readFileSync, mkdirSync } from 'node:fs'
+import { skipMagiTutorial } from './lib/magi-tutorial.mts'
+if (!process.env.ATHER_SESSION_SECRET) {
+  const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
+  if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
+}
+const { mintSession } = await import('../src/lib/accounts/session')
+const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/lib/accounts/db')
+const P = await import('../src/lib/accounts/purse')
+const C = await import('../src/lib/accounts/magi-collection')
+const { PACKET, POOL } = await import('../src/app/magii/lib/packets')
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m512-s1-2026-12-09')
-mkdirSync(`${out}/frames`, { recursive: true })
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m512-s3-2026-12-09')
+const SIGNED_ONLY = process.argv.includes('--signed-only')
+const SIZES = flag('--sizes', '390x844,1280x800').split(',').map(x => { const [w, h] = x.split('x').map(Number); return { w, h } })
+mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+const poll = async (fn: () => Promise<boolean>, ms = 20000, step = 300) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(step) } return false }
 const fails: string[] = []
 const ok = (c: unknown, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails.push(m) }
-const br = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage'] })
+const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
+const br = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', protocolTimeout: 300000, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
+const host = new URL(url).hostname
 const errs: string[] = []
-async function open(path: string, w: number, h: number, sel: string): Promise<Page> {
-  const p = await br.newPage()
-  await p.setViewport({ width: w, height: h, deviceScaleFactor: w < 600 ? 2 : 1, isMobile: w < 600, hasTouch: w < 600 })
-  p.on('pageerror', e => errs.push(`${path}: ${e}`))
+
+async function page(w: number, h: number, signedIn = false): Promise<Page> {
+  const ctx = await br.createBrowserContext()
+  const p = await ctx.newPage()
+  const phone = w < 800
+  p.on('pageerror', e => errs.push(String((e as Error).message ?? e).slice(0, 160)))
+  await skipMagiTutorial(p)
+  if (phone) await p.setUserAgent(UA)
+  await p.setViewport({ width: w, height: h, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone })
+  if (signedIn) await p.setCookie({ name: 'ather_session', value: mintSession(uid, 'dummy_shine512'), domain: host, path: '/', httpOnly: true })
+  return p
+}
+async function go(p: Page, path: string, sel: string) {
   await p.goto(`${url}${path}`, { waitUntil: 'networkidle2', timeout: 120000 })
   await p.waitForSelector(sel, { timeout: 60000 })
   await p.evaluate(() => document.fonts.ready); await sleep(800)
-  return p
 }
-const finishes = (p: Page) => p.evaluate(() => ({
-  old: document.querySelectorAll('.magi-finish').length, shine: document.querySelectorAll('.mshine').length,
-  a: document.querySelectorAll('.mshine[data-shine="a"]').length, b: document.querySelectorAll('.mshine[data-shine="b"]').length,
-  aRing: document.querySelectorAll('.mshine[data-shine="a"] > .ms-sweep.ms-ring').length,
-  bRing: document.querySelectorAll('.mshine[data-shine="b"] > .ms-sweep.ms-ring').length,
-  bSweep: document.querySelectorAll('.mshine[data-shine="b"] > .ms-sweep').length,
-  p1: document.querySelectorAll('.mshine[data-shine="a"][data-pitch="1"]').length, p2: document.querySelectorAll('.mshine[data-shine="a"][data-pitch="2"]').length,
-  frames: document.querySelectorAll('.mshine > .mframe-lit').length,
-}))
+/** every finish card under root: shiny ones must wear the shine + border on their own timer, plain ones stay plain */
+const audit = (p: Page, root: string) => p.evaluate((root) => {
+  const R = document.querySelector(root) ?? document.body
+  const shiny = [...R.querySelectorAll<HTMLElement>('[data-finish="shimmer"],[data-finish="gleam"]')]
+  const plain = [...R.querySelectorAll<HTMLElement>('[data-finish="plain"]')]
+  const timers = shiny.map(e => `${e.style.getPropertyValue('--per')}|${e.style.getPropertyValue('--del')}`)
+  return {
+    shiny: shiny.length, shine: shiny.filter(e => e.classList.contains('mshine')).length,
+    border: shiny.filter(e => !!e.querySelector(':scope > .mframe-lit') && !!e.querySelector(':scope > .ms-sweep.ms-ring')).length,
+    timers: new Set(timers).size,
+    sweepAnim: shiny.every(e => { const s = e.querySelector(':scope > .ms-sweep'); return !!s && getComputedStyle(s, '::before').animationName === 'ms-glint' && getComputedStyle(s, '::before').animationDuration === e.style.getPropertyValue('--per') }),
+    plain: plain.length, plainOld: plain.filter(e => e.classList.contains('magi-finish-plain') && !e.classList.contains('mshine') && !e.querySelector('.ms-layer,.mframe,[data-finish-badge]')).length,
+    oldSheen: R.querySelectorAll('.magi-finish-sheen').length, dataShine: document.querySelectorAll('[data-shine],[data-pitch]').length,
+  }
+}, root)
+type Audit = Awaited<ReturnType<typeof audit>>
+const auditOk = (tag: string, a: Audit, minShiny = 1) => {
+  ok(a.shiny >= minShiny && a.shine === a.shiny && a.border === a.shiny, `${tag}: every Shimmer / Gleam card wears the shine + Filigree border (${a.border}/${a.shiny})`)
+  ok(a.timers === a.shiny && a.sweepAnim, `${tag}: each shiny on its own glint timer (${a.timers} distinct of ${a.shiny}), sweep = ms-glint on that period`)
+  ok(a.plainOld === a.plain, `${tag}: plain cards unchanged (${a.plainOld}/${a.plain} bare)`)
+  ok(a.oldSheen === 0 && a.dataShine === 0, `${tag}: no old sheen, no variant/pitch attrs (${a.oldSheen}, ${a.dataShine})`)
+}
+
+// the test keeper: one Shimmer, one Gleam, one plain card, and Marks for 8 packets
+const a = upsertGoogleAccount('dummy-m512-shine', null, null)
+if (!a.username) { const c = claimUsername(a.user_id, 'dummy_shine512'); if (!c.ok) throw new Error(`claim: ${JSON.stringify(c)}`) }
+const uid = a.user_id
+C.getCollection(uid)
+const els = [...new Set(POOL.map(c => c.element))]
+const seedCards = [POOL.find(c => c.element === els[0])!, POOL.find(c => c.element === els[1])!, POOL.find(c => c.element === els[2 % els.length])!]
+function reset() {
+  for (const t of ['purses', 'purse_migrations', 'purse_tables', 'magi_cards', 'magi_packets'])
+    accountsDb().prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(uid)
+  P.migrate(uid, 'magi:local', PACKET.price * 8 + 5)
+  const ins = accountsDb().prepare('INSERT INTO magi_cards (user_id, card_id, finish, n) VALUES (?, ?, ?, ?)')
+  ins.run(uid, seedCards[0].id, 'shimmer', 1); ins.run(uid, seedCards[1].id, 'gleam', 1); ins.run(uid, seedCards[2].id, 'plain', 1)
+}
 
 try {
-  // 1. the param on the real FinishCard
-  for (const [path, sel] of [['/magi/store-mock', '[data-store-mock]'], ['/magi?home=b', 'body']] as const) {
-    const sep = path.includes('?') ? '&' : '?'
-    const p0 = await open(path, 390, 844, sel); if (path.startsWith('/magi?')) await sleep(3000)
-    const d0 = await finishes(p0); await p0.close()
-    console.log(`  ${path} default ${JSON.stringify(d0)}`)
-    if (path === '/magi?home=b' && d0.old === 0) { console.log(`  ${path}: no finish card on this screen signed out (fan not shown), skipped`); continue }
-    ok(d0.old > 0 && d0.shine === 0, `${path}: default = the old finish (${d0.old} .magi-finish, 0 .mshine)`)
-    const pa = await open(`${path}${sep}shine=a`, 390, 844, sel); await sleep(path.startsWith('/magi?') ? 3000 : 0)
-    const da = await finishes(pa); await pa.close()
-    ok(da.old === 0 && da.a === d0.old && da.b === 0, `${path}?shine=a: every finish card is variant a (${da.a}/${d0.old})`)
-    const pb = await open(`${path}${sep}shine=b`, 390, 844, sel); await sleep(path.startsWith('/magi?') ? 3000 : 0)
-    const db = await finishes(pb); await pb.close()
-    ok(db.old === 0 && db.b === d0.old && db.a === 0, `${path}?shine=b: every finish card is variant b (${db.b}/${d0.old})`)
-    if (da.aRing + db.bSweep > 0) ok(da.aRing > 0 && db.bRing === 0 && db.bSweep > 0, `${path}: a sweeps the frame band only, b the whole card`)
-    ok(d0.frames === 0 && da.frames === 0 && db.frames === 0 && da.p1 + da.p2 === 0, `${path}: default / a / b carry no pitch border`)
-    for (const pi of [1, 2] as const) {
-      const pp = await open(`${path}${sep}shine=a${pi}`, 390, 844, sel); await sleep(path.startsWith('/magi?') ? 3000 : 0)
-      const dp = await finishes(pp); await pp.close()
-      ok(dp.old === 0 && dp.a === d0.old && dp[pi === 1 ? 'p1' : 'p2'] === d0.old && dp.b === 0 && dp.frames > 0,
-        `${path}?shine=a${pi}: every finish card is variant a + pitch ${pi} (${dp[pi === 1 ? 'p1' : 'p2']}/${d0.old}, ${dp.frames} shiny borders)`)
-    }
-  }
+  for (const { w, h } of SIZES) {
+    const phone = w < 800
+    if (!SIGNED_ONLY) {   // (--signed-only: debug leg 3 alone)
+    // 1. the store mock, no param, and a stale ?shine=b link
+    const p1 = await page(w, h)
+    await go(p1, '/magi/store-mock', '[data-store-mock]')
+    const s0 = await audit(p1, 'body'); console.log(`  store-mock ${w}: ${JSON.stringify(s0)}`)
+    auditOk(`store-mock ${w}`, s0)
+    await go(p1, '/magi/store-mock?shine=b', '[data-store-mock]')
+    const sb = await audit(p1, 'body')
+    ok(sb.shiny === s0.shiny && sb.border === s0.shiny && sb.plain === s0.plain && sb.dataShine === 0, `store-mock ${w}: ?shine=b is ignored (${sb.border}/${sb.shiny} shine, ${sb.plain} plain)`)
+    await p1.close()
 
-  // 2 + 3. the sheet
-  for (const [w, h] of [[390, 844], [1280, 800]] as const) {
-    const p = await open('/magi/shine-mock', w, h, '[data-m512-sheet]')
+    // 2. the reference sheet
+    const p = await page(w, h)
+    await go(p, '/magi/shine-mock', '[data-m512-sheet]')
+    const sa = await audit(p, '[data-m512-default]'); console.log(`  sheet ${w}: ${JSON.stringify(sa)}`)
+    auditOk(`sheet ${w}`, sa, 6)
     const info = await p.evaluate(() => {
-      const AB = document.querySelector('[data-m512-ab]')!
-      const shiny = [...AB.querySelectorAll<HTMLElement>('.mshine:not(.mshine-plain)')]
-      const timers = shiny.map(e => `${e.style.getPropertyValue('--per')}|${e.style.getPropertyValue('--del')}`)
-      const sw = shiny[0]?.querySelector('.ms-sweep')
-      const anim = sw ? getComputedStyle(sw, '::before').animationName : ''
-      const sh = AB.querySelector<HTMLElement>('.mshine-shimmer')
+      const R = document.querySelector('[data-m512-default]')!
+      const gleamMasks = [...R.querySelectorAll('.mshine-gleam > .mframe-lit')].map(e => getComputedStyle(e).getPropertyValue('mask-image') || getComputedStyle(e).getPropertyValue('-webkit-mask-image'))
+      const l0 = R.querySelector<HTMLElement>('.mshine > .mframe-lit')!
+      const box = (() => { const x = l0.getBoundingClientRect(), y = l0.parentElement!.getBoundingClientRect(); return [Math.round(x.width - y.width), Math.round(x.height - y.height)] })()
       return {
-        panels: [...AB.querySelectorAll('[data-m512-panel]')].map(e => e.getAttribute('data-m512-panel')).join(','),
-        rows: AB.querySelectorAll('[data-m512-row]').length, shiny: shiny.length, uniq: new Set(timers).size, anim,
-        sparkG: AB.querySelectorAll('.mshine-gleam > .ms-spark').length, sparkS: AB.querySelectorAll('.mshine-shimmer > .ms-spark').length,
-        gleams: AB.querySelectorAll('.mshine-gleam').length,
-        el: sh?.style.getPropertyValue('--el') ?? '', plainLayers: AB.querySelectorAll('.mshine-plain > .ms-layer').length,
+        rows: [...R.querySelectorAll('[data-m512-row]')].map(e => `${e.getAttribute('data-m512-row')}:${e.querySelectorAll('[data-finish]').length}`).join(','),
+        sparkG: R.querySelectorAll('.mshine-gleam > .ms-spark').length, gleams: R.querySelectorAll('.mshine-gleam').length, sparkS: R.querySelectorAll('.mshine-shimmer > .ms-spark').length,
+        el: R.querySelector<HTMLElement>('.mshine-shimmer')?.style.getPropertyValue('--el') ?? '',
+        gleamUniq: new Set(gleamMasks).size, masked: gleamMasks.every(k => k.startsWith('url(')),
+        shimMax: Math.max(...[...R.querySelectorAll<HTMLElement>('.mshine-shimmer')].map(e => e.style.getPropertyValue('--mf-lit').length)),
+        gleamMin: Math.min(...[...R.querySelectorAll<HTMLElement>('.mshine-gleam')].map(e => e.style.getPropertyValue('--mf-lit').length)),
+        bAnim: getComputedStyle(l0, '::before').animationName, bDur: getComputedStyle(l0, '::before').animationDuration, per: l0.parentElement!.style.getPropertyValue('--per'), box,
+        badges: [...R.querySelectorAll('[data-finish-badge]')].map(e => e.textContent).join(','),
       }
     })
-    console.log(`  sheet ${w}: ${JSON.stringify(info)}`)
-    ok(info.panels === 'a,b' && info.rows === 6, `sheet ${w}: panels a,b with plain/shimmer/gleam rows (${info.rows})`)
-    ok(info.shiny === 12 && info.uniq === 12, `sheet ${w}: 12 shiny cards, 12 distinct glint timers`)
-    ok(info.anim === 'ms-glint', `sheet ${w}: the sweep is a CSS keyframe (${info.anim})`)
-    ok(info.sparkG === info.gleams && info.sparkS === 0, `sheet ${w}: sparkle on every gleam, none on shimmer`)
-    ok(/^#[0-9a-f]{6}$/i.test(info.el.trim()), `sheet ${w}: shimmer tint = its element colour (${info.el})`)
-    ok(info.plainLayers === 0, `sheet ${w}: plain carries no shine layer`)
-    const pin = await p.evaluate(() => {
-      const panels = [...document.querySelectorAll<HTMLElement>('[data-m512-pitch]')]
-      return panels.map(pp => {
-        const shiny = [...pp.querySelectorAll<HTMLElement>('.mshine:not(.mshine-plain)')]
-        const lit = shiny.map(e => e.querySelector<HTMLElement>(':scope > .mframe-lit'))
-        const gleamKeys = [...pp.querySelectorAll('.mshine-gleam > .mframe-lit')].map(e => getComputedStyle(e).getPropertyValue('mask-image') || getComputedStyle(e).getPropertyValue('-webkit-mask-image'))
-        const shimLen = [...pp.querySelectorAll<HTMLElement>('.mshine-shimmer')].map(e => e.style.getPropertyValue('--mf-lit').length)
-        const gleamLen = [...pp.querySelectorAll<HTMLElement>('.mshine-gleam')].map(e => e.style.getPropertyValue('--mf-lit').length)
-        const l0 = lit[0]!
-        return {
-          pitch: pp.getAttribute('data-m512-pitch'), title: pp.querySelector('p')?.textContent ?? '',
-          rows: pp.querySelectorAll('[data-m512-prow]').length, cards: pp.querySelectorAll('.mshine').length,
-          shiny: shiny.length, withBorder: lit.filter(Boolean).length, plainBorder: pp.querySelectorAll('.mshine-plain .mframe').length,
-          elements: new Set(shiny.map(e => e.style.getPropertyValue('--el'))).size,
-          gleamUniq: new Set(gleamKeys).size, gleams: gleamKeys.length, masked: gleamKeys.every(k => k.startsWith('url(')),
-          shimMax: Math.max(...shimLen), gleamMin: Math.min(...gleamLen),
-          anim: getComputedStyle(l0, '::before').animationName, dur: getComputedStyle(l0, '::before').animationDuration,
-          per: (l0.parentElement as HTMLElement).style.getPropertyValue('--per'),
-          box: (() => { const a = l0.getBoundingClientRect(), b = l0.parentElement!.getBoundingClientRect(); return [Math.round(a.width - b.width), Math.round(a.height - b.height)] })(),
-        }
-      })
-    })
-    console.log(`  pitches ${w}: ${JSON.stringify(pin)}`)
-    ok(pin.length === 2 && pin[0].title === 'Pitch 1: Filigree' && pin[1].title === 'Pitch 2: Minted', `sheet ${w}: two pitch panels (${pin.map(x => x.title).join(' / ')})`)
-    for (const x of pin) {
-      ok(x.rows === 3 && x.cards === 9 && x.elements >= 3, `sheet ${w} pitch ${x.pitch}: plain/Shimmer/Gleam rows x ${x.elements} elements (${x.cards} cards)`)
-      ok(x.shiny === 6 && x.withBorder === 6 && x.plainBorder === 0, `sheet ${w} pitch ${x.pitch}: every shiny carries the border, plain none (${x.withBorder}/${x.shiny})`)
-      ok(x.masked && x.gleamUniq === x.gleams && x.gleams === 3, `sheet ${w} pitch ${x.pitch}: each element's Gleam border differs (${x.gleamUniq}/${x.gleams})`)
-      ok(x.gleamMin > x.shimMax * 1.3, `sheet ${w} pitch ${x.pitch}: Gleam = the fuller border, Shimmer the simpler (${x.gleamMin} vs ${x.shimMax} chars)`)
-      ok(x.anim === 'ms-glint' && x.dur === x.per, `sheet ${w} pitch ${x.pitch}: the sweep catches the border on the card's own timer (${x.anim} ${x.dur} = ${x.per})`)
-      ok(x.box[0] > 0 && x.box[1] > 0, `sheet ${w} pitch ${x.pitch}: the border overhangs the card (${x.box})`)
+    console.log(`  sheet ${w} border: ${JSON.stringify(info)}`)
+    ok(info.rows === 'plain:3,shimmer:3,gleam:3', `sheet ${w}: plain / Shimmer / Gleam rows x 3 elements (${info.rows})`)
+    ok(info.sparkG === info.gleams && info.gleams === 3 && info.sparkS === 0, `sheet ${w}: sparkle on every Gleam, none on Shimmer`)
+    ok(/^#[0-9a-f]{6}$/i.test(info.el.trim()), `sheet ${w}: Shimmer tint = its element colour (${info.el})`)
+    ok(info.masked && info.gleamUniq === 3, `sheet ${w}: each element's Gleam border differs (medallions) (${info.gleamUniq}/3)`)
+    ok(info.gleamMin > info.shimMax * 1.3, `sheet ${w}: Gleam = the fuller border, Shimmer the simpler (${info.gleamMin} vs ${info.shimMax} chars)`)
+    ok(info.bAnim === 'ms-glint' && info.bDur === info.per, `sheet ${w}: the sweep catches the border on the card's own timer (${info.bAnim} ${info.bDur} = ${info.per})`)
+    ok(info.box[0] > 0 && info.box[1] > 0, `sheet ${w}: the border overhangs the card (${info.box})`)
+    ok(info.badges === 'Shimmer,Shimmer,Shimmer,Gleam,Gleam,Gleam', `sheet ${w}: canon plates only on shinies (${info.badges})`)
+    for (const k of ['draw', 'pick', 'play', 'win'] as const) {
+      await p.evaluate((kk) => (window as unknown as { __m512: (k: string) => void }).__m512(kk), k)
+      await sleep(120)
+      const f = await p.evaluate(() => ({ shiny: document.querySelectorAll('[data-m512-default] .mshine > .ms-flare[data-flare]').length, plain: document.querySelectorAll('[data-m512-default] .magi-finish-plain .ms-flare').length }))
+      ok(f.shiny === 6 && f.plain === 0, `sheet ${w}: moment ${k} flares all 6 shinies, no plain (${f.shiny}, ${f.plain})`)
     }
+    await sleep(2000)
     await p.screenshot({ path: `${out}/sheet-${w}.jpg`, quality: 90, fullPage: true })
-    if (w === 1280) {
-      // close-up: one Gleam card per pitch (the middle element), sharp at 4x, glint paused mid-crossing so the catch shows
-      const pc = await br.newPage(); pc.on('pageerror', e => errs.push(`closeup: ${e}`))
-      await pc.setViewport({ width: 1280, height: 800, deviceScaleFactor: 4 })
-      await pc.goto(`${url}/magi/shine-mock`, { waitUntil: 'networkidle2', timeout: 120000 }); await pc.waitForSelector('[data-m512-pitch]')
-      await pc.evaluate(() => document.fonts.ready); await sleep(800)
-      // one shared timer, then hold every glint a hair past the middle of its crossing (keyframe 80%..96%)
-      await pc.evaluate(() => document.querySelectorAll<HTMLElement>('.mshine').forEach(e => { e.style.setProperty('--per', '6s'); e.style.setProperty('--del', '0s') }))
-      await sleep(100)
-      await pc.evaluate(() => document.getAnimations().forEach(a => { a.pause(); if (String((a as CSSAnimation).animationName) === 'ms-glint') a.currentTime = 6000 * 0.875 }))
-      await sleep(300)
-      for (const pi of [1, 2]) {
-        const clip = await pc.evaluate((pi) => {
-          const c = document.querySelectorAll<HTMLElement>(`[data-m512-pitch="${pi}"] .mshine-gleam`)[1]
-          const r = c.getBoundingClientRect()
-          return { x: r.left + scrollX - 14, y: r.top + scrollY - 16, width: r.width + 28, height: r.height + 30 }
-        }, pi)
-        await pc.screenshot({ path: `${out}/closeup-pitch${pi}.jpg`, quality: 92, clip })
-      }
-      await pc.close()
+    await p.close()
+
     }
 
-    if (w === 1280) {
-      // sweep strip: pin every card to ONE timer so the strip shows a full sweep across a row
-      await p.evaluate(() => document.querySelectorAll<HTMLElement>('.mshine').forEach(e => { e.style.setProperty('--per', '3s'); e.style.setProperty('--del', '0s') }))
-      // restart the CSS animations on the new timer
-      await p.evaluate(() => document.getAnimations().forEach(a => { try { a.cancel(); a.play() } catch { /* */ } }))
-      const strip = async (name: string, n: number, gap: number) => {
-        for (let i = 0; i < n; i++) {
-          await p.screenshot({ path: `${out}/frames/${name}-${String(i).padStart(2, '0')}.png`, clip: await p.evaluate(() => {
-            const r = document.querySelector('[data-m512-panel="a"]')!.getBoundingClientRect(), r2 = document.querySelector('[data-m512-panel="b"]')!.getBoundingClientRect()
-            return { x: r.left, y: r.top, width: r2.right - r.left, height: r.height }
-          }) })
-          await sleep(gap)
-        }
-      }
-      await strip('sweep', 14, 200)
-      // moments: freeze the glint so only the flare moves
-      await p.evaluate(() => document.getAnimations().forEach(a => { if (String((a as CSSAnimation).animationName).match(/ms-(glint|spark|plate)/)) a.pause() }))
-      for (const k of ['draw', 'pick', 'play', 'win'] as const) {
-        await p.evaluate((kk) => (window as unknown as { __m512: (k: string) => void }).__m512(kk), k)
-        const live = await p.evaluate(() => document.querySelectorAll('[data-m512-ab] .ms-flare[data-flare]').length)
-        ok(live === 12, `moment ${k}: a flare layer on all 12 shiny cards (${live})`)
-        await strip(`flare-${k}`, k === 'win' ? 8 : 5, k === 'win' ? 200 : 140)
-        await sleep(1900)
-      }
+    // 3. signed in: the Cards tab + a packet reveal
+    reset()
+    const q = await page(w, h, true)
+    const click = async (sel: string) => { const el = await q.waitForSelector(sel, { visible: true, timeout: 20000 }); await el!.evaluate(e => e.scrollIntoView({ block: 'center' })); await sleep(150); if (phone) await el!.tap(); else await el!.click() }
+    await q.goto(`${url}/magi`, { waitUntil: 'networkidle2', timeout: 120000 })
+    ok(await poll(async () => !!(await q.$('[data-home-tab="cards"]'))), `${w} hub loaded (signed in)`)
+    await click('[data-home-tab="cards"]')
+    ok(await poll(async () => (await q.$$('[data-finish="gleam"]')).length > 0 && (await q.$$('[data-finish="shimmer"]')).length > 0), `${w} cards tab shows the seeded Shimmer + Gleam`)
+    await sleep(1200)
+    const ct = await audit(q, 'body'); console.log(`  cards tab ${w}: ${JSON.stringify(ct)}`)
+    auditOk(`cards tab ${w}`, ct, 2)
+    ok(ct.plain >= 1, `cards tab ${w}: the plain card is there (${ct.plain})`)
+    await q.screenshot({ path: `${out}/cards-tab-${w}.jpg`, quality: 90 })
+
+    // the packet: open until a shiny turns over (the server rolls; 8 packets of Marks seeded)
+    await click('[data-home-tab="shop"]')
+    let got: { shiny: number; total: number } | null = null
+    for (let i = 0; i < 8; i++) {
+      await click('[data-magi-packet-open]')
+      ok(await poll(async () => (await q.$eval('[data-magi-reveal]', e => e.getAttribute('data-shown')).catch(() => '')) === String(PACKET.cards), 20000), `${w} packet ${i + 1} revealed`)
+      await sleep(1000)
+      const r = await audit(q, '[data-magi-reveal]')
+      const flares = await q.evaluate(() => document.querySelectorAll('[data-magi-reveal] .mshine > .ms-flare[data-flare="draw"]').length)
+      console.log(`  reveal ${w} #${i + 1}: ${JSON.stringify(r)} draw flares ${flares}`)
+      auditOk(`reveal ${w} #${i + 1}`, r, 0)
+      ok(flares === r.shiny, `reveal ${w} #${i + 1}: every revealed shiny got the draw flare (${flares}/${r.shiny})`)
+      if (r.shiny > 0) { got = { shiny: r.shiny, total: r.shiny + r.plain }; break }
+      await click('[data-magi-reveal-done]'); await sleep(500)
+      if (i < 7 && !(await q.$('[data-magi-packet-open]').then(e => e?.isVisible()).catch(() => false))) await click('[data-home-tab="shop"]')
     }
-    await p.close()
+    ok(!!got, `${w}: a packet reveal turned over a shiny (${got ? `${got.shiny}/${got.total}` : 'none in 8 packets'})`)
+    await q.screenshot({ path: `${out}/packet-reveal-${w}.jpg`, quality: 90 })
+    await q.close()
   }
 } finally {
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
