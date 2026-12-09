@@ -10,7 +10,7 @@ import { faceSet, headShapeGeo, drawFaceSet, surf, type HeadShape } from './keep
 import { cartoonHead, drawCartoonFace } from './keeper-heads'
 import { torsoGeo, drawScarf, drawBelt, apronGeo } from './keeper-bodies'
 import type { CartoonHead } from './keeper-heads'
-import { handsModelOn, bakeHand, bodyFrame, inkHull, noteHand, HAND_COLORS } from './hand-model'   // BETA M513 s2
+import { handsModelOn, bakeHand, bodyFrame, bodyGripFrame, inkHull, noteHand, HAND_COLORS } from './hand-model'   // BETA M513 s2
 
 /** BETA M154: a NAMED keeper's own dress over a Look (Bonn, Otto, Tess: friend-looks.ts). Exact colours off the card (the
  *  creator's palette has no sandy-copper) and a few SHAPE-only extras the locked looks need. ★ Never a size or a place: every
@@ -28,6 +28,8 @@ export interface KeeperDress {
   goggles?: boolean
   /** a work apron over the torso's front, this colour (Otto) */
   apron?: string
+  /** BETA M513 s3 (?hands=model): the keeper holds a gun, so the right mitt closes in the grip pose round its handle */
+  grip?: boolean
   /** BETA M301 s2: the OWNER's dev skin, his sculpted pieces in unit-torso space (sculpt-wear.ts): the torso replaces the shape's
    *  torso; a saved scarf / belt replaces the keeper's own. Sized by the same dials, in the same 'body' group. */
   sculpt?: { torso: THREE.BufferGeometry; scarf?: THREE.BufferGeometry; belt?: THREE.BufferGeometry; shoes?: THREE.BufferGeometry; baked?: string[] }
@@ -71,16 +73,19 @@ function flat(g: THREE.Object3D, geo: THREE.BufferGeometry, color: string, pos: 
 /** BETA M513 s2: the modelled mitt on a body: the rest pose hanging at the oval's place, one toon mesh per part + an ink hull
  *  pushed out along the glove's normals; the group keeps the oval's name, so poseKeeper / the gun / keeper-merge find it. */
 export const BODY_HAND_SIZE = 0.11
-function bodyHand(g: THREE.Object3D, s: -1 | 1, color: string, pos: V3, size: number) {
+function bodyHand(g: THREE.Object3D, s: -1 | 1, color: string, pos: V3, size: number, grip = false) {
   const side = s < 0 ? 1 : -1   // s < 0 = the figure's right hand
-  const h = bakeHand('rest', bodyFrame(side), `body${side}`), k = BODY_HAND_SIZE * size, sc: V3 = [k, k, k], rot: V3 = [0, 0, -s * 0.12]
+  const k = BODY_HAND_SIZE * size, sc: V3 = [k, k, k]
+  // s3: a keeper holding a gun closes the right mitt round its handle (dress.grip); the rest hang open
+  const h = grip ? bakeHand('grip', bodyGripFrame(side, k), `bodyg${side}|${k.toFixed(4)}`) : bakeHand('rest', bodyFrame(side), `body${side}`), rot: V3 = grip ? [0, 0, 0] : [0, 0, -s * 0.12]
   const host = put(g, h.glove, color, pos, sc, rot, false, s < 0 ? 'hand-r' : 'hand-l')
   for (const [part, c] of [['stitch', HAND_COLORS.stitch], ['cuff', HAND_COLORS.cuff], ['cord', HAND_COLORS.cord]] as const) put(host, h[part], c, [0, 0, 0], sc, rot, false)
-  const ink = INK_HULLS.get(side) ?? (INK_HULLS.set(side, inkHull(h.glove, 0.035)), INK_HULLS.get(side)!)
+  const ik = grip ? `g${side}|${k.toFixed(4)}` : String(side)
+  const ink = INK_HULLS.get(ik) ?? (INK_HULLS.set(ik, inkHull(h.glove, 0.035)), INK_HULLS.get(ik)!)
   const o = new THREE.Mesh(ink, INK); o.scale.set(...sc); o.rotation.set(...rot); host.add(o)
-  noteHand(host, 'body', 'rest')
+  noteHand(host, 'body', grip ? 'grip' : 'rest')
 }
-const INK_HULLS = new Map<number, THREE.BufferGeometry>()
+const INK_HULLS = new Map<string, THREE.BufferGeometry>()
 
 export interface KeeperBody { group: THREE.Group; height: number; headY: number }
 
@@ -108,7 +113,7 @@ export function buildKeeper(o: Look, p0: Proportions = proportionsFor(o), dress:
   if (dress.apron) put(body, apronGeo(o.torso), dress.apron, [0, base, 0], [tw, TB, wide * 0.8 * p.torsoD], null, true, 'apron')
   for (const s of [-1, 1] as const) {
     const hp: V3 = [s * (0.29 * tw + 0.09 + p.handX), base + TB * 0.32 + p.handY, 0.03 + p.handZ]
-    if (handsModelOn()) bodyHand(g, s, handC, hp, p.hand)   // BETA M513 s2: the stitched leather mitt (?hands=model)
+    if (handsModelOn()) bodyHand(g, s, handC, hp, p.hand, s < 0 && !!dress.grip)   // BETA M513 s2: the stitched leather mitt (?hands=model); s3: the right fist on a held gun
     else put(g, SPH, handC, hp, [0.075 * p.hand, 0.1 * p.hand, 0.06 * p.hand], [0, 0, -s * 0.25], true, s < 0 ? 'hand-r' : 'hand-l')
     // M301 s3: the owner's saved shoes (foot unit space, sculpt.ts shoeToFoot) take the foot's place, group, dials + splay; the
     // right foot wears the SAME shape through an X mirror (keeper-merge keeps a mirrored part facing out)

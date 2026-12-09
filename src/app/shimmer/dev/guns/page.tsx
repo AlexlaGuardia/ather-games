@@ -25,6 +25,7 @@ import { SoundBench } from './sound-bench'
 import { BUILD_DIALS, bakedBuild, gameBuild, BENCH_KITS, builtModel, hasSocket, hasStock, isBenchKit, sightFor, loadBuilds, saveBuild, type GunBuild, type BuildKey, type BenchKitId } from '../../open/shared/gun-build'
 import { BENCH_GUNS, BENCH_ONLY_GUNS, STAT_DIALS, benchGun, heldDps, loadStats, saveStats, type GunStats, type StatKey } from '../../open/shared/gun-bench'
 import { CompareStrip } from './compare'
+import { handsModelOn } from '../../open/shared/hand-model'   // BETA M513 s3
 import { GameBuildSync } from './game-build'
 import { TWIN_DIALS, loadTwinsPlace, saveTwinsPlace, placeTwins, twinCentres, cleanTwinsPlace, twinsAt, twinsAimBlend, isPlaceZero, TWINS_PLACE_BAKED, type TwinsPlace } from '../../open/shared/twins-place'
 
@@ -66,6 +67,18 @@ const GROUPS: { title: string; note: string; show: Preview; knobs: Knob[] }[] = 
     { k: 'L_DZ', label: 'z', min: -0.12, max: 0.12, step: 0.002 },
     { k: 'L_PITCH', label: 'tilt', min: -3.1, max: 3.1, step: 0.01 },
     { k: 'L_ROLL', label: 'roll', min: -3.1, max: 3.1, step: 0.01 },
+  ] },
+]
+// BETA M513 s3 (?hands=model): the modelled mitts' grip fit, in place of the oval gloves' groups (those stay the ovals')
+const MODEL_GROUPS: typeof GROUPS = [
+  { title: 'Right mitt (model)', note: 'the fist on the grip', show: 'hip', knobs: [
+    { k: 'MH', label: 'mitt size', min: 0.4, max: 2, step: 0.01 },
+    { k: 'MR_DX', label: 'x', min: -0.08, max: 0.08, step: 0.001 }, { k: 'MR_DY', label: 'y', min: -0.08, max: 0.08, step: 0.001 }, { k: 'MR_DZ', label: 'z', min: -0.08, max: 0.08, step: 0.001 },
+    { k: 'MR_PITCH', label: 'rake', min: -1.6, max: 1.6, step: 0.01 }, { k: 'MR_YAW', label: 'turn', min: -1.6, max: 1.6, step: 0.01 }, { k: 'MR_ROLL', label: 'roll', min: -1.6, max: 1.6, step: 0.01 },
+  ] },
+  { title: 'Left mitt (model)', note: 'cradling the handguard', show: 'hip', knobs: [
+    { k: 'ML_DX', label: 'x', min: -0.08, max: 0.08, step: 0.001 }, { k: 'ML_DY', label: 'y', min: -0.08, max: 0.08, step: 0.001 }, { k: 'ML_DZ', label: 'z', min: -0.12, max: 0.12, step: 0.001 },
+    { k: 'ML_PITCH', label: 'tilt', min: -1.6, max: 1.6, step: 0.01 }, { k: 'ML_YAW', label: 'turn', min: -1.6, max: 1.6, step: 0.01 }, { k: 'ML_ROLL', label: 'roll', min: -1.6, max: 1.6, step: 0.01 },
   ] },
 ]
 const chip: React.CSSProperties = { background: '#211f2b', border: '1px solid #38344a', color: '#ddd6ea', padding: '5px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer' }
@@ -149,6 +162,8 @@ export default function GunTuner() {
   }, [v2, sight, built])
   const fov = preview === 'aim' && sight ? viewFov(75, OPTICS[V2_SIGHTS[sight].optic]) : 75
   const [ready, setReady] = useState(false)
+  const [modelHands, setModelHands] = useState(false)   // M513 s3: read after mount (no location on the server)
+  useEffect(() => { setModelHands(handsModelOn()) }, [])
   useEffect(() => { loadGunTune(); setReady(true) }, [])
   // M197: this browser's dials only after mount (the server has no localStorage: reading them in the first render broke hydration)
   // M150 s5: the bench's gameplay dials (gun-bench.ts) ride on top of the rhythm; bench only, the game never reads them
@@ -252,7 +267,7 @@ export default function GunTuner() {
             })}
             <button data-stats-reset style={{ ...chip, marginTop: 6 }} onClick={() => setStat(null)}>Reset stats</button>
           </section>
-        {GROUPS.map(g => (
+        {(modelHands ? [...GROUPS.slice(0, -2), ...MODEL_GROUPS] : GROUPS).map(g => (
           <section key={g.title} style={{ marginBottom: 12 }}>
             <button onClick={() => setPreview(g.show)} style={{ all: 'unset', cursor: 'pointer', display: 'block' }}>
               <span className="gx-label" style={{ fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: preview === g.show ? '#e8b04a' : '#c8b98a' }}>{g.title}</span>

@@ -3,6 +3,7 @@
 // is the thumb alone, a grip closes every finger), the rig carries exactly the bone map's eight joints, the bake stays light,
 // and the left hand is the right one mirrored.
 import * as THREE from 'three'
+import { FIST_HOLE, gripPlace, gripQuat, halfWidthAt, bodyGripFrame, BODY_GRIP_AT, poseHandRig, HAND_POSES as HP2 } from './hand-model'
 import { HAND_POSES, HAND_POSE_IDS, HAND_BONES, DIGITS, HAND_PARTS, buildHandRig, tipOf, bakeHand, fpFrame, bodyFrame, handsModelOn, inkHull, type HandPose } from './hand-model'
 
 let pass = 0
@@ -40,9 +41,13 @@ ok(ext(P.point, 'index') && curl(P.point, 'middle') && curl(P.point, 'flipper'),
 ok(ext(P.peace, 'index') && ext(P.peace, 'middle') && curl(P.peace, 'flipper'), 'peace: index + middle up, the flipper down')
 ok(tipOf(P.peace, 'index').x - tipOf(P.peace, 'middle').x > 0.35, `peace: the two fingers split into a V (${(tipOf(P.peace, 'index').x - tipOf(P.peace, 'middle').x).toFixed(2)})`)
 ok(curl(P.thumbs, 'index') && curl(P.thumbs, 'middle') && curl(P.thumbs, 'flipper'), 'thumbs: every finger in a fist')
-const th = tipOf(P.thumbs, 'thumb'), thRest = tipOf(P.point, 'thumb')
-ok(th.x > 0.85, `thumbs: the thumb stands out past the palm's edge (x ${th.x.toFixed(2)})`)
-ok(th.x - thRest.x > 0.3, 'thumbs: the thumb is out, not tucked as in point')
+// s3 (meaning changed): s2 asserted the thumb out SIDEWAYS (+x), which is what read sideways on the sheet. A thumbs-up stands the
+// thumb UP: in the pose's own frame (fingers-up, as every sheet / body draws a hand) the thumb tip is the top of the hand, well
+// above every curled finger, and the fist is on its side (turned about the palm's normal).
+const th = tipOf(P.thumbs, 'thumb'), top = Math.max(...(['index', 'middle', 'flipper'] as const).map(d => tipOf(P.thumbs, d).z))
+ok(th.z > 0.85 && th.z - top > 0.3, `thumbs: the thumb stands UP, the hand's top (z ${th.z.toFixed(2)} vs fingers ${top.toFixed(2)})`)
+ok(Math.abs(th.x) < 0.45, `thumbs: the thumb is not out to the side (x ${th.x.toFixed(2)})`)
+ok(tipOf(P.point, 'thumb').z < tipOf(P.point, 'index').z, 'point: the thumb stays below the pointing index (no turn on point)')
 
 // 4. the bake: light, every part present, the left hand = the right mirrored
 const R = bakeHand('grip', fpFrame(1, 0.1), 't-fp-r'), L = bakeHand('grip', fpFrame(-1, 0.1), 't-fp-l')
@@ -58,6 +63,42 @@ ok(bb.max.y - bb.min.y > bb.max.x - bb.min.x, 'body frame: the rest hand hangs (
 ok(Math.abs((bb.max.y + bb.min.y) / 2) < 0.5, 'body frame: centred near the oval\'s old centre')
 const hull = inkHull(body.glove, 0.03); hull.computeBoundingBox()
 ok(hull.boundingBox!.max.y > bb.max.y && hull.attributes.position.count === body.glove.attributes.position.count, 'ink hull: pushed out, same vertex count')
+
+// 6. s3 THE GRIP FIT: the fist's hole really is between the palm and the curled middle finger (the handle goes through it)
+{
+  const r2 = buildHandRig(); poseHandRig(r2, HP2.grip)
+  const m1 = new THREE.Vector3().setFromMatrixPosition(r2.joints['middle-1'].matrixWorld), m2 = new THREE.Vector3().setFromMatrixPosition(r2.joints['middle-2'].matrixWorld)
+  const tip = tipOf(HP2.grip, 'middle'), h = new THREE.Vector3(...FIST_HOLE)
+  ok(h.y < -0.23 && h.y > m2.y, `fist hole: below the palm face, above the finger's knuckle (${h.y} in -0.23..${m2.y.toFixed(2)})`)
+  ok(h.z < m1.z && h.z > tip.z, `fist hole: between the curled tip and the knuckles in z (${tip.z.toFixed(2)} < ${h.z} < ${m1.z.toFixed(2)})`)
+  // gripPlace closes the hole on the anchor, for either hand, any turn / nudge
+  const pos = new THREE.Vector3(), q = new THREE.Quaternion(), size = 0.075 * 1.3
+  for (const [side, role] of [[1, 'trigger'], [-1, 'support']] as const) for (const fit of [[0, 0, 0, 0, 0, 0], [0.01, -0.02, 0.03, 0.6, 0.6, -0.4]]) {
+    gripPlace(side, role, [0.1, -0.2, -0.3], size, fit, pos, q)
+    const w = new THREE.Vector3(...FIST_HOLE).applyMatrix4(fpFrame(side, size)).applyQuaternion(q).add(pos)
+    ok(w.distanceTo(new THREE.Vector3(0.1 + fit[0], -0.2 + fit[1], -0.3 + fit[2])) < 1e-9, `gripPlace ${role}: the fist's hole on the anchor + nudge (${fit.join(',')})`)
+  }
+  // the handle's axis (model X = the fist's through-line) lies along the gun's: the trigger's grip stands UP (thumb up, the right hand),
+  // the support's runs along the barrel; the support mitt's back faces out LEFT (the lens side), the trigger's out right
+  const axis = (side: 1 | -1, role: 'trigger' | 'support', v: [number, number, number]) => new THREE.Vector3(...v).applyMatrix4(fpFrame(side, 1)).normalize().applyQuaternion(gripQuat(role))
+  ok(axis(1, 'trigger', [1, 0, 0]).y > 0.99, 'trigger: the thumb up the grip')
+  ok(axis(1, 'trigger', [0, 0, 1]).z < -0.99, 'trigger: the fingers round the front of the grip (forward)')
+  ok(axis(1, 'trigger', [0, 1, 0]).x > 0.99, 'trigger: the back of the mitt out to the right')
+  ok(Math.abs(axis(-1, 'support', [1, 0, 0]).z) > 0.99, 'support: the fist runs along the barrel')
+  ok(axis(-1, 'support', [0, 1, 0]).x < -0.9, 'support: the back of the mitt out to the left (to the lens)')
+  ok(axis(-1, 'support', [0, 0, 1]).y > 0.9, 'support: the fingers up and over the handguard')
+  // halfWidthAt: the gun's own table moves the support anchor out by the handguard's half-width
+  const parts = [{ o: [0, 0, -0.1], s: [0.05, 0.065, 0.3] }, { o: [0, -0.085, -0.13], s: [0.03, 0.12, 0.04], shape: 'box' }, { o: [0, 0, -0.1], s: [0.2, 0.2, 0.2], shape: 'poly' }]
+  ok(Math.abs(halfWidthAt(parts, [0, -0.04, -0.2]) - 0.025) < 1e-9, `halfWidthAt: the receiver's half-width at the foregrip (${halfWidthAt(parts, [0, -0.04, -0.2])})`)
+  ok(halfWidthAt(parts, [0, 1, 1]) === 0.022, 'halfWidthAt: nothing there = the typical 0.022')
+  ok(Math.abs(halfWidthAt([{ o: [0, 0, 0], s: [0.09, 0.1, 0.4] }], [0, 0, 0]) - 0.045) < 1e-9, 'halfWidthAt: a fat Breacher sits its mitt wider')
+  // a keeper BODY holding a gun: the right fist's hole lands on the prop's grip (BODY_GRIP_AT, in hand units), the handle stands up
+  const k = 0.11, bf = bodyGripFrame(1, k), hw = new THREE.Vector3(...FIST_HOLE).applyMatrix4(bf).multiplyScalar(k)
+  ok(hw.distanceTo(new THREE.Vector3(...BODY_GRIP_AT)) < 1e-9, `body grip: the fist's hole on the held gun's grip (${hw.toArray().map(v => v.toFixed(3))})`)
+  const up = new THREE.Vector3(1, 0, 0).transformDirection(bf), back = new THREE.Vector3(0, 1, 0).transformDirection(bf)
+  ok(up.y > 0.99 && back.x < -0.99, 'body grip: the handle up, the back of the right mitt out (-x, the figure\'s right)')
+  const bg = bakeHand('grip', bf, 't-bodyg'); ok(bg.glove.attributes.position.count > 0, 'body grip: bakes')
+}
 
 // 5. the flag
 ok(handsModelOn('?hands=model') && !handsModelOn('') && !handsModelOn('?hands=oval') && !handsModelOn('?x=1&hands=model2'), '?hands=model is the only switch')

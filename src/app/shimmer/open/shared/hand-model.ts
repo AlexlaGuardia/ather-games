@@ -21,7 +21,10 @@ export const HAND_POSE_IDS: readonly HandPoseId[] = ['rest', 'grip', 'point', 'p
 export type Digit = 'index' | 'middle' | 'flipper' | 'thumb'
 export const DIGITS: readonly Digit[] = ['index', 'middle', 'flipper', 'thumb']
 /** a finger: [root curl, tip curl, root spread] (deg); the thumb: [root x, root y, root z, tip curl] (deg) */
-export interface HandPose { index: [number, number, number]; middle: [number, number, number]; flipper: [number, number, number]; thumb: [number, number, number, number] }
+export interface HandPose { index: [number, number, number]; middle: [number, number, number]; flipper: [number, number, number]; thumb: [number, number, number, number]
+  /** M513 s3: the whole hand turned about the model Y (the palm's normal), deg: a thumbs-up turns its fist on its side so the thumb rides
+   *  the fingers' axis ("up" in every fingers-up frame); s2's sheet drew it fingers-up and the thumb read sideways */
+  turn?: number }
 
 /** ★ The pose table (the s1 blockout's POSES, word for word, so the concept sheet Alex picked from IS these hands). */
 export const HAND_POSES: Record<HandPoseId, HandPose> = {
@@ -29,7 +32,7 @@ export const HAND_POSES: Record<HandPoseId, HandPose> = {
   grip:   { index: [55, 50, 0],  middle: [95, 100, 0], flipper: [95, 100, 0], thumb: [35, -35, 0, 25] },
   point:  { index: [0, 0, 0],    middle: [92, 105, 0], flipper: [92, 105, 0], thumb: [40, -60, 0, 20] },
   peace:  { index: [0, 0, 13],   middle: [0, 0, -13],  flipper: [92, 105, 0], thumb: [45, -70, 0, 15] },
-  thumbs: { index: [92, 105, 0], middle: [92, 105, 0], flipper: [92, 105, 0], thumb: [0, 82, 0, 0] },
+  thumbs: { index: [92, 105, 0], middle: [92, 105, 0], flipper: [92, 105, 0], thumb: [0, 82, 0, 0], turn: -90 },   // s3: the fist on its side, thumb up
 }
 
 /** ★ The bone map: digit -> its two joint nodes (root, tip), the names the rig's groups carry (a probe / the tuner finds them). */
@@ -102,6 +105,7 @@ export function poseHandRig(rig: HandRig, pose: HandPose) {
   }
   const [tx, ty, tz, tc] = pose.thumb, [a, b] = HAND_BONES.thumb
   rig.joints[a].rotation.set(D(tx), D(ty), D(tz)); rig.joints[b].rotation.set(D(tc), 0, 0)
+  rig.root.rotation.set(0, D(pose.turn ?? 0), 0)
   rig.root.updateMatrixWorld(true)
 }
 
@@ -128,6 +132,61 @@ export function bodyFrame(side: 1 | -1): THREE.Matrix4 {
   // the hand's centre (palm + fingers + cuff) sits on the origin, where the oval's centre was
   m.multiply(new THREE.Matrix4().makeTranslation(0, 0, -0.35))
   return side === 1 ? m : new THREE.Matrix4().makeScale(-1, 1, 1).multiply(m)
+}
+
+// ── M513 s3: THE GRIP FIT. The grip pose closes the fist round a handle that runs along the model X (thumb side to flipper side)
+//    through FIST_HOLE (forward kinematics, test 6: between the palm and the curled middle finger). gripQuat turns the first-person
+//    hand (fpFrame) so that handle axis lies along the gun's: the TRIGGER hand (right) on the pistol grip, handle up, the back of the
+//    mitt out to the right, fingers round the front; the SUPPORT hand (left) on the handguard's left side, fingers over its top,
+//    thumb back along the barrel, the back of the mitt out to the left (to the lens). fp-gun places it per gun (GunTune MR_* / ML_*:
+//    the tune's own nudges + turn on top, set per gun in GUN_MODEL_FIT, live on the gun bench). Held frame = fp-gun's: the gun
+//    points -Z, up +Y, right +X.
+export const FIST_HOLE: readonly [number, number, number] = [0, -0.3, 0.28]
+export type GripRole = 'trigger' | 'support'
+/** the hand's rotation in the held frame (the hand group's quaternion), before the per-gun turn */
+export function gripQuat(role: GripRole): THREE.Quaternion {
+  // columns = where the FP frame's X / Y / Z go. FP (fpFrame): X = -thumb (right) / +thumb (left), Y = fingers, Z = the back.
+  const m = new THREE.Matrix4()
+  if (role === 'trigger') m.makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0))
+  else {
+    // s3 shots: palm on the handguard's left side, the fingers up and over its top, the thumb back along it, the wrist down: the
+    // back of the mitt faces the lens (up-left of the gun) and the cuff is seen side-on (cradled from below, it was end-on, a disc)
+    const back = new THREE.Vector3(-0.95, 0.3, 0).normalize(), thumb = new THREE.Vector3(0, 0, 1)
+    m.makeBasis(thumb, new THREE.Vector3().crossVectors(back, thumb), back)
+  }
+  return new THREE.Quaternion().setFromRotationMatrix(m)
+}
+/** The hand group's pose so FIST_HOLE sits on `anchor` (held frame, m): pos = anchor + nudge - turn*Q*fp(hole)*size.
+ *  fit = [dx, dy, dz, pitch, yaw, roll] (m, rad; the turn is applied in the held frame, about the handle). */
+export function gripPlace(side: 1 | -1, role: GripRole, anchor: readonly [number, number, number], size: number, fit: readonly number[], pos: THREE.Vector3, quat: THREE.Quaternion) {
+  const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(fit[3], fit[4], fit[5], 'XYZ'))
+  quat.copy(turn).multiply(gripQuat(role))
+  const hole = new THREE.Vector3(...FIST_HOLE).applyMatrix4(fpFrame(side, size)).applyQuaternion(quat)
+  pos.set(anchor[0] + fit[0] - hole.x, anchor[1] + fit[1] - hole.y, anchor[2] + fit[2] - hole.z)
+}
+
+/** The gun's half-width (m, its own frame) at a point: the widest box-like part (box / cyl / tube) whose y-z extent holds the point
+ *  (a little slack). The support mitt's palm sits on the handguard's LEFT SIDE, so its anchor is the foregrip point moved out by this:
+ *  a fat Breacher's mitt sits wider than a thin Repeater's, from the gun's own table. None found = 0.022 (a typical handguard). */
+export function halfWidthAt(parts: readonly { o: readonly number[]; s: readonly number[]; shape?: string }[], pt: readonly number[]): number {
+  let hw = 0
+  for (const p of parts) {
+    if (p.shape && p.shape !== 'box' && p.shape !== 'cyl' && p.shape !== 'tube') continue
+    if (Math.abs(pt[1] - p.o[1]) <= p.s[1] / 2 + 0.015 && Math.abs(pt[2] - p.o[2]) <= p.s[2] / 2 + 0.01) hw = Math.max(hw, Math.abs(p.o[0]) + p.s[0] / 2)
+  }
+  return hw || 0.022
+}
+
+/** M513 s3: a keeper BODY holding a gun (another player, third person): the right mitt in the grip pose, its fist round the held
+ *  gun's handle. keeper-figure-view puts the gun prop's grip at the hand + BODY_GRIP_AT (m), so the fist's hole goes there (in
+ *  hand units: / BODY_HAND_SIZE); the handle (model X) stands up, the fingers wrap forward (+Z), the back of the mitt faces out. */
+export const BODY_GRIP_AT: readonly [number, number, number] = [0, 0, 0.04]   // held-gun-prop: the grip box sits ~(0, 0, -0.02) off the prop's origin (turned), the prop at the hand + (0, 0.02, 0.06)
+export function bodyGripFrame(side: 1 | -1, handSize: number): THREE.Matrix4 {
+  // side 1 = the figure's right hand, at -X: the back of the mitt faces -X; the left hand is its mirror
+  const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1))
+  if (side === -1) m.premultiply(new THREE.Matrix4().makeScale(-1, 1, 1))
+  const hole = new THREE.Vector3(...FIST_HOLE).applyMatrix4(m)
+  return new THREE.Matrix4().makeTranslation(BODY_GRIP_AT[0] / handSize - hole.x, BODY_GRIP_AT[1] / handSize - hole.y, BODY_GRIP_AT[2] / handSize - hole.z).multiply(m)
 }
 
 export type BakedHand = Record<HandPart, THREE.BufferGeometry> & { tris: number }

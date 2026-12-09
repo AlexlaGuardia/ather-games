@@ -8,7 +8,8 @@ import * as THREE from 'three'
 import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
 import { buildKeeper, poseKeeper } from './keeper-figure'
 import { mergeKeeper, disposeMergedKeeper } from './keeper-merge'
-import { gunProp, TWIN_L } from './held-gun-prop'   // M27 slice 4: a peer's held gun on the right hand; M152 s2: the Twins' left gun on the left
+import { gunProp, TWIN_L } from './held-gun-prop'
+import { handsModelOn } from './hand-model'   // BETA M513 s3   // M27 slice 4: a peer's held gun on the right hand; M152 s2: the Twins' left gun on the left
 import type { Look } from './keeper-look'
 import { proportionsFor, type Proportions } from './keeper-proportions'
 import type { SculptWear } from './sculpt-wear'   // BETA M301 s2: the owner's dev skin
@@ -55,7 +56,8 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
   /** BETA M295: the CLIP_PROBE key this figure reports under */
   probe?: string }) {
   // M154 follow-up: merged after sizing (keeper-merge.ts), so the dials still drive everything and a new look / shape re-merges
-  const bodyNear = useMemo(() => mergeKeeper(sculpt ? buildKeeper(look, shape ?? proportionsFor(look), { sculpt }) : shape ? buildKeeper(look, shape) : buildKeeper(look)), [look, shape, sculpt])
+  const grip = !!gun && handsModelOn()   // BETA M513 s3: a held gun closes the modelled right mitt round it
+  const bodyNear = useMemo(() => mergeKeeper(sculpt ? buildKeeper(look, shape ?? proportionsFor(look), grip ? { sculpt, grip } : { sculpt }) : grip ? buildKeeper(look, shape ?? proportionsFor(look), { grip }) : shape ? buildKeeper(look, shape) : buildKeeper(look)), [look, shape, sculpt, grip])
   const body = bodyNear
   // M302: the owner's FAR body (his baked FAR pieces), shown instead of the near one beyond FAR_M from the camera (one figure, two LODs)
   const farBody = useMemo(() => (sculpt?.far ? mergeKeeper(buildKeeper(look, shape ?? proportionsFor(look), { sculpt: sculpt.far })) : null), [look, shape, sculpt])

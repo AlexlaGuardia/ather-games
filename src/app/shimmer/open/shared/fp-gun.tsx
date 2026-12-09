@@ -24,7 +24,8 @@ import { OPT } from './keeper-look'
 import { useEffect, useImperativeHandle, useMemo, useRef, forwardRef } from 'react'
 import * as THREE from 'three'
 import { useThree, useFrame } from '@react-three/fiber'
-import { buildHand, tintMittens, ORDER, SEAT_COLOR } from './open-hands'
+import { buildHand, tintMittens, ORDER, SEAT_COLOR, FP_MODEL_SIZE } from './open-hands'
+import { handsModelOn, gripPlace, halfWidthAt } from './hand-model'   // BETA M513 s3: the modelled mitts' per-gun grip
 import { gemGlow } from './morel'   // M33: the gem on the gun hand pulses as the rounds change
 import { OPTICS, opticOf, lensFov, isIrons, type Optic } from './optics'
 import { lensWarmKey, newVeil, veilUp, veilDown, veilMayLift } from './lens-warm'   // M509 s2, s3
@@ -55,6 +56,12 @@ export interface GunTune {
   HAND: number
   R_DX: number; R_DY: number; R_DZ: number; R_PITCH: number; R_ROLL: number
   L_DX: number; L_DY: number; L_DZ: number; L_PITCH: number; L_ROLL: number
+  /** BETA M513 s3 (?hands=model only): the modelled mitts' grip fit, read in place of HAND / R_* / L_* (those stay the ovals'). MH = the
+   *  mitt's size; MR_* the trigger hand on the grip, ML_* the support hand on the handguard: nudges (m) + a turn (rad) on top of
+   *  hand-model gripPlace, which closes the fist's hole on the gun's grip / foregrip point. */
+  MH: number
+  MR_DX: number; MR_DY: number; MR_DZ: number; MR_PITCH: number; MR_YAW: number; MR_ROLL: number
+  ML_DX: number; ML_DY: number; ML_DZ: number; ML_PITCH: number; ML_YAW: number; ML_ROLL: number
 }
 export const GUN_DEFAULTS: Readonly<GunTune> = {
   S: 0.55,                      // the gun's scale against its real size
@@ -68,6 +75,22 @@ export const GUN_DEFAULTS: Readonly<GunTune> = {
   // the gloves on the gun, offsets from each model's grip / foregrip point (metres) + their turn (radians)
   R_DX: 0.008, R_DY: -0.012, R_DZ: 0.012, R_PITCH: -0.35, R_ROLL: -0.45,
   L_DX: -0.006, L_DY: -0.02, L_DZ: 0, L_PITCH: 0.15, L_ROLL: 0.55,
+  // M513 s3: the modelled mitts (?hands=model): the grip raked back a little, the trigger fist tipped so its wrist drops back, down and out right (straight back = the cuff end-on, a disc)
+  MH: 1, MR_DX: 0, MR_DY: 0, MR_DZ: 0, MR_PITCH: 0.6, MR_YAW: 0.6, MR_ROLL: 0,
+  ML_DX: 0, ML_DY: 0, ML_DZ: 0, ML_PITCH: 0, ML_YAW: 0, ML_ROLL: 0,
+}
+/** BETA M513 s3: the modelled mitts' keys (not on Alex's M265 bench pastes: those carry the oval gloves' HAND / R_* / L_*) */
+export const MODEL_FIT_KEYS: readonly (keyof GunTune)[] = ['MH', 'MR_DX', 'MR_DY', 'MR_DZ', 'MR_PITCH', 'MR_YAW', 'MR_ROLL', 'ML_DX', 'ML_DY', 'ML_DZ', 'ML_PITCH', 'ML_YAW', 'ML_ROLL']
+/** BETA M513 s3: each gun's modelled-mitt fit (?hands=model), over GUN_DEFAULTS' M* and under this browser's bench moves. */
+//   s3 bench shots (docs/looks/m513-s3-2026-12-09): at the hip the Spitter's / Backbone's grip sits below the frame, so their support
+//   mitt carries the read: a size up, and forward + down off the brass drum that hid it.
+export const GUN_MODEL_FIT: Readonly<Record<string, Partial<GunTune>>> = {
+  repeater: { MH: 1 },
+  spitter: { MH: 1.3, ML_DY: -0.016, ML_DZ: -0.05 },
+  backbone: { MH: 1.3, ML_DY: -0.012, ML_DZ: -0.06 },
+  'charred-rifle': { MH: 1.2, ML_DZ: -0.03 },
+  lance: { MH: 1.2, ML_DZ: -0.03 },
+  roar: { MH: 1.15 },
 }
 // ★ PER GUN (Alex 11-19, tuning the Repeater: "do I have to pass you the values for each one"). The tune used to be ONE set for
 //   every gun, so tuning the Repeater moved the Breacher too. Now: GUN_DEFAULTS is the base, GUN_BAKED[id] is a gun's tuned
@@ -109,9 +132,9 @@ export const GUN_TUNE_KEYS = Object.keys(GUN_DEFAULTS) as (keyof GunTune)[]
 let holds: Record<string, Partial<GunTune>> = {}   // M149 preview only: how an UNTUNED gun's new model sits, under every baked / saved tune
 let tuned: Record<string, Partial<GunTune> & Rhythm> = {}, curGun = ''
 /** what a gun is WITHOUT this browser's moves (the tuner greys a value that matches it) */
-export const defaultsFor = (id: string): GunTune => ({ ...GUN_DEFAULTS, ...(GUN_BAKED[id] ?? {}) })
+export const defaultsFor = (id: string): GunTune => ({ ...GUN_DEFAULTS, ...(GUN_BAKED[id] ?? {}), ...(GUN_MODEL_FIT[id] ?? {}) })
 function apply() {
-  const t = { ...GUN_DEFAULTS, ...(holds[curGun] ?? {}), ...(GUN_BAKED[curGun] ?? {}), ...(tuned[curGun] ?? {}) }
+  const t = { ...GUN_DEFAULTS, ...(holds[curGun] ?? {}), ...(GUN_BAKED[curGun] ?? {}), ...(GUN_MODEL_FIT[curGun] ?? {}), ...(tuned[curGun] ?? {}) }
   for (const k of GUN_TUNE_KEYS) VM[k] = typeof t[k] === 'number' && Number.isFinite(t[k]) ? t[k]! : GUN_DEFAULTS[k]
 }
 /** the gun in hand changed (fp-gun's step calls this; the tuner calls it when you pick a gun) */
@@ -345,7 +368,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     const R = buildHand(1, gem, undefined, 'grip'), L = buildHand(-1, null, undefined, 'grip')   // M513 s2: ?hands=model closes the mitts on the gun
     R.scale.setScalar(VM.HAND); L.scale.setScalar(VM.HAND)
     held.add(R, L); root.add(sentinel, held); root.visible = false
-    return { root, held, R, L, gem, model: null as THREE.Group | null, key: '' }
+    return { root, held, R, L, gem, model: null as THREE.Group | null, key: '', fit: handsModelOn() }
   }, [])
   const keeperLook = useLook()
   useEffect(() => { const c = OPT.accent[keeperLook.accent]; tintMittens(rig.R, c); tintMittens(rig.L, c) }, [keeperLook.accent, rig])   // M29: the keeper's mittens hold the gun
@@ -489,9 +512,22 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       }
       // the gloves on the gun (every frame, so the tuner moves them): the right fist wraps the grip from behind and below, the
       // left cups the foregrip, both under the sight line, never over it
-      rig.model!.scale.setScalar(VM.S); rig.R.scale.setScalar(VM.HAND); rig.L.scale.setScalar(VM.HAND)
-      rig.R.position.set(m.grip[0] * VM.S + VM.R_DX, m.grip[1] * VM.S + VM.R_DY, m.grip[2] * VM.S + VM.R_DZ); rig.R.rotation.set(VM.R_PITCH, 0, VM.R_ROLL)
-      rig.L.position.set(m.fore[0] * VM.S + VM.L_DX, m.fore[1] * VM.S + VM.L_DY, m.fore[2] * VM.S + VM.L_DZ); rig.L.rotation.set(VM.L_PITCH, 0, VM.L_ROLL)
+      rig.model!.scale.setScalar(VM.S)
+      if (rig.fit) {   // ★ BETA M513 s3 (?hands=model): the modelled mitts close on THIS gun: the fist's hole on its grip / foregrip point
+        const S = VM.S, size = FP_MODEL_SIZE * VM.MH, A = (p: readonly number[]) => [p[0] * S, p[1] * S, p[2] * S] as const
+        gripPlace(1, 'trigger', A(m.grip), size, [VM.MR_DX, VM.MR_DY, VM.MR_DZ, VM.MR_PITCH, VM.MR_YAW, VM.MR_ROLL], rig.R.position, rig.R.quaternion)
+        // a pair (the Twins): the left mitt is a second trigger hand, on the left gun's grip (the oval tune's L offset finds it)
+        //   (the right hand's fit, mirrored across x: the left group = mirror x R x mirror, so q -> (x, -y, -z, w))
+        if (i.gun.pair) {
+          gripPlace(1, 'trigger', [-(m.grip[0] * S + VM.L_DX), m.grip[1] * S, m.grip[2] * S], size, [VM.MR_DX, VM.MR_DY, VM.MR_DZ, VM.MR_PITCH, VM.MR_YAW, VM.MR_ROLL], rig.L.position, rig.L.quaternion)
+          rig.L.position.x *= -1; rig.L.quaternion.set(rig.L.quaternion.x, -rig.L.quaternion.y, -rig.L.quaternion.z, rig.L.quaternion.w)
+        } else gripPlace(-1, 'support', A([m.fore[0] - halfWidthAt(m.parts, m.fore), m.fore[1], m.fore[2]]), size, [VM.ML_DX, VM.ML_DY, VM.ML_DZ, VM.ML_PITCH, VM.ML_YAW, VM.ML_ROLL], rig.L.position, rig.L.quaternion)
+        rig.R.scale.setScalar(VM.MH); rig.L.scale.setScalar(VM.MH)
+      } else {
+        rig.R.scale.setScalar(VM.HAND); rig.L.scale.setScalar(VM.HAND)
+        rig.R.position.set(m.grip[0] * VM.S + VM.R_DX, m.grip[1] * VM.S + VM.R_DY, m.grip[2] * VM.S + VM.R_DZ); rig.R.rotation.set(VM.R_PITCH, 0, VM.R_ROLL)
+        rig.L.position.set(m.fore[0] * VM.S + VM.L_DX, m.fore[1] * VM.S + VM.L_DY, m.fore[2] * VM.S + VM.L_DZ); rig.L.rotation.set(VM.L_PITCH, 0, VM.L_ROLL)
+      }
       // the sights: ease in / out; reloading drops you out
       const aiming = i.aiming && !i.reloading
       adsT = Math.max(0, Math.min(1, adsT + (aiming ? d / VM.ADS_IN : -d / VM.ADS_OUT)))
@@ -565,7 +601,11 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   useEffect(() => { loadGunTune() }, [])   // this browser's tune from /shimmer/dev/guns
   useEffect(() => {
     ;(window as unknown as { __fpGun?: unknown }).__fpGun = { ads: () => adsT, optic: () => optic?.id ?? null, shown: () => rig.root.visible, key: () => rig.key, mark: () => (look ? `${look.mark}:${look.tint}` : null), glow: () => glow, kick: () => st.current.punch, hands: () => firedHands.join(''), model: () => { let tris = 0, draws = 0; rig.model?.traverse(x => { if (x instanceof THREE.Mesh && x.visible) { draws++; tris += (x.geometry.index ? x.geometry.index.count : x.geometry.attributes.position.count) / 3 } })
-      return lastModel && rig.root.visible !== undefined ? { family: isFamilyModel(lastModel), old: oldGuns(), parts: lastModel.parts.length, tris: Math.round(tris), draws } : null }, twins: () => { const tw = rig.model?.userData.twins as Record<'left' | 'right', { flash: THREE.Mesh }> | undefined; if (!tw) return null; const scr = (o: THREE.Object3D) => { const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }; const op = (o: THREE.Mesh) => Math.round((o.material as THREE.MeshBasicMaterial).opacity * 100) / 100; return { kick: { left: st.current.kickL, right: st.current.kickR }, at: { left: st.current.atL, right: st.current.atR }, flash: { left: op(tw.left.flash), right: op(tw.right.flash) }, muzzle: { left: scr(tw.left.flash), right: scr(tw.right.flash) }, rigKick: st.current.kick } },   /* M269 */ twinsRunes: () => twinRunes(sigilOf(getLoadout(), 'twins').runes),   /* M152 s2: the pair's one core, rune 1 left, rune 2 right */ aimStep: () => twinsAimBlend(adsT), run: () => st.current.run,   /* M369: the run pose, 0 up .. 1 low ready */ reload: () => ({ gun: rl.current.gun, style: rl.current.gun ? styleOf(rl.current.gun) : null, u: Math.round(rl.current.u * 1e3) / 1e3, w: Math.round(rl.current.w * 1e3) / 1e3, mag: Math.round(poseMag(rlOut.current) * 1e4) / 1e4, held: rig.held.rotation.toArray().slice(0, 3), L: rig.L.position.toArray(), R: rig.R.position.toArray() }),   /* M369 s2: the reload pose */ lens: () => lensCost.current, lensWarm: () => ({ ...LENS_WARM, at: warm.current.at, left: warm.current.q.length, keys: warm.current.done.size, objs: warm.current.objs, maxMs: Math.round(warm.current.max), veil: { on: LENS_VEIL.on, owns: LENS_VEIL.owns, warmed: LENS_VEIL.warmed, last: LENS_VEIL.last } }), ...(process.env.NODE_ENV !== 'production' ? { preview: previewGunModel, info: () => ({ ...gl.info.render }) } : {}), pos: () => rig.held.position.toArray(), aim: () => { const v = new THREE.Vector3(0, lastSight.y, lastSight.z); rig.model?.localToWorld(v); v.project(camera); return [v.x, v.y] }, post: () => { if (!lastPost || !rig.model) return null; const v = new THREE.Vector3(0, lastPost[0], lastPost[1]); rig.model.localToWorld(v); v.project(camera); return [v.x, v.y] }, irons: () => isIrons(optic?.id), vm: () => ({ ...VM }) }   // M190: the hold in use (read only)
+      return lastModel && rig.root.visible !== undefined ? { family: isFamilyModel(lastModel), old: oldGuns(), parts: lastModel.parts.length, tris: Math.round(tris), draws } : null }, twins: () => { const tw = rig.model?.userData.twins as Record<'left' | 'right', { flash: THREE.Mesh }> | undefined; if (!tw) return null; const scr = (o: THREE.Object3D) => { const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }; const op = (o: THREE.Mesh) => Math.round((o.material as THREE.MeshBasicMaterial).opacity * 100) / 100; return { kick: { left: st.current.kickL, right: st.current.kickR }, at: { left: st.current.atL, right: st.current.atR }, flash: { left: op(tw.left.flash), right: op(tw.right.flash) }, muzzle: { left: scr(tw.left.flash), right: scr(tw.right.flash) }, rigKick: st.current.kick } },   /* M269 */ twinsRunes: () => twinRunes(sigilOf(getLoadout(), 'twins').runes),   /* M152 s2: the pair's one core, rune 1 left, rune 2 right */ aimStep: () => twinsAimBlend(adsT), run: () => st.current.run,   /* M369: the run pose, 0 up .. 1 low ready */ reload: () => ({ gun: rl.current.gun, style: rl.current.gun ? styleOf(rl.current.gun) : null, u: Math.round(rl.current.u * 1e3) / 1e3, w: Math.round(rl.current.w * 1e3) / 1e3, mag: Math.round(poseMag(rlOut.current) * 1e4) / 1e4, held: rig.held.rotation.toArray().slice(0, 3), L: rig.L.position.toArray(), R: rig.R.position.toArray() }),   /* M369 s2: the reload pose */ lens: () => lensCost.current, lensWarm: () => ({ ...LENS_WARM, at: warm.current.at, left: warm.current.q.length, keys: warm.current.done.size, objs: warm.current.objs, maxMs: Math.round(warm.current.max), veil: { on: LENS_VEIL.on, owns: LENS_VEIL.owns, warmed: LENS_VEIL.warmed, last: LENS_VEIL.last } }), ...(process.env.NODE_ENV !== 'production' ? { preview: previewGunModel, info: () => ({ ...gl.info.render }) } : {}), pos: () => rig.held.position.toArray(), aim: () => { const v = new THREE.Vector3(0, lastSight.y, lastSight.z); rig.model?.localToWorld(v); v.project(camera); return [v.x, v.y] }, post: () => { if (!lastPost || !rig.model) return null; const v = new THREE.Vector3(0, lastPost[0], lastPost[1]); rig.model.localToWorld(v); v.project(camera); return [v.x, v.y] }, irons: () => isIrons(optic?.id), vm: () => ({ ...VM }),
+      /* BETA M513 s3: where the mitts + the gun's grip / foregrip land on screen (NDC, -1..1), the grip checks read it */
+      mitts: () => { if (!rig.model || !lastModel) return null; const scr = (v: THREE.Vector3) => { v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }
+        const at = (o: THREE.Object3D) => scr(o.getWorldPosition(new THREE.Vector3())), pt = (q: readonly number[]) => scr(rig.model!.localToWorld(new THREE.Vector3(q[0], q[1], q[2])))
+        return { model: rig.fit, R: at(rig.R), L: at(rig.L), grip: pt(lastModel.grip), fore: pt(lastModel.fore) } } }   // M190: the hold in use (read only)
     return () => {
       adsT = 0; optic = null
       rig.root.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })

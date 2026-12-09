@@ -47,7 +47,7 @@ export function buildHand(side: 1 | -1, seatMat: THREE.MeshStandardMaterial | nu
     const h = bakeHand(pose, fpFrame(side, FP_MODEL_SIZE), `fp${side}`)
     part(h.glove, mit, [0, 0, 0]); part(h.stitch, mat(HAND_COLORS.stitch), [0, 0, 0]); part(h.cuff, mat(HAND_COLORS.cuff), [0, 0, 0]); part(h.cord, mat(HAND_COLORS.cord), [0, 0, 0])
     if (seatMat) part(h.gem, seatMat, [0, 0, 0])
-    else part(new THREE.TorusGeometry(0.05, 0.011, 6, 18), mat(C.bracelet), [0, -0.045, 0.003], [Math.PI / 2, 0, 0])   // the bracelet, round the cuff
+    else part(new THREE.TorusGeometry(0.043, 0.007, 6, 18), mat(C.bracelet), [0, -0.038, 0], [Math.PI / 2, 0, 0])   // the bracelet, round the cuff (s3: hugs it)
     noteHand(g, 'fp', pose)
     return g
   }
