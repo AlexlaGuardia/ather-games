@@ -16,8 +16,8 @@ export function ClickToPlayCard() {
   // pointerEvents none down the whole tree: the first click must land on the canvas (that click is what retires the card)
   return (
     <div data-click-play style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
-      <HearthFrame backdrop={false} closable={false} title={COPY.title} maxWidth={380} onClose={() => {}} dataPanel="click-to-play">
-        <div data-click-play-sub className="px-6 pt-8 pb-5 text-center text-[15px]" style={{ ...hearthDisplay, color: H.inkSoft }}>{COPY.sub}</div>
+      <HearthFrame backdrop={false} closable={false} title={COPY.title} maxWidth={460} onClose={() => {}} dataPanel="click-to-play">
+        <div data-click-play-sub className="px-6 pt-8 pb-5 text-center text-[15px] whitespace-nowrap" style={{ ...hearthDisplay, color: H.inkSoft }}>{COPY.sub}</div>
       </HearthFrame>
     </div>
   )
