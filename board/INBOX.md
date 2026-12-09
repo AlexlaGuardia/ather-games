@@ -450,3 +450,4 @@
 - 12-08 19:01 Alex: Magi phone game and the Ather card game = one engine underneath, completely different interfaces. Idea: bring the 3D table game to the phone someday (needs far better avatars). Hub take: M413's desktop 3D table (?table3d=1) already seats 4 keeper bodies first-person; a phone version = table+cards 3D, simple seat portraits instead of bodies; after store wrap.
 - 12-09 08:0x Alex (Magi): "what has been bothering me lately for magi is a reason to play or to invest money into the game there has to be a want.. scratching my head on this for a few days now"
 - 12-09 12:2x Alex: Magi card game: pass on the SHIMMER and GLEAM finish effects, make them stand out in a more casual way (-> M512 shinies rework)
+- 12-09 13:5x Alex: Backbone FP: support (left) hand is a fist punching the gun; should be PALM UP holding the barrel up (M513)
