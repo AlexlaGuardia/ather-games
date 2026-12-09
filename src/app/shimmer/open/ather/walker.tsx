@@ -135,7 +135,8 @@ export function Walker({ world, ground, spawn, locked, fallY, onFall, onTick, fr
     const r = Math.max(-1, Math.min(1, (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0) + tm.x))
     wish.set(0, 0, 0).addScaledVector(fwd, f).addScaledVector(right, r)
     if (wish.lengthSq() > 1) wish.normalize()
-    if (pinned.current) { camera.position.set(lc.px, eyeY(lc), lc.pz); camera.rotation.set(pitch, yaw, 0, 'YXZ'); return }
+    // M493 s10: a pinned keeper still ticks the page (onTick: the HUD's status line), so a check's shot reads where the eye is
+    if (pinned.current) { camera.position.set(lc.px, eyeY(lc), lc.pz); camera.rotation.set(pitch, yaw, 0, 'YXZ'); onTick(lc, yaw, dt); return }
     if (awaitGround.current) {
       const gy = ground(lc.px, lc.pz)
       if (!Number.isFinite(gy)) { camera.rotation.set(pitch, yaw, 0, 'YXZ'); if (tpHeld.current) onTick(lc, yaw, dt); return }

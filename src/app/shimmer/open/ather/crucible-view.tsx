@@ -17,6 +17,9 @@ const TINT: Record<CruciblePartKind, string> = {
   // s3 (graybox tints, not art): the upper floors a shade warmer per storey is done below; wood reads as wood, the dais as gold-ish
   deck: '#8d8f94', rail: '#c7b98f', cover: '#7c7f86', pillar: '#a6a8ad', dais: '#b3a27c', throne: '#c9b46a', plinth: '#9a9ca1',
   vaultdoor: '#7a5233', pedestal: '#c9b46a',
+  // s10 cover + props (graybox tints, the tower kit's family): crates a dead warm grey-brown, lintels + columns the wall stone, rubble
+  // darker, vats the machine's dark iron with their band a dim gold (canon: gold is rare, where the machine still holds), stalls wood-grey
+  crate: '#7d705e', lintel: '#8f9196', column: '#9fa1a6', rubble: '#6d6a66', vat: '#5e5b57', vatrim: '#9c8a52', stall: '#8a7b63', awning: '#6c645a',
   pad: '#888',   // per chamber below
 }
 // the four chambers' pads, told apart (graybox markers, not a team colour scheme)
@@ -53,6 +56,8 @@ export function CrucibleView({ c }: { c: Crucible }) {
       route: (pad: number) => { grid ??= walkGrid(c); const r = padRoute(c, grid, c.pads[pad]); return r },
       // M493 s3: the whole climb City -> Dawn -> Throne -> the Vault's door, with the arrival index + y on each floor
       floors: c.floors, vaultEntrance: c.vaultEntrance,
+      // M493 s10 (scripts/m493-cover-check.mts): the cover + props clusters (set, zone, level, centre, footprint)
+      props: c.props,
       climb: (pad: number) => { grids ??= [0, 1, 2, 3].map(l => walkGrid(c, l)); return climbRoute(c, grids, c.pads[pad]) },
       at: (x: number, y: number, z: number, r = 0.08) => c.solids(x - r, y - r, z - r, x + r, y + r, z + r).map(p => p.kind),
       // M493 s2b perf A/B (same page, same pose): hide / show the drawn City; the walker's solids stay (it reads crucible-map, not the mesh)

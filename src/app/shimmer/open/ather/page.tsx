@@ -108,6 +108,7 @@ import { buildTower, pickTowerSite, towerFromUrl, withTower, roofHole, towerSeed
 import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M360 s2: its roof = its own Hollow zone
 import { TowerView } from './tower-view'
 import { buildCrucible, crucibleAllowed, crucibleGround, crucibleFightTerrain, crucibleFightNodes, dropUnderCrucible, crucibleLift, crucibleSpawnPad, withCrucible, CRUCIBLE_SEED, type Crucible } from './crucible-map'   // BETA M493 s2: ?crucible=1 (owner) the Crucible's City floor graybox
+import { crucibleDressFromUrl } from './crucible-dress'   // BETA M493 s10: cover + props (&cdress=0 = s9's bare graybox)
 import { CrucibleView, CrucibleAir } from './crucible-view'
 import { hudZoneOf, sayAllowed, placeNamesOn, minimapOf, drawsWilds, atherSkyOn, crucibleWhere, CRUCIBLE_AIR } from './crucible-zone'   // BETA M493 s9: the Crucible is its own zone
 import { setSayGate } from '../shared/hud-say'
@@ -1326,7 +1327,7 @@ function AtherSliceGame() {
   // BETA M493 s2: ?crucible=1 (owner, shared/tune-gate rule): the Crucible's City floor floats over Greg's waymark, the keeper set
   // down on a team pad (&pad=0..19). Graybox only (crucible-map.ts); the site is set once, after the owner answer (below isOwner)
   const [crucibleSite, setCrucibleSite] = useState<{ x: number; z: number; y: number } | null>(null)
-  const crucible = useMemo<Crucible | null>(() => crucibleSite && zone.kind === 'wilds' ? buildCrucible(CRUCIBLE_SEED, crucibleSite) : null, [crucibleSite, zone.kind])
+  const crucible = useMemo<Crucible | null>(() => crucibleSite && zone.kind === 'wilds' ? buildCrucible(CRUCIBLE_SEED, crucibleSite, { dress: crucibleDressFromUrl(location.search) }) : null, [crucibleSite, zone.kind])
   // BETA M493 s9: with the Crucible up the page IS the Crucible (crucible-zone.ts): no Ather place toasts / minimap / biome line /
   // sky / Wilds scenery. hz = the zone the HUD + scene speak for; crucibleRef for the per-frame loop.
   const hz = hudZoneOf(zone.kind, !!crucible), wildsDraw = drawsWilds(hz)
@@ -2741,7 +2742,7 @@ function AtherSliceGame() {
     const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
     const site = { x: gx, z: gz, y: crucibleLift({ x: gx, z: gz }, ww.heightAt, ww.heightAt(gx, gz)) }
     setCrucibleSite(site)
-    const pad = buildCrucible(CRUCIBLE_SEED, site).pads[crucibleSpawnPad(location.search)]
+    const pad = buildCrucible(CRUCIBLE_SEED, site, { dress: false }).pads[crucibleSpawnPad(location.search)]
     const tile = ww.at(tileOf(pad.x, pad.z).tx, tileOf(pad.x, pad.z).ty)?.name ?? GREG_WAYMARK.tile
     setHereTile(tile); arrive({ kind: 'wilds', tile }, { x: pad.x, z: pad.z, yaw: pad.yaw }, true)   // queued behind a veil already up
   }, [ww, isOwner, arrive])

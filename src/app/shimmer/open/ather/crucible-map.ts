@@ -29,6 +29,7 @@
 
 import type { Box, Shape } from '../terrain-world'
 import { STEP_MAX_RISE, TOWER_SLAB, towerRng } from './tower'
+import { dressCrucible, type DressKind, type DressCluster } from './crucible-dress'   // BETA M493 s10
 
 /** every size in one place, easy to retune (metres) */
 export const CRUCIBLE = {
@@ -67,6 +68,7 @@ export type ChamberId = typeof CHAMBERS[number]
 export const LEVELS = ['city', 'dawn', 'throne', 'vault'] as const
 export type CruciblePartKind = 'floor' | 'outer' | 'door' | 'wall' | 'ruin' | 'pad' | 'stair' | 'landing' | 'core'
   | 'deck' | 'rail' | 'cover' | 'pillar' | 'dais' | 'throne' | 'plinth' | 'vaultdoor' | 'pedestal'
+  | DressKind   // s10: the cover + props pass (crucible-dress.ts)
 export interface CruciblePart extends Box { kind: CruciblePartKind; chamber: number; level: number }
 export interface CruciblePoint { x: number; y: number; z: number }
 export interface CruciblePad extends CruciblePoint { id: number; chamber: number; door: number; yaw: number }
@@ -88,6 +90,8 @@ export interface Crucible {
   centre: CruciblePoint
   /** in front of the Vault's wooden door (the climb's end this slice) */
   vaultEntrance: CruciblePoint
+  /** s10: the cover + props clusters (crucible-dress.ts); [] with opts.dress false */
+  props: DressCluster[]
   solids: (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => CruciblePart[]
   /** the City floor's walking surface at (x, z), or null off the floor */
   groundAt: (x: number, z: number) => number | null
@@ -123,7 +127,7 @@ export function crucibleLift(at: { x: number; z: number }, ground: (x: number, z
   return (Number.isFinite(top) ? top : 0) + CRUCIBLE.CLEAR
 }
 
-export function buildCrucible(seed: string, at: { x: number; z: number; y: number }): Crucible {
+export function buildCrucible(seed: string, at: { x: number; z: number; y: number }, opts: { dress?: boolean } = {}): Crucible {
   const C = CRUCIBLE, H = C.HALF, S = C.STREET, T = C.WALL_T, fy = at.y
   const LY = (level: number) => fy + level * C.FLOOR_H   // a level's walking surface
   const parts: CruciblePart[] = []
@@ -314,6 +318,10 @@ export function buildCrucible(seed: string, at: { x: number; z: number; y: numbe
   deck(3, [V[0] + 0.05, V[1] - 0.05, V[2] + 0.05, V[3] - 0.05], holes[3])
   for (const { level, r } of rails) { const q = clipRect(r, floorRect[level]); if (q) add('rail', -1, q, LY(level) - SEAT, LY(level) + C.RAIL_H, level) }
   const floors: CrucibleFloor[] = floorRect.map((r, level) => ({ level, y: LY(level), x0: at.x + r[0], x1: at.x + r[1], z0: at.z + r[2], z1: at.z + r[3] }))
+  const vaultEntrance = P(0, LY(3), C.VAULT_DOOR_Z + 4)
+  // ★ s10: the cover + props pass, last (its own seed streams: nothing above moves), on by default (&cdress=0 = s9's bare graybox)
+  const dressed = opts.dress === false ? { parts: [], clusters: [] } : dressCrucible({ seed, at, floors, stairs, pads, doors, parts, vaultEntrance, streetHalf: S })
+  parts.push(...dressed.parts)
 
   // the walker's query: an 8 m bucket grid over the footprint
   const B = 8, nb = Math.ceil((2 * H + 16) / B), ox = at.x - H - 8, oz = at.z - H - 8
@@ -339,7 +347,7 @@ export function buildCrucible(seed: string, at: { x: number; z: number; y: numbe
     return out
   }
   const groundAt = (x: number, z: number) => (Math.abs(x - at.x) <= H && Math.abs(z - at.z) <= H ? fy : null)
-  return { seed, cx: at.x, cz: at.z, y: fy, half: H, parts, pads, stairs, floors, doors, centre: P(0, fy, 0), vaultEntrance: P(0, LY(3), C.VAULT_DOOR_Z + 4), solids, groundAt }
+  return { seed, cx: at.x, cz: at.z, y: fy, half: H, parts, pads, stairs, floors, doors, centre: P(0, fy, 0), vaultEntrance, props: dressed.clusters, solids, groundAt }
 }
 
 /** The walker's shape with the City's parts added to its solids (null = the shape as it was). */
