@@ -1527,7 +1527,9 @@ function ContinentRideGame() {
   const openingDue = opening || (spine?.act === 1 && !spine.intro && !!course?.spawn)
   const openingDueRef = useRef(false); openingDueRef.current = openingDue
   // M432 s5 F4: act 1's quest line, placeholder keys until lark's words are signed (shared/act1-quest-lines.ts): ?act1q=1 only
-  const act1Quest = useMemo(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('act1q') === '1', [])
+  //   (or sessionStorage 'act1q' = '1': the flag survives the birth's hop from the creator to the continent, which drops the url's)
+  const act1Quest = useMemo(() => { if (typeof window === 'undefined') return false; if (new URLSearchParams(window.location.search).get('act1q') === '1') { try { sessionStorage.setItem('act1q', '1') } catch { /* private mode */ } return true }
+    try { return sessionStorage.getItem('act1q') === '1' } catch { return false } }, [])
   const openGround = useCallback((x: number, z: number) => { const F = R ? stationCutOf(R)?.frame : null; return F ? Math.max(courseGround(x, z), hallGround(F)(x, z)) : courseGround(x, z) }, [R, courseGround])
   const driverBoxes = useMemo(() => (course && spine?.act === 1 ? [...nyxBoxes, ...courseBoxes(course, courseGround)] : nyxBoxes), [nyxBoxes, course, spine?.act, courseGround])
   useEffect(() => {

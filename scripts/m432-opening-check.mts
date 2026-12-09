@@ -89,6 +89,7 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   const card = () => ev(() => document.querySelector('[data-open-card]')?.getAttribute('data-open-card-text') ?? null) as Promise<string | null>
   const at = (s: string) => poll(async () => { const n = await step(); return n === s || STEPS.indexOf(n ?? '') > STEPS.indexOf(s) }, 150000)   // a slow box: a later step also counts (the recorder checks the order)
 
+  await p.evaluateOnNewDocument(`try { sessionStorage.setItem('act1q', '1') } catch (e) {}`)   // s5 F4: the act-1 quest flag across the birth's hop
   await p.evaluateOnNewDocument(PAGE_GAME_CLOCK)   // M487: the run's clock is checked against game time (s5 F15)
   await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13&act1q=1`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p).catch(() => false)
