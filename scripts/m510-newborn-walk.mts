@@ -6,6 +6,9 @@
 // screenshot. Long walks are stood in by teleport (footTp), but the distance a player would walk is logged.
 // Desktop 1280x800, never the Wilds. Output: <out>/beat-NN-<slug>.jpg + <out>/beats.json (+ the log on stdout).
 //   npx tsx scripts/m510-newborn-walk.mts [--url https://ather.games] [--out docs/looks/m510-walk-2026-12-08] [--maxmin 40]
+// Walk 2 (12-09, after M432 s5): the course starts at the START GATE now (it arms after the opening; walk in from outside, a 3-2-1,
+// then the clock, all in game time). The driver steps out of the gate and back in for every run, waits the count, records the run
+// HUD (par / stops / count / hint; the ticking time stays out of the beat signature) and each run's result.
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
@@ -37,6 +40,7 @@ const RECORDER = `(function () {
     var o = document.querySelector('[data-open]')
     var s = {
       open: o ? { step: o.getAttribute('data-open'), who: (o.querySelector('[data-open-line]') || {}).getAttribute ? o.querySelector('[data-open-line]').getAttribute('data-open-line') : '', speaker: txt('[data-open-speaker]'), text: txt('[data-open-text]'), card: txt('[data-open-card]') } : null,
+      course: (function () { var h = document.querySelector('[data-course-hud]'); if (!h || !vis(h)) return null; return { mode: h.getAttribute('data-course-hud'), par: txt('[data-course-par]'), stops: txt('[data-course-stops]'), count: txt('[data-course-count]'), hint: txt('[data-course-hint]') } })(),
       objective: txt('[data-hud="objective"]'), prompt: txt('[data-hud="prompt"]'), messages: txt('[data-hud="messages"]'),
       say: all('[data-say]'),
       talk: document.querySelector('[data-talk-bubble]') ? { name: txt('[data-talk-name]'), scene: txt('[data-talk-scene]'), bubble: txt('[data-talk-bubble]'), options: all('[data-talk-option]') } : null,
@@ -74,6 +78,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 const save = () => writeFileSync(`${out}/beats.json`, JSON.stringify({ beats, errs }, null, 1))
 const shot = async (name: string) => { const f = `beat-${String(++nShot).padStart(2, '0')}-${slug(name)}.jpg`; try { await p.screenshot({ path: `${out}/${f}`, type: 'jpeg', quality: 80 }) } catch { return '' } return f }
 const sumS = (s: any) => [s.open && `OPEN[${s.open.step}] ${s.open.speaker || s.open.who}: "${s.open.text}"${s.open.card ? ` CARD "${s.open.card}"` : ''}`,
+  s.course && `COURSEHUD[${s.course.mode}] ${s.course.par} ${s.course.stops}${s.course.count ? ` COUNT ${s.course.count}` : ''}${s.course.hint ? ` HINT "${s.course.hint}"` : ''}`,
   s.talk && `TALK ${s.talk.name} | ${s.talk.bubble} | opts ${JSON.stringify(s.talk.options)}`, s.objective && `QUEST "${s.objective}"`, s.prompt && `PROMPT "${s.prompt}"`,
   s.messages && `MSG "${s.messages}"`, s.say?.length && `SAY ${JSON.stringify(s.say)}`, s.panels?.length && `PANELS ${s.panels.join(',')}`, s.overlay?.length && `OVERLAY ${s.overlay.join(',')}`].filter(Boolean).join(' · ')
 /** pull new beats from the page; screenshot the newest (a beat that came and went between reads is logged, not shot) */
@@ -144,6 +149,7 @@ const travel = async (what: string, x: number, z: number, yaw = 0) => { const f 
 
 // ── 3. the loop: watch, read, do what the screen asks ──
 let speedMs = 0   // the walker's speed, measured on the move card
+let runsDone = 0
 let lastChange = Date.now(), lastSig = '', deadNoted = '', menuDone = false, courseSeen = false, talks = 0, stopWhy = ''
 const tried: Record<string, number> = {}
 while (Date.now() - T0 < MAX_MS) {
@@ -196,17 +202,26 @@ while (Date.now() - T0 < MAX_MS) {
   if (tgt === 'course-start' || tgt === 'course') {
     const c = await ev<any>('window.__course && window.__course.course()'); if (!c) { await watch(3); continue }
     const run = await ev<any>('window.__course.run()')
+    const into = Math.atan2(-c.fx, -c.fz), st0 = c.gates[0], back = (st0.r ?? 2) + 2.5
     if (!run) {
-      if (!courseSeen) { courseSeen = true; await travel('to the course start (the marker)', c.gates[0].x + c.fx * 3, c.gates[0].z + c.fz * 3, Math.atan2(-c.fx, -c.fz)); did('stand before the start gate and read'); await watch(5) ; continue }
-      await travel('into the start gate', c.gates[0].x, c.gates[0].z, Math.atan2(-c.fx, -c.fz)); await watch(4); continue
+      // walk 2: the gate arms after the opening; a keeper walks INTO it from outside, a 3-2-1 counts, then the clock
+      if (!courseSeen) { courseSeen = true; await travel('to the course start (the marker)', st0.x + c.fx * back, st0.z + c.fz * back, into); did('stand before the start gate and read'); await watch(5); continue }
+      log('gate before entering:', JSON.stringify(await ev('window.__course.gate()')))
+      await travel('step back out of the gate (so walking in arms it)', st0.x + c.fx * back, st0.z + c.fz * back, into); await watch(1.5)
+      await travel('into the start gate', st0.x, st0.z, into)
+      const g0 = await game()
+      const started = await watch(7, async () => !!(await ev<any>('window.__course.run()')))
+      log(`gate after entering: started=${started} after ${((await game()) - g0).toFixed(1)} game s`, JSON.stringify(await ev('window.__course.gate()')))
+      if (!started) did('walked into the start gate: no run started within 7 game s')
+      continue
     }
-    // the par is counted in REAL time (run.secs = performance.now): on a slow box a player-paced run cannot make it, so the run is
-    // done as fast as the hooks allow (a skilled player), beats pulled only at the end
-    did('the run is on: walk the gates (stood in) + shoot each plate (__course.shoot, no pointer lock), fast')
+    // par is GAME time now (M432 s5 F15): the gates are stood in by teleport, plates shot by the hook (a skilled player's run)
+    runsDone++; did(`run ${runsDone} is on: walk the gates (stood in) + shoot each plate (__course.shoot, no pointer lock)`)
     const nextIs = () => ev<number>('(window.__course.run()||{next:-1}).next')
-    for (let i = 1; i < c.gates.length - 1; i++) { await tp(c.gates[i].x, c.gates[i].z, Math.atan2(-c.fx, -c.fz)); for (let k = 0; k < 40 && (await nextIs()) <= i && (await nextIs()) !== -1; k++) await sleep(150) }
+    for (let i = 1; i < c.gates.length - 1; i++) { await tp(c.gates[i].x, c.gates[i].z, into); for (let k = 0; k < 40 && (await nextIs()) <= i && (await nextIs()) !== -1; k++) await sleep(150); await pull() }
     for (const q of c.plates) for (let n = 0; n < 12 && !((await ev<any>('window.__course.run()'))?.hit ?? []).includes(q.id); n++) { await p.evaluate((id: number) => (window as any).__course.shoot(id), q.id); await sleep(150) }
-    const g = c.gates[c.gates.length - 1]; await tp(g.x, g.z, 0); await watch(6); log('course last:', JSON.stringify(await ev('window.__course.last()'))); continue
+    await pull()
+    const g = c.gates[c.gates.length - 1]; await tp(g.x, g.z, 0); await watch(6); log(`course run ${runsDone} last:`, JSON.stringify(await ev('window.__course.last()'))); continue
   }
   if (tgt === 'yard' || tgt === 'mailbox') {
     await p.waitForFunction(() => !!(window as any).__mailbox?.at(), { timeout: 60000 }).catch(() => {})
