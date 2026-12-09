@@ -31,8 +31,16 @@ try {
     // the support mitt is ON SCREEN and on the handguard (its group within 0.25 NDC of the foregrip point); the trigger mitt on its grip
     const on = (v?: number[]) => !!v && Math.abs(v[0]) < 0.95 && Math.abs(v[1]) < 0.95, d = (a?: number[], b?: number[]) => (a && b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 9)
     const mm = r.mitts
-    say(!!mm?.model && on(mm.L) && d(mm.L, mm.fore) < 0.25, `${g}: the support mitt on screen, on the handguard (L ${mm?.L}, fore ${mm?.fore})`)
-    say(!!mm && d(mm.R, mm.grip) < 0.3, `${g}: the trigger mitt on the grip (R ${mm?.R}, grip ${mm?.grip}${on(mm?.R) ? ', on screen' : ', below the frame at the hip'})`)
+    // M513 s10: a CRADLE support mitt (Backbone s7, Spitter + Repeater s10) sits forward of the foregrip anchor ON PURPOSE (the Repeater's
+    //   anchor is its magazine well), so its screen distance to that point no longer says 'on the handguard': the gun-frame probe does
+    //   (__fpGun.cradle: the gun overhead a share of its leather, all of it in frame). The side grip keeps the 0.25 NDC distance.
+    const cr = mm?.lPose === 'cradle' ? await p.evaluate(() => (window as any).__fpGun.cradle?.() ?? null) as { under: number; onScreen: number; fwd: number } | null : null
+    say(!!mm?.model && on(mm.L) && (cr ? cr.under >= 0.3 && cr.onScreen >= 0.9 && cr.fwd > 0 : d(mm.L, mm.fore) < 0.25), `${g}: the support mitt on screen, on the handguard (L ${mm?.L}, fore ${mm?.fore}${cr ? `, cradle under ${cr.under} onScreen ${cr.onScreen} fwd ${cr.fwd}` : ''})`)
+    // M513 s10 (stale since s5, red in s7's run): s5 (review: a knuckle peeked over the bottom edge) dropped the Spitter's trigger fist
+    //   down + back (MR_DY -0.07, MR_DZ 0.03) OUT of view at the hip, so its group is 0.5 NDC under the grip point, below the frame.
+    //   That is the fix, not a miss: for a fist below the frame, it must sit straight under its grip (x within 0.3), off screen.
+    const below = !!mm && mm.R[1] < -1 && Math.abs(mm.R[0] - mm.grip[0]) < 0.3
+    say(!!mm && (d(mm.R, mm.grip) < 0.3 || (g === 'spitter' && below)), `${g}: the trigger mitt on the grip (R ${mm?.R}, grip ${mm?.grip}${on(mm?.R) ? ', on screen' : ', below the frame at the hip'})`)
     await p.screenshot({ path: `${out}/bench-${preview}-${g}.jpg`, type: 'jpeg', quality: 85 })
   }
 } catch (e) { say(false, 'run: ' + String(e).slice(0, 300)) }

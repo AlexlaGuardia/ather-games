@@ -108,12 +108,13 @@ async function place(where: string) {
       // M513 s7 (Alex 12-09: the Backbone's support FIST read as punching the gun): the Backbone's support mitt CRADLES the fore-end
       // (palm up, fingers curled up its side); the others keep the s3 side grip
       const lp = await p.evaluate(() => (window as any).__fpGun?.mitts?.()?.lPose ?? null)
-      const want = gun === 'backbone' ? 'cradle' : 'grip'
-      say(lp === want, `${where}: ${gun}: the support mitt's pose = ${lp} (want ${want}${gun === 'backbone' ? ', palm-up cradle' : ', side grip'})`)
+      // M513 s10 (Alex 12-09): the Spitter + Repeater cradle too (the Backbone's accepted s8 hand, their own fits)
+      const want = CRADLE[gun] ? 'cradle' : 'grip'
+      say(lp === want, `${where}: ${gun}: the support mitt's pose = ${lp} (want ${want}${want === 'cradle' ? ', palm-up cradle' : ', side grip'})`)
       // M513 s8 (review FAIL on s7: the hand sat at the REAR of the barrel beside the brass drum, knuckles on the gun's side): the
       // Backbone's cradle is UNDER the fore-end, FORWARD of the drum: palm up, the gun above most of the leather, leather below the
       // gun's underside, its middle past halfway from the sigil core's collar (the drum) to the muzzle, all of it in frame
-      if (gun === 'backbone') await cradleSay(p, where)
+      if (CRADLE[gun]) await cradleSay(p, where, gun)
       judge(`${where} ${gun}`, await read(p, clk, `${where}-${gun}`))
       await edge(p, `${where} ${gun}`, gun)
     }
@@ -121,19 +122,29 @@ async function place(where: string) {
   }
 }
 // M513 s8: the Backbone's support mitt UNDER the fore-end, forward of the drum (the __fpGun.cradle probe, the gun's own frame)
-const UNDER_MIN = 0.443   // M513 s9: midpoint of the accepted cradle (0.466) and the s6 side fist (0.42); see the assert
-async function cradleSay(p: any, where: string) {
-  const cr = await p.evaluate(() => (window as any).__fpGun?.cradle?.() ?? null)
-  say(!!cr && cr.palmUp >= 0.8, `${where}: backbone cradle: the palm faces UP (palm normal . gun up = ${cr?.palmUp})`)
+// M513 s10: per gun. under / fwd bars = the midpoint of the accepted cradle and the side fist it replaced, both read by the probe
+//   (gun frame, geometry-only: prod = dev). backbone (s9): accepted s8 under 0.466 / fwd 0.594, s6 fist 0.42 / 0.441 (fwd bar kept 0.5).
+//   spitter: accepted s10 (dev 12-09) under 0.438 / fwd 0.601, the s5 side fist (prod ba2512508, 12-09) 0.249 / 0.418 -> 0.343 / 0.51.
+//   repeater: accepted s10 under 0.428 / fwd 0.509, the s4 side fist (prod) 0.227 / -0.346 -> 0.327 / 0.08 (its fore anchor is the
+//   magazine well behind the core; 0.08 = ahead of the core, the s10 hand sits on the barrel shroud past the receiver's front, ~0.19).
+//   Both fists read palmUp -0.301, below 0: the palm + below asserts split them as they split the Backbone's.
+const CRADLE: Record<string, { under: number; fwd: number; acc: string }> = {
+  backbone: { under: 0.443, fwd: 0.5, acc: 'accepted s8 0.466, s6 side fist 0.42' },
+  spitter: { under: 0.343, fwd: 0.51, acc: 'accepted s10 0.438, s5 side fist 0.249' },
+  repeater: { under: 0.327, fwd: 0.08, acc: 'accepted s10 0.428, s4 side fist 0.227' },
+}
+async function cradleSay(p: any, where: string, gun = 'backbone') {
+  const cr = await p.evaluate(() => (window as any).__fpGun?.cradle?.() ?? null), B = CRADLE[gun], UNDER_MIN = B.under
+  say(!!cr && cr.palmUp >= 0.8, `${where}: ${gun} cradle: the palm faces UP (palm normal . gun up = ${cr?.palmUp})`)
   // M513 s9: UNDER_MIN derived, not guessed (s8's 0.5 was a guess, red on the pose Alex accepted 12-09). The probe is in the gun's own
   //   frame, so it is geometry-only (prod and dev both read 0.466): accepted s8 cradle (ba2512508) 0.466; the s6 side fist (SUPPORT_CRADLE
   //   empty + backbone ML_DY -0.012 ML_DZ -0.06, mutated on dev 12-09) 0.42. Bar at the midpoint: 0.023 each side. ★ A THIN split: this
   //   share barely tells a side fist from a cradle; palmUp (0.98 vs -0.30) and fwd (0.594 vs 0.441) carry the discrimination.
   //   One-sided on purpose: a hand tucked further under hides behind the gun (s8 read) but no such pose is measured, so no top bar yet.
-  say(!!cr && cr.under >= UNDER_MIN, `${where}: backbone cradle: the gun sits ABOVE the hand (${cr?.under} of its leather has the gun overhead, want >= ${UNDER_MIN}: accepted s8 0.466, s6 side fist 0.42)`)
-  say(!!cr && cr.below >= 0.5, `${where}: backbone cradle: leather shows BELOW the barrel's underside (${cr?.below} of it under y ${cr?.bellyY})`)
-  say(!!cr && cr.fwd >= 0.5 && cr.fwd <= 0.95, `${where}: backbone cradle: FORWARD on the fore-end, drum 0 -> muzzle 1 = ${cr?.fwd} (mid z ${cr?.mid?.[2]}, drum ${cr?.drumZ}, muzzle ${cr?.muzzleZ})`)
-  say(!!cr && cr.onScreen >= 0.9, `${where}: backbone cradle: the hand is in frame (${cr?.onScreen})`)
+  say(!!cr && cr.under >= UNDER_MIN, `${where}: ${gun} cradle: the gun sits ABOVE the hand (${cr?.under} of its leather has the gun overhead, want >= ${UNDER_MIN}: ${B.acc})`)
+  say(!!cr && cr.below >= 0.5, `${where}: ${gun} cradle: leather shows BELOW the barrel's underside (${cr?.below} of it under y ${cr?.bellyY})`)
+  say(!!cr && cr.fwd >= B.fwd && cr.fwd <= 0.95, `${where}: ${gun} cradle: FORWARD on the fore-end, drum 0 -> muzzle 1 = ${cr?.fwd}, want >= ${B.fwd} (mid z ${cr?.mid?.[2]}, drum ${cr?.drumZ}, muzzle ${cr?.muzzleZ})`)
+  say(!!cr && cr.onScreen >= 0.9, `${where}: ${gun} cradle: the hand is in frame (${cr?.onScreen})`)
 }
 async function bench() {
   const c = await ctx(true), p = await c.newPage(); await p.setViewport({ width: 1280, height: 800 })
@@ -146,7 +157,7 @@ async function bench() {
     const has = await p.evaluate(() => typeof (window as any).__fpGun.mittsShow === 'function')
     say(has, `bench ${g}: the mittsShow probe is there`); if (!has) continue
     judge(`bench ${g}`, await read(p, clk, `bench-${g}`))
-    if (g === 'backbone') await cradleSay(p, 'bench')
+    if (CRADLE[g]) await cradleSay(p, 'bench', g)
     await edge(p, `bench ${g}`, g)
   }
   // ?hands=0: the oval mittens come back (no model hand built)

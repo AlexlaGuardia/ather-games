@@ -82,18 +82,23 @@ export const GUN_DEFAULTS: Readonly<GunTune> = {
 /** BETA M513 s3: the modelled mitts' keys (not on Alex's M265 bench pastes: those carry the oval gloves' HAND / R_* / L_*) */
 /** BETA M513 s7 (Alex 12-09, the s6 Backbone shot: its support fist read as punching the gun's side): these guns' support mitt
  *  CRADLES the fore-end, palm up under it, fingers curled up round it (hand-model 'cradle' pose + role); the rest keep the s3 side
- *  grip. ★ Only the Backbone: Alex called it on the Backbone; Spitter / Repeater are reported, not changed. */
-export const SUPPORT_CRADLE: ReadonlySet<string> = new Set(['backbone'])
+ *  grip. s7 the Backbone; s10 (Alex 12-09) the Spitter + Repeater too, the same open hand, each with its own GUN_MODEL_FIT. */
+export const SUPPORT_CRADLE: ReadonlySet<string> = new Set(['backbone', 'spitter', 'repeater'])
 export const supportRole = (id: string, pair: boolean): 'support' | 'cradle' => !pair && SUPPORT_CRADLE.has(id) ? 'cradle' : 'support'
 export const MODEL_FIT_KEYS: readonly (keyof GunTune)[] = ['MH', 'MR_DX', 'MR_DY', 'MR_DZ', 'MR_PITCH', 'MR_YAW', 'MR_ROLL', 'ML_DX', 'ML_DY', 'ML_DZ', 'ML_PITCH', 'ML_YAW', 'ML_ROLL']
 /** BETA M513 s3: each gun's modelled-mitt fit (?hands=model), over GUN_DEFAULTS' M* and under this browser's bench moves. */
 //   s3 bench shots (docs/looks/m513-s3-2026-12-09): at the hip the Spitter's / Backbone's grip sits below the frame, so their support
 //   mitt carries the read: a size up, and forward + down off the brass drum that hid it.
 export const GUN_MODEL_FIT: Readonly<Record<string, Partial<GunTune>>> = {
-  repeater: { MH: 1, MR_PITCH: 1.15, MR_YAW: 0.35 },   // s4: its grip is ON screen at the hip, so the fist tips further: the wrist drops out of view (0.6 showed the cuff's end, a disc)
+  // s10 (Alex 12-09: the Spitter + Repeater get the Backbone's accepted s8 support hand, each fitted to its own fore-end; bench 12-09 t1-t4):
+  //   the Repeater's fore anchor sits UNDER the receiver (its magazine well), so the cradle goes up (DY) and forward (DZ) onto the
+  //   barrel shroud ahead of the receiver (__fpGun.cradle fwd 0.509, under 0.428, below 0.819), x in (DX) so the shroud is overhead
+  repeater: { MH: 1, MR_PITCH: 1.15, MR_YAW: 0.35, ML_DX: 0.01, ML_DY: 0.05, ML_DZ: -0.14, ML_YAW: -0.7, ML_ROLL: -0.5 },   // s4: its grip is ON screen at the hip, so the fist tips further: the wrist drops out of view (0.6 showed the cuff's end, a disc)
   // s5 (review 12-09, 'a gold/grey piece pokes in at the bottom edge'): on the Spitter that was the trigger mitt's knuckle peeking over
   //   the edge behind the bronze trigger ring (its grip sits just under the frame, hip AND sights): the fist drops down + back, out of view
-  spitter: { MH: 1.3, ML_DY: -0.016, ML_DZ: -0.05, MR_DY: -0.07, MR_DZ: 0.03 },
+  // s10: the Spitter's cradle forward onto its fore-end, a hair under it (fwd 0.601, under 0.438, below 0.739); further under (DX +, DY -)
+  //   hides the fingers behind the gun (bench t4). Was the s3 side fist ML_DY -0.016 ML_DZ -0.05
+  spitter: { MH: 1.3, ML_DX: 0, ML_DY: -0.008, ML_DZ: -0.1, ML_YAW: -0.7, ML_ROLL: -0.5, MR_DY: -0.07, MR_DZ: 0.03 },
   // s8 (review FAIL on s7: the hand sat at the barrel's REAR by the brass drum, a stack of knuckles on its side): forward to the fore-end
   //   (palm mid ~0.42 along the gun, past halfway from the core's collar to the muzzle: __fpGun.cradle fwd ~0.59), a little lower so
   //   the leather shows under the gun's belly, turned (yaw -0.7, roll -0.5) so the open cup's fingers rise up the near side (bench 12-09 t6 n5)

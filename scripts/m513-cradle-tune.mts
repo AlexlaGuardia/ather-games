@@ -17,8 +17,9 @@ try {
     await p.goto(`${url}/shimmer/dev/guns?gun=${gun}&preview=hip`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__fpGun?.key(), { timeout: 240000 })
     await sleep(2500)
-    const mm = await p.evaluate(() => (window as any).__fpGun.mitts?.())
+    const mm = await p.evaluate(() => (window as any).__fpGun.mitts?.()), cr = await p.evaluate(() => (window as any).__fpGun.cradle?.() ?? null)
     console.log(v.name, JSON.stringify(mm))
+    console.log('   cradle', JSON.stringify(cr && { lPose: cr.lPose, palmUp: cr.palmUp, under: cr.under, below: cr.below, fwd: cr.fwd, onScreen: cr.onScreen, mid: cr.mid, bellyY: cr.bellyY, drumZ: cr.drumZ, muzzleZ: cr.muzzleZ, eye: cr.eye }))
     await p.screenshot({ path: `${out}/${v.name}.jpg`, type: 'jpeg', quality: 85, clip: { x: 640, y: 380, width: 640, height: 420 } })
   }
 } catch (e) { console.log('run:', String(e).slice(0, 300)) }

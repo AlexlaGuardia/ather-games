@@ -80,7 +80,25 @@ ok(Object.values(TINTS).every(t => /^#[0-9a-f]{6}$/i.test(t.hex)), 'every tint i
 // BETA M513 s7 (Alex 12-09: the Backbone's support fist read as punching the gun): the Backbone CRADLES its fore-end, palm up
 // (hand-model 'cradle'); Spitter / Repeater keep the s3 side grip (reported, not changed); a pair (Twins) never cradles
 ok(supportRole('backbone', false) === 'cradle', 'M513 s7: the Backbone cradles its fore-end (palm up)')
-ok(['spitter', 'repeater', 'roar', 'charred-rifle', 'lance'].every(g => supportRole(g, false) === 'support') && supportRole('backbone', true) === 'support', 'M513 s7: the other guns keep the side grip; a pair never cradles')
+// M513 s10 (Alex 12-09): the Spitter + Repeater take the same cradle (was: 'keep the s3 side grip'); the rest keep it; a pair never cradles
+ok(['spitter', 'repeater'].every(g => supportRole(g, false) === 'cradle'), 'M513 s10: the Spitter + Repeater cradle their fore-end too (the Backbone\'s s8 hand)')
+ok(['roar', 'charred-rifle', 'lance'].every(g => supportRole(g, false) === 'support') && supportRole('backbone', true) === 'support', 'M513 s7: the other guns keep the side grip; a pair never cradles')
+// M513 s10: each cradle's palm seat (foregrip anchor x S + ML_DZ, back in model units) sits FORWARD of its gun's sigil core (the drum
+//   under the receiver), toward the muzzle: frac = (drum z - seat z) / (drum z - muzzle z). Bars per gun = midpoint of the accepted fit
+//   and the s3 side fist it replaced (computed here, 12-09): backbone s8 0.575 vs s6 fist (DZ -0.06) 0.446 -> 0.51; spitter s10 0.567 vs
+//   s5 fist (DZ -0.05) 0.426 -> 0.50; repeater s10 0.455 vs s4 fist (DZ 0) -0.338 -> 0.06 (its fore anchor is the magazine well, BEHIND
+//   the core). Top bar 0.95 = short of the muzzle.
+{ const BAR: Record<string, number> = { backbone: 0.51, spitter: 0.50, repeater: 0.06 }
+  for (const id of ['backbone', 'spitter', 'repeater']) {
+    const g = RANGE_GUNS.find(x => x.id === id)!, m = modelOf(g), t = defaultsFor(id)
+    const cores = m.parts.filter(p => p.c === 'core'), drum = cores.reduce((a, p) => a + p.o[2], 0) / cores.length
+    const muzzle = Math.min(...m.parts.map(p => p.o[2])), seat = (m.fore[2] * t.S + t.ML_DZ) / t.S, frac = (drum - seat) / (drum - muzzle)
+    ok(cores.length > 0 && frac >= BAR[id] && frac <= 0.95, `M513 s10: ${id}: the cradle's palm seat is forward of the core, toward the muzzle (${frac.toFixed(3)}, want >= ${BAR[id]})`)
+  } }
+// M513 s10: Alex's locked holds + the trigger mitts are untouched (only ML_* move)
+ok(GUN_MODEL_FIT.spitter.MR_DY === -0.07 && GUN_MODEL_FIT.spitter.MR_DZ === 0.03 && GUN_MODEL_FIT.spitter.MH === 1.3, 'M513 s10: the Spitter trigger mitt + size untouched (s5)')
+ok(GUN_MODEL_FIT.repeater.MR_PITCH === 1.15 && GUN_MODEL_FIT.repeater.MR_YAW === 0.35 && GUN_MODEL_FIT.repeater.MH === 1, 'M513 s10: the Repeater trigger mitt + size untouched (s4)')
+ok(['spitter', 'repeater'].every(g => Object.keys(GUN_MODEL_FIT[g]).every(k => MODEL_FIT_KEYS.includes(k as never))), 'M513 s10: the fits only carry model-mitt keys (no hold key)')
 // M513 s8 (review FAIL on s7: the cradle sat at the barrel's rear by the brass drum): the Backbone's palm seat goes FORWARD of its
 // foregrip anchor (model fore z -0.30 x S 1.2), onto the fore-end: >= 10 cm toward the muzzle, < 25 cm (the muzzle cap is ~0.4 m on)
 { const dz = GUN_MODEL_FIT.backbone.ML_DZ ?? 0; ok(dz <= -0.1 && dz > -0.25, `M513 s8: the Backbone's cradle sits forward on the fore-end (ML_DZ ${dz})`) }
