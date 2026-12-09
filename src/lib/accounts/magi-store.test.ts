@@ -6,7 +6,7 @@ import { _openAt, upsertGoogleAccount } from './db'
 import * as P from './purse'
 import * as C from './magi-collection'
 import * as S from './magi-store'
-import { STORE_PRICES, dayKey, dailySingles } from '../../app/magii/lib/store'
+import { STORE_PRICES, SLEEVES, dayKey, dailySingles } from '../../app/magii/lib/store'
 
 let failures = 0, passes = 0
 const ok = (c: boolean, label: string) => { if (c) passes++; else { failures++; console.log(`  FAIL  ${label}`) } }
@@ -73,6 +73,10 @@ ok(!S.buySleeve(B, 'tide', NOW).ok && P.getPurse(B).marks === 5 && !S.getStore(B
     ok(main(key) === line, `canon 12-06b MAIN for ${key} is "${line}" (got "${main(key)}")`)
     ok(src.includes(`'${main(key)}'`) || src.includes(`>${main(key)}<`), `★ signed line wired verbatim: ${key}`)
   }
+  // sleeve names: canon 12-06b section 3b MAIN (Classic / Crimson / Tide / Moss / Ivory), read from the signed file
+  const names = ['classic', 'crimson', 'tide', 'moss', 'ivory'].map(id => (canon.split('\n').find(l => l.startsWith(`| \`${id}\` |`))?.split('|').map(c => c.trim())[3] ?? '<missing>').replace(/^`|`$/g, '').replace(/ \(keep\)$/, '').replace(/`/g, ''))
+  const labels = SLEEVES.map(x => x.label)
+  ok(JSON.stringify(names) === JSON.stringify(labels), `★ sleeve names = canon 12-06b MAIN (canon ${names.join('/')}, code ${labels.join('/')})`)
   ok(!/No such card today|Already bought today|'No such sleeve\.'|'Already yours\.'|Could not do that|every day at midnight/.test(server + panel), 'no 12-06b placeholder left behind')
 }
 

@@ -3,7 +3,7 @@
 // into the Ather page's <Canvas> (a textual reader: the page is a ~300 KB WebGL component with no headless frame loop).
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { lossStep, restoreDrew, type LossState, LOSS_GRACE_MS, RESTORE_CHECK_MS } from './gl-loss-guard'
+import { lossStep, restoreDrew, type LossState, LOSS_GRACE_MS, RESTORE_CHECK_MS, LOSS_CARD_TITLE, LOSS_CARD_BODY } from './gl-loss-guard'
 let pass = 0
 const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
@@ -35,6 +35,14 @@ ok(guard.includes("removeEventListener('webglcontextlost', lost") && guard.inclu
 const page = readFileSync(join(process.cwd(), 'src/app/shimmer/open/ather/page.tsx'), 'utf8')
 const cv = page.indexOf('<Canvas'), end = page.indexOf('</Canvas>', cv), g = page.indexOf('<GlLossGuard />', cv)
 ok(cv > 0 && (page.match(/<GlLossGuard \/>/g) || []).length === 1 && g > cv && g < end, 'the Ather page mounts the guard once, inside its <Canvas>')
+
+// lark 12-06c (signed by Alex 12-09, all MAIN): the two card strings are the canon MAIN column word for word
+{
+  const canon = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-06c.md', 'utf8')
+  const main = (key: string) => (canon.split('\n').find(l => l.startsWith(`| \`${key}\``))?.split('|').map(c => c.trim())[4] ?? '<missing>').replace(/ \(keep\)$/, '').replace(/`/g, '')
+  ok(main('LOSS_CARD_TITLE') === LOSS_CARD_TITLE && LOSS_CARD_TITLE === 'Graphics reset', `★ card title = canon 12-06c MAIN (got "${main('LOSS_CARD_TITLE')}" / "${LOSS_CARD_TITLE}")`)
+  ok(main('LOSS_CARD_BODY') === LOSS_CARD_BODY && LOSS_CARD_BODY === 'Click to reload', `★ card body = canon 12-06c MAIN (got "${main('LOSS_CARD_BODY')}" / "${LOSS_CARD_BODY}")`)
+}
 
 console.log(`gl-loss-guard: ${pass} pass, ${fails.length} fail`)
 for (const f of fails) console.log('  FAIL', f)
