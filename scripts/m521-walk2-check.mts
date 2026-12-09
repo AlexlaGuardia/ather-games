@@ -13,7 +13,7 @@ import { passBirthKit } from './lib/birth-kit.mts'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { doorsCached } from '../src/app/shimmer/open/business/doors'
 import { spineAt } from '../src/app/shimmer/open/shared/spine'
-import { ACT2_QUEST_YARD } from '../src/app/shimmer/open/shared/act2-quest-lines'
+import { ACT2_QUEST_DRIVE } from '../src/app/shimmer/open/shared/act2-courser-lines'   // M522: act 2 = 'Drive to the yard.' (was M521's 'Go to the yard.')
 import { T7_QUEST, T5_NARRATION } from '../src/app/shimmer/open/shared/spine-yard-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m521-2026-12-09'); mkdirSync(out, { recursive: true })
@@ -83,7 +83,7 @@ try {
   ok(!!(await writeAndReload(spineAt(2))), '(B) the spine save key found + written (spineAt(2))')
   const sB = await S()
   ok(sB?.act === 2 && !sB.arrived && (await p.evaluate(() => (window as any).__spine.target())) === 'yard', `(B) act 2, not at the yard, marker on the yard (${JSON.stringify({ act: sB?.act, arrived: sB?.arrived })})`)
-  ok(await poll(async () => (await objective() ?? '').includes(ACT2_QUEST_YARD), 15000), `(B) the quest line is up: "${await objective()}"`)
+  ok(await poll(async () => (await objective() ?? '').includes(ACT2_QUEST_DRIVE), 15000), `(B) the quest line is up: "${await objective()}"`)
   const oB = await objective() ?? ''
   ok(/· \d+(\.\d)? km$|· \d+ m$/.test(oB.trim()) && !/here$/.test(oB.trim()), `(B) its distance reads km / m, not 'here' ("${oB}")`)
   await shot('b-act2-quest-yard.jpg')

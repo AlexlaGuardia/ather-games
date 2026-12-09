@@ -15,7 +15,7 @@ import { load as loadBindings } from '@/lib/input/bindings'
 import { hintFor } from '@/lib/input/hints'
 import { VEYRA_NAME } from '../shared/veyra-lines'
 import { MOREL_NAME, moveCardKeys, MOVE_CARD_PAD, LOOK_CARD_KEY, LOOK_CARD_PAD, MENU_CARD, menuCardPad, gloveCardKey, gloveCardPad } from '../shared/station-open-lines'
-import { freshOpen, stepOpen, OPEN_LINE, cardOf, walking, introHeard, talking, held, capParts, walkPathST, alongPath, besideSpawn, repeaterOut, gloveCardOn, morelSpeaks, type OpenState, type OpenCard, type Speaker } from './station-open'
+import { freshOpen, stepOpen, OPEN_LINE, cardOf, walking, introHeard, talking, held, capParts, walkPathST, alongPath, besideSpawn, repeaterOut, gloveCardOn, calmAfter, morelSpeaks, type OpenState, type OpenCard, type Speaker } from './station-open'
 import { CAST_KEY, castMoves } from '../shared/casting'
 import { getLoadout } from '../shared/loadout'
 import { getKeymap, keyFor, keyName } from '../shared/keymap'
@@ -77,6 +77,8 @@ export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, o
     else if (fig.current) { fig.current.position.set(start.x, ground(start.x, start.z), start.z); fig.current.rotation.y = Math.atan2(p.x - start.x, p.z - start.z) }
     const s = stepOpen(was, { dt, raw, moved, turn, o: oKey.current, x: xKey.current, home, menu: menuRef.current })   // M516: raw = the settle's steady test
     oKey.current = false; xKey.current = false
+    // M516: the opening's own record of the settle's release (a probe for the check, not player-facing): real s waited + the steady run at the release frame
+    if (was.settle && !s.settle && s.step === 'open-1') (window as unknown as { __openRelease?: unknown }).__openRelease = { waited: was.settle.waited + raw, calm: calmAfter(was.settle.calm, raw) }
     handLive = repeaterOut(s)
     st.current = s
     if (introHeard(s) && !introHeard(was)) { const sp = getSpine(); if (sp) putSpine(heardIntro(sp)) }
