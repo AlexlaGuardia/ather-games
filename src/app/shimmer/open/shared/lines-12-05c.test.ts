@@ -59,7 +59,9 @@ ok(ticks(rp[4])[0] === L.REPEATER_HUD_PAD, `repeater HUD (pad) "${ticks(rp[4])[0
 ok(!/'Repeater · click fires'/.test(src('../continent/station-course-view.tsx')), 'the old placeholder HUD line is gone')
 // M432 fix: the line is said for REPEATER_HUD_TTL (a readable instruction), not the item line's 1.8 s
 ok(L.REPEATER_HUD_TTL >= 5, `the Repeater line lives ${L.REPEATER_HUD_TTL} s (>= 5)`)
-ok(/hudSay\(padKindNow\(\) \? REPEATER_HUD_PAD : REPEATER_HUD_MOUSE, 'item', REPEATER_HUD_TTL\)/.test(src('../continent/station-course-view.tsx')), 'the course says it with REPEATER_HUD_TTL')
+// M432 s5 F7 (the M510 newborn walk): the line moved to the course's run HUD, up from the gate arming for the WHOLE first run
+// (it was an item line said at the run's start for REPEATER_HUD_TTL); the words are the same signed lines, by device
+ok(/hint: s\.runs === 0 \? \(padKindNow\(\) \? REPEATER_HUD_PAD : REPEATER_HUD_MOUSE\) : null/.test(src('../continent/station-course-view.tsx')), 'the course shows it on the run HUD for the whole first run')
 
 console.log(`lines-12-05c: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

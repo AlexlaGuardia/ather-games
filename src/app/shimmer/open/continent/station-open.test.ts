@@ -1,5 +1,5 @@
 // Run: npx tsx src/app/shimmer/open/continent/station-open.test.ts   (BETA M432 the game opening's stepper)
-import { freshOpen, stepOpen, OPEN_LINE, readS, MOVE_M, LOOK_RAD, MENU_S, STEP_CAP_M, introHeard, walking, walkPathST, alongPath, besideSpawn, type OpenState, type OpenInput } from './station-open'
+import { freshOpen, stepOpen, OPEN_LINE, readS, MOVE_M, LOOK_RAD, MENU_S, STEP_CAP_M, SETTLE_S, introHeard, walking, walkPathST, alongPath, besideSpawn, type OpenState, type OpenInput } from './station-open'
 let pass = 0, fail = 0
 const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
 const idle: OpenInput = { dt: 0.1, moved: 0, turn: 0, o: false, home: false }
@@ -7,6 +7,7 @@ const run = (s: OpenState, n: number, i: Partial<OpenInput> = {}) => { for (let 
 const adv = (x: OpenState) => { const st = x.step; for (let k = 0; k < 2000 && x.step === st; k++) x = stepOpen(x, idle); return x }
 let s = freshOpen()
 ok(s.step === 'open-1', 'starts on open-1')
+s = run(s, Math.ceil(SETTLE_S / 0.1) + 1)   // M432 s5: the arrival settles first
 s = run(s, Math.ceil(readS(OPEN_LINE['open-1']!.line) / 0.1) + 1)
 ok(s.step === 'open-2', `open-1 times out to open-2 (${s.step})`)
 s = run(s, 100)

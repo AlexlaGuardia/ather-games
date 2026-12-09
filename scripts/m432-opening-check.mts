@@ -5,12 +5,20 @@
 //   K. keyboard + mouse: walks with W held, turns the view (the walker's look hook: headless has no pointer lock), presses O
 //   P. a fake Xbox pad (getGamepads stubbed, hidden until its first input, as m433): the cards read the stick lines; the left
 //      stick walks, the right stick turns
+// M432 s5 (Alex 12-08 + the M510 newborn walk) asserts, both legs: F9 no 'Approaching' toast / 'Get out' prompt before the opening
+// ends + open-1 after a settle; F14 the move card's controls are key caps; F3 no line while Options is open, exit-1 after it closes;
+// F1 the clock idle at the opening's end (keeper wherever the opening left them), walking into the gate -> 3,2,1 -> the run, the
+// count lasting ~3 GAME s; F2 the run HUD with the par from the gate arming; F7 the Repeater in hand + its hint before the run and
+// still up mid-run; F4 (?act1q=1) the act-1 quest line; F15 the run's clock = game time.
 //   npx tsx scripts/m432-opening-check.mts [--url https://ather.games] [--out docs/looks/m432-2026-12-05] [--only K|P]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { passBirthKit } from './lib/birth-kit.mts'
 import * as L from '../src/app/shimmer/open/shared/station-open-lines'
+import { PAGE_GAME_CLOCK } from './lib/game-time.mts'
+import { ACT1_QUEST_COURSE } from '../src/app/shimmer/open/shared/act1-quest-lines'
+import { COURSE_PAR, fmtPar } from '../src/app/shimmer/open/shared/spine'
 import { hallVeyra, inHall, type HallFrame } from '../src/app/shimmer/open/continent/station-cut'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m432-2026-12-05'), only = flag('--only', '')
@@ -43,7 +51,20 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
       const last = w.__seen[w.__seen.length - 1]; if (!last || last.s !== s || last.t !== t) w.__seen.push({ s, t, who }) }
     const goOpen = () => new MutationObserver(recOpen).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-open'] })
     if (document.documentElement) goOpen(); else document.addEventListener('DOMContentLoaded', goOpen)
-    setInterval(() => { if (w.__runAt === null && w.__course?.run?.()) { w.__runAt = performance.now(); setTimeout(() => { w.__upLate = [...document.querySelectorAll('[data-say="item"]')].map(e => e.textContent).find(t => /^Repeater/.test(t ?? '')) ?? null }, 2500) } }, 50)
+    // M432 s5: the run's start + the Repeater hint 2.5 s in; the 3-2-1 as shown (with the game clock); toasts/prompts over the opening
+    w.__count = []; w.__heldPre = null; w.__hudPre = null; w.__over = []
+    const phase = () => { const st = w.__open?.state?.()?.step; return st ?? (w.__spine?.state?.()?.intro ? 'post' : 'pre') }
+    const recOver = (n: Node) => { if (!(n instanceof Element)) return; const t = n.textContent ?? ''; if (/^Approaching |Get out/i.test(t) && t.length < 80) w.__over.push({ at: performance.now(), text: t, phase: phase() }) }
+    const goOver = () => new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(recOver) }).observe(document.documentElement, { childList: true, subtree: true })
+    if (document.documentElement) goOver(); else document.addEventListener('DOMContentLoaded', goOver)
+    setInterval(() => {
+      const c = w.__course; if (!c?.gate) return
+      const g = c.gate(), last = w.__count[w.__count.length - 1]
+      if (g.shown !== null && (!last || last.shown !== g.shown)) w.__count.push({ shown: g.shown, clock: c.clock() })
+      if (w.__runAt === null && !c.run()) { w.__heldPre = c.held?.() ?? null; const h = document.querySelector('[data-course-hud]'); if (h) w.__hudPre = { mode: h.getAttribute('data-course-hud'), par: h.querySelector('[data-course-par]')?.textContent, stops: h.querySelector('[data-course-stops]')?.textContent, hint: h.querySelector('[data-course-hint]')?.textContent ?? null } }
+      if (w.__runAt === null && c.run()) { w.__runAt = performance.now(); w.__runT0 = c.run().t0; w.__gc0 = w.__gameClock?.()?.t ?? null
+        setTimeout(() => { w.__upLate = document.querySelector('[data-course-hint]')?.textContent ?? null }, 2500) }
+    }, 50)
   })
   if (pad) await p.evaluateOnNewDocument(() => {
     const W = window as any
@@ -64,10 +85,12 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(300) } return false }
   const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${tag}-${n}`, type: 'jpeg', quality: 82 }) } catch { /* slow frame */ } }
   const step = () => ev(() => (window as any).__open?.state()?.step ?? null) as Promise<string | null>
-  const card = () => ev(() => document.querySelector('[data-open-card]')?.textContent ?? null) as Promise<string | null>
+  // s5 F14: the signed text (quotes and all) rides data-open-card-text; the screen draws the quoted controls as key caps
+  const card = () => ev(() => document.querySelector('[data-open-card]')?.getAttribute('data-open-card-text') ?? null) as Promise<string | null>
   const at = (s: string) => poll(async () => { const n = await step(); return n === s || STEPS.indexOf(n ?? '') > STEPS.indexOf(s) }, 150000)   // a slow box: a later step also counts (the recorder checks the order)
 
-  await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.evaluateOnNewDocument(PAGE_GAME_CLOCK)   // M487: the run's clock is checked against game time (s5 F15)
+  await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13&act1q=1`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p).catch(() => false)
   console.log(`  ${tag} loaded`)
   const tapText = (re: RegExp) => p.evaluate((src: string) => { const r = new RegExp(src); const el = [...document.querySelectorAll('button,[role=button],div')].find(e => r.test((e as HTMLElement).innerText?.trim() ?? '')) as HTMLElement | undefined; el?.click(); return !!el }, re.source)
@@ -98,6 +121,8 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   ok(await at('move'), `${tag}. the move card comes up (${await step()})`)
   const mv = await card()
   ok(mv === (pad ? L.MOVE_CARD_PAD : L.moveCardKeys('W', 'A', 'S', 'D')), `${tag}. move card text "${mv}"`)
+  { const caps = await ev(() => { const c = document.querySelector('[data-open-card]'); return c ? { caps: [...c.querySelectorAll('[data-cap]')].map(e => e.textContent), text: c.textContent } : null })
+    ok(!!caps && caps.caps.join() === (pad ? 'Left Stick' : 'W,A,S,D') && !/"/.test(caps.text ?? '"'), `${tag}. s5 F14: the controls are key caps, no quote marks (${JSON.stringify(caps)})`) }
   await shot('b-move-card.jpg')
   ok(await step() === 'move', `${tag}. standing still, the move card stays`)
   const f0 = await ev(() => (window as any).__drive.foot())
@@ -123,7 +148,14 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   if (!pad) {
     await p.keyboard.press('KeyO')
     ok(await poll(async () => (await step()) === 'exit-1', 4000), `${tag}. O clears the O card at once (${await step()})`)
-    await sleep(600); await p.keyboard.press('Escape'); await sleep(300); if (await ev(() => !!document.querySelector('[data-panel="options"]'))) await p.keyboard.press('KeyO')
+    // s5 F3: Options open: exit-1 (Veyra's course briefing) is held, unread, under it
+    ok(await poll(() => ev(() => !!document.querySelector('[data-panel="options"]')), 4000), `${tag}. s5 F3: O opened Options`)
+    let lineUnder = false, aged = 0
+    for (let k = 0; k < 12; k++) { await sleep(500); const r = await ev(() => ({ line: !!document.querySelector('[data-open-line]'), st: (window as any).__open.state() })); if (r.line) lineUnder = true; aged = Math.max(aged, r.st.t); if (r.st.step !== 'exit-1') aged = 99 }
+    ok(!lineUnder && aged === 0, `${tag}. s5 F3: no line while Options is open, exit-1 not aged (6 s; line ${lineUnder}, t ${aged})`)
+    await shot('d2-options-held.jpg')
+    await p.keyboard.press('Escape'); await sleep(300); if (await ev(() => !!document.querySelector('[data-panel="options"]'))) await p.keyboard.press('KeyO')
+    ok(await poll(() => ev((t: string) => document.querySelector('[data-open-text]')?.textContent === t, L.OPEN_EXIT_1), 20000), `${tag}. s5 F3: Options closed -> exit-1 shows`)
   } else {   // lark 12-05f: the pad's Start (Xbox "Menu", pad.ts START = KeyO) clears it as O does
     await ev(() => (window as any).__fake.button(9, true)); await sleep(250); await ev(() => (window as any).__fake.button(9, false))
     ok(await poll(async () => (await step()) === 'exit-1', 4000), `${tag}. a Start press clears the menu card at once (${await step()})`)
@@ -139,19 +171,19 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   let lastV: { x: number; z: number } | null = null
   // the moment a run starts (it may start here, as she walks home): the shot, and the Repeater line still up 2.5 s on (the
   // item line's own 1.8 s was gone before a keeper could read it; REPEATER_HUD_TTL keeps it)
-  let runShot = false, upLate: string | null = null
-  const atRun = async () => {
-    runShot = true   // the shot waits for the line in the DOM + a beat to paint (taken at the run's start it showed a frame before it)
-    await poll(() => ev(() => [...document.querySelectorAll('[data-say="item"]')].some(e => /^Repeater/.test(e.textContent ?? ''))), 3000); await sleep(700); await shot('g-repeater-hud.jpg')
-    await poll(() => ev(() => (window as any).__upLate !== undefined), 8000)
-    upLate = await ev(() => (window as any).__upLate ?? null)
-  }
-  const home = await poll(async () => { if (!runShot && await ev(() => (window as any).__runAt !== null)) await atRun()
+  const home = await poll(async () => {
     const v = await ev(() => (window as any).__open?.veyra?.() ?? null); if (v) lastV = v; return !(await ev(() => !!(window as any).__open?.veyra?.())) || (!!v && Math.hypot(v.x - hv.x, v.z - hv.z) < 0.3) }, 240000)
   ok(home && !!lastV && Math.hypot(lastV!.x - hv.x, lastV!.z - hv.z) < 0.6 && inHall(F, lastV!.x, lastV!.z), `${tag}. Veyra ends behind her counter (${lastV ? Math.hypot(lastV!.x - hv.x, lastV!.z - hv.z).toFixed(2) : '?'} m off her spot, in the hall)`)
   ok(await poll(() => ev(() => (window as any).__doorFolk.all().some((t: any) => t.key === 'front:station')), 20000), `${tag}. the counter's Veyra is back (the opening ended)`)
   ok(await poll(() => ev(() => !document.querySelector('[data-open]')), 8000), `${tag}. no caption or card left up`)
-  ok(await poll(async () => ['course-start', 'course'].includes(await ev(() => (window as any).__spine.target())), 8000), `${tag}. the marker is on the course (start, or the run if she walked into the gate) (${await ev(() => (window as any).__spine.target())})`)
+  ok(await poll(async () => (await ev(() => (window as any).__spine.target())) === 'course-start', 8000), `${tag}. the marker is on the course's start (${await ev(() => (window as any).__spine.target())})`)
+  // s5 F1: the opening is over and the clock has NOT started by itself (the M510 run started 0.1 s after Veyra's last line)
+  ok(await ev(() => (window as any).__runAt === null && !(window as any).__course.run()), `${tag}. s5 F1: no run at the opening's end (gate ${JSON.stringify(await ev(() => (window as any).__course.gate()))})`)
+  // s5 F9: no place toast / car prompt over the opening
+  { const over = await ev(() => (window as any).__over) as { text: string; phase: string }[], bad = over.filter(o => o.phase !== 'done' && o.phase !== 'post')
+    ok(bad.length === 0, `${tag}. s5 F9: no 'Approaching' toast or 'Get out' prompt before the opening ended (${JSON.stringify(bad.slice(0, 4))}; all ${over.length})`) }
+  // s5 F4 (?act1q=1): act 1's quest line, the placeholder key
+  ok(await poll(() => ev((t: string) => (document.querySelector('[data-hud="objective"]')?.textContent ?? '').includes(t), ACT1_QUEST_COURSE), 8000), `${tag}. s5 F4: act 1's quest line (${await ev(() => document.querySelector('[data-hud="objective"]')?.textContent ?? null)})`)
   // the lines, in order, word for word
   const seen = await ev(() => (window as any).__seen) as { s: string; t: string; who: string }[]
   const steps = seen.map(x => x.s).filter((s, i, a) => s !== a[i - 1])
@@ -163,16 +195,33 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   // the course: the Repeater HUD line by device, said as the run starts (recorded from load: the run may have started already)
   if (pad) { await ev(() => (window as any).__fake.axis(2, 0.7)); await sleep(500); await ev(() => (window as any).__fake.axis(2, 0)) }
   const g0 = course.gates[0]
-  if (!(await ev(() => !!(window as any).__course.run()))) await ev((x: number, z: number) => (window as any).__drive.footTp(x, z, 0), g0.x, g0.z)
-  ok(await poll(() => ev(() => !!(window as any).__course.run()), 15000), `${tag}. the start gate starts the run`)
-  if (!runShot) await atRun()
-  const want = pad ? L.REPEATER_HUD_PAD : L.REPEATER_HUD_MOUSE, other = pad ? L.REPEATER_HUD_MOUSE : L.REPEATER_HUD_PAD
-  await poll(() => ev((w: string) => (window as any).__say.some((l: any) => l.text === w), want), 8000)
-  const said = await ev(() => { const w = window as any; return { runAt: w.__runAt, say: w.__say.filter((l: any) => /^Repeater/.test(l.text)) } }) as { runAt: number | null; say: { at: number; kind: string; text: string }[] }
-  const hit = said.say.find(l => l.text === want)
-  ok(!!hit && hit.kind === 'item' && said.runAt !== null && Math.abs(hit.at - said.runAt) < 3000, `${tag}. the Repeater HUD line "${want}" as the run starts (${hit ? `${hit.kind}, ${((hit.at - (said.runAt ?? 0)) / 1000).toFixed(2)} s from the start` : JSON.stringify(said)})`)
-  ok(!said.say.some(l => l.text === other), `${tag}. not the other device's line`)
-  ok(upLate === want, `${tag}. the Repeater line is still on screen 2.5 s after the run starts (${upLate})`)
+  const want = pad ? L.REPEATER_HUD_PAD : L.REPEATER_HUD_MOUSE
+  // s5 F2 + F7: the gate is armed: the run HUD with the par, the Repeater in hand and its hint, all before any run
+  ok(await poll(() => ev(() => (window as any).__hudPre?.mode === 'armed'), 8000), `${tag}. s5 F2: the run HUD is up before the run (${JSON.stringify(await ev(() => (window as any).__hudPre))})`)
+  { const h = await ev(() => (window as any).__hudPre)
+    ok(h?.par === `par ${fmtPar(COURSE_PAR)}` && h?.stops === '0/3', `${tag}. s5 F2: it shows the par + 0/3 from the start (${h?.par}, ${h?.stops})`)
+    ok(h?.hint === want, `${tag}. s5 F7: the Repeater hint is up before the run ("${h?.hint}")`)
+    ok(!!(await ev(() => (window as any).__heldPre))?.id, `${tag}. s5 F7: the Repeater is in hand before the run (${JSON.stringify(await ev(() => (window as any).__heldPre))})`) }
+  await shot('g-armed-hud.jpg')
+  // s5 F1: walk INTO the gate (from the spawn, outside it): 3, 2, 1, then the clock
+  await ev((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), course.spawn.x - (g0.x - course.spawn.x) * 2, course.spawn.z - (g0.z - course.spawn.z) * 2, course.spawn.yaw); await sleep(1500)
+  ok(await ev(() => !(window as any).__course.run()), `${tag}. s5 F1: outside the gate, no run`)
+  await ev((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), g0.x, g0.z, course.spawn.yaw)
+  ok(await poll(() => ev(() => (window as any).__count.length > 0), 15000), `${tag}. s5 F1: walking into the gate starts the count`)
+  await sleep(300); await shot('h-count.jpg')
+  ok(await poll(() => ev(() => !!(window as any).__course.run()), 120000), `${tag}. the start gate starts the run, after the count`)
+  { const r = await ev(() => { const w = window as any; return { count: w.__count, t0: w.__runT0 } }) as { count: { shown: number; clock: number }[]; t0: number }
+    const shown = r.count.map(c => c.shown).filter((x, i, a) => x !== a[i - 1]).join(), span = r.t0 - (r.count[0]?.clock ?? r.t0)
+    ok(shown === '3,2,1' && span >= 2.7 && span <= 3.4, `${tag}. s5 F1: the count shows 3,2,1 and the clock starts ${span.toFixed(2)} game s after it began (${shown})`) }
+  await poll(() => ev(() => (window as any).__upLate !== undefined), 60000)
+  const upLate = await ev(() => (window as any).__upLate ?? null)
+  ok(upLate === want, `${tag}. s5 F7: the Repeater hint is still up 2.5 s into the run (${upLate})`)
+  await shot('i-run-hud.jpg')
+  // s5 F15: the run's clock counts GAME time: its seconds track the page's game clock (the walker's own capped frame), not the wall
+  { const a = await ev(() => { const w = window as any; return { secs: w.__course.run()?.secs ?? null, gc: (w.__gameClock?.()?.t ?? 0) - (w.__gc0 ?? 0), wall: (performance.now() - w.__runAt) / 1000 } })
+    ok(a.secs !== null && Math.abs(a.secs - a.gc) <= Math.max(0.4, a.gc * 0.1), `${tag}. s5 F15: run clock ${a.secs?.toFixed(2)} s = game clock ${a.gc.toFixed(2)} s (wall ${a.wall.toFixed(2)} s)`)
+    const t = await ev(() => document.querySelector('[data-course-time]')?.textContent ?? null)
+    ok(!!t && t !== '0:00.0', `${tag}. s5 F2: the run HUD's time runs (${t})`) }
   ok(errs.length === 0, `${tag}. 0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
   await p.close()
 }

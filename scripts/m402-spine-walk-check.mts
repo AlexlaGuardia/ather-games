@@ -159,7 +159,7 @@ try {
   const course = await p.evaluate(() => (window as any).__course.course())
   const g = course.gates
   await tp(g[0].x, g[0].z, Math.atan2(-course.fx, -course.fz))
-  await poll(async () => !!(await p.evaluate(() => (window as any).__course.run())), 6000)
+  await poll(async () => !!(await p.evaluate(() => (window as any).__course.run())), 120000)   // M432 s5: the run starts after a 3-2-1 (3 game s)
   const nextIs = () => p.evaluate(() => (window as any).__course.run()?.next ?? -1)
   for (let i = 1; i < g.length - 1; i++) { await tp(g[i].x, g[i].z, Math.atan2(-course.fx, -course.fz)); await poll(async () => (await nextIs()) > i, 10000) }
   for (const q of course.plates) for (let n = 0; n < 12 && !((await p.evaluate(() => (window as any).__course.run()))?.hit ?? []).includes(q.id); n++) { await p.evaluate((id: number) => (window as any).__course.shoot(id), q.id); await sleep(150) }   // M431: 9 plates, 3 mobile (one may cross another's line: shoot again)

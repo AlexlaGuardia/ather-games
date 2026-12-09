@@ -182,3 +182,39 @@ export function coursePieces(base: Course, all: readonly CoursePiece[]): Course 
     : base.spawn
   return { ...base, gates, plates, path, spawn }
 }
+
+// ── M432 s5 (Alex 12-08 + the M510 newborn walk): THE START GATE ARMS AFTER THE OPENING, THEN A 3-2-1 ─────────────────────────
+// F1: the clock never starts by itself (it used to start the frame Veyra turned for the door: the spawn is a step from the gate
+// and the move card walks a keeper into it). The gate arms once the course is open AND the opening has nothing left to say; the
+// keeper then WALKS INTO it (seen outside since it armed, or walked a few steps inside it: a keeper left standing in it still
+// gets it by moving), a 3-2-1 counts down, and the clock starts at its end. All of it counts GAME time (F15).
+/** the count before the clock (game s): shows 3, 2, 1 */
+export const COUNT_S = 3
+/** a keeper already inside the gate when it arms starts it by walking this far inside it (m) */
+export const ENTER_M = 1
+/** a frame step longer than this is a teleport, not a walk (station-open STEP_CAP_M) */
+const GATE_STEP_CAP = 1.5
+export interface StartGate { out: boolean; moved: number; count: number | null }
+export const freshGate = (): StartGate => ({ out: false, moved: 0, count: null })
+export interface GateInput { /** courseOpen(spine) */ open: boolean; /** the opening still has a line to say */ talking: boolean
+  inGate: boolean; /** metres moved this frame */ moved: number; /** game seconds this frame */ dt: number }
+/** one frame at the start gate: `go` = the count ran out, start the clock now */
+export function stepGate(g: StartGate, i: GateInput): { g: StartGate; go: boolean } {
+  if (!i.open || i.talking) return { g: freshGate(), go: false }
+  if (g.count !== null) { const count = g.count - i.dt; return count <= 0 ? { g: freshGate(), go: true } : { g: { ...g, count }, go: false } }
+  const out = g.out || !i.inGate
+  const moved = i.inGate ? g.moved + (i.moved <= GATE_STEP_CAP ? i.moved : 0) : 0
+  if (i.inGate && (g.out || moved >= ENTER_M)) return { g: { out, moved: 0, count: COUNT_S }, go: false }
+  return { g: { out, moved, count: null }, go: false }
+}
+/** the number the count shows (3, 2, 1), null when no count runs */
+export const countShown = (g: StartGate) => (g.count === null ? null : Math.max(1, Math.ceil(g.count)))
+/** F15: the per-frame cap of GAME time (the walker's own: a slow frame moves the keeper at most this much), so par is fair on a slow box */
+export const GAME_DT_CAP = 0.1
+export const gameDt = (rawS: number) => (Number.isFinite(rawS) && rawS > 0 ? Math.min(rawS, GAME_DT_CAP) : 0)
+/** F2: the stops passed in a run (spots ticked), of how many */
+export function stopsOf(c: Course, run: Run | null): { done: number; of: number } {
+  const of = c.gates.filter(g => g.kind === 'spot').length
+  if (!run) return { done: 0, of }
+  return { done: c.gates.slice(1, run.next).filter(g => g.kind === 'spot').length, of }
+}

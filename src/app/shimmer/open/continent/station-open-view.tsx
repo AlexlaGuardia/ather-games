@@ -14,16 +14,21 @@ import { load as loadBindings } from '@/lib/input/bindings'
 import { hintFor } from '@/lib/input/hints'
 import { VEYRA_NAME } from '../shared/veyra-lines'
 import { MOREL_NAME, moveCardKeys, MOVE_CARD_PAD, LOOK_CARD_KEY, LOOK_CARD_PAD, MENU_CARD, menuCardPad } from '../shared/station-open-lines'
-import { freshOpen, stepOpen, OPEN_LINE, cardOf, walking, introHeard, walkPathST, alongPath, besideSpawn, type OpenState, type OpenCard, type Speaker } from './station-open'
+import { freshOpen, stepOpen, OPEN_LINE, cardOf, walking, introHeard, talking, held, capParts, walkPathST, alongPath, besideSpawn, type OpenState, type OpenCard, type Speaker } from './station-open'
 import { toW, SIDE_T, COUNTER_W, VEYRA_ST, type HallFrame } from './station-cut'
 
 export interface OpenUi { step: string; who: Speaker | null; line: string | null; card: OpenCard | null }
 const WALK_MS = 1.35   // her walk speed (m/s)
+/** M432 s5 F1/F9: the opening is on and still has a line to say (the course's start gate waits; the page holds its place toasts
+ *  and car prompts). Set by the live scene each frame; false once she walks, or with no opening mounted. */
+let talkLive = false
+export const openingTalks = () => talkLive
 
-export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, onDone }: {
+export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, onDone, menu }: {
   spawn: { x: number; z: number; yaw: number }; F: HallFrame; ground: (x: number, z: number) => number
   focus: React.MutableRefObject<THREE.Vector3>; place: (x: number, z: number, yaw: number) => void; seated: () => boolean
-  onUi: (u: OpenUi | null) => void; /** she is home behind the counter (or the intro was heard some other way first) */ onDone: () => void }) {
+  onUi: (u: OpenUi | null) => void; /** she is home behind the counter (or the intro was heard some other way first) */ onDone: () => void
+  /** M432 s5 F3: the Options panel (or another menu) is open: the next line waits */ menu?: boolean }) {
   const camera = useThree(s => s.camera)
   const st = useRef<OpenState>(freshOpen())
   const placed = useRef(false), oKey = useRef(false), last = useRef<{ x: number; z: number; yaw: number } | null>(null), walked = useRef(0)
@@ -37,11 +42,14 @@ export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, o
     const k = (e: KeyboardEvent) => { if (e.code === 'KeyO') oKey.current = true }
     window.addEventListener('keydown', k)
     ;(window as unknown as { __open?: unknown }).__open = { state: () => ({ ...st.current }), veyra: () => fig.current && { x: fig.current.position.x, z: fig.current.position.z }, path: () => path, spawn: () => spawn }
-    return () => { window.removeEventListener('keydown', k); onUi(null); setSpineSpot('veyra', null) }
+    talkLive = true
+    return () => { window.removeEventListener('keydown', k); onUi(null); setSpineSpot('veyra', null); talkLive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, spawn])
+  const menuRef = useRef(false); menuRef.current = !!menu
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.25)   // real time (a slow frame still ages a line), a hitch capped
+    talkLive = talking(st.current)
     if (!placed.current) {   // the load seats her first (an ?at= arrival / a reload on foot), then the opening stands her here
       if (!seated()) return
       place(spawn.x, spawn.z, spawn.yaw); placed.current = true; last.current = null; return
@@ -59,7 +67,7 @@ export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, o
     if (walking(was)) { walked.current += dt * WALK_MS; const a = alongPath(path, walked.current); home = a.end
       if (fig.current) { fig.current.position.set(a.x, ground(a.x, a.z), a.z); fig.current.rotation.y = a.end ? Math.atan2(toW(F, 0, 0)[0] - a.x, toW(F, 0, 0)[1] - a.z) : a.yaw } }
     else if (fig.current) { fig.current.position.set(start.x, ground(start.x, start.z), start.z); fig.current.rotation.y = Math.atan2(p.x - start.x, p.z - start.z) }
-    const s = stepOpen(was, { dt, moved, turn, o: oKey.current, home })
+    const s = stepOpen(was, { dt, moved, turn, o: oKey.current, home, menu: menuRef.current })
     oKey.current = false
     st.current = s
     if (introHeard(s) && !introHeard(was)) { const sp = getSpine(); if (sp) putSpine(heardIntro(sp)) }
@@ -67,9 +75,11 @@ export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, o
     const want = s.step === 'done' ? 'idle' : s.step === 'walk' || (s.step === 'exit-2' && walked.current > 0.3) ? 'walk' : 'talk'
     if (want !== act) setAct(want)
     const ln = OPEN_LINE[s.step] ?? null, card = cardOf(s.step)
-    const k = `${s.step}`
+    const hide = held(s)   // F3/F9: the settle, a menu open, the beat after it: no line, no card
+    const k = `${s.step}|${hide}`
+    talkLive = talking(s)
     if (s.step === 'done') { onUi(null); onDone(); return }
-    if (k !== sig.current) { sig.current = k; onUi(s.step === 'walk' ? null : { step: s.step, who: ln?.who ?? null, line: ln?.line ?? null, card }) }
+    if (k !== sig.current) { sig.current = k; onUi(s.step === 'walk' || hide ? null : { step: s.step, who: ln?.who ?? null, line: ln?.line ?? null, card }) }
   })
   return (
     <group ref={fig} position={[start.x, ground(start.x, start.z), start.z]}>
@@ -87,7 +97,12 @@ export function StationOpenHud({ ui }: { ui: OpenUi | null }) {
     : ui.card === 'look' ? (pad ? LOOK_CARD_PAD : LOOK_CARD_KEY) : ui.card === 'menu' ? (pad ? menuCardPad(pad) : MENU_CARD) : null
   return (
     <div data-open={ui.step} style={{ position: 'absolute', left: 0, right: 0, bottom: 120, display: 'grid', justifyItems: 'center', gap: 10, pointerEvents: 'none', zIndex: 30 }}>
-      {card && <div data-open-card={ui.card} style={{ padding: '8px 16px', borderRadius: 10, background: 'rgba(243,227,195,.94)', color: '#2a2118', font: '700 16px system-ui', boxShadow: '0 4px 18px rgba(0,0,0,.35)' }}>{card}</div>}
+      {card && <div data-open-card={ui.card} data-open-card-text={card} style={{ padding: '8px 16px', borderRadius: 10, background: 'rgba(243,227,195,.94)', color: '#2a2118', font: '700 16px system-ui', boxShadow: '0 4px 18px rgba(0,0,0,.35)' }}>
+        {/* M432 s5 F14: each quoted control is a key cap (the signed text, quotes and all, is data-open-card-text) */}
+        {capParts(card).map((q, i) => (q.cap
+          ? <kbd key={i} data-cap style={{ display: 'inline-block', minWidth: 26, margin: '0 2px', padding: '1px 7px', borderRadius: 5, background: '#fffaf0', border: '1px solid #8a7458', borderBottomWidth: 3, font: '700 15px system-ui', textAlign: 'center' }}>{q.text}</kbd>
+          : <span key={i}>{q.text}</span>))}
+      </div>}
       {ui.line && <div data-open-line={ui.who ?? ''} style={{ maxWidth: 640, padding: '10px 18px', borderRadius: 10, background: 'rgba(20,22,26,.8)', color: '#f3e3c3', font: '500 17px system-ui', textAlign: 'center' }}>
         <b data-open-speaker style={{ color: ui.who === 'morel' ? '#9fd8c8' : '#f0b878', marginRight: 8 }}>{ui.who === 'morel' ? MOREL_NAME : VEYRA_NAME}</b><span data-open-text>{ui.line}</span>
       </div>}

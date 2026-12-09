@@ -81,7 +81,7 @@ try {
   const runCourse = async (hold: number, shots: number = course.plates.length) => {
     const g = course.gates
     await tp(g[0].x, g[0].z, Math.atan2(-course.fx, -course.fz));
-    ok(await poll(async () => !!(await p.evaluate(() => (window as any).__course.run())), 6000), 'standing in the start gate starts the clock')
+    ok(await poll(async () => !!(await p.evaluate(() => (window as any).__course.run())), 120000), 'standing in the start gate starts the clock (s5: after the 3-2-1, game time)')
     // the box/EliteDesk renders the continent at a few fps: wait for the course's own frame to tick each gate
     const nextIs = () => p.evaluate(() => (window as any).__course.run()?.next ?? -1)
     for (let i = 1; i < g.length - 1; i++) {

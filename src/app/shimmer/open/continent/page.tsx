@@ -127,7 +127,7 @@ import { Mailbox, MailboxPanel, MAIL_DEED } from './mailbox'   // M405 s1: the m
 import { zonesShown, nyxClearOn } from '../../world/nyx-clear'   // M448: Nyx's buildings off but the Station
 import { fitBoreMouths, boreHole, nearestStation } from './passage-fit'   // M448: the Passage under Alex's sculpt (s2: the portal at the outermost hole)
 import { theStation, stationDoor, stationLanding, STATION_DOOR, MAGII_DEED } from '../../world/prop-roles'   // M336 s2: the Travelers Station piece
-import { StationCourse } from './station-course-view'
+import { StationCourse, CourseRunHud } from './station-course-view'
 import { cutStationFor, stationCutOf, hallVeyra, hallGround } from './station-cut'   // M423: the Station cut into the hill + its walk-in hall
 import { levelPadsOnce, stationKeep } from '../../world/nyx-ground'   // M486: the Nyx pads level the ground under them
 import { nyxPadsOn } from '../../world/nyx-foundations'
@@ -1523,6 +1523,11 @@ function ContinentRideGame() {
   const [openUi, setOpenUi] = useState<OpenUi | null>(null)
   useEffect(() => { if (spine?.act === 1 && !spine.intro && course?.spawn) setOpening(true) }, [spine?.act, spine?.intro, course])
   const endOpening = useCallback(() => { setOpening(false); setOpenUi(null) }, [])
+  // M432 s5 F9: the opening is on, or due (act 1, Veyra not heard, a course to wake on): no place toasts, no car prompt over it
+  const openingDue = opening || (spine?.act === 1 && !spine.intro && !!course?.spawn)
+  const openingDueRef = useRef(false); openingDueRef.current = openingDue
+  // M432 s5 F4: act 1's quest line, placeholder keys until lark's words are signed (shared/act1-quest-lines.ts): ?act1q=1 only
+  const act1Quest = useMemo(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('act1q') === '1', [])
   const openGround = useCallback((x: number, z: number) => { const F = R ? stationCutOf(R)?.frame : null; return F ? Math.max(courseGround(x, z), hallGround(F)(x, z)) : courseGround(x, z) }, [R, courseGround])
   const driverBoxes = useMemo(() => (course && spine?.act === 1 ? [...nyxBoxes, ...courseBoxes(course, courseGround)] : nyxBoxes), [nyxBoxes, course, spine?.act, courseGround])
   useEffect(() => {
@@ -1696,7 +1701,7 @@ function ContinentRideGame() {
   const objective = useMemo(() => {
     const a = ledger.active
     if (!a && spine) {   // M402 s2: the spine's quest line (signed), pointed at the marker's spot
-      const text = spineQuest(spine), t = spineTargetNow(), at = t ? spineSpot(t) : null
+      const text = spineQuest(spine, act1Quest), t = spineTargetNow(), at = t ? spineSpot(t) : null
       if (!text) return null
       if (!at || at.zone !== 'continent') return { text, km: 0, turn: 0 }
       const mx = hud.fx ?? hud.x, mz = hud.fz ?? hud.z
@@ -1710,7 +1715,7 @@ function ContinentRideGame() {
     return { text: a.loaded ? `Deliver ${a.qty} ${GOODS[a.good].name} to ${placeName(a.to)}` : `Load ${a.qty} ${GOODS[a.good].name} at ${placeName(a.from)}`,
       km: Math.hypot(target.x - hud.x, target.z - hud.z) / 1000, turn: -d }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ledger.active, R, hud.x, hud.z, hud.yaw, hud.fx, hud.fz, hud.fyaw, spine])
+  }, [ledger.active, R, hud.x, hud.z, hud.yaw, hud.fx, hud.fz, hud.fyaw, spine, act1Quest])
   // ── SHELLBACK FERRIES (canon: Shellbacks pull ferries across rivers). Stop at a landing, E, pay the fare, and the
   // ferry carries you to the far landing. The crossing itself is a fade for now: the ferry's look is a brief for later.
   const ctl = useRef<DriverCtl>({})
@@ -1909,7 +1914,7 @@ function ContinentRideGame() {
   const gunHud = useGunHud()    // the gun shop's held gun → the template's hotbar + an ammo chip
   // approaching a place speaks on the message line (was a banner)
   const lastPlace = useRef<string | null>(null)
-  useEffect(() => { if (hud.place && hud.place !== lastPlace.current) hudSay(`Approaching ${hud.place}`, 'zone'); lastPlace.current = hud.place ?? null }, [hud.place])
+  useEffect(() => { if (hud.place && hud.place !== lastPlace.current && !openingDueRef.current) hudSay(`Approaching ${hud.place}`, 'zone'); lastPlace.current = hud.place ?? null }, [hud.place])   // M432 s5 F9: not over the opening
   const vitalsRef = useRef<SkinVitals>({ hp: 100, hpMax: 100, shield: 0, shieldMax: 0, skin: true })   // M80: the shield drawn as the Mana Skin (hold F)
   const skinRef = useRef<SkinPool>({ cur: 0 })
   const manaRef = useRef<Mana>({ cur: 100, max: 100, regen: ECON.manaRegen })
@@ -2092,7 +2097,7 @@ function ContinentRideGame() {
           <Towns R={R} focus={focus} />
           <DoorFolk R={R} focus={focus} talking={talk?.key ?? null} station={hallTalker ?? stationTalker} hideStation={opening} />
           {opening && course?.spawn && R && stationCutOf(R) && <StationOpening spawn={course.spawn} F={stationCutOf(R)!.frame} ground={openGround} focus={focus}
-            place={(x, z, yaw) => ctl.current.footTp?.(x, z, yaw)} seated={() => !!ctl.current.seated?.() && !!ctl.current.car?.().foot} onUi={setOpenUi} onDone={endOpening} />}
+            place={(x, z, yaw) => ctl.current.footTp?.(x, z, yaw)} seated={() => !!ctl.current.seated?.() && !!ctl.current.car?.().foot} onUi={setOpenUi} onDone={endOpening} menu={optionsOpen || showMap || bagOpen} />}
           {R.meta.name === NYX_REGION && <ConcertVenue zones={nyxZones} ground={(x, z) => R.groundAt(x, z)} focus={focus} talking={talk?.key ?? null} onTalk={c => setTalk({ key: `concert:${c.id}`, name: c.name, at: c.at, face: c.face, concert: c.line })}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}
           <RemoteKeepers peers={mp.peers} me={() => focus.current} />
@@ -2121,6 +2126,7 @@ function ContinentRideGame() {
         </Canvas>
       )}
       <StationOpenHud ui={openUi} />   {/* BETA M432: the game opening's caption + card */}
+      {spine?.act === 1 && <CourseRunHud />}   {/* M432 s5 F2: the course's run HUD (time, par, stops, 3-2-1, the Repeater hint) */}
       <LookChip />
       {rin.bar}
       <SpeedBlur px={speedFx(hud.frac, rideDials).blur} />
@@ -2145,7 +2151,7 @@ function ContinentRideGame() {
         // them now. The yard verb is desktop-only (11-22: phones have it as a touch pill) and stacks above the world prompt
         promptLift={objective ? objectiveLift() : 0}   // M402 s8d: 'E · Get in' drew over the quest line (spine + a contract's)
         prompts={[
-          ...(hud.prompt && !bagOpen && !vesselShop && !deed && !optionsOpen ? [{ text: padPrompt(hud.prompt, padGlyph), tone: 'verb' as const }] : []),   // never over a menu
+          ...(hud.prompt && !openingDue && !bagOpen && !vesselShop && !deed && !optionsOpen ? [{ text: padPrompt(hud.prompt, padGlyph), tone: 'verb' as const }] : []),   // never over a menu
           ...(gateReach && spine && spine.act >= 4 && hud.foot && !deed && !talk && !showMap && !bagOpen && !vesselShop && !optionsOpen ? [{ text: padPrompt(GATE_E, padGlyph), tone: 'verb' as const, data: { 'gate-prompt': '1' } }] : []),   // M402 s8: the gate's E, held while in reach
           ...(!isTouch && hud.foot && yardState.action && !deed && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen
             ? [{ text: padPrompt(yardState.action === 'board' && shipAct === 'fit' ? REPAIR_LABEL.fitPrompt : yardState.action === 'board' && shipAct === 'charge' ? REPAIR_LABEL.chargePrompt : YARD_PROMPT[yardState.action], padGlyph), tone: 'verb' as const, data: { 'yard-prompt': yardState.action } }] : []),
