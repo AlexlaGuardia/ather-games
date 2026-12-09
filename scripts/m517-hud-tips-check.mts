@@ -8,7 +8,7 @@ import { mkdirSync } from 'node:fs'
 import { passBirthKit } from './lib/birth-kit.mts'
 import { installGameClock, waitFor, waitGameSeconds } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m517-s1-2026-12-09')
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m517-s3-2026-12-09')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
@@ -51,20 +51,22 @@ try {
   ok(await poll(async () => /\/shimmer\/open\/continent/.test(p.url()), 120000), `after creation the keeper is on the continent (${p.url()})`)
   ok(await poll(() => ev('!!(window.__open && window.__open.state())'), 240000), 'the opening runs (__open)')
   await p.mouse.click(640, 520)   // the Click to play card (M515): the first click on the game
-  // play the opening through (the m432 inputs): W on the move card, turn on the look card, X on the X card, O (then close) on the menu card
-  let wDown = false, look = 0, xAt = 0, oAt = 0
-  const done = await waitFor(clk, async () => {
-    const st0: string | null = await ev('window.__open && window.__open.state() ? window.__open.state().step : null'), st = st0 === 'done' ? null : st0
-    if (st === 'move' && !wDown) { await p.keyboard.down('KeyW'); wDown = true }
-    if (st !== 'move' && wDown) { await p.keyboard.up('KeyW'); wDown = false }
-    if (st === 'look') { look += 0.3; await ev(`window.__drive && window.__drive.look(${look})`) }
-    if (st === 'glove' && Date.now() - xAt > 3000) { xAt = Date.now(); await p.keyboard.press('KeyX') }
-    if (st === 'menu' && Date.now() - oAt > 3000) { oAt = Date.now(); await p.keyboard.press('KeyO') }
-    if (st !== 'menu' && await ev(`!!document.querySelector('[data-panel="options"]')`)) { await p.keyboard.press('Escape'); await sleep(300); if (await ev(`!!document.querySelector('[data-panel="options"]')`)) await p.keyboard.press('KeyO') }
-    return !st && !!(await ev('window.__spine && window.__spine.state() && window.__spine.state().intro'))
-  }, { gameS: 600, capRealS: 1800, pollMs: 400 })
-  if (wDown) await p.keyboard.up('KeyW')
-  ok(done.ok, `the opening played through: Veyra heard, the opening over (${done.gameS.toFixed(0)} game s)`)
+  // M517 s3: the newborn is decided ONCE here, at continent mount, while the opening is due (act 1, Veyra not heard)
+  ok(await poll(() => ev(`Object.keys(localStorage).some(k => k.includes('open.hudTips.v1') && /"newborn":true/.test(localStorage.getItem(k) || ''))`), 240000), 'decided a newborn at continent mount (open.hudTips.v1 newborn:true, owed every tip)')
+  // the opening running: no tip over it (held by openingDue), for a stretch of GAME time
+  const openWatch = await waitGameSeconds(clk, 20, { minRealS: 10, capRealS: 600 })
+  ok(openWatch.ok && (await recs()).every(r => !r.id), `no tip while the opening is up (${openWatch.gameS.toFixed(0)} game s watched)`)
+  ok(!!(await ev('window.__open && window.__open.state() && window.__open.state().step !== "done"')), 'the opening was still running through that watch')
+  // M517 s3: SEED past the opening instead of playing it (the edesk runs ~0.08 game s/real s through it: s2 run 1209-214625 rc=124).
+  // Exactly what the opening's end writes to the spine (heardIntro: intro true), set before any page script on the reload, so the
+  // React state cannot write the old spine back. The opening's own asserts stay with m432-opening-check.
+  await p.evaluateOnNewDocument(`(() => { try { for (const k of Object.keys(localStorage)) if (k.includes('open.spine.v1')) { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.act === 1 && !o.intro) { o.intro = true; localStorage.setItem(k, JSON.stringify(o)) } } } catch (e) {} })()`)
+  await p.reload({ waitUntil: 'load', timeout: 240000 })
+  ok(await poll(() => ev(`!!document.querySelector('[data-hud="clock"]')`), 240000), 'seeded past the opening: reloaded, the HUD is up')
+  await p.mouse.click(640, 520)
+  const done = await waitFor(clk, async () => !!(await ev('window.__spine && window.__spine.state() && window.__spine.state().intro')), { gameS: 30, capRealS: 600, pollMs: 400 })
+  ok(done.ok, `past the opening: Veyra heard (seeded) (${done.gameS.toFixed(0)} game s)`)
+  ok(!(await ev('!!(window.__open && window.__open.state() && window.__open.state().step !== "done")')), 'the opening does not run again')
   const during = (await recs()).filter(r => r.id)
   ok(during.every(r => r.phase === 'post'), `no tip during the creator or the opening (${JSON.stringify(during.filter(r => r.phase !== 'post'))})`)
 
