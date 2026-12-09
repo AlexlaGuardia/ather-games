@@ -1,5 +1,6 @@
 // MAGI STORE pure rules (BETA M491 s1) — run: npx tsx src/app/magii/lib/store.test.ts
-import { DAILY, STORE_PRICES, SLEEVES, DEFAULT_SLEEVE, dailySingles, dayKey, isSleeve, sleeveOf } from './store'
+import { readFileSync } from 'node:fs'
+import { DAILY, STORE_PRICES, SLEEVES, DEFAULT_SLEEVE, SHELF_COPY, dailySingles, dayKey, isSleeve, sleeveOf, storeCardLabel } from './store'
 import { POOL, poolCard } from './packets'
 
 let failures = 0, passes = 0
@@ -26,6 +27,24 @@ ok(dayKey(Date.UTC(2026, 11, 7, 5, 30)) === '2026-12-07', '00:30 ET on 12-07 is 
 ok(sleeveOf(DEFAULT_SLEEVE).price === 0 && SLEEVES.filter(s => s.id !== DEFAULT_SLEEVE).every(s => s.price === STORE_PRICES.sleeve), 'classic free, the rest at the sleeve price')
 ok(sleeveOf('nope').id === DEFAULT_SLEEVE && !isSleeve('nope') && isSleeve('crimson'), 'an unknown sleeve falls back to classic')
 ok(new Set(SLEEVES.map(s => s.id)).size === SLEEVES.length, 'sleeve ids unique')
+
+// M491 s4: labels = canon RUNE names (Magii 66a7ae1), Title Case, never the species; the signed finish line word for word
+{
+  const CANON = '/root/athernyx/CANON/game'
+  const runesMd = readFileSync(`${CANON}/runes.md`, 'utf8')
+  const matrix = runesMd.slice(runesMd.indexOf('## The Element & Rune Matrix'))
+  const rows = matrix.split('\n').filter(l => /^\| \*\*[A-Z]/.test(l)).slice(0, 7)
+  const canonRunes = new Set(rows.flatMap(l => l.split('|').slice(2).map(c => c.trim()).filter(c => c && c !== '—')))
+  ok(canonRunes.size === 20, `★ the canon matrix has 20 runes (read ${canonRunes.size})`)
+  const labels = POOL.map(p => storeCardLabel(p.id)!)
+  ok(labels.every(l => canonRunes.has(l.title)), `★ every card label is a canon rune name (off: ${[...new Set(labels.map(l => l.title).filter(t => !canonRunes.has(t)))].join(',')})`)
+  ok(POOL.every(p => !storeCardLabel(p.id)!.title.toLowerCase().includes(p.spirit.toLowerCase())), '★ a label never carries the species')
+  ok(labels.every(l => /^[A-Z][a-z]+$/.test(l.title)), 'labels are Title Case words')
+  ok(storeCardLabel(POOL.find(p => p.rune === 'Metallurgy')!.id)!.title === 'Metalergy', 'the build\'s Metallurgy reads as canon Metalergy')
+  ok(storeCardLabel('nope') === null, 'an unknown id has no label')
+  const batch = readFileSync(`${CANON}/shimmer-lines-batch-2026-12-07a.md`, 'utf8')
+  ok(batch.startsWith('**SIGNED') && batch.includes(SHELF_COPY.finishExplain), '★ the Gleam/Shimmer line is signed canon text, word for word')
+}
 
 console.log(failures ? `\n${failures} FAILED, ${passes} passed` : `\nALL PASS (${passes})`)
 process.exit(failures ? 1 : 0)

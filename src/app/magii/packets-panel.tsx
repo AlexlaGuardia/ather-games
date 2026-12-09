@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Card } from './game-board'
 import { ELEMENTS, type Card as CardType } from './lib/data'
 import { PACKET, POOL, oddsLine, poolCard, type Finish, type Pulled } from './lib/packets'
@@ -136,7 +137,12 @@ export function PacketReveal({ cards, onDone, title = 'Your packet' }: { cards: 
     const t = setTimeout(() => setShown(s => s + 1), shown === 0 ? 300 : 450)
     return () => clearTimeout(t)
   }, [cards, shown])
-  return (
+  // M491 s4: portalled to <body>. Inside a home sheet (backdrop-filter + its own scroll) 'fixed' was laid out against the
+  // sheet, not the viewport: the overlay sat at the sheet's top, half off screen once scrolled to the packet row.
+  const [host, setHost] = useState<HTMLElement | null>(null)
+  useEffect(() => { setHost(document.body) }, [])
+  if (!host) return null
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm px-3" data-magi-reveal data-shown={shown}>
       <style>{FINISH_CSS}</style>
       <div className="max-w-xl w-full text-center">
@@ -154,7 +160,8 @@ export function PacketReveal({ cards, onDone, title = 'Your packet' }: { cards: 
           {shown < cards.length ? 'Show all' : 'Done'}
         </button>
       </div>
-    </div>
+    </div>,
+    host,
   )
 }
 

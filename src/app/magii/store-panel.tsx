@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { CURSIVE_M } from './lib/card-face2'
 import { CardBack2 } from './card-face2'
 import { FinishCard, FINISH_CSS, PacketReveal, usePacketOpen, type CollectionView } from './packets-panel'
-import { PACKET, oddsLine, poolCard, type Finish } from './lib/packets'
-import { SLEEVES, STORE_PRICES, dayKey, sleeveOf } from './lib/store'
+import { PACKET, oddsLine, type Finish } from './lib/packets'
+import { SHELF_COPY, SLEEVES, STORE_PRICES, dayKey, sleeveOf, storeCardLabel } from './lib/store'
 import { HOME_COPY, fill, hms, msToNextDay } from './lib/home'
 import { setEquippedSleeve, useSleeve } from './lib/sleeve-client'
 
@@ -88,7 +88,7 @@ export function StorePanel({ marks, real, onMarks }: { marks: number; real: bool
             {!store ? <p className="text-[11px] text-text-faint" data-store-loading>Loading…</p> : (
               <div className="grid grid-cols-2 min-[400px]:grid-cols-3 sm:grid-cols-5 gap-x-2 gap-y-4 justify-items-center mb-6" data-store-singles>
                 {store.singles.map(s => {
-                  const name = poolCard(s.id)?.spirit ?? s.id
+                  const name = storeCardLabel(s.id)?.title ?? s.id
                   const can = real && !s.bought && marks >= s.price && !busy
                   return (
                     <div key={s.slot} className="flex flex-col items-center gap-1.5" data-store-single={s.id} data-store-slot={s.slot}
@@ -132,7 +132,7 @@ function SleevePreview({ id }: { id: string }) {
 type Post = (key: string, body: Record<string, unknown>) => Promise<void>
 
 /** the sleeves (buy once, equip one): the same grid in the lobby sheet and on the Shelf */
-function SleeveGrid({ store, equipped, real, marks, busy, post }: { store: StoreView | null; equipped: string; real: boolean; marks: number; busy: string | null; post: Post }) {
+function SleeveGrid({ store, equipped, real, marks, busy, post, coin }: { store: StoreView | null; equipped: string; real: boolean; marks: number; busy: string | null; post: Post; coin?: boolean }) {
   return (
     <div className="grid grid-cols-3 sm:grid-cols-5 gap-3 justify-items-center" data-store-sleeves>
       {SLEEVES.map(sl => {
@@ -152,7 +152,7 @@ function SleeveGrid({ store, equipped, real, marks, busy, post }: { store: Store
             ) : (
               <button disabled={!canBuy} onClick={() => { void post(`b${sl.id}`, { op: 'sleeve', id: sl.id }) }} data-store-sleeve-buy={sl.id}
                 className={`w-[72px] py-1.5 rounded-md font-display text-xs border ${canBuy ? 'bg-gold/90 text-black border-gold' : 'border-white/10 text-text-faint cursor-not-allowed'}`}>
-                {busy === `b${sl.id}` ? '…' : `Buy · ⬡ ${sl.price}`}
+                {busy === `b${sl.id}` ? '…' : coin ? <span className="inline-flex items-center gap-1">Buy · <ShelfCoin size={13} />{sl.price}</span> : `Buy · ⬡ ${sl.price}`}
               </button>
             )}
           </div>
@@ -233,17 +233,22 @@ export function StoreShelf({ marks, real, onMarks }: { marks: number; real: bool
             </span>
           )}
         </div>
-        <p className="text-[11px] font-bold text-white/60 mb-3">New cards at midnight, New York time. One of each.</p>
+        <p className="text-[11px] font-bold text-white/60">New cards at midnight, New York time. One of each.</p>
+        <p className="text-[12px] font-bold text-[#ffe08a] mt-1" data-store-shiny-line>{SHELF_COPY.shinyLine}</p>
+        <p className="text-[11px] font-bold text-white/60 mt-0.5 mb-3" data-store-finish-explain>{SHELF_COPY.finishExplain}</p>
         {!store ? <p className="text-[12px] text-white/60" data-store-loading>Loading…</p> : (
           <div className="ms-shelf grid grid-cols-3 sm:grid-cols-5 gap-x-2 gap-y-4 justify-items-center" data-store-singles>
             {store.singles.map(s => {
-              const name = poolCard(s.id)?.spirit ?? s.id
+              const lab = storeCardLabel(s.id)
               const can = real && !s.bought && marks >= s.price && !busy
               return (
                 <div key={s.slot} className="flex flex-col items-center gap-1.5 min-w-0" data-store-single={s.id} data-store-slot={s.slot}
                   data-store-finish={s.finish} data-store-price={s.price} data-store-bought={s.bought ? 1 : 0}>
                   <div className={s.bought ? 'opacity-50' : ''}><FinishCard id={s.id} finish={s.finish} size="md" k={`s${s.slot}`} /></div>
-                  <span className="text-[11px] text-white/80 font-bold text-center leading-tight max-w-[100px] truncate">{name}{FINISH_WORD[s.finish] ? ` · ${FINISH_WORD[s.finish]}` : ''}</span>
+                  <span className="flex flex-col items-center leading-tight max-w-[100px] min-w-0" data-store-label={lab?.title ?? s.id}>
+                    <span className="mh-out text-[13px] text-white font-black truncate max-w-full">{lab?.title ?? s.id}</span>
+                    <span className={`text-[10px] font-bold truncate max-w-full ${s.finish === 'plain' ? 'text-white/60' : 'text-[#ffe08a]'}`}>{lab?.element}{FINISH_WORD[s.finish] ? ` · ${FINISH_WORD[s.finish]}` : ''}</span>
+                  </span>
                   <button disabled={!can} onClick={() => { void post(`s${s.slot}`, { op: 'single', day: store.day, slot: s.slot }) }} data-store-buy={s.slot}
                     className={`mh-btn ms-buy ${s.bought ? 'mh-btn--slate' : ''}`}>
                     {s.bought ? <span className="mh-t">Bought</span> : busy === `s${s.slot}` ? '…' : <><ShelfCoin size={15} />{s.price}</>}
@@ -267,7 +272,8 @@ export function StoreShelf({ marks, real, onMarks }: { marks: number; real: bool
         </div>
         <div className="flex-1 min-w-0">
           <p className="mh-out text-white text-[18px] font-black leading-tight">Packet · {PACKET.cards} cards</p>
-          <p className="mt-2 text-[12px] font-bold text-white/80 leading-snug" data-magi-odds>{oddsLine()}</p>
+          <p className="mt-2 text-[13px] font-bold text-white/90 leading-snug" data-packet-inside>{SHELF_COPY.packetInside.replace('{n}', String(PACKET.cards))}</p>
+          <p className="mt-1.5 text-[10px] font-bold text-white/55 leading-snug" data-magi-odds>{oddsLine()}</p>
           <button onClick={() => { void pk.open() }} disabled={!canPacket} data-magi-packet-open className="mh-btn mt-3 h-10 px-4 text-[15px]">
             <span className="mh-t">{pk.busy ? 'Opening…' : 'Open a packet'}</span>
           </button>
@@ -281,9 +287,9 @@ export function StoreShelf({ marks, real, onMarks }: { marks: number; real: bool
         <p className="mh-out text-white text-[22px] font-black">Sleeves</p>
         <div className="flex-1 h-[3px] rounded bg-[#1b0f06]/60" />
       </div>
-      <p className="text-[12px] font-bold text-white/60 mb-3">The back of your cards at the table. ⬡ {STORE_PRICES.sleeve} each, yours to keep.</p>
+      <p className="text-[12px] font-bold text-white/60 mb-3 flex items-center flex-wrap gap-1">The back of your cards at the table. <ShelfCoin size={15} />{STORE_PRICES.sleeve} each, yours to keep.</p>
       <div className="mh-panel px-3 py-4 mb-2">
-        <SleeveGrid store={store} equipped={equipped} real={real} marks={marks} busy={busy} post={post} />
+        <SleeveGrid store={store} equipped={equipped} real={real} marks={marks} busy={busy} post={post} coin />
       </div>
 
       {pk.reveal && <PacketReveal cards={pk.reveal} onDone={pk.clearReveal} />}

@@ -73,3 +73,25 @@ export const SLEEVES: readonly Sleeve[] = [
 const SLEEVE_BY_ID = new Map(SLEEVES.map(s => [s.id, s]))
 export const sleeveOf = (id: string | null | undefined): Sleeve => SLEEVE_BY_ID.get(id ?? '') ?? SLEEVE_BY_ID.get(DEFAULT_SLEEVE)!
 export const isSleeve = (id: unknown): id is string => typeof id === 'string' && SLEEVE_BY_ID.has(id)
+
+// ── M491 s4: the Shelf's card labels + words ───────────────────────────────────────────────────────────────────────────
+// Magii RULED-AFK 12-09 (athernyx 66a7ae1, game/magii.md:6): a daily card is labelled by its RUNE name from the 20-rune
+// matrix (game/runes.md › The Element & Rune Matrix), Title Case, never the species; spirits get no proper names. The
+// sub-line is the element (+ the finish word). The build's deck spells one rune 'Metallurgy'; canon spells it Metalergy.
+const CANON_RUNE: Record<string, string> = { Metallurgy: 'Metalergy' }
+export const runeLabel = (rune: string): string => CANON_RUNE[rune] ?? rune
+export function storeCardLabel(id: string): { title: string; element: string } | null {
+  const c = POOL.find(p => p.id === id)
+  return c ? { title: runeLabel(c.rune), element: c.element } : null
+}
+
+/** Shelf words. finishExplain = SIGNED canon text word for word (athernyx CANON/game/shimmer-lines-batch-2026-12-07a.md
+ *  §4, Alex 12-07; store.test.ts reads the file). The rest are PLACEHOLDERS for @lark (M491 s4). */
+export const SHELF_COPY = {
+  finishExplain: 'Some cards come in Gleam. A rare few come in Shimmer.',
+  /** placeholder. Mock A said 'Shiny base forms only turn up here', but packets roll Gleam/Shimmer too today
+   *  (PACKET.odds 6%/1% vs DAILY.odds 12%/3%), so the shelf says only what is true. */
+  shinyLine: 'Gleam and Shimmer cards turn up here more often than in packets.',
+  /** placeholder: the packet row's what's-inside line, shown before the odds */
+  packetInside: '{n} random cards from the whole set. Any of them can come in Gleam or Shimmer.',
+} as const

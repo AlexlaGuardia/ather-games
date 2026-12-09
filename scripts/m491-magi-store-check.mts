@@ -24,7 +24,8 @@ const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/
 const P = await import('../src/lib/accounts/purse')
 const C = await import('../src/lib/accounts/magi-collection')
 const S = await import('../src/lib/accounts/magi-store')
-const { dailySingles, dayKey, STORE_PRICES } = await import('../src/app/magii/lib/store')
+const { dailySingles, dayKey, STORE_PRICES, storeCardLabel, SHELF_COPY } = await import('../src/app/magii/lib/store')
+const { poolCard } = await import('../src/app/magii/lib/packets')
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const phone = process.argv.includes('--phone')
@@ -92,6 +93,25 @@ ok(lay.order, '★ layout: the singles hero is above the packet rows, the packet
 ok(lay.inHero, '★ every single sits in the hero panel')
 ok(lay.perRow === (phone ? 3 : 5), `★ the shelf is ${phone ? 3 : 5} across (${lay.perRow})`)
 ok(lay.rows === 1 && lay.priceUnderIcon && lay.openBeside, `★ one packet row: price under the icon, Open beside it ${JSON.stringify(lay)}`)
+// s4 (review FAIL + Magii 66a7ae1): labels = canon RUNE names, ONE Marks symbol, the shiny + Gleam/Shimmer lines,
+// the packet row says what is inside before the odds
+const labs = await p.$$eval('[data-store-single]', els => els.map(e => [e.getAttribute('data-store-single') ?? '', (e.querySelector('[data-store-label]') as HTMLElement | null)?.innerText ?? '']))
+const labOk = labs.length === 10 && labs.every(([id, t]) => { const L = storeCardLabel(id); const sp = poolCard(id)?.spirit ?? '?'; return !!L && t.split('\n')[0].trim() === L.title && !t.toLowerCase().includes(sp.toLowerCase()) })
+ok(labOk, `★ every card is labelled by its rune name, never the species: ${labs.map(([, t]) => t.replace(/\n/g, ' / ')).join(', ')}`)
+const marks = await p.evaluate(() => {
+  const root = document.querySelector('[data-magi-store]'); if (!root) return { coins: 0, bare: -1 }
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let coins = 0, bare = 0; const where: string[] = []
+  for (let t = w.nextNode(); t; t = w.nextNode()) {
+    const n = (t.textContent ?? '').split('⬡').length - 1; if (!n) continue
+    const el = t.parentElement as HTMLElement
+    if (el.getAttribute('aria-hidden') !== null && /gradient/.test(el.style.background)) coins += n; else { bare += n; where.push((el.textContent ?? '').slice(0, 30)) }
+  }
+  return { coins, bare, where }
+})
+ok(marks.bare === 0 && marks.coins >= 12, `★ one Marks symbol: every mark in the store is the hub's gold coin (${marks.coins} coins, ${marks.bare} bare ${JSON.stringify((marks as { where?: string[] }).where ?? [])})`)
+ok((await p.$eval('[data-store-shiny-line]', e => (e as HTMLElement).innerText).catch(() => '')) === SHELF_COPY.shinyLine, `the shiny line shows: ${SHELF_COPY.shinyLine}`)
+ok((await p.$eval('[data-store-finish-explain]', e => (e as HTMLElement).innerText).catch(() => '')) === SHELF_COPY.finishExplain, `the Gleam/Shimmer line shows: ${SHELF_COPY.finishExplain}`)
+ok(await p.evaluate(() => { const a = document.querySelector('[data-packet-inside]')?.getBoundingClientRect(), b = document.querySelector('[data-magi-odds]')?.getBoundingClientRect(); return !!(a && b && a.bottom <= b.top + 1) }), '★ the packet row says what is inside first, the odds under it')
 await sleep(500)
 await p.screenshot({ path: `${out}/a-store-top.png` })
 const sideways = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
@@ -136,6 +156,14 @@ await scrollTo('[data-store-packets]')
 await p.screenshot({ path: `${out}/b-store-packets.png` })
 await click('[data-magi-packet-open]')
 ok(await poll(async () => (await attr('[data-magi-reveal]', 'data-shown')) === String(PACKET.cards), 20000), `★ the packet reveal turns over ${PACKET.cards} cards`)
+const cover = await p.evaluate(() => {
+  const r = document.querySelector('[data-magi-reveal]') as HTMLElement | null; if (!r) return { ok: false, box: null, hits: 0 }
+  const b = r.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight
+  const pts = [[4, 4], [W - 4, 4], [W / 2, H / 2], [4, H - 4], [W - 4, H - 4]]
+  const hits = pts.filter(([x, y]) => r.contains(document.elementFromPoint(x, y))).length
+  return { ok: b.left <= 0 && b.top <= 0 && b.right >= W && b.bottom >= H && hits === pts.length, box: [b.left, b.top, b.right, b.bottom, W, H].map(Math.round), hits }
+})
+ok(cover.ok, `★ the reveal covers the whole viewport and is on top at all 4 corners + centre ${JSON.stringify(cover)}`)
 const left3 = left2 - PACKET.price
 ok(P.getPurse(uid).marks === left3 && C.getCollection(uid).total === tot0 + PACKET.cards, `★ packet: server purse ${P.getPurse(uid).marks} (= ${left3}), collection ${C.getCollection(uid).total} (= ${tot0 + PACKET.cards})`)
 await p.screenshot({ path: `${out}/e-packet-reveal.png` })
