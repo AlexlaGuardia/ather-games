@@ -151,7 +151,10 @@ try {
     // 6. sleeves
     await click('[data-cards-sleeve-btn]')
     ok(await poll(async () => (await p.$$('[data-cards-sleeve-item]')).length > 0), `${tag} the sleeve dropdown opens`)
-    const items = await p.$$eval('[data-cards-sleeve-item]', es => es.map(e => e.getAttribute('data-cards-sleeve-item')).join(','))
+    // the menu shows the default ['classic'] until /api/magi/store answers: wait for the loaded list (s2: was read too early)
+    const readItems = () => p.$$eval('[data-cards-sleeve-item]', es => es.map(e => e.getAttribute('data-cards-sleeve-item')).join(','))
+    await poll(async () => (await readItems()) === 'classic,tide', 10000)
+    const items = await readItems()
     ok(items === 'classic,tide', `${tag} ★ the dropdown lists exactly the owned sleeves (${items})`)
     await p.screenshot({ path: `${out}/${tag}-e-sleeves.png` })
     await click('[data-cards-sleeve-item="tide"]')
