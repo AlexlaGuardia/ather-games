@@ -21,6 +21,7 @@ import { applyNyxLayer } from '../src/app/shimmer/world/nyx-builder'
 import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
 import { cutStationFor } from '../src/app/shimmer/open/continent/station-cut'
 import { installGameClock, waitFor, waitGameSeconds, type Clock } from './lib/game-time.mts'
+import { playOpening } from './lib/opening.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s1-2026-12-03'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -89,8 +90,12 @@ try {
   }
   const click = (label: string) => p.evaluate((l: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => (e as HTMLElement).innerText.replace(/^\s*›?\s*/, '').trim() === l) as HTMLElement | undefined; b?.click(); return !!b }, label)
   const through = async (last: string, n: number, shot?: string) => { for (let i = 0; i < n; i++) { if (shot && i === 1) await p.screenshot({ path: `${out}/${shot}` }); await click('…'); await sleep(350) } await click(last); await sleep(600) }
-  ok(await talkTo(/Three stops on the path\./), 'M432: at the desk before the opening ended, her exit lines: "Three stops on the path."')
-  await through('…', 3, 'b-t1-veyra.png')
+  // M446 s32 (as m402-spine-walk, 052ddc437 M521): the Station door HOLDS while the opening is due (act 1, intro not heard), so the
+  // old shortcut (teleport to the door, E, 'Three stops on the path.') opens nothing. T1 is the opening's briefing: PLAY it as a keeper
+  // (lib/opening.mts). Was: 'M432: at the desk before the opening ended, her exit lines' + three '…' clicks.
+  { const op = await playOpening(p, clk!)
+    ok(op.ok, `the opening plays through (intro heard ${op.intro}, the counter's Veyra back ${op.doorBack}; steps ${op.steps.join(',')}${op.why ? '; ' + op.why : ''})`)
+    await p.screenshot({ path: `${out}/b-t1-opening.png` }) }
   ok((await S())?.intro === true && (await T()) === 'course-start', `T1 heard: marker on the course start (${await T()})`)
   const course = await p.evaluate(() => (window as any).__course.course())
   console.log('course', JSON.stringify({ x: course.x, z: course.z, fx: course.fx, fz: course.fz }))
@@ -102,7 +107,7 @@ try {
     await tp(g[0].x + (MUT_NO_GATE ? course.fz * 8 : 0), g[0].z - (MUT_NO_GATE ? course.fx * 8 : 0), Math.atan2(-course.fx, -course.fz));
     ok(await poll(async () => !!(await p.evaluate(() => (window as any).__course.run())), 15000), `standing in the start gate starts the clock (s5: after the 3-2-1, game time)${MUT_NO_GATE ? ' [MUTATION --mut-no-gate: expect FAIL]' : ''}`)
     if (MUT_NO_GATE) {   // M446 s32: prove the mutation APPLIED (the walker really stands ~8 m beside the gate, not in it)
-      const w = await p.evaluate(() => { const s = (window as any).__drive.state(); return { x: s.x, z: s.z } })
+      const w = await p.evaluate(() => { const f = (window as any).__drive.foot(); return { x: f.px, z: f.pz } })   // the WALKER (state() = the courser)
       console.log(`mutation applied: walker (${w.x.toFixed(1)},${w.z.toFixed(1)}) is ${Math.hypot(w.x - g[0].x, w.z - g[0].z).toFixed(1)} m from gate 0 (${g[0].x.toFixed(1)},${g[0].z.toFixed(1)}); run=${JSON.stringify(await p.evaluate(() => (window as any).__course.run()))}`)
       throw new Error('mutation run ends after the start-gate assert')
     }
