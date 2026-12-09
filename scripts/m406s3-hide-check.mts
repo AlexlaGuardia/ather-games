@@ -111,7 +111,18 @@ try {
     ok(lostIt, `6. stepped into the cloud: the chasing Hollow lost track (${r.ch?.state}, ${r.ch?.d.toFixed(1)} m, in cloud ${r.ch?.inZ})`)
     await p.screenshot({ path: `${out}/b-hidden-in-cloud.png` })
     let reacq = 0, samples = 0
-    for (let i = 0; i < 8; i++) { await nudge(p); await sleep(350); const q = await read(); if (!q.z || !q.meIn) break; samples++; if (q.outChasing > 0) reacq++ }
+    // M406 s4: GAME time (M487). A Hollow outside mid lunge/recover finishes it before the lost-rule drops it to wander: let up to
+    // 1.5 s of game time clear those, then take 8 samples at least 0.15 s of game apart; every one must show no hunter outside.
+    const outStates = () => p.evaluate(() => { const C = (window as any).__ather.combat(), z = (C.hides ?? [])[0]; if (!z) return ''
+      return (C.hollows as any[]).filter(o => o.hp > 0 && !o.root && Math.hypot(o.x - z.x, o.z - z.z) > z.r && o.state !== 'wander').map(o => `${o.id}:${o.state}`).join(',') })
+    { const s0 = (await read()).clock
+      for (const w0 = Date.now(); Date.now() - w0 < 60000; await sleep(300)) { await nudge(p); const q = await read(); if (!q.z || q.outChasing === 0 || q.clock - s0 > 1.5) break }
+      console.log(`   settled +${((await read()).clock - s0).toFixed(2)} s game, outside [${await outStates()}]`) }
+    for (let i = 0, last = -1; i < 8;) {
+      await nudge(p); await sleep(150); const q = await read(); if (!q.z || !q.meIn) break
+      if (q.clock - last < 0.15) continue
+      last = q.clock; i++; samples++; if (q.outChasing > 0) { reacq++; console.log(`   sample ${i} @${q.clock.toFixed(2)}: outside [${await outStates()}]`) }
+    }
     ok(samples >= 4 && reacq === 0, `6. while hidden no Hollow outside the cloud hunts (${samples} samples, ${reacq} with a hunter outside)`)
     // a Hollow INSIDE the cloud still sees the keeper: walk the chaser in (harness move) and watch it wind up
     await p.evaluate((id: number) => { const A = (window as any).__ather, C = A.combat(), st = A.state(), h = (C.hollows as any[]).find(o => o.id === id)
