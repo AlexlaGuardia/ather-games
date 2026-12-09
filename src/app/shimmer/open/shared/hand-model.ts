@@ -119,10 +119,12 @@ export function fpFrame(side: 1 | -1, size: number): THREE.Matrix4 {
   const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0))
   return new THREE.Matrix4().makeScale(side * size, size, size).multiply(m)
 }
-/** Model frame -> a keeper body's hand-r frame (the body faces +Z, its right hand at -X): fingers hang -Y, the back faces out
- *  (-X), the thumb forward (+Z); the left hand mirrors it. One unit = 1 (the caller's put() scales it). */
+/** Model frame -> a keeper body's hand-r frame (the body faces +Z, its right hand at -X): fingers hang -Y, the back of the
+ *  glove faces forward and a little out (a 3/4 turn: edge-on, palm-in, the mitt read as a sliver from the front, s2 lobby
+ *  shot), the thumb toward the body; the left hand mirrors it. One unit = 1 (the caller's put() scales it). */
+export const BODY_TURN = -0.6
 export function bodyFrame(side: 1 | -1): THREE.Matrix4 {
-  const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, -1, 0))
+  const m = new THREE.Matrix4().makeRotationY(BODY_TURN).multiply(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -1, 0)))
   // the hand's centre (palm + fingers + cuff) sits on the origin, where the oval's centre was
   m.multiply(new THREE.Matrix4().makeTranslation(0, 0, -0.35))
   return side === 1 ? m : new THREE.Matrix4().makeScale(-1, 1, 1).multiply(m)

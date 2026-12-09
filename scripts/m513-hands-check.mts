@@ -109,7 +109,8 @@ try {
       await p.screenshot({ path: `${OUT}/${tag}-lobby-full-chord.png` })
       // the close crop: the stage canvas's middle band, where the hands hang
       const box = await p.evaluate(() => { const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]; const r = c?.getBoundingClientRect(); return r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null })
-      if (box) await p.screenshot({ path: `${OUT}/${tag}-lobby-hands-crop.png`, clip: { x: Math.max(0, box.x + box.w * 0.1), y: Math.max(0, box.y + box.h * 0.3), width: box.w * 0.8, height: box.h * 0.5 } })
+      // the close crop: the picked keeper + the next one (the 1280x800 full-chord layout, m411 s3), at 3x pixels so a mitt is visible
+      if (box) await p.screenshot({ path: `${OUT}/${tag}-lobby-hands-crop.png`, clip: { x: 340, y: 230, width: 560, height: 180, scale: 3 } })
       const h = await hands(p), body = h.hands.filter(x => x.where === 'body' && x.shown)
       console.log(`${tag}: on=${h.on} body hands on screen ${body.length} (${[...new Set(body.map(x => x.pose))].join(',')}), all built ${h.hands.length}`)
       if (model) {
