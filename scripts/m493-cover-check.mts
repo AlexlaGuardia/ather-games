@@ -3,8 +3,9 @@
 // PASS =
 //   v1 the dressed map is live: __crucible.props >= 500 clusters, every City chamber + street arm + Dawn quarter + Throne side +
 //      the Vault holds some, parts >= 3500
-//   v2 COLLISION (solo page, no bots): the keeper walking (W held, 4 game s) into a fallen lintel, then a machine vat, in a City
-//      chamber never gets past its far side and never rises over it; control: walking the other way from the same spot moves >= 2 m
+//   v2 COLLISION (solo page, no bots): the keeper running (W held, 4 game s) into a fallen lintel, then a machine vat, in a City
+//      chamber is NEVER inside the prop (it stops at it, or wall-catches and climbs over it: the movement's own verb); the probe
+//      sees the prop as a solid; control: running the other way from the same spot moves >= 2 m
 //   v3 the status floor line follows a PINNED camera (s9 known bug): pinned over the Dawn reads 'Dawn', pinned in a City street
 //      reads 'City', pinned on the Throne reads 'Throne'
 //   v4 frame cost: calls / tris / frame ms at the whole-map pose and the street pose, dressed vs &cdress=0 (same session, logged)
@@ -101,9 +102,9 @@ ok(C.props.length >= 500 && C.parts >= 3500 && NEED.every(z => (zones[z] ?? 0) >
   const walk = async (sx: number, z: number, yaw: number) => {
     await sp.evaluate((x: number, z: number, yw: number, y: number) => { const a = (window as any).__ather; a.tp(x, z, yw, y); a.look(yw, 0) }, sx, z, yaw, C.y + 0.2)
     await waitGameSeconds(sc, 1.5)
-    await sp.evaluate((yw: number) => { const w = window as any; w.__ather.look(yw, 0); const t = w.__v2 = { maxY: -1e9, minX: 1e9, maxX: -1e9, maxDz: 0, z0: w.__ather.state().pz }; clearInterval(w.__v2i); w.__v2i = setInterval(() => { const s = w.__ather.state(); t.maxY = Math.max(t.maxY, s.py); t.minX = Math.min(t.minX, s.px); t.maxX = Math.max(t.maxX, s.px); t.maxDz = Math.max(t.maxDz, Math.abs(s.pz - t.z0)) }, 30) }, yaw)
+    await sp.evaluate((yw: number) => { const w = window as any; w.__ather.look(yw, 0); const DK = ['crate', 'lintel', 'column', 'rubble', 'vat', 'vatrim', 'stall', 'awning']; const t = w.__v2 = { maxY: -1e9, minX: 1e9, maxX: -1e9, maxDz: 0, inside: 0, samples: 0, z0: w.__ather.state().pz }; clearInterval(w.__v2i); w.__v2i = setInterval(() => { const s = w.__ather.state(); t.maxY = Math.max(t.maxY, s.py); t.minX = Math.min(t.minX, s.px); t.maxX = Math.max(t.maxX, s.px); t.maxDz = Math.max(t.maxDz, Math.abs(s.pz - t.z0)); t.samples++; if ((w.__crucible.at(s.px, s.py + 0.9, s.pz, 0.05) as string[]).some(k => DK.includes(k))) t.inside++ }, 30) }, yaw)
     await sp.keyboard.down('KeyW'); await waitGameSeconds(sc, 4); await sp.keyboard.up('KeyW'); await waitGameSeconds(sc, 0.5)
-    return sp.evaluate(() => { const w = window as any; clearInterval(w.__v2i); const s = w.__ather.state(); return { px: s.px, py: s.py, pz: s.pz, ...w.__v2 } }) as Promise<{ px: number; py: number; pz: number; maxY: number; minX: number; maxX: number; maxDz: number }>
+    return sp.evaluate(() => { const w = window as any; clearInterval(w.__v2i); const s = w.__ather.state(); return { px: s.px, py: s.py, pz: s.pz, ...w.__v2 } }) as Promise<{ px: number; py: number; pz: number; maxY: number; minX: number; maxX: number; maxDz: number; inside: number; samples: number }>
   }
   ok(su.ok, `v2. solo Crucible page up (${su.gameS.toFixed(0)} game s)`)
   for (const set of ['lintel', 'vat'] as const) {
@@ -111,7 +112,14 @@ ok(C.props.length >= 500 && C.parts >= 3500 && NEED.every(z => (zones[z] ?? 0) >
     if (!L) { ok(false, `v2. no ${set} in the NW chamber`); continue }
     const sx = L.x1 + 2.5
     const into = await walk(sx, L.z, Math.PI / 2)
-    ok(into.minX > L.x0 && into.maxY - C.y < 0.6, `v2. walking into a ${set} (footprint x ${(L.x0 - C.cx).toFixed(1)}..${(L.x1 - C.cx).toFixed(1)}): got no further than x ${(into.minX - C.cx).toFixed(1)}, highest feet ${(into.maxY - C.y).toFixed(2)} m over the floor, sideways drift ${into.maxDz.toFixed(1)} m`)
+    // the probe sees the prop where it stands (control for the body test below)
+    const seen = await sp.evaluate((x: number, z: number, y: number) => (window as any).__crucible.at(x, y, z, 0.6) as string[], (L.x0 + L.x1) / 2, (L.z0 + L.z1) / 2, C.y + 0.4)
+    ok(seen.some(k => ['lintel', 'vat', 'vatrim'].includes(k)), `v2. the ${set} is a solid where it stands (${JSON.stringify(seen)})`)
+    // ★ MEANING (run 1+2 on prod): a keeper running into cover at speed CATCHES it and climbs over (the M-parkour wall catch:
+    // forward into a face = climb, locomotion.ts catchClimb). So the pass is: the body is NEVER inside the prop (it stops at it,
+    // or goes up and over it), never 'did not cross its line'.
+    const how = into.minX > L.x0 ? 'stopped at it' : into.maxY - C.y > 1 ? `climbed over it (feet up ${(into.maxY - C.y).toFixed(2)} m)` : 'PASSED THROUGH IT'
+    ok(into.inside === 0 && how !== 'PASSED THROUGH IT' && into.samples > 20, `v2. running into a ${set} (footprint x ${(L.x0 - C.cx).toFixed(1)}..${(L.x1 - C.cx).toFixed(1)}): ${how}; body inside a prop in ${into.inside}/${into.samples} samples; reached x ${(into.minX - C.cx).toFixed(1)}, sideways drift ${into.maxDz.toFixed(1)} m`)
     const away = await walk(sx, L.z, -Math.PI / 2)
     ok(away.maxX - sx >= 2, `v2. control, walking away from the ${set} from the same spot: moved ${(away.maxX - sx).toFixed(1)} m`)
   }
