@@ -52,6 +52,8 @@ import { TEACH_PADS, PAD_LINES } from '../src/app/shimmer/open/ather/glade-teach
 import { ROOMS } from '../src/app/shimmer/open/ather/rooms'
 import { aimAt } from './lib/aim.mts'
 import { installGameClock, waitFor, waitGameSeconds, gameStopwatch, type Clock } from './lib/game-time.mts'
+import { playOpening } from './lib/opening.mts'
+import { OPEN_EXIT_1 } from '../src/app/shimmer/open/shared/station-open-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s8c-2026-12-04'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -158,11 +160,16 @@ try {
   const click = (label: string) => p.evaluate((l: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => (e as HTMLElement).innerText.replace(/^\s*›?\s*/, '').trim() === l) as HTMLElement | undefined; b?.click(); return !!b }, label)
   const through = async (last: string, n: number) => { for (let i = 0; i < n; i++) { await click('…'); await sleep(350) } await click(last); await sleep(600) }
   const car = () => p.evaluate(() => { const s = (window as any).__drive.state(); const f = (window as any).__drive.foot(); return { x: s.x, z: s.z, y: s.y, mode: f.mode } })
+  // M432/M521 (052ddc437): T1 is no longer a desk talk: the newborn's OPENING says it on the course (station:open-exit-1), and the
+  // Station door holds until the opening has played (act 1, intro not heard). The walk PLAYS the opening as a keeper (lib/opening.mts:
+  // W, the view, X, O) instead of the old teleport-to-the-door + E. (Was: 'act 1: T1 at the desk' = E at the door, 'Three stops'.)
+  await watchText()
+  { const op = await playOpening(p, clk!)
+    ok(op.ok, `act 1: the opening plays through (intro heard ${op.intro}, the counter's Veyra back ${op.doorBack}; steps ${op.steps.join(',')}${op.why ? '; ' + op.why : ''})`)
+    ok(await drawn(OPEN_EXIT_1), `act 1: T1 = her briefing in the opening ("${OPEN_EXIT_1}")`) }
   { const c0 = await car()
     await tp(c0.x + 2.2, c0.z, 0); await sleep(1500); await p.keyboard.press('KeyE'); await sleep(2500)
     ok((await car()).mode === 'foot' && !/E · Get in/i.test(await text()), `act 1: E at the parked Courser does not get in (walked; ${JSON.stringify(await car())})`) }
-  ok(await talkTo(/Three stops on the path\./), 'act 1: T1 at the desk')
-  await through('…', 3)
   const course = await p.evaluate(() => (window as any).__course.course())
   const g = course.gates
   await tp(g[0].x, g[0].z, Math.atan2(-course.fx, -course.fz))
