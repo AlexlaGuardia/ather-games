@@ -65,6 +65,10 @@ function longFight(src: (s: string) => string | null, withBoss: boolean) {
   ok(c.length === 2 && c[1].op === 'start' && c[1].slot === 'music-crucible' && (c[1] as { loop: boolean }).loop, 'the Crucible: music-crucible, looped')
   const g = plan.update(2, { place: 'wilds-woods', night: false, combat: false })
   ok(g[1]?.op === 'start' && !(g[1] as { loop: boolean }).loop, 'an area track still plays once (then rests)')
+  plan.ended(3, 'music-wilds-woods-day')
+  ok(plan.phase === 'resting' && plan.update(4, { place: 'wilds-water', night: false, combat: false }).length === 0, 'resting: no area track')
+  const r = plan.update(5, { place: 'shop', night: false, combat: false })
+  ok(r.length === 1 && r[0].op === 'start' && r[0].slot === 'music-shop', 'a shop opened in a rest: its loop starts anyway')
 }
 const P = { zone: 'wilds' as const, sorbz: null, shop: false, crucible: false, settlement: false, biome: 'woods' }
 ok(musicPlaceOf(P) === 'wilds-woods' && musicPlaceOf({ ...P, settlement: true }) === 'settlements' && musicPlaceOf({ ...P, crucible: true, settlement: true }) === 'crucible', 'place: biome / settlement / the Crucible over both')

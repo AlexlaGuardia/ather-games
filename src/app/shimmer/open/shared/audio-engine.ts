@@ -125,7 +125,7 @@ export class MusicPlan {
   update(now: number, s: MusicScene): MusicOp[] {
     const ops: MusicOp[] = []
     const want = areaSlot(s), url = want ? this.src(want) : null
-    if (this.phase === 'resting' && now >= this.restUntil) this.phase = 'idle'
+    if (this.phase === 'resting' && (now >= this.restUntil || (want && url && loopsSlot(want)))) this.phase = 'idle'   // M519: a loop place (a shop) never waits out a rest
     if (this.phase === 'idle' && want && url) { ops.push({ op: 'start', slot: want, url, fade: XFADE_S, loop: loopsSlot(want), layer: 'area' }); this.phase = 'playing'; this.current = want }
     else if (this.phase === 'playing' && want !== this.current) {
       ops.push({ op: 'stop', slot: this.current!, fade: XFADE_S, layer: 'area' })
