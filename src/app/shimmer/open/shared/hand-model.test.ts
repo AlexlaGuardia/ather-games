@@ -3,7 +3,7 @@
 // is the thumb alone, a grip closes every finger), the rig carries exactly the bone map's eight joints, the bake stays light,
 // and the left hand is the right one mirrored.
 import * as THREE from 'three'
-import { FIST_HOLE, gripPlace, gripQuat, halfWidthAt, bodyGripFrame, BODY_GRIP_AT, poseHandRig, HAND_POSES as HP2 } from './hand-model'
+import { CRADLE_SEAT, FIST_HOLE, gripPlace, gripQuat, halfWidthAt, bodyGripFrame, BODY_GRIP_AT, poseHandRig, HAND_POSES as HP2 } from './hand-model'
 import { leatherOf, lumOf, LEATHER_MIN_LUM, FP_LEATHER_GLOW, cuffSize } from './hand-model'
 import { CLOTH, DEFAULT_LOOK } from './keeper-look'
 import { HAND_POSES, HAND_POSE_IDS, HAND_BONES, DIGITS, HAND_PARTS, buildHandRig, tipOf, bakeHand, fpFrame, bodyFrame, handsModelOn, inkHull, type HandPose } from './hand-model'
@@ -82,13 +82,32 @@ ok(hull.boundingBox!.max.y > bb.max.y && hull.attributes.position.count === body
   }
   // the handle's axis (model X = the fist's through-line) lies along the gun's: the trigger's grip stands UP (thumb up, the right hand),
   // the support's runs along the barrel; the support mitt's back faces out LEFT (the lens side), the trigger's out right
-  const axis = (side: 1 | -1, role: 'trigger' | 'support', v: [number, number, number]) => new THREE.Vector3(...v).applyMatrix4(fpFrame(side, 1)).normalize().applyQuaternion(gripQuat(role))
+  const axis = (side: 1 | -1, role: 'trigger' | 'support' | 'cradle', v: [number, number, number]) => new THREE.Vector3(...v).applyMatrix4(fpFrame(side, 1)).normalize().applyQuaternion(gripQuat(role))
   ok(axis(1, 'trigger', [1, 0, 0]).y > 0.99, 'trigger: the thumb up the grip')
   ok(axis(1, 'trigger', [0, 0, 1]).z < -0.99, 'trigger: the fingers round the front of the grip (forward)')
   ok(axis(1, 'trigger', [0, 1, 0]).x > 0.99, 'trigger: the back of the mitt out to the right')
   ok(Math.abs(axis(-1, 'support', [1, 0, 0]).z) > 0.99, 'support: the fist runs along the barrel')
   ok(axis(-1, 'support', [0, 1, 0]).x < -0.9, 'support: the back of the mitt out to the left (to the lens)')
   ok(axis(-1, 'support', [0, 0, 1]).y > 0.9, 'support: the fingers up and over the handguard')
+  // ★ s7 (Alex 12-09: the Backbone's support FIST read as punching the gun's side): the CRADLE = palm UP under the fore-end, the
+  // fingers across under the gun and curled UP round its far side, the thumb forward; its palm seat lands on the anchor
+  const cpalm = axis(-1, 'cradle', [0, -1, 0])   // the palm's normal (model -Y)
+  ok(cpalm.y > 0.9, `cradle: the palm faces UP (palm normal y ${cpalm.y.toFixed(2)})`)
+  ok(axis(-1, 'cradle', [0, 0, 1]).x < -0.9, 'cradle: the fingers run across under the gun to its LEFT side (the lens sees them)')
+  ok(Math.abs(axis(-1, 'cradle', [1, 0, 0]).z) > 0.9, 'cradle: the hand\'s width (thumb to flipper) runs along the barrel')
+  {
+    const cq = gripQuat('cradle'), fr = fpFrame(-1, 1), at = (v: THREE.Vector3) => v.applyMatrix4(fr).applyQuaternion(cq)
+    const root = at(new THREE.Vector3(0, 0, 0.45)), tipI = at(tipOf(HP2.cradle, 'index')), tipM = at(tipOf(HP2.cradle, 'middle'))
+    ok(tipI.y > root.y + 0.1 && tipM.y > root.y + 0.1, `cradle: the curled fingertips rise ABOVE their roots (round the gun, not a fist under it: tips y ${tipI.y.toFixed(2)}/${tipM.y.toFixed(2)} vs root ${root.y.toFixed(2)})`)
+    const fistTip = tipOf(HP2.grip, 'middle'), cupTip = tipOf(HP2.cradle, 'middle')
+    ok(cupTip.distanceTo(new THREE.Vector3(...CRADLE_SEAT)) > fistTip.distanceTo(new THREE.Vector3(...CRADLE_SEAT)) + 0.1, 'cradle: an OPEN cup (the middle tip stands further off the palm than the fist\'s)')
+    for (const fit of [[0, 0, 0, 0, 0, 0], [0.01, 0.02, -0.03, 0.2, -0.1, 0.3]]) {
+      gripPlace(-1, 'cradle', [0.05, -0.1, -0.35], size, fit, pos, q)
+      const w = new THREE.Vector3(...CRADLE_SEAT).applyMatrix4(fpFrame(-1, size)).applyQuaternion(q).add(pos)
+      ok(w.distanceTo(new THREE.Vector3(0.05 + fit[0], -0.1 + fit[1], -0.35 + fit[2])) < 1e-9, `gripPlace cradle: the palm seat on the anchor + nudge (${fit.join(',')})`)
+    }
+    ok(!HAND_POSE_IDS.includes('cradle'), 'cradle: a first-person grip, not one of the sheet\'s five poses')
+  }
   // halfWidthAt: the gun's own table moves the support anchor out by the handguard's half-width
   const parts = [{ o: [0, 0, -0.1], s: [0.05, 0.065, 0.3] }, { o: [0, -0.085, -0.13], s: [0.03, 0.12, 0.04], shape: 'box' }, { o: [0, 0, -0.1], s: [0.2, 0.2, 0.2], shape: 'poly' }]
   ok(Math.abs(halfWidthAt(parts, [0, -0.04, -0.2]) - 0.025) < 1e-9, `halfWidthAt: the receiver's half-width at the foregrip (${halfWidthAt(parts, [0, -0.04, -0.2])})`)

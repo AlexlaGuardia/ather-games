@@ -16,8 +16,8 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
-export type HandPoseId = 'rest' | 'grip' | 'point' | 'peace' | 'thumbs'
-export const HAND_POSE_IDS: readonly HandPoseId[] = ['rest', 'grip', 'point', 'peace', 'thumbs']
+export type HandPoseId = 'rest' | 'grip' | 'point' | 'peace' | 'thumbs' | 'cradle'
+export const HAND_POSE_IDS: readonly HandPoseId[] = ['rest', 'grip', 'point', 'peace', 'thumbs']   // the sheet's five; 'cradle' (s7) is a first-person support grip, not a sheet pose
 export type Digit = 'index' | 'middle' | 'flipper' | 'thumb'
 export const DIGITS: readonly Digit[] = ['index', 'middle', 'flipper', 'thumb']
 /** a finger: [root curl, tip curl, root spread] (deg); the thumb: [root x, root y, root z, tip curl] (deg) */
@@ -33,6 +33,9 @@ export const HAND_POSES: Record<HandPoseId, HandPose> = {
   point:  { index: [0, 0, 0],    middle: [92, 105, 0], flipper: [92, 105, 0], thumb: [40, -60, 0, 20] },
   peace:  { index: [0, 0, 13],   middle: [0, 0, -13],  flipper: [92, 105, 0], thumb: [45, -70, 0, 15] },
   thumbs: { index: [92, 105, 0], middle: [92, 105, 0], flipper: [92, 105, 0], thumb: [0, 82, 0, 0], turn: -90 },   // s3: the fist on its side, thumb up
+  // s7 (Alex 12-09: the Backbone's support fist read as punching the gun): an OPEN cup, palm up under the fore-end, the fingers half
+  // curled so they rise round the gun's far side (a fist's tight hole is ~1.5 cm; a handguard is ~6 cm across)
+  cradle: { index: [50, 45, 0], middle: [55, 50, 0], flipper: [60, 55, 0], thumb: [15, -15, 0, 10] },
 }
 
 /** ★ The bone map: digit -> its two joint nodes (root, tip), the names the rig's groups carry (a probe / the tuner finds them). */
@@ -174,17 +177,28 @@ export function bodyFrame(side: 1 | -1): THREE.Matrix4 {
 //    the tune's own nudges + turn on top, set per gun in GUN_MODEL_FIT, live on the gun bench). Held frame = fp-gun's: the gun
 //    points -Z, up +Y, right +X.
 export const FIST_HOLE: readonly [number, number, number] = [0, -0.3, 0.28]
-export type GripRole = 'trigger' | 'support'
+export type GripRole = 'trigger' | 'support' | 'cradle'
+// ── M513 s7: THE CRADLE (Alex 12-09, on the s6 Backbone shot: the support hand is a FIST punching the gun's side; it should be PALM
+//    UP under the fore-end, fingers curled up round it, holding the gun up). The 'cradle' pose's palm lies under the handguard: the
+//    back of the mitt faces DOWN (a little to the right), the fingers run across under the gun to its LEFT side (the lens's side)
+//    and curl UP round it, so the lens sees four leather fingers hugging the gun; the heel, thumb and cuff tuck under / behind it
+//    on the right (bench tries: fingers to the far side hid the whole hand and left only the cuff's end, a disc, facing the lens).
+//    Its anchor is CRADLE_SEAT (the palm's face, mid palm), not the fist's hole: it goes on the gun's underside at the foregrip.
+export const CRADLE_SEAT: readonly [number, number, number] = [0, -0.25, 0]
+export const CRADLE_BACK: readonly [number, number, number] = [0.3, -0.95, 0]
 /** the hand's rotation in the held frame (the hand group's quaternion), before the per-gun turn */
 export function gripQuat(role: GripRole): THREE.Quaternion {
   // columns = where the FP frame's X / Y / Z go. FP (fpFrame): X = -thumb (right) / +thumb (left), Y = fingers, Z = the back.
   const m = new THREE.Matrix4()
   if (role === 'trigger') m.makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0))
-  else {
+  else if (role === 'support') {
     // s3 shots: palm on the handguard's left side, the fingers up and over its top, the thumb back along it, the wrist down: the
     // back of the mitt faces the lens (up-left of the gun) and the cuff is seen side-on (cradled from below, it was end-on, a disc)
     const back = new THREE.Vector3(-0.95, 0.3, 0).normalize(), thumb = new THREE.Vector3(0, 0, 1)
     m.makeBasis(thumb, new THREE.Vector3().crossVectors(back, thumb), back)
+  } else {   // s7: palm up under the fore-end (left hand: FP X = the thumb): back down-right, fingers left (to the lens), thumb back
+    const back = new THREE.Vector3(...CRADLE_BACK).normalize(), fingers = new THREE.Vector3(back.y, -back.x, 0)
+    m.makeBasis(new THREE.Vector3().crossVectors(fingers, back), fingers, back)
   }
   return new THREE.Quaternion().setFromRotationMatrix(m)
 }
@@ -193,7 +207,7 @@ export function gripQuat(role: GripRole): THREE.Quaternion {
 export function gripPlace(side: 1 | -1, role: GripRole, anchor: readonly [number, number, number], size: number, fit: readonly number[], pos: THREE.Vector3, quat: THREE.Quaternion) {
   const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(fit[3], fit[4], fit[5], 'XYZ'))
   quat.copy(turn).multiply(gripQuat(role))
-  const hole = new THREE.Vector3(...FIST_HOLE).applyMatrix4(fpFrame(side, size)).applyQuaternion(quat)
+  const hole = new THREE.Vector3(...(role === 'cradle' ? CRADLE_SEAT : FIST_HOLE)).applyMatrix4(fpFrame(side, size)).applyQuaternion(quat)
   pos.set(anchor[0] + fit[0] - hole.x, anchor[1] + fit[1] - hole.y, anchor[2] + fit[2] - hole.z)
 }
 

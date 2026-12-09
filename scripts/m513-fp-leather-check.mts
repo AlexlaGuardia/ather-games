@@ -103,8 +103,13 @@ async function place(where: string) {
       const drawn = await waitFor(clk, () => p.evaluate((g: string) => { const f = (window as any).__fpGun; return !!f?.shown?.() && String(f.key()).startsWith(g) }, gun), { gameS: 6, capRealS: 120 })
       say(drawn.ok, `${where}: ${gun} drawn`); if (!drawn.ok) continue
       await waitGameSeconds(clk, 1.5, { capRealS: 60 })
-      const h = await p.evaluate(() => ((window as any).__handsModel?.hands() ?? []).filter((x: any) => x.where === 'fp' && x.pose === 'grip' && x.shown).length)
-      say(h === 2, `${where}: ${gun}: the two modelled grip mitts shown (${h})`)
+      const h = await p.evaluate(() => ((window as any).__handsModel?.hands() ?? []).filter((x: any) => x.where === 'fp' && (x.pose === 'grip' || x.pose === 'cradle') && x.shown).length)
+      say(h === 2, `${where}: ${gun}: the two modelled gun mitts shown (${h})`)
+      // M513 s7 (Alex 12-09: the Backbone's support FIST read as punching the gun): the Backbone's support mitt CRADLES the fore-end
+      // (palm up, fingers curled up its side); the others keep the s3 side grip
+      const lp = await p.evaluate(() => (window as any).__fpGun?.mitts?.()?.lPose ?? null)
+      const want = gun === 'backbone' ? 'cradle' : 'grip'
+      say(lp === want, `${where}: ${gun}: the support mitt's pose = ${lp} (want ${want}${gun === 'backbone' ? ', palm-up cradle' : ', side grip'})`)
       judge(`${where} ${gun}`, await read(p, clk, `${where}-${gun}`))
       await edge(p, `${where} ${gun}`, gun)
     }

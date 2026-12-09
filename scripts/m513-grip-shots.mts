@@ -25,7 +25,7 @@ try {
     const r = await p.evaluate(() => ({ id: (window as any).__gunBench.id as string, hands: ((window as any).__handsModel?.hands() ?? []) as { where: string; pose: string; shown: boolean }[],
       vm: (window as any).__gunBench.vm as Record<string, number>, knobs: [...document.querySelectorAll('[data-knob]')].map(e => e.getAttribute('data-knob')!), mitts: (window as any).__fpGun.mitts?.() as { model: boolean; R: number[]; L: number[]; grip: number[]; fore: number[] } | null }))
     console.log('     mitts', JSON.stringify(r.mitts))
-    const grip = r.hands.filter(h => h.where === 'fp' && h.pose === 'grip' && h.shown)
+    const grip = r.hands.filter(h => h.where === 'fp' && (h.pose === 'grip' || h.pose === 'cradle') && h.shown)   // s7: the Backbone's support mitt cradles
     say(r.id === g && grip.length === 2, `${g}: on the bench, ${grip.length} model grip mitts shown (MH ${r.vm.MH}, MR ${[r.vm.MR_DX, r.vm.MR_DY, r.vm.MR_DZ, r.vm.MR_PITCH, r.vm.MR_YAW, r.vm.MR_ROLL].join('/')})`)
     say(['MH', 'MR_DX', 'ML_ROLL'].every(k => r.knobs.includes(k)), `${g}: the bench shows the model mitt dials`)
     // the support mitt is ON SCREEN and on the handguard (its group within 0.25 NDC of the foregrip point); the trigger mitt on its grip

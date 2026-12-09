@@ -80,6 +80,11 @@ export const GUN_DEFAULTS: Readonly<GunTune> = {
   ML_DX: 0, ML_DY: 0, ML_DZ: 0, ML_PITCH: 0, ML_YAW: 0, ML_ROLL: 0,
 }
 /** BETA M513 s3: the modelled mitts' keys (not on Alex's M265 bench pastes: those carry the oval gloves' HAND / R_* / L_*) */
+/** BETA M513 s7 (Alex 12-09, the s6 Backbone shot: its support fist read as punching the gun's side): these guns' support mitt
+ *  CRADLES the fore-end, palm up under it, fingers curled up round it (hand-model 'cradle' pose + role); the rest keep the s3 side
+ *  grip. ★ Only the Backbone: Alex called it on the Backbone; Spitter / Repeater are reported, not changed. */
+export const SUPPORT_CRADLE: ReadonlySet<string> = new Set(['backbone'])
+export const supportRole = (id: string, pair: boolean): 'support' | 'cradle' => !pair && SUPPORT_CRADLE.has(id) ? 'cradle' : 'support'
 export const MODEL_FIT_KEYS: readonly (keyof GunTune)[] = ['MH', 'MR_DX', 'MR_DY', 'MR_DZ', 'MR_PITCH', 'MR_YAW', 'MR_ROLL', 'ML_DX', 'ML_DY', 'ML_DZ', 'ML_PITCH', 'ML_YAW', 'ML_ROLL']
 /** BETA M513 s3: each gun's modelled-mitt fit (?hands=model), over GUN_DEFAULTS' M* and under this browser's bench moves. */
 //   s3 bench shots (docs/looks/m513-s3-2026-12-09): at the hip the Spitter's / Backbone's grip sits below the frame, so their support
@@ -89,7 +94,7 @@ export const GUN_MODEL_FIT: Readonly<Record<string, Partial<GunTune>>> = {
   // s5 (review 12-09, 'a gold/grey piece pokes in at the bottom edge'): on the Spitter that was the trigger mitt's knuckle peeking over
   //   the edge behind the bronze trigger ring (its grip sits just under the frame, hip AND sights): the fist drops down + back, out of view
   spitter: { MH: 1.3, ML_DY: -0.016, ML_DZ: -0.05, MR_DY: -0.07, MR_DZ: 0.03 },
-  backbone: { MH: 1.3, ML_DY: -0.012, ML_DZ: -0.06 },
+  backbone: { MH: 1.3, ML_DX: -0.012, ML_DY: 0.025, ML_DZ: -0.04, ML_YAW: 0.4, ML_ROLL: -0.3 },   // s7: the CRADLE (SUPPORT_CRADLE): palm up on the handguard's underside (fore y -0.06, its bottom ~-0.04), forward of the core ring, turned so the lens sees the curled fingers fan up its left side (bench tries 12-09)
   'charred-rifle': { MH: 1.2, ML_DZ: -0.03 },
   lance: { MH: 1.2, ML_DZ: -0.03 },
   roar: { MH: 1.15 },
@@ -370,10 +375,10 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     const R = buildHand(1, gem, undefined, 'grip'), L = buildHand(-1, null, undefined, 'grip')   // M513 s2: ?hands=model closes the mitts on the gun
     R.scale.setScalar(VM.HAND); L.scale.setScalar(VM.HAND)
     held.add(R, L); root.add(sentinel, held); root.visible = false
-    return { root, held, R, L, gem, model: null as THREE.Group | null, key: '', fit: handsModelOn() }
+    return { root, held, R, L, gem, model: null as THREE.Group | null, key: '', fit: handsModelOn(), lPose: 'grip' as 'grip' | 'cradle', tint: '' }
   }, [])
   const keeperLook = useLook()
-  useEffect(() => { const c = OPT.accent[keeperLook.accent]; tintMittens(rig.R, c); tintMittens(rig.L, c) }, [keeperLook.accent, rig])   // M29: the keeper's mittens hold the gun
+  useEffect(() => { const c = OPT.accent[keeperLook.accent]; rig.tint = c; tintMittens(rig.R, c); tintMittens(rig.L, c) }, [keeperLook.accent, rig])   // M29: the keeper's mittens hold the gun
   const st = useRef({ phase: 0, kick: 0, punch: 0, lastFired: -Infinity, kickL: 0, kickR: 0, atL: -Infinity, atR: -Infinity, run: 0 })
   const rl = useRef(newReloadState()), rlOut = useRef<ReloadPose>({ ...RELOAD_REST })   // M369 s2: the reload pose
   const markTex = useRef<{ key: string; tex: THREE.CanvasTexture | null }>({ key: '', tex: null })
@@ -511,6 +516,14 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       if (rig.key !== key) {
         if (rig.model) { rig.held.remove(rig.model); rig.model.traverse(x => { if (x instanceof THREE.Mesh) x.geometry.dispose() }) }
         rig.model = buildModel(m, i.gun.color, o, mats, !!i.gun.pair, flash); rig.held.add(rig.model); rig.key = key
+        // s7: the left mitt's pose follows the gun's support role (a cradle is an open cup, the side grip a fist): rebuild its mesh
+        const lPose = rig.fit && supportRole(i.gun.id, !!i.gun.pair) === 'cradle' ? 'cradle' : 'grip'
+        if (rig.lPose !== lPose) {
+          const nl = buildHand(-1, null, undefined, lPose)
+          rig.L.traverse(x => { if (x instanceof THREE.Mesh) (x.material as THREE.Material).dispose() })   // the baked geometry is shared (bakeHand's cache): never disposed
+          rig.L.clear(); rig.L.add(...nl.children); rig.lPose = lPose; rig.L.userData.handModel = lPose   // the __handsModel probe reads the group's pose
+          if (rig.tint) tintMittens(rig.L, rig.tint)
+        }
       }
       // the gloves on the gun (every frame, so the tuner moves them): the right fist wraps the grip from behind and below, the
       // left cups the foregrip, both under the sight line, never over it
@@ -523,7 +536,8 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
         if (i.gun.pair) {
           gripPlace(1, 'trigger', [-(m.grip[0] * S + VM.L_DX), m.grip[1] * S, m.grip[2] * S], size, [VM.MR_DX, VM.MR_DY, VM.MR_DZ, VM.MR_PITCH, VM.MR_YAW, VM.MR_ROLL], rig.L.position, rig.L.quaternion)
           rig.L.position.x *= -1; rig.L.quaternion.set(rig.L.quaternion.x, -rig.L.quaternion.y, -rig.L.quaternion.z, rig.L.quaternion.w)
-        } else gripPlace(-1, 'support', A([m.fore[0] - halfWidthAt(m.parts, m.fore), m.fore[1], m.fore[2]]), size, [VM.ML_DX, VM.ML_DY, VM.ML_DZ, VM.ML_PITCH, VM.ML_YAW, VM.ML_ROLL], rig.L.position, rig.L.quaternion)
+        } else if (rig.lPose === 'cradle') gripPlace(-1, 'cradle', A(m.fore), size, [VM.ML_DX, VM.ML_DY, VM.ML_DZ, VM.ML_PITCH, VM.ML_YAW, VM.ML_ROLL], rig.L.position, rig.L.quaternion)   // s7: palm up under the fore-end
+        else gripPlace(-1, 'support', A([m.fore[0] - halfWidthAt(m.parts, m.fore), m.fore[1], m.fore[2]]), size, [VM.ML_DX, VM.ML_DY, VM.ML_DZ, VM.ML_PITCH, VM.ML_YAW, VM.ML_ROLL], rig.L.position, rig.L.quaternion)
         rig.R.scale.setScalar(VM.MH); rig.L.scale.setScalar(VM.MH)
       } else {
         rig.R.scale.setScalar(VM.HAND); rig.L.scale.setScalar(VM.HAND)
@@ -607,7 +621,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       /* BETA M513 s3: where the mitts + the gun's grip / foregrip land on screen (NDC, -1..1), the grip checks read it */
       mitts: () => { if (!rig.model || !lastModel) return null; const scr = (v: THREE.Vector3) => { v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }
         const at = (o: THREE.Object3D) => scr(o.getWorldPosition(new THREE.Vector3())), pt = (q: readonly number[]) => scr(rig.model!.localToWorld(new THREE.Vector3(q[0], q[1], q[2])))
-        return { model: rig.fit, R: at(rig.R), L: at(rig.L), grip: pt(lastModel.grip), fore: pt(lastModel.fore) } },
+        return { model: rig.fit, lPose: rig.lPose, R: at(rig.R), L: at(rig.L), grip: pt(lastModel.grip), fore: pt(lastModel.fore) } },
       /** M513 s4 (checks): draw the mitts or not, so a check can diff two frames and read the mitts' own pixels */
       mittsShow: (v: boolean) => { rig.R.visible = v; rig.L.visible = v },
       /** M513 s5 (checks): what reaches the screen's bottom band (NDC y in [-1, -1 + band]): per mesh, how many of its vertices land

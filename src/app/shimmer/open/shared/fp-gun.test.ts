@@ -4,7 +4,7 @@
 import { twinsModelAt } from './fp-gun'
 import { RIGHT_PARTS, placeTwins, twinsAt, TWINS_PLACE_BAKED } from './twins-place'
 import { builtModel, bakedBuild } from './gun-build'
-import { modelOf, sightOf, adsPos, VM, defaultsFor, selectGunTune, GUN_DEFAULTS, GUN_TUNE_KEYS as ALL_TUNE_KEYS, MODEL_FIT_KEYS } from './fp-gun'
+import { modelOf, sightOf, adsPos, VM, defaultsFor, selectGunTune, GUN_DEFAULTS, GUN_TUNE_KEYS as ALL_TUNE_KEYS, MODEL_FIT_KEYS, supportRole } from './fp-gun'
 // M513 s3: the modelled mitts' keys are not on Alex's bench pastes; every OTHER key still ships exactly as he tuned it
 const GUN_TUNE_KEYS = ALL_TUNE_KEYS.filter(k => !MODEL_FIT_KEYS.includes(k))
 if (GUN_TUNE_KEYS.length !== 23 || MODEL_FIT_KEYS.length !== 13 || !MODEL_FIT_KEYS.every(k => ALL_TUNE_KEYS.includes(k))) throw new Error(`tune keys: ${GUN_TUNE_KEYS.length} bench + ${MODEL_FIT_KEYS.length} model`)
@@ -77,5 +77,10 @@ ok(Object.values(TINTS).every(t => /^#[0-9a-f]{6}$/i.test(t.hex)), 'every tint i
   ok(m1 !== m0 && twinsModelAt(1) === m1 && JSON.stringify(m1.parts) !== JSON.stringify(m0.parts), 'aimed: the M268 aim placement moves the guns (cached a step)')
   ok(JSON.stringify(m0.parts) === JSON.stringify(placeTwins(builtModel('twins', null, bakedBuild('twins')), twinsAt(TWINS_PLACE_BAKED, 0), bakedBuild('twins').scale * bakedBuild('twins').width).parts), 'hip = the bench composition (placeTwins on the baked build)')
 }
+// BETA M513 s7 (Alex 12-09: the Backbone's support fist read as punching the gun): the Backbone CRADLES its fore-end, palm up
+// (hand-model 'cradle'); Spitter / Repeater keep the s3 side grip (reported, not changed); a pair (Twins) never cradles
+ok(supportRole('backbone', false) === 'cradle', 'M513 s7: the Backbone cradles its fore-end (palm up)')
+ok(['spitter', 'repeater', 'roar', 'charred-rifle', 'lance'].every(g => supportRole(g, false) === 'support') && supportRole('backbone', true) === 'support', 'M513 s7: the other guns keep the side grip; a pair never cradles')
+ok(defaultsFor('backbone').HIP_Y === -0.185, 'M513 s7: the Backbone hold is untouched (s6 HIP_Y exception)')
 console.log(`fp-gun: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)
