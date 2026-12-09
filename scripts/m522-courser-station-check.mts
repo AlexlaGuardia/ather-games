@@ -69,7 +69,7 @@ try {
   await tp(kx, kz, Math.atan2(F.fx, F.fz) + Math.PI); await waitGameSeconds(clk, 1.5)
   await p.keyboard.press('KeyE')
   const said: string[] = []
-  ok(await waitFor(clk, () => p.evaluate(() => !!document.querySelector('[data-talk-bubble]')), { gameS: 6 }), '(A) E at the counter: Veyra talks')
+  ok((await waitFor(clk, () => p.evaluate(() => !!document.querySelector('[data-talk-bubble]')), { gameS: 6 })).ok, '(A) E at the counter: Veyra talks')
   await shot('a-pass-talk.png')
   for (let i = 0; i < 12; i++) {
     const t = await p.evaluate(() => { const b = document.querySelector('[data-talk-bubble]') as HTMLElement | null; const sc = document.querySelector('[data-talk-scene]') as HTMLElement | null; return b ? `${sc?.innerText ?? ''}|${b.innerText}`.replace(/\s+/g, ' ') : null })
@@ -80,21 +80,21 @@ try {
   console.log('talk:', JSON.stringify(said))
   ok(said.some(t => t.includes(KEYS_HAND.line) && t.includes(KEYS_HAND.scene!)), `(A) Veyra hands the keys: "${KEYS_HAND.line}" with its scene box`)
   // ── (B) act 2: worn keys, the courser outside the door ──
-  ok(await waitFor(clk, async () => (await S())?.act === 2 && !!(await S())?.courser, { gameS: 6 }), `(B) act 2, the courser hers (${JSON.stringify((await S())?.courser)})`)
-  ok(await waitFor(clk, async () => (await worn()) === 'courser_keys', { gameS: 4 }), `(B) the Courser keys worn (${await worn()})`)
+  ok((await waitFor(clk, async () => (await S())?.act === 2 && !!(await S())?.courser, { gameS: 6 })).ok, `(B) act 2, the courser hers (${JSON.stringify((await S())?.courser)})`)
+  ok((await waitFor(clk, async () => (await worn()) === 'courser_keys', { gameS: 4 })).ok, `(B) the Courser keys worn (${await worn()})`)
   const at = await car()
   ok(d2(at, door) <= 30, `(B) the courser waits ${d2(at, door).toFixed(1)} m from the Station door (<= 30)`)
   ok(d2(at, gate) > 1000, `(B) no courser at Kael's yard (${(d2(at, gate) / 1000).toFixed(2)} km off)`)
-  ok(await waitFor(clk, async () => (await text()).includes(ACT2_QUEST_DRIVE), { gameS: 6 }), `(B) the tracker: "${ACT2_QUEST_DRIVE}"`)
+  ok((await waitFor(clk, async () => (await text()).includes(ACT2_QUEST_DRIVE), { gameS: 6 })).ok, `(B) the tracker: "${ACT2_QUEST_DRIVE}"`)
   await tp(door.x - F.fx * 1.5, door.z - F.fz * 1.5, Math.atan2(-F.fx, -F.fz) + Math.PI); await waitGameSeconds(clk, 1.5)
   await p.evaluate((x: number, z: number) => (window as any).__drive.look(Math.atan2(-(x - (window as any).__drive.foot().px), -(z - (window as any).__drive.foot().pz))), at.x, at.z)
   await waitGameSeconds(clk, 1); await shot('b-courser-outside-the-door.png')
   // ── (C) GET IN ──
   { const rx = Math.cos(at.yaw), rz = -Math.sin(at.yaw); await tp(at.x + rx * 1.8, at.z + rz * 1.8, at.yaw) }
-  ok(await waitFor(clk, async () => /E · Get in/.test(await text()), { gameS: 4 }), '(C) beside it: "E · Get in"')
+  ok((await waitFor(clk, async () => /E · Get in/.test(await text()), { gameS: 4 })).ok, '(C) beside it: "E · Get in"')
   await shot('c-get-in.png')
   await p.keyboard.press('KeyE')
-  ok(await waitFor(clk, async () => (await car()).mode === 'drive', { gameS: 4 }), '(C) E: at the wheel')
+  ok((await waitFor(clk, async () => (await car()).mode === 'drive', { gameS: 4 })).ok, '(C) E: at the wheel')
   await p.evaluate(() => (window as any).__drive.input({ throttle: 1, steer: 0 })); await waitGameSeconds(clk, 3); await p.evaluate(() => (window as any).__drive.input(null))
   { const c = await car(); ok(d2(c, at) > 4, `(C) it drives off (${d2(c, at).toFixed(1)} m)`) }
   await shot('c2-driving-off.png')
@@ -106,9 +106,9 @@ try {
   await p.evaluate(() => (window as any).__drive.seat()); await waitGameSeconds(clk, 1.5)
   const parked = await car()
   ok(parked.mode === 'foot' && d2(parked, gate) < 80, `(D) out of the car by Kael's yard (${d2(parked, gate).toFixed(0)} m from the gate)`)
-  ok(await waitFor(clk, async () => { const c = (await S())?.courser; return !!c && Math.hypot(c.x - parked.x, c.z - parked.z) < 1 }, { gameS: 3 }), '(D) got out = parked there (the save)')
+  ok((await waitFor(clk, async () => { const c = (await S())?.courser; return !!c && Math.hypot(c.x - parked.x, c.z - parked.z) < 1 }, { gameS: 3 })).ok, '(D) got out = parked there (the save)')
   await tp(yardIn.x, yardIn.z, 0)
-  ok(await waitFor(clk, async () => (await S())?.arrived === true, { gameS: 8 }), `(D) the yard is reached (act 2 arrived: ${(await S())?.arrived})`)
+  ok((await waitFor(clk, async () => (await S())?.arrived === true, { gameS: 8 })).ok, `(D) the yard is reached (act 2 arrived: ${(await S())?.arrived})`)
   await waitGameSeconds(clk, 2)
   const box = await p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (/mail/i.test(k)) { try { return JSON.stringify(JSON.parse(localStorage.getItem(k)!)) } catch { /* */ } } } return '' })
   ok(/spine:kael-rifle/.test(box) && !/spine:courser-keys/.test(box), `(D) the box: the rifle + the note, no second ring of keys (${box.slice(0, 160)})`)
