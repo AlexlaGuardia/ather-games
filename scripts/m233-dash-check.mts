@@ -1,4 +1,5 @@
 // M233 s2 prod check: DASH, THE FAIR'S OBSTACLE RACE.
+// M384 s3 (12-09): the roving Fair is retired (the carnival in Lingston is the default); this check walks the ROVING tents, so it runs on ?carnival=0 (the debug path that keeps them).
 //   The ghost pool is seeded with three TEST keepers' entries (B an owl, C a turtle, D an axolotl) so the heat's species are known.
 //   Keeper A (a fox in her party) walks to the Dash tent: E opens its SIGN-UP panel (no longer 'still pitching'), A enters, the race
 //   runs to the finish with 5 racers (A + the 3 ghosts + a fair entrant). Sampled through the race: each section favours its
@@ -72,7 +73,7 @@ try {
       localStorage.setItem(`${pre}ather.spiritStats.v1`, JSON.stringify({ 'vx-m233': { form: 'base', g: { agi: 10 }, plays: 0, xp: 0, grown: 0 } }))
     }
   }, { TUT, POTS, id: KA.id } as any)
-  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&carnival=0`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 180000, polling: 1000 })
   await sleep(3000)
   try { await dismissStartCard(p) } catch (e) { await p.screenshot({ path: `${out}/0-start-stuck.png` }); for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await sleep(600) }; await dismissStartCard(p) }

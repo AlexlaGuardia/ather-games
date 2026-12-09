@@ -6,7 +6,7 @@ const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
 
 // 1. the flag
-ok(carnivalFromUrl('?carnival=1') && !carnivalFromUrl('') && !carnivalFromUrl('?carnival=0'), 'the flag is ?carnival=1 only')
+ok(carnivalFromUrl('') && carnivalFromUrl('?carnival=1') && carnivalFromUrl('?x=1') && !carnivalFromUrl('?carnival=0'), 'M384 s3: the carnival is the default; only ?carnival=0 brings the roving Fair back')
 // 2. the plan is clean (no overlaps, nothing behind the Green, every plot pathed to the hub, tents inside the hub)
 const bad = carnivalClashes()
 ok(bad.length === 0, `the plan has no clashes (${bad.join('; ')})`)

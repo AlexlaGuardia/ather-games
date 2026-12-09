@@ -1,4 +1,5 @@
 // ── BETA M237 s1 + s2: SETTLEMENTS IN THE WORLD BUILDER (owner desktop + fresh keepers 390x844 and 1280x900) ── (built on m86-node-zones-check)
+// M384 s3 (12-09): the roving Fair is retired (the carnival in Lingston is the default); this check walks the ROVING tents, so it runs on ?carnival=0 (the debug path that keeps them).
 // READ ONLY against prod (ather.games is Alex's live save): every POST to save-builder is answered IN THE PAGE from a mock store (draft
 // = what the editor saved, live = the draft at Publish), a reload reads that mock draft back, and the keeper tabs get the SCRATCH layer.
 //   keeper BEFORE (390): the live network as the game holds it (__atherNet): Bryonydell (s1-10) at its baked spot.
@@ -84,7 +85,7 @@ async function keeper(layer: string, tag: string, vp: { width: number; height: n
   await kp.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   const A = (fn: string, ...a: unknown[]) => kp.evaluate((f: string, x: unknown[]) => (window as W).__ather?.[f]?.(...x), fn, a)
   const boot = async () => {
-    await kp.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
+    await kp.goto(`${url}/shimmer/open/ather?spine=0&hour=13&carnival=0`, { waitUntil: 'load', timeout: 240000 })
     await dismissStartCard(kp)
     await kp.waitForFunction(() => (window as W).__ather?.wildsLoaded?.().length > 0, { timeout: 240000, polling: 1000 }); await sleep(2000)
     const greg = { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 0, made: 0 }

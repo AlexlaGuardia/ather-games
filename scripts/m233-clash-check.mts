@@ -1,4 +1,5 @@
 // M233 s3 prod check: CLASH, THE FAIR'S SPIRIT-BATTLE TENTS.
+// M384 s3 (12-09): the roving Fair is retired (the carnival in Lingston is the default); this check walks the ROVING tents, so it runs on ?carnival=0 (the debug path that keeps them).
 //   Test keeper A (a base-form fox in her party, 1500 Marks) walks to the first EASY Clash tent: E opens its SIGN-UP panel (not
 //   'still pitching'); the line-up is three BASE forms; A enters her fox: (v2a) a load screen, then the 3D ring + the line-up tree,
 //   the troupe's bout first, then hers, to a result; Back to the Fair. A win pays the easy prize into her purse once (server: fair_clash), and a second
@@ -73,7 +74,7 @@ try {
       localStorage.setItem(`${pre}ather.spiritStats.v1`, JSON.stringify({ 'vx-m233': { form: 'base', g: { agi: 10 }, plays: 0, xp: 0, grown: 0 } }))
     }
   }, { TUT, POTS, id: KA.id } as any)
-  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&clashx=4&clashseed=${SEED}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&clashx=4&clashseed=${SEED}&carnival=0`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 180000, polling: 1000 })
   await sleep(3000)
   try { await dismissStartCard(p) } catch (e) { await p.screenshot({ path: `${out}/0-start-stuck.png` }); for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await sleep(600) }; await dismissStartCard(p) }

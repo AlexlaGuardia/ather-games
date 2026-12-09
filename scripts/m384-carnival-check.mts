@@ -1,4 +1,5 @@
 // ── THE CARNIVAL IN LINGSTON (BETA M384 carnival s1, world / Jin, 12-03; ?carnival=1) ───────────────────────────────────────
+// M384 s3 (12-09): the carnival + rotation are the DEFAULT; the main legs run on the PLAIN url and the old 'no flag' leg runs on ?carnival=0 (the roving-Fair debug path).
 // PROD, 1280x800 DESKTOP. One throwaway keeper, no account (saves stubbed). Run on the EliteDesk (it renders the Wilds).
 // PASS = c1 ?carnival=1 at the ATC: the carnival is drawn (parts, 2 rides, 3 signs); c2 the centre holds THREE tents named
 //   Clash / Dash / Smash; c3 N plots, each joined to the centre by a path (from the hub's rim to the plot's edge), 3 of them
@@ -13,7 +14,7 @@ import { ATC, atcWorld, toLocal, toWorld, attendantSpots, BENJI, frontageLots, C
 import { tileOf, TILE_M } from '../src/app/shimmer/open/ather/wilds-world'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m384-carnival-2026-12-03')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m384-s3-2026-12-09')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -48,7 +49,7 @@ async function arrive(q: string) {
   for (let i = 0; i < 60 && !(await A('lingstonAtc')); i++) await sleep(1000)
 }
 
-await arrive('&carnival=1')
+await arrive('')   // M384 s3: the carnival is the DEFAULT, so the plain url
 let C: any = null
 for (let i = 0; i < 60; i++) { C = await p.evaluate(() => (window as any).__carnival?.() ?? null); if (C?.drawn?.mounted) break; await sleep(1000) }
 ok(C?.drawn?.mounted && C.drawn.parts > 200 && C.drawn.rides === 2 && C.drawn.signs === 3, `c1. the carnival is drawn at the ATC (${JSON.stringify(C?.drawn)})`)
@@ -98,11 +99,11 @@ const fm = marks.filter(m => /Thistledown Fair · Lingston/.test(m.title))
 ok(fm.length === 1 && Math.hypot(fm[0].x - H.world.x, fm[0].z - H.world.z) < 1, `c6. one Fair mark at the centre (${fm.map(m => `${m.title} @ ${m.x.toFixed(0)},${m.z.toFixed(0)}`).join('; ')})`)
 
 // c7: without the flag
-await arrive('')
+await arrive('&carnival=0')
 await sleep(4000)
 const atc = await A('lingstonAtc'), noC = await p.evaluate(() => !(window as any).__carnival)
 const marks2: any[] = (await A('marks')) ?? []
-ok(noC && atc?.green && atc.lanterns === 40 && atc.benji && !marks2.some(m => /Thistledown Fair · Lingston/.test(m.title)), `c7. no flag: no carnival; Lingston as before (${JSON.stringify(atc)})`)
+ok(noC && atc?.green && atc.lanterns === 40 && atc.benji && !marks2.some(m => /Thistledown Fair · Lingston/.test(m.title)), `c7. ?carnival=0 (debug): no carnival; Lingston as before (${JSON.stringify(atc)})`)
 await tp(atcWorld(0, 22), atcWorld(0, 84), -0.12, 6000); await hideCard()
 await p.screenshot({ path: `${out}/d-noflag-gate.jpg`, type: 'jpeg', quality: 80 })
 ok(!errs.length, `c8. no page errors ${errs.length ? JSON.stringify(errs.slice(0, 4)) : ''}`)

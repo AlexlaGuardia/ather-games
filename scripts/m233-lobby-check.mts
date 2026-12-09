@@ -1,4 +1,5 @@
 // M233 s4 prod check: THE FAIR'S EVENT LOBBY. Two signed-in test keepers (dummy_m233_a = the chord's starter, dummy_m233_b) in
+// M384 s3 (12-09): the roving Fair is retired (the carnival in Lingston is the default); this check walks the ROVING tents, so it runs on ?carnival=0 (the debug path that keeps them).
 // ONE chord (a stored chord code), both in the Wilds with a base fox each:
 //   1. both open the first EASY Clash tent's sign-up panel: each sees the OTHER listed (data-signup-lobby=2), a Ready toggle
 //   2. both ready up: the field starts by itself (the host's 'start'), each keeper's ring mounts with BOTH foxes seated
@@ -70,7 +71,7 @@ async function open(k: { id: string; name: string }, pot: string): Promise<Page>
       localStorage.setItem(`${pre}ather.spiritStats.v1`, JSON.stringify({ [s.pot]: { form: 'base', g: { agi: 10 }, plays: 0, xp: 0, grown: 0 } }))
     }
   }, { TUT, id: k.id, pot, chord: CHORD } as any)
-  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&clashx=8`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&clashx=8&carnival=0`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 180000, polling: 1000 })
   await sleep(3000)
   try { await dismissStartCard(p) } catch { for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await sleep(600) }; await dismissStartCard(p).catch(() => {}) }

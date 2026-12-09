@@ -1,4 +1,5 @@
 // M233 s1 prod check: THE THISTLEDOWN FAIR'S THREE TENTS + SMASH.
+// M384 s3 (12-09): the roving Fair is retired (the carnival in Lingston is the default); this check walks the ROVING tents, so it runs on ?carnival=0 (the debug path that keeps them).
 //   Keeper A (a test keeper with one bloomed spirit in her party) visits each tent of the season (network-s1.json tents):
 //   each stands by its path with its contest's banner; Clash and Dash still say the troupe is pitching; at Smash, E opens the
 //   panel, A's spirit swings at the bell, the hit is read out and lands on the season board; keeper B then reads the ONE
@@ -60,7 +61,7 @@ try {
       localStorage.setItem(`${pre}ather.spiritStats.v1`, JSON.stringify({ 'vx-m233': { form: 'base', g: { pwr: 10 }, plays: 0, xp: 0, grown: 12 } }))
     }
   }, { TUT, POTS, id: KA.id } as any)
-  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&carnival=0`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 180000, polling: 1000 })
   await sleep(3000)
   try { await dismissStartCard(p) } catch (e) { await p.screenshot({ path: `${out}/0-start-stuck.png` }); for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await sleep(600) }; await dismissStartCard(p) }

@@ -1,4 +1,5 @@
 // ── THE CARNIVAL'S WEEKLY ROTATION + THE ROVING FAIR RETIRED (BETA M384 s2, world / Jin, 12-09; ?carnival=1) ───────────────────
+// M384 s3 (12-09): the carnival + rotation are the DEFAULT; the main legs run on the PLAIN url and the old 'no flag' leg runs on ?carnival=0 (the roving-Fair debug path).
 // PROD, 1280x800 DESKTOP. One throwaway keeper, no account (saves stubbed). Run on the EliteDesk (it renders the Wilds).
 // PASS = r1 ?carnival=1: the page's week = fair-events.ts fairWeekNow() computed HERE (week no., live plots + variants, Clash
 //   bracket), and the view dressed exactly those live plots; r2 no roving Fair: the bake HAS tents (window.__atherNet) but the
@@ -49,7 +50,7 @@ async function arrive(q: string) {
   for (let i = 0; i < 60 && !(await A('lingstonAtc')); i++) await sleep(1000)
 }
 
-await arrive('&carnival=1')
+await arrive('')   // M384 s3: the carnival is the DEFAULT, so the plain url
 let C: any = null
 for (let i = 0; i < 60; i++) { C = await p.evaluate(() => (window as any).__carnival?.() ?? null); if (C?.drawn?.mounted && C?.week) break; await sleep(1000) }
 if (!C?.week) { ok(false, `r1. the page exposes the week (${JSON.stringify(C)?.slice(0, 200)})`); console.log('errors:', errs); await br.close(); process.exit(1) }
@@ -99,13 +100,13 @@ for (const pl of C.plots.filter((q: any) => q.reserved)) {
 }
 
 // r5: without the flag, the roving Fair as before
-await arrive('')
+await arrive('&carnival=0')
 await sleep(4000)
 const noC = await p.evaluate(() => !(window as any).__carnival)
 const marks2: any[] = (await A('marks')) ?? []
 const rov2 = marks2.filter(m => /Thistledown Fair · /.test(m.title) && !/· Lingston$/.test(m.title))
 const bake2 = await p.evaluate(() => { const n = (window as any).__atherNet?.(); return n ? (n.tents?.length || (n.fair ? 1 : 0)) : -1 })
-ok(noC && bake2 > 0 && rov2.length === bake2 && !marks2.some(m => /^This week · /.test(m.title)), `r5. no flag: no carnival, the roving Fair as before (${rov2.length} tent marks of ${bake2})`)
+ok(noC && bake2 > 0 && rov2.length === bake2 && !marks2.some(m => /^This week · /.test(m.title)), `r5. ?carnival=0 (debug): no carnival, the roving Fair as before (${rov2.length} tent marks of ${bake2})`)
 ok(!errs.length, `r6. no page errors ${errs.length ? JSON.stringify(errs.slice(0, 4)) : ''}`)
 await br.close()
 console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)

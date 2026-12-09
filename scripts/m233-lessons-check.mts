@@ -1,4 +1,5 @@
 // ── BETA M233 CLASH v2c FIGHT MEMORY (2026-11-27, play-M233v2c) ────────────────────────────────────────────────────────
+// M384 s3 (12-09): the roving Fair is retired (the carnival in Lingston is the default); this check walks the ROVING tents, so it runs on ?carnival=0 (the debug path that keeps them).
 // A test keeper (dummy_m233_v2c), her bloomed fox in a planter + party, NO lessons. Runs DESKTOP 1280 then 390:
 //   P0 (play-clash-fix: Clash runs from a FRESH load first, as m238; the planter is seeded only for the garden loads) her pot: no lessons.
 //   C1 Clash (easy tent, ?clashseed=S1, picked offline so her bout's log hits a trigger and she learns): after the run her
@@ -119,7 +120,7 @@ async function main(p: Page, desk: boolean, out: string, errs: string[]): Promis
   await seed(p, POT0)
   const pot = (pg: Page = p) => pg.evaluate((pre: string, id: string) => JSON.parse(localStorage.getItem(`${pre}ather.grimoire.v1`) ?? 'null')?.pots?.[id] ?? null, `u:${KA.id}:`, ID)
   const load = async (q: string) => {
-    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14${q}`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14${q}&carnival=0`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 240000, polling: 1000 }); await sleep(3000)
     try { await dismissStartCard(p) } catch { for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await sleep(600) }; await dismissStartCard(p).catch(() => {}) }
   }

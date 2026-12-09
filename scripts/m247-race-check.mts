@@ -1,4 +1,5 @@
 // M247 s2 prod check: THE DASH RACE IN THE TENT, ON THE PUBLISHED COURSE.
+// M384 s3 (12-09): the roving Fair is retired (the carnival in Lingston is the default); this check walks the ROVING tents, so it runs on ?carnival=0 (the debug path that keeps them).
 //   GET /shimmer/open/dash-edits serves the published course (or none). Keeper A (a fox) enters the Dash tent's race (as
 //   m247-dash-check: ghost pool seeded with B an owl, C a turtle, D an axolotl). The race view must be the TENT scene (sand floor,
 //   bleachers of fans), running the published course when there is one and the fixed course on the stadium loop when not (its
@@ -91,7 +92,7 @@ try {
       localStorage.setItem(`${pre}ather.spiritStats.v1`, JSON.stringify({ 'vx-m247': { form: 'base', g: { agi: 10 }, plays: 0, xp: 0, grown: 0 } }))
     }
   }, { TUT, POTS, id: KA.id } as any)
-  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&carnival=0`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 180000, polling: 1000 })
   await sleep(3000)
   try { await dismissStartCard(p) } catch (e) { await p.screenshot({ path: `${out}/0-start-stuck.png` }); for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await sleep(600) }; await dismissStartCard(p) }

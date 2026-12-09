@@ -1,4 +1,5 @@
 // ── BETA M238 HER FAVOURITE (BONDED) MOVE (2026-11-27, play-M238) ─────────────────────────────────────────────────────
+// M384 s3 (12-09): the roving Fair is retired (the carnival in Lingston is the default); this check walks the ROVING tents, so it runs on ?carnival=0 (the debug path that keeps them).
 // canon game/shimmer-battles.md › THE BONDED MOVE (Magii 4204f49 / 933293c / a32928c). Runs DESKTOP 1280 then 390.
 //  TALK (owner + ?spirits=3d, a seeded bloomed fox; stages patched into her pot by evaluateOnNewDocument before each load):
 //   W. bond 254 (one short of max): E on her = Follow / Open, NO 'Pick a bond'.
@@ -173,7 +174,7 @@ async function clashPhase(p: Page, out: string, errs: string[]) {
       localStorage.setItem(`${pre}ather.spiritParty.v1`, JSON.stringify(['vx-a', 'vx-b']))
     }
   }, { TUT, POTS, id: KA.id } as any)
-  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&clashx=20&clashseed=${SEED}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&clashx=20&clashseed=${SEED}&carnival=0`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 180000, polling: 1000 })
   await sleep(3000)
   try { await dismissStartCard(p) } catch { for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await sleep(600) }; await dismissStartCard(p).catch(() => {}) }

@@ -14,7 +14,9 @@ import { ATC, ATC_GREEN, ATC_HALF, toLocal, atcWorld } from './lingston'
 import { CONTEST_LABEL, type Contest, type Network } from './network'
 import { variantOf, type FairWeek } from './fair-events'
 
-export const carnivalFromUrl = (search: string) => new URLSearchParams(search).get('carnival') === '1'
+/** M384 s3 (Alex 12-09): the carnival + its weekly rotation are the DEFAULT for everyone and the roving Fair is retired;
+ *  ?carnival=0 brings the old roving Fair back for debugging only (no carnival drawn). */
+export const carnivalFromUrl = (search: string) => new URLSearchParams(search).get('carnival') !== '0'
 
 /** the centre: a round packed-earth floor, gold kerb, 12 lit lamps on its rim; a lamp marks its heart */
 export const CARNIVAL_HUB = { x: 0, z: 84, r: 34, lamps: 12 } as const

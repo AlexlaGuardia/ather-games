@@ -1,4 +1,5 @@
 // ── M396 s3: THE V2 WILDS' ROAD + SETTLEMENT NETWORK, PLAYED (world, 12-04) ── (keeper() copied from m396s2-swap-check)
+// M384 s3 (12-09): the roving Fair is retired (the carnival in Lingston is the default); this check walks the ROVING tents, so it runs on ?carnival=0 (the debug path that keeps them).
 // PROD, 1280x800 DESKTOP, a fresh keeper (no account, saves stubbed). Run on the EliteDesk (it renders the Wilds).
 // PASS = n1 no flag (v2): the page holds the v2 network (__atherNet) = prod /open/ather2/network-s1.json: 11 settlements at their v2
 //   spots, 28+ paths, the fair + 7 tents; n2 the FRONT-DOOR PATH Greg -> Brightstead: every ~75 m along it the keeper's ground is the
@@ -35,7 +36,7 @@ async function keeper(q: string): Promise<Page> {
     localStorage.setItem('open.tutorial.v1', s)
     localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 }))
   }, JSON.stringify(TUT))
-  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&waymark=greg${q}&carnival=0`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000, polling: 1000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function' && typeof (window as any).__ather?.ground === 'function', { timeout: 60000, polling: 500 })
   await p.waitForFunction(() => typeof (window as any).__atherNet === 'function', { timeout: 120000, polling: 1000 }).catch(() => {})
