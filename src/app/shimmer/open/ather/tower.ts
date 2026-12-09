@@ -276,6 +276,45 @@ export const towerShapeFromUrl = (search: string) => new URLSearchParams(search)
 export const WIN_SILL = 1.0, WIN_HEAD = 4.2
 /** the window's cell within its bay (the pier stands at cell 0) */
 export const winCell = (pier: number) => Math.floor(pier / 2)
+// ★ M360 s11 (Alex 12-09 on s10: "a little more random so it's not on every wall"): the WINDOW PLAN. Each storey's face line draws
+// a density (WIN_DENSITY: some faces near blind, some full), each window slot (the s10 mid-bay cell) opens on its own draw under it,
+// and an open slot sometimes becomes a PAIR (pier 4: the bay's cells 1 + 3 round a wall cell; pier 3: cells 1 + 2, each narrowed by
+// WIN_MULLION / 2 so the pair reads as two windows, never one 4 m gap). A storey keeps at least WIN_MIN_OPEN of its slots open (the
+// lowest draws, so still seeded): no storey is sealed, and none reads blind. Own hash streams per slot (seed/storey/face/cell): the
+// floor plans' rnd stream, the door, the parapets and the silhouettes are untouched. Same seed = same windows.
+export const WIN_DENSITY = [0.2, 0.45, 0.7, 0.95], WIN_PAIR = 0.18, WIN_MIN_OPEN = 0.25, WIN_MULLION = 0.7
+type Face = 'n' | 's' | 'w' | 'e'
+/** the open cells of one storey: key `${face}${i},${j}` -> the opening's span within the cell, [u0, u1] metres from its low end */
+export function windowPlan(seed: string, n: number, pier: number, faceCells: (f: Face) => [number, number][], door: (f: Face, i: number, j: number) => boolean, inO: (n: number, i: number, j: number) => boolean): Map<string, [number, number]> {
+  const C = TOWER_CELL, out = new Map<string, [number, number]>(), wc = winCell(pier)
+  const slots: { f: Face; i: number; j: number; r: number; pair: boolean }[] = []
+  for (const f of ['n', 's', 'w', 'e'] as const) {
+    const ns = f === 'n' || f === 's', [di, dj] = f === 'n' ? [0, -1] : f === 's' ? [0, 1] : f === 'w' ? [-1, 0] : [1, 0]
+    const edge = (i: number, j: number) => inO(n, i, j) && !inO(n, i + di, j + dj) && !door(f, i, j)
+    for (const [i, j] of faceCells(f)) {
+      const c = ns ? i : j
+      if (c % pier !== wc || door(f, i, j)) continue
+      const line = ns ? j : i, dens = WIN_DENSITY[Math.floor(towerRng(`${seed}/win/${n}/${f}/${line}`)() * WIN_DENSITY.length)]
+      const r = towerRng(`${seed}/win/${n}/${f}/${i},${j}`), d = r()
+      // a pair needs its cells on the same straight face (an edge cell, not the door)
+      const at = (dc: number): [number, number] => (ns ? [i + dc, j] : [i, j + dc])
+      const pairOk = pier === 4 ? edge(...at(-1)) && edge(...at(1)) : edge(...at(1))
+      slots.push({ f, i, j, r: d / dens, pair: pairOk && r() < WIN_PAIR })
+    }
+  }
+  // open: draw < density (r < 1); then the lowest draws up to WIN_MIN_OPEN of the storey's slots
+  const order = slots.map((s, k) => k).sort((x, y) => slots[x].r - slots[y].r)
+  const need = Math.ceil(slots.length * WIN_MIN_OPEN)
+  order.forEach((k, rank) => {
+    const s = slots[k]
+    if (!(s.r < 1 || rank < need)) return
+    const ns = s.f === 'n' || s.f === 's', key = (dc: number) => `${s.f}${ns ? s.i + dc : s.i},${ns ? s.j : s.j + dc}`
+    if (!s.pair) out.set(key(0), [0, C])
+    else if (pier === 4) { out.set(key(-1), [0, C]); out.set(key(1), [0, C]) }
+    else { out.set(key(0), [0, C - WIN_MULLION / 2]); out.set(key(1), [WIN_MULLION / 2, C]) }
+  })
+  return out
+}
 export const towerFacadeFromUrl = (search: string) => new URLSearchParams(search).get('tfacade') !== '0'
 
 export function towerSilhouette(seed: string, nx: number, nz: number, F: number, on: boolean, attempt = 0): TowerSilhouette {
@@ -450,11 +489,17 @@ function buildOnce(seed: string, at: { x: number; z: number }, ground: (x: numbe
     // ★ the shell: sill, piers every 3 cells, lintel. Big window gaps between. Over a collapsed cell: sill + stub pier only.
     // ★ M360 s9: the shell wraps the storey's OUTLINE: every outline cell, per open side (the next cell is outside the outline), one
     // run of the same pieces the s8 box had on its four faces (a rectangle outline builds exactly the s8 shell, in the same order)
-    const shellRun = (face: 'n' | 's' | 'w' | 'e') => {
+    const faceCells = (face: 'n' | 's' | 'w' | 'e') => {
       const ns = face === 'n' || face === 's', [di, dj] = face === 'n' ? [0, -1] : face === 's' ? [0, 1] : face === 'w' ? [-1, 0] : [1, 0]
       const cells: [number, number][] = []
       if (ns) { for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (inO(n, i, j) && !inO(n, i + di, j + dj)) cells.push([i, j]) }
       else for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) if (inO(n, i, j) && !inO(n, i + di, j + dj)) cells.push([i, j])
+      return cells
+    }
+    const wins = facade ? windowPlan(seed, n, PIER, faceCells, (f, i, j) => n === 0 && f === 'n' && j === 0 && i * C >= DOOR_X[0] - 1 && (i + 1) * C <= DOOR_X[1] + 1, inO) : null
+    const shellRun = (face: 'n' | 's' | 'w' | 'e') => {
+      const ns = face === 'n' || face === 's'
+      const cells = faceCells(face)
       for (const [i, j] of cells) {
         const c = ns ? i : j
         const broken = !s[i + j * nx]
@@ -492,9 +537,14 @@ function buildOnce(seed: string, at: { x: number; z: number }, ground: (x: numbe
           // s10: one window per bay (its cell: winCell), else wall to the ceiling. Over a collapsed cell the floor fell in but the
           // outer wall stands (the s10 shots: ragged stubs stacked storey over storey read open again): the same wall, from the
           // missing slab's underside so no slit shows where the floor was
-          const y0 = broken ? fy - TOWER_SLAB : fy
-          if (c % PIER === winCell(PIER)) { box(y0, fy + WIN_SILL); box(fy + WIN_HEAD, ceil) }
-          else box(y0, ceil)
+          // s11 (Alex 12-09: not on every wall): the seeded window plan says which cells open, and how wide (a pair's half is narrower)
+          const y0 = broken ? fy - TOWER_SLAB : fy, o = wins!.get(`${face}${i},${j}`)
+          if (o) {
+            const [u0, u1] = [a + o[0], a + o[1]]
+            box(y0, fy + WIN_SILL, u0, u1); box(fy + WIN_HEAD, ceil, u0, u1)
+            if (u0 > a) box(y0, ceil, a, u0)
+            if (u1 < b) box(y0, ceil, u1, b)
+          } else box(y0, ceil)
         } else {
           box(fy, fy + 1)
           if (!broken) box(ceil - 1.5, ceil)
