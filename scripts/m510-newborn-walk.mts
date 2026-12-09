@@ -19,7 +19,7 @@ import { installGameClock, waitGameSeconds, type Clock } from './lib/game-time.m
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m510-walk-2026-12-08')
-const MAX_MS = Number(flag('--maxmin', '40')) * 60000
+const MAX_MS = Number(flag('--maxmin', '40')) * 60000, READ_S = Number(flag('--read', '1.5'))   // a reading pause (game s) at each new beat
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const T0 = Date.now()
@@ -150,7 +150,7 @@ while (Date.now() - T0 < MAX_MS) {
   if (await pull()) lastChange = Date.now()
   const b = await snapNow(); const s = b?.s ?? {}
   const sig = JSON.stringify(s) + b?.target
-  if (sig !== lastSig) { lastSig = sig; lastChange = Date.now(); await watch(1.5) }   // a reading pause, as a player reads a new line
+  if (sig !== lastSig) { lastSig = sig; lastChange = Date.now(); await watch(READ_S) }   // a reading pause, as a player reads a new line
   const tgt = await T(), sp = await S()
   // the desktop "Click to play" card
   if (s.overlay?.some((o: string) => /Click to play/i.test(o))) { did('clicked the canvas ("Click to play")'); await p.mouse.click(640, 480); await sleep(1500); continue }
@@ -200,9 +200,12 @@ while (Date.now() - T0 < MAX_MS) {
       if (!courseSeen) { courseSeen = true; await travel('to the course start (the marker)', c.gates[0].x + c.fx * 3, c.gates[0].z + c.fz * 3, Math.atan2(-c.fx, -c.fz)); did('stand before the start gate and read'); await watch(5) ; continue }
       await travel('into the start gate', c.gates[0].x, c.gates[0].z, Math.atan2(-c.fx, -c.fz)); await watch(4); continue
     }
-    did('the run is on: walk the gates (stood in) + shoot each plate (__course.shoot, no pointer lock)')
-    for (let i = 1; i < c.gates.length - 1; i++) { await tp(c.gates[i].x, c.gates[i].z, Math.atan2(-c.fx, -c.fz)); await watch(1.2) }
-    for (const q of c.plates) for (let n = 0; n < 12 && !((await ev<any>('window.__course.run()'))?.hit ?? []).includes(q.id); n++) { await p.evaluate((id: number) => (window as any).__course.shoot(id), q.id); await sleep(200); await pull() }
+    // the par is counted in REAL time (run.secs = performance.now): on a slow box a player-paced run cannot make it, so the run is
+    // done as fast as the hooks allow (a skilled player), beats pulled only at the end
+    did('the run is on: walk the gates (stood in) + shoot each plate (__course.shoot, no pointer lock), fast')
+    const nextIs = () => ev<number>('(window.__course.run()||{next:-1}).next')
+    for (let i = 1; i < c.gates.length - 1; i++) { await tp(c.gates[i].x, c.gates[i].z, Math.atan2(-c.fx, -c.fz)); for (let k = 0; k < 40 && (await nextIs()) <= i && (await nextIs()) !== -1; k++) await sleep(150) }
+    for (const q of c.plates) for (let n = 0; n < 12 && !((await ev<any>('window.__course.run()'))?.hit ?? []).includes(q.id); n++) { await p.evaluate((id: number) => (window as any).__course.shoot(id), q.id); await sleep(150) }
     const g = c.gates[c.gates.length - 1]; await tp(g.x, g.z, 0); await watch(6); log('course last:', JSON.stringify(await ev('window.__course.last()'))); continue
   }
   if (tgt === 'yard' || tgt === 'mailbox') {
