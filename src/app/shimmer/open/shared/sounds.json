@@ -8080,7 +8080,8 @@
   ],
   "picks": [
    "/sfx/el/arcade-atherdash-fall-el-4.mp3"
-  ]
+  ],
+  "vol": 0.28
  },
  {
   "id": "arcade-atherdash-crash",
@@ -8100,7 +8101,8 @@
   ],
   "picks": [
    "/sfx/el/arcade-atherdash-crash-el-2.mp3"
-  ]
+  ],
+  "vol": 0.27
  },
  {
   "id": "arcade-atherdash-over",
@@ -8280,7 +8282,8 @@
   ],
   "picks": [
    "/sfx/el/arcade-dewdrop-bloom-ending-el-3.mp3"
-  ]
+  ],
+  "vol": 4.75
  },
  {
   "id": "arcade-dewdrop-caught",
@@ -8420,7 +8423,8 @@
   ],
   "picks": [
    "/sfx/el/arcade-driftling-eat-el-4.mp3"
-  ]
+  ],
+  "vol": 2.15
  },
  {
   "id": "arcade-driftling-grow",
@@ -8640,7 +8644,8 @@
   ],
   "picks": [
    "/sfx/el/arcade-gravitar-bounce-el-1.mp3"
-  ]
+  ],
+  "vol": 2.34
  },
  {
   "id": "arcade-gravitar-crash",
@@ -8921,7 +8926,8 @@
   ],
   "picks": [
    "/sfx/el/arcade-lucernyx-win-el-2.mp3"
-  ]
+  ],
+  "vol": 5.17
  },
  {
   "id": "arcade-lucernyx-lose",
@@ -9280,7 +9286,8 @@
   ],
   "picks": [
    "/sfx/el/arcade-rekindle-rekindle-el-2.mp3"
-  ]
+  ],
+  "vol": 0.53
  },
  {
   "id": "arcade-rekindle-complete",
@@ -9317,7 +9324,8 @@
   ],
   "picks": [
    "/sfx/el/arcade-rekindle-unlock-el-4.mp3"
-  ]
+  ],
+  "vol": 7.21
  },
  {
   "id": "arcade-rekindle-no-charge",
@@ -9357,7 +9365,8 @@
   ],
   "picks": [
    "/sfx/el/arcade-rekindle-select-el-4.mp3"
-  ]
+  ],
+  "vol": 2.66
  },
  {
   "id": "arcade-seedfall-start",
@@ -9397,7 +9406,8 @@
   ],
   "picks": [
    "/sfx/el/arcade-seedfall-thrust-el-3.mp3"
-  ]
+  ],
+  "vol": 0.23
  },
  {
   "id": "arcade-seedfall-thread",
@@ -9778,7 +9788,8 @@
   ],
   "picks": [
    "/sfx/el/arcade-updraft-flap-el-1.mp3"
-  ]
+  ],
+  "vol": 0.28
  },
  {
   "id": "arcade-updraft-pass",
@@ -10153,7 +10164,8 @@
   ],
   "picks": [
    "/sfx/el/arcade-hall-back-el-1.mp3"
-  ]
+  ],
+  "vol": 2.85
  },
  {
   "id": "arcade-hall-board",
