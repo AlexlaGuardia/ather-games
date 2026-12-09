@@ -247,6 +247,7 @@ try {
   const closed = await poll(async () => (await S())?.noteRead === true, 8000)
   if (!closed) console.log(`  diag note close: top of the button before the click = ${hit0}; now ${await hitAt()}; panel up ${await p.evaluate(() => !!document.querySelector('[data-panel="kael-note"]'))}; spine ${JSON.stringify(await S())}`)
   ok(closed, 'closing the note = read (T7)')
+  if (process.argv.includes('--stop-at-note')) throw new Error(`--stop-at-note: stopped after the note leg (${fails} FAIL so far)`)   // a short diag run
   ok(await poll(async () => (await T()) === 'ship', 4000) && /Kael's gone\. Find out what's wrong with the ship\./.test(await text()), `T7 quest, marker on the ship (${await T()})`)
   await handoff('act 2 (note read: the ship)', 2, 'ship', true, [], true)
   // the guide re-points on its own half-second tick (a few fps here): wait for it
