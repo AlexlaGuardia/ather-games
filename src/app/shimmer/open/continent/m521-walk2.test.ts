@@ -7,6 +7,7 @@ import { freshOpen, stepOpen, repeaterOut, openingHoldsDoor, morelSpeaks, HOLD_S
 import { questDistLabel, HERE_M } from '../shared/quest-distance'
 import { spineQuest, spineAt } from '../shared/spine'
 import { ACT2_QUEST_YARD } from '../shared/act2-quest-lines'
+import { ACT2_QUEST_DRIVE } from '../shared/act2-courser-lines'
 import { T5_QUEST } from '../shared/spine-yard-lines'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -22,7 +23,7 @@ ok(/<MarketView [^\n]*!openingDue\}/.test(page) && /<StationHall [^\n]*!openingD
 
 // (2) act 2 before the yard has a quest line
 const a2 = spineAt(2)
-ok(a2.act === 2 && !a2.arrived && spineQuest(a2) === ACT2_QUEST_YARD, `(2) act 2, not at the yard: "${spineQuest(a2)}"`)
+ok(a2.act === 2 && !a2.arrived && spineQuest(a2) === ACT2_QUEST_DRIVE, `(2) act 2, not at the yard: "${spineQuest(a2)}" (M522: 12-09c's 'Drive to the yard.' replaced 09b's line)`)
 ok(spineQuest({ ...a2, arrived: true }) === T5_QUEST, '(2) at the yard: T5 takes over')
 // lark 12-09b, SIGNED (hub 12-09): every wired line word for word against the canon file
 const F = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-09b.md'

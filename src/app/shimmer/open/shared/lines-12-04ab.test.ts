@@ -13,7 +13,8 @@ ok(/^\*\*SIGNED by Alex 2026-12-04[^\n]*MAIN on every row[^\n]*JORY HALLORAN/.te
 /** the MAIN cell of a `| \`key\` | ... |` row (a seat amendment in *(...)* after it is dropped) */
 const main = (f: string, key: string) => f.split('\n').find(l => l.startsWith(`| \`${key}\``))?.split('|').map(c => c.trim())[4]?.replace(/\s*\*\(amended[^)]*\)\*$/, '')
 ok(main(A, 'quest.t5.title') === QUEST_T5_TITLE, `quest.t5.title (${QUEST_T5_TITLE})`)
-ok(main(A, 'item.keys.blurb') === OPEN_ITEMS.courser_keys.blurb, `item.keys.blurb (${main(A, 'item.keys.blurb')})`)
+// M522: lark 12-09c (signed 12-09) replaced this blurb (the keys come from Veyra now): station-courser.test.ts (9) asserts the new MAIN
+ok(!!main(A, 'item.keys.blurb')?.startsWith(OPEN_ITEMS.courser_keys.blurb) && OPEN_ITEMS.courser_keys.blurb === 'Keys to your own courser.', `item.keys.blurb: 12-04a's first sentence, 12-09c's MAIN (${main(A, 'item.keys.blurb')})`)
 ok(main(A, 'item.rifle.blurb') === OPEN_ITEMS['charred-rifle'].blurb, 'item.rifle.blurb')
 ok(main(B, 'item.venium.blurb') === OPEN_ITEMS.venium.blurb, 'item.venium.blurb')
 ok(main(B, 'item.eurleen.blurb') === OPEN_ITEMS.eurleen.blurb, 'item.eurleen.blurb')

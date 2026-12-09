@@ -145,6 +145,7 @@ import { SpineYard, SpineNote } from './spine-yard'   // BETA M402 s2: act 2, Ka
 import { SpineGate, GATE_E, gateFace } from './spine-gate'   // BETA M402 s4: act 4, the Rune Hold gate into the Glade
 import { spineKeeperName, spineSpot, spineNow as spineTargetNow } from '../shared/spine-store'
 import { shipyardSites as spineYards, KAEL_SHIPYARD as SPINE_KAEL_YARD } from '../business/shipyards'
+import { KEYS_HAND } from '../shared/act2-courser-lines'   // BETA M522
 import { T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T3_LATER, COURSE_LATER, T4_MARKER, T4_BARK, COURSE_NEXT, type CourseLine } from '../shared/station-course-lines'
 import { setStationPitstop } from './pitstops'   // M335: placed pieces with a role (a cash register) are E points
 import { sceneryPlaced, sceneryBoxes } from '../ather/scenery'   // M330: scenery placed on Nyx in the World Builder (drawn + solid)
@@ -914,7 +915,7 @@ function spineTalk(): { lines: readonly StationLine[]; i: number; end: SpineEnd 
     // M432: the opening (station-open.ts) says the course on the course; at the counter before it ended, her exit lines say it
     if (!s.intro) return { lines: [{ line: OPEN_EXIT_1 }, { line: OPEN_EXIT_2 }, { line: OPEN_EXIT_3 }], i: 0, end: 'intro' }
     if (s.verdict === 'slow') return { lines: T3_SLOW(fmtTime(s.last ?? 0)), i: 0, end: 'again' }
-    if (s.verdict === 'pass') return { lines: [...T2_DONE(fmtTime(s.last ?? 0)), ...T4_MARKER], i: 0, end: 'advance' }
+    if (s.verdict === 'pass') return { lines: [...T2_DONE(fmtTime(s.last ?? 0)), KEYS_HAND, ...T4_MARKER], i: 0, end: 'advance' }   // M522: Veyra hands the Courser keys (lark 12-09c)
     return { lines: [{ line: T1_BARK }], i: 0, end: 'close' }
   }
   if (s.act === 2) return { lines: [{ line: T4_BARK }], i: 0, end: 'close' }

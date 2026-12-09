@@ -42,7 +42,7 @@ export const OPEN_ITEMS: Record<string, ItemDef> = {
   // M402 s2: what Kael's mailbox holds. The rifle is a gun (owned via the loadout the moment it is taken: mailbox-store.ts; a bag
   // never keeps it, dropGuns); the keys are a plain bag item. Names = the signed T6 item lines (lark 12-03i); blurbs @lark.
   'charred-rifle': { name: 'Charred Rifle', blurb: "Kael's first gun, blistered and kept. One shot after a short charge, and it hits hard.", icon: '', stack: 1, kind: 'gun' },
-  courser_keys: { name: 'Courser keys', blurb: 'Keys to your own courser. Kael left them with the rifle.', icon: '', stack: 1, kind: 'material' },
+  courser_keys: { name: 'Courser keys', blurb: 'Keys to your own courser.', icon: '', stack: 1, kind: 'material' },
   waymark: { name: 'Waymark Stone', blurb: 'Plant it on open ground in the Wilds and the fold map can take you back. Lift it to carry it again.', icon: '/open/icons/waymark.svg', stack: 12, kind: 'placeable' },
 }
 /** Which skill an item comes from: the garden bank's tabs (ather/garden-bank.ts). Filled beside each table below, so a

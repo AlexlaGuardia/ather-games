@@ -32,7 +32,7 @@ ok(wornKeys(l2, bag) === null && l2.keys === null, 'take them off -> none worn')
 // the spine: keys worn decide the wheel; summoning makes the courser hers wherever it comes to
 const s2: Spine = { ...freshSpine(), act: 2 }
 ok(!canDrive({ ...freshSpine(), act: 3 }, false) && canDrive({ ...freshSpine(), act: 3 }, true), 'act 3: the wheel only with the keys worn')
-ok(!canDrive(s2, true), 'acts 1-2 stay walked even with keys worn')
+ok(!canDrive({ ...freshSpine(), act: 1 }, true) && canDrive(s2, true) && !canDrive(s2, false), 'act 1 walked even with keys worn; M522 act 2 drives with them worn')
 const at = { x: 10, z: 20, yaw: 1 }
 const s2c = summonCourser(s2, at)
 ok(JSON.stringify(s2c.courser) === JSON.stringify(at) && summonCourser(s2c, at) === s2c, 'summon: hers at the spot; the SAME spine when already there')

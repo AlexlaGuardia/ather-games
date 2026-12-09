@@ -1,7 +1,7 @@
 // THE TUTORIAL SPINE (BETA M402 s1): act order, no skipping, run-again holds act 1, the marker, the newborn rule, and the
 // signed act-1 lines word for word (lark 12-03i).   npx tsx src/app/shimmer/open/shared/spine.test.ts
 import { existsSync, readFileSync } from 'node:fs'
-import { ACT2_QUEST_YARD } from './act2-quest-lines'
+import { ACT2_QUEST_DRIVE } from './act2-courser-lines'   // M522 (was M521's ACT2_QUEST_YARD)
 import { canDrive, arriveStation, openGaleHaven, STATION_REACH, grantCourser, parkCourser, lateCourser, spineLoadStart } from './spine'
 import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK } from './spine-station-lines'
 import { ACTS, COURSE_PAR, MISS_PENALTY, advance, arriveYard, readNote, inspectShip, sceneFor, spineQuest, fmtPar, courseOpen, finishRun, fmtTime, freshSpine, heardIntro, isSpineNewborn, parseSpine, runAgain, scoredTime, spineTarget, type Act, type Spine } from './spine'
@@ -65,7 +65,7 @@ ok(advance(two, 2) === two, 'act 2 cannot close before the yard')
 ok(readNote(two) === two && inspectShip(two) === two, 'no note read / ship inspect before the yard is reached')
 const y1 = arriveYard(two)
 ok(y1.arrived && spineTarget(y1) === 'mailbox' && spineQuest(y1) === T5_QUEST && arriveYard(y1) === y1, 'T5 arrive: marker on the mailbox, quest "Look around the yard.", once')
-ok(spineQuest(two) === ACT2_QUEST_YARD && arriveYard(freshSpine()).arrived === false, 'before the yard: the yard quest line (M521, was none); act 1 cannot arrive')
+ok(spineQuest(two) === ACT2_QUEST_DRIVE && arriveYard(freshSpine()).arrived === false, 'before the yard: the yard quest line (M521, was none); act 1 cannot arrive')
 ok(inspectShip(y1) === y1 && advance(y1, 2) === y1, 'no ship inspect before the note')
 const y2 = readNote(y1)
 ok(y2.noteRead && spineTarget(y2) === 'ship' && spineQuest(y2) === T7_QUEST && readNote(y2) === y2, 'T7 note read: marker on the ship, the quest says Kael is gone')
@@ -163,7 +163,7 @@ if (existsSync(CANON)) {
   ok(canDrive(null, false), 'off the spine the wheel is always free (today\'s game)')
   ok(!canDrive(a, true), 'act 1: no driving even with keys (walked)')
   a = advance(heardIntro(a), 1); a = finishRun(heardIntro(freshSpine()), 10); a = advance(a, 1)
-  ok(a.act === 2 && !canDrive(a, true), 'act 2: walked to the yard, no wheel')
+  ok(a.act === 2 && canDrive(a, true) && !canDrive(a, false), 'M522 act 2: the drive to the yard, the wheel with the keys (Veyra hands them at the pass)')
   ok(arriveStation(a, true, 1) === a && openGaleHaven(a) === a, 'act 2: no drove, no map')
   a = advance(inspectShip(readNote(arriveYard(a))), 2)
   ok(a.act === 3 && !a.drove && !a.galeHaven, 'act 3 opens with the Courser not home')
@@ -341,7 +341,7 @@ if (existsSync(CANON_K)) {
   const gate = { x: 100, z: -40, yaw: 0.5 }
   const f = freshSpine()
   ok(f.courser === null, 'S3b a newborn owns no courser')
-  ok(grantCourser(f, gate) === f && grantCourser({ ...f, act: 2 }, gate).courser === null, 'S3b no courser before act 3 (acts 1-2 are walked)')
+  ok(grantCourser(f, gate) === f && grantCourser({ ...f, act: 2 }, gate).courser?.x === gate.x, 'S3b no courser in act 1; M522: granted from act 2 (at the Station)')
   const three: Spine = { ...f, act: 3, arrived: true, noteRead: true, inspected: true }
   const own = grantCourser(three, gate)
   ok(own !== three && JSON.stringify(own.courser) === JSON.stringify(gate), 'S3b act 3: the keys\' courser is granted, parked at the gate')

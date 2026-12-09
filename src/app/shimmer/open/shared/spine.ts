@@ -2,7 +2,7 @@
 // ONE progress record for the whole spine: acts 1-7 as named steps, walked strictly in order (no skipping). PURE: the store
 // (spine-store.ts) owns storage, the flag and the quest marker; each act slice moves the spine only through these rules.
 //   1 course    Veyra's Travelers Station: the timed + scored course (THIS slice, s1)
-//   2 yard      walk to Kael's shipyard: the mailbox (M405), Kael's note, the broken ship (s2)
+//   2 yard      DRIVE to Kael's shipyard (M522: the Courser waits at the Station, Veyra's pass hands the keys): the mailbox (M405), Kael's note, the broken ship (s2)
 //   3 courser   drive the Courser back to the Station; Veyra sends the keeper to the Rune Hold gate
 //   4 gate      Rune Hold gate -> Greg's Glade (the split)
 //   5 champion  Greg sends the keeper to Brightstead's champion
@@ -12,7 +12,7 @@
 //   is untouched. RULED G5 (Alex 12-03): a course run over par = RUN IT AGAIN; act 1 holds until a run beats par.
 
 import { ACT1_QUEST_COURSE, ACT1_QUEST_COUNTER } from './act1-quest-lines'   // M432 s5 F4, words lark 12-09a (s6)
-import { ACT2_QUEST_YARD } from './act2-quest-lines'   // BETA M521
+import { ACT2_QUEST_DRIVE } from './act2-courser-lines'   // BETA M522 (lark 12-09c): 'Drive to the yard.' replaces M521's 'Go to the yard.'
 import { T5_QUEST, T7_QUEST, T8_QUEST } from './spine-yard-lines'
 import { QUEST_BACK, QUEST_CLIMB, QUEST_DEFEAT, QUEST_FIND } from './spine-champion-lines'
 
@@ -148,16 +148,17 @@ export const STATION_REACH = 70
  *  keeper has no courser of her own until Kael's keys, ruling 8b95b77); in act 3 only with the Courser keys in the pack (T8: 'Keys are in your pack.'); after act 3, always. */
 export function canDrive(s: Spine | null, hasKeys: boolean): boolean {
   if (!s || s.done) return true
-  return s.act > 3 || (s.act === 3 && hasKeys)
+  return s.act > 3 || (s.act >= 2 && hasKeys)   // BETA M522 (ruled 2bb64f6): Veyra's pass hands the keys; act 2 = the drive to the yard
 }
 function parseCourserSpot(v: unknown): CourserSpot | null {
   if (!v || typeof v !== 'object') return null
   const o = v as Partial<CourserSpot>, f = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
   return f(o.x) && f(o.z) && f(o.yaw) ? { x: o.x, z: o.z, yaw: o.yaw } : null
 }
-/** M402 s3b: the keys' courser becomes the keeper's own, parked at `at` (Kael's yard gate). Once: from act 3 on, never twice
+/** M402 s3b: the keys' courser becomes the keeper's own, parked at `at`. M522: from act 2 on (at the Station, Veyra's pass hands
+ *  the keys; Kael's gate only for a keeper who reaches act 3 without one). Once, never twice
  *  (returns the SAME spine when nothing is new) */
-export const grantCourser = (s: Spine, at: CourserSpot): Spine => (s.act < 3 || s.courser ? s : { ...s, courser: { x: at.x, z: at.z, yaw: at.yaw } })
+export const grantCourser = (s: Spine, at: CourserSpot): Spine => (s.act < 2 || s.courser ? s : { ...s, courser: { x: at.x, z: at.z, yaw: at.yaw } })
 /** M402 s3c: a keeper past act 3 with no courser of her own (an ?spinejump past act 3, or a save from before s3b) is granted it
  *  at the act-3 spot `at` (Kael's yard gate), once. The SAME spine otherwise (acts 1-3: act 3 grants it itself; the spine finished) */
 export const lateCourser = (s: Spine, at: CourserSpot): Spine => (s.done || s.act < 4 || s.courser ? s : grantCourser(s, at))
@@ -275,8 +276,8 @@ export function spineQuest(s: Spine, act1 = true): string | null {
   // M432 s5 F4 + s6: act 1's line (lark 12-09a SIGNED): 'Run the course.' from the briefing on, 'Back to Veyra's counter.' while a
   // verdict waits; a slow run's verdict is cleared once she has answered (> Again. / > Later.), so it reads 'Run the course.' again
   if (s.act === 1) return !act1 || !s.intro ? null : s.verdict ? ACT1_QUEST_COUNTER : ACT1_QUEST_COURSE
-  // M521 (walk 2 N2): from her pass talk to the yard the tracker was blank; ACT2_QUEST_YARD (a PLACEHOLDER, lark-owed)
-  if (s.act === 2) return !s.arrived ? ACT2_QUEST_YARD : !s.noteRead ? T5_QUEST : T7_QUEST
+  // M521 (walk 2 N2): from her pass talk to the yard the tracker was blank; M522: the drive (lark 12-09c act2:quest-go, signed)
+  if (s.act === 2) return !s.arrived ? ACT2_QUEST_DRIVE : !s.noteRead ? T5_QUEST : T7_QUEST
   if (s.act === 3) return T8_QUEST
   // s5 (12-03k 5.2, signed): find -> climb -> defeat; act 6 until Greg's welcome back: 'Go back to Greg at the Glade.'
   if (s.act === 5) return !s.asked ? null : !s.found ? QUEST_FIND : !s.climbed ? QUEST_CLIMB : QUEST_DEFEAT
