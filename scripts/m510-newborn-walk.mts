@@ -154,14 +154,16 @@ let lastChange = Date.now(), lastSig = '', deadNoted = '', menuDone = false, cou
 const tried: Record<string, number> = {}
 while (Date.now() - T0 < MAX_MS) {
   if (await pull()) lastChange = Date.now()
-  const b = await snapNow(); const s = b?.s ?? {}
-  const sig = JSON.stringify(s) + b?.target
-  if (sig !== lastSig) { lastSig = sig; lastChange = Date.now(); await watch(READ_S) }   // a reading pause, as a player reads a new line
+  let b = await snapNow()
+  const sig = JSON.stringify(b?.s ?? {}) + b?.target
+  if (sig !== lastSig) { lastSig = sig; lastChange = Date.now(); await watch(READ_S); b = await snapNow() }   // a reading pause, as a player reads a new line (then act on what is on screen NOW: walk 2 try 1 acted on a stale read)
+  const s = b?.s ?? {}
   const tgt = await T(), sp = await S()
   // the desktop "Click to play" card
   if (s.overlay?.some((o: string) => /Click to play/i.test(o))) { did('clicked the canvas ("Click to play")'); await p.mouse.click(640, 480); await sleep(1500); continue }
   const step = s.open?.step as string | undefined
-  if (step === 'move') {
+  // walk 2 try 1: a talk bubble over the move card froze WASD; answer the talk first, as a player clicking the only button
+  if (step === 'move' && !s.talk) {
     const f0 = await foot(); const g0 = await game(); did(`hold W (the card: "${s.open.card}")`); await p.keyboard.down('KeyW')
     await watch(8, async () => (await ev<string>('(document.querySelector("[data-open]")||{getAttribute:function(){return ""}}).getAttribute("data-open")')) !== 'move')
     await p.keyboard.up('KeyW'); const f1 = await foot(); const g1 = await game()
@@ -190,7 +192,8 @@ while (Date.now() - T0 < MAX_MS) {
     if (Date.now() - lastChange > 25000 && deadNoted !== sig) { deadNoted = sig; did(`DEAD WAIT? opening step "${step}" unchanged 25 s real: nothing to press shown`) }
     await watch(2); continue
   }
-  // the opening is over: follow the marker
+  // the opening is over: follow the marker (read LIVE: never walk to the desk while an opening line is up)
+  if (await ev<boolean>('!!document.querySelector("[data-open]")')) { await watch(2); continue }
   const key = `${sp?.act}:${tgt}`; tried[key] = (tried[key] ?? 0) + 1
   if (tried[key] > 8) { stopWhy = `stuck on act ${sp?.act} target ${tgt} after 8 tries`; break }
   if (tgt === 'veyra' || tgt === 'station') {
