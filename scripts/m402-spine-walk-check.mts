@@ -255,7 +255,11 @@ try {
   const b2 = await beatIs('spine:ship')
   ok(b2?.beat === 'spine:ship', `the '!' + trail points at the ship (${b2?.beat})`)
   const st = await p.evaluate(() => (window as any).__spineYard.stand())
-  ok(await standAt(st.x, st.z, 0, async () => (await p.evaluate(() => (window as any).__spineYard.at().ship)) === true, 30000), 'at the outlined ship: in reach')
+  const atShip = await standAt(st.x, st.z, 0, async () => (await p.evaluate(() => (window as any).__spineYard.at().ship)) === true, 30000)
+  if (!atShip) console.log('  diag ship reach:', JSON.stringify(await p.evaluate(() => { const w = window as any
+    return { stand: w.__spineYard?.stand?.(), yard: w.__spineYard?.yard?.(), at: w.__spineYard?.at?.(), spot: w.__spine?.spot?.('ship'), foot: w.__drive?.foot?.(), spine: w.__spine?.state?.(), url: location.href } })))
+  ok(atShip, 'at the outlined ship: in reach')
+  if (process.argv.includes('--stop-at-ship')) throw new Error(`--stop-at-ship: stopped after the ship reach leg (${fails} FAIL so far)`)   // a short diag run
   await sleep(1500); await shot('d-ship-outlined.png')
   { const f = await p.evaluate(() => (window as any).__drive.foot()), sp = await p.evaluate(() => (window as any).__spine.spot('ship'))
     const d = Math.hypot(f.px - sp.x, f.pz - sp.z)
