@@ -157,10 +157,9 @@ try {
       // 3. race
       reset()
       const b3 = db()
-      const rs = await q.evaluate(async (day) => {
-        const one = () => fetch('/api/magi/daily', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'claim', day }) }).then(r => r.status)
-        return Promise.all([one(), one()])
-      }, sd.day)
+      // (no named arrow inside evaluate: tsx injects __name, which the page does not have)
+      const rs = await q.evaluate(async (day) => Promise.all([0, 1].map(() =>
+        fetch('/api/magi/daily', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'claim', day }) }).then(r => r.status))), sd.day)
       const b4 = db()
       ok(rs.slice().sort().join() === '200,409' && b4.total === b3.total + PACKET.cards && b4.packets === b3.packets + 1 && b4.daily === 1,
         `${w} ★ two claims at once: ${rs} -> one packet (${b3.total} -> ${b4.total} cards, ${b4.daily} row)`)
