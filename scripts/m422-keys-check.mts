@@ -1,7 +1,9 @@
 // BETA M422 (play, 12-04): COURSER KEYS ARE WORN, behind ?spine=1.
 //   (A) a fresh newborn on the spine arrives at the Travelers Station (act 1): NO courser there; it waits parked outside Kael's yard gate
 //       (kaelCourserSpot), also after a reload
-//   (B) act 2 with the mailbox keys in the bag, none worn: the courser still waits at the shipyard
+//   (B) act 2 (M522, ruled athernyx 2bb64f6, live 12-09): Veyra's pass puts the keys in the pack, WORN, and the keeper's courser
+//       waits outside the Station door (<= STATION_PARK_MAX), never at Kael's yard; tracker 'Drive to the yard.'. Then taken off,
+//       it stays at the door (so (C) is a put-on). Was (pre-M522): keys from the yard mailbox in the bag, courser at the yard gate.
 //   (C) P · Character · Keys: wear them -> that courser comes to the keeper (beside her), saved as hers there
 //   (D) take them off -> nothing comes: walk away, it stays; a reload does not bring it either
 //   (E) act 3 at the courser: keys only in the pack = no 'E · Get in'; worn = 'E · Get in'
@@ -16,6 +18,13 @@ import { doorsCached } from '../src/app/shimmer/open/business/doors'
 import { shipyardSites, KAEL_SHIPYARD } from '../src/app/shimmer/open/business/shipyards'
 import { plotToWorld, PLOT } from '../src/app/shimmer/open/business/shipyard-plots'
 import { spineAt } from '../src/app/shimmer/open/shared/spine'
+import { cleanEdits } from '../src/app/shimmer/open/ather/wilds-edits'
+import { applyNyxLayer } from '../src/app/shimmer/world/nyx-builder'
+import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
+import { cutStationFor } from '../src/app/shimmer/open/continent/station-cut'
+import { stationDoor, STATION_PARK_MAX } from '../src/app/shimmer/open/continent/station-courser'
+import { ACT2_QUEST_DRIVE } from '../src/app/shimmer/open/shared/act2-courser-lines'
+import { installGameClock, waitFor, waitGameSeconds } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m422-2026-12-04'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -28,6 +37,10 @@ const R = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLe
 const site = shipyardSites(R).find(q => q.key === KAEL_SHIPYARD)!
 const gate = plotToWorld(site.plot.frame, 0, -PLOT / 2 - 12)   // kaelCourserSpot's x/z
 const station = doorsCached(R, 'rune-hold').find(d => d.key === 'front:station')!
+// M522: the Station door on the live terrain (as m522-courser-station-check): its own copy of the heights, so (A)/(C)-(E) read R as before
+const Rn = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2).slice())
+applyNyxLayer(Rn.meta as never, Rn.h, cleanEdits(await (await fetch(`${url}/shimmer/open/nyx-edits`, { cache: 'no-store' })).json()))
+fitBoreMouths(Rn); const door = stationDoor(cutStationFor(Rn)!.frame)
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
@@ -66,16 +79,29 @@ try {
   await shot('a-act1-newborn-station-no-courser.png')
   await reload()
   { const c = await seat(); ok(d2(c, gate) < 15 && d2({ x: c.px, z: c.pz }, c) > 500, `(A) after a reload in act 1: still at the gate, not by her (${d2(c, gate).toFixed(1)} m from the gate, ${d2({ x: c.px, z: c.pz }, c).toFixed(0)} m from her)`) }
-  // ── (B) act 2, the mailbox keys in the bag, none worn ──
-  const s2 = { ...spineAt(2), arrived: true, noteRead: true }
-  await p.evaluate((sp: string) => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.spine.v1')) localStorage.setItem(k, sp) } }, JSON.stringify(s2))
-  // M422 fix (12-06): the mailbox puts keys in the BAG (slots 8+), never the hotbar (keys on the hotbar = an old save, migrated + worn once: m422fix-check)
-  const invKey = await store('open.inv.v1', ((v: any) => { const i = v.slots.findIndex((s: any, k: number) => k >= 8 && !s); v.slots[i] = { id: 'courser_keys', n: 1 }; return v }) as any)
-  ok(!!invKey, `(B) the mailbox keys put in the bag (${invKey})`)
+  // ── (B) act 2 (M522): Veyra's pass hands the keys, worn; the courser waits outside the Station door, never at the yard ──
+  const clk = await installGameClock(p)
+  await p.evaluate((sp: string) => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.spine.v1')) localStorage.setItem(k, sp) } }, JSON.stringify(spineAt(2)))   // her pass heard, the yard not reached
+  const packKeys = () => p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.inv.v1')) return (JSON.parse(localStorage.getItem(k)!).slots as any[]).filter(s => s?.id === 'courser_keys').reduce((n, s) => n + (s.n ?? 1), 0) } return 0 })
+  ok((await packKeys()) === 0, `(B) before the pass: no Courser keys in the pack (${await packKeys()})`)
   await reload()
   ok((await S())?.act === 2, `(B) act 2 (${(await S())?.act})`)
-  { const c = await seat(); ok(d2(c, gate) < 15, `(B) keys in the bag, none worn: the courser waits at the shipyard (${d2(c, gate).toFixed(1)} m from the gate, ${d2({ x: c.px, z: c.pz }, c).toFixed(0)} m from her)`) }
-  await tp(gate.x + 40, gate.z + 40, 0); await sleep(1500); await shot('b-act2-courser-waits-at-yard.png')
+  ok(await waitFor(clk, async () => !!(await S())?.courser, { gameS: 6 }), `(B) the courser granted, hers (${JSON.stringify((await S())?.courser)})`)
+  ok(await waitFor(clk, async () => (await packKeys()) === 1 && (await worn()) === 'courser_keys', { gameS: 4 }), `(B) the keys in the pack (${await packKeys()}) and WORN (${await worn()})`)
+  const atDoor = await seat()
+  ok(d2(atDoor, door) <= STATION_PARK_MAX, `(B) the courser waits outside the Station door (${d2(atDoor, door).toFixed(1)} m, <= ${STATION_PARK_MAX})`)
+  ok(d2(atDoor, gate) > 1000, `(B) never a courser at Kael's yard (${(d2(atDoor, gate) / 1000).toFixed(2)} km from the gate)`)
+  { const sc = (await S())?.courser; ok(!!sc && d2(sc, atDoor) < 1, `(B) saved where it stands (${JSON.stringify(sc)})`) }
+  ok(await waitFor(clk, async () => (await text()).replace(/\s+/g, ' ').includes(ACT2_QUEST_DRIVE), { gameS: 6 }), `(B) the tracker: "${ACT2_QUEST_DRIVE}"`)
+  await tp(door.x + 6, door.z + 6, 0); await waitGameSeconds(clk, 1.5); await shot('b-act2-courser-at-station-door.png')
+  // take them off at the door: it stays put (the put-on in (C) is what calls it)
+  await p.keyboard.press('KeyP')
+  ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-slot-id="keys"]')), 10000), '(B) P: the Character tab shows a Keys slot')
+  await p.click('[data-slot-id="keys"] > button'); await sleep(400)
+  await p.click('[data-slot-id="keys"] [data-keys-off]'); await sleep(400)
+  await p.keyboard.press('KeyP'); await waitGameSeconds(clk, 1)
+  ok((await worn()) === null && (await packKeys()) === 1, `(B) taken off, still in the pack (worn ${await worn()}, pack ${await packKeys()})`)
+  { const c = await seat(); ok(d2(c, atDoor) < 1, `(B) none worn: it stays at the door (${d2(c, atDoor).toFixed(1)} m moved)`) }
   // ── (C) wear them: P · Character · Keys ──
   await tp(station.at.x + 30, station.at.z + 30, 0.4); await sleep(1500)
   await p.keyboard.press('KeyP')
