@@ -1,0 +1,243 @@
+// M510 (12-08): THE NEWBORN WALK, a playtester's driver (not a pass/fail check). A brand-new anonymous keeper (clean context, no
+// owner key, no flags) goes ather.games/ -> Play -> birth -> the continent opening (Veyra, Morel) -> the Station course -> as far
+// along the spine as the driver knows how to go. It plays like a player (reads the screen, presses what it asks, goes where the
+// marker points) and records EVERY BEAT: each change of the on-screen text (opening line, card, caption, prompt, quest line, talk
+// bubble + options, panels, toasts) with who said it, what it asks for, the panels open, any run/timer, game + real time, and a
+// screenshot. Long walks are stood in by teleport (footTp), but the distance a player would walk is logged.
+// Desktop 1280x800, never the Wilds. Output: <out>/beat-NN-<slug>.jpg + <out>/beats.json (+ the log on stdout).
+//   npx tsx scripts/m510-newborn-walk.mts [--url https://ather.games] [--out docs/looks/m510-walk-2026-12-08] [--maxmin 40]
+import puppeteer, { type Page } from 'puppeteer-core'
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
+import { doorsCached } from '../src/app/shimmer/open/business/doors'
+import { cleanEdits } from '../src/app/shimmer/open/ather/wilds-edits'
+import { applyNyxLayer } from '../src/app/shimmer/world/nyx-builder'
+import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
+import { cutStationFor } from '../src/app/shimmer/open/continent/station-cut'
+import { installGameClock, waitGameSeconds, type Clock } from './lib/game-time.mts'
+
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m510-walk-2026-12-08')
+const MAX_MS = Number(flag('--maxmin', '40')) * 60000
+mkdirSync(out, { recursive: true })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+const T0 = Date.now()
+const log = (...a: unknown[]) => console.log(`[${((Date.now() - T0) / 1000).toFixed(0)}s]`, ...a)
+const ARGS = ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800']
+
+// ── the in-page beat recorder (source text: no tsx __name in the page). Every 120 ms it reads what a player can SEE, and pushes a
+// beat whenever that changes. Course timers are kept OUT of the signature (they tick) but recorded with the beat.
+const RECORDER = `(function () {
+  var w = window; if (w.__beats) return; w.__beats = []; w.__lastSig = ''
+  function vis(e) { if (!e) return false; var r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return false; var s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.05 }
+  function txt(sel) { var e = document.querySelector(sel); return e && vis(e) ? (e.innerText || '').replace(/\\s+/g, ' ').trim() : '' }
+  function all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)).filter(vis).map(function (e) { return (e.innerText || '').replace(/\\s+/g, ' ').trim() }).filter(Boolean) }
+  function snap() {
+    var o = document.querySelector('[data-open]')
+    var s = {
+      open: o ? { step: o.getAttribute('data-open'), who: (o.querySelector('[data-open-line]') || {}).getAttribute ? o.querySelector('[data-open-line]').getAttribute('data-open-line') : '', speaker: txt('[data-open-speaker]'), text: txt('[data-open-text]'), card: txt('[data-open-card]') } : null,
+      objective: txt('[data-hud="objective"]'), prompt: txt('[data-hud="prompt"]'), messages: txt('[data-hud="messages"]'),
+      say: all('[data-say]'),
+      talk: document.querySelector('[data-talk-bubble]') ? { name: txt('[data-talk-name]'), scene: txt('[data-talk-scene]'), bubble: txt('[data-talk-bubble]'), options: all('[data-talk-option]') } : null,
+      panels: Array.prototype.slice.call(document.querySelectorAll('[data-panel]')).filter(vis).map(function (e) { return e.getAttribute('data-panel') }),
+      overlay: Array.prototype.slice.call(document.querySelectorAll('div')).filter(function (d) { return d.children.length === 0 && /^(Click to play|Tap to start|Loading.*)$/i.test((d.textContent || '').trim()) && vis(d) }).map(function (d) { return d.textContent.trim() }).slice(0, 2)
+    }
+    var sig = JSON.stringify(s)
+    var run = null; try { run = w.__course && w.__course.run && w.__course.run() } catch (e) {}
+    var sp = null; try { sp = w.__spine && w.__spine.state && w.__spine.state() } catch (e) {}
+    var tg = null; try { tg = w.__spine && w.__spine.target && w.__spine.target() } catch (e) {}
+    var sigX = sig + '|' + (run ? 'run' : '') + '|' + (sp ? sp.act : '') + '|' + tg
+    if (sigX !== w.__lastSig) {
+      w.__lastSig = sigX
+      var g = w.__gameClock ? w.__gameClock() : null
+      w.__beats.push({ real: performance.now() / 1000, game: g ? g.t : null, url: location.pathname, s: s, run: run ? { next: run.next, secs: run.secs, hit: (run.hit || []).length } : null, act: sp ? sp.act : null, target: tg })
+    }
+  }
+  setInterval(function () { try { snap() } catch (e) {} }, 120)
+})()`
+
+const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ARGS })
+const ctx = await br.createBrowserContext()
+const p: Page = await ctx.newPage()
+await p.setViewport({ width: 1280, height: 800 })
+const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+await p.evaluateOnNewDocument('window.__name = (f) => f')
+const clk: Clock = await installGameClock(p)
+await p.evaluateOnNewDocument(RECORDER)
+
+type Beat = { n: number; real: number; game: number | null; url: string; s: any; run: any; act: any; target: any; shot?: string; note?: string; did?: string }
+const beats: Beat[] = []
+let seenIdx = 0, nShot = 0
+const ev = <T,>(f: string) => p.evaluate(f).catch(() => null) as Promise<T>
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'beat'
+const save = () => writeFileSync(`${out}/beats.json`, JSON.stringify({ beats, errs }, null, 1))
+const shot = async (name: string) => { const f = `beat-${String(++nShot).padStart(2, '0')}-${slug(name)}.jpg`; try { await p.screenshot({ path: `${out}/${f}`, type: 'jpeg', quality: 80 }) } catch { return '' } return f }
+const sumS = (s: any) => [s.open && `OPEN[${s.open.step}] ${s.open.speaker || s.open.who}: "${s.open.text}"${s.open.card ? ` CARD "${s.open.card}"` : ''}`,
+  s.talk && `TALK ${s.talk.name} | ${s.talk.bubble} | opts ${JSON.stringify(s.talk.options)}`, s.objective && `QUEST "${s.objective}"`, s.prompt && `PROMPT "${s.prompt}"`,
+  s.messages && `MSG "${s.messages}"`, s.say?.length && `SAY ${JSON.stringify(s.say)}`, s.panels?.length && `PANELS ${s.panels.join(',')}`, s.overlay?.length && `OVERLAY ${s.overlay.join(',')}`].filter(Boolean).join(' · ')
+/** pull new beats from the page; screenshot the newest (a beat that came and went between reads is logged, not shot) */
+const pull = async (note = '') => {
+  const all = (await ev<any[]>('window.__beats')) ?? []
+  if (all.length < seenIdx) seenIdx = 0   // a navigation: the page's list restarted
+  const fresh = all.slice(seenIdx); seenIdx = all.length
+  for (let i = 0; i < fresh.length; i++) {
+    const b: Beat = { n: beats.length + 1, ...fresh[i] }
+    if (i === fresh.length - 1) b.shot = await shot(`${b.s.open?.step ?? ''} ${b.s.talk?.bubble ?? b.s.open?.text ?? b.s.objective ?? b.s.panels?.join(' ') ?? ''}`)
+    else b.note = 'gone before the next read (no shot)'
+    if (note && i === 0) b.did = note
+    beats.push(b)
+    log(`BEAT ${b.n} g=${b.game?.toFixed(1)} act=${b.act} tgt=${b.target}${b.run ? ` RUN next=${b.run.next} ${b.run.secs?.toFixed(1)}s hit=${b.run.hit}` : ''} ${b.shot ? `[${b.shot}]` : '(no shot)'} :: ${sumS(b.s)}`)
+  }
+  save(); return fresh.length
+}
+const did = (what: string) => { log(`DO: ${what}`); beats.push({ n: beats.length + 1, real: 0, game: null, url: '', s: {}, run: null, act: null, target: null, did: what }); save() }
+const game = async () => (await ev<{ t: number }>('window.__gameClock && window.__gameClock()'))?.t ?? 0
+/** watch for `gs` GAME seconds, pulling beats as they come (a reading player standing still) */
+const watch = async (gs: number, until?: () => Promise<boolean>) => { const g0 = await game(), r0 = Date.now()
+  while ((await game()) - g0 < gs && Date.now() - r0 < gs * 15000) { await pull(); if (until && await until().catch(() => false)) return true; await sleep(500) } await pull(); return false }
+const snapNow = () => ev<any>(`(function(){var b=window.__beats||[];return b.length?b[b.length-1]:null})()`)
+
+// ── 1. the front door -> Play ──
+await p.goto(`${url}/`, { waitUntil: 'load', timeout: 120000 })
+await sleep(2500)
+{ const t = await ev<string>('document.body.innerText.slice(0, 600)'); log('FRONT DOOR text:', JSON.stringify(t)); const f = await shot('front-door'); beats.push({ n: beats.length + 1, real: 0, game: null, url: '/', s: { front: t }, run: null, act: null, target: null, shot: f, did: 'landed on ather.games' }) }
+await Promise.all([p.waitForNavigation({ waitUntil: 'load', timeout: 240000 }), p.evaluate(() => { const a = [...document.querySelectorAll('a')].find(a => /^\s*Play\s*$/i.test(a.innerText) && a.getAttribute('href')?.startsWith('/shimmer/')); (a as HTMLElement).click() })])
+did(`clicked Play -> ${p.url()}`); seenIdx = 0
+
+// ── 2. birth: the gate, the look, the kit, read as a player reads them ──
+const bodyText = () => ev<string>('document.body.innerText')
+const panelText = (sel: string) => ev<string>(`(document.querySelector(${JSON.stringify(sel)})||{}).innerText||''`)
+const gotBirth = await watch(120, async () => !!(await ev<boolean>('!!document.querySelector(\'[data-panel="birth"]\')')))
+log('birth gate:', gotBirth, JSON.stringify((await panelText('[data-panel="birth"]')).slice(0, 800)))
+await sleep(1500); { const f = await shot('birth-gate'); beats.push({ n: beats.length + 1, real: 0, game: await game(), url: '', s: { panelText: await panelText('[data-panel="birth"]') }, run: null, act: null, target: null, shot: f, did: 'birth gate up' }) }
+await p.evaluate(() => { const el = [...document.querySelectorAll('button,[role=button],div')].find(e => /^BE BORN/.test((e as HTMLElement).innerText?.trim() ?? '')) as HTMLElement | undefined; el?.click() })
+did('clicked BE BORN')
+await watch(90, async () => !!(await ev<boolean>('!!document.querySelector("[data-creator-done]")')))
+await sleep(1500)
+{ const t = await ev<string>(`(function(){var d=document.querySelector('[data-creator-done]');var e=d;for(var i=0;i<6&&e&&e.parentElement;i++)e=e.parentElement;return e?e.innerText:''})()`)
+  const f = await shot('look-creator'); beats.push({ n: beats.length + 1, real: 0, game: await game(), url: '', s: { panelText: t }, run: null, act: null, target: null, shot: f, did: 'look creator up' }); log('creator text:', JSON.stringify(t.slice(0, 800))) }
+await (await p.$('[data-creator-done]'))?.click(); did('clicked the look creator done (defaults, like a player who presses Ready)')
+const kitUp = await watch(30, async () => !!(await ev<boolean>('!!document.querySelector(\'[data-panel="birth-kit"]\')')))
+await sleep(1500)
+{ const t = await panelText('[data-panel="birth-kit"]'); const f = await shot('birth-kit'); beats.push({ n: beats.length + 1, real: 0, game: await game(), url: '', s: { panelText: t }, run: null, act: null, target: null, shot: f, did: `kit up=${kitUp}` }); log('kit text:', JSON.stringify(t.slice(0, 1200))) }
+for (let i = 0; i < 30 && await ev<boolean>('!!document.querySelector(\'[data-panel="birth-kit"]\')'); i++) { await p.evaluate(() => (document.querySelector('[data-kit-done]') as HTMLElement | null)?.click()); await sleep(400) }
+did('clicked the kit Ready (defaults)')
+await watch(240, async () => /\/shimmer\/open\/continent/.test(p.url()))
+log('now at', p.url())
+await p.waitForFunction(() => !!(window as any).__drive && !!(window as any).__spine, { timeout: 240000 }).catch(() => log('no __drive/__spine'))
+
+// ── the Station (for talking at the desk), as the spine checks build it ──
+const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
+const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
+const R = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
+applyNyxLayer(R.meta as never, R.h, cleanEdits(await (await fetch(`${url}/shimmer/open/nyx-edits`, { cache: 'no-store' })).json()))
+fitBoreMouths(R); cutStationFor(R)
+const station = doorsCached(R, 'rune-hold').find(d => d.key === 'front:station')!
+const sfx = Math.cos(station.b.yaw), sfz = Math.sin(station.b.yaw), syaw = Math.atan2(sfx, sfz)
+const foot = () => ev<any>('window.__drive && window.__drive.foot()')
+const tp = (x: number, z: number, yaw = 0) => p.evaluate((a: number, b: number, c: number) => (window as any).__drive.footTp(a, b, c), x, z, yaw)
+const S = () => ev<any>('window.__spine && window.__spine.state()')
+const T = () => ev<string | null>('window.__spine && window.__spine.target()')
+const walked: { what: string; m: number }[] = []
+const travel = async (what: string, x: number, z: number, yaw = 0) => { const f = await foot(); const d = f ? Math.hypot(f.px - x, f.pz - z) : -1; walked.push({ what, m: Math.round(d) }); did(`walk (stood in by teleport) ${Math.round(d)} m: ${what}`); await tp(x, z, yaw) }
+
+// ── 3. the loop: watch, read, do what the screen asks ──
+let speedMs = 0   // the walker's speed, measured on the move card
+let lastChange = Date.now(), lastSig = '', deadNoted = '', menuDone = false, courseSeen = false, talks = 0, stopWhy = ''
+const tried: Record<string, number> = {}
+while (Date.now() - T0 < MAX_MS) {
+  if (await pull()) lastChange = Date.now()
+  const b = await snapNow(); const s = b?.s ?? {}
+  const sig = JSON.stringify(s) + b?.target
+  if (sig !== lastSig) { lastSig = sig; lastChange = Date.now(); await watch(1.5) }   // a reading pause, as a player reads a new line
+  const tgt = await T(), sp = await S()
+  // the desktop "Click to play" card
+  if (s.overlay?.some((o: string) => /Click to play/i.test(o))) { did('clicked the canvas ("Click to play")'); await p.mouse.click(640, 480); await sleep(1500); continue }
+  const step = s.open?.step as string | undefined
+  if (step === 'move') {
+    const f0 = await foot(); const g0 = await game(); did(`hold W (the card: "${s.open.card}")`); await p.keyboard.down('KeyW')
+    await watch(8, async () => (await ev<string>('(document.querySelector("[data-open]")||{getAttribute:function(){return ""}}).getAttribute("data-open")')) !== 'move')
+    await p.keyboard.up('KeyW'); const f1 = await foot(); const g1 = await game()
+    if (f0 && f1 && g1 > g0) { speedMs = Math.hypot(f1.px - f0.px, f1.pz - f0.pz) / (g1 - g0); log(`walk speed ~${speedMs.toFixed(2)} m/game-s`) }
+    continue
+  }
+  if (step === 'look') { did(`turn the view (the card: "${s.open.card}") via __drive.look`); for (let i = 0; i < 20; i++) { await p.evaluate((y: number) => (window as any).__drive.look(y), 0.25 * (i + 1)); await sleep(250); if ((await snapNow())?.s?.open?.step !== 'look') break } continue }
+  if (step === 'menu' && !menuDone) { menuDone = true; did(`press O (the card: "${s.open.card}")`); await p.keyboard.press('KeyO'); await watch(2.5)
+    log('options panel text:', JSON.stringify((await panelText('[data-panel="options"]')).slice(0, 600)))
+    did('close the menu (Escape, then O)'); await p.keyboard.press('Escape'); await sleep(500); if (await ev<boolean>('!!document.querySelector(\'[data-panel="options"]\')')) await p.keyboard.press('KeyO'); continue }
+  // a talk bubble: pick '…' (go on) or the first answer, as a player clicking through
+  if (s.talk) {
+    const o: string[] = s.talk.options ?? []
+    const pick = o.find(x => /^›?\s*…/.test(x)) ?? o[0]
+    if (pick) { talks++; did(`talk: pick "${pick}" (of ${JSON.stringify(o)})`); await p.evaluate((l: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => ((e as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim() === l) as HTMLElement | undefined; b?.click() }, pick); await watch(1.5); continue }
+    if (Date.now() - lastChange > 20000) { did('talk bubble with no options for 20 s: press E'); await p.keyboard.press('KeyE'); await watch(2); continue }
+  }
+  // panels a player has to deal with
+  const panels: string[] = s.panels ?? []
+  if (panels.includes('mailbox')) { log('mailbox:', JSON.stringify((await panelText('[data-panel="mailbox"]')).slice(0, 500))); did('mailbox: click Take all'); await p.click('[data-mail-take-all] button').catch(() => {}); await watch(2.5); continue }
+  if (panels.includes('kael-note')) { log('note:', JSON.stringify((await panelText('[data-panel="kael-note"]')).slice(0, 900))); await watch(4); did('close the note (Escape)'); await p.keyboard.press('Escape'); await watch(2)
+    if (await ev<boolean>('!!document.querySelector(\'[data-panel="kael-note"]\')')) { did('Escape did not close the note: click its close/x'); await p.evaluate(() => { const n = document.querySelector('[data-panel="kael-note"]'); const b = [...(n?.querySelectorAll('button') ?? [])].pop() as HTMLElement | undefined; b?.click() }); await watch(2) } continue }
+  const other = panels.filter(x => !['hud'].includes(x))
+  if (other.length && Date.now() - lastChange > 12000) { did(`panel(s) ${other.join(',')} up 12 s with nothing asked: Escape`); await p.keyboard.press('Escape'); await watch(2); continue }
+  if (step) {   // an opening line or a step with no card: a player waits and reads
+    if (Date.now() - lastChange > 25000 && deadNoted !== sig) { deadNoted = sig; did(`DEAD WAIT? opening step "${step}" unchanged 25 s real: nothing to press shown`) }
+    await watch(2); continue
+  }
+  // the opening is over: follow the marker
+  const key = `${sp?.act}:${tgt}`; tried[key] = (tried[key] ?? 0) + 1
+  if (tried[key] > 8) { stopWhy = `stuck on act ${sp?.act} target ${tgt} after 8 tries`; break }
+  if (tgt === 'veyra' || tgt === 'station') {
+    if (await ev<string>('window.__drive.foot().mode') === 'drive') { did('get out of the car (seat)'); await p.evaluate(() => (window as any).__drive.seat()); await watch(2) }
+    await travel("to Veyra's desk (the marker)", station.at.x + sfx * 0.8, station.at.z + sfz * 0.8, syaw)
+    await watch(4, async () => (await ev<string>('window.__market && window.__market.reach()')) === 'front:station')
+    did(`press E at the desk (prompt: "${(await snapNow())?.s?.prompt}")`); await p.keyboard.press('KeyE'); await watch(3); continue
+  }
+  if (tgt === 'course-start' || tgt === 'course') {
+    const c = await ev<any>('window.__course && window.__course.course()'); if (!c) { await watch(3); continue }
+    const run = await ev<any>('window.__course.run()')
+    if (!run) {
+      if (!courseSeen) { courseSeen = true; await travel('to the course start (the marker)', c.gates[0].x + c.fx * 3, c.gates[0].z + c.fz * 3, Math.atan2(-c.fx, -c.fz)); did('stand before the start gate and read'); await watch(5) ; continue }
+      await travel('into the start gate', c.gates[0].x, c.gates[0].z, Math.atan2(-c.fx, -c.fz)); await watch(4); continue
+    }
+    did('the run is on: walk the gates (stood in) + shoot each plate (__course.shoot, no pointer lock)')
+    for (let i = 1; i < c.gates.length - 1; i++) { await tp(c.gates[i].x, c.gates[i].z, Math.atan2(-c.fx, -c.fz)); await watch(1.2) }
+    for (const q of c.plates) for (let n = 0; n < 12 && !((await ev<any>('window.__course.run()'))?.hit ?? []).includes(q.id); n++) { await p.evaluate((id: number) => (window as any).__course.shoot(id), q.id); await sleep(200); await pull() }
+    const g = c.gates[c.gates.length - 1]; await tp(g.x, g.z, 0); await watch(6); log('course last:', JSON.stringify(await ev('window.__course.last()'))); continue
+  }
+  if (tgt === 'yard' || tgt === 'mailbox') {
+    await p.waitForFunction(() => !!(window as any).__mailbox?.at(), { timeout: 60000 }).catch(() => {})
+    const at = await ev<any>('window.__mailbox.at()')
+    if (at) { await travel("to Kael's yard / the mailbox (the marker)", at.stand.x, at.stand.z, at.stand.yaw); await watch(5, async () => !!(await ev<boolean>('window.__mailbox.reach()')))
+      if (await ev<boolean>('window.__mailbox.reach()')) { did(`press E at the mailbox (prompt: "${(await snapNow())?.s?.prompt}")`); await p.keyboard.press('KeyE'); await watch(3) } }
+    continue
+  }
+  if (tgt === 'ship') { const st = await ev<any>('window.__spineYard && window.__spineYard.stand()'); if (st) { await travel('to the ship (the marker)', st.x, st.z, 0); await watch(4); did(`press E at the ship (prompt: "${(await snapNow())?.s?.prompt}")`); await p.keyboard.press('KeyE'); await watch(4) } continue }
+  if (tgt === 'courser') {
+    const c = await ev<any>('window.__drive.state()')
+    await travel('to the Courser (the marker)', c.x + 2.2, c.z, 0); await watch(4)
+    const pr = (await snapNow())?.s?.prompt ?? ''
+    if (/Get in/i.test(pr) || tried[key] < 2) { did(`press E at the Courser (prompt: "${pr}")`); await p.keyboard.press('KeyE'); await watch(4) }
+    if (await ev<string>('window.__drive.foot().mode') === 'drive') continue
+    if (tried[key] >= 2) { did('E did not get in: try the bag/character (P) for the keys, as a player hunting for them')
+      await p.keyboard.press('KeyP'); await watch(2.5, async () => !!(await ev<boolean>('!!document.querySelector(\'[data-slot-id="keys"]\')')))
+      log('P panel:', JSON.stringify((await bodyText()).slice(0, 400)))
+      await p.click('[data-slot-id="keys"] > button').catch(() => {}); await watch(1); await p.click('[data-slot-id="keys"] [data-option="courser_keys"]').catch(() => {}); await watch(1.5)
+      await p.keyboard.press('KeyP'); await watch(2.5) }
+    continue
+  }
+  if (tgt === 'drive' || (await ev<string>('window.__drive.foot().mode')) === 'drive') {
+    did('drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car at the Station'); await p.evaluate(() => (window as any).__drive.input({ throttle: 1, steer: 0 })); await waitGameSeconds(clk, 4); await p.evaluate(() => (window as any).__drive.input(null)); await pull()
+    const c = await ev<any>('window.__drive.state()'); walked.push({ what: 'drive yard -> Station', m: Math.round(Math.hypot(c.x - station.at.x, c.z - station.at.z)) })
+    const sx = station.at.x + sfx * 25, sz = station.at.z + sfz * 25
+    await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.tp(x, z, y, 0), sx, sz, Math.atan2(-(station.at.x - sx), -(station.at.z - sz))); await watch(5); continue
+  }
+  if (sp?.act >= 4 || /\/shimmer\/open\/ather/.test(p.url())) { stopWhy = `reached act ${sp?.act} (target ${tgt}, ${p.url()}): the driver's map ends here`; await watch(10); break }
+  if (Date.now() - lastChange > 30000) { did(`DEAD WAIT? act ${sp?.act} target ${tgt}: nothing changed 30 s`); await watch(3) }
+  await watch(2)
+}
+await pull(); await shot('end')
+log('STOP:', stopWhy || 'time box', '| walked:', JSON.stringify(walked), '| walk speed m/game-s:', speedMs.toFixed(2), '| talks:', talks, '| page errors:', errs.length, errs.slice(0, 3))
+writeFileSync(`${out}/beats.json`, JSON.stringify({ beats, errs, walked, speedMs, stopWhy }, null, 1))
+await br.close()
+process.exit(0)
