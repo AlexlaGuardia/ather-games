@@ -153,7 +153,7 @@ function SheetView({ open, title, onClose, children }: { open: boolean; title: s
       <div className="max-w-xl mx-auto">
         <div className="flex items-center justify-between mb-3">
           <p className="font-display text-lg text-text">{title}</p>
-          <button onClick={onClose} className="px-3 py-1.5 rounded-md border border-white/15 text-text-dim text-sm font-display">{HOME_COPY.close}</button>
+          <button onClick={onClose} data-home-sheet-close className="px-3 py-1.5 rounded-md border border-white/15 text-text-dim text-sm font-display">{HOME_COPY.close}</button>
         </div>
         {children}
       </div>

@@ -27,7 +27,7 @@ import { getMagiiAudio, type SoundName } from './lib/audio'
 import { getHubAudio } from '@/lib/hub-audio'
 import { GameBoard, GameOverOverlay, Card } from './game-board'
 import { PacketsPanel } from './packets-panel'
-import { StorePanel } from './store-panel'
+import { StorePanel, StoreShelf } from './store-panel'   // M491 s3: the hub's Store = the Shelf
 import { DeckBuilder, useTableDeck, deckName, markDeal, type ChosenDeck } from './deck-builder'
 import {
   tutorialDeal, tutorialStep, currentTutorialStep, markTutorialDone, shouldOfferTutorial, TUTORIAL_START, TUTORIAL_NPC_MOVES,
@@ -704,7 +704,7 @@ export default function MagiiPage() {
           stake={stake} onStake={setStake} onSelect={setSelectedId} onUnlock={(id, cost) => { void unlockCollection(id, cost) }}
           onPlay={() => { void newGame() }} onQuick={() => { setTavernAt(null); quick.start() }} onLearn={startTutorial}
           onClassic={() => setHomeV(null)}
-          shop={<><StorePanel marks={wallet.marks} real={wallet.real} onMarks={wallet.sync} /><PacketsPanel marks={wallet.marks} real={wallet.real} onMarks={wallet.sync} /></>}
+          shop={<StoreShelf marks={wallet.marks} real={wallet.real} onMarks={wallet.sync} />}
           deckPanel={<DeckBuilder real={wallet.real} onDeck={setMyDeck} />}
           onDeck={setMyDeck} onMarks={wallet.sync}
           taverns={<TavernsPanel real={wallet.real} localGames={st.gamesPlayed} busy={tavernBusy} refusal={tavernNote ?? quick.refused}

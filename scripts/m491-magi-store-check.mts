@@ -1,13 +1,17 @@
-// BETA M491 s1: the Magi STORE (Marks half), played on prod with a SIGNED-IN test keeper (dummy_store: a `dummy-m491-*`
+// BETA M491 s1 + s3: the Magi STORE, played on prod with a SIGNED-IN test keeper (dummy_store: a `dummy-m491-*`
 // google sub, never a real Google id, never Alex's account). Each run resets that keeper's purse, cards, store rows.
-//   1. /magi lobby: the Store tile opens; ★ 10 singles shown, = the server's day set (dailySingles(dayKey()))
+// s3 (Alex 12-09 picked layout A SHELF): the hub's Store tab IS the shelf (hero = the day's singles in one panel, then the
+// packet rows, then the sleeves); the old lobby tile + "Open store" step is gone from hub b (?home=0 keeps it).
+//   1. /magi hub b: the Store tab opens the SHELF: ★ 10 singles = the server's day set, ★ layout (hero above packets above
+//      sleeves, 3 across at 390 / 5 across at 1280, one packet row with its icon + price under it), no sideways scroll
 //   2. ★ the same 10 across 2 reloads (date-seeded)
-//   3. buy one: ★ purse drops by its price (server + page + store sheet), ★ the card lands in the server collection, the
-//      packet panel's Collection, and what the deck builder reads (/api/magi/deck owned)
-//   4. buy a sleeve + equip it: ★ server equipped; sit at a table: ★ every card back on the table wears it
-//   5. reload: purse matches the server in the lobby and in the store sheet; the sleeve is still on   0 page errors.
+//   3. buy one: ★ purse drops by its price (server + store chip), ★ the card lands in the server collection + deck owned
+//   4. buy a sleeve + equip it: ★ server equipped
+//   5. ★ open a packet from its row: purse -PACKET.price, PACKET.cards cards revealed, collection +PACKET.cards
+//   6. reload: purse matches; the sleeve is still on; sit at a table: ★ every card back wears it.   0 page errors.
 //   npx tsx scripts/m491-magi-store-check.mts [--phone] [--url https://ather.games] [--out dir]
 // ⚠ Writes the LIVE accounts db (data/accounts.db) for the test keeper only: run from the repo root, on the box.
+//   Against a dev server set ACCOUNTS_DB_PATH=data/accounts-dev.db.
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync, mkdirSync } from 'node:fs'
 import { skipMagiTutorial } from './lib/magi-tutorial.mts'
@@ -51,28 +55,45 @@ else await p.setViewport({ width: 1280, height: 800 })
 p.on('pageerror', e => errs.push(String(e)))
 await p.setCookie({ name: 'ather_session', value: mintSession(uid, phone ? 'dummy_store390' : 'dummy_store'), domain: host, path: '/', httpOnly: true })
 
-const purseText = () => p.evaluate(() => [...document.querySelectorAll('p')].map(e => e.textContent ?? '').find(t => /in your purse|play coins/.test(t)) ?? '')
-const shows = (n: number) => poll(async () => (await purseText()).includes(`⬡ ${n} Marks in your purse`))
+const { PACKET } = await import('../src/app/magii/lib/packets')
+const lobby = () => attr('[data-home-purse]', 'data-home-purse')
+const shows = (n: number) => poll(async () => (await lobby()) === String(n))
 const attr = (sel: string, n: string) => p.$eval(sel, (e, n) => e.getAttribute(n as string), n).catch(() => null)
 const click = async (sel: string) => { const el = await p.waitForSelector(sel, { visible: true, timeout: 15000 }); await el!.evaluate(e => e.scrollIntoView({ block: 'center' })); await sleep(150); if (phone) await el!.tap(); else await el!.click() }
 const shown = () => p.$$eval('[data-store-single]', els => els.map(e => `${e.getAttribute('data-store-single')}|${e.getAttribute('data-store-finish')}|${e.getAttribute('data-store-price')}`))
-const openStore = async () => { await click('[data-magi-store-open]'); return poll(async () => (await p.$$('[data-store-single]')).length === 10) }
+// the tab is a DOM click: on a dev server the Next badge sits over the Store tab at 390 and eats a tap
+const openStore = async () => { await p.waitForSelector('[data-home-tab="shop"]', { timeout: 15000 }); await p.$eval('[data-home-tab="shop"]', e => (e as HTMLElement).click()); const r = await poll(async () => (await p.$$('[data-store-single]')).length === 10, 45000); if (!r) await p.screenshot({ path: `${out}/x-store-not-open.png` }); return r }
+const closeStore = () => click('[data-home-sheet-close]')
 const day = dayKey()
 const expect = dailySingles(day).map(s => `${s.id}|${s.finish}|${s.price}`)
+const scrollTo = async (sel: string) => { await p.$eval(sel, e => e.scrollIntoView({ block: 'start' })).catch(() => {}); await sleep(500) }
 
-// 1. lobby -> store
+// 1. hub b -> the Store tab = the shelf
 await p.goto(`${url}/magi`, { waitUntil: 'networkidle2', timeout: 90000 })
-ok(await shows(SEED), `the lobby shows ${SEED} Marks: "${await purseText()}"`)
-const tile = await p.$('[data-magi-store-tile]')
-ok(!!tile, 'the Store tile is in the lobby')
-await tile?.evaluate(e => e.scrollIntoView({ block: 'center' })); await sleep(300)
-await p.screenshot({ path: `${out}/a-store-tile.png` })
-ok(await openStore(), 'the store opens with 10 singles')
+ok(await shows(SEED), `hub b shows ${SEED} Marks (${await lobby()})`)
+ok(await openStore(), 'the Store tab opens with 10 singles')
+ok((await attr('[data-magi-store]', 'data-store-layout')) === 'shelf', 'the store is the SHELF layout')
 const s1 = await shown()
 ok(s1.length === 10 && JSON.stringify(s1) === JSON.stringify(expect), `★ 10 singles = the server's ${day} set: ${s1.map(x => x.split('|')[0]).join(', ')}`)
 ok((await attr('[data-magi-store]', 'data-day')) === day, `store day = ${day}`)
-await sleep(400)
-await p.screenshot({ path: `${out}/b-store-open.png` })
+const lay = await p.evaluate(() => {
+  // (no named arrows in here: tsx injects __name, which the page does not have)
+  const [hero, pk, sl, icon, price, open] = ['[data-store-hero]', '[data-packet-row]', '[data-store-sleeves]', '[data-packet-icon]', '[data-packet-price]', '[data-magi-packet-open]']
+    .map(s => document.querySelector(s)?.getBoundingClientRect() ?? null)
+  const singles = [...document.querySelectorAll('[data-store-single]')].map(e => e.getBoundingClientRect())
+  const firstRowTop = singles[0]?.top ?? 0
+  const perRow = singles.filter(b => Math.abs(b.top - firstRowTop) < 4).length
+  const inHero = !!hero && singles.every(b => b.top >= hero.top && b.bottom <= hero.bottom + 1)
+  return { order: !!(hero && pk && sl && hero.bottom <= pk.top && pk.bottom <= sl.top), perRow, inHero,
+    rows: document.querySelectorAll('[data-packet-row]').length,
+    priceUnderIcon: !!(icon && price && price.top >= icon.bottom - 1), openBeside: !!(icon && open && open.left >= icon.right) }
+})
+ok(lay.order, '★ layout: the singles hero is above the packet rows, the packets above the sleeves')
+ok(lay.inHero, '★ every single sits in the hero panel')
+ok(lay.perRow === (phone ? 3 : 5), `★ the shelf is ${phone ? 3 : 5} across (${lay.perRow})`)
+ok(lay.rows === 1 && lay.priceUnderIcon && lay.openBeside, `★ one packet row: price under the icon, Open beside it ${JSON.stringify(lay)}`)
+await sleep(500)
+await p.screenshot({ path: `${out}/a-store-top.png` })
 const sideways = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 ok(sideways <= 1, `no sideways scroll (${sideways}px)`)
 
@@ -90,7 +111,7 @@ await click(`[data-store-buy="${pick.slot}"]`)
 ok(await poll(async () => (await attr(`[data-store-slot="${pick.slot}"]`, 'data-store-bought')) === '1'), `the slot says bought (${pick.id} ${pick.finish})`)
 const left1 = SEED - pick.price
 ok(P.getPurse(uid).marks === left1, `★ server purse dropped by ${pick.price}: ${P.getPurse(uid).marks}`)
-ok(await poll(async () => (await attr('[data-store-marks]', 'data-store-marks')) === String(left1)), `★ the store sheet shows ${left1}`)
+ok(await poll(async () => (await attr('[data-store-marks]', 'data-store-marks')) === String(left1)), `★ the store chip shows ${left1}`)
 ok(C.getCollection(uid).cards.some(c => c.id === pick.id && c.finish === pick.finish && c.n === 1), `★ ${pick.id} (${pick.finish}) is in the server collection`)
 await sleep(300)
 await p.screenshot({ path: `${out}/c-bought-single.png` })
@@ -108,25 +129,30 @@ await click('[data-store-equip="crimson"]')
 ok(await poll(async () => (await attr('[data-store-sleeve="crimson"]', 'data-store-equipped')) === '1') && S.equippedSleeve(uid) === 'crimson', `★ crimson equipped (server ${S.equippedSleeve(uid)})`)
 await sleep(300)
 await p.screenshot({ path: `${out}/d-sleeve-equipped.png` })
-await click('[data-magi-store-close]')
-ok(await shows(left2), `★ the lobby purse shows ${left2} (= server ${P.getPurse(uid).marks})`)
-await click('[data-magi-collection-toggle]')
-ok(await poll(async () => !!(await p.$(`[data-owned-card="${pick.id}"][data-owned-finish="${pick.finish}"]`))), `★ the lobby Collection lists ${pick.id}`)
-await (await p.$('[data-magi-collection]'))?.evaluate(e => e.scrollIntoView({ block: 'center' })); await sleep(300)
-await p.screenshot({ path: `${out}/e-collection.png` })
 
-// 5. reload: purse + sleeve persist; then sit at the free table: the backs wear crimson
+// 5. a packet from its row
+const tot0 = C.getCollection(uid).total
+await scrollTo('[data-store-packets]')
+await p.screenshot({ path: `${out}/b-store-packets.png` })
+await click('[data-magi-packet-open]')
+ok(await poll(async () => (await attr('[data-magi-reveal]', 'data-shown')) === String(PACKET.cards), 20000), `★ the packet reveal turns over ${PACKET.cards} cards`)
+const left3 = left2 - PACKET.price
+ok(P.getPurse(uid).marks === left3 && C.getCollection(uid).total === tot0 + PACKET.cards, `★ packet: server purse ${P.getPurse(uid).marks} (= ${left3}), collection ${C.getCollection(uid).total} (= ${tot0 + PACKET.cards})`)
+await p.screenshot({ path: `${out}/e-packet-reveal.png` })
+await click('[data-magi-reveal-done]')
+ok(await poll(async () => (await attr('[data-store-marks]', 'data-store-marks')) === String(left3)), `★ the store chip shows ${left3} after the packet`)
+await closeStore()
+ok(await shows(left3), `★ the hub purse shows ${left3} (= server ${P.getPurse(uid).marks})`)
+
+// 6. reload: purse + sleeve persist; then sit at the free table: the backs wear crimson
 await p.reload({ waitUntil: 'networkidle2' })
-ok(await shows(left2), `reload: lobby purse ${left2}`)
+ok(await shows(left3), `reload: hub purse ${left3}`)
 ok(await openStore(), 'reload: store opens')
-ok(await poll(async () => (await attr('[data-store-marks]', 'data-store-marks')) === String(left2)), `★ purse matches in both places after reload (${left2})`)
+ok(await poll(async () => (await attr('[data-store-marks]', 'data-store-marks')) === String(left3)), `★ purse matches in both places after reload (${left3})`)
 ok((await attr('[data-store-sleeve="crimson"]', 'data-store-equipped')) === '1', 'reload: crimson still equipped')
-await click('[data-magi-store-close]')
+await closeStore()
 if (await p.$('[data-stake="0"]')) await click('[data-stake="0"]')
-const btn = await p.evaluateHandle(() => [...document.querySelectorAll('button')].find(b => /^Sit Down/.test(b.textContent?.trim() ?? '')) ?? null)
-const el = btn.asElement() as import('puppeteer-core').ElementHandle<Element> | null
-ok(!!el, 'a Sit Down button')
-if (el) { await el.evaluate(e => e.scrollIntoView({ block: 'center' })); await sleep(150); if (phone) await el.tap(); else await el.click() }
+await click('[data-home-play]')
 const MINB = phone ? 1 : 3   // the phone table draws only the draw pile's back (opponents' hands are a count)
 ok(await poll(async () => (await p.$$('[data-m359="back"]')).length >= MINB, 30000), 'the table deals (card backs on the table)')
 await sleep(2500)

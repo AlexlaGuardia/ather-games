@@ -14,7 +14,7 @@ import { ShineCard } from './shine-card'
 // "Gleam" / "Shimmer" are canon (glossary › Packet / Gleam).
 
 interface Owned { id: string; finish: Finish; n: number }
-interface CollectionView { cards: Owned[]; total: number; packets: number }
+export interface CollectionView { cards: Owned[]; total: number; packets: number }
 
 const toCard = (id: string, k: string | number = 0): CardType | null => {
   const p = poolCard(id)
@@ -36,12 +36,31 @@ export function FinishCard({ id, finish, size = 'md', k, flare }: { id: string; 
   )
 }
 
-export function PacketsPanel({ marks, real, onMarks }: { marks: number; real: boolean; onMarks: (m: number) => void }) {
-  const [coll, setColl] = useState<CollectionView | null>(null)
+/** M491 s3: the packet buy (the SERVER debits the purse and rolls, /api/magi/packet), shared by the lobby tile and the
+ *  store shelf's packet row. onCollection gets the new collection after a pull. */
+export function usePacketOpen(real: boolean, onMarks: (m: number) => void, onCollection?: (c: CollectionView) => void) {
   const [busy, setBusy] = useState(false)
   const [refused, setRefused] = useState(false)
   const [reveal, setReveal] = useState<Pulled[] | null>(null)
+  const open = useCallback(async () => {
+    if (busy || !real) return
+    setBusy(true); setRefused(false)
+    try {
+      const r = await fetch('/api/magi/packet', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'open' }) })
+      const j = await r.json().catch(() => ({})) as { marks?: number; cards?: Pulled[]; collection?: CollectionView }
+      if (typeof j.marks === 'number') onMarks(j.marks)
+      if (!r.ok || !j.cards) { setRefused(true); return }
+      if (j.collection) onCollection?.(j.collection)
+      setReveal(j.cards)
+    } finally { setBusy(false) }
+  }, [busy, real, onMarks, onCollection])
+  return { busy, refused, reveal, open, clearReveal: () => setReveal(null) }
+}
+
+export function PacketsPanel({ marks, real, onMarks }: { marks: number; real: boolean; onMarks: (m: number) => void }) {
+  const [coll, setColl] = useState<CollectionView | null>(null)
   const [view, setView] = useState(false)
+  const { busy, refused, reveal, open, clearReveal } = usePacketOpen(real, onMarks, setColl)
 
   useEffect(() => {
     if (!real) return
@@ -58,19 +77,6 @@ export function PacketsPanel({ marks, real, onMarks }: { marks: number; real: bo
     window.addEventListener('magi:collection', on)
     return () => window.removeEventListener('magi:collection', on)
   }, [])
-
-  const open = useCallback(async () => {
-    if (busy || !real) return
-    setBusy(true); setRefused(false)
-    try {
-      const r = await fetch('/api/magi/packet', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'open' }) })
-      const j = await r.json().catch(() => ({})) as { marks?: number; cards?: Pulled[]; collection?: CollectionView }
-      if (typeof j.marks === 'number') onMarks(j.marks)
-      if (!r.ok || !j.cards) { setRefused(true); return }
-      if (j.collection) setColl(j.collection)
-      setReveal(j.cards)
-    } finally { setBusy(false) }
-  }, [busy, real, onMarks])
 
   const canAfford = marks >= PACKET.price
   const distinct = useMemo(() => new Set((coll?.cards ?? []).map(c => c.id)).size, [coll])
@@ -117,7 +123,7 @@ export function PacketsPanel({ marks, real, onMarks }: { marks: number; real: bo
         </div>
       )}
 
-      {reveal && <PacketReveal cards={reveal} onDone={() => { setReveal(null); setView(true) }} />}
+      {reveal && <PacketReveal cards={reveal} onDone={() => { clearReveal(); setView(true) }} />}
     </div>
   )
 }
