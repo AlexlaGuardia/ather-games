@@ -28,6 +28,8 @@ export const FLARE_MS: Record<FlareKind, number> = { draw: 900, pick: 600, play:
 
 export const SHINE_CSS = `
 .mshine { position: relative; border-radius: 6px; }
+/* the card face is an inline button: block it so the wrapper (and its edge ring) is exactly the card, no baseline gap */
+.mshine > button { display: block; }
 .mshine > .ms-layer { position: absolute; inset: 0; border-radius: 6px; overflow: hidden; pointer-events: none; z-index: 2; }
 /* A = only the frame band: a ring mask (content-box excluded) */
 .mshine[data-shine="a"] > .ms-ring { padding: var(--band, 5px);
