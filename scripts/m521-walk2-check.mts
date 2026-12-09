@@ -105,6 +105,15 @@ try {
   const at = await p.evaluate(() => (window as any).__mailbox.at()) as { stand: { x: number; z: number; yaw: number } }
   const standAt = async (x: number, z: number, yaw: number, until: () => Promise<boolean>, ms = 90000) => { const t0 = Date.now()
     while (Date.now() - t0 < ms) { await tp(x, z, yaw, -0.3); if (await poll(until, 8000)) return true } return false }
+  // M521 s2: sample the message line from before arrival (every DOM change + every frame): the most boxes up at once while T5
+  // shows, and whether T6's prompt ever shared the screen with it (a slow box can outlive T5's 10 s between two reads)
+  await p.evaluate((t5: string, t6: string) => { const w = window as any; w.__yb = { maxT5: 0, t5: false, t6: false, both: false, t6Alone: false, all: [] as string[] }
+    const look = () => { const all = [...document.querySelectorAll('[data-say]')].map(e => (e.textContent ?? '').trim()), y = w.__yb
+      const h5 = all.some(x => x.includes(t5)), h6 = all.some(x => x.includes(t6))
+      if (h5) { y.t5 = true; if (all.length > y.maxT5) { y.maxT5 = all.length; y.all = all } }
+      if (h6) { y.t6 = true; if (h5) y.both = true; else if (all.length === 1) y.t6Alone = true } }
+    new MutationObserver(look).observe(document.documentElement, { childList: true, subtree: true, characterData: true })
+    const raf = () => { look(); requestAnimationFrame(raf) }; raf() }, T5_NARRATION, T6_PROMPT)
   ok(await standAt(at.stand.x, at.stand.z, at.stand.yaw, async () => (await S())?.arrived === true), '(C) walking into the yard arrives')
   // reshoot (e): the yard's T5 = ONE narrator box (signed text)
   await sleep(1200)
@@ -112,14 +121,12 @@ try {
     ok(n === 1, `reshoot (e): one narrator box carries the yard's T5 text (${n})`) }
   await shot('reshoot/e-yard-narrator.jpg')
   // M521 s2: ONE box while T5 shows: the keeper stands in reach of the mailbox, and T6's prompt waits for T5 to clear
-  { const boxes = () => p.evaluate((t: string) => { const all = [...document.querySelectorAll('[data-say]')].map(e => (e.textContent ?? '').trim())
-      return { n: all.length, t5: all.some(x => x.includes(t)), all } }, T5_NARRATION)
-    await sleep(2500)   // well inside T5's 10 s (hud-say ttl, wall clock)
-    const b = await boxes(); ok(b.t5 && b.n === 1, `s2: one box on screen while T5 shows, at the mailbox (${b.n}: ${JSON.stringify(b.all)})`)
-    await p.screenshot({ path: `${s2dir}/yard-one-box-t5.jpg`, type: 'jpeg', quality: 82 }).catch(() => {})
-    const t6 = await poll(async () => { const c = await boxes(); return !c.t5 && c.all.some(x => x.includes(T6_PROMPT)) }, 20000)
-    const c = await boxes(); ok(t6 && c.n === 1, `s2: T6 'Mailbox' prompt rises after T5 clears, alone (${c.n}: ${JSON.stringify(c.all)})`)
-    await p.screenshot({ path: `${s2dir}/yard-one-box-t6-after.jpg`, type: 'jpeg', quality: 82 }).catch(() => {}) }
+  await p.screenshot({ path: `${s2dir}/yard-one-box-t5.jpg`, type: 'jpeg', quality: 82 }).catch(() => {})
+  { const yb = () => p.evaluate(() => (window as any).__yb)
+    const y0 = await yb(); ok(y0.t5 && y0.maxT5 === 1, `s2: one box on screen while T5 shows, the keeper at the mailbox (max ${y0.maxT5}: ${JSON.stringify(y0.all)})`)
+    ok(await poll(async () => (await yb()).t6, 30000), `s2: T6 'Mailbox' prompt rises once T5 clears (keeper still at the box)`)
+    await p.screenshot({ path: `${s2dir}/yard-one-box-t6-after.jpg`, type: 'jpeg', quality: 82 }).catch(() => {})
+    const y1 = await yb(); ok(!y1.both && y1.t6Alone && y1.maxT5 === 1, `s2: T6 never shared the screen with T5, and showed alone (${JSON.stringify({ both: y1.both, alone: y1.t6Alone, maxT5: y1.maxT5 })})`) }
   ok(await standAt(at.stand.x, at.stand.z, at.stand.yaw, () => p.evaluate(() => (window as any).__mailbox.reach() === true), 30000), '(C) in reach of the box')
   await sleep(600); await p.keyboard.press('KeyE')
   ok(await poll(() => p.evaluate(() => document.querySelectorAll('[data-panel="mailbox"] [data-mail]').length === 2), 15000), '(C) E opens the mailbox: 2 entries (M522: rifle + note; the keys came at the Station)')
