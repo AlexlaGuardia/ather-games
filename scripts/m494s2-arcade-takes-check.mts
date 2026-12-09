@@ -88,7 +88,8 @@ try {
     await p.keyboard.press('Enter') // once, early: before s2b the take only began decoding at this gesture
     const ok1 = await until(() => played(p, g, 'start', o.want), 8000)
     const pr = await probe(p)
-    const first = pr?.played[0]
+    // the yayed title loop (s4 attract) starts on the same Enter gesture and may land first: the first EVENT play must be start
+    const first = pr?.played.find(x => x.id !== 'attract')
     ok(ok1 && first?.id === 'start' && (pr?.missed ?? []).length === 0, `c3 /${g}: first start after load plays its take ${ok1} (first play ${first?.id}, missed ${pr?.missed?.length})`)
   }
   // c4 select: the mode pick (seedfall / updraft / voranyx), a lantern pick (lucernyx)
