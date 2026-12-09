@@ -14,6 +14,10 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { doorsCached } from '../src/app/shimmer/open/business/doors'
+import { cleanEdits } from '../src/app/shimmer/open/ather/wilds-edits'
+import { applyNyxLayer } from '../src/app/shimmer/world/nyx-builder'
+import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
+import { cutStationFor } from '../src/app/shimmer/open/continent/station-cut'
 import { installGameClock, waitFor, waitGameSeconds, type Clock } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s1-2026-12-03'); mkdirSync(out, { recursive: true })
@@ -68,6 +72,10 @@ try {
   const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
   const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
   const R = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
+  // M446 s30 (as m402-spine-walk, M448): the world AS THE PAGE BUILDS IT (Alex's live Nyx layer + the bore fit + the Station cut);
+  // the raw export stands the keeper metres off the moved Station door (diag reach: null, 'at the desk' FAIL 1209-022713)
+  applyNyxLayer(R.meta as never, R.h, cleanEdits(await (await fetch(`${url}/shimmer/open/nyx-edits`, { cache: 'no-store' })).json()))
+  fitBoreMouths(R); cutStationFor(R)
   const station = doorsCached(R, 'rune-hold').find(d => d.key === 'front:station')!
   const sfx = Math.cos(station.b.yaw), sfz = Math.sin(station.b.yaw), syaw = Math.atan2(sfx, sfz)
   const talkTo = async (until: RegExp) => {
