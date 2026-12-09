@@ -8,7 +8,7 @@
 //               flag: 8 body hands (4 keepers x 2) on screen in the rest pose, 0 page errors; plus the 5-pose close-up drawn
 //               from the game's own baked geometry (__handsModel.sheet()).
 // Usage: npx tsx scripts/m513-hands-check.mts --leg fp|lobby [--url https://ather.games] [--out docs/looks/m513-s2-2026-12-09]
-//        [--mut-off]  (mutation: the flagged leg loads WITHOUT ?hands=model; every model assert must go red)
+//        [--mut-off]  (mutation: the model leg loads WITH ?hands=0; every model assert must go red)
 import puppeteer from 'puppeteer-core'
 import { mkdirSync, writeFileSync } from 'node:fs'
 const argv = process.argv.slice(2)
@@ -20,7 +20,7 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const check = (c: boolean, m: string) => { if (!c) fails++; console.log(`${c ? 'PASS' : 'FAIL'} ${m}`) }
 type Hand = { where: string; pose: string; shown: boolean; name: string }
-const qs = (model: boolean) => model && !MUT ? 'hands=model' : ''
+const qs = (model: boolean) => model && !MUT ? '' : 'hands=0'   // M513 s5: the model is the DEFAULT (no param); the ovals = ?hands=0
 const hands = (p: import('puppeteer-core').Page) => p.evaluate(() => { const h = (window as unknown as { __handsModel?: { on: () => boolean; hands: () => Hand[] } }).__handsModel; return h ? { on: h.on(), hands: h.hands() } : { on: false, hands: [] as Hand[] } })
 const frameMs = (p: import('puppeteer-core').Page) => p.evaluate(() => new Promise<number>(res => {
   const t: number[] = []; let last = performance.now()
@@ -56,10 +56,10 @@ try {
       const h = await hands(p), fp = h.hands.filter(x => x.where === 'fp')
       console.log(`${tag}: on=${h.on} fp hands ${JSON.stringify(fp)} frame ${ms[tag]} ms`)
       if (model) {
-        check(h.on, 'model: ?hands=model is on')
+        check(h.on, 'model: on with no param (s5 default)')
         check(fp.filter(x => x.pose === 'grip' && x.shown).length >= 1, `model: a first-person mitt in the GRIP pose on screen (${fp.filter(x => x.pose === 'grip' && x.shown).length})`)
         check(fp.filter(x => x.pose === 'rest' && x.shown).length === 0, 'model: no free (rest) mitt on screen under the drawn gun')
-      } else check(!h.on && h.hands.length === 0, 'oval: no model hand built without the flag (the default is untouched)')
+      } else check(!h.on && h.hands.length === 0, 'oval: no model hand built with ?hands=0')
       check(errs.length === 0, `${tag}: 0 page errors (${errs.join(' | ')})`)
       await p.browserContext().close()
     }
@@ -114,13 +114,13 @@ try {
       const h = await hands(p), body = h.hands.filter(x => x.where === 'body' && x.shown)
       console.log(`${tag}: on=${h.on} body hands on screen ${body.length} (${[...new Set(body.map(x => x.pose))].join(',')}), all built ${h.hands.length}`)
       if (model) {
-        check(h.on, 'model: ?hands=model is on')
+        check(h.on, 'model: on with no param (s5 default)')
         check(body.length >= 8 && body.every(x => x.pose === 'rest'), `model: 8 body mitts on screen (4 keepers x 2), rest pose (${body.length})`)
         check(body.filter(x => x.name === 'hand-r').length >= 4 && body.filter(x => x.name === 'hand-l').length >= 4, 'model: each keeper has its hand-r + hand-l (the names poseKeeper / the gun find)')
         const png = await p.evaluate(() => (window as any).__handsModel.sheet())
         writeFileSync(`${OUT}/poses-5-closeup.png`, Buffer.from(String(png).split(',')[1], 'base64'))
         console.log(`5-pose close-up -> ${OUT}/poses-5-closeup.png`)
-      } else check(!h.on && h.hands.length === 0, 'oval: no model hand built without the flag (the default is untouched)')
+      } else check(!h.on && h.hands.length === 0, 'oval: no model hand built with ?hands=0')
       check(errs.length === 0, `${tag}: 0 page errors (${errs.join(' | ')})`)
       await ctx.close()
     }

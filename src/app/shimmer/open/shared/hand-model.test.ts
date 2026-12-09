@@ -131,7 +131,9 @@ ok(hull.boundingBox!.max.y > bb.max.y && hull.attributes.position.count === body
 }
 
 // 5. the flag
-ok(handsModelOn('?hands=model') && !handsModelOn('') && !handsModelOn('?hands=oval') && !handsModelOn('?x=1&hands=model2'), '?hands=model is the only switch')
+// M513 s5 (Alex 12-09): the mitts are the DEFAULT; ?hands=0 / ?hands=oval are the only way back to the ovals
+ok(handsModelOn('') && handsModelOn('?x=1') && handsModelOn('?hands=model') && handsModelOn('?hands=1'), 's5: on with no param (and the old ?hands=model)')
+ok(!handsModelOn('?hands=0') && !handsModelOn('?x=1&hands=0') && !handsModelOn('?hands=oval'), 's5: ?hands=0 / ?hands=oval = the ovals')
 
 if (fails.length) { console.error(`FAIL ${fails.length}:\n  ` + fails.join('\n  ')); process.exit(1) }
 console.log(`hand-model: ${pass} checks pass`)

@@ -13,7 +13,9 @@ import { mkdirSync } from 'node:fs'
 import { installGameClock, waitFor, waitGameSeconds } from './lib/game-time.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m513-s4-2026-12-09'), WHERE = flag('--where', 'bench').split(','), GL = flag('--gl', 'swiftshader')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m513-s5-2026-12-09'), WHERE = flag('--where', 'bench').split(','), GL = flag('--gl', 'swiftshader')
+// M513 s5: the mitts are the DEFAULT, so no param (--hands model = the s4 flag, still on); the bench also loads ?hands=0 (the ovals)
+const HQ = flag('--hands', '') ? `&hands=${flag('--hands', '')}` : ''
 const MIN_BROWN = 0.45, MAX_DARK = 0.2, MIN_PX = 400
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -49,6 +51,19 @@ function judge(tag: string, r: { n: number; brown: number; dark: number }) {
   say(r.n >= MIN_PX && r.brown >= MIN_BROWN && r.dark <= MAX_DARK, `${tag}: mitts ${r.n} px, brown ${(r.brown * 100).toFixed(0)}% (want >= ${MIN_BROWN * 100}), near-black ${(r.dark * 100).toFixed(0)}% (want <= ${MAX_DARK * 100})`)
 }
 
+/** M513 s5 (review nit 12-09: 'a small gold/grey piece pokes in at the very bottom edge' on Backbone + Spitter): what reaches the
+ *  bottom band (__fpGun.edge). ASSERT: a mitt that reaches the band also rises well into the frame (its top above SLIVER_TOP), never a
+ *  knuckle peeking over the edge; the gun's own pieces there are printed (which part, in the gun's frame) */
+const BAND = 0.1, SLIVER_TOP = -0.7
+async function edge(p: Page, tag: string) {
+  const e = await p.evaluate((b: number) => (window as any).__fpGun.edge?.(b) ?? null, BAND) as { who: string; what: string; n: number; top: number; local: number[] }[] | null
+  if (!e) { say(false, `${tag}: the edge probe is there`); return }
+  console.log(`  ${tag} bottom band (gun frame z,y box): ` + (e.map(x => `${x.who}:${x.what} n${x.n} top${x.top} @${x.local.join(',')}`).join(' | ') || 'nothing'))
+  // a mitt is several meshes: its top on screen = the highest of them
+  const tops = ['R', 'L'].map(h => [h, Math.max(...e.filter(x => x.who === h).map(x => x.top))] as const).filter(([, t]) => t > -9)
+  const slivers = tops.filter(([, t]) => t < SLIVER_TOP)
+  say(slivers.length === 0, `${tag}: no mitt peeks over the bottom edge (in the band: ${tops.map(([h, t]) => `${h} top ${t}`).join(', ') || 'none'})`)
+}
 const LOADOUT = (primary: string, secondary: string) => JSON.stringify({ v: 1, guns: [primary, secondary], primary, secondary, kael: true,
   vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: null }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: null }], tactical: 'starter-bracelet', signature: 'starter-glove' })
 async function ctx(owner: boolean): Promise<BrowserContext> {
@@ -57,9 +72,9 @@ async function ctx(owner: boolean): Promise<BrowserContext> {
   return c
 }
 const PLACES: Record<string, { owner: boolean; path: string; up: string }> = {
-  wilds: { owner: false, path: '/shimmer/open/ather?spine=0&hour=13&waymark=greg&hands=model', up: `window.__ather?.zone?.() === 'wilds' && !!window.__fpGun` },
-  crucible: { owner: true, path: '/shimmer/open/ather?spine=0&hour=13&crucible=1&pad=0&hands=model', up: `!!window.__crucible && window.__ather?.zone?.() === 'wilds' && !!window.__fpGun` },
-  station: { owner: false, path: '/shimmer/open/continent?at=rune-hold&hour=13&hands=model', up: `!!window.__fpGun && !!window.__drive` },
+  wilds: { owner: false, path: '/shimmer/open/ather?spine=0&hour=13&waymark=greg' + HQ, up: `window.__ather?.zone?.() === 'wilds' && !!window.__fpGun` },
+  crucible: { owner: true, path: '/shimmer/open/ather?spine=0&hour=13&crucible=1&pad=0' + HQ, up: `!!window.__crucible && window.__ather?.zone?.() === 'wilds' && !!window.__fpGun` },
+  station: { owner: false, path: '/shimmer/open/continent?at=rune-hold&hour=13' + HQ, up: `!!window.__fpGun && !!window.__drive` },
 }
 async function place(where: string) {
   const P = PLACES[where]
@@ -86,6 +101,7 @@ async function place(where: string) {
       const h = await p.evaluate(() => ((window as any).__handsModel?.hands() ?? []).filter((x: any) => x.where === 'fp' && x.pose === 'grip' && x.shown).length)
       say(h === 2, `${where}: ${gun}: the two modelled grip mitts shown (${h})`)
       judge(`${where} ${gun}`, await read(p, clk, `${where}-${gun}`))
+      await edge(p, `${where} ${gun}`)
     }
     await c.close()
   }
@@ -95,13 +111,20 @@ async function bench() {
   p.on('pageerror', e => errs.push(`bench: ${String(e).slice(0, 160)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   for (const g of ['repeater', 'spitter', 'backbone']) {
-    await p.goto(`${url}/shimmer/dev/guns?gun=${g}&preview=hip&hands=model`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/dev/guns?gun=${g}&preview=hip${HQ}`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__fpGun?.key() && !!(window as any).__gunBench, { timeout: 240000 })
     const clk = await installGameClock(p); await waitGameSeconds(clk, 2, { capRealS: 30 })
     const has = await p.evaluate(() => typeof (window as any).__fpGun.mittsShow === 'function')
     say(has, `bench ${g}: the mittsShow probe is there`); if (!has) continue
     judge(`bench ${g}`, await read(p, clk, `bench-${g}`))
+    await edge(p, `bench ${g}`)
   }
+  // ?hands=0: the oval mittens come back (no model hand built)
+  await p.goto(`${url}/shimmer/dev/guns?gun=spitter&preview=hip&hands=0`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__fpGun?.key(), { timeout: 240000 }); await sleep(3000)
+  const ov = await p.evaluate(() => { const h = (window as any).__handsModel; return { on: !!h?.on?.(), n: (h?.hands?.() ?? []).filter((x: any) => x.where === 'fp').length, fit: (window as any).__fpGun.mitts()?.model } })
+  say(!ov.on && ov.n === 0 && ov.fit === false, `bench ?hands=0: the ovals (model on ${ov.on}, fp model hands ${ov.n}, gun fit ${ov.fit})`)
+  await p.screenshot({ path: `${out}/bench-spitter-hands0.jpg`, type: 'jpeg', quality: 85 })
   await c.close()
 }
 try { for (const w of WHERE) { if (w === 'bench') await bench(); else await place(w) } } catch (e) { say(false, 'run: ' + String(e).slice(0, 300)) }

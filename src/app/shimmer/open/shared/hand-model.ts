@@ -1,5 +1,5 @@
 // BETA M513 s2 (Alex 12-09 picked concept B, docs/looks/m513-s1-2026-12-08/B-poses.jpg): THE KEEPER'S HANDS AS A MODEL, the
-// stitched leather mitt, behind ?hands=model (the oval mittens stay the default until Alex flips; revert = flag off).
+// stitched leather mitt, the DEFAULT since s5 (Alex 12-09); ?hands=0 brings back the oval mittens.
 // Built in code from the SAME per-joint rig as the s1 concept renders (tools/art/m513/hand_blockout_bpy.py, style B), not from
 // a Meshy mesh (an image model pulls the fused flipper back into five fingers): a rounded palm with the glove's seat on its
 // back and today's cord-whipped cuff at its base, then four digits on two joints each:
@@ -80,10 +80,11 @@ export const RING_TUBE = 0.06, RING_COLOR = '#c9a24a'
 export function cuffSize(): { a: number; b: number; z: number; len: number } { const [pw, pt, ph] = B.palm; return { a: 0.5 * pw * 1.04, b: 0.5 * pt * 1.15, z: -ph / 2 - 0.02, len: 0.2 } }
 const RADIAL = 10, CAPSEG = 3
 
-/** ?hands=model (the row's flag). `search` for tests; the page's own URL otherwise. */
+/** The modelled mitts are ON for everyone (M513 s5, Alex 12-09: the default); ?hands=0 (or ?hands=oval) brings back the oval mittens.
+ *  `search` for tests; the page's own URL otherwise. (?hands=model, the s2-s4 flag, still reads as on.) */
 export function handsModelOn(search?: string): boolean {
   const s = search ?? (typeof location === 'undefined' ? '' : location.search)
-  try { return new URLSearchParams(s).get('hands') === 'model' } catch { return false }
+  try { const v = new URLSearchParams(s).get('hands'); return v !== '0' && v !== 'oval' } catch { return true }
 }
 
 const D = THREE.MathUtils.degToRad
