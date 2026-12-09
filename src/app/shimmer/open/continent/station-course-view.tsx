@@ -109,6 +109,12 @@ function Gate({ x, z, r, y, col, lit, n = 0 }: { x: number; z: number; r: number
   )
 }
 
+/** M432 s7 (hub 12-09, K-d3 shot: the hint said Repeater over empty hands): the course's gun in the keeper's hands, read by the
+ *  page's fp rig every frame (stepFpRig -> fpRigView's `course` -> FpGun draws it). null = no course gun in hand. */
+export interface CourseHand { id: string; aiming: boolean; firedAt: number; reloading: boolean }
+let courseHandNow: CourseHand | null = null
+export const courseHand = (): CourseHand | null => courseHandNow
+
 export function StationCourse({ course, ground, focus }: { course: Course; ground: (x: number, z: number) => number; focus: React.MutableRefObject<THREE.Vector3> }) {
   const spine = useSpine()
   const on = !!spine && spine.act === 1
@@ -183,7 +189,7 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
         return shootAlong(t.x - eye.x, t.y + PLATE.cy - eye.y, t.z - eye.z)
       },
     }
-    return () => { window.removeEventListener('mousedown', down); window.removeEventListener('mouseup', up); if (adsNow.current > 0) dropSights(); putRunHud(null) }
+    return () => { window.removeEventListener('mousedown', down); window.removeEventListener('mouseup', up); if (adsNow.current > 0) dropSights(); putRunHud(null); courseHandNow = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gl, course])
 
@@ -236,8 +242,11 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
       // M433: the pad plays the course too: RT = touch.fire, LT = touch.aim (the Ather side's map), right mouse aims
       adsNow.current = stepSights((aimHeld.current || touch.aim) && G.reloading <= 0, G.gun.slot, dt)
       stepGun(G, dt, trigger.current || touch.fire, eye, aim, rand, rounds.current, adsNow.current > 0.6)
+      const fired = rounds.current.length > 0
       for (const r of rounds.current) shootAlong(r.vx, r.vy, r.vz)
       rounds.current.length = 0
+      // s7: the same gun, drawn: FpGun poses it (aim = these sights, a round = its kick)
+      courseHandNow = { id: G.gun.id, aiming: (aimHeld.current || touch.aim) && G.reloading <= 0, firedAt: fired ? performance.now() : courseHandNow?.firedAt ?? -Infinity, reloading: G.reloading > 0 }
     }
   })
 

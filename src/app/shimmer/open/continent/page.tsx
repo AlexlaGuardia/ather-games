@@ -127,7 +127,7 @@ import { Mailbox, MailboxPanel, MAIL_DEED } from './mailbox'   // M405 s1: the m
 import { zonesShown, nyxClearOn } from '../../world/nyx-clear'   // M448: Nyx's buildings off but the Station
 import { fitBoreMouths, boreHole, nearestStation } from './passage-fit'   // M448: the Passage under Alex's sculpt (s2: the portal at the outermost hole)
 import { theStation, stationDoor, stationLanding, STATION_DOOR, MAGII_DEED } from '../../world/prop-roles'   // M336 s2: the Travelers Station piece
-import { StationCourse, CourseRunHud } from './station-course-view'
+import { StationCourse, CourseRunHud, courseHand } from './station-course-view'
 import { cutStationFor, stationCutOf, hallVeyra, hallGround } from './station-cut'   // M423: the Station cut into the hill + its walk-in hall
 import { levelPadsOnce, stationKeep } from '../../world/nyx-ground'   // M486: the Nyx pads level the ground under them
 import { nyxPadsOn } from '../../world/nyx-foundations'
@@ -136,7 +136,7 @@ import { StationOpening, StationOpenHud, type OpenUi } from './station-open-view
 import { OPEN_EXIT_1, OPEN_EXIT_2, OPEN_EXIT_3 } from '../shared/station-open-lines'
 import { layCourse, courseBoxes, coursePieces, isCoursePiece } from './station-course'   // BETA M402 s1: the spine's act 1 (behind ?spine=1)
 import { spineEntry, useSpine, putSpine, setSpineSpot, useSpineGuide, getSpine as spineNow0, spineFlagOn } from '../shared/spine-store'
-import { heardIntro, runAgain, runLater, advance, fmtTime, sceneFor, spineQuest, openGaleHaven, spineLoadStart, spineSkipsStartCard } from '../shared/spine'
+import { heardIntro, runAgain, runLater, leaveSpineTalk, advance, fmtTime, sceneFor, spineQuest, openGaleHaven, spineLoadStart, spineSkipsStartCard } from '../shared/spine'
 import { courserTick, spineMayDrive, courserWheelWas, ownCourserSpot, courserLate, courserAtLoad } from './spine-courser'   // BETA M402 s3: act 3, the Courser home
 import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK, GALE_HAVEN_ID, type StationLine } from '../shared/spine-station-lines'
 import { T8_QUEST } from '../shared/spine-yard-lines'
@@ -1448,11 +1448,14 @@ const continentStance: { current: Stance } = { current: STOWED }
 // On the continent nothing is shot yet, so the gun only rides: no aim, no recoil, no reload.
 type FpRig = { hands: React.MutableRefObject<OpenHandsApi | null>; gun: React.MutableRefObject<FpGunApi | null> }
 function stepFpRig(fp: FpRig, lc: LocoState | null, dt: number) {
-  const now = performance.now(), st = continentStance.current, v = fpRigView(st, heldOf(st, getInv()), !!lc, rangeHolds())
+  // M432 s7: the spine course's Repeater (Veyra's hand-over through act 1) is drawn like a drawn gun, aimed / kicked by the course
+  const ch = courseHand()
+  const now = performance.now(), st = continentStance.current, v = fpRigView(st, heldOf(st, getInv()), !!lc, rangeHolds(), ch?.id ?? null)
   const speed = lc ? Math.hypot(lc.hvx, lc.hvz) : 0, airborne = !!lc?.airborne
   fp.hands.current?.step({ now, speed, airborne, hidden: v.hidden, castAt: -Infinity, working: false, holding: v.holding }, dt)
   const gun = v.gunId ? RANGE_GUNS.find(g => g.id === v.gunId) ?? null : null
-  fp.gun.current?.step({ gun, aiming: false, speed, firedAt: -Infinity, reloading: false, now }, dt)
+  const cg = ch && v.gunId === ch.id ? ch : null
+  fp.gun.current?.step({ gun, aiming: !!cg?.aiming, speed, firedAt: cg?.firedAt ?? -Infinity, reloading: !!cg?.reloading, now }, dt)
 }
 const FERRY_FARE = 8
 // the Veradyn crossing is a RINNING BOAT (transportation.md: short coastal or island hops), ~2 km against a river's
@@ -1910,12 +1913,19 @@ function ContinentRideGame() {
     return talk.key === 'front:enchant-temple' ? templeTalk(bracelet, acts, talk.asked ?? null) : smithTalk(talk.key, acts)
   }, [talk, deed, bracelet, ledger, setLedger, repair])
   useEffect(() => { talkFocus.current = talkNode && talk ? talk.face ?? talk.at : null }, [talkNode, talk])
+  // M432 s7 (hub 12-09): leaving Veyra's slow verdict without an answer (Esc, or off foot) is "> Later.": runLater + her
+  // course-later line on the caption (the bubble is gone with the talk), so the quest line resets the same way
+  const talkNow = useRef<Talk | null>(null); talkNow.current = talk
+  const leftTalk = useCallback(() => {
+    const t = talkNow.current, n = leaveSpineTalk(spineNow0(), t?.spine?.end)
+    if (n) { putSpine(n); hudSay(`${VEYRA_NAME}: ${COURSE_LATER}`, 'caption', 5) }
+  }, [])
   useEffect(() => {   // Esc leaves the talk (the beat cannot be walked out of halfway: she is writing)
-    const k = (e: KeyboardEvent) => { if (e.code === 'Escape' && !deed) setTalk(t => (t?.beat ? t : null)) }
+    const k = (e: KeyboardEvent) => { if (e.code === 'Escape' && !deed && talkNow.current && !talkNow.current.beat) { leftTalk(); setTalk(null) } }
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
-  }, [deed])
+  }, [deed, leftTalk])
   // walking off (or driving) ends it, like a panel
-  useEffect(() => { if (!hud.foot) setTalk(null) }, [hud.foot])
+  useEffect(() => { if (!hud.foot && talkNow.current) { leftTalk(); setTalk(null) } }, [hud.foot, leftTalk])
   const gunHud = useGunHud()    // the gun shop's held gun → the template's hotbar + an ammo chip
   // approaching a place speaks on the message line (was a banner)
   const lastPlace = useRef<string | null>(null)

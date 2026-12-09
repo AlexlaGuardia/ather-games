@@ -124,6 +124,13 @@ export const runAgain = (s: Spine): Spine => (s.act === 1 && s.verdict === 'slow
 /** M432 s6 (lark 12-09a (e), Alex's ruling): "> Later." = free to leave: the slow verdict is heard the same way, the course and the
  *  berth wait (still act 1, the course open), and the quest line goes back to 'Run the course.' */
 export const runLater = (s: Spine): Spine => runAgain(s)
+/** M432 s7 (hub 12-09): leaving Veyra's slow-verdict talk without an answer (Esc, or off foot) counts as "> Later.": the same
+ *  spine step (runLater) and the page says her course-later line. null = leaving this talk changes nothing. `end` = the talk's
+ *  SpineEnd ('again' = T3 slow, the one talk whose last line offers Again / Later). */
+export function leaveSpineTalk(s: Spine | null, end: string | undefined): Spine | null {
+  if (!s || end !== 'again' || s.act !== 1 || s.verdict !== 'slow') return null
+  return runLater(s)
+}
 
 // ── act 2: the shipyard (s2) ─────────────────────────────────────────────────────────────────────────────────────────
 /** T5: the keeper walks into Kael's yard (he is away); the page fills the mailbox (spine-yard-lines.ts › YARD_MAIL, once per key) */

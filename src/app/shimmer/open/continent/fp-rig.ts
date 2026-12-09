@@ -6,10 +6,14 @@ import type { Stance } from '../shared/stance'
  *  spine or not. Was `!!spine` (the row's look gate). */
 export const CONTINENT_FP_ON = true
 export interface FpRigView { hidden: boolean; holding: boolean; gunId: string | null }
-export function fpRigView(st: Stance, held: string | null, onFoot: boolean, rack: boolean): FpRigView {
+/** M432 s7 (hub 12-09, K-d3 shot): `course` = the spine course's gun in hand (station-course-view: Veyra's Repeater, from her
+ *  hand-over through act 1), or null. It is a gun in the keeper's hands like a drawn one: FpGun draws it (with its own mitts), the
+ *  free mitts hide. Was never passed, so the hint said Repeater over empty hands. */
+export function fpRigView(st: Stance, held: string | null, onFoot: boolean, rack: boolean, course: string | null = null): FpRigView {
+  const courseGun = onFoot && !rack ? course : null
   return {
-    hidden: !onFoot || st.kind === 'weapon' || rack,
-    holding: onFoot && st.kind === 'item' && !!held,
-    gunId: onFoot && !rack && st.kind === 'weapon' ? held : null,
+    hidden: !onFoot || st.kind === 'weapon' || rack || !!courseGun,
+    holding: onFoot && !courseGun && st.kind === 'item' && !!held,
+    gunId: courseGun ?? (onFoot && !rack && st.kind === 'weapon' ? held : null),
   }
 }

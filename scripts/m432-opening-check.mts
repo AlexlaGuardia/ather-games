@@ -184,6 +184,10 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   { const want0 = pad ? L.REPEATER_HUD_PAD : L.REPEATER_HUD_MOUSE
     ok(await poll(() => ev((t: string) => document.querySelector('[data-course-hud="hand"] [data-course-hint]')?.textContent === t, want0), 30000), `${tag}. s6: the Repeater hint is up at the hand-over (${await ev(() => document.querySelector('[data-course-hud]')?.outerHTML.slice(0, 160) ?? null)})`)
     ok(!!(await ev(() => (window as any).__course.held?.()))?.id && ['repeater', 'exit-1', 'exit-2'].includes((await step()) ?? ''), `${tag}. s6: the Repeater is in hand at open-repeater, before the briefing ends (${await step()})`)
+    // s7 (hub 12-09, K-d3 showed empty hands): the Repeater is DRAWN in the fp rig from the hand-over (FpGun's model, on screen)
+    ok(await poll(() => ev(() => { const f = (window as any).__fpGun; const m = f?.model?.(); const a = f?.aim?.() as number[] | undefined
+      return !!f?.shown() && String(f.key()).startsWith('repeater:') && (m?.draws ?? 0) > 0 && !!a && Math.abs(a[0]) < 1 && Math.abs(a[1]) < 1 }), 6000),
+      `${tag}. s7: the fp Repeater mesh is drawn at the hand-over (${JSON.stringify(await ev(() => { const f = (window as any).__fpGun; return f && { shown: f.shown(), key: f.key(), model: f.model(), aim: f.aim() } }))})`)
     ok(await ev(() => !(window as any).__course.run() && (window as any).__spine.state()?.intro === false), `${tag}. s6: no run, intro not heard yet at the hand-over`) }
   await sleep(600); await shot('d3-repeater-hand.jpg')
   // she turns and walks in (s6: on exit-3; exit-2 says the clock + par)
@@ -280,6 +284,28 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
     await ev(() => (document.querySelector('[data-talk-option="0"]') as HTMLElement | null)?.click())
     ok(await poll(() => ev(() => { const s = (window as any).__spine.state(); return s.act === 1 && s.verdict === null && s.runs === 1 }), 8000), `${tag}. s6: Later = free to leave: act 1, verdict heard, the course open`)
     ok(await poll(() => ev((t: string) => (document.querySelector('[data-hud="objective"]')?.textContent ?? '').includes(t), ACT1_QUEST_COURSE), 8000), `${tag}. s6: the quest line is "${ACT1_QUEST_COURSE}" again (${await ev(() => document.querySelector('[data-hud="objective"]')?.textContent ?? null)})`)
+    // s7 (hub 12-09 (b)): a second slow run, the counter, then LEAVE without answering (Esc): the same as '> Later.'
+    await ev((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), course.spawn.x - (g0.x - course.spawn.x) * 2, course.spawn.z - (g0.z - course.spawn.z) * 2, course.spawn.yaw); await sleep(1500)
+    await ev((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), g0.x, g0.z, course.spawn.yaw)
+    ok(await poll(() => ev(() => !!(window as any).__course.run()), 120000), `${tag}. s7: a second run starts at the gate`)
+    for (let k = 1; k < gates.length; k++) {
+      await ev((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), gates[k].x, gates[k].z, course.spawn.yaw)
+      await poll(() => ev((n: number) => { const r = (window as any).__course.run(); return !r || r.next > n }, k), 20000)
+    }
+    ok(await poll(() => ev(() => { const s = (window as any).__spine.state(); return !(window as any).__course.run() && s?.verdict === 'slow' && s.runs === 2 }), 20000), `${tag}. s7: a second slow run waits at the desk`)
+    await ev((x: number, z: number) => (window as any).__drive.footTp(x + 30, z + 30, 0), kx, kz); await sleep(800)
+    await ev((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), kx, kz, Math.atan2(-(hv.x - kx), -(hv.z - kz)))
+    ok(await poll(() => ev(() => !!(window as any).__hall.reach()), 10000), `${tag}. s7: back at the counter`)
+    await sleep(600); await p.keyboard.press('KeyE')
+    ok(await poll(() => bodyHas("I've seen dockhands do it faster."), 10000), `${tag}. s7: E at the counter: T3 again`)
+    const n1 = await ev(() => (window as any).__say.length)
+    await p.keyboard.press('Escape')
+    ok(await poll(() => ev(() => !document.querySelector('[data-talk-choices]')), 6000), `${tag}. s7: Esc leaves the talk with no answer`)
+    ok(await poll(() => ev((n: number, t: string) => (window as any).__say.slice(n).some((x: any) => x.text.includes(t)), n1, C.COURSE_LATER), 8000),
+      `${tag}. s7: walking off = Veyra's "${C.COURSE_LATER}" (${JSON.stringify(await ev((n: number) => (window as any).__say.slice(n).map((x: any) => x.text), n1))})`)
+    await sleep(300); await shot('n-walkoff-later.jpg')
+    ok(await poll(() => ev(() => { const s = (window as any).__spine.state(); return s.act === 1 && s.verdict === null && s.runs === 2 }), 8000), `${tag}. s7: walking off = Later: verdict heard, the course open`)
+    ok(await poll(() => ev((t: string) => (document.querySelector('[data-hud="objective"]')?.textContent ?? '').includes(t), ACT1_QUEST_COURSE), 8000), `${tag}. s7: the tracker resets to "${ACT1_QUEST_COURSE}" (${await ev(() => document.querySelector('[data-hud="objective"]')?.textContent ?? null)})`)
   }
   ok(errs.length === 0, `${tag}. 0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
   await p.close()
