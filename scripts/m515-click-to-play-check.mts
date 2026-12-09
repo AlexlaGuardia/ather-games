@@ -2,14 +2,15 @@
 // is ONE 'Click to play' card ([data-click-play]), never the 'Click to resume' pill; after the first click on the game the card never
 // shows again that session: a later pointer-lock loss (Esc = exitPointerLock) + a re-click shows the resume pill, not the card.
 // Desktop 1280x800, no owner key, never the Wilds. Waits that gate an assert count GAME time (scripts/lib/game-time.mts).
-//   npx tsx scripts/m515-click-to-play-check.mts [--url https://ather.games] [--out docs/looks/m515-s1-2026-12-09]
+//   npx tsx scripts/m515-click-to-play-check.mts [--url https://ather.games] [--out docs/looks/m515-s2-2026-12-09]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { passBirthKit } from './lib/birth-kit.mts'
 import { installGameClock, waitFor, waitGameSeconds } from './lib/game-time.mts'
-import { CLICK_TO_PLAY } from '../src/app/shimmer/open/shared/click-to-play'
+import { COPY } from '../src/app/shimmer/open/shared/click-to-play-state'
+const CLICK_TO_PLAY = COPY.title
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m515-s1-2026-12-09')
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m515-s2-2026-12-09')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
@@ -27,8 +28,8 @@ try {
       const last = w.__m515[w.__m515.length - 1]; if (!last || last.card !== card || last.pill !== pill) w.__m515.push({ at: performance.now(), path: location.pathname, card, pill }) }
     const go = () => new MutationObserver(rec).observe(document.documentElement, { childList: true, subtree: true, characterData: true }); if (document.documentElement) go(); else document.addEventListener('DOMContentLoaded', go) })()`)
   const clk = await installGameClock(p)
-  const state = () => p.evaluate(`(() => ({ card: !!document.querySelector('[data-click-play]'), cardText: document.querySelector('[data-click-play]')?.textContent ?? null,
-      pill: [...document.querySelectorAll('div')].some(d => d.childNodes.length === 1 && /^Click to resume$/i.test(d.textContent || '')), locked: !!document.pointerLockElement }))()`) as Promise<{ card: boolean; cardText: string | null; pill: boolean; locked: boolean }>
+  const state = () => p.evaluate(`(() => ({ card: !!document.querySelector('[data-click-play]'), cardText: document.querySelector('[data-click-play]')?.textContent ?? null, hearth: !!document.querySelector('[data-click-play] .hearth-root'),
+      pill: [...document.querySelectorAll('div')].some(d => d.childNodes.length === 1 && /^Click to resume$/i.test(d.textContent || '')), locked: !!document.pointerLockElement }))()`) as Promise<{ card: boolean; cardText: string | null; hearth: boolean; pill: boolean; locked: boolean }>
   const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(300) } return false }
 
   await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
@@ -43,7 +44,8 @@ try {
   // 1. the first unlocked screen: the card, not the pill
   const up = await waitFor(clk, async () => (await state()).card, { gameS: 60, capRealS: 400 })
   const s1 = await state()
-  ok(up.ok && s1.card && s1.cardText === CLICK_TO_PLAY, `first load: the '${CLICK_TO_PLAY}' card is up (${JSON.stringify(s1)}, ${up.gameS.toFixed(1)} game s)`)
+  ok(up.ok && s1.card && s1.cardText === COPY.title + COPY.sub, `first load: the '${CLICK_TO_PLAY}' card is up, title + subline (${JSON.stringify(s1)}, ${up.gameS.toFixed(1)} game s)`)
+  ok(s1.hearth, `first load: the card wears the Carved Hearth (wood frame + parchment, .hearth-root inside [data-click-play]) (M515 s2)`)
   ok(!s1.pill, `first load: no 'Click to resume' pill beside it`)
   await waitGameSeconds(clk, 1.5, { minRealS: 1 })
   await p.screenshot({ path: `${out}/click-to-play-1280.jpg`, type: 'jpeg', quality: 85 })

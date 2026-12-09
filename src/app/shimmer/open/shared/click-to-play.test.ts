@@ -10,7 +10,7 @@ const mem = new Map<string, string>()
 ;(globalThis as unknown as { sessionStorage: unknown }).sessionStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v) } }
 
 async function main() {
-  const M = await import('./click-to-play')
+  const M = await import('./click-to-play-state')
   // 1. the choice
   ok(M.centrePrompt({ unlocked: false, played: false }) === null, 'locked: nothing in the centre')
   ok(M.centrePrompt({ unlocked: false, played: true }) === null, 'locked after play: nothing')
@@ -34,6 +34,13 @@ async function main() {
   ok(/const click = \(\) => \{ markClickPlayed\(\);/.test(src), 'continent: a click on the game marks the session (headless / a refused lock still counts)')
   ok(/if \(document\.pointerLockElement\) markClickPlayed\(\)/.test(src), 'continent: a pointer lock marks it too')
   ok(/errBirth !== null && centrePrompt/.test(src), 'continent: no card under the creator')
+  // 4. s2 look: the card wears the Carved Hearth and carries the title + one subline (words from COPY, placeholders for @lark)
+  const card = readFileSync(join(__dirname, 'click-to-play.tsx'), 'utf8')
+  ok(/<HearthFrame[^>]*backdrop=\{false\}[^>]*closable=\{false\}[^>]*title=\{COPY\.title\}/.test(card), 's2: the card is a HearthFrame (no backdrop, no close knob), titled COPY.title')
+  ok(/\{COPY\.sub\}/.test(card), 's2: the subline is COPY.sub')
+  ok(/pointerEvents: 'none'/.test(card), 's2: clicks pass through the card to the game (the click that retires it)')
+  ok(!/rgba\(12,16,20/.test(card), 's2: the dark pill styling is gone')
+  ok(M.COPY.title.length > 0 && M.COPY.title.length <= 24 && M.COPY.sub.length > 0 && M.COPY.sub.length <= 60, 's2: short title, one short subline')
   console.log(`click-to-play: ${pass} pass, ${fail} fail`)
   if (fail) process.exit(1)
 }
