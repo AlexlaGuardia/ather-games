@@ -112,7 +112,7 @@ try {
   await shot('reshoot/e-yard-narrator.jpg')
   ok(await standAt(at.stand.x, at.stand.z, at.stand.yaw, () => p.evaluate(() => (window as any).__mailbox.reach() === true), 30000), '(C) in reach of the box')
   await sleep(600); await p.keyboard.press('KeyE')
-  ok(await poll(() => p.evaluate(() => document.querySelectorAll('[data-panel="mailbox"] [data-mail]').length === 3), 15000), '(C) E opens the mailbox')
+  ok(await poll(() => p.evaluate(() => document.querySelectorAll('[data-panel="mailbox"] [data-mail]').length === 2), 15000), '(C) E opens the mailbox: 2 entries (M522: rifle + note; the keys came at the Station)')
   await p.click('[data-mail-take-all] button').catch(() => {})
   ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="kael-note"]')), 15000), '(C) Take all: the note opens')
   await sleep(1200)
