@@ -103,7 +103,7 @@ export const GUN_MODEL_FIT: Readonly<Record<string, Partial<GunTune>>> = {
 export const GUN_BAKED: Readonly<Record<string, Partial<GunTune>>> = {
   spitter: { S: 1.2, HIP_X: 0.1, HIP_Y: -0.18, HIP_Z: -0.355, ADS_DIST: 0.37, ADS_IN: 0.14, ADS_OUT: 0.09, BOB: 0.012, BOB_ADS: 0.15, KICK_Z: 0.034, KICK_PITCH: 0.01, KICK_DECAY: 40, HAND: 1.09,
     R_DX: 0.034, R_DY: -0.008, R_DZ: 0.034, R_PITCH: -1.07, R_ROLL: -1.23, L_DX: -0.022, L_DY: -0.07, L_DZ: 0.12, L_PITCH: -0.69, L_ROLL: -1.23 },
-  backbone: { S: 1.2, HIP_X: 0.145, HIP_Y: -0.175, HIP_Z: -0.355, ADS_DIST: 0.34, ADS_IN: 0.15, ADS_OUT: 0.11, BOB: 0.014, BOB_ADS: 0.17, KICK_Z: 0.05, KICK_PITCH: 0.075, KICK_DECAY: 2, HAND: 0.85,
+  backbone: { S: 1.2, HIP_X: 0.145, HIP_Y: -0.185, HIP_Z: -0.355, ADS_DIST: 0.34, ADS_IN: 0.15, ADS_OUT: 0.11, BOB: 0.014, BOB_ADS: 0.17, KICK_Z: 0.05, KICK_PITCH: 0.075, KICK_DECAY: 2, HAND: 0.85,
     R_DX: 0.002, R_DY: 0.044, R_DZ: 0.08, R_PITCH: -1.12, R_ROLL: 0.8, L_DX: -0.012, L_DY: -0.032, L_DZ: -0.032, L_PITCH: 1.34, L_ROLL: -2.17 },
   roar: { S: 1.2, HIP_X: 0.175, HIP_Y: -0.2, HIP_Z: -0.46, ADS_DIST: 0.34, ADS_IN: 0.15, ADS_OUT: 0.11, BOB: 0.012, BOB_ADS: 0.15, KICK_Z: 0.05, KICK_PITCH: 0.12, KICK_DECAY: 14, HAND: 0.6,
     R_DX: 0.008, R_DY: -0.012, R_DZ: 0.012, R_PITCH: -0.35, R_ROLL: -0.45, L_DX: -0.006, L_DY: -0.02, L_DZ: 0, L_PITCH: 0.15, L_ROLL: 0.55 },

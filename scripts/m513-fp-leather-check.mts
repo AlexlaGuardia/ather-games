@@ -55,7 +55,7 @@ function judge(tag: string, r: { n: number; brown: number; dark: number }) {
  *  bottom band (__fpGun.edge). ASSERT: a mitt that reaches the band also rises well into the frame (its top above SLIVER_TOP), never a
  *  knuckle peeking over the edge; the gun's own pieces there are printed (which part, in the gun's frame) */
 const BAND = 0.1, SLIVER_TOP = -0.7
-async function edge(p: Page, tag: string) {
+async function edge(p: Page, tag: string, gun?: string) {
   const e = await p.evaluate((b: number) => (window as any).__fpGun.edge?.(b) ?? null, BAND) as { who: string; what: string; n: number; top: number; local: number[] }[] | null
   if (!e) { say(false, `${tag}: the edge probe is there`); return }
   console.log(`  ${tag} bottom band (gun frame z,y box): ` + (e.map(x => `${x.who}:${x.what} n${x.n} top${x.top} @${x.local.join(',')}`).join(' | ') || 'nothing'))
@@ -63,6 +63,8 @@ async function edge(p: Page, tag: string) {
   const tops = ['R', 'L'].map(h => [h, Math.max(...e.filter(x => x.who === h).map(x => x.top))] as const).filter(([, t]) => t > -9)
   const slivers = tops.filter(([, t]) => t < SLIVER_TOP)
   say(slivers.length === 0, `${tag}: no mitt peeks over the bottom edge (in the band: ${tops.map(([h, t]) => `${h} top ${t}`).join(', ') || 'none'})`)
+  // M513 s6 (Alex 12-09: Backbone HIP_Y -0.185): nothing of the Backbone itself (its bronze trigger-ring arc) reaches the bottom band at the hip
+  if (gun === 'backbone') { const g = e.filter(x => x.who === 'gun'); say(g.length === 0, `${tag}: nothing of the Backbone at the bottom edge (${g.map(x => `${x.what} n${x.n} @${x.local.join(',')}`).join(' | ') || 'none'})`) }
 }
 const LOADOUT = (primary: string, secondary: string) => JSON.stringify({ v: 1, guns: [primary, secondary], primary, secondary, kael: true,
   vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: null }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: null }], tactical: 'starter-bracelet', signature: 'starter-glove' })
@@ -101,7 +103,7 @@ async function place(where: string) {
       const h = await p.evaluate(() => ((window as any).__handsModel?.hands() ?? []).filter((x: any) => x.where === 'fp' && x.pose === 'grip' && x.shown).length)
       say(h === 2, `${where}: ${gun}: the two modelled grip mitts shown (${h})`)
       judge(`${where} ${gun}`, await read(p, clk, `${where}-${gun}`))
-      await edge(p, `${where} ${gun}`)
+      await edge(p, `${where} ${gun}`, gun)
     }
     await c.close()
   }
@@ -117,7 +119,7 @@ async function bench() {
     const has = await p.evaluate(() => typeof (window as any).__fpGun.mittsShow === 'function')
     say(has, `bench ${g}: the mittsShow probe is there`); if (!has) continue
     judge(`bench ${g}`, await read(p, clk, `bench-${g}`))
-    await edge(p, `bench ${g}`)
+    await edge(p, `bench ${g}`, g)
   }
   // ?hands=0: the oval mittens come back (no model hand built)
   await p.goto(`${url}/shimmer/dev/guns?gun=spitter&preview=hip&hands=0`, { waitUntil: 'load', timeout: 240000 })

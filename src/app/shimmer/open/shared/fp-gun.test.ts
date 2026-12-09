@@ -56,8 +56,11 @@ ok(Object.values(TINTS).every(t => /^#[0-9a-f]{6}$/i.test(t.hex)), 'every tint i
   const seven = ['spitter', 'backbone', 'roar', 'charred-rifle', 'repeater', 'lance', 'grinder']
   ok(seven.every(g => tune[g]) && !tune.twins, 'the bench file holds the seven guns, not the Twins')
   for (const g of seven) {
-    ok(GUN_TUNE_KEYS.every(k => defaultsFor(g)[k] === tune[g][k]), `${g}: every hands key ships as Alex tuned it`)
-    selectGunTune(g); ok(GUN_TUNE_KEYS.every(k => VM[k] === tune[g][k]), `${g}: in hand, the live numbers are his`)
+    // Alex 12-09: Backbone hip -1 cm hides the gold trigger ring arc at the bottom edge (the ONE named exception to his bench numbers: HIP_Y -0.175 -> -0.185)
+    const want = (k: string) => g === 'backbone' && k === 'HIP_Y' ? -0.185 : tune[g][k]
+    ok(g !== 'backbone' || tune[g].HIP_Y === -0.175, 'backbone: the bench file still holds his -0.175 (the exception is named, not edited in)')
+    ok(GUN_TUNE_KEYS.every(k => defaultsFor(g)[k] === want(k)), `${g}: every hands key ships as Alex tuned it`)
+    selectGunTune(g); ok(GUN_TUNE_KEYS.every(k => VM[k] === want(k)), `${g}: in hand, the live numbers are his`)
   }
   // M266 bake (meaning MOVED: the Twins were on the base until Alex tuned them, 11-28 18:04): their hold ships as his Twins paste (read from the file)
   const tw = JSON.parse(readFileSync(new URL('../../../../../docs/looks/m266-2026-11-28/alex-twins-values.json', import.meta.url), 'utf8')) as Record<string, number>
