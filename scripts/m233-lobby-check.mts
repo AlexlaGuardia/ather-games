@@ -1,5 +1,6 @@
 // M233 s4 prod check: THE FAIR'S EVENT LOBBY. Two signed-in test keepers (dummy_m233_a = the chord's starter, dummy_m233_b) in
-// M384 s3 (12-09): the roving Fair is retired (the carnival in Lingston is the default); this check walks the ROVING tents, so it runs on ?carnival=0 (the debug path that keeps them).
+// M384 s4 (12-09): the roving Fair is DELETED; this check walks the CARNIVAL's centre tent in Lingston (scripts/lib/fair-tent.mts: same
+//   tent shape, its real door, the Clash tent = this week's bracket) on the plain url.
 // ONE chord (a stored chord code), both in the Wilds with a base fox each:
 //   1. both open the first EASY Clash tent's sign-up panel: each sees the OTHER listed (data-signup-lobby=2), a Ready toggle
 //   2. both ready up: the field starts by itself (the host's 'start'), each keeper's ring mounts with BOTH foxes seated
@@ -13,7 +14,7 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
-import { fairDoor, tentsOf, tentLabel, type Network } from '../src/app/shimmer/open/ather/network'
+import { hubTent, hubTents, fairDoor, tentLabel } from './lib/fair-tent.mts'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
 import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 if (!process.env.ATHER_SESSION_SECRET) {
@@ -42,10 +43,8 @@ const wipe = () => {
 }
 wipe()
 const CHORD = `M233L${Math.random().toString(36).slice(2, 7).toUpperCase()}`
-
-const net = await (await fetch(`${url}${WILDS_URL}/network-s1.json`, { cache: 'no-store' })).json() as Network
-const tents = tentsOf(net), clash = tents.filter(x => x.contest === 'clash')
-const easy = clash.find(x => x.level === 'easy')!, easyNo = clash.indexOf(easy), smash = tents.find(x => x.contest === 'smash')!
+const tents = hubTents()
+const easy = hubTent('clash'), easyNo = easy.no, smash = hubTent('smash')   // M384 s4: the centre Clash tent = this week's bracket
 
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const TUT = { v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: [], gifts: ['pruner', 'spike'], b2: 'none', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
@@ -71,7 +70,7 @@ async function open(k: { id: string; name: string }, pot: string): Promise<Page>
       localStorage.setItem(`${pre}ather.spiritStats.v1`, JSON.stringify({ [s.pot]: { form: 'base', g: { agi: 10 }, plays: 0, xp: 0, grown: 0 } }))
     }
   }, { TUT, id: k.id, pot, chord: CHORD } as any)
-  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&clashx=8&carnival=0`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&clashx=8`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 180000, polling: 1000 })
   await sleep(3000)
   try { await dismissStartCard(p) } catch { for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await sleep(600) }; await dismissStartCard(p).catch(() => {}) }
@@ -92,7 +91,7 @@ async function openTent(p: Page, t: typeof easy, panel: string) {
   }
   await p.evaluate((a: any) => { const X = (window as any).__ather; X.tp(a.x, a.z, a.yaw); X.look?.(a.yaw, -0.05) }, { ...d, yaw: look(d, t) })
   let txt = ''
-  for (let i = 0; i < 60 && !txt.includes(`E · the Thistledown Fair · ${word}`); i++) { await sleep(500); txt = await p.evaluate(() => document.body.innerText); if (i % 12 === 11) await p.evaluate((a: any) => (window as any).__ather.tp(a.x, a.z, a.yaw), { ...d, yaw: look(d, t) }) }
+  for (let i = 0; i < 60 && !txt.includes(`E · The Thistledown Fair · ${word}`); i++) { await sleep(500); txt = await p.evaluate(() => document.body.innerText); if (i % 12 === 11) await p.evaluate((a: any) => (window as any).__ather.tp(a.x, a.z, a.yaw), { ...d, yaw: look(d, t) }) }
   await p.keyboard.press('KeyE')
   for (let i = 0; i < 30 && !(await p.$(`[data-panel="${panel}"]`)); i++) await sleep(500)
   return !!(await p.$(`[data-panel="${panel}"]`))

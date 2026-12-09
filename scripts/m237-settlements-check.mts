@@ -1,5 +1,6 @@
 // ── BETA M237 s1 + s2: SETTLEMENTS IN THE WORLD BUILDER (owner desktop + fresh keepers 390x844 and 1280x900) ── (built on m86-node-zones-check)
-// M384 s3 (12-09): the roving Fair is retired (the carnival in Lingston is the default); this check walks the ROVING tents, so it runs on ?carnival=0 (the debug path that keeps them).
+// M384 s4 (12-09): the roving Fair + the World Builder's EVENT TENT are deleted; every tent leg (dropdowns, counter tent, the pitched
+//   tent beside the settlement, its door + panel, its dry ground) is retired. Settlement add / move / focus / homes / paths / pads stay.
 // READ ONLY against prod (ather.games is Alex's live save): every POST to save-builder is answered IN THE PAGE from a mock store (draft
 // = what the editor saved, live = the draft at Publish), a reload reads that mock draft back, and the keeper tabs get the SCRATCH layer.
 //   keeper BEFORE (390): the live network as the game holds it (__atherNet): Bryonydell (s1-10) at its baked spot.
@@ -24,8 +25,8 @@ import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { applySettlementEdits, cleanSettlementEdits } from '../src/app/shimmer/open/ather/settlement-edits.ts'
 import { settlementLots, homesCount } from '../src/app/shimmer/open/ather/settlement-lots.ts'
-import { tentsOf, fairDoor, tentLabel, type Network, type Tent, type Path } from '../src/app/shimmer/open/ather/network.ts'
-import { groundOf, tentSiteOk, SPUR_MIN, ROUTE_G, ROUTE_PAD_WIDE, routeOn, nearestPoint, type TileData } from '../src/app/shimmer/open/ather/settlement-routes.ts'
+import { type Network, type Path } from '../src/app/shimmer/open/ather/network.ts'
+import { groundOf, SPUR_MIN, ROUTE_G, ROUTE_PAD_WIDE, routeOn, nearestPoint, type TileData } from '../src/app/shimmer/open/ather/settlement-routes.ts'
 // M446 sweep2: a spur's longest step, DERIVED from the game's route (settlement-routes routeOn): its first point is the settlement
 // itself (anywhere in its ROUTE_G cell) and the next a neighbour cell's centre, up to 1.5 cells off on each axis. The old 30 m was
 // fitted on v1 (edesk 1206-040126: a v2 spur's first step 30.4 m, every other point on the lattice).
@@ -74,7 +75,7 @@ const liveTxt = await (await fetch(`${url}/shimmer/open/wilds-edits?map=ather2`,
 const bake = await (await fetch(`${url}${WILDS_URL}/network-s1.json`, { cache: 'no-store' } as any)).json() as Network
 
 type Lie = { pads: number; padDelta: number; spur: number; spurDelta: number }
-type Seen = { net: { id: string; name: string; x: number; z: number; biome?: string; homes?: number; tent?: { contest: string; level?: string } }[]; lots: Record<string, number>; tents: Tent[]; prompt: string; panel: boolean; paths: Path[]; lie: Record<string, Lie> }
+type Seen = { net: { id: string; name: string; x: number; z: number; biome?: string; homes?: number; tent?: { contest: string; level?: string } }[]; lots: Record<string, number>; prompt: string; panel: boolean; paths: Path[]; lie: Record<string, Lie> }
 /** a fresh keeper on `layer`: the network the game holds, and (with `visit`) the lots built standing at each visited settlement */
 async function keeper(layer: string, tag: string, vp: { width: number; height: number }, visit: string[] = [], reload = false, tentOf: string | null = null): Promise<Seen> {
   const ctx = await br.createBrowserContext(), kp = await ctx.newPage(); await kp.setViewport(vp)
@@ -85,7 +86,7 @@ async function keeper(layer: string, tag: string, vp: { width: number; height: n
   await kp.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   const A = (fn: string, ...a: unknown[]) => kp.evaluate((f: string, x: unknown[]) => (window as W).__ather?.[f]?.(...x), fn, a)
   const boot = async () => {
-    await kp.goto(`${url}/shimmer/open/ather?spine=0&hour=13&carnival=0`, { waitUntil: 'load', timeout: 240000 })
+    await kp.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
     await dismissStartCard(kp)
     await kp.waitForFunction(() => (window as W).__ather?.wildsLoaded?.().length > 0, { timeout: 240000, polling: 1000 }); await sleep(2000)
     const greg = { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 0, made: 0 }
@@ -123,25 +124,10 @@ async function keeper(layer: string, tag: string, vp: { width: number; height: n
       await kp.screenshot({ path: `${out}/${tag}-${id}-path.png` }).catch(() => {})
     }
   }
-  const tents = await kp.evaluate(() => (window as W).__atherNet?.()?.tents ?? []) as Tent[]
   const paths = await kp.evaluate(() => (window as W).__atherNet?.()?.paths ?? []) as Path[]
   let prompt = '', panel = false
-  const t = tentOf ? tents.find(q => q.settlement === tentOf) : null
-  if (t) {   // M237 s2: the Fair's tent beside it, the same door + sign-up panel as a baked one
-    const s = net.find(q => q.id === tentOf)!
-    const far = { x: s.x + (t.x - s.x) * 0.25, z: s.z + (t.z - s.z) * 0.25 }   // s3: from the settlement's edge, looking out at its tent
-    const fy = Math.atan2(-(t.x - far.x), -(t.z - far.z))
-    await A('tp', far.x, far.z, fy); await A('look', fy, -0.12); await sleep(5000)
-    await kp.screenshot({ path: `${out}/${tag}-tent-beside.png` }).catch(() => {})
-    const d = fairDoor(t), yaw = Math.atan2(-(t.x - d.x), -(t.z - d.z))
-    await A('tp', d.x, d.z, yaw); await A('look', yaw, -0.05)
-    for (let i = 0; i < 40 && !prompt.includes(`E · the Thistledown Fair · ${tentLabel(t)}`); i++) { await sleep(500); prompt = await kp.evaluate(() => document.body.innerText) }
-    await kp.keyboard.press('KeyE'); await sleep(1500)
-    for (let i = 0; i < 12 && !panel; i++) { panel = !!(await kp.$(`[data-panel="${t.contest}"]`)); if (!panel) await sleep(500) }
-    await kp.screenshot({ path: `${out}/${tag}-tent-panel.png` }).catch(() => {})
-  }
   await ctx.close()
-  return { net, lots, tents, prompt, panel, paths, lie }
+  return { net, lots, prompt, panel, paths, lie }
 }
 
 try {
@@ -189,19 +175,17 @@ try {
   ok(!!mv && Math.hypot(mv.x - to.x, mv.z - to.z) < 6 && (await o.evaluate(() => (window as W).__terrain.selSettle())) === MOVE, `2. the drag moved it to (${mv?.x}, ${mv?.z}) (aimed ${to.x}, ${to.z}) and selected it`)
   await o.select('[data-testid="settle-focus"]', 'shore'); await sleep(200)
   await o.select('[data-testid="settle-homes"]', '5'); await sleep(200)
-  await o.select('[data-testid="settle-tent"]', 'dash'); await sleep(300)
   mv = (await o.evaluate(() => (window as W).__terrain.settlements()) as any[]).find(s => s.id === MOVE)
-  ok(mv.biome === 'shore' && mv.homes === 5 && mv.tent?.contest === 'dash', `3. dropdowns: focus ${mv.biome}, homes ${mv.homes}, tent ${mv.tent?.contest}`)
+  ok(mv.biome === 'shore' && mv.homes === 5 && !mv.tent && !(await o.$('[data-testid="settle-tent"]')), `3. dropdowns: focus ${mv.biome}, homes ${mv.homes}, no event tent dropdown (M384 s4)`)
   // s2: THE COUNTER (panel line + marker + every list line) = homesCount on the same merge
   const merged0 = applySettlementEdits({ ...bake, settlements: bake.settlements.filter(s => s.id !== 'moonwell-glade') }, cleanSettlementEdits({ settlements: await o.evaluate(() => (window as W).__terrain.settleEdits()) }))
   const hc = homesCount(merged0.settlements.find(s => s.id === MOVE)!, 1)
-  const ctr = await o.$eval('[data-testid="settle-counter"]', e => ({ placed: +e.getAttribute('data-placed')!, set: +e.getAttribute('data-set')!, tent: e.getAttribute('data-tent'), txt: (e as HTMLElement).innerText }))
-  ok(ctr.placed === hc.placed && ctr.set === 5 && ctr.tent === 'dash' && ctr.txt.includes(`Homes ${hc.placed}/5`), `s2 counter: the panel reads "${ctr.txt.replace(/\s+/g, ' ')}" (want Homes ${hc.placed}/5, tent dash)`)
+  const ctr = await o.$eval('[data-testid="settle-counter"]', e => ({ placed: +e.getAttribute('data-placed')!, set: +e.getAttribute('data-set')!, txt: (e as HTMLElement).innerText }))
+  ok(ctr.placed === hc.placed && ctr.set === 5 && ctr.txt.includes(`Homes ${hc.placed}/5`), `s2 counter: the panel reads "${ctr.txt.replace(/\s+/g, ' ')}" (want Homes ${hc.placed}/5)`)
   const mk = await o.$eval(`[data-testid="settle-count-${MOVE}"]`, e => e.textContent).catch(() => null)
   ok(mk === `Homes ${hc.placed}/5`, `s2 counter: its marker reads "${mk}"`)
   const lines = await o.$$eval('[data-testid^="settle-list-count-"]', d => d.map(e => e.textContent))
   ok(lines.length === listN && lines.every(l => /^Homes \d\/\d( auto)?$/.test(l ?? '')), `s2 counter: every list line shows it (${lines.length}/${listN}: ${lines.slice(0, 3).join(', ')} ...)`)
-  ok(!!(await o.$(`[data-tent-of="${MOVE}"]`)), 's2: the editor draws the pitched Dash tent beside it')
   await o.screenshot({ path: `${out}/a-editor-counter.png` }).catch(() => {})
   // a REAL click on empty ground = ADD
   // M446 sweep2: the spot must be one the game CAN route a spur from (edesk 1206-040126: the fixed v2 offset (-1260, 1200) had no way
@@ -223,10 +207,8 @@ try {
   ok(/^s1-x-\d+$/.test(selId ?? '') && !!ad && Math.hypot(ad.x - addAt.x, ad.z - addAt.z) < 6, `4. a click ADDED ${ad?.name} (${selId}) at (${ad?.x}, ${ad?.z})`)
   await o.select('[data-testid="settle-focus"]', 'rock'); await sleep(200)
   await o.select('[data-testid="settle-homes"]', '2'); await sleep(200)
-  await o.select('[data-testid="settle-tent"]', 'clash'); await sleep(300)
-  await o.select('[data-testid="settle-level"]', 'difficult'); await sleep(300)
   ad = (await o.evaluate(() => (window as W).__terrain.settlements()) as any[]).find(s => s.id === selId)
-  ok(ad.biome === 'rock' && ad.homes === 2 && ad.tent?.contest === 'clash' && ad.tent?.level === 'difficult', `4. dropdowns: focus ${ad.biome}, homes ${ad.homes}, tent ${ad.tent?.contest} ${ad.tent?.level}`)
+  ok(ad.biome === 'rock' && ad.homes === 2, `4. dropdowns: focus ${ad.biome}, homes ${ad.homes}`)
   await o.screenshot({ path: `${out}/b-editor.png` }).catch(() => {})
   const edits = await o.evaluate(() => (window as W).__terrain.settleEdits()) as any[]
   await o.evaluate(() => (window as W).__terrain.save()); await sleep(1500)
@@ -247,16 +229,10 @@ try {
   for (const [tag, vp, reload] of [['c-after-390', { width: 1280, height: 800 }, false], ['d-after-desk', { width: 1280, height: 900 }, true]] as const) {
     const k = await keeper(scratch, tag, vp, [MOVE, selId], reload, MOVE)
     const M = k.net.find(s => s.id === MOVE), D = k.net.find(s => s.id === selId)
-    ok(!!M && M.x === mv.x && M.z === mv.z && M.biome === 'shore' && M.homes === 5 && M.tent?.contest === 'dash', `7. ${tag}: ${M?.name} stands at the new spot (${M?.x}, ${M?.z}), trade Shore, homes 5, tent Dash`)
-    ok(!!D && D.x === ad.x && D.z === ad.z && D.biome === 'rock' && D.homes === 2 && D.tent?.level === 'difficult', `7. ${tag}: the added ${D?.name} at (${D?.x}, ${D?.z}), trade Rock, homes 2`)
+    ok(!!M && M.x === mv.x && M.z === mv.z && M.biome === 'shore' && M.homes === 5, `7. ${tag}: ${M?.name} stands at the new spot (${M?.x}, ${M?.z}), trade Shore, homes 5`)
+    ok(!!D && D.x === ad.x && D.z === ad.z && D.biome === 'rock' && D.homes === 2, `7. ${tag}: the added ${D?.name} at (${D?.x}, ${D?.z}), trade Rock, homes 2`)
     ok(k.net.length === b0.net.length + 1, `7. ${tag}: ${k.net.length} settlements (one added)`)
     ok(k.lots[MOVE] === want(MOVE) && k.lots[MOVE] === ctr.placed && k.lots[MOVE] > 0, `8. ${tag}: standing at ${M?.name}: ${k.lots[MOVE]} homes built = the counter's ${ctr.placed}/5`)
-    const T = k.tents.find(t => t.settlement === MOVE), dT = T && M ? Math.hypot(T.x - M.x, T.z - M.z) : -1
-    ok(!!T && T.contest === 'dash' && dT >= 59 && dT <= 91, `s2 ${tag}: a Dash tent stands beside ${M?.name} (${dT.toFixed(0)} m out at ${T?.x}, ${T?.z})`)
-    const cnt = (ts: Tent[]) => JSON.stringify(ts.map(t => t.contest + (t.level ?? '')).sort())
-    ok(cnt(k.tents) === cnt(tentsOf(bake)) && !k.tents.some(t => t.contest === 'dash' && !t.settlement), `s2 ${tag}: the baked Dash was taken over, the season's tents still ${k.tents.length} (${cnt(k.tents)})`)
-    ok(k.prompt.includes('E · the Thistledown Fair · Dash'), `s2 ${tag}: its door says "E · the Thistledown Fair · Dash"`)
-    ok(k.panel, `s2 ${tag}: E at its door opens the Dash panel`)
     ok(k.lots[selId] === want(selId) && want(selId) <= 2 && k.lots[selId] > 0, `8. ${tag}: standing at ${D?.name}: ${k.lots[selId]} homes built (want ${want(selId)}, cap 2)`)
     // ── s3: joined to Greg's stone by a continuous path; level pads; the ground meets the spur; the tent on dry ground ──
     const P = k.paths, par = P.map((_, i) => i), f = (i: number): number => (par[i] === i ? i : (par[i] = f(par[i])))
@@ -273,7 +249,6 @@ try {
       ok(!!L && L.pads === 5 && L.padDelta < 0.25, `s3 ${tag}: ${S.name}'s lots stand level on ${L?.pads} pads (live ground off a pad by at most ${L?.padDelta.toFixed(3)} m)`)
       ok(!sp || (!!L && (L.spur >= 3 || sp.pts.length <= 4) && L.spurDelta < 0.6), `s3 ${tag}: the ground meets ${S.name}'s path past its pads (${L?.spur} loaded points, worst ${L?.spurDelta.toFixed(2)} m)`)
     }
-    if (T) { const g = await tilesNear(T.x, T.z); ok(tentSiteOk(g.ground, g.nodes)(T.x, T.z), `s3 ${tag}: the Dash tent at (${T.x}, ${T.z}) stands on dry ground, off the Hollows' wells`) }
   }
 } catch (e) { ok(false, 'threw: ' + String(e).slice(0, 300)) }
 ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)

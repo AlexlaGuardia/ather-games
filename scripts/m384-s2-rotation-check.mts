@@ -63,7 +63,7 @@ const bakeTents = await p.evaluate(() => { const n = (window as any).__atherNet?
 const marks: any[] = (await A('marks')) ?? []
 const roving = marks.filter(m => /Thistledown Fair · /.test(m.title) && !/· Lingston$/.test(m.title)), fm = marks.filter(m => /Thistledown Fair · Lingston/.test(m.title))
 const pins = marks.filter(m => W.live.some(l => m.title === FAIR_WEEK_UI.pin(variantOf(l.variant).label)))
-ok(bakeTents > 0 && C.roving === 0 && roving.length === 0, `r2. the roving Fair is retired: bake ${bakeTents} tents, page network ${C.roving}, roving marks ${roving.length}`)
+ok(bakeTents === 0 && roving.length === 0, `r2. the roving Fair is DELETED (M384 s4): the page's network holds ${bakeTents} roving tents (no fair/tents baked), roving marks ${roving.length}`)
 ok(fm.length === 1 && Math.hypot(fm[0].x - C.hub.world.x, fm[0].z - C.hub.world.z) < 1 && pins.length === W.live.length, `r2. the map: one Fair mark at the carnival + ${pins.length}/${W.live.length} this-week pins (${pins.map(m => m.title).join('; ')})`)
 // shots: overhead (live plots dressed), the gate
 const top = atcWorld(0, 92), gy = await A('ground', top.x, top.z)
@@ -99,14 +99,15 @@ for (const pl of C.plots.filter((q: any) => q.reserved)) {
   await sleep(1500)
 }
 
-// r5: without the flag, the roving Fair as before
+// r5 (M384 s4): the ?carnival=0 debug path is DELETED: the param changes nothing (the carnival, no roving tents)
 await arrive('&carnival=0')
 await sleep(4000)
-const noC = await p.evaluate(() => !(window as any).__carnival)
+let hasC = false
+for (let i = 0; i < 60 && !hasC; i++) { hasC = await p.evaluate(() => !!(window as any).__carnival?.()?.drawn?.mounted); if (!hasC) await sleep(1000) }
 const marks2: any[] = (await A('marks')) ?? []
 const rov2 = marks2.filter(m => /Thistledown Fair · /.test(m.title) && !/· Lingston$/.test(m.title))
 const bake2 = await p.evaluate(() => { const n = (window as any).__atherNet?.(); return n ? (n.tents?.length || (n.fair ? 1 : 0)) : -1 })
-ok(noC && bake2 > 0 && rov2.length === bake2 && !marks2.some(m => /^This week · /.test(m.title)), `r5. ?carnival=0 (debug): no carnival, the roving Fair as before (${rov2.length} tent marks of ${bake2})`)
+ok(hasC && bake2 === 0 && rov2.length === 0 && marks2.some(m => /Thistledown Fair · Lingston/.test(m.title)), `r5. ?carnival=0 is ignored now (M384 s4): the carnival drawn ${hasC}, roving tents ${bake2}, roving marks ${rov2.length}`)
 ok(!errs.length, `r6. no page errors ${errs.length ? JSON.stringify(errs.slice(0, 4)) : ''}`)
 await br.close()
 console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)

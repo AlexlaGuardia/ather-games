@@ -1,5 +1,6 @@
 // M247 s2 prod check: THE DASH RACE IN THE TENT, ON THE PUBLISHED COURSE.
-// M384 s3 (12-09): the roving Fair is retired (the carnival in Lingston is the default); this check walks the ROVING tents, so it runs on ?carnival=0 (the debug path that keeps them).
+// M384 s4 (12-09): the roving Fair is DELETED; this check walks the CARNIVAL's centre tent in Lingston (scripts/lib/fair-tent.mts: same
+//   tent shape, its real door, the Clash tent = this week's bracket) on the plain url.
 //   GET /shimmer/open/dash-edits serves the published course (or none). Keeper A (a fox) enters the Dash tent's race (as
 //   m247-dash-check: ghost pool seeded with B an owl, C a turtle, D an axolotl). The race view must be the TENT scene (sand floor,
 //   bleachers of fans), running the published course when there is one and the fixed course on the stadium loop when not (its
@@ -21,7 +22,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { capturePageErrors } from './lib/page-errors.mts'
-import { fairDoor, tentsOf, tentLabel, type Network } from '../src/app/shimmer/open/ather/network'
+import { hubTent, hubTents, fairDoor, tentLabel } from './lib/fair-tent.mts'
 import { COURSE_LEN } from '../src/app/shimmer/open/ather/fair-dash-race'
 import { cleanCourse } from '../src/app/shimmer/open/ather/dash-course'
 import { raceTrack, trackY } from '../src/app/shimmer/open/ather/dash-track'
@@ -65,8 +66,7 @@ const water = dashPondCells(cleanDashGround(served.j), cleanDashWater(served.j))
 const ground = cleanDashGround(served.j), want = raceTrack(cleanCourse(served.j), ground), props = cleanDashProps(served.j)
 ok(served.ok && /json/.test(served.type) && served.j?.v === 1, `0a. GET /shimmer/open/dash-edits answers the published course as JSON (${served.j?.course ? 'a course is published' : 'none published'})`)
 console.log(`   expect: ${want.published ? 'published' : 'fallback'} track, ${want.track.len.toFixed(1)} m, width ${want.width}, ${want.track.sections.map(s => s.kind).join('>')}`)
-const net = await (await fetch(`${url}${WILDS_URL}/network-s1.json`, { cache: 'no-store' })).json() as Network
-const tents = tentsOf(net), t = tents.find(x => x.contest === 'dash')!
+const t = hubTent('dash')
 ok(!!t, `0. prod's season pitches a Dash tent at (${t?.x}, ${t?.z})`)
 
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -92,7 +92,7 @@ try {
       localStorage.setItem(`${pre}ather.spiritStats.v1`, JSON.stringify({ 'vx-m247': { form: 'base', g: { agi: 10 }, plays: 0, xp: 0, grown: 0 } }))
     }
   }, { TUT, POTS, id: KA.id } as any)
-  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&carnival=0`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 180000, polling: 1000 })
   await sleep(3000)
   try { await dismissStartCard(p) } catch (e) { await p.screenshot({ path: `${out}/0-start-stuck.png` }); for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await sleep(600) }; await dismissStartCard(p) }
@@ -107,8 +107,8 @@ try {
   await sleep(7000)
   await p.evaluate((a: any) => { const X = (window as any).__ather; X.tp(a.x, a.z, a.yaw); X.look?.(a.yaw, -0.05) }, { ...d, yaw: look(d, t) })
   let txt = ''
-  for (let i = 0; i < 60 && !txt.includes(`E · the Thistledown Fair · ${word}`); i++) { await sleep(500); txt = await body() }
-  ok(txt.includes(`E · the Thistledown Fair · ${word}`), `1. the Dash tent's door says "E · the Thistledown Fair · ${word}"`)
+  for (let i = 0; i < 60 && !txt.includes(`E · The Thistledown Fair · ${word}`); i++) { await sleep(500); txt = await body() }
+  ok(txt.includes(`E · The Thistledown Fair · ${word}`), `1. the Dash tent's door says "E · The Thistledown Fair · ${word}"`)
   await p.keyboard.press('KeyE'); await sleep(1500)
   let panel = await p.$('[data-panel="dash"]')
   for (let i = 0; i < 10 && !panel; i++) { await sleep(500); panel = await p.$('[data-panel="dash"]') }

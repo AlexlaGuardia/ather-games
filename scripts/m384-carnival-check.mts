@@ -98,12 +98,14 @@ const marks: any[] = (await A('marks')) ?? []
 const fm = marks.filter(m => /Thistledown Fair · Lingston/.test(m.title))
 ok(fm.length === 1 && Math.hypot(fm[0].x - H.world.x, fm[0].z - H.world.z) < 1, `c6. one Fair mark at the centre (${fm.map(m => `${m.title} @ ${m.x.toFixed(0)},${m.z.toFixed(0)}`).join('; ')})`)
 
-// c7: without the flag
+// c7 (M384 s4): the ?carnival=0 debug path is DELETED: the param changes nothing, the carnival is drawn and Lingston is as before
 await arrive('&carnival=0')
 await sleep(4000)
-const atc = await A('lingstonAtc'), noC = await p.evaluate(() => !(window as any).__carnival)
+let hasC = false
+for (let i = 0; i < 60 && !hasC; i++) { hasC = await p.evaluate(() => !!(window as any).__carnival?.()?.drawn?.mounted); if (!hasC) await sleep(1000) }
+const atc = await A('lingstonAtc')
 const marks2: any[] = (await A('marks')) ?? []
-ok(noC && atc?.green && atc.lanterns === 40 && atc.benji && !marks2.some(m => /Thistledown Fair · Lingston/.test(m.title)), `c7. ?carnival=0 (debug): no carnival; Lingston as before (${JSON.stringify(atc)})`)
+ok(hasC && atc?.green && atc.lanterns === 40 && atc.benji && marks2.filter(m => /Thistledown Fair · Lingston/.test(m.title)).length === 1, `c7. ?carnival=0 is ignored now (M384 s4): carnival drawn ${hasC}, one Fair mark; Lingston as before (${JSON.stringify(atc)})`)
 await tp(atcWorld(0, 22), atcWorld(0, 84), -0.12, 6000); await hideCard()
 await p.screenshot({ path: `${out}/d-noflag-gate.jpg`, type: 'jpeg', quality: 80 })
 ok(!errs.length, `c8. no page errors ${errs.length ? JSON.stringify(errs.slice(0, 4)) : ''}`)

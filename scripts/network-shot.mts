@@ -24,6 +24,6 @@ const go = async (x: number, z: number, tx: number, tz: number, file: string) =>
 }
 const s = net.settlements.find((s: any) => s.name === 'Tansymead') ?? net.settlements[0]
 await go(s.x + 14, s.z + 30, s.x, s.z - 4, 'net-settlement.png')
-const f = net.fair, dx = Math.sin(f.yaw), dz = Math.cos(f.yaw)
-await go(f.x + dx * 48 + dz * 12, f.z + dz * 48 - dx * 12, f.x, f.z, 'net-fair.png')
+const f = net.fair   // M384 s4: the roving Fair is no longer baked; older bakes still get their shot
+if (f) { const dx = Math.sin(f.yaw), dz = Math.cos(f.yaw); await go(f.x + dx * 48 + dz * 12, f.z + dz * 48 - dx * 12, f.x, f.z, 'net-fair.png') }
 await b.close()

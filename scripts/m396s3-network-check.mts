@@ -1,11 +1,11 @@
 // ── M396 s3: THE V2 WILDS' ROAD + SETTLEMENT NETWORK, PLAYED (world, 12-04) ── (keeper() copied from m396s2-swap-check)
-// M384 s3 (12-09): the roving Fair is retired (the carnival in Lingston is the default); this check walks the ROVING tents, so it runs on ?carnival=0 (the debug path that keeps them).
+// M384 s4 (12-09): the roving Fair is deleted: n1 now asserts the v2 bake carries NO fair / tents; the plain url.
 // PROD, 1280x800 DESKTOP, a fresh keeper (no account, saves stubbed). Run on the EliteDesk (it renders the Wilds).
 // PASS = n1 no flag (v2): the page holds the v2 network (__atherNet) = prod /open/ather2/network-s1.json: 11 settlements at their v2
-//   spots, 28+ paths, the fair + 7 tents; n2 the FRONT-DOOR PATH Greg -> Brightstead: every ~75 m along it the keeper's ground is the
+//   spots, 28+ paths, no roving fair / tents (M384 s4); n2 the FRONT-DOOR PATH Greg -> Brightstead: every ~75 m along it the keeper's ground is the
 //   path's own height (the land meets the road) and finite (no hole, no water), plus real W legs along it at both ends (the keeper
 //   walks on it, stays on the ground); n3 a re-sited settlement (Bryonydell, s1-10) stands its buildings (one per trade);
-//   n4 the Thistledown Fair's big top spot is dry land beside its path; n5 the minimap + fold map shots (the paths drawn);
+//   (n4 retired M384 s4: no roving big top); n5 the minimap + fold map shots (the paths drawn);
 //   n6 ?wilds1=1: the old map's network (Bryonydell at its v1 spot), v1 tiles only; n7 0 page errors.
 //   npx tsx scripts/m396s3-network-check.mts [--url https://ather.games] [--out docs/looks/m396-s3-2026-12-04]
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -36,7 +36,7 @@ async function keeper(q: string): Promise<Page> {
     localStorage.setItem('open.tutorial.v1', s)
     localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 }))
   }, JSON.stringify(TUT))
-  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&waymark=greg${q}&carnival=0`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000, polling: 1000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function' && typeof (window as any).__ather?.ground === 'function', { timeout: 60000, polling: 500 })
   await p.waitForFunction(() => typeof (window as any).__atherNet === 'function', { timeout: 120000, polling: 1000 }).catch(() => {})
@@ -58,7 +58,7 @@ try {
   const p = await keeper('')
   const net = await netOf(p)
   const file = await p.evaluate(async () => { const r = await fetch('/open/ather2/network-s1.json'); return r.ok ? r.json() : null }) as Net | null
-  ok(!!file && file.settlements.length === 11 && file.paths.length >= 28 && !!file.fair && (file.tents?.length ?? 0) === 7, `n1. prod /open/ather2/network-s1.json: ${file?.settlements.length} settlements, ${file?.paths.length} paths, fair ${file?.fair ? `(${file.fair.x}, ${file.fair.z})` : 'none'}, ${file?.tents?.length} tents`)
+  ok(!!file && file.settlements.length === 11 && file.paths.length >= 28 && !file.fair && !file.tents, `n1. prod /open/ather2/network-s1.json: ${file?.settlements.length} settlements, ${file?.paths.length} paths, no roving fair/tents baked (M384 s4: ${file?.fair ? 'FAIR STILL BAKED' : 'none'}), ${file?.tents?.length} tents`)
   const same = !!net && !!file && file.settlements.every(s => net.settlements.some(n => n.id === s.id && n.name === s.name && Math.hypot(n.x - s.x, n.z - s.z) < 1))
   ok(same && (net?.paths.length ?? 0) >= file!.paths.length, `n1. the page's network (__atherNet) = the v2 bake: ${net?.settlements.length} settlements, ${net?.paths.length} paths`)
   ok((await tiles(p)).every(n => n.startsWith('/open/ather2/')), 'n1. tiles from /open/ather2 only')
@@ -100,17 +100,7 @@ try {
   ok(built, `n3. ${by.name} (${by.id}) at its v2 spot (${by.x}, ${by.z}) stands ${lots.length} buildings: ${lots.join(', ')}`)
   await sleep(3000); await p.screenshot({ path: `${out}/b-settlement-${by.name.toLowerCase()}.jpg`, type: 'jpeg', quality: 82 })
 
-  // ── n4: the Thistledown Fair ──
-  const f = file!.fair!
-  // the ground read 40 m out in front of the big top's door (the top itself is a solid): a 2 km jump streams new tiles, so wait long
-  const fx = f.x + Math.sin(f.yaw) * 40, fz = f.z + Math.cos(f.yaw) * 40
-  await p.evaluate((a: number, b: number) => (window as any).__ather.tp(a, b, 0), fx, fz)
-  await p.waitForFunction((a: number, b: number) => Number.isFinite((window as any).__ather.ground(a, b)), { timeout: 180000, polling: 1000 }, fx, fz).catch(() => {})
-  const fg = await p.evaluate((a: number, b: number) => (window as any).__ather.ground(a, b), fx, fz) as number
-  const tentsLive = (await netOf(p))?.tents?.length ?? 0
-  ok(Number.isFinite(fg) && fg > 0.5 && tentsLive === 7, `n4. the Thistledown Fair's big top at (${f.x}, ${f.z}) beside ${f.path}: dry land at its door (ground ${fg.toFixed(2)} m), ${tentsLive} tents in the page's network`)
-  await p.evaluate((x: number, z: number, yw: number) => { const X = (window as any).__ather; X.tp(x + Math.sin(yw) * 60, z + Math.cos(yw) * 60, yw); X.look?.(yw, -0.15) }, f.x, f.z, f.yaw)
-  await sleep(6000); await p.screenshot({ path: `${out}/c-fair.jpg`, type: 'jpeg', quality: 82 })
+  // ── n4 RETIRED (M384 s4): the roving Fair's big top is deleted; the Fair is the carnival in Lingston (m384-carnival-check) ──
 
   // ── n5: the minimap + the fold map (back at Greg's front door) ──
   await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, Math.PI), GREG.x + 40, GREG.z - 60); await sleep(5000)

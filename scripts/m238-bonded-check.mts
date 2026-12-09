@@ -1,5 +1,6 @@
 // ── BETA M238 HER FAVOURITE (BONDED) MOVE (2026-11-27, play-M238) ─────────────────────────────────────────────────────
-// M384 s3 (12-09): the roving Fair is retired (the carnival in Lingston is the default); this check walks the ROVING tents, so it runs on ?carnival=0 (the debug path that keeps them).
+// M384 s4 (12-09): the roving Fair is DELETED; this check walks the CARNIVAL's centre tent in Lingston (scripts/lib/fair-tent.mts: same
+//   tent shape, its real door, the Clash tent = this week's bracket) on the plain url.
 // canon game/shimmer-battles.md › THE BONDED MOVE (Magii 4204f49 / 933293c / a32928c). Runs DESKTOP 1280 then 390.
 //  TALK (owner + ?spirits=3d, a seeded bloomed fox; stages patched into her pot by evaluateOnNewDocument before each load):
 //   W. bond 254 (one short of max): E on her = Follow / Open, NO 'Pick a bond'.
@@ -16,7 +17,7 @@ import { existsSync, mkdirSync, readFileSync } from 'fs'
 import { BLOOM_MS, gameDay } from '../src/app/shimmer/open/ather/spirit-seeds'
 import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
-import { fairDoor, tentsOf, type Network } from '../src/app/shimmer/open/ather/network'
+import { hubTent, fairDoor } from './lib/fair-tent.mts'
 import { tentEntrant, resolveBonded, bondSeed, defaultBonded } from '../src/app/shimmer/open/ather/clash-fight'
 import { knownOf, twistOf } from '../src/app/shimmer/open/ather/spirit-bond-move'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
@@ -151,8 +152,8 @@ async function talkPhase(p: Page, desk: boolean, out: string, errs: string[]) {
 }
 
 async function clashPhase(p: Page, out: string, errs: string[]) {
-  const net = await (await fetch(`${url}${WILDS_URL}/network-s1.json`, { cache: 'no-store' })).json() as Network
-  const clash = tentsOf(net).filter(x => x.contest === 'clash'), easyNo = clash.findIndex(x => x.level === 'easy'), t = clash[easyNo]
+  const t = hubTent('clash'), easyNo = t.no
+  if (t.level !== 'easy') { console.log(`SKIP: this week's Clash bracket is ${t.level} #${t.no}; this check plays an EASY line-up, so it runs in an Easy week (fair-events.ts rotation)`); process.exit(2) }
   // a seed where the no-favourite fox's random move differs from the old 'first species move' default
   const POT_B = { seed: 'mana_seed_fox', at: 1, bloomed: true }
   const knownB = knownOf(POT_B as any, 'fox'), EB = { ...tentEntrant('fox', 'base', 'easy'), known: knownB }
@@ -174,7 +175,7 @@ async function clashPhase(p: Page, out: string, errs: string[]) {
       localStorage.setItem(`${pre}ather.spiritParty.v1`, JSON.stringify(['vx-a', 'vx-b']))
     }
   }, { TUT, POTS, id: KA.id } as any)
-  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&clashx=20&clashseed=${SEED}&carnival=0`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&clashx=20&clashseed=${SEED}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 180000, polling: 1000 })
   await sleep(3000)
   try { await dismissStartCard(p) } catch { for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await sleep(600) }; await dismissStartCard(p).catch(() => {}) }
@@ -193,7 +194,7 @@ async function clashPhase(p: Page, out: string, errs: string[]) {
     }
     for (let i = 0; i < 60; i++) {
       if (i % 12 === 0) await p.evaluate((a: any) => { const X = (window as any).__ather; X.tp(a.x, a.z, a.yaw); X.look?.(a.yaw, -0.05) }, { ...d, yaw })
-      if (/E · the Thistledown Fair/.test(await p.evaluate(() => document.body.innerText))) break
+      if (/E · The Thistledown Fair/.test(await p.evaluate(() => document.body.innerText))) break
       await sleep(500)
     }
     await p.keyboard.press('KeyE'); await sleep(1500)

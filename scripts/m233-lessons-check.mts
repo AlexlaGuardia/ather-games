@@ -1,5 +1,6 @@
 // ── BETA M233 CLASH v2c FIGHT MEMORY (2026-11-27, play-M233v2c) ────────────────────────────────────────────────────────
-// M384 s3 (12-09): the roving Fair is retired (the carnival in Lingston is the default); this check walks the ROVING tents, so it runs on ?carnival=0 (the debug path that keeps them).
+// M384 s4 (12-09): the roving Fair is DELETED; this check walks the CARNIVAL's centre tent in Lingston (scripts/lib/fair-tent.mts: same
+//   tent shape, its real door, the Clash tent = this week's bracket) on the plain url.
 // A test keeper (dummy_m233_v2c), her bloomed fox in a planter + party, NO lessons. Runs DESKTOP 1280 then 390:
 //   P0 (play-clash-fix: Clash runs from a FRESH load first, as m238; the planter is seeded only for the garden loads) her pot: no lessons.
 //   C1 Clash (easy tent, ?clashseed=S1, picked offline so her bout's log hits a trigger and she learns): after the run her
@@ -13,7 +14,7 @@ import { mkdirSync, readFileSync } from 'fs'
 import { BLOOM_MS } from '../src/app/shimmer/open/ather/spirit-seeds'
 import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
-import { fairDoor, tentsOf, type Network } from '../src/app/shimmer/open/ather/network'
+import { hubTent, fairDoor } from './lib/fair-tent.mts'
 import { fightRunner } from '../src/app/shimmer/open/ather/clash-bout'
 import { newBracket, nextBout, recordBout, runOver, hasYou, YOU } from '../src/app/shimmer/open/ather/clash-bracket'
 import { clashLineup, evenSpirit } from '../src/app/shimmer/open/ather/fair-clash'
@@ -82,14 +83,14 @@ async function page(desk: boolean) {
 
 async function main(p: Page, desk: boolean, out: string, errs: string[]): Promise<Page> {
   const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
-  const net = await (await fetch(`${url}${WILDS_URL}/network-s1.json`, { cache: 'no-store' })).json() as Network
-  const clash = tentsOf(net).filter(x => x.contest === 'clash'), t = clash[clash.findIndex(x => x.level === 'easy')]
-  const lineup = clashLineup(CLASH_SEASON, clash.indexOf(t), 'easy')
+  const t = hubTent('clash')
+  if (t.level !== 'easy') { console.log(`SKIP: this week's Clash bracket is ${t.level} #${t.no}; this check plays an EASY line-up, so it runs in an Easy week (fair-events.ts rotation)`); process.exit(2) }
+  const lineup = clashLineup(CLASH_SEASON, t.no, 'easy')
   // S1: she learns in run 1; S2: in run 2 a learned lesson's tactic is at work in a bout of hers
   let S1 = 0, S2 = 0, p1: Pred | null = null, p2: Pred | null = null
   for (let s = 1; s < 400 && !S1; s++) { const r = predict([], s, lineup); if (r.have.length) { S1 = s; p1 = r } }
   for (let s = 1; s < 400 && p1 && !S2; s++) { const r = predict(p1.have, s, lineup); if (r.bouts.some(bo => p1!.have.some(l => (bo.tactics[tacOf(l)] ?? 0) >= 2))) { S2 = s; p2 = r } }
-  console.log(`   tent #${clash.indexOf(t)} line-up ${lineup.map(f => f.species).join(',')} · S1 ${S1} learns ${JSON.stringify(p1?.bouts)} · S2 ${S2} ${JSON.stringify(p2?.bouts.map(b => b.tactics))}`)
+  console.log(`   tent #${t.no} line-up ${lineup.map(f => f.species).join(',')} · S1 ${S1} learns ${JSON.stringify(p1?.bouts)} · S2 ${S2} ${JSON.stringify(p2?.bouts.map(b => b.tactics))}`)
   if (!S1 || !S2) { ok(false, 'found seeds offline'); return p }
 
   await p.setCookie({ name: 'ather_session', value: mintSession(KA.id, KA.name), domain: new URL(url).hostname, path: '/', httpOnly: true })
@@ -120,7 +121,7 @@ async function main(p: Page, desk: boolean, out: string, errs: string[]): Promis
   await seed(p, POT0)
   const pot = (pg: Page = p) => pg.evaluate((pre: string, id: string) => JSON.parse(localStorage.getItem(`${pre}ather.grimoire.v1`) ?? 'null')?.pots?.[id] ?? null, `u:${KA.id}:`, ID)
   const load = async (q: string) => {
-    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14${q}&carnival=0`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14${q}`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 240000, polling: 1000 }); await sleep(3000)
     try { await dismissStartCard(p) } catch { for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await sleep(600) }; await dismissStartCard(p).catch(() => {}) }
   }
@@ -181,7 +182,7 @@ async function main(p: Page, desk: boolean, out: string, errs: string[]): Promis
     }
     for (let i = 0; i < 60; i++) {
       if (i % 12 === 0) await p.evaluate((a: any) => { const X = (window as any).__ather; X.tp(a.x, a.z, a.yaw); X.look?.(a.yaw, -0.05) }, { ...d, yaw })
-      if (/E · the Thistledown Fair/.test(await p.evaluate(() => document.body.innerText))) break
+      if (/E · The Thistledown Fair/.test(await p.evaluate(() => document.body.innerText))) break
       await sleep(500)
     }
     // desk: a page key press does not reach the game without pointer lock (m238 ran its Clash at 390 only): dispatch it, as aimHer
