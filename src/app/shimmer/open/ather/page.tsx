@@ -108,7 +108,9 @@ import { buildTower, pickTowerSite, towerFromUrl, withTower, roofHole, towerSeed
 import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M360 s2: its roof = its own Hollow zone
 import { TowerView } from './tower-view'
 import { buildCrucible, crucibleAllowed, crucibleGround, crucibleFightTerrain, crucibleFightNodes, dropUnderCrucible, crucibleLift, crucibleSpawnPad, withCrucible, CRUCIBLE_SEED, type Crucible } from './crucible-map'   // BETA M493 s2: ?crucible=1 (owner) the Crucible's City floor graybox
-import { CrucibleView } from './crucible-view'
+import { CrucibleView, CrucibleAir } from './crucible-view'
+import { hudZoneOf, sayAllowed, placeNamesOn, minimapOf, drawsWilds, atherSkyOn, crucibleWhere, CRUCIBLE_AIR } from './crucible-zone'   // BETA M493 s9: the Crucible is its own zone
+import { setSayGate } from '../shared/hud-say'
 import { CrucibleQueue } from './crucible-queue-view'   // BETA M493 s7: ?crucibleq=1 the queue panel (every keeper)
 import { matchCode, matchParty, matchSearch } from './crucible-match'   // BETA M493 s6: the match room
 import { crucibleSquads } from './crucible-squads'
@@ -1324,6 +1326,11 @@ function AtherSliceGame() {
   // down on a team pad (&pad=0..19). Graybox only (crucible-map.ts); the site is set once, after the owner answer (below isOwner)
   const [crucibleSite, setCrucibleSite] = useState<{ x: number; z: number; y: number } | null>(null)
   const crucible = useMemo<Crucible | null>(() => crucibleSite && zone.kind === 'wilds' ? buildCrucible(CRUCIBLE_SEED, crucibleSite) : null, [crucibleSite, zone.kind])
+  // BETA M493 s9: with the Crucible up the page IS the Crucible (crucible-zone.ts): no Ather place toasts / minimap / biome line /
+  // sky / Wilds scenery. hz = the zone the HUD + scene speak for; crucibleRef for the per-frame loop.
+  const hz = hudZoneOf(zone.kind, !!crucible), wildsDraw = drawsWilds(hz)
+  const crucibleRef = useRef<Crucible | null>(null); crucibleRef.current = crucible
+  useEffect(() => { if (!crucible) return; setSayGate((_t, k) => sayAllowed('crucible', k)); return () => setSayGate(null) }, [crucible])
   // BETA M402 s5 (?spine=1): once Greg has asked (act 5), BRIGHTSTEAD'S TOWER stands at this same site (reused, not a second one),
   // seeded per keeper (spine-champion.ts champTowerSeed); ?tower=1 keeps its own seed. No city with it (that is ?tower=1's look).
   const champOn = champTowerOn(useSpine())
@@ -1681,7 +1688,7 @@ function AtherSliceGame() {
         if (tt) { const o = ww.offsetOf(tt.name); zn = ZONE_NAME[zonesOf(ww, tt.name)(Math.min(4, Math.floor((lc.px - o.x + 500) / 200)), Math.min(4, Math.floor((lc.pz - o.z + 500) / 200)))] }
         where = zn + (g ? ` · ${g}` : '')
         // the path network: a settlement or the fair names itself on the message line as you walk in
-        const nw = standingRef.current
+        const nw = placeNamesOn(hudZoneOf('wilds', !!crucibleRef.current)) ? standingRef.current : null   // M493 s9: none in the Crucible
         if (nw) {
           const st = settlementAt(nw, lc.px, lc.pz), fr = nearFair(nw, lc.px, lc.pz)
           const camp = !st && !fr && Math.hypot(lc.px - BURR_CAMP.x, lc.pz - BURR_CAMP.z) < BURR_CAMP.r * 2   // M112 s2: the Burrfolk camp
@@ -1710,6 +1717,7 @@ function AtherSliceGame() {
           : f.linked && onPath(f, lc.px, lc.pz) ? 'the path'
           : f.linked && onMeadow(f, lc.px, lc.pz) ? 'the valley' : 'the edge'
       }
+      if (zone.kind === 'wilds' && crucibleRef.current) where = crucibleWhere(crucibleRef.current.floors, lc.px, lc.py, lc.pz)   // M493 s9: the floor, no biome / infection
       setHud({ verb: verbOf(lc), where })
       // M298 s2: the music bus follows where you are (garden / wilds-<biome> / settlements) and any Hollow on you. No sourced track = no-op.
       // BETA M333: a Sorbz set in a Sorbz Cradle REPLACES the area music anywhere on the plot (the bus crossfades the garden track out
@@ -2147,7 +2155,7 @@ function AtherSliceGame() {
   const wps = useWaypoints()   // BETA M399 s1: player waypoints; the picked one is a compass mark
   useEffect(() => { markDrawn('diamond', gregMark && zone.kind === 'glade') }, [gregMark, zone.kind])
   useEffect(() => {
-    marksRef.current = fsOn || tg.on ? [] : zone.kind === 'glade'
+    marksRef.current = fsOn || tg.on || crucible ? [] : zone.kind === 'glade'   // M493 s9: no Ather marks in the Crucible
       ? [{ x: gregInGlade().x, z: gregInGlade().z, color: '#f2cf63', title: 'Gregory' }, { x: GLADE_GATE.x, z: GLADE_GATE.z, color: '#e7c766', title: 'the gate' }]
       : zone.kind === 'plot'
       ? [{ x: GATE.x, z: GATE.z, color: '#e7c766', title: 'the gate' }]
@@ -2164,9 +2172,9 @@ function AtherSliceGame() {
           ...waymarks.filter(w => ww?.byName.has(w.tile)).map(w => { const o = ww!.offsetOf(w.tile); return { x: w.x + o.x, z: w.z + o.z, color: '#6fd3c4', title: 'your waymark' } }),
         ]
     marksRef.current = [...marksRef.current, ...questMarks(zone.kind === 'plot' ? 'ather' : zone.kind)]   // the journal's waymarks (pack.tsx); M67 s1b-2: the Glade has its own (the pool, Greg)
-    if (zone.kind === 'wilds') marksRef.current = [...marksRef.current, ...waypointMarks(wps)]   // BETA M399 s1: the keeper's picked waypoint (fold map dropdown): the player's own pick, so it shows under First Steps + the director too (None clears it)
+    if (zone.kind === 'wilds' && !crucible) marksRef.current = [...marksRef.current, ...waypointMarks(wps)]   // BETA M399 s1: the keeper's picked waypoint (fold map dropdown): the player's own pick, so it shows under First Steps + the director too (None clears it)
     markDrawn('compass', marksRef.current.some(m => (m as { glare?: boolean }).glare))   // M251 s2 probe
-  }, [zone, nearNodes, waymarks, journal, ww, net, standing, fsOn, gladeLayer, tg, carnivalOn, fairWk, wps])
+  }, [zone, nearNodes, waymarks, journal, ww, net, standing, fsOn, gladeLayer, tg, carnivalOn, fairWk, wps, crucible])
   // THE FIRST ERRAND (business/errand.ts, Magii + Alex 11-16): Greg hands the birth letter's gems; the journal points to
   // the school's runesmith, then the Enchant Temple in the Citadel (those waymarks light on the continent page)
   const birth = useBirth(), loadoutNow = useLoadout()
@@ -2931,16 +2939,17 @@ function AtherSliceGame() {
         <ProgramKeeper />
         <PerfGaugeProbe />
         {zone.kind === 'wilds' && <WarmProxies key={epoch} />}   {/* M44: late-mounting shader variants, compiled behind the arrival veil */}
-        {zone.kind === 'wilds' && <ZonePartsView parts={wildsParts} />}   {/* M84 s3b */}
-        {zone.kind === 'wilds' && wildsDecor.length > 0 && <SceneryView items={wildsDecor} drawR={drawR} />}   {/* M293: past the fog not drawn */}
-        {zone.kind === 'wilds' && ww && <ForageView spots={wildsForage} ground={ww.heightAt} focus={pos} />}   {/* M241 */}
+        {wildsDraw && <ZonePartsView parts={wildsParts} />}   {/* M84 s3b */}
+        {wildsDraw && wildsDecor.length > 0 && <SceneryView items={wildsDecor} drawR={drawR} />}   {/* M293: past the fog not drawn */}
+        {wildsDraw && ww && <ForageView spots={wildsForage} ground={ww.heightAt} focus={pos} />}   {/* M241 */}
         {zone.kind === 'glade' && gladeForage.length > 0 && <ForageView spots={gladeForage} ground={gladeZoneGround} focus={pos} />}   {/* M241 */}
-        {zone.kind === 'wilds' && wildsOwnNodes.trees.length > 0 && <GladeNodesView nodes={wildsOwnNodes} focus={poseRef} />}   {/* M85 s1 */}
+        {wildsDraw && wildsOwnNodes.trees.length > 0 && <GladeNodesView nodes={wildsOwnNodes} focus={poseRef} />}   {/* M85 s1 */}
         <OpenHands ref={handsApi} held={rodOut ? <HeldRod /> : <HeldItem id={stance.kind === 'item' ? held : null} />} />
         <FpGun ref={gunApi} />
         <ThirdPersonBody drive={dollDrive} camRef={camRef} />
         {zone.kind === 'plot' && <BuildPointer />}
-        <VoxelDayNight gloomAt={zone.kind === 'wilds' && ww ? (x, z) => ww.canopyAt(x, z) * 0.7 : undefined} shadowFocus={sunFocus} farMul={drawMul} />
+        {!atherSkyOn(hz) && <CrucibleAir {...CRUCIBLE_AIR} />}   {/* M493 s9: the Crucible's own air, not the Ather sky */}
+        {atherSkyOn(hz) && <VoxelDayNight gloomAt={zone.kind === 'wilds' && ww ? (x, z) => ww.canopyAt(x, z) * 0.7 : undefined} shadowFocus={sunFocus} farMul={drawMul} />}
         {zone.kind === 'plot' && <PlotScene owned={owned} pages={pagesNow} linked={cl.frame.linked} />}
         {zone.kind === 'plot' && <Chordstone />}   {/* M188 s2 */}
         {zone.kind === 'plot' && <GreenDressing />}   {/* M208 */}
@@ -2961,25 +2970,25 @@ function AtherSliceGame() {
           heal={n => { if (zoneRef.current === 'wilds') eatQueue.current.push(n); else { const v = vitalsRef.current; v.hp = Math.min(v.hpMax, v.hp + n) } }} />   {/* M434: Mend's orbs */}
         <BubbleView me={() => poseRef.current} ground={ground} net={!!mpZone && !clusterRoom} chord={!!party} />   {/* M451: Threshold's bubble */}
         {zone.kind === 'plot' && cover !== 'none' && <GroundCover cover={cover} ground={ground} skip={coverSkip} focus={poseRef} />}
-        {zone.kind === 'wilds' && ww && <WildsBladeGrass ww={ww} net={net} focus={poseRef} />}   {/* BETA M285 */}
+        {wildsDraw && ww && <WildsBladeGrass ww={ww} net={net} focus={poseRef} />}   {/* BETA M285 */}
         {zone.kind === 'wilds' && wildsTrees && <ForestryFX ww={wildsTrees} aim={aimRef} fx={fxRef} ground={ground} />}
         {zone.kind === 'wilds' && <><ChannelFocus focus={focusRef} /><GatherTether ref={tetherRef} /></>}
         {zone.kind === 'wilds' && ww && <ProspectingFX ww={ww} aim={cAimRef} fx={cFxRef} ground={ground} mineable={c => mineCheck(c.kind, c.id).ok} />}
         {zone.kind === 'wilds' && ww && <RinningFX ease={easeOf(toolsRef.current.rinning)} waterY={WILDS_WATER_Y} isWater={rinWaterAt} roll={rinRoll} rarer={rinRarer} api={rinApi} holding={reelHold} out={held === BAIT && !!toolsRef.current.rinning} onCatch={onCatch} onGone={onGone} />}
-        {zone.kind === 'wilds' && ww && [...ww.loaded].map(([name, T]) => { const t = ww.byName.get(name)!; return <group key={name} position={[t.tx * TILE_M, 0, t.ty * TILE_M]}><WildsScene W={T} waymarks={waymarks} infected={infectedSet} focus={poseRef} off={{ x: t.tx * TILE_M, z: t.ty * TILE_M }} />{net && <TilePaths net={net} W={T} off={{ x: t.tx * TILE_M, z: t.ty * TILE_M }} />}</group> })}
-        {zone.kind === 'wilds' && ww && net && ather2FromUrl(location.search) && <SettlementGateView gates={gatesNow()} heightAt={ww.heightAt} focus={pos} />}
+        {wildsDraw && ww && [...ww.loaded].map(([name, T]) => { const t = ww.byName.get(name)!; return <group key={name} position={[t.tx * TILE_M, 0, t.ty * TILE_M]}><WildsScene W={T} waymarks={waymarks} infected={infectedSet} focus={poseRef} off={{ x: t.tx * TILE_M, z: t.ty * TILE_M }} />{net && <TilePaths net={net} W={T} off={{ x: t.tx * TILE_M, z: t.ty * TILE_M }} />}</group> })}
+        {wildsDraw && ww && net && ather2FromUrl(location.search) && <SettlementGateView gates={gatesNow()} heightAt={ww.heightAt} focus={pos} />}
         {ww && <DeathPack active={zone.kind === 'wilds'} />}
         {zone.kind === 'wilds' && ww && held === 'waymark' && !panel && <WaymarkGhost pose={plantPose} height={ww.heightAt} verdict={(x, z) => plantVerdict({ x, z })} onWhy={setWmWhy} />}
         {zone.kind === 'wilds' && ww && <GroundLoot keeper={lootKeeper} ground={ground} can={lootCan} />}
-        {zone.kind === 'wilds' && tower && <TowerView tower={tower} />}   {/* M360 s1 */}
-        {zone.kind === 'wilds' && btower && <TowerView tower={btower} survivors={false} probe="__btower" name="m396-btower" shadowR={40} />}   {/* BETA M396 s5: Brightstead's plaza tower */}
+        {wildsDraw && tower && <TowerView tower={tower} />}   {/* M360 s1 */}
+        {wildsDraw && btower && <TowerView tower={btower} survivors={false} probe="__btower" name="m396-btower" shadowR={40} />}   {/* BETA M396 s5: Brightstead's plaza tower */}
         {crucible && <CrucibleView c={crucible} />}   {/* M493 s2 */}
-        {zone.kind === 'wilds' && city && <CityView city={city} />}   {/* M360 s6 */}
-        {zone.kind === 'wilds' && lostRuins.length > 0 && <LostGroundsView ruins={lostRuins} wakes={lostWakes} now={lostClock} />}   {/* M384 s1 */}
-        {zone.kind === 'wilds' && ww && <><CloudReefs layout={reefLayout} /><CloudDeck squares={deckLayout} size={TILE_M} y={WILDS_WATER_Y - 0.1} /><HorizonRing y={WILDS_WATER_Y} /></>}   {/* M24: the sea turns to cloud past the map */}
+        {wildsDraw && city && <CityView city={city} />}   {/* M360 s6 */}
+        {wildsDraw && lostRuins.length > 0 && <LostGroundsView ruins={lostRuins} wakes={lostWakes} now={lostClock} />}   {/* M384 s1 */}
+        {wildsDraw && ww && <><CloudReefs layout={reefLayout} /><CloudDeck squares={deckLayout} size={TILE_M} y={WILDS_WATER_Y - 0.1} /><HorizonRing y={WILDS_WATER_Y} /></>}   {/* M24: the sea turns to cloud past the map */}
         {zone.kind === 'glade' && <><MoonwellPool ground={ground} stowed={() => stanceRef.current.kind === 'stowed'} /><GladeLots ground={gladeLand} /></>}   {/* M67 s1b-2: the Glade's backdrop in Greg's garden */}
         {zone.kind === 'glade' && <GladeGreg land={gladeLand} loaded={(x, z) => { const y = gladeZoneGround(x, z); return Number.isFinite(y) ? y : null }} tour={tour} hold={panel?.kind === 'talk' || panel?.kind === 'greg'} keeper={poseRef} onArrive={onTourArrive} live={gregLive} />}
-        {zone.kind === 'wilds' && ww && <FogCull>{/* M293 s5: each settlement / tent / house / figure past the fog is not drawn (shared/fog-cull.ts) */}
+        {wildsDraw && ww && <FogCull>{/* M293 s5: each settlement / tent / house / figure past the fog is not drawn (shared/fog-cull.ts) */}
         {standing && <Settlements net={standing} loaded={(x, z) => ww.tileAtPoint(x, z) ? ww.heightAt(x, z) : null} />}
         <FirstSettlement loaded={(x, z) => ww.tileAtPoint(x, z) ? ww.heightAt(x, z) : null} />   {/* M70 s1 */}
         {net && tentsOf(net).map((t, i) => ww.tileAtPoint(t.x, t.z) && <BigTop key={i} fair={t} sign={tentLabel(t)} y={ww.heightAt(t.x, t.z)} />)}{/* M233: every tent */}
@@ -3027,7 +3036,7 @@ function AtherSliceGame() {
         // (Keepstones, furniture, bait), and HearthHotbar drops the selected slot's light while dimmed (selected = i === sel && !dimmed)
         dimmed={false} input={!panel && !fade && !optionsOpen && !building && !cutOn} fight={!!chud?.champ}
         cutscene={cut.view ? { view: cut.view, panels: cutPanels, next: cut.next, skip: cut.skip, words: { more: ANSWERS.more, done: ANSWERS.bye, skip: 'Skip' }, phone: hudSize === 'phone' } : undefined}
-        minimap={ww && zone.kind !== 'glade' && <AtherMiniMap size={hudSize} zone={zone.kind} world={ww} wrev={wrev} fog={fog} tileOff={tileOff} pose={poseRef} waymarks={waymarks} regionsByTile={regionsByTile} cluster={cl.frame}
+        minimap={ww && minimapOf(hz) === 'ather' && zone.kind !== 'glade' && <AtherMiniMap size={hudSize} zone={zone.kind} world={ww} wrev={wrev} fog={fog} tileOff={tileOff} pose={poseRef} waymarks={waymarks} regionsByTile={regionsByTile} cluster={cl.frame}
           owned={owned} onExpand={() => setPanel({ kind: 'map', view: 'ather', travel: false })} quest={fsOn} />}
         status={[
           { label: hud.where },

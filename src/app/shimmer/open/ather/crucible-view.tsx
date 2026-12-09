@@ -127,3 +127,23 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
   }, [match, gl, arena, net])
   return <instancedMesh ref={ref} args={[geo, mat, net ? match.bots.length : bots.length]} frustumCulled={false} name="m493-squads" />
 }
+
+/** BETA M493 s9: THE CRUCIBLE'S OWN AIR, mounted INSTEAD of the Ather sky (VoxelDayNight) while the Crucible is up
+ *  (crucible-zone.ts atherSkyOn): a dark neutral backdrop, no sky dome, fog that starts past the whole City (CRUCIBLE_AIR) so
+ *  the map reads from above and from outside the pyramid, and its own plain light (graybox: the gold bell light is later). */
+export function CrucibleAir({ bg, fogNear, fogFar }: { bg: string; fogNear: number; fogFar: number }) {
+  const scene = useThree(t => t.scene)
+  useLayoutEffect(() => {
+    const prevBg = scene.background, prevFog = scene.fog
+    const fog = new THREE.Fog(bg, fogNear, fogFar)
+    scene.background = new THREE.Color(bg); scene.fog = fog
+    const w = window as unknown as { __fog?: THREE.Fog; __crucibleAir?: unknown }; w.__fog = fog
+    w.__crucibleAir = { bg, near: fog.near, far: fog.far }
+    return () => { scene.background = prevBg; scene.fog = prevFog; if (w.__fog === fog) delete w.__fog; delete w.__crucibleAir }
+  }, [scene, bg, fogNear, fogFar])
+  return <>
+    <hemisphereLight args={['#e9e4d8', '#3d3b37', 1.1]} />
+    <directionalLight position={[180, 320, 120]} intensity={1.6} />
+    <ambientLight intensity={0.25} />
+  </>
+}

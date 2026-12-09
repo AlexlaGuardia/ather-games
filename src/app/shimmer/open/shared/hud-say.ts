@@ -27,8 +27,16 @@ let nextId = 1
 const subs = new Set<() => void>()
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000
 
+/** BETA M493 s9: a page-level gate on the message line (the Crucible drops Ather place toasts, ather/crucible-zone.ts sayAllowed).
+ *  Setting one also drops the lines already up that it would refuse (a 'The Wilds' said before the Crucible came up). null = off. */
+let gate: ((text: string, kind: SayKind) => boolean) | null = null
+export function setSayGate(f: ((text: string, kind: SayKind) => boolean) | null) {
+  gate = f
+  if (f) { const n = lines.length; lines = lines.filter(l => f(l.text, l.kind)); if (lines.length !== n) subs.forEach(s => s()) }
+}
 export function hudSay(text: string, kind: SayKind = 'info', ttl = TTL[kind], at = now()) {
   if (!text) return
+  if (gate && !gate(text, kind)) return
   if (kind === 'morel' && introFirst?.()) ttl = Math.max(ttl, TTL.caption)
   // an item line replaces the last one; the same text twice in a row refreshes instead of stacking
   let next = kind === 'item' ? lines.filter(l => l.kind !== 'item') : lines.filter(l => !(l.text === text && l.kind === kind))
