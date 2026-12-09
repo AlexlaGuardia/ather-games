@@ -1,13 +1,13 @@
 // ── M406 s3 OPEN-WORLD HIDE, on the live page at 1280 (play lane 12-04) ─────────────────────────────────────────────────
 // A fresh profile born of Mist picks Monsoon Veil on the glove. In the Wilds (?waymark=greg&hollowtest=4, the M361 harness: the keeper
 // cannot go down) a Hollow chases the keeper; X lays the storm cloud 5 m away; the keeper steps INTO it: the chaser loses track and no
-// Hollow outside hunts while the keeper stays in. A Hollow put inside the cloud (harness move) still hunts. When the cloud ends (12 s
-// on the combat clock), tracking resumes. EliteDesk only (the Wilds never render in the box browser):
+// Hollow outside hunts while the keeper stays in. A Hollow put inside the cloud (harness move) still hunts. When the hide ends (5 s
+// on the combat clock since M406 s4, Alex 12-08; was the storm's 12 s), tracking resumes. EliteDesk only (the Wilds never render in the box browser):
 //   tools/edesk-check.sh scripts/m406s3-hide-check.mts   [--url https://ather.games] [--out docs/looks/m406-s3-2026-12-04]
 import { mkdirSync } from 'node:fs'
 import puppeteer, { type Page } from 'puppeteer-core'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m406-s3-2026-12-04')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m406-s4-2026-12-09')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -81,6 +81,7 @@ try {
         A.look(Math.atan2(-dx, -dz), Math.atan2(gy - e.y, Math.hypot(dx, dz))) }, P)
       await sleep(400)
     }
+    const castClock: number = await p.evaluate(() => (window as any).__ather.combat().clock ?? 0)   // M406 s4: game time at the cast
     await p.keyboard.press('KeyX')
     const laid = await poll(() => p.evaluate(() => ((window as any).__ather.combat().hides ?? []).length > 0), 5000)
     const read = () => p.evaluate((id: number) => { const A = (window as any).__ather, C = A.combat(), st = A.state(), z = (C.hides ?? [])[0]
@@ -91,7 +92,9 @@ try {
         outChasing: z ? (C.hollows as any[]).filter(o => o.hp > 0 && !o.root && Math.hypot(o.x - z.x, o.z - z.z) > z.r && o.state !== 'wander').length : -1 } }, chaser)
     let r = await read()
     console.log(`   cloud ${JSON.stringify(r)}`)
-    ok(laid && !!r.z && r.z.move === 'monsoon-veil' && Math.abs(r.z.r - 3.5) < 1e-6 && r.z.left > 9, `5. X laid Monsoon Veil's hiding cloud, r ${r.z?.r} (openAreaRadius), ${r.z?.left.toFixed(1)} s left`)
+    const zUntil = r.z ? r.z.left + r.clock : -1, hideS = zUntil - castClock
+    ok(laid && !!r.z && r.z.move === 'monsoon-veil' && Math.abs(r.z.r - 3.5) < 1e-6, `5. X laid Monsoon Veil's hiding cloud, r ${r.z?.r} (openAreaRadius), ${r.z?.left.toFixed(1)} s left`)
+    ok(hideS >= 5 - 1e-6 && hideS <= 5.5, `5. M406 s4: the hide lasts 5 s of game time from the cast (until - clock at X = ${hideS.toFixed(2)} s; was 12)`)
     ok(!r.meIn && r.ch?.state !== 'wander', `5. the keeper is OUTSIDE the cloud and the Hollow still hunts (${r.ch?.state})`)
     await p.screenshot({ path: `${out}/a-cloud-laid.png` })
     // step INTO the cloud
@@ -101,7 +104,7 @@ try {
     ok(lostIt, `6. stepped into the cloud: the chasing Hollow lost track (${r.ch?.state}, ${r.ch?.d.toFixed(1)} m, in cloud ${r.ch?.inZ})`)
     await p.screenshot({ path: `${out}/b-hidden-in-cloud.png` })
     let reacq = 0, samples = 0
-    for (let i = 0; i < 8; i++) { await nudge(p); await sleep(700); const q = await read(); if (!q.z || !q.meIn) break; samples++; if (q.outChasing > 0) reacq++ }
+    for (let i = 0; i < 8; i++) { await nudge(p); await sleep(350); const q = await read(); if (!q.z || !q.meIn) break; samples++; if (q.outChasing > 0) reacq++ }
     ok(samples >= 4 && reacq === 0, `6. while hidden no Hollow outside the cloud hunts (${samples} samples, ${reacq} with a hunter outside)`)
     // a Hollow INSIDE the cloud still sees the keeper: walk the chaser in (harness move) and watch it wind up
     await p.evaluate((id: number) => { const A = (window as any).__ather, C = A.combat(), st = A.state(), h = (C.hollows as any[]).find(o => o.id === id)
@@ -126,6 +129,7 @@ try {
     r = await read()
     console.log(`   cloud gone after +${(r.clock - c0).toFixed(1)} s combat clock (${((Date.now() - w0) / 1000).toFixed(1)} s wall)`)
     ok(gone, '8. the cloud ended')
+    ok(gone && r.clock >= zUntil - 0.05 && r.clock - zUntil < 1, `8. M406 s4: it ended at its 5 s mark (combat clock ${r.clock.toFixed(2)}, until ${zUntil.toFixed(2)}, ${(r.clock - castClock).toFixed(2)} s after the cast)`)
     await p.evaluate((id: number) => { const A = (window as any).__ather, C = A.combat(), st = A.state(), h = (C.hollows as any[]).find(o => o.id === id)
       if (h && Math.hypot(h.x - st.px, h.z - st.pz) > 14) { h.x = st.px + 9; h.z = st.pz } }, chaser)
     const resumed = await poll(async () => { await nudge(p); return p.evaluate(() => { const A = (window as any).__ather, st = A.state()

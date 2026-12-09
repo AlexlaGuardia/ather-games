@@ -18,7 +18,7 @@
 //                             hurtKeeper), it pops at 0 and the field goes. Overpressure's wardMend / flaw / backlash: not here.
 //                No open-world meaning, so not done: fieldShps (the keeper has no shield), surgeMult (Exhale's surge is the page's).
 //   hides      — M406 s3: a status OR field cast whose spec hides (Monsoon Veil, Hush) also lays a hiding cloud (c.hides) at its disc,
-//                openAreaRadius across, for areaSecs: a keeper inside is lost to Hollows outside it (combat.ts hiddenFrom / stepCombat).
+//                openAreaRadius across, for min(areaSecs, HIDE_SECS = 5 s, M406 s4): a keeper inside is lost to Hollows outside it (combat.ts hiddenFrom / stepCombat).
 //   terrain    — the spec's shape (wall / ring / block / ledge, engine/conjured-terrain.ts shapeCells) rises at the aim point, shapeHeight
 //                tiers (1 tier = 1 m here) tall, for areaSecs. Hollows cannot step into its cells and Hollow spit stops on it.
 //                Pillar Tomb also lays its statuses on the Hollow nearest the aim and rises around it. NOT done (no hook here):
@@ -414,9 +414,12 @@ export const channelAim = (T: Terrain, eye: V3, dir: V3, range = 12) => aimPoint
 
 export const MAX_PIECES = 6
 
-/** M406 s3: lay a hiding cloud (combat.ts HideZone) at the cast's disc for the spec's areaSecs. Spirits never cast here: keepers only. */
+/** M406 s4 (Alex 12-08: 5 s): how long a hiding cloud keeps a keeper lost to Hollows outside it, seconds on the combat clock. Was the
+ *  spec's areaSecs (Monsoon Veil 12 s: too long). The cloud's own statuses (MV's vulnerable) still last areaSecs; only the hide ends. */
+export const HIDE_SECS = 5
+/** M406 s3: lay a hiding cloud (combat.ts HideZone) at the cast's disc for min(areaSecs, HIDE_SECS). Spirits never cast here: keepers only. */
 function layHide(c: Combat, spec: CastSpec, p: { x: number; z: number }, r: number) {
-  c.hides = [...(c.hides ?? []), { x: p.x, z: p.z, r, until: (c.clock ?? 0) + Math.max(1, spec.areaSecs), moveId: spec.moveId }]
+  c.hides = [...(c.hides ?? []), { x: p.x, z: p.z, r, until: (c.clock ?? 0) + Math.max(1, Math.min(spec.areaSecs, HIDE_SECS)), moveId: spec.moveId }]
 }
 
 // ── M407 s3 GREY ARENA (RULED athernyx b4c76b7) ─────────────────────────────────────────────────────────────────────────

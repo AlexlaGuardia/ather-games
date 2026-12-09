@@ -1,9 +1,9 @@
 // npx tsx src/app/shimmer/open/ather/combat-hide.test.ts
 // M406 s3 OPEN-WORLD HIDE: a keeper move whose spec `hides` (Monsoon Veil, Hush) lays a hiding cloud in the Wilds. A keeper inside
 // it is lost to Hollows OUTSIDE it (no acquire, a chase drops); a Hollow INSIDE still sees and hits them. The cloud's radius is
-// cast.ts openAreaRadius (one rule); it ends at areaSecs, and leaving it ends the hide at once.
+// cast.ts openAreaRadius (one rule); it ends at min(areaSecs, HIDE_SECS) (M406 s4, Alex 12-08: 5 s), and leaving it ends the hide at once.
 import { newCombat, spawnHollow, stepCombat, fxOn, hiddenFrom, type Terrain, type HideZone } from './combat'
-import { runCast } from './combat-casts'
+import { runCast, HIDE_SECS } from './combat-casts'
 import { castForMove, openAreaRadius } from '../../play3d/cast'
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  ✗', m) } }
@@ -30,7 +30,9 @@ const run = (c: ReturnType<typeof newCombat>, secs: number, at = feet) => { for 
   const c = newCombat(1), mv = castForMove('monsoon-veil')
   runCast(c, T, eye, under, mv)
   ok(c.hides?.length === 1 && Math.abs(c.hides[0].r - openAreaRadius(mv)) < 1e-9, `B. MV cloud r = openAreaRadius (${c.hides?.[0]?.r} vs ${openAreaRadius(mv)})`)
-  ok(Math.abs((c.hides?.[0]?.until ?? 0) - mv.areaSecs) < 1e-9, `B. MV cloud lasts areaSecs (${c.hides?.[0]?.until})`)
+  ok(HIDE_SECS === 5, `B. the hide window is 5 s (Alex 12-08) (${HIDE_SECS})`)
+  ok(Math.abs((c.hides?.[0]?.until ?? 0) - 5) < 1e-9, `B. MV hides for 5 s, not its 12 s areaSecs (${c.hides?.[0]?.until})`)
+  ok(mv.areaSecs === 12, `B. MV's storm itself still stands areaSecs 12 (${mv.areaSecs})`)
   ok(Math.hypot(c.hides![0].x, c.hides![0].z) < 0.5, 'B. aimed at the feet, the cloud holds the keeper')
   const c2 = newCombat(1); runCast(c2, T, eye, under, castForMove('hush'))
   ok(c2.hides?.length === 1 && Math.abs(c2.hides[0].r - openAreaRadius(castForMove('hush'))) < 1e-9, 'B. Hush lays a hiding cloud too')
@@ -46,7 +48,7 @@ const run = (c: ReturnType<typeof newCombat>, secs: number, at = feet) => { for 
   run(c, 0.1)
   ok(st(h) === 'wander', `C. outside Hollow dropped the chase (${h.state})`)
   let acquired = false
-  for (let t = 0; t < 6; t += 0.05) { stepCombat(c, T, feet, 0.05); if (st(h) !== 'wander' && Math.hypot(h.x, h.z) > (c.hides?.[0]?.r ?? 0)) acquired = true }
+  for (let t = 0; t < HIDE_SECS - 0.3; t += 0.05) { stepCombat(c, T, feet, 0.05); if (st(h) !== 'wander' && Math.hypot(h.x, h.z) > (c.hides?.[0]?.r ?? 0)) acquired = true }
   ok(!acquired, 'C. outside Hollow never re-acquired while the cloud stood (keeper well inside notice range)')
   ok(!fxOn(h, 'vulnerable'), 'C. the storm did not strike a Hollow outside it')
 }
@@ -63,15 +65,19 @@ const run = (c: ReturnType<typeof newCombat>, secs: number, at = feet) => { for 
   ok(hunted, `D. inside Hollow still wound up on the keeper (${h.state})`)
   ok(c.keeper.hp < hp, `D. inside Hollow still hurt the keeper (${hp} -> ${c.keeper.hp})`)
 }
-// E. the cloud ends at areaSecs: tracking resumes
+// E. the hide ends at 5 s (M406 s4), well before MV's 12 s storm: tracking resumes; Hush (6 s) is cut to 5 s too
 {
   const c = newCombat(1), h = spawnHollow(c, T, 0, -12); h.state = 'wander'
   runCast(c, T, eye, under, castForMove('monsoon-veil'))
-  run(c, castForMove('monsoon-veil').areaSecs - 0.5)
+  run(c, 5 - 0.5)
+  ok(c.hides?.length === 1 && st(h) === 'wander', `E. still hidden at 4.5 s (${c.hides?.length}, ${h.state})`)
   const before = h.state
   run(c, 1.5)
   ok(!c.hides?.length, 'E. the cloud expired out of c.hides')
   ok(before === 'wander' && st(h) !== 'wander', `E. tracking resumed after the cloud (${before} -> ${h.state})`)
+  ok((c.clock ?? 0) < castForMove('monsoon-veil').areaSecs - 5, `E. resumed at ${c.clock?.toFixed(1)} s, long before the 12 s storm ends`)
+  const c2 = newCombat(1); runCast(c2, T, eye, under, castForMove('hush'))
+  ok(Math.abs((c2.hides?.[0]?.until ?? 0) - 5) < 1e-9, `E. Hush hides 5 s (areaSecs ${castForMove('hush').areaSecs}) (${c2.hides?.[0]?.until})`)
 }
 // F. stepping OUT of the cloud ends the hide at once
 {
