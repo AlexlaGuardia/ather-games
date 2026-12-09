@@ -33,13 +33,16 @@ try {
   await p.goto(`${URL0}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'networkidle2', timeout: 30_000 })
   await p.goto(`${URL0}/shimmer/dev/sounds`, { waitUntil: 'networkidle2', timeout: 30_000 }); await sleep(1000)
   for (const c of CABS) {
-    const area = `arcade-${c}`, want = rows.filter(r => r.area === area && r.status === 'proposed')
+    const area = `arcade-${c}`, all = rows.filter(r => r.area === area), want = all.filter(r => r.status === 'proposed')
+    // c1: the NEW group holds exactly the still-unvoted (proposed) rows; Alex's votes (yay/nay) move rows out of it, so 0 is fine once all are voted
     const seen = await p.evaluate((a: string) => [...document.querySelectorAll(`[data-section="new"] [data-group="${a}"] [data-sound]`)].map(e => ({ id: e.getAttribute('data-sound'), takes: e.querySelectorAll('[data-take]').length })), area)
-    ok(want.length >= 7 && seen.length === want.length && want.every(w => seen.some(s => s.id === w.id)), `c1 ${area}: its own NEW group, ${seen.length}/${want.length} rows`)
-    // s1b: rows gained takes 3-4, so the count is the row's own file count (was === 2)
-    ok(seen.length > 0 && seen.every(s => s.takes === (want.find(w => w.id === s.id)?.files?.length ?? -1) && s.takes >= 2), `c2 ${area}: every row shows all its takes (2+)`)
+    ok(all.length >= 7 && seen.length === want.length && want.every(w => seen.some(s => s.id === w.id)), `c1 ${area}: ${all.length} committed rows, NEW group holds the ${want.length} unvoted ones (${seen.length} shown)`)
+    // c2: every committed row of the cabinet (any vote status) shows all its takes anywhere on the page
+    const shown = await p.evaluate((ids: string[]) => ids.map(i => ({ id: i, takes: Math.max(0, ...[...document.querySelectorAll(`[data-sound="${i}"]`)].map(e => e.querySelectorAll('[data-take]').length)) })), all.map(r => r.id))
+    ok(all.length > 0 && shown.every(s => s.takes === (all.find(w => w.id === s.id)?.files?.length ?? -1) && s.takes >= 2), `c2 ${area}: every row shows all its takes (2+)`)
     // c3 play the first row's second take, expect its mp3 fetched
-    const first = want[0], take = first.files![1]
+    const first = all[0]; if (!first?.files?.[1]) { ok(false, `c3 ${area}: no row with a second take`); continue }
+    const take = first.files[1]
     await p.evaluate((i: string) => { (document.querySelectorAll(`[data-sound="${i}"] [data-take-play]`)[1] as HTMLButtonElement)?.click() }, first.id)
     for (let k = 0; k < 30 && !got.includes(take); k++) await sleep(200)
     ok(got.includes(take), `c3 ${area}: Play on ${first.id} take 2 fetched ${take}`)
