@@ -28,8 +28,9 @@ import { COURSE_PAR, fmtPar } from '../src/app/shimmer/open/shared/spine'
 import { hallVeyra, inHall, type HallFrame } from '../src/app/shimmer/open/continent/station-cut'
 import { STEADY_N, STEADY_DT, SETTLE_MAX_S, GLOVE_S } from '../src/app/shimmer/open/continent/station-open'   // M516 / M521 reshoot
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const rs516 = 'docs/looks/m516-2026-12-09/reshoot'   // review-M516's two frames (12-09)
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m432-2026-12-05'), only = flag('--only', '')
-mkdirSync(out, { recursive: true })
+mkdirSync(out, { recursive: true }); mkdirSync(rs516, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const ARGS = ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800']
@@ -114,6 +115,10 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
     await sleep(800); const bdLook = await backdrop()
     ok(!!bdLook?.full && /radial-gradient/.test(bdLook.bg), `${tag}. M516: the creator sits on the ritual's dark backdrop (${JSON.stringify(bdLook)})`)
     await shot('m516-1-creator.jpg')
+    // review-M516 reshoot (a): the creator once its portrait (an R3F canvas) has had time to draw on this box
+    await poll(() => p.evaluate(() => { const c = document.querySelector('[data-creator-preview] canvas, canvas[data-creator-preview]') as HTMLCanvasElement | null; return !!c && c.width > 0 && c.height > 0 }), 20000); await sleep(8000)
+    console.log(`  ${tag} creator preview: ${JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('canvas')].map(c => ({ w: c.width, h: c.height, pv: !!c.closest('[data-creator-preview]') }))))}`)
+    await p.screenshot({ path: `${rs516}/${tag}-m516-1b-creator-portrait.jpg`, type: 'jpeg', quality: 82 }).catch(() => {})
     await (await p.$('[data-creator-done]'))?.click()
     await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth-kit"]')), 8000); await sleep(600)
     const bdKit = await backdrop()
@@ -125,6 +130,10 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   ok(await poll(async () => /\/shimmer\/open\/continent/.test(p.url()), 120000), `${tag}. after creation the keeper is sent to the continent (${p.url()})`)
   // record every opening step + line as it is drawn (a ~3 fps box can miss a 3 s line between two reads)
   ok(await poll(() => ev(() => !!(window as any).__open?.state()), 240000), `${tag}. the opening runs (__open)`)
+  // review-M516 reshoot (b): one frame after the dark hop, the scene settling, BEFORE open-1's first card
+  { const pre = await poll(() => ev(() => { const st = (window as any).__open?.state?.(); return !!st && st.step === 'open-1' && !!st.settle && st.settle.calm >= 2 && !document.querySelector('[data-open-card]') }), 20000)
+    console.log(`  ${tag} pre-card settle frame: ${pre} ${JSON.stringify(await ev(() => (window as any).__open?.state?.()?.settle ?? null))}`)
+    await p.screenshot({ path: `${rs516}/${tag}-m516-4-settled-before-card.jpg`, type: 'jpeg', quality: 82 }).catch(() => {}) }
   console.log(`  ${tag} on the continent: ${p.url()}`)
   await sleep(2000)   // the opening's steps + lines are recorded from the document's first frame (see the recorder at the top of leg)
   // the pad's first input during open-1 (a stick past PAD_TAKE_STICK takes the game: the cards then name the sticks). The right
