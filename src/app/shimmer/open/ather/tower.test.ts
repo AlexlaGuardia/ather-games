@@ -1,6 +1,7 @@
 // M360 s1: the graybox tower, walked by numbers. Run: npx tsx src/app/shimmer/open/ather/tower.test.ts
-import { buildTower, climbGraph, towerSurvivors, SURVIVORS_PER_FLOOR, TOWER_CELL, pickLayouts, towerRng, pickTowerSite, towerFromUrl, floorTag, TOWER_FLOORS_MIN, TOWER_FLOORS_MAX, TOWER_LAYOUTS, GROUND_LAYOUTS, SURVIVOR_LAYOUTS, towerSeedFromUrl, TOWER_SEED, pathHits, TOWER_SLAB, type Tower, type TowerPart, type TowerPoint } from './tower'
+import { buildTower, climbGraph, towerSurvivors, SURVIVORS_PER_FLOOR, TOWER_CELL, pickLayouts, towerRng, pickTowerSite, towerFromUrl, floorTag, TOWER_FLOORS_MIN, TOWER_FLOORS_MAX, TOWER_LAYOUTS, GROUND_LAYOUTS, SURVIVOR_LAYOUTS, towerSeedFromUrl, TOWER_SEED, pathHits, TOWER_SLAB, CORE_ROWS, TOWER_PART_BUDGET, SHAPE_TRIES, towerSilhouette, towerShapeFromUrl, SILHOUETTE_KINDS, type Tower, type TowerPart, type TowerPoint } from './tower'
 import { terrainWorld, type Shape } from '../terrain-world'
+import { createHash } from 'node:crypto'
 import { createLoco, tickLocomotion, type LocoState } from '../shared/locomotion'
 
 let pass = 0
@@ -17,7 +18,9 @@ for (const g of [flat, slope]) {
 }
 // ★ M360 s8: THE GENERATOR over N = 50 seeds (the tutorial spine's champion tower, Alex 12-03)
 const seeds = ['m360-s1', ...Array.from({ length: 49 }, (_, k) => `s8-${k}`)]
-const built = new Map(seeds.map(s => [s, buildTower(s, { x: 0, z: 0 })]))
+// ★ M360 s9: every spec below runs on the SHAPED towers (the ?tower=1 silhouettes); the box (shape off) is the s8 golden further down
+const SH = { shape: true }
+const built = new Map(seeds.map(s => [s, buildTower(s, { x: 0, z: 0 }, () => 0, SH)]))
 const T = (s: string) => built.get(s)!
 ok(new Set(seeds.map(s => sig(T(s)))).size === seeds.length, 'two seeds built the same tower')
 // no two seeds stack the same floor sequence
@@ -54,7 +57,14 @@ for (const s of seeds) {
   for (let n = 0; n < F; n++) {
     const eye = t.floorY(n) + 2.5
     let solid = 0, all = 0
-    for (let x = t.x0 + 0.25; x < t.x0 + t.w; x += 0.5) { all++; if (t.solids(x, eye, t.z0 + t.d - 0.25, x, eye, t.z0 + t.d - 0.25).some(b => b.kind === 'shell' || b.kind === 'pier')) solid++ }
+    // (s9: the far face = each column's far-most outline cell, the silhouette's back edge)
+    for (let x = t.x0 + 0.25; x < t.x0 + t.w; x += 0.5) {
+      const i = Math.floor((x - t.x0) / TOWER_CELL); let jf = -1
+      for (let j = 0; j < t.nz; j++) if (t.outline[n][i + j * t.nx]) jf = j
+      if (jf < 0) continue
+      const z = t.z0 + (jf + 1) * TOWER_CELL - 0.25
+      all++; if (t.solids(x, eye, z, x, eye, z).some(b => b.kind === 'shell' || b.kind === 'pier')) solid++
+    }
     ok(solid / all < 0.35, `${s}: floor ${n}'s far face is ${Math.round(solid / all * 100)}% wall at eye height`)
   }
 }
@@ -135,7 +145,7 @@ const segDist = (px: number, pz: number, a: TowerPoint, b: TowerPoint) => {
   return Math.hypot(px - (a.x + dx * u), pz - (a.z + dz * u))
 }
 for (const s of seeds) {
-  const t = buildTower(s, { x: 100, z: -40 }, slope), g = climbGraph(t), before = JSON.stringify(g.route)
+  const t = buildTower(s, { x: 100, z: -40 }, slope, SH), g = climbGraph(t), before = JSON.stringify(g.route)
   const v = towerSurvivors(t, g)
   ok(JSON.stringify(towerSurvivors(t)) === JSON.stringify(v), `${s}: survivors not deterministic`)
   ok(JSON.stringify(climbGraph(t).route) === before && g.reached === t.floors, `${s}: placing survivors changed the walk`)
@@ -204,8 +214,8 @@ function walkRoute(t: Tower, ground: (x: number, z: number) => number): { reache
   }
   return { reached: k, at: s, why: '' }
 }
-for (const [name, g] of [['flat', flat], ['slope', slope]] as const) for (const sd of ['m360-s1', 'b', 'e', 's8-1', 's8-2', 's8-3', 's8-4']) {
-  const t = buildTower(sd, { x: 100, z: -40 }, g)
+for (const [name, g] of [['flat', flat], ['slope', slope]] as const) for (const [sd, sh] of [['m360-s1', SH], ['m360-s1', {}], ['b', SH], ['e', SH], ['s8-1', SH], ['s8-2', SH], ['s8-3', SH], ['s8-4', SH], ['s8-4', {}], ['s8-7', SH], ['s8-9', SH]] as const) {
+  const t = buildTower(sd, { x: 100, z: -40 }, g, sh)
   const w = walkRoute(t, g)
   ok(w.reached === t.route.length, `${sd}/${name}: ${w.why} at (${w.at.px.toFixed(1)}, ${w.at.py.toFixed(1)}, ${w.at.pz.toFixed(1)})`)
   ok(Math.abs(w.at.py - t.roofY) < 0.05, `${sd}/${name}: ended at y ${w.at.py.toFixed(2)}, the roof is ${t.roofY.toFixed(2)}`)
@@ -217,6 +227,102 @@ for (const [name, g] of [['flat', flat], ['slope', slope]] as const) for (const 
   ok(gone.size > 20, 'the mutation took no steps away')
   const w = walkRoute(cut, flat)
   ok(w.reached < t0.route.length, 'floor 2 with no stair did not stop the walk (the walk test cannot see a broken stair)')
+}
+
+
+// ── ★ M360 s9: THE OUTSIDE SILHOUETTE (Alex 12-08: every tower shared one box): setbacks, odd footprints, rooflines, by the seed ──
+const inCell = (t: Tower, o: Uint8Array, x: number, z: number) => { const i = Math.floor((x - t.x0) / TOWER_CELL), j = Math.floor((z - t.z0) / TOWER_CELL); return i >= 0 && j >= 0 && i < t.nx && j < t.nz && !!o[i + j * t.nx] }
+/** the part's footprint (its 4 corners, a hair in) stands on cells of outline o */
+const within = (t: Tower, o: Uint8Array, p: TowerPart) => { const e = 1e-3; return [[p.x0 + e, p.z0 + e], [p.x1 - e, p.z0 + e], [p.x0 + e, p.z1 - e], [p.x1 - e, p.z1 - e]].every(([x, z]) => inCell(t, o, x, z)) }
+/** every floor fits its storey: what a floor plan / the stair / the shell's piers stand inside storey n's outline; a slab, a terrace
+ *  parapet or a terrace house inside the storey below's (the slab it stands on); nothing taller than 4.2 m outside storey n */
+function fitFails(t: Tower): string[] {
+  const out: string[] = [], F = t.floors
+  for (const p of t.parts) {
+    const n = p.floor; if (n < 0) continue
+    const own = n < F ? t.outline[n] : null, base = t.outline[Math.max(0, Math.min(F - 1, n - 1))], fy = t.floorY(n)
+    if (p.kind === 'slab') { if (!within(t, base, p)) out.push(`slab@${n}`); continue }
+    if (!own) { if (!within(t, base, p)) out.push(`roof ${p.kind}`); continue }
+    const inOwn = within(t, own, p)
+    if (['wall', 'column', 'rubble', 'stall', 'stair', 'rail', 'pier'].includes(p.kind) && !inOwn) out.push(`${p.kind}@${n} outside storey ${n}`)
+    else if (!inOwn && (p.y1 > fy + 4.2 || !within(t, base, p))) out.push(`${p.kind}@${n} (${p.x0.toFixed(1)},${p.z0.toFixed(1)}) clips through the setback`)
+  }
+  return out
+}
+/** the shell wraps every storey's outline (a sill on every open cell edge, bar the door) and a parapet rings every terrace / the roof */
+function wrapFails(t: Tower): string[] {
+  const out: string[] = [], { nx, nz } = t, C = TOWER_CELL
+  const hit = (x: number, y: number, z: number) => t.solids(x, y, z, x, y, z).some(b => (b.kind === 'shell' || b.kind === 'pier') && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y > b.y0 && y < b.y1)
+  for (let n = 0; n <= t.floors; n++) {
+    const fy = t.floorY(n), own = n < t.floors ? t.outline[n] : null, sl = t.slab[n]
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const k = i + j * nx
+      const inside = own ? !!own[k] : false, terr = n > 0 && !!sl[k] && !inside
+      if (!inside && !terr) continue
+      const ring = inside ? own! : sl
+      for (const [di, dj] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const ii = i + di, jj = j + dj
+        if (ii >= 0 && jj >= 0 && ii < nx && jj < nz && ring[ii + jj * nx]) continue
+        if (n === 0 && dj === -1 && j === 0 && i >= 1 && i <= 4) continue   // the door
+        if (inside && !sl[k]) continue                                     // a collapsed cell: a stub only
+        const x = t.x0 + (i + (di ? 0.5 + di * 0.4 : 0.65)) * C, z = t.z0 + (j + (dj ? 0.5 + dj * 0.4 : 0.65)) * C   // off the pier / sill seam
+        if (!hit(x, fy + 0.6, z) && out.length < 4) out.push(`${inside ? 'storey' : 'terrace'} ${n} cell ${i},${j} side ${di},${dj} open`)
+      }
+    }
+  }
+  return out
+}
+{
+  // (a) the box is the s8 tower byte for byte (Brightstead's spine tower stays put until Alex calls the look): golden of the 50 seeds
+  const h = createHash('sha256')
+  for (const s of seeds) { const t = buildTower(s, { x: 0, z: 0 }); h.update(JSON.stringify([t.nx, t.nz, t.floorH, t.floors, t.pier, t.layouts, t.parts.map(p => [p.kind, p.floor, p.x0, p.y0, p.z0, p.x1, p.y1, p.z1])])) }
+  ok(h.digest('hex').slice(0, 16) === '1439da79f271b408', 'shape off is no longer the s8 tower (golden 1439da79f271b408, measured before s9)')
+  ok(seeds.every(s => buildTower(s, { x: 0, z: 0 }).silhouette.kind === 'box'), 'shape off is not a box')
+  ok(towerShapeFromUrl('?tower=1') && !towerShapeFromUrl('?tower=1&tshape=0'), 'the tshape param')
+  // (b) seed -> silhouette is deterministic, and the floor layouts are the s8 ones (the shape has its own stream)
+  const silSig = (t: Tower) => JSON.stringify([t.silhouette.kind, t.silhouette.blocks, t.silhouette.notch, t.silhouette.roof, t.silhouette.roofH, t.outline.map(o => Array.from(o).join(''))])
+  for (const s of seeds.slice(0, 12)) {
+    const a = buildTower(s, { x: 0, z: 0 }, () => 0, SH), b = buildTower(s, { x: 0, z: 0 }, () => 0, SH), box = buildTower(s, { x: 0, z: 0 })
+    ok(silSig(a) === silSig(b) && sig(a) === sig(b), `${s}: the same seed built a different silhouette`)
+    ok(a.layouts.join() === box.layouts.join() && a.floors === box.floors && a.w === box.w && a.d === box.d, `${s}: the shape changed the floors / lot`)
+  }
+  ok(JSON.stringify(towerSilhouette('q', 24, 26, 6, true)) === JSON.stringify(towerSilhouette('q', 24, 26, 6, true)), 'towerSilhouette not pure')
+  // (c) variety: no two of the 50 stand the same outside; the kinds spread; few fall back to the box
+  const outs = seeds.map(s => silSig(T(s)))
+  ok(new Set(outs).size === seeds.length, `two seeds stand the same silhouette (${seeds.length - new Set(outs).size})`)
+  const kinds = new Map<string, number>(); for (const s of seeds) kinds.set(T(s).silhouette.kind, (kinds.get(T(s).silhouette.kind) ?? 0) + 1)
+  ok(SILHOUETTE_KINDS.every(k => (kinds.get(k) ?? 0) >= 4), `a silhouette kind barely shows: ${JSON.stringify([...kinds])}`)
+  ok((kinds.get('box') ?? 0) <= 3, `${kinds.get('box')} of 50 fell back to the box`)
+  ok(new Set(seeds.map(s => T(s).silhouette.roof)).size === 3 && seeds.filter(s => T(s).silhouette.notch).length >= 10, 'the roofline / front notch never vary')
+  // the look's 3 seeds: 3 different kinds, 3 different rooflines
+  const look = ['s8-3', 's8-5', 's8-6'].map(s => buildTower(s, { x: 0, z: 0 }, () => 0, SH).silhouette)
+  ok(new Set(look.map(l => l.kind)).size === 3 && new Set(look.map(l => l.roof)).size === 3, `the look seeds read alike: ${look.map(l => l.kind + '/' + l.roof)}`)
+  for (const s of seeds) {
+    const t = T(s), F = t.floors, O = t.outline, area = (o: Uint8Array) => o.reduce((a, v) => a + v, 0)
+    // (d) outlines only shrink going up; the near strip (cores, landings, door) stands in every storey
+    for (let n = 1; n < F; n++) ok(O[n].every((v, k) => !v || O[n - 1][k]), `${s}: storey ${n} overhangs storey ${n - 1}`)
+    for (let n = 0; n < F; n++) for (let j = 0; j < CORE_ROWS; j++) for (const i of [0, 1, 2, 3, 4, 5, t.nx - 6, t.nx - 5, t.nx - 4, t.nx - 3, t.nx - 2, t.nx - 1]) if (!O[n][i + j * t.nx]) { ok(false, `${s}: storey ${n} lost core cell ${i},${j}`); break }
+    if (t.silhouette.kind !== 'box') ok(area(O[F - 1]) < area(O[0]) || t.silhouette.kind === 'L' || t.silhouette.kind === 'T' || t.silhouette.kind === 'U', `${s}: ${t.silhouette.kind} but the top storey is the ground's whole outline`)
+    // (e) every floor fits its storey; the shell wraps every outline; terraces + roof are ringed
+    const ff = fitFails(t); ok(!ff.length, `${s}: ${ff.slice(0, 3).join('; ')}`)
+    const wf = wrapFails(t); ok(!wf.length, `${s}: ${wf.join('; ')}`)
+    // (f) the budget: one instanced draw call per tower, parts (12 tris each) within the s8 most
+    ok(t.parts.length <= TOWER_PART_BUDGET, `${s}: ${t.parts.length} parts > the ${TOWER_PART_BUDGET} budget`)
+  }
+  const mean = (f: (s: string) => number) => seeds.reduce((a, s) => a + f(s), 0) / seeds.length
+  console.log(`  s9 parts per tower: box mean ${mean(s => buildTower(s, { x: 0, z: 0 }).parts.length).toFixed(0)}, shaped mean ${mean(s => T(s).parts.length).toFixed(0)}, max ${Math.max(...seeds.map(s => T(s).parts.length))} (budget ${TOWER_PART_BUDGET}); kinds ${JSON.stringify([...kinds])}`)
+  // mutation guards: a wall pushed past a setback is seen by fitFails; a sill taken off a stepped-in edge is seen by wrapFails
+  {
+    const s = seeds.find(x => T(x).silhouette.kind !== 'box' && T(x).outline[T(x).floors - 1].some((v, k) => !v && T(x).outline[0][k]))!
+    const t = buildTower(s, { x: 0, z: 0 }, () => 0, SH), n = t.floors - 1
+    const k = t.outline[0].findIndex((v, kk) => !!v && !t.outline[n][kk]), x = t.x0 + (k % t.nx) * TOWER_CELL, z = t.z0 + Math.floor(k / t.nx) * TOWER_CELL
+    const t2: Tower = { ...t, parts: [...t.parts, { kind: 'wall', floor: n, x0: x + 0.5, y0: t.floorY(n), z0: z + 0.5, x1: x + 1.5, y1: t.floorY(n) + 5, z1: z + 1.5 }] }
+    ok(fitFails(t2).length > 0, 'a wall standing past the setback was not seen by the fit check')
+    const sill = t.parts.findIndex(p => p.kind === 'shell' && p.floor === n && p.y1 - p.y0 < 1.01 && !within(t, t.outline[n].map((_, kk) => (t.outline[n][kk] && kk % t.nx > 0 && kk % t.nx < t.nx - 1 && Math.floor(kk / t.nx) > 0 && Math.floor(kk / t.nx) < t.nz - 1 ? 1 : 0)) as Uint8Array, p))
+    const keep = t.parts.filter((_, i) => i !== sill), t3: Tower = { ...t, parts: keep, solids: (x0, y0, z0, x1, y1, z1) => keep.filter(p => p.x0 <= x1 && p.x1 >= x0 && p.z0 <= z1 && p.z1 >= z0 && p.y0 <= y1 && p.y1 >= y0) }
+    ok(sill >= 0 && wrapFails(t3).length > 0, 'a missing sill on an outline edge was not seen by the wrap check')
+  }
+  ok(SHAPE_TRIES >= 1, 'shape tries')
 }
 
 console.log(`tower: ${pass} pass, ${fails.length} fail`)

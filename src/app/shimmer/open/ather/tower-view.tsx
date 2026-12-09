@@ -49,7 +49,7 @@ export function TowerView({ tower, survivors: withSurvivors = true, probe = '__t
   // read-only probe (scripts/m360-tower-check.mts): what was drawn and how to walk it
   useEffect(() => {
     const w = window as unknown as Record<string, unknown>
-    w[probe] = { seed: tower.seed, x0: tower.x0, z0: tower.z0, y: tower.y, w: tower.w, d: tower.d, floorH: tower.floorH, floors: tower.floors, pier: tower.pier, layouts: tower.layouts, roofY: tower.roofY, parts: tower.parts.length, drawn: () => ref.current?.count ?? 0, route: tower.route,
+    w[probe] = { seed: tower.seed, shape: tower.silhouette.kind, roof: tower.silhouette.roof, x0: tower.x0, z0: tower.z0, y: tower.y, w: tower.w, d: tower.d, floorH: tower.floorH, floors: tower.floors, pier: tower.pier, layouts: tower.layouts, roofY: tower.roofY, parts: tower.parts.length, drawn: () => ref.current?.count ?? 0, route: tower.route,
       // M360 s3: each floor's stair (lane rect), the floors' surfaces and tags
       stairs: tower.stairs, floorYs: Array.from({ length: tower.floors + 1 }, (_, n) => tower.floorY(n)), tags: tower.tags,
       at: (x: number, y: number, z: number, r = 0.08) => tower.solids(x - r, y - r, z - r, x + r, y + r, z + r).map(p => `${p.kind}@${p.floor}`),
