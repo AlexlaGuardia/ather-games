@@ -4,7 +4,7 @@
 //   1. boot: the boot ring is loaded, heap measured (forced GC)
 //   2. a waymark 3+ tiles from Greg: far tiles load
 //   3. home, 20 s: the far tiles are STILL held (the grace window), and a hop back to the far waymark inside it is quick
-//   4. home again, 75 s: only boot-ring tiles remain, and the heap is back within 25% of the boot plot (M9's give-back line)
+//   4. home again, 75 s: only boot-ring tiles remain, and the heap is back within 25% of the boot plot (M9's give-back line; --glade: of the Glade's no-trip heap, see 1b)
 //   5. back to the far waymark after the release: it arrives (the tiles re-parse behind the veil, sliced), worst frame in the
 //      4 s after arrival is REPORTED (SwiftShader inflates ms; compare the two hops, not the absolute)
 //   --glade (BETA M514 12-09): a fresh UNFOLDED keeper, whose home is still the Glade: the same legs with home = the Glade, plus
@@ -64,6 +64,14 @@ await sleep(4000)
 const boot = await loaded(), heap0 = await heap()
 console.log(`far waymark: ${far.name} (${far.tx},${far.ty}), boot ring ${[...bootRing].length} tiles round first-wilds (${greg.tx},${greg.ty})`)
 ok(boot.length > 0 && boot.every(n => bootRing.has(n)), `1. boot: ${boot.length} tiles loaded, all in the boot ring · heap ${heap0} MB`)
+// 4b's baseline (M514 s4): in the Glade the give-back is measured against the GLADE with no trip (enter, settle 75 s, forced GC), not the plot boot:
+// the Glade's first entry costs ~+22% by itself (diag m514-glade-heap-diag-world-1209-144453-1601296: plot boot 61.8 MB, Glade no trip 75.3 MB,
+// Glade after 2 trips + give-back 75.1 MB). The leg proves the give-back frees TRIP memory, so the baseline must be the Glade itself.
+let heapBase = heap0
+if (HOME === 'glade') {
+  ok(!!(await hop({ kind: 'home' }, 'glade')), `1b. Glade, no trip yet (zone ${await A('zone')}): settling 75 s for the baseline`); await sleep(75000)
+  heapBase = await heap(); console.log(`   info: Glade no-trip heap ${heapBase} MB (plot boot ${heap0} MB, ${((heapBase / heap0 - 1) * 100).toFixed(1)}%)`)
+}
 const h1 = await hop(farMark, 'wilds'); await sleep(4000)
 const atFar = await loaded()
 ok(!!h1 && atFar.some(n => farRing.has(n) && !bootRing.has(n)), `2. at the far waymark: ${atFar.length} tiles, far ones in (${h1 ? `${h1.ms} ms to arrive` : 'never arrived'})`)
@@ -75,6 +83,8 @@ ok(grace.some(n => !bootRing.has(n)), `3a. home 20 s: far tiles still held in th
 const h2 = await hop(farMark, 'wilds')
 ok(!!h2, `3b. hop back inside the window: ${h2 ? `${h2.ms} ms to arrive, worst frame after ${h2.worst} ms` : 'never arrived'}`)
 await hop({ kind: 'home' }, HOME); await sleep(75000)
+// --mut-hold: mutation proof that 4b bites (a give-back that kept ~30% of the baseline would read like this): the page retains an extra buffer
+if (process.argv.includes('--mut-hold')) await p.evaluate((mb: number) => { const b = new Uint8Array(mb * 1048576); for (let i = 0; i < b.length; i += 4096) b[i] = 1; (window as any).__held = b }, Math.ceil(heapBase * 0.3))
 const after = await loaded(), heap1 = await heap()
 if (gladeGrace) {
   const g1 = await drawG()
@@ -82,7 +92,7 @@ if (gladeGrace) {
     `6. the Glade still draws after the give-back: ${g1.calls} draw calls (grace window ${gladeGrace.calls})`)
 }
 ok(after.every(n => bootRing.has(n)), `4a. home 75 s: only boot-ring tiles left (${after.length}: ${after.join(',')})`)
-ok(heap1 <= heap0 * 1.25, `4b. heap given back: ${heap1} MB vs the boot plot's ${heap0} MB (${((heap1 / heap0 - 1) * 100).toFixed(1)}%, line +25%)`)
+ok(heap1 <= heapBase * 1.25, `4b. heap given back: ${heap1} MB vs ${HOME === 'glade' ? "the Glade's no-trip" : "the boot plot's"} ${heapBase} MB (${((heap1 / heapBase - 1) * 100).toFixed(1)}%, line +25%)${HOME === 'glade' ? ` · info: plot boot ${heap0} MB, ${((heap1 / heap0 - 1) * 100).toFixed(1)}%` : ''}`)
 const h3 = await hop(farMark, 'wilds'); await sleep(3000)
 const again = await loaded()
 ok(!!h3 && again.some(n => farRing.has(n) && !bootRing.has(n)), `5. back after the release: ${h3 ? `${h3.ms} ms to arrive, worst frame after ${h3.worst} ms (inside-window hop: ${h2?.ms ?? '?'} ms / ${h2?.worst ?? '?'} ms)` : 'never arrived'}`)
