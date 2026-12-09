@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Card } from './game-board'
 import { ELEMENTS, type Card as CardType } from './lib/data'
 import { PACKET, POOL, oddsLine, poolCard, type Finish, type Pulled } from './lib/packets'
+import type { FlareKind } from './lib/shine'
+import { ShineCard, useShine } from './shine-card'
 
 // MAGI PACKETS (BETA M389 s1). The lobby's packet tile: price + the odds line BEFORE buying, the Open button (the SERVER
 // debits the purse and rolls, /api/magi/packet), the reveal, and the collection (owned counts + finish badge).
@@ -22,8 +24,11 @@ const toCard = (id: string, k: string | number = 0): CardType | null => {
 const FINISH_LABEL: Record<Finish, string> = { plain: '', gleam: 'Gleam', shimmer: 'Shimmer' }
 
 /** a card wearing its finish: gleam = a gold light sweep, shimmer = a moving colour sheen */
-export function FinishCard({ id, finish, size = 'md', k }: { id: string; finish: Finish; size?: 'sm' | 'md'; k?: string | number }) {
+export function FinishCard({ id, finish, size = 'md', k, flare }: { id: string; finish: Finish; size?: 'sm' | 'md'; k?: string | number
+  /** M512 (?shine only): a moment flare; bump n to replay it */ flare?: { kind: FlareKind; n: number } | null }) {
   const card = toCard(id, k)
+  const shine = useShine()
+  if (shine && card) return <ShineCard card={card} finish={finish} size={size} mode={shine} flare={flare} label={FINISH_LABEL[finish]} />
   return (
     <div className={`relative magi-finish magi-finish-${finish}`} data-finish={finish}>
       <Card card={card} size={size} />
@@ -135,7 +140,7 @@ export function PacketsPanel({ marks, real, onMarks }: { marks: number; real: bo
               {reveal.map((c, i) => (
                 <div key={i} className={`magi-flip ${i < shown ? 'magi-flip-on' : ''}`} data-reveal-card={c.id} data-reveal-finish={c.finish} data-revealed={i < shown ? 1 : 0}>
                   <div className="magi-flip-back"><Card faceDown size="md" /></div>
-                  <div className="magi-flip-face"><FinishCard id={c.id} finish={c.finish} size="md" k={`r${i}`} /></div>
+                  <div className="magi-flip-face"><FinishCard id={c.id} finish={c.finish} size="md" k={`r${i}`} flare={i < shown ? { kind: 'draw', n: 1 } : null} /></div>
                 </div>
               ))}
             </div>

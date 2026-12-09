@@ -308,7 +308,7 @@ export function CardsTab({ real, my, collectionsPicker }: { real: boolean; my: M
                     return (
                       <div key={`${c.id}|${c.finish}`} className={`relative rounded-md ${on ? 'ring-[3px] ring-[#ffe08a]' : ''}`}
                         data-coll-card={c.id} data-coll-finish={c.finish} data-coll-n={c.n} data-coll-indeck={inDeck ? 1 : 0}>
-                        <span className="pointer-events-none block"><FinishCard id={c.id} finish={c.finish} size="sm" k={`c${c.finish}`} /></span>
+                        <span className="pointer-events-none block"><FinishCard id={c.id} finish={c.finish} size="sm" k={`c${c.finish}`} flare={on ? { kind: 'pick', n: 1 } : null} /></span>
                         {c.n > 1 && <span className="mh-badge !top-auto !-bottom-1.5 !-right-1.5 !bg-none !bg-[#24183a]" data-coll-count={c.n}>x{c.n}</span>}
                         {inDeck && <span className="absolute top-0.5 left-0.5 w-2.5 h-2.5 rounded-full bg-[#7fe0d2] border border-[#1b0f06]" aria-hidden />}
                         <button onClick={() => tapCard({ id: c.id, finish: c.finish })} aria-label={`${cardName(c.id)} ${c.finish}`} className="absolute inset-0 z-[3] rounded-md" data-coll-tap />
