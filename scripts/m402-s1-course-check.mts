@@ -14,11 +14,17 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { doorsCached } from '../src/app/shimmer/open/business/doors'
+import { installGameClock, waitFor, waitGameSeconds, type Clock } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s1-2026-12-03'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
-const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
+// M446 s30 (M432 s5 made the course count GAME time): a poll that gates an assert counts game time (lib/game-time.mts), never
+// shorter than the old wall-clock poll; --mut-no-gate stands the keeper BESIDE the start gate: the clock must not start (red)
+let clk: Clock | null = null
+const MUT_NO_GATE = process.argv.includes('--mut-no-gate')
+const poll = async (f: () => Promise<boolean>, ms: number) => { if (clk) return (await waitFor(clk, f, { gameS: ms / 1000, pollMs: 600 })).ok
+  const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
 const PAR = 45   // M431 v2 (shared/spine.ts COURSE_PAR)
 const errs: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
@@ -35,6 +41,7 @@ async function born(p: Page) {
 try {
   // ── (A) the spine ──
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+  clk = await installGameClock(p)
   p.on('pageerror', e => errs.push(String(e).slice(0, 300)))
   await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await born(p)
@@ -80,8 +87,11 @@ try {
   // a run: stand in each gate in turn; shoot the plates at the firing line; `hold` = seconds to wait before the finish gate
   const runCourse = async (hold: number, shots: number = course.plates.length) => {
     const g = course.gates
-    await tp(g[0].x, g[0].z, Math.atan2(-course.fx, -course.fz));
-    ok(await poll(async () => !!(await p.evaluate(() => (window as any).__course.run())), 120000), 'standing in the start gate starts the clock (s5: after the 3-2-1, game time)')
+    // M432 s5: the gate arms after the opening; a keeper seen outside it since (the desk, the -9 m look) who stands in it gets a
+    // 3-2-1 (COUNT_S = 3 game s) and then the clock: 15 game s is the count + slack, and the wait ends on the run starting
+    await tp(g[0].x + (MUT_NO_GATE ? course.fz * 8 : 0), g[0].z - (MUT_NO_GATE ? course.fx * 8 : 0), Math.atan2(-course.fx, -course.fz));
+    ok(await poll(async () => !!(await p.evaluate(() => (window as any).__course.run())), 15000), `standing in the start gate starts the clock (s5: after the 3-2-1, game time)${MUT_NO_GATE ? ' [MUTATION --mut-no-gate: expect FAIL]' : ''}`)
+    if (MUT_NO_GATE) throw new Error('mutation run ends after the start-gate assert')
     // the box/EliteDesk renders the continent at a few fps: wait for the course's own frame to tick each gate
     const nextIs = () => p.evaluate(() => (window as any).__course.run()?.next ?? -1)
     for (let i = 1; i < g.length - 1; i++) {
@@ -92,7 +102,7 @@ try {
     await sleep(300)
     const r = await p.evaluate(() => (window as any).__course.run())
     console.log('run before finish', JSON.stringify(r))
-    if (hold > 0) await sleep(hold * 1000)
+    if (hold > 0 && clk) await waitGameSeconds(clk, hold)   // M432 s5 F15: par counts GAME time: a wall-clock hold is 1/3-1/10 of it on a slow box
     await tp(g[g.length - 1].x, g[g.length - 1].z, 0)
     await poll(async () => !(await p.evaluate(() => (window as any).__course.run())), 6000)
     return p.evaluate(() => (window as any).__course.last())
@@ -126,6 +136,7 @@ try {
 
   // ── (B) no flag: today's tutorial ──
   const q: Page = await (await br.createBrowserContext()).newPage(); await q.setViewport({ width: 1280, height: 800 })
+  clk = await installGameClock(q)
   const errs2: string[] = []; q.on('pageerror', e => errs2.push(String(e).slice(0, 300)))
   await q.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
   await q.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
@@ -135,5 +146,5 @@ try {
   ok(/\/shimmer\/open\/ather/.test(q.url()) && !(await q.evaluate(() => !!(window as any).__spine || localStorage.getItem('open.spine.flag') !== null)), `no flag: still on the Ather page, no spine (${q.url()})`)
   await q.screenshot({ path: `${out}/g-noflag-glade.png` })
   ok(errs2.length === 0, `0 page errors (no flag)${errs2.length ? ': ' + errs2.join(' | ') : ''}`)
-} finally { await br.close() }
+} catch (e) { if (!MUT_NO_GATE) throw e; console.log(String(e)) } finally { await br.close() }
 console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)

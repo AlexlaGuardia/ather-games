@@ -13,11 +13,16 @@ import { passBirthKit } from './lib/birth-kit.mts'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { cutStationFor, toW, KEEPER_ST, VEYRA_ST, LANE_T } from '../src/app/shimmer/open/continent/station-cut'
 import { OPEN_EXIT_1 } from '../src/app/shimmer/open/shared/station-open-lines'   // M432: T1 course-intro retired
+import { installGameClock, waitFor, type Clock } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m431-2026-12-05'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
-const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
+// M446 s30 (M432 s5: the start gate counts a 3-2-1 in GAME time): a poll that gates an assert counts game time, never shorter
+// than the old wall-clock poll
+let clk: Clock | null = null
+const poll = async (f: () => Promise<boolean>, ms: number) => { if (clk) return (await waitFor(clk, f, { gameS: ms / 1000, pollMs: 600 })).ok
+  const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
 const errs: string[] = []
 // the layout, from the same pure cut on the same continent (what the page lays at load)
 const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
@@ -38,6 +43,7 @@ async function born(p: Page) {
 }
 try {
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+  clk = await installGameClock(p)
   p.on('pageerror', e => errs.push(String(e).slice(0, 300)))
   await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await born(p)
