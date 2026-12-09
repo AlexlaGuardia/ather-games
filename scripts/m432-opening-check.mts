@@ -62,7 +62,7 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
     w.__count = []; w.__heldPre = null; w.__hudPre = null; w.__over = []
     // M516: the arrival's settle as the scene ran it: the last {waited, calm} while open-1 was held, then the release
     w.__settleLast = null; w.__settle = null
-    const rs = () => { const s = w.__open?.state?.(); if (s && s.step === 'open-1' && !w.__settle) { if (s.settle) w.__settleLast = s.settle; else if (s.hold <= 0) w.__settle = { last: w.__settleLast } } requestAnimationFrame(rs) }
+    const rs = () => { const s = w.__open?.state?.(); if (s && s.step === 'open-1' && !w.__settle) { if (s.settle) w.__settleLast = { ...s.settle, at: performance.now() }; else if (s.hold <= 0) w.__settle = { last: w.__settleLast, relWaited: w.__settleLast ? w.__settleLast.waited + (performance.now() - w.__settleLast.at) / 1000 : null } } requestAnimationFrame(rs) }
     requestAnimationFrame(rs)
     const phase = () => { const st = w.__open?.state?.()?.step; return st ?? (w.__spine?.state?.()?.intro ? 'post' : 'pre') }
     const recOver = (n: Node) => { if (!(n instanceof Element)) return; const t = n.textContent ?? ''; if (/^Approaching |Get out/i.test(t) && t.length < 80) w.__over.push({ at: performance.now(), text: t, phase: phase() }) }
@@ -138,9 +138,11 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
     ok(!!v && Math.hypot(v.x - f.px, v.z - f.pz) <= 2.1, `${tag}. Veyra within ~2 m (${v ? Math.hypot(v.x - f.px, v.z - f.pz).toFixed(2) : '?'} m)`) }
   await sleep(1200); await shot('a-spawn-veyra.jpg')
   // M516: open-1 went up only once the scene ran steady (STEADY_N frames each <= STEADY_DT) or at the SETTLE_MAX_S cap
-  { const st = await ev(() => (window as any).__settle) as { last: { waited: number; calm: number } | null } | null
-    const l = st?.last
-    ok(!!l && (l.calm >= STEADY_N - 1 || l.waited >= SETTLE_MAX_S - 0.7), `${tag}. M516: open-1 held until the scene settled (last held frame ${JSON.stringify(l)}; steady ${STEADY_N} x <= ${STEADY_DT} s or cap ${SETTLE_MAX_S} s)`) }
+  // (the release frame's real time is read off the page clock: on the EliteDesk one frame is ~0.8 s, so the last HELD frame can sit
+  //  that far under the cap)
+  { const st = await ev(() => (window as any).__settle) as { last: { waited: number; calm: number } | null; relWaited: number | null } | null
+    const l = st?.last, rw = st?.relWaited ?? 0
+    ok(!!l && (l.calm >= STEADY_N - 1 || rw >= SETTLE_MAX_S - 0.1), `${tag}. M516: open-1 held until the scene settled (last held frame ${JSON.stringify(l)}, released at ~${rw.toFixed(2)} s real; steady ${STEADY_N} x <= ${STEADY_DT} s or cap ${SETTLE_MAX_S} s)`) }
   // the pad's take (a right-stick nudge, its size set by the frame rate) turned the view, up to straight at Veyra: then the stick walks
   // the keeper into her and the move card cannot clear (2 of 4 EliteDesk P runs). Face down the course again, as a keeper would
   if (pad) { const f = await ev(() => (window as any).__drive.foot()); await ev((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), f.px, f.pz, course.spawn.yaw); await sleep(500) }
