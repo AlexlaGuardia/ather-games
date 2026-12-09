@@ -1,0 +1,38 @@
+{
+ "made_with": "headless Blender 4.2 (Cycles CPU + Freestyle), no image model in the shipped options: tools/art/m513/hand_blockout_bpy.py <out> A|B|C|D [rest]; sheet: tools/art/m513/hand_sheet.py",
+ "why_not_kontext": "flux-kontext-pro (commercial) repainted the 6-pose blockout per style twice (brown, then grey input; tools/art/m513/hand_concepts.py). Both times it turned the fused ring+pinky flipper back into two fingers (4-5 fingers), lost the point pose and kept the styles near-identical; asked to swap the ovals on the body crop it drew arms and 5 fingers. Rejected tries: kontext-pro-tries-rejected.jpg (A top-left, B top-right, C bottom-left, D bottom-right).",
+ "options": {
+  "A": "Puffy toon glove: smooth voxel-fused digits, bulb tips, felt sheen, round palm",
+  "B": "Stitched leather mitt: seam rings per segment, rolled cuff with two cord wraps in today's cuff/cord colours (#b9a582/#7a5a35)",
+  "C": "Carved wood toy: 6-sided digits decimated to knife facets, a peg at each joint, grain bump, chamfered palm",
+  "D": "Chunky clay: fat short digits, oversized thumb, thick palm, fine clay bump"
+ },
+ "glove_colour": "#6e4a2c (today's open-hands C.glove); the gem #7fb6d9 is the glove seat",
+ "body_view": "each option's own rest render pasted over the oval hands of the keeper body crop from docs/looks/keeper-heads-2026-11-23 (no model)",
+ "kontext_prompts": {
+  "A": {
+   "style": "Puffy toon glove",
+   "model": "black-forest-labs/flux-kontext-pro",
+   "seed": 513,
+   "poses_prompt": "Repaint these keeper hands as soft, plump, slightly inflated cartoon gloves: smooth rounded sausage-like fingers with big round fingertips, a thick rounded palm, warm brown matte felt-like fabric, a thick dark ink outline and simple two-tone cel shading. Keep exactly the same six hands in the same six places with the same poses and camera angles: top row = open hand at rest, hand gripping a plain grey handle, hand pointing to the right with the index finger; bottom row = peace sign, thumbs up, the back of the hand gripping the handle seen from behind. These are cartoon three-finger MITTEN hands: every hand has exactly four digits, counting the thumb: one thumb, one index finger, one middle finger, and ONE wide flat rounded paddle like a mitten where the ring and little finger would be. Copy the digit shapes of the input exactly, never add fingers, never split the wide paddle, never five fingers. Keep the small glowing pale-blue gem set into the back of the hand. The hands float with no wrist, arm or sleeve. Plain flat cream background, no text, no shadows on the ground. Stylised chunky simple cartoon game art like a cosy 3D toy, not realistic: no skin, no fingernails, no wrinkles."
+  },
+  "B": {
+   "style": "Stitched leather mitt",
+   "model": "black-forest-labs/flux-kontext-pro",
+   "seed": 513,
+   "poses_prompt": "Repaint these keeper hands as thick padded brown leather work gloves: visible pale saddle stitching running along each finger and round the palm edge, a short rolled leather cuff band at the base of the palm whipped with tan cord, scuffed lighter edges, chunky and soft, a dark ink outline and simple painted shading. Keep exactly the same six hands in the same six places with the same poses and camera angles: top row = open hand at rest, hand gripping a plain grey handle, hand pointing to the right with the index finger; bottom row = peace sign, thumbs up, the back of the hand gripping the handle seen from behind. These are cartoon three-finger MITTEN hands: every hand has exactly four digits, counting the thumb: one thumb, one index finger, one middle finger, and ONE wide flat rounded paddle like a mitten where the ring and little finger would be. Copy the digit shapes of the input exactly, never add fingers, never split the wide paddle, never five fingers. Keep the small glowing pale-blue gem set into the back of the hand. The hands float with no wrist, arm or sleeve. Plain flat cream background, no text, no shadows on the ground. Stylised chunky simple cartoon game art like a cosy 3D toy, not realistic: no skin, no fingernails, no wrinkles."
+  },
+  "C": {
+   "style": "Carved wood toy",
+   "model": "black-forest-labs/flux-kontext-pro",
+   "seed": 513,
+   "poses_prompt": "Repaint these keeper hands as chunky hand-carved wooden toy hands: broad flat knife-cut facets on every part, each finger made of blunt carved wooden blocks with a visible pegged joint between the two segments, warm walnut-brown wood with a faint grain, a dark ink outline and flat painted shading on the facets. Keep exactly the same six hands in the same six places with the same poses and camera angles: top row = open hand at rest, hand gripping a plain grey handle, hand pointing to the right with the index finger; bottom row = peace sign, thumbs up, the back of the hand gripping the handle seen from behind. These are cartoon three-finger MITTEN hands: every hand has exactly four digits, counting the thumb: one thumb, one index finger, one middle finger, and ONE wide flat rounded paddle like a mitten where the ring and little finger would be. Copy the digit shapes of the input exactly, never add fingers, never split the wide paddle, never five fingers. Keep the small glowing pale-blue gem set into the back of the hand. The hands float with no wrist, arm or sleeve. Plain flat cream background, no text, no shadows on the ground. Stylised chunky simple cartoon game art like a cosy 3D toy, not realistic: no skin, no fingernails, no wrinkles."
+  },
+  "D": {
+   "style": "Chunky clay",
+   "model": "black-forest-labs/flux-kontext-pro",
+   "seed": 513,
+   "poses_prompt": "Repaint these keeper hands as soft hand-sculpted clay hands like a stop-motion puppet: an oversized chunky thumb, short blunt stubby tapered fingers, a thick heavy palm, matte warm brown clay with faint fingertip-smoothing marks, a dark ink outline and soft simple shading. Keep exactly the same six hands in the same six places with the same poses and camera angles: top row = open hand at rest, hand gripping a plain grey handle, hand pointing to the right with the index finger; bottom row = peace sign, thumbs up, the back of the hand gripping the handle seen from behind. These are cartoon three-finger MITTEN hands: every hand has exactly four digits, counting the thumb: one thumb, one index finger, one middle finger, and ONE wide flat rounded paddle like a mitten where the ring and little finger would be. Copy the digit shapes of the input exactly, never add fingers, never split the wide paddle, never five fingers. Keep the small glowing pale-blue gem set into the back of the hand. The hands float with no wrist, arm or sleeve. Plain flat cream background, no text, no shadows on the ground. Stylised chunky simple cartoon game art like a cosy 3D toy, not realistic: no skin, no fingernails, no wrinkles."
+  }
+ }
+}
