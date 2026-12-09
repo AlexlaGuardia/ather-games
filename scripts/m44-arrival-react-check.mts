@@ -4,7 +4,11 @@
 // task counts as REACT when it is not a frame callback (no FireAnimationFrame: R3F's own loop is the GPU wait on SwiftShader, not
 // React) and >= 30% of its samples sit in the reconciler chunk (found as the chunk of the hook dispatcher's `useMemo` frame).
 // The settlement leg also asserts the settlement's buildings stand by the end (so the leg saw what it claims to).
-//   npx tsx scripts/m44-arrival-react-check.mts [origin] [--secs 10] [--out dir]
+// M446 s29 (12-09): the settlement is picked from the network the GAME loaded (window.__atherNet = bake + the live settlement-edit
+// layer, routed), not the bake file: an owner's move/remove in the World Builder moves the target with it.
+//   --move      serve the page a settlement layer that REMOVES the bake's richest settlement (interception; the live pick must follow)
+//   --mut-bake  MUTATION: pick from the bake file again (with --move: the removed settlement is the target, its houses never stand: RED)
+//   npx tsx scripts/m44-arrival-react-check.mts [origin] [--secs 10] [--out dir] [--move] [--mut-bake]
 import puppeteer from 'puppeteer-core'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -18,14 +22,27 @@ const arg = (k: string, d: string) => { const i = a.indexOf(k); return i >= 0 ? 
 const SECS = +arg('--secs', '10'), outDir = arg('--out', path.join(os.tmpdir(), 'm44-arrival-react'))
 fs.mkdirSync(outDir, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-const net = withGlade(JSON.parse(fs.readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network)
-const st = net.settlements.filter(s => s.id !== 'moonwell').map(s => ({ s, n: settlementLots(s, net.season).length })).sort((x, y) => y.n - x.n)[0]
-console.log(`settlement leg: ${st.s.name} (${st.s.id}) ${st.n} trade houses at ${Math.round(st.s.x)},${Math.round(st.s.z)}`)
+const MOVE = a.includes('--move'), MUT_BAKE = a.includes('--mut-bake')
+const richest = (n: Network) => n.settlements.filter(s => s.id !== 'moonwell').map(s => ({ s, n: settlementLots(s, n.season).length })).sort((x, y) => y.n - x.n)[0]
+const bake = withGlade(JSON.parse(fs.readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network), bakeTop = richest(bake)
 const exe = process.env.CHROME ?? ['/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(x => fs.existsSync(x))
 const b = await puppeteer.launch({ protocolTimeout: 300000, executablePath: exe, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await (await b.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
 const errors: string[] = []; p.on('pageerror', e => errors.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument('window.__name = (f) => f')
+let served = false
+if (MOVE) {   // the live layer as an owner's edit would publish it: the bake's richest settlement removed
+  await p.setRequestInterception(true)
+  p.on('request', async rq => {
+    const u = new URL(rq.url())
+    if (rq.method() !== 'GET' || !u.pathname.endsWith('/wilds-edits')) { rq.continue(); return }
+    try {
+      const r = await fetch(rq.url(), { cache: 'no-store' } as RequestInit), j = r.ok ? await r.json() : {}
+      j.settlements = [...((j.settlements as unknown[]) ?? []), { id: bakeTop.s.id, removed: true }]; served = true
+      rq.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(j) })
+    } catch { rq.continue() }
+  })
+}
 await p.evaluateOnNewDocument(() => {
   localStorage.setItem('ather:shimmer:birthRune', 'star')
   // a folded keeper (arrival-programs-check, M67 s1b-3): ?home=1 is the plot, not the closed Glade
@@ -42,6 +59,15 @@ await p.evaluateOnNewDocument(() => {
 })
 await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=13&home=1`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => typeof (window as any).__ather?.wmGoto === 'function' && (window as any).__ather.zone() === 'plot', { timeout: 240000 }); await sleep(4000)
+// the settlement the game knows (bake + live layer); null = the page never loaded its network
+await p.waitForFunction(() => typeof (window as any).__atherNet === 'function', { timeout: 120000 }).catch(() => {})
+const live = await p.evaluate(() => { const n = (window as any).__atherNet?.(); return n ? { season: n.season, settlements: n.settlements } : null }) as Network | null
+if (!live) { console.log('FAIL the page reported no network (window.__atherNet)'); await b.close(); process.exit(1) }
+const liveTop = richest(live)
+const st = MUT_BAKE ? bakeTop : liveTop
+console.log(`bake pick: ${bakeTop.s.id} ${bakeTop.n} houses at ${Math.round(bakeTop.s.x)},${Math.round(bakeTop.s.z)} · game pick: ${liveTop.s.id} ${liveTop.n} houses at ${Math.round(liveTop.s.x)},${Math.round(liveTop.s.z)} (${live.settlements.length} settlements)${MOVE ? ` · --move served=${served}` : ''}${MUT_BAKE ? ' · MUTATION --mut-bake: the bake pick' : ''}`)
+console.log(`settlement leg: ${st.s.name} (${st.s.id}) ${st.n} trade houses at ${Math.round(st.s.x)},${Math.round(st.s.z)}`)
+if (MOVE && (!served || live.settlements.some(s => s.id === bakeTop.s.id))) { console.log(`FAIL --move did not apply (served ${served}; ${bakeTop.s.id} still in the game's list)`); await b.close(); process.exit(3) }
 
 const CATS = ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8.execute', 'blink.user_timing', 'disabled-by-default-v8.cpu_profiler', 'toplevel']
 type Task = { at: number; ms: number; react: number; comps: string }
