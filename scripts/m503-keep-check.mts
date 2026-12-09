@@ -7,6 +7,10 @@
 //      price 0, one magi_daily row, Marks unchanged); the panel then reads Claimed with tile 1 done; a second claim the
 //      same day = server 409 + nothing granted; a reload still reads Claimed (server state, not React state)
 //   3. ★ RACE: two claims fired at once (a double tap / a second tab) = exactly one 200, one 409, one packet granted
+//   s9 (review FAIL 12-09): signed out the button reads "Sign in" (ENABLED, was "Claim disabled": the assert's meaning changed
+//      with the feature) and a tap starts the hub's Google sign-in (/api/auth/google/start?next=/magi, intercepted, never
+//      followed); day 7 = the BIG day (its own marked tile, wider than the others, glowing border, 2 packet icons drawn, a
+//      ribbon label); every day number sits INSIDE its tile (clear of the top border)
 //   4. 0 page errors. Shots <out>/{signedout,before,after}-<w>.jpg
 //   npx tsx scripts/m503-keep-check.mts [--url https://ather.games] [--out docs/looks/m503-s8-2026-12-09] [--sizes 390x844,1280x800]
 // ⚠ Writes the LIVE accounts db (data/accounts.db) for the test keeper only: run from the repo root, on the box.
@@ -84,6 +88,20 @@ const panel = (p: Page) => p.evaluate(() => {
     signin: !!el?.querySelector('[data-keep-signin]'), text: el?.innerText.replace(/\s+/g, ' ').trim() ?? '',
     mocks: document.querySelectorAll('[data-keep-track],[data-keep-goals],[data-home-keep="2"],[data-home-keep="3"]').length,
     play: { top: play.top, bot: play.bottom }, vh: innerHeight, vw: innerWidth,
+    action: btn?.dataset.keepAction ?? '',
+    big: (() => {
+      const ts = el ? [...el.querySelectorAll<HTMLElement>('[data-keep-tile]')] : []
+      const t7 = ts[6], t1 = ts[0]
+      if (!t7 || !t1) return null
+      return { marked: t7.dataset.keepBig === '1', others: ts.slice(0, 6).filter(t => t.dataset.keepBig).length,
+        w7: t7.getBoundingClientRect().width, w1: t1.getBoundingClientRect().width,
+        packs: t7.querySelectorAll('.mk-pack').length, label: t7.querySelector('[data-keep-bigday]')?.textContent ?? '',
+        glow: getComputedStyle(t7).animationName }
+    })(),
+    nums: el ? [...el.querySelectorAll<HTMLElement>('[data-keep-tile]')].map(t => {
+      const a = t.getBoundingClientRect(), n = t.querySelector<HTMLElement>('[data-keep-daynum]')?.getBoundingClientRect()
+      return n ? n.top >= a.top + 2 && n.left >= a.left + 2 && n.bottom <= a.bottom - 2 : false
+    }) : [],
     sideways: document.documentElement.scrollWidth > innerWidth + 1,
   }
 })
@@ -109,8 +127,22 @@ try {
       fits(`${w} signed out`, r)
       ok(r.signed === '0' && r.signin && r.text.includes('Sign in to claim'), `${w} signed out: the sign-in line ("${r.text.slice(0, 50)}")`)
       ok(r.day === '1' && r.tiles.join() === 'today,later,later,later,later,later,later', `${w} signed out: day 1, 7 tiles (${r.tiles})`)
-      ok(!!r.btn && r.btn.dis, `${w} signed out: Claim disabled`)
+      ok(!!r.btn && !r.btn.dis && r.action === 'signin' && r.btn.text.includes('Sign in') && !r.btn.text.includes('Claim'),
+        `${w} ★ s9 signed out: the button reads Sign in, enabled ("${r.btn?.text}", ${r.action})`)
+      ok(!!r.big && r.big.marked && r.big.others === 0 && r.big.w7 > r.big.w1 * 1.3 && r.big.packs === 2 && r.big.label.length > 0 && r.big.glow === 'mk-big',
+        `${w} ★ s9 day 7 = the big day: ${JSON.stringify(r.big && { ...r.big, w7: Math.round(r.big.w7), w1: Math.round(r.big.w1) })}`)
+      ok(r.nums.length === 7 && r.nums.every(Boolean), `${w} ★ s9 day numbers inside their tiles (${r.nums})`)
       await p.screenshot({ path: `${out}/signedout-${w}.jpg`, type: 'jpeg', quality: 85 })
+      {
+        let hit = ''
+        await p.setRequestInterception(true)
+        p.on('request', rq => { if (rq.url().includes('/api/auth/google/start')) { hit = rq.url(); void rq.abort() } else void rq.continue() })
+        await p.click('[data-home-keep="1"] [data-keep-claim]')
+        await poll(async () => hit !== '', 15000)
+        const u = hit ? new URL(hit) : null
+        ok(!!u && u.pathname === '/api/auth/google/start' && (u.searchParams.get('next') ?? '').startsWith('/magi'),
+          `${w} ★ s9 signed out: Sign in opens the hub's sign-in (${hit ? u!.pathname + u!.search : 'no request'})`)
+      }
       await p.close()
       for (const q of ['?keep=2', '?keep=3']) {
         const j = await open(w, h, q, false)

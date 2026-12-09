@@ -16,6 +16,8 @@ export const KEEP_COPY = {
   claimed: 'Claimed',
   nextIn: 'Next in {t}',
   signIn: 'Sign in to claim',
+  signInBtn: 'Sign in',     // s9: the panel's button when signed out (opens the hub's Google sign-in)
+  bigDay: 'Big day',        // s9: the day-7 tile's ribbon (day 7 = DAY7_PACKETS packets)
 } as const
 
 export type Reward = { kind: 'marks'; n: number } | { kind: 'packet'; n: number }
