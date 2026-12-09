@@ -53,6 +53,8 @@ export interface Tower {
   floors: number
   /** the shell's pier rhythm (a pier every `pier` cells: 3 or 4) */
   pier: number
+  /** M360 s10: the shell is the solid facade (one window per bay), not the s9 open sill / pier / lintel shell */
+  facade: boolean
   layouts: TowerLayout[]                   // one per floor, ground first
   /** floor n's tag (0..floors, the last = the roof) */
   tags: FloorTag[]
@@ -265,6 +267,16 @@ export interface TowerSilhouette {
  *  (2399 parts, measured 12-09 before s9), so a shaped tower costs no more than the boxes already shipped */
 export const TOWER_PART_BUDGET = 2400
 export const towerShapeFromUrl = (search: string) => new URLSearchParams(search).get('tshape') !== '0'
+// ★ M360 s10 (Alex 12-09, from the s9 shots: the outside read OPEN, no walls): the FACADE. The shell is a SOLID wall from the floor
+// to the ceiling with one normal-size window per pier bay (the seeded 3 / 4 cell rhythm): a window cell keeps a sill up to WIN_SILL
+// and a wall from WIN_HEAD to the ceiling, every other cell is wall full height (a collapsed cell: a ragged broken wall, 2.6-4.2 m).
+// The door, the terrace / roof parapets, the corner rules and the rnd stream (so the floor plans) are the s9 ones.
+// ★ BEHIND THE FLAG like s9: buildTower(.., { facade: true }) (page.tsx: the ?tower=1 tower, &tfacade=0 = the open s9 shell). Off =
+// the s9 shell byte for byte (the s8 golden holds), so Brightstead's spine tower keeps its shell until the tower flips live.
+export const WIN_SILL = 1.0, WIN_HEAD = 4.2
+/** the window's cell within its bay (the pier stands at cell 0) */
+export const winCell = (pier: number) => Math.floor(pier / 2)
+export const towerFacadeFromUrl = (search: string) => new URLSearchParams(search).get('tfacade') !== '0'
 
 export function towerSilhouette(seed: string, nx: number, nz: number, F: number, on: boolean, attempt = 0): TowerSilhouette {
   const blocks: TowerBlock[] = [{ i0: 0, j0: 0, i1: nx, j1: on ? CORE_ROWS : nz, h: F }]
@@ -300,21 +312,22 @@ export function towerSilhouette(seed: string, nx: number, nz: number, F: number,
 }
 
 /** Build the tower. `at`: the footprint's world corner; `ground`: the land (the ground floor sits on its highest point). */
-export function buildTower(seed: string, at: { x: number; z: number }, ground: (x: number, z: number) => number = () => 0, opts: { shape?: boolean } = {}): Tower {
-  if (!opts.shape) return buildOnce(seed, at, ground, -1)
+export function buildTower(seed: string, at: { x: number; z: number }, ground: (x: number, z: number) => number = () => 0, opts: { shape?: boolean; facade?: boolean } = {}): Tower {
+  const fac = !!opts.facade
+  if (!opts.shape) return buildOnce(seed, at, ground, -1, fac)
   // ★ M360 s9: a silhouette must keep the tower whole: the climb door -> roof, and SURVIVORS_PER_FLOOR survivors on each survivor
   // floor (a floor plan cut by a setback can seal a room's door or leave too few rooms). A seed draws up to SHAPE_TRIES silhouettes
   // (its own streams, in order) and keeps the first that passes; none = the s8 box. Same seed = same tower.
   for (let a = 0; a < SHAPE_TRIES; a++) {
-    const t = buildOnce(seed, at, ground, a), g = climbGraph(t)
+    const t = buildOnce(seed, at, ground, a, fac), g = climbGraph(t)
     if (g.reached !== t.floors) continue
     const v = towerSurvivors(t, g)
     if (t.tags.every((tag, n) => tag !== 'survivors' || v.filter(x => x.floor === n).length === SURVIVORS_PER_FLOOR)) return t
   }
-  return buildOnce(seed, at, ground, -1)
+  return buildOnce(seed, at, ground, -1, fac)
 }
 export const SHAPE_TRIES = 6
-function buildOnce(seed: string, at: { x: number; z: number }, ground: (x: number, z: number) => number, shapeTry: number): Tower {
+function buildOnce(seed: string, at: { x: number; z: number }, ground: (x: number, z: number) => number, shapeTry: number, facade = false): Tower {
   const rnd = towerRng(seed)
   const nx = 22 + 2 * Math.floor(rnd() * 4), nz = 22 + 2 * Math.floor(rnd() * 4), C = TOWER_CELL
   const w = nx * C, d = nz * C
@@ -462,14 +475,23 @@ function buildOnce(seed: string, at: { x: number; z: number }, ground: (x: numbe
           if (ns) add('shell', n, u0, y0, q0, u1, y1, q1)
           else add('shell', n, q0, y0, u0, q1, y1, u1)
         }
+        const rag = (ii: number, jj: number) => fy + 2.6 + ((ii * 7 + jj * 13 + n * 5) % 5) * 0.4
         const door = n === 0 && face === 'n' && j === 0 && a >= DOOR_X[0] - 1 && b <= DOOR_X[1] + 1
         if (door) { box(fy + 4.5, ceil); continue }
         if (c % PIER === 0) {   // a pier
           const [q0, q1] = span(0.9)
           const pier = (y1: number) => { if (ns) add('pier', n, a, fy, q0, a + 1, y1, q1); else if (Math.min(a + 1, hi) > Math.max(a, lo)) add('pier', n, q0, fy, Math.max(a, lo), q1, y1, Math.min(a + 1, hi)) }
           pier(broken ? fy + 2.5 + rnd() * 2 : ceil)
-          if (!broken) box(ceil - 1.5, ceil, a + 1, b)
-          box(fy, fy + 1, a + 1, b)
+          if (facade) box(fy, broken ? rag(i, j) : ceil, a + 1, b)   // s10: wall beside the pier, no gap
+          else {
+            if (!broken) box(ceil - 1.5, ceil, a + 1, b)
+            box(fy, fy + 1, a + 1, b)
+          }
+        } else if (facade) {
+          // s10: one window per bay (its cell: winCell), else wall to the ceiling; a broken cell = a ragged broken wall
+          if (broken) box(fy, rag(i, j))
+          else if (c % PIER === winCell(PIER)) { box(fy, fy + WIN_SILL); box(fy + WIN_HEAD, ceil) }
+          else box(fy, ceil)
         } else {
           box(fy, fy + 1)
           if (!broken) box(ceil - 1.5, ceil)
@@ -524,7 +546,7 @@ function buildOnce(seed: string, at: { x: number; z: number }, ground: (x: numbe
         }
     return out
   }
-  const t: Tower = { seed, x0: at.x, z0: at.z, y, w, d, nx, nz, floorH, floors: F, pier: PIER, layouts, tags, stairs, parts, silhouette: sil, outline: O, slab, blocked, floorY, route: [], door: { x: 0, y, z: 0 }, roofY, solids }
+  const t: Tower = { seed, x0: at.x, z0: at.z, y, w, d, nx, nz, floorH, floors: F, pier: PIER, facade, layouts, tags, stairs, parts, silhouette: sil, outline: O, slab, blocked, floorY, route: [], door: { x: 0, y, z: 0 }, roofY, solids }
   // ★ the route = the walk graph's own path (M360 s3): door -> across floor 0 to its stair (core E) -> up -> across floor 1 to core W
   // ... -> the roof's middle. Each floor's leg follows the graph's cells, so it goes round the voids, walls and rails
   const P = (x: number, yy: number, z: number): TowerPoint => ({ x: at.x + x, y: yy, z: at.z + z })

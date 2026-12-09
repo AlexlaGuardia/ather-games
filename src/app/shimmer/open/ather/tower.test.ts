@@ -1,9 +1,16 @@
 // M360 s1: the graybox tower, walked by numbers. Run: npx tsx src/app/shimmer/open/ather/tower.test.ts
-import { buildTower, climbGraph, towerSurvivors, SURVIVORS_PER_FLOOR, TOWER_CELL, pickLayouts, towerRng, pickTowerSite, towerFromUrl, floorTag, TOWER_FLOORS_MIN, TOWER_FLOORS_MAX, TOWER_LAYOUTS, GROUND_LAYOUTS, SURVIVOR_LAYOUTS, towerSeedFromUrl, TOWER_SEED, pathHits, TOWER_SLAB, CORE_ROWS, TOWER_PART_BUDGET, SHAPE_TRIES, towerSilhouette, towerShapeFromUrl, SILHOUETTE_KINDS, type Tower, type TowerPart, type TowerPoint } from './tower'
+import { buildTower, climbGraph, towerSurvivors, SURVIVORS_PER_FLOOR, TOWER_CELL, pickLayouts, towerRng, pickTowerSite, towerFromUrl, floorTag, TOWER_FLOORS_MIN, TOWER_FLOORS_MAX, TOWER_LAYOUTS, GROUND_LAYOUTS, SURVIVOR_LAYOUTS, towerSeedFromUrl, TOWER_SEED, pathHits, TOWER_SLAB, CORE_ROWS, TOWER_PART_BUDGET, SHAPE_TRIES, WIN_SILL, WIN_HEAD, winCell, towerFacadeFromUrl, towerSilhouette, towerShapeFromUrl, SILHOUETTE_KINDS, type Tower, type TowerPart, type TowerPoint } from './tower'
 import { terrainWorld, type Shape } from '../terrain-world'
 import { createHash } from 'node:crypto'
 import { createLoco, tickLocomotion, type LocoState } from '../shared/locomotion'
 
+// ★ M360 s10 facade rule constants (facadeFails, at the bottom)
+/** the facade band: the share of a storey's outer wall that is solid at eye height (fy + 2.5 m, through the windows) */
+const FACADE_MIN = 0.55, FACADE_MAX = 0.85
+/** no window (an open run at eye height along one straight face) wider than this: one 2 m cell (+ a sample's slack) */
+const WIN_MAX_W = TOWER_CELL + 0.15
+/** a straight run of at least this many intact cells is a FACE and must have a window in it */
+const FACE_MIN_CELLS = 4
 let pass = 0
 const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
@@ -19,7 +26,7 @@ for (const g of [flat, slope]) {
 // ★ M360 s8: THE GENERATOR over N = 50 seeds (the tutorial spine's champion tower, Alex 12-03)
 const seeds = ['m360-s1', ...Array.from({ length: 49 }, (_, k) => `s8-${k}`)]
 // ★ M360 s9: every spec below runs on the SHAPED towers (the ?tower=1 silhouettes); the box (shape off) is the s8 golden further down
-const SH = { shape: true }
+const SH = { shape: true, facade: true }   // s10: + the solid facade (Alex 12-09)
 const built = new Map(seeds.map(s => [s, buildTower(s, { x: 0, z: 0 }, () => 0, SH)]))
 const T = (s: string) => built.get(s)!
 ok(new Set(seeds.map(s => sig(T(s)))).size === seeds.length, 'two seeds built the same tower')
@@ -53,20 +60,9 @@ for (const s of seeds) {
   // the walk graph: door -> each floor's stair foot -> the next floor's landing ... -> the roof
   const g = climbGraph(t)
   ok(g.reached === F && g.perFloor.every(Boolean), `${s}: the walk graph stops at floor ${g.reached} (${g.perFloor})`)
-  // ★ windows: every storey's shell is mostly open between sill and lintel (a face's solid run at eye height < 35%)
-  for (let n = 0; n < F; n++) {
-    const eye = t.floorY(n) + 2.5
-    let solid = 0, all = 0
-    // (s9: the far face = each column's far-most outline cell, the silhouette's back edge)
-    for (let x = t.x0 + 0.25; x < t.x0 + t.w; x += 0.5) {
-      const i = Math.floor((x - t.x0) / TOWER_CELL); let jf = -1
-      for (let j = 0; j < t.nz; j++) if (t.outline[n][i + j * t.nx]) jf = j
-      if (jf < 0) continue
-      const z = t.z0 + (jf + 1) * TOWER_CELL - 0.25
-      all++; if (t.solids(x, eye, z, x, eye, z).some(b => b.kind === 'shell' || b.kind === 'pier')) solid++
-    }
-    ok(solid / all < 0.35, `${s}: floor ${n}'s far face is ${Math.round(solid / all * 100)}% wall at eye height`)
-  }
+  // ★ M360 s10 (Alex 12-09): SOLID WALLS WITH REAL WINDOWS. REPLACES the s1-s9 rule 'a face is < 35% wall at eye height' (the
+  // open sill / pier / lintel shell, which Alex read as no walls). See facadeFails below: both bounds, every face, window size
+  const ff = facadeFails(t); ok(!ff.length, `${s}: facade: ${ff.slice(0, 3).join('; ')}`)
 }
 // ── ★ M360 s3 (Alex 12-02): NO RUNNING STRAIGHT UP. The stairs are offset floor to floor: the door -> roof path crosses every floor ──
 /** same-facing faces sharing a plane and overlapping (area > 0): the z-fight shape (Alex 12-02: the stair underside flickered) */
@@ -323,6 +319,89 @@ function wrapFails(t: Tower): string[] {
     ok(sill >= 0 && wrapFails(t3).length > 0, 'a missing sill on an outline edge was not seen by the wrap check')
   }
   ok(SHAPE_TRIES >= 1, 'shape tries')
+}
+
+// ── ★ M360 s10: THE FACADE (Alex 12-09: the outside read OPEN; solid outer walls with REAL WINDOWS, normal size, per storey) ──
+function facadeFails(t: Tower, shares?: number[]): string[] {
+  const out: string[] = [], { nx, nz } = t, C = TOWER_CELL, STEP = 0.1
+  const solidAt = (x: number, y: number, z: number) => t.solids(x, y, z, x, y, z).some(b => (b.kind === 'shell' || b.kind === 'pier') && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y > b.y0 && y < b.y1)
+  for (let n = 0; n < t.floors; n++) {
+    const O = t.outline[n], fy = t.floorY(n), inO = (i: number, j: number) => i >= 0 && j >= 0 && i < nx && j < nz && !!O[i + j * nx]
+    let solid = 0, all = 0, highSolid = 0, highAll = 0, windows = 0
+    for (const [di, dj] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
+      const ns = dj !== 0
+      // each line of the face (a row for n / s, a column for w / e): its straight runs of intact, non-door edge cells
+      for (let L = 0; L < (ns ? nz : nx); L++) {
+        let run: number[] = []
+        const flush = () => {
+          if (!run.length) return
+          // sample the run's outer wall 0.25 m in from its plane, at eye height and high up (above every window)
+          const eye: boolean[] = []
+          for (const c of run) for (let u = c * C + STEP / 2; u < (c + 1) * C; u += STEP) {
+            const i = ns ? c : L, j = ns ? L : c
+            const plane = ns ? (dj < 0 ? j * C + 0.25 : (j + 1) * C - 0.25) : (di < 0 ? i * C + 0.25 : (i + 1) * C - 0.25)
+            const [x, z] = ns ? [t.x0 + u, t.z0 + plane] : [t.x0 + plane, t.z0 + u]
+            const e = solidAt(x, fy + 2.5, z); eye.push(e); all++; if (e) solid++
+            highAll++; if (solidAt(x, fy + WIN_HEAD + 1, z)) highSolid++
+          }
+          // the openings at eye height along the run: each is a window; none wider than WIN_MAX_W
+          let open = 0, wins = 0
+          for (const e of [...eye, true]) { if (!e) open++; else { if (open) { wins++; if (open * STEP > WIN_MAX_W && out.length < 6) out.push(`storey ${n} face ${di},${dj} line ${L}: a ${(open * STEP).toFixed(1)} m opening`) } open = 0 } }
+          windows += wins
+          if (run.length >= FACE_MIN_CELLS && !wins && out.length < 6) out.push(`storey ${n} face ${di},${dj} line ${L} cells ${run[0]}-${run[run.length - 1]}: no window`)
+          run = []
+        }
+        for (let c = 0; c < (ns ? nx : nz); c++) {
+          const i = ns ? c : L, j = ns ? L : c
+          const edge = inO(i, j) && !inO(i + di, j + dj), intact = edge && !!t.slab[n][i + j * nx]
+          const door = n === 0 && dj === -1 && j === 0 && i >= 1 && i <= 4
+          if (intact && !door) run.push(c); else flush()
+        }
+        flush()
+      }
+    }
+    const share = solid / all
+    shares?.push(share)
+    if (!(share >= FACADE_MIN)) out.push(`storey ${n} is ${Math.round(share * 100)}% wall at eye height (< ${FACADE_MIN * 100}%: reads open)`)
+    if (!(share <= FACADE_MAX)) out.push(`storey ${n} is ${Math.round(share * 100)}% wall at eye height (> ${FACADE_MAX * 100}%: no real windows)`)
+    if (highSolid / highAll < 0.98) out.push(`storey ${n}'s wall above the windows is only ${Math.round(highSolid / highAll * 100)}% solid`)
+    if (!windows) out.push(`storey ${n} has no window`)
+  }
+  return out
+}
+{
+  const withParts = (t: Tower, parts: TowerPart[]): Tower => ({ ...t, parts, solids: (x0, y0, z0, x1, y1, z1) => parts.filter(p => p.x0 <= x1 && p.x1 >= x0 && p.z0 <= z1 && p.z1 >= z0 && p.y0 <= y1 && p.y1 >= y0) })
+  ok(towerFacadeFromUrl('?tower=1') && !towerFacadeFromUrl('?tower=1&tfacade=0'), 'the tfacade param')
+  ok(WIN_HEAD - WIN_SILL >= 2 && WIN_HEAD - WIN_SILL <= 3.5 && WIN_SILL <= 1.2 && winCell(3) === 1 && winCell(4) === 2, 'the window: a normal size (2-3.5 m tall, sill <= 1.2 m), mid-bay')
+  // shares over the 50 shaped towers (printed for the report)
+  const shares: number[] = []
+  for (const s of seeds) { const t = T(s); ok(t.facade, `${s}: the flag tower has no facade`) }
+  // (low side) the s9 open shell (facade off, same seed + silhouette) FAILS the band: reads open
+  for (const s of ['s8-3', 's8-5', 's8-6']) {
+    const open = buildTower(s, { x: 0, z: 0 }, () => 0, { shape: true })
+    ok(!open.facade && facadeFails(open).some(f => f.includes('reads open')), `${s}: the open s9 shell passed the facade band`)
+  }
+  // (high side) the windows plugged (a wall part over every window gap) FAILS: > max and faces with no window
+  {
+    const t = T('s8-5'), plugs: TowerPart[] = []
+    for (const p of t.parts) if (p.kind === 'shell' && p.floor >= 0 && p.floor < t.floors && Math.abs(p.y1 - (t.floorY(p.floor) + WIN_SILL)) < 1e-9) plugs.push({ ...p, y0: p.y1, y1: t.floorY(p.floor) + WIN_HEAD })
+    const f = facadeFails(withParts(t, [...t.parts, ...plugs]))
+    ok(plugs.length > 20 && f.some(x => x.includes('no real windows')) && f.some(x => x.includes('no window')), `plugged windows passed the facade check (${plugs.length} plugs; ${f.slice(0, 2)})`)
+  }
+  // (width) one window's neighbour cell taken out up to the head: a 4 m opening FAILS the size rule
+  {
+    const t = T('s8-6'), n = 1, fy = t.floorY(n)
+    const sill = t.parts.find(p => p.kind === 'shell' && p.floor === n && Math.abs(p.y1 - (fy + WIN_SILL)) < 1e-9 && p.z1 - p.z0 < 0.6 && p.x1 - p.x0 > 1.9)!
+    const nb = sill && t.parts.find(p => p.kind === 'shell' && p.floor === n && p.y0 < fy + 0.5 && p.y1 > fy + WIN_HEAD && Math.abs(p.z0 - sill.z0) < 1e-9 && Math.abs(p.x0 - sill.x1) < 1e-9)
+    if (!sill || !nb) ok(false, 's8-6 floor 1 has no window beside a wall cell (the width guard has no subject)')
+    else {
+      const keep = t.parts.filter(p => p !== nb)
+      keep.push({ ...nb, y1: fy + WIN_SILL }, { ...nb, y0: fy + WIN_HEAD })
+      ok(facadeFails(withParts(t, keep)).some(x => x.includes('opening')), 'a 4 m opening passed the window size rule')
+    }
+  }
+  for (const s of seeds) facadeFails(T(s), shares)
+  console.log(`  s10 storey wall share at eye height (${shares.length} storeys): min ${Math.min(...shares).toFixed(2)} mean ${(shares.reduce((x, y) => x + y, 0) / shares.length).toFixed(2)} max ${Math.max(...shares).toFixed(2)}`)
 }
 
 console.log(`tower: ${pass} pass, ${fails.length} fail`)

@@ -104,7 +104,7 @@ import { ClusterPanel, useCluster } from './cluster-panel'
 import { clusterGained } from './cluster-poll'   // P1 11-30: a failed cluster poll is not a merge
 import { clusterGround, mateWalls, mateAt, inMiddle, onPath, onMeadow } from './cluster'
 import { WildsScene } from './wilds-scene'
-import { buildTower, pickTowerSite, towerFromUrl, withTower, roofHole, towerSeedFromUrl, towerShapeFromUrl, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower (s8: &tseed= another seed)
+import { buildTower, pickTowerSite, towerFromUrl, withTower, roofHole, towerSeedFromUrl, towerShapeFromUrl, towerFacadeFromUrl, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower (s8: &tseed= another seed)
 import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M360 s2: its roof = its own Hollow zone
 import { TowerView } from './tower-view'
 import { buildCrucible, crucibleAllowed, crucibleGround, crucibleFightTerrain, crucibleFightNodes, dropUnderCrucible, crucibleLift, crucibleSpawnPad, withCrucible, CRUCIBLE_SEED, type Crucible } from './crucible-map'   // BETA M493 s2: ?crucible=1 (owner) the Crucible's City floor graybox
@@ -618,7 +618,7 @@ function AtherSliceGame() {
       // M360 s7: ?tower=1 with its city: the site is read on the trees as they first stood (s6's pick), then the city's ground
       // keeps out every Wilds tree / crystal / stone and the tiles under it parse again. No flag = nothing here runs.
       if (towerFromUrl(location.search) && cityFromUrl(location.search) && w.byName.has(GREG_WAYMARK.tile)) {
-        const site = towerSiteOf(w), fp = cityFootprint(buildTower(towerSeedFromUrl(location.search), site, w.heightAt, { shape: towerShapeFromUrl(location.search) }))
+        const site = towerSiteOf(w), fp = cityFootprint(buildTower(towerSeedFromUrl(location.search), site, w.heightAt, { shape: towerShapeFromUrl(location.search), facade: towerFacadeFromUrl(location.search) }))
         towerSite.current = site; w.keepOut = cityKeepOut(w.keepOut, fp)
         const a = tileOf(fp.x0, fp.z0), b = tileOf(fp.x1, fp.z1)
         for (let ty = a.ty; ty <= b.ty; ty++) for (let tx = a.tx; tx <= b.tx; tx++) { const e = w.at(tx, ty); if (e) w.loaded.delete(e.name) }
@@ -1329,7 +1329,7 @@ function AtherSliceGame() {
   const champOn = champTowerOn(useSpine())
   const tower = useMemo<Tower | null>(() => {
     if (!(towerOn || champOn) || zone.kind !== 'wilds' || !ww || !ww.byName.has(GREG_WAYMARK.tile)) return null
-    if (towerOn) return buildTower(towerSeedFromUrl(location.search), towerSite.current ?? towerSiteOf(ww), ww.heightAt, { shape: towerShapeFromUrl(location.search) })   // M360 s7: the site picked before the city cleared its trees; s9: the seed's silhouette (&tshape=0 = the s8 box)
+    if (towerOn) return buildTower(towerSeedFromUrl(location.search), towerSite.current ?? towerSiteOf(ww), ww.heightAt, { shape: towerShapeFromUrl(location.search), facade: towerFacadeFromUrl(location.search) })   // M360 s7: the site picked before the city cleared its trees; s9: the seed's silhouette (&tshape=0 = the s8 box)
     // M396 s4: the champion's tower stands by Brightstead's plaza (v2), once its tiles are in (the site is read once, then kept)
     const site = champSite.current ?? (champSite.current = champSiteOf(ww, netRef.current))
     return site ? buildTower(champTowerSeed(saveOwner() ?? spineKeeperName()), site, ww.heightAt) : null
