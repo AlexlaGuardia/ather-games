@@ -342,7 +342,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     sentinel.renderOrder = ORDER - 1; sentinel.frustumCulled = false; sentinel.position.set(0, 0, -0.3)
     sentinel.onBeforeRender = (renderer) => renderer.clearDepth()
     const gem = new THREE.MeshStandardMaterial({ color: SEAT_COLOR, emissive: new THREE.Color(SEAT_COLOR), emissiveIntensity: 0.4, roughness: 0.3 })
-    const R = buildHand(1, gem), L = buildHand(-1, null)
+    const R = buildHand(1, gem, undefined, 'grip'), L = buildHand(-1, null, undefined, 'grip')   // M513 s2: ?hands=model closes the mitts on the gun
     R.scale.setScalar(VM.HAND); L.scale.setScalar(VM.HAND)
     held.add(R, L); root.add(sentinel, held); root.visible = false
     return { root, held, R, L, gem, model: null as THREE.Group | null, key: '' }

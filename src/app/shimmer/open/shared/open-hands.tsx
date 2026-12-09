@@ -23,7 +23,8 @@ import * as THREE from 'three'
 import { useThree } from '@react-three/fiber'
 import { newFpState, stepFpHands, loadFpTune, FP, fpLive, type FpInput, type HandPose } from './fp-hands-pose'
 import { loadActions } from './fp-actions'
-import { useMoveFx } from './move-fx-view'   // M292: a cast's saved Move Workbench look, from the glove
+import { useMoveFx } from './move-fx-view'
+import { handsModelOn, bakeHand, fpFrame, noteHand, HAND_COLORS, type HandPoseId } from './hand-model'   // BETA M513 s2   // M292: a cast's saved Move Workbench look, from the glove
 
 export const ORDER = 1000
 const C = { glove: '#6e4a2c', cuff: '#b9a582', cord: '#7a5a35', seat: '#7fb6d9', bracelet: '#8a6a3c' }
@@ -32,12 +33,23 @@ export const SEAT_COLOR = C.seat
 
 export interface OpenHandsApi { step: (i: FpInput, dt: number) => void; seat: (lit: number) => void; /** where the right mitten is, in the world, as posed this frame (M136's tether) */ right: (out: THREE.Vector3) => THREE.Vector3 }
 
-export function buildHand(side: 1 | -1, seatMat: THREE.MeshStandardMaterial | null, mitten: string = C.glove): THREE.Group {
+/** BETA M513 s2: the modelled mitt's size in the first-person frame (m per model unit; the oval is ~0.11 m wide) */
+export const FP_MODEL_SIZE = 0.075
+export function buildHand(side: 1 | -1, seatMat: THREE.MeshStandardMaterial | null, mitten: string = C.glove, pose: HandPoseId = 'rest'): THREE.Group {
   const g = new THREE.Group()
   const mat = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, transparent: true, opacity: 1 })
   const mit = mat(mitten); mit.userData.mitten = true   // M29: the keeper's own mittens, in their hands colour (tintMittens)
   const part = (geo: THREE.BufferGeometry, m: THREE.Material, p: [number, number, number], r: [number, number, number] = [0, 0, 0]) => {
     const mesh = new THREE.Mesh(geo, m); mesh.position.set(...p); mesh.rotation.set(...r); mesh.renderOrder = ORDER; mesh.frustumCulled = false; g.add(mesh)
+  }
+  // ★ BETA M513 s2 (?hands=model): the stitched leather mitt (hand-model.ts), posed + baked; the same seat / bracelet vessels
+  if (handsModelOn()) {
+    const h = bakeHand(pose, fpFrame(side, FP_MODEL_SIZE), `fp${side}`)
+    part(h.glove, mit, [0, 0, 0]); part(h.stitch, mat(HAND_COLORS.stitch), [0, 0, 0]); part(h.cuff, mat(HAND_COLORS.cuff), [0, 0, 0]); part(h.cord, mat(HAND_COLORS.cord), [0, 0, 0])
+    if (seatMat) part(h.gem, seatMat, [0, 0, 0])
+    else part(new THREE.TorusGeometry(0.05, 0.011, 6, 18), mat(C.bracelet), [0, -0.045, 0.003], [Math.PI / 2, 0, 0])   // the bracelet, round the cuff
+    noteHand(g, 'fp', pose)
+    return g
   }
   // ★ M29 (Alex 11-19: the POV matches the body): every keeper has FLOATING LIMBS, so the hand is the body's MITTEN: a
   // rounded mitt and a thumb across, floating with no wrist or sleeve (the old cuff + cord went with the arms). The canon

@@ -10,6 +10,7 @@ import { faceSet, headShapeGeo, drawFaceSet, surf, type HeadShape } from './keep
 import { cartoonHead, drawCartoonFace } from './keeper-heads'
 import { torsoGeo, drawScarf, drawBelt, apronGeo } from './keeper-bodies'
 import type { CartoonHead } from './keeper-heads'
+import { handsModelOn, bakeHand, bodyFrame, inkHull, noteHand, HAND_COLORS } from './hand-model'   // BETA M513 s2
 
 /** BETA M154: a NAMED keeper's own dress over a Look (Bonn, Otto, Tess: friend-looks.ts). Exact colours off the card (the
  *  creator's palette has no sandy-copper) and a few SHAPE-only extras the locked looks need. ★ Never a size or a place: every
@@ -67,6 +68,20 @@ function flat(g: THREE.Object3D, geo: THREE.BufferGeometry, color: string, pos: 
   const m = new THREE.Mesh(geo, flatM(color)); m.position.set(...pos); m.scale.set(...scale); if (rot) m.rotation.set(...rot); g.add(m)
 }
 
+/** BETA M513 s2: the modelled mitt on a body: the rest pose hanging at the oval's place, one toon mesh per part + an ink hull
+ *  pushed out along the glove's normals; the group keeps the oval's name, so poseKeeper / the gun / keeper-merge find it. */
+export const BODY_HAND_SIZE = 0.11
+function bodyHand(g: THREE.Object3D, s: -1 | 1, color: string, pos: V3, size: number) {
+  const side = s < 0 ? 1 : -1   // s < 0 = the figure's right hand
+  const h = bakeHand('rest', bodyFrame(side), `body${side}`), k = BODY_HAND_SIZE * size, sc: V3 = [k, k, k], rot: V3 = [0, 0, -s * 0.12]
+  const host = put(g, h.glove, color, pos, sc, rot, false, s < 0 ? 'hand-r' : 'hand-l')
+  for (const [part, c] of [['stitch', HAND_COLORS.stitch], ['cuff', HAND_COLORS.cuff], ['cord', HAND_COLORS.cord]] as const) put(host, h[part], c, [0, 0, 0], sc, rot, false)
+  const ink = INK_HULLS.get(side) ?? (INK_HULLS.set(side, inkHull(h.glove, 0.035)), INK_HULLS.get(side)!)
+  const o = new THREE.Mesh(ink, INK); o.scale.set(...sc); o.rotation.set(...rot); host.add(o)
+  noteHand(host, 'body', 'rest')
+}
+const INK_HULLS = new Map<number, THREE.BufferGeometry>()
+
 export interface KeeperBody { group: THREE.Group; height: number; headY: number }
 
 /** Build a keeper. The group's origin is between the feet; `height` is the crown, `headY` the head's centre. */
@@ -92,7 +107,9 @@ export function buildKeeper(o: Look, p0: Proportions = proportionsFor(o), dress:
     baked: sk.baked ?? [], tris: Object.fromEntries((['torso', 'scarf', 'belt', 'shoes'] as const).map(k => { const gk = sk[k]; return [k, gk ? (gk.index ? gk.index.count : gk.attributes.position.count) / 3 : 0] })) }
   if (dress.apron) put(body, apronGeo(o.torso), dress.apron, [0, base, 0], [tw, TB, wide * 0.8 * p.torsoD], null, true, 'apron')
   for (const s of [-1, 1] as const) {
-    put(g, SPH, handC, [s * (0.29 * tw + 0.09 + p.handX), base + TB * 0.32 + p.handY, 0.03 + p.handZ], [0.075 * p.hand, 0.1 * p.hand, 0.06 * p.hand], [0, 0, -s * 0.25], true, s < 0 ? 'hand-r' : 'hand-l')
+    const hp: V3 = [s * (0.29 * tw + 0.09 + p.handX), base + TB * 0.32 + p.handY, 0.03 + p.handZ]
+    if (handsModelOn()) bodyHand(g, s, handC, hp, p.hand)   // BETA M513 s2: the stitched leather mitt (?hands=model)
+    else put(g, SPH, handC, hp, [0.075 * p.hand, 0.1 * p.hand, 0.06 * p.hand], [0, 0, -s * 0.25], true, s < 0 ? 'hand-r' : 'hand-l')
     // M301 s3: the owner's saved shoes (foot unit space, sculpt.ts shoeToFoot) take the foot's place, group, dials + splay; the
     // right foot wears the SAME shape through an X mirror (keeper-merge keeps a mirrored part facing out)
     const shoe = sk?.shoes
