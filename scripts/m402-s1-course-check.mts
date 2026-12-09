@@ -143,6 +143,9 @@ try {
   ok(!!fast && fast.scored <= PAR && fast.missed === 0 && s3?.verdict === 'pass', `FAST run ${fast?.scored}s, all plates -> pass (${JSON.stringify(s3)})`)
   ok(await talkTo(/Not bad\./), 'T2 at the desk: "<time>. Not bad."')
   await through('…', 3, 'e-t2-done.png')
+  // M446 s32 (as m402-spine-walk): M522 (9873ea832) gave the pass talk Veyra's keys line (KEYS_HAND); answer whatever is still up.
+  // Was: three '…' ended the talk (1209-210418 red: still act 1, verdict pass, after three '…')
+  for (let i = 0; i < 6 && await p.evaluate(() => !!document.querySelector('[data-talk-option]')); i++) { await click('…'); await sleep(500) }
   const tx = await text()
   const s4 = await S()
   ok(s4?.act === 2 && (await T()) === 'yard', `T2 + T4 heard -> act 2, marker on the yard (${JSON.stringify(s4)} · ${await T()})`)
