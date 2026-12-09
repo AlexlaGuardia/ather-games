@@ -73,6 +73,8 @@ try {
   const buyTile = async (k: string) => { if (!(await p.evaluate(id => { const t = document.querySelector<HTMLElement>(`[data-camp-stall-grid] [data-shop-tile="${id}"]`); t?.click(); return !!t }, k))) return false
     await sleep(400); return cartBuy(p, '[data-camp-stall-grid]') }   // M316: tile -> card -> Buy x1
   const stalls = () => p.evaluate(() => (window as any).__folk?.stalls?.() ?? {}) as Promise<Record<string, { id: string; name: string; x: number; z: number }>>
+  /** M446 s29: what the folk probe reports, for a red S leg (drawn settlements + stall keys + where the keeper is) */
+  const folkWhy = () => p.evaluate(() => { const f = (window as any).__folk, s = (window as any).__ather?.state?.(); return JSON.stringify({ folk: !!f, drawn: Object.keys(f?.drawn?.() ?? {}), stalls: Object.keys(f?.stalls?.() ?? {}), zone: (window as any).__ather?.zone?.(), at: s ? [Math.round(s.px), Math.round(s.pz)] : null }) })
   async function enterWilds(s: Settlement) {
     await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.travel, { timeout: 240000 }); await sleep(2000)
@@ -101,10 +103,10 @@ try {
   await enterWilds(A)
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z), A.x, A.z)
   const sA = (await waitFor(clk, async () => (await stalls())[A.id]?.name === bA.name, { gameS: 30, minRealS: 30 })).ok
-  ok(sA, `S1. ${A.name}: a Burrfolk stall, kept by ${bA.name} (${JSON.stringify((await stalls())[A.id] ?? null)})`)
+  ok(sA, `S1. ${A.name}: a Burrfolk stall, kept by ${bA.name} (${JSON.stringify((await stalls())[A.id] ?? null)} ${await folkWhy()})`)
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z), B2.x, B2.z)
   const sB = (await waitFor(clk, async () => (await stalls())[B2.id]?.name === bB.name, { gameS: 30, minRealS: 30 })).ok
-  ok(sB, `S2. ${B2.name}: a Burrfolk stall, kept by ${bB.name} (${JSON.stringify((await stalls())[B2.id] ?? null)})`)
+  ok(sB, `S2. ${B2.name}: a Burrfolk stall, kept by ${bB.name} (${JSON.stringify((await stalls())[B2.id] ?? null)} ${await folkWhy()})`)
   ok(bA.name !== bB.name, 'S3. two stalls, two names')
 
   // ── G · the greet; never a room ask (a fresh arrival at A: a 2 km tp back leaves A's ground + folk unstreamed) ──
