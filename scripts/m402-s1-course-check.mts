@@ -2,7 +2,9 @@
 // (A) ?spine=1, a fresh keeper: born -> sent to the continent at Rune Hold (the Station), spine act 1, marker on Veyra; T1 at her
 //     desk (signed lines); a deliberately SLOW run (over par) -> T3 run-again at the desk, still act 1; 'Again.' -> a FAST run
 //     (gates in order, 4 plates shot) -> T2 + T4 ALT at the desk -> act 2, the marker on Kael's yard.
-// (B) NO flag, a fresh keeper: born in the Glade (today's tutorial), no spine.
+// (B) ?spine=0 (the explicit OFF, M457), a fresh keeper: born in the Glade (today's tutorial), no spine.
+//     M446 s31: was "NO flag"; since M457 (12-05) no device flag = the spine is ON for a newborn, so a no-flag newborn goes to the
+//     Station and the Glade wait ran the edesk run to its 1800 s cap (1209-104532). The OFF case is now the explicit '0'.
 // The run is scripted: the walker is stood in each gate in turn (__drive.footTp) and the plates are shot through the course's
 // hit-scan probe (__course.shoot). Continent at 1280x800; run on the EliteDesk (tools/edesk-check.sh) or the box.
 //   npx tsx scripts/m402-s1-course-check.mts [--url https://ather.games] [--out docs/looks/m402-s1-2026-12-03]
@@ -142,16 +144,18 @@ try {
   void tx
   ok(errs.length === 0, `0 page errors (spine)${errs.length ? ': ' + errs.join(' | ') : ''}`)
 
-  // ── (B) no flag: today's tutorial ──
+  // ── (B) ?spine=0: today's tutorial ──
+  await p.close().catch(() => {})   // one WebGL page at a time on the slow edesk
   const q: Page = await (await br.createBrowserContext()).newPage(); await q.setViewport({ width: 1280, height: 800 })
   clk = await installGameClock(q)
   const errs2: string[] = []; q.on('pageerror', e => errs2.push(String(e).slice(0, 300)))
-  await q.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await q.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await q.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
   await born(q)
   ok(await poll(async () => (await q.evaluate(() => (window as any).__ather?.zone?.())) === 'glade', 90000), 'no flag: born in the Glade (today\'s tutorial)')
   await sleep(4000)
-  ok(/\/shimmer\/open\/ather/.test(q.url()) && !(await q.evaluate(() => !!(window as any).__spine || localStorage.getItem('open.spine.flag') !== null)), `no flag: still on the Ather page, no spine (${q.url()})`)
+  const offRead = await q.evaluate(() => { const s = (window as any).__spine; return { flag: s ? !!s.flag() : false, state: s ? s.state() : null, dev: localStorage.getItem('open.spine.flag') } })
+  ok(/\/shimmer\/open\/ather/.test(q.url()) && !offRead.flag && !offRead.state && offRead.dev === '0', `spine=0: still on the Ather page, no spine (${q.url()} ${JSON.stringify(offRead)})`)
   await q.screenshot({ path: `${out}/g-noflag-glade.png` })
   ok(errs2.length === 0, `0 page errors (no flag)${errs2.length ? ': ' + errs2.join(' | ') : ''}`)
 } catch (e) { if (!MUT_NO_GATE) throw e; console.log(String(e)) } finally { await br.close() }
