@@ -19,6 +19,8 @@ export { FRONT_SHOPS } from './doors'
 import { HearthFrame, H, hearthDisplay, HearthButton } from '../../ui/hearth'
 import { hudSay } from '../shared/game-hud'
 import type { Ledger } from '../trade'
+import { CrucibleShipQueue } from '../ather/crucible-queue-view'   // BETA M493 s7b: the Crucible is queued from the ship
+import { queueAsked } from '../ather/crucible-queue'
 import { FURNITURE, stockOf } from '../ather/furniture'
 import { itemDef } from '../shared/inventory'
 import { getInv, setInv, useInv } from '../shared/bag'
@@ -144,11 +146,18 @@ export function ShipMenu({ ledger, setLedger }: { ledger: Ledger; setLedger: (l:
       <span className="text-[12px] uppercase tracking-[0.18em] font-semibold self-end" style={{ ...hearthDisplay, color: H.inkSoft }}>{soon ? 'Coming soon' : 'Not running yet'}</span>
     </div>
   )
+  // BETA M493 s7b (Alex 12-08): with ?crucibleq=1 the Season Crucible card IS the Crucible's queue (invite the chord, then queue)
+  const [cq] = useState(() => typeof location !== 'undefined' && queueAsked(location.search))
   return (
     <div className="grid gap-3 grid-cols-[1fr_1.3fr_1fr] items-stretch" data-ship-menu>
       <div data-col="expedition"><Card id="expedition" title="Expedition" /></div>
       <div data-col="starforge"><StarforgeHero ledger={ledger} setLedger={setLedger} /></div>
-      <div data-col="season-crucible"><Card id="season-crucible" title="Season Crucible" soon /></div>
+      <div data-col="season-crucible">{cq
+        ? <div className="rounded-[14px] flex flex-col px-4 py-3 h-full" data-card="season-crucible" style={{ minHeight: 300, background: 'rgba(60,40,24,.10)', boxShadow: `inset 0 0 0 1.5px ${H.rule}`, color: H.ink }}>
+            <div className="text-[18px] font-semibold" style={{ ...hearthDisplay, color: H.ink }}>Season Crucible</div>
+            <CrucibleShipQueue />   {/* a plain element (not the inline Card component): the queue keeps its state across renders */}
+          </div>
+        : <Card id="season-crucible" title="Season Crucible" soon />}</div>
     </div>
   )
 }

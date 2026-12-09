@@ -4,10 +4,9 @@
 // Two halves, both REUSED, nothing new on the wire:
 //   strangers  Magi's quick match (app/magii/lib/quick-match.ts): ONE line in the server's memory (api/crucible/queue), the poll IS
 //              the join (idempotent), a waiter that stops polling for STALE_MS is dropped, the oldest waiter's clock fills the rest.
-//   the chord  the Fair's event lobby (fair-lobby.ts, M233 s4: the in-world one keepers already know): chordmates with the queue panel
-//              open say 'here' over the open-world relay; the LOBBY HOST (lobbyHost, the chord's starter first) queues for every
-//              chordmate who pressed Queue, as ONE unit of `size`; the server never splits a unit; the host relays the answer
-//              (`cru.q` 'go') and each mate walks into the same match with the same &sq.
+//   the chord  s7b (Alex 12-08): queued FROM THE SHIP. The keeper at the ship invites its chordmates (any zone), the ones who accept
+//              go into the line with it as ONE unit of `size` (crucible-invite.ts); the server never splits a unit; each mate reads
+//              the match off the same route and walks into it with its &sq. (s7's same-zone Fair-lobby grouping is gone.)
 // A MATCH is s6's room (crucible-match.ts): a fresh code (party CRU<code>, the relay's 15-socket instance = MATCH_CAP keepers at
 // most) and, for each keeper, the squad they wish (&sq). Packing makes every wish fit (no squad over SQUAD), so seatKeepers never
 // moves anyone: a chord lands in ONE squad. Bots fill every seat no keeper takes (s4 / s6 already do: the queue only decides WHO).
@@ -24,8 +23,9 @@ import { MATCH_CAP } from './crucible-match'
 import { SQUADS, SQUAD } from './crucible-squads'
 
 export const CRU_QUEUE = {
-  /** how long the oldest unit waits before the match starts with the keepers there and bots in every other seat (v1 pick, s7) */
-  WAIT_MS: 25_000,
+  /** how long the oldest unit waits before the match starts with the keepers there and bots in every other seat (s7 25 s; Alex
+   *  12-08: 45 s, s7b) */
+  WAIT_MS: 45_000,
   /** a unit whose queuer has not polled for this long has left (Magi's) */
   STALE_MS: 10_000,
   /** a match answer is kept this long so a slow poll (and the chord's host) still reads where it was sent */
@@ -135,32 +135,12 @@ export function leaveCru(q: CruQueue, key: string, now: number): CruTicket {
   return { state: 'left' }
 }
 
-// ── the chord's relay word (the host's answer to its mates) ──
-export const QUEUE_KIND = 'cru.q'
-export const QUEUE_TENT = 'crucible.q'
-export interface QueueGo { t: 'go'; code: string; at: Record<string, number> }
-/** read a relayed 'go' (any other shape = null: a peer can send anything) */
-export function decodeGo(d: unknown, squads = SQUADS): QueueGo | null {
-  if (!d || typeof d !== 'object') return null
-  const o = d as Record<string, unknown>
-  if (o.t !== 'go' || typeof o.code !== 'string' || !/^[A-Z0-9]{4,9}$/.test(o.code) || !o.at || typeof o.at !== 'object') return null
-  const at: Record<string, number> = {}
-  for (const [id, v] of Object.entries(o.at as Record<string, unknown>).slice(0, UNIT_MAX)) if (Number.isInteger(v) && (v as number) >= 0 && (v as number) < squads) at[id] = v as number
-  return Object.keys(at).length ? { t: 'go', code: o.code, at } : null
-}
-/** the host's 'go': its queued mates (in the lobby's order) to the squads the line gave, member i -> sqs[i] */
-export function goFor(code: string, ids: readonly string[], sqs: readonly number[]): QueueGo {
-  const at: Record<string, number> = {}
-  ids.forEach((id, i) => { if (i < sqs.length) at[id] = sqs[i] })
-  return { t: 'go', code, at }
-}
-
 /** where a matched keeper goes: s6's match room, its squad's chamber (squad k = chamber k), door by its place in the unit */
 export function matchUrl(code: string, sq: number, i = 0, squads = SQUADS): string {
   const pad = sq * 5 + (i % 5)
   return `/shimmer/open/ather?crucible=1&squads=${squads}&match=${code}&sq=${sq}&pad=${pad}&crucibleq=1`
 }
-/** ?crucibleq=1: the queue panel (v1 entry; not on the default HUD) */
+/** ?crucibleq=1: the queue (v1 flag; s7b: the panel is on the ship, the invite prompt on every open-world page) */
 export const queueAsked = (search: string) => new URLSearchParams(search).get('crucibleq') === '1'
 
 /** plain UI placeholders for @lark (no canon words) */
@@ -171,6 +151,5 @@ export const CRU_QUEUE_UI = {
   fill: 'Bots fill the empty seats in {s}s',
   leave: 'Leave the queue',
   chord: 'Your chord queues together ({n})',
-  chordWait: 'Waiting on your chord\'s host',
   going: 'Into the Crucible',
 } as const

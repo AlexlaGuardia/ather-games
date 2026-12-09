@@ -73,6 +73,7 @@ import { DoorFolk } from './door-folk-scene'
 import { standOf, headOf, faceOf } from './door-folk'
 import { useOpenMultiplayer, RemoteKeepers, OPEN_CONTINENT } from '../shared/open-mp'
 import { OpenSocial } from '../shared/play-together'
+import { CrucibleQueue } from '../ather/crucible-queue-view'   // BETA M493 s7b
 import { coTalk, boardLine, refusalLine, paidLine, byeLine, loadCoSeen, saveCoSeen, CO_BARK } from '../business/co-lines'
 import type { Beat } from '../business/errand-lines'
 import type { Seat } from '../business/letters'
@@ -2151,6 +2152,7 @@ function ContinentRideGame() {
         ]} />}
       {optionsOpen && <OpenOptions onClose={() => setOptionsOpen(false)} keys={CONTINENT_KEYS} />}
       <OpenSocial />   {/* M27: presence + invites + the Play together panel */}
+      <CrucibleQueue />   {/* BETA M493 s7b: ?crucibleq=1 a chordmate's Crucible invite prompt */}
       <BirthGate />
       {talkNode && <TalkChoices node={talkNode} phone={hudSize === 'phone'} />}
       {deed?.startsWith('smith:') && <RunesmithPanel seat={deed.slice(6) as Seat} ledger={ledger} setLedger={setLedger} onClose={() => { setDeed(null); setTalk(null) }} onBack={talk ? () => setDeed(null) : undefined} />}

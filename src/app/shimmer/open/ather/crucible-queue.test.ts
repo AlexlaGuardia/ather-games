@@ -1,5 +1,5 @@
 // BETA M493 s7: the Crucible queue, by numbers. Run: npx tsx src/app/shimmer/open/ather/crucible-queue.test.ts
-import { CRU_QUEUE, UNIT_MAX, newCruQueue, joinCru, leaveCru, tickCru, packMatch, chunks, unitSize, newMatchCode, isCruKey, decodeGo, goFor,
+import { CRU_QUEUE, UNIT_MAX, newCruQueue, joinCru, leaveCru, tickCru, packMatch, chunks, unitSize, newMatchCode, isCruKey,
   matchUrl, queueAsked, type CruTicket } from './crucible-queue'
 import { MATCH_CAP, matchCode, squadWish, seatKeepers } from './crucible-match'
 import { crucibleAllowed, crucibleSpawnPad, buildCrucible, CRUCIBLE_SEED } from './crucible-map'
@@ -108,12 +108,14 @@ ok(chunks(5).join() === '4,1' && chunks(4).join() === '4' && chunks(8).join() ==
   ok(q.waiting.length === 0 && q.matched.size === 0, 'a waiter that stops polling is dropped, no match made')
 }
 
-// ── the chord's relay word ──
+// ── s7b (Alex 12-08): bots fill after the oldest has waited 45 s ──
 {
-  const g = goFor('QABCDEF', ['x1', 'x2', 'x3'], [2, 2, 2])
-  const d = decodeGo(JSON.parse(JSON.stringify(g)))
-  ok(!!d && d.code === 'QABCDEF' && d.at.x1 === 2 && d.at.x3 === 2, 'go round-trips')
-  ok(decodeGo({ t: 'go', code: 'bad code', at: { a: 1 } }) === null && decodeGo({ t: 'go', code: 'QABC', at: { a: 9 } }) === null && decodeGo(null) === null, 'a bad go = null')
+  ok(CRU_QUEUE.WAIT_MS === 45_000, 'the bot-fill wait is 45 s')
+  const q = newCruQueue(); n = 0
+  pollAll(q, [['g:solo1', 1]], 0, 45_000)
+  ok(q.matched.size === 0 && joinCru(q, 'g:solo1', 1, 44_999, code).state === 'waiting', 'a solo still waits at 44.999 s')
+  const t = matched(joinCru(q, 'g:solo1', 1, 45_000, code))
+  ok(!!t && t.keepers === 1, 'and goes in at 45 s (bots take the other seats)')
 }
 
 // ── the URL a matched keeper walks to, and the gate it opens ──
