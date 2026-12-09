@@ -54,7 +54,10 @@ try {
   // c4 runtime: a cabinet page loads no arcade take
   got.length = 0
   for (const c of ['gravitar', 'manana']) { await p.goto(`${URL0}/${c}`, { waitUntil: 'networkidle2', timeout: 30_000 }); await sleep(1500) }
-  ok(got.length === 0, `c4 /gravitar + /manana load no arcade take (${got.length})`)
+  // since s3 the cabinets play YAY rows through /arcade/sfx-takes (the yay gate): a cabinet may load a take only if its row is yay
+  const yayFiles = new Set(rows.filter(r => r.status === 'yay').flatMap(r => r.files ?? [])), gated = rows.filter(r => r.status !== 'yay').flatMap(r => r.files ?? [])
+  const leaked = got.filter(f => !yayFiles.has(f) || gated.includes(f))
+  ok(leaked.length === 0, `c4 /gravitar + /manana load only yay arcade takes (${got.length} loaded, ${leaked.length} not yay: ${leaked.slice(0, 3).join(' ') || 'none'})`)
 } finally { await browser.close() }
 console.log(fails ? `FAIL: ${fails} red` : `PASS: M494 s1 ${rows.length} arcade rows grouped per cabinet on the owner sounds page, 2 takes each, silent in the cabinets`)
 process.exit(fails ? 1 : 0)
