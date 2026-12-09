@@ -585,7 +585,7 @@
  {
   "id": "course-buzzer",
   "area": "world",
-  "status": "proposed",
+  "status": "yay",
   "note": "M432 s6: Veyra's briefing says the clock starts at the buzzer (lark 12-09a open-exit-2, signed); synth candidate, Alex votes",
   "desc": "Veyra's course: the start buzzer at the end of the 3-2-1, the clock starts",
   "source": "synth",
@@ -7108,7 +7108,7 @@
  {
   "id": "ambience-garden-bed",
   "area": "ambience",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (20s, loop) | Sonniss GDC takes",
   "desc": "Garden: ambience bed, always on",
   "place": "garden",
@@ -7117,6 +7117,9 @@
   "files": [
    "/sfx/el/ambience-garden-bed-el-1.mp3",
    "/sfx/sonniss/ambience-garden-bed-s-1.ogg"
+  ],
+  "picks": [
+   "/sfx/el/ambience-garden-bed-el-1.mp3"
   ]
  },
  {
@@ -7602,7 +7605,7 @@
  {
   "id": "ambience-wilds-water-bed",
   "area": "ambience",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (24s, loop) | Sonniss GDC takes",
   "desc": "Wilds water: ambience bed, always on",
   "place": "wilds-water",
@@ -7611,12 +7614,15 @@
   "files": [
    "/sfx/el/ambience-wilds-water-bed-el-1.mp3",
    "/sfx/sonniss/ambience-wilds-water-bed-s-1.ogg"
+  ],
+  "picks": [
+   "/sfx/el/ambience-wilds-water-bed-el-1.mp3"
   ]
  },
  {
   "id": "ambience-wilds-shore-bed",
   "area": "ambience",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (22s, loop) | Sonniss GDC takes",
   "desc": "Wilds shore: ambience bed, always on",
   "place": "wilds-shore",
@@ -7625,6 +7631,9 @@
   "files": [
    "/sfx/el/ambience-wilds-shore-bed-el-1.mp3",
    "/sfx/sonniss/ambience-wilds-shore-bed-s-1.ogg"
+  ],
+  "picks": [
+   "/sfx/el/ambience-wilds-shore-bed-el-1.mp3"
   ]
  },
  {
@@ -7638,8 +7647,8 @@
  {
   "id": "ambience-wilds-meadow-bed",
   "area": "ambience",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (20s, loop) | Sonniss GDC takes",
+  "status": "nay",
+  "note": "M337: ElevenLabs take 1 (20s, loop) | Sonniss GDC takes too loud and too much going on",
   "desc": "Wilds meadow: ambience bed, always on",
   "place": "wilds-meadow",
   "source": "elevenlabs",
@@ -7652,7 +7661,7 @@
  {
   "id": "ambience-wilds-woods-bed",
   "area": "ambience",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (22s, loop) | Sonniss GDC takes",
   "desc": "Wilds woods: ambience bed, always on",
   "place": "wilds-woods",
@@ -7662,12 +7671,15 @@
   "files": [
    "/sfx/el/ambience-wilds-woods-bed-el-1.mp3",
    "/sfx/sonniss/ambience-wilds-woods-bed-s-1.ogg"
+  ],
+  "picks": [
+   "/sfx/el/ambience-wilds-woods-bed-el-1.mp3"
   ]
  },
  {
   "id": "ambience-wilds-rock-bed",
   "area": "ambience",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (20s, loop) | Sonniss GDC takes",
   "desc": "Wilds rock: ambience bed, always on",
   "place": "wilds-rock",
@@ -7677,6 +7689,9 @@
   "files": [
    "/sfx/el/ambience-wilds-rock-bed-el-1.mp3",
    "/sfx/sonniss/ambience-wilds-rock-bed-s-1.ogg"
+  ],
+  "picks": [
+   "/sfx/el/ambience-wilds-rock-bed-el-1.mp3"
   ]
  },
  {
@@ -7706,7 +7721,7 @@
  {
   "id": "ambience-settlements-bed",
   "area": "ambience",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (22s, loop) | Sonniss GDC takes",
   "desc": "Settlements: ambience bed, always on",
   "place": "settlements",
@@ -7716,6 +7731,9 @@
   "files": [
    "/sfx/el/ambience-settlements-bed-el-1.mp3",
    "/sfx/sonniss/ambience-settlements-bed-s-1.ogg"
+  ],
+  "picks": [
+   "/sfx/el/ambience-settlements-bed-el-1.mp3"
   ]
  },
  {
@@ -7745,7 +7763,7 @@
  {
   "id": "ambience-nyx-bed",
   "area": "ambience",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (20s, loop) | Sonniss GDC takes",
   "desc": "Nyx and the continent: ambience bed, always on",
   "place": "nyx",
@@ -7755,6 +7773,9 @@
   "files": [
    "/sfx/el/ambience-nyx-bed-el-1.mp3",
    "/sfx/sonniss/ambience-nyx-bed-s-1.ogg"
+  ],
+  "picks": [
+   "/sfx/el/ambience-nyx-bed-el-1.mp3"
   ]
  },
  {
@@ -7784,7 +7805,7 @@
  {
   "id": "ambience-crucible-bed",
   "area": "ambience",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (20s, loop) | Sonniss GDC takes",
   "desc": "Crucible and the dark side: ambience bed, always on",
   "place": "crucible",
@@ -7794,6 +7815,9 @@
   "files": [
    "/sfx/el/ambience-crucible-bed-el-1.mp3",
    "/sfx/sonniss/ambience-crucible-bed-s-1.ogg"
+  ],
+  "picks": [
+   "/sfx/el/ambience-crucible-bed-el-1.mp3"
   ]
  },
  {
