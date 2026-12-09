@@ -6,7 +6,7 @@
 //      published paint layer the page itself reads (/shimmer/open/wilds-edits?map=ather2, gpaint path cells), and the page's comic
 //      ground draws that layer (__groundPaint.cells > 0)
 //   C  (M502 s6, Alex 12-08: on for everyone) the bare url (default) stands the lot city (__city.lots, buildings drawn, the
-//      'm502-city' object in the scene); ?city=0 stands none: no __city, no 'm502-city' object
+//      'm502-city' group visible = __city.drawn() > 0); ?city=0 stands none: no __city (the __ather.scene probe is blind: read only)
 //   D  perf, same page: the city drawn vs hidden (__city.hide), PAIRED rounds (camera re-aimed, idle camera held off), GL draw
 //      calls + triangles per frame and frame ms READ (calls/tris quoted; the frame median of pair deltas is read, not asserted)
 //   E  0 page / shader errors on both legs
@@ -177,7 +177,8 @@ try {
     await waitFor(clk, () => p.evaluate(() => ((window as any).__city?.buildings ?? 0) > 0), { gameS: 30, capRealS: 240 })
     await sleep(3000)
     const d = await p.evaluate(() => { const c = (window as any).__city; return { city: !!c, lots: c?.lots, buildings: c?.buildings ?? 0, drawn: c?.drawn?.() ?? 0, obj: !!(window as any).__ather?.scene?.()?.getObjectByName?.('m502-city') } })
-    ok(d.city && d.lots === true && d.buildings > 0 && d.drawn > 0 && d.obj, `default url: the painted city stands (${d.buildings} buildings, ${d.drawn} drawn, scene object ${d.obj})`)
+    // s6: drawn() = the parts while the 'm502-city' group is visible (city-view.tsx); the __ather.scene probe is blind (no such hook), read only
+    ok(d.city && d.lots === true && d.buildings > 0 && d.drawn > 0, `default url: the painted city stands (${d.buildings} buildings, ${d.drawn} drawn; scene probe ${d.obj}, blind)`)
     await look(p, YAW, -0.12); await sleep(2500)
     await p.screenshot({ path: `${out}/d-street-level-default.png` })
     await p.close()
