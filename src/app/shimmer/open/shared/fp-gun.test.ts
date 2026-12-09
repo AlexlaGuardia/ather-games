@@ -4,7 +4,7 @@
 import { twinsModelAt } from './fp-gun'
 import { RIGHT_PARTS, placeTwins, twinsAt, TWINS_PLACE_BAKED } from './twins-place'
 import { builtModel, bakedBuild } from './gun-build'
-import { modelOf, sightOf, adsPos, VM, defaultsFor, selectGunTune, GUN_DEFAULTS, GUN_TUNE_KEYS as ALL_TUNE_KEYS, MODEL_FIT_KEYS, supportRole } from './fp-gun'
+import { modelOf, sightOf, adsPos, VM, defaultsFor, selectGunTune, GUN_DEFAULTS, GUN_TUNE_KEYS as ALL_TUNE_KEYS, MODEL_FIT_KEYS, supportRole, GUN_MODEL_FIT } from './fp-gun'
 // M513 s3: the modelled mitts' keys are not on Alex's bench pastes; every OTHER key still ships exactly as he tuned it
 const GUN_TUNE_KEYS = ALL_TUNE_KEYS.filter(k => !MODEL_FIT_KEYS.includes(k))
 if (GUN_TUNE_KEYS.length !== 23 || MODEL_FIT_KEYS.length !== 13 || !MODEL_FIT_KEYS.every(k => ALL_TUNE_KEYS.includes(k))) throw new Error(`tune keys: ${GUN_TUNE_KEYS.length} bench + ${MODEL_FIT_KEYS.length} model`)
@@ -81,6 +81,9 @@ ok(Object.values(TINTS).every(t => /^#[0-9a-f]{6}$/i.test(t.hex)), 'every tint i
 // (hand-model 'cradle'); Spitter / Repeater keep the s3 side grip (reported, not changed); a pair (Twins) never cradles
 ok(supportRole('backbone', false) === 'cradle', 'M513 s7: the Backbone cradles its fore-end (palm up)')
 ok(['spitter', 'repeater', 'roar', 'charred-rifle', 'lance'].every(g => supportRole(g, false) === 'support') && supportRole('backbone', true) === 'support', 'M513 s7: the other guns keep the side grip; a pair never cradles')
+// M513 s8 (review FAIL on s7: the cradle sat at the barrel's rear by the brass drum): the Backbone's palm seat goes FORWARD of its
+// foregrip anchor (model fore z -0.30 x S 1.2), onto the fore-end: >= 10 cm toward the muzzle, < 25 cm (the muzzle cap is ~0.4 m on)
+{ const dz = GUN_MODEL_FIT.backbone.ML_DZ ?? 0; ok(dz <= -0.1 && dz > -0.25, `M513 s8: the Backbone's cradle sits forward on the fore-end (ML_DZ ${dz})`) }
 ok(defaultsFor('backbone').HIP_Y === -0.185, 'M513 s7: the Backbone hold is untouched (s6 HIP_Y exception)')
 console.log(`fp-gun: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

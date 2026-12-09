@@ -25,7 +25,7 @@ import { useEffect, useImperativeHandle, useMemo, useRef, forwardRef } from 'rea
 import * as THREE from 'three'
 import { useThree, useFrame } from '@react-three/fiber'
 import { buildHand, tintMittens, ORDER, SEAT_COLOR, FP_MODEL_SIZE } from './open-hands'
-import { handsModelOn, gripPlace, halfWidthAt } from './hand-model'   // BETA M513 s3: the modelled mitts' per-gun grip
+import { handsModelOn, gripPlace, halfWidthAt, fpFrame } from './hand-model'   // BETA M513 s3: the modelled mitts' per-gun grip
 import { gemGlow, gemTalk, GEM_TALK_COLOR } from './morel'   // M33: the gem on the gun hand pulses as the rounds change
 import { OPTICS, opticOf, lensFov, isIrons, type Optic } from './optics'
 import { lensWarmKey, newVeil, veilUp, veilDown, veilMayLift } from './lens-warm'   // M509 s2, s3
@@ -94,7 +94,10 @@ export const GUN_MODEL_FIT: Readonly<Record<string, Partial<GunTune>>> = {
   // s5 (review 12-09, 'a gold/grey piece pokes in at the bottom edge'): on the Spitter that was the trigger mitt's knuckle peeking over
   //   the edge behind the bronze trigger ring (its grip sits just under the frame, hip AND sights): the fist drops down + back, out of view
   spitter: { MH: 1.3, ML_DY: -0.016, ML_DZ: -0.05, MR_DY: -0.07, MR_DZ: 0.03 },
-  backbone: { MH: 1.3, ML_DX: -0.012, ML_DY: 0.025, ML_DZ: -0.04, ML_YAW: 0.4, ML_ROLL: -0.3 },   // s7: the CRADLE (SUPPORT_CRADLE): palm up on the handguard's underside (fore y -0.06, its bottom ~-0.04), forward of the core ring, turned so the lens sees the curled fingers fan up its left side (bench tries 12-09)
+  // s8 (review FAIL on s7: the hand sat at the barrel's REAR by the brass drum, a stack of knuckles on its side): forward to the fore-end
+  //   (palm mid ~0.42 along the gun, past halfway from the core's collar to the muzzle: __fpGun.cradle fwd ~0.59), a little lower so
+  //   the leather shows under the gun's belly, turned (yaw -0.7, roll -0.5) so the open cup's fingers rise up the near side (bench 12-09 t6 n5)
+  backbone: { MH: 1.3, ML_DX: -0.005, ML_DY: 0, ML_DZ: -0.14, ML_YAW: -0.7, ML_ROLL: -0.5 },   // was s7: the CRADLE (SUPPORT_CRADLE): palm up on the handguard's underside (fore y -0.06, its bottom ~-0.04), forward of the core ring, turned so the lens sees the curled fingers fan up its left side (bench tries 12-09)
   'charred-rifle': { MH: 1.2, ML_DZ: -0.03 },
   lance: { MH: 1.2, ML_DZ: -0.03 },
   roar: { MH: 1.15 },
@@ -624,6 +627,31 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
         return { model: rig.fit, lPose: rig.lPose, R: at(rig.R), L: at(rig.L), grip: pt(lastModel.grip), fore: pt(lastModel.fore) } },
       /** M513 s4 (checks): draw the mitts or not, so a check can diff two frames and read the mitts' own pixels */
       mittsShow: (v: boolean) => { rig.R.visible = v; rig.L.visible = v },
+      /** M513 s8 (checks): where the support mitt's LEATHER sits against the gun, in the gun's own frame (model units, -Z = the muzzle):
+       *  under = share of its vertices with gun straight above them (a ray up the gun's +Y hits it), below = share under the gun's
+       *  underside at the mitt's middle, fwd = the mitt's middle along the gun from the sigil core's collar (0, the brass drum under
+       *  the receiver) to the muzzle (1), onScreen = share of its vertices inside the frame */
+      cradle: () => { if (!rig.model || !lastModel) return null
+        rig.root.updateMatrixWorld(true)
+        const inv = new THREE.Matrix4().copy(rig.model.matrixWorld).invert(), v = new THREE.Vector3(), w = new THREE.Vector3(), pts: THREE.Vector3[] = []
+        let on = 0
+        rig.L.traverseVisible(x => { if (!(x instanceof THREE.Mesh) || !(x.material as THREE.Material).userData?.leather) return
+          const pos = x.geometry.attributes.position
+          for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k); x.localToWorld(v); w.copy(v).project(camera); if (Math.abs(w.x) <= 1 && Math.abs(w.y) <= 1) on++; pts.push(v.clone().applyMatrix4(inv)) } })
+        if (!pts.length) return { lPose: rig.lPose, n: 0 }
+        const meshes: THREE.Object3D[] = []; rig.model.traverseVisible(x => { if (x instanceof THREE.Mesh) meshes.push(x) })
+        const ray = new THREE.Raycaster(), up = new THREE.Vector3(0, 1, 0).transformDirection(rig.model.matrixWorld)
+        const hitUp = (p: THREE.Vector3) => { ray.set(rig.model!.localToWorld(p.clone()), up); ray.far = 10; const h = ray.intersectObjects(meshes, false)[0]; return h ? rig.model!.worldToLocal(h.point.clone()) : null }
+        const c = pts.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / pts.length)
+        let under = 0; for (const p of pts) if (hitUp(p)) under++
+        const belly = hitUp(new THREE.Vector3(c.x, -1, c.z)), bellyY = belly ? belly.y : null
+        const below = bellyY === null ? 0 : pts.filter(p => p.y < bellyY - 0.004).length
+        const cores = lastModel.parts.filter(p => p.c === 'core'), drumZ = cores.length ? cores.reduce((a, p) => a + p.o[2], 0) / cores.length : lastModel.grip[2]
+        let muzzleZ = 0; rig.model.traverseVisible(x => { if (!(x instanceof THREE.Mesh)) return; x.geometry.computeBoundingBox(); const b = x.geometry.boundingBox!; muzzleZ = Math.min(muzzleZ, b.min.z) })
+        const palm = new THREE.Vector3(0, -1, 0).transformDirection(fpFrame(-1, 1)).transformDirection(rig.L.matrixWorld).transformDirection(inv)   // the palm's normal (hand model -Y) in the gun's frame
+        const r3 = (q: number) => Math.round(q * 1e3) / 1e3
+        return { lPose: rig.lPose, n: pts.length, palmUp: r3(palm.y), under: r3(under / pts.length), below: r3(below / pts.length), onScreen: r3(on / pts.length), fwd: r3((drumZ - c.z) / (drumZ - muzzleZ)),
+          mid: [r3(c.x), r3(c.y), r3(c.z)], bellyY: bellyY === null ? null : r3(bellyY), drumZ: r3(drumZ), muzzleZ: r3(muzzleZ), lowY: r3(Math.min(...pts.map(p => p.y))), eye: camera.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv).toArray().map(r3) } },
       /** M513 s5 (checks): what reaches the screen's bottom band (NDC y in [-1, -1 + band]): per mesh, how many of its vertices land
        *  there, its top on screen, and their box (min z,y .. max z,y) in the gun's own frame (a merged colour mesh: the box says WHICH part) */
       edge: (band = 0.1) => { const o: { who: string; what: string; n: number; top: number; local: number[] }[] = [], v = new THREE.Vector3(), w = new THREE.Vector3()

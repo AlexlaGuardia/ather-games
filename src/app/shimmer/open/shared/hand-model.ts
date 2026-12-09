@@ -35,7 +35,8 @@ export const HAND_POSES: Record<HandPoseId, HandPose> = {
   thumbs: { index: [92, 105, 0], middle: [92, 105, 0], flipper: [92, 105, 0], thumb: [0, 82, 0, 0], turn: -90 },   // s3: the fist on its side, thumb up
   // s7 (Alex 12-09: the Backbone's support fist read as punching the gun): an OPEN cup, palm up under the fore-end, the fingers half
   // curled so they rise round the gun's far side (a fist's tight hole is ~1.5 cm; a handguard is ~6 cm across)
-  cradle: { index: [50, 45, 0], middle: [55, 50, 0], flipper: [60, 55, 0], thumb: [15, -15, 0, 10] },
+  // s8: a looser cup (was 50-60 / 45-55: the curled tips stacked into a row of knuckles on the gun's side, review 12-09)
+  cradle: { index: [42, 36, 4], middle: [46, 40, 0], flipper: [50, 44, -4], thumb: [15, -15, 0, 10] },
 }
 
 /** ★ The bone map: digit -> its two joint nodes (root, tip), the names the rig's groups carry (a probe / the tuner finds them). */

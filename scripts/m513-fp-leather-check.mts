@@ -110,11 +110,24 @@ async function place(where: string) {
       const lp = await p.evaluate(() => (window as any).__fpGun?.mitts?.()?.lPose ?? null)
       const want = gun === 'backbone' ? 'cradle' : 'grip'
       say(lp === want, `${where}: ${gun}: the support mitt's pose = ${lp} (want ${want}${gun === 'backbone' ? ', palm-up cradle' : ', side grip'})`)
+      // M513 s8 (review FAIL on s7: the hand sat at the REAR of the barrel beside the brass drum, knuckles on the gun's side): the
+      // Backbone's cradle is UNDER the fore-end, FORWARD of the drum: palm up, the gun above most of the leather, leather below the
+      // gun's underside, its middle past halfway from the sigil core's collar (the drum) to the muzzle, all of it in frame
+      if (gun === 'backbone') await cradleSay(p, where)
       judge(`${where} ${gun}`, await read(p, clk, `${where}-${gun}`))
       await edge(p, `${where} ${gun}`, gun)
     }
     await c.close()
   }
+}
+// M513 s8: the Backbone's support mitt UNDER the fore-end, forward of the drum (the __fpGun.cradle probe, the gun's own frame)
+async function cradleSay(p: any, where: string) {
+  const cr = await p.evaluate(() => (window as any).__fpGun?.cradle?.() ?? null)
+  say(!!cr && cr.palmUp >= 0.8, `${where}: backbone cradle: the palm faces UP (palm normal . gun up = ${cr?.palmUp})`)
+  say(!!cr && cr.under >= 0.5, `${where}: backbone cradle: the gun sits ABOVE the hand (${cr?.under} of its leather has the gun overhead)`)
+  say(!!cr && cr.below >= 0.5, `${where}: backbone cradle: leather shows BELOW the barrel's underside (${cr?.below} of it under y ${cr?.bellyY})`)
+  say(!!cr && cr.fwd >= 0.5 && cr.fwd <= 0.95, `${where}: backbone cradle: FORWARD on the fore-end, drum 0 -> muzzle 1 = ${cr?.fwd} (mid z ${cr?.mid?.[2]}, drum ${cr?.drumZ}, muzzle ${cr?.muzzleZ})`)
+  say(!!cr && cr.onScreen >= 0.9, `${where}: backbone cradle: the hand is in frame (${cr?.onScreen})`)
 }
 async function bench() {
   const c = await ctx(true), p = await c.newPage(); await p.setViewport({ width: 1280, height: 800 })
@@ -127,6 +140,7 @@ async function bench() {
     const has = await p.evaluate(() => typeof (window as any).__fpGun.mittsShow === 'function')
     say(has, `bench ${g}: the mittsShow probe is there`); if (!has) continue
     judge(`bench ${g}`, await read(p, clk, `bench-${g}`))
+    if (g === 'backbone') await cradleSay(p, 'bench')
     await edge(p, `bench ${g}`, g)
   }
   // ?hands=0: the oval mittens come back (no model hand built)
