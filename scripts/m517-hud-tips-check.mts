@@ -1,0 +1,101 @@
+// BETA M517 (Alex 12-09, M510 walk 1 #12): a FRESH newborn's right-side HUD chips (the clock, the 'Athernyx · 1672' chip, Marks,
+// Deeds, the held gun's chip) each get ONE first-view tip ([data-hud="tip"], window.__hudTip): never during the creator or Veyra's
+// opening (M432), one at a time, each once; after a reload none comes back for that keeper (open.hudTips.v1, per keeper).
+// Desktop 1280x800, no owner key, never the Wilds. Waits that gate an assert count GAME time (scripts/lib/game-time.mts).
+//   npx tsx scripts/m517-hud-tips-check.mts [--url https://ather.games] [--out docs/looks/m517-s1-2026-12-09]
+import puppeteer, { type Page } from 'puppeteer-core'
+import { mkdirSync } from 'node:fs'
+import { passBirthKit } from './lib/birth-kit.mts'
+import { installGameClock, waitFor, waitGameSeconds } from './lib/game-time.mts'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m517-s1-2026-12-09')
+mkdirSync(out, { recursive: true })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
+const ARGS = ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800']
+const WANT = ['clock', 'where', 'marks', 'deeds']   // the gun chip's tip only if the newborn holds a gun
+
+// a recorder from the first frame: every change of the shown tip, with the opening's phase and how many tip plates are drawn
+const REC = `(() => { const w = window; w.__m517 = []; w.__m517max = 0
+  const phase = () => { const st = w.__open && w.__open.state && w.__open.state(); if (st && st.step !== 'done') return 'open:' + st.step   // __open outlives the scene: 'done' = over
+    const sp = w.__spine && w.__spine.state && w.__spine.state(); if (document.querySelector('[data-panel="birth"],[data-panel="birth-look"],[data-panel="birth-kit-gate"]')) return 'birth'
+    return sp ? (sp.intro ? 'post' : 'pre') : 'none' }
+  const tick = () => { const n = document.querySelectorAll('[data-hud="tip"]').length; if (n > w.__m517max) w.__m517max = n
+    const el = document.querySelector('[data-hud="tip"]'), id = el ? el.getAttribute('data-tip-for') : null
+    const last = w.__m517[w.__m517.length - 1]; if ((last ? last.id : null) !== id) w.__m517.push({ at: performance.now(), id, phase: phase(), text: el ? el.textContent : null })
+    requestAnimationFrame(tick) }
+  requestAnimationFrame(tick); setInterval(tick, 250) })()`
+
+const br = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ARGS, protocolTimeout: 600000 })
+try {
+  const p: Page = await (await br.createBrowserContext()).newPage()
+  await p.setViewport({ width: 1280, height: 800 })
+  const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.evaluateOnNewDocument(REC)
+  const clk = await installGameClock(p)
+  const ev = (s: string) => p.evaluate(s) as Promise<any>
+  const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(300) } return false }
+  const recs = () => ev('window.__m517') as Promise<{ at: number; id: string | null; phase: string; text: string | null }[]>
+
+  await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
+  const tapText = (re: RegExp) => p.evaluate((src: string) => { const r = new RegExp(src); const el = [...document.querySelectorAll('button,[role=button],div')].find(e => r.test((e as HTMLElement).innerText?.trim() ?? '')) as HTMLElement | undefined; el?.click(); return !!el }, re.source)
+  if (await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)) {
+    await tapText(/^BE BORN/)
+    await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 45000); await sleep(800)
+    await (await p.$('[data-creator-done]'))?.click()
+    await passBirthKit(p)
+  }
+  const preHop = await recs()
+  ok(preHop.every(r => r.id === null), `no tip on the Ather page / creator / kit (${JSON.stringify(preHop.filter(r => r.id))})`)
+  ok(await poll(async () => /\/shimmer\/open\/continent/.test(p.url()), 120000), `after creation the keeper is on the continent (${p.url()})`)
+  ok(await poll(() => ev('!!(window.__open && window.__open.state())'), 240000), 'the opening runs (__open)')
+  await p.mouse.click(640, 520)   // the Click to play card (M515): the first click on the game
+  // play the opening through (the m432 inputs): W on the move card, turn on the look card, X on the X card, O (then close) on the menu card
+  let wDown = false, look = 0, xAt = 0, oAt = 0
+  const done = await waitFor(clk, async () => {
+    const st0: string | null = await ev('window.__open && window.__open.state() ? window.__open.state().step : null'), st = st0 === 'done' ? null : st0
+    if (st === 'move' && !wDown) { await p.keyboard.down('KeyW'); wDown = true }
+    if (st !== 'move' && wDown) { await p.keyboard.up('KeyW'); wDown = false }
+    if (st === 'look') { look += 0.3; await ev(`window.__drive && window.__drive.look(${look})`) }
+    if (st === 'glove' && Date.now() - xAt > 3000) { xAt = Date.now(); await p.keyboard.press('KeyX') }
+    if (st === 'menu' && Date.now() - oAt > 3000) { oAt = Date.now(); await p.keyboard.press('KeyO') }
+    if (st !== 'menu' && await ev(`!!document.querySelector('[data-panel="options"]')`)) { await p.keyboard.press('Escape'); await sleep(300); if (await ev(`!!document.querySelector('[data-panel="options"]')`)) await p.keyboard.press('KeyO') }
+    return !st && !!(await ev('window.__spine && window.__spine.state() && window.__spine.state().intro'))
+  }, { gameS: 600, capRealS: 1800, pollMs: 400 })
+  if (wDown) await p.keyboard.up('KeyW')
+  ok(done.ok, `the opening played through: Veyra heard, the opening over (${done.gameS.toFixed(0)} game s)`)
+  const during = (await recs()).filter(r => r.id)
+  ok(during.every(r => r.phase === 'post'), `no tip during the creator or the opening (${JSON.stringify(during.filter(r => r.phase !== 'post'))})`)
+
+  // the tips: one at a time, each once, in queue order; shot the first one up
+  let shotDone = false
+  const allSeen = await waitFor(clk, async () => {
+    if (!shotDone && await ev(`!!document.querySelector('[data-hud="tip"]')`)) { shotDone = true; await p.screenshot({ path: `${out}/hud-tip-1280.jpg`, type: 'jpeg', quality: 88 }).catch(() => { shotDone = false }) }
+    const seen = new Set((await recs()).filter(r => r.id).map(r => r.id))
+    return WANT.every(w => seen.has(w)) && !(await ev(`!!document.querySelector('[data-hud="tip"]')`))
+  }, { gameS: 240, capRealS: 1500, pollMs: 300 })
+  const r1 = (await recs()).filter(r => r.id)
+  const order = r1.map(r => r.id)
+  console.log(`  tips shown: ${JSON.stringify(r1.map(r => ({ id: r.id, phase: r.phase, text: r.text })))}`)
+  ok(allSeen.ok, `every newborn chip got its tip (${order.join(',')}, ${allSeen.gameS.toFixed(0)} game s)`)
+  ok(new Set(order).size === order.length, `each tip once (${order.join(',')})`)
+  ok(order.filter(i => WANT.includes(i!)).join() === WANT.join(), `in queue order clock, where, marks, deeds (${order.join(',')})`)
+  ok(await ev('window.__m517max') === 1, `never two tips at once (max plates ${await ev('window.__m517max')})`)
+  ok(r1.every(r => r.phase === 'post'), 'every tip after the opening')
+  ok(shotDone, `shot of a tip at 1280 (${out}/hud-tip-1280.jpg)`)
+  const saved = await ev(`Object.keys(localStorage).filter(k => k.includes('open.hudTips.v1')).map(k => localStorage.getItem(k))`) as string[]
+  ok(saved.length === 1 && WANT.every(w => saved[0].includes(`"${w}"`)), `saved per keeper (${JSON.stringify(saved)})`)
+
+  // reload: none comes back for this keeper
+  await p.reload({ waitUntil: 'load', timeout: 240000 })
+  ok(await poll(() => ev(`!!document.querySelector('[data-hud="clock"]')`), 240000), 'reloaded: the HUD is back')
+  await p.mouse.click(640, 520)
+  await waitGameSeconds(clk, 30, { minRealS: 20, capRealS: 600 })
+  const r2 = (await recs()).filter(r => r.id)
+  ok(r2.length === 0, `after reload: no tip again (${JSON.stringify(r2)})`)
+  await p.screenshot({ path: `${out}/after-reload-1280.jpg`, type: 'jpeg', quality: 82 }).catch(() => {})
+  ok(errs.length === 0, `no page errors (${errs.slice(0, 3).join(' | ')})`)
+} finally { await br.close() }
+console.log(fails ? `${fails} FAIL` : 'ALL PASS')
+process.exit(fails ? 1 : 0)

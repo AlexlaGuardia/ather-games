@@ -30,7 +30,7 @@ import { QuestGuide } from '../quest-guide'
 import { roadGraph } from '../shared/gps-route'
 import { subscribeCompanion, takeJoined, perkLabel } from '../shared/companion'
 import { VesselShop, VesselCounter } from '../vessel-shop'
-import { BirthGate, getBirth, useBirth } from '../birth-gate'
+import { BirthGate, getBirth, useBirth, useBirthRitualUp } from '../birth-gate'
 import { OpenOptions, useOptionsKeys, useOptionsOpen, setOptionsOpen, spendEsc, WALK_KEYS, type KeyRow } from '../options'
 import { getSettings, useSettings, pixelRatioCap } from '../shared/settings'
 import { useJournal, postEntries, questMarks } from '../shared/journal'
@@ -2060,6 +2060,7 @@ function ContinentRideGame() {
   // stepping into the courser stows (hands on the wheel)
   useEffect(() => { if (!hud.foot) setStance(STOWED) }, [hud.foot])
   const [ptrLocked, setPtrLocked] = useState(false)
+  const birthRitual = useBirthRitualUp()   // M517: the look + kit still open (the tips wait)
   const clickPlayed = useClickPlayed()   // M515: the session's first unlocked screen is the 'Click to play' card, after that the resume pill
   const padKind = usePadKind()   // controller (Alex 12-05 spine walk): a pad in use never needs pointer lock, so no 'Click to resume' over its play
   useEffect(() => {
@@ -2164,11 +2165,13 @@ function ContinentRideGame() {
         dimmed={!hud.foot} input={!!hud.foot && !showMap && !garage && !board && !bagOpen && !vesselShop && !deed && !optionsOpen}
         minimap={mapState && <ContinentMiniMap map={mapState} track={track} onExpand={() => setShowMap(true)} box={openMapBox(hudSize)} />}
         status={[
-          { label: R?.meta.name === 'continent' ? 'Athernyx · 1672' : 'Ashfeld to Rune Hold' },
-          { label: 'Marks', value: ledger.marks, accent: true },
-          { label: ledger.deeds === 1 ? 'Deed' : 'Deeds', value: ledger.deeds },
-          ...gunHud.status,
+          { label: R?.meta.name === 'continent' ? 'Athernyx · 1672' : 'Ashfeld to Rune Hold', ...(R?.meta.name === 'continent' ? { tip: 'where' as const } : {}) },   // M517: the first-view tips
+          { label: 'Marks', value: ledger.marks, accent: true, tip: 'marks' },
+          { label: ledger.deeds === 1 ? 'Deed' : 'Deeds', value: ledger.deeds, tip: 'deeds' },
+          ...gunHud.status.map(s => ({ ...s, tip: 'gun' as const })),
         ]}
+        // M517: the HUD first-view tips wait out the opening (Veyra, M432), the birth gate + creator (M516), a talk box, the Click-to-play card (M515)
+        tipsHold={openingDue || !!talk || errBirth === null || birthRitual || !clickPlayed}
         // M218: the world prompt (F) and the yard's E verb sat at 62% of the height, in the middle of the view; the template places
         // them now. The yard verb is desktop-only (11-22: phones have it as a touch pill) and stacks above the world prompt
         promptLift={objective ? objectiveLift() : 0}   // M402 s8d: 'E · Get in' drew over the quest line (spine + a contract's)

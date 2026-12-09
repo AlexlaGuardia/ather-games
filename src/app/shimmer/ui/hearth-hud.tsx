@@ -423,7 +423,7 @@ export function HearthClock({ face, note, placed = true, box = MINIMAP_BOX, rese
     // it; right-aligned to the map it stays on screen at any width.
     <div className={`flex flex-col ${box.size - reserveRight < 120 ? 'items-end' : 'items-center'} pointer-events-none`} style={pos}>
       <HudPlate face={face} r={999} style={face === 'full' ? { padding: 3 } : undefined}>
-        <div className="px-3 py-0.5 text-[12px] font-semibold whitespace-nowrap tabular-nums" style={{ ...hearthDisplay }}>
+        <div data-hud="clock" className="px-3 py-0.5 text-[12px] font-semibold whitespace-nowrap tabular-nums" style={{ ...hearthDisplay }}>
           <span className="mr-1.5">{glyph}</span>{getDisplayTime(now)} · {phase}
           {isTimePinned() && <span className="ml-1.5" style={{ color: t.accent }}>pinned</span>}
         </div>

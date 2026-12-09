@@ -55,6 +55,7 @@ export const KEEPER_KEY_SPECS: readonly { base: string; worldTied: boolean }[] =
   { base: 'open.morelintro.v1',      worldTied: false },  // M155: the player was told who Morel is, once ever (shared/morel-intro.ts)
   { base: 'open.repair.v1',          worldTied: false },  // Kael's ship repair (BETA M108, 11-23): the cell housing quoted at Hollis, stage 1 paid + fitted
   { base: 'open.arrows.v1',          worldTied: false },  // M145: the first-time arrows armed + done (shared/first-arrow.ts): a done arrow never comes back
+  { base: 'open.hudTips.v1',         worldTied: false },  // M517: the HUD first-view tips this keeper has seen (shared/hud-tips.ts): a seen tip never comes back
   { base: 'open.burrSeen.v1',        worldTied: false },  // M112 s3: the stock each Burrfolk stall had when this keeper last looked (ather/burrfolk.ts): the newstock bark
   { base: 'open.mapfilter.v1',       worldTied: false },  // M397: the map legend's icon kinds switched off (ui/map-filter.ts)
   { base: 'open.waypoints.v1',       worldTied: false },  // M399 s1: the keeper's own named map waypoints + the picked one (open/shared/waypoints.ts)

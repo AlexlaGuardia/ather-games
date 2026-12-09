@@ -59,13 +59,14 @@ import { onQuestDone } from './journal'   // M339: quest-done
 import { play as sfx } from './sfx'   // M36 batch 2: Morel's chime (proposed = silent until Alex's yay)
 import { markDrawn, useTutGuide } from './tut-guide'   // BETA M251 s2: the tutorial director
 import { ARROWS, arrowShows, current, retireArrow, slotOf, useArrows, usePinnedArrow } from './first-arrow'   // BETA M145: first-time arrows
+import { HUD_TIPS, START_RUN, step, tipVisible, retireTip, getTips, type HudTipId, type TipRun } from './hud-tips'   // BETA M517: HUD first-view tips
 /** how long the wheel's cursor stays lit without a roll */
 const BROWSE_MS = 2500
 
 export type { CompassMark, CompassPose }
 export { hudSay }
 export type Mana = { cur: number; max: number; regen: number; seen?: number; spentAt?: number }   // seen/spentAt = the refill clock (shared/vitals-economy.ts › manaTick)
-export type Status = { label: string; value?: string | number; accent?: boolean }
+export type Status = { label: string; value?: string | number; accent?: boolean; /** BETA M517: this chip's one-time first-view tip (shared/hud-tips.ts) */ tip?: HudTipId }
 
 export function useGameHudSize(touch: boolean): HudSize {
   const live = useHudSize()
@@ -194,7 +195,7 @@ function StatusChips({ items, top, right, maxW }: { items: readonly Status[]; to
       {items.map((s, i) => (
         <HudPlate key={i} face={FACE} r={999} style={{ padding: 3 }}>
           {/* phone: ONE line, cut with an ellipsis (a wrap grew down into the MENU chip, play's phone-aim-check 11-18) */}
-          <div className="px-2.5 py-0.5 text-[12px] whitespace-nowrap tabular-nums" style={{ ...hearthBody, ...(maxW ? { maxWidth: maxW, overflow: 'hidden', textOverflow: 'ellipsis' } : {}) }}>
+          <div data-tip={s.tip} className="px-2.5 py-0.5 text-[12px] whitespace-nowrap tabular-nums" style={{ ...hearthBody, ...(maxW ? { maxWidth: maxW, overflow: 'hidden', textOverflow: 'ellipsis' } : {}) }}>
             <span style={{ opacity: 0.75 }}>{s.label}</span>
             {s.value !== undefined && <b className="ml-1.5" style={{ color: s.accent ? HUD_FACES[FACE].accent : undefined }}>{s.value}</b>}
           </div>
@@ -252,7 +253,59 @@ function FirstArrow({ entries, sel, show, phone }: { entries: readonly (HotbarEn
   )
 }
 
-export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entries, sel, onSelect, onEquip, casts, dimmed, input, fight, minimap, status = [], prompts = [], promptLift = 0, cutscene }: {
+/** ★ BETA M517 THE HUD FIRST-VIEW TIP: one small callout beside a right-side chip (the clock's pill: data-hud="clock"; a status
+ *  chip: data-tip), the first time that chip shows. One at a time in queue order (shared/hud-tips.ts › step); hidden, its clock
+ *  frozen, while `hold` (the page's opening / creator / talk, a panel, a fight, a narrator box, the tutorial's own beat). Gone for
+ *  good on a click or after TIP_MS seen. Words = placeholders (@lark). Look = Jin's guess (Alex's call). DESKTOP only. */
+const TIP_TICK_MS = 200
+const NARRATOR_KINDS = new Set<Line['kind']>(['chat', 'caption', 'morel'])
+function HudTip({ present, hold }: { present: readonly HudTipId[]; hold: boolean }) {
+  const tg = useTutGuide()
+  const [run, setRun] = useState<TipRun>(START_RUN)
+  const [rect, setRect] = useState<{ left: number; top: number; h: number } | null>(null)
+  const [held, setHeld] = useState(true)
+  const live = useRef({ present, hold }); live.current = { present, hold }
+  const tgOn = useRef(tg.on); tgOn.current = tg.on
+  useEffect(() => {
+    let last = performance.now()
+    const t = setInterval(() => {
+      const nowMs = performance.now(), dtMs = Math.min(1000, nowMs - last); last = nowMs
+      const hold = live.current.hold || tgOn.current || linesAt().some(l => NARRATOR_KINDS.has(l.kind))
+      setRun(r => { const o = step(r, { present: live.current.present, tips: getTips(), hold, dtMs }); if (o.retire) retireTip(o.retire); return o.run })
+      setHeld(hold)
+    }, TIP_TICK_MS)
+    return () => clearInterval(t)
+  }, [])
+  const id = tipVisible(run, held)
+  useEffect(() => {
+    if (!id) { setRect(null); return }
+    const read = () => {
+      const el = document.querySelector(id === 'clock' ? '[data-hud="clock"]' : `[data-hud="status"] [data-tip="${id}"]`)
+      const r = el?.getBoundingClientRect()
+      setRect(r && r.width > 0 ? { left: r.left, top: r.top, h: r.height } : null)
+    }
+    read(); const t = setInterval(read, 300); return () => clearInterval(t)
+  }, [id])
+  // probe (scripts/m517-hud-tips-check.mts) reads this; it never writes
+  useEffect(() => { (window as unknown as { __hudTip?: unknown }).__hudTip = { id: run.id, shown: !!id && !!rect, held, shownMs: Math.round(run.shownMs) } }, [run, id, rect, held])
+  if (!id || !rect) return null
+  return (
+    <button type="button" data-hud="tip" data-tip-for={id} aria-label="dismiss tip" onClick={() => retireTip(id)}
+      style={{ position: 'fixed', zIndex: 36, right: window.innerWidth - rect.left + 12, top: rect.top + rect.h / 2, transform: 'translateY(-50%)', pointerEvents: 'auto', cursor: 'pointer', background: 'none', border: 0, padding: 0, textAlign: 'left' }}>
+      <HudPlate face={FACE} r={10} style={{ padding: 3 }}>
+        <div className="flex items-center gap-2 px-3 py-1.5 text-[13px]" style={{ ...hearthBody, maxWidth: 260 }}>
+          <span>{HUD_TIPS[id]}</span>
+        </div>
+      </HudPlate>
+      {/* the pointer: a small wedge at the plate's right edge, at the chip */}
+      <svg width={10} height={14} viewBox="0 0 10 14" style={{ position: 'absolute', right: -9, top: '50%', transform: 'translateY(-50%)' }}>
+        <path d="M0 0 L10 7 L0 14 Z" fill={HUD_FACES[FACE].accent} />
+      </svg>
+    </button>
+  )
+}
+
+export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entries, sel, onSelect, onEquip, casts, dimmed, input, fight, minimap, status = [], prompts = [], promptLift = 0, cutscene, tipsHold }: {
   size: HudSize
   pose: React.RefObject<CompassPose | null>
   marks?: React.RefObject<readonly CompassMark[]>
@@ -283,6 +336,9 @@ export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entrie
   promptLift?: number
   /** BETA M251 s3a: the running cutscene (cutscene-overlay.tsx useCutscene + the page's panels and words); it covers the HUD */
   cutscene?: CutsceneHudProps
+  /** BETA M517: the HUD first-view tips. Absent = this page shows none (opt-in: the continent, where a newborn first stands);
+   *  true = hold them now (the page's opening, creator, talk box, Click-to-play card). input/fight/cutscene/a tool panel hold too. */
+  tipsHold?: boolean
 }) {
   // M184: the server (no save) draws the three dials EMPTY, and so does the first client render; a page that does not hold
   // the tools itself (the continent) gets the keeper's own after mount, so a newborn sees the same empty dials there
@@ -429,6 +485,7 @@ export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entrie
       <div className="fixed bottom-4 left-4 pointer-events-none" style={{ zIndex: 32 }} data-hud="vitals"><HearthVitals face={FACE} vitals={vitals} /></div>
       <ChordBars vitals={vitals} phone={false} />
       <FirstArrow entries={entries} sel={sel} show={arrowShows({ input, fight })} phone={false} />
+      {tipsHold !== undefined && <HudTip present={['clock', ...status.flatMap(s => (s.tip ? [s.tip] : []))]} hold={tipsHold || !input || !!fight || !!cutscene || !!picked} />}
       <div className="contents" style={{ zIndex: 32 }}><CornerFixed size={size} mana={mana} readouts={readouts} onPick={pick} picked={picked} hint={hint} /></div>
       {picked && T.current && <ToolPanelView panel={toolPanel(T.current, picked)} phone={false} onClose={closePanel} />}
       {casts && <CastPlates casts={casts} />}
