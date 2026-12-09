@@ -1,0 +1,10 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#141012;color:#f2d9a8;font:600 18px system-ui;width:1920px}
+h1{font-size:22px;margin:14px 20px 4px}p{margin:0 20px 10px;font-size:14px;color:#bba}
+.g{display:grid;grid-template-columns:repeat(3,624px);gap:12px;padding:0 12px}
+.g div{font-size:14px}img{width:624px;height:390px;display:block;border:1px solid #443}
+</style></head><body><h1>M493 Franky's Season Crucible panel: mocks A / B / C (rows) x idle / invited / queued (columns)</h1>
+<p>Static mocks, 1280x800 each. Dotted words = @lark placeholders. Faces = stand-in discs. Live panel unchanged.</p>
+<div class="g" id="g"></div><script>
+for (const v of 'abc') for (const s of ['idle','invited','queued']) document.getElementById('g').insertAdjacentHTML('beforeend', `<div><img src="${v}-${s}.png">${v.toUpperCase()} · ${s}</div>`)
+</script></body></html>
