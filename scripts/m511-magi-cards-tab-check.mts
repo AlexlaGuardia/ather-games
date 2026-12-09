@@ -7,6 +7,12 @@
 //      ★ a forged illegal grid POSTed for deck 2 is refused 400, deck 2 unchanged
 //   5. ★ set deck 2 active; reload keeps it (name + active); the Play tab shows its name; Play deals FROM it (__magiDeal)
 //   6. ★ the sleeve dropdown lists exactly the owned sleeves; picking one equips it (server)
+// M511 s2:
+//   0. ★ a STARTER-active player: the Play tab names the deck it deals (Deck 1 -> the house deck, data-home-deals=tavern)
+//   7. ★ create deck 3, delete it (in-UI confirm), reload: gone (UI + server)
+//   8. ★ delete the ACTIVE deck -> another is active (server + UI), the Play tab label follows it
+//   9. ★ deleting the last deck is refused (UI warns, no confirm; server 400 'last deck')
+//  10. ★ Play deals exactly what the label names (__magiDeal.from = data-home-deals, the house 96)
 //   0 page errors.
 //   npx tsx scripts/m511-magi-cards-tab-check.mts [--url https://ather.games] [--out docs/looks/m511-2026-12-08] [--sizes 390x844,360x800,1280x800]
 // ⚠ Writes the LIVE accounts db (data/accounts.db) for the test keeper only: run from the repo root, on the box.
@@ -76,6 +82,9 @@ try {
     // 1. a full tab
     await p.goto(`${url}/magi?home=b`, { waitUntil: 'networkidle2', timeout: 90000 })
     ok(await poll(async () => !!(await p.$('[data-home-tab="cards"]'))), `${tag} hub b loaded`)
+    // 0. (s2) starter-active: the label names what Play deals
+    ok(await poll(async () => (await attr('[data-home-active-deck]', 'data-home-deals')) === 'tavern' && (await attr('[data-home-active-deck]', 'data-home-active-deck')) === 'Deck 1'),
+      `${tag} ★ s2 starter-active: Play tab "${await attr('[data-home-active-deck]', 'data-home-active-deck')}" deals ${await attr('[data-home-active-deck]', 'data-home-deals')} (the house deck)`)
     await click('[data-home-tab="cards"]')
     ok(await poll(async () => (await attr('[data-cards-tab]', 'data-cards-tab')) === 'ready'), `${tag} Cards tab ready (signed in)`)
     const full = await p.evaluate(() => {
@@ -156,6 +165,64 @@ try {
     const ok5 = await poll(async () => !!(await p.evaluate(() => (window as unknown as { __magiDeal?: unknown }).__magiDeal)), 15000)
     const deal = await p.evaluate(() => (window as unknown as { __magiDeal?: { from: string; size: number; counts: Record<string, number> } }).__magiDeal ?? null)
     ok(ok5 && deal?.from === d2.ref && deal.size === 96 && deal.counts[LIFE[1]] === 4, `${tag} ★ Play deals FROM the active deck (${deal?.from}, ${deal?.size}, fox x${deal?.counts[LIFE[1]]})`)
+
+    // ── s2: delete (a fresh page in the same session: the first one is now at a table)
+    {
+      const p = await ctx.newPage()
+      p.on('pageerror', e => errs.push(String((e as Error).message ?? e).slice(0, 160)))
+      await skipMagiTutorial(p)
+      if (phone) await p.setUserAgent(UA)
+      await p.setViewport({ width: w, height: h, isMobile: phone, hasTouch: phone, deviceScaleFactor: 1 })
+      const click = async (sel: string) => { const el = await p.waitForSelector(sel, { visible: true, timeout: 15000 }); await el!.evaluate(e => e.scrollIntoView({ block: 'center' })); await sleep(150); if (phone) await el!.tap(); else await el!.click() }
+      const attr = (sel: string, n: string) => p.$eval(sel, (e, n) => e.getAttribute(n as string), n).catch(() => null)
+      const getDecks = () => p.evaluate(async () => (await (await fetch('/api/magi/deck', { cache: 'no-store' })).json()) as { decks: { n: number; name: string; ref: string | null; active: boolean }[]; deck: { ref: string | null; starter: boolean } })
+      const api = (body: unknown) => p.evaluate(async (b: unknown) => { const r = await fetch('/api/magi/deck', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, j: await r.json() } }, body)
+      const ns = async () => (await getDecks()).decks.map(d => d.n).join(',')
+      await p.goto(`${url}/magi?home=b`, { waitUntil: 'networkidle2', timeout: 90000 })
+      await click('[data-home-tab="cards"]')
+      ok(await poll(async () => (await attr('[data-cards-tab]', 'data-cards-tab')) === 'ready'), `${tag} s2 Cards tab ready`)
+      // 7. create deck 3, delete it, reload: gone
+      await click('[data-cards-new]')
+      ok(await poll(async () => (await attr('[data-cards-tab]', 'data-cards-view')) === '3' && (await ns()) === '1,2,3'), `${tag} ★ s2 deck 3 created`)
+      await click('[data-cards-delete="3"]')
+      ok(await poll(async () => !!(await p.$('[data-cards-delete-ask="3"]'))), `${tag} ★ s2 delete asks first (in-UI confirm)`)
+      await p.screenshot({ path: `${out}/${tag}-f-delete-ask.png` })
+      ok((await ns()) === '1,2,3', `${tag} s2 nothing deleted before the confirm`)
+      await click('[data-cards-delete-yes]')
+      ok(await poll(async () => !(await p.$('[data-cards-deck="3"]')) && (await ns()) === '1,2'), `${tag} ★ s2 deck 3 deleted (UI + server)`)
+      await p.reload({ waitUntil: 'networkidle2', timeout: 90000 })
+      await click('[data-home-tab="cards"]')
+      ok(await poll(async () => (await attr('[data-cards-tab]', 'data-cards-tab')) === 'ready') && !(await p.$('[data-cards-deck="3"]')) && (await p.$$('[data-cards-deck]')).length === 2,
+        `${tag} ★ s2 after reload deck 3 is gone`)
+      // 8. delete the ACTIVE deck (deck 2) -> deck 1 active, the label follows
+      ok((await attr('[data-cards-tab]', 'data-cards-active')) === '2' && (await attr('[data-cards-tab]', 'data-cards-view')) === '2', `${tag} s2 viewing the active deck 2`)
+      await click('[data-cards-delete="2"]')
+      await click('[data-cards-delete-yes]')
+      ok(await poll(async () => (await attr('[data-cards-tab]', 'data-cards-active')) === '1' && (await ns()) === '1'), `${tag} ★ s2 deleting the active deck makes deck 1 active`)
+      const sv = await getDecks()
+      ok(sv.decks[0].active && sv.deck.starter && sv.deck.ref === null, `${tag} ★ s2 server: deck 1 active, the dealt deck follows it (starter)`)
+      // 9. the last deck: refused in the UI (a warning, no confirm) and by the server
+      await click('[data-cards-delete="1"]')
+      const lw = await p.$eval('[data-cards-warn]', e => e.textContent).catch(() => null)
+      ok(lw === HOME_COPY.lastDeck && !(await p.$('[data-cards-delete-ask]')), `${tag} ★ s2 the last deck: UI refuses ("${lw}", no confirm)`)
+      await p.screenshot({ path: `${out}/${tag}-g-last-deck.png` })
+      const rl = await api({ op: 'delete', n: 1 })
+      ok(rl.status === 400 && rl.j.error === 'last deck' && (await ns()) === '1', `${tag} ★ s2 server refuses the last deck (${rl.status} ${rl.j.error})`)
+      // 10. the Play tab names Deck 1 and Play deals exactly that
+      await click('[data-home-tab="play"]')
+      ok(await poll(async () => (await attr('[data-home-active-deck]', 'data-home-active-deck')) === 'Deck 1' && (await attr('[data-home-active-deck]', 'data-home-deals')) === 'tavern'),
+        `${tag} ★ s2 the Play label follows (${await attr('[data-home-active-deck]', 'data-home-active-deck')} / ${await attr('[data-home-active-deck]', 'data-home-deals')})`)
+      await p.screenshot({ path: `${out}/${tag}-h-play-deck1.png` })
+      const deals = await attr('[data-home-active-deck]', 'data-home-deals')
+      await p.evaluate(() => { (window as unknown as { __magiDeal?: unknown }).__magiDeal = null })
+      if (await p.$('[data-stake="0"]')) await click('[data-stake="0"]')
+      await click('[data-home-play]')
+      const okd = await poll(async () => !!(await p.evaluate(() => (window as unknown as { __magiDeal?: unknown }).__magiDeal)), 15000)
+      const dl = await p.evaluate(() => (window as unknown as { __magiDeal?: { from: string; size: number; counts: Record<string, number> } }).__magiDeal ?? null)
+      ok(okd && dl?.from === deals && dl.size === 96 && [...HOUSE_IDS].every(id => dl.counts[id] === 4) && !dl.counts[LIFE[1]],
+        `${tag} ★ s2 Play deals what the label names (${dl?.from} = ${deals}, ${dl?.size}, house x4)`)
+      await p.close()
+    }
     ok(errs.length === 0, `${tag} 0 page errors ${errs.join(' | ')}`)
     await ctx.close()
   }

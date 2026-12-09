@@ -148,6 +148,29 @@ export function setActiveDeck(user_id: string, n: unknown): Result<DeckEntry[]> 
   return { ok: true, value: listDecks(user_id) }
 }
 
+/** M511 s2: delete deck n. Refused for the LAST deck (an account always keeps one). Deleting the ACTIVE deck makes the
+ *  lowest-numbered remaining deck active (magi_deck_current follows it). The snapshots stay (tables dealt from them). */
+export function deleteDeck(user_id: string, n: unknown): Result<DeckEntry[]> {
+  if (!Number.isInteger(n)) return { ok: false, errors: ['no such deck'] }
+  const d = ensureList(user_id)
+  const rows = d.prepare('SELECT n, ref, active FROM magi_deck_list WHERE user_id = ? ORDER BY n').all(user_id) as unknown as { n: number; ref: string | null; active: number }[]
+  const row = rows.find(r => Number(r.n) === n)
+  if (!row) return { ok: false, errors: ['no such deck'] }
+  if (rows.length <= 1) return { ok: false, errors: ['last deck'] }
+  const next = rows.find(r => Number(r.n) !== n)!
+  d.exec('BEGIN IMMEDIATE')
+  try {
+    d.prepare('DELETE FROM magi_deck_list WHERE user_id = ? AND n = ?').run(user_id, n as number)
+    if (row.active) {
+      d.prepare('UPDATE magi_deck_list SET active = CASE WHEN n = ? THEN 1 ELSE 0 END WHERE user_id = ?').run(Number(next.n), user_id)
+      if (next.ref) d.prepare('INSERT INTO magi_deck_current (user_id, ref) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET ref = excluded.ref').run(user_id, next.ref)
+      else d.prepare('DELETE FROM magi_deck_current WHERE user_id = ?').run(user_id)
+    }
+    d.exec('COMMIT')
+  } catch (e) { d.exec('ROLLBACK'); throw e }
+  return { ok: true, value: listDecks(user_id) }
+}
+
 const activeN = (user_id: string): number =>
   Number((ensureList(user_id).prepare('SELECT n FROM magi_deck_list WHERE user_id = ? AND active = 1').get(user_id) as { n: number } | undefined)?.n ?? 1)
 

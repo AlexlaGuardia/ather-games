@@ -9,9 +9,9 @@
 //              its two rune-mates beside it), only if the player owns all three and the swap leaves a legal grid.
 //   • no target = a reason (WHY): not owned, lacks the set of three, the row's rune lock, the element, a duplicate.
 // Run: npx tsx src/app/magii/lib/cards-tab.test.ts
-import { ELEMENT_ORDER, GRID, cardName, placeError, rowSlots, slotElement, slotRow, type Grid, type GridSlot, type Owns, GRID_LINES } from './deck-grid'
+import { ELEMENT_ORDER, GRID, cardName, gridToCards, placeError, rowSlots, slotElement, slotRow, type Grid, type GridSlot, type Owns, GRID_LINES } from './deck-grid'
 import { FINISHES, POOL, poolCard, type Finish } from './packets'
-import { HOUSE_IDS } from './deck'
+import { HOUSE_IDS, STARTER, type DeckLine } from './deck'
 import { HOME_COPY, fill } from './home'
 import type { Element } from './data'
 
@@ -88,4 +88,18 @@ export function targetsFor(grid: Grid, card: GridSlot, owns: Owns): { targets: T
   // the reason: the set of three first when that is what is missing, else the grid's own signed refusal
   if (!haveSet && firstWhy && firstWhy !== GRID_LINES.dupe) return { targets, why: fill(HOME_COPY.needSet, { rune: p.rune }) }
   return { targets, why: firstWhy ?? GRID_LINES.dupe }
+}
+
+// ── BETA M511 s2: ONE answer to "what does the Play button deal", read by BOTH the Play tab's label and the deal. A signed-in
+// hub-b player plays their ACTIVE deck: a saved one deals its snapshot ref; a STARTER deck (no ref) deals the house deck,
+// i.e. the 'tavern' collection (the starter IS the house deck: deck.ts STARTER = TAVERN_STANDARD x4), never whatever the
+// lobby picker last held. null = no deck list yet (signed out / loading): the caller falls back to the picker.
+export const STARTER_FIELD = 'tavern'
+export interface PlayDeck { label: string; ref: string; cards: DeckLine[] }
+export function playDeck(entry: { name: string; ref: string | null; starter: boolean; grid: Grid } | null,
+  active: { ref: string | null; cards: DeckLine[] } | null): PlayDeck | null {
+  if (!entry) return null
+  if (entry.starter || !entry.ref) return { label: entry.name, ref: STARTER_FIELD, cards: [...STARTER] }
+  // the dealt cards = the server's snapshot of that same ref (GET deck); else the entry's own grid (same cards, gridToCards)
+  return { label: entry.name, ref: entry.ref, cards: active && active.ref === entry.ref ? active.cards : gridToCards(entry.grid) }
 }

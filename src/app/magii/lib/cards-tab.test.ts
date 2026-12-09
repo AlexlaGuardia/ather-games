@@ -1,8 +1,9 @@
 // BETA M511 s1: the Cards tab's pure half — run: npx tsx src/app/magii/lib/cards-tab.test.ts
-import { groupCollection, runeSet, targetsFor, mateFinish } from './cards-tab'
-import { STARTER_GRID, GRID_LINES, cardName, gridErrors, ownsFrom, rowSlots, slotRow, clearSlot, type GridSlot } from './deck-grid'
+import { groupCollection, runeSet, targetsFor, mateFinish, playDeck, STARTER_FIELD } from './cards-tab'
+import { gridToCards, STARTER_GRID, GRID_LINES, cardName, gridErrors, ownsFrom, rowSlots, slotRow, clearSlot, type GridSlot } from './deck-grid'
 import { POOL, poolCard } from './packets'
-import { HOUSE_IDS } from './deck'
+import { HOUSE_IDS, STARTER } from './deck'
+import { getCollectionEntry } from './data'
 import { HOME_COPY, fill } from './home'
 
 let fails = 0, passes = 0
@@ -70,6 +71,21 @@ ok(t6.targets.length === 0, `the card is already there and the sibling row canno
 
 // the wrong element never offers a slot
 ok(targetsFor(open, { id: wSet[0], finish: 'gleam' }, owns2).targets.every(t => poolCard(open.find(Boolean)!.id) !== undefined && t.slot >= 0), 'targets are slot indices')
+
+// M511 s2: playDeck = ONE answer for the Play tab's label AND the deal
+{
+  ok(playDeck(null, null) === null, 'no deck list = null (the caller uses the picker)')
+  const st = playDeck({ name: 'Deck 1', ref: null, starter: true, grid: STARTER_GRID.slice() }, { ref: null, cards: [...STARTER] })!
+  ok(st.label === 'Deck 1' && st.ref === STARTER_FIELD && JSON.stringify(st.cards) === JSON.stringify(STARTER), '★ a STARTER active deck deals the house deck under its own name')
+  const tav = getCollectionEntry(STARTER_FIELD).collection
+  const tavIds = tav.runes.flatMap(r => r.spirits.map(sp => `${r.element}-${r.rune}-${sp}`.toLowerCase().replace(/\s+/g, '-'))).sort()
+  ok(JSON.stringify(tavIds) === JSON.stringify(STARTER.map(c => c.id)), '★ the starter field\'s collection IS the starter deck (same 24 cards)')
+  const cards = [{ id: 'x', n: 4 }]
+  const sv = playDeck({ name: 'Tide', ref: 'deck_aaaaaaaaaaaa', starter: false, grid: STARTER_GRID.slice() }, { ref: 'deck_aaaaaaaaaaaa', cards })!
+  ok(sv.label === 'Tide' && sv.ref === 'deck_aaaaaaaaaaaa' && sv.cards === cards, '★ a saved active deck deals its ref + snapshot under its name')
+  const mm = playDeck({ name: 'Tide', ref: 'deck_aaaaaaaaaaaa', starter: false, grid: STARTER_GRID.slice() }, { ref: 'deck_bbbbbbbbbbbb', cards })!
+  ok(mm.ref === 'deck_aaaaaaaaaaaa' && JSON.stringify(mm.cards) === JSON.stringify(gridToCards(STARTER_GRID)), 'a snapshot for another ref is never dealt under this name (falls back to the entry grid)')
+}
 
 console.log(fails ? `\n${fails} FAILED, ${passes} passed` : `\nALL PASS (${passes})`)
 if (fails) process.exit(1)

@@ -310,7 +310,8 @@ function HubHome({ p, data, prog, setSheet, my }: Common) {
   const hero = useHeroTavern(p.games)
   // M511 s1: Cards is a FULL tab (like Play), not a sheet
   const [tab, setTab] = useState<'play' | 'cards'>('play')
-  const deckLine = p.real && my.activeDeck ? my.activeDeck.name : p.deckLabel
+  // M511 s2: the label and the deal read ONE answer (my.play: the active deck; a starter one deals the house deck)
+  const deckLine = p.real && my.play ? my.play.label : p.deckLabel
   const unbought = data.singles.length
   const hidden = prog.total - prog.found
   const tabs: { k: string; label: string; badge?: number; on?: () => void; active?: boolean }[] = [
@@ -386,7 +387,7 @@ function HubHome({ p, data, prog, setSheet, my }: Common) {
           </button>
         </div>
         {/* M511 s1: the ACTIVE deck's name (what Play deals); tap = the Cards tab */}
-        <button onClick={() => setTab('cards')} className="mt-2 mx-auto flex items-center gap-1.5 shrink-0" data-home-active-deck={deckLine}>
+        <button onClick={() => setTab('cards')} className="mt-2 mx-auto flex items-center gap-1.5 shrink-0" data-home-active-deck={deckLine} data-home-deals={p.real && my.play ? my.play.ref : ''}>
           <span className="text-[11px] text-white/70 font-bold">{HOME_COPY.deck}</span>
           <span className="mh-out text-white text-[14px] font-extrabold truncate max-w-[220px]">{deckLine}</span>
         </button>

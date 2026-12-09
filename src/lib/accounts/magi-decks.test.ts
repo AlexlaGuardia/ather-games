@@ -111,6 +111,25 @@ ok(D.ownedFinishes(B).length === 24 && D.ownedFinishes(A).length > 24, 'owned li
   const s3 = D.saveDeck(E, STARTER_GRID)
   ok(s3.ok && s3.value.n === 2 && D.getMyDeck(E).ref === s3.value.ref, 'a save with no n goes to the ACTIVE deck')
   ok(D.setActiveDeck(E, 1).ok && D.getMyDeck(E).starter, 'back to deck 1 (starter) = no current row = starter deals')
+  // M511 s2: delete
+  {
+    const F = upsertGoogleAccount('g-deck-del', null, null).user_id
+    ok(!D.deleteDeck(F, 1).ok && (D.deleteDeck(F, 1) as { errors: string[] }).errors[0] === 'last deck' && D.listDecks(F).length === 1, '★ the LAST deck cannot be deleted')
+    D.newDeck(F); D.newDeck(F)
+    const sv = D.saveDeck(F, STARTER_GRID, 2)
+    ok(D.deleteDeck(F, 3).ok && D.listDecks(F).map(d => d.n).join() === '1,2' && D.listDecks(F)[0].active, '★ delete a non-active deck: gone, active unchanged')
+    ok(!D.deleteDeck(F, 3).ok && !D.deleteDeck(F, '2').ok && !D.deleteDeck(F, 1.5).ok, 'unknown / non-integer deck refused')
+    D.setActiveDeck(F, 2)
+    ok(sv.ok && D.getMyDeck(F).ref === sv.value.ref, 'deck 2 active deals its ref')
+    const dl = D.deleteDeck(F, 2)
+    ok(dl.ok && dl.value.length === 1 && dl.value[0].n === 1 && dl.value[0].active && D.getMyDeck(F).starter, '★ delete the ACTIVE deck: another becomes active and is what deals (here the starter)')
+    ok(sv.ok && D.getDeckByRef(sv.value.ref) !== null, 'the deleted deck\'s snapshot stays readable (tables dealt from it)')
+    D.newDeck(F); const s5 = D.saveDeck(F, STARTER_GRID, 2); D.newDeck(F); D.setActiveDeck(F, 3)
+    ok(D.deleteDeck(F, 3).ok && D.listDecks(F).find(d => d.active)?.n === 1, 'the LOWEST remaining deck becomes active')
+    D.setActiveDeck(F, 2); D.deleteDeck(F, 1)
+    ok(s5.ok && D.listDecks(F).length === 1 && D.listDecks(F)[0].active && D.getMyDeck(F).ref === s5.value.ref && !D.deleteDeck(F, 2).ok, 'deck 1 deleted, deck 2 stays active; now it is the last and refused')
+    ok(!D.deleteDeck(E, 99).ok, 'another account\'s / missing deck refused')
+  }
   for (let i = 0; i < 10; i++) D.newDeck(E)
   ok(D.listDecks(E).length === D.MAX_DECKS && !D.newDeck(E).ok, `at most ${D.MAX_DECKS} decks`)
   ok(D.listDecks(E)[2].name === 'Deck 3', 'a default name is Deck {n}')

@@ -8,7 +8,7 @@ import {
   DECK_LINES, ELEMENT_ORDER, GRID, GRID_LINES, cardName, clearSlot, filled, gridErrors, rowRune, rowSlots, ownsFrom,
   type Grid, type GridSlot,
 } from './lib/deck-grid'
-import { groupCollection, targetsFor, type Target } from './lib/cards-tab'
+import { groupCollection, playDeck, targetsFor, type Target } from './lib/cards-tab'
 import { chipSrc } from './lib/card-face2'
 import { SLEEVES, sleeveOf } from './lib/store'
 import { setEquippedSleeve, useSleeve } from './lib/sleeve-client'
@@ -55,18 +55,20 @@ export function useMyDecks(enabled: boolean, onDeck?: (d: ChosenDeck | null) => 
     window.addEventListener('magi:collection', on)
     return () => window.removeEventListener('magi:collection', on)
   }, [enabled, load])
+  const activeDeck = decks?.find(d => d.active) ?? null
+  // M511 s2: ONE answer for "what Play deals" (label + deal both read it): the active deck; a starter one = the house deck
+  const play = useMemo(() => playDeck(activeDeck, active), [activeDeck, active])
   useEffect(() => {
     if (!enabled || !onDeck) return
-    onDeck(active && !active.starter && active.ref ? { ref: active.ref, list: { name: 'Your deck', cards: active.cards } } : null)
-  }, [enabled, active, onDeck])
+    onDeck(play ? { ref: play.ref, list: { name: 'Your deck', cards: play.cards } } : null)
+  }, [enabled, play, onDeck])
   const post = useCallback(async (body: Record<string, unknown>): Promise<{ ok: boolean; j: DeckApi }> => {
     const r = await fetch('/api/magi/deck', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
     const j = (r ? await r.json().catch(() => ({})) : {}) as DeckApi
     if (r?.ok) take(j)
     return { ok: !!r?.ok, j }
   }, [take])
-  const activeDeck = decks?.find(d => d.active) ?? null
-  return { decks, owned, coll, activeDeck, post, load }
+  return { decks, owned, coll, activeDeck, play, post, load }
 }
 export type MyDecks = ReturnType<typeof useMyDecks>
 
@@ -119,6 +121,7 @@ export function CardsTab({ real, my, collectionsPicker }: { real: boolean; my: M
   const [warn, setWarn] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [naming, setNaming] = useState<string | null>(null)
+  const [delAsk, setDelAsk] = useState<number | null>(null)   // M511 s2: the in-UI confirm step (no browser dialog)
   const gridRef = useRef<HTMLDivElement>(null)
   // the draft follows the viewed deck whenever the server's copy of it changes
   const serverKey = viewed ? `${viewed.n}|${viewed.ref ?? ''}` : ''
@@ -210,7 +213,29 @@ export function CardsTab({ real, my, collectionsPicker }: { real: boolean; my: M
         {viewed.active
           ? <span className="mh-chip !h-7 !px-2.5" data-cards-is-active><span className="text-[#9fe7dc]">{HOME_COPY.activeDeck}</span></span>
           : <button onClick={() => { void post({ op: 'active', n: viewed.n }) }} disabled={busy || dirty} data-cards-set-active className="mh-btn mh-btn--teal h-9 px-3 text-[13px]"><span className="mh-t">{HOME_COPY.setActive}</span></button>}
+        {naming === null && (
+          <button onClick={() => { if (decks.length <= 1) { setWarn(HOME_COPY.lastDeck); return } setWarn(null); setDelAsk(viewed.n) }} disabled={busy}
+            aria-label={HOME_COPY.deleteDeck} data-cards-delete={viewed.n} data-cards-delete-last={decks.length <= 1 ? 1 : 0}
+            className={`shrink-0 w-9 h-9 rounded-lg border-2 border-[#1b0f06] flex items-center justify-center ${decks.length <= 1 ? 'bg-white/10 opacity-50' : 'bg-[#5a1f26]'}`}>
+            <svg viewBox="0 0 16 16" className="w-4 h-4" aria-hidden><path d="M3 4h10M6.5 4V2.5h3V4M4.5 4l.7 9.5h5.6l.7-9.5M7 6.5v5M9 6.5v5" fill="none" stroke="#ffd2cc" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+        )}
       </div>
+
+      {/* M511 s2: delete = an in-UI confirm (never a browser dialog); the server refuses the last deck too */}
+      {delAsk === viewed.n && (
+        <div className="mh-panel !bg-[#3a1218] px-3 py-2 flex items-center gap-2" role="alertdialog" aria-label={HOME_COPY.deleteDeck} data-cards-delete-ask={viewed.n}>
+          <p className="flex-1 min-w-0 mh-out text-white text-[14px] font-extrabold truncate">{fill(HOME_COPY.deleteAsk, { name: viewed.name })}</p>
+          <button onClick={() => setDelAsk(null)} data-cards-delete-keep className="mh-btn mh-btn--slate h-8 px-3 text-[12px]"><span className="mh-t">{HOME_COPY.keepDeck}</span></button>
+          <button disabled={busy} data-cards-delete-yes className="mh-btn h-8 px-3 text-[12px]" style={{ background: 'linear-gradient(#ff8a7a 0%,#d2463f 48%,#b0322c 52%,#8a2420 100%)' }}
+            onClick={() => {
+              setBusy(true)
+              void post({ op: 'delete', n: viewed.n }).then(r => {
+                if (r.ok) { setDelAsk(null); setView(null) } else setWarn(r.j.error === 'last deck' ? HOME_COPY.lastDeck : (r.j.error ?? DECK_LINES.notSaved))
+              }).finally(() => setBusy(false))
+            }}><span className="mh-out text-white">{HOME_COPY.deleteDeck}</span></button>
+        </div>
+      )}
 
       {/* the M390 grid, 2 x 2 element panels; lit slots = where the picked collection card may go */}
       <div ref={gridRef} className="grid grid-cols-2 gap-1.5 scroll-mt-2" data-cards-grid data-cards-filled={count} data-cards-legal={legal ? 1 : 0}>

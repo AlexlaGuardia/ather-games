@@ -63,6 +63,11 @@ export const HOME_COPY = {
   saveName: 'Save',
   unsaved: 'Not saved yet',
   signInDecks: 'Sign in to build decks.',
+  // M511 s2: delete a deck (in-UI confirm). Placeholders for @lark.
+  deleteDeck: 'Delete',
+  deleteAsk: 'Delete {name}?',
+  keepDeck: 'Keep',
+  lastDeck: 'You need at least one deck.',
 } as const
 export const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''))
 

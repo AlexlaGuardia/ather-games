@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { readSessionToken, SESSION_COOKIE } from '@/lib/accounts/session'
 import { sameOriginPost } from '@/lib/accounts/save-guards'
-import { getDeckByRef, getMyDeck, listDecks, newDeck, ownedFinishes, renameDeck, resetDeck, saveDeck, setActiveDeck } from '@/lib/accounts/magi-decks'
+import { deleteDeck, getDeckByRef, getMyDeck, listDecks, newDeck, ownedFinishes, renameDeck, resetDeck, saveDeck, setActiveDeck } from '@/lib/accounts/magi-decks'
 import { getCollection } from '@/lib/accounts/magi-collection'
 import { DECK } from '@/app/magii/lib/deck'
 import { GRID } from '@/app/magii/lib/deck-grid'
@@ -20,6 +20,9 @@ import { GRID } from '@/app/magii/lib/deck-grid'
 //   POST { op: 'new', name? }   → a new deck (starter grid, not active), at most MAX_DECKS
 //   POST { op: 'name', n, name }→ rename deck n (1..20 printable chars)
 //   POST { op: 'active', n }    → deck n is what your tables deal
+// M511 s2:
+//   POST { op: 'delete', n }    → delete deck n; the LAST deck is refused (400 'last deck'); deleting the active deck
+//                                 makes the lowest remaining deck active
 const NOSTORE = { 'cache-control': 'no-store' }
 const auth = (req: NextRequest) => readSessionToken(req.cookies.get(SESSION_COOKIE)?.value)?.user_id ?? null
 
@@ -51,6 +54,7 @@ export async function POST(req: NextRequest) {
     const r = b.op === 'new' && only('op', 'name') ? newDeck(userId, b.name)
       : b.op === 'name' && only('op', 'n', 'name') ? renameDeck(userId, b.n, b.name)
       : b.op === 'active' && only('op', 'n') ? setActiveDeck(userId, b.n)
+      : b.op === 'delete' && only('op', 'n') ? deleteDeck(userId, b.n)
       : null
     if (!r) return NextResponse.json({ error: 'Unknown op' }, { status: 400, headers: NOSTORE })
     if (!r.ok) return NextResponse.json({ error: r.errors[0] }, { status: 400, headers: NOSTORE })
