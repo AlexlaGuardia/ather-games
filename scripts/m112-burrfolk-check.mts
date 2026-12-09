@@ -17,6 +17,7 @@ import { INV_KEY, itemDef } from '../src/app/shimmer/open/shared/inventory'
 import { NEW_LEDGER } from '../src/app/shimmer/open/trade'
 import { cartBuy } from './lib/shop-cart.mts'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { installGameClock, waitFor } from './lib/game-time.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m112')
@@ -31,10 +32,11 @@ const SIGNED = { greet: 'Wares from all over. Have a look.', stall: 'No coin, on
 const LEDGER_KEY = 'ather:trade:trial-ledger'
 const net = JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network
 const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
-const A = net.settlements.find(x => x.id === 's1-10')!, B2 = net.settlements.find(x => x.id === 's1-9')!
-const bA = burrfolkOf(A, net.season, folkOf(A, net.season))!, bB = burrfolkOf(B2, net.season, folkOf(B2, net.season))!
-const key = bA.stock[0], row = WARES[key], NAME = itemDef(row.product.id).name
-console.log(`  stalls: ${bA.name} at ${A.name} (${bA.stock.join('+')}), ${bB.name} at ${B2.name} (${bB.stock.join('+')}); buying ${key} at ${row.price}`)
+// M446 s29: the bake names the two settlements; WHERE they stand and what they sell is re-read from the network the GAME loaded
+// (window.__atherNet: bake + the live settlement-edit layer) once the page is up, so an owner's move/edit moves the check with it.
+let A = net.settlements.find(x => x.id === 's1-10')!, B2 = net.settlements.find(x => x.id === 's1-9')!
+let bA = burrfolkOf(A, net.season, folkOf(A, net.season))!, bB = burrfolkOf(B2, net.season, folkOf(B2, net.season))!
+let key = bA.stock[0], row = WARES[key], NAME = itemDef(row.product.id).name
 
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 const errs: string[] = []
@@ -43,11 +45,22 @@ try {
   const p: Page = await (await br.createBrowserContext()).newPage()
   await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  const clk = await installGameClock(p)   // M446 s29: the stall polls count GAME time (the EliteDesk runs 1-3 fps)
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => { try { if (!localStorage.getItem('ather:shimmer:birthRune')) localStorage.setItem('ather:shimmer:birthRune', 'star') } catch { /* */ } })
   if (KEY) await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'networkidle2', timeout: 60000 })
   await p.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'load', timeout: 240000 })
   await p.evaluate((k, l) => localStorage.setItem(k, JSON.stringify(l)), LEDGER_KEY, { ...NEW_LEDGER, marks: 500 })
+  {   // the game's own settlements (bake + live layer)
+    await p.waitForFunction(() => typeof (window as any).__atherNet === 'function', { timeout: 180000 }).catch(() => {})
+    const live = await p.evaluate(() => { const n = (window as any).__atherNet?.(); return n ? { season: n.season, settlements: n.settlements } : null }) as Network | null
+    const lA = live?.settlements.find(x => x.id === A.id), lB = live?.settlements.find(x => x.id === B2.id)
+    if (!live || !lA || !lB) throw new Error(`the game's network has no ${!live ? 'network' : !lA ? A.id : B2.id} (a live edit removed it? pick another pair)`)
+    if (Math.hypot(lA.x - A.x, lA.z - A.z) > 0.5 || Math.hypot(lB.x - B2.x, lB.z - B2.z) > 0.5) console.log(`  live layer moved them: ${A.id} ${Math.round(A.x)},${Math.round(A.z)} -> ${Math.round(lA.x)},${Math.round(lA.z)} · ${B2.id} -> ${Math.round(lB.x)},${Math.round(lB.z)}`)
+    A = lA; B2 = lB; bA = burrfolkOf(A, live.season, folkOf(A, live.season))!; bB = burrfolkOf(B2, live.season, folkOf(B2, live.season))!
+    key = bA.stock[0]; row = WARES[key]; NAME = itemDef(row.product.id).name
+  }
+  console.log(`  stalls: ${bA.name} at ${A.name} (${bA.stock.join('+')}), ${bB.name} at ${B2.name} (${bB.stock.join('+')}); buying ${key} at ${row.price}`)
   const marks = () => p.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.marks ?? null, LEDGER_KEY) as Promise<number | null>
   const bagRaw = () => p.evaluate(k => localStorage.getItem(k), INV_KEY) as Promise<string | null>
   const countIn = (id: string) => p.evaluate((k, i) => ((JSON.parse(localStorage.getItem(k) ?? 'null')?.slots ?? []) as ({ id: string; n: number } | null)[]).reduce((a, x) => a + (x?.id === i ? x.n : 0), 0), INV_KEY, id) as Promise<number>
@@ -72,7 +85,7 @@ try {
   }
   async function toStall(s: Settlement) {
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z), s.x, s.z); await sleep(4000)
-    await poll(async () => !!(await stalls())[s.id], 30000)
+    await waitFor(clk, async () => !!(await stalls())[s.id], { gameS: 30, minRealS: 30 })
     await p.mouse.click(200, 420); await sleep(800)
     const sp = stallSpot(s), fx = Math.sin(sp.yaw), fz = Math.cos(sp.yaw)   // stand 2.2 m in front of the plank, facing it
     await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look(y, -Math.atan2(1.1, 2.2)) }, sp.x + fx * 2.2, sp.z + fz * 2.2, Math.atan2(fx, fz)); await sleep(1500)   // camera yaw looks along -(sin, cos): this faces the stall
@@ -87,10 +100,10 @@ try {
   // ── S · stalls in 2+ settlements ──
   await enterWilds(A)
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z), A.x, A.z)
-  const sA = await poll(async () => (await stalls())[A.id]?.name === bA.name, 30000)
+  const sA = (await waitFor(clk, async () => (await stalls())[A.id]?.name === bA.name, { gameS: 30, minRealS: 30 })).ok
   ok(sA, `S1. ${A.name}: a Burrfolk stall, kept by ${bA.name} (${JSON.stringify((await stalls())[A.id] ?? null)})`)
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z), B2.x, B2.z)
-  const sB = await poll(async () => (await stalls())[B2.id]?.name === bB.name, 30000)
+  const sB = (await waitFor(clk, async () => (await stalls())[B2.id]?.name === bB.name, { gameS: 30, minRealS: 30 })).ok
   ok(sB, `S2. ${B2.name}: a Burrfolk stall, kept by ${bB.name} (${JSON.stringify((await stalls())[B2.id] ?? null)})`)
   ok(bA.name !== bB.name, 'S3. two stalls, two names')
 
