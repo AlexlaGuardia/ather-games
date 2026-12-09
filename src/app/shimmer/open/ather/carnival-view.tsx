@@ -9,6 +9,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { ATC, KEPT_GOLD, atcWorld } from './lingston'
 import { carnivalParts, carnivalRides, carnivalTentsLocal, CARNIVAL_PLOTS, type CPart } from './carnival'
+import type { FairWeek } from './fair-events'
 
 const TINT: Record<string, string> = {
   earth: '#b59a74', path: '#a68a64', gold: KEPT_GOLD, hedge: '#5e7f45', wood: '#7a5636', canvas: '#ece3cc', awning: '#8fa678',
@@ -19,7 +20,7 @@ const colorOf = (m: string) => (m.startsWith('tint:') ? m.slice(5) : TINT[m] ?? 
 const GEO = { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 16), cone: new THREE.ConeGeometry(0.5, 1, 16) }
 
 /** what the carnival draws right now (the check reads it through window.__carnival) */
-export const carnivalDrawn = { parts: 0, rides: 0, signs: 0, mounted: false }
+export const carnivalDrawn = { parts: 0, rides: 0, signs: 0, mounted: false, week: null as number | null, live: [] as string[] }
 
 /** a list of parts as instanced meshes, positioned in the group's frame; `lift` = the ground under each part (frame-relative) */
 function Parts({ parts, lift }: { parts: readonly CPart[]; lift: (p: CPart) => number }) {
@@ -63,10 +64,10 @@ function TentSign({ word, x, y, z, yaw }: { word: string; x: number; y: number; 
   return <mesh position={[x, y, z]} rotation-y={yaw} userData={{ carnivalSign: word }}><planeGeometry args={[2.6, 0.98]} /><meshBasicMaterial map={tex} toneMapped={false} side={THREE.DoubleSide} /></mesh>
 }
 
-export function CarnivalView({ ground }: { ground: (x: number, z: number) => number }) {
+export function CarnivalView({ ground, week }: { ground: (x: number, z: number) => number; /** M384 s2: this week's rotation (live event plots dressed) */ week?: FairWeek | null }) {
   const y0 = ground(ATC.x, ATC.z)
   const h = useMemo(() => (x: number, z: number) => { const w = atcWorld(x, z), y = ground(w.x, w.z); return Number.isFinite(y) ? y - y0 : 0 }, [ground, y0])
-  const parts = useMemo(() => carnivalParts(), [])
+  const parts = useMemo(() => carnivalParts(week ?? undefined), [week])
   const rides = useMemo(() => carnivalRides(), [])
   const still = useMemo(() => [...parts, ...rides.flatMap(r => r.still)], [parts, rides])
   const lift = useMemo(() => (p: CPart) => h(p.x, p.z), [h])
@@ -75,9 +76,9 @@ export function CarnivalView({ ground }: { ground: (x: number, z: number) => num
   const spin = useRef<(THREE.Group | null)[]>([])
   useFrame(() => { const t = performance.now() / 1000; rides.forEach((r, i) => { const g = spin.current[i]; if (g) g.rotation[r.axis] = t * r.spin }) })
   useEffect(() => {
-    Object.assign(carnivalDrawn, { parts: still.length + rides.reduce((n, r) => n + r.turning.length, 0), rides: rides.length, signs: tents.length, mounted: true })
+    Object.assign(carnivalDrawn, { parts: still.length + rides.reduce((n, r) => n + r.turning.length, 0), rides: rides.length, signs: tents.length, mounted: true, week: week?.week ?? null, live: week ? week.live.map(l => l.plot) : [] })
     return () => { carnivalDrawn.mounted = false }
-  }, [still, rides, tents])
+  }, [still, rides, tents, week])
   return (
     <group name="m384-carnival" userData={{ carnival: CARNIVAL_PLOTS.length }} position={[ATC.x, y0, ATC.z]} rotation-y={ATC.yaw}>
       <Parts parts={still} lift={lift} />

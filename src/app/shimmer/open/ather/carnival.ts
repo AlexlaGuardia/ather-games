@@ -11,7 +11,8 @@
 // Pure: no React, no three. The view (carnival-view.tsx), the page's E prompt, the tests and the check all read THIS file.
 // Plots here are 4 m inside the design's B1 numbers where two of them overlapped (stalls / event plot 1, event 3 / event 2).
 import { ATC, ATC_GREEN, ATC_HALF, toLocal, atcWorld } from './lingston'
-import { CONTEST_LABEL, type Contest } from './network'
+import { CONTEST_LABEL, type Contest, type Network } from './network'
+import { variantOf, type FairWeek } from './fair-events'
 
 export const carnivalFromUrl = (search: string) => new URLSearchParams(search).get('carnival') === '1'
 
@@ -131,6 +132,24 @@ export function carnivalTentAt(wx: number, wz: number): Contest | null {
   for (const t of carnivalTentsLocal()) if (Math.hypot(p.x - t.door.x, p.z - t.door.z) < CARNIVAL_DOOR_R) return t.contest
   return null
 }
+/** M384 s2: THE ROVING FAIR RETIRES under the flag (Alex 12-08; Magii df89e8c: the Fair stops roving). The season's tents
+ *  scattered across the Wilds (network.ts tentsOf: the bake's `tents` / the lone `fair`, the owner's pitched tents) are taken
+ *  out of the network the page holds, so nothing draws, pins, clears ground for, greets at or opens a roving tent. The bake,
+ *  pickTents / pitchOwnerTents and the BigTop view stay in the code (deleting them is Alex's call); the default URL keeps them. */
+export const withoutRovingFair = (n: Network): Network => ({ ...n, fair: null, tents: [] })
+
+/** a reserved plot's board: 4 m in from where its path enters, 2.5 m aside (ATC frame) and its yaw (faces the path) */
+export function eventBoardSpot(p: CarnivalPlot) {
+  const s = carnivalSpokes().find(k => k.plot === p.id)!, L = Math.hypot(p.x - s.to.x, p.z - s.to.z)
+  return { x: s.to.x + (p.x - s.to.x) * (4 / L) + 2.5, z: s.to.z + (p.z - s.to.z) * (4 / L), yaw: Math.atan2(s.to.x - p.x, s.to.z - p.z) }
+}
+/** the reserved plot whose board a keeper at world (wx, wz) stands at (E reads it), or null */
+export const EVENT_BOARD_R = 3.5
+export function carnivalEventAt(wx: number, wz: number): string | null {
+  const q = toLocal(wx, wz, ATC)
+  for (const p of CARNIVAL_PLOTS) if (p.reserved) { const b = eventBoardSpot(p); if (Math.hypot(q.x - b.x, q.z - b.z) < EVENT_BOARD_R) return p.id }
+  return null
+}
 /** the map's ONE Fair mark: the centre, in world */
 export const carnivalCentre = () => atcWorld(CARNIVAL_HUB.x, CARNIVAL_HUB.z)
 
@@ -173,7 +192,7 @@ function plotEdge(p: CarnivalPlot, gate: P | null): CPart[] {
 }
 
 /** the fixed ground + the still dressing (everything but the two turning rides) */
-export function carnivalParts(): CPart[] {
+export function carnivalParts(week?: Pick<FairWeek, 'live'>): CPart[] {
   const out: CPart[] = [], h = CARNIVAL_HUB, spokes = carnivalSpokes()
   // the centre: floor, gold kerb (a ring of short runs), rim lamps, the heart's lamp
   out.push(C(h.x, 0.06, h.z, h.r, 0.12, 'earth'))
@@ -216,10 +235,22 @@ export function carnivalParts(): CPart[] {
       for (const dx of [-5, 0, 5]) { out.push(B(p.x + dx, 1.6, p.z + 4, 3.2, 2, 0.15, 'board'), B(p.x + dx - 1.4, 0.9, p.z + 4.1, 0.15, 1.8, 0.15, 'wood'), B(p.x + dx + 1.4, 0.9, p.z + 4.1, 0.15, 1.8, 0.15, 'wood')) }
       for (const dx of [-5, 5]) out.push(B(p.x + dx, 0.45, p.z - 3, 3, 0.15, 0.7, 'wood'), B(p.x + dx, 0.2, p.z - 3, 2.6, 0.4, 0.15, 'wood'))
     }
-    if (p.kind === 'event') {   // reserved, fenced "coming": a blank board at the entry, covered crates
-      const toward = { x: s.to.x + (p.x - s.to.x) * (4 / Math.hypot(p.x - s.to.x, p.z - s.to.z)), z: s.to.z + (p.z - s.to.z) * (4 / Math.hypot(p.x - s.to.x, p.z - s.to.z)) }
-      out.push(B(toward.x + 2.5, 1.5, toward.z, 2.4, 1.6, 0.15, 'board', Math.atan2(s.to.x - p.x, s.to.z - p.z)), B(toward.x + 2.5, 0.6, toward.z, 0.15, 1.2, 0.15, 'wood'))
-      for (const [dx, dz, sz] of [[-3, 2, 1.4], [-1.2, 3.4, 1.1], [1.8, 2.6, 1.6]] as const) out.push(B(p.x + dx, sz / 2, p.z + dz, sz, sz, sz, 'crate'), B(p.x + dx, sz + 0.04, p.z + dz, sz + 0.2, 0.08, sz + 0.2, 'tarp'))
+    if (p.kind === 'event') {   // the board at the entry; "coming" (s1) = covered crates; LIVE this week (s2) = a banner arch in the
+      const b = eventBoardSpot(p)   // variant's canvas over the path's mouth + a pennant cord round the plot, no crates
+      out.push(B(b.x, 1.5, b.z, 2.4, 1.6, 0.15, 'board', b.yaw), B(b.x, 0.6, b.z, 0.15, 1.2, 0.15, 'wood'))
+      const live = week?.live.find(l => l.plot === p.id)
+      if (!live) for (const [dx, dz, sz] of [[-3, 2, 1.4], [-1.2, 3.4, 1.1], [1.8, 2.6, 1.6]] as const) out.push(B(p.x + dx, sz / 2, p.z + dz, sz, sz, sz, 'crate'), B(p.x + dx, sz + 0.04, p.z + dz, sz + 0.2, 0.08, sz + 0.2, 'tarp'))
+      else {
+        const tint = `tint:${variantOf(live.variant).tint}`, ux = Math.sin(b.yaw), uz = Math.cos(b.yaw)   // across the path = (uz, -ux)
+        for (const sd of [-1, 1]) { const x = s.to.x + uz * sd * 3.2, z = s.to.z - ux * sd * 3.2; out.push(B(x, 2.3, z, 0.4, 4.6, 0.4, 'gold'), B(x, 4.85, z, 0.36, 0.36, 0.36, 'glow')) }
+        out.push(B(s.to.x, 4.4, s.to.z, 7.2, 0.45, 0.5, 'gold', b.yaw + Math.PI / 2), B(s.to.x, 3.75, s.to.z, 6.2, 0.9, 0.12, tint, b.yaw + Math.PI / 2))
+        const x0 = p.x - p.w / 2 + 1.2, x1 = p.x + p.w / 2 - 1.2, z0 = p.z - p.d / 2 + 1.2, z1 = p.z + p.d / 2 - 1.2
+        for (const [a, c] of [[{ x: x0, z: z0 }, { x: x1, z: z0 }], [{ x: x1, z: z0 }, { x: x1, z: z1 }], [{ x: x1, z: z1 }, { x: x0, z: z1 }], [{ x: x0, z: z1 }, { x: x0, z: z0 }]] as const) {
+          const L = Math.hypot(c.x - a.x, c.z - a.z)
+          for (let t = 1.5; t < L; t += 3) out.push(B(a.x + ((c.x - a.x) * t) / L, 1.3, a.z + ((c.z - a.z) * t) / L, 0.5, 0.4, 0.5, tint))   // pennants
+        }
+        out.push(C(p.x, 0.05, p.z, Math.min(p.w, p.d) / 2 - 4, 0.1, 'earth'))
+      }
     }
     if (p.kind === 'ride') out.push(C(p.x, 0.05, p.z, 9, 0.1, 'earth'))
   }
