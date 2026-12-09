@@ -81,18 +81,19 @@ try {
   { const c = await seat(); ok(d2(c, gate) < 15 && d2({ x: c.px, z: c.pz }, c) > 500, `(A) after a reload in act 1: still at the gate, not by her (${d2(c, gate).toFixed(1)} m from the gate, ${d2({ x: c.px, z: c.pz }, c).toFixed(0)} m from her)`) }
   // ── (B) act 2 (M522): Veyra's pass hands the keys, worn; the courser waits outside the Station door, never at the yard ──
   const clk = await installGameClock(p)
+  const until = async (f: () => Promise<boolean>, gameS: number) => (await waitFor(clk, f, { gameS })).ok   // waitFor returns { ok, ... }: an object is always truthy
   await p.evaluate((sp: string) => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.spine.v1')) localStorage.setItem(k, sp) } }, JSON.stringify(spineAt(2)))   // her pass heard, the yard not reached
   const packKeys = () => p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.inv.v1')) return (JSON.parse(localStorage.getItem(k)!).slots as any[]).filter(s => s?.id === 'courser_keys').reduce((n, s) => n + (s.n ?? 1), 0) } return 0 })
   ok((await packKeys()) === 0, `(B) before the pass: no Courser keys in the pack (${await packKeys()})`)
   await reload()
   ok((await S())?.act === 2, `(B) act 2 (${(await S())?.act})`)
-  ok(await waitFor(clk, async () => !!(await S())?.courser, { gameS: 6 }), `(B) the courser granted, hers (${JSON.stringify((await S())?.courser)})`)
-  ok(await waitFor(clk, async () => (await packKeys()) === 1 && (await worn()) === 'courser_keys', { gameS: 4 }), `(B) the keys in the pack (${await packKeys()}) and WORN (${await worn()})`)
+  ok(await until(async () => !!(await S())?.courser, 6), `(B) the courser granted, hers (${JSON.stringify((await S())?.courser)})`)
+  ok(await until(async () => (await packKeys()) === 1 && (await worn()) === 'courser_keys', 4), `(B) the keys in the pack (${await packKeys()}) and WORN (${await worn()})`)
   const atDoor = await seat()
   ok(d2(atDoor, door) <= STATION_PARK_MAX, `(B) the courser waits outside the Station door (${d2(atDoor, door).toFixed(1)} m, <= ${STATION_PARK_MAX})`)
   ok(d2(atDoor, gate) > 1000, `(B) never a courser at Kael's yard (${(d2(atDoor, gate) / 1000).toFixed(2)} km from the gate)`)
   { const sc = (await S())?.courser; ok(!!sc && d2(sc, atDoor) < 1, `(B) saved where it stands (${JSON.stringify(sc)})`) }
-  ok(await waitFor(clk, async () => (await text()).replace(/\s+/g, ' ').includes(ACT2_QUEST_DRIVE), { gameS: 6 }), `(B) the tracker: "${ACT2_QUEST_DRIVE}"`)
+  ok(await until(async () => (await text()).replace(/\s+/g, ' ').includes(ACT2_QUEST_DRIVE), 6), `(B) the tracker: "${ACT2_QUEST_DRIVE}"`)
   await tp(door.x + 6, door.z + 6, 0); await waitGameSeconds(clk, 1.5); await shot('b-act2-courser-at-station-door.png')
   // take them off at the door: it stays put (the put-on in (C) is what calls it)
   await p.keyboard.press('KeyP')

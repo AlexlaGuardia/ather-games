@@ -38,7 +38,7 @@ try {
   ok(!(await optsOn()), 'start: no Options menu')
 
   // ── A: Greg's talk, Escape ──
-  await A('open', 'greg'); ok(await waitFor(clk, talkOn, { gameS: 15 }), 'Greg: his talk is up')
+  await A('open', 'greg'); ok((await waitFor(clk, talkOn, { gameS: 15 })).ok, 'Greg: his talk is up')
   await escThenSettle()
   ok(!(await talkOn()), 'Greg: Escape closed the talk')
   ok(!(await optsOn()), 'Greg: that same Escape did NOT open Options')
@@ -51,7 +51,7 @@ try {
     for (let k = 0; k < 3 && !up; k++) {
       const x = f.x + Math.sin(f.yaw) * 1.8, z = f.z + Math.cos(f.yaw) * 1.8, yaw = Math.atan2(-(f.x - x), -(f.z - z))
       await gladeAtVeil(p, A, x, z, yaw, 1500); await A('look', yaw, -0.15); await waitGameSeconds(clk, 1)
-      await p.keyboard.press('KeyE'); up = await waitFor(clk, talkOn, { gameS: 6 })
+      await p.keyboard.press('KeyE'); up = (await waitFor(clk, talkOn, { gameS: 6 })).ok
     }
     ok(up, 'otto: E opened his talk')
     if (up) {
@@ -63,7 +63,7 @@ try {
 
   // ── C: nothing open: Escape opens Options; Escape closes it ──
   await escThenSettle()
-  ok(await waitFor(clk, optsOn, { gameS: 6 }), 'nothing open: Escape opens Options')
+  ok((await waitFor(clk, optsOn, { gameS: 6 })).ok, 'nothing open: Escape opens Options')
   // ── D: Options up, then a talk is asked for: its answers do not act under the menu ──
   await A('open', 'greg'); await waitGameSeconds(clk, 2)
   const under = await p.evaluate(() => { const b = document.querySelector<HTMLElement>('[data-talk-option]'); if (!b) return { btn: false, hit: false }; const r = b.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { btn: true, hit: !!at && (at === b || b.contains(at)) } })
@@ -72,12 +72,12 @@ try {
   const l0 = await line()
   await p.keyboard.press('KeyE'); await waitGameSeconds(clk, 2); await sleep(300)
   ok((await line()) === l0 && await optsOn(), `menu up: E does not answer the talk under it (${l0.slice(0, 60)})`)
-  await p.keyboard.press('Escape'); ok(await waitFor(clk, async () => !(await optsOn()), { gameS: 6 }), 'Escape closes Options')
+  await p.keyboard.press('Escape'); ok((await waitFor(clk, async () => !(await optsOn()), { gameS: 6 })).ok, 'Escape closes Options')
   await waitGameSeconds(clk, 2); await sleep(300)
   ok(!(await optsOn()), 'and it stays closed')
   ok(await talkOn(), 'that Escape closed the menu ONLY: Greg\'s talk is still up')
   if (await talkOn()) {
-    await p.keyboard.press('KeyE'); const moved = await waitFor(clk, async () => (await line()) !== l0, { gameS: 6 })
+    await p.keyboard.press('KeyE'); const moved = (await waitFor(clk, async () => (await line()) !== l0, { gameS: 6 })).ok
     ok(moved, 'menu gone: E answers the talk again')
     await p.keyboard.press('Escape'); await waitGameSeconds(clk, 2); await sleep(300)
     ok(!(await optsOn()), 'and the Escape that ends it opens no menu')

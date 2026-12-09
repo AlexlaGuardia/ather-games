@@ -5,6 +5,8 @@
 // (none -> Brightstead -> + friends + Lingston), 0 page errors, and the save surviving a reload.
 //   acts 1-3 BY PLAY on the continent, as scripts/m402-s3-courser-check.mts (teleports: footTp between the Station desk, the course
 //     gates and Kael's yard ~1.4 km out; the Courser drive is 4 s of throttle, then the car is stood by the Station)
+//   M522 (12-09): Veyra's pass hands the keys (worn) + the courser outside the Station door; act 2 is DRIVEN to the yard (stood in
+//     60 m short of Kael's gate), the mailbox holds the rifle + note only
 //   act 4: the Rune Hold gate (E) -> the Glade -> T11-T12, the split TOUR ('What is this place?' -> T14 -> Lead on. -> the hub)
 //   act 4 -> 5 (s8c, NO BRIDGE): the split takes the TOUR (Lead on.); the tour's stops are STOOD IN (seedTutAt('gate-ask')); M404 s5
 //     (Alex 12-04 ruling A): the six teach pads are PLAYED (no pads save written): E at each pad by the real prompt = its signed teach
@@ -29,6 +31,10 @@ import { cleanEdits } from '../src/app/shimmer/open/ather/wilds-edits'
 import { applyNyxLayer } from '../src/app/shimmer/world/nyx-builder'
 import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
 import { cutStationFor } from '../src/app/shimmer/open/continent/station-cut'
+import { stationDoor, STATION_PARK_MAX } from '../src/app/shimmer/open/continent/station-courser'
+import { ACT2_QUEST_DRIVE } from '../src/app/shimmer/open/shared/act2-courser-lines'
+import { shipyardSites, KAEL_SHIPYARD } from '../src/app/shimmer/open/business/shipyards'
+import { plotToWorld, PLOT } from '../src/app/shimmer/open/business/shipyard-plots'
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 import { FOLD_TEXT } from '../src/app/shimmer/open/ather/garden-fold'
@@ -139,7 +145,8 @@ try {
   // Rune Hold is planned off the ground, so a sculpt moves its Station: v0075 (12-05 19:13Z) moved the door 5.3 m and a check
   // reading the raw export stood the keeper beside it ('T1 at the desk' FAIL from then on)
   applyNyxLayer(R.meta as never, R.h, cleanEdits(await (await fetch(`${url}/shimmer/open/nyx-edits`, { cache: 'no-store' })).json()))
-  fitBoreMouths(R); cutStationFor(R)
+  fitBoreMouths(R); const door = stationDoor(cutStationFor(R)!.frame)
+  const yardSite = shipyardSites(R).find(q => q.key === KAEL_SHIPYARD)!, yardGate = plotToWorld(yardSite.plot.frame, 0, -PLOT / 2 - 12)
   const station = doorsCached(R, 'rune-hold').find(d => d.key === 'front:station')!
   const sfx = Math.cos(station.b.yaw), sfz = Math.sin(station.b.yaw), syaw = Math.atan2(sfx, sfz)
   const talkTo = async (until: RegExp) => {
@@ -168,11 +175,30 @@ try {
   ok((await S())?.verdict === 'pass', `act 1: fast run passes (${JSON.stringify(await p.evaluate(() => (window as any).__course.last()))})`)
   ok(/par 0:45 · plates 9\/9/.test(await text()), 'finish label: par shown m:ss (signed label; M431 v2: par 0:45, 9 plates)')
   await talkTo(/Not bad\./); await through('…', 3)
+  // M522: the pass talk gained Veyra's keys line (KEYS_HAND): answer whatever is still up
+  for (let i = 0; i < 6 && await p.evaluate(() => !!document.querySelector('[data-talk-option]')); i++) { await click('…'); await sleep(500) }
   const a2 = await S()
   ok(a2?.act === 2 && !a2.arrived && (await T()) === 'yard', `act 2, marker on Kael's yard (${await T()})`)
+  // M522 (ruled athernyx 2bb64f6, live 12-09): the pass hands the keys INTO THE PACK, WORN; her own courser waits just outside the
+  // Station door (never at Kael's yard); the tracker 'Drive to the yard.'. (Was: act 2 walked, keys from the yard's mailbox.)
+  const wornNow = () => p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.loadout.v1')) return JSON.parse(localStorage.getItem(k)!).keys ?? null } return null })
+  ok(await poll(async () => !!(await S())?.courser && (await wornNow()) === 'courser_keys', 10000), `M522: act 2: the courser hers, the keys worn (${JSON.stringify((await S())?.courser)}, ${await wornNow()})`)
+  { const c = await car(); ok(Math.hypot(c.x - door.x, c.z - door.z) <= STATION_PARK_MAX && Math.hypot(c.x - yardGate.x, c.z - yardGate.z) > 1000, `M522: it waits outside the Station door (${Math.hypot(c.x - door.x, c.z - door.z).toFixed(1)} m), not at Kael's yard (${(Math.hypot(c.x - yardGate.x, c.z - yardGate.z) / 1000).toFixed(2)} km)`) }
+  ok(await poll(async () => (await text()).replace(/\s+/g, ' ').includes(ACT2_QUEST_DRIVE), 8000), `M522: the tracker "${ACT2_QUEST_DRIVE}"`)
   await handoff('act 2 (to the yard)', 2, 'yard', true, [], false)
 
-  // ── act 2: walk into the yard ──
+  // ── act 2 (M522): DRIVE to the yard: in at the Station door, the 1.4 km run stood in (placed 60 m short of Kael's gate), out ──
+  { const c = await car(); await tp(c.x + 2.2, c.z, 0) }
+  ok(await poll(async () => /E · Get in/i.test(await text()), 10000), 'M522: act 2 beside the courser: "E · Get in"')
+  await p.keyboard.press('KeyE')
+  ok(await poll(async () => (await car()).mode === 'drive', 8000), 'M522: act 2: at the wheel')
+  { const dl = Math.hypot(door.x - yardGate.x, door.z - yardGate.z), sx = yardGate.x + (door.x - yardGate.x) / dl * 60, sz = yardGate.z + (door.z - yardGate.z) / dl * 60
+    await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.tp(x, z, y, 0), sx, sz, Math.atan2(-(yardGate.x - sx), -(yardGate.z - sz))) }
+  await p.evaluate(() => (window as any).__drive.input({ throttle: 1, steer: 0 })); await waitGameSeconds(clk!, 3)
+  await p.evaluate(() => (window as any).__drive.input({ throttle: 0, steer: 0, brake: 1 } as any)); await waitGameSeconds(clk!, 2); await p.evaluate(() => (window as any).__drive.input(null))
+  await p.evaluate(() => (window as any).__drive.seat()); await waitGameSeconds(clk!, 1.5)
+  { const c = await car(); ok(c.mode === 'foot' && Math.hypot(c.x - yardGate.x, c.z - yardGate.z) < 80, `M522: out of the car by Kael's yard (${Math.hypot(c.x - yardGate.x, c.z - yardGate.z).toFixed(0)} m from the gate)`)
+    ok(await poll(async () => { const sc = (await S())?.courser; return !!sc && Math.hypot(sc.x - c.x, sc.z - c.z) < 1 }, 3000), 'M522: got out = parked there (the save)') }
   await p.waitForFunction(() => !!(window as any).__spineYard && !!(window as any).__mailbox?.at(), { timeout: 60000 }).catch(() => {})
   const at = await p.evaluate(() => (window as any).__mailbox.at()) as { x: number; z: number; y: number; stand: { x: number; z: number; yaw: number } }
   const box = () => p.evaluate(() => ((window as any).__mail?.box() ?? []).map((m: any) => m.mid)) as Promise<string[]>
@@ -187,11 +213,11 @@ try {
   // Read it now (12-04: read after the shot + standAt, its 8 s could run out first on the EliteDesk: 2 of 4 walks FAILED here)
   ok(await poll(async () => /Mailbox\. Something's in it\./.test(await text()), 6000), 'T6 prompt: "Mailbox. Something\'s in it." (the yard stand is in the box\'s reach)')
   await sleep(1500); await shot('a-yard-arrive.png')
-  ok(JSON.stringify(await box()) === '["spine:kael-rifle","spine:courser-keys","spine:kael-note"]', `the mailbox has 3: ${JSON.stringify(await box())}`)
+  ok(JSON.stringify(await box()) === '["spine:kael-rifle","spine:kael-note"]', `M522: the mailbox has 2 (rifle + note; the keys came at the Station): ${JSON.stringify(await box())}`)
   ok((await T()) === 'mailbox' && /Look around the yard\./.test(await text()), `marker on the mailbox, quest "Look around the yard." (${await T()})`)
   ok(await standAt(at.stand.x, at.stand.z, at.stand.yaw, () => p.evaluate(() => (window as any).__mailbox.reach() === true), 30000), 'in reach of the box')
   await p.keyboard.press('KeyE')
-  ok(await poll(async () => p.evaluate(() => document.querySelectorAll('[data-panel="mailbox"] [data-mail]').length === 3), 15000), 'E opens the mailbox: 3 entries listed')
+  ok(await poll(async () => p.evaluate(() => document.querySelectorAll('[data-panel="mailbox"] [data-mail]').length === 2), 15000), 'E opens the mailbox: 2 entries listed')
   await sleep(800); await shot('b-mailbox-three.png')
   await p.click('[data-mail-take-all] button')
   ok(await poll(async () => p.evaluate(() => !!document.querySelector('[data-panel="kael-note"]')), 15000), 'Take all: the note opens')
@@ -202,7 +228,7 @@ try {
       if (k.endsWith('open.loadout.v1')) { const l = JSON.parse(localStorage.getItem(k)!); rifle ||= l.guns?.includes('charred-rifle') && l.primary === 'charred-rifle' }
       if (k.endsWith('open.inv.v1')) for (const s of JSON.parse(localStorage.getItem(k)!).slots) { if (s?.id === 'courser_keys') keys += s.n; if (s?.id === 'charred-rifle') keys += 100 } }
     return { rifle, keys } })
-  ok(kit.rifle && kit.keys === 1, `rifle OWNED + worn as primary, Courser keys in the bag, no rifle in the bag (${JSON.stringify(kit)})`)
+  ok(kit.rifle && kit.keys === 1, `rifle OWNED + worn as primary, ONE ring of Courser keys in the bag (the Station's), no rifle in the bag (${JSON.stringify(kit)})`)
   const note = await p.evaluate(() => (document.querySelector('[data-note-body]') as HTMLElement)?.innerText ?? '')
   ok(/If you're reading this, I'm not back yet\./.test(note) && /Fallen Cap/.test(note) && /Tell her you don't know\./.test(note) && /— Kael/.test(note), "Kael's note reads the signed text")
   await shot('c-kael-note.png')
@@ -252,10 +278,14 @@ try {
   console.log('  keeper name:', who)
   // M422 (Alex 12-04): the keys are WORN to drive: P · Character · Keys; wearing them calls the courser to her side
   await p.keyboard.press('KeyP'); await poll(() => p.evaluate(() => !!document.querySelector('[data-slot-id="keys"]')), 10000)
+  // M522: worn since the Station's pass: off first, so the put-on below is one (M422: a put-on is what calls it)
+  if ((await wornNow()) === 'courser_keys') { await p.click('[data-slot-id="keys"] > button'); await sleep(400); await p.click('[data-slot-id="keys"] [data-keys-off]').catch(() => {}); await sleep(400)
+    await p.keyboard.press('KeyP'); await sleep(600); await p.keyboard.press('KeyP'); await poll(() => p.evaluate(() => !!document.querySelector('[data-slot-id="keys"]')), 10000) }
+  ok((await wornNow()) === null, `M522: keys taken off before the put-on (${await wornNow()})`)
   await p.click('[data-slot-id="keys"] > button'); await sleep(400)
   await p.click('[data-slot-id="keys"] [data-option="courser_keys"]').catch(() => {}); await sleep(400)
   await p.keyboard.press('KeyP'); await sleep(800)
-  ok(await poll(async () => { const f = await p.evaluate(() => (window as any).__drive.foot()), c = await car(); return Math.hypot(f.px - c.x, f.pz - c.z) < 6 }, 8000), 'M422: keys worn (Character › Keys): the Courser is beside her')
+  ok(await poll(async () => { const f = await p.evaluate(() => (window as any).__drive.foot()), c = await car(); return Math.hypot(f.px - c.x, f.pz - c.z) < 6 }, 8000) && (await wornNow()) === 'courser_keys', 'M422: keys worn (Character › Keys): the Courser is beside her')
   const c1 = await car()
   // (T8's prompt is once per page and this page already said it at the reload, asserted above: here only stand in reach)
   ok(await standAt(c1.x + 2.2, c1.z, 0, async () => /E · Get in/i.test(await text()), 30000), 'in reach of the Courser again (T8 seen at the reload)')
