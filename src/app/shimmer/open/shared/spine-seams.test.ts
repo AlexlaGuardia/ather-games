@@ -36,6 +36,8 @@ ok(/hudSayHeld\(MAP_LINGSTON, 'info', 6\); hudSayHeld\(ATC_QUEST, 'caption'\)/.t
 // 4. s8c: a RELOAD on the continent (no ?at=) seats a spine keeper the way her act wants
 ok(spineLoadStart(null, false) === 'as-ever' && spineLoadStart(null, true) === 'as-ever', "off the spine: the continent's own start")
 ok(spineLoadStart(spineAt(1), false) === 'on-foot' && spineLoadStart(spineAt(2), true) === 'on-foot', 'acts 1-2 (walked, Kael\'s car): on foot, whatever was noted')
+ok(spineLoadStart({ ...spineAt(2), courser: { x: 1, z: 2, yaw: 0 } }, false) === 'by-courser' && spineLoadStart({ ...spineAt(2), courser: { x: 1, z: 2, yaw: 0 } }, true) === 'by-courser', 'M522 s3: act 2 with her courser (the drive): by the courser where she parked it, wheel or not')
+ok(spineLoadStart({ ...spineAt(1), courser: { x: 1, z: 2, yaw: 0 } }, false) === 'on-foot', 'act 1 stays on foot whatever the save says')
 ok(spineLoadStart(spineAt(3), false) === 'by-courser', 'act 3 before the drive, on foot when the page went: by the Courser (T8\'s prompt waits)')
 ok(spineLoadStart(spineAt(3), true) === 'as-ever', 'act 3 at the wheel when the page went: stays at the wheel')
 ok(spineLoadStart({ ...spineAt(3), drove: true }, false) === 'as-ever', 'act 3 after the drive: as ever')

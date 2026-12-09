@@ -88,7 +88,9 @@ ok(!stationGrantDue(g) && grantCourser(g, gate) === g, '(6) once: no second Cour
 ok(canDrive(g, true), '(6) act 2: GET IN with the keys')
 const three: Spine = { ...g, act: 3, arrived: true, noteRead: true, inspected: true }
 ok(grantCourser(three, gate) === three && three.courser?.x === at.x, '(6) act 3: still hers, not re-granted at Kael\'s gate')
-ok(spineLoadStart(g, false) === 'on-foot', '(6) an act-2 reload stands on foot')
+ok(spineLoadStart(g, false) === 'by-courser' && spineLoadStart(g, true) === 'by-courser', '(6) M522 s3: an act-2 reload with her courser stands by it where it was parked (not at the continent start)')
+const parked: Spine = { ...g, arrived: true, courser: { x: 314, z: -1996, yaw: 1 } }
+ok(spineLoadStart(parked, false) === 'by-courser' && parked.courser?.x === 314, '(6) M522 s3: parked at Kael\'s yard: the reload seats her there')
 ok(stationGrantDue(spineAt(2)), '(6) ?spinejump=2 gets the Station grant too')
 
 // (7) the yard's mailbox: the keys were handed at the Station: no second ring in the box

@@ -187,6 +187,7 @@ export function arriveStation(s: Spine, driving: boolean, distToDesk: number): S
 export type SpineLoadStart = 'as-ever' | 'on-foot' | 'by-courser'
 export function spineLoadStart(s: Spine | null, wasAtWheel: boolean): SpineLoadStart {
   if (!s || s.done) return 'as-ever'
+  if (s.act === 2 && s.courser) return 'by-courser'   // M522 s3: act 2 is the drive (keys at the Station): she stands by her courser where she parked it, at Kael's yard after the drive
   if (s.act < 3) return 'on-foot'
   if (s.act === 3 && !s.drove) return wasAtWheel ? 'as-ever' : 'by-courser'
   if (s.act >= 4) return s.courser ? 'by-courser' : 'as-ever'   // M402 s3c: acts 4+: on foot by her own courser where she parked it
