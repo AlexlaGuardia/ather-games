@@ -110,23 +110,24 @@ try {
   // (a string, not a function: tsx names inner arrows with __name, which the page has not got)
   await p.evaluate(`(() => { const t5 = ${JSON.stringify(T5_NARRATION)}, t6 = ${JSON.stringify(T6_PROMPT)}
     window.__yb = { maxT5: 0, t5: false, t6: false, both: false, t6Alone: false, all: [] }
-    function look() { const all = [...document.querySelectorAll('[data-say]')].map(e => (e.textContent || '').trim()), y = window.__yb
+    // a BOX = a plated line; the E prompt ('E · Mailbox', data-say=item) is bare text under the hotbar, not a box
+    function look() { const all = [...document.querySelectorAll('[data-say]:not([data-say="item"])')].map(e => (e.textContent || '').trim()), y = window.__yb; y.now = all
       const h5 = all.some(x => x.includes(t5)), h6 = all.some(x => x.includes(t6))
       if (h5) { y.t5 = true; if (all.length > y.maxT5) { y.maxT5 = all.length; y.all = all } }
       if (h6) { y.t6 = true; if (h5) y.both = true; else if (all.length === 1) y.t6Alone = true } }
     new MutationObserver(look).observe(document.documentElement, { childList: true, subtree: true, characterData: true })
     function raf() { look(); requestAnimationFrame(raf) } raf() })()`)
   ok(await standAt(at.stand.x, at.stand.z, at.stand.yaw, async () => (await S())?.arrived === true), '(C) walking into the yard arrives')
+  await p.screenshot({ path: `${s2dir}/yard-one-box-t5.jpg`, type: 'jpeg', quality: 82 }).catch(() => {})   // M521 s2: T5 up, keeper at the box
   // reshoot (e): the yard's T5 = ONE narrator box (signed text)
   await sleep(1200)
   { const n = await p.evaluate((t: string) => [...document.querySelectorAll('div,p,span')].filter(e => e.children.length === 0 && (e.textContent ?? '').includes(t)).length, T5_NARRATION.slice(0, 40))
     ok(n === 1, `reshoot (e): one narrator box carries the yard's T5 text (${n})`) }
   await shot('reshoot/e-yard-narrator.jpg')
   // M521 s2: ONE box while T5 shows: the keeper stands in reach of the mailbox, and T6's prompt waits for T5 to clear
-  await p.screenshot({ path: `${s2dir}/yard-one-box-t5.jpg`, type: 'jpeg', quality: 82 }).catch(() => {})
   { const yb = () => p.evaluate(() => (window as any).__yb)
     const y0 = await yb(); ok(y0.t5 && y0.maxT5 === 1, `s2: one box on screen while T5 shows, the keeper at the mailbox (max ${y0.maxT5}: ${JSON.stringify(y0.all)})`)
-    ok(await poll(async () => (await yb()).t6, 30000), `s2: T6 'Mailbox' prompt rises once T5 clears (keeper still at the box)`)
+    ok(await poll(async () => ((await yb()).now ?? []).some((x: string) => x.includes(T6_PROMPT)), 30000) || (await yb()).t6, `s2: T6 'Mailbox' prompt rises once T5 clears (keeper still at the box)`)
     await p.screenshot({ path: `${s2dir}/yard-one-box-t6-after.jpg`, type: 'jpeg', quality: 82 }).catch(() => {})
     const y1 = await yb(); ok(!y1.both && y1.t6Alone && y1.maxT5 === 1, `s2: T6 never shared the screen with T5, and showed alone (${JSON.stringify({ both: y1.both, alone: y1.t6Alone, maxT5: y1.maxT5 })})`) }
   ok(await standAt(at.stand.x, at.stand.z, at.stand.yaw, () => p.evaluate(() => (window as any).__mailbox.reach() === true), 30000), '(C) in reach of the box')
