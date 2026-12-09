@@ -31,7 +31,7 @@ try {
     t.addEventListener('observe', (e: any) => { const d = e.detail; if (d?.isScene) w.__scenes.push(d); else if (d?.info) w.__gls.push(d) })
     const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true
     const raf = window.requestAnimationFrame.bind(window); w.__fms = [] as number[]; let last = 0
-    window.requestAnimationFrame = (cb: FrameRequestCallback) => raf(tm => { if (last) { w.__fms.push(tm - last); if (w.__fms.length > 400) w.__fms.shift() } last = tm; cb(tm) })
+    window.requestAnimationFrame = (cb: FrameRequestCallback) => raf(tm => { if (tm !== last) { if (last) { w.__fms.push(tm - last); if (w.__fms.length > 400) w.__fms.shift() } last = tm } cb(tm) })   // one entry per FRAME (several callbacks share a frame's stamp)
     if (sessionStorage.getItem('m399s6')) return; sessionStorage.setItem('m399s6', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     localStorage.setItem('ather.garden.v1', JSON.stringify({ owned: s.owned, grey: 50, pages: 10, layout: s.layout }))
@@ -64,8 +64,12 @@ try {
     const w = window as any, f = [...w.__fms].slice(-200).sort((a: number, b: number) => a - b), gl = w.__gls?.[w.__gls.length - 1]
     return { ms: +(f[Math.floor(f.length / 2)] ?? 0).toFixed(1), p90: +(f[Math.floor(f.length * 0.9)] ?? 0).toFixed(1), n: f.length, calls: gl?.info?.render?.calls, tris: gl?.info?.render?.triangles }
   }) as Promise<any>
-  await p.evaluate(() => { (window as any).__fms.length = 0 }); await waitGameSeconds(clk, 8)
-  const pc = await perf(); console.log(`INFO c. frame at the gate (close): median ${pc.ms} ms · p90 ${pc.p90} ms (${pc.n} frames) · calls ${pc.calls} · tris ${pc.tris}`)
+  const showGate = (v: boolean) => p.evaluate((v: boolean) => { for (const s of (window as any).__scenes ?? []) s.traverse((o: any) => { if (o.userData?.settlementGate === 'brightstead') o.visible = v }) }, v)
+  // the gate's own cost, same session, same spot: frames with it hidden, then shown (prod no longer has the graybox to A/B against)
+  await showGate(false); await p.evaluate(() => { (window as any).__fms.length = 0 }); await waitGameSeconds(clk, 8)
+  const ph = await perf(); console.log(`INFO c. frame at the gate (close) gate HIDDEN: median ${ph.ms} ms · p90 ${ph.p90} ms (${ph.n} frames) · calls ${ph.calls} · tris ${ph.tris}`)
+  await showGate(true); await p.evaluate(() => { (window as any).__fms.length = 0 }); await waitGameSeconds(clk, 8)
+  const pc = await perf(); console.log(`INFO c. frame at the gate (close) gate SHOWN:  median ${pc.ms} ms · p90 ${pc.p90} ms (${pc.n} frames) · calls ${pc.calls} · tris ${pc.tris} (gate = +${(pc.calls ?? 0) - (ph.calls ?? 0)} calls, +${(pc.tris ?? 0) - (ph.tris ?? 0)} tris)`)
   // plaza view: walk back from the gate (the landing faces it)
   await p.keyboard.down('KeyS'); await waitGameSeconds(clk, 3); await p.keyboard.up('KeyS'); await waitGameSeconds(clk, 3)
   await p.evaluate(() => { (window as any).__fms.length = 0 }); await waitGameSeconds(clk, 8)
