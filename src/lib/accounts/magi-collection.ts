@@ -49,6 +49,22 @@ export function getCollection(user_id: string): CollectionView {
   return { cards, total: cards.reduce((s, c) => s + c.n, 0), packets }
 }
 
+/** Roll + grant ONE packet inside the CALLER's open transaction: the cards land in magi_cards and a magi_packets log row
+ *  records what it cost (`price` 0 = a free packet, the M503 daily claim). The one path every packet takes. */
+export function grantPacketInTx(d: ReturnType<typeof db>, user_id: string, rng: Rng, price: number): Pulled[] {
+  const cards = rollPacket(rng)
+  const up = d.prepare('INSERT INTO magi_cards (user_id, card_id, finish, n) VALUES (?, ?, ?, 1) ON CONFLICT(user_id, card_id, finish) DO UPDATE SET n = n + 1')
+  for (const c of cards) {
+    if (!poolCard(c.id)) throw new Error(`grantPacket: ${c.id} is not a pool card`)
+    up.run(user_id, c.id, c.finish)
+  }
+  d.prepare('INSERT INTO magi_packets (user_id, price, cards, at) VALUES (?, ?, ?, ?)').run(user_id, price, JSON.stringify(cards), Date.now())
+  return cards
+}
+
+/** the collection tables exist (a caller about to open its own transaction on accountsDb()) */
+export function collectionReady(): void { db() }
+
 /** Buy + open one packet. Short purse = refused, nothing changed. */
 export function openPacket(user_id: string, rng: Rng = serverRng): Result<{ marks: number; cards: Pulled[]; collection: CollectionView }> {
   const d = db()
@@ -57,13 +73,7 @@ export function openPacket(user_id: string, rng: Rng = serverRng): Result<{ mark
   try {
     const left = debitInTx(d, user_id, PACKET.price)
     if (left === null) { d.exec('ROLLBACK'); return { ok: false, error: 'Not enough Marks for a packet.' } }
-    cards = rollPacket(rng)
-    const up = d.prepare('INSERT INTO magi_cards (user_id, card_id, finish, n) VALUES (?, ?, ?, 1) ON CONFLICT(user_id, card_id, finish) DO UPDATE SET n = n + 1')
-    for (const c of cards) {
-      if (!poolCard(c.id)) throw new Error(`openPacket: ${c.id} is not a pool card`)
-      up.run(user_id, c.id, c.finish)
-    }
-    d.prepare('INSERT INTO magi_packets (user_id, price, cards, at) VALUES (?, ?, ?, ?)').run(user_id, PACKET.price, JSON.stringify(cards), Date.now())
+    cards = grantPacketInTx(d, user_id, rng, PACKET.price)
     marks = balanceInTx(d, user_id)
     d.exec('COMMIT')
   } catch (e) { d.exec('ROLLBACK'); throw e }

@@ -24,6 +24,7 @@ import { purseReady, getPurse } from './purse'
 import { getCollection } from './magi-collection'
 import { getMyDeck } from './magi-decks'
 import { getStore } from './magi-store'
+import { getDaily } from './magi-daily'
 
 let failures = 0
 function check(label: string, ok: boolean, detail = '') {
@@ -221,7 +222,7 @@ console.log('\nerasure (M496)')
 {
   const path = join(tmpdir(), `ather-erase-oracle-${process.pid}.db`)
   const d = _openAt(path)
-  purseReady(); getCollection('__ready__'); getMyDeck('__ready__'); getStore('__ready__')   // the lazily made tables
+  purseReady(); getCollection('__ready__'); getMyDeck('__ready__'); getStore('__ready__'); getDaily('__ready__')   // the lazily made tables
   const A = upsertGoogleAccount('e-a', 'a@example.com', null).user_id
   const B = upsertGoogleAccount('e-b', 'b@example.com', null).user_id
   const tables = (d.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as Array<{ name: string }>).map(r => r.name)
@@ -229,7 +230,7 @@ console.log('\nerasure (M496)')
   const cols = (t: string) => d.prepare(`PRAGMA table_info(${t})`).all() as unknown as Col[]
   const USER_COLS = /^(user_id|a_id|b_id|host_id|invitee_id|proposed_by|member_id|buyer|seller|folded_by)$/
   const isUserTable = (t: string) => cols(t).some(c => USER_COLS.test(c.name))
-  for (const t of ['magi_cards', 'magi_packets', 'magi_decks', 'magi_deck_current', 'magi_deck_list', 'magi_store_buys', 'magi_sleeves', 'magi_profile',
+  for (const t of ['magi_cards', 'magi_packets', 'magi_decks', 'magi_deck_current', 'magi_deck_list', 'magi_store_buys', 'magi_sleeves', 'magi_profile', 'magi_daily',
     'purses', 'purse_tables', 'purse_moves', 'purse_migrations', 'purse_anomalies']) check(`table ${t} exists in the oracle DB`, tables.includes(t))
   const seed = (t: string, u: string, other: string) => {
     const cs = cols(t).filter(c => !(c.pk && /INT/i.test(c.type) && cols(t).filter(x => x.pk).length === 1 && t !== 'purses'))
@@ -273,7 +274,7 @@ console.log('\nerasure (M496)')
   check("A's own emptied cluster went with them (record + ledger)",
     !d.prepare('SELECT 1 FROM clusters WHERE cluster_id = ?').get('cluster_id:A') && !d.prepare('SELECT 1 FROM cluster_ledgers WHERE cluster_id = ?').get('cluster_id:A'))
   check('B can still read their Magi + purse', getPurse(B).marks === 1 && getCollection(B).total >= 1)
-  check('the LAZY list names every Magi + purse table', LAZY_PLAYER_TABLES.length === 13)   // M511: + magi_deck_list
+  check('the LAZY list names every Magi + purse table', LAZY_PLAYER_TABLES.length === 14)   // M511: + magi_deck_list; M503 s8: + magi_daily
   try { unlinkSync(path) } catch { /* leave it */ }
 }
 

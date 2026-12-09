@@ -11,7 +11,7 @@ import { STAKES } from '@/lib/purse-rules'
 import { hearthBody } from '../shimmer/ui/hearth-fonts'
 import { CardsTab, useMyDecks, type MyDecks } from './cards-tab'
 import type { ChosenDeck } from './deck-builder'
-import { KeepPitch, useKeepPitch } from './keep-pitches'   // M503 s7: ?keep=1|2|3 mocks   // Nunito 800: the rounded bold face the hub kit wants (already self-hosted)
+import { DailyPanel } from './daily-panel'   // M503 s8: the daily packet + 7-day streak (real)   // Nunito 800: the rounded bold face the hub kit wants (already self-hosted)
 
 // BETA M503 s1 (magi lane, 2026-12-08): THREE main-screen directions for Alex to judge, behind ?home=a|b|c on /magi.
 // The default url is untouched (page.tsx only swaps this in when the flag is set). Each is a WORKING screen on the real
@@ -58,6 +58,8 @@ export interface HomeProps {
   notes?: ReactNode
   /** M511 s1 (hub b): the ACTIVE saved deck -> what Play deals (the page's setMyDeck) */
   onDeck?: (d: ChosenDeck | null) => void
+  /** M503 s8: a server answer carried the purse balance (the daily claim's Marks) */
+  onMarks?: (m: number) => void
 }
 
 type Sheet = 'shop' | 'cards' | 'taverns' | 'social' | 'menu' | null
@@ -309,8 +311,6 @@ function DoorHome({ p, data, prog, purseWord, setSheet }: Common) {
 // ── b · HUB (the card-battler layout grammar, Magi's data) ───────────────────────────────────────────────────────────────
 function HubHome({ p, data, prog, setSheet, my }: Common) {
   const hero = useHeroTavern(p.games)
-  const keep = useKeepPitch()   // M503 s7: null (no ?keep=) = nothing extra renders
-  const keepEl = keep ? <KeepPitch k={keep} games={p.games} wins={p.wins} dayKey={data.day} left={data.left} tavern={hero} /> : null
   // M511 s1: Cards is a FULL tab (like Play), not a sheet
   const [tab, setTab] = useState<'play' | 'cards'>('play')
   // M511 s2: the label and the deal read ONE answer (my.play: the active deck; a starter one deals the house deck)
@@ -364,7 +364,8 @@ function HubHome({ p, data, prog, setSheet, my }: Common) {
             <p className="mh-out text-[#ffe08a] text-xl font-black">{p.best}</p>
           </div>
         </div>
-        {keep !== 2 && keepEl}
+        {/* M503 s8: the keep-playing reason, the daily packet + 7-day streak (Alex picked s7 pitch 1) */}
+        <DailyPanel real={p.real} left={data.left} onMarks={p.onMarks} />
         {/* (3) the ONE centrepiece: the tavern you're in (the shipped tavern art, framed) + the bar to the next */}
         <div className="relative mt-2 flex-1 min-h-0 flex flex-col justify-center" data-home-centre>
           {/* M503 s2: the tavern HERO, a rendered floating diorama of the tavern you're in (or &tavern=<id>), over Play */}
@@ -384,7 +385,6 @@ function HubHome({ p, data, prog, setSheet, my }: Common) {
           </div>
         </div>
         {p.notes}
-        {keep === 2 && keepEl}
         {/* (5) PLAY stands alone (M503 s3), the buy-in right under it */}
         <div className="mt-3 px-1" data-home-cradle>
           <button onClick={p.onPlay} data-home-play className="mh-btn w-full h-[78px] text-[34px]">

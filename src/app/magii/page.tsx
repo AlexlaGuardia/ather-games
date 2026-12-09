@@ -706,7 +706,7 @@ export default function MagiiPage() {
           onClassic={() => setHomeV(null)}
           shop={<><StorePanel marks={wallet.marks} real={wallet.real} onMarks={wallet.sync} /><PacketsPanel marks={wallet.marks} real={wallet.real} onMarks={wallet.sync} /></>}
           deckPanel={<DeckBuilder real={wallet.real} onDeck={setMyDeck} />}
-          onDeck={setMyDeck}
+          onDeck={setMyDeck} onMarks={wallet.sync}
           taverns={<TavernsPanel real={wallet.real} localGames={st.gamesPlayed} busy={tavernBusy} refusal={tavernNote ?? quick.refused}
             onSit={(id, s0, g) => { void sitTavern(id, s0, g) }} />}
           notes={<>

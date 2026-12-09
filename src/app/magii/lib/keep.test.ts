@@ -1,53 +1,58 @@
 // Run: npx tsx src/app/magii/lib/keep.test.ts
-// BETA M503 s7: the keep-playing pitches' pure half: the flag (only 1|2|3 switch; no param = nothing), the mock streak,
-// the match track, the tavern goals.
-import { parseKeep, KEEP_PITCHES, mockStreakDay, streakTiles, STREAK_DAYS, trackFilled, nextTrackReward, TRACK_STEPS, TRACK_REWARDS, tavernGoals, KEEP_COPY } from './keep'
-import { TAVERNS } from '../../../lib/magi-taverns'
+// BETA M503 s8: the daily packet + 7-day streak, pure half: the ladder (Alex 12-09), the day arithmetic, where a player
+// stands (missed day resets, day 7 wraps, a claim today = claimed), the tiles.
+import { STREAK_DAYS, LADDER_LEN, DAY7_PACKETS, rewardFor, prevDayKey, dailyState, streakTiles, KEEP_COPY } from './keep'
+import { PACKET } from './packets'
 let pass = 0, fail = 0
 const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
 
-// flag
-ok(parseKeep('1') === 1 && parseKeep('2') === 2 && parseKeep('3') === 3, '1|2|3 parse')
-for (const junk of [null, undefined, '', '0', '4', 'a', ' 1', '1 ', '01']) ok(parseKeep(junk as string) === null, `junk ${JSON.stringify(junk)} -> null`)
-ok(KEEP_PITCHES.length === 3, 'three pitches')
+// the ladder, exactly as ruled
+ok(LADDER_LEN === 7, '7 days')
+ok(STREAK_DAYS.map(r => r.kind === 'marks' ? `m${r.n}` : `p${r.n}`).join() === `p1,p1,m20,p1,p1,m40,p${DAY7_PACKETS}`, `ladder p p 20 p p 40 better (${STREAK_DAYS.map(r => r.kind + r.n)})`)
+ok(DAY7_PACKETS > 1, 'day 7 beats a plain packet day')
+ok(rewardFor(3).kind === 'marks' && rewardFor(6).kind === 'marks' && rewardFor(7).kind === 'packet', 'rewardFor indexes from 1')
+ok(PACKET.cards > 0, 'packets.ts PACKET is the one packet kind')
 
-// streak: a run already going (2..6), varies by day and by player, stable for one (day, games)
-const days = new Set<number>()
-for (let d = 1; d <= 28; d++) for (const g of [0, 3, 17]) {
-  const n = mockStreakDay(`2026-12-${String(d).padStart(2, '0')}`, g)
-  ok(n >= 2 && n <= 6, `streak day in 2..6 (${n})`)
-  days.add(n)
+// day arithmetic
+ok(prevDayKey('2026-12-09') === '2026-12-08', 'prev day')
+ok(prevDayKey('2026-03-01') === '2026-02-28', 'prev day over Feb')
+ok(prevDayKey('2028-03-01') === '2028-02-29', 'prev day leap year')
+ok(prevDayKey('2027-01-01') === '2026-12-31', 'prev day over the year')
+ok(prevDayKey('2026-11-02') === '2026-11-01', 'prev day across the US clock change')
+
+// where the player stands
+const T = '2026-12-09', Y = '2026-12-08'
+const s = (x: { ladder: number; claimed: boolean }) => `${x.ladder}${x.claimed ? 'c' : ''}`
+ok(s(dailyState(null, T)) === '1', 'never claimed -> day 1, open')
+for (let n = 1; n <= 7; n++) ok(s(dailyState({ day: T, ladder: n }, T)) === `${n}c`, `claimed today on day ${n} -> ${n} claimed`)
+for (let n = 1; n <= 6; n++) ok(s(dailyState({ day: Y, ladder: n }, T)) === `${n + 1}`, `claimed yesterday day ${n} -> day ${n + 1}`)
+ok(s(dailyState({ day: Y, ladder: 7 }, T)) === '1', '★ after day 7 the ladder starts over at day 1')
+ok(s(dailyState({ day: '2026-12-07', ladder: 4 }, T)) === '1', '★ missed a day -> back to day 1')
+ok(s(dailyState({ day: '2026-11-01', ladder: 6 }, T)) === '1', 'missed weeks -> day 1')
+ok(s(dailyState({ day: '2026-12-10', ladder: 3 }, T)) === '1', 'a claim dated after today (clock skew) never counts as yesterday')
+// a whole run: 7 straight days, then the 8th is day 1 again
+{
+  let last: { day: string; ladder: number } | null = null
+  const seen: number[] = []
+  for (let d = 1; d <= 9; d++) {
+    const day = `2026-12-${String(d).padStart(2, '0')}`
+    const st = dailyState(last, day)
+    ok(!st.claimed, `day ${day} opens unclaimed`)
+    seen.push(st.ladder); last = { day, ladder: st.ladder }
+    ok(dailyState(last, day).claimed, `same day after claiming = claimed (${day})`)
+  }
+  ok(seen.join() === '1,2,3,4,5,6,7,1,2', `straight run ${seen}`)
 }
-ok(days.size >= 4, `streak day varies (${[...days]})`)
-ok(mockStreakDay('2026-12-09', 5) === mockStreakDay('2026-12-09', 5), 'streak day stable')
-ok(STREAK_DAYS.length === 7 && STREAK_DAYS[6].kind === 'packet' && (STREAK_DAYS[6] as { big?: boolean }).big, 'day 7 = the big packet')
+
+// tiles
 {
   const t = streakTiles(4, false)
   ok(t.map(x => x.state).join() === 'done,done,done,today,later,later,later', `tiles before claim: ${t.map(x => x.state)}`)
   const c = streakTiles(4, true)
   ok(c.map(x => x.state).join() === 'done,done,done,done,later,later,later', `tiles after claim: ${c.map(x => x.state)}`)
+  ok(streakTiles(1, false).map(x => x.state).join() === 'today,later,later,later,later,later,later', 'day 1: nothing done')
 }
+ok(KEEP_COPY.streak.includes('{n}') && KEEP_COPY.nextIn.includes('{t}'), 'copy templates')
 
-// track
-ok(trackFilled(0) === 4, 'fresh player sees the mock 4')
-ok(trackFilled(1) === 1 && trackFilled(7) === 7 && trackFilled(10) === TRACK_STEPS && trackFilled(13) === 3, 'one step per match, loops')
-for (let g = 0; g < 40; g++) { const f = trackFilled(g); ok(f >= 1 && f <= TRACK_STEPS, `filled in range at ${g}`) }
-ok(nextTrackReward(0) === 3 && nextTrackReward(3) === 6 && nextTrackReward(4) === 6 && nextTrackReward(9) === 10 && nextTrackReward(10) === null, 'next reward step')
-ok(Object.keys(TRACK_REWARDS).map(Number).every(s => s >= 1 && s <= TRACK_STEPS), 'rewards sit on the track')
-
-// goals: three per tavern, using its own top buy-in, harder deeper in the road, progress clamped
-for (const t of TAVERNS) {
-  const gs = tavernGoals(t, 2, 1)
-  ok(gs.length === 3, `${t.id} three goals`)
-  ok(gs.some(g => g.text.includes(String(Math.max(...t.stakes)))), `${t.id} names its own top buy-in`)
-  ok(gs.every(g => g.have >= 0 && g.have <= g.need), `${t.id} progress clamped`)
-  ok(gs.every(g => !g.text.includes('{')), `${t.id} no unfilled slot`)
-}
-const need = (id: string) => tavernGoals(TAVERNS.find(t => t.id === id)!, 0, 0).find(g => g.id === 'win')!.need
-ok(need('fallen-cap') < need('gale-haven') && need('gale-haven') < need('michivile'), 'deeper tavern = harder goal')
-ok(tavernGoals(TAVERNS[0], 100, 100).every(g => g.id === 'stake' || g.have === g.need), 'over-progress clamps to need')
-ok(tavernGoals(TAVERNS[0], 0, 0).some(g => g.have >= g.need), 'fresh player: one goal already claimable on the pitch')
-ok(Object.values(KEEP_COPY).every(s => !s.includes('—')), 'no em dash in the placeholders')
-
-console.log(`keep: ${pass} pass, ${fail} fail`)
+console.log(`\nkeep: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

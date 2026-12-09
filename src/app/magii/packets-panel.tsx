@@ -41,7 +41,6 @@ export function PacketsPanel({ marks, real, onMarks }: { marks: number; real: bo
   const [busy, setBusy] = useState(false)
   const [refused, setRefused] = useState(false)
   const [reveal, setReveal] = useState<Pulled[] | null>(null)
-  const [shown, setShown] = useState(0)
   const [view, setView] = useState(false)
 
   useEffect(() => {
@@ -60,13 +59,6 @@ export function PacketsPanel({ marks, real, onMarks }: { marks: number; real: bo
     return () => window.removeEventListener('magi:collection', on)
   }, [])
 
-  // the reveal: one card turns over every 450 ms
-  useEffect(() => {
-    if (!reveal || shown >= reveal.length) return
-    const t = setTimeout(() => setShown(s => s + 1), shown === 0 ? 300 : 450)
-    return () => clearTimeout(t)
-  }, [reveal, shown])
-
   const open = useCallback(async () => {
     if (busy || !real) return
     setBusy(true); setRefused(false)
@@ -76,7 +68,7 @@ export function PacketsPanel({ marks, real, onMarks }: { marks: number; real: bo
       if (typeof j.marks === 'number') onMarks(j.marks)
       if (!r.ok || !j.cards) { setRefused(true); return }
       if (j.collection) setColl(j.collection)
-      setShown(0); setReveal(j.cards)
+      setReveal(j.cards)
     } finally { setBusy(false) }
   }, [busy, real, onMarks])
 
@@ -125,25 +117,37 @@ export function PacketsPanel({ marks, real, onMarks }: { marks: number; real: bo
         </div>
       )}
 
-      {reveal && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm px-3" data-magi-reveal data-shown={shown}>
-          <div className="max-w-xl w-full text-center">
-            <p className="font-display text-lg text-text mb-4">Your packet</p>
-            <div className="flex flex-wrap justify-center gap-3 mb-6" style={{ perspective: 800 }}>
-              {reveal.map((c, i) => (
-                <div key={i} className={`magi-flip ${i < shown ? 'magi-flip-on' : ''}`} data-reveal-card={c.id} data-reveal-finish={c.finish} data-revealed={i < shown ? 1 : 0}>
-                  <div className="magi-flip-back"><Card faceDown size="md" /></div>
-                  <div className="magi-flip-face"><FinishCard id={c.id} finish={c.finish} size="md" k={`r${i}`} flare={i < shown ? { kind: 'draw', n: 1 } : null} /></div>
-                </div>
-              ))}
+      {reveal && <PacketReveal cards={reveal} onDone={() => { setReveal(null); setView(true) }} />}
+    </div>
+  )
+}
+
+/** the packet reveal (M389; shared since M503 s8 with the daily claim): one card turns over every 450 ms, Show all / Done */
+export function PacketReveal({ cards, onDone, title = 'Your packet' }: { cards: Pulled[]; onDone: () => void; title?: string }) {
+  const [shown, setShown] = useState(0)
+  useEffect(() => {
+    if (shown >= cards.length) return
+    const t = setTimeout(() => setShown(s => s + 1), shown === 0 ? 300 : 450)
+    return () => clearTimeout(t)
+  }, [cards, shown])
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm px-3" data-magi-reveal data-shown={shown}>
+      <style>{FINISH_CSS}</style>
+      <div className="max-w-xl w-full text-center">
+        <p className="font-display text-lg text-text mb-4">{title}</p>
+        <div className="flex flex-wrap justify-center gap-3 mb-6" style={{ perspective: 800 }}>
+          {cards.map((c, i) => (
+            <div key={i} className={`magi-flip ${i < shown ? 'magi-flip-on' : ''}`} data-reveal-card={c.id} data-reveal-finish={c.finish} data-revealed={i < shown ? 1 : 0}>
+              <div className="magi-flip-back"><Card faceDown size="md" /></div>
+              <div className="magi-flip-face"><FinishCard id={c.id} finish={c.finish} size="md" k={`r${i}`} flare={i < shown ? { kind: 'draw', n: 1 } : null} /></div>
             </div>
-            <button onClick={() => { if (shown < reveal.length) setShown(reveal.length); else { setReveal(null); setView(true) } }} data-magi-reveal-done
-              className="px-8 py-2.5 rounded-lg bg-gold text-black font-display font-semibold">
-              {shown < reveal.length ? 'Show all' : 'Done'}
-            </button>
-          </div>
+          ))}
         </div>
-      )}
+        <button onClick={() => { if (shown < cards.length) setShown(cards.length); else onDone() }} data-magi-reveal-done
+          className="px-8 py-2.5 rounded-lg bg-gold text-black font-display font-semibold">
+          {shown < cards.length ? 'Show all' : 'Done'}
+        </button>
+      </div>
     </div>
   )
 }

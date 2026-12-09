@@ -511,7 +511,7 @@ export function leaseHeldByOther(row: Pick<OpenSaveRow, 'lease_device' | 'lease_
  *  deleted only when sqlite_master has it. A new per-player table belongs here (accounts.test.ts › erasure sweeps every
  *  table for the deleted id and fails on any row left). */
 export const LAZY_PLAYER_TABLES = [
-  'magi_cards', 'magi_packets', 'magi_decks', 'magi_deck_current', 'magi_deck_list', 'magi_store_buys', 'magi_sleeves', 'magi_profile',
+  'magi_cards', 'magi_packets', 'magi_decks', 'magi_deck_current', 'magi_deck_list', 'magi_store_buys', 'magi_sleeves', 'magi_profile', 'magi_daily',
   'purses', 'purse_tables', 'purse_moves', 'purse_migrations', 'purse_anomalies',
 ] as const
 /** what a deleted account's side of a two-party record becomes (exchange_fills buyer/seller, clusters.folded_by).
