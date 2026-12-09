@@ -6,13 +6,19 @@
 // Cost: pure CSS (transform/opacity keyframes, one per layer), per-card animation-delay + duration as CSS vars; React only
 // re-renders on a moment (a key bump restarts the one-shot flare).
 
-export type ShineMode = 'a' | 'b'
+// s2: a1 / a2 = variant A with Pitch 1 (Filigree) / Pitch 2 (Minted) border, see shine-frames.ts
+export type ShineMode = 'a' | 'b' | 'a1' | 'a2'
 export type FlareKind = 'draw' | 'pick' | 'play' | 'win'
 
-/** ?shine=a|b (also A/B); anything else = null = the old finish, unchanged */
+/** ?shine=a|b|a1|a2 (any case); anything else = null = the old finish, unchanged */
 export function parseShine(search: string): ShineMode | null {
   const v = new URLSearchParams(search).get('shine')?.toLowerCase()
-  return v === 'a' || v === 'b' ? v : null
+  return v === 'a' || v === 'b' || v === 'a1' || v === 'a2' ? v : null
+}
+
+/** the WHERE variant a mode draws (a1 / a2 are variant A plus a border pitch) and its pitch, if any */
+export function shineBase(m: ShineMode): { where: 'a' | 'b'; pitch: 1 | 2 | null } {
+  return { where: m === 'b' ? 'b' : 'a', pitch: m === 'a1' ? 1 : m === 'a2' ? 2 : null }
 }
 
 /** a card's own sweep timer: period 4.6..7.4 s, phase 0..period. r1/r2 in [0,1). Two cards almost never share both. */

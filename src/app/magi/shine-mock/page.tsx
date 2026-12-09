@@ -8,6 +8,7 @@ import { ShineCard } from '../../magii/shine-card'
 import { POOL, type Finish } from '../../magii/lib/packets'
 import { ELEMENTS, type Card as CardType } from '../../magii/lib/data'
 import type { FlareKind, ShineMode } from '../../magii/lib/shine'
+import { PITCHES } from '../../magii/lib/shine-frames'
 
 const ROW: Finish[] = ['plain', 'shimmer', 'gleam']
 const LABEL: Record<Finish, string> = { plain: '', shimmer: 'Shimmer', gleam: 'Gleam' }
@@ -42,6 +43,27 @@ function Panel({ mode, flare }: { mode: ShineMode; flare: { kind: FlareKind; n: 
   )
 }
 
+// s2 (2026-12-09): Alex picked A and asked for a more intricate border, as two pitches. Each pitch panel = plain / Shimmer /
+// Gleam rows x the same three element cards, variant A + the pitch's border (?shine=a1 / a2). The A / B panels stay below.
+function PitchPanel({ pitch, flare }: { pitch: 1 | 2; flare: { kind: FlareKind; n: number } | null }) {
+  const mode: ShineMode = pitch === 1 ? 'a1' : 'a2'
+  return (
+    <div className="rounded-xl bg-[#120f1c] border border-white/10 p-3" data-m512-pitch={pitch}>
+      <p className="text-center text-white/85 font-bold text-[18px]">{PITCHES[pitch].name}</p>
+      <p className="text-center text-white/55 text-[12px] mb-4 px-2">{PITCHES[pitch].idea}</p>
+      <div className="flex flex-col gap-6">
+        {ROW.map(f => (
+          <div key={f} className="flex gap-4 justify-center" data-m512-prow={f}>
+            {PICKS.map((c, i) => (
+              <ShineCard key={i} card={c} finish={f} size="md" mode={mode} label={LABEL[f]} flare={f === 'plain' ? null : flare} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function ShineMock() {
   const [flare, setFlare] = useState<{ kind: FlareKind; n: number } | null>(null)
   useEffect(() => {
@@ -50,7 +72,11 @@ export default function ShineMock() {
   }, [])
   return (
     <div className="min-h-screen bg-[#07060c] py-4 px-2" data-m512-sheet>
-      <div className="mx-auto max-w-[1100px] grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="mx-auto max-w-[1100px] grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6" data-m512-pitches>
+        <PitchPanel pitch={1} flare={flare} />
+        <PitchPanel pitch={2} flare={flare} />
+      </div>
+      <div className="mx-auto max-w-[1100px] grid grid-cols-1 lg:grid-cols-2 gap-4" data-m512-ab>
         <Panel mode="a" flare={flare} />
         <Panel mode="b" flare={flare} />
       </div>
