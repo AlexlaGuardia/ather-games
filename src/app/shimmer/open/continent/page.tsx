@@ -31,7 +31,7 @@ import { roadGraph } from '../shared/gps-route'
 import { subscribeCompanion, takeJoined, perkLabel } from '../shared/companion'
 import { VesselShop, VesselCounter } from '../vessel-shop'
 import { BirthGate, getBirth, useBirth } from '../birth-gate'
-import { OpenOptions, useOptionsKeys, useOptionsOpen, setOptionsOpen, WALK_KEYS, type KeyRow } from '../options'
+import { OpenOptions, useOptionsKeys, useOptionsOpen, setOptionsOpen, spendEsc, WALK_KEYS, type KeyRow } from '../options'
 import { getSettings, useSettings, pixelRatioCap } from '../shared/settings'
 import { useJournal, postEntries, questMarks } from '../shared/journal'
 import { GameHud, useGameHudSize, openMapBox, hudSay, type CompassPose, type Mana } from '../shared/game-hud'
@@ -133,6 +133,7 @@ import { levelPadsOnce, stationKeep } from '../../world/nyx-ground'   // M486: t
 import { nyxPadsOn } from '../../world/nyx-foundations'
 import { StationHall, atVeyraCounter } from './station-hall'
 import { StationOpening, StationOpenHud, type OpenUi } from './station-open-view'
+import { openingHoldsDoor } from './station-open'   // BETA M521
 import { OPEN_EXIT_1, OPEN_EXIT_2, OPEN_EXIT_3 } from '../shared/station-open-lines'
 import { layCourse, courseBoxes, coursePieces, isCoursePiece } from './station-course'   // BETA M402 s1: the spine's act 1 (behind ?spine=1)
 import { spineEntry, useSpine, putSpine, setSpineSpot, useSpineGuide, getSpine as spineNow0, spineFlagOn } from '../shared/spine-store'
@@ -1535,7 +1536,7 @@ function ContinentRideGame() {
     const st = hallTalker ?? stationTalker ?? (R ? (() => { const d = doorByKey(R, 'front:station'); return d ? standOf(d) : null })() : null)
     setSpineSpot('veyra', st ? { zone: 'continent', x: st.x, z: st.z } : null)
     return () => setSpineSpot('veyra', null)
-  }, [R, stationTalker, hallTalker])
+  }, [R, stationTalker, hallTalker, opening])   // M521: the opening's unmount clears 'veyra' (its walking figure); set it back after
   // M402 s3: act 4's marker, the Rune Hold gate = the square's Ather gate (ruling af389ff): Rune Hold's square (s4: E there = SpineGate)
   const runeGate = useMemo(() => { const q = R?.meta.places.find(p => p.id === LANDING); return q ? { x: q.x, z: q.z } : null }, [R])
   const runeGateFace = useMemo(() => (R && runeGate ? gateFace(runeGate, R.meta.roads) : 0), [R, runeGate])   // M402 gate model: faces the road in
@@ -1704,7 +1705,7 @@ function ContinentRideGame() {
     if (!a && spine) {   // M402 s2: the spine's quest line (signed), pointed at the marker's spot
       const text = spineQuest(spine), t = spineTargetNow(), at = t ? spineSpot(t) : null
       if (!text) return null
-      if (!at || at.zone !== 'continent') return { text, km: 0, turn: 0 }
+      if (!at || at.zone !== 'continent') return { text, km: null, turn: 0 }   // M521: no spot = no distance (it read '· here')
       const mx = hud.fx ?? hud.x, mz = hud.fz ?? hud.z
       let d = Math.atan2(-(at.x - mx), -(at.z - mz)) - (hud.fyaw ?? hud.yaw); while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI
       return { text, km: Math.hypot(at.x - mx, at.z - mz) / 1000, turn: -d }
@@ -1814,6 +1815,7 @@ function ContinentRideGame() {
   const openDoor = useCallback((key: string) => {
     // M73 s3: the Travelers Station TALKS while Veyra has something for the keeper (Unit 1 v2, then her bark); else its panel
     // M402 s1: on the spine Veyra speaks the course's lines first (T1 intro, T3 run again, T2 + T4 the pass, the barks)
+    if (openingHoldsDoor({ station: key === 'front:station' || key === STATION_DOOR, due: openingDueRef.current })) return   // M521: not over the opening
     const sp = (key === 'front:station' || key === STATION_DOOR) ? spineTalk() : null
     const due = !sp && key === 'front:station' ? veyraDue(getChain()) : null
     const sd = key === STATION_DOOR ? stationDRef.current : null   // M336 s2: the Travelers Station piece is the Station's door
@@ -1921,7 +1923,7 @@ function ContinentRideGame() {
     if (n) { putSpine(n); hudSay(`${VEYRA_NAME}: ${COURSE_LATER}`, 'caption', 5) }
   }, [])
   useEffect(() => {   // Esc leaves the talk (the beat cannot be walked out of halfway: she is writing)
-    const k = (e: KeyboardEvent) => { if (e.code === 'Escape' && !deed && talkNow.current && !talkNow.current.beat) { leftTalk(); setTalk(null) } }
+    const k = (e: KeyboardEvent) => { if (e.code === 'Escape' && !deed && talkNow.current && !talkNow.current.beat) { spendEsc(e); leftTalk(); setTalk(null) } }   // M521: spent, not Options' too
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   }, [deed, leftTalk])
   // walking off (or driving) ends it, like a panel
@@ -2002,7 +2004,7 @@ function ContinentRideGame() {
   // M80: hold F (phone: SHIELD) charges the keeper's own Mana Skin, on foot and out of every menu
   const skinOk = useRef(false); skinOk.current = !!hud.foot && !bagOpen && !vesselShop && !deed && !optionsOpen && !showMap && !garage && !ferrying
   useSkinCharge({ mana: manaRef, skin: skinRef, active: () => skinOk.current, vitals: vitalsRef })
-  useOptionsKeys(showMap || garage || !!board || bagOpen || vesselShop || !!deed)
+  useOptionsKeys(showMap || garage || !!board || bagOpen || vesselShop || !!deed || !!talk)   // M521 / M516: the Esc that leaves a talk is not an Options Esc
   // M448 s4: a TALK frees the mouse too (its answers are buttons): with the pointer locked a click on an answer went to the canvas,
   // so a runesmith's / Idony's / the Co.'s answer could only be picked by key
   useMenuLock(showMap || garage || !!board || bagOpen || vesselShop || !!deed || optionsOpen || !!talk, getCanvas)
@@ -2101,7 +2103,7 @@ function ContinentRideGame() {
           {cave && <CavernView cave={cave} R={R} />}
           {cave && <GunRange cave={cave} mana={manaRef.current} />}
           {course && spine?.act === 1 && <StationCourse course={course} ground={courseGround} focus={focus} />}
-          {R && stationCutOf(R) && <StationHall cut={stationCutOf(R)!} focus={focus} hurdles={spine?.act === 1} enabled={!!hud.foot && !deed && !talk && !showMap && !bagOpen && !vesselShop && !optionsOpen} onOpen={openDoor} onReach={setPoiReach} />}
+          {R && stationCutOf(R) && <StationHall cut={stationCutOf(R)!} focus={focus} hurdles={spine?.act === 1} enabled={!!hud.foot && !deed && !talk && !showMap && !bagOpen && !vesselShop && !optionsOpen && !openingDue} onOpen={openDoor} onReach={setPoiReach} />}
           {cave && <VesselCounter cave={cave} enabled={!vesselShop && !bagOpen && !showMap} onOpen={() => setVesselShop(true)} />}
           {R && <QuestGuide zone="continent" ground={(x, z) => (cave && cave.inside(x, z) ? cave.y : R.groundAt(x, z))} water={(x, z) => R.heightAt(x, z) < -0.15 && !R.deckAt(x, z)} roads={questRoads} />}
           {/* the Mana'mal companion walks with you on foot; in a vessel it rides along and steps out beside you after.
@@ -2127,7 +2129,7 @@ function ContinentRideGame() {
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}   {/* M402 s2 */}
           {spine && spine.act >= 4 && runeGate && <SpineGate at={runeGate} groundY={R.groundAt(runeGate.x, runeGate.z)} face={runeGateFace} focus={focus} onReach={setGateReach}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}   {/* M402 s4 */}
-          <MarketView R={R} focus={focus} owned={tycoon.t?.owned ?? []} enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} onOpen={openDoor} onReach={setDeedReach} open={deed} onWalkOff={() => setDeed(null)} hide={hideDoor} skip={atVeyraCounter} />
+          <MarketView R={R} focus={focus} owned={tycoon.t?.owned ?? []} enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack && !openingDue} onOpen={openDoor} onReach={setDeedReach} open={deed} onWalkOff={() => setDeed(null)} hide={hideDoor} skip={atVeyraCounter} />
           <ShipyardPlots R={R} focus={focus} track={track} held={hud.foot ? heldOf(stance, inv) : null} onState={setYardState} owned={ledger.shipyards} ownAll={isOwner && ownAllFlag} car={carLink} shipGate={shipOn} onShip={onShip}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />
           <Posts R={R} />

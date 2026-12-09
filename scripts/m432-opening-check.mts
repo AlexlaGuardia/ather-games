@@ -204,6 +204,8 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
     const v = await ev(() => (window as any).__open?.veyra?.() ?? null); if (v) lastV = v; return !(await ev(() => !!(window as any).__open?.veyra?.())) || (!!v && Math.hypot(v.x - hv.x, v.z - hv.z) < 0.3) }, 240000)
   ok(home && !!lastV && Math.hypot(lastV!.x - hv.x, lastV!.z - hv.z) < 0.6 && inHall(F, lastV!.x, lastV!.z), `${tag}. Veyra ends behind her counter (${lastV ? Math.hypot(lastV!.x - hv.x, lastV!.z - hv.z).toFixed(2) : '?'} m off her spot, in the hall)`)
   ok(await poll(() => ev(() => (window as any).__doorFolk.all().some((t: any) => t.key === 'front:station')), 20000), `${tag}. the counter's Veyra is back (the opening ended)`)
+  // M521 (walk 2 N7): the opening's unmount cleared the page's 'veyra' spot, so every later Veyra line read '· here' (and act 3 had no desk)
+  ok(await poll(() => ev(() => !!(window as any).__spine.spot('veyra')), 8000), `${tag}. M521: Veyra's marker spot is set again after the opening (${JSON.stringify(await ev(() => (window as any).__spine.spot('veyra')))})`)
   ok(await poll(() => ev(() => !document.querySelector('[data-open]')), 8000), `${tag}. no caption or card left up`)
   ok(await poll(async () => (await ev(() => (window as any).__spine.target())) === 'course-start', 8000), `${tag}. the marker is on the course's start (${await ev(() => (window as any).__spine.target())})`)
   // s5 F1: the opening is over and the clock has NOT started by itself (the M510 run started 0.1 s after Veyra's last line)
@@ -304,6 +306,9 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
     ok(await poll(() => ev((n: number, t: string) => (window as any).__say.slice(n).some((x: any) => x.text.includes(t)), n1, C.COURSE_LATER), 8000),
       `${tag}. s7: walking off = Veyra's "${C.COURSE_LATER}" (${JSON.stringify(await ev((n: number) => (window as any).__say.slice(n).map((x: any) => x.text), n1))})`)
     await sleep(300); await shot('n-walkoff-later.jpg')
+    // M521 / M516: the Esc that left the talk is spent: Options does not open over the Later caption
+    await sleep(700)
+    ok(!(await ev(() => !!document.querySelector('[data-panel="options"]'))), `${tag}. M521: the Esc that left her talk did not open Options`)
     ok(await poll(() => ev(() => { const s = (window as any).__spine.state(); return s.act === 1 && s.verdict === null && s.runs === 2 }), 8000), `${tag}. s7: walking off = Later: verdict heard, the course open`)
     ok(await poll(() => ev((t: string) => (document.querySelector('[data-hud="objective"]')?.textContent ?? '').includes(t), ACT1_QUEST_COURSE), 8000), `${tag}. s7: the tracker resets to "${ACT1_QUEST_COURSE}" (${await ev(() => document.querySelector('[data-hud="objective"]')?.textContent ?? null)})`)
   }

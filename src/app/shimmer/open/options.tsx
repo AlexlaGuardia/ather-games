@@ -366,6 +366,8 @@ export const isOptionsOpen = () => optionsOpen
 // the menu only, and the talk / panel under it stays open.
 const spentEsc = new WeakSet<Event>()
 export const escForOptions = (e: KeyboardEvent) => e.code === 'Escape' && (optionsOpen || spentEsc.has(e))
+/** BETA M521 (walk 2 N4, M516): a panel / talk that CLOSED on this Esc spends it, so the menu's wait does not open Options under it */
+export const spendEsc = (e: KeyboardEvent) => { if (e.code === 'Escape') spentEsc.add(e) }
 const osub = (f: () => void) => { osubs.add(f); return () => { osubs.delete(f) } }
 const oget = () => optionsOpen, oserver = () => false
 export const useOptionsOpen = () => useSyncExternalStore(osub, oget, oserver)
@@ -394,7 +396,7 @@ export function useOptionsKeys(busy: boolean) {
       if (pending) clearTimeout(pending)
       pending = setTimeout(() => {
         pending = null
-        if (escOpensAfterWait({ busy: busyNow.current, locked: !!document.pointerLockElement, unlockedNear: Math.abs(unlockedAt - t) < UNLOCK_GRACE, optionsOpen })) setOptionsOpen(true)
+        if (escOpensAfterWait({ busy: busyNow.current, locked: !!document.pointerLockElement, unlockedNear: Math.abs(unlockedAt - t) < UNLOCK_GRACE, optionsOpen, spent: spentEsc.has(e) })) setOptionsOpen(true)
       }, 120)
     }
     document.addEventListener('pointerlockchange', change)

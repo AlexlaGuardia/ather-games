@@ -84,7 +84,9 @@ export function stepOpen(s: OpenState, i: OpenInput): OpenState {
 /** she has turned for the door: the walk is on (exit-3 is said as she turns; s6) */
 export const walking = (s: OpenState) => s.step === 'exit-3' || s.step === 'walk' || s.step === 'done'
 /** M432 s6 (12-09a (c)): the Repeater is handed over at open-repeater and stays in hand from there */
-export const repeaterOut = (s: OpenState) => OPEN_ORDER.indexOf(s.step) >= OPEN_ORDER.indexOf('repeater')
+// M521 (walk 2 N5): O in the menu step steps to 'repeater' under the beat's hold, while Options is still up: the Repeater + its
+// fire hint came up UNDER the menu, a beat before her line. It is handed over with the line: once the hold is out (or her line has aged)
+export const repeaterOut = (s: OpenState) => { const i = OPEN_ORDER.indexOf(s.step), r = OPEN_ORDER.indexOf('repeater'); return i > r || (i === r && (s.hold <= 0 || s.t > 0)) }
 /** the spine's intro is heard once she turns for the door */
 export const introHeard = (s: OpenState) => walking(s)
 /** M432 s5 F1: the opening still has a line to say (the course's start gate arms only after) */
@@ -130,3 +132,6 @@ export function besideSpawn(sp: { x: number; z: number; yaw: number }): { x: num
   const x = sp.x + fx * 1.1 + rx * 1.3, z = sp.z + fz * 1.1 + rz * 1.3
   return { x, z, yaw: Math.atan2(sp.x - x, sp.z - z) }
 }
+/** BETA M521 (M510 walk 2 #13 / the talk-over-the-cards stall): E at the Station's door / counter while the opening is on or due
+ *  opened Veyra's talk over the look / X / O cards (the opening runs on under a talk). The door holds until she is home. */
+export const openingHoldsDoor = (o: { station: boolean; due: boolean }) => o.station && o.due

@@ -15,6 +15,7 @@ export function escAtKey(s: { optionsOpen: boolean; busy: boolean; locked: boole
 }
 
 /** The wait's end: open only if still nothing is open, the mouse is free and this Esc was not the one that freed it. */
-export function escOpensAfterWait(s: { busy: boolean; locked: boolean; unlockedNear: boolean; optionsOpen: boolean }): boolean {
-  return !s.busy && !s.locked && !s.unlockedNear && !s.optionsOpen
+/** M521: `spent` = a panel or talk closed on this very Esc (options.tsx spendEsc): one Esc closes one thing, never Options too */
+export function escOpensAfterWait(s: { busy: boolean; locked: boolean; unlockedNear: boolean; optionsOpen: boolean; spent?: boolean }): boolean {
+  return !s.busy && !s.locked && !s.unlockedNear && !s.optionsOpen && !s.spent
 }

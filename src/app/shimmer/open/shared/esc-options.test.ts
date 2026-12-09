@@ -14,4 +14,6 @@ eq(w({ busy: true }), false, 'something opened during the wait (a talk): no menu
 eq(w({ locked: true }), false, 'the mouse was taken back: no menu')
 eq(w({ unlockedNear: true }), false, 'this Esc freed the mouse: no menu')
 eq(w({ optionsOpen: true }), false, 'already open: nothing to do')
+eq(w({ spent: true }), false, 'M521: a panel / talk closed on this very Esc (Kael\'s note, a talk): no menu under it')
+eq(w({ spent: false }), true, 'M521: an unspent Esc with nothing open still opens the menu')
 console.log(fails ? `esc-options.test: ${fails} FAIL` : 'esc-options.test: PASS'); process.exit(fails ? 1 : 0)

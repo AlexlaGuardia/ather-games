@@ -196,6 +196,13 @@ while (Date.now() - T0 < MAX_MS) {
   if (await ev<boolean>('!!document.querySelector("[data-open]")')) { await watch(2); continue }
   const key = `${sp?.act}:${tgt}`; tried[key] = (tried[key] ?? 0) + 1
   if (tried[key] > 8) { stopWhy = `stuck on act ${sp?.act} target ${tgt} after 8 tries`; break }
+  // M521 (walk 2 driver note): BEFORE the veyra/station branch, which got out of the car every time. Act 3 at the wheel = target 'station'
+  if (tgt === 'drive' || (tgt === 'station' && (await ev<string>('window.__drive.foot().mode')) === 'drive')) {
+    did('drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car at the Station'); await p.evaluate(() => (window as any).__drive.input({ throttle: 1, steer: 0 })); await waitGameSeconds(clk, 4); await p.evaluate(() => (window as any).__drive.input(null)); await pull()
+    const c = await ev<any>('window.__drive.state()'); walked.push({ what: 'drive yard -> Station', m: Math.round(Math.hypot(c.x - station.at.x, c.z - station.at.z)) })
+    const sx = station.at.x + sfx * 25, sz = station.at.z + sfz * 25
+    await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.tp(x, z, y, 0), sx, sz, Math.atan2(-(station.at.x - sx), -(station.at.z - sz))); await watch(5); continue
+  }
   if (tgt === 'veyra' || tgt === 'station') {
     if (await ev<string>('window.__drive.foot().mode') === 'drive') { did('get out of the car (seat)'); await p.evaluate(() => (window as any).__drive.seat()); await watch(2) }
     await travel("to Veyra's desk (the marker)", station.at.x + sfx * 0.8, station.at.z + sfz * 0.8, syaw)
@@ -236,7 +243,9 @@ while (Date.now() - T0 < MAX_MS) {
   if (tgt === 'ship') { const st = await ev<any>('window.__spineYard && window.__spineYard.stand()'); if (st) { await travel('to the ship (the marker)', st.x, st.z, 0); await watch(4); did(`press E at the ship (prompt: "${(await snapNow())?.s?.prompt}")`); await p.keyboard.press('KeyE'); await watch(4) } continue }
   if (tgt === 'courser') {
     const c = await ev<any>('window.__drive.state()')
-    await travel('to the Courser (the marker)', c.x + 2.2, c.z, 0); await watch(4)
+    // M521: x+2.2 stood outside GET IN (the walker's own reach + the car's box push): 1.8 m off its side, facing it
+    const cy = c.yaw ?? 0, sx0 = Math.cos(cy) * 1.8, sz0 = -Math.sin(cy) * 1.8
+    await travel('to the Courser (the marker)', c.x + sx0, c.z + sz0, Math.atan2(sx0, sz0)); await watch(4)
     const pr = (await snapNow())?.s?.prompt ?? ''
     if (/Get in/i.test(pr) || tried[key] < 2) { did(`press E at the Courser (prompt: "${pr}")`); await p.keyboard.press('KeyE'); await watch(4) }
     if (await ev<string>('window.__drive.foot().mode') === 'drive') continue
@@ -246,12 +255,6 @@ while (Date.now() - T0 < MAX_MS) {
       await p.click('[data-slot-id="keys"] > button').catch(() => {}); await watch(1); await p.click('[data-slot-id="keys"] [data-option="courser_keys"]').catch(() => {}); await watch(1.5)
       await p.keyboard.press('KeyP'); await watch(2.5) }
     continue
-  }
-  if (tgt === 'drive' || (await ev<string>('window.__drive.foot().mode')) === 'drive') {
-    did('drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car at the Station'); await p.evaluate(() => (window as any).__drive.input({ throttle: 1, steer: 0 })); await waitGameSeconds(clk, 4); await p.evaluate(() => (window as any).__drive.input(null)); await pull()
-    const c = await ev<any>('window.__drive.state()'); walked.push({ what: 'drive yard -> Station', m: Math.round(Math.hypot(c.x - station.at.x, c.z - station.at.z)) })
-    const sx = station.at.x + sfx * 25, sz = station.at.z + sfz * 25
-    await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.tp(x, z, y, 0), sx, sz, Math.atan2(-(station.at.x - sx), -(station.at.z - sz))); await watch(5); continue
   }
   if (sp?.act >= 4 || /\/shimmer\/open\/ather/.test(p.url())) { stopWhy = `reached act ${sp?.act} (target ${tgt}, ${p.url()}): the driver's map ends here`; await watch(10); break }
   if (Date.now() - lastChange > 30000) { did(`DEAD WAIT? act ${sp?.act} target ${tgt}: nothing changed 30 s`); await watch(3) }

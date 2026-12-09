@@ -16,6 +16,7 @@ import { shipyardSites, KAEL_SHIPYARD } from '../business/shipyards'
 import { plotToWorld, plotToLocal, plotRotY, PLOT, SHIP } from '../business/shipyard-plots'
 import { HearthFrame, HearthButton, H } from '../../ui/hearth'
 import { hudSay } from '../shared/game-hud'
+import { escForOptions, spendEsc } from '../options'   // BETA M521
 import { arriveYard, readNote, inspectShip, advance, sceneFor } from '../shared/spine'
 import { getSpine, putSpine, setSpineSpot, spineKeeperName, useSpine } from '../shared/spine-store'
 import { deliverMail, getMail, useMail } from '../shared/mailbox-store'
@@ -111,10 +112,16 @@ export function SpineNote({ onShow }: { onShow?: () => void }) {
   const open = !!spine && spine.act === 2 && spine.arrived && !spine.noteRead && mail.kept.some(m => m.key === MAIL_NOTE)
   const shown = useRef(false)
   useEffect(() => { if (open && !shown.current) { shown.current = true; onShow?.() } }, [open, onShow])
-  if (!open) return null
   const close = () => { const s = getSpine(); if (!s) return; putSpine(readNote(s)); hudSay(T7_QUEST, 'caption') }
+  useEffect(() => {   // M521 (walk 2 N4): Esc closes the note (the top panel), and only the note: Options stays shut
+    if (!open) return
+    const k = (e: KeyboardEvent) => { if (e.code !== 'Escape' || e.repeat || escForOptions(e)) return; spendEsc(e); close() }
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+  }, [open])   // eslint-disable-line react-hooks/exhaustive-deps
+  if (!open) return null
+  // M521 (N10): bodyClass pads the body: the top line sat under the title plaque, the sign-off on the right edge
   return (
-    <HearthFrame title={T6_NOTE} maxWidth={440} onClose={close} fixed dataPanel="kael-note"
+    <HearthFrame title={T6_NOTE} maxWidth={440} onClose={close} fixed dataPanel="kael-note" bodyClass="px-5 pt-7 pb-2"
       footer={<span data-note-close><HearthButton primary onClick={close}>Close</HearthButton></span>}>
       <p className="mb-3 text-[12px] italic" style={{ color: H.inkSoft }}>{T7_DESC}</p>
       <div data-note-body className="grid gap-3 text-[15px] leading-snug" style={{ color: H.ink, fontFamily: 'Georgia, serif' }}>

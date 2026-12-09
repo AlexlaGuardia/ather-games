@@ -5,6 +5,7 @@
 // Signed out it is still a trial ledger kept in this browser only.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { questDistLabel } from './shared/quest-distance'   // BETA M521
 import { GOODS, NEW_LEDGER, migrateLedger, crates, type Contract, type Ledger } from './trade'
 
 const KEY = 'ather:trade:trial-ledger'
@@ -154,7 +155,7 @@ export function BoardPanel({ town, contracts, ledger, capacity, onAccept, onAban
 }
 
 /** The purse (top right) + the objective line with an arrow that points the way, relative to the car. */
-export function TradeHud({ ledger, objective, toast, purse = true }: { ledger: Ledger; objective: { text: string; km: number; turn: number } | null; toast: string | null
+export function TradeHud({ ledger, objective, toast, purse = true }: { ledger: Ledger; objective: { text: string; km: number | null; turn: number } | null; toast: string | null
   /** false = the page's GameHud status chips carry Marks + deeds (game-hud.tsx) */
   purse?: boolean }) {
   return (
@@ -166,8 +167,8 @@ export function TradeHud({ ledger, objective, toast, purse = true }: { ledger: L
       {objective && (
         <div data-hud="objective" style={{ position: 'absolute', left: '50%', bottom: OBJECTIVE_BOTTOM, /* over the speedometer; the bar is top-left in the template */ transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 14px', borderRadius: 999,
           background: 'rgba(10,12,18,0.7)', color: '#f4efe2', font: '600 12px system-ui', pointerEvents: 'none' }}>
-          <span style={{ display: 'inline-block', transform: `rotate(${objective.turn}rad)`, color: GOLD, fontSize: 16, lineHeight: 1 }}>▲</span>
-          {objective.text} · {objective.km < 0.1 ? 'here' : `${objective.km.toFixed(1)} km`}
+          {objective.km !== null && <span style={{ display: 'inline-block', transform: `rotate(${objective.turn}rad)`, color: GOLD, fontSize: 16, lineHeight: 1 }}>▲</span>}
+          {objective.text}{questDistLabel(objective.km) !== null && ` · ${questDistLabel(objective.km)}`}   {/* M521: 'here' only within reach, metres under a km, nothing with no spot */}
         </div>
       )}
       {toast && (

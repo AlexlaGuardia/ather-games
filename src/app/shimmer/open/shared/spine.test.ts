@@ -1,6 +1,7 @@
 // THE TUTORIAL SPINE (BETA M402 s1): act order, no skipping, run-again holds act 1, the marker, the newborn rule, and the
 // signed act-1 lines word for word (lark 12-03i).   npx tsx src/app/shimmer/open/shared/spine.test.ts
 import { existsSync, readFileSync } from 'node:fs'
+import { ACT2_QUEST_YARD } from './act2-quest-lines'
 import { canDrive, arriveStation, openGaleHaven, STATION_REACH, grantCourser, parkCourser, lateCourser, spineLoadStart } from './spine'
 import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK } from './spine-station-lines'
 import { ACTS, COURSE_PAR, MISS_PENALTY, advance, arriveYard, readNote, inspectShip, sceneFor, spineQuest, fmtPar, courseOpen, finishRun, fmtTime, freshSpine, heardIntro, isSpineNewborn, parseSpine, runAgain, scoredTime, spineTarget, type Act, type Spine } from './spine'
@@ -64,7 +65,7 @@ ok(advance(two, 2) === two, 'act 2 cannot close before the yard')
 ok(readNote(two) === two && inspectShip(two) === two, 'no note read / ship inspect before the yard is reached')
 const y1 = arriveYard(two)
 ok(y1.arrived && spineTarget(y1) === 'mailbox' && spineQuest(y1) === T5_QUEST && arriveYard(y1) === y1, 'T5 arrive: marker on the mailbox, quest "Look around the yard.", once')
-ok(spineQuest(two) === null && arriveYard(freshSpine()).arrived === false, 'before the yard: no quest line; act 1 cannot arrive')
+ok(spineQuest(two) === ACT2_QUEST_YARD && arriveYard(freshSpine()).arrived === false, 'before the yard: the yard quest line (M521, was none); act 1 cannot arrive')
 ok(inspectShip(y1) === y1 && advance(y1, 2) === y1, 'no ship inspect before the note')
 const y2 = readNote(y1)
 ok(y2.noteRead && spineTarget(y2) === 'ship' && spineQuest(y2) === T7_QUEST && readNote(y2) === y2, 'T7 note read: marker on the ship, the quest says Kael is gone')
