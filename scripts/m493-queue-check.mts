@@ -83,18 +83,21 @@ const afterWalk = async (p: Page) => { await p.waitForFunction(() => !!(window a
   ok(!r2.cr && r2.party === null, `q0. guest hand-typed match without the queue: no City (${r2.cr}), no room (${r2.party})`)
 
   // ── q1 a solo alone in the line: the route's own clock (the line runs on the server's wall clock, not the page's) ──
-  const solo = await G.evaluate(async () => {
+  // run from node, not in the page: the 12-09 edesk run read a page-side loop that got the SAME waiting answer (44795 ms) for 45 s while
+  // a curl loop against prod matched at 45 s; the page's renderer (Wilds, 1-3 fps) is not an instrument for a server's wall clock
+  const solo = await (async () => {
     const guest = 'solo' + Math.random().toString(36).slice(2, 12), t0 = Date.now(), seen: { at: number; t: any }[] = []
+    const H = { 'content-type': 'application/json', origin: url }
     for (;;) {
-      const t = await fetch('/api/crucible/queue', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'join', guest }) }).then(r => r.json())
+      const t = await fetch(`${url}/api/crucible/queue`, { method: 'POST', headers: H, cache: 'no-store', body: JSON.stringify({ op: 'join', guest }) }).then(r => r.json())
       seen.push({ at: Date.now() - t0, t })
       if (t.state !== 'waiting' || Date.now() - t0 > 90000) break
       await new Promise(r => setTimeout(r, 1500))
     }
-    await fetch('/api/crucible/queue', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'leave', guest }) })
+    await fetch(`${url}/api/crucible/queue`, { method: 'POST', headers: H, body: JSON.stringify({ op: 'leave', guest }) })
     const waits = seen.filter(s => s.t.state === 'waiting')
     return { first: seen[0].t, lastWait: waits[waits.length - 1]?.t ?? null, end: seen[seen.length - 1], polls: seen.length }
-  })
+  })()
   console.log('  solo', JSON.stringify(solo))
   ok(solo.first.state === 'waiting' && solo.first.waitMs === 45000, `q1. a solo waits, the line's bot-fill wait is 45 s (${solo.first.waitMs})`)
   ok(!!solo.lastWait && solo.lastWait.waited >= 40000 && solo.lastWait.waited < 45000, `q1. still waiting at ${solo.lastWait?.waited} ms (alone, no match before 45 s)`)
