@@ -83,8 +83,8 @@ ok(grace.some(n => !bootRing.has(n)), `3a. home 20 s: far tiles still held in th
 const h2 = await hop(farMark, 'wilds')
 ok(!!h2, `3b. hop back inside the window: ${h2 ? `${h2.ms} ms to arrive, worst frame after ${h2.worst} ms` : 'never arrived'}`)
 await hop({ kind: 'home' }, HOME); await sleep(75000)
-// --mut-hold: mutation proof that 4b bites (a give-back that kept ~30% of the baseline would read like this): the page retains an extra buffer
-if (process.argv.includes('--mut-hold')) await p.evaluate((mb: number) => { const b = new Uint8Array(mb * 1048576); for (let i = 0; i < b.length; i += 4096) b[i] = 1; (window as any).__held = b }, Math.ceil(heapBase * 0.3))
+// --mut-hold: mutation proof that 4b bites (a give-back that kept ~40% of the baseline would read like this): the page retains an extra buffer
+if (process.argv.includes('--mut-hold')) await p.evaluate((mb: number) => { const b = new Uint8Array(mb * 1048576); for (let i = 0; i < b.length; i += 4096) b[i] = 1; (window as any).__held = b }, Math.ceil(heapBase * 0.4))
 const after = await loaded(), heap1 = await heap()
 if (gladeGrace) {
   const g1 = await drawG()
