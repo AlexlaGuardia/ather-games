@@ -96,12 +96,21 @@ export class BufferCache<B> {
 export const XFADE_S = 4            // area border / day-night crossfade (Alex: 3-5 s)
 export const COMBAT_IN_S = 1.5, COMBAT_OUT_S = 3
 export const REST_MIN_S = 60, REST_MAX_S = 180   // music rests 1-3 min between plays; ambience keeps going
-export interface MusicScene { place: string | null; night: boolean; combat: boolean }
+/** M518: the fight must be over this long (audio clock) before its cue fades: a Hollow's blind / lost flicker to 'wander' mid-fight
+ *  never drops the cue */
+export const COMBAT_HOLD_S = 2.5
+/** M519: places whose music is ONE whole-file loop (Foxglove Works loops, a 40 ms crossfade baked in): slot `music-<place>`, no
+ *  day/night, looped, no rest. The boss cue (`music-boss-combat`) is a combat-layer slot, looped like every combat layer. */
+export const LOOP_PLACES: ReadonlySet<string> = new Set(['shop', 'crucible'])
+export const BOSS_SLOT = 'music-boss-combat'
+/** boss (M518) = a champion is up and not walking home: the boss cue plays in place of the area's combat layer, wherever you stand */
+export interface MusicScene { place: string | null; night: boolean; combat: boolean; boss?: boolean }
 export type MusicOp =
   | { op: 'start'; slot: string; url: string; fade: number; loop: boolean; layer: 'area' | 'combat' }
   | { op: 'stop'; slot: string; fade: number; layer: 'area' | 'combat' }
 /** the area slot for a scene (sounds.json ids: music-<place>-day|night, music-menus) */
-export const areaSlot = (s: MusicScene) => (s.place ? (s.place === 'menus' ? 'music-menus' : `music-${s.place}-${s.night ? 'night' : 'day'}`) : null)
+export const areaSlot = (s: MusicScene) => (s.place ? (s.place === 'menus' || LOOP_PLACES.has(s.place) ? `music-${s.place}` : `music-${s.place}-${s.night ? 'night' : 'day'}`) : null)
+const loopsSlot = (slot: string) => LOOP_PLACES.has(slot.slice(6))
 export const combatSlot = (s: MusicScene) => (s.place && s.place !== 'menus' ? `music-${s.place}-combat` : null)
 
 export class MusicPlan {
@@ -109,21 +118,30 @@ export class MusicPlan {
   current: string | null = null
   combat: string | null = null
   restUntil = 0
+  /** M518: when the fight last read as on (audio clock); the cue holds COMBAT_HOLD_S past it */
+  fightAt = -Infinity
   constructor(private src: (slot: string) => string | null, private rnd: () => number = Math.random) {}
   /** what to do now; the adapter turns ops into media elements + gain ramps */
   update(now: number, s: MusicScene): MusicOp[] {
     const ops: MusicOp[] = []
     const want = areaSlot(s), url = want ? this.src(want) : null
     if (this.phase === 'resting' && now >= this.restUntil) this.phase = 'idle'
-    if (this.phase === 'idle' && want && url) { ops.push({ op: 'start', slot: want, url, fade: XFADE_S, loop: false, layer: 'area' }); this.phase = 'playing'; this.current = want }
+    if (this.phase === 'idle' && want && url) { ops.push({ op: 'start', slot: want, url, fade: XFADE_S, loop: loopsSlot(want), layer: 'area' }); this.phase = 'playing'; this.current = want }
     else if (this.phase === 'playing' && want !== this.current) {
       ops.push({ op: 'stop', slot: this.current!, fade: XFADE_S, layer: 'area' })
-      if (want && url) { ops.push({ op: 'start', slot: want, url, fade: XFADE_S, loop: false, layer: 'area' }); this.current = want }
+      if (want && url) { ops.push({ op: 'start', slot: want, url, fade: XFADE_S, loop: loopsSlot(want), layer: 'area' }); this.current = want }
       else { this.current = null; this.phase = 'idle' }   // the new area has no music: fade to silence, no rest owed
     }
     // the combat layer: over the area music (or alone in a rest), looped while the fight lasts
-    const cw = s.combat ? combatSlot(s) : null, curl = cw ? this.src(cw) : null
-    const cWant = cw && curl ? cw : null
+    // M518: a champion fight (boss) plays the boss cue wherever you stand; the fight must hold its cue until it ends: once a cue is
+    // up it is not swapped for a biome border (or dropped where the new biome has no combat track) while the fight lasts, only
+    // raised to the boss cue when a champion joins; and it fades only COMBAT_HOLD_S after the fight last read as on.
+    const fight = s.combat || !!s.boss
+    if (fight) this.fightAt = now
+    const bossUrl = s.boss ? this.src(BOSS_SLOT) : null
+    const cw = !fight ? null : bossUrl ? BOSS_SLOT : combatSlot(s), curl = cw ? (cw === BOSS_SLOT ? bossUrl : this.src(cw)) : null
+    let cWant = cw && curl ? cw : null
+    if (this.combat && (fight ? cWant !== BOSS_SLOT : now - this.fightAt < COMBAT_HOLD_S)) cWant = this.combat   // hold
     if (cWant !== this.combat) {
       if (this.combat) ops.push({ op: 'stop', slot: this.combat, fade: COMBAT_OUT_S, layer: 'combat' })
       if (cWant) ops.push({ op: 'start', slot: cWant, url: curl!, fade: COMBAT_IN_S, loop: true, layer: 'combat' })

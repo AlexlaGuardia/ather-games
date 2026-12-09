@@ -7525,6 +7525,81 @@
   "bus": "music"
  },
  {
+  "id": "music-boss-combat-1",
+  "area": "music",
+  "status": "yay",
+  "note": "M519: Alex picked by ear 12-09 (Luna, Foxglove Works loops)",
+  "desc": "Foxglove Works boss cue A (boss-A): any champion fight, whole-file loop. Suno, Luna, Alex 12-09.",
+  "source": "suno",
+  "slot": "music-boss-combat",
+  "place": "boss",
+  "files": [
+   "/open/music/boss-combat-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-boss-combat-2",
+  "area": "music",
+  "status": "yay",
+  "note": "M519: Alex picked by ear 12-09 (Luna, Foxglove Works loops)",
+  "desc": "Foxglove Works boss cue B (boss-B): any champion fight, whole-file loop. Suno, Luna, Alex 12-09.",
+  "source": "suno",
+  "slot": "music-boss-combat",
+  "place": "boss",
+  "files": [
+   "/open/music/boss-combat-2.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-crucible-1",
+  "area": "music",
+  "status": "yay",
+  "note": "M519: Alex picked by ear 12-09 (Luna, Foxglove Works loops)",
+  "desc": "Foxglove Works arena cue (crucible-B): the Crucible, whole-file loop. Suno, Luna, Alex 12-09.",
+  "source": "suno",
+  "slot": "music-crucible",
+  "place": "crucible",
+  "files": [
+   "/open/music/crucible-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-shop-1",
+  "area": "music",
+  "status": "yay",
+  "note": "M519: Alex picked by ear 12-09 (Luna, Foxglove Works loops)",
+  "desc": "Foxglove Works shop cue A (shop-A): a shop panel open, whole-file loop. Suno, Luna, Alex 12-09.",
+  "source": "suno",
+  "slot": "music-shop",
+  "place": "shop",
+  "files": [
+   "/open/music/shop-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-shop-2",
+  "area": "music",
+  "status": "yay",
+  "note": "M519: Alex picked by ear 12-09 (Luna, Foxglove Works loops)",
+  "desc": "Foxglove Works shop cue B (shop-B): a shop panel open, whole-file loop. Suno, Luna, Alex 12-09.",
+  "source": "suno",
+  "slot": "music-shop",
+  "place": "shop",
+  "files": [
+   "/open/music/shop-2.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
   "id": "ambience-wilds-water-bed",
   "area": "ambience",
   "status": "proposed",

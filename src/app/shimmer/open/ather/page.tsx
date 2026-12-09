@@ -341,6 +341,7 @@ import { ReelBar } from '../shared/reel-bar'
 import { play as sfx } from '../shared/sfx'
 import { genericPanelSound } from '../shared/ui-sounds'   // M339
 import { setMusicScene, stopMusic, registerPlaylist, placeHasMusic } from '../shared/music'   // M298 s2: streamed area music
+import { fightOn, bossOn, musicPlaceOf } from '../shared/music-scene'   // M518: a champion is a fight (the boss cue); M519: shop / Crucible loops
 /** the Wilds' water surface (the rinning float rides it) */
 const WILDS_WATER_Y = 0.02
 import { nodePrompt } from './node-prompt'   // M446
@@ -1725,7 +1726,8 @@ function AtherSliceGame() {
       const sorbzAlbum = zone.kind === 'plot' ? plotAlbumAt(lc.px, lc.pz, ownedRef.current, plotSorbz(currentWorks())) : null
       sorbzNow.album = sorbzAlbum; sorbzNow.ear = zone.kind === 'plot' ? plotEar(lc.px, lc.pz, ownedRef.current) : 0; sorbzNow.set = zone.kind === 'plot' ? plotSorbz(currentWorks()) : null
       const sorbzOn = !!sorbzAlbum && placeHasMusic(sorbzPlace(sorbzAlbum))
-      setMusicScene({ place: sorbzOn ? sorbzPlace(sorbzAlbum!) : zone.kind === 'wilds' && ww ? (placeRef.current ? 'settlements' : `wilds-${BIOME_NAME[ww.biomeAt(lc.px, lc.pz)]}`) : zone.kind === 'glade' ? 'settlements' : 'garden', combat: !!liveSolids.combat?.hollows.some(h => h.state !== 'wander') })
+      setMusicScene({ place: musicPlaceOf({ zone: zone.kind, sorbz: sorbzOn ? sorbzPlace(sorbzAlbum!) : null, shop: panelRef.current?.kind === 'shop', crucible: zone.kind === 'wilds' && !!crucibleRef.current,
+        settlement: !!placeRef.current, biome: zone.kind === 'wilds' && ww ? BIOME_NAME[ww.biomeAt(lc.px, lc.pz)] : null }), combat: fightOn(liveSolids.combat), boss: bossOn(liveSolids.combat) })
     }
   }, [zone, waymarks, ww, fog, tileOff, streamAt, voidFall])
   useEffect(() => () => stopMusic(), [])   // M298 s2: leaving the page fades the music out

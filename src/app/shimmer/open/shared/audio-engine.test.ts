@@ -1,6 +1,6 @@
 // M298 s2 cheap-audio engine: voice cap + stealing, remote cull, decode-once cache, music crossfade + combat + rest.
 // Run: npx tsx src/app/shimmer/open/shared/audio-engine.test.ts
-import { VoicePool, RemoteGate, BufferCache, MusicPlan, VOICE_CAP, REMOTE_RANGE, REMOTE_PER_SEC, HEAR_MAX, XFADE_S, REST_MIN_S, REST_MAX_S, type Voice, type VoiceKind, engineRateFor, squealRateFor, CAR_IDLE_RPM, CAR_SHIFT_RPM, REC_RATE_IDLE, REC_RATE_SHIFT } from './audio-engine'
+import { VoicePool, RemoteGate, BufferCache, MusicPlan, VOICE_CAP, REMOTE_RANGE, REMOTE_PER_SEC, HEAR_MAX, XFADE_S, REST_MIN_S, REST_MAX_S, COMBAT_HOLD_S, type Voice, type VoiceKind, engineRateFor, squealRateFor, CAR_IDLE_RPM, CAR_SHIFT_RPM, REC_RATE_IDLE, REC_RATE_SHIFT } from './audio-engine'
 
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -82,7 +82,9 @@ const run = async () => {
     ops = plan.update(6, { place: 'garden', night: false, combat: true })
     ok(ops.length === 1 && ops[0].op === 'start' && ops[0].layer === 'combat' && (ops[0] as { loop: boolean }).loop, 'a fight: the combat layer fades in OVER the area track (looped)')
     ops = plan.update(7, { place: 'garden', night: false, combat: false })
-    ok(ops.length === 1 && ops[0].op === 'stop' && ops[0].layer === 'combat', 'the fight ends: the combat layer fades out, the area track stays')
+    ok(ops.length === 0, 'M518: the fight just read off: the combat layer HOLDS (COMBAT_HOLD_S)')
+    ops = plan.update(7 + COMBAT_HOLD_S, { place: 'garden', night: false, combat: false })
+    ok(ops.length === 1 && ops[0].op === 'stop' && ops[0].layer === 'combat', 'the fight over past the hold: the combat layer fades out, the area track stays')
     plan.ended(100, 'music-garden-day')
     ok(plan.phase === 'resting' && plan.restUntil === 100 + REST_MIN_S + 0.5 * (REST_MAX_S - REST_MIN_S), `the track ends: music rests ${plan.restUntil - 100} s`)
     ok(plan.update(150, { place: 'garden', night: false, combat: false }).length === 0 && plan.update(160, { place: 'settlements', night: false, combat: false }).length === 0, 'resting: no music starts, even across an area border')
@@ -114,7 +116,7 @@ const run = async () => {
     // the shipped registry: garden day has its two Suno takes; rotation is stable between calls and steps on nextTake
     const g1 = music.musicSource('music-garden-day'), g1b = music.musicSource('music-garden-day'); music.nextTake('music-garden-day'); const g2 = music.musicSource('music-garden-day')
     ok(!!g1 && g1 === g1b && !!g2 && g2 !== g1 && /\/open\/music\/garden-day-[12]\.ogg$/.test(g2), `musicSource stable (${g1}) then the next take (${g2})`)
-    ok(music.musicSource('music-wilds-rock-day') === null && music.musicSource('music-crucible-combat') === null, 'an area without a track stays silent (no placeholder)')
+    ok(music.musicSource('music-wilds-rock-day') === null && music.musicSource('music-crucible-combat') === null && music.musicSource('music-nyx-day') === null, 'an area without a track stays silent (no placeholder)')
     music.applyOps([{ op: 'start', slot: 'a', url: 'a.ogg', fade: XFADE_S, loop: false, layer: 'area' }], c, {} as AudioNode, make, () => {})
     music.applyOps([{ op: 'stop', slot: 'a', fade: XFADE_S, layer: 'area' }, { op: 'start', slot: 'b', url: 'b.ogg', fade: XFADE_S, loop: false, layer: 'area' }], c, {} as AudioNode, make, () => {})
     ok(els.length === 2 && els.every(e => e.played) && els[0].src === 'a.ogg', 'each track is ONE streamed media element (no buffer decode), played on start')

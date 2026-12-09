@@ -10,7 +10,7 @@
 
 import { audio, masterBus } from './gun-sound'
 import { SOUNDS, musicBus, type SoundRow } from './sfx'
-import { MusicPlan, fadeRamp, type MusicOp, type MusicScene } from './audio-engine'
+import { MusicPlan, fadeRamp, LOOP_PLACES, BOSS_SLOT, type MusicOp, type MusicScene } from './audio-engine'
 import { dayProgress, getPhase, setTimePin } from '../../engine/day-cycle'
 
 const overrides = new Map<string, string | null>()
@@ -103,21 +103,22 @@ function tick() {
   if (ops.length) applyOps(ops, c, areaOut(c, m), u => new Audio(u), slot => { nextTake(slot); plan?.ended(c.currentTime, slot) })
 }
 
-/** The page: where the keeper is (garden, wilds-<biome>, settlements, nyx, crucible, menus; null = no music) + in a fight. */
-export function setMusicScene(s: { place: string | null; combat?: boolean }) {
-  scene = { place: s.place, night: scene.night, combat: !!s.combat }
+/** The page: where the keeper is (garden, wilds-<biome>, settlements, nyx, crucible, shop, menus; null = no music) + in a fight
+ *  (+ M518 boss: a champion is up, so the boss cue plays; shared/music-scene.ts reads both off the combat sim). */
+export function setMusicScene(s: { place: string | null; combat?: boolean; boss?: boolean }) {
+  scene = { place: s.place, night: scene.night, combat: !!s.combat, boss: !!s.boss }
   const now = typeof performance !== 'undefined' ? performance.now() : 0
   if (now - lastTick < 250) return
   lastTick = now
   // no source anywhere for this scene and nothing playing: do not even make the AudioContext
-  if (!tracks.length && !plan?.current && !plan?.combat && !anySource(pinnedPlace ?? scene.place)) return
+  if (!tracks.length && !plan?.current && !plan?.combat && !anySource(pinnedPlace ?? scene.place) && !(scene.boss && musicSource(BOSS_SLOT))) return
   tick()
 }
 /** BETA M333: does this place have any track to play (a check's override counts)? A Sorbz with no audio yet keeps the area music. */
 export const placeHasMusic = (place: string) => anySource(place)
 function anySource(place: string | null) {
   if (!place) return false
-  return ['day', 'night', 'combat'].some(v => musicSource(`music-${place}-${v}`)) || (place === 'menus' && !!musicSource('music-menus'))
+  return ['day', 'night', 'combat'].some(v => musicSource(`music-${place}-${v}`)) || ((place === 'menus' || LOOP_PLACES.has(place)) && !!musicSource(`music-${place}`))
 }
 /** leaving the page: fade everything out */
 export function stopMusic() {
@@ -132,15 +133,15 @@ if (typeof window !== 'undefined') (window as unknown as { __music?: object })._
   /** checks only: feed a slot a url for this tab (null = clear) */
   override: (slot: string, url: string | null) => { if (url === null) overrides.delete(slot); else overrides.set(slot, url) },
   /** checks only: pin the place (an area change without walking into another area) */
-  pin: (place: string | null) => { pinnedPlace = place; lastTick = -1; setMusicScene({ place: scene.place, combat: scene.combat }) },
-  tick: () => { lastTick = -1; setMusicScene({ place: scene.place, combat: scene.combat }) },
+  pin: (place: string | null) => { pinnedPlace = place; lastTick = -1; setMusicScene({ place: scene.place, combat: scene.combat, boss: scene.boss }) },
+  tick: () => { lastTick = -1; setMusicScene({ place: scene.place, combat: scene.combat, boss: scene.boss }) },
   /** checks only (M298 s3): pin the day-cycle clock to an hour in this tab (null = wall time), to flip day/night in place */
-  hour: (h: number | null) => { setTimePin(h); lastTick = -1; setMusicScene({ place: scene.place, combat: scene.combat }) },
+  hour: (h: number | null) => { setTimePin(h); lastTick = -1; setMusicScene({ place: scene.place, combat: scene.combat, boss: scene.boss }) },
   /** checks only: the music bus level as the mixer holds it (the options slider sets it) */
   bus: () => { const c = audio(), m = masterBus(); return c && m ? (musicBus(c, m) as GainNode).gain.value : null },
   /** checks only (M332 s2): the area music's duck under the courser radio: the target and the gain now (null = no node yet) */
   duck: () => musicDuck(),
-  state: () => ({ place: scene.place, pinned: pinnedPlace, combat: scene.combat, phase: plan?.phase ?? 'idle', current: plan?.current ?? null, combatSlot: plan?.combat ?? null,
+  state: () => ({ place: scene.place, pinned: pinnedPlace, combat: scene.combat, boss: !!scene.boss, phase: plan?.phase ?? 'idle', current: plan?.current ?? null, combatSlot: plan?.combat ?? null,
     restIn: plan && plan.phase === 'resting' ? plan.restUntil - (audio()?.currentTime ?? 0) : null,
     tracks: tracks.map(t => ({ slot: t.slot, src: t.el.currentSrc || t.el.src, layer: t.layer, gain: t.g.gain.value, dying: !!(t as Track & { dying?: boolean }).dying, t: t.el.currentTime, paused: t.el.paused })) }),
 }

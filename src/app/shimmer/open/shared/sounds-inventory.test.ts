@@ -3,6 +3,7 @@
 // area + description + NO source, music/ambience slots carry a place and no invented mood, and the spec block sits next to sfx.ts.
 import { readFileSync, existsSync } from 'fs'
 import { join } from 'path'
+import { LOOP_PLACES } from './audio-engine'   // M519
 const dir = join(process.cwd(), 'src/app/shimmer/open/shared')
 const rows = JSON.parse(readFileSync(join(dir, 'sounds.json'), 'utf-8')) as Record<string, unknown>[]
 let pass = 0; const fails: string[] = []
@@ -23,7 +24,8 @@ ok(rows.filter(r => r.status !== 'needed').every(r => ['synth', 'cc0', 'suno', '
 const tracks = rows.filter(r => r.source === 'suno')
 ok(tracks.length >= 27 && tracks.every(r => r.area === 'music' && typeof r.slot === 'string' && /^music-/.test(r.slot as string) && typeof r.place === 'string' && r.licence), `${tracks.length} music track rows carry slot, place, licence`)
 ok(tracks.every(r => Array.isArray(r.files) && (r.files as string[]).length === 1 && /^\/open\/music\/[a-z0-9-]+\.ogg$/.test((r.files as string[])[0]) && existsSync(join(process.cwd(), 'public', (r.files as string[])[0]))), 'every track is one /open/music/*.ogg that exists in public/')
-ok(tracks.every(r => r.slot === (r.place === 'menus' ? 'music-menus' : `music-${r.place}-${/-(day|night|combat)-\d+\.ogg$/.exec((r.files as string[])[0])?.[1]}`)), 'a track file name matches its slot (<place>-<day|night|combat>-<n>)')
+// M519: a LOOP place (audio-engine LOOP_PLACES: shop, crucible) has one slot music-<place>, its files <place>-<n>.ogg
+ok(tracks.every(r => r.slot === (r.place === 'menus' ? 'music-menus' : LOOP_PLACES.has(r.place as string) && new RegExp(`/${r.place}-\\d+\\.ogg$`).test((r.files as string[])[0]) ? `music-${r.place}` : `music-${r.place}-${/-(day|night|combat)-\d+\.ogg$/.exec((r.files as string[])[0])?.[1]}`)), 'a track file name matches its slot (<place>-<day|night|combat>-<n>, or <loop place>-<n>)')
 const covered = (slot: string) => ids.includes(slot) || tracks.some(r => r.slot === slot)
 ok(!tracks.some(r => ids.includes(r.slot as string)), 'a filled slot has no leftover needed placeholder')
 // the areas Alex asked for are all covered
