@@ -99,7 +99,14 @@ try {
     await p.screenshot({ path: `${out}/a-cloud-laid.png` })
     // step INTO the cloud
     await p.evaluate((Z: { x: number; z: number }) => (window as any).__ather.tp(Z.x, Z.z), r.z!)
-    const lostIt = await poll(async () => { await nudge(p); const q = await read(); return q.meIn && q.ch?.state === 'wander' }, 8000)
+    // M406 s4: this wait counts GAME time (the combat clock), not wall: at 1-3 fps 8 s of wall was ~1 s of game (M487)
+    const tpClock: number = (await read()).clock
+    let lostIt = false
+    for (const w0 = Date.now(); Date.now() - w0 < 120000; await sleep(300)) {
+      await nudge(p); const q = await read()
+      if (q.meIn && q.ch?.state === 'wander') { lostIt = true; break }
+      if (q.clock - tpClock > 2) break
+    }
     r = await read(); console.log(`   inside ${JSON.stringify(r)}`)
     ok(lostIt, `6. stepped into the cloud: the chasing Hollow lost track (${r.ch?.state}, ${r.ch?.d.toFixed(1)} m, in cloud ${r.ch?.inZ})`)
     await p.screenshot({ path: `${out}/b-hidden-in-cloud.png` })
