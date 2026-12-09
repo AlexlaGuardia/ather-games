@@ -76,8 +76,12 @@ try {
     // (it used to be: no direction root + pixel-match the s1 'before'); the OLD lobby moved to ?home=0, which must still
     // pixel-match before-<w>.png (the pre-hub reference) and carry no direction root.
     {
+      // the hero bob/glow pause wherever the 4 s settle left them (1.4% px at 390 on the first s6 run): rewind every
+      // animation to t=0 on BOTH sides so the default-vs-?home=b compare reads the screen, not the bob phase
+      const rewind = (pg: Page) => pg.evaluate(() => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 0 } })
       const { p, errors } = await open(w, h, '')
       const shot = `${out}/default-${w}.png`
+      await rewind(p); await new Promise(r => setTimeout(r, 200))
       await p.screenshot({ path: shot })
       const isB = await p.evaluate(() => !!document.querySelector('[data-magi-home="b"]') && !document.querySelector('[data-magi-home="a"],[data-magi-home="c"]'))
       ok(isB, `${w} default: plain /magi renders hub b`)
@@ -85,6 +89,7 @@ try {
       await p.close()
       const b = await open(w, h, '?home=b')
       const shotB = `${out}/b-ref-${w}.png`
+      await rewind(b.p); await new Promise(r => setTimeout(r, 200))
       await b.p.screenshot({ path: shotB })
       await b.p.close()
       const d = await diff(shotB, shot)
