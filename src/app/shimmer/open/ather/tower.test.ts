@@ -353,7 +353,7 @@ function facadeFails(t: Tower, shares?: number[]): string[] {
         }
         for (let c = 0; c < (ns ? nx : nz); c++) {
           const i = ns ? c : L, j = ns ? L : c
-          const edge = inO(i, j) && !inO(i + di, j + dj), intact = edge && !!t.slab[n][i + j * nx]
+          const edge = inO(i, j) && !inO(i + di, j + dj), intact = edge   // s10: a collapsed cell's wall stands too (no exemption)
           const door = n === 0 && dj === -1 && j === 0 && i >= 1 && i <= 4
           if (intact && !door) run.push(c); else flush()
         }

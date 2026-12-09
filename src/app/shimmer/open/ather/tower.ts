@@ -269,7 +269,7 @@ export const TOWER_PART_BUDGET = 2400
 export const towerShapeFromUrl = (search: string) => new URLSearchParams(search).get('tshape') !== '0'
 // ★ M360 s10 (Alex 12-09, from the s9 shots: the outside read OPEN, no walls): the FACADE. The shell is a SOLID wall from the floor
 // to the ceiling with one normal-size window per pier bay (the seeded 3 / 4 cell rhythm): a window cell keeps a sill up to WIN_SILL
-// and a wall from WIN_HEAD to the ceiling, every other cell is wall full height (a collapsed cell: a ragged broken wall, 2.6-4.2 m).
+// and a wall from WIN_HEAD to the ceiling, every other cell is wall full height (a collapsed cell keeps its wall too: the floor fell in, the outer wall stands).
 // The door, the terrace / roof parapets, the corner rules and the rnd stream (so the floor plans) are the s9 ones.
 // ★ BEHIND THE FLAG like s9: buildTower(.., { facade: true }) (page.tsx: the ?tower=1 tower, &tfacade=0 = the open s9 shell). Off =
 // the s9 shell byte for byte (the s8 golden holds), so Brightstead's spine tower keeps its shell until the tower flips live.
@@ -475,23 +475,26 @@ function buildOnce(seed: string, at: { x: number; z: number }, ground: (x: numbe
           if (ns) add('shell', n, u0, y0, q0, u1, y1, q1)
           else add('shell', n, q0, y0, u0, q1, y1, u1)
         }
-        const rag = (ii: number, jj: number) => fy + 2.6 + ((ii * 7 + jj * 13 + n * 5) % 5) * 0.4
         const door = n === 0 && face === 'n' && j === 0 && a >= DOOR_X[0] - 1 && b <= DOOR_X[1] + 1
         if (door) { box(fy + 4.5, ceil); continue }
         if (c % PIER === 0) {   // a pier
           const [q0, q1] = span(0.9)
-          const pier = (y1: number) => { if (ns) add('pier', n, a, fy, q0, a + 1, y1, q1); else if (Math.min(a + 1, hi) > Math.max(a, lo)) add('pier', n, q0, fy, Math.max(a, lo), q1, y1, Math.min(a + 1, hi)) }
-          pier(broken ? fy + 2.5 + rnd() * 2 : ceil)
-          if (facade) box(fy, broken ? rag(i, j) : ceil, a + 1, b)   // s10: wall beside the pier, no gap
+          const py0 = facade && broken ? fy - TOWER_SLAB : fy
+          const pier = (y1: number) => { if (ns) add('pier', n, a, py0, q0, a + 1, y1, q1); else if (Math.min(a + 1, hi) > Math.max(a, lo)) add('pier', n, q0, py0, Math.max(a, lo), q1, y1, Math.min(a + 1, hi)) }
+          const stub = broken ? fy + 2.5 + rnd() * 2 : ceil   // (the rnd draw stays: the floor plans keep their stream)
+          pier(facade ? ceil : stub)
+          if (facade) box(py0, ceil, a + 1, b)   // s10: wall beside the pier, no gap
           else {
             if (!broken) box(ceil - 1.5, ceil, a + 1, b)
             box(fy, fy + 1, a + 1, b)
           }
         } else if (facade) {
-          // s10: one window per bay (its cell: winCell), else wall to the ceiling; a broken cell = a ragged broken wall
-          if (broken) box(fy, rag(i, j))
-          else if (c % PIER === winCell(PIER)) { box(fy, fy + WIN_SILL); box(fy + WIN_HEAD, ceil) }
-          else box(fy, ceil)
+          // s10: one window per bay (its cell: winCell), else wall to the ceiling. Over a collapsed cell the floor fell in but the
+          // outer wall stands (the s10 shots: ragged stubs stacked storey over storey read open again): the same wall, from the
+          // missing slab's underside so no slit shows where the floor was
+          const y0 = broken ? fy - TOWER_SLAB : fy
+          if (c % PIER === winCell(PIER)) { box(y0, fy + WIN_SILL); box(fy + WIN_HEAD, ceil) }
+          else box(y0, ceil)
         } else {
           box(fy, fy + 1)
           if (!broken) box(ceil - 1.5, ceil)
