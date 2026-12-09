@@ -144,8 +144,15 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
   ok(await poll(async () => { const f = await ev(() => (window as any).__drive.foot()); return Math.hypot(f.px - course.spawn.x, f.pz - course.spawn.z) < 1.5 }, 30000),
     `${tag}. the keeper stands at course.spawn (${JSON.stringify(course.spawn)}; ${JSON.stringify(await ev(() => { const f = (window as any).__drive.foot(); return { x: f.px, z: f.pz } }))})`)
   { const v = await ev(() => (window as any).__open.veyra()), f = await ev(() => (window as any).__drive.foot())
-    ok(!!v && Math.hypot(v.x - f.px, v.z - f.pz) <= 2.1, `${tag}. Veyra within ~2 m (${v ? Math.hypot(v.x - f.px, v.z - f.pz).toFixed(2) : '?'} m)`) }
+    ok(!!v && Math.hypot(v.x - f.px, v.z - f.pz) <= 5.2, `${tag}. Veyra within ~5 m (M521 s3: the spawn moved back and left, she stayed; ${v ? Math.hypot(v.x - f.px, v.z - f.pz).toFixed(2) : '?'} m)`) }
   await sleep(1200); await shot('a-spawn-veyra.jpg')
+  // M521 s3 (Alex 12-09): at open-1 Veyra's whole box is inside the frame, and no start-gate post within 1.5 m of the camera
+  { const st = await step(), sc = await ev(() => (window as any).__open.screen()) as { x0: number; x1: number; y0: number; y1: number; behind: boolean } | null
+    const cam = await ev(() => (window as any).__drive.camAt()) as { x: number; z: number }, g = course.gates[0] as { x: number; z: number; r: number }
+    const posts = [-1, 1].map(k => Math.hypot(g.x + k * g.r - cam.x, g.z - cam.z)), nearest = Math.min(...posts)
+    ok(!!sc && !sc.behind && sc.x0 >= -1 && sc.x1 <= 1 && sc.y0 >= -1 && sc.y1 <= 1, `${tag}. M521 s3: Veyra's screen box fully in frame at ${st} (${JSON.stringify(sc)})`)
+    ok(nearest > 1.5, `${tag}. M521 s3: no start-gate post within 1.5 m of the camera (nearest ${nearest.toFixed(2)} m; cam ${cam.x.toFixed(1)},${cam.z.toFixed(1)}; gate ${g.x.toFixed(1)},${g.z.toFixed(1)} r ${g.r})`)
+    await shot('s3-open-1-frame.jpg') }
   // M516: open-1 went up only once the scene ran steady (STEADY_N frames each <= STEADY_DT) or at the SETTLE_MAX_S cap
   // (the release frame's real time is read off the page clock: on the EliteDesk one frame is ~0.8 s, so the last HELD frame can sit
   //  that far under the cap)

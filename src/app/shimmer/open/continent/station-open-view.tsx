@@ -49,7 +49,12 @@ export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, o
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.code === 'KeyO') oKey.current = true; if (e.code === CAST_KEY.signature) xKey.current = true }   // the keymap layer re-dispatches a rebound key as KeyX; the pad's RB + LB too
     window.addEventListener('keydown', k)
-    ;(window as unknown as { __open?: unknown }).__open = { state: () => ({ ...st.current }), veyra: () => fig.current && { x: fig.current.position.x, z: fig.current.position.z }, path: () => path, spawn: () => spawn }
+    ;(window as unknown as { __open?: unknown }).__open = { state: () => ({ ...st.current }), veyra: () => fig.current && { x: fig.current.position.x, z: fig.current.position.z }, path: () => path, spawn: () => spawn,
+      // M521 s3: Veyra's 0.7 x 1.8 m box as the camera sees it, in NDC (|x|,|y| <= 1 = in frame); null before she is drawn
+      screen: () => { const f = fig.current; if (!f) return null; camera.updateMatrixWorld()
+        const v = new THREE.Vector3(); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, behind = false
+        for (const dx of [-0.35, 0.35]) for (const dz of [-0.35, 0.35]) for (const dy of [0, 1.8]) { v.set(f.position.x + dx, f.position.y + dy, f.position.z + dz).project(camera); if (v.z > 1) behind = true; x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y) }
+        return { x0, x1, y0, y1, behind } } }
     talkLive = true
     return () => { window.removeEventListener('keydown', k); onUi(null); setGemTalk(false); setSpineSpot('veyra', null); talkLive = false; handLive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps

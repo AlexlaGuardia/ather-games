@@ -9,6 +9,7 @@
 // Alex's ruling (b); clears on X, or after a few seconds) -> open-hand -> menu -> (the menu closes) open-repeater, the Repeater in
 // hand -> exit-1 -> exit-2 (the clock, par) -> exit-3 as she turns for the door.
 import { OPEN_1, OPEN_2, OPEN_MOVE_DONE, OPEN_LOOK_DONE, OPEN_HARBOR, OPEN_GLOVE, OPEN_HAND, OPEN_MENU, OPEN_REPEATER, OPEN_EXIT_1, OPEN_EXIT_2, OPEN_EXIT_3 } from '../shared/station-open-lines'
+import { SPAWN_U, SPAWN_V, SPAWN_OLD_U } from './station-course'
 
 export type OpenStep = 'open-1' | 'open-2' | 'move' | 'move-done' | 'look' | 'look-done' | 'harbor' | 'glove' | 'hand' | 'menu' | 'repeater' | 'exit-1' | 'exit-2' | 'exit-3' | 'walk' | 'done'
 export const OPEN_ORDER: readonly OpenStep[] = ['open-1', 'open-2', 'move', 'move-done', 'look', 'look-done', 'harbor', 'glove', 'hand', 'menu', 'repeater', 'exit-1', 'exit-2', 'exit-3', 'walk', 'done']
@@ -146,7 +147,9 @@ export function alongPath(pts: readonly [number, number][], d: number): { x: num
 export function besideSpawn(sp: { x: number; z: number; yaw: number }): { x: number; z: number; yaw: number } {
   // the walker's yaw: facing (-sin, -cos); her spot = 1.1 m ahead + 1.3 m to the keeper's right
   const fx = -Math.sin(sp.yaw), fz = -Math.cos(sp.yaw), rx = -fz, rz = fx
-  const x = sp.x + fx * 1.1 + rx * 1.3, z = sp.z + fz * 1.1 + rz * 1.3
+  // M521 s3: she stays where the old spawn (u -4, v 0) put her; the keeper now stands 3 m further back and 1.5 m to the left of that
+  const ahead = 1.1 + (SPAWN_OLD_U - SPAWN_U), right = 1.3 - SPAWN_V
+  const x = sp.x + fx * ahead + rx * right, z = sp.z + fz * ahead + rz * right
   return { x, z, yaw: Math.atan2(sp.x - x, sp.z - z) }
 }
 /** BETA M521 (M510 walk 2 #13 / the talk-over-the-cards stall): E at the Station's door / counter while the opening is on or due

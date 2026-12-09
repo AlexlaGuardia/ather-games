@@ -1,5 +1,6 @@
 // Run: npx tsx src/app/shimmer/open/continent/station-open.test.ts   (BETA M432 the game opening's stepper)
 import { freshOpen, stepOpen, OPEN_LINE, readS, MOVE_M, LOOK_RAD, MENU_S, STEP_CAP_M, SETTLE_S, introHeard, walking, walkPathST, alongPath, besideSpawn, type OpenState, type OpenInput } from './station-open'
+import { courseAt } from './station-course'
 let pass = 0, fail = 0
 const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
 const idle: OpenInput = { dt: 0.1, moved: 0, turn: 0, o: false, home: false }
@@ -52,7 +53,12 @@ ok(pts.slice(1, -1).every(([x]) => x > 3), 'the walk passes the counter\'s end, 
 const a0 = alongPath([[0, 0], [10, 0], [10, 10]], 5), a1 = alongPath([[0, 0], [10, 0], [10, 10]], 15), a2 = alongPath([[0, 0], [10, 0], [10, 10]], 30)
 ok(a0.x === 5 && a0.z === 0 && !a0.end, 'along: first leg'); ok(a1.x === 10 && a1.z === 5 && !a1.end, 'along: second leg'); ok(a2.x === 10 && a2.z === 10 && a2.end, 'along: the end')
 const sp = { x: 0, z: 0, yaw: 0 }, b = besideSpawn(sp)   // yaw 0 = facing -z; right = +x
-ok(Math.hypot(b.x, b.z) < 2 && b.x > 0 && b.z < 0, `she stands ahead and to the right, within 2 m (${JSON.stringify(b)})`)
+ok(b.x > 0 && b.z < 0, `she stands ahead and to the right (${JSON.stringify(b)})`)
+// M521 s3: she stays where the OLD spawn (4 m behind the gate, on the lane) put her: 1.1 m ahead + 1.3 m right of THAT spot
+{ const c = courseAt(0, 0, 0, -1), s0 = { x: 0, z: 4, yaw: 0 }   // lane runs -z; the old spawn u=-4 -> (0, +4); yaw 0 = facing -z
+  const v = besideSpawn(c.spawn), old = { x: s0.x + 1.3, z: s0.z - 1.1 }
+  ok(Math.hypot(v.x - old.x, v.z - old.z) < 1e-9, `Veyra's spot is unmoved by the spawn move (${JSON.stringify(v)} vs ${JSON.stringify(old)})`)
+  ok(Math.hypot(c.spawn.x - s0.x, c.spawn.z - s0.z) > 3 && Math.hypot(c.spawn.x, c.spawn.z) > 6.9, `the keeper stands further back (${JSON.stringify(c.spawn)})`) }
 ok(Math.abs(Math.atan2(-b.x, -b.z) - b.yaw) < 1e-9, 'she faces the keeper')
 console.log(`station-open: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

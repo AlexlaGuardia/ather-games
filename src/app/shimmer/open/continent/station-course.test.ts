@@ -53,7 +53,7 @@ for (const [fx, fz] of [[1, 0], [0, -1], [Math.SQRT1_2, Math.SQRT1_2]] as const)
   }
   // the spawn: behind the start gate (outside it, so standing there starts nothing), facing down the course
   { const [u, v] = uv(c.spawn.x, c.spawn.z), g0 = c.gates[0]
-    ok(u < 0 && Math.abs(v) < 1e-9 && Math.hypot(c.spawn.x - g0.x, c.spawn.z - g0.z) > g0.r, `spawn behind the start, clear of its ring (u ${u})`)
+    ok(Math.abs(u + 7) < 1e-9 && Math.abs(v + 1.5) < 1e-9 && Math.hypot(c.spawn.x - g0.x, c.spawn.z - g0.z) > g0.r, `spawn 7 m behind the start, 1.5 m left, clear of its ring and its posts (u ${u} v ${v})`)
     ok(Math.abs(Math.atan2(-fx, -fz) - c.spawn.yaw) < 1e-9, 'spawn faces down the course (walker yaw)') }
   ok(courseBoxes(c, () => 0).length === 0 && courseOBoxes(c, () => 0).length === 0, 'no hurdles (nothing crazy)')
 
@@ -86,7 +86,7 @@ for (const [fx, fz] of [[1, 0], [0, -1], [Math.SQRT1_2, Math.SQRT1_2]] as const)
   // a full set: start, three spots in any order (run nearest-first), a mover
   const d = coursePieces(base, [P('p1', 'spot', 40, 0), P('p2', 'start', 0, 0), P('p3', 'spot', 10, 0), P('p4', 'spot', 25, 5), P('p5', 'mover', 25, 12, 1), P('p6', 'target', 9, -6)])
   ok(d.gates.filter(g => g.kind === 'spot').map(g => g.x).join() === '10,25,40' && d.gates[0].x === 0 && d.gates.at(-1)!.x === 0, 'spots nearest-first from the placed start, finish = start')
-  ok(Math.abs(d.spawn.x - -4) < 1e-9 && Math.abs(d.spawn.z) < 1e-9, `spawn 4 m behind the placed start, away from spot 1 (${d.spawn.x}, ${d.spawn.z})`)
+  ok(Math.abs(d.spawn.x - -7) < 1e-9 && Math.abs(Math.abs(d.spawn.z) - 1.5) < 1e-9, `spawn 7 m behind the placed start, away from spot 1 (${d.spawn.x}, ${d.spawn.z})`)
   const mv = d.plates.find(p => p.loop)!
   ok(d.plates.length === 2 && mv.spot === 2 && d.plates.find(p => !p.loop)!.spot === 1, 'each target goes to its nearest spot')
   const a = plateAt(mv, 0), b = plateAt(mv, MOVER_PERIOD / 2 - mv.loop!.phase * MOVER_PERIOD / (2 * Math.PI))

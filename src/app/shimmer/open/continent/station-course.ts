@@ -49,8 +49,9 @@ const PLATES: readonly { u: number; v: number; spot: number; loop?: { ru: number
   { u: 25, v: 9.5, spot: 3 }, { u: 35, v: 9.5, spot: 3 }, { u: 30, v: 8, spot: 3, loop: { ru: 4, rv: 0.6, period: 5, phase: 2.6 } },
 ]
 export const PLATE_COUNT = PLATES.length
-/** the spawn (u, v): 4 m behind the start gate, on the lane */
-const SPAWN_U = -4
+/** BETA M521 s3 (Alex 12-09): the spawn stands 7 m behind the start gate (its post was 1 m off the camera at -4) and 1.5 m to the left,
+ *  so Veyra (where the old spawn put her: 4 m behind the gate, on the lane) stands whole in frame. Facing unchanged (down the lane). */
+export const SPAWN_U = -7, SPAWN_V = -1.5, SPAWN_OLD_U = -4
 
 const AXES: readonly [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 
@@ -78,7 +79,7 @@ export function courseAt(x: number, z: number, fx: number, fz: number): Course {
   const at = (u: number, v: number) => ({ x: x + fx * u + rx * v, z: z + fz * u + rz * v })
   const spotAt = (n: number) => { const g = GATES.find(q => q.n === n)!; return at(g.u, g.v) }
   const face = (q: { x: number; z: number }, s: { x: number; z: number }) => Math.atan2(s.x - q.x, s.z - q.z)
-  const sp = at(SPAWN_U, 0)
+  const sp = at(SPAWN_U, SPAWN_V)
   return {
     x, z, fx, fz,
     gates: GATES.map(g => ({ id: g.id, kind: g.kind, n: g.n, r: g.kind === 'spot' ? SPOT_R : GATE_R, ...at(g.u, g.v) })),
@@ -178,7 +179,7 @@ export function coursePieces(base: Course, all: readonly CoursePiece[]): Course 
   const path = [start, ...spots, start]
   const first = spots[0], spawn = st0 && first
     ? (() => { const dx = first.x - start.x, dz = first.z - start.z, l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l
-        return { x: start.x - fx * 4, z: start.z - fz * 4, yaw: Math.atan2(-fx, -fz) } })()
+        return { x: start.x + fx * SPAWN_U - fz * SPAWN_V, z: start.z + fz * SPAWN_U + fx * SPAWN_V, yaw: Math.atan2(-fx, -fz) } })()
     : base.spawn
   return { ...base, gates, plates, path, spawn }
 }
