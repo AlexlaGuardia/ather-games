@@ -111,6 +111,9 @@ async function until(p: Page, f: () => Promise<boolean>, capS: number): Promise<
   ok(up1, 'l1. the chord lobby opens in the Crucible dressing')
   // the chord on the stage: A + G (G's dress comes over the chord's socket)
   const both = await until(A, async () => ((await lobby(A))?.seats ?? 0) >= 2 && ((await A.evaluate(() => (window as any).__landingStage?.info?.()?.bodies?.length ?? 0)) >= 2), 120)
+  // the name plates / Bot labels are drei <Html>: they mount a frame or more after the seats (edesk 1-3 fps), so wait for them
+  await until(A, () => A.evaluate(() => document.querySelectorAll('[data-testid="lobby-open-label"]').length === 2 &&
+    document.querySelectorAll('[data-testid="lobby-keeper"],[data-testid="lobby-member"],[data-testid="lobby-slot"]').length === 4), 30)
   const L1 = await lobby(A), info = await A.evaluate(() => (window as any).__landingStage?.info?.() ?? null)
   const dom = await A.evaluate(() => ({
     title: document.querySelector('[data-testid="lobby-title"]')?.textContent ?? '',
