@@ -48,6 +48,18 @@ async function open(c: BrowserContext, tag: string, chord?: string): Promise<Pag
     if (s.includes('"__chord"')) localStorage.setItem('ather:mp:party', JSON.parse(s).__chord)
     for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v))
   }, JSON.stringify(chord ? { ...base, __chord: chord } : base))
+  // M520 s2b: each queue POST's landing time + the page's visibility, and a 1 s heartbeat (its lateness = main-thread stall)
+  await p.evaluateOnNewDocument(() => {
+    const w = window as any, log: string[] = (w.__cruLog = []), t0 = (w.__cruT0 = Date.now()), f = window.fetch.bind(window)
+    const vis = () => `${document.visibilityState[0]}${document.hidden ? 'H' : ''}${document.hasFocus() ? 'F' : ''}`
+    window.fetch = (u, i) => {
+      if (!/crucible\/queue/.test(String(u)) || (i?.method ?? 'GET').toUpperCase() !== 'POST') return f(u, i)
+      const s = Date.now(), op = (() => { try { return JSON.parse(String(i?.body)).op ?? 'line' } catch { return '?' } })()
+      return f(u, i).then(r => { r.clone().json().then(j => { if (op === 'invites' || op === 'answer') log.push(`${((s - t0) / 1000).toFixed(1)}+${Date.now() - s}ms ${op}:${j?.state ?? '-'} ${vis()}`) }).catch(() => {}); return r })
+    }
+    let last = Date.now(); setInterval(() => { const n = Date.now(); if (n - last > 3000) log.push(`${((n - t0) / 1000).toFixed(1)} STALL ${n - last}ms ${vis()}`); last = n }, 1000)
+    document.addEventListener('visibilitychange', () => log.push(`${((Date.now() - t0) / 1000).toFixed(1)} vis->${vis()}`))
+  })
   const cdp = await p.createCDPSession(); await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {}); await cdp.send('Page.setWebLifecycleState', { state: 'active' }).catch(() => {})
   return p
 }
@@ -152,12 +164,13 @@ async function until(p: Page, f: () => Promise<boolean>, capS: number): Promise<
   ok(asked && await click(G, '[data-cru-invite-yes]'), `l5. G hears the invite and says yes (${asked})`)
   const gUp = await until(G, async () => { const l = await lobby(G); return !!l?.open && (l as any).role === 'mate' && !!(await G.$('[data-testid="cru-lobby"][data-dressing="crucible"] [data-cru-lobby-bar][data-role="mate"]')) }, 30)
   // the mate's invite state through the stage's first frames (s2 run 1: G's poll stalled past the 10 s stale window -> 'no')
-  const tG = Date.now(), trail: string[] = []; let lastS = ''
+  const tG = Date.now(); console.log('  G trail t0 at page', await G.evaluate(() => ((Date.now() - (window as any).__cruT0) / 1000).toFixed(1))); const trail: string[] = []; let lastS = ''
   const gTrail = setInterval(() => { void G.evaluate(() => (window as any).__cruQueue?.()?.invite?.state ?? 'null').then(s => { if (s !== lastS) { trail.push(`${((Date.now() - tG) / 1000).toFixed(0)}s:${s}`); lastS = s } }).catch(() => {}) }, 1000)
   const gBoth = await until(G, async () => ((await lobby(G))?.seats ?? 0) >= 2 && ((await G.evaluate(() => (window as any).__landingStage?.info?.()?.bodies?.length ?? 0)) >= 2), 120)
   await until(G, () => G.evaluate(() => document.querySelectorAll('[data-testid="lobby-keeper"],[data-testid="lobby-member"],[data-testid="lobby-slot"]').length === 4), 30)
   const G1 = await lobby(G)
   clearInterval(gTrail); console.log('  G invite trail', trail.join(' '))
+  for (const [n, q] of [['G', G], ['A', A]] as const) console.log(`  ${n} vis ${await q.evaluate(() => `${document.visibilityState} hidden=${document.hidden} focus=${document.hasFocus()}`)} | now ${await q.evaluate(() => ((Date.now() - (window as any).__cruT0) / 1000).toFixed(1))} | polls: ${(await q.evaluate(() => ((window as any).__cruLog ?? []).slice(-60).join(' · '))).slice(-3000)}`)
   const gDom = await G.evaluate(() => ({
     launch: !!document.querySelector('[data-cru-launch],[data-cru-launch-now]'), abort: !!document.querySelector('[data-cru-abort]'),
     prompt: !!document.querySelector('[data-cru-invite]'), clock: document.querySelector('[data-cru-clock]')?.textContent ?? '',
