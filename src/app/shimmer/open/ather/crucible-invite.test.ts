@@ -103,7 +103,7 @@ ok(invite(newCruParties(), 'bad code!', 'hostlook', HK, 'H', [], 0) === null, 'a
   answer(ps, q, CH, 'mateB', false, 5000)
   ok(q.waiting.find(u => u.key === HK)!.size === 2 && q.waiting.find(u => u.key === HK)!.since === since, 'a drop-out: the unit is 2 and keeps its place')
   // mate A's page goes quiet: dropped on the host's next poll
-  for (let t = 5000; t < 5000 + CRU_INVITE.STALE_MS + 2000; t += 1000) { hostJoin(ps, q, t); joinCru(q, 'g:olds1', 1, t, code) }
+  for (let t = 5000; t < 5000 + CRU_INVITE.STALE_YES_MS + 2000; t += 1000) { hostJoin(ps, q, t); joinCru(q, 'g:olds1', 1, t, code) }
   ok(q.waiting.find(u => u.key === HK)?.size === 1 && ps.get(CH)!.order!.join() === 'hostlook', 'an accepted mate whose page went quiet leaves; the host still queues')
 }
 
@@ -144,6 +144,20 @@ ok(invite(newCruParties(), 'bad code!', 'hostlook', HK, 'H', [], 0) === null, 'a
   const g = matched(joinCru(q, HK, launchSize(ps, CH, HK), 6300, code, true))
   const r2 = mateView(ps, q, CH, 'mateA', 6400, SQUADS)
   ok(!!g && r2.state === 'go' && r2.code === g.code, 'then the rush matches and the mate goes (no search left to read)')
+}
+
+// ── M520 s2: a yes survives a long stall (the lobby's stage compiling), an ask does not; a yes quiet past STALE_YES_MS is gone ──
+{
+  const ps = newCruParties(), q = newCruQueue(); n = 0
+  invite(ps, CH, 'hostlook', HK, 'Host', [{ id: 'mateA' }, { id: 'mateB' }], 0)
+  mateView(ps, q, CH, 'mateA', 100, SQUADS); mateView(ps, q, CH, 'mateB', 100, SQUADS)
+  answer(ps, q, CH, 'mateA', true, 200)
+  const t = 200 + CRU_INVITE.STALE_MS + 5000
+  const hv = hostView(ps.get(CH), t)!
+  ok(hv.mates.find(m => m.id === 'mateA')!.state === 'yes', 'a yes quiet for STALE_MS + 5 s keeps its seat')
+  ok(hv.mates.find(m => m.id === 'mateB')!.state === 'no', 'an unanswered ask quiet that long is gone')
+  ok(mateView(ps, q, CH, 'mateA', t, SQUADS).state === 'yes', 'and the yes reads yes when its page polls again')
+  ok(hostView(ps.get(CH), t + CRU_INVITE.STALE_YES_MS + 1)!.mates.find(m => m.id === 'mateA')!.state === 'no', 'a yes quiet past STALE_YES_MS is gone')
 }
 
 console.log(`crucible-invite: ${pass} passed, ${fails.length} failed`)

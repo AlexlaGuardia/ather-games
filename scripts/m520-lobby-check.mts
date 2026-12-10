@@ -151,9 +151,13 @@ async function until(p: Page, f: () => Promise<boolean>, capS: number): Promise<
   const asked = await until(G, async () => !!(await G.$('[data-cru-invite-yes]')), 60)
   ok(asked && await click(G, '[data-cru-invite-yes]'), `l5. G hears the invite and says yes (${asked})`)
   const gUp = await until(G, async () => { const l = await lobby(G); return !!l?.open && (l as any).role === 'mate' && !!(await G.$('[data-testid="cru-lobby"][data-dressing="crucible"] [data-cru-lobby-bar][data-role="mate"]')) }, 30)
+  // the mate's invite state through the stage's first frames (s2 run 1: G's poll stalled past the 10 s stale window -> 'no')
+  const tG = Date.now(), trail: string[] = []; let lastS = ''
+  const gTrail = setInterval(() => { void G.evaluate(() => (window as any).__cruQueue?.()?.invite?.state ?? 'null').then(s => { if (s !== lastS) { trail.push(`${((Date.now() - tG) / 1000).toFixed(0)}s:${s}`); lastS = s } }).catch(() => {}) }, 1000)
   const gBoth = await until(G, async () => ((await lobby(G))?.seats ?? 0) >= 2 && ((await G.evaluate(() => (window as any).__landingStage?.info?.()?.bodies?.length ?? 0)) >= 2), 120)
   await until(G, () => G.evaluate(() => document.querySelectorAll('[data-testid="lobby-keeper"],[data-testid="lobby-member"],[data-testid="lobby-slot"]').length === 4), 30)
   const G1 = await lobby(G)
+  clearInterval(gTrail); console.log('  G invite trail', trail.join(' '))
   const gDom = await G.evaluate(() => ({
     launch: !!document.querySelector('[data-cru-launch],[data-cru-launch-now]'), abort: !!document.querySelector('[data-cru-abort]'),
     prompt: !!document.querySelector('[data-cru-invite]'), clock: document.querySelector('[data-cru-clock]')?.textContent ?? '',

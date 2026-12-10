@@ -18,6 +18,9 @@ export const CRU_INVITE = {
   ANSWER_MS: 30_000,
   /** a page (host or mate) that has not polled for this long has gone */
   STALE_MS: 10_000,
+  /** M520 s2: a mate who said YES stands in the lobby (a 3D stage over the world): its first frames can stall the page's poll for
+   *  seconds (shader compile), so a yes keeps its seat this long without a poll before it counts as gone */
+  STALE_YES_MS: 30_000,
   /** a party is forgotten this long after its last poll */
   KEEP_MS: 120_000,
 } as const
@@ -45,7 +48,7 @@ const nm = (v: unknown) => (typeof v === 'string' ? v.replace(/[^\p{L}\p{N} _'.-
 export function mateState(m: PartyMate, p: CruParty, now: number): MateState {
   if (m.state === 'no') return 'no'
   if (m.state === 'asked' && now - p.at >= CRU_INVITE.ANSWER_MS) return 'no'
-  if (now - m.seen > CRU_INVITE.STALE_MS && !(m.state === 'asked' && m.seen === p.at)) return 'no'
+  if (now - m.seen > (m.state === 'yes' ? CRU_INVITE.STALE_YES_MS : CRU_INVITE.STALE_MS) && !(m.state === 'asked' && m.seen === p.at)) return 'no'
   return m.state
 }
 
