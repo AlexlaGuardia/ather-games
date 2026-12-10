@@ -30,7 +30,7 @@ export interface PaintMarks {
 }
 
 /** squared Euclidean distance transform (Felzenszwalb-Huttenlocher), in place over rows then columns; f = 0 on the targets, INF elsewhere */
-function edt2(f: Float64Array, nx: number, nz: number) {
+export function edt2(f: Float64Array, nx: number, nz: number) {   // M527 s2: city-place.ts's built bound reads it too
   const n = Math.max(nx, nz), g = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), zz = new Float64Array(n + 1)
   const pass = (len: number, get: (k: number) => number, set: (k: number, x: number) => void) => {
     for (let q = 0; q < len; q++) g[q] = get(q)
