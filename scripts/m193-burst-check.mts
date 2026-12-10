@@ -10,7 +10,7 @@
 // and the node side logs every finished request; each event prints what happened within +-250 ms of it.
 // CANARY: a DOM 1-px dashed pale line at y=300 shows for 250 ms once per phase; the run FAILS if the detector misses any canary
 // (proves the screencast -> jpeg -> detector path sees a real 1-px line). Canary rows are excluded from the event list.
-//   npx tsx scripts/seeded-edesk.mts m193-burst [--gl=d3d12] [--out=<dir>] [url=https://ather.games]
+//   npx tsx scripts/seeded-edesk.mts m193-burst [--gl=d3d12] [--out=<dir>] [--T=24] [--cover=0.35] [url=https://ather.games]   (--T/--cover: detector sensitivity)
 // Hit frames + crops go to --out (default /home/ajin/edesk-out/m193-burst-hits), summary.json beside them.
 import puppeteer from 'puppeteer-core'
 import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
@@ -149,7 +149,7 @@ try {
   const rafIn = (a: number, b: number) => probe.frames.filter(f => f.t >= a && f.t < b)
   console.log(`CAPTURE ${frames.length} frames · screencast fps load ${fps('load')} stand ${fps('stand')} turn ${fps('turn')} walk ${fps('walk')} · game rAF fps after load ${(rafIn(loadEnd, Date.now()).length / ((Date.now() - loadEnd) / 1000)).toFixed(1)}${probe.info.lost ? ` · CONTEXT LOST at +${((probe.info.lost - nav0) / 1000).toFixed(1)} s` : ''}`)
   const rows: RowHit[][] = []
-  for (const f of frames) { const { data, info } = await sharp(f.file).greyscale().raw().toBuffer({ resolveWithObject: true }); rows.push(scanLines(new Uint8Array(data.buffer, data.byteOffset, data.length), info.width, info.height, { edge: 3 })) }
+  for (const f of frames) { const { data, info } = await sharp(f.file).greyscale().raw().toBuffer({ resolveWithObject: true }); rows.push(scanLines(new Uint8Array(data.buffer, data.byteOffset, data.length), info.width, info.height, { edge: 3, T: Number(arg('T') ?? 24), minCover: Number(arg('cover') ?? 0.35) })) }
   const inCanary = (f: { t: number }) => canaries.some(c => f.t >= c.t0 - 100 && f.t <= c.t1 + 300)
   // canary proof: each canary window has a frame with a line at CANARY_Y +-1
   let canaryMiss = 0
