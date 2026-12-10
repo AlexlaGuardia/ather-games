@@ -340,7 +340,8 @@ try {
   await p.evaluate(() => (window as any).__drive.seat()); await poll(async () => (await car()).mode === 'foot', 6000)
   ok(await talkTo(/Did he say where\?/), 'T9 at the desk: "Did he say where?"')
   const t9 = await text()
-  ok(t9.includes(`She sees ${who} coming and puts the pen down.`) && !/the Player/.test(t9), `T9 scene with the chosen name (${who})`)
+  // M523 s3 (lark 12-10a F2, signed 12-10): the scene is narration to the keeper ('you'), no name and never 'the Player'
+  ok(t9.includes('She sees you coming and puts the pen down.') && !/the Player/.test(t9) && !t9.includes(`She sees ${who} coming`), `T9 scene as narration, no name (${who})`)
   await sleep(600); await shot('h-t9.png')
   ok(await click('No.'), 'the Player answers "No."'); await sleep(600)
   ok(/No\. He wouldn't\. Not to me\./.test(await text()), 'T9: "No. He wouldn\'t. Not to me."')
@@ -350,7 +351,7 @@ try {
   ok(/The old gate in the square skips you across\./.test(await text()), 'T10: the old gate in the square')
   await click('…'); await sleep(600)
   const t10 = await text()
-  ok(t10.includes(`She taps the map on her desk, once, in a place ${who} can't read.`), 'T10 scene with the chosen name')
+  ok(t10.includes("She taps the map on her desk, once, at a spot you can't make out.") && !/the Player/.test(t10), 'T10 scene as narration (12-10a F2)')
   await shot('i-t10.png')
   await watchText()
   await click('…')
