@@ -2,7 +2,9 @@
 // sees each hint once, at the moment it comes up, never at first load. This check (desktop 1280x800, no owner key, never the Wilds):
 //   1. a fresh keeper on the spine is born -> the continent decides the newborn (open.hudTips.v1 newborn:true). The chip tips are
 //      M517's (m517-hud-tips-check); this throwaway profile marks them seen so the moment tips are the only ones owed.
-//   2. SEEDS the spine just past Greg's T13 (act 4, glade, split=main: m402-s4 walks it) -> the Ather page, in the Glade.
+//   2. SEEDS the spine at act 5, Greg's ask answered (s1b: act 4 split=main points its marker at the Glade's gate, which then goes
+//      STRAIGHT out ('E · the gate', no fold map), so the gate tip is rightly not owed there; from act 5 the gate IS the fold map)
+//      -> the Ather page, in the Glade.
 //   3. no moment tip at first load / under the Click-to-play card; set down away from Greg + the gate: still none.
 //   4. set down at Greg -> the 'ground' tip (verbatim); 5. at the gate -> the 'gate' tip (verbatim); each once.
 //   6. reload, at Greg + the gate again: no tip (saved per keeper).
@@ -55,13 +57,14 @@ try {
   ok(await poll(async () => /\/shimmer\/open\/continent/.test(p.url()), 120000), `newborn on the spine is sent to the continent (${p.url()})`)
   ok(await poll(() => ev(`Object.keys(localStorage).some(k => k.endsWith('open.hudTips.v1') && /"newborn":true/.test(localStorage.getItem(k) || ''))`), 240000), 'decided a newborn at continent mount (open.hudTips.v1 newborn:true)')
   ok((await recs()).every(r => !r.id || !r.moment), 'no moment tip on the continent')
-  // 2 · SEED (this throwaway profile only): the chip tips seen (M517's to prove), the spine just past T13 (split=main, in the Glade)
+  // 2 · SEED (this throwaway profile only): the chip tips seen (M517's to prove), the spine at act 5 with Greg's ask answered (the
+  // marker is on Brightstead's tower, no spot in the Glade, so the tutorial guide is off and the Glade's gate opens the fold map)
   const seeded = await p.evaluate((chips: string[]) => { let pre: string | null = null; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.spine.v1')) pre = k.slice(0, -'open.spine.v1'.length) }
     if (pre === null) return false
     localStorage.setItem(pre + 'open.hudTips.v1', JSON.stringify({ done: chips, newborn: true }))
-    localStorage.setItem(pre + 'open.spine.v1', JSON.stringify({ v: 1, act: 4, done: false, intro: true, runs: 1, best: 30, last: 30, verdict: null, arrived: true, noteRead: true, inspected: true, drove: true, galeHaven: true, hollis: true, gifted: false, told: false, piece: 0, glade: true, split: 'main' }))
+    localStorage.setItem(pre + 'open.spine.v1', JSON.stringify({ v: 1, act: 5, done: false, intro: true, runs: 1, best: 30, last: 30, verdict: null, arrived: true, noteRead: true, inspected: true, drove: true, galeHaven: true, hollis: true, gifted: false, told: false, piece: 0, glade: true, split: 'tour', asked: true }))
     localStorage.setItem(pre + 'open.keeper.name.v1', 'Ash'); return true }, CHIPS)
-  ok(seeded, 'seeded: chip tips seen, the spine past T13 (act 4, Glade, split=main)')
+  ok(seeded, 'seeded: chip tips seen, the spine at act 5, Greg asked (Glade gate = the fold map)')
   await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(async () => (await A('zone')) === 'glade', 240000), `the Ather page, in the Glade (zone ${await A('zone')})`)
   ok(await poll(() => p.evaluate(() => !!(window as any).__glade), 60000), 'the Glade is drawn')
