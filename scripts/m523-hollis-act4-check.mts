@@ -6,7 +6,9 @@
 //   3 the four lines word for word; line 4 shown -> the tracker reads "Take the old gate in the square.", marker on the gate
 //   4 Leave, E again: the repeat bark, no panel; no repair order opened (repair save untouched)
 // Words come from shared/act4-hollis-lines.ts (its own test diffs them against the canon files).
-//   npx tsx scripts/m523-hollis-act4-check.mts [--url https://ather.games] [--out docs/looks/m523-s3-2026-12-10]
+//   npx tsx scripts/m523-hollis-act4-check.mts [--url https://ather.games] [--out docs/looks/m523-s3-2026-12-10] [--face]
+// --face (M523 s4 look): once the talk is up the keeper steps FACE_BACK m out in front of his stand spot, FACING the shop (s3 faced down the road), shots
+//   taken as locked play (pointer lock reported held, so no 'Click to resume' pill: headless chromium cannot take a real lock)
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
@@ -18,6 +20,7 @@ import { HOLLIS_BARK } from '../src/app/shimmer/open/shared/hollis-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m523-s3-2026-12-10'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
+const FACE = process.argv.includes('--face'), FACE_BACK = Number(flag('--face-back', '2.6'))
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
 const errs: string[] = []
@@ -29,7 +32,8 @@ try {
   const S = () => p.evaluate(() => (window as any).__spine?.state())
   const T = () => p.evaluate(() => (window as any).__spine?.target())
   const text = () => p.evaluate(() => document.body.innerText) as Promise<string>
-  const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}`, type: 'jpeg', quality: 82 }) } catch { /* slow frame */ } }
+  const lockLook = () => p.evaluate(() => { const c = document.querySelector('canvas'); Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => c }); document.dispatchEvent(new Event('pointerlockchange')) })
+  const shot = async (n: string) => { if (FACE) { await lockLook().catch(() => {}); await sleep(700) } try { await p.screenshot({ path: `${out}/${n}`, type: 'jpeg', quality: 82 }) } catch { /* slow frame */ } }
   const bubble = () => p.evaluate(() => { const b = document.querySelector('[data-talk-bubble]'); if (!b) return null
     const sc = b.querySelector('[data-talk-scene]')?.textContent ?? ''; const all = b.textContent ?? ''
     return { scene: sc, text: (b.textContent ?? '').replace(sc, '').replace(/Hollis$/, '').trim(), all } }) as Promise<{ scene: string; text: string; all: string } | null>
@@ -81,6 +85,15 @@ try {
   ok(await atDoor(), "in reach of Hollis's door")
   await p.keyboard.press('KeyE')
   ok(await waitFor(clk, async () => !!(await bubble()), { gameS: 8 }), 'E opens a talk')
+  // --face: the talk camera aims at his stand spot (door-folk standOf: 0.8 m out, 1.5 m to the door's side; the spine's 'hollis' spot);
+  //   step back FACE_BACK m from that spot, out from the wall, so the stand spot sits in front of the shop in frame
+  if (FACE && shop) {
+    const H = await p.evaluate(() => (window as any).__spine?.spot?.()) as { x: number; z: number } | null
+    if (H) { const fx = Math.cos(shop.yaw), fz = Math.sin(shop.yaw), miss = (ux: number, uz: number) => Math.min(...[1, -1].map(sg => Math.hypot(shop.at.x + ux * 0.8 - uz * 1.5 * sg - H.x, shop.at.z + uz * 0.8 + ux * 1.5 * sg - H.z)))
+      const u = miss(fx, fz) <= miss(-fx, -fz) ? { x: fx, z: fz } : { x: -fx, z: -fz }
+      console.log(`face: stand ${H.x.toFixed(1)},${H.z.toFixed(1)} out ${u.x.toFixed(2)},${u.z.toFixed(2)} (miss ${Math.min(miss(fx, fz), miss(-fx, -fz)).toFixed(2)} m)`)
+      await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), H.x + u.x * FACE_BACK, H.z + u.z * FACE_BACK, Math.atan2(u.x, u.z))
+      await sleep(2500) } else console.log('face: no hollis spot') }
   const b0 = await bubble(), o0 = await opts()
   ok(b0?.scene === ACT4_HOLLIS_SCENE && !(b0?.all ?? '').includes(HOLLIS_BARK.ambient), `2 his act-4 talk opens on the scene, not the ambient bark (${JSON.stringify(b0)})`)
   ok(o0.length === 1 && o0[0] === ACT4_HOLLIS_ASK, `2 the keeper's ask (${JSON.stringify(o0)})`)
