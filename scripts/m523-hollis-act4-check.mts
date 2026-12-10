@@ -91,7 +91,8 @@ try {
   const outOf = (H: { x: number; z: number }) => { if (!shop) return null; const fx = Math.cos(shop.yaw), fz = Math.sin(shop.yaw), miss = (ux: number, uz: number) => Math.min(...[1, -1].map(sg => Math.hypot(shop.at.x + ux * 0.8 - uz * 1.5 * sg - H.x, shop.at.z + uz * 0.8 + ux * 1.5 * sg - H.z)))
     return miss(fx, fz) <= miss(-fx, -fz) ? { x: fx, z: fz } : { x: -fx, z: -fz } }
   if (BODY && shop) {
-    const H = await p.evaluate(() => (window as any).__spine?.spot?.()) as { x: number; z: number } | null, u = H && outOf(H)
+    const H = await p.evaluate(() => ((window as any).__doorFolk?.all?.() ?? []).find((t: { key: string }) => t.key === 'front:manatech') ?? null) as { x: number; z: number } | null, u = H && outOf(H)
+    console.log(`body: stand ${H ? `${H.x.toFixed(1)},${H.z.toFixed(1)}` : 'none'} out ${u ? `${u.x.toFixed(2)},${u.z.toFixed(2)}` : '-'}`)
     if (H && u) { await clickIn(); await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), H.x + u.x * 5, H.z + u.z * 5, Math.atan2(u.x, u.z)) }   // footTp's yaw as --face uses it: facing the shop
     ok(await waitFor(clk, drawn, { gameS: 6 }), 'M535 his figure is drawn at the manatech door (not an empty spot)')
     ok(await waitFor(clk, async () => ((await pose())?.lean ?? 0) > 0.2, { gameS: 6 }), `M535 bent over the casing from the street (${JSON.stringify(await pose())})`)
@@ -103,7 +104,7 @@ try {
   // --face: the talk camera aims at his stand spot (door-folk standOf: 0.8 m out, 1.5 m to the door's side; the spine's 'hollis' spot);
   //   step back FACE_BACK m from that spot, out from the wall, so the stand spot sits in front of the shop in frame
   if ((FACE || BODY) && shop) {
-    const H = await p.evaluate(() => (window as any).__spine?.spot?.()) as { x: number; z: number } | null
+    const H = await p.evaluate(() => (window as any).__spine?.spot?.('hollis')) as { x: number; z: number } | null   // M535: spot takes the target (no arg = null: --face never stepped back)
     if (H) { const fx = Math.cos(shop.yaw), fz = Math.sin(shop.yaw), miss = (ux: number, uz: number) => Math.min(...[1, -1].map(sg => Math.hypot(shop.at.x + ux * 0.8 - uz * 1.5 * sg - H.x, shop.at.z + uz * 0.8 + ux * 1.5 * sg - H.z)))
       const u = miss(fx, fz) <= miss(-fx, -fz) ? { x: fx, z: fz } : { x: -fx, z: -fz }
       console.log(`face: stand ${H.x.toFixed(1)},${H.z.toFixed(1)} out ${u.x.toFixed(2)},${u.z.toFixed(2)} (miss ${Math.min(miss(fx, fz), miss(-fx, -fz)).toFixed(2)} m)`)
