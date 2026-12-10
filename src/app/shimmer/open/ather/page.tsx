@@ -19,6 +19,7 @@ import { OwnerReady } from '../shared/owner-ready'
 import { tuneAsked, tuneAllowed } from '../shared/tune-gate'
 import { PerfGauge, PerfGaugeProbe } from '../shared/perf-gauge'   // M283: the owner's perf gauge (Backquote)
 import { LoadScreen } from '../shared/load-screen'
+import { ClickToPlayCard, markClickPlayed, useClickPlayed } from '../shared/click-to-play'   // BETA M515 s3: the plot's first-load card = the shared Hearth card (signed lark 12-09d)
 import { loadMeter, hintFor, TILE_BYTES } from '../shared/load-progress'   // M187
 import { outcomeOf } from '../shared/zone-champ'   // BETA M348 s5: a mate's outcome of a settlement's infection
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -459,7 +460,9 @@ function AtherSliceGame() {
   const [isLocked, setLocked] = useState(false)
   const [isTouch, setIsTouch] = useState(false)
   const [introSeen, setIntroSeen] = useState(false)
-  const [played, setPlayed] = useState(false)   // locked once: after that an unlocked screen says 'click to resume', not the whole intro
+  const [lockedOnce, setPlayed] = useState(false)   // locked once: after that an unlocked screen says 'click to resume', not the whole intro
+  const clickPlayed = useClickPlayed()   // BETA M515 s3: the tab session's first click/lock (sessionStorage): the card shows once a session, on the plot or the continent
+  const played = lockedOnce || clickPlayed
   useEffect(() => setIsTouch(isTouchOnly()), [])
   const padKind = usePadKind()   // M186: a controller in use hides the click-to-play card (a pad never takes pointer lock)
   const padGlyph = usePadGlyph()   // M186 s2: with a pad in hand the prompts name its button, not 'E'
@@ -670,7 +673,7 @@ function AtherSliceGame() {
   // the anchor tile's centre in continent coords (the fog grid and the continent map add it to world coords)
   const tileOff = useMemo(() => tileCentreWorld({ source: { x0: 770, y0: 420, x1: 870, y1: 520, mPerPx: 10 } } as Wilds['meta']), [])
   useEffect(() => {
-    const ch = () => { locked.current = !!document.pointerLockElement; setLocked(locked.current); if (locked.current) setPlayed(true) }
+    const ch = () => { locked.current = !!document.pointerLockElement; setLocked(locked.current); if (locked.current) { setPlayed(true); markClickPlayed() } }
     document.addEventListener('pointerlockchange', ch)
     return () => document.removeEventListener('pointerlockchange', ch)
   }, [])
@@ -3022,7 +3025,7 @@ function AtherSliceGame() {
       )}
       <Canvas
         camera={{ fov: 75, near: 0.05, far: 900, position: [HOME_LANDING.x, 3, HOME_LANDING.z] }}
-        onClick={(e) => { if (!panel && !isTouch && !isBuilding()) lockPointer(e.target as HTMLCanvasElement) }}
+        onClick={(e) => { if (!panel && !isTouch && !isBuilding()) { markClickPlayed(); lockPointer(e.target as HTMLCanvasElement) } }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         shadows={sunShadows ? 'percentage' : false}   // BETA M286 s4: the ONE sun shadow (shared/sun-shadow-view.ts); r3f owns shadowMap.enabled
         // M44 (profile dcff05b4): three's checkShaderErrors reads getProgramInfoLog/getShaderInfoLog after EVERY link, a SYNC
@@ -3255,16 +3258,7 @@ function AtherSliceGame() {
         <div style={{ position: 'absolute', left: '50%', top: '42%', transform: 'translateX(-50%)', padding: '7px 16px', borderRadius: 999, background: 'rgba(12,16,20,0.66)', color: '#f4efe2', font: '600 12px system-ui', letterSpacing: '0.16em', textTransform: 'uppercase', pointerEvents: 'none' }}>Click to resume</div>
       )}
       {!isLocked && !panel && !isTouch && !padKind && !played && !building && !walkStep && (   /* BETA M531 s1b: never over the builder either (keys walk + E opens it unlocked) */
-        <div data-intro-card style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
-          <div style={{ padding: '18px 24px', borderRadius: 10, background: 'rgba(12,16,20,0.72)', color: '#eef3f6', font: '14px system-ui, sans-serif', lineHeight: 1.6, textAlign: 'center', maxWidth: 540 }}>
-            <div style={{ font: '600 13px system-ui', letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 6 }}>Ather · your plot and the Wilds</div>
-            Click to play<br />
-            WASD move · Space jump (again in the air) / climb · Shift slide · E use · M map · Esc release
-            <div style={{ opacity: 0.7, fontSize: 12, marginTop: 6 }}>
-              The gate ahead is the fold map: travel to the Wilds, your waymarks, or out through a city's door in Athernyx. Gregory, at Moonwell Glade in the Wilds, sells the ground under the mist. In the Wilds the Hollows wander: R draws the Repeater (tap again to reload, hold R to put it away), click to shoot, walk over grey matter to take it. Hands free, click a tree to prune it. F plants a waymark, H walks home, I opens your bag.
-            </div>
-          </div>
-        </div>
+        <div data-intro-card style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}><ClickToPlayCard /></div>   /* BETA M515 s3: the Hearth card, signed words; was a dark box + a paragraph of controls */
       )}
     </div>
   )

@@ -41,6 +41,13 @@ async function main() {
   ok(/pointerEvents: 'none'/.test(card), 's2: clicks pass through the card to the game (the click that retires it)')
   ok(!/rgba\(12,16,20/.test(card), 's2: the dark pill styling is gone')
   ok(M.COPY.title.length > 0 && M.COPY.title.length <= 24 && M.COPY.sub.length > 0 && M.COPY.sub.length <= 60, 's2: short title, one short subline')
+  // 4b. s3: the plot (ather) page's own first-load box is the same shared card, once a session, never over the builder
+  const ather = readFileSync(join(__dirname, '../ather/page.tsx'), 'utf8')
+  ok(/<div data-intro-card[^\n]*><ClickToPlayCard \/><\/div>/.test(ather), 's3 ather: the intro card is the shared ClickToPlayCard')
+  ok(!/Ather · your plot and the Wilds<\/div>\s*\n\s*Click to play/.test(ather), 's3 ather: the old dark box + controls paragraph is gone')
+  ok(/!played && !building && !walkStep && \(\s*\/\*[^\n]*\n\s*<div data-intro-card/.test(ather), 's3 ather: card only while not played, never over the builder (M531 s1b)')
+  ok(/const played = lockedOnce \|\| clickPlayed/.test(ather), 's3 ather: played = this page locked OR the tab session already clicked')
+  ok(/if \(locked\.current\) \{ setPlayed\(true\); markClickPlayed\(\) \}/.test(ather) && /markClickPlayed\(\); lockPointer\(/.test(ather), 's3 ather: a lock or a canvas click marks the session')
   // 5. s3 words: COPY is the SIGNED lark batch 12-09d, MAIN lines, word for word (read from the canon file)
   const canonP = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-09d.md'
   let canon = ''; try { canon = readFileSync(canonP, 'utf8') } catch { /* no canon checkout here */ }

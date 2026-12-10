@@ -78,6 +78,29 @@ try {
   const after = await p.evaluate(`window.__m515.filter(r => r.at > ${tClick} + 1)`) as { at: number; card: boolean; pill: boolean }[]
   const off = after.findIndex(r => !r.card)
   ok(off >= 0 && !after.slice(off).some(r => r.card), `the card never reappeared after the first click, through Esc + re-lock (${JSON.stringify(after.map(r => (r.card ? 'C' : '') + (r.pill ? 'P' : '') || '-'))})`)
+  // 4. s3: the plot page (ather) in the SAME tab session: its first-load card is the same shared card, so it stays retired there too
+  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await waitFor(clk, async () => (await p.evaluate(`!!document.querySelector('canvas')`)) as boolean, { gameS: 20, capRealS: 300 })
+  await waitGameSeconds(clk, 4, { minRealS: 2 })
+  const plot = await p.evaluate(`window.__m515.filter(r => r.path.includes('/ather'))`) as { card: boolean; pill: boolean }[]
+  ok(plot.length > 0 && plot.every(r => !r.card) && !(await p.evaluate(`!!document.querySelector('[data-intro-card]')`)), `s3: the plot page in the same tab session never shows the card (${JSON.stringify(plot.map(r => (r.card ? 'C' : '') + (r.pill ? 'P' : '') || '-'))})`)
+  // 5. s3: a NEW tab (fresh session, same keeper) on the plot: the card is the shared Hearth card with the signed words, not the old dark box
+  const p2: Page = await p.browserContext().newPage()
+  await p2.setViewport({ width: 1280, height: 800 })
+  p2.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  await p2.evaluateOnNewDocument('window.__name = (f) => f')
+  const clk2 = await installGameClock(p2)
+  await p2.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  const plotCard = () => p2.evaluate(`(() => ({ intro: !!document.querySelector('[data-intro-card] [data-click-play]'), text: document.querySelector('[data-intro-card]')?.textContent ?? null,
+      hearth: !!document.querySelector('[data-intro-card] .hearth-root'), oldBox: document.body.innerText.includes('your plot and the Wilds') }))()`) as Promise<{ intro: boolean; text: string | null; hearth: boolean; oldBox: boolean }>
+  const pu = await waitFor(clk2, async () => (await plotCard()).intro, { gameS: 60, capRealS: 400 })
+  await waitGameSeconds(clk2, 3, { minRealS: 2 })
+  const pc = await plotCard()
+  ok(pu.ok && pc.intro && pc.hearth && pc.text === SIGNED.title + SIGNED.sub && !pc.oldBox, `s3: a new tab's plot shows the Hearth card with the signed words, no old box (${JSON.stringify(pc)})`)
+  await p2.screenshot({ path: `${out}/plot-click-to-play-1280.jpg`, type: 'jpeg', quality: 85 })
+  await p2.mouse.click(640, 520)
+  const pg = await waitFor(clk2, async () => !(await plotCard()).intro, { gameS: 5, capRealS: 120 })
+  ok(pg.ok, `s3: the first click on the plot retires it`)
   ok(errs.length === 0, `no page errors (${errs.slice(0, 3).join(' | ')})`)
 } finally { await br.close() }
 console.log(fails ? `${fails} FAIL` : 'ALL PASS')
