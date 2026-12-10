@@ -1,0 +1,417 @@
+{
+ "run": 1,
+ "spot": {
+  "X0": -141,
+  "X1": -135,
+  "Z0": 110,
+  "Z1": 116
+ },
+ "beats": [
+  {
+   "n": 1,
+   "name": "loaded",
+   "note": "the plot, before planning",
+   "shot": "r1-01-loaded.jpg",
+   "s": {
+    "on": false,
+    "tool": "look",
+    "view": {
+     "x": 0,
+     "z": 0,
+     "h": 22,
+     "yaw": 0
+    },
+    "panels": [
+     "roster-prompt-frame"
+    ],
+    "hud": [
+     "hotbar: 40 1 1 2 3 4 5 6 7 8",
+     "compass: NW N NE E SE S SW W NW N NE 225°",
+     "clock: ☀14:00 · daypinned",
+     "status: the Green Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word",
+     "prompt: Click the glowing dial to see what your tool is for."
+    ],
+    "hint": "",
+    "bom": "",
+    "bomLines": [],
+    "catalog": null,
+    "placing": false,
+    "plan": [],
+    "locked": false,
+    "gap": 3583,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 0,
+    "brick": 0,
+    "pane": 0,
+    "log": 40
+   },
+   "errs": 0
+  },
+  {
+   "n": 2,
+   "name": "a-ghost",
+   "note": "the Pad on the pointer",
+   "shot": "r1-02-a-ghost.jpg",
+   "s": {
+    "on": true,
+    "tool": "look",
+    "view": {
+     "x": -138.8089301576774,
+     "z": 112.1910698423226,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "",
+    "bom": "",
+    "bomLines": [],
+    "catalog": null,
+    "placing": true,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools"
+    ],
+    "locked": false,
+    "gap": 433,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 0,
+    "brick": 0,
+    "pane": 0,
+    "log": 40
+   },
+   "errs": 0
+  },
+  {
+   "n": 3,
+   "name": "a-planned",
+   "note": "a Rinn Pad set from planning",
+   "shot": "r1-03-a-planned.jpg",
+   "s": {
+    "on": true,
+    "tool": "look",
+    "view": {
+     "x": -139.16672618473086,
+     "z": 111.83327381526914,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "messages: Rinn Pad planned · Build on the plan card pays for it and raises it",
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "Pick something to build · drag to move · wheel to zoom · WASD · Q Z turn [erase-target=null]",
+    "bom": "PLAN · 1 PAD · MATERIALS 16 / 16 Goldwood Log 1 x Rinn Pad Everything is here. Edit Cancel plan Build",
+    "bomLines": [
+     {
+      "id": "goldwood_log",
+      "need": 16,
+      "have": 40,
+      "short": "false"
+     }
+    ],
+    "catalog": null,
+    "placing": false,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-bom",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools",
+     "data-build-hint"
+    ],
+    "locked": false,
+    "gap": 100,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 0,
+    "brick": 0,
+    "pane": 0,
+    "log": 40
+   },
+   "errs": 0
+  },
+  {
+   "n": 4,
+   "name": "b-cancelled",
+   "note": "Cancel plan",
+   "shot": "r1-04-b-cancelled.jpg",
+   "s": {
+    "on": true,
+    "tool": "look",
+    "view": {
+     "x": -139.16672618895777,
+     "z": 111.8332738110422,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "messages: Plan thrown away. What stands is as it was.",
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "Pick something to build · drag to move · wheel to zoom · WASD · Q Z turn [erase-target=null]",
+    "bom": "",
+    "bomLines": [],
+    "catalog": null,
+    "placing": false,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools",
+     "data-build-hint"
+    ],
+    "locked": false,
+    "gap": 67,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 0,
+    "brick": 0,
+    "pane": 0,
+    "log": 40
+   },
+   "errs": 0
+  },
+  {
+   "n": 5,
+   "name": "c-ghost",
+   "note": "the Pad on the pointer",
+   "shot": "r1-05-c-ghost.jpg",
+   "s": {
+    "on": true,
+    "tool": "look",
+    "view": {
+     "x": -138.8089301576774,
+     "z": 112.1910698423226,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "",
+    "bom": "",
+    "bomLines": [],
+    "catalog": null,
+    "placing": true,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools"
+    ],
+    "locked": false,
+    "gap": 83,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 0,
+    "brick": 0,
+    "pane": 0,
+    "log": 40
+   },
+   "errs": 0
+  },
+  {
+   "n": 6,
+   "name": "d-built",
+   "note": "Build",
+   "shot": "r1-06-d-built.jpg",
+   "s": {
+    "on": true,
+    "tool": "look",
+    "view": {
+     "x": -139.16672618895777,
+     "z": 111.8332738110422,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "Pick something to build · drag to move · wheel to zoom · WASD · Q Z turn [erase-target=null]",
+    "bom": "",
+    "bomLines": [],
+    "catalog": null,
+    "placing": false,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools",
+     "data-build-hint"
+    ],
+    "locked": false,
+    "gap": 67,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 1,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 0,
+    "brick": 0,
+    "pane": 0,
+    "log": 24
+   },
+   "errs": 0
+  },
+  {
+   "n": 7,
+   "name": "e-raising",
+   "note": "the Pad raising after Build",
+   "shot": "r1-07-e-raising.jpg",
+   "s": {
+    "on": true,
+    "tool": "look",
+    "view": {
+     "x": -139.16672618895777,
+     "z": 111.8332738110422,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "Pick something to build · drag to move · wheel to zoom · WASD · Q Z turn [erase-target=null]",
+    "bom": "",
+    "bomLines": [],
+    "catalog": null,
+    "placing": false,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools",
+     "data-build-hint"
+    ],
+    "locked": false,
+    "gap": 67,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 1,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 0,
+    "brick": 0,
+    "pane": 0,
+    "log": 24
+   },
+   "errs": 0
+  }
+ ],
+ "errs": []
+}
