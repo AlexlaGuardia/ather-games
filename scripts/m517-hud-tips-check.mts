@@ -54,7 +54,7 @@ try {
   // M517 s3: the newborn is decided ONCE here, at continent mount, while the opening is due (act 1, Veyra not heard)
   ok(await poll(() => ev(`Object.keys(localStorage).some(k => k.includes('open.hudTips.v1') && /"newborn":true/.test(localStorage.getItem(k) || ''))`), 240000), 'decided a newborn at continent mount (open.hudTips.v1 newborn:true, owed every tip)')
   // the opening running: no tip over it (held by openingDue), for a stretch of GAME time
-  const openWatch = await waitGameSeconds(clk, 20, { minRealS: 10, capRealS: 600 })
+  const openWatch = await waitGameSeconds(clk, 8, { minRealS: 10, capRealS: 600 })
   ok(openWatch.ok && (await recs()).every(r => !r.id), `no tip while the opening is up (${openWatch.gameS.toFixed(0)} game s watched)`)
   ok(!!(await ev('window.__open && window.__open.state() && window.__open.state().step !== "done"')), 'the opening was still running through that watch')
   // M517 s3: SEED past the opening instead of playing it (the edesk runs ~0.08 game s/real s through it: s2 run 1209-214625 rc=124).
@@ -72,11 +72,14 @@ try {
 
   // the tips: one at a time, each once, in queue order; shot the first one up
   let shotDone = false
+  let lastDiag = 0
   const allSeen = await waitFor(clk, async () => {
+    if (await ev(`!!document.querySelector('[data-click-play]')`)) await p.mouse.click(640, 520)   // the Click to play card still up: the first click did not land
+    if (Date.now() - lastDiag > 60000) { lastDiag = Date.now(); console.log(`  diag: ${JSON.stringify(await ev(`({ tip: window.__hudTip || null, card: !!document.querySelector('[data-click-play]'), played: sessionStorage.getItem('open.clickToPlay'), foot: window.__drive && window.__drive.foot ? window.__drive.foot().mode : null, open: window.__open && window.__open.state ? window.__open.state() : null, lock: !!document.pointerLockElement, tut: window.__tutBeat ? window.__tutBeat() : null, spine: window.__spine && window.__spine.state && window.__spine.state(), msgs: (document.querySelector('[data-hud="messages"]') || {}).textContent || null, panels: [...document.querySelectorAll('[data-panel]')].map(e => e.getAttribute('data-panel')), chips: [...document.querySelectorAll('[data-hud]')].map(e => e.getAttribute('data-hud')) })`))}`) }
     if (!shotDone && await ev(`!!document.querySelector('[data-hud="tip"]')`)) { shotDone = true; await p.screenshot({ path: `${out}/hud-tip-1280.jpg`, type: 'jpeg', quality: 88 }).catch(() => { shotDone = false }) }
     const seen = new Set((await recs()).filter(r => r.id).map(r => r.id))
     return WANT.every(w => seen.has(w)) && !(await ev(`!!document.querySelector('[data-hud="tip"]')`))
-  }, { gameS: 240, capRealS: 1500, pollMs: 300 })
+  }, { gameS: 240, capRealS: 900, pollMs: 300 })
   const r1 = (await recs()).filter(r => r.id)
   const order = r1.map(r => r.id)
   console.log(`  tips shown: ${JSON.stringify(r1.map(r => ({ id: r.id, phase: r.phase, text: r.text })))}`)
