@@ -9,6 +9,7 @@ import { useFrame } from '@react-three/fiber'
 import { DAY } from '../shared/sky-palette'
 import { LEVERS, qualityTier } from '../shared/quality'
 import { fogCullDistance } from '../shared/fog-cull'
+import { OWN_SHADOW } from '../shared/sun-shadow'   // BETA M524
 import type { City, CityPartKind } from './city'
 
 const TINT: Record<CityPartKind, string> = {
@@ -105,12 +106,12 @@ function ChunkedCityView({ city }: { city: City }) {
       const shell = new THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>(geo, mat, ch.shell.length + ch.boxes.length), boxM: THREE.Matrix4[] = []
       ch.shell.forEach((pi, i) => { const p = city.parts[pi]; setPart(shell, i, o, c, p.x0, p.y0, p.z0, p.x1, p.y1, p.z1, TINT[p.kind], p.b) })
       for (const q of ch.boxes) { const r = enterBox(city, q.b, ch.detail); setPart(shell, q.at, o, c, r[0], r[1], r[2], r[3], r[4], r[5], TINT.wall, q.b); boxM.push(o.matrix.clone()) }
-      shell.receiveShadow = true; shell.castShadow = false; shell.renderOrder = CITY_RENDER_ORDER; shell.name = 'm502-city-shell'; shell.computeBoundingSphere()
+      shell.receiveShadow = true; shell.castShadow = false; shell.renderOrder = CITY_RENDER_ORDER; shell.name = 'm502-city-shell'; shell.userData[OWN_SHADOW] = true; shell.computeBoundingSphere()   // M524: its cast/recv are chunkLod's, never the sun scan's
       let detail: THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material> | null = null
       if (ch.detail.length) {
         detail = new THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>(geo, mat, ch.detail.length)
         ch.detail.forEach((pi, i) => { const p = city.parts[pi]; setPart(detail!, i, o, c, p.x0, p.y0, p.z0, p.x1, p.y1, p.z1, TINT[p.kind], p.b) })
-        detail.receiveShadow = true; detail.castShadow = true; detail.renderOrder = CITY_RENDER_ORDER; detail.visible = false; detail.name = 'm502-city-detail'; detail.computeBoundingSphere()
+        detail.receiveShadow = true; detail.castShadow = true; detail.renderOrder = CITY_RENDER_ORDER; detail.visible = false; detail.name = 'm502-city-detail'; detail.userData[OWN_SHADOW] = true; detail.computeBoundingSphere()
       }
       return { ch, shell, detail, boxM, near: false }
     })

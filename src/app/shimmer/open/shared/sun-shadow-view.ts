@@ -16,7 +16,7 @@ import * as THREE from 'three'
 import { loadGfx } from '../../play3d/gfx'
 import { useQualityTier, LEVERS } from './quality'   // BETA M310: High = a finer map, same box
 import { blobAnchors } from './blob-shadows-view'
-import { SUN_SHADOW, snapFocus, shouldRender, sunShadowLive, casterKind, pickKinds, casterScore, pickBodyMeshes } from './sun-shadow'
+import { SUN_SHADOW, snapFocus, shouldRender, sunShadowLive, casterKind, pickKinds, casterScore, pickBodyMeshes, scanSkips } from './sun-shadow'
 
 export type SunFocus = () => { x: number; y: number; z: number } | null
 type Probe = { off?: boolean; on: boolean; lit: boolean; renders: number; bodies: number; props: number; receivers: number; dropped: number; sources: number; copies: number; kinds?: number; cx: number; cz: number; map?: number }
@@ -95,7 +95,7 @@ export function useSunShadow(sunRef: React.RefObject<THREE.DirectionalLight | nu
     const srcs: Cand[] = [], props: Cand[] = []
     scene.traverse(o => {
       const m = o as THREE.Mesh
-      if (!m.isMesh || m.userData.sunCopy) return
+      if (!m.isMesh || scanSkips(m)) return   // M524: a copy, or a mesh that runs its own shadow LOD (city, plaza tower)
       if (bodies.has(o)) { const c = casting.has(o); if (m.castShadow !== c) m.castShadow = c; m.receiveShadow = false; if (c) nb++; return }
       const mats = Array.isArray(m.material) ? m.material : [m.material]
       const lit = mats.length > 0 && mats.every(LIT)

@@ -80,6 +80,13 @@ export function lightXY(p: THREE.Vector3, dir: THREE.Vector3): { x: number; y: n
 }
 
 /** does the map re-render this frame? */
+/** BETA M524 (Alex 12-10: Brightstead's buildings' shadows blinked): a mesh that runs its OWN shadow LOD (the M502 city shells /
+ *  detail, the M396 plaza tower: castShadow / receiveShadow by distance) carries userData.ownShadow, and the once-a-second scan
+ *  leaves both flags alone. Before, the scan dropped castShadow every 60 frames and the city put it back every second, so the map
+ *  caught the buildings casting on some renders and not on others. */
+export const OWN_SHADOW = 'ownShadow'
+export function scanSkips(o: THREE.Object3D): boolean { return !!(o.userData.sunCopy || o.userData[OWN_SHADOW]) }
+
 export function shouldRender(s: { moved: number; frame: number; sun: number; forced?: boolean }): boolean {
   if (s.sun < SUN_SHADOW.minSun) return false
   if (s.forced) return true

@@ -1,7 +1,7 @@
 // BETA M286 s4: the sun shadow's rules (sun-shadow.ts). npx tsx src/app/shimmer/open/shared/sun-shadow.test.ts
 import * as THREE from 'three'
 import { CORE_POSITION } from './core-sky'
-import { SUN_SHADOW, snapFocus, lightXY, texelOf, shouldRender, blobKeep, casterKind, pickKinds, casterScore, pickBodyMeshes } from './sun-shadow'
+import { SUN_SHADOW, snapFocus, lightXY, texelOf, shouldRender, blobKeep, casterKind, pickKinds, casterScore, pickBodyMeshes, scanSkips, OWN_SHADOW } from './sun-shadow'
 
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
@@ -74,6 +74,14 @@ ok(mono, 'ramps up toward the edge, never down')
   ok(has(4, 0) && !has(1, 3), 'round 1 before round 2: a far body\'s main mesh beats the keeper\'s 3rd')
   ok(pickBodyMeshes(bodies, 100).length === 8, 'a big budget: every mesh over the floor (4 keeper + 3 fox + 1)')
   ok(SUN_SHADOW.kindDraws + SUN_SHADOW.bodyDraws <= 15, 'the Wilds budget: kinds + bodies <= 15')
+}
+// M524: the scan keeps its hands off a mesh that runs its own shadow LOD (the city / plaza tower), and off the near-copies
+{
+  const own = new THREE.Mesh(); own.userData[OWN_SHADOW] = true
+  const copy = new THREE.Mesh(); copy.userData.sunCopy = true
+  ok(scanSkips(own), 'M524: an ownShadow mesh (city shell / detail, plaza tower) is skipped by the scan (its castShadow is its own)')
+  ok(scanSkips(copy), 'a near-copy is skipped')
+  ok(!scanSkips(new THREE.Mesh()), 'a plain prop is NOT skipped (its castShadow is still dropped)')
 }
 console.log(`sun-shadow.test: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)

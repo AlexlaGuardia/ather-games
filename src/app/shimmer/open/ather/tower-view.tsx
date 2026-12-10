@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { towerSurvivors, type PartKind, type Tower } from './tower'
+import { OWN_SHADOW } from '../shared/sun-shadow'   // BETA M524
 import { MoglinModel, furOf } from '../shared/moglin-model'   // M360 s4: the survivors graybox stands in the one Moglin body
 const WARM = new THREE.Color('#b39a78'), COLD = new THREE.Color('#7f8fa8')
 
@@ -65,7 +66,7 @@ export function TowerView({ tower, survivors: withSurvivors = true, probe = '__t
   }, [tower, probe])
   return (
     <>
-      <instancedMesh ref={ref} args={[geo, mat, tower.parts.length]} castShadow receiveShadow frustumCulled name={name} />
+      <instancedMesh ref={ref} args={[geo, mat, tower.parts.length]} castShadow receiveShadow frustumCulled name={name} userData={shadowR !== undefined ? { [OWN_SHADOW]: true } : undefined} />
       <group ref={survRef} name="m360-survivors">
         {survivors.map((s, k) => (
           <group key={s.id} position={[s.x, s.y, s.z]} rotation-y={s.yaw} userData={{ towerSurvivor: s.id }}>
