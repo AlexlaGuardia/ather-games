@@ -193,6 +193,9 @@ const planPad = async (label: string) => {
   const a = await aim({ x: S!.x, z: S!.z }); await beat(`${label}-ghost`, 'the Pad on the pointer'); await p.mouse.click(a.x, a.y); await sleep(1500)
 }
 ok(await enterPlan(), 'E at the table: planning')
+// s1b (review-M531 r1-03/r1-07: the 'Click to play' intro card sat over the builder): the builder is a mouse UI, no intro card over it.
+// This run never gets a pointer lock (headless), the same as a keeper who walked to the table on the keys and pressed E unlocked.
+ok(!(await has('[data-intro-card]')), 'no Click-to-play intro card over the builder')
 await view(S!.x, S!.z)
 ok((await bag()).log === LOG0, `seeded bag: ${LOG0} logs (${(await bag()).log})`)
 // 1. place a Pad from planning: nothing paid, nothing standing, on the card

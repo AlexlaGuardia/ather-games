@@ -3252,8 +3252,8 @@ function AtherSliceGame() {
       {!isLocked && !panel && !optionsOpen && !isTouch && !padKind && played && !building && !walkStep && (   /* M351 s2: never under a walkthrough lock */   /* M210 s1: not over the planning table's builder */
         <div style={{ position: 'absolute', left: '50%', top: '42%', transform: 'translateX(-50%)', padding: '7px 16px', borderRadius: 999, background: 'rgba(12,16,20,0.66)', color: '#f4efe2', font: '600 12px system-ui', letterSpacing: '0.16em', textTransform: 'uppercase', pointerEvents: 'none' }}>Click to resume</div>
       )}
-      {!isLocked && !panel && !isTouch && !padKind && !played && !walkStep && (
-        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
+      {!isLocked && !panel && !isTouch && !padKind && !played && !building && !walkStep && (   /* BETA M531 s1b: never over the builder either (keys walk + E opens it unlocked) */
+        <div data-intro-card style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
           <div style={{ padding: '18px 24px', borderRadius: 10, background: 'rgba(12,16,20,0.72)', color: '#eef3f6', font: '14px system-ui, sans-serif', lineHeight: 1.6, textAlign: 'center', maxWidth: 540 }}>
             <div style={{ font: '600 13px system-ui', letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 6 }}>Ather · your plot and the Wilds</div>
             Click to play<br />
