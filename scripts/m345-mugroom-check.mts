@@ -33,6 +33,15 @@ try {
     await p.evaluateOnNewDocument(() => { try { localStorage.setItem('ather:shimmer:birthRune', 'star') } catch { /* */ } })
     await p.goto(`${url}/shimmer/open/continent?hour=13${q}`, { waitUntil: 'load', timeout: 300000 })
     ok(await poll(async () => p.evaluate(() => !!(window as W).__drive?.footTp && !!(window as W).__drive?.foot), 300000), `${tag}: the continent is up`)
+    if (tag === 'game') {
+      // s3: a fresh keeper now wakes into the game OPENING (M432/M521), which moves the keeper and closed the panel mid-queue (12-10
+      // run: LEAVE gone 0.7 s after JOIN). Seed past it exactly as m517 s3 does (spine act 1, intro heard), then reload.
+      ok(await poll(async () => p.evaluate(() => Object.keys(localStorage).some(k => k.includes('open.spine.v1'))), 120000), `${tag}: the spine is written (seed past the opening)`)
+      await p.evaluateOnNewDocument(`(() => { try { for (const k of Object.keys(localStorage)) if (k.includes('open.spine.v1')) { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.act === 1 && !o.intro) { o.intro = true; localStorage.setItem(k, JSON.stringify(o)) } } } catch (e) {} })()`)
+      await p.reload({ waitUntil: 'load', timeout: 300000 })
+      ok(await poll(async () => p.evaluate(() => !!(window as W).__drive?.footTp && !!(window as W).__drive?.foot), 300000), `${tag}: reloaded past the opening`)
+      ok(!(await p.evaluate(() => !!((window as W).__open?.state?.() && (window as W).__open.state().step !== 'done'))), `${tag}: the opening is not running`)
+    }
     await sleep(2000); await p.keyboard.press('KeyW'); await sleep(800)
     return p
   }
