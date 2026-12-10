@@ -137,6 +137,7 @@ try {
   await q.mouse.click(640, 520)
   let freeMs = 0, lastT = 0
   const free = await waitFor(clk2, async () => {   // the HUD free (no hold) for a full tip cycle's worth of game time: a tip WOULD have shown by now
+    if (await evq(`!!document.querySelector('[data-click-play]')`)) await q.mouse.click(640, 520)   // M517 s4: the Click to play card came up after the first click (s4 run: it held the HUD the whole leg)
     const h = await evq('window.__hudTip || null') as { held: boolean } | null, t = Date.now()
     if (h && !h.held && lastT) freeMs += t - lastT
     lastT = t
