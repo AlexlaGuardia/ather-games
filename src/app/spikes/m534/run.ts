@@ -257,8 +257,8 @@ export async function runSpike(root: HTMLElement, status: (s: string) => void) {
     done: true,
   })
   status(`done: ${out.fps} fps`)
-  // keep drawing (a screenshot after done shows a live frame)
-  let l2 = 0
-  const idle = (now: number) => { const dt = l2 ? Math.min((now - l2) / 1000, 0.1) : 1 / 60; l2 = now; step(dt, now); renderer.render(scene, camera); requestAnimationFrame(idle) }
+  // draw a few more frames, then STOP (an uncapped loop left running starves Page.captureScreenshot: the first edesk run hung on it)
+  let l2 = 0, more = 5
+  const idle = (now: number) => { const dt = l2 ? Math.min((now - l2) / 1000, 0.1) : 1 / 60; l2 = now; step(dt, now); renderer.render(scene, camera); if (--more > 0) requestAnimationFrame(idle) }
   requestAnimationFrame(idle)
 }

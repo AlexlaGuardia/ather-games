@@ -21,7 +21,7 @@ const baseArgs = ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--
   ...(VSYNC ? [] : ['--disable-gpu-vsync', '--disable-frame-rate-limit']),
   ...(HW ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])]
 const env = (HW ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env) as Record<string, string>
-const launch = (extra: string[]) => puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', env, args: [...baseArgs, ...extra] })
+const launch = (extra: string[]) => puppeteer.launch({ protocolTimeout: 180000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', env, args: [...baseArgs, ...extra] })
 
 type Res = Record<string, unknown> & { done?: boolean; error?: string }
 const rows: Res[] = []
@@ -40,8 +40,10 @@ async function one(br: Browser, n: number, mode: string, gpu: string): Promise<R
     await p.waitForFunction('window.__m534 && window.__m534.done', { timeout: (SECS + 240) * 1000, polling: 1000 })
     const r = await p.evaluate(() => (window as unknown as { __m534: Res }).__m534) as Res
     const shot = `${out}/n${n}-${mode}-${gpu}.jpg`
-    await p.screenshot({ path: shot as `${string}.jpg`, type: 'jpeg', quality: 80 })
-    return { ...r, vis, shot, errs: errs.slice(0, 4) }
+    await new Promise(res => setTimeout(res, 1500))   // UI settle: the page stops drawing a few frames after done
+    let shotErr = ''
+    try { await Promise.race([p.screenshot({ path: shot as `${string}.jpg`, type: 'jpeg', quality: 80 }), new Promise((_, rej) => setTimeout(() => rej(new Error('shot timeout 60s')), 60000))]) } catch (e) { shotErr = String(e).slice(0, 80) }
+    return { ...r, vis, shot: shotErr ? `FAILED ${shotErr}` : shot, errs: errs.slice(0, 4) }
   } catch (e) {
     const st = await p.evaluate(() => JSON.stringify({ s: document.getElementById('m534-status')?.textContent, m: (window as unknown as { __m534?: unknown }).__m534 })).catch(() => '?')
     return { n, mode, gpu, error: String(e).slice(0, 120) + ' state=' + String(st).slice(0, 400), errs: errs.slice(0, 4) }
