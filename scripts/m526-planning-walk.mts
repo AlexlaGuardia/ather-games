@@ -51,7 +51,7 @@ await p.evaluateOnNewDocument('window.__name = (f) => f')
 // frame-gap meter: the worst rAF gap since the last read (a hitch = > 250 ms on this ~10-20 fps box)
 await p.evaluateOnNewDocument(`(function(){var l=0;window.__gap=0;function f(t){if(l&&document.visibilityState==='visible'){var g=t-l;if(g>window.__gap)window.__gap=g}l=t;requestAnimationFrame(f)}requestAnimationFrame(f)})()`)
 
-const EMPTY = RUN === 3
+const EMPTY = RUN === 4
 const inv = () => { const slots: unknown[] = Array(32).fill(null)
   if (!EMPTY) { slots[0] = { id: 'goldwood_plank', n: 99 }; slots[1] = { id: 'goldwood_plank', n: 99 }; slots[2] = { id: 'stone_brick', n: 99 }; slots[3] = { id: 'stone_brick', n: 99 }; slots[4] = { id: 'crystal_pane', n: 12 }; slots[5] = { id: 'goldwood_log', n: 40 } }
   return { v: 1, slots, gifts: ['bait1'] } }
@@ -118,7 +118,7 @@ const billCheck = async (label: string) => {
 
 // ── driving ──
 const B = <T,>(f: string, ...a: unknown[]) => p.evaluate((fn: string, x: unknown[]) => { const o = (window as any).__build; return o?.[fn]?.(...x) }, f, a).catch(() => null) as Promise<T>
-const click = async (sel: string) => { const b = await p.evaluate((s: string) => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; const r = e.getBoundingClientRect(); if (r.width < 1) return null; return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (b) await p.mouse.click(b.x, b.y); await sleep(400); return !!b }
+const click = async (sel: string) => { const b = await p.evaluate((s: string) => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); if (r.width < 1) return null; return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (b) await p.mouse.click(b.x, b.y); await sleep(400); return !!b }
 const has = (sel: string) => p.evaluate((s: string) => !!document.querySelector(s), sel)
 const catOpen = () => p.evaluate(() => { const e = document.querySelector('[data-catalog]') as HTMLElement | null; return !!e && e.getBoundingClientRect().height > 2 })
 const openCat = async () => { if (!(await catOpen())) await click('[data-act="wall-catalog"]'); await sleep(500); return catOpen() }
@@ -360,6 +360,12 @@ else if (RUN === 1) {
   await click('[data-act="cancel-plan"] button'); await click('[data-act="cancel-plan-yes"] button'); await sleep(900); await beat('thrown-away', 'Cancel plan -> Throw it away'); await billCheck('thrown away')
   await sReload('thrown'); await enterPlan(); await beat('after-throw-reload', 'plan mode after throw-away + reload')
   await sCamera()
+} else if (RUN === 3) {
+  // pieces + Pads + keys while a ghost is up + Build with planned pieces; then Esc on the Cancel ask
+  await sPieces(); if (!(await B('on'))) await enterPlan()
+  await sPads(); if (!(await B('on'))) await enterPlan()
+  await sWalls(); await sBuild(); await sReload('after-build3'); await enterPlan(); await beat('re-entered3', 'after Build + reload')
+  await sCuts(); await sPlanActs(); await sRapid()
 } else {
   await sWalls(); await sCuts(); await beat('empty-bag-bill', 'an EMPTY bag: the bill'); await sRapid(); await sCatalog(); await sPads(); await sHouse(); await sFloors()
   await leave(); await sReload('empty')
