@@ -10,10 +10,10 @@
 //                    keeper rig is rigid parts, so per-part instance matrices reproduce the clip pose exactly), no far shadows;
 //                    tracers + flashes are 2 InstancedMeshes
 //   &mode=lod        (M534 d) = batched + the far instances use a DECIMATED keeper (three SimplifyModifier at load, &ratio= of the
-//                    verts kept, default 0.18 = ~2.5 k tris vs ~25 k) + far keepers re-pose at HALF RATE (each far keeper on alternate
+//                    verts kept, default 0.15 = ~2.7 k tris vs ~25 k) + far keepers re-pose at HALF RATE (each far keeper on alternate
 //                    frames, its last instance matrices reused in between) + a far keeper's own hidden figure is not posed at all
-//   &cam=high        (default since d) camera raised 18 m over the city's south edge, looking down the wedge (every keeper in view,
-//                    over the walls); &cam=street = part (b)'s player-height camera in the centre street
+//   &cam=high        (default since d) camera raised 40 m over the city's south edge, looking down the wedge (over the 24 m district
+//                    walls: the 18 m first try sat in a street canyon and the walls hid most keepers); &cam=street = part (b)'s player-height camera in the centre street
 //   &gpu=webgpu      three's WebGPURenderer (three/webgpu) instead of WebGLRenderer; reports which backend it got
 //   &secs=60 &warm=5 measure window / warm-up (s)
 // Result: window.__m534 = { done, ...numbers } (scripts/m534-render-spike.mts reads it).
@@ -44,7 +44,7 @@ const med = (a: number[]) => pct(a, 0.5)
 
 // the camera stands as a player at the arena's centre street; every keeper runs inside its view wedge (the worst case: all on screen)
 const HIGH = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('cam') !== 'street'
-const CAM = HIGH ? new THREE.Vector3(0, 18, 12) : new THREE.Vector3(0, 4, 6), LOOK = HIGH ? new THREE.Vector3(0, 0, -50) : new THREE.Vector3(0, 0.5, -50)
+const CAM = HIGH ? new THREE.Vector3(0, 40, 20) : new THREE.Vector3(0, 4, 6), LOOK = HIGH ? new THREE.Vector3(0, 0, -65) : new THREE.Vector3(0, 0.5, -50)
 const Z0 = -8, Z1 = -130, HALF_TAN = 0.85 * 1.19
 function wedgePoint(r: () => number) { const z = Z0 + (Z1 - Z0) * Math.sqrt(r()), w = (CAM.z - z) * HALF_TAN; return new THREE.Vector3((r() * 2 - 1) * w, 0, z) }
 
@@ -64,7 +64,7 @@ export async function runSpike(root: HTMLElement, status: (s: string) => void) {
   const q = new URLSearchParams(location.search)
   const N = Math.max(1, Math.min(200, Number(q.get('n') ?? 90)))
   const MODE: 'game' | 'batched' | 'lod' = q.get('mode') === 'batched' ? 'batched' : q.get('mode') === 'lod' ? 'lod' : 'game'
-  const LOD = MODE === 'lod', RATIO = Number(q.get('ratio') ?? 0.18)
+  const LOD = MODE === 'lod', RATIO = Number(q.get('ratio') ?? 0.15)
   const GPU = q.get('gpu') === 'webgpu' ? 'webgpu' : 'webgl', SECS = Number(q.get('secs') ?? 60), WARM = Number(q.get('warm') ?? 5), FAR = Number(q.get('far') ?? 40)
   const SHOTS_PER_S = Number(q.get('rate') ?? 1)
   const out: Record<string, unknown> = { done: false, n: N, mode: MODE, gpu: GPU, secs: SECS, far: FAR, rate: SHOTS_PER_S, cam: HIGH ? 'high' : 'street' }
