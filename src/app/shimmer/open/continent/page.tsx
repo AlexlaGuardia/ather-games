@@ -71,7 +71,7 @@ import { useRepair, getRepair, putRepair } from '../shared/ship-repair-store'
 import { ACT4_HOLLIS_SCENE, ACT4_HOLLIS_ASK, ACT4_HOLLIS_TALK, ACT4_HOLLIS_BARK, act4Hollis } from '../shared/act4-hollis-lines'   // M523 s3
 import { smithTalk, templeTalk, beatTalk } from './door-talk'
 import { DoorFolk } from './door-folk-scene'
-import { standOf, headOf, faceOf } from './door-folk'
+import { standOf, headOf, faceOf, talkerOf } from './door-folk'
 import { useOpenMultiplayer, RemoteKeepers, OPEN_CONTINENT } from '../shared/open-mp'
 import { OpenSocial } from '../shared/play-together'
 import { CrucibleQueue } from '../ather/crucible-queue-view'   // BETA M493 s7b
@@ -1085,6 +1085,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       dials: () => dials, shown: () => ({ ...shown.current }),   // drive-feel.ts: this load's dials; the car as DRAWN this frame
       rush: () => ({ ...rush.current }), rushFill: (m: number) => { rush.current.meter = Math.max(0, Math.min(1, m)) },   // M326 (drive-check)
       camAt: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
+      camDir: () => { const v = camera.getWorldDirection(new THREE.Vector3()); return { x: v.x, y: v.y, z: v.z } },   // M535 s4 (m523 --body: the talk camera points at Hollis)
       state: () => ({ ...car.current, ...bodySpeeds(car.current), slip: slipAngle(car.current), road: nearestRoad(R, car.current.x, car.current.z).d }),
       tp: (x: number, z: number, yaw = 0, speed = 0) => place(x, z, yaw, speed),
       place: (id: string, speed = 0) => {
@@ -1551,7 +1552,7 @@ function ContinentRideGame() {
     return () => setSpineSpot('rune-gate', null)
   }, [runeGate])
   useEffect(() => {   // M523 F4 (Magii 41acff3): act 4's first marker, Hollis's manatech door (E there opens his talk = metHollis)
-    const d = R ? doorByKey(R, 'front:manatech') : null, h = d ? standOf(d) : null
+    const d = R ? doorByKey(R, 'front:manatech') : null, h = R && d ? talkerOf(R, d) : null   // M535 s4: behind his counter
     setSpineSpot('hollis', h ? { zone: 'continent', x: h.x, z: h.z } : null)
     return () => setSpineSpot('hollis', null)
   }, [R])
@@ -1836,7 +1837,7 @@ function ContinentRideGame() {
     if (sp && d) { const st = (key === 'front:station' && hallTalkerRef.current) || standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), spine: sp }); return }
     if (due) { const st = (key === 'front:station' && hallTalkerRef.current) || standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), veyra: veyraOpen(due) }); return }
     if (key === 'front:manatech') {   // M108 s1: Hollis talks (every keeper since M498 s3)
-      const step = repairStep(getShipRepairFlag(), getRepair()), st = standOf(d), sp0 = spineNow0()
+      const step = repairStep(getShipRepairFlag(), getRepair()), st = R ? talkerOf(R, d) : standOf(d), sp0 = spineNow0()   // M535 s4: the camera turns to him behind his counter
       // M523 s3 (lark 12-10c, signed): a newborn on act 4 with the order off: his act-4 talk (once, line 4 = metHollis), then the bark
       const a4 = act4Hollis(sp0, step)
       if (a4) { setTalk({ key, name: HOLLIS_NAME, at: headOf(st), face: faceOf(st), hollis: { phase: a4 === 'talk' ? 'act4' : 'act4bark', i: 0 } }); return }

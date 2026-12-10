@@ -9,7 +9,7 @@ import { foundationCached, nyxPadsOn } from '../../world/nyx-foundations'
 import { nyxClearOn } from '../../world/nyx-clear'
 import type { Region } from '../region'
 import { HOLLIS_DOOR } from './door-folk'
-import { HOLLIS_SIGN_TEXT, SIGN_W, hollisShopOn, hollisShopAtDoor, type HollisShopLayout, type V3 } from './hollis-shop'
+import { HOLLIS_SIGN_TEXT, SIGN_W, STEP_W, STEP_D, hollisShopOn, hollisShopAtDoor, type HollisShopLayout, type V3 } from './hollis-shop'
 
 const POST = '#5a3d26', IRON = '#55534e', GREY = '#7d7b76', BRASS = '#b08a46', COPPER = '#a0603a', FACE = '#e8dfc8', INK = '#2a221b'
 
@@ -66,7 +66,7 @@ export function HollisShop({ R }: { R: Region }) {
     const f = nyxClearOn() && nyxPadsOn() ? foundationCached(d, R.heightAt) : null
     return (f && hollisShopOn(f)) || hollisShopAtDoor(d)
   }, [R])
-  if (typeof window !== 'undefined') (window as unknown as { __hollisShop?: unknown }).__hollisShop = lay ? { text: HOLLIS_SIGN_TEXT, sign: lay.sign.at, parts: lay.parts.map(p => p.kind) } : null
+  if (typeof window !== 'undefined') (window as unknown as { __hollisShop?: unknown }).__hollisShop = lay ? { text: HOLLIS_SIGN_TEXT, sign: lay.sign.at, parts: lay.parts.map(p => p.kind), counter: lay.counter, stand: lay.stand?.at ?? null } : null
   if (!lay) return null
   return (
     <group>
@@ -77,6 +77,9 @@ export function HollisShop({ R }: { R: Region }) {
       {lay.posts.map((p, i) => (
         <mesh key={i} position={[p.at[0], p.at[1] + p.h / 2, p.at[2]]} rotation-y={lay.sign.rotY}><boxGeometry args={[0.14, p.h, 0.14]} /><Lam c={POST} /></mesh>
       ))}
+      {lay.step && (   /* M535 s4: the low wooden step he stands on behind the counter (his casing rests on the counter top) */
+        <mesh position={[lay.step.at[0], lay.step.at[1] + lay.step.h / 2 - 0.05, lay.step.at[2]]} rotation-y={lay.sign.rotY}><boxGeometry args={[STEP_W, lay.step.h + 0.1, STEP_D]} /><Lam c={POST} /></mesh>
+      )}
       {lay.parts.map(p => (
         <group key={p.kind} position={p.at} rotation-y={lay.sign.rotY}><Part kind={p.kind} /></group>
       ))}

@@ -8,6 +8,9 @@ import { doorsCached, type Door } from '../business/doors'
 import { FOLK_HEIGHT, FOLK_EYE_Y, type FolkAction, type FolkLook } from '../shared/folk-model'
 import type { Region } from '../region'
 import { HOLLIS_NAME } from '../shared/hollis-lines'   // M535 s2
+import { foundationCached, nyxPadsOn } from '../../world/nyx-foundations'   // M535 s4
+import { nyxClearOn } from '../../world/nyx-clear'
+import { hollisShopOn } from './hollis-shop'
 
 /** The doors that open a conversation, not a panel (the same three continent/page.tsx openDoor routes to talk). */
 // M73 s3: Veyra, the harbor-master, stands at the Travelers Station (she talks there while the opening chain has lines for her)
@@ -34,6 +37,15 @@ export function standOf(d: Pick<Door, 'key' | 'b' | 'at' | 'name'>): Talker {
   const kx = d.at.x + ux * KEEPER_OUT, kz = d.at.z + uz * KEEPER_OUT
   return { key: d.key, look, name, x, y: d.at.y, z, yaw: Math.atan2(kx - x, kz - z) }
 }
+/** M535 s4 (walk 4 N3: his counter stood EMPTY, he stood off to its side): a door's talker as the game places it. Hollis, on a
+ *  foundation pad with its desk, stands BEHIND his counter under the sign (hollis-shop.ts stand: on his step, facing the street), so
+ *  the talk camera (faceOf) turns from the step to him and the shop; everyone else (and Hollis with no desk) = standOf. */
+export function talkerOf(R: Pick<Region, 'heightAt'>, d: Parameters<typeof foundationCached>[0] & Pick<Door, 'key' | 'b' | 'at' | 'name'>, pads = nyxClearOn() && nyxPadsOn()): Talker {
+  const t = standOf(d)
+  if (d.key !== HOLLIS_DOOR || !pads) return t
+  const f = foundationCached(d, R.heightAt), s = f && hollisShopOn(f)
+  return s?.stand ? { ...t, x: s.stand.at[0], y: s.stand.at[1], z: s.stand.at[2], yaw: s.stand.yaw } : t
+}
 /** The talk bubble's anchor: over the talker's head. */
 export const headOf = (t: Talker) => ({ x: t.x, y: t.y + FOLK_HEIGHT + 0.45, z: t.z })
 /** Where the talk camera looks: the talker's face (the bubble sits above it; aiming at the bubble put the face at the frame's foot). */
@@ -43,7 +55,7 @@ export const faceOf = (t: Talker) => ({ x: t.x, y: t.y + FOLK_EYE_Y, z: t.z })
 const cache = new WeakMap<Region, Talker[]>()
 export function talkersOf(R: Region): Talker[] {
   let t = cache.get(R)
-  if (!t) { t = R.meta.places.flatMap(p => doorsCached(R, p.id).filter(d => isTalkDoor(d.key)).map(standOf)); cache.set(R, t) }
+  if (!t) { t = R.meta.places.flatMap(p => doorsCached(R, p.id).filter(d => isTalkDoor(d.key)).map(d => talkerOf(R, d))); cache.set(R, t) }
   return t
 }
 /** M336 s2: with a published Travelers Station piece, Veyra stands at it (its standOf: world/prop-roles.ts stationDoor), not at the

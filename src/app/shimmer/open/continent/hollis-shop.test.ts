@@ -1,9 +1,11 @@
 // M535 s3: Hollis's shopfront layout. Run: npx tsx src/app/shimmer/open/continent/hollis-shop.test.ts
 import { readFileSync } from 'node:fs'
-import { hollisShopOn, hollisShopAtDoor, HOLLIS_SIGN_TEXT, SIGN_Y } from './hollis-shop'
+import { hollisShopOn, hollisShopAtDoor, HOLLIS_SIGN_TEXT, SIGN_Y, STEP_H } from './hollis-shop'
+import { folkCasingAt, FOLK_CASING, FOLK_FRAME, FOLK_WORK } from '../shared/folk-figure'
 import { FRONT_SHOPS } from '../business/doors'
-import { standOf, HOLLIS_DOOR } from './door-folk'
+import { standOf, talkerOf, HOLLIS_DOOR } from './door-folk'
 import type { Foundation } from '../../world/nyx-foundations'
+const SIGN_W_H = 2.6 * 0.3125
 let pass = 0; const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
 
@@ -23,9 +25,25 @@ ok(L.parts.length === 3 && new Set(L.parts.map(p => p.kind)).size === 3, 'a gaug
 ok(L.parts.every(p => p.at[1] === 6.05 && Math.abs(p.at[0] - 2) < 0.35 && Math.abs(p.at[2]) < 1.2), 'the parts stand ON the desk top, inside its footprint')
 ok(hollisShopOn({ ...f, kind: 'bar' } as Foundation) === null, 'only a register desk')
 
+// M535 s4 (walk 4 N3: the counter stood EMPTY): Hollis stands BEHIND his desk, under the sign, facing the street, on his step
+const S = L.stand!, desk = { x: 2, hv: 0.35, hu: 1.2, top: 6.05 }
+ok(!!S && S.at[0] < desk.x - desk.hv && S.at[0] > L.sign.at[0] && Math.abs(S.at[2]) < 1e-9, `he stands between the desk's back edge and the sign, centred (${S?.at})`)
+ok(Math.hypot(S.at[0] - L.counter![0], S.at[2] - L.counter![2]) < 1.5, 'within 1.5 m of the counter')
+ok(Math.abs(Math.sin(S.yaw) - 1) < 1e-9, 'facing the street (+f), like the sign')
+ok(Math.abs(S.at[1] - (5 + STEP_H)) < 1e-9 && L.step!.h === STEP_H && L.step!.at[1] === 5, 'on his step on the pad')
+// pose A's casing (folk-figure.ts, in his mittens) rests ON the counter top: the body frame leaned LEAN about the hip, then placed
+const c = folkCasingAt(), lean = FOLK_WORK.LEAN, ry = c[1] - FOLK_FRAME.HIP, cz = c[2]
+const wy = S.at[1] + FOLK_FRAME.HIP + ry * Math.cos(lean) - cz * Math.sin(lean), wz = ry * Math.sin(lean) + cz * Math.cos(lean)
+const foot = wy - FOLK_CASING.H / 2, cx = S.at[0] + wz
+ok(foot > desk.top - 0.03 && foot < desk.top + 0.08, `the casing's foot sits on the counter top (${foot.toFixed(3)} vs ${desk.top})`)
+ok(cx - FOLK_CASING.R > desk.x - desk.hv && cx + FOLK_CASING.R < desk.x + desk.hv, `the casing lies over the desk, not behind it (${cx.toFixed(2)})`)
+ok(L.sign.at[1] - SIGN_W_H / 2 > S.at[1] + 1.95, 'the board hangs clear over his head')
+ok(L.parts.every(p => Math.abs(p.at[2] - S.at[2]) > FOLK_CASING.R + 0.12), 'the counter parts leave the middle (where his casing rests) clear')
+
 // no foundation: the sign alone at the door, set back toward the building, facing out; Hollis (standOf) stays in front of it
 const d = { key: HOLLIS_DOOR, name: 'x', b: { x: 10, z: 10 }, at: { x: 10, y: 3, z: 14 } }
 const A = hollisShopAtDoor(d), t = standOf(d as never)
+ok(A.stand === null && JSON.stringify(talkerOf({ heightAt: () => 0 }, d as never, false)) === JSON.stringify(t), 'no pads: Hollis where he was (standOf)')
 ok(A.parts.length === 0 && A.sign.at[2] < 14 && A.sign.at[2] > 10 && Math.abs(Math.cos(A.sign.rotY) - 1) < 1e-9, `at the door: set back, facing out (${A.sign.at})`)
 ok(t.z > A.sign.at[2], 'Hollis stands street-side of his sign')
 

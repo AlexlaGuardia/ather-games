@@ -14,7 +14,12 @@ import { FRONT_SHOPS } from '../business/doors'
 /** the sign's words: the shop's own name (FRONT_SHOPS), never new copy */
 export const HOLLIS_SIGN_TEXT = FRONT_SHOPS.manatech.name
 /** the board's width (m; its height is the Board's 0.3125 × w), its centre over the ground it stands on, and how far behind the desk */
-export const SIGN_W = 2.6, SIGN_Y = 2.55, SIGN_BACK = 0.45
+export const SIGN_W = 2.6, SIGN_Y = 2.75, SIGN_BACK = 0.9
+/** M535 s4 (walk 4 N3: "the counter is EMPTY, he stands off to the side"): HOLLIS STANDS BEHIND HIS COUNTER, under the sign, facing the
+ *  street, on a low wooden STEP so pose A's casing (in his mittens, folk-figure folkCasingAt: its foot ~0.72 m up at the work lean)
+ *  rests ON the counter top (DESK_H 1.05) instead of under it: STEP_H lifts it there. STAND_BEHIND = his feet behind the desk's back
+ *  edge (m): the casing (~0.39..0.59 m ahead of him) lies over the desk top, his leaning torso clears the edge (~0.22 m ahead). */
+export const STAND_BEHIND = 0.25, STEP_H = 0.34, STEP_W = 0.7, STEP_D = 0.55
 export type V3 = [number, number, number]
 export interface HollisShopLayout {
   /** the board's centre, its turn (rotation.y: the board's face, local +z, looks down f to the street) */
@@ -23,6 +28,11 @@ export interface HollisShopLayout {
   posts: { at: V3; h: number }[]
   /** the counter parts on the desk top (y = the top), all turned like the sign; empty without a desk */
   parts: { kind: 'gauge' | 'coil' | 'gears'; at: V3 }[]
+  /** M535 s4: where Hollis stands (on his step, behind the desk) and his turn (facing the street); null = at standOf (no desk) */
+  stand: { at: V3; yaw: number } | null
+  /** M535 s4: the step under him (its centre on the pad, its height), and the counter's top centre (checks: he is at it) */
+  step: { at: V3; h: number } | null
+  counter: V3 | null
 }
 
 type Frame = Pick<Foundation, 'ex' | 'ez' | 'fx' | 'fz'>
@@ -38,10 +48,13 @@ export function hollisShopOn(f: Foundation): HollisShopLayout | null {
     sign: { at: at(0, back, f.top + SIGN_Y), rotY },
     posts: [-half, half].map(u => ({ at: at(u, back - 0.06, f.top), h: SIGN_Y + 0.38 })),
     parts: [
-      { kind: 'gauge', at: at(-desk.hu * 0.55, 0.05, desk.y1) },
-      { kind: 'coil', at: at(-desk.hu * 0.05, -0.05, desk.y1) },
-      { kind: 'gears', at: at(desk.hu * 0.5, 0.02, desk.y1) },
+      { kind: 'gauge', at: at(-desk.hu * 0.62, 0.05, desk.y1) },
+      { kind: 'coil', at: at(-desk.hu * 0.32, -0.05, desk.y1) },   // s4: out of the middle, where his casing rests
+      { kind: 'gears', at: at(desk.hu * 0.55, 0.02, desk.y1) },
     ],
+    stand: { at: at(0, -(desk.hv + STAND_BEHIND), f.top + STEP_H), yaw: rotY },
+    step: { at: at(0, -(desk.hv + STAND_BEHIND), f.top), h: STEP_H },
+    counter: at(0, 0, desk.y1),
   }
 }
 
@@ -50,5 +63,5 @@ export function hollisShopAtDoor(d: { at: { x: number; y: number; z: number }; b
   const dx = d.at.x - d.b.x, dz = d.at.z - d.b.z, l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l
   const F = { ex: -fz, ez: fx, fx, fz }, rotY = rotOf(F), half = SIGN_W / 2 - 0.1
   const at = (u: number, v: number, y: number): V3 => [d.at.x + F.ex * u + F.fx * v, y, d.at.z + F.ez * u + F.fz * v]
-  return { sign: { at: at(0, -1.2, d.at.y + SIGN_Y), rotY }, posts: [-half, half].map(u => ({ at: at(u, -1.26, d.at.y), h: SIGN_Y + 0.38 })), parts: [] }
+  return { sign: { at: at(0, -1.2, d.at.y + SIGN_Y), rotY }, posts: [-half, half].map(u => ({ at: at(u, -1.26, d.at.y), h: SIGN_Y + 0.38 })), parts: [], stand: null, step: null, counter: null }
 }

@@ -88,8 +88,8 @@ try {
     return waitFor(clk, async () => (await p.evaluate(() => (window as any).__market?.reach?.())) === 'front:manatech', { gameS: 8 })
   }
   // a: the street view: the keeper 5 m out in front of his stand spot, facing him (M535 s2)
-  const outOf = (H: { x: number; z: number }) => { if (!shop) return null; const fx = Math.cos(shop.yaw), fz = Math.sin(shop.yaw), miss = (ux: number, uz: number) => Math.min(...[1, -1].map(sg => Math.hypot(shop.at.x + ux * 0.8 - uz * 1.5 * sg - H.x, shop.at.z + uz * 0.8 + ux * 1.5 * sg - H.z)))
-    return miss(fx, fz) <= miss(-fx, -fz) ? { x: fx, z: fz } : { x: -fx, z: -fz } }
+  // M535 s4: he stands BEHIND his counter now (not beside the door), so "out" = from him toward the door step, where the keeper stands
+  const outOf = (H: { x: number; z: number }) => { if (!shop) return null; const dx = shop.at.x - H.x, dz = shop.at.z - H.z, l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l } }
   if (BODY && shop) {
     const H = await p.evaluate(() => ((window as any).__doorFolk?.all?.() ?? []).find((t: { key: string }) => t.key === 'front:manatech') ?? null) as { x: number; z: number } | null, u = H && outOf(H)
     console.log(`body: stand ${H ? `${H.x.toFixed(1)},${H.z.toFixed(1)}` : 'none'} out ${u ? `${u.x.toFixed(2)},${u.z.toFixed(2)}` : '-'}`)
@@ -101,6 +101,9 @@ try {
     const sh = await p.evaluate(() => (window as any).__hollisShop ?? null) as { text: string; parts: string[] } | null
     ok(!!sh && /manatech/i.test(sh.text), `M535 s3 the sign over his shop reads the shop's name (${JSON.stringify(sh?.text)})`)
     ok(!!sh && ['gauge', 'coil', 'gears'].every(k => sh.parts.includes(k)), `M535 s3 manatech parts on his counter (${JSON.stringify(sh?.parts)})`)
+    // M535 s4 (walk 4 N3: the counter stood EMPTY, he stood off to its side): his figure is AT his counter (within 1.5 m of its centre)
+    const cnt = (sh as { counter?: number[] } | null)?.counter ?? null, dC = cnt && H ? Math.hypot(H.x - cnt[0], H.z - cnt[2]) : Infinity
+    ok(dC < 1.5, `M535 s4 his figure stands at his counter (${dC.toFixed(2)} m from its centre)`)
     if (H && u) { await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), H.x + u.x * 9, H.z + u.z * 9, Math.atan2(u.x, u.z)); await waitGameSeconds(clk, 1.5)
       await lockLook().catch(() => {}); await sleep(700); try { await p.screenshot({ path: `${out}/a3-hollis-shopfront.jpg`, type: 'jpeg', quality: 82 }) } catch { /* slow frame */ }
       await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), H.x + u.x * 5, H.z + u.z * 5, Math.atan2(u.x, u.z)); await waitGameSeconds(clk, 1) }   // back where s2's leg went on from
@@ -108,13 +111,23 @@ try {
   ok(await atDoor(), "in reach of Hollis's door")
   await p.keyboard.press('KeyE')
   ok(await waitFor(clk, async () => !!(await bubble()), { gameS: 8 }), 'E opens a talk')
+  if (BODY) {   // M535 s4: the talk camera, from where the keeper pressed E, turns to HIM (walk 4: it turned to the road)
+    const H = await p.evaluate(() => (window as any).__hollisShop?.stand ?? null) as number[] | null
+    const ang = async () => { const c = await p.evaluate(() => ({ at: (window as any).__drive.camAt(), dir: (window as any).__drive.camDir?.() ?? null })) as { at: { x: number; y: number; z: number }; dir: { x: number; y: number; z: number } | null }
+      if (!H || !c.dir) return 180
+      const vx = H[0] - c.at.x, vy = H[1] + 1.5 - c.at.y, vz = H[2] - c.at.z, l = Math.hypot(vx, vy, vz) || 1
+      return Math.acos(Math.max(-1, Math.min(1, (vx * c.dir.x + vy * c.dir.y + vz * c.dir.z) / l))) * 180 / Math.PI }
+    await waitFor(clk, async () => (await ang()) < 20, { gameS: 4 })
+    const a = await ang()
+    ok(a < 20, `M535 s4 the talk camera points at him (${a.toFixed(1)} deg off his face)`)
+    await shot('b0-hollis-talk-from-door.jpg')
+  }
   // --face: the talk camera aims at his stand spot (door-folk standOf: 0.8 m out, 1.5 m to the door's side; the spine's 'hollis' spot);
   //   step back FACE_BACK m from that spot, out from the wall, so the stand spot sits in front of the shop in frame
   if ((FACE || BODY) && shop) {
     const H = await p.evaluate(() => (window as any).__spine?.spot?.('hollis')) as { x: number; z: number } | null   // M535: spot takes the target (no arg = null: --face never stepped back)
-    if (H) { const fx = Math.cos(shop.yaw), fz = Math.sin(shop.yaw), miss = (ux: number, uz: number) => Math.min(...[1, -1].map(sg => Math.hypot(shop.at.x + ux * 0.8 - uz * 1.5 * sg - H.x, shop.at.z + uz * 0.8 + ux * 1.5 * sg - H.z)))
-      const u = miss(fx, fz) <= miss(-fx, -fz) ? { x: fx, z: fz } : { x: -fx, z: -fz }
-      console.log(`face: stand ${H.x.toFixed(1)},${H.z.toFixed(1)} out ${u.x.toFixed(2)},${u.z.toFixed(2)} (miss ${Math.min(miss(fx, fz), miss(-fx, -fz)).toFixed(2)} m)`)
+    if (H) { const u = outOf(H)!   // M535 s4: out = toward the door step (he stands behind his counter)
+      console.log(`face: stand ${H.x.toFixed(1)},${H.z.toFixed(1)} out ${u.x.toFixed(2)},${u.z.toFixed(2)}`)
       await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), H.x + u.x * FACE_BACK, H.z + u.z * FACE_BACK, Math.atan2(u.x, u.z))
       await sleep(2500) } else console.log('face: no hollis spot') }
   if (BODY) {
