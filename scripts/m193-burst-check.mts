@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { loadSeed } from './lib/test-keepers.mts'
-import { dismissStartCard } from './lib/start-card.mts'
+import { dismissStartCard, startCardUp } from './lib/start-card.mts'
 import { installGameClock, waitGameSeconds } from './lib/game-time.mts'
 import { scanLines, staticRows, transientRows, type RowHit } from './lib/hline-detect.mts'
 
@@ -111,7 +111,7 @@ try {
   await p.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'domcontentloaded', timeout: 300000 })
   await sleep(1500); await canary()
   // LOAD ends when the walker is up, the plot ground is in, and the scene's object count has held still for 5 game-seconds
-  const cardUp = (): Promise<boolean> => p.evaluate(() => [...document.querySelectorAll('div')].some(d => [...d.childNodes].some(n => n.nodeType === 3 && /Click to play/i.test(n.textContent ?? '')))).catch(() => false)
+  const cardUp = (): Promise<boolean> => startCardUp(p).catch(() => false)   // M446: by the card's data attributes (the text-node match went blind 12-10)
   const cardLog: string[] = []
   let stableSince = 0, lastObjs = -1, loadOk = false
   while (Date.now() - nav0 < 240000) {
