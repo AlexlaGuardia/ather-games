@@ -12,6 +12,7 @@ import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 import { wildsStateKey } from '../src/app/shimmer/open/ather/wilds-base'
 import { aimGameNode, gameNodesNear } from './lib/game-node.mts'
+import { dismissStartCard } from './lib/start-card.mts'
 // M446 s6: v2 node state lives under ather2 keys (open.mined.v1.ather2, M396 s2) and the chain worked is one the GAME holds
 // (lib/game-node.mts; the offline parse only picks the tile): the v1 key read 'not finished' and offline ids never stood under the crosshair.
 const MINED = wildsStateKey('open.mined.v1', '')
@@ -111,7 +112,7 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
     const chain = pickChain()
     ok(!!chain, `wilds: a chain of 3+ stones in the tiles (${chain?.map(c => c.id).join(' / ')})`)
     await p.waitForFunction(() => !!(window as any).__ather?.mine, { timeout: 120000 })
-    const unveil = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+    const unveil = () => dismissStartCard(p)
     await unveil()
     const frame = async () => { try { await p.screenshot() } catch { /* slow */ } }
     const goAim = async (P: Pick, first: boolean) => {

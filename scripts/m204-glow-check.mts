@@ -18,6 +18,7 @@ import { mkdirSync } from 'fs'
 import { accentOf } from '../src/app/shimmer/open/ather/spirit-accent'
 import { ELEMENT_COLORS } from '../src/app/shimmer/spirits/spirit'
 import { aimAt } from './lib/aim.mts'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), shots = flag('--shots', ''), KEY = process.env.OWNER_KEY
 if (shots) mkdirSync(shots, { recursive: true })
@@ -55,7 +56,7 @@ async function load(p: Page, q: string) {
   await p.waitForFunction(() => (window as any).__spiritModel?.rigs?.size > 0, { timeout: 120000 }); await sleep(1500)
 }
 const accent = (p: Page) => p.evaluate(() => (window as any).__spiritModel?.accents?.p0 ?? null) as Promise<{ hex: string; s: number; n: number; locked: boolean } | null>
-const hideCard = (p: Page) => p.evaluate(() => { const h = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of h.filter(d => !h.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = (p: Page) => dismissStartCard(p)
 /** step beside her, let her settle, step back and frame her middle */
 async function frame(p: Page, name: string) {
   if (!shots) return

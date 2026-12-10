@@ -14,6 +14,7 @@ import { wildSpots, type IndexTile } from '../src/app/shimmer/open/ather/forage'
 import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
 import { installGameClock, waitFor, waitGameSeconds } from './lib/game-time.mts'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const desk = true /* M305 desktop only (was process.argv.includes('--desk')) */
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m241-2026-11-27') + (desk ? '/desk' : '/390')
@@ -41,7 +42,7 @@ await p.evaluateOnNewDocument((box: unknown) => {
 }, BOX)
 const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k)
 const bagN = async (id: string) => (((await read('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).reduce((a, s) => a + (s?.id === id ? s.n : 0), 0)
-const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => /Click to play|Tap to play|Tap to start|Click to start/.test(d.textContent ?? '')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.display = 'none' }).catch(() => {})
+const hideCard = () => dismissStartCard(p)
 const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
 const poll = async (fn: () => Promise<boolean>, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(400) } return false }
 const centre = (sel: string) => p.evaluate((s: string) => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }, sel)

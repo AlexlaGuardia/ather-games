@@ -12,6 +12,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { benchOf, ROOMS, type Room } from '../src/app/shimmer/open/ather/rooms'
 import { aimAt } from './lib/aim.mts'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m379')
 mkdirSync(out, { recursive: true })
@@ -37,7 +38,7 @@ const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(ke
 const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
 const click = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (b) await p.mouse.click(b.x, b.y); await sleep(500); return !!b }
 const poll = async (fn: () => Promise<boolean>, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(500) } return false }
-const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => /Click to play|Tap to start|Tap to drive/i.test(d.textContent ?? '')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = () => dismissStartCard(p)
 const openPanel = async (r: Room) => {
   if (await p.$('[data-panel="farm"]')) { await p.keyboard.press('Escape'); await sleep(800) }
   const b = benchOf(r)

@@ -7,6 +7,7 @@ import { readFileSync, existsSync, mkdirSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const origin = flag('--url', 'https://ather.games'), noWilds = process.argv.includes('--no-wilds'), phoneOnly = process.argv.includes('--phone-only'), deskOnly = process.argv.includes('--desk-only')
 const OUT = flag('--out', 'docs/looks/m185-seeps-2026-11-26')
@@ -94,7 +95,7 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
     const nodes = Object.fromEntries(SIZES.map(([k]) => [k, pickNode(k)])) as Record<string, Pick | null>
     ok(SIZES.every(([k]) => !!nodes[k]), `wilds: a seep of each size in the tiles (${SIZES.map(([k]) => nodes[k]?.id).join(' / ')})`)
     await p.waitForFunction(() => !!(window as any).__ather?.mine, { timeout: 120000 })
-    const unveil = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => /Click to play/.test(d.textContent ?? '') || (/your plot and the wilds/i.test(d.textContent ?? '') && /tap to start/i.test(d.textContent ?? ''))); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+    const unveil = () => dismissStartCard(p)
     await unveil()
     const frame = async () => { try { await p.screenshot() } catch { /* slow */ } }
     const side = async (P: Pick, kind: string) => {

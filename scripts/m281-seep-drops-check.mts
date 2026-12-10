@@ -71,7 +71,7 @@ await p.goto(`${origin}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load'
 for (let i = 0; i < 40; i++) { await sleep(2000); if (await p.$('[data-dial-btn="prospecting"]')) { await sleep(3000); break } }
 await dismissStartCard(p).catch(() => {})
 await p.waitForFunction(() => !!(window as any).__ather?.mine && !!(window as any).__ather?.seepRoll, { timeout: 120000 })
-const unveil = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+const unveil = () => dismissStartCard(p)
 await unveil()
 // M501 s4 (learn the trade): a large seep is learned at Prospecting 6, Pure Mana Core at 18, Ather Crystal at 30: this check's keeper knows them all
 await p.evaluate(() => (window as any).__ather.skillTo?.('prospecting', 30))

@@ -19,6 +19,7 @@ import { mkdirSync } from 'node:fs'
 import { gateToWilds, GATE_PROMPT } from './lib/glade-gate.mts'
 import { aimAt } from './lib/aim.mts'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
+import { dismissStartCard } from './lib/start-card.mts'
 // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp')
@@ -72,7 +73,7 @@ try {
     const h = await pg.evaluate(`(() => { const C = window.__ather.combat(); const h = ${pick}; return h ? { x: h.x, z: h.z } : null })()`).catch(() => null)
     const f0 = await pg.evaluate('window.__ather.camAim()').catch(() => null) as { x: number; z: number; cx: number; cz: number } | null
     if (h) await aimAt(pg, h.x, h.z, 0.9).catch(() => {})
-    await pg.evaluate(() => { for (const d of document.querySelectorAll<HTMLElement>('div')) if ([...d.childNodes].some(n => n.nodeType === 3 && /Click to play/i.test(n.textContent ?? ''))) { let c: HTMLElement = d; for (let k = 0; k < 4 && c.parentElement && c.parentElement !== document.body && /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(c).backgroundColor); k++) c = c.parentElement; c.dataset.m358hid = c.style.visibility; c.style.visibility = 'hidden' } }).catch(() => {})
+    await dismissStartCard(pg)
     await pg.screenshot({ path: `${out}/${name}` }).catch(() => {})
     await pg.evaluate(() => { for (const c of document.querySelectorAll<HTMLElement>('[data-m358hid]')) { c.style.visibility = c.dataset.m358hid ?? ''; delete c.dataset.m358hid } }).catch(() => {})
     // __ather.spawn(dx, dz) walks the camera's world direction UNNORMALISED: a camera left pitched down at a Hollow put the next

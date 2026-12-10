@@ -8,6 +8,7 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import sharp from 'sharp'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m360-s10-2026-12-09'), seeds = flag('--seeds', 's8-3,s8-5,s8-6').split(',')
 mkdirSync(out, { recursive: true })
@@ -32,7 +33,7 @@ async function open(tag: string): Promise<Page> {
   }, JSON.stringify(base))
   return p
 }
-const hideCard = (p: Page) => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => (d.textContent ?? '').includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = (p: Page) => dismissStartCard(p)
 const pinAt = (p: Page, x: number, y: number, z: number, tx: number, ty: number, tz: number) => p.evaluate((x: number, y: number, z: number, tx: number, ty: number, tz: number) => {
   const a = (window as any).__ather, yaw = Math.atan2(-(tx - x), -(tz - z))
   a.tp(x, z, yaw, y); a.pin(true); a.look(yaw, Math.atan2(ty - y, Math.hypot(tx - x, tz - z)))

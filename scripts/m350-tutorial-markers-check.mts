@@ -25,6 +25,7 @@ import { hasStick } from '../src/app/shimmer/open/ather/rinquest'
 import { gladeNodes } from '../src/app/shimmer/open/ather/glade-nodes'
 import { parseGladeLayer } from '../src/app/shimmer/open/ather/glade-layer'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m350-s3-2026-12-02')
 let desk = true
@@ -129,7 +130,7 @@ const tb = (k: K) => k.p.evaluate(() => (window as any).__tutBeat?.() ?? null) a
 const glare = (k: K) => k.p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-hud="compass"] [data-glare="1"]')].filter(e => e.style.display !== 'none')
   .map(e => ({ title: e.title, rel: Number(e.dataset.rel), bright: Number(e.dataset.bright) }))) as Promise<{ title: string; rel: number; bright: number }[]>
 /** SHOT ONLY: the headless page never holds pointer lock, so the 'Click to play' card covers the centre (where the '!' is). Hide it for the shot. */
-const unveil = (k: K) => k.p.evaluate(() => { for (const e of document.querySelectorAll<HTMLElement>('div')) if (/^Click to play/.test(e.innerText?.trim() ?? '') || /^ATHER · YOUR PLOT/i.test(e.innerText?.trim() ?? '')) { let x: HTMLElement | null = e; while (x && x.getBoundingClientRect().width < 400) x = x.parentElement; if (x && x.getBoundingClientRect().width < 1000) x.style.visibility = 'hidden' } })
+const unveil = (k: K) => k.dismissStartCard(p)
 try {
   { const layer = parseGladeLayer(await (await fetch(`${url}/shimmer/open/glade-edits`, { cache: 'no-store' })).json()); setGladePeople(layer.props); nodes = gladeNodes(layer.props ?? [], () => 0) }
   const k = await open(undefined, true), { p } = k

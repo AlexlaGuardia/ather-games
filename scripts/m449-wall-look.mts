@@ -69,7 +69,7 @@ const openSpot = (p: Page, R: number, flat: number) => p.evaluate((R: number, fl
   return null
 }, R, flat) as Promise<{ x: number; z: number; from: { x: number; z: number } } | null>
 const tpTo = async (p: Page, x: number, z: number, yaw: number) => { await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, y), x, z, yaw); await sleep(3500) }
-const hideCard = (p: Page) => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => /Click to play|Tap to play/.test(d.textContent ?? '')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+const hideCard = (p: Page) => dismissStartCard(p)
 const shot = async (p: Page, n: string) => { await hideCard(p); await p.screenshot({ path: `${shots}/${n}.jpg`, type: 'jpeg', quality: 86 }); console.log(`   shot ${shots}/${n}.jpg`) }
 
 const MAGMA = { 'ather:shimmer:birthRune': 'magma', 'ather:shimmer:birthMove': JSON.stringify({ birth: 'magma', tactical: 'meltbore' }) }

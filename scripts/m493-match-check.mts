@@ -13,6 +13,7 @@
 import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
 import { mkdirSync, existsSync, readFileSync } from 'node:fs'
 import { installGameClock, waitFor, waitGameSeconds, type Clock } from './lib/game-time.mts'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', `docs/looks/m493-s6-${new Date().toISOString().slice(0, 10)}`)
 const GL = flag('--gl', 'swiftshader')
@@ -51,7 +52,7 @@ const load = async (p: Page, q: string) => {
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes, { timeout: 240000, polling: 1000 })
 }
-const hideCard = (p: Page) => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => (d.textContent ?? '').includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = (p: Page) => dismissStartCard(p)
 const tough = (p: Page) => p.evaluate(() => { const k = (window as any).__ather.combat?.()?.keeper; if (k) { k.maxHp = 1e6; k.hp = 1e6 } }).catch(() => {})
 type KB = { id: string; squad: number; x: number; y: number; z: number; level: number; down: boolean; section: string }
 type MR = { code: string; me: string; host: string | null; order: string[]; seats: Record<string, { squad: number; member: number }>; owners: Record<string, string>; runners: Record<string, string | null>; runs: string[]

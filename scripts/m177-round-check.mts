@@ -9,6 +9,7 @@
 import puppeteer from 'puppeteer-core'
 import { pickWilds } from './lib/glade-gate.mts'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const desk = true /* M305 desktop only (was process.argv.includes('--desk')) */, shots = flag('--shots', '')
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp')
@@ -84,7 +85,7 @@ try {
   // 3. per-gun shots (look only): each gun's needles laid along the view at 1.2-14 m, held near still, each grown as far as a round fired from
   //    the eye has flown to that spot (the streak's size reads how far it has flown, not how fast), so one frame shows what the gun draws up close and far off. The play overlay is hidden for it.
   if (shots) {
-    await p.evaluate(() => { for (const e of document.querySelectorAll<HTMLElement>('div')) if (/^ATHER · YOUR PLOT/.test((e.innerText ?? '').trim()) && e.getBoundingClientRect().height < 500) e.style.display = 'none' })
+    await dismissStartCard(p)
     for (const gun of ['repeater', 'spitter', 'backbone', 'roar', 'lance', 'charred-rifle']) {
       await clear()
       await C(`const s = A.state(), yaw = A.yaw(), ex = s.px, ey = s.py + 1.5, ez = s.pz, pel = '${gun}' === 'roar' ? 5 : 1

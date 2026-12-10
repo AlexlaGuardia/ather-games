@@ -10,6 +10,7 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { CHORDSTONE, GATE, GATE_FACE } from '../src/app/shimmer/open/ather/plot'
 import { chordColour } from '../src/app/shimmer/open/shared/chord'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp'), PHONE = false /* M305 desktop only: the --phone leg is retired */
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -22,7 +23,7 @@ const mp = (p: Page, f: string) => p.evaluate((k: string) => (window as any).__m
 const selfId = (p: Page) => p.evaluate(() => localStorage.getItem('ather:mp:id'))
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
 const tag = PHONE ? 390 : 'desk'
-const hideCard = (p: Page) => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => /Click to play|Tap to play/.test(d.textContent ?? '')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = (p: Page) => dismissStartCard(p)
 const shot = async (p: Page, n: string) => { await hideCard(p); try { await p.screenshot({ path: `${out}/${tag}-${n}.png` }) } catch { /* slow frame */ } }
 const open = async (who: string): Promise<Page> => {
   const p = await (await br.createBrowserContext()).newPage()

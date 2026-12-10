@@ -13,6 +13,7 @@ import { mkdirSync } from 'node:fs'
 import { gateToWilds } from './lib/glade-gate.mts'
 import { gladeAtVeil, veilDown } from './lib/veil.mts'
 import { passBirthKit } from './lib/birth-kit.mts'
+import { dismissStartCard } from './lib/start-card.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m445-city-2026-12-07'), AFTER = flag('--after', '0') === '1'
@@ -28,7 +29,7 @@ const errs: string[] = []
 p.on('pageerror', e => errs.push(String(e).slice(0, 120)))
 const A = (k: string, ...a: any[]) => p.evaluate((k: string, a: any[]) => (window as any).__ather[k](...a), k, a)
 const zone = () => p.evaluate(() => (window as any).__ather?.zone?.())
-const hideCard = () => p.evaluate(() => { for (const d of document.querySelectorAll('div')) if (d.textContent === 'Ather · your plot and the Wilds') (d.parentElement!.parentElement as HTMLElement).style.display = 'none' })
+const hideCard = () => dismissStartCard(p)
 
 async function load(q: string) {
   await p.goto(`${url}/shimmer/open/ather?hour=13&spine=0${q}`, { waitUntil: 'load', timeout: 180000 })

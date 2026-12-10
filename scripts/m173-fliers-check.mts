@@ -15,6 +15,7 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { aimAt } from './lib/aim.mts'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), shots = flag('--shots', ''), desk = true /* M305 desktop only (was process.argv.includes('--desktop')) */, perf = process.argv.includes('--perf'), tag = desk ? 'desktop' : '390'
 if (shots) mkdirSync(shots, { recursive: true })
@@ -43,7 +44,7 @@ async function open(n: number, with_: string[]) {
   if (desk) await p.mouse.click(450, 450); else await p.mouse.click(195, 644); await sleep(500)
   return { p, got }
 }
-const hide = (p: Page) => p.evaluate(() => { const h = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of h.filter(d => !h.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hide = (p: Page) => dismissStartCard(p)
 const shot = async (p: Page, n: string) => { if (!shots) return; await hide(p); await p.screenshot({ path: `${shots}/${tag}-${n}.png` }).catch(() => {}) }
 /** every drawn frame: her clip, how far her lowest sampled body vertex is off the ground she stands on (r.y carries her height) */
 const sampler = (p: Page) => p.evaluate(() => { const W = window as any, D: any = W.__m173 = { r: {} }

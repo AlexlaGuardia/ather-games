@@ -28,6 +28,7 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { LUM_GLB_TALL, LEP_GLB_TALL, SHELL_GLB_TALL, CROAK_GLB_TALL, BEAR_GLB_TALL, HOV_GLB_TALL, LOTL_GLB_TALL, NOCT_GLB_TALL, OWL_GLB_TALL, SECOND_FORMS, SPIRIT_ELEMENTS, SPIRIT_RIGS, formGrow } from '../src/app/shimmer/open/ather/spirit-models'
 import { aimAt } from './lib/aim.mts'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const SP = flag('--species', 'fox') as 'fox' | 'axolotl' | 'water-bear' | 'bat' | 'owl' | 'hummingbird' | 'frog' | 'turtle' | 'rabbit' | 'firefly', url = flag('--url', 'https://ather.games'), shots = flag('--shots', ''), KEY = process.env.OWNER_KEY
 if (shots) mkdirSync(shots, { recursive: true })
@@ -75,7 +76,7 @@ const measure = (p: Page) => p.evaluate(async (hover: boolean) => {
     const R = b.bones.find((x: any) => x.name === 'b_root') ?? b.bones[0], G = R.getWorldPosition(V.clone()); low = Math.min(low, lo - G.y) }
   return { h: hi / n, low, look: r.h, sp: r.sp, x: r.x, z: r.z, rigs: W.__spiritModel.rigs.size, urls: { ...W.__spiritModel.urls }, live: W.__spiritModel.rigCount.live }
 }, SP === 'hummingbird' || SP === 'firefly')
-const hideCard = (p: Page) => p.evaluate(() => { const h = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of h.filter(d => !h.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = (p: Page) => dismissStartCard(p)
 
 const base = SPIRIT_RIGS[SP]!
 const MID_AIM = new Set(['vulnix', 'marlotl', 'cragbear', 'aurlotl', 'arclotl', 'craglotl', 'lumebear', 'voltbear', 'tidebear', 'noctarc', 'noctara', 'noctore', 'noctix', 'mystowl', 'voltowl', 'cragowl', 'tideowl', 'voltari', 'lumari', 'obsidari', 'tidari', 'croakrill', 'croakara', 'croakore', 'croakarc', 'mesamere', 'aurmere', 'voltmere', 'tidemere', 'luminel', 'luminarc', 'luminore', 'luminix'])
