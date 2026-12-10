@@ -1,5 +1,5 @@
 // BETA M188 s1: the chord's pure half (chord.ts). Run: npx tsx src/app/shimmer/open/shared/chord.test.ts
-import { chordMates, mateBars, chordColour, hpFrac, decodeHp, CHORD_COLOURS, HP_STALE_S, MAX_BARS, CHORD_SEATS, CHORD_FULL_LINE, visitRefusal } from './chord'
+import { chordMates, mateBars, chordColour, hpFrac, decodeHp, CHORD_COLOURS, HP_STALE_S, MAX_BARS, CHORD_SEATS, CHORD_FULL_LINE, visitRefusal, setChordBox, chordBox } from './chord'
 import type { LobbyMember } from '@/lib/party-lobby'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -28,4 +28,15 @@ ok(chordMates(['me', 'b', 'c', 'd'].map(x => mem(x)), 'me').length === 3, 'a cho
 { const r = visitRefusal('ash', true); ok(r.log === 'refused:chord-full' && r.line === CHORD_FULL_LINE && r.line === 'The chord is full.', 'a fifth keeper hears the chord is full') }
 { const r = visitRefusal('ash', false); ok(r.log === 'refused:not-home' && /Could not reach ash's plot/.test(r.line), 'a seated keeper whose host left hears the old line') }
 ok(visitRefusal('', false).line.includes("a friend's"), 'no name = a friend')
+// M520 s2c: a member's dress rides its own lobby_dress message, so it lands AFTER the member: the box must take it (the mate's lobby
+// stage drew the host as a name with no body while the dress-less first roster stood)
+{
+  const bare = [mem('me'), mem('h', 'Host')]
+  setChordBox(bare, 'me', 'QLTEST')
+  const dressed = [mem('me'), { ...mem('h', 'Host'), dress: { k: 'packed', t: [{ sp: 'fox' }] } }]
+  setChordBox(dressed, 'me', 'QLTEST')
+  ok(chordBox().members[1].dress?.k === 'packed', 'a dress that lands after the member reaches the chord box')
+  const before = chordBox(); setChordBox([mem('me'), { ...mem('h', 'Host'), dress: { k: 'packed', t: [{ sp: 'fox' }] } }], 'me', 'QLTEST')
+  ok(chordBox() === before, 'the same roster + the same dress = no notify')
+}
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)

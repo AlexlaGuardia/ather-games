@@ -18,9 +18,11 @@ export const MAX_BARS = 4
 // ── who is in the chord (with me), published by OpenSocial ──
 let box: { members: LobbyMember[]; me: string; code: string | null } = { members: [], me: '', code: null }
 const subs = new Set<() => void>()
+const dressKey = (m: LobbyMember) => (m.dress ? JSON.stringify(m.dress) : '')
 export function setChordBox(members: LobbyMember[], me: string, code: string | null) {
   const same = box.me === me && box.code === code && box.members.length === members.length &&
-    box.members.every((m, i) => m.id === members[i].id && m.look === members[i].look && m.name === members[i].name && m.zone === members[i].zone)
+    box.members.every((m, i) => m.id === members[i].id && m.look === members[i].look && m.name === members[i].name && m.zone === members[i].zone &&
+      dressKey(m) === dressKey(members[i]))   // M520 s2c: a dress that lands after the member (its own lobby_dress message) is news too
   if (same) return
   box = { members, me, code }; subs.forEach(f => f())
 }
