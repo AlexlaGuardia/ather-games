@@ -6,6 +6,7 @@
 // s4: the room deals its OWN match (no phone-Magi screen / iframe), a name over each seat, one prompt line, the buy-in unchanged from
 // the panel through JOIN into the room, a hand of eight; you draw + discard and the regulars play the turn back to you.
 // s5: HOW TO PLAY = the five signed rules slides (lark 12-10b) with Next/Done; the room prompts say Click, not Tap.
+// s6: every dealt card has its rune corner mark + the creature art; the Call Magi button shows on a made hand (rigged by a check hook) and one click wins.
 // Flag off is the old M345 check (scripts/m345-card-table-check.mts --leg builder).
 //   npx tsx scripts/m345-mugroom-check.mts [--url https://ather.games] [--gl d3d12|swiftshader] [--out dir] [--b64 1]
 import puppeteer from 'puppeteer-core'
@@ -198,6 +199,15 @@ try {
   ok(m1.hand === 9 && m1.turnPhase === 'discard' && pr1 !== pr0 && pr1.length > 0, `the deck draws a ninth card and the prompt moves on (${m1.hand}, ${pr1})`)
   ok(pr1 === 'Click a card to discard it.', `discard prompt says Click (signed 12-10b table.discard) (${pr1})`)
   await shot(p, 'f-drawn')
+  // s6: every dealt card carries its rune corner mark (the shared R1 chip) and the creature (the shared C art), in the table's own frame
+  const faces = await p.evaluate(() => [...document.querySelectorAll('[data-testid="mug-card"]')].map(b => {
+    const r = b.querySelector('[data-testid="mug-card-rune"]') as HTMLImageElement | null, a = b.querySelector('[data-testid="mug-card-art"]') as HTMLImageElement | null
+    return { rune: r?.dataset.rune ?? '', runeSrc: r?.getAttribute('src') ?? '', runeOk: !!r && r.complete && r.naturalWidth > 0 && r.getBoundingClientRect().width >= 14, art: !!a && a.complete && a.naturalWidth > 0, artSrc: a?.getAttribute('src') ?? '', text: (b as HTMLElement).innerText }
+  })) as { rune: string; runeSrc: string; runeOk: boolean; art: boolean; artSrc: string; text: string }[]
+  ok(faces.length === 9 && faces.every(f => f.runeOk && f.runeSrc === `/open/icons/chip-${f.rune.toLowerCase()}.svg` && f.text.includes(f.rune)), `a rune corner mark on every dealt card (${faces.map(f => `${f.rune}:${f.runeOk ? 'ok' : 'MISSING'}`).join(' ')})`)
+  ok(faces.every(f => f.art && /^\/magii\/c\/[a-z]+_(mana|storm|earth|water)\.webp$/.test(f.artSrc)), `the creature on every dealt card (shared C art, not the non-commercial old PNGs) (${faces.filter(f => !f.art).length} missing)`)
+  const handBox = await p.evaluate(() => { const r = document.querySelector('[data-testid="mug-hand"]')!.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } })
+  try { await p.screenshot({ path: `${out}/f2-hand-closeup.jpg`, type: 'jpeg', quality: 90, clip: { x: Math.max(0, handBox.x + handBox.w / 2 - 520), y: Math.max(0, handBox.y - 20), width: 1040, height: Math.min(800 - Math.max(0, handBox.y - 20), handBox.h + 40) } }); shots.push('f2-hand-closeup.jpg') } catch { /* slow frame */ }
   await p.click('[data-testid="mug-card"]:nth-of-type(2)'); await sleep(300)
   const m2 = await p.evaluate(() => (window as W).__mugRoom.match()) as any
   ok(m2.hand === 8 && m2.current === 1, `a card tapped is discarded and Renna is up (${m2.hand}, seat ${m2.current})`)
@@ -208,6 +218,23 @@ try {
   const m3 = await p.evaluate(() => (window as W).__mugRoom.match()) as any
   ok(back && (m3.phase === 'game-over' || (m3.hand === 8 && m3.turnPhase === 'draw')), `the three regulars play and the turn comes back to you (${JSON.stringify(m3)})`)
   await shot(p, 'h-back')
+  // s6: the Call Magi button on a MADE hand: draw, rig three sets into the hand (__mugRoom.rigMade, a check hook), the button shows; one click wins the table
+  ok(m3.phase === 'playing' && m3.current === 0 && m3.turnPhase === 'draw', `made-hand leg: it is your draw (${m3.phase}, seat ${m3.current}); a regular winning the lap first ends this leg`)
+  if (m3.phase === 'playing') {
+    ok(!(await p.$('[data-testid="mug-call"]')), 'no Call Magi button before the draw')
+    await p.click('[data-testid="mug-deck"]'); await sleep(400)
+    await p.evaluate(() => (window as W).__mugRoom.rigMade()); await sleep(500)
+    const mm = await p.evaluate(() => (window as W).__mugRoom.match()) as any
+    const call = await p.evaluate(() => { const b = document.querySelector('[data-testid="mug-call"]') as HTMLElement | null; if (!b) return null; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return { text: b.textContent, w: r.width, h: r.height, inView: r.x >= 0 && r.right <= innerWidth && r.y >= 0 && r.bottom <= innerHeight, top: document.elementFromPoint(x, y)?.closest('[data-testid="mug-call"]') === b } })
+    ok(mm.hand === 9 && mm.canCall && mm.turnPhase === 'discard', `a made hand of nine on your discard step (${JSON.stringify(mm)})`)
+    ok(!!call && call.text === 'Call Magi' && call.w > 40 && call.h > 20 && call.inView && call.top, `the Call Magi button is visible on the made hand (signed 12-10b table.call) (${JSON.stringify(call)})`)
+    await shot(p, 'i-made-call')
+    await p.click('[data-testid="mug-call"]'); await sleep(600)
+    const mc = await p.evaluate(() => (window as W).__mugRoom.match()) as any
+    const prc = await p.evaluate(() => document.querySelector('[data-testid="mug-prompt"]')?.textContent ?? '')
+    ok(mc.phase === 'game-over' && mc.winner === 0 && /wins with/.test(prc) && !(await p.$('[data-testid="mug-call"]')), `one click on Call Magi ends the table, you win (${mc.phase}, winner ${mc.winner}, "${prc}")`)
+    await shot(p, 'j-called')
+  }
   await p.click('[data-testid="card-table-leave"]')
   ok(await poll(async () => p.evaluate(() => !document.querySelector('[data-panel="card-table"]') && !(window as W).__mugRoom), 10000), 'Leave gets up: the room is gone')
   console.log(`  READING room fps ${room.fps.toFixed(1)} · calls ${room.calls} · tris ${room.tris} · gl ${gl}`)

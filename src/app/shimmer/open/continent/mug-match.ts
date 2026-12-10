@@ -62,3 +62,29 @@ export function promptOf(s: GameState): string {
   if (!isMyTurn(s)) return MUG_PROMPT.watch
   return s.turnPhase === 'draw' ? MUG_PROMPT.draw : MUG_PROMPT.discard
 }
+
+/** s6: a CHECK hook (window.__mugRoom.rigMade): on your discard step, swap three made sets into your hand from your own cards
+ *  and the deck (the cards you give up go to the bottom of the deck, so the table still holds the same 96), so a check can see
+ *  the Call Magi button on a made hand without playing a whole match. Unchanged when it is not your discard step or no three
+ *  sets can be built. This is a graybox table with no Marks moving; nothing is saved. */
+export function rigMadeHand(s: GameState): GameState {
+  if (!isMyTurn(s) || s.turnPhase !== 'discard') return s
+  const me = s.players[0], pool = [...me.hand, ...s.deck]
+  const byRune = new Map<string, typeof pool>()
+  for (const c of pool) { const k = `${c.element}|${c.rune}`; byRune.set(k, [...(byRune.get(k) ?? []), c]) }
+  const pick: typeof pool = []
+  for (const cards of byRune.values()) {
+    if (pick.length === 9) break
+    const seen = new Set<string>(), spectrum = cards.filter(c => !seen.has(c.spirit) && seen.add(c.spirit))
+    const bySpirit = new Map<string, typeof pool>(); for (const c of cards) bySpirit.set(c.spirit, [...(bySpirit.get(c.spirit) ?? []), c])
+    const triad = [...bySpirit.values()].find(g => g.length >= 3)
+    const set = spectrum.length >= 3 ? spectrum.slice(0, 3) : triad ? triad.slice(0, 3) : null
+    if (set) pick.push(...set)
+  }
+  if (pick.length !== 9) return s
+  const ids = new Set(pick.map(c => c.id))
+  const next = structuredClone(s)
+  next.players[0].hand = structuredClone(pick)
+  next.deck = [...s.deck.filter(c => !ids.has(c.id)), ...me.hand.filter(c => !ids.has(c.id))].map(c => structuredClone(c))
+  return canCallMagii(next.players[0]) ? next : s
+}

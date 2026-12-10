@@ -1,6 +1,6 @@
 // M345 s4: the Lantern Well's own match wiring on the shared Magi engine. npx tsx src/app/shimmer/open/continent/mug-match.test.ts
 import { readFileSync } from 'node:fs'
-import { dealMugMatch, isMyTurn, myDraw, myDiscard, myCall, npcStep, promptOf, MUG_PROMPT, MUG_RULES } from './mug-match'
+import { dealMugMatch, isMyTurn, myDraw, myDiscard, myCall, canICall, rigMadeHand, npcStep, promptOf, MUG_PROMPT, MUG_RULES } from './mug-match'
 import { NPC_NAMES, canCallMagii } from '../../../magii/lib/engine'
 import { makeRng } from '../../../magii/lib/rng'
 let fails = 0
@@ -43,4 +43,14 @@ ok(row('table.call')[4] === MUG_PROMPT.call, `call button = 12-10b table.call MA
 ok(MUG_RULES.map(r => r.id).join() === 'rules.1,rules.2,rules.3,rules.4,rules.5', 'five rules slides, rules.1-5 in order')
 for (const r of MUG_RULES) { const c = row(r.id); ok(c[3] === r.title && c[4] === r.body, `${r.id} title + MAIN body word for word (${r.title})`) }
 ok(![MUG_PROMPT.draw, MUG_PROMPT.discard, ...MUG_RULES.map(r => r.body)].some(t => /\bTap\b/i.test(t)), 'no Tap on the desktop table')
+// s6: the check hook that rigs a made hand on your discard step, so the Call Magi button can be proved
+const ids = (st: typeof s1) => [...st.players.flatMap(p => [...p.hand, ...p.discardPile]), ...st.deck].map(c => c.id).sort().join()
+ok(rigMadeHand(s0) === s0 && rigMadeHand(s2) === s2, 'rig: unchanged before your draw and off your turn')
+for (const seed of ['mug-test-1', 'full', 'rig-a', 'rig-b', 'rig-c']) {
+  const d = myDraw(dealMugMatch(50, seed).state), r = rigMadeHand(d)
+  ok(r !== d && canICall(r) && r.players[0].hand.length === 9 && r.deck.length === d.deck.length && ids(r) === ids(d), `rig (${seed}): a made hand of nine, the Call is open, the table still holds the same cards`)
+  ok(JSON.stringify(r.players.slice(1)) === JSON.stringify(d.players.slice(1)), `rig (${seed}): the regulars' hands are untouched`)
+  const c = myCall(r)
+  ok(c.phase === 'game-over' && c.winner === 0 && /wins with/.test(promptOf(c)), `rig (${seed}): Call Magi on it wins the table: ${promptOf(c)}`)
+}
 if (fails) { console.log(`${fails} FAIL`); process.exit(1) } else console.log('ALL PASS')

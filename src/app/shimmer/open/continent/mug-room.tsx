@@ -9,9 +9,10 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useInterior } from '../shared/interior-mode'
-import { dealMugMatch, isMyTurn, myDraw, myDiscard, myCall, canICall, npcStep, promptOf, MUG_PROMPT, MUG_RULES, type MugMatch } from './mug-match'
+import { dealMugMatch, isMyTurn, myDraw, myDiscard, myCall, canICall, rigMadeHand, npcStep, promptOf, MUG_PROMPT, MUG_RULES, type MugMatch } from './mug-match'
 import { TUTORIAL_COPY } from '../../../magii/lib/tutorial'
 import { ELEMENTS } from '../../../magii/lib/data'
+import { cardArt, chipSrc } from '../../../magii/lib/card-face2'
 import { MUG_LABELS as L, MUG_SEATS, BUYIN_MIN, BUYIN_MAX, clampBuyIn, emptyQueue, joinQueue, leaveQueue, remainingMs, queueStarts, fillsLine, pulseAt } from './mug-queue'
 
 const MANA = 0x8a5cff, RIM = 0x7fe3ff, CONDUIT = 0xb48cff
@@ -196,7 +197,9 @@ function LanternWell({ onClose, buyIn }: { onClose: () => void; buyIn: number })
       /** s3: each stand-in's head on screen, css px (a check reads that every seated player is in view and not under the cards) */
       heads: headPx,
       /** s4: the table's own match (shared engine): a check reads the deal, the turn and the buy-in */
-      match: () => { const m = matchRef.current, g = m.state; return { buyIn: m.buyIn, phase: g.phase, turn: g.turn, current: g.currentPlayer, turnPhase: g.turnPhase, hand: g.players[0].hand.length, names: g.players.map(p => p.name), deck: g.deck.length } },
+      /** s6: a CHECK hook: on your discard step, rig a made hand so the Call Magi button can be proved (nothing saved, no Marks) */
+      rigMade: () => setMatch(m => ({ ...m, state: rigMadeHand(m.state) })),
+      match: () => { const m = matchRef.current, g = m.state; return { buyIn: m.buyIn, phase: g.phase, turn: g.turn, current: g.currentPlayer, turnPhase: g.turnPhase, hand: g.players[0].hand.length, names: g.players.map(p => p.name), deck: g.deck.length, winner: g.winner, canCall: canICall(g) } },
     }
     return () => {
       cancelAnimationFrame(raf); window.removeEventListener('resize', onResize)
@@ -238,7 +241,15 @@ function LanternWell({ onClose, buyIn }: { onClose: () => void; buyIn: number })
             <button key={c.id} type="button" data-testid="mug-card" disabled={!can} onClick={() => setMatch(m => ({ ...m, state: myDiscard(m.state, i) }))}
               className={`flex h-[120px] w-[84px] flex-col justify-between rounded-lg border-2 bg-[#120c22]/95 p-1.5 text-left transition ${can ? 'hover:-translate-y-2 cursor-pointer' : ''}`}
               style={{ borderColor: ELEMENTS[c.element].color, boxShadow: `0 0 12px ${ELEMENTS[c.element].color}55` }}>
-              <span className="text-[11px] font-bold leading-tight" style={{ color: ELEMENTS[c.element].color }}>{c.rune}</span>
+              {/* s6: the corner mark is the rune (the shared R1 chip), the creature is the spirit (the shared C art, in a window:
+                  the table's own frame + names, not the phone app's full-bleed face) */}
+              <span className="flex items-center gap-1">
+                <img src={chipSrc(c.rune)} alt="" data-testid="mug-card-rune" data-rune={c.rune} draggable={false} className="h-[18px] w-[18px] shrink-0 select-none" style={{ filter: 'drop-shadow(0 1px 1.5px rgba(0,0,0,0.85))' }} />
+                <span className="truncate text-[11px] font-bold leading-tight" style={{ color: ELEMENTS[c.element].color }}>{c.rune}</span>
+              </span>
+              <span className="relative mx-auto my-0.5 h-[60px] w-[64px] overflow-hidden rounded-md border" style={{ borderColor: `${ELEMENTS[c.element].color}66`, background: `radial-gradient(ellipse at 50% 45%, ${ELEMENTS[c.element].color}40, #120c22 75%)` }}>
+                {cardArt(c.spirit, c.element) && <img src={cardArt(c.spirit, c.element)!} alt="" data-testid="mug-card-art" draggable={false} className="h-full w-full select-none object-cover" />}
+              </span>
               <span className="text-[11px] capitalize leading-tight text-violet-100/80">{c.spirit}</span>
             </button>
           )
