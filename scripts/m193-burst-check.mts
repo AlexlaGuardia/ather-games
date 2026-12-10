@@ -117,15 +117,15 @@ try {
     await sleep(500)
   }
   const loadEnd = Date.now()
-  const st0 = await p.evaluate(() => { const A = (window as any).__ather; return A?.state ? A.state() : null }).catch(() => null) as { x: number; z: number; yaw: number } | null
+  const st0 = await p.evaluate(() => { const A = (window as any).__ather; return A?.state ? A.state() : null }).catch(() => null) as { px: number; pz: number; yaw: number } | null
   const glinfo = await p.evaluate(() => { const c = document.querySelector('canvas') as HTMLCanvasElement | null; const g = (c?.getContext('webgl2') ?? null) as WebGL2RenderingContext | null
     const e = g?.getExtension('WEBGL_debug_renderer_info'); return g ? { r: e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER), samples: g.getParameter(g.SAMPLES), depth: g.getParameter(g.DEPTH_BITS), aa: g.getContextAttributes()?.antialias } : null }).catch(() => null)
   console.log(`GLINFO ${JSON.stringify(glinfo)}`)
-  console.log(`LOAD ${loadOk ? 'settled' : 'CAP (240 s)'} after ${((loadEnd - nav0) / 1000).toFixed(1)} s · keeper at ${st0 ? `(${st0.x.toFixed(1)}, ${st0.z.toFixed(1)})` : '?'} · frames so far ${frames.length}`)
+  console.log(`LOAD ${loadOk ? 'settled' : 'CAP (240 s)'} after ${((loadEnd - nav0) / 1000).toFixed(1)} s · keeper at ${st0 ? `(${st0.px?.toFixed(1)}, ${st0.pz?.toFixed(1)})` : '?'} · frames so far ${frames.length}`)
 
   // ---- 60 s on the plot: STAND / TURN / WALK, driven in-page by rAF game time (tp + look; no pointer lock needed) ----
   await p.evaluate(() => { const w = window as any; w.__m193drive = { mode: 'stand', x: 0, z: 0, yaw: 0, pitch: -0.06, t: 0, leg: 0 }
-    const st = w.__ather.state(); Object.assign(w.__m193drive, { x: st.x, z: st.z, yaw: st.yaw, x0: st.x, z0: st.z })
+    const st = w.__ather.state(); Object.assign(w.__m193drive, { x: st.px, z: st.pz, yaw: st.yaw, x0: st.px, z0: st.pz })
     let prev = 0; const step = (now: number) => { const D = w.__m193drive, dt = prev ? Math.min((now - prev) / 1000, 0.1) : 0; prev = now; D.t += dt
       const A = w.__ather
       if (D.mode === 'turn') { D.yaw += 0.6 * dt; D.pitch = -0.06 + 0.1 * Math.sin(D.t * 0.9); A.look(D.yaw, D.pitch) }
