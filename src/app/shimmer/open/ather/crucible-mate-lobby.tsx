@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useChordBox } from '../shared/chord'
+import { useInterior } from '../shared/interior-mode'
 import { getLook } from '../shared/look-store'
 import { unpackLook, type Look } from '../shared/keeper-look'
 import { decodeTrio, type TrioEntry } from './spirit-share'
@@ -79,6 +80,9 @@ export function MateLobby({ view, going, onLeave }: { view: InviteView; going: b
   const search = yes?.search ?? null
   const rush = !!search?.rush
   const hostName = yes ? (yes.hostName || yes.host.slice(0, 6)) : ''
+  // M520 s2b: the world sleeps under the lobby (it covers the screen): on the EliteDesk the stage's first frames over a live world
+  // blocked the page 53 s in one task, past the accepted mate's 30 s poll window (run m520-lobby-check-world-1210-010334-1973440)
+  useInterior('cru-lobby')
   useEffect(() => { exposeLobby(); lobbyProbe.open = true; lobbyProbe.role = 'mate'; return () => { lobbyProbe.open = false; lobbyProbe.role = 'host' } }, [])
   const secs = phase === 'searching' && search ? searchLeftS(search.waited, search.waitMs) : SEARCH_CAP_S
   const lit = search ? barLit(search.waited, search.waitMs) : 0

@@ -178,7 +178,7 @@ async function until(p: Page, f: () => Promise<boolean>, capS: number): Promise<
     host: [...document.querySelectorAll('[data-testid="lobby-member"],[data-testid="lobby-keeper"]')].some(e => /host/i.test(e.textContent ?? '')),
     // nothing of the world over the lobby: the top element at the corners, the edges' middles and the centre is the lobby's
     over: [[8, 8], [1272, 8], [8, 792], [1272, 792], [640, 8], [640, 400], [1180, 120], [100, 400]].map(([x, y]) => { const e = document.elementFromPoint(x, y); return e && !e.closest('[data-testid="cru-lobby"]') ? `${x},${y}:${e.tagName}.${String(e.className).slice(0, 40)}` : '' }).filter(Boolean) }))
-  console.log('  G lobby', JSON.stringify(G1), JSON.stringify(gDom))
+  console.log('  G lobby', JSON.stringify(G1), JSON.stringify(gDom), 'world paused:', await G.evaluate(() => (window as any).__interior?.paused?.() ?? 'n/a'))
   ok(gUp && G1?.dressing === 'crucible' && G1.phase === 'open', `l5. G accepted -> G stands in the Crucible lobby as a mate (${JSON.stringify(G1)})`)
   ok(gBoth && G1!.seats === 2 && G1!.mates === 1, `l5. the chord on G's stage: A + G (${G1?.seats} seated)`)
   ok(!gDom.launch && gDom.abort && !gDom.prompt && gDom.clock === '5:00' && /season crucible/i.test(gDom.title), `l5. G: Abort only (no Launch), the invite prompt gone, clock 5:00, title band (${JSON.stringify(gDom)})`)

@@ -112,6 +112,7 @@ import { crucibleDressFromUrl } from './crucible-dress'   // BETA M493 s10: cove
 import { CrucibleView, CrucibleAir } from './crucible-view'
 import { hudZoneOf, sayAllowed, placeNamesOn, minimapOf, drawsWilds, atherSkyOn, crucibleWhere, CRUCIBLE_AIR } from './crucible-zone'   // BETA M493 s9: the Crucible is its own zone
 import { setSayGate } from '../shared/hud-say'
+import { InteriorPause } from '../shared/interior-pause'   // M520 s2b: the world sleeps under the Crucible lobby
 import { CrucibleQueue } from './crucible-queue-view'   // BETA M493 s7: ?crucibleq=1 the queue panel (every keeper)
 import { matchCode, matchParty, matchSearch } from './crucible-match'   // BETA M493 s6: the match room
 import { crucibleSquads } from './crucible-squads'
@@ -2931,6 +2932,7 @@ function AtherSliceGame() {
         <GlLossGuard />
         <ProgramKeeper />
         <PerfGaugeProbe />
+        <InteriorPause />
         {zone.kind === 'wilds' && <WarmProxies key={epoch} />}   {/* M44: late-mounting shader variants, compiled behind the arrival veil */}
         {wildsDraw && <ZonePartsView parts={wildsParts} />}   {/* M84 s3b */}
         {wildsDraw && wildsDecor.length > 0 && <SceneryView items={wildsDecor} drawR={drawR} />}   {/* M293: past the fog not drawn */}

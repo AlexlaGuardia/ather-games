@@ -11,6 +11,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import dynamic from 'next/dynamic'
 import { useChordBox } from '../shared/chord'
+import { useInterior } from '../shared/interior-mode'
 import { CRU_QUEUE_UI as T, matchUrl, type CruTicket } from './crucible-queue'
 import { CRU_INVITE_UI as I, type HostView } from './crucible-invite'
 import { post, probe, expose, walk } from './crucible-queue-view'
@@ -46,6 +47,7 @@ export function CrucibleLobby({ onClose }: { onClose: () => void }) {
   const [selected, setSelected] = useState<string | null>(null)
   const ids = useRef({ chord: chord.code, me: chord.me }); ids.current = { chord: chord.code, me: chord.me }
   const rush = useRef(false); rush.current = st.rush
+  useInterior('cru-lobby')   // M520 s2b: the world sleeps under the lobby (see crucible-mate-lobby.tsx)
   useEffect(() => { expose(); exposeLobby(); lobbyProbe.open = true; lobbyProbe.role = 'host'; return () => { lobbyProbe.open = false } }, [])
   useEffect(() => { lobbyProbe.phase = st.phase; lobbyProbe.rush = st.rush; if (st.phase === 'closed') onClose() }, [st, onClose])
 
