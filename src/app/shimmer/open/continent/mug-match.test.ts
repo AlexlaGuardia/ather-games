@@ -1,0 +1,36 @@
+// M345 s4: the Lantern Well's own match wiring on the shared Magi engine. npx tsx src/app/shimmer/open/continent/mug-match.test.ts
+import { readFileSync } from 'node:fs'
+import { dealMugMatch, isMyTurn, myDraw, myDiscard, myCall, npcStep, promptOf, MUG_PROMPT } from './mug-match'
+import { NPC_NAMES, canCallMagii } from '../../../magii/lib/engine'
+import { makeRng } from '../../../magii/lib/rng'
+let fails = 0
+const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
+
+const m = dealMugMatch(500, 'mug-test-1'), s0 = m.state
+ok(m.buyIn === 500 && dealMugMatch(9e9, 'x').buyIn === 50000 && dealMugMatch(1, 'x').buyIn === 50, 'the buy-in the panel chose rides into the match, clamped')
+ok(s0.phase === 'playing' && s0.currentPlayer === 0 && s0.turnPhase === 'draw' && isMyTurn(s0), 'deals straight into play, your turn to draw (no picker, no double-down step)')
+ok(s0.players.length === 4 && s0.players.every(p => p.hand.length === 8) && s0.deck.length === 96 - 32, 'four hands of eight off the 96-card house deck')
+ok(s0.players[0].isHuman && s0.players.slice(1).map(p => p.name).join() === NPC_NAMES.join() && s0.players.slice(1).every(p => !p.isHuman), 'the three regulars hold the other chairs')
+ok(JSON.stringify(dealMugMatch(50, 'same').state.players) === JSON.stringify(dealMugMatch(50000, 'same').state.players), 'the buy-in does not touch the deal (same seed, same hands)')
+ok(promptOf(s0) === MUG_PROMPT.draw, `prompt on your draw: ${promptOf(s0)}`)
+ok(myDiscard(s0, 0) === s0 && npcStep(s0) === s0, 'no discard before the draw; the regulars wait on your turn')
+const s1 = myDraw(s0)
+ok(s1.players[0].hand.length === 9 && s1.turnPhase === 'discard' && promptOf(s1) === MUG_PROMPT.discard && myDraw(s1) === s1, 'draw: nine cards, the prompt says discard, no second draw')
+const s2 = myDiscard(s1, 3)
+ok(s2.players[0].hand.length === 8 && s2.players[0].discardPile.length === 1 && s2.currentPlayer === 1 && promptOf(s2) === MUG_PROMPT.watch, 'discard: back to eight, the turn passes to the regulars, prompt = watch')
+ok(canCallMagii(s1.players[0]) || myCall(s1) === s1, 'a call on an unmade hand is refused (no state change)')
+ok(myCall(s0) === s0, 'no call before the draw')
+// the regulars play a lap and hand the turn back
+let s = s2, steps = 0; const rnd = makeRng('lap')
+while (!isMyTurn(s) && s.phase === 'playing' && steps < 20) { s = npcStep(s, rnd); steps++ }
+ok(s.phase === 'game-over' || (isMyTurn(s) && s.turnPhase === 'draw' && s.turn === 2 && steps === 6), `the three regulars draw + discard and hand it back (${steps} steps, turn ${s.turn})`)
+ok(s.phase === 'game-over' || s.players.every(p => p.hand.length === 8), 'every hand is back to eight')
+ok(Math.random !== rnd, 'npcStep puts Math.random back')
+// play a whole match out by always drawing + throwing the first card: it ends with a winner and the engine's result line
+let g = dealMugMatch(50, 'full').state, n = 0; const r2 = makeRng('full')
+while (g.phase === 'playing' && n < 2000) { g = isMyTurn(g) ? (g.turnPhase === 'draw' ? myDraw(g) : myDiscard(g, 0)) : npcStep(g, r2); n++ }
+ok(g.phase === 'game-over' && g.winner !== null && /wins with/.test(promptOf(g)), `a match plays to the end (${n} steps): ${promptOf(g)}`)
+// the signed prompt lines are the canon file's words
+const canon = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-03e.md', 'utf8')
+ok(canon.includes(MUG_PROMPT.draw) && canon.includes(MUG_PROMPT.watch), 'draw + watch prompts are signed lark 12-03e lines word for word')
+if (fails) { console.log(`${fails} FAIL`); process.exit(1) } else console.log('ALL PASS')

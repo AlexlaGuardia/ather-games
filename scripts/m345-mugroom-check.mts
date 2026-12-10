@@ -2,7 +2,9 @@
 // PROD, 1280x800, non-owner (EliteDesk via tools/edesk-check.sh). ?mugroom=1&nyxtestcards=x,z stands ONE local card table (this page
 // only, nothing saved: continent/nyx-layer.ts). E at it opens the QUEUE PANEL: 4 chairs, JOIN, HOW TO PLAY (placeholder slide),
 // buy-in; JOIN swaps to LEAVE and 'Table fills in m:ss' counts down from 5:00; LEAVE gives the chair back; private PLAY loads the
-// room: the canvas draws, the table is emissive mana, three stand-ins, /magii answers on the table, fps read; Leave closes; 0 errors.
+// room: the canvas draws, the table is emissive mana, three stand-ins, fps read; Leave closes; 0 errors.
+// s4: the room deals its OWN match (no phone-Magi screen / iframe), a name over each seat, one prompt line, the buy-in unchanged from
+// the panel through JOIN into the room, a hand of eight; you draw + discard and the regulars play the turn back to you.
 // Flag off is the old M345 check (scripts/m345-card-table-check.mts --leg builder).
 //   npx tsx scripts/m345-mugroom-check.mts [--url https://ather.games] [--gl d3d12|swiftshader] [--out dir] [--b64 1]
 import puppeteer from 'puppeteer-core'
@@ -32,7 +34,10 @@ try {
     p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 200)}`)); await p.evaluateOnNewDocument('window.__name = (f) => f')
     await p.evaluateOnNewDocument(() => { try { localStorage.setItem('ather:shimmer:birthRune', 'star') } catch { /* */ } })
     await p.goto(`${url}/shimmer/open/continent?hour=13${q}`, { waitUntil: 'load', timeout: 300000 })
-    ok(await poll(async () => p.evaluate(() => !!(window as W).__drive?.footTp && !!(window as W).__drive?.foot), 300000), `${tag}: the continent is up`)
+    const up = await poll(async () => p.evaluate(() => !!(window as W).__drive?.footTp && !!(window as W).__drive?.foot && !!(window as W).__drive?.ground), 300000)
+    ok(up, `${tag}: the continent is up`)
+    // s4: stop here with the reason, not a TypeError further on (12-10 box llvmpipe run: never up in 300 s, then "reading 'ground'")
+    if (!up) throw new Error(`${tag}: the continent never came up (a software-GL box browser is too slow for the world: run on the EliteDesk)`)
     if (tag === 'game') {
       // s3: a fresh keeper now wakes into the game OPENING (M432/M521), which moves the keeper and closed the panel mid-queue (12-10
       // run: LEAVE gone 0.7 s after JOIN). Seed past it exactly as m517 s3 does (spine act 1, intro heard), then reload.
@@ -93,6 +98,11 @@ try {
   await p.click('[data-testid="mug-buyin"]', { clickCount: 3 }); await p.keyboard.type('999999'); await p.click('[data-testid="mug-chairs"]'); await sleep(300)
   const bi = await p.evaluate(() => (document.querySelector('[data-testid="mug-buyin"]') as HTMLInputElement).value)
   ok(bi === '50000', `buy-in clamps to 50,000 (${bi})`)
+  // s4: then a real stake; it must ride unchanged through JOIN / LEAVE into the room (12-10 review: 50 before, 50000 after JOIN)
+  await p.click('[data-testid="mug-buyin"]', { clickCount: 3 }); await p.keyboard.type('500'); await p.click('[data-testid="mug-chairs"]'); await sleep(300)
+  const biOf = () => p.evaluate(() => (document.querySelector('[data-testid="mug-buyin"]') as HTMLInputElement).value) as Promise<string>
+  const bi0 = await biOf()
+  ok(bi0 === '500', `buy-in set to 500 (${bi0})`)
   await p.click('[data-testid="mug-rules"]')
   ok(await poll(async () => p.evaluate(() => !!document.querySelector('[data-testid="mug-rules-slide"]')), 5000), 'HOW TO PLAY opens the rules slides (placeholder slide)')
   await shot(p, 'c-rules')
@@ -112,8 +122,11 @@ try {
   const t2 = await p.evaluate(() => document.querySelector('[data-testid="mug-timer"]')?.textContent ?? '') as string
   const sec = (s: string) => { const m = /Table fills in (\d+):(\d\d)/.exec(s); return m ? +m[1] * 60 + +m[2] : NaN }
   ok(/^Table fills in [45]:\d\d$/.test(t1) && sec(t1) >= 295 && sec(t2) < sec(t1) && sec(t1) - sec(t2) <= 5, `the clock counts down from 5:00 (${t1} -> ${t2})`)
+  const biJ = await biOf(), biLocked = await p.evaluate(() => (document.querySelector('[data-testid="mug-buyin"]') as HTMLInputElement).disabled)
+  ok(biJ === bi0 && biLocked, `the buy-in is unchanged across JOIN and locked while seated (${bi0} -> ${biJ}, locked ${biLocked})`)
   await shot(p, 'd-joined')
   await p.click('[data-testid="mug-leave"]'); await sleep(400)
+  ok(await biOf() === bi0, 'the buy-in is unchanged after LEAVE')
   ok(await p.evaluate(() => !!document.querySelector('[data-testid="mug-join"]') && document.querySelector('[data-testid="mug-timer"]')?.textContent === ''), 'LEAVE gives the chair back and the clock goes')
   await p.click('[data-testid="mug-play"]')
   ok(await poll(async () => p.evaluate(() => !!document.querySelector('[data-mug="room"] canvas') && !!(window as W).__mugRoom), 15000), 'private PLAY loads the Lantern Well room')
@@ -137,17 +150,42 @@ try {
   ok(!!heads && heads.length === 3 && heads.every(h => h.x > 20 && h.x < 1260 && h.y > 20 && h.y < 780 && h.z < 1), `all three seated players are in view (${JSON.stringify(heads?.map(h => [h.x, h.y]))})`)
   ok(!!heads && heads.every(h => h.onCanvas), `no game frame over a seated player (${JSON.stringify(heads?.map(h => h.onCanvas))})`)
   ok(!!heads && heads.every(h => h.lum > 18), `each seated player is lit, not black on black (body mean ${JSON.stringify(heads?.map(h => +h.lum.toFixed(1)))}/255)`)
-  const game = await poll(async () => p.evaluate(() => { const f = document.querySelector('[data-testid="card-table-frame"]') as HTMLIFrameElement | null
-    const d = f?.contentDocument; return !!d && /Sit Down/.test(d.body?.innerText ?? '') && f!.contentWindow!.location.pathname === '/magi' }), 60000)
-  ok(game, 'the /magii game answers on the table (Sit Down)')
-  // s3: the smaller frame must still show its Sit Down without scrolling (12-10 after-1: 46vh hid it below the fold)
-  const sit = await p.evaluate(() => { const f = document.querySelector('[data-testid="card-table-frame"]') as HTMLIFrameElement, d = f.contentDocument!
-    const b = [...d.querySelectorAll('button')].find(x => /Sit Down/.test(x.textContent ?? '')); if (!b) return null
-    const r = b.getBoundingClientRect(); return { bottom: Math.round(r.bottom), h: f.contentWindow!.innerHeight, scroll: Math.round(d.scrollingElement?.scrollTop ?? 0) } }) as any
-  ok(!!sit && sit.bottom <= sit.h && sit.scroll === 0, `Sit Down is in view on the table without scrolling (${JSON.stringify(sit)})`)
-  await sleep(1500); await shot(p, 'e-room')
-  // hide the game frame for one shot of the bare room
-  await p.evaluate(() => { (document.querySelector('[data-testid="card-table-frame"]') as HTMLElement).style.visibility = 'hidden' }); await sleep(600); await shot(p, 'f-room-bare')
+  // s4: the table's OWN interface, not the phone Magi's (Alex 12-08: same engine, completely different interface). No frame, no
+  // phone start screen (title + blurb, deck picker, stake row, Sit Down), no play coins: the panel already chose the stake.
+  const phone = await p.evaluate(() => { const r = document.querySelector('[data-mug="room"]') as HTMLElement, t = r?.innerText ?? ''
+    return { frames: document.querySelectorAll('[data-mug="room"] iframe, [data-testid="card-table-frame"]').length, words: ['Sit Down', 'A tavern card game', 'play coins', 'Free'].filter(w => t.includes(w)) } }) as any
+  ok(phone.frames === 0 && phone.words.length === 0, `no phone-Magi screen in the room (frames ${phone.frames}, phone words ${JSON.stringify(phone.words)})`)
+  const m0 = await p.evaluate(() => (window as W).__mugRoom.match?.() ?? null) as any
+  const biRoom = await p.evaluate(() => document.querySelector('[data-testid="mug-buyin-room"]')?.textContent ?? '') as string
+  ok(!!m0 && m0.buyIn === Number(bi0) && biRoom.includes(bi0) && /Marks/.test(biRoom), `the room plays at the panel's buy-in (${m0?.buyIn}; "${biRoom}")`)
+  ok(!!m0 && m0.phase === 'playing' && m0.hand === 8 && m0.current === 0 && m0.turnPhase === 'draw' && m0.deck === 64, `a hand is dealt straight into play (${JSON.stringify(m0)})`)
+  const cards0 = await p.evaluate(() => document.querySelectorAll('[data-testid="mug-card"]').length)
+  ok(cards0 === 8, `eight cards in the room's own hand (${cards0})`)
+  // a name over each seat, right above its player
+  const labels = await p.evaluate(() => { const hs = (window as W).__mugRoom.heads() as { x: number; y: number }[]
+    return [...document.querySelectorAll('[data-testid="mug-seat-label"]')].map((e, i) => { const r = e.getBoundingClientRect(), h = hs[i]
+      return { name: (e as HTMLElement).innerText.trim(), dx: Math.round(r.left + r.width / 2 - h.x), above: Math.round(h.y - r.bottom) } }) }) as any[]
+  ok(labels.length === 3 && labels.map(l => l.name).join() === 'Renna,Dorik,Brenn' && labels.every(l => Math.abs(l.dx) < 40 && l.above > 0 && l.above < 120),
+    `a name over each seat (${JSON.stringify(labels)})`)
+  const promptOf = () => p.evaluate(() => document.querySelector('[data-testid="mug-prompt"]')?.textContent ?? '') as Promise<string>
+  const pr0 = await promptOf()
+  ok(pr0 === 'Your turn. Tap the deck to draw a card.', `one prompt line says what to do (${pr0})`)
+  await sleep(800); await shot(p, 'e-room')
+  // play a turn: draw from the deck, discard a card, the regulars play theirs and hand it back
+  await p.click('[data-testid="mug-deck"]'); await sleep(400)
+  const m1 = await p.evaluate(() => (window as W).__mugRoom.match()) as any, pr1 = await promptOf()
+  ok(m1.hand === 9 && m1.turnPhase === 'discard' && pr1 !== pr0 && pr1.length > 0, `the deck draws a ninth card and the prompt moves on (${m1.hand}, ${pr1})`)
+  await shot(p, 'f-drawn')
+  await p.click('[data-testid="mug-card"]:nth-of-type(2)'); await sleep(300)
+  const m2 = await p.evaluate(() => (window as W).__mugRoom.match()) as any
+  ok(m2.hand === 8 && m2.current === 1, `a card tapped is discarded and Renna is up (${m2.hand}, seat ${m2.current})`)
+  const lit1 = await p.evaluate(() => [...document.querySelectorAll('[data-testid="mug-seat-label"]')].map(e => (e as HTMLElement).dataset.turn).join(''))
+  ok(lit1 === '100', `the seat whose turn it is is lit (${lit1})`)
+  await shot(p, 'g-regulars')
+  const back = await poll(async () => p.evaluate(() => { const m = (window as W).__mugRoom.match(); return m.phase !== 'playing' || (m.current === 0 && m.turn === 2) }), 60000)
+  const m3 = await p.evaluate(() => (window as W).__mugRoom.match()) as any
+  ok(back && (m3.phase === 'game-over' || (m3.hand === 8 && m3.turnPhase === 'draw')), `the three regulars play and the turn comes back to you (${JSON.stringify(m3)})`)
+  await shot(p, 'h-back')
   await p.click('[data-testid="card-table-leave"]')
   ok(await poll(async () => p.evaluate(() => !document.querySelector('[data-panel="card-table"]') && !(window as W).__mugRoom), 10000), 'Leave gets up: the room is gone')
   console.log(`  READING room fps ${room.fps.toFixed(1)} · calls ${room.calls} · tris ${room.tris} · gl ${gl}`)

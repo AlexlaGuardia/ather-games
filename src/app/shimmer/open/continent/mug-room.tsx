@@ -3,11 +3,14 @@
 // E at a placed card table opens the QUEUE PANEL (four chairs, JOIN -> LEAVE, HOW TO PLAY, buy-in, the 5:00 fill clock, a private PLAY).
 // When the table starts, a code-built GRAYBOX room: small and dark, lit only by the table (an emissive mana top), a light rim at each
 // seat, conduits from the table into the walls, all on a constant-tempo pulse (no music hook yet). First person from your seat, the
-// other three chairs held by hooded stand-ins. The existing /magii game plays over the tabletop in a tilted frame.
+// other three chairs held by hooded stand-ins. s4: the table deals its OWN match (mug-match.ts, the shared Magi engine) in its own
+// graybox interface: a name over each seat, one prompt line, your hand + the deck along the near edge. No /magi frame, no second picker.
 // NOT this slice: lobbies, links to other Mugs, NPC fill, a real buy-in (no Marks move).
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useInterior } from '../shared/interior-mode'
+import { dealMugMatch, isMyTurn, myDraw, myDiscard, myCall, canICall, npcStep, promptOf, MUG_PROMPT, type MugMatch } from './mug-match'
+import { ELEMENTS } from '../../../magii/lib/data'
 import { MUG_LABELS as L, MUG_SEATS, BUYIN_MIN, BUYIN_MAX, clampBuyIn, emptyQueue, joinQueue, leaveQueue, remainingMs, queueStarts, fillsLine, pulseAt } from './mug-queue'
 
 const MANA = 0x8a5cff, RIM = 0x7fe3ff, CONDUIT = 0xb48cff
@@ -33,7 +36,7 @@ export function MugTable({ onClose }: { onClose: () => void }) {
   }, [phase, q.me])
   useEffect(() => { if (phase === 'queue' && queueStarts(q, now)) setPhase('room') }, [phase, q, now])
   useInterior('card-queue', phase === 'queue')   // s3: the world sleeps under the queue panel too (it drifted on behind it)
-  if (phase === 'room') return <LanternWell onClose={() => close.current()} />
+  if (phase === 'room') return <LanternWell buyIn={clampBuyIn(Number(buyIn))} onClose={() => close.current()} />
   const seated = q.me !== null, left = remainingMs(q, now)
   return (
     <div data-panel="card-table" data-mug="queue" className="fixed inset-0 z-[130] flex items-center justify-center bg-[#05030a]/90 backdrop-blur-sm">
@@ -61,7 +64,7 @@ export function MugTable({ onClose }: { onClose: () => void }) {
         </div>
         <div className="mt-4 flex items-center justify-center gap-3 text-sm">
           <label htmlFor="mug-buyin" className="text-violet-200">{L.buyIn}</label>
-          <input id="mug-buyin" data-testid="mug-buyin" type="number" min={BUYIN_MIN} max={BUYIN_MAX} step={50} value={buyIn}
+          <input id="mug-buyin" data-testid="mug-buyin" type="number" min={BUYIN_MIN} max={BUYIN_MAX} step={50} value={buyIn} disabled={seated}
             onChange={e => setBuyIn(e.target.value)} onBlur={() => setBuyIn(String(clampBuyIn(Number(buyIn))))}
             className="w-28 rounded border border-violet-300/30 bg-black/50 px-2 py-1 text-right text-white" />
           <span className="text-violet-200">{L.marks}</span>
@@ -93,9 +96,20 @@ export function MugTable({ onClose }: { onClose: () => void }) {
 }
 
 /** the Lantern Well graybox: three.js primitives + emissive, no model art */
-function LanternWell({ onClose }: { onClose: () => void }) {
+function LanternWell({ onClose, buyIn }: { onClose: () => void; buyIn: number }) {
   const host = useRef<HTMLDivElement>(null)
   useInterior('lantern-well')   // M359 perf: the world under the room sleeps (no sim, no draw)
+  // s4: the table deals its OWN match on the shared Magi engine at the panel's buy-in (no second deck / stake picker, no /magi frame)
+  const [match, setMatch] = useState<MugMatch>(() => dealMugMatch(buyIn))
+  const [seatPx, setSeatPx] = useState<{ x: number; y: number }[]>([])
+  const matchRef = useRef(match); matchRef.current = match
+  const st = match.state
+  // the regulars play their turns one step at a time, a beat apart, so each draw and discard reads
+  useEffect(() => {
+    if (st.phase !== 'playing' || isMyTurn(st)) return
+    const id = window.setTimeout(() => setMatch(m => ({ ...m, state: npcStep(m.state) })), 750)
+    return () => window.clearTimeout(id)
+  }, [st])
   useEffect(() => {
     const el = host.current; if (!el) return
     const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true })   // graybox: lets a check read the canvas
@@ -163,13 +177,17 @@ function LanternWell({ onClose }: { onClose: () => void }) {
       frames++; const n = performance.now(); if (n - last >= 1000) { fps = frames * 1000 / (n - last); frames = 0; last = n }
     }
     tick()
-    const onResize = () => { r.setSize(el.clientWidth, el.clientHeight); cam.aspect = el.clientWidth / el.clientHeight; cam.updateProjectionMatrix() }
+    const headPx = () => heads.map(h => { const v = h.getWorldPosition(new THREE.Vector3()).project(cam); return { x: (v.x + 1) / 2 * el.clientWidth, y: (1 - v.y) / 2 * el.clientHeight, z: v.z } })
+    scene.updateMatrixWorld(); setSeatPx(headPx())
+    const onResize = () => { r.setSize(el.clientWidth, el.clientHeight); cam.aspect = el.clientWidth / el.clientHeight; cam.updateProjectionMatrix(); setSeatPx(headPx()) }
     window.addEventListener('resize', onResize)
     ;(window as unknown as { __mugRoom?: unknown }).__mugRoom = {
       fps: () => fps, calls: () => r.info.render.calls, tris: () => r.info.render.triangles,
       table: () => ({ emissive: topMat.emissive.getHex(), intensity: topMat.emissiveIntensity }), seats: MUG_SEATS, standIns: MUG_SEATS - 1,
       /** s3: each stand-in's head on screen, css px (a check reads that every seated player is in view and not under the cards) */
-      heads: () => heads.map(h => { const v = h.getWorldPosition(new THREE.Vector3()).project(cam); return { x: (v.x + 1) / 2 * el.clientWidth, y: (1 - v.y) / 2 * el.clientHeight, z: v.z } }),
+      heads: headPx,
+      /** s4: the table's own match (shared engine): a check reads the deal, the turn and the buy-in */
+      match: () => { const m = matchRef.current, g = m.state; return { buyIn: m.buyIn, phase: g.phase, turn: g.turn, current: g.currentPlayer, turnPhase: g.turnPhase, hand: g.players[0].hand.length, names: g.players.map(p => p.name), deck: g.deck.length } },
     }
     return () => {
       cancelAnimationFrame(raf); window.removeEventListener('resize', onResize)
@@ -178,16 +196,48 @@ function LanternWell({ onClose }: { onClose: () => void }) {
       r.dispose(); r.domElement.remove()
     }
   }, [])
+  const me = st.players[0], mine = isMyTurn(st)
   return (
     <div data-panel="card-table" data-mug="room" className="fixed inset-0 z-[130] bg-black">
       <div ref={host} className="absolute inset-0" />
-      {/* the /magii game plays over the tabletop: a frame tilted onto the table's plane */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-[2vh] flex justify-center" style={{ perspective: '1100px' }}>
-        {/* s3: ?home=0 = the game's own sit-down screen, not the phone app's home (store / cards / taverns tabs, M503 hub b since 12-09):
-            Alex 12-08, the table and the phone Magi share the engine, never the interface. The table's own in-world interface is a later slice. */}
-        <iframe src="/magi?home=0" title="Magi" data-testid="card-table-frame"
-          className="pointer-events-auto h-[54vh] w-[56vw] rounded-[28px] border border-violet-300/40 bg-transparent shadow-[0_0_80px_rgba(138,92,255,0.55)]"
-          style={{ transform: 'rotateX(18deg)', transformOrigin: '50% 100%', opacity: 0.94 }} />
+      {/* s4: a name over each seat, lit while that player is on their turn */}
+      {seatPx.map((h, i) => (
+        <div key={i} data-testid="mug-seat-label" data-seat={i + 1} data-turn={st.phase === 'playing' && st.currentPlayer === i + 1 ? '1' : '0'}
+          className={`pointer-events-none absolute -translate-x-1/2 rounded-full border px-3 py-0.5 text-sm font-semibold tracking-wide ${st.phase === 'playing' && st.currentPlayer === i + 1 ? 'border-cyan-200 bg-cyan-300/25 text-white shadow-[0_0_14px_rgba(127,227,255,0.7)]' : 'border-violet-300/40 bg-black/55 text-violet-100'}`}
+          style={{ left: h.x, top: h.y - 64 }}>
+          {st.players[i + 1]?.name}
+          <span className="ml-2 font-mono text-xs text-violet-200/70">{st.players[i + 1]?.discardPile.length ? '▮'.repeat(Math.min(3, st.players[i + 1].discardPile.length)) : ''}</span>
+        </div>
+      ))}
+      <div data-testid="mug-buyin-room" className="absolute left-3 top-3 rounded border border-violet-300/30 bg-black/60 px-3 py-1 text-sm text-violet-100">
+        {L.buyIn} <span className="font-mono text-white">{match.buyIn}</span> {L.marks}
+      </div>
+      {/* the one prompt line: what to do now */}
+      <div data-testid="mug-prompt" className="pointer-events-none absolute inset-x-0 top-[47vh] text-center">
+        <span className={`rounded-full px-5 py-1.5 text-base font-semibold ${mine ? 'bg-cyan-300/20 text-cyan-50 shadow-[0_0_20px_rgba(127,227,255,0.45)]' : 'bg-black/50 text-violet-100/85'}`}>{promptOf(st)}</span>
+      </div>
+      {/* the table's own hand: flat mana cards along the table's near edge, the deck beside them (graybox, not the phone Magi's cards) */}
+      <div data-testid="mug-hand" className="absolute inset-x-0 bottom-[3vh] flex items-end justify-center gap-2">
+        <button type="button" data-testid="mug-deck" aria-label="deck" disabled={!(mine && st.turnPhase === 'draw')}
+          onClick={() => setMatch(m => ({ ...m, state: myDraw(m.state) }))}
+          className={`mr-6 flex h-[120px] w-[84px] flex-col items-center justify-center rounded-lg border-2 bg-[#1b1033] font-mono text-xs text-violet-200 ${mine && st.turnPhase === 'draw' ? 'border-cyan-200 shadow-[0_0_24px_rgba(127,227,255,0.8)] hover:-translate-y-1' : 'border-violet-400/40 opacity-70'}`}>
+          <svg viewBox="0 0 24 24" className="mb-1 h-8 w-8 fill-violet-400/70"><path d="M12 2l3 7h7l-5.5 4.5 2 7.5L12 16.5 5.5 21l2-7.5L2 9h7z" /></svg>{st.deck.length}
+        </button>
+        {me.hand.map((c, i) => {
+          const can = mine && st.turnPhase === 'discard'
+          return (
+            <button key={c.id} type="button" data-testid="mug-card" disabled={!can} onClick={() => setMatch(m => ({ ...m, state: myDiscard(m.state, i) }))}
+              className={`flex h-[120px] w-[84px] flex-col justify-between rounded-lg border-2 bg-[#120c22]/95 p-1.5 text-left transition ${can ? 'hover:-translate-y-2 cursor-pointer' : ''}`}
+              style={{ borderColor: ELEMENTS[c.element].color, boxShadow: `0 0 12px ${ELEMENTS[c.element].color}55` }}>
+              <span className="text-[11px] font-bold leading-tight" style={{ color: ELEMENTS[c.element].color }}>{c.rune}</span>
+              <span className="text-[11px] capitalize leading-tight text-violet-100/80">{c.spirit}</span>
+            </button>
+          )
+        })}
+        {canICall(st) && (
+          <button type="button" data-testid="mug-call" onClick={() => setMatch(m => ({ ...m, state: myCall(m.state) }))}
+            className="ml-6 rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold tracking-wide text-black hover:bg-amber-400">{MUG_PROMPT.call}</button>
+        )}
       </div>
       <div className="absolute right-0 top-0 p-2">
         <button type="button" data-testid="card-table-leave" onClick={onClose}
