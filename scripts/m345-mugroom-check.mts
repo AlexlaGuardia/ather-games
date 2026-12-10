@@ -78,6 +78,16 @@ try {
   ok(panel.chairs === 4 && panel.join === 'JOIN' && panel.rules === 'HOW TO PLAY' && panel.play === 'PLAY', `panel: ${panel.chairs} chairs, ${panel.join}, ${panel.rules}, ${panel.play}`)
   ok(/Card table/.test(panel.text) && /Buy-in/.test(panel.text) && /Marks/.test(panel.text) && /Winner takes all/.test(panel.text) && /Empty seats are filled for you/.test(panel.text), 'panel words: Card table, Buy-in, Marks, Winner takes all, Empty seats are filled for you')
   const jb = await p.evaluate(() => getComputedStyle(document.querySelector('[data-testid="mug-join"]')!).backgroundColor) as string
+  // s3: the queue panel is a sit-down, not a popup over a running world: the world sleeps under it, and no HUD piece (hotbar, compass,
+  // minimap, Marks, mana orb, prompts, subtitles) is on top of it at its usual spot (12-10 before: all of them over the scrim)
+  await sleep(600)
+  const under = await p.evaluate(() => { const pts: [string, number, number][] = [['hotbar', 250, 50], ['compass', 640, 30], ['minimap', 1190, 85], ['marks', 1220, 248], ['mana orb', 1155, 705], ['health', 120, 750], ['prompt', 55, 113], ['subtitle', 640, 650]]
+    return pts.filter(([, x, y]) => !document.elementFromPoint(x, y)?.closest('[data-panel="card-table"]')).map(([n]) => n) }) as string[]
+  ok(under.length === 0, `the queue panel covers the whole HUD (not over it: ${under.join(', ') || 'none'})`)
+  const it = await p.evaluate(() => { const i = (window as W).__interior; return i ? { paused: i.paused(), tags: i.tags(), f0: i.frames() } : null }) as any
+  await sleep(1500)
+  const f1 = await p.evaluate(() => (window as W).__interior?.frames() ?? -1) as number
+  ok(!!it && it.paused && it.tags.includes('card-queue') && f1 === it.f0, `the world sleeps under the queue panel (${JSON.stringify(it?.tags)}, paused ${it?.paused}, world frames ${it?.f0} -> ${f1})`)
   await shot(p, 'b-panel')
   // buy-in clamps to 50-50,000
   await p.click('[data-testid="mug-buyin"]', { clickCount: 3 }); await p.keyboard.type('999999'); await p.click('[data-testid="mug-chairs"]'); await sleep(300)
@@ -116,6 +126,17 @@ try {
     const x = g.getContext('2d')!; x.drawImage(c, 0, 0, 64, 40); const d = x.getImageData(0, 0, 64, 40).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4) / 3 })
   ok(lit > 4, `the room is lit by the table (mean ${lit.toFixed(1)}/255)`)
   ok(room.fps > 20, `fps sane at 1280 (room ${room.fps.toFixed(1)}; same page, world behind)`)
+  // s3: every seated player is in view, above the cards, and lit: each stand-in's head is on screen, the game frame is not over it,
+  // and the canvas around it is brighter than the dark wall (12-10 before: black robes on a black room, the frame over the far seat)
+  const heads = await p.evaluate(() => { const m = (window as W).__mugRoom, c = document.querySelector('[data-mug="room"] canvas') as HTMLCanvasElement
+    if (!m.heads) return null
+    const g = document.createElement('canvas'); g.width = c.clientWidth; g.height = c.clientHeight; const x = g.getContext('2d')!; x.drawImage(c, 0, 0, g.width, g.height)
+    return (m.heads() as { x: number; y: number; z: number }[]).map(h => { const top = document.elementFromPoint(h.x, h.y)
+      let s = 0, n = 0; if (h.x >= 0 && h.y >= 0 && h.x < g.width && h.y < g.height) { const d = x.getImageData(Math.max(0, h.x - 14), Math.max(0, h.y + 8), 28, 36).data; for (let i = 0; i < d.length; i += 4) { s += (d[i] + d[i + 1] + d[i + 2]) / 3; n++ } }
+      return { x: Math.round(h.x), y: Math.round(h.y), z: h.z, onCanvas: top?.tagName === 'CANVAS', lum: n ? s / n : 0 } }) }) as any[] | null
+  ok(!!heads && heads.length === 3 && heads.every(h => h.x > 20 && h.x < 1260 && h.y > 20 && h.y < 780 && h.z < 1), `all three seated players are in view (${JSON.stringify(heads?.map(h => [h.x, h.y]))})`)
+  ok(!!heads && heads.every(h => h.onCanvas), `no game frame over a seated player (${JSON.stringify(heads?.map(h => h.onCanvas))})`)
+  ok(!!heads && heads.every(h => h.lum > 18), `each seated player is lit, not black on black (body mean ${JSON.stringify(heads?.map(h => +h.lum.toFixed(1)))}/255)`)
   const game = await poll(async () => p.evaluate(() => { const f = document.querySelector('[data-testid="card-table-frame"]') as HTMLIFrameElement | null
     const d = f?.contentDocument; return !!d && /Sit Down/.test(d.body?.innerText ?? '') && f!.contentWindow!.location.pathname === '/magi' }), 60000)
   ok(game, 'the /magii game answers on the table (Sit Down)')

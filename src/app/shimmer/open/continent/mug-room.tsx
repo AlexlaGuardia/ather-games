@@ -32,10 +32,11 @@ export function MugTable({ onClose }: { onClose: () => void }) {
     return () => window.clearInterval(id)
   }, [phase, q.me])
   useEffect(() => { if (phase === 'queue' && queueStarts(q, now)) setPhase('room') }, [phase, q, now])
+  useInterior('card-queue', phase === 'queue')   // s3: the world sleeps under the queue panel too (it drifted on behind it)
   if (phase === 'room') return <LanternWell onClose={() => close.current()} />
   const seated = q.me !== null, left = remainingMs(q, now)
   return (
-    <div data-panel="card-table" data-mug="queue" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70">
+    <div data-panel="card-table" data-mug="queue" className="fixed inset-0 z-[130] flex items-center justify-center bg-[#05030a]/90 backdrop-blur-sm">
       <div className="relative w-[560px] rounded-2xl border border-violet-300/30 bg-[#0d0a18]/95 px-8 pb-8 pt-6 text-violet-50 shadow-[0_0_60px_rgba(138,92,255,0.35)]">
         <button type="button" aria-label="close" data-testid="mug-close" onClick={() => close.current()}
           className="absolute right-3 top-2 text-xl text-violet-200/70 hover:text-white">×</button>
@@ -106,9 +107,11 @@ function LanternWell({ onClose }: { onClose: () => void }) {
     const cam = new THREE.PerspectiveCamera(62, el.clientWidth / el.clientHeight, 0.05, 40)
     const SEAT_R = 2.1, TABLE_R = 1.35, TABLE_Y = 0.82, WALL_R = 5.2, WALL_H = 3.6
     // you sit at seat 0 (+z), looking over the table
-    cam.position.set(0, 1.42, SEAT_R + 0.15); cam.lookAt(0, TABLE_Y - 0.05, -0.2)
+    // s3: sat back a little and looking up the table, so all three other seats (heads + shoulders) are in view above the cards
+    cam.position.set(0, 1.5, SEAT_R + 0.4); cam.lookAt(0, TABLE_Y + 0.2, -0.6)
     const dark = new THREE.MeshStandardMaterial({ color: 0x1a1426, roughness: 0.9 })
-    const robe = new THREE.MeshStandardMaterial({ color: 0x241b36, roughness: 0.8 })
+    // s3: the stand-ins read against the dark (they were black on black): a lighter robe, a faint self-glow, a light over each seat
+    const robe = new THREE.MeshStandardMaterial({ color: 0x5a4a82, emissive: 0x1c1236, roughness: 0.75 })
     // the well: a round room, floor + wall + low ceiling, all dark
     const floor = new THREE.Mesh(new THREE.CircleGeometry(WALL_R, 48), dark); floor.rotation.x = -Math.PI / 2; scene.add(floor)
     const wall = new THREE.Mesh(new THREE.CylinderGeometry(WALL_R, WALL_R, WALL_H, 48, 1, true), new THREE.MeshStandardMaterial({ color: 0x150f22, roughness: 0.95, side: THREE.BackSide }))
@@ -122,18 +125,20 @@ function LanternWell({ onClose }: { onClose: () => void }) {
     const glow = new THREE.PointLight(MANA, 6, 9, 1.6); glow.position.set(0, TABLE_Y + 0.6, 0); scene.add(glow)
     scene.add(new THREE.AmbientLight(0x2a1f44, 0.25))
     // four seats: a stool + a light rim on the floor; three hooded stand-ins
-    const rimMats: THREE.MeshBasicMaterial[] = []
+    const rimMats: THREE.MeshBasicMaterial[] = [], heads: THREE.Mesh[] = []
     for (let i = 0; i < MUG_SEATS; i++) {
       const a = Math.PI / 2 + i * Math.PI / 2, x = Math.cos(a) * SEAT_R, z = Math.sin(a) * SEAT_R
       const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 0.5, 12), dark); stool.position.set(x, 0.25, z); scene.add(stool)
       const rm = new THREE.MeshBasicMaterial({ color: RIM, transparent: true, opacity: 0.8 }); rimMats.push(rm)
       const rim = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.02, 6, 40), rm); rim.rotation.x = Math.PI / 2; rim.position.set(x, 0.02, z); scene.add(rim)
       if (i === 0) continue   // your seat: you are the camera
+      const seatLight = new THREE.PointLight(RIM, 2.2, 3.2, 1.5); seatLight.position.set(x * 0.8, 2.3, z * 0.8); scene.add(seatLight)
       const fig = new THREE.Group(); fig.position.set(x, 0.5, z); fig.lookAt(0, 0.5, 0)
       const body = new THREE.Mesh(new THREE.ConeGeometry(0.36, 1.0, 14), robe); body.position.y = 0.45; fig.add(body)
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), new THREE.MeshStandardMaterial({ color: 0x0a0710 })); head.position.set(0, 1.02, 0.02); fig.add(head)
       const hood = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 14, 1, true), robe); hood.position.set(0, 1.12, -0.03); fig.add(hood)
-      scene.add(fig)
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.018, 6, 28), rm); collar.rotation.x = Math.PI / 2; collar.position.y = 0.9; fig.add(collar)   // the seat's light at the throat
+      scene.add(fig); heads.push(head)
     }
     // conduits: eight lines from the table's foot across the floor and up into the wall
     const condMats: THREE.MeshBasicMaterial[] = []
@@ -163,6 +168,8 @@ function LanternWell({ onClose }: { onClose: () => void }) {
     ;(window as unknown as { __mugRoom?: unknown }).__mugRoom = {
       fps: () => fps, calls: () => r.info.render.calls, tris: () => r.info.render.triangles,
       table: () => ({ emissive: topMat.emissive.getHex(), intensity: topMat.emissiveIntensity }), seats: MUG_SEATS, standIns: MUG_SEATS - 1,
+      /** s3: each stand-in's head on screen, css px (a check reads that every seated player is in view and not under the cards) */
+      heads: () => heads.map(h => { const v = h.getWorldPosition(new THREE.Vector3()).project(cam); return { x: (v.x + 1) / 2 * el.clientWidth, y: (1 - v.y) / 2 * el.clientHeight, z: v.z } }),
     }
     return () => {
       cancelAnimationFrame(raf); window.removeEventListener('resize', onResize)
@@ -172,12 +179,12 @@ function LanternWell({ onClose }: { onClose: () => void }) {
     }
   }, [])
   return (
-    <div data-panel="card-table" data-mug="room" className="fixed inset-0 z-[60] bg-black">
+    <div data-panel="card-table" data-mug="room" className="fixed inset-0 z-[130] bg-black">
       <div ref={host} className="absolute inset-0" />
       {/* the /magii game plays over the tabletop: a frame tilted onto the table's plane */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-[3vh] flex justify-center" style={{ perspective: '1100px' }}>
+      <div className="pointer-events-none absolute inset-x-0 bottom-[2vh] flex justify-center" style={{ perspective: '1100px' }}>
         <iframe src="/magi" title="Magi" data-testid="card-table-frame"
-          className="pointer-events-auto h-[60vh] w-[64vw] rounded-[28px] border border-violet-300/40 bg-transparent shadow-[0_0_80px_rgba(138,92,255,0.55)]"
+          className="pointer-events-auto h-[46vh] w-[56vw] rounded-[28px] border border-violet-300/40 bg-transparent shadow-[0_0_80px_rgba(138,92,255,0.55)]"
           style={{ transform: 'rotateX(18deg)', transformOrigin: '50% 100%', opacity: 0.94 }} />
       </div>
       <div className="absolute right-0 top-0 p-2">
