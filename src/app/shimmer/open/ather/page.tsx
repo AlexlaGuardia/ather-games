@@ -118,7 +118,7 @@ import { matchCode, matchParty, matchSearch } from './crucible-match'   // BETA 
 import { crucibleSquads } from './crucible-squads'
 import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, cityTowerSites, towersKeepOut, siteRect, CITY_TOWERS, type CityTowerSite, paintedLots, buildLotCity, onLot, lotCityFromUrl, LOT_CITY_SETTLEMENT_R, LOT_CITY_CHAMP_R, type City, type LotGrid } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
 import { pathKeepOut } from './ground-paint'   // M525: no Wilds tree on (or within 1.5 m of) a painted path
-import { paintMarks, markGrid, markTowerSites, gateOffSquares, rectOnSquare, marksFromUrl, fillSquares, sqFillFromUrl, plazaRect, type PaintMarks } from './city-marks'   // BETA M360 s14: ?tower=1 = towers on Alex's square marks, buildings on his round spots
+import { paintMarks, markGrid, markTowerSites, gateOffSquares, rectOnSquare, marksFromUrl, fillSquares, sqFillFromUrl, plazaRect, clearsOffPlazas, type PaintMarks } from './city-marks'   // BETA M360 s14: ?tower=1 = towers on Alex's square marks, buildings on his round spots
 import { CityView } from './city-view'
 import { pickLostGrounds, buildLostRuin, withLostGrounds, lostGroundsFromUrl, lostAtHub, lostGroundLabel, wakeRide, wakeAngle, awake, WAKE_MANA, type LostGround as LostSite, type LostRuin, type Wake } from './lost-grounds'   // M384 s1: ?lostgrounds=1
 import { LostGroundsView } from './lost-grounds-view'
@@ -1426,7 +1426,9 @@ function AtherSliceGame() {
     if (lotGrid.current && ww && zone.kind === 'wilds') {
       const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
       const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).filter(b => b.x0 < x + r && b.x1 > x - r && b.z0 < z + r && b.z1 > z - r && b.y1 - b.y0 < 300).length
-      const clear = [{ x: gx, z: gz, r: 24 }, { x: BRIGHTSTEAD_TOWER_AT.x, z: BRIGHTSTEAD_TOWER_AT.z, r: CHAMP_TOWER_SIZE }, plazaTowerClear(), ...(tower ?[{ x: tower.x0 + tower.w / 2, z: tower.z0 + tower.d / 2, r: Math.hypot(tower.w, tower.d) / 2 + 8 }] : [])]
+      const act5 = { x: BRIGHTSTEAD_TOWER_AT.x, z: BRIGHTSTEAD_TOWER_AT.z, r: CHAMP_TOWER_SIZE }, H = CHAMP_TOWER_SIZE / 2 + 8
+      // M360 s15b: on a filled square the act 5 tower's clear circle is the plaza's job (its footprint + 8 m sits inside the plaza): drop it, or it yards that tower's north face
+      const clear = clearsOffPlazas([{ x: gx, z: gz, r: 24 }, act5, plazaTowerClear(), ...(tower ?[{ x: tower.x0 + tower.w / 2, z: tower.z0 + tower.d / 2, r: Math.hypot(tower.w, tower.d) / 2 + 8 }] : [])], markSites.current, c => c === act5 ? { x0: c.x - H, z0: c.z - H, x1: c.x + H, z1: c.z + H } : null)
       // M502 s2: the lots stay off what already stands in the city, loaded or not: every settlement's ground (Plantainbank,
       // Bryonydell: its houses' ring + a house), each district champion's spot, every published zone build (its clear rect)
       const bs = liveCities().find(c => c.id === 'brightstead')

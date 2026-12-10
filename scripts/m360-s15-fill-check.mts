@@ -68,6 +68,9 @@ async function run(q: string, tag: string) {
   await shot(S, T, 1.7, 0.18, `${tag}-street.jpg`)
   const f = await frames(p, 8000)
   await shot({ x: T.x + 110, z: T.z + 120 }, T, 70, -0.42, `${tag}-above.jpg`)
+  // s15b: the act 5 tower's square (sq5, prod 12-10 bare on its N face): its north face from the street 60 m north, a little raised
+  const t5 = m.towers.find(t => Math.hypot(t.x0 + t.w / 2 + 512, t.z0 + t.d / 2 + 445) < 20)
+  if (t5 && tag === 'a') { const C5 = { x: t5.x0 + t5.w / 2, z: t5.z0 + t5.d / 2 }; await shot({ x: C5.x + 20, z: t5.z0 - 60 }, C5, 14, -0.08, `${tag}-sq5-north.jpg`) }
   m = await read() ?? m
   clearInterval(toughT); await ctx.close()
   return { m, tw, f }
@@ -87,6 +90,10 @@ try {
   ok((A.m?.onPlaza?.length ?? -1) === 0 && gates.length === 0, `P: 0 buildings on a plaza (${A.m?.onPlaza?.length}: ${(A.m?.onPlaza ?? []).slice(0, 3).join(' | ')}), 0 gates on a square (${gates.length})`)
   const rg = A.tw && A.m?.ring?.find(q => Math.hypot(q.x - (A.tw!.x0 + A.tw!.w / 2), q.z - (A.tw!.z0 + A.tw!.d / 2)) < 2)
   ok(!!rg && rg.gaps.length === 0, `B: a building within 28 m of every face of the plaza tower (bare: ${rg ? rg.gaps.join(',') || 'none' : 'no reading'}); all towers bare faces: ${(A.m?.ring ?? []).map(q => q.gaps.join('') || '-').join(' ')}`)
+  // s15b: EVERY tower, not just the plaza's (prod 12-10 read '- - - - n - -': sq5 = the act 5 tower's square, its old 52 m clear
+  // circle yarded the north face; clearsOffPlazas drops it). No exemptions: a bare face names its tower and side.
+  const bare = (A.m?.ring ?? []).filter(q => q.gaps.length).map(q => `(${Math.round(q.x)},${Math.round(q.z)}):${q.gaps.join('')}`)
+  ok((A.m?.ring?.length ?? 0) >= 7 && bare.length === 0, `B-all: every tower (${A.m?.ring?.length ?? 0}) has a building within 28 m of every face (bare: ${bare.join(' ') || 'none'})`)
   console.log(`  PERF (swiftshader, same session, street spot): filled ${A.f?.med}/${A.f?.p90} ms, ${A.f?.calls} calls | sqfill=0 ${B.f?.med}/${B.f?.p90} ms, ${B.f?.calls} calls`)
   ok(errs.length === 0, `C: 0 page errors (${errs.length}${errs.length ? ': ' + errs.slice(0, 2).join(' | ') : ''})`)
 } finally { await br.close() }

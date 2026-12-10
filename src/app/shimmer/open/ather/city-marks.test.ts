@@ -4,12 +4,12 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cleanGroundPaint } from './ground-paint'
-import { paintMarks, markGrid, markTowerSites, gateOffSquares, rectOnSquare, rectInSquare, markAt, fillSquares, plazaRect, SQUARE_MIN_R, SQUARE_PLAZA, type PaintMarks } from './city-marks'
+import { paintMarks, markGrid, markTowerSites, gateOffSquares, rectOnSquare, rectInSquare, markAt, fillSquares, plazaRect, clearsOffPlazas, SQUARE_MIN_R, SQUARE_PLAZA, type PaintMarks } from './city-marks'
 import { CITY_CELL } from './city'
 import { buildLotCity, siteRect, type City } from './city'
 import { buildTower, TOWER_SEED } from './tower'
 import { BRIGHTSTEAD_CITY } from './districts'
-import { BRIGHTSTEAD_GATE_AT, BRIGHTSTEAD_AT } from './settlement-gates'
+import { BRIGHTSTEAD_GATE_AT, BRIGHTSTEAD_AT, BRIGHTSTEAD_TOWER_AT, CHAMP_TOWER_SIZE } from './settlement-gates'
 
 let pass = 0
 const fails: string[] = []
@@ -112,6 +112,25 @@ for (let k = 0; k < gf.cells.length; k++) {
 }
 ok(deep === 0, `${deep} square lots with no street within 2 cells (blocks too big)`)
 ok(cf.buildings.filter(b => b.door && markAt(pm, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)?.kind === 'square').length >= 7, 'fewer than 7 enterable buildings on the squares')
+
+// 3c. s15b: the page's lot city also takes CLEAR circles. The act 5 tower's (r = CHAMP_TOWER_SIZE round BRIGHTSTEAD_TOWER_AT)
+// sits on square sq5 and yarded that tower's north face on prod (ring gaps '- - - - n - -'). clearsOffPlazas drops it (its
+// footprint + 8 m lies in the plaza); the run with it kept (CM_MUT=act5clear) must go red on that face.
+const act5 = { x: BRIGHTSTEAD_TOWER_AT.x, z: BRIGHTSTEAD_TOWER_AT.z, r: CHAMP_TOWER_SIZE }, H5 = CHAMP_TOWER_SIZE / 2 + 8
+const other = { x: -2000, z: -2000, r: 30 }
+const keep5 = (c: { x: number; z: number; r: number }) => c === act5 ? { x0: c.x - H5, z0: c.z - H5, x1: c.x + H5, z1: c.z + H5 } : null
+const clr = MUT === 'act5clear' ? [act5, other] : clearsOffPlazas([act5, other], sites, keep5)
+ok(clr.length === 1 && clr[0] === other, `clearsOffPlazas kept ${clr.length} circles (want only the off-square one)`)
+ok(clearsOffPlazas([act5], [], keep5).length === 1, 'clearsOffPlazas dropped the act 5 circle with no filled square (sqfill=0)')
+ok(sites.some(s => { const r = siteRect(s); return r.x0 < act5.x && r.x1 > act5.x && r.z0 < act5.z && r.z1 > act5.z }), 'the act 5 tower spot is under no mark tower (premise)')
+const cc: City = buildLotCity('brightstead', gf, () => 1, { clear: clr })
+for (const s of sites) {
+  const r = siteRect(s), reach = SQUARE_PLAZA + 2 * CITY_CELL, gaps: string[] = []
+  const side = (q: { x0: number; z0: number; x1: number; z1: number }, n: string) => { if (!cc.buildings.some(b => meets(q, b))) gaps.push(n) }
+  side({ x0: r.x0, x1: r.x1, z0: r.z0 - reach, z1: r.z0 }, 'n'); side({ x0: r.x0, x1: r.x1, z0: r.z1, z1: r.z1 + reach }, 's')
+  side({ x0: r.x0 - reach, x1: r.x0, z0: r.z0, z1: r.z1 }, 'w'); side({ x0: r.x1, x1: r.x1 + reach, z0: r.z0, z1: r.z1 }, 'e')
+  ok(gaps.length === 0, `with the page's clears: tower ${s.seed} bare on its ${gaps.join('/')} face`)
+}
 
 // 4. the gate: Brightstead's stands on the plaza square; it moves off every square, onto a painted street nearby
 const g0 = { x: BRIGHTSTEAD_GATE_AT.x, z: BRIGHTSTEAD_GATE_AT.z, ox: 0, oz: 1 }

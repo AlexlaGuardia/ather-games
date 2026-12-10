@@ -199,6 +199,15 @@ export function fillSquares(pm: PaintMarks, g: LotGrid, sites: readonly MarkTowe
   return { ...g, cells }
 }
 
+/** s15b: the lot city's clear circles that a filled square's PLAZA already does the job of. The act 5 tower's square IS one of the
+ *  marks (sq5): its old clear circle (r = CHAMP_TOWER_SIZE round BRIGHTSTEAD_TOWER_AT) yarded every lot within 52 m of the centre,
+ *  so that tower stood bare on its north face (prod 12-10: ring gaps '- - - - n - -'). A circle is dropped when its `keep` rect (the
+ *  thing it reserves, + its margin) lies wholly inside some site's plaza: the plaza is street, so nothing is lost. Others stay. */
+export function clearsOffPlazas<C extends { x: number; z: number; r: number }>(clear: readonly C[], sites: readonly { x: number; z: number; w: number; d: number }[], keep: (c: C) => { x0: number; z0: number; x1: number; z1: number } | null): C[] {
+  const plazas = sites.map(plazaRect)
+  return clear.filter(c => { const k = keep(c); return !k || !plazas.some(q => q.x0 <= k.x0 && q.z0 <= k.z0 && q.x1 >= k.x1 && q.z1 >= k.z1) })
+}
+
 /** A gate standing on a square moves off it (Alex: nothing but the tower on a square): the nearest painted street cell (in no
  *  mark) at least `margin` m clear of every square, searched outward from the gate; its way out points away from that square. */
 export function gateOffSquares<G extends { x: number; z: number; ox: number; oz: number }>(pm: PaintMarks, g: G, margin = 8): G {
