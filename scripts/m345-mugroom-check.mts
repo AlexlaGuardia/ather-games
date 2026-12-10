@@ -5,6 +5,7 @@
 // room: the canvas draws, the table is emissive mana, three stand-ins, fps read; Leave closes; 0 errors.
 // s4: the room deals its OWN match (no phone-Magi screen / iframe), a name over each seat, one prompt line, the buy-in unchanged from
 // the panel through JOIN into the room, a hand of eight; you draw + discard and the regulars play the turn back to you.
+// s5: HOW TO PLAY = the five signed rules slides (lark 12-10b) with Next/Done; the room prompts say Click, not Tap.
 // Flag off is the old M345 check (scripts/m345-card-table-check.mts --leg builder).
 //   npx tsx scripts/m345-mugroom-check.mts [--url https://ather.games] [--gl d3d12|swiftshader] [--out dir] [--b64 1]
 import puppeteer from 'puppeteer-core'
@@ -106,8 +107,25 @@ try {
   const bi0 = await biOf()
   ok(bi0 === '500', `buy-in set to 500 (${bi0})`)
   await p.click('[data-testid="mug-rules"]')
-  ok(await poll(async () => p.evaluate(() => !!document.querySelector('[data-testid="mug-rules-slide"]')), 5000), 'HOW TO PLAY opens the rules slides (placeholder slide)')
-  await shot(p, 'c-rules')
+  ok(await poll(async () => p.evaluate(() => !!document.querySelector('[data-testid="mug-rules-slide"]')), 5000), 'HOW TO PLAY opens the rules slides')
+  // s5: the five SIGNED rules slides (lark 12-10b rules.1-5) in order, Next on 1-4 and Done on 5 (signed hint.next / hint.done)
+  const RULES = [['The cards', 'Border color is the element, the corner mark is the rune, the creature is the spirit.'],
+    ['Three sets', 'Build three sets of three cards. That hand wins.'],
+    ['What makes a set', 'Three cards of one element and rune. All alike is a Triad worth 40, all different spirits a Spectrum worth 25.'],
+    ['Your turn', 'Draw a card from the deck. Then discard one card you do not need.'],
+    ['Call Magi', 'When your hand is three sets, call Magi. The first to call wins the table.']]
+  const slideOf = () => p.evaluate(() => ({ title: document.querySelector('[data-testid="mug-rules-title"]')?.textContent ?? '', body: document.querySelector('[data-testid="mug-rules-body"]')?.textContent ?? '',
+    count: document.querySelector('[data-testid="mug-rules-count"]')?.textContent ?? '', btn: document.querySelector('[data-testid="mug-rules-next"]')?.textContent?.trim() ?? '' })) as Promise<any>
+  for (let i = 0; i < RULES.length; i++) {
+    const sl = await slideOf(), last = i === RULES.length - 1
+    ok(sl.title === RULES[i][0] && sl.body === RULES[i][1] && sl.count === `${i + 1} / 5` && sl.btn === (last ? 'Done' : 'Next'), `rules slide ${i + 1}/5: ${sl.title} | ${sl.body} [${sl.count}, ${sl.btn}]`)
+    await shot(p, `c-rules-${i + 1}`)
+    if (!last) { await p.click('[data-testid="mug-rules-next"]'); await sleep(250) }
+  }
+  await p.click('[data-testid="mug-rules-next"]'); await sleep(300)
+  ok(await p.evaluate(() => !document.querySelector('[data-testid="mug-rules-slide"]') && !!document.querySelector('[data-mug="queue"]')), 'Done closes the slides, the panel stays')
+  await p.click('[data-testid="mug-rules"]'); await sleep(300)
+  ok((await slideOf()).title === RULES[0][0], 'HOW TO PLAY reopens on slide 1')
   await p.keyboard.press('Escape'); await sleep(400)
   ok(await p.evaluate(() => !document.querySelector('[data-testid="mug-rules-slide"]') && !!document.querySelector('[data-mug="queue"]')), 'Esc closes the slides, the panel stays')
   await p.click('[data-testid="mug-join"]')
@@ -171,12 +189,13 @@ try {
     `a name over each seat (${JSON.stringify(labels)})`)
   const promptOf = () => p.evaluate(() => document.querySelector('[data-testid="mug-prompt"]')?.textContent ?? '') as Promise<string>
   const pr0 = await promptOf()
-  ok(pr0 === 'Your turn. Tap the deck to draw a card.', `one prompt line says what to do (${pr0})`)
+  ok(pr0 === 'Your turn. Click the deck to draw a card.', `one prompt line says what to do, desktop Click (signed 12-10b hint.3.desktop) (${pr0})`)
   await sleep(800); await shot(p, 'e-room')
   // play a turn: draw from the deck, discard a card, the regulars play theirs and hand it back
   await p.click('[data-testid="mug-deck"]'); await sleep(400)
   const m1 = await p.evaluate(() => (window as W).__mugRoom.match()) as any, pr1 = await promptOf()
   ok(m1.hand === 9 && m1.turnPhase === 'discard' && pr1 !== pr0 && pr1.length > 0, `the deck draws a ninth card and the prompt moves on (${m1.hand}, ${pr1})`)
+  ok(pr1 === 'Click a card to discard it.', `discard prompt says Click (signed 12-10b table.discard) (${pr1})`)
   await shot(p, 'f-drawn')
   await p.click('[data-testid="mug-card"]:nth-of-type(2)'); await sleep(300)
   const m2 = await p.evaluate(() => (window as W).__mugRoom.match()) as any

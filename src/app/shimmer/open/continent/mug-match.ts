@@ -38,13 +38,25 @@ export function npcStep(s: GameState, rnd: () => number = Math.random): GameStat
   } finally { Math.random = r0 }
 }
 
-/** the one prompt line. Signed lines (lark 12-03e hint.3 / hint.5) where one fits; DISCARD is a placeholder owed by @lark. */
+/** the one prompt line, all SIGNED. s5: the table is desktop, so it says Click (lark 12-10b, SIGNED Alex 12-10, MAIN column:
+ *  hint.3.desktop, table.discard, table.call). WATCH is the signed 12-03e hint.5 as is (it has no tap in it). mug-match.test.ts
+ *  pins every line against the canon files word for word. */
 export const MUG_PROMPT = {
-  draw: TUTORIAL_HINTS['magi.tutorial.draw'],
-  watch: TUTORIAL_HINTS['magi.tutorial.watch'],
-  discard: 'Tap a card to discard it.',   // PLACEHOLDER @lark
-  call: 'Call Magi',                       // PLACEHOLDER @lark (button)
+  draw: 'Your turn. Click the deck to draw a card.',   // 12-10b hint.3.desktop
+  watch: TUTORIAL_HINTS['magi.tutorial.watch'],        // 12-03e hint.5
+  discard: 'Click a card to discard it.',              // 12-10b table.discard
+  call: 'Call Magi',                                   // 12-10b table.call (the button, unchanged)
 } as const
+
+/** HOW TO PLAY: the five rules slides (lark 12-10b rules.1-5, SIGNED Alex 12-10, MAIN column). Page buttons are the signed
+ *  tutorial chrome hint.next / hint.done. No take-a-pile or false-call slide: this table has neither move (lark note 2/3). */
+export const MUG_RULES: readonly { id: string; title: string; body: string }[] = [
+  { id: 'rules.1', title: 'The cards', body: 'Border color is the element, the corner mark is the rune, the creature is the spirit.' },
+  { id: 'rules.2', title: 'Three sets', body: 'Build three sets of three cards. That hand wins.' },
+  { id: 'rules.3', title: 'What makes a set', body: 'Three cards of one element and rune. All alike is a Triad worth 40, all different spirits a Spectrum worth 25.' },
+  { id: 'rules.4', title: 'Your turn', body: 'Draw a card from the deck. Then discard one card you do not need.' },
+  { id: 'rules.5', title: 'Call Magi', body: 'When your hand is three sets, call Magi. The first to call wins the table.' },
+]
 export function promptOf(s: GameState): string {
   if (s.phase === 'game-over') return s.log[s.log.length - 1] ?? ''   // the engine's own result line
   if (!isMyTurn(s)) return MUG_PROMPT.watch

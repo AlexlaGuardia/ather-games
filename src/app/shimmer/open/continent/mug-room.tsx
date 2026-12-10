@@ -9,7 +9,8 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useInterior } from '../shared/interior-mode'
-import { dealMugMatch, isMyTurn, myDraw, myDiscard, myCall, canICall, npcStep, promptOf, MUG_PROMPT, type MugMatch } from './mug-match'
+import { dealMugMatch, isMyTurn, myDraw, myDiscard, myCall, canICall, npcStep, promptOf, MUG_PROMPT, MUG_RULES, type MugMatch } from './mug-match'
+import { TUTORIAL_COPY } from '../../../magii/lib/tutorial'
 import { ELEMENTS } from '../../../magii/lib/data'
 import { MUG_LABELS as L, MUG_SEATS, BUYIN_MIN, BUYIN_MAX, clampBuyIn, emptyQueue, joinQueue, leaveQueue, remainingMs, queueStarts, fillsLine, pulseAt } from './mug-queue'
 
@@ -21,6 +22,7 @@ export function MugTable({ onClose }: { onClose: () => void }) {
   const [now, setNow] = useState(() => Date.now())
   const [buyIn, setBuyIn] = useState(String(BUYIN_MIN))
   const [rules, setRules] = useState(false)
+  const [slide, setSlide] = useState(0)
   const close = useRef(onClose); close.current = onClose
   const rulesRef = useRef(rules); rulesRef.current = rules
   useEffect(() => {
@@ -71,7 +73,7 @@ export function MugTable({ onClose }: { onClose: () => void }) {
         </div>
         <div className="mt-1 text-center text-xs text-violet-200/70">{L.payout}</div>
         <div className="mt-6 flex items-end justify-between">
-          <button type="button" data-testid="mug-rules" onClick={() => setRules(true)}
+          <button type="button" data-testid="mug-rules" onClick={() => { setSlide(0); setRules(true) }}
             className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold tracking-wide text-black hover:bg-amber-400">{L.rules}</button>
           <div className="flex flex-col items-end">
             <button type="button" data-testid="mug-play" onClick={() => setPhase('room')}
@@ -83,11 +85,18 @@ export function MugTable({ onClose }: { onClose: () => void }) {
           <div data-testid="mug-rules-slides" className="absolute inset-0 flex flex-col rounded-2xl bg-[#0d0a18] p-6">
             <div className="flex items-center justify-between"><span className="font-semibold text-amber-300">{L.rules}</span>
               <button type="button" aria-label="close" onClick={() => setRules(false)} className="text-xl text-violet-200/70 hover:text-white">×</button></div>
-            {/* placeholder slide: the rules slides are a later slice (words owed by @lark) */}
-            <div data-testid="mug-rules-slide" className="mt-4 flex flex-1 items-center justify-center rounded-xl border border-dashed border-violet-300/30 bg-white/5">
-              <svg viewBox="0 0 120 80" className="h-24 w-36 opacity-60"><rect x="10" y="10" width="40" height="60" rx="5" className="fill-violet-500/40 stroke-violet-200" /><rect x="40" y="6" width="40" height="60" rx="5" className="fill-violet-500/60 stroke-violet-200" /><rect x="70" y="10" width="40" height="60" rx="5" className="fill-violet-500/40 stroke-violet-200" /></svg>
+            {/* s5: the five signed rules slides (lark 12-10b rules.1-5); Next / Done = signed hint.next / hint.done */}
+            <div data-testid="mug-rules-slide" data-slide={MUG_RULES[slide].id} className="mt-4 flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-violet-300/30 bg-white/5 px-8 text-center">
+              <div data-testid="mug-rules-title" className="text-2xl font-bold text-amber-300">{MUG_RULES[slide].title}</div>
+              <div data-testid="mug-rules-body" className="max-w-md text-base leading-relaxed text-violet-100">{MUG_RULES[slide].body}</div>
             </div>
-            <div className="mt-3 text-center font-mono text-xs text-violet-200/60">1 / 1</div>
+            <div className="mt-3 flex items-center justify-between">
+              <span data-testid="mug-rules-count" className="font-mono text-xs text-violet-200/60">{slide + 1} / {MUG_RULES.length}</span>
+              <button type="button" data-testid="mug-rules-next"
+                onClick={() => { if (slide + 1 < MUG_RULES.length) setSlide(slide + 1); else setRules(false) }}
+                className="rounded-lg bg-amber-500 px-5 py-2 text-sm font-bold text-black hover:bg-amber-400">
+                {slide + 1 < MUG_RULES.length ? TUTORIAL_COPY['hint.next'] : TUTORIAL_COPY['hint.done']}</button>
+            </div>
           </div>
         )}
       </div>

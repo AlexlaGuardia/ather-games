@@ -1,6 +1,6 @@
 // M345 s4: the Lantern Well's own match wiring on the shared Magi engine. npx tsx src/app/shimmer/open/continent/mug-match.test.ts
 import { readFileSync } from 'node:fs'
-import { dealMugMatch, isMyTurn, myDraw, myDiscard, myCall, npcStep, promptOf, MUG_PROMPT } from './mug-match'
+import { dealMugMatch, isMyTurn, myDraw, myDiscard, myCall, npcStep, promptOf, MUG_PROMPT, MUG_RULES } from './mug-match'
 import { NPC_NAMES, canCallMagii } from '../../../magii/lib/engine'
 import { makeRng } from '../../../magii/lib/rng'
 let fails = 0
@@ -32,5 +32,15 @@ while (g.phase === 'playing' && n < 2000) { g = isMyTurn(g) ? (g.turnPhase === '
 ok(g.phase === 'game-over' && g.winner !== null && /wins with/.test(promptOf(g)), `a match plays to the end (${n} steps): ${promptOf(g)}`)
 // the signed prompt lines are the canon file's words
 const canon = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-03e.md', 'utf8')
-ok(canon.includes(MUG_PROMPT.draw) && canon.includes(MUG_PROMPT.watch), 'draw + watch prompts are signed lark 12-03e lines word for word')
+ok(canon.includes(MUG_PROMPT.watch), 'watch prompt is the signed lark 12-03e hint.5 word for word')
+// s5: the desktop table words + the five rules slides are lark 12-10b (SIGNED), MAIN column, word for word, in order
+const b = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-10b.md', 'utf8')
+ok(/^\*\*SIGNED by Alex/.test(b), '12-10b is signed')
+const row = (id: string) => (b.split('\n').find(l => l.startsWith(`| \`${id}\` |`)) ?? '').split('|').map(c => c.trim())
+ok(row('hint.3.desktop')[4] === MUG_PROMPT.draw, `draw prompt = 12-10b hint.3.desktop MAIN (${MUG_PROMPT.draw})`)
+ok(row('table.discard')[4] === MUG_PROMPT.discard, `discard prompt = 12-10b table.discard MAIN (${MUG_PROMPT.discard})`)
+ok(row('table.call')[4] === MUG_PROMPT.call, `call button = 12-10b table.call MAIN (${MUG_PROMPT.call})`)
+ok(MUG_RULES.map(r => r.id).join() === 'rules.1,rules.2,rules.3,rules.4,rules.5', 'five rules slides, rules.1-5 in order')
+for (const r of MUG_RULES) { const c = row(r.id); ok(c[3] === r.title && c[4] === r.body, `${r.id} title + MAIN body word for word (${r.title})`) }
+ok(![MUG_PROMPT.draw, MUG_PROMPT.discard, ...MUG_RULES.map(r => r.body)].some(t => /\bTap\b/i.test(t)), 'no Tap on the desktop table')
 if (fails) { console.log(`${fails} FAIL`); process.exit(1) } else console.log('ALL PASS')
