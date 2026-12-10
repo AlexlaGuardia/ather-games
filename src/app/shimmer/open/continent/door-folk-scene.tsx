@@ -9,6 +9,7 @@ import { FOLK_FRAME } from '../shared/folk-figure'
 import { talkersOf, talkersWith, folkActionOf, HOLLIS_DOOR, type Talker } from './door-folk'
 import type { Region } from '../region'
 import { IDLE_DOOR } from '../shared/npc-idle'   // M229 s2
+import { HollisShop } from './hollis-shop-view'   // M535 s3: his sign + counter parts, drawn while he is
 
 /** Mount radius (m): past it a talker is not drawn. */
 export const DRAW_R = 80
@@ -40,6 +41,7 @@ export function DoorFolk({ R, focus, talking, station = null, hideStation = fals
           <FolkModel look={folkLook(t.look)} action={folkActionOf(folkLook(t.look), t.key === talking)} seed={i} idle={IDLE_DOOR} />
         </group>
       ))}
+      {R && near.some(t => t.key === HOLLIS_DOOR) && <HollisShop R={R} />}
     </>
   )
 }

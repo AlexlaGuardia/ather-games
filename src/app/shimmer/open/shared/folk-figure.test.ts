@@ -3,7 +3,7 @@
 // crown + eye line held, one body for every folk (variety = colour + garb), a warm palette (never grey), and Greg still shorter.
 import * as THREE from 'three'
 import { readFileSync } from 'fs'
-import { folkFigure, FOLK_TORSO, FOLK_FRAME, FOLK_WORK, folkHandAt, folkCasingAt } from './folk-figure'
+import { folkFigure, FOLK_TORSO, FOLK_FRAME, FOLK_WORK, FOLK_CASING, folkHandAt, folkCasingAt } from './folk-figure'
 import { folkLook, FOLK_HEIGHT, FOLK_EYE_Y, folkInk, figureMats, poseFolk, type FolkLook, type FolkAction } from './folk-model'
 import { figureMats as friendMats } from './friend-model'
 import { figureSkinned, FIGURE_SKINNED_CALLS } from './figure-skin'
@@ -59,6 +59,9 @@ ok(!/function Part\(/.test(src) && /folkFigure\(look\)/.test(src) && /jointSkinn
   const hr = folkHandAt(1, FOLK_WORK.ARM, FOLK_WORK.IN), hl = folkHandAt(-1, FOLK_WORK.ARM, FOLK_WORK.IN)
   ok(d(hr) < 0.11 && d(hl) < 0.11 && Math.abs(hr[0] + hl[0]) < 1e-9, `both mittens on the casing (${d(hr).toFixed(3)} m, ${d(hl).toFixed(3)} m)`)
   const frontZ = 0.2 * FOLK_FRAME.ZS
+  // M535 s3 (review: 'a small grey lump'): the drum reads at street distance (s2's was r 0.066), and it rests ON the mittens (its foot at their height)
+  ok(FOLK_CASING.R >= 0.09 && FOLK_CASING.H >= 0.16, `the casing is big enough to read (r ${FOLK_CASING.R}, h ${FOLK_CASING.H})`)
+  ok(Math.abs(c[1] - FOLK_CASING.H / 2 - hr[1]) < 0.03 && Math.hypot(hr[0] - c[0], hr[2] - c[2]) < FOLK_CASING.R, `its foot sits on the mittens (foot ${(c[1] - FOLK_CASING.H / 2).toFixed(3)}, hands ${hr[1].toFixed(3)})`)
   ok(c[2] > frontZ + 0.06 && c[1] > FOLK_FRAME.HIP + 0.1 && c[1] < FOLK_FRAME.SH, `held in front of the chest, out of the body (z ${c[2].toFixed(2)}, y ${c[1].toFixed(2)})`)
   // the hand math agrees with three's own joint chain (arm rotation XYZ (a,0,s*i) then the inner splay)
   const arm = new THREE.Object3D(), inner = new THREE.Object3D(), tip = new THREE.Object3D()

@@ -39,10 +39,11 @@ function boardTexture(text: string, sub?: string) {
   return t
 }
 
-function Board({ text, sub, at, w = 3.4 }: { text: string; sub?: string; at: [number, number, number]; w?: number }) {
+/** the name board (M535 s3: Hollis's shop sign hangs this one too, continent/hollis-shop-view.tsx) */
+export function Board({ text, sub, at, w = 3.4, rotY = 0 }: { text: string; sub?: string; at: [number, number, number]; w?: number; rotY?: number }) {
   const tex = useMemo(() => boardTexture(text, sub), [text, sub])
   useEffect(() => () => tex.dispose(), [tex])
-  return <mesh position={at}><planeGeometry args={[w, w * 0.3125]} /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
+  return <mesh position={at} rotation-y={rotY}><planeGeometry args={[w, w * 0.3125]} /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
 }
 
 const Crate = ({ p, s = 0.8, c = '#9a7a4e' }: { p: [number, number, number]; s?: number; c?: string }) => (

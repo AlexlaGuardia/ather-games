@@ -1,0 +1,39 @@
+// M535 s3: Hollis's shopfront layout. Run: npx tsx src/app/shimmer/open/continent/hollis-shop.test.ts
+import { readFileSync } from 'node:fs'
+import { hollisShopOn, hollisShopAtDoor, HOLLIS_SIGN_TEXT, SIGN_Y } from './hollis-shop'
+import { FRONT_SHOPS } from '../business/doors'
+import { standOf, HOLLIS_DOOR } from './door-folk'
+import type { Foundation } from '../../world/nyx-foundations'
+let pass = 0; const fails: string[] = []
+const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
+
+// the sign's words are the shop's own name, already in the game (no new copy), and say manatech
+ok(HOLLIS_SIGN_TEXT === FRONT_SHOPS.manatech.name && /manatech/i.test(HOLLIS_SIGN_TEXT), `sign = FRONT_SHOPS name ('${HOLLIS_SIGN_TEXT}')`)
+
+// a desk foundation facing +x (the street is +x): e = (0, 1)·(x,z)? use yaw 0: f = (1, 0), e = (0, -1)
+const f = { kind: 'desk', x: 0, z: 0, yaw: 0, ex: 0, ez: -1, fx: 1, fz: 0, top: 5, solids: [{ cx: 2, cz: 0, ux: 0, uz: -1, vx: 1, vz: 0, hu: 1.2, hv: 0.35, y0: 4.9, y1: 6.05 }] } as unknown as Foundation
+const L = hollisShopOn(f)!
+ok(!!L, 'a desk foundation gets a shopfront')
+ok(L.sign.at[0] < 2 - 0.35 && Math.abs(L.sign.at[2]) < 1e-9, `the sign stands BEHIND the desk, centred on it (${L.sign.at})`)
+ok(Math.abs(L.sign.at[1] - (5 + SIGN_Y)) < 1e-9 && L.sign.at[1] > 6.05 + 0.8, 'the sign hangs over the desk top, clear of it')
+ok(Math.abs(Math.sin(L.sign.rotY) - 1) < 1e-9, 'its face looks out to the street (+f)')
+ok(L.posts.length === 2 && L.posts.every(p => p.at[1] === 5 && p.at[1] + p.h > L.sign.at[1]), 'two posts from the pad up past the board')
+ok(Math.abs(L.posts[0].at[2] - L.posts[1].at[2]) > 2, 'the posts stand at the two ends of the board')
+ok(L.parts.length === 3 && new Set(L.parts.map(p => p.kind)).size === 3, 'a gauge, a coil, gears')
+ok(L.parts.every(p => p.at[1] === 6.05 && Math.abs(p.at[0] - 2) < 0.35 && Math.abs(p.at[2]) < 1.2), 'the parts stand ON the desk top, inside its footprint')
+ok(hollisShopOn({ ...f, kind: 'bar' } as Foundation) === null, 'only a register desk')
+
+// no foundation: the sign alone at the door, set back toward the building, facing out; Hollis (standOf) stays in front of it
+const d = { key: HOLLIS_DOOR, name: 'x', b: { x: 10, z: 10 }, at: { x: 10, y: 3, z: 14 } }
+const A = hollisShopAtDoor(d), t = standOf(d as never)
+ok(A.parts.length === 0 && A.sign.at[2] < 14 && A.sign.at[2] > 10 && Math.abs(Math.cos(A.sign.rotY) - 1) < 1e-9, `at the door: set back, facing out (${A.sign.at})`)
+ok(t.z > A.sign.at[2], 'Hollis stands street-side of his sign')
+
+// the view mounts it only with Hollis drawn (so it follows his door)
+const scene = readFileSync(new URL('./door-folk-scene.tsx', import.meta.url), 'utf8')
+ok(/near\.some\(t => t\.key === HOLLIS_DOOR\) && <HollisShop/.test(scene), 'DoorFolk draws the shopfront only while Hollis is drawn')
+const view = readFileSync(new URL('./hollis-shop-view.tsx', import.meta.url), 'utf8')
+ok(!/emissive|pointLight|toneMapped=\{false\} \/>\s*<\/mesh>/.test(view.replace(/<Board[^>]*>/g, '')), 'no glow on the parts (canon: the light is hidden)')
+
+if (fails.length) { console.error('FAIL\n  ' + fails.join('\n  ')); process.exit(1) }
+console.log(`hollis-shop: ${pass} asserts`)

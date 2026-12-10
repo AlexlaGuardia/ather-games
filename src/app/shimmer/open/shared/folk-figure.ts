@@ -31,10 +31,13 @@ export function folkHandAt(s: 1 | -1, a: number, i: number, splay = 0.12): [numb
   const x = L * Math.sin(th), y = -L * Math.cos(th)
   return [s * ARM_X + x, SH + y * Math.cos(a), y * Math.sin(a)]
 }
-/** where the casing sits in the body frame: between the two hands of the work pose, a little ahead of them */
+/** M535 s3 (review 12-10: "the casing is a small grey lump"): the casing's drum, radius R and height H (m). s2's was 0.066 x 0.1. */
+export const FOLK_CASING = { R: 0.1, H: 0.18 } as const
+/** where the casing sits in the body frame: on the two hands of the work pose (they cradle its foot), a little ahead of them.
+ *  M535 s3: up by most of its half-height, so the bigger drum rests on the mittens instead of swallowing them */
 export function folkCasingAt(): [number, number, number] {
   const r = folkHandAt(1, FOLK_WORK.ARM, FOLK_WORK.IN), l = folkHandAt(-1, FOLK_WORK.ARM, FOLK_WORK.IN)
-  return [(r[0] + l[0]) / 2, (r[1] + l[1]) / 2 + 0.02, (r[2] + l[2]) / 2 + 0.03]
+  return [(r[0] + l[0]) / 2, (r[1] + l[1]) / 2 + FOLK_CASING.H / 2 - 0.01, (r[2] + l[2]) / 2 + 0.05]
 }
 
 function build(L: FolkLook): FolkFigure {
@@ -66,11 +69,15 @@ function build(L: FolkLook): FolkFigure {
     body.ball(L.scarf, [0, 1.215, -0.02], [0.2, 0.06, 0.15])
     body.add(ROUND, L.scarf, [-0.075, 1.07, front(1.07, 0.03)], [0.048, 0.13, 0.016], [0.08, 0, 0.12])
   }
-  if (L.casing) {   // M535 s2: the part he works on, dead grey: a squat drum, a brass seam ring, a stub on top (rides the torso's lean)
-    const c = folkCasingAt()
-    body.add(tube([[0.062, -0.05], [0.066, -0.03], [0.066, 0.03], [0.058, 0.05]], 12), L.casing, c)
-    body.add(new THREE.TorusGeometry(1, 0.12, 5, 14), L.lens ?? '#a07a3a', [c[0], c[1], c[2]], [0.068, 0.068, 0.068], [Math.PI / 2, 0, 0], false)
-    body.add(tube([[0.018, 0.05], [0.014, 0.085]], 8), '#55534e', c, [1, 1, 1], [0, 0, 0], false)
+  if (L.casing) {   // M535 s2: the part he works on, dead grey (rides the torso's lean). s3: bigger, and it reads as a machine part:
+    // a drum, two brass seam bands, a gauge on its front (brass rim, pale face, a needle), a pipe stub on top. No glow (canon mana-tech: hidden light)
+    const c = folkCasingAt(), { R: r, H: h } = FOLK_CASING, brass = L.lens ?? '#a07a3a'
+    body.add(tube([[r * 0.92, -h / 2], [r, -h / 2 + 0.02], [r, h / 2 - 0.02], [r * 0.88, h / 2]], 14), L.casing, c)
+    for (const y of [-h / 2 + 0.035, h / 2 - 0.035]) body.add(new THREE.TorusGeometry(1, 0.1, 5, 16), brass, [c[0], c[1] + y, c[2]], [r + 0.004, r + 0.004, r + 0.004], [Math.PI / 2, 0, 0], false)
+    body.add(new THREE.TorusGeometry(1, 0.2, 5, 14), brass, [c[0], c[1] + 0.01, c[2] + r + 0.004], [0.048, 0.048, 0.048], [0, 0, 0], false)
+    body.add(new THREE.CylinderGeometry(1, 1, 1, 14), '#e8dfc8', [c[0], c[1] + 0.01, c[2] + r - 0.004], [0.042, 0.012, 0.042], [Math.PI / 2, 0, 0], false)
+    body.add(NUB, '#2a221b', [c[0] + 0.01, c[1] + 0.02, c[2] + r + 0.004], [0.003, 0.018, 0.002], [0, 0, -0.7], false)
+    body.add(tube([[0.026, h / 2], [0.022, h / 2 + 0.05]], 8), '#55534e', c, [1, 1, 1], [0, 0, 0], false)
   }
   if (L.robe) body.add(tube([[0.25, 0.1], [0.23, 0.36], [0.2, HIP + 0.04]], 20), L.shirt)   // a robe's skirt, the legs swing under it
   const leg = (sit: boolean) => () => { const m = new Mould(ink)

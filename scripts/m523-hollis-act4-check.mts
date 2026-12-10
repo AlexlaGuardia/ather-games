@@ -13,7 +13,7 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { passBirthKit } from './lib/birth-kit.mts'
-import { installGameClock, waitFor as waitFor0, type Clock } from './lib/game-time.mts'
+import { installGameClock, waitFor as waitFor0, waitGameSeconds, type Clock } from './lib/game-time.mts'
 import { ACT4_QUEST_HOLLIS, ACT4_QUEST_GATE, ACT4_HOLLIS_SCENE, ACT4_HOLLIS_ASK, ACT4_HOLLIS_TALK, ACT4_HOLLIS_BARK } from '../src/app/shimmer/open/shared/act4-hollis-lines'
 import { HOLLIS_BARK } from '../src/app/shimmer/open/shared/hollis-lines'
 
@@ -97,6 +97,13 @@ try {
     ok(await waitFor(clk, drawn, { gameS: 6 }), 'M535 his figure is drawn at the manatech door (not an empty spot)')
     ok(await waitFor(clk, async () => ((await pose())?.lean ?? 0) > 0.2, { gameS: 6 }), `M535 bent over the casing from the street (${JSON.stringify(await pose())})`)
     await lockLook().catch(() => {}); await sleep(700); try { await p.screenshot({ path: `${out}/a2-hollis-street.jpg`, type: 'jpeg', quality: 82 }) } catch { /* slow frame */ }
+    // M535 s3 (review: nothing said manatech): his shopfront is drawn with him: the shop's name board over his desk + the counter parts
+    const sh = await p.evaluate(() => (window as any).__hollisShop ?? null) as { text: string; parts: string[] } | null
+    ok(!!sh && /manatech/i.test(sh.text), `M535 s3 the sign over his shop reads the shop's name (${JSON.stringify(sh?.text)})`)
+    ok(!!sh && ['gauge', 'coil', 'gears'].every(k => sh.parts.includes(k)), `M535 s3 manatech parts on his counter (${JSON.stringify(sh?.parts)})`)
+    if (H && u) { await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), H.x + u.x * 9, H.z + u.z * 9, Math.atan2(u.x, u.z)); await waitGameSeconds(clk, 1.5)
+      await lockLook().catch(() => {}); await sleep(700); try { await p.screenshot({ path: `${out}/a3-hollis-shopfront.jpg`, type: 'jpeg', quality: 82 }) } catch { /* slow frame */ }
+      await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), H.x + u.x * 5, H.z + u.z * 5, Math.atan2(u.x, u.z)); await waitGameSeconds(clk, 1) }   // back where s2's leg went on from
   }
   ok(await atDoor(), "in reach of Hollis's door")
   await p.keyboard.press('KeyE')
