@@ -58,7 +58,7 @@ try {
       bed: v?.getAttribute('data-bed-view') ?? null, n: v?.getAttribute('data-bed-n') ?? null,
       spirits: [...document.querySelectorAll('[data-bed-spirit]')].map(e => e.getAttribute('data-bed-spirit')),
       orbs: [...document.querySelectorAll('[data-bed-orb]')].map(e => `${e.getAttribute('data-bed-n')}:${e.getAttribute('data-bed-orb')}${e.getAttribute('data-lit') === '1' ? '*' : ''}`),
-      orbX: [...document.querySelectorAll('[data-bed-orb]')].map(e => Math.round(e.getBoundingClientRect().x)),
+      orbX: [...document.querySelectorAll<HTMLElement>('[data-bed-orb]')].map(e => e.offsetLeft),   // layout x: the lit orb's scale() moves its box, not its place
       orbY: [...document.querySelectorAll('[data-bed-orb]')].map(e => Math.round(e.getBoundingClientRect().y)),
       tabletY: Math.round(document.querySelector('[data-act="grimoire-tablet"]')?.getBoundingClientRect().y ?? -1),
       world: (window as any).__bedLit ?? null,
