@@ -1,0 +1,655 @@
+{
+ "run": 1,
+ "spot": {
+  "X0": -141,
+  "X1": -135,
+  "Z0": 110,
+  "Z1": 116
+ },
+ "beats": [
+  {
+   "n": 1,
+   "name": "loaded",
+   "note": "the plot, before planning",
+   "shot": "r1-01-loaded.jpg",
+   "s": {
+    "on": false,
+    "tool": "look",
+    "view": {
+     "x": 0,
+     "z": 0,
+     "h": 22,
+     "yaw": 0
+    },
+    "panels": [
+     "roster-prompt-frame"
+    ],
+    "hud": [
+     "hotbar: 99 1 99 2 99 3 99 4 12 5 40 6 1 7 8",
+     "compass: NW N NE E SE S SW W NW N NE 225°",
+     "clock: ☀14:00 · daypinned",
+     "status: the Green Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word",
+     "prompt: Click the glowing dial to see what your tool is for."
+    ],
+    "hint": "",
+    "bom": "",
+    "bomLines": [],
+    "catalog": null,
+    "placing": false,
+    "plan": [],
+    "locked": false,
+    "gap": 3550,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 0
+  },
+  {
+   "n": 2,
+   "name": "2a-catalog-top",
+   "note": "the Catalog, Homes: every card line in full",
+   "shot": "r1-02-2a-catalog-top.jpg",
+   "s": {
+    "on": true,
+    "tool": "look",
+    "view": {
+     "x": -145.7315048292755,
+     "z": 105.26849517072448,
+     "h": 21.999999999999893,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "Pick something to build · drag to move · wheel to zoom · WASD · Q Z turn [erase-target=null]",
+    "bom": "",
+    "bomLines": [],
+    "catalog": "homes",
+    "placing": false,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-back",
+     "data-build-bar",
+     "data-catalog",
+     "data-wall-tools",
+     "data-build-hint"
+    ],
+    "locked": false,
+    "gap": 500,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 0
+  },
+  {
+   "n": 3,
+   "name": "2b-catalog-scrolled",
+   "note": "the Catalog scrolled to the bottom: tabs + Floor still on top",
+   "shot": "r1-03-2b-catalog-scrolled.jpg",
+   "s": {
+    "on": true,
+    "tool": "look",
+    "view": {
+     "x": -145.7315055454846,
+     "z": 105.26849445451539,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "Pick something to build · drag to move · wheel to zoom · WASD · Q Z turn [erase-target=null]",
+    "bom": "",
+    "bomLines": [],
+    "catalog": "homes",
+    "placing": false,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-back",
+     "data-build-bar",
+     "data-catalog",
+     "data-wall-tools",
+     "data-build-hint"
+    ],
+    "locked": false,
+    "gap": 83,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 0
+  },
+  {
+   "n": 4,
+   "name": "3a-wall-clipped-at-edge",
+   "note": "a wall dragged across the east edge: 3 m kept, stopping at the edge",
+   "shot": "r1-04-3a-wall-clipped-at-edge.jpg",
+   "s": {
+    "on": true,
+    "tool": "walls",
+    "view": {
+     "x": -94.06899444175185,
+     "z": 111.93100555824815,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "Drag along the grid to draw a plan · it costs nothing until you Build · right-drag or WASD moves the view [erase-target=null]",
+    "bom": "PLAN · 3 M OF WALL · MATERIALS 5 / 5 Goldwood Plank Everything is here. Edit Cancel plan Build",
+    "bomLines": [
+     {
+      "id": "goldwood_plank",
+      "need": 5,
+      "have": 198,
+      "short": "false"
+     }
+    ],
+    "catalog": null,
+    "placing": false,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-bom",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools",
+     "data-build-hint"
+    ],
+    "locked": false,
+    "gap": 133,
+    "cut": []
+   },
+   "works": {
+    "walls": 3,
+    "draftWalls": 3,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 0
+  },
+  {
+   "n": 5,
+   "name": "3b-wall-off-plot-refused",
+   "note": "a wall dragged wholly past the edge: refused, as before",
+   "shot": "r1-05-3b-wall-off-plot-refused.jpg",
+   "s": {
+    "on": true,
+    "tool": "walls",
+    "view": {
+     "x": -94.06899444175185,
+     "z": 111.93100555824815,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "messages: Build on ground you hold.",
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "Drag along the grid to draw a plan · it costs nothing until you Build · right-drag or WASD moves the view [erase-target=null]",
+    "bom": "PLAN · 3 M OF WALL · MATERIALS 5 / 5 Goldwood Plank Everything is here. Edit Cancel plan Build",
+    "bomLines": [
+     {
+      "id": "goldwood_plank",
+      "need": 5,
+      "have": 198,
+      "short": "false"
+     }
+    ],
+    "catalog": null,
+    "placing": false,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-bom",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools",
+     "data-build-hint"
+    ],
+    "locked": false,
+    "gap": 100,
+    "cut": []
+   },
+   "works": {
+    "walls": 3,
+    "draftWalls": 3,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 0
+  },
+  {
+   "n": 6,
+   "name": "4-plan-card-header",
+   "note": "the plan card: 'PLAN · 33 M · 2 ROOMS · MATERIALS' on one line",
+   "shot": "r1-06-4-plan-card-header.jpg",
+   "s": {
+    "on": true,
+    "tool": "walls",
+    "view": {
+     "x": -140.0689944417518,
+     "z": 110.93100555824817,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "messages: Build on ground you hold.",
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "Drag along the grid to draw a plan · it costs nothing until you Build · right-drag or WASD moves the view [erase-target=null]",
+    "bom": "PLAN · 33 M · 2 ROOMS · MATERIALS 86 / 86 Goldwood Plank 36 / 36 Stone Brick Everything is here. Edit Cancel plan Build",
+    "bomLines": [
+     {
+      "id": "goldwood_plank",
+      "need": 86,
+      "have": 198,
+      "short": "false"
+     },
+     {
+      "id": "stone_brick",
+      "need": 36,
+      "have": 198,
+      "short": "false"
+     }
+    ],
+    "catalog": null,
+    "placing": false,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-bom",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools",
+     "data-build-hint"
+    ],
+    "locked": false,
+    "gap": 67,
+    "cut": []
+   },
+   "works": {
+    "walls": 33,
+    "draftWalls": 33,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 0
+  },
+  {
+   "n": 7,
+   "name": "1a-toast-under-bar",
+   "note": "Edit: the toast under the plan bar",
+   "shot": "r1-07-1a-toast-under-bar.jpg",
+   "s": {
+    "on": true,
+    "tool": "erase",
+    "view": {
+     "x": -116.66672619011167,
+     "z": 111.83327381097355,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "messages: Editing the plan · Erase takes planned pieces out, the other tools add to it · nothing is spent",
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "Point at what you built and it lights up red · click takes it away · drag along walls for a run [erase-target=]",
+    "bom": "PLAN · 33 M · 2 ROOMS · MATERIALS 86 / 86 Goldwood Plank 36 / 36 Stone Brick Editing: Erase takes planned pieces out, the other tools add. Done Cancel plan Build",
+    "bomLines": [
+     {
+      "id": "goldwood_plank",
+      "need": 86,
+      "have": 198,
+      "short": "false"
+     },
+     {
+      "id": "stone_brick",
+      "need": 36,
+      "have": 198,
+      "short": "false"
+     }
+    ],
+    "catalog": null,
+    "placing": false,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-bom",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools",
+     "data-build-hint"
+    ],
+    "locked": false,
+    "gap": 83,
+    "cut": []
+   },
+   "works": {
+    "walls": 33,
+    "draftWalls": 33,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 0
+  },
+  {
+   "n": 8,
+   "name": "1b-toast-one-at-a-time",
+   "note": "a second action: [\"Nothing there to take away.\"]",
+   "shot": "r1-08-1b-toast-one-at-a-time.jpg",
+   "s": {
+    "on": true,
+    "tool": "erase",
+    "view": {
+     "x": -116.66672618895782,
+     "z": 111.8332738110422,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "messages: Nothing there to take away.",
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "Point at what you built and it lights up red · click takes it away · drag along walls for a run [erase-target=]",
+    "bom": "PLAN · 33 M · 2 ROOMS · MATERIALS 86 / 86 Goldwood Plank 36 / 36 Stone Brick Editing: Erase takes planned pieces out, the other tools add. Done Cancel plan Build",
+    "bomLines": [
+     {
+      "id": "goldwood_plank",
+      "need": 86,
+      "have": 198,
+      "short": "false"
+     },
+     {
+      "id": "stone_brick",
+      "need": 36,
+      "have": 198,
+      "short": "false"
+     }
+    ],
+    "catalog": null,
+    "placing": false,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-bom",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools",
+     "data-build-hint"
+    ],
+    "locked": false,
+    "gap": 67,
+    "cut": []
+   },
+   "works": {
+    "walls": 33,
+    "draftWalls": 33,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 0
+  },
+  {
+   "n": 9,
+   "name": "1c-toast-gone",
+   "note": "five seconds on: the line is clear",
+   "shot": "r1-09-1c-toast-gone.jpg",
+   "s": {
+    "on": true,
+    "tool": "erase",
+    "view": {
+     "x": -116.66672618895782,
+     "z": 111.8332738110422,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "messages: Nothing there to take away.",
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "Point at what you built and it lights up red · click takes it away · drag along walls for a run [erase-target=]",
+    "bom": "PLAN · 33 M · 2 ROOMS · MATERIALS 86 / 86 Goldwood Plank 36 / 36 Stone Brick Editing: Erase takes planned pieces out, the other tools add. Done Cancel plan Build",
+    "bomLines": [
+     {
+      "id": "goldwood_plank",
+      "need": 86,
+      "have": 198,
+      "short": "false"
+     },
+     {
+      "id": "stone_brick",
+      "need": 36,
+      "have": 198,
+      "short": "false"
+     }
+    ],
+    "catalog": null,
+    "placing": false,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-bom",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools",
+     "data-build-hint"
+    ],
+    "locked": false,
+    "gap": 67,
+    "cut": []
+   },
+   "works": {
+    "walls": 33,
+    "draftWalls": 33,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 0
+  },
+  {
+   "n": 10,
+   "name": "1d-left-planning",
+   "note": "out of planning: no planning toast follows the keeper",
+   "shot": "r1-10-1d-left-planning.jpg",
+   "s": {
+    "on": false,
+    "tool": "look",
+    "view": {
+     "x": -116.66672618895782,
+     "z": 111.8332738110422,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "hotbar: 99 1 99 2 99 3 99 4 12 5 40 6 1 7 8",
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word",
+     "prompt: E · the planning table Click the glowing dial to see what your tool is for."
+    ],
+    "hint": "",
+    "bom": "",
+    "bomLines": [],
+    "catalog": null,
+    "placing": false,
+    "plan": [],
+    "locked": false,
+    "gap": 83,
+    "cut": []
+   },
+   "works": {
+    "walls": 33,
+    "draftWalls": 33,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 0
+  }
+ ],
+ "errs": []
+}
