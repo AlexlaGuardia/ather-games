@@ -454,6 +454,24 @@ export function cityStrayTarget(c: Pick<City, 'x0' | 'z0' | 'nx' | 'nz'> | null 
   return base > 0 && inCity(c, x, z) ? Math.max(base, Math.min(STRAY_BASELINE, Math.round(base * CITY_STRAY_MULT))) : base
 }
 
+// ── M360 s12b (review: the s12 extras spawned 55-100 m out and read as specks): the city's EXTRA strays (target - base) are born
+// NEAR the keeper, CITY_NEAR_R0..R1 m (in view at eye level, never in the face), on the city's open ground: a street or yard cell of
+// the maze grid, or open land round one of its towers (within TOWER_SURROUND m of the footprint); never on a lot (buildings), a
+// tower's cells or footprint (+ TOWER_PAD). The rest still come in the Wilds' far ring.
+export const CITY_NEAR_R0 = 15, CITY_NEAR_R1 = 45
+export const TOWER_SURROUND = 16, TOWER_PAD = 1.5
+type R = { x0: number; z0: number; w: number; d: number }
+const rectDist = (t: R, x: number, z: number) => Math.hypot(Math.max(t.x0 - x, 0, x - (t.x0 + t.w)), Math.max(t.z0 - z, 0, z - (t.z0 + t.d)))
+/** may a city stray be born at (x, z): the city's open ground (streets, yards, round its towers), never in a building or tower */
+export function cityStreet(c: Pick<City, 'x0' | 'z0' | 'nx' | 'nz' | 'cells'>, towers: readonly R[], x: number, z: number): boolean {
+  if (towers.some(t => rectDist(t, x, z) < TOWER_PAD)) return false
+  if (inCity(c, x, z)) { const k = c.cells[Math.floor((x - c.x0) / CITY_CELL) + Math.floor((z - c.z0) / CITY_CELL) * c.nx]; return k === 'street' || k === 'yard' }
+  return towers.some(t => rectDist(t, x, z) <= TOWER_SURROUND)
+}
+/** how many of the keeper's stray target must stand near them (CITY_NEAR_R0..R1): the city's extra over the Wilds' base, else 0 */
+export const cityNearCount = (c: Pick<City, 'x0' | 'z0' | 'nx' | 'nz'> | null | undefined, x: number, z: number, base: number) =>
+  Math.max(0, cityStrayTarget(c, x, z, base) - base)
+
 /** The walker's shape with the city's parts added to its solids (null = the shape as it was). */
 export function withCity<S extends Shape>(shape: S, c: City | null): S {
   if (!c) return shape

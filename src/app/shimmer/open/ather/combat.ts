@@ -605,10 +605,38 @@ export const strayGround = (owner: (x: number, z: number) => string | null | und
  *  target; a Hollow is kept while it is near ANY of us, and each spot counts every Hollow near it, so two of us together never get two lots. */
 export interface MateSpot { x: number; z: number; target: number }
 export const POP_KEEP_R = 130
-export function populate(c: Combat, T: Terrain, kx: number, kz: number, target: number, safe?: { x: number; z: number; r: number }, infested?: (x: number, z: number) => boolean, mates?: readonly MateSpot[]) {
+/** M360 s12b: `n` of the keeper's target stand NEAR them (r0..r1 m, on ground `ok` allows): the city's extras, in view */
+export interface NearRing { n: number; r0: number; r1: number; ok: (x: number, z: number) => boolean }
+export function populate(c: Combat, T: Terrain, kx: number, kz: number, target: number, safe?: { x: number; z: number; r: number }, infested?: (x: number, z: number) => boolean, mates?: readonly MateSpot[], near?: NearRing) {
   const spots: MateSpot[] = [{ x: kx, z: kz, target }, ...(c.bubbles ? [] : mates ?? [])]   // ★ M348 s5: strays round the mates = the one-host path, RETIRED under bubbles (each owner peoples its own zones)
   c.hollows = c.hollows.filter(h => spots.some(s => Math.hypot(h.x - s.x, h.z - s.z) < POP_KEEP_R))
+  if (near && near.n > 0) topUpNear(c, T, kx, kz, target, near, spots.length > 1 ? c.hollows.filter(h => Math.hypot(h.x - kx, h.z - kz) < POP_KEEP_R) : c.hollows, safe, infested)
   for (const s of spots) topUp(c, T, s.x, s.z, s.target, spots.length > 1 ? c.hollows.filter(h => Math.hypot(h.x - s.x, h.z - s.z) < POP_KEEP_R) : c.hollows, safe, infested)
+}
+function topUpNear(c: Combat, T: Terrain, kx: number, kz: number, target: number, R: NearRing, near: Hollow[], safe?: { x: number; z: number; r: number }, infested?: (x: number, z: number) => boolean) {
+  const may = (x: number, z: number) => { const d = Math.hypot(x - kx, z - kz); return d >= R.r0 && d <= R.r1 && R.ok(x, z) && T.walkable(x, z) && Number.isFinite(T.heightAt(x, z))
+    && !(safe && Math.hypot(x - safe.x, z - safe.z) < safe.r) && !(infested && !infested(x, z)) }
+  let have = near.reduce((a, h) => a + (h.root ? 0 : weightOf(h)), 0)
+  let close = near.filter(h => !h.root && Math.hypot(h.x - kx, h.z - kz) <= R.r1 && R.ok(h.x, h.z)).length
+  const PK = c.hollows2 ? H2.pack : PACK
+  for (let tries = 0; close < R.n && have < target && tries < 48; tries++) {
+    const a = rnd(c) * Math.PI * 2, r = R.r0 + rnd(c) * (R.r1 - R.r0)
+    const x = kx + Math.cos(a) * r, z = kz + Math.sin(a) * r
+    if (!may(x, z)) continue
+    const want = Math.min(R.n - close, target - have, PK.min + Math.floor(rnd(c) * (PK.max - PK.min + 1)))
+    const ids: number[] = []
+    let floaters = 0
+    for (let mt = 0; ids.length < want && mt < want * 6; mt++) {
+      const ma = rnd(c) * Math.PI * 2, mr = ids.length ? 1 + rnd(c) * PACK.spread : 0
+      const mx = x + Math.cos(ma) * mr, mz = z + Math.sin(ma) * mr
+      if (!may(mx, mz)) continue
+      const kind: HollowKind = floaters < PK.floaters && rnd(c) < FLOATER.share ? 'floater' : 'shambler'
+      if (kind === 'floater') floaters++
+      ids.push(spawnHollow(c, T, mx, mz, kind).id)
+    }
+    have += ids.length; close += ids.length
+    groupPack(c, ids)
+  }
 }
 function topUp(c: Combat, T: Terrain, kx: number, kz: number, target: number, near: Hollow[], safe?: { x: number; z: number; r: number }, infested?: (x: number, z: number) => boolean) {
   const may = (x: number, z: number) => T.walkable(x, z) && Number.isFinite(T.heightAt(x, z)) && !(safe && Math.hypot(x - safe.x, z - safe.z) < safe.r)

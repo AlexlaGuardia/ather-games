@@ -1472,6 +1472,7 @@ function AtherSliceGame() {
   }, [lostClock])   // eslint-disable-line react-hooks/exhaustive-deps
   // M360 s2: the roof is a zone of its own (first in holds it, M348); the fight stands its Hollows on it
   const roofs = useMemo<RoofZone[]>(() => tower ? [tower, ...moreTowers].map((t, k) => roofOf(t, roofHole(t), k)) : [], [tower, moreTowers])   // M360 s13: each tower its own roof zone (the first keeps id k=0)
+  const strayTowerList = useMemo(() => tower ? [tower, ...moreTowers] : [], [tower, moreTowers])   // M360 s12b: the city's extra strays stand round its towers, never in them
   const fightTerrain = useMemo(() => { const t = terrain && roofs.length ? roofTerrain(terrain, roofs) : terrain; const u = t && city ? cityTerrain(t, city) : t; return u && crucibleFightTerrain(u, crucible) }, [terrain, roofs, city, crucible])   // M360 s6: no Hollow in a building, a shot stops on its walls
   const fightNodesC = useMemo(() => crucibleFightNodes(fightNodes, crucible), [fightNodes, crucible])   // BETA M493 s2b: no champion / sump under the City (null City = fightNodes)
   useEffect(() => { if (!crucible) return; const t = setInterval(() => { const C = liveSolids.combat; if (C) C.hollows = dropUnderCrucible(C.hollows, crucible) }, 1000); return () => clearInterval(t) }, [crucible])   // M493 s2b: and none left under it (raised before the City went up)
@@ -3013,7 +3014,7 @@ function AtherSliceGame() {
         {panel?.kind === 'hall' && ww && (() => { const a = attendantSpots()[panel.i]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(panel.i)} line={hallHello(spine, panel.i)} /> })()}
         {panel?.kind === 'wend7' && ww && wend7Node && (() => { const a = attendantSpots()[WEND]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(WEND)} line={wend7Node.line} scene={wend7Node.scene} /> })()}   {/* BETA M402 s7 */}
         {terrain && (
-          <CombatLayer spirits={spiritFight} T={fightTerrain!} roofs={roofs} strayCity={tower ? city : null} onRoofFell={onRoofFell} nests={lostNests} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
+          <CombatLayer spirits={spiritFight} T={fightTerrain!} roofs={roofs} strayCity={tower ? city : null} strayTowers={tower && towerOn ? strayTowerList : undefined} onRoofFell={onRoofFell} nests={lostNests} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
             groundAt={ww ? (x: number, z: number) => biomeGround(ww.biomeAt(x, z)) : undefined}
             paused={walkPause} safe={WILDS_SAFE} onEvents={onCombat} onHud={onCombatHud} reviveKey={reviveKey} armed={stance.kind === 'weapon' && !!held} gunId={stance.kind === 'weapon' ? held : null} reloadTick={reloadTick} mana={manaRef.current} skin={skinRef.current} nodes={fightNodesC} ownerOf={groundOwner} casts={castQueue} onCast={onCast} eats={eatQueue} sight={sightRef} channel={castChannel} />
         )}
