@@ -33,5 +33,15 @@ for a in "$@"; do args+=" $(printf '%q' "$a")"; done
 # the newest run. The old shared edesk-out/<script>/log.txt let two windows running ONE check truncate each other's log
 # mid-run (11-19 night: a phone loop and a desktop glade-check). Pass --out <dir> to put a check's screenshots elsewhere.
 run="$name-${COORD_WIN:-nolane}-$(date -u +%m%d-%H%M%S)-$$"
-/root/cortex/scripts/elitedesk "su - ajin -c 'cd /home/ajin/ather-games && { [ -f tools/edesk-prepull.sh ] && bash tools/edesk-prepull.sh; true; } && git pull -q --ff-only && { [ -f tools/edesk-reap.sh ] && bash tools/edesk-reap.sh; true; } && mkdir -p /home/ajin/edesk-out/$run && cd /home/ajin/ather-games && { set -a; [ -r /home/ajin/.config/ather-games/owner.env ] && . /home/ajin/.config/ather-games/owner.env; set +a; true; } && timeout ${EDESK_TIMEOUT:-1800} npx tsx $script$args > /home/ajin/edesk-out/$run/log.txt 2>&1; rc=\$?; { [ -f tools/edesk-reap.sh ] && bash tools/edesk-reap.sh; true; }; ln -sfn $run /home/ajin/edesk-out/$name-latest; cat /home/ajin/edesk-out/$run/log.txt; echo EDESK_RUN=$run; echo EDESK_EXIT=\$rc'" 2>&1 | tr -d '\000' | tee /dev/stderr | grep -o 'EDESK_EXIT=[0-9]*' | tail -1 | { IFS== read -r _ rc; exit "${rc:-99}"; }
+# M446 s34 (12-10): EDESK_SEED_FILE=<box path> (set by scripts/seeded-edesk.mts, never by hand) = a seed file of test keepers' signed
+# cookies. It goes over ssh STDIN (never a command line or a log) into the run's folder (0600, ajin), the check gets SEED_FILE=<it>,
+# and it is deleted on the EliteDesk right after the check exits. The session secret itself never leaves the box.
+seedenv=""
+if [ -n "${EDESK_SEED_FILE:-}" ]; then
+  [ -r "$EDESK_SEED_FILE" ] || { echo "edesk: EDESK_SEED_FILE not readable" >&2; exit 96; }
+  { printf '%s\n' "set -e; umask 077; d=/home/ajin/edesk-out/$run; mkdir -p \$d; base64 -d > \$d/seed.json <<'SEEDEOF'"; base64 -w0 "$EDESK_SEED_FILE"; printf '\nSEEDEOF\nchown -R ajin:ajin \$d; echo EDESK_SEED_OK\n'; } \
+    | ssh hp-elitedesk "wsl -u root -e bash -s" 2>&1 | tr -d '\000' | grep -q EDESK_SEED_OK || { echo "edesk: seed file copy failed" >&2; exit 96; }
+  seedenv="SEED_FILE=/home/ajin/edesk-out/$run/seed.json "
+fi
+/root/cortex/scripts/elitedesk "su - ajin -c 'cd /home/ajin/ather-games && { [ -f tools/edesk-prepull.sh ] && bash tools/edesk-prepull.sh; true; } && git pull -q --ff-only && { [ -f tools/edesk-reap.sh ] && bash tools/edesk-reap.sh; true; } && mkdir -p /home/ajin/edesk-out/$run && cd /home/ajin/ather-games && { set -a; [ -r /home/ajin/.config/ather-games/owner.env ] && . /home/ajin/.config/ather-games/owner.env; set +a; true; } && ${seedenv}timeout ${EDESK_TIMEOUT:-1800} npx tsx $script$args > /home/ajin/edesk-out/$run/log.txt 2>&1; rc=\$?; rm -f /home/ajin/edesk-out/$run/seed.json; { [ -f tools/edesk-reap.sh ] && bash tools/edesk-reap.sh; true; }; ln -sfn $run /home/ajin/edesk-out/$name-latest; cat /home/ajin/edesk-out/$run/log.txt; echo EDESK_RUN=$run; echo EDESK_EXIT=\$rc'" 2>&1 | tr -d '\000' | tee /dev/stderr | grep -o 'EDESK_EXIT=[0-9]*' | tail -1 | { IFS== read -r _ rc; exit "${rc:-99}"; }
 exit $?; }

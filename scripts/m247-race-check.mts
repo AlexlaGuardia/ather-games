@@ -7,8 +7,9 @@
 //   length = the served course's raced length / 100 m); the five racers are REAL spirit models (the spirit-model probe counts them
 //   mounted, by species), each stands on the course (within half its width of the line, window.__dash), their clip changes with
 //   the section, and at the end every racer has a finish time + rank in the standings and A gets a place.
-// ⚠ Writes the LIVE accounts db for test keepers only (dummy_m247_a..d): run from the repo root, on the box. Their dash rows +
-//   tries are deleted at the start and at the end.
+// M446 s34 (12-10): SPLIT. The keepers (dummy_m247_a..d) + the ghost pool are seeded on the BOX and torn down there (accounts and
+//   every row), the race renders on the EliteDesk:  npx tsx scripts/seeded-edesk.mts m247-race [args]  (scripts/lib/test-keepers.mts).
+//   This file never opens the accounts db; it reads A's cookie + the ids from SEED_FILE.
 // M260 s1: --served <file> = race on THAT dash-edits answer (the page's GET is answered in the page with it: m247-course-editor-check
 //   writes the scratch publish there), and assert every racer stands on the sculpted floor (racer y vs the served ground's lift).
 // M260 s3: with Water brush pools served (`water`), the race draws every wet cell (window.__dash.water).
@@ -28,14 +29,7 @@ import { cleanCourse } from '../src/app/shimmer/open/ather/dash-course'
 import { raceTrack, trackY } from '../src/app/shimmer/open/ather/dash-track'
 import { cleanDashGround, cleanDashWater, dashPondCells } from '../src/app/shimmer/world/dash-builder'
 import { cleanDashProps } from '../src/app/shimmer/open/ather/dash-scenery'
-import { wipeKeeperSaves } from './lib/keeper-save.mts'
-import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
-if (!process.env.ATHER_SESSION_SECRET) {
-  const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
-  if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
-}
-const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/lib/accounts/db')
-const { mintSession } = await import('../src/lib/accounts/session')
+import { loadSeed } from './lib/test-keepers.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), PHONE = false /* M305 desktop only: the --phone leg is retired */, out = flag('--out', '/tmp/m247d') + (PHONE ? '-390' : '-desk')
@@ -45,19 +39,8 @@ const errs: string[] = [], fails: string[] = []
 let notePE = (_: string) => {}
 const ok = (c: unknown, m: string) => { notePE(`after: ${m.slice(0, 80)}`); console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails.push(m) }
 
-const [KA, KB, KC, KD] = ['dummy_m247_a', 'dummy_m247_b', 'dummy_m247_c', 'dummy_m247_d'].map(n => {
-  const a = upsertGoogleAccount(`dummy-m247-${n}`, null, null)
-  if (!a.username) { const c = claimUsername(a.user_id, n); if (!c.ok) throw new Error(`claim ${n}: ${JSON.stringify(c)}`) }
-  return { id: a.user_id, name: n }
-})
-const ids = [KA, KB, KC, KD].map(k => k.id)
-const wipe = () => { for (const t of ['fair_dash', 'fair_dash_tries']) accountsDb().prepare(`DELETE FROM ${t} WHERE user_id IN (?, ?, ?, ?)`).run(...ids); wipeKeeperSaves(accountsDb(), ...ids) }
-wipe()
-// the ghost pool: three test keepers' entries (base stats of their species)
-const { SPECIES_BASE } = await import('../src/app/shimmer/open/ather/spirit-growth')
-const ghost = (k: { id: string }, sp: 'owl' | 'turtle' | 'axolotl', name: string, ms: number) => { const b = SPECIES_BASE[sp]
-  accountsDb().prepare('INSERT INTO fair_dash (season, user_id, ms, spirit, species, element, stats, at) VALUES (1, ?, ?, ?, ?, ?, ?, ?)').run(k.id, ms, name, sp, 'base', JSON.stringify({ pwr: b.pwr, grd: b.grd, agi: b.agi, vig: b.vig }), Date.now()) }
-ghost(KB, 'owl', 'Athowl', 300000); ghost(KC, 'turtle', 'Turtle', 300001); ghost(KD, 'axolotl', 'Manalotl', 300002)
+// the keepers + the ghost pool (B an owl, C a turtle, D an axolotl at base stats) were seeded on the box by seeded-edesk.mts
+const [KA] = loadSeed('m247-race').keepers
 
 // the served course: what the race must run
 const SERVED = process.argv.includes('--served') ? process.argv[process.argv.indexOf('--served') + 1] : ''
@@ -76,7 +59,7 @@ try {
   else await p.setViewport({ width: 1440, height: 900 })
   notePE = capturePageErrors(p, errs, PHONE ? '390' : 'desk').note
   if (SERVED) { await p.setRequestInterception(true); p.on('request', r => { if (r.url().includes('/shimmer/open/dash-edits')) r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(served.j) }); else r.continue() }) }
-  await p.setCookie({ name: 'ather_session', value: mintSession(KA.id, KA.name), domain: new URL(url).hostname, path: '/', httpOnly: true })
+  await p.setCookie({ name: 'ather_session', value: KA.cookie, domain: new URL(url).hostname, path: '/', httpOnly: true })
   const TUT = { v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: [], gifts: ['pruner', 'spike'], b2: 'none', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
   const POTS = { 'vx-m247': { seed: 'mana_seed_fox', at: 1, bloomed: true } }
   await p.evaluateOnNewDocument('window.__name = (f) => f')
@@ -174,8 +157,7 @@ try {
   await p.screenshot({ path: `${out}/4-result.png` })
   ok(errs.length === 0, `8. no page errors (${errs.slice(0, 2).join(' | ')})`)
 } finally {
-  await br.close()
-  wipe()
+  await br.close()   // teardown (every keeper row + the accounts) runs on the box: seeded-edesk.mts
 }
 console.log(fails.length ? `FAIL ${fails.length}` : 'PASS', `· shots ${out}`)
 process.exit(fails.length ? 1 : 0)
