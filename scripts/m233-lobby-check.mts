@@ -9,6 +9,7 @@
 //   4. Smash: both open the Smash tent, see each other, ready up: each swings once, both read the same contest + winner
 //   5. solo still works: B gone, A's Clash panel has the solo Enter (no lobby) and its ring runs to a result
 //   5o. M446: Options open at the tent door = E opens nothing under it; Esc closes Options; E then opens the tent
+//       (5o-1b: M, I, J, P, C, Tab open nothing under Options either)
 //   6. 0 page errors
 // ⚠ Writes the LIVE accounts db for the two test keepers only: their fair_clash, fair_smash(_tries) and saves rows are wiped
 //   at the start and the end.   npx tsx scripts/m233-lobby-check.mts [--phone] [--url https://ather.games] [--out /tmp/m233lobby]
@@ -200,6 +201,13 @@ try {
     await pa.keyboard.press('KeyE'); await sleep(4000)   // a panel E opens mounts within a frame or two; 4 s covers ~1 fps
     const under = await panels()
     ok(txt.includes(`E · The Thistledown Fair · ${word}`) && optUp && JSON.stringify(under) === '["options"]', `5o-1. Options open at the tent door: E opens nothing under it (prompt ${txt.includes(`E · The Thistledown Fair · ${word}`)}, options ${optUp}, panels ${JSON.stringify(under)})`)
+    // 5o-1b (12-10): the other panel keys (M map, I/J/P pack, C friends, Tab map view) open nothing under Options either
+    const keyHits: string[] = []
+    for (const k of ['KeyM', 'KeyI', 'KeyJ', 'KeyP', 'KeyC', 'Tab'] as const) {
+      await pa.keyboard.press(k); await sleep(4000)
+      const now = await panels(); if (JSON.stringify(now) !== '["options"]') keyHits.push(`${k}=${JSON.stringify(now)}`)
+    }
+    ok(optUp && keyHits.length === 0, `5o-1b. Options open: M, I, J, P, C, Tab open nothing under it (${keyHits.join(' ') || 'panels ["options"] after each'})`)
     await pa.keyboard.press('Escape')
     for (let i = 0; i < 10 && (await panels()).length; i++) await sleep(500)
     const afterEsc = await panels()
