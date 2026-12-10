@@ -11,7 +11,7 @@
 // Ids: a chordmate is its roster `look` (the browser id the lobby seats it by); the host's line key is the route's (u:/g:).
 // Trust: the chord code is the only secret (as the relay's party rooms); flag-gated v1 (?crucibleq=1).
 // PURE: the clock is passed in. Test: crucible-invite.test.ts.
-import { type CruQueue, unitSize, UNIT_MAX } from './crucible-queue'
+import { type CruQueue, unitSize, UNIT_MAX, CRU_QUEUE } from './crucible-queue'
 
 export const CRU_INVITE = {
   /** an invite not answered in this long counts as a no */
@@ -136,8 +136,16 @@ export function disband(ps: CruParties, chord: unknown, host: unknown) {
 
 export type InviteView =
   | { state: 'none' }
-  | { state: 'asked' | 'yes' | 'no'; host: string; hostName: string; queued: boolean; left: number }
+  | { state: 'asked' | 'yes' | 'no'; host: string; hostName: string; queued: boolean; left: number; search?: MateSearch }
   | { state: 'go'; code: string; sq: number; i: number; squads: number }
+
+/** M520 s2: the host's unit in the line, as the accepted mate's lobby shows it (the same clock the host's ticket reads) */
+export interface MateSearch { waited: number; waitMs: number; inLine: number; rush: boolean }
+export function mateSearch(q: CruQueue | null, p: CruParty, now: number): MateSearch | undefined {
+  if (!q || !p.order || p.done || !q.waiting.length) return undefined
+  const u = q.waiting.find(x => x.key === p.hostKey); if (!u) return undefined
+  return { waited: now - q.waiting[0].since, waitMs: CRU_QUEUE.WAIT_MS, inLine: q.waiting.reduce((n, x) => n + x.size, 0), rush: !!u.rush }
+}
 
 /** what a chordmate's page reads (its poll: refreshes `seen`) */
 export function mateView(ps: CruParties, q: CruQueue | null, chord: unknown, id: unknown, now: number, squads: number): InviteView {
@@ -151,7 +159,8 @@ export function mateView(ps: CruParties, q: CruQueue | null, chord: unknown, id:
     if (i >= 0 && t && i < t.sqs.length) return { state: 'go', code: t.code, sq: t.sqs[i], i, squads }
     if (i < 0) return { state: 'no', host: p.host, hostName: p.hostName, queued: true, left: 0 }
   }
-  return { state: m.state, host: p.host, hostName: p.hostName, queued: !!p.order, left: Math.max(0, CRU_INVITE.ANSWER_MS - (now - p.at)) }
+  const search = m.state === 'yes' ? mateSearch(q, p, now) : undefined
+  return { state: m.state, host: p.host, hostName: p.hostName, queued: !!p.order, left: Math.max(0, CRU_INVITE.ANSWER_MS - (now - p.at)), ...(search ? { search } : {}) }
 }
 
 /** what the host's ship panel reads */

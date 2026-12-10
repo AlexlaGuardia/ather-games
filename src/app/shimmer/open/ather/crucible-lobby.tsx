@@ -11,49 +11,17 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import dynamic from 'next/dynamic'
 import { useChordBox } from '../shared/chord'
-import { getLook } from '../shared/look-store'
-import { unpackLook, type Look } from '../shared/keeper-look'
-import { decodeTrio, type TrioEntry } from './spirit-share'
 import { CRU_QUEUE_UI as T, matchUrl, type CruTicket } from './crucible-queue'
 import { CRU_INVITE_UI as I, type HostView } from './crucible-invite'
 import { post, probe, expose, walk } from './crucible-queue-view'
-import { myTrio } from '@/app/_components/LandingLobby'
 import { LobbyShell } from '@/app/_components/LobbyShell'
 import { CRUCIBLE_DRESSING } from '@/app/_components/lobby-dressing'
-import { chordMates, stageSeats, type StageMember } from '@/app/_components/landing-lobby-model'
 import { launchStep, LAUNCH_START, LAUNCH_NOW_UNTIL_BETA, SEARCH_CAP_S, BAR_SEGMENTS, LOBBY_LAUNCH_UI as W, searchLeftS, barLit, clock } from '@/app/_components/lobby-launch'
-import type { Seat } from '@/app/_components/LandingStage'
+import { lobbyProbe, exposeLobby, useChordSeats, Pyramid, dotted, lobbyBtn } from './crucible-mate-lobby'
 
 const LandingStage = dynamic(() => import('@/app/_components/LandingStage'), { ssr: false })
 const POLL_MS = 1_500
 const D = CRUCIBLE_DRESSING
-const LOOKS = new Map<string, Look | null>()
-const lookOf = (pack: unknown): Look | null => {
-  if (typeof pack !== 'string') return null
-  if (!LOOKS.has(pack)) LOOKS.set(pack, unpackLook(pack))
-  return LOOKS.get(pack) ?? null
-}
-const dotted = 'underline decoration-dotted underline-offset-4'
-
-/** the read-only probe the M520 check reads (window.__cruLobby) */
-const lobbyProbe = { open: false, phase: 'open' as string, rush: false, seats: 0, mates: 0, dressing: D.id as string, secs: null as number | null }
-const exposeLobby = () => { if (typeof window !== 'undefined') (window as unknown as { __cruLobby?: () => typeof lobbyProbe }).__cruLobby = () => ({ ...lobbyProbe }) }
-
-/** the pyramid on the title band (mock B), the chord's chamber lit */
-function Pyramid() {
-  return (
-    <svg width="64" height="44" viewBox="0 0 64 44" fill="none" aria-hidden>
-      <path d="M32 2 62 42H2Z" stroke="#c9a27a" strokeWidth="1.5" />
-      <path d="M17 22h30M9 32h46" stroke="#c9a27a" strokeOpacity=".6" />
-      <path d="M32 2v10" stroke="#e0703f" strokeWidth="1.5" />
-      <rect x="10" y="34" width="10" height="6" fill="#e0703f" />
-      <rect x="23" y="34" width="9" height="6" stroke="#c9a27a" strokeOpacity=".5" />
-      <rect x="35" y="34" width="9" height="6" stroke="#c9a27a" strokeOpacity=".5" />
-      <rect x="47" y="34" width="8" height="6" stroke="#c9a27a" strokeOpacity=".5" />
-    </svg>
-  )
-}
-
 /** Franky's card on the ship: the destinations (Crucible = the lobby). ?crucibleq=1 only (ShipMenu decides). */
 export function CrucibleDestinations() {
   const [open, setOpen] = useState(false)
@@ -78,17 +46,10 @@ export function CrucibleLobby({ onClose }: { onClose: () => void }) {
   const [selected, setSelected] = useState<string | null>(null)
   const ids = useRef({ chord: chord.code, me: chord.me }); ids.current = { chord: chord.code, me: chord.me }
   const rush = useRef(false); rush.current = st.rush
-  useEffect(() => { expose(); exposeLobby(); lobbyProbe.open = true; return () => { lobbyProbe.open = false } }, [])
+  useEffect(() => { expose(); exposeLobby(); lobbyProbe.open = true; lobbyProbe.role = 'host'; return () => { lobbyProbe.open = false } }, [])
   useEffect(() => { lobbyProbe.phase = st.phase; lobbyProbe.rush = st.rush; if (st.phase === 'closed') onClose() }, [st, onClose])
 
-  const mateList = chord.members.filter(m => m.look && m.look !== chord.me)
-  const seats = useMemo((): Seat[] => {
-    const meName = chord.members.find(m => m.look === chord.me)?.name || W.you
-    const mates = chordMates<Look, TrioEntry>(chord.members.map(m => ({ id: m.look, name: m.name, look: m.look, dress: m.dress ?? null })),
-      { id: chord.me || null, browser: chord.me || null }, lookOf, t => decodeTrio({ t }))
-    return stageSeats<Look, TrioEntry>({ id: chord.me || 'you', name: meName, look: getLook(), trio: myTrio(), you: true }, mates as StageMember<Look, TrioEntry>[]).slice(0, D.seats)
-  }, [chord])
-  useEffect(() => { lobbyProbe.seats = seats.filter(s => s.member).length; lobbyProbe.mates = mateList.length }, [seats, mateList.length])
+  const { seats, mateList } = useChordSeats(chord)
   const tags = useMemo(() => {
     const t: Record<string, string> = {}
     const meId = seats.find(s => s.member?.you)?.member?.id
@@ -154,7 +115,7 @@ export function CrucibleLobby({ onClose }: { onClose: () => void }) {
   const lit = t ? barLit(t.waited, t.waitMs) : 0
   useEffect(() => { lobbyProbe.secs = st.phase === 'searching' && t ? secs : null }, [secs, st.phase, t])
   const searching = st.phase === 'searching'
-  const btn = 'font-[family-name:var(--font-game)] rounded-md uppercase font-bold transition hover:brightness-110 disabled:opacity-40'
+  const btn = lobbyBtn
 
   return (
     <LobbyShell dressing={D} onClose={abort} testid="cru-lobby" title={<Pyramid />}

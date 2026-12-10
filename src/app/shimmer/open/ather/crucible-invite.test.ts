@@ -120,5 +120,31 @@ ok(invite(newCruParties(), 'bad code!', 'hostlook', HK, 'H', [], 0) === null, 'a
   ok(mateView(ps, null, CH, 'hostlook', 600, SQUADS).state === 'none', 'the host never sees its own invite')
 }
 
+// ── M520 s2: the accepted mate's lobby reads the host's search (same clock as the host's ticket) ──
+{
+  const ps = newCruParties(), q = newCruQueue(); n = 0
+  invite(ps, CH, 'hostlook', HK, 'Host', [{ id: 'mateA', name: 'A' }, { id: 'mateB', name: 'B' }], 0)
+  const asked = mateView(ps, q, CH, 'mateA', 100, SQUADS)
+  ok(asked.state === 'asked' && !('search' in asked && asked.search), 'asked: no search yet')
+  answer(ps, q, CH, 'mateA', true, 200); answer(ps, q, CH, 'mateB', false, 200)
+  const pre = mateView(ps, q, CH, 'mateA', 300, SQUADS)
+  ok(pre.state === 'yes' && !pre.queued && !pre.search, 'accepted, before Launch: waiting on the host, no search')
+  joinCru(q, 'g:early', 1, 400, code)   // a stranger already in the line: the clock is the line's oldest
+  launch(ps, CH, 'hostlook', 1000); const ht = hostJoin(ps, q, 1000); matesPoll(ps, q, ['mateA'], 1000, 6001)
+  const ht2 = hostJoin(ps, q, 6000)
+  const v = mateView(ps, q, CH, 'mateA', 6000, SQUADS)
+  ok(ht.state === 'waiting' && ht2.state === 'waiting' && v.state === 'yes' && v.queued && !!v.search, 'launched: the mate sees the search')
+  ok(v.state === 'yes' && ht2.state === 'waiting' && v.search!.waited === ht2.waited && v.search!.waitMs === ht2.waitMs && v.search!.waitMs === W && v.search!.inLine === ht2.inLine, 'the mate\'s clock = the host\'s ticket (waited, waitMs, in line)')
+  ok(v.state === 'yes' && v.search!.rush === false, 'no rush yet')
+  const no = mateView(ps, q, CH, 'mateB', 6100, SQUADS)
+  ok(!('search' in no && no.search), 'a mate who said no never reads the search')
+  q.waiting.find(u => u.key === HK)!.rush = true   // Launch now marks the unit (the next tick matches it at once)
+  const r = mateView(ps, q, CH, 'mateA', 6200, SQUADS)
+  ok(r.state === 'yes' && r.search?.rush === true, 'Launch now: the mate sees the rush')
+  const g = matched(joinCru(q, HK, launchSize(ps, CH, HK), 6300, code, true))
+  const r2 = mateView(ps, q, CH, 'mateA', 6400, SQUADS)
+  ok(!!g && r2.state === 'go' && r2.code === g.code, 'then the rush matches and the mate goes (no search left to read)')
+}
+
 console.log(`crucible-invite: ${pass} passed, ${fails.length} failed`)
 if (fails.length) { for (const f of fails) console.log('  FAIL ' + f); process.exit(1) }

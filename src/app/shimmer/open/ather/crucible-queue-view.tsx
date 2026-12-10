@@ -9,8 +9,10 @@
 //                      unit is matched it walks in with the host's code and squad. (s7's same-zone Fair-lobby panel is gone.)
 // Graybox: plain placeholder words (CRU_QUEUE_UI / CRU_INVITE_UI, @lark).
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { MateLobby } from './crucible-mate-lobby'
 import { useChordBox } from '../shared/chord'
-import { CRU_QUEUE_UI as T, matchUrl, queueAsked, type CruTicket } from './crucible-queue'
+import { matchUrl, queueAsked, type CruTicket } from './crucible-queue'
 import { CRU_INVITE_UI as I, type HostView, type InviteView } from './crucible-invite'
 import { matchCode } from './crucible-match'
 
@@ -70,22 +72,18 @@ function InvitePrompt() {
   const say = async (yes: boolean) => { const v = await post<InviteView>({ op: 'answer', ...ids.current, yes }); if (v) { setView(v); probe.invite = v } }
 
   if (!view || (view.state !== 'asked' && view.state !== 'yes' && view.state !== 'go')) return null
-  const host = view.state === 'go' ? '' : view.hostName || view.host.slice(0, 6)
+  // M520 s2: a mate who said yes stands in the host's lobby (the chord on the stage, the line's clock); Abort there = Not now
+  if (view.state !== 'asked')
+    return typeof document === 'undefined' ? null : createPortal(<MateLobby view={view} going={!!going || view.state === 'go'} onLeave={() => say(false)} />, document.body)
+  const host = view.hostName || view.host.slice(0, 6)
   return (
     <div data-cru-invite={view.state} style={{ position: 'absolute', top: 64, left: '50%', transform: 'translateX(-50%)', zIndex: 130, padding: '10px 14px', borderRadius: 8,
       background: 'rgba(20,16,12,0.86)', color: '#f1e6d2', font: '14px system-ui, sans-serif', textAlign: 'center', minWidth: 260 }}>
-      {going || view.state === 'go' ? <div>{T.going}</div>
-        : view.state === 'asked' ? <>
-            <div>{I.prompt.replace('{name}', host)}</div>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 8 }}>
-              <button data-cru-invite-yes onClick={() => say(true)} style={box}>{I.accept}</button>
-              <button data-cru-invite-no onClick={() => say(false)} style={box}>{I.decline}</button>
-            </div>
-          </>
-        : <>
-            <div>{(view.queued ? I.queuedWith : I.joined).replace('{name}', host)}</div>
-            <button data-cru-invite-no onClick={() => say(false)} style={{ ...box, marginTop: 6 }}>{T.leave}</button>
-          </>}
+      <div>{I.prompt.replace('{name}', host)}</div>
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 8 }}>
+        <button data-cru-invite-yes onClick={() => say(true)} style={box}>{I.accept}</button>
+        <button data-cru-invite-no onClick={() => say(false)} style={box}>{I.decline}</button>
+      </div>
     </div>
   )
 }
