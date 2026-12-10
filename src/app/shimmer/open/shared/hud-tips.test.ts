@@ -1,7 +1,7 @@
 // Run: npx tsx src/app/shimmer/open/shared/hud-tips.test.ts
 // BETA M517: the HUD first-view tips' rules (pure half of shared/hud-tips.ts) + the wiring that makes them true in the game.
 import { readFileSync } from 'fs'
-import { guideHoldsTips, nextTip, retire, parseTips, settleTips, isTipsNewborn, step, tipVisible, NO_TIPS, START_RUN, TIP_MS, TIP_GAP_MS, HUD_TIPS, HUD_TIPS_KEY, HUD_TIP_ORDER, type TipRun, type TipsState } from './hud-tips'
+import { momentsOf, isMomentTip, MOMENT_TIPS, tipMs, guideHoldsTips, nextTip, retire, parseTips, settleTips, isTipsNewborn, step, tipVisible, NO_TIPS, START_RUN, TIP_MS, TIP_GAP_MS, HUD_TIPS, HUD_TIPS_KEY, HUD_TIP_ORDER, type TipRun, type TipsState } from './hud-tips'
 import { KEEPER_KEY_SPECS } from '../../../../lib/keeper-key-specs'
 let pass = 0, fail = 0
 const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
@@ -83,7 +83,8 @@ const store = readFileSync(new URL('./hud-tips.ts', import.meta.url), 'utf8')
 ok(/if \(s\.newborn\) put\(retire\(s, id\)\)/.test(store), 'retireTip never writes an undecided record (it would block the decision)')
 
 // words: placeholders, every one short, one line
-ok(Object.values(HUD_TIPS).every(w => w.length > 0 && w.length <= 60 && !w.includes('—')), 'every tip is one short line, no em dash')
+ok(HUD_TIP_ORDER.filter(id => !isMomentTip(id)).every(id => HUD_TIPS[id].length > 0 && HUD_TIPS[id].length <= 60), 'every CHIP tip is one short line')
+ok(Object.values(HUD_TIPS).every(w => !w.includes('—')), 'no em dash')
 ok(KEEPER_KEY_SPECS.some(s => s.base === HUD_TIPS_KEY && !s.worldTied), 'HUD_TIPS_KEY is in KEEPER_KEY_SPECS (per keeper)')
 
 // M517 s4 (Alex 12-10: tips AFTER the course-start guide): which live guide holds the tips
@@ -105,6 +106,43 @@ ok(/data-hud="clock"/.test(clock), 'the clock pill is findable (data-hud="clock"
 const page = readFileSync(new URL('../continent/page.tsx', import.meta.url), 'utf8')
 ok(/tipsHold=\{openingDue \|\| !!talk \|\| errBirth === null \|\| birthRitual \|\| !clickPlayed\}/.test(page), 'the continent holds tips through the opening, talk, birth gate, creator, Click-to-play')
 for (const t of ['where', 'marks', 'deeds', 'gun']) ok(new RegExp(`tip: '${t}'`).test(page), `the continent tags the ${t} chip`)
+
+// ── M540 (Alex 12-10): the old first-load paragraph, as MOMENT tips ──
+// the plot page's paragraph as it shipped before M515 s3 (689f25dec^): every moment tip is its words, verbatim, less the clauses
+// that had gone false (the R tap now swaps guns; F is the mana skin)
+const OLD = "The gate ahead is the fold map: travel to the Wilds, your waymarks, or out through a city's door in Athernyx. Gregory, at Moonwell Glade in the Wilds, sells the ground under the mist. In the Wilds the Hollows wander: R draws the Repeater (tap again to reload, hold R to put it away), click to shoot, walk over grey matter to take it. Hands free, click a tree to prune it. F plants a waymark, H walks home, I opens your bag."
+const OLD_LESS = OLD.replace(' (tap again to reload, hold R to put it away)', '').replace('F plants a waymark, H walks home, I opens your bag.', 'H walks home. I opens your bag.')
+for (const id of MOMENT_TIPS) ok(OLD_LESS.includes(HUD_TIPS[id]), `moment tip ${id} is the old sentence verbatim (${HUD_TIPS[id]})`)
+ok(MOMENT_TIPS.length === 6 && MOMENT_TIPS.every(id => HUD_TIP_ORDER.indexOf(id) > HUD_TIP_ORDER.indexOf('gun')), 'six moment tips, queued after the chip tips')
+const tipsSrc = readFileSync(new URL('./hud-tips.ts', import.meta.url), 'utf8')
+for (const id of MOMENT_TIPS) ok(new RegExp(`\\n  ${id}: .*// lark: M540`).test(tipsSrc), `moment tip ${id} is marked // lark: in code`)
+// triggers
+const AT = { zone: 'plot' as const, crucible: false, near: null, prompt: null, treePrompt: false, bagGrew: false }
+ok(momentsOf(AT).length === 0, 'standing on the plot, nothing in reach: no moment (nothing at first load)')
+ok(momentsOf({ ...AT, near: 'gate', prompt: 'E · the gate (fold map)' }).join() === 'gate', 'at a fold-map gate: the gate tip')
+ok(momentsOf({ ...AT, zone: 'glade', near: 'gate', prompt: 'E · the gate' }).length === 0, "the tutorial's straight-out gate (no fold map): no gate tip")
+ok(momentsOf({ ...AT, zone: 'glade', near: 'greg', prompt: 'E · Gregory (buy ground)' }).join() === 'ground', 'near Gregory: the ground tip')
+ok(momentsOf({ ...AT, zone: 'wilds' }).join() === 'hollows,home', 'in the Wilds: the Hollows + Repeater tip, then H home')
+ok(momentsOf({ ...AT, zone: 'wilds', crucible: true }).length === 0, 'in the Crucible: not the Wilds tips')
+ok(momentsOf({ ...AT, treePrompt: true }).join() === 'prune', 'a tree in reach: the prune tip')
+ok(momentsOf({ ...AT, bagGrew: true }).join() === 'bag', 'something landed in the bag: the bag tip')
+// a moment tip outlives its moment once up (walking past a gate), and a long one stays up long enough to read
+const mg = step({ id: 'gate', shownMs: 500, gapMs: 0 }, { present: [], tips: NB, hold: false, dtMs: 100 })
+ok(mg.run.id === 'gate' && mg.run.shownMs === 600, 'moment gone: the moment tip stays up')
+ok(tipMs('gate') > TIP_MS && tipMs('clock') === TIP_MS && tipMs('home') === TIP_MS, 'a long moment line stays up longer; chip tips keep TIP_MS')
+const mr = step({ id: 'gate', shownMs: tipMs('gate') - 1, gapMs: 0 }, { present: [], tips: NB, hold: false, dtMs: 1 })
+ok(mr.retire === 'gate', 'the moment tip retires after its own time')
+// once only, newborns only: a moment that comes again after retiring shows nothing; an existing keeper never sees one
+d = drive(START_RUN, NB, 90_000, { present: ['clock', 'where', 'marks', 'deeds', 'gun', 'gate'] })
+ok(d.shown.join() === 'clock,where,marks,deeds,gun,gate' && d.tips.done.includes('gate'), `the gate tip after the chip tips, once (got ${d.shown.join()})`)
+ok(drive(d.run, d.tips, 30_000, { present: ['gate'] }).shown.length === 0, 'at the gate again: nothing')
+ok(drive(START_RUN, { done: [], newborn: false }, 30_000, { present: ['gate', 'ground', 'hollows'] }).shown.length === 0, 'an existing keeper: no moment tip')
+ok(settleTips(null, false)!.done.includes('gate'), 'a keeper settled as not-newborn has every moment tip saved as seen')
+// wiring: the plot page
+const ather = readFileSync(new URL('../ather/page.tsx', import.meta.url), 'utf8')
+ok(/tipsHold=\{!played \|\| !!tour\?\.talk \|\| birthUp\} moments=\{moments\}/.test(ather), 'the plot page opts into the tips with its moments, held under Click-to-play / Greg talking / the creator')
+ok(/const mo = momentsOf\(\{ zone: zone\.kind, crucible: !!crucibleRef\.current, near: n\?\.kind \?\? null, prompt: p,/.test(ather), 'the plot page reports its moments off the HUD tick (the same near + prompt the E prompt uses)')
+ok(/\.\.\.moments\]\} hold=/.test(hud) && /if \(isMomentTip\(id\)\)/.test(hud), 'GameHud queues the moments and draws a moment tip unanchored')
 
 console.log(`hud-tips: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

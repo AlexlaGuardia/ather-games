@@ -60,7 +60,7 @@ import { onQuestDone } from './journal'   // M339: quest-done
 import { play as sfx } from './sfx'   // M36 batch 2: Morel's chime (proposed = silent until Alex's yay)
 import { markDrawn, useTutGuide } from './tut-guide'   // BETA M251 s2: the tutorial director
 import { ARROWS, arrowShows, current, retireArrow, slotOf, useArrows, usePinnedArrow } from './first-arrow'   // BETA M145: first-time arrows
-import { HUD_TIPS, START_RUN, step, tipVisible, guideHoldsTips, retireTip, getTips, type HudTipId, type TipRun } from './hud-tips'   // BETA M517: HUD first-view tips
+import { HUD_TIPS, START_RUN, step, tipVisible, guideHoldsTips, retireTip, getTips, isMomentTip, type HudTipId, type TipRun } from './hud-tips'   // BETA M517: HUD first-view tips
 /** how long the wheel's cursor stays lit without a roll */
 const BROWSE_MS = 2500
 
@@ -269,6 +269,7 @@ function FirstArrow({ entries, sel, show, phone }: { entries: readonly (HotbarEn
  *  frozen, while `hold` (the page's opening / creator / talk, a panel, a fight, a narrator box, the tutorial's own beat). Gone for
  *  good on a click or after TIP_MS seen. Words = placeholders (@lark). Look = Jin's guess (Alex's call). DESKTOP only. */
 const TIP_TICK_MS = 200
+const MOMENT_TOP = 150   // M540: below the compass + XP bar and the resume pill (top 112, h 28, M537)
 const NARRATOR_KINDS = new Set<Line['kind']>(['chat', 'caption', 'morel'])
 function HudTip({ present, hold }: { present: readonly HudTipId[]; hold: boolean }) {
   const tg = useTutGuide()
@@ -290,6 +291,7 @@ function HudTip({ present, hold }: { present: readonly HudTipId[]; hold: boolean
   const id = tipVisible(run, held)
   useEffect(() => {
     if (!id) { setRect(null); return }
+    if (isMomentTip(id)) { setRect({ left: -1, top: MOMENT_TOP, h: 0 }); return }   // M540: a moment tip has no chip: it sits at the top centre
     const read = () => {
       const el = document.querySelector(id === 'clock' ? '[data-hud="clock"]' : `[data-hud="status"] [data-tip="${id}"]`)
       const r = el?.getBoundingClientRect()
@@ -300,6 +302,14 @@ function HudTip({ present, hold }: { present: readonly HudTipId[]; hold: boolean
   // probe (scripts/m517-hud-tips-check.mts) reads this; it never writes
   useEffect(() => { (window as unknown as { __hudTip?: unknown }).__hudTip = { id: run.id, shown: !!id && !!rect, held, shownMs: Math.round(run.shownMs) } }, [run, id, rect, held])
   if (!id || !rect) return null
+  if (rect.left < 0) return (   // M540: a MOMENT tip (the plot page: the gate, Gregory, the Wilds, a tree, the bag): top centre, under the resume pill's band
+    <button type="button" data-hud="tip" data-tip-for={id} data-tip-moment aria-label="dismiss tip" onClick={() => retireTip(id)}
+      style={{ position: 'fixed', zIndex: 36, left: '50%', top: rect.top, transform: 'translateX(-50%)', pointerEvents: 'auto', cursor: 'pointer', background: 'none', border: 0, padding: 0, textAlign: 'center' }}>
+      <HudPlate face={FACE} r={10} style={{ padding: 3 }}>
+        <div className="px-3 py-1.5 text-[13px]" style={{ ...hearthBody, maxWidth: 440 }}>{HUD_TIPS[id]}</div>
+      </HudPlate>
+    </button>
+  )
   return (
     <button type="button" data-hud="tip" data-tip-for={id} aria-label="dismiss tip" onClick={() => retireTip(id)}
       style={{ position: 'fixed', zIndex: 36, right: window.innerWidth - rect.left + 12, top: rect.top + rect.h / 2, transform: 'translateY(-50%)', pointerEvents: 'auto', cursor: 'pointer', background: 'none', border: 0, padding: 0, textAlign: 'left' }}>
@@ -316,7 +326,7 @@ function HudTip({ present, hold }: { present: readonly HudTipId[]; hold: boolean
   )
 }
 
-export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entries, sel, onSelect, onEquip, casts, dimmed, input, fight, minimap, status = [], prompts = [], promptLift = 0, cutscene, tipsHold }: {
+export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entries, sel, onSelect, onEquip, casts, dimmed, input, fight, minimap, status = [], prompts = [], promptLift = 0, cutscene, tipsHold, moments = [] }: {
   size: HudSize
   pose: React.RefObject<CompassPose | null>
   marks?: React.RefObject<readonly CompassMark[]>
@@ -350,6 +360,8 @@ export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entrie
   /** BETA M517: the HUD first-view tips. Absent = this page shows none (opt-in: the continent, where a newborn first stands);
    *  true = hold them now (the page's opening, creator, talk box, Click-to-play card). input/fight/cutscene/a tool panel hold too. */
   tipsHold?: boolean
+  /** BETA M540: the MOMENT tips the page is at now (shared/hud-tips.ts › momentsOf): the plot page's gate / Gregory / Wilds / tree / bag */
+  moments?: readonly HudTipId[]
 }) {
   // M184: the server (no save) draws the three dials EMPTY, and so does the first client render; a page that does not hold
   // the tools itself (the continent) gets the keeper's own after mount, so a newborn sees the same empty dials there
@@ -496,7 +508,7 @@ export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entrie
       <div className="fixed bottom-4 left-4 pointer-events-none" style={{ zIndex: 32 }} data-hud="vitals"><HearthVitals face={FACE} vitals={vitals} /></div>
       <ChordBars vitals={vitals} phone={false} />
       <FirstArrow entries={entries} sel={sel} show={arrowShows({ input, fight })} phone={false} />
-      {tipsHold !== undefined && <HudTip present={['clock', ...status.flatMap(s => (s.tip ? [s.tip] : []))]} hold={tipsHold || !input || !!fight || !!cutscene || !!picked} />}
+      {tipsHold !== undefined && <HudTip present={['clock', ...status.flatMap(s => (s.tip ? [s.tip] : [])), ...moments]} hold={tipsHold || !input || !!fight || !!cutscene || !!picked} />}
       <div className="contents" style={{ zIndex: 32 }}><CornerFixed size={size} mana={mana} readouts={readouts} onPick={pick} picked={picked} hint={hint} /></div>
       {picked && T.current && <ToolPanelView panel={toolPanel(T.current, picked)} phone={false} onClose={closePanel} />}
       {casts && <CastPlates casts={casts} />}

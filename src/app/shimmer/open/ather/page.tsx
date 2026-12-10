@@ -327,6 +327,7 @@ import { PackMenu, PACK_KEYS, type PackTab } from '../pack'
 import { QuestGuide } from '../quest-guide'
 import { useJournal, postEntries, questMarks } from '../shared/journal'
 import { give, take, itemDef, countOf, NO_BAIT_LINE } from '../shared/inventory'
+import { momentsOf, type HudTipId } from '../shared/hud-tips'   // BETA M540: the old first-load hints as first-view moment tips
 import { isDish } from './cooking'
 import { DISH_UI, handFeedOf } from './spirit-dishes'   // M234 s2: food feeds spirits, potions heal keepers
 import { loadTools, saveTools, easeOf, xpOf, TOOLS_EVENT } from './rinsticks'
@@ -506,6 +507,8 @@ function AtherSliceGame() {
   const tourRef = useRef(tour); tourRef.current = tour
   const gregLive = useRef<GregLive>({ x: gregAt.x, z: gregAt.z, seated: true })   // where Greg is NOW (glade-greg.tsx writes it)
   const [prompt, setPrompt] = useState<string | null>(null)
+  const [moments, setMoments] = useState<HudTipId[]>([])   // BETA M540: the first-view MOMENT tips this keeper is at now (shared/hud-tips.ts)
+  const bagBase = useRef<number | null>(null)   // M540: the bag's item count at the first HUD tick; more than it = something landed (the bag tip)
   const [promptEff, setPromptEff] = useState<NodeEff | null>(null), nodeLineRef = useRef<{ text: string; eff: NodeEff } | null>(null)   // M352
   const [toast, setToast] = useState<string | null>(null)
   // a Mana'mal companion joins at a skill's 15 / 100 (shared/companion.ts): say so, including any met before this page loaded.
@@ -1778,6 +1781,13 @@ function AtherSliceGame() {
         : zone.kind === 'wilds' && attendantAt(lc.px, lc.pz) >= 0 ? `E · ${counterName(attendantAt(lc.px, lc.pz))}`   // M228 s1; M383: Benji by name
         : rinPrompt() ?? (cAimRef.current.crystal && cAimRef.current.dist < aimRef.current.dist ? crystalPrompt() : treePrompt())
       setPrompt(p); setPromptEff(p && nodeLineRef.current?.text === p ? nodeLineRef.current.eff : null)   // M352: a node's own line only
+      {   // BETA M540: the old first-load paragraph's hints, each at the moment it matters (once, newborns only: shared/hud-tips.ts)
+        const bagN = getInv().slots.reduce((a, st) => a + (st?.n ?? 0), 0)
+        if (bagBase.current === null) bagBase.current = bagN
+        const tr = aimRef.current.tree
+        const mo = momentsOf({ zone: zone.kind, crucible: !!crucibleRef.current, near: n?.kind ?? null, prompt: p, treePrompt: !!tr && atNode(tr.id) && !!toolsRef.current.forestry, bagGrew: bagN > bagBase.current })
+        setMoments(m => (m.join() === mo.join() ? m : mo))
+      }
       let where = 'your plot'
       if (zone.kind === 'wilds' && ww) {
         // the zone you stand in (this season's, RULED 11-15), then the ground's state
@@ -3139,6 +3149,7 @@ function AtherSliceGame() {
         // (Keepstones, furniture, bait), and HearthHotbar drops the selected slot's light while dimmed (selected = i === sel && !dimmed)
         dimmed={false} input={!panel && !fade && !optionsOpen && !building && !cutOn} fight={!!chud?.champ}
         promptLift={questUp ? objectiveLift() : 0}   // M536: the E prompt lifts over the spine's quest line (as the continent's)
+        tipsHold={!played || !!tour?.talk || birthUp} moments={moments}   // BETA M540: the moment tips (M517 system); held under Click-to-play, Greg's talk, the creator
         cutscene={cut.view ? { view: cut.view, panels: cutPanels, next: cut.next, skip: cut.skip, words: { more: ANSWERS.more, done: ANSWERS.bye, skip: 'Skip' }, phone: hudSize === 'phone' } : undefined}
         minimap={ww && minimapOf(hz) === 'ather' && zone.kind !== 'glade' && <AtherMiniMap size={hudSize} zone={zone.kind} world={ww} wrev={wrev} fog={fog} tileOff={tileOff} pose={poseRef} waymarks={waymarks} regionsByTile={regionsByTile} cluster={cl.frame}
           owned={owned} onExpand={() => setPanel({ kind: 'map', view: 'ather', travel: false })} quest={fsOn} />

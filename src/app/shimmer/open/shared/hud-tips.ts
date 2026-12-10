@@ -19,6 +19,15 @@ export const HUD_TIPS = {
   marks: 'Marks: your money. Spend them at shop counters.',
   deeds: 'Deeds: the businesses you own.',
   gun: 'Your gun: rounds in the clip / a full clip.',
+  // ── BETA M540 (Alex 12-10): MOMENT tips. The old first-load paragraph of the plot page (gone with M515 s3's Hearth card),
+  // split into its sentences and shown once each AT THE MOMENT it matters (momentsOf). Words = the already-shipped sentences
+  // verbatim (two dropped clauses had gone false, see below); @lark polishes later.
+  gate: "The gate ahead is the fold map: travel to the Wilds, your waymarks, or out through a city's door in Athernyx.",   // lark: M540 gate (at a gate whose E opens the fold map)
+  ground: 'Gregory, at Moonwell Glade in the Wilds, sells the ground under the mist.',   // lark: M540 ground (near Gregory)
+  hollows: 'In the Wilds the Hollows wander: R draws the Repeater, click to shoot, walk over grey matter to take it.',   // lark: M540 hollows (first step into the Wilds); old '(tap again to reload, hold R to put it away)' dropped: a tap now SWAPS guns (stance.ts tapR), E reloads
+  prune: 'Hands free, click a tree to prune it.',   // lark: M540 prune (first tree in reach)
+  home: 'H walks home.',   // lark: M540 home (in the Wilds; from 'F plants a waymark, H walks home, I opens your bag.'): 'F plants a waymark' dropped, F is the mana skin now
+  bag: 'I opens your bag.',   // lark: M540 bag (the first thing that lands in the bag on the plot page)
 } as const
 export type HudTipId = keyof typeof HUD_TIPS
 export const HUD_TIP_ORDER = Object.keys(HUD_TIPS) as HudTipId[]
@@ -27,6 +36,24 @@ export const isTipId = (s: unknown): s is HudTipId => typeof s === 'string' && s
 /** How long a tip stays up (ms of it being visible), and the quiet gap before the next one (also after any hold). */
 export const TIP_MS = 7000
 export const TIP_GAP_MS = 1500
+
+/** M540: the MOMENT tips: no chip of their own; the page reports the moment (momentsOf), the tip sits at the top centre. Once
+ *  shown a moment tip stays up its full time even if the moment passes (walking past a gate takes 2 s), and a long one stays up
+ *  long enough to read (tipMs). */
+export const MOMENT_TIPS: readonly HudTipId[] = ['gate', 'ground', 'hollows', 'prune', 'home', 'bag']
+export const isMomentTip = (id: string): boolean => (MOMENT_TIPS as readonly string[]).includes(id)
+/** ms a tip stays up: TIP_MS, or ~13 characters a second for a long moment line. */
+export const tipMs = (id: HudTipId): number => Math.max(TIP_MS, Math.round(HUD_TIPS[id].length * 75))
+/** The moments the plot page (ather/page.tsx) is at right now, as tip ids. Pure: the page passes what it already knows. */
+export function momentsOf(o: { zone: 'plot' | 'glade' | 'wilds'; crucible: boolean; near: string | null; prompt: string | null; treePrompt: boolean; bagGrew: boolean }): HudTipId[] {
+  const m: HudTipId[] = []
+  if (o.near === 'gate' && !!o.prompt?.includes('fold map')) m.push('gate')   // not the tutorial's straight-out gate ('E · the gate')
+  if (o.near === 'greg') m.push('ground')
+  if (o.zone === 'wilds' && !o.crucible) m.push('hollows', 'home')   // H walks home only from the Wilds (KeyH handler)
+  if (o.treePrompt) m.push('prune')
+  if (o.bagGrew) m.push('bag')
+  return m
+}
 
 /** `newborn` = this keeper is owed the tips at all (M517 s2, Alex 12-09: NEWBORNS ONLY). Decided ONCE per keeper, the first
  *  time the continent loads for them (settleTips), and saved: false for every keeper who was not met at the very start of
@@ -67,11 +94,11 @@ export const START_RUN: TipRun = { id: null, shownMs: 0, gapMs: TIP_GAP_MS }
  *  Returns the next run + the id to retire (it ran its full time), if any. */
 export function step(run: TipRun, o: { present: readonly string[]; tips: TipsState; hold: boolean; dtMs: number }): { run: TipRun; retire: HudTipId | null } {
   // the shown tip was dismissed (clicked), or its chip left the screen: drop it, wait the gap
-  if (run.id && (o.tips.done.includes(run.id) || !o.present.includes(run.id))) run = { id: null, shownMs: 0, gapMs: TIP_GAP_MS }
+  if (run.id && (o.tips.done.includes(run.id) || (!o.present.includes(run.id) && !isMomentTip(run.id)))) run = { id: null, shownMs: 0, gapMs: TIP_GAP_MS }   // M540: a moment tip, once up, outlives its moment
   if (o.hold) return { run: run.id ? run : { ...run, gapMs: TIP_GAP_MS }, retire: null }
   if (run.id) {
     const shownMs = run.shownMs + o.dtMs
-    return shownMs >= TIP_MS ? { run: { id: null, shownMs: 0, gapMs: TIP_GAP_MS }, retire: run.id } : { run: { ...run, shownMs }, retire: null }
+    return shownMs >= tipMs(run.id) ? { run: { id: null, shownMs: 0, gapMs: TIP_GAP_MS }, retire: run.id } : { run: { ...run, shownMs }, retire: null }
   }
   const gapMs = Math.max(0, run.gapMs - o.dtMs)
   if (gapMs > 0) return { run: { ...run, gapMs }, retire: null }
