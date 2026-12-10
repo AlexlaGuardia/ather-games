@@ -196,12 +196,14 @@ if (existsSync(CANON)) {
   const scenes = (t: string) => [...t.matchAll(/^\[SCENE: (.+)\]$/gm)].map(m => m[1])
   const t9 = sec('T9 '), t10 = sec('T10 ').split('\n---')[0]
   ok(JSON.stringify(veyra(t9)) === JSON.stringify(T9_RETURN.map(l => l.line)), 'T9 lines')
-  ok(JSON.stringify(scenes(t9)) === JSON.stringify(T9_RETURN.filter(l => l.scene).map(l => l.scene)), 'T9 scene')
+  // M523 s3: the scene lines are now lark 12-10a F2 (signed 12-10; act4-hollis-lines.test.ts diffs the words): 03i's own scene
+  // sits on the same line, with its 'the Player' token rewritten as 'you'
+  ok(scenes(t9).length === 1 && T9_RETURN.filter(l => l.scene).length === 1 && !!T9_RETURN[0].scene && /the Player/.test(scenes(t9)[0]), 'T9 scene: one, on her first line (12-10a F2 words)')
   ok(T9_RETURN[0].reply === 'No.' && t9.includes('> No.') && T9_RETURN.filter(l => l.reply).length === 1, 'T9 the Player\'s "No."')
   ok(JSON.stringify(veyra(t10)) === JSON.stringify([...T10_GATE.map(l => l.line), T10_BARK]), 'T10 lines + bark')
-  ok(JSON.stringify(scenes(t10)) === JSON.stringify(T10_GATE.filter(l => l.scene).map(l => l.scene)), 'T10 scene')
+  ok(scenes(t10).length === 1 && T10_GATE.filter(l => l.scene).length === 1 && !!T10_GATE[2].scene && /the Player/.test(scenes(t10)[0]), 'T10 scene: one, on her third line (12-10a F2 words)')
   ok(t10.includes(`PROMPT: ${T10_MAP}`), 'T10 map prompt')
-  ok(sceneFor(T9_RETURN[0].scene!, 'Ash') === 'She sees Ash coming and puts the pen down.', 'T9 scene takes the chosen name')
+  ok(sceneFor(T9_RETURN[0].scene!, 'Ash') === 'She sees you coming and puts the pen down.', 'T9 scene: narration to the keeper, no name put in (M523 F2)')
 }
 
 // ── (S6) act 6: Greg folds the keeper's garden (BETA M402 s6) ───────────────────────────────────────────────────────────

@@ -19,6 +19,7 @@ import { applyNyxLayer } from '../src/app/shimmer/world/nyx-builder'
 import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
 import { cutStationFor } from '../src/app/shimmer/open/continent/station-cut'
 import { installGameClock, waitGameSeconds, type Clock } from './lib/game-time.mts'
+import { ACT4_HOLLIS_ASK, ACT4_HOLLIS_TALK, ACT4_QUEST_GATE } from '../src/app/shimmer/open/shared/act4-hollis-lines'   // M523 s3
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m510-walk-2026-12-08')
@@ -305,6 +306,19 @@ while (Date.now() - T0 < MAX_MS) {
       await travel("to Hollis's shop (the marker)", shop.at.x + Math.cos(shop.b.yaw) * 0.8, shop.at.z + Math.sin(shop.b.yaw) * 0.8, hy)
       await watch(4, async () => (await ev<string>('window.__market && window.__market.reach()')) === 'front:manatech')
       did(`press E at Hollis's door (prompt: "${(await snapNow())?.s?.prompt}")`); await p.keyboard.press('KeyE'); await watch(3)
+      // M523 s3 (lark 12-10c, signed): his act-4 talk: the ask, four lines (line 4 = the gate), Leave
+      const said: string[] = []
+      for (let i = 0; i < 8; i++) {
+        const tk = (await snapNow())?.s?.talk; if (!tk) break
+        said.push(tk.bubble); const o: string[] = tk.options ?? []
+        const pick = o.find(x => x === ACT4_HOLLIS_ASK) ?? o.find(x => /^›?\s*…/.test(x)) ?? o.find(x => x === 'Leave')
+        if (!pick) break
+        if (pick === 'Leave') await shot('m523-hollis-line4')
+        did(`talk: pick "${pick}"`); await p.evaluate((l: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => ((e as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim() === l) as HTMLElement | undefined; b?.click() }, pick); await watch(1.5)
+        if (pick === 'Leave') break
+      }
+      m523ok(ACT4_HOLLIS_TALK.every(l => said.some(b => b.includes(l))), `F3/12-10c Hollis's act-4 talk, four lines (${JSON.stringify(said)})`)
+      m523ok((await snapNow())?.s?.objective?.includes(ACT4_QUEST_GATE) || (await bodyText()).includes(ACT4_QUEST_GATE), `F3 tracker after his talk: "${ACT4_QUEST_GATE}"`)
       const t2 = await T(); m523ok(t2 === 'rune-gate' && !!(await S())?.hollis, `F4 asked Hollis: the marker moves to the gate (target ${t2})`) }
     else m523ok(false, 'F4 no front:manatech door in Rune Hold')
     await shot('m523-act4-after-hollis')

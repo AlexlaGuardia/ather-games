@@ -15,6 +15,7 @@ import { ACT1_QUEST_COURSE, ACT1_QUEST_COUNTER } from './act1-quest-lines'   // 
 import { ACT2_QUEST_DRIVE } from './act2-courser-lines'   // BETA M522 (lark 12-09c): 'Drive to the yard.' replaces M521's 'Go to the yard.'
 import { T5_QUEST, T7_QUEST, T8_QUEST } from './spine-yard-lines'
 import { QUEST_BACK, QUEST_CLIMB, QUEST_DEFEAT, QUEST_FIND } from './spine-champion-lines'
+import { ACT4_QUEST_HOLLIS, ACT4_QUEST_GATE } from './act4-hollis-lines'   // M523 s3 (lark 12-10a F3, signed)
 
 export const SPINE_KEY = 'open.spine.v1'
 export const ACTS = ['course', 'yard', 'courser', 'gate', 'champion', 'fold', 'atc'] as const
@@ -208,7 +209,8 @@ export const openGaleHaven = (s: Spine): Spine => (s.act !== 3 || !s.drove || s.
  *  from act 4 (Veyra's T10 sends the keeper there). Off the spine it is not a door (today's game). */
 export const gateOpens = (s: Spine | null): boolean => !!s && (s.done || s.act >= 4)
 /** glade:arrive: through the gate into the Glade (once; T11 is owed at Greg) */
-/** M523 F4: act 4, Hollis's talk opened at the manatech shop (once; the marker moves on to the gate) */
+/** M523 F4: act 4, Hollis's step done (once; the marker + tracker move on to the gate). M523 s3: set when his act-4 talk shows
+ *  line 4 (lark 12-10c); with the repair order open (his shop scenes instead) it is set on the door, as s1 had it */
 export const metHollis = (s: Spine): Spine => (s.act !== 4 || s.hollis || s.glade ? s : { ...s, hollis: true })
 export const throughGate = (s: Spine): Spine => (s.act !== 4 || s.glade ? s : { ...s, glade: true })
 /** THE SPLIT answered at Greg (after T12): once, only after the keeper came through the gate */
@@ -286,6 +288,8 @@ export function spineQuest(s: Spine, act1 = true): string | null {
   // M521 (walk 2 N2): from her pass talk to the yard the tracker was blank; M522: the drive (lark 12-09c act2:quest-go, signed)
   if (s.act === 2) return !s.arrived ? ACT2_QUEST_DRIVE : !s.noteRead ? T5_QUEST : T7_QUEST
   if (s.act === 3) return T8_QUEST
+  // M523 s3 (lark 12-10a F3, signed): act 4 = Hollis's shop, then (his talk's line 4 = metHollis) the old gate; through it, none
+  if (s.act === 4) return s.glade ? null : s.hollis ? ACT4_QUEST_GATE : ACT4_QUEST_HOLLIS
   // s5 (12-03k 5.2, signed): find -> climb -> defeat; act 6 until Greg's welcome back: 'Go back to Greg at the Glade.'
   if (s.act === 5) return !s.asked ? null : !s.found ? QUEST_FIND : !s.climbed ? QUEST_CLIMB : QUEST_DEFEAT
   if (s.act === 6 && s.felled && !s.back) return QUEST_BACK

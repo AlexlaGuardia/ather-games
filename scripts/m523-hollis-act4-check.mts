@@ -1,0 +1,115 @@
+// BETA M523 s3 (play, 12-10): act 4 for a newborn = Hollis first (lark 12-10a F3 + 12-10c, SIGNED Alex 12-10). Non-owner (EliteDesk).
+// A throwaway keeper on ?spine=1 is SEEDED at the start of act 4 (the spine as T10 leaves it, Hollis not asked), then on the
+// continent in Rune Hold:
+//   1 the tracker reads "Go to Hollis's manatech shop." and the marker is on his shop
+//   2 E at his door: his act-4 talk (the scene + "Veyra says the ship needs a part."), NOT his ambient bark, no shop panel
+//   3 the four lines word for word; line 4 shown -> the tracker reads "Take the old gate in the square.", marker on the gate
+//   4 Leave, E again: the repeat bark, no panel; no repair order opened (repair save untouched)
+// Words come from shared/act4-hollis-lines.ts (its own test diffs them against the canon files).
+//   npx tsx scripts/m523-hollis-act4-check.mts [--url https://ather.games] [--out docs/looks/m523-s3-2026-12-10]
+import puppeteer, { type Page } from 'puppeteer-core'
+import { mkdirSync } from 'node:fs'
+import { dismissStartCard } from './lib/start-card.mts'
+import { passBirthKit } from './lib/birth-kit.mts'
+import { installGameClock, waitFor as waitFor0, type Clock } from './lib/game-time.mts'
+import { ACT4_QUEST_HOLLIS, ACT4_QUEST_GATE, ACT4_HOLLIS_SCENE, ACT4_HOLLIS_ASK, ACT4_HOLLIS_TALK, ACT4_HOLLIS_BARK } from '../src/app/shimmer/open/shared/act4-hollis-lines'
+import { HOLLIS_BARK } from '../src/app/shimmer/open/shared/hollis-lines'
+
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m523-s3-2026-12-10'); mkdirSync(out, { recursive: true })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
+const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
+const errs: string[] = []
+const waitFor = async (c: Clock, pred: () => Promise<boolean>, o: { gameS: number }) => (await waitFor0(c, pred, o)).ok
+const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
+try {
+  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+  p.on('pageerror', e => errs.push(String(e).slice(0, 300)))
+  const S = () => p.evaluate(() => (window as any).__spine?.state())
+  const T = () => p.evaluate(() => (window as any).__spine?.target())
+  const text = () => p.evaluate(() => document.body.innerText) as Promise<string>
+  const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}`, type: 'jpeg', quality: 82 }) } catch { /* slow frame */ } }
+  const bubble = () => p.evaluate(() => { const b = document.querySelector('[data-talk-bubble]'); if (!b) return null
+    const sc = b.querySelector('[data-talk-scene]')?.textContent ?? ''; const all = b.textContent ?? ''
+    return { scene: sc, text: (b.textContent ?? '').replace(sc, '').replace(/Hollis$/, '').trim(), all } }) as Promise<{ scene: string; text: string; all: string } | null>
+  const opts = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-talk-option]')].map(e => (e.textContent ?? '').replace(/^›/, '').trim())) as Promise<string[]>
+  const pick = (label: string) => p.evaluate((l: string) => { const b = [...document.querySelectorAll<HTMLButtonElement>('[data-talk-option]')].find(e => (e.textContent ?? '').replace(/^›/, '').trim() === l); b?.click(); return !!b }, label)
+  const panels = () => p.evaluate(() => [...document.querySelectorAll('[data-panel]')].map(e => e.getAttribute('data-panel')).filter(x => x && x !== 'hud')) as Promise<string[]>
+  const repairSave = () => p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (/ship\.?repair/i.test(k)) return `${k}=${localStorage.getItem(k)}` } return '' }) as Promise<string>
+
+  await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await dismissStartCard(p).catch(() => false)
+  if (await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)) {
+    await sleep(800)
+    await p.evaluate(() => { for (const e of document.querySelectorAll<HTMLElement>('button')) if (/^BE BORN/i.test((e.innerText ?? '').trim())) { e.click(); break } })
+    await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 45000)
+    await p.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()); await passBirthKit(p, 15000)
+  }
+  ok(await poll(async () => /\/shimmer\/open\/continent/.test(p.url()), 120000), `newborn on the spine is sent to the continent (${p.url()})`)
+  await p.waitForFunction(() => !!(window as any).__spine?.state(), { timeout: 240000 }).catch(() => {})
+  // SEED (this throwaway profile only): the spine as T10 leaves it: act 4, Gale Haven open, Hollis NOT asked
+  const seeded = await p.evaluate(() => { let pre: string | null = null; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.spine.v1')) pre = k.slice(0, -'open.spine.v1'.length) }
+    if (pre === null) return false
+    localStorage.setItem(pre + 'open.spine.v1', JSON.stringify({ v: 1, act: 4, done: false, intro: true, runs: 1, best: 30, last: 30, verdict: null, arrived: true, noteRead: true, inspected: true, drove: true, galeHaven: true, hollis: false, gifted: false, told: false, piece: 0, glade: false, split: null }))
+    localStorage.setItem(pre + 'open.keeper.name.v1', 'Ash'); return true })
+  ok(seeded, 'seeded the throwaway keeper at the start of act 4 (Hollis not asked)')
+  await p.goto(`${url}/shimmer/open/continent?at=rune-hold&hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__drive && !!(window as any).__spine, { timeout: 240000 }).catch(() => {})
+  await dismissStartCard(p).catch(() => false)
+  const clk = await installGameClock(p)
+  const rep0 = await repairSave()
+
+  // 1 the tracker + marker
+  ok((await S())?.act === 4 && !(await S())?.hollis && (await T()) === 'hollis', `act 4, marker on Hollis's shop (${await T()})`)
+  ok(await waitFor(clk, async () => (await text()).includes(ACT4_QUEST_HOLLIS), { gameS: 20 }), `1 tracker: "${ACT4_QUEST_HOLLIS}"`)
+  await shot('a-act4-quest-hollis.jpg')
+
+  // 2 E at his door
+  const shop = await p.evaluate(() => ((window as any).__market?.doors?.() ?? []).find((d: { key: string }) => d.key === 'front:manatech') ?? null) as { at: { x: number; z: number }; yaw: number } | null
+  ok(!!shop, 'front:manatech door in Rune Hold')
+  const atDoor = async () => {
+    if (!shop) return false
+    const fx = Math.cos(shop.yaw), fz = Math.sin(shop.yaw)
+    await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), shop.at.x + fx * 0.8, shop.at.z + fz * 0.8, Math.atan2(-fx, -fz))
+    return waitFor(clk, async () => (await p.evaluate(() => (window as any).__market?.reach?.())) === 'front:manatech', { gameS: 8 })
+  }
+  ok(await atDoor(), "in reach of Hollis's door")
+  await p.keyboard.press('KeyE')
+  ok(await waitFor(clk, async () => !!(await bubble()), { gameS: 8 }), 'E opens a talk')
+  const b0 = await bubble(), o0 = await opts()
+  ok(b0?.scene === ACT4_HOLLIS_SCENE && !(b0?.all ?? '').includes(HOLLIS_BARK.ambient), `2 his act-4 talk opens on the scene, not the ambient bark (${JSON.stringify(b0)})`)
+  ok(o0.length === 1 && o0[0] === ACT4_HOLLIS_ASK, `2 the keeper's ask (${JSON.stringify(o0)})`)
+  ok((await panels()).length === 0, `2 no shop panel (${await panels()})`)
+  await shot('b-hollis-ask.jpg')
+
+  // 3 the four lines; line 4 shown = the gate
+  await pick(ACT4_HOLLIS_ASK)
+  for (let i = 0; i < ACT4_HOLLIS_TALK.length; i++) {
+    const want = ACT4_HOLLIS_TALK[i]
+    const heard = await waitFor(clk, async () => ((await bubble())?.all ?? '').includes(want), { gameS: 6 })
+    ok(heard, `3 line ${i + 1}: "${want}" (${JSON.stringify((await bubble())?.all)})`)
+    if (i < ACT4_HOLLIS_TALK.length - 1) { ok((await S())?.hollis === false, `3 line ${i + 1}: still the Hollis step`); await shot(`c-hollis-line${i + 1}.jpg`); await pick('…') }
+  }
+  await shot('d-hollis-line4.jpg')
+  ok((await S())?.hollis === true && await waitFor(clk, async () => (await T()) === 'rune-gate', { gameS: 6 }), `3 line 4 shown: marker on the gate (${await T()})`)
+  ok(await waitFor(clk, async () => (await text()).includes(ACT4_QUEST_GATE), { gameS: 10 }), `3 tracker: "${ACT4_QUEST_GATE}"`)
+  ok((await opts()).join() === 'Leave', `3 the last line offers Leave (${await opts()})`)
+  ok((await panels()).length === 0, `3 no shop panel (${await panels()})`)
+  await pick('Leave'); await waitFor(clk, async () => !(await bubble()), { gameS: 4 })
+  await shot('e-quest-gate.jpg')
+
+  // 4 again: the repeat bark
+  ok(await atDoor(), "in reach of Hollis's door again")
+  await p.keyboard.press('KeyE')
+  ok(await waitFor(clk, async () => ((await bubble())?.all ?? '').includes(ACT4_HOLLIS_BARK), { gameS: 8 }), `4 the repeat bark (${JSON.stringify((await bubble())?.all)})`)
+  ok(!((await bubble())?.scene), '4 the bark has no scene')
+  ok((await panels()).length === 0, `4 no shop panel (${await panels()})`)
+  await shot('f-hollis-bark.jpg')
+  await pick('Leave')
+  ok((await repairSave()) === rep0, `4 no repair order opened (repair save ${JSON.stringify(rep0)} -> ${JSON.stringify(await repairSave())})`)
+  ok(errs.length === 0, `no page errors (${errs.slice(0, 3).join(' | ')})`)
+} catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
+await br.close()
+console.log(fails ? `M523 s3 hollis-act4: ${fails} FAILED` : 'M523 s3 hollis-act4: ALL PASS')
+process.exit(fails ? 1 : 0)

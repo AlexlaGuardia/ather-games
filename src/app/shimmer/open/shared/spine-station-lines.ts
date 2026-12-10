@@ -3,14 +3,15 @@
 // every line MAIN. Rulings athernyx 45a85bc / af389ff: G1 Gale Haven = PARTS FOR THE SHIP (the Sky Port sells them); the
 // Rune Hold gate = the square's Ather gate, a travelers' shortcut. Scene boxes go through spine.ts › sceneFor (the keeper's
 // chosen name for 'the Player'). `reply` = the Player's own word (the script's `>` line), shown as the answer button.
-// Test: shared/spine.test.ts reads the canon file.
+// ★ M523 s3: the two [SCENE:] lines are lark 12-10a F2 MAIN (SIGNED Alex 12-10, athernyx d8a63b3): printed as narration to the
+// keeper, never 'the Player'. Test: shared/spine.test.ts reads 03i, shared/act4-hollis-lines.test.ts reads 12-10a.
 import type { CourseLine } from './station-course-lines'
 
 export interface StationLine extends CourseLine { reply?: string }
 
 /** T9 Veyra, after the yard [trigger: station:veyra-return + station:veyra-ship] the Player talks to her after the yard */
 export const T9_RETURN: readonly StationLine[] = [
-  { scene: 'She sees the Player coming and puts the pen down.', line: 'Did he say where?', reply: 'No.' },
+  { scene: 'She sees you coming and puts the pen down.', line: 'Did he say where?', reply: 'No.' },
   { line: 'No. He wouldn\'t. Not to me.' },
   { line: 'And the ship? — Don\'t answer. I know the state of it.' },
   { line: 'It needs a part. Parts need hands. Hollis keeps the manatech shop here in Rune Hold.' },
@@ -20,7 +21,7 @@ export const T9_RETURN: readonly StationLine[] = [
 export const T10_GATE: readonly StationLine[] = [
   { line: "Hollis can't manage it alone. The parts for a ship are sold in Gale Haven, at the Sky Port." },
   { line: "The old gate in the square skips you across. It's the short way." },
-  { scene: "She taps the map on her desk, once, in a place the Player can't read.", line: "Nobody asks what's on the other side. I'd not make a habit of it." },
+  { scene: "She taps the map on her desk, once, at a spot you can't make out.", line: "Nobody asks what's on the other side. I'd not make a habit of it." },
 ]
 /** T10 [trigger: map:unlock-galehaven] the map opens */
 export const T10_MAP = 'Map updated. Gale Haven.'

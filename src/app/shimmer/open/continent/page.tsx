@@ -68,6 +68,7 @@ import { TalkBubble, TalkChoices } from '../shared/npc-talk'
 import { HOLLIS_NAME, HOLLIS_FIRST, HOLLIS_QUOTE, HOLLIS_BARK, LEDGER_CELL_LINE, LEDGER_CELL_MARGIN, ENTRY_TAKE_PAGE, ENTRY_EARN_MARKS } from '../shared/hollis-lines'   // M108 s1
 import { repairStep, onQuote, payHousing, fitHousing, chargeCells, shipBoard, CELL_HOUSING, CELL_HOUSING_PRICE, RAW_SHARD, FIRST_CHARGE_SHARDS, LEDGER_CHARGE_LINE, LEDGER_CHARGE_MARGIN, LEDGER_CHARGED_MARGIN, LEDGER_GIFT_LINE, LEDGER_FITTED_MARGIN, LABEL as REPAIR_LABEL } from '../shared/ship-repair'
 import { useRepair, getRepair, putRepair } from '../shared/ship-repair-store'
+import { ACT4_HOLLIS_SCENE, ACT4_HOLLIS_ASK, ACT4_HOLLIS_TALK, ACT4_HOLLIS_BARK, act4Hollis } from '../shared/act4-hollis-lines'   // M523 s3
 import { smithTalk, templeTalk, beatTalk } from './door-talk'
 import { DoorFolk } from './door-folk-scene'
 import { standOf, headOf, faceOf } from './door-folk'
@@ -1815,7 +1816,7 @@ function ContinentRideGame() {
   type Talk = { key: string; name: string; at: { x: number; y: number; z: number }; face?: { x: number; y: number; z: number }; beat?: { steps: Beat[]; at: number; vesselId: string; wordId: string }; greet?: number | null; visit?: number; asked?: 'idris'
     /** M73 s3: Veyra at the Travelers Station (opening-chain.ts › VeyraTalk) */ veyra?: VeyraTalk
     /** M108 s1: Hollis at the manatech shop. phase: first (Unit 3 shop:first, line i) · quote (shop:quote, line i) · counter (pay or leave) · short (refused) · idle (ambient) */
-    hollis?: { phase: 'first' | 'quote' | 'counter' | 'short' | 'idle'; i: number }
+    hollis?: { phase: 'first' | 'quote' | 'counter' | 'short' | 'idle' | 'act4' | 'act4bark'; i: number }
     /** M317: a concert act's line for this talk (concerts.ts concertLine) */ concert?: string
     /** M402 s1: Veyra on the spine (signed lark 12-03i): the lines, where we are, what the last line does */ spine?: { lines: readonly StationLine[]; i: number; end: SpineEnd } }
   const [talk, setTalk] = useState<Talk | null>(null)
@@ -1834,8 +1835,11 @@ function ContinentRideGame() {
     if (sp && d) { const st = (key === 'front:station' && hallTalkerRef.current) || standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), spine: sp }); return }
     if (due) { const st = (key === 'front:station' && hallTalkerRef.current) || standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), veyra: veyraOpen(due) }); return }
     if (key === 'front:manatech') {   // M108 s1: Hollis talks (every keeper since M498 s3)
-      { const sp0 = spineNow0(); if (sp0) { const n = metHollis(sp0); if (n !== sp0) putSpine(n) } }   // M523 F4: act 4 asked Hollis: the marker moves to the gate
-      const step = repairStep(getShipRepairFlag(), getRepair()), st = standOf(d)
+      const step = repairStep(getShipRepairFlag(), getRepair()), st = standOf(d), sp0 = spineNow0()
+      // M523 s3 (lark 12-10c, signed): a newborn on act 4 with the order off: his act-4 talk (once, line 4 = metHollis), then the bark
+      const a4 = act4Hollis(sp0, step)
+      if (a4) { setTalk({ key, name: HOLLIS_NAME, at: headOf(st), face: faceOf(st), hollis: { phase: a4 === 'talk' ? 'act4' : 'act4bark', i: 0 } }); return }
+      if (sp0) { const n = metHollis(sp0); if (n !== sp0) putSpine(n) }   // M523 F4: the order open (his shop scenes): the door = the step
       const phase = step === 'open' ? 'first' : step === 'quoted' ? (ledgerRef.current.marks >= CELL_HOUSING_PRICE ? 'counter' : 'short') : 'idle'
       setTalk({ key, name: HOLLIS_NAME, at: headOf(st), face: faceOf(st), hollis: { phase, i: 0 } }); return
     }
@@ -1905,6 +1909,14 @@ function ContinentRideGame() {
         setInv(inv); setLedger({ ...ledgerRef.current, marks: r.marks }); putRepair(r.repair); hudSay(REPAIR_LABEL.made, 'info', 6); bye()
       } }
       const leave = { label: REPAIR_LABEL.leave, pick: bye }
+      if (h.phase === 'act4') {   // M523 s3 (lark 12-10c (a), SIGNED): the scene + the keeper's ask, then his four lines; line 4 shown = the gate
+        if (h.i === 0) return { line: '', scene: ACT4_HOLLIS_SCENE, options: [{ label: ACT4_HOLLIS_ASK, pick: () => to({ phase: 'act4', i: 1 }) }] }
+        return { line: ACT4_HOLLIS_TALK[h.i - 1], options: [h.i >= ACT4_HOLLIS_TALK.length ? leave : { label: REPAIR_LABEL.next, pick: () => {
+          if (h.i + 1 === ACT4_HOLLIS_TALK.length) { const s = spineNow0(); if (s) { const m = metHollis(s); if (m !== s) putSpine(m) } }
+          to({ phase: 'act4', i: h.i + 1 })
+        } }] }
+      }
+      if (h.phase === 'act4bark') return { line: ACT4_HOLLIS_BARK, options: [leave] }   // 12-10c (b)
       if (h.phase === 'first') { const b = HOLLIS_FIRST[h.i]
         return { line: b.line, scene: b.scene, options: [{ label: REPAIR_LABEL.next, pick: () => {
           if (h.i + 1 < HOLLIS_FIRST.length) { to({ phase: 'first', i: h.i + 1 }); return }
