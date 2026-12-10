@@ -16,7 +16,8 @@
 //   moves; it falls: gone on both, no drop, roof DONE (no respawn, no second wave, 12 s on); both off the roof = the zone resets,
 //   A back up raises a fresh wave; fps with the boss up vs down, same view (swiftshader: relative only). `--only boss` = t1 + t8.
 // ★ M360 s6: t9 the graybox CITY round the tower (see the block). `--only city` = t1 + t9.
-//   npx tsx scripts/m360-tower-check.mts [--url https://ather.games] [--only stair|boss|city]
+// ★ M360 s13: t10 the city's three towers (see the block). `--only towers` = t1 + t10; `--hash0 <h>` = the first tower's plan before.
+//   npx tsx scripts/m360-tower-check.mts [--url https://ather.games] [--only stair|boss|city|towers] [--hash0 <hash>]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -130,6 +131,56 @@ console.log(`   seed ${T.seed} ${T.w}x${T.d} m, storey ${T.floorH} m, layouts ${
 ok(T.drawn === T.parts && T.parts > 100, `t1. every part drawn, one instanced mesh (${T.drawn}/${T.parts})`)
 ok(dGreg < 150, `t1. it stands ${dGreg} m from Greg's waymark arrival`)
 const fGround = await frames(p, 4000)
+// ── t10 (M360 s13): the city's TOWERS (canon: three atherscrapers per zone). __towers lists them; N = want, no two meet, none on
+//   the maze's footprint (both by CITY_TOWER_GAP 8 m), every extra one drawn whole with its survivors and no Wilds tree on its ground;
+//   the FIRST tower's plan hash = `--hash0` (read on the build before s13, so the first tower did not move). Shot from above (all
+//   towers), and a same-session frame/calls A/B with the extra towers hidden. `--only towers` = t1 + t10 ──
+{ const { createHash } = await import('node:crypto')
+  const H = createHash('sha1').update(JSON.stringify([T.seed, T.x0, T.z0, T.y, T.w, T.d, T.floors, T.layouts, T.parts, T.shape, T.roof, T.stairs, T.route, T.floorYs])).digest('hex').slice(0, 12)
+  const h0 = flag('--hash0', '')
+  console.log(`   first tower plan hash ${H}${h0 ? ` (before: ${h0})` : ''}`)
+  if (h0) ok(H === h0, `t10. the first tower's plan is unchanged (${H} vs ${h0})`)
+  if (only === '' || only === 'towers') {
+    const TS = await poll(() => p.evaluate(() => { const t = (window as any).__towers; return !!t && t.list.length === t.want }), 30000) || true
+    const TW = await p.evaluate(() => (window as any).__towers ?? null) as { want: number; city: { x0: number; z0: number; x1: number; z1: number } | null; list: { seed: string; x0: number; z0: number; w: number; d: number; floors: number }[] } | null
+    const CYF = TW?.city ?? await p.evaluate(() => { const c = (window as any).__city; return c ? { x0: c.x0 - 5, z0: c.z0 - 5, x1: c.x0 + c.nx * 8 + 5, z1: c.z0 + c.nz * 8 + 5 } : null })
+    const list = TW?.list ?? [{ seed: T.seed, x0: T.x0, z0: T.z0, w: T.w, d: T.d, floors: T.floors }]
+    console.log(`   towers: ${list.map(t => `${t.seed} ${t.w}x${t.d} @${Math.round(t.x0)},${Math.round(t.z0)} ${t.floors}F`).join(' | ')}${TS ? '' : ''}`)
+    ok(list.length === 3 && (TW?.want ?? 1) === 3, `t10. the city stands 3 towers (canon: three per zone): ${list.length}`)
+    const R = (t: { x0: number; z0: number; w: number; d: number }) => ({ x0: t.x0, z0: t.z0, x1: t.x0 + t.w, z1: t.z0 + t.d })
+    const gap = (a: { x0: number; z0: number; x1: number; z1: number }, b: typeof a) => Math.max(b.x0 - a.x1, a.x0 - b.x1, b.z0 - a.z1, a.z0 - b.z1)
+    let pairs = 0, met = 0; for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) { pairs++; if (gap(R(list[a]), R(list[b])) < 8 - 1e-6) met++ }
+    const onMaze = CYF ? list.slice(1).filter(t => gap(R(t), CYF) < 8 - 1e-6).length : -1
+    ok(list.length > 1 && !met && onMaze === 0, `t10. no two towers meet (${met} of ${pairs} pairs), none on the maze's footprint (${onMaze})`)
+    let whole = 0
+    for (let k = 2; k <= list.length; k++) {
+      const X = await p.evaluate((k: number) => { const t = (window as any)[`__tower${k}`]; if (!t) return null; const n = (window as any).__wildsNodes?.(t.x0 + t.w / 2, t.z0 + t.d / 2, Math.max(t.w, t.d) / 2 + 2); const inn = (q: { x: number; z: number }) => q.x > t.x0 && q.x < t.x0 + t.w && q.z > t.z0 && q.z < t.z0 + t.d
+        return { parts: t.parts, drawn: t.drawn(), surv: t.survivors.length, survDrawn: t.survivorsDrawn(), trees: n ? n.trees.filter(inn).length : -1 } }, k)
+      ok(X && X.drawn === X.parts && X.parts > 100 && X.surv > 0 && X.survDrawn === X.surv && X.trees === 0, `t10. tower ${k}: whole (${X ? `${X.drawn}/${X.parts} parts, ${X.survDrawn}/${X.surv} survivors, ${X.trees} trees on it` : 'no probe'})`)
+      if (X) whole++
+    }
+    // from above: over the middle of every tower, high enough to frame them all
+    const xs = list.flatMap(t => [t.x0, t.x0 + t.w]), zs = list.flatMap(t => [t.z0, t.z0 + t.d])
+    const mx = (Math.min(...xs) + Math.max(...xs)) / 2, mz = (Math.min(...zs) + Math.max(...zs)) / 2, span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs))
+    const sy = T.y + span * 0.75 + 40, back = span * 0.55
+    await p.evaluate((x: number, z: number, y: number) => { const a = (window as any).__ather; a.tp(x, z, 0, y); a.pin(true) }, mx, mz + back, sy)
+    await p.evaluate((pitch: number) => (window as any).__ather.look(0, pitch), -Math.atan2(sy - T.y, back)); await sleep(5000)
+    await hideCard(p); await p.screenshot({ path: `${out}/k-towers-above.png` })
+    const fAll = await frames(p, 4000)
+    if (whole) { for (let k = 2; k <= list.length; k++) await p.evaluate((k: number) => (window as any)[`__tower${k}`]?.show(false), k); await sleep(1500) }
+    const fOne = await frames(p, 4000)
+    for (let k = 2; k <= list.length; k++) await p.evaluate((k: number) => (window as any)[`__tower${k}`]?.show(true), k)
+    console.log(`   PERF from above (swiftshader, same session): all towers ${fAll.med} ms med / ${fAll.p90} p90, ${fAll.calls} calls; extra towers hidden ${fOne.med} / ${fOne.p90}, ${fOne.calls} calls`)
+    // and from the ground by the first tower's door (the s12 spot class): the extras' cost where a keeper stands
+    const D = T.route[0]
+    await p.evaluate((x: number, z: number, y: number) => { const a = (window as any).__ather; a.tp(x, z, Math.PI, y); a.pin(true) }, D.x, D.z - 30, D.y + 2)
+    await p.evaluate(() => (window as any).__ather.look(Math.PI, -0.05)); await sleep(4000)
+    const gAll = await frames(p, 4000)
+    console.log(`   PERF at the first tower's door: ${gAll.med} ms med / ${gAll.p90} p90, ${gAll.calls} calls`)
+    await p.evaluate(() => (window as any).__ather.pin(false))
+  }
+  if (only === 'towers') { await p.close(); ok(!errs.length, `t4. no page errors ${errs.length ? JSON.stringify(errs.slice(0, 4)) : ''}`); await br.close(); console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0) }
+}
 // ── t9 (M360 s6): the graybox CITY round the tower. A street maze of 1-3 storey blocks (enterable shells + filler), one instanced
 //   mesh; the keeper walks on the REAL walker from the gate nearest the arrival along the streets to the tower's door, then into one
 //   enterable building's ground storey; shots from above and from the street. `--only city` = t1 + t9 ──

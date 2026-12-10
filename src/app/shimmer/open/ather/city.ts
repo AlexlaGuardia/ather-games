@@ -12,7 +12,7 @@
 
 import type { Box, Shape } from '../terrain-world'
 import type { Terrain } from './combat'
-import { towerRng, type Tower, type TowerPoint } from './tower'
+import { towerRng, pathHits, type Tower, type TowerPoint } from './tower'
 import { segEnter } from '../shared/zone-roof'
 import { GP_CELL, pathOf, type GroundPaint } from './ground-paint'
 
@@ -376,6 +376,64 @@ export function cityPath(c: Pick<City, 'nx' | 'nz'>, a: number, b: number, ok: (
   const out: number[] = []
   for (let k = b; k !== -1; k = from[k]) out.push(k)
   return out.reverse()
+}
+
+// ── M360 s13 (row: "2-3 towers per city"; canon CANON_GAPS › ATHERSCRAPERS, RULED 12-03: each zone stands THREE atherscrapers,
+// the zone count / placement = Jin's): the ?tower=1 maze city is one zone, so it stands CITY_TOWERS towers. The first is the
+// s1-s11 tower the maze grows round (its seed, site and plan untouched); the others stand just OUTSIDE the maze's footprint
+// (never on its streets or lots), off the season's paths, clear of each other, each its own seed (`<seed>-t2`, `-t3`) and its
+// own hash stream for the pick (`<seed>:more`), so nothing the first tower or the maze draws moves. Each is a whole tower
+// dungeon (survivors, the rooftop boss zone). Too little loaded flat land = fewer towers, never an overlap. ──
+export const CITY_TOWERS = 3
+/** metres of open ground between a tower and the maze's footprint (which already carries CITY_KEEP_MARGIN) or another tower */
+export const CITY_TOWER_GAP = 8
+export const cityTowerSeed = (seed: string, k: number) => `${seed}-t${k + 2}`
+export interface CityTowerSite { seed: string; x: number; z: number; w: number; d: number }
+type R4 = { x0: number; z0: number; x1: number; z1: number }
+const meets = (a: R4, b: R4, m: number) => a.x0 < b.x1 + m && a.x1 > b.x0 - m && a.z0 < b.z1 + m && a.z1 > b.z0 - m
+/** the rect a tower site covers */
+export const siteRect = (s: Pick<CityTowerSite, 'x' | 'z' | 'w' | 'd'>): R4 => ({ x0: s.x, z0: s.z, x1: s.x + s.w, z1: s.z + s.d })
+/** Pick the extra towers' sites round the city of tower `first`. `size(seed)` = that seed's footprint (buildTower's w/d);
+ *  `busy` as pickTowerSite's (trees, solids); `paths` = the season's paths (a site never meets one). */
+export function cityTowerSites(first: Pick<Tower, 'seed' | 'x0' | 'z0' | 'w' | 'd'>, ground: (x: number, z: number) => number,
+  size: (seed: string) => { w: number; d: number }, opts: { busy?: (x: number, z: number, r: number) => number; paths?: readonly { pts: readonly (readonly [number, number, ...(number | undefined)[]])[]; hw?: number }[]; n?: number } = {}): CityTowerSite[] {
+  const F = cityFootprint(first), G = CITY_TOWER_GAP, rnd = towerRng(first.seed + ':more'), busy = opts.busy ?? (() => 0)
+  const cx = (F.x0 + F.x1) / 2, cz = (F.z0 + F.z1) / 2, A = 24, a0 = Math.floor(rnd() * A)
+  const out: CityTowerSite[] = []
+  for (let k = 0; k < (opts.n ?? CITY_TOWERS) - 1; k++) {
+    const seed = cityTowerSeed(first.seed, k), { w, d } = size(seed)
+    let best: CityTowerSite | null = null, bs = Infinity
+    for (let q = 0; q < A; q++) {
+      const ang = ((a0 + q) / A) * Math.PI * 2, ux = Math.cos(ang), uz = Math.sin(ang)
+      // the nearest centre along this bearing whose rect clears the maze's footprint by the gap, then two steps further out
+      let t = 0
+      while (meets({ x0: cx + ux * t - w / 2, z0: cz + uz * t - d / 2, x1: cx + ux * t + w / 2, z1: cz + uz * t + d / 2 }, F, G)) t += 2
+      for (const step of [0, 16, 32]) {
+        const mx = cx + ux * (t + step), mz = cz + uz * (t + step), s = { seed, x: mx - w / 2, z: mz - d / 2, w, d }, r = siteRect(s)
+        if (meets(r, F, G) || out.some(o => meets(r, siteRect(o), G))) continue
+        let lo = Infinity, hi = -Infinity
+        for (let z = r.z0; z <= r.z1 + 0.01; z += d / 8) for (let x = r.x0; x <= r.x1 + 0.01; x += w / 8) { const g = ground(x, z); lo = Math.min(lo, g); hi = Math.max(hi, g) }
+        if (!Number.isFinite(lo) || !Number.isFinite(hi)) continue   // off the loaded land: never stand a tower on half-streamed ground
+        // a path never runs under a tower: the rect's own cells (+2 m) sampled, segment distance (pathHits)
+        let road = false
+        if (opts.paths?.length) for (let z = r.z0; z <= r.z1 + 0.01 && !road; z += 4) for (let x = r.x0; x <= r.x1 + 0.01 && !road; x += 4) road = pathHits(opts.paths, x, z, 2.9) > 0
+        if (road) continue
+        // spread round the city: a site near another extra tower's bearing scores worse
+        const near = out.reduce((m, o) => Math.max(m, Math.cos(Math.atan2(o.z + o.d / 2 - cz, o.x + o.w / 2 - cx) - ang)), -1)
+        const score = hi - lo + busy(mx, mz, Math.max(w, d) * 0.75) * 4 + (lo < 0.2 ? 50 : 0) + (t + step) * 0.02 + Math.max(0, near) * 6
+        if (score < bs) { bs = score; best = s }
+      }
+    }
+    if (best) out.push(best)
+  }
+  return out
+}
+/** the Wilds keep-out with the extra towers' ground (rect + CITY_KEEP_MARGIN) added: no tree grows in a tower */
+export function towersKeepOut(base: ((x: number, z: number) => boolean) | undefined, sites: readonly CityTowerSite[]): ((x: number, z: number) => boolean) | undefined {
+  if (!sites.length) return base
+  const m = CITY_KEEP_MARGIN, rs = sites.map(siteRect)
+  const inT = (x: number, z: number) => rs.some(r => x >= r.x0 - m && x <= r.x1 + m && z >= r.z0 - m && z <= r.z1 + m)
+  return base ? (x, z) => inT(x, z) || base(x, z) : inT
 }
 
 /** ?tower=1 stands the city too (M360 s6); `?city=0` takes it away for a tower-only read */
