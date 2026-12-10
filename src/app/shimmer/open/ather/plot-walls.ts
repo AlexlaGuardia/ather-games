@@ -73,6 +73,21 @@ export function runKeys(a: Corner, b: Corner): string[] {
   else for (let j = Math.min(a.j, s.j); j < Math.max(a.j, s.j); j++) out.push(`v,${a.i},${j}`)
   return out
 }
+/** BETA M532 (12-10, M526 tester #13): a run dragged across the plot's edge STOPS at the edge instead of being refused whole.
+ *  `keys` = runKeys(a, b) (in order along the run). Keeps the unbroken stretch of pieces with both ends on held ground that
+ *  starts nearest the drag's start corner `a`; [] when no piece is on held ground (the whole run is refused, as before). */
+export function clipRunToHeld(a: Corner, keys: string[], held: (x: number, z: number) => boolean): string[] {
+  const segs: string[][] = []
+  let cur: string[] = []
+  for (const k of keys) {
+    if (edgeEnds(k).every(([x, z]) => held(x, z))) cur.push(k)
+    else if (cur.length) { segs.push(cur); cur = [] }
+  }
+  if (cur.length) segs.push(cur)
+  if (segs.length <= 1) return segs[0] ?? []
+  const gap = (seg: string[]) => Math.min(...[seg[0], seg[seg.length - 1]].flatMap(k => edgeEnds(k).map(([x, z]) => Math.abs(x - a.i) + Math.abs(z - a.j))))
+  return segs.reduce((best, s) => (gap(s) < gap(best) ? s : best))
+}
 export function parseKey(k: string): { o: 'h' | 'v'; i: number; j: number } | null {
   const m = /^([hv]),(-?\d+),(-?\d+)$/.exec(k); return m ? { o: m[1] as 'h' | 'v', i: +m[2], j: +m[3] } : null
 }

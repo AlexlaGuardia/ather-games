@@ -174,7 +174,7 @@ const keyProbe = async (keys: string[], label: string) => {
 await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&home=1`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.tp, { timeout: 240000, polling: 1000 })
 await sleep(4000)
-log('signed in:', await p.evaluate(() => fetch('/api/me', { cache: 'no-store' }).then(r => r.status + ' ' + r.statusText).catch(e => String(e))))
+log('signed in:', await p.evaluate(() => fetch('/api/auth/session', { cache: 'no-store' }).then(r => r.json()).then(j => !!j?.session).catch(e => String(e))))   // M532: was /api/me, a route that does not exist (its 404 = the beats' errs=2)
 await beat('loaded', 'the plot, before planning')
 // the "Click to play" card: a player clicks the canvas
 await p.mouse.click(640, 480); await sleep(1500)

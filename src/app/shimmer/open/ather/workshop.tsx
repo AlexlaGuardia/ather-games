@@ -19,14 +19,15 @@ import { getInv, setInv, useInv } from '../shared/bag'
 import { setCradle } from './sorbz-cradle'   // BETA M333
 import { ALBUMS, sorbzItem, sorbzLabel, albumOfItem, CRADLE_SET, CRADLE_CHANGE, CRADLE_TAKE_OUT, CRADLE_EMPTY, CRADLE_IDLE, cradleSetToast, CRADLE_OUT_TOAST } from '../shared/sorbz'
 import { countOf, itemDef, give, makeBait, BAIT_FROM, baitYield, HOTBAR, SLOTS, type Stack, type Inv } from '../shared/inventory'
-import { hudSay } from '../shared/hud-say'
+import { hudSay, setSayPlace } from '../shared/hud-say'
+import { CAT_SUB, CAT_HEAD, planHead, planCardHead, PLAN_HEAD_STYLE } from './plan-ui'
 import { landContractsNow } from '../business/contracts'   // M115 s2: season-contract deliveries land in the bank
 import { GROUND_Y, squareAt, sqId, loadGarden, plotHeightAt, GREG } from './plot'
 import { forestryLevel, openLevel } from './forestry'
 import { connectedPieces, extractBlueprint, fitsPad } from './plot-blueprint'
 import { LOT_W, LOT_D, GLADE_LOTS } from './moonwell-glade'
 import { slabsGeometry } from './roof-slabs'   // BETA M299
-import { snapCorner, runKeys, canLay, planRun, wallBoxes, edgeRect, findRooms, roofMesh, pieceAt, roomAt, toggleDoor, toggleWindow, paintWall, paintConnected, connectedRooms, setFloor, floorOf, wallColour, paintable, isWood, isColour, WALL_MATS, WALL_MAT_ORDER, FLOOR_PATS, FLOOR_PAT_ORDER, SWATCHES, ROOF_STYLES, LOW_WALL, DOOR_H, SILL, WIN_TOP, WALL_T, RAIL_H, type Corner, type WallMat, type Walls, type RoofStyle, type PlotRoom, type Floors, type FloorPat } from './plot-walls'
+import { snapCorner, runKeys, clipRunToHeld, canLay, planRun, wallBoxes, edgeRect, findRooms, roofMesh, pieceAt, roomAt, toggleDoor, toggleWindow, paintWall, paintConnected, connectedRooms, setFloor, floorOf, wallColour, paintable, isWood, isColour, WALL_MATS, WALL_MAT_ORDER, FLOOR_PATS, FLOOR_PAT_ORDER, SWATCHES, ROOF_STYLES, LOW_WALL, DOOR_H, SILL, WIN_TOP, WALL_T, RAIL_H, type Corner, type WallMat, type Walls, type RoofStyle, type PlotRoom, type Floors, type FloorPat } from './plot-walls'
 import { MoglinModel, furOf, type MoglinGarb } from '../shared/moglin-model'
 import {
   ROOMS, ROOM_ORDER, TABLE, canPlace, place, raised, progress, ROOMS_PER_KIND, roomsOfKind, wallsOf, benchOf, footprint, loadWorks, saveWorks,
@@ -199,8 +200,11 @@ const BUILT_FLOOR = 'That floor is built: build or cancel the plan across it fir
 const EDIT_ONLY = 'Editing the plan: that one is built.'
 /** M144: a built piece taken down goes into the catalog's store (placeholder words, @lark) */
 const STORED_SAY = 'Stored in the catalog: a plan uses it first.'
+/** M532: on the ground floor a drawn run stops at the plot's edge (clipRunToHeld); a run with nothing on held ground stays whole
+ *  (and is refused). Upper floors have no ground to hold. */
+const clipRun = (a: Corner, keys: string[], lv: number, owned: ReadonlySet<string>) => { if (lv !== 0) return keys; const c = clipRunToHeld(a, keys, heldCorner(owned)); return c.length ? c : keys }
 function wallVerdict(owned: ReadonlySet<string>, a: Corner, b: Corner, erase: boolean) {
-  const w = currentWorks(), keys = runKeys(a, b), lv = getPlanLevel(), cur = levelOf(w, lv).walls
+  const w = currentWorks(), lv = getPlanLevel(), cur = levelOf(w, lv).walls, keys = erase ? runKeys(a, b) : clipRun(a, runKeys(a, b), lv, owned)
   if (erase) return { keys, ok: planEdit ? draftKeys(cur, keys).length > 0 : keys.some(k => !!cur[k]), why: 'No wall there to take down.' }
   const v = layOn(w, lv, keys, owned)   // a plan is drawn free: the list is paid at Build
   return { keys, ok: v.ok, why: v.ok ? '' : v.why }
@@ -507,7 +511,7 @@ function wallDrawHandler(owned: () => ReadonlySet<string>, erase: boolean) {
       if (!keys.length) return
       const lv = getPlanLevel(), L = levelOf(w, lv)
       if (erase) { eraseWallKeys(keys); return }
-      const v = layOn(w, lv, keys, owned())
+      const v = layOn(w, lv, clipRun(a, keys, lv, owned()), owned())
       if (!v.ok) { hudSay(v.why, 'info'); return }
       setWorks(withLevel(w, lv, { ...L, walls: planRun(L.walls, v.add, wallMat, wallRail ? 'rail' : undefined), paid: L.paid ?? {} }))   // a PLAN: the list is paid at Build
     },
@@ -836,14 +840,14 @@ function Catalog({ onPick, onRoom }: { onPick: () => void; onRoom?: (k: TablePic
       {icon ?? (swatch && <i style={{ width: 18, height: 18, borderRadius: 4, background: swatch, display: 'inline-block' }} />)}
       <span style={{ minWidth: 0 }}>
         <span style={{ display: 'block', font: '700 12px system-ui', color: H.ink }}>{label}</span>
-        <span style={{ display: 'block', fontSize: 10.5, color: H.ink, opacity: 0.75, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</span>
+        <span data-cat-sub style={{ ...CAT_SUB, color: H.ink }}>{sub}</span>
       </span>
     </button>
   )
   const kinds = Object.entries(stored ?? {}).filter(([, e]) => e.n > 0)
   return (
     <div data-catalog data-tab={tab} style={{ display: 'grid', gap: 8, padding: '10px', borderRadius: 14, background: 'rgba(255,250,235,.9)', boxShadow: '0 2px 10px rgba(0,0,0,.25)', maxHeight: '52vh', overflowY: 'auto' }}>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, minWidth: 0 }}>
+      <div data-cat-head style={CAT_HEAD}>
         <div data-cat-tabs style={{ flex: 1, minWidth: 0 }}><HearthTabs tabs={tabs} active={tab} onPick={t => setTab(t as CatTab)} dataAttr="data-cat-tab" /></div>
         <div data-cat-floor style={{ flex: '0 0 auto', display: 'flex', gap: 4, alignItems: 'center', paddingBottom: 4 }}>   {/* M210 s2: the storey toggle, in the panel (the same plan level as the left-edge switch) */}
           <span style={{ font: '700 10px system-ui', letterSpacing: '.12em', textTransform: 'uppercase', color: H.ink, opacity: 0.7 }}>Floor</span>
@@ -1798,7 +1802,6 @@ const healthClear = () => {
   return r && r.height ? Math.round(innerHeight - r.top + 10) : 92
 }
 /** M143: the plan card's heading: metres of wall, and planned slabs and panels */
-const planHead = (b: { pieces: number; set: { n: number }[] }, long: boolean) => { const n = b.set.reduce((t, c) => t + c.n, 0), m = `${b.pieces} m${long ? ' of wall' : ''}`, s = `${n} piece${n === 1 ? '' : 's'}`; return !n ? m : b.pieces ? `${m} · ${s}` : s }
 function PlanBom({ slim = false }: { slim?: boolean }) {
   const w = useWorks(), inv = useInv(), bank = useBank()
   const [lift, setLift] = useState(92)
@@ -1855,7 +1858,7 @@ function PlanBom({ slim = false }: { slim?: boolean }) {
     // DESKTOP (11-21): bottom-left above the Health card. It used to sit INSIDE the build bar, whose transform made 'fixed' mean the
     // bar: the card landed across the bar's third row (walls down / roof / foundation) and over the middle of the drawing.
     <div data-plan-bom data-ready={bom.ok} style={{ position: 'fixed', bottom: lift, left: 'calc(16px + env(safe-area-inset-left, 0px))', width: 'min(340px, calc(100vw - 32px))', zIndex: 41, pointerEvents: 'auto', display: 'grid', gap: 4, padding: '8px 10px', borderRadius: 12, background: 'rgba(255,250,235,.92)', boxShadow: '0 2px 8px rgba(0,0,0,.2)', color: H.ink }}>
-      <div style={{ font: '700 11px system-ui', letterSpacing: '.12em', textTransform: 'uppercase', opacity: 0.7 }}>Plan · {planHead(bom, true)}{bom.rooms ? ` · ${bom.rooms} room${bom.rooms > 1 ? 's' : ''}` : ''} · materials</div>
+      <div data-plan-head style={PLAN_HEAD_STYLE}>{planCardHead(bom)}</div>
       {bom.lines.map(l => (
         <div key={l.id} data-bom-line={l.id} data-need={l.n} data-have={l.have} data-short={l.short} style={{ display: 'flex', gap: 6, fontSize: 12.5, color: l.short ? '#b5452c' : H.ink }}>
           <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700, minWidth: 54 }}>{Math.min(l.have, l.n)} / {l.n}</span><span>{l.name}</span>
@@ -1907,8 +1910,9 @@ export function BuildBar({ owned }: { owned: ReadonlySet<string> }) {
       const bar = document.querySelector('[data-build-bar]')?.getBoundingClientRect(), bom = document.querySelector('[data-plan-bom][data-slim]')?.getBoundingClientRect()
       const back = document.querySelector('[data-plan-back]')?.getBoundingClientRect()   // M210 s1: the Back button + guides at the bottom
       setPlanInsets(bar ? Math.round(bar.bottom) : 0, Math.max(bom ? Math.round(innerHeight - bom.top) : 0, back ? Math.round(innerHeight - back.top) : 0, phone ? 108 : 0))
+      setSayPlace(bar && bar.height > 0 ? { top: Math.round(bar.bottom) + 8 } : null)   // M532: the message line sits under the plan bar, never under it
     }
-    f(); const t = setInterval(f, 300); return () => { clearInterval(t); setPlanInsets(0, 0) }
+    f(); const t = setInterval(f, 300); return () => { clearInterval(t); setPlanInsets(0, 0); setSayPlace(null) }
   }, [b, phone])
   if (!b) return null
   return (

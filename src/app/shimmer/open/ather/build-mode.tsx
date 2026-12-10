@@ -12,7 +12,7 @@
 // handler (`onBuildTap`). The page calls `stepBuildCam` from the walker's onTick, after the first-person camera is set.
 import { buildKeyAction, escClaimed, runEscClaim } from './build-keys'
 import { guestRefuses } from './plot-visit'
-import { hudSay } from '../shared/hud-say'
+import { hudSay, setSayScope, setSayPlace } from '../shared/hud-say'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -59,9 +59,9 @@ export function enterBuild(at: { x: number; z: number; yaw: number }) {
   if (guestRefuses(m => hudSay(m, 'info', 4))) return   // M61: a guest does not build on a mate's plot
   want.x = cur.x = home.x = at.x; want.z = cur.z = home.z = at.z; want.yaw = cur.yaw = at.yaw; want.h = BUILD_CAM.H0
   cur.h = 2   // start at eye height and rise: the lift reads as a lift, not a cut
-  entered = true; on = true; emit()
+  entered = true; on = true; setSayScope('plan'); emit()   // M532: planning's toasts: short, one at a time, gone on the way out
 }
-export function exitBuild() { if (!on) return; setPlanLevel(0); on = false; insetTop = insetBottom = inset = 0; held.clear(); point.has = false; tool = 'look'; draw?.cancel(); emit() }
+export function exitBuild() { if (!on) return; setPlanLevel(0); on = false; setSayScope(null); setSayPlace(null); insetTop = insetBottom = inset = 0; held.clear(); point.has = false; tool = 'look'; draw?.cancel(); emit() }
 
 // ── M37 (11-19): a DRAWING tool (plot-walls.ts). With 'walls' or 'erase' on, one finger / a left drag draws instead of
 //    panning: the handler gets ground points at the start, along the way and at the end. Two fingers pinch AND pan; a

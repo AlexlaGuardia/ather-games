@@ -54,7 +54,7 @@ import { usePadKind, usePadGlyph, setPadBrowsing } from './pad-bridge'
 import { ChordBars } from './chord-bars'   // BETA M188 s1: chordmates' health over your own
 import { createSkillSet, type SkillSet } from '../../engine/skills'
 import type { Vitals } from '../../engine/vitals'
-import { hudSay, linesAt, subscribe, saySound, type Line } from './hud-say'
+import { hudSay, linesAt, subscribe, saySound, sayPlace, type Line } from './hud-say'
 import { CapText } from './key-caps'   // M523 F6: a key hint's quoted control ("E") as a key cap
 import { onQuestDone } from './journal'   // M339: quest-done
 import { play as sfx } from './sfx'   // M36 batch 2: Morel's chime (proposed = silent until Alex's yay)
@@ -93,7 +93,9 @@ function useLines(): Line[] {
   const sub = (f: () => void) => {
     const update = () => { snap.current = linesAt(); f() }
     const un = subscribe(update)
-    const id = setInterval(() => { const n = linesAt(); if (n.length !== snap.current.length) { snap.current = n; f() } }, 250)
+    // M532: compare the ids, not the count (a line that expires as another comes up kept the count and stayed on screen)
+    const sig = (ls: Line[]) => ls.map(l => l.id).join(',')
+    const id = setInterval(() => { const n = linesAt(); if (sig(n) !== sig(snap.current)) { snap.current = n; f() } }, 250)
     return () => { un(); clearInterval(id) }
   }
   return useSyncExternalStore(sub, get, () => snap.current)
@@ -121,8 +123,11 @@ function MorelText({ text, align }: { text: string; align: 'left' | 'center' }) 
     </span>
   )
 }
-function Messages({ style, align }: { style: React.CSSProperties; align: 'left' | 'center' }) {
+function Messages({ style: own, align: ownAlign }: { style: React.CSSProperties; align: 'left' | 'center' }) {
   const lines = useLines()
+  // M532: a page may move the line clear of its own bar (planning: under the plan bar, centred)
+  const at = useSyncExternalStore(subscribe, sayPlace, () => null)
+  const style: React.CSSProperties = at ? { left: '50%', transform: 'translateX(-50%)', top: at.top } : own, align = at ? 'center' : ownAlign
   // probe (phone-message-check): say a line from a check, the way the page would; it only ever writes this screen's own HUD
   useEffect(() => { (window as unknown as { __hudSay?: typeof hudSay }).__hudSay = hudSay }, [])
   return (

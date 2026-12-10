@@ -13,7 +13,7 @@
 // ★ PURE (no React here): the hook lives in game-hud.tsx. Node tests drive this file directly.
 
 export type SayKind = 'zone' | 'item' | 'info' | 'chat' | 'morel' | 'caption'
-export interface Line { id: number; text: string; kind: SayKind; at: number; ttl: number; hold?: boolean }
+export interface Line { id: number; text: string; kind: SayKind; at: number; ttl: number; hold?: boolean; /** M532: said inside a scope (planning) */ scope?: string }
 
 export const TTL: Record<SayKind, number> = { zone: 4.5, item: 1.8, info: 4, chat: 10, morel: 4, caption: 8 }
 export const MAX_LINES = 5
@@ -34,13 +34,37 @@ export function setSayGate(f: ((text: string, kind: SayKind) => boolean) | null)
   gate = f
   if (f) { const n = lines.length; lines = lines.filter(l => f(l.text, l.kind)); if (lines.length !== n) subs.forEach(s => s()) }
 }
+/** BETA M532 (12-10, M526 tester): a SCOPE for the message line (planning, set by build-mode enterBuild / exitBuild). Inside it,
+ *  a toast (an info line) lives SCOPE_TTL at most and REPLACES the scope's last one (one at a time: two toasts ran together and
+ *  a stale one answered the next action); leaving the scope takes its lines down (they followed the keeper out of planning).
+ *  Zone, item, Morel, chat and caption lines are not toasts and keep their own rules. */
+export const SCOPE_TTL = 3.5
+let scope: string | null = null
+export const sayScope = () => scope
+export function setSayScope(s: string | null) {
+  if (s === scope) return
+  const was = scope; scope = s
+  if (was) { const n = lines.length; lines = lines.filter(l => l.scope !== was); if (lines.length !== n) subs.forEach(f => f()) }
+}
+/** M532: where the line sits while a page bar covers its usual place (planning: under the plan bar, centred). null = the HUD's own. */
+export type SayPlace = { top: number }
+let place: SayPlace | null = null
+export const sayPlace = () => place
+export function setSayPlace(p: SayPlace | null) {
+  if (p === place || (p && place && p.top === place.top)) return
+  place = p; subs.forEach(f => f())
+}
 export function hudSay(text: string, kind: SayKind = 'info', ttl = TTL[kind], at = now()) {
   if (!text) return
   if (gate && !gate(text, kind)) return
   if (kind === 'morel' && introFirst?.()) ttl = Math.max(ttl, TTL.caption)
-  // an item line replaces the last one; the same text twice in a row refreshes instead of stacking
+  const sc = kind === 'info' && scope ? scope : undefined
+  if (sc) ttl = Math.min(ttl, SCOPE_TTL)
+  // an item line replaces the last one; the same text twice in a row refreshes instead of stacking; a scoped toast replaces
+  // the scope's last toast, and every toast said before the scope began (M532)
   let next = kind === 'item' ? lines.filter(l => l.kind !== 'item') : lines.filter(l => !(l.text === text && l.kind === kind))
-  next = [...next, { id: nextId++, text, kind, at, ttl }]
+  if (sc) next = next.filter(l => l.kind !== 'info')
+  next = [...next, { id: nextId++, text, kind, at, ttl, ...(sc ? { scope: sc } : {}) }]
   lines = next.slice(-MAX_LINES)
   subs.forEach(f => f())
 }
@@ -81,4 +105,4 @@ export function saySound(l: Pick<Line, 'kind' | 'text'>): 'morel-chime' | 'bag-f
   return null
 }
 /** Tests only. */
-export function _resetSay() { lines = []; nextId = 1; readyAt = null; armed = false }
+export function _resetSay() { lines = []; nextId = 1; readyAt = null; armed = false; scope = null; place = null }
