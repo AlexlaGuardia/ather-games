@@ -39,7 +39,7 @@ run="$name-${COORD_WIN:-nolane}-$(date -u +%m%d-%H%M%S)-$$"
 seedenv=""
 if [ -n "${EDESK_SEED_FILE:-}" ]; then
   [ -r "$EDESK_SEED_FILE" ] || { echo "edesk: EDESK_SEED_FILE not readable" >&2; exit 96; }
-  { printf '%s\n' "set -e; umask 077; d=/home/ajin/edesk-out/$run; mkdir -p \$d; base64 -d > \$d/seed.json <<'SEEDEOF'"; base64 -w0 "$EDESK_SEED_FILE"; printf '\nSEEDEOF\nchown -R ajin:ajin \$d; echo EDESK_SEED_OK\n'; } \
+  { printf '%s\n' "set -e; umask 077; d=/home/ajin/edesk-out/$run; mkdir -p \$d; base64 -d > \$d/seed.json <<'SEEDEOF'"; base64 -w0 "$EDESK_SEED_FILE"; printf '\nSEEDEOF\nchown -R ajin:ajin "$d"; echo EDESK_SEED_OK\n'; } \
     | ssh hp-elitedesk "wsl -u root -e bash -s" 2>&1 | tr -d '\000' | grep -q EDESK_SEED_OK || { echo "edesk: seed file copy failed" >&2; exit 96; }
   seedenv="SEED_FILE=/home/ajin/edesk-out/$run/seed.json "
 fi
