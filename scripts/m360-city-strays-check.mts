@@ -89,7 +89,7 @@ await p.close()
 // ── s3: the same spot, no flag (no tower, no city): the Wilds as before ──
 const q = await open('wilds')
 await load(q, '')
-ok(!(await q.evaluate(() => !!(window as any).__city || !!(window as any).__tower)), 's3. no flag: no tower, no city')
+ok(!(await q.evaluate(() => !!(window as any).__tower || ((window as any).__city && !(window as any).__city.lots))), 's3. no flag: no tower, no maze city (the painted-lots city M502 is default-on: not this one)')
 const B = await standAndCount(q, { x: spot.x, z: spot.z }, 12)   // no y: the walker stands it on the ground there
 console.log(`   no flag, same spot: probe ${JSON.stringify(B.last.probe)}, strays now ${B.last.n}, most ${B.best}; frame ${B.f.med} ms med / ${B.f.p90} p90, ${B.f.calls} calls`)
 ok(B.last.probe && B.last.probe.inCity === false && (B.last.probe.want === 7 || B.last.probe.want === 11), `s3. no flag: not in a city, wants 7 / 11 (${JSON.stringify(B.last.probe)})`)
