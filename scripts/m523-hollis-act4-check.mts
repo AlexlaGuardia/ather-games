@@ -21,6 +21,9 @@ const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); retu
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m523-s3-2026-12-10'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const FACE = process.argv.includes('--face'), FACE_BACK = Number(flag('--face-back', '2.6'))
+// --body (M535 s2, Hollis gets a body): his figure is drawn at his stand spot, bent over the casing from the street (shot a2), and
+//   looks up in the talk (torso straight, head up), read off the rig (__doorFolk.pose). Implies --face (the talk frame is the proof shot).
+const BODY = process.argv.includes('--body')
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
 const errs: string[] = []
@@ -33,7 +36,7 @@ try {
   const T = () => p.evaluate(() => (window as any).__spine?.target())
   const text = () => p.evaluate(() => document.body.innerText) as Promise<string>
   const lockLook = () => p.evaluate(() => { const c = document.querySelector('canvas'); Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => c }); document.dispatchEvent(new Event('pointerlockchange')) })
-  const shot = async (n: string) => { if (FACE) { await lockLook().catch(() => {}); await sleep(700) } try { await p.screenshot({ path: `${out}/${n}`, type: 'jpeg', quality: 82 }) } catch { /* slow frame */ } }
+  const shot = async (n: string) => { if (FACE || BODY) { await lockLook().catch(() => {}); await sleep(700) } try { await p.screenshot({ path: `${out}/${n}`, type: 'jpeg', quality: 82 }) } catch { /* slow frame */ } }
   const bubble = () => p.evaluate(() => { const b = document.querySelector('[data-talk-bubble]'); if (!b) return null
     const sc = b.querySelector('[data-talk-scene]')?.textContent ?? ''; const all = b.textContent ?? ''
     return { scene: sc, text: (b.textContent ?? '').replace(sc, '').replace(/Hollis$/, '').trim(), all } }) as Promise<{ scene: string; text: string; all: string } | null>
@@ -71,6 +74,8 @@ try {
   ok((await S())?.act === 4 && !(await S())?.hollis && (await T()) === 'hollis', `act 4, marker on Hollis's shop (${await T()})`)
   ok(await waitFor(clk, async () => (await text()).includes(ACT4_QUEST_HOLLIS), { gameS: 20 }), `1 tracker: "${ACT4_QUEST_HOLLIS}"`)
   await shot('a-act4-quest-hollis.jpg')
+  const pose = () => p.evaluate(() => (window as any).__doorFolk?.pose?.('front:manatech') ?? null) as Promise<{ lean: number; head: number | null } | null>
+  const drawn = () => p.evaluate(() => ((window as any).__doorFolk?.drawn?.() ?? []).includes('front:manatech')) as Promise<boolean>
 
   // 2 E at his door
   const shop = await p.evaluate(() => ((window as any).__market?.doors?.() ?? []).find((d: { key: string }) => d.key === 'front:manatech') ?? null) as { at: { x: number; z: number }; yaw: number } | null
@@ -82,18 +87,32 @@ try {
     await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), shop.at.x + fx * 0.8, shop.at.z + fz * 0.8, Math.atan2(fx, fz))   // as m510 stands at his door: facing in
     return waitFor(clk, async () => (await p.evaluate(() => (window as any).__market?.reach?.())) === 'front:manatech', { gameS: 8 })
   }
+  // a: the street view: the keeper 5 m out in front of his stand spot, facing him (M535 s2)
+  const outOf = (H: { x: number; z: number }) => { if (!shop) return null; const fx = Math.cos(shop.yaw), fz = Math.sin(shop.yaw), miss = (ux: number, uz: number) => Math.min(...[1, -1].map(sg => Math.hypot(shop.at.x + ux * 0.8 - uz * 1.5 * sg - H.x, shop.at.z + uz * 0.8 + ux * 1.5 * sg - H.z)))
+    return miss(fx, fz) <= miss(-fx, -fz) ? { x: fx, z: fz } : { x: -fx, z: -fz } }
+  if (BODY && shop) {
+    const H = await p.evaluate(() => (window as any).__spine?.spot?.()) as { x: number; z: number } | null, u = H && outOf(H)
+    if (H && u) { await clickIn(); await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), H.x + u.x * 5, H.z + u.z * 5, Math.atan2(u.x, u.z))   // footTp's yaw as --face uses it: facing the shop }
+    ok(await waitFor(clk, drawn, { gameS: 6 }), 'M535 his figure is drawn at the manatech door (not an empty spot)')
+    ok(await waitFor(clk, async () => ((await pose())?.lean ?? 0) > 0.2, { gameS: 6 }), `M535 bent over the casing from the street (${JSON.stringify(await pose())})`)
+    await lockLook().catch(() => {}); await sleep(700); try { await p.screenshot({ path: `${out}/a2-hollis-street.jpg`, type: 'jpeg', quality: 82 }) } catch { /* slow frame */ }
+  }
   ok(await atDoor(), "in reach of Hollis's door")
   await p.keyboard.press('KeyE')
   ok(await waitFor(clk, async () => !!(await bubble()), { gameS: 8 }), 'E opens a talk')
   // --face: the talk camera aims at his stand spot (door-folk standOf: 0.8 m out, 1.5 m to the door's side; the spine's 'hollis' spot);
   //   step back FACE_BACK m from that spot, out from the wall, so the stand spot sits in front of the shop in frame
-  if (FACE && shop) {
+  if ((FACE || BODY) && shop) {
     const H = await p.evaluate(() => (window as any).__spine?.spot?.()) as { x: number; z: number } | null
     if (H) { const fx = Math.cos(shop.yaw), fz = Math.sin(shop.yaw), miss = (ux: number, uz: number) => Math.min(...[1, -1].map(sg => Math.hypot(shop.at.x + ux * 0.8 - uz * 1.5 * sg - H.x, shop.at.z + uz * 0.8 + ux * 1.5 * sg - H.z)))
       const u = miss(fx, fz) <= miss(-fx, -fz) ? { x: fx, z: fz } : { x: -fx, z: -fz }
       console.log(`face: stand ${H.x.toFixed(1)},${H.z.toFixed(1)} out ${u.x.toFixed(2)},${u.z.toFixed(2)} (miss ${Math.min(miss(fx, fz), miss(-fx, -fz)).toFixed(2)} m)`)
       await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), H.x + u.x * FACE_BACK, H.z + u.z * FACE_BACK, Math.atan2(u.x, u.z))
       await sleep(2500) } else console.log('face: no hollis spot') }
+  if (BODY) {
+    ok(await drawn(), 'M535 his figure is drawn during the talk')
+    ok(await waitFor(clk, async () => { const q = await pose(); return !!q && q.lean < 0.12 && q.head !== null && q.head < 0.1 }, { gameS: 6 }), `M535 he looks up from the casing in the talk (${JSON.stringify(await pose())})`)
+  }
   const b0 = await bubble(), o0 = await opts()
   ok(b0?.scene === ACT4_HOLLIS_SCENE && !(b0?.all ?? '').includes(HOLLIS_BARK.ambient), `2 his act-4 talk opens on the scene, not the ambient bark (${JSON.stringify(b0)})`)
   ok(o0.length === 1 && o0[0] === ACT4_HOLLIS_ASK, `2 the keeper's ask (${JSON.stringify(o0)})`)

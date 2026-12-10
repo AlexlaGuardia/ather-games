@@ -113,6 +113,7 @@ export const figureMats = () => (mats ??= { toon: new THREE.MeshToonMaterial({ v
 
 export interface FolkJoints { head: THREE.Object3D | null; body: THREE.Object3D | null; eyes: THREE.Object3D | null; armL: THREE.Object3D | null; armR: THREE.Object3D | null; legL: THREE.Object3D | null; legR: THREE.Object3D | null }
 /** One frame of an action at time t (the rig's joints; friend-model.tsx poses its merged figures with the same one). */
+const WORK_EASE = new WeakMap<THREE.Object3D, { lean?: number; hp?: number }>()   // M535 s2
 export function poseFolk(j: FolkJoints, action: FolkAction, t: number, seed: number) {
   let yaw = Math.sin(t * 0.37 + seed) * 0.16, pitch = 0, roll = 0
   let aL = 0, aR = 0, sL = 0, sR = 0   // pitch (forward -) and swing out, per arm
@@ -137,7 +138,8 @@ export function poseFolk(j: FolkJoints, action: FolkAction, t: number, seed: num
   }
   // M535 s2: the hip bend (work / lookup), eased so the look-up reads as a move, not a cut. The torso tips forward about the hip
   // (the root turns, then shifts back so the hip stays put); the legs counter it and stay plumb. Head pitch eases with it.
-  const wk = action === 'work' || action === 'lookup', bd = j.body?.userData as { lean?: number; hp?: number } | undefined
+  // the ease state lives in a WeakMap on the root, not its userData: r3f replaces a JSX userData on every re-render (a talk starting is one)
+  const wk = action === 'work' || action === 'lookup', bd = j.body ? (WORK_EASE.get(j.body) ?? (wk ? WORK_EASE.set(j.body, {}).get(j.body) : undefined)) : undefined
   let lean = 0
   if (bd && (wk || bd.lean)) {
     const k = 0.12, tl = action === 'work' ? FOLK_WORK.LEAN : action === 'lookup' ? FOLK_WORK.LIFT_LEAN : 0
