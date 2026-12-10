@@ -71,7 +71,17 @@ const A = (p: Page, fn: string, ...a: unknown[]) => p.evaluate((f: string, x: un
 const look = (from: { x: number; z: number }, at: { x: number; z: number }) => Math.atan2(-(at.x - from.x), -(at.z - from.z))
 /** walk to a tent's door, press E, wait for its panel */
 async function openTent(p: Page, t: typeof easy, panel: string) {
+  // M446 s35: the panel left open from the leg before must CLOSE first (an open panel swallows E: page.tsx `if (panel) return`).
+  // Say so when one Esc did not close it (diag, evidence for game-vs-check), then Esc again; a panel that never closes = return false.
+  const openPanels = () => p.evaluate(() => [...document.querySelectorAll('[data-panel]')].map(e => (e as HTMLElement).dataset.panel ?? '?'))
+  const before = await openPanels()
   await p.keyboard.press('Escape'); await sleep(500)
+  for (let i = 0; i < 4 && (await openPanels()).length; i++) {
+    const d = await p.evaluate(() => ({ panels: [...document.querySelectorAll('[data-panel]')].map(e => (e as HTMLElement).dataset.panel), vis: document.visibilityState, focus: document.hasFocus(), active: document.activeElement?.tagName ?? null }))
+    console.log(`   openTent(${panel}): Esc #${i + 1} left a panel open (before ${JSON.stringify(before)}; now ${JSON.stringify(d)})`)
+    await p.keyboard.press('Escape'); await sleep(800)
+  }
+  if ((await openPanels()).length) { console.log(`   openTent(${panel}): a panel never closed: ${JSON.stringify(await openPanels())}`); return false }
   const d = fairDoor(t), word = tentLabel(t), back = { x: t.x + Math.sin(t.yaw) * 40, z: t.z + Math.cos(t.yaw) * 40 }
   if ((await A(p, 'zone')) === 'wilds') { await A(p, 'tp', back.x, back.z, 0); await sleep(5000) }
   if ((await A(p, 'zone')) !== 'wilds') {
@@ -84,7 +94,9 @@ async function openTent(p: Page, t: typeof easy, panel: string) {
   for (let i = 0; i < 60 && !txt.includes(`E · The Thistledown Fair · ${word}`); i++) { await sleep(500); txt = await p.evaluate(() => document.body.innerText); if (i % 12 === 11) await p.evaluate((a: any) => (window as any).__ather.tp(a.x, a.z, a.yaw), { ...d, yaw: look(d, t) }) }
   await p.keyboard.press('KeyE')
   for (let i = 0; i < 30 && !(await p.$(`[data-panel="${panel}"]`)); i++) await sleep(500)
-  return !!(await p.$(`[data-panel="${panel}"]`))
+  const got = !!(await p.$(`[data-panel="${panel}"]`))
+  if (!got) console.log(`   openTent(${panel}): E did not open it (prompt seen ${txt.includes(`E · The Thistledown Fair · ${word}`)}; panels ${JSON.stringify(await openPanels())}; at ${JSON.stringify(await p.evaluate(() => { const s = (window as any).__ather?.state?.(); return s ? [Math.round(s.px), Math.round(s.pz)] : null }).catch(() => null))}, door ${Math.round(d.x)},${Math.round(d.z)})`)
+  return got
 }
 const lobbyOf = (p: Page) => p.evaluate(() => {
   const l = document.querySelector('[data-signup-lobby]') as HTMLElement | null
@@ -155,7 +167,7 @@ try {
   const [sa1, sb1] = await Promise.all([openTent(pa, smash, 'smash'), openTent(pb, smash, 'smash')])
   la = await lobbyOf(pa); lb = await lobbyOf(pb)
   for (let i = 0; i < 20 && (la?.n !== 2 || lb?.n !== 2); i++) { await sleep(500); la = await lobbyOf(pa); lb = await lobbyOf(pb) }
-  ok(sa1 && sb1 && la?.n === 2 && lb?.n === 2, `4a. both see each other at the Smash panel (A ${JSON.stringify(la)}, B ${JSON.stringify(lb)})`)
+  ok(sa1 && sb1 && la?.n === 2 && lb?.n === 2, `4a. both see each other at the Smash panel (opened A ${sa1} B ${sb1}; A ${JSON.stringify(la)}, B ${JSON.stringify(lb)})`)
   for (let i = 0; i < 20 && !(await pa.$('[data-smash-tries]')); i++) await sleep(500)
   await clickIn(pb, '[data-lobby-ready]'); await sleep(1200); await clickIn(pa, '[data-lobby-ready]')
   const contest = (p: Page) => p.evaluate(() => { const c = document.querySelector('[data-smash-contest]') as HTMLElement | null; return c ? { over: c.dataset.smashOver, champ: c.dataset.smashChampion, hits: [...c.querySelectorAll('[data-contest-seat]')].map(e => `${(e as HTMLElement).dataset.contestSeat}=${(e as HTMLElement).dataset.contestHit}`).join(' ') } : null })
