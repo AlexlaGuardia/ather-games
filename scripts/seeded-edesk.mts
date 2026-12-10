@@ -28,6 +28,8 @@ const SPECS: Record<string, Spec> = {
   'm233-lobby': { tag: 'm233', names: ['dummy_m233_a', 'dummy_m233_b'] },
   'm233-lessons': { tag: 'm233', names: ['dummy_m233_v2c'] },
   'm238-bonded': { tag: 'm238', names: ['dummy_m238_a'] },
+  // M193 repro (12-10): one keeper with a 15x15 plot (the plot itself is laid in by the check's localStorage, as m193-seam-check)
+  'm193-burst': { tag: 'm193', names: ['dummy_m193_r'] },
 }
 
 const argv = process.argv.slice(2)
