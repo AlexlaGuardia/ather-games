@@ -1,0 +1,15 @@
+== A
+RESULT {"variant":"A","n":90,"tickHz":20,"snapHz":10,"secs":90,"ticks":1801,"cpuPctOneCore":16.4,"tickP50":14.055,"tickP99":61.372,"tickMax":114.673,"tickP99byPhase":[64.458,65.842,45.958],"egressBps":8983855,"ingressBps":121023,"perClientDownBps":99821,"perClientUpBps":1345,"avgSnapBytes":9969,"tcpSegsPerSnap":7.23,"perClientDownWireBps":103581,"perClientDownBpsByPhase":[99348,99950,100044],"shots":9075,"hits":7144,"rssMB":97}
+BOTS {"variant":"A","bots":90,"connected":90,"perClientDownPayloadBps":99881,"snapsPerSec":10,"gapMeanMs":100,"gapSdMs":10.3,"gapP50Ms":100,"gapP99Ms":136.9,"gapMaxMs":221.7,"avgVisible":67.2,"rssMB":244}
+== B
+RESULT {"variant":"B","n":90,"tickHz":20,"snapHz":10,"secs":90,"ticks":1801,"cpuPctOneCore":6.4,"tickP50":1.895,"tickP99":20.279,"tickMax":49.128,"tickP99byPhase":[17.844,15.428,22.666],"egressBps":218015,"ingressBps":22612,"perClientDownBps":2422,"perClientUpBps":251,"avgSnapBytes":239,"tcpSegsPerSnap":1,"perClientDownWireBps":2943,"perClientDownBpsByPhase":[678,1554,4942],"shots":9132,"hits":6882,"rssMB":123}
+BOTS {"variant":"B","bots":90,"connected":90,"perClientDownPayloadBps":2426,"snapsPerSec":10,"gapMeanMs":100,"gapSdMs":3.5,"gapP50Ms":100,"gapP99Ms":109.9,"gapMaxMs":146.1,"avgVisible":90,"rssMB":106}
+== C
+RESULT {"variant":"C","n":90,"tickHz":20,"snapHz":20,"secs":90,"ticks":1801,"cpuPctOneCore":9.2,"tickP50":7.231,"tickP99":27.401,"tickMax":66.271,"tickP99byPhase":[24.287,15.942,32.775],"egressBps":355365,"ingressBps":22498,"perClientDownBps":3948,"perClientUpBps":250,"avgSnapBytes":194,"tcpSegsPerSnap":1,"perClientDownWireBps":4989,"perClientDownBpsByPhase":[1073,2392,8206],"shots":8804,"hits":7220,"rssMB":123}
+BOTS {"variant":"C","bots":90,"connected":90,"perClientDownPayloadBps":3947,"snapsPerSec":20,"gapMeanMs":50,"gapSdMs":4.4,"gapP50Ms":50,"gapP99Ms":61.7,"gapMaxMs":117.9,"avgVisible":90,"rssMB":129}
+== A-loss2
+RESULT {"variant":"A","n":90,"tickHz":20,"snapHz":10,"secs":90,"ticks":1801,"cpuPctOneCore":15.5,"tickP50":7.114,"tickP99":51.444,"tickMax":107.141,"tickP99byPhase":[62.924,47.583,40.401],"egressBps":9030701,"ingressBps":123194,"perClientDownBps":100341,"perClientUpBps":1369,"avgSnapBytes":10021,"tcpSegsPerSnap":7.29,"perClientDownWireBps":104134,"perClientDownBpsByPhase":[100202,100506,100196],"shots":9631,"hits":6332,"rssMB":97}
+BOTS {"variant":"A","bots":90,"connected":90,"perClientDownPayloadBps":100237,"snapsPerSec":10,"gapMeanMs":100,"gapSdMs":27.3,"gapP50Ms":100,"gapP99Ms":239.9,"gapMaxMs":512.3,"avgVisible":67.2,"rssMB":223}
+== C-loss2
+RESULT {"variant":"C","n":90,"tickHz":20,"snapHz":20,"secs":90,"ticks":1801,"cpuPctOneCore":7.5,"tickP50":2.732,"tickP99":8.671,"tickMax":27.964,"tickP99byPhase":[11.794,7.31,8.137],"egressBps":367318,"ingressBps":23013,"perClientDownBps":4081,"perClientUpBps":256,"avgSnapBytes":201,"tcpSegsPerSnap":1,"perClientDownWireBps":5122,"perClientDownBpsByPhase":[1182,2525,8361],"shots":9520,"hits":6502,"rssMB":124}
+BOTS {"variant":"C","bots":90,"connected":90,"perClientDownPayloadBps":4025,"snapsPerSec":19.95,"gapMeanMs":50,"gapSdMs":17.2,"gapP50Ms":49.9,"gapP99Ms":139.6,"gapMaxMs":873.9,"avgVisible":90,"rssMB":133}
