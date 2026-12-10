@@ -452,3 +452,4 @@
 - 12-09 12:2x Alex: Magi card game: pass on the SHIMMER and GLEAM finish effects, make them stand out in a more casual way (-> M512 shinies rework)
 - 12-09 13:5x Alex: Backbone FP: support (left) hand is a fist punching the gun; should be PALM UP holding the barrel up (M513)
 - 12-10 05:2x Alex (playtest): horizontal line bug is BACK in the garden (M193). Brightstead: building shadows blink on and off. Trees growing everywhere again: keep them off anywhere paths were painted.
+- 2026-12-10 06:02 Alex: painted city paths = round spots for normal buildings, big square marks for towers; the build put buildings/gates on the tower squares (-> M360 note).
