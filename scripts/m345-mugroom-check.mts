@@ -212,10 +212,11 @@ try {
   // name in the deck is measured in that same slot (put in, measured, put back), not only the nine dealt
   const fit = await p.evaluate(() => {
     const els = [...document.querySelectorAll('[data-testid="mug-card-rune-name"]')] as HTMLElement[]
-    const over = (e: HTMLElement) => e.scrollWidth > e.clientWidth || getComputedStyle(e).textOverflow === 'ellipsis'
-    const dealt = els.map(e => ({ rune: e.textContent ?? '', cut: over(e), w: e.clientWidth, sw: e.scrollWidth }))
+    const tw = (e: HTMLElement) => { const r = document.createRange(); r.selectNodeContents(e); return Math.ceil(r.getBoundingClientRect().width) }
+    const over = (e: HTMLElement) => e.scrollWidth > e.clientWidth || tw(e) > e.clientWidth || getComputedStyle(e).textOverflow === 'ellipsis'
+    const dealt = els.map(e => ({ rune: e.textContent ?? '', cut: over(e), w: e.clientWidth, sw: tw(e) }))
     const slot = els[0], keep = slot?.textContent ?? '', runes = ((window as any).__mugRoom.match().runes ?? []) as string[]
-    const deck = runes.map(r => { slot.textContent = r; return { rune: r, cut: over(slot), w: slot.clientWidth, sw: slot.scrollWidth } })
+    const deck = runes.map(r => { slot.textContent = r; return { rune: r, cut: over(slot), w: slot.clientWidth, sw: tw(slot) } })
     if (slot) slot.textContent = keep
     return { dealt, deck }
   }) as { dealt: { rune: string; cut: boolean; w: number; sw: number }[]; deck: { rune: string; cut: boolean; w: number; sw: number }[] }
@@ -250,17 +251,22 @@ try {
   if (!KEY) throw new Error('no OWNER_KEY: the owner rigMade leg cannot run')
   { const op = await p.browserContext().newPage(); await op.goto(`${new URL(url).origin}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'load', timeout: 60000 }).catch(() => null); await op.close() }
   await p.bringToFront()
-  let owned: any = null, deals = 0
+  const ownerApi = await p.evaluate(() => fetch('/api/owner', { cache: 'no-store' }).then(r => r.json()).catch(e => ({ err: String(e) })))
+  ok(ownerApi?.owner === true, `the owner cookie took in this context (/api/owner ${JSON.stringify(ownerApi)})`)
+  let owned: any = null, deals = 0, stage = ''
   for (; deals < 6; deals++) {
-    await p.keyboard.press('KeyE')
-    if (!(await poll(async () => p.evaluate(() => !!document.querySelector('[data-testid="mug-play"]')), 15000))) break
-    await p.click('[data-testid="mug-play"]')
-    if (!(await poll(async () => p.evaluate(() => !!(window as W).__mugRoom && 'rigMade' in (window as W).__mugRoom), 15000))) break
+    stage = 'reach'; await p.evaluate((x: number, z: number, pt: number) => (window as W).__drive.footTp(x, z + 2.2, 0, pt), spot.x, spot.z, reachPitch)
+    await poll(async () => !!(await p.evaluate(() => (window as W).__propPois?.reach() ?? null)), 20000)
+    stage = 'E'; await p.keyboard.press('KeyE')
+    if (!(await poll(async () => p.evaluate(() => !!document.querySelector('[data-testid="mug-play"]')), 15000))) { await shot(p, 'x-owner-noE'); break }
+    stage = 'PLAY'; await p.click('[data-testid="mug-play"]')
+    if (!(await poll(async () => p.evaluate(() => !!(window as W).__mugRoom), 15000))) break
+    stage = 'rigMade'; if (!(await poll(async () => p.evaluate(() => 'rigMade' in (window as W).__mugRoom), 15000))) break
     owned = await p.evaluate(() => (window as W).__mugRoom.match())
     if (owned.handRunes.includes('Lightning') && owned.handRunes.includes('Tempest')) break
     await p.click('[data-testid="card-table-leave"]'); await poll(async () => p.evaluate(() => !(window as W).__mugRoom), 10000); await sleep(500); owned = null
   }
-  ok(!!owned, `the owner's room has rigMade (${deals + 1} deal(s))`)
+  ok(!!owned, `the owner's room has rigMade (${deals + 1} deal(s)${owned ? '' : `, stuck at ${stage}`})`)
   if (!owned) throw new Error('owner room never had rigMade')
   await sleep(1500)
   if (owned.handRunes.includes('Lightning') && owned.handRunes.includes('Tempest')) await closeup('f3-hand-lightning-tempest')
