@@ -46,6 +46,8 @@ const RECORDER = `(function () {
     var s = {
       open: o ? { step: o.getAttribute('data-open'), who: (o.querySelector('[data-open-line]') || {}).getAttribute ? o.querySelector('[data-open-line]').getAttribute('data-open-line') : '', speaker: txt('[data-open-speaker]'), text: txt('[data-open-text]'), card: txt('[data-open-card]') } : null,
       course: (function () { var h = document.querySelector('[data-course-hud]'); if (!h || !vis(h)) return null; return { mode: h.getAttribute('data-course-hud'), par: txt('[data-course-par]'), stops: txt('[data-course-stops]'), count: txt('[data-course-count]'), hint: txt('[data-course-hint]'), card: txt('[data-course-gate-card]') } })(),
+      tip: txt('[data-hud="tip"]') ? { for: (document.querySelector('[data-hud="tip"]') || {}).getAttribute('data-tip-for'), text: txt('[data-hud="tip"]') } : null,
+      clickCard: txt('[data-panel="click-to-play"]'),
       objective: txt('[data-hud="objective"]'), prompt: txt('[data-hud="prompt"]'), messages: txt('[data-hud="messages"]'),
       say: all('[data-say]'),
       talk: document.querySelector('[data-talk-bubble]') ? { name: txt('[data-talk-name]'), scene: txt('[data-talk-scene]'), bubble: txt('[data-talk-bubble]'), options: all('[data-talk-option]') } : null,
@@ -86,7 +88,7 @@ const shot = async (name: string) => { const f = `beat-${String(++nShot).padStar
 const sumS = (s: any) => [s.open && `OPEN[${s.open.step}] ${s.open.speaker || s.open.who}: "${s.open.text}"${s.open.card ? ` CARD "${s.open.card}"` : ''}`,
   s.course && `COURSEHUD[${s.course.mode}] ${s.course.par} ${s.course.stops}${s.course.count ? ` COUNT ${s.course.count}` : ''}${s.course.hint ? ` HINT "${s.course.hint}"` : ''}${s.course.card ? ` GATECARD "${s.course.card}"` : ''}`,
   s.talk && `TALK ${s.talk.name} | ${s.talk.bubble} | opts ${JSON.stringify(s.talk.options)}`, s.objective && `QUEST "${s.objective}"`, s.prompt && `PROMPT "${s.prompt}"`,
-  s.messages && `MSG "${s.messages}"`, s.say?.length && `SAY ${JSON.stringify(s.say)}`, s.panels?.length && `PANELS ${s.panels.join(',')}`, s.overlay?.length && `OVERLAY ${s.overlay.join(',')}`].filter(Boolean).join(' · ')
+  s.messages && `MSG "${s.messages}"`, s.tip && `TIP[${s.tip.for}] "${s.tip.text}"`, s.clickCard && `CLICKCARD "${s.clickCard}"`, s.say?.length && `SAY ${JSON.stringify(s.say)}`, s.panels?.length && `PANELS ${s.panels.join(',')}`, s.overlay?.length && `OVERLAY ${s.overlay.join(',')}`].filter(Boolean).join(' · ')
 /** pull new beats from the page; screenshot the newest (a beat that came and went between reads is logged, not shot) */
 const pull = async (note = '') => {
   const all = (await ev<any[]>('window.__beats')) ?? []
@@ -161,6 +163,8 @@ let lastChange = Date.now(), lastSig = '', deadNoted = '', menuDone = false, cou
 const m523: { what: string; pass: boolean }[] = []
 const m523ok = (pass: boolean, what: string) => { m523.push({ what, pass }); log(`M523 ${pass ? 'PASS' : 'FAIL'}: ${what}`) }
 let capShot = false
+let clickTries = 0, gateTries = 0, gladeWatch = 0
+const cardLog: any[] = []
 const tried: Record<string, number> = {}
 while (Date.now() - T0 < MAX_MS) {
   if (await pull()) lastChange = Date.now()
@@ -170,6 +174,9 @@ while (Date.now() - T0 < MAX_MS) {
   const s = b?.s ?? {}
   const tgt = await T(), sp = await S()
   // the desktop "Click to play" card
+  // walk 4 (M515 s3): the first-load Hearth card (data-panel=click-to-play, inside [data-intro-card] on the plot): read, then click the game
+  if (s.clickCard && clickTries < 3) { clickTries++; const f0 = await shot('m515-card-before-click'); did(`click the game under the Hearth card ("${s.clickCard}") [${f0}]`); await p.mouse.click(640, 560); await watch(2)
+    const still = await ev<boolean>(`!!document.querySelector('[data-panel="click-to-play"]')`); const f1 = await shot('m515-card-after-click'); log(`M515 card after click: ${still ? 'STILL UP' : 'gone'} [${f1}]`); cardLog.push({ url: p.url(), text: s.clickCard, gone: !still, before: f0, after: f1 }); continue }
   if (s.overlay?.some((o: string) => /Click to play/i.test(o))) { did('clicked the canvas ("Click to play")'); await p.mouse.click(640, 480); await sleep(1500); continue }
   const step = s.open?.step as string | undefined
   // walk 2 try 1: a talk bubble over the move card froze WASD; answer the talk first, as a player clicking the only button
@@ -305,6 +312,7 @@ while (Date.now() - T0 < MAX_MS) {
     if (shop) { const hy = Math.atan2(Math.cos(shop.b.yaw), Math.sin(shop.b.yaw))
       await travel("to Hollis's shop (the marker)", shop.at.x + Math.cos(shop.b.yaw) * 0.8, shop.at.z + Math.sin(shop.b.yaw) * 0.8, hy)
       await watch(4, async () => (await ev<string>('window.__market && window.__market.reach()')) === 'front:manatech')
+      await shot('m535-hollis-shop-arrive')
       did(`press E at Hollis's door (prompt: "${(await snapNow())?.s?.prompt}")`); await p.keyboard.press('KeyE'); await watch(3)
       // M523 s3 (lark 12-10c, signed): his act-4 talk: the ask, four lines (line 4 = the gate), Leave
       const said: string[] = []
@@ -323,6 +331,19 @@ while (Date.now() - T0 < MAX_MS) {
     else m523ok(false, 'F4 no front:manatech door in Rune Hold')
     await shot('m523-act4-after-hollis')
   }
+  if (tgt === 'rune-gate' && /\/shimmer\/open\/continent/.test(p.url()) && gateTries < 3) {
+    gateTries++
+    const ga = (await ev<any>('window.__spineGate && window.__spineGate.at()')) ?? (await ev<any>("window.__spine.spot('rune-gate')"))
+    if (!ga) { did('act 4 target rune-gate: no gate spot yet'); await watch(4); continue }
+    const fc = (await ev<number>('window.__spineGate && window.__spineGate.face()')) ?? 0
+    await travel('to the Rune Hold gate (the marker)', ga.x + Math.sin(fc) * 3, ga.z + Math.cos(fc) * 3, fc + Math.PI)
+    await watch(4); await shot('gate-arrive')
+    did(`press E at the gate (prompt: "${(await snapNow())?.s?.prompt}")`); await p.keyboard.press('KeyE')
+    await watch(20, async () => /\/shimmer\/open\/ather/.test(p.url())); seenIdx = 0
+    await p.waitForFunction(() => !!(window as any).__spine, { timeout: 120000 }).catch(() => log('no __spine on the far side'))
+    continue
+  }
+  if (/\/shimmer\/open\/ather/.test(p.url()) && gladeWatch < 4) { gladeWatch++; did(`the far side of the gate: read (target ${tgt}, act ${sp?.act})`); await watch(8); continue }
   if (sp?.act >= 4 || /\/shimmer\/open\/ather/.test(p.url())) { stopWhy = `reached act ${sp?.act} (target ${tgt}, ${p.url()}): the driver's map ends here`; await watch(10); break }
   if (Date.now() - lastChange > 30000) { did(`DEAD WAIT? act ${sp?.act} target ${tgt}: nothing changed 30 s`); await watch(3) }
   await watch(2)
@@ -330,6 +351,7 @@ while (Date.now() - T0 < MAX_MS) {
 await pull(); await shot('end')
 log('M523:', m523.length && m523.every(m => m.pass) ? 'PASS' : 'FAIL', JSON.stringify(m523))
 log('STOP:', stopWhy || 'time box', '| walked:', JSON.stringify(walked), '| walk speed m/game-s:', speedMs.toFixed(2), '| talks:', talks, '| page errors:', errs.length, errs.slice(0, 3))
-writeFileSync(`${out}/beats.json`, JSON.stringify({ beats, errs, walked, speedMs, stopWhy, m523 }, null, 1))
+log('M515 card:', JSON.stringify(cardLog))
+writeFileSync(`${out}/beats.json`, JSON.stringify({ beats, errs, walked, speedMs, stopWhy, m523, cardLog }, null, 1))
 await br.close()
 process.exit(m523.some(m => !m.pass) ? 1 : 0)
