@@ -1,9 +1,10 @@
 // BETA M515: the first-load card's pure half (words + the session store + the centre-prompt choice), kept apart from the component
 // so node checks and tests can import it (the component pulls the Carved Hearth kit, which imports CSS).
-// Words are PLACEHOLDERS: @lark owes the final title + subline (COPY).
+// Words: SIGNED lark batch 12-09d (Alex 12-10), MAIN lines, word for word (/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-09d.md;
+// click-to-play.test.ts reads the canon file and checks these match).
 export const COPY = {
-  title: 'Click to play',                                   // placeholder, @lark
-  sub: 'WASD to walk · mouse to look · Esc to pause',       // placeholder, @lark (plain controls)
+  title: 'Click to play',                                              // click-play:title MAIN
+  sub: '"W" "A" "S" "D" to move · mouse to look · "Esc" to pause',     // click-play:sub MAIN
 } as const
 export const CLICK_TO_PLAY = COPY.title
 export const CLICK_PLAYED_KEY = 'open.clickToPlay'   // sessionStorage, this tab only

@@ -2,15 +2,17 @@
 // is ONE 'Click to play' card ([data-click-play]), never the 'Click to resume' pill; after the first click on the game the card never
 // shows again that session: a later pointer-lock loss (Esc = exitPointerLock) + a re-click shows the resume pill, not the card.
 // Desktop 1280x800, no owner key, never the Wilds. Waits that gate an assert count GAME time (scripts/lib/game-time.mts).
-//   npx tsx scripts/m515-click-to-play-check.mts [--url https://ather.games] [--out docs/looks/m515-s2-2026-12-09]
+// s3: the words are the SIGNED lark batch 12-09d MAIN lines (Alex 12-10), asserted literally here, and the subline sits on ONE line.
+//   npx tsx scripts/m515-click-to-play-check.mts [--url https://ather.games] [--out docs/looks/m515-s3-2026-12-10]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { passBirthKit } from './lib/birth-kit.mts'
 import { installGameClock, waitFor, waitGameSeconds } from './lib/game-time.mts'
 import { COPY } from '../src/app/shimmer/open/shared/click-to-play-state'
 const CLICK_TO_PLAY = COPY.title
+const SIGNED = { title: 'Click to play', sub: '"W" "A" "S" "D" to move · mouse to look · "Esc" to pause' }   // lark 12-09d MAIN, signed 12-10
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m515-s2-2026-12-09')
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m515-s3-2026-12-10')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
@@ -45,6 +47,11 @@ try {
   const up = await waitFor(clk, async () => (await state()).card, { gameS: 60, capRealS: 400 })
   const s1 = await state()
   ok(up.ok && s1.card && s1.cardText === COPY.title + COPY.sub, `first load: the '${CLICK_TO_PLAY}' card is up, title + subline (${JSON.stringify(s1)}, ${up.gameS.toFixed(1)} game s)`)
+  ok(s1.cardText === SIGNED.title + SIGNED.sub, `s3: the card says the signed 12-09d MAIN words (${JSON.stringify(s1.cardText)})`)
+  const subBox = await p.evaluate(`(() => { const e = document.querySelector('[data-click-play-sub]'); if (!e) return null; const r = e.getBoundingClientRect(), cs = getComputedStyle(e)
+      const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5; const range = document.createRange(); range.selectNodeContents(e); const t = range.getBoundingClientRect()
+      return { lines: range.getClientRects().length, h: t.height, lh, textW: t.width, boxW: r.width, panelW: e.closest('.hearth-root')?.getBoundingClientRect().width ?? null } })()`) as { lines: number; h: number; lh: number; textW: number; boxW: number; panelW: number | null } | null
+  ok(!!subBox && subBox.h < subBox.lh * 1.6 && subBox.textW <= subBox.boxW + 1, `s3: the subline fits on one line inside the card at 1280 (${JSON.stringify(subBox)})`)
   ok(s1.hearth, `first load: the card wears the Carved Hearth (wood frame + parchment, .hearth-root inside [data-click-play]) (M515 s2)`)
   ok(!s1.pill, `first load: no 'Click to resume' pill beside it`)
   await waitGameSeconds(clk, 1.5, { minRealS: 1 })

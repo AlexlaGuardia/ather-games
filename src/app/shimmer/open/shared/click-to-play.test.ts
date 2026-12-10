@@ -41,6 +41,15 @@ async function main() {
   ok(/pointerEvents: 'none'/.test(card), 's2: clicks pass through the card to the game (the click that retires it)')
   ok(!/rgba\(12,16,20/.test(card), 's2: the dark pill styling is gone')
   ok(M.COPY.title.length > 0 && M.COPY.title.length <= 24 && M.COPY.sub.length > 0 && M.COPY.sub.length <= 60, 's2: short title, one short subline')
+  // 5. s3 words: COPY is the SIGNED lark batch 12-09d, MAIN lines, word for word (read from the canon file)
+  const canonP = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-09d.md'
+  let canon = ''; try { canon = readFileSync(canonP, 'utf8') } catch { /* no canon checkout here */ }
+  if (canon) {
+    ok(/^\*\*SIGNED by Alex/m.test(canon), 's3: batch 12-09d is signed')
+    const main = (key: string) => { const row = canon.split('\n').find(l => l.startsWith(`| \`${key}\``)); return row ? row.split('|').map(c => c.trim())[4] : null }
+    ok(main('click-play:title') === M.COPY.title, `s3: title = signed MAIN (${main('click-play:title')})`)
+    ok(main('click-play:sub') === M.COPY.sub, `s3: subline = signed MAIN (${main('click-play:sub')})`)
+  } else console.log('  (skip s3: canon file not on this box)')
   console.log(`click-to-play: ${pass} pass, ${fail} fail`)
   if (fail) process.exit(1)
 }

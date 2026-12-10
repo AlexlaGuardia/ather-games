@@ -4,7 +4,7 @@
 // card for the rest of the tab's session (sessionStorage, so the continent hop after the creator and a later reload keep it
 // retired); after that an unlocked screen shows the page's own 'Click to resume' pill as before. Pure half: click-to-play-state.ts.
 // s2 (review 12-09: 'a bigger dark pill, not a friendly CARD'): the card wears the Carved Hearth (wood frame, parchment, plaque
-// title) like every other panel: a short title + one subline saying what to press. Words = placeholders, @lark (COPY).
+// title) like every other panel: a short title + one subline saying what to press. Words = SIGNED lark 12-09d MAIN (COPY).
 import { useSyncExternalStore } from 'react'
 import { H, HearthFrame, hearthDisplay } from '../../ui/hearth'
 import { COPY, clickPlayed, subscribeClickPlayed } from './click-to-play-state'
