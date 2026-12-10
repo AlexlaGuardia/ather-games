@@ -92,7 +92,7 @@ try {
     return miss(fx, fz) <= miss(-fx, -fz) ? { x: fx, z: fz } : { x: -fx, z: -fz } }
   if (BODY && shop) {
     const H = await p.evaluate(() => (window as any).__spine?.spot?.()) as { x: number; z: number } | null, u = H && outOf(H)
-    if (H && u) { await clickIn(); await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), H.x + u.x * 5, H.z + u.z * 5, Math.atan2(u.x, u.z))   // footTp's yaw as --face uses it: facing the shop }
+    if (H && u) { await clickIn(); await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), H.x + u.x * 5, H.z + u.z * 5, Math.atan2(u.x, u.z)) }   // footTp's yaw as --face uses it: facing the shop
     ok(await waitFor(clk, drawn, { gameS: 6 }), 'M535 his figure is drawn at the manatech door (not an empty spot)')
     ok(await waitFor(clk, async () => ((await pose())?.lean ?? 0) > 0.2, { gameS: 6 }), `M535 bent over the casing from the street (${JSON.stringify(await pose())})`)
     await lockLook().catch(() => {}); await sleep(700); try { await p.screenshot({ path: `${out}/a2-hollis-street.jpg`, type: 'jpeg', quality: 82 }) } catch { /* slow frame */ }
