@@ -300,7 +300,7 @@ import { isRoom } from '../../world/builder-props'
 import { MorelBubble } from '../shared/morel-bubble'   // BETA M33: the glove's gem speaks (ammo)
 import { markMet } from '../shared/met'
 import { morelAtNode, useMorelHints } from '../shared/morel-hints'   // BETA M33 S2: stuck hints on the errand
-import { OpenOptions, useOptionsKeys, useOptionsOpen, setOptionsOpen, escForOptions } from '../options'
+import { OpenOptions, useOptionsKeys, useOptionsOpen, setOptionsOpen, escForOptions, isOptionsOpen } from '../options'
 import { useInv, setInv, getInv, hotbarEntries } from '../shared/bag'
 import { DeathPack, fallAndDrop, packLying } from './death-pack'
 import { withDewls } from './dewl'   // M159
@@ -2828,7 +2828,7 @@ function AtherSliceGame() {
       }
       const packTab = PACK_KEYS[e.code]   // I bag · J journal · P character: same key again closes; another switches tab
       if (packTab) { setPanel(p => p?.kind === 'pack' ? (p.tab === packTab ? null : { kind: 'pack', tab: packTab }) : p ? p : { kind: 'pack', tab: packTab }); return }
-      if (panel) return
+      if (panel || isOptionsOpen()) return   // M446: the Options menu open = no world E (a tent / door / talk never opens under it)
       const n = near.current
       if ((fade || fading.current) && e.code === 'KeyE' && !e.repeat && zone.kind === 'glade' && n?.kind === 'gate') { gateQueued.current = true; return }   // M172
       if (fade) return
