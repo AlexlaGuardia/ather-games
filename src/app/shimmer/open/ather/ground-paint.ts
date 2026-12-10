@@ -87,6 +87,18 @@ export function pathNear(gp: GroundPaint | null | undefined, x: number, z: numbe
   return false
 }
 
+/** BETA M525 (Alex 12-10 playtest: "the trees ... are kinda just growing everywhere.. can we keep them off anywhere the paths were
+ *  painted"): the Wilds' parse-time keep-out (wilds-world `keepOut`) with every point within WILDS_PATH_MARGIN of a painted path
+ *  cell added, so no generated tree (nor a node) stands on or right beside his paint. Ids still count (the M84 rule), so a prune
+ *  saved elsewhere keeps its tree; a regrow is the same tree on its own spot, so it never comes back onto a path. An empty layer
+ *  hands `base` back untouched. Reads the layer at CALL time (`gp` is a getter). */
+export const WILDS_PATH_MARGIN = 1.5   // m from a painted cell's edge
+export function pathKeepOut(gp: () => GroundPaint | null | undefined, base?: (x: number, z: number) => boolean, r = WILDS_PATH_MARGIN): ((x: number, z: number) => boolean) | undefined {
+  const g0 = gp()
+  if (!g0 || !Object.keys(g0).some(k => pathOf(g0[k]))) return base
+  return (x, z) => pathNear(gp(), x, z, r) || !!base?.(x, z)
+}
+
 /** junk-proof read of a layer's `gpaint` */
 export function cleanGroundPaint(j: unknown): GroundPaint {
   const raw = (j as { gpaint?: unknown } | null)?.gpaint, out: GroundPaint = {}

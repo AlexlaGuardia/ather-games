@@ -117,6 +117,7 @@ import { CrucibleQueue } from './crucible-queue-view'   // BETA M493 s7: ?crucib
 import { matchCode, matchParty, matchSearch } from './crucible-match'   // BETA M493 s6: the match room
 import { crucibleSquads } from './crucible-squads'
 import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, cityTowerSites, towersKeepOut, siteRect, CITY_TOWERS, type CityTowerSite, paintedLots, buildLotCity, onLot, lotCityFromUrl, LOT_CITY_SETTLEMENT_R, LOT_CITY_CHAMP_R, type City, type LotGrid } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
+import { pathKeepOut } from './ground-paint'   // M525: no Wilds tree on (or within 1.5 m of) a painted path
 import { CityView } from './city-view'
 import { pickLostGrounds, buildLostRuin, withLostGrounds, lostGroundsFromUrl, lostAtHub, lostGroundLabel, wakeRide, wakeAngle, awake, WAKE_MANA, type LostGround as LostSite, type LostRuin, type Wake } from './lost-grounds'   // M384 s1: ?lostgrounds=1
 import { LostGroundsView } from './lost-grounds-view'
@@ -607,6 +608,7 @@ function AtherSliceGame() {
       if (w.clear) { const base = w.clear; w.clear = (x, z) => base(x, z) || onCarnivalGround(x, z) }   // M384 carnival s1: no tree on the fair's ground
       await ensureEdits()   // M104: the live layer BEFORE the voids (its void brush cells are applied over the generated field)
       w.keepOut = zoneKeepOut(zoneClearRects(publishedZones(zonesJsonLive())))   // M84 11-30: a published zone's ground grows no tree / node
+      w.keepOut = pathKeepOut(groundPaintLive, w.keepOut)   // BETA M525 (Alex 12-10): nor a painted path (+1.5 m), Brightstead's streets and the Wilds' alike
       // BETA M502 s1 (?city=1, v2 map): Brightstead's lots = the unpainted blocks between Alex's painted streets (city.ts paintedLots);
       // like ?tower=1's city (M360 s7) the lots grow no Wilds tree / crystal / stone. M502 s6 (Alex 12-08): ON by default, ?city=0 = nothing here runs.
       if (lotCityFromUrl(location.search) && ather2FromUrl(location.search)) {
