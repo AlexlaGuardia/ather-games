@@ -1,7 +1,9 @@
 // BETA M537 (play, 12-10): the paused-game 'Click to resume' pill ([data-resume-pill]) hangs at the top centre under the compass, never
 // over a talking NPC's bubble / nameplate, the quest line (bottom centre) or the compass. Desktop 1280x800, non-owner, never the Wilds.
-// (A) the continent, spine newborn (act 1: the quest line is up): first click, then Esc -> the pill; clear of the objective + compass.
-// (B) the Ather Glade, no flag: a click, Esc, Greg's talk open -> the pill; clear of the talk bubble.
+// (A) the continent, a throwaway keeper seeded at act 4 (as m402-s4-gate-check: the quest line points at the Rune Hold gate): first click,
+//     then Esc -> the pill; clear of the quest line + compass. (s1b: was an act-1 newborn at the rune hold, which has no quest line up.)
+// (B) the Ather Glade, no flag: a click, Esc -> the pill; then Greg's talk open -> the pill is HIDDEN (ather/page.tsx draws it only with
+//     no panel open, so it can never sit on a talk). (s1b: was 'pill clears the bubble', which assumed the pill stays up in a talk.)
 //   npx tsx scripts/m537-resume-pill-check.mts [--url https://ather.games] [--out docs/looks/m537-2026-12-10]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
@@ -36,6 +38,16 @@ try {
   await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await born(p)
   ok(await poll(async () => /\/shimmer\/open\/continent/.test(p.url()), 120000), `newborn on the continent (${p.url()})`)
+  await p.waitForFunction(() => !!(window as any).__spine?.state(), { timeout: 240000 }).catch(() => {})
+  // SEED (this throwaway profile only): act 4, Hollis asked, the gate next (m402-s4-gate-check's seed): the quest line is up
+  const seeded = await p.evaluate(() => { let pre: string | null = null; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.spine.v1')) pre = k.slice(0, -'open.spine.v1'.length) }
+    if (pre === null) return false
+    localStorage.setItem(pre + 'open.spine.v1', JSON.stringify({ v: 1, act: 4, done: false, intro: true, runs: 1, best: 30, last: 30, verdict: null, arrived: true, noteRead: true, inspected: true, drove: true, galeHaven: true, hollis: true, gifted: false, told: false, piece: 0, glade: false, split: null }))
+    localStorage.setItem(pre + 'open.keeper.name.v1', 'Ash'); return true })
+  ok(seeded, 'seeded the throwaway keeper at act 4 (the quest line points at the gate)')
+  await p.goto(`${url}/shimmer/open/continent?at=rune-hold&hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__drive && !!(window as any).__spineGate, { timeout: 240000 }).catch(() => {})
+  await dismissStartCard(p).catch(() => false)
   const clk = await installGameClock(p)
   await waitFor(clk, async () => !!(await p.$('[data-click-play]')), { gameS: 60, capRealS: 400 })
   await p.mouse.click(640, 520); await waitGameSeconds(clk, 2, { minRealS: 1 })
@@ -44,7 +56,7 @@ try {
   const pillA = await rect(p, '[data-resume-pill]'), obj = await rect(p, '[data-hud="objective"]'), comp = await rect(p, '[data-hud="compass"]')
   ok(!!pillA && pillA.y + pillA.h < 800 * 0.35, `continent: the pill is up, high on the screen, out of the centre/talk band (${JSON.stringify(pillA)})`)
   ok(!!obj, `continent: the quest line is up for the shot (${JSON.stringify(obj)})`)
-  ok(clear(pillA, obj) && clear(pillA, comp), `continent: the pill clears the quest line + the compass (obj ${JSON.stringify(obj)}, compass ${JSON.stringify(comp)})`)
+  ok(!!pillA && !!obj && clear(pillA, obj) && clear(pillA, comp), `continent: the pill clears the quest line + the compass (obj ${JSON.stringify(obj)}, compass ${JSON.stringify(comp)})`)
   await p.screenshot({ path: `${out}/a-continent-pill-quest-1280.jpg`, type: 'jpeg', quality: 85 })
   ok(errs.length === 0, `continent: 0 page errors ${errs.join(' | ')}`)
 
@@ -60,12 +72,15 @@ try {
   await waitGameSeconds(clk2, 2, { minRealS: 1 }); await dismissStartCard(q).catch(() => false)
   await q.mouse.click(640, 520); await waitGameSeconds(clk2, 2, { minRealS: 1 })
   await q.evaluate('document.exitPointerLock && document.exitPointerLock()')
+  await waitFor(clk2, async () => !!(await rect(q, '[data-resume-pill]')), { gameS: 5, capRealS: 120 })
+  const pillB = await rect(q, '[data-resume-pill]')
+  ok(!!pillB && pillB.y + pillB.h < 800 * 0.35, `glade: paused, the pill is up, high, out of the centre/talk band (${JSON.stringify(pillB)})`)
   await q.evaluate(() => (window as any).__ather?.open?.('greg'))
-  await waitFor(clk2, async () => !!(await rect(q, '[data-talk-bubble]')) && !!(await rect(q, '[data-resume-pill]')), { gameS: 10, capRealS: 180 })
-  const pillB = await rect(q, '[data-resume-pill]'), bub = await rect(q, '[data-talk-bubble]')
-  ok(!!pillB && !!bub, `glade: the pill and Greg's talk bubble are both up (pill ${JSON.stringify(pillB)}, bubble ${JSON.stringify(bub)})`)
-  ok(clear(pillB, bub), 'glade: the pill clears the talk bubble')
-  ok(!!pillB && pillB.y + pillB.h < 800 * 0.35, 'glade: the pill sits high, out of the centre/talk band')
+  await waitFor(clk2, async () => !!(await rect(q, '[data-talk-bubble]')), { gameS: 10, capRealS: 180 })
+  await waitGameSeconds(clk2, 1, { minRealS: 1 })
+  const pillT = await rect(q, '[data-resume-pill]'), bub = await rect(q, '[data-talk-bubble]')
+  ok(!!bub, `glade: Greg's talk bubble is up (${JSON.stringify(bub)})`)
+  ok(!pillT, `glade: the pill is hidden while Greg talks, so it can never cover the talk (${JSON.stringify(pillT)})`)
   await q.screenshot({ path: `${out}/b-glade-pill-greg-talk-1280.jpg`, type: 'jpeg', quality: 85 })
   ok(errs2.length === 0, `glade: 0 page errors ${errs2.join(' | ')}`)
 } finally { await br.close() }

@@ -55,7 +55,7 @@ for (const [vw, vh] of [[1280, 800], [1920, 1080], [1366, 768]] as const) {
   ok(!overlapsCentre(r, vw, vh), `${vw}x${vh}: lifted, still out of the centre box`)
 }
 ok(promptPlace('wide', 1280, 800).bottom === PROMPT_DESK_BOTTOM && promptPlace('wide', 1280, 800, 0).bottom === PROMPT_DESK_BOTTOM, 'no objective: the stack where it was')
-ok(readFileSync(join(__dirname, '../trade-ui.tsx'), 'utf8').includes('bottom: OBJECTIVE_BOTTOM,'), 'trade-ui draws the objective line at OBJECTIVE_BOTTOM')
+ok(readFileSync(join(__dirname, 'quest-line.tsx'), 'utf8').includes('bottom: OBJECTIVE_BOTTOM,'), 'quest-line (M536, was trade-ui) draws the objective line at OBJECTIVE_BOTTOM')
 ok(/promptLift=\{objective \? objectiveLift\(\) : 0\}/.test(readFileSync(join(__dirname, '../continent/page.tsx'), 'utf8')), 'the continent lifts the prompts while its objective line is up')
 ok((hud.match(/<HudPrompts lines=\{allPrompts\} size=\{size\} vw=\{vw\} vh=\{vh\} lift=\{promptLift\} \/>/g) ?? []).length === 2, 'game-hud passes the lift in both layouts')
 
