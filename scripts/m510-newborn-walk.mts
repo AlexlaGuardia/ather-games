@@ -44,7 +44,7 @@ const RECORDER = `(function () {
     var o = document.querySelector('[data-open]')
     var s = {
       open: o ? { step: o.getAttribute('data-open'), who: (o.querySelector('[data-open-line]') || {}).getAttribute ? o.querySelector('[data-open-line]').getAttribute('data-open-line') : '', speaker: txt('[data-open-speaker]'), text: txt('[data-open-text]'), card: txt('[data-open-card]') } : null,
-      course: (function () { var h = document.querySelector('[data-course-hud]'); if (!h || !vis(h)) return null; return { mode: h.getAttribute('data-course-hud'), par: txt('[data-course-par]'), stops: txt('[data-course-stops]'), count: txt('[data-course-count]'), hint: txt('[data-course-hint]') } })(),
+      course: (function () { var h = document.querySelector('[data-course-hud]'); if (!h || !vis(h)) return null; return { mode: h.getAttribute('data-course-hud'), par: txt('[data-course-par]'), stops: txt('[data-course-stops]'), count: txt('[data-course-count]'), hint: txt('[data-course-hint]'), card: txt('[data-course-gate-card]') } })(),
       objective: txt('[data-hud="objective"]'), prompt: txt('[data-hud="prompt"]'), messages: txt('[data-hud="messages"]'),
       say: all('[data-say]'),
       talk: document.querySelector('[data-talk-bubble]') ? { name: txt('[data-talk-name]'), scene: txt('[data-talk-scene]'), bubble: txt('[data-talk-bubble]'), options: all('[data-talk-option]') } : null,
@@ -83,7 +83,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 const save = () => writeFileSync(`${out}/beats.json`, JSON.stringify({ beats, errs }, null, 1))
 const shot = async (name: string) => { const f = `beat-${String(++nShot).padStart(2, '0')}-${slug(name)}.jpg`; try { await p.screenshot({ path: `${out}/${f}`, type: 'jpeg', quality: 80 }) } catch { return '' } return f }
 const sumS = (s: any) => [s.open && `OPEN[${s.open.step}] ${s.open.speaker || s.open.who}: "${s.open.text}"${s.open.card ? ` CARD "${s.open.card}"` : ''}`,
-  s.course && `COURSEHUD[${s.course.mode}] ${s.course.par} ${s.course.stops}${s.course.count ? ` COUNT ${s.course.count}` : ''}${s.course.hint ? ` HINT "${s.course.hint}"` : ''}`,
+  s.course && `COURSEHUD[${s.course.mode}] ${s.course.par} ${s.course.stops}${s.course.count ? ` COUNT ${s.course.count}` : ''}${s.course.hint ? ` HINT "${s.course.hint}"` : ''}${s.course.card ? ` GATECARD "${s.course.card}"` : ''}`,
   s.talk && `TALK ${s.talk.name} | ${s.talk.bubble} | opts ${JSON.stringify(s.talk.options)}`, s.objective && `QUEST "${s.objective}"`, s.prompt && `PROMPT "${s.prompt}"`,
   s.messages && `MSG "${s.messages}"`, s.say?.length && `SAY ${JSON.stringify(s.say)}`, s.panels?.length && `PANELS ${s.panels.join(',')}`, s.overlay?.length && `OVERLAY ${s.overlay.join(',')}`].filter(Boolean).join(' · ')
 /** pull new beats from the page; screenshot the newest (a beat that came and went between reads is logged, not shot) */
