@@ -9,10 +9,17 @@
 //   &mode=batched    keepers past &far= m (default 40) are drawn as INSTANCES of 4 template figures (rigid-part instancing: the
 //                    keeper rig is rigid parts, so per-part instance matrices reproduce the clip pose exactly), no far shadows;
 //                    tracers + flashes are 2 InstancedMeshes
+//   &mode=lod        (M534 d) = batched + the far instances use a DECIMATED keeper (three SimplifyModifier at load, &ratio= of the
+//                    verts kept, default 0.18 = ~2.5 k tris vs ~25 k) + far keepers re-pose at HALF RATE (each far keeper on alternate
+//                    frames, its last instance matrices reused in between) + a far keeper's own hidden figure is not posed at all
+//   &cam=high        (default since d) camera raised 18 m over the city's south edge, looking down the wedge (every keeper in view,
+//                    over the walls); &cam=street = part (b)'s player-height camera in the centre street
 //   &gpu=webgpu      three's WebGPURenderer (three/webgpu) instead of WebGLRenderer; reports which backend it got
 //   &secs=60 &warm=5 measure window / warm-up (s)
 // Result: window.__m534 = { done, ...numbers } (scripts/m534-render-spike.mts reads it).
 import * as THREE from 'three'
+import { SimplifyModifier } from 'three/examples/jsm/modifiers/SimplifyModifier.js'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { buildCrucible, CRUCIBLE_SEED } from '../../shimmer/open/ather/crucible-map'
 import { CRUCIBLE_AIR } from '../../shimmer/open/ather/crucible-zone'
 import { buildKeeper, type KeeperBody } from '../../shimmer/open/shared/keeper-figure'
@@ -36,19 +43,31 @@ const pct = (a: number[], p: number) => { if (!a.length) return 0; const s = [..
 const med = (a: number[]) => pct(a, 0.5)
 
 // the camera stands as a player at the arena's centre street; every keeper runs inside its view wedge (the worst case: all on screen)
-const CAM = new THREE.Vector3(0, 4, 6), LOOK = new THREE.Vector3(0, 0.5, -50)
+const HIGH = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('cam') !== 'street'
+const CAM = HIGH ? new THREE.Vector3(0, 18, 12) : new THREE.Vector3(0, 4, 6), LOOK = HIGH ? new THREE.Vector3(0, 0, -50) : new THREE.Vector3(0, 0.5, -50)
 const Z0 = -8, Z1 = -130, HALF_TAN = 0.85 * 1.19
 function wedgePoint(r: () => number) { const z = Z0 + (Z1 - Z0) * Math.sqrt(r()), w = (CAM.z - z) * HALF_TAN; return new THREE.Vector3((r() * 2 - 1) * w, 0, z) }
 
 interface Keeper { host: THREE.Group; body: KeeperBody; gun: THREE.Group; pl: ClipPlayer; pose: ClipPose; scratch: ClipPose
-  pos: THREE.Vector3; yaw: number; target: THREE.Vector3; state: 'run' | 'aim'; left: number; nextShot: number; tpl: number }
+  pos: THREE.Vector3; yaw: number; target: THREE.Vector3; state: 'run' | 'aim'; left: number; nextShot: number; tpl: number; acc: number; cache: Float32Array | null }
+
+// M534 d: a decimated copy of one keeper mesh (normals dropped so mergeVertices can weld the faceted seams, colours kept, normals rebuilt)
+function decimate(src: THREE.BufferGeometry, ratio: number): THREE.BufferGeometry {
+  const g = src.clone(); g.deleteAttribute('normal'); if (g.attributes.uv) g.deleteAttribute('uv')
+  const m = mergeVertices(g, 1e-4), nv = m.attributes.position.count
+  const s = new SimplifyModifier().modify(m, Math.floor(nv * (1 - ratio)))
+  s.computeVertexNormals(); return s
+}
+const triCount = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attributes.position.count) / 3
 
 export async function runSpike(root: HTMLElement, status: (s: string) => void) {
   const q = new URLSearchParams(location.search)
-  const N = Math.max(1, Math.min(200, Number(q.get('n') ?? 90))), MODE = q.get('mode') === 'batched' ? 'batched' : 'game'
+  const N = Math.max(1, Math.min(200, Number(q.get('n') ?? 90)))
+  const MODE: 'game' | 'batched' | 'lod' = q.get('mode') === 'batched' ? 'batched' : q.get('mode') === 'lod' ? 'lod' : 'game'
+  const LOD = MODE === 'lod', RATIO = Number(q.get('ratio') ?? 0.18)
   const GPU = q.get('gpu') === 'webgpu' ? 'webgpu' : 'webgl', SECS = Number(q.get('secs') ?? 60), WARM = Number(q.get('warm') ?? 5), FAR = Number(q.get('far') ?? 40)
   const SHOTS_PER_S = Number(q.get('rate') ?? 1)
-  const out: Record<string, unknown> = { done: false, n: N, mode: MODE, gpu: GPU, secs: SECS, far: FAR, rate: SHOTS_PER_S }
+  const out: Record<string, unknown> = { done: false, n: N, mode: MODE, gpu: GPU, secs: SECS, far: FAR, rate: SHOTS_PER_S, cam: HIGH ? 'high' : 'street' }
   ;(window as unknown as { __m534: unknown }).__m534 = out
   const W = 1280, H = 800
 
@@ -111,7 +130,7 @@ export async function runSpike(root: HTMLElement, status: (s: string) => void) {
     b.host.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = true })
     scene.add(b.host)
     return { ...b, pl: newPlayer('run'), pose: restPose(), scratch: restPose(), pos, yaw: r() * Math.PI * 2, target: wedgePoint(r),
-      state: 'run', left: 2 + r() * 4, nextShot: r() * 2, tpl: i % 4 }
+      state: 'run', left: 2 + r() * 4, nextShot: r() * 2, tpl: i % 4, acc: 0, cache: null }
   })
   let meshesPerKeeper = 0; keepers[0].host.traverse(o => { if ((o as THREE.Mesh).isMesh) meshesPerKeeper++ })
   out.meshesPerKeeper = meshesPerKeeper
@@ -119,12 +138,17 @@ export async function runSpike(root: HTMLElement, status: (s: string) => void) {
   // ── batched: 4 template figures, every mesh of each an InstancedMesh (N capacity); far keepers write instance matrices ──
   type Tpl = { host: THREE.Group; body: KeeperBody; gun: THREE.Group; meshes: THREE.Mesh[]; inst: THREE.InstancedMesh[]; n: number }
   const tpls: Tpl[] = []
-  if (MODE === 'batched') for (let t = 0; t < 4; t++) {
+  const tl0 = performance.now(); let fullTris = 0, lodTris = 0
+  if (MODE !== 'game') for (let t = 0; t < 4; t++) {
     const b = build(looks[t]); const meshes: THREE.Mesh[] = []
     b.host.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh) })
-    const inst = meshes.map(m => { const im = new THREE.InstancedMesh(m.geometry, m.material, N); im.count = 0; im.frustumCulled = false; im.castShadow = false; scene.add(im); return im })
+    const inst = meshes.map(m => { const geo = LOD ? decimate(m.geometry, RATIO) : m.geometry
+      if (t === 0) { fullTris += triCount(m.geometry); lodTris += triCount(geo) }
+      const im = new THREE.InstancedMesh(geo, m.material, N); im.count = 0; im.frustumCulled = false; im.castShadow = false; scene.add(im); return im })
     tpls.push({ ...b, meshes, inst, n: 0 })
   }
+  if (MODE !== 'game') Object.assign(out, { trisPerKeeper: fullTris, farTrisPerKeeper: lodTris, lodBuildMs: Math.round(performance.now() - tl0) })
+  let tick = 0
 
   // ── shots: muzzle flash (60 ms) + tracer (120 m/s, 0.45 s) ──
   const flashGeo = new THREE.OctahedronGeometry(0.18, 0), tracerGeo = new THREE.BoxGeometry(0.04, 0.04, 1.4)
@@ -147,7 +171,9 @@ export async function runSpike(root: HTMLElement, status: (s: string) => void) {
   // ── the frame ──
   function step(dt: number, now: number) {
     for (const t of tpls) t.n = 0
-    for (const k of keepers) {
+    tick++
+    for (let ki = 0; ki < keepers.length; ki++) {
+      const k = keepers[ki]
       k.left -= dt
       if (k.state === 'run') {
         const dx = k.target.x - k.pos.x, dz = k.target.z - k.pos.z, d = Math.hypot(dx, dz)
@@ -160,9 +186,13 @@ export async function runSpike(root: HTMLElement, status: (s: string) => void) {
         k.yaw += Math.sin(now * 0.002 + k.tpl) * 1.2 * dt   // turning on the spot while aiming
         if (k.left <= 0) { k.state = 'run'; k.left = 2 + r() * 4 }
       }
-      applyClipPose(k.body.group, stepPlayer(k.pl, k.state === 'run' ? 'run' : 'aim', 1, dt, k.pose, k.scratch))
-      seatGun(k)
       k.host.position.set(k.pos.x, 0, k.pos.z); k.host.rotation.set(0, k.yaw, 0)
+      const isFar = MODE !== 'game' && tmpV.set(k.pos.x, 1, k.pos.z).distanceTo(CAM) > FAR
+      // lod: a far keeper re-poses on alternate frames (its parity), with the dt it skipped; a near one every frame
+      k.acc += dt
+      const repose = !LOD || !isFar || !k.cache || (tick + ki) % 2 === 0
+      if (repose) { stepPlayer(k.pl, k.state === 'run' ? 'run' : 'aim', 1, k.acc, k.pose, k.scratch); k.acc = 0 }
+      if (!LOD || !isFar) { applyClipPose(k.body.group, k.pose); seatGun(k) }   // lod: a hidden far figure is not posed
       // shots (more while aiming): ~SHOTS_PER_S on average
       k.nextShot -= dt
       if (k.nextShot <= 0) {
@@ -172,15 +202,20 @@ export async function runSpike(root: HTMLElement, status: (s: string) => void) {
         shots.push({ p, d, age: 0, flash: true }); shotsFired++
       }
       // batched: far = an instance of its template figure, posed by this keeper's clip
-      if (MODE === 'batched') {
-        const far = tmpV.set(k.pos.x, 1, k.pos.z).distanceTo(CAM) > FAR
+      if (MODE !== 'game') {
+        const far = isFar
         k.host.visible = !far
-        if (far) {
+        if (!far) k.cache = null
+        else {
           const t = tpls[k.tpl]
-          t.host.position.copy(k.host.position); t.host.rotation.copy(k.host.rotation)
-          applyClipPose(t.body.group, k.pose); seatGun(t)
-          t.host.updateMatrixWorld(true)
-          for (let j = 0; j < t.meshes.length; j++) t.inst[j].setMatrixAt(t.n, t.meshes[j].matrixWorld)
+          if (repose) {
+            t.host.position.copy(k.host.position); t.host.rotation.copy(k.host.rotation)
+            applyClipPose(t.body.group, k.pose); seatGun(t)
+            t.host.updateMatrixWorld(true)
+            if (LOD) { if (!k.cache) k.cache = new Float32Array(t.meshes.length * 16); for (let j = 0; j < t.meshes.length; j++) k.cache.set(t.meshes[j].matrixWorld.elements, j * 16) }
+            else for (let j = 0; j < t.meshes.length; j++) t.inst[j].setMatrixAt(t.n, t.meshes[j].matrixWorld)
+          }
+          if (LOD) for (let j = 0; j < t.meshes.length; j++) (t.inst[j].instanceMatrix.array as Float32Array).set(k.cache!.subarray(j * 16, j * 16 + 16), t.n * 16)
           t.n++
         }
       }
@@ -252,13 +287,17 @@ export async function runSpike(root: HTMLElement, status: (s: string) => void) {
     frames: iv.length, fps: +(iv.length / (iv.reduce((x, y) => x + y, 0) / 1000)).toFixed(1),
     p50: +med(iv).toFixed(1), p95: +pct(iv, 0.95).toFixed(1), p99: +pct(iv, 0.99).toFixed(1), cpuP50: +med(cpu).toFixed(2), cpuP95: +pct(cpu, 0.95).toFixed(2),
     calls: med(calls), callsMax: Math.max(...calls), tris: med(tris), trisMax: Math.max(...tris), tracers: med(tracersLive),
-    shotsPerS: +((shotsFired - shotsAtStart) / ((last - tm0) / 1000)).toFixed(1), nearAtEnd: MODE === 'batched' ? nearNow : N,
+    shotsPerS: +((shotsFired - shotsAtStart) / ((last - tm0) / 1000)).toFixed(1), nearAtEnd: MODE !== 'game' ? nearNow : N,
     gpuEst: gpuBytes(), threeMem: { ...renderer.info.memory }, jsHeapMB: mem ? +(mem.usedJSHeapSize / 2 ** 20).toFixed(1) : null,
     done: true,
   })
   status(`done: ${out.fps} fps`)
   // draw a few more frames, then STOP (an uncapped loop left running starves Page.captureScreenshot: the first edesk run hung on it)
+  // M534 d: the shot is read off the canvas IN the task that drew it (no preserveDrawingBuffer needed), so the harness never needs
+  // Page.captureScreenshot (which hung on the edesk in (b)); out.shot = a jpeg data URL
   let l2 = 0, more = 5
-  const idle = (now: number) => { const dt = l2 ? Math.min((now - l2) / 1000, 0.1) : 1 / 60; l2 = now; step(dt, now); renderer.render(scene, camera); if (--more > 0) requestAnimationFrame(idle) }
+  const idle = (now: number) => { const dt = l2 ? Math.min((now - l2) / 1000, 0.1) : 1 / 60; l2 = now; step(dt, now); renderer.render(scene, camera)
+    if (more === 5) { try { out.shot = renderer.domElement.toDataURL('image/jpeg', 0.8) } catch (e) { out.shot = 'error: ' + String(e).slice(0, 80) } }
+    if (--more > 0) requestAnimationFrame(idle) }
   requestAnimationFrame(idle)
 }
