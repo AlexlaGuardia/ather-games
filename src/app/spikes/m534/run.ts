@@ -12,8 +12,8 @@
 //   &mode=lod        (M534 d) = batched + the far instances use a DECIMATED keeper (three SimplifyModifier at load, &ratio= of the
 //                    verts kept, default 0.15 = ~2.7 k tris vs ~25 k) + far keepers re-pose at HALF RATE (each far keeper on alternate
 //                    frames, its last instance matrices reused in between) + a far keeper's own hidden figure is not posed at all
-//   &cam=high        (default since d) camera raised 40 m over the city's south edge, looking down the wedge (over the 24 m district
-//                    walls: the 18 m first try sat in a street canyon and the walls hid most keepers); &cam=street = part (b)'s player-height camera in the centre street
+//   &cam=high        (default since d) camera 27 m up INSIDE the NE chamber (the City is roofed by the Dawn floor at 30 m, and the
+//                    24 m chamber walls hide a chamber from the street), looking down its length; keepers spawn in that chamber in view; &cam=street = part (b)'s player-height camera in the centre street
 //   &gpu=webgpu      three's WebGPURenderer (three/webgpu) instead of WebGLRenderer; reports which backend it got
 //   &secs=60 &warm=5 measure window / warm-up (s)
 // Result: window.__m534 = { done, ...numbers } (scripts/m534-render-spike.mts reads it).
@@ -44,9 +44,11 @@ const med = (a: number[]) => pct(a, 0.5)
 
 // the camera stands as a player at the arena's centre street; every keeper runs inside its view wedge (the worst case: all on screen)
 const HIGH = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('cam') !== 'street'
-const CAM = HIGH ? new THREE.Vector3(0, 40, 20) : new THREE.Vector3(0, 4, 6), LOOK = HIGH ? new THREE.Vector3(0, 0, -65) : new THREE.Vector3(0, 0.5, -50)
+const CAM = HIGH ? new THREE.Vector3(110, 27, -30) : new THREE.Vector3(0, 4, 6), LOOK = HIGH ? new THREE.Vector3(110, 0, -110) : new THREE.Vector3(0, 0.5, -50)
 const Z0 = -8, Z1 = -130, HALF_TAN = 0.85 * 1.19
-function wedgePoint(r: () => number) { const z = Z0 + (Z1 - Z0) * Math.sqrt(r()), w = (CAM.z - z) * HALF_TAN; return new THREE.Vector3((r() * 2 - 1) * w, 0, z) }
+function wedgePoint(r: () => number) {
+  if (HIGH) { const z = -48 + (-194 + 48) * Math.sqrt(r()), w = Math.min(84, (CAM.z - z) * 1.0); return new THREE.Vector3(CAM.x + (r() * 2 - 1) * w, 0, z) }   // inside the NE chamber
+  const z = Z0 + (Z1 - Z0) * Math.sqrt(r()), w = (CAM.z - z) * HALF_TAN; return new THREE.Vector3((r() * 2 - 1) * w, 0, z) }
 
 interface Keeper { host: THREE.Group; body: KeeperBody; gun: THREE.Group; pl: ClipPlayer; pose: ClipPose; scratch: ClipPose
   pos: THREE.Vector3; yaw: number; target: THREE.Vector3; state: 'run' | 'aim'; left: number; nextShot: number; tpl: number; acc: number; cache: Float32Array | null }
@@ -109,7 +111,7 @@ export async function runSpike(root: HTMLElement, status: (s: string) => void) {
   city.castShadow = city.receiveShadow = true; city.computeBoundingSphere(); scene.add(city)
   out.cityParts = c.parts.length
   scene.add(new THREE.HemisphereLight('#e9e4d8', '#3d3b37', 1.1), new THREE.AmbientLight(0xffffff, 0.25))
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(60, 120, -10); sun.target.position.set(0, 0, -50)
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.copy(LOOK).add(new THREE.Vector3(60, 120, 40)); sun.target.position.copy(LOOK)
   sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024)
   Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 400 }); sun.shadow.camera.updateProjectionMatrix()
   scene.add(sun, sun.target)
