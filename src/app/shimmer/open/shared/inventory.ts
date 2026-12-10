@@ -35,6 +35,8 @@ export interface ItemDef {
   /** how many fit in one slot */
   stack: number
   kind: 'gun' | 'placeable' | 'material' | 'tool'
+  /** lark 12-06a §4 (SIGNED 12-10): the name for many, where it differs; absent = the name stays as it is (mass names: Blankstone, Shard Salt) */
+  plural?: string
 }
 export const OPEN_ITEMS: Record<string, ItemDef> = {
   repeater: { name: 'Repeater', blurb: 'A sidearm. Twelve to a clip, E reloads. Only the Wilds give it work.', icon: '/open/icons/repeater.svg', stack: 1, kind: 'gun' },
@@ -62,7 +64,7 @@ const FORESTRY = {
   dawnwood_plank: wood('Dawnwood Plank', 'Ancient wood that holds warmth. Building with it feels permanent.'),
   crystallized_sap: wood('Crystallized Sap', "Sap so old it's hardened into amber crystal. Contains raw mana."),
   // what a prune pays (forestry.ts): raw logs to refine, and rarely a sapling to plant
-  goldwood_log: wood('Goldwood Log', 'Warm golden wood, fresh off the tree. Refine it into planks or bark.'),
+  goldwood_log: { ...wood('Goldwood Log', 'Warm golden wood, fresh off the tree. Refine it into planks or bark.'), plural: 'Goldwood Logs' },
   shimmeroak_log: wood('Shimmeroak Log', 'Heavy, rippled wood. Refine it into planks or amber sap.'),
   starwillow_log: wood('Starwillow Log', 'Springy wood that still glows at the cut. Refine it into branches or sap.'),
   dawnwood_log: wood('Dawnwood Log', 'Ancient wood that holds warmth. Refine it into planks or crystallized sap.'),
@@ -310,6 +312,13 @@ function keysDef(id: string): ItemDef | null {
   return { name: `${m.name} keys`, blurb: '', icon: '', stack: 1, kind: 'material' }
 }
 export const itemDef = (id: string): ItemDef => OPEN_ITEMS[id] ?? keysDef(id) ?? gradedDef(id) ?? alcDef(id) ?? fruitDef(id) ?? dishDef(id) ?? { name: id.replace(/_/g, ' '), blurb: '', icon: '', stack: 99, kind: 'material' }
+
+/** lark 12-06a §4 MAIN (SIGNED 12-10, athernyx 5e08f0d): a counted item in a line. One = the word 'one' + the name; many = the figure + the
+ *  item's plural (none set = the name unchanged). Stacks join with 'and' (two) or commas with 'and' before the last (three or more). */
+export const countedItem = (s: Stack) => s.n === 1 ? `one ${itemDef(s.id).name}` : `${s.n} ${itemDef(s.id).plural ?? itemDef(s.id).name}`
+export const joinAnd = (xs: readonly string[]) => xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`
+/** the teacher's hand-over (glade-teach-pads-view.tsx): 'Hazel hands you one Goldwood Log.' / 'Hazel hands you 4 Goldwood Logs.' */
+export const handOverLine = (who: string, gave: readonly Stack[]) => `${who} hands you ${joinAnd(gave.map(countedItem))}.`
 
 export const HOTBAR = 8, BAG = 24, SLOTS = HOTBAR + BAG
 export type Stack = { id: string; n: number }

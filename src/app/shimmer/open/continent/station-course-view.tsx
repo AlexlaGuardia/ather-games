@@ -16,7 +16,7 @@ import { stepSights, dropSights } from '../gun-range'   // BETA M433: the one AD
 import { COURSE_PAR, courseOpen, finishRun, fmtPar, fmtTime, scoredTime } from '../shared/spine'   // labels SIGNED (athernyx 96224c1)
 import { getSpine, putSpine, setSpineRunning, setSpineSpot, useSpine } from '../shared/spine-store'
 import { T1_START } from '../shared/station-course-lines'
-import { REPEATER_HUD_MOUSE, REPEATER_HUD_PAD } from '../shared/station-open-lines'
+import { REPEATER_HUD_MOUSE, repeaterHudPad } from '../shared/station-open-lines'
 import { padKindNow } from '../shared/pad-bridge'
 import { VEYRA_NAME } from '../shared/veyra-lines'
 import { startRun, stepRun, runFinished, hitPlate, missedPlates, plateAt, freshGate, stepGate, countShown, gameDt, stopsOf, type Course, type Run, type StartGate } from './station-course'
@@ -239,7 +239,7 @@ export function StationCourse({ course, ground, focus }: { course: Course; groun
     if (armed || run.current || (handed && s.runs === 0)) {
       const st = stopsOf(course, run.current)
       putRunHud({ time: fmtTime(run.current ? now - run.current.t0 : 0), par: fmtPar(COURSE_PAR), stops: `${st.done}/${st.of}`, count: countShown(gate.current),
-        hint: s.runs === 0 ? (padKindNow() ? REPEATER_HUD_PAD : REPEATER_HUD_MOUSE) : null, running: !!run.current, armed: armed || !!run.current,
+        hint: s.runs === 0 ? (padKindNow() ? repeaterHudPad(padKindNow()) : REPEATER_HUD_MOUSE) : null, running: !!run.current, armed: armed || !!run.current,
         card: gateCardOn({ armedS: armedS.current, counting: countShown(gate.current) !== null, running: !!run.current }) ? COURSE_GATE_CARD : null })
     } else putRunHud(null)
     const G = gun.current

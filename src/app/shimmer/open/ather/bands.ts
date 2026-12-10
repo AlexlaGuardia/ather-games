@@ -23,8 +23,9 @@ export interface BandGrid {
 }
 
 export const BAND_IDS: readonly BandId[] = [1, 2, 3, 4, 5]
-/** plain direction labels only (Magii 6f831ab: no band names) */
-export const BAND_LABEL: Record<BandId, string> = { 1: 'South', 2: 'The Spine', 3: 'Northwest', 4: 'Northeast', 5: 'East' }
+/** plain direction labels only (Magii 6f831ab: no band names). Lark 12-06a §3 (SIGNED 12-10): owner-only overlay words, never in front of
+ *  a player (the player map names the six regions from regions.json) and never 'The Spine' (a mortal place) */
+export const BAND_LABEL: Record<BandId, string> = { 1: 'South', 2: 'Middle', 3: 'Northwest', 4: 'Northeast', 5: 'East' }
 /** the plan sketch's band colours (sRGB 0..255), docs/looks/m395-2026-12-03/bands-sketch.png */
 export const BAND_RGB: Record<BandId, [number, number, number]> = { 1: [214, 190, 120], 2: [150, 115, 165], 3: [110, 160, 200], 4: [70, 190, 120], 5: [55, 125, 70] }
 /** how far the ground's own colour goes toward its band's colour (3D ground) */

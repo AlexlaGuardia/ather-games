@@ -72,7 +72,7 @@ export function chordMates(peers: Iterable<{ id: string; name: string; x: number
 export const matesOnCompass = (mates: readonly ChordMate[], me: { x: number; z: number } | null | undefined) => mates.filter(m => onCompass(m.x, m.z, me))
 /** the plate over a ping: whose it is and how far (whole metres) */
 export function pingLabel(p: Ping, me: { x: number; z: number } | null): string {
-  const who = p.mine ? 'You' : p.name || 'A mate'
+  const who = p.mine ? 'You' : p.name || 'A keeper'
   return me ? `${who} · ${Math.round(Math.hypot(p.x - me.x, p.z - me.z))} m` : who
 }
 /** where a ray from `o` along `d` first meets the ground (a heightfield), or null within `reach` metres.

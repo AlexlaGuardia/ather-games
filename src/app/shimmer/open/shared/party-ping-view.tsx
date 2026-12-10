@@ -34,9 +34,9 @@ export function liveMates(): ChordMate[] {
  *  CHORD_COMPASS_RANGE_M, the fold map + minimap show all) and, since s3, each chord mate in the same range, as a pip in
  *  their chord colour (title = their name; a ping's title ends 'ping') */
 export const pingMarks = (me: { x: number; z: number } | null) => {
-  const pm = seenPings(now()).filter(p => onCompass(p.x, p.z, me)).map(p => ({ x: p.x, z: p.z, color: chordColour(p.from), title: p.mine ? 'your ping' : `${p.name || 'a mate'}'s ping` }))
+  const pm = seenPings(now()).filter(p => onCompass(p.x, p.z, me)).map(p => ({ x: p.x, z: p.z, color: chordColour(p.from), title: p.mine ? 'your ping' : `${p.name || 'a keeper'}'s ping` }))
   const mm = matesOnCompass(liveMates(), me)
-  return mm.length ? [...pm, ...mm.map(m => ({ x: m.x, z: m.z, color: chordColour(m.id), title: m.name || 'a mate' }))] : pm
+  return mm.length ? [...pm, ...mm.map(m => ({ x: m.x, z: m.z, color: chordColour(m.id), title: m.name || 'a keeper' }))] : pm
 }
 
 const SHOWN = new Set<string>()

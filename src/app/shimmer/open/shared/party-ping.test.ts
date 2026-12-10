@@ -88,9 +88,12 @@ else {
   const row = (id: string) => readFileSync(BATCH, 'utf8').split('\n').find(l => l.startsWith(`| ${id} |`))?.split(' | ')[3]?.match(/`([^`]+)`/g)?.map(s => s.slice(1, -1)) ?? []
   ok(row('P1')[0] === PING_MAP_HINT, `P1 signed map hint ("${row('P1')[0]}")`)
   ok(row('P2')[0] === pingKey?.label, `P2 signed key-list line ("${row('P2')[0]}")`)
-  ok(row('P3')[0] === pingLabel(p('x', 1, 0, 0, true), null) && row('P4')[0] === pingLabel({ ...p('x', 1), name: '' }, null), `P3/P4 plates "${row('P3')[0]}" / "${row('P4')[0]}"`)
+  // M528: lark 12-06a §6 (SIGNED 12-10) moved the nameless fallback 'A mate' -> 'A keeper' (P4 + P5b's fallback); the rest of the batch stands
+  const L6 = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-06a.md', 'utf8').split('\n')
+  const r6 = (k: string, nth: number) => L6.filter(l => l.startsWith(`| \`${k}\``))[nth]?.split(' | ')[3]?.match(/`([^`]+)`/g)?.map(s => s.slice(1, -1)) ?? []
+  ok(row('P3')[0] === pingLabel(p('x', 1, 0, 0, true), null) && r6('party-ping.ts:75', 1)[0] === pingLabel({ ...p('x', 1), name: '' }, null), `P3/P4 plates "${row('P3')[0]}" / "${r6('party-ping.ts:75', 1)[0]}" (12-06a)`)
   const src = ['./party-ping-map.tsx', './party-ping-view.tsx'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8'))
-  const [p5a, p5b, p5bFallback] = [row('P5a')[0], row('P5b')[0], row('P5b')[1]]
+  const [p5a, p5b, p5bFallback] = [row('P5a')[0], row('P5b')[0], r6('party-ping-map.tsx:42', 1)[1]]
   ok(!!p5a && !!p5b && !!p5bFallback && src.every(s => s.includes(`p.mine ? '${p5a}' : \`\${p.name || '${p5bFallback.replace(/'s ping$/, '')}'}'s ping\``)) && p5b === "${name}'s ping",
     `P5 pin titles '${p5a}' / '${p5b}' (fallback '${p5bFallback}') in the map + the view`)
 }

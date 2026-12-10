@@ -39,7 +39,7 @@ export function MapPings({ x0, z0, span }: { x0: number; z0: number; span: numbe
       {live.filter(p => p.x >= x0 && p.x <= x0 + span && p.z >= z0 && p.z <= z0 + span).map(p => {
         const col = chordColour(p.from)
         return (
-          <div key={`${p.from}:${p.at}`} data-ping-pin={p.from} title={p.mine ? 'your ping' : `${p.name || 'a mate'}'s ping`} style={{
+          <div key={`${p.from}:${p.at}`} data-ping-pin={p.from} title={p.mine ? 'your ping' : `${p.name || 'a keeper'}'s ping`} style={{
             position: 'absolute', left: `${((p.x - x0) / span) * 100}%`, top: `${((p.z - z0) / span) * 100}%`, width: 16, height: 16, margin: -8,
             borderRadius: 16, background: col, border: '2px solid #fff', boxShadow: `0 0 0 3px ${col}66, 0 0 10px ${col}`,
             opacity: pingAlpha(p.at, now()), pointerEvents: 'none',
@@ -47,7 +47,7 @@ export function MapPings({ x0, z0, span }: { x0: number; z0: number; span: numbe
         )
       })}
       {mates.filter(m => m.x >= x0 && m.x <= x0 + span && m.z >= z0 && m.z <= z0 + span).map(m => (   // M397: the map icon family (hover = their name)
-        <MapIcon key={`mate:${m.id}`} kind="mate" fill={chordColour(m.id)} tip={m.name || 'a mate'} label={m.name || undefined} data={{ 'data-mate-pin': m.id }}
+        <MapIcon key={`mate:${m.id}`} kind="mate" fill={chordColour(m.id)} tip={m.name || 'a keeper'} label={m.name || undefined} data={{ 'data-mate-pin': m.id }}
           at={{ left: `${((m.x - x0) / span) * 100}%`, top: `${((m.z - z0) / span) * 100}%` }} />
       ))}
     </>

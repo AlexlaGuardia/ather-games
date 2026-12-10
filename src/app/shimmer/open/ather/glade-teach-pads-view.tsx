@@ -16,7 +16,7 @@ import { VISIT_KIND, handStarter, visitRoom, visitStation, visitTick, visitWorks
 import { getInv, setInv } from '../shared/bag'
 import { CROPS, type CropId } from './farming'
 const CROP_NAME = (c: CropId) => CROPS[c].name
-import { itemDef, type Stack } from '../shared/inventory'
+import { itemDef, handOverLine, type Stack } from '../shared/inventory'
 import { hudSay } from '../shared/hud-say'
 import { padFarm, padBed, padPlant, padHarvest, handSeed, bagSeeds } from './visit-farm'
 import { useInv } from '../shared/bag'
@@ -57,7 +57,7 @@ function useVisitHost(pad: PadId, onMade: () => void): StationHost | null {
     }
   }, [pad])
 }
-const gaveLine = (who: string, gave: readonly Stack[]) => `${who} hands you ${gave.map(g => `${g.n} ${itemDef(g.id).name}`).join(' and ')}.`   // plain label, @lark
+const gaveLine = (who: string, gave: readonly Stack[]) => handOverLine(who, gave)   // lark 12-06a §4 MAIN (shared/inventory.ts)
 
 /** E at a pad. A pad with a station: the real bench (visiting) + the teacher's line under it; the first real craft = the done
  *  line (the Rinn pad's = Yarrow's worn rinstick too). The Herb pad (no visiting farm yet): the s1 lesson panel. */

@@ -564,7 +564,7 @@ export function GameOverOverlay({ state, onPlayAgain, marksDelta, walletBalance,
         </p>
         <p className="text-text-faint text-xs text-center mb-6">
           {falseCaller
-            ? `${falseCallerIdx === seat ? 'You' : falseCaller.name} called on an incomplete hand — −50.`
+            ? `${falseCallerIdx === seat ? 'You call' : `${falseCaller.name} calls`} Magi too soon. −50!`   /* lark 12-06a :206 MAIN (M528) */
             : caller
             ? `${state.calledBy === seat ? 'You' : caller.name} completed three sets first.`
             : 'The deck ran out — most points wins.'}

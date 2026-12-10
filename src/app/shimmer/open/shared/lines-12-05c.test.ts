@@ -66,7 +66,9 @@ ok(!/'Repeater · click fires'/.test(src('../continent/station-course-view.tsx')
 ok(L.REPEATER_HUD_TTL >= 5, `the Repeater line lives ${L.REPEATER_HUD_TTL} s (>= 5)`)
 // M432 s5 F7 (the M510 newborn walk): the line moved to the course's run HUD, up from the gate arming for the WHOLE first run
 // (it was an item line said at the run's start for REPEATER_HUD_TTL); the words are the same signed lines, by device
-ok(/hint: s\.runs === 0 \? \(padKindNow\(\) \? REPEATER_HUD_PAD : REPEATER_HUD_MOUSE\) : null/.test(src('../continent/station-course-view.tsx')), 'the course shows it on the run HUD for the whole first run')
+// M528 (lark 12-06a §2): the pad form now goes by family (repeaterHudPad: PlayStation R2/L2, else the signed Xbox line, still REPEATER_HUD_PAD)
+ok(/hint: s\.runs === 0 \? \(padKindNow\(\) \? repeaterHudPad\(padKindNow\(\)\) : REPEATER_HUD_MOUSE\) : null/.test(src('../continent/station-course-view.tsx')), 'the course shows it on the run HUD for the whole first run')
+ok(L.repeaterHudPad('xbox') === L.REPEATER_HUD_PAD && L.repeaterHudPad(null) === L.REPEATER_HUD_PAD, 'a non-PlayStation pad keeps the signed 12-05e line')
 
 console.log(`lines-12-05c: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

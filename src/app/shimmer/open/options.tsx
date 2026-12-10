@@ -49,7 +49,7 @@ function Toggle({ label, on, onFlip, sub, id }: { label: string; on: boolean; on
 }
 
 /** BETA M459 s1: a 2-decimal look setting: a slider in 0.01 steps beside a typed box (settings.ts holds it to 2 decimals).
- *  Words for @lark (placeholders): 'mouse', 'horizontal', 'vertical', 'aim (ADS)', 'Raw mouse input' + its sub line. */
+ *  Mouse rows: lark 12-06a §1 MAIN, SIGNED 12-10 (athernyx 5e08f0d), asserted by shared/lines-12-06a.test.ts. */
 function SensRow({ id, label, value, range, onChange }: { id: string; label: string; value: number; range: readonly [number, number]; onChange: (v: number) => void }) {
   return (
     <label data-setting={id} className="flex items-center gap-2 text-[13px] font-semibold hk-ink">
@@ -292,11 +292,11 @@ export function OpenOptions({ onClose, keys = WALK_KEYS, extraGame, inGarden = f
         </>}
         controls={<>
           <OptionHead>Look</OptionHead>
-          <SensRow id="mouseSens" label="mouse" range={MOUSE_SENS_RANGE} value={s.mouseSens} onChange={v => setSettings({ mouseSens: v })} />
-          <SensRow id="mouseSensX" label="horizontal" range={AXIS_SENS_RANGE} value={s.mouseSensX} onChange={v => setSettings({ mouseSensX: v })} />
-          <SensRow id="mouseSensY" label="vertical" range={AXIS_SENS_RANGE} value={s.mouseSensY} onChange={v => setSettings({ mouseSensY: v })} />
-          <SensRow id="adsMouseSens" label="aim (ADS)" range={ADS_SENS_RANGE} value={s.adsMouseSens} onChange={v => setSettings({ adsMouseSens: v })} />
-          <Toggle id="rawMouse" label="Raw mouse input" sub="skips the system's pointer acceleration (when the browser allows it)" on={s.rawMouse} onFlip={() => setSettings({ rawMouse: !s.rawMouse })} />
+          <SensRow id="mouseSens" label="mouse speed" range={MOUSE_SENS_RANGE} value={s.mouseSens} onChange={v => setSettings({ mouseSens: v })} />
+          <SensRow id="mouseSensX" label="left and right" range={AXIS_SENS_RANGE} value={s.mouseSensX} onChange={v => setSettings({ mouseSensX: v })} />
+          <SensRow id="mouseSensY" label="up and down" range={AXIS_SENS_RANGE} value={s.mouseSensY} onChange={v => setSettings({ mouseSensY: v })} />
+          <SensRow id="adsMouseSens" label="while aiming" range={ADS_SENS_RANGE} value={s.adsMouseSens} onChange={v => setSettings({ adsMouseSens: v })} />
+          <Toggle id="rawMouse" label="Raw mouse input" sub="the view turns as far as your hand moves, fast or slow (when the browser allows it)" on={s.rawMouse} onFlip={() => setSettings({ rawMouse: !s.rawMouse })} />
           <OptionSlider label="touch" min={SENS_RANGE[0]} max={SENS_RANGE[1]} step={0.05} value={s.touchSens} onChange={v => setSettings({ touchSens: v })} format={v => `${v.toFixed(2)}×`} />
           <Toggle id="invertY" label="Invert look up / down" on={s.invertY} onFlip={() => setSettings({ invertY: !s.invertY })} />
           <OptionRow onClick={resetSettings} label="Reset look settings" tail="defaults" />

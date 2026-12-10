@@ -64,5 +64,8 @@ export const menuCardPad = (kind: PadKind | null) => `Press "${padName('START', 
 // ── lark 12-05e: station:course-repeater-hud (the run starts, the Repeater goes in hand), by the active device ──
 export const REPEATER_HUD_MOUSE = 'Repeater · click fires, right click aims'
 export const REPEATER_HUD_PAD = 'Repeater · "Right Trigger" fires, "Left Trigger" aims'
+/** lark 12-06a §2 MAIN (SIGNED 12-10, athernyx 5e08f0d): the PlayStation form; every other controller keeps the signed Xbox line */
+export const REPEATER_HUD_PAD_PS = 'Repeater · "R2" fires, "L2" aims'
+export const repeaterHudPad = (kind: PadKind | null) => kind === 'playstation' ? REPEATER_HUD_PAD_PS : REPEATER_HUD_PAD
 /** seconds the Repeater line stays up (an instruction; the item line's own 1.8 s is for a slot name, gone before it is read) */
 export const REPEATER_HUD_TTL = 6
