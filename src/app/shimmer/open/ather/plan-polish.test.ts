@@ -5,7 +5,7 @@
 //  (4) the plan card's header fits one line (plan-ui.ts planCardHead / PLAN_HEAD_STYLE)
 import { hudSay, linesAt, _resetSay, setSayScope, sayScope, SCOPE_TTL, setSayPlace, sayPlace, subscribe } from '../shared/hud-say'
 import { clipRunToHeld, runKeys, canLay } from './plot-walls'
-import { CAT_SUB, CAT_HEAD, CAT_PAD, planCardHead, PLAN_HEAD_FIT, PLAN_HEAD_STYLE } from './plan-ui'
+import { CAT_SUB, CAT_HEAD, CAT_HEAD_H, CAT_PAD, planCardHead, PLAN_HEAD_FIT, PLAN_HEAD_STYLE } from './plan-ui'
 
 let pass = 0
 const fails: string[] = []
@@ -47,6 +47,7 @@ _resetSay()
 // ── (2) Catalog card + header ─────────────────────────────────────────────────────────────────────────────────────
 ok(CAT_SUB.whiteSpace !== 'nowrap' && CAT_SUB.textOverflow !== 'ellipsis' && CAT_SUB.overflow !== 'hidden', 'a card line wraps, never cut with an ellipsis')
 ok(CAT_HEAD.position === 'sticky' && CAT_HEAD.top === -CAT_PAD, 'tabs + Floor toggle pinned flush with the panel top')
+ok(CAT_HEAD_H >= 44, 'the list scroll-pads past the pinned row (a card brought into view is not under it)')
 ok(!!CAT_HEAD.background && CAT_HEAD.background !== 'transparent', 'the pinned row is opaque (cards scroll under it)')
 
 // ── (3) wall across the plot edge ─────────────────────────────────────────────────────────────────────────────────

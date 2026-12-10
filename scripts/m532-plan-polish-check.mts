@@ -223,9 +223,13 @@ await beat('2b-catalog-scrolled', 'the Catalog scrolled to the bottom: tabs + Fl
 // switch tab from the bottom of the list (the pinned row works)
 await click('[data-cat-tab="exterior"]'); ok((await st())?.catalog === 'exterior', 'a tab clicked at the bottom of the list works')
 await click('[data-cat-tab="homes"]')
+log('tab after homes click:', (await st())?.catalog)
 
 // ── (3) a wall across the plot's east edge ──
+const hh = await p.evaluate(() => Math.round((document.querySelector('[data-cat-head]') as HTMLElement | null)?.getBoundingClientRect().height ?? -1)); log('pinned row height', hh)
+await p.evaluate(() => { const c = document.querySelector('[data-catalog]') as HTMLElement | null; if (c) c.scrollTop = c.scrollHeight })   // a card from the bottom of the list: brought into view, it lands clear of the pinned row
 await pickCard('walls:goldwood'); await sleep(400)
+ok((await st())?.tool === 'walls', `the Walls card picked from a scrolled list (tool=${(await st())?.tool}; pinned row ${hh} px)`)
 const zE = S!.z + 1
 await view(EDGE_X - 2, zE)
 const w0 = await draftWalls()

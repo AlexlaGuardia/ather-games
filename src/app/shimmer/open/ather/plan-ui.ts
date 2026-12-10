@@ -8,6 +8,8 @@ import type { CSSProperties } from 'react'
 export const CAT_SUB: CSSProperties = { display: 'block', fontSize: 10.5, lineHeight: 1.25, opacity: 0.75, whiteSpace: 'normal', overflowWrap: 'anywhere' }
 /** the Catalog's tab row + Floor toggle: sticky inside the panel (its padding is 10, so it pins flush with the panel's top) */
 export const CAT_PAD = 10
+/** the pinned row's height + a little: the panel's scroll-padding, so a card brought into view lands below it, not under it */
+export const CAT_HEAD_H = 52
 export const CAT_HEAD: CSSProperties = {
   display: 'flex', alignItems: 'flex-end', gap: 10, minWidth: 0, position: 'sticky', top: -CAT_PAD, zIndex: 2,
   margin: `-${CAT_PAD}px -${CAT_PAD}px 0`, padding: `${CAT_PAD}px ${CAT_PAD}px 2px`, background: 'rgb(253,249,238)', borderRadius: '14px 14px 0 0',

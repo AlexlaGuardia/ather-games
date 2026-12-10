@@ -20,7 +20,7 @@ import { setCradle } from './sorbz-cradle'   // BETA M333
 import { ALBUMS, sorbzItem, sorbzLabel, albumOfItem, CRADLE_SET, CRADLE_CHANGE, CRADLE_TAKE_OUT, CRADLE_EMPTY, CRADLE_IDLE, cradleSetToast, CRADLE_OUT_TOAST } from '../shared/sorbz'
 import { countOf, itemDef, give, makeBait, BAIT_FROM, baitYield, HOTBAR, SLOTS, type Stack, type Inv } from '../shared/inventory'
 import { hudSay, setSayPlace } from '../shared/hud-say'
-import { CAT_SUB, CAT_HEAD, planHead, planCardHead, PLAN_HEAD_STYLE } from './plan-ui'
+import { CAT_SUB, CAT_HEAD, CAT_HEAD_H, planHead, planCardHead, PLAN_HEAD_STYLE } from './plan-ui'
 import { landContractsNow } from '../business/contracts'   // M115 s2: season-contract deliveries land in the bank
 import { GROUND_Y, squareAt, sqId, loadGarden, plotHeightAt, GREG } from './plot'
 import { forestryLevel, openLevel } from './forestry'
@@ -846,7 +846,7 @@ function Catalog({ onPick, onRoom }: { onPick: () => void; onRoom?: (k: TablePic
   )
   const kinds = Object.entries(stored ?? {}).filter(([, e]) => e.n > 0)
   return (
-    <div data-catalog data-tab={tab} style={{ display: 'grid', gap: 8, padding: '10px', borderRadius: 14, background: 'rgba(255,250,235,.9)', boxShadow: '0 2px 10px rgba(0,0,0,.25)', maxHeight: '52vh', overflowY: 'auto' }}>
+    <div data-catalog data-tab={tab} style={{ display: 'grid', gap: 8, padding: '10px', borderRadius: 14, background: 'rgba(255,250,235,.9)', boxShadow: '0 2px 10px rgba(0,0,0,.25)', maxHeight: '52vh', overflowY: 'auto', scrollPaddingTop: CAT_HEAD_H }}>
       <div data-cat-head style={CAT_HEAD}>
         <div data-cat-tabs style={{ flex: 1, minWidth: 0 }}><HearthTabs tabs={tabs} active={tab} onPick={t => setTab(t as CatTab)} dataAttr="data-cat-tab" /></div>
         <div data-cat-floor style={{ flex: '0 0 auto', display: 'flex', gap: 4, alignItems: 'center', paddingBottom: 4 }}>   {/* M210 s2: the storey toggle, in the panel (the same plan level as the left-edge switch) */}
