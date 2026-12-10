@@ -78,6 +78,7 @@ import { RootwalkerBody, RootSettles } from './rootwalker-body'   // BETA M131 s
 import { VineBody, RollerBody } from './rootwalker-variants'   // BETA M131 s2b: the variants' graybox bodies
 const rootKey = (m: { v?: string }) => m.v ? 'root-' + m.v : 'root'   // M131 s2b: a variant is drawn as its own body
 import { dayProgress, daylight } from '../../engine/day-cycle'
+import { cityStrayTarget, inCity, type City } from './city'   // M360 s12: more strays in the city
 import { activeArena, arenaRound, arenaBolt, keeperAt, takeKeeperBlows, takeKeeperMend } from './crucible-pvp'   // BETA M493 s5
 
 export interface CombatHud {
@@ -724,14 +725,17 @@ const lastHand = (C: { events: { kind: string; hand?: 'left' | 'right' }[] }, n0
 export interface SightLink { aiming: boolean; ads: boolean; firedAt: number; charge: number; hand?: 'left' | 'right'; reload?: { gun: string; left: number; total: number } }   // M369 s2: reload = the drawn gun's reload running (fp-gun's reload pose)   // M152 LIVE: hand = which Twin fired last (fp-gun kicks that one)
 
 const NO_ROOFS: readonly RoofZone[] = []   // M360 s2
+export const STRAYS = { want: 0, inCity: false }   // M360 s12: the last top-up (probe only)
 const NO_NESTS: readonly LostGround[] = []   // M384 s1
-export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents, onHud, reviveKey, nodes = [], ownerOf, armed = true, gunId, reloadTick = 0, casts, onCast, eats, sight, channel, groundAt, mana, skin, spirits = false, roofs = NO_ROOFS, nests = NO_NESTS, onRoofFell }: {
+export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents, onHud, reviveKey, nodes = [], ownerOf, armed = true, gunId, reloadTick = 0, casts, onCast, eats, sight, channel, groundAt, mana, skin, spirits = false, roofs = NO_ROOFS, nests = NO_NESTS, onRoofFell, strayCity = null }: {
   /** BETA M402 s5: a roof's big one FELL on this page (once per fall; the spine's act 5 closes on it) */
   onRoofFell?: (roofId: string) => void
   /** BETA M384 s1 (?lostgrounds=1): the lost grounds that nest Hollows (lost-grounds.ts nestRaise: a pack once per visit) */
   nests?: readonly LostGround[]
   /** M360 s2 (?tower=1): the tower roofs, each its own zone in the book (shared/zone-roof.ts); [] = none */
   roofs?: readonly RoofZone[]
+  /** M360 s12 (?tower=1): the graybox city; a keeper (or mate) standing in it gets more strays (city.ts cityStrayTarget) */
+  strayCity?: City | null
   /** M127 s1: the keeper's following spirits may help in a fight (the one switch: useSpiritFight, every keeper since 11-24) */
   spirits?: boolean
   T: Terrain
@@ -981,6 +985,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
   const offSig = useRef('')   // M176: what the page was last told off the Wilds
   const ownerRef = useRef(ownerOf); ownerRef.current = ownerOf
   const roofsRef = useRef(roofs); roofsRef.current = roofs
+  const strayCityRef = useRef(strayCity); strayCityRef.current = strayCity
   const nestsRef = useRef(nests); nestsRef.current = nests   // M384 s1
   const nestRaised = useRef(new Set<string>())
   const roofFill = useRef(newRoofFill()).current   // M360 s2
@@ -1019,6 +1024,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     const g = window as unknown as { __ather?: Record<string, unknown> }
     g.__ather = { ...(g.__ather ?? {}), combat: () => c.current, calls: () => gl.info.render.calls,   // M34: draw calls per frame (hollow-look-check)
       dispersing: () => dispersals.current.map(d => ({ ...d })), dispersed: () => ({ ...DISPERSE_SEEN }),   // M34: in flight / what was drawn (hollow-look-check)
+      strays: () => ({ ...STRAYS }),   // M360 s12: the last stray top-up's target, and was the keeper in the city (m360-city-strays-check)
       spawn: (dx = 0, dz = -10, kind: HollowKind | 'crawler' = 'shambler') => {
       const f = camera.getWorldDirection(new THREE.Vector3()); const x = camera.position.x + f.x * -dz + dx, z = camera.position.z + f.z * -dz
       if (kind === 'crawler') return spawnCrawler(c.current, T, x, z, c.current.champ?.nodeId ?? 'probe').id   // M358 s4: a champion's crawler (its node's, else a probe's)
@@ -1200,13 +1206,14 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       const infested = own ? strayGround(own, id => !spent.current.has(id) && !probeSpent.current.has(id) && nodesRef.current.some(n => n.id === id)) : undefined
       C.drained = infested ?? (() => true)   // M120 s2: poolers pool only on drained ground (cleared country stays apart)
       // M156 s5: in a party the strays well up round each mate too (the host's sim, the host's ground; a mate at the champion's fight gets none)
-      const ch = C.champ, mates = C.bubbles ? undefined : net.current.mates?.map(o => ({ x: o.x, z: o.z, target: ch && thereAt(C, ch, o) ? 0 : nodesRef.current.some(n => !spent.current.has(n.id) && Math.hypot(n.x - o.x, n.z - o.z) < STRAY_R) ? 11 : 7 }))
+      const ch = C.champ, mates = C.bubbles ? undefined : net.current.mates?.map(o => ({ x: o.x, z: o.z, target: cityStrayTarget(strayCityRef.current, o.x, o.z, ch && thereAt(C, ch, o) ? 0 : nodesRef.current.some(n => !spent.current.has(n.id) && Math.hypot(n.x - o.x, n.z - o.z) < STRAY_R) ? 11 : 7) }))
       const me = openNet()?.self
-      if (topUpDue(popT.current, settled.current)) { popT.current = 1.5
+      const want = cityStrayTarget(strayCityRef.current, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7)   // M360 s12: more strays in the city
+      if (topUpDue(popT.current, settled.current)) { popT.current = 1.5; STRAYS.want = want; STRAYS.inCity = inCity(strayCityRef.current, feet.x, feet.z)
         if (HT.n && !net.current.share) { const t0 = performance.now(); holdKeeper(C); HT.spawned += testTopUp(C, T, feet.x, feet.z, HT.n); HT.popMs = performance.now() - t0 }   // BETA M361: keep N round me, solo
         else if (SPF.s && !net.current.share) { /* BETA M363: ?spawnfeel spawns per frame above (no strays, no cull) */ }
-        else if (C.bubbles && me) withMine(C, () => withoutRoof(C, () => populate(C, T, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7, safe, inMyZones(zb.current.book.owners, me, roofFree(roofsRef.current, infested)))))   // M348 s3: strays only in my zones, no mates (M360 s2: never on a roof)
-        else withoutRoof(C, () => populate(C, T, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7, safe, roofFree(roofsRef.current, infested), mates)) }
+        else if (C.bubbles && me) withMine(C, () => withoutRoof(C, () => populate(C, T, feet.x, feet.z, want, safe, inMyZones(zb.current.book.owners, me, roofFree(roofsRef.current, infested)))))   // M348 s3: strays only in my zones, no mates (M360 s2: never on a roof)
+        else withoutRoof(C, () => populate(C, T, feet.x, feet.z, want, safe, roofFree(roofsRef.current, infested), mates)) }
     }
     // BETA M384 s1: a lost ground's nest raises its pack (the existing Wilds Hollows, one pack) once per visit; mine alone, or the host's
     if (nestsRef.current.length && !HT.n && !SPF.s && (C.bubbles || !C.remote) && C.keeper.hp > 0 && settled.current > SETTLE) {

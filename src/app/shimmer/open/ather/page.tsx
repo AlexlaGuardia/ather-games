@@ -2992,7 +2992,7 @@ function AtherSliceGame() {
         {panel?.kind === 'hall' && ww && (() => { const a = attendantSpots()[panel.i]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(panel.i)} line={hallHello(spine, panel.i)} /> })()}
         {panel?.kind === 'wend7' && ww && wend7Node && (() => { const a = attendantSpots()[WEND]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(WEND)} line={wend7Node.line} scene={wend7Node.scene} /> })()}   {/* BETA M402 s7 */}
         {terrain && (
-          <CombatLayer spirits={spiritFight} T={fightTerrain!} roofs={roofs} onRoofFell={onRoofFell} nests={lostNests} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
+          <CombatLayer spirits={spiritFight} T={fightTerrain!} roofs={roofs} strayCity={tower ? city : null} onRoofFell={onRoofFell} nests={lostNests} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
             groundAt={ww ? (x: number, z: number) => biomeGround(ww.biomeAt(x, z)) : undefined}
             paused={walkPause} safe={WILDS_SAFE} onEvents={onCombat} onHud={onCombatHud} reviveKey={reviveKey} armed={stance.kind === 'weapon' && !!held} gunId={stance.kind === 'weapon' ? held : null} reloadTick={reloadTick} mana={manaRef.current} skin={skinRef.current} nodes={fightNodesC} ownerOf={groundOwner} casts={castQueue} onCast={onCast} eats={eatQueue} sight={sightRef} channel={castChannel} />
         )}

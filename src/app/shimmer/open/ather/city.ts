@@ -4,7 +4,7 @@
 // road hugs the tower, its door has a clear approach, and a gate opens in each side of the city's edge (the one nearest the
 // arrival first). Every other cell is a LOT: one building, 1-3 storeys of 4 m. Some are ENTERABLE (a shell with a doorway on a
 // street, a floor, ceilings per storey, a roof: the ground storey is walked into), the rest are FILLER (one solid block).
-// Lots the land keeps busy (a tree, a placed thing, Greg's arrival) stay open yards. Graybox only: no art, no Hollows, no text.
+// Lots the land keeps busy (a tree, a placed thing, Greg's arrival) stay open yards. Graybox only: no art, no text (s12: more strays in it, cityStrayTarget).
 //
 // ★ PURE (no three, no react). The parts ARE the collision (terrain-world Box) and the render (city-view.tsx: one InstancedMesh).
 // ★ NO Z-FIGHT (the tower's rule): a shell's walls stand ON its floor slab (seated, their outer faces would share its edge planes), the x-facing walls take the full depth and the
@@ -380,6 +380,21 @@ export function cityPath(c: Pick<City, 'nx' | 'nz'>, a: number, b: number, ok: (
 
 /** ?tower=1 stands the city too (M360 s6); `?city=0` takes it away for a tower-only read */
 export const cityFromUrl = (search: string) => new URLSearchParams(search).get('city') !== '0'
+
+// ── M360 s12 (row: "many more Hollows"): a keeper standing IN the city (its grid, gates to gates) gets a thicker stray top-up:
+// the Wilds' own target doubled, capped at M361's measured baseline (24 Hollows: the standing frame = today's on the UHD 630,
+// docs/perf/m361-hollow-stress-2026-12-01.md). Same strays (packs, kinds, ring), only more of them. Outside the city = unchanged.
+export const CITY_STRAY_MULT = 2
+export const STRAY_BASELINE = 24
+/** is (x, z) on the city's grid (streets, lots and the tower's square; the gates' edge included) */
+export function inCity(c: Pick<City, 'x0' | 'z0' | 'nx' | 'nz'> | null | undefined, x: number, z: number): boolean {
+  return !!c && x >= c.x0 && z >= c.z0 && x < c.x0 + c.nx * CITY_CELL && z < c.z0 + c.nz * CITY_CELL
+}
+/** the strays' top-up target for a keeper at (x, z): the Wilds' `base` (7, or 11 near an infected node; 0 in a champion fight
+ *  stays 0), more in the city */
+export function cityStrayTarget(c: Pick<City, 'x0' | 'z0' | 'nx' | 'nz'> | null | undefined, x: number, z: number, base: number): number {
+  return base > 0 && inCity(c, x, z) ? Math.max(base, Math.min(STRAY_BASELINE, Math.round(base * CITY_STRAY_MULT))) : base
+}
 
 /** The walker's shape with the city's parts added to its solids (null = the shape as it was). */
 export function withCity<S extends Shape>(shape: S, c: City | null): S {
