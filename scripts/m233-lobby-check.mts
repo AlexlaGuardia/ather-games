@@ -8,6 +8,7 @@
 //   3. the purse (server, once per tent per season) went to the champion's keeper only, if a keeper won it
 //   4. Smash: both open the Smash tent, see each other, ready up: each swings once, both read the same contest + winner
 //   5. solo still works: B gone, A's Clash panel has the solo Enter (no lobby) and its ring runs to a result
+//   5o. M446: Options open at the tent door = E opens nothing under it; Esc closes Options; E then opens the tent
 //   6. 0 page errors
 // ⚠ Writes the LIVE accounts db for the two test keepers only: their fair_clash, fair_smash(_tries) and saves rows are wiped
 //   at the start and the end.   npx tsx scripts/m233-lobby-check.mts [--phone] [--url https://ather.games] [--out /tmp/m233lobby]
@@ -185,6 +186,30 @@ try {
   // ── 5 · solo still works ──
   await pb.close()
   await sleep(7000)   // past LOBBY_STALE_MS: a closed tab says nothing more
+  // ── 5o · M446 (12-10): the Options menu open = E at the tent door opens NOTHING under it; Esc closes Options; E then opens the tent ──
+  {
+    const panels = () => pa.evaluate(() => [...document.querySelectorAll('[data-panel]')].map(e => (e as HTMLElement).dataset.panel ?? '?'))
+    for (let i = 0; i < 4 && (await panels()).length; i++) { await pa.keyboard.press('Escape'); await sleep(800) }
+    const d = fairDoor(easy), word = tentLabel(easy)
+    await pa.evaluate((a: any) => { const X = (window as any).__ather; X.tp(a.x, a.z, a.yaw); X.look?.(a.yaw, -0.05) }, { ...d, yaw: look(d, easy) })
+    let txt = ''
+    for (let i = 0; i < 60 && !txt.includes(`E · The Thistledown Fair · ${word}`); i++) { await sleep(500); txt = await pa.evaluate(() => document.body.innerText) }
+    await pa.keyboard.press('KeyO')
+    for (let i = 0; i < 20 && !(await pa.$('[data-panel="options"]')); i++) await sleep(500)
+    const optUp = !!(await pa.$('[data-panel="options"]'))
+    await pa.keyboard.press('KeyE'); await sleep(4000)   // a panel E opens mounts within a frame or two; 4 s covers ~1 fps
+    const under = await panels()
+    ok(txt.includes(`E · The Thistledown Fair · ${word}`) && optUp && JSON.stringify(under) === '["options"]', `5o-1. Options open at the tent door: E opens nothing under it (prompt ${txt.includes(`E · The Thistledown Fair · ${word}`)}, options ${optUp}, panels ${JSON.stringify(under)})`)
+    await pa.keyboard.press('Escape')
+    for (let i = 0; i < 10 && (await panels()).length; i++) await sleep(500)
+    const afterEsc = await panels()
+    ok(afterEsc.length === 0, `5o-2. Esc closes Options and leaves no panel (panels ${JSON.stringify(afterEsc)})`)
+    await pa.keyboard.press('KeyE')
+    for (let i = 0; i < 30 && !(await pa.$('[data-panel="clash"]')); i++) await sleep(500)
+    const then = await panels()
+    ok(JSON.stringify(then) === '["clash"]', `5o-3. then E at the door opens the tent (panels ${JSON.stringify(then)})`)
+    await pa.screenshot({ path: `${out}/5o-after-options.png` })
+  }
   await openTent(pa, easy, 'clash')
   for (let i = 0; i < 20 && (await pa.$('[data-signup-lobby]')); i++) await sleep(500)
   const solo = !(await pa.$('[data-signup-lobby]')) && !!(await pa.$('[data-signup-enter] button'))
