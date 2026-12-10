@@ -659,13 +659,31 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
           mid: [r3(c.x), r3(c.y), r3(c.z)], bellyY: bellyY === null ? null : r3(bellyY), drumZ: r3(drumZ), muzzleZ: r3(muzzleZ), lowY: r3(Math.min(...pts.map(p => p.y))), eye: camera.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv).toArray().map(r3) } },
       /** M513 s5 (checks): what reaches the screen's bottom band (NDC y in [-1, -1 + band]): per mesh, how many of its vertices land
        *  there, its top on screen, and their box (min z,y .. max z,y) in the gun's own frame (a merged colour mesh: the box says WHICH part) */
-      edge: (band = 0.1) => { const o: { who: string; what: string; n: number; top: number; local: number[] }[] = [], v = new THREE.Vector3(), w = new THREE.Vector3()
+      edge: (band = 0.1) => { const o: { who: string; what: string; n: number; off: number; cross: number; crossTop: number; slivers: number[]; top: number; local: number[]; offLocal: number[] }[] = [], v = new THREE.Vector3(), w = new THREE.Vector3()
         const matKey = (mt: unknown) => (Object.keys(mats) as Part['c'][]).find(k => mats[k] === mt) ?? 'other'
         for (const [who, g] of [['gun', rig.model], ['R', rig.R], ['L', rig.L]] as const) g?.traverseVisible(x => { if (!(x instanceof THREE.Mesh)) return
-          const pos = x.geometry.attributes.position, b = [9, 9, -9, -9]; let n = 0, top = -9
-          for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k); x.localToWorld(v); w.copy(v).project(camera); if (Math.abs(w.x) > 1 || w.y < -1) continue; top = Math.max(top, w.y)
+          const pos = x.geometry.attributes.position, b = [9, 9, -9, -9], ob = [9, 9, -9, -9]; let n = 0, off = 0, top = -9   // M513 probe: off = vertices past the BOTTOM edge (in front of the eye, inside the side edges)
+          const ys = new Float32Array(pos.count)   // per vertex: its screen y, NaN when outside the side edges / behind the eye
+          for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k); x.localToWorld(v); w.copy(v).project(camera); ys[k] = Math.abs(w.x) <= 1 && w.z < 1 ? w.y : NaN; if (Math.abs(w.x) <= 1 && w.y < -1 && w.z < 1) { off++; if (rig.model) { w.copy(v); rig.model.worldToLocal(w); ob[0] = Math.min(ob[0], w.z); ob[1] = Math.min(ob[1], w.y); ob[2] = Math.max(ob[2], w.z); ob[3] = Math.max(ob[3], w.y) } continue } if (Math.abs(w.x) > 1 || w.y < -1) continue; top = Math.max(top, w.y)
             if (w.y > -1 + band) continue; n++; if (rig.model) { rig.model.worldToLocal(v); b[0] = Math.min(b[0], v.z); b[1] = Math.min(b[1], v.y); b[2] = Math.max(b[2], v.z); b[3] = Math.max(b[3], v.y) } }
-          if (n) o.push({ who, what: who === 'gun' ? matKey(x.material) : String(x.userData.part ?? x.name ?? '?'), n, top: Math.round(top * 1e3) / 1e3, local: b.map(q => Math.round(q * 1e3) / 1e3) }) })
+          // crossing triangles: one corner past the bottom edge, one on screen; crossTop = the highest on-screen corner among them (a low
+          //   crossTop = a sliver poking in over the edge, a high one = a piece that runs off the frame)
+          let cross = 0, crossTop = -9; const ix = x.geometry.index, nt = (ix ? ix.count : pos.count) / 3
+          if (off) for (let t = 0; t < nt; t++) { let lo = false, hi = -9
+            for (let c = 0; c < 3; c++) { const y = ys[ix ? ix.getX(t * 3 + c) : t * 3 + c]; if (y < -1) lo = true; else if (y >= -1) hi = Math.max(hi, y) }
+            if (lo && hi > -9) { cross++; crossTop = Math.max(crossTop, hi) } }
+          // islands (a piece = vertices joined by triangles, welded by position): of the ones that cross the bottom edge, each one's
+          //   highest on-screen y. A piece that runs off the frame reaches up the screen; a sliver poking in tops out near -1
+          const slivers: number[] = []
+          if (cross) { const par = new Int32Array(pos.count).map((_, i) => i), find = (i: number): number => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i] } return i }
+            const join = (a: number, c: number) => { a = find(a); c = find(c); if (a !== c) par[a] = c }, weld = new Map<string, number>()
+            for (let k = 0; k < pos.count; k++) { const key = `${Math.round(pos.getX(k) * 1e4)},${Math.round(pos.getY(k) * 1e4)},${Math.round(pos.getZ(k) * 1e4)}`; const j = weld.get(key); if (j === undefined) weld.set(key, k); else join(k, j) }
+            for (let t = 0; t < nt; t++) { const a = ix ? ix.getX(t * 3) : t * 3; join(a, ix ? ix.getX(t * 3 + 1) : t * 3 + 1); join(a, ix ? ix.getX(t * 3 + 2) : t * 3 + 2) }
+            const isl = new Map<number, { lo: boolean; hi: number }>()
+            for (let k = 0; k < pos.count; k++) { const y = ys[k]; if (Number.isNaN(y)) continue; const r = find(k), e = isl.get(r) ?? { lo: false, hi: -9 }; if (y < -1) e.lo = true; else e.hi = Math.max(e.hi, y); isl.set(r, e) }
+            for (const e of isl.values()) if (e.lo && e.hi > -9) slivers.push(Math.round(e.hi * 1e3) / 1e3)
+            slivers.sort((a, c) => a - c) }
+          if (n || off) o.push({ who, what: who === 'gun' ? matKey(x.material) : String(x.userData.part ?? x.name ?? '?'), n, off, cross, crossTop: Math.round(crossTop * 1e3) / 1e3, slivers, top: Math.round(top * 1e3) / 1e3, local: b.map(q => Math.round(q * 1e3) / 1e3), offLocal: ob.map(q => Math.round(q * 1e3) / 1e3) }) })
         return o } }   // M190: the hold in use (read only)
     return () => {
       adsT = 0; optic = null

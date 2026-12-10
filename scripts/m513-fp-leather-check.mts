@@ -17,6 +17,10 @@ const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/look
 // M513 s5: the mitts are the DEFAULT, so no param (--hands model = the s4 flag, still on); the bench also loads ?hands=0 (the ovals)
 const HQ = flag('--hands', '') ? `&hands=${flag('--hands', '')}` : ''
 const MIN_BROWN = 0.45, MAX_DARK = 0.2, MIN_PX = 400
+// M513 probe (12-10): --mut-hip-y <v> = the mutation leg: the Backbone's HIP_Y through the gun tune (localStorage open:gun-tune.v2),
+//   read back off __fpGun.vm() so a mutation that did not apply fails loudly; the Backbone bottom-edge assert must go red under it
+const MUT_HIP_Y = flag('--mut-hip-y', '') === '' ? null : Number(flag('--mut-hip-y', ''))
+const TUNE = MUT_HIP_Y === null ? null : JSON.stringify({ backbone: { HIP_Y: MUT_HIP_Y } })
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let bad = 0; const errs: string[] = []
@@ -54,20 +58,33 @@ function judge(tag: string, r: { n: number; brown: number; dark: number }) {
 /** M513 s5 (review nit 12-09: 'a small gold/grey piece pokes in at the very bottom edge' on Backbone + Spitter): what reaches the
  *  bottom band (__fpGun.edge). ASSERT: a mitt that reaches the band also rises well into the frame (its top above SLIVER_TOP), never a
  *  knuckle peeking over the edge; the gun's own pieces there are printed (which part, in the gun's frame) */
-const BAND = 0.1, SLIVER_TOP = -0.7
+const BAND = 0.1, SLIVER_TOP = -0.7, SLIVER_PIECE = -0.968
+/** the mutation leg: the Backbone's HIP_Y in use must be the mutated one, or the run proves nothing */
+async function mutApplied(p: Page, tag: string) {
+  const y = await p.evaluate(() => (window as any).__fpGun.vm?.()?.HIP_Y ?? null) as number | null
+  if (MUT_HIP_Y === null) { console.log(`  ${tag} backbone HIP_Y in use ${y}`); return }
+  say(y !== null && Math.abs(y - MUT_HIP_Y) < 1e-6, `${tag}: MUTATION applied: backbone HIP_Y in use ${y} (want ${MUT_HIP_Y})`)
+}
 async function edge(p: Page, tag: string, gun?: string) {
-  const e = await p.evaluate((b: number) => (window as any).__fpGun.edge?.(b) ?? null, BAND) as { who: string; what: string; n: number; top: number; local: number[] }[] | null
+  const e = await p.evaluate((b: number) => (window as any).__fpGun.edge?.(b) ?? null, BAND) as { who: string; what: string; n: number; off?: number; top: number; local: number[] }[] | null
   if (!e) { say(false, `${tag}: the edge probe is there`); return }
-  console.log(`  ${tag} bottom band (gun frame z,y box): ` + (e.map(x => `${x.who}:${x.what} n${x.n} top${x.top} @${x.local.join(',')}`).join(' | ') || 'nothing'))
+  console.log(`  ${tag} bottom band (gun frame z,y box): ` + (e.map(x => `${x.who}:${x.what} n${x.n} off${x.off ?? '?'} top${x.top} @${x.local.join(',')}`).join(' | ') || 'nothing'))
   // a mitt is several meshes: its top on screen = the highest of them
-  const tops = ['R', 'L'].map(h => [h, Math.max(...e.filter(x => x.who === h).map(x => x.top))] as const).filter(([, t]) => t > -9)
+  const tops = ['R', 'L'].map(h => [h, Math.max(...e.filter(x => x.who === h && x.n > 0).map(x => x.top))] as const).filter(([, t]) => t > -9)   // n > 0: the band's own entries (the probe also lists off-only meshes since 12-10)
   const slivers = tops.filter(([, t]) => t < SLIVER_TOP)
   say(slivers.length === 0, `${tag}: no mitt peeks over the bottom edge (in the band: ${tops.map(([h, t]) => `${h} top ${t}`).join(', ') || 'none'})`)
-  // M513 s6 (Alex 12-09: Backbone HIP_Y -0.185): PRINT-ONLY. The arc that crossed the bottom edge in s5 (y~795 px) is gone in the shots; the
-  //   guard's rounded tip still lands in the 1% band (bronze n10 @ one vertex row, 3 places, run ...-181055), so a vertex band cannot assert
-  //   'crosses the edge' (the probe skips off-screen vertices). Judge the shot; a real assert needs an off-screen count in __fpGun.edge.
-  if (gun === 'backbone') { const t = await p.evaluate(() => (window as any).__fpGun.edge?.(0.01) ?? []) as { who: string; what: string; n: number; local: number[] }[]
-    console.log(`  ${tag} Backbone pieces in the 1% bottom band: ` + (t.filter(x => x.who === 'gun').map(x => `${x.what} n${x.n} @${x.local.join(',')}`).join(' | ') || 'none')) }
+  // M513 s6 (Alex 12-09: Backbone HIP_Y -0.185): the arc that crossed the bottom edge in s5 (y~795 px) is gone in the shots. 12-10: the
+  //   probe counts the vertices PAST the bottom edge (off) and, per piece of the gun (an island of welded triangles) that crosses the edge,
+  //   how high its on-screen part reaches (slivers, screen y). Off alone cannot assert: the grip + stock run off the frame on purpose
+  //   (bench 12-10, accepted -0.185: 1565 gun vertices below, iron 195 / slot 228 / bronze 1142). A SLIVER = a crossing piece that tops
+  //   out just over the edge. Measured on the bench (dev = prod geometry): accepted -0.185 lowest crossing top -0.956 (~18 px up);
+  //   s5 -0.175 (the flagged arc) -0.996 / -0.98; -0.195 -0.993. Bar at the midpoint of -0.956 and -0.98: -0.968 (~13 px). THIN split
+  //   (0.012 each side); the mutation leg (--mut-hip-y -0.175) must go red.
+  if (gun === 'backbone') { const t = await p.evaluate(() => (window as any).__fpGun.edge?.(0.01) ?? []) as { who: string; what: string; n: number; off?: number; slivers?: number[]; local: number[] }[]
+    const g = t.filter(x => x.who === 'gun'), off = g.reduce((a, x) => a + (x.off ?? NaN), 0), isl = g.flatMap(x => x.slivers ?? [NaN])
+    console.log(`  ${tag} Backbone pieces in the 1% bottom band / past the edge: ` + (g.map(x => `${x.what} n${x.n} off${x.off} crossing tops [${x.slivers?.join(',')}] @${x.local.join(',')}`).join(' | ') || 'none'))
+    const low = Math.min(...isl)
+    say(Number.isFinite(off) && !isl.some(Number.isNaN) && !(low < SLIVER_PIECE), `${tag}: no Backbone piece peeks over the bottom edge (${off} gun vertices below the frame; lowest top of a piece crossing the edge ${isl.length ? low : 'none'}, want >= ${SLIVER_PIECE})`) }
 }
 const LOADOUT = (primary: string, secondary: string) => JSON.stringify({ v: 1, guns: [primary, secondary], primary, secondary, kael: true,
   vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: null }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: null }], tactical: 'starter-bracelet', signature: 'starter-glove' })
@@ -87,10 +104,11 @@ async function place(where: string) {
     const c = await ctx(P.owner), p = await c.newPage(); await p.setViewport({ width: 1280, height: 800 })
     p.on('pageerror', e => errs.push(`${where}: ${String(e).slice(0, 160)}`))
     await p.evaluateOnNewDocument('window.__name = (f) => f')
-    await p.evaluateOnNewDocument((lo: string) => {
+    await p.evaluateOnNewDocument((lo: string, tune: string | null) => {
       localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.loadout.v1', lo)
       localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true }))
-    }, LOADOUT(primary, secondary))
+      if (tune) localStorage.setItem('open:gun-tune.v2', tune)
+    }, LOADOUT(primary, secondary), TUNE)
     await p.goto(url + P.path, { waitUntil: 'load', timeout: 300000 })
     const clk = await installGameClock(p)
     const up = await p.waitForFunction(P.up, { timeout: 300000, polling: 1000 }).then(() => true, () => false)
@@ -116,6 +134,7 @@ async function place(where: string) {
       // gun's underside, its middle past halfway from the sigil core's collar (the drum) to the muzzle, all of it in frame
       if (CRADLE[gun]) await cradleSay(p, where, gun)
       judge(`${where} ${gun}`, await read(p, clk, `${where}-${gun}`))
+      if (gun === 'backbone') await mutApplied(p, `${where}`)
       await edge(p, `${where} ${gun}`, gun)
     }
     await c.close()
@@ -150,6 +169,7 @@ async function bench() {
   const c = await ctx(true), p = await c.newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`bench: ${String(e).slice(0, 160)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
+  if (TUNE) await p.evaluateOnNewDocument((t: string) => localStorage.setItem('open:gun-tune.v2', t), TUNE)
   for (const g of ['repeater', 'spitter', 'backbone']) {
     await p.goto(`${url}/shimmer/dev/guns?gun=${g}&preview=hip${HQ}`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__fpGun?.key() && !!(window as any).__gunBench, { timeout: 240000 })
@@ -158,6 +178,7 @@ async function bench() {
     say(has, `bench ${g}: the mittsShow probe is there`); if (!has) continue
     judge(`bench ${g}`, await read(p, clk, `bench-${g}`))
     if (CRADLE[g]) await cradleSay(p, 'bench', g)
+    if (g === 'backbone') await mutApplied(p, 'bench')
     await edge(p, `bench ${g}`, g)
   }
   // ?hands=0: the oval mittens come back (no model hand built)
