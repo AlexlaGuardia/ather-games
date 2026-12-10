@@ -30,6 +30,8 @@ const SPECS: Record<string, Spec> = {
   'm238-bonded': { tag: 'm238', names: ['dummy_m238_a'] },
   // M193 repro (12-10): one keeper with a 15x15 plot (the plot itself is laid in by the check's localStorage, as m193-seam-check)
   'm193-burst': { tag: 'm193', names: ['dummy_m193_r'] },
+  // M529 + M530 (12-10): the planning keys + Esc on the Cancel ask, one keeper with the M526 tester's tag (its bag rides in localStorage)
+  'm529-plan-keys': { tag: 'm526', names: ['dummy_m526_a'] },
 }
 
 const argv = process.argv.slice(2)
