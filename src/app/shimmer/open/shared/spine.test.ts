@@ -8,6 +8,7 @@ import { ACTS, COURSE_PAR, MISS_PENALTY, advance, arriveYard, readNote, inspectS
 import { T1_START, T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T4_MARKER, T4_BARK } from './station-course-lines'
 import { courseAt, courseBoxes, layCourse, startRun, stepRun, runFinished, hitPlate, missedPlates, PLATE_COUNT } from '../continent/station-course'
 import { freshTut, legacyTut } from '../ather/glade-tutorial'
+import { ACT4_QUEST_ARCH_PLACEHOLDER } from './act4-hollis-lines'   // M536
 import { YARD_MAIL, MAIL_RIFLE, MAIL_KEYS, MAIL_NOTE, COURSER_KEYS, T5_SCENE, T5_NARRATION, T5_QUEST, T6_PROMPT, T6_SCENE, T6_RIFLE, T6_KEYS, T6_NOTE,
   T7_NOTE, T7_SIGN, T7_DESC, T7_QUEST, T8_PROMPT, T8_SCENE, T8_NARRATION, T8_QUEST, T8_COURSER } from './spine-yard-lines'
 import { emptyMail, deliver, takeAll } from './mailbox'
@@ -328,6 +329,8 @@ if (existsSync(CANON_K)) {
   ok(spineTarget(tour.s) === 'tour' && spineGregStart(tour.s) === null, 'S4 tour sub-state: the live Beat 1 + tour lead (no spine spot, no spine talk)')
   const no = walk(g, [WHERE_ANSWER, SPLIT_ASK, STAY_NO])
   ok(no.lines[no.lines.length - 1] === STAY_NO_LINE && no.s.split === 'main' && spineTarget(no.s) === 'greg-gate', 'S4 Another time. rejoins the main line')
+  // M536 (walk 4 N1): the tracker is never blank after the main line (it was null in the Glade): Greg's garden gate
+  ok(spineQuest(g) === null && spineQuest(main.s) === ACT4_QUEST_ARCH_PLACEHOLDER && spineQuest(tour.s) === null, 'M536 main: quest line = Greg\'s garden gate; before the split / on the tour none')
   ok(parseSpine(JSON.parse(JSON.stringify(tour.s)))!.split === 'tour' && parseSpine({ ...tour.s, split: 'x' })!.split === null && parseSpine(JSON.parse(JSON.stringify(g)))!.glade, 'S4 glade + split survive the save')
   ok(spineAt(5).glade && spineAt(5).split === 'tour', 'S4 spinejump past act 4 = through the gate, on the tour')
   // Greg never names Kael in act 4 (G6); Ather side: no em dashes, no semicolons

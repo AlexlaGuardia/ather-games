@@ -15,6 +15,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { passBirthKit } from './lib/birth-kit.mts'
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
+import { ACT4_QUEST_ARCH_PLACEHOLDER } from '../src/app/shimmer/open/shared/act4-hollis-lines'   // BETA M536
 import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, T12, T12_SCENE, SPLIT_MAIN, SPLIT_ASK, T13, T13_SCENE, TAKECARE_BARK, T14, T14_SCENE, STAY, STAY_YES, STAY_NO, HUB_OPEN, GATE_PROMPT } from '../src/app/shimmer/open/shared/spine-gate-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s4-2026-12-04'); mkdirSync(out, { recursive: true })
@@ -110,8 +111,17 @@ try {
   await pick(ANSWERS.more); ok((await hear(T13[1])) === T13[1] && (await scene()) === T13_SCENE, 'T13 line 2 + scene')
   await shot('d-t13-main.png')
   ok((await S())?.split === 'main' && (await T()) === 'greg-gate', `split=main, marker on Greg's garden gate (${await T()})`)
-  await pick(ANSWERS.bye); await sleep(800)
-  ok((await beatIs('spine:greg-gate')) === 'spine:greg-gate', 'the \'!\' + trail points at his garden gate')
+  // BETA M536 (walk 4 N1): the quest line was blank here for 30+ s; now it is up (and the marker on) within 2 s of the talk closing
+  ok(!(await p.evaluate(() => !!document.querySelector('[data-hud="objective"]'))), 'M536: no quest line while his talk is up (the line waits out a talk)')
+  await pick(ANSWERS.bye)
+  const t536 = Date.now(); let q536 = '', b536 = ''
+  while (Date.now() - t536 < 2000) {
+    q536 = await p.evaluate(() => document.querySelector('[data-hud="objective"]')?.textContent ?? '').catch(() => ''); b536 = String((await p.evaluate(() => (window as any).__tutBeat?.()).catch(() => null))?.beat)
+    if (q536.includes(ACT4_QUEST_ARCH_PLACEHOLDER) && b536 === 'spine:greg-gate') break
+    await sleep(150)
+  }
+  ok(q536.includes(ACT4_QUEST_ARCH_PLACEHOLDER), `M536: the quest line within 2 s of the talk closing: "${q536}" (${Date.now() - t536} ms)`)
+  ok(b536 === 'spine:greg-gate', 'the \'!\' + trail points at his garden gate (M536: within the same 2 s)')
   await dismissStartCard(p).catch(() => false); await sleep(1500); await shot('e-marker-garden-gate.png')
   await A('open', 'greg'); ok((await hear(TAKECARE_BARK)) === TAKECARE_BARK, 'a re-talk: the take-care bark')
   await pick(ANSWERS.bye)

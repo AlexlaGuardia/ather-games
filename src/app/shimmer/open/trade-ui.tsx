@@ -5,12 +5,11 @@
 // Signed out it is still a trial ledger kept in this browser only.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { questDistLabel } from './shared/quest-distance'   // BETA M521
+import { QuestLine } from './shared/quest-line'   // BETA M521 distance, M536 shared pill
 import { GOODS, NEW_LEDGER, migrateLedger, crates, type Contract, type Ledger } from './trade'
 
 const KEY = 'ather:trade:trial-ledger'
 import { HearthFrame, H } from '../ui/hearth'
-import { OBJECTIVE_BOTTOM } from './shared/hud-prompt'   // BETA M402 s8d: the prompt stack lifts over this line
 import { gardenKey } from '@/lib/keeper-local'
 import { PurseMirror, PURSE_CREDITED_EVENT } from '@/lib/purse-mirror'
 import { saveOwnerResolved, SAVE_OWNER_EVENT } from '@/lib/save-slot'
@@ -164,14 +163,7 @@ export function TradeHud({ ledger, objective, toast, purse = true }: { ledger: L
         <span style={{ color: GOLD }}>{ledger.marks}</span> MARKS · {ledger.deeds} {ledger.deeds === 1 ? 'DEED' : 'DEEDS'}
         <div style={{ fontSize: 9, opacity: 0.5, letterSpacing: '0.2em', marginTop: 2 }}>TRIAL LEDGER</div>
       </div>}
-      {objective && (
-        <div data-hud="objective" style={{ position: 'absolute', left: '50%', bottom: OBJECTIVE_BOTTOM, /* over the speedometer; the bar is top-left in the template */ transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 14px', borderRadius: 999,
-          background: 'rgba(10,12,18,0.7)', color: '#f4efe2', font: '600 12px system-ui', pointerEvents: 'none' }}>
-          {objective.km !== null && <span style={{ display: 'inline-block', transform: `rotate(${objective.turn}rad)`, color: GOLD, fontSize: 16, lineHeight: 1 }}>▲</span>}
-          {/* M521: 'here' only within reach, metres under a km, nothing with no spot */}
-          {objective.text}{questDistLabel(objective.km) !== null && ` · ${questDistLabel(objective.km)}`}
-        </div>
-      )}
+      {objective && <QuestLine objective={objective} />}   {/* M536: the pill is shared (shared/quest-line.tsx), the Ather page draws it too */}
       {toast && (
         <div style={{ position: 'absolute', left: '50%', top: '30%', transform: 'translateX(-50%)', padding: '10px 18px', borderRadius: 10, background: 'rgba(10,12,18,0.8)',
           color: GOLD, font: '600 15px var(--font-game), system-ui', letterSpacing: '0.12em', pointerEvents: 'none', textAlign: 'center' }}>{toast}</div>

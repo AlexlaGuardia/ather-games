@@ -286,7 +286,9 @@ import { inAtc, openAtcMap, WEND_FRONT, wendT7Start, wendT7Node, hallHello, fini
 import { onSale } from './exchange-sale'   // BETA M402 s7b
 import { MAP_LINGSTON, ATC_QUEST } from '../shared/spine-atc-lines'   // BETA M402 s7   // BETA M402 s1 (+ s6: act 6's fold, the garden pieces, ?spinejump)
 import { spineFoldStart, spineFoldNode, spineFoldPay, FOLD_GIFT, PIECE_REACH, type SFoldCursor } from './spine-fold'   // BETA M402 s6
-import { PIECES, advance as spineAdvance, giveFoldGifts, heardFoldClose, reachPiece } from '../shared/spine'   // BETA M402 s6
+import { PIECES, advance as spineAdvance, giveFoldGifts, heardFoldClose, reachPiece, spineQuest } from '../shared/spine'   // BETA M402 s6; M536 spineQuest
+import { SpineQuestLine } from '../shared/quest-line'   // BETA M536
+import { objectiveLift } from '../shared/hud-prompt'   // BETA M536
 import { teachPadSpots, type PadId, type PadSpot } from './glade-teach-pads'   // BETA M404 s1: the Glade pads (?spine=1)
 import { spineGregStart, spineGregNode, type SGregCursor } from './spine-greg'   // BETA M402 s4: act 4 at Greg (T11-T14, the split)
 import { throughGate, chooseSplit, spineLeadsGuide } from '../shared/spine'   // BETA M402 s4 (+ s8d spineLeadsGuide)
@@ -2516,6 +2518,8 @@ function AtherSliceGame() {
   // BETA M402 s6 (?spine=1, act 6 after Greg's talk): the marker walks the garden pieces in turn, the planning table, the grimoire
   // tablet (its pedestal, once placed), the spirit planter (once placed); reaching each moves it on; the third closes act 6 (act 7)
   useSpineGuide(zone.kind === 'plot' ? 'ather' : zone.kind)
+  // BETA M536 (walk 4 N1): the spine's quest line, up unless a talk / panel / cutscene / the builder / a fade is (the line waits out a talk)
+  const questUp = !!spine && !!spineQuest(spine) && !panel && !fade && !building && !cutOn && !optionsOpen
   // BETA M399 FIX: in the Wilds, the spine's way back to Greg ('greg': act 6 after the tower, act 4 before the split) = Brightstead's gate
   useEffect(() => {
     if (!spine || zone.kind !== 'wilds' || !net) return
@@ -3133,6 +3137,7 @@ function AtherSliceGame() {
         // never dimmed in the Ather (Alex 11-17: 'the hotbar stays greyed out and doesnt highlight'): the plot uses the bar now
         // (Keepstones, furniture, bait), and HearthHotbar drops the selected slot's light while dimmed (selected = i === sel && !dimmed)
         dimmed={false} input={!panel && !fade && !optionsOpen && !building && !cutOn} fight={!!chud?.champ}
+        promptLift={questUp ? objectiveLift() : 0}   // M536: the E prompt lifts over the spine's quest line (as the continent's)
         cutscene={cut.view ? { view: cut.view, panels: cutPanels, next: cut.next, skip: cut.skip, words: { more: ANSWERS.more, done: ANSWERS.bye, skip: 'Skip' }, phone: hudSize === 'phone' } : undefined}
         minimap={ww && minimapOf(hz) === 'ather' && zone.kind !== 'glade' && <AtherMiniMap size={hudSize} zone={zone.kind} world={ww} wrev={wrev} fog={fog} tileOff={tileOff} pose={poseRef} waymarks={waymarks} regionsByTile={regionsByTile} cluster={cl.frame}
           owned={owned} onExpand={() => setPanel({ kind: 'map', view: 'ather', travel: false })} quest={fsOn} />
@@ -3152,6 +3157,7 @@ function AtherSliceGame() {
           ...(wmWhy && !panel && !fade ? [{ text: wmWhy, tone: 'warn' as const, data: { 'waymark-why': '' } }] : []),
           ...(edgeCall && !panel ? [{ text: edgeCall.text, tone: 'warn' as const, data: { 'edge-call': edgeCall.broke ? 'broke' : 'warn' } }] : []),   // M417
         ]} />
+      <SpineQuestLine spine={spine} zone={zone.kind === 'plot' ? 'ather' : zone.kind} pose={poseRef} hidden={!questUp} />   {/* BETA M536: the spine's quest line on this page too */}
       {zone.kind === 'wilds' && chud && <MorelBubble feed={chudRef} />}
       {zone.kind === 'wilds' && chud && (() => {
         const now = performance.now() / 1000, hurt = Math.max(0, 1 - (now - chud.hurtAt) / 0.6), hit = now - chud.hitAt < 0.12
