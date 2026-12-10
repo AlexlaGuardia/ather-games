@@ -1,7 +1,7 @@
 // M345 s4: the Lantern Well's own match wiring on the shared Magi engine. npx tsx src/app/shimmer/open/continent/mug-match.test.ts
 import { readFileSync } from 'node:fs'
 import { dealMugMatch, isMyTurn, myDraw, myDiscard, myCall, canICall, rigMadeHand, rigHookAllowed, npcStep, promptOf, MUG_PROMPT, MUG_RULES } from './mug-match'
-import { NPC_NAMES, canCallMagii } from '../../../magii/lib/engine'
+import { NPC_NAMES, canCallMagii, drawFromDiscard, callMagii } from '../../../magii/lib/engine'
 import { makeRng } from '../../../magii/lib/rng'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -64,4 +64,20 @@ ok(promptOf(youWin).replace(/\d+/, '120') === forms[0], `player wins: "${promptO
 ok(promptOf(npcWin).replace(/\d+/, '120') === forms[1], `a regular wins: "${promptOf(npcWin)}" = 12-06a other form (template unchanged)`)
 // s7: rigMade is the owner's (or a dev server's), never a prod visitor's
 ok(!rigHookAllowed(false, 'production') && rigHookAllowed(true, 'production') && rigHookAllowed(false, 'development'), 'rig hook: owner or dev only, not a prod visitor')
+// s7 (hub, Magii #25079): the rest of lark 12-06a section 5 (Magi log grammar), MAIN column word for word. 12-06a is UNSIGNED: these
+// correct the grammar of lines already built; Alex still owes the signature.
+const main5 = (start: string) => [...((g6.split('\n').find(l => l.startsWith(start)) ?? '').split('|')[4] ?? '').matchAll(/`([^`]+)`/g)].map(x => x[1])
+const named = (names: string[]) => { const st = structuredClone(dealMugMatch(50, 'grammar').state); st.players.forEach((p, i) => { p.name = names[i]; p.discardPile = [st.deck.pop()!] }); return st }
+const lastLog = (st: { log: string[] }) => st.log[st.log.length - 1]
+const take = (names: string[], who: number, from: number) => { const st = named(names); st.currentPlayer = who; st.turnPhase = 'draw'; return lastLog(drawFromDiscard(st, who, from)) }
+ok(take(['You', 'Dorik', 'Renna', 'Bo'], 0, 1) === main5('| :175 take, player takes |')[0], `:175 player takes: ${take(['You', 'Dorik', 'Renna', 'Bo'], 0, 1)}`)
+ok(take(['You', 'Dorik', 'Renna', 'Bo'], 1, 0) === main5('| :175 take, **player is the target** |')[0], `:175 player is the target: ${take(['You', 'Dorik', 'Renna', 'Bo'], 1, 0)}`)
+ok(take(['You', 'Dorik', 'Renna', 'Bo'], 1, 2) === main5('| :175 take, other from other |')[0], `:175 other from other: ${take(['You', 'Dorik', 'Renna', 'Bo'], 1, 2)}`)
+const falseCall = (names: string[], who: number) => { const st = named(names); st.players[who].hand = st.deck.splice(0, 9); const c = callMagii(st, who); return c.log.find(l => /Magi too soon|incomplete/.test(l)) ?? '' }
+const fc = main5('| :206 false call |')
+const fcYou = falseCall(['You', 'Dorik', 'Renna', 'Bo'], 0), fcNpc = falseCall(['You', 'Dorik', 'Renna', 'Bo'], 1)
+ok(fc.length === 2 && fcYou === fc[0] && fcNpc === fc[1], `:206 false call: "${fcYou}" / "${fcNpc}" = ${JSON.stringify(fc)}`)
+const cl = main5('| :254 call |')
+const callAs = (name: string) => { const d = myDraw(dealMugMatch(50, 'rig-a').state), r = rigMadeHand(d); r.players[0].name = name; return myCall(r).log.find(l => /round!$/.test(l)) ?? '' }
+ok(cl.length === 2 && callAs('You') === cl[0] && callAs('Dorik') === cl[1], `:254 call: "${callAs('You')}" / "${callAs('Dorik')}" = ${JSON.stringify(cl)}`)
 if (fails) { console.log(`${fails} FAIL`); process.exit(1) } else console.log('ALL PASS')

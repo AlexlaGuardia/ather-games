@@ -172,7 +172,7 @@ export function drawFromDiscard(state: GameState, playerId: number, targetId: nu
   next.players[playerId].hand.push(card)
   next.turnPhase = 'discard'
   const name = next.players[playerId].name
-  next.log = [...next.log, `${name === 'You' ? 'You take' : `${name} takes`} from ${next.players[targetId].name}'s discard.`]
+  next.log = [...next.log, `${name === 'You' ? 'You take' : `${name} takes`} from ${next.players[targetId].name === 'You' ? 'your' : `${next.players[targetId].name}'s`} discard.`]   // lark 12-06a :175
   return next
 }
 
@@ -203,7 +203,7 @@ export function callMagii(state: GameState, playerId: number): GameState {
     // False call — penalty
     const next = structuredClone(state)
     next.scores[playerId] = -50
-    next.log = [...next.log, `${player.name} calls Magi on an incomplete hand. −50 penalty!`]
+    next.log = [...next.log, `${player.name === 'You' ? 'You call' : `${player.name} calls`} Magi too soon. −50!`]   // lark 12-06a :206 MAIN
     return endGame(next, playerId === 0 ? findHighestNPC(next) : 0, false)
   }
   return endGame(state, playerId)
@@ -251,7 +251,7 @@ function endGame(state: GameState, callerId: number | null, announceCall = true)
 
   if (callerId !== null && announceCall) {
     const cName = next.players[callerId].name
-    next.log = [...next.log, `${cName === 'You' ? 'You call' : `${cName} calls`} Magi and take the round!`]
+    next.log = [...next.log, `${cName === 'You' ? 'You call Magi and take' : `${cName} calls Magi and takes`} the round!`]   // lark 12-06a :254
   } else if (callerId === null) {
     next.log = [...next.log, 'The deck is empty. Most points wins.']
   }
