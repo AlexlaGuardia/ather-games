@@ -30,7 +30,14 @@ async function main() {
   // 3. wiring: the continent page (where a newborn first lands, the opening) draws the card first and the pill only after
   const src = readFileSync(join(__dirname, '../continent/page.tsx'), 'utf8')
   ok(/=== 'card' && <ClickToPlayCard \/>/.test(src), 'continent: the card is drawn when centrePrompt says card')
-  ok(/=== 'resume' && \(\s*\n\s*<div[^\n]*top: '42%'[^\n]*Click to resume/.test(src), 'continent: the resume pill only when centrePrompt says resume')
+  ok(/=== 'resume' && \(\s*\n\s*<ResumePill \/>/.test(src), 'continent: the resume pill only when centrePrompt says resume')
+  // BETA M537: one shared pill, under the compass + XP bar, never back in the talk/face band (the old top 42%)
+  const atherPage = readFileSync(join(__dirname, '../ather/page.tsx'), 'utf8')
+  ok(/played && !building && !walkStep && \([^\n]*\n\s*<ResumePill \/>/.test(atherPage), 'ather: the shared pill, still behind M210 !building')
+  for (const [name, s] of [['continent', src], ['ather', atherPage]] as const) ok(!/Click to resume<\/div>/.test(s) && !/top: '42%'/.test(s), `${name}: no page-drawn resume pill / nothing at 42%`)
+  const RESUME_PILL_TOP = +(/export const RESUME_PILL_TOP = (\d+)/.exec(readFileSync(join(__dirname, "resume-pill.tsx"), "utf8"))?.[1] ?? NaN)   // read from source: the .tsx pulls the hearth kit
+  ok(RESUME_PILL_TOP >= 12 + 62 + 30, `M537: the pill clears the compass (top 12, 57 tall) and the XP bar under it (top 74) (${RESUME_PILL_TOP})`)
+  ok(RESUME_PILL_TOP + 30 <= 800 * 0.35 * 0.6, `M537: the pill sits high, well above the centre box + talk/face band at 1280x800 (${RESUME_PILL_TOP})`)
   ok(/const click = \(\) => \{ markClickPlayed\(\);/.test(src), 'continent: a click on the game marks the session (headless / a refused lock still counts)')
   ok(/if \(document\.pointerLockElement\) markClickPlayed\(\)/.test(src), 'continent: a pointer lock marks it too')
   ok(/errBirth !== null && centrePrompt/.test(src), 'continent: no card under the creator')

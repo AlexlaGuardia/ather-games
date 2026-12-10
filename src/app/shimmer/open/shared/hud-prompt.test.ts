@@ -40,9 +40,8 @@ for (const page of ['ather/page.tsx', 'continent/page.tsx']) {
   ok(/\bprompts=\{\[/.test(src), `${page}: hands its prompts to <GameHud>`)
   ok(!/padPrompt\([^)]*\)[^\n]*<\/div>/.test(src), `${page}: no prompt drawn in a page div`)
   const centred = [...src.matchAll(/top: '(\d+)%'/g)].map(m => +m[1]).filter(n => n >= 35 && n <= 65 && n !== 50)
-  // 42% = "Click to resume" (pointer released: the game is paused, the centre is the right place), allowed by name only
-  const allowed = [...src.matchAll(/top: '42%'[^\n]*Click to resume/g)].length
-  ok(centred.length === allowed, `${page}: nothing else pinned in the centre band (${centred.join(',') || 'none'}; resume pills ${allowed})`)
+  // BETA M537: the 'Click to resume' pill left the centre too (it sat over talking NPCs' nameplates); nothing is allowed there now
+  ok(centred.length === 0, `${page}: nothing pinned in the centre band (${centred.join(',') || 'none'})`)
 }
 const hud = readFileSync(join(__dirname, 'game-hud.tsx'), 'utf8')
 ok((hud.match(/<HudPrompts lines=\{allPrompts\}/g) ?? []).length === 2, 'game-hud: the slot is drawn in both layouts (phone + desktop)')

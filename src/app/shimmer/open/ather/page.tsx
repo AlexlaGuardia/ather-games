@@ -20,6 +20,7 @@ import { tuneAsked, tuneAllowed } from '../shared/tune-gate'
 import { PerfGauge, PerfGaugeProbe } from '../shared/perf-gauge'   // M283: the owner's perf gauge (Backquote)
 import { LoadScreen } from '../shared/load-screen'
 import { ClickToPlayCard, markClickPlayed, useClickPlayed } from '../shared/click-to-play'   // BETA M515 s3: the plot's first-load card = the shared Hearth card (signed lark 12-09d)
+import { ResumePill } from '../shared/resume-pill'   // BETA M537: the paused pill under the compass, off the talk/face band
 import { loadMeter, hintFor, TILE_BYTES } from '../shared/load-progress'   // M187
 import { outcomeOf } from '../shared/zone-champ'   // BETA M348 s5: a mate's outcome of a settlement's infection
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -3261,7 +3262,7 @@ function AtherSliceGame() {
         </div>
       )}
       {!isLocked && !panel && !optionsOpen && !isTouch && !padKind && played && !building && !walkStep && (   /* M351 s2: never under a walkthrough lock */   /* M210 s1: not over the planning table's builder */
-        <div style={{ position: 'absolute', left: '50%', top: '42%', transform: 'translateX(-50%)', padding: '7px 16px', borderRadius: 999, background: 'rgba(12,16,20,0.66)', color: '#f4efe2', font: '600 12px system-ui', letterSpacing: '0.16em', textTransform: 'uppercase', pointerEvents: 'none' }}>Click to resume</div>
+        <ResumePill />   /* BETA M537: under the compass, off the talk/face band (shared/click-to-play.tsx) */
       )}
       {!isLocked && !panel && !isTouch && !padKind && !played && !building && !walkStep && (   /* BETA M531 s1b: never over the builder either (keys walk + E opens it unlocked) */
         <div data-intro-card style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}><ClickToPlayCard /></div>   /* BETA M515 s3: the Hearth card, signed words; was a dark box + a paragraph of controls */

@@ -114,6 +114,7 @@ import { pathNear, FLORA_PATH_MARGIN, type GroundPaint } from '../ather/ground-p
 import { GunRange, useGunHud, rangeHolds, rangeFov, rangeLookScale, rangeAds, rangeGun, AIM_CODE } from '../gun-range'
 import { mouseLook, lockPointer } from '../shared/mouse-look'   // BETA M459 s1
 import { ClickToPlayCard, centrePrompt, markClickPlayed, useClickPlayed } from '../shared/click-to-play'   // BETA M515
+import { ResumePill } from '../shared/resume-pill'   // BETA M537: the paused pill under the compass, off the talk/face band
 import { OpenHands, type OpenHandsApi } from '../shared/open-hands'   // BETA M420: the Ather walker's hands, on the continent (spine)
 import { FpGun, type FpGunApi } from '../shared/fp-gun'
 import { HeldItem } from '../ather/held-item'
@@ -2242,7 +2243,7 @@ function ContinentRideGame() {
       )}
       {hud.foot && !ptrLocked && !isTouch && !padKind && !showMap && !garage && !board && !bagOpen && !vesselShop && !deed && !optionsOpen && errBirth !== null && centrePrompt({ unlocked: true, played: clickPlayed }) === 'card' && <ClickToPlayCard />}
       {hud.foot && !ptrLocked && !isTouch && !padKind && !showMap && !garage && !board && !bagOpen && !vesselShop && !deed && !optionsOpen && centrePrompt({ unlocked: true, played: clickPlayed }) === 'resume' && (
-        <div style={{ position: 'absolute', left: '50%', top: '42%', transform: 'translateX(-50%)', padding: '7px 16px', borderRadius: 999, background: 'rgba(12,16,20,0.66)', color: '#f4efe2', font: '600 12px system-ui', letterSpacing: '0.16em', textTransform: 'uppercase', pointerEvents: 'none' }}>Click to resume</div>
+        <ResumePill />   /* BETA M537: under the compass, off the talk/face band (shared/click-to-play.tsx) */
       )}
       <div hidden={!!hud.foot} style={{ position: 'absolute', ...(isTouch ? { left: 14, top: 64, textAlign: 'left' as const } : { left: '50%', transform: 'translateX(-50%)', bottom: 16, /* bottom-centre is free in the template */ textAlign: 'center' as const }), color: '#f4efe2', pointerEvents: 'none', textShadow: '0 2px 8px rgba(0,0,0,0.55)' }}>
         <div style={{ font: '700 54px var(--font-game), system-ui', fontVariantNumeric: 'tabular-nums', lineHeight: 1,
