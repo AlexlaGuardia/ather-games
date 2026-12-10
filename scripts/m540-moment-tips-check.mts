@@ -74,6 +74,7 @@ try {
   const cardWatch = await waitGameSeconds(clk, 6, { minRealS: 8, capRealS: 300 })
   ok(cardWatch.ok && (await recs()).every(r => !r.id), `no tip at first load (${cardWatch.gameS.toFixed(0)} game s, card up: ${await ev('!!document.querySelector("[data-click-play]")')})`)
   await dismissStartCard(p).catch(() => false); await p.mouse.click(640, 400)
+  await sleep(4000); console.log(`  (after the first click: ${p.url()}, zone ${await A('zone').catch(e => String(e).slice(0, 60))})`)
   await A('gladeAt', away.x, away.z, 0)
   const near0 = await A('near')
   const awayWatch = await waitGameSeconds(clk, 8, { minRealS: 10, capRealS: 300 })
