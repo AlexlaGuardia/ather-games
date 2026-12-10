@@ -8,6 +8,10 @@
 //   l2 ABORT leg: Launch -> searching, the line's wait is the 300 s cap (waitMs 300000, the clock reads <= 5:00 and > 4:30); Abort ->
 //      back to the lobby (phase open, still open, out of the line); Abort again -> the lobby shuts
 //   l3 LAUNCH NOW leg: reopen, Launch now -> matched at once (no 300 s wait) -> A walks into a match URL and the match room is up
+//   l5 (s2) THE MATE'S SIDE: A invites the chord; G accepts -> G stands in the SAME lobby (Crucible dressing, role mate): A + G on
+//      G's stage, Abort only (no Launch: the host launches), nothing of the world drawn over it (minimap / toasts / prompts: the
+//      lobby is the top element at the corners + centre); A Launches -> G's lobby searches on the host's clock (waitMs 300000,
+//      <= 5:00 and > 4:30); G Aborts -> G's lobby shuts, G is out of the unit (A sees Not coming); A Aborts -> back open
 //   l4 0 page errors
 //   npx tsx scripts/m520-lobby-check.mts [--url https://ather.games] [--out docs/looks/m520-s1-<date>] [--gl d3d12]
 //   npx tsx scripts/m493-queue-check.mts [--url https://ather.games] [--out docs/looks/m520-s1-<date>] [--gl d3d12]
@@ -15,7 +19,7 @@ import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
 import { mkdirSync, existsSync, readFileSync } from 'node:fs'
 import { installGameClock, waitFor, waitGameSeconds, type Clock } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', `docs/looks/m520-s1-${new Date().toISOString().slice(0, 10)}`)
+const url = flag('--url', 'https://ather.games'), out = flag('--out', `docs/looks/m520-s2-${new Date().toISOString().slice(0, 10)}`)
 const GL = flag('--gl', 'swiftshader')
 const glArgs = GL === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const glEnv = GL === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
@@ -141,6 +145,41 @@ async function until(p: Page, f: () => Promise<boolean>, capS: number): Promise<
   ok(back && !!(await A.$('[data-testid="cru-lobby"]')) && (await lobby(A))?.phase === 'open', 'l2. Abort while searching -> back in the lobby, still open')
   const tk2 = await A.evaluate(() => (window as any).__cruQueue?.()?.ticket ?? null)
   ok(tk2 === null, `l2. out of the line (ticket ${JSON.stringify(tk2)}; line now ${JSON.stringify(gone)})`)
+
+  // l5 (s2) the mate's side of the lobby
+  ok(await until(A, async () => !!(await A.$('[data-cru-invite-go]')), 30) && await click(A, '[data-cru-invite-go]'), 'l5. A invites the chord')
+  const asked = await until(G, async () => !!(await G.$('[data-cru-invite-yes]')), 60)
+  ok(asked && await click(G, '[data-cru-invite-yes]'), `l5. G hears the invite and says yes (${asked})`)
+  const gUp = await until(G, async () => { const l = await lobby(G); return !!l?.open && (l as any).role === 'mate' && !!(await G.$('[data-testid="cru-lobby"][data-dressing="crucible"] [data-cru-lobby-bar][data-role="mate"]')) }, 30)
+  const gBoth = await until(G, async () => ((await lobby(G))?.seats ?? 0) >= 2 && ((await G.evaluate(() => (window as any).__landingStage?.info?.()?.bodies?.length ?? 0)) >= 2), 120)
+  await until(G, () => G.evaluate(() => document.querySelectorAll('[data-testid="lobby-keeper"],[data-testid="lobby-member"],[data-testid="lobby-slot"]').length === 4), 30)
+  const G1 = await lobby(G)
+  const gDom = await G.evaluate(() => ({
+    launch: !!document.querySelector('[data-cru-launch],[data-cru-launch-now]'), abort: !!document.querySelector('[data-cru-abort]'),
+    prompt: !!document.querySelector('[data-cru-invite]'), clock: document.querySelector('[data-cru-clock]')?.textContent ?? '',
+    title: document.querySelector('[data-testid="lobby-title"]')?.textContent ?? '',
+    host: [...document.querySelectorAll('[data-testid="lobby-member"],[data-testid="lobby-keeper"]')].some(e => /host/i.test(e.textContent ?? '')),
+    // nothing of the world over the lobby: the top element at the corners, the edges' middles and the centre is the lobby's
+    over: [[8, 8], [1272, 8], [8, 792], [1272, 792], [640, 8], [640, 400], [1180, 120], [100, 400]].map(([x, y]) => { const e = document.elementFromPoint(x, y); return e && !e.closest('[data-testid="cru-lobby"]') ? `${x},${y}:${e.tagName}.${String(e.className).slice(0, 40)}` : '' }).filter(Boolean) }))
+  console.log('  G lobby', JSON.stringify(G1), JSON.stringify(gDom))
+  ok(gUp && G1?.dressing === 'crucible' && G1.phase === 'open', `l5. G accepted -> G stands in the Crucible lobby as a mate (${JSON.stringify(G1)})`)
+  ok(gBoth && G1!.seats === 2 && G1!.mates === 1, `l5. the chord on G's stage: A + G (${G1?.seats} seated)`)
+  ok(!gDom.launch && gDom.abort && !gDom.prompt && gDom.clock === '5:00' && /season crucible/i.test(gDom.title), `l5. G: Abort only (no Launch), the invite prompt gone, clock 5:00, title band (${JSON.stringify(gDom)})`)
+  ok(gDom.host, 'l5. A is tagged Host on G\'s stage')
+  ok(gDom.over.length === 0, `l5. nothing of the world over G's lobby (${gDom.over.join(' | ') || 'clean'})`)
+  await sleep(2500); await G.screenshot({ path: `${out}/e-mate-lobby.png` })
+  ok(await click(A, '[data-cru-launch]'), 'l5. A Launches with G')
+  const gS = await until(G, async () => { const l = await lobby(G); return l?.phase === 'searching' && l.secs !== null }, 30)
+  const G2 = await lobby(G), gInv = await G.evaluate(() => (window as any).__cruQueue?.()?.invite ?? null)
+  console.log('  G search', JSON.stringify(G2), JSON.stringify(gInv))
+  ok(gS && gInv?.search?.waitMs === 300000 && G2!.secs! <= 300 && G2!.secs! > 270, `l5. G's lobby searches on the host's clock (waitMs ${gInv?.search?.waitMs}, ${G2?.secs} s left)`)
+  await sleep(1500); await G.screenshot({ path: `${out}/f-mate-searching.png` }); await A.screenshot({ path: `${out}/g-host-searching-with-mate.png` })
+  ok(await click(G, '[data-cru-abort]'), 'l5. G presses Abort')
+  ok(await until(G, async () => !(await G.$('[data-testid="cru-lobby"]')), 15), 'l5. G\'s lobby shuts')
+  const gOut = await until(A, () => A.evaluate(() => ((window as any).__cruQueue?.()?.party?.mates ?? []).every((m: any) => m.state === 'no')), 20)
+  ok(gOut, `l5. G is out of the unit (A's party: ${JSON.stringify(await A.evaluate(() => (window as any).__cruQueue?.()?.party?.mates ?? null))})`)
+  ok(await click(A, '[data-cru-abort]') && await until(A, async () => (await lobby(A))?.phase === 'open', 10), 'l5. A Aborts the search -> back open')
+  await sleep(2000)
   ok(await click(A, '[data-cru-abort]'), 'l2. Abort again')
   ok(await until(A, async () => !(await A.$('[data-testid="cru-lobby"]')), 10), 'l2. Abort in the lobby shuts it')
 
