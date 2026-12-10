@@ -2815,6 +2815,7 @@ function AtherSliceGame() {
       if (escForOptions(e)) return   // BETA M446 s6: the Options menu's Esc (closes the menu only; the talk under it stays)
       if (e.code === 'Escape' && panel) { setPanel(null); return }
       if (e.code === 'Escape' && tourRef.current) { setTour(null); return }   // M32: Esc skips Greg's tour, walking or talking
+      if (isOptionsOpen() && (e.code === 'Tab' || e.code === 'KeyM' || e.code === 'KeyC' || PACK_KEYS[e.code])) return   // M446: the Options menu open = no panel key (map / pack / friends) opens anything under it
       if (e.code === 'Tab' && panel?.kind === 'map') { e.preventDefault(); if (mapToggleOpen(loadTut(), isOwner)) setPanel({ ...panel, view: panel.view === 'ather' ? 'athernyx' : 'ather' }); return }
       if (e.code === 'KeyM') { setPanel(p => p ? null : { kind: 'map', view: 'ather', travel: false }); return }
       // third person is a TEST VIEW, not part of the game (Alex 11-18: "the game is meant to be played in 1st person"): only
