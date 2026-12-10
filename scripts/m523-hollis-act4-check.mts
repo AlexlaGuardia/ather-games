@@ -58,6 +58,9 @@ try {
   await p.waitForFunction(() => !!(window as any).__drive && !!(window as any).__spine, { timeout: 240000 }).catch(() => {})
   await dismissStartCard(p).catch(() => false)
   const clk = await installGameClock(p)
+  // the desktop 'Click to play' card (M515): a player clicks in before anything works
+  const clickIn = async () => { for (let i = 0; i < 4 && await p.evaluate(() => !!document.querySelector('[data-panel="click-to-play"]')); i++) { await p.mouse.click(640, 520); await sleep(1200) } }
+  await clickIn()
   const rep0 = await repairSave()
 
   // 1 the tracker + marker
@@ -70,6 +73,7 @@ try {
   ok(!!shop, 'front:manatech door in Rune Hold')
   const atDoor = async () => {
     if (!shop) return false
+    await clickIn()
     const fx = Math.cos(shop.yaw), fz = Math.sin(shop.yaw)
     await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), shop.at.x + fx * 0.8, shop.at.z + fz * 0.8, Math.atan2(-fx, -fz))
     return waitFor(clk, async () => (await p.evaluate(() => (window as any).__market?.reach?.())) === 'front:manatech', { gameS: 8 })
