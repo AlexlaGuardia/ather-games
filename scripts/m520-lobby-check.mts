@@ -28,6 +28,7 @@ mkdirSync(out, { recursive: true })
 let fails = 0
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const errs: string[] = []
+const wsTrail = new Map<string, string[]>()   // M520 s2c trace
 const br = await puppeteer.launch({ env: glEnv as Record<string, string>, protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', ...glArgs, '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] })
 const base = { 'open.tutorial.v1': { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true } }
 async function ctx(owner: boolean): Promise<BrowserContext> {
@@ -55,12 +56,19 @@ async function open(c: BrowserContext, tag: string, chord?: string): Promise<Pag
     window.fetch = (u, i) => {
       if (!/crucible\/queue/.test(String(u)) || (i?.method ?? 'GET').toUpperCase() !== 'POST') return f(u, i)
       const s = Date.now(), op = (() => { try { return JSON.parse(String(i?.body)).op ?? 'line' } catch { return '?' } })()
-      return f(u, i).then(r => { r.clone().json().then(j => { if (op === 'invites' || op === 'answer') log.push(`${((s - t0) / 1000).toFixed(1)}+${Date.now() - s}ms ${op}:${j?.state ?? '-'} ${vis()}`) }).catch(() => {}); return r })
+      return f(u, i).then(r => { r.clone().json().then(j => {
+        if (op === 'invites' || op === 'answer') log.push(`${((s - t0) / 1000).toFixed(1)}+${Date.now() - s}ms ${op}:${j?.state ?? '-'} ${vis()}`)
+        // M520 s2c trace: every host-side op (party / launch / invite / join / leave) with what the server answered
+        else (w.__cruOps ??= []).push(`${((s - t0) / 1000).toFixed(1)} ${op}${JSON.parse(String(i?.body)).chord ? '+chord' : ''}:${'party' in (j ?? {}) ? (j.party ? `party(order ${j.party.order?.length ?? '-'})` : 'party=null') : (j?.state ?? '-')}`)
+      }).catch(() => {}); return r })
     }
     let last = Date.now(); setInterval(() => { const n = Date.now(); if (n - last > 3000) log.push(`${((n - t0) / 1000).toFixed(1)} STALL ${n - last}ms ${vis()}`); last = n }, 1000)
     document.addEventListener('visibilitychange', () => log.push(`${((Date.now() - t0) / 1000).toFixed(1)} vis->${vis()}`))
   })
   const cdp = await p.createCDPSession(); await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {}); await cdp.send('Page.setWebLifecycleState', { state: 'active' }).catch(() => {})
+  // M520 s2c trace: the chord lobby socket's member list as it arrives (does each member carry a dress?)
+  await cdp.send('Network.enable').catch(() => {})
+  cdp.on('Network.webSocketFrameReceived', (e: any) => { try { const m = JSON.parse(e.response.payloadData); const mem = m?.members ?? m?.state?.members; if (Array.isArray(mem)) wsTrail.set(tag, [...(wsTrail.get(tag) ?? []).slice(-6), `${m.type ?? '?'}[${mem.map((x: any) => `${String(x.look ?? x.id).slice(0, 10)}:${x.dress ? 'dress' + String(x.dress.k ?? '').length : 'nodress'}`).join(',')}]`]) } catch { /* not json */ } })
   return p
 }
 const load = async (p: Page, q: string) => {
@@ -178,6 +186,8 @@ async function until(p: Page, f: () => Promise<boolean>, capS: number): Promise<
     host: [...document.querySelectorAll('[data-testid="lobby-member"],[data-testid="lobby-keeper"]')].some(e => /host/i.test(e.textContent ?? '')),
     // nothing of the world over the lobby: the top element at the corners, the edges' middles and the centre is the lobby's
     over: [[8, 8], [1272, 8], [8, 792], [1272, 792], [640, 8], [640, 400], [1180, 120], [100, 400]].map(([x, y]) => { const e = document.elementFromPoint(x, y); return e && !e.closest('[data-testid="cru-lobby"]') ? `${x},${y}:${e.tagName}.${String(e.className).slice(0, 40)}` : '' }).filter(Boolean) }))
+  console.log('  G ws members:', (wsTrail.get('G') ?? []).join(' | '), '|| A ws members:', (wsTrail.get('A') ?? []).slice(-2).join(' | '))
+  console.log('  G stage bodies', JSON.stringify(await G.evaluate(() => (window as any).__landingStage?.info?.()?.bodies ?? null)))
   console.log('  G lobby', JSON.stringify(G1), JSON.stringify(gDom), 'world paused:', await G.evaluate(() => (window as any).__interior?.paused?.() ?? 'n/a'))
   ok(gUp && G1?.dressing === 'crucible' && G1.phase === 'open', `l5. G accepted -> G stands in the Crucible lobby as a mate (${JSON.stringify(G1)})`)
   ok(gBoth && G1!.seats === 2 && G1!.mates === 1, `l5. the chord on G's stage: A + G (${G1?.seats} seated)`)
@@ -189,6 +199,7 @@ async function until(p: Page, f: () => Promise<boolean>, capS: number): Promise<
   const gS = await until(G, async () => { const l = await lobby(G); return l?.phase === 'searching' && l.secs !== null }, 30)
   const G2 = await lobby(G), gInv = await G.evaluate(() => (window as any).__cruQueue?.()?.invite ?? null)
   console.log('  G search', JSON.stringify(G2), JSON.stringify(gInv))
+  for (const [n, q] of [['A', A], ['G', G]] as const) console.log(`  ${n} ops: ${(await q.evaluate(() => ((window as any).__cruOps ?? []).slice(-30).join(' · '))).slice(-2500)}`)
   ok(gS && gInv?.search?.waitMs === 300000 && G2!.secs! <= 300 && G2!.secs! > 270, `l5. G's lobby searches on the host's clock (waitMs ${gInv?.search?.waitMs}, ${G2?.secs} s left)`)
   await sleep(1500); await G.screenshot({ path: `${out}/f-mate-searching.png` }); await A.screenshot({ path: `${out}/g-host-searching-with-mate.png` })
   ok(await click(G, '[data-cru-abort]'), 'l5. G presses Abort')
