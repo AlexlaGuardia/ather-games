@@ -140,6 +140,11 @@ try {
   const game = await poll(async () => p.evaluate(() => { const f = document.querySelector('[data-testid="card-table-frame"]') as HTMLIFrameElement | null
     const d = f?.contentDocument; return !!d && /Sit Down/.test(d.body?.innerText ?? '') && f!.contentWindow!.location.pathname === '/magi' }), 60000)
   ok(game, 'the /magii game answers on the table (Sit Down)')
+  // s3: the smaller frame must still show its Sit Down without scrolling (12-10 after-1: 46vh hid it below the fold)
+  const sit = await p.evaluate(() => { const f = document.querySelector('[data-testid="card-table-frame"]') as HTMLIFrameElement, d = f.contentDocument!
+    const b = [...d.querySelectorAll('button')].find(x => /Sit Down/.test(x.textContent ?? '')); if (!b) return null
+    const r = b.getBoundingClientRect(); return { bottom: Math.round(r.bottom), h: f.contentWindow!.innerHeight, scroll: Math.round(d.scrollingElement?.scrollTop ?? 0) } }) as any
+  ok(!!sit && sit.bottom <= sit.h && sit.scroll === 0, `Sit Down is in view on the table without scrolling (${JSON.stringify(sit)})`)
   await sleep(1500); await shot(p, 'e-room')
   // hide the game frame for one shot of the bare room
   await p.evaluate(() => { (document.querySelector('[data-testid="card-table-frame"]') as HTMLElement).style.visibility = 'hidden' }); await sleep(600); await shot(p, 'f-room-bare')
