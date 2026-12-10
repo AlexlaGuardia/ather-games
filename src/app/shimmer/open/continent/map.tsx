@@ -406,8 +406,8 @@ export function ContinentMap({ map, track, onClose, atherTab = true }: { map: Co
       drawKeeper(ctx, kx, ky, trackHeading(t), r)
       // M523 F7: a dot on a name re-lays the names above it (only when that changes; __mapNoLift = the check's mutation leg)
       const on = !(window as unknown as { __mapNoLift?: boolean }).__mapNoLift && names.current.some(l => liftLabel(l, kx, ky, r, 3 * dpr) !== null)
-      const next = on ? { x: Math.round(kx), y: Math.round(ky) } : null
-      setOnName(prev => (prev?.x === next?.x && prev?.y === next?.y ? prev : next))
+      const next = on ? { x: kx, y: ky } : null   // exact (a rounded dot laid the stack 0.3 px into it); re-laid past 0.1 px of motion
+      setOnName(prev => (prev === next || (prev && next && Math.abs(prev.x - next.x) < 0.1 && Math.abs(prev.y - next.y) < 0.1) ? prev : next))
       c.dataset.keeper = JSON.stringify({ x: +(kx / q).toFixed(1), y: +(ky / q).toFixed(1), r: +((r + 0.75 * dpr) / q).toFixed(1), lift: !!next })
     }
     id = requestAnimationFrame(tick)
