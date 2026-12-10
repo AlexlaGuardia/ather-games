@@ -203,7 +203,7 @@ if (only === '' || only === 'city') {
     const q = await open('N7'); await load(q, ''); await wilds(q); await sleep(6000)
     const F = { x: CY.x0 + CY.nx * 4, z: CY.z0 + CY.nz * 4, hx: CY.nx * 4, hz: CY.nz * 4 }
     const NO = await poll(() => q.evaluate(() => !!(window as any).__wildsNodes), 30000) ? await q.evaluate((F: { x: number; z: number; hx: number; hz: number }) => { const n = (window as any).__wildsNodes(F.x, F.z, Math.max(F.hx, F.hz) + 2); return n.trees.filter((p: { x: number; z: number }) => Math.abs(p.x - F.x) <= F.hx && Math.abs(p.z - F.z) <= F.hz).length }, F) : -1
-    ok(NO > 0 && !(await q.evaluate(() => !!(window as any).__city)), `t9. s7: flag off, the city's ground has its trees back (${NO} trees vs 0 with the city, no city)`)   // 12-03: the ground near Greg is sparse (17), so > 0, not a guessed 20
+    ok(NO > 0 && !(await q.evaluate(() => { const c = (window as any).__city; return !!c && !c.lots })), `t9. s7: flag off, the city's ground has its trees back (${NO} trees vs 0 with the city, no maze city)`)   // 12-10 M360 s12: the painted-lots city (M502, default-on since 12-08) is not this one: only the maze city must be gone   // 12-03: the ground near Greg is sparse (17), so > 0, not a guessed 20
     await q.close()
   }
   if (only === 'city') { await p.close(); ok(!errs.length, `t4. no page errors ${errs.length ? JSON.stringify(errs.slice(0, 4)) : ''}`); await br.close(); console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0) }
