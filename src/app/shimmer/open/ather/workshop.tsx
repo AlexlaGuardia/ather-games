@@ -99,6 +99,7 @@ import { FOCUSES, BENCH, makeFocus, reachOf, focusName, levelWhy, type FocusSkil
 import { EDGE, EDGE_METALS, EDGE_TOOLS, FIT_METAL, EDGE_TEXT, canTakeEdge, edgeOn, edgeLeft, edgeUses, edgeMaxAt, fitEdge, warnAt, type EdgeFamily, repairCost, repairEdge, repairAllPlan, repairAll, costText, REPAIR_TEXT } from './edges'   // M134 s1 + s2
 import { METAL_RING } from '../../ui/tool-stage'
 import { TOOL_DEFS } from '../../engine/tools'
+import { claimBuildEsc } from './build-keys'
 import { isBuilding, useBuildMode, enterBuild, exitBuild, buildPoint, onBuildTap, setBuildTool, buildTool, useBuildTool, onBuildDraw, buildYaw, buildFocus, setPlanLift, setPlanInsets, viewTo, setBuildBounds, onBuildE } from './build-mode'
 import { plotBounds } from './plan-bounds'   // M210 s1
 import { cancelPlan, hasDraft, planSpot, draftKeys, builtUnderPlan } from './plan-draft'   // M138
@@ -1807,6 +1808,7 @@ function PlanBom({ slim = false }: { slim?: boolean }) {
   const planned = useMemo(() => hasDraft(w), [w]), edit = usePlanEdit(), [ask, setAsk] = useState(false)
   useEffect(() => { if (!planned) { setAsk(false); setPlanEdit(false) } }, [planned])
   useEffect(() => () => setPlanEdit(false), [])   // leaving plan mode (or Build emptying the card) ends the edit
+  useEffect(() => (ask ? claimBuildEsc(() => { setAsk(false); return true }) : undefined), [ask])   // M530: Esc on the ask = Keep it, planning stays
   if (bom.empty) return null
   const cancel = () => { setAsk(false); setPlanEdit(false); setPlacing(null); setWorks(cancelPlan(currentWorks())); hudSay('Plan thrown away. What stands is as it was.', 'info') }
   const editPlan = () => {

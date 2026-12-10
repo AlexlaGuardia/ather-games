@@ -10,6 +10,7 @@
 //
 // This file knows nothing about rooms: workshop.tsx asks `buildPoint()` where the ghost goes and registers a tap
 // handler (`onBuildTap`). The page calls `stepBuildCam` from the walker's onTick, after the first-person camera is set.
+import { buildKeyAction, escClaimed, runEscClaim } from './build-keys'
 import { guestRefuses } from './plot-visit'
 import { hudSay } from '../shared/hud-say'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
@@ -89,18 +90,20 @@ export function onBuildTap(f: ((touch: boolean, at: { x: number; z: number } | n
 
 // ── keys: held while in build mode (the walker is frozen, so it never sees them move the keeper) ──
 const held = new Set<string>()
-const PAN_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyZ'])
 export function useBuildKeys(placing: () => boolean) {
   const b = useBuildMode()
   useEffect(() => {
     if (!b) return
     const down = (e: KeyboardEvent) => {
-      if (PAN_KEYS.has(e.code)) { held.add(e.code); e.preventDefault(); e.stopImmediatePropagation(); return }
-      // Esc with nothing on the pointer leaves; while placing, workshop's keys take Esc first (cancel the ghost)
-      if (e.code === 'Escape' && !placing()) { exitBuild(); e.preventDefault(); e.stopImmediatePropagation(); return }
-      if (e.code === 'KeyE' && !e.repeat && !placing() && eKey && !(e.target as HTMLElement)?.closest?.('input,textarea,select')) { eKey(); e.preventDefault(); e.stopImmediatePropagation(); return }   // M210 s1
-      // the page's own keys (E to talk, I bag, M map, C cluster…) stay quiet while you fly: nothing near you is reachable
-      if (['KeyE', 'KeyI', 'KeyJ', 'KeyP', 'KeyU', 'KeyM', 'KeyC', 'KeyO', 'Tab', 'Space'].includes(e.code) && !placing()) { e.preventDefault(); e.stopImmediatePropagation() }
+      // M529: the page's own keys (I bag, M map, C cluster…) stay quiet while you fly, a piece on the pointer or not (build-keys.ts)
+      const typing = !!(e.target as HTMLElement)?.closest?.('input,textarea,select')
+      const a = buildKeyAction(e.code, { placing: placing(), claimed: escClaimed(), typing, repeat: e.repeat, hasCatalog: !!eKey })
+      if (a === 'pass') return
+      if (a === 'pan') held.add(e.code)
+      else if (a === 'claim') runEscClaim()   // M530: an open ask closes; planning stays
+      else if (a === 'exit') exitBuild()
+      else if (a === 'catalog') eKey?.()   // M210 s1
+      e.preventDefault(); e.stopImmediatePropagation()
     }
     const up = (e: KeyboardEvent) => { held.delete(e.code) }
     const blur = () => held.clear()
