@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { loadSeed } from './lib/test-keepers.mts'
+import { dismissStartCard } from './lib/start-card.mts'
 import { installGameClock, waitGameSeconds } from './lib/game-time.mts'
 import { scanLines, staticRows, transientRows, type RowHit } from './lib/hline-detect.mts'
 
@@ -110,9 +111,14 @@ try {
   await p.goto(`${url}/shimmer/open/ather?spine=0`, { waitUntil: 'domcontentloaded', timeout: 300000 })
   await sleep(1500); await canary()
   // LOAD ends when the walker is up, the plot ground is in, and the scene's object count has held still for 5 game-seconds
+  const cardUp = (): Promise<boolean> => p.evaluate(() => [...document.querySelectorAll('div')].some(d => [...d.childNodes].some(n => n.nodeType === 3 && /Click to play/i.test(n.textContent ?? '')))).catch(() => false)
+  const cardLog: string[] = []
   let stableSince = 0, lastObjs = -1, loadOk = false
   while (Date.now() - nav0 < 240000) {
     const s = await p.evaluate(() => { const w = window as any, sn = w.__m193?.snaps; const last = sn?.[sn.length - 1]; return { up: !!w.__ather?.state && !!w.__green, objs: last?.objs ?? -1, gv: last?.groundVis ?? 0, gt: w.__gameClock?.()?.t ?? 0 } }).catch(() => null)
+    // run 1 (12-10) captured the whole burst UNDER the desktop 'Click to play' card (a blurred backdrop: no thin line survives it).
+    // A player clicks it away at once; so do we, as soon as it shows, so the plot streams in un-blurred.
+    if (s?.up && await cardUp()) { try { await dismissStartCard(p, 8000) } catch { /* retried next poll */ } }
     if (s && s.up && s.gv > 0) { if (s.objs !== lastObjs) { lastObjs = s.objs; stableSince = s.gt } else if (s.gt - stableSince >= 5) { loadOk = true; break } }
     await sleep(500)
   }
@@ -136,6 +142,8 @@ try {
       if (D.mode !== 'off') requestAnimationFrame(step) }
     requestAnimationFrame(step) })
   const runPhase = async (mode: string, gameS: number) => { phase = mode
+    if (await cardUp()) { try { await dismissStartCard(p, 15000) } catch { /* logged below */ } }
+    const up = await cardUp(); cardLog.push(`${mode}:${up ? 'CARD UP' : 'clear'}`)
     await p.evaluate((m: string) => { const D = (window as any).__m193drive; D.mode = m; D.t = 0 }, mode)
     await waitGameSeconds(clk, gameS * 0.4, { capRealS: gameS * 6 }); await canary(); await waitGameSeconds(clk, gameS * 0.6, { capRealS: gameS * 9 }) }
   for (const [m, s] of [['stand', 20], ['turn', 20], ['walk', 20]] as const) { const t0 = Date.now(); await runPhase(m, s); console.log(`PHASE ${m} ${((Date.now() - t0) / 1000).toFixed(1)} s real`) }
@@ -190,7 +198,8 @@ try {
     saved.push(rec); console.log(`EV ${JSON.stringify(rec)}`) }
   writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ glinfo, loadS: (loadEnd - nav0) / 1000, loadOk, frames: frames.length, fps: { load: fps('load'), stand: fps('stand'), turn: fps('turn'), walk: fps('walk') }, canaries, canaryMiss, events: evs.length, saved, errs, reqs: reqs.length, lost: probe.info.lost ?? null }, null, 1))
   if (errs.length) console.log(`PAGE ERRORS ${errs.length}: ${errs.slice(0, 3).join(' | ')}`)
-  const ok = canaryMiss === 0 && loadOk && frames.length > 50
+  console.log(`CARD ${cardLog.join(' ')}`)
+  const ok = canaryMiss === 0 && loadOk && frames.length > 50 && cardLog.every(c => c.endsWith('clear'))
   console.log(ok ? `RESULT ok (instrument proven: ${canaries.length} canaries seen) · ${evs.length} line events` : `RESULT FAIL canaryMiss=${canaryMiss} loadOk=${loadOk} frames=${frames.length}`)
   rc = ok ? 0 : 1
 } catch (e) { console.error('m193-burst:', e); try { await br.close() } catch { /* */ } }
