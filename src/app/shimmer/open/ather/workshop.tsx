@@ -70,6 +70,7 @@ import { partyIds, calledIds, subscribeParty } from './spirit-party'   // M124 s
 import { followIds, subscribeFollow } from './spirit-follow'
 import { BLOOMED_SPIRIT_LINE, planterBoxHint, PLANTER_UI } from './planter-lines'
 import { planterBoxesStanding, planterBoxCap } from './rooms'   // M241 s2: the cap shows
+import { planRoom, unplanRoom, roomsAndPlanned, plannedRoomAt, type PlannedRoom } from './rooms'   // M531: Pads planned, paid on Build
 import { eraseTargetAt, eraseBox, eraseName, type EraseTarget } from './erase-target'   // M315: one Erase for every piece
 import { SpiritOnPlanter, useFormPreview, useSpiritsDev } from './spirit-model'
 import { formLook, spiritModelFor } from './spirit-models'
@@ -456,6 +457,7 @@ function eraseAt(x: number, z: number, owned: ReadonlySet<string>) {
     case 'floor': { const [i, j] = t.key.split(',').map(Number); tap(deckHandler(() => owned), i + 0.5, j + 0.5); return }
     case 'wall': eraseWallKeys([t.key]); return
     case 'planned': setWorks(unplan(w, t.id)); hudSay(`${FURNITURE[t.item].name} taken off the plan.`, 'info'); return
+    case 'plannedRoom': { const name = eraseName(w, t); setWorks(unplanRoom(w, t.id)); hudSay(`${name.replace(' (planned)', '')} taken off the plan.`, 'info'); return }   // M531
     case 'piece': if (planEdit) { hudSay(EDIT_ONLY, 'info'); return } liftPlaced(t.id); return
     case 'room': {
       if (planEdit) { hudSay(EDIT_ONLY, 'info'); return }
@@ -778,7 +780,7 @@ let eraseAim: { kind: EraseTarget['kind']; key: string; name: string } | null = 
 const eaSubs = new Set<() => void>()
 const useEraseAim = () => useSyncExternalStore(f => { eaSubs.add(f); return () => { eaSubs.delete(f) } }, () => eraseAim, () => null)
 const setEraseAim = (a: typeof eraseAim) => { if (a?.key === eraseAim?.key && a?.name === eraseAim?.name) return; eraseAim = a; eaSubs.forEach(f => f()) }
-const ERASE_H: Record<EraseTarget['kind'], number> = { door: WALL_H, window: WALL_H, wall: WALL_H, column: WALL_H, stairs: 0.4, floor: 0.25, planned: 1, piece: 1, room: 0.5 }
+const ERASE_H: Record<EraseTarget['kind'], number> = { door: WALL_H, window: WALL_H, wall: WALL_H, column: WALL_H, stairs: 0.4, floor: 0.25, planned: 1, piece: 1, room: 0.5, plannedRoom: 0.5 }
 function EraseHover() {
   const tool = useBuildTool(), lv = usePlanLevel(), d = useWallDrag(), down = useWallsDown()
   const [box, setBox] = useState<{ x0: number; x1: number; z0: number; z1: number; h: number } | null>(null)
@@ -1020,7 +1022,7 @@ const PLANTER_BANK: BankStore = { use: useBank, get: getB, set: setBank }
 // placing: which room, its turn, and where the ghost stands now (set by the scene each frame)
 // `hand` (M45): the thing came from the HOTBAR (held in hand), not from a menu. It follows the stance: stow or swap and the
 // ghost goes; E taps set it, an E hold turns it; R stays the stance's key (draw / stow), Esc is not a cancel.
-type Placing = { kind: RoomKind; q: number } | { kind: 'chest'; item: string; q: number; hand?: true; /** M220: moving the starter Keepstone (nothing from the bag; a cancel leaves it where it stood) */ move?: true } | { kind: 'piece'; item: string; q: number; hand?: true; /** M143: set as a DRAFT (the catalog); from = the planned piece being moved */ plan?: true; from?: string } | null
+type Placing = { kind: RoomKind; q: number; /** M531: the planned Pad being moved */ from?: string } | { kind: 'chest'; item: string; q: number; hand?: true; /** M220: moving the starter Keepstone (nothing from the bag; a cancel leaves it where it stood) */ move?: true } | { kind: 'piece'; item: string; q: number; hand?: true; /** M143: set as a DRAFT (the catalog); from = the planned piece being moved */ plan?: true; from?: string } | null
 let placing: Placing = null
 const ghost = { x: 0, z: 0 }
 const psubs = new Set<() => void>()
@@ -1112,6 +1114,13 @@ function confirmPlace(owned: ReadonlySet<string>) {
     hudSay(`Keepstone set · the bank holds ${bankCap(chestsStanding(c.works))} stacks now.${an}`, 'item', 5)
     return
   }
+  if (isBuilding()) {   // M531 (Alex 12-10, plan first / pay on build): a Pad set from the builder joins the PLAN; nothing is paid, no scaffolding until Build
+    const kind = placing.kind, r = planRoom(getW(), owned, kind, ghost.x, ghost.z, placing.q, Date.now(), placing.from)
+    if ('why' in r) { hudSay(r.why, 'info'); return }
+    setWorks(r.works); setPlacing(null)
+    hudSay(`${ROOMS[kind].name} planned · Build on the plan card pays for it and raises it`, 'info', 5)   // placeholder words, @lark
+    return
+  }
   const r = place(getW(), owned, getInv(), placing.kind, ghost.x, ghost.z, placing.q, Date.now(), getB())
   if (!r) { const v = canPlace(getW(), owned, placing.kind, ghost.x, ghost.z, placing.q, getInv(), getB()); hudSay(v.ok ? 'Cannot build there.' : v.why, 'info'); return }
   setInv(r.inv); if (r.bank) setBank(r.bank); setPlacing(null)
@@ -1184,6 +1193,7 @@ export function WorkshopScene({ pose, owned, stowed }: { pose: React.MutableRefO
       {w.rooms.map(r => { const up = roomLift(w, r); return raised(r) ? <RoomMesh key={r.id} r={r} lift={up} /> : r.shell ? <ShellRising key={r.id} r={r} lift={up} /> : <Scaffold key={r.id} r={r} lift={up} /> })}   {/* M55: a prefab room rides its own foundation */}
       {allChests(w).map(c => <Wobbly key={c.id} id={c.id} at={[c.x, floorAt(w, GROUND_Y, c.x, c.z), c.z]}><Keepstone c={c} pose={pose} y={floorAt(w, GROUND_Y, c.x, c.z)} /></Wobbly>)}
       {w.pieces.map(pc => { const y = pieceFloor(w, pc); return <Wobbly key={pc.id} id={pc.id} at={[pc.x, y, pc.z]}><PieceMesh p={pc} y={y} /></Wobbly> })}
+      {!isVisiting() && w.plannedRooms?.map(pr => p && p.kind === pr.kind && 'from' in p && p.from === pr.id ? null : <PlannedPad key={pr.id} r={pr} />)}   {/* M531 */}
       {!isVisiting() && w.planned?.map(pc => p?.kind === 'piece' && p.from === pc.id ? null : <PlannedPiece key={pc.id} p={pc} y={pieceFloor(withPlanned(w), pc)} />)}
       <Plinth w={w} />
       {stowed && <MeleeAim stowed={stowed} />}
@@ -1195,7 +1205,7 @@ export function WorkshopScene({ pose, owned, stowed }: { pose: React.MutableRefO
       <WallGhost />
       <EraseHover />
       <DeckGhost />
-      {p && (p.kind === 'piece' ? <PieceGhost pose={pose} owned={owned} item={p.item} q={p.q} plan={p.plan} from={p.from} /> : p.kind === 'chest' ? <ChestGhost pose={pose} owned={owned} q={p.q} item={p.item} move={p.move} /> : <Ghost pose={pose} owned={owned} kind={p.kind} q={p.q} />)}
+      {p && (p.kind === 'piece' ? <PieceGhost pose={pose} owned={owned} item={p.item} q={p.q} plan={p.plan} from={p.from} /> : p.kind === 'chest' ? <ChestGhost pose={pose} owned={owned} q={p.q} item={p.item} move={p.move} /> : <Ghost pose={pose} owned={owned} kind={p.kind} q={p.q} from={p.from} />)}
     </>
   )
 }
@@ -1358,14 +1368,14 @@ function Scaffold({ r, lift = 0 }: { r: Room; lift?: number }) {
 }
 
 /** The ghost: the footprint a few metres ahead of the keeper, snapped to the metre; blue where it can stand, red not. */
-function Ghost({ pose, owned, kind, q }: { pose: React.MutableRefObject<Pose>; owned: ReadonlySet<string>; kind: RoomKind; q: number }) {
+function Ghost({ pose, owned, kind, q, from }: { pose: React.MutableRefObject<Pose>; owned: ReadonlySet<string>; kind: RoomKind; q: number; from?: string }) {
   const g = useRef<THREE.Group>(null), mat = useRef<THREE.MeshBasicMaterial>(null), edge = useRef<THREE.LineBasicMaterial>(null)
   const def = ROOMS[kind], [w, d] = q % 2 ? [def.d, def.w] : [def.w, def.d]
   const box = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(w, WALL_H, d)), [w, d])
   useFrame(() => {
     ghostAt(pose.current, Math.max(w, d) / 2 + 2.5, 1)
     g.current?.position.set(ghost.x, GROUND_Y + WALL_H / 2, ghost.z)
-    const ok = canPlace(getW(), owned, kind, ghost.x, ghost.z, q, getInv(), getB()).ok
+    const plan = isBuilding(), w0 = getW(), ok = canPlace(from ? unplanRoom(w0, from) : w0, owned, kind, ghost.x, ghost.z, q, plan ? undefined : getInv(), getB()).ok   // M531: planning asks the ground only
     mat.current?.color.set(ok ? GHOST_OK : GHOST_BAD); edge.current?.color.set(ok ? GHOST_OK : GHOST_BAD)
   })
   return (
@@ -1586,6 +1596,18 @@ function PieceMesh({ p, y = GROUND_Y }: { p: Piece; y?: number }) {
   if (p.item === 'lift') return <LiftMesh p={p} />
   return <group position={[p.x, y, p.z]} rotation-y={-p.q * Math.PI / 2}><PieceBody item={p.item} id={p.id} open={!!p.open} /></group>
 }
+/** M531: a Pad only planned: a see-through slab of its footprint with its door side marked, like a planned piece */
+function PlannedPad({ r }: { r: PlannedRoom }) {
+  const def = ROOMS[r.kind], [w, d] = r.q % 2 ? [def.d, def.w] : [def.w, def.d], q = r.q
+  return (
+    <group name="planned-pad" userData={{ id: r.id, kind: r.kind }} position={[r.x, GROUND_Y, r.z]}>
+      <mesh position={[0, 0.06, 0]}><boxGeometry args={[w, 0.12, d]} /><meshBasicMaterial color={SHEET} transparent opacity={0.45} depthWrite={false} /></mesh>
+      <mesh position={q === 0 ? [0, 0.15, -d / 2] : q === 1 ? [w / 2, 0.15, 0] : q === 2 ? [0, 0.15, d / 2] : [-w / 2, 0.15, 0]}>
+        <boxGeometry args={[q % 2 ? 0.3 : 2.2, 0.1, q % 2 ? 2.2 : 0.3]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.7} depthWrite={false} />
+      </mesh>
+    </group>
+  )
+}
 /** M143: a piece only planned: a see-through sheet of its size, like a planned wall */
 function PlannedPiece({ p, y }: { p: Piece; y: number }) {
   const f = FURNITURE[p.item], [lo, hi] = pieceSpan(f)   // M169 s4: a piece on the wall tops is planned up there
@@ -1660,8 +1682,9 @@ function pickState(k: TablePick, inv: Inv, bank: Bank, w: Works): { state: 'read
     return shortOf(KEEPSTONE_RECIPE, inv, bank) ? { state: 'short', note: 'Prospect blankstone and a mana shard in the Wilds.' } : { state: 'ready' }
   }
   // M276 (Alex 11-29): up to ROOMS_PER_KIND of each room a plot; the card says how many stand until the plot is full
-  const def = ROOMS[k], have = roomsOfKind(w, k)
+  const def = ROOMS[k], have = roomsOfKind(w, k), all = roomsAndPlanned(w, k)
   if (have >= ROOMS_PER_KIND) return { state: 'full', note: `${have} built. That is all a plot holds.` }
+  if (all >= ROOMS_PER_KIND) return { state: 'full', note: `${have} built, ${all - have} planned. That is all a plot holds.` }   // M531 (placeholder words, @lark)
   if (!def.open) return { state: 'soon', note: 'Drawn up, not ready to build yet.' }
   const more = have ? `${have} built, room for ${ROOMS_PER_KIND - have} more. ` : ''
   return shortOf(def.cost, inv, bank) ? { state: 'short', note: `${more}Prune goldwood in the Wilds for logs.` } : { state: 'ready', ...(more ? { note: more.trim() } : {}) }
@@ -1733,7 +1756,7 @@ function BuildCard({ k, onBuilt }: { k: TablePick; onBuilt: () => void }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 12, color: H.inkSoft, flex: 1 }}>{st.note ?? (st.state === 'ready' ? 'The Keepstone pays first, the bag tops up.' : '')}</span>
         {(st.state === 'ready' || st.state === 'short') && (
-          <span data-act="build"><HearthButton primary disabled={st.state !== 'ready'} onClick={() => { if (buildPick(k)) onBuilt() }}>{inBag ? 'Set' : 'Build'}</HearthButton></span>
+          <span data-act="build"><HearthButton primary disabled={!(st.state === 'ready' || (st.state === 'short' && k !== 'keepstone'))} onClick={() => { if (buildPick(k)) onBuilt() }}>{inBag ? 'Set' : 'Build'}</HearthButton></span>
         )}
       </div>
     </div>
@@ -1832,8 +1855,13 @@ function PlanBom({ slim = false }: { slim?: boolean }) {
   const build = () => {
     const c = currentWorks(), r = buildWithStore(c, getInv(), getB())   // M47: every level's draft; M144: the store's pieces first
     if (!r.ok) { hudSay(r.why, 'info'); return }
-    setInv(r.inv); if (r.bank) setBank(r.bank); setWorks(r.works)
-    hudSay('Built. The house stands.', 'item')
+    setInv(r.inv); if (r.bank) setBank(r.bank)
+    // M531: planned Pads are paid now and their scaffolding goes up; the garden's first Herb Pad gets its starter packet here (was at place)
+    let works = r.works, seeds = false, sv = currentFarm()
+    for (const room of r.raised) if (room.kind === 'farm' && farmStarterOn(loadTut())) { const st = grantStarter(sv, works, room.id); if (st.given) { sv = st.sv; works = st.works; seeds = true } }
+    if (seeds) setFarm(sv)
+    setWorks(works)
+    hudSay(r.raised.length ? `Built. ${r.raised.length === 1 ? `The ${ROOMS[r.raised[0].kind].name} scaffolding is up` : `${r.raised.length} Pads' scaffolding is up`}.${seeds ? ' A packet of seeds waits in its store.' : ''}` : 'Built. The house stands.', 'item')   // placeholder words, @lark
   }
   if (slim) {
     // PHONE (11-21): one slim line above the bottom HUD (rendered OUTSIDE the transformed build bar, so 'fixed' means the screen):
@@ -1866,6 +1894,7 @@ function PlanBom({ slim = false }: { slim?: boolean }) {
       ))}
       {bom.stored > 0 && <div data-bom-stored={bom.stored} style={{ fontSize: 11.5, color: H.inkSoft }}>{bom.stored} piece{bom.stored === 1 ? '' : 's'} from the store (nothing to pay for {bom.stored === 1 ? 'it' : 'them'})</div>}
       {bom.set.length > 0 && <div data-bom-set style={{ fontSize: 11.5, color: H.inkSoft }}>{bom.set.map(c => `${c.n} x ${FURNITURE[c.id].name}`).join(' · ')}</div>}
+      {bom.pads.length > 0 && <div data-bom-pads={bom.pads.map(c => `${c.id}:${c.n}`).join(',')} style={{ fontSize: 11.5, color: H.inkSoft }}>{bom.pads.map(c => `${c.n} x ${ROOMS[c.id as RoomKind].name}`).join(' · ')}</div>}   {/* M531 */}
       <div style={{ fontSize: 11.5, color: H.inkSoft }}>{edit ? 'Editing: Erase takes planned pieces out, the other tools add.' : bom.ok ? 'Everything is here.' : 'Planks: Woodwork Pad. Bricks and panes: Stone Pad.'}</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         {ask && planned ? askRow : <>{planActs}<span style={{ flex: 1 }} />
@@ -1897,7 +1926,8 @@ export function BuildBar({ owned }: { owned: ReadonlySet<string> }) {
   useEffect(() => { if (!b) return; onBuildTap((touch, at) => {
     if (placing) { if (!touch) confirmPlace(ownedRef.current); return }
     if (buildTool() !== 'look' || getPlanLevel() !== 0) return
-    const pc = at && plannedAt(getW(), at.x, at.z); if (pc) setPlacing({ kind: 'piece', item: pc.item, q: pc.q, plan: true, from: pc.id })   // M143: a tap picks a planned piece up to move it (it stays planned until set)
+    const pc = at && plannedAt(getW(), at.x, at.z); if (pc) { setPlacing({ kind: 'piece', item: pc.item, q: pc.q, plan: true, from: pc.id }); return }
+    const pr = at && plannedRoomAt(getW(), at.x, at.z); if (pr) setPlacing({ kind: pr.kind, q: pr.q, from: pr.id })   // M531: a tap picks a planned Pad up to move it   // M143: a tap picks a planned piece up to move it (it stays planned until set)
   }); return () => onBuildTap(null) }, [b])
   useEffect(() => { if (!b) { setSel(null); setCat(false); if (placing?.kind === 'piece' && placing.plan) setPlacing(null) } }, [b])
   // M210 s1: the builder is HER garden: the lens is boxed to the squares she holds, and E (nothing on the pointer) opens the catalog

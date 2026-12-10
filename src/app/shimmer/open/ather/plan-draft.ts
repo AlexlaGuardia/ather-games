@@ -5,7 +5,7 @@ import { levelOf, levelCount, levelsOf, withLevel, type Level, type Stacked } fr
 import { edgeEnds, findRooms, type Walls, type PlotRoom, type Paid } from './plot-walls'
 
 type Drafted = { draft?: true }
-export type Planned = Stacked & { planned?: readonly { x: number; z: number }[] }
+export type Planned = Stacked & { planned?: readonly { x: number; z: number }[]; /** M531: planned Pads */ plannedRooms?: readonly { x: number; z: number }[] }
 const isDraft = (x: object) => (x as Drafted).draft === true
 const stand = <T extends Drafted>(m: Readonly<Record<string, T>> | undefined): Readonly<Record<string, T>> | undefined => {
   if (!m || !Object.values(m).some(isDraft)) return m   // nothing planned here: the same object back
@@ -16,7 +16,7 @@ const onLevel = (lv: Level) => count(lv.walls) + count(lv.cols) + count(lv.stair
 
 /** how much is planned on each level (index 0 = the ground), planned pieces apart */
 export const draftsByLevel = (w: Planned): number[] => levelsOf(w).map(onLevel)
-export const draftPieces = (w: Planned): number => w.planned?.length ?? 0
+export const draftPieces = (w: Planned): number => (w.planned?.length ?? 0) + (w.plannedRooms?.length ?? 0)   // M531: a planned Pad is part of the plan
 export const hasDraft = (w: Planned): boolean => draftPieces(w) > 0 || draftsByLevel(w).some(n => n > 0)
 
 /** CANCEL PLAN: every level's drafts gone, everything built exactly as it stands (paid rooms, floors, tints, upper levels) */
@@ -27,12 +27,13 @@ export function cancelPlan<T extends Planned>(w: T): T {
     out = withLevel(out, k, { ...lv, walls: stand(lv.walls) as Walls, ...(lv.cols ? { cols: stand(lv.cols) } : {}), ...(lv.stairs ? { stairs: stand(lv.stairs) } : {}), ...(lv.decks ? { decks: stand(lv.decks) } : {}) })
   }
   if (out.planned) { const { planned: _p, ...rest } = out; void _p; out = rest as T }
+  if (out.plannedRooms) { const { plannedRooms: _r, ...rest } = out; void _r; out = rest as T }   // M531: nothing was paid, nothing to give back
   return out
 }
 
 /** EDIT PLAN: the level to open (`at` when something is planned there, else the lowest with drafts) and the middle of its drafts */
 export function planSpot(w: Planned, at: number): { level: number; x: number; z: number } | null {
-  const n = draftsByLevel(w), pcs = w.planned ?? []; let level = n[at] ? at : n.findIndex(x => x > 0)
+  const n = draftsByLevel(w), pcs = [...(w.planned ?? []), ...(w.plannedRooms ?? [])]; let level = n[at] ? at : n.findIndex(x => x > 0)
   if (pcs.length && (level < 0 || at === 0)) level = 0   // planned pieces stand on the ground floor
   if (level < 0) return null
   const lv = levelOf(w, level), pts: [number, number][] = []

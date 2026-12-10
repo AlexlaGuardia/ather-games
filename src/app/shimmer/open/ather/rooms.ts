@@ -104,6 +104,8 @@ export function keepClear(w: Pick<Works, 'tableMoved' | 'pieces'>): readonly { x
 export const WALL_H = 4.8, WALL_T = 0.3, DOOR_W = 2.2   // M50: 3.2 -> 4.8 (plot-walls.ts WALL_H is the same family)
 
 /** A placed room. `q` = quarter turns (0..3); the door is on the front (local −z at q 0, turning with it). */
+/** M531: a Pad only planned: where it will stand. Build turns it into a Room (paid, raise started then). */
+export interface PlannedRoom { id: string; kind: RoomKind; x: number; z: number; q: number }
 export interface Room {
   id: string; kind: RoomKind; x: number; z: number; q: number; placedAt: number; doneAt: number
   /** M55 leftover: this prefab room's own foundation (plot-found), 0 / 0.6 / 1.2; absent = the old plot-wide Works.found */
@@ -127,7 +129,7 @@ export interface Room {
 export interface Chest { id: string; x: number; z: number; q: number; placedAt: number; crystal?: string }
 /** A piece of furniture or decor standing on the plot (furniture.ts). Picked up, it is the bag item `item` again. */
 export interface Piece { id: string; item: string; x: number; z: number; q: number; placedAt: number; /** M48: a lift's car level (lift.ts); absent = the ground */ lv?: number; /** M169 s2: a door's leaves / a window's shutters stand open (E); absent = shut */ open?: true; /** BETA M333: the Sorbz set in a Sorbz Cradle (its bag item, shared/sorbz.ts); absent = empty */ sorbz?: string }
-export interface Works { v: 1; rooms: Room[]; chests: Chest[]; pieces: Piece[]; /** M143: pieces only PLANNED (slabs, panels): not solid, not near, nothing paid. Apart from `pieces`, so no reader can take one for real; Build moves them over */ planned?: Piece[]; /** M37: the keeper's own walls (plot-walls.ts); an older save has none */ walls?: Walls; /** M37 slice 2: the house's roof style */ roof?: RoofStyle; /** M37 slice 3: painted floor cells */ floors?: Floors; /** M37 slice 4: rooms whose floor and roof are built (room key to its m²); see plot-bom.ts */ paid?: Record<string, number>; /** M47: the floors above the ground one (plot-floors.ts); an older save has none = one storey */ upper?: Level[]; /** M54: ground-floor columns (plot-cols.ts) */ cols?: Cols; /** M56: ground-floor stairs (plot-stairs.ts) */ stairs?: Stairs; /** M56 (a): ground-floor open floor, patios (plot-decks.ts) */ decks?: Decks; /** M55: the house's foundation height (plot-found.ts), 0 / 0.6 / 1.2 */ found?: number; /** M96: the planning table has left its first spot (it is a placed piece now, or in the bag); see tableAt */ tableMoved?: true; /** M220: the starter Keepstone was moved here (absent = its first spot by the planning table) */ starter?: { x: number; z: number; q: number }; /** M231: the starter Keepstone is in the bag (punched up); placing a plain Keepstone stands it again */ starterOut?: true; /** M55 slice 2: per house, per room cell */ foundCells?: Record<string, number>; /** 11-22: a take-down's leftover fraction of a plank per item (plot-walls raze), carried to the next */ wallCarry?: Record<string, number>; /** M144: built pieces taken down, kept for the next plan (plot-store.ts); a save from before it has none */ stored?: Record<string, Stored> }
+export interface Works { v: 1; rooms: Room[]; chests: Chest[]; pieces: Piece[]; /** M143: pieces only PLANNED (slabs, panels): not solid, not near, nothing paid. Apart from `pieces`, so no reader can take one for real; Build moves them over */ planned?: Piece[]; /** M531 (Alex 12-10, plan first / pay on build): Pads PLANNED from the builder: nothing paid, no scaffolding; Build pays them and starts the raise */ plannedRooms?: PlannedRoom[]; /** M37: the keeper's own walls (plot-walls.ts); an older save has none */ walls?: Walls; /** M37 slice 2: the house's roof style */ roof?: RoofStyle; /** M37 slice 3: painted floor cells */ floors?: Floors; /** M37 slice 4: rooms whose floor and roof are built (room key to its m²); see plot-bom.ts */ paid?: Record<string, number>; /** M47: the floors above the ground one (plot-floors.ts); an older save has none = one storey */ upper?: Level[]; /** M54: ground-floor columns (plot-cols.ts) */ cols?: Cols; /** M56: ground-floor stairs (plot-stairs.ts) */ stairs?: Stairs; /** M56 (a): ground-floor open floor, patios (plot-decks.ts) */ decks?: Decks; /** M55: the house's foundation height (plot-found.ts), 0 / 0.6 / 1.2 */ found?: number; /** M96: the planning table has left its first spot (it is a placed piece now, or in the bag); see tableAt */ tableMoved?: true; /** M220: the starter Keepstone was moved here (absent = its first spot by the planning table) */ starter?: { x: number; z: number; q: number }; /** M231: the starter Keepstone is in the bag (punched up); placing a plain Keepstone stands it again */ starterOut?: true; /** M55 slice 2: per house, per room cell */ foundCells?: Record<string, number>; /** 11-22: a take-down's leftover fraction of a plank per item (plot-walls raze), carried to the next */ wallCarry?: Record<string, number>; /** M144: built pieces taken down, kept for the next plan (plot-store.ts); a save from before it has none */ stored?: Record<string, Stored> }
 /** M37: is this rectangle in a drawn wall (plot-walls.ts)? */
 const inDrawnWall = (w: Works, r: { x0: number; x1: number; z0: number; z1: number }, pad = 0) => wallRects(w.walls ?? {}).some(b => r.x0 - pad < b.x1 && r.x1 + pad > b.x0 && r.z0 - pad < b.z1 && r.z1 + pad > b.z0)
 export const freshWorks = (): Works => ({ v: 1, rooms: [], chests: [], pieces: [] })
@@ -184,11 +186,14 @@ export function payCost(cost: Cost, inv: Inv, bank?: Bank | null): { inv: Inv; b
 export const ROOMS_PER_KIND = 5
 /** M276: rooms of `kind` standing on the plot (raised or going up) */
 export const roomsOfKind = (works: Works, kind: RoomKind) => works.rooms.reduce((n, r) => n + (r.kind === kind ? 1 : 0), 0)
+/** M531: rooms of `kind` standing or planned: what the per-kind cap counts */
+export const roomsAndPlanned = (works: Works, kind: RoomKind) => roomsOfKind(works, kind) + (works.plannedRooms ?? []).reduce((n, r) => n + (r.kind === kind ? 1 : 0), 0)
 export type PlaceVerdict = { ok: true } | { ok: false; why: string }
 export function canPlace(works: Works, owned: ReadonlySet<string>, kind: RoomKind, x: number, z: number, q: number, inv?: Inv, bank?: Bank | null): PlaceVerdict {
   const def = ROOMS[kind]
   if (!def.open) return { ok: false, why: `The ${def.name} is not ready to build yet.` }
   if (roomsOfKind(works, kind) >= ROOMS_PER_KIND) return { ok: false, why: `A plot holds ${ROOMS_PER_KIND} of each room, and ${ROOMS_PER_KIND} of this one stand already.` }
+  if (roomsAndPlanned(works, kind) >= ROOMS_PER_KIND) return { ok: false, why: `A plot holds ${ROOMS_PER_KIND} of each room. Your plan already has the rest.` }   // M531 (placeholder words, @lark)
   const f = footprint(kind, x, z, q)
   for (let sx = f.x0; sx <= f.x1 + 1e-6; sx += Math.min(2, f.x1 - f.x0)) for (let sz = f.z0; sz <= f.z1 + 1e-6; sz += Math.min(2, f.z1 - f.z0)) {
     const s = squareAt(Math.min(sx, f.x1 - 1e-3), Math.min(sz, f.z1 - 1e-3))
@@ -204,6 +209,10 @@ export function canPlace(works: Works, owned: ReadonlySet<string>, kind: RoomKin
     // real overlap refuses (5 mm of float slack, the same rule as furniture). Was a 1 m gap.
     if (f.x0 < g.x1 - 0.005 && f.x1 > g.x0 + 0.005 && f.z0 < g.z1 - 0.005 && f.z1 > g.z0 + 0.005) return { ok: false, why: `That overlaps your ${ROOMS[o.kind].name}.` }
   }
+  for (const o of works.plannedRooms ?? []) {   // M531: a planned Pad holds its ground like a standing one
+    const g = footprint(o.kind, o.x, o.z, o.q)
+    if (f.x0 < g.x1 - 0.005 && f.x1 > g.x0 + 0.005 && f.z0 < g.z1 - 0.005 && f.z1 > g.z0 + 0.005) return { ok: false, why: `That overlaps your planned ${ROOMS[o.kind].name}.` }
+  }
   if (inDrawnWall(works, f)) return { ok: false, why: 'Your own walls are in the way.' }
   if (inv) { const short = shortOf(def.cost, inv, bank); if (short) return { ok: false, why: `Needs ${short.n} ${short.id.replace(/_/g, ' ')} (you have ${haveFor(inv, bank, short.id)}).` } }
   return { ok: true }
@@ -215,6 +224,22 @@ export function place(works: Works, owned: ReadonlySet<string>, inv: Inv, kind: 
   const room: Room = { id: `${kind}-${now.toString(36)}`, kind, x: Math.round(x), z: Math.round(z), q: ((q % 4) + 4) % 4, placedAt: now, doneAt: now + ROOMS[kind].raiseMs, shell: true }   // M97: every new room is a shell
   return { works: { ...works, rooms: [...works.rooms, room] }, inv: paid.inv, bank: paid.bank, room }
 }
+/** M531: PLAN a Pad: the same ground rules as placing it, from no bag, nothing spent, no raise yet. `from` = the planned Pad being moved. */
+export function planRoom(works: Works, owned: ReadonlySet<string>, kind: RoomKind, x: number, z: number, q: number, now = Date.now(), from?: string): { works: Works; planned: PlannedRoom } | { why: string } {
+  const w = from ? unplanRoom(works, from) : works, v = canPlace(w, owned, kind, x, z, q)
+  if (!v.ok) return { why: v.why }
+  const taken = new Set([...w.rooms.map(r => r.id), ...(w.plannedRooms ?? []).map(r => r.id)]); let n = 0, id = ''
+  do id = `${kind}-${now.toString(36)}${n ? `-${n}` : ''}`, n++; while (taken.has(id))
+  const planned: PlannedRoom = { id, kind, x: Math.round(x), z: Math.round(z), q: ((q % 4) + 4) % 4 }
+  return { works: { ...w, plannedRooms: [...(w.plannedRooms ?? []), planned] }, planned }
+}
+export const unplanRoom = (w: Works, id: string): Works => { const rest = (w.plannedRooms ?? []).filter(r => r.id !== id), { plannedRooms: _p, ...o } = w; void _p; return rest.length ? { ...o, plannedRooms: rest } : o }
+/** M531: the planned Pad under a point */
+export const plannedRoomAt = (w: Pick<Works, 'plannedRooms'>, x: number, z: number): PlannedRoom | null =>
+  (w.plannedRooms ?? []).find(r => { const f = footprint(r.kind, r.x, r.z, r.q); return x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1 }) ?? null
+/** M531: a planned Pad, built: its scaffolding goes up NOW (the raise starts at Build, not at planning) */
+export const raisePlanned = (p: PlannedRoom, now: number): Room => ({ id: p.id, kind: p.kind, x: p.x, z: p.z, q: p.q, placedAt: now, doneAt: now + ROOMS[p.kind].raiseMs, shell: true })
+export const adoptPlannedRooms = (v: unknown): PlannedRoom[] => Array.isArray(v) ? v.filter((r: PlannedRoom) => r && typeof r.id === 'string' && r.kind in ROOMS && Number.isFinite(r.x) && Number.isFinite(r.z)).map((r: PlannedRoom) => ({ id: r.id, kind: r.kind, x: r.x, z: r.z, q: Number.isFinite(r.q) ? ((r.q % 4) + 4) % 4 : 0 })) : []
 export const raised = (r: Room, now = Date.now()) => now >= r.doneAt
 export const progress = (r: Room, now = Date.now()) => Math.max(0, Math.min(1, (now - r.placedAt) / Math.max(1, r.doneAt - r.placedAt)))
 
@@ -704,6 +729,7 @@ export function loadWorks(): Works {
       // furniture arrived after Keepstones (11-17): an older save has none; a piece whose item is gone is dropped
       pieces: Array.isArray(v.pieces) ? v.pieces.filter((p: Piece) => p && typeof p.id === 'string' && p.item in FURNITURE && Number.isFinite(p.x) && Number.isFinite(p.z)) : [],
       ...(adoptPlanned(v.planned).length ? { planned: adoptPlanned(v.planned) } : {}),   // M143
+      ...(adoptPlannedRooms(v.plannedRooms).length ? { plannedRooms: adoptPlannedRooms(v.plannedRooms) } : {}),   // M531
       walls: adoptWalls(v.walls),   // M37 (11-19): the keeper's own walls
       ...(Object.keys(adoptCols(v.cols)).length ? { cols: adoptCols(v.cols) } : {}),   // M54: columns
       ...(Object.keys(adoptStairs(v.stairs)).length ? { stairs: adoptStairs(v.stairs) } : {}),   // M56: stairs

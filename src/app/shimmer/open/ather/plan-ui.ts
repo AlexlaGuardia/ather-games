@@ -22,11 +22,14 @@ export const planHead = (b: { pieces: number; set: { n: number }[] }, long: bool
 }
 /** the most characters the header holds on one line of the 340 px card at PLAN_HEAD_STYLE (measured ~7.4 px a capital) */
 export const PLAN_HEAD_FIT = 40
-const headWith = (b: { pieces: number; set: { n: number }[]; rooms: number }, long: boolean, tail = true) =>
-  `Plan · ${planHead(b, long)}${b.rooms ? ` · ${b.rooms} room${b.rooms > 1 ? 's' : ''}` : ''}${tail ? ' · materials' : ''}`
+/** M531: how many Pads the plan holds */
+export const padTotal = (b: { pads?: { n: number }[] }) => (b.pads ?? []).reduce((t, c) => t + c.n, 0)
+const padBit = (b: { pads?: { n: number }[] }) => { const n = padTotal(b); return n ? ` · ${n} pad${n > 1 ? 's' : ''}` : '' }   // placeholder words, @lark
+const headWith = (b: { pieces: number; set: { n: number }[]; rooms: number; pads?: { n: number }[] }, long: boolean, tail = true) =>
+  `Plan${!b.pieces && !b.set.length && padTotal(b) ? '' : ` · ${planHead(b, long)}`}${b.rooms ? ` · ${b.rooms} room${b.rooms > 1 ? 's' : ''}` : ''}${padBit(b)}${tail ? ' · materials' : ''}`
 /** the plan card's header: the long form when it fits on one line, else the short one ('30 m' for '30 m of wall'), and for a
  *  very big plan the short one without its ' · materials' tail */
-export function planCardHead(b: { pieces: number; set: { n: number }[]; rooms: number }): string {
+export function planCardHead(b: { pieces: number; set: { n: number }[]; rooms: number; pads?: { n: number }[] }): string {
   for (const h of [headWith(b, true), headWith(b, false)]) if (h.length <= PLAN_HEAD_FIT) return h
   return headWith(b, false, false)
 }

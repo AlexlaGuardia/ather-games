@@ -5,7 +5,7 @@
 // (workshop.tsx) runs each kind through the rule that already takes it down (the door tool fills a door in, the column tool takes
 // a column, stowWalls, liftPiece, takeDownRoom), so nothing new decides where things go. Upper floors hold walls, columns,
 // stairs and floor only; pieces and rooms stand on the ground floor.
-import { footprint, plannedAt, pieceRect, TABLE_ITEM, ROOMS, type Works } from './rooms'
+import { footprint, plannedAt, plannedRoomAt, pieceRect, TABLE_ITEM, ROOMS, type Works } from './rooms'
 import { FURNITURE } from './furniture'
 import { levelOf } from './plot-floors'
 import { pieceAt } from './plot-walls'
@@ -17,6 +17,7 @@ export type EraseTarget =
   | { kind: 'column' | 'stairs' | 'floor'; key: string }
   | { kind: 'planned' | 'piece'; id: string; item: string }
   | { kind: 'room'; id: string }
+  | { kind: 'plannedRoom'; id: string }   // M531: a Pad only planned
 
 /** how near a wall's centre line a point must be to take that wall (tighter than the door tool's 0.6, so a tap just inside a room
  *  that a wall runs past takes the thing in the room, not the wall) */
@@ -34,6 +35,7 @@ export function eraseTargetAt(w: Works, lv: number, x: number, z: number): Erase
   if (L.decks?.[`${i},${j}`]) return { kind: 'floor', key: `${i},${j}` }
   if (lv !== 0) return null
   const pl = plannedAt(w, x, z); if (pl) return { kind: 'planned', id: pl.id, item: pl.item }
+  const pr = plannedRoomAt(w, x, z); if (pr) return { kind: 'plannedRoom', id: pr.id }   // M531: a planned Pad (nothing stands under it)
   // a placed piece: the smallest one under the point (a lamp on a slab before the slab); never the planning table (it is the
   // builder's own door: pick it up in the garden)
   const over = w.pieces.filter(p => FURNITURE[p.item] && p.item !== TABLE_ITEM && inRect(pieceRect(p.item, p.x, p.z, p.q), x, z, 0.1))
@@ -57,6 +59,7 @@ export function eraseBox(w: Works, lv: number, t: EraseTarget): { x0: number; x1
     return { x0: Math.min(...cs.map(c => c[0])), x1: Math.max(...cs.map(c => c[0])) + 1, z0: Math.min(...cs.map(c => c[1])), z1: Math.max(...cs.map(c => c[1])) + 1 }
   }
   if (t.kind === 'room') { const r = w.rooms.find(x => x.id === t.id); return r ? footprint(r.kind, r.x, r.z, r.q) : null }
+  if (t.kind === 'plannedRoom') { const r = (w.plannedRooms ?? []).find(x => x.id === t.id); return r ? footprint(r.kind, r.x, r.z, r.q) : null }
   if (t.kind !== 'planned' && t.kind !== 'piece') return null
   const id = t.id, p = (t.kind === 'planned' ? w.planned ?? [] : w.pieces).find(x => x.id === id)
   return p ? pieceRect(p.item, p.x, p.z, p.q) : null
@@ -73,5 +76,6 @@ export function eraseName(w: Works, t: EraseTarget): string {
     case 'planned': return `${FURNITURE[t.item]?.name ?? 'Piece'} (planned)`
     case 'piece': return FURNITURE[t.item]?.name ?? 'Piece'
     case 'room': { const r = w.rooms.find(x => x.id === t.id); return r ? ROOMS[r.kind].name : 'Room' }
+    case 'plannedRoom': { const r = (w.plannedRooms ?? []).find(x => x.id === t.id); return `${r ? ROOMS[r.kind].name : 'Pad'} (planned)` }
   }
 }
