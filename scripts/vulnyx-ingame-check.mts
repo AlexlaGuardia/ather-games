@@ -22,6 +22,7 @@ import { aimAt } from './lib/aim.mts'
 import { FURNITURE } from '../src/app/shimmer/open/ather/furniture'
 import { spiritSheet } from '../src/app/shimmer/open/ather/spirit-sheet'
 import { GROWN } from '../src/app/shimmer/sprites/creature-size'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), shots = flag('--shots', ''), panelShot = flag('--panel-shot', 'docs/looks/spirit-panel-2026-11-23.png')
 if (shots) mkdirSync(shots, { recursive: true })
@@ -37,7 +38,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
-const hideCard = (p: Page) => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = (p: Page) => dismissStartCard(p)
 
 async function run(owner: boolean, withFlag: boolean, w = 390, h = 844, hour = 14) {
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: w, height: h })

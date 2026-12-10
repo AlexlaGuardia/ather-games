@@ -8,6 +8,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { TABLE, ROOMS, benchOf, doorOf, type Room } from '../src/app/shimmer/open/ather/rooms'
 import { aimAt } from './lib/aim.mts'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/rooms'), fast = process.argv.includes('--fast')
 mkdirSync(out, { recursive: true })
@@ -24,7 +25,7 @@ await p.evaluateOnNewDocument(() => {
 })
 const bag = () => p.evaluate(() => { const r: Record<string, number> = {}; for (const s of (JSON.parse(localStorage.getItem('open.inv.v1') ?? '{"slots":[]}').slots as ({ id: string; n: number } | null)[])) if (s) r[s.id] = (r[s.id] ?? 0) + s.n; return r })
 const works = () => p.evaluate(() => JSON.parse(localStorage.getItem('open.works.v1') ?? '{"rooms":[]}').rooms as Room[])
-const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = () => dismissStartCard(p)
 const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
 const tp = async (x: number, z: number, yaw: number) => { await p.evaluate((a, b, c) => (window as any).__ather.tp(a, b, c), x, z, yaw); await sleep(1500); await shot('_f'); await shot('_f') }
 const panel = (name: string) => p.evaluate(n => !!document.querySelector(`[data-panel="${n}"]`), name)
@@ -34,7 +35,7 @@ const res: Record<string, unknown> = { url }
 await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
 res.zone = await p.evaluate(() => (window as any).__ather.zone())
-await p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+await dismissStartCard(p)
 // 1. the table: stand by it, E, the Rinnshop card, Plan
 await tp(TABLE.x + 1.6, TABLE.z + 1.6, Math.PI / 4); await shot('rooms-1-table')
 await p.keyboard.press('e'); await sleep(900)

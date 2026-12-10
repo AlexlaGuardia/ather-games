@@ -15,6 +15,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { benchOf, TABLE, type Room } from '../src/app/shimmer/open/ather/rooms'
 import { aimAt } from './lib/aim.mts'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/station')
 mkdirSync(out, { recursive: true })
@@ -38,7 +39,7 @@ async function session(w: number, h: number, touch = false) {
     localStorage.setItem('open.bank.v1', JSON.stringify({ v: 1, stacks: [{ id: 'goldwood_log', n: 4 }] }))
   }, ROOM)
   const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k)
-  const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+  const hideCard = () => dismissStartCard(p)
   const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
   const click = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (!b) return false; await p.mouse.click(b.x, b.y); return true }
   const poll = async (fn: () => Promise<boolean>, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(250) } return false }

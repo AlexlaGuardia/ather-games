@@ -13,6 +13,7 @@ import { TABLE, KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
 import { STARTING_SQUARES, squareAt, sqId, GROUND_Y } from '../src/app/shimmer/open/ather/plot'
 import { findRooms } from '../src/app/shimmer/open/ather/plot-walls'
 import { STOREY } from '../src/app/shimmer/open/ather/plot-floors'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/plan-layout')
 mkdirSync(out, { recursive: true })
@@ -61,7 +62,7 @@ try {
     localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
     localStorage.setItem('open.works.v1', works)
   }, JSON.stringify(works))
-  const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => /Click to play|Tap to play/.test(d.textContent ?? '')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+  const hideCard = () => dismissStartCard(p)
   const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${TAG}-${W}x${H}-${n}.png` }) } catch { /* slow frame */ } }
   const press = async (x: number, y: number) => { if (PHONE) await p.touchscreen.tap(x, y); else await p.mouse.click(x, y) }
   const tapEl = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (!b) return false; await press(b.x, b.y); return true }

@@ -2,6 +2,7 @@
 // from the same camera (before / after a look), and the talk opens on E / tap. Shots of both, 390x844 (--phone) or desktop.
 //   npx tsx scripts/moglins-glade-look.mts <outdir> [--url https://ather.games] [--phone] [--who bonn]
 import puppeteer from 'puppeteer-core'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = process.argv[2], url = flag('--url', 'https://ather.games'), phone = process.argv.includes('--phone'), only = flag('--who', ''), tag = phone ? 'phone' : 'desktop'
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -23,7 +24,7 @@ try {
   const read = () => p.evaluate(() => (window as any).__glade.folk) as Promise<{ id: string; x: number; z: number; yaw: number }[]>
   let ks = await read()
   for (let t = 0; t < 20; t++) { await sleep(2000); const n = await read(); const same = JSON.stringify(n) === JSON.stringify(ks); ks = n; if (same) break }
-  const hide = () => p.evaluate(() => { const h = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of h.filter(x => !h.some(o => o !== x && x.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+  const hide = () => dismissStartCard(p)
   for (const k of ks.filter(k => !only || k.id.endsWith(only))) {
     const at = (d: number) => p.evaluate((x, z, y) => (window as any).__ather.gladeAt(x, z, y), k.x + Math.sin(k.yaw) * d, k.z + Math.cos(k.yaw) * d, Math.atan2(Math.sin(k.yaw), Math.cos(k.yaw)))
     await at(2.2); await sleep(5000); await hide(); console.log(`${k.id}: ${await p.evaluate(() => (window as any).__ather.calls())} draw calls at 2.2 m (she stands ${k.x.toFixed(2)}, ${k.z.toFixed(2)} yaw ${k.yaw.toFixed(2)})`); await p.screenshot({ path: `${out}/glade-${k.id.split(':').pop()}-${tag}.png` as `${string}.png` })

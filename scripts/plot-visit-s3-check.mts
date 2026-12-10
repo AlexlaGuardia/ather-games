@@ -13,6 +13,7 @@ import { KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
 import { planRun, runKeys, findRooms, type Walls } from '../src/app/shimmer/open/ather/plot-walls'
 import { cordsOf } from '../src/app/shimmer/open/ather/lift'
 import { STARTING_SQUARES, squareAt, sqId, GROUND_Y } from '../src/app/shimmer/open/ather/plot'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), PHONE = false /* M305 desktop only: the --phone leg is retired */
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -53,7 +54,7 @@ const ev = (p: Page, obj: string, f: string) => p.evaluate((o: string, k: string
 const store = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem('open.works.v1') ?? 'null'))
 const state = (p: Page) => p.evaluate(() => (window as any).__ather.state())
 const settle = async (p: Page) => { let last = 1e9, st: any = null; for (let n = 0; n < 40; n++) { st = await state(p); if (Math.abs(st.py - last) < 0.005) break; last = st.py; await sleep(1000) } return st }
-const hideCard = (p: Page) => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = (p: Page) => dismissStartCard(p)
 const tp = async (p: Page, x: number, z: number, yaw: number, y?: number) => { await p.evaluate((a, b, c, d) => (window as any).__ather.tp(a, b, c, d), x, z, yaw, y); await sleep(1500) }
 const carY = (p: Page) => p.evaluate((id: string) => (window as any).__lift?.ys?.get(id) ?? null, LIFT.id)
 async function open(tag: string, works: object, phone = false): Promise<Page> {

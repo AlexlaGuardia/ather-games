@@ -14,6 +14,7 @@ import { readFileSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -61,7 +62,7 @@ try {
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__sfx), 240000), 'in the Wilds, __sfx probe up')
   await sleep(4000); await p.mouse.click(550, 340); await sleep(800)   // a real gesture (the audio context wants one)
-  await p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+  await dismissStartCard(p)
   ok(await poll(async () => (await A('window.__ather.stance()?.kind')) === 'stowed', 8000), 'hands stowed (a new keeper starts stowed)')
 
   // work one node with real E till its channel ends; returns the chip count and the deltas

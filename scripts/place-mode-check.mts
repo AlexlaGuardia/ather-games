@@ -11,6 +11,7 @@ import { MOONWELL } from '../src/app/shimmer/open/ather/moonwell'
 import { SCENERY, SCENERY_BY } from '../src/app/shimmer/open/ather/scenery'
 import { buildCatalog } from '../src/app/shimmer/open/ather/build-catalog'   // M169 s2
 import { parseGladeLayer, gladeLayerGround } from '../src/app/shimmer/open/ather/glade-layer'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/place-mode-check'), LOOP = process.argv.includes('--loop')
 if (LOOP) { const u = new URL(url); if (u.hostname !== 'localhost' || /^32[0]\d$/.test(u.port)) { console.error('--loop publishes: a throwaway copy on localhost only'); process.exit(2) } }
@@ -189,7 +190,7 @@ try {
     }
     const drawnIn = (g: Page) => g.evaluate(() => (window as W).__scenery?.() ?? { items: [], meshes: 0, drawn: 0 }) as Promise<any>
     const look = async (g: Page, x: number, z: number, yaw: number) => { await g.evaluate((a: number, b: number, c: number) => (window as W).__ather.tp(a, b, c), x, z, yaw); await sleep(5000); await g.evaluate(() => { (window as W).__dcMax = { n: 0, tri: 0 } }); await sleep(4000); return g.evaluate(() => (window as W).__dcMax) as Promise<{ n: number; tri: number }> }
-    const shot = async (g: Page, f: string) => { await g.evaluate(() => { const e = [...document.querySelectorAll('div')].filter(d => /Click to play|Tap to play/.test(d.textContent ?? '') && d.clientHeight < 400).at(0); if (e) e.style.display = 'none' }); await g.screenshot({ path: `${out}/${f}.png` }).catch(() => {}) }
+    const shot = async (g: Page, f: string) => { await dismissStartCard(g); await g.screenshot({ path: `${out}/${f}.png` }).catch(() => {}) }
     /** walk north (W) into the trunk from 2.5 m south; where the feet stop */
     const bump = async (g: Page, tx = m.x, tz = m.z) => { await g.evaluate((x: number, z: number) => (window as W).__ather.tp(x, z, 0), tx, tz + 2.5); await sleep(2500); await g.keyboard.down('KeyW'); let lz = 1e9, same = 0
       for (let i = 0; i < 40 && same < 6; i++) { await sleep(1500); const z = await g.evaluate(() => (window as W).__ather.state().pz) as number; same = Math.abs(z - lz) < 0.02 ? same + 1 : 0; lz = z; if (z < tz - 1) break }
@@ -207,7 +208,7 @@ try {
     const dc1 = await look(g, AT.x, AT.z + 46, 0); console.log(`  draw calls, 390x844, every kind placed, looking over them: ${dc1.n} (${dc1.tri} triangles); same spot with none: ${dc0.n} (${dc0.tri}); scenery meshes in all: ${gd.meshes}`)
     ok(dc1.n > dc0.n, '9b. counted'); await shot(g, 'game-every-kind')
     await look(g, SH.x, SH.z - 5.5, Math.PI); await shot(g, 'game-shore-phone'); await look(g, SH.x + 3, SH.z - 3.2, 2.4); await shot(g, 'game-shore-2'); await look(g, F.x + 1, F.z + 5, 0); await shot(g, 'game-fence-phone')
-    await g.evaluate((a: any) => (window as W).__ather.tp(a.x, a.z + 15, 0), AT); await sleep(4000); await g.evaluate(() => { const e = [...document.querySelectorAll('div')].filter(d => /Click to play|Tap to play/.test(d.textContent ?? '') && d.clientHeight < 400).at(0); if (e) e.style.display = 'none' }); await g.screenshot({ path: `${out}/game-phone.png` }).catch(() => {})
+    await g.evaluate((a: any) => (window as W).__ather.tp(a.x, a.z + 15, 0), AT); await sleep(4000); await dismissStartCard(g); await g.screenshot({ path: `${out}/game-phone.png` }).catch(() => {})
     await g.close()
     const back = s2.v - 1, rolled = await o.evaluate((v: number) => (window as W).__terrain.rollback(v), back); const s3 = await store(o)
     ok(rolled && !s3.live.props && !s3.draft.props && hash(s3.live) === hash(before.live), `10. roll back to v${back}: live is byte-identical to before, the draft too has none`)

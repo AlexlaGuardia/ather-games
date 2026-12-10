@@ -12,6 +12,7 @@ import puppeteer from 'puppeteer-core'
 import { showTab } from './lib/plan-menu.mts'   // M210 s2: the Catalog's tabs
 import { mkdirSync } from 'fs'
 import { TABLE, ROOMS } from '../src/app/shimmer/open/ather/rooms'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/plan-table'), phone = false /* M305 desktop only: the --phone leg is retired */
 mkdirSync(out, { recursive: true })
@@ -38,7 +39,7 @@ const read = () => p.evaluate(() => ({
   bank: ((JSON.parse(localStorage.getItem('open.bank.v1') ?? '{}').stacks ?? []) as { id: string; n: number }[]).reduce((t, s) => t + (s.id === 'goldwood_log' ? s.n : 0), 0),
   rooms: (JSON.parse(localStorage.getItem('open.works.v1') ?? '{"rooms":[]}').rooms as { kind: string }[]).map(r => r.kind),
 }))
-const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = () => dismissStartCard(p)
 const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
 const at = (sel: string) => p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel)
 const tapAt = async (pt: { x: number; y: number }) => { if (phone) await p.touchscreen.tap(pt.x, pt.y); else await p.mouse.click(pt.x, pt.y) }

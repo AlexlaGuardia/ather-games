@@ -11,11 +11,12 @@ import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the 
 import { WK, presentMsg } from './lib/wilds-state.mts'
 import { installGameClock, waitFor, waitGameSeconds } from './lib/game-time.mts'   // M487: waits that gate an assert count game time
 import { CHAMP2 } from '../src/app/shimmer/open/ather/champ2'   // M446 s15: the stagger + body dims, read from the game's own dials (no mirror)   // M446 s11: v2 node-state keys (ather.nodes.v2.ather2)
+import { dismissStartCard } from './lib/start-card.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = flag('--out', '/tmp')
 // the desktop 'Click to play' card shows whenever the pointer is not locked (always, headless): hide it for the shots
-const shot = async (path: string) => { await p.evaluate(() => { for (const d of document.querySelectorAll('div')) if (d.textContent === 'Ather · your plot and the Wilds') (d.parentElement!.parentElement as HTMLElement).style.display = 'none' }); try { await p.screenshot({ path }) } catch (e) { console.log('shot skipped', path, String(e).slice(0, 60)) } }
+const shot = async (path: string) => { await dismissStartCard(p); try { await p.screenshot({ path }) } catch (e) { console.log('shot skipped', path, String(e).slice(0, 60)) } }
 const b = await puppeteer.launch({ protocolTimeout: 90000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await b.newPage()
 // ★ no rune seed any more: a seeded rune skips the birth and lands a tutorial-live keeper on the PLOT, whose fold-map stop no longer

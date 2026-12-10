@@ -21,6 +21,7 @@ import { aimAt } from './lib/aim.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), PHONE = false /* M305 desktop only: the --phone leg is retired */, OFFLINE = process.argv.includes('--offline'), OUT = flag('--out', '/tmp/plot-brew')
 import { mkdirSync } from 'fs'
+import { dismissStartCard } from './lib/start-card.mts'
 mkdirSync(OUT, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -52,7 +53,7 @@ const poll = async (fn: () => Promise<boolean>, ms = 90000) => { const t = Date.
 const ev = (p: Page, obj: string, f: string) => p.evaluate((o: string, k: string) => (window as any)[o]?.[k]?.(), obj, f)
 const bag = async (p: Page) => { const r: Record<string, number> = {}; for (const s of ((await p.evaluate(() => JSON.parse(localStorage.getItem('open.inv.v1') ?? 'null')))?.slots ?? []) as ({ id: string; n: number } | null)[]) if (s) r[s.id] = (r[s.id] ?? 0) + s.n; return r }
 const bottles = async (p: Page) => Object.entries(await bag(p)).filter(([id]) => id.startsWith('potion:health:')).reduce((a, [, n]) => a + n, 0)
-const hideCard = (p: Page) => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = (p: Page) => dismissStartCard(p)
 const click = async (p: Page, sel: string) => { const b = await p.evaluate((s: string) => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (!b) return false; await p.mouse.click(b.x, b.y); return true }
 async function open(tag: string, items: { id: string; n: number }[], phone = false, ctx?: any): Promise<Page> {
   const p = await (ctx ?? await br.createBrowserContext()).newPage()

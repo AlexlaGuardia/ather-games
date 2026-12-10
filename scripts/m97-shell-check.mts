@@ -6,6 +6,7 @@
 //   npx tsx scripts/m97-shell-check.mts [--url http://localhost:3201] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m97-shell')
 mkdirSync(out, { recursive: true })
@@ -27,7 +28,7 @@ await p.evaluateOnNewDocument((rooms: unknown) => {
   localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms, chests: [], pieces: [] }))
 }, [SHELL, OLD])
 const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k)
-const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = () => dismissStartCard(p)
 const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
 const tp = async (x: number, z: number, yaw: number, pitch = -0.15) => { await p.evaluate((a, b, c, d) => { const g = (window as any).__ather; g.tp(a, b, c); g.look(c, d) }, x, z, yaw, pitch); await sleep(1800) }
 const pos = async () => (await p.evaluate(() => (window as any).__ather.state())) as { px: number; pz: number }

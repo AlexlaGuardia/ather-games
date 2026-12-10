@@ -13,6 +13,7 @@ import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { CRYSTAL_ITEM, type CrystalKind } from '../src/app/shimmer/open/ather/prospecting'
 import { WK, presentMsg } from './lib/wilds-state.mts'   // M446 s11: v2 node-state keys (open.*.v1.ather2 / ather.nodes.v2.ather2)
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { dismissStartCard } from './lib/start-card.mts'
 // M305 leftovers 11-30: the Wilds hold NO raw-mana nodes any more (M185: the four gems are the mining nodes; M281 s2 retired
 // pure/ather). The check now prospects the LOW gems the worn spike still works one rung low (gather-dials.ts: SLOW): Dinloid
 // (earth) or Aqual (water). Pass = blankstone + that gem's crystal, the node reads mined. Asserts otherwise unchanged.
@@ -65,7 +66,7 @@ const frame = async (name = '_frame') => { try { await p.screenshot({ path: `${o
 for (const cand of picks) {
   P = cand; ITEM = CRYSTAL_ITEM[P.kind]; ({ wx, wz, yaw, pitch } = aimOf(P))
   try { await wildsAt(p, wx, wz, { yaw, tol: 4, settle: 6000 }) } catch (e) { console.log(`candidate ${P.tile}: ${String(e).slice(0, 200)}`); continue }   // shared helper: the game's travel streams the tile
-  await p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+  await dismissStartCard(p)
   await p.evaluate((a) => { const A = (window as any).__ather; A.tp(a.wx, a.wz, a.yaw); A.look(a.yaw, a.pitch) }, { wx, wz, yaw, pitch }); await sleep(3000)
   await p.evaluate((a) => (window as any).__ather.look(a.yaw, a.pitch), { yaw, pitch })
   const got = await p.evaluate(() => (window as any).__ather.crystal())

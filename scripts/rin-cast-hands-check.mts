@@ -7,6 +7,7 @@ import puppeteer from 'puppeteer-core'
 import { readFileSync, mkdirSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = flag('--out', '/tmp/rin-cast-hands'), url = flag('--url', 'https://ather.games')
 mkdirSync(out, { recursive: true })
@@ -38,7 +39,7 @@ await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthR
 await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.rin && (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000 }); await sleep(6000)
 const frame = async (name = '_frame') => { try { await p.screenshot({ path: `${out}/${name}.png` }) } catch { /* slow */ } }
-await p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+await dismissStartCard(p)
 await p.evaluate((s) => { const A = (window as any).__ather; A.tp(s.x, s.z, s.yaw); A.look(s.yaw, s.pitch) }, spot); await sleep(3000)
 { const py = await p.evaluate(() => (window as any).__ather.state().py) as number; spot.pitch = -Math.atan2(py + 1.62, 7) }
 await p.evaluate((s) => (window as any).__ather.look(s.yaw, s.pitch), spot)

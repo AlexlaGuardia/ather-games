@@ -11,6 +11,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { benchOf, type Room } from '../src/app/shimmer/open/ather/rooms'
 import { aimAt } from './lib/aim.mts'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/roomstore')
 mkdirSync(out, { recursive: true })
@@ -32,7 +33,7 @@ const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(ke
 const tally = (st: ({ id: string; n: number } | null)[]) => { const r: Record<string, number> = {}; for (const s of st) if (s) r[s.id] = (r[s.id] ?? 0) + s.n; return r }
 const bag = async () => tally((await read('open.inv.v1'))?.slots ?? [])
 const store = async () => tally((await read('open.works.v1'))?.rooms?.[0]?.store ?? [])
-const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = () => dismissStartCard(p)
 const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
 const click = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (b) await p.mouse.click(b.x, b.y); return !!b }
 const res: Record<string, unknown> = { url }
