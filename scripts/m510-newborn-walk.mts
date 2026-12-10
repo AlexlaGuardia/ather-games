@@ -27,7 +27,11 @@ mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const T0 = Date.now()
 const log = (...a: unknown[]) => console.log(`[${((Date.now() - T0) / 1000).toFixed(0)}s]`, ...a)
-const ARGS = ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800']
+// walk 3: the EliteDesk's real GPU (WSL d3d12, as m508-gpu-walk-check) by default; --gl swiftshader = the old software render
+const GL = flag('--gl', 'd3d12')
+const glArgs = GL === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+const glEnv = GL === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
+const ARGS = ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', ...glArgs, '--window-size=1280,800']
 
 // ── the in-page beat recorder (source text: no tsx __name in the page). Every 120 ms it reads what a player can SEE, and pushes a
 // beat whenever that changes. Course timers are kept OUT of the signature (they tick) but recorded with the beat.
@@ -61,7 +65,8 @@ const RECORDER = `(function () {
   setInterval(function () { try { snap() } catch (e) {} }, 120)
 })()`
 
-const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ARGS })
+const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ARGS, env: glEnv as Record<string, string> })
+console.log('GL', GL, 'renderer:', await (async () => { const q = await br.newPage(); const r = await q.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'); const e = g?.getExtension('WEBGL_debug_renderer_info'); return g ? String(e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)) : 'no webgl2' }).catch(() => '?'); await q.close(); return r })())
 const ctx = await br.createBrowserContext()
 const p: Page = await ctx.newPage()
 await p.setViewport({ width: 1280, height: 800 })
@@ -234,6 +239,27 @@ while (Date.now() - T0 < MAX_MS) {
     for (const q of c.plates) for (let n = 0; n < 12 && !((await ev<any>('window.__course.run()'))?.hit ?? []).includes(q.id); n++) { await p.evaluate((id: number) => (window as any).__course.shoot(id), q.id); await sleep(150) }
     await pull()
     const g = c.gates[c.gates.length - 1]; await tp(g.x, g.z, 0); await watch(6); log(`course run ${runsDone} last:`, JSON.stringify(await ev('window.__course.last()'))); continue
+  }
+  // walk 3 (M522: the Courser waits at the Station, act 2 = DRIVE to the yard): get in, drive off, the ~1.4 km stood in by placing the
+  // car 60 m short of the yard, drive in, brake, get out; then the mailbox branch below walks into the yard
+  if (tgt === 'yard' && !sp?.arrived) {
+    const mode = await ev<string>('window.__drive.foot().mode'), c = await ev<any>('window.__drive.state()'), f = await foot()
+    const y = (await ev<any>('window.__spineYard && window.__spineYard.yard()')) ?? (await ev<any>('window.__mailbox && window.__mailbox.at()'))?.stand
+    if (mode !== 'drive' && c && f && Math.hypot(c.x - f.px, c.z - f.pz) < 120 && y && Math.hypot(c.x - y.x, c.z - y.z) > 200) {
+      const cy = c.yaw ?? 0, sx0 = Math.cos(cy) * 1.8, sz0 = -Math.sin(cy) * 1.8
+      await travel('to the Courser by the Station (act 2: drive to the yard)', c.x + sx0, c.z + sz0, Math.atan2(sx0, sz0)); await watch(4)
+      did(`press E at the Courser (prompt: "${(await snapNow())?.s?.prompt}")`); await p.keyboard.press('KeyE'); await watch(4); continue
+    }
+    if (mode === 'drive' && y) {
+      did('drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car 60 m short of the yard'); await p.evaluate(() => (window as any).__drive.input({ throttle: 1, steer: 0 })); await waitGameSeconds(clk, 4); await p.evaluate(() => (window as any).__drive.input(null)); await pull()
+      const c2 = await ev<any>('window.__drive.state()'); walked.push({ what: 'drive Station -> yard', m: Math.round(Math.hypot(c2.x - y.x, c2.z - y.z)) })
+      const dx = station.at.x - y.x, dz = station.at.z - y.z, dl = Math.hypot(dx, dz) || 1, sx = y.x + dx / dl * 60, sz = y.z + dz / dl * 60
+      await p.evaluate((x: number, z: number, yw: number) => (window as any).__drive.tp(x, z, yw, 0), sx, sz, Math.atan2(-(y.x - sx), -(y.z - sz)))
+      await p.evaluate(() => (window as any).__drive.input({ throttle: 1, steer: 0 })); await waitGameSeconds(clk, 3); await p.evaluate(() => (window as any).__drive.input({ throttle: 0, steer: 0, brake: 1 } as any)); await waitGameSeconds(clk, 2); await p.evaluate(() => (window as any).__drive.input(null))
+      await watch(3); did('get out of the car (E)'); await p.keyboard.press('KeyE'); await watch(2)
+      if (await ev<string>('window.__drive.foot().mode') === 'drive') { did('E did not get out: seat()'); await p.evaluate(() => (window as any).__drive.seat()); await watch(2) }
+      continue
+    }
   }
   if (tgt === 'yard' || tgt === 'mailbox') {
     await p.waitForFunction(() => !!(window as any).__mailbox?.at(), { timeout: 60000 }).catch(() => {})
