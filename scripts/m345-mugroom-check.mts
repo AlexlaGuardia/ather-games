@@ -23,6 +23,8 @@ const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--igno
 const glEnv = gl === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
 const br = await puppeteer.launch({ env: glEnv as Record<string, string>, protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', ...glArgs] })
 const shots: string[] = []
+// s4: a number input ignores a triple-click select, so typing APPENDED ('50' + '500' = 50500): clear it with select-all + Backspace
+const typeBuyIn = async (p: any, v: string) => { await p.click('[data-testid="mug-buyin"]'); await p.keyboard.down('Control'); await p.keyboard.press('KeyA'); await p.keyboard.up('Control'); await p.keyboard.press('Backspace'); await p.keyboard.type(v) }
 const shot = async (p: any, name: string) => { try { await p.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 82 }); shots.push(`${name}.jpg`) } catch { /* slow frame */ } }
 
 try {
@@ -95,11 +97,11 @@ try {
   ok(!!it && it.paused && it.tags.includes('card-queue') && f1 === it.f0, `the world sleeps under the queue panel (${JSON.stringify(it?.tags)}, paused ${it?.paused}, world frames ${it?.f0} -> ${f1})`)
   await shot(p, 'b-panel')
   // buy-in clamps to 50-50,000
-  await p.click('[data-testid="mug-buyin"]', { clickCount: 3 }); await p.keyboard.type('999999'); await p.click('[data-testid="mug-chairs"]'); await sleep(300)
+  await typeBuyIn(p, '999999'); await p.click('[data-testid="mug-chairs"]'); await sleep(300)
   const bi = await p.evaluate(() => (document.querySelector('[data-testid="mug-buyin"]') as HTMLInputElement).value)
   ok(bi === '50000', `buy-in clamps to 50,000 (${bi})`)
   // s4: then a real stake; it must ride unchanged through JOIN / LEAVE into the room (12-10 review: 50 before, 50000 after JOIN)
-  await p.click('[data-testid="mug-buyin"]', { clickCount: 3 }); await p.keyboard.type('500'); await p.click('[data-testid="mug-chairs"]'); await sleep(300)
+  await typeBuyIn(p, '500'); await p.click('[data-testid="mug-chairs"]'); await sleep(300)
   const biOf = () => p.evaluate(() => (document.querySelector('[data-testid="mug-buyin"]') as HTMLInputElement).value) as Promise<string>
   const bi0 = await biOf()
   ok(bi0 === '500', `buy-in set to 500 (${bi0})`)
