@@ -33,6 +33,7 @@ const SPECS: Record<string, Spec> = {
   // M529 + M530 (12-10): the planning keys + Esc on the Cancel ask, one keeper with the M526 tester's tag (its bag rides in localStorage)
   'm529-plan-keys': { tag: 'm526', names: ['dummy_m526_a'] },
   'm532-plan-polish': { tag: 'm526', names: ['dummy_m526_a'] },   // M532: the M526 planning polish (same keeper family)
+  'm531-plan-pads': { tag: 'm526', names: ['dummy_m526_a'] },   // M531: Pads plan-first, paid on Build (same keeper family)
 }
 
 const argv = process.argv.slice(2)
