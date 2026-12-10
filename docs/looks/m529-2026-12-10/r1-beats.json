@@ -1,0 +1,434 @@
+{
+ "run": 1,
+ "spot": {
+  "X0": -141,
+  "X1": -135,
+  "Z0": 110,
+  "Z1": 116
+ },
+ "beats": [
+  {
+   "n": 1,
+   "name": "loaded",
+   "note": "the plot, before planning",
+   "shot": "r1-01-loaded.jpg",
+   "s": {
+    "on": false,
+    "tool": "look",
+    "view": {
+     "x": 0,
+     "z": 0,
+     "h": 22,
+     "yaw": 0
+    },
+    "panels": [
+     "roster-prompt-frame"
+    ],
+    "hud": [
+     "hotbar: 99 1 99 2 99 3 99 4 12 5 40 6 1 7 8",
+     "compass: NW N NE E SE S SW W NW N NE 225°",
+     "clock: ☀14:00 · daypinned",
+     "status: the Green Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word",
+     "prompt: Click the glowing dial to see what your tool is for."
+    ],
+    "hint": "",
+    "bom": "",
+    "bomLines": [],
+    "catalog": null,
+    "placing": false,
+    "plan": [],
+    "locked": false,
+    "gap": 6050,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 2
+  },
+  {
+   "n": 2,
+   "name": "a-ghost-up",
+   "note": "piece:goldwood_slab on the pointer",
+   "shot": "r1-02-a-ghost-up.jpg",
+   "s": {
+    "on": true,
+    "tool": "look",
+    "view": {
+     "x": -138.8089301576774,
+     "z": 112.1910698423226,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "",
+    "bom": "",
+    "bomLines": [],
+    "catalog": null,
+    "placing": true,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools"
+    ],
+    "locked": false,
+    "gap": 1300,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 2
+  },
+  {
+   "n": 3,
+   "name": "b-keys-while-placing",
+   "note": "pressed M I Tab J P U C O Space with the ghost up",
+   "shot": "r1-03-b-keys-while-placing.jpg",
+   "s": {
+    "on": true,
+    "tool": "look",
+    "view": {
+     "x": -138.8089301576774,
+     "z": 112.1910698423226,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "",
+    "bom": "",
+    "bomLines": [],
+    "catalog": null,
+    "placing": true,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools"
+    ],
+    "locked": false,
+    "gap": 50,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 0,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 2
+  },
+  {
+   "n": 4,
+   "name": "c-keys-while-flying",
+   "note": "pressed M I Tab J P U C O Space, nothing on the pointer",
+   "shot": "r1-04-c-keys-while-flying.jpg",
+   "s": {
+    "on": true,
+    "tool": "look",
+    "view": {
+     "x": -139.16672618895777,
+     "z": 111.8332738110422,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "messages: Goldwood Floor Slab planned · Esc stops",
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "Pick something to build · drag to move · wheel to zoom · WASD · Q Z turn [erase-target=null]",
+    "bom": "PLAN · 1 PIECE · MATERIALS 1 / 1 Goldwood Plank 1 x Goldwood Floor Slab Everything is here. Edit Cancel plan Build",
+    "bomLines": [
+     {
+      "id": "goldwood_plank",
+      "need": 1,
+      "have": 198,
+      "short": "false"
+     }
+    ],
+    "catalog": null,
+    "placing": false,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-bom",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools",
+     "data-build-hint"
+    ],
+    "locked": false,
+    "gap": 67,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 1,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 2
+  },
+  {
+   "n": 5,
+   "name": "d-ask-up",
+   "note": "Cancel plan: the ask",
+   "shot": "r1-05-d-ask-up.jpg",
+   "s": {
+    "on": true,
+    "tool": "look",
+    "view": {
+     "x": -139.16672618895777,
+     "z": 111.8332738110422,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "messages: Goldwood Floor Slab planned · Esc stops",
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "Pick something to build · drag to move · wheel to zoom · WASD · Q Z turn [erase-target=null]",
+    "bom": "PLAN · 1 PIECE · MATERIALS 1 / 1 Goldwood Plank 1 x Goldwood Floor Slab Everything is here. Throw the plan away? Keep it Throw it away",
+    "bomLines": [
+     {
+      "id": "goldwood_plank",
+      "need": 1,
+      "have": 198,
+      "short": "false"
+     }
+    ],
+    "catalog": null,
+    "placing": false,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-bom",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools",
+     "data-build-hint"
+    ],
+    "locked": false,
+    "gap": 50,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 1,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 2
+  },
+  {
+   "n": 6,
+   "name": "e-esc-on-ask",
+   "note": "Esc on the ask: still planning, the plan kept",
+   "shot": "r1-06-e-esc-on-ask.jpg",
+   "s": {
+    "on": true,
+    "tool": "look",
+    "view": {
+     "x": -139.16672618895777,
+     "z": 111.8332738110422,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "messages: Goldwood Floor Slab planned · Esc stops",
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word"
+    ],
+    "hint": "Pick something to build · drag to move · wheel to zoom · WASD · Q Z turn [erase-target=null]",
+    "bom": "PLAN · 1 PIECE · MATERIALS 1 / 1 Goldwood Plank 1 x Goldwood Floor Slab Everything is here. Edit Cancel plan Build",
+    "bomLines": [
+     {
+      "id": "goldwood_plank",
+      "need": 1,
+      "have": 198,
+      "short": "false"
+     }
+    ],
+    "catalog": null,
+    "placing": false,
+    "plan": [
+     "data-floor-switch",
+     "data-plan-bom",
+     "data-plan-back",
+     "data-build-bar",
+     "data-wall-tools",
+     "data-build-hint"
+    ],
+    "locked": false,
+    "gap": 50,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 1,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 2
+  },
+  {
+   "n": 7,
+   "name": "f-second-esc",
+   "note": "a 2nd Esc: back at the table",
+   "shot": "r1-07-f-second-esc.jpg",
+   "s": {
+    "on": false,
+    "tool": "look",
+    "view": {
+     "x": -139.16672618895777,
+     "z": 111.8332738110422,
+     "h": 21.999999999999993,
+     "yaw": 0.7853981633974483
+    },
+    "panels": [],
+    "hud": [
+     "hotbar: 99 1 99 2 99 3 99 4 12 5 40 6 1 7 8",
+     "messages: Goldwood Floor Slab planned · Esc stops",
+     "compass: NW N NE E SE S SW W NW N NE 315°",
+     "clock: ☀14:00 · daypinned",
+     "status: your plot Grey matter0 Grimoire0",
+     "vitals: Health 100",
+     "casts: Q Firewall X no word",
+     "prompt: E · the planning table Click the glowing dial to see what your tool is for."
+    ],
+    "hint": "",
+    "bom": "",
+    "bomLines": [],
+    "catalog": null,
+    "placing": false,
+    "plan": [],
+    "locked": false,
+    "gap": 100,
+    "cut": []
+   },
+   "works": {
+    "walls": 0,
+    "draftWalls": 0,
+    "planned": 1,
+    "pieces": 0,
+    "rooms": 0,
+    "upper": 0,
+    "cols": 0,
+    "stairs": 0,
+    "decks": 0
+   },
+   "bag": {
+    "plank": 198,
+    "brick": 198,
+    "pane": 12,
+    "log": 40
+   },
+   "errs": 2
+  }
+ ],
+ "errs": [
+  "http 404 /api/me",
+  "error: Failed to load resource: the server responded with a status of 404 ()"
+ ]
+}
