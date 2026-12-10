@@ -212,3 +212,16 @@ export function drawKeeper(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
   ctx.restore()
 }
+
+/** A drawn name on a map: left edge x, vertical centre y, width w, height h (canvas px). */
+export type LabelBox = { x: number; y: number; w: number; h: number }
+/**
+ * BETA M523 F7 (walk 3): the keeper's dot sat on the home town's name ("R•sage Hold"). A name the dot touches lifts
+ * to sit just ABOVE the dot, same left edge, so the town stays readable with you standing in it.
+ * Returns the label's new vertical centre, or null when the dot (radius r, plus pad) is clear of it.
+ */
+export function liftLabel(b: LabelBox, kx: number, ky: number, r: number, pad: number): number | null {
+  const R = r + pad
+  const hit = kx + R > b.x && kx - R < b.x + b.w && ky + R > b.y - b.h / 2 && ky - R < b.y + b.h / 2
+  return hit ? ky - R - b.h / 2 : null
+}
