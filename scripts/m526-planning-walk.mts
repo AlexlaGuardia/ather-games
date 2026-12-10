@@ -244,7 +244,7 @@ async function sPieces() {
   await view(X0 - 6, Z0 - 1); await pickCard(pc!); await aim({ x: X0 - 6, z: Z0 - 2 })
   await beat('piece-ghost', `${pc} on the pointer: the ghost + its bar`)
   await press('KeyR'); await press('KeyG'); await press('KeyT'); await beat('piece-r-g-t', 'pressed R, G, T on the ghost')
-  await keyProbe(['KeyM', 'KeyI', 'Tab', 'KeyC', 'KeyJ', 'Space'], 'placing')
+  if (RUN !== 5) await keyProbe(['KeyM', 'KeyI', 'Tab', 'KeyC', 'KeyJ', 'Space'], 'placing')
   if (!(await has('[data-act="place"]'))) { await pickCard(pc!); await aim({ x: X0 - 6, z: Z0 - 2 }) }
   await p.mouse.click((await aim({ x: X0 - 6, z: Z0 - 2 })).x, (await aim({ x: X0 - 6, z: Z0 - 2 })).y); await sleep(1000)
   await beat('piece-placed', `clicked to place ${pc}`); await billCheck('piece')
@@ -360,6 +360,9 @@ else if (RUN === 1) {
   await click('[data-act="cancel-plan"] button'); await click('[data-act="cancel-plan-yes"] button'); await sleep(900); await beat('thrown-away', 'Cancel plan -> Throw it away'); await billCheck('thrown away')
   await sReload('thrown'); await enterPlan(); await beat('after-throw-reload', 'plan mode after throw-away + reload')
   await sCamera()
+} else if (RUN === 5) {
+  // pieces only, no key probe in the way: place / overlap / wall line / edge, then Build them and reload
+  await sPieces(); if (!(await B('on'))) await enterPlan(); await billCheck('pieces planned'); await sBuild(); await sReload('pieces-built'); await enterPlan(); await beat('re-entered5', 'after building pieces + reload')
 } else if (RUN === 3) {
   // pieces + Pads + keys while a ghost is up + Build with planned pieces; then Esc on the Cancel ask
   await sPieces(); if (!(await B('on'))) await enterPlan()
