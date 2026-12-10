@@ -97,10 +97,11 @@ try {
   }
   await shot('d-hollis-line4.jpg')
   ok((await S())?.hollis === true && await waitFor(clk, async () => (await T()) === 'rune-gate', { gameS: 6 }), `3 line 4 shown: marker on the gate (${await T()})`)
-  ok(await waitFor(clk, async () => (await text()).includes(ACT4_QUEST_GATE), { gameS: 10 }), `3 tracker: "${ACT4_QUEST_GATE}"`)
   ok((await opts()).join() === 'Leave', `3 the last line offers Leave (${await opts()})`)
   ok((await panels()).length === 0, `3 no shop panel (${await panels()})`)
   await pick('Leave'); await waitFor(clk, async () => !(await bubble()), { gameS: 4 })
+  // the quest line waits out a talk (M432 s6: TradeHud objective = null while talking), so it is read after Leave
+  ok(await waitFor(clk, async () => (await text()).includes(ACT4_QUEST_GATE), { gameS: 10 }), `3 tracker after the talk: "${ACT4_QUEST_GATE}"`)
   await shot('e-quest-gate.jpg')
 
   // 4 again: the repeat bark
