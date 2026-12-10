@@ -168,9 +168,16 @@ try {
         const b = await p.evaluateHandle(() => [...document.querySelectorAll('[data-panel="roster-prompt"] button')].find(e => /Not now/.test((e as HTMLElement).innerText)) ?? null)
         if (b.asElement()) { await p.evaluate(e => (e as HTMLButtonElement).click(), b.asElement()!); await sleep(800); console.log('   openTent: roster prompt answered Not now') }
       }
-      for (let i = 0; i < 5 && (await openPanels()).length; i++) {
+      // Esc closes every panel but the M515 Hearth click-to-play card (no Esc: it hides when a canvas click takes pointer lock; it can
+      // mount after open()'s dismiss). Options must be shut BEFORE that click, or the click lands inside the Options menu.
+      const others = async () => (await openPanels()).filter(x => x !== 'click-to-play')
+      for (let i = 0; i < 5 && (await others()).length; i++) {
         console.log(`   openTent: Esc #${i + 1}, panels open ${JSON.stringify(await openPanels())} (before ${JSON.stringify(before)})`)
         await p.keyboard.press('Escape'); await sleep(800)
+      }
+      if (!(await others()).length && (await openPanels()).includes('click-to-play')) {
+        await dismissStartCard(p).catch(e => console.log(`   openTent: ${String(e).slice(0, 160)}`))
+        console.log(`   openTent: clicked the click-to-play card, panels now ${JSON.stringify(await openPanels())}`)
       }
       if ((await openPanels()).length) { console.log(`   openTent: a panel never closed: ${JSON.stringify(await openPanels())}`); return false }
       const t = smash, d = fairDoor(t), word = tentLabel(t), back = { x: t.x + Math.sin(t.yaw) * 40, z: t.z + Math.cos(t.yaw) * 40 }

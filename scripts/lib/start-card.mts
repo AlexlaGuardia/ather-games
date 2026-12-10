@@ -7,7 +7,8 @@
 // click's requestPointerLock() succeeds (pointerlockchange -> setPlayed). So a real player clicks the canvas; so do we, then wait for the card to go.
 export async function dismissStartCard(p: any, timeoutMs = 15000): Promise<boolean> {
   const t0 = Date.now()
-  const desktopUp = async (): Promise<boolean> => p.evaluate(() => [...document.querySelectorAll('div')].some(d => [...d.childNodes].some(n => n.nodeType === 3 && /Click to play/i.test(n.textContent ?? ''))))
+  // M515 s3 (12-10): the card wears the signed lark words now (shared/click-to-play.tsx, no 'Click to play' text): match its [data-click-play] too
+  const desktopUp = async (): Promise<boolean> => p.evaluate(() => !!document.querySelector('[data-click-play]') || [...document.querySelectorAll('div')].some(d => [...d.childNodes].some(n => n.nodeType === 3 && /Click to play/i.test(n.textContent ?? ''))))
   if (await desktopUp()) {
     let clicked = false
     while (Date.now() - t0 < timeoutMs) {
