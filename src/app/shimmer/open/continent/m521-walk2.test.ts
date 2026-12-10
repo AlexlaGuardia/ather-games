@@ -34,7 +34,7 @@ if (existsSync(F)) {
   ok(row('yard:arrive')[3] === `[NARRATOR BOX] ${T5_SCENE} ${T5_NARRATION}`, '(c) the yard box = signed T5 scene + narration, in order')
 } else console.log('(lark 12-09b not on this box: canon rows skipped)')
 const yardSrc = src('./spine-yard.tsx')
-ok(/hudSay\(`\$\{sceneFor\(T5_SCENE, spineKeeperName\(\)\)\} \$\{T5_NARRATION\}`, 'caption', 10\)/.test(yardSrc) && !/T5_QUEST/.test(yardSrc), '(c) ONE box at the yard, the quest on the tracker only')
+ok(/const t5Box = \(\) => `\$\{sceneFor\(T5_SCENE, spineKeeperName\(\)\)\} \$\{T5_NARRATION\}`/.test(yardSrc) && /hudSay\(t5Box\(\), 'caption', 10\)/.test(yardSrc) && !/T5_QUEST/.test(yardSrc), '(c) ONE box at the yard, the quest on the tracker only')   // M523 s4: M521 s2 moved the box text into t5Box()
 // (a) the gate card
 ok(!gateCardOn({ armedS: GATE_CARD_DELAY_S - 0.1, counting: false, running: false }), '(a) not in the first ~4 s (a keeper already walking in never sees it)')
 ok(gateCardOn({ armedS: GATE_CARD_DELAY_S, counting: false, running: false }), '(a) armed, standing: the card')
@@ -71,7 +71,7 @@ ok(questDistLabel(1.4) === '1.4 km', '(6) 1.4 km reads km')
 ok(questDistLabel(0.999) === '999 m', '(6) under a km reads metres')
 ok(questDistLabel(null) === null, '(6) no spot: no distance (it read here)')
 ok(/return \{ text, km: null, turn: 0 \}/.test(page), '(6) the spine line with no spot passes null')
-ok(/\[R, stationTalker, hallTalker, opening\]/.test(page), "(6) the page sets Veyra's spot back after the opening's unmount clears it")
+ok(/\[R, stationTalker, hallTalker\]\)   \/\/ M523 F1/.test(page) && /setSpineSpotOver/.test(page), "(6) Veyra's spot survives the opening's unmount (M523 F1: the walking figure rides an overlay spot)")   // M523 s4: was the [.., opening] dep (pre-M523 F1)
 
 // (7) Kael's note body is padded clear of its title plaque
 ok(/dataPanel="kael-note" bodyClass="px-5 pt-7/.test(yard), '(7) the note body clears the plaque (pt-7)')

@@ -37,7 +37,7 @@ const at = { x: 10, z: 20, yaw: 1 }
 const s2c = summonCourser(s2, at)
 ok(JSON.stringify(s2c.courser) === JSON.stringify(at) && summonCourser(s2c, at) === s2c, 'summon: hers at the spot; the SAME spine when already there')
 ok(summonCourser(s2c, { x: 50, z: 20, yaw: 1 }).courser?.x === 50, 'summon again elsewhere: it moves')
-ok(spineLoadStart(s2c, false) === 'on-foot', 'acts 1-2 reload still on foot')
+ok(spineLoadStart(s2, false) === 'on-foot' && spineLoadStart(s2c, false) === 'by-courser', 'act 2 reload: on foot with no courser stood; M522 s3: by her courser once it stands')   // M523 s4: was s2c -> on-foot (pre-M522 s3)
 
 // ── M422 FIX (Alex 12-06 "lets not clutter the hotbar"): keys never on the hotbar; the shipyard lists the coursers ──
 {
