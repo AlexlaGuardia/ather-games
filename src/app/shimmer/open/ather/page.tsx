@@ -118,6 +118,7 @@ import { matchCode, matchParty, matchSearch } from './crucible-match'   // BETA 
 import { crucibleSquads } from './crucible-squads'
 import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, cityTowerSites, towersKeepOut, siteRect, CITY_TOWERS, type CityTowerSite, paintedLots, buildLotCity, onLot, lotCityFromUrl, LOT_CITY_SETTLEMENT_R, LOT_CITY_CHAMP_R, type City, type LotGrid } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
 import { pathKeepOut } from './ground-paint'   // M525: no Wilds tree on (or within 1.5 m of) a painted path
+import { paintMarks, markGrid, markTowerSites, gateOffSquares, rectOnSquare, marksFromUrl, type PaintMarks } from './city-marks'   // BETA M360 s14: ?tower=1 = towers on Alex's square marks, buildings on his round spots
 import { CityView } from './city-view'
 import { pickLostGrounds, buildLostRuin, withLostGrounds, lostGroundsFromUrl, lostAtHub, lostGroundLabel, wakeRide, wakeAngle, awake, WAKE_MANA, type LostGround as LostSite, type LostRuin, type Wake } from './lost-grounds'   // M384 s1: ?lostgrounds=1
 import { LostGroundsView } from './lost-grounds-view'
@@ -468,6 +469,8 @@ function AtherSliceGame() {
   const moreSites = useRef<CityTowerSite[]>([])   // M360 s13: the ?tower=1 city's other towers' sites, read with the first's
   const towerSite = useRef<{ x: number; z: number } | null>(null)   // M360 s7: ?tower=1's site, read before the city's trees went
   const champSite = useRef<{ x: number; z: number } | null>(null)   // M396 s4: the spine's act 5 tower site (Brightstead), read once
+  const paintMarksRef = useRef<PaintMarks | null>(null)   // BETA M360 s14 (?tower=1, v2): Alex's painted marks (city-marks.ts), read at load
+  const markTowers = useRef(new Map<string, Tower>())   // s14: each square's tower, built once the land under it is in, then kept
   const lotGrid = useRef<LotGrid | null>(null)   // BETA M502 s1 (?city=1): Brightstead's painted-lot grid, read from the published paint at load
   // M24 the sea turns to cloud past the map: reef layout off the tile INDEX (not what is loaded), so it never flickers as tiles stream
   const reefLayout = useCallback((cx: number, cz: number) => (ww ? wildsReefPuffs(cx, cz, (tx, ty) => ww.at(tx, ty)?.land ?? 0, WILDS_WATER_Y, TILE_M) : []), [ww])
@@ -556,10 +559,11 @@ function AtherSliceGame() {
   /** BETA M399 s2+s3: the v2 Wilds' gates now (settlement-gates.ts): open = Brightstead's + every settlement whose Hollows THIS keeper cleared (the per-keeper list, settlement-gates-save.ts; every keeper, not owner-only). v1 = none. */
   const [gatesCleared, setGatesCleared] = useState<readonly string[]>(() => (typeof window === 'undefined' ? [] : loadCleared())), gatesClearedRef = useRef(gatesCleared); gatesClearedRef.current = gatesCleared
   // BETA M399 FIX: kept per (network, cleared list, url) so the frame loop can offer gates as E points without re-walking every road
-  const gatesMemo = useRef<{ n: Network | null; c: readonly string[]; q: string; g: ReturnType<typeof allGates> } | null>(null)
-  const gatesNow = () => { const n = netRef.current, c = gatesClearedRef.current, q = location.search, m = gatesMemo.current
-    if (m && m.n === n && m.c === c && m.q === q) return m.g
-    const g = n && ather2FromUrl(q) ? allGates(n, c) : []; gatesMemo.current = { n, c, q, g }; return g }
+  const gatesMemo = useRef<{ n: Network | null; c: readonly string[]; q: string; pm: PaintMarks | null; g: ReturnType<typeof allGates> } | null>(null)
+  const gatesNow = () => { const n = netRef.current, c = gatesClearedRef.current, q = location.search, m = gatesMemo.current, pm = paintMarksRef.current
+    if (m && m.n === n && m.c === c && m.q === q && m.pm === pm) return m.g
+    // BETA M360 s14 (?tower=1): nothing but a tower on one of Alex's square marks: a gate standing on one moves off it
+    const g0 = n && ather2FromUrl(q) ? allGates(n, c) : [], g = pm ? g0.map(x => gateOffSquares(pm, x)) : g0; gatesMemo.current = { n, c, q, pm, g }; return g }
   const zoneRef0 = useRef<string>('plot')
   const aimRef = useRef<Aim>({ tree: null, dist: Infinity }), fxRef = useRef<ForestryFx | null>(null)
   const cAimRef = useRef<CrystalAim>({ crystal: null, dist: Infinity }), cFxRef = useRef<ProspectFx | null>(null)
@@ -615,6 +619,20 @@ function AtherSliceGame() {
         const bs = liveCities().find(c => c.id === 'brightstead')
         if (bs) { const g = lotGrid.current = paintedLots(groundPaintLive(), bs.ring), base = w.keepOut; w.keepOut = (x: number, z: number) => onLot(g, x, z) || !!base?.(x, z) }
       }
+      // BETA M360 s14 (Alex 12-10: "the round spots are normal buildings, the big square marks are towers"): ?tower=1 on the v2 map
+      // reads his paint's marks (city-marks.ts): a tower centred on each square (the one nearest Greg's arrival = the first tower,
+      // ?tower=1's seed), the graybox buildings on the 8 m cells inside each round spot (the lot city's builder on markGrid), and
+      // no s13 maze. Their ground grows no Wilds tree / crystal / stone. &marks=0 = s13's maze round Greg instead.
+      if (towerFromUrl(location.search) && cityFromUrl(location.search) && marksFromUrl(location.search) && ather2FromUrl(location.search)) {
+        const bs = liveCities().find(c => c.id === 'brightstead')
+        if (bs) {
+          const pm = paintMarksRef.current = paintMarks(groundPaintLive(), bs.ring), g = lotGrid.current = markGrid(pm)
+          const o = w.offsetOf(GREG_WAYMARK.tile), seed0 = towerSeedFromUrl(location.search), opt = { shape: towerShapeFromUrl(location.search), facade: towerFacadeFromUrl(location.search) }
+          const sites = markTowerSites(pm, { x: o.x + GREG_WAYMARK.x, z: o.z + GREG_WAYMARK.z }, k => k ? `${seed0}-sq${k + 1}` : seed0, sd => { const t = buildTower(sd, { x: 0, z: 0 }, () => 0, opt); return { w: t.w, d: t.d } })
+          if (sites.length) { towerSite.current = { x: sites[0].x, z: sites[0].z }; moreSites.current = sites.slice(1) }
+          const base = w.keepOut; w.keepOut = towersKeepOut((x: number, z: number) => onLot(g, x, z) || !!base?.(x, z), sites)
+        }
+      }
       // BETA M396 s5: Brightstead's plaza tower's ground (its footprint + 6 m: a clear walk all round it) grows no Wilds tree / crystal / stone (v2, ?btower=1)
       if (ather2FromUrl(location.search) && plazaTowerFromUrl(location.search)) {
         const P = BRIGHTSTEAD_PLAZA_TOWER, base = w.keepOut
@@ -624,7 +642,7 @@ function AtherSliceGame() {
       await stream(w, GREG_WAYMARK.x, GREG_WAYMARK.z)
       // M360 s7: ?tower=1 with its city: the site is read on the trees as they first stood (s6's pick), then the city's ground
       // keeps out every Wilds tree / crystal / stone and the tiles under it parse again. No flag = nothing here runs.
-      if (towerFromUrl(location.search) && cityFromUrl(location.search) && w.byName.has(GREG_WAYMARK.tile)) {
+      if (towerFromUrl(location.search) && cityFromUrl(location.search) && !paintMarksRef.current && w.byName.has(GREG_WAYMARK.tile)) {
         const site = towerSiteOf(w), fp = cityFootprint(buildTower(towerSeedFromUrl(location.search), site, w.heightAt, { shape: towerShapeFromUrl(location.search), facade: towerFacadeFromUrl(location.search) }))
         towerSite.current = site; w.keepOut = cityKeepOut(w.keepOut, fp)
         // M360 s13: the zone's other atherscrapers (canon: three per zone) just outside the maze, read on the same first trees;
@@ -1347,19 +1365,34 @@ function AtherSliceGame() {
   // BETA M402 s5 (?spine=1): once Greg has asked (act 5), BRIGHTSTEAD'S TOWER stands at this same site (reused, not a second one),
   // seeded per keeper (spine-champion.ts champTowerSeed); ?tower=1 keeps its own seed. No city with it (that is ?tower=1's look).
   const champOn = champTowerOn(useSpine())
+  // BETA M360 s14: a square mark's tower (seed at corner), built once every tile under it (+8 m) is loaded, then kept (heightAt is
+  // -Infinity off the loaded land: never a tower on half-streamed ground)
+  const markTower = (seed: string, at: { x: number; z: number } | null): Tower | null => {
+    if (!at || !ww) return null
+    const hit = markTowers.current.get(seed); if (hit) return hit
+    const a = tileOf(at.x - 8, at.z - 8), b = tileOf(at.x + 64, at.z + 64)
+    for (let ty = a.ty; ty <= b.ty; ty++) for (let tx = a.tx; tx <= b.tx; tx++) { const e = ww.at(tx, ty); if (e && !ww.loaded.has(e.name)) return null }
+    const t = buildTower(seed, at, ww.heightAt, { shape: towerShapeFromUrl(location.search), facade: towerFacadeFromUrl(location.search) })
+    markTowers.current.set(seed, t); return t
+  }
   const tower = useMemo<Tower | null>(() => {
     if (!(towerOn || champOn) || zone.kind !== 'wilds' || !ww || !ww.byName.has(GREG_WAYMARK.tile)) return null
+    if (towerOn && paintMarksRef.current) return markTower(towerSeedFromUrl(location.search), towerSite.current)   // s14: the first square's, once its land is in
     if (towerOn) return buildTower(towerSeedFromUrl(location.search), towerSite.current ?? towerSiteOf(ww), ww.heightAt, { shape: towerShapeFromUrl(location.search), facade: towerFacadeFromUrl(location.search) })   // M360 s7: the site picked before the city cleared its trees; s9: the seed's silhouette (&tshape=0 = the s8 box)
     // M396 s4: the champion's tower stands by Brightstead's plaza (v2), once its tiles are in (the site is read once, then kept)
     const site = champSite.current ?? (champSite.current = champSiteOf(ww, netRef.current))
     return site ? buildTower(champTowerSeed(saveOwner() ?? spineKeeperName()), site, ww.heightAt) : null
   }, [towerOn, champOn, zone.kind, ww, champSite.current ? 0 : wrev])   // eslint-disable-line react-hooks/exhaustive-deps
   // M360 s13: the ?tower=1 city's other atherscrapers (city.ts cityTowerSites), each a whole tower dungeon; [] without the city
-  const moreTowers = useMemo<Tower[]>(() => {
-    if (!towerOn || !tower || !ww || !cityFromUrl(location.search)) return []
+  const moreNow = useMemo<Tower[]>(() => {
+    if (!towerOn || !ww || !cityFromUrl(location.search)) return []
+    if (paintMarksRef.current) return moreSites.current.flatMap(s => markTower(s.seed, s) ?? [])   // s14: every other square's tower whose land is in
+    if (!tower) return []
     const opt = { shape: towerShapeFromUrl(location.search), facade: towerFacadeFromUrl(location.search) }
     return moreSites.current.map(s => buildTower(s.seed, { x: s.x, z: s.z }, ww.heightAt, opt))
-  }, [towerOn, tower, ww])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [towerOn, tower, ww, paintMarksRef.current ? wrev : 0])   // eslint-disable-line react-hooks/exhaustive-deps
+  const moreSig = moreNow.map(t => t.seed).join()
+  const moreTowers = useMemo(() => moreNow, [moreSig, tower, ww])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!tower || !towerOn) return
     const w = window as unknown as Record<string, unknown>, all = [tower, ...moreTowers]
@@ -1416,6 +1449,24 @@ function AtherSliceGame() {
     const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).filter(b => b.x0 < x + r && b.x1 > x - r && b.z0 < z + r && b.z1 > z - r && b.y1 - b.y0 < 300).length
     return buildCity(tower.seed, tower, ww.heightAt, { busy, clear: [{ x: gx, z: gz, r: 24 }], from: { x: gx, z: gz } })
   }, [tower, ww, towerOn, lotGrid.current ? wrev : 0, zone.kind, lotGrid.current ? net : null, wildsZones, lotGrid.current ? wildsParts : null, lotGrid.current ? wildsSceneryBoxes : null])   // eslint-disable-line react-hooks/exhaustive-deps
+  // BETA M360 s14: the marks plan's probe (?tower=1, v2): Alex's squares / rounds, the towers standing, and every NON-tower thing on a
+  // square (a building or its wing, a gate): the check wants that last list empty
+  useEffect(() => {
+    const pm = paintMarksRef.current; if (!pm || !towerOn) return
+    const w = window as unknown as Record<string, unknown>
+    w.__marks = () => {
+      const sq = pm.marks.filter(m => m.kind === 'square'), rd = pm.marks.filter(m => m.kind === 'round')
+      const onSq: string[] = []
+      for (const b of city?.buildings ?? []) for (const r of [b, ...(b.wings ?? [])]) if (rectOnSquare(pm, r.x0, r.z0, r.x1, r.z1)) { onSq.push(`building ${b.id}@${Math.round(b.x0)},${Math.round(b.z0)}`); break }
+      for (const g of gatesNow()) if (rectOnSquare(pm, g.x - 1, g.z - 1, g.x + 1, g.z + 1)) onSq.push(`gate ${g.id}@${Math.round(g.x)},${Math.round(g.z)}`)
+      const byRound = new Map<number, number>()
+      for (const b of city?.buildings ?? []) { const i = Math.floor(((b.x0 + b.x1) / 2 - pm.x0) / 2), j = Math.floor(((b.z0 + b.z1) / 2 - pm.z0) / 2), id = pm.label[i + j * pm.nx]; if (id) byRound.set(id, (byRound.get(id) ?? 0) + 1) }
+      return { squares: sq.map(m => ({ id: m.id, x: m.x, z: m.z, r: m.r })), rounds: rd.map(m => ({ id: m.id, x: m.x, z: m.z, r: m.r, buildings: byRound.get(m.id) ?? 0 })),
+        sites: [towerSite.current, ...moreSites.current].map(s => s && { x: s.x, z: s.z }), towers: [tower, ...moreTowers].flatMap(t => t ? [{ seed: t.seed, x0: t.x0, z0: t.z0, w: t.w, d: t.d }] : []),
+        buildings: city?.buildings.length ?? 0, onSquare: onSq }
+    }
+    return () => { delete w.__marks }
+  }, [towerOn, city, tower, moreTowers])   // eslint-disable-line react-hooks/exhaustive-deps
   // ★ BETA M384 s1 (?lostgrounds=1): THE LOST GROUNDS, five abandoned carnival sites laid out by the SEASON (lost-grounds.ts: the
   // design's spot rules on the real Wilds data, never hard-coded; Magii 1a7e0d8: they share the cities' fate). A ruin stands once
   // its tile is loaded (heightAt is -Infinity off the loaded land) and is then kept; the two far ones nest Hollows.
