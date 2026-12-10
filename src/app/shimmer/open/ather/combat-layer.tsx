@@ -919,7 +919,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
         hollows: (c.current.hollows as ZHollow[]).filter(h => h.home === r.id && h.hp > 0).map(h => ({ id: h.id, kind: h.kind, by: h.by ?? null, hp: Math.ceil(h.hp), maxHp: h.maxHp, x: Math.round(h.x * 10) / 10, y: Math.round(h.y * 10) / 10, z: Math.round(h.z * 10) / 10 })),
         // M360 s5: the rooftop boss: its phase here, and the boss on this page (by = its runner, null = me)
         phase: roofSteps.current[r.id]?.phase ?? null, boss: (() => { const h = allChamps(c.current).find(x => x.nodeId === roofBossId(r.id)); return h ? { by: h.by ?? null, bar: h.bar, hp: Math.ceil(h.hp), state: h.state, x: Math.round(h.x * 10) / 10, y: Math.round(h.y * 10) / 10, z: Math.round(h.z * 10) / 10 } : null })(),
-        fell: spent.current.has(roofBossId(r.id)) })),
+        fell: spent.current.has(roofBossId(r.id)), diag: roofDiag.current[r.id] ?? null, gateBits: { ht: HT.n, spf: !!SPF.s, bubbles: !!c.current.bubbles, remote: !!c.current.remote } })),   // BETA M533: diag = the last frame's roof step inputs + raise/spawn counts (null = the roof step never ran here)
       // M360 s5 check hook: the rooftop wave I run cleared now (each through the net-hit kill path, as a round would)
       roofClear: () => { let n = 0; for (const r of roofsRef.current) for (const h of roofMine(c.current.hollows, r)) { for (let k = 0; k < 400 && h.hp > 0; k++) applyNetHit(c.current, h.id, NET_HIT_MAX); n++ } return n },   // one net-hit's worth at a time (a bigger one is refused)
       // the rooftop boss I run takes `dmg` through the one hurt path (as a round's damage lands); `fell`: its last bar, then down
@@ -995,6 +995,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
   const roofFill = useRef(newRoofFill()).current   // M360 s2
   const roofFellSaid = useRef(new Set<string>()), onRoofFellRef = useRef(onRoofFell); onRoofFellRef.current = onRoofFell   // BETA M402 s5
   const roofBoss = useRef(newRoofBossBook()).current, roofSteps = useRef<Record<string, RoofStep>>({})   // M360 s5
+  const roofDiag = useRef<Record<string, { gate: string; holding: boolean; raised: boolean; alive: number; settled: number; hp: number; feetY: number; raises: number; made: number }>>({})   // BETA M533: why a roof's wave did (not) rise (the check's fail line)
   const spent = useRef(new Set<string>())   // cleared this visit: never re-woken before the page drops it
   // once the page's list has caught up (the cleared node dropped out, or the spread brought one back), forget the bridge
   useEffect(() => { spent.current.clear() }, [nodes])
@@ -1242,9 +1243,10 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
         if (!holding && alive) roofFill.filled.add(r.id)   // its holder raised the wave: a hand-over to me does not raise a second
         const rs = stepRoofBoss(roofBoss, r.id, { holding, held: C.bubbles ? !!own[r.id] : holding, raised: roofFill.filled.has(r.id), alive, up, fell: spent.current.has(bid) })
         roofSteps.current[r.id] = rs
+        { const dg = roofDiag.current[r.id] ??= { gate: '', holding: false, raised: false, alive: 0, settled: 0, hp: 0, feetY: 0, raises: 0, made: 0 }; dg.gate = 'on'; dg.holding = holding; dg.raised = roofFill.filled.has(r.id); dg.alive = alive; dg.settled = Math.round(settled.current * 10) / 10; dg.hp = Math.ceil(C.keeper.hp); dg.feetY = Math.round(feet.y * 10) / 10 }   // BETA M533
         if (spent.current.has(bid) && !roofFellSaid.current.has(bid)) { roofFellSaid.current.add(bid); onRoofFellRef.current?.(r.id) } else if (!spent.current.has(bid)) roofFellSaid.current.delete(bid)   // BETA M402 s5
         if (rs.reset) { roofFill.filled.delete(r.id); spent.current.delete(bid); if (C.dormant) delete C.dormant[bid]; if (C.dormantHp) delete C.dormantHp[bid] }
-        if (rs.raise && C.keeper.hp > 0 && settled.current > SETTLE) topUpRoof(roofFill, r, C.hollows, performance.now() / 1000, Math.random, (x, z, k) => spawnHollow(C, T, x, z, k), false)
+        if (rs.raise && C.keeper.hp > 0 && settled.current > SETTLE) { const dg = roofDiag.current[r.id]; dg.raises++; dg.made += topUpRoof(roofFill, r, C.hollows, performance.now() / 1000, Math.random, (x, z, k) => spawnHollow(C, T, x, z, k), false) }   // BETA M533: counted
         if (rs.wake && C.keeper.hp > 0 && settled.current > SETTLE && (C.bubbles || !C.champ)) {
           const sp = roofBossSpot(r), node = { id: bid, tile: 'tower', biome: 0, x: sp.x, z: sp.z, i: 0, j: 0 } as unknown as Parameters<typeof wakeChampion>[2]
           if (C.bubbles) wakeBeside(C, T, node); else wakeChampion(C, T, node)

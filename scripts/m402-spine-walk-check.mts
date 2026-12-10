@@ -540,7 +540,10 @@ try {
   ok((await S())?.climbed === true && (await text()).includes(QUEST_DEFEAT), `on the roof: climbed, quest "${QUEST_DEFEAT}"`)
   // the fight is HOOKED (as s5's check): roofClear clears the wave, roofFell = the big one's last bar through the one hurt path
   const RF = () => p.evaluate(() => (window as any).__roofHook?.roofs?.()?.[0] ?? null) as Promise<any>
-  ok(await poll(async () => ((await RF())?.hollows?.length ?? 0) > 0, 60000), `the roof's wave rises (${(await RF())?.hollows?.length})`)
+  { const risen = await poll(async () => ((await RF())?.hollows?.length ?? 0) > 0, 60000), rf = await RF(), st = await A('state').catch(() => null) as any
+    // BETA M533: the fail line carries WHY: the roof step's phase, mine, the last frame's inputs (holding / raised / alive / settled / hp / feet y)
+    // + raise calls / Hollows made (diag null = the step never ran: see gateBits), and where the keeper stands vs the roof
+    ok(risen, `the roof's wave rises (${rf?.hollows?.length}; phase ${rf?.phase} mine ${rf?.mine} owner ${rf?.owner} roofY ${rf?.y} diag ${JSON.stringify(rf?.diag ?? null)} gate ${JSON.stringify(rf?.gateBits ?? null)} at ${JSON.stringify(st && [st.x ?? st.px, st.y ?? st.py, st.z ?? st.pz])} roof ${rf && [rf.x0, rf.z0, rf.x1, rf.z1].map((v: number) => Math.round(v)).join(',')})`) }
   let bigUp = false
   for (let i = 0; i < 12 && !bigUp; i++) { await p.evaluate(() => (window as any).__roofHook.roofClear()); await upTop(); bigUp = await poll(async () => !!(await RF())?.boss, 5000) }
   ok(bigUp, 'the wave cleared (hook): the big one rises')

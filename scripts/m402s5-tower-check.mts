@@ -105,8 +105,10 @@ try {
     await closeTalk()
   } else {
     // ── seeded throwaway keeper: act 4 on the tour, the tour walked, Otto's pad done (anonymous: unprefixed keys) ──
-    const T4 = { ...(seedTutAt('gate-ask') as object), mapOpen: {} }
-    const SP = { v: 1, act: 4, done: false, intro: true, runs: 1, best: 30, last: 30, verdict: null, arrived: true, noteRead: true, inspected: true, drove: true, galeHaven: true, gifted: false, told: false, piece: 0, glade: true, split: 'tour' }
+    // BETA M533: --at5 = seed act 5 with the ask heard (Brightstead open on the map): straight to the map stop, the roof leg only
+    const AT5 = process.argv.includes('--at5')
+    const T4 = { ...(seedTutAt('gate-ask') as object), mapOpen: AT5 ? { brightstead: 'open' } : {} }
+    const SP = { v: 1, act: 4, done: false, intro: true, runs: 1, best: 30, last: 30, verdict: null, arrived: true, noteRead: true, inspected: true, drove: true, galeHaven: true, gifted: false, told: false, piece: 0, glade: true, split: 'tour', ...(AT5 ? { act: 5, asked: true, hollis: true } : {}) }
     await p.evaluateOnNewDocument((a: any) => {
       if (sessionStorage.getItem('m402s5-seeded')) return
       sessionStorage.setItem('m402s5-seeded', '1')
@@ -122,6 +124,8 @@ try {
     await sleep(3000); await dismissStartCard(p).catch(() => false)
     for (let i = 0; i < 4 && await p.evaluate(() => /Resume[\s\S]{0,40}Tooltips/.test(document.body.innerText)); i++) { await p.keyboard.press('Escape'); await sleep(600) }
     if ((await A('zone')) !== 'glade') { await A('travel', { kind: 'glade' }); await poll(async () => (await A('zone')) === 'glade', 60000); await sleep(2000) }
+    if (AT5) ok((await S('state'))?.act === 5 && (await S('state'))?.asked === true, `--at5 seeded: act 5, asked (${JSON.stringify(await S('state'))?.slice(0, 80)})`)
+    else {
     ok((await S('state'))?.act === 4, `seeded: act 4 on the tour (${JSON.stringify(await S('state'))?.slice(0, 60)})`)
     await greg()
     ok((await S('state'))?.act === 5, 'E at Greg after the tour + Otto\'s pad: act 5')
@@ -129,6 +133,7 @@ try {
     ok((await bubble()) === CHAMP_LINES['greg.b2.wait'], `Not yet. -> greg.b2.wait (${await bubble()})`)
     ok((await S('state'))?.asked && (await tut())?.mapOpen?.brightstead === 'open', 'Not yet. still hears the ask: Brightstead on the map')
     await closeTalk()
+    }
     await A('open', 'gate'); await sleep(2500)
     ok((await mapStops()).stop, 'the fold map: a Brightstead stop')
     await shot('wilds-b-map.png')
@@ -148,7 +153,10 @@ try {
     ok((await S('state'))?.climbed === true, 'on the roof: climbed')
     ok((await text()).includes(QUEST_DEFEAT), `quest "${QUEST_DEFEAT}"`)
     const R = () => p.evaluate(() => (window as any).__roofHook?.roofs?.()?.[0] ?? null) as Promise<any>
-    ok(await poll(async () => ((await R())?.hollows?.length ?? 0) > 0, 60000), `the roof's wave rises (${(await R())?.hollows?.length})`)
+    { const risen = await poll(async () => ((await R())?.hollows?.length ?? 0) > 0, 60000), rf = await R(), st = await A('state').catch(() => null) as any
+      // BETA M533: WHY on the line (phase, mine, the roof step's last inputs + raise/spawn counts, the gate bits, keeper vs roof)
+      ok(risen, `the roof's wave rises (${rf?.hollows?.length}; phase ${rf?.phase} mine ${rf?.mine} owner ${rf?.owner} roofY ${rf?.y} diag ${JSON.stringify(rf?.diag ?? null)} gate ${JSON.stringify(rf?.gateBits ?? null)} at ${JSON.stringify(st && [st.x ?? st.px, st.y ?? st.py, st.z ?? st.pz])} roof ${rf && [rf.x0, rf.z0, rf.x1, rf.z1].map((v: number) => Math.round(v)).join(',')})`)
+      if (process.argv.includes('--stop-at-wave')) throw new Error(`--stop-at-wave: stopped after the wave assert (${fails} FAIL so far)`) }
     await shot('wilds-d-roof-wave.png')
     const upTop = () => p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), top.x + 3, top.z, T.roofY + 0.3)
     let up = false
