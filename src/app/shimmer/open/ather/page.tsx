@@ -268,6 +268,7 @@ import { hasSpread, loadSpread, saveSpread, loadSkew, saveSkew, type SpreadState
 import { useClusterLedger } from './use-cluster-ledger'   // BETA M161: a cluster shares the Wilds and the clue count
 import { fuseZones, mergeRegions } from './zones'
 import { CITIES as BAKED_CITIES, districtIdAt, migrateZones, rollCreep, type ZoneState, type City as DCity } from './districts'   // BETA M445 s2: DISTRICTS ARE THE ZONES (Alex 12-05)
+import { cityPlaceStep, cityName } from './city-place'   // BETA M527: a city's own name on the message line
 import { applyDistrictEdits, type DistrictEdits } from './district-edits'   // BETA M445 s3: Alex's published district lines over the proposal
 import { zoneModel, cleanOf, downAt, absorb, greyAt, settlementLedgerNode, districtFirst, loadZones, saveZones } from './district-wire'
 import { loadMap, saveMap, freshMap, startRule, toZones, ZONE_RULE, areaState, uncover, tend, firstLook, changes, growLine, clearLine, firstLine, type SpreadMap, type AreaState } from './spread-map'   // M70 s2
@@ -555,7 +556,7 @@ function AtherSliceGame() {
   }, [])
   useEffect(() => { runVillage(true); const id = setInterval(() => runVillage(false), 60_000); return () => clearInterval(id) }, [runVillage])
   const eatQueue = useRef<number[]>([])   // meals spent, healed on the combat layer's next frame (ather/cooking.ts)
-  const [net, setNet] = useState<Network | null>(null), netRef = useRef<Network | null>(null), placeRef = useRef<string | null>(null)
+  const [net, setNet] = useState<Network | null>(null), netRef = useRef<Network | null>(null), placeRef = useRef<string | null>(null), cityPlaceRef = useRef<string | null>(null)
   /** BETA M399 s2+s3: the v2 Wilds' gates now (settlement-gates.ts): open = Brightstead's + every settlement whose Hollows THIS keeper cleared (the per-keeper list, settlement-gates-save.ts; every keeper, not owner-only). v1 = none. */
   const [gatesCleared, setGatesCleared] = useState<readonly string[]>(() => (typeof window === 'undefined' ? [] : loadCleared())), gatesClearedRef = useRef(gatesCleared); gatesClearedRef.current = gatesCleared
   // BETA M399 FIX: kept per (network, cleared list, url) so the frame loop can offer gates as E points without re-walking every road
@@ -1770,6 +1771,12 @@ function AtherSliceGame() {
           const camp = !st && Math.hypot(lc.px - BURR_CAMP.x, lc.pz - BURR_CAMP.z) < BURR_CAMP.r * 2   // M112 s2: the Burrfolk camp
           const ling = !st && !camp && onLingston(lc.px, lc.pz)   // M228 s1
           const place = st ? st.name : camp ? CAMP_LABEL : ling ? LINGSTON_NAME : null
+          // BETA M527 (Alex 12-10): a city of the city system (districts.ts ring, v2 map) says its own name walking in, and the zone
+          // line again walking out (city-place.ts, with a 30 m margin so its edge never says it twice). Not the settlement music flag.
+          const cs = cityPlaceStep(ather2FromUrl(location.search) ? liveCities() : [], lc.px, lc.pz, cityPlaceRef.current, where)
+          cityPlaceRef.current = cs.city
+          if (cs.say) hudSay(cs.say, 'zone')
+          if (!place && cs.city) where = cityName(cs.city) + (g ? ` · ${g}` : '')
           if (place && place !== placeRef.current) hudSay(st ? `${st.name} · a free Moglin settlement` : ling ? `${LINGSTON_NAME} · ${EXCHANGE_NAME}` : CAMP_LABEL, 'zone')
           placeRef.current = place
           // M112 s3: a Burrfolk calls its signed idle bark as the keeper walks into earshot (once per approach, never mid-talk)
