@@ -318,12 +318,12 @@ while (Date.now() - T0 < MAX_MS) {
       const said: string[] = []
       for (let i = 0; i < 8; i++) {
         const tk = (await snapNow())?.s?.talk; if (!tk) break
-        said.push(tk.bubble); const o: string[] = tk.options ?? []
-        const pick = o.find(x => x === ACT4_HOLLIS_ASK) ?? o.find(x => /^›?\s*…/.test(x)) ?? o.find(x => x === 'Leave')
+        said.push(tk.bubble); const o: string[] = tk.options ?? [], bare = (x: string) => x.replace(/^›\s*/, '')   // walk 4 r1: options read '› <text>'
+        const pick = o.find(x => bare(x) === ACT4_HOLLIS_ASK) ?? o.find(x => /^›?\s*…/.test(x)) ?? o.find(x => bare(x) === 'Leave') ?? o[0]
         if (!pick) break
-        if (pick === 'Leave') await shot('m523-hollis-line4')
+        if (bare(pick) === 'Leave') await shot('m523-hollis-line4')
         did(`talk: pick "${pick}"`); await p.evaluate((l: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => ((e as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim() === l) as HTMLElement | undefined; b?.click() }, pick); await watch(1.5)
-        if (pick === 'Leave') break
+        if (bare(pick) === 'Leave') break
       }
       m523ok(ACT4_HOLLIS_TALK.every(l => said.some(b => b.includes(l))), `F3/12-10c Hollis's act-4 talk, four lines (${JSON.stringify(said)})`)
       m523ok((await snapNow())?.s?.objective?.includes(ACT4_QUEST_GATE) || (await bodyText()).includes(ACT4_QUEST_GATE), `F3 tracker after his talk: "${ACT4_QUEST_GATE}"`)
