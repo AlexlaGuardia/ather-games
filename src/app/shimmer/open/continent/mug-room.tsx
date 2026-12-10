@@ -183,7 +183,9 @@ function LanternWell({ onClose }: { onClose: () => void }) {
       <div ref={host} className="absolute inset-0" />
       {/* the /magii game plays over the tabletop: a frame tilted onto the table's plane */}
       <div className="pointer-events-none absolute inset-x-0 bottom-[2vh] flex justify-center" style={{ perspective: '1100px' }}>
-        <iframe src="/magi" title="Magi" data-testid="card-table-frame"
+        {/* s3: ?home=0 = the game's own sit-down screen, not the phone app's home (store / cards / taverns tabs, M503 hub b since 12-09):
+            Alex 12-08, the table and the phone Magi share the engine, never the interface. The table's own in-world interface is a later slice. */}
+        <iframe src="/magi?home=0" title="Magi" data-testid="card-table-frame"
           className="pointer-events-auto h-[46vh] w-[56vw] rounded-[28px] border border-violet-300/40 bg-transparent shadow-[0_0_80px_rgba(138,92,255,0.55)]"
           style={{ transform: 'rotateX(18deg)', transformOrigin: '50% 100%', opacity: 0.94 }} />
       </div>
