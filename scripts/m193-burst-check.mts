@@ -196,6 +196,9 @@ try {
     if (frames[e.bestI - 1]) writeFileSync(join(OUT, `${name}-prev.jpg`), readFileSync(frames[e.bestI - 1].file))
     const rec = { name, phase: e.phase, y: e.y, frames: e.n, ms: frames[e.last].t - frames[e.first].t, single: e.single, at: +((f.t - nav0) / 1000).toFixed(2), best: e.best, ...c }
     saved.push(rec); console.log(`EV ${JSON.stringify(rec)}`) }
+  // sample frames (a third and two thirds into each phase): the proof of WHAT the detector looked at (run 1 was all blur)
+  for (const ph of ['load', 'stand', 'turn', 'walk']) { const fs = frames.filter(f => f.phase === ph)
+    for (const [k, q] of [['a', 1 / 3], ['b', 2 / 3]] as const) { const f = fs[Math.floor(fs.length * q)]; if (f) writeFileSync(join(OUT, `sample-${ph}-${k}-f${f.i}.jpg`), readFileSync(f.file)) } }
   writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ glinfo, loadS: (loadEnd - nav0) / 1000, loadOk, frames: frames.length, fps: { load: fps('load'), stand: fps('stand'), turn: fps('turn'), walk: fps('walk') }, canaries, canaryMiss, events: evs.length, saved, errs, reqs: reqs.length, lost: probe.info.lost ?? null }, null, 1))
   if (errs.length) console.log(`PAGE ERRORS ${errs.length}: ${errs.slice(0, 3).join(' | ')}`)
   console.log(`CARD ${cardLog.join(' ')}`)
