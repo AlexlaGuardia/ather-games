@@ -59,9 +59,9 @@ try {
   // SEED (this throwaway profile only): the spine as act 3 leaves it (s3's check walks it), and a chosen name
   const seeded = await p.evaluate(() => { let pre: string | null = null; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.spine.v1')) pre = k.slice(0, -'open.spine.v1'.length) }
     if (pre === null) return false
-    localStorage.setItem(pre + 'open.spine.v1', JSON.stringify({ v: 1, act: 4, done: false, intro: true, runs: 1, best: 30, last: 30, verdict: null, arrived: true, noteRead: true, inspected: true, drove: true, galeHaven: true, gifted: false, told: false, piece: 0, glade: false, split: null }))
+    localStorage.setItem(pre + 'open.spine.v1', JSON.stringify({ v: 1, act: 4, done: false, intro: true, runs: 1, best: 30, last: 30, verdict: null, arrived: true, noteRead: true, inspected: true, drove: true, galeHaven: true, hollis: true, gifted: false, told: false, piece: 0, glade: false, split: null }))
     localStorage.setItem(pre + 'open.keeper.name.v1', 'Ash'); return true })
-  ok(seeded, 'seeded the throwaway keeper at the start of act 4')
+  ok(seeded, 'seeded the throwaway keeper at the start of act 4 (Hollis asked, M523 F4: the gate is next)')
   await p.goto(`${url}/shimmer/open/continent?at=rune-hold&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__drive && !!(window as any).__spineGate, { timeout: 240000 }).catch(() => {})
   await dismissStartCard(p).catch(() => false)

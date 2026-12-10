@@ -109,19 +109,8 @@ export const repeaterOut = (s: OpenState) => { const i = OPEN_ORDER.indexOf(s.st
 export const introHeard = (s: OpenState) => walking(s)
 /** M432 s5 F1: the opening still has a line to say (the course's start gate arms only after) */
 export const talking = (s: OpenState) => s.step !== 'walk' && s.step !== 'done'
-/** M432 s5 F14: a card's text cut into words and key caps: each quoted control ("W", "Left Stick") is a cap; the signed text,
- *  read straight through with the quotes back on, is unchanged */
-export function capParts(card: string): { cap: boolean; text: string }[] {
-  const out: { cap: boolean; text: string }[] = []
-  const re = /"([^"]+)"/g
-  let at = 0, m: RegExpExecArray | null
-  while ((m = re.exec(card))) {
-    if (m.index > at) out.push({ cap: false, text: card.slice(at, m.index) })
-    out.push({ cap: true, text: m[1] }); at = m.index + m[0].length
-  }
-  if (at < card.length) out.push({ cap: false, text: card.slice(at) })
-  return out
-}
+/** M432 s5 F14: a card's text cut into words and key caps (moved to shared/key-caps.tsx for the HUD's hints, BETA M523 F6) */
+export { capParts } from '../shared/key-caps'
 
 // ── her walk: from beside the keeper, out of the side door's mouth, in, round the counter's end, to her spot behind it ──
 /** the walk's waypoints in the hall frame (s across, t toward the back): the side door is in the LEFT wall (s = +w/2) at t = sideT */

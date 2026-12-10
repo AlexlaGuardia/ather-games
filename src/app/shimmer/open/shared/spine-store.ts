@@ -104,8 +104,15 @@ let running = false
 export function setSpineSpot(target: SpineTarget, spot: { zone: Zone; x: number; z: number } | null) {
   if (spot) spots.set(target, spot); else spots.delete(target)
 }
+/** BETA M523 F1: a passing writer's spot laid OVER the page's own (the M432 opening's walking Veyra). Clearing it uncovers the page's
+ *  spot again instead of deleting it: the opening lives in the Canvas's own React root, so its unmount cleanup can run AFTER the page's
+ *  effect re-set 'veyra' (walk 3 r1: the marker gone for good, act 3 never arrived). Null = lift the overlay. */
+const over = new Map<SpineTarget, { zone: Zone; x: number; z: number }>()
+export function setSpineSpotOver(target: SpineTarget, spot: { zone: Zone; x: number; z: number } | null) {
+  if (spot) over.set(target, spot); else over.delete(target)
+}
 /** where `target` stands now (null = no spot in any zone) */
-export const spineSpot = (t: SpineTarget) => spots.get(t) ?? null
+export const spineSpot = (t: SpineTarget) => over.get(t) ?? spots.get(t) ?? null
 /** BETA M399 FIX: a target's spot in ANOTHER zone than its own (act 6's 'greg' in the Wilds = Brightstead's gate, the way back) */
 const away = new Map<string, { zone: Zone; x: number; z: number }>()
 export function setSpineAway(target: SpineTarget, zone: Zone, at: { x: number; z: number } | null) {
@@ -113,7 +120,7 @@ export function setSpineAway(target: SpineTarget, zone: Zone, at: { x: number; z
 }
 /** the marker's spot for `t` drawn in `zone`: its own spot there, else its away spot there (null = no marker in this zone) */
 export function spotIn(t: SpineTarget, zone: Zone): { zone: Zone; x: number; z: number } | null {
-  const s = spots.get(t); return s && s.zone === zone ? s : away.get(`${t}|${zone}`) ?? null
+  const s = spineSpot(t); return s && s.zone === zone ? s : away.get(`${t}|${zone}`) ?? null
 }
 /** the playing keeper's chosen name (null = none set yet): scene boxes use it (spine.ts › sceneFor) */
 export function spineKeeperName(): string | null {
@@ -135,7 +142,7 @@ export function useSpineGuide(zone: Zone) {
     }
     tick()
     const id = setInterval(tick, 500)
-    ;(window as unknown as { __spine?: unknown }).__spine = { flag: () => spineFlagOn(), state: () => { const s = getSpine(); return s && { ...s } }, target: spineNow, spot: (t: SpineTarget) => spots.get(t) ?? null, running: () => running }
+    ;(window as unknown as { __spine?: unknown }).__spine = { flag: () => spineFlagOn(), state: () => { const s = getSpine(); return s && { ...s } }, target: spineNow, spot: spineSpot, running: () => running }
     return () => { clearInterval(id); if (mine) setTutGuide(TUT_OFF) }
   }, [zone])
 }

@@ -55,6 +55,7 @@ import { ChordBars } from './chord-bars'   // BETA M188 s1: chordmates' health o
 import { createSkillSet, type SkillSet } from '../../engine/skills'
 import type { Vitals } from '../../engine/vitals'
 import { hudSay, linesAt, subscribe, saySound, type Line } from './hud-say'
+import { CapText } from './key-caps'   // M523 F6: a key hint's quoted control ("E") as a key cap
 import { onQuestDone } from './journal'   // M339: quest-done
 import { play as sfx } from './sfx'   // M36 batch 2: Morel's chime (proposed = silent until Alex's yay)
 import { markDrawn, useTutGuide } from './tut-guide'   // BETA M251 s2: the tutorial director
@@ -132,7 +133,7 @@ function Messages({ style, align }: { style: React.CSSProperties; align: 'left' 
           color: l.kind === 'chat' ? '#cfe8ff' : '#fff6e4', textShadow: '0 1px 3px rgba(0,0,0,.95), 0 0 10px rgba(0,0,0,.45)',
           textAlign: align, lineHeight: 1.3, animation: 'gamehud-in .18s ease-out',
           ...(l.kind === 'caption' ? { color: '#3a2716', textShadow: 'none', background: 'linear-gradient(#f3e6c8, #e6d3ab)', border: '2px solid #6b4a2e', borderRadius: 8, padding: '4px 10px', marginBottom: 2, boxShadow: '0 1px 4px rgba(0,0,0,.45)' } : {}),   // M155: a word to the player, on a plate
-        }} data-say={l.kind}>{l.kind === 'morel' ? <MorelText text={l.text} align={align} /> : l.text}</div>
+        }} data-say={l.kind}>{l.kind === 'morel' ? <MorelText text={l.text} align={align} /> : l.kind === 'item' ? <CapText text={l.text} /> : l.text}</div>
       ))}
       <style>{'@keyframes gamehud-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}' + MOREL_PULSE_CSS}</style>
     </div>

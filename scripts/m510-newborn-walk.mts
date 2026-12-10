@@ -156,6 +156,10 @@ const travel = async (what: string, x: number, z: number, yaw = 0) => { const f 
 let speedMs = 0   // the walker's speed, measured on the move card
 let runsDone = 0
 let lastChange = Date.now(), lastSig = '', deadNoted = '', menuDone = false, courseSeen = false, talks = 0, stopWhy = ''
+// M523 asserts (walk-3 fixes): F1 the 'veyra' spot at act 3's arrival, F6 the get-in hint's key cap, F4 act 4 = Hollis, then the gate
+const m523: { what: string; pass: boolean }[] = []
+const m523ok = (pass: boolean, what: string) => { m523.push({ what, pass }); log(`M523 ${pass ? 'PASS' : 'FAIL'}: ${what}`) }
+let capShot = false
 const tried: Record<string, number> = {}
 while (Date.now() - T0 < MAX_MS) {
   if (await pull()) lastChange = Date.now()
@@ -210,7 +214,9 @@ while (Date.now() - T0 < MAX_MS) {
     const sx = station.at.x + sfx * 25, sz = station.at.z + sfz * 25
     await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.tp(x, z, y, 0), sx, sz, Math.atan2(-(station.at.x - sx), -(station.at.z - sz))); await watch(5)
     // walk 3 diag: what act 3's arrival (spine-courser courserTick: car < 4 m/s within STATION_REACH 70 m of the 'veyra' spot) reads
-    log('act3 diag:', JSON.stringify({ car: await ev('window.__drive.state()'), veyra: await ev("window.__spine.spot('veyra')"), stationSpot: await ev("window.__spine.spot('station')"), door: station.at, running: await ev('window.__spine.running()'), drove: (await S())?.drove }))
+    const vy = await ev<any>("window.__spine.spot('veyra')")
+    log('act3 diag:', JSON.stringify({ car: await ev('window.__drive.state()'), veyra: vy, stationSpot: await ev("window.__spine.spot('station')"), door: station.at, running: await ev('window.__spine.running()'), drove: (await S())?.drove }))
+    m523ok(!!vy, `F1 act-3 arrival: the 'veyra' spot is set (${JSON.stringify(vy)})`)
     continue
   }
   if (tgt === 'veyra' || tgt === 'station') {
@@ -278,6 +284,8 @@ while (Date.now() - T0 < MAX_MS) {
     const cy = c.yaw ?? 0, sx0 = Math.cos(cy) * 1.8, sz0 = -Math.sin(cy) * 1.8
     await travel('to the Courser (the marker)', c.x + sx0, c.z + sz0, Math.atan2(sx0, sz0)); await watch(4)
     const pr = (await snapNow())?.s?.prompt ?? ''
+    if (!capShot) { const cap = await ev<any>(`(function(){var l=[].slice.call(document.querySelectorAll('[data-say="item"]')).find(function(e){return /to get in/.test(e.textContent||'')});if(!l)return null;return {text:l.textContent,caps:[].slice.call(l.querySelectorAll('kbd[data-cap]')).map(function(k){return k.textContent})}})()`)
+      if (cap) { capShot = true; const f = await shot('m523-get-in-cap'); m523ok(cap.caps.length === 1 && !/"/.test(cap.text), `F6 the get-in hint draws its key as a cap, no quotes (${JSON.stringify(cap)}) [${f}]`) } }
     if (/Get in/i.test(pr) || tried[key] < 2) { did(`press E at the Courser (prompt: "${pr}")`); await p.keyboard.press('KeyE'); await watch(4) }
     if (await ev<string>('window.__drive.foot().mode') === 'drive') continue
     if (tried[key] >= 2) { did('E did not get in: try the bag/character (P) for the keys, as a player hunting for them')
@@ -287,12 +295,27 @@ while (Date.now() - T0 < MAX_MS) {
       await p.keyboard.press('KeyP'); await watch(2.5) }
     continue
   }
+  if (sp?.act === 4 && !sp.glade && /\/shimmer\/open\/continent/.test(p.url()) && !m523.some(m => m.what.startsWith('F4'))) {
+    // M523 F4 (Magii 41acff3): act 4 points at Hollis's shop first; asking him moves the marker to the gate
+    await watch(3); if (await ev<boolean>('!!document.querySelector(\'[data-map="base"]\')')) { did('close the map (Escape)'); await p.keyboard.press('Escape'); await watch(1.5) }
+    const hs = await ev<any>("window.__spine.spot('hollis')")
+    m523ok(tgt === 'hollis' && !!hs, `F4 act 4 starts at Hollis's shop (target ${tgt}, spot ${JSON.stringify(hs)})`)
+    const shop = doorsCached(R, 'rune-hold').find(d => d.key === 'front:manatech')
+    if (shop) { const hy = Math.atan2(Math.cos(shop.b.yaw), Math.sin(shop.b.yaw))
+      await travel("to Hollis's shop (the marker)", shop.at.x + Math.cos(shop.b.yaw) * 0.8, shop.at.z + Math.sin(shop.b.yaw) * 0.8, hy)
+      await watch(4, async () => (await ev<string>('window.__market && window.__market.reach()')) === 'front:manatech')
+      did(`press E at Hollis's door (prompt: "${(await snapNow())?.s?.prompt}")`); await p.keyboard.press('KeyE'); await watch(3)
+      const t2 = await T(); m523ok(t2 === 'rune-gate' && !!(await S())?.hollis, `F4 asked Hollis: the marker moves to the gate (target ${t2})`) }
+    else m523ok(false, 'F4 no front:manatech door in Rune Hold')
+    await shot('m523-act4-after-hollis')
+  }
   if (sp?.act >= 4 || /\/shimmer\/open\/ather/.test(p.url())) { stopWhy = `reached act ${sp?.act} (target ${tgt}, ${p.url()}): the driver's map ends here`; await watch(10); break }
   if (Date.now() - lastChange > 30000) { did(`DEAD WAIT? act ${sp?.act} target ${tgt}: nothing changed 30 s`); await watch(3) }
   await watch(2)
 }
 await pull(); await shot('end')
+log('M523:', m523.length && m523.every(m => m.pass) ? 'PASS' : 'FAIL', JSON.stringify(m523))
 log('STOP:', stopWhy || 'time box', '| walked:', JSON.stringify(walked), '| walk speed m/game-s:', speedMs.toFixed(2), '| talks:', talks, '| page errors:', errs.length, errs.slice(0, 3))
-writeFileSync(`${out}/beats.json`, JSON.stringify({ beats, errs, walked, speedMs, stopWhy }, null, 1))
+writeFileSync(`${out}/beats.json`, JSON.stringify({ beats, errs, walked, speedMs, stopWhy, m523 }, null, 1))
 await br.close()
-process.exit(0)
+process.exit(m523.some(m => !m.pass) ? 1 : 0)

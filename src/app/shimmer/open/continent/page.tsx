@@ -140,7 +140,7 @@ import { layCourse, courseBoxes, coursePieces, isCoursePiece } from './station-c
 import { settleTipsFor, isTipsNewborn } from '../shared/hud-tips'   // BETA M517 s2: HUD first-view tips, newborns only
 import { spineSandboxOn } from '@/lib/save-slot'
 import { spineEntry, useSpine, putSpine, setSpineSpot, useSpineGuide, getSpine as spineNow0, spineFlagOn } from '../shared/spine-store'
-import { heardIntro, runAgain, runLater, leaveSpineTalk, advance, fmtTime, sceneFor, spineQuest, openGaleHaven, spineLoadStart, spineSkipsStartCard } from '../shared/spine'
+import { heardIntro, runAgain, runLater, leaveSpineTalk, advance, fmtTime, sceneFor, spineQuest, openGaleHaven, spineLoadStart, spineSkipsStartCard, metHollis } from '../shared/spine'
 import { courserTick, spineMayDrive, courserWheelWas, ownCourserSpot, courserLate, courserAtLoad } from './spine-courser'   // BETA M402 s3: act 3, the Courser home
 import { T9_RETURN, T10_GATE, T10_MAP, T10_BARK, GALE_HAVEN_ID, type StationLine } from '../shared/spine-station-lines'
 import { T8_QUEST } from '../shared/spine-yard-lines'
@@ -1540,7 +1540,7 @@ function ContinentRideGame() {
     const st = hallTalker ?? stationTalker ?? (R ? (() => { const d = doorByKey(R, 'front:station'); return d ? standOf(d) : null })() : null)
     setSpineSpot('veyra', st ? { zone: 'continent', x: st.x, z: st.z } : null)
     return () => setSpineSpot('veyra', null)
-  }, [R, stationTalker, hallTalker, opening])   // M521: the opening's unmount clears 'veyra' (its walking figure); set it back after
+  }, [R, stationTalker, hallTalker])   // M523 F1: the opening's walking figure rides an overlay (setSpineSpotOver), so its unmount no longer clears this
   // M402 s3: act 4's marker, the Rune Hold gate = the square's Ather gate (ruling af389ff): Rune Hold's square (s4: E there = SpineGate)
   const runeGate = useMemo(() => { const q = R?.meta.places.find(p => p.id === LANDING); return q ? { x: q.x, z: q.z } : null }, [R])
   const runeGateFace = useMemo(() => (R && runeGate ? gateFace(runeGate, R.meta.roads) : 0), [R, runeGate])   // M402 gate model: faces the road in
@@ -1548,6 +1548,11 @@ function ContinentRideGame() {
     setSpineSpot('rune-gate', runeGate ? { zone: 'continent', ...runeGate } : null)
     return () => setSpineSpot('rune-gate', null)
   }, [runeGate])
+  useEffect(() => {   // M523 F4 (Magii 41acff3): act 4's first marker, Hollis's manatech door (E there opens his talk = metHollis)
+    const d = R ? doorByKey(R, 'front:manatech') : null, h = d ? standOf(d) : null
+    setSpineSpot('hollis', h ? { zone: 'continent', x: h.x, z: h.z } : null)
+    return () => setSpineSpot('hollis', null)
+  }, [R])
   useEffect(() => {   // act 2's marker: Kael's yard (the plot's centre); the act-2 slice may point it at the mailbox instead
     const y = R ? spineYards(R).find(q => q.key === SPINE_KAEL_YARD) : null
     setSpineSpot('yard', y ? { zone: 'continent', x: y.plot.frame.x, z: y.plot.frame.z } : null)
@@ -1829,6 +1834,7 @@ function ContinentRideGame() {
     if (sp && d) { const st = (key === 'front:station' && hallTalkerRef.current) || standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), spine: sp }); return }
     if (due) { const st = (key === 'front:station' && hallTalkerRef.current) || standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), veyra: veyraOpen(due) }); return }
     if (key === 'front:manatech') {   // M108 s1: Hollis talks (every keeper since M498 s3)
+      { const sp0 = spineNow0(); if (sp0) { const n = metHollis(sp0); if (n !== sp0) putSpine(n) } }   // M523 F4: act 4 asked Hollis: the marker moves to the gate
       const step = repairStep(getShipRepairFlag(), getRepair()), st = standOf(d)
       const phase = step === 'open' ? 'first' : step === 'quoted' ? (ledgerRef.current.marks >= CELL_HOUSING_PRICE ? 'counter' : 'short') : 'idle'
       setTalk({ key, name: HOLLIS_NAME, at: headOf(st), face: faceOf(st), hollis: { phase, i: 0 } }); return

@@ -59,6 +59,9 @@ export interface Spine {
    *  (Greg's hub, then the folk: the live Beat 1 + tour carry it) */
   glade: boolean
   split: Split | null
+  /** BETA M523 F4 (Magii RULED-AFK athernyx 41acff3, signed bark 'Hollis. Then the gate.' 03i:139): act 4 asks Hollis FIRST, at
+   *  his manatech shop (the keeper opened his talk), then the gate. Only the marker's order: the gate itself never refuses. */
+  hollis: boolean
   /** act 5 (s5, Brightstead's tower): Greg's ask heard (the map opens Brightstead), the tower's door reached, the roof reached,
    *  the big one on the roof FELL (= act 5's end); `back` = act 6: Greg's greg.t5.back.1-2 heard (once, before the fold) */
   asked: boolean
@@ -72,7 +75,7 @@ export interface Spine {
 export type Split = 'main' | 'tour'
 export interface CourserSpot { x: number; z: number; yaw: number }
 
-export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false, drove: false, galeHaven: false, courser: null, gifted: false, told: false, piece: 0, glade: false, split: null, asked: false, found: false, climbed: false, felled: false, back: false, sold: false })
+export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false, drove: false, galeHaven: false, courser: null, gifted: false, told: false, piece: 0, glade: false, split: null, hollis: false, asked: false, found: false, climbed: false, felled: false, back: false, sold: false })
 
 export function parseSpine(v: unknown): Spine | null {
   if (!v || typeof v !== 'object') return null
@@ -86,7 +89,7 @@ export function parseSpine(v: unknown): Spine | null {
     arrived: o.arrived === true, noteRead: o.noteRead === true, inspected: o.inspected === true,
     drove: o.drove === true, galeHaven: o.galeHaven === true, courser: parseCourserSpot(o.courser),
     gifted: o.gifted === true, told: o.told === true, piece: Math.max(0, Math.min(PIECES.length, Math.floor(num(o.piece) ?? 0))),
-    glade: o.glade === true, split: o.split === 'main' || o.split === 'tour' ? o.split : null,
+    glade: o.glade === true, split: o.split === 'main' || o.split === 'tour' ? o.split : null, hollis: o.hollis === true,
     asked: o.asked === true, found: o.found === true, climbed: o.climbed === true, felled: o.felled === true, back: o.back === true,
     sold: o.sold === true,
   }
@@ -205,6 +208,8 @@ export const openGaleHaven = (s: Spine): Spine => (s.act !== 3 || !s.drove || s.
  *  from act 4 (Veyra's T10 sends the keeper there). Off the spine it is not a door (today's game). */
 export const gateOpens = (s: Spine | null): boolean => !!s && (s.done || s.act >= 4)
 /** glade:arrive: through the gate into the Glade (once; T11 is owed at Greg) */
+/** M523 F4: act 4, Hollis's talk opened at the manatech shop (once; the marker moves on to the gate) */
+export const metHollis = (s: Spine): Spine => (s.act !== 4 || s.hollis || s.glade ? s : { ...s, hollis: true })
 export const throughGate = (s: Spine): Spine => (s.act !== 4 || s.glade ? s : { ...s, glade: true })
 /** THE SPLIT answered at Greg (after T12): once, only after the keeper came through the gate */
 export const chooseSplit = (s: Spine, which: Split): Spine => (s.act !== 4 || !s.glade || s.split ? s : { ...s, split: which })
@@ -238,13 +243,13 @@ export function spineAt(n: Act): Spine {
   if (n > 1) s = { ...s, intro: true, runs: 1, best: COURSE_PAR, last: COURSE_PAR, verdict: 'pass' }
   if (n > 2) s = { ...s, arrived: true, noteRead: true, inspected: true }
   if (n > 3) s = { ...s, drove: true, galeHaven: true }
-  if (n > 4) s = { ...s, glade: true, split: 'tour' }
+  if (n > 4) s = { ...s, hollis: true, glade: true, split: 'tour' }
   if (n > 5) s = { ...s, asked: true, found: true, climbed: true, felled: true }
   return { ...s, act: n, verdict: null }
 }
 
 // ── the quest marker: what the spine points at now (the store maps a target to a world spot per page) ──────────────────
-export type SpineTarget = 'veyra' | 'courser' | 'course-start' | 'course' | 'yard' | 'mailbox' | 'ship' | 'station' | 'rune-gate' | 'greg-gate' | 'tour' | 'champion' | 'greg' | 'tower-top' | Piece | 'atc'
+export type SpineTarget = 'veyra' | 'courser' | 'course-start' | 'course' | 'yard' | 'mailbox' | 'ship' | 'station' | 'hollis' | 'rune-gate' | 'greg-gate' | 'tour' | 'champion' | 'greg' | 'tower-top' | Piece | 'atc'
 /** `running` = act 1: a run is under way (the marker follows the course's next gate); act 3: the keeper is at the wheel */
 export function spineTarget(s: Spine, running = false): SpineTarget | null {
   if (s.done) return null
@@ -255,7 +260,8 @@ export function spineTarget(s: Spine, running = false): SpineTarget | null {
     case 3: return s.drove ? 'veyra' : running ? 'station' : 'courser'
     // s4: the gate, then Greg (T11-T12, the split), then: main = Greg's garden gate (the Gale Haven leg is a later slice);
     // tour = 'tour', which no page gives a spot: the live Beat 1 hub + tour lead (Greg's hub, then Bonn's marker, M155)
-    case 4: return !s.glade ? 'rune-gate' : !s.split ? 'greg' : s.split === 'main' ? 'greg-gate' : 'tour'
+    // M523 F4: Hollis first (a keeper already through the gate never goes back for him)
+    case 4: return !s.glade ? (s.hollis ? 'rune-gate' : 'hollis') : !s.split ? 'greg' : s.split === 'main' ? 'greg-gate' : 'tour'
     // s5: Greg (the ask), then the tower's door in Brightstead ('champion'), then its roof (climb, then the big one up there)
     case 5: return !s.asked ? 'greg' : !s.found ? 'champion' : 'tower-top'
     case 6: return !s.told ? 'greg' : PIECES[Math.min(s.piece, PIECES.length - 1)]

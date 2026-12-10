@@ -370,11 +370,11 @@ try {
   await sleep(1200); await shot('j-map-gale-haven.png')
   const s4 = await S()
   ok(s4?.act === 4 && s4.galeHaven, `spine = act 4 (${JSON.stringify({ act: s4?.act, drove: s4?.drove, galeHaven: s4?.galeHaven })})`)
-  ok(await poll(async () => (await T()) === 'rune-gate', 4000), `marker on the Rune Hold gate (${await T()})`)
+  ok(await poll(async () => (await T()) === 'hollis', 4000), `marker on Hollis's shop first (M523 F4) (${await T()})`)
   await p.keyboard.press('Escape'); await sleep(800)
   if (await p.evaluate(() => !!document.querySelector('[data-map="base"]'))) { await p.keyboard.press('KeyM'); await sleep(800) }
-  const b5 = await beatIs('spine:rune-gate')
-  ok(b5?.beat === 'spine:rune-gate', `the '!' + trail points at the gate (${b5?.beat})`)
+  const b5 = await beatIs('spine:hollis')
+  ok(b5?.beat === 'spine:hollis', `the '!' + trail points at Hollis's shop (M523 F4) (${b5?.beat})`)
   await shot('k-act4-gate.png')
   ok(await talkTo(/Hollis\. Then the gate\. Go on\./), 'act 4: Veyra\'s T10 bark')
   await click('…'); await sleep(400)
@@ -382,7 +382,7 @@ try {
   await p.waitForFunction(() => !!(window as any).__spine && !!(window as any).__drive, { timeout: 240000 }).catch(() => {})
   await sleep(3000)
   ok((await S())?.act === 4 && (await S())?.galeHaven === true, 'a reload: still act 4, Gale Haven kept')
-  await handoff('act 4 (continent)', 4, 'rune-gate', true, [], false)
+  await handoff('act 4 (continent)', 4, 'hollis', true, [], false)   // M523 F4: Hollis first
 
   // ── act 4: the Rune Hold gate (s4) ──
   // S8C SEAM: the continent's road-start card ('Press any key to drive') no longer comes up on the spine after a reload, so the

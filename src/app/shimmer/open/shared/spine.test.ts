@@ -21,7 +21,7 @@ import { FOLD_COST } from '../ather/garden-fold'
 import { M70_POTIONS, M70_PACK } from '../ather/first-settlement'
 import { ALC_SET_ITEMS } from '../ather/m70-alchemist'
 import { give, countOf } from './inventory'
-import { gateOpens, throughGate, chooseSplit } from './spine'
+import { gateOpens, throughGate, chooseSplit, metHollis } from './spine'
 import { spineGregStart, spineGregNode, type SGregCursor, type SGregActs } from '../ather/spine-greg'
 import { ANSWERS } from '../ather/greg-talk'
 import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, T12, T12_SCENE, SPLIT_MAIN, SPLIT_ASK, T13, T13_SCENE, TAKECARE_BARK, T14, T14_SCENE, STAY, STAY_YES, STAY_NO, STAY_NO_LINE, HUB_OPEN } from './spine-gate-lines'
@@ -181,7 +181,8 @@ if (existsSync(CANON)) {
   ok(g !== home && g.galeHaven, 'T10: Gale Haven revealed')
   ok(openGaleHaven(g) === g, 'the map reveal fires ONCE (same spine back = the page does nothing)')
   const four = advance(g, 3)
-  ok(four.act === 4 && spineTarget(four) === 'rune-gate' && canDrive(four, false), 'act 4: marker on the Rune Hold gate, the wheel free')
+  ok(four.act === 4 && spineTarget(four) === 'hollis' && canDrive(four, false), 'act 4: marker on Hollis\'s shop first (M523 F4, Magii 41acff3), the wheel free')
+  ok(spineTarget(metHollis(four)) === 'rune-gate', 'act 4: Hollis asked, then the marker on the Rune Hold gate')
   ok(openGaleHaven(four) === four && advance(four, 3) === four, 'act 4: act 3 beats are closed')
   const rt = parseSpine(JSON.parse(JSON.stringify(g)))
   ok(!!rt && rt.drove && rt.galeHaven, 'drove + galeHaven survive a save round trip')
@@ -288,7 +289,13 @@ if (existsSync(CANON_K)) {
   ok(([1, 2, 3] as Act[]).every(a => !gateOpens(spineAt(a))) && gateOpens(spineAt(4)) && gateOpens(spineAt(5)), 'S4 the gate opens from act 4, never before')
   ok(throughGate(spineAt(3)) === spineAt(3) || !throughGate(spineAt(3)).glade, 'S4 throughGate ignored before act 4')
   const a4 = spineAt(4)
-  ok(!a4.glade && a4.split === null && spineTarget(a4) === 'rune-gate', 'S4 act 4 starts at the gate (marker rune-gate)')
+  ok(!a4.glade && a4.split === null && !a4.hollis && spineTarget(a4) === 'hollis', 'S4 act 4 starts at Hollis (M523 F4: marker hollis, then the gate)')
+  const h4 = metHollis(a4)
+  ok(h4.hollis && spineTarget(h4) === 'rune-gate' && metHollis(h4) === h4, 'M523 F4 Hollis asked: the marker moves to the gate, once')
+  ok(metHollis(spineAt(3)) === spineAt(3) || !metHollis(spineAt(3)).hollis, 'M523 F4 metHollis ignored outside act 4')
+  ok(spineTarget(throughGate(a4)) === 'greg' && metHollis(throughGate(a4)) === throughGate(a4) || !metHollis(throughGate(a4)).hollis, 'M523 F4 through the gate without Hollis: never sent back for him')
+  ok(parseSpine(JSON.parse(JSON.stringify(h4)))!.hollis === true && parseSpine({ v: 1, act: 4 })!.hollis === false, 'M523 F4 hollis survives a save round trip; an old act-4 save reads hollis = false (Hollis first)')
+  ok(spineAt(5).hollis === true, 'M523 F4 a jump past act 4 has asked Hollis')
   ok(chooseSplit(a4, 'main') === a4, 'S4 no split before the keeper came through the gate')
   const g = throughGate(a4)
   ok(g.glade && spineTarget(g) === 'greg' && throughGate(g) === g, 'S4 through the gate: marker on Greg, once')
