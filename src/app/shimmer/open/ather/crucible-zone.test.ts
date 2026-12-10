@@ -19,7 +19,7 @@ for (const z of ['wilds', 'plot', 'glade'] as const) ok(sayAllowed(z, 'zone'), `
 ok(!placeNamesOn('crucible') && placeNamesOn('wilds'), 'the Ather place names (settlement / camp / fair) run in the Crucible')
 
 // ── minimap / scenery / sky ──
-ok(minimapOf('crucible') === 'none', 'the Crucible draws the Ather minimap')
+ok(minimapOf('crucible') === 'crucible', 'the Crucible draws the Ather minimap (or none): s11 = its own map')   // s9 said none; s11 gives it its own
 ok(minimapOf('wilds') === 'ather' && minimapOf('plot') === 'ather' && minimapOf('glade') === 'none', 'the Ather minimap moved off the Wilds / plot')
 ok(!drawsWilds('crucible') && drawsWilds('wilds'), 'the Wilds scenery draws in the Crucible')
 ok(!atherSkyOn('crucible') && atherSkyOn('wilds') && atherSkyOn('plot'), 'the Ather sky / fog runs in the Crucible')
@@ -60,6 +60,7 @@ ok(linesAt().some(l => l.text === 'The Wilds'), 'the gate stayed on after the Cr
 // ── the page wires the rules (a source read: the page is too big to mount in a test) ──
 ok(/setSayGate\(/.test(PAGE) && /sayAllowed\(/.test(PAGE), 'the page does not gate the message line by zone')
 ok(/minimapOf\(/.test(PAGE), 'the page does not pick the minimap by zone')
+ok(/minimapOf\(hz\) === 'crucible'[^\n]*<CrucibleMiniMap/.test(PAGE), 'the page does not draw the Crucible its own minimap')
 ok(/crucibleWhere\(/.test(PAGE), 'the page does not name the floor in the Crucible')
 ok(/atherSkyOn\(/.test(PAGE) && /<CrucibleAir/.test(PAGE), 'the page does not swap the Ather sky for the Crucible air')
 

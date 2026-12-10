@@ -17,9 +17,10 @@ export const sayAllowed = (z: HudZone, kind: SayKind): boolean => z !== 'crucibl
 /** the Ather's own place logic (settlements, the fair, the Burrfolk camp, their barks) runs only outside the Crucible */
 export const placeNamesOn = (z: HudZone): boolean => z === 'wilds'
 
-/** which minimap the HUD draws: the Ather map everywhere but the Glade; in the Crucible NONE (its own map is a later slice) */
-export type MinimapKind = 'ather' | 'none'
-export const minimapOf = (z: HudZone): MinimapKind => z === 'glade' || z === 'crucible' ? 'none' : 'ather'
+/** which minimap the HUD draws: the Ather map everywhere but the Glade; in the Crucible its OWN map (s11, crucible-minimap.ts),
+ *  never the Ather's */
+export type MinimapKind = 'ather' | 'crucible' | 'none'
+export const minimapOf = (z: HudZone): MinimapKind => z === 'crucible' ? 'crucible' : z === 'glade' ? 'none' : 'ather'
 
 /** the Wilds' scenery (terrain tiles, trees, grass, settlements, cloud sea, towers) is drawn only in the Wilds proper */
 export const drawsWilds = (z: HudZone): boolean => z === 'wilds'

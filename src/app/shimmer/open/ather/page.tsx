@@ -370,6 +370,7 @@ import { ECON, potionCdLeft, potionWaitLine, RELOAD_DRY_LINE } from '../shared/v
 import { useSkinCharge, type SkinPool } from '../shared/use-skin-charge'
 import { SKIN_HOLDS } from '../shared/touch-controls'
 import { AtherMiniMap } from './minimap'
+import { CrucibleMiniMap } from './crucible-minimap-view'   // BETA M493 s11
 import { PartyPings, pingMarks } from '../shared/party-ping-view'   // BETA M347 s1: party pings
 import { MendOrbs } from '../shared/mend-orbs-view'   // BETA M434: Mend's heal drops as orbs the chord can take
 import { BubbleView } from '../shared/bubble-view'   // BETA M451: Threshold's bubble on a keeper
@@ -3053,7 +3054,8 @@ function AtherSliceGame() {
         dimmed={false} input={!panel && !fade && !optionsOpen && !building && !cutOn} fight={!!chud?.champ}
         cutscene={cut.view ? { view: cut.view, panels: cutPanels, next: cut.next, skip: cut.skip, words: { more: ANSWERS.more, done: ANSWERS.bye, skip: 'Skip' }, phone: hudSize === 'phone' } : undefined}
         minimap={ww && minimapOf(hz) === 'ather' && zone.kind !== 'glade' && <AtherMiniMap size={hudSize} zone={zone.kind} world={ww} wrev={wrev} fog={fog} tileOff={tileOff} pose={poseRef} waymarks={waymarks} regionsByTile={regionsByTile} cluster={cl.frame}
-          owned={owned} onExpand={() => setPanel({ kind: 'map', view: 'ather', travel: false })} quest={fsOn} />}
+          owned={owned} onExpand={() => setPanel({ kind: 'map', view: 'ather', travel: false })} quest={fsOn} />
+          || (crucible && minimapOf(hz) === 'crucible' /* BETA M493 s11: the Crucible's own map */ && <CrucibleMiniMap size={hudSize} c={crucible} pose={poseRef} feetY={feetY} />)}
         status={[
           { label: hud.where },
           ...(zone.kind === 'wilds' && chud ? [{ label: shopName(chud.gun),   /* M152 s2: the shop's casing (a word with a digit kept: 'DB2 Twins', ruled b9d6897) */ value: chud.reloading ? 'reloading' : `${chud.ammo} / ${chud.clip}` }] : []),
