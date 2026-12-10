@@ -16,6 +16,7 @@ import puppeteer from 'puppeteer-core'
 import { existsSync, mkdirSync, readFileSync } from 'fs'
 import { aimAt } from './lib/aim.mts'
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m123-roster')
 mkdirSync(out, { recursive: true })
@@ -62,7 +63,7 @@ try {
   }, { pieces: PIECES, pots: POTS, party: PARTY, tut: TUT })
   const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)
   const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k) as Promise<any>
-  const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+  const hideCard = () => dismissStartCard(p)
   const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
   const tp = async (x: number, z: number, yaw: number) => { await A('tp', x, z, yaw); await sleep(1500); await shot('_f') }
   const click = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (b) await p.mouse.click(b.x, b.y); return !!b }

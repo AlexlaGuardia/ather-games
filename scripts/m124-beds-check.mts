@@ -19,6 +19,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync, readFileSync, existsSync } from 'fs'
 import { aimAt } from './lib/aim.mts'
 import { GLADE_SIZE } from '../src/app/shimmer/world/glade-builder'
+import { dismissStartCard } from './lib/start-card.mts'
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /^OWNER_KEY=(.+)$/m.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
 /** the signed MAIN lines, spelled out (not read from the build, so a drift in the build fails here) */
 const CAPPED = '8 spirit beds already stand in this garden.', NEAR = 'Chose to stay near this bed.', ROAM = 'Roaming the garden.', ASK = 'Ask to stay'
@@ -58,7 +59,7 @@ try {
   }, { pieces: [...BEDS, PED], pots: POTS, tut: TUT })
   const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)
   const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(x => x.endsWith(key)) ?? key) ?? 'null'), k) as Promise<any>
-  const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => /Click to play|Tap to play/.test(d.textContent ?? '')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+  const hideCard = () => dismissStartCard(p)
   const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
   const tp = async (x: number, z: number, yaw: number) => { await A('tp', x, z, yaw); await sleep(1500) }
   const centre = (sel: string) => p.evaluate((s: string) => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }, sel)

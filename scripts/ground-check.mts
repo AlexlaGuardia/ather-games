@@ -22,6 +22,7 @@ import sharp from 'sharp'
 import { mkdirSync, readFileSync } from 'fs'
 import { GLADE_GREEN } from '../src/app/shimmer/open/ather/moonwell'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), ground = flag('--ground', 'layers'), MAX = Number(flag('--max', '0.004'))
 const out = flag('--out', `/tmp/ground-${ground}`), roads = flag('--roads', ''), DUMP = flag('--dump', '')
@@ -31,7 +32,7 @@ const W = 1100, H = 680, STEPS = 8, STEP = 0.02
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errs: string[] = []
-const hideCard = (p: any) => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => { const t = d.textContent ?? ''; return t.includes('Click to play') || (t.includes('THE DARTER') && t.includes('Press any key')) }); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = (p: any) => dismissStartCard(p)
 const grab = async (p: any) => { await hideCard(p); const png = await p.screenshot({ type: 'png' }); return sharp(png).removeAlpha().raw().toBuffer() }
 const grass = (r: number, g: number, b: number) => g > r + 12 && g > b + 12
 const diff = (a: Buffer, b: Buffer, mask?: Buffer) => {

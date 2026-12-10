@@ -5,6 +5,7 @@
 //   npx tsx scripts/m165-glade-look.mts <outdir> [--url https://ather.games] [--phone] [--check] [--hours 13,23]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = process.argv[2], url = flag('--url', 'https://ather.games'), phone = process.argv.includes('--phone'), check = process.argv.includes('--check'), tag = phone ? 'phone' : 'desktop'
 mkdirSync(out, { recursive: true })
@@ -29,7 +30,7 @@ try {
     for (let i = 0; i < 30 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'glade'; i++) { await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await sleep(4000) }
     await p.waitForFunction(() => (window as any).__ather.zone() === 'glade' && !!(window as any).__glade?.folk, { timeout: 120000 }); await sleep(4000)
     if (phone) { await p.touchscreen.tap(195, 500); await sleep(1000) }   // the start card
-    const hide = () => p.evaluate(() => { const h = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of h.filter(x => !h.some(o => o !== x && x.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+    const hide = () => dismissStartCard(p)
     const ms = () => p.evaluate(() => new Promise<number>(r => { let n = 0, t0 = 0; const f = (t: number) => { if (!t0) t0 = t; if (++n > 25) r((t - t0) / 25); else requestAnimationFrame(f) }; requestAnimationFrame(f) }))
     const calm = async () => { for (let t = 0, c = 0; t < 60 && c < 4; t++) { await sleep(500); c = await p.evaluate(() => document.querySelector<HTMLElement>('[data-veil]')?.style.opacity === '0') ? c + 1 : 0 } }
     for (const [n, x, z, yaw] of VIEWS) {

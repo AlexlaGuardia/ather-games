@@ -2,6 +2,7 @@
 // meshes, in 3 m view), and the talk opens on E / tap with the talk camera. Shots of both, 390x844 (--phone) or desktop.
 //   npx tsx scripts/friends-glade-look.mts <outdir> [--url https://ather.games] [--phone] [--who bonn]
 import puppeteer from 'puppeteer-core'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = process.argv[2], url = flag('--url', 'https://ather.games'), phone = process.argv.includes('--phone'), only = flag('--who', ''), tag = phone ? 'phone' : 'desktop'
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -19,7 +20,7 @@ try {
   if (await p.evaluate(() => (window as any).__ather.zone()) !== 'glade') await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' }))
   await p.waitForFunction(() => (window as any).__ather.zone() === 'glade' && !!(window as any).__glade?.keepers, { timeout: 120000 }); await sleep(3000)
   const ks = (await p.evaluate(() => (window as any).__glade.keepers)) as { id: string; x: number; z: number; yaw: number }[]
-  const hide = () => p.evaluate(() => { const h = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of h.filter(x => !h.some(o => o !== x && x.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+  const hide = () => dismissStartCard(p)
   for (const k of ks.filter(k => !only || k.id === only)) {
     const at = (d: number) => p.evaluate((x, z, y) => (window as any).__ather.gladeAt(x, z, y), k.x + Math.sin(k.yaw) * d, k.z + Math.cos(k.yaw) * d, Math.atan2(Math.sin(k.yaw), Math.cos(k.yaw)))
     await at(3.2); await sleep(3500); await hide(); await p.screenshot({ path: `${out}/glade-${k.id}-${tag}.png` as `${string}.png` })

@@ -13,6 +13,7 @@ import { MANALOTL_RIG, SPIRIT_RIGS } from '../src/app/shimmer/open/ather/spirit-
 import { aimAt } from './lib/aim.mts'
 import { GROWN } from '../src/app/shimmer/sprites/creature-size'
 import { seatedMoving, steadyMask, windowSpeeds, median, TROT_DT } from './lib/m132-judge.mts'
+import { dismissStartCard } from './lib/start-card.mts'
 // 12-01: sizes read canon's GROWN row (M249 s4 grew both); the Vulnyx's hull adds 0.017 on 0.70 (2.43 %, measured 11-24), so it scales with her
 const LEN = GROWN.axolotl.length!, TALL = GROWN.fox.height, HULL = 0.717 / 0.70
 // the trot steps a frame at most 0.25 s (spirit-trot.ts dt cap): the keeper drives below take the same cap, so on a frame-starved
@@ -118,7 +119,7 @@ function gait(rows: Row[], clip: 'walk' | 'run', sp: Sp = 'axolotl', mode = 'tro
 }
 const f3 = (g: ReturnType<typeof gait>) => `${g.spans} planted paws over ${g.frames} frames, drift median ${(g.med * 1000).toFixed(1)} p95 ${(g.p95 * 1000).toFixed(1)} mm, tail <= ${g.tail.toFixed(0)} deg`
 const rowsOf = (p: Page) => p.evaluate(() => { const D = (window as any).__m132; return JSON.parse(JSON.stringify({ b: Object.fromEntries(Object.entries(D.bodies).map(([k, v]: any) => [k, v.rows])), sp: Object.fromEntries(Object.entries(D.bodies).map(([k, v]: any) => [k, v.sp])), n: D.n, sums: D.sums })) }) as Promise<{ b: Record<string, Row[]>; sp: Record<string, Sp>; n: number; sums: number }>
-const hideCard = (p: Page) => p.evaluate(() => { const h = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of h.filter(d => !h.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = (p: Page) => dismissStartCard(p)
 /** a chase cam: every frame the keeper is set beside her (three quarters on) and turned to her, so any frame is framed; the still is taken the moment `clip` is fully on */
 async function still(p: Page, id: string, clip: string, name: string, away = 1.9) {
   if (!shots) return

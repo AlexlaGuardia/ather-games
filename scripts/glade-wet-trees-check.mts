@@ -9,6 +9,7 @@ import { GLADE_FRAME } from '../src/app/shimmer/open/ather/glade-cluster'
 import { parseGladeLayer, gladePonds, gladeLayerGround } from '../src/app/shimmer/open/ather/glade-layer'
 import { GLADE_CELL, GLADE_SIZE, GLADE_TILE_CENTER } from '../src/app/shimmer/world/glade-builder'
 import { poolOver } from '../src/app/shimmer/open/ather/moonwell-water'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/glade-wet-trees'), KEY = process.env.OWNER_KEY ?? ''
 mkdirSync(out, { recursive: true })
@@ -40,7 +41,7 @@ try {
     const g = await game(ph)
     await g.evaluate(() => (window as any).__ather.tp(-104, 167.5, Math.PI)); await sleep(5000); await g.evaluate(() => { (window as any).__dcMax = 0 }); await sleep(5000)
     const dc = await g.evaluate(() => (window as any).__dcMax), drawn = await g.evaluate(() => (window as any).__moonwell?.trees?.() ?? null) as number[][] | null
-    await g.evaluate(() => { for (const e of [...document.querySelectorAll('div')].filter(d => /Click to (play|resume)|Tap to play|your plot and the Wilds/.test(d.textContent ?? '') && d.clientHeight < 400)) e.style.display = 'none' })
+    await dismissStartCard(g)
     await g.screenshot({ path: `${out}/shore-${ph ? 'phone' : 'desk'}.jpg`, type: 'jpeg', quality: 85 })
     const has = (t: { x: number; z: number }) => drawn!.some(d => Math.hypot(d[0] - t.x, d[1] - t.z) < 0.01), w = ph ? '390x844' : 'desk'
     ok(!!drawn && !drawn.some(d => foot(d[0], d[1])), `${w}: no drawn tree stands in water (${drawn?.length} drawn)`)

@@ -93,7 +93,7 @@ try {
   await p.evaluateOnNewDocument((inv: string) => { localStorage.setItem('ather:shimmer:birthRune', 'star'); if (!localStorage.getItem('open.inv.v1')) localStorage.setItem('open.inv.v1', inv) }, taught)
   const poll = async (fn: () => Promise<boolean>, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(250) } return false }
   const st = () => p.evaluate(() => { const a = (window as any).__ather.state(); return { x: a.px, y: a.py, z: a.pz } }) as Promise<{ x: number; y: number; z: number }>
-  const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+  const hideCard = () => dismissStartCard(p)
   const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
   const tp = async (x: number, z: number, yaw: number) => { await p.evaluate((a: number, b: number, c: number) => (window as any).__ather.tp(a, b, c), x, z, yaw); await poll(async () => { const s = await st(); return Math.hypot(s.x - x, s.z - z) < 0.3 }, 10000); await sleep(1200) }
 

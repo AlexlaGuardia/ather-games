@@ -13,6 +13,7 @@ import puppeteer from 'puppeteer-core'
 import { placeBlueprint, parseHouse } from '../src/app/shimmer/open/ather/plot-blueprint'
 import { lotPad } from '../src/app/shimmer/open/ather/glade-lots'
 import { lotAt } from '../src/app/shimmer/open/ather/moonwell-glade'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -60,7 +61,7 @@ try {
   if (process.argv.includes('--shot')) { const eye = pl.toWorld(4.4, 3.6), dx = sh.x - eye.x, dz = sh.z - eye.z   // on the slab beside the shaft, looking down into it
     await p.evaluate((x: number, z: number, y: number, yaw: number) => { const g = (window as any).__ather; g.tp(x, z, yaw, y); g.look(yaw, -0.75) }, eye.x, eye.z, g.py + 5.8, Math.atan2(-dx, -dz))
     if (false /* M305 desktop only: the --phone leg is retired */) { await p.touchscreen.tap(195, 420); await sleep(800); await p.evaluate((yaw: number) => (window as any).__ather.look(yaw, -0.75), Math.atan2(-dx, -dz)) }   // phone: tap the intro card away, as a player does
-    else await p.evaluate(() => { for (const el of document.querySelectorAll('div')) { const t = el.textContent ?? ''; if (t.includes('Click to play') && t.length < 900 && ![...el.children].some(c => (c.textContent ?? '').includes('Click to play') && c.tagName === 'DIV')) (el as HTMLElement).style.display = 'none' } })   // desktop: clicking would grab the pointer, so hide the card
+    else await dismissStartCard(p)   // desktop: clicking would grab the pointer, so hide the card
     await sleep(4000); await p.screenshot({ path: flag('--shot', '/tmp/bp-shaft.png') }); console.log('shot', flag('--shot', '')) }
   ok(errs.length === 0, `4. 0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
 } finally { await br.close() }

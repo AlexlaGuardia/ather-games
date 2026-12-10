@@ -11,6 +11,7 @@ import { mkdirSync } from 'fs'
 import { TABLE, ROOMS, benchOf, footprint, type Room } from '../src/app/shimmer/open/ather/rooms'
 import { seedId, cropId } from '../src/app/shimmer/open/ather/farming'
 import { aimAt } from './lib/aim.mts'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/farm-stock'), phone = false /* M305 desktop only: the --phone leg is retired */
 mkdirSync(out, { recursive: true })
@@ -30,7 +31,7 @@ const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(ke
 const bag = async () => { const r: Record<string, number> = {}; for (const s of ((await read('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]) if (s) r[s.id] = (r[s.id] ?? 0) + s.n; return r }
 const store = async () => { const r: Record<string, number> = {}; for (const s of ((await read('open.works.v1'))?.rooms?.[0]?.store ?? []) as { id: string; n: number }[]) r[s.id] = (r[s.id] ?? 0) + s.n; return r }
 const farmSave = () => read('open.farm.v1') as Promise<{ farm: { beds: ({ crop: string; grade: string } | null)[]; charge: number }; starter: boolean }>
-const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => /Click to play|Tap to start|Tap to drive/i.test(d.textContent ?? '')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = () => dismissStartCard(p)
 const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
 const tp = async (x: number, z: number, yaw: number) => { await p.evaluate((a, b, c) => (window as any).__ather.tp(a, b, c), x, z, yaw); await sleep(1500) }
 const click = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (b) { if (asPhone) await p.mouse.click(b.x, b.y); else await p.mouse.click(b.x, b.y) } await sleep(350); return !!b }

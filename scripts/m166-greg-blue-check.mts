@@ -8,6 +8,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { freshTut, legacyTut, parseTut, type Tut } from '../src/app/shimmer/open/ather/glade-tutorial'
 import { line } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : flag('--out', '/tmp/m166-greg-blue'), url = flag('--url', 'https://ather.games'), phone = false /* M305 desktop only: the --phone leg is retired */, save = flag('--save', 'sent'), tag = (phone ? 'phone' : 'desktop') + (save === 'sent' ? '' : `-${save}`)
 const SAVES: Record<string, Tut> = { newborn: freshTut(), finished: legacyTut(), sent: parseTut({ v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: [], gifts: ['grimoire'], b2: 'none', baitDay: null })! }
@@ -40,7 +41,7 @@ try {
   ok(g.look === 'gregory' && g.pose === 'sit', `Greg sits at his bench (${g.x.toFixed(2)}, ${g.z.toFixed(2)})`)
   ok(!!g.blue && Math.hypot(g.blue.x - g.x, g.blue.z - g.z) > 0.9 && Math.hypot(g.blue.x - g.x, g.blue.z - g.z) < 2, `Blue lies by the bench${g.blue ? ` (${Math.hypot(g.blue.x - g.x, g.blue.z - g.z).toFixed(2)} m from Greg)` : ': the page publishes no Blue'}`)
   const yaw = g.blue ? Math.atan2(g.blue.x - g.x, g.blue.z - g.z) - Math.atan2(1.3, 0.3) : 0   // the bench's facing: Blue lies at (1.3, 0.3) in its frame (blue-look.ts BLUE_AT)
-  const hide = () => p.evaluate(() => { const h = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of h.filter(x => !h.some(o => o !== x && x.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+  const hide = () => dismissStartCard(p)
   const cx = g.blue ? (g.x * 2 + g.blue.x) / 3 : g.x, cz = g.blue ? (g.z * 2 + g.blue.z) / 3 : g.z
   const at = (a: number, d: number) => p.evaluate((x, z, y) => (window as any).__ather.gladeAt(x, z, y), cx + Math.sin(yaw + a) * d, cz + Math.cos(yaw + a) * d, yaw + a)
   for (const [name, a] of [['front', 0], ['side', Math.PI / 2], ['back', Math.PI]] as const) {

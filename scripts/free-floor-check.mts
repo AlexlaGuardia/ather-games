@@ -14,6 +14,7 @@ import { STARTING_SQUARES, squareAt, sqId, GROUND_Y } from '../src/app/shimmer/o
 import { findRooms } from '../src/app/shimmer/open/ather/plot-walls'
 import { STOREY } from '../src/app/shimmer/open/ather/plot-floors'
 import { DECK_T } from '../src/app/shimmer/open/ather/plot-decks'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/free-floor-check')
 mkdirSync(out, { recursive: true })
@@ -65,7 +66,7 @@ try {
   }, JSON.stringify(works))
   const planks = () => p.evaluate(() => ((JSON.parse(localStorage.getItem('open.inv.v1') ?? '{}').slots ?? []) as ({ id: string; n: number } | null)[]).reduce((t, s) => t + (s?.id === 'goldwood_plank' ? s.n : 0), 0))
   const decks = (k: number) => p.evaluate((k: number) => { const w = JSON.parse(localStorage.getItem('open.works.v1') ?? '{}'); return Object.entries((k === 0 ? w.decks : w.upper?.[k - 1]?.decks) ?? {}) as [string, { pat: string; draft?: boolean }][] }, k)
-  const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+  const hideCard = () => dismissStartCard(p)
   const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
   const tap = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (!b) return false; await p.mouse.click(b.x, b.y); return true }
   const poll = async (fn: () => Promise<boolean>, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(250) } return false }

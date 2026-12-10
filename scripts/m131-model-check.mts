@@ -13,6 +13,7 @@ import { pickSrc, recheckSrc } from './lib/rim-stand.mts'   // M131 s2b fix
 import { aimAt } from './lib/aim.mts'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m131-model')
 mkdirSync(out, { recursive: true })
@@ -26,7 +27,7 @@ try {
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   const poll = async (fn: () => Promise<boolean>, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(400) } return false }
   const shot = async (name: string) => {
-    await p.evaluate(() => { for (const d of document.querySelectorAll<HTMLElement>('div')) if ([...d.childNodes].some(n => n.nodeType === 3 && /Click to play/i.test(n.textContent ?? ''))) d.style.visibility = 'hidden' }).catch(() => {})
+    await dismissStartCard(p)
     await p.screenshot({ path: `${out}/${name}` }).catch(() => {})
   }
   const R = () => p.evaluate(() => (window as any).__ather?.roots?.() ?? null) as Promise<any>

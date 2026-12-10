@@ -19,6 +19,7 @@
 if (!process.argv.includes('--legacy')) { console.log('m126-formation-check: RETIRED (M259 s2 roam supersedes the arc); see scripts/m259-roam-check.mts'); process.exit(0) }
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m126-formation')
 mkdirSync(out, { recursive: true })
@@ -56,7 +57,7 @@ try {
     localStorage.setItem('open.companion.v1', JSON.stringify({ active: 'gemdigger', met: ['gemdigger'], sentHome: false }))
     for (const k of ['ather.spiritFed.v1', 'ather.trainAssign.v1', 'open.bank.v1', 'ather.spiritParty.v1']) localStorage.removeItem(k)
   }, { pieces: BEDS, pots: POTS, tut: TUT, walls: WALLS })
-  const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => /Click to play|Tap to play/.test(d.textContent ?? '')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+  const hideCard = () => dismissStartCard(p)
   const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
   const form = () => p.evaluate(() => JSON.parse(JSON.stringify((window as any).__formation ?? null))) as Promise<F | null>
   const tpF = (x: number, z: number, yaw: number) => p.evaluate((a: number, b: number, c: number) => { (window as any).__ather?.tp?.(a, b, c); return JSON.parse(JSON.stringify((window as any).__formation ?? null)) }, x, z, yaw) as Promise<F | null>

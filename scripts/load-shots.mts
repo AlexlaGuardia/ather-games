@@ -7,6 +7,7 @@ import sharp from 'sharp'
 import { mkdirSync } from 'fs'
 import { GLADE_GREEN } from '../src/app/shimmer/open/ather/moonwell'
 import { clusterFrame } from '../src/app/shimmer/open/ather/cluster'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'http://localhost:3204'), out = flag('--out', 'public/shimmer/load'), raw = '/tmp/load-shots-raw'
 mkdirSync(out, { recursive: true }); mkdirSync(raw, { recursive: true })
@@ -17,7 +18,7 @@ const p = await (await br.createBrowserContext()).newPage(); await p.setViewport
 p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
 await p.evaluateOnNewDocument(() => { for (const C of [WebGL2RenderingContext, WebGLRenderingContext]) { const g = C.prototype.getExtension; C.prototype.getExtension = function (this: WebGLRenderingContext, n: string) { return n === 'KHR_parallel_shader_compile' ? null : g.call(this, n) } } })
-const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => { const t = d.textContent ?? ''; return t.includes('Click to play') || (t.includes('THE DARTER') && t.includes('Press any key')) }); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const hideCard = () => dismissStartCard(p)
 // no HUD flag exists: hide every DOM node that is not the canvas (or holds it); Escape opens Options, which freezes the
 // first-person hands (ather/page.tsx frozen) so the gloves are not in the shot
 const bare = () => p.evaluate(() => { if (document.getElementById('bare')) return; const st = document.createElement('style'); st.id = 'bare'; st.textContent = 'body *:not(canvas){visibility:hidden!important} canvas{visibility:visible!important}'; document.head.appendChild(st) })
