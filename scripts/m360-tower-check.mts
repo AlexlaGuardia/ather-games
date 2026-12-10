@@ -162,10 +162,15 @@ const fGround = await frames(p, 4000)
     // from above: over the middle of every tower, high enough to frame them all
     const xs = list.flatMap(t => [t.x0, t.x0 + t.w]), zs = list.flatMap(t => [t.z0, t.z0 + t.d])
     const mx = (Math.min(...xs) + Math.max(...xs)) / 2, mz = (Math.min(...zs) + Math.max(...zs)) / 2, span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs))
-    const sy = T.y + span * 0.75 + 40, back = span * 0.55
+    // (first prod shot at span*0.75+40 m up was all fog: the overview holds the live fog out to 1.4 km while it is taken, a LOOK
+    //  aid only, stated; the frame reads below run on the game's own fog)
+    const sy = T.y + span * 0.45 + 30, back = span * 0.6
     await p.evaluate((x: number, z: number, y: number) => { const a = (window as any).__ather; a.tp(x, z, 0, y); a.pin(true) }, mx, mz + back, sy)
     await p.evaluate((pitch: number) => (window as any).__ather.look(0, pitch), -Math.atan2(sy - T.y, back)); await sleep(5000)
+    await hideCard(p); await p.screenshot({ path: `${out}/k-towers-above-fog.png` })
+    await p.evaluate(() => { const w = window as any; w.__s13fog = true; const f = () => { const g = w.__fog; if (g) { g.near = 700; g.far = 1400 } if (w.__s13fog) requestAnimationFrame(f) }; f() }); await sleep(4000)
     await hideCard(p); await p.screenshot({ path: `${out}/k-towers-above.png` })
+    await p.evaluate(() => { (window as any).__s13fog = false }); await sleep(1500)
     const fAll = await frames(p, 4000)
     if (whole) { for (let k = 2; k <= list.length; k++) await p.evaluate((k: number) => (window as any)[`__tower${k}`]?.show(false), k); await sleep(1500) }
     const fOne = await frames(p, 4000)
@@ -177,6 +182,11 @@ const fGround = await frames(p, 4000)
     await p.evaluate(() => (window as any).__ather.look(Math.PI, -0.05)); await sleep(4000)
     const gAll = await frames(p, 4000)
     console.log(`   PERF at the first tower's door: ${gAll.med} ms med / ${gAll.p90} p90, ${gAll.calls} calls`)
+    // each extra tower from the ground, 70 m off its door side (game fog)
+    for (let k = 1; k < list.length; k++) { const t = list[k], tx = t.x0 + t.w / 2, tz = t.z0 - 70
+      await p.evaluate((x: number, z: number, y: number) => { const a = (window as any).__ather; a.tp(x, z, Math.PI, y); a.pin(true) }, tx, tz, T.y + 6)
+      await p.evaluate(() => (window as any).__ather.look(Math.PI, 0.12)); await sleep(4000)
+      await hideCard(p); await p.screenshot({ path: `${out}/l-tower${k + 1}.png` }) }
     await p.evaluate(() => (window as any).__ather.pin(false))
   }
   if (only === 'towers') { await p.close(); ok(!errs.length, `t4. no page errors ${errs.length ? JSON.stringify(errs.slice(0, 4)) : ''}`); await br.close(); console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0) }
