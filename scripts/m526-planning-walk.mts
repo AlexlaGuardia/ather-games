@@ -151,7 +151,7 @@ const drag = async (a: { x: number; z: number }, b: { x: number; z: number }) =>
   await sleep(300); await p.mouse.up(); await sleep(900)
   return Math.max(A.d, Bp.d)
 }
-const tapAt = async (g: { x: number; z: number }) => { const a = await aim(g); await p.mouse.click(a.x, a.y); await sleep(1000); return a.d }
+const tapAt = async (g: { x: number; z: number }) => { const a = await aim(g); log(`TAP (${g.x.toFixed(1)}, ${g.z.toFixed(1)}) aim err ${a.d.toFixed(2)} m`); await p.mouse.click(a.x, a.y); await sleep(1000); return a.d }
 const enterPlan = async () => {
   for (let i = 0; i < 3; i++) {
     await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, Math.PI / 4), TABLE.x + 1.6, TABLE.z + 1.6); await sleep(1800)
@@ -201,7 +201,7 @@ async function sCamera() {
 }
 async function sCatalog() {
   await press('KeyE'); await sleep(900); const s = await st(); log(`E in plan mode -> catalog ${s?.catalog}`)
-  for (const t of ['homes', 'rooms', 'exterior']) { await click(`[data-cat-tab="${t}"]`); await sleep(600)
+  for (const t of ['homes', 'rooms', 'exterior']) { await p.evaluate(() => { const e = document.querySelector<HTMLElement>('[data-catalog]'); if (e) e.scrollTop = 0 }); await sleep(300); await click(`[data-cat-tab="${t}"]`); await sleep(600)
     const cards = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-catalog] [data-cat]')].filter(e => e.getBoundingClientRect().height > 2).map(e => `${e.getAttribute('data-cat')}${e.getAttribute('data-lit') === 'true' ? '' : '(dim)'}: ${e.innerText.replace(/\s+/g, ' ').slice(0, 70)}`))
     const pads = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-catalog] [data-pick]')].filter(e => e.getBoundingClientRect().height > 2).map(e => `${e.getAttribute('data-pick')}(${e.getAttribute('data-state')})`))
     log(`CATALOG tab ${t}: ${cards.length} cards${pads.length ? ` · pads ${pads.join(' ')}` : ''}\n   ${cards.join('\n   ')}`)
@@ -210,7 +210,7 @@ async function sCatalog() {
     await beat(`catalog-${t}`, `tab ${t}: ${cards.length} cards, scroll ${JSON.stringify(sc)}`)
   }
   // a Pad card: what does tapping it show?
-  await click('[data-cat-tab="rooms"]'); await click('[data-catalog] [data-pick]'); await sleep(700)
+  await p.evaluate(() => { const e = document.querySelector<HTMLElement>('[data-catalog]'); if (e) e.scrollTop = 0 }); await click('[data-cat-tab="rooms"]'); await click('[data-catalog] [data-pick]'); await sleep(700)
   await beat('catalog-pad-card', 'tapped the first Pad')
   await press('KeyE'); await sleep(700); log(`E again -> catalog ${(await st())?.catalog}`)
 }
@@ -238,8 +238,8 @@ async function sCuts() {
   if (paint) { await pickCard(paint); await beat('paint-picked', `${paint} picked`); await tapAt({ x: S!.x - 1, z: S!.z - 1.5 }); await beat('paint-room', 'painted the room'); await billCheck('paint') }
 }
 async function sPieces() {
-  const pieces = await p.evaluate(() => { const e = document.querySelectorAll('[data-catalog] [data-cat^="piece:"]'); return [...e].map(x => x.getAttribute('data-cat')) })
-  await openCat(); log(`PIECES in the catalog: ${pieces.join(' ')}`)
+  await openCat(); const pieces = await p.evaluate(() => { const e = document.querySelectorAll('[data-catalog] [data-cat^="piece:"]'); return [...e].map(x => x.getAttribute('data-cat')) })
+  log(`PIECES in the catalog: ${pieces.join(' ')}`)
   const pc = pieces.find(x => /slab$/.test(x ?? '')) ?? pieces[0]; if (!pc) return
   await view(X0 - 6, Z0 - 1); await pickCard(pc!); await aim({ x: X0 - 6, z: Z0 - 2 })
   await beat('piece-ghost', `${pc} on the pointer: the ghost + its bar`)
@@ -270,18 +270,18 @@ async function sPieces() {
   await press('Escape'); await sleep(500)
 }
 async function sPads() {
-  await view(S!.x - 14, S!.z); await openCat(); await click('[data-cat-tab="rooms"]'); await sleep(500)
+  await view(S!.x, S!.z - 13); await openCat(); await click('[data-cat-tab="rooms"]'); await sleep(500)
   const pick = await p.evaluate(() => [...document.querySelectorAll('[data-catalog] [data-pick]')].map(e => e.getAttribute('data-pick') + ':' + e.getAttribute('data-state')))
   log(`PADS ${pick.join(' ')}`); const k = (pick.find(x => /ready/.test(x ?? '')) ?? pick.find(x => /rinnshop/.test(x ?? '')) ?? pick[1] ?? pick[0])?.split(':')[0]
   if (!k) return
   await click(`[data-catalog] [data-pick="${k}"]`); await sleep(700); await beat(`pad-card-${k}`, `the ${k} card`)
   const logs0 = await count('goldwood_log')
   const built = await click(`[data-build-card="${k}"] [data-act="build"] button`); await sleep(1200); await beat(`pad-ghost-${k}`, `pressed Build/Set on ${k}: ${built}`)
-  const a = await aim({ x: S!.x - 14, z: S!.z }); await p.mouse.click(a.x, a.y); await sleep(1800)
+  const a = await aim({ x: S!.x, z: S!.z - 13 }); await p.mouse.click(a.x, a.y); await sleep(1800)
   await beat(`pad-placed-${k}`, `placed ${k} (logs ${logs0} -> ${await count('goldwood_log')})`)
   // a 2nd pad right on top of the first
   await openCat(); await click('[data-cat-tab="rooms"]'); await click(`[data-catalog] [data-pick="${k}"]`); await click(`[data-build-card="${k}"] [data-act="build"] button`); await sleep(800)
-  const b = await aim({ x: S!.x - 13, z: S!.z + 1 }); await beat(`pad-overlap-ghost-${k}`, 'a 2nd pad ghost over the first'); await p.mouse.click(b.x, b.y); await sleep(1500)
+  const b = await aim({ x: S!.x + 1, z: S!.z - 12 }); await beat(`pad-overlap-ghost-${k}`, 'a 2nd pad ghost over the first'); await p.mouse.click(b.x, b.y); await sleep(1500)
   await beat(`pad-overlap-click-${k}`, `clicked (logs now ${await count('goldwood_log')})`); await press('Escape'); await sleep(400)
 }
 async function sErase() {
@@ -331,8 +331,8 @@ async function sBuild() {
   await beat('built', `Build: bag ${JSON.stringify(b0)} -> ${JSON.stringify(b1)} · the bill said ${JSON.stringify(pre?.card)}`)
 }
 async function sExitMidPlacement() {
-  const pieces = await p.evaluate(() => [...document.querySelectorAll('[data-catalog] [data-cat^="piece:"]')].map(x => x.getAttribute('data-cat')))
-  await openCat(); const pc = pieces[0] ?? (await p.evaluate(() => document.querySelector('[data-catalog] [data-cat^="piece:"]')?.getAttribute('data-cat')))
+  await openCat(); const pieces = await p.evaluate(() => [...document.querySelectorAll('[data-catalog] [data-cat^="piece:"]')].map(x => x.getAttribute('data-cat')))
+  const pc = pieces[0] ?? (await p.evaluate(() => document.querySelector('[data-catalog] [data-cat^="piece:"]')?.getAttribute('data-cat')))
   if (pc) { await pickCard(pc); await aim({ x: S!.x, z: S!.z + 6 }); await beat('ghost-then-back', `${pc} on the pointer, then 'Back to the garden'`) }
   await click('[data-act="land"]'); await sleep(2000); await beat('landed-mid-placement', 'landed with a ghost up: is it gone? keeper free?')
   await hold('KeyW', 1500); await beat('walk-after-land', 'W after landing (keeper moves? ghost?)')
