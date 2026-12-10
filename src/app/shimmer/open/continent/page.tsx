@@ -2138,7 +2138,7 @@ function ContinentRideGame() {
           <Water R={R} />
           {rin.fx}
           <Towns R={R} focus={focus} />
-          <DoorFolk R={R} focus={focus} talking={talk?.key ?? null} station={hallTalker ?? stationTalker} hideStation={opening} />
+          <DoorFolk R={R} focus={focus} talking={talk?.key ?? null} station={hallTalker ?? stationTalker} hideStation={opening} hideHollis={!manatechOn && spine?.act !== 4} />
           {opening && course?.spawn && R && stationCutOf(R) && <StationOpening spawn={course.spawn} F={stationCutOf(R)!.frame} ground={openGround} focus={focus}
             place={(x, z, yaw) => ctl.current.footTp?.(x, z, yaw)} seated={() => !!ctl.current.seated?.() && !!ctl.current.car?.().foot} onUi={setOpenUi} onDone={endOpening} menu={optionsOpen || showMap || bagOpen} />}
           {R.meta.name === NYX_REGION && <ConcertVenue zones={nyxZones} ground={(x, z) => R.groundAt(x, z)} focus={focus} talking={talk?.key ?? null} onTalk={c => setTalk({ key: `concert:${c.id}`, name: c.name, at: c.at, face: c.face, concert: c.line })}

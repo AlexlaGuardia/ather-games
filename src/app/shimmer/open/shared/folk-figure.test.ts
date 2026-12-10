@@ -3,8 +3,8 @@
 // crown + eye line held, one body for every folk (variety = colour + garb), a warm palette (never grey), and Greg still shorter.
 import * as THREE from 'three'
 import { readFileSync } from 'fs'
-import { folkFigure, FOLK_TORSO } from './folk-figure'
-import { folkLook, FOLK_HEIGHT, FOLK_EYE_Y, folkInk, figureMats, type FolkLook } from './folk-model'
+import { folkFigure, FOLK_TORSO, FOLK_FRAME, FOLK_WORK, folkHandAt, folkCasingAt } from './folk-figure'
+import { folkLook, FOLK_HEIGHT, FOLK_EYE_Y, folkInk, figureMats, poseFolk, type FolkLook, type FolkAction } from './folk-model'
 import { figureMats as friendMats } from './friend-model'
 import { figureSkinned, FIGURE_SKINNED_CALLS } from './figure-skin'
 import { gregFigure } from './greg-figure'
@@ -49,4 +49,35 @@ ok(bad.size === 0, `warm, never grey: ${[...bad].join(', ')}`)
 // the renderer: no per-part meshes left, the skinned figure drawn
 const src = readFileSync(new URL('./folk-model.tsx', import.meta.url), 'utf8')
 ok(!/function Part\(/.test(src) && /folkFigure\(look\)/.test(src) && /jointSkinned\(geo\.ink, folkInk\(\)/.test(src), 'FolkModel draws the skinned figure')
+// ── M535 s2: Hollis (option A): a lens in the eye + a casing in both hands, only his look; the work pose bends at the hip, eases up in a talk
+{
+  const H = folkLook('hollis'), plain = { ...H, lens: undefined, casing: undefined }
+  ok(!!H.lens && !!H.casing && looks.every(l => !l.lens && !l.casing) && !folkLook('veyra').casing && !folkLook('gregory').lens, 'lens + casing: Hollis only')
+  const hf = figureSkinned(folkFigure(H)), pf = figureSkinned(folkFigure(plain))
+  ok(tris(hf.toon) > tris(pf.toon) + 40, `his lens + casing are built (${tris(pf.toon)} -> ${tris(hf.toon)} toon tris)`)
+  const c = folkCasingAt(), d = (h: number[]) => Math.hypot(h[0] - c[0], h[1] - c[1], h[2] - c[2])
+  const hr = folkHandAt(1, FOLK_WORK.ARM, FOLK_WORK.IN), hl = folkHandAt(-1, FOLK_WORK.ARM, FOLK_WORK.IN)
+  ok(d(hr) < 0.11 && d(hl) < 0.11 && Math.abs(hr[0] + hl[0]) < 1e-9, `both mittens on the casing (${d(hr).toFixed(3)} m, ${d(hl).toFixed(3)} m)`)
+  const frontZ = 0.2 * FOLK_FRAME.ZS
+  ok(c[2] > frontZ + 0.06 && c[1] > FOLK_FRAME.HIP + 0.1 && c[1] < FOLK_FRAME.SH, `held in front of the chest, out of the body (z ${c[2].toFixed(2)}, y ${c[1].toFixed(2)})`)
+  // the hand math agrees with three's own joint chain (arm rotation XYZ (a,0,s*i) then the inner splay)
+  const arm = new THREE.Object3D(), inner = new THREE.Object3D(), tip = new THREE.Object3D()
+  arm.position.set(FOLK_FRAME.ARM_X, FOLK_FRAME.SH, 0); arm.rotation.set(FOLK_WORK.ARM, 0, FOLK_WORK.IN); inner.rotation.z = 0.12; tip.position.set(0, -0.575, 0)
+  arm.add(inner); inner.add(tip); arm.updateMatrixWorld(true); const w = tip.getWorldPosition(new THREE.Vector3())
+  ok(Math.hypot(w.x - hr[0], w.y - hr[1], w.z - hr[2]) < 1e-9, 'folkHandAt = the rig\'s own joint chain')
+  const J = () => ({ body: new THREE.Object3D(), head: new THREE.Object3D(), eyes: new THREE.Object3D(), armL: new THREE.Object3D(), armR: new THREE.Object3D(), legL: new THREE.Object3D(), legR: new THREE.Object3D() })
+  const j = J(), run = (a: FolkAction, k: number) => { for (let i = 0; i < k; i++) poseFolk(j, a, i / 60, 0.3) }
+  const hipW = () => { const leg = new THREE.Object3D(); leg.position.set(0, FOLK_FRAME.HIP, 0); j.body.add(leg); j.body.updateMatrixWorld(true); const v = leg.getWorldPosition(new THREE.Vector3()); j.body.remove(leg); return v }
+  run('work', 120)
+  ok(Math.abs(j.body.rotation.x - FOLK_WORK.LEAN) < 0.01 && j.head.rotation.x > 0.3, `bent over: torso ${j.body.rotation.x.toFixed(2)} rad, head down ${j.head.rotation.x.toFixed(2)}`)
+  ok(Math.abs(j.legL.rotation.x + j.body.rotation.x) < 1e-9 && Math.abs(j.legR.rotation.x + j.body.rotation.x) < 1e-9, 'the legs stay plumb under the bend')
+  const hw = hipW(); ok(Math.abs(hw.z) < 1e-9 && Math.abs(hw.y - FOLK_FRAME.HIP) < 0.01, `the bend turns about the hip (hip at ${hw.y.toFixed(3)}, ${hw.z.toFixed(4)})`)
+  ok(Math.abs(j.armL.rotation.x - FOLK_WORK.ARM) < 1e-9 && Math.abs(j.armR.rotation.x - FOLK_WORK.ARM) < 0.04, 'both arms forward on the casing')
+  run('lookup', 3); ok(j.body.rotation.x > FOLK_WORK.LIFT_LEAN + 0.1, 'the look-up eases (not a cut)')
+  run('lookup', 120)
+  ok(j.body.rotation.x < 0.08 && j.head.rotation.x < 0 && Math.abs(j.armL.rotation.x - FOLK_WORK.ARM) < 1e-9, `looks up: torso ${j.body.rotation.x.toFixed(2)}, head ${j.head.rotation.x.toFixed(2)}, the casing still in his hands`)
+  run('idle', 200); ok(j.body.rotation.x === 0 && j.body.position.z === 0, 'back to idle: no lean left')
+  const o = J(); o.body.position.z = 0.7; poseFolk(o, 'idle', 1, 0); poseFolk(o, 'talk', 1, 0)
+  ok(o.body.position.z === 0.7 && o.body.rotation.x === 0, 'a rig that never leans: its root untouched')
+}
 console.log(`${n} asserts${process.exitCode ? ' (FAILED)' : ''}`)

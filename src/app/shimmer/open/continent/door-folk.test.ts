@@ -1,6 +1,6 @@
 // M26 placement. Run: npx tsx src/app/shimmer/open/continent/door-folk.test.ts
-import { standOf, headOf, faceOf, isTalkDoor, STAND_OUT, STAND_SIDE, KEEPER_OUT } from './door-folk'
-import { FOLK_HEIGHT, FOLK_EYE_Y } from '../shared/folk-model'
+import { standOf, headOf, faceOf, isTalkDoor, folkActionOf, HOLLIS_DOOR, STAND_OUT, STAND_SIDE, KEEPER_OUT } from './door-folk'
+import { FOLK_HEIGHT, FOLK_EYE_Y, folkLook } from '../shared/folk-model'
 let pass = 0; const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
 const b = { x: 10, z: 10 } as never
@@ -16,4 +16,11 @@ ok(t.look === 'runesmith-enchant', 'a runesmith keeps its seat in its look id')
 ok(Math.abs(headOf(t).y - (3 + FOLK_HEIGHT + 0.45)) < 1e-9, 'the bubble sits over the head')
 ok(Math.abs(faceOf(t).y - (3 + FOLK_EYE_Y)) < 1e-9 && faceOf(t).y < headOf(t).y, 'the camera looks at the face, under the bubble')
 ok(isTalkDoor('smith:veradyn') && isTalkDoor('front:trade-co') && !isTalkDoor('front:smithy') && !isTalkDoor('citadel:lot3'), 'only the talk doors')
+// M535 s2: Hollis stands at the manatech shop, works his casing there, looks up from it in a talk
+const ho = standOf({ key: HOLLIS_DOOR, b, at: { x: 10, y: 2, z: 14 }, name: 'Manatech shop' })
+ok(isTalkDoor(HOLLIS_DOOR) && HOLLIS_DOOR === 'front:manatech', 'the manatech door is a talk door (his body is drawn there)')
+ok(ho.look === 'hollis' && ho.name === 'Hollis' && Math.abs(faceOf(ho).y - (2 + FOLK_EYE_Y)) < 1e-9, 'his stand spot: look hollis, name Hollis, the camera at his eye line')
+ok(folkActionOf(folkLook('hollis'), false) === 'work' && folkActionOf(folkLook('hollis'), true) === 'lookup', 'Hollis works the casing, looks up in a talk')
+ok(folkActionOf(folkLook('co-clerk'), false) === 'idle' && folkActionOf(folkLook('co-clerk'), true) === 'talk', 'every other talker idles / talks as before')
+ok((folkLook('hollis').build?.height ?? 1) === 1, 'standard height: faceOf (FOLK_EYE_Y) still finds his face (a ruled shorter build must scale faceOf)')
 console.log(`door-folk: ${pass} pass, ${fails.length} fail`); fails.forEach(f => console.log('  FAIL', f)); if (fails.length) process.exit(1)

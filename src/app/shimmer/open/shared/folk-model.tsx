@@ -19,12 +19,12 @@ import * as THREE from 'three'
 import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
 import { FIGURE_BONES, figureSkinned, figureSphere, jointSkeleton, jointSkinned } from './figure-skin'   // BETA M303 s2: 3 skinned draws
 import { NPC_INK } from './moglin-dials'   // BETA M303 s2: the one NPC ink
-import { folkFigure } from './folk-figure'
+import { folkFigure, FOLK_FRAME, FOLK_WORK } from './folk-figure'
 import { VEYRA_LOOK } from './veyra-looks'   // BETA M421: Alex's pick, option B
 import type { JointName } from './friend-figure'
 
 export type FolkPose = 'stand' | 'sit'
-export type FolkAction = 'idle' | 'talk' | 'wave' | 'walk' | 'perform'   // walk: BETA M32 (Greg's tour), legs swing from the hip; perform: M317 (a stage set, no instrument)
+export type FolkAction = 'idle' | 'talk' | 'wave' | 'walk' | 'perform' | 'work' | 'lookup'   // walk: BETA M32 (Greg's tour), legs swing from the hip; perform: M317 (a stage set, no instrument); work / lookup: M535 s2 (Hollis bent over a casing / looking up from it in a talk)
 export interface FolkLook {
   skin: string; hair: string; shirt: string; apron: string | null; trouser: string; boot: string
   /** a robe to the ankles instead of shirt + trousers (Greg) */
@@ -51,6 +51,10 @@ export interface FolkLook {
   plates?: string
   bracer?: string
   marks?: string
+  /** BETA M535 s2 (Hollis, additive): a jeweller's lens in the right eye (its brass colour), and a casing held in both hands (its colour,
+   *  dead grey). A look with a casing works it at its door (action 'work') and looks up from it in a talk ('lookup'). */
+  lens?: string
+  casing?: string
 }
 
 const SKINS = ['#e8b98f', '#f1d2b6', '#c99470', '#a8734f', '#7d5236', '#f4dcc8']
@@ -72,6 +76,10 @@ export const NAMED_LOOKS: Readonly<Record<string, FolkLook>> = {
   // BETA M421 (Alex picked 12-04): option B, the harbor-master's long charcoal coat over a crimson vest, on her LOCKED canon
   // colours (shared/veyra-looks.ts). Every Veyra spot that draws folkLook('veyra') (the continent Station door) wears it.
   veyra: VEYRA_LOOK,
+  // BETA M535 s2 (Alex picked option A 12-10): Hollis at the manatech shop, bent over a casing, the lens in his eye (both signed). ⚠ PLACEHOLDER
+  // colours inside the Rune Hold townsfolk law (rune-hold.md: coded by trade, soot, leather aprons) until Magii rules his look gaps (age,
+  // build, hair, clothes / palette, lens always worn?): a soot-dark shirt, a leather apron, a brass lens. Build = the standard rig.
+  hollis: { skin: '#d6a47c', hair: '#3e2a1c', shirt: '#4e4538', apron: '#7a4e2e', trouser: '#3e3428', boot: '#2a221b', hat: 'none', beard: false, lens: '#b08a46', casing: '#7d7b76' },
 }
 /** An NPC's look: its named look, else colours drawn from its id (fixed for life, the same everywhere). */
 export function folkLook(id: string): FolkLook {
@@ -120,13 +128,30 @@ export function poseFolk(j: FolkJoints, action: FolkAction, t: number, seed: num
   } else if (action === 'walk') {   // M32: a stride at ~1.9 steps/s (speed scales it); arms counter-swing, a step's bob
     const ph = t * 6
     aL = Math.sin(ph) * 0.45; aR = -aL; yaw = 0
+  } else if (action === 'work' || action === 'lookup') {   // M535 s2: both mittens on the casing; at work the head down to it, a screw being turned
+    const W = FOLK_WORK, tw = Math.sin(t * 3.1 + seed) * 0.035
+    aL = W.ARM; aR = W.ARM + (action === 'work' ? tw : 0); sL = W.IN; sR = W.IN
+    yaw = action === 'work' ? Math.sin(t * 0.5 + seed) * 0.05 : 0; pitch = action === 'work' ? W.HEAD + Math.sin(t * 0.8) * 0.03 : W.LIFT_HEAD
   } else {
     aL = Math.sin(t * 1.8) * 0.03; aR = -aL
   }
+  // M535 s2: the hip bend (work / lookup), eased so the look-up reads as a move, not a cut. The torso tips forward about the hip
+  // (the root turns, then shifts back so the hip stays put); the legs counter it and stay plumb. Head pitch eases with it.
+  const wk = action === 'work' || action === 'lookup', bd = j.body?.userData as { lean?: number; hp?: number } | undefined
+  let lean = 0
+  if (bd && (wk || bd.lean)) {
+    const k = 0.12, tl = action === 'work' ? FOLK_WORK.LEAN : action === 'lookup' ? FOLK_WORK.LIFT_LEAN : 0
+    lean = bd.lean = (bd.lean ?? 0) + (tl - (bd.lean ?? 0)) * k
+    if (wk) pitch = bd.hp = (bd.hp ?? pitch) + (pitch - (bd.hp ?? pitch)) * k
+    if (!wk && Math.abs(lean) < 1e-3) { bd.lean = 0; lean = 0; delete bd.hp }
+  }
   const stride = action === 'walk' ? Math.sin(t * 6) * 0.5 : 0
-  if (j.legL) j.legL.rotation.x = -stride
-  if (j.legR) j.legR.rotation.x = stride
+  if (j.legL) j.legL.rotation.x = -stride - lean
+  if (j.legR) j.legR.rotation.x = stride - lean
   if (j.body) j.body.position.y = action === 'walk' ? Math.abs(Math.cos(t * 6)) * 0.03 : action === 'perform' ? Math.abs(Math.sin(t * 2.2)) * 0.04 : Math.sin(t * 1.8) * 0.006
+  if (j.body && (lean || j.body.rotation.x)) {   // M535 s2: only a leaning rig is touched here (the other rigs keep their roots as set)
+    j.body.rotation.x = lean; j.body.position.z = -FOLK_FRAME.HIP * Math.sin(lean); j.body.position.y += FOLK_FRAME.HIP * (1 - Math.cos(lean))
+  }
   if (j.head) j.head.rotation.set(pitch, yaw, roll)
   if (j.armL) j.armL.rotation.set(aL, 0, -sL)
   if (j.armR) j.armR.rotation.set(aR, 0, sR)

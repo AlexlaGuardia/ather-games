@@ -20,6 +20,22 @@ export const FOLK_TORSO: Prof = [[0.17, 0.6], [0.19, 0.7], [0.2, 0.86], [0.198, 
 /** a plain box for the millimetre marks (stitches): 12 triangles where the soft box is 192 */
 const NUB = new THREE.BoxGeometry(2, 2, 2)
 const BLUSH = '#e0907a', TOGGLE = '#5a3a24', STITCH = '#3a2a1c'
+/** BETA M535 s2 (Hollis, option A "bent over a casing"; Alex 12-10): the work pose's numbers (rad), shared by poseFolk (folk-model.tsx)
+ *  and the casing's place in the body mould, so the held part sits where the two mittens meet. LEAN tips the torso forward from
+ *  the hip (the legs counter it), HEAD pitches it down to the work, ARM pitches both arms forward, IN swings them in. LIFT = the
+ *  lean + head while he looks up in a talk (he straightens, the part stays in his hands). The rig has no elbows (6 joints). */
+export const FOLK_WORK = { LEAN: 0.3, HEAD: 0.42, ARM: -0.8, IN: -0.5, LIFT_LEAN: 0.05, LIFT_HEAD: -0.06 } as const
+/** a hand's centre in the body frame for an arm (s: armR +1, armL -1) at pitch a and swing-in i (poseFolk's armX rotation + the splay) */
+export function folkHandAt(s: 1 | -1, a: number, i: number, splay = 0.12): [number, number, number] {
+  const { ARM_X, SH } = FOLK_FRAME, L = 0.575, th = s * (i + splay)   // the arm group's z turn: s*i (outer) + s*splay (inner)
+  const x = L * Math.sin(th), y = -L * Math.cos(th)
+  return [s * ARM_X + x, SH + y * Math.cos(a), y * Math.sin(a)]
+}
+/** where the casing sits in the body frame: between the two hands of the work pose, a little ahead of them */
+export function folkCasingAt(): [number, number, number] {
+  const r = folkHandAt(1, FOLK_WORK.ARM, FOLK_WORK.IN), l = folkHandAt(-1, FOLK_WORK.ARM, FOLK_WORK.IN)
+  return [(r[0] + l[0]) / 2, (r[1] + l[1]) / 2 + 0.02, (r[2] + l[2]) / 2 + 0.03]
+}
 
 function build(L: FolkLook): FolkFigure {
   const { HY, HIP, SH, ZS, LEG_X, ARM_X, RX, RY } = FOLK_FRAME, T = FOLK_TORSO, ink = npcInkT()
@@ -50,6 +66,12 @@ function build(L: FolkLook): FolkFigure {
     body.ball(L.scarf, [0, 1.215, -0.02], [0.2, 0.06, 0.15])
     body.add(ROUND, L.scarf, [-0.075, 1.07, front(1.07, 0.03)], [0.048, 0.13, 0.016], [0.08, 0, 0.12])
   }
+  if (L.casing) {   // M535 s2: the part he works on, dead grey: a squat drum, a brass seam ring, a stub on top (rides the torso's lean)
+    const c = folkCasingAt()
+    body.add(tube([[0.062, -0.05], [0.066, -0.03], [0.066, 0.03], [0.058, 0.05]], 12), L.casing, c)
+    body.add(new THREE.TorusGeometry(1, 0.12, 5, 14), L.lens ?? '#a07a3a', [c[0], c[1], c[2]], [0.068, 0.068, 0.068], [Math.PI / 2, 0, 0], false)
+    body.add(tube([[0.018, 0.05], [0.014, 0.085]], 8), '#55534e', c, [1, 1, 1], [0, 0, 0], false)
+  }
   if (L.robe) body.add(tube([[0.25, 0.1], [0.23, 0.36], [0.2, HIP + 0.04]], 20), L.shirt)   // a robe's skirt, the legs swing under it
   const leg = (sit: boolean) => () => { const m = new Mould(ink)
     m.add(tube([[0.07, -0.5], [0.08, -0.42], [0.088, -0.2], [0.09, 0], ...(sit ? [] : [[0.08, 0.04] as const])]), L.trouser)
@@ -73,6 +95,11 @@ function build(L: FolkLook): FolkFigure {
   const rz = RX * 0.98
   for (const s of [-1, 1]) F.on.ball(BLUSH, [s * 0.1, -0.07, rz * 0.86], [0.03, 0.016, 0.006], undefined, false)   // blush
   ears(head, L.skin, RX, -0.01, 1.2)
+  if (L.lens) {   // M535 s2: a jeweller's lens screwed into his right eye (signed Unit 3 + 12-10c): a short brass barrel, glass at its end
+    const ex = RX * 0.4, ez = rz * 0.93
+    head.add(tube([[0.036, 0], [0.034, 0.02], [0.028, 0.05]], 14), L.lens, [-ex, F.ey, ez - 0.006], [1, 1, 1], [Math.PI / 2, 0, 0])
+    head.ball('#b9d4d6', [-ex, F.ey, ez + 0.045], [0.026, 0.026, 0.006], undefined, false)
+  }
   // hair: a cap swept back from the brow, full at the sides and nape, a few locks for a soft edge
   head.add(CAP(Math.PI * 0.5), L.hair, [0, 0.03, -0.03], [RX * 1.08, RY * 1.04, RX * 1.1], [-0.5, 0, 0])
   head.ball(L.hair, [0, 0, -0.07], [RX * 1.0, RY * 0.95, RX * 0.8])
