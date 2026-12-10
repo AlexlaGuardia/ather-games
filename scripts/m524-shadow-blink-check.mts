@@ -87,6 +87,12 @@ try {
   ok(blinks(S) === 0, `S: 0 blinks standing (${blinks(S)})`)
   const [ms, calls] = await frames(p, 5000)
   console.log(`  READING [${tag}] frame standing: ${ms.toFixed(1)} ms, ${calls.toFixed(0)} calls/frame`)
+  // READ: the whole sun-shadow pass's cost on this page, PAIRED (off / on, 3 rounds; frame ms swings between edesk sessions)
+  for (let r = 0; r < 3; r++) {
+    const pair: number[] = []
+    for (const off of [true, false]) { await p.evaluate((o: boolean) => { const s = (window as any).__sunShadow; if (s) s.off = o }, off); await sleep(1500); pair.push((await frames(p, 4000))[0]) }
+    console.log(`  READING [${tag}] pair ${r + 1}: shadow off ${pair[0].toFixed(1)} ms, on ${pair[1].toFixed(1)} ms (on - off ${(pair[1] - pair[0]).toFixed(1)})`)
+  }
   // ── W: walking ──
   await p.evaluate(() => (window as any).__ather.pin?.(false))
   await take(p)
