@@ -60,7 +60,7 @@ import { onQuestDone } from './journal'   // M339: quest-done
 import { play as sfx } from './sfx'   // M36 batch 2: Morel's chime (proposed = silent until Alex's yay)
 import { markDrawn, useTutGuide } from './tut-guide'   // BETA M251 s2: the tutorial director
 import { ARROWS, arrowShows, current, retireArrow, slotOf, useArrows, usePinnedArrow } from './first-arrow'   // BETA M145: first-time arrows
-import { HUD_TIPS, START_RUN, step, tipVisible, retireTip, getTips, type HudTipId, type TipRun } from './hud-tips'   // BETA M517: HUD first-view tips
+import { HUD_TIPS, START_RUN, step, tipVisible, guideHoldsTips, retireTip, getTips, type HudTipId, type TipRun } from './hud-tips'   // BETA M517: HUD first-view tips
 /** how long the wheel's cursor stays lit without a roll */
 const BROWSE_MS = 2500
 
@@ -276,7 +276,7 @@ function HudTip({ present, hold }: { present: readonly HudTipId[]; hold: boolean
   const [rect, setRect] = useState<{ left: number; top: number; h: number } | null>(null)
   const [held, setHeld] = useState(true)
   const live = useRef({ present, hold }); live.current = { present, hold }
-  const tgOn = useRef(tg.on); tgOn.current = tg.on
+  const tgOn = useRef(false); tgOn.current = guideHoldsTips(tg)   // M517 s4: only the course-start / run guide holds (not the spine's whole-quest trail)
   useEffect(() => {
     let last = performance.now()
     const t = setInterval(() => {

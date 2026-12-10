@@ -8,7 +8,7 @@ import { mkdirSync } from 'node:fs'
 import { passBirthKit } from './lib/birth-kit.mts'
 import { installGameClock, waitFor, waitGameSeconds } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m517-s3-2026-12-09')
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m517-s4-2026-12-10')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
@@ -22,7 +22,7 @@ const REC = `(() => { const w = window; w.__m517 = []; w.__m517max = 0
     return sp ? (sp.intro ? 'post' : 'pre') : 'none' }
   const tick = () => { const n = document.querySelectorAll('[data-hud="tip"]').length; if (n > w.__m517max) w.__m517max = n
     const el = document.querySelector('[data-hud="tip"]'), id = el ? el.getAttribute('data-tip-for') : null
-    const last = w.__m517[w.__m517.length - 1]; if ((last ? last.id : null) !== id) w.__m517.push({ at: performance.now(), id, phase: phase(), text: el ? el.textContent : null })
+    const last = w.__m517[w.__m517.length - 1]; if ((last ? last.id : null) !== id) w.__m517.push({ at: performance.now(), id, phase: phase(), text: el ? el.textContent : null, beat: w.__tutBeat && w.__tutBeat().on ? w.__tutBeat().beat : null })
     requestAnimationFrame(tick) }
   requestAnimationFrame(tick); setInterval(tick, 250) })()`
 
@@ -36,7 +36,7 @@ try {
   const clk = await installGameClock(p)
   const ev = (s: string) => p.evaluate(s) as Promise<any>
   const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(300) } return false }
-  const recs = () => ev('window.__m517') as Promise<{ at: number; id: string | null; phase: string; text: string | null }[]>
+  const recs = () => ev('window.__m517') as Promise<{ at: number; id: string | null; phase: string; text: string | null; beat: string | null }[]>
 
   await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
   const tapText = (re: RegExp) => p.evaluate((src: string) => { const r = new RegExp(src); const el = [...document.querySelectorAll('button,[role=button],div')].find(e => r.test((e as HTMLElement).innerText?.trim() ?? '')) as HTMLElement | undefined; el?.click(); return !!el }, re.source)
@@ -70,6 +70,21 @@ try {
   const during = (await recs()).filter(r => r.id)
   ok(during.every(r => r.phase === 'post'), `no tip during the creator or the opening (${JSON.stringify(during.filter(r => r.phase !== 'post'))})`)
 
+  // M517 s4 (Alex 12-10: tips AFTER the course-start guide; the guide hold kept): past the opening, the spine's trail to the start
+  // line is up ('spine:course-start') and holds every tip, for a stretch of game time
+  ok(await poll(() => ev(`!!(window.__tutBeat && window.__tutBeat().on && window.__tutBeat().beat === 'spine:course-start')`), 120000), 'the course-start guide is up past the opening (__tutBeat spine:course-start)')
+  const csWatch = await waitGameSeconds(clk, 20, { minRealS: 15, capRealS: 600 })
+  const csHeld = await ev('window.__hudTip || null') as { held: boolean } | null
+  ok(csWatch.ok && (await recs()).every(r => !r.id) && !!csHeld?.held, `no tip under the course-start guide (${csWatch.gameS.toFixed(0)} game s watched, __hudTip ${JSON.stringify(csHeld)})`)
+  // then SEED the guide's end the way a run ends it (spine.ts finishRun: runs 1, a slow time, the verdict owed at Veyra's desk): the
+  // marker moves on to Veyra ('spine:veyra'), and the tips are free. The course run itself is m432's / the course checks' to play.
+  await p.evaluateOnNewDocument(`(() => { try { for (const k of Object.keys(localStorage)) if (k.includes('open.spine.v1')) { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.act === 1 && o.intro && !o.runs && !o.verdict) { o.runs = 1; o.best = 75; o.last = 75; o.verdict = 'slow'; localStorage.setItem(k, JSON.stringify(o)) } } } catch (e) {} })()`)
+  await p.reload({ waitUntil: 'load', timeout: 240000 })
+  ok(await poll(() => ev(`!!document.querySelector('[data-hud="clock"]')`), 240000), 'seeded one course run: reloaded, the HUD is up')
+  await p.mouse.click(640, 520)
+  const moved = await waitFor(clk, async () => !!(await ev(`(() => { const s = window.__spine && window.__spine.state && window.__spine.state(); const b = window.__tutBeat && window.__tutBeat(); return !!s && s.runs === 1 && s.verdict === 'slow' && (!b || !b.on || b.beat !== 'spine:course-start') })()`)), { gameS: 30, capRealS: 600, pollMs: 400 })
+  ok(moved.ok, `the course-start guide has ended (one run seeded; guide now ${JSON.stringify(await ev('window.__tutBeat ? window.__tutBeat() : null'))})`)
+
   // the tips: one at a time, each once, in queue order; shot the first one up
   let shotDone = false
   let lastDiag = 0
@@ -88,6 +103,7 @@ try {
   ok(order.filter(i => WANT.includes(i!)).join() === WANT.join(), `in queue order clock, where, marks, deeds (${order.join(',')})`)
   ok(await ev('window.__m517max') === 1, `never two tips at once (max plates ${await ev('window.__m517max')})`)
   ok(r1.every(r => r.phase === 'post'), 'every tip after the opening')
+  ok(r1.length > 0 && r1.every(r => r.beat !== 'spine:course-start' && r.beat !== 'spine:course'), `every tip after the course-start guide (guide beats at each tip: ${JSON.stringify(r1.map(r => r.beat))})`)
   ok(shotDone, `shot of a tip at 1280 (${out}/hud-tip-1280.jpg)`)
   const saved = await ev(`Object.keys(localStorage).filter(k => k.includes('open.hudTips.v1')).map(k => localStorage.getItem(k))`) as string[]
   ok(saved.length === 1 && /"newborn":true/.test(saved[0]) && WANT.every(w => saved[0].includes(`"${w}"`)), `saved per keeper, a newborn (${JSON.stringify(saved)})`)

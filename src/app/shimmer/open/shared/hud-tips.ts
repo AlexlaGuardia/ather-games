@@ -80,6 +80,12 @@ export function step(run: TipRun, o: { present: readonly string[]; tips: TipsSta
 }
 /** Drawn only when a tip is up and nothing holds the screen. */
 export const tipVisible = (run: TipRun, hold: boolean): HudTipId | null => (hold ? null : run.id)
+/** Does the live tutorial guide (tut-guide.ts) hold the tips? (M517 s4, Alex 12-10: tips wait out the course-start guide.) A
+ *  tutorial-director beat holds; of the spine's beats only act 1's course ones do ('course-start' = the trail to the start line,
+ *  'course' = a timed run). The spine's trail is up for the WHOLE main quest on the continent, so holding on every spine beat
+ *  meant a newborn never saw a tip (s3 prod: __hudTip.held the whole run under spine:course-start). */
+export const guideHoldsTips = (g: { on: boolean; beat: string | null }): boolean =>
+  g.on && (!g.beat?.startsWith('spine:') || g.beat === 'spine:course-start' || g.beat === 'spine:course')
 
 // ── store (per keeper) ──
 let cur: TipsState | null = null

@@ -1,7 +1,7 @@
 // Run: npx tsx src/app/shimmer/open/shared/hud-tips.test.ts
 // BETA M517: the HUD first-view tips' rules (pure half of shared/hud-tips.ts) + the wiring that makes them true in the game.
 import { readFileSync } from 'fs'
-import { nextTip, retire, parseTips, settleTips, isTipsNewborn, step, tipVisible, NO_TIPS, START_RUN, TIP_MS, TIP_GAP_MS, HUD_TIPS, HUD_TIPS_KEY, HUD_TIP_ORDER, type TipRun, type TipsState } from './hud-tips'
+import { guideHoldsTips, nextTip, retire, parseTips, settleTips, isTipsNewborn, step, tipVisible, NO_TIPS, START_RUN, TIP_MS, TIP_GAP_MS, HUD_TIPS, HUD_TIPS_KEY, HUD_TIP_ORDER, type TipRun, type TipsState } from './hud-tips'
 import { KEEPER_KEY_SPECS } from '../../../../lib/keeper-key-specs'
 let pass = 0, fail = 0
 const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
@@ -86,11 +86,19 @@ ok(/if \(s\.newborn\) put\(retire\(s, id\)\)/.test(store), 'retireTip never writ
 ok(Object.values(HUD_TIPS).every(w => w.length > 0 && w.length <= 60 && !w.includes('—')), 'every tip is one short line, no em dash')
 ok(KEEPER_KEY_SPECS.some(s => s.base === HUD_TIPS_KEY && !s.worldTied), 'HUD_TIPS_KEY is in KEEPER_KEY_SPECS (per keeper)')
 
+// M517 s4 (Alex 12-10: tips AFTER the course-start guide): which live guide holds the tips
+ok(!guideHoldsTips({ on: false, beat: null }), 'no guide up: no hold')
+ok(guideHoldsTips({ on: true, beat: 'spine:course-start' }), 'the course-start trail holds')
+ok(guideHoldsTips({ on: true, beat: 'spine:course' }), 'a timed course run holds')
+ok(guideHoldsTips({ on: true, beat: 'wake' }), 'a tutorial-director beat holds')
+for (const b of ['spine:veyra', 'spine:yard', 'spine:mailbox', 'spine:courser', 'spine:greg']) ok(!guideHoldsTips({ on: true, beat: b }), `the spine's later trail (${b}) does not hold: the tips can show after the course-start guide`)
+
 // wiring
 const hud = readFileSync(new URL('./game-hud.tsx', import.meta.url), 'utf8')
 ok((hud.match(/<HudTip /g) ?? []).length === 1, 'GameHud draws the tip once (desktop only)')
 ok(/tipsHold !== undefined && <HudTip/.test(hud), 'opt-in: a page that passes no tipsHold shows no tips')
 ok(/hold=\{tipsHold \|\| !input \|\| !!fight/.test(hud), 'the tip is held by the page, a panel (input off) and a fight')
+ok(/tgOn\.current = guideHoldsTips\(tg\)/.test(hud), 'the live guide holds through guideHoldsTips (course-start, not the whole spine)')
 ok(/data-tip=\{s\.tip\}/.test(hud), 'status chips carry their tip id')
 const clock = readFileSync(new URL('../../ui/hearth-hud.tsx', import.meta.url), 'utf8')
 ok(/data-hud="clock"/.test(clock), 'the clock pill is findable (data-hud="clock")')
