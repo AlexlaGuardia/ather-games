@@ -54,7 +54,7 @@ import { usePadKind, usePadGlyph, setPadBrowsing } from './pad-bridge'
 import { ChordBars } from './chord-bars'   // BETA M188 s1: chordmates' health over your own
 import { createSkillSet, type SkillSet } from '../../engine/skills'
 import type { Vitals } from '../../engine/vitals'
-import { hudSay, linesAt, subscribe, saySound, sayPlace, type Line } from './hud-say'
+import { hudSay, linesAt, subscribe, saySound, sayPlace, fadeDelay, SAY_FADE, type Line } from './hud-say'
 import { CapText } from './key-caps'   // M523 F6: a key hint's quoted control ("E") as a key cap
 import { onQuestDone } from './journal'   // M339: quest-done
 import { play as sfx } from './sfx'   // M36 batch 2: Morel's chime (proposed = silent until Alex's yay)
@@ -96,7 +96,11 @@ function useLines(): Line[] {
     // M532: compare the ids, not the count (a line that expires as another comes up kept the count and stayed on screen)
     const sig = (ls: Line[]) => ls.map(l => l.id).join(',')
     const id = setInterval(() => { const n = linesAt(); if (sig(n) !== sig(snap.current)) { snap.current = n; f() } }, 250)
-    return () => { un(); clearInterval(id) }
+    // M532: and a timeout at the next line's end (the interval alone left expired lines up on the edesk)
+    let to: ReturnType<typeof setTimeout> | undefined
+    const arm = () => { clearTimeout(to); const ends = linesAt().map(l => fadeDelay(l)).filter((d): d is number => d !== null); if (ends.length) to = setTimeout(() => { const n = linesAt(); snap.current = n; f(); arm() }, (Math.min(...ends) + SAY_FADE) * 1000 + 50) }
+    const un2 = subscribe(arm); arm()
+    return () => { un(); un2(); clearInterval(id); clearTimeout(to) }
   }
   return useSyncExternalStore(sub, get, () => snap.current)
 }
@@ -123,6 +127,8 @@ function MorelText({ text, align }: { text: string; align: 'left' | 'center' }) 
     </span>
   )
 }
+/** M532: in, then out at the end of the line's life (hud-say.ts fadeDelay) whether or not the HUD redraws in time */
+const sayAnim = (l: Line) => { const d = fadeDelay(l); return d === null ? 'gamehud-in .18s ease-out' : `gamehud-in .18s ease-out, gamehud-out ${SAY_FADE}s ease-in ${d.toFixed(2)}s forwards` }
 function Messages({ style: own, align: ownAlign }: { style: React.CSSProperties; align: 'left' | 'center' }) {
   const lines = useLines()
   // M532: a page may move the line clear of its own bar (planning: under the plan bar, centred)
@@ -136,11 +142,11 @@ function Messages({ style: own, align: ownAlign }: { style: React.CSSProperties;
         <div key={l.id} style={{
           ...(l.kind === 'zone' ? { ...hearthDisplay, fontSize: 20, fontWeight: 700, letterSpacing: '0.04em' } : { ...hearthBody, fontSize: l.kind === 'item' ? 14 : 13, fontWeight: l.kind === 'item' ? 800 : 600 }),
           color: l.kind === 'chat' ? '#cfe8ff' : '#fff6e4', textShadow: '0 1px 3px rgba(0,0,0,.95), 0 0 10px rgba(0,0,0,.45)',
-          textAlign: align, lineHeight: 1.3, animation: 'gamehud-in .18s ease-out',
+          textAlign: align, lineHeight: 1.3, animation: sayAnim(l),
           ...(l.kind === 'caption' ? { color: '#3a2716', textShadow: 'none', background: 'linear-gradient(#f3e6c8, #e6d3ab)', border: '2px solid #6b4a2e', borderRadius: 8, padding: '4px 10px', marginBottom: 2, boxShadow: '0 1px 4px rgba(0,0,0,.45)' } : {}),   // M155: a word to the player, on a plate
         }} data-say={l.kind}>{l.kind === 'morel' ? <MorelText text={l.text} align={align} /> : l.kind === 'item' ? <CapText text={l.text} /> : l.text}</div>
       ))}
-      <style>{'@keyframes gamehud-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}' + MOREL_PULSE_CSS}</style>
+      <style>{'@keyframes gamehud-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}@keyframes gamehud-out{to{opacity:0}}' + MOREL_PULSE_CSS}</style>
     </div>
   )
 }

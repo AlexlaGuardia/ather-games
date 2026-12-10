@@ -3,7 +3,7 @@
 //  (2) Catalog cards wrap their cost; the tabs + Floor toggle are pinned (plan-ui.ts CAT_SUB / CAT_HEAD)
 //  (3) a wall dragged across the plot's edge stops at the edge; fully off the plot is still refused (plot-walls.ts clipRunToHeld)
 //  (4) the plan card's header fits one line (plan-ui.ts planCardHead / PLAN_HEAD_STYLE)
-import { hudSay, linesAt, _resetSay, setSayScope, sayScope, SCOPE_TTL, setSayPlace, sayPlace, subscribe } from '../shared/hud-say'
+import { hudSay, linesAt, _resetSay, setSayScope, sayScope, SCOPE_TTL, setSayPlace, sayPlace, subscribe, fadeDelay, SAY_FADE } from '../shared/hud-say'
 import { clipRunToHeld, runKeys, canLay } from './plot-walls'
 import { CAT_SUB, CAT_HEAD, CAT_HEAD_H, CAT_PAD, planCardHead, PLAN_HEAD_FIT, PLAN_HEAD_STYLE } from './plan-ui'
 
@@ -39,6 +39,10 @@ hudSay('a toast after planning', 'info', undefined, t0 + 4)
 hudSay('another toast after planning', 'info', undefined, t0 + 4)
 ok(texts(t0 + 4).includes('a toast after planning') && texts(t0 + 4).includes('another toast after planning'), 'outside planning toasts stack as before')
 ok(texts(t0 + 7.9).includes('a toast after planning'), 'outside planning a toast keeps its own ttl (4 s)')
+// the line fades itself out at the end of its life (CSS), whatever the HUD's redraw timer does
+ok(Math.abs((fadeDelay({ at: 10, ttl: 3.5 }, 10) ?? -1) - (3.5 - SAY_FADE)) < 1e-9, 'a 3.5 s toast starts to fade at 3.2 s')
+ok(fadeDelay({ at: 10, ttl: 3.5 }, 20) === 0, 'a line past its life fades at once')
+ok(fadeDelay({ at: 10, ttl: 3.5, hold: true }, 10) === null, 'a held line (page not interactive yet) does not fade')
 // placement
 setSayPlace({ top: 140 }); ok(sayPlace()?.top === 140, 'the line can be placed under the plan bar')
 setSayPlace(null); ok(sayPlace() === null, 'and handed back')

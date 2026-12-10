@@ -93,6 +93,14 @@ export function hudSayHeld(text: string, kind: SayKind = 'info', ttl = TTL[kind]
 }
 /** Lines still showing at time t (seconds). A held line (said before the page was interactive) never ages until it is. */
 export const linesAt = (t = now()) => lines.filter(l => (l.hold && readyAt === null) || t - l.at < l.ttl)
+/** M532: the line FADES itself out at the end of its life (a CSS animation, run by the compositor): the M526 tester saw a line
+ *  stay on screen ~50 s after the store had let it go (the HUD redraws on a timer that did not come). Seconds from t until the fade
+ *  starts; null = no fade yet (a held line before the page is interactive). */
+export const SAY_FADE = 0.3
+export function fadeDelay(l: Pick<Line, 'at' | 'ttl' | 'hold'>, t = now()): number | null {
+  if (l.hold && readyAt === null) return null
+  return Math.max(0, l.at + l.ttl - t - SAY_FADE)
+}
 /** M521 s2: is this exact line still up at t? (the yard holds T6's prompt while T5's one narrator box shows) */
 export const sayShowing = (text: string, t = now()) => linesAt(t).some(l => l.text === text)
 export function subscribe(f: () => void) { subs.add(f); return () => { subs.delete(f) } }

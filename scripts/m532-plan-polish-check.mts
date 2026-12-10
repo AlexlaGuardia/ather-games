@@ -187,7 +187,8 @@ const ok = (c: boolean, m: string) => { if (c) { pass++; log('PASS', m) } else {
 /** the message line: its lines (text), its box, and the plan bar's bottom */
 const msgs = () => p.evaluate(() => {
   const m = document.querySelector('[data-hud="messages"]') as HTMLElement | null, bar = document.querySelector('[data-build-bar]') as HTMLElement | null
-  const lines = m ? [...m.children].filter(c => c.tagName === 'DIV').map(c => (c as HTMLElement).innerText.trim()).filter(Boolean) : []
+  // a line counts while it is SEEN (M532: a line fades itself out at the end of its life, then the HUD drops it)
+  const lines = m ? [...m.children].filter(c => c.tagName === 'DIV' && Number(getComputedStyle(c).opacity) > 0.05).map(c => (c as HTMLElement).innerText.trim()).filter(Boolean) : []
   const r = m?.getBoundingClientRect(), b = bar?.getBoundingClientRect()
   return { lines, top: r ? Math.round(r.top) : -1, left: r ? Math.round(r.left) : -1, barBottom: b && b.height > 0 ? Math.round(b.bottom) : -1 }
 })
@@ -268,7 +269,8 @@ await tapAt({ x: X1 + 4, z: Z1 + 4 })
 m = await msgs(); log('TOAST erase', JSON.stringify(m))
 ok(m.lines.length === 1 && !m.lines.some(l => /^Editing the plan/.test(l)), `a second toast replaces the first, one at a time (${JSON.stringify(m.lines)})`)
 await beat('1b-toast-one-at-a-time', `a second action: ${JSON.stringify(m.lines)}`)
-const diag = () => p.evaluate(() => ({ vis: document.visibilityState, said: (window as any).__rinquest?.said?.() ?? null, now: Math.round(performance.now()) }))
+await p.evaluate(() => { (window as any).__ticks = 0; setInterval(() => { (window as any).__ticks++ }, 250) })
+const diag = () => p.evaluate(() => ({ ticks: (window as any).__ticks, inDom: document.querySelector('[data-hud="messages"]')?.children.length, vis: document.visibilityState, said: (window as any).__rinquest?.said?.() ?? null, now: Math.round(performance.now()) }))
 log('DIAG at the tap', JSON.stringify(await diag()))
 for (let i = 1; i <= 5; i++) { await sleep(1000); log(`DIAG +${i}s`, JSON.stringify(await diag()), JSON.stringify((await msgs()).lines)) }
 m = await msgs(); log('TOAST +5s', JSON.stringify(m))
