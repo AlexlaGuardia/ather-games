@@ -13,6 +13,11 @@
 //   8. ★ delete the ACTIVE deck -> another is active (server + UI), the Play tab label follows it
 //   9. ★ deleting the last deck is refused (UI warns, no confirm; server 400 'last deck')
 //  10. ★ Play deals exactly what the label names (__magiDeal.from = data-home-deals, the house 96)
+// M511 s3 (polish):
+//  11. ★ with 3 decks every deck chip + "New deck" is whole on screen (no clip behind the sleeve button, no sideways scroll)
+//  12. ★ tap targets >= 40 px: deck chips, New deck, sleeve, the deck bar buttons, the delete confirm, the sleeve items
+//  13. ★ the floating warning shows for a COLLECTION tap and fades; a deck-bar warning (last deck) never floats
+//  14. ★ the collection packs rune groups: the 1 / 3 group shares a line with another group of its element
 //   0 page errors.
 //   npx tsx scripts/m511-magi-cards-tab-check.mts [--url https://ather.games] [--out docs/looks/m511-2026-12-08] [--sizes 390x844,360x800,1280x800]
 // ⚠ Writes the LIVE accounts db (data/accounts.db) for the test keeper only: run from the repo root, on the box.
@@ -127,7 +132,16 @@ try {
     await click(`[data-coll-card="${other.id}"][data-coll-finish="plain"]`)
     const warn1 = await p.$eval('[data-cards-warn]', e => e.textContent).catch(() => null)
     ok(warn1 === fill(HOME_COPY.needSet, { rune: other.rune }), `${tag} ★ lacks the set of three: warned "${warn1}"`)
+    ok(!!(await p.$('[data-cards-warn-toast]')), `${tag} ★ s3 a collection-tap warning floats over the tab bar`)
+    const pack = await p.evaluate((rune: string) => {
+      const g = document.querySelector(`[data-coll-rune="${rune}"]`)!
+      const t = g.getBoundingClientRect().top
+      return [...g.parentElement!.children].filter(x => x !== g && Math.abs(x.getBoundingClientRect().top - t) < 2).map(x => x.getAttribute('data-coll-rune'))
+    }, other.rune)
+    ok(pack.length >= 1, `${tag} ★ s3 the ${other.rune} 1 / 3 group shares a line with ${JSON.stringify(pack)}`)
     await p.screenshot({ path: `${out}/${tag}-c-warn.png` })
+    await sleep(4500)   // UI settle: the toast's own fade timer (3.5 s, a setTimeout, not game time)
+    ok(!(await p.$('[data-cards-warn-toast]')) && !!(await p.$('[data-cards-warn]')), `${tag} ★ s3 the floating warning fades; the grid's line keeps it`)
     const inDeck = STARTER_GRID[6]!   // a house card that is in the deck
     await click(`[data-coll-card="${inDeck.id}"][data-coll-finish="plain"]`)
     const warn2 = await p.$eval('[data-cards-warn]', e => e.textContent).catch(() => null)
@@ -156,6 +170,8 @@ try {
     await poll(async () => (await readItems()) === 'classic,tide', 10000)
     const items = await readItems()
     ok(items === 'classic,tide', `${tag} ★ the dropdown lists exactly the owned sleeves (${items})`)
+    const sh = await p.$$eval('[data-cards-sleeve-item]', es => es.map(e => Math.round(e.getBoundingClientRect().height)))
+    ok(sh.every(x => x >= 40), `${tag} ★ s3 sleeve items >= 40 px tall (${sh})`)
     await p.screenshot({ path: `${out}/${tag}-e-sleeves.png` })
     await click('[data-cards-sleeve-item="tide"]')
     ok(await poll(async () => (await attr('[data-cards-sleeve]', 'data-cards-sleeve')) === 'tide' && S.equippedSleeve(uid) === 'tide'), `${tag} ★ picking one equips it (server: ${S.equippedSleeve(uid)})`)
@@ -187,8 +203,19 @@ try {
       // 7. create deck 3, delete it, reload: gone
       await click('[data-cards-new]')
       ok(await poll(async () => (await attr('[data-cards-tab]', 'data-cards-view')) === '3' && (await ns()) === '1,2,3'), `${tag} ★ s2 deck 3 created`)
+      const row = await p.evaluate(() => {
+        const sl = document.querySelector('[data-cards-sleeve-btn]')!.getBoundingClientRect()
+        const box = document.querySelector('[data-cards-decks]')!
+        const els = [...document.querySelectorAll('[data-cards-deck],[data-cards-new]')].map(e => e.getBoundingClientRect())
+        const whole = els.every(r => r.left >= 0 && r.right <= Math.min(window.innerWidth, sl.top < r.bottom && sl.bottom > r.top ? sl.left : 1e9) + 0.5)
+        return { whole, scroll: box.scrollWidth - box.clientWidth, n: els.length, hs: [...els.map(r => Math.round(r.height)), Math.round(sl.height)] }
+      })
+      ok(row.n === 4 && row.whole && row.scroll <= 0, `${tag} ★ s3 3 decks + New deck all whole on screen, none behind the sleeve (${JSON.stringify(row)})`)
+      ok(row.hs.every(x => x >= 40), `${tag} ★ s3 deck chips / New deck / sleeve >= 40 px tall (${row.hs})`)
       await click('[data-cards-delete="3"]')
       ok(await poll(async () => !!(await p.$('[data-cards-delete-ask="3"]'))), `${tag} ★ s2 delete asks first (in-UI confirm)`)
+      const bh = await p.$$eval('[data-cards-deckbar] button, [data-cards-delete-ask] button', es => es.map(e => [e.getAttribute('data-cards-set-active') !== null ? 'active' : e.hasAttribute('data-cards-rename') ? 'rename' : (e.getAttribute('aria-label') ?? e.textContent ?? '').slice(0, 10), Math.round(e.getBoundingClientRect().height)] as [string, number]))
+      ok(bh.length >= 4 && bh.every(([, x]) => x >= 40), `${tag} ★ s3 deck bar + delete confirm buttons >= 40 px tall (${JSON.stringify(bh)})`)
       await p.screenshot({ path: `${out}/${tag}-f-delete-ask.png` })
       ok((await ns()) === '1,2,3', `${tag} s2 nothing deleted before the confirm`)
       await click('[data-cards-delete-yes]')
@@ -208,6 +235,7 @@ try {
       await click('[data-cards-delete="1"]')
       const lw = await p.$eval('[data-cards-warn]', e => e.textContent).catch(() => null)
       ok(lw === HOME_COPY.lastDeck && !(await p.$('[data-cards-delete-ask]')), `${tag} ★ s2 the last deck: UI refuses ("${lw}", no confirm)`)
+      ok(!(await p.$('[data-cards-warn-toast]')), `${tag} ★ s3 the last-deck warning does not float (it sits by the grid's own line)`)
       await p.screenshot({ path: `${out}/${tag}-g-last-deck.png` })
       const rl = await api({ op: 'delete', n: 1 })
       ok(rl.status === 400 && rl.j.error === 'last deck' && (await ns()) === '1', `${tag} ★ s2 server refuses the last deck (${rl.status} ${rl.j.error})`)

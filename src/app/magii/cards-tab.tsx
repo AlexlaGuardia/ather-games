@@ -93,16 +93,16 @@ function SleeveMenu({ real }: { real: boolean }) {
   return (
     <div className="relative" data-cards-sleeve={eq}>
       <button onClick={() => setOpen(o => !o)} aria-label={HOME_COPY.sleeve} aria-expanded={open} data-cards-sleeve-btn
-        className="h-9 pl-1.5 pr-2 rounded-lg border-2 border-[#1b0f06] flex items-center gap-1.5" style={{ background: 'linear-gradient(#3b2a4f,#24183a)' }}>
+        className="shrink-0 h-10 pl-1.5 pr-2 rounded-lg border-2 border-[#1b0f06] flex items-center gap-1.5" style={{ background: 'linear-gradient(#3b2a4f,#24183a)' }}>
         <span className="w-5 h-7 rounded-[4px] border" aria-hidden style={{ borderColor: cur.edge, background: `radial-gradient(ellipse at center, ${cur.inner} 0%, ${cur.outer} 75%)`, boxShadow: `inset 0 0 0 2px ${cur.ink}55` }} />
         <span className="mh-out text-white text-[11px] font-extrabold">{HOME_COPY.sleeve}</span>
       </button>
       {open && (
-        <div className="absolute right-0 top-11 z-30 mh-panel p-1.5 min-w-[150px]" role="menu" data-cards-sleeve-menu>
+        <div className="absolute right-0 top-12 z-40 mh-panel p-1.5 min-w-[170px] shadow-[0_8px_20px_rgba(0,0,0,.55)]" style={{ background: 'linear-gradient(180deg,#46305f,#26163a)' }} role="menu" data-cards-sleeve-menu>
           {SLEEVES.filter(s => mine.includes(s.id)).map(s => (
             <button key={s.id} role="menuitem" onClick={() => { void equip(s.id) }} data-cards-sleeve-item={s.id} data-on={s.id === eq ? 1 : 0}
-              className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left ${s.id === eq ? 'bg-[#f2b632]/25' : ''}`}>
-              <span className="w-4 h-6 rounded-[3px] border" aria-hidden style={{ borderColor: s.edge, background: `radial-gradient(ellipse at center, ${s.inner} 0%, ${s.outer} 75%)` }} />
+              className={`w-full h-11 flex items-center gap-2.5 px-2 rounded-md text-left ${s.id === eq ? 'bg-[#f2b632]/25' : ''}`}>
+              <span className="shrink-0 w-5 h-7 rounded-[3px] border" aria-hidden style={{ borderColor: s.edge, background: `radial-gradient(ellipse at center, ${s.inner} 0%, ${s.outer} 75%)` }} />
               <span className="text-white text-[13px] font-bold">{s.label}</span>
             </button>
           ))}
@@ -122,6 +122,10 @@ export function CardsTab({ real, my, collectionsPicker }: { real: boolean; my: M
   const [busy, setBusy] = useState(false)
   const [naming, setNaming] = useState<string | null>(null)
   const [delAsk, setDelAsk] = useState<number | null>(null)   // M511 s2: the in-UI confirm step (no browser dialog)
+  // M511 s3: the floating copy of a warning shows only for a COLLECTION tap (the grid's own line is off screen then), and
+  // fades after a few seconds; a warning from the deck bar (last deck) or the grid sits next to its own line already
+  const [toast, setToast] = useState(0)
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(0), 3500); return () => clearTimeout(t) }, [toast])
   const gridRef = useRef<HTMLDivElement>(null)
   // the draft follows the viewed deck whenever the server's copy of it changes
   const serverKey = viewed ? `${viewed.n}|${viewed.ref ?? ''}` : ''
@@ -148,6 +152,7 @@ export function CardsTab({ real, my, collectionsPicker }: { real: boolean; my: M
     setPick(c)
     const t = draft ? targetsFor(draft, c, owns) : null
     setWarn(t && !t.targets.length ? t.why : null)
+    setToast(t && !t.targets.length ? Date.now() : 0)
     if (t?.targets.length) gridRef.current?.scrollIntoView({ block: 'start' })
   }
   const tapSlot = (i: number) => {
@@ -176,18 +181,18 @@ export function CardsTab({ real, my, collectionsPicker }: { real: boolean; my: M
   return (
     <div className="flex flex-col gap-2" data-cards-tab="ready" data-cards-view={viewed.n} data-cards-active={decks.find(d => d.active)?.n ?? 0}>
       {/* the deck list: tap to view, + for a new one; the sleeve menu on the right */}
-      <div className="flex items-center gap-2">
-        <div className="flex-1 min-w-0 flex gap-1.5 overflow-x-auto pb-1" data-cards-decks>
+      <div className="flex items-start gap-2">
+        <div className="flex-1 min-w-0 flex flex-wrap gap-1.5" data-cards-decks>
           {decks.map(d => (
             <button key={d.n} onClick={() => { setView(d.n); setNaming(null) }} data-cards-deck={d.n} data-cards-deck-active={d.active ? 1 : 0} data-cards-deck-name={d.name}
-              className={`shrink-0 h-9 px-3 rounded-lg border-2 border-[#1b0f06] flex items-center gap-1.5 ${d.n === viewed.n ? 'bg-[#f2b632]/35' : 'bg-[#3b2a4f]'}`}>
+              className={`shrink-0 h-10 max-w-full px-3 rounded-lg border-2 flex items-center gap-1.5 ${d.n === viewed.n ? 'bg-[#f2b632]/35 border-[#f2b632]/80' : 'bg-[#3b2a4f] border-[#1b0f06]'}`}>
               {d.active && <span className="w-2 h-2 rounded-full bg-[#7fe0d2]" aria-hidden />}
-              <span className="mh-out text-white text-[12px] font-extrabold whitespace-nowrap">{d.name}</span>
+              <span className="mh-out text-white text-[12px] font-extrabold whitespace-nowrap truncate">{d.name}</span>
             </button>
           ))}
           {decks.length < 8 && (
             <button onClick={() => { void post({ op: 'new' }).then(r => { const l = r.j.decks; if (l?.length) setView(l[l.length - 1].n) }) }} data-cards-new aria-label={HOME_COPY.newDeck}
-              className="shrink-0 h-9 px-3 rounded-lg border-2 border-dashed border-white/40 text-white text-[12px] font-extrabold">+ {HOME_COPY.newDeck}</button>
+              className="shrink-0 h-10 px-3 rounded-lg border-2 border-dashed border-white/40 text-white text-[12px] font-extrabold whitespace-nowrap">+ {HOME_COPY.newDeck}</button>
           )}
         </div>
         <SleeveMenu real={real} />
@@ -198,12 +203,12 @@ export function CardsTab({ real, my, collectionsPicker }: { real: boolean; my: M
         {naming !== null ? (
           <form className="flex-1 flex gap-1.5" onSubmit={e => { e.preventDefault(); void post({ op: 'name', n: viewed.n, name: naming }).then(r => { if (r.ok) setNaming(null) }) }}>
             <input value={naming} onChange={e => setNaming(e.target.value)} maxLength={20} autoFocus placeholder={HOME_COPY.deckNamePh} data-cards-name-input
-              className="flex-1 min-w-0 h-8 px-2 rounded-md bg-black/40 border border-white/20 text-white text-[14px] font-bold" />
-            <button type="submit" data-cards-name-save className="mh-btn mh-btn--teal h-8 px-3 text-[12px]"><span className="mh-t">{HOME_COPY.saveName}</span></button>
+              className="flex-1 min-w-0 h-10 px-2 rounded-md bg-black/40 border border-white/20 text-white text-[14px] font-bold" />
+            <button type="submit" data-cards-name-save className="mh-btn mh-btn--teal h-10 px-3 text-[13px] shrink-0"><span className="mh-t">{HOME_COPY.saveName}</span></button>
           </form>
         ) : (
-          <button onClick={() => setNaming(viewed.name)} className="flex-1 min-w-0 text-left" data-cards-rename aria-label={HOME_COPY.rename}>
-            <p className="mh-out text-white text-[17px] font-extrabold truncate" data-cards-viewed-name>{viewed.name} <span className="text-white/50 text-[12px]">✎</span></p>
+          <button onClick={() => setNaming(viewed.name)} className="flex-1 min-w-0 min-h-[40px] text-left" data-cards-rename aria-label={HOME_COPY.rename}>
+            <p className="mh-out text-white text-[17px] font-extrabold truncate" data-cards-viewed-name>{viewed.name} <span className="inline-flex items-center justify-center align-middle w-6 h-6 ml-0.5 rounded-md bg-white/10 text-white/70 text-[13px]" aria-hidden>✎</span></p>
             <p className="text-[11px] text-white/70 font-bold">
               <span className={count === GRID.slots ? 'text-emerald-300' : 'text-[#ffe08a]'} data-cards-count={count}>{count} / {GRID.slots}</span>
               {' · '}{GRID_LINES.copies(count * GRID.copies)}
@@ -211,12 +216,12 @@ export function CardsTab({ real, my, collectionsPicker }: { real: boolean; my: M
           </button>
         )}
         {viewed.active
-          ? <span className="mh-chip !h-7 !px-2.5" data-cards-is-active><span className="text-[#9fe7dc]">{HOME_COPY.activeDeck}</span></span>
-          : <button onClick={() => { void post({ op: 'active', n: viewed.n }) }} disabled={busy || dirty} data-cards-set-active className="mh-btn mh-btn--teal h-9 px-3 text-[13px]"><span className="mh-t">{HOME_COPY.setActive}</span></button>}
+          ? <span className="mh-chip !h-7 !px-2.5 shrink-0" data-cards-is-active><span className="text-[#9fe7dc]">{HOME_COPY.activeDeck}</span></span>
+          : <button onClick={() => { void post({ op: 'active', n: viewed.n }) }} disabled={busy || dirty} data-cards-set-active className="mh-btn mh-btn--teal h-10 px-3 text-[13px] shrink-0 whitespace-nowrap"><span className="mh-t">{HOME_COPY.setActive}</span></button>}
         {naming === null && (
           <button onClick={() => { if (decks.length <= 1) { setWarn(HOME_COPY.lastDeck); return } setWarn(null); setDelAsk(viewed.n) }} disabled={busy}
             aria-label={HOME_COPY.deleteDeck} data-cards-delete={viewed.n} data-cards-delete-last={decks.length <= 1 ? 1 : 0}
-            className={`shrink-0 w-9 h-9 rounded-lg border-2 border-[#1b0f06] flex items-center justify-center ${decks.length <= 1 ? 'bg-white/10 opacity-50' : 'bg-[#5a1f26]'}`}>
+            className={`shrink-0 w-10 h-10 rounded-lg border-2 border-[#1b0f06] flex items-center justify-center ${decks.length <= 1 ? 'bg-white/10 opacity-50' : 'bg-[#5a1f26]'}`}>
             <svg viewBox="0 0 16 16" className="w-4 h-4" aria-hidden><path d="M3 4h10M6.5 4V2.5h3V4M4.5 4l.7 9.5h5.6l.7-9.5M7 6.5v5M9 6.5v5" fill="none" stroke="#ffd2cc" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
         )}
@@ -225,9 +230,9 @@ export function CardsTab({ real, my, collectionsPicker }: { real: boolean; my: M
       {/* M511 s2: delete = an in-UI confirm (never a browser dialog); the server refuses the last deck too */}
       {delAsk === viewed.n && (
         <div className="mh-panel !bg-[#3a1218] px-3 py-2 flex items-center gap-2" role="alertdialog" aria-label={HOME_COPY.deleteDeck} data-cards-delete-ask={viewed.n}>
-          <p className="flex-1 min-w-0 mh-out text-white text-[14px] font-extrabold truncate">{fill(HOME_COPY.deleteAsk, { name: viewed.name })}</p>
-          <button onClick={() => setDelAsk(null)} data-cards-delete-keep className="mh-btn mh-btn--slate h-8 px-3 text-[12px]"><span className="mh-t">{HOME_COPY.keepDeck}</span></button>
-          <button disabled={busy} data-cards-delete-yes className="mh-btn h-8 px-3 text-[12px]" style={{ background: 'linear-gradient(#ff8a7a 0%,#d2463f 48%,#b0322c 52%,#8a2420 100%)' }}
+          <p className="flex-1 min-w-0 mh-out text-white text-[14px] font-extrabold truncate" title={fill(HOME_COPY.deleteAsk, { name: viewed.name })}>{fill(HOME_COPY.deleteAsk, { name: viewed.name })}</p>
+          <button onClick={() => setDelAsk(null)} data-cards-delete-keep className="mh-btn mh-btn--slate h-10 px-3.5 text-[13px] shrink-0"><span className="mh-t">{HOME_COPY.keepDeck}</span></button>
+          <button disabled={busy} data-cards-delete-yes className="mh-btn h-10 px-3.5 text-[13px] shrink-0" style={{ background: 'linear-gradient(#ff8a7a 0%,#d2463f 48%,#b0322c 52%,#8a2420 100%)' }}
             onClick={() => {
               setBusy(true)
               void post({ op: 'delete', n: viewed.n }).then(r => {
@@ -279,11 +284,11 @@ export function CardsTab({ real, my, collectionsPicker }: { real: boolean; my: M
           : pick && targets?.targets.length
             ? <p className="text-[12px] font-bold text-[#ffe08a]" data-cards-hint>{HOME_COPY.pickSlot}{targets.targets.some(t => t.kind === 'row') ? ` · ${HOME_COPY.rowSwap}` : ''}</p>
             : <p className="text-[11px] font-bold text-white/60" data-cards-state={dirty ? 'dirty' : 'saved'}>{dirty ? HOME_COPY.unsaved : `${HOME_COPY.saved} · ${GRID_LINES.hint}`}</p>}
-        {dirty && <button onClick={() => { void save(draft) }} disabled={busy || !legal} data-cards-save className="mh-btn h-8 px-3 text-[12px] shrink-0"><span className="mh-out text-white">Save deck</span></button>}
+        {dirty && <button onClick={() => { void save(draft) }} disabled={busy || !legal} data-cards-save className="mh-btn h-10 px-3.5 text-[13px] shrink-0"><span className="mh-out text-white">Save deck</span></button>}
       </div>
 
       {/* the warning also floats over the tab bar: the tapped card is usually far below the grid's own line */}
-      {warn && (
+      {warn && toast > 0 && (
         <div className="fixed left-1/2 -translate-x-1/2 bottom-[80px] z-20 max-w-[92vw] mh-panel !bg-[#3a1218] px-3 py-2 pointer-events-none" role="status" data-cards-warn-toast>
           <p className="text-[13px] font-bold text-[#ffd2cc] text-center">{warn}</p>
         </div>
@@ -293,15 +298,16 @@ export function CardsTab({ real, my, collectionsPicker }: { real: boolean; my: M
       <div className="mh-panel p-2" data-cards-collection>
         <p className="mh-out text-white text-[15px] font-extrabold mb-1">{HOME_COPY.collection}</p>
         {groups.map(g => (
-          <div key={g.element} className="mb-2" data-coll-element={g.element}>
+          <div key={g.element} className="mb-3 last:mb-0" data-coll-element={g.element}>
             <p className="text-[10px] font-extrabold uppercase tracking-wider mb-1" style={{ color: ELEMENTS[g.element].color }}>{g.element}</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
             {g.runes.map(r => (
-              <div key={r.rune} className="mb-2" data-coll-rune={r.rune} data-coll-have={r.have}>
-                <p className="flex items-center gap-1 text-[11px] font-bold text-white/85 mb-1">
+              <div key={r.rune} data-coll-rune={r.rune} data-coll-have={r.have}>
+                <p className="flex items-center gap-1 text-[11px] font-bold text-white/85 mb-1 whitespace-nowrap">
                   <img src={chipSrc(r.rune)} alt="" aria-hidden className="w-4 h-4" draggable={false} />{r.rune}
                   <span className={`ml-1 px-1.5 rounded-full text-[10px] ${r.have === 3 ? 'bg-emerald-500/30 text-emerald-200' : 'bg-white/10 text-white/70'}`}>{fill(HOME_COPY.setOf, { n: r.have })}</span>
                 </p>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex gap-1.5">
                   {r.items.map(c => {
                     const on = pick?.id === c.id && pick.finish === c.finish
                     const inDeck = draft.some(s => s?.id === c.id && s.finish === c.finish)
@@ -310,7 +316,7 @@ export function CardsTab({ real, my, collectionsPicker }: { real: boolean; my: M
                         data-coll-card={c.id} data-coll-finish={c.finish} data-coll-n={c.n} data-coll-indeck={inDeck ? 1 : 0}>
                         <span className="pointer-events-none block"><FinishCard id={c.id} finish={c.finish} size="sm" k={`c${c.finish}`} flare={on ? { kind: 'pick', n: 1 } : null} /></span>
                         {c.n > 1 && <span className="mh-badge !top-auto !-bottom-1.5 !-right-1.5 !bg-none !bg-[#24183a]" data-coll-count={c.n}>x{c.n}</span>}
-                        {inDeck && <span className="absolute top-0.5 left-0.5 w-2.5 h-2.5 rounded-full bg-[#7fe0d2] border border-[#1b0f06]" aria-hidden />}
+                        {inDeck && <span className="absolute -top-1 -right-1 z-[2] w-3 h-3 rounded-full bg-[#7fe0d2] border border-[#1b0f06]" aria-hidden />}
                         <button onClick={() => tapCard({ id: c.id, finish: c.finish })} aria-label={`${cardName(c.id)} ${c.finish}`} className="absolute inset-0 z-[3] rounded-md" data-coll-tap />
                       </div>
                     )
@@ -318,6 +324,7 @@ export function CardsTab({ real, my, collectionsPicker }: { real: boolean; my: M
                 </div>
               </div>
             ))}
+            </div>
           </div>
         ))}
       </div>
