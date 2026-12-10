@@ -30,6 +30,10 @@ const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}
 // shorter than the old wall-clock poll; --mut-no-gate stands the keeper BESIDE the start gate: the clock must not start (red)
 let clk: Clock | null = null
 const MUT_NO_GATE = process.argv.includes('--mut-no-gate')
+// M446 (world-M446): the mutator must DIE when it cannot apply (PATTERNS mutation-never-confirmed-applied): MUT_DIST = how far beside
+// gate 0 it stands the keeper (--mut-dist <m>, default 8; 0 = a deliberate miss, proves the guard). mutApplied flips only once the
+// walker is measured OUTSIDE the gate's radius; any other end of a --mut-no-gate run exits 3 'MUTATION NOT APPLIED', never a red.
+const MUT_DIST = Number(flag('--mut-dist', '8')); let mutApplied = false
 const poll = async (f: () => Promise<boolean>, ms: number) => { if (clk) return (await waitFor(clk, f, { gameS: ms / 1000, pollMs: 600 })).ok
   const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
 const PAR = 45   // M431 v2 (shared/spine.ts COURSE_PAR)
@@ -104,11 +108,14 @@ try {
     const g = course.gates
     // M432 s5: the gate arms after the opening; a keeper seen outside it since (the desk, the -9 m look) who stands in it gets a
     // 3-2-1 (COUNT_S = 3 game s) and then the clock: 15 game s is the count + slack, and the wait ends on the run starting
-    await tp(g[0].x + (MUT_NO_GATE ? course.fz * 8 : 0), g[0].z - (MUT_NO_GATE ? course.fx * 8 : 0), Math.atan2(-course.fx, -course.fz));
+    await tp(g[0].x + (MUT_NO_GATE ? course.fz * MUT_DIST : 0), g[0].z - (MUT_NO_GATE ? course.fx * MUT_DIST : 0), Math.atan2(-course.fx, -course.fz));
     ok(await poll(async () => !!(await p.evaluate(() => (window as any).__course.run())), 15000), `standing in the start gate starts the clock (s5: after the 3-2-1, game time)${MUT_NO_GATE ? ' [MUTATION --mut-no-gate: expect FAIL]' : ''}`)
     if (MUT_NO_GATE) {   // M446 s32: prove the mutation APPLIED (the walker really stands ~8 m beside the gate, not in it)
       const w = await p.evaluate(() => { const f = (window as any).__drive.foot(); return { x: f.px, z: f.pz } })   // the WALKER (state() = the courser)
       console.log(`mutation applied: walker (${w.x.toFixed(1)},${w.z.toFixed(1)}) is ${Math.hypot(w.x - g[0].x, w.z - g[0].z).toFixed(1)} m from gate 0 (${g[0].x.toFixed(1)},${g[0].z.toFixed(1)}); run=${JSON.stringify(await p.evaluate(() => (window as any).__course.run()))}`)
+      const d = Math.hypot(w.x - g[0].x, w.z - g[0].z)
+      if (!(d > g[0].r + 1)) throw new Error(`MUTATION NOT APPLIED: walker ${d.toFixed(1)} m from gate 0 (radius ${g[0].r}): still in the gate`)
+      mutApplied = true
       throw new Error('mutation run ends after the start-gate assert')
     }
     // the box/EliteDesk renders the continent at a few fps: wait for the course's own frame to tick each gate
@@ -171,4 +178,5 @@ try {
   await q.screenshot({ path: `${out}/g-noflag-glade.png` })
   ok(errs2.length === 0, `0 page errors (no flag)${errs2.length ? ': ' + errs2.join(' | ') : ''}`)
 } catch (e) { if (!MUT_NO_GATE) throw e; console.log(String(e)) } finally { await br.close() }
+if (MUT_NO_GATE && !mutApplied) { console.log('MUTATION NOT APPLIED: the run never measured the walker outside gate 0; this is NOT a red'); process.exit(3) }
 console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)
