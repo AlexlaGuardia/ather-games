@@ -25,6 +25,32 @@ export const beforeMorel = (f: (() => boolean) | null) => { introFirst = f }
 let lines: Line[] = []
 let nextId = 1
 const subs = new Set<() => void>()
+/** M532 s2 (the ROOT of the 50 s toasts): the store is time-dependent (a line ends at at+ttl) but used to notify only when a line
+ *  was SAID, so nothing told the HUD a line had ended; the HUD hook ran its own expiry interval inside its subscribe function,
+ *  and that function was a fresh closure every render: React re-subscribed on every HUD redraw (the HUD redraws with the pose,
+ *  every frame or so), which cleared the interval and the timeout before either could fire. The line stayed until the next line.
+ *  Now the STORE keeps the snapshot (`sayLines`, one array per state, so useSyncExternalStore sees a change by reference) and its
+ *  OWN timer at the next line's end, which re-reads and notifies. No React lifetime can cancel it. */
+let shown: Line[] = []
+let expiry: ReturnType<typeof setTimeout> | null = null
+const sigOf = (ls: readonly Line[]) => ls.map(l => `${l.id}@${l.at}${l.hold ? 'h' : ''}`).join(',')
+function schedule(t: number) {
+  if (expiry !== null) { clearTimeout(expiry); expiry = null }
+  let end = Infinity
+  for (const l of lines) if (!(l.hold && readyAt === null) && l.at + l.ttl > t) end = Math.min(end, l.at + l.ttl)
+  if (end === Infinity) return
+  expiry = setTimeout(() => { expiry = null; emit() }, Math.max(0, (end - t) * 1000) + 20)
+  ;(expiry as unknown as { unref?: () => void }).unref?.()   // node tests: never hold the process open
+}
+/** re-read the lines showing now, tell the subscribers, arm the next expiry */
+function emit() {
+  const t = now(), n = linesAt(t)   // one clock for both: a line that ends between them would be shown and never timed
+  if (sigOf(n) !== sigOf(shown)) shown = n
+  subs.forEach(f => f())
+  schedule(t)
+}
+/** The lines showing, as ONE array per state (the HUD's useSyncExternalStore snapshot: same reference until something changes). */
+export const sayLines = (): Line[] => shown
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000
 
 /** BETA M493 s9: a page-level gate on the message line (the Crucible drops Ather place toasts, ather/crucible-zone.ts sayAllowed).
@@ -32,7 +58,7 @@ const now = () => (typeof performance !== 'undefined' ? performance.now() : Date
 let gate: ((text: string, kind: SayKind) => boolean) | null = null
 export function setSayGate(f: ((text: string, kind: SayKind) => boolean) | null) {
   gate = f
-  if (f) { const n = lines.length; lines = lines.filter(l => f(l.text, l.kind)); if (lines.length !== n) subs.forEach(s => s()) }
+  if (f) { const n = lines.length; lines = lines.filter(l => f(l.text, l.kind)); if (lines.length !== n) emit() }
 }
 /** BETA M532 (12-10, M526 tester): a SCOPE for the message line (planning, set by build-mode enterBuild / exitBuild). Inside it,
  *  a toast (an info line) lives SCOPE_TTL at most and REPLACES the scope's last one (one at a time: two toasts ran together and
@@ -44,7 +70,7 @@ export const sayScope = () => scope
 export function setSayScope(s: string | null) {
   if (s === scope) return
   const was = scope; scope = s
-  if (was) { const n = lines.length; lines = lines.filter(l => l.scope !== was); if (lines.length !== n) subs.forEach(f => f()) }
+  if (was) { const n = lines.length; lines = lines.filter(l => l.scope !== was); if (lines.length !== n) emit() }
 }
 /** M532: where the line sits while a page bar covers its usual place (planning: under the plan bar, centred). null = the HUD's own. */
 export type SayPlace = { top: number }
@@ -52,7 +78,7 @@ let place: SayPlace | null = null
 export const sayPlace = () => place
 export function setSayPlace(p: SayPlace | null) {
   if (p === place || (p && place && p.top === place.top)) return
-  place = p; subs.forEach(f => f())
+  place = p; emit()
 }
 export function hudSay(text: string, kind: SayKind = 'info', ttl = TTL[kind], at = now()) {
   if (!text) return
@@ -66,7 +92,7 @@ export function hudSay(text: string, kind: SayKind = 'info', ttl = TTL[kind], at
   if (sc) next = next.filter(l => l.kind !== 'info')
   next = [...next, { id: nextId++, text, kind, at, ttl, ...(sc ? { scope: sc } : {}) }]
   lines = next.slice(-MAX_LINES)
-  subs.forEach(f => f())
+  emit()
 }
 /** BETA M402 s8: a line said while the page is still loading (an act's start, said at mount) is lost: it fades under the
  *  "Click to play" card before the keeper can read it. `hudSayHeld` keeps such a line up, its clock stopped, until the page is
@@ -77,7 +103,7 @@ export function sayReady(at = now()) {
   if (readyAt !== null) return
   readyAt = at
   lines = lines.map(l => (l.hold ? { ...l, at: Math.max(l.at, at) } : l))
-  subs.forEach(f => f())
+  emit()
 }
 export const sayIsReady = () => readyAt !== null
 export function hudSayHeld(text: string, kind: SayKind = 'info', ttl = TTL[kind]) {
@@ -90,6 +116,7 @@ export function hudSayHeld(text: string, kind: SayKind = 'info', ttl = TTL[kind]
   }
   hudSay(text, kind, ttl)
   lines = lines.map(l => (l.text === text && l.kind === kind && l.id === nextId - 1 ? { ...l, hold: true } : l))
+  emit()
 }
 /** Lines still showing at time t (seconds). A held line (said before the page was interactive) never ages until it is. */
 export const linesAt = (t = now()) => lines.filter(l => (l.hold && readyAt === null) || t - l.at < l.ttl)
@@ -113,4 +140,4 @@ export function saySound(l: Pick<Line, 'kind' | 'text'>): 'morel-chime' | 'bag-f
   return null
 }
 /** Tests only. */
-export function _resetSay() { lines = []; nextId = 1; readyAt = null; armed = false; scope = null; place = null }
+export function _resetSay() { lines = []; nextId = 1; readyAt = null; armed = false; scope = null; place = null; shown = []; if (expiry !== null) clearTimeout(expiry); expiry = null }

@@ -54,7 +54,7 @@ import { usePadKind, usePadGlyph, setPadBrowsing } from './pad-bridge'
 import { ChordBars } from './chord-bars'   // BETA M188 s1: chordmates' health over your own
 import { createSkillSet, type SkillSet } from '../../engine/skills'
 import type { Vitals } from '../../engine/vitals'
-import { hudSay, linesAt, subscribe, saySound, sayPlace, fadeDelay, SAY_FADE, type Line } from './hud-say'
+import { hudSay, linesAt, sayLines, subscribe, saySound, sayPlace, fadeDelay, SAY_FADE, type Line } from './hud-say'
 import { CapText } from './key-caps'   // M523 F6: a key hint's quoted control ("E") as a key cap
 import { onQuestDone } from './journal'   // M339: quest-done
 import { play as sfx } from './sfx'   // M36 batch 2: Morel's chime (proposed = silent until Alex's yay)
@@ -87,22 +87,11 @@ export function trayBox(size: HudSize) {
   return { w: HOTBAR_SLOTS * w.px + (HOTBAR_SLOTS - 1) * w.gap + inner * 2 + pad * 2, h: w.px + inner * 2 + pad * 2 + 3 }
 }
 
+/** M532 s2: the store owns the snapshot AND the expiry timer (hud-say.ts sayLines). The hook used to keep both itself, inside a
+ *  subscribe closure made fresh every render: React re-subscribed on every HUD redraw and the expiry timers never got to fire. */
+const NO_LINES: Line[] = []
 function useLines(): Line[] {
-  const snap = useRef<Line[]>([])
-  const get = () => snap.current
-  const sub = (f: () => void) => {
-    const update = () => { snap.current = linesAt(); f() }
-    const un = subscribe(update)
-    // M532: compare the ids, not the count (a line that expires as another comes up kept the count and stayed on screen)
-    const sig = (ls: Line[]) => ls.map(l => l.id).join(',')
-    const id = setInterval(() => { const n = linesAt(); if (sig(n) !== sig(snap.current)) { snap.current = n; f() } }, 250)
-    // M532: and a timeout at the next line's end (the interval alone left expired lines up on the edesk)
-    let to: ReturnType<typeof setTimeout> | undefined
-    const arm = () => { clearTimeout(to); const ends = linesAt().map(l => fadeDelay(l)).filter((d): d is number => d !== null); if (ends.length) to = setTimeout(() => { const n = linesAt(); snap.current = n; f(); arm() }, (Math.min(...ends) + SAY_FADE) * 1000 + 50) }
-    const un2 = subscribe(arm); arm()
-    return () => { un(); un2(); clearInterval(id); clearTimeout(to) }
-  }
-  return useSyncExternalStore(sub, get, () => snap.current)
+  return useSyncExternalStore(subscribe, sayLines, () => NO_LINES)
 }
 
 /** The message line: on the world, never on a plate (the held-label rule), newest at the bottom. */
@@ -127,7 +116,8 @@ function MorelText({ text, align }: { text: string; align: 'left' | 'center' }) 
     </span>
   )
 }
-/** M532: in, then out at the end of the line's life (hud-say.ts fadeDelay) whether or not the HUD redraws in time */
+/** M532: in, then out at the end of the line's life (hud-say.ts fadeDelay). Since s2 the store drops the line from the DOM at
+ *  that end (its own expiry timer); the fade stays as the exit, SAY_FADE s before, so a line eases out instead of popping. */
 // ONCE per line: a CSS animation keeps its start time when its delay changes, so a delay recomputed on every redraw (shorter each
 // time) faded the line early. A held line gets its fade the first draw after the page is interactive.
 const sayAnimOf = new Map<number, string>()

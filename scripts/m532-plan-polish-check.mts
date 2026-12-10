@@ -275,6 +275,9 @@ log('DIAG at the tap', JSON.stringify(await diag()))
 for (let i = 1; i <= 5; i++) { await sleep(1000); log(`DIAG +${i}s`, JSON.stringify(await diag()), JSON.stringify((await msgs()).lines)) }
 m = await msgs(); log('TOAST +5s', JSON.stringify(m))
 ok(m.lines.length === 0, `5 s later the toast is gone (${JSON.stringify(m.lines)})`)
+// M532 s2: GONE from the DOM, not only faded (the store's own expiry timer; before s2 the faded div stayed until the next line)
+const domLines = await p.evaluate(() => [...(document.querySelector('[data-hud="messages"]')?.children ?? [])].filter(c => c.tagName === 'DIV').map(c => (c as HTMLElement).textContent?.trim() ?? ''))
+ok(domLines.length === 0, `5 s later the toast's line is out of the DOM, not just faded (${JSON.stringify(domLines)})`)
 await beat('1c-toast-gone', 'five seconds on: the line is clear')
 // leave planning with a toast up: it goes with planning
 await click('[data-act="edit-plan"] button'); await sleep(400)
