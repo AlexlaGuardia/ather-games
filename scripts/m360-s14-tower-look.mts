@@ -16,6 +16,7 @@ import { installGameClock, waitFor } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, '')
 const out = flag('--out', 'docs/looks/m360-towers-s2-2026-12-10'), cand = `${out}/cand`; mkdirSync(cand, { recursive: true })
+const V2 = process.argv.includes('--v2')
 const PLAZA = { x: -426, z: -7 }, GATE = { x: -481, z: -101 }, NORTH = { x: -203, z: -202 }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }
@@ -76,7 +77,7 @@ try {
   // street spots: the gap between two built round blocks near the tower's square, the pair's line ~across the view to the tower
   const streets = (mm: Probe, tw: Tw, sq: Sq) => {
     const T = centre(tw)
-    const near = mm.rounds.filter(r => r.buildings > 0 && Math.hypot(r.x - T.x, r.z - T.z) < sq.r + r.r + 110)
+    const near = mm.rounds.filter(r => r.buildings > 0 && Math.hypot(r.x - T.x, r.z - T.z) < sq.r + r.r + 260)
     const out: { c: P2; score: number; ids: string }[] = []
     for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
       const a = near[i], b = near[j], dd = Math.hypot(b.x - a.x, b.z - a.z), gap = dd - a.r - b.r
@@ -92,6 +93,8 @@ try {
   const sqOf = (mm: Probe, tw: Tw) => mm.squares.reduce((b, s) => Math.hypot(s.x - centre(tw).x, s.z - centre(tw).z) < Math.hypot(b.x - centre(tw).x, b.z - centre(tw).z) ? s : b)
   const tStreet = async (mm: Probe, tw: Tw, tag: string) => {
     const sq = sqOf(mm, tw), T = centre(tw), list = streets(mm, tw, sq)
+    const ring = mm.rounds.map(q => ({ q, edge: Math.hypot(q.x - T.x, q.z - T.z) - q.r - sq.r })).sort((a, b) => a.edge - b.edge).slice(0, 8)
+    console.log(`  ROUNDS near ${tag} (square r${sq.r.toFixed(0)}; gap = square edge to round edge): ${ring.map(o => `#${o.q.id} gap ${o.edge.toFixed(0)}m b${o.q.buildings}`).join(' ')}`)
     console.log(`  STREETS ${tag}: ${list.slice(0, 4).map(s => s.ids).join(' | ') || 'none'}`)
     let n = 0
     for (const s of list.slice(0, 3)) {
@@ -101,6 +104,11 @@ try {
     // fallback / extra: just outside the nearest built round, its blocks in the foreground, the tower behind
     const r = mm.rounds.filter(q => q.buildings > 0).sort((a, b) => Math.hypot(a.x - T.x, a.z - T.z) - Math.hypot(b.x - T.x, b.z - T.z))[0]
     if (r) { const v = unit(T, r); await shot({ x: r.x + v.x * (r.r + 12), z: r.z + v.z * (r.r + 12) }, T, 1.7, 0.14, `${tag}-behind-round${r.id}.jpg`) }
+    if (r) { const v = unit(T, r), dR = Math.hypot(r.x - T.x, r.z - T.z)
+      for (const [k, up, nm] of [[r.r * 0.2, 35, 'over-round-a'], [r.r + 15, 40, 'over-round-b']] as [number, number, string][]) {
+        const c = { x: r.x + v.x * k, z: r.z + v.z * k }, hd = dR + k
+        await shot(c, T, up, -Math.atan2(up - 15, hd) , `${tag}-${nm}.jpg`) } }
+    if (V2) return
     // raised oblique: beyond the built rounds' side of the square, 35-40 m up, pitched down at the tower's base
     const rs = mm.rounds.filter(q => q.buildings > 0 && Math.hypot(q.x - T.x, q.z - T.z) < sq.r + q.r + 110)
     const cen = rs.length ? { x: rs.reduce((a, q) => a + q.x, 0) / rs.length, z: rs.reduce((a, q) => a + q.z, 0) / rs.length } : { x: T.x + 1, z: T.z + 1 }
@@ -116,8 +124,9 @@ try {
   const plazaT = m.towers.reduce((b, t) => Math.hypot(centre(t).x - PLAZA.x, centre(t).z - PLAZA.z) < Math.hypot(centre(b).x - PLAZA.x, centre(b).z - PLAZA.z) ? t : b)
   console.log(`  PLAZA tower ${plazaT.seed} box x ${plazaT.x0.toFixed(1)}..${(plazaT.x0 + plazaT.w).toFixed(1)} z ${plazaT.z0.toFixed(1)}..${(plazaT.z0 + plazaT.d).toFixed(1)}`)
   // (c) first, from where b-street stood: the gate, then close on the tower's left base corner
-  await shot(GATE, centre(plazaT), 1.6, -0.05, 'c-0-gate-repeat.jpg')
-  {
+  if (V2) { await shot({ x: -372, z: -12 }, { x: -335, z: 21 }, 1.7, 0.08, 'c-5-slab-beyond.jpg'); await shot({ x: -420, z: -60 }, { x: -335, z: 21 }, 12, -0.08, 'c-6-slab-beyond-high.jpg') }
+  if (!V2) await shot(GATE, centre(plazaT), 1.6, -0.05, 'c-0-gate-repeat.jpg')
+  if (!V2) {
     const T = centre(plazaT), f = unit(GATE, T), left = { x: f.z, z: -f.x }
     const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => ({ x: plazaT.x0 + i * plazaT.w, z: plazaT.z0 + j * plazaT.d }))
     const P = corners.reduce((b, c) => ((c.x - T.x) * left.x + (c.z - T.z) * left.z) > ((b.x - T.x) * left.x + (b.z - T.z) * left.z) ? c : b)
