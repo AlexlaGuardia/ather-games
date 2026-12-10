@@ -75,7 +75,7 @@ try {
     if (!shop) return false
     await clickIn()
     const fx = Math.cos(shop.yaw), fz = Math.sin(shop.yaw)
-    await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), shop.at.x + fx * 0.8, shop.at.z + fz * 0.8, Math.atan2(-fx, -fz))
+    await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), shop.at.x + fx * 0.8, shop.at.z + fz * 0.8, Math.atan2(fx, fz))   // as m510 stands at his door: facing in
     return waitFor(clk, async () => (await p.evaluate(() => (window as any).__market?.reach?.())) === 'front:manatech', { gameS: 8 })
   }
   ok(await atDoor(), "in reach of Hollis's door")
