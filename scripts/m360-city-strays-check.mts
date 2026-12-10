@@ -3,13 +3,18 @@
 //   s1. ?tower=1: the city is up; the keeper stands mid-city on a street (a route waypoint), held up (no deaths)
 //   s2. the top-up reads IN the city and wants 14 (or 22 near a node); after ~12 game s the strays round the keeper reach >= 14
 //   s3. same spot, no flag: not in a city, wants 7 / 11, strays round the keeper stay under 14 (the Wilds as before)
+//   s2b (s12b, review: the s12 extras read as distant specks): on the FIRST full top-up in the city, >= 5 strays stand within
+//       45 m of the keeper ON the city (grid, or within 16 m of a tower; never in a tower), none inside a solid (a building part
+//       at body height, __city.at), none in the keeper's face (< 12 m at birth)
+//   views (--views): the same spot, 4 headings (down the street, back, left, right), shot in every run with an in-view count,
+//       so BEFORE / AFTER / NO-FLAG compare from ONE camera
 //   perf: frame med/p90 + draw calls at the spot (swiftshader; quote beside the no-flag reading of the same session)
 // Run: npx tsx scripts/m360-city-strays-check.mts [--url https://ather.games] [--out docs/looks/m360-s12-2026-12-10]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { installGameClock, waitFor, waitGameSeconds } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m360-s12-2026-12-10')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m360-s12-2026-12-10'), tag = flag('--tag', 'run'), views = process.argv.includes('--views')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -51,19 +56,40 @@ const frames = (p: Page, ms: number) => p.evaluate((ms: number) => new Promise<{
 /** strays (no roof home, alive) within 130 m of the keeper (populate's keep radius), and what the last top-up wanted */
 const strays = (p: Page) => p.evaluate(() => {
   const w = window as any, c = w.__ather.combat(), s = w.__ather.state()
-  const n = c.hollows.filter((h: any) => !h.home && h.hp > 0 && Math.hypot(h.x - s.px, h.z - s.pz) < 130).length
-  return { n, probe: w.__ather.strays?.() ?? null, px: s.px, pz: s.pz }
+  const hs = c.hollows.filter((h: any) => !h.home && h.hp > 0 && Math.hypot(h.x - s.px, h.z - s.pz) < 130)
+  const T = w.__towers?.list ?? [], cy = w.__city
+  const rd = (t: any, x: number, z: number) => Math.hypot(Math.max(t.x0 - x, 0, x - (t.x0 + t.w)), Math.max(t.z0 - z, 0, z - (t.z0 + t.d)))
+  const near = hs.filter((h: any) => Math.hypot(h.x - s.px, h.z - s.pz) <= 45).map((h: any) => {
+    const grid = !!cy && h.x >= cy.x0 && h.z >= cy.z0 && h.x < cy.x0 + cy.nx * 8 && h.z < cy.z0 + cy.nz * 8
+    const inTower = T.some((t: any) => rd(t, h.x, h.z) === 0), byTower = T.some((t: any) => rd(t, h.x, h.z) <= 16)
+    const solid = cy?.at ? cy.at(h.x, (h.y ?? 0) + 1, h.z, 0.25).filter((k: string) => !/^(floor|step)/.test(k)) : []
+    return { d: Math.round(Math.hypot(h.x - s.px, h.z - s.pz)), city: (grid || byTower) && !inTower, solid: solid.length ? solid.join('/') : '' }
+  })
+  return { n: hs.length, near, probe: w.__ather.strays?.() ?? null, px: s.px, pz: s.pz }
 })
 /** stand at (x, z) facing yaw, held up; poll the strays for gameS seconds (top-ups come every 1.5 s) */
 async function standAndCount(p: Page, at: { x: number; y?: number; z: number }, gameS: number) {
   const clk = await installGameClock(p)
   await p.evaluate((x: number, z: number, y: number | null) => (window as any).__ather.tp(x, z, 0, y ?? undefined), at.x, at.z, at.y === undefined ? null : at.y + 0.3)
   await tough(p); await p.evaluate(() => (window as any).__ather.look(0, -0.1))
-  let best = 0, last: any = null
-  await waitFor(clk, async () => { await tough(p); last = await strays(p); best = Math.max(best, last.n); return false }, { gameS, minRealS: 8, capRealS: 400, pollMs: 1000 })
+  let best = 0, last: any = null, first: any = null
+  await waitFor(clk, async () => { await tough(p); last = await strays(p); best = Math.max(best, last.n); if (!first && last.n >= 7) first = last; return false }, { gameS, minRealS: 8, capRealS: 400, pollMs: 250 })
   const f = await frames(p, 6000)
   await waitGameSeconds(clk, 0.5, { minRealS: 0.5 })
-  return { best, last, f }
+  return { best, last, f, first }
+}
+/** the same camera in every run: stand at the spot, look along `yaw`, count the live strays in the view (+-35 deg, <= 80 m), shoot */
+async function shootViews(p: Page, at: { x: number; y?: number; z: number }, yaws: { k: string; yaw: number }[], name: string) {
+  const res: string[] = []
+  for (const { k, yaw } of yaws) {
+    await p.evaluate((x: number, z: number, y: number | null, yaw: number) => { const a = (window as any).__ather; a.tp(x, z, yaw, y ?? undefined); a.look(yaw, -0.06) }, at.x, at.z, at.y === undefined ? null : at.y + 0.3, yaw)
+    await tough(p); await sleep(1800)
+    const n = await p.evaluate((yaw: number) => { const w = window as any, s = w.__ather.state(), fx = -Math.sin(yaw), fz = -Math.cos(yaw)
+      return w.__ather.combat().hollows.filter((h: any) => { if (h.hp <= 0) return false; const dx = h.x - s.px, dz = h.z - s.pz, d = Math.hypot(dx, dz); return d > 1 && d <= 80 && (dx * fx + dz * fz) / d >= Math.cos(35 * Math.PI / 180) }).length }, yaw)
+    await hideCard(p); await p.screenshot({ path: `${out}/${name}-${k}.jpg`, quality: 82 })
+    res.push(`${k}=${n}`)
+  }
+  console.log(`   views ${name}: in view (+-35 deg, <= 80 m) ${res.join(' ')}`)
 }
 
 // ── s1/s2: in the city ──
@@ -80,6 +106,16 @@ console.log(`   in the city: probe ${JSON.stringify(A.last.probe)}, strays now $
 ok(A.last.probe && A.last.probe.inCity === true && (A.last.probe.want === 14 || A.last.probe.want === 22), `s2. the top-up reads the keeper IN the city and wants 14 / 22 (${JSON.stringify(A.last.probe)})`)
 ok(A.best >= 14, `s2. the strays round the keeper reach >= 14 in the city (most ${A.best})`)
 ok(A.best <= 24 + 6, `s2. and stay near M361's baseline 24 (+ one pack's overshoot) (most ${A.best})`)
+{ const F = A.first, nr = (F?.near ?? []) as { d: number; city: boolean; solid: string }[], good = nr.filter(h => h.city && !h.solid)
+  console.log(`   s2b first full top-up (${F?.n ?? 0} strays): within 45 m ${nr.length} [${nr.map(h => `${h.d}m${h.city ? '' : ' OUT'}${h.solid ? ' IN ' + h.solid : ''}`).join(', ')}]`)
+  ok(good.length >= 5, `s2b. >= 5 strays within 45 m of the keeper on the city's ground at the first full top-up (got ${good.length})`)
+  ok(nr.every(h => !h.solid), `s2b. none inside a building part (${nr.filter(h => h.solid).map(h => h.solid).join(', ')})`)
+  ok(nr.every(h => h.d >= 12), `s2b. none born in the keeper's face (< 12 m: ${nr.filter(h => h.d < 12).length})`)
+  const L = (A.last?.near ?? []) as { solid: string }[]
+  ok(L.every(h => !h.solid), `s2b. still none inside a building part ~12 game s on (${L.filter(h => h.solid).map(h => h.solid).join(', ')})`) }
+const NB = R[Math.min(R.length - 1, Math.floor(R.length / 2) + 1)], ya = Math.atan2(-(NB.x - spot.x), -(NB.z - spot.z))
+const YAWS = [{ k: 'street', yaw: ya }, { k: 'back', yaw: ya + Math.PI }, { k: 'left', yaw: ya + Math.PI / 2 }, { k: 'right', yaw: ya - Math.PI / 2 }]
+if (views) await shootViews(p, spot, YAWS, `${tag}-flag`)
 await hideCard(p); await p.screenshot({ path: `${out}/a-city-strays.jpg`, quality: 80 })
 await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), spot.x, spot.z, spot.y + 30)
 await p.evaluate(() => (window as any).__ather.look(0, -0.7)); await sleep(2500)
@@ -95,6 +131,7 @@ console.log(`   no flag, same spot: probe ${JSON.stringify(B.last.probe)}, stray
 ok(B.last.probe && B.last.probe.inCity === false && (B.last.probe.want === 7 || B.last.probe.want === 11), `s3. no flag: not in a city, wants 7 / 11 (${JSON.stringify(B.last.probe)})`)
 ok(B.best < 14, `s3. no flag: strays stay under 14 (most ${B.best})`)
 await hideCard(q); await q.screenshot({ path: `${out}/c-noflag-same-spot.jpg`, quality: 80 })
+if (views) await shootViews(q, { x: spot.x, z: spot.z }, YAWS, `${tag}-noflag`)
 await q.close()
 
 console.log(`   PERF (swiftshader, same session): city ${A.f.med}/${A.f.p90} ms, ${A.f.calls} calls, ${A.best} strays | no flag ${B.f.med}/${B.f.p90} ms, ${B.f.calls} calls, ${B.best} strays`)
