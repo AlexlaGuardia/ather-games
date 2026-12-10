@@ -13,14 +13,11 @@ import puppeteer, { type Page, type Browser } from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { hubTent, hubTents, fairDoor, tentLabel } from './lib/fair-tent.mts'
-import { wipeKeeperSaves } from './lib/keeper-save.mts'
+import { loadSeed, seededKeeper } from './lib/test-keepers.mts'
 import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
-if (!process.env.ATHER_SESSION_SECRET) {
-  const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
-  if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
-}
-const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/lib/accounts/db')
-const { mintSession } = await import('../src/lib/accounts/session')
+// M446 s34 (12-10): SPLIT. The test keepers are seeded + torn down (accounts and every row) on the BOX; the check renders on the EliteDesk:
+//   npx tsx scripts/seeded-edesk.mts m246-smash [args]  (scripts/lib/test-keepers.mts). This file never opens the accounts db.
+const SEED = loadSeed('m246-smash')
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), PHONE = false /* M305 desktop only: the --phone leg is retired */, PART = flag('--part', 'all'), X = Number(flag('--x', '2'))
@@ -35,13 +32,9 @@ const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
 const VIEW = PHONE ? { width: 390, height: 844, deviceScaleFactor: 2 } : { width: 1440, height: 900 }
 const tag = PHONE ? '390' : 'desk'
 
-const keeper = (n: string) => {
-  const a = upsertGoogleAccount(`dummy-m233-${n}`, null, null)
-  if (!a.username) { const c = claimUsername(a.user_id, n); if (!c.ok) throw new Error(`claim ${n}: ${JSON.stringify(c)}`) }
-  return { id: a.user_id, name: a.username ?? n }
-}
+const keeper = (n: string) => seededKeeper(SEED, n)
 const KA = keeper('dummy_m233_a'), KB = keeper('dummy_m233_b')
-const wipe = () => { wipeKeeperSaves(accountsDb(), KA.id, KB.id); for (const t of ['fair_smash', 'fair_smash_tries']) { try { accountsDb().prepare(`DELETE FROM ${t} WHERE user_id IN (?, ?)`).run(KA.id, KB.id) } catch (e) { console.log(`   (wipe ${t}: ${String(e).slice(0, 80)})`) } } }
+const wipe = () => {}   // M446 s34: the box seeds clean keepers and tears them down (seeded-edesk.mts); no db here
 const CHORD = `M246${Math.random().toString(36).slice(2, 7).toUpperCase()}`
 
 /** the bell show's recorder, in the page: every 40 ms it notes the beat log, the score, the crack, the judge line, the shout-out,
@@ -138,7 +131,7 @@ try {
     const open = async (k: { id: string; name: string }, pot: string, seed: string): Promise<Page> => {
       const p = await (await br.createBrowserContext()).newPage(); await p.setViewport(VIEW)
       p.on('pageerror', e => errs.push(`${k.name}: ${String(e).slice(0, 200)}`))
-      await p.setCookie({ name: 'ather_session', value: mintSession(k.id, k.name), domain: new URL(url).hostname, path: '/', httpOnly: true })
+      await p.setCookie({ name: 'ather_session', value: k.cookie, domain: new URL(url).hostname, path: '/', httpOnly: true })
       await p.evaluateOnNewDocument('window.__name = (f) => f')
       await p.evaluateOnNewDocument(RECORDER)
       await p.evaluateOnNewDocument((s: any) => {
@@ -198,7 +191,7 @@ try {
     const st = await pa.evaluate(() => ({ hit: (document.querySelector('[data-smash-hit]') as HTMLElement | null)?.dataset.smashHit, best: (document.querySelector('[data-smash-best]') as HTMLElement | null)?.dataset.smashBest, tries: (document.querySelector('[data-smash-tries]') as HTMLElement | null)?.dataset.smashTries, rows: [...document.querySelectorAll('[data-smash-row]')].map(r => `${(r as HTMLElement).dataset.smashRow}:${(r as HTMLElement).dataset.best}`) }))
     ok(st.hit === ra?.score && st.best === ra?.score && st.tries === '2' && st.rows.includes(`${KA.name}:${ra?.score}`), `2e. back at the panel: the score is A's best, a try spent, on the board (${JSON.stringify(st)})`)
     await pa.screenshot({ path: `${out}/world-${tag}-board.png` })
-    const bBoard = await (await fetch(`${url}/api/fair/smash`, { headers: { cookie: `ather_session=${mintSession(KB.id, KB.name)}` } })).json() as { top: { who: string; best: number; mine: boolean }[] }
+    const bBoard = await (await fetch(`${url}/api/fair/smash`, { headers: { cookie: `ather_session=${KB.cookie}` } })).json() as { top: { who: string; best: number; mine: boolean }[] }
     ok(bBoard.top.some(r => r.who === KA.name && String(r.best) === ra?.score && !r.mine), `2f. keeper B reads the one board and sees A's ${ra?.score}`)
 
     // 3 · lobby, A + B

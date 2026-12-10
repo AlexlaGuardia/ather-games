@@ -15,14 +15,11 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { hubTent, hubTents, fairDoor, tentLabel } from './lib/fair-tent.mts'
-import { wipeKeeperSaves } from './lib/keeper-save.mts'
+import { loadSeed, seededKeeper } from './lib/test-keepers.mts'
 import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
-if (!process.env.ATHER_SESSION_SECRET) {
-  const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
-  if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
-}
-const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/lib/accounts/db')
-const { mintSession } = await import('../src/lib/accounts/session')
+// M446 s34 (12-10): SPLIT. The test keepers are seeded + torn down (accounts and every row) on the BOX; the check renders on the EliteDesk:
+//   npx tsx scripts/seeded-edesk.mts m233-lobby [args]  (scripts/lib/test-keepers.mts). This file never opens the accounts db.
+const SEED = loadSeed('m233-lobby')
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), PHONE = false /* M305 desktop only: the --phone leg is retired */, out = flag('--out', '/tmp/m233lobby') + (PHONE ? '-390' : '-desk')
@@ -31,16 +28,9 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const errs: string[] = [], fails: string[] = []
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails.push(m) }
 
-const keeper = (n: string) => {
-  const a = upsertGoogleAccount(`dummy-m233-${n}`, null, null)
-  if (!a.username) { const c = claimUsername(a.user_id, n); if (!c.ok) throw new Error(`claim ${n}: ${JSON.stringify(c)}`) }
-  return { id: a.user_id, name: a.username ?? n }
-}
+const keeper = (n: string) => seededKeeper(SEED, n)
 const KA = keeper('dummy_m233_a'), KB = keeper('dummy_m233_b')
-const wipe = () => {
-  wipeKeeperSaves(accountsDb(), KA.id, KB.id)
-  for (const t of ['fair_clash', 'fair_smash', 'fair_smash_tries']) { try { accountsDb().prepare(`DELETE FROM ${t} WHERE user_id IN (?, ?)`).run(KA.id, KB.id) } catch (e) { console.log(`   (wipe ${t}: ${String(e).slice(0, 80)})`) } }
-}
+const wipe = () => {}   // M446 s34: the box seeds clean keepers and tears them down (seeded-edesk.mts); no db here
 wipe()
 const CHORD = `M233L${Math.random().toString(36).slice(2, 7).toUpperCase()}`
 const tents = hubTents()
@@ -54,7 +44,7 @@ async function open(k: { id: string; name: string }, pot: string): Promise<Page>
   if (PHONE) await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 })
   else await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${k.name}: ${String(e).slice(0, 200)}`))
-  await p.setCookie({ name: 'ather_session', value: mintSession(k.id, k.name), domain: new URL(url).hostname, path: '/', httpOnly: true })
+  await p.setCookie({ name: 'ather_session', value: k.cookie, domain: new URL(url).hostname, path: '/', httpOnly: true })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((s: any) => {
     if (sessionStorage.getItem('m233l-seeded')) return
@@ -154,7 +144,7 @@ try {
   ok((ra.res === 'won') !== (rb.res === 'won') || (ra.res === 'lost' && rb.res === 'lost'), `2f. at most one keeper reads a win (A ${ra.res}, B ${rb.res})`)
   for (const p of [pa, pb]) { const ex = await p.$('[data-clash-exit]'); if (ex) await p.evaluate(e => (e as HTMLButtonElement).click(), ex) }
   await sleep(3000)
-  const cookie = (k: typeof KA) => ({ cookie: `ather_session=${mintSession(k.id, k.name)}` })
+  const cookie = (k: typeof KA) => ({ cookie: `ather_session=${k.cookie}` })
   const [sa, sb] = await Promise.all([KA, KB].map(async k => (await (await fetch(`${url}/api/fair/clash`, { headers: cookie(k) })).json()) as { won: number[] }))
   const wa = sa.won.includes(easyNo), wb = sb.won.includes(easyNo)
   ok(wa === (ra.res === 'won') && wb === (rb.res === 'won'), `3. the purse went to the champion's keeper only (server: A ${wa}, B ${wb})`)

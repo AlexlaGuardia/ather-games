@@ -80,3 +80,10 @@ export function loadSeed(check: string): SeedFile {
   if (s.check !== check) throw new Error(`seed file is for ${s.check}, not ${check}`)
   return s
 }
+
+/** check side: one seeded keeper by name ({ id, name, cookie }) */
+export function seededKeeper(s: SeedFile, name: string): SeedKeeper {
+  const k = s.keepers.find(x => x.name === name)
+  if (!k) throw new Error(`seed file for ${s.check} has no keeper ${name}`)
+  return k
+}

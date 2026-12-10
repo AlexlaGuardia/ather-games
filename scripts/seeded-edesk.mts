@@ -23,6 +23,11 @@ const SPECS: Record<string, Spec> = {
       db.prepare('INSERT INTO fair_dash (season, user_id, ms, spirit, species, element, stats, at) VALUES (1, ?, ?, ?, ?, ?, ?, ?)').run(k.id, ms, name, sp, 'base', JSON.stringify({ pwr: b.pwr, grd: b.grd, agi: b.agi, vig: b.vig }), Date.now()) }
     ghost(B, 'owl', 'Athowl', 300000); ghost(C, 'turtle', 'Turtle', 300001); ghost(D, 'axolotl', 'Manalotl', 300002)
   } },
+  // the Smash bell (world/lobby part) + the Clash lobby: two keepers; the Clash lessons + the bonded Clash half: one each
+  'm246-smash': { tag: 'm233', names: ['dummy_m233_a', 'dummy_m233_b'] },
+  'm233-lobby': { tag: 'm233', names: ['dummy_m233_a', 'dummy_m233_b'] },
+  'm233-lessons': { tag: 'm233', names: ['dummy_m233_v2c'] },
+  'm238-bonded': { tag: 'm238', names: ['dummy_m238_a'] },
 }
 
 const argv = process.argv.slice(2)

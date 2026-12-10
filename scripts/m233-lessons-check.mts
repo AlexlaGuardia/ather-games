@@ -22,11 +22,11 @@ import { CLASH_SEASON } from '../src/app/shimmer/open/ather/fair-clash-rules'
 import { learnFrom, LESSONS } from '../src/app/shimmer/open/ather/clash-lessons'
 import { knownOf } from '../src/app/shimmer/open/ather/spirit-bond-move'
 import type { Element, Species } from '../src/app/shimmer/spirits/spirit'
-import { wipeKeeperSaves } from './lib/keeper-save.mts'
+import { loadSeed, seededKeeper } from './lib/test-keepers.mts'
 import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
-if (!process.env.ATHER_SESSION_SECRET) { const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m); if (m) process.env.ATHER_SESSION_SECRET = m[1].trim() }
-const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/lib/accounts/db')
-const { mintSession } = await import('../src/lib/accounts/session')
+// M446 s34 (12-10): SPLIT. The test keepers are seeded + torn down (accounts and every row) on the BOX; the check renders on the EliteDesk:
+//   npx tsx scripts/seeded-edesk.mts m233-lessons [args]  (scripts/lib/test-keepers.mts). This file never opens the accounts db.
+const SEED = loadSeed('m233-lessons')
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), outRoot = flag('--out', 'docs/looks/m233-v2c-2026-11-27'), only = flag('--only', '')
@@ -38,11 +38,9 @@ let fails = 0
 const ok = (c: unknown, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const ARGS = ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ARGS })
-const a0 = upsertGoogleAccount('dummy-m233-dummy_m233_v2c', null, null)
-if (!a0.username) { const c = claimUsername(a0.user_id, 'dummy_m233_v2c'); if (!c.ok) throw new Error(`claim: ${JSON.stringify(c)}`) }
-const KA = { id: a0.user_id, name: 'dummy_m233_v2c' }
+const KA = seededKeeper(SEED, 'dummy_m233_v2c')
 // play-clash-fix: her cloud save too (test keeper only): a kept save was pulled over the seeded pot (run 4: P0 found last run's lessons)
-const wipe = () => { accountsDb().prepare('DELETE FROM fair_clash WHERE user_id = ?').run(KA.id); wipeKeeperSaves(accountsDb(), KA.id) }
+const wipe = () => {}   // M446 s34: the box seeds clean keepers and tears them down (seeded-edesk.mts); no db here
 
 // ── the prediction: the ring's run replayed headless (same entrants, bracket, seeds; she learns between her bouts)
 const POT0 = { seed: 'mana_seed_fox', at: 1, bloomed: true, bond: 40 }
@@ -93,7 +91,7 @@ async function main(p: Page, desk: boolean, out: string, errs: string[]): Promis
   console.log(`   tent #${t.no} line-up ${lineup.map(f => f.species).join(',')} · S1 ${S1} learns ${JSON.stringify(p1?.bouts)} · S2 ${S2} ${JSON.stringify(p2?.bouts.map(b => b.tactics))}`)
   if (!S1 || !S2) { ok(false, 'found seeds offline'); return p }
 
-  await p.setCookie({ name: 'ather_session', value: mintSession(KA.id, KA.name), domain: new URL(url).hostname, path: '/', httpOnly: true })
+  await p.setCookie({ name: 'ather_session', value: KA.cookie, domain: new URL(url).hostname, path: '/', httpOnly: true })
   const TUT = { v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: [], gifts: ['pruner', 'spike'], b2: 'none', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
   // seeding (play-clash-fix): the FIRST load seeds her pot + party like m238's Clash phase (no planter: a garden-first run
   // never listed her at the tent sign-up); a garden load sets 'm233-garden' first and gets the planter that holds her.
