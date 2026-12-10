@@ -455,3 +455,4 @@
 - 2026-12-10 06:02 Alex: painted city paths = round spots for normal buildings, big square marks for towers; the build put buildings/gates on the tower squares (-> M360 note).
 - 2026-12-10 06:15 Alex: sometime today run the game-tester agent on an interesting task: use PLANNING MODE (workshop / planning table, plan drafts) and all its features, and report the little bugs; 'it will be able to point out better than i could'.
 - 2026-12-10 06:41 hub (from world-M525look): Brightstead has NO place toast of its own; on its streets the HUD shows the zone 'Spirit Meadows · infected ground'. City place-name toast = new player text -> Magii/lark first.
+- 2026-12-10 08:40 Alex: plan to move the game to STEAM for the beta (wrapper TBD). Asks whether that makes M193 lines moot. Hub: likely not moot (Electron/WebView2 = Chromium+ANGLE, same D3D path) but MORE fixable (we pick the GPU flags in the wrapper). M193 parked low until a Steam build exists.
