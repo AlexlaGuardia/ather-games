@@ -19,8 +19,10 @@ const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: pro
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
 type L = { name: string; x: number; y: number; w: number; h: number }
-type K = { x: number; y: number; r: number; lift: string | null }
-const covers = (l: L, k: K) => k.x + k.r > l.x && k.x - k.r < l.x + l.w && k.y + k.r > l.y - l.h / 2 && k.y - k.r < l.y + l.h / 2
+type K = { x: number; y: number; r: number; lift: boolean }
+const covers = (l: L, k: K, pad = 0) => { const R = k.r + pad; return k.x + R > l.x && k.x - R < l.x + l.w && k.y + R > l.y - l.h / 2 && k.y - R < l.y + l.h / 2 }
+/** two names drawn over each other (walk 3's "R•sage Hold" = Passage printed over Rune Hold) */
+const clash = (ls: L[]) => { const o: string[] = []; for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) { const a = ls[i], b = ls[j]; if (a.x < b.x + b.w && b.x < a.x + a.w && Math.abs(a.y - b.y) < (a.h + b.h) / 2 - 1) o.push(`${a.name}/${b.name}`) } return o }
 
 const p: Page = await (await br.createBrowserContext()).newPage()
 await p.setViewport({ width: 1280, height: 800 })
@@ -47,21 +49,22 @@ await p.evaluate(() => { (window as any).__mapNoLift = true })
 ok(await open(), 'MUT: M opens the continent map')
 const a = await settle()
 ok(!!a.labels && !!a.keeper, `MUT: the map publishes its names + the dot (labels ${a.labels?.length ?? 'none'}, keeper ${JSON.stringify(a.keeper)})`)
-const hitA = (a.labels ?? []).filter(l => a.keeper && covers(l, a.keeper))
+const hitA = (a.labels ?? []).filter(l => a.keeper && covers(l, a.keeper, 2))
 console.log(`MUTATION applied (__mapNoLift): lift=${a.keeper?.lift}; names under the dot: ${JSON.stringify(hitA)}`)
-ok(a.keeper?.lift === null && hitA.length > 0, `MUT (expected): the dot covers a name with the fix off (${hitA.map(l => l.name).join(', ') || 'none: the keeper is not on a town'})`)
-const home = hitA[0]?.name
+ok(a.keeper?.lift === false && hitA.length > 0, `MUT (expected): the dot covers a name with the fix off (${hitA.map(l => l.name).join(', ') || 'none: the keeper is not on a town'})`)
+console.log(`MUT names overprinting: ${JSON.stringify(clash(a.labels ?? []))}`)
+const home = hitA.map(l => l.name)
 await close()
 // ── leg FIX ──
 await p.evaluate(() => { (window as any).__mapNoLift = false })
 ok(await open(), 'FIX: M opens the continent map')
 await p.evaluate(() => { for (const an of document.getAnimations()) try { an.finish() } catch { /* infinite */ } })
 const b = await settle()
-const hitB = (b.labels ?? []).filter(l => b.keeper && covers(l, b.keeper))
-const hb = (b.labels ?? []).find(l => l.name === home)
-ok(!!home && b.keeper?.lift === home, `FIX: the map lifts the home name (${home}; lift=${b.keeper?.lift})`)
-ok(!!b.labels && hitB.length === 0, `FIX: no name under the dot (${JSON.stringify(hitB)})`)
-ok(!!hb && !!b.keeper && hb.y < b.keeper.y && b.keeper.y - hb.y < 30, `FIX: ${home} sits just above the dot (name y ${hb?.y}, dot y ${b.keeper?.y})`)
+const hitB = (b.labels ?? []).filter(l => b.keeper && covers(l, b.keeper, 2))   // 2 px of air: a dot touching the first letter reads as covering it
+ok(home.length > 0 && b.keeper?.lift === true, `FIX: the map re-lays the names at home (${home.join(', ')}; lift=${b.keeper?.lift})`)
+ok(!!b.labels && hitB.length === 0, `FIX: no name under the dot, 2 px of air (${JSON.stringify(hitB)}; all ${JSON.stringify(b.labels)})`)
+for (const h of home) { const hb = (b.labels ?? []).find(l => l.name === h); ok(!!hb && !!b.keeper && hb.y < b.keeper.y && b.keeper.y - hb.y < 45, `FIX: ${h} sits just above the dot (name y ${hb?.y}, dot y ${b.keeper?.y})`) }
+ok(clash(b.labels ?? []).length === 0, `FIX: no two names overprint (${JSON.stringify(clash(b.labels ?? []))})`)
 const el = await p.$('[data-panel="continent-map"]')
 if (el) { await el.screenshot({ path: `${out}/map-at-home-1280.jpg`, type: 'jpeg', quality: 85 }); console.log('shot', `${out}/map-at-home-1280.jpg`) }
 if (b.keeper) {   // a close crop around the dot (CSS px of the box -> page px)

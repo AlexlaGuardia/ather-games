@@ -225,3 +225,25 @@ export function liftLabel(b: LabelBox, kx: number, ky: number, r: number, pad: n
   const hit = kx + R > b.x && kx - R < b.x + b.w && ky + R > b.y - b.h / 2 && ky - R < b.y + b.h / 2
   return hit ? ky - R - b.h / 2 : null
 }
+
+/**
+ * M523 F7 s2: where every name on a map is drawn (its vertical centre), given where the keeper's dot is (null = no dot).
+ * Home is two names on one spot (the Station's "Passage" over "Rune Hold" read "R•sage Hold" in walk 3), so:
+ *   1. names the dot touches stack upward above the dot, nearest first, same left edges;
+ *   2. a name that overprints one already laid moves up above it (a few passes; later names move, earlier stay).
+ */
+export function layLabels(ls: readonly LabelBox[], k: { x: number; y: number; r: number } | null, pad: number): number[] {
+  const ys = ls.map(l => l.y), fixed = ls.map(() => false)
+  if (k) {
+    let top = k.y - k.r - pad
+    const hit = ls.map((l, i) => i).filter(i => liftLabel(ls[i], k.x, k.y, k.r, pad) !== null).sort((a, b) => ls[b].y - ls[a].y)
+    for (const i of hit) { ys[i] = top - ls[i].h / 2; top = ys[i] - ls[i].h / 2; fixed[i] = true }
+  }
+  const ov = (i: number, j: number) => ls[i].x < ls[j].x + ls[j].w && ls[j].x < ls[i].x + ls[i].w && Math.abs(ys[i] - ys[j]) < (ls[i].h + ls[j].h) / 2
+  for (let pass = 0; pass < 4; pass++)
+    for (let i = 0; i < ls.length; i++) {
+      if (fixed[i]) continue
+      for (let j = 0; j < ls.length; j++) if (j !== i && (j < i || fixed[j]) && ov(i, j)) ys[i] = ys[j] - (ls[i].h + ls[j].h) / 2
+    }
+  return ys
+}

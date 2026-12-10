@@ -3,7 +3,7 @@
  * Run: `npx tsx src/app/shimmer/ui/map-label-lift.test.ts`
  * Walk 3 (12-10): the dot at Rune Hold read "R•sage Hold". liftLabel moves a touched name to just above the dot.
  */
-import { liftLabel, type LabelBox } from './map-kit'
+import { liftLabel, layLabels, type LabelBox } from './map-kit'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
 const over = (b: LabelBox, kx: number, ky: number, R: number) => kx + R > b.x && kx - R < b.x + b.w && ky + R > b.y - b.h / 2 && ky - R < b.y + b.h / 2
@@ -22,4 +22,17 @@ ok(liftLabel(name, 150, 200 + name.h / 2 + r + pad - 0.5, r, pad) !== null, 'a d
 ok(liftLabel(name, 95, 200, r, pad) === null, 'the dot ON the town point (left of the name) leaves it')
 ok(liftLabel(name, 150, 230, r, pad) === null, 'a dot below the name leaves it')
 ok(liftLabel(name, 210, 200, r, pad) === null, 'a dot past the name leaves it')
+// ── layLabels: home is two names on one spot (walk 3: Passage printed over Rune Hold = "R•sage Hold") ──
+const clash = (ls: LabelBox[], ys: number[]) => { for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) if (ls[i].x < ls[j].x + ls[j].w && ls[j].x < ls[i].x + ls[i].w && Math.abs(ys[i] - ys[j]) < (ls[i].h + ls[j].h) / 2 - 0.01) return true; return false }
+const rune: LabelBox = { x: 107, y: 200, w: 80, h: 17.6 }, pass: LabelBox = { x: 103, y: 201, w: 58, h: 14.3 }, far: LabelBox = { x: 400, y: 100, w: 60, h: 14.3 }
+const home = [rune, pass, far]
+const y0 = layLabels(home, null, pad)
+ok(!clash(home, y0), `no dot: the two home names do not overprint (${y0.map(v => v.toFixed(1))})`)
+ok(y0[0] === 200 && y0[2] === 100, 'no dot: the first name and a far name stay put')
+const k = { x: 110, y: 200, r }
+const y1s = layLabels(home, k, pad)
+ok(home.every((l, i) => liftLabel({ ...l, y: y1s[i] }, k.x, k.y, r, pad - 0.01) === null), `dot at home: no name under it (${y1s.map(v => v.toFixed(1))})`)
+ok(!clash(home, y1s), 'dot at home: the stacked names do not overprint')
+ok(y1s[0] < 200 && y1s[1] < 200 && y1s[2] === 100, 'dot at home: both home names go above the dot, the far name stays')
+ok(Math.max(200 - y1s[0], 200 - y1s[1]) < r + pad + rune.h + pass.h + 1, 'dot at home: the stack sits right by the dot')
 console.log(fails ? `FAIL (${fails})` : 'ALL PASS'); process.exit(fails ? 1 : 0)

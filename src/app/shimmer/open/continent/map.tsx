@@ -22,7 +22,7 @@ import { useMountSound } from '../shared/ui-sounds'   // M339
 import type { Region } from '../region'
 import { WATER_Y } from '../on-foot'
 import { emptySeen, isSeen, see, loadSeen, saveSeen, CELL, type Seen } from '../../voxel3d/discovery'
-import { drawCloud, drawDoor, drawDoorPinned, drawKeeper, liftLabel, PARCHMENT, ATHER_CLOUD, type LabelBox } from '../../ui/map-kit'
+import { drawCloud, drawDoor, drawDoorPinned, drawKeeper, liftLabel, layLabels, PARCHMENT, ATHER_CLOUD, type LabelBox } from '../../ui/map-kit'
 import { loadFog, walkedShare, WORLD, FOG_CELL, type Fog } from '../ather/explored'
 import { waymarksInWorld } from '../ather/waymarks'
 import { doorsCached } from '../business/doors'
@@ -282,9 +282,9 @@ export function ContinentMap({ map, track, onClose, atherTab = true }: { map: Co
   // M100 (Alex 11-23): drag pans, wheel / pinch zooms about the pointer. The view is applied in the DRAW, not as a CSS
   // scale, so the plate magnifies while every mark, label and the keeper keep their size in real px.
   const pz = usePanZoom(), view = pz.view
-  // M523 F7: the place names as drawn UNLIFTED (canvas px), and the one the keeper's dot sits on, lifted above the dot
+  // M523 F7: the place names as laid UNLIFTED (canvas px), and the keeper's dot (canvas px) while it sits on one of them
   const names = useRef<(LabelBox & { name: string })[]>([])
-  const [lift, setLift] = useState<{ name: string; y: number } | null>(null)
+  const [onName, setOnName] = useState<{ x: number; y: number } | null>(null)
   useMountSound('map-open', 'map-close')   // M339
   // ★ DRAWN AT THE SIZE IT IS SHOWN. A fixed 2× plate was scaled down to fit the screen and its 12px labels came
   // out at 4px; so the canvas takes the displayed size × devicePixelRatio and every label is sized in real px.
@@ -343,19 +343,22 @@ export function ContinentMap({ map, track, onClose, atherTab = true }: { map: Co
     ctx.drawImage(pic.img, ox, oy, c.width * view.k, c.height * view.k)
     // names only where you have been: a label over parchment would tell you what the fog is for not telling
     ctx.textBaseline = 'middle'
-    const laid: (LabelBox & { name: string })[] = []
+    const laid: (LabelBox & { name: string; font: string })[] = []
     for (const p of map.R.meta.places) {
       if (!p.name || !placeSeen(map, p.x, p.z)) continue
       const [x, y0] = T(p.x, p.z), fs = (p.kind === 'city' ? 16 : 13) * dpr
       ctx.font = `${p.kind === 'city' ? 700 : 600} ${fs}px Georgia, serif`
-      laid.push({ name: p.name, x: x + 7 * dpr, y: y0, w: ctx.measureText(p.name).width, h: fs * 1.1 })
-      const y = lift?.name === p.name ? lift.y : y0   // M523 F7: you stand on this town: its name sits above your dot
-      ctx.lineWidth = 3.5 * dpr; ctx.strokeStyle = 'rgba(236,226,198,0.9)'; ctx.strokeText(p.name, x + 7 * dpr, y)
-      ctx.fillStyle = '#2c1a0c'; ctx.fillText(p.name, x + 7 * dpr, y)
+      laid.push({ name: p.name, font: ctx.font, x: x + 7 * dpr, y: y0, w: ctx.measureText(p.name).width, h: fs * 1.1 })
     }
     names.current = laid
+    // M523 F7: names under your dot sit above it, and two names on one spot (home: Passage + Rune Hold) never overprint
+    const ys = layLabels(laid, onName ? { ...onName, r: 5 * dpr } : null, 3 * dpr)
+    laid.forEach((l, i) => {
+      ctx.font = l.font; ctx.lineWidth = 3.5 * dpr; ctx.strokeStyle = 'rgba(236,226,198,0.9)'; ctx.strokeText(l.name, l.x, ys[i])
+      ctx.fillStyle = '#2c1a0c'; ctx.fillText(l.name, l.x, ys[i])
+    })
     // the names as DRAWN, CSS px of the box (the M523 check reads them against data-keeper)
-    c.dataset.labels = JSON.stringify(laid.map(l => { const y = lift?.name === l.name ? lift.y : l.y; return { name: l.name, x: +(l.x / q).toFixed(1), y: +(y / q).toFixed(1), w: +(l.w / q).toFixed(1), h: +(l.h / q).toFixed(1) } }))
+    c.dataset.labels = JSON.stringify(laid.map((l, i) => ({ name: l.name, x: +(l.x / q).toFixed(1), y: +(ys[i] / q).toFixed(1), w: +(l.w / q).toFixed(1), h: +(l.h / q).toFixed(1) })))
     for (const sm of shopMarks(map)) {   // a gun shop: a small inked diamond, no name (the shop has none)
       const [mx, my] = T(sm.x, sm.z), r = 3.2 * dpr
       ctx.save(); ctx.fillStyle = sm.kind === 'courseryard' ? '#8a5a2e' : sm.kind === 'courserlot' ? '#2c5a86' : '#4a4f57'; ctx.strokeStyle = 'rgba(236,226,198,0.95)'; ctx.lineWidth = 1.2 * dpr
@@ -389,7 +392,7 @@ export function ContinentMap({ map, track, onClose, atherTab = true }: { map: Co
       }
     }
     publishStops(c, T, q)
-  }, [map, S, dpr, side, pic, view, lift])
+  }, [map, S, dpr, side, pic, view, onName])
   useEffect(() => {
     const c = marks.current, b = base.current; if (!c || !b) return
     let id = 0
@@ -401,12 +404,11 @@ export function ContinentMap({ map, track, onClose, atherTab = true }: { map: Co
       const [x, y] = map.toPx(t.x, t.z), q = c.width / Math.max(1, c.clientWidth)
       const kx = x * S * view.k + view.x * q, ky = y * S * view.k + view.y * q, r = 5 * dpr
       drawKeeper(ctx, kx, ky, trackHeading(t), r)
-      // M523 F7: the name under your dot lifts above it (re-laid only when that changes; __mapNoLift = the check's mutation leg)
-      let next: { name: string; y: number } | null = null
-      if (!(window as unknown as { __mapNoLift?: boolean }).__mapNoLift)
-        for (const l of names.current) { const ly = liftLabel(l, kx, ky, r, 2 * dpr); if (ly !== null) { next = { name: l.name, y: Math.round(ly) }; break } }
-      setLift(prev => (prev?.name === next?.name && prev?.y === next?.y ? prev : next))
-      c.dataset.keeper = JSON.stringify({ x: +(kx / q).toFixed(1), y: +(ky / q).toFixed(1), r: +((r + 0.75 * dpr) / q).toFixed(1), lift: next?.name ?? null })
+      // M523 F7: a dot on a name re-lays the names above it (only when that changes; __mapNoLift = the check's mutation leg)
+      const on = !(window as unknown as { __mapNoLift?: boolean }).__mapNoLift && names.current.some(l => liftLabel(l, kx, ky, r, 3 * dpr) !== null)
+      const next = on ? { x: Math.round(kx), y: Math.round(ky) } : null
+      setOnName(prev => (prev?.x === next?.x && prev?.y === next?.y ? prev : next))
+      c.dataset.keeper = JSON.stringify({ x: +(kx / q).toFixed(1), y: +(ky / q).toFixed(1), r: +((r + 0.75 * dpr) / q).toFixed(1), lift: !!next })
     }
     id = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(id)
