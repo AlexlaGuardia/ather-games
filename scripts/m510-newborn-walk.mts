@@ -208,7 +208,10 @@ while (Date.now() - T0 < MAX_MS) {
     did('drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car at the Station'); await p.evaluate(() => (window as any).__drive.input({ throttle: 1, steer: 0 })); await waitGameSeconds(clk, 4); await p.evaluate(() => (window as any).__drive.input(null)); await pull()
     const c = await ev<any>('window.__drive.state()'); walked.push({ what: 'drive yard -> Station', m: Math.round(Math.hypot(c.x - station.at.x, c.z - station.at.z)) })
     const sx = station.at.x + sfx * 25, sz = station.at.z + sfz * 25
-    await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.tp(x, z, y, 0), sx, sz, Math.atan2(-(station.at.x - sx), -(station.at.z - sz))); await watch(5); continue
+    await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.tp(x, z, y, 0), sx, sz, Math.atan2(-(station.at.x - sx), -(station.at.z - sz))); await watch(5)
+    // walk 3 diag: what act 3's arrival (spine-courser courserTick: car < 4 m/s within STATION_REACH 70 m of the 'veyra' spot) reads
+    log('act3 diag:', JSON.stringify({ car: await ev('window.__drive.state()'), veyra: await ev("window.__spine.spot('veyra')"), stationSpot: await ev("window.__spine.spot('station')"), door: station.at, running: await ev('window.__spine.running()'), drove: (await S())?.drove }))
+    continue
   }
   if (tgt === 'veyra' || tgt === 'station') {
     if (await ev<string>('window.__drive.foot().mode') === 'drive') { did('get out of the car (seat)'); await p.evaluate(() => (window as any).__drive.seat()); await watch(2) }
