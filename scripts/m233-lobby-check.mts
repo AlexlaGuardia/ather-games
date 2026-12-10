@@ -77,12 +77,20 @@ async function openTent(p: Page, t: typeof easy, panel: string) {
   // Say so when one Esc did not close it (diag, evidence for game-vs-check), then Esc again; a panel that never closes = return false.
   const openPanels = () => p.evaluate(() => [...document.querySelectorAll('[data-panel]')].map(e => (e as HTMLElement).dataset.panel ?? '?'))
   const before = await openPanels()
-  await p.keyboard.press('Escape'); await sleep(500)
-  for (let i = 0; i < 4 && (await openPanels()).length; i++) {
+  // M446 cards (m246's opener): the roster prompt eats keys (stopPropagation) and has no Esc: answer it Not now; the M515 click-to-play
+  // card is no Esc panel either (a canvas click retires it): Esc the rest, then dismissStartCard (it throws loudly if the card stays).
+  if (before.includes('roster-prompt')) {
+    const b = await p.evaluateHandle(() => [...document.querySelectorAll('[data-panel="roster-prompt"] button')].find(e => /Not now/.test((e as HTMLElement).innerText)) ?? null)
+    if (b.asElement()) { await p.evaluate(e => (e as HTMLButtonElement).click(), b.asElement()!); await sleep(800); console.log(`   openTent(${panel}): roster prompt answered Not now`) }
+  }
+  const others = async () => (await openPanels()).filter(x => x !== 'click-to-play')
+  if ((await others()).length) { await p.keyboard.press('Escape'); await sleep(500) }
+  for (let i = 0; i < 4 && (await others()).length; i++) {
     const d = await p.evaluate(() => ({ panels: [...document.querySelectorAll('[data-panel]')].map(e => (e as HTMLElement).dataset.panel), vis: document.visibilityState, focus: document.hasFocus(), active: document.activeElement?.tagName ?? null }))
     console.log(`   openTent(${panel}): Esc #${i + 1} left a panel open (before ${JSON.stringify(before)}; now ${JSON.stringify(d)})`)
     await p.keyboard.press('Escape'); await sleep(800)
   }
+  if (!(await others()).length && (await openPanels()).includes('click-to-play')) await dismissStartCard(p)
   if ((await openPanels()).length) { console.log(`   openTent(${panel}): a panel never closed: ${JSON.stringify(await openPanels())}`); return false }
   const d = fairDoor(t), word = tentLabel(t), back = { x: t.x + Math.sin(t.yaw) * 40, z: t.z + Math.cos(t.yaw) * 40 }
   if ((await A(p, 'zone')) === 'wilds') { await A(p, 'tp', back.x, back.z, 0); await sleep(5000) }
