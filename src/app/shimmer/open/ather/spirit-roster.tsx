@@ -3,7 +3,7 @@
 // bloomed planter in the book), and per spirit: ask along / let roam (the PARTY, up to 8, spirit-party.ts) and call (she
 // comes to the keeper on her own legs). Manages, never stores (glossary > Grimoire; Magii RULED 9b4dfe8): no verb here holds
 // a spirit anywhere. Words on this face are functional UI labels, SIGNED in lark batch 11-23b §A (athernyx 2ac7da7).
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { HearthButton, H } from '../../ui/hearth'
 import { hudSay } from '../shared/hud-say'
 import { speciesOf, homeOf, featuredAt } from './spirit-seeds'
@@ -20,8 +20,11 @@ export { PARTY_FULL_LINE }
 const L = PARTY_UI
 
 const EMPTY: readonly string[] = []
-export function SpiritRoster({ onClose }: { onClose: () => void }) {
+/** M542 s1: `focus` = the spirit picked on the grimoire's bed grid: her row is lit and scrolled into view (the party panel opened on her). */
+export function SpiritRoster({ onClose, focus }: { onClose: () => void; focus?: string }) {
   const on = useSpiritsDev()
+  const focusRow = useRef<HTMLDivElement>(null)
+  useEffect(() => { focusRow.current?.scrollIntoView({ block: 'nearest' }) }, [focus])
   const book = useBook()
   const party = useSyncExternalStore(subscribeParty, partyIds, () => EMPTY)
   const follow = useSyncExternalStore(subscribeFollow, followIds, () => EMPTY)
@@ -46,8 +49,8 @@ export function SpiritRoster({ onClose }: { onClose: () => void }) {
           const [id, pot] = r, featured = featuredAt(book.pots, book.featured, homeOf(id)) === id
           const sp = speciesOf(pot.seed), name = sp ? potFormName(sp, pot) : '?', inP = party.includes(id), withYou = follow.includes(id)
           return (
-            <div key={id} data-roster-spirit={id} data-species={sp ?? ''} data-roster-name={name} data-in-party={inP ? '1' : '0'} data-bed={homeOf(id)} data-featured={featured ? '1' : '0'}
-              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px', borderRadius: 8, background: 'rgba(255,250,240,.6)', boxShadow: 'inset 0 0 0 1px rgba(58,39,22,.14)', fontSize: 13 }}>
+            <div key={id} ref={id === focus ? focusRow : undefined} data-roster-focus={id === focus ? '1' : undefined} data-roster-spirit={id} data-species={sp ?? ''} data-roster-name={name} data-in-party={inP ? '1' : '0'} data-bed={homeOf(id)} data-featured={featured ? '1' : '0'}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px', borderRadius: 8, background: id === focus ? 'rgba(255,226,150,.85)' : 'rgba(255,250,240,.6)', boxShadow: id === focus ? 'inset 0 0 0 2px #d9a441' : 'inset 0 0 0 1px rgba(58,39,22,.14)', fontSize: 13 }}>
               <span style={{ fontWeight: 700, color: H.ink }}>{name}</span>
               <span style={{ fontSize: 11, color: H.inkFaint }}>{withYou ? L.withYou : inP ? L.inParty : L.roaming}</span>
               <span style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>

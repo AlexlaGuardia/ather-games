@@ -62,6 +62,7 @@ import { loadAssign, mayUse } from './train-assign'   // M118 s2: the keeper's a
 import { loadStats, trainedOn } from './spirit-stats'   // M239b: one session a game day
 import { dailyPiece, PIECE_USE } from './training-use'   // M239: the shared occupancy; M239b: today's piece
 import { PlanterPanel, GrimoirePanel, getPots, setPots, settlePlanter, useBook, type BankStore } from './spirit-panels'
+import { litBed, subscribeLitBed } from './grimoire-beds'   // M542 s1: the bed the grimoire has picked, lit
 import { liftPiece } from './piece-lift'
 import { getBoxes, setBoxes, settleSaplingBox, PottedSapling, SaplingBoxSection, boxPromptTag } from './planter-box-view'   // M113 s1
 import { isPlanterBox } from './planter-box'   // M242 s1: box styles
@@ -1524,7 +1525,21 @@ function SpiritPlanterBody({ id }: { id?: string }) {
     {pot && <group ref={sprout} position={[0, 0.52, 0]}><mesh position-y={0.12}><cylinderGeometry args={[0.015, 0.02, 0.24, 5]} /><meshLambertMaterial color="#9ad06a" /></mesh><mesh position={[0.05, 0.22, 0]} rotation-z={-0.8}><sphereGeometry args={[0.05, 6, 4]} /><meshLambertMaterial color="#b6e27e" /></mesh><mesh position={[-0.05, 0.18, 0]} rotation-z={0.8}><sphereGeometry args={[0.045, 6, 4]} /><meshLambertMaterial color="#b6e27e" /></mesh></group>}
     {shown.map(k => <PlanterSpirit key={k} id={k} />)}
     {home.length > 0 && <pointLight position-y={1.0} color={f.glow} intensity={0.6} distance={3} />}
+    {id && <BedLit id={id} />}
   </>
+}
+/** M542 s1: the bed picked on the grimoire's orb column, lit in the world while the panel has it (grimoire-beds.ts).
+ *  Unlit meshes only: a light added or taken away recompiles every lit material in the scene (a hitch on each orb pick). */
+function BedLit({ id }: { id: string }) {
+  const on = useSyncExternalStore(subscribeLitBed, litBed, () => null) === id
+  const beam = useRef<THREE.Mesh>(null)
+  useEffect(() => { if (!on) return; const w = window as unknown as { __bedLit?: string | null }; w.__bedLit = id; return () => { if (w.__bedLit === id) w.__bedLit = null } }, [on, id])
+  useFrame(({ clock }) => { const m = beam.current; if (m) (m.material as THREE.MeshBasicMaterial).opacity = 0.22 + 0.1 * Math.sin(clock.elapsedTime * 3) })
+  if (!on) return null
+  return <group>
+    <mesh ref={beam} position-y={1.9} renderOrder={2}><cylinderGeometry args={[0.32, 0.5, 3.2, 16, 1, true]} /><meshBasicMaterial color="#ffd27a" transparent opacity={0.25} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} /></mesh>
+    <mesh position-y={0.66} rotation-x={-Math.PI / 2}><ringGeometry args={[0.5, 0.62, 28]} /><meshBasicMaterial color="#ffe3a0" transparent opacity={0.85} depthWrite={false} /></mesh>
+  </group>
 }
 /** M122: one spirit at home on her planter (was inline in SpiritPlanterBody): her species' model and roam, or the gold orb. */
 function PlanterSpirit({ id }: { id: string }) {
@@ -2652,7 +2667,7 @@ function PiecePanel({ id, owned, onClose }: { id: string; owned: ReadonlySet<str
   )
   // M106 (Alex 11-23): the planter's Turn became TEND (inside PlanterPanel); turning it stays a placing act (R / E hold / the bar's Turn)
   if (f.spirit === 'planter') return <PlanterPanel pieceId={id} onClose={onClose} bank={PLANTER_BANK} footer={<span data-act="pickup-piece"><HearthButton small onClick={pickUp}>Pick up</HearthButton></span>} />   // M76
-  if (f.spirit === 'pedestal') return <GrimoirePanel onClose={onClose} footer={spiritFooter} />            // M76
+  if (f.spirit === 'pedestal') return <GrimoirePanel onClose={onClose} footer={spiritFooter} planters={w.pieces.filter(q => q.item === 'spirit_planter').map(q => q.id)} />            // M76; M542 s1 the beds
   if (f.cradle) return <CradlePanel id={id} name={f.name} onClose={onClose} footer={spiritFooter} />   // BETA M333
   if (f.alc && brewing && !brewing.poured) return <BrewingPanel station={f.alc} onClose={onClose} />   // M57 s3b: a brewing is open here
   if (f.alc) return (
@@ -2763,7 +2778,7 @@ export function PlacingBar({ owned }: { owned: ReadonlySet<string> }) {
   if (!p) return null
   const fine = p.kind === 'piece' || p.kind === 'chest'   // M98: snap + turn step chips
   const book = p.kind === 'piece' && p.item === 'grimoire_pedestal'
-  if (reading && book) return <GrimoirePanel onClose={() => setReading(false)} footer={null} />
+  if (reading && book) return <GrimoirePanel onClose={() => setReading(false)} footer={null} planters={getW().pieces.filter(q => q.item === 'spirit_planter').map(q => q.id)} />
   const btn: React.CSSProperties = { border: 0, borderRadius: 999, padding: '10px 16px', font: '700 13px system-ui', cursor: 'pointer', background: 'rgba(255,250,235,.95)', color: H.ink, boxShadow: '0 2px 8px rgba(0,0,0,.25)' }
   return (
     <div data-placing={p.kind} style={{ position: 'fixed', left: '50%', bottom: 'max(230px, 27vh)', transform: 'translateX(-50%)', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', width: 'max-content', maxWidth: 'calc(100vw - 32px)', gap: 8, zIndex: 40, pointerEvents: 'auto' }}>

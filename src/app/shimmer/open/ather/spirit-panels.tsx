@@ -15,12 +15,13 @@ import { GAME_DAY_MS } from './nodes'
 import { loadBook, saveBook, see, seenCount, baseCount, formCount, syncForms, freshBook, type Book, type Page } from './grimoire-book'
 import { secondFormName } from '../../spirits/evolution'
 import { ELEMENT_LABEL } from './second-form-view'
-import { awakenedName } from './spirit-awaken'
+import { awakenedName, potFormName } from './spirit-awaken'
 import { SPIRIT_ART } from '../../voxel3d/spirit-art'
 import { FORM_PAGE_UI, formPageArtKey, formSeenLine } from './grimoire-form-pages'
 import { GRIMOIRE_SIZE } from './plot'
 import { SpiritRoster } from './spirit-roster'
 import { BED_UI } from './planter-lines'
+import { bedOrder, keepPicked, orbOffset, setLitBed, grimoireV2On } from './grimoire-beds'   // M542 s1
 import { TEND_REFUSED, bloomedToast, TENDED, tendAgainIn } from './lines-30a'   // SIGNED batch 11-30a T2-T4
 
 // ── the book store (one per keeper; ripens every pot whose time has come on every read) ───────────────────────────
@@ -190,18 +191,35 @@ export function PlanterPanel({ pieceId, onClose, footer, bank }: { pieceId: stri
   )
 }
 
-/** E at the grimoire pedestal: the pages in discovery order, then the empty ones. */
-export function GrimoirePanel({ onClose, footer }: { onClose: () => void; footer: React.ReactNode }) {
-  const b = useBook(), m = useManifest()
+/** E at the grimoire pedestal. M542 s1: behind ?grimoire=2 (or the owner) the panel is by BED (GrimoireByBed); else the book.
+ *  `planters` = the spirit_planter pieces standing in the garden (workshop.tsx owns the works; importing it here is a cycle). */
+export function GrimoirePanel({ onClose, footer, planters = [] }: { onClose: () => void; footer: React.ReactNode; planters?: readonly string[] }) {
+  const owner = useOwner()
+  return grimoireV2On(owner) ? <GrimoireByBed onClose={onClose} footer={footer} planters={planters} /> : <GrimoireBook onClose={onClose} footer={footer} />
+}
+/** The book face (M76): the pages in discovery order, then the empty ones; the roster under it. */
+function GrimoireBook({ onClose, footer }: { onClose: () => void; footer: React.ReactNode }) {
   useEffect(() => { ripenBook() }, [])
+  return (
+    <HearthFrame title="Grimoire" maxWidth={460} onClose={onClose} fixed dataPanel="grimoire">
+      <div style={{ padding: '26px 16px 14px', display: 'grid', gap: 12 }}>
+        <BookPages />
+        <SpiritRoster onClose={onClose} />{/* M109 s3: the roster face (every keeper since M123 s2) */}
+        {footer}
+      </div>
+    </HearthFrame>
+  )
+}
+/** The pages grid + the open page (the book face; M542 s1 also the tablet's interim centre until the field journal, s2). */
+function BookPages() {
+  const b = useBook(), m = useManifest()
   // M203: the base capacity (10 / 15 / 25, from base pages) plus one page per form taken (the slots drawn; the TIERS count
   // every page, base and form: seenCount, M203 s2)
   const size = GRIMOIRE_SIZE(baseCount(b)) + formCount(b)
   const [open, setOpen] = useState<number | null>(null)
   const page = open !== null ? b.pages[open] : null, card = page && m ? m[nameOf(page.species)] : null
   return (
-    <HearthFrame title="Grimoire" maxWidth={460} onClose={onClose} fixed dataPanel="grimoire">
-      <div style={{ padding: '26px 16px 14px', display: 'grid', gap: 12 }}>
+      <>
         <div data-grimoire-count={seenCount(b)} data-grimoire-base={baseCount(b)} data-grimoire-forms={formCount(b)} style={{ fontSize: 13, color: H.inkSoft, fontVariantNumeric: 'tabular-nums' }}>{b.pages.length} / {size} pages</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
           {Array.from({ length: size }, (_, i) => {
@@ -227,8 +245,74 @@ export function GrimoirePanel({ onClose, footer }: { onClose: () => void; footer
             {card && !page.form && page.stage === 'bonded' && card.entry && <div style={{ fontSize: 13 }}>{card.entry}</div>}
           </div>
         )}
-        <SpiritRoster onClose={onClose} />{/* M109 s3: the roster face (every keeper since M123 s2) */}
-        {footer}
+      </>
+  )
+}
+
+// ── M542 s1 (Alex 12-10 eve, layout RULED): THE GRIMOIRE BY BED ─────────────────────────────────────────────────────────
+// Centre = one bed's grid (bed 1 first): the spirits that bloomed there; a spirit opens the party (the roster) on her.
+// Right column = the grimoire tablet on top, then one numbered orb per bed in a vertical zigzag, the picked one lit like a
+// tab; the picked bed is lit in the world while the panel is open (grimoire-beds.ts › setLitBed, workshop.tsx draws it).
+// The tablet's centre is the book for now: the field journal is s2. New words here are placeholders (@lark): EMPTY_BED, NO_BEDS.
+export const GRIMOIRE_BED_UI = { emptyBed: 'Nothing has bloomed in this bed yet.', noBeds: 'No spirit beds stand in this garden yet.' } as const
+type BedView = { k: 'bed' } | { k: 'party'; focus: string } | { k: 'journal' }
+const BED_COLS = 7
+function GrimoireByBed({ onClose, footer, planters }: { onClose: () => void; footer: React.ReactNode; planters: readonly string[] }) {
+  const b = useBook(), m = useManifest()
+  useEffect(() => { ripenBook() }, [])
+  const beds = bedOrder(b.pots, planters)
+  const [want, setWant] = useState<string | null>(null), [view, setView] = useState<BedView>({ k: 'bed' })
+  const picked = keepPicked(beds, want), n = picked ? beds.indexOf(picked) + 1 : 0
+  useEffect(() => { setLitBed(picked) }, [picked])
+  useEffect(() => () => setLitBed(null), [])
+  const home = picked ? spiritsAt(b.pots, picked) : [], growing = picked ? growingIn(b.pots, picked) : undefined
+  const pick = (id: string) => { setWant(id); setView({ k: 'bed' }) }
+  return (
+    <HearthFrame title="Grimoire" maxWidth={580} onClose={onClose} fixed dataPanel="grimoire">
+      <div data-grimoire-v2 data-view={view.k} style={{ padding: '26px 16px 14px', display: 'grid', gap: 12 }}>
+        <div style={{ display: 'flex', gap: 14, alignItems: 'stretch' }}>
+          <div data-grimoire-centre style={{ flex: 1, minWidth: 0, minHeight: 300, display: 'grid', alignContent: 'start', gap: 10 }}>
+            {view.k === 'journal' && <div data-journal-placeholder style={{ display: 'grid', gap: 12 }}><BookPages /></div>}
+            {view.k === 'party' && <SpiritRoster onClose={onClose} focus={view.focus} />}
+            {view.k === 'bed' && !picked && <div data-bed-none style={{ fontSize: 13, fontStyle: 'italic', color: H.inkFaint }}>{GRIMOIRE_BED_UI.noBeds}</div>}
+            {view.k === 'bed' && picked && <>
+              <div data-bed-view={picked} data-bed-n={n} data-bed-count={home.length} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <span style={{ fontWeight: 700 }}>{BED_UI.group(n)}</span>
+                <span style={{ fontSize: 13, color: H.inkSoft, fontVariantNumeric: 'tabular-nums' }}>{home.length} / {BED_RECORD_MAX}</span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${BED_COLS}, 1fr)`, gap: 5, maxHeight: 250, overflowY: 'auto' }}>
+                {Array.from({ length: BED_RECORD_MAX }, (_, i) => {
+                  const k = home[i], pot = k ? b.pots[k] : undefined, sp = pot ? speciesOf(pot.seed) : null, card = sp && m ? m[nameOf(sp)] : null
+                  if (k && sp) return <button key={i} type="button" data-bed-spirit={k} data-species={sp} title={potFormName(sp, pot!)} onClick={() => setView({ k: 'party', focus: k })}
+                    style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>
+                    <Well size={46}>{card ? <img src={card.img} alt={potFormName(sp, pot!)} width={36} height={36} style={{ objectFit: 'contain' }} /> : <span style={{ fontSize: 11, color: H.inkSoft }}>{i + 1}</span>}</Well>
+                  </button>
+                  if (i === home.length && growing) return <div key={i} data-bed-growing style={{ opacity: 0.55 }}><Well size={46}><img src={seedIcon(growing.seed)} alt={SEED_NAME} width={30} height={30} /></Well></div>
+                  return <div key={i} data-bed-slot="empty" style={{ opacity: 0.35 }}><Well size={46}>{null}</Well></div>
+                })}
+              </div>
+              {!home.length && <div style={{ fontSize: 13, fontStyle: 'italic', color: H.inkFaint }}>{GRIMOIRE_BED_UI.emptyBed}</div>}
+            </>}
+          </div>
+          <div data-grimoire-rail style={{ width: 66, flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, borderLeft: `1px solid ${H.inkSoft}33`, paddingLeft: 8 }}>
+            <button type="button" data-act="grimoire-tablet" data-on={view.k === 'journal' ? '1' : '0'} aria-label="Grimoire" title="Grimoire" onClick={() => setView(v => v.k === 'journal' ? { k: 'bed' } : { k: 'journal' })}
+              style={{ border: 0, borderRadius: 10, padding: 4, marginBottom: 8, cursor: 'pointer', alignSelf: 'center', background: view.k === 'journal' ? 'rgba(255,214,120,.9)' : 'rgba(255,250,235,.7)', boxShadow: view.k === 'journal' ? '0 0 10px 2px rgba(255,200,90,.7), inset 0 0 0 1px #b8862c' : 'inset 0 0 0 1px rgba(58,39,22,.25)' }}>
+              <svg width={34} height={38} viewBox="0 0 34 38" aria-hidden="true"><path d="M5 3h20l4 4v28H5z" fill="#cdb48a" stroke="#5a3d22" strokeWidth={1.6} strokeLinejoin="round" /><path d="M25 3v4h4" fill="none" stroke="#5a3d22" strokeWidth={1.4} /><circle cx={17} cy={15} r={5} fill="none" stroke="#7a5428" strokeWidth={1.4} /><path d="M10 25h14M10 29h10" stroke="#7a5428" strokeWidth={1.4} strokeLinecap="round" /></svg>
+            </button>
+            {beds.map((id, i) => {
+              const on = id === picked && view.k !== 'journal'
+              return <button key={id} type="button" data-bed-orb={id} data-bed-n={i + 1} data-lit={on ? '1' : '0'} aria-label={BED_UI.group(i + 1)} title={BED_UI.group(i + 1)} onClick={() => pick(id)}
+                style={{ position: 'relative', marginLeft: orbOffset(i), marginTop: i ? -4 : 0, width: 32, height: 32, borderRadius: '50%', border: 0, padding: 0, cursor: 'pointer', font: '800 13px system-ui', fontVariantNumeric: 'tabular-nums',
+                  color: on ? '#4a2a08' : H.ink, transform: on ? 'scale(1.14)' : undefined, transition: 'transform .12s, box-shadow .12s',
+                  background: on ? 'radial-gradient(circle at 35% 30%, #fff6cf, #f2c55a 55%, #c98a22)' : 'radial-gradient(circle at 35% 30%, #fffaf0, #e8dcc4 60%, #c9b896)',
+                  boxShadow: on ? '0 0 12px 3px rgba(255,196,80,.8), inset 0 0 0 1.5px #9a6a1a' : 'inset 0 0 0 1px rgba(58,39,22,.3), 0 1px 2px rgba(0,0,0,.2)' }}>
+                {on && <span aria-hidden="true" style={{ position: 'absolute', right: '100%', top: '50%', width: 8 + orbOffset(i), height: 3, marginTop: -1.5, background: '#e3ad45', borderRadius: 2 }} />}
+                {i + 1}
+              </button>
+            })}
+          </div>
+        </div>
+        {footer && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{footer}</div>}
       </div>
     </HearthFrame>
   )
