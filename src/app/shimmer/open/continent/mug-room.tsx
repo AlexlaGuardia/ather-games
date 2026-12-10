@@ -9,7 +9,8 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useInterior } from '../shared/interior-mode'
-import { dealMugMatch, isMyTurn, myDraw, myDiscard, myCall, canICall, rigMadeHand, npcStep, promptOf, MUG_PROMPT, MUG_RULES, type MugMatch } from './mug-match'
+import { useIsOwner } from '../../../_components/useIsOwner'
+import { dealMugMatch, isMyTurn, myDraw, myDiscard, myCall, canICall, rigMadeHand, rigHookAllowed, npcStep, promptOf, MUG_PROMPT, MUG_RULES, type MugMatch } from './mug-match'
 import { TUTORIAL_COPY } from '../../../magii/lib/tutorial'
 import { ELEMENTS } from '../../../magii/lib/data'
 import { cardArt, chipSrc } from '../../../magii/lib/card-face2'
@@ -197,9 +198,8 @@ function LanternWell({ onClose, buyIn }: { onClose: () => void; buyIn: number })
       /** s3: each stand-in's head on screen, css px (a check reads that every seated player is in view and not under the cards) */
       heads: headPx,
       /** s4: the table's own match (shared engine): a check reads the deal, the turn and the buy-in */
-      /** s6: a CHECK hook: on your discard step, rig a made hand so the Call Magi button can be proved (nothing saved, no Marks) */
-      rigMade: () => setMatch(m => ({ ...m, state: rigMadeHand(m.state) })),
-      match: () => { const m = matchRef.current, g = m.state; return { buyIn: m.buyIn, phase: g.phase, turn: g.turn, current: g.currentPlayer, turnPhase: g.turnPhase, hand: g.players[0].hand.length, names: g.players.map(p => p.name), deck: g.deck.length, winner: g.winner, canCall: canICall(g) } },
+      /** s6 rigMade (the check's made hand) is added below only for the owner / a dev server (s7) */
+      match: () => { const m = matchRef.current, g = m.state; return { buyIn: m.buyIn, phase: g.phase, turn: g.turn, current: g.currentPlayer, turnPhase: g.turnPhase, hand: g.players[0].hand.length, handRunes: g.players[0].hand.map(c => c.rune), runes: [...new Set([...g.deck, ...g.players.flatMap(p => [...p.hand, ...p.discardPile])].map(c => c.rune))], names: g.players.map(p => p.name), deck: g.deck.length, winner: g.winner, canCall: canICall(g) } },
     }
     return () => {
       cancelAnimationFrame(raf); window.removeEventListener('resize', onResize)
@@ -208,6 +208,13 @@ function LanternWell({ onClose, buyIn }: { onClose: () => void; buyIn: number })
       r.dispose(); r.domElement.remove()
     }
   }, [])
+  // s6/s7: a CHECK hook: on your discard step, rig a made hand so the Call Magi button can be proved (nothing saved, no Marks).
+  // The owner's / a dev server's only (s7, 12-10 review): a prod visitor with ?mugroom=1 has no rigMade.
+  const rigOk = rigHookAllowed(useIsOwner())
+  useEffect(() => {
+    const h = (window as unknown as { __mugRoom?: Record<string, unknown> }).__mugRoom; if (!h) return
+    if (rigOk) h.rigMade = () => setMatch(m => ({ ...m, state: rigMadeHand(m.state) })); else delete h.rigMade
+  }, [rigOk])
   const me = st.players[0], mine = isMyTurn(st)
   return (
     <div data-panel="card-table" data-mug="room" className="fixed inset-0 z-[130] bg-black">
@@ -232,20 +239,22 @@ function LanternWell({ onClose, buyIn }: { onClose: () => void; buyIn: number })
       <div data-testid="mug-hand" className="absolute inset-x-0 bottom-[3vh] flex items-end justify-center gap-2">
         <button type="button" data-testid="mug-deck" aria-label="deck" disabled={!(mine && st.turnPhase === 'draw')}
           onClick={() => setMatch(m => ({ ...m, state: myDraw(m.state) }))}
-          className={`mr-6 flex h-[120px] w-[84px] flex-col items-center justify-center rounded-lg border-2 bg-[#1b1033] font-mono text-xs text-violet-200 ${mine && st.turnPhase === 'draw' ? 'border-cyan-200 shadow-[0_0_24px_rgba(127,227,255,0.8)] hover:-translate-y-1' : 'border-violet-400/40 opacity-70'}`}>
+          className={`mr-6 flex h-[120px] w-[92px] flex-col items-center justify-center rounded-lg border-2 bg-[#1b1033] font-mono text-xs text-violet-200 ${mine && st.turnPhase === 'draw' ? 'border-cyan-200 shadow-[0_0_24px_rgba(127,227,255,0.8)] hover:-translate-y-1' : 'border-violet-400/40 opacity-70'}`}>
           <svg viewBox="0 0 24 24" className="mb-1 h-8 w-8 fill-violet-400/70"><path d="M12 2l3 7h7l-5.5 4.5 2 7.5L12 16.5 5.5 21l2-7.5L2 9h7z" /></svg>{st.deck.length}
         </button>
         {me.hand.map((c, i) => {
           const can = mine && st.turnPhase === 'discard'
           return (
             <button key={c.id} type="button" data-testid="mug-card" disabled={!can} onClick={() => setMatch(m => ({ ...m, state: myDiscard(m.state, i) }))}
-              className={`flex h-[120px] w-[84px] flex-col justify-between rounded-lg border-2 bg-[#120c22]/95 p-1.5 text-left transition ${can ? 'hover:-translate-y-2 cursor-pointer' : ''}`}
+              className={`flex h-[120px] w-[92px] flex-col justify-between rounded-lg border-2 bg-[#120c22]/95 p-1.5 text-left transition ${can ? 'hover:-translate-y-2 cursor-pointer' : ''}`}
               style={{ borderColor: ELEMENTS[c.element].color, boxShadow: `0 0 12px ${ELEMENTS[c.element].color}55` }}>
               {/* s6: the corner mark is the rune (the shared R1 chip), the creature is the spirit (the shared C art, in a window:
                   the table's own frame + names, not the phone app's full-bleed face) */}
-              <span className="flex items-center gap-1">
+              {/* s7: the rune name shows in full beside the chip (Lightning / Illuminate / Metallurgy were cut to 'Lightn…'): a wider
+                  card + a tighter name, never truncated (the check measures every rune name in the deck in this slot) */}
+              <span className="flex items-center gap-[3px]">
                 <img src={chipSrc(c.rune)} alt="" data-testid="mug-card-rune" data-rune={c.rune} draggable={false} className="h-[18px] w-[18px] shrink-0 select-none" style={{ filter: 'drop-shadow(0 1px 1.5px rgba(0,0,0,0.85))' }} />
-                <span className="truncate text-[11px] font-bold leading-tight" style={{ color: ELEMENTS[c.element].color }}>{c.rune}</span>
+                <span data-testid="mug-card-rune-name" className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-[10px] font-bold leading-tight tracking-tight" style={{ color: ELEMENTS[c.element].color }}>{c.rune}</span>
               </span>
               <span className="relative mx-auto my-0.5 h-[60px] w-[64px] overflow-hidden rounded-md border" style={{ borderColor: `${ELEMENTS[c.element].color}66`, background: `radial-gradient(ellipse at 50% 45%, ${ELEMENTS[c.element].color}40, #120c22 75%)` }}>
                 {cardArt(c.spirit, c.element) && <img src={cardArt(c.spirit, c.element)!} alt="" data-testid="mug-card-art" draggable={false} className="h-full w-full select-none object-cover" />}

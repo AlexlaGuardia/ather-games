@@ -255,7 +255,9 @@ function endGame(state: GameState, callerId: number | null, announceCall = true)
   } else if (callerId === null) {
     next.log = [...next.log, 'The deck is empty. Most points wins.']
   }
-  next.log = [...next.log, `${next.players[winnerId].name} wins with ${next.scores[winnerId]} points!`]
+  // lark 12-06a :258 (Magi log grammar): the player is 'You win', a regular '<Name> wins'
+  const wName = next.players[winnerId].name
+  next.log = [...next.log, `${wName === 'You' ? 'You win' : `${wName} wins`} with ${next.scores[winnerId]} points!`]
   return next
 }
 

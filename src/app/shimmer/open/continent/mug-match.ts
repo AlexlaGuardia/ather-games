@@ -63,6 +63,12 @@ export function promptOf(s: GameState): string {
   return s.turnPhase === 'draw' ? MUG_PROMPT.draw : MUG_PROMPT.discard
 }
 
+/** s7: the rigMade check hook is the OWNER's (or a local dev server's), never a visitor's: prod with ?mugroom=1 alone has no
+ *  rigMade (12-10 review: anyone could win a table with one console call). Same rule as the ?tune=1 gate (shared/tune-gate.ts). */
+export function rigHookAllowed(isOwner: boolean, nodeEnv: string | undefined = process.env.NODE_ENV): boolean {
+  return isOwner === true || nodeEnv !== 'production'
+}
+
 /** s6: a CHECK hook (window.__mugRoom.rigMade): on your discard step, swap three made sets into your hand from your own cards
  *  and the deck (the cards you give up go to the bottom of the deck, so the table still holds the same 96), so a check can see
  *  the Call Magi button on a made hand without playing a whole match. Unchanged when it is not your discard step or no three

@@ -7,6 +7,8 @@
 // the panel through JOIN into the room, a hand of eight; you draw + discard and the regulars play the turn back to you.
 // s5: HOW TO PLAY = the five signed rules slides (lark 12-10b) with Next/Done; the room prompts say Click, not Tap.
 // s6: every dealt card has its rune corner mark + the creature art; the Call Magi button shows on a made hand (rigged by a check hook) and one click wins.
+// s7: every rune name in the deck fits its card label in full (no ellipsis); a visitor's room has NO rigMade; then the owner leg
+//   (OWNER_KEY, the EliteDesk's owner.env) re-enters as owner, rigMade is there, and the rigged Call shows 'You win with N points!' (lark 12-06a).
 // Flag off is the old M345 check (scripts/m345-card-table-check.mts --leg builder).
 //   npx tsx scripts/m345-mugroom-check.mts [--url https://ather.games] [--gl d3d12|swiftshader] [--out dir] [--b64 1]
 import puppeteer from 'puppeteer-core'
@@ -206,8 +208,25 @@ try {
   })) as { rune: string; runeSrc: string; runeOk: boolean; art: boolean; artSrc: string; text: string }[]
   ok(faces.length === 9 && faces.every(f => f.runeOk && f.runeSrc === `/open/icons/chip-${f.rune.toLowerCase()}.svg` && f.text.includes(f.rune)), `a rune corner mark on every dealt card (${faces.map(f => `${f.rune}:${f.runeOk ? 'ok' : 'MISSING'}`).join(' ')})`)
   ok(faces.every(f => f.art && /^\/magii\/c\/[a-z]+_(mana|storm|earth|water)\.webp$/.test(f.artSrc)), `the creature on every dealt card (shared C art, not the non-commercial old PNGs) (${faces.filter(f => !f.art).length} missing)`)
-  const handBox = await p.evaluate(() => { const r = document.querySelector('[data-testid="mug-hand"]')!.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } })
-  try { await p.screenshot({ path: `${out}/f2-hand-closeup.jpg`, type: 'jpeg', quality: 90, clip: { x: Math.max(0, handBox.x + handBox.w / 2 - 520), y: Math.max(0, handBox.y - 20), width: 1040, height: Math.min(800 - Math.max(0, handBox.y - 20), handBox.h + 40) } }); shots.push('f2-hand-closeup.jpg') } catch { /* slow frame */ }
+  // s7: every rune name shows IN FULL beside its chip (s6 review: 'Lightn…', 'Temp…'): each dealt label fits its slot, and every rune
+  // name in the deck is measured in that same slot (put in, measured, put back), not only the nine dealt
+  const fit = await p.evaluate(() => {
+    const els = [...document.querySelectorAll('[data-testid="mug-card-rune-name"]')] as HTMLElement[]
+    const over = (e: HTMLElement) => e.scrollWidth > e.clientWidth || getComputedStyle(e).textOverflow === 'ellipsis'
+    const dealt = els.map(e => ({ rune: e.textContent ?? '', cut: over(e), w: e.clientWidth, sw: e.scrollWidth }))
+    const slot = els[0], keep = slot?.textContent ?? '', runes = ((window as any).__mugRoom.match().runes ?? []) as string[]
+    const deck = runes.map(r => { slot.textContent = r; return { rune: r, cut: over(slot), w: slot.clientWidth, sw: slot.scrollWidth } })
+    if (slot) slot.textContent = keep
+    return { dealt, deck }
+  }) as { dealt: { rune: string; cut: boolean; w: number; sw: number }[]; deck: { rune: string; cut: boolean; w: number; sw: number }[] }
+  ok(fit.dealt.length === 9 && fit.dealt.every(f => !f.cut && f.rune.length > 0), `no dealt card's rune name is cut (${fit.dealt.map(f => `${f.rune} ${f.sw}/${f.w}`).join(', ')})`)
+  ok(fit.deck.length === 8 && fit.deck.some(f => f.rune === 'Lightning') && fit.deck.some(f => f.rune === 'Tempest') && fit.deck.every(f => !f.cut), `every rune name in the deck fits the card label in full (${fit.deck.map(f => `${f.rune} ${f.sw}/${f.w}${f.cut ? ' CUT' : ''}`).join(', ')})`)
+  const closeup = async (name: string) => {
+    const hb = await p.evaluate(() => { const r = document.querySelector('[data-testid="mug-hand"]')!.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } })
+    const y = Math.max(0, hb.y - 20)
+    try { await p.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 90, clip: { x: 20, y, width: 1240, height: Math.min(800 - y, hb.h + 40) } }); shots.push(`${name}.jpg`) } catch { /* slow frame */ }
+  }
+  await closeup('f2-hand-closeup')
   await p.click('[data-testid="mug-card"]:nth-of-type(2)'); await sleep(300)
   const m2 = await p.evaluate(() => (window as W).__mugRoom.match()) as any
   ok(m2.hand === 8 && m2.current === 1, `a card tapped is discarded and Renna is up (${m2.hand}, seat ${m2.current})`)
@@ -218,9 +237,40 @@ try {
   const m3 = await p.evaluate(() => (window as W).__mugRoom.match()) as any
   ok(back && (m3.phase === 'game-over' || (m3.hand === 8 && m3.turnPhase === 'draw')), `the three regulars play and the turn comes back to you (${JSON.stringify(m3)})`)
   await shot(p, 'h-back')
-  // s6: the Call Magi button on a MADE hand: draw, rig three sets into the hand (__mugRoom.rigMade, a check hook), the button shows; one click wins the table
-  ok(m3.phase === 'playing' && m3.current === 0 && m3.turnPhase === 'draw', `made-hand leg: it is your draw (${m3.phase}, seat ${m3.current}); a regular winning the lap first ends this leg`)
-  if (m3.phase === 'playing') {
+  // s7: rigMade is the owner's check hook, never a visitor's (s6 review: live for anyone with ?mugroom=1). This page is a visitor.
+  await sleep(2500)   // past the room's /api/owner answer
+  const vis = await p.evaluate(() => { const h = (window as W).__mugRoom; return { hook: !!h, rig: !!h && 'rigMade' in h } }) as { hook: boolean; rig: boolean }
+  ok(vis.hook && !vis.rig, `a visitor's room has no rigMade (hook ${vis.hook}, rigMade ${vis.rig})`)
+  await p.click('[data-testid="card-table-leave"]')
+  ok(await poll(async () => p.evaluate(() => !document.querySelector('[data-panel="card-table"]') && !(window as W).__mugRoom), 10000), 'Leave gets up: the room is gone')
+  // s7: the OWNER leg (OWNER_KEY: the EliteDesk's owner.env): the owner cookie in this same context, back to the table, and the
+  // rigMade hook is there. Re-deal (Leave, E, PLAY) until your hand holds Lightning and Tempest for the close-up (Alex's look).
+  const KEY = process.env.OWNER_KEY
+  ok(!!KEY, 'OWNER_KEY is set for the owner leg (EliteDesk owner.env)')
+  if (!KEY) throw new Error('no OWNER_KEY: the owner rigMade leg cannot run')
+  { const op = await p.browserContext().newPage(); await op.goto(`${new URL(url).origin}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'load', timeout: 60000 }).catch(() => null); await op.close() }
+  await p.bringToFront()
+  let owned: any = null, deals = 0
+  for (; deals < 6; deals++) {
+    await p.keyboard.press('KeyE')
+    if (!(await poll(async () => p.evaluate(() => !!document.querySelector('[data-testid="mug-play"]')), 15000))) break
+    await p.click('[data-testid="mug-play"]')
+    if (!(await poll(async () => p.evaluate(() => !!(window as W).__mugRoom && 'rigMade' in (window as W).__mugRoom), 15000))) break
+    owned = await p.evaluate(() => (window as W).__mugRoom.match())
+    if (owned.handRunes.includes('Lightning') && owned.handRunes.includes('Tempest')) break
+    await p.click('[data-testid="card-table-leave"]'); await poll(async () => p.evaluate(() => !(window as W).__mugRoom), 10000); await sleep(500); owned = null
+  }
+  ok(!!owned, `the owner's room has rigMade (${deals + 1} deal(s))`)
+  if (!owned) throw new Error('owner room never had rigMade')
+  await sleep(1500)
+  if (owned.handRunes.includes('Lightning') && owned.handRunes.includes('Tempest')) await closeup('f3-hand-lightning-tempest')
+  else console.log(`  (no Lightning + Tempest deal in ${deals} tries: ${owned.handRunes.join(',')})`)
+  const fit2 = await p.evaluate(() => [...document.querySelectorAll('[data-testid="mug-card-rune-name"]')].map(e => ({ rune: e.textContent, cut: (e as HTMLElement).scrollWidth > (e as HTMLElement).clientWidth })))
+  ok(fit2.every((f: any) => !f.cut), `owner deal: no rune name cut (${fit2.map((f: any) => f.rune).join(', ')})`)
+  // s6: the Call Magi button on a MADE hand: draw, rig three sets into the hand (__mugRoom.rigMade, the owner's check hook), the button shows; one click wins the table
+  const m4 = await p.evaluate(() => (window as W).__mugRoom.match()) as any
+  ok(m4.phase === 'playing' && m4.current === 0 && m4.turnPhase === 'draw', `made-hand leg: it is your draw (${m4.phase}, seat ${m4.current})`)
+  if (m4.phase === 'playing') {
     ok(!(await p.$('[data-testid="mug-call"]')), 'no Call Magi button before the draw')
     await p.click('[data-testid="mug-deck"]'); await sleep(400)
     await p.evaluate(() => (window as W).__mugRoom.rigMade()); await sleep(500)
@@ -232,11 +282,13 @@ try {
     await p.click('[data-testid="mug-call"]'); await sleep(600)
     const mc = await p.evaluate(() => (window as W).__mugRoom.match()) as any
     const prc = await p.evaluate(() => document.querySelector('[data-testid="mug-prompt"]')?.textContent ?? '')
-    ok(mc.phase === 'game-over' && mc.winner === 0 && /wins with/.test(prc) && !(await p.$('[data-testid="mug-call"]')), `one click on Call Magi ends the table, you win (${mc.phase}, winner ${mc.winner}, "${prc}")`)
+    ok(mc.phase === 'game-over' && mc.winner === 0 && !(await p.$('[data-testid="mug-call"]')), `one click on Call Magi ends the table, you win (${mc.phase}, winner ${mc.winner})`)
+    // s7: the result banner is lark 12-06a :258 player form, 'You win with <N> points!' (was the engine's 'You wins')
+    ok(/^You win with \d+ points!$/.test(prc), `the player-wins banner says "You win with N points!" (lark 12-06a) ("${prc}")`)
     await shot(p, 'j-called')
   }
   await p.click('[data-testid="card-table-leave"]')
-  ok(await poll(async () => p.evaluate(() => !document.querySelector('[data-panel="card-table"]') && !(window as W).__mugRoom), 10000), 'Leave gets up: the room is gone')
+  ok(await poll(async () => p.evaluate(() => !document.querySelector('[data-panel="card-table"]') && !(window as W).__mugRoom), 10000), 'owner Leave gets up: the room is gone')
   console.log(`  READING room fps ${room.fps.toFixed(1)} · calls ${room.calls} · tris ${room.tris} · gl ${gl}`)
   await p.browserContext().close()
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) } finally { await br.close() }

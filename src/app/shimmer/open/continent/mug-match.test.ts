@@ -1,6 +1,6 @@
 // M345 s4: the Lantern Well's own match wiring on the shared Magi engine. npx tsx src/app/shimmer/open/continent/mug-match.test.ts
 import { readFileSync } from 'node:fs'
-import { dealMugMatch, isMyTurn, myDraw, myDiscard, myCall, canICall, rigMadeHand, npcStep, promptOf, MUG_PROMPT, MUG_RULES } from './mug-match'
+import { dealMugMatch, isMyTurn, myDraw, myDiscard, myCall, canICall, rigMadeHand, rigHookAllowed, npcStep, promptOf, MUG_PROMPT, MUG_RULES } from './mug-match'
 import { NPC_NAMES, canCallMagii } from '../../../magii/lib/engine'
 import { makeRng } from '../../../magii/lib/rng'
 let fails = 0
@@ -29,7 +29,7 @@ ok(Math.random !== rnd, 'npcStep puts Math.random back')
 // play a whole match out by always drawing + throwing the first card: it ends with a winner and the engine's result line
 let g = dealMugMatch(50, 'full').state, n = 0; const r2 = makeRng('full')
 while (g.phase === 'playing' && n < 2000) { g = isMyTurn(g) ? (g.turnPhase === 'draw' ? myDraw(g) : myDiscard(g, 0)) : npcStep(g, r2); n++ }
-ok(g.phase === 'game-over' && g.winner !== null && /wins with/.test(promptOf(g)), `a match plays to the end (${n} steps): ${promptOf(g)}`)
+ok(g.phase === 'game-over' && g.winner !== null && /wins? with/.test(promptOf(g)), `a match plays to the end (${n} steps): ${promptOf(g)}`)
 // the signed prompt lines are the canon file's words
 const canon = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-03e.md', 'utf8')
 ok(canon.includes(MUG_PROMPT.watch), 'watch prompt is the signed lark 12-03e hint.5 word for word')
@@ -51,6 +51,17 @@ for (const seed of ['mug-test-1', 'full', 'rig-a', 'rig-b', 'rig-c']) {
   ok(r !== d && canICall(r) && r.players[0].hand.length === 9 && r.deck.length === d.deck.length && ids(r) === ids(d), `rig (${seed}): a made hand of nine, the Call is open, the table still holds the same cards`)
   ok(JSON.stringify(r.players.slice(1)) === JSON.stringify(d.players.slice(1)), `rig (${seed}): the regulars' hands are untouched`)
   const c = myCall(r)
-  ok(c.phase === 'game-over' && c.winner === 0 && /wins with/.test(promptOf(c)), `rig (${seed}): Call Magi on it wins the table: ${promptOf(c)}`)
+  ok(c.phase === 'game-over' && c.winner === 0 && promptOf(c) === `You win with ${c.scores[0]} points!`, `rig (${seed}): Call Magi on it wins the table, lark 12-06a player form: ${promptOf(c)}`)
 }
+// s7: the result line is lark 12-06a section 5 (:258 deck-out winner, Magi log grammar), MAIN column word for word, both forms
+const g6 = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-06a.md', 'utf8')
+const r258 = g6.split('\n').find(l => l.startsWith('| :258 deck-out winner |')) ?? ''
+const forms = [...(r258.split('|')[4] ?? '').matchAll(/`([^`]+)`/g)].map(x => x[1])
+ok(forms[0] === 'You win with 120 points!' && forms[1] === 'Dorik wins with 120 points!', `12-06a :258 MAIN read: ${JSON.stringify(forms)}`)
+const endAs = (who: number) => { const d = myDraw(dealMugMatch(50, 'rig-a').state), r = rigMadeHand(d); r.players = r.players.map((p, i) => i === 0 ? { ...p, name: who === 0 ? 'You' : 'Dorik' } : p); r.scores = [120, 0, 0, 0]; return myCall(r) }
+const youWin = endAs(0), npcWin = endAs(1)
+ok(promptOf(youWin).replace(/\d+/, '120') === forms[0], `player wins: "${promptOf(youWin)}" = 12-06a player form`)
+ok(promptOf(npcWin).replace(/\d+/, '120') === forms[1], `a regular wins: "${promptOf(npcWin)}" = 12-06a other form (template unchanged)`)
+// s7: rigMade is the owner's (or a dev server's), never a prod visitor's
+ok(!rigHookAllowed(false, 'production') && rigHookAllowed(true, 'production') && rigHookAllowed(false, 'development'), 'rig hook: owner or dev only, not a prod visitor')
 if (fails) { console.log(`${fails} FAIL`); process.exit(1) } else console.log('ALL PASS')
