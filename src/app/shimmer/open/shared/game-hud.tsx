@@ -128,7 +128,16 @@ function MorelText({ text, align }: { text: string; align: 'left' | 'center' }) 
   )
 }
 /** M532: in, then out at the end of the line's life (hud-say.ts fadeDelay) whether or not the HUD redraws in time */
-const sayAnim = (l: Line) => { const d = fadeDelay(l); return d === null ? 'gamehud-in .18s ease-out' : `gamehud-in .18s ease-out, gamehud-out ${SAY_FADE}s ease-in ${d.toFixed(2)}s forwards` }
+// ONCE per line: a CSS animation keeps its start time when its delay changes, so a delay recomputed on every redraw (shorter each
+// time) faded the line early. A held line gets its fade the first draw after the page is interactive.
+const sayAnimOf = new Map<number, string>()
+const sayAnim = (l: Line) => {
+  const got = sayAnimOf.get(l.id); if (got) return got
+  const d = fadeDelay(l); if (d === null) return 'gamehud-in .18s ease-out'
+  const a = `gamehud-in .18s ease-out, gamehud-out ${SAY_FADE}s ease-in ${d.toFixed(2)}s forwards`
+  if (sayAnimOf.size > 200) sayAnimOf.clear()
+  sayAnimOf.set(l.id, a); return a
+}
 function Messages({ style: own, align: ownAlign }: { style: React.CSSProperties; align: 'left' | 'center' }) {
   const lines = useLines()
   // M532: a page may move the line clear of its own bar (planning: under the plan bar, centred)
