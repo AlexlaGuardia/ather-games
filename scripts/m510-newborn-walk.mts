@@ -330,6 +330,7 @@ while (Date.now() - T0 < MAX_MS) {
       const t2 = await T(); m523ok(t2 === 'rune-gate' && !!(await S())?.hollis, `F4 asked Hollis: the marker moves to the gate (target ${t2})`) }
     else m523ok(false, 'F4 no front:manatech door in Rune Hold')
     await shot('m523-act4-after-hollis')
+    continue   // walk 4 r2: re-read the target (it is 'rune-gate' now) instead of stopping on the stale 'hollis'
   }
   if (tgt === 'rune-gate' && /\/shimmer\/open\/continent/.test(p.url()) && gateTries < 3) {
     gateTries++
