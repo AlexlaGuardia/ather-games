@@ -48,10 +48,16 @@ try {
   // ── the flag on
   const { ctx, p, clk } = await open('&tower=1')
   await wildsAt(p, GATE.x, GATE.z, { pin: true, yaw: yawTo(GATE, PLAZA), settle: 8000 })
+  // the city's doubled strays (s12) found the keeper standing pinned at the gate on the first run and dragged her home: keep her up
+  // (m360-city-strays-check's `tough`) and assert she is still in the Wilds when it reads
+  const tough = () => p.evaluate(() => { const k = (window as any).__ather.combat?.()?.keeper; if (k) { k.maxHp = 1e6; k.hp = 1e6 } })
+  await tough(); const toughT = setInterval(() => { void tough().catch(() => null) }, 2000)
   const read = () => p.evaluate(() => (window as any).__marks?.() ?? null) as Promise<Probe | null>
   await waitFor(clk, async () => { const r = await read(); return !!r && r.towers.length >= 2 && r.buildings > 0 }, { gameS: 40, capRealS: 300 }).catch(() => null)
   await sleep(4000)
   const m = await read()
+  const zone = await p.evaluate(() => (window as any).__ather.zone())
+  ok(zone === 'wilds', `Z: the keeper is still in the Wilds when the probe reads (${zone})`)
   if (!m) { ok(false, 'S: no __marks probe with ?tower=1 (the build is not live?)') } else {
     console.log(`  READING squares ${m.squares.length}: ${m.squares.map(s => `#${s.id}(${s.x.toFixed(0)},${s.z.toFixed(0)}) r${s.r.toFixed(0)}`).join(' ')}`)
     const built = m.rounds.filter(r => r.buildings > 0)
@@ -73,7 +79,7 @@ try {
   await shot(GATE, PLAZA, 1.6, -0.05, 'b-street.jpg')
   await shot({ x: PLAZA.x + 150, z: PLAZA.z + 190 }, { x: PLAZA.x - 20, z: PLAZA.z - 40 }, 170, -0.75, 'a-above-plaza.jpg')
   await shot({ x: -203 + 150, z: -202 + 170 }, { x: -203, z: -202 }, 160, -0.7, 'c-above-north.jpg')
-  await ctx.close()
+  clearInterval(toughT); await ctx.close()
   // ── the flag off
   const off = await open('')
   await wildsAt(off.p, GATE.x, GATE.z, { pin: true, settle: 6000 })
