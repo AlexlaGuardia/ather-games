@@ -1,0 +1,3664 @@
+{
+ "beats": [
+  {
+   "n": 1,
+   "real": 0,
+   "game": null,
+   "url": "/",
+   "s": {
+    "front": "BOOKSTORE\nAther\nPLAY\nDEVLOG\nPLACES\n✦\nSign in\n\nAN OPEN-WORLD SANDBOX\n\nAther\n\nThe world is just beginning. Come see it first.\n\nPLAY FREE\nWHAT'S NEW\n1 keeper in the world now\n\nLatest: Your plot in the Ather, and one gate to everywhere you have been.\n\nTHE CARD GAME\n\nWORK IN PROGRESS\nMagi\n\nA tavern game of spirit cards. Plays right on your phone.\n\nTRY NOW\nINSIDE THE WORLD\n\nPlaces you'll find\n\nCABINETS\n\nThe Arcade\n\nA hall of small games. Play them on the cabinets, chase the daily board.\n\nHOME\n\nYour Plot\n\nA floating garden in the Ather that is yours. Grow it square by square.\n\nDEVLOG\n\nWhat's new\n\n202"
+   },
+   "run": null,
+   "act": null,
+   "target": null,
+   "shot": "beat-01-front-door.jpg",
+   "did": "landed on ather.games"
+  },
+  {
+   "n": 2,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "clicked Play -> https://ather.games/shimmer/open/ather"
+  },
+  {
+   "n": 3,
+   "real": 0.2735,
+   "game": 0,
+   "url": "/",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": null,
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 4,
+   "real": 4.803,
+   "game": 1.6333000000000002,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "Your plot",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": null,
+   "shot": "beat-02-beat.jpg"
+  },
+  {
+   "n": 5,
+   "real": 0,
+   "game": 3.9498000000000033,
+   "url": "",
+   "s": {
+    "panelText": "DETERMINED AT BIRTH\nChoose your Rune\n▲\nManalic\nMANA · SOLID\nBarrier\nMANA · COMPACT\nStar\nMANA · IGNITE\n“A sun in my chest. The more you push, the hotter it gets.”\nLife\nMANA · FLOW\nEnchant\nMANA · BIND\n▼\nIgnited mana that burns — hotter than flame, harder to douse.\n‹\nMANA\nSTORM\nEARTH\nWATER\n›\nBE BORN STAR\n↑↓ RUNE · ←→ ELEMENT · ENTER TO CHOOSE"
+   },
+   "run": null,
+   "act": null,
+   "target": null,
+   "shot": "beat-03-birth-gate.jpg",
+   "did": "birth gate up"
+  },
+  {
+   "n": 6,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "clicked BE BORN"
+  },
+  {
+   "n": 7,
+   "real": 10.004,
+   "game": 1.8333000000000004,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "Your plot",
+    "say": [
+     "Your plot"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": null,
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 8,
+   "real": 11.31220000000298,
+   "game": 2.1333000000000006,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": null,
+   "shot": "beat-04-beat.jpg"
+  },
+  {
+   "n": 9,
+   "real": 18.126,
+   "game": 4.516300000000001,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "Moonwell Glade",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": null,
+   "shot": "beat-05-beat.jpg"
+  },
+  {
+   "n": 10,
+   "real": 0,
+   "game": 6.933099999999998,
+   "url": "",
+   "s": {
+    "panelText": "Who are you?\nSIZE\nSmall\nMedium\nLarge\n\nThe baseline: no bonus.\n\nGENDER\nMale\nFemale\nHAIR\nShort\nTousled\nSpiky\nSwept\nBob\nLong\nBun\nTail\nHAIR COLOUR\nEYES\nLines\nDots\nRound\nBright\nWide\nHappy\nSleepy\nWink\nMOUTH\nSmile\nGrin\nSmirk\nFlat\nOpen\nCat\nSCARF\nRight Flap\nLong Tail\nFront Point\nRound Knot\nHalf Tail\nTwin Tails\nSCARF COLOUR\nBELT\nLevel buckle\nRing buckle\nTied end\nSagging\nSagging two-strap\nSKIN\nBODY COLOUR\nHANDS AND FEET\nRandom\nLooks good"
+   },
+   "run": null,
+   "act": null,
+   "target": null,
+   "shot": "beat-06-look-creator.jpg",
+   "did": "look creator up"
+  },
+  {
+   "n": 11,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "clicked the look creator done (defaults, like a player who presses Ready)"
+  },
+  {
+   "n": 12,
+   "real": 23.38559999999404,
+   "game": 4.9163,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "Moonwell Glade",
+    "say": [
+     "Moonwell Glade"
+    ],
+    "talk": null,
+    "panels": [
+     "keeper-creator"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": null,
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 13,
+   "real": 24.674299999997018,
+   "game": 5.1497,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "keeper-creator"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": null,
+   "shot": "beat-07-beat.jpg"
+  },
+  {
+   "n": 14,
+   "real": 0,
+   "game": 9.1829,
+   "url": "",
+   "s": {
+    "panelText": "Your moves\nTACTICAL · Q · CARRIED IN YOUR BODY\nFirewall\nA wall of flame thrown between you and a threat — escape, area-denial, cover.\nMend\nA Life-infused heal — accelerates recovery, mends tissue, purges infection.\nQuickform\nMana pushed until it clicks into shape — a plank, a rung, a blade, a thrown wedge. Brittle and short-lived, but it exists a breath after you decide it should.\nWaymark\nMana bound to a place or an object until you feel it like a limb — you know where it is, whether it has moved, and whether anyone has touched it.\nThreshold\nA bubble of mana skin thrown whole around one keeper, the ally under your aim or you when nobody is. It is not solid, and it takes the hits meant for the one inside until its time or its strength runs out.\nSIGNATURE · X · WORN ON YOUR GLOVE\nFirestorm\nBurn wedded to chaos — a surgical inferno that takes one side of a street and leaves the other untouched.\nCyclone Cage\nA fire tornado with sides. Shredding and burning within, unreachable from without.\nPyroclast\nMolten earth thrown up into a storm that wants to destroy: ash, burning stone, sideways heat. Slow to call, and it does not stop once it comes.\nReady"
+   },
+   "run": null,
+   "act": null,
+   "target": null,
+   "shot": "beat-08-birth-kit.jpg",
+   "did": "kit up=true"
+  },
+  {
+   "n": 15,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "clicked the kit Ready (defaults)"
+  },
+  {
+   "n": 16,
+   "real": 0.5648999999910593,
+   "game": 0.04999999999999994,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": null,
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 17,
+   "real": 1.3225999999940394,
+   "game": 0.2666,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": [
+     "Loading the continent…"
+    ]
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 18,
+   "real": 2.9518999999910593,
+   "game": 0.7998999999999998,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-09-beat.jpg"
+  },
+  {
+   "n": 19,
+   "real": 17.7815,
+   "game": 1.4999000000000002,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-10-beat.jpg"
+  },
+  {
+   "n": 20,
+   "real": 18.57859999999404,
+   "game": 2.066600000000001,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "open-1",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "...and the berths are always full. Nobody gets one for the asking.",
+     "card": ""
+    },
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-11-open-1-and-the-berths-are-always-full-no.jpg"
+  },
+  {
+   "n": 21,
+   "real": 23.47829999999702,
+   "game": 6.9996,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "open-2",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "There you are, Kael's grandchild. Your grandfather never stood still either. Walk about.",
+     "card": ""
+    },
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-12-open-2-there-you-are-kael-s-grandchild-y.jpg"
+  },
+  {
+   "n": 22,
+   "real": 28.63889999999106,
+   "game": 12.14940000000003,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "move",
+     "who": "",
+     "speaker": "",
+     "text": "",
+     "card": "Press W A S D to move"
+    },
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-13-move.jpg"
+  },
+  {
+   "n": 23,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "hold W (the card: \"Press W A S D to move\")"
+  },
+  {
+   "n": 24,
+   "real": 32.35829999999702,
+   "game": 15.882600000000053,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "move-done",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "Good. Now look about you.",
+     "card": ""
+    },
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-14-move-done-good-now-look-about-you.jpg"
+  },
+  {
+   "n": 25,
+   "real": 35.11889999999106,
+   "game": 18.63260000000007,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "look",
+     "who": "",
+     "speaker": "",
+     "text": "",
+     "card": "Move the mouse to look around"
+    },
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-15-look.jpg"
+  },
+  {
+   "n": 26,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "turn the view (the card: \"Move the mouse to look around\") via __drive.look"
+  },
+  {
+   "n": 27,
+   "real": 39.33879999999702,
+   "game": 21.98240000000009,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "look-done",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "This is the Travelers Station. Everything that flies out of Rune Hold leaves from here.",
+     "card": ""
+    },
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-16-look-done-this-is-the-travelers-station-.jpg"
+  },
+  {
+   "n": 28,
+   "real": 45.19870000000298,
+   "game": 27.682200000000115,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "harbor",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "I'm the harbor-master. The berths are mine to give.",
+     "card": ""
+    },
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-17-harbor-i-m-the-harbor-master-the-berths-.jpg"
+  },
+  {
+   "n": 29,
+   "real": 49.03920000000298,
+   "game": 31.532100000000142,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "glove",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "That glove of yours. Listen to it more.",
+     "card": "Press X to cast"
+    },
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-18-glove-that-glove-of-yours-listen-to-it-m.jpg"
+  },
+  {
+   "n": 30,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press X (the card: \"Press X to cast\")"
+  },
+  {
+   "n": 31,
+   "real": 51.1995,
+   "game": 33.68200000000008,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "hand",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "Go on. It knows the rest.",
+     "card": ""
+    },
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "Firestorm · nothing caught",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 32,
+   "real": 51.31870000000298,
+   "game": 33.76540000000008,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "hand",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "Go on. It knows the rest.",
+     "card": ""
+    },
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "Firestorm · nothing caught",
+    "say": [
+     "Firestorm · nothing caught"
+    ],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-19-hand-go-on-it-knows-the-rest.jpg"
+  },
+  {
+   "n": 33,
+   "real": 54.31989999999106,
+   "game": 36.76530000000001,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "menu",
+     "who": "morel",
+     "speaker": "Morel",
+     "text": "Right. Anything you want to change lives in the menu. Sound, controls, the rest.",
+     "card": "Press O to open the menu"
+    },
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "Firestorm · nothing caught",
+    "say": [
+     "Firestorm · nothing caught"
+    ],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-20-menu-right-anything-you-want-to-change-l.jpg"
+  },
+  {
+   "n": 34,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press O (the card: \"Press O to open the menu\")"
+  },
+  {
+   "n": 35,
+   "real": 55.91739999999106,
+   "game": 38.39849999999996,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "Firestorm · nothing caught",
+    "say": [
+     "Firestorm · nothing caught"
+    ],
+    "talk": null,
+    "panels": [
+     "options"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 36,
+   "real": 56.24609999999404,
+   "game": 38.531899999999965,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "options"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-21-beat.jpg"
+  },
+  {
+   "n": 37,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "close the menu (Escape, then O)"
+  },
+  {
+   "n": 38,
+   "real": 58.821,
+   "game": 41.06509999999992,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 39,
+   "real": 58.879,
+   "game": 41.11509999999992,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-22-beat.jpg"
+  },
+  {
+   "n": 40,
+   "real": 59.802,
+   "game": 41.93179999999992,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "repeater",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "Here. A Repeater. Point it at the targets and nothing else.",
+     "card": ""
+    },
+    "course": {
+     "mode": "hand",
+     "par": "",
+     "stops": "",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims"
+    },
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-23-repeater-here-a-repeater-point-it-at-the.jpg"
+  },
+  {
+   "n": 41,
+   "real": 64.27829999999702,
+   "game": 46.265099999999805,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "exit-1",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "Three stops on the path. Targets at each, and some of them move.",
+     "card": ""
+    },
+    "course": {
+     "mode": "hand",
+     "par": "",
+     "stops": "",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims"
+    },
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-24-exit-1-three-stops-on-the-path-targets-a.jpg"
+  },
+  {
+   "n": 42,
+   "real": 69.43909999999404,
+   "game": 51.41479999999969,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "exit-2",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "The clock starts at the buzzer. Par is 0:45.",
+     "card": ""
+    },
+    "course": {
+     "mode": "hand",
+     "par": "",
+     "stops": "",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims"
+    },
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-25-exit-2-the-clock-starts-at-the-buzzer-pa.jpg"
+  },
+  {
+   "n": 43,
+   "real": 73.39820000000299,
+   "game": 55.414599999999595,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "exit-3",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "I'll be at the counter.",
+     "card": ""
+    },
+    "course": {
+     "mode": "hand",
+     "par": "",
+     "stops": "",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims"
+    },
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "course-start",
+   "shot": "beat-26-exit-3-i-ll-be-at-the-counter.jpg"
+  },
+  {
+   "n": 44,
+   "real": 76.044,
+   "game": 58.06459999999953,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "hand",
+     "par": "",
+     "stops": "",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims"
+    },
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "course-start",
+   "shot": "beat-27-run-the-course-here.jpg"
+  },
+  {
+   "n": 45,
+   "real": 76.15889999999106,
+   "game": 58.14789999999952,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "armed",
+     "par": "par 0:45",
+     "stops": "0/3",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims"
+    },
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "course-start",
+   "shot": "beat-28-run-the-course-here.jpg"
+  },
+  {
+   "n": 46,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 5 m: to the course start (the marker)"
+  },
+  {
+   "n": 47,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "stand before the start gate and read"
+  },
+  {
+   "n": 48,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 0 m: step back out of the gate (so walking in arms it)"
+  },
+  {
+   "n": 49,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 5 m: into the start gate"
+  },
+  {
+   "n": 50,
+   "real": 86.47859999999405,
+   "game": 68.48079999999918,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "count",
+     "par": "par 0:45",
+     "stops": "0/3",
+     "count": "3",
+     "hint": "Repeater · click fires, right click aims"
+    },
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "course-start",
+   "shot": "beat-29-run-the-course-here.jpg"
+  },
+  {
+   "n": 51,
+   "real": 87.55829999999702,
+   "game": 69.54749999999912,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "count",
+     "par": "par 0:45",
+     "stops": "0/3",
+     "count": "2",
+     "hint": "Repeater · click fires, right click aims"
+    },
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "course-start",
+   "shot": "beat-30-run-the-course-here.jpg"
+  },
+  {
+   "n": 52,
+   "real": 88.51839999999106,
+   "game": 70.53079999999909,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "count",
+     "par": "par 0:45",
+     "stops": "0/3",
+     "count": "1",
+     "hint": "Repeater · click fires, right click aims"
+    },
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "course-start",
+   "shot": "beat-31-run-the-course-here.jpg"
+  },
+  {
+   "n": 53,
+   "real": 89.59979999999702,
+   "game": 71.58069999999906,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "run",
+     "par": "par 0:45",
+     "stops": "0/3",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims"
+    },
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "Veyra: Clock's running.",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": {
+    "next": 1,
+    "secs": 0.04609999999404124,
+    "hit": 0
+   },
+   "act": 1,
+   "target": "course",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 54,
+   "real": 89.71859999999404,
+   "game": 71.63069999999905,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "run",
+     "par": "par 0:45",
+     "stops": "0/3",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims"
+    },
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "Veyra: Clock's running.",
+    "say": [
+     "Veyra: Clock's running."
+    ],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": {
+    "next": 1,
+    "secs": 0.09509999999404783,
+    "hit": 0
+   },
+   "act": 1,
+   "target": "course",
+   "shot": "beat-32-run-the-course-here.jpg"
+  },
+  {
+   "n": 55,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "run 1 is on: walk the gates (stood in) + shoot each plate (__course.shoot, no pointer lock)"
+  },
+  {
+   "n": 56,
+   "real": 92.3585,
+   "game": 74.26389999999896,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "run",
+     "par": "par 0:45",
+     "stops": "1/3",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims"
+    },
+    "objective": "▲ Run the course. · 34 m",
+    "prompt": "",
+    "messages": "Veyra: Clock's running.",
+    "say": [
+     "Veyra: Clock's running."
+    ],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": {
+    "next": 2,
+    "secs": 2.7178999999910474,
+    "hit": 0
+   },
+   "act": 1,
+   "target": "course",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 57,
+   "real": 92.479,
+   "game": 74.34729999999897,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "run",
+     "par": "par 0:45",
+     "stops": "1/3",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims"
+    },
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "Veyra: Clock's running.",
+    "say": [
+     "Veyra: Clock's running."
+    ],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": {
+    "next": 2,
+    "secs": 2.7987999999970015,
+    "hit": 0
+   },
+   "act": 1,
+   "target": "course",
+   "shot": "beat-33-run-the-course-here.jpg"
+  },
+  {
+   "n": 58,
+   "real": 92.71870000000298,
+   "game": 74.51389999999896,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "run",
+     "par": "par 0:45",
+     "stops": "2/3",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims"
+    },
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "Veyra: Clock's running.",
+    "say": [
+     "Veyra: Clock's running."
+    ],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": {
+    "next": 3,
+    "secs": 2.9500999999940234,
+    "hit": 0
+   },
+   "act": 1,
+   "target": "course",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 59,
+   "real": 93.09470000000297,
+   "game": 74.93059999999895,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "run",
+     "par": "par 0:45",
+     "stops": "3/3",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims"
+    },
+    "objective": "▲ Run the course. · 30 m",
+    "prompt": "",
+    "messages": "Veyra: Clock's running.",
+    "say": [
+     "Veyra: Clock's running."
+    ],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": {
+    "next": 4,
+    "secs": 3.373300000011909,
+    "hit": 0
+   },
+   "act": 1,
+   "target": "course",
+   "shot": "beat-34-run-the-course-30-m.jpg"
+  },
+  {
+   "n": 60,
+   "real": 94.88109999999403,
+   "game": 76.69709999999887,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "run",
+     "par": "par 0:45",
+     "stops": "3/3",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims"
+    },
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "Veyra: Clock's running.",
+    "say": [
+     "Veyra: Clock's running."
+    ],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": {
+    "next": 4,
+    "secs": 5.113000000014907,
+    "hit": 9
+   },
+   "act": 1,
+   "target": "course",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 61,
+   "real": 94.99970000000297,
+   "game": 76.78049999999887,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Back to Veyra's counter.",
+    "prompt": "",
+    "messages": "Finish · 0:05.2 · par 0:45 · plates 9/9",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 62,
+   "real": 95.11979999999701,
+   "game": 76.96379999999887,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Back to Veyra's counter.",
+    "prompt": "",
+    "messages": "Finish · 0:05.2 · par 0:45 · plates 9/9",
+    "say": [
+     "Finish · 0:05.2 · par 0:45 · plates 9/9"
+    ],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-35-back-to-veyra-s-counter.jpg"
+  },
+  {
+   "n": 63,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 22 m: to Veyra's desk (the marker)"
+  },
+  {
+   "n": 64,
+   "real": 102.91820000000298,
+   "game": 84.71359999999848,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Back to Veyra's counter.",
+    "prompt": "",
+    "messages": "Finish · 0:05.2 · par 0:45 · plates 9/9 Travelers Station · E to go in",
+    "say": [
+     "Finish · 0:05.2 · par 0:45 · plates 9/9"
+    ],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 65,
+   "real": 103.03920000000298,
+   "game": 84.78029999999848,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Back to Veyra's counter.",
+    "prompt": "",
+    "messages": "Finish · 0:05.2 · par 0:45 · plates 9/9 Travelers Station · E to go in",
+    "say": [
+     "Finish · 0:05.2 · par 0:45 · plates 9/9",
+     "Travelers Station · E to go in"
+    ],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-36-back-to-veyra-s-counter.jpg"
+  },
+  {
+   "n": 66,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press E at the desk (prompt: \"\")"
+  },
+  {
+   "n": 67,
+   "real": 103.76259999999404,
+   "game": 85.56349999999848,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "Finish · 0:05.2 · par 0:45 · plates 9/9 Travelers Station · E to go in",
+    "say": [
+     "Finish · 0:05.2 · par 0:45 · plates 9/9",
+     "Travelers Station · E to go in"
+    ],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "",
+     "bubble": "0:05.2. Not bad. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-37-0-05-2-not-bad-veyra.jpg"
+  },
+  {
+   "n": 68,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 69,
+   "real": 108.56329999999701,
+   "game": 90.36339999999835,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "Finish · 0:05.2 · par 0:45 · plates 9/9 Travelers Station · E to go in",
+    "say": [
+     "Finish · 0:05.2 · par 0:45 · plates 9/9",
+     "Travelers Station · E to go in"
+    ],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "She stamps something in the harbor book and doesn't say what.",
+     "bubble": "She stamps something in the harbor book and doesn't say what. The berth's yours. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-38-she-stamps-something-in-the-harbor-book-.jpg"
+  },
+  {
+   "n": 70,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 71,
+   "real": 112.03829999999702,
+   "game": 93.81319999999828,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "Finish · 0:05.2 · par 0:45 · plates 9/9 Travelers Station · E to go in",
+    "say": [
+     "Finish · 0:05.2 · par 0:45 · plates 9/9",
+     "Travelers Station · E to go in"
+    ],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "She slides a ring of keys across the counter.",
+     "bubble": "She slides a ring of keys across the counter. Keys to your own courser. It's waiting outside. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-39-she-slides-a-ring-of-keys-across-the-cou.jpg"
+  },
+  {
+   "n": 72,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 73,
+   "real": 115.39920000000298,
+   "game": 97.17969999999819,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "Finish · 0:05.2 · par 0:45 · plates 9/9 Travelers Station · E to go in",
+    "say": [
+     "Finish · 0:05.2 · par 0:45 · plates 9/9",
+     "Travelers Station · E to go in"
+    ],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "",
+     "bubble": "Go see your grandfather. He's been meaning to show you something. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-40-go-see-your-grandfather-he-s-been-meanin.jpg"
+  },
+  {
+   "n": 74,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 75,
+   "real": 118.88589999999105,
+   "game": 100.6795999999981,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "",
+    "prompt": "",
+    "messages": "Finish · 0:05.2 · par 0:45 · plates 9/9 Travelers Station · E to go in",
+    "say": [
+     "Finish · 0:05.2 · par 0:45 · plates 9/9",
+     "Travelers Station · E to go in"
+    ],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "",
+     "bubble": "He'll be at the yard. Probably. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-41-he-ll-be-at-the-yard-probably-veyra.jpg"
+  },
+  {
+   "n": 76,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 77,
+   "real": 122.2395,
+   "game": 103.99619999999804,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "",
+    "messages": "Finish · 0:05.2 · par 0:45 · plates 9/9 Travelers Station · E to go in",
+    "say": [
+     "Finish · 0:05.2 · par 0:45 · plates 9/9",
+     "Travelers Station · E to go in"
+    ],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 78,
+   "real": 122.38770000000298,
+   "game": 104.16279999999803,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "",
+    "messages": "Courser keys",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 79,
+   "real": 122.59859999999404,
+   "game": 104.36279999999802,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "",
+    "messages": "Courser keys",
+    "say": [
+     "Courser keys"
+    ],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-42-drive-to-the-yard-1-4-km.jpg"
+  },
+  {
+   "n": 80,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 7 m: to the Courser by the Station (act 2: drive to the yard)"
+  },
+  {
+   "n": 81,
+   "real": 126.45879999999703,
+   "game": 107.94599999999791,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "",
+    "messages": "Press \"E\" to get in",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 82,
+   "real": 126.55970000000298,
+   "game": 108.0626999999979,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "",
+    "messages": "Press \"E\" to get in",
+    "say": [
+     "Press \"E\" to get in"
+    ],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-43-drive-to-the-yard-1-4-km.jpg"
+  },
+  {
+   "n": 83,
+   "real": 126.67839999999106,
+   "game": 108.21259999999789,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "E · GET IN",
+    "messages": "Press \"E\" to get in",
+    "say": [
+     "Press \"E\" to get in"
+    ],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-44-drive-to-the-yard-1-4-km.jpg"
+  },
+  {
+   "n": 84,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press E at the Courser (prompt: \"E · GET IN\")"
+  },
+  {
+   "n": 85,
+   "real": 130.99829999999702,
+   "game": 112.54579999999783,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "E · GET OUT",
+    "messages": "W / S drive · A D steer · Space handbrake · E get out",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 86,
+   "real": 131.11909999999403,
+   "game": 112.61239999999783,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "E · GET OUT",
+    "messages": "W / S drive · A D steer · Space handbrake · E get out",
+    "say": [
+     "W / S drive · A D steer · Space handbrake · E get out"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-45-drive-to-the-yard-1-4-km.jpg"
+  },
+  {
+   "n": 87,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car 60 m short of the yard"
+  },
+  {
+   "n": 88,
+   "real": 137.71829999999701,
+   "game": 119.22879999999766,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "",
+    "messages": "W / S drive · A D steer · Space handbrake · E get out",
+    "say": [
+     "W / S drive · A D steer · Space handbrake · E get out"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-46-drive-to-the-yard-1-4-km.jpg"
+  },
+  {
+   "n": 89,
+   "real": 141.96539999999106,
+   "game": 123.3619999999975,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 60 m",
+    "prompt": "E · GET OUT",
+    "messages": "W / S drive · A D steer · Space handbrake · E get out",
+    "say": [
+     "W / S drive · A D steer · Space handbrake · E get out"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 90,
+   "real": 142.1825,
+   "game": 123.57859999999746,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 60 m",
+    "prompt": "",
+    "messages": "W / S drive · A D steer · Space handbrake · E get out",
+    "say": [
+     "W / S drive · A D steer · Space handbrake · E get out"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 91,
+   "real": 142.40629999999703,
+   "game": 123.82859999999746,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 59 m",
+    "prompt": "",
+    "messages": "W / S drive · A D steer · Space handbrake · E get out",
+    "say": [
+     "W / S drive · A D steer · Space handbrake · E get out"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 92,
+   "real": 142.87989999999107,
+   "game": 124.31189999999744,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 58 m",
+    "prompt": "",
+    "messages": "W / S drive · A D steer · Space handbrake · E get out",
+    "say": [
+     "W / S drive · A D steer · Space handbrake · E get out"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 93,
+   "real": 142.99870000000297,
+   "game": 124.39529999999743,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 57 m",
+    "prompt": "",
+    "messages": "W / S drive · A D steer · Space handbrake · E get out",
+    "say": [
+     "W / S drive · A D steer · Space handbrake · E get out"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 94,
+   "real": 143.2385,
+   "game": 124.66189999999744,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 57 m",
+    "prompt": "E · GET OUT",
+    "messages": "W / S drive · A D steer · Space handbrake · E get out",
+    "say": [
+     "W / S drive · A D steer · Space handbrake · E get out"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 95,
+   "real": 143.71859999999404,
+   "game": 125.11189999999743,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 56 m",
+    "prompt": "E · GET OUT",
+    "messages": "W / S drive · A D steer · Space handbrake · E get out",
+    "say": [
+     "W / S drive · A D steer · Space handbrake · E get out"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 96,
+   "real": 144.43839999999105,
+   "game": 125.82859999999741,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 56 m",
+    "prompt": "",
+    "messages": "W / S drive · A D steer · Space handbrake · E get out",
+    "say": [
+     "W / S drive · A D steer · Space handbrake · E get out"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 97,
+   "real": 145.03879999999702,
+   "game": 126.44519999999739,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 55 m",
+    "prompt": "",
+    "messages": "W / S drive · A D steer · Space handbrake · E get out",
+    "say": [
+     "W / S drive · A D steer · Space handbrake · E get out"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 98,
+   "real": 145.40720000000297,
+   "game": 126.82839999999736,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 55 m",
+    "prompt": "E · GET OUT",
+    "messages": "W / S drive · A D steer · Space handbrake · E get out",
+    "say": [
+     "W / S drive · A D steer · Space handbrake · E get out"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-47-drive-to-the-yard-55-m.jpg"
+  },
+  {
+   "n": 99,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "get out of the car (E)"
+  },
+  {
+   "n": 100,
+   "real": 150.475799999997,
+   "game": 131.87829999999818,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Drive to the yard. · 56 m",
+    "prompt": "E · GET IN",
+    "messages": "W / S drive · A D steer · Space handbrake · E get out",
+    "say": [
+     "W / S drive · A D steer · Space handbrake · E get out"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-48-drive-to-the-yard-56-m.jpg"
+  },
+  {
+   "n": 101,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 80 m: to Kael's yard / the mailbox (the marker)"
+  },
+  {
+   "n": 102,
+   "real": 154.284,
+   "game": 135.67809999999895,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Look around the yard. · 82 m",
+    "prompt": "E · GET IN",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 103,
+   "real": 154.39909999999404,
+   "game": 135.77809999999897,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. E · Mailbox",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 104,
+   "real": 154.51929999999703,
+   "game": 135.87809999999897,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. E · Mailbox",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+     "E · Mailbox"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "shot": "beat-49-look-around-the-yard-here.jpg"
+  },
+  {
+   "n": 105,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press E at the mailbox (prompt: \"\")"
+  },
+  {
+   "n": 106,
+   "real": 155.2785,
+   "game": 136.51149999999893,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. E · Mailbox A charred rifle and a folded note with a name on it in a square hand.",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+     "E · Mailbox"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "shot": "beat-50-look-around-the-yard-here.jpg"
+  },
+  {
+   "n": 107,
+   "real": 155.36609999999405,
+   "game": 136.59469999999897,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. E · Mailbox A charred rifle and a folded note with a name on it in a square hand.",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+     "E · Mailbox"
+    ],
+    "talk": null,
+    "panels": [
+     "mailbox"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 108,
+   "real": 155.47879999999702,
+   "game": 136.661399999999,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. E · Mailbox A charred rifle and a folded note with a name on it in a square hand.",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+     "E · Mailbox",
+     "A charred rifle and a folded note with a name on it in a square hand."
+    ],
+    "talk": null,
+    "panels": [
+     "mailbox"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "shot": "beat-51-look-around-the-yard-here.jpg"
+  },
+  {
+   "n": 109,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "mailbox: click Take all"
+  },
+  {
+   "n": 110,
+   "real": 160.16270000000299,
+   "game": 141.3779,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. A charred rifle and a folded note with a name on it in a square hand. E · Mailbox",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+     "A charred rifle and a folded note with a name on it in a square hand."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 111,
+   "real": 160.27839999999105,
+   "game": 141.4113,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. A charred rifle and a folded note with a name on it in a square hand. E · Mailbox",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+     "A charred rifle and a folded note with a name on it in a square hand."
+    ],
+    "talk": null,
+    "panels": [
+     "kael-note"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 112,
+   "real": 160.40039999999107,
+   "game": 141.56130000000002,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. A charred rifle and a folded note with a name on it in a square hand. E · Mailbox",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+     "A charred rifle and a folded note with a name on it in a square hand.",
+     "E · Mailbox"
+    ],
+    "talk": null,
+    "panels": [
+     "kael-note"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "shot": "beat-52-look-around-the-yard-here.jpg"
+  },
+  {
+   "n": 113,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "close the note (Escape)"
+  },
+  {
+   "n": 114,
+   "real": 169.15820000000298,
+   "game": 150.32750000000192,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Kael's gone. Find out what's wrong with the ship. · 87 m",
+    "prompt": "",
+    "messages": "Kael's gone. Find out what's wrong with the ship.",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "ship",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 115,
+   "real": 169.27929999999702,
+   "game": 150.44430000000196,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Kael's gone. Find out what's wrong with the ship. · 87 m",
+    "prompt": "",
+    "messages": "Kael's gone. Find out what's wrong with the ship.",
+    "say": [
+     "Kael's gone. Find out what's wrong with the ship."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "ship",
+   "shot": "beat-53-kael-s-gone-find-out-what-s-wrong-with-t.jpg"
+  },
+  {
+   "n": 116,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 85 m: to the ship (the marker)"
+  },
+  {
+   "n": 117,
+   "real": 173.036200000003,
+   "game": 154.1608000000028,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Kael's gone. Find out what's wrong with the ship. · here",
+    "prompt": "",
+    "messages": "Kael's gone. Find out what's wrong with the ship. E · The ship. Take a look.",
+    "say": [
+     "Kael's gone. Find out what's wrong with the ship."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "ship",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 118,
+   "real": 173.23829999999703,
+   "game": 154.3774000000028,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Kael's gone. Find out what's wrong with the ship. · here",
+    "prompt": "",
+    "messages": "Kael's gone. Find out what's wrong with the ship. E · The ship. Take a look.",
+    "say": [
+     "Kael's gone. Find out what's wrong with the ship.",
+     "E · The ship. Take a look."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "ship",
+   "shot": "beat-54-kael-s-gone-find-out-what-s-wrong-with-t.jpg"
+  },
+  {
+   "n": 119,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press E at the ship (prompt: \"\")"
+  },
+  {
+   "n": 120,
+   "real": 177.3605,
+   "game": 158.54390000000367,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · 80 m",
+    "prompt": "",
+    "messages": "Burnt plates, a cracked hull, a gap where a part should sit. It's not going anywhere like this. Take the Courser back to Veyra. Tell her.",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "courser",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 121,
+   "real": 177.55820000000298,
+   "game": 158.71050000000366,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · 80 m",
+    "prompt": "",
+    "messages": "Burnt plates, a cracked hull, a gap where a part should sit. It's not going anywhere like this. Take the Courser back to Veyra. Tell her.",
+    "say": [
+     "Burnt plates, a cracked hull, a gap where a part should sit.",
+     "It's not going anywhere like this.",
+     "Take the Courser back to Veyra. Tell her."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "courser",
+   "shot": "beat-55-take-the-courser-back-to-veyra-tell-her-.jpg"
+  },
+  {
+   "n": 122,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 82 m: to the Courser (the marker)"
+  },
+  {
+   "n": 123,
+   "real": 183.43909999999403,
+   "game": 164.54360000000491,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · here",
+    "prompt": "E · GET IN",
+    "messages": "Burnt plates, a cracked hull, a gap where a part should sit. It's not going anywhere like this. Take the Courser back to Veyra. Tell her. Your Courser. Keys are in your pack.",
+    "say": [
+     "Burnt plates, a cracked hull, a gap where a part should sit.",
+     "It's not going anywhere like this.",
+     "Take the Courser back to Veyra. Tell her."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "courser",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 124,
+   "real": 183.5585,
+   "game": 164.59360000000493,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · here",
+    "prompt": "E · GET IN",
+    "messages": "Burnt plates, a cracked hull, a gap where a part should sit. It's not going anywhere like this. Take the Courser back to Veyra. Tell her. Your Courser. Keys are in your pack.",
+    "say": [
+     "Burnt plates, a cracked hull, a gap where a part should sit.",
+     "It's not going anywhere like this.",
+     "Take the Courser back to Veyra. Tell her.",
+     "Your Courser. Keys are in your pack."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "courser",
+   "shot": "beat-56-take-the-courser-back-to-veyra-tell-her-.jpg"
+  },
+  {
+   "n": 125,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press E at the Courser (prompt: \"E · GET IN\")"
+  },
+  {
+   "n": 126,
+   "real": 187.87939999999105,
+   "game": 168.89340000000536,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Burnt plates, a cracked hull, a gap where a part should sit. It's not going anywhere like this. Take the Courser back to Veyra. Tell her. Your Courser. Keys are in your pack.",
+    "say": [
+     "Burnt plates, a cracked hull, a gap where a part should sit.",
+     "It's not going anywhere like this.",
+     "Take the Courser back to Veyra. Tell her.",
+     "Your Courser. Keys are in your pack."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "shot": "beat-57-take-the-courser-back-to-veyra-tell-her.jpg"
+  },
+  {
+   "n": 127,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car at the Station"
+  },
+  {
+   "n": 128,
+   "real": 194.0055,
+   "game": 175.05980000000667,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "",
+    "messages": "Burnt plates, a cracked hull, a gap where a part should sit. It's not going anywhere like this. Take the Courser back to Veyra. Tell her. Your Courser. Keys are in your pack.",
+    "say": [
+     "Burnt plates, a cracked hull, a gap where a part should sit.",
+     "It's not going anywhere like this.",
+     "Take the Courser back to Veyra. Tell her.",
+     "Your Courser. Keys are in your pack."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "shot": "beat-58-take-the-courser-back-to-veyra-tell-her.jpg"
+  },
+  {
+   "n": 129,
+   "real": 198.31889999999106,
+   "game": 179.19300000000757,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 130,
+   "real": 198.43889999999107,
+   "game": 179.30970000000755,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "shot": "beat-59-take-the-courser-back-to-veyra-tell-her.jpg"
+  },
+  {
+   "n": 131,
+   "real": 198.76409999999404,
+   "game": 179.55980000000756,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "shot": "beat-60-take-the-courser-back-to-veyra-tell-her.jpg"
+  },
+  {
+   "n": 132,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car at the Station"
+  },
+  {
+   "n": 133,
+   "real": 205.51889999999105,
+   "game": 186.32610000000884,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 134,
+   "real": 208.042200000003,
+   "game": 188.8594000000094,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 135,
+   "real": 208.39909999999404,
+   "game": 189.20940000000945,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 136,
+   "real": 208.5185,
+   "game": 189.30940000000948,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "shot": "beat-61-take-the-courser-back-to-veyra-tell-her.jpg"
+  },
+  {
+   "n": 137,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car at the Station"
+  },
+  {
+   "n": 138,
+   "real": 214.9985,
+   "game": 195.7925000000108,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 139,
+   "real": 217.64020000000298,
+   "game": 198.4590000000113,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 140,
+   "real": 217.87820000000298,
+   "game": 198.69230000001136,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 141,
+   "real": 217.99929999999702,
+   "game": 198.79230000001138,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "shot": "beat-62-take-the-courser-back-to-veyra-tell-her.jpg"
+  },
+  {
+   "n": 142,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car at the Station"
+  },
+  {
+   "n": 143,
+   "real": 224.48,
+   "game": 205.2921000000127,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 144,
+   "real": 226.99820000000298,
+   "game": 207.80870000001326,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 145,
+   "real": 227.359,
+   "game": 208.15860000001334,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 146,
+   "real": 227.598700000003,
+   "game": 208.4086000000134,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "shot": "beat-63-take-the-courser-back-to-veyra-tell-her.jpg"
+  },
+  {
+   "n": 147,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car at the Station"
+  },
+  {
+   "n": 148,
+   "real": 233.84389999999107,
+   "game": 214.65840000001455,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 149,
+   "real": 236.48420000000297,
+   "game": 217.29160000001514,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 150,
+   "real": 236.83820000000298,
+   "game": 217.64160000001522,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 151,
+   "real": 236.96509999999404,
+   "game": 217.77490000001524,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "shot": "beat-64-take-the-courser-back-to-veyra-tell-her.jpg"
+  },
+  {
+   "n": 152,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car at the Station"
+  },
+  {
+   "n": 153,
+   "real": 243.43879999999703,
+   "game": 224.2579000000163,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 154,
+   "real": 245.9585,
+   "game": 226.75790000001683,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 155,
+   "real": 246.44179999999702,
+   "game": 227.25780000001697,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 156,
+   "real": 246.558799999997,
+   "game": 227.357800000017,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "shot": "beat-65-take-the-courser-back-to-veyra-tell-her.jpg"
+  },
+  {
+   "n": 157,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car at the Station"
+  },
+  {
+   "n": 158,
+   "real": 252.9215,
+   "game": 233.74100000001806,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 159,
+   "real": 255.43920000000298,
+   "game": 236.2408000000185,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 160,
+   "real": 255.79879999999702,
+   "game": 236.57410000001857,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 161,
+   "real": 256.0395,
+   "game": 236.82410000001863,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "shot": "beat-66-take-the-courser-back-to-veyra-tell-her.jpg"
+  },
+  {
+   "n": 162,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car at the Station"
+  },
+  {
+   "n": 163,
+   "real": 262.399,
+   "game": 243.20720000001992,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 164,
+   "real": 264.91859999999406,
+   "game": 245.7237000000204,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 165,
+   "real": 265.27889999999104,
+   "game": 246.0738000000205,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 166,
+   "real": 265.398200000003,
+   "game": 246.20710000002052,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "objective": "Take the Courser back to Veyra. Tell her.",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "shot": "beat-67-take-the-courser-back-to-veyra-tell-her.jpg"
+  }
+ ],
+ "errs": [],
+ "walked": [
+  {
+   "what": "to the course start (the marker)",
+   "m": 5
+  },
+  {
+   "what": "step back out of the gate (so walking in arms it)",
+   "m": 0
+  },
+  {
+   "what": "into the start gate",
+   "m": 5
+  },
+  {
+   "what": "to Veyra's desk (the marker)",
+   "m": 22
+  },
+  {
+   "what": "to the Courser by the Station (act 2: drive to the yard)",
+   "m": 7
+  },
+  {
+   "what": "drive Station -> yard",
+   "m": 1417
+  },
+  {
+   "what": "to Kael's yard / the mailbox (the marker)",
+   "m": 80
+  },
+  {
+   "what": "to the ship (the marker)",
+   "m": 85
+  },
+  {
+   "what": "to the Courser (the marker)",
+   "m": 82
+  },
+  {
+   "what": "drive yard -> Station",
+   "m": 1321
+  },
+  {
+   "what": "drive yard -> Station",
+   "m": 2
+  },
+  {
+   "what": "drive yard -> Station",
+   "m": 2
+  },
+  {
+   "what": "drive yard -> Station",
+   "m": 2
+  },
+  {
+   "what": "drive yard -> Station",
+   "m": 2
+  },
+  {
+   "what": "drive yard -> Station",
+   "m": 2
+  },
+  {
+   "what": "drive yard -> Station",
+   "m": 2
+  },
+  {
+   "what": "drive yard -> Station",
+   "m": 2
+  }
+ ],
+ "speedMs": 5.497343111048557,
+ "stopWhy": "stuck on act 3 target station after 8 tries"
+}
