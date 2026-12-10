@@ -454,3 +454,4 @@
 - 12-10 05:2x Alex (playtest): horizontal line bug is BACK in the garden (M193). Brightstead: building shadows blink on and off. Trees growing everywhere again: keep them off anywhere paths were painted.
 - 2026-12-10 06:02 Alex: painted city paths = round spots for normal buildings, big square marks for towers; the build put buildings/gates on the tower squares (-> M360 note).
 - 2026-12-10 06:15 Alex: sometime today run the game-tester agent on an interesting task: use PLANNING MODE (workshop / planning table, plan drafts) and all its features, and report the little bugs; 'it will be able to point out better than i could'.
+- 2026-12-10 06:41 hub (from world-M525look): Brightstead has NO place toast of its own; on its streets the HUD shows the zone 'Spirit Meadows · infected ground'. City place-name toast = new player text -> Magii/lark first.
