@@ -4,7 +4,7 @@
 // reads window.__marks():
 // ASSERTS:  S  7 squares, >= 55 rounds read off the published paint
 //           T  >= 2 towers standing near the plaza, each centred (<= 2 m) on a square, one per square
-//           N  NOTHING but a tower on a square: 0 buildings (footprint or wing) and 0 gates on a square mark
+//           N  s15: nothing on a tower's plaza (footprint + 12 m) and 0 gates on a square (s14: 0 buildings on a square = &sqfill=0)
 //           R  buildings stand on the loaded round spots: >= 15 rounds with >= 1 building
 //           F  flag off (no ?tower=1): no __marks probe (the default lot city as before)
 //           C  0 page errors
@@ -24,7 +24,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const fails: string[] = []; const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails.push(m) }
 const errs: string[] = []
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }
-type Probe = { squares: { id: number; x: number; z: number; r: number }[]; rounds: { id: number; x: number; z: number; buildings: number }[]; towers: { seed: string; x0: number; z0: number; w: number; d: number }[]; buildings: number; onSquare: string[] }
+type Probe = { squares: { id: number; x: number; z: number; r: number }[]; rounds: { id: number; x: number; z: number; buildings: number }[]; towers: { seed: string; x0: number; z0: number; w: number; d: number }[]; buildings: number; onSquare: string[]; onPlaza?: string[] }
 
 const glArgs = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization']
 const glEnv = { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') }
@@ -65,7 +65,10 @@ try {
     ok(m.squares.length === 7 && m.rounds.length >= 55, `S: 7 squares, >= 55 rounds (${m.squares.length}, ${m.rounds.length})`)
     const onSq = m.towers.map(t => m.squares.find(s => Math.hypot(t.x0 + t.w / 2 - s.x, t.z0 + t.d / 2 - s.z) <= 2)?.id ?? -1)
     ok(m.towers.length >= 2 && onSq.every(i => i > 0) && new Set(onSq).size === onSq.length, `T: ${m.towers.length} towers standing, each centred on its own square (${onSq.join(',')})`)
-    ok(m.onSquare.length === 0, `N: nothing but a tower on a square: ${m.onSquare.length} things (${m.onSquare.slice(0, 4).join(' | ')})`)
+    // s15 (Alex 12-10 "fill the square"): the squares now carry buildings round their towers; what must stay clear is each tower's
+    // PLAZA (footprint + 12 m) and the gate stays off every square. (s14's N was '0 buildings on a square': still the &sqfill=0 rule.)
+    const gates = m.onSquare.filter(s => s.startsWith('gate'))
+    ok((m.onPlaza?.length ?? 0) === 0 && gates.length === 0, `N: nothing on a tower's plaza (${m.onPlaza?.length ?? 'n/a'}: ${(m.onPlaza ?? []).slice(0, 3).join(' | ')}), 0 gates on a square (${gates.length})`)
     ok(built.length >= 15, `R: ${built.length} round spots with buildings (>= 15)`)
   }
   // LOOKS: from above the plaza (camera south-east of it, lifted), at the gate (eye height), and over the (-203,-202) square

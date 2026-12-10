@@ -4,7 +4,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cleanGroundPaint } from './ground-paint'
-import { paintMarks, markGrid, markTowerSites, gateOffSquares, rectOnSquare, rectInSquare, markAt, SQUARE_MIN_R, type PaintMarks } from './city-marks'
+import { paintMarks, markGrid, markTowerSites, gateOffSquares, rectOnSquare, rectInSquare, markAt, fillSquares, plazaRect, SQUARE_MIN_R, SQUARE_PLAZA, type PaintMarks } from './city-marks'
+import { CITY_CELL } from './city'
 import { buildLotCity, siteRect, type City } from './city'
 import { buildTower, TOWER_SEED } from './tower'
 import { BRIGHTSTEAD_CITY } from './districts'
@@ -41,7 +42,7 @@ ok(new Set(sites.map(s => s.mark)).size === sites.length, 'two towers on one squ
 for (const s of sites) { const r = siteRect(s), m = pm.marks[s.mark - 1]; ok(rectInSquare(pm, m, r.x0, r.z0, r.x1, r.z1), `tower ${s.seed} not wholly on square ${m.id} (${m.x.toFixed(0)},${m.z.toFixed(0)})`) }
 ok(sites[0]?.seed === TOWER_SEED, 'the first tower is not ?tower=1\'s own seed')
 
-// 3. the buildings: on the rounds, every round gets some, NOTHING on a square (the rule Alex restated 12-10)
+// 3. s14 (flag &sqfill=0): the buildings on the rounds, every round gets some, NOTHING on a square
 const g = markGrid(pm)
 if (MUT === 'squarelots') for (let k = 0; k < g.cells.length; k++) if (g.cells[k] === 'tower') g.cells[k] = 'lot'
 const city: City = buildLotCity('brightstead', g, () => 1)
@@ -52,12 +53,65 @@ for (const b of city.buildings) {
   const m = markAt(pm, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)
   if (!m || m.kind !== 'round') offRound++; else per.set(m.id, (per.get(m.id) ?? 0) + 1)
 }
-console.log(`buildings: ${city.buildings.length} (${city.buildings.filter(b => b.door).length} enterable); on a square ${onSq}; off the rounds ${offRound}; rounds built ${per.size}/${rd.length}`)
-ok(onSq === 0, `${onSq} buildings on a square mark`)
-ok(offRound === 0, `${offRound} buildings off the round spots`)
+console.log(`s14 buildings: ${city.buildings.length} (${city.buildings.filter(b => b.door).length} enterable); on a square ${onSq}; off the rounds ${offRound}; rounds built ${per.size}/${rd.length}`)
+ok(onSq === 0, `${onSq} buildings on a square mark (sqfill=0)`)
+ok(offRound === 0, `${offRound} buildings off the round spots (sqfill=0)`)
 ok(per.size === rd.length, `rounds with no building: ${rd.length - per.size}`)
-ok(city.parts.every(p => !rectOnSquare(pm, p.x0, p.z0, p.x1, p.z1)), 'a city part on a square')
+ok(city.parts.every(p => !rectOnSquare(pm, p.x0, p.z0, p.x1, p.z1)), 'a city part on a square (sqfill=0)')
 ok(city.buildings.some(b => b.door), 'no enterable building (no door on a street)')
+
+// 3b. s15 (Alex 12-10 "FILL THE SQUARE", the default): the ring round each tower is city: buildings on every square, close to the
+// tower on all four sides, a plaza (footprint + SQUARE_PLAZA) at its foot with nothing on it, a street from that plaza out to the
+// square's edge; the rounds as before; nothing off a mark.
+const gf = MUT === 'nofill' ? markGrid(pm) : fillSquares(pm, markGrid(pm), sites)
+const meets = (a: { x0: number; z0: number; x1: number; z1: number }, b: { x0: number; z0: number; x1: number; z1: number }) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0
+if (MUT === 'plazalots') for (const s of sites) { const q = plazaRect(s); for (let k = 0; k < gf.cells.length; k++) { const i = k % gf.nx, j = Math.floor(k / gf.nx), r = { x0: gf.x0 + i * 8, z0: gf.z0 + j * 8, x1: gf.x0 + i * 8 + 8, z1: gf.z0 + j * 8 + 8 }; if (gf.cells[k] === 'street' && meets(q, r) && rectInSquare(pm, pm.marks[s.mark - 1], r.x0, r.z0, r.x1, r.z1)) gf.cells[k] = 'lot' } }
+if (MUT === 'nostreets') for (let k = 0; k < gf.cells.length; k++) { const i = k % gf.nx, j = Math.floor(k / gf.nx), x = gf.x0 + i * 8, z = gf.z0 + j * 8; const m = markAt(pm, x + 4, z + 4); if (gf.cells[k] === 'street' && m?.kind === 'square' && !sites.some(s => meets(plazaRect(s), { x0: x, z0: z, x1: x + 8, z1: z + 8 })) && rectInSquare(pm, m, x, z, x + 8, z + 8)) gf.cells[k] = 'lot' }
+const cf: City = buildLotCity('brightstead', gf, () => 1)
+const bySq = new Map<number, number>(); let offMark = 0, onPlaza = 0, onTower = 0
+for (const b of cf.buildings) {
+  const rs = [b, ...(b.wings ?? [])]
+  if (sites.some(s => rs.some(r => meets(plazaRect(s), r)))) onPlaza++
+  const m = markAt(pm, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)
+  if (!m) offMark++; else if (m.kind === 'square') bySq.set(m.id, (bySq.get(m.id) ?? 0) + 1)
+}
+for (const p of cf.parts) if (sites.some(s => meets(siteRect(s), p))) onTower++
+const sqCounts = sites.map(s => bySq.get(s.mark) ?? 0)
+console.log(`s15 buildings: ${cf.buildings.length} (+${cf.buildings.length - city.buildings.length}, ${cf.buildings.filter(b => b.door).length} enterable); per square ${sqCounts.join('/')}; on a plaza ${onPlaza}; off a mark ${offMark}`)
+ok(sqCounts.every(n => n >= 40), `a square with < 40 buildings: ${sqCounts.join('/')}`)
+ok(onPlaza === 0, `${onPlaza} buildings on a tower's plaza`)
+ok(onTower === 0, `${onTower} city parts on a tower's footprint`)
+ok(offMark === 0, `${offMark} buildings off every mark`)
+// the bare ring is gone: on each of the tower's four sides a building stands within SQUARE_PLAZA + 2 cells of its face
+for (const s of sites) {
+  const r = siteRect(s), reach = SQUARE_PLAZA + 2 * CITY_CELL, gaps: string[] = []
+  const side = (q: { x0: number; z0: number; x1: number; z1: number }, n: string) => { if (!cf.buildings.some(b => meets(q, b))) gaps.push(n) }
+  side({ x0: r.x0, x1: r.x1, z0: r.z0 - reach, z1: r.z0 }, 'n'); side({ x0: r.x0, x1: r.x1, z0: r.z1, z1: r.z1 + reach }, 's')
+  side({ x0: r.x0 - reach, x1: r.x0, z0: r.z0, z1: r.z1 }, 'w'); side({ x0: r.x1, x1: r.x1 + reach, z0: r.z0, z1: r.z1 }, 'e')
+  ok(gaps.length === 0, `tower ${s.seed}: no building within ${reach} m of its ${gaps.join('/')} face (the bare ring)`)
+  // street access: the plaza's street cells reach a street cell off the square (the painted streets) through street cells
+  const q = plazaRect(s), seen = new Uint8Array(gf.cells.length), todo: number[] = []
+  for (let k = 0; k < gf.cells.length; k++) { const i = k % gf.nx, j = Math.floor(k / gf.nx), cr = { x0: gf.x0 + i * 8, z0: gf.z0 + j * 8, x1: gf.x0 + i * 8 + 8, z1: gf.z0 + j * 8 + 8 }; if (cf.cells[k] === 'street' && meets(q, cr)) { seen[k] = 1; todo.push(k) } }
+  let out = false
+  for (let h = 0; h < todo.length && !out; h++) {
+    const k = todo[h], i = k % gf.nx, j = Math.floor(k / gf.nx)
+    if (!rectOnSquare(pm, gf.x0 + i * 8, gf.z0 + j * 8, gf.x0 + i * 8 + 8, gf.z0 + j * 8 + 8)) out = true
+    for (const [m, okk] of [[k - 1, i > 0], [k + 1, i < gf.nx - 1], [k - gf.nx, j > 0], [k + gf.nx, j < gf.nz - 1]] as [number, boolean][]) if (okk && !seen[m] && cf.cells[m] === 'street') { seen[m] = 1; todo.push(m) }
+  }
+  ok(todo.length > 0, `tower ${s.seed}: no plaza street cells`)
+  ok(out, `tower ${s.seed}: its plaza has no street out off the square`)
+}
+// the ring is a walkable city, not one solid block: every lot on a square has a street cell within 2 cells (3 x 3 blocks)
+let deep = 0
+for (let k = 0; k < gf.cells.length; k++) {
+  if (gf.cells[k] !== 'lot') continue
+  const i = k % gf.nx, j = Math.floor(k / gf.nx); if (markAt(pm, gf.x0 + i * 8 + 4, gf.z0 + j * 8 + 4)?.kind !== 'square') continue
+  let near = false
+  for (let b = -2; b <= 2 && !near; b++) for (let a = -2; a <= 2 && !near; a++) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < gf.nx && jj < gf.nz && gf.cells[ii + jj * gf.nx] === 'street') near = true }
+  if (!near) deep++
+}
+ok(deep === 0, `${deep} square lots with no street within 2 cells (blocks too big)`)
+ok(cf.buildings.filter(b => b.door && markAt(pm, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)?.kind === 'square').length >= 7, 'fewer than 7 enterable buildings on the squares')
 
 // 4. the gate: Brightstead's stands on the plaza square; it moves off every square, onto a painted street nearby
 const g0 = { x: BRIGHTSTEAD_GATE_AT.x, z: BRIGHTSTEAD_GATE_AT.z, ox: 0, oz: 1 }

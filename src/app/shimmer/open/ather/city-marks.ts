@@ -164,6 +164,41 @@ export function markTowerSites(pm: PaintMarks, from: { x: number; z: number }, s
   return sq.map((m, k) => { const s = seed(k), { w, d } = size(s); return { seed: s, x: m.x - w / 2, z: m.z - d / 2, w, d, mark: m.id } })
 }
 
+// ── s15 (Alex 12-10: "FILL THE SQUARE") ─────────────────────────────────────────────────────────────────────────────────────
+// s14 left each tower alone on its square: a 44-56 m tower on a ~150-170 m mark is a ~50 m bare ring, ~100 m to the nearest
+// building. Keep the tower's size; fill the ring with the same graybox buildings (the lot-city builder), leaving:
+//   · the TOWER cells (any 8 m cell over its footprint) = 'tower', as before;
+//   · a PLAZA = every cell within SQUARE_PLAZA m of the footprint = 'street' (walkable, a door may open on it);
+//   · STREETS = a cell grid locked to the tower's centre cell: every SQUARE_BLOCK-th row and column = 'street' (the four through
+//     it = avenues from the plaza to the square's edge), so blocks of (SQUARE_BLOCK - 1)^2 lots;
+//   · the square's RIM (an 8 m cell not wholly on the square) = 'street' (it meets the painted streets round the mark);
+//   · every other cell wholly on that square = 'lot'. A square with no tower site keeps 'tower' (nothing stands on it).
+export const SQUARE_PLAZA = 12     // m of open ground round the tower's footprint
+export const SQUARE_BLOCK = 4      // cells: a street every 4th row / column (24 m blocks, 8 m streets)
+/** the plaza rect of a site (its footprint + SQUARE_PLAZA each side) */
+export const plazaRect = (s: { x: number; z: number; w: number; d: number }) => ({ x0: s.x - SQUARE_PLAZA, z0: s.z - SQUARE_PLAZA, x1: s.x + s.w + SQUARE_PLAZA, z1: s.z + s.d + SQUARE_PLAZA })
+export function fillSquares(pm: PaintMarks, g: LotGrid, sites: readonly MarkTowerSite[]): LotGrid {
+  const per = CITY_CELL / GP_CELL, C = CITY_CELL, cells = g.cells.slice(), bySq = new Map(sites.map(s => [s.mark, s]))
+  const meets = (a: { x0: number; z0: number; x1: number; z1: number }, x0: number, z0: number) => a.x0 < x0 + C && a.x1 > x0 && a.z0 < z0 + C && a.z1 > z0
+  for (let j = 0; j < g.nz; j++) for (let i = 0; i < g.nx; i++) {
+    const c = i + j * g.nx
+    if (cells[c] !== 'tower') continue
+    let sqId = 0, whole = true
+    for (let b = 0; b < per; b++) for (let a = 0; a < per; a++) {
+      const id = pm.label[i * per + a + (j * per + b) * pm.nx]
+      if (id && pm.marks[id - 1].kind === 'square') { if (!sqId) sqId = id; else if (sqId !== id) whole = false } else whole = false
+    }
+    const s = bySq.get(sqId); if (!s) continue
+    const x0 = g.x0 + i * C, z0 = g.z0 + j * C
+    if (meets({ x0: s.x, z0: s.z, x1: s.x + s.w, z1: s.z + s.d }, x0, z0)) continue   // the tower's own cells
+    if (!whole || meets(plazaRect(s), x0, z0)) { cells[c] = 'street'; continue }
+    const ic = Math.floor((s.x + s.w / 2 - g.x0) / C), jc = Math.floor((s.z + s.d / 2 - g.z0) / C)
+    const mod = (n: number) => ((n % SQUARE_BLOCK) + SQUARE_BLOCK) % SQUARE_BLOCK
+    cells[c] = mod(i - ic) === 0 || mod(j - jc) === 0 ? 'street' : 'lot'
+  }
+  return { ...g, cells }
+}
+
 /** A gate standing on a square moves off it (Alex: nothing but the tower on a square): the nearest painted street cell (in no
  *  mark) at least `margin` m clear of every square, searched outward from the gate; its way out points away from that square. */
 export function gateOffSquares<G extends { x: number; z: number; ox: number; oz: number }>(pm: PaintMarks, g: G, margin = 8): G {
@@ -191,3 +226,5 @@ export function gateOffSquares<G extends { x: number; z: number; ox: number; oz:
 
 /** ?tower=1 on the v2 map: the marks plan (s14). `&marks=0` = s13's maze round Greg's arrival instead */
 export const marksFromUrl = (search: string) => new URLSearchParams(search).get('marks') !== '0'
+/** s15: the squares filled round their towers; `&sqfill=0` = s14's bare squares */
+export const sqFillFromUrl = (search: string) => new URLSearchParams(search).get('sqfill') !== '0'
