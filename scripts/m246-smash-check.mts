@@ -158,7 +158,21 @@ try {
     const A = (p: Page, fn: string, ...a: unknown[]) => p.evaluate((f: string, x: unknown[]) => (window as any).__ather?.[f]?.(...x), fn, a)
     const look = (from: { x: number; z: number }, at: { x: number; z: number }) => Math.atan2(-(at.x - from.x), -(at.z - from.z))
     const openTent = async (p: Page) => {
-      await p.keyboard.press('Escape'); await sleep(500)
+      // M446 infra (12-10): since d5244c888 an open Options menu swallows world E (page.tsx `if (panel || isOptionsOpen()) return`),
+      // and open()'s blind Esc presses can leave Options up (Esc = Options), with the sign-in roster prompt ("Add this keeper to your
+      // roster?", roster-prompt.tsx) on top when the seeded anon keys meet a claimed browser. Answer the prompt "Not now" (what a
+      // player does), then Esc until no [data-panel] is open; a panel that never closes = false. Diag lines say which it was.
+      const openPanels = () => p.evaluate(() => [...document.querySelectorAll('[data-panel]')].map(e => (e as HTMLElement).dataset.panel ?? '?'))
+      const before = await openPanels()
+      if (before.includes('roster-prompt')) {
+        const b = await p.evaluateHandle(() => [...document.querySelectorAll('[data-panel="roster-prompt"] button')].find(e => /Not now/.test((e as HTMLElement).innerText)) ?? null)
+        if (b.asElement()) { await p.evaluate(e => (e as HTMLButtonElement).click(), b.asElement()!); await sleep(800); console.log('   openTent: roster prompt answered Not now') }
+      }
+      for (let i = 0; i < 5 && (await openPanels()).length; i++) {
+        console.log(`   openTent: Esc #${i + 1}, panels open ${JSON.stringify(await openPanels())} (before ${JSON.stringify(before)})`)
+        await p.keyboard.press('Escape'); await sleep(800)
+      }
+      if ((await openPanels()).length) { console.log(`   openTent: a panel never closed: ${JSON.stringify(await openPanels())}`); return false }
       const t = smash, d = fairDoor(t), word = tentLabel(t), back = { x: t.x + Math.sin(t.yaw) * 40, z: t.z + Math.cos(t.yaw) * 40 }
       if ((await A(p, 'zone')) !== 'wilds') {
         for (let i = 0; i < 6 && !(await A(p, 'wmGoto', back.x, back.z)); i++) await sleep(2000)
