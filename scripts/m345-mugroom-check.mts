@@ -172,8 +172,9 @@ try {
   ok(!!heads && heads.every(h => h.lum > 18), `each seated player is lit, not black on black (body mean ${JSON.stringify(heads?.map(h => +h.lum.toFixed(1)))}/255)`)
   // s4: the table's OWN interface, not the phone Magi's (Alex 12-08: same engine, completely different interface). No frame, no
   // phone start screen (title + blurb, deck picker, stake row, Sit Down), no play coins: the panel already chose the stake.
+  // s5: whole words only: a dealt Freeze card (magii data) read as the phone's 'Free' stake (prod run 12-10 11:1x, false red).
   const phone = await p.evaluate(() => { const r = document.querySelector('[data-mug="room"]') as HTMLElement, t = r?.innerText ?? ''
-    return { frames: document.querySelectorAll('[data-mug="room"] iframe, [data-testid="card-table-frame"]').length, words: ['Sit Down', 'A tavern card game', 'play coins', 'Free'].filter(w => t.includes(w)) } }) as any
+    return { frames: document.querySelectorAll('[data-mug="room"] iframe, [data-testid="card-table-frame"]').length, words: ['Sit Down', 'A tavern card game', 'play coins', 'Free'].filter(w => new RegExp(`\\b${w}\\b`).test(t)) } }) as any
   ok(phone.frames === 0 && phone.words.length === 0, `no phone-Magi screen in the room (frames ${phone.frames}, phone words ${JSON.stringify(phone.words)})`)
   const m0 = await p.evaluate(() => (window as W).__mugRoom.match?.() ?? null) as any
   const biRoom = await p.evaluate(() => document.querySelector('[data-testid="mug-buyin-room"]')?.textContent ?? '') as string
