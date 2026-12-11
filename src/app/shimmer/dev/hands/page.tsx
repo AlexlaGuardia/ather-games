@@ -122,7 +122,9 @@ export default function HandsTuner() {
 
   return (
     <div style={{ height: '100dvh', display: 'flex', background: '#14131a' }}>
-      <aside style={{ width: 300, overflowY: 'auto', padding: '10px 12px', borderRight: '1px solid #2c2a38', color: '#ddd6ea' }}>
+      {/* M562 (Alex 12-11: Actions opened a second column that didn't fit and couldn't be resized): ONE column, fixed width
+          (flexShrink 0), and Actions is a tab INSIDE it; the 3D view takes the rest (minWidth 0, so the canvas never props it open) */}
+      <aside style={{ width: 300, flexShrink: 0, overflowY: 'auto', padding: '10px 12px', borderRight: '1px solid #2c2a38', color: '#ddd6ea' }}>
         <h1 className="gx-title" style={{ margin: 0, fontSize: 14, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#e8e3d8' }}>The Hands Tuner</h1>
         <p style={{ margin: '4px 0 10px', fontSize: 11, color: '#9a94a8', lineHeight: 1.5 }}>
           The game&apos;s lens and gloves. Sliders save to this browser and the open world uses them at once. Copy values and paste them to Jin to make them the default.
@@ -146,6 +148,7 @@ export default function HandsTuner() {
               onClick={() => { setFpTune({ HOLD_PITCH: FP.PITCH, HOLD_ROLL: FP.ROLL, HOLD_YAW: 0 }); bump(n => n + 1) }}>Reset hold rotation</button>
           </div>
         </div>}
+        {preview === 'actions' ? <ActionsPanel clock={clock} /> : <>
         {GROUPS.map(g => (
           <section key={g.title} style={{ marginBottom: 12 }}>
             <button onClick={() => setPreview(g.show)} style={{ all: 'unset', cursor: 'pointer', display: 'block' }}>
@@ -167,9 +170,9 @@ export default function HandsTuner() {
           <button style={chip} onClick={() => { resetFpTune(); bump(n => n + 1) }}>Reset to defaults</button>
         </div>
         <pre data-values style={{ marginTop: 8, fontSize: 9, whiteSpace: 'pre-wrap', wordBreak: 'break-all', color: '#8b8598' }}>{values()}</pre>
+        </>}
       </aside>
-      {preview === 'actions' && <ActionsPanel clock={clock} />}
-      <div style={{ flex: 1, position: 'relative' }}>
+      <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
         <Canvas camera={{ position: [0, EYE_STAND, 0], fov: 75, near: 0.05, far: 500 }} onCreated={({ camera }) => camera.lookAt(0, EYE_STAND, -10)}>
           <color attach="background" args={['#cfe3ef']} />
           <hemisphereLight args={['#cfe3ef', '#7d9455', 0.9]} />
@@ -226,7 +229,7 @@ function ActionsPanel({ clock }: { clock: React.RefObject<Clock> }) {
   const pick = (next: string) => { clock.current.id = next; clock.current.t = 0; setId(next); setSel(0); play(true) }
 
   return (
-    <aside data-actions style={{ width: 300, overflowY: 'auto', padding: '10px 12px', borderRight: '1px solid #2c2a38', color: '#ddd6ea' }}>
+    <section data-actions style={{ borderTop: '1px solid #2c2a38', paddingTop: 8 }}>
       <span className="gx-label" style={{ fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#e8b04a' }}>Actions</span>
       <span style={{ fontSize: 10, color: '#8b8598', marginLeft: 6 }}>the right mitt, a loop of poses</span>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
@@ -268,7 +271,7 @@ function ActionsPanel({ clock }: { clock: React.RefObject<Clock> }) {
       </div>
       <pre data-export style={{ marginTop: 8, fontSize: 9, whiteSpace: 'pre-wrap', wordBreak: 'break-all', color: '#8b8598' }}>{exportAction(a)}</pre>
       {a.item === 'rinstick' && <GripSection />}
-    </aside>
+    </section>
   )
 }
 
