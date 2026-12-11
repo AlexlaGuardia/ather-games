@@ -44,9 +44,24 @@ try {
   const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)
   const quest = () => p.evaluate(() => document.querySelector('[data-hud="objective"]')?.textContent ?? '') as Promise<string>
   const beat = async () => String((await p.evaluate(() => (window as any).__tutBeat?.()).catch(() => null))?.beat)
-  const shot = async (n: string) => { await sleep(3000); try { await p.screenshot({ path: `${out}/${n}` }) } catch { /* slow frame */ } }   // s2: past the set-down veil (arrive's cap 2.5 s)
+  const lineSeen = new Set<string>()   // every walk line seen on the message line as 'Greg: <line>', sampled each poll AND in each shot
+  const markLines = async () => { const t = await (p.evaluate(() => document.body.innerText) as Promise<string>).catch(() => ''); for (const ls of Object.values(WALK_LINES)) for (const l of ls) if (t.includes(`${WALK_SPEAKER}: ${l}`)) lineSeen.add(l) }
+  const shot = async (n: string) => { await sleep(1500); await markLines(); await sleep(1500); await markLines(); try { await p.screenshot({ path: `${out}/${n}` }) } catch { /* slow frame */ } }   // s2: past the set-down veil (arrive's cap 2.5 s)
   /** the walker's yaw that FACES (tx,tz): forward = (-sin yaw, -cos yaw) (glade-cluster gladeNewbornSpot). s1 used atan2(t - me): it faced AWAY, so the shots missed Greg */
   const faceTo = (x: number, z: number, tx: number, tz: number) => Math.atan2(x - tx, z - tz)
+  /** s2 run 1211-194442: page.tsx arrive() DROPS a set-down asked for while the last one's fade still runs (if (fading) return), so
+   *  C's set-downs right after B's last one never landed (the keeper stayed in Greg's garden). Set down, then confirm the pose; retry. */
+  const setDown = async (x: number, z: number, yaw: number) => {
+    for (let i = 0; i < 6; i++) {
+      await A('gladeAt', x, z, yaw); await sleep(3000)
+      const k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null) as { x: number; z: number } | null
+      if (k && Math.hypot(k.x - x, k.z - z) < 1.5) return true
+    }
+    return false
+  }
+  /** after again(): wait past the page's 400 ms tick, so __gwalk is the NEW walk's (s1 read the old walk's on: true and passed) */
+  const restart = async () => { await p.evaluate(() => (window as any).__gwalk?.again()); await sleep(2500) }
+  const why = () => p.evaluate(() => { const w = (window as any).__gwalk; return JSON.stringify({ armed: w?.armed, started: w?.started, sent: w?.was, on: w?.on, panel: !!document.querySelector('[data-talk-bubble],[data-panel]') }) }) as Promise<string>
   // born (a throwaway keeper) -> the spine sends a newborn to the continent; seed act 4 through the gate there
   await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p).catch(() => false)
@@ -127,8 +142,6 @@ try {
   const dists: Record<string, number> = {}
   const shotAt: Record<string, string> = { 'walk-1': 'c1-stop1-open-ground.png', 'walk-2': 'c2-stop2-the-book.png', 'walk-3': 'c3-stop3-mist.png', 'walk-4': 'd-stop4-bonn-in-sight.png', 'walk-handoff': 'e-handoff.png' }
   let midShot = false
-  const lineSeen = new Set<string>()   // every walk line seen on the message line as 'Greg: <line>', sampled each poll
-  const markLines = async () => { const t = await chat().catch(() => ''); for (const ls of Object.values(WALK_LINES)) for (const l of ls) if (t.includes(`${WALK_SPEAKER}: ${l}`)) lineSeen.add(l) }
   const follow = async () => {
     const w = await GW(); await markLines(); if (!w.greg) return w
     const k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null) as { x: number; z: number } | null, from = k ?? me0 ?? w.greg
@@ -151,10 +164,10 @@ try {
   const leg1 = said
   // C1: run-ahead. A second walk from where Greg stands (beside Bonn): his route runs back past his garden, so 'ahead' is that way.
   const PL = gregWalkPlaces(), far = PL.gregRoad[0]
-  await A('gladeAt', gEnd!.x + 2, gEnd!.z + 2, faceTo(gEnd!.x + 2, gEnd!.z + 2, gEnd!.x, gEnd!.z)); await sleep(3000)
-  await p.evaluate(() => (window as any).__gwalk?.again())
-  ok((await waitFor(clk, async () => (await GW()).on, { gameS: 10, capRealS: 120 })).ok, 'C1: a second walk starts (again)')
-  await A('gladeAt', far.x, far.z, 0)   // far ahead of him on his route (> LETGO_M)
+  ok(await setDown(gEnd!.x + 2, gEnd!.z + 2, faceTo(gEnd!.x + 2, gEnd!.z + 2, gEnd!.x, gEnd!.z)), 'C1: set down beside Greg')
+  await restart()
+  ok((await waitFor(clk, async () => (await GW()).on, { gameS: 10, capRealS: 120 })).ok, `C1: a second walk starts (again) ${await why()}`)
+  ok(await setDown(far.x, far.z, 0), 'C1: set down far ahead on his route')   // far ahead of him on his route (> LETGO_M)
   ok((await waitFor(clk, async () => !(await GW()).on, { gameS: 8, capRealS: 200 })).ok, 'C1: run ahead -> Greg lets them go (the walk ends)')
   const s2 = (await GW()).said
   ok(!s2.includes('walk-wait') && !s2.includes('walk-wait2') && !s2.includes('walk-handoff'), `C1: no wait-up, no handoff from far off (${JSON.stringify(s2)})`)
@@ -164,9 +177,9 @@ try {
   const corner = PL.bonnRoad[0], ux = corner.x - bonn.x, uz = corner.z - bonn.z, ul = Math.hypot(ux, uz), gNow = (await GW()).greg ?? gEnd!
   const spot = (deg: number) => { const r = (deg * Math.PI) / 180; return { x: bonn.x + ((ux * Math.cos(r) - uz * Math.sin(r)) / ul) * 2.8, z: bonn.z + ((ux * Math.sin(r) + uz * Math.cos(r)) / ul) * 2.8 } }
   const [kA, kB] = [spot(40), spot(-40)], { x: kx, z: kz } = Math.hypot(kA.x - gNow.x, kA.z - gNow.z) <= Math.hypot(kB.x - gNow.x, kB.z - gNow.z) ? kA : kB
-  await A('gladeAt', kx, kz, faceTo(kx, kz, bonn.x, bonn.z)); await sleep(3000)
-  await p.evaluate(() => (window as any).__gwalk?.again())
-  ok((await waitFor(clk, async () => (await GW()).on, { gameS: 10, capRealS: 200 })).ok, `C2: a third walk starts with the keeper on Bonn's path (Greg ${(await GW()).greg ? Math.hypot((await GW()).greg!.x - kx, (await GW()).greg!.z - kz).toFixed(1) : '?'} m off)`)
+  ok(await setDown(kx, kz, faceTo(kx, kz, bonn.x, bonn.z)), 'C2: set down on Bonn\'s path facing her')
+  await restart()
+  ok((await waitFor(clk, async () => (await GW()).on, { gameS: 10, capRealS: 200 })).ok, `C2: a third walk starts ${await why()} with the keeper on Bonn's path (Greg ${(await GW()).greg ? Math.hypot((await GW()).greg!.x - kx, (await GW()).greg!.z - kz).toFixed(1) : '?'} m off)`)
   const promptUp = await poll(async () => /Bonn/.test(await promptTxt()), 60000)
   ok(promptUp, `C2: her E prompt is up on her path ("${await promptTxt()}")`)
   const gE = (await GW()).greg, onE = (await GW()).on, dE = gE ? Math.hypot(gE.x - kx, gE.z - kz) : 99
