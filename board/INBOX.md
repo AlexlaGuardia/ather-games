@@ -463,3 +463,4 @@
 - 2026-12-10 17:5x Alex (garden, grimoire panel): per-bed grid centre + click -> party; numbered zigzag bed orbs right as tabs; grimoire tablet icon -> found/seen dial in the centre. -> M542
 - 2026-12-10 19:3x (Alex): Magi revamp: break between each move for a cozy pace not a speed run; chat bubble w/ phrases + emojis + mute; phone cards right side up (sideways was good in theory) -> M543
 - 2026-12-10 21:4x (Alex): Voranyx rework: few save files as hardcore lives, name + survive, limited growth; growth bar from collecting -> 4-5 skill-tree points so it's not a dead end; Return button after 60 s to back out safely -> M544
+- 12-11 05:3x Alex (char creation, before work playtest): change the current eyes + mouths. Last time it got out of hand (a new category got added); the faces from that pass HAD the eyes/mouths we need. Do we still have them, or make new ones?
