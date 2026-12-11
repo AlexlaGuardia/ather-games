@@ -8,7 +8,7 @@
 //      `sheds 2 / 5`), empties the slot, legacy 2; the next hatch starts with legacy 2; a reload keeps all of it
 // s3b (clarity): the hall hides the stale length row + controls deck and shows the help lines; the hatch picker labels
 //      `niche` + a name placeholder; slots + HUD label `points`; before 60 s a `return N s` countdown + a `banks N` cue; the
-//      sink bar is labelled; the card's button reads `back`; the card is opaque over the canvas; the HUD peak = the card's
+//      sink bar is labelled (s3c: every label is signed lark 12-11e, sink = `returning, can still be hit`); the card's button reads `back`; the card is opaque over the canvas; the HUD peak = the card's
 //      peak; the sink fall is a RIVAL strike (`struck a rival`) and the edge fall a giant: the cause is the sim's, not fixed
 // Run: npx tsx scripts/m544-s3-life-loop-check.mts [--url https://ather.games] [--shots docs/looks/m544-s3-2026-12-11]
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -73,7 +73,8 @@ try {
   ok((await text(p, '[data-vx-niche-label]')).trim() === 'niche', 'h(s3b): the element picker is labelled `niche`')
   ok((await p.evaluate(() => document.querySelector('[data-vx-name]')?.getAttribute('placeholder'))) === 'name', 'h(s3b): the name field placeholder `name`')
   const help = await text(p, '[data-vx-help]')
-  ok(['return to keep them', 'return opens after 60 s', 'sheds:', 'stage', 'legacy:'].every(x => help.includes(x)), `h(s3b): help lines (points, return 60 s, sheds, stage, legacy)`)
+  ok(['points come from growing in a run.', 'return keeps them. a fall loses them.', 'return opens after 60 s of a run.', 'sheds: how many of its five a serpent reached.', 'the word in the chip is the stage its last shed gave it.', 'legacy: free points every new hatch starts with, from the sheds of the fallen.'].every(x => help.includes(x)), `h(s3c): signed 12-11e help lines (points, points2, return 60 s, sheds, stage, legacy)`)
+  ok(!help.includes('hittable') && !help.includes('return to keep them'), 'h(s3c): no s3b placeholder help left')
   await shot(p, 'c0-hatch-picker')
   await p.click('[data-vx-hatch="0"]'); await sleep(400)
   let I = await info(p)
@@ -107,7 +108,7 @@ try {
   await home(p)
   await waitGameSeconds(clk, 1.2, { minRealS: 0.5 })
   ok(!!(await info(p)).run, 'r: still in the run mid-sink (3 s)')
-  ok((await text(p, '[data-vx-sink-label]')).trim() === 'returning, still hittable', 'e(s3b): the sink bar is labelled')
+  ok((await text(p, '[data-vx-sink-label]')).trim() === 'returning, can still be hit', 'e(s3c): the sink bar reads the signed `returning, can still be hit`')
   await shot(p, 'e-sinking')
   ok((await waitFor(clk, async () => { await home(p); return !(await info(p)).run && (await has(p, '[data-vx-hall]')) }, { gameS: 8 })).ok, 'r: the sink ends in the hall')
   I = await info(p)

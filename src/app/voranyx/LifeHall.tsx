@@ -2,8 +2,7 @@
 
 // VORANYX life game (M544 s3, desktop, behind ?lives=1): the hall over the screen. 3 named slots (an empty one hatches a
 // serpent: a name + its niche), a living one dives; the memorial cards of the fallen below, newest first; the legacy pool.
-// Words are Alex-signed lark (lib/lines.ts), except the s3b clarity labels + help lines, which are UNSIGNED placeholders
-// (lib/lines-pending.ts) until @lark signs them.
+// Every word is Alex-signed lark (lib/lines.ts), the s3b clarity labels + help lines included (12-11e, M544 s3c).
 import { useState } from 'react'
 import { ELEMENTS, type Element } from './lib/voranyx'
 import { ELEM_COLOR } from './lib/serpent'
@@ -11,7 +10,6 @@ import { line, shedsLine, type LineKey } from './lib/lines'
 import { CAUSE_KEY, legacyGrant, pairKey, validName, type Account, type MemorialCard } from './lib/lives'
 import { shedsOf, stageKey } from './lib/wheel'
 import { fmtScore } from '@/lib/arcade/format'
-import { pending } from './lib/lines-pending' // s3b: UNSIGNED placeholder labels, @lark owes them
 
 const ATHER = '#37e6ff'
 const day = (ms: number) => { const d = new Date(ms); return `${d.getMonth() + 1}-${d.getDate()}` }
@@ -32,9 +30,9 @@ export function MemorialCardView({ c, fresh = false }: { c: MemorialCard; fresh?
       <div className="flex items-center gap-1.5 flex-wrap">
         <Dot el={c.niche} />
         <span className="text-[#e8feff] text-[12px]">{c.name}</span>
-        {c.stage && <Chip title={pending('voranyx.help.stage')}>{line(c.stage as LineKey)}</Chip>}
+        {c.stage && <Chip title={line('voranyx.help.stage')}>{line(c.stage as LineKey)}</Chip>}
         {pk && <Chip>{line(pk as LineKey)}</Chip>}
-        <span title={pending('voranyx.help.sheds')} className="ml-auto text-[#7fd8e6]/60 cursor-help">{shedsLine(c.sheds)}</span>
+        <span title={line('voranyx.help.sheds')} className="ml-auto text-[#7fd8e6]/60 cursor-help">{shedsLine(c.sheds)}</span>
       </div>
       <div className="mt-0.5"><span className="text-[#7fd8e6]/45">{line('voranyx.card.cause')}</span> <span data-vx-cause className="text-[#e8c8ff]">{line(CAUSE_KEY[c.cause] as LineKey)}</span></div>
       <div className="flex gap-x-3 flex-wrap text-[#7fd8e6]/60">
@@ -61,7 +59,7 @@ export default function LifeHall({ acct, onHatch, onDive }: {
     <div data-vx-hall className="absolute inset-0 overflow-y-auto rounded-md bg-[#04040a]/88">
       <div className="min-h-full flex flex-col items-center gap-2 px-4 py-3">
         <div className="gx-title text-[#37e6ff] text-xl tracking-[0.3em] uppercase" style={{ textShadow: '0 0 18px #37e6ff' }}>Voranyx</div>
-        <div data-vx-legacy={acct.legacy} title={pending('voranyx.help.legacy')} className="flex items-center gap-1.5 font-mono text-[10px] text-[#7fd8e6]/70 cursor-help">
+        <div data-vx-legacy={acct.legacy} title={line('voranyx.help.legacy')} className="flex items-center gap-1.5 font-mono text-[10px] text-[#7fd8e6]/70 cursor-help">
           {line('voranyx.legacy.label')} <span className="text-[#e8feff]">{legacyGrant(acct)}</span> <Pip />
         </div>
         <div className="w-full grid grid-cols-3 gap-2">
@@ -70,15 +68,15 @@ export default function LifeHall({ acct, onHatch, onDive }: {
               {l ? (
                 <>
                   <div className="flex items-center gap-1.5"><Dot el={l.wheel.niche} /><span className="text-[#e8feff] text-[13px] font-mono">{l.name}</span></div>
-                  {stageKey(l.wheel) && <Chip title={pending('voranyx.help.stage')}>{line(stageKey(l.wheel) as LineKey)}</Chip>}
-                  <div data-vx-points={l.wheel.points} title={pending('voranyx.help.points')} className="flex items-center gap-1 font-mono text-[11px] text-[#e8feff] cursor-help"><Pip /> {l.wheel.points} <span data-vx-points-label className="text-[9px] text-[#7fd8e6]/60">{pending('voranyx.ui.points')}</span></div>
+                  {stageKey(l.wheel) && <Chip title={line('voranyx.help.stage')}>{line(stageKey(l.wheel) as LineKey)}</Chip>}
+                  <div data-vx-points={l.wheel.points} title={line('voranyx.help.points')} className="flex items-center gap-1 font-mono text-[11px] text-[#e8feff] cursor-help"><Pip /> {l.wheel.points} <span data-vx-points-label className="text-[9px] text-[#7fd8e6]/60">{line('voranyx.ui.points')}</span></div>
                   <div className="font-mono text-[9px] text-[#7fd8e6]/55">{line('voranyx.card.runs')} {l.runs}</div>
-                  <div title={pending('voranyx.help.sheds')} className="font-mono text-[9px] text-[#7fd8e6]/45 cursor-help">{shedsLine(shedsOf(l.wheel))}</div>
+                  <div title={line('voranyx.help.sheds')} className="font-mono text-[9px] text-[#7fd8e6]/45 cursor-help">{shedsLine(shedsOf(l.wheel))}</div>
                   <button data-vx-dive={i} onClick={() => onDive(i)} className="mt-auto gx-label !normal-case text-[11px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-4 py-1.5 rounded-[2px]" style={{ boxShadow: '0 0 14px #37e6ff80' }}>{line('voranyx.life.dive')}</button>
                 </>
               ) : open === i ? (
                 <>
-                  <input data-vx-name autoFocus value={name} placeholder={pending('voranyx.ui.name')} aria-label={pending('voranyx.ui.name')} maxLength={14} onChange={(e) => setName(e.target.value)}
+                  <input data-vx-name autoFocus value={name} placeholder={line('voranyx.ui.name')} aria-label={line('voranyx.ui.name')} maxLength={14} onChange={(e) => setName(e.target.value)}
                     onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') hatchNow(i) }}
                     className="w-full bg-black/40 border border-[#37e6ff]/30 rounded-sm px-1.5 py-1 text-[12px] font-mono text-[#e8feff] outline-none focus:border-[#37e6ff]" />
                   <div data-vx-niche-label className="font-mono text-[9px] text-[#7fd8e6]/60 -mb-0.5">{line('voranyx.node.niche')}</div>
@@ -96,11 +94,12 @@ export default function LifeHall({ acct, onHatch, onDive }: {
             </div>
           ))}
         </div>
-        {/* s3b: the first-time explainer (UNSIGNED placeholder lines, @lark owes them) */}
+        {/* s3b: the first-time explainer (signed 12-11e; points + points2 stack as two lines) */}
         <div data-vx-help className="w-full mt-1 flex flex-col gap-0.5 font-mono text-[9px] leading-snug text-[#7fd8e6]/55 text-left">
-          <div className="flex items-center gap-1.5"><Pip /> {pending('voranyx.help.points')} {pending('voranyx.help.return')}</div>
-          <div>{pending('voranyx.help.sheds')} {pending('voranyx.help.stage')}</div>
-          <div>{pending('voranyx.help.legacy')}</div>
+          <div className="flex items-center gap-1.5"><Pip /> {line('voranyx.help.points')}</div>
+          <div>{line('voranyx.help.points2')} {line('voranyx.help.return')}</div>
+          <div>{line('voranyx.help.sheds')} {line('voranyx.help.stage')}</div>
+          <div>{line('voranyx.help.legacy')}</div>
         </div>
         {acct.memorial.length > 0 && (
           <div data-vx-memorial={acct.memorial.length} className="w-full flex flex-col gap-1.5 mt-1">

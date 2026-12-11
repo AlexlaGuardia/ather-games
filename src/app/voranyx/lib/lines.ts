@@ -1,6 +1,7 @@
 // VORANYX life game (M544) signed words. Every value here is Alex-signed lark MAIN, verbatim:
 //   CANON/game/shimmer-lines-batch-2026-12-11b.md (stages, pairs, card) and -12-11d.md (life loop, card, wheel
-//   nodes, legacy, hazards), both SIGNED ALL MAIN (athernyx 0ff44ac / 020f6ec).
+//   nodes, legacy, hazards), both SIGNED ALL MAIN (athernyx 0ff44ac / 020f6ec), and -12-11e.md (s3b clarity labels +
+//   help lines, SIGNED ALL MAIN athernyx dc3c309).
 // lines.test.ts reads both canon files and fails if one word drifts. Do not edit a value here without a signed batch.
 // `voranyx.card.cause.void` (`the void`) is RETIRED by Alex's 12-11 amendment and must never come back.
 
@@ -51,6 +52,21 @@ export const LINES = {
   'voranyx.hazard.grey': 'grey patch',
   'voranyx.hazard.giant': 'sleeping giant',
   'voranyx.card.cause.giant': 'struck a sleeping giant',
+  // 12-11e A: s3b clarity labels (countdown is a format: `return N s`)
+  'voranyx.ui.points': 'points',
+  'voranyx.ui.banks': 'banks',
+  'voranyx.ui.countdown': 'return 42 s',
+  'voranyx.ui.sink': 'returning, can still be hit',
+  'voranyx.ui.back': 'back',
+  'voranyx.ui.name': 'name',
+  'voranyx.ui.key.return': 'return',
+  // 12-11e B: help lines (points + points2 stack as two lines)
+  'voranyx.help.points': 'points come from growing in a run.',
+  'voranyx.help.points2': 'return keeps them. a fall loses them.',
+  'voranyx.help.return': 'return opens after 60 s of a run.',
+  'voranyx.help.sheds': 'sheds: how many of its five a serpent reached.',
+  'voranyx.help.stage': 'the word in the chip is the stage its last shed gave it.',
+  'voranyx.help.legacy': 'legacy: free points every new hatch starts with, from the sheds of the fallen.',
 } as const
 
 export type LineKey = keyof typeof LINES
@@ -58,3 +74,6 @@ export const line = (k: LineKey): string => LINES[k]
 
 // the signed `sheds 3 / 5` row is a format: N sheds reached of the five
 export const shedsLine = (n: number): string => LINES['voranyx.card.sheds'].replace('3', String(n))
+
+// the signed `return 42 s` row is a format: the locked return chip counting down, one chip whose text changes
+export const countdownLine = (n: number): string => LINES['voranyx.ui.countdown'].replace('42', String(n))

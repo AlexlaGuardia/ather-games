@@ -51,9 +51,8 @@ import {
 import LifeHall, { MemorialCardView } from './LifeHall'
 import { load as loadLives, save as saveLives, hatch as hatchLife, endRunReturn, endRunFall, type Account, type MemorialCard } from './lib/lives'
 import { diveOf, newRun, feed, returnShown, returnIn, startSink, sinkDone, sinkProgress, resultOf, runPips, runSeconds, causeOf, type LifeRun } from './lib/life-run'
-import { pending } from './lib/lines-pending' // s3b: UNSIGNED placeholder labels, @lark owes them
 import { buy as buyNode, shedId } from './lib/wheel'
-import { line } from './lib/lines'
+import { countdownLine, line } from './lib/lines'
 import { sfx } from './lib/sfx'
 import { isNewBest, ringNear } from '@/lib/arcade/sfx-takes'
 import { ELEM_COLOR, BLANK, HOT, SKELETON, SKINS, DEFAULT_SKIN, elementColor, skinById, markingFor, type Marking, type Skin } from './lib/serpent'
@@ -598,7 +597,7 @@ export default function VoranyxPage() {
         <span className="gx-value text-[#e8feff] text-lg leading-none" style={{ textShadow: '0 0 8px #37e6ff70' }}>{fmtScore(len)}</span>
         <span data-vx-peak className="gx-label text-[9px] text-[#7fd8e6]/40 ml-1">peak {fmtScore(lives ? Math.max(lifePeak, peak) : peak)}</span>
         {lives
-          ? <span data-vx-pips={lifeHud.pips} title={pending('voranyx.help.points')} className="flex items-center gap-1 ml-1 cursor-help"><span data-vx-pips-label className="gx-label !normal-case text-[9px] text-[#7fd8e6]/40">{pending('voranyx.ui.points')}</span>{Array.from({ length: 5 }, (_, i) => <span key={i} aria-hidden="true" className="inline-block w-2 h-2 rotate-45" style={{ background: i < lifeHud.pips ? ATHER : 'transparent', border: `1px solid ${ATHER}`, boxShadow: i < lifeHud.pips ? `0 0 6px ${ATHER}` : 'none' }} />)}</span>
+          ? <span data-vx-pips={lifeHud.pips} title={line('voranyx.help.points')} className="flex items-center gap-1 ml-1 cursor-help"><span data-vx-pips-label className="gx-label !normal-case text-[9px] text-[#7fd8e6]/40">{line('voranyx.ui.points')}</span>{Array.from({ length: 5 }, (_, i) => <span key={i} aria-hidden="true" className="inline-block w-2 h-2 rotate-45" style={{ background: i < lifeHud.pips ? ATHER : 'transparent', border: `1px solid ${ATHER}`, boxShadow: i < lifeHud.pips ? `0 0 6px ${ATHER}` : 'none' }} />)}</span>
           : <span className="gx-label text-[9px] text-[#7fd8e6]/30 ml-1">best {fmtScore(best)}</span>}
         <div data-vx-boost className="flex-1 flex items-center gap-2 ml-auto max-w-[170px]">
           <div className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden">
@@ -627,18 +626,18 @@ export default function VoranyxPage() {
               ? <button data-vx-return onClick={tryReturn} className="gx-label !normal-case text-[11px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-4 py-1.5 rounded-[2px]" style={{ boxShadow: '0 0 14px #37e6ff80' }}>
                   {line('voranyx.life.return')} <span className="opacity-60 font-mono">R</span>
                 </button>
-              : <span data-vx-return-wait={lifeHud.retIn} title={pending('voranyx.help.return')} className="gx-label !normal-case text-[11px] text-[#37e6ff]/45 border border-[#37e6ff]/25 bg-[#04040a]/70 px-4 py-1.5 rounded-[2px] font-mono cursor-help">
-                  {line('voranyx.life.return')} {lifeHud.retIn} s
+              : <span data-vx-return-wait={lifeHud.retIn} title={line('voranyx.help.return')} className="gx-label !normal-case text-[11px] text-[#37e6ff]/45 border border-[#37e6ff]/25 bg-[#04040a]/70 px-4 py-1.5 rounded-[2px] font-mono cursor-help">
+                  {countdownLine(lifeHud.retIn)}
                 </span>}
-            <span data-vx-banks={lifeHud.pips} title={pending('voranyx.help.points')} className="flex items-center gap-1 font-mono text-[10px] text-[#9fd6e0]/75 bg-[#04040a]/70 px-1.5 py-0.5 rounded-sm">
-              {pending('voranyx.ui.banks')} {lifeHud.pips}
+            <span data-vx-banks={lifeHud.pips} title={line('voranyx.help.points')} className="flex items-center gap-1 font-mono text-[10px] text-[#9fd6e0]/75 bg-[#04040a]/70 px-1.5 py-0.5 rounded-sm">
+              {line('voranyx.ui.banks')} {lifeHud.pips}
               <span aria-hidden="true" className="inline-block w-2 h-2 rotate-45" style={{ background: ATHER, boxShadow: `0 0 6px ${ATHER}` }} />
             </span>
           </div>
         )}
         {live && lives && lifeHud.sink > 0 && (
           <div data-vx-sink className="pointer-events-none absolute left-2 bottom-2 flex flex-col gap-1">
-            <span data-vx-sink-label className="font-mono text-[10px] text-[#9fd6e0]/80">{pending('voranyx.ui.sink')}</span>
+            <span data-vx-sink-label className="font-mono text-[10px] text-[#9fd6e0]/80">{line('voranyx.ui.sink')}</span>
             <div className="w-28 h-2 rounded-full bg-white/[0.08] overflow-hidden">
               <div className="h-full bg-[#37e6ff]" style={{ width: `${lifeHud.sink * 100}%`, boxShadow: '0 0 8px #37e6ff' }} />
             </div>
@@ -702,7 +701,7 @@ export default function VoranyxPage() {
           <div data-vx-fell className="absolute inset-0 z-10 overflow-y-auto bg-[#04040a]/92 rounded-md">
             <div className="min-h-full flex flex-col items-center justify-center gap-3 px-6 py-4">
               {card && <div className="w-full max-w-[340px]"><MemorialCardView c={card} fresh /></div>}
-              <button data-vx-hall-back onClick={toHall} className="gx-label !normal-case text-[12px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-5 py-1.5 rounded-[2px]" style={{ boxShadow: '0 0 18px #37e6ff80' }}>{pending('voranyx.ui.back')} →</button>
+              <button data-vx-hall-back onClick={toHall} className="gx-label !normal-case text-[12px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-5 py-1.5 rounded-[2px]" style={{ boxShadow: '0 0 18px #37e6ff80' }}>{line('voranyx.ui.back')} →</button>
             </div>
           </div>
         )}
@@ -744,7 +743,7 @@ export default function VoranyxPage() {
         onPress={boostOn}
         onRelease={boostOff}
         hint="drag the stick to steer · hold boost to surge"
-        keyLegend={[{ keys: 'W A S D / mouse', label: 'steer' }, { keys: 'Space / click', label: 'boost' }, { keys: 'F', label: 'afk 5 min' }, { keys: 'Esc / P', label: 'pause' }, { keys: 'wheel / + -', label: 'zoom' }, ...(lives ? [{ keys: 'R', label: line('voranyx.life.return') }] : [])]}
+        keyLegend={[{ keys: 'W A S D / mouse', label: 'steer' }, { keys: 'Space / click', label: 'boost' }, { keys: 'F', label: 'afk 5 min' }, { keys: 'Esc / P', label: 'pause' }, { keys: 'wheel / + -', label: 'zoom' }, ...(lives ? [{ keys: 'R', label: line('voranyx.ui.key.return') }] : [])]}
       />}
 
 
