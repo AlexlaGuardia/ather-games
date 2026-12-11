@@ -467,3 +467,4 @@
 - 12-11 05:50 Alex playtest: (1) BUG: say goodbye to Greg without asking about the Ather -> stuck in Brightstead, "the dig" stays the active mission. Alex idea: one more gate phase for the skipped-ask path. (2) Wilds map: a square block of uncovered map; smooth it so it looks naturally uncovered.
 - 12-11 08:16 Alex: Voranyx HOME SCREEN for the Play Store: background = a small slice of the map with all your serpents SLEEPING there; the selected/equipped one highlighted or AWAKE at attention. UI/tabs not thought through yet.
 - 12-11 12:00 (Alex, re ask #42 Bonn 227 m): "what if we made this whole bit more interactive and greg walks you around the glade..? he could even talk as he goes pointing things out as they get to it"
+- 12-11 12:03 (Alex, on the Ancient look): "we should amend canon on what a voranyx looks like lol not transparent it should look like a huge version of the players worm"
