@@ -222,7 +222,8 @@ while (Date.now() - T0 < MAX_MS) {
   // the opening is over: follow the marker (read LIVE: never walk to the desk while an opening line is up)
   if (await ev<boolean>('!!document.querySelector("[data-open]")')) { await watch(2); continue }
   const key = `${sp?.act}:${tgt}`; tried[key] = (tried[key] ?? 0) + 1
-  if (tried[key] > 8) { stopWhy = `stuck on act ${sp?.act} target ${tgt} after 8 tries`; break }
+  // walk 7: past 'Lead on.' the 75 game s cap below ends the walk (the stuck rule cut walk 6 off 20 s after the Bonn handoff)
+  if (tried[key] > 8 && leadOnAt < 0) { stopWhy = `stuck on act ${sp?.act} target ${tgt} after 8 tries`; break }
   // M521 (walk 2 driver note): BEFORE the veyra/station branch, which got out of the car every time. Act 3 at the wheel = target 'station'
   if (tgt === 'drive' || (tgt === 'station' && (await ev<string>('window.__drive.foot().mode')) === 'drive')) {
     did('drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car at the Station'); await p.evaluate(() => (window as any).__drive.input({ throttle: 1, steer: 0 })); await waitGameSeconds(clk, 4); await p.evaluate(() => (window as any).__drive.input(null)); await pull()
