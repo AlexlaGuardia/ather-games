@@ -5,7 +5,7 @@
 // Its BONDED face adds the full entry. No lore is authored here: every line about a spirit comes from
 // public/grimoire/spirits.json (Raven/Magii's copy).
 import React, { useEffect, useState, useSyncExternalStore } from 'react'
-import { HearthFrame, HearthButton, Well, H } from '../../ui/hearth'
+import { HearthFrame, HearthButton, Well, H, PAPER } from '../../ui/hearth'
 import { getInv, setInv, useInv } from '../shared/bag'
 import type { Bank } from './garden-bank'
 import { hudSay } from '../shared/hud-say'
@@ -257,6 +257,27 @@ function BookPages() {
 export const GRIMOIRE_BED_UI = { emptyBed: 'Nothing has bloomed in this bed yet.', noBeds: 'No spirit beds stand in this garden yet.' } as const
 type BedView = { k: 'bed' } | { k: 'party'; focus: string } | { k: 'journal' }
 const BED_COLS = 7
+/** M542 s2: one binder tab sticking out of the frame. The lit one is paper like the page it opens and sits over the frame;
+ *  the rest are a darker leaf tucked under it. `out` = the zigzag: alternate tabs reach further (the orb rides out with them). */
+function GrimoireTab({ on, out, label, act, bed, n, onClick, children }: { on: boolean; out: number; label: string; act?: string; bed?: string; n?: number; onClick: () => void; children: React.ReactNode }) {
+  return <button type="button" data-act={act} data-on={act ? (on ? '1' : '0') : undefined} data-bed-orb={bed} data-bed-n={n} data-lit={bed ? (on ? '1' : '0') : undefined} data-grimoire-tab aria-label={label} title={label} onClick={onClick}
+    style={{ position: 'relative', zIndex: on ? 2 : 0, flex: 'none', width: 64 + out, height: 56, padding: `0 0 0 ${12 + out}px`, border: 0, cursor: 'pointer', display: 'flex', alignItems: 'center',
+      borderRadius: '0 16px 16px 0', transform: on ? 'translateX(10px)' : undefined, transition: 'transform .12s, box-shadow .12s, background .12s',
+      background: on ? PAPER : 'linear-gradient(90deg, #b89a6c, #d9c39b 40%, #cdb48a)',
+      boxShadow: on ? '0 0 16px 3px rgba(255,196,80,.55), inset 0 0 0 2px #e3ad45, 3px 4px 8px rgba(20,10,4,.45)' : 'inset 0 0 0 1px rgba(58,39,22,.45), 2px 3px 6px rgba(20,10,4,.4)' }}>
+    {children}
+  </button>
+}
+/** M542 s2: the grimoire = a stone TABLET (an arched slab with depth and carved lines), not a page. */
+function TabletIcon() {
+  return <svg width={40} height={46} viewBox="0 0 40 46" aria-hidden="true">
+    <path d="M9 44V16a12 12 0 0 1 24 0v28z" fill="#5d5a55" transform="translate(4 0)" />
+    <path d="M5 43V15a13 13 0 0 1 26 0v28z" fill="#9b968c" stroke="#3e3a34" strokeWidth={1.8} strokeLinejoin="round" />
+    <path d="M9 40V16a9 9 0 0 1 18 0v24z" fill="#aaa498" opacity={0.8} />
+    <circle cx={18} cy={17} r={4.5} fill="none" stroke="#4a443b" strokeWidth={1.6} />
+    <path d="M11 27h14M11 32h14M11 37h9" stroke="#4a443b" strokeWidth={1.7} strokeLinecap="round" />
+  </svg>
+}
 function GrimoireByBed({ onClose, footer, planters }: { onClose: () => void; footer: React.ReactNode; planters: readonly string[] }) {
   const b = useBook(), m = useManifest()
   useEffect(() => { ripenBook() }, [])
@@ -268,7 +289,24 @@ function GrimoireByBed({ onClose, footer, planters }: { onClose: () => void; foo
   const home = picked ? spiritsAt(b.pots, picked) : [], growing = picked ? growingIn(b.pots, picked) : undefined
   const pick = (id: string) => { setWant(id); setView({ k: 'bed' }) }
   return (
-    <HearthFrame title="Grimoire" maxWidth={580} onClose={onClose} fixed dataPanel="grimoire">
+    <HearthFrame title="Grimoire" maxWidth={510} onClose={onClose} fixed dataPanel="grimoire" aside={
+      // M542 s2 (Alex 12-11): the nav = big binder tabs OFF the frame's right edge, the tablet on top, the picked bed's tab lit
+      // and drawn over the frame (the rest tuck under it). Tabs >= 44 px to hit, flush on the frame's edge; alternate tabs reach further (the zigzag).
+      <div data-grimoire-rail style={{ position: 'absolute', left: '100%', top: 34, display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 'calc(78vh - 20px)', overflowY: 'auto', overflowX: 'visible', paddingRight: 16 }}>
+        <GrimoireTab on={view.k === 'journal'} out={0} label="Grimoire" act="grimoire-tablet" onClick={() => setView(v => v.k === 'journal' ? { k: 'bed' } : { k: 'journal' })}>
+          <TabletIcon />
+        </GrimoireTab>
+        {beds.map((id, i) => {
+          const on = id === picked && view.k !== 'journal'
+          return <GrimoireTab key={id} on={on} out={orbOffset(i, 12)} label={BED_UI.group(i + 1)} bed={id} n={i + 1} onClick={() => pick(id)}>
+            <span data-orb style={{ display: 'grid', placeItems: 'center', width: 40, height: 40, borderRadius: '50%', font: '800 18px system-ui', fontVariantNumeric: 'tabular-nums',
+              color: on ? '#4a2a08' : H.ink,
+              background: on ? 'radial-gradient(circle at 35% 30%, #fff6cf, #f2c55a 55%, #c98a22)' : 'radial-gradient(circle at 35% 30%, #fffaf0, #e8dcc4 60%, #c9b896)',
+              boxShadow: on ? '0 0 14px 4px rgba(255,196,80,.85), inset 0 0 0 2px #9a6a1a' : 'inset 0 0 0 1.5px rgba(58,39,22,.35), 0 1px 2px rgba(0,0,0,.25)' }}>{i + 1}</span>
+          </GrimoireTab>
+        })}
+      </div>
+    }>
       <div data-grimoire-v2 data-view={view.k} style={{ padding: '26px 16px 14px', display: 'grid', gap: 12 }}>
         <div style={{ display: 'flex', gap: 14, alignItems: 'stretch' }}>
           <div data-grimoire-centre style={{ flex: 1, minWidth: 0, minHeight: 300, display: 'grid', alignContent: 'start', gap: 10 }}>
@@ -293,23 +331,6 @@ function GrimoireByBed({ onClose, footer, planters }: { onClose: () => void; foo
               </div>
               {!home.length && <div style={{ fontSize: 13, fontStyle: 'italic', color: H.inkFaint }}>{GRIMOIRE_BED_UI.emptyBed}</div>}
             </>}
-          </div>
-          <div data-grimoire-rail style={{ width: 66, flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, borderLeft: `1px solid ${H.inkSoft}33`, paddingLeft: 8 }}>
-            <button type="button" data-act="grimoire-tablet" data-on={view.k === 'journal' ? '1' : '0'} aria-label="Grimoire" title="Grimoire" onClick={() => setView(v => v.k === 'journal' ? { k: 'bed' } : { k: 'journal' })}
-              style={{ border: 0, borderRadius: 10, padding: 4, marginBottom: 8, cursor: 'pointer', alignSelf: 'center', background: view.k === 'journal' ? 'rgba(255,214,120,.9)' : 'rgba(255,250,235,.7)', boxShadow: view.k === 'journal' ? '0 0 10px 2px rgba(255,200,90,.7), inset 0 0 0 1px #b8862c' : 'inset 0 0 0 1px rgba(58,39,22,.25)' }}>
-              <svg width={34} height={38} viewBox="0 0 34 38" aria-hidden="true"><path d="M5 3h20l4 4v28H5z" fill="#cdb48a" stroke="#5a3d22" strokeWidth={1.6} strokeLinejoin="round" /><path d="M25 3v4h4" fill="none" stroke="#5a3d22" strokeWidth={1.4} /><circle cx={17} cy={15} r={5} fill="none" stroke="#7a5428" strokeWidth={1.4} /><path d="M10 25h14M10 29h10" stroke="#7a5428" strokeWidth={1.4} strokeLinecap="round" /></svg>
-            </button>
-            {beds.map((id, i) => {
-              const on = id === picked && view.k !== 'journal'
-              return <button key={id} type="button" data-bed-orb={id} data-bed-n={i + 1} data-lit={on ? '1' : '0'} aria-label={BED_UI.group(i + 1)} title={BED_UI.group(i + 1)} onClick={() => pick(id)}
-                style={{ position: 'relative', marginLeft: orbOffset(i), marginTop: i ? -4 : 0, width: 32, height: 32, borderRadius: '50%', border: 0, padding: 0, cursor: 'pointer', font: '800 13px system-ui', fontVariantNumeric: 'tabular-nums',
-                  color: on ? '#4a2a08' : H.ink, transform: on ? 'scale(1.14)' : undefined, transition: 'transform .12s, box-shadow .12s',
-                  background: on ? 'radial-gradient(circle at 35% 30%, #fff6cf, #f2c55a 55%, #c98a22)' : 'radial-gradient(circle at 35% 30%, #fffaf0, #e8dcc4 60%, #c9b896)',
-                  boxShadow: on ? '0 0 12px 3px rgba(255,196,80,.8), inset 0 0 0 1.5px #9a6a1a' : 'inset 0 0 0 1px rgba(58,39,22,.3), 0 1px 2px rgba(0,0,0,.2)' }}>
-                {on && <span aria-hidden="true" style={{ position: 'absolute', right: '100%', top: '50%', width: 8 + orbOffset(i), height: 3, marginTop: -1.5, background: '#e3ad45', borderRadius: 2 }} />}
-                {i + 1}
-              </button>
-            })}
           </div>
         </div>
         {footer && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{footer}</div>}
