@@ -92,7 +92,7 @@ try {
     await shot('d-gate-5m-away.jpg')
     const nAway = await near(), pAway = await promptUp()
     console.log(`  away: ${JSON.stringify(await p.evaluate(() => (window as any).__spineGate.seen?.()))}`)
-    ok(awayW.gameS >= 3 && !awayAny && !nAway && !pAway, `5 m off the gate facing AWAY (out of frame): no prompt (near ${nAway}, prompt ${pAway})`)
+    ok(awayW.gameS >= 3 && !awayAny && !nAway && !pAway, `5 m off the gate facing AWAY (out of frame): no prompt (near ${nAway}, prompt ${pAway}, in reach at any poll ${awayAny}, ${awayW.gameS.toFixed(1)} game s)`)
     await standAt(5, true)
     const seenOk = await waitFor(clk, async () => { await awake(); return (await near()) && (await promptUp()) }, { gameS: 10, capRealS: 120, pollMs: 300 })
     await shot('d-gate-5m-facing.jpg')
