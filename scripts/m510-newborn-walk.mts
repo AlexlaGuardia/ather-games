@@ -20,6 +20,7 @@ import { fitBoreMouths } from '../src/app/shimmer/open/continent/passage-fit'
 import { cutStationFor } from '../src/app/shimmer/open/continent/station-cut'
 import { installGameClock, waitGameSeconds, type Clock } from './lib/game-time.mts'
 import { ACT4_HOLLIS_ASK, ACT4_HOLLIS_TALK, ACT4_QUEST_GATE } from '../src/app/shimmer/open/shared/act4-hollis-lines'   // M523 s3
+import { SPLIT_MAIN, SPLIT_ASK, STAY_YES } from '../src/app/shimmer/open/shared/spine-gate-lines'   // walk 6: the split detour
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m510-walk-2026-12-08')
@@ -164,6 +165,7 @@ const m523: { what: string; pass: boolean }[] = []
 const m523ok = (pass: boolean, what: string) => { m523.push({ what, pass }); log(`M523 ${pass ? 'PASS' : 'FAIL'}: ${what}`) }
 let capShot = false
 let clickTries = 0, gateTries = 0, gladeWatch = 0
+let splitN = 0, leadOnAt = -1, retalks = 0   // walk 6
 const cardLog: any[] = []
 const tried: Record<string, number> = {}
 while (Date.now() - T0 < MAX_MS) {
@@ -196,7 +198,13 @@ while (Date.now() - T0 < MAX_MS) {
   // a talk bubble: pick '…' (go on) or the first answer, as a player clicking through
   if (s.talk) {
     const o: string[] = s.talk.options ?? []
-    const pick = o.find(x => /^›?\s*…/.test(x)) ?? o[0]
+    // walk 6 (M549/12-11c): at THE SPLIT the first time, 'Take care.' (the goodbye detour); after the re-talk, 'What is this place?'
+    // then 'Lead on.' into the hub (the normal path that closes act 4)
+    const bare6 = (x: string) => x.replace(/^›\s*/, '')
+    let pick: string | undefined
+    if (o.some(x => bare6(x) === SPLIT_ASK)) { pick = o.find(x => bare6(x) === (splitN++ === 0 ? SPLIT_MAIN : SPLIT_ASK)); await shot(`split-${splitN}`) }
+    if (!pick && o.some(x => bare6(x) === STAY_YES)) { pick = o.find(x => bare6(x) === STAY_YES); leadOnAt = await game() }
+    pick ??= o.find(x => /^›?\s*…/.test(x)) ?? o[0]
     if (pick) { talks++; did(`talk: pick "${pick}" (of ${JSON.stringify(o)})`); await p.evaluate((l: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => ((e as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim() === l) as HTMLElement | undefined; b?.click() }, pick); await watch(1.5); continue }
     if (Date.now() - lastChange > 20000) { did('talk bubble with no options for 20 s: press E'); await p.keyboard.press('KeyE'); await watch(2); continue }
   }
@@ -344,6 +352,16 @@ while (Date.now() - T0 < MAX_MS) {
     await p.waitForFunction(() => !!(window as any).__spine, { timeout: 120000 }).catch(() => log('no __spine on the far side'))
     continue
   }
+  // walk 6: after the goodbye (parted) the tracker says 'Talk to Greg.': read it, then E at Greg (a player standing by him); if E opens
+  // nothing, __ather.open('greg') stands in for walking over (logged)
+  if (/\/shimmer\/open\/ather/.test(p.url()) && splitN === 1 && retalks < 2 && /Talk to Greg/.test(s.objective ?? '')) {
+    retalks++; await watch(4); await shot('parted-talk-to-greg')
+    did(`re-talk Greg: press E (quest "${s.objective}", target ${tgt}, prompt "${(await snapNow())?.s?.prompt}")`); await p.keyboard.press('KeyE')
+    if (!(await watch(4, async () => !!(await snapNow())?.s?.talk))) { did('E opened no talk: stand-in __ather.open("greg") (as walking up to him)'); await ev('window.__ather && window.__ather.open("greg")'); await watch(3) }
+    continue
+  }
+  if (leadOnAt >= 0 && (await game()) - leadOnAt > 75) { stopWhy = `75 game s past Lead on. (act ${sp?.act}, target ${tgt}, quest "${s.objective}")`; await watch(5); break }
+  if (leadOnAt >= 0) { await watch(3); continue }
   if (/\/shimmer\/open\/ather/.test(p.url()) && gladeWatch < 4) { gladeWatch++; did(`the far side of the gate: read (target ${tgt}, act ${sp?.act})`); await watch(8); continue }
   if (sp?.act >= 4 || /\/shimmer\/open\/ather/.test(p.url())) { stopWhy = `reached act ${sp?.act} (target ${tgt}, ${p.url()}): the driver's map ends here`; await watch(10); break }
   if (Date.now() - lastChange > 30000) { did(`DEAD WAIT? act ${sp?.act} target ${tgt}: nothing changed 30 s`); await watch(3) }
