@@ -3,7 +3,8 @@
 // M376 (Alex 12-02 doodle, docs/looks/m376-2026-12-02/alex-doodle.jpg): the Magi match on a PHONE.
 // Presentation + input flow only; the engine's rules and the hand it holds are untouched.
 //   - your name + an avatar card top-left, a menu button top-right
-//   - the three other discards around the table: across at the top, the two sides drawn landscape
+//   - the three other discards around the table: across at the top and the two sides, every card upright (M543 s1;
+//     the sides were drawn landscape before, Alex 12-10: "a good idea in theory")
 //   - your discard in the middle, low
 //   - the CHOICE (pending) slot, M388: centred above the hand, below your pile: the card you drew / picked
 //     waits there (engine-wise it is the 9th card, which the engine always pushes last), not in your hand.
@@ -20,7 +21,7 @@ import { canCallMagii, getAvailableDiscardPiles } from './lib/engine'
 import { sortHandIntoSets, layoutHand, handUnits, choiceSlotIdx, handIdxWithoutChoice } from './lib/hand-groups'
 import { Card } from './game-board'
 import { CardBack2, useCards2 } from './card-face2'
-import { parseFeel2, pendingSource, buzz } from './lib/feel2'
+import { parseFeel2, pendingSource, buzz, MAGI_PACE } from './lib/feel2'
 
 // ── FEEL2 (Alex 12-03, DEFAULT ON since M376; ?feel2=0 = the table exactly as before) ─────────────────────────────
 // card motion (draw flips into PENDING, a taken discard flies in from its seat, discards fly to the pile and land,
@@ -46,9 +47,9 @@ const EASE_OUT = 'cubic-bezier(.2,.8,.2,1)'
 
 /** Plays one entrance when `k` changes (or on mount): flies from `from` (a screen point), or flips over, or drops in
  *  by a fixed offset. Off (`on` false) it is a plain wrapper. WAAPI on an inner div so it never fights the parent's
- *  own transform (selection lift, rotated side seats). */
-function FlyIn({ on, k, from, flip, drop, children }: {
-  on: boolean; k: string; from?: Pt | null; flip?: boolean; drop?: Pt; children: ReactNode
+ *  own transform (selection lift, the active seat's scale). */
+function FlyIn({ on, k, from, flip, drop, ms, children }: {
+  on: boolean; k: string; from?: Pt | null; flip?: boolean; drop?: Pt; ms?: number; children: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -76,7 +77,7 @@ function FlyIn({ on, k, from, flip, drop, children }: {
         { transform: 'none', opacity: 1 },
       ]
     }
-    if (frames) el.animate(frames, { duration: from ? 340 : 300, easing: EASE_OUT })
+    if (frames) el.animate(frames, { duration: ms ?? (from ? 340 : 300), easing: EASE_OUT })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, k])
   return <div ref={ref} data-f2-k={on ? k : undefined}>{children}</div>
@@ -110,37 +111,44 @@ function DeckBack({ w }: { w: number }) {
   )
 }
 
-/** One other player's discard spot. `turn` = degrees (the side seats lie landscape). */
-function SeatDiscard({ player, seatIdx, active, canTake, onTake, turn, w, style, where, feel2 }: {
-  player: Player; seatIdx: number; active: boolean; canTake: boolean; onTake: () => void
-  turn: number; w: number; style: CSSProperties; where: 'left' | 'top' | 'right'; feel2: boolean
+/** One other player's discard spot, the card upright (M543 s1). `drop` = where a thrown card comes in from (that
+ *  player's side of the table). While the seat holds a drawn card (its discard phase), a card back sits by its name. */
+function SeatDiscard({ player, seatIdx, active, holding, canTake, onTake, drop, drawFrom, w, style, where, feel2 }: {
+  player: Player; seatIdx: number; active: boolean; holding: boolean; canTake: boolean; onTake: () => void
+  drop: Pt; drawFrom: Pt | null; w: number; style: CSSProperties; where: 'left' | 'top' | 'right'; feel2: boolean
 }) {
   const top = player.discardPile.at(-1) ?? null
   const h = Math.round(MD_H * w / MD_W)
-  // a rotated card's footprint is h x w; the box below is that footprint so layout + hit-tests agree
-  const boxW = turn ? h : w, boxH = turn ? w : h
   return (
     <div className="absolute flex flex-col items-center gap-1" style={style} data-testid="m376-seat-discard" data-where={where} data-seat={seatIdx}>
-      <div className={`px-2 py-0.5 rounded-full text-[10px] font-display font-semibold whitespace-nowrap
+      <div className={`relative px-2 py-0.5 rounded-full text-[10px] font-display font-semibold whitespace-nowrap
         ${active ? 'bg-gold/15 text-gold border border-gold/30' : 'bg-black/30 text-text-dim border border-white/5'}
         ${feel2 ? 'transition-all duration-200' : ''} ${feel2 && active ? 'f2-seat-active scale-110' : ''}`}>
         {player.isHuman && <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400/80 mr-1 align-middle" />}
         {player.name}
         {player.doubled && <span className="text-gold text-[9px] ml-1">2x</span>}
         <span className="text-text-faint/50 ml-1">{player.hand.length}</span>
-        {feel2 && active && <span className="f2-dots ml-1" data-testid="f2-thinking"><i /><i /><i /></span>}
-      </div>
-      <div style={{ width: boxW, height: boxH, position: 'relative' }}
-        className={canTake ? 'rounded-md ring-2 ring-gold/60 magii-glow' : ''}>
-        <div style={{ position: 'absolute', left: (boxW - w) / 2, top: (boxH - h) / 2, transform: turn ? `rotate(${turn}deg)` : undefined }}>
-          {top ? (
-            <FlyIn on={feel2} k={top.id} drop={{ x: 0, y: turn ? 46 : -46 }}>
-              <ScaledCard w={w} solid={feel2}><Card card={top} size="md" onClick={canTake ? onTake : undefined} selected={canTake} /></ScaledCard>
+        {feel2 && active && !holding && <span className="f2-dots ml-1" data-testid="f2-thinking"><i /><i /><i /></span>}
+        {feel2 && active && holding && (
+          // M543: the card this seat just drew travels to it and waits by its name until the discard
+          <span className="absolute -right-4 -top-2" data-testid="m543-seat-drawn">
+            <FlyIn on k={`${seatIdx}-${player.hand.length}-${top?.id ?? ''}`} from={drawFrom} ms={MAGI_PACE.drawFlyMs}>
+              <DeckBack w={18} />
             </FlyIn>
-          ) : (
-            <div className="rounded-md border border-dashed border-white/10" style={{ width: w, height: h }} />
-          )}
-        </div>
+          </span>
+        )}
+      </div>
+      <div style={{ width: w, height: h, position: 'relative' }} data-testid="m543-seat-card"
+        className={canTake ? 'rounded-md ring-2 ring-gold/60 magii-glow' : ''}>
+        {top ? (
+          <FlyIn on={feel2} k={top.id} drop={drop} ms={MAGI_PACE.landMs}>
+            <div key={feel2 ? top.id : undefined} className={feel2 ? 'f2-land rounded-md' : undefined}>
+              <ScaledCard w={w} solid={feel2}><Card card={top} size="md" onClick={canTake ? onTake : undefined} selected={canTake} /></ScaledCard>
+            </div>
+          </FlyIn>
+        ) : (
+          <div className="rounded-md border border-dashed border-white/10" style={{ width: w, height: h }} />
+        )}
       </div>
     </div>
   )
@@ -238,6 +246,17 @@ export function PhoneTable({
   const pendFrom = pendSrc !== null && typeof document !== 'undefined'
     ? centre(document.querySelector(`[data-testid="m376-seat-discard"][data-seat="${pendSrc}"] > div:last-child`)) : null
 
+  // M543: where a regular's drawn card came from (its newest card, which the engine pushes last): a discard it took
+  // (yours or a seat's, from last render's tops), else the deck
+  const seatDrawFrom = (s: number): Pt | null => {
+    if (typeof document === 'undefined') return null
+    const c = state.players[s].hand.at(-1)
+    const src = c ? pendingSource(prevTops.current, c.id, s) : null
+    const sel = src === null ? '[data-testid="magii-draw"]'
+      : src === seat ? '[data-testid="magii-my-discard"]' : `[data-testid="m376-seat-discard"][data-seat="${src}"] [data-testid="m543-seat-card"]`
+    return centre(document.querySelector(sel))
+  }
+
   // one hand card: at its meld slot, or at the fan position the group gives it
   const handCard = (i: number, fan: CSSProperties | null) => {
     const isSel = sel === i
@@ -316,12 +335,14 @@ export function PhoneTable({
 
       {/* the other three discards */}
       {[
-        { s: acrossS, turn: 0, where: 'top' as const, style: { left: '50%', top: 64, transform: 'translateX(-50%)' } },
-        { s: leftS, turn: 90, where: 'left' as const, style: { left: 8, top: 'calc(38% - 20px)' } },
-        { s: rightS, turn: -90, where: 'right' as const, style: { right: 8, top: 'calc(38% - 20px)' } },
+        { s: acrossS, drop: { x: 0, y: -46 }, where: 'top' as const, style: { left: '50%', top: 64, transform: 'translateX(-50%)' } },
+        { s: leftS, drop: { x: -46, y: 0 }, where: 'left' as const, style: { left: 8, top: 'calc(38% - 20px)' } },
+        { s: rightS, drop: { x: 46, y: 0 }, where: 'right' as const, style: { right: 8, top: 'calc(38% - 20px)' } },
       ].map(o => (
-        <SeatDiscard key={o.s} player={state.players[o.s]} seatIdx={o.s} where={o.where} turn={o.turn} w={DISC_W} style={o.style}
+        <SeatDiscard key={o.s} player={state.players[o.s]} seatIdx={o.s} where={o.where} drop={o.drop} w={DISC_W} style={o.style}
           active={state.currentPlayer === o.s && state.phase === 'playing'}
+          holding={state.currentPlayer === o.s && state.phase === 'playing' && state.turnPhase === 'discard'}
+          drawFrom={feel2 ? seatDrawFrom(o.s) : null}
           canTake={availableDiscards.includes(o.s)} onTake={() => { if (feel2) buzz(8); onDrawDiscard(o.s) }} feel2={feel2} />
       ))}
 

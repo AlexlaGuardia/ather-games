@@ -7,10 +7,36 @@ export function parseFeel2(search: string): boolean {
   return !(v === '0' || v === 'false' || v === 'off')
 }
 
-/** How long a regular "thinks" before a move. feel1 = the old pace (draw 800-1400, discard 260-460 ms);
- *  feel2 = quicker but still readable (draw 420-620, discard 200-300 ms), so a round of three regulars
- *  is ~2 s instead of ~4 s. `r` in [0,1). */
-export function npcDelayMs(drawing: boolean, feel2: boolean, r: number): number {
+// ── M543 COZY PACE (Alex 12-10 eve: "a real pause between every player's move so a match feels cozy, not a speed run").
+// THE ONE PLACE TO TUNE THE TABLE'S PACE. Every number is milliseconds; a [lo, hi] pair = a random spread per move.
+// Only the regulars (bots) wait: your own turn never waits on any of these.
+export const MAGI_PACE = {
+  /** a regular's turn begins: its seat lights, the thinking dots run, then it draws. This is also the hand-off beat
+   *  after the previous player's discard, so no two moves at the table land closer than its low end. */
+  thinkMs: [1200, 2000] as const,
+  /** after a regular's draw lands (the card travels to its seat), before its discard: the discard is its own moment */
+  discardBeatMs: [1000, 1400] as const,
+  /** how long a regular's discard takes to travel onto its pile and land (the phone table's drop + ring) */
+  landMs: 520,
+  /** a regular's drawn card flying from the deck (or a discard) to its seat */
+  drawFlyMs: 480,
+  /** how long the "Bo drew from deck" line stays up */
+  toastMs: 1800,
+} as const
+
+/** ?cozy=0 (or false/off) = the quick pace before M543 (feel2's), for comparing; default on. */
+export function parseCozy(search: string): boolean {
+  const v = new URLSearchParams(search).get('cozy')
+  return !(v === '0' || v === 'false' || v === 'off')
+}
+
+const spread = (lohi: readonly [number, number], r: number) => lohi[0] + r * (lohi[1] - lohi[0])
+
+/** How long a regular waits before a move. `r` in [0,1).
+ *  cozy (default, M543) = MAGI_PACE: think 1.2-2 s before the draw, 1-1.4 s before the discard.
+ *  cozy off: feel1 = the old pace (draw 800-1400, discard 260-460 ms); feel2 = quick (draw 420-620, discard 200-300 ms). */
+export function npcDelayMs(drawing: boolean, feel2: boolean, r: number, cozy = true): number {
+  if (cozy) return spread(drawing ? MAGI_PACE.thinkMs : MAGI_PACE.discardBeatMs, r)
   if (!feel2) return drawing ? 800 + r * 600 : 260 + r * 200
   return drawing ? 420 + r * 200 : 200 + r * 100
 }

@@ -8,7 +8,7 @@ import { STAKES, payout } from '@/lib/purse-rules'
 import { useParty } from '@/lib/party'
 import { useAccount } from '@/lib/accounts/use-account'
 import { rememberSeed } from './lib/seed-history'
-import { npcDelayMs, REVEAL_DELAY_MS } from './lib/feel2'
+import { npcDelayMs, REVEAL_DELAY_MS, MAGI_PACE, parseCozy } from './lib/feel2'
 import { useFeel2 } from './phone-table'
 import {
   GameState, SeatSpec, initGame, startPlaying, applySeats, soloSeats, NPC_NAMES,
@@ -462,6 +462,9 @@ export default function MagiiPage() {
    * decided from, so the same step cannot be played twice while its move is in flight.
    */
   const npcStepRef = useRef('')
+  // M543: the cozy pace (lib/feel2 MAGI_PACE) is on unless ?cozy=0
+  const cozyRef = useRef(true)
+  useEffect(() => { cozyRef.current = parseCozy(window.location.search) }, [])
 
   const processNPCTurn = useCallback(() => {
     if (!gameState || gameState.phase !== 'playing') return
@@ -477,9 +480,9 @@ export default function MagiiPage() {
 
     const difficulty = getNPCDifficulty(pid)
     const drawing = gameState.turnPhase === 'draw'
-    // A regular pauses to think before drawing; the discard follows quickly, so the pair
-    // reads as one deliberation rather than two.
-    const delay = npcDelayMs(drawing, feel2, Math.random())
+    // M543 cozy pace: a regular thinks before drawing (its seat lit; this is also the hand-off beat after the last
+    // discard), then its discard is a moment of its own a beat later. Timings: lib/feel2 MAGI_PACE.
+    const delay = npcDelayMs(drawing, feel2, Math.random(), cozyRef.current)
     setNpcProcessing(true)
 
     // M401: the tutorial's regulars play their scripted lap (lib/tutorial TUTORIAL_NPC_MOVES): draw from the deck, throw
@@ -488,6 +491,10 @@ export default function MagiiPage() {
     setTimeout(() => {
       // The relay is the only path a move takes to a networked table — a regular's included.
       const play = (move: TableMove, applied: GameState) => {
+        // M543: every regular's move, timestamped, so a check can read the table's pace (capped, never saved)
+        const w = window as unknown as { __magiPace?: { t: number; seat: number; kind: string }[] }
+        ;(w.__magiPace ??= []).push({ t: Math.round(performance.now()), seat: pid, kind: move.kind })
+        if (w.__magiPace.length > 200) w.__magiPace.shift()
         if (netMode) table.sendFor(pid, move)
         else setSoloState(applied)
         setNpcProcessing(false)
@@ -500,7 +507,7 @@ export default function MagiiPage() {
           : { kind: 'draw-discard', targetId: action.targetId! }
         getMagiiAudio().play('card-draw')
         setNpcAction(`${gameState.players[pid].name} ${action.type === 'draw-deck' ? 'drew from deck' : 'took a discard'}`)
-        setTimeout(() => setNpcAction(''), 1800)
+        setTimeout(() => setNpcAction(''), MAGI_PACE.toastMs)
         play(move, reduceMove(gameState, { seq: 0, seat: pid, move }))
         return
       }
