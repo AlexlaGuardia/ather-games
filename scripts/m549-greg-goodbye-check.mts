@@ -56,12 +56,16 @@ try {
   await p.waitForFunction(() => !!(window as any).__ather?.zone, { timeout: 240000 }).catch(() => {})
   await dismissStartCard(p).catch(() => false)
   ok(await poll(async () => (await A('zone')) === 'glade', 90000) && (await T()) === 'greg', `in the Glade, marker on Greg (${await A('zone')}, ${await T()})`)
+  // M551: dismissStartCard's fallback presses Escape when no canvas takes its click (a slow EliteDesk frame), and that opens Options,
+  // which takes every world E (prod run 1211-144844: E 5 m off Greg under the menu did nothing). A player closes the menu: so do we.
+  const optsUp = () => p.evaluate(() => /Resume[\s\S]{0,40}Tooltips/.test(document.body.innerText)) as Promise<boolean>
+  for (let i = 0; i < 4 && await optsUp(); i++) { console.log('  (Options up after the start card: Esc closes it)'); await p.keyboard.press('Escape'); await sleep(800) }
   // M551: stand where the gate hop lands a keeper (5 m off Greg, facing him) for the whole leg, as walk 6 did
   const hop = gladeGateHopSpot(), G0 = await p.evaluate(() => (window as any).__glade?.greg) as { x: number; z: number } | undefined
   await A('gladeAt', hop.x, hop.z, hop.yaw); await sleep(1500)
   // like a player: press E once his prompt is up (the set-down's veil ignores keys until it lifts, and shows no prompt meanwhile)
   const promptTxt = () => p.evaluate(() => document.querySelector('[data-hud="prompt"],[data-prompt]')?.textContent ?? '') as Promise<string>
-  const pressE = async () => { await poll(async () => /Gregory/.test(await promptTxt()), 20000); const n0 = await A('near'); await p.keyboard.press('e'); return n0 }
+  const pressE = async () => { if (await optsUp()) console.log('  (WARN: Options up before E)'); await poll(async () => /Gregory/.test(await promptTxt()), 20000); const n0 = await A('near'); await p.keyboard.press('e'); return n0 }
   console.log(`  (set down ${G0 ? Math.hypot(G0.x - hop.x, G0.z - hop.z).toFixed(2) : '?'} m off Greg)`)
   // Greg's act-4 talk: T11 opens by itself on a gate arrival; on a plain load E at Greg opens it
   if (!(await poll(async () => (await scene()) === T11_SCENE, 12000))) { await A('open', 'greg'); await poll(async () => (await scene()) === T11_SCENE, 20000) }
