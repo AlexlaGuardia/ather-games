@@ -66,15 +66,14 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
     const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/) ?? (/^#[0-9a-f]{6}$/i.test(c) ? [c, ...[1, 3, 5].map((i) => String(parseInt(c.slice(i, i + 2), 16)))] : null)
     if (!m) return false
     const v = m.slice(1, 4).map(Number)
-    if (v.every((x) => x <= 10)) return true // the dark edge
-    if (v.every((x) => x >= 225)) return true // white light
+    // s2: no dark edge / white light any more (the stacked rims' grey rays): a lightened own colour only
     for (let k = 0; k <= 1; k += 0.01) if (Math.hypot(...v.map((x, i) => x - (water[i] + (255 - water[i]) * k))) < 6) return true // a lightened water
     return false
   }
   const colsOf = (c: string[]) => new Set(c.filter((x) => x.startsWith('fillStyle=') || x.startsWith('strokeStyle=')).map((x) => x.slice(x.indexOf('=') + 1)))
   const plain = colsOf(none.calls)
   const added = [...colsOf(draw(sizeTier(5000)).calls)].filter((c) => !plain.has(c))
-  ok(`a tier adds only the serpent's own colour, white light, the dark edge (${added.join(' ')})`, added.length > 0 && added.every(isOwn))
+  ok(`a tier adds only the serpent's own colour (${added.join(' ')})`, added.length > 0 && added.every(isOwn))
   // guards: the eyes are untouched (no lid / peek), and nothing a tier adds breathes (no pulse) once the trail is off
   const eyeCalls = (c: string[]) => c.filter((x) => x.startsWith('ellipse(') || x === 'strokeStyle=rgba(240,232,255,0.9)').join('|') // the slit pupils + a lid's lash line
   ok('the eyes draw the same at every tier (no peek)', [1000, 2000, 3000, 5000].every((m) => eyeCalls(draw(sizeTier(m)).calls) === eyeCalls(none.calls)))
@@ -83,6 +82,16 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
   ok('the trail moves with time (motes drift)', JSON.stringify(draw(sizeTier(2000), { t: 1 }).calls) !== JSON.stringify(draw(sizeTier(2000), { t: 2.37 }).calls))
   // cost: plain strokes only, no blur added by a tier (many rivals can be big)
   const blurs = (c: string[]) => c.filter((x) => x.startsWith('shadowBlur=') && x !== 'shadowBlur=0.000').length
+  // M556 s2 look nits: the tier halo has ROUND ends (a butt cap drew a hard rectangle past the head + the tail), on a short
+  // body (its own glow stroke) and a long one (the body's halo stroke); the stacked rims are the crest's own colour only
+  {
+    const roundStrokes = (c: string[]) => c.filter((x, i) => x === 'lineCap=round' && c[i + 1] === 'stroke()').length
+    const longPts: number[] = []; for (let i = 0; i < 200; i++) longPts.push(700 - i * 2, 300 + Math.sin(i * 0.1) * 30, 14 - i * 0.03)
+    ok('short body: the tier glow stroke has round ends', roundStrokes(draw(sizeTier(1000)).calls) > roundStrokes(none.calls))
+    ok('long body: the tiered halo stroke has round ends', roundStrokes(draw(sizeTier(1000), { pts: longPts }).calls) > roundStrokes(draw(undefined, { pts: longPts }).calls))
+    const grey = (c: string[]) => c.filter((x) => x === 'strokeStyle=rgba(4,4,10,0.6)' || x === 'strokeStyle=rgba(232,248,255,0.9)').length
+    ok('stacked rims: no dark outline / white edge (the grey rays), own colour only', grey(draw(sizeTier(5000)).calls) === grey(draw(sizeTier(2000)).calls))
+  }
   ok('a tier adds no blur', [1000, 2000, 3000, 5000].every((m) => blurs(draw(sizeTier(m)).calls) === blurs(none.calls)))
   // per-bead cost: on a long body (every big worm in a run: > 120 beads) what a tier adds that grows with the body is the
   // sheen + the core, one call per bead each; the aura lights only the front 90 beads, the glow brightens the body's own

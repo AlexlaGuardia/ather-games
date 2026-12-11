@@ -102,7 +102,8 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
       }
       F?.push('aura')
     }
-    if (!long0) { ctx.strokeStyle = lighten(acc, 0.25); spinePath(ctx, pts, 2); ctx.globalAlpha = 0.16; ctx.lineWidth = bw * S.glow; ctx.stroke() }
+    // M556 s2: round ends (a butt cap left a hard rectangle past the head and the tail)
+    if (!long0) { ctx.strokeStyle = lighten(acc, 0.25); spinePath(ctx, pts, 2); ctx.globalAlpha = 0.16; ctx.lineWidth = bw * S.glow; const c0 = ctx.lineCap; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = c0 }
     ctx.lineJoin = join
     F?.push('glow')
     if (S.trail > 0 && n >= 8 && d.tail !== false) { drawTrail(ctx, pts, n, S.trail, lighten(acc, 0.45), d.t, cw, ch); F?.push('trail') }
@@ -113,7 +114,10 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
   const long = long0 // a tinted (huge) body never blurs: its spine spans the screen
   ctx.strokeStyle = acc
   spinePath(ctx, pts)
-  if (long) { ctx.globalAlpha = S ? 0.12 * S.glow : 0.14; ctx.lineWidth = Math.max(4, bw * 1.7); ctx.stroke() } // M556: a tier's glow brightens it
+  if (long) { // M556: a tier's glow brightens it; s2: a tiered halo gets round ends (the butt cap was a square at head + tail)
+    ctx.globalAlpha = S ? 0.12 * S.glow : 0.14; ctx.lineWidth = Math.max(4, bw * 1.7)
+    if (S) { const c0 = ctx.lineCap; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = c0 } else ctx.stroke()
+  }
   ctx.globalAlpha = d.isPlayer ? 0.55 : 0.4
   ctx.lineWidth = Math.max(2, bw)
   if (!long) { ctx.shadowBlur = (d.isPlayer ? 14 : 9) * (L ? L.glow : 1); ctx.shadowColor = acc }
@@ -301,9 +305,10 @@ function drawTierStack(ctx: CanvasRenderingContext2D, r: number, fins: number, f
     for (const sd of [-1, 1]) {
       ctx.save(); ctx.translate(brow - STACK_BACK * k * r, 0); ctx.scale(s, s); ctx.translate(-brow, 0)
       crestFinPath(ctx, r, fins, fl, [sd])
-      ctx.fillStyle = col; ctx.globalAlpha = 0.85 - 0.45 * age; ctx.fill()
-      ctx.strokeStyle = 'rgba(4,4,10,0.6)'; ctx.lineWidth = Math.max(0.8, r * 0.08) / s; ctx.stroke()
-      ctx.strokeStyle = 'rgba(232,248,255,0.9)'; ctx.globalAlpha = 0.7 * (1 - 0.5 * age); ctx.lineWidth = Math.max(0.6, r * 0.04) / s; ctx.stroke()
+      // s2: the crest's own colour only, soft (the dark outline + white edge read as grey rays at play zoom): a fill and
+      // a wider faint stroke of the same colour that fattens the thin fin tips at small sizes
+      ctx.fillStyle = col; ctx.globalAlpha = 0.8 - 0.4 * age; ctx.fill()
+      ctx.strokeStyle = col; ctx.globalAlpha = 0.35 * (1 - 0.5 * age); ctx.lineWidth = Math.max(1, r * 0.12) / s; ctx.stroke()
       ctx.restore()
     }
   }

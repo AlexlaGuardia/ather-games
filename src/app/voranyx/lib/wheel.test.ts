@@ -33,7 +33,8 @@ const shedUpTo = (w: W.WheelState, n: number) => {
   ok('pairs in clockwise order, water-mana never mana-water', W.PAIRS.join() === 'mana-storm,storm-earth,earth-water,water-mana')
   ok('pairOf is order-free', W.pairOf('mana', 'water') === 'water-mana' && W.pairOf('mana', 'earth') === null)
   ok('shed costs sum to 50', W.SHED_COST.flat().reduce((a, b) => a + b, 0) === 50)
-  ok('size cap ladder ends at 3000', W.SHED_CAPS[4][2] === W.MAX_CAP && W.BASE_CAP === 300)
+  ok('size cap ladder ends at MAX_CAP 5000 (M556 s2)', W.MAX_CAP === 5000 && W.SHED_CAPS[4][2] === W.MAX_CAP && W.BASE_CAP === 300)
+  ok('3k+ only from shed 5 L2 (rare): every cap below it is under 3000', W.SHED_CAPS.flat().filter((c) => c >= 3000).join() === '3600,5000')
   ok('cap ladder strictly rises', W.SHED_CAPS.flat().every((c, i, a) => i === 0 ? c > W.BASE_CAP : c > a[i - 1]))
 }
 
@@ -51,7 +52,7 @@ const shedUpTo = (w: W.WheelState, n: number) => {
   ok('shed 1 L3: hatchling, start 24, cap 550', W.shedsOf(w) === 1 && W.stageKey(w) === 'voranyx.shed.1' && W.startMass(w) === 24 && W.sizeCap(w) === 550)
   ok('a full shed line cost exactly 4 to here', w.points === 999 - 4)
   w = shedUpTo(rich('storm'), 5)
-  ok('shed 5: radiant, start 120, cap 3000, spent 50', W.stageKey(w) === 'voranyx.shed.5' && W.startMass(w) === 120 && W.sizeCap(w) === 3000 && w.points === 999 - 50)
+  ok('shed 5: radiant, start 120, cap 5000, spent 50', W.stageKey(w) === 'voranyx.shed.5' && W.startMass(w) === 120 && W.sizeCap(w) === 5000 && w.points === 999 - 50)
   ok('shed 5 L4 refused (max)', W.quote(w, W.shedId('storm', 5)).why === 'max')
   ok('SHED_START by sheds', W.SHED_START.join() === '16,24,36,54,80,120')
 }

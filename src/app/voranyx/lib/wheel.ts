@@ -36,11 +36,13 @@ export const PAIR_KEY: Record<Pair, string> = {
 
 // ---- §2a shed line (the plan's "Molt"; signed node name `shed`) ----
 export const SHED_COST: readonly (readonly number[])[] = [[1, 1, 2], [2, 2, 3], [3, 3, 4], [4, 4, 5], [5, 5, 6]]
+// M556 s2 (Alex 12-11): the cap raised 3000 -> 5000 so 3k+ is reachable but rare. Only shed 5 moved (was [2150, 2450, 3000]):
+// one even step (x1.38) per level up from shed 4 L3's 1900, so 3k+ needs shed 5 L2 (3600), and the full 5000 the last level.
+export const MAX_CAP = 5000
 export const SHED_CAPS: readonly (readonly number[])[] = [
-  [380, 460, 550], [650, 760, 880], [1000, 1150, 1300], [1480, 1680, 1900], [2150, 2450, 3000],
+  [380, 460, 550], [650, 760, 880], [1000, 1150, 1300], [1480, 1680, 1900], [2600, 3600, MAX_CAP],
 ]
 export const BASE_CAP = 300 // no shed level bought
-export const MAX_CAP = 3000
 export const SHED_START: readonly number[] = [START_MASS, 24, 36, 54, 80, 120] // start mass by sheds reached 0..5
 export const SHEDS = 5
 // ---- §2d coil ----

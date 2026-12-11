@@ -1,7 +1,9 @@
-// M556 s1: Voranyx SIZE TIERS behind ?lives=1 (desktop 1280). Non-owner, a fresh browser profile (its own device store).
+// M556 s1+s2: Voranyx SIZE TIERS behind ?lives=1 (desktop 1280). Non-owner, a fresh browser profile (its own device store).
+// s2: life cap 5000 (5000 = 6 stacked rims), and the fps leg is a STABLE scene: the sim held (__vxHold) so the 4 big rivals
+// stay alive through the whole A/B/A read (asserted before + after), each read >= 5 s wall AND >= 30 frames (slow boxes).
 // off   /voranyx (no flag): a 3000 arcade worm is drawn with NO tier (the arcade unchanged)
 // run   hatch a life, dive; set your length 500 / 999 / 1000 / 2000 / 3000 / 4000: the frame draws exactly its tier's
-//       features (1k glow+sheen+crest, 2k +aura+trail, 3k +core+stacked crest, 4k more rims than 3k)
+//       features (1k glow+sheen+crest, 2k +aura+trail, 3k +core+stacked crest, 4k/5k more rims than 3k)
 // px    the prod draw at a fixed pose (only the tier changes): 999 != 1000, 1000 == 1999 (control), 3000 != 4000,
 //       and each tier lights more of the frame than the one below
 // fps   you at 3000 + 4 rivals at 3000 coiled round you on screen, every one drawn at tier 3; fps with the tiers vs the
@@ -22,7 +24,8 @@ const call = (p: Page, fn: string, ...a: unknown[]) => p.evaluate((f, args) => {
   const h = (window as unknown as Record<string, ((...x: unknown[]) => unknown) | undefined>)[f]
   return h ? h(...args) : `no hook ${f}`
 }, fn, a)
-const fps = (p: Page) => p.evaluate(`new Promise((res) => { let n = 0; const t0 = performance.now(); const tick = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(tick); else res(+(n / ((performance.now() - t0) / 1000)).toFixed(1)) }; requestAnimationFrame(tick) })`) as Promise<number>
+// a rate over >= 5 s wall AND >= 30 frames (cap 40 s): on a 2 fps box 3 s was 6 frames, mostly noise
+const fps = (p: Page) => p.evaluate(`new Promise((res) => { let n = 0; const t0 = performance.now(); const tick = () => { n++; const dt = performance.now() - t0; if ((dt < 5000 || n < 30) && dt < 40000) requestAnimationFrame(tick); else res(+(n / (dt / 1000)).toFixed(1)) }; requestAnimationFrame(tick) })`) as Promise<number>
 type Drawn = { isPlayer: boolean; grown?: number; feats?: string[] }
 const drawn = async (p: Page) => ((await call(p, '__vxLook')) as { drawn: Drawn[] } | string)
 const me = async (p: Page) => { const L = await drawn(p); return typeof L === 'string' ? null : L.drawn.find((x) => x.isPlayer) ?? null }
@@ -34,6 +37,7 @@ const WANT: Record<number, string[]> = {
   2000: ['tier2', 'glow', 'sheen', 'crest+2', 'aura', 'trail'],
   3000: ['tier3', 'glow', 'sheen', 'crest+2', 'aura', 'trail', 'core', 'stack2'],
   4000: ['tier3', 'glow', 'sheen', 'crest+2', 'aura', 'trail', 'core', 'stack4'],
+  5000: ['tier3', 'glow', 'sheen', 'crest+2', 'aura', 'trail', 'core', 'stack6'],
 }
 const same = (a: string[] | undefined, b: string[]) => !!a && a.length === b.length && b.every((f) => a.includes(f))
 
@@ -78,9 +82,9 @@ try {
   ok((await waitFor(clk, async () => !!((await call(p, '__vxLife')) as { run: unknown }).run && !!(await me(p)), { gameS: 3 })).ok, 'run: dive, the player is drawn')
   await call(p, '__vxHome')
   const fps0 = await fps(p)
-  ok((await call(p, '__vxCap', null)) === true, 'run: lift the life\'s size cap (probe: a life tops at 3000, the 4k tier is read past it)')
+  ok((await call(p, '__vxCap', null)) === true, 'run: lift the life\'s size cap (probe: the fresh life tops at 300; a full shed 5 reaches 5000)')
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/newborn-run.jpg`, type: 'jpeg', quality: 88 })
-  for (const m of [500, 999, 1000, 2000, 3000, 4000]) {
+  for (const m of [500, 999, 1000, 2000, 3000, 4000, 5000]) {
     ok(await grow(clk, m), `run ${m}: length set, a frame drew it`)
     const d = await me(p)
     ok(same(d?.feats, WANT[m]), `run ${m}: draws ${WANT[m].join(' ') || '(no tier)'} (${d?.feats?.join(' ')})`)
@@ -89,12 +93,12 @@ try {
   // ---- px: the prod draw at a fixed pose ----
   type Probe = { feats: string[]; hash: number; lit: number; light: number }
   const pr: Record<number, Probe> = {}
-  for (const m of [500, 999, 1000, 1999, 2000, 3000, 4000]) pr[m] = await call(p, '__vxTierProbe', m) as Probe
+  for (const m of [500, 999, 1000, 1999, 2000, 3000, 4000, 5000]) pr[m] = await call(p, '__vxTierProbe', m) as Probe
   ok(typeof pr[999] === 'object' && pr[999].hash !== pr[1000].hash, `px: 999 vs 1000 differ (${pr[999]?.hash} / ${pr[1000]?.hash})`)
   ok(typeof pr[500]?.hash === 'number' && pr[500].hash === pr[999]?.hash && pr[1000]?.hash === pr[1999]?.hash, 'px: control: 500 == 999 and 1000 == 1999 (only a tier changes the draw)')
-  ok(pr[3000]?.hash !== pr[4000]?.hash, 'px: 3000 vs 4000 differ (the crest stacks more)')
-  ok(pr[999]?.light < pr[1000]?.light && pr[1000]?.light < pr[2000]?.light && pr[2000]?.light < pr[3000]?.light && pr[3000]?.light < pr[4000]?.light,
-    `px: each tier gives off more light (${[999, 1000, 2000, 3000, 4000].map((m) => `${m}:${pr[m]?.light}`).join(' ')})`)
+  ok(pr[3000]?.hash !== pr[4000]?.hash && pr[4000]?.hash !== pr[5000]?.hash, 'px: 3000 vs 4000 vs 5000 differ (the crest keeps stacking past 3k)')
+  ok(pr[999]?.light < pr[1000]?.light && pr[1000]?.light < pr[2000]?.light && pr[2000]?.light < pr[3000]?.light && pr[3000]?.light < pr[4000]?.light && pr[4000]?.light < pr[5000]?.light,
+    `px: each tier gives off more light (${[999, 1000, 2000, 3000, 4000, 5000].map((m) => `${m}:${pr[m]?.light}`).join(' ')})`)
 
   // ---- shots: your 3k worm beside a newborn, then the sheet ----
   if (SHOTS) {
@@ -102,30 +106,41 @@ try {
     await call(p, '__vxBigRivals', 1, 24) // a newborn-size rival curled beside you (on screen, clear of your head)
     await waitGameSeconds(clk, 0.3)
     await p.screenshot({ path: `${SHOTS}/run-3k-beside-newborn.jpg`, type: 'jpeg', quality: 90 })
+    await grow(clk, 4200) // s2: an in-run 3k+ worm (4 stacked rims), past the old 3000 cap
+    await waitGameSeconds(clk, 0.3)
+    await p.screenshot({ path: `${SHOTS}/run-4200.jpg`, type: 'jpeg', quality: 90 })
     const sh = await call(p, '__vxTierSheet') as { url: string; feats: string[][] }
     ok(typeof sh === 'object' && sh.url.startsWith('data:image/jpeg'), 'sheet: drawn')
     if (typeof sh === 'object') writeFileSync(`${SHOTS}/tiers.jpg`, Buffer.from(sh.url.split(',')[1], 'base64'))
   }
 
-  // ---- fps: several 3k worms on screen ----
+  // ---- fps: several 3k worms on screen, a STABLE scene (s2): the sim held, so nobody dies or moves while it is read ----
   await grow(clk, 3000)
   const nBig = await call(p, '__vxBigRivals', 4, 3000) as number
-  await waitGameSeconds(clk, 0.4)
-  const L = await drawn(p)
-  const big = typeof L === 'string' ? [] : L.drawn.filter((d) => !d.isPlayer && (d.feats ?? []).includes('tier3'))
-  ok(nBig === 4 && big.length >= 4, `fps: 4 rivals at 3000 drawn at tier 3 (${nBig} set, ${big.length} drawn)`)
-  const fps1 = await fps(p)
+  await waitGameSeconds(clk, 0.3)
+  ok((await call(p, '__vxHold', true)) === true, 'fps: the sim held (the draw runs on)')
+  await waitGameSeconds(clk, 0.3)
+  const bigNow = async () => { const L = await drawn(p); return typeof L === 'string' ? -1 : L.drawn.filter((d) => !d.isPlayer && (d.feats ?? []).includes('tier3')).length }
+  const big0 = await bigNow()
+  ok(nBig === 4 && big0 >= 4, `fps: 4 rivals at 3000 drawn at tier 3 before the read (${nBig} set, ${big0} drawn)`)
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/run-five-3k.jpg`, type: 'jpeg', quality: 88 })
-  // the same scene with the tiers switched off (A/B, same session): what the tiers themselves cost
-  await call(p, '__vxTierOff', true); await waitGameSeconds(clk, 0.2)
-  const fpsOff = await fps(p)
-  await call(p, '__vxTierOff', false)
-  console.log(`  .. fps (same session, this browser): newborn ${fps0} · five 3k worms tiers ON ${fps1} · tiers OFF ${fpsOff}`)
-  ok(nBig === 4 && fps1 >= fpsOff * 0.85, `fps: five 3k worms with tiers ${fps1} vs the same scene without ${fpsOff} (>= 85%)`)
+  // A/B/A, same session, same held scene: tiers ON, OFF, ON again (the ON mean cancels a slow drift)
+  const onA = await fps(p)
+  await call(p, '__vxTierOff', true); await waitGameSeconds(clk, 0.3)
+  const bigOff = await (async () => { const L = await drawn(p); return typeof L === 'string' ? -1 : L.drawn.filter((d) => !d.isPlayer && (d.grown ?? 0) >= 3000).length })()
+  const off = await fps(p)
+  await call(p, '__vxTierOff', false); await waitGameSeconds(clk, 0.3)
+  const onB = await fps(p)
+  const big1 = await bigNow()
+  await call(p, '__vxHold', false)
+  const on = +((onA + onB) / 2).toFixed(1)
+  ok(big1 >= 4 && bigOff >= 4, `fps: the 4 big rivals still alive + drawn after the read (tiers on ${big1}, off ${bigOff})`)
+  console.log(`  .. fps (same session, this browser): newborn ${fps0} · five 3k worms tiers ON ${onA} / ${onB} (mean ${on}) · OFF ${off} · cost ${(100 * (1 - on / off)).toFixed(1)}%`)
+  ok(nBig === 4 && on >= off * 0.9, `fps: five 3k worms with tiers ${on} vs the same held scene without ${off} (>= 90%)`)
 
   ok(errs.length === 0, `no page errors (${errs.length})`)
 } finally {
   await browser.close()
 }
-console.log(`\nM556 s1 size tiers: ${fails ? `FAIL ${fails}` : 'PASS'}`)
+console.log(`\nM556 s1+s2 size tiers: ${fails ? `FAIL ${fails}` : 'PASS'}`)
 process.exit(fails ? 1 : 0)

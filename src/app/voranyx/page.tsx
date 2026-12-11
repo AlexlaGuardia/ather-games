@@ -82,6 +82,7 @@ const MAGNET_COL = '#ff5cc8' // magnet power-up (pull)
 const STASIS_COL = '#ffe08a' // stasis / "infinity" power-up (no drain)
 // what the last frame drew, per serpent (the prod probe reads it: head kind, first-node marking, skin)
 const TIER_OFF = { off: false } // M556 s1: the probe's A/B switch (the fps read with and without the tiers)
+const PROBE_HOLD = { on: false } // M556 s2: the probe holds the sim still (the draw runs on) so a big-rival fps scene stays alive while read
 const DRAWN: { id: number; isPlayer: boolean; head: string; marking: Marking; skin: string; beads: number; stage?: number; pair?: string | null; pairLevel?: number; grown?: number; feats?: string[] }[] = []
 
 // world-space ambient drift specks (parallax with the camera)
@@ -284,7 +285,7 @@ export default function VoranyxPage() {
       const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0
       last = ts
 
-      if (startedRef.current && !overRef.current && !pausedRef.current) {
+      if (startedRef.current && !overRef.current && !pausedRef.current && !PROBE_HOLD.on) {
         // keyboard steer is sampled per frame (a held key keeps pulling the heading around, like the
         // stick held at its rim); the cursor and the stick steer on their own events. Last input wins.
         const kh = keysHeading(keysRef.current)
@@ -394,9 +395,10 @@ export default function VoranyxPage() {
       // M556 s1: the size tiers: the sheet (the same serpent at each length, play zoom) + a fixed-pose draw per mass
       hook.__vxTierSheet = (masses?: number[]) => { const c = document.createElement('canvas'); const feats = drawTierSheet(c, masses); return { url: c.toDataURL('image/jpeg', 0.9), feats } }
       hook.__vxTierProbe = (mass: number) => tierProbe(mass)
-      // a life's size cap (wheel.ts sizeCap: 300..3000), null = none: the probe grows a life past it to read the 4k tier
+      // a life's size cap (wheel.ts sizeCap: 300..5000), null = none: the probe grows a life past it to read any tier
       hook.__vxCap = (cap: number | null) => { const w = worldRef.current; if (!w || modeRef.current === 'daily') return false; probedRef.current = true; w.cap = cap ?? undefined; return true }
       hook.__vxTierOff = (off: boolean) => { TIER_OFF.off = !!off; return TIER_OFF.off }
+      hook.__vxHold = (on: boolean) => { if (modeRef.current === 'daily') return false; probedRef.current = true; PROBE_HOLD.on = !!on; return PROBE_HOLD.on }
       // n rivals at this length, coiled round you in view (the fps read with several big worms on screen)
       hook.__vxBigRivals = (n: number, mass: number) => {
         const w = worldRef.current, p = w && player(w)

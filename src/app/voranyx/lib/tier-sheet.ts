@@ -7,13 +7,13 @@ import { previewLook } from './stage-looks'
 const BG = '#05070d'
 
 // the same serpent at each length, side by side at PLAY zoom (its real on-screen radius: bodyRadius x zoomFor)
-export function drawTierSheet(c: HTMLCanvasElement, masses: number[] = [500, 1000, 2000, 3000, 4000], el: Element = 'storm', stage = 3, width = 1400) {
+export function drawTierSheet(c: HTMLCanvasElement, masses: number[] = [500, 1000, 2000, 3000, 4000, 5000], el: Element = 'storm', stage = 3, width = 1400) {
   const rowH = 270, top = 50
   c.width = width; c.height = top + masses.length * rowH + 10
   const ctx = c.getContext('2d')!
   ctx.fillStyle = BG; ctx.fillRect(0, 0, c.width, c.height)
   ctx.textBaseline = 'middle'; ctx.fillStyle = '#e8feff'; ctx.font = '600 20px monospace'
-  ctx.fillText(`M556 s1  voranyx size tiers at play zoom (${el}, shed ${stage})`, 20, 24)
+  ctx.fillText(`M556 s2  voranyx size tiers at play zoom (${el}, shed ${stage}; life cap 5000)`, 20, 24)
   const feats: string[][] = []
   masses.forEach((m, i) => {
     const y = top + i * rowH, r = bodyRadius(m) * zoomFor(m)
@@ -23,8 +23,12 @@ export function drawTierSheet(c: HTMLCanvasElement, masses: number[] = [500, 100
     drawSerpentPose(ctx, { hx: width - 170, hy: y + rowH / 2, angle: 0, r, beads: Math.floor((width - 260) / (r * 0.55)), step: 0.55, wave: 0.12, element: el, look: previewLook(el, stage), t: 0.8, size: sizeTier(m), feats: f, cw: width, ch: c.height })
     ctx.restore()
     feats.push(f)
+    // s2: the labels on a dark plate (a big worm's body ran under them and they overlapped at 3k/4k)
+    const txt = f.length ? f.join(' ') : '(no tier)'
+    ctx.font = '13px monospace'; const tw = Math.max(70, ctx.measureText(txt).width)
+    ctx.fillStyle = 'rgba(5,7,13,0.85)'; ctx.fillRect(8, y + 8, tw + 18, 48)
     ctx.fillStyle = '#e8feff'; ctx.font = '600 18px monospace'; ctx.fillText(`${m}`, 16, y + 22)
-    ctx.font = '13px monospace'; ctx.fillStyle = '#9fb8c8'; ctx.fillText(f.length ? f.join(' ') : '(no tier)', 16, y + 44)
+    ctx.font = '13px monospace'; ctx.fillStyle = '#9fb8c8'; ctx.fillText(txt, 16, y + 44)
   })
   return feats
 }
