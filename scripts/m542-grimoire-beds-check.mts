@@ -1,4 +1,4 @@
-// ── BETA M542 s1-s4: THE GRIMOIRE BY BED (s4: a wider panel, the orb column INSIDE it in a right gutter, no tab shapes), played at 1280x800 as a NON-OWNER behind ?grimoire=2 ───────────────────────────────
+// ── BETA M542 s1-s5: THE GRIMOIRE BY BED (s5: normal-width panel, big bed orbs floating OUTSIDE it in a real zigzag, the tablet inside), played at 1280x800 as a NON-OWNER behind ?grimoire=2 ───────────────────────────────
 // SETUP (stated): 3 spirit beds pa, pb, pc on the start ground + a Grimoire Pedestal. Bed pa holds a Vulnyx 'pa' (first bloom)
 // and a Manalotl 'pa#2'; bed pb holds a Bat 'pb' (later bloom); bed pc stands empty. Party empty.
 //  1. E at the pedestal opens the by-bed grimoire: the centre shows BED 1 = pa (its two spirits), the rail holds the tablet on
@@ -48,9 +48,9 @@ try {
   const centre = (sel: string) => p.evaluate((s: string) => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }, sel)
   const click = async (sel: string) => { const b = await centre(sel); if (b) { await p.mouse.click(b.x, b.y); await sleep(700) } return !!b }
   const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 85 }) } catch { /* slow frame */ } }
-  // s4: a 2x close-up of the gutter (the orb column) with a strip of the centre beside it
-  const railShot = async (n: string) => { const r = await p.evaluate(() => { const e = document.querySelector('[data-grimoire-rail]'); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height } }); if (!r) return
-    try { await p.screenshot({ path: `${out}/${n}.png`, type: 'png', clip: { x: Math.max(0, r.x - 150), y: Math.max(0, r.y - 30), width: r.w + 190, height: Math.min(r.h + 60, 800 - Math.max(0, r.y - 30)), scale: 2 } }) } catch { /* slow frame */ } }
+  // s5: the close-up spans the panel's right part (the tablet) and the orbs floating beside it over the world
+  const railShot = async (n: string) => { const r = await p.evaluate(() => { const e = document.querySelector('[data-grimoire-rail]'), pe = document.querySelector('[data-panel="grimoire"]'); if (!e || !pe) return null; const b = e.getBoundingClientRect(), pb = pe.getBoundingClientRect(); return { x: pb.right - 200, y: Math.min(b.y, pb.y), r: b.right + 60, b: Math.max(b.bottom, pb.y + 260) } }); if (!r) return
+    try { const x = Math.max(0, r.x), y = Math.max(0, r.y - 20); await p.screenshot({ path: `${out}/${n}.png`, type: 'png', clip: { x, y, width: Math.min(1280, r.r) - x, height: Math.min(800, r.b + 30) - y, scale: 2 } }) } catch { /* slow frame */ } }
   const tp = async (x: number, z: number, yaw: number) => { await A('tp', x, z, yaw); await sleep(1500) }
   const eAt = async (x: number, z: number, ty: number) => { await tp(x, z + 1.3, 0); await aimAt(p, x, z, ty); await p.keyboard.press('e'); await sleep(1200) }
   const openPanel = async (sel: string, x: number, z: number, ty: number) => { for (let k = 0; k < 3; k++) { await eAt(x, z, ty); if (await poll(async () => !!(await centre(sel)), 6000)) return true; await p.keyboard.press('Escape'); await sleep(500) } return false }
@@ -61,19 +61,21 @@ try {
       bed: v?.getAttribute('data-bed-view') ?? null, n: v?.getAttribute('data-bed-n') ?? null,
       spirits: [...document.querySelectorAll('[data-bed-spirit]')].map(e => e.getAttribute('data-bed-spirit')),
       orbs: [...document.querySelectorAll('[data-bed-orb]')].map(e => `${e.getAttribute('data-bed-n')}:${e.getAttribute('data-bed-orb')}${e.getAttribute('data-lit') === '1' ? '*' : ''}`),
-      orbX: [...document.querySelectorAll<HTMLElement>('[data-bed-orb] [data-orb]')].map(e => e.offsetLeft),   // s2: the orb's x inside its tab (the lit tab's translate moves its box, not its place)
-      // s4: every nav button vs the panel rect (in = inside it) and the centre grid (gutter = right of it); bg = its computed fill
-      tabs: (() => { const pr = document.querySelector('[data-panel="grimoire"]')?.getBoundingClientRect(), cr = document.querySelector('[data-grimoire-centre]')?.getBoundingClientRect()
+      orbX: [...document.querySelectorAll<HTMLElement>('[data-bed-orb]')].map(e => Math.round(e.getBoundingClientRect().x)),   // s5: the orb button's x on screen (the zigzag = its margin; the lit orb's scale is on the orb, not the button)
+      // s5: every nav button vs the panel rect (in = inside it, out = wholly right of it and still on screen); bg = its computed fill
+      panelW: Math.round(document.querySelector('[data-panel="grimoire"]')?.getBoundingClientRect().width ?? 0),
+      tabs: (() => { const pr = document.querySelector('[data-panel="grimoire"]')?.getBoundingClientRect()
         return [...document.querySelectorAll('[data-grimoire-tab]')].map(e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e)
-          return { in: !!pr && r.left >= pr.left && r.right <= pr.right && r.top >= pr.top && r.bottom <= pr.bottom, gutter: !!cr && r.left >= cr.right, w: Math.round(r.width), h: Math.round(r.height),
+          return { tablet: e.getAttribute('data-act') === 'grimoire-tablet', in: !!pr && r.left >= pr.left && r.right <= pr.right && r.top >= pr.top && r.bottom <= pr.bottom,
+            out: !!pr && r.left >= pr.right && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, w: Math.round(r.width), h: Math.round(r.height),
             bg: cs.backgroundColor === 'rgba(0, 0, 0, 0)' && cs.backgroundImage === 'none' && cs.boxShadow === 'none' && parseFloat(cs.borderTopWidth) === 0 && parseFloat(cs.borderRightWidth) === 0 } }) })(),
       // s4: the selected orb must stand apart: the lit orb's scale + glow vs the others
-      orbLook: [...document.querySelectorAll<HTMLElement>('[data-bed-orb] [data-orb]')].map(e => { const cs = getComputedStyle(e), r = e.getBoundingClientRect(); return { w: Math.round(r.width), glow: (cs.boxShadow.match(/rgba?\(/g) ?? []).length, gold: cs.backgroundImage.includes('242, 197, 90') } }),
+      orbLook: [...document.querySelectorAll<HTMLElement>('[data-bed-orb] [data-orb]')].map(e => { const cs = getComputedStyle(e), r = e.getBoundingClientRect(); return { w: Math.round(r.width), size: e.offsetWidth, glow: (cs.boxShadow.match(/rgba?\(/g) ?? []).length, gold: cs.backgroundImage.includes('242, 197, 90') } }),
       orbY: [...document.querySelectorAll('[data-bed-orb]')].map(e => Math.round(e.getBoundingClientRect().y)),
       tabletY: Math.round(document.querySelector('[data-act="grimoire-tablet"]')?.getBoundingClientRect().y ?? -1),
       world: (window as any).__bedLit ?? null,
     }
-  }) as Promise<{ view: string | null; bed: string | null; n: string | null; spirits: string[]; orbs: string[]; orbX: number[]; orbY: number[]; tabletY: number; world: string | null; tabs: { in: boolean; gutter: boolean; w: number; h: number; bg: boolean }[]; orbLook: { w: number; glow: number; gold: boolean }[] }>
+  }) as Promise<{ view: string | null; bed: string | null; n: string | null; spirits: string[]; orbs: string[]; orbX: number[]; orbY: number[]; tabletY: number; world: string | null; panelW: number; tabs: { tablet: boolean; in: boolean; out: boolean; w: number; h: number; bg: boolean }[]; orbLook: { w: number; size: number; glow: number; gold: boolean }[] }>
 
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&grimoire=2`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(5000); await dismissStartCard(p)
@@ -84,16 +86,22 @@ try {
   ok(s.spirits.join() === 'pa,pa#2', `1. bed 1's spirits: the Vulnyx + the Manalotl (${s.spirits.join()})`)
   ok(s.orbs.join() === '1:pa*,2:pb,3:pc', `1. 3 numbered orbs, bed 1 lit (${s.orbs.join()})`)
   ok(s.orbX.length === 3 && s.orbX[0] !== s.orbX[1] && s.orbX[0] === s.orbX[2] && s.orbY[0] < s.orbY[1] && s.orbY[1] < s.orbY[2], `1. the orbs zigzag down the rail (x ${s.orbX.join()} y ${s.orbY.join()})`)
-  ok(s.tabletY >= 0 && s.tabletY < s.orbY[0], `1. the grimoire tablet sits on top of the orbs (${s.tabletY} < ${s.orbY[0]})`)
-  // s4 (Alex 12-11, replaces s2's 'tabs OFF the panel'): the panel widened, the orb column sits INSIDE it, in a right-hand gutter
-  // beside the centre grid; no tab background (the orbs float); each button still >= 44 px to hit
+  // s5 (Alex 12-11, replaces s4's 'tablet on top of the orb column' + 'all INSIDE the panel'): the panel is back to 510, the bed
+  // orbs float OUTSIDE it beside its right edge (on screen), >= 64 px, a real zigzag (alternate x >= 24 px apart); the tablet stays
+  // INSIDE the panel, top; no tab background on any of them; each still >= 44 px to hit
+  ok(s.tabletY >= 0 && s.tabletY <= s.orbY[0] + 40, `1. s5: the grimoire tablet sits at the top, level with the first orb or above (${s.tabletY} vs ${s.orbY[0]})`)
+  ok(s.panelW >= 490 && s.panelW <= 530, `1. s5: the panel is back to its normal width (~510: ${s.panelW})`)
+  const orbTabs = s.tabs.filter(t => !t.tablet), tabletTab = s.tabs.find(t => t.tablet)
+  ok(orbTabs.length === 3 && orbTabs.every(t => t.out), `1. s5: the 3 bed orbs float OUTSIDE the panel, right of it, on screen (${orbTabs.map(t => t.out ? 'out' : 'IN/OFFSCREEN').join(' ')})`)
+  ok(!!tabletTab && tabletTab.in, `1. s5: the tablet stays INSIDE the panel (${tabletTab?.in})`)
+  ok(s.orbLook.length === 3 && s.orbLook.every(o => o.size >= 64), `1. s5: every bed orb >= 64 px (${s.orbLook.map(o => o.size).join()})`)
+  ok(s.orbX.length === 3 && Math.abs(s.orbX[1] - s.orbX[0]) >= 24 && Math.abs(s.orbX[1] - s.orbX[2]) >= 24, `1. s5: a real zigzag, alternate orbs >= 24 px apart in x (${s.orbX.join()})`)
   const lit = (l: { w: number; glow: number; gold: boolean }[], k: number) => l.length === 3 && l[k].gold && l.every((o, j) => j === k || (!o.gold && o.w < l[k].w && o.glow < l[k].glow))
-  ok(s.tabs.length === 4 && s.tabs.every(t => t.in && t.gutter), `1. s4: tablet + 3 bed orbs all INSIDE the panel rect, in the gutter right of the centre (${s.tabs.map(t => `${t.in ? 'in' : 'OUT'}/${t.gutter ? 'gutter' : 'OVER'}`).join(' ')})`)
   ok(s.tabs.length === 4 && s.tabs.every(t => t.bg), `1. s4: no tab background (transparent, no shadow, no border) on any nav button (${s.tabs.map(t => t.bg).join()})`)
   ok(s.tabs.length === 4 && s.tabs.every(t => t.w >= 44 && t.h >= 44), `1. every nav button's hit area >= 44 px (${s.tabs.map(t => `${t.w}x${t.h}`).join(' ')})`)
   ok(lit(s.orbLook, 0), `1. s4: the selected orb 1 is distinct: gold, bigger, more glow than the rest (${JSON.stringify(s.orbLook)})`)
   ok(await poll(async () => (await state()).world === 'pa', 8000), `1. bed pa is lit in the world (${(await state()).world})`)
-  await shot('a-bed1'); await railShot('f-gutter-bed1-2x')
+  await shot('a-bed1'); await railShot('f-orbs-bed1-2x')
   // 2. bed 2
   ok(await click('[data-bed-orb="pb"]'), '2. clicked orb 2')
   s = await state()
@@ -123,7 +131,7 @@ try {
   ok(s.view === 'journal' && !!(await centre('[data-journal-placeholder]')), `5. the tablet takes over the centre (${s.view})`)
   const tab = await p.evaluate(() => { const e = document.querySelector('[data-tablet-icon]'); return e ? { on: e.getAttribute('data-tablet-on'), glow: getComputedStyle(e).filter, gold: [...document.querySelectorAll('[data-orb-on="1"]')].length } : null })
   ok(!!tab && tab.on === '1' && /drop-shadow/.test(tab.glow) && /255, 180, 60/.test(tab.glow) && tab.gold === 0, `5. s4: the tablet is the lit one (gold glow) and no bed orb is lit (${JSON.stringify(tab)})`)
-  await shot('d-tablet'); await railShot('g-gutter-tablet-2x')
+  await shot('d-tablet'); await railShot('g-orbs-tablet-2x')
   // s3 (review 12-11): the tablet icon = a carved slab, not an ID card: no circle (avatar), wider than tall, rune marks drawn
   const icon = await p.evaluate(() => { const e = document.querySelector('[data-act="grimoire-tablet"] svg'); if (!e) return null; const r = e.getBoundingClientRect()
     return { circles: e.querySelectorAll('circle, ellipse').length, w: Math.round(r.width), h: Math.round(r.height), slab: !!e.matches('[data-tablet-icon]'), marks: e.querySelectorAll('g path').length, x: r.x, y: r.y } })
@@ -136,5 +144,5 @@ try {
   ok(errs.length === 0, `0 page errors (${errs.join(' | ')})`)
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
 await br.close()
-console.log(fails ? `FAIL (${fails})` : 'PASS: M542 s1-s4 grimoire by bed at 1280 (non-owner, ?grimoire=2): bed 1 first, orbs zigzag under the tablet, bed switching lights the bed in the world, a spirit opens the party on her, the tablet takes the centre')
+console.log(fails ? `FAIL (${fails})` : 'PASS: M542 s1-s5 grimoire by bed at 1280 (non-owner, ?grimoire=2): bed 1 first, big orbs zigzag OUTSIDE the panel, tablet inside, bed switching lights the bed in the world, a spirit opens the party on her, the tablet takes the centre')
 process.exit(fails ? 1 : 0)

@@ -257,47 +257,49 @@ function BookPages() {
 export const GRIMOIRE_BED_UI = { emptyBed: 'Nothing has bloomed in this bed yet.', noBeds: 'No spirit beds stand in this garden yet.' } as const
 type BedView = { k: 'bed' } | { k: 'party'; focus: string } | { k: 'journal' }
 const BED_COLS = 7
-/** M542 s4 (Alex 12-11): one nav button in the panel's right-hand gutter. NO tab shape: the button itself is fully transparent
- *  (no background, no border, no shadow), so the orb / tablet floats on the parchment. It stays a >= 44 px hit area; `out` = the
- *  zigzag (alternate orbs sit further right). The picked one carries the light itself (see GrimoireOrb / the tablet's glow). */
-function GrimoireTab({ on, out, label, act, bed, n, onClick, children }: { on: boolean; out: number; label: string; act?: string; bed?: string; n?: number; onClick: () => void; children: React.ReactNode }) {
+/** M542 s5 (Alex 12-11): one nav button. NO tab shape: the button is fully transparent (no background, border or shadow), so the
+ *  orb / tablet floats on its own. `w`/`h` = its hit box (>= 44 px); `out` = the zigzag reach (a left margin, so the button's own
+ *  x carries it). The picked one carries the light itself (see GrimoireOrb / the tablet's glow). */
+function GrimoireTab({ on, out = 0, w, h, label, act, bed, n, onClick, children }: { on: boolean; out?: number; w: number; h: number; label: string; act?: string; bed?: string; n?: number; onClick: () => void; children: React.ReactNode }) {
   return <button type="button" data-act={act} data-on={act ? (on ? '1' : '0') : undefined} data-bed-orb={bed} data-bed-n={n} data-lit={bed ? (on ? '1' : '0') : undefined} data-grimoire-tab aria-label={label} aria-pressed={on} title={label} onClick={onClick}
-    style={{ position: 'relative', zIndex: on ? 2 : 0, flex: 'none', width: GUTTER_W, height: 56, padding: `0 0 0 ${6 + out}px`, border: 0, cursor: 'pointer', display: 'flex', alignItems: 'center',
-      background: 'transparent', boxShadow: 'none' }}>
+    style={{ position: 'relative', zIndex: on ? 2 : 1, flex: 'none', width: w, height: h, marginLeft: out, padding: 0, border: 0, cursor: 'pointer', display: 'grid', placeItems: 'center',
+      background: 'transparent', boxShadow: 'none', pointerEvents: 'auto' }}>
     {children}
   </button>
 }
-/** M542 s4: a bed orb. Unpicked = a pale cream bead, a touch dim; picked = the lit gold orb: bigger (scale), a gold halo ring and
- *  a wide warm glow, so the choice reads with no tab behind it. Scale is a transform, so the zigzag's x (offsetLeft) is unchanged.
- *  No transition: on a slow frame (swiftshader, 1-3 fps) the un-picked orb held mid-shrink, still bigger than the rest. */
+/** M542 s5: the bed orbs float OUTSIDE the panel, over the open game view: ORB px each, a real zigzag (alternate orbs ZIG px
+ *  further right), each row STEP px below the last (they nest into the zigzag, so the column stays short). */
+const ORB = 76, ZIG = 40, STEP = 70
+/** M542 s5: a bed orb that must read over a bright scene. Unpicked = a cream bead with a carved wood rim and a soft drop shadow
+ *  under the orb itself; picked = the lit gold orb: bigger (scale), a gold halo ring and a wide warm glow. Scale is a transform,
+ *  so the zigzag's x is unchanged. No transition: on a slow frame (swiftshader, 1-3 fps) an un-picked orb held mid-shrink. */
 function GrimoireOrb({ on, n }: { on: boolean; n: number }) {
-  return <span data-orb data-orb-on={on ? '1' : '0'} style={{ display: 'grid', placeItems: 'center', width: 40, height: 40, borderRadius: '50%', font: '800 18px system-ui', fontVariantNumeric: 'tabular-nums',
-    transform: on ? 'scale(1.18)' : 'none', opacity: on ? 1 : 0.88,
-    color: on ? '#4a2a08' : H.inkSoft,
-    background: on ? 'radial-gradient(circle at 35% 30%, #fff6cf, #f2c55a 55%, #c98a22)' : 'radial-gradient(circle at 35% 30%, #fffaf0, #e8dcc4 60%, #c9b896)',
-    boxShadow: on ? '0 0 0 3px rgba(255,226,140,.9), 0 0 16px 6px rgba(255,190,70,.75), 0 0 26px 9px rgba(255,170,40,.32), inset 0 0 0 2px #9a6a1a'
-      : 'inset 0 0 0 1.5px rgba(58,39,22,.35), 0 1px 3px rgba(20,10,4,.3)' }}>{n}</span>
+  return <span data-orb data-orb-on={on ? '1' : '0'} style={{ display: 'grid', placeItems: 'center', width: ORB, height: ORB, borderRadius: '50%', font: '800 32px system-ui', fontVariantNumeric: 'tabular-nums',
+    transform: on ? 'scale(1.12)' : 'none',
+    color: on ? '#4a2a08' : H.ink, textShadow: on ? '0 1px 0 rgba(255,246,207,.8)' : '0 1px 0 rgba(255,250,235,.7)',
+    background: on ? 'radial-gradient(circle at 35% 30%, #fff6cf, #f2c55a 55%, #c98a22)' : 'radial-gradient(circle at 35% 30%, #fffaf0, #eadfc6 58%, #cbb58c)',
+    boxShadow: on ? '0 0 0 4px rgba(255,226,140,.95), 0 0 22px 8px rgba(255,190,70,.8), 0 0 40px 14px rgba(255,170,40,.4), inset 0 0 0 3px #9a6a1a, 0 6px 10px rgba(20,10,4,.45)'
+      : 'inset 0 0 0 3px #6a4222, inset 0 -6px 10px rgba(58,39,22,.25), 0 4px 10px rgba(20,10,4,.55)' }}>{n}</span>
 }
-/** The gutter's width: the 40 px orb + its scale + glow room + the zigzag's reach (orbOffset(i, ZIG)). */
-const ZIG = 14, GUTTER_W = 72
-/** M542 s3: the grimoire = a squat stone TABLET seen a little from the side: wider than tall, flat top with chipped corners (an
- *  arched top read as a headstone in s2, a rounded rect + circle + lines read as an ID card), chiselled bevel, carved rune marks
- *  in two rows (angular strokes, no circle, no text-like lines) and faint grain. */
+/** M542 s5 (Alex 12-11: the s3 grey stone read out of place): the field journal = a squat tablet in the PANEL's own palette: a
+ *  carved wood rim around a parchment face with ink-brown rune strokes in two rows (no circle: s2's circle read as an ID card),
+ *  wider than tall, the slab's thickness a darker wood edge. `on` = the gold glow. */
 function TabletIcon({ on = false }: { on?: boolean }) {
   return <svg data-tablet-icon data-tablet-on={on ? '1' : '0'} width={46} height={40} viewBox="0 0 46 40" aria-hidden="true"
     style={{ overflow: 'visible', transform: on ? 'scale(1.12)' : 'none', filter: on ? 'drop-shadow(0 0 3px rgba(255,226,140,.95)) drop-shadow(0 0 9px rgba(255,180,60,.8))' : 'drop-shadow(1px 2px 2px rgba(20,10,4,.35))' }}>
-    <path d="M8 6 11 3h26l4 3 1 28-3 3H9l-2-3z" fill="#4c4842" transform="translate(2.5 2.5)" />{/* the slab's thickness */}
-    <path d="M4.5 9 9.5 3H37l4 3 .8 26-2.2 1.6-1.4 2.9H7.5l-3-3z" fill="#a39d90" stroke="#3a362f" strokeWidth={1.6} strokeLinejoin="round" />
-    <path d="M7 9.5 10.8 5.5h25.7l2.8 2.2.6 23" fill="none" stroke="#c9c3b5" strokeWidth={1.3} strokeLinecap="round" />{/* lit bevel */}
-    <path d="M39.9 31.7 37.6 34H9.3L7 31.8V7.5" fill="none" stroke="#7a7468" strokeWidth={1.3} strokeLinecap="round" />{/* shadowed bevel */}
-    <g fill="none" stroke="#3f3a32" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
-      <path d="M11.5 10v8M11.5 10.5l3.5 2M11.5 13.8l3.5 2" /><path d="M21.5 11.5v6.5M21.5 13.5l-3-3M21.5 13.5l3-3" /><path d="M30.5 10v8M30.5 11.5l3 2.5-3 2.5" />
-      <path d="M11 22.5v6.5M17 22.5v6.5M11 22.5l6 6.5M17 22.5l-6 6.5" /><path d="M21.5 22.2l3 3.4-3 3.4-3-3.4z" /><path d="M30.5 22.5v6.5M30.5 22.5l3 2-3 2 3 2.5" />
+    <defs>
+      <linearGradient id="m542-wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#8a5a32" /><stop offset=".5" stopColor="#6a4222" /><stop offset="1" stopColor="#50311a" /></linearGradient>
+      <radialGradient id="m542-paper" cx=".5" cy=".2" r=".9"><stop offset="0" stopColor="#f7eedb" /><stop offset=".7" stopColor="#efe1c3" /><stop offset="1" stopColor="#e2cca2" /></radialGradient>
+    </defs>
+    <path d="M6 7 10 3h27l4 4 .6 26-3.4 3.6H8.4L5 33z" fill="#3e2613" transform="translate(1.6 1.8)" />{/* the slab's thickness */}
+    <path d="M4 7.5 8.5 3h28.5l4.5 4.5.4 25.5-3.6 3.8H7.8L4 33z" fill="url(#m542-wood)" stroke="#3a2716" strokeWidth={1.4} strokeLinejoin="round" />
+    <path d="M8.2 8.6 10.8 6.3h24.8l2.6 2.5.3 22.4-2 2.1H10.4l-2.3-2.3z" fill="url(#m542-paper)" stroke="#3a2716" strokeOpacity={0.5} strokeWidth={0.9} />
+    <path d="M5.4 8 9 4.5h27.4" fill="none" stroke="#c8925a" strokeWidth={1} strokeLinecap="round" opacity={0.8} />{/* lit rim */}
+    <g fill="none" stroke="#3a2716" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12.5 10.5v7M12.5 11l3 1.8M12.5 14l3 1.8" /><path d="M23 11.5v6M23 13.4l-2.7-2.7M23 13.4l2.7-2.7" /><path d="M31.5 10.5v7M31.5 12l2.7 2.2-2.7 2.2" />
+      <path d="M12 22v6M17 22v6M12 22l5 6M17 22l-5 6" /><path d="M23 21.8l2.7 3.1-2.7 3.1-2.7-3.1z" /><path d="M31.5 22v6M31.5 22l2.7 1.8-2.7 1.8 2.7 2.4" />
     </g>
-    <g stroke="#8d877a" strokeWidth={0.7} strokeLinecap="round" opacity={0.8}>{/* grain */}
-      <path d="M9 20.3h3.5M26 20.6h6M14 32h5M33 25.5h4M24.5 7.6h4" />
-    </g>
-    <path d="M35.8 13.5l2 1.8" stroke="#6b665b" strokeWidth={0.9} strokeLinecap="round" />{/* a crack */}
+    <path d="M11 19.8h22" stroke="#c8642a" strokeWidth={0.9} strokeLinecap="round" opacity={0.7} />{/* an ember rule between the rows */}
   </svg>
 }
 function GrimoireByBed({ onClose, footer, planters }: { onClose: () => void; footer: React.ReactNode; planters: readonly string[] }) {
@@ -310,46 +312,51 @@ function GrimoireByBed({ onClose, footer, planters }: { onClose: () => void; foo
   useEffect(() => () => setLitBed(null), [])
   const home = picked ? spiritsAt(b.pots, picked) : [], growing = picked ? growingIn(b.pots, picked) : undefined
   const pick = (id: string) => { setWant(id); setView({ k: 'bed' }) }
+  const tablet = <GrimoireTab on={view.k === 'journal'} w={58} h={50} label="Grimoire" act="grimoire-tablet" onClick={() => setView(v => v.k === 'journal' ? { k: 'bed' } : { k: 'journal' })}>
+    <TabletIcon on={view.k === 'journal'} />
+  </GrimoireTab>
   return (
-    // M542 s4 (Alex 12-11): the panel is WIDER and the nav lives INSIDE it, a right-hand gutter: the tablet on top, then the bed
-    // orbs in a vertical zigzag, no tab shapes (they float on the parchment); the picked bed = the lit gold orb.
-    <HearthFrame title="Grimoire" maxWidth={600} onClose={onClose} fixed dataPanel="grimoire">
-      <div data-grimoire-v2 data-view={view.k} style={{ padding: '26px 16px 14px', display: 'grid', gap: 12 }}>
-        <div style={{ display: 'flex', gap: 14, alignItems: 'stretch' }}>
-          <div data-grimoire-centre style={{ flex: 1, minWidth: 0, minHeight: 300, display: 'grid', alignContent: 'start', gap: 10 }}>
-            {view.k === 'journal' && <div data-journal-placeholder style={{ display: 'grid', gap: 12 }}><BookPages /></div>}
-            {view.k === 'party' && <SpiritRoster onClose={onClose} focus={view.focus} rule={false} />}
-            {view.k === 'bed' && !picked && <div data-bed-none style={{ fontSize: 13, fontStyle: 'italic', color: H.inkFaint }}>{GRIMOIRE_BED_UI.noBeds}</div>}
-            {view.k === 'bed' && picked && <>
-              <div data-bed-view={picked} data-bed-n={n} data-bed-count={home.length} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+    // M542 s5 (Alex 12-11): the panel keeps its normal width; the bed orbs float OUTSIDE it (HearthFrame aside), beside its right
+    // edge over the open game view, big, in a real zigzag, no tab shapes; the picked bed = the lit gold orb. The field journal's
+    // tablet stays INSIDE the panel, top right.
+    <HearthFrame title="Grimoire" maxWidth={510} onClose={onClose} fixed dataPanel="grimoire" aside={
+      <nav data-grimoire-rail style={{ position: 'absolute', left: 'calc(100% + 14px)', top: 30, display: 'flex', flexDirection: 'column', gap: STEP - ORB, pointerEvents: 'none' }}>{/* no overflow box: it would clip the lit orb's glow */}
+        {beds.map((id, i) => {
+          const on = id === picked && view.k !== 'journal'
+          return <GrimoireTab key={id} on={on} out={orbOffset(i, ZIG)} w={ORB} h={ORB} label={BED_UI.group(i + 1)} bed={id} n={i + 1} onClick={() => pick(id)}>
+            <GrimoireOrb on={on} n={i + 1} />
+          </GrimoireTab>
+        })}
+      </nav>
+    }>
+      <div data-grimoire-v2 data-view={view.k} style={{ padding: '22px 16px 14px', display: 'grid', gap: 12 }}>
+        <div data-grimoire-centre style={{ minWidth: 0, minHeight: 300, display: 'grid', alignContent: 'start', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {view.k === 'bed' && picked && <div data-bed-view={picked} data-bed-n={n} data-bed-count={home.length} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <span style={{ fontWeight: 700 }}>{BED_UI.group(n)}</span>
                 <span style={{ fontSize: 13, color: H.inkSoft, fontVariantNumeric: 'tabular-nums' }}>{home.length} / {BED_RECORD_MAX}</span>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${BED_COLS}, 1fr)`, gap: 5, maxHeight: 250, overflowY: 'auto' }}>
-                {Array.from({ length: BED_RECORD_MAX }, (_, i) => {
-                  const k = home[i], pot = k ? b.pots[k] : undefined, sp = pot ? speciesOf(pot.seed) : null, card = sp && m ? m[nameOf(sp)] : null
-                  if (k && sp) return <button key={i} type="button" data-bed-spirit={k} data-species={sp} title={potFormName(sp, pot!)} onClick={() => setView({ k: 'party', focus: k })}
-                    style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>
-                    <Well size={46}>{card ? <img src={card.img} alt={potFormName(sp, pot!)} width={36} height={36} style={{ objectFit: 'contain' }} /> : <span style={{ fontSize: 11, color: H.inkSoft }}>{i + 1}</span>}</Well>
-                  </button>
-                  if (i === home.length && growing) return <div key={i} data-bed-growing style={{ opacity: 0.55 }}><Well size={46}><img src={seedIcon(growing.seed)} alt={SEED_NAME} width={30} height={30} /></Well></div>
-                  return <div key={i} data-bed-slot="empty" style={{ opacity: 0.35 }}><Well size={46}>{null}</Well></div>
-                })}
-              </div>
-              {!home.length && <div style={{ fontSize: 13, fontStyle: 'italic', color: H.inkFaint }}>{GRIMOIRE_BED_UI.emptyBed}</div>}
-            </>}
+              </div>}
+            </div>
+            {tablet}
           </div>
-          <nav data-grimoire-rail style={{ flex: 'none', width: GUTTER_W, display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 2 }}>
-            <GrimoireTab on={view.k === 'journal'} out={0} label="Grimoire" act="grimoire-tablet" onClick={() => setView(v => v.k === 'journal' ? { k: 'bed' } : { k: 'journal' })}>
-              <TabletIcon on={view.k === 'journal'} />
-            </GrimoireTab>
-            {beds.map((id, i) => {
-              const on = id === picked && view.k !== 'journal'
-              return <GrimoireTab key={id} on={on} out={orbOffset(i, ZIG)} label={BED_UI.group(i + 1)} bed={id} n={i + 1} onClick={() => pick(id)}>
-                <GrimoireOrb on={on} n={i + 1} />
-              </GrimoireTab>
-            })}
-          </nav>
+          {view.k === 'journal' && <div data-journal-placeholder style={{ display: 'grid', gap: 12 }}><BookPages /></div>}
+          {view.k === 'party' && <SpiritRoster onClose={onClose} focus={view.focus} rule={false} />}
+          {view.k === 'bed' && !picked && <div data-bed-none style={{ fontSize: 13, fontStyle: 'italic', color: H.inkFaint }}>{GRIMOIRE_BED_UI.noBeds}</div>}
+          {view.k === 'bed' && picked && <>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${BED_COLS}, 1fr)`, gap: 5, maxHeight: 250, overflowY: 'auto' }}>
+              {Array.from({ length: BED_RECORD_MAX }, (_, i) => {
+                const k = home[i], pot = k ? b.pots[k] : undefined, sp = pot ? speciesOf(pot.seed) : null, card = sp && m ? m[nameOf(sp)] : null
+                if (k && sp) return <button key={i} type="button" data-bed-spirit={k} data-species={sp} title={potFormName(sp, pot!)} onClick={() => setView({ k: 'party', focus: k })}
+                  style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>
+                  <Well size={46}>{card ? <img src={card.img} alt={potFormName(sp, pot!)} width={36} height={36} style={{ objectFit: 'contain' }} /> : <span style={{ fontSize: 11, color: H.inkSoft }}>{i + 1}</span>}</Well>
+                </button>
+                if (i === home.length && growing) return <div key={i} data-bed-growing style={{ opacity: 0.55 }}><Well size={46}><img src={seedIcon(growing.seed)} alt={SEED_NAME} width={30} height={30} /></Well></div>
+                return <div key={i} data-bed-slot="empty" style={{ opacity: 0.35 }}><Well size={46}>{null}</Well></div>
+              })}
+            </div>
+            {!home.length && <div style={{ fontSize: 13, fontStyle: 'italic', color: H.inkFaint }}>{GRIMOIRE_BED_UI.emptyBed}</div>}
+          </>}
         </div>
         {footer && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{footer}</div>}
       </div>
