@@ -7,6 +7,7 @@
 import { drawSerpent } from './serpent-draw'
 import { skinById, ELEM_COLOR, BLANK, lighten, SKELETON } from './serpent'
 import { ELEMENTS, type Element } from './voranyx'
+import type { LifeLook } from './stage-looks'
 
 type C2D = CanvasRenderingContext2D
 export const TILT = 0.78
@@ -113,7 +114,7 @@ export function hollow(ctx: C2D, x: number, y: number, rx: number, glow?: string
 }
 
 // ── a coiled serpent (screen space): head at the outer end, tail tucked in the middle ───────────────────────────
-export interface Coil { x: number; y: number; el: Element | null; R: number; rb: number; turns: number; rot: number; awake?: boolean; dir?: 1 | -1 }
+export interface Coil { x: number; y: number; el: Element | null; R: number; rb: number; turns: number; rot: number; awake?: boolean; dir?: 1 | -1; look?: LifeLook | null }
 function coilPts(c: Coil, lift: (i: number) => number, scale: (i: number) => number): number[] {
   const Rin = c.R * 0.18, th = c.turns * Math.PI * 2, sp = c.rb * 0.72, dir = c.dir ?? 1
   const raw: [number, number][] = []
@@ -155,7 +156,7 @@ export function drawCoil(ctx: C2D, c: Coil, W: number, H: number) {
   const ang = Math.atan2(p[1] - p[4], p[0] - p[3])
   ctx.save()
   if (!c.awake) ctx.filter = 'saturate(0.8) brightness(0.72)'
-  drawSerpent(ctx, { pts: p, angle: ang, element: c.el, skin, isPlayer: !!c.awake, hot: false, t: 0, cw: W, ch: H })
+  drawSerpent(ctx, { pts: p, angle: ang, element: c.el, skin, isPlayer: !!c.awake, hot: false, t: 0, cw: W, ch: H, look: c.look })
   ctx.restore()
   if (!c.awake) eyelids(ctx, p[0], p[1], ang, Math.max(2.2, p[2]), col)
 }

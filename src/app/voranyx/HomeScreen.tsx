@@ -16,6 +16,7 @@ import { CAUSE_KEY, legacyGrant, validName, type Account, type Life, type Memori
 import { shedsOf, stageKey, SHEDS } from './lib/wheel'
 import { pickSelected, placeSlots, rankMemorial, homeLayout, type HomeLayout, type Spot } from './lib/home'
 import * as D from './lib/home-draw'
+import { lifeLook } from './lib/stage-looks'
 import { fmtScore } from '@/lib/arcade/format'
 
 // [lark] placeholders, owed to @lark (plain functional labels; "Voranyx Caverns" is the place per Magii f203378)
@@ -34,10 +35,10 @@ const hash = (s: string) => { let h = 7; for (let i = 0; i < s.length; i++) h = 
 const lit = (px: number, el?: string): React.CSSProperties => ({ fontSize: px, textShadow: `0 0 ${Math.round(px * 0.6)}px ${el ?? GLOW}, 0 0 2px #000` })
 
 function coilOf(l: Life, x: number, y: number, awake: boolean): D.Coil {
-  const sh = shedsOf(l.wheel), h = hash(l.name)
+  const sh = shedsOf(l.wheel), h = hash(l.name), look = lifeLook(l.wheel) // M544 s4c: its shed stage + second colour
   return awake
-    ? { x, y, el: l.wheel.niche, R: 40 + sh * 2.4, rb: 8 + sh * 0.4, turns: 1.9, rot: 0.3, awake: true }
-    : { x, y, el: l.wheel.niche, R: 28 + sh * 2, rb: 6.2 + sh * 0.35, turns: 1.7, rot: (h % 628) / 100, dir: h % 2 ? 1 : -1 }
+    ? { x, y, el: l.wheel.niche, R: 40 + sh * 2.4, rb: 8 + sh * 0.4, turns: 1.9, rot: 0.3, awake: true, look }
+    : { x, y, el: l.wheel.niche, R: 28 + sh * 2, rb: 6.2 + sh * 0.35, turns: 1.7, rot: (h % 628) / 100, dir: h % 2 ? 1 : -1, look }
 }
 
 // a small canvas mark drawn once (memorial rows, the hatch picker)
