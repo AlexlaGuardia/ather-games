@@ -1,7 +1,7 @@
 // M544 caverns: the in-run arena look of the life game (?lives=1 only; the arcade keeps its black + specks).
 // Take C (Alex 12-11, docs/looks/m544-caverns-2026-12-11): the Voranyx Caverns floor, amber, scored with graze
-// grooves that hold dross light, PRE-RENDERED into two repeating tiles (soft cloud masses + grooves/grains) and laid
-// with one pattern fill each per frame. The EDGE is one sleeping Ancient coiled round the hollow, per the RULED brief
+// grooves that hold dross light, PRE-RENDERED into one repeating opaque tile laid with one pattern fill per frame.
+// The EDGE is one sleeping Ancient coiled round the hollow, per the RULED brief
 // athernyx CANON/design-briefs/voranyx-ancient.md: translucent light + mana thread (no scales, no plates), bands of
 // every element worn soft, its first colour only at the crest, a stacked crest (the radiant head grown huge, rims of a
 // thousand sheds), a long jaw, eyes shut, a slow light pulse down the body, and one eye that cracks open while a
@@ -53,11 +53,12 @@ export function easeEye(open: number, near: boolean, dt: number): number {
   return open + (target - open) * k
 }
 
-// ── the floor tiles (built once, client only) ──────────────────────────────────
-const P_PUFF = 2600, S_PUFF = 0.12 // world period, px per world unit
-const P_GROOVE = 1800, S_GROOVE = 0.62
+// ── the floor tile (built once, client only) ───────────────────────────────────
+// ONE opaque tile (base + cloud masses + graze grooves + grains), laid with one pattern fill per frame: the floor
+// costs the same as the arcade's single clear (the box's software canvas measured 2 tiles + a lift at ~half the fps)
+const P_TILE = 1800, S_TILE = 0.62 // world period, px per world unit
 type Tile = { c: HTMLCanvasElement; pat: CanvasPattern | null; scale: number }
-let puffTile: Tile | null = null, grooveTile: Tile | null = null
+let floorTile: Tile | null = null
 const rng = (s0: number) => { let s = s0; return () => ((s = (s * 16807) % 2147483647) / 2147483647) }
 function wrapDraw(P: number, x: number, y: number, R: number, f: (x: number, y: number) => void) {
   for (const dx of [-P, 0, P]) for (const dy of [-P, 0, P]) {
@@ -66,75 +67,66 @@ function wrapDraw(P: number, x: number, y: number, R: number, f: (x: number, y: 
     f(xx, yy)
   }
 }
-function buildTiles() {
-  const F = FLOOR_C
-  // soft cloud masses (low res: they are all gradient)
-  {
-    const n = Math.round(P_PUFF * S_PUFF), c = document.createElement('canvas'); c.width = c.height = n
-    const g = c.getContext('2d')!; g.scale(S_PUFF, S_PUFF)
-    const r = rng(91)
-    for (let i = 0; i < 36; i++) {
-      const x = r() * P_PUFF, y = r() * P_PUFF, R = 160 + r() * 520, col = F.puffs[i % 3]
-      wrapDraw(P_PUFF, x, y, R, (xx, yy) => {
-        const gr = g.createRadialGradient(xx, yy, 0, xx, yy, R)
-        gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)')
-        g.fillStyle = gr; g.beginPath(); g.arc(xx, yy, R, 0, Math.PI * 2); g.fill()
-      })
-    }
-    puffTile = { c, pat: null, scale: S_PUFF }
+function buildTile() {
+  const F = FLOOR_C, P = P_TILE
+  const n = Math.round(P * S_TILE), c = document.createElement('canvas'); c.width = c.height = n
+  const g = c.getContext('2d')!; g.scale(S_TILE, S_TILE); g.lineCap = 'round'
+  g.fillStyle = F.base; g.fillRect(0, 0, P, P)
+  // soft cloud masses of packed mana cloud
+  const r = rng(91)
+  for (let i = 0; i < 18; i++) {
+    const x = r() * P, y = r() * P, R = 160 + r() * 520, col = F.puffs[i % 3]
+    wrapDraw(P, x, y, R, (xx, yy) => {
+      const gr = g.createRadialGradient(xx, yy, 0, xx, yy, R)
+      gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)')
+      g.fillStyle = gr; g.beginPath(); g.arc(xx, yy, R, 0, Math.PI * 2); g.fill()
+    })
   }
-  // graze grooves (a dark cut + a lit lip, some with dross light in the bottom) + suspended mana grains
-  {
-    const n = Math.round(P_GROOVE * S_GROOVE), c = document.createElement('canvas'); c.width = c.height = n
-    const g = c.getContext('2d')!; g.scale(S_GROOVE, S_GROOVE); g.lineCap = 'round'
-    const r = rng(17)
-    for (let s = 0; s < 16; s++) {
-      const cx = r() * P_GROOVE, cy = r() * P_GROOVE, R = 260 + r() * 900, a0 = r() * Math.PI * 2
-      const len = 0.25 + r() * 0.4, lanes = 3 + Math.floor(r() * 4), gap = 26 + r() * 10, wdt = 12 + r() * 6
-      const seams: [number, number][] = []
-      for (let l = 0; l < lanes; l++) seams.push(r() < 0.35 ? [0.2, 0.4 + r() * 0.5] : [0, 0])
-      wrapDraw(P_GROOVE, cx, cy, R + lanes * gap + 20, (bx, by) => {
-        for (let l = 0; l < lanes; l++) {
-          const rr = R + l * gap
-          g.strokeStyle = F.groove; g.lineWidth = wdt
-          g.beginPath(); g.arc(bx, by, rr, a0, a0 + len); g.stroke()
-          g.strokeStyle = F.lip; g.lineWidth = 2.2
-          g.beginPath(); g.arc(bx, by, rr + wdt * 0.55, a0 + 0.02, a0 + len - 0.02); g.stroke()
-          const [s0, s1] = seams[l]
-          if (s1 > 0) {
-            g.save(); g.strokeStyle = F.seam; g.globalAlpha = 0.28; g.lineWidth = 1.6; g.shadowBlur = 8 * S_GROOVE; g.shadowColor = F.seam
-            g.beginPath(); g.arc(bx, by, rr, a0 + len * s0, a0 + len * s1); g.stroke(); g.restore()
-          }
+  // graze grooves (a dark cut + a lit lip, some with dross light in the bottom)
+  const q = rng(17)
+  for (let s = 0; s < 16; s++) {
+    const cx = q() * P, cy = q() * P, R = 260 + q() * 900, a0 = q() * Math.PI * 2
+    const len = 0.25 + q() * 0.4, lanes = 3 + Math.floor(q() * 4), gap = 26 + q() * 10, wdt = 12 + q() * 6
+    const seams: [number, number][] = []
+    for (let l = 0; l < lanes; l++) seams.push(q() < 0.35 ? [0.2, 0.4 + q() * 0.5] : [0, 0])
+    wrapDraw(P, cx, cy, R + lanes * gap + 20, (bx, by) => {
+      for (let l = 0; l < lanes; l++) {
+        const rr = R + l * gap
+        g.strokeStyle = F.groove; g.lineWidth = wdt
+        g.beginPath(); g.arc(bx, by, rr, a0, a0 + len); g.stroke()
+        g.strokeStyle = F.lip; g.lineWidth = 2.2
+        g.beginPath(); g.arc(bx, by, rr + wdt * 0.55, a0 + 0.02, a0 + len - 0.02); g.stroke()
+        const [s0, s1] = seams[l]
+        if (s1 > 0) {
+          g.save(); g.strokeStyle = F.seam; g.globalAlpha = 0.28; g.lineWidth = 1.6; g.shadowBlur = 8 * S_TILE; g.shadowColor = F.seam
+          g.beginPath(); g.arc(bx, by, rr, a0 + len * s0, a0 + len * s1); g.stroke(); g.restore()
         }
-      })
-    }
-    const sp = rng(5)
-    g.fillStyle = F.specks
-    for (let i = 0; i < 160; i++) { const x = sp() * P_GROOVE, y = sp() * P_GROOVE; g.globalAlpha = 0.05 + 0.1 * sp(); g.fillRect(x, y, 1.6, 1.6) }
-    g.globalAlpha = 1
-    grooveTile = { c, pat: null, scale: S_GROOVE }
+      }
+    })
   }
-}
-function layTile(ctx: CanvasRenderingContext2D, tile: Tile, ox: number, oy: number, zoom: number, cw: number, ch: number) {
-  if (!tile.pat) tile.pat = ctx.createPattern(tile.c, 'repeat')
-  if (!tile.pat) return
-  const k = zoom / tile.scale
-  tile.pat.setTransform(new DOMMatrix([k, 0, 0, k, ox, oy]))
-  ctx.fillStyle = tile.pat; ctx.fillRect(0, 0, cw, ch)
+  // suspended grains of mana: far smaller and dimmer than a seed
+  const sp = rng(5)
+  g.fillStyle = F.specks
+  for (let i = 0; i < 160; i++) { const x = sp() * P, y = sp() * P; g.globalAlpha = 0.05 + 0.1 * sp(); g.fillRect(x, y, 1.6, 1.6) }
+  g.globalAlpha = 1
+  floorTile = { c, pat: null, scale: S_TILE }
 }
 
 // the floor + the cloud wall beyond the rim (world-space: o = the world origin on screen)
 export function drawCavernsFloor(ctx: CanvasRenderingContext2D, ox: number, oy: number, zoom: number, cw: number, ch: number, radius: number) {
-  if (!puffTile) buildTiles()
-  const F = FLOOR_C
-  ctx.fillStyle = F.base; ctx.fillRect(0, 0, cw, ch)
-  const lift = ctx.createRadialGradient(ox, oy, 0, ox, oy, ARENA_R0 * zoom)
-  lift.addColorStop(0, F.puffs[1]); lift.addColorStop(1, 'rgba(0,0,0,0)')
-  ctx.fillStyle = lift; ctx.fillRect(0, 0, cw, ch)
-  layTile(ctx, puffTile!, ox, oy, zoom, cw, ch)
-  layTile(ctx, grooveTile!, ox, oy, zoom, cw, ch)
-  // the packed cloud wall beyond the Ancient: unhollowed, lit faintly on its carved face
-  const B = ANCIENT_BR, r0 = (radius + B * 0.4) * zoom
+  if (!floorTile) buildTile()
+  const t = floorTile!
+  if (!t.pat) t.pat = ctx.createPattern(t.c, 'repeat')
+  if (t.pat) {
+    const k = zoom / t.scale
+    t.pat.setTransform(new DOMMatrix([k, 0, 0, k, ox, oy]))
+    ctx.fillStyle = t.pat
+  } else ctx.fillStyle = FLOOR_C.base
+  ctx.fillRect(0, 0, cw, ch)
+  // the packed cloud wall beyond the Ancient: unhollowed, lit faintly on its carved face (skipped when off screen)
+  const F = FLOOR_C, B = ANCIENT_BR, r0 = (radius + B * 0.4) * zoom
+  const far = Math.max(Math.hypot(ox, oy), Math.hypot(cw - ox, oy), Math.hypot(ox, ch - oy), Math.hypot(cw - ox, ch - oy))
+  if (far <= r0) return
   ctx.save()
   ctx.beginPath(); ctx.rect(0, 0, cw, ch); ctx.arc(ox, oy, r0, 0, Math.PI * 2, true)
   const wg = ctx.createRadialGradient(ox, oy, (radius + B) * zoom, ox, oy, (radius + B + 900) * zoom)
