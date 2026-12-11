@@ -64,6 +64,8 @@ import { drawSilt } from './lib/silt-draw'
 import { drawCavernsFloor, drawAncient, lastCaverns, cavernsContrast, HEAD_ANG as ANCIENT_HEAD_ANG } from './lib/caverns-draw' // M544 caverns: the life game's arena look
 import { stage as siltStage, type Arch } from './lib/silt'
 import { drawLookSheet } from './lib/stage-sheet'
+import { sizeTier } from './lib/size-tiers'
+import { drawTierSheet, tierProbe } from './lib/tier-sheet'
 import { SKIN_TIERS, loadTop, loadSkin, saveSkin, isUnlocked, recordPeak, loadStreak, recordRunDay } from './lib/progress'
 import { dailySeed, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import { DailyNo } from '@/lib/arcade/DailyNo'
@@ -78,7 +80,8 @@ const VOID_EDGE = '#c86bff'
 const MAGNET_COL = '#ff5cc8' // magnet power-up (pull)
 const STASIS_COL = '#ffe08a' // stasis / "infinity" power-up (no drain)
 // what the last frame drew, per serpent (the prod probe reads it: head kind, first-node marking, skin)
-const DRAWN: { id: number; isPlayer: boolean; head: string; marking: Marking; skin: string; beads: number; stage?: number; pair?: string | null; pairLevel?: number }[] = []
+const TIER_OFF = { off: false } // M556 s1: the probe's A/B switch (the fps read with and without the tiers)
+const DRAWN: { id: number; isPlayer: boolean; head: string; marking: Marking; skin: string; beads: number; stage?: number; pair?: string | null; pairLevel?: number; grown?: number; feats?: string[] }[] = []
 
 // world-space ambient drift specks (parallax with the camera)
 const SPECKS = (() => {
@@ -373,6 +376,25 @@ export default function VoranyxPage() {
         const c = document.createElement('canvas')
         drawLookSheet(c, w)
         return c.toDataURL('image/jpeg', 0.9)
+      }
+      // M556 s1: the size tiers: the sheet (the same serpent at each length, play zoom) + a fixed-pose draw per mass
+      hook.__vxTierSheet = (masses?: number[]) => { const c = document.createElement('canvas'); const feats = drawTierSheet(c, masses); return { url: c.toDataURL('image/jpeg', 0.9), feats } }
+      hook.__vxTierProbe = (mass: number) => tierProbe(mass)
+      hook.__vxTierOff = (off: boolean) => { TIER_OFF.off = !!off; return TIER_OFF.off }
+      // n rivals at this length, coiled round you in view (the fps read with several big worms on screen)
+      hook.__vxBigRivals = (n: number, mass: number) => {
+        const w = worldRef.current, p = w && player(w)
+        if (!w || !p || modeRef.current === 'daily') return 0
+        probedRef.current = true
+        const os = w.wyrms.filter((x) => !x.isPlayer && x.alive).slice(0, n)
+        os.forEach((o, k) => {
+          o.mass = o.grown = mass; o.swallows = []
+          const R = 380 + k * 260, a0 = (k * 2.1) % (Math.PI * 2), L = segCount(mass)
+          const tr: number[] = []
+          for (let i = 0; i < L; i++) { const rr = R * (1 - 0.3 * (i / L)), a = a0 - (i * 6) / R; tr.push(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr) }
+          o.trail = tr; o.x = tr[0]; o.y = tr[1]; o.angle = o.target = a0 + Math.PI / 2
+        })
+        return os.length
       }
       // a seed of this element right in front of your head (the real eat path paints you)
       hook.__vxSeed = (element: Element) => {
@@ -986,8 +1008,10 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: numbe
     const look = s.isPlayer ? playerLook : null // M544 s4c: a life wears its shed look (the stage IS its skin)
     const skin = s.isPlayer && !look ? playerSkin : SKINS[DEFAULT_SKIN]
     if (s.isPlayer && sink > 0) ctx.filter = `opacity(${1 - 0.7 * sink})` // M544 s3: the return sink fades you down (still hittable); drawSerpent sets its own alphas
-    const marking = drawSerpent(ctx, { pts, angle: s.angle, element: s.element, skin, isPlayer: s.isPlayer, hot: s.surging, t, cw, ch, look })
-    DRAWN.push({ id: s.id, isPlayer: s.isPlayer, head: SKELETON.head, marking, skin: skin.id, beads: pts.length / 3, ...(look ? { stage: look.stage, pair: look.pair, pairLevel: look.pairLevel } : {}) })
+    const size = caverns && !TIER_OFF.off ? sizeTier(s.grown) : null // M556 s1: the size tiers (1k/2k/3k+) on every serpent in the life game
+    const feats: string[] = []
+    const marking = drawSerpent(ctx, { pts, angle: s.angle, element: s.element, skin, isPlayer: s.isPlayer, hot: s.surging, t, cw, ch, look, ...(size ? { size, feats } : {}) })
+    DRAWN.push({ id: s.id, isPlayer: s.isPlayer, head: SKELETON.head, marking, skin: skin.id, beads: pts.length / 3, ...(look ? { stage: look.stage, pair: look.pair, pairLevel: look.pairLevel } : {}), ...(caverns ? { grown: Math.round(s.grown), feats } : {}) })
     if (s.isPlayer && sink > 0) ctx.filter = 'none'
   }
   ctx.globalAlpha = 1; ctx.shadowBlur = 0

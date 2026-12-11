@@ -1,0 +1,130 @@
+// M556 s1: Voranyx SIZE TIERS behind ?lives=1 (desktop 1280). Non-owner, a fresh browser profile (its own device store).
+// off   /voranyx (no flag): a 3000 arcade worm is drawn with NO tier (the arcade unchanged)
+// run   hatch a life, dive; set your length 500 / 999 / 1000 / 2000 / 3000 / 4000: the frame draws exactly its tier's
+//       features (1k glow+sheen+crest, 2k +aura+trail, 3k +core+stacked crest, 4k more rims than 3k)
+// px    the prod draw at a fixed pose (only the tier changes): 999 != 1000, 1000 == 1999 (control), 3000 != 4000,
+//       and each tier lights more of the frame than the one below
+// fps   you at 3000 + 4 rivals at 3000 coiled round you on screen, every one drawn at tier 3; fps with the tiers vs the
+//       same scene with them switched off (A/B, same session), the newborn run's fps printed beside it
+// --shots: the tier sheet (500/1k/2k/3k/4k at play zoom) + an in-run frame of your 3k worm beside a newborn
+// Run: npx tsx scripts/m556-size-tiers-check.mts [--url https://ather.games] [--shots docs/looks/m556-s1-2026-12-11]
+import puppeteer, { type Page } from 'puppeteer-core'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { installGameClock, waitFor, waitGameSeconds, type Clock } from './lib/game-time.mts'
+
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const URL0 = flag('--url', 'https://ather.games'), SHOTS = flag('--shots', '')
+if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+let fails = 0
+const ok = (c: boolean, m: string) => { console.log(`  ${c ? 'ok ' : 'XX '} ${m}`); if (!c) fails++ }
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+const call = (p: Page, fn: string, ...a: unknown[]) => p.evaluate((f, args) => {
+  const h = (window as unknown as Record<string, ((...x: unknown[]) => unknown) | undefined>)[f]
+  return h ? h(...args) : `no hook ${f}`
+}, fn, a)
+const fps = (p: Page) => p.evaluate(`new Promise((res) => { let n = 0; const t0 = performance.now(); const tick = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(tick); else res(+(n / ((performance.now() - t0) / 1000)).toFixed(1)) }; requestAnimationFrame(tick) })`) as Promise<number>
+type Drawn = { isPlayer: boolean; grown?: number; feats?: string[] }
+const drawn = async (p: Page) => ((await call(p, '__vxLook')) as { drawn: Drawn[] } | string)
+const me = async (p: Page) => { const L = await drawn(p); return typeof L === 'string' ? null : L.drawn.find((x) => x.isPlayer) ?? null }
+
+// what each length must draw (size-tiers.ts tierFeatures)
+const WANT: Record<number, string[]> = {
+  500: [], 999: [],
+  1000: ['tier1', 'glow', 'sheen', 'crest+1'],
+  2000: ['tier2', 'glow', 'sheen', 'crest+2', 'aura', 'trail'],
+  3000: ['tier3', 'glow', 'sheen', 'crest+2', 'aura', 'trail', 'core', 'stack2'],
+  4000: ['tier3', 'glow', 'sheen', 'crest+2', 'aura', 'trail', 'core', 'stack4'],
+}
+const same = (a: string[] | undefined, b: string[]) => !!a && a.length === b.length && b.every((f) => a.includes(f))
+
+const DESK = '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', DESK] })
+try {
+  const p = await browser.newPage()
+  await p.setViewport({ width: 1280, height: 800 })
+  const errs: string[] = []
+  p.on('pageerror', e => { if (!errs.length) console.log(`  .. first page error: ${String((e as Error).stack ?? e).slice(0, 600)}`); errs.push(String(e).slice(0, 160)) })
+  const open = async (q: string): Promise<Clock> => {
+    await p.goto(`${URL0}/voranyx?${q}`, { waitUntil: 'networkidle2', timeout: 60_000 })
+    await p.waitForFunction(() => typeof (window as unknown as { __vxLife?: unknown }).__vxLife === 'function', { timeout: 30_000 })
+    await sleep(700)
+    return installGameClock(p)
+  }
+  // set your length and wait for a frame that drew you at it
+  const grow = async (clk: Clock, m: number) => {
+    const set = await call(p, '__vxGiant', m)
+    const r = await waitFor(clk, async () => { const d = await me(p); return !!d && (d.grown === undefined || d.grown === m) }, { gameS: 2 })
+    await waitGameSeconds(clk, 0.2)
+    return set === true && r.ok
+  }
+
+  // ---- off: the arcade, no tier ----
+  let clk = await open('probe=1')
+  await p.keyboard.press('Enter')
+  ok((await waitFor(clk, async () => !!(await me(p)), { gameS: 4 })).ok, 'off: the arcade run draws the player')
+  await grow(clk, 3000)
+  {
+    const d = await me(p)
+    ok(!!d && d.feats === undefined && d.grown === undefined, `off: a 3000 arcade worm draws no tier (${JSON.stringify(d)})`)
+  }
+
+  // ---- run: a life at each length ----
+  clk = await open('lives=1&probe=1')
+  await p.click('[data-vx-open="0"]'); await sleep(200)
+  await p.type('[data-vx-name]', 'Tamsk')
+  await p.click('[data-vx-niche="storm"]'); await sleep(120)
+  await p.click('[data-vx-hatch="0"]'); await sleep(400)
+  await p.click('[data-vx-dive="0"]')
+  ok((await waitFor(clk, async () => !!((await call(p, '__vxLife')) as { run: unknown }).run && !!(await me(p)), { gameS: 3 })).ok, 'run: dive, the player is drawn')
+  await call(p, '__vxHome')
+  const fps0 = await fps(p)
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/newborn-run.jpg`, type: 'jpeg', quality: 88 })
+  for (const m of [500, 999, 1000, 2000, 3000, 4000]) {
+    ok(await grow(clk, m), `run ${m}: length set, a frame drew it`)
+    const d = await me(p)
+    ok(same(d?.feats, WANT[m]), `run ${m}: draws ${WANT[m].join(' ') || '(no tier)'} (${d?.feats?.join(' ')})`)
+  }
+
+  // ---- px: the prod draw at a fixed pose ----
+  type Probe = { feats: string[]; hash: number; lit: number }
+  const pr: Record<number, Probe> = {}
+  for (const m of [500, 999, 1000, 1999, 2000, 3000, 4000]) pr[m] = await call(p, '__vxTierProbe', m) as Probe
+  ok(typeof pr[999] === 'object' && pr[999].hash !== pr[1000].hash, `px: 999 vs 1000 differ (${pr[999]?.hash} / ${pr[1000]?.hash})`)
+  ok(typeof pr[500]?.hash === 'number' && pr[500].hash === pr[999]?.hash && pr[1000]?.hash === pr[1999]?.hash, 'px: control: 500 == 999 and 1000 == 1999 (only a tier changes the draw)')
+  ok(pr[3000]?.hash !== pr[4000]?.hash, 'px: 3000 vs 4000 differ (the crest stacks more)')
+  ok(pr[999]?.lit < pr[1000]?.lit && pr[1000]?.lit < pr[2000]?.lit && pr[2000]?.lit < pr[3000]?.lit && pr[3000]?.lit < pr[4000]?.lit,
+    `px: each tier lights more (${[999, 1000, 2000, 3000, 4000].map((m) => `${m}:${pr[m]?.lit}`).join(' ')})`)
+
+  // ---- shots: your 3k worm beside a newborn, then the sheet ----
+  if (SHOTS) {
+    await grow(clk, 3000)
+    await call(p, '__vxRival')
+    await waitGameSeconds(clk, 0.3)
+    await p.screenshot({ path: `${SHOTS}/run-3k-beside-newborn.jpg`, type: 'jpeg', quality: 90 })
+    const sh = await call(p, '__vxTierSheet') as { url: string; feats: string[][] }
+    ok(typeof sh === 'object' && sh.url.startsWith('data:image/jpeg'), 'sheet: drawn')
+    if (typeof sh === 'object') writeFileSync(`${SHOTS}/tiers.jpg`, Buffer.from(sh.url.split(',')[1], 'base64'))
+  }
+
+  // ---- fps: several 3k worms on screen ----
+  await grow(clk, 3000)
+  const nBig = await call(p, '__vxBigRivals', 4, 3000) as number
+  await waitGameSeconds(clk, 0.4)
+  const L = await drawn(p)
+  const big = typeof L === 'string' ? [] : L.drawn.filter((d) => !d.isPlayer && (d.feats ?? []).includes('tier3'))
+  ok(nBig === 4 && big.length >= 4, `fps: 4 rivals at 3000 drawn at tier 3 (${nBig} set, ${big.length} drawn)`)
+  const fps1 = await fps(p)
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/run-five-3k.jpg`, type: 'jpeg', quality: 88 })
+  // the same scene with the tiers switched off (A/B, same session): what the tiers themselves cost
+  await call(p, '__vxTierOff', true); await waitGameSeconds(clk, 0.2)
+  const fpsOff = await fps(p)
+  await call(p, '__vxTierOff', false)
+  console.log(`  .. fps (same session, this browser): newborn ${fps0} · five 3k worms tiers ON ${fps1} · tiers OFF ${fpsOff}`)
+  ok(nBig === 4 && fps1 >= fpsOff * 0.85, `fps: five 3k worms with tiers ${fps1} vs the same scene without ${fpsOff} (>= 85%)`)
+
+  ok(errs.length === 0, `no page errors (${errs.length})`)
+} finally {
+  await browser.close()
+}
+console.log(`\nM556 s1 size tiers: ${fails ? `FAIL ${fails}` : 'PASS'}`)
+process.exit(fails ? 1 : 0)

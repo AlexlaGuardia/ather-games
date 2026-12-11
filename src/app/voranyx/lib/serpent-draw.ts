@@ -6,6 +6,7 @@ import {
   lighten, darken, headStops, eyeColor, SKINS, type Skin, type Marking,
 } from './serpent'
 import { PAIR_LAYERS, lookOfStage, type LifeLook, type StageLook } from './stage-looks'
+import type { SizeTier } from './size-tiers'
 
 const SKIN_DEFAULT = SKINS.default
 
@@ -26,6 +27,9 @@ export interface SerpentDraw {
   nAll?: number // beads in the whole body (side fins stop at 80% of it)
   head?: boolean // false = this window has no head (default true)
   tail?: boolean // false = this window has no tail (default true)
+  // M556 s1: the size tier by length (1k/2k/3k+: glow, sheen, crest, aura, trail, core, stacked crest). unset/null = unchanged
+  size?: SizeTier | null
+  feats?: string[] // out: the tier features this call drew (the probe reads it)
 }
 // colours that replace the element's on the body (an Ancient's worn bands), the head, the crest; eye openness per side
 export interface SerpentTint {
@@ -62,13 +66,29 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
   const pl = d.look?.second ? d.look.pairLevel : 0
   const sec = pl > 0 ? ELEM_COLOR[d.look!.second!] : null
   const pairPat = pl >= 4 && d.look?.pair ? PAIR_LAYERS[d.look.pair].pattern : null
+  const S = d.size ?? null, F = d.feats
+  if (S) F?.push(`tier${S.tier}`)
   // tail first (under the body): the fan of fin rays
   if (n >= 4 && d.tail !== false) {
     const tx = pts[(n - 1) * 3], ty = pts[(n - 1) * 3 + 1]
     if (tx > -bw * 3 && tx < cw + bw * 3 && ty > -bw * 3 && ty < ch + bw * 3) {
       const qx = pts[(n - 4) * 3], qy = pts[(n - 4) * 3 + 1]
-      drawTail(ctx, tx, ty, Math.atan2(ty - qy, tx - qx), Math.max(1.2, r0 * 0.3 * 1.6), sec ?? acc, d.isPlayer, L?.tailRays)
+      const rays = S && S.tailRays ? (L?.tailRays ?? SKELETON.tailRays) + S.tailRays : L?.tailRays
+      drawTail(ctx, tx, ty, Math.atan2(ty - qy, tx - qx), Math.max(1.2, r0 * 0.3 * 1.6), sec ?? acc, d.isPlayer, rays)
     }
+  }
+  // M556 s1: a big worm's tier light, all plain strokes (no blur: many rivals can be big). Under the body: the aura
+  // (2k+, a wide soft light round the whole body), the glow (1k+), the trail of motes off the tail (2k+)
+  if (S) {
+    if (S.aura > 0) {
+      ctx.strokeStyle = acc; spinePath(ctx, pts); ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+      ctx.globalAlpha = 0.07 * S.aura; ctx.lineWidth = bw * 4.2; ctx.stroke()
+      ctx.globalAlpha = 0.1 * S.aura; ctx.lineWidth = bw * 3.1; ctx.stroke()
+      F?.push('aura')
+    }
+    ctx.strokeStyle = lighten(acc, 0.25); spinePath(ctx, pts); ctx.globalAlpha = 0.16; ctx.lineWidth = bw * S.glow; ctx.stroke()
+    F?.push('glow')
+    if (S.trail > 0 && n >= 8 && d.tail !== false) { drawTrail(ctx, pts, n, S.trail, lighten(acc, 0.45), d.t, cw, ch); F?.push('trail') }
   }
   // the glow through the waved spine. A canvas shadow blurs the path's whole bounding box, so on a long body
   // (a giant coils across the screen) it is the frame's main cost: past LONG_BODY beads the halo is two
@@ -117,6 +137,11 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
       dot(ctx, x + Math.sin(bi * 3.1) * r * 0.5, y + Math.cos(bi * 2.3) * r * 0.5, Math.max(0.6, r * skin.speckle!.size))
     }
   }
+  // M556 s1: the body upgrade, a pale line of light down the spine (1k+), under the stage marks
+  if (S && S.sheen > 0) {
+    ctx.strokeStyle = lighten(acc, 0.7); ctx.globalAlpha = S.sheen; ctx.lineWidth = Math.max(1, bw * 0.16); ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+    spinePath(ctx, pts); ctx.stroke(); F?.push('sheen')
+  }
   // M544 s4e: the stage marks go on in a second pass over the finished body, tail -> head, so the overlapping beads
   // of a run (0.55 r apart) never bury them: at run size they are the read
   if (L) for (let i = n - 1; i >= 1; i--) {
@@ -131,6 +156,11 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
     if (!long) { ctx.shadowBlur = 10; ctx.shadowColor = elemCol }
     spinePath(ctx, pts); ctx.stroke(); ctx.shadowBlur = 0
   }
+  // M556 s1: 3k+ a steady light inside (no pulse: the travelling pulse is the Ancient's own)
+  if (S && S.core > 0 && !d.hot) {
+    ctx.strokeStyle = lighten(acc, 0.8); ctx.globalAlpha = S.core; ctx.lineWidth = Math.max(1, bw * 0.26)
+    spinePath(ctx, pts); ctx.stroke(); F?.push('core')
+  }
   // surging: a hot core down the spine (the light is INSIDE the worm) with a brighter glow
   if (d.hot) {
     ctx.strokeStyle = HOT; ctx.globalAlpha = 0.5 + 0.12 * Math.sin(d.t * 14); ctx.lineWidth = Math.max(1, bw * 0.3)
@@ -143,7 +173,8 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
   const hx = pts[0], hy = pts[1]
   const m = markingFor(d.element)
   if (d.head === false || hx < -bw * 4 || hx > cw + bw * 4 || hy < -bw * 4 || hy > ch + bw * 4) return m
-  drawHead(ctx, hx, hy, d.angle, Math.max(2.2, r0), d.element, skin, acc, d.isPlayer, L, sec, pl >= 3 ? d.look!.second : null, d.t, T)
+  drawHead(ctx, hx, hy, d.angle, Math.max(2.2, r0), d.element, skin, acc, d.isPlayer, L, sec, pl >= 3 ? d.look!.second : null, d.t, T, S)
+  if (S) { F?.push(`crest+${S.crestAdd}`); if (S.stack > 0) F?.push(`stack${S.stack}`) }
   return m
 }
 
@@ -177,7 +208,7 @@ function headPath(ctx: CanvasRenderingContext2D, r: number) {
 }
 
 function drawHead(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, r0: number, element: Element | null, skin: Skin, acc: string, isPlayer: boolean,
-  L: StageLook | null = null, sec: string | null = null, secMark: Element | null = null, t = 0, T: SerpentTint | null = null) {
+  L: StageLook | null = null, sec: string | null = null, secMark: Element | null = null, t = 0, T: SerpentTint | null = null, S: SizeTier | null = null) {
   const r = r0 * SKELETON.headScale
   const e = SKELETON.eye
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang)
@@ -192,8 +223,10 @@ function drawHead(ctx: CanvasRenderingContext2D, x: number, y: number, ang: numb
     ctx.shadowBlur = 0
   }
   // crest fins swept back from the brow (under the head); a stage grows more + longer ones, a pair's 1st layer colours them
-  const fins = L ? L.crestFins : SKELETON.crestFins, fl = L ? L.crestLen : 1
-  ctx.fillStyle = T ? T.crest : sec ? lighten(sec, 0.1) : lighten(acc, 0.35); ctx.globalAlpha = sec || T ? 0.97 : 0.7
+  const fins = (L ? L.crestFins : SKELETON.crestFins) + (S ? S.crestAdd : 0), fl = (L ? L.crestLen : 1) * (S ? S.crestLen : 1)
+  const crestCol = T ? T.crest : sec ? lighten(sec, 0.1) : lighten(acc, 0.35)
+  if (S && S.stack > 0) drawTierStack(ctx, r, fins, fl, S.stack, crestCol)
+  ctx.fillStyle = crestCol; ctx.globalAlpha = sec || T ? 0.97 : 0.7
   crestFinPath(ctx, r, fins, fl)
   ctx.fill()
   if (L || sec) { ctx.strokeStyle = 'rgba(4,4,10,0.5)'; ctx.lineWidth = Math.max(0.5, r * 0.07); ctx.stroke() } // M544 s4e: an edge so the crest reads
@@ -238,6 +271,52 @@ function drawHead(ctx: CanvasRenderingContext2D, x: number, y: number, ang: numb
     }
   }
   ctx.restore()
+}
+
+// M556 s1 (3k+): the crest stacking like the Ancient's: the crest laid again behind itself, each older rim set further
+// back down the neck and a size larger, in the crest's own colour. Static: no breath (the Ancient's sleep pulse).
+const STACK_BACK = 0.16, STACK_GROW = 0.07
+function drawTierStack(ctx: CanvasRenderingContext2D, r: number, fins: number, fl: number, stack: number, col: string) {
+  const brow = 0.75 * r
+  ctx.lineJoin = 'round'
+  for (let k = stack; k >= 1; k--) {
+    const s = 1 + STACK_GROW * k, age = k / stack
+    for (const sd of [-1, 1]) {
+      ctx.save(); ctx.translate(brow - STACK_BACK * k * r, 0); ctx.scale(s, s); ctx.translate(-brow, 0)
+      crestFinPath(ctx, r, fins, fl, [sd])
+      ctx.fillStyle = col; ctx.globalAlpha = 0.85 - 0.45 * age; ctx.fill()
+      ctx.strokeStyle = 'rgba(4,4,10,0.6)'; ctx.lineWidth = Math.max(0.8, r * 0.08) / s; ctx.stroke()
+      ctx.strokeStyle = 'rgba(232,248,255,0.9)'; ctx.globalAlpha = 0.45 * (1 - 0.6 * age); ctx.lineWidth = Math.max(0.6, r * 0.04) / s; ctx.stroke()
+      ctx.restore()
+    }
+  }
+  ctx.globalAlpha = 1
+}
+
+// M556 s1 (2k+): motes shed off the back third of the body and the tail, drifting back and fading (no blur)
+function drawTrail(ctx: CanvasRenderingContext2D, pts: number[], n: number, motes: number, col: string, t: number, cw: number, ch: number) {
+  const i0 = Math.floor(n * 0.62)
+  ctx.fillStyle = col
+  for (let k = 0; k < motes; k++) {
+    const u = ((k * 0.618 + t * 0.12) % 1) // where along the back third (drifts tailward over time)
+    const i = Math.min(n - 2, i0 + Math.floor(u * (n - 1 - i0)))
+    const x = pts[i * 3], y = pts[i * 3 + 1], r = pts[i * 3 + 2]
+    if (x < -40 || x > cw + 40 || y < -40 || y > ch + 40) continue
+    const ax = pts[(i + 1) * 3] - x, ay = pts[(i + 1) * 3 + 1] - y, al = Math.hypot(ax, ay) || 1
+    const side = Math.sin(k * 2.39 + t * 1.3), off = r * (1.4 + 0.9 * Math.abs(side))
+    const px = x - (ay / al) * off * Math.sign(side || 1), py = y + (ax / al) * off * Math.sign(side || 1)
+    ctx.globalAlpha = 0.75 * (1 - u * 0.7)
+    dot(ctx, px, py, Math.max(0.8, r * (0.22 - 0.1 * u)))
+  }
+  // a short wake off the tail tip
+  const tx = pts[(n - 1) * 3], ty = pts[(n - 1) * 3 + 1], qx = pts[(n - 5) * 3], qy = pts[(n - 5) * 3 + 1]
+  const a = Math.atan2(ty - qy, tx - qx), rt = Math.max(1.5, pts[2] * 0.5)
+  if (tx > -80 && tx < cw + 80 && ty > -80 && ty < ch + 80) for (let k = 1; k <= 5; k++) {
+    const dd = rt * (1.2 + k * 1.1 + 0.6 * ((t * 1.5 + k * 0.37) % 1))
+    ctx.globalAlpha = 0.6 * (1 - k / 6)
+    dot(ctx, tx + Math.cos(a) * dd, ty + Math.sin(a) * dd, rt * 0.32 * (1 - k / 7))
+  }
+  ctx.globalAlpha = 1
 }
 
 // the crest fins swept back from the brow, per side (the one crest every serpent wears; a stage grows more + longer)
@@ -395,6 +474,7 @@ function stageBeadMarks(ctx: CanvasRenderingContext2D, L: StageLook, x: number, 
 export function drawSerpentPose(ctx: CanvasRenderingContext2D, o: {
   hx: number; hy: number; angle: number; r: number; beads: number; element: Element | null; look?: LifeLook | null
   skin?: Skin; t?: number; wave?: number; cw?: number; ch?: number; step?: number // step: bead spacing in r (a run lays 0.55)
+  size?: SizeTier | null; feats?: string[] // M556 s1: a size tier (the tier sheet)
 }) {
   const n = Math.max(4, Math.floor(o.beads))
   const step = o.r * (o.step ?? 0.95), wave = o.wave ?? 0.5
@@ -410,6 +490,7 @@ export function drawSerpentPose(ctx: CanvasRenderingContext2D, o: {
   const m = drawSerpent(ctx, {
     pts, angle: o.angle, element: o.element, skin: o.skin ?? (SKIN_DEFAULT as Skin), isPlayer: true, hot: false, t: o.t ?? 0,
     cw: o.cw ?? ctx.canvas.width, ch: o.ch ?? ctx.canvas.height, look: o.look ?? null,
+    ...(o.size ? { size: o.size, feats: o.feats } : {}),
   })
   ctx.globalAlpha = save
   return m
