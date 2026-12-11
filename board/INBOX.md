@@ -475,3 +475,4 @@
 - 12-11 16:03 Alex M560: the emote animations double as in-game spirit emotes (same rigs), + a little sound per emote.
 - 12-11 16:16 Alex: hands tweak (docs/handoff/hands-tune-2026-12-11.json); hands tuner ACTIONS tab opens a column that doesn't fit and can't be resized; wants a dev-tools cleanup/fold pass tonight via a tester-style agent, cut ahead a bit.
 - 12-11 16:55 Alex on ?grimoire=2: not what we talked about: orbs WAY bigger + floating OUTSIDE the panel (in the game view); field journal stays where it is now, its icon looks out of place. Each spirit needs a real shot as its icon (stop using concept art).
+- 12-11 eve (Alex, hands tuner): move the rinnstick independently from the hand (rn it's attached to the back of the hand); a slider per finger to open/close it. -> M562 s2
