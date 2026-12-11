@@ -46,6 +46,14 @@ const fell = L.endRunFall(back, 0, R.resultOf(run, 61), R.causeOf('rival'), 5000
 ok('a fall empties the slot', fell.slots[0] === null)
 ok('a fall writes the card, cause rival', fell.memorial[0]?.cause === 'rival' && fell.memorial[0]?.name === 'Ossel')
 ok('the edge is a sleeping giant', R.causeOf('edge') === 'giant')
+// s3b: the card's cause is the sim's cause, never a fixed string: a rival strike and an edge fall write different cards
+ok('a rival strike is a rival', R.causeOf('rival') === 'rival')
+const gEdge = L.endRunFall(back, 0, R.resultOf(run, 61), R.causeOf('edge'), 6000)
+ok('two falls keep their own causes', fell.memorial[0]?.cause === 'rival' && gEdge.memorial[0]?.cause === 'giant')
+// s3b: the return countdown
+ok('return countdown 60 at the dive', R.returnIn(R.newRun(0, 100, 16), 100) === 60)
+ok('return countdown 18 at 42.5 s', R.returnIn(R.newRun(0, 100, 16), 142.5) === 18)
+ok('return countdown 0 once open', R.returnIn(R.newRun(0, 100, 16), 160) === 0 && R.returnShown(R.newRun(0, 100, 16), 160))
 
 // ---- the sim: arcade untouched, life dive capped and coloured ----
 const arc = makeWorld(42)
@@ -79,6 +87,16 @@ const ep = player(ew)!
 ep.x = ew.radius + 40; ep.y = 0
 const ee = tick(ew, 0.016)
 ok('edge fall cause', ee.died && ee.cause === 'edge')
+// s3b: a head into a rival's body reports `rival` (-> `struck a rival`), not the edge
+const rw = makeWorld(7, 1, { startMass: 16, cap: 300, niche: 'mana' })
+const rp = player(rw)!
+const rv = rw.wyrms.find((x) => !x.isPlayer && x.alive)
+if (rv) { // lay the rival's body out as a still line well clear of the edge, the player's head on its middle
+  rv.trail = Array.from({ length: 80 }, (_, i) => (i % 2 === 0 ? 200 + 6 * (i >> 1) : 0)); rv.x = 200; rv.y = 0
+  rp.x = rv.trail[40]; rp.y = 0
+}
+const re = tick(rw, 0.016)
+ok(`rival strike cause (${re.cause})`, !!rv && re.died && re.cause === 'rival' && R.causeOf(re.cause) === 'rival')
 
 console.log(`life-run: ${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

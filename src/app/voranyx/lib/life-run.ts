@@ -30,6 +30,8 @@ export function feed(r: LifeRun, ev: Pick<TickEvents, 'gain' | 'seedEls'>, mass:
 export const runSeconds = (r: LifeRun, t: number) => Math.max(0, t - r.t0)
 // the return chip: from 60 s of run time, and not once the sink has begun
 export const returnShown = (r: LifeRun, t: number) => r.sinkAt === null && runSeconds(r, t) >= RETURN_AT
+// s3b: whole seconds left before the return chip opens (0 = open); the HUD counts it down
+export const returnIn = (r: LifeRun, t: number) => Math.max(0, Math.ceil(RETURN_AT - runSeconds(r, t)))
 export const startSink = (r: LifeRun, t: number): LifeRun => (returnShown(r, t) ? { ...r, sinkAt: t } : r)
 export const sinking = (r: LifeRun) => r.sinkAt !== null
 // 0..1 through the sink (the serpent fades down as it goes)

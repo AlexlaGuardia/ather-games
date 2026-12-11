@@ -50,7 +50,8 @@ import {
 // M544 s3: the life game on desktop behind ?lives=1 (named serpents, Return banks, a fall writes the memorial)
 import LifeHall, { MemorialCardView } from './LifeHall'
 import { load as loadLives, save as saveLives, hatch as hatchLife, endRunReturn, endRunFall, type Account, type MemorialCard } from './lib/lives'
-import { diveOf, newRun, feed, returnShown, startSink, sinkDone, sinkProgress, resultOf, runPips, runSeconds, causeOf, type LifeRun } from './lib/life-run'
+import { diveOf, newRun, feed, returnShown, returnIn, startSink, sinkDone, sinkProgress, resultOf, runPips, runSeconds, causeOf, type LifeRun } from './lib/life-run'
+import { pending } from './lib/lines-pending' // s3b: UNSIGNED placeholder labels, @lark owes them
 import { buy as buyNode, shedId } from './lib/wheel'
 import { line } from './lib/lines'
 import { sfx } from './lib/sfx'
@@ -134,7 +135,8 @@ export default function VoranyxPage() {
   const [acct, setAcct] = useState<Account | null>(null)
   const acctRef = useRef<Account | null>(null); acctRef.current = acct
   const lifeRunRef = useRef<LifeRun | null>(null)
-  const [lifeHud, setLifeHud] = useState({ ret: false, sink: 0, pips: 0 })
+  const [lifeHud, setLifeHud] = useState({ ret: false, sink: 0, pips: 0, retIn: 60 })
+  const [lifePeak, setLifePeak] = useState(0) // s3b: the life's peak over every run, so the HUD peak matches the card
   const [card, setCard] = useState<MemorialCard | null>(null)
 
   useNoScroll()
@@ -165,7 +167,7 @@ export default function VoranyxPage() {
   const toHall = useCallback(() => {
     lifeRunRef.current = null
     startedRef.current = false; setStarted(false)
-    setCard(null); setLifeHud({ ret: false, sink: 0, pips: 0 })
+    setCard(null); setLifeHud({ ret: false, sink: 0, pips: 0, retIn: 60 })
     boot()
   }, [boot])
   // the sink ran out: the serpent lives, the run's points + seeds are banked
@@ -204,7 +206,7 @@ export default function VoranyxPage() {
     boot(diveOf(life))
     const w = worldRef.current!
     lifeRunRef.current = newRun(slot, w.t, player(w)!.mass)
-    setLifeHud({ ret: false, sink: 0, pips: 0 })
+    setLifeHud({ ret: false, sink: 0, pips: 0, retIn: 60 }); setLifePeak(life.peak)
     startedRef.current = true; setStarted(true)
   }, [boot])
 
@@ -312,7 +314,7 @@ export default function VoranyxPage() {
         if (syncT.current >= 0.1) {
           syncT.current = 0; setLen(length(w)); setPeak(score(w)); if (p) setBoostPct((p.boost / BOOST_MAX) * 100)
           const lr = lifeRunRef.current, life = lr && acctRef.current?.slots[lr.slot]
-          if (lr && life) setLifeHud({ ret: returnShown(lr, w.t), sink: sinkProgress(lr, w.t), pips: runPips(lr, life) })
+          if (lr && life) setLifeHud({ ret: returnShown(lr, w.t), sink: sinkProgress(lr, w.t), pips: runPips(lr, life), retIn: returnIn(lr, w.t) })
         }
       }
 
@@ -376,6 +378,16 @@ export default function VoranyxPage() {
         if (!w || !p || modeRef.current === 'daily') return false
         probedRef.current = true
         p.x = (w.radius + 50) * Math.cos(p.angle); p.y = (w.radius + 50) * Math.sin(p.angle)
+        return true
+      }
+      // M544 s3b: a rival's body laid across your head (the next tick is a `rival` fall, not the edge)
+      hook.__vxRival = () => {
+        const w = worldRef.current, p = w && player(w), o = w?.wyrms.find((x) => !x.isPlayer && x.alive)
+        if (!w || !p || !o || modeRef.current === 'daily') return false
+        probedRef.current = true
+        const nx = -Math.sin(p.angle), ny = Math.cos(p.angle) // across your heading, its head well to one side
+        o.trail = Array.from({ length: 60 }, (_, i) => { const k = (i >> 1) - 8; return i % 2 === 0 ? p.x + nx * 6 * k : p.y + ny * 6 * k })
+        o.x = o.trail[0]; o.y = o.trail[1]
         return true
       }
       // M544 s3 life game: the store + the live run; push the run clock ahead (the return chip at 60 s); give a life sheds
@@ -580,12 +592,13 @@ export default function VoranyxPage() {
         <button aria-label={muted ? 'turn sound on' : 'turn sound off'} onClick={toggleMute} className="text-[10px] tracking-[0.2em] uppercase text-[#37e6ff]/50 hover:text-[#37e6ff] font-mono w-10 text-right">{muted ? 'muted' : 'sound'}</button>
       </div>
 
-      <div data-vx-score className="w-full mb-1 flex items-center gap-x-3 gap-y-1 font-mono" style={{ maxWidth: cabinetMaxW(VX_W, VX_H) }}>
+      {/* s3b: the hall has no run, so no stale length row (flag off: always shown) */}
+      {!(lives && !started) && <div data-vx-score className="w-full mb-1 flex items-center gap-x-3 gap-y-1 font-mono" style={{ maxWidth: cabinetMaxW(VX_W, VX_H) }}>
         <span className="gx-label text-[9px] text-[#7fd8e6]/40">length</span>
         <span className="gx-value text-[#e8feff] text-lg leading-none" style={{ textShadow: '0 0 8px #37e6ff70' }}>{fmtScore(len)}</span>
-        <span className="gx-label text-[9px] text-[#7fd8e6]/40 ml-1">peak {fmtScore(peak)}</span>
+        <span data-vx-peak className="gx-label text-[9px] text-[#7fd8e6]/40 ml-1">peak {fmtScore(lives ? Math.max(lifePeak, peak) : peak)}</span>
         {lives
-          ? <span data-vx-pips={lifeHud.pips} className="flex items-center gap-1 ml-1">{Array.from({ length: 5 }, (_, i) => <span key={i} aria-hidden="true" className="inline-block w-2 h-2 rotate-45" style={{ background: i < lifeHud.pips ? ATHER : 'transparent', border: `1px solid ${ATHER}`, boxShadow: i < lifeHud.pips ? `0 0 6px ${ATHER}` : 'none' }} />)}</span>
+          ? <span data-vx-pips={lifeHud.pips} title={pending('voranyx.help.points')} className="flex items-center gap-1 ml-1 cursor-help"><span data-vx-pips-label className="gx-label !normal-case text-[9px] text-[#7fd8e6]/40">{pending('voranyx.ui.points')}</span>{Array.from({ length: 5 }, (_, i) => <span key={i} aria-hidden="true" className="inline-block w-2 h-2 rotate-45" style={{ background: i < lifeHud.pips ? ATHER : 'transparent', border: `1px solid ${ATHER}`, boxShadow: i < lifeHud.pips ? `0 0 6px ${ATHER}` : 'none' }} />)}</span>
           : <span className="gx-label text-[9px] text-[#7fd8e6]/30 ml-1">best {fmtScore(best)}</span>}
         <div data-vx-boost className="flex-1 flex items-center gap-2 ml-auto max-w-[170px]">
           <div className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden">
@@ -593,7 +606,7 @@ export default function VoranyxPage() {
           </div>
           <span className="gx-label text-[9px] text-[#7fd8e6]/40">boost</span>
         </div>
-      </div>
+      </div>}
 
       <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(VX_W, VX_H), aspectRatio: `${VX_W} / ${VX_H}`, ['--gx-accent' as string]: '#37e6ff' } as React.CSSProperties}>
         <canvas
@@ -608,14 +621,27 @@ export default function VoranyxPage() {
 
         {!started && lives && acct && <LifeHall acct={acct} onHatch={onHatch} onDive={dive} />}
 
-        {live && lives && lifeHud.ret && !paused && (
-          <button data-vx-return onClick={tryReturn} className="absolute left-2 bottom-2 gx-label !normal-case text-[11px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-4 py-1.5 rounded-[2px]" style={{ boxShadow: '0 0 14px #37e6ff80' }}>
-            {line('voranyx.life.return')} <span className="opacity-60 font-mono">R</span>
-          </button>
+        {live && lives && lifeHud.sink === 0 && !paused && (
+          <div data-vx-return-row className="absolute left-2 bottom-2 flex items-center gap-2">
+            {lifeHud.ret
+              ? <button data-vx-return onClick={tryReturn} className="gx-label !normal-case text-[11px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-4 py-1.5 rounded-[2px]" style={{ boxShadow: '0 0 14px #37e6ff80' }}>
+                  {line('voranyx.life.return')} <span className="opacity-60 font-mono">R</span>
+                </button>
+              : <span data-vx-return-wait={lifeHud.retIn} title={pending('voranyx.help.return')} className="gx-label !normal-case text-[11px] text-[#37e6ff]/45 border border-[#37e6ff]/25 bg-[#04040a]/70 px-4 py-1.5 rounded-[2px] font-mono cursor-help">
+                  {line('voranyx.life.return')} {lifeHud.retIn} s
+                </span>}
+            <span data-vx-banks={lifeHud.pips} title={pending('voranyx.help.points')} className="flex items-center gap-1 font-mono text-[10px] text-[#9fd6e0]/75 bg-[#04040a]/70 px-1.5 py-0.5 rounded-sm">
+              {pending('voranyx.ui.banks')} {lifeHud.pips}
+              <span aria-hidden="true" className="inline-block w-2 h-2 rotate-45" style={{ background: ATHER, boxShadow: `0 0 6px ${ATHER}` }} />
+            </span>
+          </div>
         )}
         {live && lives && lifeHud.sink > 0 && (
-          <div data-vx-sink className="pointer-events-none absolute left-2 bottom-2 w-28 h-2 rounded-full bg-white/[0.08] overflow-hidden">
-            <div className="h-full bg-[#37e6ff]" style={{ width: `${lifeHud.sink * 100}%`, boxShadow: '0 0 8px #37e6ff' }} />
+          <div data-vx-sink className="pointer-events-none absolute left-2 bottom-2 flex flex-col gap-1">
+            <span data-vx-sink-label className="font-mono text-[10px] text-[#9fd6e0]/80">{pending('voranyx.ui.sink')}</span>
+            <div className="w-28 h-2 rounded-full bg-white/[0.08] overflow-hidden">
+              <div className="h-full bg-[#37e6ff]" style={{ width: `${lifeHud.sink * 100}%`, boxShadow: '0 0 8px #37e6ff' }} />
+            </div>
           </div>
         )}
 
@@ -673,10 +699,10 @@ export default function VoranyxPage() {
         )}
 
         {over && lives && (
-          <div data-vx-fell className="absolute inset-0 overflow-y-auto bg-[#04040a]/80 rounded-md">
+          <div data-vx-fell className="absolute inset-0 z-10 overflow-y-auto bg-[#04040a]/92 rounded-md">
             <div className="min-h-full flex flex-col items-center justify-center gap-3 px-6 py-4">
               {card && <div className="w-full max-w-[340px]"><MemorialCardView c={card} fresh /></div>}
-              <button data-vx-hall-back aria-label="back" onClick={toHall} className="gx-label text-[13px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-5 py-1.5 rounded-[2px]" style={{ boxShadow: '0 0 18px #37e6ff80' }}>→</button>
+              <button data-vx-hall-back onClick={toHall} className="gx-label !normal-case text-[12px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-5 py-1.5 rounded-[2px]" style={{ boxShadow: '0 0 18px #37e6ff80' }}>{pending('voranyx.ui.back')} →</button>
             </div>
           </div>
         )}
@@ -708,8 +734,8 @@ export default function VoranyxPage() {
         )}
       </div>
 
-      {/* the cabinet control deck — steer stick + a BOOST button (screen stays a clean display) */}
-      <ArcadeControls
+      {/* the cabinet control deck — steer stick + a BOOST button (screen stays a clean display); s3b: not in the hall */}
+      {!(lives && !started) && <ArcadeControls
         accent="#37e6ff"
         maxWidth={deckMaxW}
         stick
@@ -718,8 +744,8 @@ export default function VoranyxPage() {
         onPress={boostOn}
         onRelease={boostOff}
         hint="drag the stick to steer · hold boost to surge"
-        keyLegend={[{ keys: 'W A S D / mouse', label: 'steer' }, { keys: 'Space / click', label: 'boost' }, { keys: 'F', label: 'afk 5 min' }, { keys: 'Esc / P', label: 'pause' }, { keys: 'wheel / + -', label: 'zoom' }]}
-      />
+        keyLegend={[{ keys: 'W A S D / mouse', label: 'steer' }, { keys: 'Space / click', label: 'boost' }, { keys: 'F', label: 'afk 5 min' }, { keys: 'Esc / P', label: 'pause' }, { keys: 'wheel / + -', label: 'zoom' }, ...(lives ? [{ keys: 'R', label: line('voranyx.life.return') }] : [])]}
+      />}
 
 
       <style jsx>{`

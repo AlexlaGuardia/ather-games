@@ -6,6 +6,10 @@
 // k    the sink is still hittable: dive, return, a fall during the sink = a fall
 // f    a fall (the arena edge = `struck a sleeping giant`) of a 2-shed serpent writes the memorial card (`how it fell`,
 //      `sheds 2 / 5`), empties the slot, legacy 2; the next hatch starts with legacy 2; a reload keeps all of it
+// s3b (clarity): the hall hides the stale length row + controls deck and shows the help lines; the hatch picker labels
+//      `niche` + a name placeholder; slots + HUD label `points`; before 60 s a `return N s` countdown + a `banks N` cue; the
+//      sink bar is labelled; the card's button reads `back`; the card is opaque over the canvas; the HUD peak = the card's
+//      peak; the sink fall is a RIVAL strike (`struck a rival`) and the edge fall a giant: the cause is the sim's, not fixed
 // Run: npx tsx scripts/m544-s3-life-loop-check.mts [--url https://ather.games] [--shots docs/looks/m544-s3-2026-12-11]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
@@ -64,10 +68,18 @@ try {
   await p.click('[data-vx-open="0"]'); await sleep(200)
   await p.type('[data-vx-name]', 'Ossel')
   await p.click('[data-vx-niche="water"]'); await sleep(150)
+  ok(!(await has(p, '[data-vx-score]')), 'h(s3b): no stale length row in the hall')
+  ok(!(await p.evaluate(() => document.body.textContent?.includes('W A S D / mouse'))), 'h(s3b): no controls deck in the hall')
+  ok((await text(p, '[data-vx-niche-label]')).trim() === 'niche', 'h(s3b): the element picker is labelled `niche`')
+  ok((await p.evaluate(() => document.querySelector('[data-vx-name]')?.getAttribute('placeholder'))) === 'name', 'h(s3b): the name field placeholder `name`')
+  const help = await text(p, '[data-vx-help]')
+  ok(['return to keep them', 'return opens after 60 s', 'sheds:', 'stage', 'legacy:'].every(x => help.includes(x)), `h(s3b): help lines (points, return 60 s, sheds, stage, legacy)`)
+  await shot(p, 'c0-hatch-picker')
   await p.click('[data-vx-hatch="0"]'); await sleep(400)
   let I = await info(p)
   ok(I.stored?.slots[0]?.name === 'Ossel' && I.stored?.slots[0]?.wheel.niche === 'water', `h: Ossel hatched, water niche, stored (${JSON.stringify(I.stored?.slots[0]?.name)})`)
   ok((await text(p, '[data-vx-dive="0"]')).trim() === 'dive', 'h: the slot offers `dive`')
+  ok((await text(p, '[data-vx-slot="0"] [data-vx-points-label]')).trim() === 'points', 'h(s3b): the slot diamond is labelled `points`')
   await shot(p, 'c-hall-hatched')
 
   // ---- r: dive, a pip, return after 60 s ----
@@ -81,6 +93,11 @@ try {
   ok((I.run?.intake ?? 0) >= 60, `r: ate >= 60 this run (${I.run?.intake})`)
   ok(Number(await p.evaluate(() => document.querySelector('[data-vx-pips]')?.getAttribute('data-vx-pips'))) >= 1, 'r: the growth bar shows >= 1 pip')
   ok(!I.run?.ret && !(await has(p, '[data-vx-return]')), `r: no return chip before 60 s (run ${I.run?.t.toFixed(1)} s)`)
+  const wait = (await text(p, '[data-vx-return-wait]')).trim(), waitN = Number(wait.match(/^return (\d+) s$/)?.[1] ?? -1)
+  ok(waitN >= 1 && waitN <= 60 && Math.abs(waitN - (60 - (I.run?.t ?? 0))) <= 2, `r(s3b): the countdown \`${wait}\` matches 60 s - run time`)
+  ok(/^banks \d+$/.test((await text(p, '[data-vx-banks]')).trim()), `r(s3b): the banks cue (${(await text(p, '[data-vx-banks]')).trim()})`)
+  ok((await text(p, '[data-vx-pips-label]')).trim() === 'points', 'r(s3b): the HUD pips are labelled `points`')
+  await shot(p, 'd0-return-countdown')
   await call(p, '__vxRunAhead', 60)
   ok((await waitFor(clk, () => has(p, '[data-vx-return]'), { gameS: 2 })).ok, 'r: the return chip shows at 60 s')
   ok((await text(p, '[data-vx-return]')).startsWith('return'), 'r: the chip reads `return`')
@@ -90,10 +107,12 @@ try {
   await home(p)
   await waitGameSeconds(clk, 1.2, { minRealS: 0.5 })
   ok(!!(await info(p)).run, 'r: still in the run mid-sink (3 s)')
+  ok((await text(p, '[data-vx-sink-label]')).trim() === 'returning, still hittable', 'e(s3b): the sink bar is labelled')
   await shot(p, 'e-sinking')
   ok((await waitFor(clk, async () => { await home(p); return !(await info(p)).run && (await has(p, '[data-vx-hall]')) }, { gameS: 8 })).ok, 'r: the sink ends in the hall')
   I = await info(p)
   ok((I.stored?.slots[0]?.wheel.points ?? 0) >= 1 && I.stored?.slots[0]?.runs === 1, `r: the return banked ${I.stored?.slots[0]?.wheel.points} pt, runs ${I.stored?.slots[0]?.runs}`)
+  ok(!(await has(p, '[data-vx-score]')), 'r(s3b): back in the hall, no stale length row')
   await shot(p, 'f-hall-after-return')
   const pts = I.stored?.slots[0]?.wheel.points ?? 0
   clk = await open('lives=1&probe=1')
@@ -108,10 +127,13 @@ try {
   await waitFor(clk, () => has(p, '[data-vx-return]'), { gameS: 2 })
   await p.click('[data-vx-return]')
   await waitFor(clk, async () => (await info(p)).run?.sinking === true, { gameS: 1 })
-  await call(p, '__vxKill')
+  ok(await call(p, '__vxRival') === true, 'k(s3b): (probe) a rival body across the head')
   ok((await waitFor(clk, () => has(p, '[data-vx-fell]'), { gameS: 4 })).ok, 'k: a strike during the sink is a fall')
   I = await info(p)
   ok(I.stored?.slots[1] === null && I.stored?.memorial[0]?.name === 'Tamsk', 'k: Tamsk fell (slot empty, card written)')
+  ok(I.stored?.memorial[0]?.cause === 'rival' && (await text(p, '[data-vx-fell] [data-vx-cause]')).trim() === 'struck a rival', `k(s3b): the cause is the sim's: \`${(await text(p, '[data-vx-fell] [data-vx-cause]')).trim()}\``)
+  ok((await text(p, '[data-vx-hall-back]')).includes('back'), 'k(s3b): the card button reads `back`')
+  await shot(p, 'k-rival-card')
   await p.click('[data-vx-hall-back]'); await sleep(400)
 
   // ---- f: a 2-shed serpent falls -> memorial + legacy ----
@@ -128,6 +150,10 @@ try {
   ok(cardTxt.includes('how it fell') && cardTxt.includes('struck a sleeping giant'), 'f: card `how it fell` `struck a sleeping giant`')
   ok(cardTxt.includes('sheds 2 / 5') && cardTxt.includes('ridged'), 'f: card `sheds 2 / 5` + `ridged`')
   ok(['peak length', 'time alive', 'runs survived 1', 'hatched / fell'].every(s => cardTxt.includes(s)), 'f: card labels peak length / time alive / runs survived 1 / hatched / fell')
+  const cardBg = await p.evaluate(() => getComputedStyle(document.querySelector('[data-vx-fell] [data-vx-card]')!).backgroundColor)
+  ok(/^rgb\(/.test(cardBg), `f(s3b): the card is opaque over the canvas (${cardBg})`)
+  const cardPeak = Number(cardTxt.match(/peak length (\d+)/)?.[1] ?? -1), hudPeak = Number((await text(p, '[data-vx-peak]')).match(/(\d+)/)?.[1] ?? -2)
+  ok(cardPeak > 0 && hudPeak === cardPeak, `f(s3b): HUD peak ${hudPeak} = card peak ${cardPeak}`)
   await shot(p, 'g-memorial-card')
   I = await info(p)
   ok(I.stored?.slots[0] === null && I.stored?.memorial[0]?.name === 'Ossel' && I.stored?.memorial[0]?.cause === 'giant' && I.stored?.memorial.length === 2, 'f: stored: slot empty, Ossel card first, 2 cards')
@@ -142,6 +168,8 @@ try {
   clk = await open('lives=1&probe=1')
   ok((await p.evaluate(() => document.querySelector('[data-vx-slot="0"]')?.getAttribute('data-life'))) === 'Vell', 'reload: Vell in slot 0')
   ok((await p.$$('[data-vx-memorial] [data-vx-card]')).length === 2, 'reload: 2 memorial cards')
+  const causes = await p.evaluate(() => [...document.querySelectorAll('[data-vx-memorial] [data-vx-card]')].map(c => c.getAttribute('data-cause')).join(','))
+  ok(causes === 'giant,rival', `reload(s3b): the two cards keep their own causes (${causes})`)
   ok((await p.evaluate(() => document.querySelector('[data-vx-legacy]')?.textContent ?? '')).includes('legacy 2'), 'reload: `legacy 2`')
   await shot(p, 'h-hall-after-reload')
   ok(errs.length === 0, `no page errors (${errs.length}: ${errs[0] ?? 'none'})`)
