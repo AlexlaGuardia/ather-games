@@ -1,4 +1,4 @@
-// ── BETA M122 (1): A BLOOMED SPIRIT PLANTER TAKES THE NEXT MANA SEED (Magii RULED athernyx 756fdbb), PLAYED AT 390x844 ──
+// ── BETA M122 (1): A BLOOMED SPIRIT PLANTER TAKES THE NEXT MANA SEED (Magii RULED athernyx 756fdbb), PLAYED AT 1280x800 (desktop-only, M305) ──
 // SETUP (stated): an OLD save (pre-M122 grimoire): a Spirit Planter whose spirit (axolotl, the Manalotl) bloomed, its pot at the
 // planter's own key, as Alex's save holds it; a fox Mana Seed in the bag. Hooks: movement + reading only.
 //  1. E at the bloomed planter: the panel shows her (bloomed card) AND the seed list; plant the fox seed: bag -1, the new
@@ -68,5 +68,5 @@ const checks: Record<string, boolean> = {
 }
 const pass = Object.values(checks).every(Boolean)
 console.log(JSON.stringify(checks))
-console.log(pass ? 'PASS: M122 an old-save bloomed planter (the Manalotl\'s) offers the seed list at 390x844 and plants a Mana Seed (bag -1, saved at #2, the spirit byte-for-byte); reload shows both; lift still refused; 0 page errors' : 'FAIL')
+console.log(pass ? 'PASS: M122 an old-save bloomed planter (the Manalotl\'s) offers the seed list at 1280x800 and plants a Mana Seed (bag -1, saved at #2, the spirit byte-for-byte); reload shows both; lift still refused; 0 page errors' : 'FAIL')
 await br.close(); process.exit(pass ? 0 : 1)
