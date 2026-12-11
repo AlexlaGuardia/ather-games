@@ -6,6 +6,7 @@
 // Detector: a 'ring' pixel (pale blue-grey, or magenta under ?seamdebug=1) with GROUND (green) both above and below it within a few
 // rows = a line of sky/ring showing through the ground. CANARY: a dashed pale ribbon drawn into the scene (depthTest off) 40 m out;
 // the run fails if the detector misses it (so a clean verdict means something).
+//   (s6: on a hit, re-reads the pose with mist / ring / transparent / ground hidden in turn; --no-bisect skips)
 //   npx tsx scripts/m193-s5-check.mts [url] [--connect=http://127.0.0.1:9241] [--pair] [--keys=<json>] [--q=&seamdebug=1]
 //     [--out=<dir>] [--hour=6] [--inner=1920x912] [--poses=x,z,compass,pitch;...] [--hide=ring,sea,underlay]
 // Exit 0 = ran, no line; 2 = line rows found; 1 = could not run / canary missed.
@@ -21,6 +22,7 @@ const CONNECT = arg('connect'), PAIR = process.argv.includes('--pair')
 const OUT = arg('out') ?? 'docs/looks/m193-s5-2026-12-11/run'
 const Q = arg('q') ?? '', HOUR = arg('hour') ?? '6', INNER = arg('inner') ?? '1920x912'
 const HIDE = (arg('hide') ?? '').split(',').filter(Boolean)
+const BISECT = !process.argv.includes('--no-bisect')   // s6: hide-one-layer re-reads on a hit
 const KEYS = arg('keys') ? JSON.parse(readFileSync(arg('keys')!, 'utf8')) as Record<string, string> : {}
 const url = process.argv.slice(2).find(a => !a.startsWith('--')) ?? 'https://ather.games'
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -40,7 +42,7 @@ if (PAIR) {
   wipe = () => wipeKeeperSaves(ADB.accountsDb(), ...K.map(k => k.id))
   reset = () => { for (const k of K) { if (C.getCluster(k.id)) C.takeBackCorner(k.id) } for (const k of K) for (const o of C.offersFor(k.id)) C.answerOffer(k.id, o.cluster_id, o.quarter, false, 0, 0) }
   wipe(); reset()
-  const [KH, KM] = K, f = C.foldCluster(KH.id, 'ne', true, Number(arg('seed') ?? 1337), Number(arg('tier') ?? 1))   // Alex's real cluster: host ne seed 1337 tier 1, Jin nw seed 0; if (!f.ok) throw new Error(`fold: ${f.error}`)
+  const [KH, KM] = K, f = C.foldCluster(KH.id, 'ne', true, Number(arg('seed') ?? 1337), Number(arg('tier') ?? 1)); if (!f.ok) throw new Error(`fold: ${f.error}`)   // Alex's real cluster: host ne seed 1337 tier 1, Jin nw seed 0
   const o = C.offerQuarter(KH.id, KM.name, 'nw'); if (!o.ok) throw new Error(`offer ${o.error}`)
   for (const m of C.getCluster(KH.id)!.members) C.consentOffer(m.user_id, 'nw')
   const y = C.answerOffer(KM.id, f.value.cluster_id, 'nw', true, 0, 0); if (!y.ok) throw new Error(`answer ${y.error}`)
@@ -191,6 +193,24 @@ try {
     console.log(`${canary ? 'CANARY' : 'POSE'} ${tag} (${s.x},${s.z}) c${s.c} p${s.p}: line rows ${rows.length} px ${npx} ${JSON.stringify(rows.slice(0, 6))}`)
     results.push({ tag, pose: s, rows })
     if (canary) canarySeen = rows.length > 0; else lines += rows.length
+    // s6: on a hit, re-read the same pose with one layer hidden at a time: the layer whose hiding clears the rows drew them
+    if (!canary && rows.length && BISECT) for (const kind of ['mist', 'ring', 'clear', 'ground']) {
+      const hid = await p.evaluate((kind: string) => {
+        const w = window as any, sc = w.__probe.scenes.reduce((a: any, b: any) => { let n = 0; b.traverse(() => n++); return !a || n > a.n ? { s: b, n } : a }, null).s
+        w.__m193hid = []; sc.traverse((o: any) => { if (!o.isMesh || !o.visible) return
+          const m = o.material, k = o.isInstancedMesh && o.geometry?.type === 'BoxGeometry' && m?.transparent && m.depthWrite === false ? 'mist'
+            : m?.type === 'ShaderMaterial' && m.side === 1 && o.geometry?.type === 'CylinderGeometry' ? 'ring'
+            : o.userData?.gladeGround || o.userData?.groundUnderlay ? 'ground' : m?.transparent ? 'clear' : ''
+          if (k === kind) { o.visible = false; w.__m193hid.push(o) } })
+        return w.__m193hid.length }, kind)
+      await p.evaluate((q: typeof s) => { const A = (window as any).__ather, yaw = -q.c * Math.PI / 180 + 1e-4; A.tp(q.x, q.z, yaw); A.look(yaw, q.p) }, s)
+      await sleep(CONNECT ? 2500 : 6000)
+      const f2 = await readFrame(p), r2 = ringLineRows(f2.rgba, f2.w, f2.h)
+      await sharp(f2.rgba, { raw: { width: f2.w, height: f2.h, channels: 4 } }).removeAlpha().jpeg({ quality: 88 }).toFile(join(OUT, `${tag}-no-${kind}.jpg`))
+      console.log(`BISECT ${tag} hide ${kind} (${hid} meshes): line rows ${r2.length} px ${r2.reduce((a, r) => a + r.n, 0)}`)
+      results.push({ tag: `${tag}-no-${kind}`, pose: s, hid, rows: r2 })
+      await p.evaluate(() => { const w = window as any; for (const o of w.__m193hid ?? []) o.visible = true; w.__m193hid = [] })
+    }
   }
   writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ env, q: Q, hour: HOUR, hide: HIDE, pair: PAIR, results, errs }, null, 1))
   if (errs.length) console.log(`PAGE ERRORS ${errs.length}: ${errs.slice(0, 3).join(' | ')}`)
