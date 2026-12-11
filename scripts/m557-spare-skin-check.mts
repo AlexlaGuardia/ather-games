@@ -95,10 +95,12 @@ try {
   ok(!(await has(p, '[data-vx-cause]')), 'b: no memorial card')
   await waitFor(clk, async () => has(p, '[data-vx-skin="torn"]'), { gameS: 1 })
   ok((await text(p, '[data-vx-skin]')) === 'skin torn', `b: HUD reads \`skin torn\` (${await text(p, '[data-vx-skin]')})`)
-  // thrown apart: the sim's own clock, 0.6 s after the tear (past the no-collide window)
-  const t0 = s?.t ?? 0
-  await waitFor(clk, async () => ((await skin(p))?.t ?? 0) - t0 >= 0.6, { gameS: 6 })
+  // thrown apart: read on the sim's own clock 0.35 s after the tear (the throw has mostly run, inside the 0.5 s no-collide
+  // window). After that the rival's own brain is free again: on prod 12-11 it later ran into something and fell, which is play
+  const t0 = s?.tornAt ?? 0
+  await waitFor(clk, async () => ((await skin(p))?.t ?? 0) - t0 >= 0.35, { gameS: 6 })
   s = await skin(p)
+  console.log(`  .. read ${((s?.t ?? 0) - t0).toFixed(2)} sim s after the tear`)
   ok(!!s && s.alive && s.otherAlive === true, 'b: both serpents live')
   ok(!!s && s.reach !== null && s.sep > s.reach + 8, `b: the two bodies are apart (head ${s?.sep.toFixed(0)} u from its body, contact reach ${s?.reach?.toFixed(0)})`)
   await shot(p, 'c-after-bounce')
