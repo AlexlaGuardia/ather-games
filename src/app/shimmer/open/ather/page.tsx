@@ -363,7 +363,7 @@ import { subscribeCompanion, takeJoined, perkLabel, perkBonus } from '../shared/
 import { nodeEffOf, NODE_EFF_COLOR, type NodeEff } from './node-eff'   // M352: the node nametag's mana colour
 import { nodeAskLine, NODE_ASK_GO, NODE_ASK_BACK } from './lines-01b'   // M352 s1b: lark 12-01b
 import { HearthFrame, HearthButton } from '../../ui/hearth'
-import { _forceSeepRoll, minePlan, mineCommit, mineCheck, regrowIn as crystalRegrow, CRYSTAL_NAME, CRYSTAL_ITEM, TIER as CRYSTAL_TIER, crystalDial as crystalDialOf, type CrystalKind } from './prospecting'
+import { _forceSeepRoll, _forceKeepstoneRoll, minePlan, mineCommit, mineCheck, regrowIn as crystalRegrow, CRYSTAL_NAME, CRYSTAL_ITEM, TIER as CRYSTAL_TIER, crystalDial as crystalDialOf, type CrystalKind } from './prospecting'
 import { beginWork, stepWork, finishWork, saveWork, workOf, manaLeft, manaShown, type Work } from './channel'
 import { TREE_DIAL, HOLD_RANGE, PULSE_GAP_MS, manaNeed, skillDial } from './gather-dials'
 import { GatherBar, type GatherView } from './gather-bar'
@@ -1871,6 +1871,7 @@ function AtherSliceGame() {
       works: () => { const w = currentWorks(); return { rooms: w.rooms.map(r => r.kind), pieces: w.pieces.map(p => p.item) } },
       zone: () => zone.kind,
       seepRoll: (u: number | null) => _forceSeepRoll(u),   // CHECK-ONLY (m281-seep-drops-check): force the large-seep rare roll
+      keepstoneRoll: (u: number | null) => _forceKeepstoneRoll(u),   // CHECK-ONLY (m547-keepstone-trophy-check): force the Keepstone find roll
       // CHECK-ONLY (glade-cluster-check): set the keeper down somewhere in the closed Glade (only while in it), to walk the last steps to the gate
       gladeAt: (x: number, z: number, yaw: number) => { if (zone.kind === 'glade') arrive({ kind: 'glade' }, { x, z, yaw }) },
       // CHECK-ONLY (BETA M402 s6 m402s6-fold-check): set the keeper down on her own plot (only while on it), and where the planning table stands

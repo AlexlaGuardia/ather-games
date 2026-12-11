@@ -73,6 +73,9 @@ export const seepRareDrop = (u: number): 'ather_crystal' | 'pure_mana_core' | nu
 let seepRoll: number | null = null
 /** checks only (window.__ather.seepRoll): force the large-seep rare roll; null = random again */
 export const _forceSeepRoll = (u: number | null) => { seepRoll = u }
+let keepstoneRoll: number | null = null
+/** checks only (window.__ather.keepstoneRoll, M547): force every Keepstone find roll (0 = always, 0.99 = never); null = random again */
+export const _forceKeepstoneRoll = (u: number | null) => { keepstoneRoll = u }
 /** a raw-node roll's place inside its band (0..1) → which seep stands there */
 export const seepOf = (u: number): SeepKind => (u < SEEP_SHARE.seep_s ? 'seep_s' : u < SEEP_SHARE.seep_s + SEEP_SHARE.seep_m ? 'seep_m' : 'seep_l')
 // ★ M185 s3 (Alex 11-26: "stone nodes apear near the other nodes like chains so a player can find groups of nodes"; placement +
@@ -252,9 +255,10 @@ export function minePlan(kind: CrystalKind, rand: () => number = Math.random): {
     drops[drops.length - 1].n += 1; perk = perkLabel(c)
     if (c.id === 'embermole' && rand() < GEM_DROP_CHANCE) drops.push({ id: GEM_ITEM, n: 1 })
   }
-  if (found === 'seep_l') { const r = seepRareDrop(seepRoll ?? rand()); if (r) drops.push({ id: r, n: 1 }) }   // M281
-  // now and then a crystal node gives up an old UNIQUE Keepstone with its crystal still set (canon 5a20b8f; furniture.ts)
-  if (rand() < (KEEPSTONE_FIND[CRYSTAL_ITEM[found]] ?? 0)) drops.push({ id: keepstoneFor(CRYSTAL_ITEM[found]), n: 1 })
+  // now and then a node gives up a Keepstone with its crystal still set (canon 5a20b8f; ★ M547 12-11: a trophy, never made; furniture.ts)
+  const ksFind = (crystal: string) => { if ((keepstoneRoll ?? rand()) < (KEEPSTONE_FIND[crystal] ?? 0)) drops.push({ id: keepstoneFor(crystal), n: 1 }) }
+  if (found === 'seep_l') { const r = seepRareDrop(seepRoll ?? rand()); if (r) { drops.push({ id: r, n: 1 }); ksFind(r) } }   // M281; M547: a rare crystal may come set
+  ksFind(CRYSTAL_ITEM[found])
   drops.push(...rollHerb(CRYSTAL_HERB[found], rand))   // M204: Violetbloom by a broken Fuli (infusions.ts)
   return { drops: withDewls(drops, tier), found, perk }   // M159: always, beside the usual drop
 }

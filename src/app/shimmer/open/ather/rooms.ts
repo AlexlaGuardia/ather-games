@@ -305,17 +305,10 @@ export const STARTER_ID = 'starter'
 export const STARTER_CHEST: Chest = { id: STARTER_ID, x: TABLE.x + 3.2, z: TABLE.z, q: 0, placedAt: 0 }
 export const starterChest = (w: Pick<Works, 'starter'>): Chest => w.starter ? { ...STARTER_CHEST, x: w.starter.x, z: w.starter.z, q: w.starter.q } : STARTER_CHEST
 export const CHEST_W = 0.9, CHEST_D = 0.9, CHEST_H = 1.1, CHEST_REACH = 1.9
-/** A Keepstone is an ITEM (canon): made at the planning table (the Stonery's job once it opens), set from the bag, picked
- *  back up. Blankstone is the build's plain stone (RULED 11-16) and the shard is the light. */
+/** A Keepstone is an ITEM (canon): set from the bag, picked back up. ★ M547 (Alex 12-11, CANON_GAPS › M547): a TROPHY, NEVER
+ *  made (the old 3 blankstone + 1 shard recipe is retired). The basic one comes with the plot (STARTER_CHEST); more are found when a
+ *  seep or crystal node breaks (prospecting.ts › minePlan, furniture.ts › KEEPSTONE_FIND). */
 export const KEEPSTONE = 'keepstone'
-export const KEEPSTONE_RECIPE: readonly { id: string; n: number }[] = [{ id: 'blankstone', n: 3 }, { id: 'raw_mana_shard', n: 1 }]
-export function makeKeepstone(inv: Inv): Inv | null { return makeKeepstoneFrom(inv, null)?.inv ?? null }
-/** Make a Keepstone bank-first (the stone and the shard may sit in the bank); the Keepstone itself lands in the bag. */
-export function makeKeepstoneFrom(inv: Inv, bank: Bank | null | undefined): { inv: Inv; bank: Bank | null } | null {
-  const paid = payCost(KEEPSTONE_RECIPE, inv, bank); if (!paid) return null
-  const r = give(paid.inv, KEEPSTONE, 1)
-  return r.left > 0 ? null : { inv: r.inv, bank: paid.bank }
-}
 export const allChests = (w: Works): Chest[] => w.starterOut ? [...w.chests] : [starterChest(w), ...w.chests]
 /** Chests standing, the starter included (unless it is in the bag, M231): what the bank's cap is counted from. */
 /** The plot STAGE = how many rooms stand (raised): stage s needs STAGE_ROOMS[s] (moglins.ts re-exports both; the Planter Box cap reads the stage too). */

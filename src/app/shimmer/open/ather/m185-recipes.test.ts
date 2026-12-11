@@ -8,7 +8,7 @@ import { existsSync } from 'fs'
 import { join } from 'path'
 import { OPEN_ITEMS, ITEM_GROUP } from '../shared/inventory'
 import { crystalFor, CRYSTAL_ITEM, CRYSTAL_NAME, GEM, METAL_KINDS, seepRareDrop, stoneChain, idRoll, type CrystalKind } from './prospecting'
-import { STONE_REFINE, KEEPSTONES } from './furniture'
+import { STONE_REFINE } from './furniture'
 import { ALL_JOBS } from './station-queue'
 import { INFUSION, SHARD_SALT_RECIPE, SPICE_MIXES, ELEMENTS } from './infusions'
 
@@ -37,7 +37,6 @@ const recipes: { at: string; in: readonly { id: string; n: number }[] }[] = [
   ...ALL_JOBS.map(j => ({ at: `job ${j.id}`, in: j.in })),
   ...ELEMENTS.map(el => ({ at: `infusion ${el}`, in: INFUSION[el].in })),
   { at: 'shard salt', in: SHARD_SALT_RECIPE.in }, ...SPICE_MIXES.map(m => ({ at: `spice ${m.id}`, in: m.in })),
-  ...Object.entries(KEEPSTONES).map(([id, k]) => ({ at: `keepstone ${id}`, in: [{ id: k.crystal, n: 1 }] })),
 ]
 let asked = 0
 for (const r of recipes) for (const c of r.in) {

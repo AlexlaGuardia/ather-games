@@ -1,5 +1,5 @@
 // The workshop rooms core (rooms.ts). Run: npx tsx src/app/shimmer/open/ather/rooms.test.ts
-import { craftAt, jobRuns, canPlacePiece, placePiece, pickUpPiece, turnPiece, pieceBoxes, pieceRect, ROOM_STORE_SLOTS, ROOM_ACCEPTS, roomAccepts, roomStore, stockRoom, stockRoomFromBag, takeFromRoom, makeBaitAt, benchCount, loadWorks, saveWorks, ROOMS, ROOM_ORDER, TABLE, KEEP_CLEAR, STARTER_CHEST, KEEPSTONE, KEEPSTONE_RECIPE, makeKeepstone, makeKeepstoneFrom, payCost, shortOf, haveFor, pickUpChest, canPlaceChest, placeChest, chestsStanding, chestBox, freshWorks, footprint, toWorld, benchOf, doorOf, canPlace, place, raised, progress, wallsOf, nearWork, retireRooms, ROOMS_PER_KIND, roomsOfKind, adoptRoom, type Works } from './rooms'
+import { craftAt, jobRuns, canPlacePiece, placePiece, pickUpPiece, turnPiece, pieceBoxes, pieceRect, ROOM_STORE_SLOTS, ROOM_ACCEPTS, roomAccepts, roomStore, stockRoom, stockRoomFromBag, takeFromRoom, makeBaitAt, benchCount, loadWorks, saveWorks, ROOMS, ROOM_ORDER, TABLE, KEEP_CLEAR, STARTER_CHEST, KEEPSTONE, payCost, shortOf, haveFor, pickUpChest, canPlaceChest, placeChest, chestsStanding, chestBox, freshWorks, footprint, toWorld, benchOf, doorOf, canPlace, place, raised, progress, wallsOf, nearWork, retireRooms, ROOMS_PER_KIND, roomsOfKind, adoptRoom, type Works } from './rooms'
 import { STARTING_SQUARES, squareAt, sqId, GATE, GREG, GROUND_Y, GRID_HALF, THRESHOLD, PATH_START } from './plot'
 import { REFINE, STONE_REFINE, PIECE_JOBS, FURNITURE } from './furniture'
 import { stockJobs } from './station-queue'
@@ -86,12 +86,10 @@ ok(nearWork(freshWorks(), TABLE.x + 1, TABLE.z)?.kind === 'table', 'chest: the s
 ok(chestsStanding(freshWorks()) === 1, 'chest: a fresh plot does not count its starter chest')
 const C = { x: -100, z: 110 }
 const ks = give(rich, KEEPSTONE, 10).inv
-// a Keepstone is an ITEM: made from blankstone + a mana shard, set from the bag, picked back up
+// a Keepstone is an ITEM: set from the bag, picked back up. ★ M547 (Alex 12-11): a TROPHY, never made: the recipe is gone
 {
-  const raw = give(give(newInv(12), 'blankstone', 7).inv, 'raw_mana_shard', 1).inv
-  const m = makeKeepstone(raw)
-  ok(!!m && countOf(m, KEEPSTONE) === 1 && countOf(m, 'blankstone') === 7 - KEEPSTONE_RECIPE[0].n && countOf(m, 'raw_mana_shard') === 0, 'keepstone: the recipe took the wrong things')
-  ok(makeKeepstone(m!) === null && countOf(raw, KEEPSTONE) === 0, 'keepstone: made without a shard, or mutated its input')
+  const R = require('./rooms') as Record<string, unknown>
+  ok(!('KEEPSTONE_RECIPE' in R) && !('makeKeepstone' in R) && !('makeKeepstoneFrom' in R), 'keepstone: a make recipe is back (M547: a trophy, never crafted)')
 }
 ok(canPlaceChest(freshWorks(), owned, C.x, C.z, 0, ks).ok, 'keepstone: a clear owned spot was refused')
 ok(!canPlaceChest(freshWorks(), owned, -60, 60, 0, ks).ok, 'keepstone: set off held ground')
@@ -264,11 +262,6 @@ ok(!canPlaceChest(pc.works, owned, C.x + 1, C.z, 0, ks).ok, 'keepstone: set onto
   // the bank has plenty: the bag is untouched
   const b40 = bankOf('goldwood_log', 40), r3 = payCost(ROOMS.rinnshop.cost, bag20, b40)!
   ok(countOf(r3.inv, 'goldwood_log') === 20 && bankCount(r3.bank!, 'goldwood_log') === 40 - need, 'bank-first: took from the bag while the bank had enough')
-  // a Keepstone made from banked stone + a banked shard lands in the bag
-  const kb = putIn(bankOf('blankstone', 5), 999, 'raw_mana_shard', 1).bank
-  const mk = makeKeepstoneFrom(newInv(12), kb)!
-  ok(!!mk && countOf(mk.inv, KEEPSTONE) === 1 && bankCount(mk.bank!, 'blankstone') === 2 && bankCount(mk.bank!, 'raw_mana_shard') === 0, 'bank-first: keepstone not made from the bank')
-  ok(makeKeepstoneFrom(newInv(12), bankOf('blankstone', 5)) === null, 'bank-first: keepstone made without a shard')
   // bankTake: smallest stacks first, null when short, never mutates
   const two = { v: 1 as const, stacks: [{ id: 'goldwood_log', n: 30 }, { id: 'blankstone', n: 3 }, { id: 'goldwood_log', n: 4 }] }
   const t = bankTake(two, 'goldwood_log', 6)!

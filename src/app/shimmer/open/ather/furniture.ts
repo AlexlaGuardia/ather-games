@@ -266,8 +266,8 @@ export const MAX_PIECES = 60
  *  CANON_GAPS 'Spirit beds' point 5): 8 beds x 28 blooms = room for one of every form. Changing it needs Alex. */
 export const BEDS_MAX = 8
 
-// ── THE KEEPSTONE FAMILY (canon 5a20b8f, ather-rework WORKSHOP ROOMS (6)): the basic one sets a raw mana shard and is made
-//    at the planning table; UNIQUE Keepstones are FOUND in the world with a higher crystal set in them: LOOK ONLY, never
+// ── THE KEEPSTONE FAMILY (canon 5a20b8f, ather-rework WORKSHOP ROOMS (6)): the basic one sets a raw mana shard and comes with
+//    the plot (★ M547, Alex 12-11: a Keepstone is a TROPHY, never crafted; CANON_GAPS › M547); UNIQUE Keepstones are FOUND in the world with a higher crystal set in them: LOOK ONLY, never
 //    more space (grade is worth and look, never power). Where they are found is Jin's: dug out of a crystal node while
 //    prospecting (ather/prospecting.ts › mine), the rarer the crystal the rarer the find. Blurbs await @lark.
 export interface KeepstoneDef { name: string; blurb: string; crystal: string }
@@ -284,7 +284,10 @@ export const KEEPSTONES: Readonly<Record<string, KeepstoneDef>> = {
 export const isKeepstone = (id: string) => id in KEEPSTONES
 /** The Keepstone item that carries this crystal (a placed one picked up comes back as itself). */
 export const keepstoneFor = (crystal: string | undefined) => Object.keys(KEEPSTONES).find(k => KEEPSTONES[k].crystal === crystal) ?? 'keepstone'
-/** The chance a crystal node gives up a unique Keepstone when it breaks: a find, not a farm. Raw nodes never do. */
+/** The chance a broken node gives up the Keepstone of its crystal: a find, not a farm. ★ M547 (12-11): a mana seep (raw shard) now
+ *  finds a basic one (with crafting gone it is the only way to a second); a large seep's rare Pure Mana Core / Ather Crystal rolls
+ *  its own Keepstone on top (prospecting.ts › minePlan), the only road to those two since their nodes left the Wilds (M281). */
 export const KEEPSTONE_FIND: Readonly<Record<string, number>> = {
+  raw_mana_shard: 0.01,
   violet_crystal: 0.02, storm_crystal: 0.02, earth_crystal: 0.02, water_crystal: 0.02, pure_mana_core: 0.04, ather_crystal: 0.08,
 }

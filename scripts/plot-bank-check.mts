@@ -4,8 +4,9 @@
 // 12-10 (world-plotbank): RE-AIMED. Since M210 s1 (279ccfdbc, 11-28) E at the planning table lifts straight into the overhead
 // builder and NOTHING opens the table panel (workshop.tsx TablePanel: "kept for M210 s2's one-panel rework"), so the old step 1
 // ('Make a Keepstone' at the table, made 1 = 3 blankstone + 1 shard) has no game path on prod: it went red 11-28, not with the
-// M446 card sweep. The Keepstone now starts IN THE HOTBAR (slot 4, as a made one would land) and is set from the hand (M45),
-// the way found-keepstone-check sets one. The make recipe stays covered by rooms.test.ts (makeKeepstone/makeKeepstoneFrom).
+// M446 card sweep. The Keepstone now starts IN THE HOTBAR (slot 4, as a found one would land) and is set from the hand (M45),
+// the way found-keepstone-check sets one. ★ M547 (Alex 12-11): a Keepstone is a TROPHY, never made: the recipe is retired
+// (rooms.test.ts guards it stays gone); finds are m547-keepstone-trophy-check + prospecting.test.ts.
 // Step 1 now asserts what E at the table does today (the builder, no table panel). Every bank assert is unchanged except the
 // blankstone count (10 put away, none spent on a make).
 // SETUP (stated): BAG slots (not the hotbar) hold 40 goldwood logs + 10 blankstone + 2 raw mana shards + 4 mast; hotbar slot 4

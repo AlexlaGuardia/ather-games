@@ -87,17 +87,32 @@ ok(CRYSTAL_KINDS.every(k => TIER[k] >= 1), 'a kind without a tier')
 {
   const { KEEPSTONE_FIND, KEEPSTONES } = require('./furniture') as typeof import('./furniture')
   const low = () => 0.0001   // every roll comes in under the find chance
+  const high0 = () => () => 0.9999
   _resetProspecting()
   const k = mine('ather', 'ks-a', low, T0 + 1e9)
   ok(k.ok && k.drops.some(d => d.id === 'keepstone_ather'), 'keepstone: a lucky ather dig found no Ather Keepstone')
+  // ★ M547 (Alex 12-11: a trophy, never made): a broken mana seep finds the BASIC one (its raw shard set); a large seep's rare
+  // crystal comes with its own; a stone node never gives one
   _resetProspecting()
-  const r = mine('raw', 'ks-r', low, T0 + 1e9)
-  ok(r.ok && !r.drops.some(d => d.id in KEEPSTONES), 'keepstone: a raw node gave a Keepstone')
+  const r = mine('seep_s', 'ks-r', low, T0 + 1e9)
+  ok(r.ok && r.drops.some(d => d.id === 'keepstone'), 'keepstone: a lucky small seep found no basic Keepstone (M547)')
+  _resetProspecting()
+  const rl = mine('seep_l', 'ks-l', low, T0 + 1e9)
+  ok(rl.ok && rl.drops.some(d => d.id === 'keepstone_ather') && rl.drops.some(d => d.id === 'keepstone'), 'keepstone: a lucky large seep did not find its rare crystal set + its own (M547)')
+  _resetProspecting()
+  const st = mine('stone', 'ks-st', low, T0 + 1e9)
+  ok(st.ok && !st.drops.some(d => d.id in KEEPSTONES), 'keepstone: a stone node gave a Keepstone')
+  const { _forceKeepstoneRoll } = require('./prospecting') as typeof import('./prospecting')
+  _forceKeepstoneRoll(0.99); _resetProspecting()
+  { const v = mine('seep_s', 'ks-f', low, T0 + 1e9); ok(v.ok && !v.drops.some(d => d.id in KEEPSTONES), 'keepstone: the forced 0.99 roll still found one (check hook)') }
+  _forceKeepstoneRoll(0); _resetProspecting()
+  { const v = mine('seep_m', 'ks-g', high0(), T0 + 1e9); ok(v.ok && v.drops.some(d => d.id === 'keepstone'), 'keepstone: the forced 0 roll found none on a medium seep (check hook)') }
+  _forceKeepstoneRoll(null)
   const high = () => 0.9999
   _resetProspecting()
   const n = mine('ather', 'ks-n', high, T0 + 1e9)
   ok(n.ok && !n.drops.some(d => d.id in KEEPSTONES), 'keepstone: an unlucky dig found one anyway')
-  ok(Object.values(KEEPSTONE_FIND).every(c => c > 0 && c <= 0.1) && KEEPSTONE_FIND.ather_crystal > KEEPSTONE_FIND.violet_crystal, 'keepstone: find chances off (a find, not a farm; rarer crystal = likelier)')
+  ok(Object.values(KEEPSTONE_FIND).every(c => c > 0 && c <= 0.1) && KEEPSTONE_FIND.ather_crystal > KEEPSTONE_FIND.violet_crystal && KEEPSTONE_FIND.violet_crystal > KEEPSTONE_FIND.raw_mana_shard, 'keepstone: find chances off (a find, not a farm; rarer crystal = likelier)')
   ok(Object.keys(KEEPSTONE_FIND).every(c => Object.values(KEEPSTONES).some(v => v.crystal === c)), 'keepstone: a crystal can be found set but has no Keepstone item')
 }
 

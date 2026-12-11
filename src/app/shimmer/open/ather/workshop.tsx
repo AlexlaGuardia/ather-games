@@ -34,7 +34,7 @@ import {
   WALL_H, keepClear, tableAt, TABLE_ITEM, type Works, type Room, type RoomKind, type WorkNear,
   stationOf, setStation, stockItemFromBag, stockItemFromBank, craftAt, jobRuns, toWorld, pieceRect, pieceBoxes, pieceFloor, canPlacePiece, placePiece, planPiece, plannedAt, unplan, withPlanned, turnPiece, retireRooms, takeDownRoom, toggleOpen, type Piece,
   ROOM_STORE_SLOTS, ROOM_KEEPS, roomAccepts, roomStore, stockRoom, stockRoomFromBag, takeFromRoom, makeBaitAt, filetAt, benchCount, type StoreMove,
-  CHEST_W, CHEST_D, CHEST_H, KEEPSTONE, KEEPSTONE_RECIPE, makeKeepstone, makeKeepstoneFrom, shortOf, haveFor, payCost, pickUpChest, allChests, chestBox, chestsStanding, canPlaceChest, placeChest, canMoveStarter, moveStarter, starterChest, STARTER_ID, type Chest,
+  CHEST_W, CHEST_D, CHEST_H, KEEPSTONE, shortOf, haveFor, payCost, pickUpChest, allChests, chestBox, chestsStanding, canPlaceChest, placeChest, canMoveStarter, moveStarter, starterChest, STARTER_ID, type Chest,
 } from './rooms'
 import {
   MAX_CHESTS, CHEST_SLOTS, bankCap, bankUsed, bankView, BANK_TABS, deposit, depositBag, withdraw, loadBank, saveBank, freshBank,
@@ -1681,21 +1681,17 @@ export function WorkshopPanel({ near, owned, onClose }: { near: WorkNear; owned:
 // and beside it a strip of icons, one per thing the table builds. Tap an icon: its card drops down (what it is, what it
 // costs, a Build button lit once the bank + bag hold enough). Build lifts you too, with that thing on the pointer.
 // Costs pay from the Keepstone first (rooms.ts › payCost). Icons are placeholders until Alex draws them.
-type TablePick = 'keepstone' | RoomKind
-const TABLE_PICKS: readonly TablePick[] = ['keepstone', ...ROOM_ORDER.filter(k => !(k === 'alchemy' && ALC_LIVE))]   // the alchemy ROOM is retired once its furniture set is live (M57)
+// M547 (Alex 12-11, canon CANON_GAPS › M547): a Keepstone is a TROPHY, never made: no Keepstone pick here (found at seeps, the first comes with the plot)
+type TablePick = RoomKind
+const TABLE_PICKS: readonly TablePick[] = [...ROOM_ORDER.filter(k => !(k === 'alchemy' && ALC_LIVE))]   // the alchemy ROOM is retired once its furniture set is live (M57)
 const PICK_LOOK: Record<TablePick, { glyph: string; tint: string }> = {
-  keepstone: { glyph: '◆', tint: '#8fc6e8' }, rinnshop: { glyph: '≈', tint: '#5aa9c8' }, farm: { glyph: '❀', tint: '#6fae4f' }, cooking: { glyph: '♨', tint: '#d9774a' },
+  rinnshop: { glyph: '≈', tint: '#5aa9c8' }, farm: { glyph: '❀', tint: '#6fae4f' }, cooking: { glyph: '♨', tint: '#d9774a' },
   alchemy: { glyph: '⚗', tint: '#9a7ad8' }, smith: { glyph: '⚒', tint: '#77726c' }, carpentry: { glyph: '⌂', tint: '#b0884f' }, stonemason: { glyph: '▦', tint: '#a9a090' },
 }
-const pickName = (k: TablePick) => (k === 'keepstone' ? 'Keepstone' : ROOMS[k].name)
-const pickCost = (k: TablePick) => (k === 'keepstone' ? KEEPSTONE_RECIPE : ROOMS[k].cost)
+const pickName = (k: TablePick) => ROOMS[k].name
+const pickCost = (k: TablePick) => ROOMS[k].cost
 /** Can the table build this now? `state` drives the icon's dot and the card's button. */
 function pickState(k: TablePick, inv: Inv, bank: Bank, w: Works): { state: 'ready' | 'short' | 'built' | 'soon' | 'full'; note?: string } {
-  if (k === 'keepstone') {
-    if (chestsStanding(w) >= MAX_CHESTS) return { state: 'full', note: `${MAX_CHESTS} Keepstones stand. That is all a plot holds.` }
-    if (countOf(inv, KEEPSTONE) > 0) return { state: 'ready', note: `${countOf(inv, KEEPSTONE)} in the bag, ready to set.` }
-    return shortOf(KEEPSTONE_RECIPE, inv, bank) ? { state: 'short', note: 'Prospect blankstone and a mana shard in the Wilds.' } : { state: 'ready' }
-  }
   // M276 (Alex 11-29): up to ROOMS_PER_KIND of each room a plot; the card says how many stand until the plot is full
   const def = ROOMS[k], have = roomsOfKind(w, k), all = roomsAndPlanned(w, k)
   if (have >= ROOMS_PER_KIND) return { state: 'full', note: `${have} built. That is all a plot holds.` }
@@ -1704,18 +1700,9 @@ function pickState(k: TablePick, inv: Inv, bank: Bank, w: Works): { state: 'read
   const more = have ? `${have} built, room for ${ROOMS_PER_KIND - have} more. ` : ''
   return shortOf(def.cost, inv, bank) ? { state: 'short', note: `${more}Prune goldwood in the Wilds for logs.` } : { state: 'ready', ...(more ? { note: more.trim() } : {}) }
 }
-/** Build: lift into the flying planner with it on the pointer. A Keepstone is made first (bank-first) unless one is in the bag. */
+/** Build: lift into the flying planner with it on the pointer. (A Keepstone is set from the hand, M45; never made, M547.) */
 function buildPick(k: TablePick): boolean {
-  if (k !== 'keepstone') { startBuild({ kind: k, q: 0 }); hudSay(`Planning the ${ROOMS[k].name} · click (or Place) sets it · R turns · Esc cancels`, 'info', 8); return true }
-  if (chestsStanding(getW()) >= MAX_CHESTS) { hudSay(`${MAX_CHESTS} Keepstones already stand.`, 'info'); return false }
-  if (countOf(getInv(), KEEPSTONE) < 1) {
-    const m = makeKeepstoneFrom(getInv(), getB())
-    if (!m) { hudSay(shortOf(KEEPSTONE_RECIPE, getInv(), getB()) ? 'Prospect blankstone and a mana shard in the Wilds.' : 'No room in the bag.', 'info'); return false }
-    setInv(m.inv); if (m.bank) setBank(m.bank)
-  }
-  startBuild({ kind: 'chest', item: KEEPSTONE, q: 0 })
-  hudSay('Setting a Keepstone · click (or Place) sets it · R turns · Esc cancels', 'info', 8)
-  return true
+  startBuild({ kind: k, q: 0 }); hudSay(`Planning the ${ROOMS[k].name} · click (or Place) sets it · R turns · Esc cancels`, 'info', 8); return true
 }
 
 /** The icon strip: scrolls sideways; the open icon is ringed; a green dot = buildable now. */
@@ -1744,9 +1731,8 @@ function BuildStrip({ sel, onSel, size = 56 }: { sel: TablePick | null; onSel: (
 function BuildCard({ k, onBuilt }: { k: TablePick; onBuilt: () => void }) {
   const inv = useInv(), bank = useBank(), w = useWorks()
   const st = pickState(k, inv, bank, w), cost = pickCost(k)
-  const blurb = k === 'keepstone' ? `Every Keepstone opens the one bank, shared by all your keepers. Each adds ${CHEST_SLOTS} slots.` : ROOMS[k].blurb
-  const size = k === 'keepstone' ? `${chestsStanding(w)} of ${MAX_CHESTS} standing` : `${ROOMS[k].w}×${ROOMS[k].d} m · ${Math.round(ROOMS[k].raiseMs / 1000)} s to raise`
-  const inBag = k === 'keepstone' && countOf(inv, KEEPSTONE) > 0
+  const blurb = ROOMS[k].blurb
+  const size = `${ROOMS[k].w}×${ROOMS[k].d} m · ${Math.round(ROOMS[k].raiseMs / 1000)} s to raise`
   return (
     <div data-build-card={k} style={{ padding: '10px 12px', borderRadius: 12, background: 'rgba(255,250,235,.7)', boxShadow: `inset 0 0 0 1px ${H.rule}`, display: 'grid', gap: 6 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
@@ -1754,7 +1740,7 @@ function BuildCard({ k, onBuilt }: { k: TablePick; onBuilt: () => void }) {
         <span style={lab}>{size}</span>
       </div>
       <div style={{ fontSize: 12.5, color: H.inkSoft, lineHeight: 1.35 }}>{blurb}</div>
-      {!inBag && (
+      {(
         <div style={{ display: 'grid', gap: 2 }}>
           {cost.map(c => {
             const fromBank = bankCount(bank, c.id), have = haveFor(inv, bank, c.id), okc = have >= c.n
@@ -1771,7 +1757,7 @@ function BuildCard({ k, onBuilt }: { k: TablePick; onBuilt: () => void }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 12, color: H.inkSoft, flex: 1 }}>{st.note ?? (st.state === 'ready' ? 'The Keepstone pays first, the bag tops up.' : '')}</span>
         {(st.state === 'ready' || st.state === 'short') && (
-          <span data-act="build"><HearthButton primary disabled={!(st.state === 'ready' || (st.state === 'short' && k !== 'keepstone'))} onClick={() => { if (buildPick(k)) onBuilt() }}>{inBag ? 'Set' : 'Build'}</HearthButton></span>
+          <span data-act="build"><HearthButton primary disabled={!(st.state === 'ready' || st.state === 'short')} onClick={() => { if (buildPick(k)) onBuilt() }}>Build</HearthButton></span>
         )}
       </div>
     </div>
