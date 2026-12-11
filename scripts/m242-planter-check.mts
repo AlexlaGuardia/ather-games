@@ -83,7 +83,11 @@ const pieces = async () => ((await read('open.works.v1'))?.pieces ?? []) as Pc[]
 const card = () => p.evaluate(() => { const e = document.querySelector('[data-panel="piece"]'), g = e?.querySelector('[data-sapling-box]')
   return { open: !!e, title: e?.querySelector('h1,h2,h3,[data-title]')?.textContent?.trim() ?? '', box: g?.getAttribute('data-sapling-box') ?? '', sap: g?.getAttribute('data-sapling') ?? '', exp: g?.getAttribute('data-exp') ?? '',
     tag: g?.querySelector('[data-box-tag]')?.textContent?.trim() ?? '', ripe: g?.getAttribute('data-ripe') ?? '', plants: [...(e?.querySelectorAll('[data-act="plant-sapling"]') ?? [])].map(x => x.getAttribute('data-sapling')), text: g?.textContent?.trim() ?? '' } })
-const closeCard = async () => { await p.keyboard.press('Escape'); await sleep(600); if (await p.evaluate(() => !!document.querySelector('[data-panel="piece"]'))) { await p.evaluate(() => (document.querySelector('[data-panel="piece"] button[aria-label="Close"]') as HTMLElement | null)?.click()); await sleep(500) } }
+// M446 s6: an Esc with NOTHING open opens Options (shared/esc-options.ts), which then eats the next E / covers the hotbar. So Esc only
+// when a card is up (punchOff already closed it with its own Esc), and an Options that did open is closed again.
+const closeCard = async () => { if (await p.evaluate(() => !!document.querySelector('[data-panel="piece"]'))) { await p.keyboard.press('Escape'); await sleep(600) }
+  if (await p.evaluate(() => !!document.querySelector('[data-panel="options"]'))) { await p.keyboard.press('Escape'); await sleep(500) }
+  if (await p.evaluate(() => !!document.querySelector('[data-panel="piece"]'))) { await p.evaluate(() => (document.querySelector('[data-panel="piece"] button[aria-label="Close"]') as HTMLElement | null)?.click()); await sleep(500) } }
 const openBox = async (pc: Pc) => {
   for (let t = 0; t < 4; t++) {
     await useAt(pc.x, pc.z, 0.3)
