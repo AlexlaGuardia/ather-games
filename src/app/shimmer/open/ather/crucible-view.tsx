@@ -10,7 +10,7 @@ import { seatMatch, stepSquads, squadSummary, crucibleSquads } from './crucible-
 import { newArena, setArena, activeArena, stepArena, BODY_HP } from './crucible-pvp'   // BETA M493 s5
 import { matchCode, matchSearch, squadWish } from './crucible-match'   // BETA M493 s6
 import { newMatchNet, tickMatchNet, closeMatchNet, matchRead, matchStartMs } from './crucible-match-net'
-import { airlockTune, airlockAt, shutGates, setGates, stairOpen, setAirlockLive, airlockLive, clockLine, type AirlockState } from './crucible-airlock'   // BETA M493 s12
+import { airlockTune, airlockAt, shutGates, setGates, stairOpen, setAirlockLive, airlockLive, clockLine, hatchTrim, HATCH_PLATE, TRIM_COL, type AirlockState } from './crucible-airlock'   // BETA M493 s12
 import { pressureStep } from './crucible-pvp'
 
 const TINT: Record<CruciblePartKind, string> = {
@@ -121,14 +121,29 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
   const clock = useRef<AirlockState | null>(null)
   const skew = useRef(0)   // automation only (probe.jump): seconds added to the clock
   const gatesRef = useRef<THREE.InstancedMesh>(null)
+  // s12b: the hatch trim (frame, hazard blocks, split + leaf seams, bolts; both faces), ONE more draw call, shown with its hatch
+  const trimRef = useRef<THREE.InstancedMesh>(null)
+  const trim = useMemo(() => c.stairs.flatMap((s, si) => hatchTrim(s.hatch).map(b => ({ si, b }))), [c])
+  // s12b: the plate is LIGHTER than the deck (a shut hatch, not a pit) and lifted by a little emissive so its underside never reads black
+  const gateMat = useMemo(() => new THREE.MeshLambertMaterial({ color: HATCH_PLATE, emissive: '#3a362f', flatShading: true }), [])
+  // the trim is unlit (graybox paint: the hazard rim reads the same from the dark room under the hatch as from the deck)
+  const trimMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffffff' }), [])
   const drawGates = () => {
     const g = gatesRef.current; if (!g) return
+    const shut = c.stairs.map(s => c.gates.some(p => p.x0 === s.hatch.x0 && p.z0 === s.hatch.z0 && p.level === s.level + 1))
     c.stairs.forEach((s, i) => {
-      const on = c.gates.some(p => p.x0 === s.hatch.x0 && p.z0 === s.hatch.z0 && p.level === s.level + 1)
+      const on = shut[i]
       o.position.set(s.hatch.x0, s.hatch.y0, s.hatch.z0); o.rotation.set(0, 0, 0)
       o.scale.set(on ? s.hatch.x1 - s.hatch.x0 : 0, on ? s.hatch.y1 - s.hatch.y0 + 0.04 : 0, on ? s.hatch.z1 - s.hatch.z0 : 0); o.updateMatrix(); g.setMatrixAt(i, o.matrix)
     })
     g.instanceMatrix.needsUpdate = true; g.computeBoundingSphere()
+    const t = trimRef.current; if (!t) return
+    trim.forEach(({ si, b }, i) => {
+      const on = shut[si]
+      o.position.set(b.x0, b.y0, b.z0); o.rotation.set(0, 0, 0)
+      o.scale.set(on ? b.x1 - b.x0 : 0, on ? b.y1 - b.y0 : 0, on ? b.z1 - b.z0 : 0); o.updateMatrix(); t.setMatrixAt(i, o.matrix)
+    })
+    t.instanceMatrix.needsUpdate = true; t.computeBoundingSphere()
   }
   useEffect(() => () => { setAirlockLive(null); setGates(c, []) }, [c])
   useFrame((_, delta) => {
@@ -164,17 +179,25 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
       // s12 (scripts/m493-airlock-check.mts): the clock, the shut airlocks, the pressure; jump = automation only (adds seconds)
       clock: () => { const st = clock.current; return st && { on: tune.on, tune, elapsed: st.elapsed, glyph: st.glyph, floors: st.floors,
         line: [0, 1, 2, 3].map(l => clockLine(st, l, tune)), gates: c.gates.map(g => ({ level: g.level, x0: g.x0, x1: g.x1, y0: g.y0, y1: g.y1, z0: g.z0, z1: g.z1 })),
-        hatches: c.stairs.map(s => ({ level: s.level, ...s.hatch })), pressureDowns: arena.pressureDowns, live: !!airlockLive() } },
+        hatches: c.stairs.map(s => ({ level: s.level, ...s.hatch })), pressureDowns: arena.pressureDowns, live: !!airlockLive(),
+        // s12b: trim instances drawn (non-zero scale) of the total, and the plate colour (a shut hatch, not a pit)
+        trim: (() => { const t = trimRef.current, m = new THREE.Matrix4(), v = new THREE.Vector3(); let shown = 0
+          if (t) for (let i = 0; i < t.count; i++) { t.getMatrixAt(i, m); v.setFromMatrixScale(m); if (v.x * v.y * v.z > 0) shown++ }
+          return { shown, total: trim.length, perHatch: c.stairs.length ? trim.length / c.stairs.length : 0, plate: '#' + gateMat.color.getHexString() } })() } },
       jump: (s: number) => { skew.current += s; return skew.current } }
     return () => { delete w.__crucibleSquads }
-  }, [match, gl, arena, net, c, tune])
-  const gateMat = useMemo(() => new THREE.MeshLambertMaterial({ color: '#4a4640', flatShading: true }), [])
-  useEffect(() => () => gateMat.dispose(), [gateMat])
-  useLayoutEffect(() => { drawGates() }, [c])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [match, gl, arena, net, c, tune, trim, gateMat])
+  useEffect(() => () => { gateMat.dispose(); trimMat.dispose() }, [gateMat, trimMat])
+  useLayoutEffect(() => {
+    const t = trimRef.current
+    if (t) { const col = new THREE.Color(); trim.forEach(({ b }, i) => t.setColorAt(i, col.set(TRIM_COL[b.kind]))); if (t.instanceColor) t.instanceColor.needsUpdate = true }
+    drawGates()
+  }, [c, trim])   // eslint-disable-line react-hooks/exhaustive-deps
   return <>
     <instancedMesh ref={ref} args={[geo, mat, net ? match.bots.length : bots.length]} frustumCulled={false} name="m493-squads" />
     {/* s12: the airlocks, one box per stair, scaled to nothing while open (ONE draw call, the unit cube of the floor mesh) */}
     {tune.on && <instancedMesh ref={gatesRef} args={[gateGeo, gateMat, c.stairs.length]} frustumCulled={false} name="m493-airlocks" />}
+    {tune.on && <instancedMesh ref={trimRef} args={[gateGeo, trimMat, trim.length]} frustumCulled={false} name="m493-airlock-trim" />}
   </>
 }
 

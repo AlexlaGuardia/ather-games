@@ -11,6 +11,9 @@
 //   a6 bots: no bot standing on the City at the seal climbs off it afterwards (20 game s); the pressure is taking them
 //   a7 control &clock=0: no clock, no airlock words on the status line
 //   a8 0 page errors
+//   s12b: the four CRU_CLOCK_UI strings are lark 12-10e SIGNED (read from the canon file, word for word): w1 'glyph fades in m:ss'
+//      (glyph hold), w2 'airlocks close in m:ss' (open), w3 'airlocks closing — m:ss' (tail), w4 'shut — pressure dropping' (sealed);
+//      t1 open = no hatch trim drawn, t2 shut = every shut hatch's trim drawn (frame, hazard, seams, bolts; both faces), plate lighter than the deck
 //   shots -> docs/looks/m493-s12-<date>/ (OPEN them)
 //   npx tsx scripts/m493-airlock-check.mts [--url https://ather.games] [--out docs/looks/m493-s12-2026-12-11] [--gl d3d12]
 import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
@@ -18,7 +21,7 @@ import { mkdirSync, existsSync, readFileSync } from 'node:fs'
 import { installGameClock, waitFor, waitGameSeconds, walkUntilNoProgress } from './lib/game-time.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', `docs/looks/m493-s12-${new Date().toISOString().slice(0, 10)}`)
+const url = flag('--url', 'https://ather.games'), out = flag('--out', `docs/looks/m493-s12b-${new Date().toISOString().slice(0, 10)}`)
 const GL = flag('--gl', 'swiftshader')
 const glArgs = GL === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const glEnv = GL === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
@@ -26,6 +29,12 @@ const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec
 if (!KEY) { console.log('no OWNER_KEY (env or .env)'); process.exit(2) }
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+// s12b: the signed CRU_CLOCK_UI MAIN strings (canon is on this box; the EliteDesk run passes CANON_1210E= the path or falls back to the literal)
+const CANON = process.env.CANON_1210E ?? '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-10e.md'
+const SIGNED = ['glyph fades in m:ss', 'airlocks close in m:ss', 'airlocks closing — m:ss', 'shut — pressure dropping']
+if (existsSync(CANON)) { const b = readFileSync(CANON, 'utf8'); SIGNED.forEach((t, i) => { const m = b.match(new RegExp('^\\| ' + (i + 1) + ' \\|(?:[^|]*\\|){3} `([^`]+)` \\|', 'm')); if (!m || m[1] !== t) { console.log(`canon row ${i + 1} drifted: "${m?.[1]}" vs "${t}"`); process.exit(2) } }); console.log('  canon 12-10e read: 4 MAIN strings match') }
+const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const RX = SIGNED.map(t => new RegExp(esc(t).replace('m:ss', '\\d+:\\d\\d')))
 let fails = 0
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const errs: string[] = []
@@ -94,7 +103,14 @@ ok(k0.on && F === 300 && k0.floors[0].phase !== 'sealed' && !k0.floors[0].shut &
 // stand on the City at pad 0 and read the line
 await p.evaluate((x: number, z: number, yw: number, y: number) => (window as any).__ather.tp(x, z, yw, y), C.pads[0].x, C.pads[0].z, C.pads[0].yaw, C.y + 0.2)
 await waitGameSeconds(clk, 3)
-{ const s = await status(p); ok(/Pyramid Zero · City · (released in|airlocks seal in) \d+:\d\d/.test(s), `a1. status line counts: "${s.slice(0, 100)}"`) }
+{ const s = await status(p); ok(/Pyramid Zero · City · /.test(s) && (RX[0].test(s) || RX[1].test(s)), `a1. status line counts: "${s.slice(0, 100)}"`) }
+// w1: back into the glyph hold (skew the clock to 5 s in), read the line, then return to where it was
+{ const k = await clockOf(p); const back = 5 - k.elapsed
+  await p.evaluate((s: number) => (window as any).__crucibleSquads.jump(s), back); await waitGameSeconds(clk, 1)
+  const s = await status(p); ok(/Pyramid Zero · City · glyph fades in 0:1\d/.test(s) && RX[0].test(s), `w1. glyph hold line (signed "${SIGNED[0]}"): "${s.slice(0, 100)}"`)
+  await p.evaluate((s: number) => (window as any).__crucibleSquads.jump(s), -back); await waitGameSeconds(clk, 1)
+  const s2 = await status(p); ok(/Pyramid Zero · City · airlocks close in [45]:\d\d/.test(s2) && RX[1].test(s2), `w2. open line (signed "${SIGNED[1]}"): "${s2.slice(0, 100)}"`)
+  const t = (await clockOf(p)).trim; ok(t && t.shown === 0 && t.total > 0, `t1. open: no hatch trim drawn ${JSON.stringify(t)}`) }
 await shot(C.pads[0].x, C.y + 1.6, C.pads[0].z, C.pads[0].yaw, 0.02, 'a-city-pad0-clock.jpg')
 
 // the stair pad 0 climbs first
@@ -132,6 +148,12 @@ const hx = (H0.x0 + H0.x1) / 2, hz = (H0.z0 + H0.z1) / 2
 const eyeOff = 9
 await shot(hx + eyeOff, C.floors[1].y + 3, hz + eyeOff, yawTo(hx + eyeOff, hz + eyeOff, hx, hz), -0.45, 'b-airlock-open-from-dawn.jpg')
 
+// w3: the City's sealing tail (stand on the City, jump to 40 s before the seal)
+await p.evaluate((x: number, z: number, yw: number, y: number) => (window as any).__ather.tp(x, z, yw, y), C.pads[0].x, C.pads[0].z, C.pads[0].yaw, C.y + 0.2)
+k0 = await clockOf(p)
+await p.evaluate((s: number) => (window as any).__crucibleSquads.jump(s), G + F - 40 - k0.elapsed)
+await waitGameSeconds(clk, 1)
+{ const s = await status(p); ok(/Pyramid Zero · City · airlocks closing — 0:[34]\d/.test(s) && RX[2].test(s), `w3. tail line (signed "${SIGNED[2]}"): "${s.slice(0, 100)}"`) }
 // a3 jump past the City's seal
 k0 = await clockOf(p)
 await p.evaluate((s: number) => (window as any).__crucibleSquads.jump(s), G + F + 2 - k0.elapsed)
@@ -140,6 +162,8 @@ const k1 = await clockOf(p)
 ok(k1.floors[0].shut && k1.gates.length === 8 && k1.gates.every((g: Hatch) => g.level === 1) && !k1.floors[1].shut, `a3. City sealed: elapsed ${k1.elapsed.toFixed(1)}, gates ${k1.gates.length}, Dawn ${k1.floors[1].phase}`)
 const drawn = await p.evaluate(() => { const w = window as any; let n = 0; w.__ather?.scene?.()?.traverse?.((o: any) => { if (o.name === 'm493-airlocks') n = o.count }); return n })
 console.log(`  airlock mesh instances ${drawn}`)
+{ const t = k1.trim, lum = (h: string) => { const v = parseInt(h.slice(1), 16); return 0.2126 * (v >> 16) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255) }
+  ok(t && t.perHatch >= 40 && t.shown === 8 * t.perHatch && lum(t.plate) > lum('#8d8f94'), `t2. shut: every shut hatch's trim drawn + plate lighter than the deck ${JSON.stringify(t)}`) }
 const solid = await p.evaluate((h: Hatch) => (window as any).__crucible.at((h.x0 + h.x1) / 2, h.y1 - 1, (h.z0 + h.z1) / 2, 0.1), H0) as string[]
 ok(solid.includes('door'), `a3. the shut airlock is solid (${JSON.stringify(solid)})`)
 const botsAtSeal = await p.evaluate(() => (window as any).__crucibleSquads.pvp().bodies) as { id: string; level: number; y: number; down: boolean; hp: number }[]
@@ -147,7 +171,7 @@ const botsAtSeal = await p.evaluate(() => (window as any).__crucibleSquads.pvp()
 await p.evaluate((x: number, z: number, yw: number, y: number) => (window as any).__ather.tp(x, z, yw, y), C.pads[0].x, C.pads[0].z, C.pads[0].yaw, C.y + 0.2)
 await p.evaluate(() => { const k = (window as any).__ather.combat?.()?.keeper; if (k) { k.maxHp = 1e6; k.hp = 1e6 } })
 await waitGameSeconds(clk, 2)
-{ const s = await status(p); ok(/Pyramid Zero · City · sealed · pressure dropping/.test(s), `a3. City line: "${s.slice(0, 100)}"`) }
+{ const s = await status(p); ok(/Pyramid Zero · City · shut — pressure dropping/.test(s) && RX[3].test(s), `a3/w4. City sealed line (signed "${SIGNED[3]}"): "${s.slice(0, 100)}"`) }
 { const h0 = await hpOf(p); await waitGameSeconds(clk, 6); const h1 = await hpOf(p)
   ok(h0 !== null && h1 !== null && h0 - h1 >= 10, `a3. the pressure takes the keeper on the sealed City: hp ${h0} -> ${h1} in 6 game s`) }
 await shot(C.pads[0].x, C.y + 1.6, C.pads[0].z, C.pads[0].yaw, 0.02, 'c-city-sealed-line.jpg')
@@ -160,7 +184,7 @@ await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp
 await waitGameSeconds(clk, 4)
 { const s = await p.evaluate(() => (window as any).__ather.state()) as { py: number }; const st = await status(p)
   ok(Math.abs(s.py - C.floors[1].y) < 0.6, `a5. on the shut airlock from above the keeper stays on the Dawn (py ${s.py.toFixed(2)})`)
-  ok(/Pyramid Zero · Dawn · airlocks seal in \d+:\d\d/.test(st), `a5. Dawn line still counting: "${st.slice(0, 100)}"`) }
+  ok(/Pyramid Zero · Dawn · /.test(st) && RX[1].test(st), `a5. Dawn line still counting: "${st.slice(0, 100)}"`) }
 // a6 bots
 await waitGameSeconds(clk, 20)
 { const now = await p.evaluate(() => (window as any).__crucibleSquads.pvp().bodies) as { id: string; level: number; down: boolean; hp: number }[]
@@ -180,7 +204,7 @@ await p.close()
   await waitGameSeconds(gc, 5)
   const k = await g.evaluate(() => (window as any).__crucibleSquads?.clock?.() ?? null)
   const s = await status(g)
-  ok(k === null && /Pyramid Zero/.test(s) && !/airlock|released|sealed/.test(s), `a7. &clock=0: clock ${JSON.stringify(k)}, status "${s.slice(0, 80)}"`)
+  ok(k === null && /Pyramid Zero/.test(s) && !/airlock|released|sealed|glyph|shut/.test(s), `a7. &clock=0: clock ${JSON.stringify(k)}, status "${s.slice(0, 80)}"`)
   await g.close()
 }
 ok(errs.length === 0, `a8. no page errors${errs.length ? ': ' + errs.slice(0, 4).join(' | ') : ''}`)

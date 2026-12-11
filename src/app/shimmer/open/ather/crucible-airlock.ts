@@ -73,15 +73,60 @@ export function sealIn(st: AirlockState, level: number, tune: ClockTune = DEFAUL
   return f.phase === 'pending' ? f.endsIn + tune.floorSec : f.phase === 'open' ? f.endsIn + warn : f.endsIn
 }
 
-/** the HUD's clock words for the floor the keeper stands on (plain functional labels, @lark may reword: CRU_CLOCK_UI) */
+/** the HUD's clock words for the floor the keeper stands on (CRU_CLOCK_UI: lark 12-10e SIGNED by Alex, athernyx 5af3b01; Throne bare m:ss + 'time' stay placeholders) */
 export function clockLine(st: AirlockState, level: number, tune: ClockTune = DEFAULT_TUNE): string {
-  if (st.glyph) return `released in ${mmss(st.glyphIn)}`
+  if (st.glyph) return `glyph fades in ${mmss(st.glyphIn)}`
   const f = st.floors[level]
   if (!f || f.phase === 'none') return ''
   if (!SEALS[level]) return f.phase === 'sealed' ? 'time' : mmss(sealIn(st, level, tune))
-  if (f.phase === 'sealing') return `airlocks sealing ${mmss(f.endsIn)}`
-  if (f.phase === 'sealed') return 'sealed · pressure dropping'
-  return `airlocks seal in ${mmss(sealIn(st, level, tune))}`
+  if (f.phase === 'sealing') return `airlocks closing — ${mmss(f.endsIn)}`
+  if (f.phase === 'sealed') return 'shut — pressure dropping'
+  return `airlocks close in ${mmss(sealIn(st, level, tune))}`
+}
+
+// ── s12b: a SHUT airlock reads as a closed HATCH, not a pit (review s12 point 3). Graybox trim in the Crucible's palette, drawn on
+//    BOTH faces (the deck above and the underside the stair climbs into): a dark frame round the rim with gold hazard blocks on it,
+//    the split seam down the long axis (two leaves), cross seams every leaf panel, and a row of bolts each side of the split. ──
+export type TrimKind = 'frame' | 'hazard' | 'seam' | 'bolt'
+export interface TrimBox { kind: TrimKind; x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
+/** colours (the body plate is HATCH_PLATE, lighter than the deck slab so a shut hatch never reads as a hole) */
+export const HATCH_PLATE = '#a29c8e'
+export const TRIM_COL: Record<TrimKind, string> = { frame: '#34312c', hazard: '#c9a640', seam: '#1e1d1b', bolt: '#cfc8b8' }
+export const TRIM = { rim: 0.45, haz: 1.2, seam: 0.14, bolt: 0.2, boltStep: 1.5, panel: 7.5, lift: 0.06 }
+export function hatchTrim(h: { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }): TrimBox[] {
+  const out: TrimBox[] = []
+  const alongX = h.x1 - h.x0 >= h.z1 - h.z0
+  // work in (a = long axis, b = short axis) and map back
+  const a0 = alongX ? h.x0 : h.z0, a1 = alongX ? h.x1 : h.z1, b0 = alongX ? h.z0 : h.x0, b1 = alongX ? h.z1 : h.x1
+  const bm = (b0 + b1) / 2, R = TRIM.rim, L = TRIM.lift
+  for (const face of [1, -1] as const) {
+    // top face: from the deck up; underside: from the hatch bottom down
+    const base = face === 1 ? h.y1 + 0.04 : h.y0
+    const put = (kind: TrimKind, pa0: number, pa1: number, pb0: number, pb1: number, t: number) => {
+      const y0 = face === 1 ? base : base - t, y1 = face === 1 ? base + t : base
+      out.push(alongX ? { kind, x0: pa0, x1: pa1, z0: pb0, z1: pb1, y0, y1 } : { kind, x0: pb0, x1: pb1, z0: pa0, z1: pa1, y0, y1 })
+    }
+    // the frame (dark) round the rim
+    put('frame', a0, a1, b0, b0 + R, L); put('frame', a0, a1, b1 - R, b1, L)
+    put('frame', a0, a0 + R, b0 + R, b1 - R, L); put('frame', a1 - R, a1, b0 + R, b1 - R, L)
+    // hazard blocks on the frame: every other HAZ-long run, a hair proud of it (dark frame shows between = the stripes)
+    const H = TRIM.haz
+    for (let a = a0, i = 0; a < a1 - 1e-6; a += H, i++) if (i % 2 === 0) {
+      const e = Math.min(a + H, a1); put('hazard', a, e, b0, b0 + R, L + 0.02); put('hazard', a, e, b1 - R, b1, L + 0.02)
+    }
+    for (let b = b0 + R, i = 1; b < b1 - R - 1e-6; b += H, i++) if (i % 2 === 0) {
+      const e = Math.min(b + H, b1 - R); put('hazard', a0, a0 + R, b, e, L + 0.02); put('hazard', a1 - R, a1, b, e, L + 0.02)
+    }
+    // the split (two leaves meet down the long axis) + cross seams between leaf panels
+    put('seam', a0 + R, a1 - R, bm - TRIM.seam / 2, bm + TRIM.seam / 2, L - 0.02)
+    const np = Math.max(1, Math.round((a1 - a0) / TRIM.panel))
+    for (let k = 1; k < np; k++) { const a = a0 + (k * (a1 - a0)) / np; put('seam', a - TRIM.seam / 2, a + TRIM.seam / 2, b0 + R, b1 - R, L - 0.02) }
+    // bolts: a row each side of the split
+    const B = TRIM.bolt, off = 0.5
+    for (let a = a0 + R + TRIM.boltStep / 2; a < a1 - R - B; a += TRIM.boltStep)
+      for (const b of [bm - off - B, bm + off]) put('bolt', a, a + B, b, b + B, L + 0.04)
+  }
+  return out
 }
 
 export { TUNING as PHASE_TUNING }

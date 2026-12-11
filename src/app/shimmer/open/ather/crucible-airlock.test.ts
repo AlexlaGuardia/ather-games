@@ -1,5 +1,5 @@
 // BETA M493 s12: the airlock clock. Run: npx tsx src/app/shimmer/open/ather/crucible-airlock.test.ts
-import { airlockTune, airlockAt, shutGates, setGates, stairOpen, clockLine, sealIn, SEALS } from './crucible-airlock'
+import { airlockTune, airlockAt, shutGates, setGates, stairOpen, clockLine, sealIn, SEALS, hatchTrim, HATCH_PLATE, TRIM_COL } from './crucible-airlock'
 import { buildCrucible, walkGrid, climbRoute, CRUCIBLE_SEED, AIRLOCK_DEPTH, type WalkGrid } from './crucible-map'
 import { seatMatch, stepSquads } from './crucible-squads'
 import { newArena, pressureStep, takeKeeperPressure, BODY_HP } from './crucible-pvp'
@@ -7,6 +7,8 @@ import { crucibleWhere } from './crucible-zone'
 import { DEFAULT_TUNE, TUNING } from '../../play3d/crucible-phases'
 import { CLIMB_MAX_RISE } from '../shared/locomotion'
 
+import { readFileSync } from 'node:fs'
+const mmssT = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
 let pass = 0
 const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
@@ -33,21 +35,49 @@ ok(SEALS[0] && SEALS[1] && !SEALS[2] && !SEALS[3], 'SEALS = City + Dawn only')
 { const t = airlockTune('?floorSec=60'); ok(!airlockAt(G + 59, t).floors[0].shut && airlockAt(G + 60.1, t).floors[0].shut, 'floorSec=60 seals the City at glyph + 60') }
 
 // ── the clock words: count to the SEAL in every phase ──
-ok(clockLine(airlockAt(5), 0) === 'released in 0:15', `glyph line "${clockLine(airlockAt(5), 0)}"`)
-ok(clockLine(airlockAt(G), 0) === 'airlocks seal in 5:00', `City at release "${clockLine(airlockAt(G), 0)}"`)
-ok(clockLine(airlockAt(G + F - W + 5), 0) === 'airlocks sealing 0:40', `City sealing "${clockLine(airlockAt(G + F - W + 5), 0)}"`)
-ok(clockLine(airlockAt(G + F + 2), 0) === 'sealed · pressure dropping', 'City sealed line')
-ok(clockLine(airlockAt(G + 100), 1) === 'airlocks seal in 8:20', `Dawn early (pending) counts to ITS seal "${clockLine(airlockAt(G + 100), 1)}"`)
+ok(clockLine(airlockAt(5), 0) === 'glyph fades in 0:15', `glyph line "${clockLine(airlockAt(5), 0)}"`)
+ok(clockLine(airlockAt(G), 0) === 'airlocks close in 5:00', `City at release "${clockLine(airlockAt(G), 0)}"`)
+ok(clockLine(airlockAt(G + F - W + 5), 0) === 'airlocks closing — 0:40', `City sealing "${clockLine(airlockAt(G + F - W + 5), 0)}"`)
+ok(clockLine(airlockAt(G + F + 2), 0) === 'shut — pressure dropping', 'City sealed line')
+ok(clockLine(airlockAt(G + 100), 1) === 'airlocks close in 8:20', `Dawn early (pending) counts to ITS seal "${clockLine(airlockAt(G + 100), 1)}"`)
 ok(clockLine(airlockAt(G + 100), 2) === '13:20' && clockLine(airlockAt(G + 3 * F + 5), 2) === 'time', 'Throne: its time, no airlock words')
 for (const e of [G + 1, G + 77, G + F - W + 3, G + F + 30, G + 2 * F - 10]) for (const l of [0, 1, 2]) {
   const s = airlockAt(e), want = Math.max(0, G + (l + 1) * F - e)
   ok(Math.abs(sealIn(s, l) - want) < 1e-6, `sealIn floor ${l} at ${e}: ${sealIn(s, l)} != ${want}`)
 }
+// s12b: the four CRU_CLOCK_UI MAIN strings are lark 12-10e SIGNED (athernyx 5af3b01), word for word from the canon file
+{ const batch = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-10e.md', 'utf8')
+  ok(/SIGNED by Alex 2026-12-10: ALL MAIN/.test(batch), 'batch 12-10e not signed ALL MAIN')
+  const main = (row: number) => { const m = batch.match(new RegExp('^\\| ' + row + ' \\|(?:[^|]*\\|){3} `([^`]+)` \\|', 'm')); return m ? m[1] : '?' }
+  const fill = (t: string, v: string) => t.replace('m:ss', v)
+  ok(clockLine(airlockAt(5), 0) === fill(main(1), '0:15'), `row 1 not canon "${main(1)}"`)
+  ok(clockLine(airlockAt(G), 0) === fill(main(2), '5:00'), `row 2 not canon "${main(2)}"`)
+  ok(clockLine(airlockAt(G + F - W + 5), 0) === fill(main(3), '0:40'), `row 3 not canon "${main(3)}"`)
+  ok(clockLine(airlockAt(G + F + 2), 0) === main(4), `row 4 not canon "${main(4)}"`)
+  ok(clockLine(airlockAt(G + 2 * F - W + 1), 1) === fill(main(3), mmssT(W - 1)) && clockLine(airlockAt(G + 2 * F + 3), 1) === main(4), 'Dawn uses the same signed words') }
 // the status line carries it; no clock = the s9 line exactly
 { const fl = [{ level: 0, y: 0, x0: -10, x1: 10, z0: -10, z1: 10 }]
   ok(crucibleWhere(fl, 0, 0, 0) === 'Pyramid Zero · City', 's9 line changed without a clock')
   ok(crucibleWhere(fl, 0, 0, 0, () => 'airlocks seal in 4:00') === 'Pyramid Zero · City · airlocks seal in 4:00', 'clock not appended')
   ok(crucibleWhere(fl, 0, 0, 0, () => '') === 'Pyramid Zero · City', 'an empty clock adds a dot') }
+
+// ── s12b: a shut airlock reads as a closed HATCH (review s12 point 3): trim on BOTH faces, inside the opening, plate lighter than a pit ──
+{ const cm = buildCrucible(CRUCIBLE_SEED, { x: -300, z: 300, y: 140 })
+  const lum = (h: string) => { const v = parseInt(h.slice(1), 16); return 0.2126 * (v >> 16) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255) }
+  ok(lum(HATCH_PLATE) > lum('#8d8f94'), `plate ${HATCH_PLATE} not lighter than the deck slab`)
+  ok(lum(TRIM_COL.hazard) > lum(TRIM_COL.frame) + 80, 'hazard blocks do not stand off the frame')
+  for (const s of cm.stairs) {
+    const h = s.hatch, t = hatchTrim(h), top = t.filter(b => b.y0 >= h.y1), under = t.filter(b => b.y1 <= h.y0)
+    ok(top.length + under.length === t.length && top.length === under.length, `hatch ${s.level}/${s.chamber}: trim not split evenly top ${top.length} / under ${under.length} / ${t.length}`)
+    for (const face of [top, under]) for (const k of ['frame', 'hazard', 'seam', 'bolt'] as const)
+      ok(face.filter(b => b.kind === k).length >= (k === 'frame' ? 4 : k === 'seam' ? 2 : 6), `hatch ${s.level}/${s.chamber}: too few ${k} on a face`)
+    ok(t.every(b => b.x0 >= h.x0 - 1e-9 && b.x1 <= h.x1 + 1e-9 && b.z0 >= h.z0 - 1e-9 && b.z1 <= h.z1 + 1e-9 && b.x1 > b.x0 && b.z1 > b.z0 && b.y1 > b.y0),
+      `hatch ${s.level}/${s.chamber}: trim box outside the opening or empty`)
+    ok(top.every(b => b.y1 - h.y1 < 0.2) && under.every(b => h.y0 - b.y0 < 0.2), `hatch ${s.level}/${s.chamber}: trim stands too proud (trip / head)`)
+    // the split runs down the LONG axis
+    const long = h.x1 - h.x0 >= h.z1 - h.z0, split = top.filter(b => b.kind === 'seam').sort((a, b) => (long ? (b.x1 - b.x0) - (a.x1 - a.x0) : (b.z1 - b.z0) - (a.z1 - a.z0)))[0]
+    ok(!!split && Math.abs((long ? (split.z0 + split.z1) : (split.x0 + split.x1)) / 2 - (long ? (h.z0 + h.z1) : (h.x0 + h.x1)) / 2) < 1e-6, `hatch ${s.level}/${s.chamber}: split not down the middle`)
+  } }
 
 // ── the airlocks on the real map ──
 const AT = { x: -300, z: 300, y: 140 }
