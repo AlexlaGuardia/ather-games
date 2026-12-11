@@ -5,6 +5,9 @@
 //   3. Looks good saves eyes + mouth on the Classic head (head 0, face 0); a reload keeps them; the in-game keeper is drawn
 //      from that save (shot), and Change look reopens on the same eyes + mouth
 //   4. 0 page errors. Shots: docs/looks/m116-2026-12-01/
+// M548 (Alex 12-11 keeper faces redo): the rows carry the M116 sheet's faces: Eyes = Soft almond / Keen / Calm / Strong,
+//   Mouth = Neutral line / Slight smile / Soft full lips / Smirk / Closed calm (asserted by label, hardcoded here, so a build
+//   still on the old 8 eyes / 6 mouths FAILS step 1).
 //   npx tsx scripts/m116-face-pick-check.mts [--url https://ather.games]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -13,12 +16,13 @@ import { LOOK_KEY, OPT } from '../src/app/shimmer/open/shared/keeper-look'
 import { dismissStartCard } from './lib/start-card.mts'
 import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), DIR = 'docs/looks/m116-2026-12-01'
+const url = flag('--url', 'https://ather.games'), DIR = 'docs/looks/m548-s1-2026-12-11'
 mkdirSync(DIR, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
-const EYES = 4, MOUTH = 1   // Wide eyes, Grin: both differ from the default (0, 0)
+const EYES = 3, MOUTH = 3   // Strong eyes, Smirk: both differ from the default (0, 0)
+const WANT_EYES = ['Soft almond', 'Keen', 'Calm', 'Strong'], WANT_MOUTH = ['Neutral line', 'Slight smile', 'Soft full lips', 'Smirk', 'Closed calm']
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errs: string[] = []
 const poll = async (f: () => Promise<boolean>, ms = 60000) => { for (let t = 0; t < ms; t += 500) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
@@ -42,8 +46,8 @@ await sleep(2500)
 
 // ── 1: the rows ──
 const eyes = await chips(p, 'eyes'), mouth = await chips(p, 'mouth')
-ok(eyes.length === OPT.eyes.length, `1. Eyes row: ${eyes.length} choices (${eyes.join(' / ')})`)
-ok(mouth.length === OPT.mouth.length, `1. Mouth row: ${mouth.length} choices (${mouth.join(' / ')})`)
+ok(JSON.stringify(eyes) === JSON.stringify(WANT_EYES) && OPT.eyes.length === 4, `1. Eyes row: ${eyes.length} choices (${eyes.join(' / ')})`)
+ok(JSON.stringify(mouth) === JSON.stringify(WANT_MOUTH) && OPT.mouth.length === 5, `1. Mouth row: ${mouth.length} choices (${mouth.join(' / ')})`)
 const text = await p.evaluate(() => (document.querySelector('[data-panel="keeper-creator"]') as HTMLElement).innerText)
 ok(!/\b(head|face)\b/i.test(text), '1. no Head / Face (default face set) row in the creator')
 await p.screenshot({ path: `${DIR}/a-creator-default.png` })

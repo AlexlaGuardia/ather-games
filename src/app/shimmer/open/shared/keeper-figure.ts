@@ -6,7 +6,7 @@
 import * as THREE from 'three'
 import { OPT, type Look } from './keeper-look'
 import { proportionsFor, type Proportions } from './keeper-proportions'
-import { faceSet, headShapeGeo, drawFaceSet, surf, type HeadShape } from './keeper-faces'
+import { faceSet, headShapeGeo, drawFaceSet, drawKeeperMouth, surf, type HeadShape } from './keeper-faces'
 import { cartoonHead, drawCartoonFace } from './keeper-heads'
 import { torsoGeo, drawScarf, drawBelt, apronGeo } from './keeper-bodies'
 import type { CartoonHead } from './keeper-heads'
@@ -199,9 +199,6 @@ function headAndFace(g: THREE.Group, o: Look, H: number, hair: string, skin: str
   if (hs === 'Tail')    { ring(10, 0.8, H * 0.28, H * 0.22, 0.06, 0, 0.7, 2 * Math.PI - 0.7, 0, 0.6); fringe(3, H * 0.24, 0, 0.8, 0.45); for (const d of [-0.2, 0, 0.2]) lock(back + d, 1.05, H * 0.8, H * 0.17, 0.15, 0, 0.9) }
 
   // ── FACE ──
-  const INKC = '#1c1712', ey = hy + H * 0.02 + p.eyeLift, ez = H * 0.47, eyes = OPT.eyes[o.eyes]
-  const arc = (x: number, y: number, r: number, thick: number, span: number, rotZ: number, color = INKC) => flat(g, arcGeo(thick, span), color, [x, y, ez + H * 0.03], [r, r, r], [0, 0, rotZ])
-  const ball = (x: number, y: number, sx: number, sy: number, color = INKC, dz = 0.03) => flat(g, SPH, color, [x, y, ez + H * dz], [sx, sy, H * 0.03])
   const tag = (from: number, face: string) => { for (const c of g.children.slice(from)) c.userData.face ??= face }
   const f0 = g.children.length
   if (ch) drawCartoonFace(g, o.head, H, hair, skin, true, shape, { eye: ei, gap: p.eyeGap, y: p.eyeLift }, p.mouthLift, dress.iris)
@@ -215,37 +212,20 @@ function headAndFace(g: THREE.Group, o: Look, H: number, hair: string, skin: str
   if (dress.goggles) { const gg = new THREE.Group(); gg.name = 'goggles'; g.add(gg); put(gg, arcGeo(0.06, Math.PI * 2), '#54321f', [0, hy + H * 0.3, 0], [R * 1.04, R * 1.04, R * 1.04], [Math.PI / 2 - 0.35, 0, 0], false); for (const s of [-1, 1]) { put(gg, arcGeo(0.32, Math.PI * 2), '#9c8a5a', [s * H * 0.15, hy + H * 0.36, H * 0.42], [H * 0.1, H * 0.1, H * 0.1], [-0.55, 0, 0]); flat(gg, SPH, '#8fb6c4', [s * H * 0.15, hy + H * 0.36, H * 0.42], [H * 0.08, H * 0.08, H * 0.02], [-0.55, 0, 0]) } }
   const f1 = g.children.length
   if (ch) { /* the cartoon face above is the whole face */ }
+  // M548 (Alex 12-11): the Classic head's Eyes row IS the options sheet's four eye + brow sets (Soft almond, Keen, Calm,
+  // Strong = FACE_SETS 1-4), brows always with them; an OLD face-set save (face > 0, no cartoon head) still draws its set
+  // with its Brows toggle. One drawer for both, so a pick and a saved face set can never draw two faces.
   else if (fs) drawFaceSet(g, o.face, H, hair, OPT.brows[o.brows] !== 'None', shape, { eye: ei, gap: p.eyeGap, y: p.eyeLift })
-  else for (const s of [-1, 1]) {
-    const ex = s * (H * 0.17 + p.eyeGap)
-    const kind = eyes === 'Wink' ? (s < 0 ? 'Round' : 'Happy') : eyes
-    if (kind === 'Lines') flat(g, BOX, INKC, [ex * 0.8, ey + H * 0.03, ez + H * 0.02], [H * 0.035 * ei, H * 0.16 * ei, H * 0.02])
-    else if (kind === 'Dots') ball(ex * 0.85, ey + H * 0.02, H * 0.045 * ei, H * 0.05 * ei)
-    else if (kind === 'Sleepy') { flat(g, BOX, INKC, [ex, ey, ez + H * 0.02], [H * 0.13, H * 0.025, H * 0.02]); arc(ex, ey - H * 0.01, H * 0.065, 0.2, Math.PI, Math.PI) }
-    else if (kind === 'Happy') arc(ex, ey - H * 0.03, H * 0.07, 0.22, Math.PI, 0)
-    else {
-      const big = (kind === 'Bright' ? 1.2 : kind === 'Wide' ? 1.3 : 1) * ei, pupil = kind === 'Wide' ? 0.55 : 1
-      ball(ex, ey, H * 0.11 * big, H * 0.14 * big, '#ffffff', -0.02)
-      ball(ex, ey - H * 0.01, H * 0.065 * big * pupil, H * 0.09 * big * pupil)
-      if (kind === 'Bright') ball(ex + H * 0.02, ey + H * 0.03, H * 0.02, H * 0.02, '#ffffff', 0.06)
-    }
-    const brows = OPT.brows[o.brows]
-    if (brows !== 'None') flat(g, BOX, hair, [ex, ey + H * 0.18, ez + H * 0.02], [H * 0.16, H * (brows === 'Bold' ? 0.045 : 0.025), H * 0.02], [0, 0, s * 0.08])
-  }
+  else drawFaceSet(g, (OPT.eyes[o.eyes] ? o.eyes : 0) + 1, H, hair, true, shape, { eye: ei, gap: p.eyeGap, y: p.eyeLift })
   tag(f1, fs ? 'set' : 'classic')
   g.userData.faces = [...new Set(g.children.map(c => c.userData.face).filter(Boolean))]
   if (ch) return   // a cartoon head: NO nose (the locked sheet), its own mouth already drawn (drawCartoonFace)
   put(g, SPH, '#d9a47c', [0, hy - H * 0.08, H * 0.5 + dz(hy - H * 0.08)], [H * 0.05, H * 0.05, H * 0.05], null, false)
   const m0 = g.children.length   // M116c: the Mouth row's meshes are tagged userData.mouth (the body bench swaps them)
-  const my = hy - H * 0.17 + p.mouthLift, mouth = OPT.mouth[o.mouth]
-  if (mouth === 'Smile') arc(H * 0.06, my + H * 0.01, H * 0.09, 0.18, Math.PI * 0.7, Math.PI * 1.15)
-  if (mouth === 'Grin') { ball(0, my - H * 0.01, H * 0.11, H * 0.05, '#ffffff', 0.0); arc(0, my + H * 0.02, H * 0.12, 0.16, Math.PI, Math.PI) }
-  if (mouth === 'Smirk') arc(H * 0.08, my + H * 0.02, H * 0.08, 0.18, Math.PI * 0.45, Math.PI * 1.35)
-  if (mouth === 'Flat') flat(g, BOX, INKC, [0, my, ez + H * 0.03], [H * 0.12, H * 0.022, H * 0.02])
-  if (mouth === 'Open') ball(0, my - H * 0.01, H * 0.045, H * 0.06, '#5a2a22')
-  if (mouth === 'Cat') for (const s of [-1, 1]) arc(s * H * 0.04, my + H * 0.015, H * 0.04, 0.22, Math.PI, Math.PI)
-  const mz = dz(my)
-  for (const c of g.children.slice(m0)) { c.userData.mouth = true; if (mz) c.position.z += mz }
+  // M548: the sheet's five mouths (keeper-faces.ts drawKeeperMouth), decals on the head surface, so they ride the taper
+  const my = hy - H * 0.17 + p.mouthLift
+  drawKeeperMouth(g, OPT.mouth[o.mouth] ? o.mouth : 0, H, shape, skin, my)
+  for (const c of g.children.slice(m0)) c.userData.mouth = true
 }
 
 /** Idle float for the limbs: the hands bob and drift, the head bobs a touch; `walk` 0..1 swings the hands and lifts the feet.

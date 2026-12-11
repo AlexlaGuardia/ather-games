@@ -126,3 +126,36 @@ export function drawFaceSet(g: THREE.Group, face: number, H: number, hair: strin
     }
   }
 }
+
+// ── THE MOUTH ROW (BETA M548, Alex 12-11): the options sheet's five mouths (docs/looks/keeper-heads-2026-11-23/
+// mouths-and-torso.png rows 1-5, proto heads.ts drawMouth), first ported for the owner body bench (M116c) and now
+// the creator's Mouth row itself. Decals on the head surface like the eyes, so they follow the Chin taper / Chin length. ──
+const MOUTH_LINE = '#4a2620'
+/** the lips' tint: the skin pulled toward a muted rose by k */
+export const lipOf = (skin: string, k: number) => '#' + new THREE.Color(skin).lerp(new THREE.Color('#8a3a34'), k).getHexString()
+/** Draw mouth `m` (0-4 = OPT.mouth: Neutral line, Slight smile, Soft full lips, Smirk, Closed calm) at height `my` (head-local)
+ *  on a head group centred at (0,0,0), head size H. Returns the meshes it added (the caller tags them). */
+export function drawKeeperMouth(g: THREE.Object3D, m: number, H: number, f: HeadShape, skin: string, my: number): THREE.Mesh[] {
+  const mw = H * 0.1, out: THREE.Mesh[] = []
+  const decal = (geo: THREE.BufferGeometry, color: string, x: number, y: number, dz: number, rotZ = 0, sx = 1, sy = 1) => {
+    const s = surf(H, f, x, y), me = new THREE.Mesh(geo, flat2(color))
+    me.position.set(x, y, s.z + H * dz); me.rotation.set(s.pitch, s.yaw, rotZ, 'YXZ'); me.scale.set(sx, sy, 1); g.add(me); out.push(me)
+  }
+  const st = (w: number, th: number, arch: number) => memo(`ms|${w}|${th}|${arch}`, () => strip(w, th, arch))
+  if (m === 0) decal(st(mw * 0.95, H * 0.017, -0.03), MOUTH_LINE, 0, my, 0.02)
+  if (m === 1) { decal(st(mw, H * 0.017, -0.22), MOUTH_LINE, 0, my, 0.02); for (const s of [-1, 1]) decal(st(H * 0.022, H * 0.01, -0.5), MOUTH_LINE, s * mw * 0.55, my + H * 0.006, 0.02, s * 0.9) }
+  if (m === 2) {   // a small closed mouth: an upper + fuller lower lip in a tint of the skin, an ink line between
+    const w = mw * 0.55, h = H * 0.022
+    const lips = memo(`lips|${H}`, () => {
+      const up = new THREE.Shape()
+      up.moveTo(-w, 0); up.bezierCurveTo(-w * 0.6, h * 0.6, -w * 0.25, h * 1.1, 0, h * 0.7); up.bezierCurveTo(w * 0.25, h * 1.1, w * 0.6, h * 0.6, w, 0); up.lineTo(-w, 0)
+      return new THREE.ShapeGeometry(up, 8)
+    })
+    decal(lips, lipOf(skin, 0.45), 0, my, 0.018)
+    decal(DISC, lipOf(skin, 0.35), 0, my - H * 0.016, 0.018, 0, w * 0.8, H * 0.017)
+    decal(st(w * 2.05, H * 0.011, -0.06), MOUTH_LINE, 0, my, 0.022)
+  }
+  if (m === 3) { decal(st(mw * 0.9, H * 0.017, -0.12), MOUTH_LINE, H * 0.006, my, 0.02, 0.14); decal(st(H * 0.026, H * 0.01, -0.5), MOUTH_LINE, mw * 0.5, my + H * 0.014, 0.02, 0.9) }
+  if (m === 4) { decal(st(mw * 0.7, H * 0.014, -0.1), MOUTH_LINE, 0, my, 0.02); decal(st(mw * 0.42, H * 0.012, -0.25), lipOf(skin, 0.3), 0, my - H * 0.03, 0.018) }
+  return out
+}

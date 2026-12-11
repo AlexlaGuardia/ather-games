@@ -116,7 +116,8 @@ ok(await poll(() => creatorUp(q), 10000), '4. Change look opens for the old keep
 ok((await pressed(q, 'gender')) === 1 && (await pressed(q, 'size')) === 0 && (await pressed(q, 'belt')) === 4, '4. ...showing its Size, Gender (female), Belt')
 await sleep(1200); await q.screenshot({ path: `${DIR}/c-old-keeper-390.png` })
 await q.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()).then(() => passBirthKit(q, 0)); await sleep(800)
-ok(JSON.stringify(await saved(q)) === JSON.stringify(OLD), '4. Looks good without a pick keeps every old field (looks the same)')
+// M548: the old Eyes row's 'Sleepy' (6) is retired: a save lands on its mapped new option (Calm, 2), every other field kept
+ok(JSON.stringify(await saved(q)) === JSON.stringify({ ...OLD, eyes: 2 }), '4. Looks good without a pick keeps every old field (old eyes 6 -> mapped 2, M548)')
 await q.close()
 
 // ── 5: the bench lists the same ──

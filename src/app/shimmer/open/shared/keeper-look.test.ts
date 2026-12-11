@@ -7,7 +7,7 @@ const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
 
 // the mock's options, as signed off (Alex 11-19: no body option, no legs colour, no age)
 ok(OPT.ears.length === 2 && OPT.ears[DEFAULT_LOOK.ears] === 'Pointed', 'ears: canon (Magii 11-19) is Round / Pointed, default Pointed')
-ok(OPT.frame.length === 3 && OPT.hairStyle.length === 8 && OPT.eyes.length === 8 && OPT.brows.length === 3 && OPT.mouth.length === 6, 'options: not the signed-off mock (3 frames, 8 hair, 8 eyes, 3 brows, 6 mouths)')
+ok(OPT.frame.length === 3 && OPT.hairStyle.length === 8 && OPT.eyes.length === 4 && OPT.brows.length === 3 && OPT.mouth.length === 5, 'options: not the mock + M548 faces (3 frames, 8 hair, 4 eyes, 3 brows, 5 mouths)')
 ok(!('legColor' in OPT) && !('body' in OPT) && !('age' in OPT), 'options: a retired choice is back (legs colour / body / age)')
 ok(ROWS.length === Object.keys(OPT).length && ROWS.every(r => r.key in OPT), 'rows: a row without an option, or an option without a row')
 ok(LOOK_KEY === 'open.look.v1', 'key: the save key moved (it is registered per keeper)')
@@ -16,6 +16,10 @@ ok(LOOK_KEY === 'open.look.v1', 'key: the save key moved (it is registered per k
 ok(parseLook(null) === null && parseLook({ v: 2 }) === null && parseLook('x') === null, 'parse: junk read as a look')
 const bad = parseLook({ v: 1, frame: 9, hair: -1, eyes: 3, mouth: 2.5 })!
 ok(bad.frame === DEFAULT_LOOK.frame && bad.hair === DEFAULT_LOOK.hair && bad.eyes === 3 && bad.mouth === DEFAULT_LOOK.mouth, 'parse: an out-of-range field was kept, or a good one dropped')
+// M548: a save from before the redo (eyes 0-7, mouth 0-5) lands on a valid new option, every old index, never out of range
+for (let e = 0; e < 8; e++) for (let m = 0; m < 6; m++) { const l = parseLook({ ...DEFAULT_LOOK, eyes: e, mouth: m })!; ok(l.eyes >= 0 && l.eyes < OPT.eyes.length && l.mouth >= 0 && l.mouth < OPT.mouth.length && (e > 3 || l.eyes === e) && (m > 4 || l.mouth === m), `legacy: eyes ${e} / mouth ${m} -> ${l.eyes} / ${l.mouth}`) }
+ok(parseLook({ ...DEFAULT_LOOK, eyes: 5, mouth: 5 })!.eyes === 2 && parseLook({ ...DEFAULT_LOOK, eyes: 7, mouth: 5 })!.mouth === 1, 'legacy: Happy is not Calm, or Cat not Slight smile')
+ok(unpackLook(packLook(DEFAULT_LOOK).slice(0, 5) + '7' + packLook(DEFAULT_LOOK).slice(6))!.eyes === 0, 'legacy: an old client\'s pack with Wink eyes did not land on Soft almond')
 ok(setLook(DEFAULT_LOOK, 'frame', 7) === DEFAULT_LOOK && setLook(DEFAULT_LOOK, 'frame', 2).frame === 2, 'setLook: accepted an out-of-range index')
 
 // pack/unpack (presence, slice 3): round trip for every look the rows can make

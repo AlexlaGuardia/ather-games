@@ -25,9 +25,14 @@ export const OPT = {
   skin: SKIN,
   hairStyle: ['Short', 'Tousled', 'Spiky', 'Swept', 'Bob', 'Long', 'Bun', 'Tail'],
   hair: HAIR,
-  eyes: ['Lines', 'Dots', 'Round', 'Bright', 'Wide', 'Happy', 'Sleepy', 'Wink'],
+  // M548 (Alex 12-11 "change the current eyes and mouths ... those faces had the eyes and mouths that we needed"): the Eyes
+  // row = the M116 options sheet's four adult eye + brow sets (docs/looks/keeper-heads-2026-11-23/keeper-heads-options.png
+  // rows A-D, keeper-faces.ts FACE_SETS), drawn on the Classic head; the brows come with the eyes. Labels = the sheet's (@lark).
+  eyes: ['Soft almond', 'Keen', 'Calm', 'Strong'],
   brows: ['Soft', 'Bold', 'None'],
-  mouth: ['Smile', 'Grin', 'Smirk', 'Flat', 'Open', 'Cat'],
+  // M548: the Mouth row = the sheet's five mouths (mouths-and-torso.png rows 1-5, keeper-faces.ts drawKeeperMouth); the lip
+  // tint is the skin pulled toward a muted rose. Labels = the sheet's (@lark).
+  mouth: ['Neutral line', 'Slight smile', 'Soft full lips', 'Smirk', 'Closed calm'],
   // Magii RULED-AFK 11-19 (athernyx 0bd797a, keepers.md › The player keeper): Alkin have SMALL POINTED ears, often half hidden
   // by hair (helga.md); offer Round / Pointed, default Pointed. Builds now; Alex nods in the morning.
   ears: ['Round', 'Pointed'],
@@ -121,13 +126,20 @@ export const FRAME_STATS = [
 ] as const
 export const frameStats = (l: Look) => FRAME_STATS[l.frame] ?? FRAME_STATS[1]
 
+/** M548: a save from before the redo (8 eyes, 6 mouths) lands on a valid new option, never a blank face. An index the new
+ *  rows still have is kept as is (a save carries no version to tell old from new); the retired tail maps to its nearest:
+ *  Wide -> Soft almond, Happy -> Calm, Sleepy -> Calm, Wink -> Soft almond; Cat -> Slight smile. */
+export const LEGACY_EYES: Readonly<Record<number, number>> = { 4: 0, 5: 2, 6: 2, 7: 0 }
+export const LEGACY_MOUTH: Readonly<Record<number, number>> = { 5: 1 }
 /** A saved look, clamped field by field (an unknown or out-of-range field takes the default; never throws). */
 export function parseLook(raw: unknown): Look | null {
   const o = raw as Partial<Look> | null
   if (!o || typeof o !== 'object' || o.v !== 1) return null
   const out = { ...DEFAULT_LOOK }
+  const o2 = { ...o } as Record<string, unknown>
+  for (const [k, map] of [['eyes', LEGACY_EYES], ['mouth', LEGACY_MOUTH]] as const) { const n = o2[k]; if (Number.isInteger(n)) o2[k] = map[n as number] ?? n }
   for (const k of Object.keys(OPT) as LookKey[]) {
-    const n = o[k]
+    const n = o2[k]
     if (Number.isInteger(n) && (n as number) >= 0 && (n as number) < OPT[k].length) out[k] = n as number
   }
   if (o.head === undefined) out.head = headForOldFace(out.face, out.torso)

@@ -62,8 +62,9 @@ for (let m = 1; m <= 5; m++) for (const face of [0, 1, 4]) {
   ok(mouth.every(c => c.position.z > 0.2), `mouth ${m} face ${face}: not on the face front`)
   if (face === 0) mSigs.add(mouthSig({ ...defaultBench('medium-curved'), mouth: m }))
 }
-mSigs.add(mouthSig(defaultBench('medium-curved')))
-ok(mSigs.size === 6, `mouths not all distinct (${mSigs.size})`)
+ok(mSigs.size === 5, `mouths not all distinct (${mSigs.size})`)
+// M548: the game's own Mouth row IS the sheet's mouths now, so 'Today' on a default keeper (Mouth 0 = Neutral line) = bench 1
+ok(mouthSig(defaultBench('medium-curved')) === mouthSig({ ...defaultBench('medium-curved'), mouth: 1 }), 'Today (Mouth row 0) is not bench mouth 1')
 
 // M216 s2b: each torso pick builds its own lathe (mesh + ink hull) and its starts are COPIED onto the sliders at pick,
 // never laid over; each scarf and belt pick changes the body; the bench's pick = the creator's Look exactly

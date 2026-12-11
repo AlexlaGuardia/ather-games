@@ -6,7 +6,7 @@
 // The bench's choice per model is saved to data/keeper-bench.json (runtime, gitignored) by /shimmer/save-keeper-bench.
 import * as THREE from 'three'
 import { buildKeeper, type KeeperBody } from '../../open/shared/keeper-figure'
-import { surf, type HeadShape } from '../../open/shared/keeper-faces'
+import { drawKeeperMouth, type HeadShape } from '../../open/shared/keeper-faces'
 import { CARTOON } from '../../open/shared/keeper-heads'
 import { OPT, type Look } from '../../open/shared/keeper-look'
 import { MODELS, type Proportions } from '../../open/shared/keeper-proportions'
@@ -59,42 +59,14 @@ export const isDefaultBench = (b: BenchLook, model = 'medium-broad') => sameBenc
  *  owner moves them freely after); the build itself never lays anything over the sliders. Today (0) leaves them alone. */
 export const pickTorso = (p: Proportions, t: number): Proportions => ({ ...p, ...(TORSO_STARTS[t] ?? {}) })
 
-// ── geometry (copied from the protos; cached) ──
-const STRIPS = new Map<string, THREE.BufferGeometry>()
-function strip(w: number, th: number, arch: number) {
-  const key = `${w}|${th}|${arch}`, hit = STRIPS.get(key); if (hit) return hit
-  const sh = new THREE.Shape(), n = 10, pts: [number, number][] = []
-  for (let i = 0; i <= n; i++) { const u = i / n; pts.push([(u - 0.5) * w, arch * w * (1 - (2 * u - 1) ** 2) * 0.5]) }
-  const tw = (i: number) => th * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, (i / n) * 1.15)))
-  pts.forEach(([x, y], i) => (i ? sh.lineTo(x, y + tw(i) * 0.5) : sh.moveTo(x, y + tw(i) * 0.5)))
-  for (let i = n; i >= 0; i--) sh.lineTo(pts[i][0], pts[i][1] - tw(i) * 0.5)
-  const g = new THREE.ShapeGeometry(sh); STRIPS.set(key, g); return g
-}
-const DISC = new THREE.CircleGeometry(1, 16), LIPS = new Map<number, THREE.BufferGeometry>()
-const MATS = new Map<string, THREE.MeshBasicMaterial>()
-const mat = (c: string) => { let m = MATS.get(c); if (!m) { m = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }); MATS.set(c, m) } return m }
-const lipOf = (skin: string, k: number) => '#' + new THREE.Color(skin).lerp(new THREE.Color('#8a3a34'), k).getHexString()
 /** mouth height per face (sheet FACES A-D mouthY); Classic sits where today's mouth does */
 const MOUTH_Y = [-0.17, -0.2, -0.22, -0.21, -0.24]
 
-/** Draw bench mouth `m` (1-5) on a head group centred at (0,0,0), head size H. Every mesh is tagged userData.mouth. */
+/** Draw bench mouth `m` (1-5) on a head group centred at (0,0,0), head size H. Every mesh is tagged userData.mouth.
+ *  M548: the drawing is the game's own Mouth row now (keeper-faces.ts drawKeeperMouth, 0-4 = bench 1-5). */
 export function drawBenchMouth(g: THREE.Object3D, m: number, H: number, f: HeadShape, skin: string, face: number, lift = 0, head = 0) {
-  const my = H * (head > 0 ? CARTOON.mouthY : (MOUTH_Y[face] ?? MOUTH_Y[0])) + lift, mw = H * 0.1, LINE = '#4a2620'
-  const decal = (geo: THREE.BufferGeometry, color: string, x: number, y: number, dz: number, rotZ = 0, sx = 1, sy = 1) => {
-    const s = surf(H, f, x, y), me = new THREE.Mesh(geo, mat(color))
-    me.position.set(x, y, s.z + H * dz); me.rotation.set(s.pitch, s.yaw, rotZ, 'YXZ'); me.scale.set(sx, sy, 1); me.userData.mouth = true; g.add(me)
-  }
-  if (m === 1) decal(strip(mw * 0.95, H * 0.017, -0.03), LINE, 0, my, 0.02)
-  if (m === 2) { decal(strip(mw, H * 0.017, -0.22), LINE, 0, my, 0.02); for (const s of [-1, 1]) decal(strip(H * 0.022, H * 0.01, -0.5), LINE, s * mw * 0.55, my + H * 0.006, 0.02, s * 0.9) }
-  if (m === 3) {   // a small closed mouth: an upper + fuller lower lip in a tint of the skin, an ink line between
-    const up = new THREE.Shape(), w = mw * 0.55, h = H * 0.022
-    up.moveTo(-w, 0); up.bezierCurveTo(-w * 0.6, h * 0.6, -w * 0.25, h * 1.1, 0, h * 0.7); up.bezierCurveTo(w * 0.25, h * 1.1, w * 0.6, h * 0.6, w, 0); up.lineTo(-w, 0)
-    decal(LIPS.get(H) ?? (LIPS.set(H, new THREE.ShapeGeometry(up, 8)), LIPS.get(H)!), lipOf(skin, 0.45), 0, my, 0.018)
-    decal(DISC, lipOf(skin, 0.35), 0, my - H * 0.016, 0.018, 0, w * 0.8, H * 0.017)
-    decal(strip(w * 2.05, H * 0.011, -0.06), LINE, 0, my, 0.022)
-  }
-  if (m === 4) { decal(strip(mw * 0.9, H * 0.017, -0.12), LINE, H * 0.006, my, 0.02, 0.14); decal(strip(H * 0.026, H * 0.01, -0.5), LINE, mw * 0.5, my + H * 0.014, 0.02, 0.9) }
-  if (m === 5) { decal(strip(mw * 0.7, H * 0.014, -0.1), LINE, 0, my, 0.02); decal(strip(mw * 0.42, H * 0.012, -0.25), lipOf(skin, 0.3), 0, my - H * 0.03, 0.018) }
+  const my = H * (head > 0 ? CARTOON.mouthY : (MOUTH_Y[face] ?? MOUTH_Y[0])) + lift
+  for (const me of drawKeeperMouth(g, m - 1, H, f, skin, my)) me.userData.mouth = true
 }
 
 /** The bench's keeper: buildKeeper with the face set / head / torso / scarf / belt picks, then the bench mouth swapped in. */
