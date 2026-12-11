@@ -87,7 +87,7 @@ if (legs.includes('looks')) {   // #8 Kill asks first, Undo takes back the last 
     await p.screenshot({ path: `${out}/8-looks-undone.jpg`, type: 'jpeg', quality: 70 })
   }
   const other = posts.filter(x => !x.includes('/shimmer/save-look-review'))
-  ok(other.every(x => /client-log|\/api\/(log|vitals|beacon)/.test(x)), `#8 no other write left the page (aborted anyway): ${other.map(x => x.slice(0, 60)).join(' | ')}`)
+  ok(other.every(x => /client-log|\/cdn-cgi\/rum|\/api\/(log|vitals|beacon)/.test(x)), `#8 no other write left the page (aborted anyway): ${other.map(x => x.slice(0, 60)).join(' | ')}`)
   await p.close()
 }
 
