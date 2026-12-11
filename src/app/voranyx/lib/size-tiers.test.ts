@@ -70,7 +70,7 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
     for (let k = 0; k <= 1; k += 0.01) if (Math.hypot(...v.map((x, i) => x - (water[i] + (255 - water[i]) * k))) < 6) return true // a lightened water
     return false
   }
-  const colsOf = (c: string[]) => new Set(c.filter((x) => x.startsWith('fillStyle=') || x.startsWith('strokeStyle=')).map((x) => x.slice(x.indexOf('=') + 1)))
+  const colsOf = (c: string[]) => new Set([...c.filter((x) => (x.startsWith('fillStyle=') || x.startsWith('strokeStyle=')) && x !== 'fillStyle=[object Object]').map((x) => x.slice(x.indexOf('=') + 1)), ...c.filter((x) => x.startsWith('stop:')).map((x) => x.slice(x.indexOf(':', 5) + 1).replace(/^rgba\((\d+,\d+,\d+),[\d.]+\)$/, 'rgb($1)'))]) // s4: the aura's gradient stops count as colours
   const plain = colsOf(none.calls)
   const added = [...colsOf(draw(sizeTier(5000)).calls)].filter((c) => !plain.has(c))
   ok(`a tier adds only the serpent's own colour (${added.join(' ')})`, added.length > 0 && added.every(isOwn))
@@ -87,25 +87,48 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
   {
     const roundStrokes = (c: string[]) => c.filter((x, i) => x === 'lineCap=round' && c[i + 1] === 'stroke()').length
     const longPts: number[] = []; for (let i = 0; i < 200; i++) longPts.push(700 - i * 2, 300 + Math.sin(i * 0.1) * 30, 14 - i * 0.03)
-    ok('short body: the tier glow stroke has round ends', roundStrokes(draw(sizeTier(1000)).calls) > roundStrokes(none.calls))
+    // s4 (replaces 'the tier glow stroke has round ends'): a short body's tier glow is a soft gradient falloff along the
+    // whole body (every 3rd bead), no hard-edged wide stroke at all (it read as a slab on the sheet)
+    const g1 = draw(sizeTier(1000)).calls, rad = (c: string[]) => c.filter((x) => x.startsWith('createRadialGradient')).length
+    const wideS = (c: string[]) => c.filter((x) => x.startsWith('lineWidth=') && +x.split('=')[1] > 24 * 1.8).length
+    ok(`short body: the tier glow is a soft gradient along the whole body (${g1.filter((x) => x.startsWith('fillRect(')).length} stamps), no wide stroke`,
+      rad(g1) === rad(none.calls) + 1 && g1.filter((x) => x.startsWith('fillRect(')).length === 20 && wideS(g1) === wideS(none.calls))
     ok('long body: the tiered halo stroke has round ends', roundStrokes(draw(sizeTier(1000), { pts: longPts }).calls) > roundStrokes(draw(undefined, { pts: longPts }).calls))
     const grey = (c: string[]) => c.filter((x) => x === 'strokeStyle=rgba(4,4,10,0.6)' || x === 'strokeStyle=rgba(232,248,255,0.9)').length
     ok('stacked rims: no dark outline / white edge (the grey rays), own colour only', grey(draw(sizeTier(5000)).calls) === grey(draw(sizeTier(2000)).calls))
   }
-  // M556 s3: the aura is smooth: plain strokes along the spine (no chain of radial-gradient disks, which read scalloped),
-  // round ends + joins, bounded to the front AURA_BEADS however long the body is
+  // M556 s4 (replaces the s3 nested-stroke asserts; review: the strokes read as hard-edged stacked slabs): the aura is a
+  // SOFT falloff: one radial gradient in the serpent's own colour that reaches alpha 0 at its edge, stamped along the
+  // front AURA_BEADS (every 3rd bead), each stamp fainter tailward; no wide aura strokes (no contour edge) at all
   {
     const longPts: number[] = []; for (let i = 0; i < 300; i++) longPts.push(700 - i * 2, 300 + Math.sin(i * 0.1) * 30, 14 - i * 0.03)
     const a2 = draw(sizeTier(2000), { pts: longPts }).calls, a1 = draw(sizeTier(1500), { pts: longPts }).calls
     const radial = (c: string[]) => c.filter((x) => x.startsWith('createRadialGradient')).length
-    const arcs = (c: string[]) => c.filter((x) => x.startsWith('arc(')).length
-    ok('aura: no radial-gradient disks (smooth, not scalloped)', radial(a2) === radial(a1) && arcs(a2) - arcs(a1) <= 40)
-    const w = (k: number) => `lineWidth=${(28 * k).toFixed(3)}`
-    const seg = (c: string[], k: number) => { const j = c.indexOf(w(k)); if (j < 0) return -1; let b = j; while (b > 0 && c[b] !== 'beginPath()') b--; return c.slice(b, j).filter((x) => x.startsWith('lineTo(')).length }
-    const s1 = seg(a2, 4.6), s2 = seg(a2, 3.6), s3 = seg(a2, 2.8)
-    ok(`aura: three nested strokes, front 60 / 40 / 20 beads (${s1} / ${s2} / ${s3} segments every 3rd bead)`, s1 === 20 && s2 === 14 && s3 === 7)
-    const at = (k: number) => a2.lastIndexOf('lineCap=round', a2.indexOf(w(k))) > a2.lastIndexOf('lineCap=butt', a2.indexOf(w(k))) && a2.lastIndexOf('lineJoin=round', a2.indexOf(w(k))) > a2.lastIndexOf('lineJoin=bevel', a2.indexOf(w(k)))
-    ok('aura: round ends + round joins (no hard edge at the head, no notch at a bend)', at(4.6) && at(3.6) && at(2.8))
+    ok('aura: one radial gradient per serpent (the soft falloff)', radial(a2) === radial(a1) + 1)
+    const g0 = a2.findIndex((x) => x.startsWith('createRadialGradient')), stops = a2.slice(g0 + 1).filter((x) => x.startsWith('stop:')).slice(0, 5)
+    const sa = stops.map((x) => +x.slice(x.lastIndexOf(',') + 1, -1)), so = stops.map((x) => +x.split(':')[1])
+    ok(`aura: the falloff fades smoothly to 0 at its edge (${sa.join(' ')})`, so[0] === 0 && so[so.length - 1] === 1 && sa[sa.length - 1] === 0 && sa.every((v, i) => i === 0 || v < sa[i - 1]) && stops.length >= 4)
+    const rect = (c: string[]) => c.filter((x) => x.startsWith('fillRect(')).length
+    ok(`aura: stamped on every 3rd of the front 60 beads (${rect(a2) - rect(a1)} stamps), not the whole body`, rect(a2) - rect(a1) === 21)
+    const al = a2.filter((x, i) => x.startsWith('globalAlpha=') && a2[i + 1]?.startsWith('fillRect(')).map((x) => +x.split('=')[1])
+    ok(`aura: each stamp fainter tailward (${al[0]} -> ${al[al.length - 1]})`, al.length === 21 && al.every((v, i) => i === 0 || v < al[i - 1]) && al[al.length - 1] < al[0] * 0.05)
+    const bw = 28, wide = (c: string[]) => c.filter((x) => x.startsWith('lineWidth=') && +x.split('=')[1] > bw * 2.7).length
+    ok('aura: no wide nested strokes (their edges read as slabs)', wide(a2) === wide(a1))
+    const R = (m: number) => { const c = draw(sizeTier(m), { pts: longPts }).calls.find((x) => x.startsWith('createRadialGradient'))!; return +c.slice(0, -1).split(',').pop()! / bw }
+    ok(`aura: narrower from 3k (reach ${R(2000).toFixed(2)} -> ${R(3000).toFixed(2)} -> ${R(5000).toFixed(2)} body widths)`, R(3000) < R(2000) && R(5000) <= R(3000) && R(3000) <= 1.25 && R(2000) <= 1.5)
+    const off = draw(sizeTier(2000), { pts: longPts.map((v, i) => i % 3 === 0 ? v + 5000 : v) }).calls
+    ok('aura: off-screen stamps are skipped', rect(off) < rect(a2) - 15)
+  }
+  // s4 (review: 5000 barely stepped up from 4000 but for the crest): past 3k the tier-3 features keep growing to the cap
+  {
+    const t3 = sizeTier(3000)!, t4 = sizeTier(4000)!, t5 = sizeTier(5000)!
+    const grows = (k: keyof SizeTier) => (t5[k] as number) > (t4[k] as number) && (t4[k] as number) > (t3[k] as number)
+    ok(`3k -> 4k -> 5k: the core, crest length, motes + tail rays all step up (core ${t3.core}/${t4.core}/${t5.core}, rays ${t3.tailRays}/${t4.tailRays}/${t5.tailRays})`,
+      grows('core') && grows('crestLen') && grows('trail') && grows('tailRays') && grows('stack'))
+    ok('the growth stops at the 5000 cap (9000 = 5000 but for the stack)', ['core', 'crestLen', 'trail', 'tailRays', 'aura', 'auraR'].every((k) => sizeTier(9000)![k as keyof SizeTier] === t5[k as keyof SizeTier]))
+    ok('the aura only brightens a little past 3k (no wider)', t5.aura <= 1.25 && t5.auraR === t3.auraR)
+    const coreW = (m: number) => { const c = draw(sizeTier(m)).calls; const k = c.findIndex((x, i) => x.startsWith('strokeStyle=') && c[i + 2]?.startsWith('lineWidth=') && c[i + 1] === `globalAlpha=${(1 - (1 - sizeTier(m)!.core) * (1 - sizeTier(m)!.sheen)).toFixed(3)}`); return k < 0 ? -1 : +c[k + 2].split('=')[1] }
+    ok(`5000 draws a wider core than 4000 (${coreW(4000)} -> ${coreW(5000)} px)`, coreW(4000) > 0 && coreW(5000) > coreW(4000))
   }
   ok('a tier adds no blur', [1000, 2000, 3000, 5000].every((m) => blurs(draw(sizeTier(m)).calls) === blurs(none.calls)))
   // per-bead cost: on a long body (every big worm in a run: > 120 beads) what a tier adds that grows with the body is the

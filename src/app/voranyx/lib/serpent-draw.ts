@@ -39,10 +39,16 @@ export interface SerpentTint {
   crest: string // the crest fins (its first colour)
   mark?: (bi: number) => string // a bead's mark colour (ridge, motif, collar; HEX), default = bead
   eyes?: [number, number] // openness 0 (shut) .. 1 per side [-y, +y]; unset = open as always
+  brow?: [number, number] // M544 smalls: alpha of the marking's dot over each eye [-y, +y] (a sleeper dims them: lit, they read as open eyes); unset = 1
 }
 
 const LONG_BODY = 120 // beads: past this the glows are plain strokes, not blurs
 const AURA_BEADS = 60 // M556 s1: the beads behind the head a big worm's aura lights; s3: 90 -> 60, plain strokes (the s2 disks every 13th read scalloped)
+// s4: the aura's falloff (offset from the spine as a share of auraR -> the colour's alpha): bright at the spine, ~0.6 at
+// the body's edge, 0 at auraR; and the head stamp's alpha (stamps overlap ~3 deep, each fainter tailward)
+const AURA_STOPS: readonly (readonly [number, number])[] = [[0, 1], [0.3, 0.8], [0.55, 0.42], [0.78, 0.14], [1, 0]]
+const AURA_A = 0.16
+const GLOW_R = 0.62, GLOW_A = 0.2 // s4: the short-body soft glow reaches 0.62 x the old stroke width from the spine (about where its hard edge sat + a fade)
 function spinePath(ctx: CanvasRenderingContext2D, pts: number[], step = 1) {
   ctx.beginPath(); ctx.moveTo(pts[0], pts[1])
   for (let i = 3 * step; i < pts.length; i += 3 * step) ctx.lineTo(pts[i], pts[i + 1])
@@ -82,7 +88,7 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
   // M556 s1: a big worm's tier light, all plain strokes (no blur: many rivals can be big). Under the body: the aura
   // (2k+, a wide soft light round the whole body), the glow (1k+), the trail of motes off the tail (2k+)
   // Fill rate is the cost (a big worm's strokes are hundreds of px wide and its coils fill the screen): the aura lights
-  // the FRONT of the body only (AURA_BEADS, three nested strokes: a bounded fill per serpent however long it is), on every
+  // the FRONT of the body only (AURA_BEADS, s4: soft gradient stamps: a bounded fill per serpent however long it is), on every
   // 3rd bead (at that width the skipped bends never show), bevel joins; in a run the glow brightens the long body's own
   // halo stroke (no extra fill).
   const long0 = n > LONG_BODY || !!T
@@ -90,22 +96,20 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
     const join = ctx.lineJoin
     ctx.lineJoin = 'bevel'
     if (S.aura > 0) {
-      // M556 s3: soft light round the front of the body as nested plain strokes along the spine (no disks: a disk chain
-      // reads scalloped, and one stroked path paints each pixel once however the body coils). Three faint layers, each
-      // narrower and shorter (front AURA_BEADS, 2/3, 1/3): a soft edge in small steps, brighter at the head, fading tailward.
-      const m = Math.min(n - 1, AURA_BEADS), c0 = ctx.lineCap
-      ctx.strokeStyle = lighten(acc, 0.2); ctx.lineCap = 'round'; ctx.lineJoin = 'round'
-      for (const [len, w, a] of [[m, 4.6, 0.07], [(m * 2 / 3) | 0, 3.6, 0.08], [(m / 3) | 0, 2.8, 0.1]] as const) {
-        ctx.beginPath(); ctx.moveTo(pts[0], pts[1])
-        for (let i = 3; i <= len; i += 3) ctx.lineTo(pts[i * 3], pts[i * 3 + 1])
-        if (len % 3) ctx.lineTo(pts[len * 3], pts[len * 3 + 1])
-        ctx.globalAlpha = a * S.aura; ctx.lineWidth = bw * w; ctx.stroke()
-      }
-      ctx.lineCap = c0; ctx.lineJoin = 'bevel'
+      // M556 s4: a SOFT falloff (review s3: three nested strokes read as hard-edged stacked slabs): one radial gradient,
+      // the serpent's own colour at the spine fading smoothly to 0 at auraR body widths, stamped (a square fill, the
+      // gradient is clear at its corners) on every 3rd bead of the front AURA_BEADS. Stamps overlap ~3 deep, so the edge
+      // is the gradient's own, never a contour; each stamp is fainter tailward, so the light fades along the body with
+      // no step. Off-screen stamps are skipped.
+      const m = Math.min(n - 1, AURA_BEADS)
+      softStamps(ctx, pts, m, bw * S.auraR, lighten(acc, 0.2), cw, ch, (i) => { const f = 1 - i / (m + 3); return Math.min(1, AURA_A * S.aura * f * f) })
       F?.push('aura')
     }
     // M556 s2: round ends (a butt cap left a hard rectangle past the head and the tail)
-    if (!long0) { ctx.strokeStyle = lighten(acc, 0.25); spinePath(ctx, pts, 2); ctx.globalAlpha = 0.16; ctx.lineWidth = bw * S.glow; const c0 = ctx.lineCap; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = c0 }
+    // s4: on a short body (the sheet, a small big worm: <= LONG_BODY beads, so <= 41 stamps) the glow is the same soft
+    // falloff along the whole body, not a hard-edged wide stroke (it read as a slab on the sheet); a long body's glow
+    // brightens its own halo stroke below (no extra fill)
+    if (!long0) softStamps(ctx, pts, n - 1, bw * S.glow * GLOW_R, lighten(acc, 0.25), cw, ch, () => GLOW_A)
     ctx.lineJoin = join
     F?.push('glow')
     if (S.trail > 0 && n >= 8 && d.tail !== false) { drawTrail(ctx, pts, n, S.trail, lighten(acc, 0.45), d.t, cw, ch); F?.push('trail') }
@@ -184,7 +188,8 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
   }
   // M556 s1: 3k+ a steady light inside (no pulse: the travelling pulse is the Ancient's own)
   if (S && S.core > 0 && !d.hot) {
-    ctx.strokeStyle = lighten(acc, 0.8); ctx.globalAlpha = 1 - (1 - S.core) * (1 - S.sheen); ctx.lineWidth = Math.max(1, bw * 0.26); ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+    ctx.strokeStyle = lighten(acc, 0.8); ctx.globalAlpha = 1 - (1 - S.core) * (1 - S.sheen); ctx.lineWidth = Math.max(1, bw * (0.14 + 0.2 * S.core)); // s4: widens as it grows past 3k (0.26 bw at 3k)
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'
     spinePath(ctx, pts); ctx.stroke(); F?.push('core')
   }
   // surging: a hot core down the spine (the light is INSIDE the worm) with a brighter glow
@@ -283,8 +288,8 @@ function drawHead(ctx: CanvasRenderingContext2D, x: number, y: number, ang: numb
   if (secMark && r >= 3) { ctx.save(); ctx.translate(-0.35 * r, 0); ctx.scale(0.62, 0.62); drawMarking(ctx, r, secMark); ctx.restore() }
   if (L && L.markScale !== 1) {
     const mx = SKELETON.markMidX * r
-    ctx.save(); ctx.translate(mx, 0); ctx.scale(L.markScale, L.markScale); ctx.translate(-mx, 0); drawMarking(ctx, r, element); ctx.restore()
-  } else drawMarking(ctx, r, element)
+    ctx.save(); ctx.translate(mx, 0); ctx.scale(L.markScale, L.markScale); ctx.translate(-mx, 0); drawMarking(ctx, r, element, T?.brow); ctx.restore()
+  } else drawMarking(ctx, r, element, T?.brow)
   // eyes: to the sides, a slit pupil looking forward; the eye takes the element colour
   const eyeCol = eyeColor(element)
   for (let sd = -1; sd <= 1; sd += 2) {
@@ -297,6 +302,23 @@ function drawHead(ctx: CanvasRenderingContext2D, x: number, y: number, ang: numb
     }
   }
   ctx.restore()
+}
+
+// M556 s4: soft light along the spine: one radial gradient (col at the spine -> alpha 0 at R, AURA_STOPS) filled as a
+// square on every 3rd bead 0..m (the gradient is clear at the corners), alpha(i) per stamp; off-screen stamps skipped
+function softStamps(ctx: CanvasRenderingContext2D, pts: number[], m: number, R: number, col: string, cw: number, ch: number, alpha: (i: number) => number) {
+  const c = col.replace('rgb(', 'rgba(')
+  const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, R)
+  for (const [o, k] of AURA_STOPS) gr.addColorStop(o, c.replace(')', `,${k})`))
+  ctx.fillStyle = gr
+  let ox = 0, oy = 0
+  for (let i = 0; i <= m; i += 3) {
+    const x = pts[i * 3], y = pts[i * 3 + 1]
+    if (x < -R || x > cw + R || y < -R || y > ch + R) continue
+    ctx.translate(x - ox, y - oy); ox = x; oy = y
+    ctx.globalAlpha = alpha(i); ctx.fillRect(-R, -R, 2 * R, 2 * R)
+  }
+  ctx.translate(-ox, -oy)
 }
 
 // M556 s1 (3k+): the crest stacking like the Ancient's: the crest laid again behind itself, each older rim set further
@@ -378,7 +400,7 @@ function drawLidEye(ctx: CanvasRenderingContext2D, x: number, y: number, er: num
 }
 
 // the first-node marking on the crown: dark under-stroke first, then the element colour (so it reads on a pale head)
-function drawMarking(ctx: CanvasRenderingContext2D, r: number, element: Element | null) {
+function drawMarking(ctx: CanvasRenderingContext2D, r: number, element: Element | null, brow?: [number, number]) {
   if (!element) return
   const m = markingFor(element)
   const e = SKELETON.eye
@@ -394,7 +416,9 @@ function drawMarking(ctx: CanvasRenderingContext2D, r: number, element: Element 
       ctx.moveTo((midX + 0.42) * r, 0); ctx.lineTo(midX * r, s); ctx.lineTo((midX - 0.42) * r, 0); ctx.lineTo(midX * r, -s); ctx.closePath()
       if (!pass) { ctx.lineWidth = lw * 0.6; ctx.stroke() }
       ctx.fill()
-      for (let sd = -1; sd <= 1; sd += 2) dot(ctx, (e.x - 0.42) * r, sd * (e.y + 0.08) * r, r * 0.1 * (pass ? 1 : 1.5))
+      const a0 = ctx.globalAlpha
+      for (let sd = -1; sd <= 1; sd += 2) { if (brow) ctx.globalAlpha = a0 * brow[sd < 0 ? 0 : 1]; dot(ctx, (e.x - 0.42) * r, sd * (e.y + 0.08) * r, r * 0.1 * (pass ? 1 : 1.5)) }
+      ctx.globalAlpha = a0
     } else if (m === 'bolts') {
       ctx.lineWidth = lw
       for (let sd = -1; sd <= 1; sd += 2) {

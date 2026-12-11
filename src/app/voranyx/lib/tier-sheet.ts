@@ -13,7 +13,7 @@ export function drawTierSheet(c: HTMLCanvasElement, masses: number[] = [500, 100
   const ctx = c.getContext('2d')!
   ctx.fillStyle = BG; ctx.fillRect(0, 0, c.width, c.height)
   ctx.textBaseline = 'middle'; ctx.fillStyle = '#e8feff'; ctx.font = '600 20px monospace'
-  ctx.fillText(`M556 s3  voranyx size tiers at play zoom (${el}, shed ${stage}; life cap 5000)`, 20, 24)
+  ctx.fillText(`M556 s4  voranyx size tiers at play zoom (${el}, shed ${stage}; life cap 5000)`, 20, 24)
   const feats: string[][] = []
   masses.forEach((m, i) => {
     const y = top + i * rowH, r = bodyRadius(m) * zoomFor(m)
