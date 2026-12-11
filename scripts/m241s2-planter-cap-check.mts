@@ -66,7 +66,10 @@ const sayPoll = (t: string) => poll(() => say(t), 6000)
 const pieces = async () => ((await read('open.works.v1'))?.pieces ?? []) as { id: string; item: string; x: number; z: number }[]
 const card = () => p.evaluate(() => { const e = document.querySelector('[data-panel="piece"]'), g = e?.querySelector('[data-sapling-box]')
   return { open: !!e, box: g?.getAttribute('data-sapling-box') ?? '', sap: g?.getAttribute('data-sapling') ?? '', stage: Number(g?.getAttribute('data-stage') ?? -1), ripe: g?.getAttribute('data-ripe') ?? '', text: g?.textContent?.trim() ?? '', count: e?.querySelector('[data-planter-count]')?.textContent ?? '' } })
-const closeCard = async () => { await p.keyboard.press('Escape'); await sleep(600) }
+// M446 s6: an Esc with NOTHING open opens Options (shared/esc-options.ts) and it eats the next E. Esc only when a card is up,
+// and close an Options that did open.
+const closeCard = async () => { if (await p.evaluate(() => !!document.querySelector('[data-panel="piece"]'))) { await p.keyboard.press('Escape'); await sleep(600) }
+  if (await p.evaluate(() => !!document.querySelector('[data-panel="options"]'))) { await p.keyboard.press('Escape'); await sleep(500) } }
 const openBox = async (x: number, z: number) => { await useAt(x, z, 0.3); return poll(async () => p.evaluate(() => !!document.querySelector('[data-panel="piece"]')), 6000) }
 const slotOf = async (id: string) => (((await read('open.inv.v1'))?.slots ?? []) as ({ id: string } | null)[]).findIndex(x => x?.id === id)
 /** hold `id` from its hotbar slot, stand at (px, 104.2), and Place; returns the new piece (or null) */
@@ -129,6 +132,11 @@ const tenth = await setDown('planter_box', -124)
 ok(!!tenth && (await pieces()).filter(x => x.item === 'planter_box').length === 10, `B the 10th box sets (${(await pieces()).filter(x => x.item === 'planter_box').length} standing)`)
 if (tenth) {   // a sapling in the new box, and its empty line first
   for (const x of await pieces()) known.add(x.id)
+  // desk (M305): setDown left the rest of the Planter Boxes IN HAND, and E with a piece in hand SETS it (here: the cap refusal),
+  // it does not open the box (the old 390 leg used the 'use' chip). Hold R until stowed, like a keeper does, then E opens the card.
+  { const kind = async () => ((await A('stance')) as { kind?: string } | null)?.kind; const k0 = await kind()
+    if (k0 !== 'stowed') { await p.keyboard.down('KeyR'); for (let t = 0; t < 5000 && (await kind()) !== 'stowed'; t += 200) await sleep(200); await p.keyboard.up('KeyR'); await sleep(400) }
+    console.log(`  (stance before the 10th box's card: ${k0} -> ${await kind()})`) }
   let o = false; for (let t = 0; t < 3 && !o; t++) o = await openBox(tenth.x, tenth.z)
   const e = await p.evaluate(() => document.querySelector('[data-sapling-box="empty"]')?.textContent ?? document.querySelector('[data-sapling-box="pick"]') ? 'has-items' : '')
   ok(o && (await card()).count === 'Planter Boxes 10 / 10', `B the 10th box's card reads 10 / 10`)
