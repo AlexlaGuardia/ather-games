@@ -15,11 +15,13 @@ import { readFileSync } from 'fs'
 import { folkOf } from '../src/app/shimmer/open/ather/settlement-folk'
 import type { Network } from '../src/app/shimmer/open/ather/network'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { GREG_WAYMARK } from '../src/app/shimmer/open/ather/waymarks'   // M446 s44: Greg's stone from the game (v2 first-wilds), no literal
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), MIN = Number(flag('--min', '15'))
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-const p = await br.newPage(); const [VW, VH] = flag('--size', '800x500').split('x').map(Number); await p.setViewport({ width: VW, height: VH })
+const p = await br.newPage(); const [VW, VH] = flag('--size', '1280x800').split('x').map(Number); await p.setViewport({ width: VW, height: VH })
 
 // A/B legs (M34 heap, 11-19): --nosound stubs the AudioContext out before the page loads (sfx.ts decodes + caches samples);
 // --nosheen sets window.__noBorrow (combat-layer.tsx: Hollows take no env map). Same walk, one suspect removed.
@@ -39,10 +41,18 @@ const A = (fn: string, ...a: unknown[]) => p.evaluate((f: string, args: unknown[
 // one 30 s slice of play, then a sample
 const hold = async (key: string, ms: number) => { await p.keyboard.down(key); await sleep(ms); await p.keyboard.up(key) }
 const walkLoop = async () => { for (const [k, ms] of [['KeyW', 3000], ['KeyD', 1500], ['KeyW', 3000], ['KeyA', 1500], ['KeyS', 3000]] as const) await hold(k, ms) }
-const slice = async (phase: string, play: () => Promise<void>) => { const end = Date.now() + 30000; while (Date.now() < end) { await play().catch(() => {}); await sleep(300) } await sample(phase) }
+// M446 s44: a play that throws used to be swallowed silently, so a renamed hook left a phase standing idle and the heap 'stayed
+// bounded' over no play at all. Every play is counted now (ok / threw, first error kept) and the Wilds phase must have PLAYED.
+const plays: Record<string, { ok: number; err: number; first?: string }> = {}
+const slice = async (phase: string, play: () => Promise<void>) => {
+  const end = Date.now() + 30000, c = (plays[phase] ??= { ok: 0, err: 0 })
+  while (Date.now() < end) { try { await play(); c.ok++ } catch (e) { c.err++; c.first ??= String(e).slice(0, 160) } await sleep(300) }
+  await sample(phase)
+}
 
 await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.zone, { timeout: 240000 }); await sleep(3000)
+await dismissStartCard(p)   // M446 s44: the M515 Hearth click-to-play card holds the keys until a first click
 if (process.argv.includes('--settlement')) {
   // M19 leg: the settlement folk-check stands in (a free + an employed Moglin), reached the way folk-check reaches it
   const net = JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network
@@ -81,7 +91,10 @@ const wildsN = process.argv.includes('--wilds-min') ? Math.max(6, Math.round(Num
 console.log(`viewport ${VW}x${VH} · plot ${plotN} slices · wilds ${wildsN} slices (30 s each)`)
 // 1 · the plot: walking loops round the garden, back to the middle each loop
 for (let i = 0; i < plotN; i++) await slice('plot', async () => { await walkLoop(); await A('tp', 0, 8, i * 0.7) })
-const greg = { kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }
+const greg = { kind: 'waymark', w: GREG_WAYMARK }
+// --mut-leak (M446 s44 mutation): every Wilds play keeps ~4 MB the page never lets go; the steady-climb assert must go RED
+const MUT_LEAK = process.argv.includes('--mut-leak')
+let wildsPlayed = 0   // Wilds plays that found infected nodes and a combat layer (the phase did what it says)
 // travel can be refused while the Wilds are still streaming ('The Wilds are still loading'): ask again until it lands
 const toWilds = async () => {
   for (let k = 0; k < 40 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds'; k++) { await A('travel', greg); await sleep(4000) }
@@ -113,6 +126,7 @@ for (let i = 0; i < wildsN; i++) {
       await A('travel', greg); await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 60000 }); await sleep(2000)
       return
     }
+    if (MUT_LEAK) await p.evaluate(() => { const g = window as any; (g.__m9leak ??= []).push(new Float64Array(524288).fill(Math.random())) })
     const ns = await A('nodes') as { x: number; z: number }[] | undefined
     const n = ns?.[(i * 3) % Math.max(1, ns.length)]
     if (n) await A('tp', n.x + 22, n.z + 22, 0.8)   // near an infected node: Hollows come
@@ -122,6 +136,7 @@ for (let i = 0; i < wildsN; i++) {
     await A('setMana', 100)
     await walkLoop()
     const k = await A('combat') as { keeper?: { hp: number; maxHp: number } } | undefined
+    if (ns?.length && k) wildsPlayed++
     if (k?.keeper) await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.hp = c.keeper.maxHp })   // keep the keeper standing: this measures memory, not the fight
   })
 }
@@ -142,5 +157,9 @@ const back = home <= plotWarm * 1.25
 console.log(`cold plot (last third) ${plot.last.toFixed(1)} MB · plot after a first Wilds visit ${plotWarm.toFixed(1)} MB (one-off first-visit cost ${(plotWarm - plot.last).toFixed(1)} MB)`)
 console.log(`home after the Wilds: ${home.toFixed(1)} MB vs the warm plot's ${plotWarm.toFixed(1)} MB (${back ? 'given back' : 'NOT given back'}, ${((home / plotWarm) * 100 - 100).toFixed(1)}%)`)
 console.log(`page errors: ${errs.length}${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
-const pass = plot.ok && wilds.ok && back && errs.length === 0
+for (const [ph, c] of Object.entries(plays)) console.log(`plays ${ph}: ${c.ok} ok · ${c.err} threw${c.first ? ' (first: ' + c.first + ')' : ''}`)
+const wildsTried = plays.wilds ? plays.wilds.ok + plays.wilds.err : 0
+const played = wildsPlayed >= Math.max(1, Math.floor(wildsTried / 3)) && (plays.wilds?.err ?? 0) <= wildsTried / 3
+console.log(`Wilds phase played: ${played} (${wildsPlayed} plays near infected nodes with a combat layer, of ${wildsTried})${MUT_LEAK ? ' · --mut-leak ON: expect the wilds climb to FAIL' : ''}`)
+const pass = plot.ok && wilds.ok && back && played && errs.length === 0
 console.log(pass ? 'PASS' : 'FAIL'); process.exit(pass ? 0 : 1)
