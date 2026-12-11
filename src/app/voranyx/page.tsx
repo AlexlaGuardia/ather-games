@@ -380,6 +380,8 @@ export default function VoranyxPage() {
       // M556 s1: the size tiers: the sheet (the same serpent at each length, play zoom) + a fixed-pose draw per mass
       hook.__vxTierSheet = (masses?: number[]) => { const c = document.createElement('canvas'); const feats = drawTierSheet(c, masses); return { url: c.toDataURL('image/jpeg', 0.9), feats } }
       hook.__vxTierProbe = (mass: number) => tierProbe(mass)
+      // a life's size cap (wheel.ts sizeCap: 300..3000), null = none: the probe grows a life past it to read the 4k tier
+      hook.__vxCap = (cap: number | null) => { const w = worldRef.current; if (!w || modeRef.current === 'daily') return false; probedRef.current = true; w.cap = cap ?? undefined; return true }
       hook.__vxTierOff = (off: boolean) => { TIER_OFF.off = !!off; return TIER_OFF.off }
       // n rivals at this length, coiled round you in view (the fps read with several big worms on screen)
       hook.__vxBigRivals = (n: number, mass: number) => {
@@ -389,7 +391,7 @@ export default function VoranyxPage() {
         const os = w.wyrms.filter((x) => !x.isPlayer && x.alive).slice(0, n)
         os.forEach((o, k) => {
           o.mass = o.grown = mass; o.swallows = []
-          const R = 380 + k * 260, a0 = (k * 2.1) % (Math.PI * 2), L = segCount(mass)
+          const R = 700 + k * 320, a0 = (k * 2.1) % (Math.PI * 2), L = segCount(mass)
           const tr: number[] = []
           for (let i = 0; i < L; i++) { const rr = R * (1 - 0.3 * (i / L)), a = a0 - (i * 6) / R; tr.push(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr) }
           o.trail = tr; o.x = tr[0]; o.y = tr[1]; o.angle = o.target = a0 + Math.PI / 2

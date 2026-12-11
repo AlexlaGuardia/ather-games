@@ -42,9 +42,10 @@ export interface SerpentTint {
 }
 
 const LONG_BODY = 120 // beads: past this the glows are plain strokes, not blurs
-function spinePath(ctx: CanvasRenderingContext2D, pts: number[]) {
+function spinePath(ctx: CanvasRenderingContext2D, pts: number[], step = 1) {
   ctx.beginPath(); ctx.moveTo(pts[0], pts[1])
-  for (let i = 3; i < pts.length; i += 3) ctx.lineTo(pts[i], pts[i + 1])
+  for (let i = 3 * step; i < pts.length; i += 3 * step) ctx.lineTo(pts[i], pts[i + 1])
+  if (step > 1 && (pts.length / 3 - 1) % step) ctx.lineTo(pts[pts.length - 3], pts[pts.length - 2]) // always to the tail
 }
 
 function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
@@ -79,24 +80,29 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
   }
   // M556 s1: a big worm's tier light, all plain strokes (no blur: many rivals can be big). Under the body: the aura
   // (2k+, a wide soft light round the whole body), the glow (1k+), the trail of motes off the tail (2k+)
+  // Fill rate is the cost (a big worm's strokes are hundreds of px wide): ONE aura stroke on every 3rd bead (at that
+  // width the skipped bends never show), bevel joins, and in a run the glow widens the long body's own halo stroke.
+  const long0 = n > LONG_BODY || !!T
   if (S) {
+    const join = ctx.lineJoin
+    ctx.lineJoin = 'bevel'
     if (S.aura > 0) {
-      ctx.strokeStyle = acc; spinePath(ctx, pts); ctx.lineCap = 'round'; ctx.lineJoin = 'round'
-      ctx.globalAlpha = 0.07 * S.aura; ctx.lineWidth = bw * 4.2; ctx.stroke()
-      ctx.globalAlpha = 0.1 * S.aura; ctx.lineWidth = bw * 3.1; ctx.stroke()
+      ctx.strokeStyle = acc; spinePath(ctx, pts, 3)
+      ctx.globalAlpha = 0.11 * S.aura; ctx.lineWidth = bw * 3.4; ctx.stroke()
       F?.push('aura')
     }
-    ctx.strokeStyle = lighten(acc, 0.25); spinePath(ctx, pts); ctx.globalAlpha = 0.16; ctx.lineWidth = bw * S.glow; ctx.stroke()
+    if (!long0) { ctx.strokeStyle = lighten(acc, 0.25); spinePath(ctx, pts, 2); ctx.globalAlpha = 0.16; ctx.lineWidth = bw * S.glow; ctx.stroke() }
+    ctx.lineJoin = join
     F?.push('glow')
     if (S.trail > 0 && n >= 8 && d.tail !== false) { drawTrail(ctx, pts, n, S.trail, lighten(acc, 0.45), d.t, cw, ch); F?.push('trail') }
   }
   // the glow through the waved spine. A canvas shadow blurs the path's whole bounding box, so on a long body
   // (a giant coils across the screen) it is the frame's main cost: past LONG_BODY beads the halo is two
   // plain strokes (a wide faint one under the glow) instead of a blur.
-  const long = n > LONG_BODY || !!T // a tinted (huge) body never blurs: its spine spans the screen
+  const long = long0 // a tinted (huge) body never blurs: its spine spans the screen
   ctx.strokeStyle = acc
   spinePath(ctx, pts)
-  if (long) { ctx.globalAlpha = 0.14; ctx.lineWidth = Math.max(4, bw * 1.7); ctx.stroke() }
+  if (long) { ctx.globalAlpha = S ? 0.2 : 0.14; ctx.lineWidth = Math.max(4, bw * (S ? S.glow : 1.7)); ctx.stroke() } // M556: a tier's glow widens it
   ctx.globalAlpha = d.isPlayer ? 0.55 : 0.4
   ctx.lineWidth = Math.max(2, bw)
   if (!long) { ctx.shadowBlur = (d.isPlayer ? 14 : 9) * (L ? L.glow : 1); ctx.shadowColor = acc }

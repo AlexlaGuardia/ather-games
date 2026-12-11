@@ -78,6 +78,7 @@ try {
   ok((await waitFor(clk, async () => !!((await call(p, '__vxLife')) as { run: unknown }).run && !!(await me(p)), { gameS: 3 })).ok, 'run: dive, the player is drawn')
   await call(p, '__vxHome')
   const fps0 = await fps(p)
+  ok((await call(p, '__vxCap', null)) === true, 'run: lift the life\'s size cap (probe: a life tops at 3000, the 4k tier is read past it)')
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/newborn-run.jpg`, type: 'jpeg', quality: 88 })
   for (const m of [500, 999, 1000, 2000, 3000, 4000]) {
     ok(await grow(clk, m), `run ${m}: length set, a frame drew it`)
@@ -86,14 +87,14 @@ try {
   }
 
   // ---- px: the prod draw at a fixed pose ----
-  type Probe = { feats: string[]; hash: number; lit: number }
+  type Probe = { feats: string[]; hash: number; lit: number; light: number }
   const pr: Record<number, Probe> = {}
   for (const m of [500, 999, 1000, 1999, 2000, 3000, 4000]) pr[m] = await call(p, '__vxTierProbe', m) as Probe
   ok(typeof pr[999] === 'object' && pr[999].hash !== pr[1000].hash, `px: 999 vs 1000 differ (${pr[999]?.hash} / ${pr[1000]?.hash})`)
   ok(typeof pr[500]?.hash === 'number' && pr[500].hash === pr[999]?.hash && pr[1000]?.hash === pr[1999]?.hash, 'px: control: 500 == 999 and 1000 == 1999 (only a tier changes the draw)')
   ok(pr[3000]?.hash !== pr[4000]?.hash, 'px: 3000 vs 4000 differ (the crest stacks more)')
-  ok(pr[999]?.lit < pr[1000]?.lit && pr[1000]?.lit < pr[2000]?.lit && pr[2000]?.lit < pr[3000]?.lit && pr[3000]?.lit < pr[4000]?.lit,
-    `px: each tier lights more (${[999, 1000, 2000, 3000, 4000].map((m) => `${m}:${pr[m]?.lit}`).join(' ')})`)
+  ok(pr[999]?.light < pr[1000]?.light && pr[1000]?.light < pr[2000]?.light && pr[2000]?.light < pr[3000]?.light && pr[3000]?.light < pr[4000]?.light,
+    `px: each tier gives off more light (${[999, 1000, 2000, 3000, 4000].map((m) => `${m}:${pr[m]?.light}`).join(' ')})`)
 
   // ---- shots: your 3k worm beside a newborn, then the sheet ----
   if (SHOTS) {

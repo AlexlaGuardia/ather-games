@@ -30,14 +30,14 @@ export function drawTierSheet(c: HTMLCanvasElement, masses: number[] = [500, 100
 }
 
 // one fixed pose (fixed radius, so only the TIER changes with the mass): what it drew + a hash of its pixels
-export function tierProbe(mass: number): { feats: string[]; hash: number; lit: number } {
+export function tierProbe(mass: number): { feats: string[]; hash: number; lit: number; light: number } {
   const c = document.createElement('canvas'); c.width = 480; c.height = 220
   const ctx = c.getContext('2d')!
   ctx.fillStyle = BG; ctx.fillRect(0, 0, c.width, c.height)
   const feats: string[] = []
   drawSerpentPose(ctx, { hx: 400, hy: 110, angle: 0, r: 12, beads: 60, step: 0.55, element: 'storm', look: null, t: 0.8, size: sizeTier(mass), feats, cw: c.width, ch: c.height })
   const d = ctx.getImageData(0, 0, c.width, c.height).data
-  let hash = 0, lit = 0
-  for (let i = 0; i < d.length; i += 4) { hash = (hash * 31 + d[i] * 7 + d[i + 1] * 3 + d[i + 2]) >>> 0; if (d[i] + d[i + 1] + d[i + 2] > 60) lit++ }
-  return { feats, hash, lit }
+  let hash = 0, lit = 0, light = 0
+  for (let i = 0; i < d.length; i += 4) { hash = (hash * 31 + d[i] * 7 + d[i + 1] * 3 + d[i + 2]) >>> 0; if (d[i] + d[i + 1] + d[i + 2] > 60) lit++; light += d[i] + d[i + 1] + d[i + 2] }
+  return { feats, hash, lit, light: Math.round(light / 255) }
 }

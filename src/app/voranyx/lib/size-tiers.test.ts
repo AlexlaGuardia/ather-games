@@ -84,14 +84,23 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
   // cost: plain strokes only, no blur added by a tier (many rivals can be big)
   const blurs = (c: string[]) => c.filter((x) => x.startsWith('shadowBlur=') && x !== 'shadowBlur=0.000').length
   ok('a tier adds no blur', [1000, 2000, 3000, 5000].every((m) => blurs(draw(sizeTier(m)).calls) === blurs(none.calls)))
-  // per-bead cost: a tier adds 4 spine strokes (aura, glow, sheen, core: one lineTo per bead each) and nothing else
-  // that grows with the body; the head's stacked crest + the trail are a fixed cost per serpent
+  // per-bead cost: what a tier adds that grows with the body = the aura on every 3rd bead, the glow on every 2nd (short
+  // bodies only: a long one widens its own halo stroke), the sheen + the core on every bead = 1/3 + 1/2 + 1 + 1 calls
+  // per bead; the head's stacked crest + the trail are a fixed cost per serpent
   {
     const long: number[] = []; for (let i = 0; i < 120; i++) long.push(600 - i * 4, 300 + Math.sin(i * 0.15) * 20, 12 - i * 0.04)
     const extra = (p: number[]) => { const a = recCtx(), b = recCtx(); drawSerpent(a.ctx, { ...base, pts: p }); drawSerpent(b.ctx, { ...base, pts: p, size: sizeTier(1e6) }); return b.calls.length - a.calls.length }
-    const e60 = extra(pts), e120 = extra(long)
-    ok(`a tier costs 4 calls per bead (60 more beads add ${e120 - e60}), the rest is fixed per serpent (${e60} at 60 beads)`, e120 - e60 >= 4 * 60 && e120 - e60 <= 4 * 60 + 8)
+    const e60 = extra(pts), e120 = extra(long), per = (1 / 3 + 1 / 2 + 1 + 1) * 60
+    ok(`a tier costs ~2.8 calls per bead (60 more beads add ${e120 - e60}, derived ${per.toFixed(0)}), the rest is fixed per serpent (${e60} at 60 beads)`, e120 - e60 >= per - 4 && e120 - e60 <= per + 4)
+    // a long body (a run's big worm): no separate glow stroke, its own halo stroke widens instead
+    const big: number[] = []; for (let i = 0; i < 200; i++) big.push(700 - i * 3, 300 + Math.sin(i * 0.1) * 30, 14 - i * 0.03)
+    const a = recCtx(), b = recCtx(), sz = sizeTier(2000)!
+    drawSerpent(a.ctx, { ...base, pts: big }); drawSerpent(b.ctx, { ...base, pts: big, size: sz })
+    const widths = (c: string[]) => c.filter((x) => x.startsWith('lineWidth=')).map((x) => +x.slice(10))
+    const bw = 28
+    ok('a long body: the halo widens to the tier glow (no extra glow stroke)', widths(a.calls).includes(+(bw * 1.7).toFixed(3)) && widths(b.calls).includes(+(bw * sz.glow).toFixed(3)) && !widths(b.calls).includes(+(bw * 1.7).toFixed(3)))
   }
+
 }
 
 console.log(`size-tiers: ${pass} passed, ${fail} failed`)
