@@ -84,10 +84,11 @@ try {
       // (the edesk runs ~2 fps: the restore lands a frame AFTER the key, so let game time pass before standing), and keep it out
       // of idle with a key each poll (awake())
       await p.keyboard.press('ShiftLeft'); await waitGameSeconds(clk, 0.5, { minRealS: 1, capRealS: 30 })
-      await p.evaluate((x: number, z: number, yaw: number) => (window as any).__drive.footTp(x, z, yaw, 0), x, z, yaw) }
+      await p.evaluate((x: number, z: number, yaw: number) => (window as any).__drive.footTp(x, z, yaw, 0), x, z, yaw)
+      await p.keyboard.press('ShiftLeft'); await waitGameSeconds(clk, 0.5, { minRealS: 1, capRealS: 30 }) }   // a frame for the new view to reach the gate's reach test
     const awake = async () => { await p.keyboard.press('ShiftLeft') }
     await standAt(5, false)
-    let awayAny = false; const awayW = await waitFor(clk, async () => { await awake(); awayAny ||= await near(); return false }, { gameS: 3, capRealS: 120, pollMs: 300 })
+    let awayAny = false; const awayW = await waitFor(clk, async () => { await awake(); if (await near()) awayAny = true; return false }, { gameS: 3, capRealS: 120, pollMs: 300 })
     await shot('d-gate-5m-away.jpg')
     const nAway = await near(), pAway = await promptUp()
     console.log(`  away: ${JSON.stringify(await p.evaluate(() => (window as any).__spineGate.seen?.()))}`)
