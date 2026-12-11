@@ -3,8 +3,11 @@
 import type { Element } from './voranyx'
 import {
   SKELETON, HOT, ELEM_COLOR, elementColor, markingFor, beadColor, accentColor, hasSideFin, hasSpeckle,
-  lighten, darken, headStops, eyeColor, type Skin, type Marking,
+  lighten, darken, headStops, eyeColor, SKINS, type Skin, type Marking,
 } from './serpent'
+import { PAIR_LAYERS, lookOfStage, type LifeLook, type StageLook } from './stage-looks'
+
+const SKIN_DEFAULT = SKINS.default
 
 export interface SerpentDraw {
   pts: number[] // [x, y, r, ...] screen space, head-first
@@ -16,6 +19,7 @@ export interface SerpentDraw {
   t: number // seconds (for the surge pulse)
   cw: number
   ch: number
+  look?: LifeLook | null // M544 s4c: the life's shed stage + second colour (undefined/null = the arcade look, unchanged)
 }
 
 const LONG_BODY = 120 // beads: past this the glows are plain strokes, not blurs
@@ -36,12 +40,17 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
   const acc = accentColor(skin, elemCol)
   const r0 = pts[2] // neck radius in px (the bead at the head)
   const bw = r0 * 2
+  // M544 s4c: the stage look (null at stage 0 = today's look) + the second colour layers shown through sheds
+  const L = lookOfStage(d.look)
+  const pl = d.look?.second ? d.look.pairLevel : 0
+  const sec = pl > 0 ? ELEM_COLOR[d.look!.second!] : null
+  const pairPat = pl >= 4 && d.look?.pair ? PAIR_LAYERS[d.look.pair].pattern : null
   // tail first (under the body): the fan of fin rays
   if (n >= 4) {
     const tx = pts[(n - 1) * 3], ty = pts[(n - 1) * 3 + 1]
     if (tx > -bw * 3 && tx < cw + bw * 3 && ty > -bw * 3 && ty < ch + bw * 3) {
       const qx = pts[(n - 4) * 3], qy = pts[(n - 4) * 3 + 1]
-      drawTail(ctx, tx, ty, Math.atan2(ty - qy, tx - qx), Math.max(1.2, r0 * 0.3 * 1.6), acc, d.isPlayer)
+      drawTail(ctx, tx, ty, Math.atan2(ty - qy, tx - qx), Math.max(1.2, r0 * 0.3 * 1.6), sec ?? acc, d.isPlayer, L?.tailRays)
     }
   }
   // the glow through the waved spine. A canvas shadow blurs the path's whole bounding box, so on a long body
@@ -53,13 +62,13 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
   if (long) { ctx.globalAlpha = 0.14; ctx.lineWidth = Math.max(4, bw * 1.7); ctx.stroke() }
   ctx.globalAlpha = d.isPlayer ? 0.55 : 0.4
   ctx.lineWidth = Math.max(2, bw)
-  if (!long) { ctx.shadowBlur = d.isPlayer ? 14 : 9; ctx.shadowColor = acc }
+  if (!long) { ctx.shadowBlur = (d.isPlayer ? 14 : 9) * (L ? L.glow : 1); ctx.shadowColor = acc }
   ctx.stroke()
   ctx.shadowBlur = 0
   // the segments: overlapping beads tail->head so each scale sits on the one behind it, lit from the upper-left;
   // side fins every 4th bead (the skeleton's), skin colour/bands/speckles per bead
   const alpha = d.isPlayer ? 0.95 : 0.8
-  const finCol = lighten(acc, 0.35)
+  const finCol = sec ? lighten(sec, 0.2) : lighten(acc, 0.35)
   for (let i = n - 1; i >= 1; i--) {
     const x = pts[i * 3], y = pts[i * 3 + 1], r = pts[i * 3 + 2]
     if (x < -bw * 2 || x > cw + bw * 2 || y < -bw * 2 || y > ch + bw * 2) continue
@@ -79,7 +88,7 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
       }
     }
     ctx.globalAlpha = alpha
-    ctx.fillStyle = beadColor(skin, elemCol, bi); dot(ctx, x, y, r)
+    ctx.fillStyle = L ? stageBead(L, elemCol, sec, pl, bi) : beadColor(skin, elemCol, bi); dot(ctx, x, y, r)
     // a dark rim is what separates one scale from the one it overlaps
     ctx.strokeStyle = 'rgba(4,4,10,0.4)'; ctx.lineWidth = Math.max(0.8, r * 0.14); ctx.stroke()
     ctx.fillStyle = d.hot ? HOT : 'rgba(255,255,255,0.3)'; dot(ctx, x - r * 0.3, y - r * 0.3, r * 0.38)
@@ -87,6 +96,16 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
       ctx.fillStyle = skin.speckle!.color
       dot(ctx, x + Math.sin(bi * 3.1) * r * 0.5, y + Math.cos(bi * 2.3) * r * 0.5, Math.max(0.6, r * skin.speckle!.size))
     }
+    if (L && r > 2) {
+      const qx = pts[(i - 1) * 3], qy = pts[(i - 1) * 3 + 1]
+      stageBeadMarks(ctx, L, x, y, r, Math.atan2(qy - y, qx - x), bi, d.element, sec, pairPat)
+    }
+  }
+  // glowing+: the light inside, a soft core down the spine in the element tint (the surge core stays brighter)
+  if (L && L.core > 0 && !d.hot) {
+    ctx.strokeStyle = lighten(elemCol, 0.6); ctx.globalAlpha = L.core * (0.85 + 0.15 * Math.sin(d.t * 2.2)); ctx.lineWidth = Math.max(1, bw * 0.22)
+    if (!long) { ctx.shadowBlur = 10; ctx.shadowColor = elemCol }
+    spinePath(ctx, pts); ctx.stroke(); ctx.shadowBlur = 0
   }
   // surging: a hot core down the spine (the light is INSIDE the worm) with a brighter glow
   if (d.hot) {
@@ -100,14 +119,14 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
   const hx = pts[0], hy = pts[1]
   const m = markingFor(d.element)
   if (hx < -bw * 4 || hx > cw + bw * 4 || hy < -bw * 4 || hy > ch + bw * 4) return m
-  drawHead(ctx, hx, hy, d.angle, Math.max(2.2, r0), d.element, skin, acc, d.isPlayer)
+  drawHead(ctx, hx, hy, d.angle, Math.max(2.2, r0), d.element, skin, acc, d.isPlayer, L, sec, pl >= 3 ? d.look!.second : null, d.t)
   return m
 }
 
-function drawTail(ctx: CanvasRenderingContext2D, x: number, y: number, a: number, R: number, col: string, isPlayer: boolean) {
+function drawTail(ctx: CanvasRenderingContext2D, x: number, y: number, a: number, R: number, col: string, isPlayer: boolean, rays: number = SKELETON.tailRays) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(a)
   ctx.fillStyle = lighten(col, 0.3); ctx.globalAlpha = isPlayer ? 0.6 : 0.5
-  const k0 = (SKELETON.tailRays - 1) / 2, sp = SKELETON.tailSpread
+  const k0 = (rays - 1) / 2, sp = SKELETON.tailSpread * (SKELETON.tailRays - 1) / Math.max(1, rays - 1)
   ctx.beginPath(); ctx.moveTo(-R * 0.2, 0)
   for (let k = -k0; k <= k0; k++) { const aa = k * sp; ctx.lineTo(Math.cos(aa) * R * 2.3, Math.sin(aa) * R * 2.3); ctx.lineTo(Math.cos(aa + sp / 2) * R * 1.7, Math.sin(aa + sp / 2) * R * 1.7) }
   ctx.closePath(); ctx.fill()
@@ -133,16 +152,28 @@ function headPath(ctx: CanvasRenderingContext2D, r: number) {
   ctx.closePath()
 }
 
-function drawHead(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, r0: number, element: Element | null, skin: Skin, acc: string, isPlayer: boolean) {
+function drawHead(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, r0: number, element: Element | null, skin: Skin, acc: string, isPlayer: boolean,
+  L: StageLook | null = null, sec: string | null = null, secMark: Element | null = null, t = 0) {
   const r = r0 * SKELETON.headScale
   const e = SKELETON.eye
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang)
-  // crest fins swept back from the brow (under the head)
-  ctx.fillStyle = lighten(acc, 0.35); ctx.globalAlpha = 0.7
+  // radiant: a crown halo behind the head
+  if (L && L.halo > 0) {
+    const hc = element ? lighten(ELEM_COLOR[element], 0.55) : HOT
+    ctx.strokeStyle = hc; ctx.globalAlpha = L.halo * (0.8 + 0.2 * Math.sin(t * 3)); ctx.lineWidth = Math.max(0.8, r * 0.16)
+    ctx.shadowBlur = Math.max(4, r * 1.4); ctx.shadowColor = hc
+    ctx.beginPath(); ctx.arc(0.1 * r, 0, r * 1.75, 0, Math.PI * 2); ctx.stroke()
+    ctx.globalAlpha = L.halo * 0.5; ctx.lineWidth = Math.max(0.5, r * 0.07)
+    ctx.beginPath(); ctx.arc(0.1 * r, 0, r * 2.15, 0, Math.PI * 2); ctx.stroke()
+    ctx.shadowBlur = 0
+  }
+  // crest fins swept back from the brow (under the head); a stage grows more + longer ones, a pair's 1st layer colours them
+  const fins = L ? L.crestFins : SKELETON.crestFins, fl = L ? L.crestLen : 1
+  ctx.fillStyle = sec ? lighten(sec, 0.15) : lighten(acc, 0.35); ctx.globalAlpha = sec ? 0.85 : 0.7
   ctx.beginPath()
-  for (let sd = -1; sd <= 1; sd += 2) for (let k = 0; k < SKELETON.crestFins; k++) {
-    const bx = (0.75 - k * 0.45) * r, by = sd * (0.9 - k * 0.05) * r
-    ctx.moveTo(bx, by); ctx.lineTo(bx - 0.75 * r, by + sd * 0.55 * r); ctx.lineTo(bx - 0.4 * r, by - sd * 0.05 * r); ctx.closePath()
+  for (let sd = -1; sd <= 1; sd += 2) for (let k = 0; k < fins; k++) {
+    const bx = (0.75 - k * 0.45 * (SKELETON.crestFins / Math.max(SKELETON.crestFins, fins))) * r, by = sd * (0.9 - k * 0.05) * r
+    ctx.moveTo(bx, by); ctx.lineTo(bx - 0.75 * fl * r, by + sd * 0.55 * fl * r); ctx.lineTo(bx - 0.4 * r, by - sd * 0.05 * r); ctx.closePath()
   }
   ctx.fill()
   ctx.globalAlpha = 1
@@ -168,7 +199,12 @@ function drawHead(ctx: CanvasRenderingContext2D, x: number, y: number, ang: numb
     ctx.beginPath(); ctx.arc(e.x * r, -e.y * r, e.r * r * 1.55, Math.PI * 0.25, Math.PI * 0.95); ctx.stroke()
     ctx.beginPath(); ctx.moveTo(1.3 * r, 0); ctx.lineTo(-0.45 * r, 0); ctx.stroke()
   }
-  drawMarking(ctx, r, element)
+  // a pair's 3rd layer: the second element's marking added to the head, set back on the crown, smaller
+  if (secMark && r >= 3) { ctx.save(); ctx.translate(-0.35 * r, 0); ctx.scale(0.62, 0.62); drawMarking(ctx, r, secMark); ctx.restore() }
+  if (L && L.markScale !== 1) {
+    const mx = SKELETON.markMidX * r
+    ctx.save(); ctx.translate(mx, 0); ctx.scale(L.markScale, L.markScale); ctx.translate(-mx, 0); drawMarking(ctx, r, element); ctx.restore()
+  } else drawMarking(ctx, r, element)
   // eyes: to the sides, a slit pupil looking forward; the eye takes the element colour
   const eyeCol = eyeColor(element)
   for (let sd = -1; sd <= 1; sd += 2) {
@@ -225,4 +261,81 @@ function drawMarking(ctx: CanvasRenderingContext2D, r: number, element: Element 
       ctx.stroke()
     }
   }
+}
+
+// ── M544 s4c stage looks ───────────────────────────────────────────────────────────────────────────────────────
+// a bead's colour under a stage look: the element colour with alternate darker bands (bolder each stage); a pair's
+// 2nd layer turns those bands to the second colour
+function stageBead(L: StageLook, elemCol: string, sec: string | null, pl: number, bi: number): string {
+  if (L.band <= 0 || Math.floor(bi / L.bandLen) % 2 === 0) return elemCol
+  return sec && pl >= 2 ? sec : darken(elemCol, L.band)
+}
+
+// per-bead stage marks on top of the bead: the dorsal ridge (ridged+), the element's mark down the body (marked+),
+// light flecks (radiant). `a` = the heading toward the head at this bead.
+function stageBeadMarks(ctx: CanvasRenderingContext2D, L: StageLook, x: number, y: number, r: number, a: number, bi: number,
+  element: Element | null, sec: string | null, pairPat: readonly (0 | 1)[] | null) {
+  const ec = element ? ELEM_COLOR[element] : HOT
+  const ca = Math.cos(a), sa = Math.sin(a)
+  if (L.ridge > 0 && bi % L.ridgeEvery === 0) {
+    // a spike on the spine swept back toward the tail
+    const s = r * L.ridge
+    ctx.fillStyle = lighten(ec, 0.55); ctx.globalAlpha = 0.85
+    ctx.beginPath()
+    ctx.moveTo(x + ca * s * 0.7, y + sa * s * 0.7)
+    ctx.lineTo(x - sa * s * 0.38, y + ca * s * 0.38)
+    ctx.lineTo(x - ca * s * 1.25, y - sa * s * 1.25)
+    ctx.lineTo(x + sa * s * 0.38, y - ca * s * 0.38)
+    ctx.closePath(); ctx.fill()
+  }
+  if (L.motif !== 'none' && bi % L.motifEvery === 1 && r > 2.5) {
+    const k = Math.floor(bi / L.motifEvery)
+    const two = pairPat && sec ? pairPat[k % pairPat.length] === 1 : false
+    const col = two ? sec! : L.core > 0 ? lighten(ec, 0.7) : darken(ec, 0.6)
+    const s = r * L.motifSize
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a)
+    ctx.globalAlpha = 0.9; ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = Math.max(0.6, r * 0.16); ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+    ctx.beginPath()
+    if (L.motif === 'diamond') {
+      ctx.moveTo(s, 0); ctx.lineTo(0, s * 0.6); ctx.lineTo(-s, 0); ctx.lineTo(0, -s * 0.6); ctx.closePath(); ctx.fill()
+    } else if (L.motif === 'bolts') {
+      ctx.moveTo(-s * 0.2, -s); ctx.lineTo(s * 0.35, -s * 0.2); ctx.lineTo(-s * 0.35, s * 0.2); ctx.lineTo(s * 0.2, s); ctx.stroke()
+    } else if (L.motif === 'chevrons') {
+      ctx.moveTo(-s * 0.55, s * 0.85); ctx.lineTo(s * 0.35, 0); ctx.lineTo(-s * 0.55, -s * 0.85); ctx.stroke()
+    } else if (L.motif === 'crescents') {
+      ctx.arc(s * 0.35, 0, s * 0.8, Math.PI * 0.62, Math.PI * 1.38); ctx.stroke()
+    }
+    ctx.restore()
+  }
+  if (L.flecks > 0 && bi % L.flecks === 2) {
+    ctx.fillStyle = HOT; ctx.globalAlpha = 0.9
+    dot(ctx, x + sa * r * 0.55, y - ca * r * 0.55, Math.max(0.6, r * 0.14))
+    dot(ctx, x - sa * r * 0.55, y + ca * r * 0.55, Math.max(0.6, r * 0.14))
+  }
+  ctx.globalAlpha = 1
+}
+
+// a resting serpent drawn off the game (the hall / memorial / the look sheet): a gentle S-curve of n beads, head at
+// (hx, hy) facing `angle`, neck radius r px. Same skeleton + look as in a run. For the world lane's hall + memorial.
+export function drawSerpentPose(ctx: CanvasRenderingContext2D, o: {
+  hx: number; hy: number; angle: number; r: number; beads: number; element: Element | null; look?: LifeLook | null
+  skin?: Skin; t?: number; wave?: number; cw?: number; ch?: number
+}) {
+  const n = Math.max(4, Math.floor(o.beads))
+  const step = o.r * 0.95, wave = o.wave ?? 0.5
+  const pts: number[] = []
+  let x = o.hx, y = o.hy, a = o.angle + Math.PI // walk back from the head
+  for (let i = 0; i < n; i++) {
+    const taper = 1 - 0.55 * (i / (n - 1)) ** 1.5
+    pts.push(x, y, o.r * taper)
+    a += Math.sin(i * 0.22) * 0.075 * wave * 2
+    x += Math.cos(a) * step * taper; y += Math.sin(a) * step * taper
+  }
+  const save = ctx.globalAlpha
+  const m = drawSerpent(ctx, {
+    pts, angle: o.angle, element: o.element, skin: o.skin ?? (SKIN_DEFAULT as Skin), isPlayer: true, hot: false, t: o.t ?? 0,
+    cw: o.cw ?? ctx.canvas.width, ch: o.ch ?? ctx.canvas.height, look: o.look ?? null,
+  })
+  ctx.globalAlpha = save
+  return m
 }

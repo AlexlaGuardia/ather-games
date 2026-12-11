@@ -58,6 +58,8 @@ import { sfx } from './lib/sfx'
 import { isNewBest, ringNear } from '@/lib/arcade/sfx-takes'
 import { ELEM_COLOR, BLANK, HOT, SKELETON, SKINS, DEFAULT_SKIN, elementColor, skinById, markingFor, type Marking, type Skin } from './lib/serpent'
 import { drawSerpent } from './lib/serpent-draw'
+import { lifeLook, type LifeLook } from './lib/stage-looks'
+import { drawLookSheet } from './lib/stage-sheet'
 import { SKIN_TIERS, loadTop, loadSkin, saveSkin, isUnlocked, recordPeak, loadStreak, recordRunDay } from './lib/progress'
 import { dailySeed, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
 import { DailyNo } from '@/lib/arcade/DailyNo'
@@ -72,7 +74,7 @@ const VOID_EDGE = '#c86bff'
 const MAGNET_COL = '#ff5cc8' // magnet power-up (pull)
 const STASIS_COL = '#ffe08a' // stasis / "infinity" power-up (no drain)
 // what the last frame drew, per serpent (the prod probe reads it: head kind, first-node marking, skin)
-const DRAWN: { id: number; isPlayer: boolean; head: string; marking: Marking; skin: string; beads: number }[] = []
+const DRAWN: { id: number; isPlayer: boolean; head: string; marking: Marking; skin: string; beads: number; stage?: number; pair?: string | null; pairLevel?: number }[] = []
 
 // world-space ambient drift specks (parallax with the camera)
 const SPECKS = (() => {
@@ -136,6 +138,7 @@ export default function VoranyxPage() {
   const acctRef = useRef<Account | null>(null); acctRef.current = acct
   const [wheelSlot, setWheelSlot] = useState<number | null>(null) // M544 s4: the wheel screen open for this slot
   const lifeRunRef = useRef<LifeRun | null>(null)
+  const lifeLookRef = useRef<LifeLook | null>(null) // M544 s4c: the diving life's shed look (fixed for the run)
   const [lifeHud, setLifeHud] = useState({ ret: false, sink: 0, pips: 0, retIn: 60 })
   const [lifePeak, setLifePeak] = useState(0) // s3b: the life's peak over every run, so the HUD peak matches the card
   const [card, setCard] = useState<MemorialCard | null>(null)
@@ -166,7 +169,7 @@ export default function VoranyxPage() {
   // ── M544 s3 life game (?lives=1) ───────────────────────────────────────────
   // back to the hall: the run is over (a return banked, or the memorial card was read)
   const toHall = useCallback(() => {
-    lifeRunRef.current = null
+    lifeRunRef.current = null; lifeLookRef.current = null
     startedRef.current = false; setStarted(false)
     setCard(null); setLifeHud({ ret: false, sink: 0, pips: 0, retIn: 60 })
     boot()
@@ -218,6 +221,7 @@ export default function VoranyxPage() {
     boot(diveOf(life))
     const w = worldRef.current!
     lifeRunRef.current = newRun(slot, w.t, player(w)!.mass)
+    lifeLookRef.current = lifeLook(life.wheel) // s4c: the look the last shed left (junctions bought since show at the next one)
     setLifeHud({ ret: false, sink: 0, pips: 0, retIn: 60 }); setLifePeak(life.peak)
     startedRef.current = true; setStarted(true)
   }, [boot])
@@ -334,7 +338,7 @@ export default function VoranyxPage() {
       zr.user = easeZoom(zr.user, zr.target, dt)
       const afkLeft = afkRef.current ? Math.max(0, AFK_TIME - (w.t - afkRef.current.t0)) : null
       const lrs = lifeRunRef.current
-      render(canvas, w, ts, camRef.current, startedRef.current && !overRef.current, skinRef.current, zr.user, afkLeft, lrs ? sinkProgress(lrs, w.t) : 0)
+      render(canvas, w, ts, camRef.current, startedRef.current && !overRef.current, skinRef.current, zr.user, afkLeft, lrs ? sinkProgress(lrs, w.t) : 0, lrs ? lifeLookRef.current : null)
     }
     raf = requestAnimationFrame(draw)
     // read-only probe for the prod turn check (M427 s2): the player's heading + eased turn rate
@@ -359,6 +363,12 @@ export default function VoranyxPage() {
       hook.__vxLook = () => {
         const w = worldRef.current, p = w && player(w)
         return { drawn: DRAWN.map((d) => ({ ...d })), element: p?.element ?? null, expect: markingFor(p?.element ?? null), mass: p ? Math.round(p.mass) : 0 }
+      }
+      // M544 s4c: the stage-look sheet (4 elements x 5 stages + the 4 pairs) drawn off the game, as a data URL
+      hook.__vxLookSheet = (w = 1600) => {
+        const c = document.createElement('canvas')
+        drawLookSheet(c, w)
+        return c.toDataURL('image/jpeg', 0.9)
       }
       // a seed of this element right in front of your head (the real eat path paints you)
       hook.__vxSeed = (element: Element) => {
@@ -795,7 +805,7 @@ export default function VoranyxPage() {
 }
 
 // ── rendering ───────────────────────────────────────────────────────────────────
-function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: number; y: number }, live: boolean, playerSkin: Skin, userZoom: number, afkLeft: number | null, sink = 0) {
+function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: number; y: number }, live: boolean, playerSkin: Skin, userZoom: number, afkLeft: number | null, sink = 0, playerLook: LifeLook | null = null) {
   const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
   const cw = canvas.clientWidth || 440
   const ch = canvas.clientHeight || 587
@@ -911,10 +921,11 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: numbe
     if (!s.alive || s.trail.length < 4) continue
     const br = bodyRadius(s.grown) // world units — what the swallow has landed, not what you scored
     const pts = slitherPoints(s, br, zoom, toX, toY, cw, ch)
-    const skin = s.isPlayer ? playerSkin : SKINS[DEFAULT_SKIN]
+    const look = s.isPlayer ? playerLook : null // M544 s4c: a life wears its shed look (the stage IS its skin)
+    const skin = s.isPlayer && !look ? playerSkin : SKINS[DEFAULT_SKIN]
     if (s.isPlayer && sink > 0) ctx.filter = `opacity(${1 - 0.7 * sink})` // M544 s3: the return sink fades you down (still hittable); drawSerpent sets its own alphas
-    const marking = drawSerpent(ctx, { pts, angle: s.angle, element: s.element, skin, isPlayer: s.isPlayer, hot: s.surging, t, cw, ch })
-    DRAWN.push({ id: s.id, isPlayer: s.isPlayer, head: SKELETON.head, marking, skin: skin.id, beads: pts.length / 3 })
+    const marking = drawSerpent(ctx, { pts, angle: s.angle, element: s.element, skin, isPlayer: s.isPlayer, hot: s.surging, t, cw, ch, look })
+    DRAWN.push({ id: s.id, isPlayer: s.isPlayer, head: SKELETON.head, marking, skin: skin.id, beads: pts.length / 3, ...(look ? { stage: look.stage, pair: look.pair, pairLevel: look.pairLevel } : {}) })
     if (s.isPlayer && sink > 0) ctx.filter = 'none'
   }
   ctx.globalAlpha = 1; ctx.shadowBlur = 0
