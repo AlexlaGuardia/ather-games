@@ -71,14 +71,15 @@ export interface FpTune {
 // ★ ALEX'S TUNE (11-17, from /shimmer/dev/hands "Copy values"): these ARE the shipped hands. Change them in the tuner, not here.
 export const FP_DEFAULTS: Readonly<FpTune> = {
   // Alex 11-19 (/shimmer/dev/hands): wider apart, lower, less tilt, the cuffs turned in a little, bigger
-  X: 0.355, REST_Y: -0.415, Z: -0.56,    // rest: apart, height, distance
-  PITCH: -1.4,             // rest tilt
-  ROLL: 0.63,              // the cuffs turned outward (a hand's cuff hangs at -y; +roll swings it toward +x)
+  // Alex 12-11 (/shimmer/dev/hands, docs/handoff/hands-tune-2026-12-11.json): closer to the eye, steeper, cuffs near square, a shorter run drop
+  X: 0.345, REST_Y: -0.415, Z: -0.425,    // rest: apart, height, distance
+  PITCH: -1.67,            // rest tilt
+  ROLL: 0.03,              // the cuffs turned outward (a hand's cuff hangs at -y; +roll swings it toward +x)
   SCALE: 2,
-  DROP_Y: 0.4,             // how far a hand drops on its step at a full run: clean out of view below the frame
-  SWING_Z: 0.005,          // the hand that stays up comes a touch forward
+  DROP_Y: 0.185,            // how far a hand drops on its step at a full run: clean out of view below the frame
+  SWING_Z: 0.105,          // the hand that stays up comes a touch forward
   STRIDE_M: 5,             // metres per full stride (two steps): each hand drops once per stride
-  JUMP_Y_R: 0.355, JUMP_Y_L: 0.17, JUMP_SPREAD: 0.13, JUMP_PITCH: 0.24,
+  JUMP_Y_R: 0.355, JUMP_Y_L: 0.17, JUMP_SPREAD: 0.2, JUMP_PITCH: 0.24,
   CAST_X: 0.365, CAST_Y: -0.11, CAST_PITCH: 0.84,
   // M45 (Alex 11-20: the voxel world's presented palm, "we want the mitt to turn" — tuned in /shimmer/dev/hands, Hold):
   // the right mitt's pose while a hotbar item is out (absolute, like rest), and the item floating over it (held-item.tsx)

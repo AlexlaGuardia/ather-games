@@ -1,6 +1,8 @@
 // fp-hands-pose.ts: Alex's shape. Both gloves in view at rest, cuffs pointed AWAY from each other; on a run they take turns
 // dropping out of view below the frame; a jump throws both up, the right higher.
-import { newFpState, stepFpHands, FP, eulerQ, angleQ, holdTurn, slerpQ, type FpInput, type Quat } from './fp-hands-pose'
+import * as THREE from 'three'
+import { newFpState, stepFpHands, FP, eulerQ, angleQ, holdTurn, slerpQ, type FpInput, type Quat, type HandPose } from './fp-hands-pose'
+import { bakeHand, fpFrame } from './hand-model'
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL', m) } }
 const base: FpInput = { now: 0, speed: 0, airborne: false, hidden: false, castAt: -Infinity, working: false }
@@ -12,9 +14,27 @@ const run = (frames: number, f: (k: number) => Partial<FpInput>, s = newFpState(
 const BOTTOM = FP.Z * Math.tan((75 / 2) * Math.PI / 180)   // the frame's bottom edge at the hands' depth (fov 75)
 // rest: both in view, low, cuffs turned outward (right cuff to the right: +roll; left to the left: -roll)
 const still = run(120, () => ({})).out.at(-1)!
-ok(still.R.y > BOTTOM && still.R.y < BOTTOM + 0.12 && still.L.y > BOTTOM, `at rest both hands are in view, low (y ${still.R.y.toFixed(3)} vs edge ${BOTTOM.toFixed(3)})`)
-// the DIRECTION is the rule (right cuff +, left cuff -); the old '> 1' was fitted to ROLL 1.02 and Alex tuned 0.63 on 11-19
-ok(still.R.roll > 0.3 && still.L.roll < -0.3, `cuffs point away from each other (roll R ${still.R.roll.toFixed(2)}, L ${still.L.roll.toFixed(2)})`)
+// M562 (Alex 12-11 tune: Z -.425, PITCH -1.67): the hands sit close and tilted flat, so the pose ORIGIN is below the frame while
+// the mitt itself reaches up into it. "In view" is now measured on the real mitt: its baked mesh (hand-model, at open-hands'
+// FP_MODEL_SIZE 0.075 m/unit), posed and scaled like the rig, projected through the game's lens (fov 75, 1280x800).
+const MITT = { 1: bakeHand('rest', fpFrame(1, 0.075), 'test-fp-r').glove, [-1]: bakeHand('rest', fpFrame(-1, 0.075), 'test-fp-l').glove } as Record<number, THREE.BufferGeometry>
+const TV = Math.tan((75 / 2) * Math.PI / 180), ASPECT = 1280 / 800
+/** of the mitt's vertices, the share inside the frame; and its highest point in NDC (-1 = the bottom edge, 1 = the top) */
+function onScreen(p: HandPose, side: 1 | -1) {
+  const pos = MITT[side].getAttribute('position'), v = new THREE.Vector3()
+  const m = new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion(p.q[0], p.q[1], p.q[2], p.q[3]), new THREE.Vector3(FP.SCALE, FP.SCALE, FP.SCALE))
+  let n = 0, top = -Infinity
+  for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k).applyMatrix4(m); const ny = v.y / (-v.z * TV), nx = v.x / (-v.z * TV * ASPECT)
+    top = Math.max(top, ny); if (v.z < 0 && Math.abs(ny) < 1 && Math.abs(nx) < 1) n++ }
+  return { share: n / pos.count, top }
+}
+const SHOWS = 0.05   // "in view": at least a twentieth of the mitt on screen (a whole cuff or knuckle row, not a stray vertex)
+const restR = onScreen(still.R as HandPose, 1), restL = onScreen(still.L as HandPose, -1)
+ok(restR.share >= SHOWS && restL.share >= SHOWS, `at rest both mitts are in view (on screen: R ${(restR.share * 100).toFixed(0)}%, L ${(restL.share * 100).toFixed(0)}%)`)
+ok(restR.top < -0.5 && restL.top < -0.5, `at rest they sit low: in the bottom quarter of the frame (tops at NDC ${restR.top.toFixed(2)} / ${restL.top.toFixed(2)})`)
+// the cuffs MIRROR (right cuff +roll or square, the left its mirror); Alex 12-11 squared them (ROLL .03): the old '> 0.3'
+// pinned the 11-19 tune's outward turn (0.63), not a behaviour
+ok(still.R.roll >= 0 && Math.abs(still.R.roll + still.L.roll) < 1e-9, `the cuffs mirror each other (roll R ${still.R.roll.toFixed(2)}, L ${still.L.roll.toFixed(2)})`)
 // run: alternating, opposite phase, each hand rising into view in turn
 const r = run(240, () => ({ speed: FP.RUN_SPEED })).out.slice(60)
 const dR = r.map(p => p.R.y), dL = r.map(p => p.L.y)
@@ -23,10 +43,10 @@ const corr = dR.reduce((a, y, k) => a + (y - mR) * (dL[k] - mL), 0)
 ok(Math.max(...dR) - Math.min(...dR) > 0.05 && Math.max(...dL) - Math.min(...dL) > 0.05, 'a run swings both hands')
 ok(corr < 0, `the hands alternate (one up while the other is down; correlation ${corr.toFixed(4)})`)
 ok(Math.min(...dR) < BOTTOM - 0.1 && Math.min(...dL) < BOTTOM - 0.1, 'on its step each hand drops out of view below the frame')
-const HALF = 0.06   // a glove's half height: its top shows while its centre is within this of the edge
-// they TAKE TURNS: when one hand is at its lowest, the other shows (Alex's tune drops both briefly as they cross; that is his look)
+// they TAKE TURNS: when one hand is at its lowest it is gone, and the other shows (measured on the mitt, as at rest)
 const kR = dR.indexOf(Math.min(...dR)), kL = dL.indexOf(Math.min(...dL))
-ok(dL[kR] > BOTTOM - HALF && dR[kL] > BOTTOM - HALF, 'they take turns: at one hand\'s lowest the other is in view')
+const atR = { gone: onScreen(r[kR].R as HandPose, 1).share, other: onScreen(r[kR].L as HandPose, -1).share }, atL = { gone: onScreen(r[kL].L as HandPose, -1).share, other: onScreen(r[kL].R as HandPose, 1).share }
+ok(atR.gone === 0 && atL.gone === 0 && atR.other >= SHOWS && atL.other >= SHOWS, `they take turns: at one hand's lowest it is off screen and the other is in view (${(atR.other * 100).toFixed(0)}% / ${(atL.other * 100).toFixed(0)}%)`)
 // smooth: no frame-to-frame jump bigger than a centimetre while running at a steady speed
 // a pumping hand MOVES ~2 cm a frame; what must not happen is a sudden change in that motion (the second difference)
 const acc = (ys: number[]) => ys.slice(2).map((y, k) => Math.abs(y - 2 * ys[k + 1] + ys[k]))
