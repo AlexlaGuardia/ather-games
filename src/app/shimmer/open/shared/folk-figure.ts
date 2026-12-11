@@ -40,6 +40,12 @@ export function folkCasingAt(): [number, number, number] {
   return [(r[0] + l[0]) / 2, (r[1] + l[1]) / 2 + FOLK_CASING.H / 2 - 0.01, (r[2] + l[2]) / 2 + 0.05]
 }
 
+/** M535 s5: a thin strand (a cord) from a to b in a mould, no ink line */
+function strand(m: Mould, color: string, a: readonly [number, number, number], b: readonly [number, number, number], w: number) {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), len = d.length()
+  const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()))
+  m.add(NUB, color, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], [w, len / 2, w], [e.x, e.y, e.z], false)
+}
 function build(L: FolkLook): FolkFigure {
   const { HY, HIP, SH, ZS, LEG_X, ARM_X, RX, RY } = FOLK_FRAME, T = FOLK_TORSO, ink = npcInkT()
   const body = new Mould(ink), head = new Mould(ink)
@@ -55,6 +61,23 @@ function build(L: FolkLook): FolkFigure {
     const V: Prof = T.filter(([, y]) => y >= 0.7 && y <= 1.2).map(([r, y]) => [r + 0.008, y] as const)
     body.add(tube(V, 16), L.vest, [0, 0, 0], [1, 1, ZS])
     for (const y of [1.08, 0.94, 0.8]) body.ball(TOGGLE, [0.02, y, front(y, 0.012)], [0.013, 0.013, 0.008], undefined, false)
+  }
+  // M535 s5 (Hollis's ruled look): a WORK vest: pockets (two low, one at the chest the lens cord runs to) and patches sewn on with big stitches
+  const onVest = (x: number, y: number, out: number): [number, number, number] => [x, y, Math.sqrt(Math.max(0, (radAt(T, y) + 0.008) ** 2 - x * x)) * ZS + out]
+  if (L.vest && L.pockets) for (const [x, y, w, hh] of [[-0.095, 0.79, 0.05, 0.045], [0.095, 0.79, 0.05, 0.045], [-0.1, 1.02, 0.04, 0.036]] as const) {
+    const at = onVest(x, y, 0.006), ry = Math.atan2(x, at[2])
+    body.add(ROUND, L.vest, at, [w, hh, 0.008], [0, ry, 0])
+    body.add(NUB, L.vest, [at[0], y + hh * 0.85, at[2] + 0.006], [w * 1.04, hh * 0.3, 0.008], [0, ry, 0])   // its flap (a plain box: 12 tris)
+    for (let k = -1; k <= 1; k++) body.add(NUB, STITCH, [at[0] + k * w * 0.6 * Math.cos(ry), y - hh * 0.75, at[2] + 0.01 - k * w * 0.6 * Math.sin(ry)], [0.008, 0.0025, 0.002], [0, ry, 0], false)
+  }
+  if (L.vest && L.patch) for (const [x, y, w, hh, rz] of [[0.12, 0.98, 0.045, 0.04, 0.25], [-0.03, 0.72, 0.04, 0.035, -0.15]] as const) {
+    const at = onVest(x, y, 0.009), ry = Math.atan2(x, at[2])
+    body.add(NUB, L.patch, at, [w, hh, 0.004], [0, ry, rz], false)   // a plain box: a patch is flat cloth
+    for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1]]) body.add(NUB, STITCH, [at[0] + u * w * 0.8 * Math.cos(ry), y + v * hh * 0.8, at[2] + 0.004 - u * w * 0.8 * Math.sin(ry)], [0.007, 0.002, 0.002], [0, ry, rz + (v ? 0 : Math.PI / 2)], false)
+  }
+  if (L.cord && L.lens) {   // M535 s5: the lens's cord, from his neck down into the chest pocket (the head half runs from the lens to the jaw)
+    const p = onVest(-0.1, 1.06, 0.01); strand(body, L.cord, [-FOLK_FRAME.RX * 0.4 - 0.045, FOLK_FRAME.HY - FOLK_FRAME.RY * 0.78, FOLK_FRAME.RX * 0.98 * 0.62], p, 0.0045)   // starts where the head half ends
+    body.ball(L.lens, p, [0.012, 0.012, 0.008], undefined, false)   // the brass ring it is tied to
   }
   if (L.apron) {   // a cloth apron: a soft panel from the chest to the knee, a stitch row across the hem, a pocket
     body.add(ROUND, L.apron, [0, 0.82, front(0.82, 0.012)], [0.16, 0.3, 0.012])
@@ -89,8 +112,14 @@ function build(L: FolkLook): FolkFigure {
     }
     return m }
   const arm = (s: number) => { const m = new Mould(ink)   // a sleeve to the wrist, a cuff, a hand
-    m.add(tube([[0.05, -0.5], [0.058, -0.38], [0.064, -0.16], [0.066, 0], [0.05, 0.04], [0.02, 0.055]]), L.shirt)
-    m.add(tube([[0.054, -0.53], [0.06, -0.52], [0.06, -0.49], [0.054, -0.48]]), L.vest ?? L.shirt)
+    if (L.rolled) {   // M535 s5: sleeves rolled to the elbow: the sleeve, a fat roll, a bare wiry forearm
+      m.add(tube([[0.058, -0.27], [0.064, -0.16], [0.066, 0], [0.05, 0.04], [0.02, 0.055]]), L.shirt)
+      m.add(tube([[0.06, -0.31], [0.07, -0.295], [0.071, -0.265], [0.062, -0.25]]), L.shirt)
+      m.add(tube([[0.04, -0.52], [0.046, -0.42], [0.05, -0.3]]), L.skin)
+    } else {
+      m.add(tube([[0.05, -0.5], [0.058, -0.38], [0.064, -0.16], [0.066, 0], [0.05, 0.04], [0.02, 0.055]]), L.shirt)
+      m.add(tube([[0.054, -0.53], [0.06, -0.52], [0.06, -0.49], [0.054, -0.48]]), L.vest ?? L.shirt)
+    }
     if (L.plates) {   // M421: a light plate over the shoulder cap, a second lame under it
       m.add(CAP(Math.PI * 0.42), L.plates, [0, -0.005, 0], [0.088, 0.07, 0.084], [0, 0, -s * 0.25])
       m.add(CAP(Math.PI * 0.38), L.plates, [0, -0.06, 0], [0.08, 0.055, 0.078], [0, 0, -s * 0.3])
@@ -106,6 +135,7 @@ function build(L: FolkLook): FolkFigure {
     const ex = RX * 0.4, ez = rz * 0.93
     head.add(tube([[0.036, 0], [0.034, 0.02], [0.028, 0.05]], 14), L.lens, [-ex, F.ey, ez - 0.006], [1, 1, 1], [Math.PI / 2, 0, 0])
     head.ball('#b9d4d6', [-ex, F.ey, ez + 0.045], [0.026, 0.026, 0.006], undefined, false)
+    if (L.cord) strand(head, L.cord, [-ex - 0.034, F.ey - 0.01, ez + 0.02], [-ex - 0.045, -RY * 0.78, rz * 0.62], 0.0045)   // M535 s5: its cord, to the jaw
   }
   // hair: a cap swept back from the brow, full at the sides and nape, a few locks for a soft edge
   head.add(CAP(Math.PI * 0.5), L.hair, [0, 0.03, -0.03], [RX * 1.08, RY * 1.04, RX * 1.1], [-0.5, 0, 0])
@@ -118,6 +148,17 @@ function build(L: FolkLook): FolkFigure {
   for (let k = 0; k < 4; k++) lock(-0.45 + k * 0.3, 0.5, 0.08 + (k % 2) * 0.012, 0.09, 0.35, 0.8)   // off the brow
   for (const s of [-1, 1]) for (let k = 0; k < 2; k++) lock(s * (1.7 + k * 0.35), 1.2 + k * 0.12, 0.07, 0.08, -0.15, 0.55)   // over the ears
   for (let k = 0; k < 5; k++) lock(Math.PI - 0.7 + k * 0.35, 1.62, 0.08, 0.09, -1.2, 0.3)   // the nape
+  if (L.messy) for (let k = 0; k < 9; k++) lock(-2.6 + k * 0.65, 0.3 + (k % 3) * 0.22, 0.085 + (k * 37 % 5) * 0.01, 0.085, 0.7 + (k % 2) * 0.5, k % 2 ? 0.25 : -0.2)   // M535 s5: messy, every way
+  if (L.goggles) {   // M535 s5: goggles pushed up on the brow: a strap round the head (front up, over the hair), two brass cups, a bridge
+    const tilt = 0.42, R = 0.212, cy = 0.075, cz = -0.012, brass = L.lens ?? '#a07a3a', fy = cy + R * Math.sin(tilt), fz = cz + R * Math.cos(tilt)
+    head.add(new THREE.TorusGeometry(1, 0.06, 5, 26), L.goggles, [0, cy, cz], [R * 1.02, R, R], [Math.PI / 2 - tilt, 0, 0])
+    for (const s of [-1, 1]) {
+      const x = s * 0.062, z = cz + Math.sqrt(R * R - x * x) * Math.cos(tilt) - 0.004, y = fy - 0.004, ry = Math.atan2(x, z - cz)
+      head.add(tube([[0.04, 0], [0.042, 0.014], [0.037, 0.032]], 14), brass, [x, y, z], [1, 1, 1], [Math.PI / 2 - tilt - 0.25, ry, 0])
+      head.ball('#9cbcc0', [x + Math.sin(ry) * 0.03, y + 0.014, z + Math.cos(ry) * 0.028], [0.031, 0.031, 0.006], [-tilt - 0.25, ry, 0], false)
+    }
+    head.add(NUB, brass, [0, fy, fz + 0.012], [0.026, 0.008, 0.008], [-tilt, 0, 0], false)
+  }
   if (L.hairLong) {   // M421: long hair falling past the shoulders, uneven (wild), every third lock in the streak colour
     const fall = (a: number, y: number, len: number, w: number, out: number, k: number) => {
       const n = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), dir = new THREE.Vector3(n.x * out, -1, n.z * out * 0.8 - 0.12).normalize()

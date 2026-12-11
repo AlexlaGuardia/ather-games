@@ -40,11 +40,36 @@ function VeyraCam() {
   return null
 }
 
+/** M535 s5: the Hollis sheet's camera (full body beside a keeper, or his head and chest) */
+function HollisCam({ zoom }: { zoom: boolean }) {
+  const cam = useThree(s => s.camera)
+  useEffect(() => { if (zoom) cam.lookAt(0, 1.3, 0); else cam.lookAt(-0.35, 0.92, 0) }, [cam, zoom])
+  return null
+}
+
 export default function FolkBench() {
   const [action, setAction] = useState<FolkAction>('idle'), [eye, setEye] = useState(false)
   const [vq, setVq] = useState<{ id: string; yaw: number } | null>(null)
   useEffect(() => { const q = new URLSearchParams(location.search), id = q.get('veyra'); if (id) setVq({ id, yaw: Number(q.get('yaw') ?? 0) }) }, [])
   const vo = vq ? veyraOption(vq.id) : null
+  // M535 s5: ?hollis=<action>&yaw=<rad>&zoom=1 = Hollis on his ruled look beside a keeper (frozen pose), the look sheet's shots
+  const [hq, setHq] = useState<{ action: FolkAction; yaw: number; zoom: boolean } | null>(null)
+  useEffect(() => { const q = new URLSearchParams(location.search), a = q.get('hollis'); if (a) setHq({ action: (a === '1' ? 'work' : a) as FolkAction, yaw: Number(q.get('yaw') ?? 0), zoom: q.get('zoom') === '1' }) }, [])
+  if (hq) return (
+    <div style={{ height: '100dvh', background: '#cfe3ef' }} data-bench="hollis">
+      <Canvas camera={{ position: hq.zoom ? [0, 1.45, 1.25] : [-0.35, 1.05, 3.4], fov: hq.zoom ? 34 : 38 }} gl={{ preserveDrawingBuffer: true }}>
+        <color attach="background" args={['#cfe3ef']} />
+        <hemisphereLight args={['#cfe3ef', '#7d9455', 0.9]} />
+        <directionalLight position={[3, 6, 4]} intensity={1.15} />
+        <directionalLight position={[-2, 2, 5]} intensity={0.35} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[40, 40]} /><meshStandardMaterial color="#7d9455" roughness={1} /></mesh>
+        <group rotation={[0, hq.yaw, 0]}><FolkModel look={folkLook('hollis')} action={hq.action} seed={0} speed={0.0001} /></group>
+        {!hq.zoom && <group position={[-0.85, 0, 0]} rotation={[0, 0.25, 0]}><KeeperDoll action="idle" limbs fps={0} speed={1} /></group>}
+        <HollisCam zoom={hq.zoom} />
+        <BenchProbe />
+      </Canvas>
+    </div>
+  )
   if (vq && vo) return (   // M421: the Veyra sheet's shot, one candidate (idle, frozen pose) beside a keeper at true scale
     <div style={{ height: '100dvh', background: '#cfe3ef' }} data-bench="veyra">
       <Canvas camera={{ position: [-0.35, 1.05, 3.4], fov: 38 }} gl={{ preserveDrawingBuffer: true }}>

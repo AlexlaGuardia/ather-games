@@ -83,4 +83,18 @@ ok(!/function Part\(/.test(src) && /folkFigure\(look\)/.test(src) && /jointSkinn
   const o = J(); o.body.position.z = 0.7; poseFolk(o, 'idle', 1, 0); poseFolk(o, 'talk', 1, 0)
   ok(o.body.position.z === 0.7 && o.body.rotation.x === 0, 'a rig that never leans: its root untouched')
 }
+// ── M535 s5: Hollis on his RULED look (CANON/design-briefs/hollis-look.md, Alex + Magii 12-10): read the brief, then the look
+{
+  let brief = ''; try { brief = readFileSync('/root/athernyx/CANON/design-briefs/hollis-look.md', 'utf8') } catch { /* canon not on this box */ }
+  if (brief) ok(/LOCKED 2026-12-10/.test(brief) && /patched work vest/.test(brief) && /Goggles/.test(brief) && /Clean-shaven/.test(brief) && /hangs on a cord/.test(brief) && /never a leather-apron smith/.test(brief), 'the brief this look follows is the locked one')
+  const H = folkLook('hollis')
+  ok(H.apron === null && !!H.vest && !!H.patch && !!H.pockets, 'a patched work vest with pockets, no apron')
+  ok(!H.beard && !!H.messy && !!H.goggles && !!H.cord && !!H.rolled, 'clean-shaven, messy hair, goggles up, the lens on its cord, sleeves rolled')
+  ok((H.build?.girth ?? 1) < 0.92 && (H.build?.height ?? 1) >= 1, `thin + wiry (girth ${H.build?.girth}), not short`)
+  ok(looks.every(l => !l.goggles && !l.cord && !l.patch && !l.rolled && !l.messy) && !folkLook('gregory').goggles && !folkLook('veyra').goggles, 'his garb is his alone')
+  const bare = { ...H, goggles: undefined, cord: undefined, patch: undefined, pockets: undefined, rolled: undefined, messy: undefined }
+  const hf = figureSkinned(folkFigure(H)), bf = figureSkinned(folkFigure(bare))
+  ok(tris(hf.toon) > tris(bf.toon) + 200, `goggles + vest kit + cord + roll + messy locks are built (${tris(bf.toon)} -> ${tris(hf.toon)} toon tris)`)
+  const vt = tris(figureSkinned(folkFigure(folkLook('veyra'))).toon); ok(tris(hf.toon) < vt * 1.15, `within 15% of the most dressed folk, Veyra (${tris(hf.toon)} vs ${vt} toon tris)`)
+}
 console.log(`${n} asserts${process.exitCode ? ' (FAILED)' : ''}`)

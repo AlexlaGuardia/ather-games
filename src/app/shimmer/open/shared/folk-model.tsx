@@ -55,6 +55,15 @@ export interface FolkLook {
    *  dead grey). A look with a casing works it at its door (action 'work') and looks up from it in a talk ('lookup'). */
   lens?: string
   casing?: string
+  /** BETA M535 s5 (Hollis's RULED look, design-briefs/hollis-look.md; additive): goggles pushed up on the brow (their strap colour), the
+   *  lens's cord (its colour: from the lens down to his chest), a patched vest (the patch colour) with pockets, sleeves rolled to the
+   *  elbow, messy hair (locks every way) */
+  goggles?: string
+  cord?: string
+  patch?: string
+  pockets?: boolean
+  rolled?: boolean
+  messy?: boolean
 }
 
 const SKINS = ['#e8b98f', '#f1d2b6', '#c99470', '#a8734f', '#7d5236', '#f4dcc8']
@@ -76,10 +85,13 @@ export const NAMED_LOOKS: Readonly<Record<string, FolkLook>> = {
   // BETA M421 (Alex picked 12-04): option B, the harbor-master's long charcoal coat over a crimson vest, on her LOCKED canon
   // colours (shared/veyra-looks.ts). Every Veyra spot that draws folkLook('veyra') (the continent Station door) wears it.
   veyra: VEYRA_LOOK,
-  // BETA M535 s2 (Alex picked option A 12-10): Hollis at the manatech shop, bent over a casing, the lens in his eye (both signed). ⚠ PLACEHOLDER
-  // colours inside the Rune Hold townsfolk law (rune-hold.md: coded by trade, soot, leather aprons) until Magii rules his look gaps (age,
-  // build, hair, clothes / palette, lens always worn?): a soot-dark shirt, a leather apron, a brass lens. Build = the standard rig.
-  hollis: { skin: '#d6a47c', hair: '#3e2a1c', shirt: '#4e4538', apron: '#7a4e2e', trouser: '#3e3428', boot: '#2a221b', hat: 'none', beard: false, lens: '#b08a46', casing: '#7d7b76' },
+  // BETA M535 s2 (Alex picked option A 12-10): Hollis at the manatech shop, bent over a casing, the lens in his eye (both signed).
+  // M535 s5: his RULED look (Alex + Magii 12-10, CANON/design-briefs/hollis-look.md "young wiry maker"): a younger adult, thin and wiry
+  // (girth 0.86, the standard height), messy hair, clean-shaven, a PATCHED WORK VEST with pockets over a plain shirt, sleeves rolled,
+  // goggles pushed up, the lens screwed into his right eye at the bench, its cord down to his chest. NO apron (the brief: never a
+  // leather-apron smith). Jin's palette: warm working tones inside the townsfolk law (oatmeal shirt, rust-brown vest, ochre patches).
+  hollis: { skin: '#e2ad84', hair: '#6a4026', shirt: '#d4bf94', vest: '#86532f', apron: null, trouser: '#4a3b2c', boot: '#3a2a1c', hat: 'none', beard: false, lens: '#b08a46', casing: '#7d7b76',
+    build: { girth: 0.86 }, goggles: '#4a3324', cord: '#2e1f17', patch: '#c08a4a', pockets: true, rolled: true, messy: true },
 }
 /** An NPC's look: its named look, else colours drawn from its id (fixed for life, the same everywhere). */
 export function folkLook(id: string): FolkLook {
