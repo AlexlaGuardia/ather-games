@@ -141,22 +141,22 @@ for (const niche of ELEMENTS) {
     const half = 380 / v.z, c = -v.y / v.z
     ok(`s4d: k=${k}: own spoke sheds 1..5 in view`, -V.shedR(1) <= c + half && -V.shedR(5) >= c - half)
   }
-  // labels: three own nodes, real wheel nodes, named with signed words (feed / coil / deep coil)
+  // labels: four own nodes, real wheel nodes, named with signed words (feed / coil / deep coil / spare skin: M557 s2)
   for (const niche of ELEMENTS) {
     const ids = V.labelIds(niche)
-    ok(`s4d ${niche}: 3 label nodes on the own wheel`, ids.length === 3 && ids.every((id) => W.NODES.has(id) && W.node(id).el === niche))
-    ok(`s4d ${niche}: kinds feed, coil, coil`, ids.map((id) => W.node(id).kind).join() === 'feed,coil,coil')
+    ok(`s4d ${niche}: 4 label nodes on the own wheel`, ids.length === 4 && ids.every((id) => W.NODES.has(id) && W.node(id).el === niche))
+    ok(`s4d ${niche}: kinds feed, coil, coil, skin`, ids.map((id) => W.node(id).kind).join() === 'feed,coil,coil,skin')
   }
 }
 {
   // s4f: the on-wheel names sit off every cup, pip row and price, never on each other, inside the rim, close to their node
-  const NAMES: Record<string, string> = { feed: 'storm feed', coil: 'coil', coil2: 'deep coil' }
-  const nm = (id: string) => (W.node(id).kind === 'feed' ? NAMES.feed : W.node(id).tier === 1 ? NAMES.coil : NAMES.coil2)
+  const NAMES: Record<string, string> = { feed: 'storm feed', coil: 'coil', coil2: 'deep coil', skin: 'spare skin' }
+  const nm = (id: string) => (W.node(id).kind === 'feed' ? NAMES.feed : W.node(id).kind === 'skin' ? NAMES.skin : W.node(id).tier === 1 ? NAMES.coil : NAMES.coil2)
   const hit = (a: V.Box, b: V.Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
   for (const niche of ELEMENTS) for (const fs of [15, 16, 20, 28]) {
     const spots = V.labelSpots(niche, fs, nm), obs = V.obstacles(niche, fs), L = V.layout(niche)
     // desktop fs is ~15-16 (zoom 1); a zoomed-out phone cut (fs 28) may drop a name that has no clear floor (it stays in the tooltip + panel)
-    ok(`s4f ${niche} fs${fs}: all 3 names placed`, fs > 20 || spots.length === 3)
+    ok(`s4f ${niche} fs${fs}: all 4 names placed`, fs > 20 || spots.length === 4)
     ok(`s4f ${niche} fs${fs}: no name on a cup, pip row or price`, spots.every((s) => !obs.some((o) => hit(s.box, o))))
     ok(`s4f ${niche} fs${fs}: names never on each other`, spots.every((a, i) => spots.every((b, j) => i === j || !hit(a.box, b.box))))
     ok(`s4f ${niche} fs${fs}: inside the rim`, spots.every((s) => Math.hypot(s.box.x1, s.box.y0) < V.R_RIM && Math.hypot(s.box.x0, s.box.y1) < V.R_RIM))

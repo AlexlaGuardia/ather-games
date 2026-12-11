@@ -17,8 +17,9 @@ export const R_INNER = shedR(2)
 export const R_OUTER = shedR(4)
 export const R_RIM = shedR(SHEDS) + 30 // the cut's outer lip
 export const NODE_R = 12
-export const SKIN_DA = 9 // degrees clockwise of its spoke
-export const SKIN_R = shedR(4) - 26 // a step inside the outer ring, clear of shed 3/4, the outer feed and the coils
+export const SKIN_DA = 16 // degrees clockwise of its spoke (s2: out of the shed-4 / deep-coil crush at 9 deg)
+export const SKIN_R = shedR(4) - 48 // s2: open floor inside the outer ring, clear of coil 1 / shed 3 / the outer feed; the only
+// spot of a 7x7 sweep (12..36 deg, -60..+48) where all four on-wheel names (feed, coil, deep coil, spare skin) place at fs 15..28
 
 export interface Pt { x: number; y: number; a: number; r: number } // a = screen degrees (0 = right, clockwise), r = radius
 
@@ -37,7 +38,7 @@ export function layout(niche: Element): Map<string, Pt> {
     for (let t = 1; t <= SHEDS; t++) m.set(shedId(el, t), at(a, shedR(t)))
     m.set(coilId(el, 1), at(a + 10, (shedR(2) + shedR(3)) / 2))
     m.set(coilId(el, 2), at(a + 7, (shedR(4) + shedR(5)) / 2))
-    m.set(skinId(el), at(a + SKIN_DA, SKIN_R)) // M557: just inside the outer ring, between shed 4 and its clockwise feed
+    m.set(skinId(el), at(a + SKIN_DA, SKIN_R)) // M557: inside the outer ring, between shed 3/4 and its clockwise feed
   }
   ELEMENTS.forEach((el, i) => {
     const b = ELEMENTS[(i + 1) % 4]
@@ -157,7 +158,7 @@ export function autoView(k: number): { z: number; x: number; y: number } {
 // the nodes named on the wheel itself, once each: the own inner feed (clockwise of the own spoke) + both own coils
 export function labelIds(niche: Element): string[] {
   const i = ELEMENTS.indexOf(niche)
-  return [forageId('feed', 'inner', niche, PAIRS[i]), coilId(niche, 1), coilId(niche, 2)]
+  return [forageId('feed', 'inner', niche, PAIRS[i]), coilId(niche, 1), coilId(niche, 2), skinId(niche)] // M557 s2: + spare skin
 }
 
 // ---- M544 s4f: the on-wheel names sit OFF the nodes, in the nearest clear floor, with a short leader back to their node ----
