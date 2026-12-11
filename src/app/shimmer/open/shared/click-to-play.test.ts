@@ -31,6 +31,8 @@ async function main() {
   const src = readFileSync(join(__dirname, '../continent/page.tsx'), 'utf8')
   ok(/=== 'card' && <ClickToPlayCard \/>/.test(src), 'continent: the card is drawn when centrePrompt says card')
   ok(/=== 'resume' && \(\s*\n\s*<ResumePill \/>/.test(src), 'continent: the resume pill only when centrePrompt says resume')
+  ok(/!optionsOpen && !talk && centrePrompt\(\{ unlocked: true, played: clickPlayed \}\) === 'resume' && \(/.test(src), "M535 s7: continent: no resume pill under a talk (it ghosted through Hollis's bubble)")
+  ok(!/rgba\(250,244,232,\.96\)/.test(readFileSync(join(__dirname, 'npc-talk.tsx'), 'utf8')), 'M535 s7: the talk bubble face is opaque (nothing under it shows through)')
   // BETA M537: one shared pill, under the compass + XP bar, never back in the talk/face band (the old top 42%)
   const atherPage = readFileSync(join(__dirname, '../ather/page.tsx'), 'utf8')
   ok(/played && !building && !walkStep && \([^\n]*\n\s*<ResumePill \/>/.test(atherPage), 'ather: the shared pill, still behind M210 !building')

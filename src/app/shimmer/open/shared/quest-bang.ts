@@ -25,6 +25,22 @@ export const bangAlpha = (dist: number) => Math.min(1, Math.max(0, (BANG_SHOW - 
 export const BANG_TALK_R = 3
 export const bangTalkHides = (spot: { x: number; z: number }, talk: { x: number; z: number } | null) => !!talk && Math.hypot(talk.x - spot.x, talk.z - spot.z) < BANG_TALK_R
 
+/** M535 s7 (Alex look 12-11: from the street the '!' over Hollis stood ON his shop sign's words, 'THE MAN!CH SHOP'): a sign near a '!'
+ *  spot registers its top edge here (setBangClear, from the view that draws it); a '!' within `r` m (x/z) of it rides over that top
+ *  instead of BANG_Y, its lowest point (the dot's rim, grown with distance, plus the bob) BANG_CLEAR_GAP m above the edge. It stands
+ *  at the spot (in front of the board), so from the ground it projects above the board's top too. */
+export interface BangClear { x: number; z: number; r: number; top: number }
+export const BANG_CLEAR_GAP = 0.15, BANG_DOT_RIM = 0.17, BANG_BOB = 0.12
+const clears = new Map<string, BangClear>()
+export const setBangClear = (key: string, c: BangClear | null) => { if (c) clears.set(key, c); else clears.delete(key) }
+export const bangClears = (): BangClear[] => [...clears.values()]
+/** the '!' group's y (before the bob): BANG_Y over the ground, or over any registered sign it stands at */
+export function bangBaseY(groundY: number, spot: { x: number; z: number }, scale: number, cl: readonly BangClear[] = bangClears()): number {
+  let y = groundY + BANG_Y
+  for (const c of cl) if (Math.hypot(spot.x - c.x, spot.z - c.z) < c.r) y = Math.max(y, c.top + BANG_CLEAR_GAP + BANG_DOT_RIM * scale + BANG_BOB)
+  return y
+}
+
 export function bangSpot(entries: readonly JournalEntry[], zone: Zone): { x: number; z: number } | null {
   const e = entries.find(x => x.id === FIRST_STEPS_ID && !x.struck)
   if (!e) return null

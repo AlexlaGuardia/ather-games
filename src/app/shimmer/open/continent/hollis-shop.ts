@@ -73,6 +73,13 @@ export function signCorners(sign: HollisShopLayout['sign']): V3[] {
   return ([[-hw, hh], [hw, hh], [hw, -hh], [-hw, -hh]] as const).map(([u, v]): V3 => [sign.at[0] + c * u, sign.at[1] + v, sign.at[2] - s * u])
 }
 
+/** M535 s7: the board as a '!' keep-clear (shared/quest-bang setBangClear): its centre, the reach that takes in his stand spot (the
+ *  spine's 'hollis' spot, ~0.65 m in front of the board) and the door-side fallback, and its frame's top edge (FRAME m over the face). */
+export const SIGN_FRAME = 0.08
+export function signClearOf(sign: HollisShopLayout['sign']): { x: number; z: number; r: number; top: number } {
+  return { x: sign.at[0], z: sign.at[2], r: SIGN_W / 2 + 1, top: sign.at[1] + (SIGN_W * 0.3125) / 2 + SIGN_FRAME }
+}
+
 /** no foundation: the sign alone, at the door step set back toward the building (`b` = the building's centre) */
 export function hollisShopAtDoor(d: { at: { x: number; y: number; z: number }; b: { x: number; z: number } }): HollisShopLayout {
   const dx = d.at.x - d.b.x, dz = d.at.z - d.b.z, l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l

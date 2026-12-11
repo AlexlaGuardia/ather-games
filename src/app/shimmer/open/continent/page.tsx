@@ -2245,8 +2245,8 @@ function ContinentRideGame() {
         <div style={{ position: 'absolute', left: '50%', top: '50%', width: 4, height: 4, margin: -2, borderRadius: 2, background: 'rgba(255,255,255,0.85)', boxShadow: '0 0 0 1px rgba(0,0,0,0.35)', pointerEvents: 'none' }} />
       )}
       {hud.foot && !ptrLocked && !isTouch && !padKind && !showMap && !garage && !board && !bagOpen && !vesselShop && !deed && !optionsOpen && errBirth !== null && centrePrompt({ unlocked: true, played: clickPlayed }) === 'card' && <ClickToPlayCard />}
-      {hud.foot && !ptrLocked && !isTouch && !padKind && !showMap && !garage && !board && !bagOpen && !vesselShop && !deed && !optionsOpen && centrePrompt({ unlocked: true, played: clickPlayed }) === 'resume' && (
-        <ResumePill />   /* BETA M537: under the compass, off the talk/face band (shared/click-to-play.tsx) */
+      {hud.foot && !ptrLocked && !isTouch && !padKind && !showMap && !garage && !board && !bagOpen && !vesselShop && !deed && !optionsOpen && !talk && centrePrompt({ unlocked: true, played: clickPlayed }) === 'resume' && (
+        <ResumePill />   /* BETA M537: under the compass, off the talk/face band (shared/click-to-play.tsx); M535 s7: not under a talk (its bubble sits there now, 'CLICK TO RESUME' ghosted through it) */
       )}
       <div hidden={!!hud.foot} style={{ position: 'absolute', ...(isTouch ? { left: 14, top: 64, textAlign: 'left' as const } : { left: '50%', transform: 'translateX(-50%)', bottom: 16, /* bottom-centre is free in the template */ textAlign: 'center' as const }), color: '#f4efe2', pointerEvents: 'none', textShadow: '0 2px 8px rgba(0,0,0,0.55)' }}>
         <div style={{ font: '700 54px var(--font-game), system-ui', fontVariantNumeric: 'tabular-nums', lineHeight: 1,

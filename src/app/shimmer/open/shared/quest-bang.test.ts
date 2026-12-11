@@ -1,7 +1,7 @@
 // Run: npx tsx src/app/shimmer/open/shared/quest-bang.test.ts
 // BETA M212: the tutorial '!' stands over the CURRENT First Steps target in this zone, one at a time, moves with the step, none after.
 import { readFileSync } from 'fs'
-import { bangSpot, bangScale, bangAlpha, bangTalkHides, BANG_TALK_R, BANG_MAX_SCALE, BANG_SHOW, BANG_FADE } from './quest-bang'
+import { bangSpot, bangScale, bangAlpha, bangTalkHides, BANG_TALK_R, BANG_MAX_SCALE, BANG_SHOW, BANG_FADE, bangBaseY, setBangClear, bangClears, BANG_Y, BANG_CLEAR_GAP, BANG_DOT_RIM, BANG_BOB } from './quest-bang'
 import { firstStepsEntries, type FirstStepsWorld } from '../ather/first-steps'
 import { freshTut, legacyTut } from '../ather/glade-tutorial'
 let pass = 0, fail = 0
@@ -46,5 +46,13 @@ ok(qg.includes('<QuestBang zone={zone} ground={ground} />') && qg.includes('<ins
 ok(bangTalkHides({ x: 10, z: 20 }, { x: 10, z: 20 }) && bangTalkHides({ x: 10, z: 20 }, { x: 12, z: 21 }), "a talk at the '!' spot (or 2.2 m off, his head over the counter): hidden")
 ok(!bangTalkHides({ x: 10, z: 20 }, null) && !bangTalkHides({ x: 10, z: 20 }, { x: 10 + BANG_TALK_R, z: 20 }) && !bangTalkHides({ x: 10, z: 20 }, { x: 40, z: 20 }), "no talk, or a talk 3 m+ away: the '!' stays")
 ok(/const talk = bangTalkHides\(at, talkAt\(\)\)/.test(qb) && /a = talk \? 0 : bangAlpha\(dist\)/.test(qb), "QuestBang reads the live talk and draws nothing while it hides")
+// M535 s7 (Alex look 12-11: the '!' stood on MANATECH from the street): a registered sign's top lifts a '!' at it clear of the words
+const sg = { x: 10, z: 20, r: 2.3, top: 6.2 }, low = (y: number, sc: number) => y - BANG_BOB - BANG_DOT_RIM * sc
+ok(bangBaseY(3, { x: 10, z: 20 }, 1, []) === 3 + BANG_Y, "no sign: the '!' at BANG_Y over the ground as ever")
+for (const sc of [1, 1.8, BANG_MAX_SCALE]) ok(low(bangBaseY(3, { x: 10.6, z: 20 }, sc, [sg]), sc) >= sg.top + BANG_CLEAR_GAP - 1e-9, `at the sign (scale ${sc}): its lowest point (dot rim, bob) clears the board's top by ${BANG_CLEAR_GAP} m`)
+ok(bangBaseY(3, { x: 10 + 2.4, z: 20 }, 1, [sg]) === 3 + BANG_Y, "a '!' outside the sign's reach: untouched")
+ok(bangBaseY(3, { x: 10, z: 20 }, 1, [{ ...sg, top: 4 }]) === 3 + BANG_Y, "a sign lower than BANG_Y: never pulls the '!' down")
+setBangClear('t', sg); ok(bangClears().length === 1 && bangBaseY(3, { x: 10, z: 20 }, 1) > 3 + BANG_Y, 'the registry feeds the default'); setBangClear('t', null); ok(bangClears().length === 0, 'and unregisters')
+ok(/const y = bangBaseY\(ground\(at\.x, at\.z\), at, s\)/.test(qb), "QuestBang stands the '!' at bangBaseY (registered signs)")
 console.log(`quest-bang: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

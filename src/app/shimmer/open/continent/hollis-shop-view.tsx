@@ -2,14 +2,15 @@
 // ── M535 s3: Hollis's shopfront, drawn (layout + why: hollis-shop.ts). The sign = the business kit's name board on two timber posts,
 // the counter = a gauge, a coil and a pair of gears on his register desk. Dead grey + brass, no lights. Mounted by DoorFolk only
 // while Hollis himself is drawn (so it follows his door: hidden with him, culled with him).
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
+import { setBangClear } from '../shared/quest-bang'
 import { Board } from '../business/business-dress'
 import { doorByKey } from '../business/doors'
 import { foundationCached, nyxPadsOn } from '../../world/nyx-foundations'
 import { nyxClearOn } from '../../world/nyx-clear'
 import type { Region } from '../region'
 import { HOLLIS_DOOR } from './door-folk'
-import { HOLLIS_SIGN_TEXT, SIGN_W, STEP_W, STEP_D, hollisShopOn, hollisShopAtDoor, signCorners, type HollisShopLayout, type V3 } from './hollis-shop'
+import { HOLLIS_SIGN_TEXT, SIGN_W, STEP_W, STEP_D, hollisShopOn, hollisShopAtDoor, signCorners, signClearOf, type HollisShopLayout, type V3 } from './hollis-shop'
 
 const POST = '#5a3d26', IRON = '#55534e', GREY = '#7d7b76', BRASS = '#b08a46', COPPER = '#a0603a', FACE = '#e8dfc8', INK = '#2a221b'
 
@@ -66,6 +67,12 @@ export function HollisShop({ R }: { R: Region }) {
     const f = nyxClearOn() && nyxPadsOn() ? foundationCached(d, R.heightAt) : null
     return (f && hollisShopOn(f)) || hollisShopAtDoor(d)
   }, [R])
+  // M535 s7 (Alex look 12-11): the act-4 '!' over Hollis rides over this board's top (its frame's top edge), never on its words
+  useEffect(() => {
+    if (!lay) return
+    setBangClear(HOLLIS_DOOR, signClearOf(lay.sign))
+    return () => setBangClear(HOLLIS_DOOR, null)
+  }, [lay])
   if (typeof window !== 'undefined') (window as unknown as { __hollisShop?: unknown }).__hollisShop = lay ? { text: HOLLIS_SIGN_TEXT, sign: lay.sign.at, signCorners: signCorners(lay.sign), parts: lay.parts.map(p => p.kind), counter: lay.counter, stand: lay.stand?.at ?? null } : null
   if (!lay) return null
   return (

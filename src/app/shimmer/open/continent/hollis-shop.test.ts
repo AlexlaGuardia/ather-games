@@ -1,6 +1,7 @@
 // M535 s3: Hollis's shopfront layout. Run: npx tsx src/app/shimmer/open/continent/hollis-shop.test.ts
 import { readFileSync } from 'node:fs'
-import { hollisShopOn, hollisShopAtDoor, signCorners, HOLLIS_SIGN_TEXT, SIGN_Y, STEP_H, TALK_OVER_SIGN } from './hollis-shop'
+import { bangBaseY, BANG_BOB, BANG_DOT_RIM, BANG_MAX_SCALE } from '../shared/quest-bang'
+import { hollisShopOn, hollisShopAtDoor, signCorners, signClearOf, SIGN_FRAME, HOLLIS_SIGN_TEXT, SIGN_Y, STEP_H, TALK_OVER_SIGN } from './hollis-shop'
 import { folkCasingAt, FOLK_CASING, FOLK_FRAME, FOLK_WORK } from '../shared/folk-figure'
 import { FRONT_SHOPS } from '../business/doors'
 import { standOf, talkerOf, talkAnchorOf, headOf, HOLLIS_DOOR } from './door-folk'
@@ -60,6 +61,13 @@ const scene = readFileSync(new URL('./door-folk-scene.tsx', import.meta.url), 'u
 ok(/near\.some\(t => t\.key === HOLLIS_DOOR\) && <HollisShop/.test(scene), 'DoorFolk draws the shopfront only while Hollis is drawn')
 const view = readFileSync(new URL('./hollis-shop-view.tsx', import.meta.url), 'utf8')
 ok(!/emissive|pointLight|toneMapped=\{false\} \/>\s*<\/mesh>/.test(view.replace(/<Board[^>]*>/g, '')), 'no glow on the parts (canon: the light is hidden)')
+
+// M535 s7 (Alex look 12-11: the act-4 '!' over him stood on MANATECH from the street): the board registers as a '!' keep-clear whose
+// reach takes in his stand spot (the spine's 'hollis' spot) and whose top is the frame's top edge; a '!' there clears it at any scale
+const Cl = signClearOf(L.sign), topW = Math.max(...C.map(c => c[1]))
+ok(Math.hypot(S.at[0] - Cl.x, S.at[2] - Cl.z) < Cl.r && Math.abs(Cl.top - (topW + SIGN_FRAME)) < 1e-9, `the sign's keep-clear reaches his stand (r ${Cl.r}) at its frame's top (${Cl.top.toFixed(2)})`)
+for (const sc of [1, BANG_MAX_SCALE]) ok(bangBaseY(S.at[1] - STEP_H, { x: S.at[0], z: S.at[2] }, sc, [Cl]) - BANG_BOB - BANG_DOT_RIM * sc > Cl.top, `the '!' at his stand (scale ${sc}) sits wholly over the board`)
+ok(/setBangClear\(HOLLIS_DOOR, signClearOf\(lay\.sign\)\)/.test(view) && /setBangClear\(HOLLIS_DOOR, null\)/.test(view), 'the shop view registers its board (and drops it on unmount)')
 
 if (fails.length) { console.error('FAIL\n  ' + fails.join('\n  ')); process.exit(1) }
 console.log(`hollis-shop: ${pass} asserts`)

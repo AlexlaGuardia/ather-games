@@ -31,14 +31,15 @@ export function TalkBubble({ at, name, line, scene }: { at: [number, number, num
 
 /** The talk box itself (the bubble with the speaker's name plate under it): drawn over an NPC's head by TalkBubble, and on the
  *  HUD by a cutscene (M251 s3a, cutscene-overlay.tsx), so a cutscene's lines are this same box, never a new look. */
+/*  M535 s7 (Alex look 12-11: 'CLICK TO RESUME' ghosted through Hollis's bubble): the bubble's face is opaque, nothing under it shows through. */
 export function TalkBox({ name, line, scene }: { name: string; line: string; scene?: string }) {
   return (
     <div data-talk-bubble style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', transform: 'translateY(-50%)' }}>
       <div style={{ position: 'relative', maxWidth: 'min(300px, 72vw)', width: 'max-content', padding: '9px 13px', borderRadius: 14,
-        background: 'rgba(250,244,232,.96)', color: '#2a2320', font: '500 14px/1.45 system-ui', boxShadow: '0 4px 14px rgba(0,0,0,.35)' }}>
+        background: '#faf4e8', color: '#2a2320', font: '500 14px/1.45 system-ui', boxShadow: '0 4px 14px rgba(0,0,0,.35)' }}>
         {scene && <div data-talk-scene style={{ fontStyle: 'italic', opacity: 0.72, fontSize: 13, marginBottom: line ? 5 : 0 }}>{scene}</div>}
         {line}
-        <div style={{ position: 'absolute', left: '50%', bottom: -7, marginLeft: -7, width: 14, height: 14, transform: 'rotate(45deg)', background: 'rgba(250,244,232,.96)' }} />
+        <div style={{ position: 'absolute', left: '50%', bottom: -7, marginLeft: -7, width: 14, height: 14, transform: 'rotate(45deg)', background: '#faf4e8' }} />
       </div>
       {name && <div data-talk-name style={{ marginTop: 10, padding: '2px 9px', borderRadius: 6, background: 'rgba(20,22,26,.72)', color: '#f3e3c3',
         font: '700 11px system-ui', letterSpacing: '0.16em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{name}</div>}   {/* lark 12-10d D3: a narrator box has no nameplate */}
