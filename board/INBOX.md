@@ -469,3 +469,4 @@
 - 12-11 12:00 (Alex, re ask #42 Bonn 227 m): "what if we made this whole bit more interactive and greg walks you around the glade..? he could even talk as he goes pointing things out as they get to it"
 - 12-11 12:03 (Alex, on the Ancient look): "we should amend canon on what a voranyx looks like lol not transparent it should look like a huge version of the players worm"
 - 12-11 12:11 (Alex, Voranyx progression): "I don't want players speeding through it.. and seeing a 3k+ worm should look impressive (note this please -an element node in the outer ring that has 3stages that gives the worm like a barrier when they eat one of there elements seeds.. we can do a 30s cooldown after triggered; so instead of insta death bigger worms get a second chance)"
+- 12-11 15:51 Alex (M542): extend the panel wide enough to hold the zigzag orbs; tab backgrounds fully transparent so the orbs float on the side.
