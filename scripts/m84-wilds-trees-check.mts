@@ -1,6 +1,6 @@
 // -- M84 11-30: A PUBLISHED ZONE CLEARS THE WILDS' GENERATED SCENERY (world lane) --
 // Owner, API only: a probe keeper (1280x800, no owner key) reads the Wilds nodes round Greg's waymark (window.__wildsNodes: the
-// boot ring streams even while the keeper wakes in the Glade) and picks the densest 12 m square of trees + crystals 40-300 m off.
+// boot ring streams even while the keeper wakes in the Glade) and picks the densest 12 m square of trees + crystals 40-600 m off.
 // A zone there (12 x 12 m, one wide wall) goes onto the live Wilds layer and is PUBLISHED. A FRESH keeper: no tree, crystal or
 // stone stands on the zone's ground + 3 m, the trees round it still stand (the same ids). ALWAYS: roll back to the start live
 // version (live JSON identical), draft back exactly; then a fresh keeper finds the very same trees + nodes back on that ground.
@@ -48,7 +48,8 @@ async function freshKeeper(path: string, scratch?: string) {
 type N = { id: string; x: number; z: number; kind: string }
 const tiles = (JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
 const g = tiles.find(t => t.name === 'first-wilds')!, GX = g.tx * 1000 - 300, GZ = g.ty * 1000 + 300   // Greg's waymark (first-wilds -300, 300)
-const MARGIN = 3, SIDE = 12
+// M446 s39: the v2 Wilds stand sparser than v1 (12-11: the densest square within 300 m held 2): search 600 m, the >= 3 bar unchanged
+const MARGIN = 3, SIDE = 12, SEARCH = 600
 // every node within r of a point, once the boot ring is in (the game's own probe)
 async function nodes(kp: Page, x: number, z: number, r: number): Promise<N[]> {
   await kp.waitForFunction(() => typeof (window as any).__wildsNodes === 'function' && ((window as any).__ather?.wildsLoaded?.().length ?? 0) > 0, { timeout: 300000, polling: 1000 })
@@ -66,10 +67,10 @@ const startDraft = realKey(start), liveText0 = await pubText('ather2')
 let published = false, spot: { x: number; z: number } | null = null, before: N[] = []
 try {
   const probe = await freshKeeper('/shimmer/open/ather?spine=0&hour=13')
-  const all = await nodes(probe.kp, GX, GZ, 300)
+  const all = await nodes(probe.kp, GX, GZ, SEARCH)
   await probe.ctx.close()
   let best = { x: 0, z: 0, n: -1 }
-  for (let dz = -300; dz <= 288; dz += 6) for (let dx = -300; dx <= 288; dx += 6) {
+  for (let dz = -SEARCH; dz <= SEARCH - 12; dz += 6) for (let dx = -SEARCH; dx <= SEARCH - 12; dx += 6) {
     if (Math.hypot(dx, dz) < 40) continue
     const s = { x: GX + dx, z: GZ + dz }, n = all.filter(q => inZone(q, s, 0)).length
     if (n > best.n) best = { ...s, n }
