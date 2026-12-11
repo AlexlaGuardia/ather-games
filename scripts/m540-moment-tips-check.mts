@@ -81,7 +81,9 @@ try {
   await A('gladeAt', away.x, away.z, 0)
   const near0 = await A('near')
   const awayWatch = await waitGameSeconds(clk, 8, { minRealS: 10, capRealS: 300 })
-  ok(awayWatch.ok && (await recs()).every(r => !r.id), `played, nothing in reach (near ${JSON.stringify(near0?.kind ?? null)}): no tip (${awayWatch.gameS.toFixed(0)} game s)`)
+  // lark 12-10d D7: the Ather page's Grey matter + Grimoire chips now carry first-view CHIP tips (they may show here); this leg's
+  // meaning is unchanged: no MOMENT tip before a moment
+  ok(awayWatch.ok && (await recs()).every(r => !r.id || !r.moment), `played, nothing in reach (near ${JSON.stringify(near0?.kind ?? null)}): no tip (${awayWatch.gameS.toFixed(0)} game s)`)
   // 4 · at Greg: the ground tip
   const faceAt = async (t: { x: number; z: number; yaw: number }, dist: number) => { const x = t.x + Math.sin(t.yaw) * dist, z = t.z + Math.cos(t.yaw) * dist
     await A('gladeAt', x, z, Math.atan2(-(t.x - x), -(t.z - z))) }
@@ -102,6 +104,8 @@ try {
   const shown = (await recs()).filter(r => r.id).map(r => r.id)
   ok(shown.filter(i => i === 'ground').length === 1 && shown.filter(i => i === 'gate').length === 1, `each tip once (${shown.join(',')})`)
   ok(await ev('document.querySelectorAll(\'[data-hud="tip"]\').length <= 1'), 'one tip plate at most')
+  // lark 12-10d D7 (signed): the two chip tips, word for word
+  for (const id of ['greyMatter', 'grimoire'] as const) { const r = (await recs()).find(x => x.id === id); ok(r?.text === HUD_TIPS[id] && !r?.moment, `D7 ${id} chip tip, verbatim (${JSON.stringify(r?.text)})`) }
   await waitFor(clk, async () => !(await recs()).slice(-1)[0]?.id, { gameS: 20, capRealS: 400, pollMs: 400 })
   const saved = await ev(`(() => { const k = Object.keys(localStorage).find(k => k.endsWith('open.hudTips.v1')); return k ? JSON.parse(localStorage.getItem(k)) : null })()`)
   ok(!!saved?.done?.includes('ground') && !!saved?.done?.includes('gate'), `both saved as seen (${JSON.stringify(saved?.done)})`)
