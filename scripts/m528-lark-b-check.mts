@@ -53,7 +53,9 @@ try {
 
   // ── M1 the fold map over region 6: the label reads 'Caverns'
   const [cx, cz] = rj.labels['6']
-  await A(p, 'tp', cx, cz + 300, 0); await sleep(5000)
+  const tx = Math.round(cx / 1000), tz = Math.round(cz / 1000)   // a waymark is saved in its tile's own coords (wilds-world TILE_M 1000)
+  await A(p, 'travel', { kind: 'waymark', w: { id: 'm528b-caverns', tile: `w${tx}_${tz}`, x: cx - tx * 1000, y: 0, z: cz - tz * 1000 + 150, biome: 2, made: 0 } })
+  await poll(async () => { const z = await A(p, 'zone') as { kind?: string } | string; return (typeof z === 'string' ? z : z?.kind) === 'wilds' }, 90000); await sleep(8000)
   await p.keyboard.press('KeyM')
   ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-bands-map]')), 20000), 'M0 the fold map draws the region layer')
   await sleep(2000)
