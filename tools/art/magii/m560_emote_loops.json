@@ -7,31 +7,35 @@
   "t": 0.3,
   "az": 5,
   "env": [
-   0.25,
-   0.25
+   0.15,
+   0.15
   ],
   "tracks": [
    [
-    "b_head",
-    "rot",
+    "b_root",
+    "wloc",
     "Z",
-    30,
     0,
-    0
+    0.2,
+    1,
+    {
+     "env": "one",
+     "abs": true
+    }
    ],
    [
     "b_head",
-    "rot",
+    "wrot",
     "X",
-    -25,
-    8,
-    3
+    -20,
+    6,
+    2
    ],
    [
     "b_frill_l",
     "rot",
     "Z",
-    25,
+    50,
     15,
     4
    ],
@@ -39,7 +43,7 @@
     "b_frill_r",
     "rot",
     "Z",
-    -25,
+    -50,
     -15,
     4
    ],
@@ -48,7 +52,7 @@
     "rot",
     "Z",
     0,
-    20,
+    25,
     2
    ],
    [
@@ -56,7 +60,7 @@
     "rot",
     "Z",
     0,
-    20,
+    25,
     2
    ]
   ]
@@ -67,12 +71,32 @@
   "glb": "public/open/spirits/croakling-rigged.glb",
   "clip": "idle",
   "t": 0.3,
-  "az": 20,
+  "az": 15,
   "env": [
-   0.2,
-   0.25
+   0.15,
+   0.2
   ],
   "tracks": [
+   [
+    "b_root",
+    "wrot",
+    "X",
+    -16,
+    5,
+    2.5
+   ],
+   [
+    "b_root",
+    "wloc",
+    "Z",
+    0,
+    0.08,
+    2.5,
+    {
+     "env": "one",
+     "abs": true
+    }
+   ],
    [
     "b_head",
     "rot",
@@ -150,33 +174,53 @@
   "glb": "public/open/spirits/noctyx-rigged.glb",
   "clip": "idle",
   "t": 0.3,
-  "az": 20,
+  "az": 15,
   "env": [
-   0.2,
-   0.25
+   0.15,
+   0.2
   ],
   "tracks": [
    [
-    "b_head",
-    "rot",
+    "b_root",
+    "wrot",
     "X",
-    12,
+    10,
     0,
     0
    ],
    [
     "b_head",
-    "rot",
+    "wrot",
+    "X",
+    15,
+    0,
+    0
+   ],
+   [
+    "b_head",
+    "wrot",
     "Z",
     0,
-    7,
+    20,
     3
+   ],
+   [
+    "b_root",
+    "wloc",
+    "Z",
+    0,
+    0.06,
+    2,
+    {
+     "env": "one",
+     "abs": true
+    }
    ],
    [
     "b_ear_l",
     "rot",
     "X",
-    60,
+    40,
     0,
     0
    ],
@@ -184,7 +228,7 @@
     "b_ear_r",
     "rot",
     "X",
-    60,
+    40,
     0,
     0
    ],
@@ -212,25 +256,45 @@
   "glb": "public/open/spirits/athowl-rigged.glb",
   "clip": "idle",
   "t": 0.3,
-  "az": 20,
+  "az": 10,
   "env": [
-   0.12,
-   0.3
+   0.1,
+   0.4
   ],
   "tracks": [
    [
-    "b_head",
-    "rot",
+    "b_root",
+    "wloc",
     "Z",
-    28,
+    0.22,
     0,
-    0
+    0,
+    {
+     "env": [
+      0.08,
+      0.55
+     ]
+    }
+   ],
+   [
+    "b_root",
+    "scale",
+    0.08,
+    0,
+    0,
+    {
+     "env": [
+      "win",
+      0.0,
+      0.3
+     ]
+    }
    ],
    [
     "b_head",
-    "rot",
+    "wrot",
     "X",
-    -15,
+    -8,
     0,
     0
    ],
@@ -238,7 +302,7 @@
     "b_wing1_l",
     "rot",
     "Z",
-    35,
+    75,
     10,
     3
    ],
@@ -246,7 +310,7 @@
     "b_wing1_r",
     "rot",
     "Z",
-    -35,
+    -75,
     -10,
     3
    ]
@@ -258,18 +322,34 @@
   "glb": "public/open/spirits/vulnyx-rigged.glb",
   "clip": "sit",
   "t": 0.3,
-  "az": 20,
+  "az": 15,
   "env": [
-   0.25,
+   0.2,
    0.25
   ],
   "tracks": [
    [
+    "b_fr_up",
+    "wrot",
+    "Y",
+    110,
+    0,
+    0
+   ],
+   [
+    "b_fr_lo",
+    "wrot",
+    "Y",
+    0,
+    25,
+    2
+   ],
+   [
     "b_head",
-    "rot",
+    "wrot",
     "X",
-    -15,
-    6,
+    14,
+    10,
     2
    ],
    [
@@ -323,35 +403,61 @@
   "glb": "public/open/spirits/dewbear-rigged.glb",
   "clip": "idle",
   "t": 0.3,
-  "az": 30,
+  "az": 20,
   "env": [
    0.15,
    0.3
   ],
   "tracks": [
    [
-    "b_head",
-    "rot",
-    "X",
-    30,
-    0,
-    0
+    "tun",
+    "blend",
+    0.5,
+    1.0,
+    {
+     "env": [
+      "win",
+      0.25,
+      0.85
+     ]
+    }
    ],
    [
-    "b_head",
-    "rot",
-    "Z",
-    25,
-    6,
+    "b_root",
+    "wloc",
+    "Y",
+    0.25,
+    0,
+    0,
+    {
+     "env": [
+      0.15,
+      0.6
+     ]
+    }
+   ],
+   [
+    "b_root",
+    "wrot",
+    "Y",
+    0,
+    12,
     3
    ],
    [
-    "b_neck",
-    "rot",
-    "X",
-    15,
+    "b_root",
+    "wloc",
+    "Z",
+    0.2,
     0,
-    0
+    0,
+    {
+     "env": [
+      "win",
+      0.72,
+      0.97
+     ]
+    }
    ]
   ]
  }

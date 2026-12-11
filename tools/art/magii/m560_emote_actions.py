@@ -7,6 +7,13 @@
 # spec (m560_emote_loops.json): per emote {slot, spirit, glb, clip, t, az, frames, env:[in,out] | "arc", tracks:[...]}
 #   track: [bone, "rot", axis, deg, oscDeg, oscCycles]  |  [bone, "scale", delta, oscDelta, oscCycles]
 #   value(u) = env(u) * (amp + osc * sin(2 pi cycles u)), u = frame / frames, so frame 0 == frame N == the base pose (a clean loop).
+# s3 (big silhouette moves; local-axis yaws did not read at 40 px) adds, all optional, all zero at u=0 and u=1:
+#   [bone, "wrot", worldAxis, deg, oscDeg, oscCycles, opts?]  rotate about a WORLD axis (X = screen right, Z = up; the rigs face -Y,
+#                                                             so +X pitches the bone toward the camera = a bow)
+#   [bone, "wloc", worldAxis, amp, osc, cycles, opts?]        ROOT bone only: move in world space, amp/osc in fractions of the base size (largest extent)
+#   [clip, "blend", t, weight, opts?]                         lerp every bone toward the rig's own clip `clip` frozen at t (e.g. Dewbear tun)
+#   opts {"env": [in,out] | "arc" | "one" | ["win", u0, u1], "abs": true}: per-track envelope (default: the emote's env);
+#   "win" = a sin arc only inside u0..u1; "abs" = |sin| (hops: 2*cycles bounces that always land on the base pose).
 # The base pose = the rig's glb clip `clip` frozen at `t` (as s1); the action keys EVERY bone every frame (self-contained:
 # playing emote_<slot> alone gives base -> emotion -> base). The rig's own clips are not in the emotes glb.
 import bpy, sys, json, math, os
@@ -20,7 +27,13 @@ STEP = 2   # render every 2nd frame: 24-frame loop -> 12-frame strip
 def smooth(x): x = min(1, max(0, x)); return x * x * (3 - 2 * x)
 def env(e, u):
     if e == "arc": return math.sin(math.pi * u)
+    if e == "one": return 1.0
+    if e[0] == "win":
+        _, u0, u1 = e; return math.sin(math.pi * (u - u0) / (u1 - u0)) if u0 < u < u1 else 0.0
     a, b = e; return smooth(u / a) * smooth((1 - u) / b)
+
+def wave(osc, cyc, u, o):
+    w = math.sin(2 * math.pi * cyc * u); return osc * (abs(w) if o.get("abs") else w)
 
 def bounds(dg, lo, hi):
     for o in bpy.context.scene.objects:
@@ -46,6 +59,18 @@ for sp in specs:
     f0, f1 = act.frame_range; sc.frame_set(int(round(f0 + (f1 - f0) * sp.get("t", 0.3))))
     for pb in arm.pose.bones: pb.rotation_mode = "QUATERNION"
     base = {pb.name: (pb.location.copy(), pb.rotation_quaternion.copy(), pb.scale.copy()) for pb in arm.pose.bones}
+    bpy.context.view_layer.update()
+    W3 = arm.matrix_world.to_3x3(); W3i = W3.inverted()
+    bmat = {pb.name: pb.matrix.to_3x3().normalized() for pb in arm.pose.bones}   # base pose, armature space (wrot axes)
+    blo = Vector((1e9,) * 3); bhi = Vector((-1e9,) * 3); bounds(bpy.context.evaluated_depsgraph_get(), blo, bhi)
+    H = max(bhi - blo) or 1.0   # base size (largest extent), world units: wloc amounts are fractions of it
+    clips = {}
+    for tr in sp["tracks"]:
+        if tr[1] != "blend": continue
+        ca = next((a for a in acts if a.name == tr[0]), None) or next((a for a in acts if a.name.startswith(tr[0])), None)
+        if ca is None: raise SystemExit(f"[emote] {sp['slot']}: no clip {tr[0]}")
+        arm.animation_data.action = ca; g0, g1 = ca.frame_range; sc.frame_set(int(round(g0 + (g1 - g0) * tr[2])))
+        clips[tr[0]] = {pb.name: (pb.location.copy(), pb.rotation_quaternion.copy(), pb.scale.copy()) for pb in arm.pose.bones}
     arm.animation_data.action = None
     for a in list(bpy.data.actions): bpy.data.actions.remove(a)   # the emotes glb carries only emote_<slot>
     N = sp.get("frames", 24)
@@ -57,15 +82,34 @@ for sp in specs:
         for pb in arm.pose.bones:
             l, r, s = base[pb.name]; pb.location = l; pb.rotation_quaternion = r; pb.scale = s
         for tr in sp["tracks"]:
+            o = tr[-1] if isinstance(tr[-1], dict) else {}
+            kk = env(o["env"], u) if "env" in o else k
+            if tr[1] == "blend":
+                w = kk * tr[3]
+                for pb in arm.pose.bones:
+                    cl, cr, cs = clips[tr[0]][pb.name]
+                    pb.location = pb.location.lerp(cl, w); pb.rotation_quaternion = pb.rotation_quaternion.slerp(cr, w)
+                    pb.scale = pb.scale.lerp(cs, w)
+                continue
             pb = arm.pose.bones.get(tr[0])
             if pb is None: raise SystemExit(f"[emote] {sp['slot']}: no bone {tr[0]}")
-            if tr[1] == "rot":
-                _, _, ax, deg, osc, cyc = tr
-                v = k * (deg + osc * math.sin(2 * math.pi * cyc * u))
+            if tr[1] == "wrot":
+                ax, deg, osc, cyc = tr[2:6]
+                v = kk * (deg + wave(osc, cyc, u, o))
+                al = (bmat[pb.name].inverted() @ (W3i @ AX[ax])).normalized()
+                pb.rotation_quaternion = pb.rotation_quaternion @ Quaternion(al, math.radians(v))
+            elif tr[1] == "wloc":
+                if pb.parent is not None: raise SystemExit(f"[emote] {sp['slot']}: wloc on non-root {tr[0]}")
+                ax, amp, osc, cyc = tr[2:6]
+                v = kk * (amp + wave(osc, cyc, u, o)) * H
+                pb.location = pb.location + pb.bone.matrix_local.to_3x3().inverted() @ (W3i @ (AX[ax] * v))
+            elif tr[1] == "rot":
+                ax, deg, osc, cyc = tr[2:6]
+                v = kk * (deg + wave(osc, cyc, u, o))
                 pb.rotation_quaternion = pb.rotation_quaternion @ Quaternion(AX[ax], math.radians(v))
             elif tr[1] == "scale":
-                _, _, d, osc, cyc = tr
-                pb.scale = pb.scale * (1 + k * (d + osc * math.sin(2 * math.pi * cyc * u)))
+                d, osc, cyc = tr[2:5]
+                pb.scale = pb.scale * (1 + kk * (d + wave(osc, cyc, u, o)))
         for pb in arm.pose.bones:
             q = pb.rotation_quaternion.copy()
             if pb.name in prev: q.make_compatible(prev[pb.name])
