@@ -52,12 +52,15 @@ try {
   ok(opened, 'E0. M opens the fold map')
   await sleep(4000)
   await p.screenshot({ path: `${out}/a-fold-map.jpg`, type: 'jpeg', quality: 88 })
+  console.log('   tiles:', JSON.stringify(await p.evaluate(() => (globalThis as any).__mapCut ?? null), null, 1))
   const r = await p.evaluate(() => {
     const c = document.querySelector('[data-panel="fold-map"] [data-wilds-map] canvas') as HTMLCanvasElement | null; if (!c) return null
     const w = c.width, h = c.height, d = c.getContext('2d')!.getImageData(0, 0, w, h).data
     const L = (i: number) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]
     const deep = (x: number, y: number) => { const i = (y * w + x) * 4; return d[i] < 40 && d[i + 1] < 40 && d[i + 2] < 70 }
-    const bright = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && L((y * w + x) * 4) > 110
+    // open LAND, not a map pin (a settlement / waymark pin is a hard-edged dot by design: #d9c39a, #e7c766, #6fd3c4)
+    const pinC = [[217, 195, 154], [231, 199, 102], [111, 211, 196]]
+    const bright = (x: number, y: number) => { if (x < 0 || y < 0 || x >= w || y >= h) return false; const i = (y * w + x) * 4; return L(i) > 110 && !pinC.some(c => Math.abs(d[i] - c[0]) + Math.abs(d[i + 1] - c[1]) + Math.abs(d[i + 2] - c[2]) < 40) }
     let hard = 0, deepN = 0, openN = 0
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       if (!deep(x, y)) { if (bright(x, y)) openN++; continue }
