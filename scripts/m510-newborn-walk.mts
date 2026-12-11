@@ -345,10 +345,13 @@ while (Date.now() - T0 < MAX_MS) {
     const ga = (await ev<any>('window.__spineGate && window.__spineGate.at()')) ?? (await ev<any>("window.__spine.spot('rune-gate')"))
     if (!ga) { did('act 4 target rune-gate: no gate spot yet'); await watch(4); continue }
     const fc = (await ev<number>('window.__spineGate && window.__spineGate.face()')) ?? 0
-    await travel('to the Rune Hold gate (the marker)', ga.x + Math.sin(fc) * 3, ga.z + Math.cos(fc) * 3, fc + Math.PI)
+    // walk 6: yaw = fc FACES the gate from its +face side (m546's convention: atan2(keeper - gate)); fc + PI faced away, and since M546 N5
+    // the prompt only shows with the gate in frame. A key first bumps the idle camera out (it would hand back its own look)
+    await p.keyboard.press('ShiftLeft'); await watch(0.5)
+    await travel('to the Rune Hold gate (the marker)', ga.x + Math.sin(fc) * 3, ga.z + Math.cos(fc) * 3, fc); await p.keyboard.press('ShiftLeft')
     await watch(4); await shot('gate-arrive')
     did(`press E at the gate (prompt: "${(await snapNow())?.s?.prompt}")`); await p.keyboard.press('KeyE')
-    await watch(20, async () => /\/shimmer\/open\/ather/.test(p.url())); seenIdx = 0
+    const hopped = await watch(20, async () => /\/shimmer\/open\/ather/.test(p.url())); if (hopped) seenIdx = 0   // walk 6: no replay of old beats when E did nothing
     await p.waitForFunction(() => !!(window as any).__spine, { timeout: 120000 }).catch(() => log('no __spine on the far side'))
     continue
   }
