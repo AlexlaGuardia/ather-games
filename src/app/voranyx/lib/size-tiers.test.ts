@@ -92,6 +92,21 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
     const grey = (c: string[]) => c.filter((x) => x === 'strokeStyle=rgba(4,4,10,0.6)' || x === 'strokeStyle=rgba(232,248,255,0.9)').length
     ok('stacked rims: no dark outline / white edge (the grey rays), own colour only', grey(draw(sizeTier(5000)).calls) === grey(draw(sizeTier(2000)).calls))
   }
+  // M556 s3: the aura is smooth: plain strokes along the spine (no chain of radial-gradient disks, which read scalloped),
+  // round ends + joins, bounded to the front AURA_BEADS however long the body is
+  {
+    const longPts: number[] = []; for (let i = 0; i < 300; i++) longPts.push(700 - i * 2, 300 + Math.sin(i * 0.1) * 30, 14 - i * 0.03)
+    const a2 = draw(sizeTier(2000), { pts: longPts }).calls, a1 = draw(sizeTier(1500), { pts: longPts }).calls
+    const radial = (c: string[]) => c.filter((x) => x.startsWith('createRadialGradient')).length
+    const arcs = (c: string[]) => c.filter((x) => x.startsWith('arc(')).length
+    ok('aura: no radial-gradient disks (smooth, not scalloped)', radial(a2) === radial(a1) && arcs(a2) - arcs(a1) <= 40)
+    const w = (k: number) => `lineWidth=${(28 * k).toFixed(3)}`
+    const seg = (c: string[], k: number) => { const j = c.indexOf(w(k)); if (j < 0) return -1; let b = j; while (b > 0 && c[b] !== 'beginPath()') b--; return c.slice(b, j).filter((x) => x.startsWith('lineTo(')).length }
+    const s1 = seg(a2, 4.4), s2 = seg(a2, 3.3)
+    ok(`aura: two nested strokes, front 60 beads + front 30 (${s1} / ${s2} segments every 3rd bead)`, s1 === 20 && s2 === 10)
+    const at = (k: number) => a2.lastIndexOf('lineCap=round', a2.indexOf(w(k))) > a2.lastIndexOf('lineCap=butt', a2.indexOf(w(k))) && a2.lastIndexOf('lineJoin=round', a2.indexOf(w(k))) > a2.lastIndexOf('lineJoin=bevel', a2.indexOf(w(k)))
+    ok('aura: round ends + round joins (no hard edge at the head, no notch at a bend)', at(4.4) && at(3.3))
+  }
   ok('a tier adds no blur', [1000, 2000, 3000, 5000].every((m) => blurs(draw(sizeTier(m)).calls) === blurs(none.calls)))
   // per-bead cost: on a long body (every big worm in a run: > 120 beads) what a tier adds that grows with the body is the
   // sheen + the core, one call per bead each; the aura lights only the front 90 beads, the glow brightens the body's own

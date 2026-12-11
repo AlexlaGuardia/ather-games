@@ -42,7 +42,7 @@ export interface SerpentTint {
 }
 
 const LONG_BODY = 120 // beads: past this the glows are plain strokes, not blurs
-const AURA_BEADS = 90, AURA_EVERY = 13 // M556 s1: the beads behind the head a big worm's aura lights; s2 (fps): a disk every 13th (was 9th: the disks still overlap, 2.3 bw each, ~3.6 bw apart)
+const AURA_BEADS = 60 // M556 s1: the beads behind the head a big worm's aura lights; s3: 90 -> 60, plain strokes (the s2 disks every 13th read scalloped)
 function spinePath(ctx: CanvasRenderingContext2D, pts: number[], step = 1) {
   ctx.beginPath(); ctx.moveTo(pts[0], pts[1])
   for (let i = 3 * step; i < pts.length; i += 3 * step) ctx.lineTo(pts[i], pts[i + 1])
@@ -82,7 +82,7 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
   // M556 s1: a big worm's tier light, all plain strokes (no blur: many rivals can be big). Under the body: the aura
   // (2k+, a wide soft light round the whole body), the glow (1k+), the trail of motes off the tail (2k+)
   // Fill rate is the cost (a big worm's strokes are hundreds of px wide and its coils fill the screen): the aura lights
-  // the FRONT of the body only (AURA_BEADS, fading in 3 steps: a bounded fill per serpent however long it is), on every
+  // the FRONT of the body only (AURA_BEADS, two nested strokes: a bounded fill per serpent however long it is), on every
   // 3rd bead (at that width the skipped bends never show), bevel joins; in a run the glow brightens the long body's own
   // halo stroke (no extra fill).
   const long0 = n > LONG_BODY || !!T
@@ -90,16 +90,18 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
     const join = ctx.lineJoin
     ctx.lineJoin = 'bevel'
     if (S.aura > 0) {
-      // soft light pooled round the front of the body: a few radial-gradient disks down the neck, fading tailward
-      const inner = lighten(acc, 0.2), outer = inner.replace('rgb(', 'rgba(').replace(')', ',0)')
-      for (let i = Math.min(n - 1, AURA_BEADS); i >= 0; i -= AURA_EVERY) {
-        const x = pts[i * 3], y = pts[i * 3 + 1], R = bw * 2.3 * (1 - 0.35 * (i / AURA_BEADS))
-        if (x < -R || x > cw + R || y < -R || y > ch + R) continue
-        const g = ctx.createRadialGradient(x, y, bw * 0.4, x, y, R)
-        g.addColorStop(0, inner); g.addColorStop(1, outer)
-        ctx.fillStyle = g; ctx.globalAlpha = 0.5 * S.aura * (1 - 0.6 * (i / AURA_BEADS))
-        ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill()
+      // M556 s3: soft light round the front of the body as nested plain strokes along the spine (no disks: a disk chain
+      // reads scalloped, and one stroked path paints each pixel once however the body coils). Two layers, the wide faint
+      // one over the front AURA_BEADS, a narrower one over the front half: brighter at the head, fading tailward.
+      const m = Math.min(n - 1, AURA_BEADS), c0 = ctx.lineCap
+      ctx.strokeStyle = lighten(acc, 0.2); ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+      for (const [len, w, a] of [[m, 4.4, 0.16], [m >> 1, 3.3, 0.16]] as const) {
+        ctx.beginPath(); ctx.moveTo(pts[0], pts[1])
+        for (let i = 3; i <= len; i += 3) ctx.lineTo(pts[i * 3], pts[i * 3 + 1])
+        if (len % 3) ctx.lineTo(pts[len * 3], pts[len * 3 + 1])
+        ctx.globalAlpha = a * S.aura; ctx.lineWidth = bw * w; ctx.stroke()
       }
+      ctx.lineCap = c0; ctx.lineJoin = 'bevel'
       F?.push('aura')
     }
     // M556 s2: round ends (a butt cap left a hard rectangle past the head and the tail)
