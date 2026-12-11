@@ -3,7 +3,7 @@
 //   1. the page's own ground (walker __ather.ground) IS the relieved land: it matches relief.ts on the same tile and differs
 //      from the raw file away from the masks (so this is the deployed build, not a lucky stale one)
 //   2. eye (1.7 m) to a head (1.6 m) at 80 / 120 / 170 / 230 m, 72 bearings: MOST far ground is hidden (> 70 %), not all (< 97 %)
-//   3. a Hollow set 18 m ahead (inside its 24 m notice) still comes for the keeper (reaches 3 m, or the keeper takes a hit) within 120 s of page time
+//   3. a Hollow set 18 m ahead (inside its 24 m notice) still comes for the keeper (reaches 3 m, or the keeper takes a hit) within 120 s of GAME time (M446 s38: was wall time)
 //   4. 0 page errors
 // SETUP (stated): born keeper (birthRune), arrival via ?waymark=greg. Hooks: __ather.state / ground / combat / spawn, reading.
 //   npx tsx scripts/wilds-cover-check.mts [--url https://ather.games]
@@ -12,6 +12,8 @@ import { readFileSync } from 'node:fs'
 import { parseWilds, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import { ARRIVAL } from '../src/app/shimmer/open/ather/relief'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { installGameClock, gameStopwatch } from './lib/game-time.mts'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -24,10 +26,11 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: '/u
 const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 800, height: 500 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument('window.__name = (f) => f')
+const clk = await installGameClock(p)   // M446 s38: leg 3's 120 s is GAME time (the edesk runs 1-3 fps)
 await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
 await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000 }); await sleep(4000)
-await p.mouse.click(400, 250); await sleep(800)
+await dismissStartCard(p).catch(() => {}); await p.mouse.click(400, 250); await sleep(800)
 await p.waitForFunction(() => typeof (window as any).__ather?.ground === 'function' && typeof (window as any).__ather?.combat === 'function', { timeout: 60000, polling: 250 })
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -64,7 +67,8 @@ ok(sh < 0.97, `...but not all of it (${(sh * 100).toFixed(0)} %)`)
 await p.evaluate(() => { const a = (window as any).__ather; a.combat().hollows.length = 0; a.spawn(0, -18) })   // inside a Shambler's notice (24 m, combat.ts): aggro is distance only, hub 11-18
 const hp0 = await p.evaluate(() => (window as any).__ather.combat().keeper.hp) as number
 let reached = false, closest = Infinity, chasing = false
-for (const t0 = Date.now(); Date.now() - t0 < 120000 && !reached; await sleep(1000)) {
+const sw = gameStopwatch(clk); await sw.start()
+for (let e = await sw.read(); e.gameS < 120 && e.realS < 1800 && !reached; await sleep(1000), e = await sw.read()) {
   const r = await p.evaluate(() => { const a = (window as any).__ather, s = a.state(), c = a.combat(); return { d: Math.min(...c.hollows.map((h: any) => Math.hypot(h.x - s.px, h.z - s.pz))), hp: c.keeper.hp } }) as { d: number; hp: number }
   closest = Math.min(closest, r.d)
   chasing = chasing || (await p.evaluate(() => (window as any).__ather.combat().hollows[0]?.state)) === 'chase'
