@@ -10,6 +10,7 @@ import { line, shedsLine, type LineKey } from './lib/lines'
 import { CAUSE_KEY, legacyGrant, pairKey, validName, type Account, type MemorialCard } from './lib/lives'
 import { shedsOf, stageKey } from './lib/wheel'
 import { fmtScore } from '@/lib/arcade/format'
+import { WHEEL_UI } from './WheelScreen'
 
 const ATHER = '#37e6ff'
 const day = (ms: number) => { const d = new Date(ms); return `${d.getMonth() + 1}-${d.getDate()}` }
@@ -45,10 +46,11 @@ export function MemorialCardView({ c, fresh = false }: { c: MemorialCard; fresh?
   )
 }
 
-export default function LifeHall({ acct, onHatch, onDive }: {
+export default function LifeHall({ acct, onHatch, onDive, onWheel }: {
   acct: Account
   onHatch: (slot: number, name: string, niche: Element) => boolean
   onDive: (slot: number) => void
+  onWheel?: (slot: number) => void // M544 s4: the wheel screen for this serpent
 }) {
   const [open, setOpen] = useState<number | null>(null) // the empty slot being hatched
   const [name, setName] = useState('')
@@ -72,7 +74,8 @@ export default function LifeHall({ acct, onHatch, onDive }: {
                   <div data-vx-points={l.wheel.points} title={line('voranyx.help.points')} className="flex items-center gap-1 font-mono text-[11px] text-[#e8feff] cursor-help"><Pip /> {l.wheel.points} <span data-vx-points-label className="text-[9px] text-[#7fd8e6]/60">{line('voranyx.ui.points')}</span></div>
                   <div className="font-mono text-[9px] text-[#7fd8e6]/55">{line('voranyx.card.runs')} {l.runs}</div>
                   <div title={line('voranyx.help.sheds')} className="font-mono text-[9px] text-[#7fd8e6]/45 cursor-help">{shedsLine(shedsOf(l.wheel))}</div>
-                  <button data-vx-dive={i} onClick={() => onDive(i)} className="mt-auto gx-label !normal-case text-[11px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-4 py-1.5 rounded-[2px]" style={{ boxShadow: '0 0 14px #37e6ff80' }}>{line('voranyx.life.dive')}</button>
+                  {onWheel && <button data-vx-wheel-open={i} onClick={() => onWheel(i)} className="mt-auto gx-label !normal-case text-[11px] text-[#ffa94a]/85 border border-[#ffa94a]/40 hover:text-[#ffc27a] hover:border-[#ffc27a] px-4 py-1 rounded-[2px]">{WHEEL_UI.open}</button>}
+                  <button data-vx-dive={i} onClick={() => onDive(i)} className={`${onWheel ? '' : 'mt-auto '}gx-label !normal-case text-[11px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-4 py-1.5 rounded-[2px]`} style={{ boxShadow: '0 0 14px #37e6ff80' }}>{line('voranyx.life.dive')}</button>
                 </>
               ) : open === i ? (
                 <>

@@ -49,6 +49,7 @@ import {
 } from './lib/voranyx'
 // M544 s3: the life game on desktop behind ?lives=1 (named serpents, Return banks, a fall writes the memorial)
 import LifeHall, { MemorialCardView } from './LifeHall'
+import WheelScreen from './WheelScreen' // M544 s4
 import { load as loadLives, save as saveLives, hatch as hatchLife, endRunReturn, endRunFall, type Account, type MemorialCard } from './lib/lives'
 import { diveOf, newRun, feed, returnShown, returnIn, startSink, sinkDone, sinkProgress, resultOf, runPips, runSeconds, causeOf, type LifeRun } from './lib/life-run'
 import { buy as buyNode, shedId } from './lib/wheel'
@@ -133,6 +134,7 @@ export default function VoranyxPage() {
   const [lives, setLives] = useState(false)
   const [acct, setAcct] = useState<Account | null>(null)
   const acctRef = useRef<Account | null>(null); acctRef.current = acct
+  const [wheelSlot, setWheelSlot] = useState<number | null>(null) // M544 s4: the wheel screen open for this slot
   const lifeRunRef = useRef<LifeRun | null>(null)
   const [lifeHud, setLifeHud] = useState({ ret: false, sink: 0, pips: 0, retIn: 60 })
   const [lifePeak, setLifePeak] = useState(0) // s3b: the life's peak over every run, so the HUD peak matches the card
@@ -197,6 +199,17 @@ export default function VoranyxPage() {
     try { saveLives(localStorage, h.a) } catch { /* storage unavailable */ }
     acctRef.current = h.a; setAcct(h.a)
     return true
+  }, [])
+  // M544 s4: buy one wheel level for a slot's serpent (the rules live in lib/wheel.ts), saved at once
+  const onBuyNode = useCallback((slot: number, id: string) => {
+    const a0 = acctRef.current, l = a0?.slots[slot]
+    if (!a0 || !l) return
+    const b = buyNode(l.wheel, id)
+    if (!b.ok) return
+    const slots = a0.slots.slice(); slots[slot] = { ...l, wheel: b.w }
+    const a1 = { ...a0, slots }
+    try { saveLives(localStorage, a1) } catch { /* storage unavailable */ }
+    acctRef.current = a1; setAcct(a1)
   }, [])
   const dive = useCallback((slot: number) => {
     const life = acctRef.current?.slots[slot]
@@ -422,6 +435,16 @@ export default function VoranyxPage() {
         saveLives(localStorage, a1); acctRef.current = a1; setAcct(a1)
         return true
       }
+      // M544 s4: set a life's unspent points / legacy / lifetime seeds (the wheel check buys with them through the UI)
+      hook.__vxLifeGrant = (slot: number, g: { points?: number; legacy?: number; seeds?: Partial<Record<Element, number>> }) => {
+        const a = acctRef.current, l = a?.slots[slot]
+        if (!a || !l || lifeRunRef.current) return false
+        const wh = { ...l.wheel, points: g.points ?? l.wheel.points, legacy: g.legacy ?? l.wheel.legacy, ateSeeds: { ...l.wheel.ateSeeds, ...(g.seeds ?? {}) } }
+        const slots = a.slots.slice(); slots[slot] = { ...l, wheel: wh }
+        const a1 = { ...a, slots }
+        saveLives(localStorage, a1); acctRef.current = a1; setAcct(a1)
+        return true
+      }
       hook.__vxGiant = (mass: number) => {
         const w = worldRef.current, p = w && player(w)
         if (!w || !p || modeRef.current === 'daily') return false // never on the shared daily board
@@ -618,7 +641,10 @@ export default function VoranyxPage() {
         />
         <div className="pointer-events-none absolute inset-0 rounded-md vx-crt" />
 
-        {!started && lives && acct && <LifeHall acct={acct} onHatch={onHatch} onDive={dive} />}
+        {!started && lives && acct && <LifeHall acct={acct} onHatch={onHatch} onDive={dive} onWheel={setWheelSlot} />}
+        {!started && lives && acct && wheelSlot !== null && acct.slots[wheelSlot] && (
+          <WheelScreen name={acct.slots[wheelSlot]!.name} w={acct.slots[wheelSlot]!.wheel} onBuy={(id) => onBuyNode(wheelSlot, id)} onBack={() => setWheelSlot(null)} />
+        )}
 
         {live && lives && lifeHud.sink === 0 && !paused && (
           <div data-vx-return-row className="absolute left-2 bottom-2 flex items-center gap-2">
