@@ -2,12 +2,14 @@
 // throwaway keeper at act 4 through the gate (as m549), then the main path: T11 -> THE SPLIT -> What is this place? -> T14 ->
 // Lead on. -> the hub to its Bonn send -> Back soon, Greg. Then:
 //   A  Greg gets up and walks (moves off his bench); the keeper stays put -> walk-wait, then walk-wait2
-//   B  the keeper follows him (set down 4 m behind, each poll): walk-3, walk-4, walk-handoff, each once, in that order, each said
-//      with the keeper in range (stops 1 + 2 have no place in the act-4 Glade: greg-walk.ts); the handoff BEFORE Bonn's welcome
-//   C  run-ahead (a second walk from where Greg stands, __gwalk.again()): the keeper set down at Bonn -> Greg lets them go (no wait
-//      line), E at Bonn opens her welcome (no stall)
+//   B  the keeper follows him (set down 4 m behind, FACING him, each poll): walk-1, walk-2 (lark 12-11l), walk-3, walk-4,
+//      walk-handoff, each once, in that order, each said with the keeper in range, each line on screen
+//   C1 run-ahead (a second walk from where Greg stands, __gwalk.again()): the keeper set down far ahead on his route -> Greg lets
+//      them go (no wait line, no handoff)
+//   C2 E at Bonn while Greg walks with you (a third walk): the keeper stands on Bonn's path facing her, E -> Greg's handoff line
+//      FIRST, then her welcome opens (s2: s1's set-down put the keeper inside her house, so no prompt came)
 // Waits count GAME time (scripts/lib/game-time.mts).
-//   npx tsx scripts/m554-greg-walk-check.mts [--url https://ather.games] [--out docs/looks/m554-s1-2026-12-11]
+//   npx tsx scripts/m554-greg-walk-check.mts [--url https://ather.games] [--out docs/looks/m554-s2-2026-12-11]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
@@ -19,9 +21,10 @@ import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 import { gladeGateHopSpot, gladeKeepers } from '../src/app/shimmer/open/ather/glade-cluster'
 import { WALK_LINES, WALK_SPEAKER } from '../src/app/shimmer/open/ather/greg-walk-lines'
 import { STOP_R } from '../src/app/shimmer/open/ather/greg-walk'
+import { gregWalkPlaces } from '../src/app/shimmer/open/ather/greg-walk-places'
 import { T11_SCENE, T11, WHERE_ANSWER, T12, SPLIT_MAIN, SPLIT_ASK, T14, STAY, STAY_YES, HUB_OPEN } from '../src/app/shimmer/open/shared/spine-gate-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m554-s1-2026-12-11'); mkdirSync(out, { recursive: true })
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m554-s2-2026-12-11'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
@@ -41,7 +44,9 @@ try {
   const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)
   const quest = () => p.evaluate(() => document.querySelector('[data-hud="objective"]')?.textContent ?? '') as Promise<string>
   const beat = async () => String((await p.evaluate(() => (window as any).__tutBeat?.()).catch(() => null))?.beat)
-  const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}` }) } catch { /* slow frame */ } }
+  const shot = async (n: string) => { await sleep(3000); try { await p.screenshot({ path: `${out}/${n}` }) } catch { /* slow frame */ } }   // s2: past the set-down veil (arrive's cap 2.5 s)
+  /** the walker's yaw that FACES (tx,tz): forward = (-sin yaw, -cos yaw) (glade-cluster gladeNewbornSpot). s1 used atan2(t - me): it faced AWAY, so the shots missed Greg */
+  const faceTo = (x: number, z: number, tx: number, tz: number) => Math.atan2(x - tx, z - tz)
   // born (a throwaway keeper) -> the spine sends a newborn to the continent; seed act 4 through the gate there
   await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await dismissStartCard(p).catch(() => false)
@@ -111,50 +116,67 @@ try {
   ok((await waitFor(clk, async () => (await GW()).on, { gameS: 20, capRealS: 240 })).ok, `M554: Greg starts the walk after Back soon, Greg. (${JSON.stringify(await p.evaluate(() => { const w = (window as any).__gwalk; return w && { armed: w.armed, started: w.started, was: w.was } }))})`)
   const G1 = (await GW()).greg
   ok((await waitFor(clk, async () => { const g = (await GW()).greg; return !!g && !!G1 && Math.hypot(g.x - G1.x, g.z - G1.z) > 5 }, { gameS: 25, capRealS: 400 })).ok, `A: Greg moves off (from ${JSON.stringify(G1 && { x: +G1.x.toFixed(1), z: +G1.z.toFixed(1) })})`)
-  await shot('a-greg-sets-off.png')
+  const lookAtGreg = async () => { const g = (await GW()).greg; if (g) await A('gladeAt', hop.x, hop.z, faceTo(hop.x, hop.z, g.x, g.z)) }   // the same spot, turned to him
+  await lookAtGreg(); await shot('a-greg-sets-off.png')
   // A: the keeper stays put (wandered / dawdled): walk-wait, then walk-wait2
   ok((await waitFor(clk, async () => (await GW()).said.includes('walk-wait'), { gameS: 40, capRealS: 600 })).ok, `A: wander -> walk-wait (said ${JSON.stringify((await GW()).said)})`)
   ok((await chat()).includes(`${WALK_SPEAKER}: ${WALK_LINES['walk-wait'][0]}`), `A: the line on screen: "${WALK_SPEAKER}: ${WALK_LINES['walk-wait'][0]}"`)
   ok((await waitFor(clk, async () => (await GW()).said.includes('walk-wait2'), { gameS: 20, capRealS: 400 })).ok, 'A: still away -> walk-wait2')
-  await shot('b-wait-up.png')
+  await lookAtGreg(); await shot('b-wait-up.png')
   // B: follow him, set down 4 m behind him each poll (a walking keeper stand-in), to the end of the walk
   const dists: Record<string, number> = {}
-  const shotAt: Record<string, string> = { 'walk-3': 'c-stop3-mist.png', 'walk-4': 'd-stop4-bonn-in-sight.png', 'walk-handoff': 'e-handoff.png' }
+  const shotAt: Record<string, string> = { 'walk-1': 'c1-stop1-open-ground.png', 'walk-2': 'c2-stop2-the-book.png', 'walk-3': 'c3-stop3-mist.png', 'walk-4': 'd-stop4-bonn-in-sight.png', 'walk-handoff': 'e-handoff.png' }
+  let midShot = false
+  const lineSeen = new Set<string>()   // every walk line seen on the message line as 'Greg: <line>', sampled each poll
+  const markLines = async () => { const t = await chat().catch(() => ''); for (const ls of Object.values(WALK_LINES)) for (const l of ls) if (t.includes(`${WALK_SPEAKER}: ${l}`)) lineSeen.add(l) }
   const follow = async () => {
-    const w = await GW(); if (!w.greg) return w
+    const w = await GW(); await markLines(); if (!w.greg) return w
     const k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null) as { x: number; z: number } | null, from = k ?? me0 ?? w.greg
     const dx = from.x - w.greg.x, dz = from.z - w.greg.z, d = Math.hypot(dx, dz) || 1
-    if (d > 5) { const x = w.greg.x + (dx / d) * 4, z = w.greg.z + (dz / d) * 4; await A('gladeAt', x, z, Math.atan2(w.greg.x - x, w.greg.z - z)) }
-    for (const id of w.said) if (shotAt[id] && !(id in dists)) { dists[id] = d; await sleep(400); await shot(shotAt[id]) }
+    if (d > 5) { const x = w.greg.x + (dx / d) * 4, z = w.greg.z + (dz / d) * 4; await A('gladeAt', x, z, faceTo(x, z, w.greg.x, w.greg.z)) }
+    if (!midShot && w.said.includes('walk-1') && !w.said.includes('walk-2')) { midShot = true; await shot('c1b-walking-with-greg.png') }
+    for (const id of w.said) if (shotAt[id] && !(id in dists)) { dists[id] = d; await shot(shotAt[id]) }
     return w
   }
   const fin = await waitFor(clk, async () => { const w = await follow(); return !w.on && w.said.includes('walk-handoff') }, { gameS: 260, capRealS: 2700, pollMs: 1500 })
   const said = (await GW()).said
   const stops = said.filter(x => !x.startsWith('walk-wait'))
   ok(fin.ok, `B: the walk ends at Bonn (${fin.gameS.toFixed(0)} game s, ${fin.realS.toFixed(0)} real s)`)
-  ok(stops.join() === 'walk-3,walk-4,walk-handoff', `B: each stop once, in order: ${JSON.stringify(said)}`)
+  ok(stops.join() === 'walk-1,walk-2,walk-3,walk-4,walk-handoff', `B: each stop once, in order (walk-1 + walk-2 = lark 12-11l): ${JSON.stringify(said)}`)
   ok(Object.entries(dists).every(([, d]) => d <= STOP_R + 6), `B: each stop said with the keeper near (${JSON.stringify(Object.fromEntries(Object.entries(dists).map(([k, v]) => [k, +v.toFixed(1)])))})`)
-  for (const id of ['walk-3', 'walk-4', 'walk-handoff'] as const) ok((await chat()).includes(WALK_LINES[id][WALK_LINES[id].length - 1]) || said.includes(id), `B: ${id} words: "${WALK_LINES[id].join(' ')}"`)
+  await markLines()
+  for (const id of ['walk-1', 'walk-2', 'walk-3', 'walk-4', 'walk-handoff'] as const) ok(said.includes(id) && WALK_LINES[id].every(l => lineSeen.has(l)), `B: ${id} said + every line on screen: "${WALK_LINES[id].map(l => `${l}${lineSeen.has(l) ? '' : ' [NOT SEEN]'}`).join(' ')}"`)
   const bonn = gladeKeepers().find(k => k.id === 'bonn')!, gEnd = (await GW()).greg
   ok(!!gEnd && Math.hypot(gEnd.x - bonn.x, gEnd.z - bonn.z) < 8, `B: Greg handed over beside Bonn (${gEnd ? Math.hypot(gEnd.x - bonn.x, gEnd.z - bonn.z).toFixed(1) : '?'} m)`)
   const leg1 = said
-  // C: run-ahead: a second walk from where Greg stands; the keeper set down at Bonn
-  await A('gladeAt', gEnd!.x + 2, gEnd!.z + 2, 0)
+  // C1: run-ahead. A second walk from where Greg stands (beside Bonn): his route runs back past his garden, so 'ahead' is that way.
+  const PL = gregWalkPlaces(), far = PL.gregRoad[0]
+  await A('gladeAt', gEnd!.x + 2, gEnd!.z + 2, faceTo(gEnd!.x + 2, gEnd!.z + 2, gEnd!.x, gEnd!.z)); await sleep(3000)
   await p.evaluate(() => (window as any).__gwalk?.again())
-  ok((await waitFor(clk, async () => (await GW()).on, { gameS: 10, capRealS: 120 })).ok, 'C: a second walk starts (again)')
-  // run ahead: past him along the route, to Bonn
-  const bx = bonn.x + Math.sin(bonn.yaw) * 2.2, bz = bonn.z + Math.cos(bonn.yaw) * 2.2
-  await waitFor(clk, async () => { const g = (await GW()).greg; return !!g && Math.hypot(g.x - gEnd!.x, g.z - gEnd!.z) > 30 }, { gameS: 30, capRealS: 400 })
-  await A('gladeAt', bx, bz, Math.atan2(bonn.x - bx, bonn.z - bz))
-  ok((await waitFor(clk, async () => !(await GW()).on, { gameS: 8, capRealS: 200 })).ok, 'C: run ahead -> Greg lets them go (the walk ends)')
+  ok((await waitFor(clk, async () => (await GW()).on, { gameS: 10, capRealS: 120 })).ok, 'C1: a second walk starts (again)')
+  await A('gladeAt', far.x, far.z, 0)   // far ahead of him on his route (> LETGO_M)
+  ok((await waitFor(clk, async () => !(await GW()).on, { gameS: 8, capRealS: 200 })).ok, 'C1: run ahead -> Greg lets them go (the walk ends)')
   const s2 = (await GW()).said
-  ok(!s2.includes('walk-wait') && !s2.includes('walk-wait2') && !s2.includes('walk-handoff'), `C: no wait-up, no handoff from far off (${JSON.stringify(s2)})`)
-  // E at Bonn: her welcome opens, no stall
-  await poll(async () => /Bonn/.test(await promptTxt()), 20000)
+  ok(!s2.includes('walk-wait') && !s2.includes('walk-wait2') && !s2.includes('walk-handoff'), `C1: no wait-up, no handoff from far off (${JSON.stringify(s2)})`)
+  // C2: E at Bonn WHILE Greg walks with you. Stand on her path (her road's end, 2.8 m out, turned 40 deg off the handoff spot Greg
+  // uses), facing her; a third walk starts; E -> his handoff line first, then her welcome
+  // (the side nearer where Greg now stands, so the keeper reads as at the START of his new route, not 45 m ahead at its end)
+  const corner = PL.bonnRoad[0], ux = corner.x - bonn.x, uz = corner.z - bonn.z, ul = Math.hypot(ux, uz), gNow = (await GW()).greg ?? gEnd!
+  const spot = (deg: number) => { const r = (deg * Math.PI) / 180; return { x: bonn.x + ((ux * Math.cos(r) - uz * Math.sin(r)) / ul) * 2.8, z: bonn.z + ((ux * Math.sin(r) + uz * Math.cos(r)) / ul) * 2.8 } }
+  const [kA, kB] = [spot(40), spot(-40)], { x: kx, z: kz } = Math.hypot(kA.x - gNow.x, kA.z - gNow.z) <= Math.hypot(kB.x - gNow.x, kB.z - gNow.z) ? kA : kB
+  await A('gladeAt', kx, kz, faceTo(kx, kz, bonn.x, bonn.z)); await sleep(3000)
+  await p.evaluate(() => (window as any).__gwalk?.again())
+  ok((await waitFor(clk, async () => (await GW()).on, { gameS: 10, capRealS: 200 })).ok, `C2: a third walk starts with the keeper on Bonn's path (Greg ${(await GW()).greg ? Math.hypot((await GW()).greg!.x - kx, (await GW()).greg!.z - kz).toFixed(1) : '?'} m off)`)
+  const promptUp = await poll(async () => /Bonn/.test(await promptTxt()), 60000)
+  ok(promptUp, `C2: her E prompt is up on her path ("${await promptTxt()}")`)
+  const gE = (await GW()).greg, onE = (await GW()).on, dE = gE ? Math.hypot(gE.x - kx, gE.z - kz) : 99
   await p.keyboard.press('e')
-  ok(await poll(async () => !!(await bubble()), 15000), `C: E at Bonn opens her talk ("${(await bubble())?.slice(0, 60)}")`)
+  ok(await poll(async () => !!(await bubble()), 30000), `C2: E at Bonn opens her talk ("${(await bubble())?.slice(0, 60)}")`)
   const all = await p.evaluate(() => ((window as any).__gwalk?.said ?? []).map((x: any) => x.id)) as string[]
-  ok(leg1.includes('walk-handoff') && all.includes('bonn-welcome'), `the handoff (leg B) came before Bonn's welcome (C: ${JSON.stringify(all)})`)
+  ok(onE && dE < 25, `C2: Greg was walking with the keeper when E went (on ${onE}, ${dE.toFixed(1)} m)`)
+  ok(leg1.includes('walk-handoff') && all.filter(x => x === 'walk-handoff').length === 1 && all.indexOf('walk-handoff') >= 0 && all.indexOf('walk-handoff') < all.indexOf('bonn-welcome'), `C2: his handoff came FIRST, then her welcome (${JSON.stringify(all)})`)
+  ok(await poll(async () => (await chat()).includes(`${WALK_SPEAKER}: ${WALK_LINES['walk-handoff'][0]}`), 8000), `C2: the handoff line on screen: "${WALK_SPEAKER}: ${WALK_LINES['walk-handoff'][0]}"`)
+  ok(!(await GW()).on, 'C2: the walk is over once she takes the keeper')
   await shot('f-bonn-welcome.png')
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }

@@ -86,7 +86,7 @@ export function GladeGreg({ loaded, land, tour = null, hold = false, keeper, onA
       if (out.s.phase === 'done') escRef.current?.onDone(out.s)
       if (out.hold) {
         const st = e.plan.stops[Math.min(e.s.i, e.plan.stops.length - 1)]
-        if (out.face === 'look' && st) w.yaw = turnToward(w.yaw, faceYaw(w, st.look), TURN_RATE * dtE); else if (out.face === 'keeper') faceKeeper()
+        if (out.face === 'look' && st) w.yaw = turnToward(w.yaw, faceYaw(w, st.look ?? k ?? w), TURN_RATE * dtE); else if (out.face === 'keeper') faceKeeper()
         setM(out.face === 'keeper' && kd > TOUR_NEAR ? 'wave' : out.say.length || out.face === 'look' ? 'talk' : 'idle')
       } else if (e.s.phase === 'walk') {
         if (path.current?.key !== `walk:${i}`) { path.current = { key: `walk:${i}`, pts: e.plan.legs[e.s.i] }; w.leg = 0 }

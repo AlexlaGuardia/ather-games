@@ -5,10 +5,9 @@
 // ★ PURE: the route + the walk's rules. The rig (glade-greg.tsx) walks the legs and runs walkStep each frame on GAME time
 //   (its own dt), so a slow box (1-3 fps) slows the rules with the walk; page.tsx starts it and prints the lines.
 // ★ The stops, as placed in the Glade at act 4 (Magii build notes #25632; lark: "Jin fits the path"):
-//   walk-1 (the keeper's own plot edge) and walk-2 (the grimoire stand) have NO place on this walk: a newborn in act 4 holds no
-//     ground in the Glade (its garden is folded in act 6, spine.ts) and the grimoire pedestal is Greg's gift after the fold
-//     (shared/first-arrow.ts). Magii's note: drop stop 2 when the stand is not placed. Stop 1 is dropped the same way and
-//     flagged back (its line says "This ground is yours"). Give them a place in STOP_PLACES and they join the walk.
+//   walk-1 + walk-2 = lark 12-11l (signed, replacing 12-11j's plot-edge + grimoire-stand stops, which act 4 cannot say true):
+//     walk-1 on his road where it leaves his garden, gesturing at the open Glade ground beside it (greg-walk-places picks it);
+//     walk-2 halfway along the Green's edge, no prop: he speaks of the book to the keeper.
 //   walk-3 = on Bonn's road, past the Green, where her garden's mist comes into view (the only mist in the Glade: Greg's own
 //     garden is open to its edge); he faces her island. walk-4 = where her road reaches her garden, Bonn in sight; he faces her.
 //   walk-handoff = beside Bonn, before her own welcome (page.tsx also says it first if the keeper opens her talk while Greg is
@@ -25,7 +24,8 @@ export const STOP_R = 12, WANDER_R = 16, BACK_R = 10, WAIT_AFTER = 2.5, WAIT2_AF
 /** how long he stands at a stop after its lines (game s per line) */
 export const LINE_PAUSE = 2.6
 
-export interface WalkStop { id: WalkTrigger; look: Pt }
+/** look = what he turns to at the stop; null = the keeper (walk-2 points at nothing: lark 12-11l, no prop) */
+export interface WalkStop { id: WalkTrigger; look: Pt | null }
 /** legs[i] = the points from the last stop (or his start) to stop i, which ends exactly on stops[i]'s spot */
 export interface WalkPlan { legs: Pt[][]; stops: WalkStop[]; route: Pt[] }
 
@@ -36,6 +36,8 @@ export interface WalkPlaces {
   /** Bonn's road, from her garden's corner to the Green's centre */ bonnRoad: readonly Pt[]
   /** the Green's square (the arch stands at its centre) */ middle: { x: number; z: number; half: number }
   bonn: Pt
+  /** walk-1 (lark 12-11l): a point on HIS road past his garden, and the open Glade ground beside it he gestures at; absent = no stop 1 */
+  open?: { at: Pt; look: Pt }
   /** her island's centre: under the mist */ bonnMist: Pt
   /** the way from `from` to a point in his own garden (round the pond and the houses), null = straight */
   inGarden?: (a: Pt, b: Pt) => Pt[] | null
@@ -52,12 +54,19 @@ export function walkPlan(P: WalkPlaces): WalkPlan {
   const mid = Math.max(1, Math.floor(bIn.length * 0.45))           // walk-3: partway down her road, her mist ahead
   const s3 = bIn[mid], s4 = toward(P.bonn, corner, 18), hand = toward(P.bonn, corner, 2.6)
   const first = P.inGarden?.(P.from, P.gregRoad[0]) ?? [P.gregRoad[0]]
-  const leg3 = [...first, ...gOut, ...bIn.slice(0, mid + 1)]
+  // walk-1 (12-11l): on his road where it leaves his garden for open ground; walk-2: anywhere after it, no prop = halfway along
+  // the Green's edge, between his road and hers (keeps the stops ~40 m apart)
+  const k1 = P.open ? gOut.reduce((b, p, k) => (Math.hypot(p.x - P.open!.at.x, p.z - P.open!.at.z) < Math.hypot(gOut[b].x - P.open!.at.x, gOut[b].z - P.open!.at.z) ? k : b), 0) : -1
+  const g1 = gOut[gOut.length - 1], b0 = bIn[0], s2 = { x: (g1.x + b0.x) / 2, z: (g1.z + b0.z) / 2 }
+  const head: Pt[][] = [], hs: WalkStop[] = []
+  if (k1 >= 0) { head.push([...first, ...gOut.slice(0, k1 + 1)]); hs.push({ id: 'walk-1', look: P.open!.look }) }
+  head.push([...(k1 >= 0 ? [] : first), ...gOut.slice(k1 + 1), s2]); hs.push({ id: 'walk-2', look: null })
+  const leg3 = bIn.slice(0, mid + 1)
   const leg4 = [...bIn.slice(mid + 1), s4], legH = [hand]
-  const legs = [leg3, leg4, legH]
+  const legs = [...head, leg3, leg4, legH]
   return {
     legs,
-    stops: [{ id: 'walk-3', look: P.bonnMist }, { id: 'walk-4', look: P.bonn }, { id: 'walk-handoff', look: P.bonn }],
+    stops: [...hs, { id: 'walk-3', look: P.bonnMist }, { id: 'walk-4', look: P.bonn }, { id: 'walk-handoff', look: P.bonn }],
     route: [P.from, ...legs.flat()],
   }
 }

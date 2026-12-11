@@ -1,9 +1,10 @@
-// BETA M554: Greg's walk to Bonn (greg-walk.ts) + its signed lines (greg-walk-lines.ts vs lark 12-11j). Run:
+// BETA M554: Greg's walk to Bonn (greg-walk.ts) + its signed lines (greg-walk-lines.ts vs lark 12-11j + 12-11l). Run:
 //   npx tsx src/app/shimmer/open/ather/greg-walk.test.ts
 import { existsSync, readFileSync } from 'node:fs'
 import { walkPlan, walkStep, startWalkState, routeArc, ESCORT_SPEED, STOP_R, type WalkPlan, type WalkState } from './greg-walk'
 import { WALK_LINES, type WalkTrigger } from './greg-walk-lines'
 import { gregWalkPlaces } from './greg-walk-places'
+import { gladeGarden, gladeWhere } from './glade-cluster'
 import { stepWalk, startWalk, type Pt } from '../shared/folk-path'
 import { WALK_SPEED as KEEPER_WALK } from '../shared/locomotion'
 
@@ -11,13 +12,16 @@ let fails = 0, n = 0
 const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log(`✗ ${m}`) } }
 
 // ── the signed lines, word for word
-const F = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-11j.md'
-if (existsSync(F)) {
-  const md = readFileSync(F, 'utf8')
-  ok(/^\*\*SIGNED by Alex 2026-12-11 in the Magii seat: ALL MAIN\.\*\*/.test(md), '12-11j is signed ALL MAIN')
+const F = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-11j.md', FL = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-11l.md'
+if (existsSync(F) && existsSync(FL)) {
+  const mdJ = readFileSync(F, 'utf8'), mdL = readFileSync(FL, 'utf8')
+  ok(/^\*\*SIGNED by Alex 2026-12-11 in the Magii seat: ALL MAIN\.\*\*/.test(mdJ), '12-11j is signed ALL MAIN')
+  ok(/^\*\*SIGNED by Alex 2026-12-11 in the Magii seat: ALL MAIN\.\*\*/.test(mdL), '12-11l is signed ALL MAIN')
+  /** walk-1 + walk-2: lark 12-11l (replaces 12-11j's two); the rest: 12-11j */
+  const fileOf = (id: string) => (id === 'walk-1' || id === 'walk-2' ? mdL : mdJ)
   /** the MAIN rows under a trigger: the `| MAIN |` row plus the bare `| |` continuation rows after it */
   const mainOf = (id: string) => {
-    const ls = md.split('\n'), k = ls.findIndex(l => l.includes(`[trigger: \`glade:${id}\``)); if (k < 0) return null
+    const ls = fileOf(id).split('\n'), k = ls.findIndex(l => l.includes(`[trigger: \`glade:${id}\``)); if (k < 0) return null
     const out: string[] = []; let on = false
     for (const l of ls.slice(k + 1)) {
       if (l.startsWith('| MAIN |')) on = true
@@ -32,12 +36,21 @@ if (existsSync(F)) {
 
 // ── the plan in the real Glade
 const P = gregWalkPlaces(), plan = walkPlan(P)
-ok(plan.stops.map(s => s.id).join() === 'walk-3,walk-4,walk-handoff', `stops in order: ${plan.stops.map(s => s.id)}`)
+ok(plan.stops.map(s => s.id).join() === 'walk-1,walk-2,walk-3,walk-4,walk-handoff', `stops in order: ${plan.stops.map(s => s.id)}`)
+// walk-1 (12-11l): on his road OUT of his garden, gesturing at open valley ground (no garden, not the Green); walk-2: no prop
+const st1 = plan.legs[0][plan.legs[0].length - 1], l1 = plan.stops[0].look!
+ok(!!P.open && !gladeGarden(st1.x, st1.z) && gladeWhere(st1.x, st1.z) === 'the path', `walk-1 stands on the path past his garden (${gladeWhere(st1.x, st1.z)})`)
+ok(!!l1 && gladeWhere(l1.x, l1.z) === 'the valley' && !gladeGarden(l1.x, l1.z), 'walk-1 looks at open Glade ground')
+ok(plan.stops[1].look === null, 'walk-2 needs no prop (he faces the keeper)')
+const stopAt = plan.legs.map(l => l[l.length - 1])
+ok(stopAt.slice(0, 3).every((p, k) => k === 0 || Math.hypot(p.x - stopAt[k - 1].x, p.z - stopAt[k - 1].z) > 25), `walk-1/2/3 stand apart: ${stopAt.slice(0, 3).map(p => `${p.x.toFixed(0)},${p.z.toFixed(0)}`)}`)
+// no open ground given -> no walk-1, walk-2 still comes
+ok(walkPlan({ ...P, open: undefined }).stops.map(s => s.id).join() === 'walk-2,walk-3,walk-4,walk-handoff', 'no open ground: walk-1 dropped, the rest stand')
 const arch = { x: P.middle.x, z: P.middle.z }
 ok(Math.min(...plan.route.map(p => Math.hypot(p.x - arch.x, p.z - arch.z))) > 20, 'the walk never goes to the arch (the Green\'s centre)')
-const end = plan.legs[2][0]
+const end = plan.legs[plan.legs.length - 1][0]
 ok(Math.hypot(end.x - P.bonn.x, end.z - P.bonn.z) < 3.5, 'the handoff spot is beside Bonn')
-const s4 = plan.legs[1][plan.legs[1].length - 1]
+const s4 = plan.legs[plan.legs.length - 2][plan.legs[plan.legs.length - 2].length - 1]
 ok(Math.hypot(s4.x - P.bonn.x, s4.z - P.bonn.z) < 25, 'walk-4: Bonn in sight (under 25 m)')
 const len = plan.route.slice(1).reduce((a, p, k) => a + Math.hypot(p.x - plan.route[k].x, p.z - plan.route[k].z), 0)
 ok(len > 150 && len < 420, `the route is a walk, not a jump (${len.toFixed(0)} m)`)
@@ -64,7 +77,7 @@ const follow = (gap: number): Policy => (_t, g, me) => { const d = Math.hypot(g.
 // 1) a follower 4 m behind: every stop once, in order, the handoff last
 {
   const r = sim(plan, follow(4)), ids = r.said.map(x => x.id)
-  ok(ids.join() === 'walk-3,walk-4,walk-handoff', `follower: ${ids}`)
+  ok(ids.join() === 'walk-1,walk-2,walk-3,walk-4,walk-handoff', `follower: ${ids}`)
   ok(r.said.every(x => x.d <= STOP_R), 'each stop said with the keeper in range')
   ok(r.s.phase === 'done' && !r.s.letGo, 'the walk ends at Bonn (not a let-go)')
   ok(r.t < 200, `no stall (${r.t.toFixed(0)} game s)`)
@@ -75,7 +88,7 @@ const follow = (gap: number): Policy => (_t, g, me) => { const d = Math.hypot(g.
   const r = sim(plan, stay(20, 45)), ids = r.said.map(x => x.id)
   ok(ids.indexOf('walk-wait') >= 0 && ids.indexOf('walk-wait2') > ids.indexOf('walk-wait'), `wander -> walk-wait then walk-wait2: ${ids}`)
   ok(ids.filter(x => x === 'walk-wait2').length === 1, 'walk-wait2 once')
-  ok(ids.filter(x => !x.startsWith('walk-wait')).join() === 'walk-3,walk-4,walk-handoff', 'the stops still come, in order')
+  ok(ids.filter(x => !x.startsWith('walk-wait')).join() === 'walk-1,walk-2,walk-3,walk-4,walk-handoff', 'the stops still come, in order')
 }
 // 3) run ahead: the keeper runs the route at 6.5 m/s to Bonn: let go, no wait line, no stall
 {

@@ -1,13 +1,14 @@
 // ── GREG WALKS THE NEWBORN TO BONN: the lines (BETA M554; lark 12-11j, SIGNED by Alex 12-11 ALL MAIN, athernyx 102c57f) ──────
-// /root/athernyx/CANON/game/shimmer-lines-batch-2026-12-11j.md. Word for word; greg-walk-lines.test.ts reads the canon file.
+// /root/athernyx/CANON/game/shimmer-lines-batch-2026-12-11j.md; walk-1 + walk-2 from lark 12-11l (SIGNED ALL MAIN 12-11, athernyx
+// dec7787, shimmer-lines-batch-2026-12-11l.md). Word for word; greg-walk.test.ts reads both canon files.
 // The two scene notes (walk start: Greg sets off; handoff: he steps aside) are staging: Greg's rig does them, nothing prints.
 
 export type WalkTrigger = 'walk-1' | 'walk-2' | 'walk-3' | 'walk-4' | 'walk-wait' | 'walk-wait2' | 'walk-handoff'
 
 /** each trigger's MAIN lines, in order (Greg speaks every one) */
 export const WALK_LINES: Readonly<Record<WalkTrigger, readonly string[]>> = {
-  'walk-1': ['Now then. This ground is yours.', 'Not much yet, but it will take whatever you plant.'],
-  'walk-2': ['That book on the stand is your grimoire.', 'Go and meet a spirit, and it will have a page for them.'],
+  'walk-1': ['Now then. Ground like this could be yours one day.', 'Not today. Keep it in mind.'],   // lark 12-11l (replaces 12-11j)
+  'walk-2': ['A keeper gets a book, in time.', 'Every spirit you meet fills a page.'],   // lark 12-11l (replaces 12-11j)
   'walk-3': ['Past here is the mist. The ground under it is for sale.', 'I take grey matter, and the Hollows leave it about.'],
   'walk-4': ["And here's Bonn's garden. She'll see you right."],
   'walk-wait': ['Wait up, now. This way.'],
