@@ -40,18 +40,25 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const index = JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')) as IndexLike & { tiles: { name: string; tx: number; ty: number }[] }
 const net = withGlade(JSON.parse(readFileSync(WILDS_DIR + 'network-s1.json', 'utf8')) as Network)
 const V0 = makeVoids(index, net)
-const raw = new Int16Array(readFileSync(WILDS_DIR + 'first-wilds.bin').buffer.slice(0))
-const n = Math.round(Math.sqrt(raw.length)), rawAt = (x: number, z: number) => raw[Math.round((z + 500) / (1000 / (n - 1))) * n + Math.round((x + 500) / (1000 / (n - 1)))] / 10
-let P: { x: number; z: number; ax: number; az: number } | null = null
-for (let z = -420; z <= 420 && !P; z += 6) for (let x = -420; x <= 420 && !P; x += 6) {
+// M446 s42: v2's first-wilds has no generated voids at all: the strip is picked on the nearest tile that has one (first-wilds first,
+// then by distance from the origin); P is in WORLD coords, the tile's centre is (tx, ty) * 1000
+let P: { x: number; z: number; ax: number; az: number } | null = null, PT = { name: 'first-wilds', tx: 0, ty: 0 }
+for (const t of [...index.tiles].sort((a, b) => Math.hypot(a.tx, a.ty) - Math.hypot(b.tx, b.ty) || a.name.localeCompare(b.name))) {
+  if (P) break
+  if (!existsSync(WILDS_DIR + t.name + '.bin')) continue
+  const raw = new Int16Array(readFileSync(WILDS_DIR + t.name + '.bin').buffer.slice(0)), ox = t.tx * 1000, oz = t.ty * 1000
+  const n = Math.round(Math.sqrt(raw.length)), rawAt = (x: number, z: number) => raw[Math.round((z - oz + 500) / (1000 / (n - 1))) * n + Math.round((x - ox + 500) / (1000 / (n - 1)))] / 10
+  PT = t
+  for (let z = oz - 420; z <= oz + 420 && !P; z += 6) for (let x = ox - 420; x <= ox + 420 && !P; x += 6) {
   if (V0.weight(x, z) < 1 || V0.crossingNear(x, z, 150)) continue
   for (const [ax, az] of [[1, 0], [0, 1]]) {
     const a = { x: x - ax * 34, z: z - az * 34 }, b = { x: x + ax * 34, z: z + az * 34 }
     if (V0.weight(a.x, a.z) === 0 && V0.weight(b.x, b.z) === 0 && !V0.protectedAt(a.x, a.z) && Math.min(rawAt(a.x, a.z), rawAt(b.x, b.z), rawAt(x, z)) > 8
       && Math.abs(rawAt(a.x, a.z) - rawAt(b.x, b.z)) < 6 && V0.regionAt(a.x, a.z) !== V0.regionAt(b.x, b.z)) { P = { x, z, ax, az }; break }
   }
+  }
 }
-ok(!!P, `A. a generated void strip on first-wilds: ${P ? `(${P.x}, ${P.z}) across ${P.ax ? 'x' : 'z'}` : 'none'}`)
+ok(!!P, `A. a generated void strip: ${P ? `on ${PT.name}, (${P.x}, ${P.z}) across ${P.ax ? 'x' : 'z'}` : 'none on any tile'}`)
 const ways = new Map<number, number>(); for (const c of V0.crossings) for (const r of [c.a, c.b]) ways.set(r, (ways.get(r) ?? 0) + 1)
 let seal: { x: number; z: number; zone: string } | null = null
 for (const c of V0.crossings.filter(c => c.kind === 'neck' && (ways.get(c.a) === 1 || ways.get(c.b) === 1)).slice(0, 12)) {
@@ -134,7 +141,12 @@ const lum = (c: number[] | null) => c ? 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 *
 try {
   // ── B. the draft field before ──
   ed = await openEditor()
-  ok((await T(ed, 'tile')) === 'first-wilds' && (await T(ed, 'map')) === WM, `B. the builder opens the v2 Wilds (${await T(ed, 'map')}) on first-wilds (${await T(ed, 'tile')})`)
+  if (PT.name !== 'first-wilds') {
+    await ed.select('select', PT.name)
+    await ed.waitForFunction((t: string) => (window as any).__terrain?.tile === t && (window as any).__terrain?.ready === true, { timeout: 240000, polling: 300 }, PT.name)
+    await sleep(1500)
+  }
+  ok((await T(ed, 'tile')) === PT.name && (await T(ed, 'map')) === WM, `B. the builder on the v2 Wilds (${await T(ed, 'map')}), tile ${await T(ed, 'tile')} (the strip's ${PT.name})`)
   const o = await T(ed, 'origin'), lx = P.x - o.x, lz = P.z - o.z
   const before = await T(ed, 'voidAt', lx, lz), pxB = await tilePx(ed, P.x, P.z), hB = await T(ed, 'heightAt', lx, lz), hRim = await T(ed, 'heightAt', lx - P.ax * 34, lz - P.az * 34)
   await sleep(4000); const ovB = await ovVoidPx(ed)
@@ -177,7 +189,7 @@ try {
     const A = (f: string, ...a: unknown[]) => kp.evaluate((f, a) => (window as any).__ather[f](...a), f, a) as Promise<any>
     const poll = async (f: () => Promise<boolean>, ms = 30000) => { for (let t = 0; t < ms; t += 700) { if (await f().catch(() => false)) return true; await sleep(700) } return false }
     for (let i = 0; i < 12 && (await A('zone')) !== 'wilds'; i++) {
-      await A('travel', { kind: 'waymark', w: { id: 'void-brush', tile: 'first-wilds', x: P.x - P.ax * 34, y: 0, z: P.z - P.az * 34, biome: 2, made: 0 } })
+      await A('travel', { kind: 'waymark', w: { id: 'void-brush', tile: PT.name, x: P.x - P.ax * 34 - PT.tx * 1000, y: 0, z: P.z - P.az * 34 - PT.ty * 1000, biome: 2, made: 0 } })   // a waymark is in its tile's own coords
       await poll(async () => (await A('zone')) === 'wilds', 15000)
     }
     ok((await A('zone')) === 'wilds' && served > 0, `D. a fresh keeper in the Wilds, served the mock's layer (${served} reads of ${WILDS_EDITS_URL})`)
