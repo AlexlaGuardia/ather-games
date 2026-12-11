@@ -107,6 +107,7 @@ try {
   await shot('c-gate-tip-1280.jpg')
   // one at a time, each once
   const shown = (await recs()).filter(r => r.id).map(r => r.id)
+  { const rs = await recs(), t0 = rs[0]?.at ?? 0; console.log(`  (tip timeline: ${rs.map(r => `${((r.at - t0) / 1000).toFixed(1)}s ${r.id ?? '-'}${r.card ? '(card)' : ''}`).join(' > ')})`) }
   ok(shown.filter(i => i === 'ground').length === 1 && shown.filter(i => i === 'gate').length === 1, `each tip once (${shown.join(',')})`)
   ok(await ev('document.querySelectorAll(\'[data-hud="tip"]\').length <= 1'), 'one tip plate at most')
   // lark 12-10d D7 (signed): the two chip tips, word for word
