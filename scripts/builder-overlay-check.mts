@@ -193,6 +193,7 @@ try {
         const wantG = v2Marks.filter(q => q.gate).length
         ok(gs.length === wantG && wantG > 0 && gs.every(g => g.minor && !g.text), `${m}: marks + O: the ${gs.length}/${wantG} gate pins are unlabelled overview specks (${gs.filter(g => g.minor && !g.text).length} speck)`)
         ok(labs.length > 0 && labs.length <= 16 && !labs.includes('gate') && labs.includes(sp.name), `${m}: marks + O overview declutter: ${labs.length} labels (1..16), none 'gate', "${sp.name}" labelled`)
+        await p.click('[data-testid="view-2d"]'); await sleep(1200)   // the page is in Fly since step 4: the shot is of the top-down view
         await p.screenshot({ path: `${out}/${m}-marks-o.png`, fullPage: true })
         await p.keyboard.press('KeyO')
         await p.waitForFunction('window.__terrain?.overlay?.on === false', { timeout: 30000, polling: 200 }).catch(() => {})
