@@ -5,12 +5,17 @@
 //   C. T goes top-down (pitch ~ -90 deg), T again comes back
 //   D. a LEFT-DRAG on the 3D ground sculpts the SAME draft the 2D view edits (dirty, height up under the cursor)
 //   F. FULLSCREEN (s1c): F fills the window, a sculpt still lands, Esc returns to the column
-//   E. ALWAYS (finally): the owner's draft is put back exactly as it was (nothing is published by this check)
+//   E. READ ONLY against prod (M446 s41, ather.games is Alex's live save): every POST to save-builder is answered IN THE PAGE from a
+//      mock store (m85's pattern), so the sculpts' saves never reach the real draft; the REAL store (draft + live + versions) is
+//      hashed before and after: unchanged. Nothing is published.
+//   M446 s41: the live Wilds is v2 (M396 s2): the builder map is 'ather2'; its settlement marks (M437) start ON and are cleared with
+//   M before Fly, so A still asks "terrain only" of the bare scene (the marks are a builder overlay, builder-overlay-check's subject)
 //   0 page errors.
 // SETUP: OWNER_KEY from .env or env = runs on the BOX (take the browser lock: tools/coord.sh browser up). Tile default w-4_-2.
 //   npx tsx scripts/builder-fly-check.mts [--url https://ather.games] [--tile w-4_-2] [--out dir]
-import puppeteer from 'puppeteer-core'
+import puppeteer, { type HTTPRequest } from 'puppeteer-core'
 import { readFileSync, mkdirSync, existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), TILE = flag('--tile', 'w-4_-2'), out = flag('--out', '/tmp/builder-fly-check')
@@ -31,23 +36,44 @@ const owner = await br.createBrowserContext()
 const op = await owner.newPage()
 await op.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
 await op.goto(`${url}/shimmer/open/wilds-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })   // /owner 307s to the absolute prod origin
-const bget = () => op.evaluate(async () => { const r = await fetch('/shimmer/save-builder?map=wilds', { cache: 'no-store' }); return r.ok ? r.json() : null }) as Promise<{ draft: unknown } | null>
-const bpost = (body: Record<string, unknown>) => op.evaluate(async (b: Record<string, unknown>) => { const r = await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: 'wilds', ...b }) }); return r.ok ? r.json() : null }, body)
+// the REAL store, read on a page with no interception (hashed: draft, live, live version, version count)
+const hash = (v: unknown) => createHash('sha1').update(JSON.stringify(v ?? null)).digest('hex').slice(0, 12)
+const bget = () => op.evaluate(async () => { const r = await fetch('/shimmer/save-builder?map=ather2', { cache: 'no-store' }); return r.ok ? r.json() : null }) as Promise<any>
+const hashes = (s: any) => s ? JSON.stringify({ draft: hash(s.draft), live: hash(s.live), v: s.index?.live, n: s.index?.versions?.length }) : 'null'
 const start = await bget()
-ok(!!start, 'owner: GET save-builder answers')
+ok(!!start, 'owner: GET save-builder?map=ather2 answers')
 if (!start) { await br.close(); console.log('FAIL (no builder)'); process.exit(1) }
+const h0 = hashes(start); console.log(`  real store before ${h0}`)
+let mockDraft: unknown = null
+const posts: string[] = []
 
 try {
   const p = await owner.newPage(); await p.setViewport({ width: 1280, height: 900 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
-  await p.goto(`${url}/shimmer/dev?mode=terrain`, { waitUntil: 'load', timeout: 240000 })
+  await p.setRequestInterception(true)
+  p.on('request', (r: HTTPRequest) => {   // the mock store: saves land here, never on the real draft
+    if (!r.url().includes('/shimmer/save-builder')) { r.continue(); return }
+    if (r.method() === 'POST') {
+      const b = JSON.parse(r.postData() ?? '{}'); posts.push(b.action)
+      if (b.action === 'draft') mockDraft = b.layer
+      r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...start, ok: true, map: 'ather2', draft: mockDraft ?? start.draft, draftAt: Date.now(), state: 'unpublished changes' }) }); return
+    }
+    if (mockDraft) { r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...start, draft: mockDraft, draftAt: Date.now() }) }); return }
+    r.continue()
+  })
+  await p.goto(`${url}/shimmer/dev?mode=terrain&map=ather2`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForSelector('select', { timeout: 120000 })
-  await p.waitForFunction('window.__terrain?.ready === true', { timeout: 240000, polling: 500 })
+  await p.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "ather2"', { timeout: 240000, polling: 500 })
   await p.select('select', TILE)
   await p.waitForFunction(`window.__terrain?.ready === true && window.__terrain?.tile === ${JSON.stringify(TILE)}`, { timeout: 240000, polling: 500 })
   const vis = await p.evaluate(() => document.visibilityState)
   ok(vis === 'visible', `the tab is visible (${vis}): the frame loop can run`)
+  // the v2 settlement marks start on (M437): clear them so A sees the bare scene
+  await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  if (await p.evaluate('window.__terrain?.marks?.on === true')) await p.keyboard.press('KeyM')
+  await p.waitForFunction('window.__terrain?.marks?.on === false', { timeout: 30000, polling: 200 }).catch(() => {})
+  ok(await p.evaluate('window.__terrain?.marks?.on === false') as boolean, 'ather2: the settlement marks cleared (M) before Fly')
 
   // ── A. only terrain ──
   await p.click('[data-testid="view-fly"]')
@@ -112,9 +138,9 @@ try {
 finally {
   try {
     await sleep(1000)
-    const r = await bpost({ action: 'draft', layer: start.draft })
-    const now = await bget()
-    ok(!!r && !!now && JSON.stringify(now.draft) === JSON.stringify(start.draft), "the owner's draft is back exactly as it was")
+    const now = await bget(), h1 = hashes(now)
+    ok(posts.includes('draft') && !posts.includes('publish'), `the editor's saves went to the mock store (${posts.length} POSTs: ${[...new Set(posts)].join(', ')}; no publish)`)
+    ok(h1 === h0, `the REAL store is untouched (${h1})`)
   } catch (e) { ok(false, `RESTORE FAILED: ${String(e)}`) }
   await br.close()
 }

@@ -4,6 +4,11 @@
 //   For each map (Wilds, Glade, Nyx continent), owner opens /shimmer/dev?view=2d&mode=builder&map=<m>, opens the tile holding a spot-check
 //   POI, then:
 //     1. overlay OFF at start: no overlay in the tile view or the overview (M328: Nyx = ON at start; step 2 then skips its O)
+//        M446 s41, the v2 Wilds ('ather2'): its SETTLEMENT MARKS (M437, TerrainEditor:253) are ON at start with O off, so the views
+//        draw the marks alone: the overview's counts = the marks' shapes (derived below from the marks list, whose ids must be the
+//        source network's settlements + Brightstead); then M clears them and steps 2-5 test the O overlay alone, as on v1
+//     6. (ather2) M + O together: the overlay's settlement pins give way to the marks' (withMarks): counts derived; O off again leaves
+//        the marks alone drawn (the old v1 "nothing" no longer holds while the marks are on)
 //     2. the O key turns it on: the tile view draws markers + road lines; the spot-check POI's marker sits on screen where the
 //        SOURCE DATA puts it (read here independently: network-s1.json, moonwell.ts, continent.json), within 3 px
 //     3. the overview draws every POI + road of the map; the spot-check POI is there at the source's coords
@@ -56,6 +61,11 @@ const SPOTS: Record<typeof MAPS[number], { name: string; x: number; z: number; t
   glade: [{ name: 'Moonwell', x: MOONWELL.x, z: MOONWELL.z, tile: () => 'glade' }],
   nyx: [{ name: 'Veradyn', x: ver.x, z: ver.z, tile: () => `nyx_${Math.round(ver.x / 1000)}_${Math.round(ver.z / 1000)}` }],
 }
+// the marks' shapes, written out from the M437 spec (builder-settle-marks.ts header): a name pin each + a gate pin each gated one;
+// lines = a 3-line footprint ring (none for a painted city) + a small ring round each gate
+type Mark = { id: string; name: string; gate: { x: number; z: number } | null; painted?: true }
+const marksShape = (ms: Mark[]) => ({ pois: ms.reduce((a, q) => a + 1 + (q.gate ? 1 : 0), 0), roads: ms.reduce((a, q) => a + (q.painted ? 0 : 3) + (q.gate ? 1 : 0), 0) })
+const srcMarkIds = [...(net as any).paths?.some((q: { a: string; b: string }) => q.a === 'brightstead' || q.b === 'brightstead') ? ['brightstead'] : [], ...(net.settlements as any[]).map(q => q.id as string)]
 function tileNameW(x: number, z: number) { const tx = Math.round(x / 1000), ty = Math.round(z / 1000); return tx === 0 && ty === 0 ? 'first-wilds' : `w${tx}_${ty}` }
 
 const drawnCounts = (p: Page) => p.evaluate(() => {
@@ -84,7 +94,23 @@ try {
       // 1. off at start
       const c0 = await drawnCounts(p)
       // M328: on Nyx the layer is ON from the start (Alex rebuilds the towns over it); the Wilds + Glade still open clear
-      if (si === 0 && m !== 'nyx') ok(r?.status() === 200 && !c0.tile && !c0.ov, `${m}: overlay off at start: nothing drawn (tile ${!!c0.tile}, overview ${!!c0.ov})`)
+      if (m === 'ather2') {
+        const mk = await p.evaluate('({ on: window.__terrain.marks.on, ov: window.__terrain.overlay.on, list: window.__terrain.marks.list() })') as { on: boolean; ov: boolean; list: Mark[] }
+        const w = marksShape(mk.list), ids = mk.list.map(q => q.id)
+        if (si === 0) {
+          ok(ids.length === srcMarkIds.length && srcMarkIds.every(i => ids.includes(i)) && mk.list.filter(q => q.painted).map(q => q.id).join() === 'brightstead',
+            `${m}: the marks list = the source network's ${srcMarkIds.length - 1} settlements + Brightstead (${ids.length} marks; painted: ${mk.list.filter(q => q.painted).map(q => q.id).join() || 'none'})`)
+          ok(r?.status() === 200 && mk.on && !mk.ov && !!c0.tile && c0.tile.pois > 0 && !!c0.ov && c0.ov.pois === w.pois && c0.ov.roads === w.roads && w.pois > 0,
+            `${m}: settlement marks ON at start (M437), O off: the views draw the marks alone (overview ${c0.ov?.pois}/${w.pois} pins + ${c0.ov?.roads}/${w.roads} lines; tile ${c0.tile?.pois} pins)`)
+        }
+        await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+        await p.keyboard.press('KeyM')
+        await p.waitForFunction('window.__terrain?.marks?.on === false', { timeout: 30000, polling: 200 }).catch(() => {})
+        await sleep(500)
+        const cm = await drawnCounts(p)
+        ok(!cm.tile && !cm.ov, `${m}: M clears the marks: nothing drawn (tile ${!!cm.tile}, overview ${!!cm.ov})`)
+      }
+      if (si === 0 && m !== 'nyx' && m !== 'ather2') ok(r?.status() === 200 && !c0.tile && !c0.ov, `${m}: overlay off at start: nothing drawn (tile ${!!c0.tile}, overview ${!!c0.ov})`)
       if (si === 0 && m === 'nyx') ok(r?.status() === 200 && !!c0.tile && !!c0.ov, `${m}: overlay ON at start (M328): tile ${!!c0.tile}, overview ${!!c0.ov}`)
       // 2. O turns it on (the hotkey; focus off any input). Nyx: already on
       await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
@@ -94,6 +120,10 @@ try {
       await sleep(500)
       const c1 = await drawnCounts(p)
       const data = await p.evaluate('(() => { const d = window.__terrain.overlay.data(); return { pois: d.pois.length, roads: d.roads.length, kinds: [...new Set(d.pois.map(q => q.kind))] } })()') as { pois: number; roads: number; kinds: string[] }
+      if (m === 'ather2' && si === 0) {   // the O overlay's own shapes from the source network: a pin per settlement, a line per path
+        const d = await p.evaluate('(() => { const d = window.__terrain.overlay.data(); return { st: d.pois.filter(q => q.kind === "settlement").length, roads: d.roads.length } })()') as { st: number; roads: number }
+        ok(d.st === net.settlements.length && d.roads === (net as any).paths.length, `${m}: the O overlay = the source network: ${d.st}/${net.settlements.length} settlements + ${d.roads}/${(net as any).paths.length} path lines`)
+      }
       ok(!!c1.tile && c1.tile.pois > 0, `${m} ${tile}: O on: tile view draws ${c1.tile?.pois} markers + ${c1.tile?.roads} road lines`)
       // the spot POI's marker on screen vs where the source puts it on the tile canvas
       const pos = await p.evaluate((s: { name: string; x: number; z: number }) => {
@@ -143,6 +173,25 @@ try {
       const flyOff = !c2.fly || (c2.fly.roads === 0 && c2.fly.pins === 0 && c2.fly.labels === 0)
       ok(!c2.tile && !c2.ov && flyOff, `${m}: O off: nothing drawn (tile ${!!c2.tile}, overview ${!!c2.ov}, fly ${c2.fly ? `${c2.fly.roads}/${c2.fly.pins}/${c2.fly.labels}` : 'closed'})`)
       if (si === 0) await p.screenshot({ path: `${out}/${m}-off.png` })
+      // 6. (ather2) the marks + O together, then O off: the marks alone again
+      if (m === 'ather2' && si === 0) {
+        const list = await p.evaluate('window.__terrain.marks.list()') as Mark[], w = marksShape(list)
+        const d = await p.evaluate('(() => { const d = window.__terrain.overlay.data(); return { pois: d.pois.length, st: d.pois.filter(q => q.kind === "settlement").length, roads: d.roads.length } })()') as { pois: number; st: number; roads: number }
+        await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+        await p.keyboard.press('KeyM'); await p.keyboard.press('KeyO')
+        await p.waitForFunction('window.__terrain?.marks?.on === true && window.__terrain?.overlay?.on === true', { timeout: 30000, polling: 200 }).catch(() => {})
+        await sleep(800)
+        const cb = await drawnCounts(p), wantP = d.pois - d.st + w.pois, wantR = d.roads + w.roads
+        ok(!!cb.ov && cb.ov.pois === wantP && cb.ov.roads === wantR, `${m}: marks + O: overview ${cb.ov?.pois}/${wantP} pins (${d.pois} overlay - its ${d.st} settlement pins + ${w.pois} marks) + ${cb.ov?.roads}/${wantR} lines`)
+        const labs = await p.evaluate(() => [...document.querySelectorAll('[data-testid="ov-overview"] text')].map(t => t.textContent)) as string[]
+        const tally = Object.entries(labs.reduce((a, t) => ({ ...a, [t!]: (a[t!] ?? 0) + 1 }), {} as Record<string, number>)).filter(([, n]) => n > 1)
+        console.log(`  info: marks + O overview labels ${labs.length} (O alone cap 16); repeated: ${tally.map(([t, n]) => `"${t}" x${n}`).join(', ') || 'none'}`)
+        await p.keyboard.press('KeyO')
+        await p.waitForFunction('window.__terrain?.overlay?.on === false', { timeout: 30000, polling: 200 }).catch(() => {})
+        await sleep(800)
+        const ca = await drawnCounts(p)
+        ok(!!ca.ov && ca.ov.pois === w.pois && ca.ov.roads === w.roads && !!ca.tile, `${m}: O off with the marks on: the marks alone (overview ${ca.ov?.pois}/${w.pois} pins + ${ca.ov?.roads}/${w.roads} lines, fly ${ca.fly ? `${ca.fly.roads}/${ca.fly.pins}/${ca.fly.labels}` : 'closed'})`)
+      }
       await p.close()
     }
   }
