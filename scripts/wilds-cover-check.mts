@@ -11,7 +11,8 @@ import puppeteer from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 import { parseWilds, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import { ARRIVAL } from '../src/app/shimmer/open/ather/relief'
-import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { WILDS_DIR, WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { wildsRelief } from '../src/app/shimmer/open/ather/wilds-base'
 import { installGameClock, gameStopwatch } from './lib/game-time.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -20,7 +21,10 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const meta = JSON.parse(readFileSync(WILDS_DIR + 'first-wilds.json', 'utf8')) as WildsMeta
 const b = readFileSync(WILDS_DIR + 'first-wilds.bin'), bio = readFileSync(WILDS_DIR + 'first-wilds.biome')
 const dm = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
-const REL = parseWilds(meta, dm, new Uint8Array(bio)), RAW = parseWilds(meta, dm, new Uint8Array(bio), undefined, undefined, false)
+// M446 s38: the page parses the M16 relief only where the game's own wildsRelief(base) says so (M396 s1: v2 = no M16 relief; its
+// first-wilds is a flat plane at 18.5 m). Legs 1b + 2 test M16 itself, so they run only on a relieved base and SAY so when skipped.
+const RELIEF = wildsRelief(WILDS_URL)
+const REL = parseWilds(meta, dm, new Uint8Array(bio), undefined, undefined, RELIEF), RAW = parseWilds(meta, dm, new Uint8Array(bio), undefined, undefined, false)
 
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 800, height: 500 })
@@ -40,11 +44,13 @@ const probes: [number, number][] = [[-150, 250], [-250, 120], [0, 400], [-420, 4
 const page = await p.evaluate(ps => ps.map(([x, z]) => (window as any).__ather.ground(x, z)), probes) as number[]
 const near = probes.filter((q, i) => Math.abs(page[i] - REL.heightAt(q[0], q[1])) < 0.05).length
 const moved = probes.filter((q) => Math.abs(REL.heightAt(q[0], q[1]) - RAW.heightAt(q[0], q[1])) > 0.5).length
-ok(near >= 5, `the page's ground matches relief.ts (${near}/6 within 5 cm; one may sit on a path the page masks)`)
-ok(moved >= 4, `...and that land is relieved, not raw (${moved}/6 differ from the file by > 0.5 m)`)
+console.log(`  base ${WILDS_URL} relief ${RELIEF}; page ${page.map(v => v.toFixed(2)).join(' ')} · model ${probes.map(q => REL.heightAt(q[0], q[1]).toFixed(2)).join(' ')}`)
+ok(near >= 5, `the page's ground matches the game's model of ${WILDS_URL} (relief ${RELIEF}) (${near}/6 within 5 cm; one may sit on a path the page masks)`)
+if (!RELIEF) console.log(`  SKIP legs 1b + 2 (M16 relief + cover): ${WILDS_URL} carries no M16 relief (wildsRelief false, M396 s1)`)
+else ok(moved >= 4, `...and that land is relieved, not raw (${moved}/6 differ from the file by > 0.5 m)`)
 
 // 2. sight lines from the arrival, read on the PAGE's ground
-const hidden = await p.evaluate((ax, az) => {
+const hidden = !RELIEF ? { n: 1, o: 1 } : await p.evaluate((ax, az) => {
   const g = (window as any).__ather.ground as (x: number, z: number) => number
   let n = 0, o = 0
   for (const d of [80, 120, 170, 230]) for (let k = 0; k < 72; k++) {
@@ -60,8 +66,8 @@ const hidden = await p.evaluate((ax, az) => {
 const sh = hidden.o / hidden.n
 // > 60 % in the page (relief.test.ts holds the unmasked land to > 70 %): the page also flattens the path corridors near the
 // arrival (clearing), and a corridor is a long sight line on purpose. Measured 70 % on devwin 11-18.
-ok(sh > 0.6, `from the arrival, most far ground is hidden (${(sh * 100).toFixed(0)} % of ${hidden.n}, want > 60)`)
-ok(sh < 0.97, `...but not all of it (${(sh * 100).toFixed(0)} %)`)
+if (RELIEF) ok(sh > 0.6, `from the arrival, most far ground is hidden (${(sh * 100).toFixed(0)} % of ${hidden.n}, want > 60)`)
+if (RELIEF) ok(sh < 0.97, `...but not all of it (${(sh * 100).toFixed(0)} %)`)
 
 // 3. a Hollow still comes for you
 await p.evaluate(() => { const a = (window as any).__ather; a.combat().hollows.length = 0; a.spawn(0, -18) })   // inside a Shambler's notice (24 m, combat.ts): aggro is distance only, hub 11-18
