@@ -126,7 +126,27 @@ try {
   ok(log.length > 0 && log[0].t - tMine >= 1000, `the first regular waits >= 1 s after my discard (${log.length ? Math.round(log[0].t - tMine) : -1} ms)`)
   const kinds = log.map(e => e.kind)
   ok(kinds.filter(k => k === 'discard' || k === 'call').length >= 1 && kinds.some(k => k.startsWith('draw')), `draw and discard are separate moves (${kinds.join(' ')})`)
-  if (!phone) await shot(p, 'c-desktop-my-turn')
+  if (phone) {
+    // the regulars' discards are on the table now: every one upright, whole, on screen
+    await sleep(800)
+    const seats2 = await p.$$eval('[data-testid="m543-seat-card"]', els => els.map(card => {
+      const r = card.getBoundingClientRect()
+      let rot = 0
+      for (const n of [card, ...card.querySelectorAll('*')]) {
+        const t = getComputedStyle(n).transform
+        const m = t && t !== 'none' ? t.match(/matrix\(([^)]+)\)/) : null
+        if (m) { const [a, b] = m[1].split(',').map(Number); rot = Math.max(rot, Math.abs(Math.atan2(b, a) * 180 / Math.PI)) }
+      }
+      const where = card.closest('[data-testid="m376-seat-discard"]')?.getAttribute('data-where')
+      return { where, filled: !card.querySelector('.border-dashed'), w: Math.round(r.width), h: Math.round(r.height), l: r.left, r: r.right, t: r.top, b: r.bottom, rot: Math.round(rot) }
+    }))
+    const filled = seats2.filter(s => s.filled)
+    // >= 1: a regular may take the seat before it's discard, so the table can hold just the last one
+    ok(filled.length >= 1, `after the round: a regular's discard is on the table (${filled.map(s => s.where).join(',')})`)
+    ok(filled.every(s => s.h > s.w && s.rot === 0 && s.l >= 0 && s.r <= W && s.t >= 0 && s.b <= H),
+      `after the round: every seat discard upright, rotation 0, inside the screen (${filled.map(s => `${s.where} ${s.w}x${s.h} ${s.rot}deg`).join('; ')})`)
+    await shot(p, 'c-phone-seats-upright')
+  } else await shot(p, 'c-desktop-my-turn')
   ok(errs.length === 0, `0 page errors (${errs.slice(0, 2).join(' | ')})`)
 } catch (e) {
   ok(false, `threw: ${e}`)
