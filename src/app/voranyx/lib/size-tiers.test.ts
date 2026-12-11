@@ -102,10 +102,10 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
     ok('aura: no radial-gradient disks (smooth, not scalloped)', radial(a2) === radial(a1) && arcs(a2) - arcs(a1) <= 40)
     const w = (k: number) => `lineWidth=${(28 * k).toFixed(3)}`
     const seg = (c: string[], k: number) => { const j = c.indexOf(w(k)); if (j < 0) return -1; let b = j; while (b > 0 && c[b] !== 'beginPath()') b--; return c.slice(b, j).filter((x) => x.startsWith('lineTo(')).length }
-    const s1 = seg(a2, 4.4), s2 = seg(a2, 3.3)
-    ok(`aura: two nested strokes, front 60 beads + front 30 (${s1} / ${s2} segments every 3rd bead)`, s1 === 20 && s2 === 10)
+    const s1 = seg(a2, 4.6), s2 = seg(a2, 3.6), s3 = seg(a2, 2.8)
+    ok(`aura: three nested strokes, front 60 / 40 / 20 beads (${s1} / ${s2} / ${s3} segments every 3rd bead)`, s1 === 20 && s2 === 14 && s3 === 7)
     const at = (k: number) => a2.lastIndexOf('lineCap=round', a2.indexOf(w(k))) > a2.lastIndexOf('lineCap=butt', a2.indexOf(w(k))) && a2.lastIndexOf('lineJoin=round', a2.indexOf(w(k))) > a2.lastIndexOf('lineJoin=bevel', a2.indexOf(w(k)))
-    ok('aura: round ends + round joins (no hard edge at the head, no notch at a bend)', at(4.4) && at(3.3))
+    ok('aura: round ends + round joins (no hard edge at the head, no notch at a bend)', at(4.6) && at(3.6) && at(2.8))
   }
   ok('a tier adds no blur', [1000, 2000, 3000, 5000].every((m) => blurs(draw(sizeTier(m)).calls) === blurs(none.calls)))
   // per-bead cost: on a long body (every big worm in a run: > 120 beads) what a tier adds that grows with the body is the
