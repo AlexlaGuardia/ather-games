@@ -16,7 +16,7 @@ import { mkdirSync } from 'node:fs'
 import { passBirthKit } from './lib/birth-kit.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 import { installGameClock, waitFor, waitGameSeconds } from './lib/game-time.mts'
-import { HUD_TIPS } from '../src/app/shimmer/open/shared/hud-tips'
+import { HUD_TIPS, tipMs } from '../src/app/shimmer/open/shared/hud-tips'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m540-s1-2026-12-10')
 mkdirSync(out, { recursive: true })
@@ -108,7 +108,13 @@ try {
   // one at a time, each once
   const shown = (await recs()).filter(r => r.id).map(r => r.id)
   { const rs = await recs(), t0 = rs[0]?.at ?? 0; console.log(`  (tip timeline: ${rs.map(r => `${((r.at - t0) / 1000).toFixed(1)}s ${r.id ?? '-'}${r.card ? '(card)' : ''}`).join(' > ')})`) }
-  ok(shown.filter(i => i === 'ground').length === 1 && shown.filter(i => i === 'gate').length === 1, `each tip once (${shown.join(',')})`)
+  // a hold (the set-down teleport, a shot) HIDES the up tip and step() keeps its run, so one showing can record as X > - > X. One
+  // showing = X's segments back to back (no other tip between) and their visible time under 1.5x its tipMs (a 2nd showing doubles it).
+  const once = async (id: 'ground' | 'gate') => { const rs = await recs(), now = await p.evaluate(() => performance.now()); let seen = 0, vis = 0, runs = 0, last: string | null = null
+    rs.forEach((r, i) => { if (r.id && r.id !== last) { last = r.id; if (r.id === id) runs++ } if (r.id === id) { seen++; vis += ((rs[i + 1]?.at ?? now) - r.at) } })
+    return { ok: seen >= 1 && runs === 1 && vis < 1.5 * tipMs(id), vis: Math.round(vis), runs } }
+  const og = await once('ground'), ot = await once('gate')
+  ok(og.ok && ot.ok, `each tip once (${shown.join(',')}; ground ${og.runs} run ${og.vis} ms visible, gate ${ot.runs} run ${ot.vis} ms, cap 1.5x tipMs)`)
   ok(await ev('document.querySelectorAll(\'[data-hud="tip"]\').length <= 1'), 'one tip plate at most')
   // lark 12-10d D7 (signed): the two chip tips, word for word
   for (const id of ['greyMatter', 'grimoire'] as const) { const r = (await recs()).find(x => x.id === id); ok(r?.text === HUD_TIPS[id] && !r?.moment, `D7 ${id} chip tip, verbatim (${JSON.stringify(r?.text)})`) }
