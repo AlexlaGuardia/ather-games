@@ -53,10 +53,14 @@ try {
   if (phone) { await p.setUserAgent(UA_PHONE); await p.setViewport({ width: W, height: H, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }) }
   else await p.setViewport({ width: W, height: H })
   await p.goto(`${url}/magi`, { waitUntil: 'networkidle2', timeout: 90000 })
-  await p.waitForFunction(() => /Sit Down/.test(document.body.innerText), { timeout: 30000 }).catch(() => {})
+  // the home's Play button (free stake), or the older Sit Down
+  await p.waitForSelector('[data-home-play]', { timeout: 30000 }).catch(() => {})
   await sleep(1000)
-  for (const el of await p.$$('button')) {
-    if (/Sit Down/.test(await el.evaluate(e => e.textContent ?? ''))) { await el.evaluate(e => e.scrollIntoView({ block: 'center' })); phone ? await el.tap() : await el.click(); break }
+  if (await p.$('[data-stake="0"]')) await p.click('[data-stake="0"]')
+  const play = await p.$('[data-home-play]')
+  if (play) { await play.evaluate(e => e.scrollIntoView({ block: 'center' })); phone ? await play.tap() : await play.click() }
+  else for (const el of await p.$$('button')) {
+    if (/Sit Down/.test(await el.evaluate(e => e.textContent ?? ''))) { phone ? await el.tap() : await el.click(); break }
   }
 
   ok(await waitMyTurn(p), 'my turn comes round')
