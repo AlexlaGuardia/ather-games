@@ -67,10 +67,12 @@ async function open(seedAt: string) {
 }
 const J = (p: Page, f: string) => p.evaluate(f) as Promise<any>
 const walk = (p: Page) => J(p, `(window.__walk?.() ?? {}).step ?? null`)
-const panel = (p: Page) => J(p, `(() => { const e = document.querySelector('[data-panel]'); return e ? e.getAttribute('data-panel') : null })()`)
+// M510 walk 7: the M515 'Click to play' card (a fresh keeper's first unlocked screen, data-panel=click-to-play since M515 s3) is not a panel
+// the walkthrough opened; its own asserts (W1 / W6 'no Click to play under the lock') read it directly
+const panel = (p: Page) => J(p, `(() => { const e = document.querySelector('[data-panel]:not([data-panel="click-to-play"])'); return e ? e.getAttribute('data-panel') : null })()`)
 const line = (p: Page) => J(p, `document.querySelector('[data-walk-line]')?.textContent ?? null`)
 // M552 N6: the card draws its key as a cap (no quote marks); re-quote the cap to compare the signed words
-const card = (p: Page) => J(p, `((e) => { if (!e) return null; const c = e.cloneNode(true); c.querySelectorAll('kbd[data-cap]').forEach(k => { k.textContent = '"' + k.textContent + '"' }); return c.textContent })(document.querySelector('[data-walk-card]'))`)
+const card = (p: Page) => J(p, `((e) => { if (!e) return null; const c = e.cloneNode(true); c.querySelectorAll('kbd[data-cap]').forEach(k => { k.textContent = '"' + k.textContent + '"' }); return c.textContent.trim() })(document.querySelector('[data-walk-card]'))   /* walk 7: walk-layer.tsx renders 3 stray JSX spaces after the card's span */`)
 const pos = (p: Page) => J(p, `(() => { const s = window.__ather.state(); return { x: s.px, z: s.pz } })()`)
 const tut = (p: Page) => J(p, `JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith('open.tutorial.v1'))) ?? 'null')`)
 const tb = (p: Page) => J(p, `window.__tutBeat?.() ?? null`)
