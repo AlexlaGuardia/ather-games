@@ -21,7 +21,7 @@ import { makeVoids, type IndexLike } from '../src/app/shimmer/open/ather/wilds-v
 import { paintVoids } from '../src/app/shimmer/open/ather/void-edits'
 import { voidGuard } from '../src/app/shimmer/world/void-guard'
 import { withGlade, type Network } from '../src/app/shimmer/open/ather/network'
-import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { WILDS_DIR, WILDS_EDITS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/builder-void-check'), LOCAL = process.argv.includes('--local')
 mkdirSync(out, { recursive: true })
@@ -58,7 +58,7 @@ if (!P || !seal) process.exit(1)
 type Maps = Record<string, Record<string, number>>
 type LayerJ = { tiles?: Maps; water?: Maps; falls?: Maps; voids?: Record<string, number> }
 interface Snap { draft: LayerJ; draftAt: number | null; live: LayerJ; index: { live: number | null; versions: { v: number; note: string; from?: number }[] }; state: string }
-const pubRaw = async (m: string) => { const r = await fetch(`${url}/shimmer/open/${m}-edits`, { cache: 'no-store' }); if (!r.ok) throw new Error(`${m}-edits ${r.status}`); return r.text() }
+const pubRaw = async (m: string) => { const r = await fetch(url + (m === 'ather2' ? WILDS_EDITS_URL : `/shimmer/open/${m}-edits`), { cache: 'no-store' }); if (!r.ok) throw new Error(`${m}-edits ${r.status}`); return r.text() }
 
 const br: Browser = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errs: string[] = []
@@ -70,11 +70,14 @@ await op.goto(`${url}/shimmer/open/wilds-edits`, { waitUntil: 'domcontentloaded'
 const bget = (map: string) => op.evaluate(async (m: string) => {
   for (let i = 0; i < 6; i++) { const r = await fetch(`/shimmer/save-builder?map=${m}`, { cache: 'no-store' }); if (r.ok) return r.json(); await new Promise(z => setTimeout(z, 1500)) }
   return null }, map) as Promise<Snap | null>
-const bpost = (body: Record<string, unknown>) => op.evaluate(async (b: Record<string, unknown>) => { const r = await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: 'wilds', ...b }) }); return { status: r.status, j: await r.json() } }, body) as Promise<{ status: number; j: Snap & { error?: string } }>
-const start = await bget('wilds'), gladeStart = await bget('glade'), nyxStart = await bget('nyx')
+// M446 s39: the editor opens the v2 Wilds (builder map 'ather2'): snapshot, publish check and ROLLBACK must name that map, not v1 'wilds'
+// (before, a prod run published on ather2 and rolled back 'wilds'). bpost sends { map: WM, ...body } as the page arg.
+const WM = 'ather2'
+const bpost = (body: Record<string, unknown>) => op.evaluate(async (b: Record<string, unknown>) => { const r = await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, j: await r.json() } }, { map: WM, ...body }) as Promise<{ status: number; j: Snap & { error?: string } }>
+const start = await bget(WM), gladeStart = await bget('glade'), nyxStart = await bget('nyx')
 ok(!!start && !!gladeStart && !!nyxStart, `owner: GET save-builder answers (wilds live v${start?.index.live ?? '-'}, ${start?.index.versions.length ?? '?'} versions)`)
 if (!start || !gladeStart || !nyxStart) { await br.close(); process.exit(1) }
-const liveRaw0 = { wilds: await pubRaw('wilds'), glade: await pubRaw('glade'), nyx: await pubRaw('nyx') }
+const liveRaw0 = { wilds: await pubRaw(WM), glade: await pubRaw('glade'), nyx: await pubRaw('nyx') }
 const liveV0 = start.index.live
 let published = false
 
@@ -125,15 +128,15 @@ try {
   ok(ovB > 0 && ovA < ovB, `C. overview: void pixels ${ovB} -> ${ovA}`)
   await ed.screenshot({ path: `${out}/2-erased.png` })
   ok(await T(ed, 'save'), 'C. Save')
-  const s1 = await bget('wilds')
+  const s1 = await bget(WM)
   ok(!!s1?.draft.voids && Object.keys(s1.draft.voids).length === await T(ed, 'voidCells'), `C. the draft on disk carries ${Object.keys(s1?.draft.voids ?? {}).length} void cells`)
-  ok((await pubRaw('wilds')) === liveRaw0.wilds, 'C. LIVE UNCHANGED after Save (players see nothing until Publish)')
+  ok((await pubRaw(WM)) === liveRaw0.wilds, 'C. LIVE UNCHANGED after Save (players see nothing until Publish)')
 
   // ── D. PUBLISH + a keeper walks across ──
   if (!LOCAL) {
     ok(await T(ed, 'publish', 'check: builder-void-check erase'), 'D. Publish')
     published = true
-    const L = JSON.parse(await pubRaw('wilds')) as LayerJ
+    const L = JSON.parse(await pubRaw(WM)) as LayerJ
     ok(!!L.voids && Object.keys(L.voids).length === Object.keys(s1!.draft.voids!).length, `D. the public wilds-edits carries the voids (${Object.keys(L.voids ?? {}).length} cells)`)
     const kc = await br.createBrowserContext(), kp = await kc.newPage(); await kp.setViewport({ width: 1100, height: 760 })
     kp.on('pageerror', e => errs.push('keeper: ' + String(e).slice(0, 200)))
@@ -189,7 +192,7 @@ try {
   }
 
   // ── E. PAINT a seal: Publish refused, naming the zone ──
-  const liveMid = await pubRaw('wilds'), idxMid = (await bget('wilds'))!.index
+  const liveMid = await pubRaw(WM), idxMid = (await bget(WM))!.index
   const rev1 = await T(ed, 'voidRev')
   ok(await T(ed, 'voidStroke', seal.x - o.x, seal.z - o.z, 28, 1), `E. paint over the neck at (${seal.x}, ${seal.z})`)
   await ed.waitForFunction((r: number) => (window as any).__terrain.voidRev > r, { timeout: 120000, polling: 300 }, rev1)
@@ -197,8 +200,8 @@ try {
   await sleep(500)
   const st = await T(ed, 'status')
   ok(!okPub && /Publish refused/.test(st) && st.includes(seal.zone), `E. Publish REFUSED naming the zone: "${st}"`)
-  const idxAfter = (await bget('wilds'))!.index
-  ok((await pubRaw('wilds')) === liveMid && idxAfter.versions.length === idxMid.versions.length, 'E. nothing written: live + history unchanged')
+  const idxAfter = (await bget(WM))!.index
+  ok((await pubRaw(WM)) === liveMid && idxAfter.versions.length === idxMid.versions.length, 'E. nothing written: live + history unchanged')
   await ed.screenshot({ path: `${out}/4-refused.png` })
 
   // the Glade: brush disabled, one-line note
@@ -214,10 +217,10 @@ try {
   }
   const r2 = await bpost({ action: 'draft', layer: start.draft })
   ok(r2.status === 200, 'F. the Wilds draft put back')
-  const end = { wilds: await pubRaw('wilds'), glade: await pubRaw('glade'), nyx: await pubRaw('nyx') }
+  const end = { wilds: await pubRaw(WM), glade: await pubRaw('glade'), nyx: await pubRaw('nyx') }
   ok(end.wilds === liveRaw0.wilds, `F. Wilds live layer byte-for-byte as at the start (${end.wilds.length} bytes)`)
   ok(end.glade === liveRaw0.glade && end.nyx === liveRaw0.nyx, 'F. Glade + Nyx live layers unchanged')
-  const ge = await bget('glade'), ne = await bget('nyx'), we = await bget('wilds')
+  const ge = await bget('glade'), ne = await bget('nyx'), we = await bget(WM)
   ok(JSON.stringify(ge?.draft) === JSON.stringify(gladeStart.draft) && JSON.stringify(ne?.draft) === JSON.stringify(nyxStart.draft), 'F. Glade + Nyx drafts unchanged')
   ok(JSON.stringify(we?.draft) === JSON.stringify(start.draft), 'F. Wilds draft as at the start')
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)

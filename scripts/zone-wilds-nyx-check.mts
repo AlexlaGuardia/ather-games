@@ -9,7 +9,8 @@
 //   OWNER_KEY=... npx tsx scripts/zone-wilds-nyx-check.mts [--url https://ather.games] [--only wilds|nyx] [--out dir]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
-import { WILDS_DIR, WILDS_EDITS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { WILDS_DIR, WILDS_EDITS_URL } from './lib/wilds-data.mts'
+import { NYX_CLEAR } from '../src/app/shimmer/world/nyx-clear'   // M448: Nyx's builder zones off while the clear is on (the browser default)   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const MUT_NO_ZONE = process.argv.includes('--mut-no-zone')
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/zone-wilds-nyx-check'), only = flag('--only', '')
@@ -160,7 +161,14 @@ async function runMap(map: 'wilds' | 'nyx') {
   }
 }
 
-for (const m of ['wilds', 'nyx'] as const) if (!only || only === m) await runMap(m)
+// M446 s39: M448 (Alex 12-05: Nyx's buildings off) shows NO builder zone on the continent while the clear is on, and the clear is
+// ON in every browser (nyx-clear.ts nyxClearOn). The Nyx leg is a retired design until NYX_CLEAR.zones comes back: SKIP, not red.
+const NYX_ZONES_SHOWN = NYX_CLEAR.zones
+for (const m of ['wilds', 'nyx'] as const) {
+  if (only && only !== m) continue
+  if (m === 'nyx' && !NYX_ZONES_SHOWN) { console.log("\n── nyx ──\nSKIP nyx: M448 NYX_CLEAR.zones = false (Alex 12-05: Nyx's buildings off), the continent shows no builder zone; runs again when it is true"); continue }
+  await runMap(m)
+}
 ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.slice(0, 4).join(' | ') : ''}`)
 await br.close()
 console.log(`shots: ${out}`)
