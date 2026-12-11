@@ -212,7 +212,73 @@ try {
       await p.evaluate(() => { const w = window as any; for (const o of w.__m193hid ?? []) o.visible = true; w.__m193hid = [] })
     }
   }
-  writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ env, q: Q, hour: HOUR, hide: HIDE, pair: PAIR, results, errs }, null, 1))
+  // s6 --lead: at pose 0, which meshes (mist instances counted one by one) project into the dash band (Alex's row = ~35-60 m out,
+  // canvas rows LEAD_Y +-20, x 700-1400)? Then the same frame with the ground hidden: what would stand in that row behind the ground.
+  let lead: unknown = null
+  if (process.argv.includes('--lead')) {
+    const q = POSES[0], LY = Number(arg('leady') ?? 450)
+    await p.evaluate(() => { const w = window as any, sc = w.__probe.scenes.reduce((a: any, b: any) => { let n = 0; b.traverse(() => n++); return !a || n > a.n ? { s: b, n } : a }, null).s
+      w.__m193sc = sc; sc.onBeforeRender = (_r: unknown, _s: unknown, cam: any) => { w.__m193cam = cam } })
+    await p.evaluate((q: typeof s) => { const A = (window as any).__ather, yaw = -q.c * Math.PI / 180; A.tp(q.x, q.z, yaw + 1e-4); A.look(yaw, q.p) }, q)
+    await sleep(1500)
+    await p.evaluate((q: typeof s) => { const A = (window as any).__ather, yaw = -q.c * Math.PI / 180; A.tp(q.x, q.z, yaw); A.look(yaw, q.p) }, q)
+    await sleep(CONNECT ? 2500 : 6000)
+    lead = await p.evaluate((LY: number) => {
+      const w = window as any, sc = w.__m193sc, cam = w.__m193cam, W = innerWidth, H = innerHeight
+      if (!cam) return { error: 'no camera' }
+      const V = cam.position.constructor, M4 = cam.matrixWorld.constructor
+      const corners = (b: any) => { const o: any[] = []; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) o.push(new V(x, y, z)); return o }
+      const hits: Record<string, { n: number; dmin: number; color: string; transparent: boolean; mat: string; geo: string; topY: number }> = {}
+      const m4 = new M4()
+      const test = (o: any, bmin: any, bmax: any, key: string) => {
+        let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, front = false, d = Infinity
+        for (const c of corners({ min: bmin, max: bmax })) { d = Math.min(d, c.distanceTo(cam.position)); const v = c.clone().project(cam); if (v.z < 1 && v.z > -1) front = true
+          const sx = (v.x + 1) / 2 * W, sy = (1 - v.y) / 2 * H; x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy) }
+        if (!front || d < 25 || x1 < 700 || x0 > 1400 || y1 < LY - 20 || y0 > LY + 20) return
+        const m = o.material, h = hits[key] ??= { n: 0, dmin: d, color: m?.color?.getHexString?.() ?? '', transparent: !!m?.transparent, mat: m?.type, geo: o.geometry?.type, topY: bmax.y }
+        h.n++; h.dmin = Math.min(h.dmin, d); h.topY = Math.max(h.topY, bmax.y)
+      }
+      sc.updateMatrixWorld(true)
+      sc.traverse((o: any) => { if (!o.isMesh || !o.visible) return; let vis = true; for (let a = o.parent; a; a = a.parent) if (!a.visible) vis = false; if (!vis) return
+        const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox()
+        const kind = o.userData?.gladeGround || o.userData?.groundUnderlay ? 'GROUND' : o.isInstancedMesh && g.type === 'BoxGeometry' && o.material?.transparent && o.material.depthWrite === false ? 'MIST' : o.material?.type === 'ShaderMaterial' && o.material.side === 1 ? 'RING/SKY' : 'prop'
+        const key = `${kind}:${o.name || g.type}:${o.material?.type}`
+        if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); const b = g.boundingBox.clone().applyMatrix4(m4.premultiply(o.matrixWorld)); test(o, b.min, b.max, key) } }
+        else { const b = g.boundingBox.clone().applyMatrix4(o.matrixWorld); test(o, b.min, b.max, key) } })
+      return { cam: [cam.position.x, cam.position.y, cam.position.z].map((v: number) => +v.toFixed(2)), fov: cam.fov, hits }
+    }, LY)
+    console.log(`LEAD band y${LY}+-20 x700-1400 (>25 m): ${JSON.stringify(lead)}`)
+    // the same pose, ground hidden: what stands behind the ground in that row
+    const nG = await p.evaluate(() => { const w = window as any; w.__m193hid = []; w.__m193sc.traverse((o: any) => { if (o.isMesh && o.visible && (o.userData?.gladeGround || o.userData?.groundUnderlay)) { o.visible = false; w.__m193hid.push(o) } }); return w.__m193hid.length })
+    await p.evaluate((q: typeof s) => { const A = (window as any).__ather, yaw = -q.c * Math.PI / 180 + 1e-4; A.tp(q.x, q.z, yaw); A.look(yaw, q.p) }, q)
+    await sleep(CONNECT ? 2500 : 6000)
+    const f3 = await readFrame(p)
+    await sharp(f3.rgba, { raw: { width: f3.w, height: f3.h, channels: 4 } }).removeAlpha().jpeg({ quality: 90 }).toFile(join(OUT, 'lead-no-ground.jpg'))
+    await p.evaluate(() => { const w = window as any; for (const o of w.__m193hid ?? []) o.visible = true; w.__m193hid = [] })
+    console.log(`LEAD no-ground frame saved (${nG} ground meshes hidden): lead-no-ground.jpg`)
+    // lift every mist box by L metres (a stand-in for a squares' height / ownership difference): does the band turn into dashes?
+    await p.evaluate(() => { (window as any).__m193sc.traverse((o: any) => { if (o.name === 'm193-canary') o.visible = false }) })   // the canary would read as a line here
+    let nudge = 0
+    for (const L of (arg('mistlift') ?? '').split(',').filter(Boolean).map(Number)) {
+      nudge++
+      const info = await p.evaluate((L: number) => { const w = window as any, m4 = new (w.__m193cam.matrixWorld.constructor)(), out: number[][] = []
+        w.__m193sc.traverse((o: any) => { if (!(o.isInstancedMesh && o.geometry?.type === 'BoxGeometry' && o.material?.transparent && o.material.depthWrite === false)) return
+          for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); m4.elements[13] += L; o.setMatrixAt(i, m4); if (out.length < 400) out.push([m4.elements[12], m4.elements[14], m4.elements[13]]) } o.instanceMatrix.needsUpdate = true })
+        return out }, L)
+      await p.evaluate((q: { x: number; z: number; c: number; p: number; k: number }) => { const A = (window as any).__ather, yaw = -q.c * Math.PI / 180 + 0.001 * q.k; A.tp(q.x, q.z, yaw); A.look(yaw, q.p) }, { ...q, k: nudge + 1 })
+      await sleep(CONNECT ? 2500 : 6000)
+      const f4 = await readFrame(p), r4 = ringLineRows(f4.rgba, f4.w, f4.h)
+      await sharp(f4.rgba, { raw: { width: f4.w, height: f4.h, channels: 4 } }).removeAlpha().jpeg({ quality: 90 }).toFile(join(OUT, `lead-mist-up${L}.jpg`))
+      // the mist boxes in front of the camera, 100-250 m out, within 25 deg of the view: where they stand (x, z, top)
+      const cx = q.x, cz = q.z, fx = Math.sin(q.c * Math.PI / 180), fz = -Math.cos(q.c * Math.PI / 180)
+      const ahead = info.filter(([x, z]) => { const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz); return d > 60 && d < 260 && (dx * fx + dz * fz) / d > Math.cos(25 * Math.PI / 180) })
+      console.log(`LEAD mist +${L} m: line rows ${r4.length} px ${r4.reduce((a, r) => a + r.n, 0)} ${JSON.stringify(r4.slice(0, 4))} · mist ahead ${ahead.length}: ${JSON.stringify(ahead.slice(0, 8).map(v => v.map(n => +n.toFixed(1))))}`)
+      await p.evaluate((L: number) => { const w = window as any, m4 = new (w.__m193cam.matrixWorld.constructor)()
+        w.__m193sc.traverse((o: any) => { if (!(o.isInstancedMesh && o.geometry?.type === 'BoxGeometry' && o.material?.transparent && o.material.depthWrite === false)) return
+          for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); m4.elements[13] -= L; o.setMatrixAt(i, m4) } o.instanceMatrix.needsUpdate = true }) }, L)
+    }
+  }
+  writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ env, q: Q, hour: HOUR, hide: HIDE, pair: PAIR, results, lead, errs }, null, 1))
   if (errs.length) console.log(`PAGE ERRORS ${errs.length}: ${errs.slice(0, 3).join(' | ')}`)
   console.log(`CANARY ${canarySeen ? 'SEEN' : 'MISSED'}`)
   console.log(`RESULT ${lines ? 'LINE ROWS ' + lines : 'NO LINE'} · ${POSES.length} poses · ${env.renderer}`)
