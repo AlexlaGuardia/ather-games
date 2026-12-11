@@ -12054,7 +12054,7 @@ function StationPanel({ st, inv, onChange, onSay, onClose }: {
     setJob(shop[key])
     onChange()
     onSay(lost > 0
-      ? `${def.name.toLowerCase()} hands you ${paid.count - lost}× ${label(paid.itemId)} — ${lost} would not fit`
+      ? `${def.name.toLowerCase()} hands you ${paid.count - lost}× ${label(paid.itemId)}, but ${lost} would not fit`
       : `${def.name.toLowerCase()} hands you ${paid.count}× ${label(paid.itemId)}`)
   }
 

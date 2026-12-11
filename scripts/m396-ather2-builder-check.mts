@@ -59,7 +59,7 @@ try {
   ok(b.length > 0 && b.every(n => n.startsWith('/open/ather2/')), `B. tiles from /open/ather2 only (${b.length} .bin)`)
   const r = await regInfo(p)
   ok(r.layer && r.img, 'B. the overview carries the region picture')
-  ok(JSON.stringify([...r.labels].sort()) === JSON.stringify(['Arid Fields', 'Mana Springs', 'Spirit Meadows', 'Twilight Thicket', 'Wooded Trails', 'the caverns']), `B. 6 region labels (${r.labels.join(' / ')})`)
+  ok(JSON.stringify([...r.labels].sort()) === JSON.stringify(['Arid Fields', 'Caverns', 'Mana Springs', 'Spirit Meadows', 'Twilight Thicket', 'Wooded Trails']), `B. 6 region labels (${r.labels.join(' / ')})`)
   ok(['Moonwell Glade', 'Brightstead', 'Lingston', 'Wellspire', 'Duskmarch', 'Sunreach', 'Glintvault', 'Fernwick'].every(n => r.places.includes(n)), `B. places + six cities (${r.places.join(', ')})`)
   await p.screenshot({ path: `${out}/builder-ather2-2d.png` })
   await p.evaluate(() => { const w = document.querySelector<HTMLElement>('[data-testid="overview-wrap"]'); if (!w) return; Object.assign(w.style, { position: 'fixed', left: '0', top: '0', width: '1260px', zIndex: '9999', background: '#0b0f1a', padding: '10px' }); const box = w.children[1] as HTMLElement; if (box) box.style.maxWidth = '1240px' })

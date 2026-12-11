@@ -30,7 +30,7 @@ RID = {'meadows': 1, 'trails': 2, 'springs': 3, 'arid': 4, 'thicket': 5, 'cavern
 # on-screen names: the region (zone) names + each region's city, canon glossary.md (Magii 9c2f59b, Alex 12-04 pm: all six city names
 # restored); ather2-land.test reads the glossary and checks every one. Only Brightstead's spot is fixed (450,-950, placement A); the
 # other five cities sit at land.py's plan spots (cities.json, snapped inside their region) until each gets its own slice.
-NAME = {'meadows': 'Spirit Meadows', 'thicket': 'Twilight Thicket', 'springs': 'Mana Springs', 'trails': 'Wooded Trails', 'arid': 'Arid Fields', 'caverns': 'the caverns'}
+NAME = {'meadows': 'Spirit Meadows', 'thicket': 'Twilight Thicket', 'springs': 'Mana Springs', 'trails': 'Wooded Trails', 'arid': 'Arid Fields', 'caverns': 'Caverns'}
 CITY_NAME = {'meadows': 'Brightstead', 'springs': 'Wellspire', 'thicket': 'Duskmarch', 'arid': 'Sunreach', 'caverns': 'Glintvault', 'trails': 'Fernwick'}
 RGB = {'meadows': [196, 214, 120], 'thicket': [78, 92, 140], 'trails': [92, 150, 88], 'springs': [96, 178, 196], 'arid': [214, 176, 112], 'caverns': [150, 132, 140]}
 # woods: a cell is woods where the region's noise beats this (higher = fewer trees); rock likewise (None = never)

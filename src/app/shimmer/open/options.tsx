@@ -72,13 +72,13 @@ function SensBox({ value, range, onChange }: { value: number; range: readonly [n
   )
 }
 
-/** BETA M459 s2: the stick's response curve. Words for @lark (placeholders): 'stick curve', 'Classic', 'Linear', 'Steady'. */
-const CURVE_LABEL: Record<PadCurve, string> = { classic: 'Classic', linear: 'Linear', steady: 'Steady' }
+/** BETA M459 s2: the stick's response curve. Words: lark 12-10d §B1 MAIN (SIGNED 12-10). */
+const CURVE_LABEL: Record<PadCurve, string> = { classic: 'Classic', linear: 'Even', steady: 'Steady' }
 function PadCurvePicker() {
   const s = useSettings()
   return (
     <div data-setting="padCurve" className="flex items-center gap-2 text-[13px] font-semibold hk-ink">
-      <span className="w-24 shrink-0">stick curve</span>
+      <span className="w-24 shrink-0">stick feel</span>
       <span className="flex flex-1 gap-1">
         {PAD_CURVES.map(c => (
           <button key={c} type="button" data-curve={c} aria-pressed={s.padCurve === c} onClick={() => setSettings({ padCurve: c })}
@@ -303,19 +303,18 @@ export function OpenOptions({ onClose, keys = WALK_KEYS, extraGame, inGarden = f
           <OptionHead>Keys</OptionHead>
           <Bindings />
           <OptionHead>Controller</OptionHead>
-          {/* BETA M459 s2 controller look (shared/pad-look.ts). Words for @lark (placeholders): 'stick', 'horizontal',
-              'vertical', 'aim (ADS)', 'inner deadzone', 'outer deadzone', 'stick curve' + 'Classic' / 'Linear' / 'Steady',
-              'turn ramp', 'ramp delay (s)', 'ramp time (s)' */}
-          <SensRow id="padSens" label="stick" range={MOUSE_SENS_RANGE} value={s.padSens} onChange={v => setSettings({ padSens: v })} />
-          <SensRow id="padSensX" label="horizontal" range={AXIS_SENS_RANGE} value={s.padSensX} onChange={v => setSettings({ padSensX: v })} />
-          <SensRow id="padSensY" label="vertical" range={AXIS_SENS_RANGE} value={s.padSensY} onChange={v => setSettings({ padSensY: v })} />
-          <SensRow id="adsPadSens" label="aim (ADS)" range={ADS_SENS_RANGE} value={s.adsPadSens} onChange={v => setSettings({ adsPadSens: v })} />
-          <SensRow id="padDeadIn" label="inner deadzone" range={PAD_DEAD_IN_RANGE} value={s.padDeadIn} onChange={v => setSettings({ padDeadIn: v })} />
-          <SensRow id="padDeadOut" label="outer deadzone" range={PAD_DEAD_OUT_RANGE} value={s.padDeadOut} onChange={v => setSettings({ padDeadOut: v })} />
+          {/* BETA M459 s2 controller look (shared/pad-look.ts). Rows: lark 12-10d §B1 MAIN, SIGNED 12-10 (athernyx a269611),
+              asserted by shared/lines-12-10d-b.test.ts */}
+          <SensRow id="padSens" label="stick speed" range={MOUSE_SENS_RANGE} value={s.padSens} onChange={v => setSettings({ padSens: v })} />
+          <SensRow id="padSensX" label="left and right" range={AXIS_SENS_RANGE} value={s.padSensX} onChange={v => setSettings({ padSensX: v })} />
+          <SensRow id="padSensY" label="up and down" range={AXIS_SENS_RANGE} value={s.padSensY} onChange={v => setSettings({ padSensY: v })} />
+          <SensRow id="adsPadSens" label="while aiming" range={ADS_SENS_RANGE} value={s.adsPadSens} onChange={v => setSettings({ adsPadSens: v })} />
+          <SensRow id="padDeadIn" label="centre dead zone" range={PAD_DEAD_IN_RANGE} value={s.padDeadIn} onChange={v => setSettings({ padDeadIn: v })} />
+          <SensRow id="padDeadOut" label="edge dead zone" range={PAD_DEAD_OUT_RANGE} value={s.padDeadOut} onChange={v => setSettings({ padDeadOut: v })} />
           <PadCurvePicker />
-          <SensRow id="padRampYaw" label="turn ramp" range={PAD_RAMP_YAW_RANGE} value={s.padRampYaw} onChange={v => setSettings({ padRampYaw: v })} />
-          <SensRow id="padRampDelay" label="ramp delay (s)" range={PAD_RAMP_DELAY_RANGE} value={s.padRampDelay} onChange={v => setSettings({ padRampDelay: v })} />
-          <SensRow id="padRampTime" label="ramp time (s)" range={PAD_RAMP_TIME_RANGE} value={s.padRampTime} onChange={v => setSettings({ padRampTime: v })} />
+          <SensRow id="padRampYaw" label="turn boost" range={PAD_RAMP_YAW_RANGE} value={s.padRampYaw} onChange={v => setSettings({ padRampYaw: v })} />
+          <SensRow id="padRampDelay" label="boost starts (s)" range={PAD_RAMP_DELAY_RANGE} value={s.padRampDelay} onChange={v => setSettings({ padRampDelay: v })} />
+          <SensRow id="padRampTime" label="boost builds (s)" range={PAD_RAMP_TIME_RANGE} value={s.padRampTime} onChange={v => setSettings({ padRampTime: v })} />
           {/* BETA M459 s3 aim assist (shared/aim-assist.ts), controller only, vs Hollows. Words for @lark (placeholders): 'Aim assist'
               + its sub line, 'assist strength' */}
           <Toggle id="aimAssist" label="Aim assist" sub="controller only: slows the turn over a Hollow and eases toward it while you move" on={s.aimAssist} onFlip={() => setSettings({ aimAssist: !s.aimAssist })} />

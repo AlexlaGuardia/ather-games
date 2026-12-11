@@ -77,7 +77,7 @@ export function AlchemyPanel({ st, inv, skills, mana, ops, onChange, onLevel, on
     if (res.leveled) onLevel(`alchemy ${res.newLevel}${getMilestone(res.newLevel) ? ' — ' + getMilestone(res.newLevel) : ''}`)
     onChange()
     onSay(lost > 0
-      ? `${def.name.toLowerCase()} hands you ${payout.count - lost}× ${ops.label(payout.itemId)} — ${lost} would not fit`
+      ? `${def.name.toLowerCase()} hands you ${payout.count - lost}× ${ops.label(payout.itemId)}, but ${lost} would not fit`
       : `${def.name.toLowerCase()} hands you ${payout.count}× ${ops.label(payout.itemId)}`)
   }
 
