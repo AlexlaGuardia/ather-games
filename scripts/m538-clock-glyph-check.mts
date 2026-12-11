@@ -18,6 +18,7 @@ const br = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/
 try {
   const p = await br.newPage()
   await p.setViewport({ width: 1280, height: 800 })
+  await p.evaluateOnNewDocument('window.__name = (f) => f')   // tsx names inner arrows with __name
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))   // skip the birth ritual (hud-check.mts)
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=18.33`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForSelector('[data-hud="clock"]', { timeout: 180000 })
