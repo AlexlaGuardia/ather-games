@@ -1,6 +1,6 @@
 // M556 s1: the size tiers by length (1k / 2k / 3k+) + their draw. Run: npx tsx src/app/voranyx/lib/size-tiers.test.ts
 import { sizeTier, tierFeatures, TIER_AT, STACK_MAX, type SizeTier } from './size-tiers'
-import { drawSerpent } from './serpent-draw'
+import { drawSerpent, HALO_W, HALO_K } from './serpent-draw'
 import { ELEM_COLOR, SKINS } from './serpent'
 import { previewLook } from './stage-looks'
 
@@ -145,6 +145,23 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
     const bw = 28, at = (c: string[], w: number) => { const k = c.indexOf(`lineWidth=${(w).toFixed(3)}`); return k > 0 ? c[k - 1] : '' }
     ok(`a long body: the halo keeps its width and brightens to the tier glow (${at(a.calls, bw * 1.7)} -> ${at(b.calls, bw * 1.7)})`,
       at(a.calls, bw * 1.7) === 'globalAlpha=0.140' && at(b.calls, bw * 1.7) === `globalAlpha=${(0.12 * sz.glow).toFixed(3)}`)
+    // s5: softHalo (the life game) = the halo as HALO_W nested round strokes, widest first, each HALO_K of its alpha:
+    // the light ramps to 0 past the old edge instead of a hard band; no blur; unset = the old single stroke
+    for (const [nm, s] of [['no tier', undefined], ['2000', sz]] as const) {
+      const h = recCtx(), o = recCtx()
+      drawSerpent(h.ctx, { ...base, pts: big, ...(s ? { size: s } : {}), softHalo: true }); drawSerpent(o.ctx, { ...base, pts: big, ...(s ? { size: s } : {}) })
+      const ha = s ? 0.12 * s.glow : 0.14
+      const ws = h.calls.flatMap((c, i) => c.startsWith('lineWidth=') && h.calls[i + 1] === 'stroke()' && +c.split('=')[1] > bw * 1.05 && +c.split('=')[1] <= bw * 2.1 ? [+c.split('=')[1]] : [])
+      const k0 = h.calls.indexOf(`lineWidth=${(bw * HALO_W[0]).toFixed(3)}`)
+      const cum = 1 - (1 - ha * HALO_K) ** HALO_W.length
+      ok(`softHalo ${nm}: ${HALO_W.length} nested halo strokes widest first, fading past the old 1.7 bw edge (${ws.map((w) => (w / bw).toFixed(2)).join(' ')} bw), each ${(ha * HALO_K).toFixed(3)} alpha, round caps`,
+        ws.length === HALO_W.length && ws.every((w, i) => Math.abs(w - bw * HALO_W[i]) < 0.01 && (i === 0 || w < ws[i - 1])) && HALO_W[0] > 1.7 && HALO_W[HALO_W.length - 1] > 1 &&
+        h.calls.slice(0, k0).reverse().find((c) => c.startsWith('globalAlpha=')) === `globalAlpha=${(ha * HALO_K).toFixed(3)}` &&
+        h.calls.slice(0, k0).reverse().find((c) => c.startsWith('lineCap=')) === 'lineCap=round')
+      ok(`softHalo ${nm}: the light at the body's edge stays about the old band's (${cum.toFixed(3)} vs ${ha.toFixed(3)}), never a hard step: the outer ring is <= 30% of it`,
+        cum >= ha * 0.9 && cum <= ha * 1.25 && ha * HALO_K <= ha * 0.3)
+      ok(`softHalo ${nm}: no blur, and unset = the old single 1.7 bw stroke`, blurs(h.calls) === blurs(o.calls) && at(o.calls, bw * 1.7) === `globalAlpha=${ha.toFixed(3)}` && at(h.calls, bw * 1.7) === '')
+    }
   }
 
 

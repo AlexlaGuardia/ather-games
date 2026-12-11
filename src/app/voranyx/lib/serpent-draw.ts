@@ -30,6 +30,7 @@ export interface SerpentDraw {
   // M556 s1: the size tier by length (1k/2k/3k+: glow, sheen, crest, aura, trail, core, stacked crest). unset/null = unchanged
   size?: SizeTier | null
   feats?: string[] // out: the tier features this call drew (the probe reads it)
+  softHalo?: boolean // M556 s5: a long body's halo fades out (nested strokes) instead of one hard-edged band (the life game)
 }
 // colours that replace the element's on the body (an Ancient's worn bands), the head, the crest; eye openness per side
 export interface SerpentTint {
@@ -49,6 +50,12 @@ const AURA_STEP = 4 // s4 (edesk fps): an aura stamp every 4th bead (~1.1 bw apa
 // the body's edge, 0 at auraR; and the head stamp's alpha (stamps overlap ~3 deep, each fainter tailward)
 const AURA_STOPS: readonly (readonly [number, number])[] = [[0, 1], [0.3, 0.8], [0.55, 0.42], [0.78, 0.14], [1, 0]]
 const AURA_A = 0.2
+// M556 s5 (review s4: the long-body halo, one 1.7 bw stroke, read as a flat band with a hard edge round the coils):
+// HALO_W nested round strokes, widest first, each HALO_K of the old alpha. Overlapped they ramp the light from the old
+// alpha at the body's edge down to 0 at 2 bw, a step a fifth of the old edge; same light in all (the band's total) and
+// no blur (a long body's blur is the frame's main cost)
+export const HALO_W = [2.05, 1.8, 1.55, 1.3, 1.08] as const
+export const HALO_K = 0.25
 const GLOW_R = 0.62, GLOW_A = 0.2 // s4: the short-body soft glow reaches 0.62 x the old stroke width from the spine (about where its hard edge sat + a fade)
 function spinePath(ctx: CanvasRenderingContext2D, pts: number[], step = 1) {
   ctx.beginPath(); ctx.moveTo(pts[0], pts[1])
@@ -122,8 +129,15 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
   ctx.strokeStyle = acc
   spinePath(ctx, pts)
   if (long) { // M556: a tier's glow brightens it; s2: a tiered halo gets round ends (the butt cap was a square at head + tail)
-    ctx.globalAlpha = S ? 0.12 * S.glow : 0.14; ctx.lineWidth = Math.max(4, bw * 1.7)
-    if (S) { const c0 = ctx.lineCap; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = c0 } else ctx.stroke()
+    const ha = S ? 0.12 * S.glow : 0.14
+    if (d.softHalo) { // s5: a soft edge (see HALO_W)
+      const c0 = ctx.lineCap; ctx.lineCap = 'round'; ctx.globalAlpha = ha * HALO_K
+      for (const w of HALO_W) { ctx.lineWidth = Math.max(4, bw * w); ctx.stroke() }
+      ctx.lineCap = c0
+    } else {
+      ctx.globalAlpha = ha; ctx.lineWidth = Math.max(4, bw * 1.7)
+      if (S) { const c0 = ctx.lineCap; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = c0 } else ctx.stroke()
+    }
   }
   ctx.globalAlpha = d.isPlayer ? 0.55 : 0.4
   ctx.lineWidth = Math.max(2, bw)
@@ -527,6 +541,7 @@ export function drawSerpentPose(ctx: CanvasRenderingContext2D, o: {
   hx: number; hy: number; angle: number; r: number; beads: number; element: Element | null; look?: LifeLook | null
   skin?: Skin; t?: number; wave?: number; cw?: number; ch?: number; step?: number // step: bead spacing in r (a run lays 0.55)
   size?: SizeTier | null; feats?: string[] // M556 s1: a size tier (the tier sheet)
+  softHalo?: boolean // M556 s5: the life game's soft-edged long-body halo
 }) {
   const n = Math.max(4, Math.floor(o.beads))
   const step = o.r * (o.step ?? 0.95), wave = o.wave ?? 0.5
@@ -542,7 +557,7 @@ export function drawSerpentPose(ctx: CanvasRenderingContext2D, o: {
   const m = drawSerpent(ctx, {
     pts, angle: o.angle, element: o.element, skin: o.skin ?? (SKIN_DEFAULT as Skin), isPlayer: true, hot: false, t: o.t ?? 0,
     cw: o.cw ?? ctx.canvas.width, ch: o.ch ?? ctx.canvas.height, look: o.look ?? null,
-    ...(o.size ? { size: o.size, feats: o.feats } : {}),
+    ...(o.size ? { size: o.size, feats: o.feats } : {}), ...(o.softHalo ? { softHalo: true } : {}),
   })
   ctx.globalAlpha = save
   return m

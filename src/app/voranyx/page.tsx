@@ -1067,7 +1067,7 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: numbe
     const size = size0 && TIER_OFF.drop.length ? { ...size0, ...Object.fromEntries(TIER_OFF.drop.map((k) => [k, 0])) } : size0
     const feats: string[] = []
     if (s.skin) drawSpareSkinRim(ctx, pts, elementColor(s.element), t) // M557 s2: the spare skin's rim, an own-colour glow outline under the body
-    const marking = drawSerpent(ctx, { pts, angle: s.angle, element: s.element, skin, isPlayer: s.isPlayer, hot: s.surging, t, cw, ch, look, ...(size ? { size, feats } : {}) })
+    const marking = drawSerpent(ctx, { pts, angle: s.angle, element: s.element, skin, isPlayer: s.isPlayer, hot: s.surging, t, cw, ch, look, ...(size ? { size, feats } : {}), ...(caverns && !TIER_OFF.off ? { softHalo: true } : {}) }) // M556 s5: the soft-edged halo rides the tier switch (the fps A/B counts it)
     if (s.skin) drawSpareSkin(ctx, pts, elementColor(s.element), t) // M557: the spare skin, a thin shed-layer over the body
     DRAWN.push({ id: s.id, isPlayer: s.isPlayer, head: SKELETON.head, marking, skin: skin.id, beads: pts.length / 3, ...(look ? { stage: look.stage, pair: look.pair, pairLevel: look.pairLevel } : {}), ...(caverns ? { grown: Math.round(s.grown), feats } : {}) })
     if (s.isPlayer && sink > 0) ctx.filter = 'none'
