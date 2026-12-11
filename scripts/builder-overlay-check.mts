@@ -65,6 +65,7 @@ const SPOTS: Record<typeof MAPS[number], { name: string; x: number; z: number; t
 // lines = a 3-line footprint ring (none for a painted city) + a small ring round each gate
 type Mark = { id: string; name: string; gate: { x: number; z: number } | null; painted?: true }
 const marksShape = (ms: Mark[]) => ({ pois: ms.reduce((a, q) => a + 1 + (q.gate ? 1 : 0), 0), roads: ms.reduce((a, q) => a + (q.painted ? 0 : 3) + (q.gate ? 1 : 0), 0) })
+let v2Marks: Mark[] = []
 const srcMarkIds = [...(net as any).paths?.some((q: { a: string; b: string }) => q.a === 'brightstead' || q.b === 'brightstead') ? ['brightstead'] : [], ...(net.settlements as any[]).map(q => q.id as string)]
 function tileNameW(x: number, z: number) { const tx = Math.round(x / 1000), ty = Math.round(z / 1000); return tx === 0 && ty === 0 ? 'first-wilds' : `w${tx}_${ty}` }
 
@@ -96,7 +97,7 @@ try {
       // M328: on Nyx the layer is ON from the start (Alex rebuilds the towns over it); the Wilds + Glade still open clear
       if (m === 'ather2') {
         const mk = await p.evaluate('({ on: window.__terrain.marks.on, ov: window.__terrain.overlay.on, list: window.__terrain.marks.list() })') as { on: boolean; ov: boolean; list: Mark[] }
-        const w = marksShape(mk.list), ids = mk.list.map(q => q.id)
+        const w = marksShape(mk.list), ids = mk.list.map(q => q.id); v2Marks = mk.list   // kept for step 6 (list() is empty while the marks are off)
         if (si === 0) {
           ok(ids.length === srcMarkIds.length && srcMarkIds.every(i => ids.includes(i)) && mk.list.filter(q => q.painted).map(q => q.id).join() === 'brightstead',
             `${m}: the marks list = the source network's ${srcMarkIds.length - 1} settlements + Brightstead (${ids.length} marks; painted: ${mk.list.filter(q => q.painted).map(q => q.id).join() || 'none'})`)
@@ -175,7 +176,7 @@ try {
       if (si === 0) await p.screenshot({ path: `${out}/${m}-off.png` })
       // 6. (ather2) the marks + O together, then O off: the marks alone again
       if (m === 'ather2' && si === 0) {
-        const list = await p.evaluate('window.__terrain.marks.list()') as Mark[], w = marksShape(list)
+        const w = marksShape(v2Marks)
         const d = await p.evaluate('(() => { const d = window.__terrain.overlay.data(); return { pois: d.pois.length, st: d.pois.filter(q => q.kind === "settlement").length, roads: d.roads.length } })()') as { pois: number; st: number; roads: number }
         await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
         await p.keyboard.press('KeyM'); await p.keyboard.press('KeyO')
