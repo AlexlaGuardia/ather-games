@@ -12,6 +12,7 @@ import { STATE_LOOK, type AreaState } from './spread-map'
 import { bandsLive, bandsPicture, BAND_MAP_ALPHA, type BandGrid } from './bands'   // M395 s0
 import { streetMask, streetRGBA, bandWash, type PaintTex } from './map-paint'   // M398 s1
 import { groundPaintTextureOnce, type GroundPaint } from './ground-paint'
+import { organicRing } from './zone-cut'   // M550
 
 /** `state` = what it reads on the spread map (M121 s2: four states; Unseen is not drawn) */
 export type Region = { id: string; poly: { x: number; z: number }[]; state: AreaState }
@@ -73,6 +74,8 @@ export function composeTilePicture(c: HTMLCanvasElement, W: Wilds, o: {
   px: number; regions: Region[]; fog: Fog | null; tileOff: { x: number; z: number }; ox: number; oz: number; waymarks: Waymark[]
   /** M44 part 3 (minimap): don't build a missing plate now; draw a plain ground and let the caller recompose when plateRev bumps */
   lazy?: boolean
+  /** M550: the 8 neighbour tiles' regions (dx, dz in tiles), so a zone cut feathers across the tile seam instead of fading at it */
+  near?: readonly NearRegions[]
 }): boolean {
   const N = o.px
   c.width = N; c.height = N
@@ -123,13 +126,16 @@ export function composeTilePicture(c: HTMLCanvasElement, W: Wilds, o: {
     // M235 s1: an uncovered zone is uncovered WHOLE, not only the walked ring: its fold-mist is cut away (the cloud goes on its own
     // layer, the zone outlines are erased from it, then it is laid over the plate and the tint)
     const open = o.regions.length > 1 ? o.regions.filter(r => r.state !== 'unseen') : []
-    const fc = open.length && typeof document !== 'undefined' ? document.createElement('canvas') : null
+    // M550: the open zones here and in the neighbours (a neighbour's cut feathers over the seam into this tile)
+    const rings = open.map(r => ({ poly: r.poly, dx: 0, dz: 0 }))
+    for (const nb of o.near ?? []) if (nb.regions.length > 1) for (const r of nb.regions) if (r.state !== 'unseen') rings.push({ poly: r.poly, dx: nb.dx * sx, dz: nb.dz * sz })
+    const fc = rings.length && typeof document !== 'undefined' ? document.createElement('canvas') : null
     const fx = fc ? (fc.width = N, fc.height = N, fc.getContext('2d')) : null
     const target = fx ?? ctx
     drawCloud(target, o.fog, cellPx, -((x0 - cellOrigin.x) / FOG_CELL) * cellPx, -((z0 - cellOrigin.z) / FOG_CELL) * cellPx, ATHER_CLOUD)
     if (fx && fc) {
-      fx.globalCompositeOperation = 'destination-out'; fx.fillStyle = '#000'
-      for (const r of open) { fx.beginPath(); r.poly.forEach((p, i) => { const [x, y] = P(p.x, p.z); if (i) fx.lineTo(x, y); else fx.moveTo(x, y) }); fx.closePath(); fx.fill() }
+      // M550: the cut is organic + feathered (zone-cut.ts), not a hard polygon: a straight Voronoi edge read as a square block
+      cutZones(fx, N, sx, sz, o.ox, o.oz, rings, cellPx)
       ctx.drawImage(fc, 0, 0)
     }
   }
@@ -142,4 +148,41 @@ export function composeTilePicture(c: HTMLCanvasElement, W: Wilds, o: {
   // a settlement: the warm burrow-tan the compass gives it (page.tsx marks), larger than a pin, under the walked fog's reveal
   for (const s of mapSettlements) { const lx = s.x - o.ox, lz = s.z - o.oz; if (Math.abs(lx) <= sx / 2 && Math.abs(lz) <= sz / 2) pin(lx, lz, '#d9c39a', 16) }
   return !!plate
+}
+
+// ── M550: THE ZONE CUT, ORGANIC + FEATHERED ───────────────────────────────────────────────────────────────────────────
+/** A neighbour tile's regions, for the cut across the seam: (dx, dz) in tiles from this one. */
+export type NearRegions = { dx: number; dz: number; regions: readonly Region[] }
+/** The neighbours of tile (tx, ty) that are loaded, with their regions (the maps hold regionsByTile + the world's tile index). */
+export function nearRegions(at: (tx: number, ty: number) => { name: string } | undefined, byTile: ReadonlyMap<string, readonly Region[]>, tx: number, ty: number): NearRegions[] {
+  const out: NearRegions[] = []
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dz) continue
+    const t = at(tx + dx, ty + dz), regions = t && byTile.get(t.name)
+    if (regions?.length) out.push({ dx, dz, regions })
+  }
+  return out
+}
+/** how soft the zone cut's edge is, in fog-cell px (the walked edge is 1.15, map-kit BLUR_EDGE): a zone is a big reveal, so a wider bleed */
+export const ZONE_FEATHER = 2.2
+let cutA: HTMLCanvasElement | null = null, cutB: HTMLCanvasElement | null = null
+/** Erase the open zones' mist from `fx` (the cloud layer, N px square = one tile of sx × sz metres centred on world (wx, wz)):
+ *  each ring bent along zone-cut.ts's world field, filled on a padded mask (so a ring running past the tile still feathers as
+ *  one shape), blurred, then punched out. `rings` are tile-local metres, shifted by (dx, dz) metres for a neighbour's. */
+export function cutZones(fx: CanvasRenderingContext2D, N: number, sx: number, sz: number, wx: number, wz: number, rings: readonly { poly: readonly { x: number; z: number }[]; dx: number; dz: number }[], cellPx: number) {
+  if (!rings.length || typeof document === 'undefined') return
+  const blur = Math.max(2, cellPx * ZONE_FEATHER), pad = Math.ceil(blur * 3 + 8), M = N + 2 * pad
+  cutA ??= document.createElement('canvas'); cutB ??= document.createElement('canvas')
+  cutA.width = M; cutA.height = M; cutB.width = M; cutB.height = M
+  const a = cutA.getContext('2d')!, b = cutB.getContext('2d')!
+  const kx = N / sx, kz = N / sz
+  a.fillStyle = '#000'
+  for (const r of rings) {
+    const ring = organicRing(r.poly.map(p => ({ x: p.x + r.dx, z: p.z + r.dz })), wx, wz)
+    a.beginPath()
+    ring.forEach((p, i) => { const x = pad + (p.x + sx / 2) * kx, y = pad + (p.z + sz / 2) * kz; if (i) a.lineTo(x, y); else a.moveTo(x, y) })
+    a.closePath(); a.fill()
+  }
+  b.filter = `blur(${blur.toFixed(1)}px)`; b.drawImage(cutA, 0, 0); b.filter = 'none'
+  fx.save(); fx.globalCompositeOperation = 'destination-out'; fx.drawImage(cutB, -pad, -pad); fx.restore()
 }

@@ -11,7 +11,7 @@ import { useMountSound } from '../shared/ui-sounds'   // M339
 import { tileCentreWorld, type Wilds } from './wilds'
 import { atherPlate } from './plate'
 import { useBands, type BandGrid, type BandId } from './bands'   // M395 s0
-import { composeTilePicture, mapSettlementsRev, getMapSettlements, type Region } from './tile-picture'
+import { composeTilePicture, mapSettlementsRev, getMapSettlements, nearRegions, cutZones, type Region } from './tile-picture'
 import { AREA_STATES, STATE_LOOK, STATE_WORD } from './spread-map'   // M70 s2, M121 s2
 import { TILE_M, type WildsWorld } from './wilds-world'
 import { GREG_WAYMARK, MAX_WAYMARKS, isLit, UNLIT_LABEL, PLANT_HINT, type Waymark } from './waymarks'
@@ -75,11 +75,12 @@ export function AreaView({ world, regionsByTile, cx, cz, fog, tileOff, waymarks 
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const t = world.at(tx0 + dx, ty0 + dy), W = t && world.loaded.get(t.name)
       if (!t || !W) continue
-      const regions = regionsByTile.get(t.name) ?? [], key = [W, regions, fog, fog?.rev, tileOff.x, tileOff.z, waymarks, mapSettlementsRev(), bandG]
+      const near = nearRegions((a, b) => world.at(a, b), regionsByTile, t.tx, t.ty)   // M550: the zone cut feathers across the seams
+      const regions = regionsByTile.get(t.name) ?? [], key = [W, regions, fog, fog?.rev, tileOff.x, tileOff.z, waymarks, mapSettlementsRev(), bandG, ...near.map(n => n.regions)]
       let e = tiles.current.get(t.name)
       if (!e || e.key.length !== key.length || e.key.some((v, i) => v !== key[i])) {
         const tmp = e?.c ?? document.createElement('canvas')
-        composeTilePicture(tmp, W, { px: PER, regions, fog, tileOff, ox: t.tx * TILE_M, oz: t.ty * TILE_M, waymarks })
+        composeTilePicture(tmp, W, { px: PER, regions, fog, tileOff, ox: t.tx * TILE_M, oz: t.ty * TILE_M, waymarks, near })
         tiles.current.set(t.name, e = { c: tmp, key })
       }
       keep.add(t.name); ctx.drawImage(e.c, (dx + 1) * PER, (dy + 1) * PER)
@@ -145,12 +146,8 @@ function FogLayer({ fog, W, cut = [] }: { fog: Fog; W: Wilds; /** M235 s1: uncov
     const cellPx = px / (W.meta.sizeX / FOG_CELL)
     const ctx = cv.getContext('2d')!; ctx.clearRect(0, 0, px, px)
     drawCloud(ctx, fog, cellPx, -((x0 - cellOrigin.x) / FOG_CELL) * cellPx, -((z0 - cellOrigin.z) / FOG_CELL) * cellPx, ATHER_CLOUD)
-    const k = px / W.meta.sizeX, open = cut.length > 1 ? cut.filter(r => r.state !== 'unseen') : []
-    if (open.length) {
-      ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000'
-      for (const r of open) { ctx.beginPath(); r.poly.forEach((p, i) => { const x = (p.x + W.meta.sizeX / 2) * k, y = (p.z + W.meta.sizeZ / 2) * k; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y) }); ctx.closePath(); ctx.fill() }
-      ctx.globalCompositeOperation = 'source-over'
-    }
+    const open = cut.length > 1 ? cut.filter(r => r.state !== 'unseen') : []
+    if (open.length) cutZones(ctx, px, W.meta.sizeX, W.meta.sizeZ, c.x, c.z, open.map(r => ({ poly: r.poly, dx: 0, dz: 0 })), cellPx)   // M550: organic + feathered
   }, [fog, fog.rev, W, cut])
   return <canvas ref={ref} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />
 }

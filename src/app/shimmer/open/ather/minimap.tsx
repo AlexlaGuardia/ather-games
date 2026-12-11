@@ -23,7 +23,7 @@ import { liveMates } from '../shared/party-ping-view'   // M347 s3: chord mates 
 import { GATE, GREG, PLOT_R } from './plot'
 import { TILE_M, type WildsWorld } from './wilds-world'
 import { plotPlate, PLOT_MPP, plateRev, plateReady } from './plate'
-import { composeTilePicture, mapSettlementsRev, type Region } from './tile-picture'
+import { composeTilePicture, mapSettlementsRev, nearRegions, type Region } from './tile-picture'
 import type { CompassPose } from '../shared/game-hud'
 import { D, type Frame } from './cluster'
 import { guides } from '../shared/journal'
@@ -88,12 +88,13 @@ export function AtherMiniMap({ size, zone, world, wrev, fog, tileOff, pose, waym
       keep.add(name)
       // the fog moves only where you walk: only YOUR tile recomposes on a fog change; the rest when their borders,
       // pins or the loaded set change (a full redraw of nine tiles every quarter-second would stutter)
-      const sig = `${plateReady(name) ? 'P' : 'p'}|${wrev}|${regionsByTile.get(name)?.map(r => r.state.charAt(0)).join('') ?? ''}|${waymarks.length}|${mapSettlementsRev()}${bandsRev() ? `|b${bandsRev()}` : ''}${name === here ? `|${fog?.rev ?? 0}` : ''}`
+      const tt = world.byName.get(name)!, near = nearRegions((a, b) => world.at(a, b), regionsByTile, tt.tx, tt.ty)   // M550: the zone cut feathers across the seams
+      const sig = `${plateReady(name) ? 'P' : 'p'}|${wrev}|${regionsByTile.get(name)?.map(r => r.state.charAt(0)).join('') ?? ''}|${near.map(n => n.regions.map(r => r.state.charAt(0)).join('')).join(',')}|${waymarks.length}|${mapSettlementsRev()}${bandsRev() ? `|b${bandsRev()}` : ''}${name === here ? `|${fog?.rev ?? 0}` : ''}`
       if (sigs.current.get(name) === sig && comps.current.has(name)) continue
       sigs.current.set(name, sig)
       const c = comps.current.get(name) ?? document.createElement('canvas'); comps.current.set(name, c)
       const t = world.byName.get(name)!
-      if (!composeTilePicture(c, W, { px: COMP, regions: regionsByTile.get(name) ?? [], fog, tileOff, ox: t.tx * TILE_M, oz: t.ty * TILE_M, waymarks, lazy: true })) missing = true
+      if (!composeTilePicture(c, W, { px: COMP, regions: regionsByTile.get(name) ?? [], fog, tileOff, ox: t.tx * TILE_M, oz: t.ty * TILE_M, waymarks, lazy: true, near })) missing = true
     }
     platePending.current = missing
     for (const n of [...comps.current.keys()]) if (!keep.has(n)) { comps.current.delete(n); sigs.current.delete(n) }
