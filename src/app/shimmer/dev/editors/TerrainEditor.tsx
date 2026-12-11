@@ -787,7 +787,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   }, [map])
   const publish = useCallback(async (msg?: string): Promise<boolean> => {
     if (!(await save())) return false
-    if (map === 'wilds' && baseNet && settlesRef.current.length) {   // M237 s5: an island settlement is published only on a yes
+    if ((map === 'wilds' || map === 'ather2') && baseNet && settlesRef.current.length) {   // M237 s5: an island settlement is published only on a yes; M446 s41: on the live v2 Wilds ('ather2') too
       const r = await routeSettlementDraft(baseNet, settlesRef.current).catch(() => null), ids = r?.islands ?? []
       setIslands(ids)
       if (ids.length) {
