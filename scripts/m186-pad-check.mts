@@ -12,8 +12,12 @@ import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { aimAt } from './lib/aim.mts'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { startCardUp } from './lib/start-card.mts'   // M446 s37: the card by ELEMENT (M515 s3 Hearth card; innerText 'Click to play' went blind)
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), deskOnly = process.argv.includes('--desk-only'), phoneOnly = process.argv.includes('--phone-only')
+// --mut-no-press (M446 s37): skip the first R3 press, so leg 0's 'no card with a pad in hand' must go RED (the card stays). Exits 3
+// 'MUTATION NOT APPLIED' if the card was not up before the press (then the leg cannot bite).
+const mutNoPress = process.argv.includes('--mut-no-press')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -87,9 +91,13 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
     if (phone) { await p.touchscreen.tap(w / 2, 300); await sleep(800) }   // the phone's 'Tap to start' card
     // 0
     ok(await p.evaluate(() => (window as any).__pad.kind()) === null && !(await p.$('[data-pad-hint]')), `${vp}: 0. no pad before a press`)
-    await press('R3')
-    ok(await poll(() => p.evaluate(() => (window as any).__pad.kind() === 'playstation' && !!document.querySelector('[data-pad-hint]'))), `${vp}: 0. the first press shows the pad (hint: ${await p.evaluate(() => document.querySelector('[data-pad-hint]')?.textContent ?? '')})`)
-    if (!phone) ok(!(await p.evaluate(() => document.body.innerText.includes('Click to play'))), `${vp}: 0. no 'Click to play' card with a pad in hand`)
+    const cardBefore = phone ? false : await startCardUp(p)
+    if (!phone) console.log(`${vp}: 0. before the press the click-to-play card is ${cardBefore ? 'UP' : 'not up'}`)
+    if (mutNoPress && !cardBefore) { console.log(`MUTATION NOT APPLIED: --mut-no-press needs the card up before the press, read not up`); await br.close().catch(() => {}); process.exit(3) }
+    if (!mutNoPress) await press('R3')
+    ok(await poll(() => p.evaluate(() => (window as any).__pad.kind() === 'playstation' && !!document.querySelector('[data-pad-hint]')), mutNoPress ? 3000 : 20000), `${vp}: 0. the first press shows the pad (hint: ${await p.evaluate(() => document.querySelector('[data-pad-hint]')?.textContent ?? '')})`)
+    if (!phone) { await sleep(400); ok(!(await startCardUp(p)), `${vp}: 0. no 'Click to play' card with a pad in hand`) }
+    if (mutNoPress) { console.log(`mutation applied: no R3 press; card up after = ${await startCardUp(p)}`); await br.close().catch(() => {}); console.log(fails ? `FAIL ${fails}` : 'PASS'); process.exit(fails ? 1 : 0) }
     // 1 walk
     let a0 = await A(); await axes([0, -1, 0, 0]); await frames(30); await sleep(500); await axes([0, 0, 0, 0]); await frames(3); let a1 = await A()
     ok(Math.hypot(a1.x - a0.x, a1.z - a0.z) > 1, `${vp}: 1. left stick walks (${Math.hypot(a1.x - a0.x, a1.z - a0.z).toFixed(2)} m)`)
