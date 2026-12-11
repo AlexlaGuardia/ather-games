@@ -1,0 +1,358 @@
+[
+ {
+  "slot": "happy",
+  "spirit": "Manalotl",
+  "glb": "public/open/spirits/manalotl-rigged.glb",
+  "clip": "sit",
+  "t": 0.3,
+  "az": 5,
+  "env": [
+   0.25,
+   0.25
+  ],
+  "tracks": [
+   [
+    "b_head",
+    "rot",
+    "Z",
+    30,
+    0,
+    0
+   ],
+   [
+    "b_head",
+    "rot",
+    "X",
+    -25,
+    8,
+    3
+   ],
+   [
+    "b_frill_l",
+    "rot",
+    "Z",
+    25,
+    15,
+    4
+   ],
+   [
+    "b_frill_r",
+    "rot",
+    "Z",
+    -25,
+    -15,
+    4
+   ],
+   [
+    "b_tail2",
+    "rot",
+    "Z",
+    0,
+    20,
+    2
+   ],
+   [
+    "b_tail3",
+    "rot",
+    "Z",
+    0,
+    20,
+    2
+   ]
+  ]
+ },
+ {
+  "slot": "laugh",
+  "spirit": "Croakling",
+  "glb": "public/open/spirits/croakling-rigged.glb",
+  "clip": "idle",
+  "t": 0.3,
+  "az": 20,
+  "env": [
+   0.2,
+   0.25
+  ],
+  "tracks": [
+   [
+    "b_head",
+    "rot",
+    "X",
+    -32,
+    10,
+    5
+   ],
+   [
+    "b_arm_l",
+    "rot",
+    "Z",
+    40,
+    12,
+    5
+   ],
+   [
+    "b_arm_r",
+    "rot",
+    "Z",
+    -40,
+    -12,
+    5
+   ],
+   [
+    "b_throat",
+    "scale",
+    0.6,
+    0.3,
+    5
+   ]
+  ]
+ },
+ {
+  "slot": "sad",
+  "spirit": "Lepara",
+  "glb": "public/open/spirits/lepara-rigged.glb",
+  "clip": "sit",
+  "t": 0.3,
+  "az": 20,
+  "env": [
+   0.4,
+   0.3
+  ],
+  "tracks": [
+   [
+    "b_head",
+    "rot",
+    "X",
+    28,
+    4,
+    1
+   ],
+   [
+    "b_ear_l",
+    "rot",
+    "Z",
+    -110,
+    0,
+    0
+   ],
+   [
+    "b_ear_r",
+    "rot",
+    "Z",
+    110,
+    0,
+    0
+   ]
+  ]
+ },
+ {
+  "slot": "angry",
+  "spirit": "Noctyx",
+  "glb": "public/open/spirits/noctyx-rigged.glb",
+  "clip": "idle",
+  "t": 0.3,
+  "az": 20,
+  "env": [
+   0.2,
+   0.25
+  ],
+  "tracks": [
+   [
+    "b_head",
+    "rot",
+    "X",
+    12,
+    0,
+    0
+   ],
+   [
+    "b_head",
+    "rot",
+    "Z",
+    0,
+    7,
+    3
+   ],
+   [
+    "b_ear_l",
+    "rot",
+    "X",
+    60,
+    0,
+    0
+   ],
+   [
+    "b_ear_r",
+    "rot",
+    "X",
+    60,
+    0,
+    0
+   ],
+   [
+    "b_arm1_l",
+    "rot",
+    "Y",
+    -50,
+    0,
+    0
+   ],
+   [
+    "b_arm1_r",
+    "rot",
+    "Y",
+    50,
+    0,
+    0
+   ]
+  ]
+ },
+ {
+  "slot": "wow",
+  "spirit": "Athowl",
+  "glb": "public/open/spirits/athowl-rigged.glb",
+  "clip": "idle",
+  "t": 0.3,
+  "az": 20,
+  "env": [
+   0.12,
+   0.3
+  ],
+  "tracks": [
+   [
+    "b_head",
+    "rot",
+    "Z",
+    28,
+    0,
+    0
+   ],
+   [
+    "b_head",
+    "rot",
+    "X",
+    -15,
+    0,
+    0
+   ],
+   [
+    "b_wing1_l",
+    "rot",
+    "Z",
+    35,
+    10,
+    3
+   ],
+   [
+    "b_wing1_r",
+    "rot",
+    "Z",
+    -35,
+    -10,
+    3
+   ]
+  ]
+ },
+ {
+  "slot": "gg",
+  "spirit": "Vulnyx",
+  "glb": "public/open/spirits/vulnyx-rigged.glb",
+  "clip": "sit",
+  "t": 0.3,
+  "az": 20,
+  "env": [
+   0.25,
+   0.25
+  ],
+  "tracks": [
+   [
+    "b_head",
+    "rot",
+    "X",
+    -15,
+    6,
+    2
+   ],
+   [
+    "b_tail2",
+    "rot",
+    "Z",
+    30,
+    15,
+    2
+   ],
+   [
+    "b_tail3",
+    "rot",
+    "Z",
+    30,
+    15,
+    2
+   ]
+  ]
+ },
+ {
+  "slot": "thanks",
+  "spirit": "Shellmere",
+  "glb": "public/open/spirits/shellmere-rigged.glb",
+  "clip": "idle",
+  "t": 0.3,
+  "az": 20,
+  "env": "arc",
+  "tracks": [
+   [
+    "b_head",
+    "rot",
+    "X",
+    38,
+    0,
+    0
+   ],
+   [
+    "b_neck",
+    "rot",
+    "X",
+    15,
+    0,
+    0
+   ]
+  ]
+ },
+ {
+  "slot": "oops",
+  "spirit": "Dewbear",
+  "glb": "public/open/spirits/dewbear-rigged.glb",
+  "clip": "idle",
+  "t": 0.3,
+  "az": 30,
+  "env": [
+   0.15,
+   0.3
+  ],
+  "tracks": [
+   [
+    "b_head",
+    "rot",
+    "X",
+    30,
+    0,
+    0
+   ],
+   [
+    "b_head",
+    "rot",
+    "Z",
+    25,
+    6,
+    3
+   ],
+   [
+    "b_neck",
+    "rot",
+    "X",
+    15,
+    0,
+    0
+   ]
+  ]
+ }
+]
