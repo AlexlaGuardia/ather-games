@@ -224,8 +224,8 @@ export function quote(w: WheelState, id: string): BuyQuote {
   if (n.kind === 'niche' || isLocked(w, n)) return no('locked')
   if (lvl >= maxLevel(n)) return no('max')
   // canon: a second colour comes out THROUGH a shed. M559 (M555 finding): a junction was refused once all five sheds were
-  // taken, so a serpent that shed first lost its second colour for good (wheel 263 of 289). Past radiant it still sheds
-  // (canon: the Ancient's crest is 'the rims of a thousand sheds'): the buy itself is that shed, see buy(). `sheds-done`
+  // taken, so a serpent that shed first lost its second colour for good (wheel 263 of 289). Past radiant it stays buyable
+  // and shows at once, but it is NOT a shed (Alex, Magii e6f7125: every shed = bigger + bolder), see buy(). `sheds-done`
   // stays in the type + lines, unused.
   if (lvl === 0 && !isReachable(w, id)) return no('unreachable')
   // the next shed node opens by adjacency (plan §3b: M1 L1 -> M2 L1), but the sheds themselves come in order:
@@ -254,10 +254,12 @@ export function buy(w: WheelState, id: string): { ok: true; w: WheelState; shed:
     legacy: w.legacy - q.fromLegacy,
     points: w.points - q.fromPoints,
   }
-  // M559: past radiant a junction level comes out through a shed of its own, at once (no shed node is left to wait for)
-  const shed = shedsOf(nw) > before || (NODES.get(id)!.kind === 'junction' && before >= SHEDS)
+  const shed = shedsOf(nw) > before
+  // M559 s2 (Alex, Magii e6f7125): past radiant a junction level is NOT a shed (sheds stay 5/5, no size, no shed fx/toast);
+  // no shed is left to bring it out, so its colour shows at once
+  const showNow = NODES.get(id)!.kind === 'junction' && before >= SHEDS
   // a shed brings out every junction level bought since the last one (canon: through sheds)
-  if (shed) nw.shownJunction = Object.fromEntries(
+  if (shed || showNow) nw.shownJunction = Object.fromEntries(
     Object.entries(nw.levels).filter(([k, l]) => l > 0 && NODES.get(k)?.kind === 'junction'),
   )
   return { ok: true, w: nw, shed }

@@ -64,6 +64,11 @@ try {
   const jr = await buy(p, J)
   ok(jr.ok && (await lvl(p, J)) === 1, `j: the junction past radiant is BUYABLE (was \`sheds-done\`) (${jr.why})`)
   ok((await text(p, '[data-vx-fx]')) === 'a second color on crest and fins, at your next shed', `j: its signed fx line (${await text(p, '[data-vx-fx]')})`)
+  // M559 s2 (Alex, Magii e6f7125): past radiant a junction is NOT a shed: the count stays 5 / 5, the colour shows at once
+  const shTxt = await text(p, '[data-vx-wheel-sheds] + div')
+  ok((await attr(p, '[data-vx-wheel-sheds]', 'data-vx-wheel-sheds')) === '5' && shTxt === 'sheds 5 / 5', `j: after the junction buy: still '${shTxt}' (not a shed)`)
+  const shown = await p.evaluate(() => { try { const s = JSON.parse(localStorage.getItem('voranyx.lives.v1') ?? 'null'); return s?.[0]?.wheel?.shownJunction ?? null } catch { return null } })
+  ok(!!shown && shown[J] === 1, `j: its colour shows at once (shownJunction ${JSON.stringify(shown)})`)
   await pick(p, 'perk:inner:water-mana:water')
   ok((await text(p, '[data-vx-fx]')) === 'you eat from a little farther out', `f: wide mouth fx line signed 12-11f (${await text(p, '[data-vx-fx]')})`)
   await pick(p, 'perk:inner:water-mana:mana')

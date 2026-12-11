@@ -114,12 +114,21 @@ const shedUpTo = (w: W.WheelState, n: number) => {
   const done = shedUpTo(rich('earth'), 5)
   const d2 = { ...done, ateSeeds: { ...done.ateSeeds, storm: 999 } }
   // M559 (M555 finding): this was 'no junction after radiant' (sheds-done), which locked a serpent that shed first out of its
-  // second colour for good. Past radiant the buy is its own shed: buyable, and it shows at once.
+  // second colour for good. Past radiant it stays buyable and shows at once. s2 (Alex, Magii e6f7125): it is NOT a shed.
   const jr = W.junctionId('inner', 'storm-earth')
   const d3 = buyAll(d2, [W.forageId('feed', 'inner', 'earth', 'storm-earth'), W.forageId('perk', 'inner', 'earth', 'storm-earth')])
   ok('a junction after radiant is buyable (no lockout)', W.quote(d3, jr).ok)
   const jb = W.buy(d3, jr)
-  ok('past radiant the junction comes out through its own shed, at once', jb.ok && jb.shed && jb.w.shownJunction[jr] === 1 && L.shownPair(jb.w) === 'storm-earth')
+  ok('past radiant the junction colour shows at once', jb.ok && jb.w.shownJunction[jr] === 1 && L.shownPair(jb.w) === 'storm-earth')
+  ok('past radiant a junction is NOT a shed (no shed flag: no shed fx / toast)', jb.ok && jb.shed === false)
+  ok('past radiant a junction keeps sheds 5/5, stage radiant, no size growth', jb.ok && W.shedsOf(jb.w) === 5 && W.stageKey(jb.w) === 'voranyx.shed.5'
+    && W.sizeCap(jb.w) === W.sizeCap(d3) && W.startMass(jb.w) === W.startMass(d3))
+  const jb2 = jb.ok ? W.buy(jb.w, jr) : jb
+  ok('its second level past radiant: shows at once, still no shed', jb2.ok && !jb2.shed && jb2.w.shownJunction[jr] === 2 && W.shedsOf(jb2.w) === 5)
+  ok('before radiant a junction level still waits for the next shed', (() => {
+    const w4 = buyAll({ ...shedUpTo(rich('earth'), 2), ateSeeds: { ...rich('earth').ateSeeds, storm: 999 } }, [W.forageId('feed', 'inner', 'earth', 'storm-earth'), W.forageId('perk', 'inner', 'earth', 'storm-earth')])
+    const b = W.buy(w4, jr); return b.ok && !b.shed && !b.w.shownJunction[jr]
+  })())
   ok('a shed node bought before radiant is still a plain shed', (() => { const b = W.buy(rich('earth'), W.shedId('earth', 1)); return b.ok && !b.shed })())
 }
 

@@ -123,5 +123,23 @@ ok('no feed node: a seed gives 3', near(gainOf(dive('mana'), { kind: 'seed', ele
   ok('arcade: no forage, a seed gives 3', w.forage === undefined && near(gainOf(w, { kind: 'seed', element: 'mana' }), SEED_MASS))
 }
 
+// ---- M559 s2 (Alex, Magii e6f7125): past radiant a junction is NOT a shed: the dive it feeds is no bigger ----
+{
+  let wh: W.WheelState = { ...W.newWheel('water'), points: 999 }
+  for (let t = 1; t <= 5; t++) for (let k = 0; k < 3; k++) { const b = W.buy(wh, W.shedId('water', t)); if (b.ok) wh = b.w }
+  wh = { ...wh, ateSeeds: { ...wh.ateSeeds, mana: 999 } }
+  for (const id of [W.forageId('feed', 'inner', 'water', 'water-mana'), W.forageId('perk', 'inner', 'water', 'water-mana')]) { const b = W.buy(wh, id); if (b.ok) wh = b.w }
+  const life0: Life = { name: 'T', hatched: 0, wheel: wh, peak: 0, timeAlive: 0, runs: 0 }
+  const jb = W.buy(wh, W.junctionId('inner', 'water-mana'))
+  ok('radiant serpent buys its junction', jb.ok)
+  if (jb.ok) {
+    const d0 = R.diveOf(life0), d1 = R.diveOf({ ...life0, wheel: jb.w })
+    ok('no shed: the buy returns shed=false (no shed fx / toast)', jb.shed === false)
+    ok('no shed: sheds stay 5 / 5', W.shedsOf(jb.w) === 5)
+    ok('no size growth: the dive\'s start mass + cap are unchanged', d1.startMass === d0.startMass && d1.cap === d0.cap)
+    ok('the colour shows at once (shown pair water-mana)', jb.w.shownJunction[W.junctionId('inner', 'water-mana')] === 1)
+  }
+}
+
 console.log(`forage.test: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)
