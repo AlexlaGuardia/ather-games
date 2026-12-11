@@ -92,8 +92,13 @@ try {
   await hear(T14[0]); await pick(ANSWERS.more); await hear(T14[1]); await pick(ANSWERS.more); await hear(T14[2]); await pick(ANSWERS.more)
   await hear(STAY); await pick(STAY_YES); ok((await hear(HUB_OPEN)) === HUB_OPEN, 'Lead on. -> the hub')
   // the hub: The Wilds? -> wilds.1 -> on -> Greg's map cutscene (beat 5)
-  ok(await pick(GLADE_LINES['greg.b1.choice.c'].text), 'the hub: The Wilds?')
-  for (let i = 0; i < 6 && !(await p.evaluate(() => !!document.querySelector('[data-cutscene]'))); i++) { const o = await opts(); if (o.includes(ANSWERS.more)) await pick(ANSWERS.more); else await sleep(800) }
+  // the hub's choices as a player takes them (The Wilds? as soon as it is offered; m549's order otherwise), on until the cutscene
+  const HUB = ['greg.b1.choice.c', 'greg.b1.choice.b', 'greg.b1.choice.a'].map(k => GLADE_LINES[k].text)
+  console.log(`  (hub: ${JSON.stringify(await opts())})`)
+  for (let i = 0; i < 40 && !(await p.evaluate(() => !!document.querySelector('[data-cutscene]'))); i++) {
+    const o = await opts(), c = HUB.find(x => o.includes(x)) ?? (o.includes(ANSWERS.more) ? ANSWERS.more : undefined)
+    if (c) await pick(c); else await sleep(800)
+  }
   ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-cutscene="greg-wilds-map"]')), 30000), 'Greg\'s Wilds map cutscene is up')
   const N3 = GLADE_LINES['greg.map.narr.3'].text
   // N3: wait for "Yours is dark" (timers: ~4.5 + 5.5 + the fade lead, in the page's own time; cap generous for a 2 fps box)
