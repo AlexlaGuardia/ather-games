@@ -66,6 +66,7 @@ const ways = new Map<number, number>(); for (const c of V0.crossings) for (const
 let seal: { x: number; z: number; zone: string } | null = null
 function pickSeal(base: Record<string, number> | undefined) {
   const erased = paintVoids(base as any, P!.x, P!.z, 40, -1)
+  console.log(`   pickSeal: base ${Object.keys(base ?? {}).length} cells, erased ${Object.keys(erased).length}`)
   if (voidGuard(index, net, erased)) return
   for (const c of V0.crossings.filter(c => c.kind === 'neck' && (ways.get(c.a) === 1 || ways.get(c.b) === 1)).slice(0, 24)) {
     if (voidGuard(index, net, paintVoids(erased, c.x, c.z, 28, 1))) { seal = { x: c.x, z: c.z, zone: V0.regions[ways.get(c.a) === 1 ? c.a : c.b].zone }; break }
@@ -114,6 +115,7 @@ function mockReply(r: HTTPRequest) {
   if (b.action === 'draft') { mock.draft = b.layer; mock.draftAt = Date.now(); json(200, { ok: true, map: WM, ...mockSnap() }); return }
   if (b.action === 'publish') {
     const why = mock.draft.voids ? voidGuard(index, net, mock.draft.voids as any) : ''
+    console.log(`   mock publish: ${Object.keys(mock.draft.voids ?? {}).length} void cells, guard ${why ? 'REFUSES' : 'passes'}`)
     if (why) { json(409, { error: why, refused: 'voids' }); return }
     const v = Math.max(0, ...mock.index.versions.map(q => q.v)) + 1
     mock.live = JSON.stringify(mock.draft); mock.index = { live: v, versions: [...mock.index.versions, { v, note: String(b.note ?? '') }] }
