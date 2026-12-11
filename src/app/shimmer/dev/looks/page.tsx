@@ -30,6 +30,9 @@ export default function LooksPage() {
   const [filter, setFilter] = useState<Filter>('all')
   const [said, setSaid] = useState('')
   const [viewing, setViewing] = useState<{ src: string; alt: string } | null>(null)
+  // M563 s2: Kill asks first; the last saved click can be undone (puts the card's previous verdict back)
+  const [killAsk, setKillAsk] = useState<string | null>(null)
+  const [last, setLast] = useState<{ id: string; prev: Review | null } | null>(null)
 
   // In-page image viewer (M340b): a new tab/raw image had no way back in the standalone window. Esc closes.
   useEffect(() => {
@@ -47,13 +50,17 @@ export default function LooksPage() {
     }).catch(() => { setSaid('Could not load: the route did not answer'); setCards([]) })
   }, [])
 
-  async function save(id: string, verdict: Verdict | 'clear') {
+  async function save(id: string, verdict: Verdict | 'clear', opts: { note?: string; undo?: boolean } = {}) {
+    const prev = reviews[id] ?? null
     try {
-      const res = await fetch(ROUTE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, verdict, note: verdict === 'fix' ? notes[id] ?? '' : '' }) })
+      const note = verdict === 'fix' ? opts.note ?? notes[id] ?? '' : ''
+      const res = await fetch(ROUTE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, verdict, note }) })
       const d = await res.json() as { ok?: boolean; error?: string; review?: Review | null }
       if (!res.ok || !d.ok) { setSaid(`Not saved: ${d.error ?? res.status}`); return }
       setReviews(r => { const n = { ...r }; if (d.review) n[id] = d.review; else delete n[id]; return n })
       if (verdict !== 'fix') setFixOpen(f => ({ ...f, [id]: false }))
+      if (opts.undo) { setLast(null); setSaid(`${id}: undone.`); return }
+      setLast({ id, prev })
       setSaid(verdict === 'clear' ? `${id}: verdict cleared.` : `${id} = ${verdict}. Saved for the hub.`)
     } catch { setSaid('Not saved: the route did not answer') }
   }
@@ -65,13 +72,18 @@ export default function LooksPage() {
     for (const c of shown) m.set(c.area, [...(m.get(c.area) ?? []), c])
     return [...m.entries()]
   }, [shown])
+  const undoLast = () => {
+    if (!last) return
+    if (last.prev) { setNotes(n => ({ ...n, [last.id]: last.prev?.note ?? '' })); void save(last.id, last.prev.verdict, { note: last.prev.note ?? '', undo: true }) }
+    else void save(last.id, 'clear', { undo: true })
+  }
   const total = cards?.length ?? 0, done = (cards ?? []).filter(c => reviews[c.id]).length
 
   return (
     <main style={{ minHeight: '100vh', background: '#100e17', color: '#e6e1f0', fontFamily: 'system-ui, sans-serif', padding: '16px 16px 80px' }}>
       <div style={{ maxWidth: 980, margin: '0 auto' }}>
         <h1 style={{ fontSize: 22, margin: '4px 0' }}>Look review</h1>
-        <div style={{ fontSize: 13, color: '#8b8598' }}>Rows waiting on your look. Every click saves at once. The hub applies your verdicts to the board.</div>
+        <div style={{ fontSize: 13, color: '#8b8598' }}>Rows waiting on your look. Every click saves at once (Kill asks first; Undo takes back the last click). The hub applies your verdicts to the board.</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '12px 0 4px', alignItems: 'center' }}>
           {(['all', 'unreviewed', 'image'] as Filter[]).map(f => (
             <button key={f} data-filter={f} style={{ ...btn, background: filter === f ? '#3a3550' : '#1b1826' }} onClick={() => setFilter(f)}>
@@ -79,6 +91,7 @@ export default function LooksPage() {
             </button>
           ))}
           <span data-said style={{ fontSize: 13, color: '#b9b2c9', marginLeft: 8 }}>{said}</span>
+          {last && <button data-undo style={{ ...btn, fontWeight: 400 }} onClick={undoLast}>Undo</button>}
         </div>
         {cards === null && <div style={{ marginTop: 20 }}>Loading…</div>}
         {byArea.map(([area, cs]) => (
@@ -96,8 +109,8 @@ export default function LooksPage() {
                   </div>
                   <Ask text={c.ask} />
                   {c.image && (
-                    <button type="button" data-look-open onClick={() => setViewing({ src: `/shimmer/dev/looks/img?p=${encodeURIComponent(c.look)}`, alt: `${c.id} look` })}
-                      style={{ display: 'block', padding: 0, border: 0, background: 'none', cursor: 'zoom-in', maxWidth: '100%' }}>
+                    <button type="button" data-look-open aria-label={`Open the ${c.id} look full size`} onClick={() => setViewing({ src: `/shimmer/dev/looks/img?p=${encodeURIComponent(c.look)}`, alt: `${c.id} look` })}
+                      style={{ display: 'block', padding: 0, border: 0, background: 'none', cursor: 'zoom-in', maxWidth: '100%', minWidth: 48, minHeight: 48 }}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img data-look src={`/shimmer/dev/looks/img?p=${encodeURIComponent(c.look)}`} alt={`${c.id} look`} loading="lazy"
                         style={{ display: 'block', maxWidth: '100%', maxHeight: 420, borderRadius: 6, border: '1px solid #3a3550', marginBottom: 10 }} />
@@ -108,8 +121,13 @@ export default function LooksPage() {
                     {c.flag && <a data-try href={`https://ather.games/shimmer${c.flag}`} target="_blank" rel="noreferrer" style={{ ...btn, display: 'inline-flex', alignItems: 'center', textDecoration: 'none', borderColor: '#6b5fa8' }}>Try it {c.flag}</a>}
                     {(['keep', 'fix', 'later', 'kill'] as Verdict[]).map(v => (
                       <button key={v} data-v={v} style={{ ...btn, ...(rv?.verdict === v ? { background: COLOR[v], color: '#100e17', borderColor: COLOR[v] } : {}) }}
-                        onClick={() => { if (v === 'fix') setFixOpen(f => ({ ...f, [c.id]: !f[c.id] })); else void save(c.id, v) }}>{VERDICT_LABEL[v]}</button>
+                        onClick={() => { if (v === 'fix') setFixOpen(f => ({ ...f, [c.id]: !f[c.id] })); else if (v === 'kill') setKillAsk(c.id); else void save(c.id, v) }}>{VERDICT_LABEL[v]}</button>
                     ))}
+                    {killAsk === c.id && <span data-kill-ask style={{ display: 'inline-flex', gap: 8, alignItems: 'center', padding: '4px 8px', border: `1px solid ${COLOR.kill}`, borderRadius: 8 }}>
+                      <span style={{ fontSize: 13 }}>Kill {c.id}?</span>
+                      <button data-kill-yes style={{ ...btn, background: COLOR.kill, color: '#100e17', borderColor: COLOR.kill }} onClick={() => { setKillAsk(null); void save(c.id, 'kill') }}>Yes, kill</button>
+                      <button data-kill-no style={{ ...btn, fontWeight: 400 }} onClick={() => setKillAsk(null)}>Cancel</button>
+                    </span>}
                     {rv && <button data-clear style={{ ...btn, fontWeight: 400, color: '#8b8598' }} onClick={() => void save(c.id, 'clear')}>Clear</button>}
                   </div>
                   {(fixOpen[c.id] || rv?.verdict === 'fix') && (

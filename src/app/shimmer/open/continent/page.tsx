@@ -937,6 +937,7 @@ const FOOT_FOV = 75, FOOT_FOV_KICK = 8, SENS = 0.0022, SEAT_GLIDE = 0.38
 interface DriverCtl { /** M432: stand the walker (on foot) */ footTp?: (x: number, z: number, yaw: number) => void; /** M432: the load has seated her (spineSeatAtLoad done) */ seated?: () => boolean; /** M80: another E target holds the key right now (a ferry while driving, the yard / a deed on foot): E leaves the car alone */ eTaken?: () => boolean; tp?: (x: number, z: number, yaw: number) => void; car?: () => { x: number; y: number; z: number; yaw: number; speed: number; foot: boolean } }
 function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus, zoneBoxes, landing, fp }: { /** BETA M420: the first-person hands + held gun (null = none: off the spine) */ fp?: FpRig | null; /** M336 s2: the published Travelers Station piece's landing spot (null = Rune Hold's square, as before) */ landing?: { x: number; z: number; yaw: number } | null; zoneBoxes?: readonly Box[]; talkFocus?: React.MutableRefObject<{ x: number; y: number; z: number } | null>; castFx: { surge: React.MutableRefObject<{ until: number; mult: number }>; impulse: React.MutableRefObject<CastSpec | null>; gateStep: (lc: Parameters<ReturnType<typeof useCasts>['gateStep']>[0], yaw: number, dt: number, groundAt: (x: number, z: number) => number) => void }; track: React.MutableRefObject<Track>; R: Region; cave: Cavern | null; onHud: (h: RideHud) => void; focus: React.MutableRefObject<THREE.Vector3>; tuneRef: React.MutableRefObject<CourserTune>; ctl: React.MutableRefObject<DriverCtl> }) {
   const { camera, gl } = useThree()
+  const isOwnerK = useIsOwner(), ownerK = useRef(false); ownerK.current = isOwnerK   // M563 s2: K (ground look) is the owner's
   // M49 s5: the courser's ground = the region's, raised where a shipyard plot stands (its floor + ramps: foot-extras.ts)
   const cg = (x: number, z: number, y?: number) => Math.max(R.groundAt(x, z, y), extraCarGround(x, z))
   // M331: on the NETWORK road just out of Ashfeld's square, facing Millbrook (start-spot.ts; the old route-dot spot was 71 m off it)
@@ -1052,7 +1053,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       if (getBirth() === null) return   // the birth ritual has the keys (its arrows must not roll the courser)
       keys.current.add(e.code)
       if (e.code === 'KeyE' && !e.repeat) seat()   // M80: E gets in / out (F holds the mana skin now)
-      if (e.code === 'KeyK' && !e.repeat) cycleLook()   // the ground look (dev, desktop): tiles + toon / toon / flat
+      if (e.code === 'KeyK' && !e.repeat && ownerK.current) cycleLook()   // the ground look (dev, desktop): tiles + toon / toon / flat; M563 s2: owner only
       // R at the WHEEL is back to the road (recovery); on foot R is the stance (the page's handler, shared/stance.ts)
       if (e.code === 'KeyR' && mode.current === 'drive') place(safe.current.x, safe.current.z, safe.current.yaw)
       if (e.code === 'KeyC' && mode.current === 'drive') camMode.current = camMode.current === 'chase' ? 'hood' : 'chase'

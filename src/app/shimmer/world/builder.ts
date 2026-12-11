@@ -130,3 +130,11 @@ export function savedAgo(at: number | null, now: number): string {
   return s < 60 ? `saved ${s} s ago` : s < 3600 ? `saved ${Math.floor(s / 60)} min ago` : `saved ${Math.floor(s / 3600)} h ago`
 }
 export const AUTOSAVE_MS = 60_000
+/** M563 s2: an unpublished draft this old gets a loud badge beside Publish (the audit found a 96 h one shown as grey text) */
+export const STALE_DRAFT_MS = 3 * 3600_000
+/** the badge text for an old unpublished draft, or null (fresh, published, or never saved) */
+export function staleDraftBadge(at: number | null, now: number, unpublished: boolean): string | null {
+  if (!unpublished || at === null || now - at < STALE_DRAFT_MS) return null
+  const h = Math.floor((now - at) / 3600_000)
+  return `Unpublished draft, ${h < 48 ? `${h} h` : `${Math.floor(h / 24)} days`} old`
+}

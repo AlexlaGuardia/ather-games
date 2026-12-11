@@ -7,7 +7,6 @@ interface CommandPaletteProps {
   onClose: () => void
   onSwitchMode: (mode: string) => void
   onNavigate: (href: string) => void
-  onDeploy: () => void
 }
 
 const CATEGORY_DOT: Record<CommandEntry['category'], string> = {
@@ -22,7 +21,7 @@ const CATEGORY_LABEL: Record<CommandEntry['category'], string> = {
   action: 'Action',
 }
 
-export default function CommandPalette({ onClose, onSwitchMode, onNavigate, onDeploy }: CommandPaletteProps) {
+export default function CommandPalette({ onClose, onSwitchMode, onNavigate }: CommandPaletteProps) {
   const [query, setQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -45,11 +44,9 @@ export default function CommandPalette({ onClose, onSwitchMode, onNavigate, onDe
       onSwitchMode(entry.mode)
     } else if (entry.action === 'navigate' && entry.href) {
       onNavigate(entry.href)
-    } else if (entry.action === 'deploy') {
-      onDeploy()
     }
     onClose()
-  }, [onClose, onDeploy, onNavigate, onSwitchMode])
+  }, [onClose, onNavigate, onSwitchMode])
 
   // Keyboard navigation
   useEffect(() => {

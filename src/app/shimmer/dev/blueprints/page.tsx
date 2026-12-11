@@ -59,7 +59,8 @@ export default function SettlementWorktable() {
   const target = useMemo(() => new THREE.Vector3(LW / 2, 0.5, LD / 2), [])
 
   const refreshStatus = useCallback(() => {
-    for (const f of FORS) fetch(`/shimmer/open/house-blueprints?id=${bpId(f)}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => {
+    // M563 s2: &soft=1 = a lot with no blueprint answers 204, not a console 404
+    for (const f of FORS) fetch(`/shimmer/open/house-blueprints?id=${bpId(f)}&soft=1`, { cache: 'no-store' }).then(r => (r.status === 200 ? r.json() : null)).then(j => {
       const b = j ? parseHouse(j) : null
       setStatus(s => ({ ...s, [f]: b ? `blueprint ${b.w} x ${b.d}` : 'blockout' }))
     }).catch(() => {})
@@ -101,8 +102,8 @@ export default function SettlementWorktable() {
     refreshStatus()
   }
   const load = async () => {
-    const r = await fetch(`/shimmer/open/house-blueprints?id=${bpId(lot)}`, { cache: 'no-store' })
-    const b = r.ok ? parseHouse(await r.json()) : null
+    const r = await fetch(`/shimmer/open/house-blueprints?id=${bpId(lot)}&soft=1`, { cache: 'no-store' })
+    const b = r.status === 200 ? parseHouse(await r.json()) : null
     if (!b) { setMsg(`${lot}'s lot has no blueprint yet (blockout).`); return }
     setWalls(b.walls); setFloors(b.floors); setRoof(b.roof); setMsg(`Loaded ${b.name} (${b.w} x ${b.d}).`)
   }

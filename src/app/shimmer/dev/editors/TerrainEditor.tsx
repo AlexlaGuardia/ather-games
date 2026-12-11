@@ -32,7 +32,7 @@ import { ramp } from './terrain-ramp'
 import type { FlyTile } from './BuilderFly'
 import { STRENGTH_MIN, STRENGTH_MAX, stepStrength } from './fly-cam'
 const BuilderFly = dynamic(() => import('./BuilderFly'), { ssr: false })   // M83 s1b: three only loads when Fly is opened
-import { AUTOSAVE_MS, savedAgo, isBuilderMap, type Layer, type Index, type BuilderMap } from '../../world/builder'
+import { AUTOSAVE_MS, savedAgo, staleDraftBadge, isBuilderMap, type Layer, type Index, type BuilderMap } from '../../world/builder'
 import { gladeWaterAt } from '../../open/ather/glade-layer'
 import { GLADE_BRUSH_TILE, GLADE_LAYER_TILE, GLADE_WATER_Y, sampleGladeBase, triLerp } from '../../world/glade-builder'
 import { gladeZoneGround } from '../../open/ather/glade-cluster'
@@ -1234,6 +1234,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
           <button className={`${btn} ${off}`} onClick={resetTile} disabled={!nEdits && !nWater && !nFalls}>Reset tile</button>
           <button className={`${btn} ${showEdits ? on : off}`} onClick={() => setShowEdits(v => !v)}>Tint edits</button>
         </div>
+        {/* M563 s2: Save + Publish + History stick to the panel's foot, so they sit above the fold at 1280x800 */}
+        <div className="sticky bottom-0 z-10 bg-[#0a0a1a] border-t border-white/10 pt-2 pb-1 flex flex-col gap-2" data-testid="publish-strip">
         <button onClick={() => save()} disabled={!dirty.length}
           className={`px-3 py-2 rounded font-mono text-xs uppercase tracking-[0.15em] border ${dirty.length ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-white/5 border-white/10 text-white/30'}`}>
           {dirty.length ? `Save draft: ${new Set(dirty.map(tileOfKey)).size} tile${new Set(dirty.map(tileOfKey)).size > 1 ? 's' : ''} (ctrl+s)` : 'Draft saved'}
@@ -1241,8 +1243,9 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         <div className="text-[11px] font-mono text-white/45 tabular-nums" data-testid="saved-ago">
           {savedAgo(savedAt, Date.now())} · autosave every {AUTOSAVE_MS / 1000} s · {dirty.length || snapB?.state !== 'matches live' ? 'unpublished changes' : 'matches live'}
         </div>
+        {(() => { const b = staleDraftBadge(savedAt, Date.now(), !!dirty.length || snapB?.state !== 'matches live'); return b && <div className="rounded border border-red-400/70 bg-red-500/20 px-2 py-1 text-xs font-mono text-red-100" data-testid="stale-draft">{b}</div> })()}
 
-        <div className="border-t border-white/10 pt-3 flex flex-col gap-2">
+        <div className="border-t border-white/10 pt-2 flex flex-col gap-2">
           <div className="text-[10px] uppercase tracking-[0.18em] text-white/40">Publish</div>
           <input value={note} onChange={e => setNote(e.target.value)} maxLength={120} placeholder="what changed (optional)"
             className="bg-black/40 border border-white/15 rounded px-2 py-1 font-mono text-xs" />
@@ -1251,7 +1254,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             Publish to players
           </button>
           <div className="text-[10px] uppercase tracking-[0.18em] text-white/40 pt-1">History</div>
-          <div className="max-h-72 overflow-y-auto space-y-1.5" data-testid="history">
+          <div className="max-h-28 overflow-y-auto space-y-1.5" data-testid="history">
             {!snapB?.index.versions.length && <div className="text-xs text-white/35">nothing published yet</div>}
             {histView.rows.map(v => (
               <div key={v.v} className="text-xs font-mono" data-testid={`history-v${v.v}`}>
@@ -1272,6 +1275,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             {(histView.hidden > 0 || histAll) && <button className={`${btn} ${off} w-full`} onClick={() => setHistAll(a => !a)} data-testid="history-all">{histAll ? `Show the last ${HISTORY_SHORT}` : `Show all (${published.length})`}</button>}
             {!!snapB?.index.versions.filter(v => isCheck(v.note)).length && <div className="text-[10px] text-white/30">+ {snapB.index.versions.filter(v => isCheck(v.note)).length} check runs hidden</div>}
           </div>
+        </div>
         </div>
 
         <div className="text-xs font-mono text-white/55 space-y-0.5 tabular-nums">

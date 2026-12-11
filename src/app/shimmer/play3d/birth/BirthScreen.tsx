@@ -135,12 +135,14 @@ export default function BirthScreen({
             {wheel.map((r, i) => {
               const off = i - runeIdx
               const abs = Math.abs(off)
-              if (abs > 2) return null
+              // M563 s2: only the next rune either side shows, as a bare orb clear of the selected card's text
+              // (their names used to ghost through the quote and the description at 1280 and 1920)
+              if (abs > 1) return null
               return (
                 <div key={r.id} style={{
                   position: 'absolute', width: '100%',
-                  transform: `translateY(${off * 108}px) scale(${abs === 0 ? 1 : 0.78})`,
-                  opacity: abs === 0 ? 1 : abs === 1 ? 0.32 : 0.1,
+                  transform: `translateY(${off * 130}px) scale(${abs === 0 ? 1 : 0.78})`,
+                  opacity: abs === 0 ? 1 : 0.32,
                   filter: abs === 0 ? 'none' : 'blur(1.5px)',
                   transition: 'transform 320ms cubic-bezier(.22,.61,.36,1), opacity 320ms ease, filter 320ms ease',
                   pointerEvents: abs === 0 ? 'auto' : 'none',
@@ -262,7 +264,8 @@ function RuneCard({ rune, active }: { rune: Rune; active: boolean }) {
         <RuneMark rune={rune} size={active ? 56 : 44} />
       </div>
 
-      <div style={{
+      {active && <>
+      <div data-rune-name style={{
         fontSize: active ? 30 : 22, letterSpacing: '.06em', fontWeight: 700,
         color: '#fff', textShadow: `0 0 18px ${rune.glow}aa`,
       }}>{rune.name}</div>
@@ -271,6 +274,7 @@ function RuneCard({ rune, active }: { rune: Rune; active: boolean }) {
         fontSize: 10, letterSpacing: '.26em', textTransform: 'uppercase',
         color: rune.glow, opacity: 0.85, fontWeight: 600,
       }}>{rune.element} · {rune.state}</div>
+      </>}
 
       {active && (
         <div style={{

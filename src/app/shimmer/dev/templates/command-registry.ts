@@ -12,7 +12,7 @@ export interface CommandEntry {
   label: string
   keywords?: string[]
   category: 'editor' | 'link' | 'action'
-  action: 'switchMode' | 'navigate' | 'deploy'
+  action: 'switchMode' | 'navigate'
   mode?: string
   href?: string
 }
@@ -45,8 +45,6 @@ export const COMMAND_REGISTRY: CommandEntry[] = [
   })),
   { id: 'play', label: 'Play Game', keywords: ['test', 'run'], category: 'link', action: 'navigate', href: '/shimmer' },
 
-  // Actions
-  { id: 'deploy', label: 'Deploy to Game', keywords: ['build', 'publish'], category: 'action', action: 'deploy' },
 ]
 
 export function searchCommands(query: string): CommandEntry[] {

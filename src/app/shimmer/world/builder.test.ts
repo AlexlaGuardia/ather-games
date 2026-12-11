@@ -1,5 +1,5 @@
 // BETA M83 p1 s1a: the World Builder store (pure). Run: npx tsx src/app/shimmer/world/builder.test.ts
-import { planPublish, planRollback, cleanLayer, cleanIndex, emptyIndex, sameLayer, draftState, savedAgo, versionFile, layerSize, isBuilderMap, EMPTY_LAYER, NOTE_MAX, type Layer, type Index, type Plan } from './builder'
+import { planPublish, planRollback, cleanLayer, cleanIndex, emptyIndex, sameLayer, draftState, savedAgo, staleDraftBadge, versionFile, layerSize, isBuilderMap, EMPTY_LAYER, NOTE_MAX, type Layer, type Index, type Plan } from './builder'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const T = '2026-11-22T22:00:00.000Z'
@@ -78,6 +78,12 @@ ok(cleanIndex(null, 'wilds').live === null && cleanIndex('garbage', 'wilds').ver
 
 // saved-ago label
 ok(savedAgo(null, 0) === 'not saved yet' && savedAgo(1000, 13_400) === 'saved 12 s ago' && savedAgo(0, 185_000) === 'saved 3 min ago' && savedAgo(0, 7_300_000) === 'saved 2 h ago', 'saved-ago label')
+{ // M563 s2: the stale-draft badge
+  const H = 3600_000
+  ok(staleDraftBadge(0, 2 * H, true) === null && staleDraftBadge(0, 3 * H, true) === 'Unpublished draft, 3 h old', 'stale badge from 3 h')
+  ok(staleDraftBadge(0, 96 * H, true) === 'Unpublished draft, 4 days old' && staleDraftBadge(0, 47 * H, true) === 'Unpublished draft, 47 h old', 'stale badge days past 48 h')
+  ok(staleDraftBadge(0, 96 * H, false) === null && staleDraftBadge(null, 96 * H, true) === null, 'no badge when published or never saved')
+}
 ok(layerSize(EMPTY_LAYER).verts === 0, 'empty layer size')
 
 // M247 s1: the Dash course map: its layer carries `course`, cleaned, compared and counted like the other parts

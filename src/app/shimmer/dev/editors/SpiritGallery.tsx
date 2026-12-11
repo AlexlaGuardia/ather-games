@@ -149,7 +149,7 @@ export default function SpiritGallery() {
           <span data-gallery-title style={{ fontFamily: GAME, fontWeight: 700, fontSize: 22, letterSpacing: '0.14em', textTransform: 'uppercase' }}>{mrow ? mrow.name : row.name}</span>
           <span style={{ fontFamily: GAME, fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase', opacity: 0.5 }}>{mrow ? 'Mana\u2019mal' : <>{row.el ?? 'base'}{row.aw ? ` · ${row.aw.branch}` : ''}{look ? ` · ${look.name}` : ''}</>}</span>
         </div>
-        <div data-gallery-state={mrow ? 'manamal' : look ? 'model' : 'art'} data-manamal-stage={mrow?.id ?? ''} style={{ position: 'relative', height: 520, borderRadius: 12, overflow: 'hidden',
+        <div data-gallery-state={mrow ? 'manamal' : look ? 'model' : 'art'} data-manamal-stage={mrow?.id ?? ''} style={{ position: 'relative', height: 'clamp(320px, calc(100vh - 330px), 520px)', borderRadius: 12, overflow: 'hidden',
           background: 'radial-gradient(circle at 50% 40%, rgba(255,236,190,.30), rgba(36,24,14,.92) 75%)', border: '1px solid rgba(245,197,66,.18)' }}>
           <SpiritStage sp={row.sp} look={look} clip={clip} meals={meals} scale={scale} frame={look ? Math.max(look.h * scale, KEEPER_FRAME) : mrow ? Math.max(mrow.spec.h * scale, KEEPER_FRAME) : undefined}>
             {look && <StageKeeper out={sizeEl} ruler={Math.max(2, Math.ceil(look.h * scale * 1.1))} />}

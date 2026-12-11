@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useRef, useEffect, useMemo, type ReactNode, type ComponentType } from 'react'
+import { useState, useCallback, useEffect, useMemo, type ReactNode, type ComponentType } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Suspense } from 'react'
 import dynamic from 'next/dynamic'
@@ -95,8 +95,6 @@ function EditorHub() {
   const [mode, setMode] = useState<EditorMode>(
     initialMode === 'index' || ALL_TABS.some(t => t.id === initialMode) ? initialMode : 'index'
   )
-  const [deployState, setDeployState] = useState<'idle' | 'building' | 'done' | 'error'>('idle')
-  const deployPollRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const [showPalette, setShowPalette] = useState(false)
   const [inspectorContent, setInspectorContent] = useState<ReactNode | null>(null)
   const [inspectorTitle, setInspectorTitle] = useState<string | null>(null)
@@ -144,38 +142,8 @@ function EditorHub() {
     switchMode(group.tabs[0].id)
   }, [switchMode, mode])
 
-  const deployToGame = useCallback(async () => {
-    setDeployState('building')
-    if (deployPollRef.current) clearInterval(deployPollRef.current)
-    try {
-      const res = await fetch('/shimmer/deploy', { method: 'POST' })
-      const data = await res.json()
-      // Server may report 'restarting' or 'building' (or { joined: true } if a build
-      // was already running). Anything that isn't an explicit error is fine — start polling.
-      if (data.error && !data.state) { setDeployState('error'); return }
-      // Cap polling at 4min — protects against a wedged status file.
-      let polls = 0
-      const MAX_POLLS = 120
-      deployPollRef.current = setInterval(async () => {
-        polls++
-        if (polls > MAX_POLLS) {
-          if (deployPollRef.current) clearInterval(deployPollRef.current)
-          setDeployState('error')
-          setTimeout(() => setDeployState('idle'), 5000)
-          return
-        }
-        try {
-          const s = await fetch('/shimmer/deploy').then(r => r.json())
-          // Treat 'restarting' as still in-progress (not done yet)
-          if (s.state === 'done' || s.state === 'error') {
-            setDeployState(s.state)
-            if (deployPollRef.current) clearInterval(deployPollRef.current)
-            setTimeout(() => setDeployState('idle'), 5000)
-          }
-        } catch {} // pm2 restart briefly drops the endpoint — keep polling
-      }, 2000)
-    } catch { setDeployState('error') }
-  }, [])
+  // M563 s2: the 'Deploy to Game' button is gone: it POSTed /shimmer/deploy, a route that no longer
+  // exists (deploys run through `tools/coord.sh build`). Editors get no onDeploy, so EditorShell hides it.
 
   // Fix: useMemo instead of useCallback invoked each render
   const inspectorContextValue = useMemo(() => ({
@@ -291,10 +259,7 @@ function EditorHub() {
               return (
                 <div key={m} style={mode !== m ? { display: 'none' } : undefined}>
                   <Suspense fallback={<div className="flex items-center justify-center py-20"><p className="text-text-faint text-sm animate-pulse">Loading editor...</p></div>}>
-                    {EDITOR_MAP[m].deployable
-                      ? <E onDeploy={deployToGame} deployState={deployState} />
-                      : <E />
-                    }
+                    <E />
                   </Suspense>
                 </div>
               )
@@ -305,9 +270,7 @@ function EditorHub() {
               <Suspense fallback={<div className="flex items-center justify-center py-20"><p className="text-text-faint text-sm animate-pulse">Loading editor...</p></div>}>
                 {(() => {
                   const E = entry.component
-                  return entry.deployable
-                    ? <E onDeploy={deployToGame} deployState={deployState} />
-                    : <E />
+                  return <E />
                 })()}
               </Suspense>
             )}
@@ -319,7 +282,8 @@ function EditorHub() {
             the front door it was a third of the viewport rendering the words "No details
             available". A panel that is structurally empty is not a small cost on the one page
             whose job is showing you everything. */}
-        {!isIndex && !(wide && !inspectorContent) && (
+        {/* M563 s2: and not while it is EMPTY on any tab (the Spirit Gallery gave 290 px to 'No details available'); only Items fills it */}
+        {!isIndex && !!inspectorContent && (
           <InspectorSidebar title={inspectorTitle}>
             {inspectorContent}
           </InspectorSidebar>
@@ -330,7 +294,6 @@ function EditorHub() {
             onClose={() => setShowPalette(false)}
             onSwitchMode={(m) => { switchMode(m as EditorMode); setShowPalette(false) }}
             onNavigate={handlePaletteNavigate}
-            onDeploy={() => { deployToGame(); setShowPalette(false) }}
           />
         )}
       </div>
