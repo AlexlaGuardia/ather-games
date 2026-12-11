@@ -473,3 +473,4 @@
 - 12-11 15:54 Alex: OK to generate art for the 2D orbs (M542 s4) or any other UI piece that needs it.
 - 12-11 16:01 Alex M560: 40 px bubbles; emotes should be animated.
 - 12-11 16:03 Alex M560: the emote animations double as in-game spirit emotes (same rigs), + a little sound per emote.
+- 12-11 16:16 Alex: hands tweak (docs/handoff/hands-tune-2026-12-11.json); hands tuner ACTIONS tab opens a column that doesn't fit and can't be resized; wants a dev-tools cleanup/fold pass tonight via a tester-style agent, cut ahead a bit.
