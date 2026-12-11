@@ -116,9 +116,9 @@ try {
 
   // ---- fps: several 3k worms on screen, a STABLE scene (s2): the sim held, so nobody dies or moves while it is read ----
   await grow(clk, 3000)
-  const nBig = await call(p, '__vxBigRivals', 4, 3000) as number
-  await waitGameSeconds(clk, 0.3)
+  // hold FIRST, then lay the rivals: with no sim step between, none can hit a body or the void before the read
   ok((await call(p, '__vxHold', true)) === true, 'fps: the sim held (the draw runs on)')
+  const nBig = await call(p, '__vxBigRivals', 4, 3000) as number
   await waitGameSeconds(clk, 0.3)
   const bigNow = async () => { const L = await drawn(p); return typeof L === 'string' ? -1 : L.drawn.filter((d) => !d.isPlayer && (d.feats ?? []).includes('tier3')).length }
   const big0 = await bigNow()
