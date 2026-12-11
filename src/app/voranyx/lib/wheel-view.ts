@@ -80,3 +80,44 @@ export function nextCost(w: WheelState, n: WheelNode): number | null {
 // a refusal that is about legacy: a shed this serpent could pay for with its legacy, if legacy could buy sheds
 export const legacyRefused = (w: WheelState, n: WheelNode, why: BuyRefusal | undefined) =>
   why === 'points' && n.kind === 'shed' && (nextCost(w, n) ?? 0) <= w.points + w.legacy
+
+// ---- M544 s4b: first-time-player clarity. Each state reads by SHAPE + fill, not brightness alone. ----
+//   owned/max  a filled cup in the element color · open  a bright thick ring + a soft pulse (the next buys)
+//   short      a solid ring, no pulse, its cost dimmer · gated  a dashed ring · far  a thin hollow ring, no fill
+//   locked     a small dark cup with a cut across it
+export interface NodeFace {
+  r: number          // cup radius (svg units)
+  fill: 'element' | 'dark' | 'none'
+  stroke: string
+  width: number
+  dash: string | null
+  pulse: boolean
+  cut: boolean       // the locked slash
+  costTone: 'bright' | 'dim' | 'faint' | null // null: no cost shown
+}
+export const FACE: Record<Exclude<NodeState, 'niche'>, NodeFace> = {
+  owned: { r: NODE_R, fill: 'element', stroke: '#ffa94a', width: 2.2, dash: null, pulse: false, cut: false, costTone: 'bright' },
+  max: { r: NODE_R, fill: 'element', stroke: '#fff1d8', width: 2.2, dash: null, pulse: false, cut: false, costTone: null },
+  open: { r: NODE_R, fill: 'dark', stroke: '#fff1d8', width: 3.4, dash: null, pulse: true, cut: false, costTone: 'bright' },
+  short: { r: NODE_R, fill: 'dark', stroke: '#c48a4a', width: 2, dash: null, pulse: false, cut: false, costTone: 'dim' },
+  gated: { r: NODE_R, fill: 'dark', stroke: '#b07a48', width: 1.8, dash: '4 3', pulse: false, cut: false, costTone: 'faint' },
+  far: { r: NODE_R - 1, fill: 'none', stroke: '#7a5434', width: 1.2, dash: null, pulse: false, cut: false, costTone: null },
+  locked: { r: 7, fill: 'dark', stroke: '#3e2814', width: 1.2, dash: null, pulse: false, cut: true, costTone: null },
+}
+export const faceKey = (f: NodeFace) => [f.r, f.fill, f.stroke, f.width, f.dash ?? '-', f.pulse, f.cut].join('|')
+
+// the refusal lines for a picked node, most useful first. Points short is never hidden behind another refusal:
+//   a shed that legacy could pay  -> points, then legacy ; a rule refusal while points are short too -> the rule, then points
+export type WhyCode = BuyRefusal | 'legacy'
+export function refusalCodes(w: WheelState, n: WheelNode): WhyCode[] {
+  const q = quote(w, n.id)
+  if (q.ok) return []
+  if (q.why === 'points') return legacyRefused(w, n, q.why) ? ['points', 'legacy'] : ['points']
+  const RULES: BuyRefusal[] = ['shed-order', 'seeds', 'junction-inner', 'sheds-done']
+  if (RULES.includes(q.why!)) {
+    const cost = nextCost(w, n) ?? 0
+    const can = n.kind === 'shed' ? w.points : w.points + w.legacy
+    return cost > can ? [q.why!, 'points'] : [q.why!]
+  }
+  return [q.why!]
+}

@@ -6,6 +6,9 @@
 // j    a SECOND junction pair is refused (earth-water locked once water-mana is bought)
 // l    legacy can't buy a shed (points 0, legacy 6: shed 2 refused `legacy`), but buys forage (legacy spent first)
 // r    a reload keeps every level, the legacy left, the locked pair; look shot `b-mid`
+// s4b  (review clarity fix) each node state carries its own class + a face that differs by SHAPE/fill (signature =
+//      r/fill/stroke/width/dash); the legend shows the same 6 faces; costs >= 12 px on screen; the picked node gets a
+//      bright ring; refusal order: 'not enough points' first, then 'legacy can't buy a shed'; a 390x844 portrait leg + shot
 // n    a second serpent near radiant (4 sheds, shed 5 at L2, coils, a bolder second color) for the look shot `c-near-radiant`
 // Run: npx tsx scripts/m544-s4-wheel-check.mts [--url https://ather.games] [--shots docs/looks/m544-s4-2026-12-11]
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -40,6 +43,28 @@ const buy = async (p: Page, id: string) => {
   await p.click(`[data-vx-buy="${id}"]`); await sleep(150)
   return { ok: (await lvl(p, id)) === before + 1, why: '' }
 }
+
+// s4b: the face signature of every node state on screen + the legend faces
+const faces = (p: Page) => p.evaluate(() => {
+  ;(globalThis as unknown as { __name?: unknown }).__name ??= (f: unknown) => f // tsx keepNames shim inside the page
+  const sig = (c: Element | null) => c ? ['r', 'fill', 'stroke', 'stroke-width', 'stroke-dasharray'].map((a) => c.getAttribute(a) ?? '-').join('|') : 'none'
+  const wheel: Record<string, string[]> = {}
+  let classOk = true
+  for (const g of document.querySelectorAll('[data-vx-node]')) {
+    const st = g.getAttribute('data-state')!
+    if (!g.classList.contains(`vx-node--${st}`)) classOk = false
+    if (st === 'niche' || g.getAttribute('data-vx-node')!.startsWith('niche:')) continue
+    const s = sig(g.querySelector(':scope > circle[data-face]'))
+    ;(wheel[st] ??= []).includes(s) || wheel[st].push(s)
+  }
+  const legend: Record<string, string> = {}
+  for (const it of document.querySelectorAll('[data-vx-legend-item]')) legend[it.getAttribute('data-vx-legend-item')!] = sig(it.querySelector('circle[data-face]'))
+  return { wheel, legend, classOk }
+})
+const minCostPx = (p: Page) => p.evaluate(() => {
+  const ts = [...document.querySelectorAll('[data-vx-cost]')].map((t) => parseFloat(getComputedStyle(t).fontSize) * ((t as SVGGraphicsElement).getScreenCTM()?.a ?? 0))
+  return ts.length ? Math.min(...ts) : 0
+})
 
 const DESK = '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', DESK] })
@@ -82,6 +107,7 @@ try {
   ok(up, 'f: the own spoke points up (shed 5 straight above shed 1)')
   await pick(p, 'shed:water:1')
   ok((await attr(p, '[data-vx-buy="shed:water:1"]', 'data-why')) === 'points', 'f: shed 1 with 0 points: buy refused (points)')
+  ok((await attr(p, '[data-vx-node="shed:water:1"] [data-vx-cost]', 'data-vx-cost')) === 'dim', 's4b: a short node\'s price shows dimmer')
   await shot(p, 'a-fresh')
   await p.click('[data-vx-wheel-back]'); await sleep(250)
   ok(!(await has(p, '[data-vx-wheel]')) && (await has(p, '[data-vx-hall]')), 'f: back -> the hall')
@@ -91,6 +117,8 @@ try {
   await p.click('[data-vx-wheel-open="0"]'); await sleep(400)
   ok((await pts(p)) === 20, 'b: the wheel reads 20 points')
   ok((await st(p, 'shed:water:1')) === 'open', 'b: shed 1 open')
+  ok(await has(p, '[data-vx-node="shed:water:1"] animate'), 's4b: the open node pulses')
+  ok((await attr(p, '[data-vx-node="shed:water:1"] [data-vx-cost]', 'data-vx-cost')) === 'bright', 's4b: an open node\'s price is bright')
   let b = await buy(p, 'shed:water:1')
   ok(b.ok && (await pts(p)) === 19, `b: buy shed 1 L1 with points (20 -> ${await pts(p)})`)
   await buy(p, 'shed:water:1'); b = await buy(p, 'shed:water:1')
@@ -112,12 +140,34 @@ try {
   await sleep(200)
   ok((await leg(p)) === 6 && (await pts(p)) === 0, 'l: the wheel reads legacy 6, points 0')
   await pick(p, 'shed:water:2')
-  ok((await attr(p, '[data-vx-buy="shed:water:2"]', 'data-why')) === 'legacy', 'l: shed 2 L2 refused: legacy can\'t buy a shed')
-  ok((await text(p, '[data-vx-why]')).includes('legacy'), `l: the refusal says so (${await text(p, '[data-vx-why]')})`)
+  // s4b: was data-why === 'legacy' alone (it hid 'not enough points'); now both, points first
+  ok((await attr(p, '[data-vx-buy="shed:water:2"]', 'data-why')) === 'points legacy', `l: shed 2 L2 refused: points, then legacy (${await attr(p, '[data-vx-buy="shed:water:2"]', 'data-why')})`)
+  const whyOrder = await p.evaluate(() => [...document.querySelectorAll('[data-vx-why-line]')].map((e) => e.textContent))
+  ok(whyOrder.length === 2 && whyOrder[0] === 'not enough points' && /legacy/.test(whyOrder[1] ?? ''), `s4b l: refusal order points -> legacy (${whyOrder.join(' / ')})`)
   ok((await lvl(p, 'shed:water:2')) === 1, 'l: shed 2 still L1')
   b = await buy(p, 'feed:inner:water-mana:water')
   ok(b.ok && (await leg(p)) === 3 && (await lvl(p, 'feed:inner:water-mana:water')) === 2, 'l: legacy buys forage (feed L2, legacy 6 -> 3)')
   await pick(p, 'shed:water:2')
+  {
+    const F = await faces(p)
+    const present = Object.keys(F.wheel)
+    ok(F.classOk, 's4b: every node carries vx-node--<its state>')
+    ok(present.every((k) => F.wheel[k].length === 1), `s4b: one face per state (${present.map((k) => `${k}:${F.wheel[k].length}`).join(' ')})`)
+    const sigs = present.map((k) => F.wheel[k][0])
+    ok(new Set(sigs).size === present.length && present.length >= 5, `s4b: ${present.length} states on the mid wheel, all faces distinct (${present.join(',')})`)
+    for (const st of ['short', 'locked', 'far', 'owned']) ok(!!F.wheel[st], `s4b: mid wheel shows a ${st} node`)
+    // gated is rare on this path: its face is read off the legend (the legend draws the wheel's own NodeCup)
+    const L = F.legend, cut = (s: string) => (s ?? '').split('|')
+    ok(new Set(Object.values(L)).size === 6, `s4b: the 6 legend faces are all distinct`)
+    ok(cut(L.short)[4] === '-' && cut(L.gated)[4] !== '-', 's4b: short solid ring, gated dashed')
+    ok(cut(L.far)[1] === 'none' && cut(L.short)[1] !== 'none', 's4b: far hollow, short filled dark')
+    ok(Number(cut(L.locked)[0]) < Number(cut(L.short)[0]), 's4b: locked cup smaller than short')
+    ok(Object.keys(F.legend).length === 6 && Object.keys(F.legend).every((k) => !F.wheel[k] || F.wheel[k][0] === F.legend[k]), `s4b: legend shows the 6 states with the wheel's own faces (${Object.keys(F.legend).join(',')})`)
+    const px = await minCostPx(p)
+    ok(px >= 12, `s4b: smallest price on the wheel ${px.toFixed(1)} px (>= 12)`)
+    ok(await has(p, '[data-vx-node="shed:water:2"] [data-vx-sel-ring]'), 's4b: the picked node wears the bright ring')
+    ok((await p.$$('[data-vx-sel-ring]')).length === 1, 's4b: exactly one picked ring')
+  }
   await shot(p, 'b-mid')
 
   // ---- r: reload keeps it ----
@@ -149,6 +199,23 @@ try {
   await pick(p, 'shed:storm:5')
   ok((await st(p, 'shed:storm:5')) === 'owned' && (await attr(p, '[data-vx-buy="shed:storm:5"]', 'data-why')) === '', 'n: the radiant shed is one buy away')
   await shot(p, 'c-near-radiant')
+
+  // ---- s4b: 390x844 portrait holds ----
+  await p.click('[data-vx-wheel-back]'); await sleep(250)
+  await p.setViewport({ width: 390, height: 844 })
+  await sleep(300)
+  await p.click('[data-vx-wheel-open="0"]'); await sleep(600)
+  const port = await p.evaluate(() => {
+    const c = document.querySelector('[data-vx-wheel-cut]')!.getBoundingClientRect()
+    const pan = document.querySelector('[data-vx-legend]')!.getBoundingClientRect()
+    return { cw: c.width, ch: c.height, cl: c.left, cr: c.right, pw: pan.width, sw: document.documentElement.clientWidth }
+  })
+  ok(port.cl >= 0 && port.cr <= port.sw + 1 && Math.min(port.cw, port.ch) >= 300, `s4b 390: the cut fits the width (${port.cw.toFixed(0)}x${port.ch.toFixed(0)})`)
+  ok(port.pw <= port.sw, `s4b 390: the legend fits (${port.pw.toFixed(0)} <= ${port.sw})`)
+  const ppx = await minCostPx(p)
+  ok(ppx >= 12, `s4b 390: smallest price ${ppx.toFixed(1)} px (>= 12)`)
+  await pick(p, 'shed:water:2')
+  await shot(p, 'd-portrait-390')
 
   ok(errs.length === 0, `no page errors (${errs.length})`)
 } finally {

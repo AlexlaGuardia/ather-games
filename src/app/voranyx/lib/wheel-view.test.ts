@@ -77,5 +77,35 @@ for (const niche of ELEMENTS) {
   ok('no legacy: not a legacy refusal', !V.legacyRefused(broke, W.node(W.shedId('earth', 1)), 'points'))
 }
 
+{
+  // s4b: every state reads by shape/fill, distinct from every other
+  const keys = Object.keys(V.FACE) as (keyof typeof V.FACE)[]
+  const sig = keys.map((k) => V.faceKey(V.FACE[k]))
+  ok('s4b: all 7 faces distinct', new Set(sig).size === keys.length)
+  const F = V.FACE
+  ok('s4b: owned is filled, short/gated/far are not', F.owned.fill === 'element' && F.short.fill !== 'element' && F.gated.fill !== 'element' && F.far.fill !== 'element')
+  ok('s4b: only open pulses', keys.filter((k) => F[k].pulse).join() === 'open')
+  ok('s4b: open ring is the boldest', keys.every((k) => k === 'open' || F[k].width < F.open.width))
+  ok('s4b: gated dashed, short solid', !!F.gated.dash && !F.short.dash)
+  ok('s4b: far hollow (no fill)', F.far.fill === 'none')
+  ok('s4b: locked small + cut', F.locked.cut && F.locked.r < F.short.r)
+  ok('s4b: short, gated, locked differ in more than color', [F.short, F.gated, F.locked].map((f) => [f.r, f.fill, f.dash, f.cut].join()).length === new Set([F.short, F.gated, F.locked].map((f) => [f.r, f.fill, f.dash, f.cut].join())).size)
+  ok('s4b: short shows its cost dimmer than open', F.short.costTone === 'dim' && F.open.costTone === 'bright')
+}
+{
+  // s4b: refusal priority: points short is never hidden
+  const w = { ...W.newWheel('earth', 6), points: 0 }
+  ok('s4b: legacy-only shed: points first, then legacy', V.refusalCodes(w, W.node(W.shedId('earth', 1))).join() === 'points,legacy')
+  const broke = W.newWheel('earth', 0)
+  ok('s4b: no legacy: points only', V.refusalCodes(broke, W.node(W.shedId('earth', 1))).join() === 'points')
+  // a rule refusal while points are short: both, rule first
+  let m = rich('water', 999)
+  m = buyAll(m, [W.shedId('water', 1), W.shedId('water', 2), W.shedId('water', 2)])
+  const m0 = { ...m, points: 0 }
+  ok('s4b: shed-order + short: both', V.refusalCodes(m0, W.node(W.shedId('water', 2))).join() === 'shed-order,points')
+  ok('s4b: shed-order with points: rule only', V.refusalCodes(m, W.node(W.shedId('water', 2))).join() === 'shed-order')
+  ok('s4b: buyable: no refusal', V.refusalCodes(rich('water'), W.node(W.shedId('water', 1))).length === 0)
+}
+
 console.log(`\nVORANYX wheel view: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
