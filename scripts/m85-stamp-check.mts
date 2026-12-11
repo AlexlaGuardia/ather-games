@@ -12,7 +12,8 @@ import puppeteer, { type Page, type HTTPRequest } from 'puppeteer-core'
 import { createHash } from 'crypto'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
-import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { WILDS_DIR, WILDS_EDITS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+// M446 s39: the live Wilds is v2 (M396 s2): the builder map is 'ather2' (world/ather2-edits.json, read at WILDS_EDITS_URL); map 'wilds' = the old v1 map
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m85-stamp-check')
 mkdirSync(out, { recursive: true })
@@ -31,7 +32,7 @@ const g = tiles.find(t => t.name === 'first-wilds')!
 const B = { x: g.tx * 1000 - 300 + 10, z: g.ty * 1000 + 300 - 8 }
 const SRC = [{ x: B.x - 4, z: B.z }, { x: B.x, z: B.z + 1 }, { x: B.x + 5, z: B.z - 1 }], AT1 = { x: B.x + 2, z: B.z - 22 }, AT2 = { x: B.x + 24, z: B.z - 10 }, AT3 = { x: B.x - 16, z: B.z - 12 }
 let mockDraft: any = null, mockLive: any = null, real: any = null
-const store = (o: Page) => o.evaluate(async () => { const b = await (await fetch('/shimmer/save-builder?map=wilds', { cache: 'no-store', headers: { 'x-m85-real': '1' } })).json(); return b }) as Promise<any>
+const store = (o: Page) => o.evaluate(async () => { const b = await (await fetch('/shimmer/save-builder?map=ather2', { cache: 'no-store', headers: { 'x-m85-real': '1' } })).json(); return b }) as Promise<any>
 const hashes = (s: any) => ({ draft: hash(s.draft), live: hash(s.live), v: s.index.live, n: s.index.versions.length })
 function intercept(o: Page) {
   o.on('request', (r: HTTPRequest) => {
@@ -41,7 +42,7 @@ function intercept(o: Page) {
       const b = JSON.parse(r.postData() ?? '{}'); posts.push(b.action)
       if (b.action === 'draft') mockDraft = b.layer
       if (b.action === 'publish') mockLive = mockDraft
-      r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...real, ok: true, map: 'wilds', draft: mockDraft ?? real.draft, draftAt: Date.now(), live: mockLive ?? real.live, state: 'unpublished changes' }) }); return
+      r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...real, ok: true, map: 'ather2', draft: mockDraft ?? real.draft, draftAt: Date.now(), live: mockLive ?? real.live, state: 'unpublished changes' }) }); return
     }
     if (mockDraft && !r.headers()['x-m85-real']) { r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...real, draft: mockDraft, draftAt: Date.now() }) }); return }
     r.continue()
@@ -55,8 +56,8 @@ const choose = async (o: Page, k: string) => { await key(o, 'KeyE'); await o.cli
 const aim = async (o: Page, x: number, z: number) => { await o.evaluate((a: number, b: number) => { const t = (window as W).__terrain, h = t.heightAt(a, b); (window as W).__builderFly.setCam({ x: a, z: b + 10, y: (Number.isFinite(h) ? h : 5) + 7, yaw: 0, pitch: -0.6, top: false }) }, x, z); await sleep(1500) }
 const wheel = (o: Page, dy: number) => o.evaluate((d: number) => document.querySelector('[data-testid="fly-frame"] canvas')!.dispatchEvent(new WheelEvent('wheel', { deltaY: d, bubbles: true, cancelable: true })), dy)
 async function openFly(o: Page) {
-  await o.goto(`${url}/shimmer/dev?mode=terrain&map=wilds`, { waitUntil: 'load', timeout: 240000 })
-  await o.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "wilds"', { timeout: 240000, polling: 500 })
+  await o.goto(`${url}/shimmer/dev?mode=terrain&map=ather2`, { waitUntil: 'load', timeout: 240000 })
+  await o.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "ather2"', { timeout: 240000, polling: 500 })
   await o.click('[data-testid="view-fly"]')
   await o.waitForFunction('typeof window.__builderFly?.drawnAt === "function" && window.__builderFly.scene().tiles > 0', { timeout: 180000, polling: 500 })
   await aim(o, B.x, B.z); await sleep(3000)
@@ -156,12 +157,12 @@ try {
   await owner.close()
 
   // the keeper
-  const liveTxt = await (await fetch(`${url}/shimmer/open/wilds-edits`, { cache: 'no-store' } as any)).text()
+  const liveTxt = await (await fetch(url + WILDS_EDITS_URL, { cache: 'no-store' } as any)).text()
   const scratch = JSON.stringify({ ...JSON.parse(liveTxt), props: mockLive.props })
   const ctx = await br.createBrowserContext(), kp = await ctx.newPage(); await kp.setViewport({ width: 1280, height: 800 })
   kp.on('pageerror', e => errs.push('keeper: ' + String(e).slice(0, 200)))
   await kp.setRequestInterception(true)
-  kp.on('request', r => { if (r.method() === 'GET' && r.url().includes('/shimmer/open/wilds-edits')) r.respond({ status: 200, contentType: 'application/json', body: scratch }); else r.continue() })
+  kp.on('request', r => { if (r.method() === 'GET' && r.url().includes(WILDS_EDITS_URL)) r.respond({ status: 200, contentType: 'application/json', body: scratch }); else r.continue() })
   await kp.evaluateOnNewDocument('window.__name = (f) => f')
   await kp.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   await kp.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })

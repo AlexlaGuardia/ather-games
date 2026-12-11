@@ -5,12 +5,13 @@
 //   the PICKED edge; the crosshair finds it there; E opens The Smokehouse's own shop panel. ALWAYS: roll back to the start live version
 //   (live JSON identical) and the draft back exactly. 0 page errors.
 // Before the M84 s3b build the Wilds/Nyx games draw no part and have no E point: FAIL.
-// ★ Publish + rollback write version files under world/builder/<map>/ (tracked): commit them after a run.
+// M446 s39: READ ONLY now (scratch live layer in the keeper's tab, nothing published); --mut-no-zone = live alone, must go red.
 //   OWNER_KEY=... npx tsx scripts/zone-wilds-nyx-check.mts [--url https://ather.games] [--only wilds|nyx] [--out dir]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
-import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { WILDS_DIR, WILDS_EDITS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const MUT_NO_ZONE = process.argv.includes('--mut-no-zone')
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/zone-wilds-nyx-check'), only = flag('--only', '')
 mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
@@ -27,11 +28,17 @@ await op.goto(`${url}/shimmer/open/glade-edits`, { waitUntil: 'domcontentloaded'
 type Snap = { draft: Record<string, unknown>; live: Record<string, unknown>; index: { live: number | null; versions: { v: number }[] } }
 const bget = (map: string) => op.evaluate(async (m: string) => { for (let i = 0; i < 6; i++) { const r = await fetch(`/shimmer/save-builder?map=${m}`, { cache: 'no-store' }); if (r.ok) return r.json(); await new Promise(z => setTimeout(z, 1500)) } return null }, map) as Promise<Snap | null>
 const bpost = (map: string, body: Record<string, unknown>) => op.evaluate(async (m: string, b: Record<string, unknown>) => { const r = await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: m, ...b }) }); return r.ok ? r.json() : { status: r.status, text: await r.text() } }, map, body) as Promise<(Snap & { status?: number }) | null>
-const pubText = async (map: string) => { const r = await fetch(`${url}/shimmer/open/${map}-edits`, { cache: 'no-store' }); if (!r.ok) throw new Error(`${map}-edits ${r.status}`); return JSON.stringify(await r.json()) }
+// M446 s39: the live Wilds is v2 (M396 s2): its owner layer is builder map 'ather2', read at WILDS_EDITS_URL (builder map 'wilds' = v1 only)
+const layerUrl = (map: string) => map === 'ather2' ? WILDS_EDITS_URL : `/shimmer/open/${map}-edits`
+const pubText = async (map: string) => { const r = await fetch(url + layerUrl(map), { cache: 'no-store' }); if (!r.ok) throw new Error(`${map}-edits ${r.status}`); return JSON.stringify(await r.json()) }
 const panelsOf = (kp: Page) => kp.evaluate(() => [...document.querySelectorAll('[data-panel]')].map(e => e.getAttribute('data-panel')).filter(Boolean)) as Promise<string[]>
 const zp = (kp: Page) => kp.evaluate(() => ((window as any).__zoneParts?.() ?? null)?.filter((q: { key: string }) => q.key.startsWith('zc-')) ?? null) as Promise<{ key: string; item: string; x: number; z: number; y: number }[] | null>
-async function freshKeeper(path: string) {
+// M446 s39 READ ONLY (Alex's live save): no draft / publish / rollback. The zone rides a SCRATCH live layer served to the keeper's
+// tab only (its GET /shimmer/open/<map>-edits answered in the page, as m85-scenery-check); the real store is compared before/after.
+let served = 0
+async function freshKeeper(path: string, scratch?: { map: string; body: string }) {
   const ctx = await br.createBrowserContext(), kp = await ctx.newPage(); await kp.setViewport({ width: 1280, height: 800 })
+  if (scratch) { await kp.setRequestInterception(true); kp.on('request', r => { if (r.method() === 'GET' && r.url().includes(layerUrl(scratch.map))) { served++; r.respond({ status: 200, contentType: 'application/json', body: scratch.body }) } else r.continue() }) }
   kp.on('pageerror', e => errs.push(`${path}: ` + String(e).slice(0, 200)))
   await kp.evaluateOnNewDocument('window.__name = (f) => f')
   await kp.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
@@ -45,12 +52,12 @@ const doorOf = (z: ReturnType<typeof mkZone>) => z.tag.front === 'e' ? { x: z.x1
 
 async function runMap(map: 'wilds' | 'nyx') {
   console.log(`\n── ${map} ──`)
-  const start = await bget(map)
+  const lm = map === 'wilds' ? 'ather2' : map   // the builder / edits layer the live game reads for this map
+  const start = await bget(lm)
   ok(!!start, `owner: the ${map} builder draft answers`)
   if (!start) return
-  const startDraft = JSON.stringify(start.draft), liveText0 = await pubText(map), liveV0 = start.index.live
-  ok(liveV0 !== null || start.index.versions.length === 0, `${map}: live version v${liveV0} (${start.index.versions.length} versions) - an exact roll back is possible`)
-  let published = false
+  const realKey = (s: Snap) => JSON.stringify([s.draft, s.live, s.index.live, s.index.versions.length])
+  const startKey = realKey(start), liveText0 = await pubText(lm)
   try {
     // where: the Wilds = 10 m east of Greg's waymark (the boot ring is loaded); Nyx = flat dry land found from a probe keeper
     let x0: number, z0: number
@@ -79,14 +86,10 @@ async function runMap(map: 'wilds' | 'nyx') {
     }
     const Z = mkZone(x0, z0, map === 'wilds' ? 'e' : 'n'), D = doorOf(Z), WALL = { x: x0 + 4, z: z0 + 3 }
     const liveL = JSON.parse(liveText0) as { zones?: unknown[] }
-    const d = await bpost(map, { action: 'draft', layer: { ...liveL, zones: [...(liveL.zones ?? []), Z] } })
-    ok(!!d && !d.status, `owner: the ${map} draft = live + 1 zone (a wall, Shop, front ${Z.tag.front.toUpperCase()}) (${d?.status ?? 'ok'})`)
-    const pub = await bpost(map, { action: 'publish', note: 'check: zone-wilds-nyx-check' }); published = !!pub && !pub.status
-    ok(published, `${map}: PUBLISH ok (${pub?.status ?? 'ok'})`)
-    const live = JSON.parse(await pubText(map)) as { zones?: { id: string; tag?: { front?: string } }[] }
-    ok(!!live.zones?.some(z => z.id === Z.id && z.tag?.front === Z.tag.front), `${map}: the public layer carries the zone with its front edge`)
-
-    const { ctx, kp } = await freshKeeper(map === 'wilds' ? '/shimmer/open/ather?spine=0&hour=13' : '/shimmer/open/continent?hour=13')
+    const scratch = { map: lm, body: JSON.stringify({ ...liveL, zones: [...(liveL.zones ?? []), ...(MUT_NO_ZONE ? [] : [Z])] }) }
+    if (MUT_NO_ZONE) console.log(`  MUTATION --mut-no-zone: the ${map} scratch layer = live only: the part / wall / E-point asserts must go RED`)
+    served = 0
+    const { ctx, kp } = await freshKeeper(map === 'wilds' ? '/shimmer/open/ather?spine=0&hour=13' : '/shimmer/open/continent?hour=13', scratch)
     // to the spot, on foot; pos() = feet; at(x, z, yaw, pitch) = stand there
     let pos: () => Promise<{ x: number; z: number }>, at: (x: number, z: number, yaw: number, pitch: number) => Promise<void>, doors: () => Promise<{ x: number; z: number; u: { kind: string } }[]>, near: () => Promise<string | null>
     if (map === 'wilds') {
@@ -113,6 +116,7 @@ async function runMap(map: 'wilds' | 'nyx') {
       await at(WALL.x, WALL.z + 4, 0, -0.1)
       ok((await Dv('foot') as { mode: string }).mode === 'foot', 'a fresh keeper (390x844, no owner key) is on foot on the continent')
     }
+    ok(served > 0, `${map}: the keeper's tab read the scratch live layer (live + 1 zone: a wall, Shop, front ${Z.tag.front.toUpperCase()}) (${served} GET)`)
     let parts: Awaited<ReturnType<typeof zp>> = null
     for (let i = 0; i < 20; i++) { parts = await zp(kp); if (parts?.length) break; await sleep(1000) }
     ok(parts?.length === 1 && parts[0].item === 'goldwood_panel_wide' && Math.abs(parts[0].x - WALL.x) < 1e-6 && Math.abs(parts[0].z - WALL.z) < 1e-6 && Number.isFinite(parts[0].y),
@@ -149,16 +153,10 @@ async function runMap(map: 'wilds' | 'nyx') {
   } catch (e) { ok(false, `${map} threw: ${String(e).slice(0, 300)}`) }
   finally {
     try {
-      if (published) {
-        const target = liveV0 ?? 1
-        const r = await bpost(map, { action: 'rollback', v: target })
-        ok(!!r && !r.status, `${map} cleanup: rolled the check's publish back to v${target}`)
-      }
-      await bpost(map, { action: 'draft', layer: start.draft })
-      const end = await bget(map)
-      ok(!!end && JSON.stringify(end.draft) === startDraft, `${map}: the draft is back exactly as it was`)
-      ok(await pubText(map) === liveText0, `${map}: the live layer is back exactly (JSON identical)`)
-    } catch (e) { ok(false, `${map} RESTORE FAILED: ${String(e)} - roll back from the editor's history by hand`) }
+      const end = await bget(lm)
+      ok(!!end && realKey(end) === startKey, `${map}: the REAL store (draft, live, versions) is untouched`)
+      ok(await pubText(lm) === liveText0, `${map}: the public live layer is untouched (JSON identical)`)
+    } catch (e) { ok(false, `${map} store re-read failed: ${String(e)}`) }
   }
 }
 
