@@ -116,6 +116,13 @@ export interface Wyrm {
   _acc: number // distance accumulator for trail sampling
   dist: number // total distance travelled (render-only: phases the slither wave; no gameplay reads it)
   _wander: number // ai wander timer
+  // M544 s5 life game only (the arcade never sets these): the rival's archetype + its behaviour state (lib/silt.ts)
+  arch?: 'grazer' | 'cutter' | 'coiler' | 'scavenger'
+  _act?: number // s left in the current act (coil / scavenge)
+  _cool?: number // s before a coiler may coil again
+  _tid?: number // the act's subject (a wyrm id)
+  _tx?: number; _ty?: number // a scavenger's destination (the fall)
+  _seen?: number // a scavenger's last fall answered (its world time)
 }
 
 export type GameState = 'playing' | 'over'
@@ -141,6 +148,32 @@ export interface World {
   rng: Rng
   cap?: number // M544 s3 life game: the player's size cap (mass never grows past it); undefined = the arcade (no cap)
   niche?: Element // M544 s3 life game: the player's colour for life (fading to the thread never blanks it)
+  // M544 s5 life game: the Silt's hazards + the rivals' archetypes + turn-by-size (lib/silt.ts). The arcade has none.
+  life?: LifeHooks
+  silt?: Silt
+  coil?: number // the player's coil levels (wheel §2d)
+  startMass?: number // the player's dive mass (rivals spawn around it)
+}
+
+// M544 s5 (canon world/voranyx.md, Silt hazards, ruled 12-11): a GREY PATCH = the outer grey seeping in (no kill, a
+// serpent inside sublimates while it stays); a SLEEPING GIANT = the still coil of an Ancient Voranyx asleep (a head on it
+// is a fall). Data here; the rules live in lib/silt.ts, handed in through LifeDive.sim (no import cycle with wheel.ts).
+export interface GreyPatch { x: number; y: number; r: number }
+export interface SleepingGiant { trail: number[]; r: number; cx: number; cy: number; ext: number } // still body, flat [x,y,..]
+export interface Silt {
+  grey: GreyPatch[]
+  giants: SleepingGiant[]
+  acts: Record<'grazer' | 'cutter' | 'coiler' | 'scavenger', number> // frames each archetype spent acting (probe + tests)
+  youStruck?: boolean // the player fell on a giant in the open
+}
+export interface LifeHooks {
+  setup(w: World): void // after the player hatches, before the rivals spawn: lay the hazards
+  spawn(w: World, s: Wyrm): void // a rival: its archetype + size around your start mass
+  turnCap(w: World, s: Wyrm): number // the top turn rate at CURRENT mass (wheel §2d)
+  think(w: World, s: Wyrm, dt: number): void // a rival's brain
+  drain(w: World, s: Wyrm, dt: number): void // a grey patch sublimates whoever is in it
+  strikes(w: World, s: Wyrm): boolean // a head on a sleeping giant
+  restock(w: World, from: number): void // food scattered from index `from` on: none left on a giant's body
 }
 
 export interface TickEvents {
@@ -151,7 +184,7 @@ export interface TickEvents {
   // M544 s3 (life game reads these; the arcade ignores them)
   gain: number // gross mass the player ate this frame (before the size cap)
   seedEls: Element[] // the element of each seed the player ate this frame
-  cause: 'rival' | 'edge' | null // what the player fell to this frame (head into a body / past the void ring)
+  cause: 'rival' | 'edge' | 'giant' | null // what the player fell to this frame (a body / past the ring / a sleeping giant)
 }
 
 // segments a wyrm's mass buys (its visible length)
@@ -203,6 +236,7 @@ function spawnWyrm(w: World, isPlayer: boolean): Wyrm {
   }
   s.grown = s.mass
   s.peak = s.mass
+  if (!isPlayer && w.life) w.life.spawn(w, s) // M544 s5: archetype + size (life game only)
   return s
 }
 
@@ -224,7 +258,7 @@ function scatterFood(w: World, n: number) {
 }
 
 // M544 s3 life game: a hatched serpent dives with its own start mass, size cap and niche colour (the arcade passes none)
-export interface LifeDive { startMass: number; cap: number; niche: Element }
+export interface LifeDive { startMass: number; cap: number; niche: Element; coil?: number; sim?: LifeHooks }
 export function makeWorld(seed: number, aiCount = 6, life?: LifeDive): World {
   const w: World = {
     wyrms: [],
@@ -243,9 +277,11 @@ export function makeWorld(seed: number, aiCount = 6, life?: LifeDive): World {
     p.element = life.niche // the niche is its colour for life (canon: the first colour is its own)
     w.cap = life.cap
     w.niche = life.niche
+    if (life.sim) { w.life = life.sim; w.coil = life.coil ?? 0; w.startMass = life.startMass; life.sim.setup(w) }
   }
   for (let i = 0; i < aiCount; i++) w.wyrms.push(spawnWyrm(w, false))
   scatterFood(w, foodTarget(w.radius))
+  if (w.life) w.life.restock(w, 0)
   return w
 }
 
@@ -294,12 +330,12 @@ export function keysHeading(k: ReadonlySet<string>): number | null {
 // one eased turn step: the turn rate ramps (<= TURN_ACCEL) toward TURN_EASE x the remaining angle, capped at
 // TURN_RATE. Returns the new heading and turn rate. A near-reversal keeps turning the way it already turns
 // (no flip-flop at +-pi).
-export function easeTurn(a: number, vel: number, target: number, dt: number): { angle: number; vel: number } {
+export function easeTurn(a: number, vel: number, target: number, dt: number, top = TURN_RATE): { angle: number; vel: number } {
   let d = target - a
   while (d > Math.PI) d -= Math.PI * 2
   while (d < -Math.PI) d += Math.PI * 2
   if (Math.abs(d) > 2.6 && Math.abs(vel) > 0.3 && Math.sign(d) !== Math.sign(vel)) d += Math.sign(vel) * Math.PI * 2
-  const want = Math.max(-TURN_RATE, Math.min(TURN_RATE, d * TURN_EASE))
+  const want = Math.max(-top, Math.min(top, d * TURN_EASE))
   const dv = TURN_ACCEL * dt
   let v = vel + Math.max(-dv, Math.min(dv, want - vel))
   // never step past the target in one tick (a tiny residual would otherwise ring)
@@ -339,14 +375,19 @@ function nearestFood(w: World, x: number, y: number, maxD: number): number {
   return best
 }
 
-function aiThink(w: World, s: Wyrm, dt: number) {
+export function aiThink(w: World, s: Wyrm, dt: number) {
   s._wander -= dt
+  if (aiSafety(w, s)) return
+  aiForage(w, s)
+}
+// AI layers 1-2: the edge, then a body just ahead. True = it acted (steer set). Uses no rng.
+export function aiSafety(w: World, s: Wyrm): boolean {
   const distC = Math.hypot(s.x, s.y)
   // 1) the void edge — turn back toward centre before it's lethal (early, so it never gets cornered)
   if (distC > w.radius - 130) {
     s.target = Math.atan2(-s.y, -s.x)
     s.boosting = distC > w.radius - 70 && s.boost > 20
-    return
+    return true
   }
   // 2) a body just ahead? veer off it — the fix for spiralling into anyone (incl your own coil)
   const lx = s.x + Math.cos(s.angle) * AI_LOOK
@@ -365,14 +406,18 @@ function aiThink(w: World, s: Wyrm, dt: number) {
   if (blocked) {
     s.target = s.angle + (s.id % 2 ? 0.9 : -0.9) // veer a consistent way (no left-right jitter-spin)
     s.boosting = false
-    return
+    return true
   }
+  return false
+}
+// AI layers 3-4: food, else cruise. True = it went for food.
+export function aiForage(w: World, s: Wyrm): boolean {
   // 3) seek the nearest food across the wide Silt (wide range → far less aimless wandering)
   const fi = nearestFood(w, s.x, s.y, AI_FOOD_RANGE)
   if (fi >= 0) {
     s.target = Math.atan2(w.food[fi].y - s.y, w.food[fi].x - s.x)
     s.boosting = w.food[fi].kind === 'seed' && s.boost > 40 && w.rng() < 0.02
-    return
+    return true
   }
   // 4) nothing to chase, nothing in the way → cruise mostly STRAIGHT: tiny nudges held for seconds,
   // so a rival crosses open Silt in long lines instead of grinding itself into the classic death circle
@@ -381,6 +426,7 @@ function aiThink(w: World, s: Wyrm, dt: number) {
     s.target = s.angle + (w.rng() - 0.5) * 0.45
     s._wander = 1.6 + w.rng() * 2.2
   }
+  return false
 }
 
 function eatFoodNear(w: World, s: Wyrm, seedEls?: Element[]): { ate: number; seed: boolean; motes: number; gain: number } {
@@ -449,10 +495,10 @@ export function tick(w: World, dt: number): TickEvents {
 
   for (const s of w.wyrms) {
     if (!s.alive) continue
-    if (!s.isPlayer) aiThink(w, s, dt)
+    if (!s.isPlayer) { if (w.life) w.life.think(w, s, dt); else aiThink(w, s, dt) }
 
-    // turn + move
-    const tn = easeTurn(s.angle, s.angVel, s.target, dt)
+    // turn + move (M544 s5 life game: the top rate shrinks with size, coil buys it back)
+    const tn = easeTurn(s.angle, s.angVel, s.target, dt, w.life ? w.life.turnCap(w, s) : TURN_RATE)
     s.angle = tn.angle; s.angVel = tn.vel
     const canBoost = s.boosting && s.mass > BASE_MASS + 2 && (s.surging ? s.boost > 0 : s.boost >= BOOST_MIN_START)
     s.surging = canBoost
@@ -486,6 +532,7 @@ export function tick(w: World, dt: number): TickEvents {
       s.mass = Math.max(BASE_MASS, s.mass - metabRate(s.mass, s.hunger, canBoost) * dt)
       if (s.mass <= BASE_MASS + 0.01) s.element = (s.isPlayer && w.niche) || null // reverted to blank (a life keeps its niche)
     }
+    if (w.life) w.life.drain(w, s, dt) // M544 s5: a grey patch sublimates you while you stay (stasis does not hold it off)
 
     // the swallow: bulges ride down the body; one that reaches the tail lands its mass in `grown`.
     // Shrinking (metabolism) shows at once — `grown` never sits above `mass`.
@@ -536,6 +583,13 @@ export function tick(w: World, dt: number): TickEvents {
       if (s.isPlayer) { ev.died = true; ev.cause = 'edge' }
       continue
     }
+    // M544 s5: a head on a sleeping giant is a fall (canon: a headlong hit with anything larger)
+    if (w.life && w.life.strikes(w, s)) {
+      s.alive = false
+      burst(w, s)
+      if (s.isPlayer) { ev.died = true; ev.cause = 'giant' }
+      continue
+    }
     for (const o of w.wyrms) {
       if (o === s || !o.alive) continue
       if (hitsBody(o, s.x, s.y, headR(s))) {
@@ -554,7 +608,7 @@ export function tick(w: World, dt: number): TickEvents {
   const aiAlive = w.wyrms.filter((s) => !s.isPlayer && s.alive).length
   if (aiAlive < 6 && w.rng() < 0.04) w.wyrms.push(spawnWyrm(w, false))
   const foodGoal = foodTarget(w.radius)
-  if (w.food.length < foodGoal) scatterFood(w, Math.min(24, foodGoal - w.food.length))
+  if (w.food.length < foodGoal) { const f0 = w.food.length; scatterFood(w, Math.min(24, foodGoal - w.food.length)); if (w.life) w.life.restock(w, f0) }
 
   const p = player(w)
   if (!p || !p.alive) w.state = 'over'

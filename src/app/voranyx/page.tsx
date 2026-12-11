@@ -53,13 +53,15 @@ import HomeScreen from './HomeScreen' // M544 home: the amber den replaces the s
 import WheelScreen from './WheelScreen' // M544 s4
 import { load as loadLives, save as saveLives, hatch as hatchLife, endRunReturn, endRunFall, type Account, type MemorialCard } from './lib/lives'
 import { diveOf, newRun, feed, returnShown, returnIn, startSink, sinkDone, sinkProgress, resultOf, runPips, runSeconds, causeOf, type LifeRun } from './lib/life-run'
-import { buy as buyNode, shedId } from './lib/wheel'
+import { buy as buyNode, coilId, shedId } from './lib/wheel'
 import { countdownLine, line } from './lib/lines'
 import { sfx } from './lib/sfx'
 import { isNewBest, ringNear } from '@/lib/arcade/sfx-takes'
 import { ELEM_COLOR, BLANK, HOT, SKELETON, SKINS, DEFAULT_SKIN, elementColor, skinById, markingFor, type Marking, type Skin } from './lib/serpent'
 import { drawSerpent } from './lib/serpent-draw'
 import { lifeLook, type LifeLook } from './lib/stage-looks'
+import { drawSilt } from './lib/silt-draw'
+import { stage as siltStage, type Arch } from './lib/silt'
 import { drawLookSheet } from './lib/stage-sheet'
 import { SKIN_TIERS, loadTop, loadSkin, saveSkin, isUnlocked, recordPeak, loadStreak, recordRunDay } from './lib/progress'
 import { dailySeed, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '@/lib/arcade/daily'
@@ -435,11 +437,12 @@ export default function VoranyxPage() {
         lifeRunRef.current = { ...r, t0: r.t0 - sec }
         return true
       }
-      hook.__vxLifeShed = (slot: number, n: number) => {
+      hook.__vxLifeShed = (slot: number, n: number, coil = 0) => {
         const a = acctRef.current, l = a?.slots[slot]
         if (!a || !l || lifeRunRef.current) return false
         let wh = { ...l.wheel, points: l.wheel.points + 999 }
         for (let s = 1; s <= n; s++) for (let k = 0; k < 3; k++) { const b = buyNode(wh, shedId(wh.niche, s)); if (!b.ok) return b.why; wh = b.w }
+        for (let c = 0; c < coil; c++) { const b = buyNode(wh, coilId(wh.niche, c < 3 ? 1 : 2)); if (!b.ok) return b.why; wh = b.w } // s5: coil levels
         wh = { ...wh, points: l.wheel.points }
         const slots = a.slots.slice(); slots[slot] = { ...l, wheel: wh }
         const a1 = { ...a, slots }
@@ -454,6 +457,42 @@ export default function VoranyxPage() {
         const slots = a.slots.slice(); slots[slot] = { ...l, wheel: wh }
         const a1 = { ...a, slots }
         saveLives(localStorage, a1); acctRef.current = a1; setAcct(a1)
+        return true
+      }
+      // M544 s5: the solo Silt. What is laid + who acted; stage an archetype's trigger; a hard turn (stasis); your head on a
+      // sleeping giant / into a grey patch
+      hook.__vxSilt = () => {
+        const w = worldRef.current, p = w && player(w)
+        if (!w?.silt) return null
+        const arch: Record<string, number> = {}
+        for (const s of w.wyrms) if (!s.isPlayer && s.alive && s.arch) arch[s.arch] = (arch[s.arch] ?? 0) + 1
+        const inGrey = !!p && w.silt.grey.some((g) => Math.hypot(p.x - g.x, p.y - g.y) < g.r)
+        return { grey: w.silt.grey.length, giants: w.silt.giants.length, acts: { ...w.silt.acts }, arch, coil: w.coil ?? 0, mass: p?.mass ?? 0, alive: !!p?.alive, inGrey, youStruck: !!w.silt.youStruck, t: w.t }
+      }
+      hook.__vxStage = (arch: Arch | 'fall') => { const w = worldRef.current; if (!w) return null; probedRef.current = true; return siltStage(w, arch) }
+      hook.__vxTurnTest = () => {
+        const w = worldRef.current, p = w && player(w)
+        if (!w || !p) return false
+        probedRef.current = true
+        p.stasisT = 60; p.target = p.angle + 2.4
+        return true
+      }
+      hook.__vxOnGiant = (off = 0) => { // off > 0: alive beside the coil, heading along it (a look shot)
+        const w = worldRef.current, p = w && player(w), g = w?.silt?.giants[0]
+        if (!w || !p || !g) return false
+        probedRef.current = true
+        const a = Math.atan2(g.trail[41] - g.cy, g.trail[40] - g.cx)
+        p.x = g.trail[40] + Math.cos(a) * off; p.y = g.trail[41] + Math.sin(a) * off; p.trail = [p.x, p.y]
+        if (off) { p.angle = p.target = a + Math.PI / 2; p.angVel = 0; p.stasisT = 30 }
+        camRef.current = { x: p.x, y: p.y }
+        return true
+      }
+      hook.__vxIntoGrey = () => {
+        const w = worldRef.current, p = w && player(w), g = w?.silt?.grey[0]
+        if (!w || !p || !g) return false
+        probedRef.current = true
+        p.x = g.x - g.r * 0.9; p.y = g.y; p.trail = [p.x, p.y]; p.angle = p.target = 0; p.angVel = 0; p.stasisT = 0
+        camRef.current = { x: p.x, y: p.y }
         return true
       }
       hook.__vxGiant = (mass: number) => {
@@ -862,6 +901,7 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: numbe
   ctx.fillStyle = 'rgba(10,4,18,0.66)'
   ctx.fill('evenodd')
   ctx.restore()
+  if (w.silt) drawSilt(ctx, w.silt, toX, toY, zoom, t, cw, ch) // M544 s5: grey patches + sleeping giants (life game only)
 
   const bw0 = 40 // cull margin for the fallen
   // food
