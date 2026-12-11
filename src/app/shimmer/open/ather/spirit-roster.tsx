@@ -20,8 +20,8 @@ export { PARTY_FULL_LINE }
 const L = PARTY_UI
 
 const EMPTY: readonly string[] = []
-/** M542 s1: `focus` = the spirit picked on the grimoire's bed grid: her row is lit and scrolled into view (the party panel opened on her). */
-export function SpiritRoster({ onClose, focus }: { onClose: () => void; focus?: string }) {
+/** M542 s3: `rule` = the thin divider on top (the book face's roster sits under the pages; the grimoire's party view has none). M542 s1: `focus` = the spirit picked on the grimoire's bed grid: her row is lit and scrolled into view (the party panel opened on her). */
+export function SpiritRoster({ onClose, focus, rule = true }: { onClose: () => void; focus?: string; rule?: boolean }) {
   const on = useSpiritsDev()
   const focusRow = useRef<HTMLDivElement>(null)
   useEffect(() => { focusRow.current?.scrollIntoView({ block: 'nearest' }) }, [focus])
@@ -36,7 +36,7 @@ export function SpiritRoster({ onClose, focus }: { onClose: () => void; focus?: 
   const rows = beds.flatMap(bed => [bed, ...all.filter(([k]) => homeOf(k) === bed)] as const)
   const live = new Set(liveSpirits().map(s => s.id))
   return (
-    <div data-roster style={{ display: 'grid', gap: 6, borderTop: `1px solid ${H.inkSoft}33`, paddingTop: 10 }}>
+    <div data-roster data-roster-rule={rule ? '1' : '0'} style={{ display: 'grid', gap: 6, ...(rule ? { borderTop: `1px solid ${H.inkSoft}33`, paddingTop: 10 } : null) }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <span style={{ fontWeight: 700 }}>{L.party}</span>
         <span data-party-count={party.length} style={{ fontSize: 13, color: H.inkSoft, fontVariantNumeric: 'tabular-nums' }}>{party.length} / {PARTY_MAX}</span>

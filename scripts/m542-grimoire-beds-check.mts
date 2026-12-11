@@ -96,6 +96,9 @@ try {
   ok(s.view === 'party' && !!focus && focus.id === 'pb' && focus.seen, `3. the party panel opened focused on her (${s.view}, ${JSON.stringify(focus)})`)
   ok(focus?.rows === 3, `3. the party panel lists every spirit (${focus?.rows})`)
   await shot('c-party')
+  // s3 (review 12-11): no stray rule above 'Party' in the grimoire's party view
+  const rule = await p.evaluate(() => { const e = document.querySelector('[data-grimoire-v2] [data-roster]'); return e ? getComputedStyle(e).borderTopWidth + ' ' + getComputedStyle(e).borderTopStyle : 'none' })
+  ok(/^0px|none$/.test(rule) && !rule.includes('solid'), `3. s3: no divider line above 'Party' in the party view (border-top: ${rule})`)
   // 4. the empty bed
   ok(await click('[data-bed-orb="pc"]'), '4. clicked orb 3')
   s = await state()
@@ -105,6 +108,11 @@ try {
   s = await state()
   ok(s.view === 'journal' && !!(await centre('[data-journal-placeholder]')), `5. the tablet takes over the centre (${s.view})`)
   await shot('d-tablet')
+  // s3 (review 12-11): the tablet icon = a carved slab, not an ID card: no circle (avatar), wider than tall, rune marks drawn
+  const icon = await p.evaluate(() => { const e = document.querySelector('[data-act="grimoire-tablet"] svg'); if (!e) return null; const r = e.getBoundingClientRect()
+    return { circles: e.querySelectorAll('circle, ellipse').length, w: Math.round(r.width), h: Math.round(r.height), slab: !!e.matches('[data-tablet-icon]'), marks: e.querySelectorAll('g path').length, x: r.x, y: r.y } })
+  ok(!!icon && icon.slab && icon.circles === 0 && icon.w > icon.h && icon.marks >= 6, `5. s3: tablet icon = a squat carved slab (no circle, w > h, rune marks): ${JSON.stringify(icon)}`)
+  if (icon) { try { await p.screenshot({ path: `${out}/e-tablet-icon-1x.png`, type: 'png', clip: { x: icon.x - 14, y: icon.y - 10, width: icon.w + 28, height: icon.h + 20 } }) } catch { /* slow frame */ } }
   // 6. close
   await p.keyboard.press('Escape'); await sleep(800)
   ok(!(await centre('[data-grimoire-v2]')), '6. Esc closes the grimoire')
@@ -112,5 +120,5 @@ try {
   ok(errs.length === 0, `0 page errors (${errs.join(' | ')})`)
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
 await br.close()
-console.log(fails ? `FAIL (${fails})` : 'PASS: M542 s1 grimoire by bed at 1280 (non-owner, ?grimoire=2): bed 1 first, orbs zigzag under the tablet, bed switching lights the bed in the world, a spirit opens the party on her, the tablet takes the centre')
+console.log(fails ? `FAIL (${fails})` : 'PASS: M542 s1-s3 grimoire by bed at 1280 (non-owner, ?grimoire=2): bed 1 first, orbs zigzag under the tablet, bed switching lights the bed in the world, a spirit opens the party on her, the tablet takes the centre')
 process.exit(fails ? 1 : 0)

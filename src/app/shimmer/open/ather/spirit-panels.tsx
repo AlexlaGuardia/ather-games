@@ -268,14 +268,23 @@ function GrimoireTab({ on, out, label, act, bed, n, onClick, children }: { on: b
     {children}
   </button>
 }
-/** M542 s2: the grimoire = a stone TABLET (a thick slab, bevelled border, carved lines), not a page. */
+/** M542 s3: the grimoire = a squat stone TABLET seen a little from the side: wider than tall, flat top with chipped corners (an
+ *  arched top read as a headstone in s2, a rounded rect + circle + lines read as an ID card), chiselled bevel, carved rune marks
+ *  in two rows (angular strokes, no circle, no text-like lines) and faint grain. */
 function TabletIcon() {
-  return <svg width={40} height={46} viewBox="0 0 40 46" aria-hidden="true">
-    <path d="M10 2h24l2 3v38l-2 2H10z" fill="#55524c" />{/* the slab's thickness, seen past its right edge */}
-    <rect x={4} y={2} width={28} height={41} rx={4} fill="#9d978b" stroke="#3e3a34" strokeWidth={1.8} />
-    <rect x={7.5} y={5.5} width={21} height={34} rx={2} fill="none" stroke="#7d776b" strokeWidth={1.2} />
-    <circle cx={18} cy={14} r={4.5} fill="none" stroke="#4a443b" strokeWidth={1.7} />
-    <path d="M11 24h14M11 29h14M11 34h9" stroke="#4a443b" strokeWidth={1.8} strokeLinecap="round" />
+  return <svg data-tablet-icon width={46} height={40} viewBox="0 0 46 40" aria-hidden="true">
+    <path d="M8 6 11 3h26l4 3 1 28-3 3H9l-2-3z" fill="#4c4842" transform="translate(2.5 2.5)" />{/* the slab's thickness */}
+    <path d="M4.5 9 9.5 3H37l4 3 .8 26-2.2 1.6-1.4 2.9H7.5l-3-3z" fill="#a39d90" stroke="#3a362f" strokeWidth={1.6} strokeLinejoin="round" />
+    <path d="M7 9.5 10.8 5.5h25.7l2.8 2.2.6 23" fill="none" stroke="#c9c3b5" strokeWidth={1.3} strokeLinecap="round" />{/* lit bevel */}
+    <path d="M39.9 31.7 37.6 34H9.3L7 31.8V7.5" fill="none" stroke="#7a7468" strokeWidth={1.3} strokeLinecap="round" />{/* shadowed bevel */}
+    <g fill="none" stroke="#3f3a32" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M11.5 10v8M11.5 10.5l3.5 2M11.5 13.8l3.5 2" /><path d="M21.5 11.5v6.5M21.5 13.5l-3-3M21.5 13.5l3-3" /><path d="M30.5 10v8M30.5 11.5l3 2.5-3 2.5" />
+      <path d="M11 22.5v6.5M17 22.5v6.5M11 22.5l6 6.5M17 22.5l-6 6.5" /><path d="M21.5 22.2l3 3.4-3 3.4-3-3.4z" /><path d="M30.5 22.5v6.5M30.5 22.5l3 2-3 2 3 2.5" />
+    </g>
+    <g stroke="#8d877a" strokeWidth={0.7} strokeLinecap="round" opacity={0.8}>{/* grain */}
+      <path d="M9 20.3h3.5M26 20.6h6M14 32h5M33 25.5h4M24.5 7.6h4" />
+    </g>
+    <path d="M35.8 13.5l2 1.8" stroke="#6b665b" strokeWidth={0.9} strokeLinecap="round" />{/* a crack */}
   </svg>
 }
 function GrimoireByBed({ onClose, footer, planters }: { onClose: () => void; footer: React.ReactNode; planters: readonly string[] }) {
@@ -311,7 +320,7 @@ function GrimoireByBed({ onClose, footer, planters }: { onClose: () => void; foo
         <div style={{ display: 'flex', gap: 14, alignItems: 'stretch' }}>
           <div data-grimoire-centre style={{ flex: 1, minWidth: 0, minHeight: 300, display: 'grid', alignContent: 'start', gap: 10 }}>
             {view.k === 'journal' && <div data-journal-placeholder style={{ display: 'grid', gap: 12 }}><BookPages /></div>}
-            {view.k === 'party' && <SpiritRoster onClose={onClose} focus={view.focus} />}
+            {view.k === 'party' && <SpiritRoster onClose={onClose} focus={view.focus} rule={false} />}
             {view.k === 'bed' && !picked && <div data-bed-none style={{ fontSize: 13, fontStyle: 'italic', color: H.inkFaint }}>{GRIMOIRE_BED_UI.noBeds}</div>}
             {view.k === 'bed' && picked && <>
               <div data-bed-view={picked} data-bed-n={n} data-bed-count={home.length} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
