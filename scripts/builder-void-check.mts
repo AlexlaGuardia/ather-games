@@ -10,12 +10,17 @@
 //   D. (prod) PUBLISH: the public wilds-edits carries the voids; a fresh keeper walks across where the void was: never falls, ends on
 //      the far side; the game's ground at P is the rim
 //   E. PAINT over the sealing neck, Publish: REFUSED, the status names the zone, live unchanged (nothing written)
-//   F. ALWAYS: roll back to the version live at the start (live byte-for-byte as it was), the draft put back; the Glade's + Nyx's
-//      drafts and live layers never changed. Brush disabled on the Glade with its note. 0 page errors.
-// ★ AFTER a prod run: the new files under world/builder/wilds/ (class 'data') must be committed (M94).
+//   F. ALWAYS: the REAL store (draft + live + versions of ather2, glade, nyx) byte-for-byte as at the start. Brush disabled on the
+//      Glade with its note. 0 page errors.
+// ★ M446 s42: READ ONLY against prod (ather.games is Alex's live save): the editor opens the v2 Wilds (map=ather2) and every
+//   save-builder call it makes is answered IN THE PAGE by a mock store (builder-fly's pattern): Save, Publish and the 409 land
+//   there, never on the real draft / live layer. The keeper tab (D) is served the mock's published layer at WILDS_EDITS_URL (the
+//   zone-wilds-nyx scratch-layer pattern). The mock refuses a publish the way the route does (voidGuard over the v2 data, 409 +
+//   its message), so E tests the editor's handling of a refusal, NOT the route's guard. A safety net rolls the real map back if its
+//   live version moved anyway (and fails).
 // SETUP: OWNER_KEY from .env or env (BOX; take the browser lock).
 //   npx tsx scripts/builder-void-check.mts [--url https://ather.games] [--out dir] [--local]   (--local: no publish, no keeper)
-import puppeteer, { type Browser, type Page } from 'puppeteer-core'
+import puppeteer, { type Browser, type Page, type HTTPRequest } from 'puppeteer-core'
 import { readFileSync, mkdirSync, existsSync } from 'node:fs'
 import { makeVoids, type IndexLike } from '../src/app/shimmer/open/ather/wilds-voids'
 import { paintVoids } from '../src/app/shimmer/open/ather/void-edits'
@@ -75,18 +80,39 @@ const bget = (map: string) => op.evaluate(async (m: string) => {
 const WM = 'ather2'
 const bpost = (body: Record<string, unknown>) => op.evaluate(async (b: Record<string, unknown>) => { const r = await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, j: await r.json() } }, { map: WM, ...body }) as Promise<{ status: number; j: Snap & { error?: string } }>
 const start = await bget(WM), gladeStart = await bget('glade'), nyxStart = await bget('nyx')
+const idx0 = { ather2: JSON.stringify(start?.index), glade: JSON.stringify(gladeStart?.index), nyx: JSON.stringify(nyxStart?.index) }
 ok(!!start && !!gladeStart && !!nyxStart, `owner: GET save-builder answers (wilds live v${start?.index.live ?? '-'}, ${start?.index.versions.length ?? '?'} versions)`)
 if (!start || !gladeStart || !nyxStart) { await br.close(); process.exit(1) }
 const liveRaw0 = { wilds: await pubRaw(WM), glade: await pubRaw('glade'), nyx: await pubRaw('nyx') }
 const liveV0 = start.index.live
-let published = false
+// ── the mock store (M446 s42): what the editor's save-builder calls see; the real store is never written ──
+const mock = { draft: start.draft as LayerJ, draftAt: start.draftAt, live: liveRaw0.wilds, index: JSON.parse(JSON.stringify(start.index)) as Snap['index'] }
+const mockSnap = (): Snap => ({ draft: mock.draft, draftAt: mock.draftAt, live: JSON.parse(mock.live), index: mock.index, state: 'mock' })
+const posts: string[] = []
+function mockReply(r: HTTPRequest) {
+  const json = (status: number, j: unknown) => r.respond({ status, contentType: 'application/json', body: JSON.stringify(j) })
+  if (r.method() !== 'POST') { const m = new URL(r.url()).searchParams.get('map'); if (m === WM) json(200, { map: WM, ...mockSnap() }); else r.continue(); return }
+  const b = JSON.parse(r.postData() ?? '{}'); posts.push(`${b.map}:${b.action}`)
+  if (b.map !== WM) { json(400, { error: `check mock: unexpected map ${b.map}` }); return }
+  if (b.action === 'draft') { mock.draft = b.layer; mock.draftAt = Date.now(); json(200, { ok: true, map: WM, ...mockSnap() }); return }
+  if (b.action === 'publish') {
+    const why = mock.draft.voids ? voidGuard(index, net, mock.draft.voids as any) : ''
+    if (why) { json(409, { error: why, refused: 'voids' }); return }
+    const v = Math.max(0, ...mock.index.versions.map(q => q.v)) + 1
+    mock.live = JSON.stringify(mock.draft); mock.index = { live: v, versions: [...mock.index.versions, { v, note: String(b.note ?? '') }] }
+    json(200, { ok: true, map: WM, ...mockSnap() }); return
+  }
+  json(400, { error: `check mock: action ${b.action} not mocked` })
+}
 
 let ed: Page | null = null
 async function openEditor(qs = '') {
   const p = await owner.newPage(); await p.setViewport({ width: 1280, height: 900 })
   p.on('pageerror', e => errs.push('editor: ' + String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
-  await p.goto(`${url}/shimmer/dev?mode=builder${qs}`, { waitUntil: 'load', timeout: 240000 })
+  await p.setRequestInterception(true)
+  p.on('request', (r: HTTPRequest) => { if (r.url().includes('/shimmer/save-builder')) mockReply(r); else r.continue() })
+  await p.goto(`${url}/shimmer/dev?mode=builder${qs || `&map=${WM}`}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction('window.__terrain?.ready === true', { timeout: 240000, polling: 500 })
   return p
 }
@@ -108,7 +134,7 @@ const lum = (c: number[] | null) => c ? 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 *
 try {
   // ── B. the draft field before ──
   ed = await openEditor()
-  ok((await T(ed, 'tile')) === 'first-wilds', `B. the builder opens the Wilds on first-wilds (${await T(ed, 'tile')})`)
+  ok((await T(ed, 'tile')) === 'first-wilds' && (await T(ed, 'map')) === WM, `B. the builder opens the v2 Wilds (${await T(ed, 'map')}) on first-wilds (${await T(ed, 'tile')})`)
   const o = await T(ed, 'origin'), lx = P.x - o.x, lz = P.z - o.z
   const before = await T(ed, 'voidAt', lx, lz), pxB = await tilePx(ed, P.x, P.z), hB = await T(ed, 'heightAt', lx, lz), hRim = await T(ed, 'heightAt', lx - P.ax * 34, lz - P.az * 34)
   await sleep(4000); const ovB = await ovVoidPx(ed)
@@ -128,17 +154,20 @@ try {
   ok(ovB > 0 && ovA < ovB, `C. overview: void pixels ${ovB} -> ${ovA}`)
   await ed.screenshot({ path: `${out}/2-erased.png` })
   ok(await T(ed, 'save'), 'C. Save')
-  const s1 = await bget(WM)
-  ok(!!s1?.draft.voids && Object.keys(s1.draft.voids).length === await T(ed, 'voidCells'), `C. the draft on disk carries ${Object.keys(s1?.draft.voids ?? {}).length} void cells`)
-  ok((await pubRaw(WM)) === liveRaw0.wilds, 'C. LIVE UNCHANGED after Save (players see nothing until Publish)')
+  const s1 = mockSnap()
+  ok(!!s1.draft.voids && Object.keys(s1.draft.voids).length === await T(ed, 'voidCells'), `C. the saved draft (mock store) carries ${Object.keys(s1.draft.voids ?? {}).length} void cells`)
+  ok(mock.live === liveRaw0.wilds && (await pubRaw(WM)) === liveRaw0.wilds, 'C. LIVE UNCHANGED after Save (mock + real: players see nothing until Publish)')
 
   // ── D. PUBLISH + a keeper walks across ──
   if (!LOCAL) {
-    ok(await T(ed, 'publish', 'check: builder-void-check erase'), 'D. Publish')
-    published = true
-    const L = JSON.parse(await pubRaw(WM)) as LayerJ
-    ok(!!L.voids && Object.keys(L.voids).length === Object.keys(s1!.draft.voids!).length, `D. the public wilds-edits carries the voids (${Object.keys(L.voids ?? {}).length} cells)`)
+    ok(await T(ed, 'publish', 'check: builder-void-check erase'), 'D. Publish (mock store)')
+    const L = JSON.parse(mock.live) as LayerJ
+    ok(!!L.voids && Object.keys(L.voids).length === Object.keys(s1.draft.voids!).length && (await pubRaw(WM)) === liveRaw0.wilds,
+      `D. the mock's live layer carries the voids (${Object.keys(L.voids ?? {}).length} cells); the REAL public layer unchanged`)
     const kc = await br.createBrowserContext(), kp = await kc.newPage(); await kp.setViewport({ width: 1100, height: 760 })
+    let served = 0   // the keeper reads the mock's published layer where the game reads the live one
+    await kp.setRequestInterception(true)
+    kp.on('request', r => { if (r.method() === 'GET' && r.url().includes(WILDS_EDITS_URL)) { served++; r.respond({ status: 200, contentType: 'application/json', body: mock.live }) } else r.continue() })
     kp.on('pageerror', e => errs.push('keeper: ' + String(e).slice(0, 200)))
     await kp.evaluateOnNewDocument('window.__name = (f) => f')
     await kp.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
@@ -151,7 +180,7 @@ try {
       await A('travel', { kind: 'waymark', w: { id: 'void-brush', tile: 'first-wilds', x: P.x - P.ax * 34, y: 0, z: P.z - P.az * 34, biome: 2, made: 0 } })
       await poll(async () => (await A('zone')) === 'wilds', 15000)
     }
-    ok((await A('zone')) === 'wilds', 'D. a fresh keeper in the Wilds')
+    ok((await A('zone')) === 'wilds' && served > 0, `D. a fresh keeper in the Wilds, served the mock's layer (${served} reads of ${WILDS_EDITS_URL})`)
     await sleep(6000)
     await kp.mouse.click(550, 380); await sleep(800)
     const yaw = Math.atan2(-P.ax, -P.az)
@@ -192,7 +221,7 @@ try {
   }
 
   // ── E. PAINT a seal: Publish refused, naming the zone ──
-  const liveMid = await pubRaw(WM), idxMid = (await bget(WM))!.index
+  const liveMid = mock.live, idxMid = mock.index
   const rev1 = await T(ed, 'voidRev')
   ok(await T(ed, 'voidStroke', seal.x - o.x, seal.z - o.z, 28, 1), `E. paint over the neck at (${seal.x}, ${seal.z})`)
   await ed.waitForFunction((r: number) => (window as any).__terrain.voidRev > r, { timeout: 120000, polling: 300 }, rev1)
@@ -200,8 +229,7 @@ try {
   await sleep(500)
   const st = await T(ed, 'status')
   ok(!okPub && /Publish refused/.test(st) && st.includes(seal.zone), `E. Publish REFUSED naming the zone: "${st}"`)
-  const idxAfter = (await bget(WM))!.index
-  ok((await pubRaw(WM)) === liveMid && idxAfter.versions.length === idxMid.versions.length, 'E. nothing written: live + history unchanged')
+  ok(mock.live === liveMid && mock.index.versions.length === idxMid.versions.length && posts.some(q => q === `${WM}:publish`), 'E. nothing written (mock): live + history unchanged')
   await ed.screenshot({ path: `${out}/4-refused.png` })
 
   // the Glade: brush disabled, one-line note
@@ -210,19 +238,20 @@ try {
   ok(g.dis === true && /no cloud voids/.test(g.note), `the Glade: void brush disabled, note "${g.note}"`)
   await gp.close()
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) } finally {
-  // ── F. put everything back ──
-  if (published && liveV0 !== null) {
+  // ── F. the REAL store as at the start (nothing reached it: the mock took every save) ──
+  ok(posts.length > 0 && posts.every(q => q.startsWith(`${WM}:`)), `F. the editor's ${posts.length} save-builder POSTs went to the mock store (${[...new Set(posts)].join(', ')})`)
+  const wNow = await bget(WM)
+  if (wNow && liveV0 !== null && wNow.index.live !== liveV0) {   // safety net: the real live version moved after all = put it back AND fail
     const r = await bpost({ action: 'rollback', v: liveV0 })
-    ok(r.status === 200, `F. rolled back to v${liveV0} (now v${r.j.index?.live})`)
+    ok(false, `F. REAL live moved v${liveV0} -> v${wNow.index.live}: rolled back (${r.status}, now v${r.j.index?.live})`)
   }
-  const r2 = await bpost({ action: 'draft', layer: start.draft })
-  ok(r2.status === 200, 'F. the Wilds draft put back')
   const end = { wilds: await pubRaw(WM), glade: await pubRaw('glade'), nyx: await pubRaw('nyx') }
   ok(end.wilds === liveRaw0.wilds, `F. Wilds live layer byte-for-byte as at the start (${end.wilds.length} bytes)`)
   ok(end.glade === liveRaw0.glade && end.nyx === liveRaw0.nyx, 'F. Glade + Nyx live layers unchanged')
   const ge = await bget('glade'), ne = await bget('nyx'), we = await bget(WM)
   ok(JSON.stringify(ge?.draft) === JSON.stringify(gladeStart.draft) && JSON.stringify(ne?.draft) === JSON.stringify(nyxStart.draft), 'F. Glade + Nyx drafts unchanged')
-  ok(JSON.stringify(we?.draft) === JSON.stringify(start.draft), 'F. Wilds draft as at the start')
+  ok(JSON.stringify(we?.draft) === JSON.stringify(start.draft) && JSON.stringify(we?.draftAt) === JSON.stringify(start.draftAt), 'F. the REAL ather2 draft as at the start (layer + its time)')
+  ok(JSON.stringify(we?.index) === idx0.ather2 && JSON.stringify(ge?.index) === idx0.glade && JSON.stringify(ne?.index) === idx0.nyx, 'F. version histories of ather2, glade, nyx unchanged')
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
   await br.close()
   console.log(fails ? `FAIL ${fails}` : 'ALL PASS')

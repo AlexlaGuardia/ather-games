@@ -186,7 +186,14 @@ try {
         ok(!!cb.ov && cb.ov.pois === wantP && cb.ov.roads === wantR, `${m}: marks + O: overview ${cb.ov?.pois}/${wantP} pins (${d.pois} overlay - its ${d.st} settlement pins + ${w.pois} marks) + ${cb.ov?.roads}/${wantR} lines`)
         const labs = await p.evaluate(() => [...document.querySelectorAll('[data-testid="ov-overview"] text')].map(t => t.textContent)) as string[]
         const tally = Object.entries(labs.reduce((a, t) => ({ ...a, [t!]: (a[t!] ?? 0) + 1 }), {} as Record<string, number>)).filter(([, n]) => n > 1)
-        console.log(`  info: marks + O overview labels ${labs.length} (O alone cap 16); repeated: ${tally.map(([t, n]) => `"${t}" x${n}`).join(', ') || 'none'}`)
+        console.log(`  info: marks + O overview labels ${labs.length}; repeated: ${tally.map(([t, n]) => `"${t}" x${n}`).join(', ') || 'none'}`)
+        // M446 s42: the overview stays readable with both on: the marks' gate pins are unlabelled specks there (labelled in the tile
+        // view + Fly), so the cap the O overlay alone keeps (16) holds; the gate count is derived from the marks list (one per gated mark)
+        const gs = await p.evaluate(() => [...document.querySelectorAll('[data-testid="ov-overview"] [data-poi="gate"]')].map(g => ({ minor: g.getAttribute('data-minor') === '1', text: !!g.querySelector('text') }))) as { minor: boolean; text: boolean }[]
+        const wantG = v2Marks.filter(q => q.gate).length
+        ok(gs.length === wantG && wantG > 0 && gs.every(g => g.minor && !g.text), `${m}: marks + O: the ${gs.length}/${wantG} gate pins are unlabelled overview specks (${gs.filter(g => g.minor && !g.text).length} speck)`)
+        ok(labs.length > 0 && labs.length <= 16 && !labs.includes('gate') && labs.includes(sp.name), `${m}: marks + O overview declutter: ${labs.length} labels (1..16), none 'gate', "${sp.name}" labelled`)
+        await p.screenshot({ path: `${out}/${m}-marks-o.png`, fullPage: true })
         await p.keyboard.press('KeyO')
         await p.waitForFunction('window.__terrain?.overlay?.on === false', { timeout: 30000, polling: 200 }).catch(() => {})
         await sleep(800)

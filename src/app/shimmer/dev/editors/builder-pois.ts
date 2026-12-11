@@ -21,7 +21,10 @@ import type { RegionMeta } from '../../open/region'
 import { isPitstop } from '../../open/continent/pitstops'
 
 export type PoiKind = 'settlement' | 'fair' | 'arrival' | 'neck' | 'crossing' | 'moonwell' | 'gate' | 'garden' | 'folk' | 'lot' | 'stop' | 'place' | 'shop' | 'zone'   // zone: M84 s1 building zones (world/builder-zones.ts), drawn on this overlay
-export interface Poi { kind: PoiKind; name: string; x: number; z: number }
+export interface Poi { kind: PoiKind; name: string; x: number; z: number
+  /** M446 s42: an overview-only speck (small, faint, unlabelled there) whatever its kind; the tile view + Fly draw it full size with
+   *  its label (the settlement marks' gate pins: twelve 'gate' words crowded the whole-map overview) */
+  minor?: true }
 export interface OvRoad { kind: string; pts: [number, number][]; /** M237 s4: a Wilds path's ends `a>b` (checks read it) */ id?: string }
 /** M328: a building's footprint (closed: the last corner joins the first), tagged with its place id */
 export interface OvOutline { kind: 'building' | 'station'; place: string; pts: [number, number][] }
@@ -38,6 +41,8 @@ export const OVERVIEW_LABEL: ReadonlySet<PoiKind> = new Set(['settlement', 'fair
 /** M105 s2: kinds drawn as small faint unlabelled specks in the overview (the Wilds has ~175 void crossings; Nyx ~140 shop doors).
  *  The tile view and Fly still draw them full size with their labels. */
 export const OVERVIEW_MINOR: ReadonlySet<PoiKind> = new Set(['neck', 'crossing', 'shop'])
+/** is this POI a speck in the overview (a minor kind, or flagged minor itself, M446 s42) */
+export const overviewMinor = (p: Poi) => OVERVIEW_MINOR.has(p.kind) || p.minor === true
 /** overview label priority (lower = placed first, wins a collision) */
 const LABEL_RANK: Partial<Record<PoiKind, number>> = { arrival: 0, fair: 0, settlement: 1, moonwell: 1, gate: 2, stop: 2, zone: 3, garden: 4, place: 5 }
 /** the overview's label text: the arrival's long name shortens (the tile view + Fly keep the full one) */
@@ -51,7 +56,7 @@ const SPOTS: readonly OvLabel[] = [{ dx: 4, dy: 3, anchor: 'start' }, { dx: -4, 
  *  overlaps no label already placed; with none free it is dropped. One entry per POI (null = no label). */
 export function overviewLabels(pois: readonly Poi[], mPerPx: number): (OvLabel | null)[] {
   const out: (OvLabel | null)[] = pois.map(() => null), placed: [number, number, number, number][] = []
-  const order = pois.map((p, i) => i).filter(i => OVERVIEW_LABEL.has(pois[i].kind))
+  const order = pois.map((p, i) => i).filter(i => OVERVIEW_LABEL.has(pois[i].kind) && !pois[i].minor)
     .sort((a, b) => (LABEL_RANK[pois[a].kind] ?? 9) - (LABEL_RANK[pois[b].kind] ?? 9) || a - b)
   for (const i of order) {
     const p = pois[i], w = overviewLabelText(p).length * 5.6

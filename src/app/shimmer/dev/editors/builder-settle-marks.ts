@@ -41,13 +41,13 @@ export function settleMarks(net: Network | null): SettleMark[] {
 }
 
 /** the marks as overlay shapes: the ring (three close lines, so it reads bold from Fly height; none for a painted city), a named pin,
- *  a gate pin + a small ring */
+ *  a gate pin + a small ring (M446 s42: the gate pin is an unlabelled speck on the whole-map overview, labelled in the tile view + Fly) */
 export function settleMarksOverlay(marks: readonly SettleMark[]): Overlay {
   const pois: Poi[] = [], roads: OvRoad[] = []
   for (const m of marks) {
     if (!m.painted) for (const d of [0, 0.8, 1.6]) roads.push({ kind: RING_KIND, id: m.id, pts: ringPts(m.x, m.z, m.r - d) })
     pois.push({ kind: 'settlement', name: m.name, x: m.x, z: m.z })
-    if (m.gate) { pois.push({ kind: 'gate', name: GATE_LABEL, x: m.gate.x, z: m.gate.z }); roads.push({ kind: RING_KIND, id: `${m.id}:gate`, pts: ringPts(m.gate.x, m.gate.z, 4, 24) }) }
+    if (m.gate) { pois.push({ kind: 'gate', name: GATE_LABEL, x: m.gate.x, z: m.gate.z, minor: true }); roads.push({ kind: RING_KIND, id: `${m.id}:gate`, pts: ringPts(m.gate.x, m.gate.z, 4, 24) }) }
   }
   return { pois, roads }
 }

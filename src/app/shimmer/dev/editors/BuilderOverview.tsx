@@ -4,7 +4,7 @@
 // the tile view sculpts + the draft's edits; the open tile outlined; click a tile to open it. Redrawn when the tile changes and
 // after each stroke / undo (rev), not per brush tick. Pure half: builder-overview.ts.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { POI_COLOR, ROAD_COLOR, OVERVIEW_MINOR, overviewLabels, overviewLabelText, type Overlay } from './builder-pois'
+import { POI_COLOR, ROAD_COLOR, overviewMinor, overviewLabels, overviewLabelText, type Overlay } from './builder-pois'
 import { BAND_MAP_ALPHA, bandsDataURL, type BandGrid, type BandId } from '../../open/ather/bands'   // M395 s0
 import { TILE_M } from '../../open/ather/wilds-world'
 import { overviewLayout, overviewHeights, overviewRGBA, tileAtPixel, tileBox, type OvTile, type OvSource } from './builder-overview'
@@ -116,8 +116,8 @@ export default function BuilderOverview({ tiles, tile, onPick, source, edits, wa
               {/* M105 s2: minor kinds (crossings, necks, shop doors) first as faint specks, the major POIs on top; labels decluttered */}
               {(() => {
                 const lab = overviewLabels(overlay.data.pois, m)
-                const idx = overlay.data.pois.map((_, k) => k).sort((a, b) => +!OVERVIEW_MINOR.has(overlay.data.pois[a].kind) - +!OVERVIEW_MINOR.has(overlay.data.pois[b].kind))
-                return idx.map(k => { const p = overlay.data.pois[k], minor = OVERVIEW_MINOR.has(p.kind)
+                const idx = overlay.data.pois.map((_, k) => k).sort((a, b) => +!overviewMinor(overlay.data.pois[a]) - +!overviewMinor(overlay.data.pois[b]))
+                return idx.map(k => { const p = overlay.data.pois[k], minor = overviewMinor(p)   // M446 s42: + the marks' gate pins
                   return (
                     <g key={k} data-poi={p.kind} data-name={p.name} data-x={p.x} data-z={p.z} data-minor={minor ? '1' : undefined}>
                       {minor

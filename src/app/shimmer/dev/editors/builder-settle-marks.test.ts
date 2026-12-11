@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { SETTLEMENT_R, type Network } from '../../open/ather/network'
 import { BRIGHTSTEAD_AT, BRIGHTSTEAD_RING, GATE_R, allGates } from '../../open/ather/settlement-gates'
 import { settleMarks, settleMarksOverlay, withMarks, ringPts, RING_KIND, GATE_LABEL, hereAt, hereLabel, overlaps } from './builder-settle-marks'
-import { lineColor, ROAD_COLOR, type Overlay } from './builder-pois'
+import { lineColor, ROAD_COLOR, overviewLabels, overviewMinor, type Overlay } from './builder-pois'
 
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('✗ ' + m) } }
@@ -47,6 +47,15 @@ ok(r.every(([x, z]) => Math.abs(Math.hypot(x - 10, z - 20) - 45) < 1e-9), 'ring 
 const ov = settleMarksOverlay(marks)
 ok(ov.pois.filter(p => p.kind === 'settlement').length === marks.length, 'one named pin per mark')
 ok(ov.pois.filter(p => p.kind === 'gate' && p.name === GATE_LABEL).length === marks.length, 'one gate pin per mark')
+// M446 s42: on the whole-map overview the gate pins are unlabelled specks (marks + O drew 22 labels, 'gate' x9); names keep theirs
+{
+  const OV = withMarks({ pois: [{ kind: 'arrival', name: 'arrival', x: 0, z: 0 }], roads: [] }, ov)!, L = overviewLabels(OV.pois, 1)
+  ok(ov.pois.filter(p => p.kind === 'gate').every(p => p.minor === true && overviewMinor(p)), 'every gate pin is an overview speck (minor)')
+  ok(ov.pois.filter(p => p.kind === 'settlement').every(p => !p.minor && !overviewMinor(p)), 'no name pin is a speck')
+  ok(OV.pois.every((p, k) => !(p.kind === 'gate' && L[k])), 'no gate pin labelled on the overview')
+  ok(OV.pois.some((p, k) => p.kind === 'settlement' && L[k]), 'settlement names still labelled on the overview')
+  ok(overviewLabels([{ kind: 'gate', name: 'gate', x: 0, z: 0 }], 1)[0] !== null, "a plain gate POI (the Glade's) keeps its overview label")
+}
 // M438 fix (Alex 12-06 "i dont think we need the big circle"): Brightstead's footprint is his paint: NO ring drawn over it
 ok(marks[0].painted === true && marks.slice(1).every(m => !m.painted), 'Brightstead (only) is a painted city')
 ok(!ov.roads.some(q => q.kind === RING_KIND && q.id === 'brightstead'), 'no ring line drawn round Brightstead')
