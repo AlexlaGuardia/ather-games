@@ -44,7 +44,7 @@ export interface SerpentTint {
 }
 
 const LONG_BODY = 120 // beads: past this the glows are plain strokes, not blurs
-const AURA_BEADS = 48 // M556 s1: the beads behind the head a big worm's aura lights; s3: 90 -> 60, plain strokes (the s2 disks every 13th read scalloped); s4: 48, soft stamps
+const AURA_BEADS = 36 // M556 s1: the beads behind the head a big worm's aura lights; s3: 90 -> 60, plain strokes (the s2 disks every 13th read scalloped); s4: 48, soft stamps; s5b (edesk fps): 36
 const AURA_STEP = 4 // s4 (edesk fps): an aura stamp every 4th bead (~1.1 bw apart at run spacing, under the 1.2-1.45 bw reach: no ripple)
 // s4: the aura's falloff (offset from the spine as a share of auraR -> the colour's alpha): bright at the spine, ~0.6 at
 // the body's edge, 0 at auraR; and the head stamp's alpha (stamps overlap ~3 deep, each fainter tailward)
@@ -54,8 +54,9 @@ const AURA_A = 0.2
 // HALO_W nested round strokes, widest first, each HALO_K of the old alpha. Overlapped they ramp the light from the old
 // alpha at the body's edge down to 0 at 2 bw, a step a fifth of the old edge; same light in all (the band's total) and
 // no blur (a long body's blur is the frame's main cost)
-export const HALO_W = [2.05, 1.8, 1.55, 1.3, 1.08] as const
-export const HALO_K = 0.25
+// s5b (edesk fps 25.8% with 5 strokes): 4 strokes, each a little brighter (same light at the edge, one less full-body pass)
+export const HALO_W = [1.95, 1.65, 1.35, 1.08] as const
+export const HALO_K = 0.3
 const GLOW_R = 0.62, GLOW_A = 0.2 // s4: the short-body soft glow reaches 0.62 x the old stroke width from the spine (about where its hard edge sat + a fade)
 function spinePath(ctx: CanvasRenderingContext2D, pts: number[], step = 1) {
   ctx.beginPath(); ctx.moveTo(pts[0], pts[1])

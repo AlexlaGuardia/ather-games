@@ -109,15 +109,15 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
     const sa = stops.map((x) => +x.slice(x.lastIndexOf(',') + 1, -1)), so = stops.map((x) => +x.split(':')[1])
     ok(`aura: the falloff fades smoothly to 0 at its edge (${sa.join(' ')})`, so[0] === 0 && so[so.length - 1] === 1 && sa[sa.length - 1] === 0 && sa.every((v, i) => i === 0 || v < sa[i - 1]) && stops.length >= 4)
     const rect = (c: string[]) => c.filter((x) => x.startsWith('fillRect(')).length
-    ok(`aura: stamped on every 4th of the front 48 beads (${rect(a2) - rect(a1)} stamps), not the whole body`, rect(a2) - rect(a1) === 13)
+    ok(`aura: stamped on every 4th of the front 36 beads (${rect(a2) - rect(a1)} stamps), not the whole body`, rect(a2) - rect(a1) === 10)
     const al = a2.filter((x, i) => x.startsWith('globalAlpha=') && a2[i + 1]?.startsWith('fillRect(')).map((x) => +x.split('=')[1])
-    ok(`aura: each stamp fainter tailward (${al[0]} -> ${al[al.length - 1]})`, al.length === 13 && al.every((v, i) => i === 0 || v < al[i - 1]) && al[al.length - 1] < al[0] * 0.05)
+    ok(`aura: each stamp fainter tailward (${al[0]} -> ${al[al.length - 1]})`, al.length === 10 && al.every((v, i) => i === 0 || v < al[i - 1]) && al[al.length - 1] < al[0] * 0.05)
     const bw = 28, wide = (c: string[]) => c.filter((x) => x.startsWith('lineWidth=') && +x.split('=')[1] > bw * 2.7).length
     ok('aura: no wide nested strokes (their edges read as slabs)', wide(a2) === wide(a1))
     const R = (m: number) => { const c = draw(sizeTier(m), { pts: longPts }).calls.find((x) => x.startsWith('createRadialGradient'))!; return +c.slice(0, -1).split(',').pop()! / bw }
     ok(`aura: narrower from 3k (reach ${R(2000).toFixed(2)} -> ${R(3000).toFixed(2)} -> ${R(5000).toFixed(2)} body widths)`, R(3000) < R(2000) && R(5000) <= R(3000) && R(3000) <= 1.25 && R(2000) <= 1.5)
     const off = draw(sizeTier(2000), { pts: longPts.map((v, i) => i % 3 === 0 ? v + 5000 : v) }).calls
-    ok('aura: off-screen stamps are skipped', rect(off) < rect(a2) - 10)
+    ok('aura: off-screen stamps are skipped', rect(off) <= rect(a2) - 10)
   }
   // s4 (review: 5000 barely stepped up from 4000 but for the crest): past 3k the tier-3 features keep growing to the cap
   {
