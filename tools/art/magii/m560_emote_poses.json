@@ -1,0 +1,217 @@
+[
+ {
+  "out": "happy",
+  "glb": "public/open/spirits/manalotl-rigged.glb",
+  "clip": "sit",
+  "t": 0.3,
+  "res": 384,
+  "rot": [
+   [
+    "b_head",
+    "Z",
+    30
+   ],
+   [
+    "b_head",
+    "X",
+    -25
+   ],
+   [
+    "b_frill_l",
+    "Z",
+    25
+   ],
+   [
+    "b_frill_r",
+    "Z",
+    -25
+   ]
+  ],
+  "az": 5
+ },
+ {
+  "out": "laugh",
+  "glb": "public/open/spirits/croakling-rigged.glb",
+  "clip": "idle",
+  "t": 0.3,
+  "res": 384,
+  "rot": [
+   [
+    "b_head",
+    "X",
+    -32
+   ],
+   [
+    "b_arm_l",
+    "Z",
+    40
+   ],
+   [
+    "b_arm_r",
+    "Z",
+    -40
+   ]
+  ],
+  "scale": [
+   [
+    "b_throat",
+    1.6
+   ]
+  ]
+ },
+ {
+  "out": "sad",
+  "glb": "public/open/spirits/lepara-rigged.glb",
+  "clip": "sit",
+  "t": 0.3,
+  "res": 384,
+  "rot": [
+   [
+    "b_head",
+    "X",
+    28
+   ],
+   [
+    "b_ear_l",
+    "Z",
+    -110
+   ],
+   [
+    "b_ear_r",
+    "Z",
+    110
+   ]
+  ]
+ },
+ {
+  "out": "angry",
+  "glb": "public/open/spirits/noctyx-rigged.glb",
+  "clip": "idle",
+  "t": 0.3,
+  "res": 384,
+  "rot": [
+   [
+    "b_head",
+    "X",
+    25
+   ],
+   [
+    "b_ear_l",
+    "Z",
+    -55
+   ],
+   [
+    "b_ear_r",
+    "Z",
+    55
+   ],
+   [
+    "b_arm1_l",
+    "Y",
+    60
+   ],
+   [
+    "b_arm1_r",
+    "Y",
+    -60
+   ]
+  ]
+ },
+ {
+  "out": "wow",
+  "glb": "public/open/spirits/athowl-rigged.glb",
+  "clip": "idle",
+  "t": 0.3,
+  "res": 384,
+  "rot": [
+   [
+    "b_head",
+    "Z",
+    28
+   ],
+   [
+    "b_head",
+    "X",
+    -15
+   ],
+   [
+    "b_wing1_l",
+    "Z",
+    35
+   ],
+   [
+    "b_wing1_r",
+    "Z",
+    -35
+   ]
+  ]
+ },
+ {
+  "out": "gg",
+  "glb": "public/open/spirits/vulnyx-rigged.glb",
+  "clip": "sit",
+  "t": 0.3,
+  "res": 384,
+  "rot": [
+   [
+    "b_head",
+    "X",
+    -15
+   ],
+   [
+    "b_tail2",
+    "Z",
+    30
+   ],
+   [
+    "b_tail3",
+    "Z",
+    30
+   ]
+  ]
+ },
+ {
+  "out": "thanks",
+  "glb": "public/open/spirits/shellmere-rigged.glb",
+  "clip": "idle",
+  "t": 0.3,
+  "res": 384,
+  "rot": [
+   [
+    "b_head",
+    "X",
+    38
+   ],
+   [
+    "b_neck",
+    "X",
+    15
+   ]
+  ]
+ },
+ {
+  "out": "oops",
+  "glb": "public/open/spirits/dewbear-rigged.glb",
+  "clip": "idle",
+  "t": 0.3,
+  "res": 384,
+  "rot": [
+   [
+    "b_head",
+    "X",
+    30
+   ],
+   [
+    "b_head",
+    "Z",
+    25
+   ],
+   [
+    "b_neck",
+    "X",
+    15
+   ]
+  ],
+  "az": 30
+ }
+]
