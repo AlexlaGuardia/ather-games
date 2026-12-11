@@ -14,6 +14,10 @@ export const ACT4_QUEST_GATE = 'Take the old gate in the square.'
  *  Haven; CANON_GAPS (4): Greg's garden gate is the way on toward Gale Haven). WORDS: lark 12-10d E (SIGNED Alex 12-10, MAIN):
  *  'arch', the thing T11/T13 put on screen (the walk lost the keeper on an arch not in view). Test: shared/lines-12-10d.test.ts. */
 export const ACT4_QUEST_ARCH = "Go through the arch in Greg's garden."   // lark 12-10d E act4:quest-arch (signed MAIN)
+/** BETA M549: a goodbye at THE SPLIT before the tour leaves Greg not done: the tracker goes back to him. No new words: the signed
+ *  `quest.b1.step.greg` (CANON/game/shimmer-lines-batch-2026-11-25a.md, glade-tutorial-lines.ts). ACT4_QUEST_ARCH is no longer
+ *  shown (the 'main' leg is not committed since M549). Test: shared/spine.test.ts diffs it against the glade line table. */
+export const ACT4_QUEST_GREG = 'Talk to Greg.'
 
 /** act4:hollis-talk, the 12-10c [SCENE:] box (shown in his talk box over the choice, as his shop scenes are) */
 export const ACT4_HOLLIS_SCENE = 'He looks up from a casing, lens still screwed into one eye.'

@@ -2,9 +2,10 @@
 // Under the spine (shared/spine.ts act 4, the keeper came through the Rune Hold gate), E at Greg walks lark 12-03i T11-T14 in
 // FRONT of all his other talk (lines: shared/spine-gate-lines.ts, signed):
 //   intro  T11 (scene + 2 lines) -> "Where were you bound?" > Gale Haven. -> T12 (2 lines, the arch's scene) -> THE SPLIT
-//   main   > Take care.          -> T13 (2 lines + scene): Spine.split = 'main', the marker on Greg's garden gate. A re-talk = the bark.
+//   main   > Take care.          -> T13 (2 lines + scene). BETA M549: a goodbye before the tour = Greg NOT done: Spine.parted, the
+//          split stays open, the marker + 'Talk to Greg.' on Greg; a re-talk = seg 'again': T12's last line + THE SPLIT re-offered.
 //   ask    > What is this place? -> T14 (3 lines + scene) -> glade:stay > Lead on. / > Another time.
-//          Another time. = glade:stay-no -> main (split 'main'). Lead on. = split 'tour': 12-03k greg.t4.hub.open, then the live
+//          Another time. = glade:stay-no -> parted too (M549: never stranded; a re-talk re-offers the split). Lead on. = split 'tour': 12-03k greg.t4.hub.open, then the live
 //          Beat 1 hub (Moglins? / Spirits?, then The Wilds? and Greg sends the keeper to Bonn: glade-greg-talk.ts, unchanged).
 // ★ PURE. Commits happen in a PICK. Without the flag (or off act 4) spineGregStart is null: Greg's live talk is untouched.
 import type { TalkNode } from '../shared/npc-talk'
@@ -13,7 +14,7 @@ import type { Spine, Split } from '../shared/spine'
 import { HUB_OPEN, SPLIT_ASK, SPLIT_MAIN, STAY, STAY_NO, STAY_NO_LINE, STAY_YES, T11, T11_SCENE, T12, T12_SCENE, T13, T13_SCENE, T14, T14_SCENE,
   TAKECARE_BARK, WHERE_ANSWER, WHERE_BOUND } from '../shared/spine-gate-lines'
 
-export type SGregSeg = 'scene' | 'intro' | 'main' | 'ask' | 'stay-no' | 'bark' | 'hub'
+export type SGregSeg = 'scene' | 'intro' | 'again' | 'main' | 'ask' | 'stay-no' | 'bark' | 'hub'
 export interface SGregCursor { seg: SGregSeg; i: number }
 
 /** the intro's lines in order: T11 .1-.2, where-bound, T12 .1-.2 (the split is offered on the last) */
@@ -24,7 +25,7 @@ const ASK = [T14[0], T14[1], T14[2], STAY] as const
 /** where E at Greg starts under the spine's act 4; null = not act 4's (his usual talk, incl. the live Beat 1 once on the tour) */
 export function spineGregStart(s: Spine | null): SGregCursor | null {
   if (!s || s.done || s.act !== 4 || !s.glade) return null
-  if (!s.split) return { seg: 'scene', i: 0 }   // lark 12-10d D3: T11's scene first, as its own narrator box
+  if (!s.split) return s.parted ? { seg: 'again', i: 0 } : { seg: 'scene', i: 0 }   // lark 12-10d D3: T11's scene first, as its own narrator box; M549: parted = THE SPLIT again
   return s.split === 'main' ? { seg: 'bark', i: 0 } : null
 }
 
@@ -46,14 +47,17 @@ const more = (act: SGregActs, c: SGregCursor) => ({ label: ANSWERS.more, pick: (
 export const GO_ON = '…'
 export function spineGregNode(c: SGregCursor, act: SGregActs): TalkNode {
   if (c.seg === 'scene') return { line: '', scene: T11_SCENE, narrator: true, options: [{ label: GO_ON, pick: () => act.go({ seg: 'intro', i: 0 }) }] }
+  const splitOpts = [
+    { label: SPLIT_MAIN, pick: () => { act.split('main'); act.go({ seg: 'main', i: 0 }) } },
+    { label: SPLIT_ASK, pick: () => act.go({ seg: 'ask', i: 0 }) },
+  ]
+  // BETA M549: re-talk after a goodbye before the tour: T12's last line (signed, no new words) with THE SPLIT again, no scene
+  if (c.seg === 'again') return { line: T12[1], options: splitOpts }
   if (c.seg === 'intro') {
     const k = Math.max(0, Math.min(c.i, INTRO.length - 1)), line = INTRO[k]
     const scene = k === INTRO.length - 1 ? T12_SCENE : undefined   // lark 12-10d D3: T11's scene is its own box (seg 'scene')
     if (k === WHERE_AT) return { line, options: [{ label: WHERE_ANSWER, pick: () => act.go({ seg: 'intro', i: k + 1 }) }] }
-    if (k === INTRO.length - 1) return { line, scene, options: [
-      { label: SPLIT_MAIN, pick: () => { act.split('main'); act.go({ seg: 'main', i: 0 }) } },
-      { label: SPLIT_ASK, pick: () => act.go({ seg: 'ask', i: 0 }) },
-    ] }
+    if (k === INTRO.length - 1) return { line, scene, options: splitOpts }
     return { line, scene, options: [more(act, { seg: 'intro', i: k })] }
   }
   if (c.seg === 'main') {

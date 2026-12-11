@@ -8,7 +8,8 @@ import { ACTS, COURSE_PAR, MISS_PENALTY, advance, arriveYard, readNote, inspectS
 import { T1_START, T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T4_MARKER, T4_BARK } from './station-course-lines'
 import { courseAt, courseBoxes, layCourse, startRun, stepRun, runFinished, hitPlate, missedPlates, PLATE_COUNT } from '../continent/station-course'
 import { freshTut, legacyTut } from '../ather/glade-tutorial'
-import { ACT4_QUEST_ARCH } from './act4-hollis-lines'   // M536
+import { ACT4_QUEST_GREG } from './act4-hollis-lines'   // M549
+import { line as gladeLineText } from '../ather/glade-tutorial-lines'   // M549
 import { YARD_MAIL, MAIL_RIFLE, MAIL_KEYS, MAIL_NOTE, COURSER_KEYS, T5_SCENE, T5_NARRATION, T5_QUEST, T6_PROMPT, T6_SCENE, T6_RIFLE, T6_KEYS, T6_NOTE,
   T7_NOTE, T7_SIGN, T7_DESC, T7_QUEST, T8_PROMPT, T8_SCENE, T8_NARRATION, T8_QUEST, T8_COURSER } from './spine-yard-lines'
 import { emptyMail, deliver, takeAll } from './mailbox'
@@ -324,17 +325,27 @@ if (existsSync(CANON_K)) {
   const main = walk(g, [WHERE_ANSWER, SPLIT_MAIN])
   ok(main.lines.join('|') === ['' /* lark 12-10d D3: T11's scene alone, a narrator box */, ...T11, WHERE_BOUND, ...T12, ...T13].join('|'), 'S4 main: T11, where bound, T12, T13 in order')
   ok(main.scenes.join('|') === [T11_SCENE, T12_SCENE, T13_SCENE].join('|'), 'S4 main: the three scenes')
-  ok(main.s.split === 'main' && spineTarget(main.s) === 'greg-gate', 'S4 main: split=main, marker on Greg\'s garden gate')
-  ok(spineGregStart(main.s)?.seg === 'bark' && spineGregNode(spineGregStart(main.s)!, { go: () => {}, split: () => {}, hub: () => {}, hubLabels: { a: '', b: '' } }).line === TAKECARE_BARK, 'S4 main: a re-talk = the take-care bark')
-  ok(chooseSplit(main.s, 'tour') === main.s, 'S4 the split is answered once')
+  // BETA M549 (Alex 12-11): 'Take care.' before the ask = Greg NOT done: parted, split still open, marker on Greg, 'Talk to Greg.'
+  ok(main.s.split === null && main.s.parted && spineTarget(main.s) === 'greg', 'M549 Take care.: parted, the split stays open, marker on Greg (was split=main, greg-gate: a dead end)')
+  const re = spineGregStart(main.s), reN = re && spineGregNode(re, { go: () => {}, split: () => {}, hub: () => {}, hubLabels: { a: '', b: '' } })
+  ok(re?.seg === 'again' && reN!.line === T12[1] && !reN!.scene && reN!.options.map(o => o.label).join('|') === [SPLIT_MAIN, SPLIT_ASK].join('|'), 'M549 a re-talk re-offers THE SPLIT (T12 last line, Take care. / What is this place?)')
+  ok(chooseSplit(main.s, 'main') === main.s, 'M549 a second goodbye changes nothing')
+  const back = walk(main.s, [SPLIT_ASK, STAY_YES, 'Spirits?'])
+  ok(back.lines.join('|') === [T12[1], ...T14, STAY, HUB_OPEN].join('|') && back.s.split === 'tour' && back.hub === 'spirits' && spineTarget(back.s) === 'tour' && spineQuest(back.s) === null, 'M549 re-talk > What is this place? > Lead on.: the same tour state as the normal path')
+  ok(chooseSplit(back.s, 'main') === back.s, 'S4 the split is answered once (tour)')
+  ok(walk(main.s, [SPLIT_MAIN]).s.parted && walk(main.s, [SPLIT_MAIN]).lines.join('|') === [T12[1], ...T13].join('|'), 'M549 Take care. again: T13 again, still parted (never stranded)')
+  const old = parseSpine({ ...g, split: 'main' })!
+  ok(old.split === null && old.parted && spineTarget(old) === 'greg' && spineGregStart(old)?.seg === 'again', 'M549 an old save with split=main loads parted (un-stranded)')
+  ok(!parseSpine(JSON.parse(JSON.stringify(g)))!.parted && parseSpine(JSON.parse(JSON.stringify(main.s)))!.parted, 'M549 parted survives the save')
   const tour = walk(g, [WHERE_ANSWER, SPLIT_ASK, STAY_YES, 'Spirits?'])
   ok(tour.lines.join('|') === ['', ...T11, WHERE_BOUND, ...T12, ...T14, STAY, HUB_OPEN].join('|'), 'S4 ask: T11, T12, T14, stay, the hub opener')
   ok(tour.scenes.includes(T14_SCENE) && tour.s.split === 'tour' && tour.hub === 'spirits', 'S4 Lead on: split=tour, the hub hands into the live Beat 1 (Spirits?)')
   ok(spineTarget(tour.s) === 'tour' && spineGregStart(tour.s) === null, 'S4 tour sub-state: the live Beat 1 + tour lead (no spine spot, no spine talk)')
   const no = walk(g, [WHERE_ANSWER, SPLIT_ASK, STAY_NO])
-  ok(no.lines[no.lines.length - 1] === STAY_NO_LINE && no.s.split === 'main' && spineTarget(no.s) === 'greg-gate', 'S4 Another time. rejoins the main line')
-  // M536 (walk 4 N1): the tracker is never blank after the main line (it was null in the Glade): Greg's garden gate
-  ok(spineQuest(g) === null && spineQuest(main.s) === ACT4_QUEST_ARCH && spineQuest(tour.s) === null, 'M536 main: quest line = Greg\'s garden gate; before the split / on the tour none')
+  ok(no.lines[no.lines.length - 1] === STAY_NO_LINE && no.s.split === null && no.s.parted && spineTarget(no.s) === 'greg', 'M549 Another time.: parted too (was split=main: the same dead end)')
+  // M536 (walk 4 N1) tracker never blank after the goodbye; M549: it points back at Greg (signed quest.b1.step.greg), not the arch
+  ok(spineQuest(g) === null && spineQuest(main.s) === ACT4_QUEST_GREG && spineQuest(no.s) === ACT4_QUEST_GREG && spineQuest(tour.s) === null, 'M549 parted: quest line = Talk to Greg.; before the split / on the tour none')
+  ok(ACT4_QUEST_GREG === gladeLineText('quest.b1.step.greg'), 'M549 Talk to Greg. = the signed quest.b1.step.greg word for word')
   ok(parseSpine(JSON.parse(JSON.stringify(tour.s)))!.split === 'tour' && parseSpine({ ...tour.s, split: 'x' })!.split === null && parseSpine(JSON.parse(JSON.stringify(g)))!.glade, 'S4 glade + split survive the save')
   ok(spineAt(5).glade && spineAt(5).split === 'tour', 'S4 spinejump past act 4 = through the gate, on the tour')
   // Greg never names Kael in act 4 (G6); Ather side: no em dashes, no semicolons

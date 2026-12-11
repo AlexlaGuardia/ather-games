@@ -3,7 +3,8 @@
 //     this check SEEDS its own throwaway profile at the start of act 4 (the spine save as act 3 leaves it, and the keeper name 'Ash'),
 //     then: marker on the Rune Hold gate -> stand in it: "E · Step through the gate" -> E -> the Ather page, in the Glade, spine.glade
 //     -> Greg's T11 opens by itself (scene + lines word for word) -> where bound > Gale Haven. -> T12 (+ the arch scene) -> THE SPLIT.
-//     MAIN: Take care. -> T13 (+ scene), split=main, the marker on his garden gate; a re-talk = the bark. Then the save is put back to
+//     MAIN: Take care. -> T13 (+ scene). M549 (Alex 12-11): Greg NOT done: split stays open, parted, marker + 'Talk to Greg.' on
+//     Greg; a re-talk re-offers THE SPLIT (was: split=main, marker on his garden gate, the bark: a dead end). Then the save is put back to
 //     the split and reloaded: What is this place? -> T14 (+ scene) -> stay > Lead on. -> greg.t4.hub.open -> Spirits? -> the live
 //     Beat 1 (greg.b1.spirits.1); split=tour, the welcome heard.
 // (s8 12-04: the gate prompt is now the continent's E-prompt row, a caps 'verb' plate: innerText is upper-cased, so read textContent)
@@ -17,8 +18,8 @@ import { installGameClock, waitFor, gameStopwatch } from './lib/game-time.mts'  
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { GO_ON } from '../src/app/shimmer/open/ather/spine-greg'   // lark 12-10d D3: the T11 scene box's go-on
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
-import { ACT4_QUEST_ARCH } from '../src/app/shimmer/open/shared/act4-hollis-lines'   // BETA M536
-import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, T12, T12_SCENE, SPLIT_MAIN, SPLIT_ASK, T13, T13_SCENE, TAKECARE_BARK, T14, T14_SCENE, STAY, STAY_YES, STAY_NO, HUB_OPEN, GATE_PROMPT } from '../src/app/shimmer/open/shared/spine-gate-lines'
+import { ACT4_QUEST_GREG } from '../src/app/shimmer/open/shared/act4-hollis-lines'   // BETA M549 (was M536's ACT4_QUEST_ARCH)
+import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, T12, T12_SCENE, SPLIT_MAIN, SPLIT_ASK, T13, T13_SCENE, T14, T14_SCENE, STAY, STAY_YES, STAY_NO, HUB_OPEN, GATE_PROMPT } from '../src/app/shimmer/open/shared/spine-gate-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s4-2026-12-04'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -121,21 +122,22 @@ try {
   await pick(SPLIT_MAIN); ok((await hear(T13[0])) === T13[0], 'Take care. -> T13 line 1')
   await pick(ANSWERS.more); ok((await hear(T13[1])) === T13[1] && (await scene()) === T13_SCENE, 'T13 line 2 + scene')
   await shot('d-t13-main.png')
-  ok((await S())?.split === 'main' && (await T()) === 'greg-gate', `split=main, marker on Greg's garden gate (${await T()})`)
+  ok((await S())?.split === null && (await S())?.parted === true && (await T()) === 'greg', `M549: Greg not done: split open, parted, marker on Greg (${await T()})`)
   // BETA M536 (walk 4 N1): the quest line was blank here for 30+ s; now it is up (and the marker on) within 2 s of the talk closing
+  // (M549 moved what it says: 'Talk to Greg.' + the beat on Greg, was the arch + his garden gate)
   ok(!(await p.evaluate(() => !!document.querySelector('[data-hud="objective"]'))), 'M536: no quest line while his talk is up (the line waits out a talk)')
   await pick(ANSWERS.bye)
   const t536 = Date.now(); let q536 = '', b536 = ''
   while (Date.now() - t536 < 2000) {
     q536 = await p.evaluate(() => document.querySelector('[data-hud="objective"]')?.textContent ?? '').catch(() => ''); b536 = String((await p.evaluate(() => (window as any).__tutBeat?.()).catch(() => null))?.beat)
-    if (q536.includes(ACT4_QUEST_ARCH) && b536 === 'spine:greg-gate') break
+    if (q536.includes(ACT4_QUEST_GREG) && b536 === 'spine:greg') break
     await sleep(150)
   }
-  ok(q536.includes(ACT4_QUEST_ARCH), `M536: the quest line within 2 s of the talk closing: "${q536}" (${Date.now() - t536} ms)`)
-  ok(b536 === 'spine:greg-gate', 'the \'!\' + trail points at his garden gate (M536: within the same 2 s)')
-  await dismissStartCard(p).catch(() => false); await sleep(1500); await shot('e-marker-garden-gate.png')
-  await A('open', 'greg'); ok((await hear(TAKECARE_BARK)) === TAKECARE_BARK, 'a re-talk: the take-care bark')
-  await pick(ANSWERS.bye)
+  ok(q536.includes(ACT4_QUEST_GREG), `M536/M549: the quest line within 2 s of the talk closing: "${q536}" (${Date.now() - t536} ms)`)
+  ok(b536 === 'spine:greg', 'the \'!\' + trail points at Greg (M549; M536: within the same 2 s)')
+  await dismissStartCard(p).catch(() => false); await sleep(1500); await shot('e-marker-greg.png')
+  await A('open', 'greg'); ok((await hear(T12[1])) === T12[1] && JSON.stringify(await opts()) === JSON.stringify([SPLIT_MAIN, SPLIT_ASK]), 'M549: a re-talk re-offers THE SPLIT')
+  await p.keyboard.press('Escape'); await sleep(800)
   // the split again, the other branch
   await p.evaluate((s: string) => { localStorage.clear(); for (const [k, v] of Object.entries(JSON.parse(s) as Record<string, string>)) localStorage.setItem(k, v) }, snap)
   await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })

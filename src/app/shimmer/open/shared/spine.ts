@@ -15,7 +15,7 @@ import { ACT1_QUEST_COURSE, ACT1_QUEST_COUNTER } from './act1-quest-lines'   // 
 import { ACT2_QUEST_DRIVE } from './act2-courser-lines'   // BETA M522 (lark 12-09c): 'Drive to the yard.' replaces M521's 'Go to the yard.'
 import { T5_QUEST, T7_QUEST, T8_QUEST } from './spine-yard-lines'
 import { QUEST_BACK, QUEST_CLIMB, QUEST_DEFEAT, QUEST_FIND } from './spine-champion-lines'
-import { ACT4_QUEST_HOLLIS, ACT4_QUEST_GATE, ACT4_QUEST_ARCH } from './act4-hollis-lines'   // M523 s3 (lark 12-10a F3, signed)
+import { ACT4_QUEST_HOLLIS, ACT4_QUEST_GATE, ACT4_QUEST_GREG } from './act4-hollis-lines'   // M523 s3 (lark 12-10a F3, signed)
 
 export const SPINE_KEY = 'open.spine.v1'
 export const ACTS = ['course', 'yard', 'courser', 'gate', 'champion', 'fold', 'atc'] as const
@@ -60,6 +60,12 @@ export interface Spine {
    *  (Greg's hub, then the folk: the live Beat 1 + tour carry it) */
   glade: boolean
   split: Split | null
+  /** BETA M549 (Alex 12-11 playtest, plan OK'd 05:52): the keeper said goodbye at THE SPLIT ("Take care.", or "Another time." after
+   *  the ask) before the tour. Greg is NOT done: the split stays open (null), the marker + quest line go back to Greg ('Talk to
+   *  Greg.'), a re-talk re-offers the Ather ask. 'main' is never committed any more: its leg (Gale Haven) was never built, so it
+   *  stranded the keeper (act 4 only closes on the tour, spine-champion.ts champEnter). A save from before with split 'main' loads
+   *  as parted. */
+  parted: boolean
   /** BETA M523 F4 (Magii RULED-AFK athernyx 41acff3, signed bark 'Hollis. Then the gate.' 03i:139): act 4 asks Hollis FIRST, at
    *  his manatech shop (the keeper opened his talk), then the gate. Only the marker's order: the gate itself never refuses. */
   hollis: boolean
@@ -76,7 +82,7 @@ export interface Spine {
 export type Split = 'main' | 'tour'
 export interface CourserSpot { x: number; z: number; yaw: number }
 
-export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false, drove: false, galeHaven: false, courser: null, gifted: false, told: false, piece: 0, glade: false, split: null, hollis: false, asked: false, found: false, climbed: false, felled: false, back: false, sold: false })
+export const freshSpine = (): Spine => ({ v: 1, act: 1, done: false, intro: false, runs: 0, best: null, last: null, verdict: null, arrived: false, noteRead: false, inspected: false, drove: false, galeHaven: false, courser: null, gifted: false, told: false, piece: 0, glade: false, split: null, parted: false, hollis: false, asked: false, found: false, climbed: false, felled: false, back: false, sold: false })
 
 export function parseSpine(v: unknown): Spine | null {
   if (!v || typeof v !== 'object') return null
@@ -90,7 +96,7 @@ export function parseSpine(v: unknown): Spine | null {
     arrived: o.arrived === true, noteRead: o.noteRead === true, inspected: o.inspected === true,
     drove: o.drove === true, galeHaven: o.galeHaven === true, courser: parseCourserSpot(o.courser),
     gifted: o.gifted === true, told: o.told === true, piece: Math.max(0, Math.min(PIECES.length, Math.floor(num(o.piece) ?? 0))),
-    glade: o.glade === true, split: o.split === 'main' || o.split === 'tour' ? o.split : null, hollis: o.hollis === true,
+    glade: o.glade === true, split: o.split === 'tour' ? 'tour' : null, parted: o.parted === true || o.split === 'main', hollis: o.hollis === true,   // M549: an old 'main' = parted
     asked: o.asked === true, found: o.found === true, climbed: o.climbed === true, felled: o.felled === true, back: o.back === true,
     sold: o.sold === true,
   }
@@ -213,8 +219,13 @@ export const gateOpens = (s: Spine | null): boolean => !!s && (s.done || s.act >
  *  line 4 (lark 12-10c); with the repair order open (his shop scenes instead) it is set on the door, as s1 had it */
 export const metHollis = (s: Spine): Spine => (s.act !== 4 || s.hollis || s.glade ? s : { ...s, hollis: true })
 export const throughGate = (s: Spine): Spine => (s.act !== 4 || s.glade ? s : { ...s, glade: true })
-/** THE SPLIT answered at Greg (after T12): once, only after the keeper came through the gate */
-export const chooseSplit = (s: Spine, which: Split): Spine => (s.act !== 4 || !s.glade || s.split ? s : { ...s, split: which })
+/** THE SPLIT answered at Greg (after T12): once, only after the keeper came through the gate. M549: 'main' (a goodbye before the
+ *  tour) never closes the split, it only marks the keeper parted (Greg not done, re-talk re-offers the ask); 'tour' closes it. */
+export function chooseSplit(s: Spine, which: Split): Spine {
+  if (s.act !== 4 || !s.glade || s.split) return s
+  if (which === 'main') return s.parted ? s : { ...s, parted: true }
+  return { ...s, split: 'tour' }
+}
 
 // ── act 6: Greg folds the keeper's garden (s6; lines shared/spine-fold-lines.ts, the talk ather/spine-fold.ts) ─────────
 /** the three garden pieces the marker walks after Greg's talk, in order (12-03k 6.2 / 6.3 / 6.5) */
@@ -291,7 +302,8 @@ export function spineQuest(s: Spine, act1 = true): string | null {
   // M523 s3 (lark 12-10a F3, signed): act 4 = Hollis's shop, then (his talk's line 4 = metHollis) the old gate; through it, none
   // M536 (walk 4 N1): through the gate, the talk owed = none (Greg's '!' leads); THE SPLIT's main line = Greg's garden gate
   // (placeholder words, @lark); the tour = none (the live Beat 1 hub + tour lead it)
-  if (s.act === 4) return s.glade ? (s.split === 'main' ? ACT4_QUEST_ARCH : null) : s.hollis ? ACT4_QUEST_GATE : ACT4_QUEST_HOLLIS
+  // M549: a goodbye before the tour (parted, split still open) = 'Talk to Greg.' (signed quest.b1.step.greg), the marker on Greg
+  if (s.act === 4) return s.glade ? (!s.split && s.parted ? ACT4_QUEST_GREG : null) : s.hollis ? ACT4_QUEST_GATE : ACT4_QUEST_HOLLIS
   // s5 (12-03k 5.2, signed): find -> climb -> defeat; act 6 until Greg's welcome back: 'Go back to Greg at the Glade.'
   if (s.act === 5) return !s.asked ? null : !s.found ? QUEST_FIND : !s.climbed ? QUEST_CLIMB : QUEST_DEFEAT
   if (s.act === 6 && s.felled && !s.back) return QUEST_BACK
