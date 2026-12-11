@@ -8,10 +8,12 @@
 //      `sheds 2 / 5`), empties the slot, legacy 2; the next hatch starts with legacy 2; a reload keeps all of it
 // Run: npx tsx scripts/m544-s3-life-loop-check.mts [--url https://ather.games] [--shots docs/looks/m544-s3-2026-12-11]
 import puppeteer, { type Page } from 'puppeteer-core'
+import { mkdirSync } from 'node:fs'
 import { installGameClock, waitFor, waitGameSeconds, type Clock } from './lib/game-time.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const URL0 = flag('--url', 'https://ather.games'), SHOTS = flag('--shots', '')
+if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`  ${c ? 'ok ' : 'XX '} ${m}`); if (!c) fails++ }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
