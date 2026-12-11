@@ -135,11 +135,12 @@ export function SpineGate({ at, groundY, face = 0, focus, enabled, onReach }: { 
   }, [])
   useEffect(() => {   // probe for scripted checks (scripts/m402-s4-gate-check.mts): READ only
     const w = window as unknown as { __spineGate?: unknown }
-    w.__spineGate = { at: () => ({ ...at, y: groundY }), near: () => near.current, reach: GATE_REACH, face: () => face,
+    w.__spineGate = { at: () => ({ ...at, y: groundY }), near: () => near.current, seen: () => dbg.current, reach: GATE_REACH, face: () => face,
       model: () => { const g = model.current; let meshes = 0; g?.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes++ }); return { mounted: !!g?.parent, visible: !!g?.visible, meshes, t: spiral.uniforms.uT.value } } }
     return () => { delete w.__spineGate }
   }, [at, groundY, face, spiral])
   const ndc = useMemo(() => new THREE.Vector3(), [])
+  const dbg = useRef<unknown>(null)   // M546: read-only probe (__spineGate.seen)
   useFrame(({ camera }, dt) => {
     spiral.uniforms.uT.value += Math.min(dt, 0.1)
     const c = focus.current
@@ -147,6 +148,7 @@ export function SpineGate({ at, groundY, face = 0, focus, enabled, onReach }: { 
     // BETA M546 (walk-5 N5): the prompt asks for the gate, so the gate is on screen when it shows: past GATE_IN of its spot, its
     // opening (1.5 m over the plinth, where the keeper walks through) must be in frame (a keeper walking in from the road had 'E · Step through the gate' over the tunnel)
     const seen = d <= GATE_IN || gateInFrame(ndc.set(at.x, groundY + GATE_FRAME.plinth + 1.5, at.z).project(camera))
+    dbg.current = { d: +d.toFixed(2), ndc: [+ndc.x.toFixed(2), +ndc.y.toFixed(2), +ndc.z.toFixed(4)], cam: [+camera.position.x.toFixed(1), +camera.position.y.toFixed(1), +camera.position.z.toFixed(1)], seen }
     const n = !!c && enabledRef.current && gateOpens(getSpine()) && d <= GATE_REACH && seen
     // M402 s8: the prompt is the page's E-prompt row while in reach (it was an 8 s caption: it faded while the keeper stood there)
     if (n !== near.current) { near.current = n; onReachRef.current?.(n) }

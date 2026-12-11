@@ -84,10 +84,12 @@ try {
     const awayW = await waitGameSeconds(clk, 3, { minRealS: 4, capRealS: 120 })
     await shot('d-gate-5m-away.jpg')
     const nAway = await near(), pAway = await promptUp()
+    console.log(`  away: ${JSON.stringify(await p.evaluate(() => (window as any).__spineGate.seen?.()))}`)
     ok(awayW.ok && !nAway && !pAway, `5 m off the gate facing AWAY (out of frame): no prompt (near ${nAway}, prompt ${pAway})`)
     await standAt(5, true)
     const seenOk = await waitFor(clk, async () => (await near()) && (await promptUp()), { gameS: 10, capRealS: 120, pollMs: 300 })
     await shot('d-gate-5m-facing.jpg')
+    console.log(`  facing: ${JSON.stringify(await p.evaluate(() => (window as any).__spineGate.seen?.()))}`)
     ok(seenOk.ok, `5 m off the gate facing it (in frame): "E · ${GATE_PROMPT}"`)
     await standAt(2, false)
     const inOk = await waitFor(clk, async () => (await near()) && (await promptUp()), { gameS: 10, capRealS: 120, pollMs: 300 })
@@ -96,10 +98,14 @@ try {
 
   // b · the Glade's map mark on Greg: the signed nameplate
   await seed({ ...base, act: 5, glade: true, split: 'tour', asked: true })
+  // First Steps (M146) hides every compass/map mark but its step's: this throwaway keeper has done them, so the Glade's own marks show
+  const fsDone = await p.evaluate(() => { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.tutorial.v1')) { try { const t = JSON.parse(localStorage.getItem(k) || 'null'); if (t) { t.fs = 'done'; localStorage.setItem(k, JSON.stringify(t)); n++ } } catch { /* skip */ } } } return n })
+  console.log(`  First Steps marked done in ${fsDone} tutorial save(s)`)
   await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(async () => (await A('zone')) === 'glade', 240000), `the Ather page, in the Glade (zone ${await A('zone')})`)
   const marksOk = await poll(async () => ((await A('marks')) as { title: string }[] | undefined)?.some(m => m.title === GREG_PLATE) ?? false, 60000)
   const marks = ((await A('marks')) ?? []) as { title: string }[]
+  console.log(`  guide: ${JSON.stringify(await p.evaluate(() => (window as any).__tutBeat?.()))}`)
   ok(marksOk && GREG_PLATE === 'Greg' && !marks.some(m => /gregory/i.test(m.title)), `the Glade's mark on Greg reads '${GREG_PLATE}' (${JSON.stringify(marks.map(m => m.title))})`)
   const glade = await says()
   ok(glade.some(r => /Moonwell Glade/i.test(r.text)), `a born keeper arriving in the Glade still gets its 'Moonwell Glade' line (${JSON.stringify(glade.map(r => r.text))})`)
