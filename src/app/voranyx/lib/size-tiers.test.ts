@@ -100,7 +100,7 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
     const body = (n: number) => { const q: number[] = []; for (let i = 0; i < n; i++) q.push(700 - i * 2, 300 + Math.sin(i * 0.1) * 30, 14 - i * (6 / n)); return q }
     const extra = (p: number[]) => { const a = recCtx(), b = recCtx(); drawSerpent(a.ctx, { ...base, pts: p, tail: false }); drawSerpent(b.ctx, { ...base, pts: p, tail: false, size: sizeTier(1e6) }); return b.calls.length - a.calls.length } // tail off: the trail's motes cull by screen
     const e200 = extra(body(200)), e400 = extra(body(400))
-    ok(`a long body: a tier costs 2 calls per bead (200 more beads add ${e400 - e200}), the rest is fixed per serpent (${e200} at 200 beads)`, e400 - e200 >= 400 - 4 && e400 - e200 <= 400 + 4)
+    ok(`a long body: tier 3 costs 1 call per bead (s2: the sheen rides in the core stroke; 200 more beads add ${e400 - e200}), the rest is fixed per serpent (${e200} at 200 beads)`, e400 - e200 >= 200 - 4 && e400 - e200 <= 200 + 4)
     // the glow: no extra stroke on a long body, its own halo stroke (same width) brightens
     const big = body(200), a = recCtx(), b = recCtx(), sz = sizeTier(2000)!
     drawSerpent(a.ctx, { ...base, pts: big }); drawSerpent(b.ctx, { ...base, pts: big, size: sz })

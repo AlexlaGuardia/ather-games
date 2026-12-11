@@ -81,7 +81,7 @@ const VOID_EDGE = '#c86bff'
 const MAGNET_COL = '#ff5cc8' // magnet power-up (pull)
 const STASIS_COL = '#ffe08a' // stasis / "infinity" power-up (no drain)
 // what the last frame drew, per serpent (the prod probe reads it: head kind, first-node marking, skin)
-const TIER_OFF = { off: false } // M556 s1: the probe's A/B switch (the fps read with and without the tiers)
+const TIER_OFF = { off: false, drop: [] as string[] } // M556 s1: the probe's A/B switch (the fps read with and without the tiers); s2: drop single features (aura, core, trail, stack, sheen) for a per-feature fps read
 const PROBE_HOLD = { on: false } // M556 s2: the probe holds the sim still (the draw runs on) so a big-rival fps scene stays alive while read
 const DRAWN: { id: number; isPlayer: boolean; head: string; marking: Marking; skin: string; beads: number; stage?: number; pair?: string | null; pairLevel?: number; grown?: number; feats?: string[] }[] = []
 
@@ -307,7 +307,7 @@ export default function VoranyxPage() {
         if (ev.seed) sfx.play('seed')
         if (ev.killed) sfx.play('kill')
         // M557/M558: the skin tears with a flare (the bright burst cue) / grows (the toast)
-        if (ev.skin === 'torn') { sfx.play('kill'); spareRef.current.tornAt = w.t; spareRef.current.other = player(w)?.ghost ?? null; spareRef.current.flareAt = w.flares?.at(-1)?.t0 }
+        if (ev.skin === 'torn') { sfx.play('kill'); spareRef.current.toastTo = -1; setSkinHud((h) => (h.toast ? { ...h, toast: false } : h)); spareRef.current.tornAt = w.t; spareRef.current.other = player(w)?.ghost ?? null; spareRef.current.flareAt = w.flares?.at(-1)?.t0 }
         if (ev.skin === 'grown') spareRef.current.toastTo = w.t + 2
         if (ev.died) {
           sfx.play('death')
@@ -398,6 +398,7 @@ export default function VoranyxPage() {
       // a life's size cap (wheel.ts sizeCap: 300..5000), null = none: the probe grows a life past it to read any tier
       hook.__vxCap = (cap: number | null) => { const w = worldRef.current; if (!w || modeRef.current === 'daily') return false; probedRef.current = true; w.cap = cap ?? undefined; return true }
       hook.__vxTierOff = (off: boolean) => { TIER_OFF.off = !!off; return TIER_OFF.off }
+      hook.__vxTierDrop = (keys: string[]) => { TIER_OFF.drop = Array.isArray(keys) ? keys.filter((k) => ['aura', 'core', 'trail', 'stack', 'sheen', 'glow'].includes(k)) : []; return TIER_OFF.drop }
       hook.__vxHold = (on: boolean) => { if (modeRef.current === 'daily') return false; probedRef.current = true; PROBE_HOLD.on = !!on; return PROBE_HOLD.on }
       // n rivals at this length, coiled round you in view (the fps read with several big worms on screen)
       hook.__vxBigRivals = (n: number, mass: number) => {
@@ -480,8 +481,11 @@ export default function VoranyxPage() {
         const o = w.wyrms.find((x) => x.id === spareRef.current.other)
         let sep = -1
         if (o) { sep = Infinity; for (let i = 10; i < o.trail.length; i += 2) sep = Math.min(sep, Math.hypot(o.trail[i] - p.x, o.trail[i + 1] - p.y)) }
+        // s2: the nearest point of your whole body to its whole body (the after-shot waits until the two read apart on screen)
+        let gap = -1
+        if (o) { gap = Infinity; for (let i = 0; i < p.trail.length; i += 4) for (let j = 0; j < o.trail.length; j += 4) gap = Math.min(gap, Math.hypot(o.trail[j] - p.trail[i], o.trail[j + 1] - p.trail[i + 1])) }
         return { owned: !!w.skinOwned, up: !!p.skin, regrowIn: w.skinRegrowAt == null ? null : w.skinRegrowAt - w.t, t: w.t, alive: p.alive, flares: w.flares?.length ?? 0,
-          other: spareRef.current.other, otherAlive: o ? o.alive : null, flareAt: spareRef.current.flareAt ?? null, tornAt: spareRef.current.tornAt, sep, reach: o ? bodyRadius(o.grown) + bodyRadius(p.grown) * 0.8 : null }
+          other: spareRef.current.other, otherAlive: o ? o.alive : null, flareAt: spareRef.current.flareAt ?? null, tornAt: spareRef.current.tornAt, sep, gap, reach: o ? bodyRadius(o.grown) + bodyRadius(p.grown) * 0.8 : null }
       }
       // a skin flare at your head, render only (the look sheet's flare frame: a torn skin's flare lasts 0.6 s)
       hook.__vxFlare = () => { const w = worldRef.current, p = w && player(w); if (!w || !p) return false; (w.flares ??= []).push({ x: p.x, y: p.y, element: p.element, t0: w.t }); return true }
@@ -1054,8 +1058,10 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: numbe
     const look = s.isPlayer ? playerLook : null // M544 s4c: a life wears its shed look (the stage IS its skin)
     const skin = s.isPlayer && !look ? playerSkin : SKINS[DEFAULT_SKIN]
     if (s.isPlayer && sink > 0) ctx.filter = `opacity(${1 - 0.7 * sink})` // M544 s3: the return sink fades you down (still hittable); drawSerpent sets its own alphas
-    const size = caverns && !TIER_OFF.off ? sizeTier(s.grown) : null // M556 s1: the size tiers (1k/2k/3k+) on every serpent in the life game
+    const size0 = caverns && !TIER_OFF.off ? sizeTier(s.grown) : null // M556 s1: the size tiers (1k/2k/3k+) on every serpent in the life game
+    const size = size0 && TIER_OFF.drop.length ? { ...size0, ...Object.fromEntries(TIER_OFF.drop.map((k) => [k, 0])) } : size0
     const feats: string[] = []
+    if (s.skin) drawSpareSkinRim(ctx, pts, elementColor(s.element), t) // M557 s2: the spare skin's rim, an own-colour glow outline under the body
     const marking = drawSerpent(ctx, { pts, angle: s.angle, element: s.element, skin, isPlayer: s.isPlayer, hot: s.surging, t, cw, ch, look, ...(size ? { size, feats } : {}) })
     if (s.skin) drawSpareSkin(ctx, pts, elementColor(s.element), t) // M557: the spare skin, a thin shed-layer over the body
     DRAWN.push({ id: s.id, isPlayer: s.isPlayer, head: SKELETON.head, marking, skin: skin.id, beads: pts.length / 3, ...(look ? { stage: look.stage, pair: look.pair, pairLevel: look.pairLevel } : {}), ...(caverns ? { grown: Math.round(s.grown), feats } : {}) })
@@ -1063,23 +1069,36 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: numbe
   }
   ctx.globalAlpha = 1; ctx.shadowBlur = 0
 
-  // M558: a torn skin flares (light burst in its own colour + the shed-layer flying off in flecks), wall-clock aged
+  // M558 (s2: a burst, not a ring): a torn skin flares: a hot core in its own colour, thick rays thrown out, the shed-layer
+  // flying off in curled flecks. Wall-clock aged
   for (const f of w.flares ?? []) {
     if (f._ts === undefined) f._ts = ts
     const k = (ts - f._ts) / 1000 / FLARE_TIME
     if (k >= 1) continue
-    const fx = toX(f.x), fy = toY(f.y), col = elementColor(f.element), e = 1 - (1 - k) ** 2
-    ctx.shadowBlur = 24; ctx.shadowColor = col
-    ctx.globalAlpha = 0.85 * (1 - k)
-    ctx.fillStyle = k < 0.15 ? HOT : col
-    ctx.beginPath(); ctx.arc(fx, fy, (8 + 26 * e) * Math.max(0.6, zoom), 0, Math.PI * 2); ctx.fill()
-    ctx.strokeStyle = col; ctx.lineWidth = 2.2
-    ctx.beginPath(); ctx.arc(fx, fy, (14 + 70 * e) * Math.max(0.6, zoom), 0, Math.PI * 2); ctx.stroke()
-    ctx.lineWidth = 1.6
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + i * 0.37, r0 = (12 + 50 * e) * Math.max(0.6, zoom), r1 = r0 + 10 * (1 - k)
-      ctx.beginPath(); ctx.moveTo(fx + Math.cos(a) * r0, fy + Math.sin(a) * r0); ctx.lineTo(fx + Math.cos(a) * r1, fy + Math.sin(a) * r1); ctx.stroke()
+    const fx = toX(f.x), fy = toY(f.y), col = elementColor(f.element), e = 1 - (1 - k) ** 2, zs = Math.max(0.8, zoom)
+    const R = (22 + 46 * e) * zs, fade = 1 - k
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, R)
+    g.addColorStop(0, HOT); g.addColorStop(0.25, col); g.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.globalAlpha = 0.95 * fade; ctx.fillStyle = g
+    ctx.beginPath(); ctx.arc(fx, fy, R, 0, Math.PI * 2); ctx.fill()
+    // rays: 12 tapered wedges, alternating long/short
+    ctx.fillStyle = col; ctx.shadowBlur = 18; ctx.shadowColor = col
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.2, L = R * (i % 2 ? 1.25 : 1.9), wd = 0.13
+      ctx.beginPath(); ctx.moveTo(fx + Math.cos(a - wd) * R * 0.25, fy + Math.sin(a - wd) * R * 0.25)
+      ctx.lineTo(fx + Math.cos(a) * L, fy + Math.sin(a) * L)
+      ctx.lineTo(fx + Math.cos(a + wd) * R * 0.25, fy + Math.sin(a + wd) * R * 0.25); ctx.closePath(); ctx.fill()
     }
+    // the torn layer: curled flecks of skin flung out
+    ctx.strokeStyle = '#fff1d8'; ctx.lineWidth = 2.4 * zs; ctx.lineCap = 'round'; ctx.shadowBlur = 10
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + i * 0.7, r0 = R * (0.7 + 0.9 * e)
+      const cx = fx + Math.cos(a) * r0, cy = fy + Math.sin(a) * r0
+      ctx.beginPath(); ctx.arc(cx, cy, 5 * zs, a, a + Math.PI * 0.9); ctx.stroke()
+    }
+    ctx.restore()
   }
   ctx.globalAlpha = 1; ctx.shadowBlur = 0
 
@@ -1165,6 +1184,21 @@ const BEAD_STEP = 0.55 // bead spacing, in body radii
 const TAIL_TAPER = 0.3 // last fraction of the body that thins
 const WAVE = new WeakMap<object, { phase: number; dist: number }>() // per-wyrm slither phase, carried frame to frame
 const SWALLOW_W = (br: number) => Math.max(14, br * 2.2) // half-width of a swallow bulge, world units
+// M557 s2: the spare skin's rim, drawn UNDER the body: an own-colour glow disc per bead, then a dark gap inside it, so the body
+// on top wears a bright outline set off by a dark seam (a separate layer, readable at play zoom where the body is ~10 px wide)
+function drawSpareSkinRim(ctx: CanvasRenderingContext2D, pts: number[], col: string, t: number) {
+  ctx.save()
+  const pulse = 0.85 + 0.15 * Math.sin(t * 3)
+  ctx.fillStyle = col; ctx.shadowBlur = 16; ctx.shadowColor = col; ctx.globalAlpha = pulse
+  ctx.beginPath()
+  for (let i = 0; i < pts.length; i += 3) { const r = pts[i + 2] * 1.5 + 4.5; ctx.moveTo(pts[i] + r, pts[i + 1]); ctx.arc(pts[i], pts[i + 1], r, 0, Math.PI * 2) }
+  ctx.fill()
+  ctx.shadowBlur = 0; ctx.globalAlpha = 0.9; ctx.fillStyle = '#05040a'
+  ctx.beginPath()
+  for (let i = 0; i < pts.length; i += 3) { const r = pts[i + 2] * 1.5 + 2.2; ctx.moveTo(pts[i] + r, pts[i + 1]); ctx.arc(pts[i], pts[i + 1], r, 0, Math.PI * 2) }
+  ctx.fill()
+  ctx.restore()
+}
 // M557: the spare skin = a thin outer layer just off the body (a shed come too soon): a pale sheath ring on every other bead
 function drawSpareSkin(ctx: CanvasRenderingContext2D, pts: number[], col: string, t: number) {
   ctx.save()

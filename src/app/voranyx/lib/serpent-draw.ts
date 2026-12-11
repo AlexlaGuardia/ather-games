@@ -42,7 +42,7 @@ export interface SerpentTint {
 }
 
 const LONG_BODY = 120 // beads: past this the glows are plain strokes, not blurs
-const AURA_BEADS = 90, AURA_EVERY = 9 // M556 s1: the beads behind the head a big worm's aura lights, a disk every 9th
+const AURA_BEADS = 90, AURA_EVERY = 13 // M556 s1: the beads behind the head a big worm's aura lights; s2 (fps): a disk every 13th (was 9th: the disks still overlap, 2.3 bw each, ~3.6 bw apart)
 function spinePath(ctx: CanvasRenderingContext2D, pts: number[], step = 1) {
   ctx.beginPath(); ctx.moveTo(pts[0], pts[1])
   for (let i = 3 * step; i < pts.length; i += 3 * step) ctx.lineTo(pts[i], pts[i + 1])
@@ -159,7 +159,10 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
     }
   }
   // M556 s1: the body upgrade, a pale line of light down the spine (1k+), under the stage marks
-  if (S && S.sheen > 0) {
+  // s2 (fps): at 3k+ the core stroke carries the sheen too (one full-length spine stroke, not two; the core covered it)
+  const sheenInCore = !!S && S.core > 0 && !d.hot
+  if (S && S.sheen > 0 && sheenInCore) F?.push('sheen')
+  if (S && S.sheen > 0 && !sheenInCore) {
     ctx.strokeStyle = lighten(acc, 0.7); ctx.globalAlpha = S.sheen; ctx.lineWidth = Math.max(1, bw * 0.16); ctx.lineCap = 'round'; ctx.lineJoin = 'round'
     spinePath(ctx, pts); ctx.stroke(); F?.push('sheen')
   }
@@ -179,7 +182,7 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
   }
   // M556 s1: 3k+ a steady light inside (no pulse: the travelling pulse is the Ancient's own)
   if (S && S.core > 0 && !d.hot) {
-    ctx.strokeStyle = lighten(acc, 0.8); ctx.globalAlpha = S.core; ctx.lineWidth = Math.max(1, bw * 0.26)
+    ctx.strokeStyle = lighten(acc, 0.8); ctx.globalAlpha = 1 - (1 - S.core) * (1 - S.sheen); ctx.lineWidth = Math.max(1, bw * 0.26); ctx.lineCap = 'round'; ctx.lineJoin = 'round'
     spinePath(ctx, pts); ctx.stroke(); F?.push('core')
   }
   // surging: a hot core down the spine (the light is INSIDE the worm) with a brighter glow

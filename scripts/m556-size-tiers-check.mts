@@ -86,6 +86,7 @@ try {
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/newborn-run.jpg`, type: 'jpeg', quality: 88 })
   for (const m of [500, 999, 1000, 2000, 3000, 4000, 5000]) {
     ok(await grow(clk, m), `run ${m}: length set, a frame drew it`)
+    await waitFor(clk, async () => same((await me(p))?.feats, WANT[m]), { gameS: 2 }) // a slow box: the next drawn frame, not the first read
     const d = await me(p)
     ok(same(d?.feats, WANT[m]), `run ${m}: draws ${WANT[m].join(' ') || '(no tier)'} (${d?.feats?.join(' ')})`)
   }
@@ -131,6 +132,14 @@ try {
   const off = await fps(p)
   await call(p, '__vxTierOff', false); await waitGameSeconds(clk, 0.3)
   const onB = await fps(p)
+  // s2: what each feature costs (read only, printed: which stroke to cut next), same held scene
+  const per: string[] = []
+  for (const k of ['aura', 'core', 'trail', 'stack']) {
+    await call(p, '__vxTierDrop', [k]); await waitGameSeconds(clk, 0.3)
+    per.push(`-${k} ${await fps(p)}`)
+  }
+  await call(p, '__vxTierDrop', [])
+  console.log(`  .. fps per feature dropped (tiers on otherwise): ${per.join(' · ')}`)
   const big1 = await bigNow()
   await call(p, '__vxHold', false)
   const on = +((onA + onB) / 2).toFixed(1)
