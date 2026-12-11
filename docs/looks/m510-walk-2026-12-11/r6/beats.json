@@ -1,0 +1,6045 @@
+{
+ "beats": [
+  {
+   "n": 1,
+   "real": 0,
+   "game": null,
+   "url": "/",
+   "s": {
+    "front": "BOOKSTORE\nAther\nPLAY\nDEVLOG\nPLACES\n✦\nSign in\n\nAN OPEN-WORLD SANDBOX\n\nAther\n\nThe world is just beginning. Come see it first.\n\nPLAY FREE\nWHAT'S NEW\n\nLatest: Your plot in the Ather, and one gate to everywhere you have been.\n\nTHE CARD GAME\n\nWORK IN PROGRESS\nMagi\n\nA tavern game of spirit cards. Plays right on your phone.\n\nTRY NOW\nINSIDE THE WORLD\n\nPlaces you'll find\n\nCABINETS\n\nThe Arcade\n\nA hall of small games. Play them on the cabinets, chase the daily board.\n\nHOME\n\nYour Plot\n\nA floating garden in the Ather that is yours. Grow it square by square.\n\nDEVLOG\n\nWhat's new\n\n2026-11-14\nWORLD\nYour plot in"
+   },
+   "run": null,
+   "act": null,
+   "target": null,
+   "shot": "beat-01-front-door.jpg",
+   "did": "landed on ather.games"
+  },
+  {
+   "n": 2,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "clicked Play -> https://ather.games/shimmer/open/ather"
+  },
+  {
+   "n": 3,
+   "real": 0.22469999999925494,
+   "game": 0,
+   "url": "/",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": null,
+   "shot": "beat-02-beat.jpg"
+  },
+  {
+   "n": 4,
+   "real": 0,
+   "game": 3.4331000000000005,
+   "url": "",
+   "s": {
+    "panelText": "DETERMINED AT BIRTH\nChoose your Rune\n▲\nManalic\nMANA · SOLID\nBarrier\nMANA · COMPACT\nStar\nMANA · IGNITE\n“A sun in my chest. The more you push, the hotter it gets.”\nLife\nMANA · FLOW\nEnchant\nMANA · BIND\n▼\nIgnited mana that burns hotter than flame and is harder to douse.\n‹\nMANA\nSTORM\nEARTH\nWATER\n›\nBE BORN STAR\n↑↓ RUNE · ←→ ELEMENT · ENTER TO CHOOSE"
+   },
+   "run": null,
+   "act": null,
+   "target": null,
+   "shot": "beat-03-birth-gate.jpg",
+   "did": "birth gate up"
+  },
+  {
+   "n": 5,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "clicked BE BORN"
+  },
+  {
+   "n": 6,
+   "real": 6.0758999999985095,
+   "game": 1.2166000000000003,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "Click to play \"W\" \"A\" \"S\" \"D\" to move · mouse to look · \"Esc\" to pause",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": null,
+   "shot": "beat-04-beat.jpg"
+  },
+  {
+   "n": 7,
+   "real": 0,
+   "game": 4.683099999999999,
+   "url": "",
+   "s": {
+    "panelText": "Who are you?\nSIZE\nSmall\nMedium\nLarge\n\nThe baseline: no bonus.\n\nGENDER\nMale\nFemale\nHAIR\nShort\nTousled\nSpiky\nSwept\nBob\nLong\nBun\nTail\nHAIR COLOUR\nEYES\nSoft almond\nKeen\nCalm\nStrong\nMOUTH\nNeutral line\nSlight smile\nSoft full lips\nSmirk\nClosed calm\nSCARF\nRight Flap\nLong Tail\nFront Point\nRound Knot\nHalf Tail\nTwin Tails\nSCARF COLOUR\nBELT\nLevel buckle\nRing buckle\nTied end\nSagging\nSagging two-strap\nSKIN\nBODY COLOUR\nHANDS AND FEET\nRandom\nLooks good"
+   },
+   "run": null,
+   "act": null,
+   "target": null,
+   "shot": "beat-05-look-creator.jpg",
+   "did": "look creator up"
+  },
+  {
+   "n": 8,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "clicked the look creator done (defaults, like a player who presses Ready)"
+  },
+  {
+   "n": 9,
+   "real": 20.21910000000149,
+   "game": 4.2498000000000005,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "Click to play \"W\" \"A\" \"S\" \"D\" to move · mouse to look · \"Esc\" to pause",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "keeper-creator",
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": null,
+   "shot": "beat-06-beat.jpg"
+  },
+  {
+   "n": 10,
+   "real": 0,
+   "game": 6.866299999999995,
+   "url": "",
+   "s": {
+    "panelText": "Your moves\nTACTICAL · Q · CARRIED IN YOUR BODY\nFirewall\nA wall of flame thrown between you and a threat. Escape, area-denial, cover.\nMend\nA Life-infused heal. Accelerates recovery, mends tissue, purges infection.\nQuickform\nMana pushed until it clicks into shape: a plank, a rung, a blade, a thrown wedge. Brittle and short-lived, but it exists a breath after you decide it should.\nWaymark\nMana bound to a place or an object until you feel it like a limb. You know where it is, whether it has moved, and whether anyone has touched it.\nThreshold\nA bubble of mana skin thrown around one keeper: the ally under your aim, or you when nobody is. It is not solid. It takes the hits meant for the one inside until its time or its strength runs out.\nSIGNATURE · X · WORN ON YOUR GLOVE\nFirestorm\nBurn wedded to chaos: a surgical inferno that takes one side of a street and leaves the other untouched.\nCyclone Cage\nA fire tornado with sides. Shredding and burning within, unreachable from without.\nPyroclast\nMolten earth thrown up into a storm that wants to destroy: ash, burning stone, sideways heat. Slow to call, and it does not stop once it comes.\nReady"
+   },
+   "run": null,
+   "act": null,
+   "target": null,
+   "shot": "beat-07-birth-kit.jpg",
+   "did": "kit up=true"
+  },
+  {
+   "n": 11,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "clicked the kit Ready (defaults)"
+  },
+  {
+   "n": 12,
+   "real": 0.5172999999970198,
+   "game": 0.05,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": null,
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 13,
+   "real": 1.266699999999255,
+   "game": 0.33330000000000004,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": [
+     "Loading the continent…"
+    ]
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 14,
+   "real": 2.829199999999255,
+   "game": 0.7666,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-08-beat.jpg"
+  },
+  {
+   "n": 15,
+   "real": 16.722199999999255,
+   "game": 1.4333000000000002,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "Click to play \"W\" \"A\" \"S\" \"D\" to move · mouse to look · \"Esc\" to pause",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-09-beat.jpg"
+  },
+  {
+   "n": 16,
+   "real": 17.782199999999253,
+   "game": 2.5164000000000035,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "open-1",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "...and the berths are always full. Nobody gets one for the asking.",
+     "card": ""
+    },
+    "course": null,
+    "tip": null,
+    "clickCard": "Click to play \"W\" \"A\" \"S\" \"D\" to move · mouse to look · \"Esc\" to pause",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "click-to-play"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-10-open-1-and-the-berths-are-always-full-no.jpg"
+  },
+  {
+   "n": 17,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "click the game under the Hearth card (\"Click to play \"W\" \"A\" \"S\" \"D\" to move · mouse to look · \"Esc\" to pause\") [beat-11-m515-card-before-click.jpg]"
+  },
+  {
+   "n": 18,
+   "real": 19.217699999999255,
+   "game": 3.9164000000000034,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "open-1",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "...and the berths are always full. Nobody gets one for the asking.",
+     "card": ""
+    },
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-12-open-1-and-the-berths-are-always-full-no.jpg"
+  },
+  {
+   "n": 19,
+   "real": 22.70439999999851,
+   "game": 7.4330000000000025,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "open-2",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "There you are, Kael's grandchild. Your grandfather never stood still either. Walk about.",
+     "card": ""
+    },
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-14-open-2-there-you-are-kael-s-grandchild-y.jpg"
+  },
+  {
+   "n": 20,
+   "real": 27.754699999999254,
+   "game": 12.499400000000026,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "move",
+     "who": "",
+     "speaker": "",
+     "text": "",
+     "card": "Press W A S D to move"
+    },
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-15-move.jpg"
+  },
+  {
+   "n": 21,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "hold W (the card: \"Press W A S D to move\")"
+  },
+  {
+   "n": 22,
+   "real": 31.697199999999256,
+   "game": 16.432600000000054,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "move-done",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "Good. Now look about you.",
+     "card": ""
+    },
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-16-move-done-good-now-look-about-you.jpg"
+  },
+  {
+   "n": 23,
+   "real": 34.4645,
+   "game": 19.19910000000007,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "look",
+     "who": "",
+     "speaker": "",
+     "text": "",
+     "card": "Move the mouse to look around"
+    },
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-17-look.jpg"
+  },
+  {
+   "n": 24,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "turn the view (the card: \"Move the mouse to look around\") via __drive.look"
+  },
+  {
+   "n": 25,
+   "real": 38.54439999999851,
+   "game": 22.515500000000088,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "look-done",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "This is the Travelers Station. Everything that flies out of Rune Hold leaves from here.",
+     "card": ""
+    },
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-18-look-done-this-is-the-travelers-station-.jpg"
+  },
+  {
+   "n": 26,
+   "real": 44.31139999999851,
+   "game": 28.065300000000125,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "harbor",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "I'm the harbor-master. The berths are mine to give.",
+     "card": ""
+    },
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-19-harbor-i-m-the-harbor-master-the-berths-.jpg"
+  },
+  {
+   "n": 27,
+   "real": 48.262199999999254,
+   "game": 32.01510000000016,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "glove",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "That glove of yours. Listen to it more.",
+     "card": "Press X to cast"
+    },
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-20-glove-that-glove-of-yours-listen-to-it-m.jpg"
+  },
+  {
+   "n": 28,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press X (the card: \"Press X to cast\")"
+  },
+  {
+   "n": 29,
+   "real": 51.505199999999256,
+   "game": 35.2483000000001,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "hand",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "Go on. It knows the rest.",
+     "card": ""
+    },
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "Firestorm · a line of fire, lit",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 30,
+   "real": 51.61709999999776,
+   "game": 35.2983000000001,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "hand",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "Go on. It knows the rest.",
+     "card": ""
+    },
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "Firestorm · a line of fire, lit",
+    "say": [
+     "Firestorm · a line of fire, lit"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-21-hand-go-on-it-knows-the-rest.jpg"
+  },
+  {
+   "n": 31,
+   "real": 53.2975,
+   "game": 36.981600000000064,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "hand",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "Go on. It knows the rest.",
+     "card": ""
+    },
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-22-hand-go-on-it-knows-the-rest.jpg"
+  },
+  {
+   "n": 32,
+   "real": 54.62439999999851,
+   "game": 38.33160000000003,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "menu",
+     "who": "morel",
+     "speaker": "Morel",
+     "text": "Right. Anything you want to change lives in the menu. Sound, controls, the rest.",
+     "card": "Press O to open the menu"
+    },
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-23-menu-right-anything-you-want-to-change-l.jpg"
+  },
+  {
+   "n": 33,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press O (the card: \"Press O to open the menu\")"
+  },
+  {
+   "n": 34,
+   "real": 56.43979999999702,
+   "game": 40.148199999999996,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "options"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-24-beat.jpg"
+  },
+  {
+   "n": 35,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "close the menu (Escape, then O)"
+  },
+  {
+   "n": 36,
+   "real": 59.2975,
+   "game": 42.847999999999935,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-25-beat.jpg"
+  },
+  {
+   "n": 37,
+   "real": 60.26579999999702,
+   "game": 43.71469999999992,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "repeater",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "Here. A Repeater. Point it at the targets and nothing else.",
+     "card": ""
+    },
+    "course": {
+     "mode": "hand",
+     "par": "",
+     "stops": "",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims",
+     "card": ""
+    },
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-26-repeater-here-a-repeater-point-it-at-the.jpg"
+  },
+  {
+   "n": 38,
+   "real": 64.7045,
+   "game": 48.04779999999983,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "exit-1",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "Three stops on the path. Targets at each, and some of them move.",
+     "card": ""
+    },
+    "course": {
+     "mode": "hand",
+     "par": "",
+     "stops": "",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims",
+     "card": ""
+    },
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-27-exit-1-three-stops-on-the-path-targets-a.jpg"
+  },
+  {
+   "n": 39,
+   "real": 69.85719999999925,
+   "game": 53.19769999999964,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "exit-2",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "The clock starts at the buzzer. Par is 0:45.",
+     "card": ""
+    },
+    "course": {
+     "mode": "hand",
+     "par": "",
+     "stops": "",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims",
+     "card": ""
+    },
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-28-exit-2-the-clock-starts-at-the-buzzer-pa.jpg"
+  },
+  {
+   "n": 40,
+   "real": 73.81739999999851,
+   "game": 57.18079999999954,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": {
+     "step": "exit-3",
+     "who": "veyra",
+     "speaker": "Veyra",
+     "text": "I'll be at the counter.",
+     "card": ""
+    },
+    "course": {
+     "mode": "hand",
+     "par": "",
+     "stops": "",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims",
+     "card": ""
+    },
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "course-start",
+   "shot": "beat-29-exit-3-i-ll-be-at-the-counter.jpg"
+  },
+  {
+   "n": 41,
+   "real": 76.57789999999851,
+   "game": 59.930599999999444,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "hand",
+     "par": "",
+     "stops": "",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims",
+     "card": ""
+    },
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "course-start",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 42,
+   "real": 76.70959999999776,
+   "game": 60.080699999999446,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "armed",
+     "par": "par 0:45",
+     "stops": "0/3",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims",
+     "card": ""
+    },
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "course-start",
+   "shot": "beat-30-run-the-course-here.jpg"
+  },
+  {
+   "n": 43,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 5 m: to the course start (the marker)"
+  },
+  {
+   "n": 44,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "stand before the start gate and read"
+  },
+  {
+   "n": 45,
+   "real": 80.65759999999777,
+   "game": 64.03049999999936,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "armed",
+     "par": "par 0:45",
+     "stops": "0/3",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims",
+     "card": "Walk into the start gate to begin"
+    },
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "course-start",
+   "shot": "beat-31-run-the-course-here.jpg"
+  },
+  {
+   "n": 46,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 0 m: step back out of the gate (so walking in arms it)"
+  },
+  {
+   "n": 47,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 5 m: into the start gate"
+  },
+  {
+   "n": 48,
+   "real": 86.78469999999926,
+   "game": 70.130299999999,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "count",
+     "par": "par 0:45",
+     "stops": "0/3",
+     "count": "3",
+     "hint": "Repeater · click fires, right click aims",
+     "card": ""
+    },
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "course-start",
+   "shot": "beat-32-run-the-course-here.jpg"
+  },
+  {
+   "n": 49,
+   "real": 87.74479999999701,
+   "game": 71.11359999999895,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "count",
+     "par": "par 0:45",
+     "stops": "0/3",
+     "count": "2",
+     "hint": "Repeater · click fires, right click aims",
+     "card": ""
+    },
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "course-start",
+   "shot": "beat-33-run-the-course-here.jpg"
+  },
+  {
+   "n": 50,
+   "real": 88.81709999999777,
+   "game": 72.18019999999889,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "count",
+     "par": "par 0:45",
+     "stops": "0/3",
+     "count": "1",
+     "hint": "Repeater · click fires, right click aims",
+     "card": ""
+    },
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "course-start",
+   "shot": "beat-34-run-the-course-here.jpg"
+  },
+  {
+   "n": 51,
+   "real": 89.77809999999776,
+   "game": 73.11349999999887,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "run",
+     "par": "par 0:45",
+     "stops": "0/3",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims",
+     "card": ""
+    },
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "Veyra: Clock's running.",
+    "say": [
+     "Veyra: Clock's running."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": {
+    "next": 1,
+    "secs": 0.04739999999850397,
+    "hit": 0
+   },
+   "act": 1,
+   "target": "course",
+   "shot": "beat-35-run-the-course-here.jpg"
+  },
+  {
+   "n": 52,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "run 1 is on: walk the gates (stood in) + shoot each plate (__course.shoot, no pointer lock)"
+  },
+  {
+   "n": 53,
+   "real": 92.14119999999926,
+   "game": 75.41339999999875,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "run",
+     "par": "par 0:45",
+     "stops": "1/3",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims",
+     "card": ""
+    },
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Run the course. · 34 m",
+    "prompt": "",
+    "messages": "Veyra: Clock's running.",
+    "say": [
+     "Veyra: Clock's running."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": {
+    "next": 2,
+    "secs": 2.3163999999873823,
+    "hit": 0
+   },
+   "act": 1,
+   "target": "course",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 54,
+   "real": 92.209,
+   "game": 75.51339999999874,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "run",
+     "par": "par 0:45",
+     "stops": "2/3",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims",
+     "card": ""
+    },
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Run the course. · 22 m",
+    "prompt": "",
+    "messages": "Veyra: Clock's running.",
+    "say": [
+     "Veyra: Clock's running."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": {
+    "next": 3,
+    "secs": 2.4163999999873766,
+    "hit": 0
+   },
+   "act": 1,
+   "target": "course",
+   "shot": "beat-36-run-the-course-22-m.jpg"
+  },
+  {
+   "n": 55,
+   "real": 92.663,
+   "game": 75.92999999999873,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "run",
+     "par": "par 0:45",
+     "stops": "3/3",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims",
+     "card": ""
+    },
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Run the course. · 30 m",
+    "prompt": "",
+    "messages": "Veyra: Clock's running.",
+    "say": [
+     "Veyra: Clock's running."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": {
+    "next": 4,
+    "secs": 2.8222999999784264,
+    "hit": 0
+   },
+   "act": 1,
+   "target": "course",
+   "shot": "beat-37-run-the-course-30-m.jpg"
+  },
+  {
+   "n": 56,
+   "real": 93.7443999999985,
+   "game": 77.02999999999867,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "run",
+     "par": "par 0:45",
+     "stops": "3/3",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims",
+     "card": ""
+    },
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Run the course. · 30 m",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": {
+    "next": 4,
+    "secs": 3.910999999981442,
+    "hit": 5
+   },
+   "act": 1,
+   "target": "course",
+   "shot": "beat-38-run-the-course-30-m.jpg"
+  },
+  {
+   "n": 57,
+   "real": 94.71379999999702,
+   "game": 77.99659999999862,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": {
+     "mode": "run",
+     "par": "par 0:45",
+     "stops": "3/3",
+     "count": "",
+     "hint": "Repeater · click fires, right click aims",
+     "card": ""
+    },
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Run the course. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": {
+    "next": 4,
+    "secs": 4.868999999985178,
+    "hit": 9
+   },
+   "act": 1,
+   "target": "course",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 58,
+   "real": 94.81719999999926,
+   "game": 78.09659999999862,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Back to Veyra's counter. · 17 m",
+    "prompt": "",
+    "messages": "Finish · 0:04.9 · par 0:45 · plates 9/9",
+    "say": [
+     "Finish · 0:04.9 · par 0:45 · plates 9/9"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-39-back-to-veyra-s-counter-17-m.jpg"
+  },
+  {
+   "n": 59,
+   "real": 96.6245,
+   "game": 79.86309999999851,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "clock",
+     "text": "The time of day. Day turns to night and back."
+    },
+    "clickCard": "",
+    "objective": "▲ Back to Veyra's counter. · 17 m",
+    "prompt": "",
+    "messages": "Finish · 0:04.9 · par 0:45 · plates 9/9",
+    "say": [
+     "Finish · 0:04.9 · par 0:45 · plates 9/9"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-40-back-to-veyra-s-counter-17-m.jpg"
+  },
+  {
+   "n": 60,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 22 m: to Veyra's desk (the marker)"
+  },
+  {
+   "n": 61,
+   "real": 102.502,
+   "game": 85.74619999999825,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "clock",
+     "text": "The time of day. Day turns to night and back."
+    },
+    "clickCard": "",
+    "objective": "▲ Back to Veyra's counter. · 10 m",
+    "prompt": "",
+    "messages": "Finish · 0:04.9 · par 0:45 · plates 9/9 Travelers Station · E to go in",
+    "say": [
+     "Finish · 0:04.9 · par 0:45 · plates 9/9"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 62,
+   "real": 102.62439999999852,
+   "game": 85.81279999999825,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "clock",
+     "text": "The time of day. Day turns to night and back."
+    },
+    "clickCard": "",
+    "objective": "▲ Back to Veyra's counter. · 10 m",
+    "prompt": "",
+    "messages": "Finish · 0:04.9 · par 0:45 · plates 9/9 Travelers Station · E to go in",
+    "say": [
+     "Finish · 0:04.9 · par 0:45 · plates 9/9",
+     "Travelers Station · E to go in"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 63,
+   "real": 102.86439999999851,
+   "game": 86.07949999999826,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "clock",
+     "text": "The time of day. Day turns to night and back."
+    },
+    "clickCard": "",
+    "objective": "▲ Back to Veyra's counter. · 10 m",
+    "prompt": "",
+    "messages": "Travelers Station · E to go in",
+    "say": [
+     "Travelers Station · E to go in"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-41-back-to-veyra-s-counter-10-m.jpg"
+  },
+  {
+   "n": 64,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press E at the desk (prompt: \"\")"
+  },
+  {
+   "n": 65,
+   "real": 103.25659999999776,
+   "game": 86.49619999999825,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "clock",
+     "text": "The time of day. Day turns to night and back."
+    },
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "Travelers Station · E to go in",
+    "say": [
+     "Travelers Station · E to go in"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 66,
+   "real": 103.3448999999985,
+   "game": 86.59609999999824,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "clock",
+     "text": "The time of day. Day turns to night and back."
+    },
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "Travelers Station · E to go in",
+    "say": [
+     "Travelers Station · E to go in"
+    ],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "",
+     "bubble": "0:04.9. Not bad. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 67,
+   "real": 103.46019999999926,
+   "game": 86.69609999999824,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "Travelers Station · E to go in",
+    "say": [
+     "Travelers Station · E to go in"
+    ],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "",
+     "bubble": "0:04.9. Not bad. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-42-0-04-9-not-bad-veyra.jpg"
+  },
+  {
+   "n": 68,
+   "real": 104.3085,
+   "game": 87.5627999999982,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "",
+     "bubble": "0:04.9. Not bad. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-43-0-04-9-not-bad-veyra.jpg"
+  },
+  {
+   "n": 69,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 70,
+   "real": 108.0173999999985,
+   "game": 91.26259999999807,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "She stamps something in the harbor book and doesn't say what.",
+     "bubble": "She stamps something in the harbor book and doesn't say what. The berth's yours. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-44-she-stamps-something-in-the-harbor-book-.jpg"
+  },
+  {
+   "n": 71,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 72,
+   "real": 111.38119999999925,
+   "game": 94.62909999999793,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "She slides a ring of keys across the counter.",
+     "bubble": "She slides a ring of keys across the counter. Keys to your own courser. It's waiting outside. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-45-she-slides-a-ring-of-keys-across-the-cou.jpg"
+  },
+  {
+   "n": 73,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 74,
+   "real": 115.34439999999852,
+   "game": 98.59569999999782,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "",
+     "bubble": "Go see your grandfather. He's been meaning to show you something. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-46-go-see-your-grandfather-he-s-been-meanin.jpg"
+  },
+  {
+   "n": 75,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 76,
+   "real": 118.70429999999702,
+   "game": 101.94549999999768,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "",
+     "bubble": "He'll be at the yard. Probably. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 1,
+   "target": "veyra",
+   "shot": "beat-47-he-ll-be-at-the-yard-probably-veyra.jpg"
+  },
+  {
+   "n": 77,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 78,
+   "real": 122.06779999999702,
+   "game": 105.3119999999976,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "",
+    "messages": "Courser keys",
+    "say": [
+     "Courser keys"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 79,
+   "real": 122.30469999999926,
+   "game": 105.51209999999759,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "clock",
+     "text": "The time of day. Day turns to night and back."
+    },
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "",
+    "messages": "Courser keys",
+    "say": [
+     "Courser keys"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-48-drive-to-the-yard-1-4-km.jpg"
+  },
+  {
+   "n": 80,
+   "real": 122.657,
+   "game": 105.8786999999976,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "",
+    "messages": "Courser keys",
+    "say": [
+     "Courser keys"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-49-drive-to-the-yard-1-4-km.jpg"
+  },
+  {
+   "n": 81,
+   "real": 123.8568999999985,
+   "game": 107.09539999999754,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "",
+    "messages": "Courser keys",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 82,
+   "real": 123.98469999999925,
+   "game": 107.19539999999753,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-50-drive-to-the-yard-1-4-km.jpg"
+  },
+  {
+   "n": 83,
+   "real": 124.22439999999851,
+   "game": 107.44529999999752,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "where",
+     "text": "Where you are, and the year: 1672."
+    },
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-51-drive-to-the-yard-1-4-km.jpg"
+  },
+  {
+   "n": 84,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 7 m: to the Courser by the Station (act 2: drive to the yard)"
+  },
+  {
+   "n": 85,
+   "real": 127.201,
+   "game": 110.14519999999744,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "where",
+     "text": "Where you are, and the year: 1672."
+    },
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "",
+    "messages": "Press E to get in",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 86,
+   "real": 127.22859999999777,
+   "game": 110.26189999999745,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "where",
+     "text": "Where you are, and the year: 1672."
+    },
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "",
+    "messages": "Press E to get in",
+    "say": [
+     "Press E to get in"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-52-drive-to-the-yard-1-4-km.jpg"
+  },
+  {
+   "n": 87,
+   "real": 127.458,
+   "game": 110.49519999999744,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "where",
+     "text": "Where you are, and the year: 1672."
+    },
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "E · GET IN",
+    "messages": "Press E to get in",
+    "say": [
+     "Press E to get in"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-53-drive-to-the-yard-1-4-km.jpg"
+  },
+  {
+   "n": 88,
+   "real": 128.41689999999852,
+   "game": 111.42859999999742,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "where",
+     "text": "Where you are, and the year: 1672."
+    },
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "E · GET IN",
+    "messages": "Press E to get in",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 89,
+   "real": 128.78469999999925,
+   "game": 111.81189999999741,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "where",
+     "text": "Where you are, and the year: 1672."
+    },
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "E · GET IN",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-54-drive-to-the-yard-1-4-km.jpg"
+  },
+  {
+   "n": 90,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press E at the Courser (prompt: \"E · GET IN\")"
+  },
+  {
+   "n": 91,
+   "real": 131.545,
+   "game": 114.56179999999729,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "E · GET OUT",
+    "messages": "W / S drive · A D steer · Space handbrake · E get out",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 92,
+   "real": 131.66439999999852,
+   "game": 114.64509999999729,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "E · GET OUT",
+    "messages": "W / S drive · A D steer · Space handbrake · E get out",
+    "say": [
+     "W / S drive · A D steer · Space handbrake · E get out"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-55-drive-to-the-yard-1-4-km.jpg"
+  },
+  {
+   "n": 93,
+   "real": 133.34429999999702,
+   "game": 116.24509999999724,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "E · GET OUT",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-56-drive-to-the-yard-1-4-km.jpg"
+  },
+  {
+   "n": 94,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car 60 m short of the yard"
+  },
+  {
+   "n": 95,
+   "real": 137.4243999999985,
+   "game": 120.31159999999706,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 1.4 km",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-57-drive-to-the-yard-1-4-km.jpg"
+  },
+  {
+   "n": 96,
+   "real": 141.617,
+   "game": 124.4780999999969,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 60 m",
+    "prompt": "E · GET OUT",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 97,
+   "real": 141.85719999999927,
+   "game": 124.7112999999969,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 60 m",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 98,
+   "real": 142.05409999999776,
+   "game": 124.8779999999969,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 59 m",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 99,
+   "real": 142.48509999999777,
+   "game": 125.27799999999691,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 58 m",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 100,
+   "real": 142.70479999999702,
+   "game": 125.49459999999688,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 57 m",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 101,
+   "real": 143.06679999999702,
+   "game": 125.89459999999686,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 57 m",
+    "prompt": "E · GET OUT",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 102,
+   "real": 143.53729999999703,
+   "game": 126.34459999999683,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 56 m",
+    "prompt": "E · GET OUT",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 103,
+   "real": 144.25689999999852,
+   "game": 127.06119999999679,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 56 m",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 104,
+   "real": 144.73759999999777,
+   "game": 127.52789999999675,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 55 m",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 105,
+   "real": 145.34459999999777,
+   "game": 128.12789999999674,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 55 m",
+    "prompt": "E · GET OUT",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-58-drive-to-the-yard-55-m.jpg"
+  },
+  {
+   "n": 106,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "get out of the car (E)"
+  },
+  {
+   "n": 107,
+   "real": 150.6243999999985,
+   "game": 133.42759999999794,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 56 m",
+    "prompt": "E · GET IN",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-59-drive-to-the-yard-56-m.jpg"
+  },
+  {
+   "n": 108,
+   "real": 152.0643999999985,
+   "game": 134.86089999999825,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "marks",
+     "text": "Marks: your money. Spend them at shop counters."
+    },
+    "clickCard": "",
+    "objective": "▲ Drive to the yard. · 56 m",
+    "prompt": "E · GET IN",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "yard",
+   "shot": "beat-60-drive-to-the-yard-56-m.jpg"
+  },
+  {
+   "n": 109,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 80 m: to Kael's yard / the mailbox (the marker)"
+  },
+  {
+   "n": 110,
+   "real": 154.59609999999776,
+   "game": 137.3773999999988,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "marks",
+     "text": "Marks: your money. Spend them at shop counters."
+    },
+    "clickCard": "",
+    "objective": "▲ Look around the yard. · 81 m",
+    "prompt": "E · GET IN",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 111,
+   "real": 154.70469999999926,
+   "game": 137.47749999999883,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. E · Mailbox",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 112,
+   "real": 154.81779999999702,
+   "game": 137.54409999999882,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. E · Mailbox",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+     "E · Mailbox"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "shot": "beat-61-look-around-the-yard-here.jpg"
+  },
+  {
+   "n": 113,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press E at the mailbox (prompt: \"\")"
+  },
+  {
+   "n": 114,
+   "real": 155.537,
+   "game": 138.26069999999888,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. E · Mailbox A charred rifle and a folded note with a name on it in a square hand.",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+     "E · Mailbox"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 115,
+   "real": 155.66439999999852,
+   "game": 138.3605999999989,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. E · Mailbox A charred rifle and a folded note with a name on it in a square hand.",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+     "E · Mailbox",
+     "A charred rifle and a folded note with a name on it in a square hand."
+    ],
+    "talk": null,
+    "panels": [
+     "mailbox"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "shot": "beat-62-look-around-the-yard-here.jpg"
+  },
+  {
+   "n": 116,
+   "real": 156.4975,
+   "game": 139.21069999999906,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. A charred rifle and a folded note with a name on it in a square hand.",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+     "A charred rifle and a folded note with a name on it in a square hand."
+    ],
+    "talk": null,
+    "panels": [
+     "mailbox"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "shot": "beat-63-look-around-the-yard-here.jpg"
+  },
+  {
+   "n": 117,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "mailbox: click Take all"
+  },
+  {
+   "n": 118,
+   "real": 160.10569999999925,
+   "game": 142.8271999999999,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. A charred rifle and a folded note with a name on it in a square hand. Took Charred Rifle × 1",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+     "A charred rifle and a folded note with a name on it in a square hand."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 119,
+   "real": 160.22469999999925,
+   "game": 142.9104999999999,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. A charred rifle and a folded note with a name on it in a square hand. E · Mailbox",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+     "A charred rifle and a folded note with a name on it in a square hand.",
+     "E · Mailbox"
+    ],
+    "talk": null,
+    "panels": [
+     "kael-note"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "shot": "beat-64-look-around-the-yard-here.jpg"
+  },
+  {
+   "n": 120,
+   "real": 161.9088999999985,
+   "game": 144.62710000000027,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. A charred rifle and a folded note with a name on it in a square hand. E · Mailbox",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+     "A charred rifle and a folded note with a name on it in a square hand."
+    ],
+    "talk": null,
+    "panels": [
+     "kael-note"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 121,
+   "real": 162.01769999999925,
+   "game": 144.71040000000028,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes. A charred rifle and a folded note with a name on it in a square hand.",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+     "A charred rifle and a folded note with a name on it in a square hand."
+    ],
+    "talk": null,
+    "panels": [
+     "kael-note"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "shot": "beat-65-look-around-the-yard-here.jpg"
+  },
+  {
+   "n": 122,
+   "real": 163.58559999999775,
+   "game": 146.27700000000064,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+    "say": [
+     "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes."
+    ],
+    "talk": null,
+    "panels": [
+     "kael-note"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "shot": "beat-66-look-around-the-yard-here.jpg"
+  },
+  {
+   "n": 123,
+   "real": 164.5498999999985,
+   "game": 147.26030000000085,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "Tools laid out on a bench. The ship sits in the slip, and the ship is in pieces. Nobody home. He comes and goes.",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "kael-note"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 124,
+   "real": 164.65679999999702,
+   "game": 147.3770000000009,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "marks",
+     "text": "Marks: your money. Spend them at shop counters."
+    },
+    "clickCard": "",
+    "objective": "▲ Look around the yard. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "kael-note"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "mailbox",
+   "shot": "beat-67-look-around-the-yard-here.jpg"
+  },
+  {
+   "n": 125,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "close the note (Escape)"
+  },
+  {
+   "n": 126,
+   "real": 169.10909999999777,
+   "game": 151.8268000000019,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Kael's gone. Find out what's wrong with the ship. · 87 m",
+    "prompt": "",
+    "messages": "Kael's gone. Find out what's wrong with the ship.",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "ship",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 127,
+   "real": 169.2168999999985,
+   "game": 151.89350000000192,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Kael's gone. Find out what's wrong with the ship. · 87 m",
+    "prompt": "",
+    "messages": "Kael's gone. Find out what's wrong with the ship.",
+    "say": [
+     "Kael's gone. Find out what's wrong with the ship."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "ship",
+   "shot": "beat-68-kael-s-gone-find-out-what-s-wrong-with-t.jpg"
+  },
+  {
+   "n": 128,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 85 m: to the ship (the marker)"
+  },
+  {
+   "n": 129,
+   "real": 172.98609999999778,
+   "game": 155.64330000000274,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Kael's gone. Find out what's wrong with the ship. · here",
+    "prompt": "",
+    "messages": "Kael's gone. Find out what's wrong with the ship. E · The ship. Take a look.",
+    "say": [
+     "Kael's gone. Find out what's wrong with the ship."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "ship",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 130,
+   "real": 173.0568999999985,
+   "game": 155.75990000000274,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Kael's gone. Find out what's wrong with the ship. · here",
+    "prompt": "",
+    "messages": "Kael's gone. Find out what's wrong with the ship. E · The ship. Take a look.",
+    "say": [
+     "Kael's gone. Find out what's wrong with the ship.",
+     "E · The ship. Take a look."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "ship",
+   "shot": "beat-69-kael-s-gone-find-out-what-s-wrong-with-t.jpg"
+  },
+  {
+   "n": 131,
+   "real": 174.73679999999703,
+   "game": 157.44320000000303,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Kael's gone. Find out what's wrong with the ship. · here",
+    "prompt": "",
+    "messages": "Kael's gone. Find out what's wrong with the ship. E · The ship. Take a look.",
+    "say": [
+     "Kael's gone. Find out what's wrong with the ship."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "ship",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 132,
+   "real": 174.86419999999924,
+   "game": 157.55990000000304,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Kael's gone. Find out what's wrong with the ship. · here",
+    "prompt": "",
+    "messages": "Kael's gone. Find out what's wrong with the ship.",
+    "say": [
+     "Kael's gone. Find out what's wrong with the ship."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 2,
+   "target": "ship",
+   "shot": "beat-70-kael-s-gone-find-out-what-s-wrong-with-t.jpg"
+  },
+  {
+   "n": 133,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press E at the ship (prompt: \"\")"
+  },
+  {
+   "n": 134,
+   "real": 177.0533999999985,
+   "game": 159.7598000000035,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · 80 m",
+    "prompt": "",
+    "messages": "Kael's gone. Find out what's wrong with the ship. Burnt plates, a cracked hull, a gap where a part should sit. It's not going anywhere like this. Take the Courser back to Veyra. Tell her.",
+    "say": [
+     "Kael's gone. Find out what's wrong with the ship."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "courser",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 135,
+   "real": 177.13689999999852,
+   "game": 159.84310000000355,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · 80 m",
+    "prompt": "",
+    "messages": "Burnt plates, a cracked hull, a gap where a part should sit. It's not going anywhere like this. Take the Courser back to Veyra. Tell her.",
+    "say": [
+     "Burnt plates, a cracked hull, a gap where a part should sit.",
+     "It's not going anywhere like this.",
+     "Take the Courser back to Veyra. Tell her."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "courser",
+   "shot": "beat-71-take-the-courser-back-to-veyra-tell-her-.jpg"
+  },
+  {
+   "n": 136,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 82 m: to the Courser (the marker)"
+  },
+  {
+   "n": 137,
+   "real": 183.13689999999852,
+   "game": 165.77620000000485,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · here",
+    "prompt": "E · GET IN",
+    "messages": "Burnt plates, a cracked hull, a gap where a part should sit. It's not going anywhere like this. Take the Courser back to Veyra. Tell her. Your Courser. Keys are in your pack.",
+    "say": [
+     "Burnt plates, a cracked hull, a gap where a part should sit.",
+     "It's not going anywhere like this.",
+     "Take the Courser back to Veyra. Tell her.",
+     "Your Courser. Keys are in your pack."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "courser",
+   "shot": "beat-72-take-the-courser-back-to-veyra-tell-her-.jpg"
+  },
+  {
+   "n": 138,
+   "real": 185.057,
+   "game": 167.6928000000052,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · here",
+    "prompt": "E · GET IN",
+    "messages": "Your Courser. Keys are in your pack.",
+    "say": [
+     "Your Courser. Keys are in your pack."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "courser",
+   "shot": "beat-73-take-the-courser-back-to-veyra-tell-her-.jpg"
+  },
+  {
+   "n": 139,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press E at the Courser (prompt: \"E · GET IN\")"
+  },
+  {
+   "n": 140,
+   "real": 187.03559999999777,
+   "game": 169.6927000000057,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · here",
+    "prompt": "E · GET IN",
+    "messages": "Your Courser. Keys are in your pack.",
+    "say": [
+     "Your Courser. Keys are in your pack."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 141,
+   "real": 187.1045,
+   "game": 169.7427000000057,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · 1.3 km",
+    "prompt": "E · GET OUT",
+    "messages": "Your Courser. Keys are in your pack.",
+    "say": [
+     "Your Courser. Keys are in your pack."
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "shot": "beat-74-take-the-courser-back-to-veyra-tell-her-.jpg"
+  },
+  {
+   "n": 142,
+   "real": 191.1845,
+   "game": 173.8426000000066,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · 1.3 km",
+    "prompt": "E · GET OUT",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "shot": "beat-75-take-the-courser-back-to-veyra-tell-her-.jpg"
+  },
+  {
+   "n": 143,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "drive: throttle 4 game s, then the ~1.4 km run stood in by placing the car at the Station"
+  },
+  {
+   "n": 144,
+   "real": 193.4568999999985,
+   "game": 176.12580000000708,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · 1.3 km",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "station",
+   "shot": "beat-76-take-the-courser-back-to-veyra-tell-her-.jpg"
+  },
+  {
+   "n": 145,
+   "real": 197.66909999999777,
+   "game": 180.22550000000794,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · 34 m",
+    "prompt": "E · GET OUT",
+    "messages": "Approaching Rune Hold",
+    "say": [
+     "Approaching Rune Hold"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "veyra",
+   "shot": "beat-77-take-the-courser-back-to-veyra-tell-her-.jpg"
+  },
+  {
+   "n": 146,
+   "real": 202.1,
+   "game": 184.55880000000866,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · 34 m",
+    "prompt": "E · GET OUT",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "veyra",
+   "shot": "beat-78-take-the-courser-back-to-veyra-tell-her-.jpg"
+  },
+  {
+   "n": 147,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "get out of the car (seat)"
+  },
+  {
+   "n": 148,
+   "real": 204.7373999999985,
+   "game": 187.19210000000925,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · 33 m",
+    "prompt": "E · GET IN",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "veyra",
+   "shot": "beat-79-take-the-courser-back-to-veyra-tell-her-.jpg"
+  },
+  {
+   "n": 149,
+   "real": 206.3045,
+   "game": 188.7420000000095,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "deeds",
+     "text": "Deeds: the businesses you own."
+    },
+    "clickCard": "",
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · 33 m",
+    "prompt": "E · GET IN",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "veyra",
+   "shot": "beat-80-take-the-courser-back-to-veyra-tell-her-.jpg"
+  },
+  {
+   "n": 150,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 24 m: to Veyra's desk (the marker)"
+  },
+  {
+   "n": 151,
+   "real": 207.37769999999927,
+   "game": 189.84190000000973,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "deeds",
+     "text": "Deeds: the businesses you own."
+    },
+    "clickCard": "",
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · 10 m",
+    "prompt": "",
+    "messages": "Travelers Station · E to go in",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "veyra",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 152,
+   "real": 207.50429999999702,
+   "game": 189.95860000000977,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "deeds",
+     "text": "Deeds: the businesses you own."
+    },
+    "clickCard": "",
+    "objective": "▲ Take the Courser back to Veyra. Tell her. · 10 m",
+    "prompt": "",
+    "messages": "Travelers Station · E to go in",
+    "say": [
+     "Travelers Station · E to go in"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "veyra",
+   "shot": "beat-81-take-the-courser-back-to-veyra-tell-her-.jpg"
+  },
+  {
+   "n": 153,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press E at the desk (prompt: \"\")"
+  },
+  {
+   "n": 154,
+   "real": 208.22419999999926,
+   "game": 190.67530000000986,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "Travelers Station · E to go in",
+    "say": [
+     "Travelers Station · E to go in"
+    ],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "She sees you coming and puts the pen down.",
+     "bubble": "She sees you coming and puts the pen down. Did he say where? VEYRA",
+     "options": [
+      "› No."
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "veyra",
+   "shot": "beat-82-she-sees-you-coming-and-puts-the-pen-dow.jpg"
+  },
+  {
+   "n": 155,
+   "real": 209.18459999999777,
+   "game": 191.64180000001,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "She sees you coming and puts the pen down.",
+     "bubble": "She sees you coming and puts the pen down. Did he say where? VEYRA",
+     "options": [
+      "› No."
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "veyra",
+   "shot": "beat-83-she-sees-you-coming-and-puts-the-pen-dow.jpg"
+  },
+  {
+   "n": 156,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› No.\" (of [\"› No.\"])"
+  },
+  {
+   "n": 157,
+   "real": 212.90509999999776,
+   "game": 195.37500000001063,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "",
+     "bubble": "No. He wouldn't. Not to me. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "veyra",
+   "shot": "beat-84-no-he-wouldn-t-not-to-me-veyra.jpg"
+  },
+  {
+   "n": 158,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 159,
+   "real": 216.25869999999927,
+   "game": 198.69150000001133,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "",
+     "bubble": "And the ship? Don't answer. I know the state of it. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "veyra",
+   "shot": "beat-85-and-the-ship-don-t-answer-i-know-the-sta.jpg"
+  },
+  {
+   "n": 160,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 161,
+   "real": 219.7443999999985,
+   "game": 202.17470000001197,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "",
+     "bubble": "It needs a part. Parts need hands. Hollis keeps the manatech shop here in Rune Hold. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "veyra",
+   "shot": "beat-86-it-needs-a-part-parts-need-hands-hollis-.jpg"
+  },
+  {
+   "n": 162,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 163,
+   "real": 223.10459999999776,
+   "game": 205.52470000001236,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "",
+     "bubble": "Go and ask him. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "veyra",
+   "shot": "beat-87-go-and-ask-him-veyra.jpg"
+  },
+  {
+   "n": 164,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 165,
+   "real": 226.47119999999924,
+   "game": 208.90780000001274,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "",
+     "bubble": "Hollis will tell you what it needs. The parts are in Gale Haven. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "veyra",
+   "shot": "beat-88-hollis-will-tell-you-what-it-needs-the-p.jpg"
+  },
+  {
+   "n": 166,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 167,
+   "real": 229.9415,
+   "game": 212.40770000001353,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "VEYRA",
+     "scene": "She taps the map on her desk, once, at a spot you can't make out.",
+     "bubble": "She taps the map on her desk, once, at a spot you can't make out. Nobody asks what's on the other side of the old gate. I'd not make a habit of it. VEYRA",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 3,
+   "target": "veyra",
+   "shot": "beat-89-she-taps-the-map-on-her-desk-once-at-a-s.jpg"
+  },
+  {
+   "n": 168,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 169,
+   "real": 233.31,
+   "game": 215.74090000001402,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Go to Hollis's manatech shop. · 71 m",
+    "prompt": "",
+    "messages": "Map updated. Gale Haven.",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "hollis",
+   "shot": "beat-90-go-to-hollis-s-manatech-shop-71-m.jpg"
+  },
+  {
+   "n": 170,
+   "real": 233.42469999999926,
+   "game": 215.85750000001406,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Go to Hollis's manatech shop. · 71 m",
+    "prompt": "",
+    "messages": "Map updated. Gale Haven.",
+    "say": [
+     "Map updated. Gale Haven."
+    ],
+    "talk": null,
+    "panels": [
+     "continent-map"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "hollis",
+   "shot": "beat-91-go-to-hollis-s-manatech-shop-71-m.jpg"
+  },
+  {
+   "n": 171,
+   "real": 235.10579999999703,
+   "game": 217.37420000001407,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Go to Hollis's manatech shop. · 71 m",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [
+     "continent-map"
+    ],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "hollis",
+   "shot": "beat-92-go-to-hollis-s-manatech-shop-71-m.jpg"
+  },
+  {
+   "n": 172,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "close the map (Escape)"
+  },
+  {
+   "n": 173,
+   "real": 240.38629999999702,
+   "game": 222.6573000000148,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "deeds",
+     "text": "Deeds: the businesses you own."
+    },
+    "clickCard": "",
+    "objective": "▲ Go to Hollis's manatech shop. · 71 m",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "hollis",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 174,
+   "real": 240.497299999997,
+   "game": 222.7406000000148,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "deeds",
+     "text": "Deeds: the businesses you own."
+    },
+    "clickCard": "",
+    "objective": "▲ Go to Hollis's manatech shop. · 71 m",
+    "prompt": "",
+    "messages": "Travelers Station · E to go in",
+    "say": [
+     "Travelers Station · E to go in"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "hollis",
+   "shot": "beat-93-go-to-hollis-s-manatech-shop-71-m.jpg"
+  },
+  {
+   "n": 175,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 68 m: to Hollis's shop (the marker)"
+  },
+  {
+   "n": 176,
+   "real": 242.3465,
+   "game": 224.39060000001516,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "deeds",
+     "text": "Deeds: the businesses you own."
+    },
+    "clickCard": "",
+    "objective": "▲ Go to Hollis's manatech shop. · here",
+    "prompt": "",
+    "messages": "Travelers Station · E to go in",
+    "say": [
+     "Travelers Station · E to go in"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "hollis",
+   "shot": "beat-94-go-to-hollis-s-manatech-shop-here.jpg"
+  },
+  {
+   "n": 177,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press E at Hollis's door (prompt: \"\")"
+  },
+  {
+   "n": 178,
+   "real": 242.416799999997,
+   "game": 224.54060000001516,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "deeds",
+     "text": "Deeds: the businesses you own."
+    },
+    "clickCard": "",
+    "objective": "▲ Go to Hollis's manatech shop. · here",
+    "prompt": "",
+    "messages": "The manatech shop · E to go in",
+    "say": [
+     "The manatech shop · E to go in"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "hollis",
+   "shot": "beat-96-go-to-hollis-s-manatech-shop-here.jpg"
+  },
+  {
+   "n": 179,
+   "real": 243.0245,
+   "game": 225.14050000001527,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "The manatech shop · E to go in",
+    "say": [
+     "The manatech shop · E to go in"
+    ],
+    "talk": {
+     "name": "HOLLIS",
+     "scene": "He looks up from a casing, lens still screwed into one eye.",
+     "bubble": "He looks up from a casing, lens still screwed into one eye. HOLLIS",
+     "options": [
+      "› Veyra says the ship needs a part."
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "hollis",
+   "shot": "beat-97-he-looks-up-from-a-casing-lens-still-scr.jpg"
+  },
+  {
+   "n": 180,
+   "real": 244.22459999999776,
+   "game": 226.32380000001555,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "HOLLIS",
+     "scene": "He looks up from a casing, lens still screwed into one eye.",
+     "bubble": "He looks up from a casing, lens still screwed into one eye. HOLLIS",
+     "options": [
+      "› Veyra says the ship needs a part."
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "hollis",
+   "shot": "beat-98-he-looks-up-from-a-casing-lens-still-scr.jpg"
+  },
+  {
+   "n": 181,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› Veyra says the ship needs a part.\""
+  },
+  {
+   "n": 182,
+   "real": 246.257,
+   "game": 228.37370000001602,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "HOLLIS",
+     "scene": "",
+     "bubble": "The ship. Right. First it wants a cell housing, and I make those to order. HOLLIS",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "hollis",
+   "shot": "beat-99-the-ship-right-first-it-wants-a-cell-hou.jpg"
+  },
+  {
+   "n": 183,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\""
+  },
+  {
+   "n": 184,
+   "real": 248.0643999999985,
+   "game": 230.1904000000164,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "HOLLIS",
+     "scene": "",
+     "bubble": "It costs Marks. Some jobs want materials I can't get, so you'd bring those too. HOLLIS",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "hollis",
+   "shot": "beat-100-it-costs-marks-some-jobs-want-materials-.jpg"
+  },
+  {
+   "n": 185,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\""
+  },
+  {
+   "n": 186,
+   "real": 249.857,
+   "game": 231.95690000001682,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "HOLLIS",
+     "scene": "",
+     "bubble": "Past that, I can't manage a ship alone. The parts are sold in Gale Haven, at the Sky Port. HOLLIS",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "hollis",
+   "shot": "beat-101-past-that-i-can-t-manage-a-ship-alone-th.jpg"
+  },
+  {
+   "n": 187,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\""
+  },
+  {
+   "n": 188,
+   "real": 251.671799999997,
+   "game": 233.80690000001724,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "HOLLIS",
+     "scene": "",
+     "bubble": "The old gate in the square is the short way. Go on. HOLLIS",
+     "options": [
+      "› Leave"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "rune-gate",
+   "shot": "beat-102-the-old-gate-in-the-square-is-the-short-.jpg"
+  },
+  {
+   "n": 189,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› Leave\""
+  },
+  {
+   "n": 190,
+   "real": 253.697,
+   "game": 235.8234000000177,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Take the old gate in the square. · 10 m",
+    "prompt": "",
+    "messages": "The manatech shop · E to go in",
+    "say": [
+     "The manatech shop · E to go in"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "rune-gate",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 191,
+   "real": 253.8245,
+   "game": 235.94010000001768,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "deeds",
+     "text": "Deeds: the businesses you own."
+    },
+    "clickCard": "",
+    "objective": "▲ Take the old gate in the square. · 10 m",
+    "prompt": "",
+    "messages": "The manatech shop · E to go in",
+    "say": [
+     "The manatech shop · E to go in"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "rune-gate",
+   "shot": "beat-104-take-the-old-gate-in-the-square-10-m.jpg"
+  },
+  {
+   "n": 192,
+   "real": 255.50459999999777,
+   "game": 237.59000000001802,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "deeds",
+     "text": "Deeds: the businesses you own."
+    },
+    "clickCard": "",
+    "objective": "▲ Take the old gate in the square. · 10 m",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "rune-gate",
+   "shot": "beat-106-take-the-old-gate-in-the-square-10-m.jpg"
+  },
+  {
+   "n": 193,
+   "real": 256.464299999997,
+   "game": 238.57330000001826,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Take the old gate in the square. · 10 m",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "rune-gate",
+   "shot": "beat-107-take-the-old-gate-in-the-square-10-m.jpg"
+  },
+  {
+   "n": 194,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "walk (stood in by teleport) 13 m: to the Rune Hold gate (the marker)"
+  },
+  {
+   "n": 195,
+   "real": 258.438799999997,
+   "game": 240.40660000001864,
+   "url": "/shimmer/open/continent",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Take the old gate in the square. · here",
+    "prompt": "E · STEP THROUGH THE GATE",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "rune-gate",
+   "shot": "beat-108-take-the-old-gate-in-the-square-here.jpg"
+  },
+  {
+   "n": 196,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "press E at the gate (prompt: \"E · STEP THROUGH THE GATE\")"
+  },
+  {
+   "n": 197,
+   "real": 0.2689000000022352,
+   "game": 0.016599999999999993,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": null,
+   "shot": "beat-110-beat.jpg"
+  },
+  {
+   "n": 198,
+   "real": 0.2689000000022352,
+   "game": 0.016599999999999993,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": null,
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 199,
+   "real": 2.40810000000149,
+   "game": 0.3665,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "Moonwell Glade",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 200,
+   "real": 2.941,
+   "game": 0.5831,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "Moonwell Glade",
+    "say": [
+     "Moonwell Glade"
+    ],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-111-beat.jpg"
+  },
+  {
+   "n": 201,
+   "real": 10.226300000000744,
+   "game": 0.8830999999999999,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 202,
+   "real": 12.03320000000298,
+   "game": 1.1664999999999996,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "greyMatter",
+     "text": "Grey matter: what the Hollows leave behind. Greg trades ground for it."
+    },
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 203,
+   "real": 12.161400000002235,
+   "game": 1.2664999999999997,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "",
+     "scene": "The glade stops. The spirits stare. Greg, mid-sentence to Blue, turns round.",
+     "bubble": "The glade stops. The spirits stare. Greg, mid-sentence to Blue, turns round.",
+     "options": [
+      "› …"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-112-the-glade-stops-the-spirits-stare-greg-m.jpg"
+  },
+  {
+   "n": 204,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› …\" (of [\"› …\"])"
+  },
+  {
+   "n": 205,
+   "real": 14.139400000002235,
+   "game": 3.2330000000000028,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "",
+     "scene": "The glade stops. The spirits stare. Greg, mid-sentence to Blue, turns round.",
+     "bubble": "The glade stops. The spirits stare. Greg, mid-sentence to Blue, turns round.",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-113-the-glade-stops-the-spirits-stare-greg-m.jpg"
+  },
+  {
+   "n": 206,
+   "real": 14.272,
+   "game": 3.3497000000000017,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Well. A keeper. GREG",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-114-well-a-keeper-greg.jpg"
+  },
+  {
+   "n": 207,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› And then?\" (of [\"› And then?\"])"
+  },
+  {
+   "n": 208,
+   "real": 17.36820000000298,
+   "game": 6.449700000000005,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "This is a surprise, and I'm afraid it's no time to be discovering anything in these parts. GREG",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-115-this-is-a-surprise-and-i-m-afraid-it-s-n.jpg"
+  },
+  {
+   "n": 209,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› And then?\" (of [\"› And then?\"])"
+  },
+  {
+   "n": 210,
+   "real": 20.728200000002982,
+   "game": 9.832800000000011,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Where were you bound? GREG",
+     "options": [
+      "› Gale Haven."
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-116-where-were-you-bound-greg.jpg"
+  },
+  {
+   "n": 211,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› Gale Haven.\" (of [\"› Gale Haven.\"])"
+  },
+  {
+   "n": 212,
+   "real": 23.967400000002236,
+   "game": 13.049300000000029,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Gale Haven. Good choice. Fine people to haggle with. GREG",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-117-gale-haven-good-choice-fine-people-to-ha.jpg"
+  },
+  {
+   "n": 213,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› And then?\" (of [\"› And then?\"])"
+  },
+  {
+   "n": 214,
+   "real": 27.32710000000149,
+   "game": 16.399200000000043,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "Far off, past the pond, an arch of stone and leaf glows. It hums.",
+     "bubble": "Far off, past the pond, an arch of stone and leaf glows. It hums. If you know the way, my garden's gate is past the pond. Follow the glow. GREG",
+     "options": [
+      "› Take care.",
+      "› What is this place?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-118-far-off-past-the-pond-an-arch-of-stone-a.jpg"
+  },
+  {
+   "n": 215,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› Take care.\" (of [\"› Take care.\",\"› What is this place?\"])"
+  },
+  {
+   "n": 216,
+   "real": 30.927400000002237,
+   "game": 20.015700000000045,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "And you. Mind the road. GREG",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-120-and-you-mind-the-road-greg.jpg"
+  },
+  {
+   "n": 217,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› And then?\" (of [\"› And then?\"])"
+  },
+  {
+   "n": 218,
+   "real": 34.177,
+   "game": 23.265600000000056,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "And you. Mind the road. GREG",
+     "options": [
+      "› Back soon, Greg."
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-121-and-you-mind-the-road-greg.jpg"
+  },
+  {
+   "n": 219,
+   "real": 34.287400000002236,
+   "game": 23.399000000000058,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Blue says goodbye. GREG",
+     "options": [
+      "› Back soon, Greg."
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-122-blue-says-goodbye-greg.jpg"
+  },
+  {
+   "n": 220,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› Back soon, Greg.\" (of [\"› Back soon, Greg.\"])"
+  },
+  {
+   "n": 221,
+   "real": 37.769,
+   "game": 26.84880000000008,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Talk to Greg. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 222,
+   "real": 38.00870000000298,
+   "game": 27.09870000000008,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "greyMatter",
+     "text": "Grey matter: what the Hollows leave behind. Greg trades ground for it."
+    },
+    "clickCard": "",
+    "objective": "▲ Talk to Greg. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-123-talk-to-greg-here.jpg"
+  },
+  {
+   "n": 223,
+   "real": 44.84720000000298,
+   "game": 33.948500000000074,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "▲ Talk to Greg. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-124-talk-to-greg-here.jpg"
+  },
+  {
+   "n": 224,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "re-talk Greg: press E (quest \"▲ Talk to Greg. · here\", target greg, prompt \"\")"
+  },
+  {
+   "n": 225,
+   "real": 46.40830000000074,
+   "game": 35.49840000000004,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "grimoire",
+     "text": "Grimoire: your pages. Every spirit you meet fills one."
+    },
+    "clickCard": "",
+    "objective": "▲ Talk to Greg. · here",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-126-talk-to-greg-here.jpg"
+  },
+  {
+   "n": 226,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "E opened no talk: stand-in __ather.open(\"greg\") (as walking up to him)"
+  },
+  {
+   "n": 227,
+   "real": 50.008300000000744,
+   "game": 39.09829999999997,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": {
+     "for": "grimoire",
+     "text": "Grimoire: your pages. Every spirit you meet fills one."
+    },
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Back again. Good. I never finished telling you. GREG",
+     "options": [
+      "› Take care.",
+      "› What is this place?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "note": "gone before the next read (no shot)"
+  },
+  {
+   "n": 228,
+   "real": 50.2505,
+   "game": 39.348299999999966,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Back again. Good. I never finished telling you. GREG",
+     "options": [
+      "› Take care.",
+      "› What is this place?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-127-back-again-good-i-never-finished-telling.jpg"
+  },
+  {
+   "n": 229,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› What is this place?\" (of [\"› Take care.\",\"› What is this place?\"])"
+  },
+  {
+   "n": 230,
+   "real": 55.167900000002234,
+   "game": 44.24809999999993,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Ah. This is the Ather. GREG",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-129-ah-this-is-the-ather-greg.jpg"
+  },
+  {
+   "n": 231,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› And then?\" (of [\"› And then?\"])"
+  },
+  {
+   "n": 232,
+   "real": 58.4095,
+   "game": 47.48129999999986,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "It was a place where spirits roamed freely and were seen everywhere. GREG",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-130-it-was-a-place-where-spirits-roamed-free.jpg"
+  },
+  {
+   "n": 233,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› And then?\" (of [\"› And then?\"])"
+  },
+  {
+   "n": 234,
+   "real": 61.76830000000074,
+   "game": 50.86449999999981,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "Greg looks at Blue, and Blue looks at the ground.",
+     "bubble": "Greg looks at Blue, and Blue looks at the ground. Something is amiss now. The Moglin settlements have been overrun by terrible creatures. GREG",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-131-greg-looks-at-blue-and-blue-looks-at-the.jpg"
+  },
+  {
+   "n": 235,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› And then?\" (of [\"› And then?\"])"
+  },
+  {
+   "n": 236,
+   "real": 65.60810000000149,
+   "game": 54.680999999999756,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "If you insist on staying a bit longer, there are a few keepers I would like you to meet. GREG",
+     "options": [
+      "› Lead on.",
+      "› Another time."
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "greg",
+   "shot": "beat-132-if-you-insist-on-staying-a-bit-longer-th.jpg"
+  },
+  {
+   "n": 237,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› Lead on.\" (of [\"› Lead on.\",\"› Another time.\"])"
+  },
+  {
+   "n": 238,
+   "real": 68.96860000000149,
+   "game": 58.06419999999968,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Ask what you like, Keeper. I will answer what I can. GREG",
+     "options": [
+      "› Moglins?",
+      "› Spirits?",
+      "› Back soon, Greg."
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-133-ask-what-you-like-keeper-i-will-answer-w.jpg"
+  },
+  {
+   "n": 239,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› Moglins?\" (of [\"› Moglins?\",\"› Spirits?\",\"› Back soon, Greg.\"])"
+  },
+  {
+   "n": 240,
+   "real": 72.3285,
+   "game": 61.39739999999964,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Small folk, quick hands, and every one of them good at something. GREG",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-134-small-folk-quick-hands-and-every-one-of-.jpg"
+  },
+  {
+   "n": 241,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› And then?\" (of [\"› And then?\"])"
+  },
+  {
+   "n": 242,
+   "real": 76.17420000000298,
+   "game": 65.26389999999955,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "They keep the settlements out in the Wilds. Free as you or me. GREG",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-135-they-keep-the-settlements-out-in-the-wil.jpg"
+  },
+  {
+   "n": 243,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› And then?\" (of [\"› And then?\"])"
+  },
+  {
+   "n": 244,
+   "real": 79.52840000000224,
+   "game": 68.5970999999994,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "A few live right here in the Glade. Go and say hello, they like company. GREG",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-136-a-few-live-right-here-in-the-glade-go-an.jpg"
+  },
+  {
+   "n": 245,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› And then?\" (of [\"› And then?\"])"
+  },
+  {
+   "n": 246,
+   "real": 82.76720000000299,
+   "game": 71.83029999999924,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Now then. Where were we? GREG",
+     "options": [
+      "› Spirits?",
+      "› Back soon, Greg."
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-137-now-then-where-were-we-greg.jpg"
+  },
+  {
+   "n": 247,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› Spirits?\" (of [\"› Spirits?\",\"› Back soon, Greg.\"])"
+  },
+  {
+   "n": 248,
+   "real": 86.27340000000224,
+   "game": 75.14679999999909,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Spirits. Curious things, most of them, and I have been watching them a long while. GREG",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-138-spirits-curious-things-most-of-them-and-.jpg"
+  },
+  {
+   "n": 249,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› And then?\" (of [\"› And then?\"])"
+  },
+  {
+   "n": 250,
+   "real": 89.84940000000223,
+   "game": 78.76329999999894,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Longer than I like to say. Blue keeps count for me. GREG",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-139-longer-than-i-like-to-say-blue-keeps-cou.jpg"
+  },
+  {
+   "n": 251,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› And then?\" (of [\"› And then?\"])"
+  },
+  {
+   "n": 252,
+   "real": 93.20840000000223,
+   "game": 82.14649999999878,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Any help you can give them is welcome. GREG",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-140-any-help-you-can-give-them-is-welcome-gr.jpg"
+  },
+  {
+   "n": 253,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› And then?\" (of [\"› And then?\"])"
+  },
+  {
+   "n": 254,
+   "real": 96.44720000000298,
+   "game": 85.37979999999864,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Now then. Where were we? GREG",
+     "options": [
+      "› The Wilds?",
+      "› Back soon, Greg."
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-141-now-then-where-were-we-greg.jpg"
+  },
+  {
+   "n": 255,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› The Wilds?\" (of [\"› The Wilds?\",\"› Back soon, Greg.\"])"
+  },
+  {
+   "n": 256,
+   "real": 99.80770000000298,
+   "game": 88.72959999999848,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Everything past the Glade. Wild ground, Hollows on it, and folk trying to get by. GREG",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-142-everything-past-the-glade-wild-ground-ho.jpg"
+  },
+  {
+   "n": 257,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› And then?\" (of [\"› And then?\"])"
+  },
+  {
+   "n": 258,
+   "real": 104.735,
+   "game": 92.06279999999836,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Here is the Wilds, Keeper. All of it clear, as it ought to be. GREG",
+     "options": []
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-143-here-is-the-wilds-keeper-all-of-it-clear.jpg"
+  },
+  {
+   "n": 259,
+   "real": 107.60810000000149,
+   "game": 94.62939999999828,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Watch. Hollow ground spreads from one place to the next. GREG",
+     "options": []
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-144-watch-hollow-ground-spreads-from-one-pla.jpg"
+  },
+  {
+   "n": 260,
+   "real": 113.12830000000075,
+   "game": 100.14579999999813,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Yours is dark for now. You will uncover it as you walk. GREG",
+     "options": []
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-145-yours-is-dark-for-now-you-will-uncover-i.jpg"
+  },
+  {
+   "n": 261,
+   "real": 118.16830000000074,
+   "game": 105.06219999999794,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Do not go running off yet. Let me send you to Bonn first. GREG",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-146-do-not-go-running-off-yet-let-me-send-yo.jpg"
+  },
+  {
+   "n": 262,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› And then?\" (of [\"› And then?\"])"
+  },
+  {
+   "n": 263,
+   "real": 119.12930000000074,
+   "game": 106.04549999999789,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "Greg nods toward Bonn's garden, and a marker lights over her.",
+     "bubble": "Greg nods toward Bonn's garden, and a marker lights over her. She keeps the garden over there, and she is easy to talk to. GREG",
+     "options": [
+      "› And then?"
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-147-greg-nods-toward-bonn-s-garden-and-a-mar.jpg"
+  },
+  {
+   "n": 264,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› And then?\" (of [\"› And then?\"])"
+  },
+  {
+   "n": 265,
+   "real": 122.367,
+   "game": 109.2620999999977,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": {
+     "name": "GREG",
+     "scene": "",
+     "bubble": "Start with her. She will point you on. GREG",
+     "options": [
+      "› Back soon, Greg."
+     ]
+    },
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-148-start-with-her-she-will-point-you-on-gre.jpg"
+  },
+  {
+   "n": 266,
+   "real": 0,
+   "game": null,
+   "url": "",
+   "s": {},
+   "run": null,
+   "act": null,
+   "target": null,
+   "did": "talk: pick \"› Back soon, Greg.\" (of [\"› Back soon, Greg.\"])"
+  },
+  {
+   "n": 267,
+   "real": 125.72720000000298,
+   "game": 112.62859999999756,
+   "url": "/shimmer/open/ather",
+   "s": {
+    "open": null,
+    "course": null,
+    "tip": null,
+    "clickCard": "",
+    "objective": "",
+    "prompt": "",
+    "messages": "",
+    "say": [],
+    "talk": null,
+    "panels": [],
+    "overlay": []
+   },
+   "run": null,
+   "act": 4,
+   "target": "tour",
+   "shot": "beat-149-beat.jpg"
+  }
+ ],
+ "errs": [],
+ "walked": [
+  {
+   "what": "to the course start (the marker)",
+   "m": 5
+  },
+  {
+   "what": "step back out of the gate (so walking in arms it)",
+   "m": 0
+  },
+  {
+   "what": "into the start gate",
+   "m": 5
+  },
+  {
+   "what": "to Veyra's desk (the marker)",
+   "m": 22
+  },
+  {
+   "what": "to the Courser by the Station (act 2: drive to the yard)",
+   "m": 7
+  },
+  {
+   "what": "drive Station -> yard",
+   "m": 1417
+  },
+  {
+   "what": "to Kael's yard / the mailbox (the marker)",
+   "m": 80
+  },
+  {
+   "what": "to the ship (the marker)",
+   "m": 85
+  },
+  {
+   "what": "to the Courser (the marker)",
+   "m": 82
+  },
+  {
+   "what": "drive yard -> Station",
+   "m": 1321
+  },
+  {
+   "what": "to Veyra's desk (the marker)",
+   "m": 24
+  },
+  {
+   "what": "to Hollis's shop (the marker)",
+   "m": 68
+  },
+  {
+   "what": "to the Rune Hold gate (the marker)",
+   "m": 13
+  }
+ ],
+ "speedMs": 5.7651799049429755,
+ "stopWhy": "stuck on act 4 target tour after 8 tries",
+ "m523": [
+  {
+   "what": "F1 act-3 arrival: the 'veyra' spot is set ({\"zone\":\"continent\",\"x\":230.13885184099436,\"z\":-13.108876726708687})",
+   "pass": true
+  },
+  {
+   "what": "F4 act 4 starts at Hollis's shop (target hollis, spot {\"zone\":\"continent\",\"x\":264.9509384990251,\"z\":59.189355718843174})",
+   "pass": true
+  },
+  {
+   "what": "F3/12-10c Hollis's act-4 talk, four lines ([\"He looks up from a casing, lens still screwed into one eye. HOLLIS\",\"The ship. Right. First it wants a cell housing, and I make those to order. HOLLIS\",\"It costs Marks. Some jobs want materials I can't get, so you'd bring those too. HOLLIS\",\"Past that, I can't manage a ship alone. The parts are sold in Gale Haven, at the Sky Port. HOLLIS\",\"The old gate in the square is the short way. Go on. HOLLIS\"])",
+   "pass": true
+  },
+  {
+   "what": "F3 tracker after his talk: \"Take the old gate in the square.\"",
+   "pass": true
+  },
+  {
+   "what": "F4 asked Hollis: the marker moves to the gate (target rune-gate)",
+   "pass": true
+  }
+ ],
+ "cardLog": [
+  {
+   "url": "https://ather.games/shimmer/open/continent",
+   "text": "Click to play \"W\" \"A\" \"S\" \"D\" to move · mouse to look · \"Esc\" to pause",
+   "gone": true,
+   "before": "beat-11-m515-card-before-click.jpg",
+   "after": "beat-13-m515-card-after-click.jpg"
+  }
+ ]
+}
