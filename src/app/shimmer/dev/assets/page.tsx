@@ -2,20 +2,15 @@
 
 /**
  * ASSET LEDGER (BETA M304 s1, Alex 11-29: "so many little things... hard to keep track of"). Phone-first, same look as /shimmer/dev/sounds.
- * Every asset from open/shared/assets-ledger.json, grouped by area, with per-area counts at the top. Audio is NOT duplicated here:
- * its counts come live from sounds.json (the sounds page's own route). Tap a status pill to flip an entry: saved through
+ * Every asset from open/shared/assets-ledger.json, grouped by area, with per-area counts at the top. Audio is NOT here: M563 s3
+ * (Alex 12-11) folded the audio counts table into one link to Game sounds (/shimmer/dev/sounds), which owns them. Tap a status pill to flip an entry: saved through
  * /shimmer/save-asset-status (owner-gated by the save-* prefix); the page reads that route, so a flip survives a reload at once.
  */
 import { useEffect, useState, type CSSProperties } from 'react'
 import { ASSET_AREAS, ASSET_STATUSES, LEDGER, ledgerCounts, rowUrl, type AssetEntry, type AssetStatus } from '../../open/shared/assets-ledger'
-import { SOUNDS, type SoundRow } from '../../open/shared/sfx'
-import { areaCounts } from '../sounds/sections'
 
 const ROUTE = '/shimmer/save-asset-status'
-const SOUND_ROUTE = '/shimmer/save-sound-vote'
-const AUDIO_COLS = ['needed', 'proposed', 'yay', 'nay'] as const   // M304 s2: + nay, so each audio row sums to its total (music = Suno takes, 'proposed')
 const COLOR: Record<AssetStatus, string> = { needed: '#d46a6a', placeholder: '#d9a441', 'art-locked': '#7aa7e0', review: '#b58be0', done: '#5fbf7a' }
-const AUDIO_COLOR: Record<(typeof AUDIO_COLS)[number], string> = { needed: '#d9a441', proposed: '#8b8598', yay: '#5fbf7a', nay: '#d46a6a' }
 const btn: CSSProperties = { minHeight: 44, padding: '0 14px', borderRadius: 8, border: '1px solid #3a3550', background: '#1b1826', color: '#e6e1f0', fontSize: 14, fontWeight: 700 }
 const h2: CSSProperties = { fontSize: 12, letterSpacing: '.1em', textTransform: 'uppercase', color: '#8b8598', margin: '18px 0 8px' }
 const th: CSSProperties = { textAlign: 'right', padding: '3px 5px', fontWeight: 600 }
@@ -24,7 +19,6 @@ const SHORT: Record<AssetStatus, string> = { needed: 'need', placeholder: 'temp'
 
 export default function AssetsPage() {
   const [rows, setRows] = useState<AssetEntry[]>(LEDGER)
-  const [sounds, setSounds] = useState<SoundRow[]>(SOUNDS)
   const [live, setLive] = useState(false)
   const [said, setSaid] = useState('')
   const [first30, setFirst30] = useState(false)
@@ -32,8 +26,6 @@ export default function AssetsPage() {
   useEffect(() => {
     fetch(ROUTE).then(r => r.json()).then((d: { assets?: AssetEntry[] }) => { if (d.assets) { setRows(d.assets); setLive(true) } })
       .catch(() => { /* the bundled copy stands */ })
-    fetch(SOUND_ROUTE).then(r => r.json()).then((d: { sounds?: SoundRow[] }) => { if (d.sounds) setSounds(d.sounds) })
-      .catch(() => { /* the bundled sounds stand */ })
   }, [])
 
   async function flip(id: string, status: AssetStatus) {
@@ -48,7 +40,6 @@ export default function AssetsPage() {
 
   const scoped = first30 ? rows.filter(r => r.first30) : rows
   const counts = ledgerCounts(scoped)
-  const audio = areaCounts(sounds)
   const shown = scoped.filter(r => !fStatus || r.status === fStatus)
 
   return (
@@ -70,13 +61,8 @@ export default function AssetsPage() {
               <td style={{ padding: '3px 6px' }}>{c.area}</td>{ASSET_STATUSES.map(s => <td key={s} data-c={s} style={{ ...th, fontWeight: 400 }}>{c[s]}</td>)}<td data-c="total" style={{ ...th, fontWeight: 400 }}>{c.total}</td></tr>)}</tbody>
           </table>
         </div>
-        <h2 style={h2}>Audio (from game sounds)</h2>
-        <table data-audio-counts style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-          <thead><tr style={{ color: '#8b8598' }}><th style={{ ...th, textAlign: 'left' }}>area</th>{AUDIO_COLS.map(s => <th key={s} style={{ ...th, color: AUDIO_COLOR[s] }}>{s}</th>)}<th style={th}>all</th></tr></thead>
-          <tbody>{audio.map(c => <tr key={c.area} data-audio-row={c.area} style={{ borderTop: '1px solid #2a2640', fontWeight: c.area === 'TOTAL' ? 700 : 400 }}>
-            <td style={{ padding: '3px 6px' }}>{c.area}</td>{AUDIO_COLS.map(s => <td key={s} data-c={s} style={{ ...th, fontWeight: 400 }}>{c[s]}</td>)}<td data-c="total" style={{ ...th, fontWeight: 400 }}>{c.total}</td></tr>)}</tbody>
-        </table>
-        <a href="/shimmer/dev/sounds" style={{ display: 'inline-block', marginTop: 6, fontSize: 12, color: '#b58be0' }}>Open game sounds</a>
+        <h2 style={h2}>Audio</h2>
+        <a data-audio-link href="/shimmer/dev/sounds" style={{ display: 'inline-block', fontSize: 13, color: '#b58be0' }}>Audio counts and votes live on Game sounds</a>
       </section>
 
       {ASSET_AREAS.map(area => {

@@ -22,16 +22,7 @@ export const COMMAND_REGISTRY: CommandEntry[] = [
   { id: 'terrain', label: 'Creative mode', keywords: ['world', 'builder', 'terrain', 'zones', 'creative'], category: 'editor', action: 'switchMode', mode: 'terrain' },
   { id: 'spirits', label: 'Spirit gallery', keywords: ['spirit', 'model', 'form', 'gallery'], category: 'editor', action: 'switchMode', mode: 'spirits' },
   { id: 'fair', label: 'Fair events bench', keywords: ['fair', 'clash', 'dash', 'smash', 'bench'], category: 'editor', action: 'switchMode', mode: 'fair' },
-  { id: 'moves', label: 'Moves', keywords: ['attack', 'ability'], category: 'editor', action: 'switchMode', mode: 'moves' },
-  { id: 'evolution', label: 'Evolution', keywords: ['evolve', 'stage'], category: 'editor', action: 'switchMode', mode: 'evolution' },
-  { id: 'tools', label: 'Tools', keywords: ['equipment', 'gear'], category: 'editor', action: 'switchMode', mode: 'tools' },
-  { id: 'alchemy', label: 'Alchemy', keywords: ['potion', 'recipe', 'brew'], category: 'editor', action: 'switchMode', mode: 'alchemy' },
-  { id: 'farming', label: 'Farming', keywords: ['crops', 'harvest'], category: 'editor', action: 'switchMode', mode: 'farming' },
-  { id: 'resources', label: 'Resources', keywords: ['material', 'ingredient'], category: 'editor', action: 'switchMode', mode: 'resources' },
-  { id: 'items', label: 'Items', keywords: ['inventory', 'icon'], category: 'editor', action: 'switchMode', mode: 'items' },
-  { id: 'skills', label: 'Skills', keywords: ['ability', 'talent'], category: 'editor', action: 'switchMode', mode: 'skills' },
-  { id: 'mana', label: 'Mana', keywords: ['magic', 'energy'], category: 'editor', action: 'switchMode', mode: 'mana' },
-  { id: 'daycycle', label: 'Day/Night', keywords: ['time', 'cycle', 'clock'], category: 'editor', action: 'switchMode', mode: 'daycycle' },
+  // M563 s3: Moves, Evolution and the Craft / Sim tabs are gone (DEV_ARCHIVE.md); Animate + Move Workbench are dev pages (below).
 
   // Links
   { id: 'index', label: 'All dev pages', keywords: ['index', 'home', 'everything', 'list'], category: 'editor', action: 'switchMode', mode: 'index' },

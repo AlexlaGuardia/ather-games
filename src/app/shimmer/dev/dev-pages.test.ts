@@ -72,7 +72,10 @@ const discovered = [...shimmerDevRoutes, ...outOfTreeDevRoutes]
 // ── BLIND CHECK — before anything else ────────────────────────────────────────────────────────
 // ⚠ These two asserts are the difference between "I found no drift" and "I could not look".
 ok(shimmerDevRoutes.length > 0, `BLIND: no routes discovered under ${DEV} — the glob has stopped seeing its subject`)
-ok(outOfTreeDevRoutes.length > 0, 'BLIND: no out-of-tree dev route found anywhere in src/app — /vault/dev and /nolmir/dev both exist')
+// M563 s3 (Alex 12-11): /vault/dev, /nolmir/dev and /nolmir/sfx-lab were removed, so there may be NO out-of-tree dev route now.
+// The walker's blindness is checked on its whole output instead: it must still see the app's many routes.
+const allAppRoutes = routesUnder(APP)
+ok(allAppRoutes.length > 20 && allAppRoutes.includes('/shimmer/dev/anim'), `BLIND: routesUnder(src/app) saw only ${allAppRoutes.length} routes — the out-of-tree scan cannot see its subject`)
 ok(DEV_PAGES.length > 0, 'BLIND: DEV_PAGES is empty, so every membership check below is vacuous')
 
 const registered = new Set(DEV_PAGES.map(p => p.path))
@@ -118,7 +121,7 @@ for (const p of DEV_PAGES) {
 // ★ ERA RULE (2026-11-19): every page names which game it serves, the index leads with the live game,
 // and the pages that import the open world's models are the ones in the live era.
 const LIVE_PAGES = ['folk', 'guns', 'hands', 'keeper-body', 'moglins', 'sounds', 'sky'].map(n => `/shimmer/dev/${n}`)
-const OTHER_PAGES = ['/vault/dev', '/nolmir/dev', '/nolmir/sfx-lab']
+const OTHER_PAGES: string[] = []   // M563 s3: the vault + Nolmir dev pages are archived (DEV_ARCHIVE.md); era 'other' is empty
 for (const p of DEV_PAGES) {
   ok(DEV_ERAS[p.era] !== undefined, `UNKNOWN ERA: ${p.path} is in "${p.era}", which DEV_ERAS does not define`)
 }
@@ -174,11 +177,21 @@ for (const g of DEV_GROUP_ORDER) {
 // ★ M214 s2: Doctor and Mesh Bench tabs are archived (DEV_ARCHIVE.md). The hub must not offer or load them.
 const hubSrc = readFileSync(join(DEV, 'page.tsx'), 'utf8')
 const archSrc = readFileSync(ARCHIVE, 'utf8')
-for (const [id, file] of [['doctor', 'DoctorPanel.tsx'], ['meshbench', 'MeshBench.tsx']] as const) {
+// ★ M563 s3 (Alex 12-11): the Craft / Sim tabs, Evolution and the old Moves editor are archived too.
+for (const [id, file] of [['doctor', 'DoctorPanel.tsx'], ['meshbench', 'MeshBench.tsx'], ['items', 'ItemEditor.tsx'], ['tools', 'ToolsEditor.tsx'],
+  ['alchemy', 'AlchemyEditor.tsx'], ['farming', 'FarmingEditor.tsx'], ['resources', 'ResourcesEditor.tsx'], ['skills', 'SkillsEditor.tsx'],
+  ['mana', 'ManaEditor.tsx'], ['daycycle', 'DayCycleEditor.tsx'], ['evolution', 'EvolutionEditor.tsx'], ['moves', 'MovesEditor.tsx']] as const) {
   ok(!new RegExp(`id: '${id}'|^\\s+${id}:`, 'm').test(hubSrc), `ARCHIVED TAB LIVE: ${id} is still a tab / editor entry in dev/page.tsx`)
   ok(!existsSync(join(DEV, 'editors', file)), `ARCHIVED TAB SHIPPING: editors/${file} exists`)
   ok(archSrc.includes('| `' + id + '` |'), `NOT ARCHIVED: DEV_ARCHIVE.md has no row for the ${id} tab`)
 }
+
+// M563 s3: Animate + Move Workbench are LINKS in the hub's Spirits row (not tabs), to routes that exist
+for (const href of ['/shimmer/dev/anim', '/shimmer/dev/move-bench']) {
+  ok(hubSrc.includes(`href: '${href}'`), `HUB LINK MISSING: dev/page.tsx no longer links ${href} from the Spirits row`)
+  ok(existsSync(fileFor(href)), `HUB LINK DEAD: ${href} is linked from the hub but has no page`)
+}
+ok(!/id: 'anim'/.test(hubSrc), 'ANIM STILL A TAB: the hub Animate tab should be a link to /shimmer/dev/anim (M563 s3)')
 
 // ── REPORT ────────────────────────────────────────────────────────────────────────────────────
 console.log(`dev-pages: ${pass} pass, ${fails.length} fail`)

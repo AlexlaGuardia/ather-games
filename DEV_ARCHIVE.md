@@ -12,7 +12,7 @@ git checkout <sha> -- <dir>
 
 `src/app/shimmer/dev/dev-pages.test.ts` reads this table: a listed route that ships again, or gets re-registered, goes red.
 
-## Routes (32)
+## Routes (38)
 
 | route | last sha | last edit | files | what it was |
 |---|---|---|---|---|
@@ -48,8 +48,14 @@ git checkout <sha> -- <dir>
 | `/shimmer/voxel3d/tex` | `a70e9508` | 2026-09-09 | `src/app/shimmer/voxel3d/tex/page.tsx + layout.tsx + TexSpike.tsx + TileStrip.tsx` | Block texture spike route. The rest of voxel3d/tex stays: the live HUD draws item icons through tex/item-icon.ts. |
 | `/shimmer/dev/walker` | `f04f7ab3` | 2026-11-29 | `src/app/shimmer/dev/walker` | The Walker Bench (M163). Folded into /shimmer/dev/enemies (M380): the url redirects there with the walker selected (next.config.ts). |
 | `/shimmer/dev/champion` | `6008ffed` | 2026-12-01 | `src/app/shimmer/dev/champion` | The Champion Bench (M357 A/B/C). Folded into /shimmer/dev/enemies (M380): the url redirects there with the champion selected and ?v= opens its look bench. |
+| `/shimmer/dev/moglin-looks` | `f04f7ab3` | 2026-11-29 | `src/app/shimmer/dev/moglin-looks` | M563 s3 (Alex 12-11). The Glade's named Moglins in their locked looks: an 11-29 one-off look glass, no controls. |
+| `/shimmer/dev/friends` | `f04f7ab3` | 2026-11-29 | `src/app/shimmer/dev/friends` | M563 s3 (Alex 12-11). Bonn, Otto and Tess grown: an 11-29 one-off look glass. The live models stay in open/. |
+| `/shimmer/dev/greg-blue` | `f04f7ab3` | 2026-11-29 | `src/app/shimmer/dev/greg-blue` | M563 s3 (Alex 12-11). Gregory + Blue look glass (11-29 one-off). The live models stay in open/. |
+| `/vault/dev` | `1555ca2f` | 2026-09-02 | `src/app/vault/dev/page.tsx + layout.tsx` | M563 s3 (Alex 12-11). Vault map editor. `/vault/dev/save` STAYS: the live /vault page GETs authored levels from it (public/vault/authored-levels.json). |
+| `/nolmir/dev` | `1555ca2f` | 2026-09-02 | `src/app/nolmir/dev` | M563 s3 (Alex 12-11). Crucible layout editor; the crucible page's owner [edit] link went with it. nolmir/lib stays. |
+| `/nolmir/sfx-lab` | `1555ca2f` | 2026-09-02 | `src/app/nolmir/sfx-lab` | M563 s3 (Alex 12-11). Nolmir SFX vibe lab (synth only, no assets). |
 
-## Hub editor tabs (18)
+## Hub editor tabs (28)
 
 Removed from `/shimmer/dev?mode=...` (EDITOR_MAP, TAB_GROUPS, the Ctrl-K palette). Files live in
 `src/app/shimmer/dev/editors/`; bring one back from the M214 removal commit's parent. Rule used: a tab stays only
@@ -75,13 +81,27 @@ if the live open world (`src/app/shimmer/open/**`, static import closure) reads 
 | `meshbench` | Mesh Bench | `MeshBench.tsx` | M214 s2, Alex 11-26. Voxel greedy-mesh bench (last sha `bc438122`); voxel/greedy stays, the live item icons mesh through it. |
 | `weather` | Weather | `WeatherEditor.tsx` | engine/weather: not reached by open/ |
 | `spinner` | Spinner | `SpinnerEditor.tsx` | Luna thinking-config on :8200, not the game |
+| `items` | Items | `ItemEditor.tsx` | M563 s3 (Alex 12-11). 32x32 pixel icon editor (scrolled sideways at 1280). ITEM_ICONS data stays: the live HUD paints it |
+| `tools` | Tools | `ToolsEditor.tsx` | M563 s3. engine/tools stays (game-hud reads it); only the editor went |
+| `alchemy` | Alchemy | `AlchemyEditor.tsx` | M563 s3. engine/alchemy stays |
+| `farming` | Farming | `FarmingEditor.tsx` | M563 s3. engine/farming + crops stay |
+| `resources` | Resources | `ResourcesEditor.tsx` | M563 s3. world/resources stays (forestry reads it) |
+| `skills` | Skills | `SkillsEditor.tsx` | M563 s3. engine/skills stays (game-hud reads it) |
+| `mana` | Mana | `ManaEditor.tsx` | M563 s3. engine/mana stays |
+| `daycycle` | Day/Night | `DayCycleEditor.tsx` | M563 s3. day-cycle stays |
+| `evolution` | Evolution | `EvolutionEditor.tsx` | M563 s3. spirits/evolution-config stays (second-form-gate reads it) |
+| `moves` | Moves | `MovesEditor.tsx` | M563 s3. The old engine/moves editor; the live move tool is /shimmer/dev/move-bench (move-fx.json), linked from the Spirits row |
+
+M563 s3 also: the hub `Animate` tab became a link to /shimmer/dev/anim (`?mode=anim` / `?mode=moves` bookmarks hop to the
+routes), the Asset ledger's audio counts table became one link to Game sounds, and the Keeper Body bench's settled
+'Doll vs Rayman (11-17)' tab went (`keeper-body/doll-vs-rayman.tsx`, last sha `3ed7056a`). All editors' last shas: `755504d6`
+(06-13) except Items `8dac4479` and Tools `f50ea57b`.
 
 ## Kept tabs, and the live reader that kept each
 
-Creative mode (`terrain`, open/ world builder) · Gallery (`spirits`, M213) · Tools (engine/tools <- game-hud) · Alchemy (engine/alchemy) ·
-Skills (engine/skills <- game-hud) · Moves (engine/moves <- spirit-growth) · Day/Night (day-cycle) · Items (ITEM_ICONS, painted by the live
-HUD through voxel3d/tex/item-icon.ts) · Evolution (spirits/evolution-config <- second-form-gate, live since 11-26) · Farming
-(voxel/crops.ts CROP_DEFS <- voxel/registry) · Resources (world/resources <- open/ather/forestry) · Mana (engine/mana <- alchemy).
+Since M563 s3 (12-11) the hub is Creative mode (`terrain`, open/ world builder) · Gallery (`spirits`, M213) · Fair events
+(`fair`, M243), with Animate and Move Workbench as links. The M214 list of kept data editors (Tools, Alchemy, Skills, Moves,
+Day/Night, Items, Evolution, Farming, Resources, Mana) all went in M563 s3; their data modules stay.
 Route kept: `/shimmer/play3d/birth` (on the audit's list, but the live Options dev panel links to it and its
 BirthScreen writes the live keeper's birth rune, the same screen open/birth-gate.tsx mounts).
 Doctor and Mesh Bench were kept in doubt in s1 and dropped in M214 s2 (Alex 11-26).

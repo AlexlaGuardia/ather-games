@@ -6,7 +6,7 @@
  * drifted, so this file is a CACHE OF A COMPUTATION rather than a hand-kept list somebody has to
  * remember to update. `band-derive.ts` says why that distinction is the entire point.
  *
- * Derived against: voxel3d closure 612 files, play3d closure 379 files.
+ * Derived against: voxel3d closure 668 files, play3d closure 580 files.
  */
 export type Band = 'live' | 'legacy' | 'orphan' | 'tool' | 'opaque'
 
@@ -29,32 +29,12 @@ export const BAND_LABELS: Record<Band, { label: string; note: string }> = {
 }
 
 export const EDITOR_BANDS: EditorBand[] = [
-  { id: "alchemy", file: "AlchemyEditor.tsx", band: "live", deployable: true,
-    live: ["engine/alchemy","sprites/items"], legacy: [], orphan: [] },
-  { id: "daycycle", file: "DayCycleEditor.tsx", band: "opaque", deployable: true,
-    live: [], legacy: [], orphan: [] },
-  { id: "evolution", file: "EvolutionEditor.tsx", band: "live", deployable: true,
-    live: ["spirits/evolution-config","spirits/spirit"], legacy: [], orphan: [] },
   { id: "fair", file: "FairDev.tsx", band: "live", deployable: false,
     live: ["spirits/spirit"], legacy: [], orphan: [] },
-  { id: "farming", file: "FarmingEditor.tsx", band: "live", deployable: true,
-    live: ["engine/farming","sprites/items"], legacy: [], orphan: [] },
-  { id: "items", file: "ItemEditor.tsx", band: "live", deployable: true,
-    live: ["sprites/items","sprites/sprite-data"], legacy: [], orphan: [] },
-  { id: "mana", file: "ManaEditor.tsx", band: "opaque", deployable: true,
-    live: [], legacy: [], orphan: [] },
-  { id: "moves", file: "MovesEditor.tsx", band: "live", deployable: true,
-    live: ["engine/moves"], legacy: [], orphan: [] },
-  { id: "resources", file: "ResourcesEditor.tsx", band: "live", deployable: true,
-    live: ["sprites/items","world/resources"], legacy: [], orphan: [] },
-  { id: "skills", file: "SkillsEditor.tsx", band: "legacy", deployable: true,
-    live: ["engine/skills"], legacy: ["engine/harvesting"], orphan: [] },
   { id: "spirits", file: "SpiritGallery.tsx", band: "live", deployable: false,
     live: ["spirits/spirit"], legacy: [], orphan: [] },
   { id: "terrain", file: "TerrainEditor.tsx", band: "orphan", deployable: false,
     live: ["world/builder-props","world/glade-builder"], legacy: [], orphan: ["world/builder","world/builder-flush","world/builder-zones","world/dash-builder","world/green-builder","world/nyx-builder","world/prop-roles"] },
-  { id: "tools", file: "ToolsEditor.tsx", band: "live", deployable: true,
-    live: ["engine/tools","sprites/items"], legacy: [], orphan: [] },
 ]
 
 export const bandOf = (id: string): EditorBand | undefined => EDITOR_BANDS.find(b => b.id === id)

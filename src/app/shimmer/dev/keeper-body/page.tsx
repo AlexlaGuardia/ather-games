@@ -16,7 +16,7 @@
  * The M116c / M216 try-on pickers (head, face set, bench mouths, torso shapes) are retired from the bench with the creator's
  * own rows; bench-looks.ts keeps the builder and the data/keeper-bench.json parser (the route stays, nothing writes it now).
  *
- * DOLL VS RAYMAN: the 11-17 placeholder comparison, kept behind its tab (doll-vs-rayman.tsx).
+ * DOLL VS RAYMAN: the settled 11-17 placeholder comparison tab was dropped (M563 s3, Alex 12-11); git keeps doll-vs-rayman.tsx.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ElementRef } from 'react'
@@ -27,7 +27,6 @@ import { KeeperFigure } from '../../open/shared/keeper-figure-view'
 import { poseKeeper } from '../../open/shared/keeper-figure'
 import { CREATOR_COLOURS, CREATOR_ROWS, DEFAULT_LOOK, OPT, creatorValue, pickCreator, type CreatorId, type Look, type LookKey } from '../../open/shared/keeper-look'
 import { DIALS, DEFAULT_PROPORTIONS, MODELS, MODEL_LABEL, parseFile, type DialKey, type Proportions } from '../../open/shared/keeper-proportions'
-import { DollVsRayman } from './doll-vs-rayman'
 import { EYE_STAND } from '../../open/shared/locomotion'
 import { benchKeeper, type BenchLook } from './bench-looks'
 import { SculptBench } from './sculpt-bench'
@@ -97,15 +96,12 @@ function figureSig(k: ReturnType<typeof benchKeeper>) {
 }
 
 export default function KeeperBodyBench() {
-  const [tab, setTab] = useState<'proportions' | 'doll'>('proportions')
   return (
     <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: '#14131a' }}>
       <nav style={{ display: 'flex', gap: 8, padding: '8px 14px', borderBottom: '1px solid #2c2a38', alignItems: 'center', flexWrap: 'wrap' }}>
         <h1 className="gx-title" style={{ margin: '0 10px 0 0', fontSize: 14, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#e8e3d8' }}>The Keeper Body Bench</h1>
-        <button data-tab="proportions" onClick={() => setTab('proportions')} style={{ ...chip, opacity: tab === 'proportions' ? 1 : 0.45 }}>Proportions</button>
-        <button data-tab="doll" onClick={() => setTab('doll')} style={{ ...chip, opacity: tab === 'doll' ? 1 : 0.45 }}>Doll vs Rayman (11-17)</button>
       </nav>
-      <div style={{ flex: 1, minHeight: 0 }}>{tab === 'proportions' ? <ProportionsBench /> : <DollVsRayman />}</div>
+      <div style={{ flex: 1, minHeight: 0 }}><ProportionsBench /></div>
     </div>
   )
 }

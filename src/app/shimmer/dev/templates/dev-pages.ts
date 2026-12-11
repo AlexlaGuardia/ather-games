@@ -115,10 +115,10 @@ export const DEV_PAGES: DevPage[] = [
   {
     path: '/shimmer/dev/keeper-body',
     title: 'The Keeper Body Bench',
-    blurb: 'Rayman or a segmented doll? One rig, two looks, side by side.',
+    blurb: 'The keeper that ships, for each of its 6 models, with a slider per proportion dial (owner saves).',
     group: 'glass',
     era: 'live',
-    keywords: ['keeper', 'body', 'rayman', 'doll', 'rig', 'joints', 'walk', 'multiplayer', 'avatar'],
+    keywords: ['keeper', 'body', 'proportions', 'dials', 'rig', 'joints', 'walk', 'multiplayer', 'avatar'],
   },
   {
     path: '/shimmer/dev/moglins',
@@ -127,30 +127,6 @@ export const DEV_PAGES: DevPage[] = [
     group: 'glass',
     era: 'live',
     keywords: ['moglin', 'model', 'folk', 'villager', 'dials', 'proportions', 'garb', 'rig', 'character'],
-  },
-  {
-    path: '/shimmer/dev/moglin-looks',
-    title: 'The Moglin Looks',
-    blurb: "The Glade's named Moglins in their locked looks, front, side and back.",
-    group: 'glass',
-    era: 'live',
-    keywords: ['moglin', 'hazel', 'sax', 'yarrow', 'glade', 'look', 'character'],
-  },
-  {
-    path: '/shimmer/dev/friends',
-    title: 'The Friends Bench',
-    blurb: 'Bonn, Otto and Tess grown, front, side and back, with their talk, wave and walk.',
-    group: 'glass',
-    era: 'live',
-    keywords: ['friends', 'bonn', 'otto', 'tess', 'glade', 'look', 'character'],
-  },
-  {
-    path: '/shimmer/dev/greg-blue',
-    title: 'The Greg and Blue Bench',
-    blurb: 'Gregory in his locked look, front, side and back, seated or walking, and Blue, his old Dewbear.',
-    group: 'glass',
-    era: 'live',
-    keywords: ['greg', 'gregory', 'blue', 'dewbear', 'glade', 'look', 'character'],
   },
   {
     path: '/shimmer/dev/hands',
@@ -195,7 +171,7 @@ export const DEV_PAGES: DevPage[] = [
   {
     path: '/shimmer/dev/assets',
     title: 'Asset ledger',
-    blurb: 'Every model, icon, animation and effect still owed, by area and status, with audio counts from the sounds list; tap to change a status.',
+    blurb: 'Every model, icon, animation and effect still owed, by area and status, with a link to Game sounds for audio; tap to change a status.',
     group: 'glass',
     era: 'live',
     keywords: ['assets', 'ledger', 'needed', 'placeholder', 'models', 'icons', 'todo', 'tracker', 'first 30'],
@@ -234,30 +210,6 @@ export const DEV_PAGES: DevPage[] = [
     group: 'proto',
     era: 'live',
     keywords: ['rune', 'birth', 'ritual', 'onboarding'],
-  },
-  {
-    path: '/vault/dev',
-    title: 'Vault map editor',
-    blurb: 'Pick a ladder slot (Area x Level), paint the run, save it live.',
-    group: 'editor',
-    era: 'other',
-    keywords: ['vault', 'map', 'level', 'ladder', 'platformer'],
-  },
-  {
-    path: '/nolmir/dev',
-    title: 'Crucible editor',
-    blurb: 'Nolmir’s integration hub — paint a layout with the mouse, balance-test it.',
-    group: 'editor',
-    era: 'other',
-    keywords: ['nolmir', 'crucible', 'layout', 'terrarium'],
-  },
-  {
-    path: '/nolmir/sfx-lab',
-    title: 'SFX vibe lab',
-    blurb: 'Three sonic directions mapped to game events, synthesized live, zero assets.',
-    group: 'editor',
-    era: 'other',
-    keywords: ['nolmir', 'sound', 'sfx', 'audio', 'vibe'],
   },
 ]
 

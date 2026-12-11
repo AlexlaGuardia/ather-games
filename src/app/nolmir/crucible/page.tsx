@@ -5,7 +5,6 @@ import Terrarium from '../components/Terrarium'
 import Drift from '../components/Drift'
 import Emblem from '../components/Emblem'
 import SiteNav from '../../_components/SiteNav'
-import { useIsOwner } from '../../_components/useIsOwner'
 import { nolmirCrumbs } from '../lib/nav'
 import { loadHost, saveHost, hostProgress, HOST_UNLOCKS } from '../lib/host'
 import {
@@ -47,7 +46,6 @@ export default function NolmirPage() {
   const [mods, setMods] = useState<MatchMods | undefined>(undefined)
   const [corelight, setCorelight] = useState(0)
   const [muted, setMuted] = useState(false)
-  const isOwner = useIsOwner()
   const toggleMute = useCallback(() => {
     sfx.ensure()
     const m = !sfx.isMuted()
@@ -248,11 +246,6 @@ export default function NolmirPage() {
                 </span>
               )}
             </button>
-            {isOwner && (
-              <a href="/nolmir/dev" className="text-slate-500 hover:text-cyan-300 transition-colors">
-                [edit]
-              </a>
-            )}
           </div>
         </header>
 

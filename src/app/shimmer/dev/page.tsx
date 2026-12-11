@@ -13,39 +13,22 @@ import { InspectorContext } from './templates/inspector-context'
 // LIVE open world reads stay here; the pixel-era tabs (Art, Player, Objects, Nodes, Map, Structures, NPCs,
 // Battle, Banner, Puppet) and the unread ones (Exchange, Encounters, Quests, Weather, Grimoire, Spinner) were
 // removed, git keeps them: see DEV_ARCHIVE.md at the repo root for each one's last sha.
-const ItemEditor = dynamic(() => import('./editors/ItemEditor'))            // ITEM_ICONS: the live HUD paints these
-const FarmingEditor = dynamic(() => import('./editors/FarmingEditor'))      // voxel/crops.ts CROP_DEFS
-const AlchemyEditor = dynamic(() => import('./editors/AlchemyEditor'))
-const EvolutionEditor = dynamic(() => import('./editors/EvolutionEditor'))  // evolution-config: second forms read it
-const ResourcesEditor = dynamic(() => import('./editors/ResourcesEditor'))  // world/resources: forestry reads it
-const ToolsEditor = dynamic(() => import('./editors/ToolsEditor'))
-const SkillsEditor = dynamic(() => import('./editors/SkillsEditor'))
-const MovesEditor = dynamic(() => import('./editors/MovesEditor'))
-const DayCycleEditor = dynamic(() => import('./editors/DayCycleEditor'))
-const ManaEditor = dynamic(() => import('./editors/ManaEditor'))            // engine/mana: alchemy reads it
+// ★ M563 s3 (Alex 12-11 picked every fold/removal of the M563 audit): the pixel-era Craft (Tools, Alchemy, Farming, Resources,
+// Items) and Sim (Skills, Mana, Day/Night) tabs, Spirits Evolution and the old Moves editor went the same way; their DATA
+// modules stay (the open world still reads engine/tools, engine/skills, ...), only the editors left. DEV_ARCHIVE.md lists them.
 const TerrainEditor = dynamic(() => import('./editors/TerrainEditor'))   // BETA M62: sculpt the real Wilds
 const SpiritGallery = dynamic(() => import('./editors/SpiritGallery'), { ssr: false })   // BETA M213: every spirit model on a dial
 const FairDev = dynamic(() => import('./editors/FairDev'), { ssr: false })               // BETA M243: the three Fair events, no prize
-// BETA M296: the animation editor is its own full-screen page (/shimmer/dev/anim); ?mode=anim and the Animate tab hop there
-const AnimEditor = () => { useEffect(() => { window.location.replace('/shimmer/dev/anim') }, []); return null }
+// BETA M296: the animation editor is its own full-screen page (/shimmer/dev/anim). M563 s3: Animate and Move Workbench are
+// plain LINKS in the Spirits row now, not tabs; an old ?mode=anim / ?mode=moves bookmark still hops to the route.
+const MODE_ROUTES: Record<string, string> = { anim: '/shimmer/dev/anim', moves: '/shimmer/dev/move-bench' }
 
-type EditorMode = 'index' | 'items' | 'farming' | 'alchemy' | 'evolution' | 'resources' | 'tools' | 'skills' | 'moves' | 'daycycle' | 'mana' | 'terrain' | 'spirits' | 'fair' | 'anim'
+type EditorMode = 'index' | 'terrain' | 'spirits' | 'fair'
 
 const EDITOR_MAP: Record<Exclude<EditorMode, 'index'>, { component: ComponentType<any>; deployable: boolean }> = {
-  items:      { component: ItemEditor,          deployable: true },
-  moves:      { component: MovesEditor,         deployable: true },
-  farming:    { component: FarmingEditor,       deployable: true },
-  alchemy:    { component: AlchemyEditor,       deployable: true },
-  evolution:  { component: EvolutionEditor,     deployable: true },
-  resources:  { component: ResourcesEditor,     deployable: true },
-  tools:      { component: ToolsEditor,         deployable: true },
-  skills:     { component: SkillsEditor,        deployable: true },
-  mana:       { component: ManaEditor,          deployable: true },
-  daycycle:   { component: DayCycleEditor,      deployable: true },
   terrain:    { component: TerrainEditor,       deployable: false },
   spirits:    { component: SpiritGallery,       deployable: false },
   fair:       { component: FairDev,             deployable: false },
-  anim:       { component: AnimEditor,          deployable: false },
 }
 
 const TAB_GROUPS: { label: string; tabs: { id: EditorMode; label: string }[]; links?: { href: string; label: string }[] }[] = [
@@ -60,27 +43,11 @@ const TAB_GROUPS: { label: string; tabs: { id: EditorMode; label: string }[]; li
     tabs: [
       { id: 'spirits', label: 'Gallery' },   // M213: the models on a dial
       { id: 'fair', label: 'Fair events' },  // M243: Clash / Dash / Smash on a bench
-      { id: 'anim', label: 'Animate' },      // M296: the animation editor (Keeper + any spirit glb)
-      { id: 'moves', label: 'Moves' },
-      { id: 'evolution', label: 'Evolution' },
     ],
-  },
-  {
-    label: 'Craft',
-    tabs: [
-      { id: 'tools', label: 'Tools' },
-      { id: 'alchemy', label: 'Alchemy' },
-      { id: 'farming', label: 'Farming' },
-      { id: 'resources', label: 'Resources' },
-      { id: 'items', label: 'Items' },
-    ],
-  },
-  {
-    label: 'Sim',
-    tabs: [
-      { id: 'skills', label: 'Skills' },
-      { id: 'mana', label: 'Mana' },
-      { id: 'daycycle', label: 'Day/Night' },
+    // M563 s3: links to the routes (the hub copies are gone); Move Workbench is the move tool the game reads (move-fx.json)
+    links: [
+      { href: '/shimmer/dev/anim', label: 'Animate' },
+      { href: '/shimmer/dev/move-bench', label: 'Move Workbench' },
     ],
   },
 ]
@@ -91,6 +58,7 @@ function EditorHub() {
   const searchParams = useSearchParams()
   // M83 (Alex 11-23 'i keep looking for that creative mode'): ?mode=creative (and the older ?mode=builder) open the World Builder = creative mode
   const rawMode = searchParams.get('mode')
+  useEffect(() => { if (rawMode && MODE_ROUTES[rawMode]) window.location.replace(MODE_ROUTES[rawMode]) }, [rawMode])
   const initialMode = ((rawMode === 'builder' || rawMode === 'creative' ? 'terrain' : rawMode) as EditorMode) || 'index'
   const [mode, setMode] = useState<EditorMode>(
     initialMode === 'index' || ALL_TABS.some(t => t.id === initialMode) ? initialMode : 'index'

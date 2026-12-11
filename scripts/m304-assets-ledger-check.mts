@@ -50,18 +50,10 @@ try {
   ok(ASSET_AREAS.every(x => areaRows.includes(x)) && areaRows.includes('TOTAL'), `counts render for every area + TOTAL (${areaRows.length} rows)`)
   const tot = await p.evaluate(() => Number(document.querySelector('[data-area-row="TOTAL"] [data-c="total"]')?.textContent))
   ok(tot === g0.assets.length, `TOTAL = ledger size (${tot} vs ${g0.assets.length})`)
-  const snd = await p.evaluate(async () => ((await (await fetch('/shimmer/save-sound-vote', { cache: 'no-store' })).json()) as { sounds: { status: string }[] }).sounds)
-  const audioNeeded = await p.evaluate(() => Number(document.querySelector('[data-audio-row="TOTAL"] [data-c="needed"]')?.textContent))
+  // M563 s3 (Alex 12-11): the audio counts table folded into one link to Game sounds, which owns those counts
+  const audioLink = await p.evaluate(() => document.querySelector('[data-audio-link]')?.getAttribute('href'))
   const audioRows = await p.evaluate(() => document.querySelectorAll('[data-audio-row]').length)
-  ok(audioRows >= 2 && audioNeeded === snd.filter(s => s.status === 'needed').length, `audio counts from sounds.json (${audioRows} rows, needed ${audioNeeded} = ${snd.filter(s => s.status === 'needed').length})`)
-  // M304 s2: music (the Suno takes, read live from sounds.json) shows in its own row, and every audio row sums to its total
-  const music = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-audio-row="music"] [data-c]')].map(e => [(e as HTMLElement).dataset.c, Number(e.textContent)])) as Record<string, number>)
-  const mWant = (s: string) => snd.filter(x => (x as unknown as { area: string }).area === 'music' && x.status === s).length
-  ok(music.total > 0 && music.proposed === mWant('proposed') && music.needed === mWant('needed') && music.total === snd.filter(x => (x as unknown as { area: string }).area === 'music').length,
-    `music row from sounds.json (proposed ${music.proposed} = ${mWant('proposed')}, needed ${music.needed} = ${mWant('needed')}, all ${music.total})`)
-  const sums = await p.evaluate(() => [...document.querySelectorAll('[data-audio-row]')].every(r => { const n = (c: string) => Number(r.querySelector(`[data-c="${c}"]`)?.textContent);
-    return n('needed') + n('proposed') + n('yay') + n('nay') === n('total') }))
-  ok(sums, 'every audio row sums to its total (needed + proposed + yay + nay)')
+  ok(audioLink === '/shimmer/dev/sounds' && audioRows === 0, `audio = a link to Game sounds, no repeated table (href ${audioLink}, ${audioRows} audio rows)`)
   await p.screenshot({ path: `${out}/a-counts-1280.png` })
   await p.screenshot({ path: `${out}/b-list-1280.png`, fullPage: true })
 
