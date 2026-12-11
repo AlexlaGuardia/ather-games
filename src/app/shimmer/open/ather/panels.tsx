@@ -84,9 +84,11 @@ export function AreaView({ world, regionsByTile, cx, cz, fog, tileOff, waymarks 
         tiles.current.set(t.name, e = { c: tmp, key })
       }
       keep.add(t.name); ctx.drawImage(e.c, (dx + 1) * PER, (dy + 1) * PER)
-      // M550: what each tile's zone cut was given (read by scripts/m550-map-reveal-edge-check.mts)
-      const g = globalThis as { __mapCut?: Record<string, string> }; g.__mapCut ??= {}
-      g.__mapCut[`${dx},${dy}`] = `${t.name}@${t.tx},${t.ty} own ${regions.length}/${regions.filter(r => r.state !== 'unseen').length} near ${near.map(n => `${n.dx},${n.dz}:${n.regions.length}/${n.regions.filter(r => r.state !== 'unseen').length}`).join(' ')}`
+      // M550: what each tile's zone cut was given (read by scripts/m550-map-reveal-edge-check.mts), only behind ?mapdebug=1 (s1b)
+      if (/[?&]mapdebug=1/.test(location.search)) {
+        const g = globalThis as { __mapCut?: Record<string, string> }; g.__mapCut ??= {}
+        g.__mapCut[`${dx},${dy}`] = `${t.name}@${t.tx},${t.ty} own ${regions.length}/${regions.filter(r => r.state !== 'unseen').length} near ${near.map(n => `${n.dx},${n.dz}:${n.regions.length}/${n.regions.filter(r => r.state !== 'unseen').length}`).join(' ')}`
+      }
     }
     for (const k of [...tiles.current.keys()]) if (!keep.has(k)) tiles.current.delete(k)
   }, [world, regionsByTile, cx, cz, fog, fog?.rev, tileOff, waymarks, bandG])

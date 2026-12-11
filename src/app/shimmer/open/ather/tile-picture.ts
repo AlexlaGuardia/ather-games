@@ -12,7 +12,7 @@ import { STATE_LOOK, type AreaState } from './spread-map'
 import { bandsLive, bandsPicture, BAND_MAP_ALPHA, type BandGrid } from './bands'   // M395 s0
 import { streetMask, streetRGBA, bandWash, type PaintTex } from './map-paint'   // M398 s1
 import { groundPaintTextureOnce, type GroundPaint } from './ground-paint'
-import { organicRing } from './zone-cut'   // M550
+import { organicRing, cloudBreak, BREAK_ROUND_M } from './zone-cut'   // M550
 
 /** `state` = what it reads on the spread map (M121 s2: four states; Unseen is not drawn) */
 export type Region = { id: string; poly: { x: number; z: number }[]; state: AreaState }
@@ -163,20 +163,20 @@ export function nearRegions(at: (tx: number, ty: number) => { name: string } | u
   }
   return out
 }
-/** how soft the zone cut's edge is, in fog-cell px (the walked edge is 1.15, map-kit BLUR_EDGE): a zone is a big reveal, so a wider bleed */
-export const ZONE_FEATHER = 2.2
 /** Erase the open zones' mist from `fx` (the cloud layer, N px square = one tile of sx × sz metres centred on world (wx, wz)):
- *  each ring bent along zone-cut.ts's world field, filled on a padded mask (so a ring running past the tile still feathers as
- *  one shape), blurred, then punched out. `rings` are tile-local metres, shifted by (dx, dz) metres for a neighbour's. */
-export function cutZones(fx: CanvasRenderingContext2D, N: number, sx: number, sz: number, wx: number, wz: number, rings: readonly { poly: readonly { x: number; z: number }[]; dx: number; dz: number }[], cellPx: number) {
+ *  each ring bent along zone-cut.ts's world field and filled on a padded mask (so a ring running past the tile still counts),
+ *  then zone-cut.ts cloudBreak turns that coverage into a ragged, soft cloud break (s1b: corners dissolve, no fuzzy square),
+ *  punched out. `rings` are tile-local metres, shifted by (dx, dz) metres for a neighbour's. `_cellPx` kept for the callers. */
+export function cutZones(fx: CanvasRenderingContext2D, N: number, sx: number, sz: number, wx: number, wz: number, rings: readonly { poly: readonly { x: number; z: number }[]; dx: number; dz: number }[], _cellPx: number) {
   if (!rings.length || typeof document === 'undefined') return
-  const blur = Math.max(2, cellPx * ZONE_FEATHER), pad = Math.ceil(blur * 3 + 8), M = N + 2 * pad
+  // the break is worked out on a grid of at most 2 m a px (the minimap's 1000 px tile would be 2.5 M px a recompose), then scaled up
+  const NW = Math.min(N, Math.ceil(sx / 2)), kx = NW / sx, kz = NW / sz, mpp = sx / NW, up = N / NW
+  const pad = Math.ceil((BREAK_ROUND_M * 3.2 + 30) / mpp), M = NW + 2 * pad   // past the blur's reach, so seams agree
   // ★ FRESH canvases every call, never module-level scratch: on prod (12-11) a shared pair re-sized per tile handed each tile the
   // PREVIOUS tile's mask (Chrome snapshots a canvas drawImage source lazily), so every tile on the map grew a copy of one zone's hole
   const cutA = document.createElement('canvas'), cutB = document.createElement('canvas')
   cutA.width = M; cutA.height = M; cutB.width = M; cutB.height = M
-  const a = cutA.getContext('2d')!, b = cutB.getContext('2d')!
-  const kx = N / sx, kz = N / sz
+  const a = cutA.getContext('2d', { willReadFrequently: true })!, b = cutB.getContext('2d')!
   a.fillStyle = '#000'
   for (const r of rings) {
     const ring = organicRing(r.poly.map(p => ({ x: p.x + r.dx, z: p.z + r.dz })), wx, wz)
@@ -184,6 +184,11 @@ export function cutZones(fx: CanvasRenderingContext2D, N: number, sx: number, sz
     ring.forEach((p, i) => { const x = pad + (p.x + sx / 2) * kx, y = pad + (p.z + sz / 2) * kz; if (i) a.lineTo(x, y); else a.moveTo(x, y) })
     a.closePath(); a.fill()
   }
-  b.filter = `blur(${blur.toFixed(1)}px)`; b.drawImage(cutA, 0, 0); b.filter = 'none'
-  fx.save(); fx.globalCompositeOperation = 'destination-out'; fx.drawImage(cutB, -pad, -pad); fx.restore()
+  const src = a.getImageData(0, 0, M, M).data, cov = new Float32Array(M * M)
+  for (let i = 0; i < M * M; i++) cov[i] = src[i * 4 + 3] / 255
+  const cut = cloudBreak(cov, M, mpp, wx - sx / 2 - pad * mpp + mpp / 2, wz - sz / 2 - pad * mpp + mpp / 2)
+  const img = b.createImageData(M, M), d = img.data
+  for (let i = 0; i < M * M; i++) d[i * 4 + 3] = Math.round(cut[i] * 255)
+  b.putImageData(img, 0, 0)
+  fx.save(); fx.globalCompositeOperation = 'destination-out'; fx.imageSmoothingEnabled = true; fx.drawImage(cutB, -pad * up, -pad * up, M * up, M * up); fx.restore()
 }
