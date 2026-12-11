@@ -180,7 +180,10 @@ import { zoneDoor, zoneUse, zonePrompt, zoneSay, homeTalk, type ZoneUse } from '
 import { ShopPanel } from '../business/shop-panel'   // M114 s2: a Shop zone opens its storefront's own panel
 import { useLedger } from '../trade-ui'
 import { loadSpot, saveSpot, clearSpot, makeSpot, resumeFrom, gateHopLoad } from './last-spot'   // where you were (a reload in the Wilds resumes there)
-import { GladeGreg, type GregTourState, type GregLive } from './glade-greg'
+import { GladeGreg, type GregTourState, type GregLive, type GregEscort } from './glade-greg'
+import { walkPlan } from './greg-walk'   // BETA M554: Greg walks the newborn to Bonn
+import { gregWalkPlaces } from './greg-walk-places'
+import { WALK_LINES, WALK_SPEAKER, type WalkTrigger } from './greg-walk-lines'
 import { biomeGround } from './hollow-goop'   // M34: what a Hollow's sheen borrows
 import { tourStops, giveGloveWord, TABLE_STOP, TABLE_KEEPER, GLOVE_GIVE, TOUR_NEXT, TOUR_SKIP, TOUR_DONE } from './greg-tour'
 import { GregModel } from '../shared/greg-model'
@@ -1712,7 +1715,7 @@ function AtherSliceGame() {
     if (zone.kind === 'glade') {   // M67 s1a: the gate; s1b-2: Greg + the five talk here (they left the Wilds)
       const cands: Pickable<Near>[] = [cap(GLADE_GATE.x, GLADE_GATE.z, 1.4, 3.2, { kind: 'gate' })]
       const gl = gregLive.current
-      if (!tourRef.current) cands.push({ ...cap(gl.x, gl.z, 0.45, 1.8, { kind: 'greg' }), reach: GREG_E_REACH })   // M551 N1: E reaches him from where his talk leaves you
+      if (!tourRef.current && !gwalkRef.current) cands.push({ ...cap(gl.x, gl.z, 0.45, 1.8, { kind: 'greg' }), reach: GREG_E_REACH })   // M551 N1: E reaches him from where his talk leaves you
       for (const k of gladeFriendsAt()) cands.push(cap(k.x, k.z, 0.45, 1.8, { kind: 'friend', f: k.id }))   // M68 s3a
       for (const p of gladePadsRef.current) cands.push(cap(p.x, p.z, 0.9, 1.3, { kind: 'gpad', pad: p.pad }))   // M404 s1
       if (tourRef.current && !tourRef.current.talk && Math.hypot(gl.x - lc.px, gl.z - lc.pz) > 30) setTour(null)   // M32: walked off = the tour is skipped
@@ -2604,7 +2607,45 @@ function AtherSliceGame() {
   useEffect(() => () => pinArrow(null), [])
   // M68 s3a: Otto, Tess, Bonn (glade-friend-talk.ts). Greet + gift once Greg has sent you; their bark otherwise.
   // M155: and the tour's Moglins. A friend names the tutorial node beside them only where one stands (Place mode, the owner's).
-  const openFriend = (f: Talker) => { const t = loadTut(), at = gladeTalkerAt(f); setTutState(t); setPanel({ kind: 'friend', c: friendStart(t, f, !!at && nodeBeside(f, at, gladeOwnNodes)) }) }
+  // ── BETA M554 (Alex 12-11): GREG WALKS THE NEWBORN TO BONN (greg-walk.ts). The moment Greg's Beat 1 sends the keeper to Bonn
+  // (greg.wilds heard, Bonn not yet), in THIS session (a reload mid-way walks alone, as before), once the screen is free, he gets
+  // up and walks them there. The rig runs the rules on game time and calls back here to speak (lark 12-11j, signed) / end.
+  const [gwalk, setGwalk] = useState<GregEscort | null>(null)
+  const gwalkRef = useRef(gwalk); gwalkRef.current = gwalk
+  const gwalkLog = useRef<{ said: { id: string; at: number }[]; armed: boolean; started: boolean; was: boolean | null }>({ said: [], armed: false, started: false, was: null })
+  const gwalkSay = useCallback((id: WalkTrigger) => {
+    const L = gwalkLog.current; L.said.push({ id, at: performance.now() })
+    WALK_LINES[id].forEach((l, k) => { if (k === 0) hudSay(`${WALK_SPEAKER}: ${l}`, 'chat'); else setTimeout(() => hudSay(`${WALK_SPEAKER}: ${l}`, 'chat'), 1600 * k) })
+  }, [])
+  useEffect(() => {
+    const W = window as unknown as { __gwalk?: unknown }
+    const tick = () => {
+      const t = loadTut(), L = gwalkLog.current
+      const sent = t.live && t.greg.wilds && !t.gifts.includes('pruner') && !t.heard.includes('bonn') && t.m70 === 'none'
+      if (L.was === false && sent) L.armed = true   // sent to Bonn while we watched (not a reload that was already past it)
+      L.was = sent
+      if (!sent && gwalkRef.current) setGwalk(null)   // Bonn talked to (or the skip path): the walk is over
+      if (L.armed && !L.started && sent && zoneRef.current === 'glade' && !tutPanel.current && !walkBlockRef.current && !cut.active()) {
+        const g = gregLive.current, k = poseRef.current
+        if (Math.hypot(g.x - k.x, g.z - k.z) < 40) {
+          L.started = true
+          setGwalk({ plan: walkPlan(gregWalkPlaces({ x: g.x, z: g.z })), onSay: gwalkSay, onDone: () => setGwalk(null) })
+        }
+      }
+      // checks: read the walk; again() = a second walk from where Greg stands (the check's run-ahead leg, without a second newborn)
+      W.__gwalk = { ...L, on: !!gwalkRef.current, again: () => { L.started = false; L.armed = true; L.said = []; setGwalk(null) } }
+    }
+    tick(); const id = setInterval(tick, 400)
+    return () => { clearInterval(id); delete W.__gwalk }
+  }, [gwalkSay])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (zone.kind !== 'glade') setGwalk(null) }, [zone.kind])
+  const openFriend = (f: Talker) => {
+    // M554: lark 12-11j, the handoff fires before Bonn's own welcome: E at Bonn with Greg still walking you = his handoff first
+    if (f === 'bonn' && gwalkRef.current && !gwalkLog.current.said.some(x => x.id === 'walk-handoff') && Math.hypot(gregLive.current.x - poseRef.current.x, gregLive.current.z - poseRef.current.z) < 25) { gwalkSay('walk-handoff'); setGwalk(null) }
+    if (f === 'bonn') gwalkLog.current.said.push({ id: 'bonn-welcome', at: performance.now() })
+    openFriendNow(f)
+  }
+  const openFriendNow = (f: Talker) => { const t = loadTut(), at = gladeTalkerAt(f); setTutState(t); setPanel({ kind: 'friend', c: friendStart(t, f, !!at && nodeBeside(f, at, gladeOwnNodes)) }) }
   /** E at a Glade Moglin: their tour talk while it is due, else their own talk */
   const openGladeFolk = (id: string) => { const g = id.split(':').pop()!; if (isGuideId(g) && guideTalks(loadTut(), g)) openFriend(g); else setPanel({ kind: 'folk', s: GLADE }) }
   /** Hand a friend's gift once (the tutorial's gift guard). Tools: recording the gift lights the socket (rinsticks.ts › loadTools). */
@@ -3121,7 +3162,7 @@ function AtherSliceGame() {
         {wildsDraw && lostRuins.length > 0 && <LostGroundsView ruins={lostRuins} wakes={lostWakes} now={lostClock} />}   {/* M384 s1 */}
         {wildsDraw && ww && <><CloudReefs layout={reefLayout} /><CloudDeck squares={deckLayout} size={TILE_M} y={WILDS_WATER_Y - 0.1} /><HorizonRing y={WILDS_WATER_Y} /></>}   {/* M24: the sea turns to cloud past the map */}
         {zone.kind === 'glade' && <><MoonwellPool ground={ground} stowed={() => stanceRef.current.kind === 'stowed'} /><GladeLots ground={gladeLand} /></>}   {/* M67 s1b-2: the Glade's backdrop in Greg's garden */}
-        {zone.kind === 'glade' && <GladeGreg land={gladeLand} loaded={(x, z) => { const y = gladeZoneGround(x, z); return Number.isFinite(y) ? y : null }} tour={tour} hold={panel?.kind === 'talk' || panel?.kind === 'greg'} keeper={poseRef} onArrive={onTourArrive} live={gregLive} />}
+        {zone.kind === 'glade' && <GladeGreg land={gladeLand} loaded={(x, z) => { const y = gladeZoneGround(x, z); return Number.isFinite(y) ? y : null }} tour={tour} hold={panel?.kind === 'talk' || panel?.kind === 'greg'} keeper={poseRef} onArrive={onTourArrive} live={gregLive} escort={gwalk} />}
         {wildsDraw && ww && <FogCull>{/* M293 s5: each settlement / tent / house / figure past the fog is not drawn (shared/fog-cull.ts) */}
         {standing && <Settlements net={standing} loaded={(x, z) => ww.tileAtPoint(x, z) ? ww.heightAt(x, z) : null} />}
         <FirstSettlement loaded={(x, z) => ww.tileAtPoint(x, z) ? ww.heightAt(x, z) : null} />   {/* M70 s1 */}

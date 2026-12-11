@@ -1,0 +1,114 @@
+// ── GREG WALKS THE NEWBORN TO BONN (BETA M554, Alex 12-11 yes; lines lark 12-11j, greg-walk-lines.ts) ─────────────────────
+// Once Greg has sent the keeper to Bonn (Beat 1's handoff, after 'Lead on.' on the spine), he gets up and WALKS them there
+// instead of leaving 227 m of empty walk: through his garden, out along his road, across the Green's edge (not to the arch,
+// lark 12-11j) and down Bonn's road into her garden, stopping on the way to say one thing at each stop.
+// ★ PURE: the route + the walk's rules. The rig (glade-greg.tsx) walks the legs and runs walkStep each frame on GAME time
+//   (its own dt), so a slow box (1-3 fps) slows the rules with the walk; page.tsx starts it and prints the lines.
+// ★ The stops, as placed in the Glade at act 4 (Magii build notes #25632; lark: "Jin fits the path"):
+//   walk-1 (the keeper's own plot edge) and walk-2 (the grimoire stand) have NO place on this walk: a newborn in act 4 holds no
+//     ground in the Glade (its garden is folded in act 6, spine.ts) and the grimoire pedestal is Greg's gift after the fold
+//     (shared/first-arrow.ts). Magii's note: drop stop 2 when the stand is not placed. Stop 1 is dropped the same way and
+//     flagged back (its line says "This ground is yours"). Give them a place in STOP_PLACES and they join the walk.
+//   walk-3 = on Bonn's road, past the Green, where her garden's mist comes into view (the only mist in the Glade: Greg's own
+//     garden is open to its edge); he faces her island. walk-4 = where her road reaches her garden, Bonn in sight; he faces her.
+//   walk-handoff = beside Bonn, before her own welcome (page.tsx also says it first if the keeper opens her talk while Greg is
+//     with them).
+// ★ Rules: Greg walks a little under the keeper's walk. At a stop he waits for the keeper (within STOP_R), faces the thing, says
+//   the stop's lines, pauses, walks on. A keeper more than WANDER_R behind him (not ahead) for WAIT_AFTER s: he stops, turns,
+//   says walk-wait; still away WAIT2_AFTER s later, walk-wait2 (once a walk). A keeper who runs AHEAD (along the route) is let go:
+//   stops they are not at are skipped, and past LETGO_M ahead the walk ends and Greg goes home. No lock, no rubber band.
+import type { Pt } from '../shared/folk-path'
+import type { WalkTrigger } from './greg-walk-lines'
+
+export const ESCORT_SPEED = 3.6   // m/s (the keeper walks 4.2, locomotion.ts WALK_SPEED)
+export const STOP_R = 12, WANDER_R = 16, BACK_R = 10, WAIT_AFTER = 2.5, WAIT2_AFTER = 8, WAIT_COOLDOWN = 12, AHEAD_M = 6, LETGO_M = 45
+/** how long he stands at a stop after its lines (game s per line) */
+export const LINE_PAUSE = 2.6
+
+export interface WalkStop { id: WalkTrigger; look: Pt }
+/** legs[i] = the points from the last stop (or his start) to stop i, which ends exactly on stops[i]'s spot */
+export interface WalkPlan { legs: Pt[][]; stops: WalkStop[]; route: Pt[] }
+
+/** the Glade's fixed places the plan is built from (glade-cluster GLADE_FRAME: path 0 = Greg's road, the road ending nearest Bonn = hers) */
+export interface WalkPlaces {
+  /** where Greg stands now */ from: Pt
+  /** his road, from his garden's corner to the Green's centre */ gregRoad: readonly Pt[]
+  /** Bonn's road, from her garden's corner to the Green's centre */ bonnRoad: readonly Pt[]
+  /** the Green's square (the arch stands at its centre) */ middle: { x: number; z: number; half: number }
+  bonn: Pt
+  /** her island's centre: under the mist */ bonnMist: Pt
+  /** the way from `from` to a point in his own garden (round the pond and the houses), null = straight */
+  inGarden?: (a: Pt, b: Pt) => Pt[] | null
+}
+
+const inSq = (m: WalkPlaces['middle'], p: Pt) => Math.abs(p.x - m.x) <= m.half && Math.abs(p.z - m.z) <= m.half
+const toward = (a: Pt, b: Pt, d: number): Pt => { const L = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { x: a.x + ((b.x - a.x) / L) * d, z: a.z + ((b.z - a.z) / L) * d } }
+
+/** the walk: Greg's start -> his road (to the Green's edge) -> along the edge -> Bonn's road -> her garden -> beside her */
+export function walkPlan(P: WalkPlaces): WalkPlan {
+  const gOut = P.gregRoad.filter(p => !inSq(P.middle, p))          // his road, the Green left out (the arch stands at its centre)
+  const bIn = [...P.bonnRoad].reverse().filter(p => !inSq(P.middle, p))   // hers, from the Green's edge to her corner
+  const corner = bIn[bIn.length - 1]
+  const mid = Math.max(1, Math.floor(bIn.length * 0.45))           // walk-3: partway down her road, her mist ahead
+  const s3 = bIn[mid], s4 = toward(P.bonn, corner, 18), hand = toward(P.bonn, corner, 2.6)
+  const first = P.inGarden?.(P.from, P.gregRoad[0]) ?? [P.gregRoad[0]]
+  const leg3 = [...first, ...gOut, ...bIn.slice(0, mid + 1)]
+  const leg4 = [...bIn.slice(mid + 1), s4], legH = [hand]
+  const legs = [leg3, leg4, legH]
+  return {
+    legs,
+    stops: [{ id: 'walk-3', look: P.bonnMist }, { id: 'walk-4', look: P.bonn }, { id: 'walk-handoff', look: P.bonn }],
+    route: [P.from, ...legs.flat()],
+  }
+}
+
+/** how far along `route` the nearest point to `p` lies (m) */
+export function routeArc(route: readonly Pt[], p: Pt): number {
+  let best = Infinity, at = 0, acc = 0
+  for (let k = 0; k + 1 < route.length; k++) {
+    const a = route[k], b = route[k + 1], vx = b.x - a.x, vz = b.z - a.z, L2 = vx * vx + vz * vz, L = Math.sqrt(L2)
+    const t = L2 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.z - a.z) * vz) / L2)) : 0
+    const d = Math.hypot(a.x + vx * t - p.x, a.z + vz * t - p.z)
+    if (d < best) { best = d; at = acc + t * L }
+    acc += L
+  }
+  return at
+}
+
+export type WalkPhase = 'walk' | 'arrive' | 'stop' | 'done'
+export interface WalkState { i: number; phase: WalkPhase; t: number; stopT: number; lagT: number | null; waits: 0 | 1 | 2; lastWaitT: number; wait2: boolean; said: WalkTrigger[]; letGo: boolean }
+export const startWalkState = (): WalkState => ({ i: 0, phase: 'walk', t: 0, stopT: 0, lagT: null, waits: 0, lastWaitT: -1e9, wait2: false, said: [], letGo: false })
+export interface WalkIn { greg: Pt; keeper: Pt; /** Greg has walked leg `i` to its end */ atStop: boolean }
+/** hold = Greg stands (does not walk this frame); face = what he turns to */
+export interface WalkOut { s: WalkState; say: WalkTrigger[]; hold: boolean; face: 'keeper' | 'look' | null }
+
+/** one frame of the walk's rules (`dt` = game seconds) */
+export function walkStep(plan: WalkPlan, s0: WalkState, inp: WalkIn, dt: number, lines: (id: WalkTrigger) => number = () => 1): WalkOut {
+  if (s0.phase === 'done') return { s: s0, say: [], hold: true, face: null }
+  const s: WalkState = { ...s0, t: s0.t + Math.max(0, dt) }, say: WalkTrigger[] = []
+  const d = Math.hypot(inp.keeper.x - inp.greg.x, inp.keeper.z - inp.greg.z)
+  const ahead = routeArc(plan.route, inp.keeper) > routeArc(plan.route, inp.greg) + AHEAD_M
+  if (ahead && routeArc(plan.route, inp.keeper) - routeArc(plan.route, inp.greg) > LETGO_M) return { s: { ...s, phase: 'done', letGo: true }, say, hold: true, face: null }
+  const next = () => { s.i++; s.phase = s.i >= plan.stops.length ? 'done' : 'walk' }
+  if (s.phase === 'stop') {
+    if (s.t - s.stopT >= LINE_PAUSE * lines(plan.stops[s.i].id)) next()
+    return { s, say, hold: true, face: 'look' }
+  }
+  if (s.phase === 'walk' && inp.atStop) s.phase = 'arrive'
+  if (s.phase === 'arrive') {
+    if (d <= STOP_R) { const id = plan.stops[s.i].id; say.push(id); s.said = [...s.said, id]; s.phase = 'stop'; s.stopT = s.t; s.lagT = null; s.waits = 0; return { s, say, hold: true, face: 'look' } }
+    if (ahead) { next(); return { s, say, hold: false, face: null } }   // they ran on: this stop is skipped
+  }
+  // wandered off behind him: he waits, and says so
+  const lag = !ahead && d > WANDER_R
+  if (lag) {
+    s.lagT ??= s.t
+    if (s.waits === 0 && s.t - s.lagT >= WAIT_AFTER && s.t - s.lastWaitT >= WAIT_COOLDOWN) { say.push('walk-wait'); s.said = [...s.said, 'walk-wait']; s.waits = 1; s.lastWaitT = s.t }
+    else if (s.waits === 1 && !s.wait2 && s.t - s.lastWaitT >= WAIT2_AFTER) { say.push('walk-wait2'); s.said = [...s.said, 'walk-wait2']; s.waits = 2; s.wait2 = true; s.lastWaitT = s.t }
+    return { s, say, hold: true, face: 'keeper' }
+  }
+  if (d <= BACK_R) { s.lagT = null; s.waits = 0 }
+  if (s.phase === 'arrive') return { s, say, hold: true, face: 'keeper' }   // at the stop, the keeper near but not yet in range
+  if (s.lagT !== null) return { s, say, hold: true, face: 'keeper' }        // coming back: he waits until they are near again
+  return { s, say, hold: false, face: null }
+}

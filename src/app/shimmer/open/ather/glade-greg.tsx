@@ -23,6 +23,8 @@ import { GladeHome } from './glade-home-view'
 import { gladeHomeY } from './glade-home'
 import { tourLeg, tourStops } from './greg-tour'
 import { IDLE_SEATED } from '../shared/npc-idle'   // M229 s2
+import { walkStep, startWalkState, ESCORT_SPEED, type WalkPlan, type WalkState } from './greg-walk'   // BETA M554
+import { WALK_LINES, type WalkTrigger } from './greg-walk-lines'
 
 export const BENCH_H = 0.48
 /** how near the keeper must come before Greg starts a stop's talk; past LAG he stops walking and waits for them */
@@ -30,15 +32,18 @@ export const TOUR_NEAR = 5, TOUR_LAG = 11
 export interface GregLive { x: number; z: number; seated: boolean }
 /** the tour as the scene needs it: which stop he is heading for / standing at, and whether its talk is open */
 export interface GregTourState { i: number; talk: boolean }
+/** BETA M554: Greg walks the keeper to Bonn (greg-walk.ts): the plan, and what the page does when he speaks / the walk ends */
+export interface GregEscort { plan: WalkPlan; onSay: (id: WalkTrigger) => void; onDone: (s: WalkState) => void }
 
 type Mode = 'sit' | FolkAction
-export function GladeGreg({ loaded, land, tour = null, hold = false, keeper, onArrive, live }: {
+export function GladeGreg({ loaded, land, tour = null, hold = false, keeper, onArrive, live, escort = null }: {
   loaded: (x: number, z: number) => number | null
   /** the land itself (no pads): what his home stands on */ land: (x: number, z: number) => number
   tour?: GregTourState | null; hold?: boolean
   keeper?: MutableRefObject<{ x: number; z: number }>
   onArrive?: (i: number) => void
   live?: MutableRefObject<GregLive>
+  escort?: GregEscort | null
 }) {
   const s = gregSpot(), y = loaded(s.x, s.z)
   const g = useRef<THREE.Group>(null)
@@ -51,6 +56,15 @@ export function GladeGreg({ loaded, land, tour = null, hold = false, keeper, onA
   useEffect(() => { if (modeRef.current === 'sit') { walk.current = startWalk(s, s.yaw); path.current = null } }, [s.x, s.z, s.yaw])   // eslint-disable-line react-hooks/exhaustive-deps
   const setM = (m: Mode) => { if (modeRef.current !== m) { modeRef.current = m; setMode(m) } }
   useEffect(() => { if (!tour) arrived.current = -1 }, [tour])
+  // BETA M554: the walk to Bonn: its rules' state (game time: this frame loop's dt), the leg he has walked to its end
+  const esc = useRef<{ plan: WalkPlan; s: WalkState; legDone: number } | null>(null)
+  useEffect(() => {
+    if (escort) { esc.current = { plan: escort.plan, s: startWalkState(), legDone: -1 }; path.current = null }
+    else if (esc.current) {   // the walk ended (or was called off): home the way he came, not across the valley
+      const back = [...esc.current.plan.route].reverse(); esc.current = null; path.current = { key: 'home', pts: [...back, gregSpot()] }; walk.current.leg = 0
+    }
+  }, [escort?.plan])   // eslint-disable-line react-hooks/exhaustive-deps
+  const escRef = useRef(escort); escRef.current = escort
 
   useFrame((_, dtRaw) => {
     const dt = Math.min(0.05, dtRaw), w = walk.current, k = keeper?.current
@@ -62,7 +76,25 @@ export function GladeGreg({ loaded, land, tour = null, hold = false, keeper, onA
       return n.done
     }
     const seated = modeRef.current === 'sit'
-    if (hold || tour?.talk) {   // a talk is open: stay put (seated stays seated), face the keeper
+    const e = esc.current
+    if (e && e.s.phase === 'done') { faceKeeper(); setM('idle') }   // the walk ended this frame: the page calls it off next
+    else if (e && !hold) {   // BETA M554: walking the keeper to Bonn
+      const dtE = Math.min(0.1, dtRaw)   // the keeper's own frame cap (game time): on a starved box he slows with the keeper, never past
+      const out = walkStep(e.plan, e.s, { greg: w, keeper: k ?? w, atStop: e.legDone === e.s.i }, dtE, id => WALK_LINES[id].length)
+      const i = e.s.i; e.s = out.s
+      for (const id of out.say) escRef.current?.onSay(id)
+      if (out.s.phase === 'done') escRef.current?.onDone(out.s)
+      if (out.hold) {
+        const st = e.plan.stops[Math.min(e.s.i, e.plan.stops.length - 1)]
+        if (out.face === 'look' && st) w.yaw = turnToward(w.yaw, faceYaw(w, st.look), TURN_RATE * dtE); else if (out.face === 'keeper') faceKeeper()
+        setM(out.face === 'keeper' && kd > TOUR_NEAR ? 'wave' : out.say.length || out.face === 'look' ? 'talk' : 'idle')
+      } else if (e.s.phase === 'walk') {
+        if (path.current?.key !== `walk:${i}`) { path.current = { key: `walk:${i}`, pts: e.plan.legs[e.s.i] }; w.leg = 0 }
+        const n = stepWalk(w, path.current.pts, dtE, ESCORT_SPEED); Object.assign(w, n)
+        if (n.done) e.legDone = e.s.i
+        setM('walk')
+      }
+    } else if (hold || tour?.talk) {   // a talk is open: stay put (seated stays seated), face the keeper
       if (!seated) { faceKeeper(); setM(tour?.talk ? 'talk' : 'idle') }
     } else if (tour) {
       if (arrived.current === tour.i) { faceKeeper(); setM(kd > TOUR_NEAR ? 'wave' : 'idle') }
@@ -82,7 +114,7 @@ export function GladeGreg({ loaded, land, tour = null, hold = false, keeper, onA
   useEffect(() => {   // checks' hook (like __folk): READ where he stands (only set while he is drawn)
     if (y === null) return
     const W = window as unknown as { __greg?: unknown }
-    const pub = () => { const w = walk.current; W.__greg = { x: w.x, z: w.z, y: lastY.current, pose: modeRef.current === 'sit' ? 'sit' : 'stand', action: modeRef.current, look: 'gregory', blue: (() => { const c = Math.cos(s.yaw), n = Math.sin(s.yaw); return { x: s.x + BLUE_AT.x * c + BLUE_AT.z * n, z: s.z - BLUE_AT.x * n + BLUE_AT.z * c } })(), tour: tour ? { ...tour, arrived: arrived.current } : null,
+    const pub = () => { const w = walk.current; W.__greg = { x: w.x, z: w.z, y: lastY.current, pose: modeRef.current === 'sit' ? 'sit' : 'stand', action: modeRef.current, look: 'gregory', blue: (() => { const c = Math.cos(s.yaw), n = Math.sin(s.yaw); return { x: s.x + BLUE_AT.x * c + BLUE_AT.z * n, z: s.z - BLUE_AT.x * n + BLUE_AT.z * c } })(), tour: tour ? { ...tour, arrived: arrived.current } : null, walk: esc.current ? { i: esc.current.s.i, phase: esc.current.s.phase, said: esc.current.s.said, stop: esc.current.plan.stops[esc.current.s.i]?.id ?? null } : null,
       // the tour's stops AS THIS PAGE HAS THEM (a lot standing Alex's blueprint moves its Moglin to the door, setLotSpot; a check that
       // computes the stops in node has no blueprints and reads stops metres off: the sweep's 1.3-5.2 m 'Greg off his stops', 11-22)
       stops: tourStops().map(t => ({ id: t.id, at: t.at, look: t.look, zone: t.zone })) } }
