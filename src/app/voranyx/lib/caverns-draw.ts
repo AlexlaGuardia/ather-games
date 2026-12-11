@@ -7,12 +7,15 @@
 // thousand sheds), a long jaw, eyes shut, a slow light pulse down the body, and one eye that cracks open while a
 // serpent's head is near its head. Its inner flank lies exactly on w.radius (the kill line, unchanged in the sim), so
 // the body tightens with the ring as it closes.
+// Pass 2 (12-11 review): the crest = nested rims (one silhouette, many shed copies), a long jaw, a translucent head;
+// the body = a rounded tube with soft gradient bands (second colours only), a fin ridge + shed rims along it, and
+// travelling breath pulses you can see at play zoom; the peek eye glows; the floor's grooves glow from below.
 import { ELEM_COLOR, lighten } from './serpent'
 import { ARENA_R0, type Element } from './voranyx'
 
 export const FLOOR_C = {
   base: '#35210f', puffs: ['rgba(255,170,80,0.10)', 'rgba(255,210,140,0.07)', 'rgba(20,10,4,0.28)'],
-  groove: 'rgba(12,6,2,0.24)', lip: 'rgba(255,200,120,0.15)', seam: '#ff9d3a',
+  groove: 'rgba(12,6,2,0.30)', seam: '#ff9d3a',
   wall: '#140a04', wallLit: '#8a5524', specks: '#ffd8a0',
 }
 export const ANCIENT_BR = 120 // world units: the Ancient's body radius (the concept's 78, LARGER per Alex 12-11)
@@ -21,9 +24,14 @@ export const HEAD_OFF = 1.35 // head centre this many body radii outside the kil
 export const HEAD_HALF_IN = 1.3 // the head's (and crest's) furthest reach toward the hollow, in body radii
 export const PEEK_D = 900 // a serpent's head this close to its head: one eye cracks open
 export const BODY_CORE = '#2b2236'
-const FIRST: Element = 'mana' // its first colour (palette call, Jin's; canon only says "shows only at the crest")
+export const FIRST: Element = 'mana' // its first colour (palette call, Jin's; canon only says "shows only at the crest")
 const BAND_A = (5 * ANCIENT_BR) / ARENA_R0 // one worn colour band per ~5 body radii, anchored to the angle
 const ELS: Element[] = ['mana', 'storm', 'earth', 'water']
+// the body's bands are SECOND colours only: the first colour shows nowhere but the crest (canon)
+export const BAND_ELS: Element[] = ELS.filter((e) => e !== FIRST)
+// the breath: a light pulse travels down the body from the head, one every PULSE_L world units at PULSE_V,
+// so any one stretch of body brightens every PULSE_L / PULSE_V seconds
+export const PULSE_L = 1600, PULSE_V = 320, PULSE_W = 260
 
 // ── pure geometry (tested) ──────────────────────────────────────────────────────
 // the inner turn's centre line, the outer turn's, and the head centre, for a ring of this radius
@@ -41,10 +49,18 @@ export function visibleHalfSpan(rr: number, cx: number, cy: number, D: number): 
   if (cos > 1) return 0
   return Math.acos(cos)
 }
+const hash = (i: number) => { const h = Math.sin(i * 127.1 + 3.7) * 43758.5453; return h - Math.floor(h) }
 export function bandElement(a: number): Element {
-  const i = Math.floor(a / BAND_A)
-  const h = Math.sin(i * 127.1 + 3.7) * 43758.5453
-  return ELS[Math.floor((h - Math.floor(h)) * 4) % 4]
+  return BAND_ELS[Math.floor(hash(Math.floor(a / BAND_A)) * BAND_ELS.length) % BAND_ELS.length]
+}
+// how worn band i is (its colour's strength), 0.45..1
+export const bandWear = (i: number) => 0.45 + 0.55 * hash(i * 3.1 + 11)
+// the breath pulse's strength 0..1 at arc distance s (world units down the body from the head) at time t
+export function pulseAt(s: number, t: number): number {
+  let d = (s - PULSE_V * t) % PULSE_L
+  if (d < 0) d += PULSE_L
+  if (d > PULSE_L / 2) d -= PULSE_L
+  return Math.exp(-(d * d) / (PULSE_W * PULSE_W))
 }
 // eye opening eases toward 1 while a head is within PEEK_D of the Ancient's head, back to 0 after
 export function easeEye(open: number, near: boolean, dt: number): number {
@@ -52,10 +68,25 @@ export function easeEye(open: number, near: boolean, dt: number): number {
   const k = Math.min(1, dt * (near ? 1.6 : 2.4))
   return open + (target - open) * k
 }
+// the crest's outline (local head frame, units of body radius, x forward, +y outward), one side, front to back:
+// four swept-back fins, the radiant's crest grown huge. Each shed lays a smaller copy of it, scaled about CREST_ANCHOR.
+export const CREST_PTS: [number, number][] = [[1.0, 1.0], [-0.6, 2.9], [-0.5, 1.5], [-2.3, 3.5], [-2.0, 1.4], [-4.1, 3.0], [-3.5, 1.0], [-6.0, 1.8], [-5.0, 0]]
+export const CREST_ANCHOR: [number, number] = [0.6, 0]
+export const CREST_HOLLOW_LAT = 0.35 // the hollow side lies flatter (keeps it off the kill line)
+export const CREST_LAYERS = 16
+// the head outline's half-width at its widest (units of body radius)
+export const HEAD_HALF_W = 1.26 // a bezier control: the outline itself stays inside it
+const mixRGB = (a: string, b: string, w: number) => {
+  const pa = hexRGB(a), pb = hexRGB(b)
+  return [0, 1, 2].map((i) => Math.round(pa[i] + (pb[i] - pa[i]) * w)) as [number, number, number]
+}
+const rgba = (c: [number, number, number], al: number) => `rgba(${c[0]},${c[1]},${c[2]},${al.toFixed(3)})`
+function hexRGB(h: string): [number, number, number] { return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number] }
 
 // ── the floor tile (built once, client only) ───────────────────────────────────
 // ONE opaque tile (base + cloud masses + graze grooves + grains), laid with one pattern fill per frame: the floor
-// costs the same as the arcade's single clear (the box's software canvas measured 2 tiles + a lift at ~half the fps)
+// costs the same as the arcade's single clear (the box's software canvas measured 2 tiles + a lift at ~half the fps).
+// Lit from BELOW: the dross glows in the bottom of the grooves and bleeds up their walls; nothing is lit from above.
 const P_TILE = 1800, S_TILE = 0.62 // world period, px per world unit
 type Tile = { c: HTMLCanvasElement; pat: CanvasPattern | null; scale: number }
 let floorTile: Tile | null = null
@@ -82,24 +113,29 @@ function buildTile() {
       g.fillStyle = gr; g.beginPath(); g.arc(xx, yy, R, 0, Math.PI * 2); g.fill()
     })
   }
-  // graze grooves (a dark cut + a lit lip, some with dross light in the bottom)
+  // graze grooves: a dark cut with dross light in the bottom (most lanes), bleeding up the walls
   const q = rng(17)
   for (let s = 0; s < 16; s++) {
     const cx = q() * P, cy = q() * P, R = 260 + q() * 900, a0 = q() * Math.PI * 2
     const len = 0.25 + q() * 0.4, lanes = 3 + Math.floor(q() * 4), gap = 26 + q() * 10, wdt = 12 + q() * 6
-    const seams: [number, number][] = []
-    for (let l = 0; l < lanes; l++) seams.push(q() < 0.35 ? [0.2, 0.4 + q() * 0.5] : [0, 0])
+    const seams: [number, number, number][] = []
+    for (let l = 0; l < lanes; l++) seams.push(q() < 0.7 ? [0.05 + q() * 0.25, 0.55 + q() * 0.42, 0.45 + q() * 0.5] : [0, 0, 0])
     wrapDraw(P, cx, cy, R + lanes * gap + 20, (bx, by) => {
       for (let l = 0; l < lanes; l++) {
         const rr = R + l * gap
         g.strokeStyle = F.groove; g.lineWidth = wdt
         g.beginPath(); g.arc(bx, by, rr, a0, a0 + len); g.stroke()
-        g.strokeStyle = F.lip; g.lineWidth = 2.2
-        g.beginPath(); g.arc(bx, by, rr + wdt * 0.55, a0 + 0.02, a0 + len - 0.02); g.stroke()
-        const [s0, s1] = seams[l]
+        const [s0, s1, k] = seams[l]
         if (s1 > 0) {
-          g.save(); g.strokeStyle = F.seam; g.globalAlpha = 0.28; g.lineWidth = 1.6; g.shadowBlur = 8 * S_TILE; g.shadowColor = F.seam
-          g.beginPath(); g.arc(bx, by, rr, a0 + len * s0, a0 + len * s1); g.stroke(); g.restore()
+          const aa = a0 + len * s0, ab = a0 + len * s1
+          g.save(); g.strokeStyle = F.seam
+          g.globalAlpha = 0.1 * k; g.lineWidth = wdt * 1.1 // the glow bleeding up the groove's walls
+          g.beginPath(); g.arc(bx, by, rr, aa, ab); g.stroke()
+          g.globalAlpha = 0.55 * k; g.lineWidth = 2.4; g.shadowBlur = 16 * S_TILE; g.shadowColor = F.seam // the dross line
+          g.beginPath(); g.arc(bx, by, rr, aa, ab); g.stroke()
+          g.globalAlpha = 0.5 * k; g.strokeStyle = '#ffe0a8'; g.lineWidth = 1; g.shadowBlur = 0
+          g.beginPath(); g.arc(bx, by, rr, aa + len * 0.04, ab - len * 0.04); g.stroke()
+          g.restore()
         }
       }
     })
@@ -111,7 +147,6 @@ function buildTile() {
   g.globalAlpha = 1
   floorTile = { c, pat: null, scale: S_TILE }
 }
-
 // the floor + the cloud wall beyond the rim (world-space: o = the world origin on screen)
 export function drawCavernsFloor(ctx: CanvasRenderingContext2D, ox: number, oy: number, zoom: number, cw: number, ch: number, radius: number) {
   if (!floorTile) buildTile()
@@ -152,56 +187,112 @@ export function drawAncient(
   ctx.save()
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.shadowBlur = 0
   // one turn of the body: centre line at rc, half-width bw; wob = how much it lies loose (the inner turn lies true)
-  const turn = (rc: number, bw: number, wob: number, dim: number) => {
+  const turn = (rc: number, bw: number, wob: number, dim: number, ridge: boolean) => {
     const half = visibleHalfSpan(rc, cam.x, cam.y, D)
     if (half <= 0) return 0
     const a0 = half >= Math.PI ? -Math.PI : ac - half, a1 = half >= Math.PI ? Math.PI : ac + half
     const da = 24 / rc
+    const rAt = (a: number) => rc + (wob ? Math.sin(a * 23) * wob + Math.sin(a * 61) * wob * 0.33 : 0)
     const A: number[] = [], X: number[] = [], Y: number[] = []
-    for (let a = a0; a <= a1 + da * 0.5; a += da) {
-      const rr = rc + (wob ? Math.sin(a * 23) * wob + Math.sin(a * 61) * wob * 0.33 : 0)
-      A.push(a); X.push(toX(Math.cos(a) * rr)); Y.push(toY(Math.sin(a) * rr))
-    }
+    for (let a = a0; a <= a1 + da * 0.5; a += da) { const rr = rAt(a); A.push(a); X.push(toX(Math.cos(a) * rr)); Y.push(toY(Math.sin(a) * rr)) }
     const n = A.length
-    const path = (i0 = 0, i1 = n - 1) => { ctx.beginPath(); ctx.moveTo(X[i0], Y[i0]); for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(X[i], Y[i]) }
-    // glow it gives off (wide, faint strokes, no shadow blur), then the translucent core
-    ctx.strokeStyle = '#6b4f8f'
-    ctx.globalAlpha = 0.07 * dim; ctx.lineWidth = (bw * 2 + 70) * z; path(); ctx.stroke()
-    ctx.globalAlpha = 0.13 * dim; ctx.lineWidth = (bw * 2 + 26) * z; path(); ctx.stroke()
-    ctx.globalAlpha = dim < 1 ? 0.85 : 0.92; ctx.strokeStyle = dim < 1 ? '#1d1726' : BODY_CORE; ctx.lineWidth = bw * 2 * z; path(); ctx.stroke()
-    // bands of every element, worn soft (ages of second colours)
-    ctx.lineWidth = bw * 1.7 * z; ctx.globalAlpha = 0.12 * dim; ctx.lineCap = 'butt' // butt: round caps stack into discs at band joins
-    let i0 = 0
-    for (let i = 1; i <= n; i++) {
-      if (i === n || Math.floor(A[i] / BAND_A) !== Math.floor(A[i0] / BAND_A)) {
-        ctx.strokeStyle = ELEM_COLOR[bandElement(A[i0])]; path(i0, Math.min(n - 1, i)); ctx.stroke(); i0 = i
+    if (n < 2) return 0
+    const path = (i0 = 0, i1 = n - 1, off = 0) => {
+      ctx.beginPath()
+      for (let i = i0; i <= i1; i++) {
+        const x = X[i] + Math.cos(A[i]) * off * z, y = Y[i] + Math.sin(A[i]) * off * z
+        if (i === i0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
       }
     }
+    const idxOf = (aa: number) => { for (const w of [0, Math.PI * 2, -Math.PI * 2]) { const x = aa + w; if (x >= A[0] - da && x <= A[n - 1] + da) return Math.max(0, Math.min(n - 1, Math.round((x - A[0]) / da))) } return -1 }
+    const at = (a: number, off = 0) => { const rr = rAt(a) + off; return [toX(Math.cos(a) * rr), toY(Math.sin(a) * rr)] as const }
+    // the glow it gives off (one wide faint stroke, no shadow blur)
+    ctx.strokeStyle = '#6b4f8f'; ctx.globalAlpha = 0.1 * dim; ctx.lineWidth = (bw * 2 + 50) * z; path(); ctx.stroke()
+    // a rounded tube: a dark rim, the core, a lit back (light from inside, strongest along the spine)
+    ctx.lineCap = 'butt'
+    ctx.globalAlpha = 0.94; ctx.strokeStyle = dim < 1 ? '#17121f' : '#1b1526'; ctx.lineWidth = bw * 2 * z; path(); ctx.stroke()
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = dim < 1 ? '#221b2e' : BODY_CORE; ctx.lineWidth = bw * 1.55 * z; path(); ctx.stroke()
+    ctx.globalAlpha = 0.35 * dim; ctx.strokeStyle = '#4a3c63'; ctx.lineWidth = bw * 0.8 * z; path(); ctx.stroke()
+    // bands of every second colour, worn soft: each band one gradient stroke that fades into its neighbours along
+    // the body, laid twice (wide + faint, narrow + stronger) so it also fades toward the flanks
+    const b0 = Math.floor(A[0] / BAND_A), b1 = Math.floor(A[n - 1] / BAND_A)
+    for (const [wd, al] of [[1.75, 0.2], [0.95, 0.24]] as const) {
+      ctx.lineWidth = bw * wd * z
+      for (let b = b0; b <= b1; b++) {
+        const i0 = Math.max(0, idxOf(Math.max(A[0], b * BAND_A))), i1 = Math.min(n - 1, idxOf(Math.min(A[n - 1], (b + 1) * BAND_A)))
+        if (i0 < 0 || i1 <= i0) continue
+        const cPrev = ELEM_COLOR[bandElement((b - 0.5) * BAND_A)], cCur = ELEM_COLOR[bandElement((b + 0.5) * BAND_A)], cNext = ELEM_COLOR[bandElement((b + 1.5) * BAND_A)]
+        const wP = bandWear(b - 1), wC = bandWear(b), wN = bandWear(b + 1)
+        const [sx, sy] = at(b * BAND_A), [ex, ey] = at((b + 1) * BAND_A)
+        const gr = ctx.createLinearGradient(sx, sy, ex, ey)
+        const a = al * dim
+        gr.addColorStop(0, rgba(mixRGB(cPrev, cCur, 0.5), a * (wP + wC) / 2))
+        gr.addColorStop(0.32, rgba(hexRGB(cCur), a * wC))
+        gr.addColorStop(0.68, rgba(hexRGB(cCur), a * wC))
+        gr.addColorStop(1, rgba(mixRGB(cCur, cNext, 0.5), a * (wC + wN) / 2))
+        ctx.strokeStyle = gr; ctx.globalAlpha = 1; path(i0, i1); ctx.stroke()
+      }
+    }
+    // light + mana thread, a braided lattice along its length (no scales)
     ctx.lineCap = 'round'
-    // light + mana thread, braided along its length (no scales)
-    const nx = (i: number) => Math.cos(A[i]), ny = (i: number) => Math.sin(A[i])
     for (let k = 0; k < 4; k++) {
-      ctx.strokeStyle = k % 2 ? '#d9c8ff' : lighten(ELEM_COLOR[ELS[k]], 0.5)
-      ctx.globalAlpha = (0.26 + 0.08 * (k % 2)) * dim; ctx.lineWidth = Math.max(1, (k % 2 ? 4 : 3) * z)
+      ctx.strokeStyle = k % 2 ? '#d9c8ff' : lighten(ELEM_COLOR[BAND_ELS[(k / 2) % BAND_ELS.length]], 0.55)
+      ctx.globalAlpha = (0.22 + 0.08 * (k % 2)) * dim; ctx.lineWidth = Math.max(1, (k % 2 ? 3.4 : 2.6) * z)
       ctx.beginPath()
       for (let i = 0; i < n; i++) {
-        const off = bw * 0.72 * Math.sin((A[i] * ARENA_R0) / (B * 1.6) + (k * Math.PI) / 2)
-        const x = X[i] + nx(i) * off * z, y = Y[i] + ny(i) * off * z
+        const off = bw * 0.78 * Math.sin((A[i] * ARENA_R0) / (B * 1.6) + (k * Math.PI) / 2)
+        const x = X[i] + Math.cos(A[i]) * off * z, y = Y[i] + Math.sin(A[i]) * off * z
         if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y)
       }
       ctx.stroke()
     }
-    // the breathing pulse: a soft brightening that runs down the body from the head every 5 s (butt caps: a smooth swell)
-    const ph = (t % 5) / 5, ap = HEAD_ANG - ph * Math.PI * 2, idx = (aa: number) => {
-      for (const wrap of [0, Math.PI * 2, -Math.PI * 2]) { const x = aa + wrap; if (x >= A[0] && x <= A[n - 1]) return Math.round((x - A[0]) / da) }
-      return -1
+    // shed rims: faint double rings round the body every few body radii, bowed toward the head (the edges of old sheds)
+    const RS = (2.2 * B) / rc
+    ctx.strokeStyle = '#e6dcff'; ctx.globalAlpha = 0.2 * dim; ctx.lineWidth = Math.max(1, 2.2 * z)
+    ctx.beginPath()
+    for (let c = Math.ceil(A[0] / RS); c * RS <= A[n - 1]; c++) {
+      for (const d of [0, 0.16 * B / rc]) {
+        const a = c * RS + d, tb = -0.75 * bw / rc // toward the head (lower angle)
+        const [ox, oy] = at(a, -0.92 * bw), [qx, qy] = at(a + tb, 0), [px, py] = at(a, 0.92 * bw)
+        ctx.moveTo(ox, oy); ctx.quadraticCurveTo(2 * qx - (ox + px) / 2, 2 * qy - (oy + py) / 2, px, py)
+      }
     }
-    ctx.strokeStyle = '#f0e6ff'; ctx.lineWidth = bw * 1.3 * z; ctx.lineCap = 'butt'
-    const PS = 0.025
-    for (let s = -10; s < 10; s++) {
-      const j0 = idx(ap + s * PS), j1 = idx(ap + (s + 1) * PS)
-      if (j0 < 0 || j1 < 0 || j1 <= j0) continue
-      ctx.globalAlpha = 0.2 * dim * Math.exp(-((s + 0.5) * (s + 0.5)) / 18); path(j0, j1); ctx.stroke()
+    ctx.stroke()
+    // the flanks: a thin rim of light on both edges, so the body reads round, not a strip
+    ctx.strokeStyle = '#cdb8f0'; ctx.globalAlpha = 0.42 * dim; ctx.lineWidth = Math.max(1, 2.4 * z)
+    path(0, n - 1, -0.95 * bw); ctx.stroke(); path(0, n - 1, 0.95 * bw); ctx.stroke()
+    // the fin ridge down its back: the radiant's tail rays grown into a feathered spine, swept back from the head
+    if (ridge) {
+      ctx.strokeStyle = '#e2d6ff'; ctx.globalAlpha = 0.34 * dim; ctx.lineWidth = Math.max(1, 0.09 * bw * z)
+      path(); ctx.stroke()
+      const FS = (0.42 * B) / rc
+      ctx.globalAlpha = 0.24 * dim; ctx.lineWidth = Math.max(1, 0.045 * bw * z)
+      ctx.beginPath()
+      for (let c = Math.ceil(A[0] / FS); c * FS <= A[n - 1]; c++) {
+        const a = c * FS, len = 0.5 + 0.12 * Math.sin(c * 1.7)
+        const [x0, y0] = at(a, 0)
+        for (const sd of [1, -1]) { const [x1, y1] = at(a + (0.38 * bw) / rc, sd * len * bw); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1) }
+      }
+      ctx.stroke()
+    }
+    // the breathing pulses: soft swells of light travelling down the body from the head (pulseAt), visible at play zoom
+    ctx.lineCap = 'butt'
+    const cS = PULSE_V * t
+    const circ = Math.PI * 2 * rc, s0 = ((cS % PULSE_L) + PULSE_L) % PULSE_L
+    for (let s = s0 - PULSE_L; s < circ + PULSE_L; s += PULSE_L) {
+      const ap = HEAD_ANG + s / rc
+      const da2 = (2.2 * PULSE_W) / rc
+      const w = [0, Math.PI * 2, -Math.PI * 2, -Math.PI * 4].find((w) => ap + w + da2 >= A[0] && ap + w - da2 <= A[n - 1])
+      if (w === undefined) continue
+      const ix = (aa: number) => Math.max(0, Math.min(n - 1, Math.round((aa + w - A[0]) / da)))
+      const i0 = ix(ap - da2), i1 = ix(ap + da2)
+      if (i1 <= i0) continue
+      const [sx, sy] = at(ap - da2), [ex, ey] = at(ap + da2)
+      for (const [wd, al] of [[1.85, 0.16], [0.9, 0.24]] as const) {
+        const gr = ctx.createLinearGradient(sx, sy, ex, ey)
+        gr.addColorStop(0, 'rgba(240,230,255,0)'); gr.addColorStop(0.5, `rgba(240,230,255,${(al * dim).toFixed(3)})`); gr.addColorStop(1, 'rgba(240,230,255,0)')
+        ctx.strokeStyle = gr; ctx.globalAlpha = 1; ctx.lineWidth = bw * wd * z; path(i0, i1); ctx.stroke()
+      }
     }
     ctx.lineCap = 'round'
     // drifting motes of the woven light
@@ -218,14 +309,14 @@ export function drawAncient(
     ctx.globalAlpha = 1
     return n
   }
-  npts += turn(G.outer, B * 0.95, 22, 0.55) // the outer turn, half in the cloud wall
-  npts += turn(G.centre, B, 0, 1) // the inner turn: its inner flank IS the kill line
+  npts += turn(G.outer, B * 0.95, 22, 0.55, false) // the outer turn, half in the cloud wall
+  npts += turn(G.centre, B, 0, 1, true) // the inner turn: its inner flank IS the kill line
 
   // the head, resting on its coils, nose along the rim
   const hx = Math.cos(HEAD_ANG) * G.head, hy = Math.sin(HEAD_ANG) * G.head
   const near = !!head && Math.hypot(head.x - hx, head.y - hy) < PEEK_D
   eyeOpen = easeEye(eyeOpen, near, dt)
-  const sx = toX(hx), sy = toY(hy), reach = 6 * B * z
+  const sx = toX(hx), sy = toY(hy), reach = 7 * B * z
   const onScreen = !(sx + reach < 0 || sx - reach > cw || sy + reach < 0 || sy - reach > ch)
   if (onScreen) drawAncientHead(ctx, sx, sy, HEAD_ANG - Math.PI / 2, B * z, t, eyeOpen)
   ctx.restore()
@@ -235,103 +326,124 @@ export function drawAncient(
 
 // local frame: x forward (the nose), +y outward (away from the hollow); u = body radius in px.
 // Everything toward the hollow (-y) stays within HEAD_HALF_IN u, so the head never pokes past the kill line.
+// the head outline: the player's headPath grown long: a broad brow, a pinch at the cheek, a LONG jaw, a rounded snout
+export const SNOUT = 5.6
+function headPath(ctx: CanvasRenderingContext2D, u: number, k = 1) {
+  const cx = 2.2 * u, P = (x: number, y: number) => [cx + (x * u - cx) * k, y * u * k] as const
+  ctx.beginPath()
+  ctx.moveTo(...P(SNOUT, 0))
+  for (const sd of [1, -1]) {
+    if (sd < 0) ctx.moveTo(...P(SNOUT, 0))
+    ctx.bezierCurveTo(...P(SNOUT, 0.52 * sd), ...P(5.3, 0.72 * sd), ...P(4.6, 0.74 * sd))
+    ctx.bezierCurveTo(...P(3.8, 0.76 * sd), ...P(3.0, 0.7 * sd), ...P(2.4, 0.88 * sd))
+    ctx.bezierCurveTo(...P(1.8, HEAD_HALF_W * sd), ...P(0.6, HEAD_HALF_W * sd), ...P(-0.2, 1.08 * sd))
+    ctx.quadraticCurveTo(...P(-0.8, 0.95 * sd), ...P(-0.8, 0))
+  }
+}
+function crestPath(ctx: CanvasRenderingContext2D, u: number, s: number) {
+  const [ax, ay] = CREST_ANCHOR
+  const P = (x: number, y: number) => [(ax + (x - ax) * s) * u, (ay + (y - ay) * s) * u] as const
+  ctx.beginPath()
+  for (const sd of [1, -1]) {
+    const lat = sd > 0 ? 1 : CREST_HOLLOW_LAT
+    const pt = (i: number) => P(CREST_PTS[i][0], sd * CREST_PTS[i][1] * lat)
+    ctx.moveTo(...pt(0))
+    for (let i = 1; i < CREST_PTS.length; i++) {
+      const [x0, y0] = pt(i - 1), [x1, y1] = pt(i)
+      // up to a tip: rise then sweep back; down to a valley: a soft hollow curve
+      const tip = i % 2 === 1
+      if (tip) ctx.quadraticCurveTo(x0 - 0.15 * (x0 - x1), y1, x1, y1)
+      else ctx.quadraticCurveTo(x1 - 0.35 * u * s, (y0 + y1) / 2, x1, y1)
+    }
+  }
+}
 export function drawAncientHead(ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, u: number, t: number, eye: number) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(dir)
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round'
   const first = ELEM_COLOR[FIRST], firstLt = lighten(first, 0.45)
   // a radiant's halo, grown old and faint (light, not body)
-  ctx.strokeStyle = firstLt; ctx.lineWidth = Math.max(1, u * 0.05)
-  ctx.globalAlpha = 0.16 + 0.05 * Math.sin(t * 0.8); ctx.beginPath(); ctx.ellipse(0.9 * u, 0.25 * u, 3.0 * u, 1.55 * u, 0, 0, Math.PI * 2); ctx.stroke()
-  ctx.globalAlpha = 0.08; ctx.beginPath(); ctx.ellipse(0.9 * u, 0.35 * u, 3.5 * u, 1.85 * u, 0, 0, Math.PI * 2); ctx.stroke()
-  // the stacked crest: layer on layer of swept-back fins, the rims of a thousand sheds; outermost oldest + faintest,
-  // the youngest (innermost) in its first colour, the only place that colour shows
-  const LAYERS = 12
-  const fin = (sd: number, s: number) => {
-    const lat = sd > 0 ? 1 : 0.45 // the hollow side lies flatter (keeps it off the kill line)
-    ctx.beginPath()
-    ctx.moveTo(1.3 * u, sd * 0.85 * u * lat)
-    ctx.bezierCurveTo(0.2 * u, sd * 2.6 * u * s * lat, -2.2 * u * s, sd * 3.0 * u * s * lat, -4.6 * u * s, sd * 2.5 * u * s * lat)
-    ctx.bezierCurveTo(-3.0 * u * s, sd * 1.6 * u * s * lat, -1.8 * u * s, sd * 0.9 * u * s * lat, -0.8 * u, sd * 0.35 * u * lat)
-    ctx.closePath()
+  ctx.strokeStyle = firstLt; ctx.lineWidth = Math.max(1, u * 0.04)
+  ctx.globalAlpha = 0.14 + 0.05 * Math.sin(t * 0.8); ctx.beginPath(); ctx.ellipse(1.6 * u, 0.3 * u, 3.6 * u, 1.65 * u, 0, 0, Math.PI * 2); ctx.stroke()
+  // the stacked crest: ONE crest silhouette laid again and again, each shed a smaller copy inside the last, so the
+  // edges nest like the rims of a thousand sheds. Oldest (outermost) faint in worn second colours; the youngest rims
+  // in its first colour, the only place that colour shows. Lines of light, not plates: a breath of fill only.
+  for (let k = 0; k < CREST_LAYERS; k++) {
+    const s = 1 - k * (0.6 / CREST_LAYERS), young = k >= CREST_LAYERS - 3
+    const el = BAND_ELS[k % BAND_ELS.length]
+    crestPath(ctx, u, s)
+    if (k === 0) { ctx.fillStyle = '#100a1a'; ctx.globalAlpha = 0.55; ctx.fill() } // a dark backing so the rims read over its pale coils
+    ctx.fillStyle = young ? first : lighten(ELEM_COLOR[el], 0.3); ctx.globalAlpha = young ? 0.06 : 0.035; ctx.fill()
+    ctx.strokeStyle = young ? firstLt : lighten(ELEM_COLOR[el], 0.45)
+    ctx.globalAlpha = young ? 0.85 + 0.15 * Math.sin(t * 1.1 + k) : 0.16 + 0.3 * (k / CREST_LAYERS)
+    ctx.lineWidth = Math.max(1, u * (young ? 0.04 : 0.024))
+    if (young) { ctx.shadowBlur = u * 0.25; ctx.shadowColor = first }
+    ctx.stroke(); ctx.shadowBlur = 0
   }
-  const ridge = (s: number) => {
-    ctx.beginPath(); ctx.moveTo(1.6 * u, 0)
-    ctx.bezierCurveTo(0 * u, 0.7 * u * s, -3 * u * s, 0.5 * u * s, -5.4 * u * s, 0.1 * u)
-    ctx.bezierCurveTo(-3 * u * s, -0.35 * u * s, 0 * u, -0.45 * u * s, 1.6 * u, 0)
-  }
-  for (let k = 0; k < LAYERS; k++) {
-    const s = 1 - k * 0.055, young = k >= LAYERS - 3
-    const rim = young ? firstLt : lighten(ELEM_COLOR[ELS[k % 4]], 0.4)
-    for (const sd of [1, -1]) {
-      fin(sd, s)
-      ctx.fillStyle = young ? first : '#2b2236'; ctx.globalAlpha = young ? 0.3 : 0.22; ctx.fill()
-      ctx.strokeStyle = rim; ctx.globalAlpha = young ? 0.95 : 0.22 + 0.035 * k; ctx.lineWidth = Math.max(1, u * (young ? 0.045 : 0.03)); ctx.stroke()
-    }
-    ridge(s)
-    ctx.fillStyle = young ? first : '#2b2236'; ctx.globalAlpha = young ? 0.35 : 0.2; ctx.fill()
-    ctx.strokeStyle = rim; ctx.globalAlpha = young ? 0.95 : 0.2 + 0.035 * k; ctx.lineWidth = Math.max(1, u * 0.03); ctx.stroke()
-  }
-  ctx.globalAlpha = 1
-  // the head: the player's radiant head grown huge: broad brow, a long jaw, a rounded snout; no horns, no plates
-  const head = () => {
-    ctx.beginPath()
-    ctx.moveTo(4.2 * u, 0)
-    ctx.bezierCurveTo(4.2 * u, 0.55 * u, 3.6 * u, 0.72 * u, 2.6 * u, 0.85 * u)
-    ctx.quadraticCurveTo(1.2 * u, 1.25 * u, 0.1 * u, 1.18 * u)
-    ctx.quadraticCurveTo(-0.9 * u, 1.0 * u, -0.9 * u, 0)
-    ctx.quadraticCurveTo(-0.9 * u, -1.0 * u, 0.1 * u, -1.18 * u)
-    ctx.quadraticCurveTo(1.2 * u, -1.25 * u, 2.6 * u, -0.85 * u)
-    ctx.bezierCurveTo(3.6 * u, -0.72 * u, 4.2 * u, -0.55 * u, 4.2 * u, 0)
-    ctx.closePath()
-  }
-  const g = ctx.createLinearGradient(-u, 0, 4.2 * u, 0)
-  g.addColorStop(0, '#2a2138'); g.addColorStop(0.5, '#3a2e4f'); g.addColorStop(1, '#2e2440')
-  head(); ctx.fillStyle = g; ctx.globalAlpha = 0.93; ctx.fill()
-  ctx.globalAlpha = 0.6; ctx.strokeStyle = '#c9b6e6'; ctx.lineWidth = Math.max(1, u * 0.045); ctx.stroke()
-  // light + mana thread woven through the head (it glows from inside), the jaw seam, nostrils, brow ridges
-  ctx.save(); head(); ctx.clip()
-  for (let k = -3; k <= 3; k++) {
-    ctx.strokeStyle = k % 2 ? '#d9c8ff' : lighten(ELEM_COLOR[ELS[(k + 4) % 4]], 0.5)
-    ctx.globalAlpha = 0.2; ctx.lineWidth = Math.max(1, u * 0.028)
-    ctx.beginPath(); ctx.moveTo(-0.9 * u, k * 0.32 * u)
-    ctx.bezierCurveTo(0.8 * u, k * 0.4 * u + Math.sin(t * 0.4 + k) * 0.05 * u, 2.6 * u, k * 0.22 * u, 4.2 * u, k * 0.08 * u); ctx.stroke()
-  }
-  const glow = ctx.createRadialGradient(1.2 * u, 0, 0, 1.2 * u, 0, 1.6 * u)
-  glow.addColorStop(0, 'rgba(217,200,255,0.16)'); glow.addColorStop(1, 'rgba(217,200,255,0)')
-  ctx.globalAlpha = 0.8 + 0.2 * Math.sin(t * 1.25); ctx.fillStyle = glow; ctx.fillRect(-u, -1.3 * u, 5.4 * u, 2.6 * u)
-  ctx.restore()
-  ctx.strokeStyle = 'rgba(8,4,14,0.55)'; ctx.globalAlpha = 1; ctx.lineWidth = Math.max(1, u * 0.04)
+  // fin rays through the crest (the radiant's swept fins), faint
+  ctx.strokeStyle = '#e2d6ff'; ctx.globalAlpha = 0.18; ctx.lineWidth = Math.max(1, u * 0.02)
   ctx.beginPath()
-  for (const sd of [1, -1]) { ctx.moveTo(3.95 * u, 0); ctx.quadraticCurveTo(3.0 * u, sd * 0.62 * u, 1.7 * u, sd * 1.0 * u) }
-  ctx.stroke()
-  ctx.strokeStyle = 'rgba(217,200,255,0.4)'; ctx.lineWidth = Math.max(1, u * 0.035)
-  ctx.beginPath()
-  ctx.moveTo(2.7 * u, 0); ctx.lineTo(-0.7 * u, 0)
-  ctx.stroke()
-  ctx.fillStyle = 'rgba(8,4,14,0.7)'
-  for (const sd of [1, -1]) { ctx.beginPath(); ctx.ellipse(3.75 * u, sd * 0.2 * u, 0.1 * u, 0.055 * u, 0, 0, Math.PI * 2); ctx.fill() }
-  // eyes: shut (a lid line); the hollow-side eye cracks open and glows while a serpent is near its head
   for (const sd of [1, -1]) {
-    const ex = 1.3 * u, ey = sd * 0.62 * u, ew = 0.34 * u
+    const lat = sd > 0 ? 1 : CREST_HOLLOW_LAT
+    for (const i of [1, 3, 5, 7]) { ctx.moveTo(CREST_ANCHOR[0] * u, sd * 0.5 * lat * u); ctx.lineTo(CREST_PTS[i][0] * u * 0.96, sd * CREST_PTS[i][1] * lat * 0.96 * u) }
+  }
+  ctx.stroke()
+  // the head: translucent light (you see the coil through it), a lit rim, and the same nested shed edges inside
+  const g = ctx.createRadialGradient(1.8 * u, 0, 0.2 * u, 1.8 * u, 0, 3.6 * u)
+  g.addColorStop(0, 'rgba(200,182,240,0.3)'); g.addColorStop(0.5, 'rgba(104,82,156,0.45)'); g.addColorStop(1, 'rgba(48,34,80,0.78)')
+  headPath(ctx, u); ctx.strokeStyle = '#0c0814'; ctx.globalAlpha = 0.5; ctx.lineWidth = u * 0.3; ctx.stroke() // a soft dark edge: the head lifts off its coils
+  ctx.fillStyle = g; ctx.globalAlpha = 1; ctx.fill()
+  ctx.strokeStyle = '#d8c8f4'; ctx.globalAlpha = 0.85; ctx.lineWidth = Math.max(1.2, u * 0.045); ctx.stroke()
+  for (const [k, al] of [[0.86, 0.32], [0.72, 0.24], [0.58, 0.16]] as const) { headPath(ctx, u, k); ctx.globalAlpha = al; ctx.lineWidth = Math.max(1, u * 0.022); ctx.stroke() }
+  // light + mana thread woven through the head (it glows from inside), breathing with the body
+  ctx.save(); headPath(ctx, u); ctx.clip()
+  for (let k = -4; k <= 4; k++) {
+    ctx.strokeStyle = k % 2 ? '#e4d8ff' : lighten(ELEM_COLOR[BAND_ELS[(k + 6) % BAND_ELS.length]], 0.55)
+    ctx.globalAlpha = 0.28; ctx.lineWidth = Math.max(1, u * 0.026)
+    ctx.beginPath(); ctx.moveTo(-1.2 * u, k * 0.3 * u)
+    ctx.bezierCurveTo(0.8 * u, k * 0.36 * u + Math.sin(t * 0.4 + k) * 0.06 * u, 3.0 * u, k * 0.16 * u, SNOUT * u, k * 0.05 * u); ctx.stroke()
+  }
+  const glow = ctx.createRadialGradient(1.4 * u, 0, 0, 1.4 * u, 0, 2.2 * u)
+  glow.addColorStop(0, 'rgba(230,218,255,0.3)'); glow.addColorStop(1, 'rgba(230,218,255,0)')
+  ctx.globalAlpha = 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(t * (Math.PI * 2 / (PULSE_L / PULSE_V)))); ctx.fillStyle = glow; ctx.fillRect(-1.3 * u, -1.3 * u, 7 * u, 2.6 * u)
+  ctx.restore()
+  // the long jaw: its seams run from the snout far back past the eyes; the mouth line closed; nostrils at the tip
+  ctx.strokeStyle = 'rgba(14,8,24,0.6)'; ctx.globalAlpha = 1; ctx.lineWidth = Math.max(1, u * 0.04)
+  ctx.beginPath()
+  for (const sd of [1, -1]) { ctx.moveTo((SNOUT - 0.25) * u, sd * 0.1 * u); ctx.bezierCurveTo(4.4 * u, sd * 0.5 * u, 2.6 * u, sd * 0.62 * u, 0.5 * u, sd * 0.98 * u) }
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(226,214,255,0.45)'; ctx.lineWidth = Math.max(1, u * 0.03)
+  ctx.beginPath(); ctx.moveTo((SNOUT - 0.6) * u, 0); ctx.lineTo(-0.9 * u, 0); ctx.stroke()
+  ctx.fillStyle = 'rgba(14,8,24,0.75)'
+  for (const sd of [1, -1]) { ctx.beginPath(); ctx.ellipse((SNOUT - 0.35) * u, sd * 0.2 * u, 0.11 * u, 0.055 * u, 0, 0, Math.PI * 2); ctx.fill() }
+  // eyes: shut (a lid line under a brow ridge); the hollow-side eye cracks open and glows while a serpent is near
+  for (const sd of [1, -1]) {
+    const ex = 1.15 * u, ey = sd * 0.72 * u, ew = 0.46 * u
     const open = sd < 0 ? eye : 0
     if (open > 0.04) {
-      const eh = 0.16 * u * open
+      // its glow spills over the brow so the peek reads at play zoom
+      const gl = ctx.createRadialGradient(ex, ey, 0, ex, ey, 1.6 * u)
+      gl.addColorStop(0, rgba(mixRGB(first, '#ffffff', 0.45), 0.55 * open)); gl.addColorStop(1, rgba(hexRGB(first), 0))
+      ctx.fillStyle = gl; ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(ex, ey, 1.6 * u, 0, Math.PI * 2); ctx.fill()
+      const eh = 0.26 * u * open
       ctx.save()
-      ctx.shadowBlur = u * 0.7 * open; ctx.shadowColor = first
-      ctx.fillStyle = firstLt; ctx.globalAlpha = 0.95
+      ctx.shadowBlur = u * 0.8 * open; ctx.shadowColor = first
+      ctx.fillStyle = firstLt; ctx.globalAlpha = 0.97
       ctx.beginPath(); ctx.moveTo(ex - ew, ey); ctx.quadraticCurveTo(ex, ey - eh * 2, ex + ew, ey); ctx.quadraticCurveTo(ex, ey + eh * 2, ex - ew, ey); ctx.fill()
       ctx.shadowBlur = 0; ctx.fillStyle = '#0a0612'
-      ctx.beginPath(); ctx.ellipse(ex + ew * 0.15, ey, ew * 0.11, eh * 0.9, 0, 0, Math.PI * 2); ctx.fill()
+      ctx.beginPath(); ctx.ellipse(ex + ew * 0.2, ey, ew * 0.12, eh * 0.9, 0, 0, Math.PI * 2); ctx.fill()
       ctx.restore()
     }
-    ctx.strokeStyle = 'rgba(217,200,255,0.75)'; ctx.globalAlpha = 1; ctx.lineWidth = Math.max(1.2, u * 0.05)
-    ctx.beginPath(); ctx.moveTo(ex - ew, ey); ctx.quadraticCurveTo(ex, ey + sd * 0.12 * u * (1 - open), ex + ew, ey); ctx.stroke()
+    ctx.strokeStyle = 'rgba(230,220,255,0.85)'; ctx.globalAlpha = 1; ctx.lineWidth = Math.max(1.2, u * 0.05)
+    ctx.beginPath(); ctx.moveTo(ex - ew, ey); ctx.quadraticCurveTo(ex, ey + sd * 0.14 * u * (1 - open), ex + ew, ey); ctx.stroke()
+    ctx.strokeStyle = 'rgba(230,220,255,0.35)'; ctx.lineWidth = Math.max(1, u * 0.03)
+    ctx.beginPath(); ctx.arc(ex, ey - sd * 0.05 * u, ew * 1.35, sd > 0 ? Math.PI * 1.1 : Math.PI * 0.2, sd > 0 ? Math.PI * 1.8 : Math.PI * 0.9); ctx.stroke()
   }
   // a breath: three faint motes drifting off the snout, slow
   ctx.fillStyle = '#d9c8ff'
   for (let i = 0; i < 3; i++) {
     const ph = ((t * 0.25 + i / 3) % 1)
     ctx.globalAlpha = 0.4 * (1 - ph)
-    ctx.beginPath(); ctx.arc((4.5 + ph * 2.2) * u, (0.5 * ph) * u, Math.max(1.5, 0.12 * u * (1 - ph * 0.5)), 0, Math.PI * 2); ctx.fill()
+    ctx.beginPath(); ctx.arc((SNOUT + 0.3 + ph * 2.2) * u, (0.5 * ph) * u, Math.max(1.5, 0.12 * u * (1 - ph * 0.5)), 0, Math.PI * 2); ctx.fill()
   }
   ctx.restore()
 }

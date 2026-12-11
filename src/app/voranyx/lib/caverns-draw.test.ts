@@ -29,8 +29,32 @@ ok('every point in the span is within reach', (() => {
 {
   const seen = new Set<string>()
   for (let a = -Math.PI; a < Math.PI; a += 0.05) seen.add(C.bandElement(a))
-  ok('all four elements band the body', seen.size === 4)
+  ok('every second colour bands the body', C.BAND_ELS.every((e) => seen.has(e)) && C.BAND_ELS.length === 3)
+  ok('its first colour never bands the body (only the crest)', !seen.has(C.FIRST) && !C.BAND_ELS.includes(C.FIRST))
   ok('bands are stable', C.bandElement(1.234) === C.bandElement(1.234))
+  let lo = 1, hi = 0
+  for (let i = -40; i < 40; i++) { lo = Math.min(lo, C.bandWear(i)); hi = Math.max(hi, C.bandWear(i)) }
+  ok('band wear varies and stays in 0.45..1', lo >= 0.45 && hi <= 1 && hi - lo > 0.3)
+}
+// the breath: a pulse runs down the body from the head; any one stretch brightens every PULSE_L / PULSE_V s
+{
+  const T = C.PULSE_L / C.PULSE_V
+  ok('pulse period is a few seconds (4..7)', T >= 4 && T <= 7)
+  ok('a pulse sits at the head at t=0', C.pulseAt(0, 0) > 0.99)
+  ok('it has moved down the body (away from the head) a second later', C.pulseAt(C.PULSE_V, 1) > 0.99 && C.pulseAt(0, 1) < 0.3)
+  ok('the same stretch brightens again one period later', Math.abs(C.pulseAt(700, 0.4) - C.pulseAt(700, 0.4 + T)) < 1e-9)
+  ok('between pulses the body rests (dim)', C.pulseAt(C.PULSE_L / 2, 0) < 0.01)
+  let mx = 0, mn = 1
+  for (let s = -5000; s < 5000; s += 37) { const v = C.pulseAt(s, 2.3); mx = Math.max(mx, v); mn = Math.min(mn, v) }
+  ok('pulse stays in 0..1', mx <= 1 && mn >= 0)
+}
+// the head + crest never reach past HEAD_HALF_IN toward the hollow (so never past the kill line)
+{
+  const hollow = Math.max(...C.CREST_PTS.map(([, y]) => y)) * C.CREST_HOLLOW_LAT
+  ok(`crest's hollow side within HEAD_HALF_IN (${hollow.toFixed(2)})`, hollow <= C.HEAD_HALF_IN)
+  ok('head outline within HEAD_HALF_IN', C.HEAD_HALF_W <= C.HEAD_HALF_IN)
+  ok('a long jaw: the snout reaches > 4.5 body radii ahead of the brow', C.SNOUT > 4.5)
+  ok('the crest is stacked (many shed rims)', C.CREST_LAYERS >= 10)
 }
 // the eye peeks: opens while near, closes after, never past 0..1
 {
