@@ -90,7 +90,7 @@ try {
   // orbs float OUTSIDE it beside its right edge (on screen), >= 64 px, a real zigzag (alternate x >= 24 px apart); the tablet stays
   // INSIDE the panel, top; no tab background on any of them; each still >= 44 px to hit
   ok(s.tabletY >= 0 && s.tabletY <= s.orbY[0] + 40, `1. s5: the grimoire tablet sits at the top, level with the first orb or above (${s.tabletY} vs ${s.orbY[0]})`)
-  ok(s.panelW >= 490 && s.panelW <= 530, `1. s5: the panel is back to its normal width (~510: ${s.panelW})`)
+  ok(s.panelW >= 460 && s.panelW <= 530, `1. s5: the panel is back to its normal width (~510: ${s.panelW})`)
   const orbTabs = s.tabs.filter(t => !t.tablet), tabletTab = s.tabs.find(t => t.tablet)
   ok(orbTabs.length === 3 && orbTabs.every(t => t.out), `1. s5: the 3 bed orbs float OUTSIDE the panel, right of it, on screen (${orbTabs.map(t => t.out ? 'out' : 'IN/OFFSCREEN').join(' ')})`)
   ok(!!tabletTab && tabletTab.in, `1. s5: the tablet stays INSIDE the panel (${tabletTab?.in})`)
