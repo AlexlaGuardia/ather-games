@@ -15,6 +15,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
 import { dismissStartCard } from './lib/start-card.mts'
+import { punchOff } from './lib/punch.mts'   // M541: a planter has no Pick up; it is punched
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const desk = true /* M305 desktop only (was process.argv.includes('--desk')) */
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m242-2026-11-27') + (desk ? '/desk' : '/390')
@@ -153,9 +154,10 @@ ok(tubFree === true, `D the empty tub is free (canPlant ${tubFree})`)
 // ── E: lift into the bag + set down again ───────────────────────────────────────────────────────────────────────────
 const before = (await boxes())[banded.id]
 await openBox(banded)
-await tap('[data-act="pickup-piece"] button'); await sleep(1200)
+ok(await p.evaluate(() => !!document.querySelector('[data-panel="piece"]') && !document.querySelector('[data-act="pickup-piece"]')), 'M541: the planter card has no Pick up')
+const punched = await punchOff(p, banded.x, banded.z, banded.id); await sleep(1200)   // M541: three punches lift it (the card's Pick up is gone)
 const carried = (await boxes())['carried:' + banded.id]
-ok((await bagN(BANDED)) === 1 && carried?.sapling === 'moonberry' && carried?.box === BANDED && carried?.exp === 2 && carried?.at === before?.at, `E Pick up: a banded box in the bag, its bush rides along ${JSON.stringify(carried)}`)
+ok((await bagN(BANDED)) === 1 && carried?.sapling === 'moonberry' && carried?.box === BANDED && carried?.exp === 2 && carried?.at === before?.at, `E punched x3 (${JSON.stringify(punched)}): a banded box in the bag, its bush rides along ${JSON.stringify(carried)}`)
 await closeCard()
 const back = await placeFromBag(BANDED, [-129, 104.2])
 const after = back ? (await boxes())[back.id] : null

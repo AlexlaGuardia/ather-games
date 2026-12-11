@@ -2666,7 +2666,8 @@ function PiecePanel({ id, owned, onClose }: { id: string; owned: ReadonlySet<str
     </div>
   )
   // M106 (Alex 11-23): the planter's Turn became TEND (inside PlanterPanel); turning it stays a placing act (R / E hold / the bar's Turn)
-  if (f.spirit === 'planter') return <PlanterPanel pieceId={id} onClose={onClose} bank={PLANTER_BANK} footer={<span data-act="pickup-piece"><HearthButton small onClick={pickUp}>Pick up</HearthButton></span>} />   // M76
+  // M541 (Alex 12-10): a planter has no Pick up; it breaks like furniture (three punches, melee.ts), so the card is all tending
+  if (f.spirit === 'planter') return <PlanterPanel pieceId={id} onClose={onClose} bank={PLANTER_BANK} footer={null} />   // M76
   if (f.spirit === 'pedestal') return <GrimoirePanel onClose={onClose} footer={spiritFooter} planters={w.pieces.filter(q => q.item === 'spirit_planter').map(q => q.id)} />            // M76; M542 s1 the beds
   if (f.cradle) return <CradlePanel id={id} name={f.name} onClose={onClose} footer={spiritFooter} />   // BETA M333
   if (f.alc && brewing && !brewing.poured) return <BrewingPanel station={f.alc} onClose={onClose} />   // M57 s3b: a brewing is open here
@@ -2700,7 +2701,7 @@ function PiecePanel({ id, owned, onClose }: { id: string; owned: ReadonlySet<str
         {spill > 0 && <div data-spill={spill} style={{ fontSize: 12.5, color: '#9a4a2a', fontWeight: 600 }}>Picking this up pours away {spill} water.</div>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <span data-act="turn-piece"><HearthButton onClick={turn}>Turn</HearthButton></span>
-          <span data-act="pickup-piece"><HearthButton primary onClick={pickUp}>Pick up</HearthButton></span>
+          {!isPlanterBox(p.item) && <span data-act="pickup-piece"><HearthButton primary onClick={pickUp}>Pick up</HearthButton></span>}{/* M541: a planter box breaks like furniture instead */}
         </div>
       </div>
     </HearthFrame>

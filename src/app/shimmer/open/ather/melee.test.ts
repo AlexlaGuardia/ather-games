@@ -37,4 +37,12 @@ ok(!canSwing(1000, 1000 + MELEE_CD_MS - 1) && canSwing(1000, 1000 + MELEE_CD_MS)
   let full = newInv(); for (let i = 0; i < 64; i++) full = give(full, 'goldwood_log', 999).inv
   ok(breakTarget(w, { kind: 'piece', id: 's1' }, full, {}) === null, 'a full bag: nothing moves') }
 
+// M541: a planter (any piece) on a floor slab is hit where it is drawn: on the slab, not at the ground under it
+{ const ws: Works = { ...freshWorks(), pieces: [{ id: 'sl', item: 'goldwood_slab_wide', x: 0, z: -1.5, q: 0, placedAt: 1 }, { id: 'pb', item: 'planter_box', x: 0, z: -1.5, q: 0, placedAt: 1 }] }
+  const y = GROUND_Y + 0.12 + 0.45   // above the planter's top if it stood on the ground (0.5), inside it on the slab (0.12 .. 0.62)
+  ok(meleeTarget(ws, [0, y, 0], [0, 0, -1])?.id === 'pb', 'a planter on a slab: a swing at its top lands on it')
+  const wg: Works = { ...freshWorks(), pieces: [{ id: 'pb', item: 'planter_box', x: 0, z: -1.5, q: 0, placedAt: 1 }] }
+  ok(meleeTarget(wg, [0, y, 0], [0, 0, -1]) === null, 'the same swing over a planter on the ground misses (the box follows the floor, both ways)')
+  const b = breakTarget(ws, { kind: 'piece', id: 'pb' }, newInv(), {}, {})
+  ok(!!b && b !== 'spirit' && countOf(b.inv, 'planter_box') === 1 && b.works.pieces.length === 1, 'a broken planter comes back whole, like furniture') }
 console.log(`melee: ${pass} pass, ${fails.length} fail`); for (const f of fails) console.log('  FAIL', f); if (fails.length) process.exit(1)

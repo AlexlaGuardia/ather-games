@@ -10,6 +10,7 @@
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { punchOff } from './lib/punch.mts'   // M541: a planter has no Pick up; it is punched
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const desk = true /* M305 desktop only (was process.argv.includes('--desk')) */
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m241s2-2026-11-29') + (desk ? '/desk' : '/390')
@@ -147,8 +148,9 @@ await shot('b-3-bed')
 
 // ── C: the lift line ──
 let o2 = false; for (let t = 0; t < 3 && !o2; t++) { await tp(-130, 104.2); o2 = await openBox(BOX.x, BOX.z) }
-await tap('[data-act="pickup-piece"] button'); await sleep(900)
-ok(await sayPoll('What grows in it goes with it.'), 'C Pick up: "What grows in it goes with it." on screen')
+ok(await p.evaluate(() => !!document.querySelector('[data-panel="piece"]') && !document.querySelector('[data-act="pickup-piece"]')), 'M541: the planter card has no Pick up')
+const punched = await punchOff(p, BOX.x, BOX.z, BOX.id); await sleep(900)   // M541: three punches lift it (the card's Pick up is gone)
+ok(punched.broke && await sayPoll('What grows in it goes with it.'), 'C punched x3: "What grows in it goes with it." on screen')
 await shot('c-lift')
 ok(errs.length === 0, `D 0 page errors${errs.length ? `: ${errs.join(' | ')}` : ''}`)
 await br.close()

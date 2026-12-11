@@ -5,7 +5,7 @@
 // short cooldown. Armed right-click stays the sights (combat-layer). Only the keeper's own plot (the works this page holds).
 // PURE: no React, no three, no DOM.
 import type { Works } from './rooms'
-import { pickUpChest, pieceRect, chestBox, allChests, CHEST_H, TABLE, TABLE_ITEM } from './rooms'
+import { pickUpChest, pieceRect, pieceFloor, chestBox, allChests, CHEST_H, TABLE, TABLE_ITEM } from './rooms'
 import { give } from '../shared/inventory'
 import { FURNITURE } from './furniture'
 import { GROUND_Y } from './plot'
@@ -44,7 +44,9 @@ export function meleeTarget(w: Works, o: V3, d: V3, reach = MELEE_REACH): Target
   let best: Target | null = null
   for (const p of w.pieces) {
     const f = FURNITURE[p.item]; if (!f) continue
-    const r = pieceRect(p.item, p.x, p.z, p.q), t = rayBox(o, d, { ...r, y0: GROUND_Y, y1: GROUND_Y + Math.max(0.4, Math.min(f.h, 2.2)) })
+    // M541: the box stands on the piece's own floor (a slab, a house plinth: rooms.ts pieceFloor, the floor workshop.tsx draws it
+    // on), so a planter set on a floor is hit where it is drawn, not 0.12 m+ under it
+    const y0 = pieceFloor(w, p), r = pieceRect(p.item, p.x, p.z, p.q), t = rayBox(o, d, { ...r, y0, y1: y0 + Math.max(0.4, Math.min(f.h, 2.2)) })
     if (t <= reach && (!best || t < best.t)) best = { kind: 'piece', id: p.id, x: p.x, z: p.z, t }
   }
   if (!w.tableMoved) {   // M96: the fixture at its first spot (the size workshop.tsx draws, 2.2 x 1.3 m, waist high)

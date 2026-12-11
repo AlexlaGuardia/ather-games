@@ -22,6 +22,7 @@ import { GATE } from '../src/app/shimmer/open/ather/plot'
 import { MIDDLE_HALF } from '../src/app/shimmer/open/ather/cluster'
 import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
+import { punchOff } from './lib/punch.mts'   // M541: a planter has no Pick up; it is punched
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/spirit-planter')
 mkdirSync(out, { recursive: true })
@@ -94,7 +95,7 @@ res.bloomed = await p.evaluate(() => document.querySelector('[data-planter="bloo
 res.bookAfterBloom = (await read(KEY))?.pages ?? null
 await shot('sp-3-bloomed')
 // 4. pick up refuses
-res.pickup = await click('[data-act="pickup-piece"] button'); await sleep(600)
+res.pickup = await punchOff(p, PLANTER.x, PLANTER.z, PLANTER.id); await sleep(600)   // M541: three punches (the card's Pick up is gone)
 res.piecesAfterPickup = ((await read('open.works.v1'))?.pieces ?? []).length
 await closeAll()
 // 3. pedestal
@@ -133,7 +134,7 @@ const checks: Record<string, boolean> = {
   planterPanel: res.planterPanel === true && res.plainCard === false,
   plant: res.planted === true && res.growing === true && ap.seeds === 0 && ap.pot?.seed === 'mana_seed_owl',
   bloom: res.bloomed === 'owl' && !!bk && bk.length === 1 && bk[0].species === 'owl' && bk[0].stage === 'seen',
-  pickupRefused: res.piecesAfterPickup === 3,
+  pickupRefused: (res.pickup as { target: string | null }).target === PLANTER.id && res.piecesAfterPickup === 3,
   listsBagAndBank: res.list === 'mana_seed_bat:0/1,mana_seed_owl:1/0',
   noTurn: res.turnInPanel === false,
   tend: (res.tendBefore as any)?.text === 'Tend' && (res.tendBefore as any)?.tended === null && (res.tends as any).first?.length === 1 && (res.tends as any).first[0] === (res.tends as any).today

@@ -10,6 +10,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
+import { punchOff } from './lib/punch.mts'   // M541: a planter has no Pick up; it is punched
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m122-planter')
 mkdirSync(out, { recursive: true })
@@ -51,7 +52,7 @@ await shot('m122-2-planted'); await closeAll()
 await boot()
 await eAt(PLANTER.x, PLANTER.z, 0.4)
 res.reload = await p.evaluate(() => ({ growing: !!document.querySelector('[data-planter="growing"]'), bloomed: document.querySelector('[data-planter="bloomed"]')?.getAttribute('data-species') ?? null, list: document.querySelectorAll('[data-act="plant-seed"]').length }))
-res.pickup = await click('[data-act="pickup-piece"] button'); await sleep(700)
+res.pickup = await punchOff(p, PLANTER.x, PLANTER.z, PLANTER.id); await sleep(700)   // M541: three punches (the card's Pick up is gone)
 res.piecesAfterPickup = ((await read('open.works.v1'))?.pieces ?? []).length
 res.potsAfterPickup = Object.keys((await read(KEY))?.pots ?? {})
 await shot('m122-3-reload')
@@ -62,7 +63,7 @@ const checks: Record<string, boolean> = {
   offers: pn.open === true && pn.bloomed === 'axolotl' && pn.list === 'mana_seed_fox',
   plants: res.planted === true && res.growingNow === true && af.foxes === 0 && af.slot2?.seed === 'mana_seed_fox' && JSON.stringify(af.spirit) === JSON.stringify(SPIRIT),
   reload: rl.growing === true && rl.bloomed === 'axolotl' && rl.list === 0,
-  liftRefused: res.piecesAfterPickup === 1 && JSON.stringify(res.potsAfterPickup) === JSON.stringify(af.keys),
+  liftRefused: (res.pickup as { target: string | null }).target === PLANTER.id && res.piecesAfterPickup === 1 && JSON.stringify(res.potsAfterPickup) === JSON.stringify(af.keys),
   errors: errs.length === 0,
 }
 const pass = Object.values(checks).every(Boolean)
