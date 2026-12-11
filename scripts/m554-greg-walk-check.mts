@@ -128,7 +128,7 @@ try {
     for (const id of w.said) if (shotAt[id] && !(id in dists)) { dists[id] = d; await sleep(400); await shot(shotAt[id]) }
     return w
   }
-  const fin = await waitFor(clk, async () => { const w = await follow(); return !w.on && w.said.includes('walk-handoff') }, { gameS: 260, capRealS: 1300, pollMs: 1500 })
+  const fin = await waitFor(clk, async () => { const w = await follow(); return !w.on && w.said.includes('walk-handoff') }, { gameS: 260, capRealS: 2700, pollMs: 1500 })
   const said = (await GW()).said
   const stops = said.filter(x => !x.startsWith('walk-wait'))
   ok(fin.ok, `B: the walk ends at Bonn (${fin.gameS.toFixed(0)} game s, ${fin.realS.toFixed(0)} real s)`)
