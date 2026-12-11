@@ -252,7 +252,12 @@ try {
   // ── E. PAINT a seal: Publish refused, naming the zone ──
   const liveMid = mock.live, idxMid = mock.index
   const rev1 = await T(ed, 'voidRev')
-  let painted = 0; for (const [x, z] of SEAL.strokes) if (await T(ed, 'voidStroke', x - o.x, z - o.z, SEAL.r, 1)) painted++
+  let painted = 0   // one stroke per field rebuild: voidStroke refuses (false) while the field rebuilds after the last one (s43 run 1: 2/21)
+  for (const [x, z] of SEAL.strokes) {
+    const rv = await T(ed, 'voidRev')
+    await ed.waitForFunction(() => (window as any).__terrain.ready === true, { timeout: 120000, polling: 300 })
+    if (await T(ed, 'voidStroke', x - o.x, z - o.z, SEAL.r, 1)) { painted++; await ed.waitForFunction((r: number) => (window as any).__terrain.voidRev > r, { timeout: 120000, polling: 300 }, rv) }
+  }
   ok(painted === SEAL.strokes.length, `E. paint the seal: ${painted}/${SEAL.strokes.length} strokes (r ${SEAL.r}) from (${SEAL.strokes[0]})`)
   await ed.waitForFunction((r: number) => (window as any).__terrain.voidRev > r, { timeout: 120000, polling: 300 }, rev1)
   ok(await T(ed, 'voidCells') === Object.keys(SEAL.voids).length, `E. the editor holds the picked voids (${await T(ed, 'voidCells')} cells, pick ${Object.keys(SEAL.voids).length})`)
