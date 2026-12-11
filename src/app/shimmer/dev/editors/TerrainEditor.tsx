@@ -833,7 +833,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     hist.current.begin(edits.current, [PROPS_KEY]); edits.current[PROPS_KEY] = propsToStore(ps); hist.current.commit()
     markDirty([PROPS_KEY]); setRev(r => r + 1)
   }, [])   // eslint-disable-line react-hooks/exhaustive-deps
-  const canPlace = solo || map === 'wilds' || nyx   // M85 s1: Scenery mode on the Wilds too; M260 s1 the Dash floor (its pieces draw in the race later); M330 Nyx (the continent draws them)
+  const canPlace = solo || map === 'wilds' || map === 'ather2' || nyx   // M446 s40: the live v2 Wilds ('ather2') too; M85 s1: Scenery mode on the Wilds too; M260 s1 the Dash floor (its pieces draw in the race later); M330 Nyx (the continent draws them)
   const placing = canPlace && view === 'fly' && brush === 'place'
   const canPlaceRef = useRef(canPlace); canPlaceRef.current = canPlace
   const marksAllowed = useRef(!solo && !nyx); marksAllowed.current = !solo && !nyx   // M437 s2: the M key's map gate (the button's own)
