@@ -180,5 +180,29 @@ for (const niche of ELEMENTS) {
   for (const [k, v] of Object.entries(V.LEGEND_WORDS)) ok(`legend.${k} = signed "${main.get(k)}"`, main.get(k) === v)
 }
 
+// ---- M544 smalls: the picked node's price clears its brackets (every non-niche node, every niche, pips or not) ----
+{
+  const fs = 12, g = V.SEL_STROKE
+  let bad: string[] = [], moved = 0, n = 0
+  for (const niche of ELEMENTS) {
+    const L = V.layout(niche)
+    for (const node of W.NODES.values()) {
+      if (node.kind === 'niche') continue
+      const p = L.get(node.id)!
+      for (const pips of [true, false]) {
+        n++
+        const d = V.selCostDist(p, fs, pips), Lr = Math.max(1, p.r), cx = (p.x / Lr) * d, cy = (p.y / Lr) * d
+        const box = { x0: cx - 1.6 * fs, x1: cx + 0.7 * fs, y0: cy - 0.55 * fs, y1: cy + 0.5 * fs }
+        const br = { x0: -V.SEL_HALF - g, x1: V.SEL_HALF + g, y0: -V.SEL_HALF - g, y1: (pips ? V.SEL_PIP_Y : V.SEL_HALF) + g }
+        if (box.x0 < br.x1 && br.x0 < box.x1 && box.y0 < br.y1 && br.y0 < box.y1) bad.push(`${niche}/${node.id}/${pips}`)
+        if (d > V.NODE_R + 9 + fs * 0.55 + 1e-9) moved++
+        if (d < V.NODE_R + 9 + fs * 0.55 - 1e-9 || d > 90) bad.push(`${node.id} d=${d.toFixed(1)}`)
+      }
+    }
+  }
+  ok(`smalls: a picked node's price box clears its bracket frame (${n} cases; ${bad.slice(0, 3).join(' ') || 'clear'})`, bad.length === 0)
+  ok(`smalls: the price only moves out where it had to (${moved} of ${n} moved)`, moved > 0)
+}
+
 console.log(`\nVORANYX wheel view: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

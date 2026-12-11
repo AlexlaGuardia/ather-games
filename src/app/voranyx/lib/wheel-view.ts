@@ -176,6 +176,23 @@ export function cupBox(n: WheelNode, p: Pt): Box {
   const hw = Math.max(NODE_R + 3, maxLevel(n) * 5 + 4)
   return { x0: p.x - hw, y0: p.y - NODE_R - 3, x1: p.x + hw, y1: p.y + NODE_R + 12 }
 }
+// M544 smalls: the picked node's corner brackets (WheelScreen SelMark): half-size SEL_HALF round a non-niche cup; with
+// level pips showing, the lower pair drops to SEL_PIP_Y (below the pips: a 7 px diamond centred at NODE_R + 7.5 reaches
+// ~NODE_R + 13). Stroke 3 (half SEL_STROKE).
+export const SEL_HALF = NODE_R + 8, SEL_PIP_Y = NODE_R + 18, SEL_STROKE = 1.5
+// how far out (node-local, along the radius) the PICKED node's price sits: its usual spot, or further out until its box
+// (costBox's shape: 1.6 fs left of centre, 0.7 fs right, 0.55 fs up, 0.5 fs down) clears the brackets by 2 units on the
+// side it leaves through (review s4f: a price sat on a bracket corner)
+export function selCostDist(p: Pt, fs: number, pips: boolean): number {
+  const d0 = NODE_R + 9 + fs * 0.55, L = Math.max(1, p.r), ux = p.x / L, uy = p.y / L, g = SEL_STROKE + 2
+  const top = SEL_HALF + g, bot = (pips ? SEL_PIP_Y : SEL_HALF) + g, side = SEL_HALF + g
+  const need = (u: number, ext: number) => (u > 1e-3 ? ext / u : Infinity)
+  const d = Math.min(
+    ux > 0 ? need(ux, side + 1.6 * fs) : need(-ux, side + 0.7 * fs),
+    need(uy, bot + 0.55 * fs), need(-uy, top + 0.5 * fs),
+  )
+  return Math.max(d0, d)
+}
 // where a node's price can sit (Node draws it outward along the radius; a legacy diamond may sit to its left)
 export function costBox(p: Pt, fs: number): Box {
   const out = (NODE_R + 9 + fs * 0.55) / Math.max(1, p.r), cx = p.x + p.x * out, cy = p.y + p.y * out // Node draws it node-local

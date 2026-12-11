@@ -13,7 +13,7 @@ import { ELEMENTS, type Element } from './lib/voranyx'
 import { ELEM_COLOR, BLANK } from './lib/serpent'
 import { line, shedsLine, junctionFxKey, type LineKey } from './lib/lines'
 import { PAIR_KEY, ADJ, NODES, SHEDS, levelOf, maxLevel, otherOf, pairElements, quote, shedsOf, stageKey, JUNCTION_SEEDS, type WheelNode, type WheelState, type BuyRefusal } from './lib/wheel'
-import { layout, nodeState, nextCost, refusalCodes, payWith, levelText, unboughtFrac, autoView, labelSpots, LEGEND_WORDS, FACE, HIT_R, NODE_R, R_RIM, R_NICHE, type NodeState, type NodeFace, type Pt, type WhyCode } from './lib/wheel-view'
+import { layout, nodeState, nextCost, refusalCodes, payWith, levelText, unboughtFrac, autoView, labelSpots, LEGEND_WORDS, FACE, HIT_R, SEL_PIP_Y, selCostDist, R_RIM, R_NICHE, type NodeState, type NodeFace, type Pt, type WhyCode } from './lib/wheel-view'
 
 // Signed lark 12-11f (lib/lines.ts) for the chrome + refusals; 12-11g for the legend chips.
 export const WHEEL_UI = {
@@ -168,9 +168,8 @@ export function NodeCup({ st, col, col2, lvl = 0, ml = 1, junction = false }: { 
 const PANEL = '#ffa94a'
 const SEL_R = (id: string) => (NODES.get(id)!.kind === 'niche' ? 20 : 12)
 // M544 smalls (review s4f: a level pip sat on the lower brackets' legs): when the node shows its level pips the lower
-// pair drops to SEL_PIP_Y, below the pips (a 7 px diamond centred at NODE_R + 7.5 reaches ~NODE_R + 13 with its edge),
-// so the brackets frame cup + pips with ~3 px of floor between, and never touch them
-const SEL_PIP_Y = NODE_R + 18
+// pair drops to SEL_PIP_Y (wheel-view), below the pips, so the brackets frame cup + pips and never touch them; the
+// picked node's price moves out past them (selCostDist)
 function SelMark({ id, p, r, pips }: { id: string; p: Pt; r: number; pips: boolean }) {
   const c = r * 0.55
   return (
@@ -194,7 +193,7 @@ function Node({ n, p, w, st, sel, fs, onPick }: { n: WheelNode; p: Pt; w: WheelS
   const tone = f ? (st === 'owned' && !quote(w, n.id).ok ? 'dim' : f.costTone) : null
   const pay = n.kind === 'niche' ? null : payWith(w, n.id) // s4d: 'legacy' = legacy pays (some of) the next level
   // the cost sits outward along the radius, past the level pips
-  const out = (r + 9 + fs * 0.55) / Math.max(1, p.r)
+  const out = (sel ? selCostDist(p, fs, st !== 'locked' && st !== 'far') : r + 9 + fs * 0.55) / Math.max(1, p.r)
   const cx = p.x * out, cy = p.y * out
   return (
     <g data-vx-node={n.id} data-state={st} data-level={lvl} data-max-level={ml} data-pay={pay ?? ''} data-sel={sel ? '1' : undefined} className={`vx-node vx-node--${st}`} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`}
