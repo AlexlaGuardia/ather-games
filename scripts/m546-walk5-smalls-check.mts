@@ -81,16 +81,19 @@ try {
       const yaw = Math.atan2(x - gate.x, z - gate.z) + (toward ? 0 : Math.PI)
       // the idle camera (shared/idle-mode.ts) turns an untouched view and hands back its own look when input comes: bump it out of
       // idle first, then stand + face, twice (a restore landing between would undo the first)
-      await p.keyboard.press('ShiftLeft'); await sleep(300)
-      for (let i = 0; i < 2; i++) { await p.evaluate((x: number, z: number, yaw: number) => (window as any).__drive.footTp(x, z, yaw, 0), x, z, yaw); await sleep(600) } }
+      // (the edesk runs ~2 fps: the restore lands a frame AFTER the key, so let game time pass before standing), and keep it out
+      // of idle with a key each poll (awake())
+      await p.keyboard.press('ShiftLeft'); await waitGameSeconds(clk, 0.5, { minRealS: 1, capRealS: 30 })
+      await p.evaluate((x: number, z: number, yaw: number) => (window as any).__drive.footTp(x, z, yaw, 0), x, z, yaw) }
+    const awake = async () => { await p.keyboard.press('ShiftLeft') }
     await standAt(5, false)
-    const awayW = await waitGameSeconds(clk, 3, { minRealS: 4, capRealS: 120 })
+    let awayAny = false; const awayW = await waitFor(clk, async () => { await awake(); awayAny ||= await near(); return false }, { gameS: 3, capRealS: 120, pollMs: 300 })
     await shot('d-gate-5m-away.jpg')
     const nAway = await near(), pAway = await promptUp()
     console.log(`  away: ${JSON.stringify(await p.evaluate(() => (window as any).__spineGate.seen?.()))}`)
-    ok(awayW.ok && !nAway && !pAway, `5 m off the gate facing AWAY (out of frame): no prompt (near ${nAway}, prompt ${pAway})`)
+    ok(awayW.gameS >= 3 && !awayAny && !nAway && !pAway, `5 m off the gate facing AWAY (out of frame): no prompt (near ${nAway}, prompt ${pAway})`)
     await standAt(5, true)
-    const seenOk = await waitFor(clk, async () => (await near()) && (await promptUp()), { gameS: 10, capRealS: 120, pollMs: 300 })
+    const seenOk = await waitFor(clk, async () => { await awake(); return (await near()) && (await promptUp()) }, { gameS: 10, capRealS: 120, pollMs: 300 })
     await shot('d-gate-5m-facing.jpg')
     console.log(`  facing: ${JSON.stringify(await p.evaluate(() => (window as any).__spineGate.seen?.()))}`)
     ok(seenOk.ok, `5 m off the gate facing it (in frame): "E · ${GATE_PROMPT}"`)
