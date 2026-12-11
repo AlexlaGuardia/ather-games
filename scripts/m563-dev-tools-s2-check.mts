@@ -86,7 +86,8 @@ if (legs.includes('looks')) {   // #8 Kill asks first, Undo takes back the last 
     ok(posts.length === n0 + 2 && sent.includes(before ? `"verdict":"${before}"` : '"verdict":"clear"') && after === before && !(await p.$('[data-undo]')), `#8 Undo puts back ${before ?? 'no verdict'} (now ${after})`)
     await p.screenshot({ path: `${out}/8-looks-undone.jpg`, type: 'jpeg', quality: 70 })
   }
-  ok(!posts.some(x => !x.includes('/shimmer/save-look-review')), '#8 no other write left the page')
+  const other = posts.filter(x => !x.includes('/shimmer/save-look-review'))
+  ok(other.every(x => /client-log|\/api\/(log|vitals|beacon)/.test(x)), `#8 no other write left the page (aborted anyway): ${other.map(x => x.slice(0, 60)).join(' | ')}`)
   await p.close()
 }
 
@@ -120,7 +121,7 @@ if (legs.includes('gallery')) {   // #16 no empty Inspector; Size + Copy/Reset a
   const body = await p.evaluate(() => document.body.innerText)
   ok(!body.includes('No details available'), '#16 gallery: no empty Inspector column')
   const copy = await rectOf(p, '[data-gallery-size-copy]')
-  const slider = await p.evaluate(() => { const e = [...document.querySelectorAll('input[type=range]')].pop(); return e ? e.getBoundingClientRect().bottom : null })
+  const slider = await p.evaluate(() => { const e = document.querySelector('[data-gallery-size-slider]'); return e ? e.getBoundingClientRect().bottom : null })
   ok(!!copy && copy.bottom <= 800 && slider !== null && slider <= 800, `#16 Size slider (${slider}) + Copy values (bottom ${copy?.bottom}) above the fold`)
   await p.screenshot({ path: `${out}/16-gallery.jpg`, type: 'jpeg', quality: 70 })
   await p.goto(`${url}/shimmer/dev?mode=items`, { waitUntil: 'networkidle2', timeout: 120000 }); await sleep(2500)

@@ -102,9 +102,11 @@ export default function EditorShell({
                 : 'bg-violet-500/20 text-violet-300 border-violet-500/30 hover:bg-violet-500/30'
             }`}
           >
-            {deployState === 'building' ? 'Building...'  :
-             deployState === 'done'     ? 'Deployed!'    :
-             deployState === 'error'    ? 'Build failed' : 'Deploy to Game'}
+            {/* M563 s2: the hub's deploy step is gone (it POSTed /shimmer/deploy, a dead route; deploys = coord build), so
+                for the editors that wire their save here this button only SAVES: label it that */}
+            {deployState === 'building' ? 'Saving...'  :
+             deployState === 'done'     ? 'Saved'      :
+             deployState === 'error'    ? 'Save failed' : 'Save'}
           </button>
         )}
       </div>
