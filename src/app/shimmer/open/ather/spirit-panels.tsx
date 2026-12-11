@@ -20,6 +20,7 @@ import { SPIRIT_ART } from '../../voxel3d/spirit-art'
 import { FORM_PAGE_UI, formPageArtKey, formSeenLine } from './grimoire-form-pages'
 import { GRIMOIRE_SIZE } from './plot'
 import { SpiritRoster } from './spirit-roster'
+import { keeperSpiritIcon, speciesIcon } from './spirit-icons'   // M564 s2: model-render icons (concept art = fallback)
 import { BED_UI } from './planter-lines'
 import { bedOrder, keepPicked, orbOffset, setLitBed, grimoireV2On } from './grimoire-beds'   // M542 s1
 import { TEND_REFUSED, bloomedToast, TENDED, tendAgainIn } from './lines-30a'   // SIGNED batch 11-30a T2-T4
@@ -171,7 +172,7 @@ export function PlanterPanel({ pieceId, onClose, footer, bank }: { pieceId: stri
           {home.map(k => { const sp = speciesOf(b.pots[k].seed), card = m ? m[nameOf(sp)] : null, on = k === feat, w = on ? 72 : 44
             // the words are signed (batch 11-24c A): asking one to stay is an ask, never a set
             return <div key={k} data-planter="bloomed" data-spirit={k} data-species={sp} data-featured={on ? '1' : '0'} style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              <Well size={w}>{card ? <img src={card.img} alt="" width={w - 12} height={w - 12} style={{ objectFit: 'contain' }} /> : null}</Well>
+              {(src => <Well size={w}>{src ? <img src={src} alt="" width={w - 12} height={w - 12} style={{ objectFit: 'contain' }} /> : null}</Well>)(keeperSpiritIcon(sp, b.pots[k], owner, w - 12) ?? card?.img)}
               <div style={{ flex: 1 }}><div style={{ fontWeight: 700 }}>{nameOf(sp)}</div><div style={{ fontSize: 12.5, color: H.inkSoft }}>{on ? BED_UI.featured : BED_UI.roaming}</div></div>
               {!on && <span data-act="feature-spirit"><HearthButton small onClick={() => doFeature(k)}>{BED_UI.ask}</HearthButton></span>}
             </div> })}
@@ -223,7 +224,7 @@ function BookPages() {
         <div data-grimoire-count={seenCount(b)} data-grimoire-base={baseCount(b)} data-grimoire-forms={formCount(b)} style={{ fontSize: 13, color: H.inkSoft, fontVariantNumeric: 'tabular-nums' }}>{b.pages.length} / {size} pages</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
           {Array.from({ length: size }, (_, i) => {
-            const p = b.pages[i], c = p && m ? m[nameOf(p.species)] : null, img = p ? pageImg(p, c) : null
+            const p = b.pages[i], c = p && m ? m[nameOf(p.species)] : null, img = p ? (!p.form && speciesIcon(p.species, 44)) || pageImg(p, c) : null   // M564 s2: a base page = her model icon; a form page keeps its grey form art (unsure: listed)
             return <button key={i} data-page={i + 1} data-species={p?.species ?? ''} data-form={p?.form ?? ''} data-aw={p?.aw ?? ''} data-stage={p?.stage ?? 'empty'} disabled={!p} onClick={() => setOpen(i)}
               style={{ background: 'none', border: 0, padding: 0, cursor: p ? 'pointer' : 'default', opacity: p ? 1 : 0.4, position: 'relative' }}>
               <Well size={56}>{img ? <img src={img} alt="" width={44} height={44} data-grey={p?.form ? '1' : undefined} style={{ objectFit: 'contain', filter: p?.form ? GREY : undefined }} /> : <span style={{ fontSize: 11, color: H.inkSoft }}>{i + 1}</span>}</Well>
@@ -303,7 +304,7 @@ function TabletIcon({ on = false }: { on?: boolean }) {
   </svg>
 }
 function GrimoireByBed({ onClose, footer, planters }: { onClose: () => void; footer: React.ReactNode; planters: readonly string[] }) {
-  const b = useBook(), m = useManifest()
+  const b = useBook(), m = useManifest(), owner = useOwner()
   useEffect(() => { ripenBook() }, [])
   const beds = bedOrder(b.pots, planters)
   const [want, setWant] = useState<string | null>(null), [view, setView] = useState<BedView>({ k: 'bed' })
@@ -349,7 +350,7 @@ function GrimoireByBed({ onClose, footer, planters }: { onClose: () => void; foo
                 const k = home[i], pot = k ? b.pots[k] : undefined, sp = pot ? speciesOf(pot.seed) : null, card = sp && m ? m[nameOf(sp)] : null
                 if (k && sp) return <button key={i} type="button" data-bed-spirit={k} data-species={sp} title={potFormName(sp, pot!)} onClick={() => setView({ k: 'party', focus: k })}
                   style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>
-                  <Well size={46}>{card ? <img src={card.img} alt={potFormName(sp, pot!)} width={36} height={36} style={{ objectFit: 'contain' }} /> : <span style={{ fontSize: 11, color: H.inkSoft }}>{i + 1}</span>}</Well>
+                  {(src => <Well size={46}>{src ? <img src={src} alt={potFormName(sp, pot!)} width={36} height={36} style={{ objectFit: 'contain' }} /> : <span style={{ fontSize: 11, color: H.inkSoft }}>{i + 1}</span>}</Well>)(keeperSpiritIcon(sp, pot, owner, 36) ?? card?.img)}
                 </button>
                 if (i === home.length && growing) return <div key={i} data-bed-growing style={{ opacity: 0.55 }}><Well size={46}><img src={seedIcon(growing.seed)} alt={SEED_NAME} width={30} height={30} /></Well></div>
                 return <div key={i} data-bed-slot="empty" style={{ opacity: 0.35 }}><Well size={46}>{null}</Well></div>

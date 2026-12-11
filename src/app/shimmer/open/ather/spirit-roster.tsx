@@ -14,6 +14,8 @@ import { PARTY_MAX, askAlong, letRoam, partyIds, spiritCall, callHome, subscribe
 import { followIds, liveSpirits, subscribeFollow } from './spirit-follow'
 import { BED_UI } from './planter-lines'
 import { PARTY_UI, PARTY_FULL_LINE, calledLine } from './party-spirit-lines'
+import { useOwnerFlag } from './use-owner-flag'
+import { keeperSpiritIcon } from './spirit-icons'   // M564 s2: her model icon on her row
 
 /** the signed words (batch 11-23b §A) live in party-spirit-lines.ts; re-exported for spirit-talk's E-on-her ask */
 export { PARTY_FULL_LINE }
@@ -22,7 +24,7 @@ const L = PARTY_UI
 const EMPTY: readonly string[] = []
 /** M542 s3: `rule` = the thin divider on top (the book face's roster sits under the pages; the grimoire's party view has none). M542 s1: `focus` = the spirit picked on the grimoire's bed grid: her row is lit and scrolled into view (the party panel opened on her). */
 export function SpiritRoster({ onClose, focus, rule = true }: { onClose: () => void; focus?: string; rule?: boolean }) {
-  const on = useSpiritsDev()
+  const on = useSpiritsDev(), owner = useOwnerFlag()
   const focusRow = useRef<HTMLDivElement>(null)
   useEffect(() => { focusRow.current?.scrollIntoView({ block: 'nearest' }) }, [focus])
   const book = useBook()
@@ -51,6 +53,7 @@ export function SpiritRoster({ onClose, focus, rule = true }: { onClose: () => v
           return (
             <div key={id} ref={id === focus ? focusRow : undefined} data-roster-focus={id === focus ? '1' : undefined} data-roster-spirit={id} data-species={sp ?? ''} data-roster-name={name} data-in-party={inP ? '1' : '0'} data-bed={homeOf(id)} data-featured={featured ? '1' : '0'}
               style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px', borderRadius: 8, background: id === focus ? 'rgba(255,226,150,.85)' : 'rgba(255,250,240,.6)', boxShadow: id === focus ? 'inset 0 0 0 2px #d9a441' : 'inset 0 0 0 1px rgba(58,39,22,.14)', fontSize: 13 }}>
+              {(src => src ? <img data-roster-icon src={src} alt="" width={28} height={28} draggable={false} style={{ objectFit: 'contain', flexShrink: 0 }} /> : <span style={{ width: 28, flexShrink: 0 }} />)(keeperSpiritIcon(sp, pot, owner, 28))}
               <span style={{ fontWeight: 700, color: H.ink }}>{name}</span>
               <span style={{ fontSize: 11, color: H.inkFaint }}>{withYou ? L.withYou : inP ? L.inParty : L.roaming}</span>
               <span style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>
