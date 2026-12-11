@@ -1,7 +1,7 @@
 // M544 s2: every word in lines.ts is the SIGNED MAIN of lark 12-11b / 12-11d, verbatim.
 // Run: npx tsx src/app/voranyx/lib/lines.test.ts
 import { readFileSync } from 'node:fs'
-import { LINES, countdownLine, shedsLine, levelLine, skinRegrowLine, titleCase } from './lines'
+import { LINES, junctionFxKey, countdownLine, shedsLine, levelLine, skinRegrowLine, titleCase } from './lines'
 import { PAIRS, PAIR_KEY } from './wheel'
 import { CAUSE_KEY } from './lives'
 
@@ -10,7 +10,8 @@ const ok = (name: string, c: boolean) => { if (c) pass++; else { fail++; console
 
 const DIR = '/root/athernyx/CANON/game/'
 const files = ['shimmer-lines-batch-2026-12-11b.md', 'shimmer-lines-batch-2026-12-11d.md', 'shimmer-lines-batch-2026-12-11e.md', 'shimmer-lines-batch-2026-12-11f.md',
-  'shimmer-lines-batch-2026-12-11h.md', 'shimmer-lines-batch-2026-12-11i.md', 'shimmer-lines-batch-2026-12-11k.md']
+  'shimmer-lines-batch-2026-12-11h.md', 'shimmer-lines-batch-2026-12-11i.md', 'shimmer-lines-batch-2026-12-11k.md',
+  'shimmer-lines-batch-2026-12-11m.md']
 // key -> MAIN cell, from the `| key | Trigger | Placeholder | MAIN | ALT |` tables; the later batch wins
 const main = new Map<string, string>()
 for (const f of files) {
@@ -28,7 +29,7 @@ for (const f of files) {
   const z = /^\| `(voranyx\.zoom)\.in` \/ `\.out` \|[^|]*\|[^|]*\| `([^`]+)` \/ `([^`]+)` \|/m.exec(md)
   if (z) { main.set(`${z[1]}.in`, z[2]); main.set(`${z[1]}.out`, z[3]) }
 }
-ok(`all seven batches parsed (13 + 29 + 13 + 26 + 4 + 8 + 6 rows seen: ${main.size})`, main.size >= 95)
+ok(`all eight batches parsed (13 + 29 + 13 + 26 + 4 + 8 + 6 rows seen: ${main.size})`, main.size >= 95)
 // M544 s3c: every 12-11e row is wired (the s3b placeholders are gone, lines-pending.ts deleted)
 const e = readFileSync(DIR + files[2], 'utf8').split('\n').map((r) => /^\| `(voranyx\.[a-z0-9.]+)`/.exec(r)?.[1]).filter(Boolean) as string[]
 ok(`12-11e: 13 rows, every one wired (${e.length})`, e.length === 13 && e.every((k) => k in LINES))
@@ -56,6 +57,13 @@ const k11 = readFileSync(DIR + files[6], 'utf8').split('\n').map((r) => /^\| `(v
 ok(`12-11k: 6 rows, every one wired (${k11.length})`, k11.length === 6 && k11.every((k) => k in LINES))
 ok('12-11k read from MAIN, not ALT', main.get('voranyx.hud.skin.ready') === 'spare skin' && main.get('voranyx.hud.skin.torn') === 'skin torn')
 ok('skin regrow line format', skinRegrowLine(24) === 'skin 24 s' && skinRegrowLine(30) === 'skin 30 s' && skinRegrowLine(1) === 'skin 1 s')
+// M559 s3: lark 12-11m (2 rows) wired, picked by radiant state
+const m11 = readFileSync(DIR + 'shimmer-lines-batch-2026-12-11m.md', 'utf8').split('\n').map((r) => /^\| `(voranyx\.[a-z0-9.]+)`/.exec(r)?.[1]).filter(Boolean) as string[]
+ok(`12-11m: 2 rows, every one wired (${m11.length})`, m11.length === 2 && m11.every((k) => k in LINES))
+ok('12-11m read from MAIN (not the Signed column, not ALT)', main.get('voranyx.fx.junction.inner.radiant') === 'a second color on crest and fins, at once'
+  && main.get('voranyx.fx.junction.outer.radiant') === 'the second color grows bolder, at once')
+ok('before radiant a junction keeps the signed `at your next shed` lines', LINES[junctionFxKey(false, false)].endsWith('at your next shed') && LINES[junctionFxKey(true, false)] === 'the second color grows bolder, at your next shed')
+ok('past radiant a junction reads `at once`, inner and outer apart', junctionFxKey(false, true) === 'voranyx.fx.junction.inner.radiant' && junctionFxKey(true, true) === 'voranyx.fx.junction.outer.radiant')
 ok('no em dash in any wired word', Object.values(LINES).every((v) => !v.includes('—')))
 
 console.log(`\nVORANYX signed lines: ${pass} passed, ${fail} failed`)

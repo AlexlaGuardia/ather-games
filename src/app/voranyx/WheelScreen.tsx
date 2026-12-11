@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ELEMENTS, type Element } from './lib/voranyx'
 import { ELEM_COLOR, BLANK } from './lib/serpent'
-import { line, shedsLine, type LineKey } from './lib/lines'
+import { line, shedsLine, junctionFxKey, type LineKey } from './lib/lines'
 import { PAIR_KEY, ADJ, NODES, SHEDS, levelOf, maxLevel, otherOf, pairElements, quote, shedsOf, stageKey, JUNCTION_SEEDS, type WheelNode, type WheelState, type BuyRefusal } from './lib/wheel'
 import { layout, nodeState, nextCost, refusalCodes, payWith, levelText, unboughtFrac, autoView, labelSpots, LEGEND_WORDS, FACE, HIT_R, R_RIM, R_NICHE, type NodeState, type NodeFace, type Pt, type WhyCode } from './lib/wheel-view'
 
@@ -105,14 +105,15 @@ export function nodeName(n: WheelNode): string {
 }
 
 // signed lark 12-11f C: what a node does in play
-export function nodeEffect(n: WheelNode): string {
+// lark 12-11m (M559 s3): past radiant a junction's line reads `at once` (junctionFxKey)
+export function nodeEffect(n: WheelNode, radiant = false): string {
   switch (n.kind) {
     case 'niche': return line('voranyx.fx.niche')
     case 'shed': return line('voranyx.fx.shed')
     case 'coil': return line(n.tier === 2 ? 'voranyx.fx.coil.deep' : 'voranyx.fx.coil')
     case 'feed': return line(`voranyx.fx.feed.${n.el}` as LineKey)
     case 'perk': return line(`voranyx.fx.perk.${n.el}` as LineKey)
-    case 'junction': return line(n.ring === 'outer' ? 'voranyx.fx.junction.outer' : 'voranyx.fx.junction')
+    case 'junction': return line(junctionFxKey(n.ring === 'outer', radiant))
     case 'skin': return line('voranyx.fx.barrier')
   }
 }
@@ -410,7 +411,7 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
                 <span className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: ELEM_COLOR[selNode.el], boxShadow: `0 0 6px ${ELEM_COLOR[selNode.el]}` }} />
                 <span className="text-[16px] text-[#fff1d8]">{nodeName(selNode)}</span>
               </div>
-              <div data-vx-fx className="text-[13px] leading-snug text-[#f0c898]">{nodeEffect(selNode)}</div>
+              <div data-vx-fx className="text-[13px] leading-snug text-[#f0c898]">{nodeEffect(selNode, sheds >= SHEDS)}</div>
               {selNode.pair && <div className="text-[12px] text-[#c49a6a]">{line(PAIR_KEY[selNode.pair] as LineKey)}</div>}
               {selNode.kind !== 'niche' && selQ !== 'locked' && (
                 <div className="flex items-center gap-1 flex-wrap">

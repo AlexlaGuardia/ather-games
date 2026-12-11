@@ -133,9 +133,10 @@ try {
   ok((await p.$$('[data-state="open"]')).length === 0, 's4d f: 0 points 0 legacy: zero can-buy nodes')
   {
     const lab = await p.evaluate(() => [...document.querySelectorAll('[data-vx-label]')].map((e) => `${e.getAttribute('data-vx-label')}=${e.textContent}`).sort().join(' '))
-    ok(lab === 'coil:water:1=coil coil:water:2=deep coil feed:inner:water-mana:water=water feed', `s4d f: own feed + coils named once on the wheel (${lab})`)
+    // M557 s2 (a1082b954) names the spare skin on the wheel too (signed 12-11k 'spare skin'): 4 names since, not 3
+    ok(lab === 'coil:water:1=coil coil:water:2=deep coil feed:inner:water-mana:water=water feed skin:water=spare skin', `s4d f: own feed + coils + spare skin named once on the wheel (${lab})`)
     const lc = await labelClear(p)
-    ok(lc.n === 3 && lc.bad.length === 0, `s4f f: the 3 names sit off every cup, pip and price, never on each other (${lc.n} names; ${lc.bad.join(' ') || 'clear'})`)
+    ok(lc.n === 4 && lc.bad.length === 0, `s4f f: the 4 names sit off every cup, pip and price, never on each other (${lc.n} names; ${lc.bad.join(' ') || 'clear'})`)
   }
   {
     const z = await p.evaluate(() => [...document.querySelectorAll('[data-vx-zoom-btn]')].map((b) => `${b.textContent}:${b.getAttribute('aria-label')}:${b.getAttribute('title')}`).join(' '))
@@ -237,7 +238,7 @@ try {
     ok(m.haloFill !== 'none' && m.markStroke.toLowerCase() !== '#fff1d8', `s4f: a filled halo (${m.haloFill}) + panel-amber brackets (${m.markStroke}), not the can-buy white`)
     ok(m.rings === 0, `s4f: picking adds no ring around the cup (rings around picked ${m.state} shed 2: ${m.rings})`)
     const lc = await labelClear(p)
-    ok(lc.n === 3 && lc.bad.length === 0, `s4f mid: names clear of cups, pips, prices (${lc.bad.join(' ') || 'clear'})`)
+    ok(lc.n === 4 && lc.bad.length === 0, `s4f mid: the 4 names clear of cups, pips, prices (${lc.n} names; ${lc.bad.join(' ') || 'clear'})`)
   }
   await shot(p, 'b-mid')
 

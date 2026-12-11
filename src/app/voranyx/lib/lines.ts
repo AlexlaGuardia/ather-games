@@ -98,6 +98,9 @@ export const LINES = {
   'voranyx.fx.coil.deep': 'tightens your turn more, never past a hatchling\'s',
   'voranyx.fx.junction': 'a second color on crest and fins, at your next shed',
   'voranyx.fx.junction.outer': 'the second color grows bolder, at your next shed',
+  // 12-11m: M559 past radiant a junction level shows at once (SIGNED ALL MAIN athernyx 8becf87); picked by junctionFxKey
+  'voranyx.fx.junction.inner.radiant': 'a second color on crest and fins, at once',
+  'voranyx.fx.junction.outer.radiant': 'the second color grows bolder, at once',
   // 12-11h: wheel level line (a format: `level N of M`), legacy legend row, zoom button names (SIGNED ALL MAIN athernyx 6b1685a)
   'voranyx.wheel.level': 'level 1 of 3',
   'voranyx.legend.legacy': 'legacy pays it',
@@ -123,6 +126,12 @@ export const LINES = {
 
 export type LineKey = keyof typeof LINES
 export const line = (k: LineKey): string => LINES[k]
+
+// lark 12-11m: a junction node's effect line by the serpent's radiant state. Before radiant the signed 12-11f
+// `at your next shed` lines stay; past radiant (5th shed) the level shows at once, so the `.radiant` variants.
+export const junctionFxKey = (outer: boolean, radiant: boolean): LineKey =>
+  radiant ? (outer ? 'voranyx.fx.junction.outer.radiant' : 'voranyx.fx.junction.inner.radiant')
+    : (outer ? 'voranyx.fx.junction.outer' : 'voranyx.fx.junction')
 
 // the signed `sheds 3 / 5` row is a format: N sheds reached of the five
 export const shedsLine = (n: number): string => LINES['voranyx.card.sheds'].replace('3', String(n))

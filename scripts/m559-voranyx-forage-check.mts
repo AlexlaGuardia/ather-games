@@ -48,6 +48,11 @@ try {
   await p.click('[data-vx-hatch="0"]'); await sleep(400)
   ok((await call(p, '__vxLifeGrant', 0, { points: 120, legacy: 0 })) === true, 'j: a throwaway life (Ossel, water) granted 120 points (probe)')
   await p.click('[data-vx-wheel-open="0"]'); await sleep(500)
+  // M559 s3 (lark 12-11m): before radiant a junction keeps the signed 12-11f `at your next shed` lines
+  await pick(p, 'junction:inner:water-mana')
+  ok((await text(p, '[data-vx-fx]')) === 'a second color on crest and fins, at your next shed', `j: before radiant the junction's signed 12-11f fx line (${await text(p, '[data-vx-fx]')})`)
+  await pick(p, 'junction:outer:water-mana')
+  ok((await text(p, '[data-vx-fx]')) === 'the second color grows bolder, at your next shed', `j: before radiant the outer junction's 12-11f fx line (${await text(p, '[data-vx-fx]')})`)
   let shedsOk = true
   for (let t = 1; t <= 5; t++) for (let k = 0; k < 3; k++) { const r = await buy(p, `shed:water:${t}`); if (!r.ok) { shedsOk = false; console.log(`  .. shed ${t} L${k + 1}: ${r.why}`) } }
   ok(shedsOk && (await attr(p, '[data-vx-wheel-sheds]', 'data-vx-wheel-sheds')) === '5', 'j: all five sheds bought first (radiant)')
@@ -63,7 +68,10 @@ try {
   const J = 'junction:inner:water-mana'
   const jr = await buy(p, J)
   ok(jr.ok && (await lvl(p, J)) === 1, `j: the junction past radiant is BUYABLE (was \`sheds-done\`) (${jr.why})`)
-  ok((await text(p, '[data-vx-fx]')) === 'a second color on crest and fins, at your next shed', `j: its signed fx line (${await text(p, '[data-vx-fx]')})`)
+  // M559 s3: past radiant the line is lark 12-11m (signed 8becf87) `at once`, no longer `at your next shed`
+  ok((await text(p, '[data-vx-fx]')) === 'a second color on crest and fins, at once', `j: past radiant its signed 12-11m fx line (${await text(p, '[data-vx-fx]')})`)
+  await pick(p, 'junction:outer:water-mana')
+  ok((await text(p, '[data-vx-fx]')) === 'the second color grows bolder, at once', `j: past radiant the outer junction's 12-11m fx line (${await text(p, '[data-vx-fx]')})`)
   // M559 s2 (Alex, Magii e6f7125): past radiant a junction is NOT a shed: the count stays 5 / 5, the colour shows at once
   const shTxt = await text(p, '[data-vx-wheel-sheds] + div')
   ok((await attr(p, '[data-vx-wheel-sheds]', 'data-vx-wheel-sheds')) === '5' && shTxt === 'sheds 5 / 5', `j: after the junction buy: still '${shTxt}' (not a shed)`)
