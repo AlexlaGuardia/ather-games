@@ -262,20 +262,20 @@ const BED_COLS = 7
 function GrimoireTab({ on, out, label, act, bed, n, onClick, children }: { on: boolean; out: number; label: string; act?: string; bed?: string; n?: number; onClick: () => void; children: React.ReactNode }) {
   return <button type="button" data-act={act} data-on={act ? (on ? '1' : '0') : undefined} data-bed-orb={bed} data-bed-n={n} data-lit={bed ? (on ? '1' : '0') : undefined} data-grimoire-tab aria-label={label} title={label} onClick={onClick}
     style={{ position: 'relative', zIndex: on ? 2 : 0, flex: 'none', width: 64 + out, height: 56, padding: `0 0 0 ${12 + out}px`, border: 0, cursor: 'pointer', display: 'flex', alignItems: 'center',
-      borderRadius: '0 16px 16px 0', transform: on ? 'translateX(10px)' : undefined, transition: 'transform .12s, box-shadow .12s, background .12s',
+      borderRadius: '0 16px 16px 0', transform: on ? 'translateX(10px)' : undefined, transition: 'box-shadow .12s',   // the tab snaps out (no slide: a slow frame held it mid-way)
       background: on ? PAPER : 'linear-gradient(90deg, #b89a6c, #d9c39b 40%, #cdb48a)',
       boxShadow: on ? '0 0 16px 3px rgba(255,196,80,.55), inset 0 0 0 2px #e3ad45, 3px 4px 8px rgba(20,10,4,.45)' : 'inset 0 0 0 1px rgba(58,39,22,.45), 2px 3px 6px rgba(20,10,4,.4)' }}>
     {children}
   </button>
 }
-/** M542 s2: the grimoire = a stone TABLET (an arched slab with depth and carved lines), not a page. */
+/** M542 s2: the grimoire = a stone TABLET (a thick slab, bevelled border, carved lines), not a page. */
 function TabletIcon() {
   return <svg width={40} height={46} viewBox="0 0 40 46" aria-hidden="true">
-    <path d="M9 44V16a12 12 0 0 1 24 0v28z" fill="#5d5a55" transform="translate(4 0)" />
-    <path d="M5 43V15a13 13 0 0 1 26 0v28z" fill="#9b968c" stroke="#3e3a34" strokeWidth={1.8} strokeLinejoin="round" />
-    <path d="M9 40V16a9 9 0 0 1 18 0v24z" fill="#aaa498" opacity={0.8} />
-    <circle cx={18} cy={17} r={4.5} fill="none" stroke="#4a443b" strokeWidth={1.6} />
-    <path d="M11 27h14M11 32h14M11 37h9" stroke="#4a443b" strokeWidth={1.7} strokeLinecap="round" />
+    <path d="M10 2h24l2 3v38l-2 2H10z" fill="#55524c" />{/* the slab's thickness, seen past its right edge */}
+    <rect x={4} y={2} width={28} height={41} rx={4} fill="#9d978b" stroke="#3e3a34" strokeWidth={1.8} />
+    <rect x={7.5} y={5.5} width={21} height={34} rx={2} fill="none" stroke="#7d776b" strokeWidth={1.2} />
+    <circle cx={18} cy={14} r={4.5} fill="none" stroke="#4a443b" strokeWidth={1.7} />
+    <path d="M11 24h14M11 29h14M11 34h9" stroke="#4a443b" strokeWidth={1.8} strokeLinecap="round" />
   </svg>
 }
 function GrimoireByBed({ onClose, footer, planters }: { onClose: () => void; footer: React.ReactNode; planters: readonly string[] }) {

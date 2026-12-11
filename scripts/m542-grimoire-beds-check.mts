@@ -86,7 +86,7 @@ try {
   s = await state()
   ok(s.bed === 'pb' && s.n === '2' && s.spirits.join() === 'pb', `2. the centre shows bed 2 = pb, the Bat only (${s.bed}: ${s.spirits.join()})`)
   ok(s.orbs.join() === '1:pa,2:pb*,3:pc', `2. orb 2 lit, orb 1 not (${s.orbs.join()})`)
-  ok(s.tabs[2]?.l > s.tabs[1]?.l, `2. s2: the lit tab stands out further than the unlit (${s.tabs.map(t => t.l).join()})`)
+  ok(await poll(async () => { const t = (await state()).tabs; return t[2]?.l > t[1]?.l }, 8000), `2. s2: the lit tab stands out further than the unlit (${(await state()).tabs.map(t => t.l).join()})`)   // the tab slides out on a CSS transition: a slow frame can still hold it
   ok(await poll(async () => (await state()).world === 'pb', 8000), `2. the world light moved to bed pb (${(await state()).world})`)
   await shot('b-bed2')
   // 3. a spirit opens the party panel on her
