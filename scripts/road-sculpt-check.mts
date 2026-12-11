@@ -16,7 +16,8 @@ import { parseWilds, type WildsMeta, type Wilds } from '../src/app/shimmer/open/
 import { clearing, roadField, type Network } from '../src/app/shimmer/open/ather/network'
 import { makeRegion, drivable, type RegionMeta } from '../src/app/shimmer/open/region'
 import { MAX_WALK_GRADIENT } from '../src/app/shimmer/open/terrain-world'
-import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { WILDS_DIR, WILDS_URL } from './lib/wilds-data.mts'
+import { wildsRelief } from '../src/app/shimmer/open/ather/wilds-base'   // M446: the live (v2) Wilds data root
 import { installGameClock, gameStopwatch } from './lib/game-time.mts'   // M446 s38: the cutting walk counts GAME time (edesk 1-3 fps)
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -57,14 +58,18 @@ const b = readFileSync(WILDS_DIR + 'first-wilds.bin'), bio = new Uint8Array(read
 const dm = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
 const RF = roadField(N)
 ok(!!RF, 'the network carries path heights (scripts/bake-path-profiles.mts)')
-const S: Wilds = parseWilds(meta, dm, bio, undefined, clearing(N), true, RF), M16: Wilds = parseWilds(meta, dm, bio, undefined, clearing(N), true, null)
+// M446 s38: the page parses the M16 relief only where wildsRelief(base) says so (M396 s1: v2 = none, a flat plane); the model follows
+// the game. The 'sculpt beats M16' legs compare against M16 itself, so they run only on a relieved base and SAY so when skipped.
+const RELIEF = wildsRelief(WILDS_URL)
+const S: Wilds = parseWilds(meta, dm, bio, undefined, clearing(N), RELIEF, RF), M16: Wilds = parseWilds(meta, dm, bio, undefined, clearing(N), true, null)
 const paths: Road[] = N.paths.map(p => ({ pts: p.pts.map(q => [q[0], q[1]] as [number, number]), w: 3.2 }))
 const inTile = (x: number, z: number) => Math.abs(x) < 480 && Math.abs(z) < 480
 const a = sections(S.heightAt, paths, inTile, 12), a16 = sections(M16.heightAt, paths, inTile, 12)
 ok(a.grades.length > 200, `Ather: ${a.grades.length} path samples on first-wilds`)
 ok(pct(a.grades, 0.95) < 0.15 && pct(a.grades, 1) <= 0.2, `Ather: along-path grade p95 ${pct(a.grades, 0.95).toFixed(2)} (< 0.15), max ${pct(a.grades, 1).toFixed(2)} (<= 0.2) [M16: ${pct(a16.grades, 0.95).toFixed(2)} / ${pct(a16.grades, 1).toFixed(2)}]`)
 ok(pct(a.banks, 0.95) < 0.85 && pct(a.banks, 1) < MAX_WALK_GRADIENT, `Ather: steepest bank within 12 m of the edge p95 ${pct(a.banks, 0.95).toFixed(2)} (< 0.85), max ${pct(a.banks, 1).toFixed(2)} (< walk ${MAX_WALK_GRADIENT}) [M16: ${pct(a16.banks, 0.95).toFixed(2)} / ${pct(a16.banks, 1).toFixed(2)}]`)
-ok(pct(a.banks, 1) < pct(a16.banks, 1) && pct(a.grades, 1) < pct(a16.grades, 1), 'Ather: the sculpt beats the M16 mask on both the worst bank and the worst grade')
+if (RELIEF) ok(pct(a.banks, 1) < pct(a16.banks, 1) && pct(a.grades, 1) < pct(a16.grades, 1), 'Ather: the sculpt beats the M16 mask on both the worst bank and the worst grade')
+else console.log(`  SKIP 'the sculpt beats M16' + 'not the M16 land': ${WILDS_URL} carries no M16 relief (wildsRelief false, M396 s1)`)
 
 // ── NYX model ──
 const cm = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta & { network: { bridges: { pts: number[][] }[]; tunnels?: unknown[]; ferries: { a: number[]; b: number[] }[] } }
@@ -101,7 +106,7 @@ if (!modelOnly) {
   }
   const onPath = await p.evaluate((x, z) => (window as any).__ather.ground(x, z), best.x, best.z) as number
   ok(Math.abs(onPath - S.heightAt(best.x, best.z)) < 0.05, `page ground on the path = the sculpted model (${onPath.toFixed(2)} vs ${S.heightAt(best.x, best.z).toFixed(2)}): M18 is deployed`)
-  ok(Math.abs(onPath - M16.heightAt(best.x, best.z)) > 0.3 || best.cut > 1, `...and it is not the M16 land there (cutting ${best.cut.toFixed(1)} m deep beside it)`)
+  if (RELIEF) ok(Math.abs(onPath - M16.heightAt(best.x, best.z)) > 0.3 || best.cut > 1, `...and it is not the M16 land there (cutting ${best.cut.toFixed(1)} m deep beside it)`)
   // walk it: set the keeper on the path facing along it, hold W until 12 m covered (or 60 s of GAME time), never a climb
   const yaw = Math.atan2(-best.ux, -best.uz)
   await p.evaluate((x, z, y) => (window as any).__ather.tp(x, z, y), best.x, best.z, yaw); await sleep(1500)
