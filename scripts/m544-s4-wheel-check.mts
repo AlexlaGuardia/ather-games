@@ -9,6 +9,10 @@
 // s4b  (review clarity fix) each node state carries its own class + a face that differs by SHAPE/fill (signature =
 //      r/fill/stroke/width/dash); the legend shows the same 6 faces; costs >= 12 px on screen; the picked node gets a
 //      bright ring; refusal order: 'not enough points' first, then 'legacy can't buy a shed'; a 390x844 portrait leg + shot
+// s4d  (2nd review) 'can buy' only when affordable NOW: 0 points + 0 legacy -> zero open nodes; 0 points + legacy -> every
+//      open node is legacy-paid and its price wears the legacy mark; a partly bought node's panel shows `L1 / 3 → L2`, a full
+//      one `L3 / 3` + signed 'full', its cup a dark wedge; the own feed + coils named on the wheel (signed); 390x844: the cut
+//      opens zoomed on the own spoke, every visible node a >= 24 px tap target, prices >= 11 px, the legend fully on screen
 // n    a second serpent near radiant (4 sheds, shed 5 at L2, coils, a bolder second color) for the look shot `c-near-radiant`
 // Run: npx tsx scripts/m544-s4-wheel-check.mts [--url https://ather.games] [--shots docs/looks/m544-s4-2026-12-11]
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -98,6 +102,11 @@ try {
   ok((await st(p, 'niche:water')) === 'niche' && (await st(p, 'niche:mana')) === 'locked', 'f: own niche lit, a foreign niche locked')
   ok((await st(p, 'shed:earth:1')) === 'locked' && (await st(p, 'coil:storm:1')) === 'locked', 'f: foreign sheds + coils locked (bridges)')
   ok((await st(p, 'shed:water:1')) === 'short' && (await st(p, 'shed:water:2')) === 'far', 'f: 0 points: shed 1 short, shed 2 far')
+  ok((await p.$$('[data-state="open"]')).length === 0, 's4d f: 0 points 0 legacy: zero can-buy nodes')
+  {
+    const lab = await p.evaluate(() => [...document.querySelectorAll('[data-vx-label]')].map((e) => `${e.getAttribute('data-vx-label')}=${e.textContent}`).sort().join(' '))
+    ok(lab === 'coil:water:1=coil coil:water:2=deep coil feed:inner:water-mana:water=water feed', `s4d f: own feed + coils named once on the wheel (${lab})`)
+  }
   // own spoke drawn upward from the hub
   const up = await p.evaluate(() => {
     const a = document.querySelector('[data-vx-node="shed:water:5"] circle:nth-of-type(2)')!.getBoundingClientRect()
@@ -145,9 +154,21 @@ try {
   const whyOrder = await p.evaluate(() => [...document.querySelectorAll('[data-vx-why-line]')].map((e) => e.textContent))
   ok(whyOrder.length === 2 && whyOrder[0] === 'not enough points' && /legacy/.test(whyOrder[1] ?? ''), `s4b l: refusal order points -> legacy (${whyOrder.join(' / ')})`)
   ok((await lvl(p, 'shed:water:2')) === 1, 'l: shed 2 still L1')
+  {
+    const pay = await p.evaluate(() => [...document.querySelectorAll('[data-state="open"]')].map((g) => ({ id: g.getAttribute('data-vx-node'), pay: g.getAttribute('data-pay'), mark: !!g.querySelector('[data-vx-legacy-mark]'), cost: Number(g.querySelector('[data-vx-cost]')?.textContent ?? 99) })))
+    ok(pay.length > 0 && pay.every((o) => o.pay === 'legacy' && o.mark && o.cost <= 6), `s4d l: 0 points, legacy 6: every can-buy node is legacy-paid + marked + <= 6 (${pay.map((o) => `${o.id}:${o.pay}:${o.cost}`).join(' ')})`)
+    ok(!pay.some((o) => o.id!.startsWith('shed:')), 's4d l: no shed wears can-buy on legacy')
+  }
   b = await buy(p, 'feed:inner:water-mana:water')
   ok(b.ok && (await leg(p)) === 3 && (await lvl(p, 'feed:inner:water-mana:water')) === 2, 'l: legacy buys forage (feed L2, legacy 6 -> 3)')
+  // s4d: shed 1 full, shed 2 partly bought
+  await pick(p, 'shed:water:1')
+  ok((await attr(p, '[data-vx-sel-level]', 'data-vx-sel-level')) === '3/3' && (await text(p, '[data-vx-sel-level]')) === 'L3 / 3' && (await text(p, '[data-vx-sel-full]')) === 'full', `s4d: a full node's panel: L3 / 3 + signed full (${await text(p, '[data-vx-sel-level]')} / ${await text(p, '[data-vx-sel-full]')})`)
+  ok(!(await has(p, '[data-vx-node="shed:water:1"] [data-vx-wedge]')), 's4d: a full cup has no wedge')
   await pick(p, 'shed:water:2')
+  ok((await attr(p, '[data-vx-sel-level]', 'data-vx-sel-level')) === '1/3' && (await text(p, '[data-vx-sel-level]')) === 'L1 / 3 → L2', `s4d: a partly bought node's panel shows its level (${await text(p, '[data-vx-sel-level]')})`)
+  ok((await attr(p, '[data-vx-node="shed:water:2"] [data-vx-wedge]', 'data-vx-wedge')) === '1/3', 's4d: a partly bought cup shows the unbought wedge (1/3)')
+  ok((await p.$$('[data-vx-node="shed:water:2"] [data-vx-pip="on"]')).length === 1 && (await p.$$('[data-vx-node="shed:water:2"] [data-vx-pip="off"]')).length === 2, 's4d: shed 2 pips 1 on, 2 off')
   {
     const F = await faces(p)
     const present = Object.keys(F.wheel)
@@ -177,6 +198,7 @@ try {
   ok((await lvl(p, 'junction:inner:water-mana')) === 1 && (await lvl(p, 'feed:inner:water-mana:water')) === 2, 'r: second color + forage kept')
   ok((await leg(p)) === 3 && (await pts(p)) === 0, 'r: legacy 3, points 0 kept')
   ok((await st(p, 'junction:inner:earth-water')) === 'locked', 'r: the other pair still locked')
+  ok((await p.$$('[data-state="open"][data-pay="points"]')).length === 0, 's4d r: points 0: no node can buy with points')
   ok((await text(p, '[data-vx-wheel-stage]')) === 'hatchling', 'r: stage kept')
   await p.click('[data-vx-wheel-back]'); await sleep(250)
 
@@ -204,9 +226,12 @@ try {
 
   // ---- s4b: 390x844 portrait holds ----
   await p.click('[data-vx-wheel-back]'); await sleep(250)
+  // open the wheel, then turn the viewport to 390 portrait (the hall's own 390 layout is not this check's subject)
+  // the coming home screen (M544 s5) opens the wheel of the SELECTED slot: pick slot 0 first when its button isn't up
+  if (!(await has(p, '[data-vx-wheel-open="0"]')) && (await has(p, '[data-vx-slot="0"]'))) { await p.click('[data-vx-slot="0"]'); await sleep(250) }
+  await p.click('[data-vx-wheel-open="0"]'); await sleep(400)
   await p.setViewport({ width: 390, height: 844 })
-  await sleep(300)
-  await p.click('[data-vx-wheel-open="0"]'); await sleep(600)
+  await sleep(800)
   const port = await p.evaluate(() => {
     const c = document.querySelector('[data-vx-wheel-cut]')!.getBoundingClientRect()
     const pan = document.querySelector('[data-vx-legend]')!.getBoundingClientRect()
@@ -216,7 +241,46 @@ try {
   ok(port.pw <= port.sw, `s4b 390: the legend fits (${port.pw.toFixed(0)} <= ${port.sw})`)
   const ppx = await minCostPx(p)
   ok(ppx >= 12, `s4b 390: smallest price ${ppx.toFixed(1)} px (>= 12)`)
+  {
+    const m = await p.evaluate(() => {
+      ;(globalThis as unknown as { __name?: unknown }).__name ??= (f: unknown) => f
+      const c = document.querySelector('[data-vx-wheel-cut]')!.getBoundingClientRect()
+      const inView = (r: DOMRect) => r.left >= c.left && r.right <= c.right && r.top >= c.top && r.bottom <= c.bottom
+      const hits = [...document.querySelectorAll('[data-vx-node] [data-vx-hit]')].map((h) => h.getBoundingClientRect()).filter(inView)
+      const own = ['shed:water:1', 'shed:water:2', 'shed:water:3', 'shed:water:4', 'shed:water:5', 'coil:water:1', 'coil:water:2']
+        .map((id) => document.querySelector(`[data-vx-node="${id}"] [data-vx-hit]`)!.getBoundingClientRect())
+      const lg = document.querySelector('[data-vx-legend]')!.getBoundingClientRect()
+      const items = [...document.querySelectorAll('[data-vx-legend-item], [data-vx-legend-legacy]')].map((e) => e.getBoundingClientRect())
+      return {
+        n: hits.length, minHit: Math.min(...hits.map((r) => Math.min(r.width, r.height))), ownIn: own.every(inView),
+        lg: { t: lg.top, b: lg.bottom, l: lg.left, r: lg.right }, itemsIn: items.every((r) => r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth),
+        zoom: Number(document.querySelector('[data-vx-wheel-cut]')!.getAttribute('data-vx-zoom')), sh: innerHeight, sw: innerWidth,
+      }
+    })
+    ok(m.zoom > 1 && m.ownIn, `s4d 390: opens zoomed on the own spoke (zoom ${m.zoom}, sheds 1-5 + coils in the cut: ${m.ownIn})`)
+    ok(m.n >= 12 && m.minHit >= 24, `s4d 390: every visible node a >= 24 px tap target (${m.n} visible, min ${m.minHit.toFixed(1)} px)`)
+    const vpx = await p.evaluate(() => {
+      ;(globalThis as unknown as { __name?: unknown }).__name ??= (f: unknown) => f
+      const c = document.querySelector('[data-vx-wheel-cut]')!.getBoundingClientRect()
+      const ts = [...document.querySelectorAll('[data-vx-cost]')].filter((t) => { const r = t.getBoundingClientRect(); return r.left >= c.left && r.right <= c.right && r.top >= c.top && r.bottom <= c.bottom })
+        .map((t) => parseFloat(getComputedStyle(t).fontSize) * ((t as SVGGraphicsElement).getScreenCTM()?.a ?? 0))
+      return ts.length ? Math.min(...ts) : 0
+    })
+    ok(vpx >= 11, `s4d 390: visible prices >= 11 px (${vpx.toFixed(1)})`)
+    ok(m.lg.t >= 0 && m.lg.b <= m.sh && m.lg.l >= 0 && m.lg.r <= m.sw && m.itemsIn, `s4d 390: the legend fully in the first viewport (${m.lg.t.toFixed(0)}..${m.lg.b.toFixed(0)} of ${m.sh})`)
+    await p.click('[data-vx-zoom-btn="−"]'); await sleep(150)
+    const z2 = Number(await attr(p, '[data-vx-wheel-cut]', 'data-vx-zoom'))
+    ok(z2 < m.zoom, `s4d 390: the zoom-out button zooms out (${m.zoom} -> ${z2})`)
+    await p.click('[data-vx-zoom-btn="+"]'); await sleep(150)
+  }
   await pick(p, 'shed:water:2')
+  {
+    // s4d: the phone column stacks without overlap: cut, legend, points, picked node, back
+    const ov = await p.evaluate(() => ['[data-vx-wheel-cut]', '[data-vx-legend]', '[data-vx-wheel-points]', '[data-vx-wheel-sel]', '[data-vx-wheel-back]']
+      .map((q) => { const e = document.querySelector(q)!; const box = (q === '[data-vx-wheel-points]' ? e.parentElement! : e).getBoundingClientRect(); return [box.top, box.bottom] }))
+    const stacked = ov.every((r, i) => i === 0 || r[0] >= ov[i - 1][1] - 1)
+    ok(stacked, `s4d 390: no overlap down the column (${ov.map((r) => `${r[0].toFixed(0)}-${r[1].toFixed(0)}`).join(' ')})`)
+  }
   await shot(p, 'd-portrait-390')
 
   ok(errs.length === 0, `no page errors (${errs.length})`)

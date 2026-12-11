@@ -2,6 +2,7 @@
 import * as W from './wheel'
 import * as V from './wheel-view'
 import { ELEMENTS, type Element } from './voranyx'
+import { readFileSync } from 'node:fs'
 
 let pass = 0, fail = 0
 const ok = (name: string, c: boolean) => { if (c) pass++; else { fail++; console.log('FAIL', name) } }
@@ -105,6 +106,61 @@ for (const niche of ELEMENTS) {
   ok('s4b: shed-order + short: both', V.refusalCodes(m0, W.node(W.shedId('water', 2))).join() === 'shed-order,points')
   ok('s4b: shed-order with points: rule only', V.refusalCodes(m, W.node(W.shedId('water', 2))).join() === 'shed-order')
   ok('s4b: buyable: no refusal', V.refusalCodes(rich('water'), W.node(W.shedId('water', 1))).length === 0)
+}
+
+{
+  // s4d: 'can buy' = affordable NOW. 0 points + 0 legacy -> no open node anywhere; 0 points + legacy -> every open node is
+  // legacy-paid (marked) and costs <= the legacy
+  for (const niche of ELEMENTS) {
+    let w = rich(niche, 999)
+    w = buyAll(w, [W.shedId(niche, 1), W.shedId(niche, 1), W.shedId(niche, 1), W.shedId(niche, 2)])
+    const broke = { ...w, points: 0, legacy: 0 }
+    const openB = [...W.NODES.keys()].filter((id) => V.nodeState(broke, id) === 'open')
+    ok(`s4d ${niche}: 0 points 0 legacy: no open node (${openB.join(',')})`, openB.length === 0)
+    ok(`s4d ${niche}: 0 points 0 legacy: payWith null everywhere`, [...W.NODES.keys()].every((id) => V.payWith(broke, id) === null))
+    const leg = { ...w, points: 0, legacy: 3 }
+    const openL = [...W.NODES.keys()].filter((id) => V.nodeState(leg, id) === 'open')
+    ok(`s4d ${niche}: 0 points 3 legacy: some open (forage)`, openL.length > 0)
+    ok(`s4d ${niche}: 0 points 3 legacy: every open node legacy-paid + affordable`, openL.every((id) => V.payWith(leg, id) === 'legacy' && (V.nextCost(leg, W.node(id)) ?? 99) <= 3))
+    ok(`s4d ${niche}: 0 points 3 legacy: no shed open`, openL.every((id) => W.node(id).kind !== 'shed'))
+    ok(`s4d ${niche}: points pay -> 'points'`, V.payWith(rich(niche, 5), W.shedId(niche, 1)) === 'points')
+  }
+  // level text + wedge
+  ok('s4d: levelText partial', V.levelText(1, 3) === 'L1 / 3 → L2')
+  ok('s4d: levelText full', V.levelText(3, 3) === 'L3 / 3')
+  ok('s4d: unbought wedge', V.unboughtFrac(1, 3) > 0.66 && V.unboughtFrac(1, 3) < 0.67 && V.unboughtFrac(3, 3) === 0 && V.unboughtFrac(0, 2) === 1)
+  // hit discs never overlap (min hollow gap is 2*NODE_R+4, asserted above)
+  ok('s4d: hit discs fit the closest hollows', 2 * V.HIT_R <= 2 * V.NODE_R + 4)
+  // auto view: desktop-sized cut stays at zoom 1; a phone-sized cut zooms on the own spoke until a hit disc is >= 24 px
+  ok('s4d: big cut: zoom 1', V.autoView(1).z === 1 && V.autoView(1).y === 0)
+  ok('s4d: a desktop cut (k 0.8) stays whole', V.autoView(0.8).z === 1)
+  for (const k of [0.35, 0.42, 0.48, 0.55]) {
+    const v = V.autoView(k)
+    ok(`s4d: k=${k}: hit disc >= ${V.MIN_TAP_PX}px (${(2 * V.HIT_R * k * v.z).toFixed(1)})`, 2 * V.HIT_R * k * v.z >= V.MIN_TAP_PX)
+    // the own spoke stays in view: shed 1 (r 118) .. shed 5 (r 342) within the 760/z window centred at -SPOKE_MID
+    const half = 380 / v.z, c = -v.y / v.z
+    ok(`s4d: k=${k}: own spoke sheds 1..5 in view`, -V.shedR(1) <= c + half && -V.shedR(5) >= c - half)
+  }
+  // labels: three own nodes, real wheel nodes, named with signed words (feed / coil / deep coil)
+  for (const niche of ELEMENTS) {
+    const ids = V.labelIds(niche)
+    ok(`s4d ${niche}: 3 label nodes on the own wheel`, ids.length === 3 && ids.every((id) => W.NODES.has(id) && W.node(id).el === niche))
+    ok(`s4d ${niche}: kinds feed, coil, coil`, ids.map((id) => W.node(id).kind).join() === 'feed,coil,coil')
+  }
+}
+{
+  // s4d: the legend chips = lark 12-11g SIGNED MAIN, verbatim
+  const md = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-11g.md', 'utf8')
+  ok('12-11g SIGNED ALL MAIN', /^\*\*SIGNED by Alex 2026-12-11[^\n]*ALL MAIN/.test(md))
+  const main = new Map<string, string>()
+  for (const r of md.split('\n')) {
+    const c = r.split('|').map((x) => x.trim())
+    const k = /^`voranyx\.legend\.([a-z]+)`$/.exec(c[1] ?? '')?.[1]
+    const m = /^`([^`]+)`/.exec(c[4] ?? '')?.[1]
+    if (k && m) main.set(k, m)
+  }
+  ok(`12-11g: 5 legend rows (${main.size})`, main.size === 5)
+  for (const [k, v] of Object.entries(V.LEGEND_WORDS)) ok(`legend.${k} = signed "${main.get(k)}"`, main.get(k) === v)
 }
 
 console.log(`\nVORANYX wheel view: ${pass} passed, ${fail} failed`)

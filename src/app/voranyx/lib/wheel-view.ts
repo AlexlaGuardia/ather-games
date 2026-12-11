@@ -121,3 +121,41 @@ export function refusalCodes(w: WheelState, n: WheelNode): WhyCode[] {
   }
   return [q.why!]
 }
+
+// ---- M544 s4d (2nd review): money, levels, phone reach ----
+// who pays the next level of a node that can be bought now: 'points' (points alone), 'legacy' (legacy pays some or all), or
+// null (can't buy now). An 'open' node with 0 points is legitimate ONLY when legacy pays it: the wheel marks those costs.
+export function payWith(w: WheelState, id: string): 'points' | 'legacy' | null {
+  const q = quote(w, id)
+  if (!q.ok) return null
+  return q.fromLegacy > 0 ? 'legacy' : 'points'
+}
+
+// the level line for the picked node: `L1 / 3 → L2` (bought, of max, the next) or `L3 / 3` when full
+export const levelText = (lvl: number, ml: number) => (lvl >= ml ? `L${lvl} / ${ml}` : `L${lvl} / ${ml} → L${lvl + 1}`)
+
+// the share of a node still to buy, drawn as a dark wedge over a bought cup (0 = full, no wedge)
+export const unboughtFrac = (lvl: number, ml: number) => (ml <= 0 ? 0 : Math.max(0, Math.min(1, (ml - lvl) / ml)))
+
+// every node gets a transparent hit disc this big (svg units): <= half the closest two hollows (2 * NODE_R + 4) so discs never overlap
+export const HIT_R = NODE_R + 2
+export const MIN_TAP_PX = 24
+// the opening view: zoom 1 when a node's hit disc is already >= MIN_TAP_PX on screen; else zoom in on the OWN spoke (up) so it is.
+// k = screen px per svg unit at zoom 1. View = translate(x y) scale(z), in svg units.
+export const SPOKE_MID = 200
+export const PHONE_K = 0.6 // below this the cut is phone-sized (< ~456 px); a desktop cut (mouse, wheel zoom) stays whole
+export function autoView(k: number): { z: number; x: number; y: number } {
+  if (!(k > 0) || k >= PHONE_K || 2 * HIT_R * k >= MIN_TAP_PX) return { z: 1, x: 0, y: 0 }
+  const z = Math.min(3, (MIN_TAP_PX + 2) / (2 * HIT_R * k))
+  return { z, x: 0, y: SPOKE_MID * z }
+}
+
+// the nodes named on the wheel itself, once each: the own inner feed (clockwise of the own spoke) + both own coils
+export function labelIds(niche: Element): string[] {
+  const i = ELEMENTS.indexOf(niche)
+  return [forageId('feed', 'inner', niche, PAIRS[i]), coilId(niche, 1), coilId(niche, 2)]
+}
+
+// the legend chips: lark 12-11g, SIGNED ALL MAIN (athernyx ac3e66c), kept inline (no lines.ts rows); `short` reuses the
+// signed refusal voranyx.why.points. wheel-view.test diffs these against the canon file.
+export const LEGEND_WORDS = { owned: 'bought', open: 'can buy', gated: 'not yet', far: 'not reached', locked: 'closed' } as const

@@ -6,16 +6,16 @@
 // (placeholders, not canon sigils); shed badges = v2 curled coil that bulks + lights per stage.
 // Layout + node states: lib/wheel-view.ts (tested). Rules + prices: lib/wheel.ts. Portrait column (the wheel) + a side panel;
 // the phone shell (s6) stacks the panel under the column.
-// Words: signed lark (lib/lines.ts, 12-11f for the wheel); only WHEEL_UI.legend is still owed to @lark.
+// Words: signed lark (lib/lines.ts, 12-11f for the wheel; 12-11g legend chips in lib/wheel-view.ts).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ELEMENTS, type Element } from './lib/voranyx'
 import { ELEM_COLOR, BLANK } from './lib/serpent'
 import { line, shedsLine, type LineKey } from './lib/lines'
 import { PAIR_KEY, ADJ, NODES, SHEDS, levelOf, maxLevel, otherOf, pairElements, quote, shedsOf, stageKey, JUNCTION_SEEDS, type WheelNode, type WheelState, type BuyRefusal } from './lib/wheel'
-import { layout, nodeState, nextCost, refusalCodes, FACE, NODE_R, R_RIM, R_NICHE, type NodeState, type NodeFace, type Pt, type WhyCode } from './lib/wheel-view'
+import { layout, nodeState, nextCost, refusalCodes, payWith, levelText, unboughtFrac, autoView, labelIds, LEGEND_WORDS, FACE, HIT_R, R_RIM, R_NICHE, type NodeState, type NodeFace, type Pt, type WhyCode } from './lib/wheel-view'
 
-// Signed lark 12-11f (lib/lines.ts) for the chrome + refusals; only the s4b legend chips below are still [lark] placeholders.
+// Signed lark 12-11f (lib/lines.ts) for the chrome + refusals; 12-11g for the legend chips.
 export const WHEEL_UI = {
   open: line('voranyx.ui.wheel'),
   buy: line('voranyx.ui.buy'),
@@ -31,15 +31,8 @@ export const WHEEL_UI = {
     points: line('voranyx.why.points'),
   } as Record<BuyRefusal, string>,
   legacyShed: line('voranyx.why.legacyshed'),
-  // s4b legend: one word-chip per node state. [lark] placeholders (not in 12-11f); 'not enough points' reuses the refusal.
-  legend: {
-    owned: 'bought',
-    open: 'can buy',
-    short: line('voranyx.why.points'),
-    gated: 'not yet',
-    far: 'not reached',
-    locked: 'closed',
-  },
+  // legend chips: lark 12-11g SIGNED ALL MAIN (lib/wheel-view.ts LEGEND_WORDS, diffed in wheel-view.test); short = the signed refusal
+  legend: { ...LEGEND_WORDS, short: line('voranyx.why.points') },
 } as const
 export const LEGEND_STATES = ['owned', 'open', 'short', 'gated', 'far', 'locked'] as const
 
@@ -124,6 +117,19 @@ export function nodeEffect(n: WheelNode): string {
 
 const COST_FILL = { bright: '#fff1d8', dim: '#a07a54', faint: '#7a5a3c' } as const
 
+// the unbought part of a cup: the pie from `done` (0..1 of a turn, clockwise from the top) round to the top again
+function wedge(r: number, done: number): string {
+  const a = -Math.PI / 2 + done * 2 * Math.PI
+  const x = r * Math.cos(a), y = r * Math.sin(a)
+  const large = 1 - done > 0.5 ? 1 : 0
+  return `M0,0 L${x.toFixed(2)},${y.toFixed(2)} A${r},${r} 0 ${large} 1 0,${-r} Z`
+}
+
+// a hollow legacy diamond (the panel's legacy mark), drawn before a legacy-paid price
+const LegacyMark = ({ x, y, s }: { x: number; y: number; s: number }) => (
+  <rect data-vx-legacy-mark x={x - s / 2} y={y - s / 2} width={s} height={s} transform={`rotate(45 ${x} ${y})`} fill="#050201" stroke="#ffe0b8" strokeWidth={Math.max(1.2, s * 0.18)} style={{ pointerEvents: 'none' }} />
+)
+
 // one node's cup by state (s4b: SHAPE + fill, see FACE in lib/wheel-view.ts). Shared by the wheel and the legend.
 export function NodeCup({ st, col, col2, lvl = 0, ml = 1, junction = false }: { st: Exclude<NodeState, 'niche'>; col: string; col2?: string; lvl?: number; ml?: number; junction?: boolean }) {
   const f: NodeFace = FACE[st]
@@ -138,6 +144,8 @@ export function NodeCup({ st, col, col2, lvl = 0, ml = 1, junction = false }: { 
       {filled && (junction && col2
         ? <g filter="url(#vxw-glow)"><path d={`M0,${-r + 2} A${r - 2},${r - 2} 0 0 0 0,${r - 2} Z`} fill={col} opacity={fillOp} /><path d={`M0,${-r + 2} A${r - 2},${r - 2} 0 0 1 0,${r - 2} Z`} fill={col2} opacity={fillOp} /></g>
         : <circle r={r - 2} fill={col} opacity={fillOp} filter="url(#vxw-glow)" />)}
+      {/* s4d: a partly bought cup shows the share still to buy as a dark wedge (clockwise from the top) */}
+      {st === 'owned' && lvl > 0 && lvl < ml && <path data-vx-wedge={`${lvl}/${ml}`} d={wedge(r - 1.5, 1 - unboughtFrac(lvl, ml))} fill="#0d0704" opacity={0.88} />}
       {st === 'max' && <circle r={r + 2.5} fill="none" stroke="#ffa94a" strokeWidth={1} />}
       {f.pulse && <>
         <circle r={4} fill={col} opacity={0.9} />
@@ -152,7 +160,7 @@ export function NodeCup({ st, col, col2, lvl = 0, ml = 1, junction = false }: { 
   )
 }
 
-function Node({ n, p, w, st, sel, fs, onPick }: { n: WheelNode; p: Pt; w: WheelState; st: NodeState; sel: boolean; fs: number; onPick: (id: string) => void }) {
+function Node({ n, p, w, st, sel, fs, label, onPick }: { n: WheelNode; p: Pt; w: WheelState; st: NodeState; sel: boolean; fs: number; label: boolean; onPick: (id: string) => void }) {
   const lvl = levelOf(w, n.id)
   const ml = maxLevel(n)
   const col = n.kind === 'junction' ? ELEM_COLOR[pairElements(n.pair!)[0]] : ELEM_COLOR[n.el]
@@ -161,11 +169,12 @@ function Node({ n, p, w, st, sel, fs, onPick }: { n: WheelNode; p: Pt; w: WheelS
   const r = n.kind === 'niche' ? 20 : f!.r
   const cost = nextCost(w, n)
   const tone = f ? (st === 'owned' && !quote(w, n.id).ok ? 'dim' : f.costTone) : null
+  const pay = n.kind === 'niche' ? null : payWith(w, n.id) // s4d: 'legacy' = legacy pays (some of) the next level
   // the cost sits outward along the radius, past the level pips
   const out = (r + 9 + fs * 0.55) / Math.max(1, p.r)
   const cx = p.x * out, cy = p.y * out
   return (
-    <g data-vx-node={n.id} data-state={st} data-level={lvl} className={`vx-node vx-node--${st}`} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`}
+    <g data-vx-node={n.id} data-state={st} data-level={lvl} data-max-level={ml} data-pay={pay ?? ''} className={`vx-node vx-node--${st}`} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`}
       onClick={(e) => { e.stopPropagation(); onPick(n.id) }} style={{ cursor: 'pointer' }} opacity={st === 'far' ? 0.8 : st === 'locked' ? 0.55 : 1}>
       <title>{nodeName(n)}</title>
       {n.kind === 'niche'
@@ -177,17 +186,25 @@ function Node({ n, p, w, st, sel, fs, onPick }: { n: WheelNode; p: Pt; w: WheelS
       </g>}
       {n.kind === 'shed' && st !== 'locked' && st !== 'far' && <CoilBadge tier={n.tier!} col={lvl >= 3 ? '#fff1d8' : ELEM_COLOR[n.el]} lit={lvl >= 3} size={7} />}
       {n.kind === 'coil' && st !== 'locked' && <path d="M-5,4 C-5,-4 5,4 5,-4" fill="none" stroke={lvl > 0 ? '#fff1d8' : col} strokeWidth={1.8} opacity={lvl > 0 ? 1 : 0.7} strokeLinecap="round" />}
-      {/* levels: diamonds under the cup, big enough to count */}
+      {/* levels: diamonds under the cup, big enough to count: bought = lit amber, to buy = dark with a dim edge */}
       {n.kind !== 'niche' && st !== 'locked' && st !== 'far' && Array.from({ length: ml }, (_, i) => {
-        const x = (i - (ml - 1) / 2) * 9
-        return <rect key={i} x={x - 3} y={r + 4} width={6} height={6} transform={`rotate(45 ${x} ${r + 7})`}
-          fill={i < lvl ? AMBER : '#0b0604'} stroke={AMBER} strokeWidth={1.1} />
+        const x = (i - (ml - 1) / 2) * 10
+        return <rect key={i} data-vx-pip={i < lvl ? 'on' : 'off'} x={x - 3.5} y={r + 4} width={7} height={7} transform={`rotate(45 ${x} ${r + 7.5})`}
+          fill={i < lvl ? '#ffc27a' : '#0b0604'} stroke={i < lvl ? '#fff1d8' : '#a07a54'} strokeWidth={i < lvl ? 1.3 : 1}
+          filter={i < lvl ? 'url(#vxw-glow)' : undefined} />
       })}
       {/* the next level's price: bold, with a dark halo so it reads on the floor */}
       {cost !== null && tone && (
         <text data-vx-cost={tone} x={cx} y={cy + fs * 0.35} textAnchor="middle" fontSize={fs} fontWeight={700} fontFamily="ui-monospace,monospace"
           fill={COST_FILL[tone]} stroke="#050201" strokeWidth={fs * 0.28} paintOrder="stroke" style={{ pointerEvents: 'none' }}>{cost}</text>
       )}
+      {cost !== null && tone && pay === 'legacy' && <LegacyMark x={cx - fs * (String(cost).length * 0.3 + 0.55)} y={cy} s={fs * 0.5} />}
+      {/* s4d: the own feed + coils carry their signed names once, to the right of the cup */}
+      {label && <text data-vx-label={n.id} x={n.kind === 'feed' ? (-p.x / p.r) * (r + fs * 1.3) : r + 7} y={n.kind === 'feed' ? (-p.y / p.r) * (r + fs * 1.3) + fs * 0.3 : fs * 0.3}
+        textAnchor={n.kind === 'feed' ? 'middle' : 'start'} fontSize={fs * 0.82} fontFamily="ui-serif,Georgia,serif"
+        fill="#f0c898" stroke="#050201" strokeWidth={fs * 0.24} paintOrder="stroke" style={{ pointerEvents: 'none' }}>{nodeName(n)}</text>}
+      {/* s4d: a transparent hit disc so every node is a >= 24 px tap target at the opening zoom */}
+      <circle data-vx-hit r={HIT_R} fill="transparent" style={{ pointerEvents: 'all' }} />
     </g>
   )
 }
@@ -206,14 +223,25 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
   const svgRef = useRef<SVGSVGElement>(null)
   // s4b: price text sized so it lands at >= ~12.5 px on screen at any viewport (svg units per px from the cut's real size)
   const [k, setK] = useState(0.8)
+  // s4d: until the player zooms/pans, the view follows the cut's size: a small (phone) cut opens zoomed on the own spoke
+  // so every node is a >= 24 px tap target (autoView, lib/wheel-view.ts)
+  const touched = useRef(false)
   useEffect(() => {
     const el = svgRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(() => { const b = el.getBoundingClientRect(); if (b.width > 0 && b.height > 0) setK(Math.min(b.width, b.height) / 760) })
+    const ro = new ResizeObserver(() => {
+      const b = el.getBoundingClientRect()
+      if (b.width > 0 && b.height > 0) { const kk = Math.min(b.width, b.height) / 760; setK(kk); if (!touched.current) setView(autoView(kk)) }
+    })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const fs = Math.max(15, Math.min(30, 12.5 / (k * view.z)))
+  const fs = Math.max(15, Math.min(40, 12.5 / (k * view.z)))
+  const labels = useMemo(() => new Set(labelIds(w.niche)), [w.niche])
+  // pinch (two pointers) + drag (one)
+  const ptrs = useRef(new Map<number, { x: number; y: number }>())
+  const pinch = useRef<{ d: number; z: number } | null>(null)
+  const zoomBy = (f: number) => { touched.current = true; setView((v) => { const z = Math.max(0.8, Math.min(3, v.z * f)); return { z, x: (v.x * z) / v.z, y: (v.y * z) / v.z } }) }
   const sheds = shedsOf(w)
   const stage = stageKey(w)
   const niCol = ELEM_COLOR[w.niche]
@@ -244,27 +272,51 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
   const q = selNode ? quote(w, selNode.id) : null
   const whys: WhyCode[] = selNode ? refusalCodes(w, selNode) : []
   const selCost = selNode ? nextCost(w, selNode) : null
+  const selQ = q && !q.ok ? q.why : null
   const whyLine = (c: WhyCode) => c === 'legacy' ? WHEEL_UI.legacyShed
     : c === 'seeds' && selNode?.pair ? `${WHEEL_UI.why.seeds} (${w.ateSeeds[otherOf(selNode.pair, w.niche)]} / ${JUNCTION_SEEDS})` : WHEEL_UI.why[c]
 
-  const onWheel = (e: React.WheelEvent) => {
-    const z = Math.max(0.8, Math.min(2.6, view.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12)))
-    setView((v) => ({ ...v, z }))
+  const onWheel = (e: React.WheelEvent) => zoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12)
+  const onDown = (e: React.PointerEvent) => {
+    ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (ptrs.current.size === 2) {
+      const [a, b] = [...ptrs.current.values()]
+      pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y), z: view.z }
+      drag.current = null
+    } else drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }
   }
+  const onMove = (e: React.PointerEvent) => {
+    if (!ptrs.current.has(e.pointerId)) return
+    ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    const pc = pinch.current
+    if (pc && ptrs.current.size >= 2) {
+      const [a, b] = [...ptrs.current.values()]
+      const d = Math.hypot(a.x - b.x, a.y - b.y)
+      if (pc.d > 0) { touched.current = true; setView((v) => { const z = Math.max(0.8, Math.min(3, (pc.z * d) / pc.d)); return { z, x: (v.x * z) / v.z, y: (v.y * z) / v.z } }) }
+      return
+    }
+    const dr = drag.current
+    if (dr && (e.buttons || e.pointerType === 'touch')) {
+      const dx = e.clientX - dr.x, dy = e.clientY - dr.y
+      if (Math.abs(dx) + Math.abs(dy) > 3) touched.current = true
+      setView((v) => ({ ...v, x: dr.vx + toSvg(dx), y: dr.vy + toSvg(dy) }))
+    }
+  }
+  const onUp = (e: React.PointerEvent) => { ptrs.current.delete(e.pointerId); if (ptrs.current.size < 2) pinch.current = null; if (!ptrs.current.size) drag.current = null }
   const toSvg = (dx: number) => { const s = svgRef.current; return s ? (dx * 760) / s.getBoundingClientRect().width : dx }
 
   // a portal: the cabinet chrome is transformed, which would pin a fixed overlay inside it
   if (typeof document === 'undefined') return null
   return createPortal(
-    <div data-vx-wheel={w.niche} className="fixed inset-0 z-[200] flex flex-wrap items-center justify-center gap-4 overflow-auto p-3"
+    <div data-vx-wheel={w.niche} className="fixed inset-0 z-[200] flex max-md:flex-col max-md:items-center max-md:justify-start max-md:gap-2 md:flex-wrap md:items-center md:justify-center md:gap-4 overflow-auto p-3"
       style={{ background: 'radial-gradient(ellipse at 50% 58%, #2b1a0b 0%, #170d06 50%, #080403 100%)' }}>
       {/* the portrait column: the serpent over its wheel */}
-      <div className="flex flex-col items-center w-full max-w-[560px] md:max-w-none md:w-auto md:h-full md:max-h-[880px] md:min-h-[560px]" style={{ aspectRatio: '0.78' }}>
-        <div className="flex flex-col items-center pt-2 pb-1">
-          <div className="text-[12px] tracking-[0.4em] uppercase font-serif text-[#c48a4a]/70">Voranyx Caverns</div>
+      <div className="flex flex-col items-center w-full max-w-[560px] md:max-w-none md:w-auto md:h-full md:max-h-[880px] md:min-h-[560px] max-md:shrink-0 max-md:aspect-[0.86] md:aspect-[0.78]">
+        <div className="flex flex-col items-center pt-1 md:pt-2 pb-1">
+          <div className="max-md:hidden text-[12px] tracking-[0.4em] uppercase font-serif text-[#c48a4a]/70">Voranyx Caverns</div>
           <div className="flex items-center gap-3 mt-1">
             <svg width={30} height={30} viewBox="-15 -15 30 30"><ElementMark el={w.niche} size={12} /></svg>
-            <div data-vx-wheel-name className="font-serif text-[30px] tracking-[0.18em] text-[#ffd9a0]" style={{ textShadow: `0 0 14px ${EMBER}` }}>{name}</div>
+            <div data-vx-wheel-name className="font-serif text-[24px] md:text-[30px] tracking-[0.18em] text-[#ffd9a0]" style={{ textShadow: `0 0 14px ${EMBER}` }}>{name}</div>
             <svg width={30} height={30} viewBox="-15 -15 30 30"><CoilBadge tier={Math.max(1, sheds)} col={niCol} lit={sheds > 0} size={11} /></svg>
           </div>
           <div className="font-serif text-[14px] tracking-[0.2em] text-[#e0a868]">
@@ -275,12 +327,9 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
           ))}</div>
           <div title={line('voranyx.help.sheds')} className="mt-0.5 font-mono text-[12px] text-[#c49a6a]/80">{shedsLine(sheds)}</div>
         </div>
-        <div className="relative flex-1 w-full min-h-0">
-          <svg ref={svgRef} data-vx-wheel-cut viewBox="-380 -380 760 760" overflow="visible" className="absolute inset-0 w-full h-full select-none touch-none"
-            onWheel={onWheel}
-            onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y } }}
-            onPointerMove={(e) => { const d = drag.current; if (d && e.buttons) setView((v) => ({ ...v, x: d.vx + toSvg(e.clientX - d.x), y: d.vy + toSvg(e.clientY - d.y) })) }}
-            onPointerUp={() => { drag.current = null }} onPointerLeave={() => { drag.current = null }}
+        <div className="relative flex-1 w-full min-h-0 overflow-hidden">
+          <svg ref={svgRef} data-vx-wheel-cut data-vx-zoom={view.z.toFixed(2)} viewBox="-380 -380 760 760" overflow="hidden" className="absolute inset-0 w-full h-full select-none touch-none"
+            onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onUp}
             onClick={() => setSel(null)}>
             <defs>
               <filter id="vxw-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.2" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
@@ -307,15 +356,21 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
                 <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="24s" repeatCount="indefinite" /></g>
               <circle r={14} fill="#0b0604" stroke={AMBER} strokeWidth={1.2} />
               <path d="M0,0 m-6,0 a6,6 0 1,1 6,6 a4,4 0 1,1 -4,-4" fill="none" stroke={BLANK} strokeWidth={1.4} opacity={0.8} />
-              {[...NODES.values()].map((n) => <Node key={n.id} n={n} p={L.get(n.id)!} w={w} st={nodeState(w, n.id)} sel={sel === n.id} fs={fs} onPick={setSel} />)}
+              {[...NODES.values()].map((n) => <Node key={n.id} n={n} p={L.get(n.id)!} w={w} st={nodeState(w, n.id)} sel={sel === n.id} fs={fs} label={labels.has(n.id)} onPick={setSel} />)}
             </g>
           </svg>
+          {/* s4d: zoom buttons (pinch + the mouse wheel zoom too) */}
+          <div className="absolute right-1 bottom-1 z-10 flex flex-col gap-1">
+            {([['+', 1.25], ['−', 0.8]] as const).map(([t, f]) => (
+              <button key={t} data-vx-zoom-btn={t} onClick={() => zoomBy(f)} className="w-8 h-8 rounded-[2px] border border-[#ffa94a]/40 bg-[#120a05]/85 text-[16px] font-mono text-[#ffd9a0] hover:border-[#ffc27a]">{t}</button>
+            ))}
+          </div>
         </div>
       </div>
 
       {/* the side panel: points, the picked node, buy, back */}
-      <div className="relative z-10 w-full max-w-[360px] md:w-[280px] flex flex-col gap-3 font-mono text-[13px] text-[#e0b888]">
-        <div className="flex flex-col gap-1 rounded-sm border border-[#ffa94a]/25 bg-[#120a05]/90 px-3 py-2">
+      <div className="max-md:contents relative z-10 w-full max-w-[360px] md:w-[280px] flex flex-col gap-3 font-mono text-[13px] text-[#e0b888]">
+        <div className="flex flex-col gap-1 rounded-sm border border-[#ffa94a]/25 bg-[#120a05]/90 px-3 py-2 max-md:order-2 max-md:shrink-0 max-md:w-full max-md:max-w-[560px] relative z-10">
           <div data-vx-wheel-points={w.points} title={line('voranyx.help.points')} className="flex items-center gap-2 cursor-help">
             <span className="inline-block w-2.5 h-2.5 rotate-45" style={{ background: AMBER, boxShadow: `0 0 8px ${AMBER}` }} />
             <span className="text-[20px] font-bold text-[#fff1d8]">{w.points}</span> {line('voranyx.ui.points')}
@@ -325,7 +380,7 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
             <span className="text-[17px] font-bold text-[#ffe0b8]">{w.legacy}</span> {line('voranyx.legacy.label')}
           </div>
         </div>
-        <div data-vx-wheel-sel={sel ?? ''} className="min-h-[150px] flex flex-col gap-1.5 rounded-sm border border-[#ffa94a]/25 bg-[#120a05]/90 px-3 py-2">
+        <div data-vx-wheel-sel={sel ?? ''} className="max-md:order-2 max-md:shrink-0 max-md:w-full max-md:max-w-[560px] relative z-10 min-h-[150px] flex flex-col gap-1.5 rounded-sm border border-[#ffa94a]/25 bg-[#120a05]/90 px-3 py-2">
           {selNode ? (
             <>
               <div className="flex items-center gap-2">
@@ -334,16 +389,18 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
               </div>
               <div data-vx-fx className="text-[13px] leading-snug text-[#f0c898]">{nodeEffect(selNode)}</div>
               {selNode.pair && <div className="text-[12px] text-[#c49a6a]">{line(PAIR_KEY[selNode.pair] as LineKey)}</div>}
-              {selNode.kind !== 'niche' && (
-                <div className="flex items-center gap-1">
+              {selNode.kind !== 'niche' && selQ !== 'locked' && (
+                <div className="flex items-center gap-1 flex-wrap">
                   {Array.from({ length: maxLevel(selNode) }, (_, i) => (
                     <span key={i} className="inline-block w-3 h-3 rotate-45 border" style={{ borderColor: AMBER, background: i < levelOf(w, selNode.id) ? AMBER : 'transparent' }} />
                   ))}
+                  {/* s4d: the level in words-free form, so a bought cup with a refusal reads as "L1 of 3 bought, L2 is what's refused" */}
+                  <span data-vx-sel-level={`${levelOf(w, selNode.id)}/${maxLevel(selNode)}`} className="ml-2 text-[14px] font-bold text-[#ffd9a0]">{levelText(levelOf(w, selNode.id), maxLevel(selNode))}</span>
                   {selCost !== null && <span data-vx-sel-cost className="ml-2 text-[18px] font-bold text-[#fff1d8]">{selCost} <span className="text-[13px] font-normal" ><span className="text-[#c49a6a]">{line('voranyx.ui.points')}</span></span></span>}
                 </div>
               )}
               {selNode.kind !== 'niche' && (selCost === null && !(q && !q.ok && q.why === 'locked')
-                ? <div className="text-[#c49a6a]">{WHEEL_UI.full}</div>
+                ? <div data-vx-sel-full className="text-[15px] font-bold text-[#fff1d8]">{WHEEL_UI.full}</div>
                 : <>
                     <button data-vx-buy={selNode.id} data-why={whys.join(' ')} disabled={!q?.ok}
                       onClick={() => q?.ok && onBuy(selNode.id)}
@@ -359,17 +416,22 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
             <div className="text-[12px] text-[#c49a6a]/80 leading-snug">{line('voranyx.help.sheds')}<br />{line('voranyx.help.legacy')}</div>
           )}
         </div>
-        <div data-vx-legend className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-sm border border-[#ffa94a]/25 bg-[#120a05]/90 px-3 py-2 text-[12px]">
+        <div data-vx-legend className="relative z-10 w-full max-md:max-w-[560px] max-md:order-1 max-md:shrink-0 grid grid-cols-3 md:grid-cols-2 gap-x-2 md:gap-x-3 gap-y-1 md:gap-y-1.5 rounded-sm border border-[#ffa94a]/25 bg-[#120a05]/90 px-2 md:px-3 py-1.5 md:py-2 text-[11px] md:text-[12px]">
           {LEGEND_STATES.map((st) => (
-            <div key={st} data-vx-legend-item={st} className="flex items-center gap-2">
-              <svg width={30} height={30} viewBox="-17 -17 34 34" className="shrink-0" overflow="visible">
-                <NodeCup st={st} col={niCol} />
+            <div key={st} data-vx-legend-item={st} className="flex items-center gap-1.5 md:gap-2 min-w-0">
+              <svg viewBox="-17 -17 34 34" className="shrink-0 w-[22px] h-[22px] md:w-[30px] md:h-[30px]" overflow="visible">
+                <NodeCup st={st} col={niCol} lvl={1} ml={1} />
               </svg>
               <span className="leading-tight">{WHEEL_UI.legend[st]}</span>
             </div>
           ))}
+          {/* s4d: a hollow diamond before a price = legacy pays it (signed word 'legacy') */}
+          <div data-vx-legend-legacy className="col-span-3 md:col-span-2 flex items-center gap-1.5 md:gap-2 text-[#ffe0b8]">
+            <span className="inline-block w-2.5 h-2.5 ml-1.5 rotate-45 border" style={{ borderColor: '#ffe0b8' }} />
+            <span className="font-bold">2</span><span>= {line('voranyx.legacy.label')}</span>
+          </div>
         </div>
-        <button data-vx-wheel-back onClick={onBack} className="self-start gx-label !normal-case text-[12px] text-[#ffa94a]/80 border border-[#ffa94a]/40 hover:text-[#ffc27a] hover:border-[#ffc27a] px-5 py-1.5 rounded-[2px]">{line('voranyx.ui.back')}</button>
+        <button data-vx-wheel-back onClick={onBack} className="max-md:order-2 max-md:shrink-0 relative z-10 self-start max-md:self-center gx-label !normal-case text-[12px] text-[#ffa94a]/80 border border-[#ffa94a]/40 hover:text-[#ffc27a] hover:border-[#ffc27a] px-5 py-1.5 rounded-[2px]">{line('voranyx.ui.back')}</button>
       </div>
     </div>,
     document.body,
