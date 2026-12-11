@@ -3,7 +3,7 @@
 // done, and hands lives.ts the RunResult. Plan: docs/plans/m544-voranyx-mobile-plan.md v2 §3, §4 (Return).
 import type { Element, LifeDive, TickEvents } from './voranyx'
 import { RETURN_AT, RETURN_SINK, growthPips, type Cause, type Life, type RunResult } from './lives'
-import { coilLevels, sizeCap, startMass } from './wheel'
+import { coilLevels, sizeCap, skinOn, startMass } from './wheel'
 import { SILT_SIM } from './silt'
 
 export interface LifeRun {
@@ -15,9 +15,9 @@ export interface LifeRun {
   sinkAt: number | null // world time the return was pressed (the 3 s sink), null = not sinking
 }
 
-// s5: the dive also carries its coil levels (turn rule §2d) and the solo Silt (rival archetypes + hazards, lib/silt.ts)
+// M557: + the spare skin (bought to L3). s5: the dive also carries its coil levels (turn rule §2d) and the solo Silt (rival archetypes + hazards, lib/silt.ts)
 export const diveOf = (life: Life): LifeDive =>
-  ({ startMass: startMass(life.wheel), cap: sizeCap(life.wheel), niche: life.wheel.niche, coil: coilLevels(life.wheel), sim: SILT_SIM })
+  ({ startMass: startMass(life.wheel), cap: sizeCap(life.wheel), niche: life.wheel.niche, coil: coilLevels(life.wheel), sim: SILT_SIM, skin: skinOn(life.wheel) })
 
 export const newRun = (slot: number, t0: number, startPeak: number): LifeRun =>
   ({ slot, t0, intake: 0, seeds: {}, peak: startPeak, sinkAt: null })

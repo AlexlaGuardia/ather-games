@@ -1,7 +1,7 @@
 // M544 s2: every word in lines.ts is the SIGNED MAIN of lark 12-11b / 12-11d, verbatim.
 // Run: npx tsx src/app/voranyx/lib/lines.test.ts
 import { readFileSync } from 'node:fs'
-import { LINES, countdownLine, shedsLine, levelLine, titleCase } from './lines'
+import { LINES, countdownLine, shedsLine, levelLine, skinRegrowLine, titleCase } from './lines'
 import { PAIRS, PAIR_KEY } from './wheel'
 import { CAUSE_KEY } from './lives'
 
@@ -10,7 +10,7 @@ const ok = (name: string, c: boolean) => { if (c) pass++; else { fail++; console
 
 const DIR = '/root/athernyx/CANON/game/'
 const files = ['shimmer-lines-batch-2026-12-11b.md', 'shimmer-lines-batch-2026-12-11d.md', 'shimmer-lines-batch-2026-12-11e.md', 'shimmer-lines-batch-2026-12-11f.md',
-  'shimmer-lines-batch-2026-12-11h.md', 'shimmer-lines-batch-2026-12-11i.md']
+  'shimmer-lines-batch-2026-12-11h.md', 'shimmer-lines-batch-2026-12-11i.md', 'shimmer-lines-batch-2026-12-11k.md']
 // key -> MAIN cell, from the `| key | Trigger | Placeholder | MAIN | ALT |` tables; the later batch wins
 const main = new Map<string, string>()
 for (const f of files) {
@@ -28,7 +28,7 @@ for (const f of files) {
   const z = /^\| `(voranyx\.zoom)\.in` \/ `\.out` \|[^|]*\|[^|]*\| `([^`]+)` \/ `([^`]+)` \|/m.exec(md)
   if (z) { main.set(`${z[1]}.in`, z[2]); main.set(`${z[1]}.out`, z[3]) }
 }
-ok(`all six batches parsed (13 + 29 + 13 + 26 + 4 + 8 rows seen: ${main.size})`, main.size >= 89)
+ok(`all seven batches parsed (13 + 29 + 13 + 26 + 4 + 8 + 6 rows seen: ${main.size})`, main.size >= 95)
 // M544 s3c: every 12-11e row is wired (the s3b placeholders are gone, lines-pending.ts deleted)
 const e = readFileSync(DIR + files[2], 'utf8').split('\n').map((r) => /^\| `(voranyx\.[a-z0-9.]+)`/.exec(r)?.[1]).filter(Boolean) as string[]
 ok(`12-11e: 13 rows, every one wired (${e.length})`, e.length === 13 && e.every((k) => k in LINES))
@@ -51,6 +51,11 @@ ok('every pair chip key is a signed line, wheel order', PAIRS.every((p) => (LINE
 ok('every cause key is a signed line', Object.values(CAUSE_KEY).every((k) => k in LINES))
 ok('sheds line format', shedsLine(0) === 'sheds 0 / 5' && shedsLine(5) === 'sheds 5 / 5')
 ok('countdown line format', countdownLine(42) === 'return 42 s' && countdownLine(7) === 'return 7 s' && countdownLine(60) === 'return 60 s')
+// M557: every 12-11k row is wired (6 rows) + the regrow chip format
+const k11 = readFileSync(DIR + files[6], 'utf8').split('\n').map((r) => /^\| `(voranyx\.[a-z0-9.]+)`/.exec(r)?.[1]).filter(Boolean) as string[]
+ok(`12-11k: 6 rows, every one wired (${k11.length})`, k11.length === 6 && k11.every((k) => k in LINES))
+ok('12-11k read from MAIN, not ALT', main.get('voranyx.hud.skin.ready') === 'spare skin' && main.get('voranyx.hud.skin.torn') === 'skin torn')
+ok('skin regrow line format', skinRegrowLine(24) === 'skin 24 s' && skinRegrowLine(30) === 'skin 30 s' && skinRegrowLine(1) === 'skin 1 s')
 ok('no em dash in any wired word', Object.values(LINES).every((v) => !v.includes('—')))
 
 console.log(`\nVORANYX signed lines: ${pass} passed, ${fail} failed`)

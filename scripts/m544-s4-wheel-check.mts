@@ -1,6 +1,6 @@
 // M544 s4: the Voranyx WHEEL screen behind ?lives=1 (desktop 1280). Non-owner, a fresh browser profile (its own device store).
 // off  /voranyx (no flag): no hall, no wheel (the arcade as today)
-// f    hatch Ossel (water): the hall slot opens the wheel; all 72 nodes cut into the floor; own niche lit, foreign spokes
+// f    hatch Ossel (water): the hall slot opens the wheel; all 76 nodes (72 + the 4 M557 spare skins) cut into the floor; own niche lit, foreign spokes
 //      locked; shed 1 the only open node at 1 point; look shot `a-fresh`
 // b    buy with points through the UI: shed 1 L1 -> L3 (stage `hatchling`), shed 2, forage, the water-mana second color
 // j    a SECOND junction pair is refused (earth-water locked once water-mana is bought)
@@ -125,7 +125,7 @@ try {
   ok(!(await has(p, '[data-vx-wheel-open="1"]')), 'f: an empty slot has no wheel button')
   await p.click('[data-vx-wheel-open="0"]'); await sleep(500)
   ok((await attr(p, '[data-vx-wheel]', 'data-vx-wheel')) === 'water', 'f: the wheel opens for the water serpent')
-  ok((await p.$$('[data-vx-node]')).length === 72, `f: 72 nodes cut into the floor (got ${(await p.$$('[data-vx-node]')).length})`)
+  ok((await p.$$('[data-vx-node]')).length === 76, `f: 76 nodes cut into the floor (72 + 4 M557 spare skins) (got ${(await p.$$('[data-vx-node]')).length})`)
   ok((await text(p, '[data-vx-wheel-name]')) === 'Ossel', 'f: the serpent name heads the wheel')
   ok((await st(p, 'niche:water')) === 'niche' && (await st(p, 'niche:mana')) === 'locked', 'f: own niche lit, a foreign niche locked')
   ok((await st(p, 'shed:earth:1')) === 'locked' && (await st(p, 'coil:storm:1')) === 'locked', 'f: foreign sheds + coils locked (bridges)')

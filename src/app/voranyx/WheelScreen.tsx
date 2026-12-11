@@ -100,6 +100,7 @@ export function nodeName(n: WheelNode): string {
     case 'feed': return line(`voranyx.node.forage.${n.el}` as LineKey)
     case 'perk': return line(`voranyx.node.perk.${n.el}` as LineKey)
     case 'junction': return line(n.ring === 'outer' ? 'voranyx.node.junction.outer' : 'voranyx.node.junction')
+    case 'skin': return line('voranyx.node.barrier')
   }
 }
 
@@ -112,6 +113,7 @@ export function nodeEffect(n: WheelNode): string {
     case 'feed': return line(`voranyx.fx.feed.${n.el}` as LineKey)
     case 'perk': return line(`voranyx.fx.perk.${n.el}` as LineKey)
     case 'junction': return line(n.ring === 'outer' ? 'voranyx.fx.junction.outer' : 'voranyx.fx.junction')
+    case 'skin': return line('voranyx.fx.barrier')
   }
 }
 
@@ -196,6 +198,7 @@ function Node({ n, p, w, st, sel, fs, onPick }: { n: WheelNode; p: Pt; w: WheelS
         ? <><circle r={r + 3} fill="#050201" /><circle r={r} fill={st === 'niche' ? '#1b0f06' : '#0d0704'} stroke={st === 'niche' ? AMBER : '#3e2814'} strokeWidth={1.6} /><ElementMark el={n.el} size={15} lit={st === 'niche'} /></>
         : <NodeCup st={st as Exclude<NodeState, 'niche'>} col={col} col2={col2} lvl={lvl} ml={ml} junction={n.kind === 'junction'} />}
       {n.kind === 'shed' && st !== 'locked' && st !== 'far' && <CoilBadge tier={n.tier!} col={lvl >= 3 ? '#fff1d8' : ELEM_COLOR[n.el]} lit={lvl >= 3} size={7} />}
+      {n.kind === 'skin' && st !== 'locked' && <path data-vx-skin-mark d="M-6,3 A6.5,6.5 0 0 1 6,3 M-4,5 A4.5,4.5 0 0 1 4,5" fill="none" stroke={lvl >= 3 ? '#fff1d8' : col} strokeWidth={1.6} opacity={lvl > 0 ? 1 : 0.7} strokeLinecap="round" />}
       {n.kind === 'coil' && st !== 'locked' && <path d="M-5,4 C-5,-4 5,4 5,-4" fill="none" stroke={lvl > 0 ? '#fff1d8' : col} strokeWidth={1.8} opacity={lvl > 0 ? 1 : 0.7} strokeLinecap="round" />}
       {/* levels: diamonds under the cup, big enough to count: bought = lit amber, to buy = dark with a dim edge */}
       {n.kind !== 'niche' && st !== 'locked' && st !== 'far' && Array.from({ length: ml }, (_, i) => {

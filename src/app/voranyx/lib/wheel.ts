@@ -9,7 +9,7 @@
 import { ELEMENTS, START_MASS, SPEED, TURN_RATE, bodyRadius, type Element } from './voranyx'
 
 export type Ring = 'inner' | 'outer'
-export type NodeKind = 'niche' | 'shed' | 'coil' | 'feed' | 'perk' | 'junction'
+export type NodeKind = 'niche' | 'shed' | 'coil' | 'feed' | 'perk' | 'junction' | 'skin'
 
 export interface WheelNode {
   id: string
@@ -54,6 +54,10 @@ export const PERK_STEP: Record<Element, number> = { mana: 0.15, storm: 0.15, ear
 // ---- §2c junctions ----
 export const JUNCTION_COST: Record<Ring, readonly number[]> = { inner: [5, 6], outer: [7, 8] }
 export const JUNCTION_SEEDS = 150 // seeds of the second element eaten in this serpent's life (canon: "keeps eating")
+// ---- M557 spare skin (canon world/voranyx.md › The spare skin, RULED 12-11): one per element on the OUTER ring, beside
+// its shed 4, 3 levels like a shed (L1 + L2 paid steps, the skin works only at L3). No shed gate (hub 12-11), legacy CAN pay
+// it (not a shed). Cost in line with the outer forage [3, 4]: [3, 4, 5].
+export const SKIN_COST: readonly number[] = [3, 4, 5]
 
 const spokeId = (kind: 'niche' | 'shed' | 'coil', el: Element, tier = 0) =>
   kind === 'niche' ? `niche:${el}` : `${kind}:${el}:${tier}`
@@ -62,6 +66,7 @@ export const shedId = (el: Element, n: number) => spokeId('shed', el, n)
 export const coilId = (el: Element, n: 1 | 2) => spokeId('coil', el, n)
 export const forageId = (kind: 'feed' | 'perk', ring: Ring, el: Element, p: Pair) => `${kind}:${ring}:${p}:${el}`
 export const junctionId = (ring: Ring, p: Pair) => `junction:${ring}:${p}`
+export const skinId = (el: Element) => `skin:${el}`
 
 function build(): { nodes: Map<string, WheelNode>; adj: Map<string, Set<string>> } {
   const nodes = new Map<string, WheelNode>()
@@ -78,6 +83,8 @@ function build(): { nodes: Map<string, WheelNode>; adj: Map<string, Set<string>>
     add({ id: coilId(el, 2), kind: 'coil', el, tier: 2, cost: COIL_COST[1] })
     link(shedId(el, 2), coilId(el, 1))
     link(shedId(el, 4), coilId(el, 2))
+    add({ id: skinId(el), kind: 'skin', el, ring: 'outer', cost: SKIN_COST })
+    link(shedId(el, 4), skinId(el))
   }
   ELEMENTS.forEach((a, i) => {
     const b = ELEMENTS[(i + 1) % 4]
@@ -97,6 +104,7 @@ function build(): { nodes: Map<string, WheelNode>; adj: Map<string, Set<string>>
       add({ id: chain[4], kind: 'perk', el: b, ring, cost: FORAGE_COST[ring] })
       add({ id: chain[5], kind: 'feed', el: b, ring, cost: FORAGE_COST[ring] })
       for (let k = 1; k < chain.length; k++) link(chain[k - 1], chain[k])
+      if (ring === 'outer') link(skinId(a), chain[1]) // the spare skin sits on the ring between shed 4 and this feed
     }
   })
   return { nodes, adj }
@@ -120,7 +128,7 @@ export function serpentWheelTotal(): number {
   let t = 0
   for (const n of NODES.values()) {
     if (n.kind === 'feed' || n.kind === 'perk') t += sum(n)
-    else if ((n.kind === 'shed' || n.kind === 'coil') && n.el === el) t += sum(n)
+    else if ((n.kind === 'shed' || n.kind === 'coil' || n.kind === 'skin') && n.el === el) t += sum(n)
   }
   t += sum(node(junctionId('inner', PAIRS[0]))) + sum(node(junctionId('outer', PAIRS[0])))
   return t
@@ -175,7 +183,7 @@ export const otherOf = (p: Pair, niche: Element): Element => pairElements(p).fin
 // is this node locked for THIS serpent (it can never buy it this life)? Locked nodes are bridges.
 export function isLocked(w: WheelState, n: WheelNode): boolean {
   if (n.kind === 'niche') return n.el !== w.niche
-  if (n.kind === 'shed' || n.kind === 'coil') return n.el !== w.niche
+  if (n.kind === 'shed' || n.kind === 'coil' || n.kind === 'skin') return n.el !== w.niche // the skin: own colour only
   if (n.kind === 'junction') {
     if (!pairElements(n.pair!).includes(w.niche)) return true // only the 2 pairs that touch your niche
     const fixed = fixedPair(w)
@@ -261,6 +269,9 @@ export function perkBonus(w: WheelState, el: Element): number {
   for (const [id, v] of Object.entries(w.levels)) { const n = NODES.get(id); if (n?.kind === 'perk' && n.el === el) l += v }
   return 1 + PERK_STEP[el] * l
 }
+// M557: the spare skin works only once its third level is bought
+export const SKIN_ON_LEVEL = 3
+export const skinOn = (w: WheelState) => levelOf(w, skinId(w.niche)) >= SKIN_ON_LEVEL
 export const coilLevels = (w: WheelState) => levelOf(w, coilId(w.niche, 1)) + levelOf(w, coilId(w.niche, 2))
 
 // §2d turn rule, at CURRENT mass: big serpents turn wider, coil buys it back, never past a fresh hatchling's 3.4

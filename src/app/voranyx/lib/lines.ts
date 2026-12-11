@@ -3,7 +3,7 @@
 //   nodes, legacy, hazards), both SIGNED ALL MAIN (athernyx 0ff44ac / 020f6ec), and -12-11e.md (s3b clarity labels +
 //   help lines, SIGNED ALL MAIN athernyx dc3c309), and -12-11f.md (s4 wheel chrome, refusals, node effects, SIGNED ALL
 //   MAIN athernyx f2ece80), -12-11h.md (wheel level line, legacy legend, zoom names) and -12-11i.md (home words), both SIGNED
-//   ALL MAIN (athernyx 6b1685a / 2513e82).
+//   ALL MAIN (athernyx 6b1685a / 2513e82), and -12-11k.md (M557 spare skin, SIGNED ALL MAIN athernyx c941993).
 // lines.test.ts reads both canon files and fails if one word drifts. Do not edit a value here without a signed batch.
 // `voranyx.card.cause.void` (`the void`) is RETIRED by Alex's 12-11 amendment and must never come back.
 
@@ -112,6 +112,13 @@ export const LINES = {
   'voranyx.home.el.storm': 'storm',
   'voranyx.home.el.earth': 'earth',
   'voranyx.home.el.water': 'water',
+  // 12-11k: M557 the spare skin (SIGNED ALL MAIN athernyx c941993). The regrow chip is a format: `skin N s`
+  'voranyx.node.barrier': 'spare skin',
+  'voranyx.fx.barrier': 'eat your own color to grow a spare skin, a hit tears it instead of you',
+  'voranyx.hud.skin.ready': 'spare skin',
+  'voranyx.hud.skin.torn': 'skin torn',
+  'voranyx.hud.skin.regrow': 'skin 24 s',
+  'voranyx.hud.skin.early': 'skin grown',
 } as const
 
 export type LineKey = keyof typeof LINES
@@ -125,6 +132,9 @@ export const countdownLine = (n: number): string => LINES['voranyx.ui.countdown'
 
 // the signed `level 1 of 3` row is a format: N bought of M (full reads `level 3 of 3`, no arrow: the price shows the next buy)
 export const levelLine = (n: number, m: number): string => LINES['voranyx.wheel.level'].replace(/\d+ of \d+/, `${n} of ${m}`)
+
+// the signed `skin 24 s` row is a format: the regrow countdown after a tear, one chip whose number changes
+export const skinRegrowLine = (n: number): string => LINES['voranyx.hud.skin.regrow'].replace('24', String(n))
 
 // 12-11i note: a chip word shown as a TITLE takes its capital in code, never in the signed row
 export const titleCase = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)

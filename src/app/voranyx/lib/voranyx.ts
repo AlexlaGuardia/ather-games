@@ -123,7 +123,21 @@ export interface Wyrm {
   _tid?: number // the act's subject (a wyrm id)
   _tx?: number; _ty?: number // a scavenger's destination (the fall)
   _seen?: number // a scavenger's last fall answered (its world time)
+  // M557/M558 life game only: the spare skin (player-only: rivals have no wheel) and the skin bump's throw
+  skin?: boolean // a spare skin is up: the next headlong hit tears it instead of the serpent
+  kx?: number; ky?: number // the bump's throw (u/s), decaying
+  ghost?: number; ghostUntil?: number // after a bump: no collision with this wyrm id (-1 the edge, -2 a giant) until then
 }
+
+// M557/M558 (canon world/voranyx.md › The spare skin, RULED 12-11 46d7b77 + 73f31dd)
+export const SKIN_REGROW = 30 // s after a tear before the skin grows back
+export const SKIN_KICK = 260 // u/s the torn serpent is thrown out along the contact normal
+export const SKIN_PUSH = 110 // u/s the other body is pushed the other way (light)
+export const SKIN_KICK_DECAY = 6 // 1/s
+export const SKIN_GHOST = 0.5 // s the two bodies pass through each other after a bump
+export const SKIN_HEADON = 20 // a hit this many trail floats from the other's head (10 points, ~60 u) reads head-on
+export interface Flare { x: number; y: number; element: Element | null; t0: number; _ts?: number }
+export const FLARE_TIME = 0.6
 
 export type GameState = 'playing' | 'over'
 
@@ -153,6 +167,9 @@ export interface World {
   silt?: Silt
   coil?: number // the player's coil levels (wheel §2d)
   startMass?: number // the player's dive mass (rivals spawn around it)
+  skinOwned?: boolean // M557: the player bought the spare skin to L3
+  skinRegrowAt?: number | null // M557: world time the torn skin grows back (null = not torn)
+  flares?: Flare[] // M558: skin flares, kept FLARE_TIME for the render
 }
 
 // M544 s5 (canon world/voranyx.md, Silt hazards, ruled 12-11): a GREY PATCH = the outer grey seeping in (no kill, a
@@ -185,6 +202,7 @@ export interface TickEvents {
   gain: number // gross mass the player ate this frame (before the size cap)
   seedEls: Element[] // the element of each seed the player ate this frame
   cause: 'rival' | 'edge' | 'giant' | null // what the player fell to this frame (a body / past the ring / a sleeping giant)
+  skin?: 'grown' | 'torn' | null // M557: the player's spare skin grew / tore this frame
 }
 
 // segments a wyrm's mass buys (its visible length)
@@ -258,7 +276,7 @@ function scatterFood(w: World, n: number) {
 }
 
 // M544 s3 life game: a hatched serpent dives with its own start mass, size cap and niche colour (the arcade passes none)
-export interface LifeDive { startMass: number; cap: number; niche: Element; coil?: number; sim?: LifeHooks }
+export interface LifeDive { startMass: number; cap: number; niche: Element; coil?: number; sim?: LifeHooks; skin?: boolean }
 export function makeWorld(seed: number, aiCount = 6, life?: LifeDive): World {
   const w: World = {
     wyrms: [],
@@ -277,6 +295,7 @@ export function makeWorld(seed: number, aiCount = 6, life?: LifeDive): World {
     p.element = life.niche // the niche is its colour for life (canon: the first colour is its own)
     w.cap = life.cap
     w.niche = life.niche
+    if (life.skin) { w.skinOwned = true; w.skinRegrowAt = null; w.flares = [] }
     if (life.sim) { w.life = life.sim; w.coil = life.coil ?? 0; w.startMass = life.startMass; life.sim.setup(w) }
   }
   for (let i = 0; i < aiCount; i++) w.wyrms.push(spawnWyrm(w, false))
@@ -484,6 +503,42 @@ function hitsBody(s: Wyrm, px: number, py: number, headR: number): boolean {
   }
   return false
 }
+// M558: the trail float NEAREST the head among those it struck (-1 = none), so the bump knows the contact point
+function hitIndex(s: Wyrm, px: number, py: number, headR: number): number {
+  const br = bodyRadius(s.grown)
+  let rr = (br + headR) * (br + headR), best = -1
+  for (let i = 10; i < s.trail.length; i += 2) {
+    const dx = s.trail[i] - px
+    const dy = s.trail[i + 1] - py
+    const d = dx * dx + dy * dy
+    if (d <= rr) { rr = d; best = i }
+  }
+  return best
+}
+
+// M558 the skin bump: the skin tears with a flare and the blow throws the serpent back along the contact normal (nx, ny:
+// unit, pointing from the thing struck toward the head). Its heading reflects off that normal.
+export function tearSkin(w: World, s: Wyrm, nx: number, ny: number, ev: TickEvents, other: number) {
+  s.skin = false
+  const dx = Math.cos(s.angle), dy = Math.sin(s.angle), d = dx * nx + dy * ny
+  if (d < 0) s.angle = Math.atan2(dy - 2 * d * ny, dx - 2 * d * nx)
+  s.target = s.angle; s.angVel = 0
+  s.kx = nx * SKIN_KICK; s.ky = ny * SKIN_KICK
+  s.ghost = other; s.ghostUntil = w.t + SKIN_GHOST
+  ;(w.flares ??= []).push({ x: s.x, y: s.y, element: s.element, t0: w.t })
+  if (s.isPlayer) { w.skinRegrowAt = w.t + SKIN_REGROW; ev.skin = 'torn' }
+}
+const ghosted = (w: World, s: Wyrm, id: number) => s.ghost === id && (s.ghostUntil ?? 0) > w.t
+const unit = (x: number, y: number): [number, number] => { const d = Math.hypot(x, y) || 1; return [x / d, y / d] }
+// the nearest point of any sleeping giant to (x, y) (the contact for a bump on a giant)
+function giantContact(w: World, x: number, y: number): [number, number] | null {
+  let best: [number, number] | null = null, bd = Infinity
+  for (const g of w.silt?.giants ?? []) for (let i = 0; i < g.trail.length; i += 2) {
+    const d = (g.trail[i] - x) ** 2 + (g.trail[i + 1] - y) ** 2
+    if (d < bd) { bd = d; best = [g.trail[i], g.trail[i + 1]] }
+  }
+  return best
+}
 
 export function tick(w: World, dt: number): TickEvents {
   const ev: TickEvents = { ate: 0, seed: false, killed: 0, died: false, gain: 0, seedEls: [], cause: null }
@@ -507,6 +562,12 @@ export function tick(w: World, dt: number): TickEvents {
     else s.boost = Math.min(BOOST_MAX, s.boost + BOOST_REGEN * dt)
     s.x += Math.cos(s.angle) * spd * dt
     s.y += Math.sin(s.angle) * spd * dt
+    if (s.kx || s.ky) { // M558: the bump's throw, decaying
+      s.x += s.kx! * dt; s.y += s.ky! * dt
+      const k = Math.exp(-SKIN_KICK_DECAY * dt)
+      s.kx = s.kx! * k; s.ky = s.ky! * k
+      if (Math.hypot(s.kx, s.ky) < 2) s.kx = s.ky = 0
+    }
 
     // power-up timers
     if (s.magnetT > 0) s.magnetT = Math.max(0, s.magnetT - dt)
@@ -570,13 +631,25 @@ export function tick(w: World, dt: number): TickEvents {
     if (e.ate) s.hunger = 0
     if (s.mass > s.peak) s.peak = s.mass
     if (s.isPlayer) { ev.ate += e.ate; ev.gain += e.gain; if (e.seed) ev.seed = true }
+    // M557: the spare skin. Eating a seed of your own colour grows it; after a tear it grows back on its own in SKIN_REGROW s
+    if (s.isPlayer && w.skinOwned && !s.skin) {
+      if (w.skinRegrowAt != null) { if (w.t >= w.skinRegrowAt) { w.skinRegrowAt = null; s.skin = true; ev.skin = 'grown' } }
+      else if (w.niche && ev.seedEls.includes(w.niche)) { s.skin = true; ev.skin = 'grown' }
+    }
   }
 
   // collisions — a head into any other living body kills the head's owner
   const headR = (s: Wyrm) => bodyRadius(s.grown) * 0.8
   for (const s of w.wyrms) {
     if (!s.alive) continue
-    // void edge is lethal
+    // void edge is lethal (M558: a spare skin tears instead, and the edge throws you back in)
+    if (Math.hypot(s.x, s.y) > w.radius && ghosted(w, s, -1)) { const [ux, uy] = unit(s.x, s.y); s.x = ux * (w.radius - 1); s.y = uy * (w.radius - 1) }
+    else if (Math.hypot(s.x, s.y) > w.radius && s.skin) {
+      const [ux, uy] = unit(s.x, s.y)
+      s.x = ux * (w.radius - 1); s.y = uy * (w.radius - 1)
+      tearSkin(w, s, -ux, -uy, ev, -1)
+      continue
+    }
     if (Math.hypot(s.x, s.y) > w.radius) {
       s.alive = false
       burst(w, s)
@@ -584,7 +657,9 @@ export function tick(w: World, dt: number): TickEvents {
       continue
     }
     // M544 s5: a head on a sleeping giant is a fall (canon: a headlong hit with anything larger)
-    if (w.life && w.life.strikes(w, s)) {
+    if (w.life && !ghosted(w, s, -2) && w.life.strikes(w, s)) {
+      const c = s.skin ? giantContact(w, s.x, s.y) : null
+      if (c) { const [ux, uy] = unit(s.x - c[0], s.y - c[1]); tearSkin(w, s, ux, uy, ev, -2); continue }
       s.alive = false
       burst(w, s)
       if (s.isPlayer) { ev.died = true; ev.cause = 'giant' }
@@ -592,6 +667,18 @@ export function tick(w: World, dt: number): TickEvents {
     }
     for (const o of w.wyrms) {
       if (o === s || !o.alive) continue
+      if (ghosted(w, s, o.id) || ghosted(w, o, s.id)) continue // M558: thrown apart, passing for SKIN_GHOST s
+      const hi = s.skin ? hitIndex(o, s.x, s.y, headR(s)) : -1
+      if (hi >= 0) {
+        // M558 the skin bump: tear + throw this head off the contact; the other body is pushed lightly the other way,
+        // or, head-on with its own skin up, tears and bounces too
+        const [nx, ny] = unit(s.x - o.trail[hi], s.y - o.trail[hi + 1])
+        const headOn = hi <= SKIN_HEADON && Math.cos(o.angle - s.angle) < -0.5 // near its head, the two heading at each other
+        tearSkin(w, s, nx, ny, ev, o.id)
+        if (o.skin && headOn) tearSkin(w, o, -nx, -ny, ev, s.id)
+        else { o.kx = (o.kx ?? 0) - nx * SKIN_PUSH; o.ky = (o.ky ?? 0) - ny * SKIN_PUSH; o.ghost = s.id; o.ghostUntil = w.t + SKIN_GHOST }
+        break
+      }
       if (hitsBody(o, s.x, s.y, headR(s))) {
         s.alive = false
         burst(w, s)
@@ -605,6 +692,7 @@ export function tick(w: World, dt: number): TickEvents {
   // cull dead, respawn AI to keep the Silt crowded, restock food
   w.wyrms = w.wyrms.filter((s) => s.alive || s.isPlayer)
   if (w.fallen.length) w.fallen = w.fallen.filter((f) => w.t - f.t0 < FALL_TIME)
+  if (w.flares?.length) w.flares = w.flares.filter((f) => w.t - f.t0 < FLARE_TIME)
   const aiAlive = w.wyrms.filter((s) => !s.isPlayer && s.alive).length
   if (aiAlive < 6 && w.rng() < 0.04) w.wyrms.push(spawnWyrm(w, false))
   const foodGoal = foodTarget(w.radius)

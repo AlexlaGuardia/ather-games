@@ -37,6 +37,7 @@ import {
   saveBest,
   bodyRadius,
   FALL_TIME,
+  FLARE_TIME,
   SWALLOW_BULGE,
   segCount,
   BOOST_MAX,
@@ -54,7 +55,7 @@ import WheelScreen from './WheelScreen' // M544 s4
 import { load as loadLives, save as saveLives, hatch as hatchLife, endRunReturn, endRunFall, type Account, type MemorialCard } from './lib/lives'
 import { diveOf, newRun, feed, returnShown, returnIn, startSink, sinkDone, sinkProgress, resultOf, runPips, runSeconds, causeOf, type LifeRun } from './lib/life-run'
 import { buy as buyNode, coilId, shedId } from './lib/wheel'
-import { countdownLine, line } from './lib/lines'
+import { countdownLine, line, skinRegrowLine } from './lib/lines'
 import { sfx } from './lib/sfx'
 import { isNewBest, ringNear } from '@/lib/arcade/sfx-takes'
 import { ELEM_COLOR, BLANK, HOT, SKELETON, SKINS, DEFAULT_SKIN, elementColor, skinById, markingFor, type Marking, type Skin } from './lib/serpent'
@@ -147,6 +148,9 @@ export default function VoranyxPage() {
   const lifeRunRef = useRef<LifeRun | null>(null)
   const lifeLookRef = useRef<LifeLook | null>(null) // M544 s4c: the diving life's shed look (fixed for the run)
   const [lifeHud, setLifeHud] = useState({ ret: false, sink: 0, pips: 0, retIn: 60 })
+  // M557: the spare skin chip (none = not bought / not grown yet) + the `skin grown` toast
+  const [skinHud, setSkinHud] = useState<{ st: 'none' | 'up' | 'torn' | 'regrow'; n: number; toast: boolean }>({ st: 'none', n: 0, toast: false })
+  const spareRef = useRef<{ tornAt: number; toastTo: number; other: number | null; flareAt?: number }>({ tornAt: -1, toastTo: -1, other: null })
   const [lifePeak, setLifePeak] = useState(0) // s3b: the life's peak over every run, so the HUD peak matches the card
   const [card, setCard] = useState<MemorialCard | null>(null)
 
@@ -230,6 +234,7 @@ export default function VoranyxPage() {
     lifeRunRef.current = newRun(slot, w.t, player(w)!.mass)
     lifeLookRef.current = lifeLook(life.wheel) // s4c: the look the last shed left (junctions bought since show at the next one)
     setLifeHud({ ret: false, sink: 0, pips: 0, retIn: 60 }); setLifePeak(life.peak)
+    setSkinHud({ st: 'none', n: 0, toast: false }); spareRef.current = { tornAt: -1, toastTo: -1, other: null }
     startedRef.current = true; setStarted(true)
   }, [boot])
 
@@ -300,6 +305,9 @@ export default function VoranyxPage() {
         if (ev.ate) sfx.play('eat')
         if (ev.seed) sfx.play('seed')
         if (ev.killed) sfx.play('kill')
+        // M557/M558: the skin tears with a flare (the bright burst cue) / grows (the toast)
+        if (ev.skin === 'torn') { sfx.play('kill'); spareRef.current.tornAt = w.t; spareRef.current.other = player(w)?.ghost ?? null; spareRef.current.flareAt = w.flares?.at(-1)?.t0 }
+        if (ev.skin === 'grown') spareRef.current.toastTo = w.t + 2
         if (ev.died) {
           sfx.play('death')
           overRef.current = true // the sim stops now; the overlay waits for the body to dissolve
@@ -338,6 +346,12 @@ export default function VoranyxPage() {
           syncT.current = 0; setLen(length(w)); setPeak(score(w)); if (p) setBoostPct((p.boost / BOOST_MAX) * 100)
           const lr = lifeRunRef.current, life = lr && acctRef.current?.slots[lr.slot]
           if (lr && life) setLifeHud({ ret: returnShown(lr, w.t), sink: sinkProgress(lr, w.t), pips: runPips(lr, life), retIn: returnIn(lr, w.t) })
+          if (w.skinOwned && p) {
+            const sk = spareRef.current, toast = w.t < sk.toastTo
+            if (p.skin) setSkinHud({ st: 'up', n: 0, toast })
+            else if (w.skinRegrowAt != null) setSkinHud({ st: w.t - sk.tornAt < 1.2 ? 'torn' : 'regrow', n: Math.max(1, Math.ceil(w.skinRegrowAt - w.t)), toast })
+            else setSkinHud({ st: 'none', n: 0, toast })
+          }
         }
       }
 
@@ -454,6 +468,20 @@ export default function VoranyxPage() {
         o.x = o.trail[0]; o.y = o.trail[1]
         return true
       }
+      // M557/M558: the spare skin state + the last bump (distance from your head to the body you struck, and whether it lives)
+      hook.__vxSkin = () => {
+        const w = worldRef.current, p = w && player(w)
+        if (!w || !p) return null
+        const o = w.wyrms.find((x) => x.id === spareRef.current.other)
+        let sep = -1
+        if (o) { sep = Infinity; for (let i = 10; i < o.trail.length; i += 2) sep = Math.min(sep, Math.hypot(o.trail[i] - p.x, o.trail[i + 1] - p.y)) }
+        return { owned: !!w.skinOwned, up: !!p.skin, regrowIn: w.skinRegrowAt == null ? null : w.skinRegrowAt - w.t, t: w.t, alive: p.alive, flares: w.flares?.length ?? 0,
+          other: spareRef.current.other, otherAlive: o ? o.alive : null, flareAt: spareRef.current.flareAt ?? null, tornAt: spareRef.current.tornAt, sep, reach: o ? bodyRadius(o.grown) + bodyRadius(p.grown) * 0.8 : null }
+      }
+      // a skin flare at your head, render only (the look sheet's flare frame: a torn skin's flare lasts 0.6 s)
+      hook.__vxFlare = () => { const w = worldRef.current, p = w && player(w); if (!w || !p) return false; (w.flares ??= []).push({ x: p.x, y: p.y, element: p.element, t0: w.t }); return true }
+      // pull the regrow in to n s from now (the check reads the countdown, then watches it grow back without waiting 30 s)
+      hook.__vxSkinSoon = (n: number) => { const w = worldRef.current; if (!w || w.skinRegrowAt == null) return false; probedRef.current = true; w.skinRegrowAt = w.t + n; return true }
       // M544 s3 life game: the store + the live run; push the run clock ahead (the return chip at 60 s); give a life sheds
       hook.__vxLife = () => {
         const w = worldRef.current, r = lifeRunRef.current
@@ -748,6 +776,17 @@ export default function VoranyxPage() {
               {line('voranyx.ui.banks')} {lifeHud.pips}
               <span aria-hidden="true" className="inline-block w-2 h-2 rotate-45" style={{ background: ATHER, boxShadow: `0 0 6px ${ATHER}` }} />
             </span>
+            {skinHud.st !== 'none' && (
+              <span data-vx-skin={skinHud.st} className="font-mono text-[10px] px-1.5 py-0.5 rounded-sm bg-[#04040a]/70 border"
+                style={{ color: skinHud.st === 'up' ? '#fff1d8' : skinHud.st === 'torn' ? '#ffb080' : '#9fd6e0b0', borderColor: skinHud.st === 'up' ? `${elementColor(worldRef.current?.niche ?? null)}aa` : '#ffffff22' }}>
+                {skinHud.st === 'up' ? line('voranyx.hud.skin.ready') : skinHud.st === 'torn' ? line('voranyx.hud.skin.torn') : skinRegrowLine(skinHud.n)}
+              </span>
+            )}
+          </div>
+        )}
+        {live && lives && skinHud.toast && (
+          <div data-vx-skin-toast className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 font-mono text-[12px] text-[#fff1d8] bg-[#04040a]/75 px-3 py-1 rounded-sm" style={{ textShadow: '0 0 8px #37e6ff' }}>
+            {line('voranyx.hud.skin.early')}
           </div>
         )}
         {live && lives && lifeHud.sink > 0 && (
@@ -1013,8 +1052,29 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: numbe
     const size = caverns && !TIER_OFF.off ? sizeTier(s.grown) : null // M556 s1: the size tiers (1k/2k/3k+) on every serpent in the life game
     const feats: string[] = []
     const marking = drawSerpent(ctx, { pts, angle: s.angle, element: s.element, skin, isPlayer: s.isPlayer, hot: s.surging, t, cw, ch, look, ...(size ? { size, feats } : {}) })
+    if (s.skin) drawSpareSkin(ctx, pts, elementColor(s.element), t) // M557: the spare skin, a thin shed-layer over the body
     DRAWN.push({ id: s.id, isPlayer: s.isPlayer, head: SKELETON.head, marking, skin: skin.id, beads: pts.length / 3, ...(look ? { stage: look.stage, pair: look.pair, pairLevel: look.pairLevel } : {}), ...(caverns ? { grown: Math.round(s.grown), feats } : {}) })
     if (s.isPlayer && sink > 0) ctx.filter = 'none'
+  }
+  ctx.globalAlpha = 1; ctx.shadowBlur = 0
+
+  // M558: a torn skin flares (light burst in its own colour + the shed-layer flying off in flecks), wall-clock aged
+  for (const f of w.flares ?? []) {
+    if (f._ts === undefined) f._ts = ts
+    const k = (ts - f._ts) / 1000 / FLARE_TIME
+    if (k >= 1) continue
+    const fx = toX(f.x), fy = toY(f.y), col = elementColor(f.element), e = 1 - (1 - k) ** 2
+    ctx.shadowBlur = 24; ctx.shadowColor = col
+    ctx.globalAlpha = 0.85 * (1 - k)
+    ctx.fillStyle = k < 0.15 ? HOT : col
+    ctx.beginPath(); ctx.arc(fx, fy, (8 + 26 * e) * Math.max(0.6, zoom), 0, Math.PI * 2); ctx.fill()
+    ctx.strokeStyle = col; ctx.lineWidth = 2.2
+    ctx.beginPath(); ctx.arc(fx, fy, (14 + 70 * e) * Math.max(0.6, zoom), 0, Math.PI * 2); ctx.stroke()
+    ctx.lineWidth = 1.6
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + i * 0.37, r0 = (12 + 50 * e) * Math.max(0.6, zoom), r1 = r0 + 10 * (1 - k)
+      ctx.beginPath(); ctx.moveTo(fx + Math.cos(a) * r0, fy + Math.sin(a) * r0); ctx.lineTo(fx + Math.cos(a) * r1, fy + Math.sin(a) * r1); ctx.stroke()
+    }
   }
   ctx.globalAlpha = 1; ctx.shadowBlur = 0
 
@@ -1100,6 +1160,20 @@ const BEAD_STEP = 0.55 // bead spacing, in body radii
 const TAIL_TAPER = 0.3 // last fraction of the body that thins
 const WAVE = new WeakMap<object, { phase: number; dist: number }>() // per-wyrm slither phase, carried frame to frame
 const SWALLOW_W = (br: number) => Math.max(14, br * 2.2) // half-width of a swallow bulge, world units
+// M557: the spare skin = a thin outer layer just off the body (a shed come too soon): a pale sheath ring on every other bead
+function drawSpareSkin(ctx: CanvasRenderingContext2D, pts: number[], col: string, t: number) {
+  ctx.save()
+  ctx.strokeStyle = col; ctx.shadowBlur = 8; ctx.shadowColor = col
+  ctx.lineWidth = 1.6
+  ctx.globalAlpha = 0.66 + 0.14 * Math.sin(t * 3)
+  ctx.beginPath()
+  for (let i = 0; i < pts.length; i += 6) { const r = pts[i + 2] * 1.32 + 1.5; ctx.moveTo(pts[i] + r, pts[i + 1]); ctx.arc(pts[i], pts[i + 1], r, 0, Math.PI * 2) }
+  ctx.stroke()
+  ctx.strokeStyle = '#fff1d8'; ctx.globalAlpha = 0.28; ctx.lineWidth = 0.8; ctx.shadowBlur = 0
+  ctx.stroke()
+  ctx.restore()
+}
+
 function slitherPoints(
   s: { trail: number[]; dist: number; boosting: boolean; boost: number; swallows: number[] },
   br: number, zoom: number,

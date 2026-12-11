@@ -28,8 +28,8 @@ const shedUpTo = (w: W.WheelState, n: number) => {
   for (const n of W.NODES.values()) counts[n.kind] = (counts[n.kind] ?? 0) + 1
   ok('4 niches, 20 sheds, 8 coils', counts.niche === 4 && counts.shed === 20 && counts.coil === 8)
   ok('16 inner + 16 outer forage, 8 junctions', counts.feed + counts.perk === 32 && counts.junction === 8)
-  ok('one serpent wheel = 289 points (§2e)', W.serpentWheelTotal() === 289)
-  ok('LEGACY_CAP = floor(20% of 289) = 57, derived from the table', W.LEGACY_CAP === 57)
+  ok('one serpent wheel = 289 + the M557 spare skin 12 = 301 points (§2e)', W.serpentWheelTotal() === 301)
+  ok('LEGACY_CAP = floor(20% of 301) = 60, derived from the table (M557 skin moved it from 57)', W.LEGACY_CAP === 60)
   ok('pairs in clockwise order, water-mana never mana-water', W.PAIRS.join() === 'mana-storm,storm-earth,earth-water,water-mana')
   ok('pairOf is order-free', W.pairOf('mana', 'water') === 'water-mana' && W.pairOf('mana', 'earth') === null)
   ok('shed costs sum to 50', W.SHED_COST.flat().reduce((a, b) => a + b, 0) === 50)
@@ -180,7 +180,7 @@ const shedUpTo = (w: W.WheelState, n: number) => {
   big = L.hatch(big, 0, 'Big', 'earth', 0).ok ? (L.hatch(big, 0, 'Big', 'earth', 0) as { a: L.Account }).a : big
   big = { ...big, slots: [{ ...big.slots[0]!, wheel: shedUpTo(rich('earth'), 5) }, null, null] }
   big = L.endRunFall(big, 0, { intake: 0, seeds: {}, peak: 0, seconds: 1 }, 'rival', 1)
-  ok('legacy pool capped at 57', big.legacy === 57 && L.legacyGrant(big) === 57)
+  ok('legacy pool capped at LEGACY_CAP (60)', big.legacy === 60 && L.legacyGrant(big) === 60)
   // memorial keeps the last 50, newest first
   let m = L.newAccount()
   for (let i = 0; i < 55; i++) {
@@ -197,9 +197,34 @@ const shedUpTo = (w: W.WheelState, n: number) => {
   ok('keys are the plan keys', mem.has('voranyx.lives.v1') && mem.has('voranyx.memorial.v1') && mem.has('voranyx.legacy.v1'))
   mem.set('voranyx.lives.v1', '{oops'); mem.set('voranyx.legacy.v1', '9999')
   const g = L.load(st)
-  ok('garbled lives read empty, legacy clamps to the cap', g.slots.every((s) => s === null) && g.legacy === 57)
+  ok('garbled lives read empty, legacy clamps to the cap', g.slots.every((s) => s === null) && g.legacy === 60)
   ok('cause keys: no void', Object.values(L.CAUSE_KEY).join() === 'voranyx.card.cause.rival,voranyx.card.cause.coil,voranyx.card.cause.giant')
   ok('ELEMENTS untouched', ELEMENTS.join() === 'mana,storm,earth,water')
+}
+
+// ---- M557 spare skin node ----
+{
+  ok('M557: one skin node per element, on the outer ring, 3 levels [3,4,5]', ELEMENTS.every((el) => { const n = W.node(W.skinId(el)); return n.kind === 'skin' && n.ring === 'outer' && n.cost.join() === '3,4,5' }))
+  ok('M557: the skin neighbours its shed 4 and its clockwise outer feed', ELEMENTS.every((el, i) => W.ADJ.get(W.skinId(el))!.has(W.shedId(el, 4)) && W.ADJ.get(W.skinId(el))!.has(W.forageId('feed', 'outer', el, W.PAIRS[i]))))
+  ok('M557: shed 4 still neighbours the outer feed directly (the skin is no wall)', ELEMENTS.every((el, i) => W.ADJ.get(W.shedId(el, 4))!.has(W.forageId('feed', 'outer', el, W.PAIRS[i]))))
+  const w0 = W.newWheel('storm')
+  ok('M557: another colour\'s skin is locked', W.isLocked(w0, W.node(W.skinId('mana'))) && !W.isLocked(w0, W.node(W.skinId('storm'))))
+  ok('M557: unreachable on a fresh hatch', W.quote(rich('storm'), W.skinId('storm')).why === 'unreachable')
+  let w = rich('storm')
+  for (let t = 1; t <= 4; t++) { const b = W.buy(w, W.shedId('storm', t)); if (b.ok) w = b.w } // shed nodes 1..4 at L1 (no shed)
+  ok('M557: no shed gate: open once shed node 4 is owned at L1, 0 sheds reached', W.shedsOf(w) === 0 && W.quote(w, W.skinId('storm')).ok)
+  const b1 = W.buy(w, W.skinId('storm')); ok('M557: L1 bought', b1.ok); if (b1.ok) w = b1.w
+  ok('M557: off at L1', !W.skinOn(w))
+  const b2 = W.buy(w, W.skinId('storm')); if (b2.ok) w = b2.w
+  ok('M557: off at L2 (paid step)', b2.ok && !W.skinOn(w))
+  const b3 = W.buy(w, W.skinId('storm')); if (b3.ok) w = b3.w
+  ok('M557: on at L3, then full', b3.ok && W.skinOn(w) && W.quote(w, W.skinId('storm')).why === 'max')
+  ok('M557: buying the skin is never a shed', b3.ok && !b3.shed && W.shedsOf(w) === 0)
+  // legacy CAN pay it (it is not a shed)
+  let lw = { ...W.newWheel('water', 20), points: 10 }
+  for (let t = 1; t <= 4; t++) { const b = W.buy(lw, W.shedId('water', t)); if (b.ok) lw = b.w }
+  const q = W.quote(lw, W.skinId('water'))
+  ok('M557: legacy pays the skin', q.ok && q.fromLegacy === 3 && q.fromPoints === 0)
 }
 
 console.log(`\nVORANYX wheel+lives: ${pass} passed, ${fail} failed`)

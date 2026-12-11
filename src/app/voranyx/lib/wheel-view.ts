@@ -5,7 +5,7 @@
 // their shed on the clockwise side.
 import { ELEMENTS, type Element } from './voranyx'
 import {
-  NODES, SHEDS, coilId, forageId, isLocked, junctionId, levelOf, maxLevel, nicheId, quote, shedId,
+  NODES, SHEDS, coilId, skinId, forageId, isLocked, junctionId, levelOf, maxLevel, nicheId, quote, shedId,
   PAIRS, type BuyRefusal, type WheelNode, type WheelState,
 } from './wheel'
 import { levelLine } from './lines'
@@ -17,6 +17,8 @@ export const R_INNER = shedR(2)
 export const R_OUTER = shedR(4)
 export const R_RIM = shedR(SHEDS) + 30 // the cut's outer lip
 export const NODE_R = 12
+export const SKIN_DA = 9 // degrees clockwise of its spoke
+export const SKIN_R = shedR(4) - 26 // a step inside the outer ring, clear of shed 3/4, the outer feed and the coils
 
 export interface Pt { x: number; y: number; a: number; r: number } // a = screen degrees (0 = right, clockwise), r = radius
 
@@ -35,6 +37,7 @@ export function layout(niche: Element): Map<string, Pt> {
     for (let t = 1; t <= SHEDS; t++) m.set(shedId(el, t), at(a, shedR(t)))
     m.set(coilId(el, 1), at(a + 10, (shedR(2) + shedR(3)) / 2))
     m.set(coilId(el, 2), at(a + 7, (shedR(4) + shedR(5)) / 2))
+    m.set(skinId(el), at(a + SKIN_DA, SKIN_R)) // M557: just inside the outer ring, between shed 4 and its clockwise feed
   }
   ELEMENTS.forEach((el, i) => {
     const b = ELEMENTS[(i + 1) % 4]
