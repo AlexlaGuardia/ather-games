@@ -10,6 +10,7 @@
 // --face (M523 s4 look): once the talk is up the keeper steps FACE_BACK m out in front of his stand spot, FACING the shop (s3 faced down the road), shots
 //   taken as locked play (pointer lock reported held, so no 'Click to resume' pill: headless chromium cannot take a real lock)
 import puppeteer, { type Page } from 'puppeteer-core'
+import sharp from 'sharp'
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { passBirthKit } from './lib/birth-kit.mts'
@@ -31,6 +32,16 @@ type Box = { l: number; r: number; t: number; b: number }
 const over = (a: Box, b: Box | null) => !!b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b   // M535 s6: two screen boxes share any area
 // a game-time wait read as its .ok (boolean); named apart from waitFor so the game-time-usage guard reads it right
 const waitOk = async (c: Clock, pred: () => Promise<boolean>, o: { gameS: number }) => (await waitFor0(c, pred, o)).ok
+// M535 s7 (Alex look 12-11: the '!' covered MANATECH before the talk, shot a3): the sign's words box (its 4 corners projected) and the
+// drawn '!' box in screen px (a STRING evaluate: tsx wraps named inner functions in __name(), which the page has not got)
+const BANG_SIGN = `(() => {
+  const w = window, D = w.__drive, sc = w.__hollisShop && w.__hollisShop.signCorners
+  const box = pts => ({ l: Math.min(...pts.map(q => q.x)), r: Math.max(...pts.map(q => q.x)), t: Math.min(...pts.map(q => q.y)), b: Math.max(...pts.map(q => q.y)) })
+  if (!sc || !D || !D.toScreen) return null
+  const q = w.__questBang, s = (q && q.scale) || 1
+  const bang = q && q.on && q.shown ? box([-0.21, 0.21].flatMap(d => [-0.17, 0.89].flatMap(h => [D.toScreen(q.x + d * s, q.y + h * s, q.z), D.toScreen(q.x, q.y + h * s, q.z + d * s)]))) : null
+  return { sign: box(sc.map(c => D.toScreen(c[0], c[1], c[2]))), bang, dist: q ? q.dist : null }
+})()`
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
 try {
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
@@ -79,6 +90,12 @@ try {
   await shot('a-act4-quest-hollis.jpg')
   const pose = () => p.evaluate(() => (window as any).__doorFolk?.pose?.('front:manatech') ?? null) as Promise<{ lean: number; head: number | null } | null>
   const drawn = () => p.evaluate(() => ((window as any).__doorFolk?.drawn?.() ?? []).includes('front:manatech')) as Promise<boolean>
+  const fmtB = (b: Box | null) => (b ? `${b.l.toFixed(0)}..${b.r.toFixed(0)} x ${b.t.toFixed(0)}..${b.b.toFixed(0)}` : 'none')
+  const bangOff = async (where: string) => {   // M535 s7: the '!' is drawn (it points at him) and none of it sits on the sign's words
+    await waitOk(clk, async () => !!((await p.evaluate(BANG_SIGN)) as { bang: Box | null } | null)?.bang, { gameS: 3 })
+    const u = await p.evaluate(BANG_SIGN) as { sign: Box; bang: Box | null; dist: number | null } | null
+    ok(!!u && !!u.bang && !over(u.sign, u.bang), `M535 s7 ${where}: the '!' is up and off the sign's words ('!' ${fmtB(u?.bang ?? null)} vs sign ${fmtB(u?.sign ?? null)}, ${u?.dist} m)`)
+  }
 
   // 2 E at his door
   const shop = await p.evaluate(() => ((window as any).__market?.doors?.() ?? []).find((d: { key: string }) => d.key === 'front:manatech') ?? null) as { at: { x: number; z: number }; yaw: number } | null
@@ -100,6 +117,7 @@ try {
     ok(await waitOk(clk, drawn, { gameS: 6 }), 'M535 his figure is drawn at the manatech door (not an empty spot)')
     ok(await waitOk(clk, async () => ((await pose())?.lean ?? 0) > 0.2, { gameS: 6 }), `M535 bent over the casing from the street (${JSON.stringify(await pose())})`)
     await lockLook().catch(() => {}); await sleep(700); try { await p.screenshot({ path: `${out}/a2-hollis-street.jpg`, type: 'jpeg', quality: 82 }) } catch { /* slow frame */ }
+    await bangOff('before the talk, 5 m out (a2)')
     // M535 s3 (review: nothing said manatech): his shopfront is drawn with him: the shop's name board over his desk + the counter parts
     const sh = await p.evaluate(() => (window as any).__hollisShop ?? null) as { text: string; parts: string[] } | null
     ok(!!sh && /manatech/i.test(sh.text), `M535 s3 the sign over his shop reads the shop's name (${JSON.stringify(sh?.text)})`)
@@ -109,6 +127,9 @@ try {
     ok(dC < 1.5, `M535 s4 his figure stands at his counter (${dC.toFixed(2)} m from its centre)`)
     if (H && u) { await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), H.x + u.x * 9, H.z + u.z * 9, Math.atan2(u.x, u.z)); await waitGameSeconds(clk, 1.5)
       await lockLook().catch(() => {}); await sleep(700); try { await p.screenshot({ path: `${out}/a3-hollis-shopfront.jpg`, type: 'jpeg', quality: 82 }) } catch { /* slow frame */ }
+      await bangOff('before the talk, 9 m out (a3)')
+      await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), H.x + u.x * 25, H.z + u.z * 25, Math.atan2(u.x, u.z)); await waitGameSeconds(clk, 1.5)
+      await bangOff('before the talk, 25 m out (the \'!\' grown)')
       await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), H.x + u.x * 5, H.z + u.z * 5, Math.atan2(u.x, u.z)); await waitGameSeconds(clk, 1) }   // back where s2's leg went on from
   }
   ok(await atDoor(), "in reach of Hollis's door")
@@ -143,6 +164,49 @@ try {
     ok(!!ui?.name && !!ui?.bubble, 'M535 s6 his nameplate + bubble are up in the talk view')
     // ...and moving them off the sign did not push them off the screen's top or under the hotbar (an anchor over his stand spot rode up onto the compass)
     ok(!!ui?.bubble && ui.bubble.t >= 40 && !over(ui.bubble, ui.hotbar) && !!ui.name && !over(ui.name, ui.hotbar), `M535 s6 the bubble sits on screen, under the compass, off the hotbar (${fmt(ui?.bubble ?? null)} vs hotbar ${fmt(ui?.hotbar ?? null)})`)
+    // M535 s7 (Alex look 12-11: faint ghost text at the top of the bubble, ~x690 y125 in b0): (a) no other element's text shares the
+    // bubble's box (drawn under or over it); (b) with the bubble's own words made transparent, its face is ONE flat colour (nothing of
+    // the page or the world shows through it). b0-behind-bubble.jpg = the same frame with the bubble hidden (what sits behind it).
+    const ghost = await p.evaluate(`(() => {
+      const bb = document.querySelector('[data-talk-bubble]'), b = bb && bb.firstElementChild; if (!b) return null
+      const R = b.getBoundingClientRect(), out = []
+      const alpha = e => { let a = 1; for (let x = e; x && x !== document.documentElement; x = x.parentElement) { const cs = getComputedStyle(x); if (cs.display === 'none' || cs.visibility === 'hidden') return 0; a *= +cs.opacity } return a }
+      for (const e of document.querySelectorAll('body *')) {
+        if (bb.contains(e)) continue
+        const own = [...e.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).map(n => n.textContent.trim()).join(' ')
+        if (!own) continue
+        const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue
+        if (r.right <= R.left || R.right <= r.left || r.bottom <= R.top || R.bottom <= r.top) continue
+        const a = alpha(e); if (a <= 0.001) continue
+        out.push(e.tagName + '"' + own.slice(0, 40) + '" a' + a.toFixed(2) + ' z' + getComputedStyle(e).zIndex + ' @' + [r.left, r.top, r.right, r.bottom].map(v => Math.round(v)).join(','))
+      }
+      return { box: { l: R.left, t: R.top, r: R.right, b: R.bottom }, others: out, bg: getComputedStyle(b).backgroundColor }
+    })()`) as { box: Box; others: string[]; bg: string } | null
+    ok(!!ghost && ghost.others.length === 0, `M535 s7 no other text shares the bubble's box (${JSON.stringify(ghost?.others ?? null)}; bubble bg ${ghost?.bg})`)
+    await p.evaluate(`document.querySelectorAll('[data-talk-bubble]').forEach(e => { e.style.visibility = 'hidden' })`)
+    try { await p.screenshot({ path: `${out}/b0-behind-bubble.jpg`, type: 'jpeg', quality: 82 }) } catch { /* slow frame */ }
+    await p.evaluate(`document.querySelectorAll('[data-talk-bubble]').forEach(e => { e.style.visibility = '' })`)
+    if (ghost) {
+      await p.evaluate(`document.querySelectorAll('[data-talk-bubble] > div, [data-talk-bubble] > div *').forEach(e => { e.style.setProperty('color', 'transparent', 'important') })`)
+      const g = ghost.box, clip = { x: Math.round(g.l + 10), y: Math.round(g.t + 6), width: Math.round(g.r - g.l - 20), height: Math.round(g.b - g.t - 12) }
+      let spread = 999
+      try { const png = await p.screenshot({ type: 'png', clip }) as Buffer; const st = await sharp(png).stats(); spread = Math.max(...st.channels.slice(0, 3).map(c => c.max - c.min)) } catch { /* slow frame */ }
+      await p.evaluate(`document.querySelectorAll('[data-talk-bubble] > div, [data-talk-bubble] > div *').forEach(e => { e.style.removeProperty('color') })`)
+      ok(spread <= 3, `M535 s7 the bubble's face (its words hidden) is one flat colour: nothing shows through it (channel spread ${spread}, max 3)`)
+    }
+    // M535 s7 (after the talk): Esc before the ask = the step not done: the '!' comes back (s6 hid it while the bubble was up) and stays
+    // off the sign, at his door and from the street (shot a4); then E again re-opens his act-4 talk for the legs below
+    await p.keyboard.press('Escape')
+    ok(await waitOk(clk, async () => !(await bubble()), { gameS: 4 }), 'M535 s7 Esc before the ask closes the talk (Hollis still not asked)')
+    await waitGameSeconds(clk, 1.5)
+    await bangOff('after the talk (Esc), at his door')
+    const H2 = await p.evaluate(() => ((window as any).__doorFolk?.all?.() ?? []).find((t: { key: string }) => t.key === 'front:manatech') ?? null) as { x: number; z: number } | null, u2 = H2 && outOf(H2)
+    if (H2 && u2) { await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), H2.x + u2.x * 9, H2.z + u2.z * 9, Math.atan2(u2.x, u2.z)); await waitGameSeconds(clk, 1.5)
+      await lockLook().catch(() => {}); await sleep(700); try { await p.screenshot({ path: `${out}/a4-hollis-shopfront-after-talk.jpg`, type: 'jpeg', quality: 82 }) } catch { /* slow frame */ }
+      await bangOff('after the talk (Esc), 9 m out (a4)') }
+    ok(await atDoor(), "M535 s7 back in reach of Hollis's door")
+    await p.keyboard.press('KeyE')
+    ok(await waitOk(clk, async () => !!(await bubble()), { gameS: 8 }), 'M535 s7 E re-opens his talk')
   }
   // --face: the talk camera aims at his stand spot (door-folk standOf: 0.8 m out, 1.5 m to the door's side; the spine's 'hollis' spot);
   //   step back FACE_BACK m from that spot, out from the wall, so the stand spot sits in front of the shop in frame
