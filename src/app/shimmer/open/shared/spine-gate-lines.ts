@@ -32,6 +32,12 @@ export const STAY_YES = 'Lead on.'
 export const STAY_NO = 'Another time.'
 /** [glade:stay-no] rejoins T13 (the main line) */
 export const STAY_NO_LINE = 'Of course. The gate is past the pond.'
+/** ★ lark 12-11c (SIGNED by Alex 12-11, ALL MAIN, athernyx 020f6ec): Greg's NOT-DONE branch (a goodbye before the Ather ask,
+ *  Spine.parted). (a) T13 plays with NO scene there (T13_SCENE stays the done-path line); (b) glade:stay-no after "Another time.";
+ *  (c) the re-talk opener (seg 'again'). Nobody points at the gate. Test: shared/lines-12-11c.test.ts diffs them vs the canon file. */
+export const T13_SCENE_PARTED: string | null = null
+export const STAY_NO_PARTED = "Of course. There's more to tell when you're ready."
+export const AGAIN_OPENER = 'Back again. Good. I never finished telling you.'
 /** 12-03k 4b.1 [glade:lead] fires once, then the hub's choices (the live Beat 1: greg.b1.choice.a / .b) */
 export const HUB_OPEN = 'Ask what you like, Keeper. I will answer what I can.'
 

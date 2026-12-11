@@ -3,7 +3,7 @@
 // FRONT of all his other talk (lines: shared/spine-gate-lines.ts, signed):
 //   intro  T11 (scene + 2 lines) -> "Where were you bound?" > Gale Haven. -> T12 (2 lines, the arch's scene) -> THE SPLIT
 //   main   > Take care.          -> T13 (2 lines + scene). BETA M549: a goodbye before the tour = Greg NOT done: Spine.parted, the
-//          split stays open, the marker + 'Talk to Greg.' on Greg; a re-talk = seg 'again': T12's last line + THE SPLIT re-offered.
+//          split stays open, the marker + 'Talk to Greg.' on Greg; a re-talk = seg 'again': lark 12-11c's opener + THE SPLIT re-offered.
 //   ask    > What is this place? -> T14 (3 lines + scene) -> glade:stay > Lead on. / > Another time.
 //          Another time. = glade:stay-no -> parted too (M549: never stranded; a re-talk re-offers the split). Lead on. = split 'tour': 12-03k greg.t4.hub.open, then the live
 //          Beat 1 hub (Moglins? / Spirits?, then The Wilds? and Greg sends the keeper to Bonn: glade-greg-talk.ts, unchanged).
@@ -11,7 +11,7 @@
 import type { TalkNode } from '../shared/npc-talk'
 import { ANSWERS } from './greg-talk'
 import type { Spine, Split } from '../shared/spine'
-import { HUB_OPEN, SPLIT_ASK, SPLIT_MAIN, STAY, STAY_NO, STAY_NO_LINE, STAY_YES, T11, T11_SCENE, T12, T12_SCENE, T13, T13_SCENE, T14, T14_SCENE,
+import { AGAIN_OPENER, HUB_OPEN, SPLIT_ASK, SPLIT_MAIN, STAY, STAY_NO, STAY_NO_PARTED, STAY_YES, T11, T11_SCENE, T12, T12_SCENE, T13, T13_SCENE_PARTED, T14, T14_SCENE,
   TAKECARE_BARK, WHERE_ANSWER, WHERE_BOUND } from '../shared/spine-gate-lines'
 
 export type SGregSeg = 'scene' | 'intro' | 'again' | 'main' | 'ask' | 'stay-no' | 'bark' | 'hub'
@@ -51,8 +51,8 @@ export function spineGregNode(c: SGregCursor, act: SGregActs): TalkNode {
     { label: SPLIT_MAIN, pick: () => { act.split('main'); act.go({ seg: 'main', i: 0 }) } },
     { label: SPLIT_ASK, pick: () => act.go({ seg: 'ask', i: 0 }) },
   ]
-  // BETA M549: re-talk after a goodbye before the tour: T12's last line (signed, no new words) with THE SPLIT again, no scene
-  if (c.seg === 'again') return { line: T12[1], options: splitOpts }
+  // BETA M549: re-talk after a goodbye before the tour: lark 12-11c (c) the re-talk opener (signed) with THE SPLIT again, no scene
+  if (c.seg === 'again') return { line: AGAIN_OPENER, options: splitOpts }
   if (c.seg === 'intro') {
     const k = Math.max(0, Math.min(c.i, INTRO.length - 1)), line = INTRO[k]
     const scene = k === INTRO.length - 1 ? T12_SCENE : undefined   // lark 12-10d D3: T11's scene is its own box (seg 'scene')
@@ -62,7 +62,9 @@ export function spineGregNode(c: SGregCursor, act: SGregActs): TalkNode {
   }
   if (c.seg === 'main') {
     const k = Math.max(0, Math.min(c.i, T13.length - 1))
-    return k < T13.length - 1 ? { line: T13[k], options: [more(act, { seg: 'main', i: k })] } : { line: T13[k], scene: T13_SCENE, options: [bye(act)] }
+    // lark 12-11c (a): 'Take care.' here always leaves Greg NOT done (M549 parted: the split only closes on the tour), so T13 plays
+    // with no scene (the done-path T13_SCENE 'The arch brightens.' sent the eye to the gate)
+    return k < T13.length - 1 ? { line: T13[k], options: [more(act, { seg: 'main', i: k })] } : { line: T13[k], scene: T13_SCENE_PARTED ?? undefined, options: [bye(act)] }
   }
   if (c.seg === 'ask') {
     const k = Math.max(0, Math.min(c.i, ASK.length - 1))
@@ -72,7 +74,8 @@ export function spineGregNode(c: SGregCursor, act: SGregActs): TalkNode {
     ] }
     return { line: ASK[k], scene: k === 2 ? T14_SCENE : undefined, options: [more(act, { seg: 'ask', i: k })] }
   }
-  if (c.seg === 'stay-no') return { line: STAY_NO_LINE, options: [bye(act)] }
+  // lark 12-11c (b): 'Another time.' is before the tour too = the not-done branch's stay-no (the done-path STAY_NO_LINE points at the gate)
+  if (c.seg === 'stay-no') return { line: STAY_NO_PARTED, options: [bye(act)] }
   if (c.seg === 'bark') return { line: TAKECARE_BARK, options: [bye(act)] }
   // 'hub': 12-03k 4b.1, once; then the live Beat 1 carries the hub (its re-talk opens on greg.b1.hub.back)
   return { line: HUB_OPEN, options: [

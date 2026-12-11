@@ -26,7 +26,7 @@ import { give, countOf } from './inventory'
 import { gateOpens, throughGate, chooseSplit, metHollis } from './spine'
 import { spineGregStart, spineGregNode, type SGregCursor, type SGregActs } from '../ather/spine-greg'
 import { ANSWERS } from '../ather/greg-talk'
-import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, T12, T12_SCENE, SPLIT_MAIN, SPLIT_ASK, T13, T13_SCENE, TAKECARE_BARK, T14, T14_SCENE, STAY, STAY_YES, STAY_NO, STAY_NO_LINE, HUB_OPEN } from './spine-gate-lines'
+import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, T12, T12_SCENE, SPLIT_MAIN, SPLIT_ASK, T13, T13_SCENE, TAKECARE_BARK, T14, T14_SCENE, STAY, STAY_YES, STAY_NO, STAY_NO_LINE, HUB_OPEN, AGAIN_OPENER, STAY_NO_PARTED } from './spine-gate-lines'
 
 let fails = 0, n = 0
 const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log(`✗ ${m}`) } }
@@ -324,16 +324,16 @@ if (existsSync(CANON_K)) {
   }
   const main = walk(g, [WHERE_ANSWER, SPLIT_MAIN])
   ok(main.lines.join('|') === ['' /* lark 12-10d D3: T11's scene alone, a narrator box */, ...T11, WHERE_BOUND, ...T12, ...T13].join('|'), 'S4 main: T11, where bound, T12, T13 in order')
-  ok(main.scenes.join('|') === [T11_SCENE, T12_SCENE, T13_SCENE].join('|'), 'S4 main: the three scenes')
+  ok(main.scenes.join('|') === [T11_SCENE, T12_SCENE].join('|'), 'S4 main: T11 + T12 scenes; lark 12-11c (a) no T13 scene on the not-done branch')
   // BETA M549 (Alex 12-11): 'Take care.' before the ask = Greg NOT done: parted, split still open, marker on Greg, 'Talk to Greg.'
   ok(main.s.split === null && main.s.parted && spineTarget(main.s) === 'greg', 'M549 Take care.: parted, the split stays open, marker on Greg (was split=main, greg-gate: a dead end)')
   const re = spineGregStart(main.s), reN = re && spineGregNode(re, { go: () => {}, split: () => {}, hub: () => {}, hubLabels: { a: '', b: '' } })
-  ok(re?.seg === 'again' && reN!.line === T12[1] && !reN!.scene && reN!.options.map(o => o.label).join('|') === [SPLIT_MAIN, SPLIT_ASK].join('|'), 'M549 a re-talk re-offers THE SPLIT (T12 last line, Take care. / What is this place?)')
+  ok(re?.seg === 'again' && reN!.line === AGAIN_OPENER && !reN!.scene && reN!.options.map(o => o.label).join('|') === [SPLIT_MAIN, SPLIT_ASK].join('|'), 'M549 a re-talk re-offers THE SPLIT (lark 12-11c (c) opener, Take care. / What is this place?)')
   ok(chooseSplit(main.s, 'main') === main.s, 'M549 a second goodbye changes nothing')
   const back = walk(main.s, [SPLIT_ASK, STAY_YES, 'Spirits?'])
-  ok(back.lines.join('|') === [T12[1], ...T14, STAY, HUB_OPEN].join('|') && back.s.split === 'tour' && back.hub === 'spirits' && spineTarget(back.s) === 'tour' && spineQuest(back.s) === null, 'M549 re-talk > What is this place? > Lead on.: the same tour state as the normal path')
+  ok(back.lines.join('|') === [AGAIN_OPENER, ...T14, STAY, HUB_OPEN].join('|') && back.s.split === 'tour' && back.hub === 'spirits' && spineTarget(back.s) === 'tour' && spineQuest(back.s) === null, 'M549 re-talk > What is this place? > Lead on.: the same tour state as the normal path')
   ok(chooseSplit(back.s, 'main') === back.s, 'S4 the split is answered once (tour)')
-  ok(walk(main.s, [SPLIT_MAIN]).s.parted && walk(main.s, [SPLIT_MAIN]).lines.join('|') === [T12[1], ...T13].join('|'), 'M549 Take care. again: T13 again, still parted (never stranded)')
+  ok(walk(main.s, [SPLIT_MAIN]).s.parted && walk(main.s, [SPLIT_MAIN]).lines.join('|') === [AGAIN_OPENER, ...T13].join('|') && !walk(main.s, [SPLIT_MAIN]).scenes.length, 'M549 Take care. again: T13 again, still parted (never stranded)')
   const old = parseSpine({ ...g, split: 'main' })!
   ok(old.split === null && old.parted && spineTarget(old) === 'greg' && spineGregStart(old)?.seg === 'again', 'M549 an old save with split=main loads parted (un-stranded)')
   ok(!parseSpine(JSON.parse(JSON.stringify(g)))!.parted && parseSpine(JSON.parse(JSON.stringify(main.s)))!.parted, 'M549 parted survives the save')
@@ -342,14 +342,14 @@ if (existsSync(CANON_K)) {
   ok(tour.scenes.includes(T14_SCENE) && tour.s.split === 'tour' && tour.hub === 'spirits', 'S4 Lead on: split=tour, the hub hands into the live Beat 1 (Spirits?)')
   ok(spineTarget(tour.s) === 'tour' && spineGregStart(tour.s) === null, 'S4 tour sub-state: the live Beat 1 + tour lead (no spine spot, no spine talk)')
   const no = walk(g, [WHERE_ANSWER, SPLIT_ASK, STAY_NO])
-  ok(no.lines[no.lines.length - 1] === STAY_NO_LINE && no.s.split === null && no.s.parted && spineTarget(no.s) === 'greg', 'M549 Another time.: parted too (was split=main: the same dead end)')
+  ok(no.lines[no.lines.length - 1] === STAY_NO_PARTED && no.s.split === null && no.s.parted && spineTarget(no.s) === 'greg', 'M549 Another time.: parted too (was split=main: the same dead end); lark 12-11c (b) stay-no')
   // M536 (walk 4 N1) tracker never blank after the goodbye; M549: it points back at Greg (signed quest.b1.step.greg), not the arch
   ok(spineQuest(g) === null && spineQuest(main.s) === ACT4_QUEST_GREG && spineQuest(no.s) === ACT4_QUEST_GREG && spineQuest(tour.s) === null, 'M549 parted: quest line = Talk to Greg.; before the split / on the tour none')
   ok(ACT4_QUEST_GREG === gladeLineText('quest.b1.step.greg'), 'M549 Talk to Greg. = the signed quest.b1.step.greg word for word')
   ok(parseSpine(JSON.parse(JSON.stringify(tour.s)))!.split === 'tour' && parseSpine({ ...tour.s, split: 'x' })!.split === null && parseSpine(JSON.parse(JSON.stringify(g)))!.glade, 'S4 glade + split survive the save')
   ok(spineAt(5).glade && spineAt(5).split === 'tour', 'S4 spinejump past act 4 = through the gate, on the tour')
   // Greg never names Kael in act 4 (G6); Ather side: no em dashes, no semicolons
-  const all = [T11_SCENE, ...T11, WHERE_BOUND, WHERE_ANSWER, ...T12, T12_SCENE, SPLIT_MAIN, SPLIT_ASK, ...T13, T13_SCENE, TAKECARE_BARK, ...T14, T14_SCENE, STAY, STAY_YES, STAY_NO, STAY_NO_LINE, HUB_OPEN]
+  const all = [T11_SCENE, ...T11, WHERE_BOUND, WHERE_ANSWER, ...T12, T12_SCENE, SPLIT_MAIN, SPLIT_ASK, ...T13, T13_SCENE, TAKECARE_BARK, ...T14, T14_SCENE, STAY, STAY_YES, STAY_NO, STAY_NO_LINE, HUB_OPEN, AGAIN_OPENER, STAY_NO_PARTED]
   ok(all.every(l => !/Kael|—|;/.test(l)), 'S4 no Kael, no em dash, no semicolon')
   if (existsSync(CANON)) {
     const md = readFileSync(CANON, 'utf8'), act4 = md.slice(md.indexOf('## ACT 4'), md.indexOf('## Counts'))

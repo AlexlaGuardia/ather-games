@@ -12,9 +12,9 @@ import { passBirthKit } from './lib/birth-kit.mts'
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { GO_ON } from '../src/app/shimmer/open/ather/spine-greg'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
-import { T11_SCENE, T11, WHERE_ANSWER, T12, SPLIT_MAIN, SPLIT_ASK, T13, T14, STAY, STAY_YES, HUB_OPEN } from '../src/app/shimmer/open/shared/spine-gate-lines'
+import { T11_SCENE, T11, WHERE_ANSWER, T12, SPLIT_MAIN, SPLIT_ASK, T13, T14, STAY, STAY_YES, STAY_NO, HUB_OPEN, AGAIN_OPENER, STAY_NO_PARTED } from '../src/app/shimmer/open/shared/spine-gate-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m549-s1-2026-12-11'); mkdirSync(out, { recursive: true })
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m549-s2-2026-12-11'); mkdirSync(out, { recursive: true })
 const TALK_TO_GREG = GLADE_LINES['quest.b1.step.greg'].text   // the signed line the fix shows (no new words)
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
@@ -63,7 +63,8 @@ try {
   await shot('a-split.png')
   // GOODBYE first, before the Ather ask
   await pick(SPLIT_MAIN); ok((await hear(T13[0])) === T13[0], 'Take care. -> T13')
-  await pick(ANSWERS.more); await hear(T13[1]); await pick(ANSWERS.bye)
+  await pick(ANSWERS.more); ok((await hear(T13[1])) === T13[1] && (await scene()) === '', `lark 12-11c (a): T13 line 2, no scene on the not-done branch ("${await scene()}")`)
+  await pick(ANSWERS.bye)
   const s1 = await S()
   ok(s1?.split !== 'main' && s1?.split === null, `Greg not done: the split stays open (split ${s1?.split}, parted ${s1?.parted})`)
   ok(await poll(async () => (await T()) === 'greg', 4000), `the marker stays on Greg (target ${await T()})`)
@@ -72,9 +73,17 @@ try {
   await sleep(1200); await shot('b-after-goodbye-talk-to-greg.png')
   // talk again: the ask is re-offered
   await A('open', 'greg')
-  ok((await hear(T12[1])) === T12[1], `a re-talk: T12's last line again ("${await bubble()}")`)
+  ok((await hear(AGAIN_OPENER)) === AGAIN_OPENER && (await scene()) === '', `lark 12-11c (c): the re-talk opener ("${await bubble()}")`)
   ok(JSON.stringify(await opts()) === JSON.stringify([SPLIT_MAIN, SPLIT_ASK]), `a re-talk re-offers THE SPLIT: ${JSON.stringify(await opts())}`)
   await shot('c-retalk-split.png')
+  // lark 12-11c (b): What is this place? > Another time. = the branch's stay-no, still not done; then a re-talk again
+  ok(await pick(SPLIT_ASK), 'What is this place?')
+  await hear(T14[0]); await pick(ANSWERS.more); await hear(T14[1]); await pick(ANSWERS.more); await hear(T14[2]); await pick(ANSWERS.more)
+  ok((await hear(STAY)) === STAY && await pick(STAY_NO), 'glade:stay > Another time.')
+  ok((await hear(STAY_NO_PARTED)) === STAY_NO_PARTED, `lark 12-11c (b): stay-no on the branch ("${await bubble()}")`)
+  await shot('c2-another-time.png'); await pick(ANSWERS.bye)
+  ok((await S())?.split === null && (await S())?.parted === true && await poll(async () => (await T()) === 'greg', 4000), 'Another time.: still not done, marker on Greg')
+  await A('open', 'greg'); ok((await hear(AGAIN_OPENER)) === AGAIN_OPENER, 'a re-talk after Another time.: the opener again')
   ok(await pick(SPLIT_ASK), 'What is this place?')
   ok((await hear(T14[0])) === T14[0], 'T14 line 1'); await pick(ANSWERS.more); await hear(T14[1]); await pick(ANSWERS.more); await hear(T14[2]); await pick(ANSWERS.more)
   ok((await hear(STAY)) === STAY, 'glade:stay')

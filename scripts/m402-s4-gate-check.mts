@@ -19,7 +19,7 @@ import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { GO_ON } from '../src/app/shimmer/open/ather/spine-greg'   // lark 12-10d D3: the T11 scene box's go-on
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 import { ACT4_QUEST_GREG } from '../src/app/shimmer/open/shared/act4-hollis-lines'   // BETA M549 (was M536's ACT4_QUEST_ARCH)
-import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, T12, T12_SCENE, SPLIT_MAIN, SPLIT_ASK, T13, T13_SCENE, T14, T14_SCENE, STAY, STAY_YES, STAY_NO, HUB_OPEN, GATE_PROMPT } from '../src/app/shimmer/open/shared/spine-gate-lines'
+import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, T12, T12_SCENE, SPLIT_MAIN, SPLIT_ASK, T13, T13_SCENE, T14, T14_SCENE, STAY, STAY_YES, STAY_NO, HUB_OPEN, GATE_PROMPT, AGAIN_OPENER } from '../src/app/shimmer/open/shared/spine-gate-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s4-2026-12-04'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -120,7 +120,7 @@ try {
   const snap = await p.evaluate(() => JSON.stringify(Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))))
   // MAIN
   await pick(SPLIT_MAIN); ok((await hear(T13[0])) === T13[0], 'Take care. -> T13 line 1')
-  await pick(ANSWERS.more); ok((await hear(T13[1])) === T13[1] && (await scene()) === T13_SCENE, 'T13 line 2 + scene')
+  await pick(ANSWERS.more); ok((await hear(T13[1])) === T13[1] && (await scene()) === '' && T13_SCENE.length > 0, 'T13 line 2, no scene (lark 12-11c (a): the goodbye before the ask leaves Greg not done)')
   await shot('d-t13-main.png')
   ok((await S())?.split === null && (await S())?.parted === true && (await T()) === 'greg', `M549: Greg not done: split open, parted, marker on Greg (${await T()})`)
   // BETA M536 (walk 4 N1): the quest line was blank here for 30+ s; now it is up (and the marker on) within 2 s of the talk closing
@@ -136,7 +136,7 @@ try {
   ok(q536.includes(ACT4_QUEST_GREG), `M536/M549: the quest line within 2 s of the talk closing: "${q536}" (${Date.now() - t536} ms)`)
   ok(b536 === 'spine:greg', 'the \'!\' + trail points at Greg (M549; M536: within the same 2 s)')
   await dismissStartCard(p).catch(() => false); await sleep(1500); await shot('e-marker-greg.png')
-  await A('open', 'greg'); ok((await hear(T12[1])) === T12[1] && JSON.stringify(await opts()) === JSON.stringify([SPLIT_MAIN, SPLIT_ASK]), 'M549: a re-talk re-offers THE SPLIT')
+  await A('open', 'greg'); ok((await hear(AGAIN_OPENER)) === AGAIN_OPENER && JSON.stringify(await opts()) === JSON.stringify([SPLIT_MAIN, SPLIT_ASK]), 'M549: a re-talk (lark 12-11c (c) opener) re-offers THE SPLIT')
   await p.keyboard.press('Escape'); await sleep(800)
   // the split again, the other branch
   await p.evaluate((s: string) => { localStorage.clear(); for (const [k, v] of Object.entries(JSON.parse(s) as Record<string, string>)) localStorage.setItem(k, v) }, snap)
