@@ -27,6 +27,8 @@ const BODY = process.argv.includes('--body')
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
 const errs: string[] = []
+type Box = { l: number; r: number; t: number; b: number }
+const over = (a: Box, b: Box | null) => !!b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b   // M535 s6: two screen boxes share any area
 const waitFor = async (c: Clock, pred: () => Promise<boolean>, o: { gameS: number }) => (await waitFor0(c, pred, o)).ok
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
 try {
@@ -121,6 +123,25 @@ try {
     const a = await ang()
     ok(a < 20, `M535 s4 the talk camera points at him (${a.toFixed(1)} deg off his face)`)
     await shot('b0-hollis-talk-from-door.jpg')
+    // M535 s6 (s5 shot: the '!', HOLLIS and the bubble sat over 'THE MAN..CH SHOP'): in the talk view the sign's words box (its 4 corners
+    // projected) is not overlapped by the '!' (when drawn), his nameplate or the bubble (DOM rects)
+    // (a STRING evaluate: tsx wraps named inner functions in __name(), which the page has not got)
+    const ui = await p.evaluate(`(() => {
+      const w = window, D = w.__drive, sc = w.__hollisShop && w.__hollisShop.signCorners
+      const box = pts => ({ l: Math.min(...pts.map(q => q.x)), r: Math.max(...pts.map(q => q.x)), t: Math.min(...pts.map(q => q.y)), b: Math.max(...pts.map(q => q.y)) })
+      if (!sc || !D || !D.toScreen) return null
+      const sign = box(sc.map(c => D.toScreen(c[0], c[1], c[2])))
+      const dom = sel => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom } }
+      const q = w.__questBang, s = (q && q.scale) || 1
+      const bang = q && q.on && q.shown ? box([-0.21, 0.21].flatMap(d => [-0.17, 0.89].flatMap(h => [D.toScreen(q.x + d * s, q.y + h * s, q.z), D.toScreen(q.x, q.y + h * s, q.z + d * s)]))) : null
+      return { sign, bang, name: dom('[data-talk-name]'), bubble: dom('[data-talk-bubble] > div'), hotbar: dom('[data-hud="hotbar"]') }
+    })()`) as { sign: Box; bang: Box | null; name: Box | null; bubble: Box | null; hotbar: Box | null } | null
+    const fmt = (b: Box | null) => (b ? `${b.l.toFixed(0)}..${b.r.toFixed(0)} x ${b.t.toFixed(0)}..${b.b.toFixed(0)}` : 'none')
+    ok(!!ui, `M535 s6 the sign's words box projects in the talk view (${ui ? fmt(ui.sign) : 'no hook'})`)
+    if (ui) for (const k of ['bang', 'name', 'bubble'] as const) ok(!over(ui.sign, ui[k]), `M535 s6 talk view: the ${k === 'bang' ? "'!'" : k === 'name' ? 'nameplate' : 'bubble'} is off the sign's words (${fmt(ui[k])} vs sign ${fmt(ui.sign)})`)
+    ok(!!ui?.name && !!ui?.bubble, 'M535 s6 his nameplate + bubble are up in the talk view')
+    // ...and moving them off the sign did not push them off the screen's top or under the hotbar (an anchor over his stand spot rode up onto the compass)
+    ok(!!ui?.bubble && ui.bubble.t >= 40 && !over(ui.bubble, ui.hotbar) && !!ui.name && !over(ui.name, ui.hotbar), `M535 s6 the bubble sits on screen, under the compass, off the hotbar (${fmt(ui?.bubble ?? null)} vs hotbar ${fmt(ui?.hotbar ?? null)})`)
   }
   // --face: the talk camera aims at his stand spot (door-folk standOf: 0.8 m out, 1.5 m to the door's side; the spine's 'hollis' spot);
   //   step back FACE_BACK m from that spot, out from the wall, so the stand spot sits in front of the shop in frame

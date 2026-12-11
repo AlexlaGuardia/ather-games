@@ -1,9 +1,9 @@
 // M535 s3: Hollis's shopfront layout. Run: npx tsx src/app/shimmer/open/continent/hollis-shop.test.ts
 import { readFileSync } from 'node:fs'
-import { hollisShopOn, hollisShopAtDoor, HOLLIS_SIGN_TEXT, SIGN_Y, STEP_H } from './hollis-shop'
+import { hollisShopOn, hollisShopAtDoor, signCorners, HOLLIS_SIGN_TEXT, SIGN_Y, STEP_H, TALK_OVER_SIGN } from './hollis-shop'
 import { folkCasingAt, FOLK_CASING, FOLK_FRAME, FOLK_WORK } from '../shared/folk-figure'
 import { FRONT_SHOPS } from '../business/doors'
-import { standOf, talkerOf, HOLLIS_DOOR } from './door-folk'
+import { standOf, talkerOf, talkAnchorOf, headOf, HOLLIS_DOOR } from './door-folk'
 import type { Foundation } from '../../world/nyx-foundations'
 const SIGN_W_H = 2.6 * 0.3125
 let pass = 0; const fails: string[] = []
@@ -40,6 +40,14 @@ ok(cx - FOLK_CASING.R > desk.x - desk.hv && cx + FOLK_CASING.R < desk.x + desk.h
 ok(L.sign.at[1] - SIGN_W_H / 2 > S.at[1] + 1.95, 'the board hangs clear over his head')
 ok(L.parts.every(p => Math.abs(p.at[2] - S.at[2]) > FOLK_CASING.R + 0.12), 'the counter parts leave the middle (where his casing rests) clear')
 
+// M535 s6 (s5 talk shot: HOLLIS + the bubble sat over 'THE MAN..CH SHOP'): his bubble anchor sits on the sign's centre (within
+// TALK_CLAIM_R of him, so npc-face still turns HIM) at its top edge + TALK_OVER_SIGN, i.e. above the words; the 4 sign corners bound the words box
+const Tk = L.talk!, C = signCorners(L.sign)
+ok(!!Tk && Math.abs(Tk[0] - L.sign.at[0]) < 1e-9 && Math.abs(Tk[2] - L.sign.at[2]) < 1e-9 && Math.hypot(Tk[0] - S.at[0], Tk[2] - S.at[2]) < 1.6, `his talk anchor is on the sign's plane, within npc-face's claim of him (${Tk} vs ${S.at})`)
+ok(!!Tk && Math.abs(Tk[1] - (L.sign.at[1] + SIGN_W_H / 2 + TALK_OVER_SIGN)) < 1e-9 && TALK_OVER_SIGN > 0 && TALK_OVER_SIGN < 0.2, `...just above the words' top edge (on its frame, not up the screen) (${Tk?.[1]} vs top ${L.sign.at[1] + SIGN_W_H / 2})`)
+ok(C.length === 4 && Math.abs(Math.max(...C.map(q => q[1])) - (L.sign.at[1] + SIGN_W_H / 2)) < 1e-9 && Math.abs(Math.min(...C.map(q => q[1])) - (L.sign.at[1] - SIGN_W_H / 2)) < 1e-9, 'sign corners: the board face top..bottom')
+ok(C.every(q => Math.abs(q[0] - L.sign.at[0]) < 1e-9) && Math.abs(Math.abs(C[0][2] - C[1][2]) - 2.6) < 1e-9, `sign corners: across the board, along its face (${JSON.stringify(C)})`)
+ok(hollisShopAtDoor({ key: HOLLIS_DOOR, name: 'x', b: { x: 10, z: 10 }, at: { x: 10, y: 3, z: 14 } } as never).talk === null && talkAnchorOf({ heightAt: () => 0 }, { key: HOLLIS_DOOR, name: 'x', b: { x: 10, z: 10 }, at: { x: 10, y: 3, z: 14 } } as never, standOf({ key: HOLLIS_DOOR, name: 'x', b: { x: 10, z: 10 }, at: { x: 10, y: 3, z: 14 } } as never), false).y === headOf(standOf({ key: HOLLIS_DOOR, name: 'x', b: { x: 10, z: 10 }, at: { x: 10, y: 3, z: 14 } } as never)).y, 'no desk / no pads: his bubble over his head as ever')
 // no foundation: the sign alone at the door, set back toward the building, facing out; Hollis (standOf) stays in front of it
 const d = { key: HOLLIS_DOOR, name: 'x', b: { x: 10, z: 10 }, at: { x: 10, y: 3, z: 14 } }
 const A = hollisShopAtDoor(d), t = standOf(d as never)

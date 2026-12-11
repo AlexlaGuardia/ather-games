@@ -18,6 +18,13 @@ export const bangScale = (dist: number) => Math.min(BANG_MAX_SCALE, Math.max(1, 
 export const BANG_SHOW = 50, BANG_FADE = 8
 export const bangAlpha = (dist: number) => Math.min(1, Math.max(0, (BANG_SHOW - dist) / BANG_FADE))
 
+/** M535 s6 (Hollis's act-4 talk: the '!' stood over his shop sign's words): while a talk bubble is up (npc-face talkAt) within
+ *  BANG_TALK_R m (x/z) of the '!' spot, the '!' steps aside: you found who it pointed at, and it would sit over them (and their sign)
+ *  in the talk view. It comes back when the bubble goes (the step not done yet). The tutorial already does this beat by beat
+ *  (its talk beats carry guide 'none'); this covers every talk the spine's trail points at. */
+export const BANG_TALK_R = 3
+export const bangTalkHides = (spot: { x: number; z: number }, talk: { x: number; z: number } | null) => !!talk && Math.hypot(talk.x - spot.x, talk.z - spot.z) < BANG_TALK_R
+
 export function bangSpot(entries: readonly JournalEntry[], zone: Zone): { x: number; z: number } | null {
   const e = entries.find(x => x.id === FIRST_STEPS_ID && !x.struck)
   if (!e) return null

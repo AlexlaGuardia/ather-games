@@ -48,6 +48,13 @@ export function talkerOf(R: Pick<Region, 'heightAt'>, d: Parameters<typeof found
 }
 /** The talk bubble's anchor: over the talker's head. */
 export const headOf = (t: Talker) => ({ x: t.x, y: t.y + FOLK_HEIGHT + 0.45, z: t.z })
+/** M535 s6: Hollis's bubble anchor: over his sign (hollis-shop.ts talk), not over his head where the bubble + nameplate covered its
+ *  words; with no desk (or anyone else) = headOf. 0.65 m behind him (inside npc-face TALK_CLAIM_R), so the figure under it is still his. */
+export function talkAnchorOf(R: Pick<Region, 'heightAt'>, d: Parameters<typeof foundationCached>[0] & Pick<Door, 'key' | 'b' | 'at' | 'name'>, t: Talker, pads = nyxClearOn() && nyxPadsOn()): { x: number; y: number; z: number } {
+  if (d.key !== HOLLIS_DOOR || !pads) return headOf(t)
+  const f = foundationCached(d, R.heightAt), a = f && hollisShopOn(f)?.talk
+  return a ? { x: a[0], y: a[1], z: a[2] } : headOf(t)
+}
 /** Where the talk camera looks: the talker's face (the bubble sits above it; aiming at the bubble put the face at the frame's foot). */
 export const faceOf = (t: Talker) => ({ x: t.x, y: t.y + FOLK_EYE_Y, z: t.z })
 

@@ -71,7 +71,7 @@ import { useRepair, getRepair, putRepair } from '../shared/ship-repair-store'
 import { ACT4_HOLLIS_SCENE, ACT4_HOLLIS_ASK, ACT4_HOLLIS_TALK, ACT4_HOLLIS_BARK, act4Hollis } from '../shared/act4-hollis-lines'   // M523 s3
 import { smithTalk, templeTalk, beatTalk } from './door-talk'
 import { DoorFolk } from './door-folk-scene'
-import { standOf, headOf, faceOf, talkerOf } from './door-folk'
+import { standOf, headOf, faceOf, talkerOf, talkAnchorOf } from './door-folk'
 import { useOpenMultiplayer, RemoteKeepers, OPEN_CONTINENT } from '../shared/open-mp'
 import { OpenSocial } from '../shared/play-together'
 import { CrucibleQueue } from '../ather/crucible-queue-view'   // BETA M493 s7b
@@ -1086,6 +1086,8 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       rush: () => ({ ...rush.current }), rushFill: (m: number) => { rush.current.meter = Math.max(0, Math.min(1, m)) },   // M326 (drive-check)
       camAt: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
       camDir: () => { const v = camera.getWorldDirection(new THREE.Vector3()); return { x: v.x, y: v.y, z: v.z } },   // M535 s4 (m523 --body: the talk camera points at Hollis)
+      toScreen: (x: number, y: number, z: number) => { const v = new THREE.Vector3(x, y, z).project(camera), r = gl.domElement.getBoundingClientRect()   // M535 s6: a world point in CSS px (m523 --body: the talk UI off his sign)
+        return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, front: v.z < 1 } },
       state: () => ({ ...car.current, ...bodySpeeds(car.current), slip: slipAngle(car.current), road: nearestRoad(R, car.current.x, car.current.z).d }),
       tp: (x: number, z: number, yaw = 0, speed = 0) => place(x, z, yaw, speed),
       place: (id: string, speed = 0) => {
@@ -1839,11 +1841,11 @@ function ContinentRideGame() {
     if (key === 'front:manatech') {   // M108 s1: Hollis talks (every keeper since M498 s3)
       const step = repairStep(getShipRepairFlag(), getRepair()), st = R ? talkerOf(R, d) : standOf(d), sp0 = spineNow0()   // M535 s4: the camera turns to him behind his counter
       // M523 s3 (lark 12-10c, signed): a newborn on act 4 with the order off: his act-4 talk (once, line 4 = metHollis), then the bark
-      const a4 = act4Hollis(sp0, step)
-      if (a4) { setTalk({ key, name: HOLLIS_NAME, at: headOf(st), face: faceOf(st), hollis: { phase: a4 === 'talk' ? 'act4' : 'act4bark', i: 0 } }); return }
+      const a4 = act4Hollis(sp0, step), hAt = R ? talkAnchorOf(R, d, st) : headOf(st)   // M535 s6: his bubble over his sign, off its words
+      if (a4) { setTalk({ key, name: HOLLIS_NAME, at: hAt, face: faceOf(st), hollis: { phase: a4 === 'talk' ? 'act4' : 'act4bark', i: 0 } }); return }
       if (sp0) { const n = metHollis(sp0); if (n !== sp0) putSpine(n) }   // M523 F4: the order open (his shop scenes): the door = the step
       const phase = step === 'open' ? 'first' : step === 'quoted' ? (ledgerRef.current.marks >= CELL_HOUSING_PRICE ? 'counter' : 'short') : 'idle'
-      setTalk({ key, name: HOLLIS_NAME, at: headOf(st), face: faceOf(st), hollis: { phase, i: 0 } }); return
+      setTalk({ key, name: HOLLIS_NAME, at: hAt, face: faceOf(st), hollis: { phase, i: 0 } }); return
     }
     // the Co. clerk (business/co-lines.ts, signed 11-18): the greeting once per garden, then a flavour line per visit
     let co: { greet: number | null; visit: number } = { greet: null, visit: 0 }

@@ -7,7 +7,8 @@ import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { getJournal, type Zone } from './shared/journal'
-import { BANG_Y, bangAlpha, bangScale, bangSpot } from './shared/quest-bang'
+import { BANG_Y, bangAlpha, bangScale, bangSpot, bangTalkHides } from './shared/quest-bang'
+import { talkAt } from './shared/npc-face'   // M535 s6: a talk with whoever it points at = the '!' steps aside
 import { markDrawn, tutGuide } from './shared/tut-guide'
 import { play as sfx } from './shared/sfx'   // M339: quest-bang   // BETA M251 s2: the director says where (and whether)
 
@@ -39,12 +40,14 @@ export function QuestBang({ zone, ground }: { zone: Zone; ground: (x: number, z:
     if (at && (!was || Math.hypot(at.x - was.x, at.z - was.z) > 8)) rung.current = false
     if (!at) { o.visible = false; w.__questBang = { on: false, zone }; return }
     // on = the director's '!' spot is armed; shown = it is drawn (the keeper is within BANG_SHOW m). The compass points from further off.
-    const t = clock.elapsedTime, dist = Math.hypot(at.x - camera.position.x, at.z - camera.position.z), s = bangScale(dist), a = bangAlpha(dist)
+    const talk = bangTalkHides(at, talkAt())   // M535 s6: the bubble is up over who it points at: hidden (on stays true: the step is not done)
+    if (talk) markDrawn('bang', false)
+    const t = clock.elapsedTime, dist = Math.hypot(at.x - camera.position.x, at.z - camera.position.z), s = bangScale(dist), a = talk ? 0 : bangAlpha(dist)
     const y = ground(at.x, at.z) + BANG_Y + (still ? 0 : Math.sin(t * 2.2) * 0.12)
     if (a > 0 && !rung.current) { rung.current = true; sfx('quest-bang') }
     mats.face.opacity = a; mats.rim.opacity = a
     o.visible = a > 0; o.position.set(at.x, y, at.z); o.scale.setScalar(s); o.rotation.y = still ? Math.atan2(camera.position.x - at.x, camera.position.z - at.z) : t * 1.4
-    w.__questBang = { on: true, shown: a > 0, alpha: +a.toFixed(2), dist: +dist.toFixed(1), zone, x: at.x, y, z: at.z, scale: s }
+    w.__questBang = { on: true, shown: a > 0, talk, alpha: +a.toFixed(2), dist: +dist.toFixed(1), zone, x: at.x, y, z: at.z, scale: s }
   })
   return (
     <group ref={g} visible={false} renderOrder={9}>

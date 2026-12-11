@@ -20,6 +20,9 @@ export const SIGN_W = 2.6, SIGN_Y = 2.75, SIGN_BACK = 0.9
  *  rests ON the counter top (DESK_H 1.05) instead of under it: STEP_H lifts it there. STAND_BEHIND = his feet behind the desk's back
  *  edge (m): the casing (~0.39..0.59 m ahead of him) lies over the desk top, his leaning torso clears the edge (~0.22 m ahead). */
 export const STAND_BEHIND = 0.25, STEP_H = 0.34, STEP_W = 0.7, STEP_D = 0.55
+/** M535 s6: how far over the board's top edge (m) his talk bubble's anchor sits: the nameplate's foot on the board's 0.08 m frame, the
+ *  words clear below it (0.14 lifted the bubble's top-left corner onto the hotbar in the 1280 talk view) */
+export const TALK_OVER_SIGN = 0.06
 export type V3 = [number, number, number]
 export interface HollisShopLayout {
   /** the board's centre, its turn (rotation.y: the board's face, local +z, looks down f to the street) */
@@ -33,6 +36,10 @@ export interface HollisShopLayout {
   /** M535 s4: the step under him (its centre on the pad, its height), and the counter's top centre (checks: he is at it) */
   step: { at: V3; h: number } | null
   counter: V3 | null
+  /** M535 s6: his talk bubble's anchor (the bottom of his nameplate): on the sign's own plane (0.65 m behind him, inside npc-face's
+   *  TALK_CLAIM_R so the figure under it is still his), just ABOVE its top edge: the bubble + HOLLIS sit on top of the board, off its
+   *  words, from any distance (the sign is ~0.3 m above his head: no room under it). Over his stand spot it rode ~0.5 m too high. */
+  talk: V3 | null
 }
 
 type Frame = Pick<Foundation, 'ex' | 'ez' | 'fx' | 'fz'>
@@ -55,7 +62,15 @@ export function hollisShopOn(f: Foundation): HollisShopLayout | null {
     stand: { at: at(0, -(desk.hv + STAND_BEHIND), f.top + STEP_H), yaw: rotY },
     step: { at: at(0, -(desk.hv + STAND_BEHIND), f.top), h: STEP_H },
     counter: at(0, 0, desk.y1),
+    talk: at(0, back, f.top + SIGN_Y + SIGN_W * 0.3125 / 2 + TALK_OVER_SIGN),
   }
+}
+
+/** M535 s6: the board's four world corners (its face, the words' box: SIGN_W × 0.3125·SIGN_W), for the talk-view check that nothing
+ *  of the talk UI (the '!', his nameplate, the bubble) sits over the words. Order: top-left, top-right, bottom-right, bottom-left. */
+export function signCorners(sign: HollisShopLayout['sign']): V3[] {
+  const hw = SIGN_W / 2, hh = (SIGN_W * 0.3125) / 2, c = Math.cos(sign.rotY), s = Math.sin(sign.rotY)   // local +x -> (cos, 0, -sin)
+  return ([[-hw, hh], [hw, hh], [hw, -hh], [-hw, -hh]] as const).map(([u, v]): V3 => [sign.at[0] + c * u, sign.at[1] + v, sign.at[2] - s * u])
 }
 
 /** no foundation: the sign alone, at the door step set back toward the building (`b` = the building's centre) */
@@ -63,5 +78,5 @@ export function hollisShopAtDoor(d: { at: { x: number; y: number; z: number }; b
   const dx = d.at.x - d.b.x, dz = d.at.z - d.b.z, l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l
   const F = { ex: -fz, ez: fx, fx, fz }, rotY = rotOf(F), half = SIGN_W / 2 - 0.1
   const at = (u: number, v: number, y: number): V3 => [d.at.x + F.ex * u + F.fx * v, y, d.at.z + F.ez * u + F.fz * v]
-  return { sign: { at: at(0, -1.2, d.at.y + SIGN_Y), rotY }, posts: [-half, half].map(u => ({ at: at(u, -1.26, d.at.y), h: SIGN_Y + 0.38 })), parts: [], stand: null, step: null, counter: null }
+  return { sign: { at: at(0, -1.2, d.at.y + SIGN_Y), rotY }, posts: [-half, half].map(u => ({ at: at(u, -1.26, d.at.y), h: SIGN_Y + 0.38 })), parts: [], stand: null, step: null, counter: null, talk: null }
 }

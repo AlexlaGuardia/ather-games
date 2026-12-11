@@ -1,7 +1,7 @@
 // Run: npx tsx src/app/shimmer/open/shared/quest-bang.test.ts
 // BETA M212: the tutorial '!' stands over the CURRENT First Steps target in this zone, one at a time, moves with the step, none after.
 import { readFileSync } from 'fs'
-import { bangSpot, bangScale, bangAlpha, BANG_MAX_SCALE, BANG_SHOW, BANG_FADE } from './quest-bang'
+import { bangSpot, bangScale, bangAlpha, bangTalkHides, BANG_TALK_R, BANG_MAX_SCALE, BANG_SHOW, BANG_FADE } from './quest-bang'
 import { firstStepsEntries, type FirstStepsWorld } from '../ather/first-steps'
 import { freshTut, legacyTut } from '../ather/glade-tutorial'
 let pass = 0, fail = 0
@@ -42,5 +42,9 @@ ok(/o\.visible = a > 0/.test(qb) && /mats\.face\.opacity = a; mats\.rim\.opacity
 // it sits WITH the glare + trail: QuestGuide draws it, and keeps its own trail
 const qg = readFileSync(new URL('../quest-guide.tsx', import.meta.url), 'utf8')
 ok(qg.includes('<QuestBang zone={zone} ground={ground} />') && qg.includes('<instancedMesh ref={dots}'), 'QuestGuide draws the "!" next to the trail')
+// M535 s6: a talk bubble up over who the '!' points at (within BANG_TALK_R m) = the '!' steps aside; a talk elsewhere = it stays
+ok(bangTalkHides({ x: 10, z: 20 }, { x: 10, z: 20 }) && bangTalkHides({ x: 10, z: 20 }, { x: 12, z: 21 }), "a talk at the '!' spot (or 2.2 m off, his head over the counter): hidden")
+ok(!bangTalkHides({ x: 10, z: 20 }, null) && !bangTalkHides({ x: 10, z: 20 }, { x: 10 + BANG_TALK_R, z: 20 }) && !bangTalkHides({ x: 10, z: 20 }, { x: 40, z: 20 }), "no talk, or a talk 3 m+ away: the '!' stays")
+ok(/const talk = bangTalkHides\(at, talkAt\(\)\)/.test(qb) && /a = talk \? 0 : bangAlpha\(dist\)/.test(qb), "QuestBang reads the live talk and draws nothing while it hides")
 console.log(`quest-bang: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)
