@@ -94,10 +94,21 @@ try {
   ok(heardW4, `the hub's Bonn send: "${W4}"`)
   const me0 = await p.evaluate(() => { const g = (window as any).__greg; return g ? { x: g.x, z: g.z } : null }) as { x: number; z: number } | null
   await pick(ANSWERS.bye)
+  // M351 W1-W5 (the pack walkthrough) owns the screen right after Greg's send: a player does it, then walks; Greg waits for it
+  if (await poll(() => p.evaluate(() => !!document.querySelector('[data-walk]')), 8000)) {
+    const click = (sel: string) => p.evaluate((q: string) => { const e = document.querySelector(q) as HTMLElement | null; e?.click(); return !!e }, sel)
+    await p.keyboard.press('KeyI'); await sleep(1500)
+    await click('[data-walk-advance]'); await sleep(1000)
+    await click('[data-pack-tab="journal"]'); await sleep(1000)
+    await click('[data-walk-advance]'); await sleep(1000)
+    await click('[data-entry="first-steps"]'); await sleep(1000)
+    for (let i = 0; i < 4 && await p.evaluate(() => !!document.querySelector('[data-walk]')); i++) { await click('[data-walk-advance]'); await click('[data-entry="first-steps"]'); await sleep(1000) }
+    ok(!(await p.evaluate(() => !!document.querySelector('[data-walk]'))), 'the pack walkthrough (W1-W5) done')
+  }
   // ── the walk
   const GW = () => p.evaluate(() => { const w = (window as any).__gwalk, g = (window as any).__greg; return { started: !!w?.started, on: !!w?.on, said: (w?.said ?? []).map((x: any) => x.id) as string[], greg: g ? { x: g.x, z: g.z, action: g.action, walk: g.walk } : null } })
   const chat = () => p.evaluate(() => document.body.innerText) as Promise<string>
-  ok((await waitFor(clk, async () => (await GW()).on, { gameS: 20, capRealS: 240 })).ok, 'M554: Greg starts the walk after Back soon, Greg.')
+  ok((await waitFor(clk, async () => (await GW()).on, { gameS: 20, capRealS: 240 })).ok, `M554: Greg starts the walk after Back soon, Greg. (${JSON.stringify(await p.evaluate(() => { const w = (window as any).__gwalk; return w && { armed: w.armed, started: w.started, was: w.was } }))})`)
   const G1 = (await GW()).greg
   ok((await waitFor(clk, async () => { const g = (await GW()).greg; return !!g && !!G1 && Math.hypot(g.x - G1.x, g.z - G1.z) > 5 }, { gameS: 25, capRealS: 400 })).ok, `A: Greg moves off (from ${JSON.stringify(G1 && { x: +G1.x.toFixed(1), z: +G1.z.toFixed(1) })})`)
   await shot('a-greg-sets-off.png')
