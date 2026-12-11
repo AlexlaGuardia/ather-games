@@ -61,6 +61,9 @@ export const CRUCIBLE = {
   VAULT_WALL_H: 20,
   VAULT_DOOR_Z: -48, VAULT_DOOR_W: 12, VAULT_DOOR_H: 16,   // canon: a giant WOODEN door (sealed in the graybox)
 } as const
+/** BETA M493 s12: how far an airlock fills a stair's opening below the deck above: deeper than a body + CLIMB_MAX_RISE (2.5), so a
+ *  body on the last flight meets a low ceiling with no lip to grip, and from above the opening is closed floor */
+export const AIRLOCK_DEPTH = 4.5
 export const CRUCIBLE_SEED = 'm493-city'
 export const CHAMBERS = ['NW', 'NE', 'SE', 'SW'] as const   // internal ids (never shown to a player)
 export type ChamberId = typeof CHAMBERS[number]
@@ -73,7 +76,10 @@ export interface CruciblePart extends Box { kind: CruciblePartKind; chamber: num
 export interface CruciblePoint { x: number; y: number; z: number }
 export interface CruciblePad extends CruciblePoint { id: number; chamber: number; door: number; yaw: number }
 /** an airlock stair from `level` up to level + 1: foot on this floor, `path` = the turn on the landing then the top on the floor above */
-export interface CrucibleStair { chamber: number; level: number; foot: CruciblePoint; top: CruciblePoint; path: CruciblePoint[]; x0: number; x1: number; z0: number; z1: number }
+export interface CrucibleStair { chamber: number; level: number; foot: CruciblePoint; top: CruciblePoint; path: CruciblePoint[]; x0: number; x1: number; z0: number; z1: number
+  /** BETA M493 s12: the AIRLOCK over this stair's opening in the floor above (crucible-airlock.ts shuts it when this floor seals):
+   *  the opening filled flush with the deck above and AIRLOCK_DEPTH down, so a body on the flight meets a ceiling, not a lip */
+  hatch: Box }
 export interface CrucibleFloor { level: number; y: number; x0: number; x1: number; z0: number; z1: number }
 export interface Crucible {
   seed: string
@@ -93,6 +99,8 @@ export interface Crucible {
   /** s10: the cover + props clusters (crucible-dress.ts); [] with opts.dress false */
   props: DressCluster[]
   solids: (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => CruciblePart[]
+  /** BETA M493 s12: the airlocks shut right now (live; solids() includes them) */
+  gates: CruciblePart[]
   /** the City floor's walking surface at (x, z), or null off the floor */
   groundAt: (x: number, z: number) => number | null
 }
@@ -168,7 +176,9 @@ export function buildCrucible(seed: string, at: { x: number; z: number; y: numbe
     const aA = (A[0] + A[1]) / 2, aB = (B[0] + B[1]) / 2, um = u0 - run - C.LANDING / 2
     const top = pt(aB, u0 + 2, LY(level + 1))
     const rr = loc(A[0], B[1], u0 - run - C.LANDING, u0)
-    stairs.push({ chamber: ch, level, foot: pt(aA, u0 + 2, y0), top, path: [pt(aA, um, yh), pt(aB, um, yh), top], x0: at.x + rr[0], x1: at.x + rr[1], z0: at.z + rr[2], z1: at.z + rr[3] })
+    const hr = loc(B[0], B[1], u0 - run, u0), yTop = LY(level + 1)
+    stairs.push({ chamber: ch, level, foot: pt(aA, u0 + 2, y0), top, path: [pt(aA, um, yh), pt(aB, um, yh), top], x0: at.x + rr[0], x1: at.x + rr[1], z0: at.z + rr[2], z1: at.z + rr[3],
+      hatch: { x0: at.x + hr[0], x1: at.x + hr[1], y0: yTop - AIRLOCK_DEPTH, y1: yTop, z0: at.z + hr[2], z1: at.z + hr[3] } })
   }
   /** a walking surface with openings: the rect minus the holes, cut into a few boxes (row runs, merged down the rows) */
   const deck = (level: number, r: R, hs: R[]) => {
@@ -332,6 +342,7 @@ export function buildCrucible(seed: string, at: { x: number; z: number; y: numbe
   })
   let stamp = 0
   const seen = new Uint32Array(parts.length)
+  const gates: CruciblePart[] = []   // s12: the shut airlocks (crucible-airlock.ts fills / empties this; solid while in it)
   const solids = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): CruciblePart[] => {
     if (x1 < ox || z1 < oz || x0 > ox + nb * B || z0 > oz + nb * B) return []
     stamp++
@@ -344,10 +355,11 @@ export function buildCrucible(seed: string, at: { x: number; z: number; y: numbe
           const p = parts[idx]
           if (p.x0 <= x1 && p.x1 >= x0 && p.z0 <= z1 && p.z1 >= z0 && p.y0 <= y1 && p.y1 >= y0) out.push(p)
         }
+    for (const p of gates) if (p.x0 <= x1 && p.x1 >= x0 && p.z0 <= z1 && p.z1 >= z0 && p.y0 <= y1 && p.y1 >= y0) out.push(p)
     return out
   }
   const groundAt = (x: number, z: number) => (Math.abs(x - at.x) <= H && Math.abs(z - at.z) <= H ? fy : null)
-  return { seed, cx: at.x, cz: at.z, y: fy, half: H, parts, pads, stairs, floors, doors, centre: P(0, fy, 0), vaultEntrance, props: dressed.clusters, solids, groundAt }
+  return { seed, cx: at.x, cz: at.z, y: fy, half: H, parts, pads, stairs, floors, doors, centre: P(0, fy, 0), vaultEntrance, props: dressed.clusters, solids, groundAt, gates }
 }
 
 /** The walker's shape with the City's parts added to its solids (null = the shape as it was). */

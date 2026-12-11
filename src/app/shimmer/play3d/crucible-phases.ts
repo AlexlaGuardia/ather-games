@@ -111,9 +111,20 @@ export interface CrucibleState {
 
 const clamp0 = (n: number) => (n > 0 ? n : 0)
 
-function phaseFor(w: LevelWindow, elapsed: number): { phase: LevelPhase; endsIn: number } {
+/** BETA M493 s12: the same windows at another floor length (a test match's &floorSec=; the warning tail keeps its share) */
+export type ClockTune = { floorSec: number; glyphSec: number; warnSec: number }
+export const DEFAULT_TUNE: ClockTune = { floorSec: TUNING.floorSec, glyphSec: TUNING.glyphSec, warnSec: TUNING.warnSec }
+export function windowsFor(t: ClockTune): LevelWindow[] {
+  if (t.floorSec === TUNING.floorSec && t.glyphSec === TUNING.glyphSec) return LEVEL_WINDOWS
+  const out: LevelWindow[] = []
+  let at = t.glyphSec
+  for (const level of CRUCIBLE_LEVELS) { out.push({ level, startSec: at, endSec: at + t.floorSec }); at += t.floorSec }
+  return out
+}
+
+function phaseFor(w: LevelWindow, elapsed: number, warnSec: number = TUNING.warnSec): { phase: LevelPhase; endsIn: number } {
   if (elapsed < w.startSec) return { phase: 'pending', endsIn: w.startSec - elapsed }
-  const sealingAt = w.endSec - TUNING.warnSec
+  const sealingAt = w.endSec - warnSec
   if (elapsed < sealingAt) return { phase: 'open', endsIn: sealingAt - elapsed }
   if (elapsed < w.endSec) return { phase: 'sealing', endsIn: w.endSec - elapsed }
   return { phase: 'sealed', endsIn: 0 }
@@ -128,24 +139,26 @@ function pressureFor(w: LevelWindow, elapsed: number): number {
 }
 
 /** THE function. Everything else in the match derives from this. */
-export function crucibleAt(elapsed: number): CrucibleState {
+export function crucibleAt(elapsed: number, tune: ClockTune = DEFAULT_TUNE): CrucibleState {
   const t = clamp0(elapsed)
-  const levels: LevelState[] = LEVEL_WINDOWS.map((w) => {
-    const { phase, endsIn } = phaseFor(w, t)
+  const wins = windowsFor(tune)
+  const matchEnd = wins[wins.length - 1].endSec, vaultEnd = matchEnd + TUNING.vaultSec
+  const levels: LevelState[] = wins.map((w) => {
+    const { phase, endsIn } = phaseFor(w, t, Math.min(tune.warnSec, tune.floorSec / 2))
     return { level: w.level, phase, endsIn, pressureDps: pressureFor(w, t) }
   })
 
   const matchPhase: MatchPhase =
-    t < TUNING.glyphSec ? 'glyph'
-    : t < MATCH_END_SEC ? 'running'
-    : t < VAULT_END_SEC ? 'vault'
+    t < tune.glyphSec ? 'glyph'
+    : t < matchEnd ? 'running'
+    : t < vaultEnd ? 'vault'
     : 'over'
 
   const active = levels.find((l) => l.phase === 'open' || l.phase === 'sealing')?.level ?? null
 
   // the soonest upcoming transition anywhere — glyph fade, a seal, the vault closing
   const upcoming = levels.filter((l) => l.endsIn > 0).map((l) => l.endsIn)
-  if (matchPhase === 'vault') upcoming.push(VAULT_END_SEC - t)
+  if (matchPhase === 'vault') upcoming.push(vaultEnd - t)
   const nextEventIn = upcoming.length ? Math.min(...upcoming) : 0
 
   return { elapsed: t, matchPhase, levels, activeLevel: active, nextEventIn }

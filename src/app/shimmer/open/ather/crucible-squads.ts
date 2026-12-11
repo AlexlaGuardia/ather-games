@@ -136,7 +136,9 @@ function startRoam(b: CrucibleBot) {
 
 /** One game step for every bot (humans are skipped: they have a player). dt in game seconds (the caller caps it). */
 /** `runs` (BETA M493 s6, a match room): only the bots this client runs are stepped; the rest move by their runner's snapshots */
-export function stepSquads(m: SquadMatch, dt: number, runs?: (b: CrucibleBot) => boolean): void {
+/** `canClimb` (BETA M493 s12, the airlock clock): false for a floor whose airlocks are shut = a bot at the foot of that floor's stair
+ *  does not start up it (it roams the sealed floor instead; the pressure is crucible-pvp.ts pressureStep's) */
+export function stepSquads(m: SquadMatch, dt: number, runs?: (b: CrucibleBot) => boolean, canClimb?: (level: number) => boolean): void {
   m.t += dt
   for (const b of m.bots) {
     if (!b.bot || b.down || (runs && !runs(b))) continue
@@ -157,6 +159,8 @@ export function stepSquads(m: SquadMatch, dt: number, runs?: (b: CrucibleBot) =>
     // climb: the next route point; a point off this floor's y = a stair flight
     const p = r.pts[Math.min(b.ri + 1, r.pts.length - 1)]
     const onStair = Math.abs(p.y - b.y) > 0.05 || Math.abs(r.pts[b.ri].y - p.y) > 0.05
+    // s12: at the foot of a flight (still on the floor's y) of a sealed floor: no way up, roam instead
+    if (onStair && canClimb && Math.abs(b.y - m.grids[b.level].y) < 0.05 && !canClimb(b.level)) { startRoam(b); b.legsLeft = 1; continue }
     if (!moveTo(b, p, onStair ? STAIR_SPEED : BOT_SPEED, dt)) continue
     b.ri++
     const land = r.landings.find(l => l.idx === b.ri)

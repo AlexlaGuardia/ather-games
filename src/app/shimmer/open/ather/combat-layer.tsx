@@ -79,7 +79,7 @@ import { VineBody, RollerBody } from './rootwalker-variants'   // BETA M131 s2b:
 const rootKey = (m: { v?: string }) => m.v ? 'root-' + m.v : 'root'   // M131 s2b: a variant is drawn as its own body
 import { dayProgress, daylight } from '../../engine/day-cycle'
 import { cityStrayTarget, inCity, cityNearCount, cityStreet, CITY_NEAR_R0, CITY_NEAR_R1, type City } from './city'   // M360 s12: more strays in the city (s12b: the extras near, in its streets)
-import { activeArena, arenaRound, arenaBolt, keeperAt, takeKeeperBlows, takeKeeperMend } from './crucible-pvp'   // BETA M493 s5
+import { activeArena, arenaRound, arenaBolt, keeperAt, takeKeeperBlows, takeKeeperMend, takeKeeperPressure } from './crucible-pvp'   // BETA M493 s5 (+s12 pressure)
 
 export interface CombatHud {
   hp: number; maxHp: number; ammo: number; clip: number; reloading: boolean; reloadable: boolean; hurtAt: number; hitAt: number; gun: string
@@ -1326,6 +1326,9 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
         keeperAt(A, feet, C.keeper)
         for (const b of takeKeeperBlows(A)) hurtKeeper(C, b.raw, b.src)
         const mend = takeKeeperMend(A); if (mend > 0 && C.keeper.hp > 0) C.keeper.hp = Math.min(C.keeper.maxHp, C.keeper.hp + mend)
+        // s12: a sealed floor's pressure: straight off health (air, not a blow: no bubble / skin / 40% rule), one 'hurt' a whole point
+        const air = takeKeeperPressure(A)
+        if (air > 0 && C.keeper.hp > 0) { C.keeper.hp = Math.max(0, C.keeper.hp - air); C.keeper.sinceHurt = 0; C.events.push({ kind: 'hurt', amount: air }); if (C.keeper.hp <= 0) C.events.push({ kind: 'down' }) }
       } else if (C.pvp || C.noRegen) { C.pvp = undefined; C.noRegen = false } }
     for (const { spec, hit, bolt, struck } of stepBolts(C, T, dt)) {
       const now = performance.now() / 1000, col = CAST_COLOUR[spec.archetype] ?? '#ffffff', d = hit.dir ?? { x: 0, y: 0, z: 0 }

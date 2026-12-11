@@ -54,6 +54,8 @@ export interface Arena {
   out: NetHit[]
   /** s6: the body that last hurt my keeper (a kill is credited to it) */
   lastBy: string | null
+  /** s12: the sealed floor's pressure on my keeper, waiting for combat-layer; bodies the pressure took down */
+  keeperPressure: number; pressureDowns: number
 }
 /** BETA M493 s6: a blow on a body another client holds, as it travels on the relay (crucible-match.ts encodes it) */
 export interface NetHit { on: string; by: string; raw: number; src: BlowSrc }
@@ -67,7 +69,7 @@ function rng(seed: number): () => number {
 export function newArena(m: SquadMatch, floors: CrucibleFloor[], meId?: string): Arena {
   const vit = new Map<string, Vitals>()
   for (const b of m.bots) if (b.bot) vit.set(b.id, freshVitals(b))
-  return { m, floors, vit, me: m.bots.find(b => !b.bot && (meId === undefined || b.id === meId)) ?? null, keeperBlows: [], keeperMend: 0, meHp: null, log: [], shots: 0, hits: 0, kills: 0, rng: rng(m.seed * 31 + 5), out: [], lastBy: null }
+  return { m, floors, vit, me: m.bots.find(b => !b.bot && (meId === undefined || b.id === meId)) ?? null, keeperBlows: [], keeperMend: 0, meHp: null, log: [], shots: 0, hits: 0, kills: 0, rng: rng(m.seed * 31 + 5), out: [], lastBy: null, keeperPressure: 0, pressureDowns: 0 }
 }
 export const freshVitals = (b: CrucibleBot): Vitals => ({ hp: BODY_HP, skin: BODY_SKIN, sinceHurt: 99, cd: BOT_COOLDOWN * (0.5 + (b.member % 4) * 0.15) })
 
@@ -200,6 +202,23 @@ export function stepArena(a: Arena, dt: number) {
     } else if (b === a.me && keeperHp && keeperHp.hp > 0 && keeperHp.hp < keeperHp.maxHp && keeperHp.sinceHurt >= MEND_DELAY) a.keeperMend += MEND_RATE * dt
   }
 }
+
+/** BETA M493 s12: THE PRESSURE on a sealed floor (crucible-airlock.ts: canon "slowly killing"). `dpsAt(level)` = the floor's
+ *  pressure now. Every standing body this client runs on a draining floor loses that straight from health (air is not a blow: no
+ *  skin, no 40% rule, nobody credited). My keeper's share is queued (keeperPressure) for combat-layer, like the bots' shots. */
+export function pressureStep(a: Arena, dt: number, dpsAt: (level: number) => number) {
+  for (const b of a.m.bots) {
+    if (b.down) continue
+    const dps = dpsAt(b.level); if (!(dps > 0)) continue
+    if (b === a.me) { a.keeperPressure += dps * dt; continue }
+    if (!b.bot || (a.runs && !a.runs(b))) continue
+    const v = a.vit.get(b.id)!
+    v.hp = Math.max(0, v.hp - dps * dt); v.sinceHurt = 0
+    if (v.hp <= 0) { b.down = true; a.pressureDowns++ }
+  }
+}
+/** combat-layer drains the keeper's pressure once it comes to a whole point (one 'hurt' a point, not one a frame) */
+export function takeKeeperPressure(a: Arena) { if (a.keeperPressure < 1) return 0; const n = Math.floor(a.keeperPressure); a.keeperPressure -= n; return n }
 
 /** combat-layer drains these each frame into hurtKeeper / the keeper's hp */
 export function takeKeeperBlows(a: Arena) { const out = a.keeperBlows; a.keeperBlows = []; return out }

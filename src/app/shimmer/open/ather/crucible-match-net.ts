@@ -25,6 +25,9 @@ export interface MatchNet {
   sub: unknown; off: (() => void) | null
 }
 
+/** BETA M493 s12: when the match began = the room's first keeper's `since` (wall ms): the airlock clock every client reads alike */
+export const matchStartMs = (N: MatchNet) => Math.min(N.since, ...[...N.keepers.values()].map(k => k.since))
+
 export function newMatchNet(code: string, squads: number, wish: number, a: Arena, f: SectionFrame): MatchNet {
   return { code, squads, me: openNet()?.self || selfPlayerId(), since: Date.now(), wish, base: a.m.bots.map(b => ({ ...b })), a, f,
     keepers: new Map(), order: [], seats: new Map(), host: null, owners: {}, ledger: newLedger(squads), runs: new Set(), targets: new Map(),

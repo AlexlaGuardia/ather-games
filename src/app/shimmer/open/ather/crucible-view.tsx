@@ -9,7 +9,9 @@ import { walkGrid, padRoute, climbRoute, crucibleSpawnPad, type Crucible, type C
 import { seatMatch, stepSquads, squadSummary, crucibleSquads } from './crucible-squads'
 import { newArena, setArena, activeArena, stepArena, BODY_HP } from './crucible-pvp'   // BETA M493 s5
 import { matchCode, matchSearch, squadWish } from './crucible-match'   // BETA M493 s6
-import { newMatchNet, tickMatchNet, closeMatchNet, matchRead } from './crucible-match-net'
+import { newMatchNet, tickMatchNet, closeMatchNet, matchRead, matchStartMs } from './crucible-match-net'
+import { airlockTune, airlockAt, shutGates, setGates, stairOpen, setAirlockLive, airlockLive, clockLine, type AirlockState } from './crucible-airlock'   // BETA M493 s12
+import { pressureStep } from './crucible-pvp'
 
 const TINT: Record<CruciblePartKind, string> = {
   floor: '#8d8f94', outer: '#a6a8ad', door: '#6f6a62', wall: '#9a9ca1', ruin: '#7c7f86',
@@ -96,6 +98,8 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
   // the slots drawn: solo = the bots as seated; a match room = every slot (a keeper's slot is drawn at nothing: the keeper has a figure)
   const slots = () => (net ? match.bots : bots)
   const geo = useMemo(() => new THREE.CapsuleGeometry(0.35, 1.1, 2, 6), [])
+  const gateGeo = useMemo(() => { const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0.5, 0.5, 0.5); return g }, [])
+  useEffect(() => () => gateGeo.dispose(), [gateGeo])
   const mat = useMemo(() => new THREE.MeshLambertMaterial({ flatShading: true }), [])
   useEffect(() => () => { geo.dispose(); mat.dispose() }, [geo, mat])
   const o = useMemo(() => new THREE.Object3D(), [])
@@ -112,7 +116,36 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
     if (m.instanceColor) m.instanceColor.needsUpdate = true
     place()
   }, [bots])   // eslint-disable-line react-hooks/exhaustive-deps
-  useFrame((_, delta) => { const dt = Math.min(delta, 0.1); if (net) tickMatchNet(net, dt); stepSquads(match, dt, arena.runs); stepArena(arena, dt); place() })
+  // BETA M493 s12: THE AIRLOCK CLOCK (crucible-airlock.ts). Solo = the match's game seconds; a room = wall seconds since its first keeper.
+  const tune = useMemo(() => airlockTune(matchSearch()), [])
+  const clock = useRef<AirlockState | null>(null)
+  const skew = useRef(0)   // automation only (probe.jump): seconds added to the clock
+  const gatesRef = useRef<THREE.InstancedMesh>(null)
+  const drawGates = () => {
+    const g = gatesRef.current; if (!g) return
+    c.stairs.forEach((s, i) => {
+      const on = c.gates.some(p => p.x0 === s.hatch.x0 && p.z0 === s.hatch.z0 && p.level === s.level + 1)
+      o.position.set(s.hatch.x0, s.hatch.y0, s.hatch.z0); o.rotation.set(0, 0, 0)
+      o.scale.set(on ? s.hatch.x1 - s.hatch.x0 : 0, on ? s.hatch.y1 - s.hatch.y0 + 0.04 : 0, on ? s.hatch.z1 - s.hatch.z0 : 0); o.updateMatrix(); g.setMatrixAt(i, o.matrix)
+    })
+    g.instanceMatrix.needsUpdate = true; g.computeBoundingSphere()
+  }
+  useEffect(() => () => { setAirlockLive(null); setGates(c, []) }, [c])
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.1); if (net) tickMatchNet(net, dt)
+    let st: AirlockState | null = null
+    if (tune.on) {
+      const el = (net ? (Date.now() - matchStartMs(net)) / 1000 : match.t + dt) + skew.current
+      st = airlockAt(el, tune); clock.current = st; setAirlockLive({ st, tune })
+      // never seal a body into the wall: an airlock my keeper stands inside stays open until it is out
+      const me = arena.me, inside = (h: { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }) => !!me && me.x > h.x0 - 0.4 && me.x < h.x1 + 0.4 && me.z > h.z0 - 0.4 && me.z < h.z1 + 0.4 && me.y + 1.8 > h.y0 && me.y < h.y1
+      if (setGates(c, shutGates(c, st, h => !inside(h)))) drawGates()
+    }
+    stepSquads(match, dt, arena.runs, st ? (lv => stairOpen(st!, { level: lv })) : undefined)
+    stepArena(arena, dt)
+    if (st) pressureStep(arena, dt, lv => st!.floors[lv]?.dps ?? 0)
+    place()
+  })
   // read-only probe (scripts/m493-squads-check.mts)
   useEffect(() => {
     const w = window as unknown as { __crucibleSquads?: unknown }
@@ -127,10 +160,22 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
       hold: (id: string, s = 600) => { const b = match.bots.find(o => o.id === id); if (!b || !b.bot) return false; b.mode = 'wait'; b.wait = s; return true },
       place: (id: string, x: number, y: number, z: number) => { const b = match.bots.find(o => o.id === id); if (!b || !b.bot) return false; b.x = x; b.y = y; b.z = z; return true },
       // s6 (scripts/m493-match-check.mts): the match room's book (null = no &match)
-      match: () => (net ? matchRead(net) : null) }
+      match: () => (net ? matchRead(net) : null),
+      // s12 (scripts/m493-airlock-check.mts): the clock, the shut airlocks, the pressure; jump = automation only (adds seconds)
+      clock: () => { const st = clock.current; return st && { on: tune.on, tune, elapsed: st.elapsed, glyph: st.glyph, floors: st.floors,
+        line: [0, 1, 2, 3].map(l => clockLine(st, l, tune)), gates: c.gates.map(g => ({ level: g.level, x0: g.x0, x1: g.x1, y0: g.y0, y1: g.y1, z0: g.z0, z1: g.z1 })),
+        hatches: c.stairs.map(s => ({ level: s.level, ...s.hatch })), pressureDowns: arena.pressureDowns, live: !!airlockLive() } },
+      jump: (s: number) => { skew.current += s; return skew.current } }
     return () => { delete w.__crucibleSquads }
-  }, [match, gl, arena, net])
-  return <instancedMesh ref={ref} args={[geo, mat, net ? match.bots.length : bots.length]} frustumCulled={false} name="m493-squads" />
+  }, [match, gl, arena, net, c, tune])
+  const gateMat = useMemo(() => new THREE.MeshLambertMaterial({ color: '#4a4640', flatShading: true }), [])
+  useEffect(() => () => gateMat.dispose(), [gateMat])
+  useLayoutEffect(() => { drawGates() }, [c])   // eslint-disable-line react-hooks/exhaustive-deps
+  return <>
+    <instancedMesh ref={ref} args={[geo, mat, net ? match.bots.length : bots.length]} frustumCulled={false} name="m493-squads" />
+    {/* s12: the airlocks, one box per stair, scaled to nothing while open (ONE draw call, the unit cube of the floor mesh) */}
+    {tune.on && <instancedMesh ref={gatesRef} args={[gateGeo, gateMat, c.stairs.length]} frustumCulled={false} name="m493-airlocks" />}
+  </>
 }
 
 /** BETA M493 s9: THE CRUCIBLE'S OWN AIR, mounted INSTEAD of the Ather sky (VoxelDayNight) while the Crucible is up

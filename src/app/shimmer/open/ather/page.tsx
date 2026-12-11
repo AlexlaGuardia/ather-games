@@ -113,6 +113,7 @@ import { buildCrucible, crucibleAllowed, crucibleGround, crucibleFightTerrain, c
 import { crucibleDressFromUrl } from './crucible-dress'   // BETA M493 s10: cover + props (&cdress=0 = s9's bare graybox)
 import { CrucibleView, CrucibleAir } from './crucible-view'
 import { hudZoneOf, sayAllowed, placeNamesOn, minimapOf, drawsWilds, atherSkyOn, crucibleWhere, CRUCIBLE_AIR } from './crucible-zone'   // BETA M493 s9: the Crucible is its own zone
+import { liveClockLine } from './crucible-airlock'   // BETA M493 s12: the airlock clock on the status line
 import { setSayGate } from '../shared/hud-say'
 import { InteriorPause } from '../shared/interior-pause'   // M520 s2b: the world sleeps under the Crucible lobby
 import { CrucibleQueue } from './crucible-queue-view'   // BETA M493 s7: ?crucibleq=1 the queue panel (every keeper)
@@ -1839,7 +1840,7 @@ function AtherSliceGame() {
           : f.linked && onPath(f, lc.px, lc.pz) ? 'the path'
           : f.linked && onMeadow(f, lc.px, lc.pz) ? 'the valley' : 'the edge'
       }
-      if (zone.kind === 'wilds' && crucibleRef.current) where = crucibleWhere(crucibleRef.current.floors, lc.px, lc.py, lc.pz)   // M493 s9: the floor, no biome / infection
+      if (zone.kind === 'wilds' && crucibleRef.current) where = crucibleWhere(crucibleRef.current.floors, lc.px, lc.py, lc.pz, liveClockLine)   // M493 s9: the floor, no biome / infection (+s12 the airlock clock)
       setHud({ verb: verbOf(lc), where })
       // M298 s2: the music bus follows where you are (garden / wilds-<biome> / settlements) and any Hollow on you. No sourced track = no-op.
       // BETA M333: a Sorbz set in a Sorbz Cradle REPLACES the area music anywhere on the plot (the bus crossfades the garden track out

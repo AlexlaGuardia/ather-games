@@ -35,10 +35,13 @@ export const CRUCIBLE_PLACE = 'Pyramid Zero'
 interface FloorLike { level: number; y: number; x0: number; x1: number; z0: number; z1: number }
 /** the status line in the Crucible: the floor the keeper stands on (by the floors' rects + her feet), never a biome or the
  *  ground's infection. Off every floor (outside the pyramid) = the place name alone. */
-export function crucibleWhere(floors: readonly FloorLike[], x: number, y: number, z: number): string {
+/** s12: `clock(level)` = that floor's airlock clock words (crucible-airlock.ts liveClockLine), appended when there are any */
+export function crucibleWhere(floors: readonly FloorLike[], x: number, y: number, z: number, clock?: (level: number) => string): string {
   let best: FloorLike | null = null
   for (const f of floors) if (x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1 && y >= f.y - 1.5 && (!best || f.y > best.y)) best = f
-  return best ? `${CRUCIBLE_PLACE} · ${FLOOR_LABEL[best.level] ?? CRUCIBLE_PLACE}` : CRUCIBLE_PLACE
+  if (!best) return CRUCIBLE_PLACE
+  const t = clock?.(best.level)
+  return `${CRUCIBLE_PLACE} · ${FLOOR_LABEL[best.level] ?? CRUCIBLE_PLACE}${t ? ` · ${t}` : ''}`
 }
 
 /** the Crucible's own air (graybox; canon leaves fog tuning to the build, pyramid-zero.md 'Boundary'): a dark neutral backdrop,
