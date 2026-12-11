@@ -178,7 +178,7 @@ import { GladeNodesView } from './glade-nodes-view'
 import { zoneDoor, zoneUse, zonePrompt, zoneSay, homeTalk, type ZoneUse } from './zone-tags'   // M114 s2: a published zone's tag = one E point
 import { ShopPanel } from '../business/shop-panel'   // M114 s2: a Shop zone opens its storefront's own panel
 import { useLedger } from '../trade-ui'
-import { loadSpot, saveSpot, clearSpot, makeSpot, resumeFrom } from './last-spot'   // where you were (a reload in the Wilds resumes there)
+import { loadSpot, saveSpot, clearSpot, makeSpot, resumeFrom, gateHopLoad } from './last-spot'   // where you were (a reload in the Wilds resumes there)
 import { GladeGreg, type GregTourState, type GregLive } from './glade-greg'
 import { biomeGround } from './hollow-goop'   // M34: what a Hollow's sheen borrows
 import { tourStops, giveGloveWord, TABLE_STOP, TABLE_KEEPER, GLOVE_GIVE, TOUR_NEXT, TOUR_SKIP, TOUR_DONE } from './greg-tour'
@@ -470,8 +470,11 @@ function AtherSliceGame() {
   useEffect(() => setIsTouch(isTouchOnly()), [])
   const padKind = usePadKind()   // M186: a controller in use hides the click-to-play card (a pad never takes pointer lock)
   const padGlyph = usePadGlyph()   // M186 s2: with a pad in hand the prompts name its button, not 'E'
-  const [zone, setZone] = useState<Zone>({ kind: 'plot' })
-  const [spawn, setSpawn] = useState<Spawn>(HOME_LANDING)   // M208: load in on the Green at the gate
+  // BETA M539: the Rune Hold gate hop (?spinegate=1, spine act 4+) starts the page IN the Glade: no plot frame, no 'Your plot' first
+  // (client-only: OwnerReady mounts this after the save owner is known, so window + the spine store are readable here)
+  const [gateHop] = useState(() => typeof window !== 'undefined' && gateHopLoad(window.location.search, getSpine()?.act))
+  const [zone, setZone] = useState<Zone>(() => (gateHop ? { kind: 'glade' } : { kind: 'plot' }))
+  const [spawn, setSpawn] = useState<Spawn>(() => (gateHop ? gladeNewbornSpot() : HOME_LANDING))   // M208: load in on the Green at the gate
   const [epoch, setEpoch] = useState(0)
   // THE WILDS, STREAMED (wilds-world.ts, Alex 11-15): `ww` is the whole continent's Wilds as one ground, its tiles
   // loading round you; `W` is the tile you stand in (the fold map, its borders). One space: first-wilds local = world.
@@ -518,7 +521,7 @@ function AtherSliceGame() {
     say(); return subscribeCompanion(say)
   }, [])
   const [fade, setFade] = useState(0)
-  const [hud, setHud] = useState({ verb: 'idle', where: 'your plot' })
+  const [hud, setHud] = useState(() => ({ verb: 'idle', where: gateHop ? gladeWhere(spawn.x, spawn.z) : 'your plot' }))   // M539: a gate hop starts in the Glade
   const pos = useRef({ x: HOME_LANDING.x, z: HOME_LANDING.z, grounded: true, swimming: false })
   const handsApi = useRef<OpenHandsApi>(null)
   const rodOutRef = useRef(false)   // M82 s2: the rinstick is out in the mitt (set at render, read by the walker tick)
@@ -1219,8 +1222,8 @@ function AtherSliceGame() {
   // BETA M402 s4 (?spine=1, act 4): through the Rune Hold gate (continent/spine-gate.tsx sends ?spinegate=1): the keeper steps out
   // in the Glade (glade:arrive), the spine records it, and Greg's T11 opens (below). Off the spine the param is dropped.
   const [gateArrived, setGateArrived] = useState(false)
-  useEffect(() => {
-    if (landed.current || !ww) return
+  useEffect(() => {   // M539: no wait on the Wilds (the Glade needs none; the wait was the ~3 s the plot showed)
+    if (landed.current) return
     const q = new URLSearchParams(window.location.search)
     if (q.get('spinegate') !== '1') return
     landed.current = true
@@ -1228,7 +1231,7 @@ function AtherSliceGame() {
     const s = getSpine(); if (!s || s.act < 4) return
     if (s.act === 4) putSpine(throughGate(s))
     arriveGlade(); setGateArrived(true)
-  }, [ww, arriveGlade])
+  }, [arriveGlade])
   useEffect(() => {
     if (landed.current || !ww) return
     const id = new URLSearchParams(window.location.search).get('waymark')
@@ -2522,10 +2525,10 @@ function AtherSliceGame() {
     return () => { setSpineSpot('greg', null); setSpineSpot('greg-gate', null) }
   }, [!!spine])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!gateArrived || zone.kind !== 'glade') return
+    if (!gateArrived || zone.kind !== 'glade' || epoch === 0) return   // M539: a gate hop STARTS in the Glade (epoch 0): wait for the arrival itself
     const id = setTimeout(() => { setGateArrived(false); const s = getSpine(); if (s && s.act === 4 && s.glade && !s.split && !panelRef.current) openGreg() }, 1500)
     return () => clearTimeout(id)
-  }, [gateArrived, zone.kind])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [gateArrived, zone.kind, epoch])   // eslint-disable-line react-hooks/exhaustive-deps
   // BETA M402 s6 (?spine=1, act 6 after Greg's talk): the marker walks the garden pieces in turn, the planning table, the grimoire
   // tablet (its pedestal, once placed), the spirit planter (once placed); reaching each moves it on; the third closes act 6 (act 7)
   useSpineGuide(zone.kind === 'plot' ? 'ather' : zone.kind)

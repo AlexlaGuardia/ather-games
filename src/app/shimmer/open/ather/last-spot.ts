@@ -25,3 +25,8 @@ export function resumeFrom(search: string, spot: Spot | null, tileKnown: (name: 
   if (!spot || !tileKnown(spot.tile)) return null
   return spot
 }
+/** BETA M539: a load that IS the Rune Hold gate hop (continent/spine-gate.tsx GATE_URL ?spinegate=1, a keeper on the spine at act 4+):
+ *  the page starts IN the Glade, never on the plot it would otherwise open on (m510-walk4 N2: 'Your plot' + 'the Green' ~3 s first). */
+export function gateHopLoad(search: string, act: number | null | undefined): boolean {
+  return new URLSearchParams(search).get('spinegate') === '1' && (act ?? 0) >= 4
+}
