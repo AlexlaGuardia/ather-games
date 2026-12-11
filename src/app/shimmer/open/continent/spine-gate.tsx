@@ -147,8 +147,9 @@ export function SpineGate({ at, groundY, face = 0, focus, enabled, onReach }: { 
     const d = c ? Math.hypot(c.x - at.x, c.z - at.z) : Infinity
     // BETA M546 (walk-5 N5): the prompt asks for the gate, so the gate is on screen when it shows: past GATE_IN of its spot, its
     // opening (1.5 m over the plinth, where the keeper walks through) must be in frame (a keeper walking in from the road had 'E · Step through the gate' over the tunnel)
+    if (d > GATE_IN && d <= GATE_REACH) camera.updateMatrixWorld()   // the page places the camera itself; its matrices may be a frame (or a mode) stale
     const seen = d <= GATE_IN || gateInFrame(ndc.set(at.x, groundY + GATE_FRAME.plinth + 1.5, at.z).project(camera))
-    dbg.current = { d: +d.toFixed(2), ndc: [+ndc.x.toFixed(2), +ndc.y.toFixed(2), +ndc.z.toFixed(4)], cam: [+camera.position.x.toFixed(1), +camera.position.y.toFixed(1), +camera.position.z.toFixed(1)], seen }
+    dbg.current = { d: +d.toFixed(2), ndc: [+ndc.x.toFixed(2), +ndc.y.toFixed(2), +ndc.z.toFixed(4)], cam: [+camera.position.x.toFixed(1), +camera.position.y.toFixed(1), +camera.position.z.toFixed(1)], fwd: (() => { const v = camera.getWorldDirection(new THREE.Vector3()); return [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)] })(), seen }
     const n = !!c && enabledRef.current && gateOpens(getSpine()) && d <= GATE_REACH && seen
     // M402 s8: the prompt is the page's E-prompt row while in reach (it was an 8 s caption: it faded while the keeper stood there)
     if (n !== near.current) { near.current = n; onReachRef.current?.(n) }
