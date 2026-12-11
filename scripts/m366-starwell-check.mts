@@ -24,6 +24,9 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m366-s2-2026-12-02')
+// --mut-level7 (M446 s37): seed Alchemy 7 before leg C, so 'C at Alchemy 6 the Starwell step is locked' must go RED. Reads the
+// seeded level back after the reload; exit 3 'MUTATION NOT APPLIED' if it is not 7.
+const mutLevel7 = process.argv.includes('--mut-level7')
 mkdirSync(out, { recursive: true })
 const DESK = { id: 'm366-desk', item: 'alc_desk', x: -130, z: 102.5, q: 0, placedAt: 1 }
 const FARM: Room = { id: 'm366-farm', kind: 'farm', x: -100, z: 100, q: 0, placedAt: 1, doneAt: 2, store: [] }
@@ -103,6 +106,13 @@ try {
     await A('tp', DESK.x, DESK.z + 1.3, 0); await sleep(1800)
     await aimAt(p, DESK.x, DESK.z, 0.5); await p.keyboard.press('e'); await sleep(1200)
     return p.evaluate(() => document.querySelector('[data-panel="alchemy"] [data-alc-station]')?.getAttribute('data-alc-station') ?? null)
+  }
+  if (mutLevel7) {
+    await p.evaluate(() => localStorage.setItem('open.skills.v1', JSON.stringify([{ id: 'alchemy', level: 7, xp: 0 }])))
+    await load()
+    const lv = ((await read('open.skills.v1')) as { id: string; level: number }[] | null)?.find(x => x.id === 'alchemy')?.level
+    if (lv !== 7) { console.log(`MUTATION NOT APPLIED: --mut-level7 read alchemy level ${lv}`); await br.close().catch(() => {}); process.exit(3) }
+    console.log('mutation applied: alchemy level 7 before the locked-at-6 leg')
   }
   ok(await openDesk() === 'desk', 'C the Alchemy Desk opens')
   const lock6 = await p.evaluate(() => ({ lock: document.querySelector('[data-alc-lock="starwell"]')?.textContent ?? null, can: document.querySelector('[data-alc-step="starwell:0"]')?.getAttribute('data-can') ?? null }))
